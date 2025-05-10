@@ -2,8 +2,8 @@ import { Module } from '@nestjs/common';
 import { AppController } from './app.controller';
 import { AppService } from './app.service';
 import { ConfigModule } from '@nestjs/config';
-import { database_config } from './configs/configuration.config';
-import * as Joi from 'joi';
+import { database_config } from '@configs/configuration.config';
+import * as Joi from "joi";
 
 @Module({
 	imports: [
