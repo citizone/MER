@@ -6,24 +6,25 @@ import { database_config } from './configs/configuration.config';
 import * as Joi from 'joi';
 
 @Module({
-  imports: [
-    ConfigModule.forRoot({
-      validationSchema: Joi.object({
-        NODE_ENV: Joi.string()
-          .valid('development', 'production', 'test', 'provision','staging').default('development'),
-        PORT: Joi.number().default(3000),
-      }),
-      validationOptions: {
-        abortEarly: false,
-      },
-      isGlobal: true,
-      envFilePath: process.env.NODE_ENV === 'development' ? '.env.dev' : '.env',
-      load: [database_config],
-      cache: true,
-      expandVariables: true,
-    })
-  ],
-  controllers: [AppController],
-  providers: [AppService],
+	imports: [
+		ConfigModule.forRoot({
+			validationSchema: Joi.object({
+				NODE_ENV: Joi.string()
+					.valid('development', 'production', 'test', 'provision', 'staging').default('development'),
+				PORT: Joi.number().default(3000),
+			}),
+			validationOptions: {
+				abortEarly: false,
+			},
+			isGlobal: true,
+			envFilePath: process.env.NODE_ENV === 'development' ? '.env.dev' : '.env',
+			load: [database_config],
+			cache: true,
+			expandVariables: true,
+		}),
+	],
+	controllers: [AppController],
+	providers: [AppService],
 })
-export class AppModule {}
+export class AppModule {
+}
