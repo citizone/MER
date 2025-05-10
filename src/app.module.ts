@@ -1,9 +1,14 @@
 import { Module } from '@nestjs/common';
 import { AppController } from './app.controller';
 import { AppService } from './app.service';
-import { ConfigModule } from '@nestjs/config';
+import { ConfigModule, ConfigService } from '@nestjs/config';
 import { database_config } from '@configs/configuration.config';
 import * as Joi from "joi";
+import { MongooseModule } from '@nestjs/mongoose';
+import { UsersModule } from './users/users.module';
+import { UserRolesModule } from './user-roles/user-roles.module';
+import { TopicsModule } from './topics/topics.module';
+import { SettingsModule } from './settings/settings.module';
 
 @Module({
 	imports: [
@@ -22,6 +27,18 @@ import * as Joi from "joi";
 			cache: true,
 			expandVariables: true,
 		}),
+		MongooseModule.forRootAsync({
+			imports: [ConfigModule],
+			useFactory: async (configService: ConfigService) => ({
+				uri: configService.get<string>('DATABASE_URI'),
+				dbName: configService.get<string>('DATABASE_NAME'),
+			}),
+			inject: [ConfigService],
+		}),
+		UsersModule,
+		UserRolesModule,
+		TopicsModule,
+		SettingsModule,
 	],
 	controllers: [AppController],
 	providers: [AppService],
