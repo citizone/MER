@@ -6,6 +6,7 @@ import { database_config } from '@configs/configuration.config';
 import * as Joi from "joi";
 import { MongooseModule } from '@nestjs/mongoose';
 import { UsersModule } from './users/users.module';
+import { UserRolesModule } from './user-roles/user-roles.module';
 
 @Module({
 	imports: [
@@ -33,6 +34,7 @@ import { UsersModule } from './users/users.module';
 			inject: [ConfigService],
 		}),
 		UsersModule,
+		UserRolesModule,
 	],
 	controllers: [AppController],
 	providers: [AppService],
