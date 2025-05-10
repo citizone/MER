@@ -7,6 +7,7 @@ import * as Joi from "joi";
 import { MongooseModule } from '@nestjs/mongoose';
 import { UsersModule } from './users/users.module';
 import { UserRolesModule } from './user-roles/user-roles.module';
+import { TopicsModule } from './topics/topics.module';
 
 @Module({
 	imports: [
@@ -35,6 +36,7 @@ import { UserRolesModule } from './user-roles/user-roles.module';
 		}),
 		UsersModule,
 		UserRolesModule,
+		TopicsModule,
 	],
 	controllers: [AppController],
 	providers: [AppService],
