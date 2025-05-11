@@ -27,14 +27,6 @@ import { UsersModule } from './users/users.module';
 		MongooseModule.forRoot(
 			`mongodb://${process.env.DATABASE_USERNAME}:${process.env.DATABASE_PASSWORD}@${process.env.DATABASE_HOST}:${process.env.DATABASE_PORT}/database?authSource=admin`,
 		),
-		MongooseModule.forRootAsync({
-			imports: [ConfigModule],
-			useFactory: async (configService: ConfigService) => ({
-				uri: configService.get<string>('DATABASE_URI'),
-				dbName: configService.get<string>('DATABASE_NAME'),
-			}),
-			inject: [ConfigService],
-		}),
 		UsersModule,
 	],
 	controllers: [AppController],
