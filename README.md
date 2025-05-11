@@ -44,6 +44,14 @@ $ pnpm run start:dev
 $ pnpm run start:prod
 ```
 
+```bash
+# delete
+$ sudo docker system prune -a --volumes -f
+
+# watch mode
+$ sudo pnpm run  docker:dev
+```
+
 ## Run tests
 
 ```bash
