@@ -6,7 +6,7 @@ import {
 	Patch,
 	Param,
 	Delete,
-	NotFoundException,
+	NotFoundException, ConflictException, HttpStatus,
 } from '@nestjs/common';
 import { UsersService } from './users.service';
 import { CreateUserDto } from './dto/create-user.dto';
@@ -14,21 +14,38 @@ import { UpdateUserDto } from './dto/update-user.dto';
 
 @Controller('users')
 export class UsersController {
-	constructor(private readonly usersService: UsersService) {}
-
-	@Post('register')
-	createUser(@Body() createUserDto: CreateUserDto) {
-		return this.usersService.create(createUserDto);
+	constructor(private readonly usersService: UsersService) {
 	}
 
-	@Post()
-	async create(@Body() createUserDto: CreateUserDto) {
-		const user = await this.usersService.create(createUserDto);
-		return {
-			status: 'success',
-			data: user,
-		};
+	@Post('/register')
+	async register(@Body() createUserDto: CreateUserDto) {
+		try {
+			const user = await this.usersService.create(createUserDto);
+			return {
+				status: 'success',
+				data: user,
+			};
+		} catch (error) {
+			if (error instanceof ConflictException) {
+				return {
+					status: 'error',
+					error: {
+						message: error.message,
+						code: HttpStatus.CONFLICT, // 409
+					},
+				};
+			}
+			// Handle other errors
+			return {
+				status: 'error',
+				error: {
+					message: error.message || 'Internal server error',
+					code: HttpStatus.INTERNAL_SERVER_ERROR, // 500
+				},
+			};
+		}
 	}
+
 
 	@Get('/all')
 	async findAll() {

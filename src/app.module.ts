@@ -3,12 +3,9 @@ import { AppController } from './app.controller';
 import { AppService } from './app.service';
 import { ConfigModule, ConfigService } from '@nestjs/config';
 import { database_config } from '@configs/configuration.config';
-import * as Joi from "joi";
+import * as Joi from 'joi';
 import { MongooseModule } from '@nestjs/mongoose';
 import { UsersModule } from './users/users.module';
-import { UserRolesModule } from './user-roles/user-roles.module';
-import { TopicsModule } from './topics/topics.module';
-import { SettingsModule } from './settings/settings.module';
 
 @Module({
 	imports: [
@@ -39,9 +36,6 @@ import { SettingsModule } from './settings/settings.module';
 			inject: [ConfigService],
 		}),
 		UsersModule,
-		UserRolesModule,
-		TopicsModule,
-		SettingsModule,
 	],
 	controllers: [AppController],
 	providers: [AppService],
