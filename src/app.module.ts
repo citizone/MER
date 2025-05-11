@@ -27,6 +27,9 @@ import { SettingsModule } from './settings/settings.module';
 			cache: true,
 			expandVariables: true,
 		}),
+		MongooseModule.forRoot(
+			`mongodb://${process.env.DATABASE_USERNAME}:${process.env.DATABASE_PASSWORD}@${process.env.DATABASE_HOST}:${process.env.DATABASE_PORT}/database?authSource=admin`,
+		),
 		MongooseModule.forRootAsync({
 			imports: [ConfigModule],
 			useFactory: async (configService: ConfigService) => ({

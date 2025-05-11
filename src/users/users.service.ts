@@ -1,26 +1,54 @@
-import { Injectable } from '@nestjs/common';
+import { Injectable, NotFoundException } from '@nestjs/common';
+import { InjectModel } from '@nestjs/mongoose';
+import { Model } from 'mongoose';
 import { CreateUserDto } from './dto/create-user.dto';
 import { UpdateUserDto } from './dto/update-user.dto';
+import { User } from './schemas/user.schema';
+import { Document } from 'mongoose';
+
+type UserDocument = User & Document;
 
 @Injectable()
 export class UsersService {
-  create(createUserDto: CreateUserDto) {
-    return 'This action adds a new user';
-  }
+	constructor(@InjectModel(User.name) private userModel: Model<UserDocument>) {
+	}
 
-  findAll() {
-    return `This action returns all users`;
-  }
+	async create(createUserDto: CreateUserDto): Promise<User> {
+		const createdUser = new this.userModel(createUserDto);
+		return createdUser.save();
+	}
 
-  findOne(id: number) {
-    return `This action returns a #${id} user`;
-  }
+	async findAll(): Promise<{ data: User[]; meta: { total: number } }> {
+		const users = await this.userModel.find().exec();
+		return {
+			data: users,
+			meta: { total: users.length },
+		};
+	}
 
-  update(id: number, updateUserDto: UpdateUserDto) {
-    return `This action updates a #${id} user`;
-  }
+	async findOne(id: string): Promise<User> {
+		const user = await this.userModel.findOne({ id }).exec();
+		if (!user) {
+			throw new NotFoundException(`User with id ${id} not found`);
+		}
+		return user;
+	}
 
-  remove(id: number) {
-    return `This action removes a #${id} user`;
-  }
+	async update(id: string, updateUserDto: UpdateUserDto): Promise<User> {
+		const updatedUser = await this.userModel
+			.findOneAndUpdate({ id }, updateUserDto, { new: true })
+			.exec();
+		if (!updatedUser) {
+			throw new NotFoundException(`User with id ${id} not found`);
+		}
+		return updatedUser;
+	}
+
+	async remove(id: string): Promise<User> {
+		const deletedUser = await this.userModel.findOneAndDelete({ id }).exec();
+		if (!deletedUser) {
+			throw new NotFoundException(`User with id ${id} not found`);
+		}
+		return deletedUser;
+	}
 }
