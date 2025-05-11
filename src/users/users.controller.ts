@@ -19,7 +19,8 @@ import { SuccessResponse } from '@common/interfaces/success-response.interface';
 @ApiTags('Users')
 @Controller('users')
 export class UsersController {
-	constructor(private readonly usersService: UsersService) {}
+	constructor(private readonly usersService: UsersService) {
+	}
 
 	@Post('/create')
 	@ApiOperation({ summary: 'Register a new user' })

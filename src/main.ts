@@ -7,7 +7,7 @@ import { AllExceptionsFilter } from '@common/filters/all-exceptions.filter';
 import { SwaggerModule, DocumentBuilder } from '@nestjs/swagger';
 
 async function bootstrap() {
-    const app = await NestFactory.create(AppModule);
+	const app = await NestFactory.create(AppModule);
 
 	const config = new DocumentBuilder()
 		.setTitle('Users API')
@@ -17,7 +17,7 @@ async function bootstrap() {
 	const document = SwaggerModule.createDocument(app, config);
 	SwaggerModule.setup('api', app, document);
 
-    app.useGlobalFilters(new AllExceptionsFilter());
+	app.useGlobalFilters(new AllExceptionsFilter());
 	const config_service = app.get(ConfigService);
 	const logger = new Logger(bootstrap.name);
 	const database_env = config_service.get<DatabaseConfig>('database');
