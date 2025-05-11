@@ -7,6 +7,9 @@
 	  "@configs/*": [
 		"src/configs/*"
 	  ],
+	  "@common/*": [
+		"src/common/*"
+	  ],
 	  "@repositories/*": [
 		"src/repositories/*"
 	  ]

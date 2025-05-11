@@ -2,115 +2,73 @@ import {
 	Controller,
 	Get,
 	Post,
-	Body,
 	Patch,
-	Param,
 	Delete,
-	NotFoundException, ConflictException, HttpStatus,
+	Param,
+	Body,
+	HttpStatus,
+	ParseUUIDPipe,
 } from '@nestjs/common';
+import { ApiTags, ApiOperation, ApiResponse } from '@nestjs/swagger';
 import { UsersService } from './users.service';
 import { CreateUserDto } from './dto/create-user.dto';
 import { UpdateUserDto } from './dto/update-user.dto';
+import { ApiResponseHelper } from '@common/helpers/api-response.helper';
+import { SuccessResponse } from '@common/interfaces/success-response.interface';
 
+@ApiTags('Users')
 @Controller('users')
 export class UsersController {
-	constructor(private readonly usersService: UsersService) {
-	}
+	constructor(private readonly usersService: UsersService) {}
 
 	@Post('/register')
-	async register(@Body() createUserDto: CreateUserDto) {
-		try {
-			const user = await this.usersService.create(createUserDto);
-			return {
-				status: 'success',
-				data: user,
-			};
-		} catch (error) {
-			if (error instanceof ConflictException) {
-				return {
-					status: 'error',
-					error: {
-						message: error.message,
-						code: HttpStatus.CONFLICT, // 409
-					},
-				};
-			}
-			// Handle other errors
-			return {
-				status: 'error',
-				error: {
-					message: error.message || 'Internal server error',
-					code: HttpStatus.INTERNAL_SERVER_ERROR, // 500
-				},
-			};
-		}
+	@ApiOperation({ summary: 'Register a new user' })
+	@ApiResponse({ status: HttpStatus.CREATED, description: 'User successfully registered' })
+	@ApiResponse({ status: HttpStatus.CONFLICT, description: 'User already exists' })
+	async register(@Body() createUserDto: CreateUserDto): Promise<SuccessResponse> {
+		const user = await this.usersService.create(createUserDto);
+		return ApiResponseHelper.success(user, HttpStatus.CREATED);
 	}
 
-
 	@Get('/all')
-	async findAll() {
+	@ApiOperation({ summary: 'Get all users with pagination' })
+	@ApiResponse({ status: HttpStatus.OK, description: 'List of users retrieved' })
+	async findAll(): Promise<SuccessResponse> {
 		const result = await this.usersService.findAll();
-		return {
-			status: 'success',
-			data: result.data,
-			meta: result.meta,
-		};
+		return ApiResponseHelper.success(result.data, HttpStatus.OK, result.meta);
 	}
 
 	@Get(':id')
-	async findOne(@Param('id') id: string) {
-		try {
-			const user = await this.usersService.findOne(id);
-			return {
-				status: 'success',
-				data: user,
-			};
-		} catch (error) {
-			return {
-				status: 'error',
-				error: {
-					code: error.status || 500,
-					message: error.message || 'Internal server error',
-				},
-			};
-		}
+	@ApiOperation({ summary: 'Get a user by ID' })
+	@ApiResponse({ status: HttpStatus.OK, description: 'User found' })
+	@ApiResponse({ status: HttpStatus.NOT_FOUND, description: 'User not found' })
+	async findOne(
+		@Param('id', ParseUUIDPipe) id: string,
+	): Promise<SuccessResponse> {
+		const user = await this.usersService.findOne(id);
+		return ApiResponseHelper.success(user);
 	}
 
 	@Patch(':id')
-	async update(@Param('id') id: string, @Body() updateUserDto: UpdateUserDto) {
-		try {
-			const user = await this.usersService.update(id, updateUserDto);
-			return {
-				status: 'success',
-				data: user,
-			};
-		} catch (error) {
-			return {
-				status: 'error',
-				error: {
-					code: error.status || 500,
-					message: error.message || 'Internal server error',
-				},
-			};
-		}
+	@ApiOperation({ summary: 'Update a user by ID' })
+	@ApiResponse({ status: HttpStatus.OK, description: 'User updated successfully' })
+	@ApiResponse({ status: HttpStatus.NOT_FOUND, description: 'User not found' })
+	async update(
+		@Param('id', ParseUUIDPipe) id: string,
+		@Body() updateUserDto: UpdateUserDto,
+	): Promise<SuccessResponse> {
+		const user = await this.usersService.update(id, updateUserDto);
+		return ApiResponseHelper.success(user);
 	}
 
 	@Delete(':id')
-	async remove(@Param('id') id: string) {
-		try {
-			const user = await this.usersService.remove(id);
-			return {
-				status: 'success',
-				data: user,
-			};
-		} catch (error) {
-			return {
-				status: 'error',
-				error: {
-					code: error.status || 500,
-					message: error.message || 'Internal server error',
-				},
-			};
-		}
+	@ApiOperation({ summary: 'Delete a user by ID' })
+	@ApiResponse({ status: HttpStatus.OK, description: 'User deleted successfully' })
+	@ApiResponse({ status: HttpStatus.NOT_FOUND, description: 'User not found' })
+	async remove(
+		@Param('id', ParseUUIDPipe) id: string,
+	): Promise<SuccessResponse> {
+		const user = await this.usersService.remove(id);
+		return ApiResponseHelper.success(user);
 	}
 }
