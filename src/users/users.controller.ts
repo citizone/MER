@@ -21,7 +21,7 @@ import { SuccessResponse } from '@common/interfaces/success-response.interface';
 export class UsersController {
 	constructor(private readonly usersService: UsersService) {}
 
-	@Post('/register')
+	@Post('/create')
 	@ApiOperation({ summary: 'Register a new user' })
 	@ApiResponse({ status: HttpStatus.CREATED, description: 'User successfully registered' })
 	@ApiResponse({ status: HttpStatus.CONFLICT, description: 'User already exists' })
