@@ -1,6 +1,6 @@
 import { ConflictException, Injectable, NotFoundException } from '@nestjs/common';
 import { InjectModel } from '@nestjs/mongoose';
-import { Model } from 'mongoose';
+import { Model, SortOrder } from 'mongoose';
 import { validate as isValidUUID } from 'uuid';
 import { CreateUserDto } from './dto/create-user.dto';
 import { UpdateUserDto } from './dto/update-user.dto';
@@ -30,10 +30,7 @@ export class UsersService {
 		}
 
 		const query = {
-			$or: [
-				...(email ? [{ email }] : []),
-				...(id ? [{ id }] : []),
-			],
+			$or: [...(email ? [{ email }] : []), ...(id ? [{ id }] : [])],
 		};
 
 		const user = await this.userModel.findOne(query).lean().exec();
@@ -78,7 +75,7 @@ export class UsersService {
 	 */
 	async findAll(page = 1, limit = 10): Promise<{
 		data: User[];
-		meta: { total: number, page: number, limit: number }
+		meta: { total: number; page: number; limit: number };
 	}> {
 		const skip = (page - 1) * limit;
 		const [users, total] = await Promise.all([
@@ -91,14 +88,51 @@ export class UsersService {
 		};
 	}
 
-	async searchUsers(query: { name?: string; email?: string }): Promise<{ data: User[]; meta: { total: number } }> {
+	/**
+	 * Advanced search for users by name and/or email with sorting and pagination.
+	 * @param query - Search criteria (name, email, sortBy, sortOrder, page, limit).
+	 * @returns List of matching users and metadata.
+	 */
+	async searchUsers(query: {
+		name?: string;
+		email?: string;
+		sortBy?: 'asc' | 'desc'; // Field to sort by (e.g., 'name', 'email')
+		sortOrder?: 'asc' | 'desc'; // Sort direction
+		page?: number; // Pagination page
+		limit?: number; // Number of results per page
+	}): Promise<{ data: User[]; meta: { total: number; page: number; limit: number } }> {
+		const { name, email, sortBy, sortOrder = 'asc', page = 1, limit = 10 } = query;
+
+		// Build the filter for name and email (case-insensitive partial matches)
 		const filter: any = {};
-		if (query.name) filter.name = { $regex: query.name, $options: 'i' };
-		if (query.email) filter.email = { $regex: query.email, $options: 'i' };
-		const users = await this.userModel.find(filter).lean().select('-__v').exec();
+		if (name) filter.name = { $regex: name, $options: 'i' };
+		if (email) filter.email = { $regex: email, $options: 'i' };
+
+		// Validate sortBy field (restrict to allowed fields to prevent injection)
+		const validSortFields = ['name', 'email'];
+		const sortField = validSortFields.includes(sortBy ?? '') ? sortBy! : 'name'; // Default to 'name' if invalid
+		const sortDirection = sortOrder === 'desc' ? -1 : 1;
+		const sortOptions: [string, SortOrder][] = [[sortField, sortDirection === -1 ? 'desc' : 'asc']];
+
+		// Calculate pagination
+		const skip = (page - 1) * limit;
+
+		// Execute query with filtering, sorting, and pagination
+		const [users, total] = await Promise.all([
+			this.userModel
+				.find(filter)
+				.sort(sortOptions)
+				.skip(skip)
+				.limit(limit)
+				.lean()
+				.select('-__v')
+				.exec(),
+			this.userModel.countDocuments(filter).exec(),
+		]);
+
 		return {
 			data: users,
-			meta: { total: users.length },
+			meta: { total, page, limit },
 		};
 	}
 

@@ -62,6 +62,23 @@ export class UsersController {
 		return ApiResponseHelper.success(user);
 	}
 
+	@Post('/search')
+	@ApiOperation({ summary: 'Search users by name and/or email with sorting and pagination' })
+	@ApiResponse({ status: HttpStatus.OK, description: 'List of matching users' })
+	async searchUsers(
+		@Body() searchQuery: {
+			name?: string;
+			email?: string;
+			sortBy?: 'asc' | 'desc';
+			sortOrder?: 'asc' | 'desc';
+			page?: number;
+			limit?: number;
+		},
+	): Promise<SuccessResponse> {
+		const result = await this.usersService.searchUsers(searchQuery);
+		return ApiResponseHelper.success(result.data, HttpStatus.OK, result.meta);
+	}
+
 	@Delete(':id')
 	@ApiOperation({ summary: 'Delete a user by ID' })
 	@ApiResponse({ status: HttpStatus.OK, description: 'User deleted successfully' })
