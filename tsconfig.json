@@ -12,6 +12,57 @@
 	  ],
 	  "@repositories/*": [
 		"src/repositories/*"
+	  ],
+	  "@root/*": [
+		"./*"
+	  ],
+	  "@src/*": [
+		"src/*"
+	  ],
+	  "@env/*": [
+		"env/*"
+	  ],
+	  "@controllers/*": [
+		"src/controllers/*"
+	  ],
+	  "@handlers/*": [
+		"src/handlers/*"
+	  ],
+	  "@helpers/*": [
+		"src/helpers/*"
+	  ],
+	  "@middlewares/*": [
+		"src/middlewares/*"
+	  ],
+	  "@models/*": [
+		"src/models/*"
+	  ],
+	  "@routes/*": [
+		"src/routes/*"
+	  ],
+	  "@socket/*": [
+		"src/socket/*"
+	  ],
+	  "@types/*": [
+		"src/types/*"
+	  ],
+	  "@utils/*": [
+		"src/utils/*"
+	  ],
+	  "@constants/*": [
+		"src/common/constants/*"
+	  ],
+	  "@services/*": [
+		"src/services/*"
+	  ],
+	  "@queues/*": [
+		"src/queues/*"
+	  ],
+	  "@workers/*": [
+		"src/workers/*"
+	  ],
+	  "@interfaces/*": [
+		"src/interfaces/*"
 	  ]
 	},
 	"module": "commonjs",
