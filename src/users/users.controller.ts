@@ -9,12 +9,14 @@ import {
 	HttpStatus,
 	ParseUUIDPipe,
 } from '@nestjs/common';
-import { ApiTags, ApiOperation, ApiResponse } from '@nestjs/swagger';
+import { ApiTags, ApiOperation, ApiResponse, ApiBody } from '@nestjs/swagger';
 import { UsersService } from './users.service';
 import { CreateUserDto } from './dto/create-user.dto';
 import { UpdateUserDto } from './dto/update-user.dto';
 import { ApiResponseHelper } from '@common/helpers/api-response.helper';
 import { SuccessResponse } from '@common/interfaces/success-response.interface';
+import { SearchUserDto } from './dto/search-user.dto';
+import { User } from './schemas/user.schema';
 
 @ApiTags('Users')
 @Controller('users')
@@ -41,7 +43,7 @@ export class UsersController {
 
 	@Get(':id')
 	@ApiOperation({ summary: 'Get a user by ID' })
-	@ApiResponse({ status: HttpStatus.OK, description: 'User found' })
+	@ApiResponse({ status: HttpStatus.OK, description: 'Get a user by ID' })
 	@ApiResponse({ status: HttpStatus.NOT_FOUND, description: 'User not found' })
 	async findOne(
 		@Param('id', ParseUUIDPipe) id: string,
@@ -60,6 +62,19 @@ export class UsersController {
 	): Promise<SuccessResponse> {
 		const user = await this.usersService.update(id, updateUserDto);
 		return ApiResponseHelper.success(user);
+	}
+
+	@Post('/search')
+	@ApiOperation({ summary: 'Search users by name and/or email with sorting and pagination' })
+	@ApiBody({ type: SearchUserDto }) // Document the request body
+	@ApiResponse({
+		status: HttpStatus.OK,
+		description: 'List of matching users',
+		type: [User], // Array of User for response
+	})
+	async searchUsers(@Body() searchQuery: SearchUserDto): Promise<SuccessResponse> {
+		const result = await this.usersService.searchUsers(searchQuery);
+		return ApiResponseHelper.success(result.data, HttpStatus.OK, result.meta);
 	}
 
 	@Delete(':id')

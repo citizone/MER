@@ -1,29 +1,44 @@
 import { NestFactory } from '@nestjs/core';
-import { AppModule } from './app.module';
 import { ConfigService } from '@nestjs/config';
-import { Logger } from '@nestjs/common';
+import { INestApplication, Logger } from '@nestjs/common';
+import { AppModule } from './app.module';
 import { DatabaseConfig } from '@configs/configuration.config';
 import { AllExceptionsFilter } from '@common/filters/all-exceptions.filter';
-import { SwaggerModule, DocumentBuilder } from '@nestjs/swagger';
+import { setupSwagger } from './swagger.module';
+import { APP_MESSAGES } from '@common/constants/messages';
 
 async function bootstrap() {
-	const app = await NestFactory.create(AppModule);
+	const logger = new Logger('Bootstrap');
+	let app: INestApplication<any>;
 
-	const config = new DocumentBuilder()
-		.setTitle('Users API')
-		.setDescription('The Users API description')
-		.setVersion('1.0')
-		.build();
-	const document = SwaggerModule.createDocument(app, config);
-	SwaggerModule.setup('api', app, document);
+	try {
+		// Initialize NestJS application
+		app = await NestFactory.create(AppModule);
 
-	app.useGlobalFilters(new AllExceptionsFilter());
-	const config_service = app.get(ConfigService);
-	const logger = new Logger(bootstrap.name);
-	const database_env = config_service.get<DatabaseConfig>('database');
-	logger.debug(database_env);
-	logger.debug(process.env.PORT);
-	await app.listen(process.env.PORT ?? 3000);
+		// Get ConfigService
+		const configService = app.get(ConfigService);
+
+		// Load port configuration
+		const port = configService.get<number>('PORT') ?? 3000;
+
+		// Setup Swagger
+		setupSwagger(app, configService);
+
+		// Apply global filters
+		app.useGlobalFilters(new AllExceptionsFilter());
+
+		// Log configuration details
+		const databaseEnv = configService.get('database') as DatabaseConfig;
+		logger.debug(`${APP_MESSAGES.DATABASE_CONFIG_LOG}: ${JSON.stringify(databaseEnv)}`);
+		logger.debug(APP_MESSAGES.SERVER_PORT_LOG(port));
+
+		// Start the server
+		await app.listen(port);
+		logger.log(APP_MESSAGES.BOOTSTRAP_SUCCESS(port));
+	} catch (error) {
+		logger.error(`${APP_MESSAGES.BOOTSTRAP_FAILED}: ${error.message}`, error.stack);
+		process.exit(1);
+	}
 }
 
 bootstrap();
