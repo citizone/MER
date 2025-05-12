@@ -5,7 +5,8 @@ import { validate as isValidUUID } from 'uuid';
 import { CreateUserDto } from './dto/create-user.dto';
 import { UpdateUserDto } from './dto/update-user.dto';
 import { User } from './schemas/user.schema';
-import { USER_ERRORS } from '@common/errors/error.constants';import { SearchUserDto } from './dto/search-user.dto';
+import { USER_ERRORS } from '@common/errors/error.constants';
+import { SearchUserDto } from './dto/search-user.dto';
 
 type UserDocument = User & Document;
 
