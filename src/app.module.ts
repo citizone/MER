@@ -25,7 +25,7 @@ import { UsersModule } from './users/users.module';
 			expandVariables: true,
 		}),
 		MongooseModule.forRoot(
-			`mongodb://${process.env.DATABASE_USERNAME}:${process.env.DATABASE_PASSWORD}@${process.env.DATABASE_HOST}:${process.env.DATABASE_PORT}/database?authSource=admin`,
+			`mongodb://${process.env.DATABASE_USERNAME}:${process.env.DATABASE_PASSWORD}@${process.env.DATABASE_HOST}:${process.env.DATABASE_PORT}/${process.env.DATABASE_NAME}?authSource=admin`,
 		),
 		UsersModule,
 	],
