@@ -5,7 +5,7 @@ import { validate as isValidUUID } from 'uuid';
 import { CreateUserDto } from './dto/create-user.dto';
 import { UpdateUserDto } from './dto/update-user.dto';
 import { User } from './schemas/user.schema';
-import { USER_ERRORS } from '@common/errors/error.constants';
+import { USER_ERRORS } from '@common/errors/error.constants';import { SearchUserDto } from './dto/search-user.dto';
 
 type UserDocument = User & Document;
 
@@ -93,14 +93,10 @@ export class UsersService {
 	 * @param query - Search criteria (name, email, sortBy, sortOrder, page, limit).
 	 * @returns List of matching users and metadata.
 	 */
-	async searchUsers(query: {
-		name?: string;
-		email?: string;
-		sortBy?: 'asc' | 'desc'; // Field to sort by (e.g., 'name', 'email')
-		sortOrder?: 'asc' | 'desc'; // Sort direction
-		page?: number; // Pagination page
-		limit?: number; // Number of results per page
-	}): Promise<{ data: User[]; meta: { total: number; page: number; limit: number } }> {
+	async searchUsers(query: SearchUserDto): Promise<{
+		data: User[];
+		meta: { total: number; page: number; limit: number }
+	}> {
 		const { name, email, sortBy, sortOrder = 'asc', page = 1, limit = 10 } = query;
 
 		// Build the filter for name and email (case-insensitive partial matches)
