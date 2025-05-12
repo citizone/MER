@@ -5,6 +5,7 @@ import { AppModule } from './app.module';
 import { DatabaseConfig } from '@configs/configuration.config';
 import { AllExceptionsFilter } from '@common/filters/all-exceptions.filter';
 import { setupSwagger } from './swagger.module';
+import { APP_MESSAGES } from '@common/constants/messages';
 
 async function bootstrap() {
 	const logger = new Logger('Bootstrap');
@@ -28,15 +29,14 @@ async function bootstrap() {
 
 		// Log configuration details
 		const databaseEnv = configService.get('database') as DatabaseConfig;
-		logger.debug(`Database config: ${JSON.stringify(databaseEnv)}`);
-		logger.debug(`Server running on port: ${port}`);
+		logger.debug(`${APP_MESSAGES.DATABASE_CONFIG_LOG}: ${JSON.stringify(databaseEnv)}`);
+		logger.debug(APP_MESSAGES.SERVER_PORT_LOG(port));
 
 		// Start the server
 		await app.listen(port);
-		logger.log(`Application started successfully on port ${port}`);
-
+		logger.log(APP_MESSAGES.BOOTSTRAP_SUCCESS(port));
 	} catch (error) {
-		logger.error(`Failed to start application: ${error.message}`, error.stack);
+		logger.error(`${APP_MESSAGES.BOOTSTRAP_FAILED}: ${error.message}`, error.stack);
 		process.exit(1);
 	}
 }
