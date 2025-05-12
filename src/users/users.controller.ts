@@ -43,7 +43,7 @@ export class UsersController {
 
 	@Get(':id')
 	@ApiOperation({ summary: 'Get a user by ID' })
-	@ApiResponse({ status: HttpStatus.OK, description: 'User found' })
+	@ApiResponse({ status: HttpStatus.OK, description: 'Get a user by ID' })
 	@ApiResponse({ status: HttpStatus.NOT_FOUND, description: 'User not found' })
 	async findOne(
 		@Param('id', ParseUUIDPipe) id: string,
