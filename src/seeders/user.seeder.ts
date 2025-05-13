@@ -2,8 +2,21 @@ import { Injectable, Logger, Inject } from '@nestjs/common';
 import { InjectModel } from '@nestjs/mongoose';
 import { Model, Connection } from 'mongoose';
 import * as bcrypt from 'bcryptjs';
+import { v4 as uuidv4 } from 'uuid';
+import { faker } from '@faker-js/faker';
 import { User } from '@users/schemas/user.schema';
+import { SEEDER_MESSAGES, ERROR_MESSAGES } from '@common/constants/messages';
 
+interface SeededUser {
+	id: string;
+	name: string;
+	email: string;
+	password: string;
+}
+
+/**
+ * Service for seeding and clearing user data in the database.
+ */
 @Injectable()
 export class UserSeeder {
 	private readonly logger = new Logger(UserSeeder.name);
@@ -11,64 +24,90 @@ export class UserSeeder {
 	constructor(
 		@InjectModel(User.name) private readonly userModel: Model<User>,
 		@Inject('NativeConnection') private readonly connection: Connection,
-	) {}
+	) {
+	}
+
+	/**
+	 * Validates MongoDB connection status.
+	 * @throws Error if MongoDB is not connected.
+	 */
+	private ensureMongoConnection(): void {
+		if (this.connection.readyState !== 1) {
+			this.logger.error(SEEDER_MESSAGES.USER_SEEDER.MONGO_NOT_CONNECTED);
+			throw new Error(ERROR_MESSAGES.MONGO_CONNECTION_FAILED);
+		}
+	}
 
 	/**
 	 * Deletes all users from the database.
 	 */
-	async clear() {
-		this.logger.log('🧹 Starting user data clearing process...');
-
-		if (this.connection.readyState !== 1) {
-			this.logger.error('MongoDB is not connected!');
-			throw new Error('MongoDB connection failed');
-		}
+	async clear(): Promise<void> {
+		this.logger.log(SEEDER_MESSAGES.USER_SEEDER.CLEAR_START);
+		this.ensureMongoConnection();
 
 		try {
 			await this.userModel.deleteMany({}).exec();
-			this.logger.log('✅ All user data cleared successfully!');
+			this.logger.log(SEEDER_MESSAGES.USER_SEEDER.CLEAR_SUCCESS);
 		} catch (error) {
-			this.logger.error('❌ Failed to clear user data:', error);
+			this.logger.error(`${SEEDER_MESSAGES.USER_SEEDER.CLEAR_ERROR}: ${error.message}`, error.stack);
 			throw error;
 		}
 	}
 
-	// Generate a list of users dynamically
-	private async generateUsers(count: number): Promise<Array<{ name: string; email: string; password: string }>> {
-		const users: Array<{ name: string; email: string; password: string }> = [];
-		for (let i = 1; i <= count; i++) {
-			users.push({
-				name: `User ${i}`,
-				email: `user${i}@gmail.com`,
-				password: await bcrypt.hash(`password${i}`, 10), // Unique password for each user
-			});
-		}
-		return users;
+	/**
+	 * Generates a list of random users using faker.
+	 * @param count - Number of users to generate.
+	 * @returns Array of user objects with id, name, email, and hashed password.
+	 */
+	private async generateUsers(count: number): Promise<SeededUser[]> {
+		return Array.from({ length: count }, async () => {
+			const firstName = faker.person.firstName();
+			const lastName = faker.person.lastName();
+			return {
+				id: uuidv4(),
+				name: `${firstName} ${lastName}`,
+				email: faker.internet.email({ firstName, lastName }),
+				password: await bcrypt.hash(faker.internet.password({ length: 12 }), 10),
+			};
+		}).reduce(async (accPromise, userPromise) => {
+			const acc = await accPromise;
+			acc.push(await userPromise);
+			return acc;
+		}, Promise.resolve([] as SeededUser[]));
 	}
 
-	async seed(count: number = 10) { // Default to 10 users, configurable
-		this.logger.log('🚀 Starting seeding process...');
+	/**
+	 * Seeds the database with random users.
+	 * @param count - Number of users to seed (default: 10).
+	 */
+	async seed(count: number = 10): Promise<void> {
+		this.logger.log(SEEDER_MESSAGES.USER_SEEDER.SEED_START);
+		this.ensureMongoConnection();
 
-		if (this.connection.readyState !== 1) {
-			this.logger.error('MongoDB is not connected!');
-			throw new Error('MongoDB connection failed');
-		}
-
-		// Generate users dynamically
 		const users = await this.generateUsers(count);
 
-		await Promise.all(
-			users.map(async (user) => {
-				const existingUser = await this.userModel.findOne({ email: user.email });
-				if (!existingUser) {
-					await this.userModel.create(user);
-					this.logger.log(`Created user: ${user.email}`);
-				} else {
-					this.logger.log(`User already exists: ${user.email}`);
-				}
-			}),
-		);
+		try {
+			const bulkOps = users.map((user) => ({
+				insertOne: {
+					document: user,
+				},
+			}));
 
-		this.logger.log('✅ Seeding completed successfully!');
+			const result = await this.userModel.bulkWrite(bulkOps, { ordered: false });
+
+			users.forEach((user) => {
+				const wasInserted = Object.values(result.insertedIds).some((id) => id.toString() === user.id);
+				this.logger.log(
+					wasInserted
+						? SEEDER_MESSAGES.USER_SEEDER.SEED_USER_CREATED.replace('{{email}}', user.email)
+						: SEEDER_MESSAGES.USER_SEEDER.SEED_USER_EXISTS.replace('{{email}}', user.email),
+				);
+			});
+
+			this.logger.log(SEEDER_MESSAGES.USER_SEEDER.SEED_SUCCESS);
+		} catch (error) {
+			this.logger.error(`Failed to seed users: ${error.message}`, error.stack);
+			throw error;
+		}
 	}
 }
