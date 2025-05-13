@@ -7,6 +7,7 @@ import {
 	Param,
 	Body,
 	HttpStatus,
+	ValidationPipe,
 	ParseUUIDPipe,
 } from '@nestjs/common';
 import { ApiTags, ApiOperation, ApiResponse, ApiBody } from '@nestjs/swagger';
@@ -17,6 +18,7 @@ import { ApiResponseHelper } from '@common/helpers/api-response.helper';
 import { SuccessResponse } from '@common/interfaces/success-response.interface';
 import { SearchUserDto } from './dto/search-user.dto';
 import { User } from './schemas/user.schema';
+import { GetUserPageLimitDto } from '@users/dto/get-user-page-limit.dto';
 
 @ApiTags('Users')
 @Controller('users')
@@ -33,11 +35,25 @@ export class UsersController {
 		return ApiResponseHelper.success(user, HttpStatus.CREATED);
 	}
 
-	@Get('/all')
+	@Get('/getAll')
 	@ApiOperation({ summary: 'Get all users with pagination' })
 	@ApiResponse({ status: HttpStatus.OK, description: 'List of users retrieved' })
 	async findAll(): Promise<SuccessResponse> {
-		const result = await this.usersService.findAll();
+		const result = await this.usersService.getAll();
+		return ApiResponseHelper.success(result.data, HttpStatus.OK, result.meta);
+	}
+
+	@Post('/limit')
+	@ApiOperation({ summary: 'Get users with pagination and keyword filtering' })
+	@ApiResponse({ status: HttpStatus.OK, description: 'List of users retrieved' })
+	async getPageLimit(
+		@Body(ValidationPipe) body: GetUserPageLimitDto,
+	): Promise<SuccessResponse> {
+		const result = await this.usersService.getUserPageLimit(
+			body.page,
+			body.limit,
+			body.condition,
+		);
 		return ApiResponseHelper.success(result.data, HttpStatus.OK, result.meta);
 	}
 

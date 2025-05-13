@@ -7,6 +7,7 @@ import { UpdateUserDto } from './dto/update-user.dto';
 import { User } from './schemas/user.schema';
 import { USER_ERRORS } from '@common/errors/error.constants';
 import { SearchUserDto } from './dto/search-user.dto';
+import { GetUserPageLimitDto } from './dto/get-user-page-limit.dto';
 
 type UserDocument = User & Document;
 
@@ -71,21 +72,80 @@ export class UsersService {
 	}
 
 	/**
-	 * Retrieves all users with pagination metadata.
-	 * @returns List of users and metadata.
+	 * Retrieves all users without pagination.
+	 * @returns List of all users and metadata with total count.
 	 */
-	async findAll(page = 1, limit = 10): Promise<{
+	async getAll(): Promise<{
 		data: User[];
-		meta: { total: number; page: number; limit: number };
+		meta: { total: number };
 	}> {
-		const skip = (page - 1) * limit;
 		const [users, total] = await Promise.all([
-			this.userModel.find().skip(skip).limit(limit).lean().select('-__v').exec(),
+			this.userModel.find().lean().select('-__v -password').exec(),
 			this.userModel.countDocuments().exec(),
 		]);
 		return {
 			data: users,
-			meta: { total, page, limit },
+			meta: {
+				total,
+			},
+		};
+	}
+
+	/**
+	 * Retrieves users with validated pagination and keyword filtering.
+	 * @param page - The page number (default: 1, minimum: 1).
+	 * @param limit - The number of users per page (default: 10, minimum: 1, maximum: 100).
+	 * @param condition - Keyword to filter name and email (case-insensitive).
+	 * @returns List of users and pagination metadata including total pages.
+	 */
+	async getUserPageLimit(
+		page: number = 1,
+		limit: number = 10,
+		condition?: string,
+	): Promise<{
+		data: User[];
+		meta: { total: number; page: number; limit: number; totalPages: number };
+	}> {
+		// Validate and sanitize inputs
+		const sanitizedPage = Math.max(1, Math.floor(Number(page) || 1)); // Ensure page >= 1
+		const sanitizedLimit = Math.max(1, Math.min(100, Math.floor(Number(limit) || 10))); // Ensure 1 <= limit <= 100
+
+		// Build filter from condition
+		const filter: any = condition
+			? {
+				$or: [
+					{ name: { $regex: condition, $options: 'i' } },
+					{ email: { $regex: condition, $options: 'i' } },
+				],
+			}
+			: {};
+
+		// Calculate skip value for pagination
+		const skip = (sanitizedPage - 1) * sanitizedLimit;
+
+		// Execute queries in parallel
+		const [users, total] = await Promise.all([
+			this.userModel
+				.find(filter)
+				.skip(skip)
+				.limit(sanitizedLimit)
+				.lean()
+				.select('-__v -password') // Exclude __v and password
+				.exec(),
+			this.userModel.countDocuments(filter).exec(),
+		]);
+
+		// Calculate total pages
+		const totalPages = Math.ceil(total / sanitizedLimit);
+
+		return {
+			data: users,
+			meta: {
+				total,
+				page: sanitizedPage,
+				limit: sanitizedLimit,
+				totalPages,
+			},
 		};
 	}
 
@@ -96,7 +156,7 @@ export class UsersService {
 	 */
 	async searchUsers(query: SearchUserDto): Promise<{
 		data: User[];
-		meta: { total: number; page: number; limit: number }
+		meta: { total: number; page: number; limit: number };
 	}> {
 		const { name, email, sortBy, sortOrder = 'asc', page = 1, limit = 10 } = query;
 
