@@ -68,7 +68,7 @@ export function setupSwagger(app: INestApplication, configService: ConfigService
 		const swaggerDocument = SwaggerModule.createDocument(app, swaggerConfig);
 
 		// Hide specific schemas in Swagger
-		const schemasToHide = ['User', 'CreateUserDto', 'UpdateUserDto', 'SearchUserDto'];
+		const schemasToHide = ['User', 'CreateUserDto', 'UpdateUserDto', 'SearchUserDto','GetUserPageLimitDto'];
 		hideSwaggerSchemas(swaggerDocument, schemasToHide);
 
 		// Setup Swagger UI at /api
