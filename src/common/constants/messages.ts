@@ -3,4 +3,21 @@ export const APP_MESSAGES = {
 	BOOTSTRAP_FAILED: 'Failed to start application',
 	DATABASE_CONFIG_LOG: 'Database config',
 	SERVER_PORT_LOG: (port: number) => `Server running on port: ${port}`,
-} as const;
+};
+
+export const SEEDER_MESSAGES = {
+	USER_SEEDER: {
+		CLEAR_START: '🧹 Starting user data clearing process...',
+		CLEAR_SUCCESS: '✅ All user data cleared successfully!',
+		CLEAR_ERROR: '❌ Failed to clear user data',
+		SEED_START: '🚀 Starting seeding process...',
+		SEED_SUCCESS: '✅ Seeding completed successfully!',
+		SEED_USER_CREATED: 'Created user: {{email}}',
+		SEED_USER_EXISTS: 'User already exists: {{email}}',
+		MONGO_NOT_CONNECTED: 'MongoDB is not connected!',
+	},
+};
+
+export const ERROR_MESSAGES = {
+	MONGO_CONNECTION_FAILED: 'MongoDB connection failed',
+};

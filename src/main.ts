@@ -8,6 +8,7 @@ import { setupSwagger } from './swagger.module';
 import { APP_MESSAGES } from '@common/constants/messages';
 import { UserSeeder } from './seeders/user.seeder';
 import { getConnectionToken } from '@nestjs/mongoose';
+import * as process from 'node:process';
 
 async function bootstrap() {
 	const logger = new Logger('Bootstrap');
@@ -26,12 +27,12 @@ async function bootstrap() {
 		logger.debug('✅ MongoDB connection established successfully');
 
 		// Run seeder in development mode
-		const nodeEnv = configService.get<string>('NODE_ENV');
-		if (nodeEnv === 'development') {
+		const seed = process.env.SEED_COUNT_STATUS ?? 'OFF';
+		if (seed === 'ON') {
 			console.log('🚀 Starting seeding process...');
 			const usersSeeder = app.get(UserSeeder);
 			await usersSeeder.clear();
-			await usersSeeder.seed();
+			await usersSeeder.seed(process.env.SEED_COUNT ? parseInt(process.env.SEED_COUNT) : 10);
 			console.log('🚀 Successfully seeded users.');
 		}
 
