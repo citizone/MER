@@ -6,19 +6,47 @@ import { User } from '@users/schemas/user.schema';
 
 @Injectable()
 export class UserSeeder {
-	clear() {
-		this.logger.log('🚀 Method not implemented.');
-	}
-
 	private readonly logger = new Logger(UserSeeder.name);
 
 	constructor(
 		@InjectModel(User.name) private readonly userModel: Model<User>,
-		@Inject('NativeConnection') private readonly connection: Connection, // Inject using token
-	) {
+		@Inject('NativeConnection') private readonly connection: Connection,
+	) {}
+
+	/**
+	 * Deletes all users from the database.
+	 */
+	async clear() {
+		this.logger.log('🧹 Starting user data clearing process...');
+
+		if (this.connection.readyState !== 1) {
+			this.logger.error('MongoDB is not connected!');
+			throw new Error('MongoDB connection failed');
+		}
+
+		try {
+			await this.userModel.deleteMany({}).exec();
+			this.logger.log('✅ All user data cleared successfully!');
+		} catch (error) {
+			this.logger.error('❌ Failed to clear user data:', error);
+			throw error;
+		}
 	}
 
-	async seed() {
+	// Generate a list of users dynamically
+	private async generateUsers(count: number): Promise<Array<{ name: string; email: string; password: string }>> {
+		const users: Array<{ name: string; email: string; password: string }> = [];
+		for (let i = 1; i <= count; i++) {
+			users.push({
+				name: `User ${i}`,
+				email: `user${i}@gmail.com`,
+				password: await bcrypt.hash(`password${i}`, 10), // Unique password for each user
+			});
+		}
+		return users;
+	}
+
+	async seed(count: number = 10) { // Default to 10 users, configurable
 		this.logger.log('🚀 Starting seeding process...');
 
 		if (this.connection.readyState !== 1) {
@@ -26,18 +54,8 @@ export class UserSeeder {
 			throw new Error('MongoDB connection failed');
 		}
 
-		const users = [
-			{
-				name: 'John Doe',
-				email: 'john@example.com',
-				password: await bcrypt.hash('password123', 10),
-			},
-			{
-				name: 'Jane Smith',
-				email: 'jane@example.com',
-				password: await bcrypt.hash('password123', 10),
-			},
-		];
+		// Generate users dynamically
+		const users = await this.generateUsers(count);
 
 		await Promise.all(
 			users.map(async (user) => {

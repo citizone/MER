@@ -30,6 +30,7 @@ async function bootstrap() {
 		if (nodeEnv === 'development') {
 			console.log('🚀 Starting seeding process...');
 			const usersSeeder = app.get(UserSeeder);
+			await usersSeeder.clear();
 			await usersSeeder.seed();
 			console.log('🚀 Successfully seeded users.');
 		}
