@@ -5,7 +5,9 @@ import { ConfigModule, ConfigService } from '@nestjs/config';
 import { database_config } from '@configs/configuration.config';
 import * as Joi from 'joi';
 import { MongooseModule } from '@nestjs/mongoose';
-import { UsersModule } from './users/users.module';
+import { UsersModule } from '@users/users.module';
+import { SeedCommand } from './seeders/seed.command';
+import { SeedModule } from '@src/seeders/seed.module';
 
 @Module({
 	imports: [
@@ -28,9 +30,10 @@ import { UsersModule } from './users/users.module';
 			`mongodb://${process.env.DATABASE_USERNAME}:${process.env.DATABASE_PASSWORD}@${process.env.DATABASE_HOST}:${process.env.DATABASE_PORT}/${process.env.DATABASE_NAME}?authSource=admin`,
 		),
 		UsersModule,
+		SeedModule,
 	],
 	controllers: [AppController],
-	providers: [AppService],
+	providers: [AppService, SeedCommand],
 })
 export class AppModule {
 }

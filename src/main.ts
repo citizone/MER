@@ -6,42 +6,41 @@ import { DatabaseConfig } from '@configs/configuration.config';
 import { AllExceptionsFilter } from '@common/filters/all-exceptions.filter';
 import { setupSwagger } from './swagger.module';
 import { APP_MESSAGES } from '@common/constants/messages';
+import { UserSeeder } from './seeders/user.seeder';
+import { getConnectionToken } from '@nestjs/mongoose';
 
 async function bootstrap() {
 	const logger = new Logger('Bootstrap');
 	let app: INestApplication<any>;
 
 	try {
-		// Initialize NestJS application
 		app = await NestFactory.create(AppModule);
-
-		// Get ConfigService
 		const configService = app.get(ConfigService);
-
-		// Load port configuration
 		const port = configService.get<number>('PORT') ?? 3000;
 
-		// Setup Swagger
-		setupSwagger(app, configService);
+		// Check MongoDB connection
+		const mongooseConnection = app.get(getConnectionToken()); // Use getConnectionToken
+		if (mongooseConnection.readyState !== 1) {
+			throw new Error('MongoDB is not connected!');
+		}
+		logger.debug('✅ MongoDB connection established successfully');
 
-		// Apply global filters
+		// Run seeder in development mode
+		const nodeEnv = configService.get<string>('NODE_ENV');
+		if (nodeEnv === 'development') {
+			console.log('🚀 Starting seeding process...');
+			const usersSeeder = app.get(UserSeeder);
+			await usersSeeder.seed();
+			console.log('🚀 Successfully seeded users.');
+		}
+
+		setupSwagger(app, configService);
 		app.useGlobalFilters(new AllExceptionsFilter());
 
-		// Log configuration details
 		const databaseEnv = configService.get('database') as DatabaseConfig;
 		logger.debug(`${APP_MESSAGES.DATABASE_CONFIG_LOG}: ${JSON.stringify(databaseEnv)}`);
 		logger.debug(APP_MESSAGES.SERVER_PORT_LOG(port));
 
-		// Run seeder in development mode
-		// const nodeEnv = configService.get<string>('NODE_ENV');
-		// if (nodeEnv === 'development') {
-		// 	console.log("🚀 Starting seeding process...");
-		// 	const usersSeeder = app.get(UsersSeeder);
-		// 	await usersSeeder.seed();
-		// 	console.log("🚀 Successfully seeded users.");
-		// }
-
-		// Start the server
 		await app.listen(port);
 		logger.log(APP_MESSAGES.BOOTSTRAP_SUCCESS(port));
 	} catch (error) {
