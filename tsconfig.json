@@ -82,6 +82,9 @@
 	  "@ecommerce/*": [
 		"src/ecommerce/*"
 	  ],
+	  "@topics/*": [
+		"src/topics/*"
+	  ],
 	  "@interfaces/*": [
 		"src/interfaces/*"
 	  ]

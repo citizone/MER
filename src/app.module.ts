@@ -51,6 +51,8 @@ import {
 } from '@ecommerce/ecommerce-production-prices/ecommerce-production-prices.module';
 import { EcommerceProductionTagsModule } from '@ecommerce/ecommerce-production-tags/ecommerce-production-tags.module';
 import { EcommerceReviewsModule } from '@ecommerce/ecommerce-reviews/ecommerce-reviews.module';
+import { TopicsCategoryModule } from '@topics/topics-category/topics-category.module';
+import { TopicsTopicModule } from '@topics/topics-topic/topics-topic.module';
 
 
 @Module({
@@ -103,6 +105,8 @@ import { EcommerceReviewsModule } from '@ecommerce/ecommerce-reviews/ecommerce-r
 		EcommerceProductionPricesModule,
 		EcommerceProductionTagsModule,
 		EcommerceReviewsModule,
+		TopicsCategoryModule,
+		TopicsTopicModule
 	],
 	controllers: [AppController],
 	providers: [AppService, SeedCommand],
