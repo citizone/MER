@@ -10,6 +10,7 @@ import {
 	ValidationPipe,
 	ParseUUIDPipe,
 } from '@nestjs/common';
+import { SetMetadata, UseGuards } from '@nestjs/common';
 import { ApiTags, ApiOperation, ApiResponse, ApiBody } from '@nestjs/swagger';
 import { UsersService } from './users.service';
 import { CreateUserDto } from './dto/create-user.dto';
@@ -20,12 +21,17 @@ import { SearchUserDto } from './dto/search-user.dto';
 import { User } from './schemas/user.schema';
 import { GetUserPageLimitDto } from '@users/dto/get-user-page-limit.dto';
 
+export const IS_PUBLIC_KEY = 'isPublic';
+export const Public = () => SetMetadata(IS_PUBLIC_KEY, true);
+
 @ApiTags('Users')
 @Controller('users')
+
 export class UsersController {
 	constructor(private readonly usersService: UsersService) {
 	}
 
+	@Public()
 	@Post('/create')
 	@ApiOperation({ summary: 'Register a new user' })
 	@ApiResponse({ status: HttpStatus.CREATED, description: 'User successfully registered' })

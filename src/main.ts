@@ -8,6 +8,7 @@ import { setupSwagger } from './swagger.module';
 import { APP_MESSAGES } from '@common/constants/messages';
 import { UserSeeder } from './seeders/user.seeder';
 import { getConnectionToken } from '@nestjs/mongoose';
+import { AuthGuard } from '@auth/auth.guard'; // 🔒 import guard
 import * as process from 'node:process';
 
 async function bootstrap() {
@@ -19,16 +20,24 @@ async function bootstrap() {
 		const configService = app.get(ConfigService);
 		const port = configService.get<number>('PORT') ?? 3000;
 
-		// Check MongoDB connection
-		const mongooseConnection = app.get(getConnectionToken()); // Use getConnectionToken
+		// ✅ Use global exception filter
+		app.useGlobalFilters(new AllExceptionsFilter());
+
+		// ✅ Enable Swagger
+		setupSwagger(app, configService);
+
+		// 🔒 Optional: Use Global AuthGuard if all routes need authentication
+		// app.useGlobalGuards(app.get(AuthGuard)); // ❗ Cẩn thận: sẽ bắt buộc auth cho tất cả routes
+
+		// ✅ Kiểm tra MongoDB
+		const mongooseConnection = app.get(getConnectionToken());
 		if (mongooseConnection.readyState !== 1) {
 			throw new Error('MongoDB is not connected!');
 		}
 		logger.debug('✅ MongoDB connection established successfully');
 
-		// Run seeder in development mode
-		const seed = process.env.SEED_COUNT_STATUS ?? 'OFF';
-		if (seed === 'ON') {
+		// ✅ Seeder cho môi trường dev
+		if (process.env.SEED_COUNT_STATUS === 'ON') {
 			console.log('🚀 Starting seeding process...');
 			const usersSeeder = app.get(UserSeeder);
 			await usersSeeder.clear();
@@ -36,9 +45,7 @@ async function bootstrap() {
 			console.log('🚀 Successfully seeded users.');
 		}
 
-		setupSwagger(app, configService);
-		app.useGlobalFilters(new AllExceptionsFilter());
-
+		// ✅ Log config & listen
 		const databaseEnv = configService.get('database') as DatabaseConfig;
 		logger.debug(`${APP_MESSAGES.DATABASE_CONFIG_LOG}: ${JSON.stringify(databaseEnv)}`);
 		logger.debug(APP_MESSAGES.SERVER_PORT_LOG(port));

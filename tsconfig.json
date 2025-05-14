@@ -85,6 +85,9 @@
 	  "@topics/*": [
 		"src/topics/*"
 	  ],
+	  "@auth/*": [
+		"src/auth/*"
+	  ],
 	  "@interfaces/*": [
 		"src/interfaces/*"
 	  ]

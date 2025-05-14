@@ -21,3 +21,7 @@ export const SEEDER_MESSAGES = {
 export const ERROR_MESSAGES = {
 	MONGO_CONNECTION_FAILED: 'MongoDB connection failed',
 };
+
+export const jwtConstants = {
+	secret: 'DO NOT USE THIS VALUE. INSTEAD, CREATE A COMPLEX SECRET AND KEEP IT SAFE OUTSIDE OF THE SOURCE CODE.',
+};
