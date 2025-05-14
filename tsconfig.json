@@ -61,8 +61,29 @@
 	  "@queues/*": [
 		"src/queues/*"
 	  ],
-	  "@workers/*": [
-		"src/workers/*"
+	  "@blogs/*": [
+		"src/blogs/*"
+	  ],
+	  "@faqs/*": [
+		"src/faqs/*"
+	  ],
+	  "@payments/*": [
+		"src/payments/*"
+	  ],
+	  "@settings/*": [
+		"src/settings/*"
+	  ],
+	  "@permission/*": [
+		"src/permission/*"
+	  ],
+	  "@roles/*": [
+		"src/roles/*"
+	  ],
+	  "@ecommerce/*": [
+		"src/ecommerce/*"
+	  ],
+	  "@topics/*": [
+		"src/topics/*"
 	  ],
 	  "@interfaces/*": [
 		"src/interfaces/*"
