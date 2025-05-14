@@ -53,6 +53,7 @@ import { EcommerceProductionTagsModule } from '@ecommerce/ecommerce-production-t
 import { EcommerceReviewsModule } from '@ecommerce/ecommerce-reviews/ecommerce-reviews.module';
 import { TopicsCategoryModule } from '@topics/topics-category/topics-category.module';
 import { TopicsTopicModule } from '@topics/topics-topic/topics-topic.module';
+import { AuthModule } from '@auth/auth.module';
 
 
 @Module({
@@ -76,6 +77,7 @@ import { TopicsTopicModule } from '@topics/topics-topic/topics-topic.module';
 			`mongodb://${process.env.DATABASE_USERNAME}:${process.env.DATABASE_PASSWORD}@${process.env.DATABASE_HOST}:${process.env.DATABASE_PORT}/${process.env.DATABASE_NAME}?authSource=admin`,
 		),
 		UsersModule,
+		AuthModule,
 		SeedModule,
 		RolesModule,
 		BlogsCategoryModule,
@@ -106,7 +108,8 @@ import { TopicsTopicModule } from '@topics/topics-topic/topics-topic.module';
 		EcommerceProductionTagsModule,
 		EcommerceReviewsModule,
 		TopicsCategoryModule,
-		TopicsTopicModule
+		TopicsTopicModule,
+
 	],
 	controllers: [AppController],
 	providers: [AppService, SeedCommand],

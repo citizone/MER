@@ -8,6 +8,7 @@ import { User } from './schemas/user.schema';
 import { USER_ERRORS } from '@common/errors/error.constants';
 import { SearchUserDto } from './dto/search-user.dto';
 import { GetUserPageLimitDto } from './dto/get-user-page-limit.dto';
+import * as bcryptjs from 'bcryptjs';
 
 type UserDocument = User & Document;
 
@@ -58,16 +59,20 @@ export class UsersService {
 	 * @returns Created user.
 	 */
 	async create(createUserDto: CreateUserDto): Promise<User> {
-		const isAvailable = await this.checkUserExists({
+		const [isAvailable, hashedPassword] = await Promise.all([this.checkUserExists({
 			email: createUserDto.email,
 			id: createUserDto.id,
-		});
+		}), bcryptjs.hash(createUserDto.password, 10)]);
+
 		if (!isAvailable) {
 			throw new ConflictException(
 				USER_ERRORS.EMAIL_OR_ID_EXISTS(createUserDto.email, createUserDto.id),
 			);
 		}
-		const newUser = new this.userModel(createUserDto);
+		const newUser = new this.userModel({
+			...createUserDto,
+			password: hashedPassword, // lưu password đã mã hóa
+		});
 		return newUser.save();
 	}
 
@@ -209,6 +214,39 @@ export class UsersService {
 		}
 		return user;
 	}
+
+	async findByNameAndPassword(name: string, password: string): Promise<User> {
+		const cleanedName = name.trim();
+		const cleanedPassword = password.trim();
+		console.log('Searching for user:', cleanedName);
+
+		try {
+			// Tìm user theo name
+			const user = await this.userModel
+				.findOne({
+					name: new RegExp(`^${cleanedName}$`, 'i'),
+				})
+				.exec();
+
+			console.log('User found:', user);
+
+			if (!user) {
+				throw new NotFoundException(`User with name "${name}" not found.`);
+			}
+
+			// So sánh password hash
+			const isMatch = await bcryptjs.compare(cleanedPassword, user.password);
+			if (!isMatch) {
+				throw new NotFoundException(`Invalid password for user "${name}".`);
+			}
+
+			return user;
+		} catch (err) {
+			console.error('Error in findByNameAndPassword:', err);
+			throw err;
+		}
+	}
+
 
 	/**
 	 * Updates a user by ID.
