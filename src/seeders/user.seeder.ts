@@ -1,7 +1,7 @@
 import { Injectable, Logger, Inject } from '@nestjs/common';
 import { InjectModel } from '@nestjs/mongoose';
 import { Model, Connection } from 'mongoose';
-import * as bcrypt from 'bcryptjs';
+import * as bcryptjs from 'bcryptjs';
 import { v4 as uuidv4 } from 'uuid';
 import { faker } from '@faker-js/faker';
 import { User } from '@users/schemas/user.schema';
@@ -67,7 +67,7 @@ export class UserSeeder {
 				id: uuidv4(),
 				name: `${firstName} ${lastName}`,
 				email: faker.internet.email({ firstName, lastName }),
-				password: await bcrypt.hash(faker.internet.password({ length: 12 }), 10),
+				password: await bcryptjs.hash(faker.internet.password({ length: 12 }), 10),
 			};
 		}).reduce(async (accPromise, userPromise) => {
 			const acc = await accPromise;
