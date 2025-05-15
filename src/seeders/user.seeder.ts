@@ -1,11 +1,11 @@
-import { Injectable, Logger, Inject } from '@nestjs/common';
+import { Inject, Injectable, Logger } from '@nestjs/common';
 import { InjectModel } from '@nestjs/mongoose';
-import { Model, Connection } from 'mongoose';
+import { Connection, Model } from 'mongoose';
 import * as bcryptjs from 'bcryptjs';
 import { v4 as uuidv4 } from 'uuid';
 import { faker } from '@faker-js/faker';
 import { User } from '@users/schemas/user.schema';
-import { SEEDER_MESSAGES, ERROR_MESSAGES } from '@common/constants/messages';
+import { ERROR_MESSAGES, SEEDER_MESSAGES } from '@common/constants/messages';
 
 interface SeededUser {
 	id: string;
@@ -57,23 +57,56 @@ export class UserSeeder {
 	/**
 	 * Generates a list of random users using faker.
 	 * @param count - Number of users to generate.
+	 * @param customUsers
 	 * @returns Array of user objects with id, name, email, and hashed password.
 	 */
-	private async generateUsers(count: number): Promise<SeededUser[]> {
-		return Array.from({ length: count }, async () => {
-			const firstName = faker.person.firstName();
-			const lastName = faker.person.lastName();
+	private async generateUsers(
+		count: number,
+		customUsers: Array<{name: string, email: string, password: string}> = []
+	): Promise<SeededUser[]> {
+		// Tạo các user ngẫu nhiên (tránh trùng với custom users)
+		const randomUsers = Array.from({ length: count }, async () => {
+			let firstName: string, lastName: string;
+			let email: string;
+			let isDuplicate: boolean;
+
+			// Lặp cho đến khi tạo được email không trùng
+			do {
+				firstName = faker.person.firstName();
+				lastName = faker.person.lastName();
+				email = faker.internet.email({ firstName, lastName });
+
+				// Kiểm tra trùng email với custom users
+				isDuplicate = customUsers.some(u => u.email.toLowerCase() === email.toLowerCase());
+			} while (isDuplicate);
+
 			return {
 				id: uuidv4(),
 				name: `${firstName} ${lastName}`,
-				email: faker.internet.email({ firstName, lastName }),
+				email,
 				password: await bcryptjs.hash(faker.internet.password({ length: 12 }), 10),
 			};
-		}).reduce(async (accPromise, userPromise) => {
-			const acc = await accPromise;
-			acc.push(await userPromise);
+		});
+
+		// Tạo các user tùy chỉnh (đảm bảo không trùng email)
+		const uniqueCustomUsers = customUsers.reduce((acc, user) => {
+			const existing = acc.find(u => u.email.toLowerCase() === user.email.toLowerCase());
+			if (!existing) {
+				acc.push(user);
+			} else {
+				console.warn(`Bỏ qua user trùng email: ${user.email}`);
+			}
 			return acc;
-		}, Promise.resolve([] as SeededUser[]));
+		}, [] as typeof customUsers);
+
+		const customUserPromises = uniqueCustomUsers.map(async user => ({
+			id: uuidv4(),
+			name: user.name,
+			email: user.email,
+			password: await bcryptjs.hash(user.password, 10),
+		}));
+
+		return await Promise.all([...randomUsers, ...customUserPromises]);
 	}
 
 	/**
@@ -84,7 +117,18 @@ export class UserSeeder {
 		this.logger.log(SEEDER_MESSAGES.USER_SEEDER.SEED_START);
 		this.ensureMongoConnection();
 
-		const users = await this.generateUsers(count);
+		const users = await this.generateUsers(count, [
+			{
+				name: "Phuc",
+				email: "phuc.pham.dev@gmail.com",
+				password: "password123"
+			},
+			{
+				name: "Phuc2",
+				email: "phuc2@gmail.com",
+				password: "password123"
+			}
+		]);
 
 		try {
 			const bulkOps = users.map((user) => ({
