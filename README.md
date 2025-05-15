@@ -5,6 +5,7 @@
 MER is a NestJS-based project for building efficient and scalable server-side applications.
 
 ## Project Information
+
 Name: MER
 
 Version: 0.0.1
