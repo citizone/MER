@@ -10,18 +10,21 @@ import {
 } from '@nestjs/common';
 import { AuthGuard } from '@auth/auth.guard';
 import { AuthService } from '@auth/auth.service';
+import { Public } from '@users/users.controller';
 
 @Controller('auth')
 export class AuthController {
 	constructor(private authService: AuthService) {
 	}
 
+	@Public()
 	@HttpCode(HttpStatus.OK)
 	@Post('login')
 	signIn(@Body() signInDto: Record<string, any>) {
 		return this.authService.signIn(signInDto.name, signInDto.password);
 	}
 
+	@Public()
 	@UseGuards(AuthGuard)
 	@Get('profile')
 	getProfile(@Request() req) {

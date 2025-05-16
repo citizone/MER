@@ -54,7 +54,9 @@ import { EcommerceReviewsModule } from '@ecommerce/ecommerce-reviews/ecommerce-r
 import { TopicsCategoryModule } from '@topics/topics-category/topics-category.module';
 import { TopicsTopicModule } from '@topics/topics-topic/topics-topic.module';
 import { AuthModule } from '@auth/auth.module';
-
+import { JwtStrategy } from '@auth//jwt.strategy';
+import { PassportModule } from '@nestjs/passport';
+import { JwtModule } from '@nestjs/jwt';
 
 @Module({
 	imports: [
@@ -76,7 +78,12 @@ import { AuthModule } from '@auth/auth.module';
 		MongooseModule.forRoot(
 			`mongodb://${process.env.DATABASE_USERNAME}:${process.env.DATABASE_PASSWORD}@${process.env.DATABASE_HOST}:${process.env.DATABASE_PORT}/${process.env.DATABASE_NAME}?authSource=admin`,
 		),
+		JwtModule.register({
+			secret: 'secret-key', // hoặc dùng ConfigService
+			signOptions: { expiresIn: '1h' },
+		}),
 		UsersModule,
+		PassportModule,
 		AuthModule,
 		SeedModule,
 		RolesModule,
@@ -112,7 +119,7 @@ import { AuthModule } from '@auth/auth.module';
 
 	],
 	controllers: [AppController],
-	providers: [AppService, SeedCommand],
+	providers: [AppService, SeedCommand, JwtStrategy],
 })
 export class AppModule {
 }
