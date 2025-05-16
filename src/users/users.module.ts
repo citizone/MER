@@ -12,4 +12,5 @@ import { User, UserSchema } from '@users/schemas/user.schema';
 	providers: [UsersService],
 	exports: [UsersService],
 })
-export class UsersModule {}
+export class UsersModule {
+}

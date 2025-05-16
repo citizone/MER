@@ -5,7 +5,8 @@ import { SEEDER } from '@common/constants/seeder.constants';
 
 @Injectable()
 export class SeedCommand {
-	constructor(private readonly userSeeder: UserSeeder) {}
+	constructor(private readonly userSeeder: UserSeeder) {
+	}
 
 	@Command({
 		command: SEEDER.COMMANDS.USER.CLEAR.COMMAND,

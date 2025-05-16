@@ -114,7 +114,7 @@ export class UserSeeder {
 			licenseState: hasLicense ? faker.location.state({ abbreviated: true }) : undefined,
 			zocCode: faker.string.alphanumeric(8).toUpperCase(),
 			stripeCustomerId: faker.datatype.boolean() ? `cus_${faker.string.alphanumeric(14)}` : undefined,
-			avatar: faker.image.avatar()
+			avatar: faker.image.avatar(),
 		};
 	}
 
@@ -149,7 +149,7 @@ export class UserSeeder {
 			licenseState: user.licenseState,
 			zocCode: user.zocCode || faker.string.alphanumeric(8).toUpperCase(),
 			stripeCustomerId: user.stripeCustomerId,
-			avatar: user.avatar || faker.image.avatar()
+			avatar: user.avatar || faker.image.avatar(),
 		};
 	}
 
