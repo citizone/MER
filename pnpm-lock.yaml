@@ -56,6 +56,9 @@ importers:
       joi:
         specifier: ^17.13.3
         version: 17.13.3
+      mongodb:
+        specifier: ^6.16.0
+        version: 6.16.0
       mongoose:
         specifier: ^8.14.2
         version: 8.14.2

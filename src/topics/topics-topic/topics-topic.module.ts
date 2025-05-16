@@ -1,9 +1,16 @@
 import { Module } from '@nestjs/common';
-import { TopicsTopicService } from './topics-topic.service';
-import { TopicsTopicController } from './topics-topic.controller';
+import { TopicsService } from '@topics-topic/topics-topic.service';
+import { TopicsController } from '@topics-topic/topics-topic.controller';
+import { Topic, TopicSchema } from '@topics-topic/schemas/topics.schema';
+import { MongooseModule } from '@nestjs/mongoose';
+
 
 @Module({
-  controllers: [TopicsTopicController],
-  providers: [TopicsTopicService],
+	imports: [
+		MongooseModule.forFeature([{ name: Topic.name, schema: TopicSchema }]),
+	],
+	providers: [TopicsService],
+	controllers: [TopicsController],
 })
-export class TopicsTopicModule {}
+export class TopicsModule {
+}

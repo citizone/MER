@@ -19,7 +19,6 @@ import { PaymentLogsModule } from '@payments/payment-logs/payment-logs.module';
 import { PaymentMethodsModule } from '@payments/payment-methods/payment-methods.module';
 import { PaymentTransactionsModule } from '@payments/payment-transactions/payment-transactions.module';
 import { SettingsModule } from '@settings/settings.module';
-import { permissionType } from '@constants/api-key';
 import { PermissionModule } from '@permission/permission.module';
 import { EcommerceBrandsModule } from '@ecommerce/ecommerce-brands/ecommerce-brands.module';
 import { EcommerceCustomersModule } from '@ecommerce/ecommerce-customers/ecommerce-customers.module';
@@ -51,8 +50,8 @@ import {
 } from '@ecommerce/ecommerce-production-prices/ecommerce-production-prices.module';
 import { EcommerceProductionTagsModule } from '@ecommerce/ecommerce-production-tags/ecommerce-production-tags.module';
 import { EcommerceReviewsModule } from '@ecommerce/ecommerce-reviews/ecommerce-reviews.module';
-import { TopicsCategoryModule } from '@topics/topics-category/topics-category.module';
-import { TopicsTopicModule } from '@topics/topics-topic/topics-topic.module';
+import { TopicsCategoryModule } from '@topics-topic-category/topics-category.module';
+import { TopicsModule } from '@topics-topic/topics-topic.module';
 import { AuthModule } from '@auth/auth.module';
 import { JwtStrategy } from '@auth//jwt.strategy';
 import { PassportModule } from '@nestjs/passport';
@@ -115,7 +114,7 @@ import { JwtModule } from '@nestjs/jwt';
 		EcommerceProductionTagsModule,
 		EcommerceReviewsModule,
 		TopicsCategoryModule,
-		TopicsTopicModule,
+		TopicsModule,
 
 	],
 	controllers: [AppController],
