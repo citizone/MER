@@ -7,26 +7,26 @@ import {
 	Param,
 	Body,
 	HttpStatus,
+	UsePipes,
 	ValidationPipe,
 	ParseUUIDPipe,
 } from '@nestjs/common';
-import { SetMetadata, UseGuards } from '@nestjs/common';
+import { SetMetadata } from '@nestjs/common';
 import { ApiTags, ApiOperation, ApiResponse, ApiBody } from '@nestjs/swagger';
-import { UsersService } from './users.service';
-import { CreateUserDto } from './dto/create-user.dto';
-import { UpdateUserDto } from './dto/update-user.dto';
+import { UsersService } from '@users/users.service';
+import { CreateUserDto } from '@users/dto/create-user.dto';
+import { UpdateUserDto } from '@users/dto/update-user.dto';
+import { GetUserPageLimitDto } from '@users/dto/get-user-page-limit.dto';
+import { SearchUserDto } from '@users/dto/search-user.dto';
 import { ApiResponseHelper } from '@common/helpers/api-response.helper';
 import { SuccessResponse } from '@common/interfaces/success-response.interface';
-import { SearchUserDto } from './dto/search-user.dto';
-import { User } from './schemas/user.schema';
-import { GetUserPageLimitDto } from '@users/dto/get-user-page-limit.dto';
+import { UserResponseDto } from '@users/dto/user-response.dto';
 
 export const IS_PUBLIC_KEY = 'isPublic';
 export const Public = () => SetMetadata(IS_PUBLIC_KEY, true);
 
 @ApiTags('Users')
 @Controller('users')
-
 export class UsersController {
 	constructor(private readonly usersService: UsersService) {
 	}
@@ -34,8 +34,9 @@ export class UsersController {
 	@Public()
 	@Post('/create')
 	@ApiOperation({ summary: 'Register a new user' })
-	@ApiResponse({ status: HttpStatus.CREATED, description: 'User successfully registered' })
+	@ApiResponse({ status: HttpStatus.CREATED, description: 'User successfully registered', type: UserResponseDto })
 	@ApiResponse({ status: HttpStatus.CONFLICT, description: 'User already exists' })
+	@UsePipes(new ValidationPipe({ transform: true }))
 	async register(@Body() createUserDto: CreateUserDto): Promise<SuccessResponse> {
 		const user = await this.usersService.create(createUserDto);
 		return ApiResponseHelper.success(user, HttpStatus.CREATED);
@@ -43,7 +44,7 @@ export class UsersController {
 
 	@Get('/getAll')
 	@ApiOperation({ summary: 'Get all users with pagination' })
-	@ApiResponse({ status: HttpStatus.OK, description: 'List of users retrieved' })
+	@ApiResponse({ status: HttpStatus.OK, description: 'List of users retrieved', type: [UserResponseDto] })
 	async findAll(): Promise<SuccessResponse> {
 		const result = await this.usersService.getAll();
 		return ApiResponseHelper.success(result.data, HttpStatus.OK, result.meta);
@@ -51,33 +52,29 @@ export class UsersController {
 
 	@Post('/limit')
 	@ApiOperation({ summary: 'Get users with pagination and keyword filtering' })
-	@ApiResponse({ status: HttpStatus.OK, description: 'List of users retrieved' })
-	async getPageLimit(
-		@Body(ValidationPipe) body: GetUserPageLimitDto,
-	): Promise<SuccessResponse> {
-		const result = await this.usersService.getUserPageLimit(
-			body.page,
-			body.limit,
-			body.condition,
-		);
+	@ApiResponse({ status: HttpStatus.OK, description: 'List of users retrieved', type: [UserResponseDto] })
+	@ApiBody({ type: GetUserPageLimitDto })
+	@UsePipes(new ValidationPipe({ transform: true }))
+	async getPageLimit(@Body() body: GetUserPageLimitDto): Promise<SuccessResponse> {
+		const { page, limit, condition } = body;
+		const result = await this.usersService.getUserPageLimit(page, limit, condition);
 		return ApiResponseHelper.success(result.data, HttpStatus.OK, result.meta);
 	}
 
 	@Get(':id')
 	@ApiOperation({ summary: 'Get a user by ID' })
-	@ApiResponse({ status: HttpStatus.OK, description: 'Get a user by ID' })
+	@ApiResponse({ status: HttpStatus.OK, description: 'User found', type: UserResponseDto })
 	@ApiResponse({ status: HttpStatus.NOT_FOUND, description: 'User not found' })
-	async findOne(
-		@Param('id', ParseUUIDPipe) id: string,
-	): Promise<SuccessResponse> {
+	async findOne(@Param('id', ParseUUIDPipe) id: string): Promise<SuccessResponse> {
 		const user = await this.usersService.findOne(id);
 		return ApiResponseHelper.success(user);
 	}
 
 	@Patch(':id')
 	@ApiOperation({ summary: 'Update a user by ID' })
-	@ApiResponse({ status: HttpStatus.OK, description: 'User updated successfully' })
+	@ApiResponse({ status: HttpStatus.OK, description: 'User updated successfully', type: UserResponseDto })
 	@ApiResponse({ status: HttpStatus.NOT_FOUND, description: 'User not found' })
+	@UsePipes(new ValidationPipe({ transform: true }))
 	async update(
 		@Param('id', ParseUUIDPipe) id: string,
 		@Body() updateUserDto: UpdateUserDto,
@@ -88,12 +85,9 @@ export class UsersController {
 
 	@Post('/search')
 	@ApiOperation({ summary: 'Search users by name and/or email with sorting and pagination' })
-	@ApiBody({ type: SearchUserDto }) // Document the request body
-	@ApiResponse({
-		status: HttpStatus.OK,
-		description: 'List of matching users',
-		type: [User], // Array of User for response
-	})
+	@ApiBody({ type: SearchUserDto })
+	@ApiResponse({ status: HttpStatus.OK, description: 'List of matching users', type: [UserResponseDto] })
+	@UsePipes(new ValidationPipe({ transform: true }))
 	async searchUsers(@Body() searchQuery: SearchUserDto): Promise<SuccessResponse> {
 		const result = await this.usersService.searchUsers(searchQuery);
 		return ApiResponseHelper.success(result.data, HttpStatus.OK, result.meta);
@@ -103,9 +97,7 @@ export class UsersController {
 	@ApiOperation({ summary: 'Delete a user by ID' })
 	@ApiResponse({ status: HttpStatus.OK, description: 'User deleted successfully' })
 	@ApiResponse({ status: HttpStatus.NOT_FOUND, description: 'User not found' })
-	async remove(
-		@Param('id', ParseUUIDPipe) id: string,
-	): Promise<SuccessResponse> {
+	async remove(@Param('id', ParseUUIDPipe) id: string): Promise<SuccessResponse> {
 		const user = await this.usersService.remove(id);
 		return ApiResponseHelper.success(user);
 	}

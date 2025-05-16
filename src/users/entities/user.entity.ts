@@ -1,22 +1,67 @@
-import { Entity, PrimaryGeneratedColumn, Column, CreateDateColumn, UpdateDateColumn } from 'typeorm';
+import { Prop, Schema, SchemaFactory } from '@nestjs/mongoose';
+import { Document } from 'mongoose';
+import { Gender, UserStatus, UserRole } from '@common/constants/user';
 
-@Entity('users')
+export type UserDocument = User & Document;
+
+@Schema({ timestamps: true })
 export class User {
-	@PrimaryGeneratedColumn('uuid')
+	@Prop({ required: true, unique: true })
 	id: string;
 
-	@Column()
+	@Prop({ required: true })
 	name: string;
 
-	@Column({ unique: true })
+	@Prop({ required: true })
+	firstName: string;
+
+	@Prop({ required: true })
+	lastName: string;
+
+	@Prop({ required: true, unique: true })
 	email: string;
 
-	@Column()
+	@Prop({ required: true })
 	password: string;
 
-	@CreateDateColumn()
-	createdAt: Date;
+	@Prop({ required: true })
+	mobilePhone: string;
 
-	@UpdateDateColumn()
-	updatedAt: Date;
+	@Prop()
+	birthYear?: number;
+
+	@Prop({ type: String, enum: Object.values(Gender), required: true })
+	gender: Gender;
+
+	@Prop({ type: String, enum: Object.values(UserStatus), required: true })
+	status: UserStatus;
+
+	@Prop({ type: String, enum: Object.values(UserRole), required: true })
+	role: keyof typeof UserRole;
+
+	@Prop()
+	jobTitle?: string;
+
+	@Prop()
+	telephone?: string;
+
+	@Prop()
+	licenseNumber?: string;
+
+	@Prop()
+	licenseState?: string;
+
+	@Prop()
+	zocCode?: string;
+
+	@Prop()
+	stripeCustomerId?: string;
+
+	@Prop()
+	avatar?: string;
+
+	@Prop({ required: true })
+	verified: boolean;
 }
+
+export const UserSchema = SchemaFactory.createForClass(User);
