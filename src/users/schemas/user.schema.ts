@@ -1,25 +1,67 @@
 import { Prop, Schema, SchemaFactory } from '@nestjs/mongoose';
-import { Document, SchemaTypes } from 'mongoose';
-import { v4 as uuidv4 } from 'uuid';
+import { Document } from 'mongoose';
+import { Gender, UserStatus, UserRole } from '@common/constants/user';
 
-@Schema({ timestamps: true }) // Optional: Adds createdAt and updatedAt fields
-export class User extends Document {
-	@Prop({ required: true, unique: true, default: uuidv4 })
-	declare id: string;
+export type UserDocument = User & Document;
 
-	@Prop({ type: String, required: true })
+@Schema({ timestamps: true })
+export class User {
+	@Prop({ required: true, unique: true })
+	id: string;
+
+	@Prop({ required: true })
 	name: string;
 
-	@Prop({
-		type: String,
-		required: true,
-		unique: true,
-		match: [/^[^@]+@[^@]+\.[^@]+$/, 'Please enter a valid email address'],
-	})
+	@Prop({ required: true })
+	firstName: string;
+
+	@Prop({ required: true })
+	lastName: string;
+
+	@Prop({ required: true, unique: true })
 	email: string;
 
-	@Prop({ type: String, required: true })
+	@Prop({ required: true })
 	password: string;
+
+	@Prop({ required: true })
+	mobilePhone: string;
+
+	@Prop()
+	birthYear?: number;
+
+	@Prop({ type: String, enum: Object.values(Gender), required: true })
+	gender: Gender;
+
+	@Prop({ type: String, enum: Object.values(UserStatus), required: true })
+	status: UserStatus;
+
+	@Prop({ type: String, enum: Object.values(UserRole), required: true })
+	role: string;
+
+	@Prop()
+	jobTitle?: string;
+
+	@Prop()
+	telephone?: string;
+
+	@Prop()
+	licenseNumber?: string;
+
+	@Prop()
+	licenseState?: string;
+
+	@Prop()
+	zocCode?: string;
+
+	@Prop()
+	stripeCustomerId?: string;
+
+	@Prop()
+	avatar?: string;
+
+	@Prop({ required: true })
+	verified: boolean;
 }
 
 export const UserSchema = SchemaFactory.createForClass(User);

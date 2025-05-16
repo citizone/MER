@@ -1,25 +1,34 @@
 export const UserRole = {
-  CUSTOMER: "CUSTOMER",
-  PROFESSIONAL_USER: "PROFESSIONAL_USER",
-  DISTRIBUTOR_USER: "DISTRIBUTOR_USER",
-  SALES_REP_USER: "SALES_REP_USER",
-  GROUP_USER: "GROUP_USER",
-  ADMIN: "ADMIN",
-  SUPER_ADMIN: "SUPER_ADMIN",
+	professional_user: 'professional_user',
+	distributor_user: 'distributor_user',
+	sales_rep_user: 'sales_rep_user',
+	group_user: 'group_user',
+	super_admin: 'super_admin',
+	admin: 'admin',
+	customer: 'customer',
+	manager: 'manager',
 } as const;
 
 export const Gender = {
-  MALE: "male",
-  FEMALE: "female",
+	male: 'male',
+	female: 'female',
+	other: 'other',
 } as const;
+
+export type Gender = typeof Gender[keyof typeof Gender];
+
 
 export const UserStatus = {
-  ACTIVE: "active",
-  INACTIVE: "inactive",
+	active: 'active',
+	ACTIVE: 'active',
+	INACTIVE: 'inactive',
+	inactive: 'inactive',
+	suspended: 'suspended',
 } as const;
 
-export default {
-  UserRole,
-  Gender,
-  UserStatus,
-};
+export type UserRole = typeof UserRole[keyof typeof UserRole];
+
+
+export type UserStatus = typeof UserStatus[keyof typeof UserStatus];
+
+

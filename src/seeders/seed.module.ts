@@ -1,4 +1,3 @@
-// src/seeders/seed.module.ts
 import { Module } from '@nestjs/common';
 import { MongooseModule, getConnectionToken } from '@nestjs/mongoose';
 import { User, UserSchema } from '@users/schemas/user.schema';
@@ -7,7 +6,7 @@ import { Connection } from 'mongoose';
 
 @Module({
 	imports: [
-		MongooseModule.forFeature([{ name: User.name, schema: UserSchema }]),
+		MongooseModule.forFeature([{ name: 'User', schema: UserSchema }]),
 	],
 	providers: [
 		UserSeeder,

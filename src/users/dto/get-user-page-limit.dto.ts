@@ -1,15 +1,18 @@
-import { IsInt, Min, Max, IsString, IsOptional } from 'class-validator';
+import { IsInt, IsOptional, IsString, Min } from 'class-validator';
+import { ApiProperty } from '@nestjs/swagger';
 
 export class GetUserPageLimitDto {
+	@ApiProperty({ description: 'Page number for pagination', example: 1 })
 	@IsInt()
 	@Min(1)
 	page: number;
 
+	@ApiProperty({ description: 'Number of items per page', example: 10 })
 	@IsInt()
 	@Min(1)
-	@Max(100)
 	limit: number;
 
+	@ApiProperty({ description: 'Search condition for filtering users', required: false, example: 'John' })
 	@IsOptional()
 	@IsString()
 	condition?: string;

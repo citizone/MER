@@ -23,6 +23,7 @@ export const SEEDER = {
 			SEED_USER_CREATED: 'User created: {{email}}',
 			SEED_USER_EXISTS: 'User already exists: {{email}}',
 			SEED_ERROR: 'Failed to seed users',
+			DATABASE_NOT_CONNECTED: 'Database not connected',
 			DUPLICATE_EMAIL_WARNING: 'Skipping duplicate email: {{email}}',
 		},
 	},

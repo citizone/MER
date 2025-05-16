@@ -1,16 +1,16 @@
-import { ConflictException, Injectable, NotFoundException } from '@nestjs/common';
+import { ConflictException, Injectable, NotFoundException, BadRequestException } from '@nestjs/common';
 import { InjectModel } from '@nestjs/mongoose';
 import { Model, SortOrder } from 'mongoose';
 import { validate as isValidUUID } from 'uuid';
-import { CreateUserDto } from './dto/create-user.dto';
-import { UpdateUserDto } from './dto/update-user.dto';
-import { User } from './schemas/user.schema';
+import { CreateUserDto } from '@users/dto/create-user.dto';
+import { UpdateUserDto } from '@users/dto/update-user.dto';
+import { User, UserDocument } from '@users/schemas/user.schema';
 import { USER_ERRORS } from '@common/errors/error.constants';
-import { SearchUserDto } from './dto/search-user.dto';
-import { GetUserPageLimitDto } from './dto/get-user-page-limit.dto';
+import { SearchUserDto } from '@users/dto/search-user.dto';
+import { GetUserPageLimitDto } from '@users/dto/get-user-page-limit.dto';
 import * as bcryptjs from 'bcryptjs';
+import { v4 as uuidv4 } from 'uuid';
 
-type UserDocument = User & Document;
 
 /**
  * Service for handling user-related operations.
@@ -53,27 +53,48 @@ export class UsersService {
 		}
 	}
 
-	/**
-	 * Creates a new user.
-	 * @param createUserDto - Data to create a user.
-	 * @returns Created user.
-	 */
 	async create(createUserDto: CreateUserDto): Promise<User> {
-		const [isAvailable, hashedPassword] = await Promise.all([this.checkUserExists({
-			email: createUserDto.email,
-			id: createUserDto.id,
-		}), bcryptjs.hash(createUserDto.password, 10)]);
+		try {
+			const generatedId = uuidv4();
 
-		if (!isAvailable) {
-			throw new ConflictException(
-				USER_ERRORS.EMAIL_OR_ID_EXISTS(createUserDto.email, createUserDto.id),
-			);
+			const [isAvailable, hashedPassword] = await Promise.all([
+				this.checkUserExists({
+					email: createUserDto.email,
+				}),
+				bcryptjs.hash(createUserDto.password, 10),
+			]);
+
+			if (!isAvailable) {
+				throw new ConflictException(
+					USER_ERRORS.EMAIL_EXISTS(createUserDto.email),
+				);
+			}
+
+			const newUser = new this.userModel({
+				...createUserDto,
+				id: generatedId,
+				password: hashedPassword,
+				createdAt: new Date(),
+				updatedAt: new Date(),
+			});
+
+			return await newUser.save();
+		} catch (error) {
+			if (error.name === 'ValidationError') {
+				throw new BadRequestException({
+					status: 'error',
+					error: {
+						code: 400,
+						message: 'Validation failed',
+						details: Object.values(error.errors).map((err: any) => ({
+							property: err.path,
+							message: err.message,
+						})),
+					},
+				});
+			}
+			throw error;
 		}
-		const newUser = new this.userModel({
-			...createUserDto,
-			password: hashedPassword, // lưu password đã mã hóa
-		});
-		return newUser.save();
 	}
 
 	/**
@@ -215,13 +236,19 @@ export class UsersService {
 		return user;
 	}
 
+	/**
+	 * Retrieves a user by name and password.
+	 * @param name - User name.
+	 * @param password - User password.
+	 * @returns Found user.
+	 * @throws NotFoundException if user not found or password is invalid.
+	 */
 	async findByNameAndPassword(name: string, password: string): Promise<User> {
 		const cleanedName = name.trim();
 		const cleanedPassword = password.trim();
 		console.log('Searching for user:', cleanedName);
 
 		try {
-			// Tìm user theo name
 			const user = await this.userModel
 				.findOne({
 					name: new RegExp(`^${cleanedName}$`, 'i'),
@@ -234,7 +261,6 @@ export class UsersService {
 				throw new NotFoundException(`User with name "${name}" not found.`);
 			}
 
-			// So sánh password hash
 			const isMatch = await bcryptjs.compare(cleanedPassword, user.password);
 			if (!isMatch) {
 				throw new NotFoundException(`Invalid password for user "${name}".`);
@@ -246,7 +272,6 @@ export class UsersService {
 			throw err;
 		}
 	}
-
 
 	/**
 	 * Updates a user by ID.
