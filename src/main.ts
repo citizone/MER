@@ -6,7 +6,7 @@ import { DatabaseConfig } from '@configs/configuration.config';
 import { AllExceptionsFilter } from '@common/filters/all-exceptions.filter';
 import { setupSwagger } from './swagger.module';
 import { APP_MESSAGES } from '@common/constants/messages';
-import { UserSeeder } from './seeders/user.seeder';
+import { UserSeeder } from '@seeders/user.seeder';
 import { getConnectionToken } from '@nestjs/mongoose';
 import { JwtAuthGuard } from '@auth/jwt-auth.guard';
 import { Reflector } from '@nestjs/core';

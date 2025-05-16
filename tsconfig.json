@@ -91,6 +91,9 @@
 	  "@auth/*": [
 		"src/auth/*"
 	  ],
+	  "@seeders/*": [
+		"src/seeders/*"
+	  ],
 	  "@interfaces/*": [
 		"src/interfaces/*"
 	  ]

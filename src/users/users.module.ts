@@ -8,9 +8,6 @@ import { User, UserSchema } from '@users/schemas/user.schema';
 	imports: [
 		MongooseModule.forFeature([{ name: User.name, schema: UserSchema }]),
 	],
-	controllers: [UsersController],
-	providers: [UsersService],
-	exports: [UsersService],
+	exports: [MongooseModule],
 })
-export class UsersModule {
-}
+export class UsersModule {}

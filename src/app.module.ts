@@ -6,8 +6,7 @@ import { database_config } from '@configs/configuration.config';
 import * as Joi from 'joi';
 import { MongooseModule } from '@nestjs/mongoose';
 import { UsersModule } from '@users/users.module';
-import { SeedCommand } from './seeders/seed.command';
-import { SeedModule } from './seeders/seed.module';
+import { SeedModule } from '@seeders/seed.module';
 import { RolesModule } from '@src/roles/roles.module';
 import { BlogsCategoryModule } from '@blogs/blogs-category/blogs-category.module';
 import { BlogsPostsModule } from '@blogs/blogs-posts/blogs-posts.module';
@@ -79,12 +78,12 @@ import { JwtModule } from '@nestjs/jwt';
 		),
 		JwtModule.register({
 			secret: 'secret-key', // hoặc dùng ConfigService
-			signOptions: { expiresIn: '1h' },
+			signOptions: { expiresIn: '1d' },
 		}),
-		UsersModule,
-		PassportModule,
-		AuthModule,
 		SeedModule,
+		UsersModule,
+		AuthModule,
+		PassportModule,
 		RolesModule,
 		BlogsCategoryModule,
 		BlogsPostsModule,
@@ -118,7 +117,7 @@ import { JwtModule } from '@nestjs/jwt';
 
 	],
 	controllers: [AppController],
-	providers: [AppService, SeedCommand, JwtStrategy],
+	providers: [AppService, JwtStrategy],
 })
 export class AppModule {
 }
