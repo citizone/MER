@@ -145,10 +145,10 @@ export class UsersService {
 		return user;
 	}
 
-	async findByNameAndPassword(name: string, password: string): Promise<User> {
-		const user = await this.userModel.findOne({ name: new RegExp(`^${name.trim()}$`, 'i') });
+	async findByNameAndPassword(email: string, password: string): Promise<User> {
+		const [user] = await Promise.all([this.userModel.findOne({ email: new RegExp(`^${email.trim()}$`, 'i') })]);
 		if (!user || !(await bcryptjs.compare(password.trim(), user.password))) {
-			throw new NotFoundException(`Invalid credentials for user "${name}".`);
+			throw new NotFoundException(`Invalid credentials for user "${email}".`);
 		}
 		return user;
 	}

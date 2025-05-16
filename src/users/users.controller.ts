@@ -42,7 +42,6 @@ export class UsersController {
 		return ApiResponseHelper.success(user, HttpStatus.CREATED);
 	}
 
-	@Public()
 	@Get('/getAll')
 	@ApiOperation({ summary: 'Get all users with pagination' })
 	@ApiResponse({ status: HttpStatus.OK, description: 'List of users retrieved', type: [UserResponseDto] })

@@ -10,10 +10,10 @@ export class AuthService {
 	) {}
 
 	async signIn(
-		name: string,
+		email: string,
 		password: string,
 	): Promise<{ access_token: string }> {
-		const user = await this.usersService.findByNameAndPassword(name,password);
+		const user = await this.usersService.findByNameAndPassword(email,password);
 		const payload = { sub: user.id, name: user.name };
 		return {
 			access_token: await this.jwtService.signAsync(payload),
