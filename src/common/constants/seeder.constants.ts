@@ -41,6 +41,19 @@ export const SEEDER = {
 			},
 		},
 	},
+	TOPIC: {
+		DEFAULT_COUNT: 10,
+		MESSAGES: {
+			DATABASE_NOT_CONNECTED: 'Database connection failed for topic seeder',
+			CLEAR_START: 'Clearing topic collection',
+			CLEAR_SUCCESS: 'Topic collection cleared successfully',
+			CLEAR_ERROR: 'Error clearing topic collection',
+			SEED_START: 'Seeding topic collection',
+			SEED_SUCCESS: 'Topics seeded successfully',
+			SEED_ERROR: 'Error seeding topics',
+			SEED_TOPIC_CREATED: 'Created topic: {{title}}',
+		},
+	},
 } as const;
 
 // Type hỗ trợ
