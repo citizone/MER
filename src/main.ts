@@ -8,8 +8,10 @@ import { setupSwagger } from './swagger.module';
 import { APP_MESSAGES } from '@common/constants/messages';
 import { UserSeeder } from './seeders/user.seeder';
 import { getConnectionToken } from '@nestjs/mongoose';
-import { AuthGuard } from '@auth/auth.guard'; // 🔒 import guard
+import { JwtAuthGuard } from '@auth/jwt-auth.guard';
+import { Reflector } from '@nestjs/core';
 import * as process from 'node:process';
+import { JwtService } from '@nestjs/jwt';
 
 async function bootstrap() {
 	const logger = new Logger('Bootstrap');
@@ -26,8 +28,10 @@ async function bootstrap() {
 		// ✅ Enable Swagger
 		setupSwagger(app, configService);
 
-		// 🔒 Optional: Use Global AuthGuard if all routes need authentication
-		// app.useGlobalGuards(app.get(AuthGuard)); // ❗ Cẩn thận: sẽ bắt buộc auth cho tất cả routes
+		const reflector = app.get(Reflector);
+		const jwtService = app.get(JwtService);
+
+		app.useGlobalGuards(new JwtAuthGuard(reflector, jwtService));
 
 		// ✅ Kiểm tra MongoDB
 		const mongooseConnection = app.get(getConnectionToken());

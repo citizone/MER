@@ -10,8 +10,8 @@ import { JwtModule } from '@nestjs/jwt';
 		UsersModule,
 		JwtModule.register({
 			global: true,
-			secret: jwtConstants.secret,
-			signOptions: { expiresIn: '60s' },
+			secret: process.env.JWT_SECRET || 'yourSecretKey',
+			signOptions: { expiresIn: process.env.JWT_EXPIRES_IN || "1d" },
 		}),
 	],
 	providers: [AuthService],

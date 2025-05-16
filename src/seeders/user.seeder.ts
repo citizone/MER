@@ -11,6 +11,7 @@ import { UserDocument } from '@users/schemas/user.schema';
 import { User } from '@users/schemas/user.schema';
 
 interface CustomUserInput {
+	name?: string;
 	firstName?: string;
 	lastName?: string;
 	email?: string;
@@ -114,7 +115,7 @@ export class UserSeeder {
 			licenseState: hasLicense ? faker.location.state({ abbreviated: true }) : undefined,
 			zocCode: faker.string.alphanumeric(8).toUpperCase(),
 			stripeCustomerId: faker.datatype.boolean() ? `cus_${faker.string.alphanumeric(14)}` : undefined,
-			avatar: faker.image.avatar()
+			avatar: faker.image.avatar(),
 		};
 	}
 
@@ -149,7 +150,7 @@ export class UserSeeder {
 			licenseState: user.licenseState,
 			zocCode: user.zocCode || faker.string.alphanumeric(8).toUpperCase(),
 			stripeCustomerId: user.stripeCustomerId,
-			avatar: user.avatar || faker.image.avatar()
+			avatar: user.avatar || faker.image.avatar(),
 		};
 	}
 
@@ -175,16 +176,38 @@ export class UserSeeder {
 		const users: Partial<User>[] = [];
 		const defaultCustomUsers: CustomUserInput[] = [
 			{
-				firstName: 'Phuc',
-				lastName: 'Pham',
-				email: 'phuc.pham.dev@gmail.com',
+				name: 'admin',
+				firstName: 'admin',
+				lastName: 'Phuc',
+				email: 'admin@gmail.com',
 				password: 'password123',
 				mobilePhone: '0987654321',
+				birthYear: '1995',
+				gender: 'male',
+				status: 'active',
+				role: 'admin',
 				jobTitle: 'Software Developer',
+				telephone: '0218368921',
+				zocCode: 'EFX4O867',
+				avatar: 'https://cdn.jsdelivr.net/gh/faker-js/assets-person-portrait/female/512/9.jpg',
 				verified: true,
-				gender: Gender.male,
-				status: UserStatus.active,
-				role: UserRole.admin,
+			},
+			{
+				name: 'admin2',
+				firstName: 'Admin2',
+				lastName: 'Super',
+				email: 'admin2@gmail.com',
+				password: 'password123',
+				mobilePhone: '0987654321',
+				birthYear: '1995',
+				gender: 'male',
+				status: 'active',
+				role: 'admin',
+				jobTitle: 'Software Developer',
+				telephone: '0218368921',
+				zocCode: 'EFX4O867',
+				avatar: 'https://cdn.jsdelivr.net/gh/faker-js/assets-person-portrait/female/512/9.jpg',
+				verified: true,
 			},
 		];
 
