@@ -1,24 +1,30 @@
-import { IsString, IsOptional } from 'class-validator';
-import { ApiProperty } from '@nestjs/swagger';
+import { IsOptional, IsString, IsEnum, IsNotEmpty } from 'class-validator';
+import { TopicStatus, TopicCategory } from '@common/constants/topic';
 
 export class UpdateTopicDto {
-	@ApiProperty({ description: 'Title of the topic', required: false })
-	@IsString()
 	@IsOptional()
+	@IsString()
+	@IsNotEmpty()
 	title?: string;
 
-	@ApiProperty({ description: 'Description of the topic', required: false })
-	@IsString()
 	@IsOptional()
+	@IsString()
+	@IsNotEmpty()
 	description?: string;
 
-	@ApiProperty({ description: 'Category of the topic', required: false })
-	@IsString()
 	@IsOptional()
-	category?: string;
+	@IsEnum(TopicCategory)
+	category?: TopicCategory;
 
-	@ApiProperty({ description: 'Status of the topic', required: false })
-	@IsString()
 	@IsOptional()
-	status?: string;
+	@IsEnum(TopicStatus)
+	status?: TopicStatus;
+
+	@IsOptional()
+	@IsString()
+	tags?: string;
+
+	@IsOptional()
+	@IsString()
+	thumbnail?: string;
 }
