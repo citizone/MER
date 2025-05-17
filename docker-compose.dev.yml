@@ -1,17 +1,15 @@
-version: '3.8'
-
 services:
     mer_api_dev:
         container_name: mer_api_dev
         image: mer_api_dev:1.0.0
         build:
-            context: .
+            context: ./backend
             target: development
-        command: npm run start:dev
+        command: pnpm run start:dev
         ports:
-            - ${PORT}:${PORT}
+            - ${API_PORT}:${API_PORT}
         volumes:
-            - ./:/usr/src/app
+            - ./backend:/usr/src/app
         restart: unless-stopped
         env_file:
             - .env.dev
@@ -52,11 +50,27 @@ services:
         depends_on:
             mer_mongodb:
                 condition: service_healthy
-        restart: unless-stopped
         env_file:
             - .env.dev
         networks:
             - mer-network
+
+    mer_admin:
+        container_name: mer_admin
+        image: mer_admin:1.0.0
+        ports:
+            - ${VITE_PORT}:${VITE_PORT}
+        volumes:
+            - ./admin/src:/app/src
+            - ./admin/public:/app/public
+        build:
+            context: ./admin
+            dockerfile: dev.Dockerfile
+        restart: always
+        networks:
+            - mer-network
+        depends_on:
+            - mer_api_dev
 
 networks:
     mer-network:

@@ -1,0 +1,81 @@
+services:
+    mer_api_dev:
+        container_name: mer_api_dev
+        image: mer_api_dev:1.0.0
+        build:
+            context: ./backend
+            target: development
+        command: pnpm run start:dev
+        ports:
+            - ${API_PORT}:${API_PORT}
+        volumes:
+            - ./backend:/usr/src/app
+        restart: unless-stopped
+        env_file:
+            - .env.dev
+        networks:
+            - mer-network
+
+    mer_mongodb:
+        container_name: ${DATABASE_HOST}
+        image: mongo:latest
+        environment:
+            - MONGO_INITDB_ROOT_USERNAME=${DATABASE_USERNAME}
+            - MONGO_INITDB_ROOT_PASSWORD=${DATABASE_PASSWORD}
+        expose:
+            - ${DATABASE_PORT}
+        volumes:
+            - mongo-data:/data/db
+        restart: unless-stopped
+        env_file:
+            - .env.dev
+        networks:
+            - mer-network
+        healthcheck:
+            test: [ "CMD", "mongosh", "--eval", "db.adminCommand('ping')" ]
+            interval: 10s
+            timeout: 5s
+            retries: 5
+            start_period: 10s
+
+    mer_mongo_express:
+        container_name: mer_mongo_express
+        image: mongo-express:latest
+        environment:
+            - ME_CONFIG_MONGODB_URL=mongodb://${DATABASE_USERNAME}:${DATABASE_PASSWORD}@${DATABASE_HOST}:${DATABASE_PORT}/database?authSource=admin
+            - ME_CONFIG_BASICAUTH_USERNAME=${DATABASE_USERNAME}
+            - ME_CONFIG_BASICAUTH_PASSWORD=${DATABASE_PASSWORD}
+        ports:
+            - 8002:8081
+        depends_on:
+            mer_mongodb:
+                condition: service_healthy
+        env_file:
+            - .env.dev
+        networks:
+            - mer-network
+
+    mer_admin:
+        container_name: mer_admin
+        image: mer_admin:1.0.0
+        ports:
+            - ${VITE_PORT}:${VITE_PORT}
+        volumes:
+            - ./admin/src:/app/src
+            - ./admin/public:/app/public
+        build:
+            context: ./admin
+            dockerfile: dev.Dockerfile
+        restart: always
+        networks:
+            - mer-network
+        depends_on:
+            - mer_api_dev
+
+networks:
+    mer-network:
+        driver: bridge
+
+volumes:
+    mongo-data:
+        name: mongo-data
