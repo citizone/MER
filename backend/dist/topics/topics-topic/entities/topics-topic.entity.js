@@ -8,6 +8,7 @@ var __decorate = (this && this.__decorate) || function (decorators, target, key,
 var __metadata = (this && this.__metadata) || function (k, v) {
     if (typeof Reflect === "object" && typeof Reflect.metadata === "function") return Reflect.metadata(k, v);
 };
+var _a, _b, _c;
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.Topic = void 0;
 const typeorm_1 = require("typeorm");
@@ -22,7 +23,7 @@ let Topic = class Topic {
 exports.Topic = Topic;
 __decorate([
     (0, typeorm_1.ObjectIdColumn)(),
-    __metadata("design:type", mongodb_1.ObjectId)
+    __metadata("design:type", typeof (_a = typeof mongodb_1.ObjectId !== "undefined" && mongodb_1.ObjectId) === "function" ? _a : Object)
 ], Topic.prototype, "id", void 0);
 __decorate([
     (0, typeorm_1.Column)(),
@@ -34,11 +35,11 @@ __decorate([
 ], Topic.prototype, "description", void 0);
 __decorate([
     (0, typeorm_1.Column)({ default: () => 'new Date()' }),
-    __metadata("design:type", Date)
+    __metadata("design:type", typeof (_b = typeof Date !== "undefined" && Date) === "function" ? _b : Object)
 ], Topic.prototype, "createdAt", void 0);
 __decorate([
     (0, typeorm_1.Column)({ default: () => 'new Date()' }),
-    __metadata("design:type", Date)
+    __metadata("design:type", typeof (_c = typeof Date !== "undefined" && Date) === "function" ? _c : Object)
 ], Topic.prototype, "updatedAt", void 0);
 exports.Topic = Topic = __decorate([
     (0, typeorm_1.Entity)()

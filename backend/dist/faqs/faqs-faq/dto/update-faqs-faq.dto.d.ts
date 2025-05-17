@@ -1,5 +1,4 @@
-import { CreateFaqsFaqDto } from './create-faqs-faq.dto';
-declare const UpdateFaqsFaqDto_base: import("@nestjs/mapped-types").MappedType<Partial<CreateFaqsFaqDto>>;
+declare const UpdateFaqsFaqDto_base: any;
 export declare class UpdateFaqsFaqDto extends UpdateFaqsFaqDto_base {
 }
 export {};

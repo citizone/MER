@@ -1,5 +1,4 @@
-import { CreatePermissionDto } from './create-permission.dto';
-declare const UpdatePermissionDto_base: import("@nestjs/common").Type<Partial<CreatePermissionDto>>;
+declare const UpdatePermissionDto_base: any;
 export declare class UpdatePermissionDto extends UpdatePermissionDto_base {
 }
 export {};

@@ -5,7 +5,7 @@ import { GetUserPageLimitDto } from '@users/dto/get-user-page-limit.dto';
 import { SearchUserDto } from '@users/dto/search-user.dto';
 import { SuccessResponse } from '@common/interfaces/success-response.interface';
 export declare const IS_PUBLIC_KEY = "isPublic";
-export declare const Public: () => import("@nestjs/common").CustomDecorator<string>;
+export declare const Public: () => any;
 export declare class UsersController {
     private readonly usersService;
     constructor(usersService: UsersService);

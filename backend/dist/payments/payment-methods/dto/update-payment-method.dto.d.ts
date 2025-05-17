@@ -1,5 +1,4 @@
-import { CreatePaymentMethodDto } from './create-payment-method.dto';
-declare const UpdatePaymentMethodDto_base: import("@nestjs/mapped-types").MappedType<Partial<CreatePaymentMethodDto>>;
+declare const UpdatePaymentMethodDto_base: any;
 export declare class UpdatePaymentMethodDto extends UpdatePaymentMethodDto_base {
 }
 export {};

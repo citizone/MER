@@ -8,6 +8,7 @@ var __decorate = (this && this.__decorate) || function (decorators, target, key,
 var __metadata = (this && this.__metadata) || function (k, v) {
     if (typeof Reflect === "object" && typeof Reflect.metadata === "function") return Reflect.metadata(k, v);
 };
+var _a, _b;
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.UserResponseDto = void 0;
 const swagger_1 = require("@nestjs/swagger");
@@ -109,10 +110,10 @@ __decorate([
 ], UserResponseDto.prototype, "verified", void 0);
 __decorate([
     (0, swagger_1.ApiProperty)({ description: 'Creation timestamp', example: '2025-05-16T08:08:00.000Z' }),
-    __metadata("design:type", Date)
+    __metadata("design:type", typeof (_a = typeof Date !== "undefined" && Date) === "function" ? _a : Object)
 ], UserResponseDto.prototype, "createdAt", void 0);
 __decorate([
     (0, swagger_1.ApiProperty)({ description: 'Last update timestamp', example: '2025-05-16T08:08:00.000Z' }),
-    __metadata("design:type", Date)
+    __metadata("design:type", typeof (_b = typeof Date !== "undefined" && Date) === "function" ? _b : Object)
 ], UserResponseDto.prototype, "updatedAt", void 0);
 //# sourceMappingURL=user-response.dto.js.map

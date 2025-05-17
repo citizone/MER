@@ -25,7 +25,7 @@ declare class SuccessResponse {
         reasonStatusCode: string;
         data: any;
     });
-    send(res: Response, headers?: {}): Response<any, Record<string, any>>;
+    send(res: Response, headers?: {}): any;
 }
 export declare class OK extends SuccessResponse {
     constructor({ message, data }: {

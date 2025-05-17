@@ -5,8 +5,8 @@ export interface DatabaseConfig {
 }
 export declare const database_config: () => {
     database: {
-        host: string;
-        port: number;
-        uri: string;
+        host: any;
+        port: any;
+        uri: any;
     };
 };

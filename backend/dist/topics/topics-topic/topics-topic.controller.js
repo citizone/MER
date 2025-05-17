@@ -11,6 +11,7 @@ var __metadata = (this && this.__metadata) || function (k, v) {
 var __param = (this && this.__param) || function (paramIndex, decorator) {
     return function (target, key) { decorator(target, key, paramIndex); }
 };
+var _a, _b, _c, _d, _e, _f, _g;
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.TopicsTopicController = exports.Public = exports.IS_PUBLIC_KEY = void 0;
 const common_1 = require("@nestjs/common");
@@ -72,7 +73,7 @@ __decorate([
     __param(0, (0, common_1.Body)()),
     __metadata("design:type", Function),
     __metadata("design:paramtypes", [create_topics_topic_dto_1.CreateTopicDto]),
-    __metadata("design:returntype", Promise)
+    __metadata("design:returntype", typeof (_a = typeof Promise !== "undefined" && Promise) === "function" ? _a : Object)
 ], TopicsTopicController.prototype, "create", null);
 __decorate([
     (0, common_1.Get)('/getAll'),
@@ -80,7 +81,7 @@ __decorate([
     (0, swagger_1.ApiResponse)({ status: common_1.HttpStatus.OK, description: 'List of topics retrieved', type: [topic_response_dto_1.TopicResponseDto] }),
     __metadata("design:type", Function),
     __metadata("design:paramtypes", []),
-    __metadata("design:returntype", Promise)
+    __metadata("design:returntype", typeof (_b = typeof Promise !== "undefined" && Promise) === "function" ? _b : Object)
 ], TopicsTopicController.prototype, "findAll", null);
 __decorate([
     (0, common_1.Post)('/limit'),
@@ -91,7 +92,7 @@ __decorate([
     __param(0, (0, common_1.Body)()),
     __metadata("design:type", Function),
     __metadata("design:paramtypes", [get_topic_page_limit_dto_1.GetTopicPageLimitDto]),
-    __metadata("design:returntype", Promise)
+    __metadata("design:returntype", typeof (_c = typeof Promise !== "undefined" && Promise) === "function" ? _c : Object)
 ], TopicsTopicController.prototype, "getPageLimit", null);
 __decorate([
     (0, common_1.Get)(':id'),
@@ -101,7 +102,7 @@ __decorate([
     __param(0, (0, common_1.Param)('id', common_1.ParseUUIDPipe)),
     __metadata("design:type", Function),
     __metadata("design:paramtypes", [String]),
-    __metadata("design:returntype", Promise)
+    __metadata("design:returntype", typeof (_d = typeof Promise !== "undefined" && Promise) === "function" ? _d : Object)
 ], TopicsTopicController.prototype, "findOne", null);
 __decorate([
     (0, common_1.Patch)(':id'),
@@ -113,7 +114,7 @@ __decorate([
     __param(1, (0, common_1.Body)()),
     __metadata("design:type", Function),
     __metadata("design:paramtypes", [String, update_topics_topic_dto_1.UpdateTopicDto]),
-    __metadata("design:returntype", Promise)
+    __metadata("design:returntype", typeof (_e = typeof Promise !== "undefined" && Promise) === "function" ? _e : Object)
 ], TopicsTopicController.prototype, "update", null);
 __decorate([
     (0, common_1.Post)('/search'),
@@ -124,7 +125,7 @@ __decorate([
     __param(0, (0, common_1.Body)()),
     __metadata("design:type", Function),
     __metadata("design:paramtypes", [search_topic_dto_1.SearchTopicDto]),
-    __metadata("design:returntype", Promise)
+    __metadata("design:returntype", typeof (_f = typeof Promise !== "undefined" && Promise) === "function" ? _f : Object)
 ], TopicsTopicController.prototype, "searchTopics", null);
 __decorate([
     (0, common_1.Delete)(':id'),
@@ -134,7 +135,7 @@ __decorate([
     __param(0, (0, common_1.Param)('id', common_1.ParseUUIDPipe)),
     __metadata("design:type", Function),
     __metadata("design:paramtypes", [String]),
-    __metadata("design:returntype", Promise)
+    __metadata("design:returntype", typeof (_g = typeof Promise !== "undefined" && Promise) === "function" ? _g : Object)
 ], TopicsTopicController.prototype, "remove", null);
 exports.TopicsTopicController = TopicsTopicController = __decorate([
     (0, swagger_1.ApiTags)('TopicsTopic'),

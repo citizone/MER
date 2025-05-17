@@ -1,5 +1,4 @@
-import { CreateBlogsPostDto } from './create-blogs-post.dto';
-declare const UpdateBlogsPostDto_base: import("@nestjs/mapped-types").MappedType<Partial<CreateBlogsPostDto>>;
+declare const UpdateBlogsPostDto_base: any;
 export declare class UpdateBlogsPostDto extends UpdateBlogsPostDto_base {
 }
 export {};

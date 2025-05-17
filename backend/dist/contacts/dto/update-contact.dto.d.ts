@@ -1,5 +1,4 @@
-import { CreateContactDto } from './create-contact.dto';
-declare const UpdateContactDto_base: import("@nestjs/common").Type<Partial<CreateContactDto>>;
+declare const UpdateContactDto_base: any;
 export declare class UpdateContactDto extends UpdateContactDto_base {
 }
 export {};

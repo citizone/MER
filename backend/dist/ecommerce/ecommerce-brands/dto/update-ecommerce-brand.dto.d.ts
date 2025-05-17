@@ -1,5 +1,4 @@
-import { CreateEcommerceBrandDto } from './create-ecommerce-brand.dto';
-declare const UpdateEcommerceBrandDto_base: import("@nestjs/mapped-types").MappedType<Partial<CreateEcommerceBrandDto>>;
+declare const UpdateEcommerceBrandDto_base: any;
 export declare class UpdateEcommerceBrandDto extends UpdateEcommerceBrandDto_base {
 }
 export {};

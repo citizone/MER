@@ -1,5 +1,4 @@
-import { CreateEcommerceInvoiceDto } from './create-ecommerce-invoice.dto';
-declare const UpdateEcommerceInvoiceDto_base: import("@nestjs/mapped-types").MappedType<Partial<CreateEcommerceInvoiceDto>>;
+declare const UpdateEcommerceInvoiceDto_base: any;
 export declare class UpdateEcommerceInvoiceDto extends UpdateEcommerceInvoiceDto_base {
 }
 export {};

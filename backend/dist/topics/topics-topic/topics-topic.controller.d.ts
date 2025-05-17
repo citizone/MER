@@ -5,7 +5,7 @@ import { GetTopicPageLimitDto } from '@topics-topic/dto/get-topic-page-limit.dto
 import { SearchTopicDto } from '@topics-topic/dto/search-topic.dto';
 import { SuccessResponse } from '@common/interfaces/success-response.interface';
 export declare const IS_PUBLIC_KEY = "isPublic";
-export declare const Public: () => import("@nestjs/common").CustomDecorator<string>;
+export declare const Public: () => any;
 export declare class TopicsTopicController {
     private readonly topicsTopicService;
     constructor(topicsTopicService: TopicsTopicService);
