@@ -1,1 +1,0 @@
-{"version":3,"file":"goal.js","sourceRoot":"","sources":["../../../src/common/constants/goal.ts"],"names":[],"mappings":";;;AAAa,QAAA,QAAQ,GAAG;IACvB,mBAAmB,EAAE,qBAAqB;IAC1C,oBAAoB,EAAE,sBAAsB;IAC5C,cAAc,EAAE,gBAAgB;CACvB,CAAC;AAEE,QAAA,YAAY,GAAG;IAC3B,QAAQ,EAAE,UAAU;IACpB,OAAO,EAAE,SAAS;CACT,CAAC;AAEE,QAAA,YAAY,GAAG;IAC3B,QAAQ,EAAE,UAAU;IACpB,OAAO,EAAE,SAAS;CACT,CAAC"}
