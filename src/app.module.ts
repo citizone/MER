@@ -50,7 +50,7 @@ import {
 import { EcommerceProductionTagsModule } from '@ecommerce/ecommerce-production-tags/ecommerce-production-tags.module';
 import { EcommerceReviewsModule } from '@ecommerce/ecommerce-reviews/ecommerce-reviews.module';
 import { TopicsCategoryModule } from '@topics-topic-category/topics-category.module';
-import { TopicsModule } from '@topics-topic/topics-topic.module';
+import { TopicsTopicModule } from '@topics-topic/topics-topic.module';
 import { AuthModule } from '@auth/auth.module';
 import { JwtStrategy } from '@auth//jwt.strategy';
 import { PassportModule } from '@nestjs/passport';
@@ -113,7 +113,7 @@ import { JwtModule } from '@nestjs/jwt';
 		EcommerceProductionTagsModule,
 		EcommerceReviewsModule,
 		TopicsCategoryModule,
-		TopicsModule,
+		TopicsTopicModule,
 
 	],
 	controllers: [AppController],

@@ -1,60 +1,104 @@
-import { Controller, Get, Post, Put, Delete, Body, Param, UseGuards, HttpCode, HttpStatus } from '@nestjs/common';
-import { TopicsService } from '@topics-topic/topics-topic.service';
+import {
+	Controller,
+	Get,
+	Post,
+	Patch,
+	Delete,
+	Param,
+	Body,
+	HttpStatus,
+	UsePipes,
+	ValidationPipe,
+	ParseUUIDPipe,
+} from '@nestjs/common';
+import { SetMetadata } from '@nestjs/common';
+import { ApiTags, ApiOperation, ApiResponse, ApiBody } from '@nestjs/swagger';
+import { TopicsTopicService } from './topics-topic.service';
 import { CreateTopicDto } from '@topics-topic/dto/create-topics-topic.dto';
 import { UpdateTopicDto } from '@topics-topic/dto/update-topics-topic.dto';
-import { ApiTags, ApiOperation, ApiResponse, ApiBearerAuth } from '@nestjs/swagger';
-import { JwtAuthGuard } from '@auth/jwt-auth.guard';
-import { Topic } from '@topics-topic/schemas/topics.schema';
+import { GetTopicPageLimitDto } from '@topics-topic/dto/get-topic-page-limit.dto';
+import { SearchTopicDto } from '@topics-topic/dto/search-topic.dto';
+import { ApiResponseHelper } from '@common/helpers/api-response.helper';
+import { SuccessResponse } from '@common/interfaces/success-response.interface';
+import { TopicResponseDto } from '@topics-topic/dto/topic-response.dto';
 
+export const IS_PUBLIC_KEY = 'isPublic';
+export const Public = () => SetMetadata(IS_PUBLIC_KEY, true);
 
-@ApiTags('topics')
-@Controller('topics')
-export class TopicsController {
-	constructor(private readonly topicsService: TopicsService) {
+@ApiTags('TopicsTopic')
+@Controller('topics-topic')
+export class TopicsTopicController {
+	constructor(private readonly topicsTopicService: TopicsTopicService) {
 	}
 
-	@Post()
-	@UseGuards(JwtAuthGuard)
-	@ApiBearerAuth()
+	@Public()
+	@Post('/create')
 	@ApiOperation({ summary: 'Create a new topic' })
-	@ApiResponse({ status: 201, description: 'Topic created successfully', type: Topic })
-	async create(@Body() createTopicDto: CreateTopicDto): Promise<Topic> {
-		return this.topicsService.create(createTopicDto);
+	@ApiResponse({ status: HttpStatus.CREATED, description: 'Topic successfully created', type: TopicResponseDto })
+	@ApiResponse({ status: HttpStatus.CONFLICT, description: 'Topic already exists' })
+	@UsePipes(new ValidationPipe({ transform: true }))
+	async create(@Body() createTopicDto: CreateTopicDto): Promise<SuccessResponse> {
+		const topic = await this.topicsTopicService.create(createTopicDto);
+		return ApiResponseHelper.success(topic, HttpStatus.CREATED);
 	}
 
-	@Get()
-	@ApiOperation({ summary: 'Get all topics' })
-	@ApiResponse({ status: 200, description: 'List of topics', type: [Topic] })
-	async findAll(): Promise<Topic[]> {
-		return this.topicsService.findAll();
+	@Get('/getAll')
+	@ApiOperation({ summary: 'Get all topics with pagination' })
+	@ApiResponse({ status: HttpStatus.OK, description: 'List of topics retrieved', type: [TopicResponseDto] })
+	async findAll(): Promise<SuccessResponse> {
+		const result = await this.topicsTopicService.getAll();
+		return ApiResponseHelper.success(result.data, HttpStatus.OK, result.meta);
+	}
+
+	@Post('/limit')
+	@ApiOperation({ summary: 'Get topics with pagination and keyword filtering' })
+	@ApiResponse({ status: HttpStatus.OK, description: 'List of topics retrieved', type: [TopicResponseDto] })
+	@ApiBody({ type: GetTopicPageLimitDto })
+	@UsePipes(new ValidationPipe({ transform: true }))
+	async getPageLimit(@Body() body: GetTopicPageLimitDto): Promise<SuccessResponse> {
+		const { page, limit, condition } = body;
+		const result = await this.topicsTopicService.getTopicPageLimit(page, limit, condition);
+		return ApiResponseHelper.success(result.data, HttpStatus.OK, result.meta);
 	}
 
 	@Get(':id')
 	@ApiOperation({ summary: 'Get a topic by ID' })
-	@ApiResponse({ status: 200, description: 'Topic details', type: Topic })
-	@ApiResponse({ status: 404, description: 'Topic not found' })
-	async findOne(@Param('id') id: string): Promise<Topic> {
-		return this.topicsService.findOne(id);
+	@ApiResponse({ status: HttpStatus.OK, description: 'Topic found', type: TopicResponseDto })
+	@ApiResponse({ status: HttpStatus.NOT_FOUND, description: 'Topic not found' })
+	async findOne(@Param('id', ParseUUIDPipe) id: string): Promise<SuccessResponse> {
+		const topic = await this.topicsTopicService.findOne(id);
+		return ApiResponseHelper.success(topic);
 	}
 
-	@Put(':id')
-	@UseGuards(JwtAuthGuard)
-	@ApiBearerAuth()
+	@Patch(':id')
 	@ApiOperation({ summary: 'Update a topic by ID' })
-	@ApiResponse({ status: 200, description: 'Topic updated successfully', type: Topic })
-	@ApiResponse({ status: 404, description: 'Topic not found' })
-	async update(@Param('id') id: string, @Body() updateTopicDto: UpdateTopicDto): Promise<Topic> {
-		return this.topicsService.update(id, updateTopicDto);
+	@ApiResponse({ status: HttpStatus.OK, description: 'Topic updated successfully', type: TopicResponseDto })
+	@ApiResponse({ status: HttpStatus.NOT_FOUND, description: 'Topic not found' })
+	@UsePipes(new ValidationPipe({ transform: true }))
+	async update(
+		@Param('id', ParseUUIDPipe) id: string,
+		@Body() updateTopicDto: UpdateTopicDto,
+	): Promise<SuccessResponse> {
+		const topic = await this.topicsTopicService.update(id, updateTopicDto);
+		return ApiResponseHelper.success(topic);
+	}
+
+	@Post('/search')
+	@ApiOperation({ summary: 'Search topics by title and/or category with sorting and pagination' })
+	@ApiBody({ type: SearchTopicDto })
+	@ApiResponse({ status: HttpStatus.OK, description: 'List of matching topics', type: [TopicResponseDto] })
+	@UsePipes(new ValidationPipe({ transform: true }))
+	async searchTopics(@Body() searchQuery: SearchTopicDto): Promise<SuccessResponse> {
+		const result = await this.topicsTopicService.searchTopics(searchQuery);
+		return ApiResponseHelper.success(result.data, HttpStatus.OK, result.meta);
 	}
 
 	@Delete(':id')
-	@UseGuards(JwtAuthGuard)
-	@ApiBearerAuth()
 	@ApiOperation({ summary: 'Delete a topic by ID' })
-	@ApiResponse({ status: 204, description: 'Topic deleted successfully' })
-	@ApiResponse({ status: 404, description: 'Topic not found' })
-	@HttpCode(HttpStatus.NO_CONTENT)
-	async remove(@Param('id') id: string): Promise<void> {
-		return this.topicsService.remove(id);
+	@ApiResponse({ status: HttpStatus.OK, description: 'Topic deleted successfully' })
+	@ApiResponse({ status: HttpStatus.NOT_FOUND, description: 'Topic not found' })
+	async remove(@Param('id', ParseUUIDPipe) id: string): Promise<SuccessResponse> {
+		const topic = await this.topicsTopicService.remove(id);
+		return ApiResponseHelper.success(topic);
 	}
 }

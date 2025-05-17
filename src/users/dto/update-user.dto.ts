@@ -2,8 +2,6 @@ import {
 	IsOptional,
 	IsString,
 	IsEmail,
-	IsUUID,
-	MinLength,
 	IsNotEmpty,
 	IsDate,
 	Length,
@@ -11,7 +9,6 @@ import {
 } from 'class-validator';
 
 export class UpdateUserDto {
-
 	@IsString()
 	@IsNotEmpty()
 	name: string;

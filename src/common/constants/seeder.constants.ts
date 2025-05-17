@@ -26,18 +26,24 @@ export const SEEDER = {
 			DATABASE_NOT_CONNECTED: 'Database not connected',
 			DUPLICATE_EMAIL_WARNING: 'Skipping duplicate email: {{email}}',
 		},
+		SEED: {
+			SUCCESS: 'User seeding completed',
+		},
+		CLEAR: {
+			SUCCESS: 'User seeding completed',
+		},
 	},
 	COMMANDS: {
 		USER: {
 			SEED: {
 				COMMAND: 'seed:users',
 				DESCRIPTION: 'Seed users into the database',
-				SUCCESS: 'User seeding completed', // Đồng bộ với MESSAGES.SEEDING_COMPLETED
+				SUCCESS: 'User seeding completed',
 			},
 			CLEAR: {
 				COMMAND: 'clear:users',
 				DESCRIPTION: 'Clear all users from the database',
-				SUCCESS: 'User data cleared successfully', // Đồng bộ với MESSAGES.CLEAR_COMPLETED
+				SUCCESS: 'User data cleared successfully',
 			},
 		},
 	},
@@ -52,6 +58,31 @@ export const SEEDER = {
 			SEED_SUCCESS: 'Topics seeded successfully',
 			SEED_ERROR: 'Error seeding topics',
 			SEED_TOPIC_CREATED: 'Created topic: {{title}}',
+		},
+	},
+	MESSAGES: {
+		MONGO_NOT_CONNECTED: 'MongoDB connection not established',
+		CLEAR_START: 'Starting user data clearance...',
+		CLEAR_SUCCESS: 'User data cleared successfully',
+		CLEAR_ERROR: 'Failed to clear user data',
+		SEED_START: 'Starting user seeding...',
+		SEED_SUCCESS: 'User seeding completed successfully',
+		SEED_USER_CREATED: 'User created: {{email}}',
+		SEED_USER_EXISTS: 'User already exists: {{email}}',
+		SEED_ERROR: 'Failed to seed users',
+		DATABASE_NOT_CONNECTED: 'Database not connected',
+		DUPLICATE_EMAIL_WARNING: 'Skipping duplicate email: {{email}}',
+		USER: {
+			SEED: {
+				COMMAND: 'seed:users',
+				DESCRIPTION: 'Seed users into the database',
+				SUCCESS: 'User seeding completed', // Đồng bộ với MESSAGES.SEEDING_COMPLETED
+			},
+			CLEAR: {
+				COMMAND: 'clear:users',
+				DESCRIPTION: 'Clear all users from the database',
+				SUCCESS: 'User data cleared successfully', // Đồng bộ với MESSAGES.CLEAR_COMPLETED
+			},
 		},
 	},
 } as const;

@@ -1,10 +1,9 @@
-import { Inject, Injectable, Logger } from '@nestjs/common';
+import { Injectable, Logger } from '@nestjs/common';
 import { InjectModel, InjectConnection } from '@nestjs/mongoose';
 import { Model, Connection } from 'mongoose';
 import * as bcryptjs from 'bcryptjs';
 import { v4 as uuidv4 } from 'uuid';
 import { faker } from '@faker-js/faker';
-// import { User } from '@users/entities/user.entity';
 import { Gender, UserStatus, UserRole } from '@common/constants/user';
 import { SEEDER } from '@common/constants/seeder.constants';
 import { UserDocument } from '@users/schemas/user.schema';
