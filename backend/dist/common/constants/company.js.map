@@ -1,1 +1,0 @@
-{"version":3,"file":"company.js","sourceRoot":"","sources":["../../../src/common/constants/company.ts"],"names":[],"mappings":";;;AAAa,QAAA,WAAW,GAAG;IAC1B,KAAK,EAAE,OAAO;IACd,WAAW,EAAE,aAAa;IAC1B,SAAS,EAAE,WAAW;IACtB,YAAY,EAAE,cAAc;CACnB,CAAC;AAEE,QAAA,aAAa,GAAG;IAC5B,QAAQ,EAAE,UAAU;IACpB,gBAAgB,EAAE,kBAAkB;IACpC,MAAM,EAAE,QAAQ;CACP,CAAC"}
