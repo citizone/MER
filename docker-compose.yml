@@ -55,23 +55,6 @@ services:
         networks:
             - mer-network
 
-    mer_admin:
-        container_name: mer_admin
-        image: mer_admin:1.0.0
-        ports:
-            - ${VITE_PORT}:${VITE_PORT}
-        volumes:
-            - ./admin/src:/app/src
-            - ./admin/public:/app/public
-        build:
-            context: ./admin
-            dockerfile: dev.Dockerfile
-        restart: always
-        networks:
-            - mer-network
-        depends_on:
-            - mer_api_dev
-
 networks:
     mer-network:
         driver: bridge
