@@ -1,78 +1,65 @@
 {
   "compilerOptions": {
-    "target": "esnext",
-    "useDefineForClassFields": true,
-    "module": "esnext",
-    "moduleResolution": "Bundler",
-    "isolatedModules": true,
+    "target": "ESNext",
+    "downlevelIteration": true,
+    "lib": [
+      "DOM",
+      "DOM.Iterable",
+      "ESNext"
+    ],
+    "allowJs": true,
+    "skipLibCheck": true,
     "strict": true,
-    "jsx": "preserve",
-    "jsxFactory": "h",
-    "jsxFragmentFactory": "Fragment",
-    "sourceMap": true,
-    "resolveJsonModule": true,
+    "forceConsistentCasingInFileNames": true,
+    "noEmit": true,
     "esModuleInterop": true,
+    "module": "ESNext",
+    "moduleResolution": "Bundler",
+    "resolveJsonModule": true,
+    "isolatedModules": true,
+    "jsx": "preserve",
+    "incremental": true,
+    "plugins": [
+      {
+        "name": "next"
+      }
+    ],
     "paths": {
       "@/*": [
         "./src/*"
       ],
-      "@themeConfig": [
-        "./themeConfig.ts"
+      "@core/*": [
+        "./src/@core/*"
       ],
       "@layouts/*": [
         "./src/@layouts/*"
       ],
-      "@layouts": [
-        "./src/@layouts"
+      "@menu/*": [
+        "./src/@menu/*"
       ],
-      "@core/*": [
-        "./src/@core/*"
+      "@assets/*": [
+        "./src/assets/*"
       ],
-      "@core": [
-        "./src/@core"
+      "@components/*": [
+        "./src/components/*"
       ],
-      "@images/*": [
-        "./src/assets/images/*"
+      "@configs/*": [
+        "./src/configs/*"
       ],
-      "@styles/*": [
-        "./src/assets/styles/*"
-      ],
-      "@validators": [
-        "./src/@core/utils/validators"
-      ],
-      "@db/*": [
-        "./src/plugins/fake-api/handlers/*"
-      ],
-      "@api-utils/*": [
-        "./src/plugins/fake-api/utils/*"
+      "@views/*": [
+        "./src/views/*"
       ]
-    },
-    "lib": [
-      "esnext",
-      "dom",
-      "dom.iterable",
-      "scripthost"
-    ],
-    "skipLibCheck": true,
-    "types": [
-      "vite/client",
-      "unplugin-vue-router/client",
-      "vite-plugin-vue-layouts/client"
-    ]
+    }
   },
   "include": [
-    "./typed-router.d.ts",
-    "./vite.config.*",
-    "./env.d.ts",
-    "./shims.d.ts",
-    "./src/**/*",
-    "./src/**/*.vue",
-    "./themeConfig.ts",
-    "./auto-imports.d.ts",
-    "./components.d.ts"
+    "next.config.ts",
+    "tailwind.config.ts",
+    "next-env.d.ts",
+    "**/*.ts",
+    "**/*.tsx",
+    ".next/types/**/*.ts"
   ],
   "exclude": [
-    "./dist",
-    "./node_modules"
+    "node_modules"
   ]
 }

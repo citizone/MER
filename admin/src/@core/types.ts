@@ -1,49 +1,22 @@
-import type { LiteralUnion, ValueOf } from 'type-fest'
-import type { Skins } from './enums'
-import type { I18nLanguage, LayoutConfig } from '@layouts/types'
+// React Imports
+import type { ReactNode } from 'react'
 
-interface ExplicitThemeConfig {
-  app: {
-    i18n: {
-      defaultLocale: string
-      langConfig: I18nLanguage[]
-    }
-    theme: LiteralUnion<'light' | 'dark' | 'system', string>
-    skin: ValueOf<typeof Skins>
-  }
-  verticalNav: {
-    isVerticalNavSemiDark: boolean
-  }
+export type Layout = 'vertical' | 'collapsed' | 'horizontal'
+
+export type Skin = 'default' | 'bordered'
+
+export type Mode = 'system' | 'light' | 'dark'
+
+export type SystemMode = 'light' | 'dark'
+
+export type Direction = 'ltr' | 'rtl'
+
+export type LayoutComponentWidth = 'compact' | 'wide'
+
+export type LayoutComponentPosition = 'fixed' | 'static'
+
+export type ChildrenType = {
+  children: ReactNode
 }
 
-export type UserThemeConfig = LayoutConfig & ExplicitThemeConfig
-
-// SECTION Custom Input
-export interface CustomInputContent {
-  title: string
-  desc?: string
-  value: string
-  subtitle?: string
-  icon?: string | object
-  images?: string
-}
-
-export interface GridColumn {
-  cols?: string
-  sm?: string
-  md?: string
-  lg?: string
-  xl?: string
-  xxl?: string
-}
-
-// Data table
-export interface SortItem { key: string; order?: boolean | 'asc' | 'desc' }
-
-export interface Options {
-  page: number
-  itemsPerPage: number
-  sortBy: readonly SortItem[]
-  groupBy: readonly SortItem[]
-  search: string | undefined
-}
+export type ThemeColor = 'primary' | 'secondary' | 'error' | 'warning' | 'info' | 'success'

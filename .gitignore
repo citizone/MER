@@ -22,6 +22,10 @@ admin/dist
 admin/dist*
 admin/dist/*
 
+admin/.next
+admin/next*
+admin/next/*
+
 admin/node_modules
 admin/node_modules/*
 admin/node_modules*
