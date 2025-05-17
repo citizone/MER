@@ -2,10 +2,6 @@ import { IsString, IsEmail, IsNotEmpty, IsEnum, IsOptional, IsUUID, IsBoolean } 
 import { Gender, UserStatus, UserRole } from '@common/constants/user';
 
 export class CreateUserDto {
-	// @IsUUID()
-	// @IsNotEmpty()
-	// id: string;
-
 	@IsString()
 	@IsNotEmpty()
 	name: string;
