@@ -1,35 +1,60 @@
-# vue
+# MER Project
 
-This template should help get you started developing with Vue 3 in Vite.
+## Description
 
-## Recommended IDE Setup
+MER is a NestJS-based project for building efficient and scalable server-side applications.
 
-[VS Code](https://code.visualstudio.com/) + [Volar](https://marketplace.visualstudio.com/items?itemName=johnsoncodehk.volar) (and disable Vetur).
+## Project Information
 
-## Type Support for `.vue` Imports in TS
+Name: MER
 
-Since TypeScript cannot handle type information for `.vue` imports, they are shimmed to be a generic Vue component type by default. In most cases this is fine if you don't really care about component prop types outside of templates.
+Version: 0.0.1
 
-However, if you wish to get actual prop types in `.vue` imports (for example to get props validation when using manual `h(...)` calls), you can run `Volar: Switch TS Plugin on/off` from VS Code command palette.
+License: UNLICENSED (Private)
 
-## Customize configuration
+Package Manager: pnpm
 
-See [Vite Configuration Reference](https://vitejs.dev/config/).
+Environment Variables:
+
+Development: .env.dev
+
+Production: .env
 
 ## Project Setup
 
-```sh
-npm install
-```
+```bash
+# Install dependencies using pnpm
+$ pnpm install
 
-### Compile and Hot-Reload for Development
+# Run in development mode (watch mode)
+$ pnpm run start:dev
 
-```sh
-npm run dev
-```
+# Build the project
+$ pnpm run build
 
-### Type-Check, Compile and Minify for Production
+# Run in production mode
+$ pnpm run start:prod
 
-```sh
-npm run build
-```
+# Start development environment with Docker
+$ pnpm run docker:dev
+
+# Clean up Docker system (caution: removes all unused data)
+$ sudo docker system prune -a --volumes -f
+
+# Run unit tests
+$ pnpm run test
+
+# Run tests with coverage report
+$ pnpm run test:cov
+
+# Run end-to-end tests
+$ pnpm run test:e2e
+
+# Lint and fix code
+$ pnpm run lint
+
+# Format code with Prettier
+$ pnpm run format
+
+```bash
+
