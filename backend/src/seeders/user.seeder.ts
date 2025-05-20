@@ -4,13 +4,14 @@ import { Model, Connection } from 'mongoose';
 import * as bcryptjs from 'bcryptjs';
 import { v4 as uuidv4 } from 'uuid';
 import { faker } from '@faker-js/faker';
-import { Gender, UserStatus, UserRole } from '@common/constants/user';
-import { SEEDER } from '@common/constants/seeder.constants';
-import { UserDocument } from '@users/schemas/user.schema';
-import { User } from '@users/schemas/user.schema';
+import { Gender, UserStatus, UserRole } from '@common/constants/user'; // Adjust path
+import { SEEDER } from '@common/constants/seeder.constants'; // Adjust path
+import { UserDocument, User } from '@users/schemas/user.schema'; // Adjust path
+import { defaultCustomUsersData } from '@seeders/data/default-users.data'; // Adjust path to the new data file
 
-interface CustomUserInput {
-	name?: string;
+// It's good practice to have interfaces in their own files, e.g., 'user-seeder.interface.ts'
+export interface CustomUserInput {
+	name?: string; // Kept for flexibility, though derived in generateCustomUser
 	firstName?: string;
 	lastName?: string;
 	email?: string;
@@ -19,7 +20,7 @@ interface CustomUserInput {
 	birthYear?: string;
 	gender?: Gender;
 	status?: UserStatus;
-	role?: string;
+	role?: string; // Consider using UserRole type here if it's an enum string
 	jobTitle?: string;
 	telephone?: string;
 	licenseNumber?: string;
@@ -78,16 +79,21 @@ export class UserSeeder {
 		return `0${faker.string.numeric(9)}`;
 	}
 
-	private generateUser(existingEmails: Set<string>, existingPhones: Set<string>): Partial<User> {
+	private generateUser(
+		existingEmails: Set<string>,
+		existingPhones: Set<string>,
+	): Partial<User> {
 		let email: string;
 		let mobilePhone: string;
 
 		do {
 			email = faker.internet.email().toLowerCase();
-			mobilePhone = this.generateRandomPhoneNumber();
-		} while (existingEmails.has(email) || existingPhones.has(mobilePhone));
-
+		} while (existingEmails.has(email));
 		existingEmails.add(email);
+
+		do {
+			mobilePhone = this.generateRandomPhoneNumber();
+		} while (existingPhones.has(mobilePhone));
 		existingPhones.add(mobilePhone);
 
 		const firstName = faker.person.firstName();
@@ -107,7 +113,7 @@ export class UserSeeder {
 			gender: faker.helpers.arrayElement(Object.values(Gender)).toLowerCase() as Gender,
 			status: faker.helpers.arrayElement(Object.values(UserStatus)) as UserStatus,
 			verified: faker.datatype.boolean(),
-			role: faker.helpers.arrayElement(Object.keys(UserRole)) as keyof typeof UserRole,
+			role: faker.helpers.arrayElement(Object.values(UserRole)) as UserRole, // Assuming UserRole enum values are the roles
 			jobTitle: faker.person.jobTitle(),
 			telephone: faker.datatype.boolean() ? this.generateRandomPhoneNumber() : undefined,
 			licenseNumber: hasLicense ? faker.string.alphanumeric(10).toUpperCase() : undefined,
@@ -118,128 +124,140 @@ export class UserSeeder {
 		};
 	}
 
-	private generateCustomUser(user: CustomUserInput): Partial<User> {
-		const email = (user.email || faker.internet.email()).toLowerCase();
-		const mobilePhone = user.mobilePhone || this.generateRandomPhoneNumber();
-		const firstName = user.firstName || faker.person.firstName();
-		const lastName = user.lastName || faker.person.lastName();
+	private generateCustomUser(userInput: CustomUserInput): Partial<User> {
+		const firstName = userInput.firstName || faker.person.firstName();
+		const lastName = userInput.lastName || faker.person.lastName();
+		const email = (userInput.email || faker.internet.email()).toLowerCase();
+		// For custom users, we assume provided phone is intended, uniqueness handled in `seed`
+		const mobilePhone = userInput.mobilePhone || this.generateRandomPhoneNumber();
+		const currentYear = new Date().getFullYear();
 
 		return {
 			id: uuidv4(),
-			name: `${firstName} ${lastName}`,
+			name: userInput.name || `${firstName} ${lastName}`,
 			firstName,
 			lastName,
 			mobilePhone,
 			email,
-			password: bcryptjs.hashSync(user.password || faker.internet.password({ length: 12 }), 10),
-			birthYear: user.birthYear ? parseInt(user.birthYear, 10) || undefined : new Date().getFullYear() - 25,
-			gender: user.gender && Object.values(Gender).includes(user.gender)
-				? user.gender.toLowerCase() as Gender
-				: Gender.male,
-			status: user.status && Object.values(UserStatus).includes(user.status)
-				? user.status.toLowerCase() as UserStatus
-				: UserStatus.active,
-			role: user.role && Object.keys(UserRole).includes(user.role)
-				? user.role as keyof typeof UserRole
-				: UserRole.customer,
-			verified: user.verified ?? faker.datatype.boolean(),
-			jobTitle: user.jobTitle || faker.person.jobTitle(),
-			telephone: user.telephone || (faker.datatype.boolean() ? this.generateRandomPhoneNumber() : undefined),
-			licenseNumber: user.licenseNumber,
-			licenseState: user.licenseState,
-			zocCode: user.zocCode || faker.string.alphanumeric(8).toUpperCase(),
-			stripeCustomerId: user.stripeCustomerId,
-			avatar: user.avatar || faker.image.avatar(),
+			password: bcryptjs.hashSync(userInput.password || faker.internet.password({ length: 12 }), 10),
+			birthYear: userInput.birthYear
+				? Number(userInput.birthYear) // Convert input to number if provided
+				: currentYear - faker.number.int({ min: 18, max: 65 }),
+			gender: (userInput.gender && Object.values(Gender).includes(userInput.gender)
+				? userInput.gender
+				: faker.helpers.arrayElement(Object.values(Gender))).toLowerCase() as Gender,
+			status: (userInput.status && Object.values(UserStatus).includes(userInput.status)
+				? userInput.status
+				: faker.helpers.arrayElement(Object.values(UserStatus))) as UserStatus,
+			role: (userInput.role && Object.values(UserRole).map(r => r.toString()).includes(userInput.role)
+				? userInput.role
+				: faker.helpers.arrayElement(Object.values(UserRole))) as UserRole,
+			verified: userInput.verified ?? faker.datatype.boolean(),
+			jobTitle: userInput.jobTitle || faker.person.jobTitle(),
+			telephone: userInput.telephone || (faker.datatype.boolean() ? this.generateRandomPhoneNumber() : undefined),
+			licenseNumber: userInput.licenseNumber,
+			licenseState: userInput.licenseState,
+			zocCode: userInput.zocCode || faker.string.alphanumeric(8).toUpperCase(),
+			stripeCustomerId: userInput.stripeCustomerId,
+			avatar: userInput.avatar || faker.image.avatar(),
 		};
 	}
 
-	async seed(count: number = this.config.defaultCount, customUsers: CustomUserInput[] = []): Promise<void> {
+	async seed(count: number = this.config.defaultCount, customUsersInput: CustomUserInput[] = []): Promise<void> {
 		this.logger.log(SEEDER.USER.MESSAGES.SEED_START);
 		this.ensureDatabaseConnection();
 
 		if (count < 0) {
+			this.logger.error('Count must be non-negative.');
 			throw new Error('Count must be non-negative');
 		}
 
-		const existingEmails = new Set<string>(
-			customUsers
-				.map(u => u.email?.toLowerCase() as string | undefined)
-				.filter((email): email is string => Boolean(email)),
-		);
-		const existingPhones = new Set<string>(
-			customUsers
-				.map(u => u.mobilePhone as string | undefined)
-				.filter((phone): phone is string => Boolean(phone)),
-		);
-
-		const users: Partial<User>[] = [];
-		const defaultCustomUsers: CustomUserInput[] = [
-			{
-				name: 'admin',
-				firstName: 'admin',
-				lastName: 'Phuc',
-				email: 'admin@gmail.com',
-				password: 'password123',
-				mobilePhone: '0987654321',
-				birthYear: '1995',
-				gender: 'male',
-				status: 'active',
-				role: 'admin',
-				jobTitle: 'Software Developer',
-				telephone: '0218368921',
-				zocCode: 'EFX4O867',
-				avatar: 'https://cdn.jsdelivr.net/gh/faker-js/assets-person-portrait/female/512/9.jpg',
-				verified: true,
-			},
-			{
-				name: 'admin2',
-				firstName: 'Admin2',
-				lastName: 'Super',
-				email: 'admin2@gmail.com',
-				password: 'password123',
-				mobilePhone: '0987654321',
-				birthYear: '1995',
-				gender: 'male',
-				status: 'active',
-				role: 'admin',
-				jobTitle: 'Software Developer',
-				telephone: '0218368921',
-				zocCode: 'EFX4O867',
-				avatar: 'https://cdn.jsdelivr.net/gh/faker-js/assets-person-portrait/female/512/9.jpg',
-				verified: true,
-			},
-		];
-
-		// Generate custom users
-		for (const user of [...defaultCustomUsers, ...customUsers]) {
-			users.push(this.generateCustomUser(user));
-		}
-
-		// Generate random users
-		for (let i = 0; i < count; i++) {
-			users.push(this.generateUser(existingEmails, existingPhones));
-		}
+		const usersToInsert: Partial<User>[] = [];
 
 		try {
-			// Batch insert users
-			for (let i = 0; i < users.length; i += this.config.batchSize) {
-				const batch = users.slice(i, i + this.config.batchSize);
-				// Check for existing emails to avoid unique constraint errors
-				const existing = await this.userModel.find({ email: { $in: batch.map(u => u.email) } });
-				const existingEmailsInDb = new Set(existing.map(u => u.email));
-				const uniqueBatch = batch.filter(u => u.email && !existingEmailsInDb.has(u.email));
-				if (uniqueBatch.length > 0) {
-					await this.userModel.insertMany(uniqueBatch);
+			// 1. Fetch all existing emails and phone numbers from the database once
+			const existingDbUsers = await this.userModel.find({}, 'email mobilePhone').lean();
+			const allKnownEmails = new Set<string>(existingDbUsers.map(u => u.email?.toLowerCase()).filter(Boolean));
+			const allKnownPhones = new Set<string>(existingDbUsers.map(u => u.mobilePhone).filter(Boolean));
+
+			// 2. Process default and then provided custom users
+			const combinedCustomUsers = [...defaultCustomUsersData, ...customUsersInput];
+
+			for (const customUserInput of combinedCustomUsers) {
+				const email = customUserInput.email?.toLowerCase();
+				const phone = customUserInput.mobilePhone;
+
+				if (email && allKnownEmails.has(email)) {
+					this.logger.warn(`Custom user with email "${email}" already exists. Skipping.`);
+					continue;
+				}
+				if (phone && allKnownPhones.has(phone)) {
+					this.logger.warn(`Custom user with mobile phone "${phone}" already exists. Skipping.`);
+					continue;
+				}
+
+				const user = this.generateCustomUser(customUserInput);
+				usersToInsert.push(user);
+				if (user.email) allKnownEmails.add(user.email); // email is already lowercased in generateCustomUser
+				if (user.mobilePhone) allKnownPhones.add(user.mobilePhone);
+			}
+
+			// 3. Generate additional random users if needed
+			const numberOfRandomUsersToGenerate = count; // Generate 'count' random users in addition to custom ones
+			this.logger.log(`Generating ${numberOfRandomUsersToGenerate} random users.`);
+
+			for (let i = 0; i < numberOfRandomUsersToGenerate; i++) {
+				const randomUser = this.generateUser(allKnownEmails, allKnownPhones); // Sets are updated within generateUser
+				usersToInsert.push(randomUser);
+			}
+
+			// 4. Batch insert all collected users
+			if (usersToInsert.length > 0) {
+				this.logger.log(`Attempting to insert ${usersToInsert.length} users in batches of ${this.config.batchSize}.`);
+				for (let i = 0; i < usersToInsert.length; i += this.config.batchSize) {
+					const batch = usersToInsert.slice(i, i + this.config.batchSize);
+					if (batch.length > 0) {
+						try {
+							await this.userModel.insertMany(batch, { ordered: false });
+						} catch (error) {
+							if (error.code === 11000 || (error.writeErrors && error.writeErrors.some(e => e.err.code === 11000))) {
+								this.logger.warn(
+									`Batch insertion encountered duplicate key errors. Some users in the batch may not have been inserted. Details: ${error.message}`,
+								);
+								// Log which users failed if possible, error object might contain details
+								if (error.writeErrors) {
+									error.writeErrors.forEach(writeError => {
+										if (writeError.err.code === 11000) {
+											this.logger.warn(`Failed to insert user due to duplicate key: ${JSON.stringify(writeError.err.op)}`);
+										}
+									});
+								}
+							} else {
+								// For other errors, rethrow
+								this.logger.error(
+									`${SEEDER.USER.MESSAGES.SEED_ERROR} during batch insert: ${error.message}`,
+									error.stack,
+								);
+								throw error;
+							}
+						}
+					}
 				}
 			}
 
 			this.logger.log(SEEDER.USER.MESSAGES.SEED_SUCCESS);
-			users.forEach(user => {
-				this.logger.log(
-					SEEDER.USER.MESSAGES.SEED_USER_CREATED.replace('{{email}}', user.email || 'unknown email'),
-				);
+			// Log created users based on what was attempted, actual count might differ due to {ordered: false}
+			usersToInsert.forEach(user => {
+				if (user.email) { // Only log if email exists
+					this.logger.log(
+						SEEDER.USER.MESSAGES.SEED_USER_CREATED.replace('{{email}}', user.email),
+					);
+				}
 			});
+			this.logger.log(`Total users processed for insertion: ${usersToInsert.length}. Check logs for any individual errors.`);
+
 		} catch (error) {
+			// Catch errors from initial DB query or other unhandled issues
 			this.logger.error(
 				`${SEEDER.USER.MESSAGES.SEED_ERROR}: ${error.message}`,
 				error.stack,
