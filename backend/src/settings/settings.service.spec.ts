@@ -1,8 +1,8 @@
 import { Test, TestingModule } from '@nestjs/testing';
-import { SettingsService } from './settings.service';
-import { CreateSettingDto } from './dto/create-setting.dto';
-import { UpdateSettingDto } from './dto/update-setting.dto';
-import { SettingDto } from './dto/setting.dto';
+import { SettingsService } from '@settings/settings.service';
+import { CreateSettingDto } from '@settings/dto/create-setting.dto';
+import { UpdateSettingDto } from '@settings/dto/update-setting.dto';
+import { SettingDto } from '@settings/dto/setting.dto';
 import { ConflictException, NotFoundException } from '@nestjs/common';
 
 // Interface này mô phỏng cấu trúc dữ liệu nội bộ của service

@@ -1,9 +1,9 @@
 import { Test, TestingModule } from '@nestjs/testing';
-import { SettingsController } from './settings.controller';
-import { SettingsService } from './settings.service';
-import { CreateSettingDto } from './dto/create-setting.dto';
-import { UpdateSettingDto } from './dto/update-setting.dto';
-import { SettingDto } from './dto/setting.dto';
+import { SettingsController } from '@settings/settings.controller';
+import { SettingsService } from '@settings/settings.service';
+import { CreateSettingDto } from '@settings/dto/create-setting.dto';
+import { UpdateSettingDto } from '@settings/dto/update-setting.dto';
+import { SettingDto } from '@settings/dto/setting.dto';
 import { ConflictException, NotFoundException, HttpStatus } from '@nestjs/common';
 
 // Mock SettingsService

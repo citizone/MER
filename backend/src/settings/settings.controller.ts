@@ -20,7 +20,7 @@ import {
 	ApiBody,
 	ApiBearerAuth, // Nếu cần xác thực
 } from '@nestjs/swagger';
-import { SettingDto } from './dto/setting.dto';
+import { SettingDto } from '@settings/dto/setting.dto';
 
 @ApiTags('settings') // Nhóm các API này dưới tag 'settings' trên Swagger
 // @ApiBearerAuth() // Áp dụng cho tất cả các route trong controller nếu cần
