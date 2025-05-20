@@ -60,6 +60,9 @@ export class User {
 	@Prop()
 	avatar?: string;
 
+	@Prop()
+	roles: string[];
+
 	@Prop({ required: true })
 	verified: boolean;
 }

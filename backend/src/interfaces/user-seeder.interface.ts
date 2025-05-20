@@ -11,6 +11,7 @@ export interface CustomUserInput {
 	gender?: Gender;        // Uses the Gender enum/type
 	status?: UserStatus;    // Uses the UserStatus enum/type
 	role?: string;          // Role as a string (e.g., 'admin', 'customer'). Matches UserRole values.
+	roles?: string[];
 	jobTitle?: string;
 	telephone?: string;     // Optional secondary phone
 	licenseNumber?: string;

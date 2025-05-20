@@ -13,6 +13,7 @@ import { JwtAuthGuard } from '@auth/jwt-auth.guard';
 import { Reflector } from '@nestjs/core';
 import * as process from 'node:process';
 import { JwtService } from '@nestjs/jwt';
+import { RolesSeederService } from '@roles/seeders/roles.seeder';
 
 async function bootstrap() {
 	const logger = new Logger('Bootstrap');
@@ -49,6 +50,12 @@ async function bootstrap() {
 			await usersSeeder.clear();
 			await usersSeeder.seed(process.env.SEED_COUNT ? parseInt(process.env.SEED_COUNT) : 10);
 			console.log('🚀 Successfully seeded users.');
+
+			console.log('🚀 Starting seeding process RolesSeeder ...');
+			const RoleSeeder = app.get(RolesSeederService);
+			await RoleSeeder.clear();
+			await RoleSeeder.seed();
+			console.log('🚀 Successfully seeded RolesSeeder.');
 
 			console.log('🚀 Starting seeding process settingsSeeder ...');
 			const settingsSeeder = app.get(SettingsSeederService);
