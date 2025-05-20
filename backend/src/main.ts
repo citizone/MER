@@ -1,20 +1,17 @@
-import { NestFactory } from '@nestjs/core';
+import { NestFactory, Reflector } from '@nestjs/core';
 import { ConfigService } from '@nestjs/config';
-import { INestApplication, Logger } from '@nestjs/common';
+import { INestApplication, Logger, ValidationPipe } from '@nestjs/common'; // Thêm ValidationPipe
 import { AppModule } from './app.module';
 import { DatabaseConfig } from '@configs/configuration.config';
 import { AllExceptionsFilter } from '@common/filters/all-exceptions.filter';
 import { setupSwagger } from './swagger.module';
 import { APP_MESSAGES } from '@common/constants/messages';
-import { UserSeeder } from '@seeders/user.seeder';
-import { SettingsSeederService } from '@settings/seeders/settings.seeder';
-import { getConnectionToken } from '@nestjs/mongoose';
 import { JwtAuthGuard } from '@auth/jwt-auth.guard';
-import { Reflector } from '@nestjs/core';
-import * as process from 'node:process';
 import { JwtService } from '@nestjs/jwt';
-import { RolesSeederService } from '@roles/seeders/roles.seeder';
-import { ContactsSeederService } from '@contacts/seeders/contacts.seeder';
+import * as process from 'node:process';
+
+// Import các hàm đã tách rời
+import { checkDatabaseConnection, runApplicationSeeders } from './bootstrap-tasks';
 
 async function bootstrap() {
 	const logger = new Logger('Bootstrap');
@@ -31,45 +28,18 @@ async function bootstrap() {
 		// ✅ Enable Swagger
 		setupSwagger(app, configService);
 
+		// ✅ Áp dụng global JWT authentication guard
 		const reflector = app.get(Reflector);
 		const jwtService = app.get(JwtService);
 
 		app.useGlobalGuards(new JwtAuthGuard(reflector, jwtService));
 
-		// ✅ Kiểm tra MongoDB
-		const mongooseConnection = app.get(getConnectionToken());
-		if (mongooseConnection.readyState !== 1) {
-			throw new Error('MongoDB is not connected!');
-		}
-		logger.debug('✅ MongoDB connection established successfully');
+		// ✅ Kiểm tra kết nối MongoDB (sử dụng hàm đã tách)
+		await checkDatabaseConnection(app, logger);
 
-		// ✅ Seeder cho môi trường dev
-		if (process.env.SEED_COUNT_STATUS === 'ON') {
-
-			console.log('🚀 Starting seeding process usersSeeder ...');
-			const usersSeeder = app.get(UserSeeder);
-			await usersSeeder.clear();
-			await usersSeeder.seed(process.env.SEED_COUNT ? parseInt(process.env.SEED_COUNT) : 10);
-			console.log('🚀 Successfully seeded users.');
-
-			console.log('🚀 Starting seeding process RolesSeeder ...');
-			const RoleSeeder = app.get(RolesSeederService);
-			await RoleSeeder.clear();
-			await RoleSeeder.seed();
-			console.log('🚀 Successfully seeded RolesSeeder.');
-
-			console.log('🚀 Starting seeding process ContactsSeeder ...');
-			const ContactSeeder = app.get(ContactsSeederService);
-			await ContactSeeder.clear();
-			await ContactSeeder.seed();
-			console.log('🚀 Successfully seeded ContactsSeeder.');
-
-			console.log('🚀 Starting seeding process settingsSeeder ...');
-			const settingsSeeder = app.get(SettingsSeederService);
-			await settingsSeeder.clear();
-			await settingsSeeder.seed();
-			console.log('🚀 Successfully seeded users.');
-		}
+		// ✅ Chạy Seeder cho môi trường dev (sử dụng hàm đã tách)
+		// Logic kiểm tra process.env.SEED_COUNT_STATUS đã nằm trong runApplicationSeeders
+		await runApplicationSeeders(app, logger);
 
 		// ✅ Log config & listen
 		const databaseEnv = configService.get('database') as DatabaseConfig;

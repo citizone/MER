@@ -14,4 +14,5 @@ import { ContactsSeederService } from '@contacts/seeders/contacts.seeder'; // Đ
 		ContactsSeederService, // QUAN TRỌNG: Phải có ở đây để appContext.get() có thể tìm thấy
 	],
 })
-export class ContactsModule {}
+export class ContactsModule {
+}
