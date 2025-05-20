@@ -7,6 +7,7 @@ import { AllExceptionsFilter } from '@common/filters/all-exceptions.filter';
 import { setupSwagger } from './swagger.module';
 import { APP_MESSAGES } from '@common/constants/messages';
 import { UserSeeder } from '@seeders/user.seeder';
+import { SettingsSeederService } from '@settings/seeders/settings.seeder';
 import { getConnectionToken } from '@nestjs/mongoose';
 import { JwtAuthGuard } from '@auth/jwt-auth.guard';
 import { Reflector } from '@nestjs/core';
@@ -42,10 +43,17 @@ async function bootstrap() {
 
 		// ✅ Seeder cho môi trường dev
 		if (process.env.SEED_COUNT_STATUS === 'ON') {
-			console.log('🚀 Starting seeding process...');
+
+			console.log('🚀 Starting seeding process usersSeeder ...');
 			const usersSeeder = app.get(UserSeeder);
 			await usersSeeder.clear();
 			await usersSeeder.seed(process.env.SEED_COUNT ? parseInt(process.env.SEED_COUNT) : 10);
+			console.log('🚀 Successfully seeded users.');
+
+			console.log('🚀 Starting seeding process settingsSeeder ...');
+			const settingsSeeder = app.get(SettingsSeederService);
+			await settingsSeeder.clear();
+			await settingsSeeder.seed();
 			console.log('🚀 Successfully seeded users.');
 		}
 
