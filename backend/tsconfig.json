@@ -94,6 +94,9 @@
 	  "@seeders/*": [
 		"src/seeders/*"
 	  ],
+	  "@contacts/*": [
+		"src/contacts/*"
+	  ],
 	  "@interfaces/*": [
 		"src/interfaces/*"
 	  ]

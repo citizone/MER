@@ -14,6 +14,7 @@ import { Reflector } from '@nestjs/core';
 import * as process from 'node:process';
 import { JwtService } from '@nestjs/jwt';
 import { RolesSeederService } from '@roles/seeders/roles.seeder';
+import { ContactsSeederService } from '@contacts/seeders/contacts.seeder';
 
 async function bootstrap() {
 	const logger = new Logger('Bootstrap');
@@ -56,6 +57,12 @@ async function bootstrap() {
 			await RoleSeeder.clear();
 			await RoleSeeder.seed();
 			console.log('🚀 Successfully seeded RolesSeeder.');
+
+			console.log('🚀 Starting seeding process ContactsSeeder ...');
+			const ContactSeeder = app.get(ContactsSeederService);
+			await ContactSeeder.clear();
+			await ContactSeeder.seed();
+			console.log('🚀 Successfully seeded ContactsSeeder.');
 
 			console.log('🚀 Starting seeding process settingsSeeder ...');
 			const settingsSeeder = app.get(SettingsSeederService);
