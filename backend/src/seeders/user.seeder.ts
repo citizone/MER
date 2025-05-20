@@ -20,7 +20,8 @@ export interface CustomUserInput {
 	birthYear?: string;
 	gender?: Gender;
 	status?: UserStatus;
-	role?: string; // Consider using UserRole type here if it's an enum string
+	role?: string; // Trường cũ, có thể bỏ hoặc giữ để tương thích tạm thời
+	roles?: string[]; // <--- THÊM MỚI: Mảng các role keys
 	jobTitle?: string;
 	telephone?: string;
 	licenseNumber?: string;

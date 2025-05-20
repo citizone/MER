@@ -1,4 +1,4 @@
-import { CreateSettingDto } from '../dto/create-setting.dto';
+import { CreateSettingDto } from '@settings/dto/create-setting.dto';
 
 export const defaultSettingsData: CreateSettingDto[] = [
 	{

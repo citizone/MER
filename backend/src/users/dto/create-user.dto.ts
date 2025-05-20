@@ -1,4 +1,4 @@
-import { IsString, IsEmail, IsNotEmpty, IsEnum, IsOptional, IsUUID, IsBoolean } from 'class-validator';
+import { IsString, IsEmail, IsNotEmpty, IsEnum, IsOptional, IsUUID, IsBoolean, IsArray } from 'class-validator';
 import { Gender, UserStatus, UserRole } from '@common/constants/user';
 
 export class CreateUserDto {
@@ -40,6 +40,11 @@ export class CreateUserDto {
 	@IsString()
 	@IsNotEmpty()
 	role: string;
+
+	@IsArray()
+	@IsString({ each: true }) // Mỗi phần tử trong mảng phải là string
+	@IsOptional() // Hoặc @ArrayNotEmpty() nếu bắt buộc phải có ít nhất 1 role
+	roles?: string[]; // Mảng các role keys
 
 	@IsOptional()
 	@IsString()
