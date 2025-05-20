@@ -7,7 +7,8 @@ import { defaultSettingsData } from '../data/default-settings.data';
 export class SettingsSeederService {
 	private readonly logger = new Logger(SettingsSeederService.name);
 
-	constructor(private readonly settingsService: SettingsService) {}
+	constructor(private readonly settingsService: SettingsService) {
+	}
 
 	async seed() {
 		this.logger.log('Starting settings seeding process...');

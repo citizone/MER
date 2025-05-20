@@ -29,11 +29,11 @@ export const defaultSettingsData: CreateSettingDto[] = [
 	{
 		key: 'default_theme',
 		value: 'light',
-		description: 'The default theme for the user interface (e.g., "light" or "dark").'
+		description: 'The default theme for the user interface (e.g., "light" or "dark").',
 	},
 	{
 		key: 'allow_registration',
 		value: true,
-		description: 'Controls whether new users can register on the site.'
-	}
+		description: 'Controls whether new users can register on the site.',
+	},
 ];

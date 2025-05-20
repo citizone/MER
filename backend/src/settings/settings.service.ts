@@ -16,8 +16,20 @@ interface Setting {
 export class SettingsService {
 	// Store settings trong bộ nhớ (thay thế bằng DB trong thực tế)
 	private settings: Setting[] = [
-		{ key: 'site_name', value: 'My NestJS App', description: 'Default site name', createdAt: new Date(), updatedAt: new Date() },
-		{ key: 'maintenance_mode', value: false, description: 'Is the site in maintenance?', createdAt: new Date(), updatedAt: new Date() },
+		{
+			key: 'site_name',
+			value: 'My NestJS App',
+			description: 'Default site name',
+			createdAt: new Date(),
+			updatedAt: new Date(),
+		},
+		{
+			key: 'maintenance_mode',
+			value: false,
+			description: 'Is the site in maintenance?',
+			createdAt: new Date(),
+			updatedAt: new Date(),
+		},
 	];
 
 	async create(createSettingDto: CreateSettingDto): Promise<SettingDto> {
