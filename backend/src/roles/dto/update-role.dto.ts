@@ -18,4 +18,5 @@ export class UpdateRoleDto {
 	@IsOptional()
 	description?: string;
 }
+
 // Lưu ý: 'key' của role thường không nên cho phép cập nhật vì nó là định danh.

@@ -30,5 +30,5 @@ export const defaultRolesData: CreateRoleDto[] = [
 		key: 'super_admin', // Role cho admin user trong UserSeeder
 		displayName: 'Super Administrator',
 		description: 'Manages administrators and core system settings.',
-	}
+	},
 ];

@@ -6,7 +6,8 @@ import { defaultRolesData } from '@roles/data/default-roles.data';
 export class RolesSeederService {
 	private readonly logger = new Logger(RolesSeederService.name);
 
-	constructor(private readonly rolesService: RolesService) {}
+	constructor(private readonly rolesService: RolesService) {
+	}
 
 	async seed() {
 		this.logger.log('Starting roles seeding process...');
