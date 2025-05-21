@@ -9,93 +9,89 @@ import * as process from 'node:process';
 import { CategoriesSeederService } from '@ecommerce-category/seeders/categories.seeder';
 import { AttributesSeederService } from '@ecommerce-attributes/seeders/attributes.seeder';
 import { ProductOptionsSeederService } from '@ecommerce/product-options/seeders/product-options.seeder';
+import { SEEDER_MESSAGES } from '@common/constants/seeder-messages'; // Import constants
 
 /**
  * Kiểm tra kết nối MongoDB.
- * Ném lỗi nếu không kết nối được.
- * @param app - Instance của INestApplication
- * @param logger - Instance của Logger
  */
 export async function checkDatabaseConnection(app: INestApplication, logger: Logger): Promise<void> {
-	logger.debug('Attempting to check MongoDB connection...');
-	// Lấy connection từ MongooseModule đã được inject vào app context
+	logger.debug(SEEDER_MESSAGES.DB_CONNECTION_CHECK_ATTEMPT);
 	const mongooseConnection = app.get(getConnectionToken());
-	if (mongooseConnection.readyState !== 1) { // 1 nghĩa là 'connected'
-		logger.error('MongoDB is not connected!');
-		throw new Error('MongoDB is not connected!');
+	if (mongooseConnection.readyState !== 1) {
+		logger.error(SEEDER_MESSAGES.DB_NOT_CONNECTED);
+		throw new Error(SEEDER_MESSAGES.DB_NOT_CONNECTED);
 	}
-	logger.debug('✅ MongoDB connection established successfully');
+	logger.debug(SEEDER_MESSAGES.DB_CONNECTION_SUCCESS);
 }
 
 /**
  * Chạy các seeder nếu SEED_COUNT_STATUS === 'ON'.
- * @param app - Instance của INestApplication
- * @param logger - Instance của Logger (có thể dùng logger riêng của seeder nếu muốn)
  */
 export async function runApplicationSeeders(app: INestApplication, logger: Logger): Promise<void> {
 	if (process.env.SEED_COUNT_STATUS === 'ON') {
-		logger.log('🚀 SEED_COUNT_STATUS is ON. Starting seeding process...');
+		logger.log(SEEDER_MESSAGES.SEEDING_PROCESS_START);
 
 		const seedCount = process.env.SEED_COUNT ? parseInt(process.env.SEED_COUNT, 10) : 10;
 
 		try {
-			logger.log('Seeding Users');
+			logger.log(SEEDER_MESSAGES.SEEDING_MODULE_START('Users'));
 			const usersSeeder = app.get(UserSeeder);
 			await usersSeeder.clear();
 			await usersSeeder.seed(seedCount);
-			logger.log('✅ Successfully Users.');
+			logger.log(SEEDER_MESSAGES.SEEDING_MODULE_SUCCESS('Users'));
 
-			logger.log('Seeding Roles');
+			logger.log(SEEDER_MESSAGES.SEEDING_MODULE_START('Roles'));
 			const rolesSeeder = app.get(RolesSeederService);
 			await rolesSeeder.clear();
 			await rolesSeeder.seed();
-			logger.log('✅ Successfully Roles.');
+			logger.log(SEEDER_MESSAGES.SEEDING_MODULE_SUCCESS('Roles'));
 
-			logger.log('Seeding Contacts');
+			logger.log(SEEDER_MESSAGES.SEEDING_MODULE_START('Contacts'));
 			const contactsSeeder = app.get(ContactsSeederService);
 			await contactsSeeder.clear();
 			await contactsSeeder.seed();
-			logger.log('✅ Successfully Contacts.');
+			logger.log(SEEDER_MESSAGES.SEEDING_MODULE_SUCCESS('Contacts'));
 
-			logger.log('Seeding Settings');
+			logger.log(SEEDER_MESSAGES.SEEDING_MODULE_START('Settings'));
 			const settingsSeeder = app.get(SettingsSeederService);
 			await settingsSeeder.clear();
 			await settingsSeeder.seed();
-			logger.log('✅ Successfully Settings.');
+			logger.log(SEEDER_MESSAGES.SEEDING_MODULE_SUCCESS('Settings'));
 
-			logger.log('✅ start seeded (Ecommerce).');
+			logger.log(SEEDER_MESSAGES.ECOMMERCE_SEEDING_START);
 
-			logger.log('Seeding categoriesSeeder');
+			logger.log(SEEDER_MESSAGES.SEEDING_MODULE_START('Categories'));
 			const categoriesSeeder = app.get(CategoriesSeederService);
 			await categoriesSeeder.clear();
 			await categoriesSeeder.seed();
-			logger.log('✅ Successfully categoriesSeeder.');
+			logger.log(SEEDER_MESSAGES.SEEDING_MODULE_SUCCESS('Categories'));
 
-			logger.log('Seeding AttributesSeeder');
-			const AttributesSeeder = app.get(AttributesSeederService);
-			await AttributesSeeder.clear();
-			await AttributesSeeder.seed();
-			logger.log('✅ Successfully AttributesSeeder.');
+			logger.log(SEEDER_MESSAGES.SEEDING_MODULE_START('Attributes'));
+			const attributesSeeder = app.get(AttributesSeederService); // Sửa tên biến
+			await attributesSeeder.clear();
+			await attributesSeeder.seed();
+			logger.log(SEEDER_MESSAGES.SEEDING_MODULE_SUCCESS('Attributes'));
 
-			logger.log('Seeding productsSeeder');
+			logger.log(SEEDER_MESSAGES.SEEDING_MODULE_START('ProductOptions')); // Sửa tên module log
+			const productOptionsSeeder = app.get(ProductOptionsSeederService); // Sửa tên biến
+			await productOptionsSeeder.clear();
+			await productOptionsSeeder.seed();
+			logger.log(SEEDER_MESSAGES.SEEDING_MODULE_SUCCESS('ProductOptions'));
+
+			logger.log(SEEDER_MESSAGES.SEEDING_MODULE_START('Products')); // Products nên chạy sau Categories, Attributes, ProductOptions
 			const productsSeeder = app.get(ProductsSeederService);
 			await productsSeeder.clear();
 			await productsSeeder.seed();
-			logger.log('✅ Successfully productsSeeder.');
+			logger.log(SEEDER_MESSAGES.SEEDING_MODULE_SUCCESS('Products'));
 
-			logger.log('Seeding ProductOptionsSeeder');
-			const ProductOptionsSeeder = app.get(ProductOptionsSeederService);
-			await ProductOptionsSeeder.clear();
-			await ProductOptionsSeeder.seed();
-			logger.log('✅ Successfully ProductOptionsSeeder.');
 
-			logger.log('✅ Successfully (Ecommerce).');
+			logger.log(SEEDER_MESSAGES.ECOMMERCE_SEEDING_SUCCESS);
+			logger.log(SEEDER_MESSAGES.ALL_SEEDERS_COMPLETE);
 
-			logger.log('🚀 All seeders completed successfully.');
 		} catch (error) {
-			logger.error('An error occurred during the seeding process:', error.stack);
+			logger.error(SEEDER_MESSAGES.SEEDING_ERROR, error.stack);
 		}
 	} else {
-		logger.log('Seeding is turned OFF (SEED_COUNT_STATUS is not "ON"). Skipping seeders.');
+		logger.log(SEEDER_MESSAGES.SEEDING_PROCESS_SKIPPED);
 	}
 }
