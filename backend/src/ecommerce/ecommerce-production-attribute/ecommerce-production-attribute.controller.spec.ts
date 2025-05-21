@@ -1,20 +1,20 @@
 import { Test, TestingModule } from '@nestjs/testing';
-import { EcommerceProductionAttributeController } from './ecommerce-production-attribute.controller';
-import { EcommerceProductionAttributeService } from './ecommerce-production-attribute.service';
+import { AttributesController } from './attributes.controller';
+import { AttributesService } from './attributes.service';
 
 describe('EcommerceProductionAttributeController', () => {
-  let controller: EcommerceProductionAttributeController;
+	let controller: AttributesController;
 
-  beforeEach(async () => {
-    const module: TestingModule = await Test.createTestingModule({
-      controllers: [EcommerceProductionAttributeController],
-      providers: [EcommerceProductionAttributeService],
-    }).compile();
+	beforeEach(async () => {
+		const module: TestingModule = await Test.createTestingModule({
+			controllers: [AttributesController],
+			providers: [AttributesService],
+		}).compile();
 
-    controller = module.get<EcommerceProductionAttributeController>(EcommerceProductionAttributeController);
-  });
+		controller = module.get<AttributesController>(AttributesController);
+	});
 
-  it('should be defined', () => {
-    expect(controller).toBeDefined();
-  });
+	it('should be defined', () => {
+		expect(controller).toBeDefined();
+	});
 });

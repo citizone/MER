@@ -58,10 +58,15 @@ export class UpdateProductDto {
 		example: ['áo thun', 'cao cấp', 'phiên bản giới hạn'],
 		description: 'Các thẻ (tags) mới cho sản phẩm',
 	})
+
 	@IsArray()
 	@IsString({ each: true })
 	@IsOptional()
 	tags?: string[];
+
+	@IsObject()
+	@IsOptional()
+	attributes?: Record<string, any | null>; // <--- THÊM TRƯỜNG ATTRIBUTES (cho phép null để xóa)
 
 	@ApiPropertyOptional({ type: [ProductImageDto], description: 'Danh sách hình ảnh sản phẩm mới hoặc cập nhật' })
 	@IsArray()

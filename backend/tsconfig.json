@@ -105,6 +105,9 @@
 	  ],
 	  "@ecommerce-category/*": [
 		"src/ecommerce/ecommerce-production-category/*"
+	  ],
+	  "@ecommerce-attributes/*": [
+		"src/ecommerce/ecommerce-production-attribute/*"
 	  ]
 	},
 	"module": "commonjs",

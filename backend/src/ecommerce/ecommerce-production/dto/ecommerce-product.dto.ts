@@ -26,6 +26,14 @@ export class ProductDto {
 	@ApiPropertyOptional({ type: [String] })
 	tags?: string[];
 
+	@ApiPropertyOptional({
+		type: 'object',
+		additionalProperties: { type: 'string' }, // Hoặc 'any'
+		example: { mau_sac: 'Đỏ', kich_thuoc: 'L' },
+		description: 'Các thuộc tính của sản phẩm',
+	})
+	attributes?: Record<string, any>; // <--- THÊM TRƯỜNG ATTRIBUTES
+
 	@ApiPropertyOptional({ type: [ProductImageDto] })
 	images?: ProductImageDto[];
 

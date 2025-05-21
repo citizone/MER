@@ -1,18 +1,18 @@
 import { Test, TestingModule } from '@nestjs/testing';
-import { EcommerceProductionAttributeService } from './ecommerce-production-attribute.service';
+import { AttributesService } from './attributes.service';
 
 describe('EcommerceProductionAttributeService', () => {
-  let service: EcommerceProductionAttributeService;
+	let service: AttributesService;
 
-  beforeEach(async () => {
-    const module: TestingModule = await Test.createTestingModule({
-      providers: [EcommerceProductionAttributeService],
-    }).compile();
+	beforeEach(async () => {
+		const module: TestingModule = await Test.createTestingModule({
+			providers: [AttributesService],
+		}).compile();
 
-    service = module.get<EcommerceProductionAttributeService>(EcommerceProductionAttributeService);
-  });
+		service = module.get<AttributesService>(AttributesService);
+	});
 
-  it('should be defined', () => {
-    expect(service).toBeDefined();
-  });
+	it('should be defined', () => {
+		expect(service).toBeDefined();
+	});
 });

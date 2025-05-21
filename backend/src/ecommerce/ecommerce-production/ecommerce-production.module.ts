@@ -3,6 +3,7 @@ import { ProductsService } from '@ecommerce-production/ecommerce-production.serv
 import { ProductsController } from '@ecommerce-production/ecommerce-production.controller';
 import { ProductsSeederService } from '@ecommerce-production/seeders/products.seeder'; // Thêm import
 import { CategoriesModule } from '@ecommerce-category/categories.module'; // QUAN TRỌNG: Import CategoriesModule
+import { AttributesModule } from '@ecommerce-attributes/attributes.module'; // <<< IMPORT ATTRIBUTESMODULE
 
 @Module({
 	controllers: [ProductsController],
@@ -16,6 +17,7 @@ import { CategoriesModule } from '@ecommerce-category/categories.module'; // QUA
 	],
 	imports: [
 		forwardRef(() => CategoriesModule),
+		 forwardRef(() => AttributesModule), // <<< THÊM VÀO IMPORTS
 	],
 })
 export class ProductsModule {

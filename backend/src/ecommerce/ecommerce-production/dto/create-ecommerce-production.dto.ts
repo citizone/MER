@@ -71,10 +71,16 @@ export class CreateProductDto {
 		example: ['áo thun', 'cotton', 'mùa hè'],
 		description: 'Các thẻ (tags) liên quan đến sản phẩm',
 	})
+
 	@IsArray()
 	@IsString({ each: true })
 	@IsOptional()
 	tags?: string[];
+
+	@IsObject()
+	@IsOptional()
+	attributes?: Record<string, any>; // <--- THÊM TRƯỜNG ATTRIBUTES
+
 
 	@ApiPropertyOptional({ type: [ProductImageDto], description: 'Danh sách hình ảnh sản phẩm' })
 	@IsArray()
