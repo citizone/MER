@@ -1,12 +1,13 @@
 import { INestApplication, Logger } from '@nestjs/common';
 import { getConnectionToken } from '@nestjs/mongoose';
-import { UserSeeder } from '@seeders/user.seeder'; // Điều chỉnh đường dẫn nếu bạn đặt UserSeeder ở nơi khác
+import { UserSeeder } from '@seeders/user.seeder';
 import { RolesSeederService } from '@roles/seeders/roles.seeder';
 import { ContactsSeederService } from '@contacts/seeders/contacts.seeder';
 import { SettingsSeederService } from '@settings/seeders/settings.seeder';
 import { ProductsSeederService } from '@ecommerce-production/seeders/products.seeder';
 import * as process from 'node:process';
 import { CategoriesSeederService } from '@ecommerce-category/seeders/categories.seeder';
+import { AttributesSeederService } from '@ecommerce-attributes/seeders/attributes.seeder';
 
 /**
  * Kiểm tra kết nối MongoDB.
@@ -31,7 +32,6 @@ export async function checkDatabaseConnection(app: INestApplication, logger: Log
  * @param logger - Instance của Logger (có thể dùng logger riêng của seeder nếu muốn)
  */
 export async function runApplicationSeeders(app: INestApplication, logger: Logger): Promise<void> {
-	// Sử dụng process.env trực tiếp hoặc thông qua ConfigService nếu bạn đã setup
 	if (process.env.SEED_COUNT_STATUS === 'ON') {
 		logger.log('🚀 SEED_COUNT_STATUS is ON. Starting seeding process...');
 
@@ -68,19 +68,21 @@ export async function runApplicationSeeders(app: INestApplication, logger: Logge
 			await categoriesSeeder.seed();
 			logger.log('✅ Successfully seeded Categories - (Ecommerce).');
 
+			logger.log('--- Seeding AttributesSeeder Attributes - (Ecommerce) ---');
+			const AttributesSeeder = app.get(AttributesSeederService);
+			await AttributesSeeder.clear();
+			await AttributesSeeder.seed();
+			logger.log('✅ Successfully seeded Attributes - (Ecommerce).');
+
 			logger.log('--- Seeding productsSeeder Products - (Ecommerce) ---');
 			const productsSeeder = app.get(ProductsSeederService);
 			await productsSeeder.clear();
 			await productsSeeder.seed();
 			logger.log('✅ Successfully seeded Products - (Ecommerce).');
 
-
-
 			logger.log('🚀 All seeders completed successfully.');
 		} catch (error) {
 			logger.error('An error occurred during the seeding process:', error.stack);
-			// Tùy thuộc vào yêu cầu, bạn có thể muốn ném lỗi này để dừng quá trình bootstrap
-			// throw error;
 		}
 	} else {
 		logger.log('Seeding is turned OFF (SEED_COUNT_STATUS is not "ON"). Skipping seeders.');
