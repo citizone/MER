@@ -3,6 +3,7 @@ import { IsOptional, IsInt, Min, Max, IsString } from 'class-validator';
 import { Type } from 'class-transformer'; // Để chuyển đổi kiểu dữ liệu
 
 export class FindAllProductsBodyDto {
+
 	@ApiPropertyOptional({
 		description: 'Số trang (mặc định: 1)',
 		example: 1,
@@ -70,4 +71,11 @@ export class FindAllProductsBodyDto {
 	@IsOptional()
 	@IsString()
 	sortOrder?: 'asc' | 'desc' = 'desc'; // Mặc định là 'desc'
+
+	@ApiPropertyOptional({ description: 'Lọc theo khóa thuộc tính', type: String })
+	@IsOptional() @IsString() attributeKey?: string;
+
+	@ApiPropertyOptional({ description: 'Tìm kiếm theo giá trị hoặc tên hiển thị', type: String })
+	@IsOptional() @IsString() searchValue?: string;
+
 }

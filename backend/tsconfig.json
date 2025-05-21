@@ -108,6 +108,9 @@
 	  ],
 	  "@ecommerce-attributes/*": [
 		"src/ecommerce/attribute/*"
+	  ],
+	  "@ecommerce-product-options/*": [
+		"src/ecommerce/product-options/*"
 	  ]
 	},
 	"module": "commonjs",
