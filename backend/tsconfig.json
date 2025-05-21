@@ -99,6 +99,12 @@
 	  ],
 	  "@interfaces/*": [
 		"src/interfaces/*"
+	  ],
+	  "@ecommerce-production/*": [
+		"src/ecommerce/ecommerce-production/*"
+	  ],
+	  "@ecommerce-category/*": [
+		"src/ecommerce/ecommerce-production-category/*"
 	  ]
 	},
 	"module": "commonjs",

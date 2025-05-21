@@ -4,7 +4,9 @@ import { UserSeeder } from '@seeders/user.seeder'; // Điều chỉnh đường 
 import { RolesSeederService } from '@roles/seeders/roles.seeder';
 import { ContactsSeederService } from '@contacts/seeders/contacts.seeder';
 import { SettingsSeederService } from '@settings/seeders/settings.seeder';
+import { ProductsSeederService } from '@ecommerce-production/seeders/products.seeder';
 import * as process from 'node:process';
+import { CategoriesSeederService } from '@ecommerce-category/seeders/categories.seeder';
 
 /**
  * Kiểm tra kết nối MongoDB.
@@ -58,7 +60,21 @@ export async function runApplicationSeeders(app: INestApplication, logger: Logge
 			const settingsSeeder = app.get(SettingsSeederService);
 			await settingsSeeder.clear();
 			await settingsSeeder.seed();
-			logger.log('✅ Successfully seeded settings.'); // Sửa lại log message này
+			logger.log('✅ Successfully seeded settings.');
+
+			logger.log('--- Seeding categoriesSeeder Categories - (Ecommerce) ---');
+			const categoriesSeeder = app.get(CategoriesSeederService);
+			await categoriesSeeder.clear();
+			await categoriesSeeder.seed();
+			logger.log('✅ Successfully seeded Categories - (Ecommerce).');
+
+			logger.log('--- Seeding productsSeeder Products - (Ecommerce) ---');
+			const productsSeeder = app.get(ProductsSeederService);
+			await productsSeeder.clear();
+			await productsSeeder.seed();
+			logger.log('✅ Successfully seeded Products - (Ecommerce).');
+
+
 
 			logger.log('🚀 All seeders completed successfully.');
 		} catch (error) {
