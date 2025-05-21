@@ -25,7 +25,7 @@ import { EcommerceDiscountsModule } from '@ecommerce/ecommerce-discounts/ecommer
 import { EcommerceFlashSalesModule } from '@ecommerce/ecommerce-flash-sales/ecommerce-flash-sales.module';
 import { EcommerceInvoicesModule } from '@ecommerce/ecommerce-invoices/ecommerce-invoices.module';
 import { EcommerceOrdersModule } from '@ecommerce/ecommerce-orders/ecommerce-orders.module';
-import { EcommerceProductionModule } from '@ecommerce/ecommerce-production/ecommerce-production.module';
+import { ProductsModule } from '@ecommerce/ecommerce-production/ecommerce-production.module';
 import {
 	EcommerceProductionAttributeModule,
 } from '@ecommerce/ecommerce-production-attribute/ecommerce-production-attribute.module';
@@ -102,7 +102,7 @@ import { JwtModule } from '@nestjs/jwt';
 		EcommerceFlashSalesModule,
 		EcommerceInvoicesModule,
 		EcommerceOrdersModule,
-		EcommerceProductionModule,
+		ProductsModule,
 		EcommerceProductionAttributeModule,
 		EcommerceProductionCategoryModule,
 		EcommerceProductionCollectionsModule,
