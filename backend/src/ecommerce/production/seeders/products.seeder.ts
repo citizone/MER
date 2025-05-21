@@ -1,7 +1,7 @@
 import { forwardRef, Inject, Injectable, Logger } from '@nestjs/common';
-import { ProductsService } from '@ecommerce-production/ecommerce-production.service';
+import { ProductsService } from '@ecommerce-production/production.service';
 import { defaultProductsData } from '@ecommerce-production/data/default-products.data';
-import { CreateProductDto } from '@ecommerce-production/dto/create-ecommerce-production.dto';
+import { CreateProductDto } from '@ecommerce-production/dto/create-production.dto';
 import { CategoriesService } from '@ecommerce-category/categories.service';
 
 @Injectable()

@@ -12,7 +12,7 @@ import {
 	IsObject, IsUUID,
 } from 'class-validator';
 import { Type } from 'class-transformer';
-import { ProductImageDto } from '@ecommerce-production/dto/create-ecommerce-production.dto'; // Giả sử ProductImageDto được export từ create-product.dto.ts
+import { ProductImageDto } from '@ecommerce-production/dto/create-production.dto'; // Giả sử ProductImageDto được export từ create-product.dto.ts
 
 
 export class UpdateProductDto {

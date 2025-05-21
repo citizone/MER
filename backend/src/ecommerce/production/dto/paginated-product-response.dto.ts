@@ -1,5 +1,5 @@
 import { ApiProperty } from '@nestjs/swagger';
-import { ProductDto } from '@ecommerce-production/dto/ecommerce-product.dto';
+import { ProductDto } from '@ecommerce-production/dto/product.dto';
 
 export class PaginationMetaDto {
 	@ApiProperty({ example: 100, description: 'Tổng số sản phẩm' })

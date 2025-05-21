@@ -1,8 +1,8 @@
 import { Test, TestingModule } from '@nestjs/testing';
-import { ProductsService } from '@ecommerce-production/ecommerce-production.service';
-import { CreateProductDto } from '@ecommerce-production/dto/create-ecommerce-production.dto';
-import { UpdateProductDto } from '@ecommerce-production/dto/update-ecommerce-production.dto';
-import { ProductDto } from '@ecommerce-production/dto/ecommerce-product.dto';
+import { ProductsService } from '@ecommerce-production/production.service';
+import { CreateProductDto } from '@ecommerce-production/dto/create-production.dto';
+import { UpdateProductDto } from '@ecommerce-production/dto/update-production.dto';
+import { ProductDto } from '@ecommerce-production/dto/product.dto';
 import { ConflictException, NotFoundException } from '@nestjs/common';
 import { v4 as uuidv4 } from 'uuid';
 

@@ -6,9 +6,9 @@ import {
 	Injectable,
 	NotFoundException,
 } from '@nestjs/common';
-import { CreateProductDto } from '@ecommerce-production/dto/create-ecommerce-production.dto';
-import { UpdateProductDto } from '@ecommerce-production/dto/update-ecommerce-production.dto';
-import { ProductDto } from '@ecommerce-production/dto/ecommerce-product.dto';
+import { CreateProductDto } from '@ecommerce-production/dto/create-production.dto';
+import { UpdateProductDto } from '@ecommerce-production/dto/update-production.dto';
+import { ProductDto } from '@ecommerce-production/dto/product.dto';
 import { v4 as uuidv4 } from 'uuid';
 import { PaginatedProductResponseDto } from '@ecommerce-production/dto/paginated-product-response.dto';
 import { CategoriesService } from '@ecommerce-category/categories.service';

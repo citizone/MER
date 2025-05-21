@@ -1,9 +1,9 @@
 import { Test, TestingModule } from '@nestjs/testing';
-import { ProductsController } from '@ecommerce-production/ecommerce-production.controller';
-import { ProductsService } from '@ecommerce-production/ecommerce-production.service';
-import { CreateProductDto } from '@ecommerce-production/dto/create-ecommerce-production.dto';
-import { UpdateProductDto } from '@ecommerce-production/dto/update-ecommerce-production.dto';
-import { ProductDto } from '@ecommerce-production/dto/ecommerce-product.dto';
+import { ProductsController } from '@ecommerce-production/production.controller';
+import { ProductsService } from '@ecommerce-production/production.service';
+import { CreateProductDto } from '@ecommerce-production/dto/create-production.dto';
+import { UpdateProductDto } from '@ecommerce-production/dto/update-production.dto';
+import { ProductDto } from '@ecommerce-production/dto/product.dto';
 import { ConflictException, NotFoundException, ParseUUIDPipe } from '@nestjs/common';
 
 const mockProductsService = {

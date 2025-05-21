@@ -11,10 +11,10 @@ import {
 	ParseUUIDPipe,
 	Query, DefaultValuePipe, ParseIntPipe, // Để hỗ trợ query parameters sau này
 } from '@nestjs/common';
-import { ProductsService } from '@ecommerce-production/ecommerce-production.service';
-import { UpdateProductDto } from '@ecommerce-production/dto/update-ecommerce-production.dto';
-import { CreateProductDto } from '@ecommerce-production/dto/create-ecommerce-production.dto';
-import { ProductDto } from '@ecommerce-production/dto/ecommerce-product.dto';
+import { ProductsService } from '@ecommerce-production/production.service';
+import { UpdateProductDto } from '@ecommerce-production/dto/update-production.dto';
+import { CreateProductDto } from '@ecommerce-production/dto/create-production.dto';
+import { ProductDto } from '@ecommerce-production/dto/product.dto';
 import {
 	ApiTags,
 	ApiOperation,

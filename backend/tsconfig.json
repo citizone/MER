@@ -101,13 +101,13 @@
 		"src/interfaces/*"
 	  ],
 	  "@ecommerce-production/*": [
-		"src/ecommerce/ecommerce-production/*"
+		"src/ecommerce/production/*"
 	  ],
 	  "@ecommerce-category/*": [
-		"src/ecommerce/ecommerce-production-category/*"
+		"src/ecommerce/category/*"
 	  ],
 	  "@ecommerce-attributes/*": [
-		"src/ecommerce/ecommerce-production-attribute/*"
+		"src/ecommerce/attribute/*"
 	  ]
 	},
 	"module": "commonjs",

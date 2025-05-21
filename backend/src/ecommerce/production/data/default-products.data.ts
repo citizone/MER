@@ -1,4 +1,4 @@
-import { CreateProductDto } from '@ecommerce-production/dto/create-ecommerce-production.dto'; // Đảm bảo đường dẫn này đúng
+import { CreateProductDto } from '@ecommerce-production/dto/create-production.dto'; // Đảm bảo đường dẫn này đúng
 
 /**
  * LƯU Ý QUAN TRỌNG VỀ categoryId:

@@ -1,5 +1,5 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
-import { ProductImageDto } from '@ecommerce-production/dto/create-ecommerce-production.dto';
+import { ProductImageDto } from '@ecommerce-production/dto/create-production.dto';
 
 export class ProductDto {
 	@ApiProperty({ description: 'ID duy nhất của sản phẩm', example: 'a1b2c3d4-e5f6-7890-1234-567890abcdef' })
