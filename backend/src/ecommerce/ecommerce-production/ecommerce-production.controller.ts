@@ -45,20 +45,41 @@ export class ProductsController {
 	}
 
 	@Get()
-	@ApiOperation({ summary: 'Lấy danh sách sản phẩm với phân trang và tìm kiếm' })
-	@ApiQuery({ name: 'page', required: false, type: Number })
-	@ApiQuery({ name: 'limit', required: false, type: Number })
+	@ApiOperation({ summary: 'Lấy danh sách sản phẩm với phân trang, tìm kiếm và lọc theo danh mục' })
+	@ApiQuery({ name: 'page', required: false, type: Number, example: 1 })
+	@ApiQuery({ name: 'limit', required: false, type: Number, example: 10 })
 	@ApiQuery({ name: 'search', required: false, type: String })
-	@ApiQuery({ name: 'category', required: false, type: String })
-	@ApiOkResponse({ description: 'Danh sách sản phẩm đã phân trang.', type: PaginatedProductResponseDto }) // <-- Swagger sử dụng DTO này
+	@ApiQuery({
+		name: 'categoryId',
+		required: false,
+		description: 'Lọc sản phẩm theo ID danh mục (UUID)',
+		type: String,
+		format: 'uuid',
+	})
+	@ApiQuery({
+		name: 'sortBy',
+		required: false,
+		description: 'Sắp xếp theo trường (ví dụ: "name", "price")',
+		type: String,
+	})
+	@ApiQuery({
+		name: 'sortOrder',
+		required: false,
+		description: 'Thứ tự sắp xếp ("asc" hoặc "desc")',
+		enum: ['asc', 'desc'],
+	})
+	@ApiOkResponse({ description: 'Danh sách sản phẩm đã phân trang.', type: PaginatedProductResponseDto })
 	async findAll(
-		@Body('page', new DefaultValuePipe(1), ParseIntPipe) page: number,
-		@Body('limit', new DefaultValuePipe(10), ParseIntPipe) limit: number,
-		@Body('search') search?: string,
-		@Body('category') category?: string,
-	): Promise<PaginatedProductResponseDto> { // <-- Kiểu trả về của phương thức
+		@Query('page', new DefaultValuePipe(1), ParseIntPipe) page: number,
+		@Query('limit', new DefaultValuePipe(10), ParseIntPipe) limit: number,
+		@Query('search') search?: string,
+		@Query('categoryId') categoryId?: string, // Thêm categoryId
+		@Query('sortBy') sortBy?: string,
+		@Query('sortOrder', new DefaultValuePipe('desc')) sortOrder?: 'asc' | 'desc',
+	): Promise<PaginatedProductResponseDto> {
 		const safeLimit = Math.min(limit, 100);
-		return this.productsService.findAll(page, safeLimit, search, category); // <-- Gọi service
+		// Truyền categoryId vào service
+		return this.productsService.findAll(page, safeLimit, search, categoryId);
 	}
 
 

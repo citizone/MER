@@ -6,14 +6,17 @@ import {
 	Min,
 	IsOptional,
 	IsArray,
-	ArrayMinSize,
+	// ArrayMinSize, // ArrayMinSize is not used in the current DTO, can be removed if not needed elsewhere
 	ValidateNested,
 	IsInt,
 	Length,
-	IsBoolean, IsObject,
+	IsBoolean,
+	IsObject,
+	IsUUID, // Import IsUUID
 } from 'class-validator';
 import { Type } from 'class-transformer';
 
+// Giữ nguyên ProductImageDto nếu không có yêu cầu thay đổi
 export class ProductImageDto {
 	@ApiProperty({ example: 'https://example.com/image1.jpg', description: 'URL của hình ảnh sản phẩm' })
 	@IsString()
@@ -47,18 +50,21 @@ export class CreateProductDto {
 	@IsString()
 	@IsNotEmpty()
 	@Length(3, 50)
-	sku: string; // Stock Keeping Unit - Mã định danh kho hàng
+	sku: string;
 
-	@ApiPropertyOptional({ example: 100, description: 'Số lượng tồn kho' })
+	@ApiPropertyOptional({
+		example: 'f47ac10b-58cc-4372-a567-0e02b2c3d479',
+		description: 'ID của danh mục sản phẩm (UUID)',
+	})
+	@IsUUID('4', { message: 'categoryId phải là một UUID hợp lệ phiên bản 4.' })
+	@IsOptional() // Để sản phẩm có thể không thuộc danh mục nào khi tạo
+	categoryId?: string;
+
+	@ApiPropertyOptional({ example: 100, description: 'Số lượng tồn kho', default: 0 })
 	@IsInt()
 	@Min(0)
 	@IsOptional()
 	stockQuantity?: number = 0;
-
-	@ApiPropertyOptional({ example: 'Thời trang nam', description: 'Danh mục sản phẩm' })
-	@IsString()
-	@IsOptional()
-	category?: string;
 
 	@ApiPropertyOptional({
 		type: [String],
@@ -81,19 +87,24 @@ export class CreateProductDto {
 	@IsNumber()
 	@Min(0)
 	@IsOptional()
-	weight?: number; // kg
+	weight?: number;
 
 	@ApiPropertyOptional({ example: { length: 20, width: 15, height: 5 }, description: 'Kích thước sản phẩm (cm)' })
-	@IsObject() // Sử dụng IsObject hoặc ValidateNested với một DTO riêng cho dimensions nếu phức tạp
+	@IsObject()
 	@IsOptional()
 	dimensions?: {
-		length?: number; // cm
-		width?: number;  // cm
-		height?: number; // cm
+		length?: number;
+		width?: number;
+		height?: number;
 	};
 
-	@ApiPropertyOptional({ example: true, description: 'Trạng thái hiển thị sản phẩm (true: hiển thị, false: ẩn)' })
+	@ApiPropertyOptional({
+		example: true,
+		description: 'Trạng thái hiển thị sản phẩm (true: hiển thị, false: ẩn)',
+		default: true,
+	})
 	@IsBoolean()
 	@IsOptional()
 	isActive?: boolean = true;
 }
+

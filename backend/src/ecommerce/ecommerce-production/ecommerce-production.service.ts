@@ -1,9 +1,18 @@
-import { Injectable, NotFoundException, ConflictException } from '@nestjs/common';
+import {
+	Injectable,
+	NotFoundException,
+	ConflictException,
+	forwardRef,
+	Inject,
+	BadRequestException,
+} from '@nestjs/common';
 import { CreateProductDto } from '@ecommerce-production/dto/create-ecommerce-production.dto';
 import { UpdateProductDto } from '@ecommerce-production/dto/update-ecommerce-production.dto';
 import { ProductDto } from '@ecommerce-production/dto/ecommerce-product.dto';
 import { v4 as uuidv4 } from 'uuid';
 import { PaginatedProductResponseDto } from '@ecommerce-production/dto/paginated-product-response.dto';
+import { CategoriesService } from '@ecommerce-category/categories.service';
+
 
 // Interface nội bộ để định nghĩa cấu trúc Product trong store
 interface Product {
@@ -13,7 +22,8 @@ interface Product {
 	price: number;
 	sku: string;
 	stockQuantity?: number;
-	category?: string;
+	// category?: string; // Trường cũ, bỏ đi
+	categoryId?: string; // TRƯỜNG MỚI để lưu ID của category
 	tags?: string[];
 	images?: { url: string; altText?: string }[];
 	weight?: number;
@@ -27,37 +37,92 @@ interface Product {
 export class ProductsService {
 	private products: Product[] = []; // Store products trong bộ nhớ
 
+	constructor(
+		// Inject CategoriesService. forwardRef is used to handle potential circular dependencies.
+		@Inject(forwardRef(() => CategoriesService))
+		private readonly categoriesService: CategoriesService,
+	) {
+	}
+
+	// Hàm helper để map Product (dữ liệu nội bộ) sang ProductDto (dữ liệu trả về)
+	// và lấy thông tin category
+	private async mapProductToDto(product: Product): Promise<ProductDto> {
+		let categoryInfo: { id: string; name: string; /* slug?: string; */ } | undefined = undefined;
+
+		if (product.categoryId) {
+			try {
+				// Giả sử CategoriesService.findOne có thể tìm bằng ID
+				const category = await this.categoriesService.findOne(product.categoryId);
+				if (category) {
+					// Bạn có thể chọn chỉ lấy id và name, hoặc toàn bộ CategoryDto
+					categoryInfo = { id: category.id, name: category.name };
+				}
+			} catch (error) {
+				// Ghi log cảnh báo nếu không tìm thấy category, nhưng vẫn trả về sản phẩm
+				console.warn(`Category with ID "${product.categoryId}" not found for product "${product.name}" (ID: ${product.id}).`);
+			}
+		}
+
+		// Giả sử ProductDto của bạn đã được cập nhật để có trường 'category' (object)
+		// hoặc 'categoryName' (string)
+		const productDto = new ProductDto({
+			...product, // Spread các thuộc tính của product (dữ liệu nội bộ)
+			// categoryId: product.categoryId, // Vẫn giữ categoryId nếu ProductDto có
+			category: categoryInfo?.name, // Lấy tên danh mục dưới dạng chuỗi (string | undefined)
+			// categoryName: categoryInfo?.name, // Nếu ProductDto chỉ có categoryName là string
+		});
+		return productDto;
+	}
+
+
 	async create(createProductDto: CreateProductDto): Promise<ProductDto> {
-		const { sku } = createProductDto;
+		const { sku, categoryId } = createProductDto; // Lấy categoryId từ DTO
 		const existingProductBySku = this.products.find(p => p.sku.toLowerCase() === sku.toLowerCase());
 		if (existingProductBySku) {
 			throw new ConflictException(`Sản phẩm với SKU "${sku}" đã tồn tại.`);
 		}
 
-		const newProduct: Product = {
+		// Kiểm tra categoryId có hợp lệ không (nếu được cung cấp)
+		if (categoryId) {
+			const categoryExists = await this.categoriesService.checkCategoryExists(categoryId);
+			if (!categoryExists) {
+				throw new BadRequestException(`Danh mục với ID "${categoryId}" không tồn tại.`);
+			}
+		}
+
+		const newProductInternal: Product = { // Tạo đối tượng Product nội bộ
 			id: uuidv4(),
-			...createProductDto,
+			name: createProductDto.name,
+			description: createProductDto.description,
+			price: createProductDto.price,
+			sku: createProductDto.sku,
 			stockQuantity: createProductDto.stockQuantity ?? 0,
+			categoryId: createProductDto.categoryId, // Lưu categoryId
+			tags: createProductDto.tags,
+			images: createProductDto.images,
+			weight: createProductDto.weight,
+			dimensions: createProductDto.dimensions,
 			isActive: createProductDto.isActive ?? true,
 			createdAt: new Date(),
 			updatedAt: new Date(),
 		};
-		this.products.push(newProduct);
-		return new ProductDto(newProduct);
+		this.products.push(newProductInternal);
+		return this.mapProductToDto(newProductInternal); // Map sang DTO trước khi trả về
 	}
 
 	async findAll(
 		page: number = 1,
 		limit: number = 10,
 		search?: string,
-		category?: string,
+		categoryId?: string, // Thay 'category' bằng 'categoryId'
+		sortBy?: string,
+		sortOrder: 'asc' | 'desc' = 'desc',
 	): Promise<PaginatedProductResponseDto> {
 		const sanitizedPage = Math.max(1, Math.floor(Number(page)) || 1);
 		const sanitizedLimit = Math.max(1, Math.min(100, Math.floor(Number(limit)) || 10));
 
 		let filteredProducts = [...this.products];
 
-		// Logic lọc theo search và category (như đã triển khai trước đó)
 		if (search) {
 			const searchTerm = search.toLowerCase();
 			filteredProducts = filteredProducts.filter(product =>
@@ -67,23 +132,49 @@ export class ProductsService {
 				(product.tags && product.tags.some(tag => tag.toLowerCase().includes(searchTerm))),
 			);
 		}
-		if (category) {
-			const categoryTerm = category.toLowerCase();
-			filteredProducts = filteredProducts.filter(product =>
-				product.category && product.category.toLowerCase() === categoryTerm,
-			);
+
+		// Lọc theo categoryId
+		if (categoryId) {
+			filteredProducts = filteredProducts.filter(product => product.categoryId === categoryId);
+		}
+
+		// Sắp xếp sản phẩm
+		if (sortBy) {
+			filteredProducts.sort((a, b) => {
+				let valA = a[sortBy];
+				let valB = b[sortBy];
+
+				if (typeof valA === 'string') valA = valA.toLowerCase();
+				if (typeof valB === 'string') valB = valB.toLowerCase();
+				// Thêm xử lý cho kiểu Date nếu cần
+				if (valA instanceof Date && valB instanceof Date) {
+					return sortOrder === 'asc' ? valA.getTime() - valB.getTime() : valB.getTime() - valA.getTime();
+				}
+
+
+				if (valA < valB) return sortOrder === 'asc' ? -1 : 1;
+				if (valA > valB) return sortOrder === 'asc' ? 1 : -1;
+				return 0;
+			});
+		} else {
+			// Mặc định sắp xếp theo ngày tạo mới nhất nếu không có sortBy
+			filteredProducts.sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime());
 		}
 
 		const total = filteredProducts.length;
 		const totalPages = Math.ceil(total / sanitizedLimit);
 		const skip = (sanitizedPage - 1) * sanitizedLimit;
 
-		const paginatedProductsData = filteredProducts.slice(skip, skip + sanitizedLimit);
+		const paginatedProductsDataInternal = filteredProducts.slice(skip, skip + sanitizedLimit);
 
-		// QUAN TRỌNG: Đảm bảo trả về đúng cấu trúc
+		// Map từng sản phẩm sang DTO có thông tin category
+		const productDtos = await Promise.all(
+			paginatedProductsDataInternal.map(p => this.mapProductToDto(p)),
+		);
+
 		return {
-			data: paginatedProductsData.map(p => new ProductDto(p)), // Chuyển đổi sang ProductDto
-			meta: { // <-- Xây dựng đối tượng meta ở đây
+			data: productDtos,
+			meta: {
 				total,
 				page: sanitizedPage,
 				limit: sanitizedLimit,
@@ -93,48 +184,55 @@ export class ProductsService {
 	}
 
 	async findOne(id: string): Promise<ProductDto> {
-		const product = this.products.find(p => p.id === id);
-		if (!product) {
+		const productInternal = this.products.find(p => p.id === id);
+		if (!productInternal) {
 			throw new NotFoundException(`Sản phẩm với ID "${id}" không tìm thấy.`);
 		}
-		return new ProductDto(product);
+		return this.mapProductToDto(productInternal); // Map sang DTO
 	}
 
 	async findOneBySku(sku: string): Promise<ProductDto | null> {
-		const product = this.products.find(p => p.sku.toLowerCase() === sku.toLowerCase());
-		return product ? new ProductDto(product) : null;
+		const productInternal = this.products.find(p => p.sku.toLowerCase() === sku.toLowerCase());
+		return productInternal ? this.mapProductToDto(productInternal) : null; // Map sang DTO
 	}
 
-	async update(id: string, updateProductDto: UpdateProductDto): Promise<UpdateProductDto> {
+	async update(id: string, updateProductDto: UpdateProductDto): Promise<ProductDto> { // Sửa kiểu trả về
 		const productIndex = this.products.findIndex(p => p.id === id);
 		if (productIndex === -1) {
 			throw new NotFoundException(`Sản phẩm với ID "${id}" không tìm thấy.`);
 		}
 
-		// Nếu SKU được cập nhật, kiểm tra tính duy nhất (trừ chính nó)
+		// Kiểm tra categoryId mới (nếu có)
+		if (updateProductDto.categoryId !== undefined) { // Cho phép gỡ categoryId bằng cách truyền null
+			if (updateProductDto.categoryId !== null) {
+				const categoryExists = await this.categoriesService.checkCategoryExists(updateProductDto.categoryId);
+				if (!categoryExists) {
+					throw new BadRequestException(`Danh mục với ID "${updateProductDto.categoryId}" không tồn tại.`);
+				}
+			}
+		}
+
 		if (updateProductDto.sku) {
 			const SkuToUpdate = updateProductDto.sku.toLowerCase();
 			const existingProductWithNewSku = this.products.find(
 				p => p.sku.toLowerCase() === SkuToUpdate && p.id !== id,
 			);
 			if (existingProductWithNewSku) {
-				throw new ConflictException(`Một sản phẩm khác với SKU "${updateProductDto.sku}" đã tồn
-                tại.`);
+				throw new ConflictException(`Một sản phẩm khác với SKU "${updateProductDto.sku}" đã tồn tại.`);
 			}
 		}
 
-		const updatedProductData = { ...this.products[productIndex] };
+		const updatedProductDataInternal = { ...this.products[productIndex] };
 
-		// Cập nhật từng trường nếu có trong DTO
 		Object.keys(updateProductDto).forEach(key => {
 			if (updateProductDto[key] !== undefined) {
-				updatedProductData[key] = updateProductDto[key];
+				updatedProductDataInternal[key] = updateProductDto[key];
 			}
 		});
-		updatedProductData.updatedAt = new Date();
+		updatedProductDataInternal.updatedAt = new Date();
 
-		this.products[productIndex] = updatedProductData;
-		return new ProductDto(this.products[productIndex]);
+		this.products[productIndex] = updatedProductDataInternal;
+		return this.mapProductToDto(this.products[productIndex]); // Map sang DTO
 	}
 
 	async remove(id: string): Promise<void> {

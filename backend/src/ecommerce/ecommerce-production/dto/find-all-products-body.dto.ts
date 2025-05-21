@@ -9,6 +9,12 @@ export class FindAllProductsBodyDto {
 		default: 1,
 		type: Number,
 	})
+
+	// @ApiPropertyOptional({ example: 'Thời trang nam', description: 'Danh mục sản phẩm' }) // Bỏ trường category cũ
+	// @IsString()
+	// @IsOptional()
+	// category?: string;
+
 	@IsOptional()
 	@Type(() => Number) // Đảm bảo chuyển đổi sang số nếu được gửi dưới dạng string
 	@IsInt({ message: 'Trang phải là một số nguyên.' })
@@ -21,6 +27,7 @@ export class FindAllProductsBodyDto {
 		default: 10,
 		type: Number,
 	})
+
 	@IsOptional()
 	@Type(() => Number)
 	@IsInt({ message: 'Giới hạn phải là một số nguyên.' })

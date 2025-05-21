@@ -1,17 +1,21 @@
-import { Module } from '@nestjs/common';
+import { Module, forwardRef } from '@nestjs/common';
 import { ProductsService } from '@ecommerce-production/ecommerce-production.service';
 import { ProductsController } from '@ecommerce-production/ecommerce-production.controller';
 import { ProductsSeederService } from '@ecommerce-production/seeders/products.seeder'; // Thêm import
+import { CategoriesModule } from '@ecommerce-category/categories.module'; // QUAN TRỌNG: Import CategoriesModule
 
 @Module({
 	controllers: [ProductsController],
 	providers: [
 		ProductsService,
-		ProductsSeederService, // Thêm vào providers
+		ProductsSeederService,
 	],
 	exports: [
 		ProductsService,
-		ProductsSeederService, // Thêm vào exports
+		ProductsSeederService,
+	],
+	imports: [
+		forwardRef(() => CategoriesModule),
 	],
 })
 export class ProductsModule {

@@ -1,4 +1,11 @@
-import { CreateProductDto } from '@ecommerce-production/dto/create-ecommerce-production.dto';
+import { CreateProductDto } from '@ecommerce-production/dto/create-ecommerce-production.dto'; // Đảm bảo đường dẫn này đúng
+
+/**
+ * LƯU Ý QUAN TRỌNG VỀ categoryId:
+ * Các giá trị categoryId dưới đây là các SLUGS của danh mục.
+ * Trong ProductsSeederService, chúng ta sẽ dùng các slug này để tìm ID thực tế
+ * của danh mục đã được CategoriesSeederService tạo ra trước đó.
+ */
 
 export const defaultProductsData: CreateProductDto[] = [
 	{
@@ -7,14 +14,14 @@ export const defaultProductsData: CreateProductDto[] = [
 		price: 199000,
 		sku: 'ATN-BSC-CT-001',
 		stockQuantity: 150,
-		category: 'Thời trang nam',
+		categoryId: 'thoi-trang-nam', // Sử dụng slug của category
 		tags: ['áo thun', 'basic', 'cotton', 'nam'],
 		images: [
 			{ url: 'https://placehold.co/600x400/E6E6E6/7A7A7A?text=AoThunNam1', altText: 'Áo thun nam màu đen' },
 			{ url: 'https://placehold.co/600x400/DEDEDE/6B6B6B?text=AoThunNam2', altText: 'Áo thun nam màu trắng' },
 		],
-		weight: 0.2, // kg
-		dimensions: { length: 30, width: 25, height: 2 }, // cm
+		weight: 0.2,
+		dimensions: { length: 30, width: 25, height: 2 },
 		isActive: true,
 	},
 	{
@@ -23,7 +30,7 @@ export const defaultProductsData: CreateProductDto[] = [
 		price: 499000,
 		sku: 'QJN-SKN-FT-002',
 		stockQuantity: 80,
-		category: 'Thời trang nữ',
+		categoryId: 'thoi-trang-nu', // Sử dụng slug
 		tags: ['quần jeans', 'skinny', 'nữ', 'co giãn'],
 		images: [{
 			url: 'https://placehold.co/600x400/F0F0F0/5C5C5C?text=QuanJeansNu1',
@@ -37,24 +44,20 @@ export const defaultProductsData: CreateProductDto[] = [
 		price: 790000,
 		sku: 'TNB-X5-PRO',
 		stockQuantity: 50,
-		category: 'Phụ kiện công nghệ',
+		categoryId: 'phu-kien-cong-nghe', // Sử dụng slug
 		tags: ['tai nghe', 'bluetooth', 'không dây', 'chống ồn'],
-		isActive: false, // Ví dụ sản phẩm tạm ẩn
+		isActive: false,
 	},
-	// Bắt đầu 20 sản phẩm mới
-	// Máy tính
+	// Sản phẩm Máy tính & Linh kiện
 	{
 		name: 'Laptop Gaming ROG Strix G16',
 		description: 'Laptop gaming hiệu năng cao với CPU Intel Core i9 thế hệ 13 và GPU NVIDIA RTX 4070.',
 		price: 45990000,
 		sku: 'LAP-ROG-G16-I9-4070',
 		stockQuantity: 25,
-		category: 'Máy tính',
+		categoryId: 'laptop', // Sử dụng slug
 		tags: ['laptop', 'gaming', 'rog', 'asus', 'i9', 'rtx 4070'],
-		images: [{
-			url: 'https://placehold.co/600x400/333333/FFFFFF?text=ROGStrixG16',
-			altText: 'Laptop ROG Strix G16',
-		}],
+		images: [{ url: 'https://placehold.co/600x400/333333/FFFFFF?text=ROGStrixG16', altText: 'Laptop ROG Strix G16' }],
 		isActive: true,
 	},
 	{
@@ -63,7 +66,7 @@ export const defaultProductsData: CreateProductDto[] = [
 		price: 32500000,
 		sku: 'LAP-DELL-XPS13-I7-IRIS',
 		stockQuantity: 40,
-		category: 'Máy tính',
+		categoryId: 'laptop', // Sử dụng slug
 		tags: ['laptop', 'văn phòng', 'dell', 'xps', 'mỏng nhẹ', 'i7'],
 		images: [{ url: 'https://placehold.co/600x400/CCCCCC/000000?text=DellXPS13', altText: 'Laptop Dell XPS 13' }],
 		isActive: true,
@@ -74,7 +77,7 @@ export const defaultProductsData: CreateProductDto[] = [
 		price: 28990000,
 		sku: 'MAC-AIR-M2-13-256',
 		stockQuantity: 30,
-		category: 'Máy tính',
+		categoryId: 'laptop', // Sử dụng slug
 		tags: ['laptop', 'apple', 'macbook air', 'm2', 'mỏng nhẹ'],
 		images: [{ url: 'https://placehold.co/600x400/F5F5F7/1D1D1F?text=MacBookAirM2', altText: 'MacBook Air M2' }],
 		isActive: true,
@@ -85,27 +88,20 @@ export const defaultProductsData: CreateProductDto[] = [
 		price: 18790000,
 		sku: 'AIO-HP-PAV27-I5',
 		stockQuantity: 15,
-		category: 'Máy tính',
+		categoryId: 'may-tinh-de-ban', // Sử dụng slug
 		tags: ['pc', 'all-in-one', 'hp', 'pavilion', 'màn hình lớn'],
-		images: [{
-			url: 'https://placehold.co/600x400/E0E0E0/333333?text=HPPavilionAIO',
-			altText: 'PC All-in-One HP Pavilion 27',
-		}],
+		images: [{ url: 'https://placehold.co/600x400/E0E0E0/333333?text=HPPavilionAIO', altText: 'PC All-in-One HP Pavilion 27' }],
 		isActive: true,
 	},
-	// Linh kiện máy tính
 	{
 		name: 'CPU Intel Core i7-13700K',
 		description: 'Vi xử lý Intel Core i7 thế hệ 13, hiệu năng mạnh mẽ cho gaming và làm việc đa nhiệm.',
 		price: 10500000,
 		sku: 'CPU-INTEL-13700K',
 		stockQuantity: 50,
-		category: 'Linh kiện máy tính',
+		categoryId: 'linh-kien-may-tinh', // Sử dụng slug
 		tags: ['cpu', 'intel', 'core i7', 'thế hệ 13', 'socket 1700'],
-		images: [{
-			url: 'https://placehold.co/400x400/0071C5/FFFFFF?text=i7-13700K',
-			altText: 'CPU Intel Core i7-13700K',
-		}],
+		images: [{ url: 'https://placehold.co/400x400/0071C5/FFFFFF?text=i7-13700K', altText: 'CPU Intel Core i7-13700K' }],
 		isActive: true,
 	},
 	{
@@ -114,12 +110,9 @@ export const defaultProductsData: CreateProductDto[] = [
 		price: 11200000,
 		sku: 'CPU-AMD-7800X3D',
 		stockQuantity: 45,
-		category: 'Linh kiện máy tính',
+		categoryId: 'linh-kien-may-tinh', // Sử dụng slug
 		tags: ['cpu', 'amd', 'ryzen 7', '3d v-cache', 'socket am5'],
-		images: [{
-			url: 'https://placehold.co/400x400/ED1C24/FFFFFF?text=Ryzen7800X3D',
-			altText: 'CPU AMD Ryzen 7 7800X3D',
-		}],
+		images: [{ url: 'https://placehold.co/400x400/ED1C24/FFFFFF?text=Ryzen7800X3D', altText: 'CPU AMD Ryzen 7 7800X3D' }],
 		isActive: true,
 	},
 	{
@@ -128,7 +121,7 @@ export const defaultProductsData: CreateProductDto[] = [
 		price: 32000000,
 		sku: 'GPU-NV-RTX4080-16G',
 		stockQuantity: 20,
-		category: 'Linh kiện máy tính',
+		categoryId: 'linh-kien-may-tinh', // Sử dụng slug
 		tags: ['gpu', 'nvidia', 'rtx 4080', 'card đồ họa', 'gaming'],
 		images: [{ url: 'https://placehold.co/600x400/76B900/FFFFFF?text=RTX4080', altText: 'GPU NVIDIA RTX 4080' }],
 		isActive: true,
@@ -139,7 +132,7 @@ export const defaultProductsData: CreateProductDto[] = [
 		price: 28500000,
 		sku: 'GPU-AMD-RX7900XTX-24G',
 		stockQuantity: 18,
-		category: 'Linh kiện máy tính',
+		categoryId: 'linh-kien-may-tinh', // Sử dụng slug
 		tags: ['gpu', 'amd', 'rx 7900 xtx', 'card đồ họa', 'gaming'],
 		images: [{ url: 'https://placehold.co/600x400/FF0000/FFFFFF?text=RX7900XTX', altText: 'GPU AMD RX 7900 XTX' }],
 		isActive: true,
@@ -150,12 +143,9 @@ export const defaultProductsData: CreateProductDto[] = [
 		price: 2800000,
 		sku: 'RAM-COR-LPX-32G-D4-3200',
 		stockQuantity: 60,
-		category: 'Linh kiện máy tính',
+		categoryId: 'linh-kien-may-tinh', // Sử dụng slug
 		tags: ['ram', 'corsair', 'ddr4', '32gb', 'memory'],
-		images: [{
-			url: 'https://placehold.co/400x300/1B1B1B/FFFFFF?text=CorsairRAMDDR4',
-			altText: 'RAM Corsair Vengeance LPX DDR4',
-		}],
+		images: [{ url: 'https://placehold.co/400x300/1B1B1B/FFFFFF?text=CorsairRAMDDR4', altText: 'RAM Corsair Vengeance LPX DDR4' }],
 		isActive: true,
 	},
 	{
@@ -164,12 +154,9 @@ export const defaultProductsData: CreateProductDto[] = [
 		price: 4500000,
 		sku: 'RAM-GSK-Z5-32G-D5-6000',
 		stockQuantity: 35,
-		category: 'Linh kiện máy tính',
+		categoryId: 'linh-kien-may-tinh', // Sử dụng slug
 		tags: ['ram', 'gskill', 'ddr5', '32gb', 'rgb', 'memory'],
-		images: [{
-			url: 'https://placehold.co/400x300/C0C0C0/000000?text=GSkillRAMDDR5',
-			altText: 'RAM G.Skill Trident Z5 DDR5',
-		}],
+		images: [{ url: 'https://placehold.co/400x300/C0C0C0/000000?text=GSkillRAMDDR5', altText: 'RAM G.Skill Trident Z5 DDR5' }],
 		isActive: true,
 	},
 	{
@@ -178,12 +165,9 @@ export const defaultProductsData: CreateProductDto[] = [
 		price: 3200000,
 		sku: 'SSD-SS-980PRO-1TB',
 		stockQuantity: 70,
-		category: 'Linh kiện máy tính',
+		categoryId: 'linh-kien-may-tinh', // Sử dụng slug
 		tags: ['ssd', 'samsung', 'nvme', 'pcie 4.0', '1tb', 'ổ cứng'],
-		images: [{
-			url: 'https://placehold.co/400x300/00A9E0/FFFFFF?text=Samsung980PRO',
-			altText: 'SSD Samsung 980 PRO 1TB',
-		}],
+		images: [{ url: 'https://placehold.co/400x300/00A9E0/FFFFFF?text=Samsung980PRO', altText: 'SSD Samsung 980 PRO 1TB' }],
 		isActive: true,
 	},
 	{
@@ -192,12 +176,9 @@ export const defaultProductsData: CreateProductDto[] = [
 		price: 12500000,
 		sku: 'MB-ASUS-Z790E-WIFI',
 		stockQuantity: 22,
-		category: 'Linh kiện máy tính',
+		categoryId: 'linh-kien-may-tinh', // Sử dụng slug
 		tags: ['mainboard', 'asus', 'rog', 'z790', 'ddr5', 'wifi 6e', 'bo mạch chủ'],
-		images: [{
-			url: 'https://placehold.co/500x500/E81123/FFFFFF?text=ASUSZ790E',
-			altText: 'Mainboard ASUS ROG Strix Z790-E',
-		}],
+		images: [{ url: 'https://placehold.co/500x500/E81123/FFFFFF?text=ASUSZ790E', altText: 'Mainboard ASUS ROG Strix Z790-E' }],
 		isActive: true,
 	},
 	{
@@ -206,12 +187,9 @@ export const defaultProductsData: CreateProductDto[] = [
 		price: 3500000,
 		sku: 'PSU-COR-RM850X',
 		stockQuantity: 40,
-		category: 'Linh kiện máy tính',
+		categoryId: 'linh-kien-may-tinh', // Sử dụng slug
 		tags: ['psu', 'nguồn', 'corsair', '850w', '80 plus gold', 'full modular'],
-		images: [{
-			url: 'https://placehold.co/400x400/FFD700/000000?text=CorsairRM850x',
-			altText: 'Nguồn Corsair RM850x',
-		}],
+		images: [{ url: 'https://placehold.co/400x400/FFD700/000000?text=CorsairRM850x', altText: 'Nguồn Corsair RM850x' }],
 		isActive: true,
 	},
 	{
@@ -220,27 +198,20 @@ export const defaultProductsData: CreateProductDto[] = [
 		price: 2200000,
 		sku: 'CASE-NZXT-H5FLOW-BLK',
 		stockQuantity: 30,
-		category: 'Linh kiện máy tính',
+		categoryId: 'linh-kien-may-tinh', // Sử dụng slug
 		tags: ['case', 'vỏ máy', 'nzxt', 'h5 flow', 'mid tower', 'atx'],
-		images: [{
-			url: 'https://placehold.co/500x500/1A1A1A/FFFFFF?text=NZXTH5Flow',
-			altText: 'Vỏ Case NZXT H5 Flow',
-		}],
+		images: [{ url: 'https://placehold.co/500x500/1A1A1A/FFFFFF?text=NZXTH5Flow', altText: 'Vỏ Case NZXT H5 Flow' }],
 		isActive: true,
 	},
-	// Máy bàn
 	{
 		name: 'PC Gaming Predator Orion 5000',
 		description: 'Máy bộ gaming Predator Orion 5000, cấu hình mạnh mẽ, thiết kế hầm hố, sẵn sàng chiến mọi tựa game.',
 		price: 55000000,
 		sku: 'PC-ACER-PO5000-I7-4070TI',
 		stockQuantity: 10,
-		category: 'Máy bàn',
+		categoryId: 'may-tinh-de-ban', // Sử dụng slug
 		tags: ['pc', 'gaming', 'acer', 'predator', 'máy bộ', 'desktop'],
-		images: [{
-			url: 'https://placehold.co/600x600/00ADEF/FFFFFF?text=PredatorOrion',
-			altText: 'PC Gaming Predator Orion 5000',
-		}],
+		images: [{ url: 'https://placehold.co/600x600/00ADEF/FFFFFF?text=PredatorOrion', altText: 'PC Gaming Predator Orion 5000' }],
 		isActive: true,
 	},
 	{
@@ -249,12 +220,9 @@ export const defaultProductsData: CreateProductDto[] = [
 		price: 21000000,
 		sku: 'PC-HP-ENVYDT-I5-MX450',
 		stockQuantity: 20,
-		category: 'Máy bàn',
+		categoryId: 'may-tinh-de-ban', // Sử dụng slug
 		tags: ['pc', 'văn phòng', 'hp', 'envy', 'máy bộ', 'desktop'],
-		images: [{
-			url: 'https://placehold.co/600x600/999999/FFFFFF?text=HPEnvyDesktop',
-			altText: 'PC Văn Phòng HP Envy Desktop',
-		}],
+		images: [{ url: 'https://placehold.co/600x600/999999/FFFFFF?text=HPEnvyDesktop', altText: 'PC Văn Phòng HP Envy Desktop' }],
 		isActive: true,
 	},
 	{
@@ -263,7 +231,7 @@ export const defaultProductsData: CreateProductDto[] = [
 		price: 85000000,
 		sku: 'PC-CUS-R9-4090-64GB',
 		stockQuantity: 5,
-		category: 'Máy bàn',
+		categoryId: 'may-tinh-de-ban', // Sử dụng slug
 		tags: ['pc', 'đồ họa', 'custom build', 'ryzen 9', 'rtx 4090', 'workstation'],
 		images: [{ url: 'https://placehold.co/600x600/4A4A4A/FFFFFF?text=PCDOHOA', altText: 'PC Đồ Họa Custom' }],
 		isActive: true,
@@ -274,12 +242,9 @@ export const defaultProductsData: CreateProductDto[] = [
 		price: 15500000,
 		sku: 'MINIPC-INTEL-NUC13-I5',
 		stockQuantity: 28,
-		category: 'Máy bàn', // Hoặc 'Máy tính' tùy phân loại
+		categoryId: 'may-tinh-de-ban', // Sử dụng slug
 		tags: ['mini pc', 'intel nuc', 'nhỏ gọn', 'htpc', 'văn phòng'],
-		images: [{
-			url: 'https://placehold.co/400x400/0068B5/FFFFFF?text=IntelNUC13',
-			altText: 'Mini PC Intel NUC 13 Pro',
-		}],
+		images: [{ url: 'https://placehold.co/400x400/0068B5/FFFFFF?text=IntelNUC13', altText: 'Mini PC Intel NUC 13 Pro' }],
 		isActive: true,
 	},
 	{
@@ -288,12 +253,9 @@ export const defaultProductsData: CreateProductDto[] = [
 		price: 13500000,
 		sku: 'MON-DELL-U2723QE',
 		stockQuantity: 33,
-		category: 'Linh kiện máy tính', // Hoặc 'Màn hình' nếu có danh mục riêng
+		categoryId: 'linh-kien-may-tinh', // Sử dụng slug
 		tags: ['màn hình', 'dell', 'ultrasharp', '4k', 'ips', '27 inch', 'đồ họa'],
-		images: [{
-			url: 'https://placehold.co/600x400/BFBFBF/000000?text=DellU2723QE',
-			altText: 'Màn Hình Dell U2723QE',
-		}],
+		images: [{ url: 'https://placehold.co/600x400/BFBFBF/000000?text=DellU2723QE', altText: 'Màn Hình Dell U2723QE' }],
 		isActive: true,
 	},
 	{
@@ -302,12 +264,9 @@ export const defaultProductsData: CreateProductDto[] = [
 		price: 3200000,
 		sku: 'KEYB-LOGI-GPROXTKL',
 		stockQuantity: 40,
-		category: 'Linh kiện máy tính', // Hoặc 'Phụ kiện Gaming'
+		categoryId: 'linh-kien-may-tinh', // Sử dụng slug
 		tags: ['bàn phím cơ', 'logitech', 'gaming', 'tkl', 'rgb'],
-		images: [{
-			url: 'https://placehold.co/500x300/00B1F0/000000?text=LogiGProX',
-			altText: 'Bàn Phím Logitech G Pro X TKL',
-		}],
+		images: [{ url: 'https://placehold.co/500x300/00B1F0/000000?text=LogiGProX', altText: 'Bàn Phím Logitech G Pro X TKL' }],
 		isActive: true,
 	},
 ];

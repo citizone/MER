@@ -32,6 +32,12 @@ export class ProductDto {
 	@ApiPropertyOptional()
 	weight?: number;
 
+	@ApiPropertyOptional({ description: 'ID của danh mục sản phẩm' })
+	categoryId?: string;
+
+	@ApiPropertyOptional({ description: 'Tên của danh mục sản phẩm' }) // <<< THÊM MỚI
+	categoryName?: string;                                         // <<< THÊM MỚI
+
 	@ApiPropertyOptional()
 	dimensions?: {
 		length?: number;

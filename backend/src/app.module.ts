@@ -30,8 +30,8 @@ import {
 	EcommerceProductionAttributeModule,
 } from '@ecommerce/ecommerce-production-attribute/ecommerce-production-attribute.module';
 import {
-	EcommerceProductionCategoryModule,
-} from '@ecommerce/ecommerce-production-category/ecommerce-production-category.module';
+	CategoriesModule,
+} from '@ecommerce-category/categories.module';
 import {
 	EcommerceProductionCollectionsModule,
 } from '@ecommerce/ecommerce-production-collections/ecommerce-production-collections.module';
@@ -104,7 +104,7 @@ import { JwtModule } from '@nestjs/jwt';
 		EcommerceOrdersModule,
 		ProductsModule,
 		EcommerceProductionAttributeModule,
-		EcommerceProductionCategoryModule,
+		CategoriesModule,
 		EcommerceProductionCollectionsModule,
 		EcommerceProductionInventoryModule,
 		EcommerceProductionLabelsModule,

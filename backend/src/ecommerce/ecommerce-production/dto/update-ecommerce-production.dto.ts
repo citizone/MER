@@ -9,10 +9,11 @@ import {
 	IsInt,
 	Length,
 	IsBoolean,
-	IsObject,
+	IsObject, IsUUID,
 } from 'class-validator';
 import { Type } from 'class-transformer';
 import { ProductImageDto } from '@ecommerce-production/dto/create-ecommerce-production.dto'; // Giả sử ProductImageDto được export từ create-product.dto.ts
+
 
 export class UpdateProductDto {
 	@ApiPropertyOptional({ example: 'Áo Thun Cotton Mới', description: 'Tên sản phẩm mới' })
@@ -32,22 +33,25 @@ export class UpdateProductDto {
 	@IsOptional()
 	price?: number;
 
-	@ApiPropertyOptional({ example: 'ATCC-001-BLU-L', description: 'Mã SKU mới (nếu cho phép cập nhật)' })
+	@ApiPropertyOptional({ example: 'ATCC-001-BLU-L', description: 'Mã SKU mới (cẩn thận khi cập nhật)' })
 	@IsString()
 	@IsOptional()
 	@Length(3, 50)
-	sku?: string; // SKU thường ít khi được cập nhật. Nếu không cho phép, hãy bỏ trường này.
+	sku?: string;
+
+	@ApiPropertyOptional({
+		example: 'e0b8e0a0-1b1e-4b1e-8b0a-0e1b1e0a0b1e',
+		description: 'ID danh mục mới (UUID). Gửi null để gỡ sản phẩm khỏi danh mục.',
+	})
+	@IsUUID('4', { message: 'categoryId phải là một UUID hợp lệ phiên bản 4.' })
+	@IsOptional()
+	categoryId?: string | null; // Cho phép null để gỡ sản phẩm khỏi category
 
 	@ApiPropertyOptional({ example: 120, description: 'Số lượng tồn kho mới' })
 	@IsInt()
 	@Min(0)
 	@IsOptional()
 	stockQuantity?: number;
-
-	@ApiPropertyOptional({ example: 'Thời trang cao cấp', description: 'Danh mục sản phẩm mới' })
-	@IsString()
-	@IsOptional()
-	category?: string;
 
 	@ApiPropertyOptional({
 		type: [String],
@@ -76,7 +80,7 @@ export class UpdateProductDto {
 		example: { length: 22, width: 17, height: 6 },
 		description: 'Kích thước mới của sản phẩm (cm)',
 	})
-	@IsObject() // Hoặc ValidateNested với DTO riêng nếu cần validation chi tiết hơn cho dimensions
+	@IsObject()
 	@IsOptional()
 	dimensions?: {
 		length?: number;
