@@ -1,34 +1,115 @@
-import { Controller, Get, Post, Body, Patch, Param, Delete } from '@nestjs/common';
-import { PostsService } from './posts.service';
-import { CreateBlogsPostDto } from './dto/create-blogs-post.dto';
-import { UpdateBlogsPostDto } from './dto/update-blogs-post.dto';
+import {
+	Controller, Get, Post, Body, Patch, Param, Delete, HttpCode,
+	HttpStatus, Query, DefaultValuePipe, ParseIntPipe, ParseUUIDPipe,
+} from '@nestjs/common';
+import { PostsService } from '@blogs-posts/posts.service';
+import { CreatePostDto, PostStatus } from '@blogs-posts/dto/create-post.dto';
+import { UpdatePostDto } from '@blogs-posts/dto/update-post.dto';
+import { PostDto } from '@blogs-posts/dto/post.dto';
+import { PaginatedPostResponseDto } from '@blogs-posts/dto/paginated-post-response.dto';
+import {
+	ApiTags,
+	ApiOperation,
+	ApiResponse,
+	ApiParam,
+	ApiBody,
+	ApiCreatedResponse,
+	ApiOkResponse,
+	ApiNoContentResponse,
+	ApiQuery,
+} from '@nestjs/swagger';
 
-@Controller('blogs-posts')
+@ApiTags('blogs/posts')
+@Controller('blogs/posts')
 export class PostsController {
-  constructor(private readonly blogsPostsService: PostsService) {}
+	constructor(private readonly postsService: PostsService) {
+	}
 
-  @Post()
-  create(@Body() createBlogsPostDto: CreateBlogsPostDto) {
-    return this.blogsPostsService.create(createBlogsPostDto);
-  }
+	@Post()
+	@ApiOperation({ summary: 'Tạo một bài viết blog mới' })
+	@ApiBody({ type: CreatePostDto })
+	@ApiCreatedResponse({ description: 'Bài viết đã được tạo.', type: PostDto })
+	@ApiResponse({ status: HttpStatus.CONFLICT, description: 'Slug bài viết đã tồn tại.' })
+	@ApiResponse({ status: HttpStatus.BAD_REQUEST, description: 'Dữ liệu không hợp lệ.' })
+	async create(@Body() createDto: CreatePostDto): Promise<PostDto> {
+		return this.postsService.create(createDto);
+	}
 
-  @Get()
-  findAll() {
-    return this.blogsPostsService.findAll();
-  }
+	@Get()
+	@ApiOperation({ summary: 'Lấy danh sách bài viết blog' })
+	@ApiQuery({ name: 'page', required: false, type: Number, example: 1 })
+	@ApiQuery({ name: 'limit', required: false, type: Number, example: 10 })
+	@ApiQuery({ name: 'search', required: false, type: String })
+	@ApiQuery({
+		name: 'categoryId',
+		required: false,
+		type: String,
+		format: 'uuid',
+		description: 'Lọc theo ID danh mục',
+	})
+	@ApiQuery({ name: 'tagId', required: false, type: String, format: 'uuid', description: 'Lọc theo ID thẻ' })
+	@ApiQuery({ name: 'authorId', required: false, type: String, format: 'uuid', description: 'Lọc theo ID tác giả' })
+	@ApiQuery({ name: 'status', required: false, enum: PostStatus, description: 'Lọc theo trạng thái bài viết' })
+	@ApiQuery({
+		name: 'sortBy',
+		required: false,
+		type: String,
+		example: 'createdAt',
+		description: 'Sắp xếp theo trường',
+	})
+	@ApiQuery({
+		name: 'sortOrder',
+		required: false,
+		enum: ['asc', 'desc'],
+		example: 'desc',
+		description: 'Thứ tự sắp xếp',
+	})
+	@ApiOkResponse({ type: PaginatedPostResponseDto })
+	async findAll(
+		@Query('page', new DefaultValuePipe(1), new ParseIntPipe({ optional: true })) page: number,
+		@Query('limit', new DefaultValuePipe(10), new ParseIntPipe({ optional: true })) limit: number,
+		@Query('search') search?: string,
+		@Query('categoryId') categoryId?: string,
+		@Query('tagId') tagId?: string,
+		@Query('authorId') authorId?: string,
+		@Query('status') status?: PostStatus,
+		@Query('sortBy', new DefaultValuePipe('createdAt')) sortBy?: string,
+		@Query('sortOrder', new DefaultValuePipe('desc')) sortOrder?: 'asc' | 'desc',
+	): Promise<PaginatedPostResponseDto> {
+		const safeLimit = Math.min(limit, 100);
+		return this.postsService.findAll(page, safeLimit, search, categoryId, tagId, authorId, status, sortBy, sortOrder);
+	}
 
-  @Get(':id')
-  findOne(@Param('id') id: string) {
-    return this.blogsPostsService.findOne(+id);
-  }
+	@Get(':idOrSlug')
+	@ApiOperation({ summary: 'Lấy một bài viết bằng ID hoặc Slug' })
+	@ApiParam({ name: 'idOrSlug', type: String })
+	@ApiOkResponse({ type: PostDto })
+	@ApiResponse({ status: HttpStatus.NOT_FOUND, description: 'Bài viết không tìm thấy.' })
+	async findOne(@Param('idOrSlug') idOrSlug: string): Promise<PostDto> {
+		return this.postsService.findOne(idOrSlug);
+	}
 
-  @Patch(':id')
-  update(@Param('id') id: string, @Body() updateBlogsPostDto: UpdateBlogsPostDto) {
-    return this.blogsPostsService.update(+id, updateBlogsPostDto);
-  }
+	@Patch(':id')
+	@ApiOperation({ summary: 'Cập nhật một bài viết' })
+	@ApiParam({ name: 'id', type: String, format: 'uuid' })
+	@ApiBody({ type: UpdatePostDto })
+	@ApiOkResponse({ type: PostDto })
+	@ApiResponse({ status: HttpStatus.NOT_FOUND, description: 'Bài viết không tìm thấy.' })
+	@ApiResponse({ status: HttpStatus.CONFLICT, description: 'Slug cập nhật đã tồn tại.' })
+	async update(
+		@Param('id', ParseUUIDPipe) id: string,
+		@Body() updateDto: UpdatePostDto,
+	): Promise<PostDto> {
+		return this.postsService.update(id, updateDto);
+	}
 
-  @Delete(':id')
-  remove(@Param('id') id: string) {
-    return this.blogsPostsService.remove(+id);
-  }
+	@Delete(':id')
+	@ApiOperation({ summary: 'Xóa một bài viết' })
+	@ApiParam({ name: 'id', type: String, format: 'uuid' })
+	@ApiNoContentResponse({ description: 'Bài viết đã được xóa.' })
+	@ApiResponse({ status: HttpStatus.NOT_FOUND, description: 'Bài viết không tìm thấy.' })
+	@HttpCode(HttpStatus.NO_CONTENT)
+	async remove(@Param('id', ParseUUIDPipe) id: string): Promise<void> {
+		return this.postsService.remove(id);
+	}
 }

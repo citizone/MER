@@ -1,4 +1,4 @@
-import { CreateBlogCategoryDto } from '@blogs-categories/dto/create-blog-category.dto';
+import { CreateBlogCategoryDto } from '../dto/create-blog-category.dto'; // Đảm bảo đường dẫn này đúng
 
 export const defaultBlogCategoriesData: CreateBlogCategoryDto[] = [
 	{
@@ -20,19 +20,32 @@ export const defaultBlogCategoriesData: CreateBlogCategoryDto[] = [
 		name: 'Tutorials',
 		slug: 'tutorials',
 		description: 'Các bài hướng dẫn thực hành từng bước.',
-		parentCategoryId: null, // Danh mục gốc
+		parentCategoryId: null,
 	},
 	{
 		name: 'NestJS Tutorials',
 		slug: 'nestjs-tutorials',
 		description: 'Hướng dẫn lập trình NestJS.',
-		// Sẽ cần logic trong seeder để gán parentId nếu muốn tạo cây danh mục
-		// Ví dụ: parentName: 'Tutorials' (logic seeder sẽ tìm ID của 'Tutorials' rồi gán)
-		// Hoặc là seed 2 lần: lần 1 seed các category gốc, lần 2 seed category con.
+		parentCategoryId: null,
 	},
 	{
 		name: 'Tin Tức IT',
 		slug: 'tin-tuc-it',
 		description: 'Thông tin cập nhật về thị trường và sự kiện IT.',
+	},
+	{
+		name: 'Linh Kiện Máy Tính', // << THÊM MỚI dựa trên defaultPostsData
+		slug: 'linh-kien-may-tinh',
+		description: 'Các bài viết, đánh giá về linh kiện máy tính như CPU, GPU, RAM, Mainboard, SSD, v.v.',
+	},
+	{
+		name: 'Phần Cứng Máy Tính', // << THÊM MỚI (ví dụ, có thể gộp với Linh Kiện)
+		slug: 'hardware', // Slug 'hardware' được dùng trong tagIds của posts
+		description: 'Thông tin chung về phần cứng máy tính.',
+	},
+	{
+		name: 'Đánh Giá Sản Phẩm', // << THÊM MỚI (ví dụ)
+		slug: 'reviews', // Slug 'reviews' được dùng trong tagIds của posts
+		description: 'Các bài đánh giá chi tiết về sản phẩm công nghệ.',
 	},
 ];

@@ -9,8 +9,8 @@ import { UsersModule } from '@users/users.module';
 import { SeedModule } from '@seeders/seed.module';
 import { RolesModule } from '@src/roles/roles.module';
 import { BlogCategoriesModule } from '@blogs-categories/categories.module';
-// import { BlogsPostsModule } from '@blogs-posts/blogs-posts.module';
-// import { BlogsTagsModule } from '@blogs-tags/blogs-tags.module';
+import { PostsModule } from '@blogs-posts/posts.module';
+import { BlogTagsModule } from '@blogs-tags/tags.module';
 import { ContactsModule } from '@src/contacts/contacts.module';
 import { FaqsCategoryModule } from '@faqs/faqs-category/faqs-category.module';
 import { FaqsFaqModule } from '@faqs/faqs-faq/faqs-faq.module';
@@ -88,8 +88,8 @@ import { MerLibraryModule } from '@mer-library/mer-library.module';
 		PassportModule,
 		RolesModule,
 		BlogCategoriesModule,
-		// BlogsPostsModule,
-		// BlogsTagsModule,
+		PostsModule,
+		BlogTagsModule,
 		ContactsModule,
 		FaqsCategoryModule,
 		FaqsFaqModule,
