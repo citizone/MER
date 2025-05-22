@@ -5,6 +5,7 @@ import { RolesSeederService } from '@roles/seeders/roles.seeder';
 import { ContactsSeederService } from '@contacts/seeders/contacts.seeder';
 import { SettingsSeederService } from '@settings/seeders/settings.seeder';
 import { ProductsSeederService } from '@ecommerce-production/seeders/products.seeder';
+import { BlogCategoriesSeederService } from '@blogs-categories/seeders/blog-categories.seeder';
 import * as process from 'node:process';
 import { CategoriesSeederService } from '@ecommerce-category/seeders/categories.seeder';
 import { AttributesSeederService } from '@ecommerce-attributes/seeders/attributes.seeder';
@@ -45,6 +46,12 @@ export async function runApplicationSeeders(app: INestApplication, logger: Logge
 			await rolesSeeder.clear();
 			await rolesSeeder.seed();
 			logger.log(SEEDER_MESSAGES.SEEDING_MODULE_SUCCESS('Roles'));
+
+			logger.log(SEEDER_MESSAGES.SEEDING_MODULE_START('Blogs Category'));
+			const BlogCategoriesSeeder = app.get(BlogCategoriesSeederService);
+			await BlogCategoriesSeeder.clear();
+			await BlogCategoriesSeeder.seed();
+			logger.log(SEEDER_MESSAGES.SEEDING_MODULE_SUCCESS('Blogs Category'));
 
 			logger.log(SEEDER_MESSAGES.SEEDING_MODULE_START('Contacts'));
 			const contactsSeeder = app.get(ContactsSeederService);

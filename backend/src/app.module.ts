@@ -8,9 +8,9 @@ import { MongooseModule } from '@nestjs/mongoose';
 import { UsersModule } from '@users/users.module';
 import { SeedModule } from '@seeders/seed.module';
 import { RolesModule } from '@src/roles/roles.module';
-import { BlogsCategoryModule } from '@blogs/blogs-category/blogs-category.module';
-import { BlogsPostsModule } from '@blogs/blogs-posts/blogs-posts.module';
-import { BlogsTagsModule } from '@blogs/blogs-tags/blogs-tags.module';
+import { BlogCategoriesModule } from '@blogs-categories/categories.module';
+// import { BlogsPostsModule } from '@blogs-posts/blogs-posts.module';
+// import { BlogsTagsModule } from '@blogs-tags/blogs-tags.module';
 import { ContactsModule } from '@src/contacts/contacts.module';
 import { FaqsCategoryModule } from '@faqs/faqs-category/faqs-category.module';
 import { FaqsFaqModule } from '@faqs/faqs-faq/faqs-faq.module';
@@ -55,6 +55,7 @@ import { AuthModule } from '@auth/auth.module';
 import { JwtStrategy } from '@auth//jwt.strategy';
 import { PassportModule } from '@nestjs/passport';
 import { JwtModule } from '@nestjs/jwt';
+import { MerLibraryModule } from '@mer-library/mer-library.module';
 
 @Module({
 	imports: [
@@ -80,14 +81,15 @@ import { JwtModule } from '@nestjs/jwt';
 			secret: 'secret-key', // hoặc dùng ConfigService
 			signOptions: { expiresIn: '1d' },
 		}),
+		MerLibraryModule,
 		SeedModule,
 		UsersModule,
 		AuthModule,
 		PassportModule,
 		RolesModule,
-		BlogsCategoryModule,
-		BlogsPostsModule,
-		BlogsTagsModule,
+		BlogCategoriesModule,
+		// BlogsPostsModule,
+		// BlogsTagsModule,
 		ContactsModule,
 		FaqsCategoryModule,
 		FaqsFaqModule,
