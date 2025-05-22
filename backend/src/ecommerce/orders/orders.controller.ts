@@ -1,6 +1,17 @@
 import {
-	Controller, Get, Post, Body, Patch, Param, Delete, HttpCode,
-	HttpStatus, Query, DefaultValuePipe, ParseIntPipe, ParseUUIDPipe,
+	Body,
+	Controller,
+	DefaultValuePipe,
+	Delete,
+	Get,
+	HttpCode,
+	HttpStatus,
+	Param,
+	ParseIntPipe,
+	ParseUUIDPipe,
+	Patch,
+	Post,
+	Query,
 } from '@nestjs/common';
 import { OrdersService } from '@ecommerce-orders/orders.service';
 import { CreateOrderDto } from '@ecommerce-orders/dto/create-order.dto';
@@ -8,15 +19,15 @@ import { UpdateOrderDto } from '@ecommerce-orders/dto/update-order.dto';
 import { OrderDto } from '@ecommerce-orders/dto/order.dto';
 import { PaginatedOrderResponseDto } from '@ecommerce-orders/dto/paginated-order-response.dto';
 import {
-	ApiTags,
-	ApiOperation,
-	ApiResponse,
-	ApiParam,
 	ApiBody,
 	ApiCreatedResponse,
-	ApiOkResponse,
 	ApiNoContentResponse,
+	ApiOkResponse,
+	ApiOperation,
+	ApiParam,
 	ApiQuery,
+	ApiResponse,
+	ApiTags,
 } from '@nestjs/swagger';
 
 @ApiTags('ecommerce/orders')
