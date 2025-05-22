@@ -13,7 +13,7 @@ import { PostsModule } from '@blogs-posts/posts.module';
 import { BlogTagsModule } from '@blogs-tags/tags.module';
 import { ContactsModule } from '@src/contacts/contacts.module';
 import { FaqCategoriesModule } from '@faqs-categories/categories.module';
-// import { FaqsFaqModule } from '@faqs/faqs-faq/faqs-faq.module';
+import { FaqItemsModule } from '@faqs-items/items.module';
 import { PaymentLogsModule } from '@payments/payment-logs/payment-logs.module';
 import { PaymentMethodsModule } from '@payments/payment-methods/payment-methods.module';
 import { PaymentTransactionsModule } from '@payments/payment-transactions/payment-transactions.module';
@@ -90,7 +90,7 @@ import { JwtModule } from '@nestjs/jwt';
 		BlogTagsModule,
 		ContactsModule,
 		FaqCategoriesModule,
-		// FaqsFaqModule,
+		FaqItemsModule,
 		PaymentLogsModule,
 		PaymentMethodsModule,
 		PaymentTransactionsModule,

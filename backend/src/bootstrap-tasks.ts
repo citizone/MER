@@ -13,7 +13,8 @@ import { CategoriesSeederService } from '@ecommerce-category/seeders/categories.
 import { AttributesSeederService } from '@ecommerce-attributes/seeders/attributes.seeder';
 import { ProductOptionsSeederService } from '@ecommerce/product-options/seeders/product-options.seeder';
 import { SEEDER_MESSAGES } from '@common/constants/seeder-messages';
-import { FaqCategoriesSeederService } from '@faqs-categories/seeders/faq-categories.seeder'; // Import constants
+import { FaqCategoriesSeederService } from '@faqs-categories/seeders/faq-categories.seeder';
+import { FaqItemsSeederService } from '@faqs/items/seeders/faq-items.seeder'; // Import constants
 
 /**
  * Kiểm tra kết nối MongoDB.
@@ -67,6 +68,12 @@ export async function runApplicationSeeders(app: INestApplication, logger: Logge
 			await FaqCategoriesSeeder.clear();
 			await FaqCategoriesSeeder.seed();
 			logger.log(SEEDER_MESSAGES.SEEDING_MODULE_START('FAQ-Category'));
+
+			logger.log(SEEDER_MESSAGES.SEEDING_MODULE_START('FAQ-Items'));
+			const FaqItemsSeeder = app.get(FaqItemsSeederService);
+			await FaqItemsSeeder.clear();
+			await FaqItemsSeeder.seed();
+			logger.log(SEEDER_MESSAGES.SEEDING_MODULE_START('FAQ-Items'));
 
 			logger.log(SEEDER_MESSAGES.FAQ_SEEDING_SUCCESS);
 			// FAQ
