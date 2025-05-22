@@ -14,7 +14,10 @@ import { AttributesSeederService } from '@ecommerce-attributes/seeders/attribute
 import { ProductOptionsSeederService } from '@ecommerce/product-options/seeders/product-options.seeder';
 import { SEEDER_MESSAGES } from '@common/constants/seeder-messages';
 import { FaqCategoriesSeederService } from '@faqs-categories/seeders/faq-categories.seeder';
-import { FaqItemsSeederService } from '@faqs/items/seeders/faq-items.seeder'; // Import constants
+import { FaqItemsSeederService } from '@faqs-items/seeders/faq-items.seeder';
+import { CustomersSeederService } from '@ecommerce-customer/seeders/customers.seeder';
+import { OrdersSeederService } from '@ecommerce-orders/seeders/orders.seeder';
+import { InvoicesSeederService } from '@ecommerce-invoices/seeders/invoices.seeder';
 
 /**
  * Kiểm tra kết nối MongoDB.
@@ -114,10 +117,15 @@ export async function runApplicationSeeders(app: INestApplication, logger: Logge
 			await settingsSeeder.clear();
 			await settingsSeeder.seed();
 			logger.log(SEEDER_MESSAGES.SEEDING_MODULE_SUCCESS('Settings'));
-
 			// Orther
 
 			logger.log(SEEDER_MESSAGES.ECOMMERCE_SEEDING_START);
+
+			logger.log(SEEDER_MESSAGES.SEEDING_MODULE_START('Customers'));
+			const CustomersSeeder = app.get(CustomersSeederService);
+			await CustomersSeeder.clear();
+			await CustomersSeeder.seed();
+			logger.log(SEEDER_MESSAGES.SEEDING_MODULE_SUCCESS('Customers'));
 
 			logger.log(SEEDER_MESSAGES.SEEDING_MODULE_START('Categories'));
 			const categoriesSeeder = app.get(CategoriesSeederService);
@@ -143,6 +151,17 @@ export async function runApplicationSeeders(app: INestApplication, logger: Logge
 			await productsSeeder.seed();
 			logger.log(SEEDER_MESSAGES.SEEDING_MODULE_SUCCESS('Products'));
 
+			logger.log(SEEDER_MESSAGES.SEEDING_MODULE_START('Orders'));
+			const OrdersSeeder = app.get(OrdersSeederService);
+			await OrdersSeeder.clear();
+			await OrdersSeeder.seed();
+			logger.log(SEEDER_MESSAGES.SEEDING_MODULE_SUCCESS('Orders'));
+
+			logger.log(SEEDER_MESSAGES.SEEDING_MODULE_START('Invoices'));
+			const InvoicesSeeder = app.get(InvoicesSeederService);
+			await InvoicesSeeder.clear();
+			await InvoicesSeeder.seed();
+			logger.log(SEEDER_MESSAGES.SEEDING_MODULE_SUCCESS('Invoices'));
 
 			logger.log(SEEDER_MESSAGES.ECOMMERCE_SEEDING_SUCCESS);
 

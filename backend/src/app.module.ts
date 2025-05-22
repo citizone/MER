@@ -20,11 +20,11 @@ import { PaymentTransactionsModule } from '@payments/payment-transactions/paymen
 import { SettingsModule } from '@settings/settings.module';
 import { PermissionModule } from '@permission/permission.module';
 import { EcommerceBrandsModule } from '@ecommerce/ecommerce-brands/ecommerce-brands.module';
-import { EcommerceCustomersModule } from '@ecommerce/ecommerce-customers/ecommerce-customers.module';
+import { CustomerModule } from '@ecommerce-customer/customer.module';
 import { EcommerceDiscountsModule } from '@ecommerce/ecommerce-discounts/ecommerce-discounts.module';
 import { EcommerceFlashSalesModule } from '@ecommerce/ecommerce-flash-sales/ecommerce-flash-sales.module';
-import { EcommerceInvoicesModule } from '@ecommerce/ecommerce-invoices/ecommerce-invoices.module';
-import { EcommerceOrdersModule } from '@ecommerce/ecommerce-orders/ecommerce-orders.module';
+import { InvoiceModule } from '@ecommerce-invoices/invoice.module';
+import { OrdersModule } from '@ecommerce-orders/orders.module';
 import { ProductsModule } from '@ecommerce-production/production.module';
 import {
 	AttributesModule,
@@ -97,11 +97,11 @@ import { JwtModule } from '@nestjs/jwt';
 		SettingsModule,
 		PermissionModule,
 		EcommerceBrandsModule,
-		EcommerceCustomersModule,
+		CustomerModule,
 		EcommerceDiscountsModule,
 		EcommerceFlashSalesModule,
-		EcommerceInvoicesModule,
-		EcommerceOrdersModule,
+		OrdersModule,
+		InvoiceModule,
 		ProductsModule,
 		AttributesModule,
 		CategoriesModule,
