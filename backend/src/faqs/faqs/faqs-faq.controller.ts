@@ -1,6 +1,6 @@
 import { Controller, Get, Post, Body, Patch, Param, Delete } from '@nestjs/common';
 import { FaqsFaqService } from './faqs-faq.service';
-import { CreateFaqsFaqDto } from './dto/create-faqs-faq.dto';
+import { CreateFaqCategoryDto } from './dto/create-faq-category.dto';
 import { UpdateFaqsFaqDto } from './dto/update-faqs-faq.dto';
 
 @Controller('faqs-faq')
@@ -8,7 +8,7 @@ export class FaqsFaqController {
   constructor(private readonly faqsFaqService: FaqsFaqService) {}
 
   @Post()
-  create(@Body() createFaqsFaqDto: CreateFaqsFaqDto) {
+  create(@Body() createFaqsFaqDto: CreateFaqCategoryDto) {
     return this.faqsFaqService.create(createFaqsFaqDto);
   }
 

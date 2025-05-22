@@ -30,4 +30,8 @@ export const SEEDER_MESSAGES = {
 	// Users Specific
 	USER_SEEDING_START: '✅ start seeded (Users).',
 	USER_SEEDING_SUCCESS: '✅ Successfully (Users).',
+
+	// FAQ Specific
+	FAQ_SEEDING_START: '✅ start seeded (Users).',
+	FAQ_SEEDING_SUCCESS: '✅ Successfully (Users).',
 };

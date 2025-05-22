@@ -1,10 +1,10 @@
 import { Injectable } from '@nestjs/common';
-import { CreateFaqsFaqDto } from './dto/create-faqs-faq.dto';
+import { CreateFaqCategoryDto } from './dto/create-faq-category.dto';
 import { UpdateFaqsFaqDto } from './dto/update-faqs-faq.dto';
 
 @Injectable()
 export class FaqsFaqService {
-  create(createFaqsFaqDto: CreateFaqsFaqDto) {
+  create(createFaqsFaqDto: CreateFaqCategoryDto) {
     return 'This action adds a new faqsFaq';
   }
 
