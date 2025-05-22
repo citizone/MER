@@ -11,14 +11,14 @@ export const defaultFaqItemsData: CreateFaqItemDto[] = [
 		answer: '<p>Để tạo tài khoản mới, vui lòng nhấp vào nút "Đăng Ký" ở góc trên bên phải màn hình và điền đầy đủ thông tin theo yêu cầu.</p>',
 		faqCategoryId: 'tai-khoan-dang-nhap', // Slug của FaqCategory
 		isActive: true,
-		sortOrder: 1
+		sortOrder: 1,
 	},
 	{
 		question: 'Tôi quên mật khẩu, làm sao để lấy lại?',
 		answer: '<p>Nếu bạn quên mật khẩu, hãy nhấp vào liên kết "Quên mật khẩu?" trên trang đăng nhập. Chúng tôi sẽ gửi hướng dẫn đặt lại mật khẩu qua email của bạn.</p>',
 		faqCategoryId: 'tai-khoan-dang-nhap',
 		isActive: true,
-		sortOrder: 2
+		sortOrder: 2,
 	},
 	{
 		question: 'Các phương thức thanh toán nào được chấp nhận?',
