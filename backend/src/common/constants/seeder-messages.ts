@@ -11,7 +11,7 @@ export const SEEDER_MESSAGES = {
 	DB_CONNECTION_SUCCESS: '✅ MongoDB connection established successfully',
 
 	// Individual Seeders - Generic Structure
-	SEEDING_MODULE_START: (moduleName: string) => `Seeding ${moduleName}`, // Sử dụng hàm để linh hoạt
+	SEEDING_MODULE_START: (moduleName: string) => `🚀 Seeding ${moduleName}`,
 	SEEDING_MODULE_SUCCESS: (moduleName: string) => `✅ Successfully ${moduleName}.`,
 
 	// Specific for UserSeeder (as it has clear() and seed(count))

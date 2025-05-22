@@ -97,6 +97,9 @@
 	  "@blogs-categories/*": [
 		"src/blogs/category/*"
 	  ],
+	  "@blogs-tags/*": [
+		"src/blogs/tags/*"
+	  ],
 	  "@contacts/*": [
 		"src/contacts/*"
 	  ],
