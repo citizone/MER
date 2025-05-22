@@ -7,6 +7,7 @@ import { SettingsSeederService } from '@settings/seeders/settings.seeder';
 import { ProductsSeederService } from '@ecommerce-production/seeders/products.seeder';
 import { BlogCategoriesSeederService } from '@blogs-categories/seeders/blog-categories.seeder';
 import { BlogTagsSeederService } from '@blogs-tags/seeders/blog-tags.seeder';
+import { PostsSeederService } from '@blogs-posts/seeders/posts.seeder';
 import * as process from 'node:process';
 import { CategoriesSeederService } from '@ecommerce-category/seeders/categories.seeder';
 import { AttributesSeederService } from '@ecommerce-attributes/seeders/attributes.seeder';
@@ -36,6 +37,10 @@ export async function runApplicationSeeders(app: INestApplication, logger: Logge
 		const seedCount = process.env.SEED_COUNT ? parseInt(process.env.SEED_COUNT, 10) : 10;
 
 		try {
+
+			// Users
+			logger.log(SEEDER_MESSAGES.USER_SEEDING_START);
+
 			logger.log(SEEDER_MESSAGES.SEEDING_MODULE_START('Users'));
 			const usersSeeder = app.get(UserSeeder);
 			await usersSeeder.clear();
@@ -48,18 +53,34 @@ export async function runApplicationSeeders(app: INestApplication, logger: Logge
 			await rolesSeeder.seed();
 			logger.log(SEEDER_MESSAGES.SEEDING_MODULE_SUCCESS('Roles'));
 
+			logger.log(SEEDER_MESSAGES.USER_SEEDING_SUCCESS);
+			// Users
+
+			// Blogs
+			logger.log(SEEDER_MESSAGES.BLOGS_SEEDING_START);
+
 			logger.log(SEEDER_MESSAGES.SEEDING_MODULE_START('Blogs-Category'));
 			const BlogCategoriesSeeder = app.get(BlogCategoriesSeederService);
 			await BlogCategoriesSeeder.clear();
 			await BlogCategoriesSeeder.seed();
 			logger.log(SEEDER_MESSAGES.SEEDING_MODULE_SUCCESS('Blogs-Category'));
 
-			logger.log(SEEDER_MESSAGES.SEEDING_MODULE_START('Blog Tags'));
+			logger.log(SEEDER_MESSAGES.SEEDING_MODULE_START('Blog-Tags'));
 			const blogTagsSeeder = app.get(BlogTagsSeederService);
 			await blogTagsSeeder.clear();
 			await blogTagsSeeder.seed();
-			logger.log(SEEDER_MESSAGES.SEEDING_MODULE_SUCCESS('Blog Tags'));
+			logger.log(SEEDER_MESSAGES.SEEDING_MODULE_SUCCESS('Blog-Tags'));
 
+			logger.log(SEEDER_MESSAGES.SEEDING_MODULE_START('Blog-Posts'));
+			const PostsSeeder = app.get(PostsSeederService);
+			await PostsSeeder.clear();
+			await PostsSeeder.seed();
+			logger.log(SEEDER_MESSAGES.SEEDING_MODULE_SUCCESS('Blog-Posts'));
+
+			logger.log(SEEDER_MESSAGES.BLOGS_SEEDING_SUCCESS);
+			// Blogs
+
+			// Orther
 			logger.log(SEEDER_MESSAGES.SEEDING_MODULE_START('Contacts'));
 			const contactsSeeder = app.get(ContactsSeederService);
 			await contactsSeeder.clear();
@@ -71,6 +92,8 @@ export async function runApplicationSeeders(app: INestApplication, logger: Logge
 			await settingsSeeder.clear();
 			await settingsSeeder.seed();
 			logger.log(SEEDER_MESSAGES.SEEDING_MODULE_SUCCESS('Settings'));
+
+			// Orther
 
 			logger.log(SEEDER_MESSAGES.ECOMMERCE_SEEDING_START);
 
@@ -100,6 +123,7 @@ export async function runApplicationSeeders(app: INestApplication, logger: Logge
 
 
 			logger.log(SEEDER_MESSAGES.ECOMMERCE_SEEDING_SUCCESS);
+
 			logger.log(SEEDER_MESSAGES.ALL_SEEDERS_COMPLETE);
 
 		} catch (error) {

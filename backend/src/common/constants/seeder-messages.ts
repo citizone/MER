@@ -22,4 +22,12 @@ export const SEEDER_MESSAGES = {
 	// Ecommerce Specific
 	ECOMMERCE_SEEDING_START: '✅ start seeded (Ecommerce).',
 	ECOMMERCE_SEEDING_SUCCESS: '✅ Successfully (Ecommerce).',
+
+	// Blogs Specific
+	BLOGS_SEEDING_START: '✅ start seeded (Blogs).',
+	BLOGS_SEEDING_SUCCESS: '✅ Successfully (Blogs).',
+
+	// Users Specific
+	USER_SEEDING_START: '✅ start seeded (Users).',
+	USER_SEEDING_SUCCESS: '✅ Successfully (Users).',
 };
