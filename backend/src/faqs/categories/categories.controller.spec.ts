@@ -33,7 +33,7 @@ describe('FaqsCategoryController', () => {
 			const dto: CreateFaqCategoryDto = {
 				name: 'New FAQ Category',
 				createdAt: new Date(),
-				updatedAt: new Date()
+				updatedAt: new Date(),
 			};
 			const mockResult = {
 				id: '1',

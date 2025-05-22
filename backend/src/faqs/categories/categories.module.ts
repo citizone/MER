@@ -4,14 +4,15 @@ import { FaqCategoriesController } from '@faqs-categories/categories.controller'
 import { FaqCategoriesSeederService } from '@faqs-categories/seeders/faq-categories.seeder'; // Thêm import
 
 @Module({
-  controllers: [FaqCategoriesController],
-  providers: [
-    FaqCategoriesService,
-    FaqCategoriesSeederService, // Thêm vào providers
-  ],
-  exports: [
-    FaqCategoriesService,
-    FaqCategoriesSeederService, // Thêm vào exports
-  ],
+	controllers: [FaqCategoriesController],
+	providers: [
+		FaqCategoriesService,
+		FaqCategoriesSeederService, // Thêm vào providers
+	],
+	exports: [
+		FaqCategoriesService,
+		FaqCategoriesSeederService, // Thêm vào exports
+	],
 })
-export class FaqCategoriesModule {}
+export class FaqCategoriesModule {
+}
