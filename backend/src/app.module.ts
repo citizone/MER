@@ -55,7 +55,6 @@ import { AuthModule } from '@auth/auth.module';
 import { JwtStrategy } from '@auth//jwt.strategy';
 import { PassportModule } from '@nestjs/passport';
 import { JwtModule } from '@nestjs/jwt';
-import { MerLibraryModule } from '@mer-library/mer-library.module';
 
 @Module({
 	imports: [
@@ -81,7 +80,6 @@ import { MerLibraryModule } from '@mer-library/mer-library.module';
 			secret: 'secret-key', // hoặc dùng ConfigService
 			signOptions: { expiresIn: '1d' },
 		}),
-		MerLibraryModule,
 		SeedModule,
 		UsersModule,
 		AuthModule,
