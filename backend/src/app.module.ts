@@ -12,8 +12,8 @@ import { BlogCategoriesModule } from '@blogs-categories/categories.module';
 import { PostsModule } from '@blogs-posts/posts.module';
 import { BlogTagsModule } from '@blogs-tags/tags.module';
 import { ContactsModule } from '@src/contacts/contacts.module';
-import { FaqsCategoryModule } from '@faqs/faqs-category/faqs-category.module';
-import { FaqsFaqModule } from '@faqs/faqs-faq/faqs-faq.module';
+import { FaqCategoriesModule } from '@faqs-categories/categories.module';
+import { FaqItemsModule } from '@faqs-items/items.module';
 import { PaymentLogsModule } from '@payments/payment-logs/payment-logs.module';
 import { PaymentMethodsModule } from '@payments/payment-methods/payment-methods.module';
 import { PaymentTransactionsModule } from '@payments/payment-transactions/payment-transactions.module';
@@ -55,7 +55,6 @@ import { AuthModule } from '@auth/auth.module';
 import { JwtStrategy } from '@auth//jwt.strategy';
 import { PassportModule } from '@nestjs/passport';
 import { JwtModule } from '@nestjs/jwt';
-import { MerLibraryModule } from '@mer-library/mer-library.module';
 
 @Module({
 	imports: [
@@ -81,7 +80,6 @@ import { MerLibraryModule } from '@mer-library/mer-library.module';
 			secret: 'secret-key', // hoặc dùng ConfigService
 			signOptions: { expiresIn: '1d' },
 		}),
-		MerLibraryModule,
 		SeedModule,
 		UsersModule,
 		AuthModule,
@@ -91,8 +89,8 @@ import { MerLibraryModule } from '@mer-library/mer-library.module';
 		PostsModule,
 		BlogTagsModule,
 		ContactsModule,
-		FaqsCategoryModule,
-		FaqsFaqModule,
+		FaqCategoriesModule,
+		FaqItemsModule,
 		PaymentLogsModule,
 		PaymentMethodsModule,
 		PaymentTransactionsModule,

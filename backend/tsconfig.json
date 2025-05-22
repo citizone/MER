@@ -97,6 +97,12 @@
 	  "@blogs-categories/*": [
 		"src/blogs/category/*"
 	  ],
+	  "@faqs-categories/*": [
+		"src/faqs/categories/*"
+	  ],
+	  "@faqs-items/*": [
+		"src/faqs/items/*"
+	  ],
 	  "@blogs-tags/*": [
 		"src/blogs/tags/*"
 	  ],
