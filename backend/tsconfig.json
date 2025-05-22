@@ -94,11 +94,17 @@
 	  "@seeders/*": [
 		"src/seeders/*"
 	  ],
+	  "@blogs-categories/*": [
+		"src/blogs/category/*"
+	  ],
 	  "@contacts/*": [
 		"src/contacts/*"
 	  ],
 	  "@interfaces/*": [
 		"src/interfaces/*"
+	  ],
+	  "@mer-library/*": [
+		"src/libs/mer-library/src/*"
 	  ],
 	  "@ecommerce-production/*": [
 		"src/ecommerce/production/*"
