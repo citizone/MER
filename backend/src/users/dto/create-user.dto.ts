@@ -1,5 +1,5 @@
-import { IsString, IsEmail, IsNotEmpty, IsEnum, IsOptional, IsUUID, IsBoolean, IsArray } from 'class-validator';
-import { Gender, UserStatus, UserRole } from '@common/constants/user';
+import { IsArray, IsBoolean, IsEmail, IsEnum, IsNotEmpty, IsOptional, IsString } from 'class-validator';
+import { Gender, UserStatus } from '@common/constants/user';
 
 export class CreateUserDto {
 	@IsString()

@@ -1,6 +1,17 @@
 import {
-	Controller, Get, Post, Body, Patch, Param, Delete, HttpCode,
-	HttpStatus, Query, DefaultValuePipe, ParseIntPipe, ParseUUIDPipe,
+	Body,
+	Controller,
+	DefaultValuePipe,
+	Delete,
+	Get,
+	HttpCode,
+	HttpStatus,
+	Param,
+	ParseIntPipe,
+	ParseUUIDPipe,
+	Patch,
+	Post,
+	Query,
 } from '@nestjs/common';
 import { PostsService } from '@blogs-posts/posts.service';
 import { CreatePostDto, PostStatus } from '@blogs-posts/dto/create-post.dto';
@@ -8,15 +19,15 @@ import { UpdatePostDto } from '@blogs-posts/dto/update-post.dto';
 import { PostDto } from '@blogs-posts/dto/post.dto';
 import { PaginatedPostResponseDto } from '@blogs-posts/dto/paginated-post-response.dto';
 import {
-	ApiTags,
-	ApiOperation,
-	ApiResponse,
-	ApiParam,
 	ApiBody,
 	ApiCreatedResponse,
-	ApiOkResponse,
 	ApiNoContentResponse,
+	ApiOkResponse,
+	ApiOperation,
+	ApiParam,
 	ApiQuery,
+	ApiResponse,
+	ApiTags,
 } from '@nestjs/swagger';
 
 @ApiTags('blogs/posts')

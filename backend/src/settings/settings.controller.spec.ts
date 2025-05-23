@@ -4,7 +4,7 @@ import { SettingsService } from '@settings/settings.service';
 import { CreateSettingDto } from '@settings/dto/create-setting.dto';
 import { UpdateSettingDto } from '@settings/dto/update-setting.dto';
 import { SettingDto } from '@settings/dto/setting.dto';
-import { ConflictException, NotFoundException, HttpStatus } from '@nestjs/common';
+import { ConflictException, NotFoundException } from '@nestjs/common';
 
 // Mock SettingsService
 const mockSettingsService = {

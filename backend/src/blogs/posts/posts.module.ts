@@ -1,4 +1,4 @@
-import { Module, forwardRef } from '@nestjs/common';
+import { forwardRef, Module } from '@nestjs/common';
 import { PostsService } from '@blogs-posts/posts.service';
 import { PostsController } from '@blogs-posts/posts.controller';
 import { BlogCategoriesModule } from '@blogs-categories/categories.module';

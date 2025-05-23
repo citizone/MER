@@ -4,7 +4,7 @@ import { RolesService } from './roles.service';
 import { CreateRoleDto } from './dto/create-role.dto';
 import { UpdateRoleDto } from './dto/update-role.dto';
 import { RoleDto } from './dto/role.dto';
-import { ConflictException, NotFoundException, HttpStatus } from '@nestjs/common';
+import { ConflictException, NotFoundException } from '@nestjs/common';
 
 // Mock RolesService
 const mockRolesService = {

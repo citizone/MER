@@ -3,8 +3,8 @@ import { PostsService } from '@blogs-posts/posts.service';
 import { BlogCategoriesService } from '@blogs-categories/categories.service';
 import { BlogTagsService } from '@blogs-tags/tags.service';
 // import { UsersService } from '../../users/users.service';
-import { CreatePostDto, PostStatus } from './dto/create-post.dto';
-import { ConflictException, NotFoundException, BadRequestException } from '@nestjs/common';
+import { CreatePostDto } from './dto/create-post.dto';
+import { BadRequestException } from '@nestjs/common';
 import { v4 as uuidv4 } from 'uuid';
 import slugify from 'slugify';
 

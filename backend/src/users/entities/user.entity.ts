@@ -1,6 +1,6 @@
 import { Prop, Schema, SchemaFactory } from '@nestjs/mongoose';
 import { Document } from 'mongoose';
-import { Gender, UserStatus, UserRole } from '@common/constants/user';
+import { Gender, UserRole, UserStatus } from '@common/constants/user';
 
 export type UserDocument = User & Document;
 

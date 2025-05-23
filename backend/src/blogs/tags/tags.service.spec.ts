@@ -1,7 +1,7 @@
 import { Test, TestingModule } from '@nestjs/testing';
 import { BlogTagsService } from '@blogs-tags/tags.service';
 import { CreateBlogTagDto } from '@blogs-tags/dto/create-blog-tag.dto';
-import { ConflictException, NotFoundException } from '@nestjs/common';
+import { ConflictException } from '@nestjs/common';
 import { v4 as uuidv4 } from 'uuid';
 import slugify from 'slugify';
 

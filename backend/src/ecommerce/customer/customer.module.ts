@@ -1,4 +1,4 @@
-import { Module, forwardRef } from '@nestjs/common';
+import { forwardRef, Module } from '@nestjs/common';
 import { CustomerController } from '@ecommerce-customer/customer.controller';
 import { CustomerService } from '@ecommerce-customer/customer.service';
 import { CustomersSeederService } from '@ecommerce-customer/seeders/customers.seeder';

@@ -1,18 +1,18 @@
 import {
-	Controller,
-	Get,
-	Post,
-	Patch,
-	Delete,
-	Param,
 	Body,
+	Controller,
+	Delete,
+	Get,
 	HttpStatus,
+	Param,
+	ParseUUIDPipe,
+	Patch,
+	Post,
+	SetMetadata,
 	UsePipes,
 	ValidationPipe,
-	ParseUUIDPipe,
 } from '@nestjs/common';
-import { SetMetadata } from '@nestjs/common';
-import { ApiTags, ApiOperation, ApiResponse, ApiBody } from '@nestjs/swagger';
+import { ApiBody, ApiOperation, ApiResponse, ApiTags } from '@nestjs/swagger';
 import { UsersService } from '@users/users.service';
 import { CreateUserDto } from '@users/dto/create-user.dto';
 import { UpdateUserDto } from '@users/dto/update-user.dto';

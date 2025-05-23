@@ -37,8 +37,6 @@ describe('FaqCategoriesService', () => {
 				name: 'Test FAQ Category',
 				description: 'A test description',
 				sortOrder: 1,
-				createdAt: new Date(),
-				updatedAt: new Date(),
 			};
 			const result = await service.create(dto);
 
@@ -71,8 +69,6 @@ describe('FaqCategoriesService', () => {
 			const dto: CreateFaqCategoryDto = {
 				name: 'Another Category',
 				slug: 'Custom Slug For Test',
-				createdAt: new Date(),
-				updatedAt: new Date(),
 			};
 			(slugify as unknown as jest.Mock).mockReturnValueOnce('custom-slug-for-test'); // Specific mock for this call
 			const result = await service.create(dto);
@@ -82,16 +78,12 @@ describe('FaqCategoriesService', () => {
 		it('should handle slug conflict by appending a random string', async () => {
 			const dto1: CreateFaqCategoryDto = {
 				name: 'Unique Name 1',
-				createdAt: new Date(),
-				updatedAt: new Date(),
 			};
 			jest.mocked(slugify).mockReturnValueOnce('unique-name-1'); // Mock for first call
 			await service.create(dto1);
 
 			const dto2: CreateFaqCategoryDto = {
 				name: 'Unique Name 2',
-				createdAt: new Date(),
-				updatedAt: new Date(),
 			}; // Different name, but we'll force same slug
 			jest.mocked(slugify).mockReturnValueOnce('unique-name-1'); // Force same slug for second call
 			const result2 = await service.create(dto2);
@@ -104,16 +96,12 @@ describe('FaqCategoriesService', () => {
 		it('should throw ConflictException if name already exists', async () => {
 			const dto: CreateFaqCategoryDto = {
 				name: 'Test FAQ Category',
-				createdAt: new Date(),
-				updatedAt: new Date(),
 			};
 			await service.create(dto); // Create it once
 			// Try to create again with the same name
 			await expect(service.create({
 				name: 'Test FAQ Category',
 				slug: 'different-slug',
-				createdAt: new Date(),
-				updatedAt: new Date(),
 			})).rejects.toThrow(ConflictException);
 		});
 

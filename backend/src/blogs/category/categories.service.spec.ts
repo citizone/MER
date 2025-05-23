@@ -1,7 +1,7 @@
 import { Test, TestingModule } from '@nestjs/testing';
 import { BlogCategoriesService } from '@blogs-categories/categories.service';
 import { CreateBlogCategoryDto } from '@blogs-categories/dto/create-blog-category.dto';
-import { ConflictException, NotFoundException, BadRequestException } from '@nestjs/common';
+import { BadRequestException, ConflictException } from '@nestjs/common';
 import { v4 as uuidv4 } from 'uuid';
 import slugify from 'slugify';
 
