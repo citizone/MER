@@ -18,6 +18,8 @@ import { FaqItemsSeederService } from '@faqs-items/seeders/faq-items.seeder';
 import { CustomersSeederService } from '@ecommerce-customer/seeders/customers.seeder';
 import { OrdersSeederService } from '@ecommerce-orders/seeders/orders.seeder';
 import { InvoicesSeederService } from '@ecommerce-invoices/seeders/invoices.seeder';
+import { ReviewsSeederService } from '@ecommerce/reviews/seeders/reviews.seeder';
+import { TagsSeederService } from '@ecommerce/tags/seeders/tags.seeder';
 
 /**
  * Kiểm tra kết nối MongoDB.
@@ -61,11 +63,8 @@ export async function runApplicationSeeders(app: INestApplication, logger: Logge
 			logger.log(SEEDER_MESSAGES.USER_SEEDING_SUCCESS);
 			// Users
 
-			// Blogs
-
 			// FAQ
 			logger.log(SEEDER_MESSAGES.FAQ_SEEDING_START);
-
 			logger.log(SEEDER_MESSAGES.SEEDING_MODULE_START('FAQ-Category'));
 			const FaqCategoriesSeeder = app.get(FaqCategoriesSeederService);
 			await FaqCategoriesSeeder.clear();
@@ -77,13 +76,11 @@ export async function runApplicationSeeders(app: INestApplication, logger: Logge
 			await FaqItemsSeeder.clear();
 			await FaqItemsSeeder.seed();
 			logger.log(SEEDER_MESSAGES.SEEDING_MODULE_START('FAQ-Items'));
-
 			logger.log(SEEDER_MESSAGES.FAQ_SEEDING_SUCCESS);
 			// FAQ
 
 			// Blogs
 			logger.log(SEEDER_MESSAGES.BLOGS_SEEDING_START);
-
 			logger.log(SEEDER_MESSAGES.SEEDING_MODULE_START('Blogs-Category'));
 			const BlogCategoriesSeeder = app.get(BlogCategoriesSeederService);
 			await BlogCategoriesSeeder.clear();
@@ -101,7 +98,6 @@ export async function runApplicationSeeders(app: INestApplication, logger: Logge
 			await PostsSeeder.clear();
 			await PostsSeeder.seed();
 			logger.log(SEEDER_MESSAGES.SEEDING_MODULE_SUCCESS('Blog-Posts'));
-
 			logger.log(SEEDER_MESSAGES.BLOGS_SEEDING_SUCCESS);
 			// Blogs
 
@@ -120,7 +116,6 @@ export async function runApplicationSeeders(app: INestApplication, logger: Logge
 			// Orther
 
 			logger.log(SEEDER_MESSAGES.ECOMMERCE_SEEDING_START);
-
 			logger.log(SEEDER_MESSAGES.SEEDING_MODULE_START('Customers'));
 			const CustomersSeeder = app.get(CustomersSeederService);
 			await CustomersSeeder.clear();
@@ -134,18 +129,24 @@ export async function runApplicationSeeders(app: INestApplication, logger: Logge
 			logger.log(SEEDER_MESSAGES.SEEDING_MODULE_SUCCESS('Categories'));
 
 			logger.log(SEEDER_MESSAGES.SEEDING_MODULE_START('Attributes'));
-			const attributesSeeder = app.get(AttributesSeederService); // Sửa tên biến
+			const attributesSeeder = app.get(AttributesSeederService);
 			await attributesSeeder.clear();
 			await attributesSeeder.seed();
 			logger.log(SEEDER_MESSAGES.SEEDING_MODULE_SUCCESS('Attributes'));
 
-			logger.log(SEEDER_MESSAGES.SEEDING_MODULE_START('ProductOptions')); // Sửa tên module log
-			const productOptionsSeeder = app.get(ProductOptionsSeederService); // Sửa tên biến
+			logger.log(SEEDER_MESSAGES.SEEDING_MODULE_START('ProductOptions'));
+			const productOptionsSeeder = app.get(ProductOptionsSeederService);
 			await productOptionsSeeder.clear();
 			await productOptionsSeeder.seed();
 			logger.log(SEEDER_MESSAGES.SEEDING_MODULE_SUCCESS('ProductOptions'));
 
-			logger.log(SEEDER_MESSAGES.SEEDING_MODULE_START('Products')); // Products nên chạy sau Categories, Attributes, ProductOptions
+			logger.log(SEEDER_MESSAGES.SEEDING_MODULE_START('Tags'));
+			const TagsSeeder = app.get(TagsSeederService);
+			await TagsSeeder.clear();
+			await TagsSeeder.seed();
+			logger.log(SEEDER_MESSAGES.SEEDING_MODULE_SUCCESS('Tags'));
+
+			logger.log(SEEDER_MESSAGES.SEEDING_MODULE_START('Products'));
 			const productsSeeder = app.get(ProductsSeederService);
 			await productsSeeder.clear();
 			await productsSeeder.seed();
@@ -162,6 +163,12 @@ export async function runApplicationSeeders(app: INestApplication, logger: Logge
 			await InvoicesSeeder.clear();
 			await InvoicesSeeder.seed();
 			logger.log(SEEDER_MESSAGES.SEEDING_MODULE_SUCCESS('Invoices'));
+
+			logger.log(SEEDER_MESSAGES.SEEDING_MODULE_START('Reviews'));
+			const ReviewsSeeder = app.get(ReviewsSeederService);
+			await ReviewsSeeder.clear();
+			await ReviewsSeeder.seed();
+			logger.log(SEEDER_MESSAGES.SEEDING_MODULE_SUCCESS('Reviews'));
 
 			logger.log(SEEDER_MESSAGES.ECOMMERCE_SEEDING_SUCCESS);
 

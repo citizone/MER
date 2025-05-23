@@ -130,6 +130,12 @@
 	  "@ecommerce-customer/*": [
 		"src/ecommerce/customer/*"
 	  ],
+	  "@ecommerce-reviews/*": [
+		"src/ecommerce/reviews/*"
+	  ],
+	  "@ecommerce-tags/*": [
+		"src/ecommerce/tags/*"
+	  ],
 	  "@ecommerce-orders/*": [
 		"src/ecommerce/orders/*"
 	  ],
