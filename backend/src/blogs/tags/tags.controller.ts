@@ -1,6 +1,17 @@
 import {
-	Controller, Get, Post, Body, Patch, Param, Delete, HttpCode,
-	HttpStatus, Query, DefaultValuePipe, ParseIntPipe, ParseUUIDPipe,
+	Body,
+	Controller,
+	DefaultValuePipe,
+	Delete,
+	Get,
+	HttpCode,
+	HttpStatus,
+	Param,
+	ParseIntPipe,
+	ParseUUIDPipe,
+	Patch,
+	Post,
+	Query,
 } from '@nestjs/common';
 import { BlogTagsService } from '@blogs-tags/tags.service';
 import { CreateBlogTagDto } from '@blogs-tags/dto/create-blog-tag.dto';
@@ -8,15 +19,15 @@ import { UpdateBlogTagDto } from '@blogs-tags/dto/update-blog-tag.dto';
 import { BlogTagDto } from '@blogs-tags/dto/blog-tag.dto';
 import { PaginatedBlogTagResponseDto } from '@blogs-tags/dto/paginated-blog-tag-response.dto';
 import {
-	ApiTags,
-	ApiOperation,
-	ApiResponse,
-	ApiParam,
 	ApiBody,
 	ApiCreatedResponse,
-	ApiOkResponse,
 	ApiNoContentResponse,
+	ApiOkResponse,
+	ApiOperation,
+	ApiParam,
 	ApiQuery,
+	ApiResponse,
+	ApiTags,
 } from '@nestjs/swagger';
 
 @ApiTags('blogs/tags')

@@ -1,4 +1,4 @@
-import { Injectable, NotFoundException, ConflictException } from '@nestjs/common';
+import { ConflictException, Injectable, NotFoundException } from '@nestjs/common';
 import { CreateContactDto } from '@contacts/dto/create-contact.dto';
 import { UpdateContactDto } from '@contacts/dto/update-contact.dto';
 import { ContactDto } from '@contacts/dto/contact.dto';

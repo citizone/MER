@@ -1,6 +1,5 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { SettingsService } from '@settings/settings.service'; // Service bạn đã tạo
-import { CreateSettingDto } from '@settings/dto/create-setting.dto';
 import { defaultSettingsData } from '@settings/data/default-settings.data';
 
 @Injectable()

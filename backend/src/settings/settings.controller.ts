@@ -1,25 +1,8 @@
-import {
-	Controller,
-	Get,
-	Post,
-	Body,
-	Patch, // Hoặc Put
-	Param,
-	Delete,
-	HttpCode,
-	HttpStatus,
-} from '@nestjs/common';
+import { Body, Controller, Delete, Get, HttpCode, HttpStatus, Param, Patch, Post } from '@nestjs/common';
 import { SettingsService } from '@settings/settings.service';
 import { CreateSettingDto } from '@settings/dto/create-setting.dto';
 import { UpdateSettingDto } from '@settings/dto/update-setting.dto';
-import {
-	ApiTags,
-	ApiOperation,
-	ApiResponse,
-	ApiParam,
-	ApiBody,
-	ApiBearerAuth, // Nếu cần xác thực
-} from '@nestjs/swagger';
+import { ApiBody, ApiOperation, ApiParam, ApiResponse, ApiTags } from '@nestjs/swagger';
 import { SettingDto } from '@settings/dto/setting.dto';
 
 @ApiTags('settings') // Nhóm các API này dưới tag 'settings' trên Swagger

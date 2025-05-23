@@ -1,4 +1,4 @@
-import { Injectable, NotFoundException, ConflictException } from '@nestjs/common';
+import { ConflictException, Injectable, NotFoundException } from '@nestjs/common';
 import { CreateRoleDto } from '@roles/dto/create-role.dto';
 import { UpdateRoleDto } from '@roles/dto/update-role.dto';
 import { RoleDto } from '@roles/dto/role.dto';

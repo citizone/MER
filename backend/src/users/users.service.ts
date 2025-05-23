@@ -1,14 +1,8 @@
-import {
-	ConflictException,
-	Injectable,
-	NotFoundException,
-	BadRequestException,
-} from '@nestjs/common';
+import { BadRequestException, ConflictException, Injectable, NotFoundException } from '@nestjs/common';
 import { InjectModel } from '@nestjs/mongoose';
 import { Model, SortOrder } from 'mongoose';
-import { validate as isValidUUID } from 'uuid';
+import { v4 as uuidv4, validate as isValidUUID } from 'uuid';
 import * as bcryptjs from 'bcryptjs';
-import { v4 as uuidv4 } from 'uuid';
 import { CreateUserDto } from '@users/dto/create-user.dto';
 import { UpdateUserDto } from '@users/dto/update-user.dto';
 import { SearchUserDto } from '@users/dto/search-user.dto';

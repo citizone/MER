@@ -1,5 +1,5 @@
 import { ApiPropertyOptional } from '@nestjs/swagger'; // Hoặc ApiProperty với required: false
-import { IsString, IsOptional, IsObject } from 'class-validator';
+import { IsOptional, IsString } from 'class-validator';
 
 export class UpdateSettingDto {
 	@ApiPropertyOptional({

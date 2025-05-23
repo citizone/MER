@@ -1,7 +1,15 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import {
-	IsString, IsNotEmpty, IsOptional, Length, IsUUID, IsArray,
-	ArrayNotEmpty, ArrayMinSize, IsEnum, IsDateString, IsObject,
+	ArrayMinSize,
+	IsArray,
+	IsDateString,
+	IsEnum,
+	IsNotEmpty,
+	IsObject,
+	IsOptional,
+	IsString,
+	IsUUID,
+	Length,
 } from 'class-validator';
 
 // Giả sử bạn có một enum cho trạng thái bài viết

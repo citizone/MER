@@ -1,5 +1,5 @@
 import { CustomUserInput } from '@interfaces/user-seeder.interface'; // Adjust path as needed
-import { Gender, UserStatus, UserRole } from '@common/constants/user'; // Adjust path as needed
+import { Gender, UserRole, UserStatus } from '@common/constants/user'; // Adjust path as needed
 
 export const defaultCustomUsersData: CustomUserInput[] = [
 	{

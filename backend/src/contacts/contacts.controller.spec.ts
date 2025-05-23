@@ -4,7 +4,7 @@ import { ContactsService } from '@contacts/contacts.service';
 import { CreateContactDto } from '@contacts/dto/create-contact.dto';
 import { UpdateContactDto } from '@contacts/dto/update-contact.dto';
 import { ContactDto } from '@contacts/dto/contact.dto';
-import { ConflictException, NotFoundException, HttpStatus, ParseUUIDPipe } from '@nestjs/common';
+import { ConflictException, NotFoundException } from '@nestjs/common';
 
 const mockContactsService = {
 	create: jest.fn(),

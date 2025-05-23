@@ -1,4 +1,4 @@
-import { Injectable, Logger, Inject, forwardRef } from '@nestjs/common';
+import { forwardRef, Inject, Injectable, Logger } from '@nestjs/common';
 import { PostsService } from '@blogs-posts/posts.service';
 import { defaultPostsData } from '@blogs-posts/data/default-posts.data';
 import { BlogCategoriesService } from '@blogs-categories/categories.service';

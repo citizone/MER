@@ -1,8 +1,7 @@
 import { PartialType } from '@nestjs/mapped-types';
-import { CreatePostDto } from '@blogs-posts/dto/create-post.dto';
-import { IsOptional, IsUUID, IsArray, IsEnum } from 'class-validator';
+import { CreatePostDto, PostStatus } from '@blogs-posts/dto/create-post.dto';
+import { IsArray, IsEnum, IsOptional, IsUUID } from 'class-validator';
 import { ApiPropertyOptional } from '@nestjs/swagger';
-import { PostStatus } from '@blogs-posts/dto/create-post.dto';
 
 
 export class UpdatePostDto extends PartialType(CreatePostDto) {

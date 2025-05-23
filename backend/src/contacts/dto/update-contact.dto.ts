@@ -1,5 +1,5 @@
 import { ApiPropertyOptional } from '@nestjs/swagger';
-import { IsEmail, IsString, IsOptional, IsPhoneNumber, Length } from 'class-validator';
+import { IsEmail, IsOptional, IsPhoneNumber, IsString, Length } from 'class-validator';
 
 export class UpdateContactDto {
 	@ApiPropertyOptional({ example: 'Jonathan', description: 'Updated first name' })

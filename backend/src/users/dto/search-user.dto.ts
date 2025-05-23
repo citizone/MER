@@ -1,4 +1,4 @@
-import { IsString, IsOptional, IsIn, IsInt, Min, IsEnum } from 'class-validator';
+import { IsEnum, IsIn, IsInt, IsOptional, IsString, Min } from 'class-validator';
 import { ApiProperty } from '@nestjs/swagger';
 
 export class SearchUserDto {
