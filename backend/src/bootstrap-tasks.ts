@@ -19,6 +19,7 @@ import { CustomersSeederService } from '@ecommerce-customer/seeders/customers.se
 import { OrdersSeederService } from '@ecommerce-orders/seeders/orders.seeder';
 import { InvoicesSeederService } from '@ecommerce-invoices/seeders/invoices.seeder';
 import { ReviewsSeederService } from '@ecommerce/reviews/seeders/reviews.seeder';
+import { TagsSeederService } from '@ecommerce/tags/seeders/tags.seeder';
 
 /**
  * Kiểm tra kết nối MongoDB.
@@ -169,6 +170,12 @@ export async function runApplicationSeeders(app: INestApplication, logger: Logge
 			await ReviewsSeeder.clear();
 			await ReviewsSeeder.seed();
 			logger.log(SEEDER_MESSAGES.SEEDING_MODULE_SUCCESS('Reviews'));
+
+			logger.log(SEEDER_MESSAGES.SEEDING_MODULE_START('Tags'));
+			const TagsSeeder = app.get(TagsSeederService);
+			await TagsSeeder.clear();
+			await TagsSeeder.seed();
+			logger.log(SEEDER_MESSAGES.SEEDING_MODULE_SUCCESS('Tags'));
 
 			logger.log(SEEDER_MESSAGES.ECOMMERCE_SEEDING_SUCCESS);
 

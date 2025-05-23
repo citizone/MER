@@ -47,7 +47,7 @@ import {
 import {
 	EcommerceProductionPricesModule,
 } from '@ecommerce/ecommerce-production-prices/ecommerce-production-prices.module';
-import { EcommerceProductionTagsModule } from '@ecommerce/ecommerce-production-tags/ecommerce-production-tags.module';
+import { TagsModule } from '@ecommerce-tags/tags.module';
 import { ReviewsModule } from '@ecommerce-reviews/reviews.module';
 import { TopicsCategoryModule } from '@topics-topic-category/topics-category.module';
 import { TopicsTopicModule } from '@topics-topic/topics-topic.module';
@@ -110,7 +110,7 @@ import { JwtModule } from '@nestjs/jwt';
 		EcommerceProductionLabelsModule,
 		ProductOptionsModule,
 		EcommerceProductionPricesModule,
-		EcommerceProductionTagsModule,
+		TagsModule,
 		ReviewsModule,
 		TopicsCategoryModule,
 		TopicsTopicModule,

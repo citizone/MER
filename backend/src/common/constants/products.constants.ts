@@ -3,7 +3,7 @@ export const DTO_API_PROPERTIES = {
 		URL_EXAMPLE: 'https://example.com/image1.jpg',
 		URL_DESC: 'URL của hình ảnh sản phẩm',
 		ALT_TEXT_EXAMPLE: 'Ảnh chính sản phẩm',
-		ALT_TEXT_DESC: 'Mô tả cho hình ảnh (alt text)',
+		ALT_TEXT_DESC: 'Mô tả cho hình ảnh (alt text)'
 	},
 	CREATE_PRODUCT: {
 		NAME_EXAMPLE: 'Áo Thun Cotton Cao Cấp',
@@ -30,6 +30,8 @@ export const DTO_API_PROPERTIES = {
 		DIMENSIONS_DESC: 'Kích thước sản phẩm (cm)',
 		IS_ACTIVE_EXAMPLE: true,
 		IS_ACTIVE_DESC: 'Trạng thái hiển thị sản phẩm (true: hiển thị, false: ẩn)',
+		TAG_IDS_EXAMPLE: ['tag-uuid-1', 'tag-uuid-2'],
+		TAG_IDS_DESC: 'Mảng các ID của thẻ (Tag IDs) gắn với sản phẩm.'
 	},
 	FIND_ALL_PRODUCTS_BODY: { // <<< SECTION MỚI
 		PAGE_DESC: 'Số trang (mặc định: 1)',
@@ -44,5 +46,28 @@ export const DTO_API_PROPERTIES = {
 		SORT_BY_EXAMPLE: 'price',
 		SORT_ORDER_DESC: 'Thứ tự sắp xếp ("asc" hoặc "desc")',
 		SORT_ORDER_EXAMPLE: 'asc',
+		TAG_ID_DESC: 'Lọc sản phẩm theo ID của một thẻ (Tag ID - UUID)', // Thêm mô tả cho tagId filter
+		TAG_ID_EXAMPLE: 'tag-uuid-abcdef',                               // Thêm ví dụ cho tagId filter
+	},
+	ECOMMERCE_TAG: { // <<< SECTION MỚI CHO ECOMMERCE TAGS
+		CREATE: {
+			NAME_EXAMPLE: 'Hàng Mới Về',
+			NAME_DESC: 'Tên của thẻ (tag) cho sản phẩm ecommerce',
+			SLUG_EXAMPLE: 'hang-moi-ve',
+			SLUG_DESC: 'Slug duy nhất cho URL (nếu không cung cấp, có thể tự tạo từ tên)',
+			DESCRIPTION_EXAMPLE: 'Các sản phẩm mới được cập nhật trong tuần.',
+			DESCRIPTION_DESC: 'Mô tả ngắn về thẻ sản phẩm',
+		},
+		UPDATE: {
+			// Thêm mô tả cho UpdateTagDto nếu cần
+		},
+		FIND_ALL_QUERY: { // Nếu bạn dùng Query Params cho TagsController.findAll
+			PAGE_DESC: 'Số trang (mặc định: 1)',
+			PAGE_EXAMPLE: 1,
+			LIMIT_DESC: 'Số lượng thẻ mỗi trang (mặc định: 10, tối đa: 100)',
+			LIMIT_EXAMPLE: 10,
+			SEARCH_DESC: 'Từ khóa tìm kiếm (trong tên, slug, mô tả thẻ)',
+			SEARCH_EXAMPLE: 'khuyến mãi',
+		}
 	},
 };
