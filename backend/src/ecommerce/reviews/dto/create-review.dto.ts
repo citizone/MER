@@ -1,8 +1,5 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
-import {
-	IsString, IsNotEmpty, IsOptional, Length, IsUUID,
-	IsInt, Min, Max, IsEmail, IsEnum,
-} from 'class-validator';
+import { IsEmail, IsEnum, IsInt, IsNotEmpty, IsOptional, IsString, IsUUID, Length, Max, Min } from 'class-validator';
 
 // Enum cho trạng thái của đánh giá
 export enum ReviewStatus {

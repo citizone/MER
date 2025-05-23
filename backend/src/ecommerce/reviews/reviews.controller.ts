@@ -1,17 +1,17 @@
 import {
-	Body,
-	Controller,
-	DefaultValuePipe,
-	Delete,
-	Get,
-	HttpCode,
-	HttpStatus,
-	Param,
-	ParseIntPipe,
-	ParseUUIDPipe,
-	Patch,
-	Post,
-	Query,
+  Body,
+  Controller,
+  DefaultValuePipe,
+  Delete,
+  Get,
+  HttpCode,
+  HttpStatus,
+  Param,
+  ParseIntPipe,
+  ParseUUIDPipe,
+  Patch,
+  Post,
+  Query,
 } from '@nestjs/common';
 import { ReviewsService } from '@ecommerce-reviews/reviews.service';
 import { CreateReviewDto, ReviewStatus } from '@ecommerce-reviews/dto/create-review.dto';
@@ -19,15 +19,15 @@ import { UpdateReviewDto } from '@ecommerce-reviews/dto/update-review.dto';
 import { ReviewDto } from '@ecommerce-reviews/dto/review.dto';
 import { PaginatedReviewResponseDto } from '@ecommerce-reviews/dto/paginated-review-response.dto';
 import {
-	ApiBody,
-	ApiCreatedResponse,
-	ApiNoContentResponse,
-	ApiOkResponse,
-	ApiOperation,
-	ApiParam,
-	ApiQuery,
-	ApiResponse,
-	ApiTags,
+  ApiBody,
+  ApiCreatedResponse,
+  ApiNoContentResponse,
+  ApiOkResponse,
+  ApiOperation,
+  ApiParam,
+  ApiQuery,
+  ApiResponse,
+  ApiTags,
 } from '@nestjs/swagger';
 
 @ApiTags('ecommerce/reviews')
