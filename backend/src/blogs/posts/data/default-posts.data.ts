@@ -21,7 +21,7 @@ export const defaultPostsData: CreatePostDto[] = [
 		status: PostStatus.PUBLISHED,
 		publishedAt: new Date('2025-05-20T10:00:00Z'),
 		featuredImageUrl: 'https://placehold.co/1200x630/3F51B5/FFFFFF?text=NestJSBackend',
-		meta: { views: 0, likes: 0 },
+		meta: { views: 150, likes: 25 },
 	},
 	{
 		title: 'Hướng Dẫn Tạo REST API với NestJS và TypeORM',
@@ -34,18 +34,20 @@ export const defaultPostsData: CreatePostDto[] = [
 		status: PostStatus.PUBLISHED,
 		publishedAt: new Date('2025-05-21T14:30:00Z'),
 		featuredImageUrl: 'https://placehold.co/1200x630/4CAF50/FFFFFF?text=NestJSTypeORM',
+		meta: { views: 220, likes: 30 },
 	},
 	{
 		title: 'Tối Ưu Hóa Hiệu Năng Ứng Dụng Node.js',
+		slug: 'toi-uu-hoa-hieu-nang-nodejs', // Đảm bảo slug là duy nhất
 		content: '<p>Các kỹ thuật và công cụ để tối ưu hiệu năng cho ứng dụng Node.js của bạn...</p>',
 		excerpt: 'Khám phá các phương pháp và best practices để cải thiện tốc độ và khả năng mở rộng của ứng dụng Node.js.',
-		categoryId: 'cong-nghe-moi', // Slug của BlogCategory
-		tagIds: ['nodejs', 'performance', 'devops'],
+		categoryId: 'lap-trinh-web', // Có thể dùng lap-trinh-web hoặc cong-nghe-moi
+		tagIds: ['nodejs', 'performance', 'devops', 'backend'],
 		authorId: 'user-uuid-placeholder-1',
-		status: PostStatus.DRAFT, // Bài nháp
+		status: PostStatus.DRAFT,
 		featuredImageUrl: 'https://placehold.co/1200x630/FF9800/FFFFFF?text=NodePerformance',
 	},
-	// Bắt đầu 15 bài viết mới về Máy Tính, Laptop, Linh Kiện
+	// ... 15 bài viết về Máy Tính, Laptop, Linh Kiện đã có ở trên
 	{
 		title: 'Top 5 Laptop Đồ Họa Đáng Mua Nhất Năm 2025',
 		slug: 'top-5-laptop-do-hoa-2025',
@@ -70,6 +72,7 @@ export const defaultPostsData: CreatePostDto[] = [
 		status: PostStatus.PUBLISHED,
 		publishedAt: new Date('2025-04-15T11:00:00Z'),
 		featuredImageUrl: 'https://placehold.co/1200x630/FF5722/FFFFFF?text=BuildPCGaming',
+		meta: { views: 350, likes: 45 },
 	},
 	{
 		title: 'So Sánh CPU Intel Gen 14 và AMD Ryzen 8000 Series: Ai Là Vua Hiệu Năng?',
@@ -82,6 +85,7 @@ export const defaultPostsData: CreatePostDto[] = [
 		status: PostStatus.PUBLISHED,
 		publishedAt: new Date('2025-04-20T14:00:00Z'),
 		featuredImageUrl: 'https://placehold.co/1200x630/00BCD4/FFFFFF?text=CPUComparison',
+		meta: { views: 420, likes: 60 },
 	},
 	{
 		title: 'Card Đồ Họa NVIDIA RTX 5000 Series: Những Điều Cần Biết',
@@ -105,6 +109,7 @@ export const defaultPostsData: CreatePostDto[] = [
 		status: PostStatus.PUBLISHED,
 		publishedAt: new Date('2025-03-25T10:00:00Z'),
 		featuredImageUrl: 'https://placehold.co/1200x630/9C27B0/FFFFFF?text=ChonRAMPC',
+		meta: { views: 180, likes: 22 },
 	},
 	{
 		title: 'SSD NVMe PCIe 5.0: Tốc Độ Lưu Trữ Của Tương Lai',
@@ -117,18 +122,20 @@ export const defaultPostsData: CreatePostDto[] = [
 		status: PostStatus.PUBLISHED,
 		publishedAt: new Date('2025-03-10T16:00:00Z'),
 		featuredImageUrl: 'https://placehold.co/1200x630/009688/FFFFFF?text=PCIe5SSD',
+		meta: { views: 250, likes: 35 },
 	},
 	{
 		title: 'Đánh Giá Laptop Ultrabook 2025: Mỏng Nhẹ và Mạnh Mẽ',
 		slug: 'danh-gia-laptop-ultrabook-2025',
 		content: '<p>Những mẫu ultrabook nổi bật nhất năm 2025, cân bằng giữa tính di động, thiết kế và hiệu năng.</p>',
 		excerpt: 'Tìm kiếm sự hoàn hảo giữa tính di động và sức mạnh? Đừng bỏ qua bài đánh giá các ultrabook hàng đầu này.',
-		categoryId: 'cong-nghe-moi',
-		tagIds: ['laptop', 'ultrabook', 'reviews', 'mong-nhe'],
+		categoryId: 'cong-nghe-moi', // Hoặc 'laptop' nếu có category riêng
+		tagIds: ['laptop', 'ultrabook', 'reviews', 'mong-nhe', 'cong-nghe-moi'],
 		authorId: 'user-uuid-placeholder-1',
 		status: PostStatus.PUBLISHED,
 		publishedAt: new Date('2025-02-20T08:00:00Z'),
 		featuredImageUrl: 'https://placehold.co/1200x630/607D8B/FFFFFF?text=Ultrabook2025',
+		meta: { views: 300, likes: 40 },
 	},
 	{
 		title: 'Màn Hình Gaming: Tần Số Quét Cao Có Thực Sự Cần Thiết?',
@@ -141,6 +148,7 @@ export const defaultPostsData: CreatePostDto[] = [
 		status: PostStatus.PUBLISHED,
 		publishedAt: new Date('2025-02-15T13:00:00Z'),
 		featuredImageUrl: 'https://placehold.co/1200x630/F44336/FFFFFF?text=GamingMonitorHz',
+		meta: { views: 280, likes: 38 },
 	},
 	{
 		title: 'Hướng Dẫn Vệ Sinh và Bảo Dưỡng Laptop Đúng Cách',
@@ -153,6 +161,7 @@ export const defaultPostsData: CreatePostDto[] = [
 		status: PostStatus.PUBLISHED,
 		publishedAt: new Date('2025-01-28T10:00:00Z'),
 		featuredImageUrl: 'https://placehold.co/1200x630/FFEB3B/000000?text=VeSinhLaptop',
+		meta: { views: 150, likes: 18 },
 	},
 	{
 		title: 'PC Mini: Giải Pháp Nhỏ Gọn Cho Không Gian Làm Việc Hiện Đại',
@@ -165,6 +174,7 @@ export const defaultPostsData: CreatePostDto[] = [
 		status: PostStatus.PUBLISHED,
 		publishedAt: new Date('2025-01-15T15:00:00Z'),
 		featuredImageUrl: 'https://placehold.co/1200x630/795548/FFFFFF?text=MiniPC',
+		meta: { views: 200, likes: 28 },
 	},
 	{
 		title: 'Các Lỗi Thường Gặp Khi Build PC và Cách Khắc Phục',
@@ -177,6 +187,7 @@ export const defaultPostsData: CreatePostDto[] = [
 		status: PostStatus.PUBLISHED,
 		publishedAt: new Date('2025-05-01T11:30:00Z'),
 		featuredImageUrl: 'https://placehold.co/1200x630/E91E63/FFFFFF?text=PCBuildErrors',
+		meta: { views: 190, likes: 24 },
 	},
 	{
 		title: 'Tương Lai Của Công Nghệ Tản Nhiệt Cho CPU và GPU',
@@ -200,6 +211,7 @@ export const defaultPostsData: CreatePostDto[] = [
 		status: PostStatus.PUBLISHED,
 		publishedAt: new Date('2025-04-28T09:30:00Z'),
 		featuredImageUrl: 'https://placehold.co/1200x630/FFC107/000000?text=ChonMainboard',
+		meta: { views: 210, likes: 29 },
 	},
 	{
 		title: 'Bàn Phím Cơ: Lựa Chọn Switch Nào Cho Bạn?',
@@ -212,6 +224,7 @@ export const defaultPostsData: CreatePostDto[] = [
 		status: PostStatus.PUBLISHED,
 		publishedAt: new Date('2025-04-05T16:00:00Z'),
 		featuredImageUrl: 'https://placehold.co/1200x630/8D6E63/FFFFFF?text=KeyboardSwitches',
+		meta: { views: 320, likes: 42 },
 	},
 	{
 		title: 'Xu Hướng Laptop Màn Hình Gập: Đột Phá Hay Chỉ Là Nhất Thời?',
@@ -224,5 +237,70 @@ export const defaultPostsData: CreatePostDto[] = [
 		status: PostStatus.PUBLISHED,
 		publishedAt: new Date('2025-03-18T11:00:00Z'),
 		featuredImageUrl: 'https://placehold.co/1200x630/9E9E9E/FFFFFF?text=FoldableLaptop',
+		meta: { views: 270, likes: 33 },
+	},
+	// 5 bài viết mới
+	{
+		title: 'Điện Toán Đám Mây 101: Những Điều Cơ Bản Cần Biết',
+		slug: 'dien-toan-dam-may-co-ban',
+		content: '<p>Bài viết này giới thiệu về các khái niệm cơ bản của điện toán đám mây như IaaS, PaaS, SaaS, các mô hình triển khai (Public, Private, Hybrid) và lợi ích mà nó mang lại cho doanh nghiệp và người dùng cá nhân.</p><h3>Các Mô Hình Dịch Vụ Chính</h3><ul><li>IaaS (Infrastructure as a Service)</li><li>PaaS (Platform as a Service)</li><li>SaaS (Software as a Service)</li></ul>',
+		excerpt: 'Tìm hiểu những kiến thức nền tảng về Điện toán đám mây (Cloud Computing), các mô hình dịch vụ và lợi ích chính.',
+		categoryId: 'cong-nghe-moi',
+		tagIds: ['cloud-computing', 'iaas', 'paas', 'saas', 'cong-nghe-moi', 'kien-thuc-co-ban'],
+		authorId: 'user-uuid-placeholder-2',
+		status: PostStatus.PUBLISHED,
+		publishedAt: new Date('2025-05-10T09:00:00Z'),
+		featuredImageUrl: 'https://placehold.co/1200x630/03A9F4/FFFFFF?text=CloudComputing101',
+		meta: { views: 180, likes: 20 },
+	},
+	{
+		title: 'Bảo Vệ Dữ Liệu Cá Nhân Trực Tuyến: 7 Mẹo Không Thể Bỏ Qua',
+		slug: 'bao-ve-du-lieu-ca-nhan-online',
+		content: '<p>Trong thời đại số, việc bảo vệ thông tin cá nhân trở nên vô cùng quan trọng. Dưới đây là 7 mẹo giúp bạn an toàn hơn khi trực tuyến:</p><ol><li>Sử dụng mật khẩu mạnh và duy nhất.</li><li>Kích hoạt xác thực hai yếu tố (2FA).</li><li>Cẩn thận với các email và liên kết lừa đảo (phishing).</li><li>Thường xuyên cập nhật phần mềm.</li><li>Sử dụng VPN khi truy cập Wi-Fi công cộng.</li><li>Kiểm tra quyền riêng tư trên mạng xã hội.</li><li>Sao lưu dữ liệu quan trọng.</li></ol>',
+		excerpt: '7 mẹo thiết thực giúp bạn tăng cường bảo mật thông tin cá nhân và tránh các rủi ro khi hoạt động trên không gian mạng.',
+		categoryId: 'tutorials',
+		tagIds: ['cybersecurity', 'an-toan-thong-tin', 'bao-mat', 'tutorial', 'privacy'],
+		authorId: 'user-uuid-placeholder-3',
+		status: PostStatus.PUBLISHED,
+		publishedAt: new Date('2025-05-15T14:00:00Z'),
+		featuredImageUrl: 'https://placehold.co/1200x630/FF5252/FFFFFF?text=CyberSecurityTips',
+		meta: { views: 250, likes: 35 },
+	},
+	{
+		title: 'Trí Tuệ Nhân Tạo (AI) và Học Máy (ML): Khái Niệm và Ứng Dụng Thực Tiễn',
+		slug: 'ai-ml-khai-niem-ung-dung',
+		content: '<p>AI và ML không còn là khái niệm xa vời mà đã len lỏi vào mọi mặt của đời sống, từ trợ lý ảo, xe tự lái đến các hệ thống gợi ý sản phẩm. Bài viết này sẽ giúp bạn hiểu rõ hơn về chúng.</p><h2>AI vs ML</h2><p>AI là một lĩnh vực rộng lớn, trong khi ML là một nhánh của AI...</p>',
+		excerpt: 'Giải thích dễ hiểu về Trí tuệ nhân tạo (AI) và Học máy (Machine Learning) cùng những ứng dụng nổi bật trong cuộc sống hiện đại.',
+		categoryId: 'cong-nghe-moi',
+		tagIds: ['ai', 'machine-learning', 'artificial-intelligence', 'cong-nghe-moi', 'tuong-lai', 'kien-thuc-co-ban'],
+		authorId: 'user-uuid-placeholder-4',
+		status: PostStatus.PUBLISHED,
+		publishedAt: new Date('2025-05-05T10:30:00Z'),
+		featuredImageUrl: 'https://placehold.co/1200x630/673AB7/FFFFFF?text=AIandML',
+		meta: { views: 310, likes: 48 },
+	},
+	{
+		title: 'Hướng Dẫn Chọn Mua Smartphone Phù Hợp Nhu Cầu Năm 2025',
+		slug: 'chon-mua-smartphone-2025',
+		content: '<p>Thị trường smartphone vô cùng đa dạng. Để chọn được chiếc điện thoại ưng ý, bạn cần cân nhắc các yếu tố như ngân sách, hệ điều hành, camera, hiệu năng và thời lượng pin. </p><h3>Các yếu tố cần xem xét:</h3><ul><li>Ngân sách</li><li>Hệ điều hành (iOS vs Android)</li><li>Kích thước màn hình và chất lượng hiển thị</li><li>Camera</li><li>Hiệu năng và RAM</li><li>Thời lượng pin</li><li>Thương hiệu và chính sách bảo hành</li></ul>',
+		excerpt: 'Đừng mua smartphone theo trào lưu! Bài viết này cung cấp các tiêu chí quan trọng giúp bạn chọn được chiếc điện thoại tốt nhất cho mình.',
+		categoryId: 'tutorials',
+		tagIds: ['smartphone', 'mobile', 'reviews', 'huong-dan-mua-sam', 'cong-nghe-moi', 'android', 'ios'],
+		authorId: 'user-uuid-placeholder-1',
+		status: PostStatus.PUBLISHED,
+		publishedAt: new Date('2025-04-25T16:00:00Z'),
+		featuredImageUrl: 'https://placehold.co/1200x630/4DD0E1/000000?text=SmartphoneGuide2025',
+		meta: { views: 280, likes: 30 },
+	},
+	{
+		title: 'Thực Tế Ảo (VR) và Thực Tế Tăng Cường (AR): Tương Lai Nào Đang Chờ Đón?',
+		slug: 'tuong-lai-vr-ar',
+		content: '<p>VR và AR đang dần thay đổi cách chúng ta tương tác với thế giới số, từ giải trí, giáo dục đến công nghiệp. Tương lai của chúng sẽ còn bùng nổ hơn nữa với sự phát triển của Metaverse và các thiết bị đeo thông minh.</p>',
+		excerpt: 'VR và AR không chỉ dừng lại ở game. Khám phá tiềm năng vô hạn và những xu hướng phát triển của hai công nghệ đột phá này.',
+		categoryId: 'cong-nghe-moi',
+		tagIds: ['vr', 'ar', 'virtual-reality', 'augmented-reality', 'metaverse', 'cong-nghe-moi', 'tin-tuc-it', 'tuong-lai'],
+		authorId: 'user-uuid-placeholder-2',
+		status: PostStatus.DRAFT, // Để là bản nháp
+		featuredImageUrl: 'https://placehold.co/1200x630/AFB42B/000000?text=FutureOfVRAR',
 	},
 ];
