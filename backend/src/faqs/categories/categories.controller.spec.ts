@@ -32,14 +32,10 @@ describe('FaqsCategoryController', () => {
 		it('should call service.create with dto', async () => {
 			const dto: CreateFaqCategoryDto = {
 				name: 'New FAQ Category',
-				createdAt: new Date(),
-				updatedAt: new Date(),
 			};
 			const mockResult = {
 				id: '1',
 				slug: 'new-faq-category', ...dto,
-				createdAt: new Date(),
-				updatedAt: new Date(),
 				sortOrder: 0,
 			};
 			mockCategoriesService.create.mockResolvedValue(mockResult);

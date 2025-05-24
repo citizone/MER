@@ -1,12 +1,12 @@
 import { CreateProductDto } from '@ecommerce-production/dto/create-production.dto'; // Đảm bảo đường dẫn này đúng
 
 /**
- * LƯU Ý QUAN TRỌNG VỀ categoryId:
- * Các giá trị categoryId dưới đây là các SLUGS của danh mục.
- * Trong ProductsSeederService, chúng ta sẽ dùng các slug này để tìm ID thực tế
- * của danh mục đã được CategoriesSeederService tạo ra trước đó.
+ * LƯU Ý QUAN TRỌNG:
+ * - categoryId: SLUG của Category.
+ * - tags: Mảng các SLUG của Tag (từ defaultEcommerceTagsData).
+ * - labelIds: Mảng các SLUG của Label (từ defaultEcommerceLabelsData).
+ * Seeder sẽ dùng các slug này để tìm ID (UUID) thực tế.
  */
-
 export const defaultProductsData: CreateProductDto[] = [
 	{
 		name: 'Áo Thun Nam Basic Cổ Tròn',
@@ -14,13 +14,14 @@ export const defaultProductsData: CreateProductDto[] = [
 		price: 199000,
 		sku: 'ATN-BSC-CT-001',
 		stockQuantity: 150,
-		categoryId: 'thoi-trang-nam', // Sử dụng slug của category
-		attributes: { // <<< THÊM ATTRIBUTES
+		categoryId: 'thoi-trang-nam', // Slug của category
+		attributes: {
 			mau_sac: 'Đen',
 			kich_thuoc: 'L',
 			chat_lieu: 'Cotton 100%',
 		},
-		tags: ['áo thun', 'basic', 'cotton', 'nam'],
+		tags: ['ao-thun', 'basic', 'cotton', 'thoi-trang-nam-tag'], // Sử dụng slugs
+		labelIds: ['hang-moi-ve', 'ban-chay-nhat', 'gia-tot'],      // Sử dụng slugs
 		images: [
 			{ url: 'https://placehold.co/600x400/E6E6E6/7A7A7A?text=AoThunNam1', altText: 'Áo thun nam màu đen' },
 			{ url: 'https://placehold.co/600x400/DEDEDE/6B6B6B?text=AoThunNam2', altText: 'Áo thun nam màu trắng' },
@@ -41,7 +42,8 @@ export const defaultProductsData: CreateProductDto[] = [
 			kich_thuoc: '28',
 			chat_lieu: 'Jean co giãn',
 		},
-		tags: ['quần jeans', 'skinny', 'nữ', 'co giãn'],
+		tags: ['quan-jeans', 'skinny-fit', 'thoi-trang-nu-tag', 'co-gian'], // Sử dụng slugs
+		labelIds: ['ban-chay-nhat', 'thoi-trang-2025'],
 		images: [{
 			url: 'https://placehold.co/600x400/F0F0F0/5C5C5C?text=QuanJeansNu1',
 			altText: 'Quần jeans nữ xanh đậm',
@@ -60,7 +62,8 @@ export const defaultProductsData: CreateProductDto[] = [
 			thuong_hieu: 'SoundMax',
 			thoi_luong_pin: '20 giờ',
 		},
-		tags: ['tai nghe', 'bluetooth', 'không dây', 'chống ồn'],
+		tags: ['tai-nghe', 'bluetooth', 'khong-day', 'chong-on', 'tech-deals'], // Sử dụng slugs
+		labelIds: ['hang-moi-ve', 'gia-tot'],
 		isActive: false,
 	},
 	// Sản phẩm Máy tính & Linh kiện
@@ -79,7 +82,8 @@ export const defaultProductsData: CreateProductDto[] = [
 			gpu: 'NVIDIA GeForce RTX 4070 8GB',
 			thuong_hieu: 'ASUS ROG',
 		},
-		tags: ['laptop', 'gaming', 'rog', 'asus', 'i9', 'rtx 4070'],
+		tags: ['laptop-tag', 'gaming', 'rog', 'asus', 'intel-i9', 'rtx-4070', 'gaming-gear'], // Sử dụng slugs
+		labelIds: ['hang-moi-ve', 'cao-cap', 'ban-chay-nhat', 'gaming-gear'],
 		images: [{
 			url: 'https://placehold.co/600x400/333333/FFFFFF?text=ROGStrixG16',
 			altText: 'Laptop ROG Strix G16',
@@ -100,7 +104,8 @@ export const defaultProductsData: CreateProductDto[] = [
 			cpu: 'Intel Core i7-1360P',
 			thuong_hieu: 'Dell',
 		},
-		tags: ['laptop', 'văn phòng', 'dell', 'xps', 'mỏng nhẹ', 'i7'],
+		tags: ['laptop-tag', 'van-phong', 'dell', 'xps', 'mong-nhe', 'intel-i7'], // Sử dụng slugs
+		labelIds: ['cao-cap', 'online-exclusive'],
 		images: [{ url: 'https://placehold.co/600x400/CCCCCC/000000?text=DellXPS13', altText: 'Laptop Dell XPS 13' }],
 		isActive: true,
 	},
@@ -118,7 +123,8 @@ export const defaultProductsData: CreateProductDto[] = [
 			cpu: 'Apple M2',
 			thuong_hieu: 'Apple',
 		},
-		tags: ['laptop', 'apple', 'macbook air', 'm2', 'mỏng nhẹ'],
+		tags: ['laptop-tag', 'apple', 'macbook-air', 'm2-chip', 'mong-nhe'], // Sử dụng slugs
+		labelIds: ['hang-moi-ve', 'ban-chay-nhat'],
 		images: [{ url: 'https://placehold.co/600x400/F5F5F7/1D1D1F?text=MacBookAirM2', altText: 'MacBook Air M2' }],
 		isActive: true,
 	},
@@ -137,7 +143,8 @@ export const defaultProductsData: CreateProductDto[] = [
 			kich_thuoc_man_hinh: '27 inch',
 			thuong_hieu: 'HP',
 		},
-		tags: ['pc', 'all-in-one', 'hp', 'pavilion', 'màn hình lớn'],
+		tags: ['pc', 'all-in-one', 'hp', 'pavilion', 'man-hinh-lon', 'van-phong'], // Sử dụng slugs
+		labelIds: ['gia-tot'],
 		images: [{
 			url: 'https://placehold.co/600x400/E0E0E0/333333?text=HPPavilionAIO',
 			altText: 'PC All-in-One HP Pavilion 27',
@@ -157,7 +164,8 @@ export const defaultProductsData: CreateProductDto[] = [
 			the_he: '13',
 			socket: 'LGA1700',
 		},
-		tags: ['cpu', 'intel', 'core i7', 'thế hệ 13', 'socket 1700'],
+		tags: ['cpu-tag', 'intel-brand', 'intel-i7', 'the-he-13', 'socket-lga1700', 'hardware'], // Sử dụng slugs
+		labelIds: ['ban-chay-nhat', 'gaming-gear'],
 		images: [{
 			url: 'https://placehold.co/400x400/0071C5/FFFFFF?text=i7-13700K',
 			altText: 'CPU Intel Core i7-13700K',
@@ -177,7 +185,8 @@ export const defaultProductsData: CreateProductDto[] = [
 			cong_nghe: '3D V-Cache',
 			socket: 'AM5',
 		},
-		tags: ['cpu', 'amd', 'ryzen 7', '3d v-cache', 'socket am5'],
+		tags: ['cpu-tag', 'amd-brand', 'ryzen-7', '3d-v-cache', 'socket-am5', 'gaming', 'hardware'], // Sử dụng slugs
+		labelIds: ['hang-moi-ve', 'gaming-gear'],
 		images: [{
 			url: 'https://placehold.co/400x400/ED1C24/FFFFFF?text=Ryzen7800X3D',
 			altText: 'CPU AMD Ryzen 7 7800X3D',
@@ -196,7 +205,8 @@ export const defaultProductsData: CreateProductDto[] = [
 			dong_gpu: 'GeForce RTX 4080',
 			vram: '16GB GDDR6X',
 		},
-		tags: ['gpu', 'nvidia', 'rtx 4080', 'card đồ họa', 'gaming'],
+		tags: ['gpu-tag', 'nvidia-brand', 'rtx-4080', 'card-do-hoa', 'gaming', 'hardware'], // Sử dụng slugs
+		labelIds: ['cao-cap', 'gaming-gear'],
 		images: [{ url: 'https://placehold.co/600x400/76B900/FFFFFF?text=RTX4080', altText: 'GPU NVIDIA RTX 4080' }],
 		isActive: true,
 	},
@@ -212,7 +222,8 @@ export const defaultProductsData: CreateProductDto[] = [
 			dong_gpu: 'Radeon RX 7900 XTX',
 			vram: '24GB GDDR6',
 		},
-		tags: ['gpu', 'amd', 'rx 7900 xtx', 'card đồ họa', 'gaming'],
+		tags: ['gpu-tag', 'amd-brand', 'rx-7900-xtx', 'card-do-hoa', 'gaming', 'hardware'], // Sử dụng slugs
+		labelIds: ['cao-cap', 'gaming-gear', 'hang-moi-ve'],
 		images: [{ url: 'https://placehold.co/600x400/FF0000/FFFFFF?text=RX7900XTX', altText: 'GPU AMD RX 7900 XTX' }],
 		isActive: true,
 	},
@@ -230,7 +241,8 @@ export const defaultProductsData: CreateProductDto[] = [
 			loai_ram: 'DDR4',
 			toc_do_bus: '3200MHz',
 		},
-		tags: ['ram', 'corsair', 'ddr4', '32gb', 'memory'],
+		tags: ['ram-memory', 'corsair', 'ddr4', '32gb-ram', 'memory-tag', 'hardware'], // Sử dụng slugs
+		labelIds: ['ban-chay-nhat', 'gia-tot'],
 		images: [{
 			url: 'https://placehold.co/400x300/1B1B1B/FFFFFF?text=CorsairRAMDDR4',
 			altText: 'RAM Corsair Vengeance LPX DDR4',
@@ -251,7 +263,8 @@ export const defaultProductsData: CreateProductDto[] = [
 			loai_ram: 'DDR5',
 			toc_do_bus: '6000MHz',
 		},
-		tags: ['ram', 'gskill', 'ddr5', '32gb', 'rgb', 'memory'],
+		tags: ['ram-memory', 'gskill', 'ddr5', '32gb-ram', 'rgb', 'memory-tag', 'hardware'], // Sử dụng slugs
+		labelIds: ['hang-moi-ve', 'cao-cap', 'gaming-gear'],
 		images: [{
 			url: 'https://placehold.co/400x300/C0C0C0/000000?text=GSkillRAMDDR5',
 			altText: 'RAM G.Skill Trident Z5 DDR5',
@@ -271,7 +284,8 @@ export const defaultProductsData: CreateProductDto[] = [
 			dung_luong: '1TB',
 			chuan_ket_noi: 'NVMe PCIe 4.0',
 		},
-		tags: ['ssd', 'samsung', 'nvme', 'pcie 4.0', '1tb', 'ổ cứng'],
+		tags: ['ssd-storage', 'samsung', 'nvme', 'pcie-4', '1tb-storage', 'o-cung', 'hardware'], // Sử dụng slugs
+		labelIds: ['ban-chay-nhat', 'cao-cap'],
 		images: [{
 			url: 'https://placehold.co/400x300/00A9E0/FFFFFF?text=Samsung980PRO',
 			altText: 'SSD Samsung 980 PRO 1TB',
@@ -291,7 +305,8 @@ export const defaultProductsData: CreateProductDto[] = [
 			socket: 'LGA1700',
 			ho_tro_ram: 'DDR5',
 		},
-		tags: ['mainboard', 'asus', 'rog', 'z790', 'ddr5', 'wifi 6e', 'bo mạch chủ'],
+		tags: ['mainboard-tag', 'asus', 'rog', 'z790-chipset', 'ddr5', 'wifi-6e', 'bo-mach-chu-tag', 'hardware'], // Sử dụng slugs
+		labelIds: ['hang-moi-ve', 'cao-cap', 'gaming-gear'],
 		images: [{
 			url: 'https://placehold.co/500x500/E81123/FFFFFF?text=ASUSZ790E',
 			altText: 'Mainboard ASUS ROG Strix Z790-E',
@@ -311,7 +326,8 @@ export const defaultProductsData: CreateProductDto[] = [
 			chuan_hieu_suat: '80+ Gold',
 			module: 'Full Modular',
 		},
-		tags: ['psu', 'nguồn', 'corsair', '850w', '80 plus gold', 'full modular'],
+		tags: ['psu', 'nguon-may-tinh', 'corsair', '850w-psu', '80-plus-gold', 'full-modular', 'hardware'], // Sử dụng slugs
+		labelIds: ['ban-chay-nhat'],
 		images: [{
 			url: 'https://placehold.co/400x400/FFD700/000000?text=CorsairRM850x',
 			altText: 'Nguồn Corsair RM850x',
@@ -331,7 +347,8 @@ export const defaultProductsData: CreateProductDto[] = [
 			mau_sac: 'Đen',
 			kich_thuoc_case: 'Mid-Tower',
 		},
-		tags: ['case', 'vỏ máy', 'nzxt', 'h5 flow', 'mid tower', 'atx'],
+		tags: ['case-pc', 'vo-may', 'nzxt', 'h5-flow', 'mid-tower', 'atx', 'hardware'], // Sử dụng slugs
+		labelIds: ['hang-moi-ve'],
 		images: [{
 			url: 'https://placehold.co/500x500/1A1A1A/FFFFFF?text=NZXTH5Flow',
 			altText: 'Vỏ Case NZXT H5 Flow',
@@ -352,7 +369,8 @@ export const defaultProductsData: CreateProductDto[] = [
 			ram: '32GB DDR5',
 			bo_nho_trong: '1TB NVMe SSD',
 		},
-		tags: ['pc', 'gaming', 'acer', 'predator', 'máy bộ', 'desktop'],
+		tags: ['pc', 'gaming', 'acer', 'predator', 'may-bo', 'desktop-pc', 'cao-cap', 'gaming-gear'], // Sử dụng slugs
+		labelIds: ['cao-cap', 'gaming-gear', 'ban-chay-nhat'],
 		images: [{
 			url: 'https://placehold.co/600x600/00ADEF/FFFFFF?text=PredatorOrion',
 			altText: 'PC Gaming Predator Orion 5000',
@@ -369,11 +387,12 @@ export const defaultProductsData: CreateProductDto[] = [
 		attributes: {
 			thuong_hieu: 'HP',
 			cpu: 'Intel Core i5-12400',
-			gpu: 'NVIDIA GeForce MX450', // Hoặc Intel Iris Xe
+			gpu: 'NVIDIA GeForce MX450',
 			ram: '16GB DDR4',
 			bo_nho_trong: '512GB SSD',
 		},
-		tags: ['pc', 'văn phòng', 'hp', 'envy', 'máy bộ', 'desktop'],
+		tags: ['pc', 'van-phong', 'hp', 'envy-hp', 'may-bo', 'desktop-pc'], // Sử dụng slugs
+		labelIds: ['gia-tot', 'online-exclusive'],
 		images: [{
 			url: 'https://placehold.co/600x600/999999/FFFFFF?text=HPEnvyDesktop',
 			altText: 'PC Văn Phòng HP Envy Desktop',
@@ -394,7 +413,8 @@ export const defaultProductsData: CreateProductDto[] = [
 			bo_nho_trong: '2TB NVMe Gen4 SSD + 4TB HDD',
 			nguon: '1200W 80+ Platinum',
 		},
-		tags: ['pc', 'đồ họa', 'custom build', 'ryzen 9', 'rtx 4090', 'workstation'],
+		tags: ['pc', 'do-hoa', 'custom-build', 'ryzen-9', 'rtx-4090', 'workstation-pc', 'cao-cap'], // Sử dụng slugs
+		labelIds: ['cao-cap', 'pre-order', 'limited-edition'],
 		images: [{ url: 'https://placehold.co/600x600/4A4A4A/FFFFFF?text=PCDOHOA', altText: 'PC Đồ Họa Custom' }],
 		isActive: true,
 	},
@@ -412,7 +432,8 @@ export const defaultProductsData: CreateProductDto[] = [
 			ram: 'Hỗ trợ tối đa 64GB DDR4 (chưa kèm)',
 			bo_nho_trong: 'Hỗ trợ M.2 NVMe SSD (chưa kèm)',
 		},
-		tags: ['mini pc', 'intel nuc', 'nhỏ gọn', 'htpc', 'văn phòng'],
+		tags: ['mini-pc-tag', 'intel-nuc', 'nho-gon', 'htpc-tag', 'van-phong'], // Sử dụng slugs
+		labelIds: ['hang-moi-ve', 'eco-friendly'],
 		images: [{
 			url: 'https://placehold.co/400x400/0068B5/FFFFFF?text=IntelNUC13',
 			altText: 'Mini PC Intel NUC 13 Pro',
@@ -433,7 +454,8 @@ export const defaultProductsData: CreateProductDto[] = [
 			tam_nen: 'IPS Black',
 			tan_so_quet: '60Hz',
 		},
-		tags: ['màn hình', 'dell', 'ultrasharp', '4k', 'ips', '27 inch', 'đồ họa'],
+		tags: ['man-hinh-tag', 'dell', 'ultrasharp', '4k-display', 'ips-panel', '27-inch-monitor', 'do-hoa'], // Sử dụng slugs
+		labelIds: ['cao-cap', 'ban-chay-nhat'],
 		images: [{
 			url: 'https://placehold.co/600x400/BFBFBF/000000?text=DellU2723QE',
 			altText: 'Màn Hình Dell U2723QE',
@@ -450,11 +472,12 @@ export const defaultProductsData: CreateProductDto[] = [
 		attributes: {
 			thuong_hieu: 'Logitech G',
 			loai_phim: 'Cơ (Mechanical)',
-			switch_type: 'GX Blue Clicky (có thể thay)', // Hoặc GX Red, GX Brown
+			switch_type: 'GX Blue Clicky (có thể thay)',
 			layout: 'TKL (Tenkeyless)',
 			ket_noi: 'Có dây (USB)',
 		},
-		tags: ['bàn phím cơ', 'logitech', 'gaming', 'tkl', 'rgb'],
+		tags: ['ban-phim-co-tag', 'logitech', 'gaming', 'tkl-keyboard', 'rgb', 'gaming-gear'], // Sử dụng slugs
+		labelIds: ['gaming-gear', 'ban-chay-nhat'],
 		images: [{
 			url: 'https://placehold.co/500x300/00B1F0/000000?text=LogiGProX',
 			altText: 'Bàn Phím Logitech G Pro X TKL',

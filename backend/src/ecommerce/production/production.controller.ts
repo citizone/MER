@@ -68,18 +68,29 @@ export class ProductsController {
 		description: 'Thứ tự sắp xếp ("asc" hoặc "desc")',
 		enum: ['asc', 'desc'],
 	})
-	@ApiOkResponse({ description: 'Danh sách sản phẩm đã phân trang.', type: PaginatedProductResponseDto })
+	@ApiQuery({ name: 'labelId', required: false, description: 'Lọc sản phẩm theo ID của một nhãn (Label ID - UUID)', type: String, format: 'uuid' }) // <<< THÊM QUERY CHO LABELID
+	@ApiOkResponse({ type: PaginatedProductResponseDto })
 	async findAll(
+		// ... các tham số @Query khác ...
 		@Query('page', new DefaultValuePipe(1), ParseIntPipe) page: number,
 		@Query('limit', new DefaultValuePipe(10), ParseIntPipe) limit: number,
 		@Query('search') search?: string,
-		@Query('categoryId') categoryId?: string, // Thêm categoryId
+		@Query('categoryId') categoryId?: string,
+		@Query('tagId') tagId?: string,
+		@Query('labelId') labelId?: string, // <<< THÊM THAM SỐ LABELID
 		@Query('sortBy') sortBy?: string,
 		@Query('sortOrder', new DefaultValuePipe('desc')) sortOrder?: 'asc' | 'desc',
 	): Promise<PaginatedProductResponseDto> {
 		const safeLimit = Math.min(limit, 100);
-		// Truyền categoryId vào service
-		return this.productsService.findAll(page, safeLimit, search, categoryId);
+		return this.productsService.findAll({
+			page: page,
+			limit: safeLimit,
+			search: search,
+			categoryIdInput: categoryId,
+			labelId: labelId,
+			sortBy: sortBy,
+			sortOrder: sortOrder
+		}); // <<< TRUYỀN LABELID VÀO SERVICE
 	}
 
 

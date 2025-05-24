@@ -77,6 +77,18 @@ export class CreateProductDto {
 	@IsOptional()
 	tags?: string[];
 
+	@ApiPropertyOptional({ // <<< THÊM LABEL IDS
+		type: [String],
+		format: 'uuid',
+		example: ['label-uuid-new', 'label-uuid-bestseller'],
+		description: 'Mảng các ID của nhãn (Label IDs) gắn với sản phẩm.',
+	})
+	@IsArray()
+	@IsUUID('4', { each: true, message: 'Mỗi labelId phải là một UUID hợp lệ phiên bản 4.' })
+	@IsOptional()
+	labelIds?: string[]; // <--- THÊM TRƯỜNG LABEL IDS
+
+
 	@IsObject()
 	@IsOptional()
 	attributes?: Record<string, any>; // <--- THÊM TRƯỜNG ATTRIBUTES

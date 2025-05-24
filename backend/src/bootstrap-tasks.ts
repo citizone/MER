@@ -18,8 +18,15 @@ import { FaqItemsSeederService } from '@faqs-items/seeders/faq-items.seeder';
 import { CustomersSeederService } from '@ecommerce-customer/seeders/customers.seeder';
 import { OrdersSeederService } from '@ecommerce-orders/seeders/orders.seeder';
 import { InvoicesSeederService } from '@ecommerce-invoices/seeders/invoices.seeder';
-import { ReviewsSeederService } from '@ecommerce/reviews/seeders/reviews.seeder';
-import { TagsSeederService } from '@ecommerce/tags/seeders/tags.seeder';
+import { ReviewsSeederService } from '@ecommerce-reviews/seeders/reviews.seeder';
+import { TagsSeederService } from '@ecommerce-tags/seeders/tags.seeder';
+import { DiscountsSeederService } from '@ecommerce-discounts/seeders/discounts.seeder';
+import { InventorySeederService } from '@ecommerce-inventory/seeders/inventory.seeder';
+import { PricesSeederService } from '@ecommerce-prices//seeders/prices.seeder';
+import { LabelsSeederService } from '@ecommerce/labels/seeders/labels.seeder';
+import { FlashSalesSeederService } from '@ecommerce-flash-sales/seeders/flash-sales.seeder';
+import { BrandsSeederService } from '@ecommerce-brands/seeders/brands.seeder';
+import { CollectionsSeederService } from '@ecommerce-collections/seeders/collections.seeder';
 
 /**
  * Kiểm tra kết nối MongoDB.
@@ -134,6 +141,12 @@ export async function runApplicationSeeders(app: INestApplication, logger: Logge
 			await attributesSeeder.seed();
 			logger.log(SEEDER_MESSAGES.SEEDING_MODULE_SUCCESS('Attributes'));
 
+			logger.log(SEEDER_MESSAGES.SEEDING_MODULE_START('Labels'));
+			const LabelsSeeder = app.get(LabelsSeederService);
+			await LabelsSeeder.clear();
+			await LabelsSeeder.seed();
+			logger.log(SEEDER_MESSAGES.SEEDING_MODULE_SUCCESS('Labels'));
+
 			logger.log(SEEDER_MESSAGES.SEEDING_MODULE_START('ProductOptions'));
 			const productOptionsSeeder = app.get(ProductOptionsSeederService);
 			await productOptionsSeeder.clear();
@@ -152,11 +165,47 @@ export async function runApplicationSeeders(app: INestApplication, logger: Logge
 			await productsSeeder.seed();
 			logger.log(SEEDER_MESSAGES.SEEDING_MODULE_SUCCESS('Products'));
 
+			logger.log(SEEDER_MESSAGES.SEEDING_MODULE_START('Discounts'));
+			const DiscountsSeeder = app.get(DiscountsSeederService);
+			await DiscountsSeeder.clear();
+			await DiscountsSeeder.seed();
+			logger.log(SEEDER_MESSAGES.SEEDING_MODULE_SUCCESS('Discounts'));
+
 			logger.log(SEEDER_MESSAGES.SEEDING_MODULE_START('Orders'));
 			const OrdersSeeder = app.get(OrdersSeederService);
 			await OrdersSeeder.clear();
 			await OrdersSeeder.seed();
 			logger.log(SEEDER_MESSAGES.SEEDING_MODULE_SUCCESS('Orders'));
+
+			logger.log(SEEDER_MESSAGES.SEEDING_MODULE_START('Inventory'));
+			const InventorySeeder = app.get(InventorySeederService);
+			await InventorySeeder.clear();
+			await InventorySeeder.seed();
+			logger.log(SEEDER_MESSAGES.SEEDING_MODULE_SUCCESS('Inventory'));
+
+			logger.log(SEEDER_MESSAGES.SEEDING_MODULE_START('Prices'));
+			const PricesSeeder = app.get(PricesSeederService);
+			await PricesSeeder.clear();
+			await PricesSeeder.seed();
+			logger.log(SEEDER_MESSAGES.SEEDING_MODULE_SUCCESS('Prices'));
+
+			logger.log(SEEDER_MESSAGES.SEEDING_MODULE_START(' FlashSales'));
+			const FlashSalesSeeder = app.get(FlashSalesSeederService);
+			await FlashSalesSeeder.clear();
+			await FlashSalesSeeder.seed();
+			logger.log(SEEDER_MESSAGES.SEEDING_MODULE_SUCCESS(' FlashSales'));
+
+			logger.log(SEEDER_MESSAGES.SEEDING_MODULE_START(' Brands'));
+			const BrandsSeeder = app.get(BrandsSeederService);
+			await BrandsSeeder.clear();
+			await BrandsSeeder.seed();
+			logger.log(SEEDER_MESSAGES.SEEDING_MODULE_SUCCESS(' Brands'));
+
+			logger.log(SEEDER_MESSAGES.SEEDING_MODULE_START(' Collections'));
+			const CollectionsSeeder = app.get(CollectionsSeederService);
+			await CollectionsSeeder.clear();
+			await CollectionsSeeder.seed();
+			logger.log(SEEDER_MESSAGES.SEEDING_MODULE_SUCCESS(' Collections'));
 
 			logger.log(SEEDER_MESSAGES.SEEDING_MODULE_START('Invoices'));
 			const InvoicesSeeder = app.get(InvoicesSeederService);

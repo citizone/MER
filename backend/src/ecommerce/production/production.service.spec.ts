@@ -93,7 +93,7 @@ describe('ProductsService', () => {
 
 	describe('findAll', () => {
 		it('should return all products', async () => {
-			const result = await service.findAll();
+			const result = await service.findAll({});
 			expect(result).toHaveLength(mockProductsStore.length);
 			expect(result[0]).toBeInstanceOf(ProductDto);
 		});

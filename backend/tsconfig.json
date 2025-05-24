@@ -124,6 +124,27 @@
 	  "@ecommerce-category/*": [
 		"src/ecommerce/category/*"
 	  ],
+	  "@ecommerce-brands/*": [
+		"src/ecommerce/brands/*"
+	  ],
+	  "@ecommerce-collections/*": [
+		"src/ecommerce/collections/*"
+	  ],
+	  "@ecommerce-labels/*": [
+		"src/ecommerce/labels/*"
+	  ],
+	  "@ecommerce-flash-sales/*": [
+		"src/ecommerce/flash-sales/*"
+	  ],
+	  "@ecommerce-inventory/*": [
+		"src/ecommerce/inventory/*"
+	  ],
+	  "@ecommerce-prices/*": [
+		"src/ecommerce/prices/*"
+	  ],
+	  "@ecommerce-discounts/*": [
+		"src/ecommerce/discounts/*"
+	  ],
 	  "@ecommerce-attributes/*": [
 		"src/ecommerce/attribute/*"
 	  ],
