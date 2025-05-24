@@ -32,17 +32,11 @@ import { TagsModule } from '@ecommerce-tags/tags.module';
 import { ReviewsModule } from '@ecommerce-reviews/reviews.module';
 import { TopicsCategoryModule } from '@topics-topic-category/topics-category.module';
 import { TopicsTopicModule } from '@topics-topic/topics-topic.module';
-import {
-	EcommerceProductionCollectionsModule,
-} from '@ecommerce/ecommerce-production-collections/ecommerce-production-collections.module';
+import { CollectionsModule } from '@ecommerce-collections/collections.module';
 import { InventoryModule } from '@ecommerce-inventory/inventory.module';
-import {
-	LabelsModule,
-} from '@ecommerce-labels/labels.module';
+import { LabelsModule } from '@ecommerce-labels/labels.module';
 import { ProductOptionsModule } from '@ecommerce-product-options/product-options.module';
-import {
-	PricesModule,
-} from '@ecommerce-prices/prices.module';
+import { PricesModule } from '@ecommerce-prices/prices.module';
 import { AuthModule } from '@auth/auth.module';
 import { JwtStrategy } from '@auth//jwt.strategy';
 import { PassportModule } from '@nestjs/passport';
@@ -97,7 +91,7 @@ import { JwtModule } from '@nestjs/jwt';
 		ProductsModule,
 		AttributesModule,
 		CategoriesModule,
-		EcommerceProductionCollectionsModule,
+		CollectionsModule,
 		InventoryModule,
 		LabelsModule,
 		ProductOptionsModule,

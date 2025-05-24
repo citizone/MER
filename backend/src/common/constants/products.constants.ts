@@ -151,4 +151,24 @@ export const DTO_API_PROPERTIES = {
 			IS_ACTIVE_DESC: 'Trạng thái hiển thị/hoạt động của thương hiệu',
 		},
 	},
+	ECOMMERCE_COLLECTION: {
+		CREATE: {
+			NAME_EXAMPLE: 'Bộ Sưu Tập Mùa Hè 2025',
+			NAME_DESC: 'Tên của bộ sưu tập',
+			SLUG_EXAMPLE: 'bo-suu-tap-mua-he-2025',
+			SLUG_DESC: 'Slug duy nhất cho URL (nếu không cung cấp, có thể tự tạo từ tên)',
+			DESCRIPTION_EXAMPLE: 'Những sản phẩm hot nhất cho mùa hè năng động.',
+			DESCRIPTION_DESC: 'Mô tả chi tiết về bộ sưu tập',
+			IMAGE_URL_EXAMPLE: 'https://example.com/collections/summer-2025.jpg',
+			IMAGE_URL_DESC: 'URL đến hình ảnh đại diện cho bộ sưu tập',
+			IS_ACTIVE_EXAMPLE: true,
+			IS_ACTIVE_DESC: 'Trạng thái hiển thị/hoạt động của bộ sưu tập',
+			PRODUCT_IDS_EXAMPLE: ['product-uuid-1', 'product-uuid-2'],
+			PRODUCT_IDS_DESC: 'Mảng các ID sản phẩm (UUIDs) thuộc bộ sưu tập này.',
+		},
+		UPDATE: {
+			PRODUCT_IDS_EXAMPLE: ['new-product-uuid-3', 'new-product-uuid-4'],
+			PRODUCT_IDS_DESC: 'Cập nhật mảng các ID sản phẩm. Gửi mảng rỗng để xóa tất cả sản phẩm khỏi bộ sưu tập.',
+		},
+	},
 };
