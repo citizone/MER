@@ -124,6 +124,9 @@
 	  "@ecommerce-category/*": [
 		"src/ecommerce/category/*"
 	  ],
+	  "@ecommerce-discounts/*": [
+		"src/ecommerce/discounts/*"
+	  ],
 	  "@ecommerce-attributes/*": [
 		"src/ecommerce/attribute/*"
 	  ],
