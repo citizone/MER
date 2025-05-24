@@ -1,7 +1,7 @@
 import { Module } from '@nestjs/common';
 import { AppController } from './app.controller';
 import { AppService } from './app.service';
-import { ConfigModule, ConfigService } from '@nestjs/config';
+import { ConfigModule } from '@nestjs/config';
 import { database_config } from '@configs/configuration.config';
 import * as Joi from 'joi';
 import { MongooseModule } from '@nestjs/mongoose';
@@ -26,31 +26,23 @@ import { EcommerceFlashSalesModule } from '@ecommerce/ecommerce-flash-sales/ecom
 import { InvoiceModule } from '@ecommerce-invoices/invoice.module';
 import { OrdersModule } from '@ecommerce-orders/orders.module';
 import { ProductsModule } from '@ecommerce-production/production.module';
-import {
-	AttributesModule,
-} from '@ecommerce/attribute/attributes.module';
-import {
-	CategoriesModule,
-} from '@ecommerce-category/categories.module';
-import {
-	EcommerceProductionCollectionsModule,
-} from '@ecommerce/ecommerce-production-collections/ecommerce-production-collections.module';
-import {
-	EcommerceProductionInventoryModule,
-} from '@ecommerce/ecommerce-production-inventory/ecommerce-production-inventory.module';
-import {
-	EcommerceProductionLabelsModule,
-} from '@ecommerce/ecommerce-production-labels/ecommerce-production-labels.module';
-import {
-	ProductOptionsModule,
-} from '@ecommerce-product-options/product-options.module';
-import {
-	EcommerceProductionPricesModule,
-} from '@ecommerce/ecommerce-production-prices/ecommerce-production-prices.module';
+import { AttributesModule } from '@ecommerce/attribute/attributes.module';
+import { CategoriesModule } from '@ecommerce-category/categories.module';
 import { TagsModule } from '@ecommerce-tags/tags.module';
 import { ReviewsModule } from '@ecommerce-reviews/reviews.module';
 import { TopicsCategoryModule } from '@topics-topic-category/topics-category.module';
 import { TopicsTopicModule } from '@topics-topic/topics-topic.module';
+import {
+	EcommerceProductionCollectionsModule,
+} from '@ecommerce/ecommerce-production-collections/ecommerce-production-collections.module';
+import { InventoryModule } from '@ecommerce-inventory/inventory.module';
+import {
+	EcommerceProductionLabelsModule,
+} from '@ecommerce/ecommerce-production-labels/ecommerce-production-labels.module';
+import { ProductOptionsModule } from '@ecommerce-product-options/product-options.module';
+import {
+	EcommerceProductionPricesModule,
+} from '@ecommerce/ecommerce-production-prices/ecommerce-production-prices.module';
 import { AuthModule } from '@auth/auth.module';
 import { JwtStrategy } from '@auth//jwt.strategy';
 import { PassportModule } from '@nestjs/passport';
@@ -106,7 +98,7 @@ import { JwtModule } from '@nestjs/jwt';
 		AttributesModule,
 		CategoriesModule,
 		EcommerceProductionCollectionsModule,
-		EcommerceProductionInventoryModule,
+		InventoryModule,
 		EcommerceProductionLabelsModule,
 		ProductOptionsModule,
 		EcommerceProductionPricesModule,
