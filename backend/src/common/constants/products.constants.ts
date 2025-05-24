@@ -102,4 +102,20 @@ export const DTO_API_PROPERTIES = {
 			PRIORITY_DESC: 'Cập nhật độ ưu tiên.',
 		},
 	},
+	ECOMMERCE_LABEL: {
+		CREATE: {
+			NAME_EXAMPLE: 'Hàng Mới Về',
+			NAME_DESC: 'Tên của nhãn (ví dụ: "Hàng Mới Về", "Bán Chạy")',
+			SLUG_EXAMPLE: 'hang-moi-ve',
+			SLUG_DESC: 'Slug duy nhất cho URL (nếu không cung cấp, có thể tự tạo từ tên)',
+			DESCRIPTION_EXAMPLE: 'Đánh dấu các sản phẩm mới được nhập kho.',
+			DESCRIPTION_DESC: 'Mô tả ngắn về nhãn',
+			COLOR_EXAMPLE: '#4CAF50',
+			COLOR_DESC: 'Mã màu HEX cho nhãn (ví dụ: #FF0000 cho màu đỏ).',
+			ICON_EXAMPLE: 'fa-star',
+			ICON_DESC: 'Tên class icon (ví dụ: từ FontAwesome) hoặc URL đến hình ảnh icon.',
+			IS_ACTIVE_EXAMPLE: true,
+			IS_ACTIVE_DESC: 'Trạng thái kích hoạt của nhãn.',
+		},
+	},
 };

@@ -37,8 +37,8 @@ import {
 } from '@ecommerce/ecommerce-production-collections/ecommerce-production-collections.module';
 import { InventoryModule } from '@ecommerce-inventory/inventory.module';
 import {
-	EcommerceProductionLabelsModule,
-} from '@ecommerce/ecommerce-production-labels/ecommerce-production-labels.module';
+	LabelsModule,
+} from '@ecommerce-labels/labels.module';
 import { ProductOptionsModule } from '@ecommerce-product-options/product-options.module';
 import {
 	PricesModule,
@@ -99,7 +99,7 @@ import { JwtModule } from '@nestjs/jwt';
 		CategoriesModule,
 		EcommerceProductionCollectionsModule,
 		InventoryModule,
-		EcommerceProductionLabelsModule,
+		LabelsModule,
 		ProductOptionsModule,
 		PricesModule,
 		TagsModule,

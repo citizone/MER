@@ -64,6 +64,17 @@ export class UpdateProductDto {
 	@IsOptional()
 	tags?: string[];
 
+	@ApiPropertyOptional({
+		type: [String],
+		format: 'uuid',
+		example: ['new-label-uuid-1', 'new-label-uuid-2'],
+		description: 'Cập nhật mảng các ID của nhãn (Label IDs). Gửi mảng rỗng để xóa tất cả các nhãn đã liên kết.',
+	})
+	@IsArray()
+	@IsUUID('4', { each: true, message: 'Mỗi labelId phải là một UUID hợp lệ phiên bản 4.' })
+	@IsOptional()
+	labelIds?: string[]; // <--- THÊM/GHI ĐÈ LABEL IDS
+
 	@IsObject()
 	@IsOptional()
 	attributes?: Record<string, any | null>; // <--- THÊM TRƯỜNG ATTRIBUTES (cho phép null để xóa)

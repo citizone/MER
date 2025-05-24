@@ -22,7 +22,7 @@ export class InventorySeederService {
 		}
 
 		// Lấy tất cả sản phẩm đã được seed
-		const productsResult = await this.productsService.findAll(1, 10000); // Lấy nhiều
+		const productsResult = await this.productsService.findAll({ page: 1, limit: 10000 }); // Lấy nhiều
 		if (!productsResult || productsResult.data.length === 0) {
 			this.logger.warn('Không có sản phẩm nào để tạo tồn kho. Đảm bảo ProductsSeeder đã chạy trước.');
 			return;

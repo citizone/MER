@@ -3,6 +3,9 @@ import { ProductsService } from '@ecommerce-production/production.service';
 import { defaultProductsData } from '@ecommerce-production/data/default-products.data';
 import { CreateProductDto } from '@ecommerce-production/dto/create-production.dto';
 import { CategoriesService } from '@ecommerce-category/categories.service';
+import { AttributesService } from '@ecommerce-attributes/attributes.service';
+import { TagsService } from '@ecommerce-tags/tags.service';
+import { LabelsService } from '@ecommerce-labels/labels.service';
 
 @Injectable()
 export class ProductsSeederService {
@@ -11,10 +14,14 @@ export class ProductsSeederService {
 
 	constructor(
 		private readonly productsService: ProductsService,
-		// Inject CategoriesService. Sử dụng forwardRef nếu có khả năng circular dependency
-		// giữa ProductsModule và CategoriesModule ở cấp độ module (không chỉ service).
 		@Inject(forwardRef(() => CategoriesService))
 		private readonly categoriesService: CategoriesService,
+		@Inject(forwardRef(() => AttributesService))
+		private readonly attributesService: AttributesService,
+		@Inject(forwardRef(() => TagsService))
+		private readonly tagsService: TagsService,
+		@Inject(forwardRef(() => LabelsService)) // <<< INJECT LABELSSERVICE
+		private readonly labelsService: LabelsService,
 	) {
 	}
 
@@ -65,7 +72,7 @@ export class ProductsSeederService {
 
 	async clear() {
 		this.logger.log('Bắt đầu xóa tất cả sản phẩm...');
-		const products = (await this.productsService.findAll()).data;
+		const products = (await this.productsService.findAll({})).data;
 		for (const product of products) {
 			try {
 				await this.productsService.remove(product.id);

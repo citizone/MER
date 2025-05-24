@@ -13,6 +13,10 @@ import { v4 as uuidv4 } from 'uuid';
 import { PaginatedProductResponseDto } from '@ecommerce-production/dto/paginated-product-response.dto';
 import { CategoriesService } from '@ecommerce-category/categories.service';
 import { AttributesService } from '@ecommerce-attributes/attributes.service'; // <<< IMPORT ATTRIBUTESSERVICE
+import { LabelsService as EcommerceLabelsService } from '@ecommerce-labels/labels.service'; // <<< IMPORT LABELSSERVICE
+import { LabelDto } from '@ecommerce-labels/dto/label.dto'; // <<< IMPORT LABELDTO
+import { TagDto as EcommerceTagDto } from '@ecommerce-tags/dto/tag.dto';
+import { TagsService } from '@ecommerce-tags/tags.service';
 
 
 // Interface nội bộ để định nghĩa cấu trúc Product trong store
@@ -25,6 +29,8 @@ interface Product {
 	stockQuantity?: number;
 	categoryId?: string; // Đã đổi từ category: string
 	tags?: string[];
+	tagIds?: string[];
+	labelIds?: string[]; // <<< THÊM LABEL IDS (mảng các ID của Label)
 	attributes?: Record<string, any>;
 	images?: { url: string; altText?: string }[];
 	weight?: number;
@@ -43,6 +49,10 @@ export class ProductsService {
 		private readonly categoriesService: CategoriesService,
 		@Inject(forwardRef(() => AttributesService))
 		private readonly attributesService: AttributesService,
+		@Inject(forwardRef(() => TagsService))
+		private readonly tagsService: TagsService,
+		@Inject(forwardRef(() => EcommerceLabelsService)) // <<< INJECT LABELSSERVICE
+		private readonly labelsService: EcommerceLabelsService,
 	) {
 	}
 
@@ -130,8 +140,15 @@ export class ProductsService {
 
 
 	async findAll(
-		page: number = 1, limit: number = 10, search?: string, categoryIdInput?: string, // Đổi tên để rõ ràng là input
-		sortBy?: string, sortOrder: 'asc' | 'desc' = 'desc',
+		{ page = 1, limit = 10, search, categoryIdInput, sortBy, labelId = '', sortOrder = 'desc' }: {
+			page?: number,
+			limit?: number,
+			search?: string,
+			categoryIdInput?: string,
+			labelId?: string | undefined,
+			sortBy?: string | undefined,
+			sortOrder?: 'asc' | 'desc'
+		},
 	): Promise<PaginatedProductResponseDto> {
 		const sanitizedPage = Math.max(1, Math.floor(Number(page)) || 1);
 		const sanitizedLimit = Math.max(1, Math.min(100, Math.floor(Number(limit)) || 10));
