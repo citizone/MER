@@ -30,7 +30,7 @@ import { AttributesModule } from '@ecommerce/attribute/attributes.module';
 import { CategoriesModule } from '@ecommerce-category/categories.module';
 import { TagsModule } from '@ecommerce-tags/tags.module';
 import { ReviewsModule } from '@ecommerce-reviews/reviews.module';
-import { TopicsCategoryModule } from '@topics-topic-category/topics-category.module';
+import { TopicCategoriesModule } from '@topics-topics-category/categories.module';
 import { TopicsTopicModule } from '@topics-topic/topics-topic.module';
 import { CollectionsModule } from '@ecommerce-collections/collections.module';
 import { InventoryModule } from '@ecommerce-inventory/inventory.module';
@@ -98,7 +98,7 @@ import { JwtModule } from '@nestjs/jwt';
 		PricesModule,
 		TagsModule,
 		ReviewsModule,
-		TopicsCategoryModule,
+		TopicCategoriesModule,
 		TopicsTopicModule,
 
 	],

@@ -1,6 +1,6 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { IsString, IsNotEmpty, IsOptional, Length, IsUUID, IsInt, Min } from 'class-validator';
-import { DTO_API_PROPERTIES } from '@common/constants/dto-api-properties.constants'; // Giả sử bạn có file này
+import { DTO_API_PROPERTIES } from '@common/constants/products.constants'; // Giả sử bạn có file này
 
 const TOPIC_CAT_PROPS = DTO_API_PROPERTIES.TOPIC_CATEGORY?.CREATE || {
 	NAME_EXAMPLE: 'Phát triển Bản thân',

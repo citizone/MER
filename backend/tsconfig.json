@@ -85,8 +85,8 @@
 	  "@topics-topic/*": [
 		"src/topics/topics-topic/*"
 	  ],
-	  "@topics-topic-category/*": [
-		"src/topics/topics-category/*"
+	  "@topics-topics-category/*": [
+		"src/topics/categories/*"
 	  ],
 	  "@auth/*": [
 		"src/auth/*"

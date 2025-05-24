@@ -27,6 +27,7 @@ import { LabelsSeederService } from '@ecommerce/labels/seeders/labels.seeder';
 import { FlashSalesSeederService } from '@ecommerce-flash-sales/seeders/flash-sales.seeder';
 import { BrandsSeederService } from '@ecommerce-brands/seeders/brands.seeder';
 import { CollectionsSeederService } from '@ecommerce-collections/seeders/collections.seeder';
+import { TopicCategoriesSeederService } from '@topics-topics-category/seeders/topic-categories.seeder';
 
 /**
  * Kiểm tra kết nối MongoDB.
@@ -107,6 +108,14 @@ export async function runApplicationSeeders(app: INestApplication, logger: Logge
 			logger.log(SEEDER_MESSAGES.SEEDING_MODULE_SUCCESS('Blog-Posts'));
 			logger.log(SEEDER_MESSAGES.BLOGS_SEEDING_SUCCESS);
 			// Blogs
+
+			// Topics
+			logger.log(SEEDER_MESSAGES.SEEDING_MODULE_START('TopicCategory'));
+			const TopicCategoriesSeeder = app.get(TopicCategoriesSeederService);
+			await TopicCategoriesSeeder.clear();
+			await TopicCategoriesSeeder.seed();
+			logger.log(SEEDER_MESSAGES.SEEDING_MODULE_SUCCESS('TopicCategory'));
+			// Topics
 
 			// Orther
 			logger.log(SEEDER_MESSAGES.SEEDING_MODULE_START('Contacts'));

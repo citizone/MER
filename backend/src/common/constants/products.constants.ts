@@ -171,4 +171,20 @@ export const DTO_API_PROPERTIES = {
 			PRODUCT_IDS_DESC: 'Cập nhật mảng các ID sản phẩm. Gửi mảng rỗng để xóa tất cả sản phẩm khỏi bộ sưu tập.',
 		},
 	},
+	TOPIC_CATEGORY: {
+		CREATE: {
+			NAME_EXAMPLE: 'Phát triển Bản thân',
+			NAME_DESC: 'Tên của danh mục chủ đề',
+			SLUG_EXAMPLE: 'phat-trien-ban-than',
+			SLUG_DESC: 'Slug duy nhất cho URL (nếu không cung cấp, có thể tự tạo từ tên)',
+			DESCRIPTION_EXAMPLE: 'Các chủ đề liên quan đến kỹ năng mềm, quản lý thời gian, lãnh đạo.',
+			DESCRIPTION_DESC: 'Mô tả chi tiết về danh mục chủ đề',
+			IMAGE_URL_EXAMPLE: 'https://placehold.co/400x300/FF9800/FFFFFF?text=PhatTrienBanThan',
+			IMAGE_URL_DESC: 'URL hình ảnh đại diện cho danh mục chủ đề',
+			PARENT_ID_EXAMPLE: 'uuid-cua-danh-muc-cha-topic',
+			PARENT_ID_DESC: 'ID của danh mục chủ đề cha (nếu đây là danh mục con)',
+			SORT_ORDER_EXAMPLE: 1,
+			SORT_ORDER_DESC: 'Thứ tự hiển thị của danh mục',
+		},
+	},
 };

@@ -1,4 +1,4 @@
-import { CreateTopicCategoryDto } from '../dto/create-topic-category.dto';
+import { CreateTopicCategoryDto } from '@topics-topics-category/dto/create-topic-category.dto';
 
 export const defaultTopicCategoriesData: CreateTopicCategoryDto[] = [
 	{

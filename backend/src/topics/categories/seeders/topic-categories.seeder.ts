@@ -1,14 +1,15 @@
 import { Injectable, Logger } from '@nestjs/common';
-import { TopicCategoriesService } from '../categories.service';
-import { defaultTopicCategoriesData } from '../data/default-topic-categories.data';
-import { CreateTopicCategoryDto } from '../dto/create-topic-category.dto';
+import { TopicCategoriesService } from '@topics-topics-category/categories.service';
+import { defaultTopicCategoriesData } from '@topics-topics-category/data/default-topic-categories.data';
+import { CreateTopicCategoryDto } from '@topics-topics-category/dto/create-topic-category.dto';
 
 @Injectable()
 export class TopicCategoriesSeederService {
 	private readonly logger = new Logger(TopicCategoriesSeederService.name);
 	private createdCategoriesMap = new Map<string, string>(); // slug -> id
 
-	constructor(private readonly categoriesService: TopicCategoriesService) {}
+	constructor(private readonly categoriesService: TopicCategoriesService) {
+	}
 
 	private async seedCategory(categoryData: CreateTopicCategoryDto, parentId?: string | null) {
 		const dataToCreate: CreateTopicCategoryDto = { ...categoryData };
