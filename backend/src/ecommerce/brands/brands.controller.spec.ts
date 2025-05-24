@@ -2,10 +2,8 @@ import { Test, TestingModule } from '@nestjs/testing';
 import { BrandsController } from '@ecommerce-brands/brands.controller';
 import { BrandsService } from '@ecommerce-brands/brands.service';
 import { CreateBrandDto } from '@ecommerce-brands/dto/create-brand.dto';
-import { UpdateBrandDto } from '@ecommerce-brands/dto/update-brand.dto';
 import { BrandDto } from '@ecommerce-brands/dto/brand.dto';
 import { PaginatedBrandResponseDto } from '@ecommerce-brands/dto/paginated-brand-response.dto';
-import { ConflictException, NotFoundException, HttpStatus } from '@nestjs/common';
 
 const mockBrandsService = {
 	create: jest.fn(),

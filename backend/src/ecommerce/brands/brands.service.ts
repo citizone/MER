@@ -1,4 +1,4 @@
-import { Injectable, NotFoundException, ConflictException } from '@nestjs/common';
+import { ConflictException, Injectable, NotFoundException } from '@nestjs/common';
 import { CreateBrandDto } from '@ecommerce-brands/dto/create-brand.dto';
 import { UpdateBrandDto } from '@ecommerce-brands/dto/update-brand.dto';
 import { BrandDto } from '@ecommerce-brands/dto/brand.dto';

@@ -1,6 +1,18 @@
 import {
-	Controller, Get, Post, Body, Patch, Param, Delete, HttpCode,
-	HttpStatus, Query, DefaultValuePipe, ParseIntPipe, ParseUUIDPipe, ParseBoolPipe,
+  Body,
+  Controller,
+  DefaultValuePipe,
+  Delete,
+  Get,
+  HttpCode,
+  HttpStatus,
+  Param,
+  ParseBoolPipe,
+  ParseIntPipe,
+  ParseUUIDPipe,
+  Patch,
+  Post,
+  Query,
 } from '@nestjs/common';
 import { BrandsService } from '@ecommerce-brands/brands.service';
 import { CreateBrandDto } from '@ecommerce-brands/dto/create-brand.dto';
@@ -8,15 +20,15 @@ import { UpdateBrandDto } from '@ecommerce-brands/dto/update-brand.dto';
 import { BrandDto } from '@ecommerce-brands/dto/brand.dto';
 import { PaginatedBrandResponseDto } from '@ecommerce-brands/dto/paginated-brand-response.dto';
 import {
-	ApiTags,
-	ApiOperation,
-	ApiResponse,
-	ApiParam,
-	ApiBody,
-	ApiCreatedResponse,
-	ApiOkResponse,
-	ApiNoContentResponse,
-	ApiQuery,
+  ApiBody,
+  ApiCreatedResponse,
+  ApiNoContentResponse,
+  ApiOkResponse,
+  ApiOperation,
+  ApiParam,
+  ApiQuery,
+  ApiResponse,
+  ApiTags,
 } from '@nestjs/swagger';
 
 @ApiTags('ecommerce/brands')

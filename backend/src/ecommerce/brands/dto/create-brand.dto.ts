@@ -1,5 +1,5 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
-import { IsString, IsNotEmpty, IsOptional, Length, Matches, IsUrl, IsBoolean } from 'class-validator';
+import { IsBoolean, IsNotEmpty, IsOptional, IsString, IsUrl, Length, Matches } from 'class-validator';
 import { DTO_API_PROPERTIES } from '@common/constants/products.constants'; // Giả sử bạn có file này
 
 const BRAND_PROPS = DTO_API_PROPERTIES.ECOMMERCE_BRAND?.CREATE || {
