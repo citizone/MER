@@ -3,7 +3,7 @@ export const DTO_API_PROPERTIES = {
 		URL_EXAMPLE: 'https://example.com/image1.jpg',
 		URL_DESC: 'URL của hình ảnh sản phẩm',
 		ALT_TEXT_EXAMPLE: 'Ảnh chính sản phẩm',
-		ALT_TEXT_DESC: 'Mô tả cho hình ảnh (alt text)'
+		ALT_TEXT_DESC: 'Mô tả cho hình ảnh (alt text)',
 	},
 	CREATE_PRODUCT: {
 		NAME_EXAMPLE: 'Áo Thun Cotton Cao Cấp',
@@ -31,7 +31,7 @@ export const DTO_API_PROPERTIES = {
 		IS_ACTIVE_EXAMPLE: true,
 		IS_ACTIVE_DESC: 'Trạng thái hiển thị sản phẩm (true: hiển thị, false: ẩn)',
 		TAG_IDS_EXAMPLE: ['tag-uuid-1', 'tag-uuid-2'],
-		TAG_IDS_DESC: 'Mảng các ID của thẻ (Tag IDs) gắn với sản phẩm.'
+		TAG_IDS_DESC: 'Mảng các ID của thẻ (Tag IDs) gắn với sản phẩm.',
 	},
 	FIND_ALL_PRODUCTS_BODY: { // <<< SECTION MỚI
 		PAGE_DESC: 'Số trang (mặc định: 1)',
@@ -68,6 +68,38 @@ export const DTO_API_PROPERTIES = {
 			LIMIT_EXAMPLE: 10,
 			SEARCH_DESC: 'Từ khóa tìm kiếm (trong tên, slug, mô tả thẻ)',
 			SEARCH_EXAMPLE: 'khuyến mãi',
-		}
+		},
+	},
+	ECOMMERCE_PRICE: {
+		CREATE: {
+			PRODUCT_ID_EXAMPLE: 'product-uuid-12345',
+			PRODUCT_ID_DESC: 'ID của sản phẩm (Product ID - UUID) mà giá này áp dụng cho.',
+			PRICE_EXAMPLE: 250000,
+			PRICE_DESC: 'Giá trị tiền tệ của mức giá này.',
+			CURRENCY_EXAMPLE: 'VND',
+			CURRENCY_DESC: 'Đơn vị tiền tệ (mặc định: VND).',
+			PRICE_LIST_NAME_EXAMPLE: 'Giá bán lẻ hè 2025',
+			PRICE_LIST_NAME_DESC: 'Tên của bảng giá hoặc loại giá (ví dụ: "Giá bán lẻ", "Giá khuyến mãi", "Giá VIP").',
+			START_DATE_EXAMPLE: '2025-06-01T00:00:00.000Z',
+			START_DATE_DESC: 'Ngày bắt đầu hiệu lực của mức giá này (ISO 8601).',
+			END_DATE_EXAMPLE: '2025-08-31T23:59:59.000Z',
+			END_DATE_DESC: 'Ngày kết thúc hiệu lực của mức giá này (ISO 8601). Để trống nếu không có ngày kết thúc.',
+			IS_ACTIVE_EXAMPLE: true,
+			IS_ACTIVE_DESC: 'Trạng thái kích hoạt của mức giá này.',
+			PRIORITY_EXAMPLE: 1,
+			PRIORITY_DESC: 'Độ ưu tiên của mức giá (số nhỏ hơn ưu tiên cao hơn, dùng để giải quyết xung đột nếu nhiều giá cùng áp dụng).',
+		},
+		UPDATE: {
+			PRICE_EXAMPLE: 240000,
+			PRICE_DESC: 'Cập nhật giá trị tiền tệ.',
+			START_DATE_EXAMPLE: '2025-06-05T00:00:00.000Z',
+			START_DATE_DESC: 'Cập nhật ngày bắt đầu hiệu lực.',
+			END_DATE_EXAMPLE: '2025-09-05T23:59:59.000Z',
+			END_DATE_DESC: 'Cập nhật ngày kết thúc hiệu lực.',
+			IS_ACTIVE_EXAMPLE: false,
+			IS_ACTIVE_DESC: 'Cập nhật trạng thái kích hoạt.',
+			PRIORITY_EXAMPLE: 2,
+			PRIORITY_DESC: 'Cập nhật độ ưu tiên.',
+		},
 	},
 };

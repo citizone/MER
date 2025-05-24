@@ -127,6 +127,9 @@
 	  "@ecommerce-inventory/*": [
 		"src/ecommerce/inventory/*"
 	  ],
+	  "@ecommerce-prices/*": [
+		"src/ecommerce/prices/*"
+	  ],
 	  "@ecommerce-discounts/*": [
 		"src/ecommerce/discounts/*"
 	  ],

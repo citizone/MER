@@ -18,10 +18,11 @@ import { FaqItemsSeederService } from '@faqs-items/seeders/faq-items.seeder';
 import { CustomersSeederService } from '@ecommerce-customer/seeders/customers.seeder';
 import { OrdersSeederService } from '@ecommerce-orders/seeders/orders.seeder';
 import { InvoicesSeederService } from '@ecommerce-invoices/seeders/invoices.seeder';
-import { ReviewsSeederService } from '@ecommerce/reviews/seeders/reviews.seeder';
-import { TagsSeederService } from '@ecommerce/tags/seeders/tags.seeder';
-import { DiscountsSeederService } from '@ecommerce/discounts/seeders/discounts.seeder';
-import { InventorySeederService } from '@ecommerce/inventory/seeders/inventory.seeder';
+import { ReviewsSeederService } from '@ecommerce-reviews/seeders/reviews.seeder';
+import { TagsSeederService } from '@ecommerce-tags/seeders/tags.seeder';
+import { DiscountsSeederService } from '@ecommerce-discounts/seeders/discounts.seeder';
+import { InventorySeederService } from '@ecommerce-inventory/seeders/inventory.seeder';
+import { PricesSeederService } from '@ecommerce-prices//seeders/prices.seeder';
 
 /**
  * Kiểm tra kết nối MongoDB.
@@ -171,6 +172,12 @@ export async function runApplicationSeeders(app: INestApplication, logger: Logge
 			await InventorySeeder.clear();
 			await InventorySeeder.seed();
 			logger.log(SEEDER_MESSAGES.SEEDING_MODULE_SUCCESS('Inventory'));
+
+			logger.log(SEEDER_MESSAGES.SEEDING_MODULE_START('Prices'));
+			const PricesSeeder = app.get(PricesSeederService);
+			await PricesSeeder.clear();
+			await PricesSeeder.seed();
+			logger.log(SEEDER_MESSAGES.SEEDING_MODULE_SUCCESS('Prices'));
 
 			logger.log(SEEDER_MESSAGES.SEEDING_MODULE_START('Invoices'));
 			const InvoicesSeeder = app.get(InvoicesSeederService);
