@@ -133,4 +133,22 @@ export const DTO_API_PROPERTIES = {
 			PRODUCTS_DESC: 'Danh sách các sản phẩm tham gia flash sale cùng với chi tiết giảm giá của chúng.',
 		},
 	},
+	ECOMMERCE_BRAND: {
+		CREATE: {
+			NAME_EXAMPLE: 'Apple',
+			NAME_DESC: 'Tên của thương hiệu',
+			SLUG_EXAMPLE: 'apple',
+			SLUG_DESC: 'Slug duy nhất cho URL (nếu không cung cấp, có thể tự tạo từ tên)',
+			DESCRIPTION_EXAMPLE: 'Các sản phẩm công nghệ cao cấp từ Apple.',
+			DESCRIPTION_DESC: 'Mô tả chi tiết về thương hiệu',
+			LOGO_URL_EXAMPLE: 'https://example.com/logos/apple.png',
+			LOGO_URL_DESC: 'URL đến hình ảnh logo của thương hiệu',
+			WEBSITE_URL_EXAMPLE: 'https://www.apple.com',
+			WEBSITE_URL_DESC: 'URL trang web chính thức của thương hiệu',
+			COUNTRY_OF_ORIGIN_EXAMPLE: 'USA',
+			COUNTRY_OF_ORIGIN_DESC: 'Quốc gia xuất xứ của thương hiệu',
+			IS_ACTIVE_EXAMPLE: true,
+			IS_ACTIVE_DESC: 'Trạng thái hiển thị/hoạt động của thương hiệu',
+		},
+	},
 };

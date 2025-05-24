@@ -19,7 +19,7 @@ import { PaymentMethodsModule } from '@payments/payment-methods/payment-methods.
 import { PaymentTransactionsModule } from '@payments/payment-transactions/payment-transactions.module';
 import { SettingsModule } from '@settings/settings.module';
 import { PermissionModule } from '@permission/permission.module';
-import { EcommerceBrandsModule } from '@ecommerce/ecommerce-brands/ecommerce-brands.module';
+import { BrandsModule } from '@ecommerce-brands/brands.module';
 import { CustomerModule } from '@ecommerce-customer/customer.module';
 import { DiscountsModule } from '@ecommerce-discounts/discounts.module';
 import { FlashSalesModule } from '@ecommerce-flash-sales/flash-sales.module';
@@ -88,7 +88,7 @@ import { JwtModule } from '@nestjs/jwt';
 		PaymentTransactionsModule,
 		SettingsModule,
 		PermissionModule,
-		EcommerceBrandsModule,
+		BrandsModule,
 		CustomerModule,
 		DiscountsModule,
 		FlashSalesModule,
