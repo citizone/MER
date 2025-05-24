@@ -10,7 +10,7 @@ export class InvoicesSeederService {
 	}
 
 	async seed() {
-		this.logger.log('Bắt đầu quá trình seeding dữ liệu hóa đơn...');
+		this.logger.log('Start Seeding invoice...');
 		for (const invoiceData of defaultInvoicesData) {
 			try {
 				let existingInvoice: any = null;
@@ -24,17 +24,17 @@ export class InvoicesSeederService {
 					this.logger.log(`Hóa đơn cho khách hàng "${invoiceData.customerId}" (ngày: ${invoiceData.invoiceDate}) đã tồn tại. Bỏ qua.`);
 				} else {
 					const created = await this.invoiceService.create(invoiceData);
-					this.logger.log(`Đã seed thành công hóa đơn: ${created.id} (Khách hàng: ${created.customerId})`);
+					this.logger.log(`Successfully Invoice: ${created.id} (Khách hàng: ${created.customerId})`);
 				}
 			} catch (error) {
 				this.logger.error(`Lỗi khi seeding hóa đơn cho khách hàng "${invoiceData.customerId}": ${error.message}`, error.stack);
 			}
 		}
-		this.logger.log('Quá trình seeding dữ liệu hóa đơn đã hoàn tất.');
+		this.logger.log('Seeding Successfully.');
 	}
 
 	async clear() {
-		this.logger.log('Bắt đầu xóa tất cả dữ liệu hóa đơn...');
+		this.logger.log('Start Delete Invoice...');
 		const result = await this.invoiceService.findAll(1, 10000);
 		for (const invoice of result.data) {
 			try {
@@ -44,6 +44,6 @@ export class InvoicesSeederService {
 				this.logger.error(`Lỗi khi xóa hóa đơn ID "${invoice.id}": ${error.message}`);
 			}
 		}
-		this.logger.log('Hoàn tất xóa tất cả dữ liệu hóa đơn.');
+		this.logger.log('Successfully Delete Invoice.');
 	}
 }

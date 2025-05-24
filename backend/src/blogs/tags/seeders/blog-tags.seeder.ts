@@ -19,7 +19,7 @@ export class BlogTagsSeederService {
 					this.logger.log(`Thẻ blog "${tagData.name}" (slug: ${existingTag.slug}) đã tồn tại. Bỏ qua.`);
 				} else {
 					const created = await this.tagsService.create(tagData);
-					this.logger.log(`Đã seed thành công thẻ blog: ${created.name} (ID: ${created.id})`);
+					this.logger.log(`Đã seed: ${created.name} (ID: ${created.id})`);
 				}
 			} catch (error) {
 				this.logger.error(`Lỗi khi seeding thẻ blog "${tagData.name}": ${error.message}`, error.stack);

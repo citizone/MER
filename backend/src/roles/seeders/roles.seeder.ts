@@ -19,7 +19,7 @@ export class RolesSeederService {
 					this.logger.log(`Role with key "${roleData.key}" already exists. Skipping.`);
 				} else {
 					await this.rolesService.create(roleData);
-					this.logger.log(`Successfully seeded role "${roleData.key}".`);
+					this.logger.log(`Successfully seeded "${roleData.key}".`);
 				}
 			} catch (error) {
 				this.logger.error(`Error seeding role "${roleData.key}": ${error.message}`, error.stack);

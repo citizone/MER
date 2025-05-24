@@ -61,7 +61,7 @@ export class ProductsSeederService {
 				};
 
 				await this.productsService.create(productToCreate);
-				this.logger.log(`Đã seed thành công sản phẩm: ${productToCreate.name} (SKU: ${productToCreate.sku})${actualCategoryId ? ` với categoryId: ${actualCategoryId}` : ''}.`);
+				this.logger.log(`Đã seed: ${productToCreate.name} (SKU: ${productToCreate.sku})${actualCategoryId ? ` với categoryId: ${actualCategoryId}` : ''}.`);
 
 			} catch (error) {
 				this.logger.error(`Lỗi khi seeding sản phẩm "${productSeedData.name}": ${error.message}`, error.stack);

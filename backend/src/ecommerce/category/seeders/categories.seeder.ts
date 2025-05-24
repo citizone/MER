@@ -22,7 +22,7 @@ export class CategoriesSeederService {
 					createdCategoryMap.set(categoryData.name, existingCategory.id);
 				} else {
 					const created = await this.categoriesService.create(categoryData);
-					this.logger.log(`Đã seed thành công danh mục: ${created.name} (ID: ${created.id})`);
+					this.logger.log(`Đã seed: ${created.name} `);
 					createdCategoryMap.set(created.name, created.id);
 				}
 			} catch (error) {

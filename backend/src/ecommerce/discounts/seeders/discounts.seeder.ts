@@ -80,7 +80,7 @@ export class DiscountsSeederService {
 				};
 
 				await this.discountsService.create(discountToCreate);
-				this.logger.log(`Đã seed thành công giảm giá: ${discountToCreate.name}${discountToCreate.code ? ` (Code: ${discountToCreate.code})` : ''}.`);
+				this.logger.log(`Đã seed: ${discountToCreate.name}${discountToCreate.code ? ` (Code: ${discountToCreate.code})` : ''}.`);
 
 			} catch (error) {
 				this.logger.error(`Lỗi khi seeding giảm giá "${discountSeed.name}": ${error.message}`, error.stack);

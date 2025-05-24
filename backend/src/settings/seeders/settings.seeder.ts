@@ -22,7 +22,7 @@ export class SettingsSeederService {
 					this.logger.log(`Setting with key "${settingData.key}" already exists. Skipping.`);
 				} else {
 					await this.settingsService.create(settingData);
-					this.logger.log(`Successfully seeded setting with key "${settingData.key}".`);
+					this.logger.log(`Successfully seeded "${settingData.key}".`);
 				}
 			} catch (error) {
 				this.logger.error(`Error seeding setting "${settingData.key}": ${error.message}`, error.stack);
