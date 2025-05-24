@@ -22,7 +22,7 @@ import { PermissionModule } from '@permission/permission.module';
 import { EcommerceBrandsModule } from '@ecommerce/ecommerce-brands/ecommerce-brands.module';
 import { CustomerModule } from '@ecommerce-customer/customer.module';
 import { DiscountsModule } from '@ecommerce-discounts/discounts.module';
-import { EcommerceFlashSalesModule } from '@ecommerce/ecommerce-flash-sales/ecommerce-flash-sales.module';
+import { FlashSalesModule } from '@ecommerce-flash-sales/flash-sales.module';
 import { InvoiceModule } from '@ecommerce-invoices/invoice.module';
 import { OrdersModule } from '@ecommerce-orders/orders.module';
 import { ProductsModule } from '@ecommerce-production/production.module';
@@ -91,7 +91,7 @@ import { JwtModule } from '@nestjs/jwt';
 		EcommerceBrandsModule,
 		CustomerModule,
 		DiscountsModule,
-		EcommerceFlashSalesModule,
+		FlashSalesModule,
 		OrdersModule,
 		InvoiceModule,
 		ProductsModule,

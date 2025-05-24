@@ -127,6 +127,9 @@
 	  "@ecommerce-labels/*": [
 		"src/ecommerce/labels/*"
 	  ],
+	  "@ecommerce-flash-sales/*": [
+		"src/ecommerce/flash-sales/*"
+	  ],
 	  "@ecommerce-inventory/*": [
 		"src/ecommerce/inventory/*"
 	  ],

@@ -24,6 +24,7 @@ import { DiscountsSeederService } from '@ecommerce-discounts/seeders/discounts.s
 import { InventorySeederService } from '@ecommerce-inventory/seeders/inventory.seeder';
 import { PricesSeederService } from '@ecommerce-prices//seeders/prices.seeder';
 import { LabelsSeederService } from '@ecommerce/labels/seeders/labels.seeder';
+import { FlashSalesSeederService } from '@ecommerce-flash-sales/seeders/flash-sales.seeder';
 
 /**
  * Kiểm tra kết nối MongoDB.
@@ -185,6 +186,12 @@ export async function runApplicationSeeders(app: INestApplication, logger: Logge
 			await PricesSeeder.clear();
 			await PricesSeeder.seed();
 			logger.log(SEEDER_MESSAGES.SEEDING_MODULE_SUCCESS('Prices'));
+
+			logger.log(SEEDER_MESSAGES.SEEDING_MODULE_START(' FlashSales'));
+			const FlashSalesSeeder = app.get(FlashSalesSeederService);
+			await FlashSalesSeeder.clear();
+			await FlashSalesSeeder.seed();
+			logger.log(SEEDER_MESSAGES.SEEDING_MODULE_SUCCESS(' FlashSales'));
 
 			logger.log(SEEDER_MESSAGES.SEEDING_MODULE_START('Invoices'));
 			const InvoicesSeeder = app.get(InvoicesSeederService);

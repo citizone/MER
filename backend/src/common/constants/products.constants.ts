@@ -118,4 +118,19 @@ export const DTO_API_PROPERTIES = {
 			IS_ACTIVE_DESC: 'Trạng thái kích hoạt của nhãn.',
 		},
 	},
+	ECOMMERCE_FLASH_SALE: {
+		CREATE: {
+			NAME_EXAMPLE: 'Flash Sale Giữa Tháng 6',
+			NAME_DESC: 'Tên của sự kiện flash sale',
+			DESC_EXAMPLE: 'Đại tiệc giảm giá giữa tháng 6 với hàng ngàn sản phẩm hot.',
+			DESC_DESC: 'Mô tả chi tiết về sự kiện flash sale',
+			START_DATE_EXAMPLE: '2025-06-15T10:00:00.000Z',
+			START_DATE_DESC: 'Ngày giờ bắt đầu flash sale (ISO 8601)',
+			END_DATE_EXAMPLE: '2025-06-15T14:00:00.000Z',
+			END_DATE_DESC: 'Ngày giờ kết thúc flash sale (ISO 8601)',
+			IS_ACTIVE_EXAMPLE: true,
+			IS_ACTIVE_DESC: 'Trạng thái kích hoạt của flash sale (Admin có thể bật/tắt)',
+			PRODUCTS_DESC: 'Danh sách các sản phẩm tham gia flash sale cùng với chi tiết giảm giá của chúng.',
+		},
+	},
 };
