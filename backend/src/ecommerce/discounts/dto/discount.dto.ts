@@ -1,5 +1,5 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
-import { DiscountType, DiscountScope } from '@ecommerce-discounts/dto/create-discount.dto';
+import { DiscountScope, DiscountType } from '@ecommerce-discounts/dto/create-discount.dto';
 
 // DTO rút gọn cho sản phẩm và danh mục trong DiscountDto
 export class DiscountProductInfoDto {

@@ -1,14 +1,14 @@
 import {
+	BadRequestException,
+	ConflictException,
+	forwardRef,
+	Inject,
 	Injectable,
 	NotFoundException,
-	ConflictException,
-	BadRequestException,
-	Inject,
-	forwardRef,
 } from '@nestjs/common';
-import { CreateDiscountDto, DiscountType, DiscountScope } from '@ecommerce-discounts/dto/create-discount.dto';
+import { CreateDiscountDto, DiscountScope, DiscountType } from '@ecommerce-discounts/dto/create-discount.dto';
 import { UpdateDiscountDto } from '@ecommerce-discounts/dto/update-discount.dto';
-import { DiscountDto, DiscountProductInfoDto, DiscountCategoryInfoDto } from '@ecommerce-discounts/dto/discount.dto';
+import { DiscountCategoryInfoDto, DiscountDto, DiscountProductInfoDto } from '@ecommerce-discounts/dto/discount.dto';
 import { PaginatedDiscountResponseDto } from '@ecommerce-discounts/dto/paginated-discount-response.dto';
 import { ProductsService } from '@ecommerce-production/production.service';
 import { CategoriesService as EcommerceCategoriesService } from '@ecommerce-category/categories.service';

@@ -1,4 +1,4 @@
-import { CreateDiscountDto, DiscountType, DiscountScope } from '@ecommerce-discounts/dto/create-discount.dto';
+import { CreateDiscountDto, DiscountScope, DiscountType } from '@ecommerce-discounts/dto/create-discount.dto';
 
 /**
  * LƯU Ý:

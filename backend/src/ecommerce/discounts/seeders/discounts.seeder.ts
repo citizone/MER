@@ -1,4 +1,4 @@
-import { Injectable, Logger, Inject, forwardRef } from '@nestjs/common';
+import { forwardRef, Inject, Injectable, Logger } from '@nestjs/common';
 import { DiscountsService } from '@ecommerce-discounts/discounts.service';
 import { defaultDiscountsData } from '@ecommerce-discounts/data/default-discounts.data';
 import { ProductsService } from '@ecommerce-production/production.service';

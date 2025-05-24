@@ -1,8 +1,7 @@
 import { PartialType } from '@nestjs/mapped-types';
-import { CreateDiscountDto } from '@ecommerce-discounts/dto/create-discount.dto';
-import { IsOptional, IsBoolean, IsDateString, IsInt, Min, IsArray, IsUUID, ValidateIf } from 'class-validator';
+import { CreateDiscountDto, DiscountScope } from '@ecommerce-discounts/dto/create-discount.dto'; // Import enum
+import { IsArray, IsBoolean, IsDateString, IsInt, IsOptional, IsUUID, Min, ValidateIf } from 'class-validator';
 import { ApiPropertyOptional } from '@nestjs/swagger';
-import { DiscountScope } from '@ecommerce-discounts/dto/create-discount.dto'; // Import enum
 
 export class UpdateDiscountDto extends PartialType(CreateDiscountDto) {
 	// Các trường như type, value, code thường không nên thay đổi sau khi tạo

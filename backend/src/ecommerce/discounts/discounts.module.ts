@@ -1,4 +1,4 @@
-import { Module, forwardRef } from '@nestjs/common';
+import { forwardRef, Module } from '@nestjs/common';
 import { DiscountsService } from '@ecommerce-discounts/discounts.service';
 import { DiscountsController } from '@ecommerce-discounts/discounts.controller';
 import { ProductsModule } from '@ecommerce-production/production.module';

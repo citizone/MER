@@ -1,7 +1,19 @@
 import {
-	Controller, Get, Post, Body, Patch, Param, Delete, HttpCode,
-	HttpStatus, Query, DefaultValuePipe, ParseIntPipe, ParseUUIDPipe, ParseBoolPipe,
-	NotFoundException,
+  Body,
+  Controller,
+  DefaultValuePipe,
+  Delete,
+  Get,
+  HttpCode,
+  HttpStatus,
+  NotFoundException,
+  Param,
+  ParseBoolPipe,
+  ParseIntPipe,
+  ParseUUIDPipe,
+  Patch,
+  Post,
+  Query,
 } from '@nestjs/common';
 import { DiscountsService } from '@ecommerce-discounts/discounts.service';
 import { CreateDiscountDto, DiscountType } from '@ecommerce-discounts/dto/create-discount.dto';
@@ -9,15 +21,15 @@ import { UpdateDiscountDto } from '@ecommerce-discounts/dto/update-discount.dto'
 import { DiscountDto } from '@ecommerce-discounts/dto/discount.dto';
 import { PaginatedDiscountResponseDto } from '@ecommerce-discounts/dto/paginated-discount-response.dto';
 import {
-	ApiTags,
-	ApiOperation,
-	ApiResponse,
-	ApiParam,
-	ApiBody,
-	ApiCreatedResponse,
-	ApiOkResponse,
-	ApiNoContentResponse,
-	ApiQuery,
+  ApiBody,
+  ApiCreatedResponse,
+  ApiNoContentResponse,
+  ApiOkResponse,
+  ApiOperation,
+  ApiParam,
+  ApiQuery,
+  ApiResponse,
+  ApiTags,
 } from '@nestjs/swagger';
 
 @ApiTags('ecommerce/discounts')

@@ -1,9 +1,20 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import {
-	IsString, IsNotEmpty, IsOptional, Length, IsNumber, Min, Max,
-	IsDateString, IsEnum, IsBoolean, IsArray, IsUUID, ValidateIf, Matches, IsInt,
+	IsArray,
+	IsBoolean,
+	IsDateString,
+	IsEnum,
+	IsInt,
+	IsNotEmpty,
+	IsNumber,
+	IsOptional,
+	IsString,
+	IsUUID,
+	Length,
+	Matches,
+	Min,
+	ValidateIf,
 } from 'class-validator';
-import { Type } from 'class-transformer';
 
 export enum DiscountType {
 	PERCENTAGE = 'percentage', // Giảm theo phần trăm
