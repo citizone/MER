@@ -73,7 +73,7 @@ export class PostsSeederService {
 				};
 
 				await this.postsService.create(postToCreate);
-				this.logger.log(`Đã seed thành công bài viết: ${postToCreate.title}`);
+				this.logger.log(`Đã seed: ${postToCreate.title}`);
 
 			} catch (error) {
 				this.logger.error(`Lỗi khi seeding bài viết "${postData.title}": ${error.message}`, error.stack);

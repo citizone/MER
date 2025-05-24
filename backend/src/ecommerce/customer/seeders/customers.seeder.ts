@@ -25,7 +25,7 @@ export class CustomersSeederService {
 					this.logger.log(`Khách hàng "${customerData.name}" (email: ${existingCustomer.email}) đã tồn tại. Bỏ qua.`);
 				} else {
 					const created = await this.customerService.create(customerData);
-					this.logger.log(`Đã seed thành công khách hàng: ${created.name} (ID: ${created.id})`);
+					this.logger.log(`Đã seed: ${created.name} (ID: ${created.id})`);
 				}
 			} catch (error) {
 				this.logger.error(`Lỗi khi seeding khách hàng "${customerData.name}": ${error.message}`, error.stack);

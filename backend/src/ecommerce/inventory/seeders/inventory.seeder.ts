@@ -15,7 +15,7 @@ export class InventorySeederService {
 	) {}
 
 	async seed() {
-		this.logger.log('Bắt đầu quá trình seeding tồn kho sản phẩm...');
+		this.logger.log('Start Seeding Inventory...');
 		if (!this.productsService) {
 			this.logger.error('ProductsService chưa được inject. Bỏ qua seeding tồn kho.');
 			return;
@@ -41,17 +41,17 @@ export class InventorySeederService {
 				const initialStock = product.stockQuantity !== undefined ? product.stockQuantity : Math.floor(Math.random() * 50) + 10; // Lấy từ product nếu có, hoặc random
 
 				await this.inventoryService.createInitialInventory(product.id, initialStock);
-				this.logger.log(`Đã tạo tồn kho ban đầu cho sản phẩm: ${product.name} (ID: ${product.id}) với số lượng: ${initialStock}.`);
+				this.logger.log(`Đã seed: ${product.name} với số lượng: ${initialStock}.`);
 
 			} catch (error) {
 				this.logger.error(`Lỗi khi seeding tồn kho cho sản phẩm "${product.name}" (ID: ${product.id}): ${error.message}`, error.stack);
 			}
 		}
-		this.logger.log('Quá trình seeding tồn kho sản phẩm đã hoàn tất.');
+		this.logger.log('Seeding Successfully.');
 	}
 
 	async clear() {
-		this.logger.log('Bắt đầu xóa tất cả bản ghi tồn kho...');
+		this.logger.log('Start Delete Inventory...');
 		const inventoryResult = await this.inventoryService.findAll(1, 10000);
 		for (const invItem of inventoryResult.data) {
 			try {
@@ -63,6 +63,6 @@ export class InventorySeederService {
 				this.logger.warn(`Lỗi khi xóa tồn kho cho sản phẩm ID "${invItem.product.id}": ${error.message}`);
 			}
 		}
-		this.logger.log('Hoàn tất xóa tất cả bản ghi tồn kho.');
+		this.logger.log('Successfully Delete Inventory.');
 	}
 }

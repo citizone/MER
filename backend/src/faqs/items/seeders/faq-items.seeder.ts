@@ -52,7 +52,7 @@ export class FaqItemsSeederService {
 				};
 
 				await this.faqItemsService.create(itemToCreate);
-				this.logger.log(`Đã seed thành công FAQ item: "${itemToCreate.question.substring(0, 50)}..."`);
+				this.logger.log(`Đã seed: "${itemToCreate.question.substring(0, 50)}..."`);
 
 			} catch (error) {
 				this.logger.error(`Lỗi khi seeding FAQ item "${itemData.question}": ${error.message}`, error.stack);

@@ -19,7 +19,7 @@ export class LabelsSeederService {
 					this.logger.log(`Nhãn "${labelData.name}" (slug: ${existingLabel.slug}) đã tồn tại. Bỏ qua.`);
 				} else {
 					const created = await this.labelsService.create(labelData);
-					this.logger.log(`Đã seed thành công nhãn: ${created.name} (ID: ${created.id})`);
+					this.logger.log(`Đã seed: ${created.name} (ID: ${created.id})`);
 				}
 			} catch (error) {
 				this.logger.error(`Lỗi khi seeding nhãn "${labelData.name}": ${error.message}`, error.stack);

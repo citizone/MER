@@ -25,7 +25,7 @@ export class BlogCategoriesSeederService {
 				this.createdCategoriesMap.set(dataToCreate.name, existingCategory.id);
 			} else {
 				const created = await this.categoriesService.create(dataToCreate);
-				this.logger.log(`Đã seed thành công danh mục blog: ${created.name} (ID: ${created.id})`);
+				this.logger.log(`Đã seed: ${created.name} (ID: ${created.id})`);
 				this.createdCategoriesMap.set(created.name, created.id);
 			}
 		} catch (error) {

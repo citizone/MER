@@ -18,7 +18,7 @@ export class ContactsSeederService {
 					this.logger.log(`Contact with email "${contactData.email}" already exists. Skipping.`);
 				} else {
 					await this.contactsService.create(contactData);
-					this.logger.log(`Successfully seeded contact: ${contactData.firstName} <span class="math-inline">\{contactData\.lastName\} \(</span>{contactData.email}).`);
+					this.logger.log(`Successfully seeded : ${contactData.firstName} - ${contactData.email}.`);
 				}
 			} catch (error) {
 				this.logger.error(`Error seeding contact "${contactData.email}": ${error.message}`, error.stack);

@@ -52,7 +52,7 @@ export class CollectionsSeederService {
 				};
 
 				await this.collectionsService.create(collectionToCreate);
-				this.logger.log(`Đã seed thành công bộ sưu tập: ${collectionToCreate.name}.`);
+				this.logger.log(`Đã seed: ${collectionToCreate.name}.`);
 
 			} catch (error) {
 				this.logger.error(`Lỗi khi seeding bộ sưu tập "${collectionSeed.name}": ${error.message}`, error.stack);

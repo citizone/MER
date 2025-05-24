@@ -38,11 +38,11 @@ export class PricesSeederService {
 				}
 
 				// (Tùy chọn) Kiểm tra xem bản ghi giá tương tự đã tồn tại chưa
-				// const existingPrice = await this.pricesService.findAll(1,1, actualProductId, priceSeed.priceListName, true);
-				// if(existingPrice.data.length > 0 && existingPrice.data[0].price === priceSeed.price) {
-				//    this.logger.log(`Giá "${priceSeed.priceListName}" cho sản phẩm SKU "${priceSeed.productSku}" đã tồn tại. Bỏ qua.`);
-				//    continue;
-				// }
+				const existingPrice = await this.pricesService.findAll(1,1, actualProductId, priceSeed.priceListName, true);
+				if(existingPrice.data.length > 0 && existingPrice.data[0].price === priceSeed.price) {
+				   this.logger.log(`Giá "${priceSeed.priceListName}" cho sản phẩm SKU "${priceSeed.productSku}" đã tồn tại. Bỏ qua.`);
+				   continue;
+				}
 
 				const priceToCreate: CreatePriceDto = {
 					productId: actualProductId,
@@ -57,7 +57,7 @@ export class PricesSeederService {
 				};
 
 				await this.pricesService.create(priceToCreate);
-				this.logger.log(`Đã seed thành công giá "${priceToCreate.priceListName}" cho sản phẩm SKU "${priceSeed.productSku}".`);
+				this.logger.log(`Đã seed: "${priceToCreate.priceListName}" cho sản phẩm SKU "${priceSeed.productSku}".`);
 
 			} catch (error) {
 				this.logger.error(`Lỗi khi seeding giá "${priceSeed.priceListName}" cho SKU "${priceSeed.productSku}": ${error.message}`, error.stack);

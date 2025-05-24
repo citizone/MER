@@ -23,7 +23,7 @@ export class FaqCategoriesSeederService {
 					this.logger.log(`Danh mục FAQ "${categoryData.name}" (slug: ${existingCategory.slug}) đã tồn tại. Bỏ qua.`);
 				} else {
 					const created = await this.categoriesService.create(categoryData);
-					this.logger.log(`Đã seed thành công danh mục FAQ: ${created.name} (ID: ${created.id})`);
+					this.logger.log(`Đã seed: ${created.name} (ID: ${created.id})`);
 				}
 			} catch (error) {
 				this.logger.error(`Lỗi khi seeding danh mục FAQ "${categoryData.name}": ${error.message}`, error.stack);

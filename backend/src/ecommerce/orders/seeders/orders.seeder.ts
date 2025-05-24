@@ -24,7 +24,7 @@ export class OrdersSeederService {
 					this.logger.log(`Đơn hàng cho khách hàng "${orderData.customerId}" (tổng giá: ${orderData.totalPrice}) đã tồn tại. Bỏ qua.`);
 				} else {
 					const created = await this.ordersService.create(orderData);
-					this.logger.log(`Đã seed thành công đơn hàng: ${created.id} (Khách hàng: ${created.customerId})`);
+					this.logger.log(`Đã seed: ${created.id} (Khách hàng: ${created.customerId})`);
 				}
 			} catch (error) {
 				this.logger.error(`Lỗi khi seeding đơn hàng cho khách hàng "${orderData.customerId}": ${error.message}`, error.stack);

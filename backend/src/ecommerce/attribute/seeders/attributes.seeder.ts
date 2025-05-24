@@ -20,7 +20,7 @@ export class AttributesSeederService {
 					this.logger.log(`Thuộc tính với khóa (key) "${attributeData.key}" đã tồn tại. Bỏ qua.`);
 				} else {
 					await this.attributesService.create(attributeData);
-					this.logger.log(`Đã seed thành công thuộc tính: ${attributeData.name} (Key: ${attributeData.key}).`);
+					this.logger.log(`Đã seed: ${attributeData.name} (Key: ${attributeData.key}).`);
 				}
 			} catch (error) {
 				this.logger.error(`Lỗi khi seeding thuộc tính "${attributeData.name}": ${error.message}`, error.stack);

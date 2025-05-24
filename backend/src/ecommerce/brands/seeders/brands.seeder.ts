@@ -19,7 +19,7 @@ export class BrandsSeederService {
 					this.logger.log(`Thương hiệu "${brandData.name}" (slug: ${existingBrand.slug}) đã tồn tại. Bỏ qua.`);
 				} else {
 					const created = await this.brandsService.create(brandData);
-					this.logger.log(`Đã seed thành công thương hiệu: ${created.name} (ID: ${created.id})`);
+					this.logger.log(`Đã seed: ${created.name}`);
 				}
 			} catch (error) {
 				this.logger.error(`Lỗi khi seeding thương hiệu "${brandData.name}": ${error.message}`, error.stack);

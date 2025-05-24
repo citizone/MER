@@ -42,7 +42,7 @@ export class ProductOptionsSeederService {
 					this.logger.log(`Tùy chọn "${optionData.value}" cho thuộc tính "${optionData.attributeKey}" đã tồn tại. Bỏ qua.`);
 				} else {
 					await this.productOptionsService.create(optionData);
-					this.logger.log(`Đã seed thành công tùy chọn: "${optionData.value}" cho thuộc tính "${optionData.attributeKey}".`);
+					this.logger.log(`Đã seed: "${optionData.value}" cho thuộc tính "${optionData.attributeKey}".`);
 				}
 			} catch (error) {
 				this.logger.error(`Lỗi khi seeding tùy chọn "${optionData.value}" cho thuộc tính "${optionData.attributeKey}": ${error.message}`, error.stack);

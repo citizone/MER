@@ -19,7 +19,7 @@ export class TagsSeederService {
 					this.logger.log(`Thẻ (ecommerce) "${tagData.name}" (slug: ${existingTag.slug}) đã tồn tại. Bỏ qua.`);
 				} else {
 					const created = await this.tagsService.create(tagData);
-					this.logger.log(`Đã seed thành công thẻ (ecommerce): ${created.name} (ID: ${created.id})`);
+					this.logger.log(`Đã seed: ${created.name} (ID: ${created.id})`);
 				}
 			} catch (error) {
 				this.logger.error(`Lỗi khi seeding thẻ (ecommerce) "${tagData.name}": ${error.message}`, error.stack);
