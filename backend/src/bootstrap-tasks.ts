@@ -31,6 +31,7 @@ import { TopicCategoriesSeederService } from '@topics-topics-category/seeders/to
 import { TopicItemsSeederService } from '@topics-topics/seeders/topic-items.seeder';
 import { TransactionsSeederService } from '@payments-transaction/seeders/transactions.seeder';
 import { PaymentMethodsSeederService } from '@payments-method/seeders/payment-methods.seeder';
+import { PaymentLogsSeederService } from '@payments-logs/seeders/payment-logs.seeder';
 
 /**
  * Kiểm tra kết nối MongoDB.
@@ -253,6 +254,12 @@ export async function runApplicationSeeders(app: INestApplication, logger: Logge
 			await PaymentMethodsSeeder.clear();
 			await PaymentMethodsSeeder.seed();
 			logger.log(SEEDER_MESSAGES.SEEDING_MODULE_SUCCESS('Payment-Methods'));
+
+			logger.log(SEEDER_MESSAGES.SEEDING_MODULE_START('Payment-Logs'));
+			const PaymentLogsSeeder = app.get(PaymentLogsSeederService);
+			await PaymentLogsSeeder.clear();
+			await PaymentLogsSeeder.seed();
+			logger.log(SEEDER_MESSAGES.SEEDING_MODULE_SUCCESS('Payment-Logs'));
 
 			logger.log(SEEDER_MESSAGES.PAYMENTS_SEEDING_SUCCESS);
 			// PAYMENTS
