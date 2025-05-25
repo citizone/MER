@@ -31,7 +31,7 @@ import { CategoriesModule } from '@ecommerce-category/categories.module';
 import { TagsModule } from '@ecommerce-tags/tags.module';
 import { ReviewsModule } from '@ecommerce-reviews/reviews.module';
 import { TopicCategoriesModule } from '@topics-topics-category/categories.module';
-import { TopicsTopicModule } from '@topics-topic/topics-topic.module';
+import { TopicItemsModule } from '@topics-topics/items.module';
 import { CollectionsModule } from '@ecommerce-collections/collections.module';
 import { InventoryModule } from '@ecommerce-inventory/inventory.module';
 import { LabelsModule } from '@ecommerce-labels/labels.module';
@@ -99,7 +99,7 @@ import { JwtModule } from '@nestjs/jwt';
 		TagsModule,
 		ReviewsModule,
 		TopicCategoriesModule,
-		TopicsTopicModule,
+		TopicItemsModule,
 
 	],
 	controllers: [AppController],

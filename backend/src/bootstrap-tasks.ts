@@ -28,6 +28,7 @@ import { FlashSalesSeederService } from '@ecommerce-flash-sales/seeders/flash-sa
 import { BrandsSeederService } from '@ecommerce-brands/seeders/brands.seeder';
 import { CollectionsSeederService } from '@ecommerce-collections/seeders/collections.seeder';
 import { TopicCategoriesSeederService } from '@topics-topics-category/seeders/topic-categories.seeder';
+import { TopicItemsSeederService } from '@topics-topics/seeders/topic-items.seeder';
 
 /**
  * Kiểm tra kết nối MongoDB.
@@ -36,7 +37,7 @@ export async function checkDatabaseConnection(app: INestApplication, logger: Log
 	logger.debug(SEEDER_MESSAGES.DB_CONNECTION_CHECK_ATTEMPT);
 	const mongooseConnection = app.get(getConnectionToken());
 	if (mongooseConnection.readyState !== 1) {
-		logger.error(SEEDER_MESSAGES.DB_NOT_CONNECTED);
+		// logger.error(SEEDER_MESSAGES.DB_NOT_CONNECTED);
 		throw new Error(SEEDER_MESSAGES.DB_NOT_CONNECTED);
 	}
 	logger.debug(SEEDER_MESSAGES.DB_CONNECTION_SUCCESS);
@@ -115,6 +116,12 @@ export async function runApplicationSeeders(app: INestApplication, logger: Logge
 			await TopicCategoriesSeeder.clear();
 			await TopicCategoriesSeeder.seed();
 			logger.log(SEEDER_MESSAGES.SEEDING_MODULE_SUCCESS('TopicCategory'));
+
+			logger.log(SEEDER_MESSAGES.SEEDING_MODULE_START('Topic-Items'));
+			const TopicItemsSeeder = app.get(TopicItemsSeederService);
+			await TopicItemsSeeder.clear();
+			await TopicItemsSeeder.seed();
+			logger.log(SEEDER_MESSAGES.SEEDING_MODULE_SUCCESS('Topic-Items'));
 			// Topics
 
 			// Orther
