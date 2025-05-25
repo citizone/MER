@@ -1,5 +1,5 @@
-import { ApiProperty } from '@nestjs/swagger';
-import { IsNotEmpty, IsOptional, IsString } from 'class-validator';
+import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
+import { IsArray, IsNotEmpty, IsOptional, IsString, Matches } from 'class-validator';
 
 export class CreateRoleDto {
 	@ApiProperty({
@@ -26,4 +26,16 @@ export class CreateRoleDto {
 	@IsString()
 	@IsOptional()
 	description?: string;
+
+
+	@ApiPropertyOptional({
+		type: [String],
+		example: ['product:create', 'product:read_list'],
+		description: 'Mảng các khóa (keys) của quyền được gán cho vai trò này.',
+	})
+	@IsArray()
+	@IsString({ each: true })
+	@Matches(/^[a-z0-9_:]+$/, { each: true, message: 'Mỗi khóa quyền phải hợp lệ.' })
+	@IsOptional()
+	permissionKeys?: string[]; // <<< THÊM MỚI
 }

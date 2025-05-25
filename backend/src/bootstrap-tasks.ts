@@ -32,6 +32,7 @@ import { TopicItemsSeederService } from '@topics-topics/seeders/topic-items.seed
 import { TransactionsSeederService } from '@payments-transaction/seeders/transactions.seeder';
 import { PaymentMethodsSeederService } from '@payments-method/seeders/payment-methods.seeder';
 import { PaymentLogsSeederService } from '@payments-logs/seeders/payment-logs.seeder';
+import { PermissionsSeederService } from '@permission/seeders/permissions.seeder';
 
 /**
  * Kiểm tra kết nối MongoDB.
@@ -71,6 +72,13 @@ export async function runApplicationSeeders(app: INestApplication, logger: Logge
 			await rolesSeeder.clear();
 			await rolesSeeder.seed();
 			logger.log(SEEDER_MESSAGES.SEEDING_MODULE_SUCCESS('Roles'));
+
+
+			logger.log(SEEDER_MESSAGES.SEEDING_MODULE_START('Permissions'));
+			const PermissionsSeeder = app.get(PermissionsSeederService);
+			await PermissionsSeeder.clear();
+			await PermissionsSeeder.seed();
+			logger.log(SEEDER_MESSAGES.SEEDING_MODULE_SUCCESS('Permissions'));
 
 			logger.log(SEEDER_MESSAGES.USER_SEEDING_SUCCESS);
 			// Users

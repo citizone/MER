@@ -1,9 +1,18 @@
 import { Module } from '@nestjs/common';
-import { PermissionService } from './permission.service';
-import { PermissionController } from './permission.controller';
+import { PermissionsService } from '@permission/permission.service';
+import { PermissionsController } from '@permission/permission.controller';
+import { PermissionsSeederService } from '@permission/seeders/permissions.seeder'; // Thêm import
 
 @Module({
-  controllers: [PermissionController],
-  providers: [PermissionService],
+	controllers: [PermissionsController],
+	providers: [
+		PermissionsService,
+		PermissionsSeederService, // Thêm SeederService vào providers
+	],
+	exports: [
+		PermissionsService,       // Export service để các module khác (như RolesModule) có thể dùng
+		PermissionsSeederService, // Export seeder service cho script seed chính
+	],
 })
-export class PermissionModule {}
+export class PermissionsModule {
+}
