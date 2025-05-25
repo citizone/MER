@@ -10,6 +10,7 @@ services:
             - ${API_PORT}:${API_PORT}
         volumes:
             - ./backend:/usr/src/app
+            - /usr/src/app/node_modules # Exclude node_modules from being overwritten by the host
         restart: unless-stopped
         env_file:
             - .env.dev
@@ -24,6 +25,8 @@ services:
             - MONGO_INITDB_ROOT_PASSWORD=${DATABASE_PASSWORD}
         expose:
             - ${DATABASE_PORT}
+        ports: # Optionally map mongo port to host for direct access if needed
+            - "${DATABASE_PORT}:${DATABASE_PORT}"
         volumes:
             - mongo-data:/data/db
         restart: unless-stopped
@@ -38,11 +41,36 @@ services:
             retries: 5
             start_period: 10s
 
+    mer_mongodb_2: # <-- Second MongoDB instance
+        container_name: ${DATABASE_HOST_2} # e.g., mer_mongodb_2 from .env.dev
+        image: mongo:latest
+        environment:
+            - MONGO_INITDB_ROOT_USERNAME=${DATABASE_USERNAME_2}
+            - MONGO_INITDB_ROOT_PASSWORD=${DATABASE_PASSWORD_2}
+        expose:
+            - ${DATABASE_PORT_2} # e.g., 27018
+        ports:
+            - "${DATABASE_PORT_2}:${DATABASE_PORT_2}" # Map to a different host port
+        volumes:
+            - mongo-data-2:/data/db # Use a different volume
+        restart: unless-stopped
+        env_file:
+            - .env.dev # Assumes new variables are in this file
+        networks:
+            - mer-network
+        healthcheck:
+            test: [ "CMD", "mongosh", "--eval", "db.adminCommand('ping')" ]
+            interval: 10s
+            timeout: 5s
+            retries: 5
+            start_period: 10s
+
     mer_mongo_express:
         container_name: mer_mongo_express
         image: mongo-express:latest
         environment:
-            - ME_CONFIG_MONGODB_URL=mongodb://${DATABASE_USERNAME}:${DATABASE_PASSWORD}@${DATABASE_HOST}:${DATABASE_PORT}/database?authSource=admin
+            - ME_CONFIG_MONGODB_URL=mongodb://${DATABASE_USERNAME}:${DATABASE_PASSWORD}@${DATABASE_HOST}:${DATABASE_PORT}/?authSource=admin
+            # Removed 'database' from the URL path as it's not standard for the connection string unless it's a specific db name
             - ME_CONFIG_BASICAUTH_USERNAME=${DATABASE_USERNAME}
             - ME_CONFIG_BASICAUTH_PASSWORD=${DATABASE_PASSWORD}
         ports:
@@ -55,6 +83,27 @@ services:
         networks:
             - mer-network
 
+    mer_admin_dev: # <-- New Next.js Admin Service
+        container_name: mer_admin_dev
+        image: mer_admin_dev:1.0.0
+        build:
+            context: ./admin # Path to the admin directory
+            target: development # Use the development stage from the Dockerfile
+        command: pnpm run dev # Command to start Next.js in dev mode (uses --turbopack)
+        ports:
+            - ${ADMIN_PORT:-3001}:3000 # Map host port (default 3000) to container port 3000
+        volumes:
+            - ./admin:/usr/src/app # Mount the admin app source code
+            - /usr/src/app/node_modules # Exclude node_modules
+            - /usr/src/app/.next # Exclude .next
+        restart: unless-stopped
+        env_file:
+            - .env.dev
+        networks:
+            - mer-network
+        depends_on: # Optional: if admin needs API to be up first
+            - mer_api_dev
+
 networks:
     mer-network:
         driver: bridge
@@ -62,3 +111,5 @@ networks:
 volumes:
     mongo-data:
         name: mongo-data
+    mongo-data-2:
+        name: mongo-data-2
