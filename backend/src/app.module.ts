@@ -15,8 +15,8 @@ import { ContactsModule } from '@src/contacts/contacts.module';
 import { FaqCategoriesModule } from '@faqs-categories/categories.module';
 import { FaqItemsModule } from '@faqs-items/items.module';
 import { PaymentLogsModule } from '@payments/payment-logs/payment-logs.module';
-import { PaymentMethodsModule } from '@payments/payment-methods/payment-methods.module';
-import { PaymentTransactionsModule } from '@payments/payment-transactions/payment-transactions.module';
+import { PaymentMethodsModule } from '@payments-method/payment-methods.module';
+import { TransactionsModule } from '@payments-transaction/transactions.module';
 import { SettingsModule } from '@settings/settings.module';
 import { PermissionModule } from '@permission/permission.module';
 import { BrandsModule } from '@ecommerce-brands/brands.module';
@@ -30,8 +30,8 @@ import { AttributesModule } from '@ecommerce/attribute/attributes.module';
 import { CategoriesModule } from '@ecommerce-category/categories.module';
 import { TagsModule } from '@ecommerce-tags/tags.module';
 import { ReviewsModule } from '@ecommerce-reviews/reviews.module';
-import { TopicsCategoryModule } from '@topics-topic-category/topics-category.module';
-import { TopicsTopicModule } from '@topics-topic/topics-topic.module';
+import { TopicCategoriesModule } from '@topics-topics-category/categories.module';
+import { TopicItemsModule } from '@topics-topics/items.module';
 import { CollectionsModule } from '@ecommerce-collections/collections.module';
 import { InventoryModule } from '@ecommerce-inventory/inventory.module';
 import { LabelsModule } from '@ecommerce-labels/labels.module';
@@ -79,7 +79,7 @@ import { JwtModule } from '@nestjs/jwt';
 		FaqItemsModule,
 		PaymentLogsModule,
 		PaymentMethodsModule,
-		PaymentTransactionsModule,
+		TransactionsModule,
 		SettingsModule,
 		PermissionModule,
 		BrandsModule,
@@ -98,8 +98,8 @@ import { JwtModule } from '@nestjs/jwt';
 		PricesModule,
 		TagsModule,
 		ReviewsModule,
-		TopicsCategoryModule,
-		TopicsTopicModule,
+		TopicCategoriesModule,
+		TopicItemsModule,
 
 	],
 	controllers: [AppController],

@@ -82,11 +82,11 @@
 	  "@ecommerce/*": [
 		"src/ecommerce/*"
 	  ],
-	  "@topics-topic/*": [
-		"src/topics/topics-topic/*"
+	  "@topics-topics-category/*": [
+		"src/topics/categories/*"
 	  ],
-	  "@topics-topic-category/*": [
-		"src/topics/topics-category/*"
+	  "@topics-topics/*": [
+		"src/topics/items/*"
 	  ],
 	  "@auth/*": [
 		"src/auth/*"
@@ -96,6 +96,12 @@
 	  ],
 	  "@blogs-categories/*": [
 		"src/blogs/category/*"
+	  ],
+	  "@payments-transaction/*": [
+		"src/payments/transactions/*"
+	  ],
+	  "@payments-method/*": [
+		"src/payments/payment-methods/*"
 	  ],
 	  "@faqs-categories/*": [
 		"src/faqs/categories/*"

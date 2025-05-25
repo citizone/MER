@@ -1,3 +1,9 @@
+export enum TopicItemStatus {
+	DRAFT = 'draft',
+	PUBLISHED = 'published',
+	ARCHIVED = 'archived',
+}
+
 export const DTO_API_PROPERTIES = {
 	PRODUCT_IMAGE: {
 		URL_EXAMPLE: 'https://example.com/image1.jpg',
@@ -171,4 +177,49 @@ export const DTO_API_PROPERTIES = {
 			PRODUCT_IDS_DESC: 'Cập nhật mảng các ID sản phẩm. Gửi mảng rỗng để xóa tất cả sản phẩm khỏi bộ sưu tập.',
 		},
 	},
+	TOPIC_CATEGORY: {
+		CREATE: {
+			NAME_EXAMPLE: 'Phát triển Bản thân',
+			NAME_DESC: 'Tên của danh mục chủ đề',
+			SLUG_EXAMPLE: 'phat-trien-ban-than',
+			SLUG_DESC: 'Slug duy nhất cho URL (nếu không cung cấp, có thể tự tạo từ tên)',
+			DESCRIPTION_EXAMPLE: 'Các chủ đề liên quan đến kỹ năng mềm, quản lý thời gian, lãnh đạo.',
+			DESCRIPTION_DESC: 'Mô tả chi tiết về danh mục chủ đề',
+			IMAGE_URL_EXAMPLE: 'https://placehold.co/400x300/FF9800/FFFFFF?text=PhatTrienBanThan',
+			IMAGE_URL_DESC: 'URL hình ảnh đại diện cho danh mục chủ đề',
+			PARENT_ID_EXAMPLE: 'uuid-cua-danh-muc-cha-topic',
+			PARENT_ID_DESC: 'ID của danh mục chủ đề cha (nếu đây là danh mục con)',
+			SORT_ORDER_EXAMPLE: 1,
+			SORT_ORDER_DESC: 'Thứ tự hiển thị của danh mục',
+		},
+	},
+	TOPIC_ITEM: {
+		CREATE: {
+			TITLE_EXAMPLE: '10 Cách Để Nâng Cao Kỹ Năng Giao Tiếp Hiệu Quả',
+			TITLE_DESC: 'Tiêu đề của mục chủ đề/bài viết',
+			SLUG_EXAMPLE: '10-cach-nang-cao-ky-nang-giao-tiep',
+			SLUG_DESC: 'Slug duy nhất cho URL (tự tạo nếu không cung cấp)',
+			CONTENT_EXAMPLE: '<p>Giao tiếp là một kỹ năng quan trọng...</p>',
+			CONTENT_DESC: 'Nội dung chi tiết (HTML hoặc Markdown)',
+			EXCERPT_EXAMPLE: 'Khám phá 10 phương pháp đã được chứng minh để cải thiện kỹ năng giao tiếp của bạn trong công việc và cuộc sống.',
+			EXCERPT_DESC: 'Đoạn trích ngắn của nội dung',
+			CATEGORY_ID_EXAMPLE: 'topic-cat-uuid-ky-nang-mem',
+			CATEGORY_ID_DESC: 'ID của danh mục chủ đề mà mục này thuộc về',
+			AUTHOR_ID_EXAMPLE: 'user-uuid-tac-gia',
+			AUTHOR_ID_DESC: 'ID của tác giả (nếu có)',
+			FEATURED_IMAGE_URL_EXAMPLE: 'https://placehold.co/1200x630/4DD0E1/FFFFFF?text=KyNangGiaoTiep',
+			FEATURED_IMAGE_URL_DESC: 'URL hình ảnh đại diện',
+			STATUS_EXAMPLE: TopicItemStatus.PUBLISHED,
+			STATUS_DESC: 'Trạng thái của mục chủ đề',
+			PUBLISHED_AT_EXAMPLE: '2025-05-25T10:00:00.000Z',
+			PUBLISHED_AT_DESC: 'Ngày dự kiến xuất bản (nếu muốn lên lịch)',
+			META_EXAMPLE: { keywords: 'giao tiếp, kỹ năng mềm', reading_time: '5 phút' },
+			META_DESC: 'Dữ liệu meta bổ sung',
+			IS_FEATURED_EXAMPLE: true,
+			IS_FEATURED_DESC: 'Đánh dấu là mục nổi bật',
+			SORT_ORDER_EXAMPLE: 1,
+			SORT_ORDER_DESC: 'Thứ tự hiển thị trong danh mục',
+		},
+	},
+
 };

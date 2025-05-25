@@ -27,6 +27,10 @@ export const SEEDER_MESSAGES = {
 	BLOGS_SEEDING_START: '✅ start seeded (Blogs).',
 	BLOGS_SEEDING_SUCCESS: '✅ Successfully (Blogs).',
 
+	// 	Payments Specific
+	PAYMENTS_SEEDING_START: '✅ start seeded (Payments).',
+	PAYMENTS_SEEDING_SUCCESS: '✅ Successfully (Payments).',
+
 	// Users Specific
 	USER_SEEDING_START: '✅ start seeded (Users).',
 	USER_SEEDING_SUCCESS: '✅ Successfully (Users).',
