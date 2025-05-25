@@ -1,20 +1,41 @@
 import { Test, TestingModule } from '@nestjs/testing';
-import { PermissionController } from './permission.controller';
-import { PermissionService } from './permission.service';
+import { PermissionsController } from '@permission/permission.controller';
+import { PermissionsService } from '@permission/permission.service';
+import { CreatePermissionDto } from '@permission/dto/create-permission.dto';
 
-describe('PermissionController', () => {
-  let controller: PermissionController;
+const mockPermissionsService = {
+	create: jest.fn(),
+	findAll: jest.fn(),
+	findOne: jest.fn(),
+	update: jest.fn(),
+	remove: jest.fn(),
+};
 
-  beforeEach(async () => {
-    const module: TestingModule = await Test.createTestingModule({
-      controllers: [PermissionController],
-      providers: [PermissionService],
-    }).compile();
+describe('PermissionsController', () => {
+	let controller: PermissionsController;
 
-    controller = module.get<PermissionController>(PermissionController);
-  });
+	beforeEach(async () => {
+		const module: TestingModule = await Test.createTestingModule({
+			controllers: [PermissionsController],
+			providers: [{ provide: PermissionsService, useValue: mockPermissionsService }],
+		}).compile();
 
-  it('should be defined', () => {
-    expect(controller).toBeDefined();
-  });
+		controller = module.get<PermissionsController>(PermissionsController);
+		jest.clearAllMocks();
+	});
+
+	it('should be defined', () => {
+		expect(controller).toBeDefined();
+	});
+
+	describe('create', () => {
+		it('should call service.create with dto', async () => {
+			const dto: CreatePermissionDto = { name: 'New Permission', key: 'new:perm' };
+			const mockResult = { id: '1', ...dto, createdAt: new Date(), updatedAt: new Date() };
+			mockPermissionsService.create.mockResolvedValue(mockResult);
+			await controller.create(dto);
+			expect(mockPermissionsService.create).toHaveBeenCalledWith(dto);
+		});
+	});
+	// Thêm các test khác
 });

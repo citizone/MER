@@ -14,6 +14,14 @@ export enum TransactionType {
 	ADJUSTMENT = 'adjustment', // Giao dịch điều chỉnh
 }
 
+export enum LogLevel {
+	INFO = 'info',
+	WARN = 'warn',
+	ERROR = 'error',
+	DEBUG = 'debug',
+	VERBOSE = 'verbose',
+}
+
 export const PAYMENTS = {
 	PAYMENTS_TRANSACTION: {
 		CREATE: {
@@ -76,8 +84,8 @@ export const PAYMENTS = {
 			ORDER_CODE_DESC: 'Mã đơn hàng',
 		},
 	},
-	PAYMENTS_METHOD:{
-		CREATE:{
+	PAYMENTS_METHOD: {
+		CREATE: {
 			NAME_EXAMPLE: 'Thẻ Tín Dụng/Ghi Nợ',
 			NAME_DESC: 'Tên hiển thị của phương thức thanh toán',
 			CODE_EXAMPLE: 'CREDIT_CARD',
@@ -95,5 +103,23 @@ export const PAYMENTS = {
 			INSTRUCTIONS_EXAMPLE: 'Vui lòng nhập thông tin thẻ của bạn một cách chính xác.',
 			INSTRUCTIONS_DESC: 'Hướng dẫn thanh toán cho người dùng (nếu cần).',
 		},
-	}
+	},
+	PAYMENTS_LOG: {
+		CREATE: {
+			TRANSACTION_ID_EXAMPLE: 'trans-uuid-abcdef',
+			TRANSACTION_ID_DESC: 'ID của giao dịch (Transaction ID - UUID) liên quan đến log này (nếu có).',
+			LEVEL_EXAMPLE: LogLevel.INFO,
+			LEVEL_DESC: 'Cấp độ của log (ví dụ: info, error, warn).',
+			MESSAGE_EXAMPLE: 'Payment gateway request sent.',
+			MESSAGE_DESC: 'Nội dung chính của log.',
+			CONTEXT_EXAMPLE: 'StripeIntegrationService',
+			CONTEXT_DESC: 'Ngữ cảnh hoặc module/service tạo ra log này.',
+			REQUEST_PAYLOAD_EXAMPLE: { amount: 1000, currency: 'VND' },
+			REQUEST_PAYLOAD_DESC: 'Dữ liệu request gửi đến cổng thanh toán hoặc service khác (nếu có).',
+			RESPONSE_PAYLOAD_EXAMPLE: { success: true, transactionId: 'ch_123' },
+			RESPONSE_PAYLOAD_DESC: 'Dữ liệu response nhận được (nếu có).',
+			ERROR_DETAILS_EXAMPLE: { stack: 'Error stack trace...', code: 'card_declined' },
+			ERROR_DETAILS_DESC: 'Chi tiết lỗi (nếu log này là một lỗi).',
+		},
+	},
 };

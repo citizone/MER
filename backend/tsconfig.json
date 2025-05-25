@@ -103,6 +103,9 @@
 	  "@payments-method/*": [
 		"src/payments/payment-methods/*"
 	  ],
+	  "@payments-logs/*": [
+		"src/payments/payment-logs/*"
+	  ],
 	  "@faqs-categories/*": [
 		"src/faqs/categories/*"
 	  ],
