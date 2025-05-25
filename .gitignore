@@ -26,6 +26,11 @@ admin/.next
 admin/next*
 admin/next/*
 
+.vscode
+admin/.vscode
+admin/.vscode*
+admin/.vscode/*
+
 admin/node_modules
 admin/node_modules/*
 admin/node_modules*

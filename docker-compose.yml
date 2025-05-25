@@ -1,3 +1,5 @@
+version: '3.8'
+
 services:
     mer_api_dev:
         container_name: mer_api_dev
