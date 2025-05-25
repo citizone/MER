@@ -6,7 +6,7 @@ import { v4 as uuidv4 } from 'uuid';
 import { faker } from '@faker-js/faker';
 import { Gender, UserRole, UserStatus } from '@common/constants/user'; // Adjust path
 import { SEEDER } from '@common/constants/seeder.constants'; // Adjust path
-import { User, UserDocument } from '@users/schemas/user.schema'; // Adjust path
+import { User, UserDocument } from '@users-mer/users/schemas/user.schema'; // Adjust path
 import { defaultCustomUsersData } from '@seeders/data/default-users.data'; // Adjust path to the new data file
 
 // It's good practice to have interfaces in their own files, e.g., 'user-seeder.interface.ts'

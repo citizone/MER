@@ -1,8 +1,8 @@
 import { ConflictException, Injectable, Logger, NotFoundException } from '@nestjs/common';
-import { CreatePermissionDto } from '@permission/dto/create-permission.dto';
-import { UpdatePermissionDto } from '@permission/dto/update-permission.dto';
-import { PermissionDto } from '@permission/dto/permission.dto';
-import { PaginatedPermissionResponseDto } from '@permission/dto/paginated-permission-response.dto';
+import { CreatePermissionDto } from '@users-mer/permission/dto/create-permission.dto';
+import { UpdatePermissionDto } from '@users-mer/permission/dto/update-permission.dto';
+import { PermissionDto } from '@users-mer/permission/dto/permission.dto';
+import { PaginatedPermissionResponseDto } from '@users-mer/permission/dto/paginated-permission-response.dto';
 import { v4 as uuidv4 } from 'uuid';
 
 interface Permission {

@@ -1,7 +1,7 @@
 import { Module } from '@nestjs/common';
-import { RolesService } from '@roles/roles.service';
-import { RolesController } from '@roles/roles.controller';
-import { RolesSeederService } from '@roles/seeders/roles.seeder'; // Thêm import
+import { RolesService } from '@users-mer/roles/roles.service';
+import { RolesController } from '@users-mer/roles/roles.controller';
+import { RolesSeederService } from '@users-mer/roles/seeders/roles.seeder'; // Thêm import
 
 @Module({
 	controllers: [RolesController],

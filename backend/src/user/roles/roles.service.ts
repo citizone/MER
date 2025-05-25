@@ -1,7 +1,7 @@
 import { ConflictException, Injectable, NotFoundException } from '@nestjs/common';
-import { CreateRoleDto } from '@roles/dto/create-role.dto';
-import { UpdateRoleDto } from '@roles/dto/update-role.dto';
-import { RoleDto } from '@roles/dto/role.dto';
+import { CreateRoleDto } from '@users-mer/roles/dto/create-role.dto';
+import { UpdateRoleDto } from '@users-mer/roles/dto/update-role.dto';
+import { RoleDto } from '@users-mer/roles/dto/role.dto';
 
 interface Role {
 	key: string;

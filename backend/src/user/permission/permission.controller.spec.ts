@@ -1,7 +1,7 @@
 import { Test, TestingModule } from '@nestjs/testing';
-import { PermissionsController } from '@permission/permission.controller';
-import { PermissionsService } from '@permission/permission.service';
-import { CreatePermissionDto } from '@permission/dto/create-permission.dto';
+import { PermissionsController } from '@users-mer/permission/permission.controller';
+import { PermissionsService } from '@users-mer/permission/permission.service';
+import { CreatePermissionDto } from '@users-mer/permission/dto/create-permission.dto';
 
 const mockPermissionsService = {
 	create: jest.fn(),

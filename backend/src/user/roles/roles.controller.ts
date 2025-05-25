@@ -1,8 +1,8 @@
 import { Body, Controller, Delete, Get, HttpCode, HttpStatus, Param, Patch, Post } from '@nestjs/common';
-import { RolesService } from '@roles/roles.service';
-import { CreateRoleDto } from '@roles/dto/create-role.dto';
-import { UpdateRoleDto } from '@roles/dto/update-role.dto';
-import { RoleDto } from '@roles/dto/role.dto';
+import { RolesService } from '@users-mer/roles/roles.service';
+import { CreateRoleDto } from '@users-mer/roles/dto/create-role.dto';
+import { UpdateRoleDto } from '@users-mer/roles/dto/update-role.dto';
+import { RoleDto } from '@users-mer/roles/dto/role.dto';
 import { ApiBody, ApiOperation, ApiParam, ApiResponse, ApiTags } from '@nestjs/swagger';
 
 @ApiTags('roles')

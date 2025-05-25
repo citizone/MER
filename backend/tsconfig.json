@@ -4,8 +4,8 @@
 	  "@modules/*": [
 		"src/modules/*"
 	  ],
-	  "@users/*": [
-		"src/users/*"
+	  "@users-mer/*": [
+		"src/user/*"
 	  ],
 	  "@configs/*": [
 		"src/configs/*"

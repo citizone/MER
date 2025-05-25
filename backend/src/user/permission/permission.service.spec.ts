@@ -1,6 +1,6 @@
 import { Test, TestingModule } from '@nestjs/testing';
-import { PermissionsService } from '@permission/permission.service';
-import { CreatePermissionDto } from '@permission/dto/create-permission.dto';
+import { PermissionsService } from '@users-mer/permission/permission.service';
+import { CreatePermissionDto } from '@users-mer/permission/dto/create-permission.dto';
 import { ConflictException } from '@nestjs/common';
 import { v4 as uuidv4 } from 'uuid';
 

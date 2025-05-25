@@ -1,5 +1,5 @@
 import { ApiProperty } from '@nestjs/swagger';
-import { Gender, UserRole, UserStatus } from '@common/constants/user';
+import { Gender, UserRole, UserStatus } from '@constants/user';
 
 export class UserResponseDto {
 	@ApiProperty({ description: 'Unique identifier of the user', example: '550e8400-e29b-41d4-a716-446655440000' })
