@@ -76,4 +76,24 @@ export const PAYMENTS = {
 			ORDER_CODE_DESC: 'Mã đơn hàng',
 		},
 	},
+	PAYMENTS_METHOD:{
+		CREATE:{
+			NAME_EXAMPLE: 'Thẻ Tín Dụng/Ghi Nợ',
+			NAME_DESC: 'Tên hiển thị của phương thức thanh toán',
+			CODE_EXAMPLE: 'CREDIT_CARD',
+			CODE_DESC: 'Mã duy nhất cho phương thức thanh toán (ví dụ: CREDIT_CARD, MOMO, BANK_TRANSFER, COD). Chỉ chữ hoa, số, dấu gạch dưới.',
+			DESCRIPTION_EXAMPLE: 'Chấp nhận thanh toán qua Visa, Mastercard, JCB.',
+			DESCRIPTION_DESC: 'Mô tả chi tiết về phương thức thanh toán',
+			LOGO_URL_EXAMPLE: 'https://example.com/logos/credit_card.png',
+			LOGO_URL_DESC: 'URL đến hình ảnh logo của phương thức thanh toán',
+			IS_ENABLED_EXAMPLE: true,
+			IS_ENABLED_DESC: 'Trạng thái kích hoạt của phương thức thanh toán',
+			SORT_ORDER_EXAMPLE: 1,
+			SORT_ORDER_DESC: 'Thứ tự hiển thị của phương thức thanh toán',
+			CONFIGURATION_EXAMPLE: { merchantId: 'your_merchant_id', feePercentage: 2.5 },
+			CONFIGURATION_DESC: 'Cấu hình riêng cho phương thức thanh toán (ví dụ: thông tin merchant, phí).',
+			INSTRUCTIONS_EXAMPLE: 'Vui lòng nhập thông tin thẻ của bạn một cách chính xác.',
+			INSTRUCTIONS_DESC: 'Hướng dẫn thanh toán cho người dùng (nếu cần).',
+		},
+	}
 };

@@ -15,7 +15,7 @@ import { ContactsModule } from '@src/contacts/contacts.module';
 import { FaqCategoriesModule } from '@faqs-categories/categories.module';
 import { FaqItemsModule } from '@faqs-items/items.module';
 import { PaymentLogsModule } from '@payments/payment-logs/payment-logs.module';
-import { PaymentMethodsModule } from '@payments/payment-methods/payment-methods.module';
+import { PaymentMethodsModule } from '@payments-method/payment-methods.module';
 import { TransactionsModule } from '@payments-transaction/transactions.module';
 import { SettingsModule } from '@settings/settings.module';
 import { PermissionModule } from '@permission/permission.module';
