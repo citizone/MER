@@ -1,6 +1,6 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { IsNotEmpty, IsOptional, IsString, Length, Matches } from 'class-validator';
-import { DTO_API_PROPERTIES } from '@common/constants/user'; // Giả sử bạn có file này
+import { DTO_API_PROPERTIES } from '@constants/user'; // Giả sử bạn có file này
 
 const PERM_PROPS = DTO_API_PROPERTIES.PERMISSION?.CREATE || {
 	NAME_EXAMPLE: 'Tạo Sản Phẩm',

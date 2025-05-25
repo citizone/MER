@@ -13,14 +13,14 @@ import {
 	ValidationPipe,
 } from '@nestjs/common';
 import { ApiBody, ApiOperation, ApiResponse, ApiTags } from '@nestjs/swagger';
-import { UsersService } from '@users/users.service';
-import { CreateUserDto } from '@users/dto/create-user.dto';
-import { UpdateUserDto } from '@users/dto/update-user.dto';
-import { GetUserPageLimitDto } from '@users/dto/get-user-page-limit.dto';
-import { SearchUserDto } from '@users/dto/search-user.dto';
+import { UsersService } from '@users-mer/users/users.service';
+import { CreateUserDto } from '@users-mer/users/dto/create-user.dto';
+import { UpdateUserDto } from '@users-mer/users/dto/update-user.dto';
+import { GetUserPageLimitDto } from '@users-mer/users/dto/get-user-page-limit.dto';
+import { SearchUserDto } from '@users-mer/users/dto/search-user.dto';
 import { ApiResponseHelper } from '@common/helpers/api-response.helper';
 import { SuccessResponse } from '@common/interfaces/success-response.interface';
-import { UserResponseDto } from '@users/dto/user-response.dto';
+import { UserResponseDto } from '@users-mer/users/dto/user-response.dto';
 
 export const IS_PUBLIC_KEY = 'isPublic';
 export const Public = () => SetMetadata(IS_PUBLIC_KEY, true);

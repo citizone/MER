@@ -13,10 +13,10 @@ import {
 	Post,
 	Query,
 } from '@nestjs/common';
-import { PermissionsService } from '@permission/permission.service';
-import { CreatePermissionDto } from '@permission/dto/create-permission.dto';
-import { UpdatePermissionDto } from '@permission/dto/update-permission.dto';
-import { PermissionDto } from '@permission/dto/permission.dto';
+import { PermissionsService } from '@users-mer/permission/permission.service';
+import { CreatePermissionDto } from '@users-mer/permission/dto/create-permission.dto';
+import { UpdatePermissionDto } from '@users-mer/permission/dto/update-permission.dto';
+import { PermissionDto } from '@users-mer/permission/dto/permission.dto';
 import { PaginatedPermissionResponseDto } from './dto/paginated-permission-response.dto';
 import {
 	ApiBody,

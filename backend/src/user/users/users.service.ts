@@ -3,10 +3,10 @@ import { InjectModel } from '@nestjs/mongoose';
 import { Model, SortOrder } from 'mongoose';
 import { v4 as uuidv4, validate as isValidUUID } from 'uuid';
 import * as bcryptjs from 'bcryptjs';
-import { CreateUserDto } from '@users/dto/create-user.dto';
-import { UpdateUserDto } from '@users/dto/update-user.dto';
-import { SearchUserDto } from '@users/dto/search-user.dto';
-import { User, UserDocument } from '@users/schemas/user.schema';
+import { CreateUserDto } from '@users-mer/users/dto/create-user.dto';
+import { UpdateUserDto } from '@users-mer/users/dto/update-user.dto';
+import { SearchUserDto } from '@users-mer/users/dto/search-user.dto';
+import { User, UserDocument } from '@users-mer/users/schemas/user.schema';
 import { USER_ERRORS } from '@common/errors/error.constants';
 
 @Injectable()

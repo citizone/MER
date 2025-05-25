@@ -1,7 +1,7 @@
 import { INestApplication, Logger } from '@nestjs/common';
 import { getConnectionToken } from '@nestjs/mongoose';
 import { UserSeeder } from '@seeders/user.seeder';
-import { RolesSeederService } from '@roles/seeders/roles.seeder';
+import { RolesSeederService } from '@users-mer/roles/seeders/roles.seeder';
 import { ContactsSeederService } from '@contacts/seeders/contacts.seeder';
 import { SettingsSeederService } from '@settings/seeders/settings.seeder';
 import { ProductsSeederService } from '@ecommerce-production/seeders/products.seeder';
@@ -32,7 +32,7 @@ import { TopicItemsSeederService } from '@topics-topics/seeders/topic-items.seed
 import { TransactionsSeederService } from '@payments-transaction/seeders/transactions.seeder';
 import { PaymentMethodsSeederService } from '@payments-method/seeders/payment-methods.seeder';
 import { PaymentLogsSeederService } from '@payments-logs/seeders/payment-logs.seeder';
-import { PermissionsSeederService } from '@permission/seeders/permissions.seeder';
+import { PermissionsSeederService } from '@users-mer/permission/seeders/permissions.seeder';
 
 /**
  * Kiểm tra kết nối MongoDB.

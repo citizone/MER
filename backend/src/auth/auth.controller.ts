@@ -10,7 +10,7 @@ import {
 } from '@nestjs/common';
 import { AuthGuard } from '@auth/auth.guard';
 import { AuthService } from '@auth/auth.service';
-import { Public } from '@users/users.controller';
+import { Public } from '@users-mer/users/users.controller';
 
 @Controller('auth')
 export class AuthController {

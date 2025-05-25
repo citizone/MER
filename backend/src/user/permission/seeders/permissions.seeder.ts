@@ -1,6 +1,6 @@
 import { Injectable, Logger } from '@nestjs/common';
-import { PermissionsService } from '@permission/permission.service';
-import { defaultPermissionsData } from '@permission/data/default-permissions.data';
+import { PermissionsService } from '@users-mer/permission/permission.service';
+import { defaultPermissionsData } from '@users-mer/permission/data/default-permissions.data';
 
 @Injectable()
 export class PermissionsSeederService {

@@ -1,6 +1,6 @@
 import { Injectable, Logger } from '@nestjs/common';
-import { RolesService } from '@roles/roles.service';
-import { defaultRolesData } from '@roles/data/default-roles.data';
+import { RolesService } from '@users-mer/roles/roles.service';
+import { defaultRolesData } from '@users-mer/roles/data/default-roles.data';
 
 @Injectable()
 export class RolesSeederService {

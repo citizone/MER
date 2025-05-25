@@ -1,4 +1,4 @@
-import { CreateRoleDto } from '@roles/dto/create-role.dto';
+import { CreateRoleDto } from '@users-mer/roles/dto/create-role.dto';
 
 export const defaultRolesData: CreateRoleDto[] = [
 	{

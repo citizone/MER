@@ -1,6 +1,6 @@
 import { Module } from '@nestjs/common';
 import { getConnectionToken, MongooseModule } from '@nestjs/mongoose';
-import { UserSchema } from '@users/schemas/user.schema';
+import { UserSchema } from '@users-mer/users/schemas/user.schema';
 import { UserSeeder } from '@seeders/user.seeder';
 import { Connection } from 'mongoose';
 

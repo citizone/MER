@@ -1,7 +1,7 @@
 import { Module } from '@nestjs/common';
-import { PermissionsService } from '@permission/permission.service';
-import { PermissionsController } from '@permission/permission.controller';
-import { PermissionsSeederService } from '@permission/seeders/permissions.seeder'; // Thêm import
+import { PermissionsService } from '@users-mer/permission/permission.service';
+import { PermissionsController } from '@users-mer/permission/permission.controller';
+import { PermissionsSeederService } from '@users-mer/permission/seeders/permissions.seeder'; // Thêm import
 
 @Module({
 	controllers: [PermissionsController],

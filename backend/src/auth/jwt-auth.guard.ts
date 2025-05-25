@@ -8,7 +8,7 @@ import {
 import { Reflector } from '@nestjs/core';
 import { JwtService } from '@nestjs/jwt';
 import { Request } from 'express';
-import { IS_PUBLIC_KEY } from 'src/users/users.controller'; // Đường dẫn chứa @Public()
+import { IS_PUBLIC_KEY } from '@users-mer/users/users.controller'; // Đường dẫn chứa @Public()
 
 @Injectable()
 export class JwtAuthGuard implements CanActivate {

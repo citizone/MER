@@ -1,6 +1,6 @@
 import { Prop, Schema, SchemaFactory } from '@nestjs/mongoose';
 import { Document } from 'mongoose';
-import { Gender, UserRole, UserStatus } from '@common/constants/user';
+import { Gender, UserRole, UserStatus } from '@constants/user';
 
 export type UserDocument = User & Document;
 
@@ -37,7 +37,7 @@ export class User {
 	status: UserStatus;
 
 	@Prop({ type: String, enum: Object.values(UserRole), required: true })
-	role: string;
+	role: keyof typeof UserRole;
 
 	@Prop()
 	jobTitle?: string;
@@ -59,9 +59,6 @@ export class User {
 
 	@Prop()
 	avatar?: string;
-
-	@Prop()
-	roles: string[];
 
 	@Prop({ required: true })
 	verified: boolean;

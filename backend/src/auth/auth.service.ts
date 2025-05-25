@@ -1,6 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { JwtService } from '@nestjs/jwt';
-import { UsersService } from '@users/users.service';
+import { UsersService } from '@users-mer/users/users.service';
 
 @Injectable()
 export class AuthService {
