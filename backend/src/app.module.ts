@@ -16,7 +16,7 @@ import { FaqCategoriesModule } from '@faqs-categories/categories.module';
 import { FaqItemsModule } from '@faqs-items/items.module';
 import { PaymentLogsModule } from '@payments/payment-logs/payment-logs.module';
 import { PaymentMethodsModule } from '@payments/payment-methods/payment-methods.module';
-import { PaymentTransactionsModule } from '@payments/payment-transactions/payment-transactions.module';
+import { TransactionsModule } from '@payments-transaction/transactions.module';
 import { SettingsModule } from '@settings/settings.module';
 import { PermissionModule } from '@permission/permission.module';
 import { BrandsModule } from '@ecommerce-brands/brands.module';
@@ -79,7 +79,7 @@ import { JwtModule } from '@nestjs/jwt';
 		FaqItemsModule,
 		PaymentLogsModule,
 		PaymentMethodsModule,
-		PaymentTransactionsModule,
+		TransactionsModule,
 		SettingsModule,
 		PermissionModule,
 		BrandsModule,

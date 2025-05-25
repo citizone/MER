@@ -29,6 +29,7 @@ import { BrandsSeederService } from '@ecommerce-brands/seeders/brands.seeder';
 import { CollectionsSeederService } from '@ecommerce-collections/seeders/collections.seeder';
 import { TopicCategoriesSeederService } from '@topics-topics-category/seeders/topic-categories.seeder';
 import { TopicItemsSeederService } from '@topics-topics/seeders/topic-items.seeder';
+import { TransactionsSeederService } from '@payments-transaction/seeders/transactions.seeder';
 
 /**
  * Kiểm tra kết nối MongoDB.
@@ -236,6 +237,18 @@ export async function runApplicationSeeders(app: INestApplication, logger: Logge
 			logger.log(SEEDER_MESSAGES.SEEDING_MODULE_SUCCESS('Reviews'));
 
 			logger.log(SEEDER_MESSAGES.ECOMMERCE_SEEDING_SUCCESS);
+
+			// PAYMENTS
+			logger.log(SEEDER_MESSAGES.PAYMENTS_SEEDING_START);
+
+			logger.log(SEEDER_MESSAGES.SEEDING_MODULE_START('Transactions'));
+			const TransactionsSeeder = app.get(TransactionsSeederService);
+			await TransactionsSeeder.clear();
+			await TransactionsSeeder.seed();
+			logger.log(SEEDER_MESSAGES.SEEDING_MODULE_SUCCESS('Transactions'));
+
+			logger.log(SEEDER_MESSAGES.PAYMENTS_SEEDING_SUCCESS);
+			// PAYMENTS
 
 			logger.log(SEEDER_MESSAGES.ALL_SEEDERS_COMPLETE);
 

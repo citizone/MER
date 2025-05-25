@@ -221,4 +221,5 @@ export const DTO_API_PROPERTIES = {
 			SORT_ORDER_DESC: 'Thứ tự hiển thị trong danh mục',
 		},
 	},
+
 };

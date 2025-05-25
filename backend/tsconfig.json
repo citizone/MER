@@ -97,6 +97,9 @@
 	  "@blogs-categories/*": [
 		"src/blogs/category/*"
 	  ],
+	  "@payments-transaction/*": [
+		"src/payments/transactions/*"
+	  ],
 	  "@faqs-categories/*": [
 		"src/faqs/categories/*"
 	  ],
