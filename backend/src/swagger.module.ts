@@ -1,8 +1,8 @@
 import { INestApplication, Logger } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { DocumentBuilder, SwaggerModule } from '@nestjs/swagger';
-import { CredentialsDto } from '@auth/dto/credentials.dto';
-import { LoginRequestDto } from '@auth/dto/login-request.dto';
+import { CredentialsDto } from '@src/user/auth/dto/credentials.dto';
+import { LoginRequestDto } from '@src/user/auth/dto/login-request.dto';
 
 interface AppConfig {
 	appName: string;

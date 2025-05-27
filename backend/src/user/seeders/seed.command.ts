@@ -1,7 +1,7 @@
 import { Command } from 'nestjs-command';
 import { Injectable } from '@nestjs/common';
 import { UserSeeder } from './user.seeder';
-import { SEEDER } from '@common/constants/seeder.constants';
+import { SEEDER } from '@constants/seeder.constants';
 
 @Injectable()
 export class SeedCommand {

@@ -4,10 +4,10 @@ import { Connection, Model } from 'mongoose';
 import * as bcryptjs from 'bcryptjs';
 import { v4 as uuidv4 } from 'uuid';
 import { faker } from '@faker-js/faker';
-import { Gender, UserRole, UserStatus } from '@common/constants/user'; // Adjust path
-import { SEEDER } from '@common/constants/seeder.constants'; // Adjust path
-import { User, UserDocument } from '@users-mer/users/schemas/user.schema'; // Adjust path
-import { defaultCustomUsersData } from '@seeders/data/default-users.data'; // Adjust path to the new data file
+import { Gender, UserRole, UserStatus } from '@constants/user'; // Adjust path
+import { SEEDER } from '@constants/seeder.constants'; // Adjust path
+import { User, UserDocument } from '@src/user/users/schemas/user.schema'; // Adjust path
+import { defaultCustomUsersData } from '@src/user/seeders/data/default-users.data'; // Adjust path to the new data file
 
 // It's good practice to have interfaces in their own files, e.g., 'user-seeder.interface.ts'
 export interface CustomUserInput {
