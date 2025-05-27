@@ -1,6 +1,8 @@
 import { INestApplication, Logger } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { DocumentBuilder, SwaggerModule } from '@nestjs/swagger';
+import { CredentialsDto } from '@auth/dto/credentials.dto';
+import { LoginRequestDto } from '@auth/dto/login-request.dto';
 
 interface AppConfig {
 	appName: string;
@@ -65,7 +67,11 @@ export function setupSwagger(app: INestApplication, configService: ConfigService
 			.setVersion('1.0')
 			.build();
 
-		const swaggerDocument = SwaggerModule.createDocument(app, swaggerConfig);
+
+		const swaggerDocument = SwaggerModule.createDocument(app, swaggerConfig,{
+			extraModels: [CredentialsDto, LoginRequestDto] // Có thể cần nếu DTO lồng nhau không tự động nhận diện
+		});
+
 
 		// Hide specific schemas in Swagger
 		const schemasToHide = [

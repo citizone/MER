@@ -89,7 +89,7 @@
 		"src/topics/items/*"
 	  ],
 	  "@auth/*": [
-		"src/auth/*"
+		"src/user/auth/*"
 	  ],
 	  "@seeders/*": [
 		"src/seeders/*"

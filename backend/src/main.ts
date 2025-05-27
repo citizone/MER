@@ -1,6 +1,6 @@
 import { NestFactory, Reflector } from '@nestjs/core';
 import { ConfigService } from '@nestjs/config';
-import { INestApplication, Logger, ValidationPipe } from '@nestjs/common'; // Thêm ValidationPipe
+import { INestApplication, Logger } from '@nestjs/common'; // Thêm ValidationPipe
 import { AppModule } from './app.module';
 import { DatabaseConfig } from '@configs/configuration.config';
 import { AllExceptionsFilter } from '@common/filters/all-exceptions.filter';

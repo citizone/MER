@@ -1,6 +1,6 @@
 import { INestApplication, Logger } from '@nestjs/common';
 import { getConnectionToken } from '@nestjs/mongoose';
-import { UserSeeder } from '@seeders/user.seeder';
+import { UserSeeder } from '@src/user/seeders/user.seeder';
 import { RolesSeederService } from '@users-mer/roles/seeders/roles.seeder';
 import { ContactsSeederService } from '@contacts/seeders/contacts.seeder';
 import { SettingsSeederService } from '@settings/seeders/settings.seeder';
