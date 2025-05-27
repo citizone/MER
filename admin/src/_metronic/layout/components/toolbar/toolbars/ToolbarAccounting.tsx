@@ -1,6 +1,5 @@
-
-import {FC, useEffect, useState} from 'react'
-import {KTIcon} from '../../../../helpers'
+import { FC, useEffect, useState } from 'react';
+import { KTIcon } from '../../../../helpers';
 
 const ToolbarAccounting: FC = () => {
   const [progress, setProgress] = useState<string>('1')

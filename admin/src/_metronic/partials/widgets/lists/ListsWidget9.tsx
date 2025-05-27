@@ -1,8 +1,7 @@
-
-import clsx from 'clsx'
-import React from 'react'
-import {KTIcon, toAbsoluteUrl} from '../../../helpers'
-import {Dropdown1} from '../../content/dropdown/Dropdown1'
+import clsx from 'clsx';
+import React from 'react';
+import { KTIcon, toAbsoluteUrl } from '../../../helpers';
+import { Dropdown1 } from '../../content/dropdown/Dropdown1';
 
 type Props = {
   className: string
@@ -86,7 +85,7 @@ const ListsWidget9: React.FC<Props> = ({className}) => {
               <span className='text-gray-500 fw-bold fs-7'>
                 By:
                 <a href='#' className='text-primary fw-bold'>
-                  KeenThemes
+                  MER-ADMIN
                 </a>
               </span>
             </div>

@@ -1,16 +1,16 @@
 /* eslint-disable react-refresh/only-export-components */
-import {FC, useState, createContext, useContext, useMemo} from 'react'
+import { createContext, FC, useContext, useMemo, useState } from 'react';
 import {
-  ID,
-  calculatedGroupingIsDisabled,
-  calculateIsAllDataSelected,
-  groupingOnSelect,
-  initialListView,
-  ListViewContextProps,
-  groupingOnSelectAll,
-  WithChildren,
-} from '../../../../../../_metronic/helpers'
-import {useQueryResponse, useQueryResponseData} from './QueryResponseProvider'
+	calculatedGroupingIsDisabled,
+	calculateIsAllDataSelected,
+	groupingOnSelect,
+	groupingOnSelectAll,
+	ID,
+	initialListView,
+	ListViewContextProps,
+	WithChildren,
+} from '../../../../../../_metronic/helpers';
+import { useQueryResponse, useQueryResponseData } from './QueryResponseProvider';
 
 const ListViewContext = createContext<ListViewContextProps>(initialListView)
 

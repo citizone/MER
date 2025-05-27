@@ -1,12 +1,7 @@
-import {Link} from 'react-router-dom'
-import {KTIcon} from '../../../../_metronic/helpers'
-import {
-  ChartsWidget1,
-  ListsWidget5,
-  TablesWidget1,
-  TablesWidget5,
-} from '../../../../_metronic/partials/widgets'
-import { Content } from '../../../../_metronic/layout/components/content'
+import { Link } from 'react-router-dom';
+import { KTIcon } from '../../../../_metronic/helpers';
+import { ChartsWidget1, ListsWidget5, TablesWidget1, TablesWidget5 } from '../../../../_metronic/partials/widgets';
+import { Content } from '../../../../_metronic/layout/components/content';
 
 export function Overview() {
   return (
@@ -35,7 +30,7 @@ export function Overview() {
             <label className='col-lg-4 fw-bold text-muted'>Company</label>
 
             <div className='col-lg-8 fv-row'>
-              <span className='fw-bold fs-6'>Keenthemes</span>
+              <span className='fw-bold fs-6'>MER-ADMIN</span>
             </div>
           </div>
 

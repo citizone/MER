@@ -1,19 +1,19 @@
 /* eslint-disable react-refresh/only-export-components */
 /* eslint-disable react-hooks/exhaustive-deps */
-import {FC, useContext, useState, useEffect, useMemo} from 'react'
-import {useQuery} from '@tanstack/react-query'
+import { FC, useContext, useEffect, useMemo, useState } from 'react';
+import { useQuery } from '@tanstack/react-query';
 import {
-  createResponseContext,
-  initialQueryResponse,
-  initialQueryState,
-  PaginationState,
-  QUERIES,
-  stringifyRequestQuery,
-  WithChildren,
-} from '../../../../../../_metronic/helpers'
-import {getUsers} from './_requests'
-import {User} from './_models'
-import {useQueryRequest} from './QueryRequestProvider'
+	createResponseContext,
+	initialQueryResponse,
+	initialQueryState,
+	PaginationState,
+	QUERIES,
+	stringifyRequestQuery,
+	WithChildren,
+} from '../../../../../../_metronic/helpers';
+import { getUsers } from './_requests';
+import { User } from './_models';
+import { useQueryRequest } from './QueryRequestProvider';
 
 const QueryResponseContext = createResponseContext<User>(initialQueryResponse)
 const QueryResponseProvider: FC<WithChildren> = ({children}) => {

@@ -1,6 +1,5 @@
-
-import clsx from 'clsx'
-import {KTIcon} from '../../../helpers'
+import clsx from 'clsx';
+import { KTIcon } from '../../../helpers';
 
 type Props = {
   className?: string

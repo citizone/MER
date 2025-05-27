@@ -1,5 +1,4 @@
-
-import {KTIcon} from '../../../helpers'
+import { KTIcon } from '../../../helpers';
 
 const SidebarFooter = () => {
   return (

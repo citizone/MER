@@ -1,6 +1,5 @@
-
-import {FC} from 'react'
-import {KTIcon, toAbsoluteUrl} from '../../../helpers'
+import { FC } from 'react';
+import { KTIcon, toAbsoluteUrl } from '../../../helpers';
 
 const Item7: FC = () => {
   return (

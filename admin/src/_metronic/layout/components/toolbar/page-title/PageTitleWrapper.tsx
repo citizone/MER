@@ -1,5 +1,5 @@
-import {useLayout} from '../../../core'
-import {PageTitle} from './PageTitle'
+import { useLayout } from '../../../core';
+import { PageTitle } from './PageTitle';
 
 const PageTitleWrapper = () => {
   const {config} = useLayout()

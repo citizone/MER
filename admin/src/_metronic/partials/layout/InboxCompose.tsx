@@ -1,7 +1,6 @@
-
-import {useRef, useState, FC } from 'react'
-import {Modal} from 'react-bootstrap'
-import {KTIcon} from '../../helpers'
+import { FC, useRef, useState } from 'react';
+import { Modal } from 'react-bootstrap';
+import { KTIcon } from '../../helpers';
 
 export type Props = {
   show: boolean

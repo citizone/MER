@@ -1,4 +1,4 @@
-import * as Yup from 'yup'
+import * as Yup from 'yup';
 
 export interface ICreateAccount {
   accountType: string
@@ -45,12 +45,12 @@ const inits: ICreateAccount = {
   accountTeamSize: '50+',
   accountName: '',
   accountPlan: '1',
-  businessName: 'Keenthemes Inc.',
-  businessDescriptor: 'KEENTHEMES',
+  businessName: 'MER-ADMIN Inc.',
+  businessDescriptor: 'MER-ADMIN',
   businessType: '1',
   businessDescription: '',
-  businessEmail: 'corp@support.com',
-  nameOnCard: 'Max Doe',
+  businessEmail: 'phuc.pham@gmail.com',
+  nameOnCard: 'MER-ADMIN Inc.',
   cardNumber: '4111 1111 1111 1111',
   cardExpiryMonth: '1',
   cardExpiryYear: '2025',

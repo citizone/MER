@@ -1,27 +1,61 @@
-# React + TypeScript + Vite
+# MER Project
 
-This template provides a minimal setup to get React working in Vite with HMR and some ESLint rules.
+## Description
 
-Currently, two official plugins are available:
+This project provides the **admin interface for MER**.
 
-- [@vitejs/plugin-react](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react/README.md) uses [Babel](https://babeljs.io/) for Fast Refresh
-- [@vitejs/plugin-react-swc](https://github.com/vitejs/vite-plugin-react-swc) uses [SWC](https://swc.rs/) for Fast Refresh
+## Project Information
 
-## Expanding the ESLint configuration
+Name: MER
 
-If you are developing a production application, we recommend updating the configuration to enable type aware lint rules:
+Version: 0.0.1
 
-- Configure the top-level `parserOptions` property like this:
+License: UNLICENSED (Private)
 
-```js
-   parserOptions: {
-    ecmaVersion: 'latest',
-    sourceType: 'module',
-    project: ['./tsconfig.json', './tsconfig.node.json'],
-    tsconfigRootDir: __dirname,
-   },
-```
+Package Manager: pnpm
 
-- Replace `plugin:@typescript-eslint/recommended` to `plugin:@typescript-eslint/recommended-type-checked` or `plugin:@typescript-eslint/strict-type-checked`
-- Optionally add `plugin:@typescript-eslint/stylistic-type-checked`
-- Install [eslint-plugin-react](https://github.com/jsx-eslint/eslint-plugin-react) and add `plugin:react/recommended` & `plugin:react/jsx-runtime` to the `extends` list
+Environment Variables:
+
+Development: .env.dev
+
+Production: .env
+
+
+## Project Setup
+
+```bash
+# Install dependencies using pnpm
+$ pnpm install
+
+# Run in development mode (watch mode)
+$ pnpm run start:dev
+
+# Build the project
+$ pnpm run build
+
+# Run in production mode
+$ pnpm run start:prod
+
+# Start development environment with Docker
+$ pnpm run docker:dev
+
+# Clean up Docker system (caution: removes all unused data)
+$ sudo docker system prune -a --volumes -f
+
+# Run unit tests
+$ pnpm run test
+
+# Run tests with coverage report
+$ pnpm run test:cov
+
+# Run end-to-end tests
+$ pnpm run test:e2e
+
+# Lint and fix code
+$ pnpm run lint
+
+# Format code with Prettier
+$ pnpm run format
+
+```bash
+

@@ -1,6 +1,6 @@
-import {KTIcon} from '../../../../_metronic/helpers'
-import { Content } from '../../../../_metronic/layout/components/content'
-import {Card4} from '../../../../_metronic/partials/content/cards/Card4'
+import { KTIcon } from '../../../../_metronic/helpers';
+import { Content } from '../../../../_metronic/layout/components/content';
+import { Card4 } from '../../../../_metronic/partials/content/cards/Card4';
 
 export function Documents() {
   return (

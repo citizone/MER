@@ -1,5 +1,5 @@
-import {FC} from 'react'
-import {useListView} from '../../core/ListViewProvider'
+import { FC } from 'react';
+import { useListView } from '../../core/ListViewProvider';
 
 const UserSelectionHeader: FC = () => {
   const {isAllSelected, onSelectAll} = useListView()

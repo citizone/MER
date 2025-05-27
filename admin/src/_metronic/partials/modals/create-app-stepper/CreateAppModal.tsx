@@ -1,16 +1,14 @@
- 
-
-import {useRef, useState} from 'react'
-import {createPortal} from 'react-dom'
-import {Modal} from 'react-bootstrap'
-import {defaultCreateAppData, ICreateAppData} from './IAppModels'
-import {StepperComponent} from '../../../assets/ts/components'
-import {KTIcon} from '../../../helpers'
-import {Step1} from './steps/Step1'
-import {Step2} from './steps/Step2'
-import {Step3} from './steps/Step3'
-import {Step4} from './steps/Step4'
-import {Step5} from './steps/Step5'
+import { useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
+import { Modal } from 'react-bootstrap';
+import { defaultCreateAppData, ICreateAppData } from './IAppModels';
+import { StepperComponent } from '../../../assets/ts/components';
+import { KTIcon } from '../../../helpers';
+import { Step1 } from './steps/Step1';
+import { Step2 } from './steps/Step2';
+import { Step3 } from './steps/Step3';
+import { Step4 } from './steps/Step4';
+import { Step5 } from './steps/Step5';
 
 type Props = {
   show: boolean

@@ -1,6 +1,5 @@
-
-import { FC } from 'react'
-import {KTIcon, toAbsoluteUrl} from '../../../helpers'
+import { FC } from 'react';
+import { KTIcon, toAbsoluteUrl } from '../../../helpers';
 // import { toAbsoluteUrl } from "../../../helpers";
 // import { KTSVG } from "../../../helpers";
 

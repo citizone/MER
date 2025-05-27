@@ -1,6 +1,5 @@
-
-import clsx from 'clsx'
-import {KTIcon, toAbsoluteUrl} from '../../../helpers'
+import clsx from 'clsx';
+import { KTIcon, toAbsoluteUrl } from '../../../helpers';
 
 type Props = {
   className?: string

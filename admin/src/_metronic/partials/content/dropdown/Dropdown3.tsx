@@ -1,5 +1,4 @@
-
-import {FC} from 'react'
+import { FC } from 'react';
 
 const Dropdown3: FC = () => {
   return (

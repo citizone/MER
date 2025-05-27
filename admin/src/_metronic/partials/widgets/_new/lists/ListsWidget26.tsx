@@ -1,6 +1,5 @@
-
-import {Fragment} from 'react'
-import {KTIcon} from '../../../../helpers'
+import { Fragment } from 'react';
+import { KTIcon } from '../../../../helpers';
 
 type Props = {
   className: string

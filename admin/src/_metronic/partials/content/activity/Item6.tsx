@@ -1,6 +1,5 @@
-
-import {FC} from 'react'
-import {KTIcon} from '../../../helpers'
+import { FC } from 'react';
+import { KTIcon } from '../../../helpers';
 
 const Item6: FC = () => {
   return (

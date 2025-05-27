@@ -1,14 +1,13 @@
-
-import {FC, useState} from 'react'
-import clsx from 'clsx'
+import { FC, useState } from 'react';
+import clsx from 'clsx';
 import {
-  toAbsoluteUrl,
-  defaultMessages,
-  defaultUserInfos,
-  MessageModel,
-  UserInfoModel,
-  messageFromClient,
-} from '../../helpers'
+	defaultMessages,
+	defaultUserInfos,
+	messageFromClient,
+	MessageModel,
+	toAbsoluteUrl,
+	UserInfoModel,
+} from '../../helpers';
 
 type Props = {
   isDrawer?: boolean

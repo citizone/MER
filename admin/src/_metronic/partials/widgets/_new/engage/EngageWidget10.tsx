@@ -1,6 +1,5 @@
-
-import {Link} from 'react-router-dom'
-import {toAbsoluteUrl} from '../../../../helpers'
+import { Link } from 'react-router-dom';
+import { toAbsoluteUrl } from '../../../../helpers';
 
 type Props = {
   className: string

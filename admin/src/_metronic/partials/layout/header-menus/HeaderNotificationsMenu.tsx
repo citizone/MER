@@ -1,14 +1,7 @@
-
-import clsx from 'clsx'
-import {FC} from 'react'
-import {Link} from 'react-router-dom'
-import {
-  defaultAlerts,
-  defaultLogs,
-  KTIcon,
-  toAbsoluteUrl,
-  useIllustrationsPath,
-} from '../../../helpers'
+import clsx from 'clsx';
+import { FC } from 'react';
+import { Link } from 'react-router-dom';
+import { defaultAlerts, defaultLogs, KTIcon, toAbsoluteUrl, useIllustrationsPath } from '../../../helpers';
 
 const HeaderNotificationsMenu: FC = () => (
   <div

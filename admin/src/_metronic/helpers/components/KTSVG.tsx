@@ -1,6 +1,7 @@
-import { FC } from 'react'
-import SVG from 'react-inlinesvg'
-import {toAbsoluteUrl} from '../AssetHelpers'
+import { FC } from 'react';
+import SVG from 'react-inlinesvg';
+import { toAbsoluteUrl } from '../AssetHelpers';
+
 type Props = {
   className?: string
   path: string

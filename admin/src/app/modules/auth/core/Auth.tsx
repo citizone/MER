@@ -1,10 +1,10 @@
 /* eslint-disable react-refresh/only-export-components */
-import {FC, useState, useEffect, createContext, useContext, Dispatch, SetStateAction} from 'react'
-import {LayoutSplashScreen} from '../../../../_metronic/layout/core'
-import {AuthModel, UserModel} from './_models'
-import * as authHelper from './AuthHelpers'
-import {getUserByToken} from './_requests'
-import {WithChildren} from '../../../../_metronic/helpers'
+import { createContext, Dispatch, FC, SetStateAction, useContext, useEffect, useState } from 'react';
+import { LayoutSplashScreen } from '../../../../_metronic/layout/core';
+import { AuthModel, UserModel } from './_models';
+import * as authHelper from './AuthHelpers';
+import { getUserByToken } from './_requests';
+import { WithChildren } from '../../../../_metronic/helpers';
 
 type AuthContextProps = {
   auth: AuthModel | undefined

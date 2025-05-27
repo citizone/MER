@@ -1,8 +1,8 @@
 /* eslint-disable @typescript-eslint/ban-ts-comment */
-import {FC, useEffect, useRef} from 'react'
-import {KTIcon} from '../../../../helpers'
-import {getCSSVariableValue} from '../../../../assets/ts/_utils'
-import {useThemeMode} from '../../../layout/theme-mode/ThemeModeProvider'
+import { FC, useEffect, useRef } from 'react';
+import { KTIcon } from '../../../../helpers';
+import { getCSSVariableValue } from '../../../../assets/ts/_utils';
+import { useThemeMode } from '../../../layout/theme-mode/ThemeModeProvider';
 
 type Props = {
   className: string

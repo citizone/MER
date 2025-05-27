@@ -1,7 +1,6 @@
-
-import { FC } from 'react'
-import {KTIcon, toAbsoluteUrl} from '../../../helpers'
-import {Dropdown2} from '../../content/dropdown/Dropdown2'
+import { FC } from 'react';
+import { KTIcon, toAbsoluteUrl } from '../../../helpers';
+import { Dropdown2 } from '../../content/dropdown/Dropdown2';
 
 type Props = {
   className: string

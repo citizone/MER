@@ -1,5 +1,5 @@
-import {useState} from 'react'
-import {defaultSettings, ISettings} from './SettingsModel'
+import { useState } from 'react';
+import { defaultSettings, ISettings } from './SettingsModel';
 
 export function Settings() {
   const [data, setData] = useState<ISettings>(defaultSettings)

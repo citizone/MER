@@ -1,7 +1,6 @@
-
-import {FC, useState, useEffect} from 'react'
-import {createPortal} from 'react-dom'
-import {WithChildren} from '../../../helpers'
+import { FC, useEffect, useState } from 'react';
+import { createPortal } from 'react-dom';
+import { WithChildren } from '../../../helpers';
 
 /**
  * React portal based on https://stackoverflow.com/a/59154364

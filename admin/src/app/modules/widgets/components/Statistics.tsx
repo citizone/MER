@@ -1,14 +1,14 @@
-import {FC} from 'react'
+import { FC } from 'react';
 import {
-  StatisticsWidget1,
-  StatisticsWidget2,
-  StatisticsWidget3,
-  StatisticsWidget4,
-  StatisticsWidget5,
-  StatisticsWidget6,
-} from '../../../../_metronic/partials/widgets'
-import { ToolbarWrapper } from '../../../../_metronic/layout/components/toolbar'
-import { Content } from '../../../../_metronic/layout/components/content'
+	StatisticsWidget1,
+	StatisticsWidget2,
+	StatisticsWidget3,
+	StatisticsWidget4,
+	StatisticsWidget5,
+	StatisticsWidget6,
+} from '../../../../_metronic/partials/widgets';
+import { ToolbarWrapper } from '../../../../_metronic/layout/components/toolbar';
+import { Content } from '../../../../_metronic/layout/components/content';
 
 const Statistics: FC = () => {
   return (
