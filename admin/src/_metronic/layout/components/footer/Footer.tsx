@@ -36,7 +36,7 @@ const Footer = () => {
 
         <li className='menu-item'>
           <a
-            href='https://themeforest.net/item/metronic-responsive-admin-dashboard-template/4021469'
+            href='#'
             target='_blank'
             className='menu-link px-2'
           >
