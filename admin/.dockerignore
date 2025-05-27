@@ -1,0 +1,24 @@
+# .dockerignore (trong thư mục ./admin)
+
+# Bỏ qua thư mục node_modules
+node_modules
+
+# Bỏ qua các tệp build của Next.js (nếu bạn build trên host và không muốn copy)
+.next
+
+# Bỏ qua các tệp log
+npm-debug.log*
+yarn-debug.log*
+pnpm-debug.log*
+
+# Biến môi trường cục bộ
+.env
+.env.local
+.env.development.local
+.env.test.local
+.env.production.local
+
+# Thư mục của các IDE
+.idea
+.vscode
+*.swp
