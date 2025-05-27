@@ -1,6 +1,6 @@
-import {Dispatch, SetStateAction, useEffect, useState, FC} from 'react'
-import {Modal} from 'react-bootstrap'
-import {KTIcon} from '../../../helpers'
+import { Dispatch, FC, SetStateAction, useEffect, useState } from 'react';
+import { Modal } from 'react-bootstrap';
+import { KTIcon } from '../../../helpers';
 
 type Props = {
   data: {location: string; setLocation: Dispatch<SetStateAction<string>>}

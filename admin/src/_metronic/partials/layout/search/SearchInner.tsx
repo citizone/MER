@@ -1,5 +1,5 @@
-import {useState} from 'react'
-import {KTIcon} from '../../../helpers'
+import { useState } from 'react';
+import { KTIcon } from '../../../helpers';
 
 const SearchInner = () => {
   const [search, setSearch] = useState<string>('')

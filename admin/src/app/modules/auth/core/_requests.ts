@@ -1,5 +1,5 @@
-import axios from "axios";
-import { AuthModel, UserModel } from "./_models";
+import axios from 'axios';
+import { AuthModel, UserModel } from './_models';
 
 const API_URL = import.meta.env.VITE_APP_API_URL;
 

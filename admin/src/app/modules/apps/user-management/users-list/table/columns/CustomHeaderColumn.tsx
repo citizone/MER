@@ -1,6 +1,6 @@
-import {FC} from 'react'
-import {flexRender, Header} from '@tanstack/react-table'
-import {User} from '../../core/_models'
+import { FC } from 'react';
+import { flexRender, Header } from '@tanstack/react-table';
+import { User } from '../../core/_models';
 
 type Props = {
   header: Header<User, unknown>

@@ -2,8 +2,8 @@
 /* eslint-disable react-refresh/only-export-components */
 /* eslint-disable @typescript-eslint/no-unused-vars */
 
-import {FC, createContext, useContext, useEffect, useState} from 'react'
-import {WithChildren} from '../../helpers'
+import { createContext, FC, useContext, useEffect, useState } from 'react';
+import { WithChildren } from '../../helpers';
 
 export interface PageLink {
   title: string

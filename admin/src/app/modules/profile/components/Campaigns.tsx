@@ -1,6 +1,5 @@
-
-import { Content } from '../../../../_metronic/layout/components/content'
-import {Card5} from '../../../../_metronic/partials/content/cards/Card5'
+import { Content } from '../../../../_metronic/layout/components/content';
+import { Card5 } from '../../../../_metronic/partials/content/cards/Card5';
 
 export function Campaigns() {
   return (

@@ -1,6 +1,6 @@
 /* eslint-disable react-refresh/only-export-components */
-import {FC, createContext, useContext} from 'react'
-import {WithChildren} from '../helpers'
+import { createContext, FC, useContext } from 'react';
+import { WithChildren } from '../helpers';
 
 const I18N_CONFIG_KEY = import.meta.env.VITE_APP_I18N_CONFIG_KEY || 'i18nConfig'
 

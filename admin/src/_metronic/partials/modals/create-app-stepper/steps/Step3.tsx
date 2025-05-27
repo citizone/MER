@@ -1,5 +1,4 @@
-
-import {StepProps} from '../IAppModels'
+import { StepProps } from '../IAppModels';
 
 const Step3 = ({data, updateData, hasError}: StepProps) => {
   return (

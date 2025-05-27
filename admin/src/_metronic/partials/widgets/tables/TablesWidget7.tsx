@@ -1,6 +1,5 @@
-
-import React from 'react'
-import {KTIcon} from '../../../helpers'
+import React from 'react';
+import { KTIcon } from '../../../helpers';
 
 type Props = {
   className: string

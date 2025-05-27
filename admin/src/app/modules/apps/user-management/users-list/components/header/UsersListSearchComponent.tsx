@@ -1,8 +1,8 @@
 /* eslint-disable react-hooks/exhaustive-deps */
 
-import {useEffect, useState} from 'react'
-import {initialQueryState, KTIcon, useDebounce} from '../../../../../../../_metronic/helpers'
-import {useQueryRequest} from '../../core/QueryRequestProvider'
+import { useEffect, useState } from 'react';
+import { initialQueryState, KTIcon, useDebounce } from '../../../../../../../_metronic/helpers';
+import { useQueryRequest } from '../../core/QueryRequestProvider';
 
 const UsersListSearchComponent = () => {
   const {updateState} = useQueryRequest()

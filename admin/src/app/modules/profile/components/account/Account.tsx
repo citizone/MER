@@ -1,5 +1,5 @@
-import {useState} from 'react'
-import {defaultAccount, IAccount} from './AccountModel'
+import { useState } from 'react';
+import { defaultAccount, IAccount } from './AccountModel';
 
 export function Account() {
   const [data, setData] = useState<IAccount>(defaultAccount)

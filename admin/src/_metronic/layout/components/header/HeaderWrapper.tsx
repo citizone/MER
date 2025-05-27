@@ -1,10 +1,9 @@
- 
-import clsx from 'clsx'
-import {Link} from 'react-router-dom'
-import {KTIcon, toAbsoluteUrl} from '../../../helpers'
-import {LayoutSetup, useLayout} from '../../core'
-import {Header} from './Header'
-import {Navbar} from './Navbar'
+import clsx from 'clsx';
+import { Link } from 'react-router-dom';
+import { KTIcon, toAbsoluteUrl } from '../../../helpers';
+import { LayoutSetup, useLayout } from '../../core';
+import { Header } from './Header';
+import { Navbar } from './Navbar';
 
 export function HeaderWrapper() {
   const {config, classes} = useLayout()

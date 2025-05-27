@@ -1,16 +1,16 @@
-import {FC} from 'react'
+import { FC } from 'react';
 import {
-  ListsWidget1,
-  ListsWidget2,
-  ListsWidget3,
-  ListsWidget4,
-  ListsWidget5,
-  ListsWidget6,
-  ListsWidget7,
-  ListsWidget8,
-} from '../../../../_metronic/partials/widgets'
-import { ToolbarWrapper } from '../../../../_metronic/layout/components/toolbar'
-import { Content } from '../../../../_metronic/layout/components/content'
+	ListsWidget1,
+	ListsWidget2,
+	ListsWidget3,
+	ListsWidget4,
+	ListsWidget5,
+	ListsWidget6,
+	ListsWidget7,
+	ListsWidget8,
+} from '../../../../_metronic/partials/widgets';
+import { ToolbarWrapper } from '../../../../_metronic/layout/components/toolbar';
+import { Content } from '../../../../_metronic/layout/components/content';
 
 const Lists: FC = () => {
   return (

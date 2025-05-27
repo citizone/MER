@@ -1,6 +1,5 @@
-
-import {FC, useEffect, useState} from 'react'
-import {KTIcon, toAbsoluteUrl} from '../../../../helpers'
+import { FC, useEffect, useState } from 'react';
+import { KTIcon, toAbsoluteUrl } from '../../../../helpers';
 
 const ToolbarExtended: FC = () => {
   const [progress, setProgress] = useState<string>('1')

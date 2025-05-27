@@ -1,23 +1,23 @@
 /* eslint-disable react-refresh/only-export-components */
 /* eslint-disable @typescript-eslint/no-unused-vars */
-import {FC, createContext, useContext, useState, useEffect} from 'react'
-import {DefaultConfig} from './_LayoutConfig'
+import { createContext, FC, useContext, useEffect, useState } from 'react';
+import { DefaultConfig } from './_LayoutConfig';
 import {
-  setLayoutIntoLocalStorage,
-  getEmptyCssClasses,
-  getEmptyCSSVariables,
-  getEmptyHTMLAttributes,
-  LayoutSetup,
-} from './_LayoutSetup'
+	getEmptyCssClasses,
+	getEmptyCSSVariables,
+	getEmptyHTMLAttributes,
+	LayoutSetup,
+	setLayoutIntoLocalStorage,
+} from './_LayoutSetup';
 import {
-  ILayout,
-  ILayoutCSSVariables,
-  ILayoutCSSClasses,
-  ILayoutHTMLAttributes,
-  LayoutType,
-  ToolbarType,
-} from './_Models'
-import {WithChildren} from '../../helpers'
+	ILayout,
+	ILayoutCSSClasses,
+	ILayoutCSSVariables,
+	ILayoutHTMLAttributes,
+	LayoutType,
+	ToolbarType,
+} from './_Models';
+import { WithChildren } from '../../helpers';
 
 export interface LayoutContextModel {
   config: ILayout

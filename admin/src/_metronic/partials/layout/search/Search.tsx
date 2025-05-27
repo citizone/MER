@@ -1,6 +1,6 @@
-import {FC, useEffect, useRef, useState} from 'react'
-import {SearchComponent} from '../../../assets/ts/components'
-import {KTIcon, toAbsoluteUrl} from '../../../helpers'
+import { FC, useEffect, useRef, useState } from 'react';
+import { SearchComponent } from '../../../assets/ts/components';
+import { KTIcon, toAbsoluteUrl } from '../../../helpers';
 
 const Search: FC = () => {
   const [menuState, setMenuState] = useState<'main' | 'advanced' | 'preferences'>('main')
@@ -421,7 +421,7 @@ const Search: FC = () => {
 
                   <div className='d-flex flex-column'>
                     <a href='/#' className='fs-6 text-gray-800 text-hover-primary fw-bold'>
-                      BoomApp by Keenthemes
+                      MER-ADMIN by MER
                     </a>
                     <span className='fs-7 text-muted fw-bold'>#45789</span>
                   </div>

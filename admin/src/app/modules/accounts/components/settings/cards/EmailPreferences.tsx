@@ -1,5 +1,5 @@
-import {useState, FC} from 'react'
-import {IEmailPreferences, emailPreferences} from '../SettingsModel'
+import { FC, useState } from 'react';
+import { emailPreferences, IEmailPreferences } from '../SettingsModel';
 
 const EmailPreferences: FC = () => {
   const [data, setData] = useState<IEmailPreferences>(emailPreferences)

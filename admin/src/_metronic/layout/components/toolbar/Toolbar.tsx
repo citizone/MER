@@ -1,13 +1,7 @@
 /* eslint-disable no-prototype-builtins */
-import {useEffect} from 'react'
-import {ILayout, useLayout} from '../../core'
-import {
-  ToolbarAccounting,
-  ToolbarClassic,
-  ToolbarExtended,
-  ToolbarReports,
-  ToolbarSaas,
-} from './toolbars'
+import { useEffect } from 'react';
+import { ILayout, useLayout } from '../../core';
+import { ToolbarAccounting, ToolbarClassic, ToolbarExtended, ToolbarReports, ToolbarSaas } from './toolbars';
 
 const Toolbar = () => {
   const {config} = useLayout()

@@ -1,8 +1,7 @@
-
-import {FC} from 'react'
-import {Link} from 'react-router-dom'
-import {toAbsoluteUrl} from '../../../../helpers'
-import {useLayout} from '../../../core'
+import { FC } from 'react';
+import { Link } from 'react-router-dom';
+import { toAbsoluteUrl } from '../../../../helpers';
+import { useLayout } from '../../../core';
 
 const MegaMenu: FC = () => {
   const {setLayoutType, setToolbarType} = useLayout()

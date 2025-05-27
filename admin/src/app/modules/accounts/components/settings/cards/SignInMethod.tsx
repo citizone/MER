@@ -1,8 +1,8 @@
-import {useState, FC} from 'react'
-import {KTIcon} from '../../../../../../_metronic/helpers'
-import * as Yup from 'yup'
-import {useFormik} from 'formik'
-import {IUpdateEmail, IUpdatePassword, updateEmail, updatePassword} from '../SettingsModel'
+import { FC, useState } from 'react';
+import { KTIcon } from '../../../../../../_metronic/helpers';
+import * as Yup from 'yup';
+import { useFormik } from 'formik';
+import { IUpdateEmail, IUpdatePassword, updateEmail, updatePassword } from '../SettingsModel';
 
 const emailFormValidationSchema = Yup.object().shape({
   newEmail: Yup.string()

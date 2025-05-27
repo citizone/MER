@@ -1,6 +1,5 @@
-
-import {FC, useEffect, useState} from 'react'
-import {KTIcon} from '../../../../helpers'
+import { FC, useEffect, useState } from 'react';
+import { KTIcon } from '../../../../helpers';
 
 const ToolbarSaas: FC = () => {
   const [progress, setProgress] = useState<string>('1')

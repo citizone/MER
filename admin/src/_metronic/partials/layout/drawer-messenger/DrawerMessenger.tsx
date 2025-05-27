@@ -1,7 +1,6 @@
-
-import {FC} from 'react'
-import {KTIcon} from '../../../helpers'
-import {ChatInner} from '../../chat/ChatInner'
+import { FC } from 'react';
+import { KTIcon } from '../../../helpers';
+import { ChatInner } from '../../chat/ChatInner';
 
 const DrawerMessenger: FC = () => (
   <div

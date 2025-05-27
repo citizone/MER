@@ -1,12 +1,12 @@
-import {ReactNode} from 'react'
+import { ReactNode } from 'react';
 import {
-  DrawerComponent,
-  MenuComponent,
-  ScrollComponent,
-  ScrollTopComponent,
-  SwapperComponent,
-  ToggleComponent
-} from '../assets/ts/components'
+	DrawerComponent,
+	MenuComponent,
+	ScrollComponent,
+	ScrollTopComponent,
+	SwapperComponent,
+	ToggleComponent,
+} from '../assets/ts/components';
 
 type WithChildren = {
   children?: ReactNode

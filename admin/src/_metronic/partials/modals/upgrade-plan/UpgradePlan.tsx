@@ -1,6 +1,5 @@
-
-import { FC, useState } from 'react'
-import {KTIcon} from '../../../helpers'
+import { FC, useState } from 'react';
+import { KTIcon } from '../../../helpers';
 
 const plans = [
   {

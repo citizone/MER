@@ -1,5 +1,5 @@
-import React from 'react'
-import {toAbsoluteUrl} from '../../../helpers'
+import React from 'react';
+import { toAbsoluteUrl } from '../../../helpers';
 
 type Props = {
   className: string

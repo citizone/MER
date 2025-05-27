@@ -1,7 +1,7 @@
-import clsx from 'clsx'
-import {KTIcon} from '../../../helpers'
-import {ThemeModeComponent} from '../../../assets/ts/layout'
-import {ThemeModeType, useThemeMode} from './ThemeModeProvider'
+import clsx from 'clsx';
+import { KTIcon } from '../../../helpers';
+import { ThemeModeComponent } from '../../../assets/ts/layout';
+import { ThemeModeType, useThemeMode } from './ThemeModeProvider';
 
 
 type Props = {

@@ -1,5 +1,4 @@
-
-import {useIllustrationsPath} from '../../../../helpers'
+import { useIllustrationsPath } from '../../../../helpers';
 
 const Step5 = () => {
   return (

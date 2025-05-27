@@ -1,7 +1,6 @@
-
-import {useState, FC} from 'react'
-import {KTIcon, toAbsoluteUrl} from '../../../../../../_metronic/helpers'
-import {connectedAccounts, IConnectedAccounts} from '../SettingsModel'
+import { FC, useState } from 'react';
+import { KTIcon, toAbsoluteUrl } from '../../../../../../_metronic/helpers';
+import { connectedAccounts, IConnectedAccounts } from '../SettingsModel';
 
 const ConnectedAccounts: FC = () => {
   const [data, setData] = useState<IConnectedAccounts>(connectedAccounts)

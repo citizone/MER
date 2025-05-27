@@ -1,6 +1,5 @@
-
-import {KTIcon} from '../../../../helpers'
-import {StepProps} from '../IAppModels'
+import { KTIcon } from '../../../../helpers';
+import { StepProps } from '../IAppModels';
 
 const Step1 = ({data, updateData, hasError}: StepProps) => {
   return (

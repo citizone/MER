@@ -1,14 +1,14 @@
-import { Content } from '../../../../_metronic/layout/components/content'
+import { Content } from '../../../../_metronic/layout/components/content';
 import {
-  FeedsWidget2,
-  FeedsWidget3,
-  FeedsWidget4,
-  FeedsWidget5,
-  FeedsWidget6,
-  ChartsWidget1,
-  ListsWidget5,
-  ListsWidget2,
-} from '../../../../_metronic/partials/widgets'
+	ChartsWidget1,
+	FeedsWidget2,
+	FeedsWidget3,
+	FeedsWidget4,
+	FeedsWidget5,
+	FeedsWidget6,
+	ListsWidget2,
+	ListsWidget5,
+} from '../../../../_metronic/partials/widgets';
 
 export function Overview() {
   return (

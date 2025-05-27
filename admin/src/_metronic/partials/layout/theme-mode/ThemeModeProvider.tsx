@@ -1,8 +1,8 @@
 /* eslint-disable @typescript-eslint/no-unused-vars */
 /* eslint-disable react-refresh/only-export-components */
-import {createContext, useContext, useEffect, useState} from 'react'
-import {ThemeModeComponent} from '../../../assets/ts/layout'
-import {toAbsoluteUrl} from '../../../helpers'
+import { createContext, useContext, useEffect, useState } from 'react';
+import { ThemeModeComponent } from '../../../assets/ts/layout';
+import { toAbsoluteUrl } from '../../../helpers';
 
 export type ThemeModeType = 'dark' | 'light' | 'system'
 export const themeModelSKey = 'kt_theme_mode_value'

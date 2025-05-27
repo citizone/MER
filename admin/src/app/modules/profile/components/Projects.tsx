@@ -1,6 +1,6 @@
-import { Content } from '../../../../_metronic/layout/components/content'
-import {Card2} from '../../../../_metronic/partials/content/cards/Card2'
-import {IconUserModel} from '../ProfileModels'
+import { Content } from '../../../../_metronic/layout/components/content';
+import { Card2 } from '../../../../_metronic/partials/content/cards/Card2';
+import { IconUserModel } from '../ProfileModels';
 
 export function Projects() {
   return (

@@ -1,12 +1,12 @@
-import {ColumnDef} from '@tanstack/react-table'
-import {UserInfoCell} from './UserInfoCell'
-import {UserLastLoginCell} from './UserLastLoginCell'
-import {UserTwoStepsCell} from './UserTwoStepsCell'
-import {UserActionsCell} from './UserActionsCell'
-import {UserSelectionCell} from './UserSelectionCell'
-import {UserCustomHeader} from './UserCustomHeader'
-import {UserSelectionHeader} from './UserSelectionHeader'
-import {User} from '../../core/_models'
+import { ColumnDef } from '@tanstack/react-table';
+import { UserInfoCell } from './UserInfoCell';
+import { UserLastLoginCell } from './UserLastLoginCell';
+import { UserTwoStepsCell } from './UserTwoStepsCell';
+import { UserActionsCell } from './UserActionsCell';
+import { UserSelectionCell } from './UserSelectionCell';
+import { UserCustomHeader } from './UserCustomHeader';
+import { UserSelectionHeader } from './UserSelectionHeader';
+import { User } from '../../core/_models';
 
 const usersColumns: ColumnDef<User>[] = [
   {

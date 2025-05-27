@@ -1,6 +1,6 @@
-import { FC } from 'react'
-import icons from '../icons-config/icons'
-import {getLayoutFromLocalStorage} from '../../layout/core'
+import { FC } from 'react';
+import icons from '../icons-config/icons';
+import { getLayoutFromLocalStorage } from '../../layout/core';
 
 type Props = {
   className?: string

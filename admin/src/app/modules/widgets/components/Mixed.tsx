@@ -1,6 +1,8 @@
-import {FC} from 'react'
+import { FC } from 'react';
 import {
   MixedWidget1,
+  MixedWidget10,
+  MixedWidget11,
   MixedWidget2,
   MixedWidget3,
   MixedWidget4,
@@ -9,11 +11,9 @@ import {
   MixedWidget7,
   MixedWidget8,
   MixedWidget9,
-  MixedWidget10,
-  MixedWidget11,
-} from '../../../../_metronic/partials/widgets'
-import { ToolbarWrapper } from '../../../../_metronic/layout/components/toolbar'
-import { Content } from '../../../../_metronic/layout/components/content'
+} from '../../../../_metronic/partials/widgets';
+import { ToolbarWrapper } from '../../../../_metronic/layout/components/toolbar';
+import { Content } from '../../../../_metronic/layout/components/content';
 
 const Mixed: FC = () => {
   return (

@@ -1,13 +1,13 @@
-import {FC} from 'react'
+import { FC } from 'react';
 import {
-  FeedsWidget2,
-  FeedsWidget3,
-  FeedsWidget4,
-  FeedsWidget5,
-  FeedsWidget6,
-} from '../../../../_metronic/partials/widgets'
-import { ToolbarWrapper } from '../../../../_metronic/layout/components/toolbar'
-import { Content } from '../../../../_metronic/layout/components/content'
+	FeedsWidget2,
+	FeedsWidget3,
+	FeedsWidget4,
+	FeedsWidget5,
+	FeedsWidget6,
+} from '../../../../_metronic/partials/widgets';
+import { ToolbarWrapper } from '../../../../_metronic/layout/components/toolbar';
+import { Content } from '../../../../_metronic/layout/components/content';
 
 const Feeds: FC = () => {
   return (

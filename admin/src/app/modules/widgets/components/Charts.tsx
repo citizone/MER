@@ -1,16 +1,16 @@
-import {FC} from 'react'
+import { FC } from 'react';
 import {
-  ChartsWidget1,
-  ChartsWidget2,
-  ChartsWidget3,
-  ChartsWidget4,
-  ChartsWidget5,
-  ChartsWidget6,
-  ChartsWidget7,
-  ChartsWidget8,
-} from '../../../../_metronic/partials/widgets'
-import { ToolbarWrapper } from '../../../../_metronic/layout/components/toolbar'
-import { Content } from '../../../../_metronic/layout/components/content'
+	ChartsWidget1,
+	ChartsWidget2,
+	ChartsWidget3,
+	ChartsWidget4,
+	ChartsWidget5,
+	ChartsWidget6,
+	ChartsWidget7,
+	ChartsWidget8,
+} from '../../../../_metronic/partials/widgets';
+import { ToolbarWrapper } from '../../../../_metronic/layout/components/toolbar';
+import { Content } from '../../../../_metronic/layout/components/content';
 
 const Charts: FC = () => {
   return (
