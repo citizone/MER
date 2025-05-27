@@ -6,7 +6,7 @@ import { DatabaseConfig } from '@configs/configuration.config';
 import { AllExceptionsFilter } from '@common/filters/all-exceptions.filter';
 import { setupSwagger } from './swagger.module';
 import { APP_MESSAGES } from '@common/constants/messages';
-import { JwtAuthGuard } from '@src/user/auth/jwt-auth.guard';
+import { JwtAuthGuard } from '@auth/jwt-auth.guard';
 import { JwtService } from '@nestjs/jwt';
 import * as process from 'node:process';
 

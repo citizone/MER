@@ -37,8 +37,8 @@ import { InventoryModule } from '@ecommerce-inventory/inventory.module';
 import { LabelsModule } from '@ecommerce-labels/labels.module';
 import { ProductOptionsModule } from '@ecommerce-product-options/product-options.module';
 import { PricesModule } from '@ecommerce-prices/prices.module';
-import { AuthModule } from '@src/user/auth/auth.module';
-import { JwtStrategy } from '@src/user/auth//jwt.strategy';
+import { AuthModule } from '@auth/auth.module';
+import { JwtStrategy } from '@auth/jwt.strategy';
 import { PassportModule } from '@nestjs/passport';
 import { JwtModule } from '@nestjs/jwt';
 
