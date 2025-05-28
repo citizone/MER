@@ -1,5 +1,7 @@
+// vite.config.ts
 import { defineConfig } from 'vite'
 import vue from '@vitejs/plugin-vue'
+import path from 'path' // Đảm bảo bạn đã import 'path'
 
 export default defineConfig({
   plugins: [vue()],
@@ -10,5 +12,11 @@ export default defineConfig({
     // watch: {
     //   usePolling: true,
     // }
-  }
+  },
+  resolve: {
+    alias: {
+      '@': path.resolve(__dirname, './src'),
+      'assets': path.resolve(__dirname, './src/assets') // Nếu bạn có alias 'assets' thì lỗi của bạn có thể đúng, nhưng ít phổ biến
+    },
+  },
 })
