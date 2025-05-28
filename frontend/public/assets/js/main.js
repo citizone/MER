@@ -1,10 +1,7 @@
-/**
-    Item Name: Ekka - Ecommerce HTML Template.
-    Author: ashishmaraviya
-    Version: 3.7
-    Copyright 2024
-    Author URI: https://themeforest.net/user/ashishmaraviya
-**/
+/*-----------------------------------------------------------------------------------
+    Author: MER
+    Version: 1.0.0
+-----------------------------------------------------------------------------------*/
 
 // Function To Create New Cookie 
 function ecCreateCookie(cookieName, cookieValue, daysToExpire) {
