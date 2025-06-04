@@ -1,0 +1,14 @@
+[
+    {
+        "id": 1,
+        "image": "client-01.jpg",
+        "name": "Vincent Cooper",
+        "location": "Alaska, USA"
+    },
+    {
+        "id": 2,
+        "image": "client-02.jpg",
+        "name": "Melanie Vincent",
+        "location": "Losvegas, USA"
+    }
+]

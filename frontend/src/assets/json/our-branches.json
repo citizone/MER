@@ -1,0 +1,27 @@
+[
+    {
+        "Image" : "branch-icon-01.svg",
+        "Name" : "Lighting Services -Texas Shop",
+        "Location" : "1214 Rich land Avenue"
+    },
+    {
+        "Image" : "branch-icon-02.svg",
+        "Name" : "Lighting Services -New York Shop",
+        "Location" : "4127 Small Street"
+    },
+    {
+        "Image" : "branch-icon-03.svg",
+        "Name" : "Lighting Services - New Jersy Shop",
+        "Location" : "3527 Saint James Drive"
+    },
+    {
+        "Image" : "branch-icon-04.svg",
+        "Name" : "Lighting Services - California Shop",
+        "Location" : "1052 Edsel Road LA"
+    },
+    {
+        "Image" : "branch-icon-02.svg",
+        "Name" : "Lighting Services -New York Shop",
+        "Location" : "4127 Small Street"
+    }
+]

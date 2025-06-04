@@ -1,0 +1,26 @@
+[
+    {
+        "id": 1,
+        "image": "service-64.jpg",
+        "badge": "Glass Fitting",
+        "avatar": "avatar-01.jpg",
+        "title": "Toughened Glass Fitting Service",
+        "price": "$25.00"
+    },
+    {
+        "id": 2,
+        "image": "service-65.jpg",
+        "badge": "Car Repair",
+        "avatar": "avatar-06.jpg",
+        "title": "Car Repair Service",
+        "price": "$25.00"
+    },
+    {
+        "id": 3,
+        "image": "service-66.jpg",
+        "badge": "Computer Repair",
+        "avatar": "avatar-11.jpg",
+        "title": "Computer Repairing & Spares",
+        "price": "$25.00"
+    }
+]

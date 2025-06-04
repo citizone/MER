@@ -1,0 +1,42 @@
+[
+    {
+        "id": 1,
+        "image": "categories-10.jpg",
+        "badge": "Car Was",
+        "avatar": "avatar-01.jpg",
+        "title": "Car Repair Services",
+        "country": "Maryland City,USA",
+        "offer": "$20.00",
+        "price": "$35.00"
+    },
+    {
+        "id": 2,
+        "image": "categories-11.jpg",
+        "badge": "Cleaning",
+        "avatar": "avatar-02.jpg",
+        "title": "Commercial Painting Services",
+        "country": "Alabama, USA",
+        "offer": "$500.00",
+        "price": "$00.00"
+    },
+    {
+        "id": 3,
+        "image": "categories-12.jpg",
+        "badge": "Computer",
+        "avatar": "avatar-06.jpg",
+        "title": "Computer & Server AMC Service",
+        "country": "California, USA",
+        "offer": "$80.00",
+        "price": "$96.00"
+    },
+    {
+        "id": 4,
+        "image": "categories-11.jpg",
+        "badge": "Cleaning",
+        "avatar": "avatar-04.jpg",
+        "title": "Steam Car Wash",
+        "country": "Texas, USA",
+        "offer": "$500.00",
+        "price": "$00.00"
+    }
+]

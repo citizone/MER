@@ -1,0 +1,23 @@
+[
+    {
+        "id": 1,
+        "image": "house-blog-03.jpg",
+        "name": "Hal Lewis",
+        "title": "Take Advantage of Trial Periods or Consultations",
+        "content": "In today’s fast-paced business world, finding the right services to support your growth can be a game..."
+    },
+    {
+        "id": 2,
+        "image": "house-blog-01.jpg",
+        "name": "JohnDoe",
+        "title": "Maximize Your Business Potential with the Right Service",
+        "content": "One of the biggest advantages of using a service marketplace is the access to a wide range of services."
+    },
+    {
+        "id": 3,
+        "image": "house-blog-02.jpg",
+        "name": "Greg Avery",
+        "title": "Specific features and benefits of your service marketplace",
+        "content": "Before hiring a service provider, check their reviews and ratings on the marketplace..."
+    }
+]

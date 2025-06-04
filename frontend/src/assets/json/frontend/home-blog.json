@@ -1,0 +1,47 @@
+[
+    {
+        "id": 1,
+        "Image": "blog-01.jpg",
+        "Date": "1 Jan 2023",
+        "Title": "Bill Walsh leadership lessons",
+        "Content": "Like to know the secrets of transforming a 2-14",
+        "BadgeOne": "Leadership",
+        "BadgeTwo": "Management"
+    },
+    {
+        "id": 2,
+        "Image": "blog-02.jpg",
+        "Date": "18 Jan 2023",
+        "Title": "Transform Your Space",
+        "Content": "Find out how we can help you create the perfect environment.",
+        "BadgeOne": "Remodeling",
+        "BadgeTwo": "Transformation"
+    },
+    {
+        "id": 3,
+        "Image": "blog-03.jpg",
+        "Date": "08 Feb 2023",
+        "Title": "Top Tips for Service Success",
+        "Content": "Learn key tips to make the most out of our services.",
+        "BadgeOne": "Success",
+        "BadgeTwo": "Advice"
+    },
+    {
+        "id": 4,
+        "Image": "blog-04.jpg",
+        "Date": "10 Feb 2023",
+        "Title": "Service Innovations",
+        "Content": "Explore the latest advancements in our field.",
+        "BadgeOne": "Innovations",
+        "BadgeTwo": "Latest Trends"
+    },
+    {
+        "id": 5,
+        "Image": "blog-05.jpg",
+        "Date": "1 Jan 2023",
+        "Title": "Revamp Your Home",
+        "Content": "Explore how our services can refresh and upgrade.",
+        "BadgeOne": "Innovations",
+        "BadgeTwo": "Latest Trends"
+    }
+]

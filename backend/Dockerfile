@@ -1,5 +1,5 @@
 # === Development Stage ===
-FROM node:19-alpine as development
+FROM node:19-alpine AS development
 
 WORKDIR /usr/src/app
 

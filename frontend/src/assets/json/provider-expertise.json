@@ -1,0 +1,26 @@
+[
+    {
+        "Image" : "consultation-icon-01.svg",
+        "Name" : "Construction"
+    },
+    {
+        "Image" : "consultation-icon-02.svg",
+        "Name" : "Car Wash"
+    },
+    {
+        "Image" : "consultation-icon-03.svg",
+        "Name" : "Electrical"
+    },
+    {
+        "Image" : "consultation-icon-04.svg",
+        "Name" : "Cleaning"
+    },
+    {
+        "Image" : "consultation-icon-05.svg",
+        "Name" : "Carpentry"
+    },
+    {
+        "Image" : "consultation-icon-06.svg",
+        "Name" : "Plumbing"
+    }
+]

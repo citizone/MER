@@ -1,0 +1,34 @@
+[
+    {
+        "Image" : "service-22.jpg",
+        "Name" : "Electric Panel Repairing",
+        "Location" : "Texas, USA",
+        "Rating" : "4.9",
+        "Amount" :  "$25.00",
+        "Price" : "$30.00"
+    },
+    {
+        "Image" : "service-23.jpg",
+        "Name" : "Machinery Wiring",
+        "Location" : "Maryland, USA",
+        "Rating" : "4.7",
+        "Amount" :  "$20.00",
+        "Price" : "$25.00"
+    },
+    {
+        "Image" : "service-24.jpg",
+        "Name" : "Smart Home Integration",
+        "Location" : "New Jersey, USA",
+        "Rating" : "4.5",
+        "Amount" :  "$30.00",
+        "Price" : "$40.00"
+    },
+    {
+        "Image" : "service-23.jpg",
+        "Name" : "Machinery Wiring",
+        "Location" : "Maryland, USA",
+        "Rating" : "4.7",
+        "Amount" :  "$20.00",
+        "Price" : "$25.00"
+    }
+]

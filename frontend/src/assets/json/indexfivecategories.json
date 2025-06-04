@@ -1,0 +1,42 @@
+[
+    {
+        "id": 1,
+        "image": "car-01.jpg",
+        "title": "Basic Washing - Compact",
+        "location": "Bernardo Street, Tampa, USA",
+        "offerprice": "$45.00",
+        "discountprice": "$96.00",
+        "avatar": "avatar-25.jpg",
+        "name": "Madeline Hilli"
+    },
+    {
+        "id": 2,
+        "image": "car-02.jpg",
+        "title": "Interior Washing - Compact SUV",
+        "location": "Hartway Street, Gettysburg, USA",
+        "offerprice": "$24.00",
+        "discountprice": "$69.00",
+        "avatar": "avatar-15.jpg",
+        "name": "Cynthia Tyree"
+    },
+    {
+        "id": 3,
+        "image": "car-03.jpg",
+        "title": "Vacuum Washing - Compact SUV",
+        "location": "Havanna Street, Greensboro, USA",
+        "offerprice": "$35.00",
+        "discountprice": "$42.00",
+        "avatar": "avatar-13.jpg",
+        "name": "Adrian Lessli"
+    },
+    {
+        "id": 4,
+        "image": "car-01.jpg",
+        "title": "Basic Washing - Compact SUV",
+        "location": "Bernardo Street, Tampa, USA",
+        "offerprice": "$45.00",
+        "discountprice": "$96.00",
+        "avatar": "avatar-25.jpg",
+        "name": "Madeline Hilli"
+    }
+]
