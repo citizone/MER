@@ -1,0 +1,37 @@
+[
+    {
+        "id": 1,
+        "image": "mechanic-01.jpg",
+        "title": "Hatchback mechanic",
+        "name": "Eduardo Halstead",
+        "rating": "320"
+    },
+    {
+        "id": 2,
+        "image": "mechanic-02.jpg",
+        "title": "Mechanic",
+        "name": "Melanie Vincent",
+        "rating": "147"
+    },
+    {
+        "id": 3,
+        "image": "mechanic-03.jpg",
+        "title": "Wheel Alignment Specialist",
+        "name": "Raymond Erwin",
+        "rating": "452"
+    },
+    {
+        "id": 4,
+        "image": "mechanic-04.jpg",
+        "title": "SUV Mechanic",
+        "name": "Matthew Humphrey",
+        "rating": "66"
+    },
+    {
+        "id": 5,
+        "image": "mechanic-05.jpg",
+        "title": "Wheel Alignment Specialist",
+        "name": "John Smith",
+        "rating": "320"
+    }
+]

@@ -1,0 +1,46 @@
+[
+    {
+        "category": "Pet Health",
+        "image": "gallery-14.jpg",
+        "providerImage": "avatar-05.jpg",
+        "title": "Ear Cleaning & Plucking",
+        "location": "New Jersey, USA",
+        "pricePerHour": "$350",
+        "originalPrice": "$450",
+        "rating": 4.8,
+        "numOfReviews": 50
+    },
+    {
+        "category": "Pet Health",
+        "image": "gallery-15.jpg",
+        "providerImage": "avatar-07.jpg",
+        "title": "Ear Cleaning & Plucking",
+        "location": "New Jersey, USA",
+        "pricePerHour": "$250",
+        "originalPrice": "$350",
+        "rating": 4.8,
+        "numOfReviews": 60
+    },
+    {
+        "category": "Pet Grooming",
+        "image": "gallery-16.jpg",
+        "providerImage": "avatar-10.jpg",
+        "title": "Ear Cleaning & Plucking",
+        "location": "New Jersey, USA",
+        "pricePerHour": "$650",
+        "originalPrice": "$850",
+        "rating": 4.8,
+        "numOfReviews": 90
+    },
+    {
+        "category": "Pet Grooming",
+        "image": "gallery-17.jpg",
+        "providerImage": "avatar-15.jpg",
+        "title": "Ear Cleaning & Plucking",
+        "location": "New Jersey, USA",
+        "pricePerHour": "$350",
+        "originalPrice": "$450",
+        "rating": 4.8,
+        "numOfReviews": 50
+    }
+]

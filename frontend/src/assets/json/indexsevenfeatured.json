@@ -1,0 +1,26 @@
+[
+    {
+        "id": 1,
+        "image": "car-wash.svg",
+        "title": "Painting",
+        "img": "service-08.jpg"
+    },
+    {
+        "id": 2,
+        "image": "computer.svg",
+        "title": "Construction",
+        "img": "service-12.jpg"
+    },
+    {
+        "id": 3,
+        "image": "construction.svg",
+        "title": "Computer",
+        "img": "service-16.jpg"
+    },
+    {
+        "id": 4,
+        "image": "painting.svg",
+        "title": "Car Wash",
+        "img": "service-18.jpg"
+    }
+]

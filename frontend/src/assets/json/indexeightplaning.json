@@ -1,0 +1,44 @@
+[
+    {
+        "id": 1,
+        "image": "pet-01.jpg",
+        "title": "Pet Adoption",
+        "product": "65 Products"
+    },
+    {
+        "id": 2,
+        "image": "pet-02.jpg",
+        "title": "Pet Boarding",
+        "product": "65 Products"
+    },
+    {
+        "id": 3,
+        "image": "pet-04.jpg",
+        "title": "Foods",
+        "product": "15 Products"
+    },
+    {
+        "id": 4,
+        "image": "pet-05.jpg",
+        "title": "Health",
+        "product": "35 Products"
+    },
+    {
+        "id": 5,
+        "image": "pet-06.jpg",
+        "title": "Pet Supplies",
+        "product": "65 Products"
+    },
+    {
+        "id":6,
+        "image": "pet-01.jpg",
+        "title": "Pet Grooming",
+        "product": "65 Products"
+    },
+    {
+        "id":7,
+        "image": "pet-02.jpg",
+        "title": "Pet Grooming",
+        "product": "65 Products"
+    }
+]

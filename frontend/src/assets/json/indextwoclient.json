@@ -1,0 +1,26 @@
+[
+    {
+        "id": 1,
+        "title": "“Quality service”",
+        "content": "Lorem ipsum dolor sit amet, consectetur adipiscing elit, sed do eiusmod tempor incididunt ut labore et dolore magna aliqua. Ut enim ad minim veniam, quis nostrud exercitation ullamco laboris nisi",
+        "image": "avatar-01.jpg",
+        "name": "Sophie Moore",
+        "position": "Developer"
+    },
+    {
+        "id": 2,
+        "title": "“The best service”",
+        "content": "Lorem ipsum dolor sit amet, consectetur adipiscing elit, sed do eiusmod tempor incididunt ut labore et dolore magna aliqua. Ut enim ad minim veniam, quis nostrud exercitation ullamco laboris nisi",
+        "image": "avatar-04.jpg",
+        "name": "Nick John",
+        "position": "Tech Lead"
+    },
+    {
+        "id": 3,
+        "title": "“Service is good”",
+        "content": "Lorem ipsum dolor sit amet, consectetur adipiscing elit, sed do eiusmod tempor incididunt ut labore et dolore magna aliqua. Ut enim ad minim veniam, quis nostrud exercitation ullamco laboris nisi",
+        "image": "avatar-03.jpg",
+        "name": "Tom Beker",
+        "position": "CEO"
+    }
+]

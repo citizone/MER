@@ -1,0 +1,47 @@
+[
+    {
+        "id": 1,
+        "image": "catring-01.jpg",
+        "review": "(3800 Reviews)",
+        "title": "Food Chef Caterings",
+        "avatar": "avatar-03.jpg",
+        "name": "Harling Shaw",
+        "KM": "4.5 KM"
+    },
+    {
+        "id": 2,
+        "image": "catring-02.jpg",
+        "review": "(1654 Reviews)",
+        "title": "Magnificent Caterers",
+        "avatar": "avatar-04.jpg",
+        "name": "Daniel Mathew",
+        "KM": "6.5 KM"
+    },
+    {
+        "id": 3,
+        "image": "catring-03.jpg",
+        "review": "(4577 Reviews)",
+        "title": "Food Chef Caterings",
+        "avatar": "avatar-05.jpg",
+        "name": "Karen Risb",
+        "KM": "2.5 KM"
+    },
+    {
+        "id": 4,
+        "image": "catring-04.jpg",
+        "review": "(1571 Reviews)",
+        "title": "Posh Caterers",
+        "avatar": "avatar-06.jpg",
+        "name": "Habibul Akbar",
+        "KM": "6.5 KM"
+    },
+    {
+        "id": 4,
+        "image": "catring-03.jpg",
+        "review": "(3800 Reviews)",
+        "title": "Food Chef Caterings",
+        "avatar": "avatar-03.jpg",
+        "name": "Harling Shaw",
+        "KM": "4.5 KM"
+    }
+]

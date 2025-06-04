@@ -57,30 +57,29 @@ services:
         networks:
             - mer-network
 
-#    mer_frontend: # Updated Vue.js frontend service
-#        container_name: mer_frontend
-#        image: mer_frontend:1.0.0
-#        build:
-#            context: ./frontend # Path to your Vue.js project
-#            dockerfile: Dockerfile # Assumes Dockerfile is in ./frontend/Dockerfile
-#            target: development
-#        command: npm run serve
-#        ports:
-#            - "5000:5173" # Host 5000 maps to container 5173
-#        volumes:
-#            - ./frontend:/usr/src/app # Sync your local frontend code
-#            - /usr/src/app/node_modules # Preserve container's node_modules
-#        restart: unless-stopped
-#        env_file:
-#            - .env.dev # Or a specific .env.frontend if needed
-#        environment:
-#            # For Vite-based Vue projects, use VITE_ prefix
-#            - VITE_API_URL=http://mer_api_dev:${API_PORT}
-#            - PORT=5173 # Vite dev server internal port
-#        depends_on:
-#            - mer_api_dev
-#        networks:
-#            - mer-network
+    mer_frontend:
+        container_name: mer_frontend
+        image: mer_frontend:1.0.0
+        build:
+            context: ./frontend
+            dockerfile: Dockerfile
+            target: development
+        command: npm run serve
+        ports:
+            - "5000:8080"
+        volumes:
+            - ./frontend:/usr/src/app
+            - /usr/src/app/node_modules
+        restart: unless-stopped
+        env_file:
+            - .env.dev
+        environment:
+            - VITE_API_URL=http://mer_api_dev:${API_PORT}
+            - PORT=8080
+        depends_on:
+            - mer_api_dev
+        networks:
+            - mer-network
 
 
     #    mer_admin:
@@ -109,6 +108,8 @@ services:
     #            - mer_mongo_express # Đảm bảo backend khởi động trước (tùy chọn)
     #        networks:
     #            - mer-network
+
+
 networks:
     mer-network:
         driver: bridge

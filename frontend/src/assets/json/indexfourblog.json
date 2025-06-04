@@ -1,0 +1,26 @@
+[
+    {
+        "id": 1,
+        "image": "catering-11.jpg",
+        "name": "by Christopher",
+        "title": "Take Advantage of Trial Periods",
+        "text": "Specific features and benefits of your service marketplace.",
+        "avatar": "avatar-10.jpg"
+    },
+    {
+        "id": 2,
+        "image": "catering-12.jpg",
+        "name": "by James",
+        "title": "Maximize Your Business Potential",
+        "text": "One of the biggest advantages of using a service marketplace",
+        "avatar": "avatar-11.jpg"
+    },
+    {
+        "id": 3,
+        "image": "catering-13.jpg",
+        "name": "by Matthew",
+        "title": "Specific features and benefits of you",
+        "text": "Before hiring a service provider, check their reviews and ratings on the marketplace...",
+        "avatar": "avatar-12.jpg"
+    }
+]

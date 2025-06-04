@@ -1,0 +1,20 @@
+[
+    {
+        "Image" :"service-14.jpg",
+        "Method": "Paytm",
+        "Version": "Version 1.0.0",
+        "Amount" :"$49.00"
+    },
+    {
+        "Image" :"service-15.jpg",
+        "Method": "Google Analytics",
+        "Version": "Version 1.0.0",
+        "Amount" :"$49.00"
+    },
+    {
+        "Image" :"service-16.jpg",
+        "Method": "Caldera Forms",
+        "Version": "Version 1.0.0",
+        "Amount" :"$49.00"
+    }
+]

@@ -1,0 +1,26 @@
+[
+    {
+        "id": 1,
+        "image": "partner1.svg"
+    },
+    {
+        "id": 2,
+        "image": "partner2.svg"
+    },
+    {
+        "id": 3,
+        "image": "partner3.svg"
+    },
+    {
+        "id": 4,
+        "image": "partner4.svg"
+    },
+    {
+        "id": 5,
+        "image": "partner5.svg"
+    },
+    {
+        "id": 6,
+        "image": "partner6.svg"
+    }
+]

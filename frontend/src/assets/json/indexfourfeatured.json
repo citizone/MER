@@ -1,0 +1,35 @@
+[
+    {
+        "id": 1,
+        "image": "catering-05.jpg",
+        "star": "4.8",
+        "title": "Swagatham Caters",
+        "city": "New Jersey, USA",
+        "list1": "Buffet Caterings",
+        "list2": "Engagement",
+        "list3": " ",
+        "rate": "Starting from $500"
+    },
+    {
+        "id": 2,
+        "image": "catering-06.jpg",
+        "star": "4.9",
+        "title": "Delight Catering",
+        "city": "Nevada, USA",
+        "list1": "Indoor",
+        "list2": "Engagement",
+        "list3": "Kitty Partying",
+        "rate": "Starting from $255"
+    },
+    {
+        "id": 3,
+        "image": "catering-07.jpg",
+        "star": "3.8",
+        "title": "Homemade Foods Caters",
+        "city": "Chicago, USA",
+        "list1": "Buffet Caterings",
+        "list2": "Engagement",
+        "list3": " ",
+        "rate": "Starting from $500"
+    }
+]

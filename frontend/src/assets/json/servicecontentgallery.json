@@ -1,0 +1,22 @@
+[
+    {
+        "id": 1,
+        "picture": "gallery-big-01.jpg",
+        "image": "gallery-01.jpg"
+    },
+    {
+        "id": 2,
+        "picture": "gallery-big-02.jpg",
+        "image": "gallery-02.jpg"
+    },
+    {
+        "id": 3,
+        "picture": "gallery-big-03.jpg",
+        "image": "gallery-03.jpg"
+    },
+    {
+        "id": 4,
+        "picture": "gallery-02.jpg",
+        "image": "gallery-02.jpg"
+    }
+]

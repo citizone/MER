@@ -1,0 +1,45 @@
+[
+    {
+      "Name": "John Smith",
+      "Profession": "Electrician",
+      "Price": "$20.00/hr",
+      "TotalReviews": "320",
+      "Image": "provider-12.jpg"
+    },
+    {
+      "Name": "Michael",
+      "Profession": "Carpenter",
+      "Price": "$50.00/hr",
+      "TotalReviews": "320",
+      "Image": "provider-01.jpg"
+    },
+    {
+      "Name": "Antoinette",
+      "Profession": "Cleaner",
+      "Price": "$25.00/hr",
+      "TotalReviews": "320",
+      "Image": "provider-02.jpg"
+    },
+    {
+      "Name": "Thompson",
+      "Profession": "Mechanic",
+      "Price": "$30.00/hr",
+      "TotalReviews": "320",
+      "Image": "provider-03.jpg"
+    },
+    {
+      "Name": "John Smith",
+      "Profession": "Electrician",
+      "Price": "$20.00/hr",
+      "TotalReviews": "320",
+      "Image": "provider-12.jpg"
+    },
+    {
+      "Name": "Michael",
+      "Profession": "Carpenter",
+      "Price": "$50.00/hr",
+      "TotalReviews": "320",
+      "Image": "provider-01.jpg"
+    }
+  ]
+  
