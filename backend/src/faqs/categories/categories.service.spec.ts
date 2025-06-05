@@ -2,7 +2,7 @@ import { Test, TestingModule } from '@nestjs/testing';
 import { FaqCategoriesService } from '@faqs-categories/categories.service'; // Adjusted path
 import { CreateFaqCategoryDto } from '@faqs-categories/dto/create-faq-category.dto'; // Adjusted path
 import { FaqCategoryDto } from '@faqs-categories/dto/faq-category.dto'; // Adjusted path
-import { ConflictException, NotFoundException, BadRequestException } from '@nestjs/common'; // Added BadRequestException
+import { ConflictException } from '@nestjs/common'; // Added BadRequestException
 import { v4 as uuidv4 } from 'uuid';
 import slugify from 'slugify';
 

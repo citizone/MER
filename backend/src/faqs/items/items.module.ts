@@ -1,4 +1,4 @@
-import { Module, forwardRef } from '@nestjs/common';
+import { forwardRef, Module } from '@nestjs/common';
 import { FaqItemsService } from '@faqs-items/items.service';
 import { FaqItemsController } from '@faqs-items/items.controller';
 import { FaqCategoriesModule } from '@faqs-categories/categories.module';

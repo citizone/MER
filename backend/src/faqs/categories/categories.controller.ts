@@ -1,6 +1,17 @@
 import {
-	Controller, Get, Post, Body, Patch, Param, Delete, HttpCode,
-	HttpStatus, Query, DefaultValuePipe, ParseIntPipe, ParseUUIDPipe,
+	Body,
+	Controller,
+	DefaultValuePipe,
+	Delete,
+	Get,
+	HttpCode,
+	HttpStatus,
+	Param,
+	ParseIntPipe,
+	ParseUUIDPipe,
+	Patch,
+	Post,
+	Query,
 } from '@nestjs/common';
 import { FaqCategoriesService } from '@faqs-categories/categories.service';
 import { CreateFaqCategoryDto } from '@faqs-categories/dto/create-faq-category.dto';
@@ -8,15 +19,15 @@ import { UpdateFaqCategoryDto } from '@faqs-categories/dto/update-faq-category.d
 import { FaqCategoryDto } from '@faqs-categories/dto/faq-category.dto';
 import { PaginatedFaqCategoryResponseDto } from '@faqs-categories/dto/paginated-faq-category-response.dto';
 import {
-	ApiTags,
-	ApiOperation,
-	ApiResponse,
-	ApiParam,
 	ApiBody,
 	ApiCreatedResponse,
-	ApiOkResponse,
 	ApiNoContentResponse,
+	ApiOkResponse,
+	ApiOperation,
+	ApiParam,
 	ApiQuery,
+	ApiResponse,
+	ApiTags,
 } from '@nestjs/swagger';
 
 @ApiTags('faqs/categories')
@@ -36,17 +47,19 @@ export class FaqCategoriesController {
 
 	@Get()
 	@ApiOperation({ summary: 'Lấy danh sách danh mục FAQ' })
-	@ApiQuery({ name: 'page', required: false, type: Number, example: 1 })
-	@ApiQuery({ name: 'limit', required: false, type: Number, example: 10 })
-	@ApiQuery({ name: 'search', required: false, type: String })
+	@ApiQuery({ name: 'page', required: false, type: Number, example: 1, description: 'Số trang, bắt đầu từ 1.' })
+	@ApiQuery({ name: 'limit', required: false, type: Number, example: 10, description: 'Số lượng mục trên mỗi trang. Tối đa 100.' })
+	@ApiQuery({ name: 'search', required: false, type: String, description: 'Từ khóa tìm kiếm trong tên, slug, hoặc mô tả danh mục.' })
 	@ApiOkResponse({ type: PaginatedFaqCategoryResponseDto })
+	@ApiResponse({ status: HttpStatus.BAD_REQUEST, description: 'Tham số `page` hoặc `limit` không hợp lệ.' })
 	async findAll(
-		@Query('page', new DefaultValuePipe(1), new ParseIntPipe({ optional: true })) page: number,
-		@Query('limit', new DefaultValuePipe(10), new ParseIntPipe({ optional: true })) limit: number,
+		@Query('page', new DefaultValuePipe(1), ParseIntPipe) page: number,
+		@Query('limit', new DefaultValuePipe(10), ParseIntPipe) limit: number,
 		@Query('search') search?: string,
 	): Promise<PaginatedFaqCategoryResponseDto> {
-		const safeLimit = Math.min(limit, 100);
-		return this.categoriesService.findAll(page, safeLimit, search);
+		// Giới hạn cứng `limit` ở controller, service cũng sẽ sanitize lại.
+		const effectiveLimit = Math.min(limit, 100);
+		return this.categoriesService.findAll(page, effectiveLimit, search);
 	}
 
 	@Get(':idOrSlug')
