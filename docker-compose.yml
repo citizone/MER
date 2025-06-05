@@ -81,6 +81,30 @@ services:
         networks:
             - mer-network
 
+    mer_news_dev:
+        container_name: mer_news_dev
+        image: mer_news_dev:1.0.0
+        build:
+            context: ./mer_news # Đường dẫn đến thư mục Next.js mer_news của bạn
+            dockerfile: Dockerfile # Sử dụng Dockerfile trong thư mục mer_news
+            target: development # Chạy target 'development' từ Dockerfile
+        command: npm run dev # Lệnh chạy Next.js dev server với pnpm
+        ports:
+            - "6000:3005" # Ánh xạ cổng 3000 của container (Next.js) sang cổng 6000 trên máy host
+        volumes:
+            - ./mer_news:/usr/src/app # Đồng bộ code từ thư mục mer_news vào container
+            - /usr/src/app/node_modules # Để tránh ghi đè node_modules trong container
+            - /usr/src/app/.next # Để cache build của Next.js (tùy chọn cho dev)
+        restart: unless-stopped
+        env_file:
+            - .env.dev
+        environment:
+            - NEXT_PUBLIC_API_URL=http://mer_api_dev:${API_PORT} # Biến môi trường cho Next.js
+            - PORT=3005 # Next.js sẽ chạy trên cổng này bên trong container
+        depends_on:
+            - mer_api_dev # Đảm bảo backend khởi động trước (tùy chọn)
+        networks:
+            - mer-network
 
     #    mer_admin:
     #        container_name: mer_admin
