@@ -24,21 +24,43 @@ export class BlogTagsService {
 	}
 
 	async create(createDto: CreateBlogTagDto): Promise<BlogTagDto> {
-		const { name } = createDto;
-		let slug = createDto.slug ? this.generateSlug(createDto.slug) : this.generateSlug(name);
+		const { name, description } = createDto;
 
-		if (this.tags.find(tag => tag.slug === slug)) {
-			slug = `${slug}-${Math.random().toString(36).substring(2, 7)}`;
-		}
-		if (this.tags.find(tag => tag.name.toLowerCase() === name.toLowerCase())) {
+		// 1. Kiểm tra xung đột tên trước
+		if (this.tags.some(tag => tag.name.toLowerCase() === name.toLowerCase())) {
 			throw new ConflictException(`Thẻ blog với tên "${name}" đã tồn tại.`);
+		}
+
+		let slugToUse: string;
+
+		if (createDto.slug) {
+			// Người dùng cung cấp slug
+			slugToUse = this.generateSlug(createDto.slug);
+			if (this.tags.some(tag => tag.slug === slugToUse)) {
+				throw new ConflictException(`Thẻ blog với slug "${slugToUse}" đã tồn tại.`);
+			}
+		} else {
+			// Tạo slug từ tên và đảm bảo tính duy nhất
+			slugToUse = this.generateSlug(name);
+			const baseSlugFromName = slugToUse;
+			let attempt = 0;
+			const MAX_SLUG_ATTEMPTS = 10; // Giới hạn số lần thử để tránh vòng lặp vô hạn
+			while (this.tags.some(tag => tag.slug === slugToUse) && attempt < MAX_SLUG_ATTEMPTS) {
+				slugToUse = `${baseSlugFromName}-${Math.random().toString(36).substring(2, 7)}`;
+				attempt++;
+			}
+			if (this.tags.some(tag => tag.slug === slugToUse)) {
+				throw new ConflictException(
+					`Không thể tạo slug duy nhất từ tên "${name}". Vui lòng thử cung cấp một slug tùy chỉnh hoặc thử lại.`,
+				);
+			}
 		}
 
 		const newTag: BlogTag = {
 			id: uuidv4(),
 			name,
-			slug,
-			description: createDto.description,
+			slug: slugToUse,
+			description,
 			createdAt: new Date(),
 			updatedAt: new Date(),
 		};
@@ -102,34 +124,43 @@ export class BlogTagsService {
 
 
 	async update(id: string, updateDto: UpdateBlogTagDto): Promise<BlogTagDto> {
-		const index = this.tags.findIndex(t => t.id === id);
-		if (index === -1) {
+		const tagIndex = this.tags.findIndex(t => t.id === id);
+		if (tagIndex === -1) {
 			throw new NotFoundException(`Thẻ blog với ID "${id}" không tìm thấy.`);
 		}
 
-		const tagToUpdate = { ...this.tags[index] };
+		const currentTag = this.tags[tagIndex];
+		const newTagData = { ...currentTag }; // Tạo một bản sao để thay đổi
 
-		if (updateDto.name && updateDto.name.toLowerCase() !== tagToUpdate.name.toLowerCase()) {
-			if (this.tags.find(t => t.name.toLowerCase() === updateDto.name!.toLowerCase() && t.id !== id)) {
+		// Xử lý cập nhật tên
+		if (updateDto.name && updateDto.name.toLowerCase() !== currentTag.name.toLowerCase()) {
+			const newName = updateDto.name;
+			if (this.tags.some(tag => tag.id !== id && tag.name.toLowerCase() === newName.toLowerCase())) {
 				throw new ConflictException(`Thẻ blog với tên "${updateDto.name}" đã tồn tại.`);
 			}
-			tagToUpdate.name = updateDto.name;
-			if (!updateDto.slug) tagToUpdate.slug = this.generateSlug(updateDto.name);
+			newTagData.name = newName;
 		}
 
-		if (updateDto.slug && updateDto.slug !== tagToUpdate.slug) {
-			const newSlug = this.generateSlug(updateDto.slug);
-			if (this.tags.find(t => t.slug === newSlug && t.id !== id)) {
-				throw new ConflictException(`Thẻ blog với slug "${newSlug}" đã tồn tại.`);
+		// Xử lý cập nhật slug
+		let potentialNewSlug: string | null = null;
+		if (updateDto.slug) { // Ưu tiên slug do người dùng cung cấp
+			potentialNewSlug = this.generateSlug(updateDto.slug);
+		} else if (newTagData.name !== currentTag.name) { // Nếu tên thay đổi và không có slug nào được cung cấp
+			potentialNewSlug = this.generateSlug(newTagData.name);
+		}
+
+		if (potentialNewSlug !== null && potentialNewSlug !== currentTag.slug) {
+			if (this.tags.some(tag => tag.id !== id && tag.slug === potentialNewSlug)) {
+				throw new ConflictException(`Thẻ blog với slug "${potentialNewSlug}" đã tồn tại.`);
 			}
-			tagToUpdate.slug = newSlug;
+			newTagData.slug = potentialNewSlug;
 		}
 
-		if (updateDto.description !== undefined) tagToUpdate.description = updateDto.description;
+		if (updateDto.description !== undefined) newTagData.description = updateDto.description;
 
-		tagToUpdate.updatedAt = new Date();
-		this.tags[index] = tagToUpdate;
-		return new BlogTagDto(tagToUpdate);
+		newTagData.updatedAt = new Date();
+		this.tags[tagIndex] = newTagData;
+		return new BlogTagDto(newTagData);
 	}
 
 	async remove(id: string): Promise<void> {

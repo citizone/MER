@@ -77,14 +77,14 @@ export class PostsController {
 	})
 	@ApiOkResponse({ type: PaginatedPostResponseDto })
 	async findAll(
-		@Query('page', new DefaultValuePipe(1), new ParseIntPipe({ optional: true })) page: number,
-		@Query('limit', new DefaultValuePipe(10), new ParseIntPipe({ optional: true })) limit: number,
+		@Query('page', new DefaultValuePipe(1), ParseIntPipe) page: number,
+		@Query('limit', new DefaultValuePipe(10), ParseIntPipe) limit: number,
 		@Query('search') search?: string,
-		@Query('categoryId') categoryId?: string,
-		@Query('tagId') tagId?: string,
-		@Query('authorId') authorId?: string,
+		@Query('categoryId', new ParseUUIDPipe({ optional: true, version: '4' })) categoryId?: string,
+		@Query('tagId', new ParseUUIDPipe({ optional: true, version: '4' })) tagId?: string,
+		@Query('authorId', new ParseUUIDPipe({ optional: true, version: '4' })) authorId?: string,
 		@Query('status') status?: PostStatus,
-		@Query('sortBy', new DefaultValuePipe('createdAt')) sortBy?: string,
+		@Query('sortBy', new DefaultValuePipe('createdAt')) sortBy?: string, // Validated in service
 		@Query('sortOrder', new DefaultValuePipe('desc')) sortOrder?: 'asc' | 'desc',
 	): Promise<PaginatedPostResponseDto> {
 		const safeLimit = Math.min(limit, 100);
@@ -93,7 +93,7 @@ export class PostsController {
 
 	@Get(':idOrSlug')
 	@ApiOperation({ summary: 'Lấy một bài viết bằng ID hoặc Slug' })
-	@ApiParam({ name: 'idOrSlug', type: String })
+	@ApiParam({ name: 'idOrSlug', type: String, description: 'ID (định dạng UUID) hoặc slug của bài viết' })
 	@ApiOkResponse({ type: PostDto })
 	@ApiResponse({ status: HttpStatus.NOT_FOUND, description: 'Bài viết không tìm thấy.' })
 	async findOne(@Param('idOrSlug') idOrSlug: string): Promise<PostDto> {

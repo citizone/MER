@@ -19,6 +19,7 @@ async function bootstrap() {
 
 	try {
 		app = await NestFactory.create(AppModule);
+  		app.setGlobalPrefix('v1/api');
 		const configService = app.get(ConfigService);
 		const port = configService.get<number>('PORT') ?? 3000;
 

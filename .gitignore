@@ -16,6 +16,7 @@ backend/node_modules*
 backend/build
 backend/build/*
 backend/build*
+backend/pnpm-lock.yaml
 
 frontend/dist
 frontend/dist*
