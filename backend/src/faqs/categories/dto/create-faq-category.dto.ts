@@ -1,5 +1,5 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
-import { IsString, IsNotEmpty, IsOptional, Length, IsInt, Min } from 'class-validator';
+import { IsInt, IsNotEmpty, IsOptional, IsString, Length, Min } from 'class-validator';
 
 export class CreateFaqCategoryDto {
 

@@ -1,6 +1,6 @@
 import { PartialType } from '@nestjs/mapped-types';
 import { CreateFaqItemDto } from '@faqs-items/dto/create-faq-item.dto';
-import { IsOptional, IsUUID, IsBoolean, IsInt, Min } from 'class-validator';
+import { IsBoolean, IsInt, IsOptional, IsUUID, Min } from 'class-validator';
 import { ApiPropertyOptional } from '@nestjs/swagger';
 
 export class UpdateFaqItemDto extends PartialType(CreateFaqItemDto) {

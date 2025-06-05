@@ -60,12 +60,12 @@ export class BlogCategoriesController {
 	@ApiOkResponse({ type: PaginatedBlogCategoryResponseDto })
 	async findAll(
 		@Query('page', new DefaultValuePipe(1), new ParseIntPipe({ optional: true })) page: number,
-		@Query('limit', new DefaultValuePipe(10), new ParseIntPipe({ optional: true })) limit: number,
+		@Query('limit', new DefaultValuePipe(10), ParseIntPipe) limit: number,
 		@Query('search') search?: string,
 		@Query('parentId') parentId?: string,
 	): Promise<PaginatedBlogCategoryResponseDto> {
-		const safeLimit = Math.min(limit, 100);
-		return this.categoriesService.findAll(page, safeLimit, search, parentId);
+		// Logic giới hạn limit đã được xử lý toàn diện hơn ở tầng service
+		return this.categoriesService.findAll(page, limit, search, parentId);
 	}
 
 	@Get(':idOrSlug')

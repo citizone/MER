@@ -1,4 +1,4 @@
-import { Injectable, NotFoundException, ConflictException } from '@nestjs/common';
+import { ConflictException, Injectable, NotFoundException } from '@nestjs/common';
 import { CreateFaqCategoryDto } from '@faqs-categories/dto/create-faq-category.dto';
 import { UpdateFaqCategoryDto } from '@faqs-categories/dto/update-faq-category.dto';
 import { FaqCategoryDto } from '@faqs-categories/dto/faq-category.dto';
@@ -38,7 +38,7 @@ export class FaqCategoriesService {
 		const newCategory: FaqCategory = { // FaqCategory là interface nội bộ của service
 			id: uuidv4(),
 			name: createDto.name,
-			slug: createDto.slug ? this.generateSlug(createDto.slug) : this.generateSlug(createDto.name),
+			slug: slug, // Sử dụng slug đã được xử lý (có thể đã được làm duy nhất)
 			description: createDto.description,
 			sortOrder: createDto.sortOrder ?? 0,
 			createdAt: new Date(), // <<< Gán createdAt ở đây
@@ -54,8 +54,11 @@ export class FaqCategoriesService {
 		limit: number = 10,
 		search?: string,
 	): Promise<PaginatedFaqCategoryResponseDto> {
-		const sanitizedPage = Math.max(1, Math.floor(Number(page)) || 1);
-		const sanitizedLimit = Math.max(1, Math.min(100, Math.floor(Number(limit)) || 10));
+		// page và limit đã được ParseIntPipe ở controller đảm bảo là số.
+		// DefaultValuePipe cũng đã xử lý giá trị mặc định.
+		const sanitizedPage = Math.max(1, Math.floor(page));
+		// Controller đã giới hạn limit <= 100, service đảm bảo limit >= 1 và có thể giới hạn lại <= 100 để tăng tính độc lập.
+		const sanitizedLimit = Math.max(1, Math.min(100, Math.floor(limit)));
 		let filtered = [...this.categories];
 
 		if (search) {

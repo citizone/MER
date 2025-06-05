@@ -2,7 +2,7 @@ import { Test, TestingModule } from '@nestjs/testing';
 import { FaqItemsService } from '@faqs-items/items.service';
 import { FaqCategoriesService } from '@faqs-categories/categories.service';
 import { CreateFaqItemDto } from '@faqs-items/dto/create-faq-item.dto';
-import { NotFoundException, BadRequestException } from '@nestjs/common';
+import { BadRequestException } from '@nestjs/common';
 import { v4 as uuidv4 } from 'uuid';
 
 jest.mock('uuid', () => ({ v4: jest.fn() }));

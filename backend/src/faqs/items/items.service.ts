@@ -1,4 +1,4 @@
-import { Injectable, NotFoundException, BadRequestException, Inject, forwardRef } from '@nestjs/common';
+import { BadRequestException, forwardRef, Inject, Injectable, NotFoundException } from '@nestjs/common';
 import { CreateFaqItemDto } from '@faqs-items/dto/create-faq-item.dto';
 import { UpdateFaqItemDto } from '@faqs-items/dto/update-faq-item.dto';
 import { FaqItemDto } from '@faqs-items/dto/faq-item.dto';
@@ -11,7 +11,7 @@ interface FaqItem {
 	id: string;
 	question: string;
 	answer: string;
-	faqCategoryId: string;
+	faqCategoryId?: string; // Cho phép undefined để có thể gỡ category
 	isActive?: boolean;
 	sortOrder?: number;
 	createdAt: Date;
@@ -128,7 +128,7 @@ export class FaqItemsService {
 
 		if (updateDto.faqCategoryId !== undefined) {
 			if (updateDto.faqCategoryId === null) { // Cho phép gỡ khỏi category
-				itemToUpdate.faqCategoryId = undefined as any; // Hoặc xử lý khác nếu faqCategoryId là bắt buộc
+				itemToUpdate.faqCategoryId = undefined;
 			} else {
 				const categoryExists = await this.categoriesService.checkCategoryExists(updateDto.faqCategoryId);
 				if (!categoryExists) {

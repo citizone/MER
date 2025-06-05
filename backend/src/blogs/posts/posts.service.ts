@@ -171,22 +171,39 @@ export class PostsService {
 		}
 
 		// Sắp xếp
+		const allowedSortByFields: (keyof Post)[] = [
+			'title',
+			'createdAt',
+			'updatedAt',
+			'publishedAt',
+			'status',
+		];
+
+
+		let effectiveSortBy = sortBy;
+		if (!allowedSortByFields.includes(sortBy as keyof Post)) {
+			effectiveSortBy = 'createdAt'; // Mặc định sắp xếp theo trường an toàn và hợp lý
+		}
+
 		filtered.sort((a, b) => {
-			let valA = a[sortBy];
-			let valB = b[sortBy];
-			if (sortBy === 'createdAt' || sortBy === 'updatedAt' || sortBy === 'publishedAt') {
-				valA = a[sortBy] ? new Date(a[sortBy]!).getTime() : 0;
-				valB = b[sortBy] ? new Date(b[sortBy]!).getTime() : 0;
-			} else if (typeof valA === 'string') {
-				valA = valA.toLowerCase();
-				valB = (valB as string)?.toLowerCase();
+			const fieldA = a[effectiveSortBy as keyof Post];
+			const fieldB = b[effectiveSortBy as keyof Post];
+			let comparison = 0;
+
+			if (fieldA instanceof Date && fieldB instanceof Date) {
+				comparison = fieldA.getTime() - fieldB.getTime();
+			} else if (typeof fieldA === 'string' && typeof fieldB === 'string') {
+				comparison = fieldA.toLowerCase().localeCompare(fieldB.toLowerCase());
+			} else {
+				// Xử lý trường hợp kiểu dữ liệu khác nhau hoặc một trong các trường là null/undefined
+				// Cách xử lý cơ bản này sẽ đẩy các giá trị null/undefined về phía "lớn hơn"
+				if (fieldA == null && fieldB != null) comparison = 1; // a là null, b không phải, a đứng sau
+				else if (fieldA != null && fieldB == null) comparison = -1; // a không phải null, b là null, a đứng trước
+				// Nếu cả hai đều là null/undefined hoặc kiểu dữ liệu không được xử lý và khác nhau, chúng được coi là bằng nhau
 			}
-			if (valA < valB) return sortOrder === 'asc' ? -1 : 1;
-			if (valA > valB) return sortOrder === 'asc' ? 1 : -1;
-			return 0;
+
+			return sortOrder === 'asc' ? comparison : -comparison;
 		});
-
-
 		const total = filtered.length;
 		const totalPages = Math.ceil(total / sanitizedLimit);
 		const skip = (sanitizedPage - 1) * sanitizedLimit;

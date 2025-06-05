@@ -52,8 +52,8 @@ export class BlogTagsController {
 	@ApiQuery({ name: 'search', required: false, type: String })
 	@ApiOkResponse({ type: PaginatedBlogTagResponseDto })
 	async findAll(
-		@Query('page', new DefaultValuePipe(1), new ParseIntPipe({ optional: true })) page: number,
-		@Query('limit', new DefaultValuePipe(10), new ParseIntPipe({ optional: true })) limit: number,
+		@Query('page', new DefaultValuePipe(1), ParseIntPipe) page: number,
+		@Query('limit', new DefaultValuePipe(10), ParseIntPipe) limit: number,
 		@Query('search') search?: string,
 	): Promise<PaginatedBlogTagResponseDto> {
 		const safeLimit = Math.min(limit, 100);

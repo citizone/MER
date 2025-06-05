@@ -26,27 +26,32 @@ export class BlogCategoriesService {
 
 	async create(createDto: CreateBlogCategoryDto): Promise<BlogCategoryDto> {
 		const { name, parentCategoryId } = createDto;
-		let slug = createDto.slug ? this.generateSlug(createDto.slug) : this.generateSlug(name);
+		const newCategoryId = uuidv4(); // Generate ID for the new category upfront
 
-		if (this.categories.find(c => c.slug === slug)) {
-			slug = `${slug}-${Math.random().toString(36).substring(2, 7)}`;
+		let baseSlug = createDto.slug ? this.generateSlug(createDto.slug) : this.generateSlug(name);
+		let slug = baseSlug;
+		let counter = 1;
+		while (this.categories.find(c => c.slug === slug)) {
+			slug = `${baseSlug}-${counter}`;
+			counter++;
 		}
+
 		if (this.categories.find(c => c.name.toLowerCase() === name.toLowerCase())) {
 			throw new ConflictException(`Danh mục blog với tên "${name}" đã tồn tại.`);
 		}
 
 		if (parentCategoryId) {
+			if (parentCategoryId === newCategoryId) { // Corrected self-parenting check
+				throw new BadRequestException(`Danh mục không thể tự làm cha của chính nó.`);
+			}
 			const parentExists = this.categories.find(c => c.id === parentCategoryId);
 			if (!parentExists) {
 				throw new BadRequestException(`Danh mục cha với ID "${parentCategoryId}" không tồn tại.`);
 			}
-			if (parentCategoryId === uuidv4()) { // Tạm thời, ID mới sẽ không trùng với parentCategoryId
-				throw new BadRequestException(`Danh mục không thể tự làm cha của chính nó.`);
-			}
 		}
 
 		const newCategory: BlogCategory = {
-			id: uuidv4(),
+			id: newCategoryId, // Use the pre-generated ID
 			name,
 			slug,
 			description: createDto.description,
