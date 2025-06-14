@@ -81,28 +81,26 @@ services:
         networks:
             - mer-network
 
-    mer_news:
-        container_name: mer_news
-        image: mer_news:1.0.0
+    mer_news_01:
+        container_name: mer_news_01
+        image: mer_news_01:1.0.0
         build:
-            context: ./mer_news # Đường dẫn đến thư mục Next.js mer_news của bạn
-            dockerfile: Dockerfile # Sử dụng Dockerfile trong thư mục mer_news
-            target: development # Chạy target 'development' từ Dockerfile
-        # FIX #1: Force Next.js to run on the correct port (3005) inside the container
+            context: ./mer_news_01
+            dockerfile: Dockerfile
+            target: development
         command: npm run dev -- -p 3005
         ports:
-            # FIX #2: Changed the host port from 6000 (unsafe) to 6001 (safe)
             - "5001:3005"
         volumes:
-            - ./mer_news:/usr/src/app # Đồng bộ code từ thư mục mer_news vào container
-            - /usr/src/app/node_modules # Để tránh ghi đè node_modules trong container
-            - /usr/src/app/.next # Để cache build của Next.js (tùy chọn cho dev)
+            - ./mer_news_01:/usr/src/app
+            - /usr/src/app/node_modules
+            - /usr/src/app/.next
         restart: unless-stopped
         env_file:
             - .env.dev
         environment:
-            - NEXT_PUBLIC_API_URL=http://mer_api_dev:${API_PORT} # Biến môi trường cho Next.js
-            - PORT=3005 # Next.js sẽ chạy trên cổng này bên trong container
+            - NEXT_PUBLIC_API_URL=http://mer_api_dev:${API_PORT}
+            - PORT=3005
         depends_on:
             - mer_api_dev
             - mer_mongodb
@@ -110,33 +108,32 @@ services:
         networks:
             - mer-network
 
-    #    mer_admin:
-    #        container_name: mer_admin
-    #        image: mer_admin:1.0.0 # Bạn có thể đặt tên image tùy ý
-    #        build:
-    #            context: ./admin # Đường dẫn đến thư mục Next.js admin của bạn
-    #            target: development # Hoặc production tùy theo môi trường
-    #        command: npm run dev -- --port 3011
-    #        ports:
-    #            - "4000:3011" # CẬP NHẬT: Ánh xạ cổng 3000 của container sang cổng 4000 trên máy host
-    #        volumes:
-    #            - ./admin:/usr/src/app # Đồng bộ code từ thư mục admin vào container
-    #            - /usr/src/app/node_modules # Để tránh ghi đè node_modules trong container
-    #          # - /usr/src/app/.next # .next là của Next.js, Vite dùng dist hoặc thư mục khác
-    #            - ./admin/dist:/usr/src/app/dist # Nếu thư mục build của Vite là 'dist'
-    #        restart: unless-stopped
-    #        env_file:
-    #            - .env.dev # Nếu admin cần biến môi trường riêng
-    #        environment:
-    #            - NEXT_PUBLIC_API_URL=http://mer_api_dev:${API_PORT}
-    #            - PORT=3011
-    #        depends_on:
-    #            - mer_api_dev # Đảm bảo backend khởi động trước (tùy chọn)
-    #            - mer_mongodb # Đảm bảo backend khởi động trước (tùy chọn)
-    #            - mer_mongo_express # Đảm bảo backend khởi động trước (tùy chọn)
-    #        networks:
-    #            - mer-network
-
+    mer_news_02:
+        container_name: mer_news_02
+        image: mer_news_02:1.0.0
+        build:
+            context: ./mer_news_02
+            dockerfile: Dockerfile
+            target: development
+        command: npm run dev -- -p 3000
+        ports:
+            - "5002:3000"
+        volumes:
+            - ./mer_news_02:/usr/src/app
+            - /usr/src/app/node_modules
+            - /usr/src/app/.next
+        restart: unless-stopped
+        env_file:
+            - .env.dev
+        environment:
+            - NEXT_PUBLIC_API_URL=http://mer_api_dev:${API_PORT}
+            - PORT=3000
+        depends_on:
+            - mer_api_dev
+            - mer_mongodb
+            - mer_mongo_express
+        networks:
+            - mer-network
 
 networks:
     mer-network:
