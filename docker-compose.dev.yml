@@ -162,6 +162,33 @@ services:
     #            - mongodb
     #            - mongo_express
 
+    news_04:
+        container_name: news_04
+        image: news_04:1.0.0
+        build:
+            context: ./news/news_04
+            dockerfile: Dockerfile
+            target: development
+        command: npm run dev -- -p 3000
+        ports:
+            - "5004:3000"
+        volumes:
+            - ./news/news_04:/usr/src/app
+            - /usr/src/app/node_modules
+            - /usr/src/app/.next
+        restart: unless-stopped
+        env_file:
+            - .env.dev
+        environment:
+            - NEXT_PUBLIC_API_URL=http://api:${API_PORT}
+            - PORT=3000
+        networks:
+            - mer-network
+    #        depends_on:
+    #            - api
+    #            - mongodb
+    #            - mongo_express
+
     admin_01:
         container_name: admin_01
         image: admin_01:1.0.0

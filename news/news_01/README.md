@@ -17,6 +17,7 @@ ADMIN_01: [http://localhost:6001](http://localhost:6001)<br/>
 NEWS_01: [http://localhost:5001](http://localhost:5001)<br/>
 NEWS_02: [http://localhost:5002](http://localhost:5002)<br/>
 NEWS_03: [http://localhost:5003](http://localhost:5003)<br/>
+NEWS_04: [http://localhost:5004](http://localhost:5004)<br/>
 
 
 ## Project Setup
