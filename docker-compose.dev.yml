@@ -101,12 +101,12 @@ services:
         environment:
             - NEXT_PUBLIC_API_URL=http://mer_api_dev:${API_PORT}
             - PORT=3005
-        depends_on:
-            - mer_api_dev
-            - mer_mongodb
-            - mer_mongo_express
         networks:
             - mer-network
+    #        depends_on:
+    #            - mer_api_dev
+    #            - mer_mongodb
+    #            - mer_mongo_express
 
     mer_news_02:
         container_name: mer_news_02
@@ -128,12 +128,40 @@ services:
         environment:
             - NEXT_PUBLIC_API_URL=http://mer_api_dev:${API_PORT}
             - PORT=3000
-        depends_on:
-            - mer_api_dev
-            - mer_mongodb
-            - mer_mongo_express
         networks:
             - mer-network
+    #        depends_on:
+    #            - mer_api_dev
+    #            - mer_mongodb
+    #            - mer_mongo_express
+
+    mer_news_03:
+        container_name: mer_news_03
+        image: mer_news_03:1.0.0
+        build:
+            context: ./mer_news_03
+            dockerfile: Dockerfile
+            target: development
+        command: npm run dev -- -p 3000
+        ports:
+            - "5003:3000"
+        volumes:
+            - ./mer_news_03:/usr/src/app
+            - /usr/src/app/node_modules
+            - /usr/src/app/.next
+        restart: unless-stopped
+        env_file:
+            - .env.dev
+        environment:
+            - NEXT_PUBLIC_API_URL=http://mer_api_dev:${API_PORT}
+            - PORT=3000
+        networks:
+            - mer-network
+#        depends_on:
+#            - mer_api_dev
+#            - mer_mongodb
+#            - mer_mongo_express
+
 
 networks:
     mer-network:
