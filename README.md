@@ -2,27 +2,22 @@
 
 ## Description
 
-MER is a NestJS-based project for building efficient and scalable server-side applications.
-
 ## Project Information
-
 Name: MER
-
 Version: 0.0.1
-
-License: UNLICENSED (Private)
-
-Package Manager: pnpm
-
-Environment Variables:
-
 Development: .env.dev
 
+## Core
 MER_API: [http://localhost:3000/api](http://localhost:3000/api)<br/>
+## Ecommerce
 HomePage: [http://localhost:5000](http://localhost:5000)<br/>
-
+## Admin
+ADMIN_01: [http://localhost:6001](http://localhost:6001)<br/>
+## News
 NEWS_01: [http://localhost:5001](http://localhost:5001)<br/>
 NEWS_02: [http://localhost:5002](http://localhost:5002)<br/>
+NEWS_03: [http://localhost:5003](http://localhost:5003)<br/>
+
 
 ## Project Setup
 
