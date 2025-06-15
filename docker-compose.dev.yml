@@ -1,3 +1,5 @@
+version: '3.8'
+
 services:
     mer_api_dev:
         container_name: mer_api_dev
@@ -7,7 +9,7 @@ services:
             target: development
         command: pnpm run start:dev
         ports:
-            - ${API_PORT}:${API_PORT}
+            - "${API_PORT}:${API_PORT}"
         volumes:
             - ./backend:/usr/src/app
         restart: unless-stopped
@@ -23,7 +25,7 @@ services:
             - MONGO_INITDB_ROOT_USERNAME=${DATABASE_USERNAME}
             - MONGO_INITDB_ROOT_PASSWORD=${DATABASE_PASSWORD}
         expose:
-            - ${DATABASE_PORT}
+            - "${DATABASE_PORT}"
         volumes:
             - mongo-data:/data/db
         restart: unless-stopped
@@ -42,7 +44,7 @@ services:
         container_name: mer_mongo_express
         image: mongo-express:latest
         environment:
-            - ME_CONFIG_MONGODB_URL=mongodb://${DATABASE_USERNAME}:${DATABASE_PASSWORD}@${DATABASE_HOST}:${DATABASE_PORT}/database?authSource=admin
+            - ME_CONFIG_MONGODB_URL=mongodb://${DATABASE_USERNAME}:${DATABASE_PASSWORD}@${DATABASE_HOST}:${DATABASE_PORT}/?authSource=admin
             - ME_CONFIG_BASICAUTH_USERNAME=${DATABASE_USERNAME}
             - ME_CONFIG_BASICAUTH_PASSWORD=${DATABASE_PASSWORD}
         ports:
@@ -55,22 +57,111 @@ services:
         networks:
             - mer-network
 
-    mer_admin:
-        container_name: mer_admin
-        image: mer_admin:1.0.0
-        ports:
-            - ${VITE_PORT}:${VITE_PORT}
-        volumes:
-            - ./admin/src:/app/src
-            - ./admin/public:/app/public
+    mer_frontend:
+        container_name: mer_frontend
+        image: mer_frontend:1.0.0
         build:
-            context: ./admin
-            dockerfile: dev.Dockerfile
-        restart: always
-        networks:
-            - mer-network
+            context: ./frontend
+            dockerfile: Dockerfile
+            target: development
+        command: npm run serve
+        ports:
+            - "5000:8080"
+        volumes:
+            - ./frontend:/usr/src/app
+            - /usr/src/app/node_modules
+        restart: unless-stopped
+        env_file:
+            - .env.dev
+        environment:
+            - VITE_API_URL=http://mer_api_dev:${API_PORT}
+            - PORT=8080
         depends_on:
             - mer_api_dev
+        networks:
+            - mer-network
+
+    mer_news_01:
+        container_name: mer_news_01
+        image: mer_news_01:1.0.0
+        build:
+            context: ./mer_news_01
+            dockerfile: Dockerfile
+            target: development
+        command: npm run dev -- -p 3005
+        ports:
+            - "5001:3005"
+        volumes:
+            - ./mer_news_01:/usr/src/app
+            - /usr/src/app/node_modules
+            - /usr/src/app/.next
+        restart: unless-stopped
+        env_file:
+            - .env.dev
+        environment:
+            - NEXT_PUBLIC_API_URL=http://mer_api_dev:${API_PORT}
+            - PORT=3005
+        networks:
+            - mer-network
+    #        depends_on:
+    #            - mer_api_dev
+    #            - mer_mongodb
+    #            - mer_mongo_express
+
+    mer_news_02:
+        container_name: mer_news_02
+        image: mer_news_02:1.0.0
+        build:
+            context: ./mer_news_02
+            dockerfile: Dockerfile
+            target: development
+        command: npm run dev -- -p 3000
+        ports:
+            - "5002:3000"
+        volumes:
+            - ./mer_news_02:/usr/src/app
+            - /usr/src/app/node_modules
+            - /usr/src/app/.next
+        restart: unless-stopped
+        env_file:
+            - .env.dev
+        environment:
+            - NEXT_PUBLIC_API_URL=http://mer_api_dev:${API_PORT}
+            - PORT=3000
+        networks:
+            - mer-network
+    #        depends_on:
+    #            - mer_api_dev
+    #            - mer_mongodb
+    #            - mer_mongo_express
+
+    mer_news_03:
+        container_name: mer_news_03
+        image: mer_news_03:1.0.0
+        build:
+            context: ./mer_news_03
+            dockerfile: Dockerfile
+            target: development
+        command: npm run dev -- -p 3000
+        ports:
+            - "5003:3000"
+        volumes:
+            - ./mer_news_03:/usr/src/app
+            - /usr/src/app/node_modules
+            - /usr/src/app/.next
+        restart: unless-stopped
+        env_file:
+            - .env.dev
+        environment:
+            - NEXT_PUBLIC_API_URL=http://mer_api_dev:${API_PORT}
+            - PORT=3000
+        networks:
+            - mer-network
+#        depends_on:
+#            - mer_api_dev
+#            - mer_mongodb
+#            - mer_mongo_express
+
 
 networks:
     mer-network:

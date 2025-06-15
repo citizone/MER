@@ -18,7 +18,11 @@ Environment Variables:
 
 Development: .env.dev
 
-Production: .env
+MER_API: [http://localhost:3000/api](http://localhost:3000/api)<br/>
+HomePage: [http://localhost:5000](http://localhost:5000)<br/>
+
+NEWS_01: [http://localhost:5001](http://localhost:5001)<br/>
+NEWS_02: [http://localhost:5002](http://localhost:5002)<br/>
 
 ## Project Setup
 
