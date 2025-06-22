@@ -7,6 +7,9 @@
 	  "@users-mer/*": [
 		"src/user/*"
 	  ],
+	  "@users-roles/": [
+		"src/user/roles/*"
+	  ],
 	  "@configs/*": [
 		"src/configs/*"
 	  ],
@@ -75,9 +78,6 @@
 	  ],
 	  "@permission/*": [
 		"src/permission/*"
-	  ],
-	  "@roles/*": [
-		"src/roles/*"
 	  ],
 	  "@ecommerce/*": [
 		"src/ecommerce/*"
@@ -182,7 +182,7 @@
 	"emitDecoratorMetadata": true,
 	"experimentalDecorators": true,
 	"allowSyntheticDefaultImports": true,
-	"target": "ES2023",
+	"target": "es2022", // Or "esnext"
 	"sourceMap": true,
 	"outDir": "./dist",
 	"baseUrl": "./",
