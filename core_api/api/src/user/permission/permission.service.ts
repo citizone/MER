@@ -1,9 +1,9 @@
-import { ConflictException, Injectable, Logger, NotFoundException } from '@nestjs/common';
+import { ConflictException, HttpStatus, Injectable, Logger, NotFoundException } from '@nestjs/common';
 import { CreatePermissionDto } from '@users-mer/permission/dto/create-permission.dto';
 import { UpdatePermissionDto } from '@users-mer/permission/dto/update-permission.dto';
 import { PermissionDto } from '@users-mer/permission/dto/permission.dto';
-import { PaginatedPermissionResponseDto } from '@users-mer/permission/dto/paginated-permission-response.dto';
 import { v4 as uuidv4 } from 'uuid';
+import { FindAllPermissionsDto } from '@src/user/permission/dto/find-all-permissions.dto';
 
 interface Permission {
 	id: string;
@@ -15,6 +15,9 @@ interface Permission {
 	updatedAt: Date;
 }
 
+// Defines sortable fields
+type SortablePermissionKeys = 'name' | 'key' | 'description' | 'group' | 'createdAt' | 'updatedAt';
+
 @Injectable()
 export class PermissionsService {
 	private readonly logger = new Logger(PermissionsService.name);
@@ -25,7 +28,7 @@ export class PermissionsService {
 		const lowerKey = key.toLowerCase();
 
 		if (this.permissions.find(p => p.key === lowerKey)) {
-			throw new ConflictException(`Quyền với khóa (key) "${lowerKey}" đã tồn tại.`);
+			throw new ConflictException(`Permission with key "${lowerKey}" already exists.`);
 		}
 		// Tùy chọn: Kiểm tra trùng tên nếu cần
 		// if (this.permissions.find(p => p.name.toLowerCase() === name.toLowerCase())) {
@@ -35,7 +38,7 @@ export class PermissionsService {
 		const newPermission: Permission = {
 			id: uuidv4(),
 			name,
-			key: lowerKey, // Lưu key dưới dạng chữ thường để đảm bảo tính duy nhất và dễ so sánh
+			key: lowerKey,
 			description: createDto.description,
 			group: createDto.group,
 			createdAt: new Date(),
@@ -46,14 +49,19 @@ export class PermissionsService {
 		return new PermissionDto(newPermission);
 	}
 
-	async findAll(
-		page: number = 1,
+	findAll = async (
+		page?: FindAllPermissionsDto,
 		limit: number = 10,
-		search?: string,
-		group?: string,
-	): Promise<PaginatedPermissionResponseDto> {
+		search?: string | undefined,
+		group?: string | undefined,
+		sortBy?: string | undefined, // Add sortBy parameter
+		sortOrder?: undefined, // Add sortOrder parameter, default is 'asc'
+	): Promise<{
+		data: PermissionDto[];
+		meta: { totalItems: number; page: number; limit: number; totalPages: number; status: string | number }
+	}> => {
 		const sanitizedPage = Math.max(1, Math.floor(Number(page)) || 1);
-		const sanitizedLimit = Math.max(1, Math.min(100, Math.floor(Number(limit)) || 10));
+		const sanitizedLimit = Math.max(1, Math.min(100, Math.floor(Number(limit)) || 10)); // Max limit 100
 		let filtered = [...this.permissions];
 
 		if (search) {
@@ -69,51 +77,95 @@ export class PermissionsService {
 			filtered = filtered.filter(p => p.group && p.group.toLowerCase() === groupTerm);
 		}
 
-		filtered.sort((a, b) => (a.group || '').localeCompare(b.group || '') || a.name.localeCompare(b.name));
+		// Dynamic sorting
+		if (sortBy) {
+			filtered.sort((a, b) => {
+				const getField = (p: Permission, field: string) => {
+					const value = p[field as keyof Permission]; // Type assertion for safety
+					// For fields that can be string or undefined/null, normalize to an empty string for comparison
+					if (field === 'description' || field === 'group') {
+						return value || '';
+					}
+					return value;
+				};
 
-		const total = filtered.length;
-		const totalPages = Math.ceil(total / sanitizedLimit);
+				const valA = getField(a, sortBy);
+				const valB = getField(b, sortBy);
+
+				let comparison = 0;
+				if (valA instanceof Date && valB instanceof Date) {
+					comparison = valA.getTime() - valB.getTime();
+				} else {
+					// Default to string comparison, works well for name, key, description, group
+					comparison = String(valA).localeCompare(String(valB));
+				}
+				return sortOrder === 'desc' ? comparison * -1 : comparison;
+			});
+		} else {
+			// Default sort: by group first, then by name (as per old logic)
+			filtered.sort((a, b) => {
+				const groupCompare = (a.group || '').localeCompare(b.group || '');
+				if (groupCompare !== 0) {
+					return groupCompare;
+				}
+				return a.name.localeCompare(b.name);
+			});
+		}
+
+		const totalItems = filtered.length;
+		const totalPages = Math.ceil(totalItems / sanitizedLimit);
 		const skip = (sanitizedPage - 1) * sanitizedLimit;
 		const data = filtered.slice(skip, skip + sanitizedLimit);
 
 		return {
 			data: data.map(p => new PermissionDto(p)),
-			meta: { total, page: sanitizedPage, limit: sanitizedLimit, totalPages },
+			meta: {
+				page: sanitizedPage,
+				limit: sanitizedLimit,
+				totalPages,
+				totalItems: totalItems,
+				status: HttpStatus.OK,
+			},
 		};
+	};
+
+	async getAll(): Promise<PermissionDto[]> {
+		this.logger.log(`Đang lấy tất cả ${this.permissions.length} quyền mà không phân trang.`);
+		return this.permissions.map(p => new PermissionDto(p));
 	}
 
 	async findOne(idOrKey: string): Promise<PermissionDto> {
 		const lowerIdOrKey = idOrKey.toLowerCase();
 		const permission = this.permissions.find(p => p.id === idOrKey || p.key === lowerIdOrKey);
 		if (!permission) {
-			throw new NotFoundException(`Quyền với ID hoặc Khóa (Key) "${idOrKey}" không tìm thấy.`);
+			throw new NotFoundException(`Permission with ID or Key "${idOrKey}" not found.`);
 		}
 		return new PermissionDto(permission);
 	}
 
 	async findManyByKeys(keys: string[]): Promise<PermissionDto[]> {
 		if (!keys || keys.length === 0) return [];
-		const lowerCaseKeys = keys.map(k => k.toLowerCase());
+		const lowerCaseKeySet = new Set(keys.map(k => k.toLowerCase()));
 		return this.permissions
-			.filter(p => lowerCaseKeys.includes(p.key))
+			.filter(p => lowerCaseKeySet.has(p.key))
 			.map(p => new PermissionDto(p));
 	}
 
 	async checkPermissionKeysExist(keys: string[]): Promise<{ allExist: boolean; missingKeys: string[] }> {
 		if (!keys || keys.length === 0) return { allExist: true, missingKeys: [] };
-		const lowerCaseKeys = new Set(keys.map(k => k.toLowerCase()));
+		const lowerCaseKeysSet = new Set(keys.map(k => k.toLowerCase()));
 		const foundKeys = new Set<string>();
 
 		this.permissions.forEach(p => {
-			if (lowerCaseKeys.has(p.key)) {
+			if (lowerCaseKeysSet.has(p.key)) {
 				foundKeys.add(p.key);
 			}
 		});
 
-		if (foundKeys.size === lowerCaseKeys.size) {
+		if (foundKeys.size === lowerCaseKeysSet.size) {
 			return { allExist: true, missingKeys: [] };
 		} else {
-			const missing = Array.from(lowerCaseKeys).filter(k => !foundKeys.has(k));
+			const missing = Array.from(lowerCaseKeysSet).filter(k => !foundKeys.has(k));
 			return { allExist: false, missingKeys: missing };
 		}
 	}
@@ -121,7 +173,7 @@ export class PermissionsService {
 	async update(id: string, updateDto: UpdatePermissionDto): Promise<PermissionDto> {
 		const index = this.permissions.findIndex(p => p.id === id);
 		if (index === -1) {
-			throw new NotFoundException(`Quyền với ID "${id}" không tìm thấy.`);
+			throw new NotFoundException(`Permission with ID "${id}" not found.`);
 		}
 
 		const permissionToUpdate = { ...this.permissions[index] };
@@ -143,8 +195,12 @@ export class PermissionsService {
 			permissionToUpdate.name = updateDto.name;
 		}
 
-		if (updateDto.description !== undefined) permissionToUpdate.description = updateDto.description;
-		if (updateDto.group !== undefined) permissionToUpdate.group = updateDto.group;
+		if (updateDto.hasOwnProperty('description')) {
+			permissionToUpdate.description = updateDto.description;
+		}
+		if (updateDto.hasOwnProperty('group')) {
+			permissionToUpdate.group = updateDto.group;
+		}
 
 		permissionToUpdate.updatedAt = new Date();
 		this.permissions[index] = permissionToUpdate;
@@ -155,9 +211,8 @@ export class PermissionsService {
 	async remove(id: string): Promise<void> {
 		const index = this.permissions.findIndex(p => p.id === id);
 		if (index === -1) {
-			throw new NotFoundException(`Quyền với ID "${id}" không tìm thấy.`);
+			throw new NotFoundException(`Permission with ID "${id}" not found.`);
 		}
-		// (Nâng cao) Kiểm tra xem quyền này có đang được sử dụng bởi role nào không trước khi xóa.
 		this.logger.log(`Removed permission: ${this.permissions[index].name} (ID: ${id})`);
 		this.permissions.splice(index, 1);
 	}

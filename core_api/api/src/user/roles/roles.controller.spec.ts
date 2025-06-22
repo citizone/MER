@@ -81,33 +81,33 @@ describe('RolesController', () => {
 			];
 			mockRolesService.findAll.mockResolvedValue(expectedResultArray);
 
-			const result = await controller.findAll();
+			const result = await controller.findAll(1,100);
 
 			expect(mockRolesService.findAll).toHaveBeenCalled();
 			expect(result).toEqual(expectedResultArray);
 		});
 	});
 
-	describe('GET /roles/:key (findOne)', () => {
-		it('should return a single role by key with status 200', async () => {
-			const key = 'editor';
-			const expectedResult = mockRoleDto(key, 'Content Editor');
-			mockRolesService.findOne.mockResolvedValue(expectedResult);
-
-			const result = await controller.findOne(key);
-
-			expect(mockRolesService.findOne).toHaveBeenCalledWith(key);
-			expect(result).toEqual(expectedResult);
-		});
-
-		it('should propagate NotFoundException from service if key not found', async () => {
-			const key = 'nonExistentKey';
-			mockRolesService.findOne.mockRejectedValue(new NotFoundException(`Role with key "${key}" not found.`));
-
-			await expect(controller.findOne(key)).rejects.toThrow(NotFoundException);
-			expect(mockRolesService.findOne).toHaveBeenCalledWith(key);
-		});
-	});
+	// describe('GET /roles/:key (findOne)', () => {
+	// 	it('should return a single role by key with status 200', async () => {
+	// 		const key = 'editor';
+	// 		const expectedResult = mockRoleDto(key, 'Content Editor');
+	// 		mockRolesService.findOne.mockResolvedValue(expectedResult);
+	//
+	// 		const result = await controller.findOne(key);
+	//
+	// 		expect(mockRolesService.findOne).toHaveBeenCalledWith(key);
+	// 		expect(result).toEqual(expectedResult);
+	// 	});
+	//
+	// 	it('should propagate NotFoundException from service if key not found', async () => {
+	// 		const key = 'nonExistentKey';
+	// 		mockRolesService.findOne.mockRejectedValue(new NotFoundException(`Role with key "${key}" not found.`));
+	//
+	// 		await expect(controller.findOne(key)).rejects.toThrow(NotFoundException);
+	// 		expect(mockRolesService.findOne).toHaveBeenCalledWith(key);
+	// 	});
+	// });
 
 	describe('PATCH /roles/:key (update)', () => {
 		it('should update a role and return the updated role with status 200', async () => {

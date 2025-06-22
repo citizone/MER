@@ -78,7 +78,7 @@ describe('RolesService', () => {
 
 	describe('findAll', () => {
 		it('should return all roles', async () => {
-			const result = await service.findAll();
+			const result = await service.findItemAll();
 			expect(result).toHaveLength(mockRolesStore.length);
 			expect(result[0]).toBeInstanceOf(RoleDto);
 			expect(result[0].key).toEqual(mockRolesStore[0].key);
@@ -86,7 +86,7 @@ describe('RolesService', () => {
 
 		it('should return an empty array if no roles exist', async () => {
 			(service as any).roles = []; // Làm rỗng store
-			const result = await service.findAll();
+			const result = await service.findItemAll();
 			expect(result).toHaveLength(0);
 		});
 	});

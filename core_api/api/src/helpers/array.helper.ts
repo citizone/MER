@@ -1,5 +1,3 @@
-// src/common/helpers/array.helper.ts
-
 /**
  * Chia một mảng thành các mảng con (chunks) với kích thước cho trước.
  * @param array Mảng đầu vào.
@@ -23,7 +21,7 @@ export function chunkArray<T>(array: T[], chunkSize: number): T[][] {
  * @returns Mảng mới không có phần tử trùng lặp.
  */
 export function uniqueArray<T>(array: T[]): T[] {
-	return [...new Set(array)];
+	return Array.from(new Set(array));
 }
 
 /**

@@ -12,34 +12,58 @@ interface AppConfig {
 /**
  * Removes specified schemas from Swagger document and replaces references with generic types.
  * @param document - The Swagger document to modify.
- * @param schemasToHide - Array of schema names to hide.
+ * @param schemasToHideNames - Array of schema names to hide.
  */
-export function hideSwaggerSchemas(document: any, schemasToHide: string[]): void {
-	if (!document.components?.schemas) return;
+export function hideSwaggerSchemas(document: any, schemasToHideNames: string[]): void {
+	if (!document.components?.schemas) {
+		return;
+	}
+
+	const schemasToHideSet = new Set(schemasToHideNames);
 
 	// Remove specified schemas
-	schemasToHide.forEach((schemaName) => {
-		delete document.components.schemas[schemaName];
+	schemasToHideSet.forEach((schemaName) => {
+		// Check if schemaName actually exists before deleting
+		if (document.components.schemas[schemaName]) {
+			delete document.components.schemas[schemaName];
+		}
 	});
 
 	// Replace references to hidden schemas in responses and request bodies
-	Object.entries(document.paths).forEach(([path, methods]) => {
-		Object.entries(methods as Record<string, any>).forEach(([method, operation]: [string, any]) => {
+	Object.values(document.paths as Record<string, any>).forEach((pathMethods: Record<string, any>) => {
+		Object.values(pathMethods).forEach((operation: any) => {
 			// Handle responses
 			if (operation.responses) {
-				Object.entries(operation.responses).forEach(([status, response]: [string, any]) => {
-					const schema = response.content?.['application/json']?.schema;
-					if (schema?.$ref && schemasToHide.includes(schema.$ref.split('/').pop())) {
-						response.content['application/json'].schema = { type: 'object' };
-					} else if (schema?.items?.$ref && schemasToHide.includes(schema.items.$ref.split('/').pop())) {
-						response.content['application/json'].schema = { type: 'array', items: { type: 'object' } };
+				Object.values(operation.responses as Record<string, any>).forEach((response: any) => {
+					const content = response.content?.['application/json'];
+					if (content?.schema) {
+						const schema = content.schema;
+						const refName = schema.$ref?.split('/').pop();
+						if (refName && schemasToHideSet.has(refName)) {
+							content.schema = { type: 'object' };
+						} else {
+							const itemsRefName = schema.items?.$ref?.split('/').pop();
+							if (itemsRefName && schemasToHideSet.has(itemsRefName)) {
+								content.schema = { type: 'array', items: { type: 'object' } };
+							}
+						}
 					}
 				});
 			}
+
 			// Handle request bodies
-			const requestSchema = operation.requestBody?.content?.['application/json']?.schema;
-			if (requestSchema?.$ref && schemasToHide.includes(requestSchema.$ref.split('/').pop())) {
-				operation.requestBody.content['application/json'].schema = { type: 'object' };
+			const requestBodyContent = operation.requestBody?.content?.['application/json'];
+			if (requestBodyContent?.schema) {
+				const schema = requestBodyContent.schema;
+				const refName = schema.$ref?.split('/').pop();
+				if (refName && schemasToHideSet.has(refName)) {
+					requestBodyContent.schema = { type: 'object' };
+				} else {
+					const itemsRefName = schema.items?.$ref?.split('/').pop();
+					if (itemsRefName && schemasToHideSet.has(itemsRefName)) {
+						requestBodyContent.schema = { type: 'array', items: { type: 'object' } };
+					}
+				}
 			}
 		});
 	});
@@ -67,13 +91,12 @@ export function setupSwagger(app: INestApplication, configService: ConfigService
 			.setVersion('1.0')
 			.build();
 
-
-		const swaggerDocument = SwaggerModule.createDocument(app, swaggerConfig,{
-			extraModels: [CredentialsDto, LoginRequestDto] // Có thể cần nếu DTO lồng nhau không tự động nhận diện
+		const swaggerDocument = SwaggerModule.createDocument(app, swaggerConfig, {
+			extraModels: [CredentialsDto, LoginRequestDto], // Có thể cần nếu DTO lồng nhau không tự động nhận diện
 		});
 
-
 		// Hide specific schemas in Swagger
+		// Khuyến nghị: Chuyển danh sách này ra file cấu hình riêng hoặc tổ chức lại để dễ bảo trì
 		const schemasToHide = [
 			'create-user-dto', 'update-user-dto', 'search-user-dto', 'get-user-page-limit-dto',
 			'create-topic-dto', 'update-topic-dto', 'search-topic-dto', 'get-topic-page-limit-dto',
@@ -140,6 +163,133 @@ export function setupSwagger(app: INestApplication, configService: ConfigService
 			'CreateEcommerceFlashSaleDto',
 			'UpdateEcommerceDiscountDto',
 			'CreateEcommerceDiscountDto',
+			'PaginatedReviewResponseDto',
+			'CredentialsDto',
+			'LoginRequestDto',
+			'RoleDto',
+			'MetaDto',
+			'CreateFaqItemDto',
+			'BlogTagDto',
+			'FaqItemDto',
+			'UpdateFaqItemDto',
+			'PaymentLogDto',
+			'PaginatedFaqItemResponseDto',
+			'UpdateFaqCategoryDto',
+			'PostDto',
+			'UpdatePostDto',
+			'CreateBlogTagDto',
+			'PaginatedBlogTagResponseDto',
+			'UpdateBlogTagDto',
+			'ContactDto',
+			'CreateFaqCategoryDto',
+			'FaqCategoryDto',
+			'PaginatedFaqCategoryResponseDto',
+			'PaginatedPostResponseDto',
+			'PostAuthorDto',
+			'CreatePostDto',
+			'UpdateBlogCategoryDto',
+			'BlogCategoryDto',
+			'PaginationMetaDto',
+			'PaginatedDto',
+			'PaginatedBlogCategoryResponseDto',
+			'CreateBlogCategoryDto',
+			'ReviewedProductInfoDto',
+			'PaginatedPriceResponseDto',
+			'PaginatedInventoryResponseDto',
+			'PaginatedCollectionResponseDto',
+			'PaginatedFlashSaleResponseDto',
+			'FlashSaleProductDetailsDto',
+			'CreateProductOptionDto',
+			'PaginatedAttributeResponseDto',
+			'PaginatedProductResponseDto',
+			'PaginatedPaymentMethodResponseDto',
+			'PaginatedPaymentLogResponseDto',
+			'PaymentMethodDto',
+			'CreateTransactionDto',
+			'TransactionOrderInfoDto',
+			'TransactionUserInfo',
+			'TransactionDto',
+			'SettingDto',
+			'UpdateTransactionDto',
+			'PaginatedTransactionResponseDto',
+			'PermissionDto',
+			'PaginatedPermissionResponseDto',
+			'CreateBrandDto',
+			'DiscountCategoryInfoDto',
+			'BrandDto',
+			'PaginatedBrandResponseDto',
+			'CreateCustomerDto',
+			'UpdateBrandDto',
+			'PaginatedOrderResponseDto',
+			'CustomerDto',
+			'PaginatedCustomerResponseDto',
+			'UpdateCustomerDto',
+			'InvoiceItemDto',
+			'CreateInvoiceDto',
+			'InvoiceDto',
+			'PaginatedInvoiceResponseDto',
+			'UpdateInvoiceDto',
+			'CreateOrderDto',
+			'OrderDto',
+			'UpdateOrderDto',
+			'CreateDiscountDto',
+			'DiscountProductInfoDto',
+			'DiscountDto',
+			'UpdateDiscountDto',
+			'PaginatedDiscountResponseDto',
+			'ProductImageDto',
+			'LabelDto',
+			'CreateProductDto',
+			'ProductDto',
+			'UpdateProductDto',
+			'CreateCategoryDto',
+			'CategoryDto',
+			'PaginatedCategoryResponseDto',
+			'CreateAttributeDto',
+			'UpdateCategoryDto',
+			'AttributeDto',
+			'UpdateAttributeDto',
+			'ProductOptionDto',
+			'FindAllProductsBodyDto',
+			'PaginatedProductOptionResponseDto',
+			'UpdateProductOptionDto',
+			'TagDto',
+			'CreateTagDto',
+			'PaginatedTagResponseDto',
+			'UpdateTagDto',
+			'CreateLabelDto',
+			'PaginatedLabelResponseDto',
+			'UpdateLabelDto',
+			'FlashSaleProductInputDto',
+			'CreateFlashSaleDto',
+			'FlashSaleDto',
+			'UpdateFlashSaleDto',
+			'CreateCollectionDto',
+			'CollectionProductInfoDto',
+			'CollectionDto',
+			'UpdateCollectionDto',
+			'CreateInventoryDto',
+			'InventoryProductInfoDto',
+			'InventoryDto',
+			'UpdateInventoryDetailsDto',
+			'AdjustStockDto',
+			'CreatePriceDto',
+			'PriceProductInfoDto',
+			'PriceDto',
+			'UpdatePriceDto',
+			'ReviewerInfoDto',
+			'CreateReviewDto',
+			'ReviewDto',
+			'UpdateReviewDto',
+			'TopicAuthorDto',
+			'UpdateTopicItemDto',
+			'PaginatedTopicItemResponseDto',
+			'TopicItemDto',
+			'CreateTopicItemDto',
+			'UpdateTopicCategoryDto',
+			'PaginatedTopicCategoryResponseDto',
+			'TopicCategoryDto',
+			'CreateTopicCategoryDto',
 			'SearchUserDto', 'GetUserPageLimitDto', 'CreateRoleDto',
 			'UpdateRoleDto', 'SearchRoleDto', 'GetRolePageLimitDto',
 			'CreatePermissionDto', 'UpdatePermissionDto', 'SearchPermissionDto', 'GetPermissionPageLimitDto',
@@ -152,7 +302,9 @@ export function setupSwagger(app: INestApplication, configService: ConfigService
 		SwaggerModule.setup('api', app, swaggerDocument);
 		logger.log('Swagger setup completed successfully');
 	} catch (error) {
-		logger.error(`Failed to setup Swagger: ${error.message}`, error.stack);
+		const message = error instanceof Error ? error.message : String(error);
+		const stack = error instanceof Error ? error.stack : undefined;
+		logger.error(`Failed to setup Swagger: ${message}`, stack);
 		throw error;
 	}
 }

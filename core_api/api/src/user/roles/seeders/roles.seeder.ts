@@ -30,7 +30,7 @@ export class RolesSeederService {
 
 	async clear() {
 		this.logger.log('Clearing all roles...');
-		const roles = await this.rolesService.findAll();
+		const roles = await this.rolesService.findItemAll();
 		for (const role of roles) {
 			try {
 				await this.rolesService.remove(role.key);

@@ -1,7 +1,7 @@
 import { Module } from '@nestjs/common';
 import { AppController } from './app.controller';
 import { AppService } from './app.service';
-import { ConfigModule } from '@nestjs/config';
+import { ConfigModule, ConfigService } from '@nestjs/config';
 import { database_config } from '@configs/configuration.config';
 import * as Joi from 'joi';
 import { MongooseModule } from '@nestjs/mongoose';
@@ -49,6 +49,14 @@ import { JwtModule } from '@nestjs/jwt';
 				NODE_ENV: Joi.string()
 					.valid('development', 'production', 'test', 'provision', 'staging').default('development'),
 				PORT: Joi.number().default(3000),
+				// Thêm các biến môi trường cho database và JWT
+				DATABASE_HOST: Joi.string().required(),
+				DATABASE_PORT: Joi.number().required(),
+				DATABASE_NAME: Joi.string().required(),
+				DATABASE_USERNAME: Joi.string().allow('').optional(), // Cho phép rỗng nếu không có username/password
+				DATABASE_PASSWORD: Joi.string().allow('').optional(),
+				JWT_SECRET: Joi.string().required(),
+				JWT_EXPIRATION_TIME: Joi.string().default('1d'),
 			}),
 			validationOptions: {
 				abortEarly: false,
@@ -59,13 +67,30 @@ import { JwtModule } from '@nestjs/jwt';
 			cache: true,
 			expandVariables: true,
 		}),
-		MongooseModule.forRoot(
-			`mongodb://${process.env.DATABASE_USERNAME}:${process.env.DATABASE_PASSWORD}@${process.env.DATABASE_HOST}:${process.env.DATABASE_PORT}/${process.env.DATABASE_NAME}?authSource=admin`,
-		),
-		JwtModule.register({
-			secret: 'secret-key', // hoặc dùng ConfigService
-			signOptions: { expiresIn: '1d' },
+		MongooseModule.forRootAsync({
+			imports: [ConfigModule],
+			useFactory: async (configService: ConfigService) => {
+				const user = configService.get<string>('DATABASE_USERNAME');
+				const pass = configService.get<string>('DATABASE_PASSWORD');
+				const authString = (user && pass) ? `${user}:${pass}@` : '';
+				return {
+					uri: `mongodb://${authString}${configService.get<string>('DATABASE_HOST')}:${configService.get<number>('DATABASE_PORT')}/${configService.get<string>('DATABASE_NAME')}?authSource=admin`,
+					// Các Mongoose options khác nếu cần
+					// useNewUrlParser: true,
+					// useUnifiedTopology: true,
+				};
+			},
+			inject: [ConfigService],
 		}),
+		JwtModule.registerAsync({
+			imports: [ConfigModule],
+			useFactory: async (configService: ConfigService) => ({
+				secret: configService.get<string>('JWT_SECRET'),
+				signOptions: { expiresIn: configService.get<string>('JWT_EXPIRATION_TIME') },
+			}),
+			inject: [ConfigService],
+		}),
+		// Các module khác
 		SeedModule,
 		UsersModule,
 		AuthModule,
@@ -103,7 +128,11 @@ import { JwtModule } from '@nestjs/jwt';
 
 	],
 	controllers: [AppController],
-	providers: [AppService, JwtStrategy],
+	providers: [
+		AppService,
+		// JwtStrategy nên được cung cấp bởi AuthModule.
+		// Nếu AuthModule đã export JwtStrategy hoặc service sử dụng nó, bạn có thể bỏ dòng này.
+		JwtStrategy,
+	],
 })
-export class AppModule {
-}
+export class AppModule {}
