@@ -41,6 +41,8 @@ import { AuthModule } from '@auth/auth.module';
 import { JwtStrategy } from '@auth/jwt.strategy';
 import { PassportModule } from '@nestjs/passport';
 import { JwtModule } from '@nestjs/jwt';
+import { AdsModule } from '@src/ads/ads/ads.module';
+import { AdsTypeModule } from '@src/ads/ads-type/ads-type.module';
 
 @Module({
 	imports: [
@@ -125,6 +127,8 @@ import { JwtModule } from '@nestjs/jwt';
 		ReviewsModule,
 		TopicCategoriesModule,
 		TopicItemsModule,
+		AdsModule,
+		AdsTypeModule
 
 	],
 	controllers: [AppController],
