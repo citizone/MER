@@ -1,8 +1,4 @@
-import { CreatePermissionDto } from '../dto/create-permission.dto';
-
-// Định nghĩa các quyền dựa trên các module bạn đã tạo
-// Quy ước key: resource:action (ví dụ: product:create, user:read_all, blog_post:publish)
-// Group có thể là tên module hoặc một nhóm chức năng logic.
+import { CreatePermissionDto } from '@users-mer/permission/dto/create-permission.dto';
 
 export const defaultPermissionsData: CreatePermissionDto[] = [
 	// User Management
