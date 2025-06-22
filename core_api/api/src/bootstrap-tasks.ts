@@ -51,6 +51,10 @@ import { TransactionsSeederService } from '@payments-transaction/seeders/transac
 import { PaymentMethodsSeederService } from '@payments-method/seeders/payment-methods.seeder';
 import { PaymentLogsSeederService } from '@payments-logs/seeders/payment-logs.seeder';
 
+// Ads Module Seeders
+import { AdsTypeSeederService } from '@src/ads/ads-type/seeders/ads-type.seeder';
+import { AdsSeederService } from '@src/ads/ads/seeders/ads.seeder';
+
 /**
  * Interface cho tất cả các seeder service.
  * Mỗi seeder cần implement hai phương thức: clear() và seed().
@@ -85,18 +89,18 @@ const seederGroups: SeederGroup[] = [
 		startLogMessage: SEEDER_MESSAGES.USER_SEEDING_START,
 		endLogMessage: SEEDER_MESSAGES.USER_SEEDING_SUCCESS,
 		seeders: [
-			{ name: 'Users', service: UserSeeder },
-			{ name: 'Roles', service: RolesSeederService },
 			{ name: 'Permissions', service: PermissionsSeederService },
+			{ name: 'Roles', service: RolesSeederService },
+			{ name: 'Users', service: UserSeeder },
 		],
 	},
 	{
-		groupName: 'FAQ',
-		startLogMessage: SEEDER_MESSAGES.FAQ_SEEDING_START,
-		endLogMessage: SEEDER_MESSAGES.FAQ_SEEDING_SUCCESS,
+		groupName: 'ADS',
+		startLogMessage: SEEDER_MESSAGES.ADS_SEEDING_START,
+		endLogMessage: SEEDER_MESSAGES.ADS_SEEDING_SUCCESS,
 		seeders: [
-			{ name: 'FAQ-Category', service: FaqCategoriesSeederService },
-			{ name: 'FAQ-Items', service: FaqItemsSeederService },
+			{ name: 'Ads-Type', service: AdsTypeSeederService },
+			{ name: 'ADS', service: AdsSeederService },
 		],
 	},
 	{
@@ -107,6 +111,15 @@ const seederGroups: SeederGroup[] = [
 			{ name: 'Blogs-Category', service: BlogCategoriesSeederService },
 			{ name: 'Blog-Tags', service: BlogTagsSeederService },
 			{ name: 'Blog-Posts', service: PostsSeederService },
+		],
+	},
+	{
+		groupName: 'FAQ',
+		startLogMessage: SEEDER_MESSAGES.FAQ_SEEDING_START,
+		endLogMessage: SEEDER_MESSAGES.FAQ_SEEDING_SUCCESS,
+		seeders: [
+			{ name: 'FAQ-Category', service: FaqCategoriesSeederService },
+			{ name: 'FAQ-Items', service: FaqItemsSeederService },
 		],
 	},
 	{
@@ -128,20 +141,20 @@ const seederGroups: SeederGroup[] = [
 		startLogMessage: SEEDER_MESSAGES.ECOMMERCE_SEEDING_START,
 		endLogMessage: SEEDER_MESSAGES.ECOMMERCE_SEEDING_SUCCESS,
 		seeders: [
-			{ name: 'Customers', service: CustomersSeederService },
 			{ name: 'Categories', service: CategoriesSeederService },
 			{ name: 'Attributes', service: AttributesSeederService },
 			{ name: 'Labels', service: LabelsSeederService },
 			{ name: 'ProductOptions', service: ProductOptionsSeederService },
 			{ name: 'Tags', service: TagsSeederService },
 			{ name: 'Products', service: ProductsSeederService },
+			{ name: 'Brands', service: BrandsSeederService },
+			{ name: 'Collections', service: CollectionsSeederService },
+			{ name: 'Customers', service: CustomersSeederService },
 			{ name: 'Discounts', service: DiscountsSeederService },
-			{ name: 'Orders', service: OrdersSeederService },
+			{ name: 'FlashSales', service: FlashSalesSeederService },
 			{ name: 'Inventory', service: InventorySeederService },
 			{ name: 'Prices', service: PricesSeederService },
-			{ name: 'FlashSales', service: FlashSalesSeederService }, // Sửa: bỏ khoảng trắng thừa
-			{ name: 'Brands', service: BrandsSeederService }, // Sửa: bỏ khoảng trắng thừa
-			{ name: 'Collections', service: CollectionsSeederService }, // Sửa: bỏ khoảng trắng thừa
+			{ name: 'Orders', service: OrdersSeederService },
 			{ name: 'Invoices', service: InvoicesSeederService },
 			{ name: 'Reviews', service: ReviewsSeederService },
 		],
@@ -151,8 +164,8 @@ const seederGroups: SeederGroup[] = [
 		startLogMessage: SEEDER_MESSAGES.PAYMENTS_SEEDING_START,
 		endLogMessage: SEEDER_MESSAGES.PAYMENTS_SEEDING_SUCCESS,
 		seeders: [
-			{ name: 'Transactions', service: TransactionsSeederService },
 			{ name: 'Payment-Methods', service: PaymentMethodsSeederService },
+			{ name: 'Transactions', service: TransactionsSeederService },
 			{ name: 'Payment-Logs', service: PaymentLogsSeederService },
 		],
 	},
@@ -164,7 +177,8 @@ const seederGroups: SeederGroup[] = [
 export async function checkDatabaseConnection(app: INestApplication, logger: Logger): Promise<void> {
 	logger.debug(SEEDER_MESSAGES.DB_CONNECTION_CHECK_ATTEMPT);
 	const mongooseConnection = app.get(getConnectionToken());
-	if (mongooseConnection.readyState !== 1) { // 1 nghĩa là 'connected'
+	// Mongoose readyState: 0 = disconnected, 1 = connected, 2 = connecting, 3 = disconnecting
+	if (mongooseConnection.readyState !== 1) {
 		throw new Error(SEEDER_MESSAGES.DB_NOT_CONNECTED);
 	}
 	logger.debug(SEEDER_MESSAGES.DB_CONNECTION_SUCCESS);
@@ -182,6 +196,7 @@ async function executeSingleSeeder(
 	logger.log(SEEDER_MESSAGES.SEEDING_MODULE_START(seederDef.name));
 	const seederInstance = app.get(seederDef.service);
 
+	// Chạy clear trước
 	await seederInstance.clear();
 
 	// Chỉ UserSeeder nhận seedCount, các seeder khác sẽ nhận undefined (và bỏ qua nếu được thiết kế đúng)
@@ -204,6 +219,10 @@ export async function runApplicationSeeders(app: INestApplication, logger: Logge
 	const seedCount = process.env.SEED_COUNT ? parseInt(process.env.SEED_COUNT, 10) : 10;
 
 	try {
+		// Thường thì Permissions và Roles nên được seed trước User,
+		// và các module phụ thuộc không có quan hệ trực tiếp
+		// cần được seed trước các module phụ thuộc có quan hệ trực tiếp.
+		// Ví dụ: AdsType trước Ads, Categories trước Products, v.v.
 		for (const group of seederGroups) {
 			if (group.startLogMessage) {
 				logger.log(group.startLogMessage);
