@@ -1,4 +1,5 @@
 export const APP_MESSAGES = {
+	DATABASE_CONFIG_NOT_FOUND: "DATABASE CONFIG NOT FOUND",
 	BOOTSTRAP_SUCCESS: (port: number) => `Application started successfully on port ${port}`,
 	BOOTSTRAP_FAILED: 'Failed to start application',
 	DATABASE_CONFIG_LOG: 'Database config',

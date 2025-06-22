@@ -1,15 +1,28 @@
-import { Body, Controller, Delete, Get, HttpCode, HttpStatus, Param, Patch, Post } from '@nestjs/common';
+import {
+	Body,
+	Controller,
+	DefaultValuePipe,
+	Delete,
+	Get,
+	HttpCode,
+	HttpStatus,
+	Param,
+	ParseIntPipe,
+	Patch,
+	Post,
+	Query,
+} from '@nestjs/common';
 import { RolesService } from '@users-mer/roles/roles.service';
 import { CreateRoleDto } from '@users-mer/roles/dto/create-role.dto';
 import { UpdateRoleDto } from '@users-mer/roles/dto/update-role.dto';
 import { RoleDto } from '@users-mer/roles/dto/role.dto';
-import { ApiBody, ApiOperation, ApiParam, ApiResponse, ApiTags } from '@nestjs/swagger';
+import { ApiBody, ApiOperation, ApiParam, ApiQuery, ApiResponse, ApiTags } from '@nestjs/swagger';
+import { RolePaginatedDto } from '@users-mer/roles/dto/role-paginated.dto';
 
 @ApiTags('roles')
 @Controller('roles')
 export class RolesController {
-	constructor(private readonly rolesService: RolesService) {
-	}
+	constructor(private readonly rolesService: RolesService) {}
 
 	@Post()
 	@ApiOperation({ summary: 'Create a new role' })
@@ -21,19 +34,20 @@ export class RolesController {
 	}
 
 	@Get()
-	@ApiOperation({ summary: 'Get all roles' })
-	@ApiResponse({ status: HttpStatus.OK, description: 'List of roles.', type: [RoleDto] })
-	async findAll(): Promise<RoleDto[]> {
-		return this.rolesService.findAll();
-	}
-
-	@Get(':key')
-	@ApiOperation({ summary: 'Get a role by key' })
-	@ApiParam({ name: 'key', description: 'The key of the role', type: String })
-	@ApiResponse({ status: HttpStatus.OK, description: 'Role found.', type: RoleDto })
-	@ApiResponse({ status: HttpStatus.NOT_FOUND, description: 'Role not found.' })
-	async findOne(@Param('key') key: string): Promise<RoleDto> {
-		return this.rolesService.findOne(key);
+	@ApiOperation({ summary: 'Get all roles with pagination' })
+	@ApiQuery({ name: 'page', required: false, description: 'Page number', type: Number, example: 1 })
+	@ApiQuery({ name: 'limit', required: false, description: 'Number of items per page', type: Number, example: 10 })
+	@ApiResponse({
+		status: HttpStatus.OK,
+		description: 'List of roles with pagination.',
+		type: RolePaginatedDto,
+	})
+	async findAll(
+		@Query('page', new DefaultValuePipe(1), ParseIntPipe) page: number,
+		@Query('limit', new DefaultValuePipe(10), ParseIntPipe) limit: number,
+	): Promise<RolePaginatedDto> {
+		const actualLimit = Math.min(limit, 100);
+		return this.rolesService.findAll({ page, limit: actualLimit });
 	}
 
 	@Patch(':key')

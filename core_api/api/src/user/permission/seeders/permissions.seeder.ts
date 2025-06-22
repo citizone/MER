@@ -31,8 +31,8 @@ export class PermissionsSeederService {
 
 	async clear() {
 		this.logger.log('Bắt đầu xóa tất cả quyền hạn...');
-		const result = await this.permissionsService.findAll(1, 1000); // Lấy nhiều để xóa hết
-		for (const permission of result.data) {
+		const result = await this.permissionsService.getAll();
+		for (const permission of result) {
 			try {
 				await this.permissionsService.remove(permission.id);
 				this.logger.log(`Đã xóa quyền "${permission.name}".`);

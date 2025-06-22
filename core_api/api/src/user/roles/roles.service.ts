@@ -11,14 +11,36 @@ interface Role {
 	updatedAt: Date;
 }
 
+// Định nghĩa kiểu cho tham số phân trang (có thể đặt trong file chung)
+export interface PaginationParams {
+	page: number;
+	limit: number;
+}
+
+// Định nghĩa kiểu cho kết quả trả về có phân trang (có thể đặt trong file chung)
+export interface PaginatedResult<T> {
+	data: T[];
+	meta: {
+		totalItems: number;
+		itemCount: number; // Số lượng mục trên trang hiện tại
+		itemsPerPage: number;
+		totalPages: number;
+		currentPage: number;
+	};
+}
+
 @Injectable()
 export class RolesService {
 	private roles: Role[] = []; // Store roles trong bộ nhớ
 
 	constructor() {
-		// Khởi tạo một vài role mẫu nếu cần (hoặc để seeder làm)
+		// Khởi tạo một vài role mẫu nếu cần
 		// Ví dụ:
-		// this.roles.push({ key: 'guest', displayName: 'Guest User', createdAt: new Date(), updatedAt: new Date() });
+		// this.roles.push({ key: 'admin', displayName: 'Administrator', createdAt: new Date(), updatedAt: new Date() });
+		// this.roles.push({ key: 'editor', displayName: 'Editor', createdAt: new Date(), updatedAt: new Date() });
+		// for (let i = 1; i <= 25; i++) {
+		//   this.roles.push({ key: `role${i}`, displayName: `Sample Role ${i}`, createdAt: new Date(), updatedAt: new Date() });
+		// }
 	}
 
 	async create(createRoleDto: CreateRoleDto): Promise<RoleDto> {
@@ -38,7 +60,34 @@ export class RolesService {
 		return new RoleDto(newRole);
 	}
 
-	async findAll(): Promise<RoleDto[]> {
+    async findAll(paginationParams: PaginationParams): Promise<PaginatedResult<RoleDto>> {
+        const { page, limit } = paginationParams;
+        const totalItems = this.roles.length;
+        const totalPages = Math.ceil(totalItems / limit);
+
+        // Tối ưu: Đảm bảo page hợp lệ, giới hạn trong khoảng [1, totalPages > 0 ? totalPages : 1]
+        const currentPage = Math.max(1, Math.min(page, totalPages > 0 ? totalPages : 1));
+
+        const startIndex = (currentPage - 1) * limit;
+        const endIndex = startIndex + limit;
+
+        const paginatedRoles = this.roles.slice(startIndex, endIndex);
+        const itemCount = paginatedRoles.length;
+
+        return {
+            data: paginatedRoles.map(r => new RoleDto(r)),
+            meta: {
+                totalItems,
+                itemCount,
+                itemsPerPage: limit,
+                totalPages,
+                currentPage,
+            },
+        };
+    }
+
+
+	async findItemAll(): Promise<RoleDto[]> {
 		return this.roles.map(r => new RoleDto(r));
 	}
 
@@ -51,7 +100,9 @@ export class RolesService {
 	}
 
 	async findManyByKeys(keys: string[]): Promise<RoleDto[]> {
-		return this.roles.filter(r => keys.includes(r.key)).map(r => new RoleDto(r));
+		// Tối ưu: Sử dụng Set để tra cứu nhanh hơn
+		const keySet = new Set(keys);
+		return this.roles.filter(r => keySet.has(r.key)).map(r => new RoleDto(r));
 	}
 
 	async update(key: string, updateRoleDto: UpdateRoleDto): Promise<RoleDto> {
@@ -59,18 +110,23 @@ export class RolesService {
 		if (roleIndex === -1) {
 			throw new NotFoundException(`Role with key "${key}" not found.`);
 		}
-		const updatedRole = { ...this.roles[roleIndex] };
+		// Tạo một bản sao để cập nhật, tránh thay đổi trực tiếp object gốc trong mảng trước khi gán lại
+		const updatedRoleData = { ...this.roles[roleIndex] };
 
 		if (updateRoleDto.displayName !== undefined) {
-			updatedRole.displayName = updateRoleDto.displayName;
+			updatedRoleData.displayName = updateRoleDto.displayName;
 		}
 		if (updateRoleDto.description !== undefined) {
-			updatedRole.description = updateRoleDto.description;
+			updatedRoleData.description = updateRoleDto.description;
 		}
-		updatedRole.updatedAt = new Date();
+		// Chỉ cập nhật nếu có thay đổi thực sự (ngoài updatedAt)
+		if (updateRoleDto.displayName !== undefined || updateRoleDto.description !== undefined) {
+			updatedRoleData.updatedAt = new Date();
+		}
 
-		this.roles[roleIndex] = updatedRole;
-		return new RoleDto(updatedRole);
+
+		this.roles[roleIndex] = updatedRoleData;
+		return new RoleDto(updatedRoleData);
 	}
 
 	async remove(key: string): Promise<void> {

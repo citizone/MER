@@ -10,6 +10,12 @@ export class PermissionDto {
 	@ApiProperty({ example: 'product:create' })
 	key: string;
 
+	@ApiProperty({ example: 'status' })
+	status: string | number;
+
+	@ApiProperty({ example: 'totalPages' })
+	totalPages: number;
+
 	@ApiPropertyOptional({ example: 'Cho phép người dùng tạo sản phẩm mới.' })
 	description?: string;
 
