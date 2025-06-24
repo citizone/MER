@@ -1,20 +1,9 @@
-import {
-	Controller,
-	Get,
-	Post,
-	Body,
-	Patch,
-	Param,
-	Delete,
-	Query, // Still needed for @Query() decorator
-	HttpStatus,
-	HttpCode,
-} from '@nestjs/common';
+import { Body, Controller, Delete, Get, HttpCode, HttpStatus, Param, Patch, Post, Query } from '@nestjs/common';
 import { SimpleSlidersService } from './simple-sliders.service';
 import { CreateSimpleSliderDto } from './dto/create-simple-slider.dto';
 import { UpdateSimpleSliderDto } from './dto/update-simple-slider.dto';
 import { FindAllSlidersDto } from './dto/find-all-sliders.dto'; // Import the new DTO
-import { ApiTags, ApiOperation, ApiResponse } from '@nestjs/swagger'; // Removed ApiQuery as it's handled by DTO
+import { ApiOperation, ApiResponse, ApiTags } from '@nestjs/swagger'; // Removed ApiQuery as it's handled by DTO
 
 @ApiTags('Simple Sliders')
 @Controller('simple-sliders')

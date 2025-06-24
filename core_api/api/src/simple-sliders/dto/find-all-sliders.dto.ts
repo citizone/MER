@@ -1,5 +1,4 @@
-// src/simple-sliders/dto/find-all-sliders.dto.ts
-import { IsOptional, IsNumberString, IsString, IsBooleanString } from 'class-validator';
+import { IsBooleanString, IsNumberString, IsOptional, IsString } from 'class-validator';
 import { ApiPropertyOptional } from '@nestjs/swagger';
 
 export class FindAllSlidersDto {

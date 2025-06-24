@@ -1,7 +1,6 @@
-// src/simple-sliders/simple-sliders.service.ts
 import { Injectable, NotFoundException } from '@nestjs/common';
 import { InjectModel } from '@nestjs/mongoose';
-import { Model, FilterQuery } from 'mongoose';
+import { FilterQuery, Model } from 'mongoose';
 import { SimpleSlider } from './schemas/simple-slider.schema';
 import { CreateSimpleSliderDto } from './dto/create-simple-slider.dto';
 import { UpdateSimpleSliderDto } from './dto/update-simple-slider.dto';
@@ -19,18 +18,19 @@ export class SimpleSlidersService {
 		return createdSlider.save();
 	}
 
-	// --- Updated findAll method signature and return type ---
+	// --- Updated findAll method to return "meta" object ---
 	async findAll(
 		options: FindAllSlidersDto,
 	): Promise<{
 		data: SimpleSlider[];
-		pagination: {
-			totalItems: number;
+		meta: {
+			total: number;
+			page: number;
+			limit: number;
 			totalPages: number;
-			currentPage: number;
-			itemsPerPage: number;
-			hasNextPage: boolean;
-			hasPreviousPage: boolean;
+			// You can add hasNextPage, hasPreviousPage here if you still want them inside meta
+			// hasNextPage: boolean;
+			// hasPreviousPage: boolean;
 		};
 	}> {
 		const page = parseInt(options.page || '1', 10);
@@ -53,30 +53,31 @@ export class SimpleSlidersService {
 			query.status = status;
 		}
 
-		const [data, totalItems] = await Promise.all([
+		const [data, total] = await Promise.all([ // Renamed totalItems back to total for consistency
 			this.simpleSliderModel
 				.find(query)
 				.skip((page - 1) * limit)
 				.limit(limit)
 				.exec(),
-			this.simpleSliderModel.countDocuments(query).exec(), // Renamed to totalItems
+			this.simpleSliderModel.countDocuments(query).exec(),
 		]);
 
-		// Calculate pagination metadata
-		const totalPages = Math.ceil(totalItems / limit);
-		const hasNextPage = page < totalPages;
-		const hasPreviousPage = page > 1;
+		// Calculate totalPages
+		const totalPages = Math.ceil(total / limit);
 
-		// Return data with enhanced pagination object
+		// If you want hasNextPage/hasPreviousPage inside meta:
+		// const hasNextPage = page < totalPages;
+		// const hasPreviousPage = page > 1;
+
+		// Return data with the new "meta" object
 		return {
 			data,
-			pagination: {
-				totalItems,
+			meta: {
+				total,
+				page,
+				limit,
 				totalPages,
-				currentPage: page,
-				itemsPerPage: limit,
-				hasNextPage,
-				hasPreviousPage,
+				// ... (add hasNextPage, hasPreviousPage here if desired)
 			},
 		};
 	}

@@ -1,5 +1,4 @@
-// src/simple-sliders/dto/create-simple-slider.dto.ts
-import { IsString, IsNotEmpty, IsBoolean, IsNumber, IsOptional, ValidateNested, IsArray } from 'class-validator';
+import { IsArray, IsBoolean, IsNotEmpty, IsNumber, IsOptional, IsString, ValidateNested } from 'class-validator';
 import { Type } from 'class-transformer';
 
 class CreateImageDto {

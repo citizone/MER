@@ -1,6 +1,5 @@
-// src/simple-sliders/schemas/simple-slider.schema.ts
 import { Prop, Schema, SchemaFactory } from '@nestjs/mongoose';
-import { Document, Types } from 'mongoose';
+import { Document } from 'mongoose';
 import { SlideItem, SlideItemSchema } from './slide-item.schema';
 
 @Schema({ timestamps: true })

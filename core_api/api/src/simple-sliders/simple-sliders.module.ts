@@ -1,4 +1,3 @@
-// src/simple-sliders/simple-sliders.module.ts
 import { Module } from '@nestjs/common';
 import { MongooseModule } from '@nestjs/mongoose';
 import { SimpleSlidersService } from './simple-sliders.service';
