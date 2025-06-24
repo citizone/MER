@@ -43,6 +43,7 @@ import { PassportModule } from '@nestjs/passport';
 import { JwtModule } from '@nestjs/jwt';
 import { AdsModule } from '@src/ads/ads/ads.module';
 import { AdsTypeModule } from '@src/ads/ads-type/ads-type.module';
+import { SimpleSlidersModule } from '@src/simple-sliders/simple-sliders.module';
 
 @Module({
 	imports: [
@@ -128,7 +129,8 @@ import { AdsTypeModule } from '@src/ads/ads-type/ads-type.module';
 		TopicCategoriesModule,
 		TopicItemsModule,
 		AdsModule,
-		AdsTypeModule
+		AdsTypeModule,
+		SimpleSlidersModule
 
 	],
 	controllers: [AppController],

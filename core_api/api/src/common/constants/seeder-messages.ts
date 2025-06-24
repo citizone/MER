@@ -31,6 +31,10 @@ export const SEEDER_MESSAGES = {
 	ADS_SEEDING_START: '✅ start seeded (ADS).',
 	ADS_SEEDING_SUCCESS: '✅ Successfully (ADS).',
 
+	// SimpleSliders Specific
+	SIMPLESLIDERS_SEEDING_START: '✅ start seeded (SimpleSliders).',
+	SIMPLESLIDERS_SEEDING_SUCCESS: '✅ Successfully (SimpleSliders).',
+
 	// 	Payments Specific
 	PAYMENTS_SEEDING_START: '✅ start seeded (Payments).',
 	PAYMENTS_SEEDING_SUCCESS: '✅ Successfully (Payments).',

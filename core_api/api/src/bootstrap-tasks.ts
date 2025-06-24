@@ -55,6 +55,9 @@ import { PaymentLogsSeederService } from '@payments-logs/seeders/payment-logs.se
 import { AdsTypeSeederService } from '@src/ads/ads-type/seeders/ads-type.seeder';
 import { AdsSeederService } from '@src/ads/ads/seeders/ads.seeder';
 
+// SimpleSliders Module Seeders
+import { SimpleSlidersSeederService } from '@src/simple-sliders/seeders/simple-sliders.seeder';
+
 /**
  * Interface cho tất cả các seeder service.
  * Mỗi seeder cần implement hai phương thức: clear() và seed().
@@ -101,6 +104,14 @@ const seederGroups: SeederGroup[] = [
 		seeders: [
 			{ name: 'Ads-Type', service: AdsTypeSeederService },
 			{ name: 'ADS', service: AdsSeederService },
+		],
+	},
+	{
+		groupName: 'SimpleSliders',
+		startLogMessage: SEEDER_MESSAGES.SIMPLESLIDERS_SEEDING_START,
+		endLogMessage: SEEDER_MESSAGES.SIMPLESLIDERS_SEEDING_SUCCESS,
+		seeders: [
+			{ name: 'Simple-Sliders', service: SimpleSlidersSeederService },
 		],
 	},
 	{
