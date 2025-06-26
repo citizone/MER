@@ -44,7 +44,7 @@ Dự án MER bao gồm nhiều dịch vụ, mỗi dịch vụ có thể truy c�
 | **Admin** | ADMIN_01    | `http://localhost:6001`            |
 | **News** | NEWS_01     | `http://localhost:5001`            |
 | **News**| NEWS_02     | `http://localhost:5002`            |
-| **News** NEWS_03     | `http://localhost:5003`            |
+| **News** | NEWS_03     | `http://localhost:5003`            |
 | **News**| NEWS_04     | `http://localhost:5004`            |
 
 ---
