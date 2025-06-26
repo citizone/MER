@@ -1,4 +1,9 @@
-import { BadRequestException, ConflictException, Injectable, NotFoundException } from '@nestjs/common';
+import {
+	BadRequestException,
+	ConflictException,
+	Injectable,
+	NotFoundException,
+} from '@nestjs/common';
 import { InjectModel } from '@nestjs/mongoose';
 import { Model, SortOrder } from 'mongoose';
 import { v4 as uuidv4, validate as isValidUUID } from 'uuid';
@@ -11,18 +16,32 @@ import { USER_ERRORS } from '@common/errors/error.constants';
 
 @Injectable()
 export class UsersService {
-	constructor(@InjectModel(User.name) private userModel: Model<UserDocument>) {
-	}
+	constructor(
+		@InjectModel(User.name) private userModel: Model<UserDocument>,
+	) {}
 
-	private async checkUserExists(criteria: { email?: string; id?: string }): Promise<boolean> {
+	private async checkUserExists(criteria: {
+		email?: string;
+		id?: string;
+	}): Promise<boolean> {
 		if (!criteria.email && !criteria.id) return true;
-		const query = { $or: [...(criteria.email ? [{ email: criteria.email }] : []), ...(criteria.id ? [{ id: criteria.id }] : [])] };
+		const query = {
+			$or: [
+				...(criteria.email ? [{ email: criteria.email }] : []),
+				...(criteria.id ? [{ id: criteria.id }] : []),
+			],
+		};
 		const user = await this.userModel.findOne(query).lean();
 		return !user;
 	}
 
-	private async checkEmailAvailability(email: string, excludeId: string): Promise<void> {
-		const user = await this.userModel.findOne({ email, id: { $ne: excludeId } }).lean();
+	private async checkEmailAvailability(
+		email: string,
+		excludeId: string,
+	): Promise<void> {
+		const user = await this.userModel
+			.findOne({ email, id: { $ne: excludeId } })
+			.lean();
 		if (user) throw new ConflictException(USER_ERRORS.EMAIL_EXISTS(email));
 	}
 
@@ -33,7 +52,10 @@ export class UsersService {
 				bcryptjs.hash(createUserDto.password, 10),
 			]);
 
-			if (!isAvailable) throw new ConflictException(USER_ERRORS.EMAIL_EXISTS(createUserDto.email));
+			if (!isAvailable)
+				throw new ConflictException(
+					USER_ERRORS.EMAIL_EXISTS(createUserDto.email),
+				);
 
 			const newUser = new this.userModel({
 				...createUserDto,
@@ -51,10 +73,12 @@ export class UsersService {
 					error: {
 						code: 400,
 						message: 'Validation failed',
-						details: Object.values(error.errors).map((err: any) => ({
-							property: err.path,
-							message: err.message,
-						})),
+						details: Object.values(error.errors).map(
+							(err: any) => ({
+								property: err.path,
+								message: err.message,
+							}),
+						),
 					},
 				});
 			}
@@ -70,24 +94,46 @@ export class UsersService {
 		return { data: users, meta: { total } };
 	}
 
-	async getUserPageLimit(page = 1, limit = 10, condition?: string): Promise<{
+	async getUserPageLimit(
+		page = 1,
+		limit = 10,
+		condition?: string,
+	): Promise<{
 		data: User[];
-		meta: { total: number; page: number; limit: number; totalPages: number }
+		meta: {
+			total: number;
+			page: number;
+			limit: number;
+			totalPages: number;
+		};
 	}> {
 		const sanitizedPage = Math.max(1, Math.floor(Number(page)) || 1);
-		const sanitizedLimit = Math.max(1, Math.min(100, Math.floor(Number(limit)) || 10));
-		const filter = condition ? {
-			$or: [{ name: { $regex: condition, $options: 'i' } }, {
-				email: {
-					$regex: condition,
-					$options: 'i',
-				},
-			}],
-		} : {};
+		const sanitizedLimit = Math.max(
+			1,
+			Math.min(100, Math.floor(Number(limit)) || 10),
+		);
+		const filter = condition
+			? {
+					$or: [
+						{ name: { $regex: condition, $options: 'i' } },
+						{
+							email: {
+								$regex: condition,
+								$options: 'i',
+							},
+						},
+					],
+				}
+			: {};
 		const skip = (sanitizedPage - 1) * sanitizedLimit;
 
 		const [users, total] = await Promise.all([
-			this.userModel.find(filter).skip(skip).limit(sanitizedLimit).lean().select('-__v -password'),
+			this.userModel
+				.find(filter)
+				.skip(skip)
+				.limit(sanitizedLimit)
+				.lean()
+				.select('-__v -password'),
 			this.userModel.countDocuments(filter),
 		]);
 
@@ -104,15 +150,24 @@ export class UsersService {
 
 	async searchUsers(query: SearchUserDto): Promise<{
 		data: User[];
-		meta: { total: number; page: number; limit: number }
+		meta: { total: number; page: number; limit: number };
 	}> {
-		const { name, email, sortBy, sortOrder = 'asc', page = 1, limit = 10 } = query;
+		const {
+			name,
+			email,
+			sortBy,
+			sortOrder = 'asc',
+			page = 1,
+			limit = 10,
+		} = query;
 		const filter: any = {};
 		if (name) filter.name = { $regex: name, $options: 'i' };
 		if (email) filter.email = { $regex: email, $options: 'i' };
 
 		const validSortFields = ['name', 'email'];
-		const sortField = validSortFields.includes(sortBy ?? '') ? sortBy! : 'name';
+		const sortField = validSortFields.includes(sortBy ?? '')
+			? sortBy!
+			: 'name';
 		const sortDirection: SortOrder = sortOrder === 'desc' ? 'desc' : 'asc';
 
 		const [users, total] = await Promise.all([
@@ -133,38 +188,59 @@ export class UsersService {
 	}
 
 	async findOne(id: string): Promise<User> {
-		if (!isValidUUID(id)) throw new NotFoundException(USER_ERRORS.INVALID_ID);
+		if (!isValidUUID(id))
+			throw new NotFoundException(USER_ERRORS.INVALID_ID);
 		const user = await this.userModel.findOne({ id }).lean();
 		if (!user) throw new NotFoundException(USER_ERRORS.NOT_FOUND(id));
 		return user;
 	}
 
-	async findByNameAndPassword(email: string, password: string): Promise<User> {
-		const [user] = await Promise.all([this.userModel.findOne({ email: new RegExp(`^${email.trim()}$`, 'i') })]);
-		if (!user || !(await bcryptjs.compare(password.trim(), user.password))) {
-			throw new NotFoundException(`Invalid credentials for user "${email}".`);
+	async findByNameAndPassword(
+		email: string,
+		password: string,
+	): Promise<User> {
+		const [user] = await Promise.all([
+			this.userModel.findOne({
+				email: new RegExp(`^${email.trim()}$`, 'i'),
+			}),
+		]);
+		if (
+			!user ||
+			!(await bcryptjs.compare(password.trim(), user.password))
+		) {
+			throw new NotFoundException(
+				`Invalid credentials for user "${email}".`,
+			);
 		}
 		return user;
 	}
 
 	async update(id: string, updateUserDto: UpdateUserDto): Promise<User> {
-		if (!isValidUUID(id)) throw new NotFoundException(USER_ERRORS.INVALID_ID);
-		if (await this.checkUserExists({ id })) throw new NotFoundException(USER_ERRORS.NOT_FOUND(id));
+		if (!isValidUUID(id))
+			throw new NotFoundException(USER_ERRORS.INVALID_ID);
+		if (await this.checkUserExists({ id }))
+			throw new NotFoundException(USER_ERRORS.NOT_FOUND(id));
 
-		if (updateUserDto.email) await this.checkEmailAvailability(updateUserDto.email, id);
+		if (updateUserDto.email)
+			await this.checkEmailAvailability(updateUserDto.email, id);
 
 		const updatedUser = await this.userModel
 			.findOneAndUpdate({ id }, updateUserDto, { new: true })
 			.select('-__v');
 
-		if (!updatedUser) throw new NotFoundException(USER_ERRORS.NOT_FOUND(id));
+		if (!updatedUser)
+			throw new NotFoundException(USER_ERRORS.NOT_FOUND(id));
 		return updatedUser;
 	}
 
 	async remove(id: string): Promise<User> {
-		if (!isValidUUID(id)) throw new NotFoundException(USER_ERRORS.INVALID_ID);
-		const deletedUser = await this.userModel.findOneAndDelete({ id }).select('-__v');
-		if (!deletedUser) throw new NotFoundException(USER_ERRORS.NOT_FOUND(id));
+		if (!isValidUUID(id))
+			throw new NotFoundException(USER_ERRORS.INVALID_ID);
+		const deletedUser = await this.userModel
+			.findOneAndDelete({ id })
+			.select('-__v');
+		if (!deletedUser)
+			throw new NotFoundException(USER_ERRORS.NOT_FOUND(id));
 		return deletedUser;
 	}
 }

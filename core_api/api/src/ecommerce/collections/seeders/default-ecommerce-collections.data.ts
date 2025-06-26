@@ -1,13 +1,19 @@
-import { CreateCollectionDto } from '@ecommerce-collections/dto/create-collection.dto';
+import { CreateCollectionDto } from '@ecommerce/collections/dto/create-collection.dto';
+
+/**
+ * Define a new type for the default collection data
+ * that extends the DTO's omitted version and adds 'productSkus'.
+ */
+type DefaultCollectionData = Omit<CreateCollectionDto, 'productIds'> & {
+	productSkus: string[]; // 'productSkus' is required in this default data set
+};
 
 /**
  * LƯU Ý:
  * - productIds: Nên là mảng các SKU của Product.
  * Trong CollectionsSeederService, bạn sẽ tìm ID thực tế của product dựa trên SKU này.
  */
-export const defaultEcommerceCollectionsData: Omit<CreateCollectionDto, 'productIds'>[] & {
-	productSkus?: string[]
-}[] = [
+export const defaultEcommerceCollectionsData: DefaultCollectionData[] = [
 	{
 		name: 'Bộ Sưu Tập Mùa Hè Rực Rỡ',
 		slug: 'bst-mua-he-ruc-ro-2025',
@@ -95,5 +101,5 @@ export const defaultEcommerceCollectionsData: Omit<CreateCollectionDto, 'product
 			// Thêm các SKU laptop khác có giá mềm hơn nếu có trong defaultProductsData
 		],
 		isActive: true,
-	}
+	},
 ];

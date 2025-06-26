@@ -1,8 +1,8 @@
 import { forwardRef, Inject, Injectable, Logger } from '@nestjs/common';
 import { CollectionsService } from '@ecommerce-collections/collections.service';
-import { defaultEcommerceCollectionsData } from '@ecommerce-collections/data/default-collections.data';
 import { ProductsService } from '@ecommerce-production/production.service';
 import { CreateCollectionDto } from '@ecommerce-collections/dto/create-collection.dto';
+import { defaultEcommerceCollectionsData } from '@ecommerce/collections/seeders/default-ecommerce-collections.data';
 
 @Injectable()
 export class CollectionsSeederService {
