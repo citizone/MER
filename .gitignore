@@ -29,7 +29,12 @@ admin/admin_01/.next/*
 admin/admin_01/.next*
 admin/admin_01/.lfsconfig
 admin/admin_01/.lfsconfig*
-
+admin/admin_01/.vscode
+admin/admin_01/.vscode*
+admin/admin_01/.vscode/*
+admin/admin_01/build
+admin/admin_01/build/*
+admin/admin_01/build*
 
 #news
 news/news_01/node_modules
@@ -66,8 +71,6 @@ ecommerce/ecommerce_01/build
 ecommerce/ecommerce_01/build/*
 ecommerce/ecommerce_01/build*
 
-
-
 # compiled output
 admin/admin_01/dist
 admin/admin_01/dist*
@@ -75,19 +78,13 @@ admin/admin_01/dist/*
 admin/admin_01/next*
 admin/admin_01/next/*
 
-.vscode
-admin/admin_01/.vscode
-admin/admin_01/.vscode*
-admin/admin_01/.vscode/*
-
-admin/admin_01/build
-admin/admin_01/build/*
-admin/admin_01/build*
-
 backend/build
 backend/build/*
 backend/build*
 backend/pnpm-lock.yaml
+backend/node_modules
+backend/node_modules*
+backend/node_modules/*
 
 # Logs
 logs
@@ -106,6 +103,7 @@ lerna-debug.log*
 /.nyc_output
 
 # IDEs and editors
+.vscode
 .idea
 .idea/*
 /.idea
@@ -128,7 +126,7 @@ lerna-debug.log*
 
 # dotenv environment variable files
 .env
-docker-compose.yml
+#docker-compose.yml
 .env.development.local
 .env.test.local
 .env.production.local
