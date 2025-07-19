@@ -57,164 +57,164 @@ services:
         networks:
             - mer-network
 
-#    ecommerce_01:
-#        container_name: ecommerce_01
-#        image: ecommerce_01:1.0.0
-#        build:
-#            context: ./ecommerce/ecommerce_01
-#            dockerfile: Dockerfile
-#            target: development
-#        command: npm run serve
-#        ports:
-#            - "5000:8080"
-#        volumes:
-#            - ./ecommerce/ecommerce_01:/usr/src/app
-#            - /usr/src/app/node_modules
-#        restart: unless-stopped
-#        env_file:
-#            - .env.dev
-#        environment:
-#            - VITE_API_URL=http://api:${API_PORT}
-#            - PORT=8080
-#        depends_on:
-#            - api
-#        networks:
-#            - mer-network
+    ecommerce_01:
+        container_name: ecommerce_01
+        image: ecommerce_01:1.0.0
+        build:
+            context: ./ecommerce/ecommerce_01
+            dockerfile: Dockerfile
+            target: development
+        command: npm run serve
+        ports:
+            - "5000:8080"
+        volumes:
+            - ./ecommerce/ecommerce_01:/usr/src/app
+            - /usr/src/app/node_modules
+        restart: unless-stopped
+        env_file:
+            - .env.dev
+        environment:
+            - VITE_API_URL=http://api:${API_PORT}
+            - PORT=8080
+        depends_on:
+            - api
+        networks:
+            - mer-network
 
-#    news_01:
-#        container_name: news_01
-#        image: news_01:1.0.0
-#        build:
-#            context: ./news/news_01
-#            dockerfile: Dockerfile
-#            target: development
-#        command: npm run dev -- -p 3005
-#        ports:
-#            - "5001:3005"
-#        volumes:
-#            - ./news/news_01:/usr/src/app
-#            - /usr/src/app/node_modules
-#            - /usr/src/app/.next
-#        restart: unless-stopped
-#        env_file:
-#            - .env.dev
-#        environment:
-#            - NEXT_PUBLIC_API_URL=http://api:${API_PORT}
-#            - PORT=3005
-#        networks:
-#            - mer-network
-    #        depends_on:
-    #            - api
-    #            - mongodb
-    #            - mongo_express
+    news_01:
+        container_name: news_01
+        image: news_01:1.0.0
+        build:
+            context: ./news/news_01
+            dockerfile: Dockerfile
+            target: development
+        command: npm run dev -- -p 3005
+        ports:
+            - "5001:3005"
+        volumes:
+            - ./news/news_01:/usr/src/app
+            - /usr/src/app/node_modules
+            - /usr/src/app/.next
+        restart: unless-stopped
+        env_file:
+            - .env.dev
+        environment:
+            - NEXT_PUBLIC_API_URL=http://api:${API_PORT}
+            - PORT=3005
+        networks:
+            - mer-network
+        depends_on:
+            - api
+            - mongodb
+            - mongo_express
 
-#    news_02:
-#        container_name: news_02
-#        image: news_02:1.0.0
-#        build:
-#            context: ./news/news_02
-#            dockerfile: Dockerfile
-#            target: development
-#        command: npm run dev -- -p 3000
-#        ports:
-#            - "5002:3000"
-#        volumes:
-#            - ./news/news_02:/usr/src/app
-#            - /usr/src/app/node_modules
-#            - /usr/src/app/.next
-#        restart: unless-stopped
-#        env_file:
-#            - .env.dev
-#        environment:
-#            - NEXT_PUBLIC_API_URL=http://api:${API_PORT}
-#            - PORT=3000
-#        networks:
-#            - mer-network
-    #        depends_on:
-    #            - api
-    #            - mongodb
-    #            - mongo_express
+    news_02:
+        container_name: news_02
+        image: news_02:1.0.0
+        build:
+            context: ./news/news_02
+            dockerfile: Dockerfile
+            target: development
+        command: npm run dev -- -p 3000
+        ports:
+            - "5002:3000"
+        volumes:
+            - ./news/news_02:/usr/src/app
+            - /usr/src/app/node_modules
+            - /usr/src/app/.next
+        restart: unless-stopped
+        env_file:
+            - .env.dev
+        environment:
+            - NEXT_PUBLIC_API_URL=http://api:${API_PORT}
+            - PORT=3000
+        networks:
+            - mer-network
+        depends_on:
+            - api
+            - mongodb
+            - mongo_express
 
-#    news_03:
-#        container_name: news_03
-#        image: news_03:1.0.0
-#        build:
-#            context: ./news/news_03
-#            dockerfile: Dockerfile
-#            target: development
-#        command: npm run dev -- -p 3000
-#        ports:
-#            - "5003:3000"
-#        volumes:
-#            - ./news/news_03:/usr/src/app
-#            - /usr/src/app/node_modules
-#            - /usr/src/app/.next
-#        restart: unless-stopped
-#        env_file:
-#            - .env.dev
-#        environment:
-#            - NEXT_PUBLIC_API_URL=http://api:${API_PORT}
-#            - PORT=3000
-#        networks:
-#            - mer-network
-    #        depends_on:
-    #            - api
-    #            - mongodb
-    #            - mongo_express
+    news_03:
+        container_name: news_03
+        image: news_03:1.0.0
+        build:
+            context: ./news/news_03
+            dockerfile: Dockerfile
+            target: development
+        command: npm run dev -- -p 3000
+        ports:
+            - "5003:3000"
+        volumes:
+            - ./news/news_03:/usr/src/app
+            - /usr/src/app/node_modules
+            - /usr/src/app/.next
+        restart: unless-stopped
+        env_file:
+            - .env.dev
+        environment:
+            - NEXT_PUBLIC_API_URL=http://api:${API_PORT}
+            - PORT=3000
+        networks:
+            - mer-network
+        depends_on:
+            - api
+            - mongodb
+            - mongo_express
 
-#    news_04:
-#        container_name: news_04
-#        image: news_04:1.0.0
-#        build:
-#            context: ./news/news_04
-#            dockerfile: Dockerfile
-#            target: development
-#        command: npm run dev -- -p 3000
-#        ports:
-#            - "5004:3000"
-#        volumes:
-#            - ./news/news_04:/usr/src/app
-#            - /usr/src/app/node_modules
-#            - /usr/src/app/.next
-#        restart: unless-stopped
-#        env_file:
-#            - .env.dev
-#        environment:
-#            - NEXT_PUBLIC_API_URL=http://api:${API_PORT}
-#            - PORT=3000
-#        networks:
-#            - mer-network
-    #        depends_on:
-    #            - api
-    #            - mongodb
-    #            - mongo_express
+    news_04:
+        container_name: news_04
+        image: news_04:1.0.0
+        build:
+            context: ./news/news_04
+            dockerfile: Dockerfile
+            target: development
+        command: npm run dev -- -p 3000
+        ports:
+            - "5004:3000"
+        volumes:
+            - ./news/news_04:/usr/src/app
+            - /usr/src/app/node_modules
+            - /usr/src/app/.next
+        restart: unless-stopped
+        env_file:
+            - .env.dev
+        environment:
+            - NEXT_PUBLIC_API_URL=http://api:${API_PORT}
+            - PORT=3000
+        networks:
+            - mer-network
+        depends_on:
+            - api
+            - mongodb
+            - mongo_express
 
-#    admin_01:
-#        container_name: admin_01
-#        image: admin_01:1.0.0
-#        build:
-#            context: ./admin/admin_01
-#            dockerfile: Dockerfile
-#            target: development
-#        command: npm run dev -- -p 3000
-#        ports:
-#            - "6001:3000"
-#        volumes:
-#            - ./admin/admin_01:/usr/src/app
-#            - /usr/src/app/node_modules
-#            - /usr/src/app/.next
-#        restart: unless-stopped
-#        env_file:
-#            - .env.dev
-#        environment:
-#            - NEXT_PUBLIC_API_URL=http://api:${API_PORT}
-#            - PORT=3000
-#        networks:
-#            - mer-network
-#        depends_on:
-#            - api
-#            - mongodb
-#            - mongo_express
+    admin_01:
+        container_name: admin_01
+        image: admin_01:1.0.0
+        build:
+            context: ./admin/admin_01
+            dockerfile: Dockerfile
+            target: development
+        command: npm run dev -- -p 3000
+        ports:
+            - "6001:3000"
+        volumes:
+            - ./admin/admin_01:/usr/src/app
+            - /usr/src/app/node_modules
+            - /usr/src/app/.next
+        restart: unless-stopped
+        env_file:
+            - .env.dev
+        environment:
+            - NEXT_PUBLIC_API_URL=http://api:${API_PORT}
+            - PORT=3000
+        networks:
+            - mer-network
+        depends_on:
+            - api
+            - mongodb
+            - mongo_express
 
 networks:
     mer-network:
