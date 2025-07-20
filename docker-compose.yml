@@ -64,7 +64,7 @@ services:
             context: ./ecommerce/ecommerce_01
             dockerfile: Dockerfile
             target: development
-        command: npm run serve
+        command: npm run serve  -- -p 5000 -H 0.0.0.0
         ports:
             - "5000:8080"
         volumes:
