@@ -9,7 +9,7 @@ services:
             target: development
         command: pnpm run start:dev
         ports:
-            - "${API_PORT}:${API_PORT}"
+            - "${API_PORT:-3001}:${API_PORT:-3001}"
         volumes:
             - ./core_api/api:/usr/src/app
         restart: unless-stopped
@@ -19,13 +19,13 @@ services:
             - mer-network
 
     mongodb:
-        container_name: ${DATABASE_HOST}
+        container_name: ${DATABASE_HOST:-mer_mongodb}
         image: mongo:latest
         environment:
-            - MONGO_INITDB_ROOT_USERNAME=${DATABASE_USERNAME}
-            - MONGO_INITDB_ROOT_PASSWORD=${DATABASE_PASSWORD}
+            - MONGO_INITDB_ROOT_USERNAME=${DATABASE_USERNAME:-mer_mongodb}
+            - MONGO_INITDB_ROOT_PASSWORD=${DATABASE_PASSWORD:-mer_mongodb}
         expose:
-            - "${DATABASE_PORT}"
+            - "${DATABASE_PORT:-27017}"
         volumes:
             - mongo-data:/data/db
         restart: unless-stopped
@@ -34,7 +34,7 @@ services:
         networks:
             - mer-network
         healthcheck:
-            test: [ "CMD", "mongosh", "--username", "${DATABASE_USERNAME}", "--password", "${DATABASE_PASSWORD}", "--eval", "db.adminCommand('ping')" ]
+            test: [ "CMD", "mongosh", "--username", "${DATABASE_USERNAME:-mer_mongodb}", "--password", "${DATABASE_PASSWORD:-mer_mongodb}", "--eval", "db.adminCommand('ping')" ]
             interval: 10s
             timeout: 5s
             retries: 5
@@ -44,11 +44,11 @@ services:
         container_name: mongo_express
         image: mongo-express:latest
         environment:
-            - ME_CONFIG_MONGODB_URL=mongodb://${DATABASE_USERNAME}:${DATABASE_PASSWORD}@${DATABASE_HOST}:${DATABASE_PORT}/?authSource=admin
-            - ME_CONFIG_BASICAUTH_USERNAME=${DATABASE_USERNAME}
-            - ME_CONFIG_BASICAUTH_PASSWORD=${DATABASE_PASSWORD}
+            - ME_CONFIG_MONGODB_URL=mongodb://${DATABASE_USERNAME:-mer_mongodb}:${DATABASE_PASSWORD:-mer_mongodb}@${DATABASE_HOST:-mer_mongodb}:${DATABASE_PORT:-27017}/?authSource=admin
+            - ME_CONFIG_BASICAUTH_USERNAME=${DATABASE_USERNAME:-mer_mongodb}
+            - ME_CONFIG_BASICAUTH_PASSWORD=${DATABASE_PASSWORD:-mer_mongodb}
         ports:
-            - 8002:8081
+            - "8002:8081"
         depends_on:
             mongodb:
                 condition: service_healthy
@@ -64,7 +64,8 @@ services:
             context: ./ecommerce/ecommerce_01
             dockerfile: Dockerfile
             target: development
-        command: npm run serve  -- -p 5000 -H 0.0.0.0
+        # Sửa lỗi: command nên sử dụng port 8080 để khớp với mapping 'ports' và biến PORT
+        command: npm run serve -- -p 8080 -H 0.0.0.0
         ports:
             - "5000:8080"
         volumes:
@@ -74,7 +75,7 @@ services:
         env_file:
             - .env.dev
         environment:
-            - VITE_API_URL=http://api:${API_PORT}
+            - VITE_API_URL=http://api:${API_PORT:-3001}
             - PORT=8080
         depends_on:
             - api
@@ -99,7 +100,7 @@ services:
         env_file:
             - .env.dev
         environment:
-            - NEXT_PUBLIC_API_URL=http://api:${API_PORT}
+            - NEXT_PUBLIC_API_URL=http://api:${API_PORT:-3001}
             - PORT=3005
         networks:
             - mer-network
@@ -126,7 +127,7 @@ services:
         env_file:
             - .env.dev
         environment:
-            - NEXT_PUBLIC_API_URL=http://api:${API_PORT}
+            - NEXT_PUBLIC_API_URL=http://api:${API_PORT:-3001}
             - PORT=3000
         networks:
             - mer-network
@@ -153,7 +154,7 @@ services:
         env_file:
             - .env.dev
         environment:
-            - NEXT_PUBLIC_API_URL=http://api:${API_PORT}
+            - NEXT_PUBLIC_API_URL=http://api:${API_PORT:-3001}
             - PORT=3000
         networks:
             - mer-network
@@ -180,7 +181,7 @@ services:
         env_file:
             - .env.dev
         environment:
-            - NEXT_PUBLIC_API_URL=http://api:${API_PORT}
+            - NEXT_PUBLIC_API_URL=http://api:${API_PORT:-3001}
             - PORT=3000
         networks:
             - mer-network
@@ -207,7 +208,7 @@ services:
         env_file:
             - .env.dev
         environment:
-            - NEXT_PUBLIC_API_URL=http://api:${API_PORT}
+            - NEXT_PUBLIC_API_URL=http://api:${API_PORT:-3001}
             - PORT=3000
         networks:
             - mer-network
@@ -222,4 +223,3 @@ networks:
 
 volumes:
     mongo-data:
-        name: mongo-data
