@@ -1,0 +1,75 @@
+name: API Tests
+
+on:
+  push:
+    branches: [ main, develop ]
+  pull_request:
+    branches: [ main, develop ]
+  schedule:
+    # Chạy tự động mỗi ngày lúc 2 giờ sáng
+    - cron: '0 2 * * *'
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    
+    services:
+      mysql:
+        image: mysql:8.0
+        env:
+          MYSQL_ROOT_PASSWORD: password
+          MYSQL_DATABASE: testing
+        ports:
+          - 3306:3306
+        options: --health-cmd="mysqladmin ping" --health-interval=10s --health-timeout=5s --health-retries=3
+
+    steps:
+    - uses: actions/checkout@v3
+
+    - name: Setup PHP
+      uses: shivammathur/setup-php@v2
+      with:
+        php-version: '8.3'
+        extensions: mbstring, xml, ctype, json, curl, gd, pdo, zip
+        coverage: none
+
+    - name: Copy .env
+      run: |
+        cd apps/backend
+        cp .env.example .env
+        sed -i 's/DB_HOST=127.0.0.1/DB_HOST=127.0.0.1/g' .env
+        sed -i 's/DB_DATABASE=laravel/DB_DATABASE=testing/g' .env
+        sed -i 's/DB_USERNAME=root/DB_USERNAME=root/g' .env
+        sed -i 's/DB_PASSWORD=/DB_PASSWORD=password/g' .env
+
+    - name: Install Dependencies
+      run: |
+        cd apps/backend
+        composer install --no-interaction --prefer-dist --optimize-autoloader
+
+    - name: Generate key
+      run: |
+        cd apps/backend
+        php artisan key:generate
+
+    - name: Run Migrations
+      run: |
+        cd apps/backend
+        php artisan migrate --force
+
+    - name: Run API Tests
+      run: |
+        cd apps/backend
+        php artisan test --testsuite=Feature --filter=ApiDocumentationTest
+
+    - name: Generate API Documentation
+      run: |
+        cd apps/backend
+        php artisan scribe:generate --no-extraction
+
+    - name: Upload Test Results
+      if: always()
+      uses: actions/upload-artifact@v3
+      with:
+        name: test-results
+        path: apps/backend/storage/logs/
