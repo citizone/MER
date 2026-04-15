@@ -12,7 +12,7 @@ class ApiDocumentationTest extends TestCase
     public function test_api_documentation_is_accessible(): void
     {
         $response = $this->get('/docs');
-        
+
         // Chấp nhận cả 200 và 302 (redirect)
         $this->assertContains(
             $response->status(),
@@ -22,35 +22,38 @@ class ApiDocumentationTest extends TestCase
     }
 
     /**
-     * Test OpenAPI spec file exists
+     * Test OpenAPI spec route is accessible.
      */
-    public function test_openapi_spec_file_exists(): void
+    public function test_openapi_spec_is_accessible(): void
     {
-        $this->assertFileExists(
-            public_path('docs/openapi.yaml'),
-            'OpenAPI spec file không tồn tại'
+        $response = $this->get('/docs.openapi');
+
+        $this->assertContains(
+            $response->status(),
+            [200, 302],
+            'OpenAPI spec không accessible'
         );
     }
 
     /**
-     * Test Postman collection file exists
+     * Test Postman collection route is accessible.
      */
-    public function test_postman_collection_file_exists(): void
+    public function test_postman_collection_is_accessible(): void
     {
-        $this->assertFileExists(
-            public_path('docs/collection.json'),
-            'Postman collection file không tồn tại'
+        $response = $this->get('/docs.postman');
+
+        $this->assertContains(
+            $response->status(),
+            [200, 302],
+            'Postman collection không accessible'
         );
     }
 
     /**
-     * Test API documentation HTML file exists
+     * Test docs UI still loads.
      */
-    public function test_api_documentation_html_exists(): void
+    public function test_api_documentation_ui_is_accessible(): void
     {
-        $this->assertFileExists(
-            public_path('docs/index.html'),
-            'API documentation HTML file không tồn tại'
-        );
+        $this->get('/docs')->assertStatus(200);
     }
 }

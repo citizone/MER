@@ -7,8 +7,8 @@ API documentation được tạo bằng **Scribe** với giao diện **Elements*
 ### Truy cập Documentation
 
 - **HTML Documentation**: http://localhost/docs
-- **OpenAPI Spec**: http://localhost/docs/openapi.yaml
-- **Postman Collection**: http://localhost/docs/collection.json
+- **OpenAPI Spec**: http://localhost/docs.openapi
+- **Postman Collection**: http://localhost/docs.postman
 
 ### Tính năng
 
@@ -50,7 +50,8 @@ Workflow file: `.github/workflows/api-tests.yml`
 
 Tests hiện tại kiểm tra:
 
-- ✅ Tất cả public API endpoints có accessible không
+- ✅ Toàn bộ API routes `/api/v1` không trả lỗi server 5xx
+- ✅ Mọi API route `/api/v1` đều có mặt trong OpenAPI spec
 - ✅ API documentation có accessible không
 - ✅ OpenAPI spec có accessible không
 - ✅ Postman collection có accessible không

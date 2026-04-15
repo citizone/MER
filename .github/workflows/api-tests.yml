@@ -1,18 +1,47 @@
-name: API Tests
+name: Monorepo CI/CD
 
 on:
   push:
     branches: [ main, develop ]
   pull_request:
     branches: [ main, develop ]
-  schedule:
-    # Chạy tự động mỗi ngày lúc 2 giờ sáng
-    - cron: '0 2 * * *'
+  workflow_dispatch:
 
 jobs:
-  test:
+  frontend_admin_checks:
     runs-on: ubuntu-latest
-    
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+
+      - name: Setup pnpm
+        uses: pnpm/action-setup@v4
+        with:
+          version: 10.26.2
+
+      - name: Install JS dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Lint frontend
+        run: pnpm --filter frontend lint
+
+      - name: Build frontend
+        run: pnpm --filter frontend build
+
+      - name: Lint admin
+        run: pnpm --filter admin lint
+
+      - name: Build admin
+        run: pnpm --filter admin build
+
+  backend_api_checks:
+    runs-on: ubuntu-latest
+
     services:
       mysql:
         image: mysql:8.0
@@ -21,55 +50,53 @@ jobs:
           MYSQL_DATABASE: testing
         ports:
           - 3306:3306
-        options: --health-cmd="mysqladmin ping" --health-interval=10s --health-timeout=5s --health-retries=3
+        options: --health-cmd="mysqladmin ping" --health-interval=10s --health-timeout=5s --health-retries=10
 
     steps:
-    - uses: actions/checkout@v3
+      - uses: actions/checkout@v4
 
-    - name: Setup PHP
-      uses: shivammathur/setup-php@v2
-      with:
-        php-version: '8.3'
-        extensions: mbstring, xml, ctype, json, curl, gd, pdo, zip
-        coverage: none
+      - name: Setup PHP
+        uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.4'
+          extensions: mbstring, xml, ctype, json, curl, gd, pdo, zip
+          coverage: none
 
-    - name: Copy .env
-      run: |
-        cd apps/backend
-        cp .env.example .env
-        sed -i 's/DB_HOST=127.0.0.1/DB_HOST=127.0.0.1/g' .env
-        sed -i 's/DB_DATABASE=laravel/DB_DATABASE=testing/g' .env
-        sed -i 's/DB_USERNAME=root/DB_USERNAME=root/g' .env
-        sed -i 's/DB_PASSWORD=/DB_PASSWORD=password/g' .env
+      - name: Prepare backend environment
+        run: |
+          cd apps/backend
+          cp .env.example .env
+          sed -i 's/DB_HOST=127.0.0.1/DB_HOST=127.0.0.1/g' .env
+          sed -i 's/DB_DATABASE=laravel/DB_DATABASE=testing/g' .env
+          sed -i 's/DB_USERNAME=root/DB_USERNAME=root/g' .env
+          sed -i 's/DB_PASSWORD=/DB_PASSWORD=password/g' .env
 
-    - name: Install Dependencies
-      run: |
-        cd apps/backend
-        composer install --no-interaction --prefer-dist --optimize-autoloader
+      - name: Install backend dependencies
+        run: |
+          cd apps/backend
+          composer install --no-interaction --prefer-dist --optimize-autoloader
 
-    - name: Generate key
-      run: |
-        cd apps/backend
-        php artisan key:generate
+      - name: Bootstrap backend
+        run: |
+          cd apps/backend
+          php artisan key:generate --force
+          php artisan migrate --force
 
-    - name: Run Migrations
-      run: |
-        cd apps/backend
-        php artisan migrate --force
+      - name: Generate API docs and OpenAPI spec
+        run: |
+          cd apps/backend
+          php artisan scribe:generate --no-interaction --no-extraction
 
-    - name: Generate API Documentation
-      run: |
-        cd apps/backend
-        php artisan scribe:generate --no-extraction
+      - name: Run backend tests (core + packages + plugins + app)
+        run: |
+          cd apps/backend
+          php artisan test tests/Unit tests/Feature platform/core/*/tests platform/packages/*/tests platform/plugins/*/tests
 
-    - name: Run API Tests
-      run: |
-        cd apps/backend
-        php artisan test --testsuite=Feature
-
-    - name: Upload Test Results
-      if: always()
-      uses: actions/upload-artifact@v4
-      with:
-        name: test-results
-        path: apps/backend/storage/logs/
+      - name: Upload backend artifacts
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: backend-test-artifacts
+          path: |
+            apps/backend/storage/logs/
+            apps/backend/storage/app/scribe/
