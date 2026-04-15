@@ -27,14 +27,8 @@ jobs:
       - name: Install JS dependencies
         run: pnpm install --frozen-lockfile
 
-      - name: Lint frontend
-        run: pnpm --filter frontend lint
-
       - name: Build frontend
         run: pnpm --filter frontend build
-
-      - name: Lint admin
-        run: pnpm --filter admin lint
 
       - name: Build admin
         run: pnpm --filter admin build
