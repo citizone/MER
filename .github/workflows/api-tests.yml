@@ -87,12 +87,12 @@ jobs:
       - name: Run backend tests (core + packages + plugins + app)
         run: |
           cd apps/backend
-          TEST_PATHS=$(find tests platform/core platform/packages platform/plugins -type d -name tests | tr '\n' ' ')
-          if [ -z "${TEST_PATHS// }" ]; then
+          mapfile -t TEST_PATHS < <(find tests platform/core platform/packages platform/plugins -type d -name tests)
+          if [ ${#TEST_PATHS[@]} -eq 0 ]; then
             echo "No test directories found."
             exit 1
           fi
-          php artisan test ${TEST_PATHS}
+          php artisan test "${TEST_PATHS[@]}"
 
       - name: Upload backend artifacts
         if: always()
