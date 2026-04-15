@@ -18,8 +18,8 @@ if [ $? -eq 0 ]; then
     echo "✅ Tất cả tests đã pass!"
     echo ""
     echo "📚 API Documentation: http://localhost/docs"
-    echo "📄 OpenAPI Spec: http://localhost/docs.openapi"
-    echo "📮 Postman Collection: http://localhost/docs.postman"
+    echo "📄 OpenAPI Spec: http://localhost/docs/openapi.yaml"
+    echo "📮 Postman Collection: http://localhost/docs/collection.json"
 else
     echo ""
     echo "❌ Có tests bị fail. Vui lòng kiểm tra lại."
