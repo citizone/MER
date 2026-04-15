@@ -57,15 +57,15 @@ jobs:
         cd apps/backend
         php artisan migrate --force
 
-    - name: Run API Tests
-      run: |
-        cd apps/backend
-        php artisan test --testsuite=Feature --filter=ApiDocumentationTest
-
     - name: Generate API Documentation
       run: |
         cd apps/backend
         php artisan scribe:generate --no-extraction
+
+    - name: Run API Tests
+      run: |
+        cd apps/backend
+        php artisan test --testsuite=Feature
 
     - name: Upload Test Results
       if: always()
