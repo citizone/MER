@@ -1,73 +1,91 @@
-/node_modules
-/public/hot
-/public/storage
-/storage/*.key
-/vendor
+# Dependencies
+node_modules/
+**/node_modules/
+vendor/
+**/vendor/
+
+# Environment
+.env
+.env.*
+!.env.example
+.env.backup
+.env.testing
+
+# Build outputs
+dist/
+build/
+.next/
+out/
+.turbo/
+*.tsbuildinfo
+
+# Logs
+*.log
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+pnpm-debug.log*
+lerna-debug.log*
+
+# OS
 .DS_Store
 Thumbs.db
-/bower_components
-.env
-.env.backup
-/.idea
-/.vscode
-/.vagrant
-Homestead.json
-Homestead.yaml
-npm-debug.log
-sftp-config.json
-.phpstorm.meta.php
-_ide_helper_models.php
-/storage/app/backup
-/storage/cache_keys.json
-
 __MACOSX
-/.phpintel
-/.php_cs.cache
 
-public/vendor/core
-
+# IDE
+.idea/
+.vscode/
+*.swp
+*.swo
+*~
+.phpstorm.meta.php
 _ide_helper.php
-yarn.lock
-bun.lockb
-/.sass-cache
-
-public/mix-manifest.json
-
-public/themes
-public/docs
-resources/docs
-
-.phpunit.result.cache
-/storage/.license
-/storage/fonts
-/storage/framework/*.txt
-/storage/installing
-/storage/installed
-
-/lang/*
-!/lang/en
-
-/log
-
-storage/framework/laravel-excel/
-/.scribe
-/.env.testing
+_ide_helper_models.php
 .phpactor.json
 
-storage/framework/maintenance.php
+# Laravel Backend
+apps/backend/public/hot
+apps/backend/public/storage
+apps/backend/storage/*.key
+apps/backend/storage/app/backup
+apps/backend/storage/cache_keys.json
+apps/backend/storage/.license
+apps/backend/storage/fonts
+apps/backend/storage/framework/*.txt
+apps/backend/storage/framework/cache/**
+apps/backend/storage/framework/sessions/**
+apps/backend/storage/framework/views/**
+apps/backend/storage/framework/laravel-excel/
+apps/backend/storage/framework/maintenance.php
+apps/backend/storage/installing
+apps/backend/storage/installed
+apps/backend/storage/logs/**
+apps/backend/public/vendor/core
+apps/backend/public/mix-manifest.json
+apps/backend/public/themes
+apps/backend/public/docs
+apps/backend/resources/docs
+apps/backend/.phpunit.result.cache
+apps/backend/.scribe
+apps/backend/lang/*
+!apps/backend/lang/en
 
-.claude/
-.mcp.json
-.taskmaster/
-.opencode/
-AGENTS.md
-plans/templates/
-release-manifest.json
-composer.lock
-composer.lock/
-composer.lock*
+# Testing
+coverage/
+.phpunit.result.cache
 
-pnpm-lock.yaml
-pnpm-workspace.yaml
+# Misc
+*.cache
+.sass-cache/
+sftp-config.json
+Homestead.json
+Homestead.yaml
+.vagrant/
+bower_components/
 
-platform/core/base/node_modules/
+# Lock files - keep them for reproducible builds
+# Uncomment below if you want to ignore them
+# pnpm-lock.yaml
+# yarn.lock
+# package-lock.json
+# composer.lock
