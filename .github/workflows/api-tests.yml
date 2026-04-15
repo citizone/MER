@@ -87,7 +87,11 @@ jobs:
       - name: Run backend tests (core + packages + plugins + app)
         run: |
           cd apps/backend
-          mapfile -t TEST_PATHS < <(find tests platform/core platform/packages platform/plugins -type d -name tests)
+          SEARCH_DIRS=(tests)
+          [ -d "platform/core" ] && SEARCH_DIRS+=("platform/core")
+          [ -d "platform/packages" ] && SEARCH_DIRS+=("platform/packages")
+          [ -d "platform/plugins" ] && SEARCH_DIRS+=("platform/plugins")
+          mapfile -t TEST_PATHS < <(find "${SEARCH_DIRS[@]}" -type d -name tests 2>/dev/null)
           if [ ${#TEST_PATHS[@]} -eq 0 ]; then
             echo "No test directories found."
             exit 1
