@@ -88,6 +88,10 @@ jobs:
         run: |
           cd apps/backend
           TEST_PATHS=$(find tests platform/core platform/packages platform/plugins -type d -name tests | tr '\n' ' ')
+          if [ -z "${TEST_PATHS// }" ]; then
+            echo "No test directories found."
+            exit 1
+          fi
           php artisan test ${TEST_PATHS}
 
       - name: Upload backend artifacts
