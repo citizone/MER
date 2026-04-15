@@ -63,3 +63,11 @@ storage/framework/maintenance.php
 AGENTS.md
 plans/templates/
 release-manifest.json
+composer.lock
+composer.lock/
+composer.lock*
+
+pnpm-lock.yaml
+pnpm-workspace.yaml
+
+platform/core/base/node_modules/

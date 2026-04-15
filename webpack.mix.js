@@ -1,6 +1,14 @@
 const mix = require('laravel-mix')
 const glob = require('glob')
 
+// Disable progress plugin before Mix initializes
+Mix.listen('configReady', (config) => {
+    const webpack = require('webpack')
+    config.plugins = config.plugins.filter(
+        plugin => !(plugin instanceof webpack.ProgressPlugin)
+    )
+})
+
 mix.options({
     processCssUrls: false,
     clearConsole: true,
