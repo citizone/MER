@@ -7,8 +7,8 @@ API documentation được tạo bằng **Scribe** với giao diện **Elements*
 ### Truy cập Documentation
 
 - **HTML Documentation**: http://localhost/docs
-- **OpenAPI Spec**: http://localhost/docs.openapi
-- **Postman Collection**: http://localhost/docs.postman
+- **OpenAPI Spec**: http://localhost/docs/openapi.yaml
+- **Postman Collection**: http://localhost/docs/collection.json
 
 ### Tính năng
 
