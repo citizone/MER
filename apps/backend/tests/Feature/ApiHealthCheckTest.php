@@ -2,33 +2,19 @@
 
 namespace Tests\Feature;
 
-use Illuminate\Support\Facades\Route;
+use Tests\Support\ApiRouteInspector;
 use Tests\TestCase;
 
 class ApiHealthCheckTest extends TestCase
 {
+    use ApiRouteInspector;
+
     /**
      * Test all API endpoints return handled responses (không lỗi 5xx).
      */
     public function test_all_api_routes_are_handled_without_server_errors(): void
     {
-        $routes = collect(Route::getRoutes())
-            ->filter(function ($route): bool {
-                return str_starts_with($route->uri(), 'api/v1')
-                    && in_array('api', $route->middleware(), true);
-            })
-            ->flatMap(function ($route): array {
-                $uri = preg_replace('/\{[^}]+\??\}/', '1', $route->uri());
-
-                return collect($route->methods())
-                    ->reject(fn (string $method): bool => $method === 'HEAD')
-                    ->map(fn (string $method): array => [
-                        'method' => $method,
-                        'uri' => '/' . ltrim($uri, '/'),
-                    ])
-                    ->all();
-            })
-            ->values();
+        $routes = $this->apiRequestTargets();
 
         $this->assertNotEmpty($routes, 'Không tìm thấy API routes để kiểm tra.');
 
