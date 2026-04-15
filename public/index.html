@@ -1,0 +1,482 @@
+<!DOCTYPE html>
+<html lang="en" class="scroll-smooth">
+    <head>
+        <meta charset="UTF-8"/>
+        <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+        <title>Botble CMS - Laravel CMS with CRUD Generator, Plugin System & Multi-language Support</title>
+        <meta name="description" content="A powerful Laravel CMS with CRUD generator, modular plugin system, theme system, role permissions, and multi-language support. Build professional websites with ease.">
+        <link rel="shortcut icon" href="https://botble.com/storage/general/favicon.png" type="image/x-icon">
+
+        <meta property="og:url" content="https://botble.com">
+        <meta property="og:type" content="website">
+        <meta property="og:title" content="Botble CMS">
+        <meta property="og:description" content="A powerful Laravel CMS with CRUD generator, modular plugin system, theme system, role permissions, and multi-language support. Build professional websites with ease.">
+        <meta property="og:image" content="https://botble.com/storage/general/open-graph-image.png">
+
+        <meta name="twitter:card" content="summary_large_image">
+        <meta property="twitter:domain" content="botble.com">
+        <meta property="twitter:url" content="https://botble.com">
+        <meta name="twitter:title" content="Botble CMS">
+        <meta name="twitter:description" content="A powerful Laravel CMS with CRUD generator, modular plugin system, theme system, role permissions, and multi-language support. Build professional websites with ease.">
+        <meta name="twitter:image" content="https://botble.com/storage/general/open-graph-image.png">
+      
+      <script type="module" crossorigin src="./assets/index-1207654b.js"></script>
+      <link rel="stylesheet" href="./assets/index-a562c2f0.css">
+    </head>
+
+    <body class="text-gray-900 bg-white dark:text-gray-50 dark:bg-gray-900">
+        <header x-data="{ show: false }" class="mx-auto max-w-7xl sm:px-6 lg:px-8">
+            <div class="flex items-center justify-between p-6 lg:px-8" aria-label="Global">
+                <div class="flex lg:flex-1">
+                    <a href="/" class="-m-1.5 p-1.5">
+                        <span class="sr-only">Botble</span>
+                        <img class="w-auto h-8" src="https://botble.com/storage/general/favicon.png" alt="Botble">
+                    </a>
+                </div>
+                <div class="flex lg:hidden">
+                    <button @click="show = !show" type="button" class="-m-2.5 inline-flex items-center justify-center rounded-md p-2.5 text-gray-700 dark:text-gray-400">
+                        <span class="sr-only">Open main menu</span>
+                        <svg class="w-6 h-6" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" aria-hidden="true">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M3.75 6.75h16.5M3.75 12h16.5m-16.5 5.25h16.5" />
+                        </svg>
+                    </button>
+                </div>
+                <nav class="hidden lg:flex lg:gap-x-12">
+                    <a href="https://botble.com" target="_blank" class="text-sm font-semibold leading-6">Home</a>
+                    <a href="#features" class="text-sm font-semibold leading-6">Features</a>
+                    <a href="#faq" class="text-sm font-semibold leading-6">FAQ</a>
+                    <a href="https://docs.botble.com/cms" target="_blank" class="text-sm font-semibold leading-6">Documentation</a>
+                    <a href="https://botble.ticksy.com" target="_blank" class="text-sm font-semibold leading-6">Support</a>
+                </nav>
+                <div class="hidden lg:flex lg:flex-1 lg:justify-end">
+                    <a href="https://codecanyon.net/item/botble-cms-php-platform-based-on-laravel-framework/16928182" target="_blank" class="inline-flex items-center justify-center gap-2 px-3 py-2 overflow-hidden text-sm font-medium text-white transition rounded-full bg-primary-600 hover:bg-primary-500 dark:bg-primary-400/10 dark:text-primary-400 dark:ring-1 dark:ring-inset dark:ring-primary-400/20 dark:hover:bg-primary-400/10 dark:hover:text-primary-300 dark:hover:ring-primary-300">
+                        <svg class="w-4 h-4" xmlns="http://www.w3.org/2000/svg" role="img" viewBox="0 0 24 24" fill="currentColor">
+                            <path d="M20.058 1.043C16.744-2.841 6.018 4.682 6.104 14.38a.459.459 0 0 1-.45.451.459.459 0 0 1-.388-.221 10.387 10.387 0 0 1-.412-7.634.42.42 0 0 0-.712-.412 10.284 10.284 0 0 0-2.784 7.033A10.284 10.284 0 0 0 11.76 23.999c14.635-.332 11.257-19.491 8.298-22.956z"/>
+                        </svg>
+                        Buy on CodeCanyon
+                    </a>
+                </div>
+            </div>
+            <div x-show="show" class="lg:hidden" role="dialog" aria-modal="true">
+                <div class="fixed inset-0 z-50"></div>
+                <div class="fixed inset-y-0 z-50 w-full px-6 py-6 overflow-y-auto bg-white end-0 sm:max-w-sm sm:ring-1 sm:ring-gray-900/10 dark:bg-gray-900">
+                    <div class="flex items-center justify-between">
+                        <a href="/" class="-m-1.5 p-1.5">
+                            <span class="sr-only">Botble</span>
+                            <img class="w-auto h-8" src="https://botble.com/storage/general/favicon.png" alt="Botble">
+                        </a>
+                        <button @click="show = false" type="button" class="-m-2.5 rounded-md p-2.5 text-gray-700 dark:text-gray-400">
+                            <span class="sr-only">Close menu</span>
+                            <svg class="w-6 h-6" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" aria-hidden="true">
+                                <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
+                            </svg>
+                        </button>
+                    </div>
+                    <div class="flow-root mt-6">
+                        <div class="-my-6 divide-y divide-gray-500/10">
+                            <nav class="py-6 space-y-2">
+                                <a href="https://botble.com" target="_blank" class="block px-3 py-2 -mx-3 text-base font-semibold leading-7 rounded-lg hover:bg-gray-50">Home</a>
+                                <a href="#features" class="block px-3 py-2 -mx-3 text-base font-semibold leading-7 rounded-lg hover:bg-gray-50">Features</a>
+                                <a href="#faq" class="block px-3 py-2 -mx-3 text-base font-semibold leading-7 rounded-lg hover:bg-gray-50">FAQ</a>
+                                <a href="https://docs.botble.com/cms" target="_blank" class="block px-3 py-2 -mx-3 text-base font-semibold leading-7 rounded-lg hover:bg-gray-50">Documentation</a>
+                                <a href="https://botble.ticksy.com" target="_blank" class="block px-3 py-2 -mx-3 text-base font-semibold leading-7 rounded-lg hover:bg-gray-50">Support</a>
+                            </nav>
+                            <div class="py-6">
+                                <a href="https://codecanyon.net/item/botble-cms-php-platform-based-on-laravel-framework/16928182" target="_blank" class="inline-flex items-center justify-center gap-2 px-3 py-2 overflow-hidden text-sm font-medium text-white transition rounded-full bg-primary-600 hover:bg-primary-500 dark:bg-primary-400/10 dark:text-primary-400 dark:ring-1 dark:ring-inset dark:ring-primary-400/20 dark:hover:bg-primary-400/10 dark:hover:text-primary-300 dark:hover:ring-primary-300">
+                                    <svg class="w-4 h-4" xmlns="http://www.w3.org/2000/svg" role="img" viewBox="0 0 24 24" fill="currentColor">
+                                        <path d="M20.058 1.043C16.744-2.841 6.018 4.682 6.104 14.38a.459.459 0 0 1-.45.451.459.459 0 0 1-.388-.221 10.387 10.387 0 0 1-.412-7.634.42.42 0 0 0-.712-.412 10.284 10.284 0 0 0-2.784 7.033A10.284 10.284 0 0 0 11.76 23.999c14.635-.332 11.257-19.491 8.298-22.956z"/>
+                                    </svg>
+                                    Buy on CodeCanyon
+                                </a>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </header>
+        <main>
+            <!-- Hero Section -->
+            <section class="relative px-6 py-24 isolate sm:py-32 lg:px-8">
+                <div class="absolute inset-x-0 flex justify-center overflow-hidden top-10 -z-10 transform-gpu blur-3xl" aria-hidden="true">
+                    <div class="aspect-[1108/632] w-[69.25rem] flex-none bg-gradient-to-r from-primary-600 to-blue-600 opacity-20" style="clip-path: polygon(73.6% 51.7%, 91.7% 11.8%, 100% 46.4%, 97.4% 82.2%, 92.5% 84.9%, 75.7% 64%, 55.3% 47.5%, 46.5% 49.4%, 45% 62.9%, 50.3% 87.2%, 21.3% 64.1%, 0.1% 100%, 5.4% 51.1%, 21.4% 63.9%, 58.9% 0.2%, 73.6% 51.7%)"></div>
+                </div>
+                <div class="max-w-4xl mx-auto text-center">
+                    <h1 class="text-4xl font-semibold tracking-tight text-gray-900 dark:text-white sm:text-6xl">
+                        Build powerful websites with
+                        <span class="text-primary-600 dark:text-primary-400">Botble CMS</span>
+                    </h1>
+                    <p class="max-w-xl mx-auto mt-6 leading-8 text-gray-500 sm:text-xl dark:text-gray-300">A modern Laravel CMS with CRUD generator, modular plugin system, theme system, role permissions, and multi-language support. Create professional websites in minutes.</p>
+                    <div class="flex items-center justify-center mt-10 gap-x-6">
+                        <a href="https://codecanyon.net/item/botble-cms-php-platform-based-on-laravel-framework/16928182" target="_blank" class="flex items-center gap-3 rounded-full bg-primary-600 dark:bg-white px-3.5 py-2.5 text-sm font-semibold text-white dark:text-primary-600 shadow-sm hover:bg-primary-500 dark:hover:bg-gray-100 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white">
+                            <svg class="w-4 h-4" xmlns="http://www.w3.org/2000/svg" role="img" viewBox="0 0 24 24" fill="currentColor">
+                                <path d="M20.058 1.043C16.744-2.841 6.018 4.682 6.104 14.38a.459.459 0 0 1-.45.451.459.459 0 0 1-.388-.221 10.387 10.387 0 0 1-.412-7.634.42.42 0 0 0-.712-.412 10.284 10.284 0 0 0-2.784 7.033A10.284 10.284 0 0 0 11.76 23.999c14.635-.332 11.257-19.491 8.298-22.956z"/>
+                            </svg>
+                            Purchase Now
+                        </a>
+                        <a href="https://cms.botble.com/admin" target="_blank" class="text-sm font-semibold leading-6 text-gray-900 dark:text-white">View Demo <span aria-hidden="true">-></span></a>
+                    </div>
+                </div>
+
+                <!-- Main Screenshot -->
+                <div class="max-w-6xl mx-auto mt-16">
+                    <img src="https://botble.com/storage/general/cms-demo.png" alt="Botble CMS Dashboard" class="w-full rounded-xl shadow-2xl ring-1 ring-gray-900/10 dark:ring-white/10" />
+                </div>
+            </section>
+
+            <!-- Features Section -->
+            <section id="features" class="relative py-24 overflow-hidden bg-gray-50 dark:bg-gray-800 sm:py-32">
+                <div class="relative px-4 mx-auto max-w-7xl sm:px-6 lg:px-8">
+                    <div class="max-w-3xl md:mx-auto md:text-center xl:max-w-none">
+                        <h2 class="text-3xl font-semibold tracking-tight sm:text-4xl md:text-5xl">Powerful Features</h2>
+                        <p class="mt-6 text-lg tracking-tight text-gray-600 dark:text-gray-300">Everything you need to build and manage professional websites</p>
+                    </div>
+
+                    <div class="mt-16 grid gap-8 sm:grid-cols-2 lg:grid-cols-3">
+                        <!-- Feature 1 -->
+                        <div class="bg-white dark:bg-gray-900 rounded-2xl p-6 shadow-sm">
+                            <div class="w-12 h-12 bg-primary-100 dark:bg-primary-900 rounded-lg flex items-center justify-center mb-4">
+                                <svg class="w-6 h-6 text-primary-600 dark:text-primary-400" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor">
+                                    <path stroke-linecap="round" stroke-linejoin="round" d="M14.25 9.75 16.5 12l-2.25 2.25m-4.5 0L7.5 12l2.25-2.25M6 20.25h12A2.25 2.25 0 0 0 20.25 18V6A2.25 2.25 0 0 0 18 3.75H6A2.25 2.25 0 0 0 3.75 6v12A2.25 2.25 0 0 0 6 20.25Z" />
+                                </svg>
+                            </div>
+                            <h3 class="text-lg font-semibold mb-2">CRUD Generator</h3>
+                            <p class="text-gray-600 dark:text-gray-400">Generate complete admin modules with a single Artisan command. Create models, migrations, controllers, and views automatically.</p>
+                        </div>
+
+                        <!-- Feature 2 -->
+                        <div class="bg-white dark:bg-gray-900 rounded-2xl p-6 shadow-sm">
+                            <div class="w-12 h-12 bg-primary-100 dark:bg-primary-900 rounded-lg flex items-center justify-center mb-4">
+                                <svg class="w-6 h-6 text-primary-600 dark:text-primary-400" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor">
+                                    <path stroke-linecap="round" stroke-linejoin="round" d="M14.25 6.087c0-.355.186-.676.401-.959.221-.29.349-.634.349-1.003 0-1.036-1.007-1.875-2.25-1.875s-2.25.84-2.25 1.875c0 .369.128.713.349 1.003.215.283.401.604.401.959v0a.64.64 0 0 1-.657.643 48.39 48.39 0 0 1-4.163-.3c.186 1.613.293 3.25.315 4.907a.656.656 0 0 1-.658.663v0c-.355 0-.676-.186-.959-.401a1.647 1.647 0 0 0-1.003-.349c-1.036 0-1.875 1.007-1.875 2.25s.84 2.25 1.875 2.25c.369 0 .713-.128 1.003-.349.283-.215.604-.401.959-.401v0c.31 0 .555.26.532.57a48.039 48.039 0 0 1-.642 5.056c1.518.19 3.058.309 4.616.354a.64.64 0 0 0 .657-.643v0c0-.355-.186-.676-.401-.959a1.647 1.647 0 0 1-.349-1.003c0-1.035 1.008-1.875 2.25-1.875 1.243 0 2.25.84 2.25 1.875 0 .369-.128.713-.349 1.003-.215.283-.4.604-.4.959v0c0 .333.277.599.61.58a48.1 48.1 0 0 0 5.427-.63 48.05 48.05 0 0 0 .582-4.717.532.532 0 0 0-.533-.57v0c-.355 0-.676.186-.959.401-.29.221-.634.349-1.003.349-1.035 0-1.875-1.007-1.875-2.25s.84-2.25 1.875-2.25c.37 0 .713.128 1.003.349.283.215.604.401.96.401v0a.656.656 0 0 0 .658-.663 48.422 48.422 0 0 0-.37-5.36c-1.886.342-3.81.574-5.766.689a.578.578 0 0 1-.61-.58v0Z" />
+                                </svg>
+                            </div>
+                            <h3 class="text-lg font-semibold mb-2">Plugin System</h3>
+                            <p class="text-gray-600 dark:text-gray-400">Modular architecture with easy plugin installation. Extend functionality without touching the core code. Each plugin is self-contained.</p>
+                        </div>
+
+                        <!-- Feature 3 -->
+                        <div class="bg-white dark:bg-gray-900 rounded-2xl p-6 shadow-sm">
+                            <div class="w-12 h-12 bg-primary-100 dark:bg-primary-900 rounded-lg flex items-center justify-center mb-4">
+                                <svg class="w-6 h-6 text-primary-600 dark:text-primary-400" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor">
+                                    <path stroke-linecap="round" stroke-linejoin="round" d="m10.5 21 5.25-11.25L21 21m-9-3h7.5M3 5.621a48.474 48.474 0 0 1 6-.371m0 0c1.12 0 2.233.038 3.334.114M9 5.25V3m3.334 2.364C11.176 10.658 7.69 15.08 3 17.502m9.334-12.138c.896.061 1.785.147 2.666.257m-4.589 8.495a18.023 18.023 0 0 1-3.827-5.802" />
+                                </svg>
+                            </div>
+                            <h3 class="text-lg font-semibold mb-2">Multi-language Support</h3>
+                            <p class="text-gray-600 dark:text-gray-400">Built-in translation system with RTL support. Create multilingual websites with language switcher and localized content.</p>
+                        </div>
+
+                        <!-- Feature 4 -->
+                        <div class="bg-white dark:bg-gray-900 rounded-2xl p-6 shadow-sm">
+                            <div class="w-12 h-12 bg-primary-100 dark:bg-primary-900 rounded-lg flex items-center justify-center mb-4">
+                                <svg class="w-6 h-6 text-primary-600 dark:text-primary-400" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor">
+                                    <path stroke-linecap="round" stroke-linejoin="round" d="M15.75 5.25a3 3 0 0 1 3 3m3 0a6 6 0 0 1-7.029 5.912c-.563-.097-1.159.026-1.563.43L10.5 17.25H8.25v2.25H6v2.25H2.25v-2.818c0-.597.237-1.17.659-1.591l6.499-6.499c.404-.404.527-1 .43-1.563A6 6 0 1 1 21.75 8.25Z" />
+                                </svg>
+                            </div>
+                            <h3 class="text-lg font-semibold mb-2">Roles & Permissions</h3>
+                            <p class="text-gray-600 dark:text-gray-400">Advanced ACL system with granular permissions. Control access to every feature in your application with custom roles.</p>
+                        </div>
+
+                        <!-- Feature 5 -->
+                        <div class="bg-white dark:bg-gray-900 rounded-2xl p-6 shadow-sm">
+                            <div class="w-12 h-12 bg-primary-100 dark:bg-primary-900 rounded-lg flex items-center justify-center mb-4">
+                                <svg class="w-6 h-6 text-primary-600 dark:text-primary-400" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor">
+                                    <path stroke-linecap="round" stroke-linejoin="round" d="M9.53 16.122a3 3 0 0 0-5.78 1.128 2.25 2.25 0 0 1-2.4 2.245 4.5 4.5 0 0 0 8.4-2.245c0-.399-.078-.78-.22-1.128Zm0 0a15.998 15.998 0 0 0 3.388-1.62m-5.043-.025a15.994 15.994 0 0 1 1.622-3.395m3.42 3.42a15.995 15.995 0 0 0 4.764-4.648l3.876-5.814a1.151 1.151 0 0 0-1.597-1.597L14.146 6.32a15.996 15.996 0 0 0-4.649 4.763m3.42 3.42a6.776 6.776 0 0 0-3.42-3.42" />
+                                </svg>
+                            </div>
+                            <h3 class="text-lg font-semibold mb-2">Theme System</h3>
+                            <p class="text-gray-600 dark:text-gray-400">Powerful theming engine with customizable layouts, widgets, menus, and shortcodes. Create stunning frontends easily.</p>
+                        </div>
+
+                        <!-- Feature 6 -->
+                        <div class="bg-white dark:bg-gray-900 rounded-2xl p-6 shadow-sm">
+                            <div class="w-12 h-12 bg-primary-100 dark:bg-primary-900 rounded-lg flex items-center justify-center mb-4">
+                                <svg class="w-6 h-6 text-primary-600 dark:text-primary-400" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor">
+                                    <path stroke-linecap="round" stroke-linejoin="round" d="m2.25 15.75 5.159-5.159a2.25 2.25 0 0 1 3.182 0l5.159 5.159m-1.5-1.5 1.409-1.409a2.25 2.25 0 0 1 3.182 0l2.909 2.909m-18 3.75h16.5a1.5 1.5 0 0 0 1.5-1.5V6a1.5 1.5 0 0 0-1.5-1.5H3.75A1.5 1.5 0 0 0 2.25 6v12a1.5 1.5 0 0 0 1.5 1.5Zm10.5-11.25h.008v.008h-.008V8.25Zm.375 0a.375.375 0 1 1-.75 0 .375.375 0 0 1 .75 0Z" />
+                                </svg>
+                            </div>
+                            <h3 class="text-lg font-semibold mb-2">Media Manager</h3>
+                            <p class="text-gray-600 dark:text-gray-400">Powerful media library with drag-and-drop upload, folder organization, image cropping, and cloud storage integration.</p>
+                        </div>
+
+                        <!-- Feature 7 -->
+                        <div class="bg-white dark:bg-gray-900 rounded-2xl p-6 shadow-sm">
+                            <div class="w-12 h-12 bg-primary-100 dark:bg-primary-900 rounded-lg flex items-center justify-center mb-4">
+                                <svg class="w-6 h-6 text-primary-600 dark:text-primary-400" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor">
+                                    <path stroke-linecap="round" stroke-linejoin="round" d="M3.75 6A2.25 2.25 0 0 1 6 3.75h2.25A2.25 2.25 0 0 1 10.5 6v2.25a2.25 2.25 0 0 1-2.25 2.25H6a2.25 2.25 0 0 1-2.25-2.25V6ZM3.75 15.75A2.25 2.25 0 0 1 6 13.5h2.25a2.25 2.25 0 0 1 2.25 2.25V18a2.25 2.25 0 0 1-2.25 2.25H6A2.25 2.25 0 0 1 3.75 18v-2.25ZM13.5 6a2.25 2.25 0 0 1 2.25-2.25H18A2.25 2.25 0 0 1 20.25 6v2.25A2.25 2.25 0 0 1 18 10.5h-2.25a2.25 2.25 0 0 1-2.25-2.25V6ZM13.5 15.75a2.25 2.25 0 0 1 2.25-2.25H18a2.25 2.25 0 0 1 2.25 2.25V18A2.25 2.25 0 0 1 18 20.25h-2.25A2.25 2.25 0 0 1 13.5 18v-2.25Z" />
+                                </svg>
+                            </div>
+                            <h3 class="text-lg font-semibold mb-2">Page Builder</h3>
+                            <p class="text-gray-600 dark:text-gray-400">Drag-and-drop page builder for creating custom page layouts. Build landing pages and complex layouts without coding.</p>
+                        </div>
+
+                        <!-- Feature 8 -->
+                        <div class="bg-white dark:bg-gray-900 rounded-2xl p-6 shadow-sm">
+                            <div class="w-12 h-12 bg-primary-100 dark:bg-primary-900 rounded-lg flex items-center justify-center mb-4">
+                                <svg class="w-6 h-6 text-primary-600 dark:text-primary-400" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor">
+                                    <path stroke-linecap="round" stroke-linejoin="round" d="M12 7.5h1.5m-1.5 3h1.5m-7.5 3h7.5m-7.5 3h7.5m3-9h3.375c.621 0 1.125.504 1.125 1.125V18a2.25 2.25 0 0 1-2.25 2.25M16.5 7.5V18a2.25 2.25 0 0 0 2.25 2.25M16.5 7.5V4.875c0-.621-.504-1.125-1.125-1.125H4.125C3.504 3.75 3 4.254 3 4.875V18a2.25 2.25 0 0 0 2.25 2.25h13.5M6 7.5h3v3H6v-3Z" />
+                                </svg>
+                            </div>
+                            <h3 class="text-lg font-semibold mb-2">Blog & Pages</h3>
+                            <p class="text-gray-600 dark:text-gray-400">Full-featured blog with categories, tags, and comments. Create static pages, manage menus, and organize content effortlessly.</p>
+                        </div>
+
+                        <!-- Feature 9 -->
+                        <div class="bg-white dark:bg-gray-900 rounded-2xl p-6 shadow-sm">
+                            <div class="w-12 h-12 bg-primary-100 dark:bg-primary-900 rounded-lg flex items-center justify-center mb-4">
+                                <svg class="w-6 h-6 text-primary-600 dark:text-primary-400" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor">
+                                    <path stroke-linecap="round" stroke-linejoin="round" d="m21 21-5.197-5.197m0 0A7.5 7.5 0 1 0 5.196 5.196a7.5 7.5 0 0 0 10.607 10.607Z" />
+                                </svg>
+                            </div>
+                            <h3 class="text-lg font-semibold mb-2">SEO Optimization</h3>
+                            <p class="text-gray-600 dark:text-gray-400">Built-in SEO tools with meta tags, Open Graph, Twitter Cards, XML sitemaps, and clean URLs for search engine optimization.</p>
+                        </div>
+
+                        <!-- Feature 10 -->
+                        <div class="bg-white dark:bg-gray-900 rounded-2xl p-6 shadow-sm">
+                            <div class="w-12 h-12 bg-primary-100 dark:bg-primary-900 rounded-lg flex items-center justify-center mb-4">
+                                <svg class="w-6 h-6 text-primary-600 dark:text-primary-400" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor">
+                                    <path stroke-linecap="round" stroke-linejoin="round" d="M3.75 3v11.25A2.25 2.25 0 0 0 6 16.5h2.25M3.75 3h-1.5m1.5 0h16.5m0 0h1.5m-1.5 0v11.25A2.25 2.25 0 0 1 18 16.5h-2.25m-7.5 0h7.5m-7.5 0-1 3m8.5-3 1 3m0 0 .5 1.5m-.5-1.5h-9.5m0 0-.5 1.5m.75-9 3-3 2.148 2.148A12.061 12.061 0 0 1 16.5 7.605" />
+                                </svg>
+                            </div>
+                            <h3 class="text-lg font-semibold mb-2">Analytics Dashboard</h3>
+                            <p class="text-gray-600 dark:text-gray-400">Beautiful admin dashboard with widgets showing key metrics, recent activities, and system information at a glance.</p>
+                        </div>
+
+                        <!-- Feature 11 -->
+                        <div class="bg-white dark:bg-gray-900 rounded-2xl p-6 shadow-sm">
+                            <div class="w-12 h-12 bg-primary-100 dark:bg-primary-900 rounded-lg flex items-center justify-center mb-4">
+                                <svg class="w-6 h-6 text-primary-600 dark:text-primary-400" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor">
+                                    <path stroke-linecap="round" stroke-linejoin="round" d="M21.75 6.75v10.5a2.25 2.25 0 0 1-2.25 2.25h-15a2.25 2.25 0 0 1-2.25-2.25V6.75m19.5 0A2.25 2.25 0 0 0 19.5 4.5h-15a2.25 2.25 0 0 0-2.25 2.25m19.5 0v.243a2.25 2.25 0 0 1-1.07 1.916l-7.5 4.615a2.25 2.25 0 0 1-2.36 0L3.32 8.91a2.25 2.25 0 0 1-1.07-1.916V6.75" />
+                                </svg>
+                            </div>
+                            <h3 class="text-lg font-semibold mb-2">Contact Forms</h3>
+                            <p class="text-gray-600 dark:text-gray-400">Built-in contact form plugin with custom fields, email notifications, and spam protection using Google reCAPTCHA.</p>
+                        </div>
+
+                        <!-- Feature 12 -->
+                        <div class="bg-white dark:bg-gray-900 rounded-2xl p-6 shadow-sm">
+                            <div class="w-12 h-12 bg-primary-100 dark:bg-primary-900 rounded-lg flex items-center justify-center mb-4">
+                                <svg class="w-6 h-6 text-primary-600 dark:text-primary-400" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor">
+                                    <path stroke-linecap="round" stroke-linejoin="round" d="M17.25 6.75 22.5 12l-5.25 5.25m-10.5 0L1.5 12l5.25-5.25m7.5-3-4.5 16.5" />
+                                </svg>
+                            </div>
+                            <h3 class="text-lg font-semibold mb-2">Full Source Code</h3>
+                            <p class="text-gray-600 dark:text-gray-400">Receive complete, unencrypted source code upon purchase. Customize everything to match your exact requirements.</p>
+                        </div>
+                    </div>
+                </div>
+            </section>
+
+            <!-- Demo Section -->
+            <section id="demo" class="relative py-24 overflow-hidden bg-white dark:bg-gray-900 sm:py-32">
+                <div class="relative px-4 mx-auto max-w-7xl sm:px-6 lg:px-8">
+                    <div class="max-w-3xl md:mx-auto md:text-center xl:max-w-none">
+                        <h2 class="text-3xl font-semibold tracking-tight sm:text-4xl md:text-5xl">Try the Demo</h2>
+                        <p class="mt-6 text-lg tracking-tight text-gray-600 dark:text-gray-300">Experience Botble CMS firsthand with our live demo. Explore all features and see how easy it is to manage your content.</p>
+                    </div>
+
+                    <div class="mt-16 grid md:grid-cols-2 gap-8 max-w-4xl mx-auto">
+                        <div class="bg-gray-50 dark:bg-gray-800 rounded-xl p-8 text-center">
+                            <div class="w-16 h-16 bg-primary-100 dark:bg-primary-900 rounded-full flex items-center justify-center mx-auto mb-6">
+                                <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" class="w-8 h-8 text-primary-600 dark:text-primary-400">
+                                    <path stroke-linecap="round" stroke-linejoin="round" d="M12 21a9.004 9.004 0 0 0 8.716-6.747M12 21a9.004 9.004 0 0 1-8.716-6.747M12 21c2.485 0 4.5-4.03 4.5-9S14.485 3 12 3m0 18c-2.485 0-4.5-4.03-4.5-9S9.515 3 12 3m0 0a8.997 8.997 0 0 1 7.843 4.582M12 3a8.997 8.997 0 0 0-7.843 4.582m15.686 0A11.953 11.953 0 0 1 12 10.5c-2.998 0-5.74-1.1-7.843-2.918m15.686 0A8.959 8.959 0 0 1 21 12c0 .778-.099 1.533-.284 2.253m0 0A17.919 17.919 0 0 1 12 16.5c-3.162 0-6.133-.815-8.716-2.247m0 0A9.015 9.015 0 0 1 3 12c0-1.605.42-3.113 1.157-4.418" />
+                                </svg>
+                            </div>
+                            <h3 class="text-xl font-semibold mb-4">Frontend Demo</h3>
+                            <p class="text-gray-600 dark:text-gray-300 mb-6">Explore the public-facing website with blog posts, pages, and content.</p>
+                            <a href="https://cms.botble.com" target="_blank" class="inline-flex items-center justify-center gap-2 px-6 py-3 text-sm font-semibold text-white transition rounded-full bg-primary-600 hover:bg-primary-500">
+                                View Frontend
+                                <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" class="w-4 h-4">
+                                    <path stroke-linecap="round" stroke-linejoin="round" d="M13.5 6H5.25A2.25 2.25 0 0 0 3 8.25v10.5A2.25 2.25 0 0 0 5.25 21h10.5A2.25 2.25 0 0 0 18 18.75V10.5m-10.5 6L21 3m0 0h-5.25M21 3v5.25" />
+                                </svg>
+                            </a>
+                        </div>
+                        <div class="bg-gray-50 dark:bg-gray-800 rounded-xl p-8 text-center">
+                            <div class="w-16 h-16 bg-red-100 dark:bg-red-900 rounded-full flex items-center justify-center mx-auto mb-6">
+                                <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" class="w-8 h-8 text-red-600 dark:text-red-400">
+                                    <path stroke-linecap="round" stroke-linejoin="round" d="M10.5 6h9.75M10.5 6a1.5 1.5 0 1 1-3 0m3 0a1.5 1.5 0 1 0-3 0M3.75 6H7.5m3 12h9.75m-9.75 0a1.5 1.5 0 0 1-3 0m3 0a1.5 1.5 0 0 0-3 0m-3.75 0H7.5m9-6h3.75m-3.75 0a1.5 1.5 0 0 1-3 0m3 0a1.5 1.5 0 0 0-3 0m-9.75 0h9.75" />
+                                </svg>
+                            </div>
+                            <h3 class="text-xl font-semibold mb-4">Admin Panel</h3>
+                            <p class="text-gray-600 dark:text-gray-300 mb-6">Access the admin dashboard to manage content, plugins, and settings.</p>
+                            <a href="https://cms.botble.com/admin" target="_blank" class="inline-flex items-center justify-center gap-2 px-6 py-3 text-sm font-semibold text-white transition rounded-full bg-red-600 hover:bg-red-500">
+                                Access Admin
+                                <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" class="w-4 h-4">
+                                    <path stroke-linecap="round" stroke-linejoin="round" d="M13.5 6H5.25A2.25 2.25 0 0 0 3 8.25v10.5A2.25 2.25 0 0 0 5.25 21h10.5A2.25 2.25 0 0 0 18 18.75V10.5m-10.5 6L21 3m0 0h-5.25M21 3v5.25" />
+                                </svg>
+                            </a>
+                        </div>
+                    </div>
+                </div>
+            </section>
+
+            <!-- FAQ Section -->
+            <section id="faq" class="relative py-24 overflow-hidden bg-gray-50 dark:bg-gray-800 sm:py-32">
+                <div class="relative px-4 mx-auto max-w-4xl sm:px-6 lg:px-8">
+                    <div class="text-center mb-16">
+                        <h2 class="text-3xl font-semibold tracking-tight sm:text-4xl md:text-5xl">Frequently Asked Questions</h2>
+                        <p class="mt-6 text-lg tracking-tight text-gray-600 dark:text-gray-300">Everything you need to know about Botble CMS</p>
+                    </div>
+
+                    <div class="space-y-4" x-data="{ open: null }">
+                        <!-- FAQ 1 -->
+                        <div class="bg-white dark:bg-gray-900 rounded-xl shadow-sm">
+                            <button @click="open = open === 1 ? null : 1" class="w-full px-6 py-4 text-left flex items-center justify-between">
+                                <span class="font-semibold">What is Botble CMS?</span>
+                                <svg class="w-5 h-5 transition-transform" :class="{ 'rotate-180': open === 1 }" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor">
+                                    <path stroke-linecap="round" stroke-linejoin="round" d="m19.5 8.25-7.5 7.5-7.5-7.5" />
+                                </svg>
+                            </button>
+                            <div x-show="open === 1" x-collapse class="px-6 pb-4">
+                                <p class="text-gray-600 dark:text-gray-400">Botble CMS is a powerful content management system built on Laravel framework. It provides a complete solution for building websites, blogs, and web applications with features like CRUD generator, plugin system, multi-language support, and more.</p>
+                            </div>
+                        </div>
+
+                        <!-- FAQ 2 -->
+                        <div class="bg-white dark:bg-gray-900 rounded-xl shadow-sm">
+                            <button @click="open = open === 2 ? null : 2" class="w-full px-6 py-4 text-left flex items-center justify-between">
+                                <span class="font-semibold">What are the server requirements?</span>
+                                <svg class="w-5 h-5 transition-transform" :class="{ 'rotate-180': open === 2 }" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor">
+                                    <path stroke-linecap="round" stroke-linejoin="round" d="m19.5 8.25-7.5 7.5-7.5-7.5" />
+                                </svg>
+                            </button>
+                            <div x-show="open === 2" x-collapse class="px-6 pb-4">
+                                <p class="text-gray-600 dark:text-gray-400">Botble CMS requires PHP 8.2 or higher, MySQL 5.7+ or MariaDB 10.3+, and common PHP extensions (BCMath, Ctype, Fileinfo, JSON, Mbstring, OpenSSL, PDO, Tokenizer, XML, cURL, Zip). It works with Apache or Nginx web servers.</p>
+                            </div>
+                        </div>
+
+                        <!-- FAQ 3 -->
+                        <div class="bg-white dark:bg-gray-900 rounded-xl shadow-sm">
+                            <button @click="open = open === 3 ? null : 3" class="w-full px-6 py-4 text-left flex items-center justify-between">
+                                <span class="font-semibold">Is the source code included?</span>
+                                <svg class="w-5 h-5 transition-transform" :class="{ 'rotate-180': open === 3 }" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor">
+                                    <path stroke-linecap="round" stroke-linejoin="round" d="m19.5 8.25-7.5 7.5-7.5-7.5" />
+                                </svg>
+                            </button>
+                            <div x-show="open === 3" x-collapse class="px-6 pb-4">
+                                <p class="text-gray-600 dark:text-gray-400">Yes! You receive the complete, unencrypted source code upon purchase. This allows you to customize and modify the CMS to match your exact requirements. There are no hidden or encoded files.</p>
+                            </div>
+                        </div>
+
+                        <!-- FAQ 4 -->
+                        <div class="bg-white dark:bg-gray-900 rounded-xl shadow-sm">
+                            <button @click="open = open === 4 ? null : 4" class="w-full px-6 py-4 text-left flex items-center justify-between">
+                                <span class="font-semibold">Do I get free updates?</span>
+                                <svg class="w-5 h-5 transition-transform" :class="{ 'rotate-180': open === 4 }" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor">
+                                    <path stroke-linecap="round" stroke-linejoin="round" d="m19.5 8.25-7.5 7.5-7.5-7.5" />
+                                </svg>
+                            </button>
+                            <div x-show="open === 4" x-collapse class="px-6 pb-4">
+                                <p class="text-gray-600 dark:text-gray-400">Yes, all future updates are included with your purchase. You can download the latest version anytime from CodeCanyon. Updates include bug fixes, security patches, and new features.</p>
+                            </div>
+                        </div>
+
+                        <!-- FAQ 5 -->
+                        <div class="bg-white dark:bg-gray-900 rounded-xl shadow-sm">
+                            <button @click="open = open === 5 ? null : 5" class="w-full px-6 py-4 text-left flex items-center justify-between">
+                                <span class="font-semibold">How does the plugin system work?</span>
+                                <svg class="w-5 h-5 transition-transform" :class="{ 'rotate-180': open === 5 }" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor">
+                                    <path stroke-linecap="round" stroke-linejoin="round" d="m19.5 8.25-7.5 7.5-7.5-7.5" />
+                                </svg>
+                            </button>
+                            <div x-show="open === 5" x-collapse class="px-6 pb-4">
+                                <p class="text-gray-600 dark:text-gray-400">Botble CMS uses a modular plugin architecture. Each plugin is self-contained and can be installed, activated, or deactivated without touching the core code. You can create your own plugins using the CRUD generator or install plugins from the marketplace.</p>
+                            </div>
+                        </div>
+
+                        <!-- FAQ 6 -->
+                        <div class="bg-white dark:bg-gray-900 rounded-xl shadow-sm">
+                            <button @click="open = open === 6 ? null : 6" class="w-full px-6 py-4 text-left flex items-center justify-between">
+                                <span class="font-semibold">Can I use it for multiple projects?</span>
+                                <svg class="w-5 h-5 transition-transform" :class="{ 'rotate-180': open === 6 }" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor">
+                                    <path stroke-linecap="round" stroke-linejoin="round" d="m19.5 8.25-7.5 7.5-7.5-7.5" />
+                                </svg>
+                            </button>
+                            <div x-show="open === 6" x-collapse class="px-6 pb-4">
+                                <p class="text-gray-600 dark:text-gray-400">Each license covers a single end product (one website or application). If you need to use it for multiple projects, you'll need to purchase additional licenses. Extended license is required if you're charging end users for access.</p>
+                            </div>
+                        </div>
+
+                        <!-- FAQ 7 -->
+                        <div class="bg-white dark:bg-gray-900 rounded-xl shadow-sm">
+                            <button @click="open = open === 7 ? null : 7" class="w-full px-6 py-4 text-left flex items-center justify-between">
+                                <span class="font-semibold">Is multi-language support included?</span>
+                                <svg class="w-5 h-5 transition-transform" :class="{ 'rotate-180': open === 7 }" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor">
+                                    <path stroke-linecap="round" stroke-linejoin="round" d="m19.5 8.25-7.5 7.5-7.5-7.5" />
+                                </svg>
+                            </button>
+                            <div x-show="open === 7" x-collapse class="px-6 pb-4">
+                                <p class="text-gray-600 dark:text-gray-400">Yes, Botble CMS includes a powerful multi-language system. It supports RTL languages (Arabic, Hebrew, etc.), language switcher, translated URLs, and localized content. You can easily add new languages through the admin panel.</p>
+                            </div>
+                        </div>
+
+                        <!-- FAQ 8 -->
+                        <div class="bg-white dark:bg-gray-900 rounded-xl shadow-sm">
+                            <button @click="open = open === 8 ? null : 8" class="w-full px-6 py-4 text-left flex items-center justify-between">
+                                <span class="font-semibold">What kind of support is available?</span>
+                                <svg class="w-5 h-5 transition-transform" :class="{ 'rotate-180': open === 8 }" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor">
+                                    <path stroke-linecap="round" stroke-linejoin="round" d="m19.5 8.25-7.5 7.5-7.5-7.5" />
+                                </svg>
+                            </button>
+                            <div x-show="open === 8" x-collapse class="px-6 pb-4">
+                                <p class="text-gray-600 dark:text-gray-400">We provide support through our dedicated support center at Ticksy. You also get access to comprehensive documentation, video tutorials, and a community forum. Premium support packages are available for faster response times.</p>
+                            </div>
+                        </div>
+
+                        <!-- FAQ 9 -->
+                        <div class="bg-white dark:bg-gray-900 rounded-xl shadow-sm">
+                            <button @click="open = open === 9 ? null : 9" class="w-full px-6 py-4 text-left flex items-center justify-between">
+                                <span class="font-semibold">Can I integrate with third-party services?</span>
+                                <svg class="w-5 h-5 transition-transform" :class="{ 'rotate-180': open === 9 }" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor">
+                                    <path stroke-linecap="round" stroke-linejoin="round" d="m19.5 8.25-7.5 7.5-7.5-7.5" />
+                                </svg>
+                            </button>
+                            <div x-show="open === 9" x-collapse class="px-6 pb-4">
+                                <p class="text-gray-600 dark:text-gray-400">Yes, Botble CMS supports integration with various third-party services including cloud storage (AWS S3, DigitalOcean Spaces), payment gateways, social login providers, analytics tools, and more. The extensible architecture makes adding new integrations straightforward.</p>
+                            </div>
+                        </div>
+
+                        <!-- FAQ 10 -->
+                        <div class="bg-white dark:bg-gray-900 rounded-xl shadow-sm">
+                            <button @click="open = open === 10 ? null : 10" class="w-full px-6 py-4 text-left flex items-center justify-between">
+                                <span class="font-semibold">How do I install Botble CMS?</span>
+                                <svg class="w-5 h-5 transition-transform" :class="{ 'rotate-180': open === 10 }" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor">
+                                    <path stroke-linecap="round" stroke-linejoin="round" d="m19.5 8.25-7.5 7.5-7.5-7.5" />
+                                </svg>
+                            </button>
+                            <div x-show="open === 10" x-collapse class="px-6 pb-4">
+                                <p class="text-gray-600 dark:text-gray-400">Installation is simple: extract the downloaded files, upload to your server, create a database, and navigate to your domain. The web-based installer will guide you through the setup process. No command-line knowledge required. Detailed documentation is available if you need help.</p>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </section>
+        </main>
+
+        <footer class="relative px-6 py-24 overflow-hidden text-center bg-gray-900 isolate dark:bg-gray-950 sm:px-16">
+            <h2 class="max-w-3xl mx-auto text-3xl font-semibold tracking-tight text-white sm:text-4xl">Get started with Botble CMS</h2>
+            <p class="max-w-xl mx-auto mt-6 text-lg leading-8 text-gray-300">Transform your web development workflow with Botble CMS. Build professional websites faster with our powerful features and intuitive interface. Purchase now and get all future updates for free.</p>
+            <div class="flex items-center justify-center mt-12 gap-x-6">
+                <a href="https://codecanyon.net/item/botble-cms-php-platform-based-on-laravel-framework/16928182" target="_blank" class="flex items-center gap-4 px-8 py-4 text-xl font-semibold text-gray-900 transition-all bg-white rounded-full shadow-sm hover:bg-gray-100 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white hover:-rotate-1 hover:scale-110">
+                    <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" class="w-6 h-6">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M2.25 3h1.386c.51 0 .955.343 1.087.835l.383 1.437M7.5 14.25a3 3 0 00-3 3h15.75m-12.75-3h11.218c1.121-2.3 2.1-4.684 2.924-7.138a60.114 60.114 0 00-16.536-1.84M7.5 14.25L5.106 5.272M6 20.25a.75.75 0 11-1.5 0 .75.75 0 011.5 0zm12.75 0a.75.75 0 11-1.5 0 .75.75 0 011.5 0z" />
+                    </svg>
+                    <span>
+                        Purchase <span class="text-primary-600">Botble CMS</span>
+                    </span>
+                </a>
+            </div>
+            <svg viewBox="0 0 1024 1024" class="absolute start-1/2 top-1/2 -z-10 h-[64rem] w-[64rem] -translate-x-1/2 [mask-image:radial-gradient(closest-side,white,transparent)]" aria-hidden="true">
+                <circle cx="512" cy="512" r="512" fill="url(#827591b1-ce8c-4110-b064-7cb85a0b1217)" fill-opacity="0.7" />
+                <defs>
+                    <radialGradient id="827591b1-ce8c-4110-b064-7cb85a0b1217">
+                        <stop stop-color="#206bc4" />
+                        <stop offset="1" stop-color="#206bc4" />
+                    </radialGradient>
+                </defs>
+            </svg>
+        </footer>
+
+
+    </body>
+</html>
