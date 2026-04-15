@@ -87,7 +87,8 @@ jobs:
       - name: Run backend tests (core + packages + plugins + app)
         run: |
           cd apps/backend
-          php artisan test tests/Unit tests/Feature platform/core/*/tests platform/packages/*/tests platform/plugins/*/tests
+          TEST_PATHS=$(find tests platform/core platform/packages platform/plugins -type d -name tests | tr '\n' ' ')
+          php artisan test ${TEST_PATHS}
 
       - name: Upload backend artifacts
         if: always()

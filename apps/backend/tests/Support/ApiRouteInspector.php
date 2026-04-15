@@ -7,6 +7,10 @@ use Illuminate\Support\Facades\Route;
 
 trait ApiRouteInspector
 {
+    private const NUMERIC_HINTS = ['id', 'page', 'number'];
+    private const UUID_HINTS = ['uuid'];
+    private const LOCALE_HINTS = ['lang', 'locale'];
+
     protected function apiRouteDefinitions(): Collection
     {
         return collect(Route::getRoutes())
@@ -57,19 +61,24 @@ trait ApiRouteInspector
         return (string) preg_replace_callback('/\{([^}]+)\}/', function (array $matches): string {
             $parameterName = strtolower(str_replace('?', '', $matches[1]));
 
-            if (str_contains($parameterName, 'id') || str_contains($parameterName, 'page') || str_contains($parameterName, 'number')) {
+            if ($this->containsAnyHint($parameterName, self::NUMERIC_HINTS)) {
                 return '1';
             }
 
-            if (str_contains($parameterName, 'uuid')) {
+            if ($this->containsAnyHint($parameterName, self::UUID_HINTS)) {
                 return '11111111-1111-1111-1111-111111111111';
             }
 
-            if (str_contains($parameterName, 'lang') || str_contains($parameterName, 'locale')) {
+            if ($this->containsAnyHint($parameterName, self::LOCALE_HINTS)) {
                 return 'en';
             }
 
             return 'sample-value';
         }, $uri);
+    }
+
+    private function containsAnyHint(string $parameterName, array $hints): bool
+    {
+        return collect($hints)->contains(fn (string $hint): bool => str_contains($parameterName, $hint));
     }
 }
