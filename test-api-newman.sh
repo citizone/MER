@@ -4,7 +4,7 @@
 # Yêu cầu: npm install -g newman
 # Sử dụng: ./test-api-newman.sh
 
-cd "$(dirname "$0")/apps/backend/public/docs"
+cd "$(dirname "$0")/apps/backend"
 
 echo "🧪 Test API với Newman (Postman CLI)..."
 echo ""
@@ -16,11 +16,15 @@ if ! command -v newman &> /dev/null; then
     exit 1
 fi
 
+# Generate collection trước khi chạy
+echo "🛠️ Generate API docs + collection..."
+php artisan scribe:generate --no-interaction --no-extraction
+
 # Chạy Postman collection
 echo "📮 Chạy Postman collection..."
-newman run collection.json \
+newman run storage/app/scribe/collection.json \
     --reporters cli,json \
-    --reporter-json-export ../../storage/logs/newman-report.json
+    --reporter-json-export storage/logs/newman-report.json
 
 # Kiểm tra kết quả
 if [ $? -eq 0 ]; then

@@ -2,32 +2,29 @@
 
 namespace Tests\Feature;
 
+use Tests\Support\ApiRouteInspector;
 use Tests\TestCase;
 
 class ApiHealthCheckTest extends TestCase
 {
-    /**
-     * Test all API endpoints are accessible
-     */
-    public function test_api_endpoints_are_accessible(): void
-    {
-        // Test public endpoints
-        $publicEndpoints = [
-            ['method' => 'POST', 'uri' => '/api/v1/register'],
-            ['method' => 'POST', 'uri' => '/api/v1/login'],
-            ['method' => 'POST', 'uri' => '/api/v1/email/check'],
-            ['method' => 'POST', 'uri' => '/api/v1/password/forgot'],
-            ['method' => 'GET', 'uri' => '/api/v1/pages'],
-        ];
+    use ApiRouteInspector;
 
-        foreach ($publicEndpoints as $endpoint) {
-            $response = $this->{strtolower($endpoint['method'])}($endpoint['uri']);
-            
-            // Chấp nhận cả 200, 422 (validation error), 401 (unauthorized)
-            $this->assertContains(
+    /**
+     * Test all API endpoints return handled responses (không lỗi 5xx).
+     */
+    public function test_all_api_routes_are_handled_without_server_errors(): void
+    {
+        $routes = $this->apiRequestTargets();
+
+        $this->assertNotEmpty($routes, 'Không tìm thấy API routes để kiểm tra.');
+
+        foreach ($routes as $endpoint) {
+            $response = $this->json($endpoint['method'], $endpoint['uri']);
+
+            $this->assertLessThan(
+                500,
                 $response->status(),
-                [200, 401, 422],
-                "Endpoint {$endpoint['method']} {$endpoint['uri']} không phản hồi đúng"
+                "Endpoint {$endpoint['method']} {$endpoint['uri']} trả về lỗi server ({$response->status()})"
             );
         }
     }
@@ -46,7 +43,7 @@ class ApiHealthCheckTest extends TestCase
      */
     public function test_openapi_spec_is_accessible(): void
     {
-        $response = $this->get('/docs/openapi.yaml');
+        $response = $this->get('/docs.openapi');
         $response->assertStatus(200);
     }
 
@@ -55,7 +52,7 @@ class ApiHealthCheckTest extends TestCase
      */
     public function test_postman_collection_is_accessible(): void
     {
-        $response = $this->get('/docs/collection.json');
+        $response = $this->get('/docs.postman');
         $response->assertStatus(200);
     }
 }

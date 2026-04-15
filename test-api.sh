@@ -10,7 +10,7 @@ echo ""
 
 # Chạy PHPUnit tests
 echo "📋 Chạy PHPUnit tests..."
-php artisan test --testsuite=Feature --filter=ApiDocumentationTest
+php artisan test --testsuite=Feature
 
 # Kiểm tra kết quả
 if [ $? -eq 0 ]; then
@@ -18,8 +18,8 @@ if [ $? -eq 0 ]; then
     echo "✅ Tất cả tests đã pass!"
     echo ""
     echo "📚 API Documentation: http://localhost/docs"
-    echo "📄 OpenAPI Spec: http://localhost/docs/openapi.yaml"
-    echo "📮 Postman Collection: http://localhost/docs/collection.json"
+    echo "📄 OpenAPI Spec: http://localhost/docs.openapi"
+    echo "📮 Postman Collection: http://localhost/docs.postman"
 else
     echo ""
     echo "❌ Có tests bị fail. Vui lòng kiểm tra lại."
