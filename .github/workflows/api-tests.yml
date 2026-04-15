@@ -2,10 +2,14 @@ name: Monorepo CI/CD
 
 on:
   push:
-    branches: [ main, develop ]
+    branches: [ main ]
   pull_request:
     branches: [ main, develop ]
   workflow_dispatch:
+
+concurrency:
+  group: monorepo-ci-${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
 
 permissions:
   contents: read
@@ -44,6 +48,7 @@ jobs:
         image: mysql:8.0
         env:
           MYSQL_ROOT_PASSWORD: password
+          MYSQL_ROOT_HOST: '%'
           MYSQL_DATABASE: testing
         ports:
           - 3306:3306
@@ -63,10 +68,14 @@ jobs:
         run: |
           cd apps/backend
           cp .env.example .env
-          sed -i 's/DB_HOST=127.0.0.1/DB_HOST=127.0.0.1/g' .env
-          sed -i 's/DB_DATABASE=laravel/DB_DATABASE=testing/g' .env
-          sed -i 's/DB_USERNAME=root/DB_USERNAME=root/g' .env
-          sed -i 's/DB_PASSWORD=/DB_PASSWORD=password/g' .env
+          {
+            echo "DB_CONNECTION=mysql"
+            echo "DB_HOST=127.0.0.1"
+            echo "DB_PORT=3306"
+            echo "DB_DATABASE=testing"
+            echo "DB_USERNAME=root"
+            echo "DB_PASSWORD=password"
+          } >> .env
 
       - name: Install backend dependencies
         run: |
