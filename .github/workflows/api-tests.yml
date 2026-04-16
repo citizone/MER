@@ -90,7 +90,15 @@ jobs:
           user=$DB_USERNAME
           password=$DB_PASSWORD
           EOF
+          chmod 600 /tmp/mysql-client.cnf
+          ATTEMPTS=0
+          MAX_ATTEMPTS=60
           until mysqladmin --defaults-extra-file=/tmp/mysql-client.cnf ping --silent; do
+            ATTEMPTS=$((ATTEMPTS + 1))
+            if [ "$ATTEMPTS" -ge "$MAX_ATTEMPTS" ]; then
+              echo "MySQL service did not become ready in time."
+              exit 1
+            fi
             sleep 2
           done
           mysql --defaults-extra-file=/tmp/mysql-client.cnf -e "CREATE DATABASE IF NOT EXISTS \`$DB_DATABASE\`;"
