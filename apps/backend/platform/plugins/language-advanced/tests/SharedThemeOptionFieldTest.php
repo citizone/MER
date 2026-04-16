@@ -157,8 +157,6 @@ class SharedThemeOptionFieldTest extends TestCase
         $this->actingAs($this->user);
         $this->registerTestThemeOptions();
 
-        $theme = setting('theme') ?: 'shofy';
-
         // Make an admin request to set admin context
         $vietnameseCode = $this->languages[1]->lang_code;
         $this->get(route('theme.options') . '?ref_lang=' . $vietnameseCode);
@@ -167,20 +165,20 @@ class SharedThemeOptionFieldTest extends TestCase
         setting()->save();
 
         // Shared field should be stored without locale suffix
-        $defaultKey = "theme-{$theme}-shared_color";
+        $defaultKey = ThemeOption::getOptionKey('shared_color', null);
         $this->assertNotNull(
             Setting::query()->where('key', $defaultKey)->first(),
             "Shared field should be stored at default key: {$defaultKey}"
         );
 
         // Should NOT have a locale-specific key
-        $localeKey = "theme-{$theme}-{$vietnameseCode}-shared_color";
+        $localeKey = ThemeOption::getOptionKey('shared_color', $vietnameseCode);
         $this->assertNull(
             Setting::query()->where('key', $localeKey)->first(),
             "Shared field should NOT create locale-specific key: {$localeKey}"
         );
 
-        Setting::query()->where('key', 'LIKE', "theme-{$theme}-%shared_color")->delete();
+        Setting::query()->whereIn('key', [$defaultKey, $localeKey])->delete();
     }
 
     public function testSharedFieldSavedViaPostOmitsLocaleKey(): void
@@ -188,7 +186,6 @@ class SharedThemeOptionFieldTest extends TestCase
         $this->actingAs($this->user);
         $this->registerTestThemeOptions();
 
-        $theme = setting('theme') ?: 'shofy';
         $vietnameseCode = $this->languages[1]->lang_code;
 
         // POST with ref_lang — shared fields should still go to default key
@@ -198,21 +195,25 @@ class SharedThemeOptionFieldTest extends TestCase
         );
 
         // Shared field should be at default key (no locale suffix)
-        $defaultKey = "theme-{$theme}-shared_color";
+        $defaultKey = ThemeOption::getOptionKey('shared_color', null);
         $this->assertNotNull(
             Setting::query()->where('key', $defaultKey)->first(),
             "Shared field should be stored at default key: {$defaultKey}"
         );
 
         // Shared field should NOT have a locale-specific key
-        $localeKey = "theme-{$theme}-{$vietnameseCode}-shared_color";
+        $localeKey = ThemeOption::getOptionKey('shared_color', $vietnameseCode);
         $this->assertNull(
             Setting::query()->where('key', $localeKey)->first(),
             "Shared field should NOT create locale-specific key: {$localeKey}"
         );
 
-        Setting::query()->where('key', 'LIKE', "theme-{$theme}-%shared_color")->delete();
-        Setting::query()->where('key', 'LIKE', "theme-{$theme}-%translatable_title")->delete();
+        Setting::query()->whereIn('key', [
+            $defaultKey,
+            $localeKey,
+            ThemeOption::getOptionKey('translatable_title', null),
+            ThemeOption::getOptionKey('translatable_title', $vietnameseCode),
+        ])->delete();
     }
 
     public function testGetOptionKeyOmitsLocaleForSharedField(): void
