@@ -83,8 +83,13 @@ jobs:
 
       - name: Bootstrap backend
         run: |
+          if ! [[ "$DB_DATABASE" =~ ^[A-Za-z0-9_]+$ ]]; then
+            echo "Invalid DB_DATABASE value: $DB_DATABASE"
+            exit 1
+          fi
           umask 077
           MYSQL_CLIENT_CNF="$(mktemp)"
+          trap 'rm -f "$MYSQL_CLIENT_CNF"' EXIT
           cat > "$MYSQL_CLIENT_CNF" <<EOF
           [client]
           host=$DB_HOST
@@ -92,22 +97,17 @@ jobs:
           user=$DB_USERNAME
           password=$DB_PASSWORD
           EOF
-          if ! [[ "$DB_DATABASE" =~ ^[A-Za-z0-9_]+$ ]]; then
-            echo "Invalid DB_DATABASE value: $DB_DATABASE"
-            exit 1
-          fi
           ATTEMPTS=0
           MAX_ATTEMPTS=60
           until mysqladmin --defaults-extra-file="$MYSQL_CLIENT_CNF" ping --silent; do
             ATTEMPTS=$((ATTEMPTS + 1))
             if [ "$ATTEMPTS" -ge "$MAX_ATTEMPTS" ]; then
-              echo "MySQL service did not become ready in time."
+              echo "MySQL service did not become ready within 120 seconds."
               exit 1
             fi
             sleep 2
           done
           mysql --defaults-extra-file="$MYSQL_CLIENT_CNF" -e "CREATE DATABASE IF NOT EXISTS \`$DB_DATABASE\`;"
-          rm -f "$MYSQL_CLIENT_CNF"
           cd apps/backend
           php artisan key:generate --force
           php artisan migrate --force
