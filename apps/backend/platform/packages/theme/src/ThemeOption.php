@@ -465,7 +465,8 @@ class ThemeOption
         if (! $theme) {
             $theme = setting('theme');
             if (! $theme) {
-                $theme = Arr::first(BaseHelper::scanFolder(theme_path()));
+                $theme = Arr::first(BaseHelper::scanFolder(theme_path()))
+                    ?: config('packages.theme.general.themeDefault');
             }
         }
 
