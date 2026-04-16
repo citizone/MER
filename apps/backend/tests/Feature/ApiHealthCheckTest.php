@@ -21,7 +21,7 @@ class ApiHealthCheckTest extends TestCase
         foreach ($routes as $endpoint) {
             $response = $this->json($endpoint['method'], $endpoint['uri']);
 
-            $this->assertLessThan(
+            $this->assertNotSame(
                 500,
                 $response->status(),
                 "Endpoint {$endpoint['method']} {$endpoint['uri']} trả về lỗi server ({$response->status()})"

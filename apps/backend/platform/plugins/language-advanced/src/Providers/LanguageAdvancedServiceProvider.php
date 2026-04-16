@@ -61,6 +61,7 @@ class LanguageAdvancedServiceProvider extends ServiceProvider
         });
 
         $config = $this->app['config'];
+        $config->set('packages.theme.general.enable_shared_theme_options', true);
 
         if ($config->get('plugins.language-advanced.general.page_use_language_v2')) {
             LanguageAdvancedManager::registerModule(Page::class, [
