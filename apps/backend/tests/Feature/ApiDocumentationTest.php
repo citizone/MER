@@ -27,9 +27,10 @@ class ApiDocumentationTest extends TestCase
     public function test_openapi_spec_is_accessible(): void
     {
         $response = $this->get('/docs.openapi');
+        $status = method_exists($response, 'status') ? $response->status() : $response->getStatusCode();
 
         $this->assertContains(
-            $response->status(),
+            $status,
             [200, 302],
             'OpenAPI spec không accessible'
         );
@@ -41,9 +42,10 @@ class ApiDocumentationTest extends TestCase
     public function test_postman_collection_is_accessible(): void
     {
         $response = $this->get('/docs.postman');
+        $status = method_exists($response, 'status') ? $response->status() : $response->getStatusCode();
 
         $this->assertContains(
-            $response->status(),
+            $status,
             [200, 302],
             'Postman collection không accessible'
         );
