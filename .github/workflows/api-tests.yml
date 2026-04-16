@@ -115,7 +115,7 @@ jobs:
       - name: Generate API docs and OpenAPI spec
         run: |
           cd apps/backend
-          php artisan scribe:generate --no-interaction
+          APP_ENV=testing php artisan scribe:generate --no-interaction
 
       - name: Run backend tests (core + packages + plugins + app)
         run: |
