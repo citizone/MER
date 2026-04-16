@@ -274,7 +274,7 @@ class BaseServiceProvider extends ServiceProvider
                     'password',
                 ],
             ],
-            'scribe.type' => 'static',
+            'scribe.type' => $this->app->environment('testing') ? 'laravel' : 'static',
             'scribe.assets_directory' => 'vendor/core/packages/api',
             'scribe.routes' => [
                 [
