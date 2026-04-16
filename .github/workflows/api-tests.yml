@@ -89,10 +89,11 @@ jobs:
 
       - name: Bootstrap backend
         run: |
-          until mysqladmin ping -h 127.0.0.1 -u root -ppassword --silent; do
+          export MYSQL_PWD=password
+          until mysqladmin ping -h 127.0.0.1 -u root --silent; do
             sleep 2
           done
-          mysql -h 127.0.0.1 -u root -ppassword -e "CREATE DATABASE IF NOT EXISTS testing;"
+          mysql -h 127.0.0.1 -u root -e "CREATE DATABASE IF NOT EXISTS testing;"
           cd apps/backend
           php artisan key:generate --force
           php artisan migrate --force
