@@ -102,7 +102,7 @@ jobs:
           until mysqladmin --defaults-extra-file="$MYSQL_CLIENT_CNF" ping --silent; do
             ATTEMPTS=$((ATTEMPTS + 1))
             if [ "$ATTEMPTS" -ge "$MAX_ATTEMPTS" ]; then
-              echo "MySQL service did not become ready within 120 seconds."
+              echo "MySQL service did not become ready within $((MAX_ATTEMPTS * 2)) seconds."
               exit 1
             fi
             sleep 2
