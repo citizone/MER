@@ -83,17 +83,22 @@ jobs:
 
       - name: Bootstrap backend
         run: |
-          cat > /tmp/mysql-client.cnf <<EOF
+          umask 077
+          MYSQL_CLIENT_CNF="$(mktemp)"
+          cat > "$MYSQL_CLIENT_CNF" <<EOF
           [client]
           host=$DB_HOST
           port=$DB_PORT
           user=$DB_USERNAME
           password=$DB_PASSWORD
           EOF
-          chmod 600 /tmp/mysql-client.cnf
+          if ! [[ "$DB_DATABASE" =~ ^[A-Za-z0-9_]+$ ]]; then
+            echo "Invalid DB_DATABASE value: $DB_DATABASE"
+            exit 1
+          fi
           ATTEMPTS=0
           MAX_ATTEMPTS=60
-          until mysqladmin --defaults-extra-file=/tmp/mysql-client.cnf ping --silent; do
+          until mysqladmin --defaults-extra-file="$MYSQL_CLIENT_CNF" ping --silent; do
             ATTEMPTS=$((ATTEMPTS + 1))
             if [ "$ATTEMPTS" -ge "$MAX_ATTEMPTS" ]; then
               echo "MySQL service did not become ready in time."
@@ -101,8 +106,8 @@ jobs:
             fi
             sleep 2
           done
-          mysql --defaults-extra-file=/tmp/mysql-client.cnf -e "CREATE DATABASE IF NOT EXISTS \`$DB_DATABASE\`;"
-          rm -f /tmp/mysql-client.cnf
+          mysql --defaults-extra-file="$MYSQL_CLIENT_CNF" -e "CREATE DATABASE IF NOT EXISTS \`$DB_DATABASE\`;"
+          rm -f "$MYSQL_CLIENT_CNF"
           cd apps/backend
           php artisan key:generate --force
           php artisan migrate --force
