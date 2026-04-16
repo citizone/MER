@@ -54,9 +54,9 @@ jobs:
       mysql:
         image: mysql:8.0
         env:
-          MYSQL_ROOT_PASSWORD: password
+          MYSQL_ROOT_PASSWORD: ${{ env.DB_PASSWORD }}
           MYSQL_ROOT_HOST: '%'
-          MYSQL_DATABASE: testing
+          MYSQL_DATABASE: ${{ env.DB_DATABASE }}
         ports:
           - 3306:3306
         options: --health-cmd="mysqladmin ping" --health-interval=10s --health-timeout=5s --health-retries=3
@@ -75,12 +75,6 @@ jobs:
         run: |
           cd apps/backend
           cp .env.example .env
-          sed -i 's/^DB_CONNECTION=.*/DB_CONNECTION=mysql/' .env
-          sed -i 's/^DB_HOST=.*/DB_HOST=127.0.0.1/' .env
-          sed -i 's/^DB_PORT=.*/DB_PORT=3306/' .env
-          sed -i 's/^DB_DATABASE=.*/DB_DATABASE=testing/' .env
-          sed -i 's/^DB_USERNAME=.*/DB_USERNAME=root/' .env
-          sed -i 's/^DB_PASSWORD=.*/DB_PASSWORD=password/' .env
 
       - name: Install backend dependencies
         run: |
@@ -89,11 +83,11 @@ jobs:
 
       - name: Bootstrap backend
         run: |
-          export MYSQL_PWD=password
-          until mysqladmin ping -h 127.0.0.1 -u root --silent; do
+          export MYSQL_PWD="$DB_PASSWORD"
+          until mysqladmin ping -h "$DB_HOST" -P "$DB_PORT" -u "$DB_USERNAME" --silent; do
             sleep 2
           done
-          mysql -h 127.0.0.1 -u root -e "CREATE DATABASE IF NOT EXISTS testing;"
+          mysql -h "$DB_HOST" -P "$DB_PORT" -u "$DB_USERNAME" -e "CREATE DATABASE IF NOT EXISTS \`$DB_DATABASE\`;"
           cd apps/backend
           php artisan key:generate --force
           php artisan migrate --force
