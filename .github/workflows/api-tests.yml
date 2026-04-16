@@ -42,6 +42,13 @@ jobs:
 
   backend_api_checks:
     runs-on: ubuntu-latest
+    env:
+      DB_CONNECTION: mysql
+      DB_HOST: 127.0.0.1
+      DB_PORT: 3306
+      DB_DATABASE: testing
+      DB_USERNAME: root
+      DB_PASSWORD: password
 
     services:
       mysql:
@@ -68,14 +75,12 @@ jobs:
         run: |
           cd apps/backend
           cp .env.example .env
-          {
-            echo "DB_CONNECTION=mysql"
-            echo "DB_HOST=127.0.0.1"
-            echo "DB_PORT=3306"
-            echo "DB_DATABASE=testing"
-            echo "DB_USERNAME=root"
-            echo "DB_PASSWORD=password"
-          } >> .env
+          sed -i 's/^DB_CONNECTION=.*/DB_CONNECTION=mysql/' .env
+          sed -i 's/^DB_HOST=.*/DB_HOST=127.0.0.1/' .env
+          sed -i 's/^DB_PORT=.*/DB_PORT=3306/' .env
+          sed -i 's/^DB_DATABASE=.*/DB_DATABASE=testing/' .env
+          sed -i 's/^DB_USERNAME=.*/DB_USERNAME=root/' .env
+          sed -i 's/^DB_PASSWORD=.*/DB_PASSWORD=password/' .env
 
       - name: Install backend dependencies
         run: |
@@ -84,6 +89,10 @@ jobs:
 
       - name: Bootstrap backend
         run: |
+          until mysqladmin ping -h 127.0.0.1 -u root -ppassword --silent; do
+            sleep 2
+          done
+          mysql -h 127.0.0.1 -u root -ppassword -e "CREATE DATABASE IF NOT EXISTS testing;"
           cd apps/backend
           php artisan key:generate --force
           php artisan migrate --force
@@ -91,7 +100,7 @@ jobs:
       - name: Generate API docs and OpenAPI spec
         run: |
           cd apps/backend
-          php artisan scribe:generate --no-interaction --no-extraction
+          php artisan scribe:generate --no-interaction
 
       - name: Run backend tests (core + packages + plugins + app)
         run: |
