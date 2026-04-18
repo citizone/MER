@@ -1,0 +1,35 @@
+@extends(BaseHelper::getAdminMasterLayoutTemplate())
+
+@section('content')
+    <div class="row g-3">
+        <div class="col-12">
+            @include('plugins/mer::partials.nav', ['active' => 'blog-categories'])
+        </div>
+
+        <div class="col-12">
+            <div
+                data-mer-vue-page="blog-categories"
+                data-mer-vue-config-id="mer-vue-config-blog-categories"
+            ></div>
+
+            <script type="application/json" id="mer-vue-config-blog-categories">
+                {!! json_encode([
+                    'apiBaseUrl' => url('/api/v1/mer'),
+                    'createUrl' => route('mer.blog-categories.create'),
+                    'reportsUrl' => route('mer.blog-categories.reports'),
+                    'editUrlTemplate' => route('mer.blog-categories.edit', ['category' => '__ID__']),
+                ], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES) !!}
+            </script>
+        </div>
+    </div>
+@endsection
+
+@once
+    @push('footer')
+        @php
+            $merAdminVueScriptPath = public_path('vendor/core/plugins/mer/js/mer-admin-vue.js');
+            $merAdminVueVersion = file_exists($merAdminVueScriptPath) ? filemtime($merAdminVueScriptPath) : time();
+        @endphp
+        <script src="{{ asset('vendor/core/plugins/mer/js/mer-admin-vue.js') }}?v={{ $merAdminVueVersion }}"></script>
+    @endpush
+@endonce

@@ -1,0 +1,184 @@
+<?php
+
+namespace Botble\Mer\Models;
+
+use Botble\Base\Models\BaseModel;
+use Illuminate\Contracts\Auth\Authenticatable as AuthenticatableContract;
+use Illuminate\Auth\Authenticatable;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Eloquent\Relations\HasOne;
+use Illuminate\Database\Eloquent\SoftDeletes;
+use Illuminate\Notifications\Notifiable;
+use Illuminate\Support\Facades\Schema;
+
+class MerCustomer extends BaseModel implements AuthenticatableContract
+{
+    use Notifiable, SoftDeletes, Authenticatable;
+
+    protected $table = 'mer_customers';
+
+    protected $fillable = [
+        'email',
+        'password',
+        'first_name',
+        'last_name',
+        'phone_number',
+        'city',
+        'address',
+        'country',
+        'zip_code',
+        'avatar_url',
+        'bank_name',
+        'bank_account_number',
+        'bank_account_holder',
+        'status',
+        'role',
+        'referral_code',
+        'affiliate_status',
+        'affiliate_requested_at',
+        'affiliate_approved_at',
+        'affiliate_rejected_at',
+        'affiliate_note',
+        'commission_minimum_bypass_by_admin',
+        'commission_minimum_bypass_at',
+        'parent_id',
+        'path',
+        'commission_pending_balance',
+        'commission_balance',
+        'lifetime_commission_earned',
+        'total_payout_amount',
+        'email_verified_at',
+    ];
+
+    protected $hidden = [
+        'password',
+        'remember_token',
+    ];
+
+    protected $casts = [
+        'email_verified_at' => 'datetime',
+        'last_login_at' => 'datetime',
+        'affiliate_requested_at' => 'datetime',
+        'affiliate_approved_at' => 'datetime',
+        'affiliate_rejected_at' => 'datetime',
+        'commission_minimum_bypass_by_admin' => 'boolean',
+        'commission_minimum_bypass_at' => 'datetime',
+        'commission_pending_balance' => 'decimal:2',
+        'commission_balance' => 'decimal:2',
+        'lifetime_commission_earned' => 'decimal:2',
+        'total_payout_amount' => 'decimal:2',
+        'created_at' => 'datetime',
+        'updated_at' => 'datetime',
+        'deleted_at' => 'datetime',
+    ];
+
+    protected ?MerAccessToken $currentAccessToken = null;
+
+    public function activityLogs(): HasMany
+    {
+        return $this->hasMany(MerCustomerActivityLog::class, 'customer_id');
+    }
+
+    public function parent(): BelongsTo
+    {
+        return $this->belongsTo(self::class, 'parent_id');
+    }
+
+    public function referrals(): HasMany
+    {
+        return $this->hasMany(self::class, 'parent_id');
+    }
+
+    public function affiliateLinks(): HasMany
+    {
+        return $this->hasMany(MerAffiliateLink::class, 'customer_id');
+    }
+
+    public function affiliateCommissions(): HasMany
+    {
+        return $this->hasMany(MerAffiliateCommission::class, 'beneficiary_id');
+    }
+
+    public function purchasedCommissions(): HasMany
+    {
+        return $this->hasMany(MerAffiliateCommission::class, 'buyer_id');
+    }
+
+    public function affiliatePayouts(): HasMany
+    {
+        return $this->hasMany(MerAffiliatePayout::class, 'customer_id');
+    }
+
+    public function orders(): HasMany
+    {
+        return $this->hasMany(MerOrder::class, 'customer_id');
+    }
+
+    public function tokens(): HasMany
+    {
+        return $this->hasMany(MerAccessToken::class, 'customer_id');
+    }
+
+    public function cart(): HasOne
+    {
+        return $this->hasOne(MerCart::class, 'user_id');
+    }
+
+    public function getFullNameAttribute(): string
+    {
+        return trim("{$this->first_name} {$this->last_name}");
+    }
+
+    public function getAffiliateStatusLabelAttribute(): string
+    {
+        return match ($this->affiliate_status) {
+            'pending' => 'Pending Approval',
+            'active' => 'Active Affiliate',
+            'rejected' => 'Rejected',
+            default => 'Inactive',
+        };
+    }
+
+    public function getIsAffiliateActiveAttribute(): bool
+    {
+        return $this->status === 'active'
+            && in_array($this->role, ['affiliate', 'admin'], true)
+            && $this->affiliate_status === 'active';
+    }
+
+    public function touchLastLoginAt(): void
+    {
+        if (! static::supportsLastLoginAtColumn()) {
+            return;
+        }
+
+        $this->forceFill([
+            'last_login_at' => now(),
+        ])->save();
+    }
+
+    protected static function supportsLastLoginAtColumn(): bool
+    {
+        static $supportsLastLoginAt;
+
+        if ($supportsLastLoginAt !== null) {
+            return $supportsLastLoginAt;
+        }
+
+        return $supportsLastLoginAt = Schema::hasTable('mer_customers')
+            && Schema::hasColumn('mer_customers', 'last_login_at');
+    }
+
+    public function currentAccessToken(): ?MerAccessToken
+    {
+        return $this->currentAccessToken;
+    }
+
+    public function setCurrentAccessToken(?MerAccessToken $accessToken): self
+    {
+        $this->currentAccessToken = $accessToken;
+
+        return $this;
+    }
+}
