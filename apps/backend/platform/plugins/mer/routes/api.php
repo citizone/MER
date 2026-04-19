@@ -27,13 +27,14 @@ use Botble\Mer\Http\Middleware\AuthenticateMerApiToken;
 use Botble\Mer\Http\Middleware\OptionalMerApiKeyAccess;
 use Botble\Mer\Http\Middleware\EnsureApiTokenAccess;
 use Botble\Mer\Http\Middleware\EnsureSuperAdminApiAccess;
+use Botble\Mer\Http\Middleware\EnsureAdminApiAccess;
 
 // All Mer APIs under /api/v1/mer prefix
 Route::prefix('api/v1/mer')->middleware('api')->group(function () {
     $merTokenMiddleware = [AuthenticateMerApiToken::class, EnsureApiTokenAccess::class];
     $superAdminApiMiddleware = [...$merTokenMiddleware, EnsureSuperAdminApiAccess::class];
-    $adminApiMiddleware = $superAdminApiMiddleware;
-    $affiliateAdminCustomerApiMiddleware = $superAdminApiMiddleware;
+    $adminApiMiddleware = [...$merTokenMiddleware, EnsureAdminApiAccess::class];
+    $affiliateAdminCustomerApiMiddleware = $adminApiMiddleware;
 
     // Customer Auth (Public)
     Route::post('customer/register', [ProfileApiController::class, 'register']);
