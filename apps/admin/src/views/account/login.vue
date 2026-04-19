@@ -141,17 +141,16 @@ export default {
     },
 
     async loginViaManagementApi(credential) {
-      const payload = credential.includes("@")
-        ? { email: credential, password: this.password }
-        : { username: credential, password: this.password };
+      // Backend MER yêu cầu field "email" (nhưng chấp nhận chuỗi login dạng email/username/phone).
+      const payload = { email: credential, password: this.password };
 
-      const response = await axios.post(`${resolveApiBaseUrl()}/management/login`, payload, {
+      const response = await axios.post(`${resolveApiBaseUrl()}/admin/auth/login`, payload, {
         headers: buildAuthHeaders(),
       });
 
       const payloadData = response?.data?.data || {};
-      const token = payloadData?.token || "";
-      const user = payloadData?.user || null;
+      const token = payloadData?.token || payloadData?.access_token || "";
+      const user = payloadData?.admin || payloadData?.user || null;
 
       if (!response?.data?.success || !token || !user) {
         throw new Error(response?.data?.message || "Đăng nhập thất bại.");
