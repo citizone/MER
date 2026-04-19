@@ -2038,6 +2038,18 @@ class MerAdminHubApiController extends BaseApiController
         $resolvedResource = $this->normalizeResourceKey($resource);
 
         if (! $definition) {
+            if ($resolvedResource === 'discounts') {
+                return $this->apiSuccessResponse(
+                    $this->buildUnavailableResourcePayload(
+                        $request,
+                        $resource,
+                        'Discounts',
+                        'Discount module is unavailable in this environment.'
+                    ),
+                    'Discount module is unavailable in this environment.'
+                );
+            }
+
             return $this->apiNotFoundResponse('Resource module not found');
         }
 
@@ -2164,6 +2176,45 @@ class MerAdminHubApiController extends BaseApiController
                 ],
             ]
         ), 'Resource list retrieved successfully');
+    }
+
+    protected function buildUnavailableResourcePayload(
+        Request $request,
+        string $resource,
+        string $label,
+        string $reason
+    ): array {
+        $perPage = $this->resolvePerPageFromSettings($request, 5000);
+        $page = max((int) $request->input('page', 1), 1);
+
+        $paginator = new LengthAwarePaginator(
+            collect(),
+            0,
+            $perPage,
+            $page,
+            [
+                'path' => url()->current(),
+                'query' => $request->query(),
+            ]
+        );
+
+        return $this->buildPaginatedPayload($paginator, [], [
+            'filters' => [
+                'fields' => [],
+            ],
+            'resource' => [
+                'key' => $resource,
+                'label' => $label,
+                'available' => false,
+                'capabilities' => [
+                    'create' => false,
+                    'update' => false,
+                    'delete' => false,
+                    'bulk' => false,
+                ],
+            ],
+            'unavailable_reason' => $reason,
+        ]);
     }
 
     /**

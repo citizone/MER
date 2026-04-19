@@ -116,6 +116,12 @@ jobs:
             git checkout "$DEPLOY_BRANCH"
             git pull --ff-only origin "$DEPLOY_BRANCH"
 
+            # Keep MER Vue bundle in sync with tracked plugin source.
+            if [ -f apps/backend/platform/plugins/mer/public/js/mer-admin-vue.js ]; then
+              mkdir -p apps/backend/public/vendor/core/plugins/mer/js
+              cp apps/backend/platform/plugins/mer/public/js/mer-admin-vue.js apps/backend/public/vendor/core/plugins/mer/js/mer-admin-vue.js
+            fi
+
             if command -v pnpm >/dev/null 2>&1; then
               if [ -f pnpm-lock.yaml ]; then
                 pnpm install --frozen-lockfile || pnpm install --no-frozen-lockfile
