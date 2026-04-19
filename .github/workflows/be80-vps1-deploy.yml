@@ -136,7 +136,11 @@ jobs:
               cd apps/backend
 
               if command -v composer >/dev/null 2>&1; then
-                composer install --no-interaction --prefer-dist --optimize-autoloader --no-dev
+                if php -r 'exit((PHP_MAJOR_VERSION > 8 || (PHP_MAJOR_VERSION == 8 && PHP_MINOR_VERSION >= 4)) ? 0 : 1);'; then
+                  COMPOSER_ALLOW_SUPERUSER=1 composer install --no-interaction --prefer-dist --optimize-autoloader --no-dev
+                else
+                  echo "Skip composer install: PHP $(php -r 'echo PHP_VERSION;') < 8.4 (composer.lock requires Symfony 8)."
+                fi
               fi
 
               php artisan migrate --force
