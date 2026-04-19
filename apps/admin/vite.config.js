@@ -10,7 +10,6 @@ const allowedHosts = (process.env.VITE_ALLOWED_HOSTS || process.env.ALLOWED_HOST
 const defaultAllowedHosts = [
   'localhost',
   '127.0.0.1',
-  'admin.camthao.shop',
   'admin.victormer.com',
   'api.victormer.com',
   'victormer.com',
