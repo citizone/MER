@@ -32,6 +32,7 @@
             $merAdminVueVersion = file_exists($merAdminVueScriptPath) ? filemtime($merAdminVueScriptPath) : time();
         @endphp
         @include('plugins/mer::partials.api-session-bootstrap')
+        <script src="{{ asset('vendor/core/core/base/libraries/vue.global.min.js') }}"></script>
         <script src="{{ asset('vendor/core/plugins/mer/js/mer-admin-vue.js') }}?v={{ $merAdminVueVersion }}"></script>
     @endpush
 @endonce
