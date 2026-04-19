@@ -63,11 +63,11 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 30
     env:
-      DEPLOY_HOST: ${{ secrets.VPS1_HOST || secrets.VPS_HOST_1 || vars.VPS1_HOST || vars.VPS_HOST_1 }}
+      DEPLOY_HOST: ${{ secrets.VPS1_HOST || secrets.VPS_HOST_1 || vars.VPS1_HOST || vars.VPS_HOST_1 || secrets.VPS_HOST || vars.VPS_HOST }}
       DEPLOY_USERNAME: ${{ secrets.VPS1_USERNAME || secrets.VPS_USERNAME_1 || vars.VPS1_USERNAME || vars.VPS_USERNAME_1 || secrets.VPS_USERNAME || vars.VPS_USERNAME }}
       DEPLOY_SSH_KEY: ${{ secrets.VPS1_SSH_KEY || secrets.VPS_SSH_KEY_1 || secrets.VPS_SSH_KEY }}
       DEPLOY_PORT: ${{ secrets.VPS1_PORT || vars.VPS1_PORT || secrets.VPS_PORT_1 || vars.VPS_PORT_1 || secrets.VPS_PORT || vars.VPS_PORT || '22' }}
-      DEPLOY_PROJECT_PATH: ${{ secrets.VPS1_PROJECT_PATH || vars.VPS1_PROJECT_PATH || '/www/wwwroot/api.victormer.com' }}
+      DEPLOY_PROJECT_PATH: ${{ secrets.VPS1_PROJECT_PATH || vars.VPS1_PROJECT_PATH || secrets.VPS_PROJECT_PATH || vars.VPS_PROJECT_PATH || '/www/wwwroot/backend.camthao.shop' }}
     steps:
       - name: Validate deploy configuration
         shell: bash
