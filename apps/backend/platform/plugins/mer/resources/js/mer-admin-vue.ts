@@ -10537,112 +10537,89 @@ function bootMerAdminVue(): void {
     const roots = Array.from(document.querySelectorAll<HTMLElement>('[data-mer-vue-page]'))
 
     roots.forEach((root) => {
+        if (root.dataset.merVueMounted === '1') {
+            return
+        }
+
         const page = String(root.dataset.merVuePage || '').trim()
+
+        if (page === '') {
+            return
+        }
+
         const config = resolveConfig(root)
+        let mounted = false
 
         if (page === 'dashboard') {
             mountDashboardPage(root, config)
+            mounted = true
 
-            return
-        }
-
-        if (page === 'customers') {
+        } else if (page === 'customers') {
             mountCustomersPage(root, config)
-
-            return
-        }
-
-        if (page === 'customer-editor') {
+            mounted = true
+        } else if (page === 'customer-editor') {
             mountCustomerEditorPage(root, config)
-
-            return
-        }
-
-        if (page === 'blogs-settings') {
+            mounted = true
+        } else if (page === 'blogs-settings') {
             mountBlogsSettingsPage(root, config)
-
-            return
-        }
-
-        if (page === 'super-admin-hub') {
+            mounted = true
+        } else if (page === 'super-admin-hub') {
             mountSuperAdminHubPage(root, config)
-
-            return
-        }
-
-        if (page === 'blog-posts') {
+            mounted = true
+        } else if (page === 'blog-posts') {
             mountBlogPostsPage(root, config)
-
-            return
-        }
-
-        if (page === 'blog-post-editor') {
+            mounted = true
+        } else if (page === 'blog-post-editor') {
             mountBlogPostEditorPage(root, config)
-
-            return
-        }
-
-        if (page === 'taxonomy-editor') {
+            mounted = true
+        } else if (page === 'taxonomy-editor') {
             mountTaxonomyEditorPage(root, config)
-
-            return
-        }
-
-        if (page === 'category-editor') {
+            mounted = true
+        } else if (page === 'category-editor') {
             mountCategoryEditorPage(root, config)
-
-            return
-        }
-
-        if (page === 'resource-table') {
+            mounted = true
+        } else if (page === 'resource-table') {
             mountResourceTablePage(root, config)
-
-            return
-        }
-
-        if (page === 'blog-posts-reports') {
+            mounted = true
+        } else if (page === 'blog-posts-reports') {
             mountBlogPostsReportsPage(root, config)
-
-            return
-        }
-
-        if (page === 'blog-categories') {
+            mounted = true
+        } else if (page === 'blog-categories') {
             mountTaxonomyIndexPage(root, config, {
                 resource: 'blog-categories',
                 title: 'Blog Categories',
             })
-
-            return
-        }
-
-        if (page === 'blog-tags') {
+            mounted = true
+        } else if (page === 'blog-tags') {
             mountTaxonomyIndexPage(root, config, {
                 resource: 'blog-tags',
                 title: 'Blog Tags',
             })
-
-            return
-        }
-
-        if (page === 'blog-categories-reports') {
+            mounted = true
+        } else if (page === 'blog-categories-reports') {
             mountTaxonomyReportsPage(root, config, {
                 resource: 'blog-categories',
                 linkResource: 'blog-post-categories',
                 idField: 'category_id',
                 title: 'Blog Category',
             })
-
-            return
-        }
-
-        if (page === 'blog-tags-reports') {
+            mounted = true
+        } else if (page === 'blog-tags-reports') {
             mountTaxonomyReportsPage(root, config, {
                 resource: 'blog-tags',
                 linkResource: 'blog-post-tags',
                 idField: 'tag_id',
                 title: 'Blog Tag',
             })
+            mounted = true
         }
+
+        if (!mounted) {
+            console.warn(`[MER Vue] Unknown page type: ${page}`)
+            return
+        }
+
+        root.dataset.merVueMounted = '1'
     })
 }
 
