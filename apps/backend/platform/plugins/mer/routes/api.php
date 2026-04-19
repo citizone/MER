@@ -29,6 +29,11 @@ use Botble\Mer\Http\Middleware\EnsureApiTokenAccess;
 use Botble\Mer\Http\Middleware\EnsureSuperAdminApiAccess;
 use Botble\Mer\Http\Middleware\EnsureAdminApiAccess;
 
+// Backward-compatible MER admin auth login alias (legacy clients may omit /mer prefix)
+Route::prefix('api/v1')->middleware('api')->group(function (): void {
+    Route::post('admin/auth/login', [MerAdminAuthController::class, 'login']);
+});
+
 // All Mer APIs under /api/v1/mer prefix
 Route::prefix('api/v1/mer')->middleware('api')->group(function () {
     $merTokenMiddleware = [AuthenticateMerApiToken::class, EnsureApiTokenAccess::class];
