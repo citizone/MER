@@ -49,7 +49,7 @@ export default defineConfig({
     dedupe: ['vue', 'lottie-web', 'simplebar-vue']
   },
   server: {
-    port: process.env.PORT ? parseInt(process.env.PORT) : 8086,
+    port: process.env.PORT ? parseInt(process.env.PORT) : 8088,
     host: true,
     allowedHosts: mergedAllowedHosts,
     hmr: {
@@ -57,7 +57,7 @@ export default defineConfig({
     }
   },
   preview: {
-    port: process.env.PORT ? parseInt(process.env.PORT) : 8086,
+    port: process.env.PORT ? parseInt(process.env.PORT) : 8088,
     host: true,
     allowedHosts: mergedAllowedHosts
   },

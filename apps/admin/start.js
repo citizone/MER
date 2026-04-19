@@ -3,7 +3,7 @@
 const { spawn } = require('child_process');
 const path = require('path');
 
-const port = process.env.PORT || 8086;
+const port = process.env.PORT || 8088;
 const distPath = path.join(__dirname, 'dist');
 
 console.log(`Starting admin server on port ${port}`);

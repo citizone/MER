@@ -1,14 +1,14 @@
 #!/bin/bash
 
 echo "======================================"
-echo "  Admin Main Dev Server Manager"
+echo "  Victor Admin Dev Server Manager"
 echo "======================================"
 
-# Check if a dev server is already running on port 8086
-PID=$(lsof -ti:8086 2>/dev/null)
+# Check if a dev server is already running on port 8088
+PID=$(lsof -ti:8088 2>/dev/null)
 
 if [ ! -z "$PID" ]; then
-    echo "⚠️  Found existing dev server running on port 8086 (PID: $PID)"
+    echo "⚠️  Found existing dev server running on port 8088 (PID: $PID)"
     echo "🔄 Stopping old server..."
     kill -9 $PID 2>/dev/null
     sleep 2

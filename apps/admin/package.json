@@ -6,7 +6,7 @@
     "serve": "vite",
     "dev": "vite",
     "dev:clean": "./dev.sh",
-    "dev:stop": "lsof -ti:8086 | xargs kill -9 2>/dev/null || echo 'No server running'",
+    "dev:stop": "lsof -ti:8088 | xargs kill -9 2>/dev/null || echo 'No server running'",
     "build": "NODE_OPTIONS='--max-old-space-size=3072' vite build",
     "preview": "sh -c '[ -f dist/index.html ] || npm run build; vite preview \"$@\"' --",
     "lint": "if [ -f eslint.config.js ] || [ -f eslint.config.mjs ] || [ -f .eslintrc.js ] || [ -f .eslintrc.cjs ] || [ -f .eslintrc.json ] || [ -f .eslintrc.yml ] || [ -f .eslintrc.yaml ]; then eslint . --ext .vue,.js,.jsx,.cjs,.mjs --fix; else echo 'Skip lint: ESLint config missing'; fi"
