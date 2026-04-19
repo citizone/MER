@@ -143,8 +143,12 @@ export default {
     async loginViaManagementApi(credential) {
       // Backend MER yêu cầu field "email" (nhưng chấp nhận chuỗi login dạng email/username/phone).
       const payload = { email: credential, password: this.password };
+      const apiBaseUrl = String(resolveApiBaseUrl() || "").replace(/\/+$/, "");
+      const loginUrl = /\/mer$/i.test(apiBaseUrl)
+        ? `${apiBaseUrl}/admin/auth/login`
+        : `${apiBaseUrl}/mer/admin/auth/login`;
 
-      const response = await axios.post(`${resolveApiBaseUrl()}/admin/auth/login`, payload, {
+      const response = await axios.post(loginUrl, payload, {
         headers: buildAuthHeaders(),
       });
 
