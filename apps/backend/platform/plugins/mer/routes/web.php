@@ -171,11 +171,9 @@ Route::group(['namespace' => 'Botble\\Mer\\Http\\Controllers'], function (): voi
                     'permission' => 'mer.home',
                 ]);
 
-                Route::get('products/reports', [
-                    'as' => 'products.reports',
-                    'uses' => 'MerWorkspaceController@index',
-                    'permission' => 'mer.home',
-                ]);
+                Route::get('products/reports', function () {
+                    return view('plugins/mer::products.reports');
+                })->name('products.reports')->middleware('core.permission:mer.home');
 
                 Route::get('products/logs', [
                     'as' => 'products.logs',

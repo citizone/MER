@@ -1,11 +1,13 @@
 import { createApp } from 'vue'
 import MerDashboard from './components/MerDashboard.vue'
 import MerCustomers from './components/MerCustomers.vue'
+import MerProductsReports from './components/MerProductsReports.vue'
 
 // Component registry
 const components: Record<string, any> = {
   dashboard: MerDashboard,
   customers: MerCustomers,
+  'products-reports': MerProductsReports,
 }
 
 console.log('[MER Vue] Initializing...')
