@@ -25,7 +25,8 @@ class MerContactPageApiController extends BaseApiController
      *
      * Trả về dữ liệu trang liên hệ cho frontend-public.
      *
-     * @group MER      * @subgroup Contact Page
+     * @group MER
+ * @subgroup Contact Page
      * @operationId getContactPageInfo
      *
      * @header Accept string required Example: application/json
@@ -81,7 +82,8 @@ class MerContactPageApiController extends BaseApiController
      * Endpoint này nhận cả field rút gọn (`title`, `email`, `map.latitude`) và field legacy
      * (`mer_frontend_contact_page_title`, `mer_frontend_contact_page_email`, `mer_frontend_contact_page_map_latitude`...).
      *
-     * @group MER      * @subgroup Contact Page
+     * @group MER
+ * @subgroup Contact Page
      * @operationId updateContactPageInfo
      *
      * @header Accept string required Example: application/json
@@ -200,7 +202,8 @@ class MerContactPageApiController extends BaseApiController
      * Nhận dữ liệu form liên hệ từ frontend contact page.
      * Endpoint này hỗ trợ trực tiếp định dạng `fullName`, `title` của frontend.
      *
-     * @group MER      * @subgroup Contact Page
+     * @group MER
+ * @subgroup Contact Page
      * @operationId sendContactFormFromContactPage
      *
      * @header Accept string required Example: application/json
@@ -355,7 +358,8 @@ class MerContactPageApiController extends BaseApiController
      *
      * Đây là API trả về tất cả contact gửi về (dùng trong admin Mer).
      *
-     * @group MER      * @subgroup Contact Page
+     * @group MER
+ * @subgroup Contact Page
      * @operationId getContactSubmissions
      *
      * @header Accept string required Example: application/json

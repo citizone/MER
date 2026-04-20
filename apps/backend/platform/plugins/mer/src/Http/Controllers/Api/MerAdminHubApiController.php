@@ -11,7 +11,6 @@ use Botble\ACL\Models\User;
 use Botble\ACL\Services\ActivateUserService;
 use Botble\Base\Supports\Helper;
 use Botble\Contact\Models\Contact;
-use Botble\Ecommerce\Models\Discount;
 use Botble\PluginManagement\Services\PluginService;
 use Botble\Mer\Models\MerAccessToken;
 use Botble\Mer\Models\MerAffiliateCommission;
@@ -30,6 +29,7 @@ use Botble\Mer\Models\MerCategory;
 use Botble\Mer\Models\MerCategoryActivityLog;
 use Botble\Mer\Models\MerCustomer;
 use Botble\Mer\Models\MerCustomerActivityLog;
+use Botble\Mer\Models\MerDiscount;
 use Botble\Mer\Models\MerFrontendPage;
 use Botble\Mer\Models\MerMediaAlbum;
 use Botble\Mer\Models\MerMediaAlbumItem;
@@ -62,7 +62,8 @@ use Illuminate\Support\Str;
 use Throwable;
 
 /**
- * @group MER  * @subgroup Admin Hub
+ * @group MER
+ * @subgroup Admin Hub
  * @authenticated
  */
 class MerAdminHubApiController extends BaseApiController
@@ -3604,7 +3605,7 @@ class MerAdminHubApiController extends BaseApiController
             'discounts' => [
                 'group' => 'Orders',
                 'label' => 'Discounts',
-                'model' => Discount::class,
+                'model' => MerDiscount::class,
                 'search' => ['title', 'code', 'description'],
                 'filters' => ['type', 'target', 'apply_via_url', 'display_at_checkout'],
                 'fillable' => [
@@ -3622,8 +3623,8 @@ class MerAdminHubApiController extends BaseApiController
                     'title', 'code', 'type', 'target', 'value', 'quantity', 'total_used',
                     'apply_via_url', 'display_at_checkout', 'updated_at',
                 ],
-                'edit_route' => 'discounts.edit',
-                'create_route' => 'discounts.create',
+                'edit_route' => 'mer.system-access.discounts',
+                'create_route' => 'mer.system-access.discounts',
             ],
             'order-items' => [
                 'group' => 'Orders',

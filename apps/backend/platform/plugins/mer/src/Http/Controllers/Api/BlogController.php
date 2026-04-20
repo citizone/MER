@@ -8,7 +8,8 @@ use Botble\Mer\Http\Resources\BlogPostResource;
 use Illuminate\Http\Request;
 
 /**
- * @group MER  * @subgroup Blogs
+ * @group MER
+ * @subgroup Blogs
  * 
  * APIs for managing blog posts
  */

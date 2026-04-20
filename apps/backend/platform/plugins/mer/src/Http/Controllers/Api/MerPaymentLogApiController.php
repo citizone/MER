@@ -8,7 +8,8 @@ use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 
 /**
- * @group MER  * @subgroup Payment Logs
+ * @group MER
+ * @subgroup Payment Logs
  * @authenticated
  */
 class MerPaymentLogApiController extends BaseApiController

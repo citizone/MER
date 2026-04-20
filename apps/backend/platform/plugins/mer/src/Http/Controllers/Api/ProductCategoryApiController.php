@@ -10,7 +10,8 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Str;
 
 /**
- * @group MER  * @subgroup Product
+ * @group MER
+ * @subgroup Product
  */
 class ProductCategoryApiController extends BaseApiController
 {

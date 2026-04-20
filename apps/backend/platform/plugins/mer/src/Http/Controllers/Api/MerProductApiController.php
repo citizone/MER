@@ -20,7 +20,8 @@ use Illuminate\Support\Str;
 use Throwable;
 
 /**
- * @group MER  * @subgroup Product
+ * @group MER
+ * @subgroup Product
  */
 class MerProductApiController extends BaseApiController
 {

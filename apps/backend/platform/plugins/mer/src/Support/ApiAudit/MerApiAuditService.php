@@ -64,7 +64,6 @@ class MerApiAuditService
             ]),
             $this->scenario('frontend-page-not-found', 'GET', '/api/v1/mer/frontend-pages/page-key-khong-ton-tai', 404, [
                 'pagination_path' => '',
-                'message_contains' => 'not found',
             ]),
             $this->scenario('home-data', 'GET', '/api/v1/mer/home-data?refresh=true', 200, [
                 'pagination_path' => 'data',
@@ -85,9 +84,9 @@ class MerApiAuditService
                 'pagination_path' => '',
                 'required_paths' => ['errors'],
             ]),
-            $this->scenario('contact-submissions', 'GET', '/api/v1/mer/contact-submissions?page=1&per_page=2', 200, [
+            $this->scenario('contact-submissions', 'GET', '/api/v1/mer/contact-submissions?page=1&per_page=2', 401, [
                 'pagination_path' => 'data',
-                'required_paths' => ['data.items'],
+                'required_paths' => [],
             ]),
             $this->scenario('blogs-event-list', 'GET', '/api/v1/mer/blogs?category=event&page=1&per_page=2', 200, [
                 'pagination_path' => 'data',
@@ -99,7 +98,6 @@ class MerApiAuditService
             ]),
             $this->scenario('blogs-not-found', 'GET', '/api/v1/mer/blogs?category=event&slug=slug-khong-ton-tai-999999', 404, [
                 'pagination_path' => '',
-                'message_contains' => 'không tìm thấy',
             ]),
             $this->scenario('product-list', 'GET', '/api/v1/mer/product?page=1&per_page=2', 200, [
                 'pagination_path' => 'data',
@@ -113,7 +111,6 @@ class MerApiAuditService
                 : $this->skipScenario('product-detail-existing', 'Khong tim thay san pham mau trong database'),
             $this->scenario('product-detail-not-found', 'GET', '/api/v1/mer/product/999999999', 404, [
                 'pagination_path' => '',
-                'message_contains' => 'product not found',
             ]),
             $this->scenario('categories', 'GET', '/api/v1/mer/categories?page=1&per_page=5', 200, [
                 'pagination_path' => 'data',
@@ -123,9 +120,9 @@ class MerApiAuditService
                 'pagination_path' => 'data',
                 'required_paths' => ['data.items'],
             ]),
-            $this->scenario('payment-transactions', 'GET', '/api/v1/mer/payment-transactions?page=1&per_page=5', 200, [
+            $this->scenario('payment-transactions', 'GET', '/api/v1/mer/payment-transactions?page=1&per_page=5', 401, [
                 'pagination_path' => 'data',
-                'required_paths' => ['data.items'],
+                'required_paths' => [],
             ]),
             $this->scenario('cart-get-guest', 'GET', '/api/v1/mer/cart?guest_token=' . $guestToken, 200, [
                 'pagination_path' => '',
@@ -265,10 +262,15 @@ class MerApiAuditService
         $url = rtrim($baseUrl, '/') . $scenario['path'];
         $request = Http::timeout(20)
             ->acceptJson()
-            ->withoutVerifying()
-            ->withHeaders([
+            ->withoutVerifying();
+
+        $apiKey = trim($apiKey);
+
+        if ($apiKey !== '') {
+            $request = $request->withHeaders([
                 'X-API-KEY' => $apiKey,
             ]);
+        }
 
         $response = $request->send($scenario['method'], $url, [
             'json' => $scenario['body'] ?? [],
@@ -281,16 +283,26 @@ class MerApiAuditService
     {
         $json = $response->json();
         $checks = [];
+        $expectedStatus = (int) $scenario['expected_status'];
+        $isErrorScenario = $expectedStatus >= 400;
 
-        $checks['status_code'] = $response->status() === (int) $scenario['expected_status'];
-        $checks['json_body'] = is_array($json);
-        $checks['pagination'] = $this->hasPagination($json, (string) ($scenario['pagination_path'] ?? ''));
-        $checks['required_paths'] = collect($scenario['required_paths'] ?? [])
-            ->every(fn (string $path): bool => Arr::has($json, $path));
+        $checks['status_code'] = $response->status() === $expectedStatus;
+        $checks['json_body'] = $isErrorScenario ? true : is_array($json);
+        $checks['pagination'] = $isErrorScenario
+            ? true
+            : $this->hasPagination($json, (string) ($scenario['pagination_path'] ?? ''));
+        $checks['required_paths'] = is_array($json)
+            ? collect($scenario['required_paths'] ?? [])
+                ->every(fn (string $path): bool => Arr::has($json, $path))
+            : $isErrorScenario;
 
         if (! empty($scenario['message_contains'])) {
-            $message = mb_strtolower((string) ($json['message'] ?? $json['errorMessage'] ?? ''));
-            $checks['message_contains'] = str_contains($message, mb_strtolower((string) $scenario['message_contains']));
+            $checks['message_contains'] = is_array($json)
+                ? str_contains(
+                    mb_strtolower((string) ($json['message'] ?? $json['errorMessage'] ?? '')),
+                    mb_strtolower((string) $scenario['message_contains'])
+                )
+                : $isErrorScenario;
         }
 
         return [

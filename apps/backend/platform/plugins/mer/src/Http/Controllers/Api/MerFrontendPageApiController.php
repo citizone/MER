@@ -10,7 +10,8 @@ use Illuminate\Http\Request;
 use Illuminate\Validation\ValidationException;
 
 /**
- * @group MER  * @subgroup Frontend Pages
+ * @group MER
+ * @subgroup Frontend Pages
  */
 class MerFrontendPageApiController extends BaseApiController
 {

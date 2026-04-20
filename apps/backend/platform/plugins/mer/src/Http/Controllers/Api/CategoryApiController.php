@@ -11,7 +11,8 @@ use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Str;
 
 /**
- * @group MER  * @subgroup Categories
+ * @group MER
+ * @subgroup Categories
  */
 class CategoryApiController extends BaseApiController
 {

@@ -19,7 +19,8 @@ use Illuminate\Http\Request;
 use Illuminate\Validation\ValidationException;
 
 /**
- * @group MER  * @subgroup Orders
+ * @group MER
+ * @subgroup Orders
  */
 class MerCustomerOrderApiController extends BaseApiController
 {

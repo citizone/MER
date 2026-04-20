@@ -21,7 +21,8 @@ class MerHomeDataApiController extends BaseApiController
      * Trả về toàn bộ dữ liệu cần thiết cho trang home frontend với đầy đủ 9 section
      * và meta phân trang đồng nhất để frontend dùng chung contract.
      *
-     * @group MER      * @subgroup Home
+     * @group MER
+ * @subgroup Home
      * @operationId getHomeData
      *
      * @header Accept string required Example: application/json
@@ -120,7 +121,8 @@ class MerHomeDataApiController extends BaseApiController
      * Cập nhật dữ liệu cho trang home frontend bằng setting keys của Mer.
      * Nếu muốn xem ngay dữ liệu mới có thể truyền thêm query `sections`.
      *
-     * @group MER      * @subgroup Home
+     * @group MER
+ * @subgroup Home
      * @operationId updateHomeData
      *
      * @header Accept string required Example: application/json

@@ -10,7 +10,8 @@ use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 
 /**
- * @group MER  * @subgroup Customer Management
+ * @group MER
+ * @subgroup Customer Management
  *
  * Admin CRUD API for MER customers (super admin included).
  * @authenticated

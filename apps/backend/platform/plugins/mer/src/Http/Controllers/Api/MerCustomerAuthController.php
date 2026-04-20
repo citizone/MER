@@ -14,7 +14,8 @@ use Illuminate\Support\Carbon;
 use Throwable;
 
 /**
- * @group MER  * @subgroup Customer Auth
+ * @group MER
+ * @subgroup Customer Auth
  * 
  * Customer authentication and profile
  */

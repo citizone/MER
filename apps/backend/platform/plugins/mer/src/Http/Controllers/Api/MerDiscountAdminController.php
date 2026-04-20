@@ -3,17 +3,19 @@
 namespace Botble\Mer\Http\Controllers\Api;
 
 use App\Http\Controllers\API\BaseApiController;
-use Botble\Ecommerce\Models\Discount;
 use Botble\Mer\Http\Resources\MerDiscountAdminResource;
+use Botble\Mer\Models\MerDiscount;
 use Botble\Mer\Models\MerCustomer;
 use Botble\Mer\Services\MerDiscountAdminService;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Schema;
 use Illuminate\Validation\Rule;
 
 /**
- * @group MER  * @subgroup Discount Management
+ * @group MER
+ * @subgroup Discount Management
  *
  * Admin CRUD API for discounts/coupons (super admin included).
  * @authenticated
@@ -26,16 +28,35 @@ class MerDiscountAdminController extends BaseApiController
 
     public function index(Request $request): JsonResponse
     {
+        $perPage = $this->resolvePerPage($request, 20, 100);
+
+        if (! $this->isDiscountStorageAvailable()) {
+            if (! $this->hasAdminPrivileges($request)) {
+                return $this->apiSuccessResponse(
+                    $this->emptyDiscountPayload($perPage),
+                    'Checkout discounts retrieved successfully'
+                );
+            }
+
+            return $this->apiSuccessResponse(
+                array_merge($this->emptyDiscountPayload($perPage), [
+                    'summary' => $this->emptyDiscountSummary(),
+                    'filters' => $this->emptyDiscountFilters(),
+                ]),
+                'Admin discounts retrieved successfully'
+            );
+        }
+
         if (! $this->hasAdminPrivileges($request)) {
             $discounts = $this->buildCheckoutQuery($request)
                 ->orderByDesc('start_date')
                 ->orderByDesc('id')
-                ->paginate($this->resolvePerPage($request, 20, 100))
+                ->paginate($perPage)
                 ->appends($request->query());
 
             return $this->apiPaginatedResponse(
                 $discounts,
-                $discounts->getCollection()->map(fn (Discount $discount): array => $this->transformDiscount($discount))->values(),
+                $discounts->getCollection()->map(fn (MerDiscount $discount): array => $this->transformDiscount($discount))->values(),
                 'Checkout discounts retrieved successfully'
             );
         }
@@ -49,11 +70,11 @@ class MerDiscountAdminController extends BaseApiController
             'sort_direction' => (string) $request->input('sort_direction', $request->input('sort_order', 'desc')),
         ];
 
-        $discounts = $this->discountService->paginate($filters, $this->resolvePerPage($request, 20, 100));
+        $discounts = $this->discountService->paginate($filters, $perPage);
 
         return $this->apiPaginatedResponse(
             $discounts,
-            $discounts->getCollection()->map(fn (Discount $discount): array => $this->transformDiscount($discount))->values(),
+            $discounts->getCollection()->map(fn (MerDiscount $discount): array => $this->transformDiscount($discount))->values(),
             'Admin discounts retrieved successfully',
             [
                 'summary' => $this->discountService->stats(),
@@ -64,6 +85,10 @@ class MerDiscountAdminController extends BaseApiController
 
     public function show(Request $request, int $id): JsonResponse
     {
+        if (! $this->isDiscountStorageAvailable()) {
+            return $this->apiNotFoundResponse('Discount not found');
+        }
+
         if (! $this->hasAdminPrivileges($request)) {
             $discount = $this->buildCheckoutQuery($request)
                 ->whereKey($id)
@@ -93,6 +118,10 @@ class MerDiscountAdminController extends BaseApiController
 
     public function store(Request $request): JsonResponse
     {
+        if (! $this->isDiscountStorageAvailable()) {
+            return $this->discountStorageUnavailableResponse();
+        }
+
         $validated = $this->validatePayload($request);
 
         if (($validated['type'] ?? '') === 'coupon' && empty($validated['code'])) {
@@ -110,6 +139,10 @@ class MerDiscountAdminController extends BaseApiController
 
     public function update(Request $request, int $id): JsonResponse
     {
+        if (! $this->isDiscountStorageAvailable()) {
+            return $this->discountStorageUnavailableResponse();
+        }
+
         $discount = $this->discountService->findById($id);
 
         if (! $discount) {
@@ -136,6 +169,10 @@ class MerDiscountAdminController extends BaseApiController
 
     public function destroy(int $id): JsonResponse
     {
+        if (! $this->isDiscountStorageAvailable()) {
+            return $this->discountStorageUnavailableResponse();
+        }
+
         $discount = $this->discountService->findById($id);
 
         if (! $discount) {
@@ -149,9 +186,13 @@ class MerDiscountAdminController extends BaseApiController
 
     public function bulk(Request $request): JsonResponse
     {
+        if (! $this->isDiscountStorageAvailable()) {
+            return $this->discountStorageUnavailableResponse();
+        }
+
         $validated = $request->validate([
             'ids' => ['required', 'array', 'min:1'],
-            'ids.*' => ['integer', 'distinct', 'exists:ec_discounts,id'],
+            'ids.*' => ['integer', 'distinct', 'exists:mer_discounts,id'],
             'action' => ['required', 'in:delete,enable_checkout,disable_checkout,enable_apply_via_url,disable_apply_via_url'],
         ]);
 
@@ -166,6 +207,12 @@ class MerDiscountAdminController extends BaseApiController
 
     public function stats(): JsonResponse
     {
+        if (! $this->isDiscountStorageAvailable()) {
+            return $this->apiSuccessResponse([
+                'summary' => $this->emptyDiscountSummary(),
+            ], 'Admin discount stats retrieved successfully');
+        }
+
         return $this->apiSuccessResponse([
             'summary' => $this->discountService->stats(),
         ], 'Admin discount stats retrieved successfully');
@@ -173,6 +220,12 @@ class MerDiscountAdminController extends BaseApiController
 
     public function options(): JsonResponse
     {
+        if (! $this->isDiscountStorageAvailable()) {
+            return $this->apiSuccessResponse([
+                'filters' => $this->emptyDiscountFilters(),
+            ], 'Admin discount filter options retrieved successfully');
+        }
+
         return $this->apiSuccessResponse([
             'filters' => $this->filterOptions(),
         ], 'Admin discount filter options retrieved successfully');
@@ -202,7 +255,7 @@ class MerDiscountAdminController extends BaseApiController
     {
         $search = trim((string) $request->input('search', $request->input('q', '')));
 
-        return Discount::query()
+        return MerDiscount::query()
             ->where('display_at_checkout', true)
             ->whereNotNull('code')
             ->where('code', '!=', '')
@@ -233,7 +286,7 @@ class MerDiscountAdminController extends BaseApiController
 
     protected function validatePayload(Request $request, bool $isUpdate = false, ?int $id = null): array
     {
-        $codeUniqueRule = Rule::unique('ec_discounts', 'code');
+        $codeUniqueRule = Rule::unique('mer_discounts', 'code');
 
         if ($isUpdate && $id) {
             $codeUniqueRule = $codeUniqueRule->ignore($id);
@@ -263,7 +316,11 @@ class MerDiscountAdminController extends BaseApiController
 
     protected function filterOptions(): array
     {
-        $targets = Discount::query()
+        if (! $this->isDiscountStorageAvailable()) {
+            return $this->emptyDiscountFilters();
+        }
+
+        $targets = MerDiscount::query()
             ->whereNotNull('target')
             ->where('target', '!=', '')
             ->distinct()
@@ -281,8 +338,55 @@ class MerDiscountAdminController extends BaseApiController
         ];
     }
 
-    protected function transformDiscount(Discount $discount): array
+    protected function transformDiscount(MerDiscount $discount): array
     {
         return (new MerDiscountAdminResource($discount))->resolve();
+    }
+
+    protected function isDiscountStorageAvailable(): bool
+    {
+        return class_exists(MerDiscount::class) && Schema::hasTable('mer_discounts');
+    }
+
+    protected function discountStorageUnavailableResponse(): JsonResponse
+    {
+        return $this->apiValidationErrorResponse([
+            'discount' => ['Discount storage is not available.'],
+        ], 'Discount module is not available');
+    }
+
+    protected function emptyDiscountPayload(int $perPage): array
+    {
+        return [
+            'items' => [],
+            'page' => 1,
+            'per_page' => $perPage,
+            'total' => 0,
+            'last_page' => 1,
+        ];
+    }
+
+    protected function emptyDiscountSummary(): array
+    {
+        return [
+            'total' => 0,
+            'active' => 0,
+            'expired' => 0,
+            'coupon' => 0,
+            'promotion' => 0,
+            'display_at_checkout' => 0,
+            'apply_via_url' => 0,
+        ];
+    }
+
+    protected function emptyDiscountFilters(): array
+    {
+        return [
+            'types' => ['coupon', 'promotion'],
+            'targets' => [],
+            'active_options' => ['active', 'inactive'],
+            'sorts' => ['id', 'title', 'code', 'type', 'target', 'value', 'quantity', 'total_used', 'start_date', 'end_date', 'created_at', 'updated_at'],
+            'sort_directions' => ['asc', 'desc'],
+        ];
     }
 }

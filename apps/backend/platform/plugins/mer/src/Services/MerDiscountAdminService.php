@@ -2,7 +2,7 @@
 
 namespace Botble\Mer\Services;
 
-use Botble\Ecommerce\Models\Discount;
+use Botble\Mer\Models\MerDiscount;
 use Botble\Mer\Repositories\Interfaces\MerDiscountRepositoryInterface;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 use Illuminate\Support\Str;
@@ -18,22 +18,22 @@ class MerDiscountAdminService
         return $this->discounts->paginateForAdmin($filters, $perPage);
     }
 
-    public function findById(int $id): ?Discount
+    public function findById(int $id): ?MerDiscount
     {
         return $this->discounts->findById($id);
     }
 
-    public function create(array $payload): Discount
+    public function create(array $payload): MerDiscount
     {
         return $this->discounts->create($this->normalizePayload($payload, false));
     }
 
-    public function update(Discount $discount, array $payload): Discount
+    public function update(MerDiscount $discount, array $payload): MerDiscount
     {
         return $this->discounts->update($discount, $this->normalizePayload($payload, true));
     }
 
-    public function delete(Discount $discount): void
+    public function delete(MerDiscount $discount): void
     {
         $this->discounts->delete($discount);
     }
@@ -120,4 +120,3 @@ class MerDiscountAdminService
         return $attributes;
     }
 }
-

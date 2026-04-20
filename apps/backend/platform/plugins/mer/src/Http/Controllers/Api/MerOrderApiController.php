@@ -20,7 +20,8 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 
 /**
- * @group MER  * @subgroup Orders
+ * @group MER
+ * @subgroup Orders
  */
 class MerOrderApiController extends BaseApiController
 {

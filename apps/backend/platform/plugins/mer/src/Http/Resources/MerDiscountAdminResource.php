@@ -2,7 +2,7 @@
 
 namespace Botble\Mer\Http\Resources;
 
-use Botble\Ecommerce\Models\Discount;
+use Botble\Mer\Models\MerDiscount;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\JsonResource;
 
@@ -10,7 +10,7 @@ class MerDiscountAdminResource extends JsonResource
 {
     public function toArray(Request $request): array
     {
-        /** @var Discount $discount */
+        /** @var MerDiscount $discount */
         $discount = $this->resource;
 
         $quantity = $discount->quantity !== null ? (int) $discount->quantity : null;

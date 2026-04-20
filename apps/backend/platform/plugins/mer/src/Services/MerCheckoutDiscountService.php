@@ -4,9 +4,12 @@ namespace Botble\Mer\Services;
 
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Schema;
 
 class MerCheckoutDiscountService
 {
+    protected ?bool $discountStorageAvailable = null;
+
     public function normalizeCouponCode(?string $couponCode): ?string
     {
         $normalized = strtoupper(trim((string) $couponCode));
@@ -52,7 +55,7 @@ class MerCheckoutDiscountService
         }
 
         if ($discount->quantity !== null) {
-            DB::table('ec_discounts')
+            DB::table('mer_discounts')
                 ->where('id', (int) $discount->id)
                 ->update([
                     'total_used' => DB::raw('total_used + 1'),
@@ -69,7 +72,11 @@ class MerCheckoutDiscountService
 
     protected function findDiscountByCode(string $code, bool $lockForUpdate): ?object
     {
-        $query = DB::table('ec_discounts')
+        if (! $this->isDiscountStorageAvailable()) {
+            return null;
+        }
+
+        $query = DB::table('mer_discounts')
             ->select([
                 'id',
                 'title',
@@ -92,6 +99,17 @@ class MerCheckoutDiscountService
         }
 
         return $query->first();
+    }
+
+    protected function isDiscountStorageAvailable(): bool
+    {
+        if ($this->discountStorageAvailable !== null) {
+            return $this->discountStorageAvailable;
+        }
+
+        $this->discountStorageAvailable = Schema::hasTable('mer_discounts');
+
+        return $this->discountStorageAvailable;
     }
 
     protected function evaluateDiscount(object $discount, float $subTotal, string $normalizedCode): array

@@ -2,16 +2,28 @@
 
 namespace Botble\Mer\Repositories\Eloquent;
 
-use Botble\Ecommerce\Models\Discount;
+use Botble\Mer\Models\MerDiscount;
 use Botble\Mer\Repositories\Interfaces\MerDiscountRepositoryInterface;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Pagination\LengthAwarePaginator as BaseLengthAwarePaginator;
+use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Collection;
 
 class MerDiscountRepository implements MerDiscountRepositoryInterface
 {
     public function paginateForAdmin(array $filters, int $perPage): LengthAwarePaginator
     {
+        if (! $this->discountsTableExists()) {
+            return new BaseLengthAwarePaginator(
+                [],
+                0,
+                max(1, $perPage),
+                1,
+                ['path' => request()?->url() ?? '']
+            );
+        }
+
         $query = $this->buildFilteredQuery($filters);
 
         $sortBy = $this->resolveSortBy($filters['sort_by'] ?? null);
@@ -23,40 +35,60 @@ class MerDiscountRepository implements MerDiscountRepositoryInterface
             ->appends($filters);
     }
 
-    public function findById(int $id): ?Discount
+    public function findById(int $id): ?MerDiscount
     {
-        return Discount::query()->find($id);
+        if (! $this->discountsTableExists()) {
+            return null;
+        }
+
+        return MerDiscount::query()->find($id);
     }
 
     public function findByIds(array $ids): Collection
     {
-        return Discount::query()
+        if (! $this->discountsTableExists()) {
+            return collect();
+        }
+
+        return MerDiscount::query()
             ->whereIn('id', collect($ids)->map(fn ($id) => (int) $id)->filter()->values())
             ->get();
     }
 
-    public function create(array $attributes): Discount
+    public function create(array $attributes): MerDiscount
     {
-        return Discount::query()->create($attributes);
+        return MerDiscount::query()->create($attributes);
     }
 
-    public function update(Discount $discount, array $attributes): Discount
+    public function update(MerDiscount $discount, array $attributes): MerDiscount
     {
         $discount->fill($attributes)->save();
 
         return $discount;
     }
 
-    public function delete(Discount $discount): void
+    public function delete(MerDiscount $discount): void
     {
         $discount->delete();
     }
 
     public function stats(): array
     {
-        $query = Discount::query();
-        $activeQuery = $this->applyActiveScope(Discount::query());
-        $expiredQuery = Discount::query()
+        if (! $this->discountsTableExists()) {
+            return [
+                'total' => 0,
+                'active' => 0,
+                'expired' => 0,
+                'coupon' => 0,
+                'promotion' => 0,
+                'display_at_checkout' => 0,
+                'apply_via_url' => 0,
+            ];
+        }
+
+        $query = MerDiscount::query();
+        $activeQuery = $this->applyActiveScope(MerDiscount::query());
+        $expiredQuery = MerDiscount::query()
             ->whereNotNull('end_date')
             ->where('end_date', '<', now());
 
@@ -73,12 +105,16 @@ class MerDiscountRepository implements MerDiscountRepositoryInterface
 
     protected function buildFilteredQuery(array $filters): Builder
     {
+        if (! $this->discountsTableExists()) {
+            return MerDiscount::query()->whereRaw('1 = 0');
+        }
+
         $search = trim((string) ($filters['search'] ?? ''));
         $type = trim((string) ($filters['type'] ?? ''));
         $target = trim((string) ($filters['target'] ?? ''));
         $isActive = trim((string) ($filters['is_active'] ?? ''));
 
-        $query = Discount::query()
+        $query = MerDiscount::query()
             ->when($search !== '', function (Builder $query) use ($search): void {
                 $query->where(function (Builder $builder) use ($search): void {
                     $builder
@@ -157,5 +193,9 @@ class MerDiscountRepository implements MerDiscountRepositoryInterface
     {
         return strtolower(trim((string) $sortDirection)) === 'asc' ? 'asc' : 'desc';
     }
-}
 
+    protected function discountsTableExists(): bool
+    {
+        return Schema::hasTable((new MerDiscount())->getTable());
+    }
+}

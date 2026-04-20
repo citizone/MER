@@ -11,7 +11,8 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Str;
 
 /**
- * @group MER  * @subgroup Payment Methods
+ * @group MER
+ * @subgroup Payment Methods
  */
 class MerPaymentMethodApiController extends BaseApiController
 {

@@ -11,7 +11,8 @@ use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 
 /**
- * @group MER  * @subgroup Payment Transactions
+ * @group MER
+ * @subgroup Payment Transactions
  */
 class MerPaymentTransactionApiController extends BaseApiController
 {

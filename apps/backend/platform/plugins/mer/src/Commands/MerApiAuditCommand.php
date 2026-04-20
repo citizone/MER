@@ -18,7 +18,10 @@ class MerApiAuditCommand extends Command
     public function handle(MerApiAuditService $auditService): int
     {
         $baseUrl = rtrim((string) ($this->option('base-url') ?: config('app.url')), '/');
-        $apiKey = (string) ($this->option('api-key') ?: 'xe5gtdPR8VvnEho1cxodziBmACQtxsJV');
+        $apiKeyOption = trim((string) $this->option('api-key'));
+        $apiKey = $apiKeyOption !== ''
+            ? $apiKeyOption
+            : trim((string) setting('mer_public_api_key', ''));
         $output = (string) $this->option('output');
         $outputPath = str_starts_with($output, '/')
             ? $output
