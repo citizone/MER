@@ -2,14 +2,10 @@
 
 namespace Botble\Mer\Database\Seeders;
 
-use Botble\ACL\Models\User;
 use Botble\Mer\Models\MerCustomer;
 use Botble\Mer\Models\MerCustomerActivityLog;
 use Illuminate\Database\Seeder;
-use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
-use Illuminate\Support\Facades\Schema;
-use Illuminate\Support\Str;
 
 class MerCustomerSeeder extends Seeder
 {
@@ -135,11 +131,6 @@ class MerCustomerSeeder extends Seeder
             'total_payout_amount' => 900000,
         ]);
 
-        $this->syncBotbleSuperAdminUser(
-            email: 'phuc.pham.dev@gmail.com',
-            password: $superAdminPassword
-        );
-
         $appendActivityLog(
             $superAdmin,
             'seeded_super_admin',
@@ -176,60 +167,5 @@ class MerCustomerSeeder extends Seeder
             'Seeded Mer customers: %d items (includes admin + super admin). Super admin email: phuc.pham.dev@gmail.com',
             count($customers) + 2
         ));
-    }
-
-    protected function syncBotbleSuperAdminUser(string $email, string $password): void
-    {
-        if (! class_exists(User::class) || ! Schema::hasTable('users')) {
-            return;
-        }
-
-        /** @var User $user */
-        $user = User::query()->where('email', $email)->first() ?? new User();
-
-        if (! $user->exists) {
-            $user->email = $email;
-            $user->username = 'phuc-mer-super-admin';
-        }
-
-        $user->first_name = 'Phuc';
-        $user->last_name = 'Pham';
-        $user->super_user = 1;
-        $user->manage_supers = 1;
-
-        $permissions = is_array($user->permissions) ? $user->permissions : [];
-        $permissions['superuser'] = true;
-        $user->permissions = $permissions;
-
-        if (! $user->exists || ! Hash::check($password, (string) $user->password)) {
-            $user->password = Hash::make($password);
-        }
-
-        $user->save();
-
-        if (Schema::hasTable('activations')) {
-            $activation = DB::table('activations')
-                ->where('user_id', $user->getKey())
-                ->orderByDesc('id')
-                ->first();
-
-            $payload = [
-                'code' => Str::random(48),
-                'completed' => 1,
-                'completed_at' => now(),
-                'updated_at' => now(),
-            ];
-
-            if ($activation) {
-                DB::table('activations')
-                    ->where('id', $activation->id)
-                    ->update($payload);
-            } else {
-                DB::table('activations')->insert(array_merge($payload, [
-                    'user_id' => $user->getKey(),
-                    'created_at' => now(),
-                ]));
-            }
-        }
     }
 }

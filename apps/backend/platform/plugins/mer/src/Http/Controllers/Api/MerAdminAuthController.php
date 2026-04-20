@@ -3,13 +3,11 @@
 namespace Botble\Mer\Http\Controllers\Api;
 
 use App\Http\Controllers\API\BaseApiController;
-use Botble\ACL\Models\User;
 use Botble\Mer\Models\MerCustomer;
 use Botble\Mer\Services\Auth\MerAccessTokenService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Hash;
-use Illuminate\Support\Str;
 
 /**
  * @group MER  * @subgroup Admin Auth
@@ -25,7 +23,7 @@ class MerAdminAuthController extends BaseApiController
 
         $login = trim((string) $validated['email']);
 
-        $admin = $this->resolveApiAdmin($login, (string) $validated['password']);
+        $admin = $this->resolveMerAdmin($login, (string) $validated['password']);
 
         if (! $admin instanceof MerCustomer) {
             return $this->apiValidationErrorResponse([
@@ -33,8 +31,8 @@ class MerAdminAuthController extends BaseApiController
             ]);
         }
 
-        if (! $this->isActiveSuperAdmin($admin)) {
-            return $this->apiErrorResponse('Only active super admin account can login to MER admin API', 403);
+        if (! $this->isActiveMerAdmin($admin)) {
+            return $this->apiErrorResponse('Only active MER admin account can login to MER admin API', 403);
         }
 
         $admin->touchLastLoginAt();
@@ -59,7 +57,7 @@ class MerAdminAuthController extends BaseApiController
     {
         $admin = $request->user();
 
-        if (! $admin instanceof MerCustomer || ! $this->isActiveSuperAdmin($admin)) {
+        if (! $admin instanceof MerCustomer || ! $this->isActiveMerAdmin($admin)) {
             return $this->apiErrorResponse('Unauthorized', 401);
         }
 
@@ -70,7 +68,7 @@ class MerAdminAuthController extends BaseApiController
     {
         $admin = $request->user();
 
-        if (! $admin instanceof MerCustomer || ! $this->isActiveSuperAdmin($admin)) {
+        if (! $admin instanceof MerCustomer || ! $this->isActiveMerAdmin($admin)) {
             return $this->apiErrorResponse('Unauthorized', 401);
         }
 
@@ -79,15 +77,9 @@ class MerAdminAuthController extends BaseApiController
         return $this->apiSuccessResponse(null, 'Đăng xuất admin MER thành công');
     }
 
-    protected function isActiveSuperAdmin(MerCustomer $customer): bool
+    protected function isActiveMerAdmin(MerCustomer $customer): bool
     {
-        $status = Str::lower(trim((string) $customer->status));
-        $role = Str::lower(trim((string) $customer->role));
-
-        $isActive = in_array($status, ['active', 'activated'], true);
-        $isAdminRole = str_contains($role, 'super');
-
-        return $isActive && $isAdminRole;
+        return $customer->isMerAdmin() || $customer->hasMerPermission('mer.admin.access');
     }
 
     protected function transformAdmin(MerCustomer $admin): array
@@ -132,7 +124,7 @@ class MerAdminAuthController extends BaseApiController
         return 'admin-web';
     }
 
-    protected function resolveApiAdmin(string $login, string $password): ?MerCustomer
+    protected function resolveMerAdmin(string $login, string $password): ?MerCustomer
     {
         $customer = MerCustomer::query()
             ->where(function ($query) use ($login): void {
@@ -142,105 +134,14 @@ class MerAdminAuthController extends BaseApiController
             })
             ->first();
 
-        if ($customer instanceof MerCustomer && Hash::check($password, (string) $customer->password)) {
-            if ($this->isActiveSuperAdmin($customer)) {
-                return $customer;
-            }
-
-            $fallback = $this->resolveBotbleSuperAdmin($login, $password);
-
-            return $fallback ?? $customer;
-        }
-
-        return $this->resolveBotbleSuperAdmin($login, $password);
-    }
-
-    protected function resolveBotbleSuperAdmin(string $login, string $password): ?MerCustomer
-    {
-        if (! class_exists(User::class)) {
-            return null;
-        }
-
-        $botbleUser = User::query()
-            ->where(function ($query) use ($login): void {
-                $query
-                    ->where('email', $login)
-                    ->orWhere('username', $login);
-            })
-            ->first();
-
-        if (! $botbleUser instanceof User || ! Hash::check($password, (string) $botbleUser->password)) {
-            return null;
-        }
-
-        if (! $this->isBotbleSuperAdmin($botbleUser)) {
-            return null;
-        }
-
-        return $this->syncMerSuperAdminFromBotbleUser($botbleUser, $password);
-    }
-
-    protected function isBotbleSuperAdmin(User $user): bool
-    {
-        if ($user->isSuperUser()) {
-            return true;
-        }
-
-        $permissions = is_array($user->permissions) ? $user->permissions : [];
-
-        return (bool) ($permissions['superuser'] ?? false);
-    }
-
-    protected function syncMerSuperAdminFromBotbleUser(User $user, string $plainPassword): MerCustomer
-    {
-        $email = trim((string) $user->email);
-        $phone = trim((string) $user->phone);
-
-        $customerQuery = MerCustomer::query();
-
-        if ($email !== '' || $phone !== '') {
-            $customerQuery->where(function ($query) use ($email, $phone): void {
-                if ($email !== '') {
-                    $query->orWhere('email', $email);
-                }
-
-                if ($phone !== '') {
-                    $query->orWhere('phone_number', $phone);
-                }
-            });
-        } else {
-            $customerQuery->whereRaw('1 = 0');
-        }
-
-        $customer = $customerQuery->first();
-
         if (! $customer instanceof MerCustomer) {
-            $customer = new MerCustomer();
+            return null;
         }
 
-        if ($email !== '') {
-            $customer->email = Str::lower($email);
+        if (! Hash::check($password, (string) $customer->password)) {
+            return null;
         }
 
-        if ($phone !== '') {
-            $customer->phone_number = $phone;
-        }
-
-        $customer->first_name = (string) ($user->first_name ?? $customer->first_name ?? 'Super');
-        $customer->last_name = (string) ($user->last_name ?? $customer->last_name ?? 'Admin');
-        $customer->status = 'active';
-        $customer->role = 'super_admin';
-
-        if (trim((string) $customer->affiliate_status) === '') {
-            $customer->affiliate_status = 'active';
-        }
-
-        if (! $customer->exists || ! Hash::check($plainPassword, (string) $customer->password)) {
-            $customer->password = Hash::make($plainPassword);
-        }
-
-        $customer->save();
-
-        return $customer->fresh() ?? $customer;
+        return $customer;
     }
 }

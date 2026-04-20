@@ -23,10 +23,10 @@ use Botble\Mer\Http\Controllers\Api\MerCartApiController;
 use Botble\Mer\Http\Controllers\Api\MerCustomerAdminController;
 use Botble\Mer\Http\Controllers\Api\MerDiscountAdminController;
 use Botble\Mer\Http\Controllers\Api\MerMediaApiController;
+use Botble\Mer\Http\Controllers\Api\MerIamAdminController;
 use Botble\Mer\Http\Middleware\AuthenticateMerApiToken;
 use Botble\Mer\Http\Middleware\OptionalMerApiKeyAccess;
 use Botble\Mer\Http\Middleware\EnsureApiTokenAccess;
-use Botble\Mer\Http\Middleware\EnsureSuperAdminApiAccess;
 use Botble\Mer\Http\Middleware\EnsureAdminApiAccess;
 
 // Backward-compatible MER admin auth login alias (legacy clients may omit /mer prefix)
@@ -37,7 +37,6 @@ Route::prefix('api/v1')->middleware('api')->group(function (): void {
 // All Mer APIs under /api/v1/mer prefix
 Route::prefix('api/v1/mer')->middleware('api')->group(function () {
     $merTokenMiddleware = [AuthenticateMerApiToken::class, EnsureApiTokenAccess::class];
-    $superAdminApiMiddleware = [...$merTokenMiddleware, EnsureSuperAdminApiAccess::class];
     $adminApiMiddleware = [...$merTokenMiddleware, EnsureAdminApiAccess::class];
     $affiliateAdminCustomerApiMiddleware = $adminApiMiddleware;
 
@@ -54,7 +53,7 @@ Route::prefix('api/v1/mer')->middleware('api')->group(function () {
     Route::get('blogs', [MerBlogsApiController::class, 'index']);
     
     // Customer Profile (Authenticated)
-    Route::middleware($superAdminApiMiddleware)->group(function (): void {
+    Route::middleware($merTokenMiddleware)->group(function (): void {
         Route::get('customer/profile', [ProfileApiController::class, 'getProfile']);
         Route::put('customer/profile', [ProfileApiController::class, 'updateProfile']);
         Route::match(['put', 'patch'], 'customer/profile/password', [ProfileApiController::class, 'changePassword']);
@@ -96,7 +95,7 @@ Route::prefix('api/v1/mer')->middleware('api')->group(function () {
         Route::post('logout', [MerAdminAuthController::class, 'logout']);
     });
     
-    // Customers Management (Admin access, includes super admin)
+    // Customers Management (MER admin access)
     Route::middleware($adminApiMiddleware)->group(function (): void {
         // Preferred endpoint namespace for admin-main
         Route::prefix('admin/customers')->group(function (): void {
@@ -121,11 +120,33 @@ Route::prefix('api/v1/mer')->middleware('api')->group(function () {
         Route::delete('customers/{id}', [MerCustomerAdminController::class, 'destroy'])->whereNumber('id');
     });
 
+    // MER IAM (Admin access, independent from Botble ACL)
+    Route::middleware($adminApiMiddleware)->prefix('admin')->group(function (): void {
+        Route::get('roles', [MerIamAdminController::class, 'roles']);
+        Route::post('roles', [MerIamAdminController::class, 'storeRole']);
+        Route::get('roles/{id}', [MerIamAdminController::class, 'showRole'])->whereNumber('id');
+        Route::match(['put', 'patch'], 'roles/{id}', [MerIamAdminController::class, 'updateRole'])->whereNumber('id');
+        Route::get('roles/{id}/permissions', [MerIamAdminController::class, 'rolePermissions'])->whereNumber('id');
+        Route::match(['put', 'patch'], 'roles/{id}/permissions', [MerIamAdminController::class, 'updateRolePermissions'])->whereNumber('id');
+        Route::delete('roles/{id}', [MerIamAdminController::class, 'destroyRole'])->whereNumber('id');
+
+        Route::get('permissions', [MerIamAdminController::class, 'permissions']);
+        Route::post('permissions', [MerIamAdminController::class, 'storePermission']);
+        Route::get('permissions/{flag}/roles', [MerIamAdminController::class, 'permissionRolesByFlag'])->where('flag', '[A-Za-z0-9._\-]+');
+        Route::get('permissions/{flag}', [MerIamAdminController::class, 'showPermissionByFlag'])->where('flag', '[A-Za-z0-9._\-]+');
+        Route::match(['put', 'patch'], 'permissions/{flag}', [MerIamAdminController::class, 'updatePermissionByFlag'])->where('flag', '[A-Za-z0-9._\-]+');
+        Route::delete('permissions/{flag}', [MerIamAdminController::class, 'destroyPermissionByFlag'])->where('flag', '[A-Za-z0-9._\-]+');
+
+        Route::match(['put', 'patch'], 'users/{id}/roles', [MerIamAdminController::class, 'updateUserRoles'])->whereNumber('id');
+        Route::match(['put', 'patch'], 'users/{id}/permissions', [MerIamAdminController::class, 'updateUserPermissions'])->whereNumber('id');
+        Route::get('users/{id}/permissions/effective', [MerIamAdminController::class, 'effectiveUserPermissions'])->whereNumber('id');
+    });
+
     // Public checkout discount read APIs (admin token still receives full admin payload)
     Route::get('discounts', [MerDiscountAdminController::class, 'index']);
     Route::get('discounts/{id}', [MerDiscountAdminController::class, 'show'])->whereNumber('id');
 
-    // Discounts Management (Admin access, includes super admin)
+    // Discounts Management (MER admin access)
     Route::middleware($adminApiMiddleware)->group(function (): void {
         // Preferred endpoint namespace for admin-main
         Route::prefix('admin/discounts')->group(function (): void {
@@ -214,8 +235,8 @@ Route::prefix('api/v1/mer')->middleware('api')->group(function () {
         Route::delete('products/{id}', [MerProductApiController::class, 'destroyLegacy']);
     });
 
-    // Mer Media (Authenticated: customer, Mer admin, Botble admin/super admin)
-    Route::middleware($superAdminApiMiddleware)->prefix('media')->group(function (): void {
+    // Mer Media (Authenticated: customer or Mer admin)
+    Route::middleware($merTokenMiddleware)->prefix('media')->group(function (): void {
         Route::get('albums', [MerMediaApiController::class, 'albums']);
         Route::post('albums', [MerMediaApiController::class, 'storeAlbum']);
         Route::post('albums/{albumId}/items', [MerMediaApiController::class, 'attachAlbumItems'])->whereNumber('albumId');
@@ -278,7 +299,7 @@ Route::prefix('api/v1/mer')->middleware('api')->group(function () {
     // Payment Info for Orders
     Route::get('orders/{order_code}/payment-info', [MerPaymentTransactionApiController::class, 'getPaymentInfo']);
     
-    // Orders Management (Admin access, includes super admin)
+    // Orders Management (MER admin access)
     Route::middleware($adminApiMiddleware)->group(function (): void {
         Route::get('orders', [\Botble\Mer\Http\Controllers\Api\MerOrderApiController::class, 'index']);
         Route::get('order/{id}', [\Botble\Mer\Http\Controllers\Api\MerOrderApiController::class, 'show']);
@@ -301,7 +322,7 @@ Route::prefix('api/v1/mer')->middleware('api')->group(function () {
     });
 
     // Customer Orders (Authenticated)
-    Route::middleware($superAdminApiMiddleware)->group(function () {
+    Route::middleware($merTokenMiddleware)->group(function () {
         Route::post('orders', [\Botble\Mer\Http\Controllers\Api\MerOrderApiController::class, 'store']);
         Route::post('customer/orders', [\Botble\Mer\Http\Controllers\Api\MerCustomerOrderApiController::class, 'store']);
         Route::get('customer/orders', [\Botble\Mer\Http\Controllers\Api\MerCustomerOrderApiController::class, 'index']);
@@ -346,7 +367,7 @@ Route::prefix('api/v1/mer')->middleware('api')->group(function () {
         Route::get('rates', [MerAffiliateApiController::class, 'rates']);
     });
 
-    // Admin Hub Resources (Admin access, includes super admin)
+    // Admin Hub Resources (MER admin access)
     Route::group(['prefix' => 'admin-hub', 'middleware' => $adminApiMiddleware], function (): void {
         Route::get('profile', [MerAdminHubApiController::class, 'profile']);
         Route::match(['put', 'patch'], 'profile', [MerAdminHubApiController::class, 'updateProfile']);
@@ -354,12 +375,13 @@ Route::prefix('api/v1/mer')->middleware('api')->group(function () {
         Route::match(['put', 'patch'], 'profile/password', [MerAdminHubApiController::class, 'changeProfilePassword']);
         Route::get('profile/login-logs', [MerAdminHubApiController::class, 'profileLoginLogs']);
 
-        Route::get('users', [MerAdminHubApiController::class, 'users']);
-        Route::get('users/{id}', [MerAdminHubApiController::class, 'showUser'])->whereNumber('id');
-        Route::post('users', [MerAdminHubApiController::class, 'storeUser']);
-        Route::put('users/{id}', [MerAdminHubApiController::class, 'updateUser'])->whereNumber('id');
-        Route::delete('users/{id}', [MerAdminHubApiController::class, 'destroyUser'])->whereNumber('id');
-        Route::post('users/bulk', [MerAdminHubApiController::class, 'bulkUsers']);
+        // Backward-compatible aliases mapped to MER customer admin APIs.
+        Route::get('users', [MerCustomerAdminController::class, 'index']);
+        Route::get('users/{id}', [MerCustomerAdminController::class, 'show'])->whereNumber('id');
+        Route::post('users', [MerCustomerAdminController::class, 'store']);
+        Route::put('users/{id}', [MerCustomerAdminController::class, 'update'])->whereNumber('id');
+        Route::delete('users/{id}', [MerCustomerAdminController::class, 'destroy'])->whereNumber('id');
+        Route::post('users/bulk', [MerCustomerAdminController::class, 'bulk']);
 
         Route::get('resources/{resource}', [MerAdminHubApiController::class, 'listResource']);
         Route::get('resources/{resource}/{id}', [MerAdminHubApiController::class, 'showResource'])->whereNumber('id');
@@ -370,7 +392,7 @@ Route::prefix('api/v1/mer')->middleware('api')->group(function () {
     });
 
     // Admin Hub (Access, Users, Roles, Permissions, Reports)
-    Route::group(['prefix' => 'admin-hub', 'middleware' => $superAdminApiMiddleware], function (): void {
+    Route::group(['prefix' => 'admin-hub', 'middleware' => $adminApiMiddleware], function (): void {
         Route::get('overview', [MerAdminHubApiController::class, 'overview']);
         Route::get('recent-activity', [MerAdminHubApiController::class, 'recentActivity']);
         Route::get('logs', [MerAdminHubApiController::class, 'logs']);
@@ -385,30 +407,23 @@ Route::prefix('api/v1/mer')->middleware('api')->group(function () {
         Route::delete('customers/{id}', [MerAdminHubApiController::class, 'destroyCustomer'])->whereNumber('id');
         Route::post('customers/bulk', [MerAdminHubApiController::class, 'bulkCustomers']);
 
-        Route::get('roles', [MerAdminHubApiController::class, 'roles']);
-        Route::get('roles/{id}', [MerAdminHubApiController::class, 'showRole'])->whereNumber('id');
-        Route::post('roles', [MerAdminHubApiController::class, 'storeRole']);
-        Route::put('roles/{id}', [MerAdminHubApiController::class, 'updateRole'])->whereNumber('id');
-        Route::get('roles/{id}/permissions', [MerAdminHubApiController::class, 'rolePermissions'])->whereNumber('id');
-        Route::put('roles/{id}/permissions', [MerAdminHubApiController::class, 'updateRolePermissions'])->whereNumber('id');
-        Route::patch('roles/{id}/permissions', [MerAdminHubApiController::class, 'updateRolePermissions'])->whereNumber('id');
-        Route::delete('roles/{id}', [MerAdminHubApiController::class, 'destroyRole'])->whereNumber('id');
-        Route::post('roles/bulk', [MerAdminHubApiController::class, 'bulkRoles']);
+        // Backward-compatible aliases mapped to MER IAM APIs.
+        Route::get('roles', [MerIamAdminController::class, 'roles']);
+        Route::get('roles/{id}', [MerIamAdminController::class, 'showRole'])->whereNumber('id');
+        Route::post('roles', [MerIamAdminController::class, 'storeRole']);
+        Route::put('roles/{id}', [MerIamAdminController::class, 'updateRole'])->whereNumber('id');
+        Route::patch('roles/{id}', [MerIamAdminController::class, 'updateRole'])->whereNumber('id');
+        Route::get('roles/{id}/permissions', [MerIamAdminController::class, 'rolePermissions'])->whereNumber('id');
+        Route::put('roles/{id}/permissions', [MerIamAdminController::class, 'updateRolePermissions'])->whereNumber('id');
+        Route::patch('roles/{id}/permissions', [MerIamAdminController::class, 'updateRolePermissions'])->whereNumber('id');
+        Route::delete('roles/{id}', [MerIamAdminController::class, 'destroyRole'])->whereNumber('id');
 
-        Route::get('permissions', [MerAdminHubApiController::class, 'permissions']);
-        Route::post('permissions/bulk', [MerAdminHubApiController::class, 'bulkPermissions']);
-        Route::get('permissions/{flag}/roles', [MerAdminHubApiController::class, 'permissionRoles'])->where('flag', '[A-Za-z0-9._\-]+');
-        Route::get('permissions/{flag}', [MerAdminHubApiController::class, 'showPermission'])->where('flag', '[A-Za-z0-9._\-]+');
-        Route::put('permissions/{flag}', [MerAdminHubApiController::class, 'updatePermission'])->where('flag', '[A-Za-z0-9._\-]+');
-        Route::patch('permissions/{flag}', [MerAdminHubApiController::class, 'updatePermission'])->where('flag', '[A-Za-z0-9._\-]+');
-        Route::delete('permissions/{flag}', [MerAdminHubApiController::class, 'destroyPermission'])->where('flag', '[A-Za-z0-9._\-]+');
-
-        Route::get('modules', [MerAdminHubApiController::class, 'modules']);
-        Route::get('plugins', [MerAdminHubApiController::class, 'plugins']);
-        Route::get('plugins/{alias}', [MerAdminHubApiController::class, 'showPlugin'])
-            ->where('alias', '[A-Za-z0-9\-]+');
-        Route::match(['put', 'patch'], 'plugins/{alias}', [MerAdminHubApiController::class, 'updatePlugin'])
-            ->where('alias', '[A-Za-z0-9\-]+');
-        Route::post('plugins/bulk', [MerAdminHubApiController::class, 'bulkPlugins']);
+        Route::get('permissions', [MerIamAdminController::class, 'permissions']);
+        Route::post('permissions', [MerIamAdminController::class, 'storePermission']);
+        Route::get('permissions/{flag}/roles', [MerIamAdminController::class, 'permissionRolesByFlag'])->where('flag', '[A-Za-z0-9._\-]+');
+        Route::get('permissions/{flag}', [MerIamAdminController::class, 'showPermissionByFlag'])->where('flag', '[A-Za-z0-9._\-]+');
+        Route::put('permissions/{flag}', [MerIamAdminController::class, 'updatePermissionByFlag'])->where('flag', '[A-Za-z0-9._\-]+');
+        Route::patch('permissions/{flag}', [MerIamAdminController::class, 'updatePermissionByFlag'])->where('flag', '[A-Za-z0-9._\-]+');
+        Route::delete('permissions/{flag}', [MerIamAdminController::class, 'destroyPermissionByFlag'])->where('flag', '[A-Za-z0-9._\-]+');
     });
 });

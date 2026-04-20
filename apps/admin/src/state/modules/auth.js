@@ -1,120 +1,96 @@
-import { getFirebaseBackend } from '../../authUtils.js'
-
 function parseStoredJson(value) {
-    if (!value) {
-        return null
-    }
+  if (!value) {
+    return null;
+  }
 
-    try {
-        return JSON.parse(value)
-    } catch {
-        return null
-    }
+  try {
+    return JSON.parse(value);
+  } catch {
+    return null;
+  }
 }
 
 function readStoredAuthUser() {
-    if (typeof window === 'undefined') {
-        return null
-    }
+  if (typeof window === "undefined") {
+    return null;
+  }
 
-    const sessionUser = parseStoredJson(window.sessionStorage.getItem('authUser'))
-    if (sessionUser) {
-        return sessionUser
-    }
+  const sessionUser = parseStoredJson(window.sessionStorage.getItem("authUser"));
+  if (sessionUser) {
+    return sessionUser;
+  }
 
-    return parseStoredJson(window.localStorage.getItem('user'))
+  return parseStoredJson(window.localStorage.getItem("user"));
+}
+
+function clearAuthStorage() {
+  if (typeof window === "undefined") {
+    return;
+  }
+
+  window.localStorage.removeItem("jwt");
+  window.localStorage.removeItem("refreshToken");
+  window.localStorage.removeItem("user");
+  window.localStorage.removeItem("userdata");
+  window.localStorage.removeItem("userid");
+  window.sessionStorage.removeItem("authUser");
 }
 
 export const state = {
-    currentUser: readStoredAuthUser(),
-}
+  currentUser: readStoredAuthUser(),
+};
 
 export const mutations = {
-    SET_CURRENT_USER(state, newValue) {
-        state.currentUser = newValue || null
+  SET_CURRENT_USER(state, newValue) {
+    state.currentUser = newValue || null;
 
-        if (typeof window === 'undefined') {
-            return
-        }
+    if (typeof window === "undefined") {
+      return;
+    }
 
-        if (newValue) {
-            window.sessionStorage.setItem('authUser', JSON.stringify(newValue))
-            return
-        }
+    if (newValue) {
+      window.sessionStorage.setItem("authUser", JSON.stringify(newValue));
+      return;
+    }
 
-        window.sessionStorage.removeItem('authUser')
-    },
-}
+    window.sessionStorage.removeItem("authUser");
+  },
+};
 
 export const getters = {
-    // Whether the user is currently logged in.
-    loggedIn(state) {
-        return !!state.currentUser
-    },
-}
+  loggedIn(state) {
+    return !!state.currentUser;
+  },
+};
 
 export const actions = {
-    // This is automatically run in `src/state/store.js` when the app
-    // starts, along with any other actions named `init` in other modules.
-    // eslint-disable-next-line no-unused-vars
-    init({ state, dispatch }) {
-        dispatch('validate')
-    },
+  init({ dispatch }) {
+    dispatch("validate");
+  },
 
-    // Logs in the current user.
-    logIn({ commit, dispatch, getters }, { email, password } = {}) {
-        if (getters.loggedIn) return dispatch('validate')
+  logIn() {
+    return Promise.reject(new Error("Use MER admin login API flow from /login page."));
+  },
 
-        return getFirebaseBackend().loginUser(email, password).then((response) => {
-            const user = response
-            commit('SET_CURRENT_USER', user)
-            return user
-        });
-    },
+  logOut({ commit }) {
+    clearAuthStorage();
+    commit("SET_CURRENT_USER", null);
 
-    // Logs out the current user.
-    logOut({ commit }) {
-        // eslint-disable-next-line no-unused-vars
-        commit('SET_CURRENT_USER', null)
-        return new Promise((resolve, reject) => {
-            // eslint-disable-next-line no-unused-vars
-            getFirebaseBackend().logout().then((response) => {
-                resolve(true);
-            }).catch((error) => {
-                reject(this._handleError(error));
-            })
-        });
-    },
+    return Promise.resolve(true);
+  },
 
-    // register the user
-    register({ commit, dispatch, getters }, { username, email, password } = {}) {
-        if (getters.loggedIn) return dispatch('validate')
+  register() {
+    return Promise.reject(new Error("Registration is disabled for MER admin workspace."));
+  },
 
-        return getFirebaseBackend().registerUser(username, email, password).then((response) => {
-            const user = response
-            commit('SET_CURRENT_USER', user)
-            return user
-        });
-    },
+  resetPassword() {
+    return Promise.reject(new Error("Reset password should be handled by MER API workflow."));
+  },
 
-    // register the user
-    // eslint-disable-next-line no-unused-vars
-    resetPassword({ commit, dispatch, getters }, { email } = {}) {
-        if (getters.loggedIn) return dispatch('validate')
+  validate({ commit }) {
+    const user = readStoredAuthUser();
+    commit("SET_CURRENT_USER", user);
 
-        return getFirebaseBackend().forgetPassword(email).then((response) => {
-            const message = response.data
-            return message
-        });
-    },
-
-    // Validates the current user's token and refreshes it
-    // with new data from the API.
-    // eslint-disable-next-line no-unused-vars
-    validate({ commit, state }) {
-        if (!state.currentUser) return Promise.resolve(null)
-        const user = getFirebaseBackend().getAuthenticatedUser();
-        commit('SET_CURRENT_USER', user)
-        return user;
-    },
-}
+    return Promise.resolve(user);
+  },
+};
