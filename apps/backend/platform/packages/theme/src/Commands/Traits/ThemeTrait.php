@@ -14,7 +14,7 @@ trait ThemeTrait
             $theme = $this->getTheme();
         }
 
-        return rtrim($rootPath, '/') . '/' . rtrim(ltrim(strtolower($theme), '/'), '/') . '/' . $path;
+        return rtrim($rootPath, '/') . '/' . rtrim(ltrim($theme, '/'), '/') . '/' . $path;
     }
 
     protected function getTheme(): ?string
@@ -26,7 +26,7 @@ trait ThemeTrait
                 return $name;
             }
 
-            return strtolower($name);
+            return $name;
         }
 
         return Theme::getThemeName();

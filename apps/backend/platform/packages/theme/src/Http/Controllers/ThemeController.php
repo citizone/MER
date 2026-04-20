@@ -177,7 +177,7 @@ class ThemeController extends BaseController
     {
         abort_unless(config('packages.theme.general.display_theme_manager_in_admin_panel', true), 404);
 
-        $theme = strtolower($request->input('theme'));
+        $theme = $request->input('theme');
 
         if (in_array($theme, BaseHelper::scanFolder(theme_path()))) {
             try {

@@ -258,7 +258,7 @@ class ThemeService
 
     protected function getPath(string $theme, ?string $path = null): string
     {
-        return rtrim(theme_path(), '/') . '/' . rtrim(ltrim(strtolower($theme), '/'), '/') . '/' . $path;
+        return rtrim(theme_path(), '/') . '/' . rtrim(ltrim($theme, '/'), '/') . '/' . $path;
     }
 
     public function publishAssets(?string $theme = null): array
