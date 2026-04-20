@@ -8,17 +8,24 @@ const components: Record<string, any> = {
   customers: MerCustomers,
 }
 
+console.log('[MER Vue] Initializing...')
+
 // Auto-mount Vue components on page load
 document.addEventListener('DOMContentLoaded', () => {
+  console.log('[MER Vue] DOMContentLoaded fired')
+  
   // Find all elements with data-mer-vue-page attribute
   const vuePages = document.querySelectorAll('[data-mer-vue-page]')
+  console.log(`[MER Vue] Found ${vuePages.length} Vue page(s)`)
   
   vuePages.forEach((element) => {
     const pageName = element.getAttribute('data-mer-vue-page')
     const configId = element.getAttribute('data-mer-vue-config-id')
     
+    console.log(`[MER Vue] Mounting component: ${pageName}`)
+    
     if (!pageName || !components[pageName]) {
-      console.warn(`MER Vue component "${pageName}" not found`)
+      console.warn(`[MER Vue] Component "${pageName}" not found`)
       return
     }
     
@@ -29,8 +36,9 @@ document.addEventListener('DOMContentLoaded', () => {
       if (configElement) {
         try {
           config = JSON.parse(configElement.textContent || '{}')
+          console.log(`[MER Vue] Config loaded for ${pageName}:`, config)
         } catch (e) {
-          console.error(`Failed to parse config for ${pageName}:`, e)
+          console.error(`[MER Vue] Failed to parse config for ${pageName}:`, e)
         }
       }
     }
@@ -38,5 +46,6 @@ document.addEventListener('DOMContentLoaded', () => {
     // Create and mount Vue app
     const app = createApp(components[pageName], { config })
     app.mount(element)
+    console.log(`[MER Vue] Component ${pageName} mounted successfully`)
   })
 })
