@@ -2,9 +2,10 @@
 
 namespace Botble\Mer\Http\Controllers\Api;
 
-use Botble\Base\Http\Controllers\BaseController;
+use App\Http\Controllers\API\BaseApiController;
 use Botble\Mer\Models\MerBlogPost;
 use Botble\Mer\Http\Resources\BlogPostResource;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 
 /**
@@ -13,7 +14,7 @@ use Illuminate\Http\Request;
      * 
      * APIs for managing blog posts
  */
-class BlogController extends BaseController
+class BlogController extends BaseApiController
 {
     /**
      * List blog posts
@@ -21,7 +22,7 @@ class BlogController extends BaseController
      * @queryParam per_page integer Number of items per page. Example: 15
      * @queryParam category_id integer Filter by category ID. Example: 1
      */
-    public function index(Request $request)
+    public function index(Request $request): JsonResponse
     {
         $posts = MerBlogPost::query()
             ->with(['category', 'tags'])
@@ -30,7 +31,11 @@ class BlogController extends BaseController
             ->latest()
             ->paginate($request->per_page ?? 15);
 
-        return BlogPostResource::collection($posts);
+        return $this->apiPaginatedResponse(
+            $posts,
+            BlogPostResource::collection($posts->getCollection())->resolve($request),
+            'Blog posts retrieved successfully'
+        );
     }
 
     /**
@@ -38,11 +43,18 @@ class BlogController extends BaseController
      * 
      * @urlParam id integer required Blog post ID. Example: 1
      */
-    public function show($id)
+    public function show($id): JsonResponse
     {
-        $post = MerBlogPost::with(['category', 'tags'])->findOrFail($id);
-        
-        return new BlogPostResource($post);
+        $post = MerBlogPost::with(['category', 'tags'])->find($id);
+
+        if (! $post) {
+            return $this->apiNotFoundResponse('Blog post not found');
+        }
+
+        return $this->apiSuccessResponse(
+            (new BlogPostResource($post))->resolve(request()),
+            'Blog post retrieved successfully'
+        );
     }
 
     /**
@@ -55,10 +67,15 @@ class BlogController extends BaseController
      * @bodyParam category_id integer Category ID. Example: 1
      * @bodyParam status string Post status. Example: published
      */
-    public function store(Request $request)
+    public function store(Request $request): JsonResponse
     {
         $post = MerBlogPost::create($request->all());
-        return new BlogPostResource($post);
+
+        return $this->apiSuccessResponse(
+            (new BlogPostResource($post))->resolve($request),
+            'Blog post created successfully',
+            201
+        );
     }
 
     /**
@@ -70,11 +87,20 @@ class BlogController extends BaseController
      * @bodyParam content string Post content. Example: This is the content...
      * @bodyParam status string Post status. Example: published
      */
-    public function update(Request $request, $id)
+    public function update(Request $request, $id): JsonResponse
     {
-        $post = MerBlogPost::findOrFail($id);
+        $post = MerBlogPost::find($id);
+
+        if (! $post) {
+            return $this->apiNotFoundResponse('Blog post not found');
+        }
+
         $post->update($request->all());
-        return new BlogPostResource($post);
+
+        return $this->apiSuccessResponse(
+            (new BlogPostResource($post->fresh()))->resolve($request),
+            'Blog post updated successfully'
+        );
     }
 
     /**
@@ -83,9 +109,16 @@ class BlogController extends BaseController
      * @authenticated
      * @urlParam id integer required Blog post ID. Example: 1
      */
-    public function destroy($id)
+    public function destroy($id): JsonResponse
     {
-        MerBlogPost::destroy($id);
-        return response()->json(['message' => 'Deleted successfully']);
+        $post = MerBlogPost::find($id);
+
+        if (! $post) {
+            return $this->apiNotFoundResponse('Blog post not found');
+        }
+
+        $post->delete();
+
+        return $this->apiSuccessResponse(null, 'Blog post deleted successfully');
     }
 }

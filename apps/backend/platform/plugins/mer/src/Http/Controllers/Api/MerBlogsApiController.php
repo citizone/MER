@@ -1014,25 +1014,12 @@ class MerBlogsApiController extends BaseApiController
 
     protected function legacySuccessResponse(mixed $data, string $message, int $statusCode = 200): JsonResponse
     {
-        $response = $this->apiSuccessResponse($data, $message, $statusCode);
-        $payload = $response->getData(true);
-        $payload['error'] = false;
-
-        return response()->json($payload, $statusCode);
+        return $this->apiSuccessResponse($data, $message, $statusCode);
     }
 
     protected function legacyErrorResponse(string $message, int $statusCode = 400, mixed $errors = null): JsonResponse
     {
-        return $this->apiErrorResponse(
-            $message,
-            $statusCode,
-            $errors,
-            [
-                'error' => true,
-                'statusCode' => $statusCode,
-                'errorMessage' => $message,
-            ]
-        );
+        return $this->apiErrorResponse($message, $statusCode, $errors);
     }
 
     protected function withSingletonPagination(array $payload): array

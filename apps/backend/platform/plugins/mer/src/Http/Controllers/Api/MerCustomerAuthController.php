@@ -72,11 +72,11 @@ class MerCustomerAuthController extends BaseApiController
 
             MerCustomerLogger::info('register_success', $customer, $request, 'MER customer registered successfully.', referenceType: MerCustomer::class, referenceId: (int) $customer->getKey());
 
-            return $this->createdResponse([
+            return $this->apiSuccessResponse([
                 'customer' => $this->transformCustomer($customer),
                 'token' => $token,
                 'token_type' => 'Bearer',
-            ], 'Registration successful');
+            ], 'Registration successful', 201);
         } catch (Throwable $exception) {
             MerCustomerLogger::error('register_failed', null, $request, $exception, 'MER customer registration failed.', context: ['email' => $request->input('email')]);
 
@@ -103,13 +103,13 @@ class MerCustomerAuthController extends BaseApiController
         if (! $customer || ! Hash::check($validated['password'], $customer->password)) {
             MerCustomerLogger::error('login_failed', $customer, $request, null, 'Email or password is incorrect.', context: ['email' => $validated['email']]);
 
-            return $this->unauthorizedResponse('Email or password is incorrect');
+            return $this->apiErrorResponse('Email or password is incorrect', 401);
         }
 
         if ($customer->status !== 'activated') {
             MerCustomerLogger::error('login_blocked', $customer, $request, null, 'Customer account is not activated.');
 
-            return $this->errorResponse('Account is not activated', 422);
+            return $this->apiErrorResponse('Account is not activated', 422);
         }
 
         $customer->touchLastLoginAt();
@@ -123,7 +123,7 @@ class MerCustomerAuthController extends BaseApiController
 
         MerCustomerLogger::info('login_success', $customer, $request, 'MER customer logged in successfully.', referenceType: MerCustomer::class, referenceId: (int) $customer->getKey());
 
-        return $this->successResponse([
+        return $this->apiSuccessResponse([
             'customer' => $this->transformCustomer($customer->fresh()),
             'token' => $token,
             'token_type' => 'Bearer',
@@ -140,10 +140,10 @@ class MerCustomerAuthController extends BaseApiController
         $customer = $this->resolveAuthenticatedCustomer($request);
 
         if (! $customer) {
-            return $this->unauthorizedResponse('Unauthenticated.');
+            return $this->apiErrorResponse('Unauthenticated.', 401);
         }
 
-        return $this->successResponse($this->transformCustomer($customer), 'Customer profile retrieved successfully');
+        return $this->apiSuccessResponse($this->transformCustomer($customer), 'Customer profile retrieved successfully');
     }
 
     /**
@@ -164,7 +164,7 @@ class MerCustomerAuthController extends BaseApiController
         $customer = $this->resolveAuthenticatedCustomer($request);
 
         if (! $customer) {
-            return $this->unauthorizedResponse('Unauthenticated.');
+            return $this->apiErrorResponse('Unauthenticated.', 401);
         }
 
         try {
@@ -184,7 +184,7 @@ class MerCustomerAuthController extends BaseApiController
 
             MerCustomerLogger::info('profile_updated', $customer, $request, 'MER customer updated profile.', referenceType: MerCustomer::class, referenceId: (int) $customer->getKey());
 
-            return $this->successResponse([
+            return $this->apiSuccessResponse([
                 'updatedAt' => optional($customer->updated_at)->toIso8601String(),
                 'profile' => $this->transformCustomer($customer->fresh()),
             ], 'Profile updated successfully');
@@ -205,14 +205,14 @@ class MerCustomerAuthController extends BaseApiController
         $customer = $this->resolveAuthenticatedCustomer($request);
 
         if (! $customer) {
-            return $this->unauthorizedResponse('Unauthenticated.');
+            return $this->apiErrorResponse('Unauthenticated.', 401);
         }
 
         $tokenService->revokeCurrentToken($request);
 
         MerCustomerLogger::info('logout_success', $customer, $request, 'MER customer logged out successfully.', referenceType: MerCustomer::class, referenceId: (int) $customer->getKey());
 
-        return $this->successResponse(null, 'Logout successful');
+        return $this->apiSuccessResponse(null, 'Logout successful');
     }
 
     protected function resolveAuthenticatedCustomer(Request $request): ?MerCustomer
