@@ -42,8 +42,8 @@ class MerBlogsApiController extends BaseApiController
      * @subgroup Blogs
      * @operationId getBlogsData
      *
-     * @header Accept string required Example: application/json
-     * @header X-API-KEY string required API key từ hệ thống. Example: xe5gtdPR8VvnEho1cxodziBmACQtxsJV
+     * @header Accept application/json
+     * @header X-API-KEY xe5gtdPR8VvnEho1cxodziBmACQtxsJV
      *
      * @queryParam category string required Danh mục frontend. Enum: event,health. Example: event
      * @queryParam page integer optional Trang hiện tại. Example: 1
@@ -155,8 +155,8 @@ class MerBlogsApiController extends BaseApiController
      * @subgroup Blogs
      * @operationId getAllBlogsForManagement
      *
-     * @header Accept string required Example: application/json
-     * @header X-API-KEY string required API key từ hệ thống. Example: xe5gtdPR8VvnEho1cxodziBmACQtxsJV
+     * @header Accept application/json
+     * @header X-API-KEY xe5gtdPR8VvnEho1cxodziBmACQtxsJV
      *
      * @queryParam category string optional Lọc category alias. Enum: event,health. Example: event
      * @queryParam status string optional Lọc trạng thái. Enum: published,draft,pending. Example: published
@@ -237,8 +237,8 @@ class MerBlogsApiController extends BaseApiController
      * @subgroup Blogs
      * @operationId getBlogBySlugForManagement
      *
-     * @header Accept string required Example: application/json
-     * @header X-API-KEY string required API key từ hệ thống. Example: xe5gtdPR8VvnEho1cxodziBmACQtxsJV
+     * @header Accept application/json
+     * @header X-API-KEY xe5gtdPR8VvnEho1cxodziBmACQtxsJV
      *
      * @urlParam slug string required Slug bài viết. Example: hoi-thao-thao-duoc
      * @queryParam category string optional Lọc theo category alias nếu cần. Enum: event,health. Example: event
@@ -274,8 +274,8 @@ class MerBlogsApiController extends BaseApiController
      * @subgroup Blogs
      * @operationId getBlogByIdForManagement
      *
-     * @header Accept string required Example: application/json
-     * @header X-API-KEY string required API key từ hệ thống. Example: xe5gtdPR8VvnEho1cxodziBmACQtxsJV
+     * @header Accept application/json
+     * @header X-API-KEY xe5gtdPR8VvnEho1cxodziBmACQtxsJV
      *
      * @urlParam id integer required ID bài viết (hỗ trợ internal ID hoặc public ID mapping event=2xx, health=3xx). Example: 201
      */
@@ -324,9 +324,9 @@ class MerBlogsApiController extends BaseApiController
      * @subgroup Blogs
      * @operationId createBlogForManagement
      *
-     * @header Accept string required Example: application/json
-     * @header Content-Type string required Example: application/json
-     * @header X-API-KEY string required API key từ hệ thống. Example: xe5gtdPR8VvnEho1cxodziBmACQtxsJV
+     * @header Accept application/json
+     * @header Content-Type application/json
+     * @header X-API-KEY xe5gtdPR8VvnEho1cxodziBmACQtxsJV
      *
      * @bodyParam category string required Category alias. Enum: event,health. Example: event
      * @bodyParam title string required Tiêu đề bài viết. Example: Hội thảo thảo dược
@@ -411,9 +411,9 @@ class MerBlogsApiController extends BaseApiController
      * @subgroup Blogs
      * @operationId updateBlogByIdForManagement
      *
-     * @header Accept string required Example: application/json
-     * @header Content-Type string required Example: application/json
-     * @header X-API-KEY string required API key từ hệ thống. Example: xe5gtdPR8VvnEho1cxodziBmACQtxsJV
+     * @header Accept application/json
+     * @header Content-Type application/json
+     * @header X-API-KEY xe5gtdPR8VvnEho1cxodziBmACQtxsJV
      *
      * @urlParam id integer required ID bài viết (internal ID hoặc public ID). Example: 201
      */
@@ -533,8 +533,8 @@ class MerBlogsApiController extends BaseApiController
      * @subgroup Blogs
      * @operationId deleteBlogByIdForManagement
      *
-     * @header Accept string required Example: application/json
-     * @header X-API-KEY string required API key từ hệ thống. Example: xe5gtdPR8VvnEho1cxodziBmACQtxsJV
+     * @header Accept application/json
+     * @header X-API-KEY xe5gtdPR8VvnEho1cxodziBmACQtxsJV
      *
      * @urlParam id integer required ID bài viết (internal ID hoặc public ID). Example: 201
      */
@@ -584,9 +584,9 @@ class MerBlogsApiController extends BaseApiController
      * @subgroup Blogs
      * @operationId updateBlogsDataSettings
      *
-     * @header Accept string required Example: application/json
-     * @header Content-Type string required Example: application/json
-     * @header X-API-KEY string required API key từ hệ thống. Example: xe5gtdPR8VvnEho1cxodziBmACQtxsJV
+     * @header Accept application/json
+     * @header Content-Type application/json
+     * @header X-API-KEY xe5gtdPR8VvnEho1cxodziBmACQtxsJV
      *
      * @bodyParam eventCategorySlug string optional Slug category map cho `category=event`. Example: event
      * @bodyParam healthCategorySlug string optional Slug category map cho `category=health`. Example: health

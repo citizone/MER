@@ -29,8 +29,8 @@ class MerContactPageApiController extends BaseApiController
      * @subgroup Contact Page
      * @operationId getContactPageInfo
      *
-     * @header Accept string required Example: application/json
-     * @header X-API-KEY string required API key từ hệ thống. Example: xe5gtdPR8VvnEho1cxodziBmACQtxsJV
+     * @header Accept application/json
+     * @header X-API-KEY xe5gtdPR8VvnEho1cxodziBmACQtxsJV
      *
      * @response 200 {
      *   "success": true,
@@ -86,9 +86,9 @@ class MerContactPageApiController extends BaseApiController
      * @subgroup Contact Page
      * @operationId updateContactPageInfo
      *
-     * @header Accept string required Example: application/json
-     * @header Content-Type string required Example: application/json
-     * @header X-API-KEY string required API key từ hệ thống. Example: xe5gtdPR8VvnEho1cxodziBmACQtxsJV
+     * @header Accept application/json
+     * @header Content-Type application/json
+     * @header X-API-KEY xe5gtdPR8VvnEho1cxodziBmACQtxsJV
      *
      * @bodyParam title string optional Tiêu đề trang liên hệ. Example: Thông tin liên hệ
      * @bodyParam address string optional Địa chỉ hiển thị. Example: Số 171 Hoàng Hoa Thám, Quận Ba Đình, Hà Nội.
@@ -206,9 +206,9 @@ class MerContactPageApiController extends BaseApiController
      * @subgroup Contact Page
      * @operationId sendContactFormFromContactPage
      *
-     * @header Accept string required Example: application/json
-     * @header Content-Type string required Example: application/json
-     * @header X-API-KEY string required API key từ hệ thống. Example: xe5gtdPR8VvnEho1cxodziBmACQtxsJV
+     * @header Accept application/json
+     * @header Content-Type application/json
+     * @header X-API-KEY xe5gtdPR8VvnEho1cxodziBmACQtxsJV
      *
      * @bodyParam fullName string required Họ và tên. Example: Nguyen Van A
      * @bodyParam email string required Email liên hệ. Example: nguyenvana@gmail.com
@@ -362,8 +362,8 @@ class MerContactPageApiController extends BaseApiController
      * @subgroup Contact Page
      * @operationId getContactSubmissions
      *
-     * @header Accept string required Example: application/json
-     * @header X-API-KEY string required Example: xe5gtdPR8VvnEho1cxodziBmACQtxsJV
+     * @header Accept application/json
+     * @header X-API-KEY xe5gtdPR8VvnEho1cxodziBmACQtxsJV
      *
      * @queryParam page integer optional Trang hiện tại (bắt đầu từ 1). Example: 1
      * @queryParam per_page integer optional Số item mỗi trang (tối đa 50). Example: 10

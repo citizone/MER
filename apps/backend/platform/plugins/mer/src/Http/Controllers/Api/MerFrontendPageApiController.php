@@ -33,8 +33,8 @@ class MerFrontendPageApiController extends BaseApiController
      * - `/api/v1/mer/frontend-pages?group=checkout&status=published`
      * - `/api/v1/mer/frontend-pages?q=blog`
      *
-     * @header Accept string required Example: application/json
-     * @header X-API-KEY string required API key từ hệ thống. Example: xe5gtdPR8VvnEho1cxodziBmACQtxsJV
+     * @header Accept application/json
+     * @header X-API-KEY xe5gtdPR8VvnEho1cxodziBmACQtxsJV
      * @queryParam page integer Page number. Example: 1
      * @queryParam per_page integer Items per page (max 100). Example: 20
      * @queryParam group string Filter by page group. Example: catalog

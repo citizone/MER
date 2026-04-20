@@ -25,8 +25,8 @@ class MerHomeDataApiController extends BaseApiController
      * @subgroup Home
      * @operationId getHomeData
      *
-     * @header Accept string required Example: application/json
-     * @header X-API-KEY string required API key từ hệ thống. Example: xe5gtdPR8VvnEho1cxodziBmACQtxsJV
+     * @header Accept application/json
+     * @header X-API-KEY xe5gtdPR8VvnEho1cxodziBmACQtxsJV
      * @queryParam sections string optional Danh sách section cách nhau bởi dấu phẩy. Example: heroSection,featuredProductsSection,menuFooter
      * @queryParam refresh boolean optional Xóa cache trước khi trả dữ liệu mới nhất. Example: true
      *
@@ -125,9 +125,9 @@ class MerHomeDataApiController extends BaseApiController
      * @subgroup Home
      * @operationId updateHomeData
      *
-     * @header Accept string required Example: application/json
-     * @header Content-Type string required Example: application/json
-     * @header X-API-KEY string required API key từ hệ thống. Example: xe5gtdPR8VvnEho1cxodziBmACQtxsJV
+     * @header Accept application/json
+     * @header Content-Type application/json
+     * @header X-API-KEY xe5gtdPR8VvnEho1cxodziBmACQtxsJV
      *
      * @queryParam sections string optional Danh sách section cách nhau bởi dấu phẩy. Example: heroSection,menuFooter
      *
