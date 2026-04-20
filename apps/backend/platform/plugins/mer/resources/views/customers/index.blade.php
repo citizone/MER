@@ -35,12 +35,7 @@
 
 @once
     @push('footer')
-        @php
-            $merAdminVueScriptPath = public_path('vendor/core/plugins/mer/js/mer-admin-vue.js');
-            $merAdminVueVersion = file_exists($merAdminVueScriptPath) ? filemtime($merAdminVueScriptPath) : time();
-        @endphp
         @include('plugins/mer::partials.api-session-bootstrap')
-        <script src="{{ asset('vendor/core/core/base/libraries/vue.global.min.js') }}" onerror="this.onerror=null;this.src='{{ asset('vendor/core/base/libraries/vue.global.min.js') }}';"></script>
-        <script src="{{ asset('vendor/core/plugins/mer/js/mer-admin-vue.js') }}?v={{ $merAdminVueVersion }}"></script>
+        @include('plugins/mer::partials.vue-page-shell')
     @endpush
 @endonce

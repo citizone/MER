@@ -1,39 +1,35 @@
 @extends(BaseHelper::getAdminMasterLayoutTemplate())
 
 @section('content')
-    @include('plugins/mer::partials.vue-page-shell', [
-        'active' => 'home',
-        'configId' => 'mer-vue-config-home-legacy',
-        'vuePage' => 'resource-table',
-        'config' => [
-            'apiBaseUrl' => url('/api/v1/mer'),
-            'resource' => 'frontend-pages',
-            'title' => 'Home API Settings',
-            'subtitle' => 'Home settings cũ được hợp nhất vào frontend-pages Vue table workspace để quản trị qua API.',
-            'note' => 'Legacy home workspace',
-            'statusField' => 'status',
-            'statusQueryParam' => 'status',
-            'query' => [
-                'page_key' => 'home',
-            ],
-            'breadcrumbs' => [
-                ['label' => 'MER', 'url' => route('mer.index')],
-                ['label' => 'Core'],
-                ['label' => 'Home API Settings'],
-            ],
-            'columns' => [
-                ['key' => 'id', 'label' => 'ID', 'type' => 'number', 'width' => '90px'],
-                ['key' => 'page_key', 'label' => 'Page Key', 'width' => '140px'],
-                ['key' => 'name', 'label' => 'Name', 'width' => '240px'],
-                ['key' => 'group_key', 'label' => 'Group', 'width' => '140px'],
-                ['key' => 'route_path', 'label' => 'Route'],
-                ['key' => 'status', 'label' => 'Status', 'type' => 'status', 'width' => '120px'],
-                ['key' => 'updated_at', 'label' => 'Updated', 'type' => 'datetime', 'width' => '165px'],
-            ],
-            'searchFields' => ['page_key', 'name', 'group_key', 'route_path', 'status', 'notes'],
-            'defaultSortBy' => 'updated_at',
-            'defaultSortDirection' => 'desc',
-            'perPageOptions' => [10, 20, 50, 100],
-        ],
-    ])
+    <div class="row g-3">
+        <div class="col-12">
+            @include('plugins/mer::partials.nav', ['active' => 'home'])
+        </div>
+
+        <div class="col-12">
+            <div
+                data-mer-vue-page="dashboard"
+                data-mer-vue-config-id="mer-vue-config-dashboard"
+            ></div>
+
+            <script type="application/json" id="mer-vue-config-dashboard">
+                {!! json_encode([
+                    'apiBaseUrl' => url('/api/v1/mer'),
+                    'title' => 'MER Dashboard',
+                    'subtitle' => 'Tổng quan thống kê và báo cáo hệ thống MER',
+                    'breadcrumbs' => [
+                        ['label' => 'MER', 'url' => route('mer.index')],
+                        ['label' => 'Dashboard'],
+                    ],
+                ], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES) !!}
+            </script>
+        </div>
+    </div>
 @endsection
+
+@once
+    @push('footer')
+        @include('plugins/mer::partials.api-session-bootstrap')
+        @include('plugins/mer::partials.vue-page-shell')
+    @endpush
+@endonce

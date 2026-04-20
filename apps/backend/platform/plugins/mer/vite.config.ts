@@ -11,6 +11,7 @@ export default defineConfig({
   },
   build: {
     outDir: 'public/build',
+    emptyOutDir: true,
     manifest: true,
     rollupOptions: {
       input: {
@@ -18,6 +19,7 @@ export default defineConfig({
       },
     },
   },
+  publicDir: false,
   server: {
     port: 3000,
     strictPort: true,
