@@ -101,7 +101,7 @@ function detectTheme() {
         }
     }
 
-    return 'ripple';
+    return 'MER';
 }
 
 // Expand ~ to home directory

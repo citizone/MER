@@ -1,0 +1,16 @@
+{
+    "id": "botble/MER",
+    "name": "MER",
+    "namespace": "Theme\\MER\\",
+    "description": "MER is default theme for Botble since v2.0",
+    "author": "Botble Technologies",
+    "version": "2.0.1",
+    "url": "https://botble.com",
+    "required_plugins": [
+        "blog",
+        "contact",
+        "gallery",
+        "language",
+        "member"
+    ]
+}

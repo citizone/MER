@@ -302,7 +302,7 @@ class Theme implements ThemeContract
 
         $theme = setting('theme');
 
-        if ($theme) {
+        if ($theme && $this->exists($theme)) {
             return $theme;
         }
 
