@@ -1,14 +1,15 @@
-name: Monorepo CI/CD
+name: Monorepo CI/CD (Manual)
 
 on:
-  push:
-    branches: [ main ]
-  pull_request:
-    branches: [ main, develop ]
   workflow_dispatch:
+    inputs:
+      test_branch:
+        description: Branch to run CI checks
+        required: true
+        default: pre-develop
 
 concurrency:
-  group: api-tests-ci-${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  group: api-tests-ci-${{ github.workflow }}-${{ github.event.inputs.test_branch || github.ref }}
   cancel-in-progress: true
 
 permissions:
@@ -20,6 +21,8 @@ jobs:
 
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.inputs.test_branch || github.ref_name }}
 
       - name: Setup Node
         uses: actions/setup-node@v4
@@ -63,6 +66,8 @@ jobs:
 
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.inputs.test_branch || github.ref_name }}
 
       - name: Setup PHP
         uses: shivammathur/setup-php@v2
