@@ -1,0 +1,55 @@
+{
+  "name": "@senci/ui-admin-main",
+  "version": "1.0.0",
+  "description": "Shared UI components, layouts, and assets for admin applications",
+  "main": "src/index.js",
+  "type": "module",
+  "sideEffects": [
+    "*.css",
+    "*.scss"
+  ],
+  "exports": {
+    ".": {
+      "import": "./src/index.js"
+    },
+    "./assets": {
+      "import": "./src/assets.js"
+    },
+    "./assets/*": "./src/assets/*",
+    "./components/*": "./src/components/*",
+    "./layouts/*": "./src/layouts/*",
+    "./state": {
+      "import": "./src/state/index.js"
+    },
+    "./helpers/*": "./src/helpers/*",
+    "./common/*": "./src/common/*",
+    "./common/data": {
+      "import": "./src/common/data/index.js"
+    },
+    "./package.json": "./package.json"
+  },
+  "scripts": {
+    "test": "echo \"Error: no test specified\" && exit 1"
+  },
+  "keywords": ["vue", "admin", "ui", "components"],
+  "author": "Senci Team",
+  "license": "ISC",
+  "packageManager": "pnpm@10.26.2",
+  "dependencies": {
+    "lottie-web": "^5.12.0",
+    "simplebar-vue": "^2.4.0",
+    "vuex": "^4.1.0"
+  },
+  "devDependencies": {
+    "vuex": "^4.1.0",
+    "vue": "^3.5.0",
+    "vue-router": "^4.5.0"
+  },
+  "peerDependencies": {
+    "vue": "^3.5.0",
+    "vue-router": "^4.5.0",
+    "vuex": "^4.1.0",
+    "lodash": "^4.17.0",
+    "axios": "^1.10.0"
+  }
+}

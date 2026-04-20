@@ -82,6 +82,7 @@ Homestead.json
 Homestead.yaml
 .vagrant/
 bower_components/
+.codex
 
 # Lock files - keep them for reproducible builds
 # Uncomment below if you want to ignore them

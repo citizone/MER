@@ -1,15 +1,9 @@
-<script setup lang="ts">
-import { RouterView } from 'vue-router'
+<script setup>
+  import { Toaster } from "vue-sonner";
+  import "vue-sonner/style.css";
 </script>
 
 <template>
-  <div id="app">
-    <RouterView />
-  </div>
+  <router-view />
+  <Toaster position="top-right" rich-colors />
 </template>
-
-<style scoped>
-#app {
-  min-height: 100vh;
-}
-</style>
