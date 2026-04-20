@@ -3,6 +3,10 @@
 namespace Botble\Mer\Http\Controllers\Api;
 
 use App\Http\Controllers\API\BaseApiController;
+use Botble\Mer\Http\Resources\MerAffiliateApplicationResource;
+use Botble\Mer\Http\Resources\MerAffiliateCommissionResource;
+use Botble\Mer\Http\Resources\MerAffiliateLinkResource;
+use Botble\Mer\Http\Resources\MerAffiliatePayoutResource;
 use Botble\Mer\Models\MerAffiliateCommission;
 use Botble\Mer\Models\MerAffiliateCommissionRate;
 use Botble\Mer\Models\MerAffiliateLink;
@@ -1566,121 +1570,26 @@ class MerAffiliateApiController extends BaseApiController
 
     protected function transformApplication(MerCustomer $customer): array
     {
-        return [
-            'id' => (int) $customer->id,
-            'email' => $customer->email,
-            'first_name' => $customer->first_name,
-            'last_name' => $customer->last_name,
-            'full_name' => $customer->full_name,
-            'phone_number' => $customer->phone_number,
-            'role' => $customer->role,
-            'status' => $customer->status,
-            'referral_code' => $customer->referral_code,
-            'affiliate_status' => $customer->affiliate_status,
-            'affiliate_status_label' => $customer->affiliate_status_label,
-            'affiliate_note' => $customer->affiliate_note,
-            'parent_id' => $customer->parent_id ? (int) $customer->parent_id : null,
-            'commission_pending_balance' => (float) $customer->commission_pending_balance,
-            'commission_balance' => (float) $customer->commission_balance,
-            'lifetime_commission_earned' => (float) $customer->lifetime_commission_earned,
-            'total_payout_amount' => (float) $customer->total_payout_amount,
-            'affiliate_requested_at' => $customer->affiliate_requested_at?->toIso8601String(),
-            'affiliate_approved_at' => $customer->affiliate_approved_at?->toIso8601String(),
-            'affiliate_rejected_at' => $customer->affiliate_rejected_at?->toIso8601String(),
-        ];
+        return (new MerAffiliateApplicationResource($customer))->resolve();
     }
 
     protected function transformLink(MerAffiliateLink $link): array
     {
-        return [
-            'id' => (int) $link->id,
-            'customer_id' => (int) $link->customer_id,
-            'customer' => $link->customer ? [
-                'id' => (int) $link->customer->id,
-                'email' => $link->customer->email,
-                'full_name' => $link->customer->full_name,
-                'affiliate_status' => $link->customer->affiliate_status,
-            ] : null,
-            'name' => $link->name,
-            'referral_code' => $link->referral_code,
-            'slug' => $link->slug,
-            'short_code' => $link->short_code,
-            'destination_url' => $link->destination_url,
-            'coupon_code' => $link->coupon_code,
-            'is_active' => (bool) $link->is_active,
-            'clicks' => (int) $link->clicks,
-            'conversions' => (int) $link->conversions,
-            'metadata' => $link->metadata,
-            'last_clicked_at' => $link->last_clicked_at?->toIso8601String(),
-            'created_at' => $link->created_at?->toIso8601String(),
-            'updated_at' => $link->updated_at?->toIso8601String(),
-        ];
+        return (new MerAffiliateLinkResource($link))->resolve();
     }
 
     protected function transformCommission(MerAffiliateCommission $commission): array
     {
-        return [
-            'id' => (int) $commission->id,
-            'order' => $commission->order ? [
-                'id' => (int) $commission->order->id,
-                'order_code' => $commission->order->order_code,
-                'total' => (float) $commission->order->total,
-                'status' => $commission->order->status,
-                'payment_status' => $commission->order->payment_status,
-                'referral_code' => (string) ($commission->order->referral_code ?: ''),
-                'effective_referral_code' => (string) ($this->resolveOrderEffectiveReferralCode($commission->order) ?: ''),
-                'affiliate_referrer_id' => $commission->order->affiliate_referrer_id ? (int) $commission->order->affiliate_referrer_id : null,
-            ] : null,
-            'buyer' => $commission->buyer ? [
-                'id' => (int) $commission->buyer->id,
-                'email' => $commission->buyer->email,
-                'full_name' => $commission->buyer->full_name,
-            ] : null,
-            'beneficiary' => $commission->beneficiary ? [
-                'id' => (int) $commission->beneficiary->id,
-                'email' => $commission->beneficiary->email,
-                'full_name' => $commission->beneficiary->full_name,
-            ] : null,
-            'affiliate_link' => $commission->affiliateLink ? [
-                'id' => (int) $commission->affiliateLink->id,
-                'name' => $commission->affiliateLink->name,
-                'short_code' => $commission->affiliateLink->short_code,
-            ] : null,
-            'level_distance' => (int) $commission->level_distance,
-            'commission_type' => $this->resolveCommissionType($commission),
-            'percentage' => (float) $commission->percentage,
-            'base_amount' => (float) $commission->base_amount,
-            'commission_amount' => (float) $commission->commission_amount,
-            'status' => $commission->status,
-            'notes' => $commission->notes,
-            'approved_at' => $commission->approved_at?->toIso8601String(),
-            'canceled_at' => $commission->canceled_at?->toIso8601String(),
-            'created_at' => $commission->created_at?->toIso8601String(),
-            'updated_at' => $commission->updated_at?->toIso8601String(),
-        ];
+        return (new MerAffiliateCommissionResource(
+            $commission,
+            $this->resolveCommissionType($commission),
+            (string) ($commission->order ? $this->resolveOrderEffectiveReferralCode($commission->order) : '')
+        ))->resolve();
     }
 
     protected function transformPayout(MerAffiliatePayout $payout): array
     {
-        return [
-            'id' => (int) $payout->id,
-            'customer' => $payout->customer ? [
-                'id' => (int) $payout->customer->id,
-                'email' => $payout->customer->email,
-                'full_name' => $payout->customer->full_name,
-                'commission_balance' => (float) $payout->customer->commission_balance,
-            ] : null,
-            'amount' => (float) $payout->amount,
-            'payment_method' => $payout->payment_method,
-            'account_snapshot' => $payout->account_snapshot,
-            'status' => $payout->status,
-            'note' => $payout->note,
-            'reviewed_by' => $payout->reviewed_by,
-            'reviewed_at' => $payout->reviewed_at?->toIso8601String(),
-            'paid_at' => $payout->paid_at?->toIso8601String(),
-            'created_at' => $payout->created_at?->toIso8601String(),
-            'updated_at' => $payout->updated_at?->toIso8601String(),
-        ];
+        return (new MerAffiliatePayoutResource($payout))->resolve();
     }
 
     protected function assertRatesDescending(array $rates): void

@@ -3,6 +3,7 @@
 namespace Botble\Mer\Http\Controllers\Api;
 
 use App\Http\Controllers\API\BaseApiController;
+use Botble\Mer\Http\Resources\MerFrontendPageResource;
 use Botble\Mer\Services\FrontendPageSettingService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -127,9 +128,11 @@ class MerFrontendPageApiController extends BaseApiController
             keyword: trim((string) $request->input('q', '')) ?: null
         );
 
+        $items = MerFrontendPageResource::collection(collect($paginator->items()))->resolve();
+
         return $this->apiPaginatedResponse(
             $paginator,
-            $paginator->items(),
+            $items,
             'Frontend pages retrieved successfully'
         );
     }
@@ -196,12 +199,13 @@ class MerFrontendPageApiController extends BaseApiController
 
         $items = collect($paginator->items())
             ->map(fn (array $page): array => $pageSettingService->formatRouteMapItem($page))
-            ->values()
-            ->all();
+            ->values();
+
+        $resourceItems = MerFrontendPageResource::collection($items)->resolve();
 
         return $this->apiPaginatedResponse(
             $paginator,
-            $items,
+            $resourceItems,
             'Frontend route map retrieved successfully'
         );
     }
@@ -242,8 +246,10 @@ class MerFrontendPageApiController extends BaseApiController
             return $this->apiNotFoundResponse('Frontend page not found');
         }
 
+        $resource = new MerFrontendPageResource($payload);
+
         return $this->apiSuccessResponse(
-            $this->withSingletonPagination($payload),
+            $this->withSingletonPagination($resource->resolve()),
             'Frontend page retrieved successfully'
         );
     }
@@ -270,10 +276,12 @@ class MerFrontendPageApiController extends BaseApiController
 
         $this->syncLegacySettings($resolvedPageKey, $page->config ?? []);
 
+        $resource = new MerFrontendPageResource(
+            $pageSettingService->getPagePayload($resolvedPageKey, $request->boolean('with_schema'))
+        );
+
         return $this->apiSuccessResponse(
-            $this->withSingletonPagination(
-                $pageSettingService->getPagePayload($resolvedPageKey, $request->boolean('with_schema'))
-            ),
+            $this->withSingletonPagination($resource->resolve()),
             'Frontend page updated successfully'
         );
     }

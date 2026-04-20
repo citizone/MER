@@ -8,6 +8,7 @@ use Botble\Base\Events\DashboardMenuRetrieved;
 use Botble\Base\Supports\DashboardMenuItem;
 use Botble\Base\Supports\ServiceProvider;
 use Botble\Base\Traits\LoadAndPublishDataTrait;
+use Botble\Mer\Http\Middleware\EnsureMerApiPermission;
 use Botble\Mer\Http\Middleware\EnsureMerWebSuperAdminAccess;
 use Botble\Mer\Repositories\Eloquent\MerCustomerRepository;
 use Botble\Mer\Repositories\Eloquent\MerDiscountRepository;
@@ -40,6 +41,7 @@ class MerServiceProvider extends ServiceProvider
         }
 
         $this->app['router']->aliasMiddleware('mer.super-admin.web', EnsureMerWebSuperAdminAccess::class);
+        $this->app['router']->aliasMiddleware('mer.api.permission', EnsureMerApiPermission::class);
 
         $this
             ->setNamespace('plugins/mer')

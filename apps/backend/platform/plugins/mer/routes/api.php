@@ -38,7 +38,14 @@ Route::prefix('api/v1')->middleware('api')->group(function (): void {
 Route::prefix('api/v1/mer')->middleware('api')->group(function () {
     $merTokenMiddleware = [AuthenticateMerApiToken::class, EnsureApiTokenAccess::class];
     $adminApiMiddleware = [...$merTokenMiddleware, EnsureAdminApiAccess::class];
-    $affiliateAdminCustomerApiMiddleware = $adminApiMiddleware;
+    $customersAdminMiddleware = [...$adminApiMiddleware, 'mer.api.permission:mer.customers.manage'];
+    $iamAdminMiddleware = [...$adminApiMiddleware, 'mer.api.permission:mer.admin.access'];
+    $discountsAdminMiddleware = [...$adminApiMiddleware, 'mer.api.permission:mer.orders.manage'];
+    $contentAdminMiddleware = [...$adminApiMiddleware, 'mer.api.permission:mer.content.manage'];
+    $catalogAdminMiddleware = [...$adminApiMiddleware, 'mer.api.permission:mer.catalog.manage'];
+    $paymentsAdminMiddleware = [...$adminApiMiddleware, 'mer.api.permission:mer.payments.manage'];
+    $ordersAdminMiddleware = [...$adminApiMiddleware, 'mer.api.permission:mer.orders.manage'];
+    $affiliateAdminCustomerApiMiddleware = [...$adminApiMiddleware, 'mer.api.permission:mer.affiliate.manage'];
 
     // Customer Auth (Public)
     Route::post('customer/register', [ProfileApiController::class, 'register']);
@@ -96,7 +103,7 @@ Route::prefix('api/v1/mer')->middleware('api')->group(function () {
     });
     
     // Customers Management (MER admin access)
-    Route::middleware($adminApiMiddleware)->group(function (): void {
+    Route::middleware($customersAdminMiddleware)->group(function (): void {
         // Preferred endpoint namespace for admin-main
         Route::prefix('admin/customers')->group(function (): void {
             Route::get('stats', [MerCustomerAdminController::class, 'stats']);
@@ -121,7 +128,7 @@ Route::prefix('api/v1/mer')->middleware('api')->group(function () {
     });
 
     // MER IAM (Admin access, independent from Botble ACL)
-    Route::middleware($adminApiMiddleware)->prefix('admin')->group(function (): void {
+    Route::middleware($iamAdminMiddleware)->prefix('admin')->group(function (): void {
         Route::get('roles', [MerIamAdminController::class, 'roles']);
         Route::post('roles', [MerIamAdminController::class, 'storeRole']);
         Route::get('roles/{id}', [MerIamAdminController::class, 'showRole'])->whereNumber('id');
@@ -147,7 +154,7 @@ Route::prefix('api/v1/mer')->middleware('api')->group(function () {
     Route::get('discounts/{id}', [MerDiscountAdminController::class, 'show'])->whereNumber('id');
 
     // Discounts Management (MER admin access)
-    Route::middleware($adminApiMiddleware)->group(function (): void {
+    Route::middleware($discountsAdminMiddleware)->group(function (): void {
         // Preferred endpoint namespace for admin-main
         Route::prefix('admin/discounts')->group(function (): void {
             Route::get('stats', [MerDiscountAdminController::class, 'stats']);
@@ -170,7 +177,7 @@ Route::prefix('api/v1/mer')->middleware('api')->group(function () {
     });
 
     // Activity Logs (Admin)
-    Route::middleware($adminApiMiddleware)->group(function (): void {
+    Route::middleware($contentAdminMiddleware)->group(function (): void {
         Route::put('contact-page', [MerContactPageApiController::class, 'update']);
         Route::get('contact-submissions', [MerContactPageApiController::class, 'submissions']);
 
@@ -196,7 +203,7 @@ Route::prefix('api/v1/mer')->middleware('api')->group(function () {
     Route::get('categories/{id}', [CategoryApiController::class, 'show']);
 
     // Categories (Admin write)
-    Route::middleware($adminApiMiddleware)->group(function (): void {
+    Route::middleware($catalogAdminMiddleware)->group(function (): void {
         Route::post('categories', [CategoryApiController::class, 'store']);
         Route::put('categories/{id}', [CategoryApiController::class, 'update']);
         Route::delete('categories/{id}', [CategoryApiController::class, 'destroy']);
@@ -207,7 +214,7 @@ Route::prefix('api/v1/mer')->middleware('api')->group(function () {
     Route::get('product-categories/{id}', [ProductCategoryApiController::class, 'show']);
 
     // Product Categories (Admin write)
-    Route::middleware($adminApiMiddleware)->group(function (): void {
+    Route::middleware($catalogAdminMiddleware)->group(function (): void {
         Route::post('product-categories', [ProductCategoryApiController::class, 'store']);
         Route::put('product-categories/{id}', [ProductCategoryApiController::class, 'update']);
         Route::delete('product-categories/{id}', [ProductCategoryApiController::class, 'destroy']);
@@ -218,7 +225,7 @@ Route::prefix('api/v1/mer')->middleware('api')->group(function () {
     Route::get('product/{id}', [MerProductApiController::class, 'show']);
 
     // Product (Admin write)
-    Route::middleware($adminApiMiddleware)->group(function (): void {
+    Route::middleware($catalogAdminMiddleware)->group(function (): void {
         Route::post('product', [MerProductApiController::class, 'store']);
         Route::put('product/{id}', [MerProductApiController::class, 'update']);
         Route::delete('product/{id}', [MerProductApiController::class, 'destroy']);
@@ -229,7 +236,7 @@ Route::prefix('api/v1/mer')->middleware('api')->group(function () {
     Route::get('products/{id}', [MerProductApiController::class, 'showLegacy']);
 
     // Products (legacy write aliases - Admin write)
-    Route::middleware($adminApiMiddleware)->group(function (): void {
+    Route::middleware($catalogAdminMiddleware)->group(function (): void {
         Route::post('products', [MerProductApiController::class, 'storeLegacy']);
         Route::put('products/{id}', [MerProductApiController::class, 'updateLegacy']);
         Route::delete('products/{id}', [MerProductApiController::class, 'destroyLegacy']);
@@ -262,7 +269,7 @@ Route::prefix('api/v1/mer')->middleware('api')->group(function () {
     Route::get('frontend-pages/{pageKey}', [MerFrontendPageApiController::class, 'show'])->where('pageKey', '[A-Za-z0-9\-]+');
 
     // Frontend page settings (Admin write)
-    Route::middleware($adminApiMiddleware)->group(function (): void {
+    Route::middleware($contentAdminMiddleware)->group(function (): void {
         Route::put('frontend-pages/{pageKey}', [MerFrontendPageApiController::class, 'update'])->where('pageKey', '[A-Za-z0-9\-]+');
     });
     
@@ -272,7 +279,7 @@ Route::prefix('api/v1/mer')->middleware('api')->group(function () {
     Route::get('payment-methods/{id}', [MerPaymentMethodApiController::class, 'show'])->where('id', '[0-9]+');
 
     // Payment Methods / Transactions / Settings / Logs (Admin)
-    Route::middleware($adminApiMiddleware)->group(function (): void {
+    Route::middleware($paymentsAdminMiddleware)->group(function (): void {
         Route::post('payment-methods', [MerPaymentMethodApiController::class, 'store']);
         Route::put('payment-method/{id}', [MerPaymentMethodApiController::class, 'update'])->where('id', '[0-9]+');
         Route::put('payment-methods/{id}', [MerPaymentMethodApiController::class, 'update'])->where('id', '[0-9]+');
@@ -300,7 +307,7 @@ Route::prefix('api/v1/mer')->middleware('api')->group(function () {
     Route::get('orders/{order_code}/payment-info', [MerPaymentTransactionApiController::class, 'getPaymentInfo']);
     
     // Orders Management (MER admin access)
-    Route::middleware($adminApiMiddleware)->group(function (): void {
+    Route::middleware($ordersAdminMiddleware)->group(function (): void {
         Route::get('orders', [\Botble\Mer\Http\Controllers\Api\MerOrderApiController::class, 'index']);
         Route::get('order/{id}', [\Botble\Mer\Http\Controllers\Api\MerOrderApiController::class, 'show']);
         Route::get('orders/{id}', [\Botble\Mer\Http\Controllers\Api\MerOrderApiController::class, 'show']);
@@ -368,7 +375,7 @@ Route::prefix('api/v1/mer')->middleware('api')->group(function () {
     });
 
     // Admin Hub Resources (MER admin access)
-    Route::group(['prefix' => 'admin-hub', 'middleware' => $adminApiMiddleware], function (): void {
+    Route::group(['prefix' => 'admin-hub', 'middleware' => $iamAdminMiddleware], function (): void {
         Route::get('profile', [MerAdminHubApiController::class, 'profile']);
         Route::match(['put', 'patch'], 'profile', [MerAdminHubApiController::class, 'updateProfile']);
         Route::post('profile/avatar-upload', [MerAdminHubApiController::class, 'uploadProfileAvatar']);
@@ -392,7 +399,7 @@ Route::prefix('api/v1/mer')->middleware('api')->group(function () {
     });
 
     // Admin Hub (Access, Users, Roles, Permissions, Reports)
-    Route::group(['prefix' => 'admin-hub', 'middleware' => $adminApiMiddleware], function (): void {
+    Route::group(['prefix' => 'admin-hub', 'middleware' => $iamAdminMiddleware], function (): void {
         Route::get('overview', [MerAdminHubApiController::class, 'overview']);
         Route::get('recent-activity', [MerAdminHubApiController::class, 'recentActivity']);
         Route::get('logs', [MerAdminHubApiController::class, 'logs']);
