@@ -434,11 +434,13 @@ class MerServiceProvider extends ServiceProvider
     protected function registerSidebarTheme(): void
     {
         add_filter('core_layout_before_content', function (?string $html): string {
-            if (! is_in_admin(true) || ! $this->isMerSidebarContext()) {
+            if (! is_in_admin(true)) {
                 return (string) $html;
             }
 
-            return (string) $html . view('plugins/mer::partials.sidebar-menu-theme')->render();
+            return (string) $html . view('plugins/mer::partials.sidebar-menu-theme', [
+                'isMerSidebarContext' => $this->isMerSidebarContext(),
+            ])->render();
         }, 3);
     }
 

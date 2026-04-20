@@ -49,21 +49,21 @@
         background: #ffffff;
     }
 
-    /* In MER pages, neutralize Senci root style to avoid false "active" perception. */
-    a#cms-plugins-senci.nav-link,
-    a#cms-plugins-senci.nav-link.active,
-    a#cms-plugins-senci.nav-link:hover,
-    a#cms-plugins-senci.nav-link.show {
+    /* In MER sidebar context, neutralize Senci root style to avoid false "active" perception. */
+    body.mer-sidebar-context a#cms-plugins-senci.nav-link,
+    body.mer-sidebar-context a#cms-plugins-senci.nav-link.active,
+    body.mer-sidebar-context a#cms-plugins-senci.nav-link:hover,
+    body.mer-sidebar-context a#cms-plugins-senci.nav-link.show {
         border: 1px solid #d6deee !important;
         background: #ffffff !important;
         color: #475569 !important;
         font-weight: 600 !important;
     }
 
-    a#cms-plugins-senci + .dropdown-menu > .dropdown > a.dropdown-item.dropdown-toggle.active,
-    a#cms-plugins-senci + .dropdown-menu > .dropdown > a.dropdown-item.dropdown-toggle.show,
-    a#cms-plugins-senci + .dropdown-menu a[id^="cms-plugins-senci-"].dropdown-item.active,
-    a#cms-plugins-senci + .dropdown-menu a[id^="cms-plugins-senci-"].dropdown-item.show {
+    body.mer-sidebar-context a#cms-plugins-senci + .dropdown-menu > .dropdown > a.dropdown-item.dropdown-toggle.active,
+    body.mer-sidebar-context a#cms-plugins-senci + .dropdown-menu > .dropdown > a.dropdown-item.dropdown-toggle.show,
+    body.mer-sidebar-context a#cms-plugins-senci + .dropdown-menu a[id^="cms-plugins-senci-"].dropdown-item.active,
+    body.mer-sidebar-context a#cms-plugins-senci + .dropdown-menu a[id^="cms-plugins-senci-"].dropdown-item.show {
         background: transparent !important;
         color: #0f172a !important;
         border-color: #cbd5e1 !important;
@@ -97,6 +97,60 @@
 </style>
 <script>
     document.addEventListener('DOMContentLoaded', function () {
+        var initialMerSidebarContext = @json((bool) ($isMerSidebarContext ?? false));
+
+        var toggleMerSidebarContextClass = function (isMerContext) {
+            document.body.classList.toggle('mer-sidebar-context', isMerContext);
+        };
+
+        var hasMerMenuInteraction = function () {
+            var merRoot = document.getElementById('cms-plugins-mer');
+
+            if (!merRoot) {
+                return false;
+            }
+
+            if (merRoot.classList.contains('active') || merRoot.classList.contains('show')) {
+                return true;
+            }
+
+            if (merRoot.getAttribute('aria-expanded') === 'true') {
+                return true;
+            }
+
+            var merRootItem = merRoot.closest('.nav-item');
+
+            if (merRootItem && (merRootItem.classList.contains('active') || merRootItem.classList.contains('show'))) {
+                return true;
+            }
+
+            var merDropdown = merRoot.nextElementSibling;
+
+            if (!merDropdown || !merDropdown.classList.contains('dropdown-menu')) {
+                return false;
+            }
+
+            if (merDropdown.classList.contains('show')) {
+                return true;
+            }
+
+            return !!merDropdown.querySelector('.active, .show, [aria-expanded="true"]');
+        };
+
+        var isForcedMerContext = function () {
+            if (window.location.search === '') {
+                return false;
+            }
+
+            var searchParams = new URLSearchParams(window.location.search);
+
+            return searchParams.get('menu_context') === 'mer';
+        };
+
+        var isMerSidebarContextActive = function () {
+            return initialMerSidebarContext || isForcedMerContext() || hasMerMenuInteraction();
+        };
+
         var clearSenciBranchActiveState = function () {
             var senciNodes = document.querySelectorAll('[id^="cms-plugins-senci"]');
 
@@ -125,6 +179,10 @@
         };
 
         var clearSenciActiveState = function () {
+            if (!document.body.classList.contains('mer-sidebar-context')) {
+                return;
+            }
+
             var senciRoot = document.getElementById('cms-plugins-senci');
 
             if (!senciRoot) {
@@ -161,17 +219,22 @@
             clearSenciBranchActiveState();
         };
 
-        clearSenciActiveState();
-        window.setTimeout(clearSenciActiveState, 100);
-        window.setTimeout(clearSenciActiveState, 400);
-        window.setTimeout(clearSenciActiveState, 1200);
-        window.setTimeout(clearSenciActiveState, 2500);
+        var syncMerSidebarContext = function () {
+            toggleMerSidebarContextClass(isMerSidebarContextActive());
+            clearSenciActiveState();
+        };
+
+        syncMerSidebarContext();
+        window.setTimeout(syncMerSidebarContext, 100);
+        window.setTimeout(syncMerSidebarContext, 400);
+        window.setTimeout(syncMerSidebarContext, 1200);
+        window.setTimeout(syncMerSidebarContext, 2500);
 
         var observerTarget = document.querySelector('.navbar-nav') || document.body;
 
         if (observerTarget && window.MutationObserver) {
             var observer = new MutationObserver(function (mutations) {
-                var shouldNormalize = mutations.some(function (mutation) {
+                var shouldSyncSidebarContext = mutations.some(function (mutation) {
                     if (mutation.type === 'attributes') {
                         var target = mutation.target;
 
@@ -179,7 +242,8 @@
                             return false;
                         }
 
-                        return target.id.indexOf('cms-plugins-senci') === 0
+                        return target.id.indexOf('cms-plugins-mer') === 0
+                            || target.id.indexOf('cms-plugins-senci') === 0
                             || target.classList.contains('active')
                             || target.classList.contains('show');
                     }
@@ -194,15 +258,19 @@
                                 return true;
                             }
 
-                            return !!node.querySelector('[id^=\"cms-plugins-senci\"]');
+                            if (node.id && node.id.indexOf('cms-plugins-mer') === 0) {
+                                return true;
+                            }
+
+                            return !!node.querySelector('[id^="cms-plugins-senci"], [id^="cms-plugins-mer"]');
                         });
                     }
 
                     return false;
                 });
 
-                if (shouldNormalize) {
-                    clearSenciActiveState();
+                if (shouldSyncSidebarContext) {
+                    syncMerSidebarContext();
                 }
             });
 
