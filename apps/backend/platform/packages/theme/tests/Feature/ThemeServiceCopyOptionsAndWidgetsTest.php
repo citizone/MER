@@ -70,6 +70,8 @@ class ThemeServiceCopyOptionsAndWidgetsTest extends TestCase
         // Clean up created theme directories
         $this->files->deleteDirectory(theme_path('homzen-custom'));
         $this->files->deleteDirectory(theme_path('homzen-premium'));
+        $this->files->deleteDirectory(theme_path('permission-regression-theme'));
+        $this->files->deleteDirectory(public_path('themes/permission-regression-theme'));
 
         parent::tearDown();
     }
@@ -563,5 +565,40 @@ class ThemeServiceCopyOptionsAndWidgetsTest extends TestCase
         // Assert: Database clean
         $this->assertDatabaseCount('settings', 1); // Only 'theme' setting
         $this->assertDatabaseCount('widgets', 0);
+    }
+
+    public function testPublishAssetsNormalizesPermissions(): void
+    {
+        $theme = 'permission-regression-theme';
+        $themePath = theme_path($theme);
+        $themePublicPath = $themePath . '/public';
+        $themeCssDirectory = $themePublicPath . '/css';
+        $themeCssFile = $themeCssDirectory . '/style.css';
+        $publishedPath = public_path('themes/' . $theme);
+        $publishedCssDirectory = $publishedPath . '/css';
+        $publishedCssFile = $publishedCssDirectory . '/style.css';
+
+        $this->files->makeDirectory($themeCssDirectory, 0755, true);
+        $this->files->put($themePath . '/theme.json', json_encode([
+            'id' => 'botble/' . $theme,
+            'name' => $theme,
+            'namespace' => 'Theme\\PermissionRegressionTheme\\',
+        ], JSON_PRETTY_PRINT));
+        $this->files->put($themeCssFile, 'body { color: #000; }');
+
+        $this->files->chmod($themePublicPath, 0700);
+        $this->files->chmod($themeCssDirectory, 0700);
+        $this->files->chmod($themeCssFile, 0700);
+
+        $result = $this->themeService->publishAssets($theme);
+
+        $this->assertFalse($result['error']);
+        $this->assertFileExists($publishedCssFile);
+
+        clearstatcache();
+
+        $this->assertSame('0755', substr(sprintf('%o', fileperms($publishedPath)), -4));
+        $this->assertSame('0755', substr(sprintf('%o', fileperms($publishedCssDirectory)), -4));
+        $this->assertSame('0644', substr(sprintf('%o', fileperms($publishedCssFile)), -4));
     }
 }

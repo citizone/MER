@@ -261,6 +261,23 @@ class ThemeService
         return rtrim(theme_path(), '/') . '/' . rtrim(ltrim($theme, '/'), '/') . '/' . $path;
     }
 
+    protected function normalizePublishedAssetPermissions(string $path): void
+    {
+        if (! $this->files->isDirectory($path)) {
+            return;
+        }
+
+        $this->files->chmod($path, 0755);
+
+        foreach ($this->files->allDirectories($path) as $directory) {
+            $this->files->chmod($directory, 0755);
+        }
+
+        foreach ($this->files->allFiles($path) as $file) {
+            $this->files->chmod($file->getPathname(), 0644);
+        }
+    }
+
     public function publishAssets(?string $theme = null): array
     {
         if ($theme) {
@@ -316,6 +333,8 @@ class ThemeService
             if ($this->files->exists($screenshot)) {
                 $this->files->copy($screenshot, $publishPath . '/screenshot.png');
             }
+
+            $this->normalizePublishedAssetPermissions($publishPath);
         }
 
         if (! count($themes)) {
