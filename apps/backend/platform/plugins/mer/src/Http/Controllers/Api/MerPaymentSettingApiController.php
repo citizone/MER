@@ -9,9 +9,9 @@ use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 
 /**
- * @group MER
- * @subgroup Payment Settings
- * @authenticated
+     * @group MER
+     * @subgroup Payment Settings
+     * @authenticated
  */
 class MerPaymentSettingApiController extends BaseApiController
 {

@@ -26,9 +26,9 @@ use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 
 /**
- * @group MER
- * @subgroup Affiliate Admin
- * @authenticated
+     * @group MER
+     * @subgroup Affiliate Admin
+     * @authenticated
  */
 class MerAffiliateApiController extends BaseApiController
 {

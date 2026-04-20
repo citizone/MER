@@ -62,9 +62,9 @@ use Illuminate\Support\Str;
 use Throwable;
 
 /**
- * @group MER
- * @subgroup Admin Hub
- * @authenticated
+     * @group MER
+     * @subgroup Admin Hub
+     * @authenticated
  */
 class MerAdminHubApiController extends BaseApiController
 {

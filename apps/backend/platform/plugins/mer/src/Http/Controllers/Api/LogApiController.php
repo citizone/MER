@@ -8,9 +8,9 @@ use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 
 /**
- * @group MER
- * @subgroup Customers
- * @authenticated
+     * @group MER
+     * @subgroup Customers
+     * @authenticated
  */
 class LogApiController extends BaseApiController
 {

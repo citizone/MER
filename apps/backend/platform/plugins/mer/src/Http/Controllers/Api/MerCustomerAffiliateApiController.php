@@ -17,8 +17,8 @@ use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Facades\Validator;
 
 /**
- * @group MER
- * @subgroup Affiliate Customer
+     * @group MER
+     * @subgroup Affiliate Customer
  */
 class MerCustomerAffiliateApiController extends BaseApiController
 {

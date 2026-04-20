@@ -14,11 +14,11 @@ use Illuminate\Support\Facades\Schema;
 use Illuminate\Validation\Rule;
 
 /**
- * @group MER
- * @subgroup Discount Management
+     * @group MER
+     * @subgroup Discount Management
  *
- * Admin CRUD API for discounts/coupons (super admin included).
- * @authenticated
+     * Admin CRUD API for discounts/coupons (super admin included).
+     * @authenticated
  */
 class MerDiscountAdminController extends BaseApiController
 {

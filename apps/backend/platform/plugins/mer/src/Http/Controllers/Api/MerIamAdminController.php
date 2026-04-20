@@ -12,9 +12,9 @@ use Illuminate\Support\Collection;
 use Illuminate\Support\Str;
 
 /**
- * @group MER
- * @subgroup Admin IAM
- * @authenticated
+     * @group MER
+     * @subgroup Admin IAM
+     * @authenticated
  */
 class MerIamAdminController extends BaseApiController
 {

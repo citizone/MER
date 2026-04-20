@@ -14,10 +14,10 @@ use Illuminate\Support\Carbon;
 use Throwable;
 
 /**
- * @group MER
- * @subgroup Customer Auth
- * 
- * Customer authentication and profile
+     * @group MER
+     * @subgroup Customer Auth
+     * 
+     * Customer authentication and profile
  */
 class MerCustomerAuthController extends BaseApiController
 {

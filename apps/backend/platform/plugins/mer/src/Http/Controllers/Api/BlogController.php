@@ -8,10 +8,10 @@ use Botble\Mer\Http\Resources\BlogPostResource;
 use Illuminate\Http\Request;
 
 /**
- * @group MER
- * @subgroup Blogs
- * 
- * APIs for managing blog posts
+     * @group MER
+     * @subgroup Blogs
+     * 
+     * APIs for managing blog posts
  */
 class BlogController extends BaseController
 {

@@ -10,8 +10,8 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Hash;
 
 /**
- * @group MER
- * @subgroup Admin Auth
+     * @group MER
+     * @subgroup Admin Auth
  */
 class MerAdminAuthController extends BaseApiController
 {

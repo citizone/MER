@@ -19,8 +19,8 @@ use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 
 /**
- * @group MER
- * @subgroup Customers
+     * @group MER
+     * @subgroup Customers
  */
 class ProfileApiController extends BaseApiController
 {

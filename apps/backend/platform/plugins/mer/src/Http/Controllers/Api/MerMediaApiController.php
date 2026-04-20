@@ -13,8 +13,8 @@ use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 
 /**
- * @group MER
- * @subgroup Media
+     * @group MER
+     * @subgroup Media
  */
 class MerMediaApiController extends BaseApiController
 {

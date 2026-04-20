@@ -8,9 +8,9 @@ use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 
 /**
- * @group MER
- * @subgroup Orders
- * @authenticated
+     * @group MER
+     * @subgroup Orders
+     * @authenticated
  */
 class MerOrderLogApiController extends BaseApiController
 {

@@ -12,8 +12,8 @@ use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Str;
 
 /**
- * @group MER
- * @subgroup Customers
+     * @group MER
+     * @subgroup Customers
  */
 class CustomerApiController extends BaseApiController
 {

@@ -39,7 +39,7 @@ class MerBlogsApiController extends BaseApiController
      * - `/api/v1/mer/blogs?category=event&related_to=blog_201&per_page=9`
      *
      * @group MER
- * @subgroup Blogs
+     * @subgroup Blogs
      * @operationId getBlogsData
      *
      * @header Accept string required Example: application/json
@@ -152,7 +152,7 @@ class MerBlogsApiController extends BaseApiController
      * API quản trị lấy danh sách bài viết blogs của plugin MER.
      *
      * @group MER
- * @subgroup Blogs
+     * @subgroup Blogs
      * @operationId getAllBlogsForManagement
      *
      * @header Accept string required Example: application/json
@@ -234,7 +234,7 @@ class MerBlogsApiController extends BaseApiController
      * Get blog post by slug (management)
      *
      * @group MER
- * @subgroup Blogs
+     * @subgroup Blogs
      * @operationId getBlogBySlugForManagement
      *
      * @header Accept string required Example: application/json
@@ -271,7 +271,7 @@ class MerBlogsApiController extends BaseApiController
      * Get blog post by id (management)
      *
      * @group MER
- * @subgroup Blogs
+     * @subgroup Blogs
      * @operationId getBlogByIdForManagement
      *
      * @header Accept string required Example: application/json
@@ -321,7 +321,7 @@ class MerBlogsApiController extends BaseApiController
      * Create blog post (management)
      *
      * @group MER
- * @subgroup Blogs
+     * @subgroup Blogs
      * @operationId createBlogForManagement
      *
      * @header Accept string required Example: application/json
@@ -408,7 +408,7 @@ class MerBlogsApiController extends BaseApiController
      * Update blog post (management)
      *
      * @group MER
- * @subgroup Blogs
+     * @subgroup Blogs
      * @operationId updateBlogByIdForManagement
      *
      * @header Accept string required Example: application/json
@@ -530,7 +530,7 @@ class MerBlogsApiController extends BaseApiController
      * Delete blog post (management)
      *
      * @group MER
- * @subgroup Blogs
+     * @subgroup Blogs
      * @operationId deleteBlogByIdForManagement
      *
      * @header Accept string required Example: application/json
@@ -564,7 +564,7 @@ class MerBlogsApiController extends BaseApiController
      * Get blogs API settings
      *
      * @group MER
- * @subgroup Blogs
+     * @subgroup Blogs
      * @operationId getBlogsDataSettings
      */
     public function settings(): JsonResponse
@@ -581,7 +581,7 @@ class MerBlogsApiController extends BaseApiController
      * Cập nhật cấu hình cho API `/api/v1/mer/blogs` (mapping category event/health, phân trang, cache...).
      *
      * @group MER
- * @subgroup Blogs
+     * @subgroup Blogs
      * @operationId updateBlogsDataSettings
      *
      * @header Accept string required Example: application/json
