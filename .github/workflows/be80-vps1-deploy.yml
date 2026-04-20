@@ -1,10 +1,17 @@
-name: BE-80 CI/CD (VPS1)
+name: VPS1 CI/CD (Manual)
 
 on:
-  push:
-    branches:
-      - BE-80
   workflow_dispatch:
+    inputs:
+      deploy_branch:
+        description: Branch to deploy on VPS1
+        required: true
+        default: pre-develop
+      run_deploy:
+        description: Run deploy step to VPS1
+        required: true
+        default: true
+        type: boolean
 
 permissions:
   contents: read
@@ -21,6 +28,8 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.inputs.deploy_branch || github.ref_name }}
 
       - name: Setup pnpm
         uses: pnpm/action-setup@v4
@@ -57,9 +66,9 @@ jobs:
           fi
 
   deploy_vps1:
-    name: Deploy BE-80 to VPS1
+    name: Deploy Branch to VPS1
     needs: ci
-    if: github.ref == 'refs/heads/BE-80'
+    if: ${{ github.event.inputs.run_deploy == 'true' }}
     runs-on: ubuntu-latest
     timeout-minutes: 30
     env:
@@ -96,7 +105,7 @@ jobs:
         uses: appleboy/ssh-action@v1.2.0
         env:
           PROJECT_PATH: ${{ env.DEPLOY_PROJECT_PATH }}
-          DEPLOY_BRANCH: BE-80
+          DEPLOY_BRANCH: ${{ github.event.inputs.deploy_branch || 'pre-develop' }}
         with:
           host: ${{ env.DEPLOY_HOST }}
           username: ${{ env.DEPLOY_USERNAME }}
