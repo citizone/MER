@@ -360,6 +360,10 @@ class MerOrderApiController extends BaseApiController
      */
     public function updateStatus(string $id, Request $request, AffiliateService $affiliateService): JsonResponse
     {
+        if (! $this->hasAdminPrivileges($request)) {
+            return $this->apiErrorResponse('Forbidden', 403);
+        }
+
         $order = $this->resolveOrderByIdentifier($id);
 
         if (! $order) {
@@ -415,8 +419,12 @@ class MerOrderApiController extends BaseApiController
      * @authenticated
      * @urlParam id integer required Order ID. Example: 34
      */
-    public function destroy(string $id): JsonResponse
+    public function destroy(string $id, Request $request): JsonResponse
     {
+        if (! $this->hasAdminPrivileges($request)) {
+            return $this->apiErrorResponse('Forbidden', 403);
+        }
+
         $order = $this->resolveOrderByIdentifier($id);
 
         if (! $order) {

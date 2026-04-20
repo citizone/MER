@@ -22,6 +22,7 @@ use Botble\Mer\Http\Controllers\Api\MerAdminAuthController;
 use Botble\Mer\Http\Controllers\Api\MerCartApiController;
 use Botble\Mer\Http\Controllers\Api\MerCustomerAdminController;
 use Botble\Mer\Http\Controllers\Api\MerDiscountAdminController;
+use Botble\Mer\Http\Controllers\Api\MerEcommerceCompatApiController;
 use Botble\Mer\Http\Controllers\Api\MerMediaApiController;
 use Botble\Mer\Http\Controllers\Api\MerIamAdminController;
 use Botble\Mer\Http\Middleware\AuthenticateMerApiToken;
@@ -32,6 +33,104 @@ use Botble\Mer\Http\Middleware\EnsureAdminApiAccess;
 // Backward-compatible MER admin auth login alias (legacy clients may omit /mer prefix)
 Route::prefix('api/v1')->middleware('api')->group(function (): void {
     Route::post('admin/auth/login', [MerAdminAuthController::class, 'login']);
+});
+
+// Ecommerce compatibility APIs backed entirely by MER domain/service code.
+Route::prefix('api/v1/ecommerce')->middleware('api')->group(function (): void {
+    $merTokenMiddleware = [AuthenticateMerApiToken::class, EnsureApiTokenAccess::class];
+
+    // Customer Auth (Public)
+    Route::post('customer/register', [ProfileApiController::class, 'register']);
+    Route::post('customer/login', [ProfileApiController::class, 'login']);
+
+    // Catalog
+    Route::get('products', [MerProductApiController::class, 'indexLegacy']);
+    Route::get('products/{slug}/related', [MerEcommerceCompatApiController::class, 'productsRelated']);
+    Route::get('products/{slug}/cross-sale', [MerEcommerceCompatApiController::class, 'productsCrossSale']);
+    Route::get('products/{slug}/reviews', [MerEcommerceCompatApiController::class, 'productReviews']);
+    Route::get('products/{slug}', [MerProductApiController::class, 'showLegacy']);
+    Route::get('product-variation/{id}', [MerEcommerceCompatApiController::class, 'productVariation']);
+
+    Route::get('product-categories', [ProductCategoryApiController::class, 'index']);
+    Route::get('product-categories/{id}/products', [MerEcommerceCompatApiController::class, 'productCategoryProducts']);
+    Route::get('product-categories/{slug}', [ProductCategoryApiController::class, 'show']);
+
+    Route::get('brands', [MerEcommerceCompatApiController::class, 'brandsIndex']);
+    Route::get('brands/{id}/products', [MerEcommerceCompatApiController::class, 'brandProducts']);
+    Route::get('brands/{slug}', [MerEcommerceCompatApiController::class, 'brandShow']);
+
+    Route::get('filters', [MerEcommerceCompatApiController::class, 'filters']);
+    Route::get('flash-sales', [MerEcommerceCompatApiController::class, 'flashSales']);
+
+    // Orders tracking (Public)
+    Route::post('orders/tracking', [MerEcommerceCompatApiController::class, 'ordersTracking']);
+    Route::get('download/{token}/{order_id}', [MerEcommerceCompatApiController::class, 'downloadFile']);
+    Route::get('orders/download-proof/{token}/{order_id}', [MerEcommerceCompatApiController::class, 'downloadProofFile']);
+    Route::get('checkout/cart/{id}', [MerEcommerceCompatApiController::class, 'checkoutCartProcess']);
+
+    // Cart + coupon + list-like features (Guest or customer token)
+    Route::group(['middleware' => [OptionalMerApiKeyAccess::class]], function (): void {
+        Route::post('cart/refresh', [MerEcommerceCompatApiController::class, 'cartRefresh']);
+        Route::post('cart', [MerEcommerceCompatApiController::class, 'cartStore']);
+        Route::post('cart/{id}', [MerEcommerceCompatApiController::class, 'cartStore']);
+        Route::put('cart/{id}', [MerEcommerceCompatApiController::class, 'cartUpdate']);
+        Route::delete('cart/{id}', [MerEcommerceCompatApiController::class, 'cartDestroy']);
+        Route::get('cart/{id}', [MerEcommerceCompatApiController::class, 'cartIndex']);
+
+        Route::get('coupons', [MerEcommerceCompatApiController::class, 'couponsIndex']);
+        Route::post('coupon/apply', [MerEcommerceCompatApiController::class, 'couponApply']);
+        Route::post('coupon/remove', [MerEcommerceCompatApiController::class, 'couponRemove']);
+
+        Route::post('wishlist', [MerEcommerceCompatApiController::class, 'wishlistStore']);
+        Route::put('wishlist/{id}', [MerEcommerceCompatApiController::class, 'wishlistUpdate']);
+        Route::delete('wishlist/{id}', [MerEcommerceCompatApiController::class, 'wishlistDestroy']);
+        Route::get('wishlist/{id}', [MerEcommerceCompatApiController::class, 'wishlistIndex']);
+
+        Route::post('compare', [MerEcommerceCompatApiController::class, 'compareStore']);
+        Route::put('compare/{id}', [MerEcommerceCompatApiController::class, 'compareUpdate']);
+        Route::delete('compare/{id}', [MerEcommerceCompatApiController::class, 'compareDestroy']);
+        Route::get('compare/{id}', [MerEcommerceCompatApiController::class, 'compareIndex']);
+    });
+
+    // Store metadata
+    Route::get('countries', [MerEcommerceCompatApiController::class, 'countries']);
+    Route::get('currencies', [MerEcommerceCompatApiController::class, 'currencies']);
+    Route::get('currencies/current', [MerEcommerceCompatApiController::class, 'currentCurrency']);
+    Route::post('checkout/taxes/calculate', [MerEcommerceCompatApiController::class, 'checkoutTaxesCalculate']);
+
+    // Customer protected endpoints
+    Route::middleware($merTokenMiddleware)->group(function (): void {
+        Route::get('customer/profile', [ProfileApiController::class, 'getProfile']);
+        Route::post('customer/logout', [ProfileApiController::class, 'logout']);
+
+        Route::get('orders', [\Botble\Mer\Http\Controllers\Api\MerOrderApiController::class, 'index']);
+        Route::get('orders/{id}', [\Botble\Mer\Http\Controllers\Api\MerOrderApiController::class, 'show']);
+        Route::post('orders/{id}/cancel', [MerEcommerceCompatApiController::class, 'cancelOrder']);
+        Route::get('orders/{id}/invoice', [MerEcommerceCompatApiController::class, 'orderInvoice']);
+        Route::post('orders/{id}/upload-proof', [MerEcommerceCompatApiController::class, 'orderUploadProof']);
+        Route::get('orders/{id}/download-proof', [MerEcommerceCompatApiController::class, 'orderDownloadProof']);
+        Route::post('orders/{id}/confirm-delivery', [MerEcommerceCompatApiController::class, 'confirmDelivery']);
+
+        Route::get('addresses', [MerEcommerceCompatApiController::class, 'addressesIndex']);
+        Route::post('addresses', [MerEcommerceCompatApiController::class, 'addressesStore']);
+        Route::put('addresses/{id}', [MerEcommerceCompatApiController::class, 'addressesUpdate']);
+        Route::delete('addresses/{id}', [MerEcommerceCompatApiController::class, 'addressesDestroy']);
+
+        Route::get('reviews', [MerEcommerceCompatApiController::class, 'reviewsIndex']);
+        Route::post('reviews', [MerEcommerceCompatApiController::class, 'reviewsStore']);
+        Route::delete('reviews/{id}', [MerEcommerceCompatApiController::class, 'reviewsDestroy']);
+
+        Route::get('order-returns', [MerEcommerceCompatApiController::class, 'orderReturnsIndex']);
+        Route::get('order-returns/{id}', [MerEcommerceCompatApiController::class, 'orderReturnsShow']);
+        Route::post('order-returns', [MerEcommerceCompatApiController::class, 'orderReturnsStore']);
+        Route::get('orders/{order_id}/returns', [MerEcommerceCompatApiController::class, 'orderReturnsByOrder']);
+
+        Route::get('downloads', [MerEcommerceCompatApiController::class, 'downloadsIndex']);
+        Route::get('downloads/{id}', [MerEcommerceCompatApiController::class, 'downloadsShow']);
+
+        Route::post('delete-account', [MerEcommerceCompatApiController::class, 'deleteAccountStore']);
+        Route::post('delete-account/verify', [MerEcommerceCompatApiController::class, 'deleteAccountVerify']);
+    });
 });
 
 // All Mer APIs under /api/v1/mer prefix
