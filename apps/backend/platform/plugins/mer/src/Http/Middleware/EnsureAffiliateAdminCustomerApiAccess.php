@@ -22,7 +22,7 @@ class EnsureAffiliateAdminCustomerApiAccess
         }
 
         return $this->errorResponse(
-            'API này chỉ cho phép token admin Botble hoặc token MER customer hợp lệ.',
+            'API này chỉ cho phép MER account hợp lệ.',
             403,
             'AFFILIATE_ADMIN_CUSTOMER_ACCESS_REQUIRED'
         );
@@ -37,20 +37,20 @@ class EnsureAffiliateAdminCustomerApiAccess
 
     protected function isAllowedMerCustomer(MerCustomer $customer): bool
     {
-        $status = strtolower(trim((string) $customer->status));
-        $role = strtolower(trim((string) $customer->role));
-
-        $isActive = in_array($status, ['active', 'activated'], true);
-
-        if (! $isActive) {
+        if (! $customer->isActiveMerAccount()) {
             return false;
         }
+
+        $role = strtolower(trim((string) $customer->role));
 
         if (in_array($role, ['customer', 'affiliate', 'admin'], true)) {
             return true;
         }
 
-        return str_contains($role, 'admin') || str_contains($role, 'affiliate');
+        return str_contains($role, 'admin')
+            || str_contains($role, 'affiliate')
+            || $customer->isMerAdmin()
+            || $customer->hasMerPermission('mer.affiliate.manage');
     }
 
     protected function errorResponse(string $message, int $statusCode, string $errorCode): \Illuminate\Http\JsonResponse

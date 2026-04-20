@@ -13,6 +13,7 @@ class MerDatabaseSeeder extends Seeder
             MerProductCategorySeeder::class,
             MerProductSeeder::class,
             MerCustomerSeeder::class,
+            MerIamSeeder::class,
             MerBlogSeeder::class,
             MerOrderSeeder::class,
             MerPaymentSeeder::class,

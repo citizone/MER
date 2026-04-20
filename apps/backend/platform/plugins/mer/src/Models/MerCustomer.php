@@ -5,6 +5,7 @@ namespace Botble\Mer\Models;
 use Botble\Base\Models\BaseModel;
 use Illuminate\Contracts\Auth\Authenticatable as AuthenticatableContract;
 use Illuminate\Auth\Authenticatable;
+use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Relations\HasOne;
@@ -74,6 +75,7 @@ class MerCustomer extends BaseModel implements AuthenticatableContract
     ];
 
     protected ?MerAccessToken $currentAccessToken = null;
+    protected static ?bool $supportsMerIamTables = null;
 
     public function activityLogs(): HasMany
     {
@@ -118,6 +120,26 @@ class MerCustomer extends BaseModel implements AuthenticatableContract
     public function tokens(): HasMany
     {
         return $this->hasMany(MerAccessToken::class, 'customer_id');
+    }
+
+    public function roles(): BelongsToMany
+    {
+        return $this->belongsToMany(
+            MerRole::class,
+            'mer_customer_roles',
+            'customer_id',
+            'role_id'
+        )->withTimestamps();
+    }
+
+    public function permissions(): BelongsToMany
+    {
+        return $this->belongsToMany(
+            MerPermission::class,
+            'mer_customer_permissions',
+            'customer_id',
+            'permission_id'
+        )->withTimestamps();
     }
 
     public function cart(): HasOne
@@ -175,10 +197,121 @@ class MerCustomer extends BaseModel implements AuthenticatableContract
         return $this->currentAccessToken;
     }
 
+    public function isActiveMerAccount(): bool
+    {
+        $status = strtolower(trim((string) $this->status));
+
+        return in_array($status, ['active', 'activated'], true);
+    }
+
+    public function isMerAdmin(): bool
+    {
+        if (! $this->isActiveMerAccount()) {
+            return false;
+        }
+
+        if ($this->hasAnyRoleSlug(['mer_admin', 'mer_super_admin'])) {
+            return true;
+        }
+
+        $legacyRole = strtolower(trim((string) $this->role));
+
+        return $legacyRole === 'admin'
+            || $legacyRole === 'super_admin'
+            || str_contains($legacyRole, 'admin')
+            || str_contains($legacyRole, 'super');
+    }
+
+    public function hasAnyRoleSlug(array $roleSlugs): bool
+    {
+        $normalizedSlugs = collect($roleSlugs)
+            ->map(fn (mixed $slug): string => strtolower(trim((string) $slug)))
+            ->filter()
+            ->values()
+            ->all();
+
+        if ($normalizedSlugs === []) {
+            return false;
+        }
+
+        if (static::supportsMerIamTables()) {
+            $loadedRoles = $this->relationLoaded('roles')
+                ? $this->roles
+                : $this->roles()->get(['slug']);
+
+            $roleSlugSet = $loadedRoles
+                ->pluck('slug')
+                ->map(fn (mixed $slug): string => strtolower(trim((string) $slug)))
+                ->filter()
+                ->values()
+                ->all();
+
+            if (array_intersect($normalizedSlugs, $roleSlugSet) !== []) {
+                return true;
+            }
+        }
+
+        $legacyRole = strtolower(trim((string) $this->role));
+
+        return in_array($legacyRole, $normalizedSlugs, true);
+    }
+
+    public function hasMerPermission(string $permissionFlag): bool
+    {
+        $normalizedFlag = strtolower(trim($permissionFlag));
+
+        if ($normalizedFlag === '') {
+            return false;
+        }
+
+        if (! $this->isActiveMerAccount()) {
+            return false;
+        }
+
+        if ($this->isMerAdmin()) {
+            return true;
+        }
+
+        if (! static::supportsMerIamTables()) {
+            return false;
+        }
+
+        if ($this->relationLoaded('permissions') && $this->permissions->contains(
+            fn (MerPermission $permission): bool => strtolower(trim((string) $permission->flag)) === $normalizedFlag
+        )) {
+            return true;
+        }
+
+        $hasDirectPermission = $this->permissions()
+            ->whereRaw('LOWER(flag) = ?', [$normalizedFlag])
+            ->exists();
+
+        if ($hasDirectPermission) {
+            return true;
+        }
+
+        return $this->roles()
+            ->whereHas('permissions', fn ($query) => $query->whereRaw('LOWER(flag) = ?', [$normalizedFlag]))
+            ->exists();
+    }
+
     public function setCurrentAccessToken(?MerAccessToken $accessToken): self
     {
         $this->currentAccessToken = $accessToken;
 
         return $this;
+    }
+
+    protected static function supportsMerIamTables(): bool
+    {
+        if (static::$supportsMerIamTables !== null) {
+            return static::$supportsMerIamTables;
+        }
+
+        return static::$supportsMerIamTables = Schema::hasTable('mer_roles')
+            && Schema::hasTable('mer_permissions')
+            && Schema::hasTable('mer_customer_roles')
+            && Schema::hasTable('mer_customer_permissions')
+            && Schema::hasTable('mer_role_permissions');
     }
 }

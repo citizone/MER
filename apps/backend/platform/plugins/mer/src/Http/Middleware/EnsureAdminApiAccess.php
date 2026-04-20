@@ -21,7 +21,7 @@ class EnsureAdminApiAccess
             return $next($request);
         }
 
-        if ($this->isMerAdminCustomer($authenticatedUser)) {
+        if ($this->hasAdminAccess($authenticatedUser)) {
             return $next($request);
         }
 
@@ -35,19 +35,21 @@ class EnsureAdminApiAccess
             && $user->currentAccessToken();
     }
 
-    protected function isMerAdminCustomer(mixed $user): bool
+    protected function hasAdminAccess(mixed $user): bool
     {
         if (! $user instanceof MerCustomer) {
             return false;
         }
 
-        $status = strtolower(trim((string) $user->status));
-        $role = strtolower(trim((string) $user->role));
+        if (! $user->isActiveMerAccount()) {
+            return false;
+        }
 
-        $isActive = in_array($status, ['active', 'activated'], true);
-        $isAdminRole = str_contains($role, 'admin') || str_contains($role, 'super');
+        if ($user->isMerAdmin()) {
+            return true;
+        }
 
-        return $isActive && $isAdminRole;
+        return $user->hasMerPermission('mer.admin.access');
     }
 
     protected function isPublicReadEndpoint(Request $request): bool

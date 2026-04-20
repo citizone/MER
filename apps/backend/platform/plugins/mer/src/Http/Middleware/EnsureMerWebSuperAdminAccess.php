@@ -3,6 +3,7 @@
 namespace Botble\Mer\Http\Middleware;
 
 use Botble\ACL\Models\User;
+use Botble\Mer\Models\MerCustomer;
 use Closure;
 use Illuminate\Http\Request;
 use Symfony\Component\HttpFoundation\Response;
@@ -17,6 +18,10 @@ class EnsureMerWebSuperAdminAccess
             return $next($request);
         }
 
-        abort(403, 'Only super admin can access MER workspace.');
+        if ($authenticatedUser instanceof MerCustomer && $authenticatedUser->isMerAdmin()) {
+            return $next($request);
+        }
+
+        abort(403, 'Only MER admins can access MER workspace.');
     }
 }

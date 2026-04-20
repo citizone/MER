@@ -17,8 +17,8 @@ class EnsureSuperAdminApiAccess
             return $this->errorResponse('Bearer token is required', 401, 'API_TOKEN_REQUIRED');
         }
 
-        if (! $this->isMerSuperAdminCustomer($authenticatedUser)) {
-            return $this->errorResponse('Only super admin can access this endpoint', 403, 'SUPER_ADMIN_REQUIRED');
+        if (! $this->isActiveMerCustomer($authenticatedUser)) {
+            return $this->errorResponse('Only active MER account can access this endpoint', 403, 'MER_ACCOUNT_INACTIVE');
         }
 
         return $next($request);
@@ -31,19 +31,9 @@ class EnsureSuperAdminApiAccess
             && $user->currentAccessToken();
     }
 
-    protected function isMerSuperAdminCustomer(mixed $user): bool
+    protected function isActiveMerCustomer(mixed $user): bool
     {
-        if (! $user instanceof MerCustomer) {
-            return false;
-        }
-
-        $status = strtolower(trim((string) $user->status));
-        $role = strtolower(trim((string) $user->role));
-
-        $isActive = in_array($status, ['active', 'activated'], true);
-        $isSuperRole = str_contains($role, 'super');
-
-        return $isActive && $isSuperRole;
+        return $user instanceof MerCustomer && $user->isActiveMerAccount();
     }
 
     protected function errorResponse(string $message, int $statusCode, string $errorCode): \Illuminate\Http\JsonResponse
