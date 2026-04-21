@@ -4,88 +4,124 @@ namespace Botble\Mer\Http\Controllers;
 
 use Botble\Base\Facades\BaseHelper;
 use Botble\Base\Http\Controllers\BaseController;
-use Illuminate\Contracts\View\View;
 use Illuminate\Http\Request;
 use Illuminate\Support\Str;
 
 class MerWorkspaceController extends BaseController
 {
-    public function index(Request $request): View
+    public function index(Request $request)
     {
-        $routeName = (string) ($request->route()?->getName() ?? '');
-        $path = '/' . ltrim((string) $request->path(), '/');
-        $initialModule = $this->resolveInitialModule($routeName, $path);
+        $targetPath = $this->resolveSpaPath(
+            (string) ($request->route()?->getName() ?? ''),
+            (string) $request->path()
+        );
 
-        $titles = [
-            'home' => 'MER Workspace: Home',
-            'menu' => 'MER Workspace: Menu',
-            'footer' => 'MER Workspace: Footer',
-            'discounts' => 'MER Workspace: Discounts',
-            'affiliate-links' => 'MER Workspace: Affiliate Links',
-            'affiliate-commissions' => 'MER Workspace: Affiliate Commissions',
-            'affiliate-payouts' => 'MER Workspace: Affiliate Payouts',
-            'affiliate-dashboard' => 'MER Workspace: Affiliate Dashboard',
-            'workspace' => 'MER Workspace',
-        ];
-
-        $this->pageTitle($titles[$initialModule] ?? 'MER Workspace');
-
-        return view('plugins/mer::workspace.index', [
-            'workspaceBoot' => [
-                'apiBaseUrl' => url('/api/v1/mer'),
-                'adminBaseUrl' => url('/' . trim((string) BaseHelper::getAdminPrefix(), '/')),
-                'routeName' => $routeName,
-                'path' => $path,
-                'initialModule' => $initialModule,
-            ],
-        ]);
+        return redirect('/mer-admin' . $targetPath);
     }
 
-    protected function resolveInitialModule(string $routeName, string $path): string
+    protected function resolveSpaPath(string $routeName, string $path): string
     {
-        $normalizedRoute = strtolower(trim($routeName));
-        $normalizedPath = strtolower(trim($path));
+        $normalizedRoute = Str::lower(trim($routeName));
+        $relativePath = Str::lower($this->normalizeMerRelativePath($path));
 
-        if (Str::contains($normalizedRoute, ['system-access.discounts', 'discount']) || Str::contains($normalizedPath, 'discount')) {
-            return 'discounts';
+        if ($relativePath === '' || $relativePath === 'home') {
+            return '/';
         }
 
-        if (Str::contains($normalizedRoute, ['affiliate-links']) || Str::contains($normalizedPath, '/affiliate/links')) {
-            return 'affiliate-links';
+        $firstSegment = Str::before($relativePath, '/');
+
+        return $this->resolveSpaPathFromSegment($firstSegment, $normalizedRoute);
+    }
+
+    protected function normalizeMerRelativePath(string $path): string
+    {
+        $normalizedPath = trim($path, '/');
+        $adminPrefix = trim((string) BaseHelper::getAdminPrefix(), '/');
+
+        if ($adminPrefix !== '' && Str::startsWith($normalizedPath, $adminPrefix . '/')) {
+            $normalizedPath = (string) Str::after($normalizedPath, $adminPrefix . '/');
         }
 
-        if (Str::contains($normalizedRoute, ['affiliate-commissions']) || Str::contains($normalizedPath, '/affiliate/commissions')) {
-            return 'affiliate-commissions';
+        if ($normalizedPath === 'mer') {
+            return '';
         }
 
-        if (Str::contains($normalizedRoute, ['affiliate-payouts']) || Str::contains($normalizedPath, '/affiliate/payouts')) {
-            return 'affiliate-payouts';
+        if (Str::startsWith($normalizedPath, 'mer/')) {
+            return (string) Str::after($normalizedPath, 'mer/');
         }
 
-        if (Str::contains($normalizedRoute, ['mer-affiliate.', 'mer-affiliate-']) || Str::contains($normalizedPath, '/affiliate')) {
-            return 'affiliate-dashboard';
+        return $normalizedPath;
+    }
+
+    protected function resolveSpaPathFromSegment(string $firstSegment, string $normalizedRoute): string
+    {
+        return match ($firstSegment) {
+            'customers' => '/customers',
+            'products' => '/products',
+            'categories', 'product-categories' => '/categories',
+            'orders', 'order' => '/orders',
+            'reviews' => '/reviews',
+            'blogs', 'blog-posts', 'blog-categories', 'blog-tags' => '/blogs',
+            'media' => '/media',
+            'payments', 'payment-methods', 'payment-transactions', 'payment-logs', 'payment-reports', 'payment-settings' => '/payments',
+            'affiliate' => '/affiliate',
+            'reports' => '/reports',
+            'system-access' => '/iam',
+            'settings', 'customer-settings', 'workspace', 'contact', 'contact-settings' => '/settings',
+            default => $this->resolveFallbackSpaPath($normalizedRoute),
+        };
+    }
+
+    protected function resolveFallbackSpaPath(string $normalizedRoute): string
+    {
+        if (Str::contains($normalizedRoute, ['customer'])) {
+            return '/customers';
         }
 
-        if (Str::contains($normalizedPath, '/workspace/menu')) {
-            return 'menu';
+        if (Str::contains($normalizedRoute, ['product'])) {
+            return '/products';
         }
 
-        if (Str::contains($normalizedPath, '/workspace/footer')) {
-            return 'footer';
+        if (Str::contains($normalizedRoute, ['category'])) {
+            return '/categories';
         }
 
-        if (Str::contains($normalizedRoute, ['contact.settings']) || Str::contains($normalizedPath, 'contact-settings')) {
-            return 'footer';
+        if (Str::contains($normalizedRoute, ['order'])) {
+            return '/orders';
         }
 
-        if (Str::contains($normalizedRoute, ['settings'])) {
-            return 'menu';
+        if (Str::contains($normalizedRoute, ['review'])) {
+            return '/reviews';
         }
 
-        if (Str::contains($normalizedRoute, ['home', 'index']) || Str::contains($normalizedPath, '/mer/home')) {
-            return 'home';
+        if (Str::contains($normalizedRoute, ['blog'])) {
+            return '/blogs';
         }
 
-        return 'workspace';
+        if (Str::contains($normalizedRoute, ['media'])) {
+            return '/media';
+        }
+
+        if (Str::contains($normalizedRoute, ['payment'])) {
+            return '/payments';
+        }
+
+        if (Str::contains($normalizedRoute, ['affiliate'])) {
+            return '/affiliate';
+        }
+
+        if (Str::contains($normalizedRoute, ['role', 'permission', 'access', 'system-access', 'user'])) {
+            return '/iam';
+        }
+
+        if (Str::contains($normalizedRoute, ['report'])) {
+            return '/reports';
+        }
+
+        if (Str::contains($normalizedRoute, ['setting'])) {
+            return '/settings';
+        }
+
+        return '/';
     }
 }

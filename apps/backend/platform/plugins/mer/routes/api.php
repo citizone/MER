@@ -18,6 +18,7 @@ use Botble\Mer\Http\Controllers\Api\MerFrontendPageApiController;
 use Botble\Mer\Http\Controllers\Api\MerHomeDataApiController;
 use Botble\Mer\Http\Controllers\Api\MerAdminHubApiController;
 use Botble\Mer\Http\Controllers\Api\MerDashboardApiController;
+use Botble\Mer\Http\Controllers\Api\MerAdminDashboardApiController;
 use Botble\Mer\Http\Controllers\Api\MerAdminAuthController;
 use Botble\Mer\Http\Controllers\Api\MerCartApiController;
 use Botble\Mer\Http\Controllers\Api\MerCustomerAdminController;
@@ -168,6 +169,7 @@ Route::prefix('api/v1/mer')->middleware('api')->group(function () {
         Route::post('customer/logout', [ProfileApiController::class, 'logout']);
         Route::get('customer/bank-account', [ProfileApiController::class, 'getBankAccount']);
         Route::put('customer/bank-account', [ProfileApiController::class, 'updateBankAccount']);
+        Route::get('reviews', [MerEcommerceCompatApiController::class, 'reviewsIndex']);
 
         // Affiliate API - Submenu #1: Affiliate Customer (Customer-facing)
         Route::prefix('customer/affiliate')->group(function (): void {

@@ -73,6 +73,12 @@ const routes: RouteRecordRaw[] = [
         meta: { title: 'Báo cáo', icon: 'TrendCharts' },
       },
       {
+        path: 'iam',
+        name: 'iam',
+        component: () => import('@/pages/iam/IamPage.vue'),
+        meta: { title: 'IAM', icon: 'Lock' },
+      },
+      {
         path: 'settings',
         name: 'settings',
         component: () => import('@/pages/settings/SettingsPage.vue'),

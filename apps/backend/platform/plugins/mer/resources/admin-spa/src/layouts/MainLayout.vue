@@ -14,9 +14,9 @@
         :default-active="activePath"
         :collapse="collapsed"
         :collapse-transition="false"
-        router
+        :router="isAuthenticated"
       >
-        <el-menu-item v-for="item in flatMenu" :key="item.path" :index="item.path">
+        <el-menu-item v-for="item in flatMenu" :key="item.path" :index="item.path" :disabled="!isAuthenticated">
           <el-icon>
             <component :is="resolveIcon(item.icon)" />
           </el-icon>
@@ -42,16 +42,19 @@
         </div>
 
         <div class="header-right">
-          <el-tag type="info" effect="plain">API: /api/v1/mer</el-tag>
-          <el-dropdown>
+          <el-tag v-if="isAuthenticated" type="info" effect="plain">API: /api/v1/mer</el-tag>
+          <el-tag v-else type="warning" effect="plain">MER API: chưa đăng nhập</el-tag>
+
+          <el-dropdown v-if="isAuthenticated">
             <span class="header-user">
               <el-avatar :size="32">M</el-avatar>
-              <strong>MER Admin</strong>
+              <strong>{{ adminLabel }}</strong>
             </span>
             <template #dropdown>
               <el-dropdown-menu>
                 <el-dropdown-item @click="router.push('/settings')">Cài đặt</el-dropdown-item>
                 <el-dropdown-item @click="reloadWorkspace">Làm mới</el-dropdown-item>
+                <el-dropdown-item divided @click="logout">Đăng xuất MER API</el-dropdown-item>
               </el-dropdown-menu>
             </template>
           </el-dropdown>
@@ -59,7 +62,43 @@
       </el-header>
 
       <el-main class="mer-layout__main">
-        <router-view v-slot="{ Component }">
+        <section v-if="!isAuthenticated" class="mer-login-wrap">
+          <el-card class="mer-login-card" shadow="never">
+            <template #header>
+              <strong>Đăng nhập MER Admin API</strong>
+            </template>
+
+            <p class="mer-login-note">
+              MER dùng cơ chế auth độc lập. Super Admin Botble không tự cấp token cho MER API.
+            </p>
+
+            <el-form label-position="top" @submit.prevent>
+              <el-form-item label="Email Admin MER">
+                <el-input
+                  v-model="loginForm.email"
+                  autocomplete="username"
+                  placeholder="admin@mer.local"
+                />
+              </el-form-item>
+
+              <el-form-item label="Mật khẩu">
+                <el-input
+                  v-model="loginForm.password"
+                  type="password"
+                  show-password
+                  autocomplete="current-password"
+                  @keyup.enter="login"
+                />
+              </el-form-item>
+
+              <el-button type="primary" :loading="authLoading" @click="login">
+                Đăng nhập MER Admin API
+              </el-button>
+            </el-form>
+          </el-card>
+        </section>
+
+        <router-view v-else v-slot="{ Component }">
           <transition name="fade-slide" mode="out-in">
             <component :is="Component" :key="route.fullPath" />
           </transition>
@@ -70,8 +109,10 @@
 </template>
 
 <script setup lang="ts">
-import { computed, ref } from 'vue'
+import axios from 'axios'
+import { computed, reactive, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
+import { ElMessage } from 'element-plus'
 import {
   Box,
   ChatRound,
@@ -81,6 +122,7 @@ import {
   Expand,
   Fold,
   HomeFilled,
+  Lock,
   Picture,
   Setting,
   Share,
@@ -88,6 +130,12 @@ import {
   TrendCharts,
   User,
 } from '@element-plus/icons-vue'
+import {
+  clearMerApiSession,
+  getMerAdminProfile,
+  getMerApiToken,
+  setMerApiSession,
+} from '@/api/client'
 
 interface MenuItem {
   path: string
@@ -99,6 +147,13 @@ const route = useRoute()
 const router = useRouter()
 
 const collapsed = ref(false)
+const isAuthenticated = ref(Boolean(getMerApiToken()))
+const authLoading = ref(false)
+const currentAdmin = ref<Record<string, unknown> | null>(getMerAdminProfile())
+const loginForm = reactive({
+  email: 'phuc.pham.dev@gmail.com',
+  password: '',
+})
 
 const flatMenu = computed<MenuItem[]>(() => [
   { path: '/', title: 'Dashboard', icon: 'HomeFilled' },
@@ -112,11 +167,13 @@ const flatMenu = computed<MenuItem[]>(() => [
   { path: '/payments', title: 'Thanh toán', icon: 'CreditCard' },
   { path: '/affiliate', title: 'Affiliate', icon: 'Share' },
   { path: '/reports', title: 'Báo cáo', icon: 'TrendCharts' },
+  { path: '/iam', title: 'IAM', icon: 'Lock' },
   { path: '/settings', title: 'Cài đặt', icon: 'Setting' },
 ])
 
 const iconMap = {
   HomeFilled,
+  Lock,
   Box,
   CollectionTag,
   ShoppingCart,
@@ -140,9 +197,82 @@ const activePath = computed(() => {
 })
 
 const currentTitle = computed(() => String(route.meta.title || 'Dashboard'))
+const adminLabel = computed(() => {
+  const fullName = String(currentAdmin.value?.full_name || '').trim()
+
+  if (fullName !== '') {
+    return fullName
+  }
+
+  const email = String(currentAdmin.value?.email || '').trim()
+
+  if (email !== '') {
+    return email
+  }
+
+  return 'MER Admin'
+})
 
 const resolveIcon = (icon: string) => {
   return iconMap[icon as keyof typeof iconMap] || HomeFilled
+}
+
+const login = async () => {
+  if (authLoading.value) {
+    return
+  }
+
+  if (loginForm.email.trim() === '' || loginForm.password.trim() === '') {
+    ElMessage.warning('Vui lòng nhập email và mật khẩu MER Admin.')
+    return
+  }
+
+  authLoading.value = true
+
+  try {
+    const response = await axios.post(
+      '/api/v1/mer/admin/auth/login',
+      {
+        email: loginForm.email.trim(),
+        password: loginForm.password,
+      },
+      {
+        withCredentials: true,
+        headers: {
+          Accept: 'application/json',
+          'Content-Type': 'application/json',
+        },
+      }
+    )
+
+    const payload = response?.data?.data
+    const token = typeof payload?.token === 'string' ? payload.token.trim() : ''
+    const admin = payload?.admin && typeof payload.admin === 'object' ? payload.admin : null
+
+    if (token === '') {
+      throw new Error('Token MER Admin không hợp lệ.')
+    }
+
+    setMerApiSession(token, admin)
+    currentAdmin.value = admin
+    isAuthenticated.value = true
+    loginForm.password = ''
+    ElMessage.success('Đăng nhập MER Admin thành công.')
+  } catch (error: any) {
+    const message = String(error?.response?.data?.message || error?.message || 'Đăng nhập thất bại.')
+    ElMessage.error(message)
+  } finally {
+    authLoading.value = false
+  }
+}
+
+const logout = () => {
+  clearMerApiSession()
+  currentAdmin.value = null
+  isAuthenticated.value = false
+  loginForm.password = ''
+  router.push('/')
+  ElMessage.success('Đã đăng xuất MER Admin API.')
 }
 
 const reloadWorkspace = () => {
@@ -238,6 +368,22 @@ const reloadWorkspace = () => {
 
 .mer-layout__main {
   padding: 16px;
+}
+
+.mer-login-wrap {
+  min-height: calc(100vh - 130px);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.mer-login-card {
+  width: min(520px, 100%);
+}
+
+.mer-login-note {
+  margin: 0 0 12px;
+  color: var(--mer-text-muted);
 }
 
 .fade-slide-enter-active,
