@@ -24,6 +24,7 @@ export default defineConfig({
       '~': resolve(__dirname, './resources')
     }
   },
+  base: '/vendor/core/plugins/mer/build/',
   build: {
     outDir: 'public/build',
     emptyOutDir: true,
