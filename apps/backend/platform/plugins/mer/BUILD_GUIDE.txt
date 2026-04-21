@@ -1,0 +1,109 @@
+# MER Plugin - Build & Deploy Guide
+
+## 🚀 Quick Start
+
+### Production Build
+```bash
+cd /www/wwwroot/api.victormer.com/apps/backend/platform/plugins/mer
+./build.sh
+```
+
+### Development Mode
+```bash
+cd /www/wwwroot/api.victormer.com/apps/backend/platform/plugins/mer
+./dev.sh
+```
+
+## 📦 What build.sh does:
+
+1. ✅ Install dependencies (if needed)
+2. ✅ Build Vue.js assets with Vite
+3. ✅ Copy build files to public directory
+4. ✅ Auto-detect asset hashes (main-*.js, main-*.css)
+5. ✅ Update blade view with correct asset paths
+6. ✅ Set correct permissions (www:www)
+7. ✅ Clear Laravel cache
+
+## 🔧 Manual Build (if needed)
+
+```bash
+cd /www/wwwroot/api.victormer.com/apps/backend/platform/plugins/mer
+
+# Install dependencies
+pnpm install
+
+# Build for production
+pnpm build
+
+# Copy to public
+cp -r public/build /www/wwwroot/api.victormer.com/apps/backend/public/vendor/core/plugins/mer/
+
+# Clear cache
+cd /www/wwwroot/api.victormer.com/apps/backend
+php artisan view:clear
+php artisan config:clear
+```
+
+## 📁 Directory Structure
+
+```
+platform/plugins/mer/
+├── build.sh              # Production build script
+├── dev.sh                # Development watch script
+├── resources/
+│   ├── js/               # Vue.js source code
+│   └── views/
+│       └── workspace/
+│           └── index.blade.php  # Main view (auto-updated)
+├── public/
+│   └── build/            # Build output (source)
+└── vite.config.ts        # Vite configuration
+
+public/vendor/core/plugins/mer/
+└── build/                # Deployed build files
+    └── assets/
+        ├── main-*.js     # Main JS bundle
+        ├── main-*.css    # Main CSS bundle
+        └── *.js/css      # Chunks
+```
+
+## ⚙️ Configuration
+
+### vite.config.ts
+```typescript
+base: '/vendor/core/plugins/mer/build/'  // Important!
+```
+
+This ensures all assets load from correct path.
+
+## 🐛 Troubleshooting
+
+### 404 Errors on Assets
+Run build script again:
+```bash
+./build.sh
+```
+
+### Permission Denied
+```bash
+sudo chown -R www:www /www/wwwroot/api.victormer.com/apps/backend/public/vendor/core/plugins/mer
+```
+
+### Cache Issues
+```bash
+cd /www/wwwroot/api.victormer.com/apps/backend
+php artisan cache:clear
+php artisan view:clear
+php artisan config:clear
+```
+
+## 🎯 Access
+
+Production: https://api.victormer.com/admin/mer
+
+## 📝 Notes
+
+- Always run `./build.sh` after making changes to Vue.js code
+- Asset hashes change on every build (cache busting)
+- View file is auto-updated with new hashes
+- No manual intervention needed!
