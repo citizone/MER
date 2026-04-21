@@ -17,7 +17,7 @@ use Botble\Mer\Http\Controllers\Api\MerContactPageApiController;
 use Botble\Mer\Http\Controllers\Api\MerFrontendPageApiController;
 use Botble\Mer\Http\Controllers\Api\MerHomeDataApiController;
 use Botble\Mer\Http\Controllers\Api\MerAdminHubApiController;
-use Botble\Mer\Http\Controllers\Api\MerAdminDashboardApiController;
+use Botble\Mer\Http\Controllers\Api\MerDashboardApiController;
 use Botble\Mer\Http\Controllers\Api\MerAdminAuthController;
 use Botble\Mer\Http\Controllers\Api\MerCartApiController;
 use Botble\Mer\Http\Controllers\Api\MerCustomerAdminController;
@@ -199,6 +199,14 @@ Route::prefix('api/v1/mer')->middleware('api')->group(function () {
     Route::middleware($adminApiMiddleware)->prefix('admin/auth')->group(function (): void {
         Route::get('me', [MerAdminAuthController::class, 'me']);
         Route::post('logout', [MerAdminAuthController::class, 'logout']);
+    });
+
+    // Dashboard APIs (Admin access)
+    Route::middleware($adminApiMiddleware)->prefix('dashboard')->group(function (): void {
+        Route::get('stats', [MerDashboardApiController::class, 'stats']);
+        Route::get('revenue-chart', [MerDashboardApiController::class, 'revenueChart']);
+        Route::get('top-products', [MerDashboardApiController::class, 'topProducts']);
+        Route::get('recent-orders', [MerDashboardApiController::class, 'recentOrders']);
     });
     
     // Customers Management (MER admin access)
