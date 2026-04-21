@@ -2,6 +2,7 @@
 
 namespace Botble\Mer\Http\Controllers\Api;
 
+use App\Http\Controllers\API\BaseApiController;
 use Botble\Mer\Models\MerOrder;
 use Botble\Mer\Models\MerCustomer;
 use Botble\Mer\Models\MerProduct;
