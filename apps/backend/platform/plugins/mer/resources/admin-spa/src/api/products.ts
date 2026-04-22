@@ -26,6 +26,7 @@ export const productApi = {
         per_page: params?.per_page ?? params?.perPage,
         q: params?.q ?? params?.search,
         status: params?.status,
+        category_id: params?.category_id,
         sort_by: params?.sort_by,
         sort_order: params?.sort_order,
       },

@@ -202,6 +202,41 @@ export interface PaymentTransaction {
   updated_at?: string | null
 }
 
+export interface PaymentSetting {
+  key: string
+  value: Record<string, unknown>
+  description?: string | null
+  updated_at?: string | null
+}
+
+export interface PaymentLog {
+  id: number
+  action?: string | null
+  status?: string | null
+  message?: string | null
+  context?: Record<string, unknown> | null
+  created_at?: string | null
+  updated_at?: string | null
+}
+
+export interface OrderSetting {
+  key: string
+  value: Record<string, unknown>
+  description?: string | null
+  updated_at?: string | null
+}
+
+export interface OrderLog {
+  id: number
+  order_id?: number | null
+  action?: string | null
+  status?: string | null
+  message?: string | null
+  context?: Record<string, unknown> | null
+  created_at?: string | null
+  updated_at?: string | null
+}
+
 export interface DashboardStats {
   total_revenue: number
   total_orders: number
@@ -255,6 +290,77 @@ export interface ReviewItem {
   comment: string
   status: 'pending' | 'approved' | 'rejected'
   created_at: string
+}
+
+export interface Discount {
+  id: number
+  title: string
+  code?: string | null
+  type: 'coupon' | 'promotion'
+  value: number
+  target?: string | null
+  quantity?: number | null
+  total_used?: number | null
+  is_active?: boolean
+  display_at_checkout?: boolean
+  apply_via_url?: boolean
+  start_date?: string | null
+  end_date?: string | null
+  created_at?: string | null
+  updated_at?: string | null
+  description?: string | null
+}
+
+export interface FrontendPageEndpoint {
+  method?: string
+  label?: string
+  url?: string
+  example_url?: string
+}
+
+export interface FrontendPage {
+  page_key: string
+  name: string
+  short_name?: string
+  description?: string
+  notes?: string
+  group_key?: string
+  group_name?: string
+  status?: string
+  route_path?: string
+  route_example_path?: string
+  frontend_url?: string
+  frontend_example_url?: string
+  api_endpoints?: FrontendPageEndpoint[]
+  api_examples?: string[]
+  config?: Record<string, unknown>
+  meta?: Record<string, unknown>
+}
+
+export interface ContactPageInfo {
+  title: string
+  introTitle?: string
+  introContent?: string
+  address?: string
+  email?: string
+  phone?: string
+  businessHours?: string
+  map?: {
+    latitude?: number
+    longitude?: number
+    embedUrl?: string
+  }
+  [key: string]: unknown
+}
+
+export interface ContactSubmission {
+  id: string
+  name: string
+  email: string
+  phone?: string
+  subject?: string
+  status?: string
+  createdAt?: string
 }
 
 export interface TableColumn {

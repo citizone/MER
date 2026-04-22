@@ -33,6 +33,30 @@ export interface AffiliateLink {
   orders_count?: number
 }
 
+export interface AffiliateCommission {
+  id: number
+  order_id?: number | null
+  order_code?: string | null
+  amount?: number
+  commission_amount?: number
+  type?: string | null
+  status?: string | null
+  beneficiary_name?: string | null
+  buyer_name?: string | null
+  created_at?: string | null
+}
+
+export interface AffiliatePayout {
+  id: number
+  customer_id?: number
+  customer_name?: string | null
+  amount: number
+  status?: string | null
+  note?: string | null
+  paid_at?: string | null
+  created_at?: string | null
+}
+
 export const affiliateApi = {
   async getDashboard(): Promise<AffiliateDashboard> {
     const response = await apiClient.get<MerApiEnvelope<AffiliateDashboard>>('/affiliate/dashboard')
@@ -70,5 +94,59 @@ export const affiliateApi = {
     })
 
     return toListResult<AffiliateLink>(response)
+  },
+
+  async getCommissions(params: PaginationParams = {}): Promise<MerListResult<AffiliateCommission>> {
+    const response = await apiClient.get<MerApiEnvelope<unknown>>('/affiliate/commissions', {
+      params: {
+        page: params.page,
+        per_page: params.per_page ?? params.perPage,
+        search: params.search,
+        status: params.status,
+      },
+    })
+
+    return toListResult<AffiliateCommission>(response)
+  },
+
+  async updateCommission(id: number, payload: Record<string, unknown>): Promise<void> {
+    await apiClient.put<MerApiEnvelope<unknown>>(`/affiliate/commissions/${id}`, payload)
+  },
+
+  async getPayouts(params: PaginationParams = {}): Promise<MerListResult<AffiliatePayout>> {
+    const response = await apiClient.get<MerApiEnvelope<unknown>>('/affiliate/payouts', {
+      params: {
+        page: params.page,
+        per_page: params.per_page ?? params.perPage,
+        search: params.search,
+        status: params.status,
+      },
+    })
+
+    return toListResult<AffiliatePayout>(response)
+  },
+
+  async updatePayout(id: number, payload: Record<string, unknown>): Promise<void> {
+    await apiClient.put<MerApiEnvelope<unknown>>(`/affiliate/payouts/${id}`, payload)
+  },
+
+  async getSettings(): Promise<Record<string, unknown>> {
+    const response = await apiClient.get<MerApiEnvelope<Record<string, unknown>>>('/affiliate/settings')
+    return ensureData(response)
+  },
+
+  async updateSettings(payload: Record<string, unknown>): Promise<void> {
+    await apiClient.put<MerApiEnvelope<unknown>>('/affiliate/settings', payload)
+  },
+
+  async getRates(params: PaginationParams = {}): Promise<MerListResult<Record<string, unknown>>> {
+    const response = await apiClient.get<MerApiEnvelope<unknown>>('/affiliate/rates', {
+      params: {
+        page: params.page,
+        per_page: params.per_page ?? params.perPage,
+      },
+    })
+
+    return toListResult<Record<string, unknown>>(response)
   },
 }

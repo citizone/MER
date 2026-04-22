@@ -1,12 +1,17 @@
 <template>
   <el-container class="mer-layout">
-    <el-aside class="mer-layout__aside" :width="collapsed ? '86px' : '268px'">
+    <el-aside class="mer-layout__aside" :width="collapsed ? '88px' : '292px'">
       <div class="mer-brand" @click="router.push('/')">
         <div class="mer-brand__badge">MER</div>
         <div v-if="!collapsed" class="mer-brand__text">
-          <strong>MER Workspace</strong>
-          <small>API-first Admin</small>
+          <strong>MER Admin Hub</strong>
+          <small>Operations Workspace</small>
         </div>
+      </div>
+
+      <div class="mer-aside-meta" v-if="!collapsed">
+        <span class="mer-aside-meta__label">Theme</span>
+        <span class="mer-aside-meta__value">Golden Ops</span>
       </div>
 
       <el-menu
@@ -14,14 +19,33 @@
         :default-active="activePath"
         :collapse="collapsed"
         :collapse-transition="false"
-        :router="isAuthenticated"
+        @select="handleMenuSelect"
       >
-        <el-menu-item v-for="item in flatMenu" :key="item.path" :index="item.path" :disabled="!isAuthenticated">
-          <el-icon>
-            <component :is="resolveIcon(item.icon)" />
-          </el-icon>
-          <template #title>{{ item.title }}</template>
-        </el-menu-item>
+        <el-sub-menu
+          v-for="section in menuSections"
+          :key="section.key"
+          :index="`group:${section.key}`"
+          :disabled="!isAuthenticated"
+        >
+          <template #title>
+            <el-icon>
+              <component :is="resolveIcon(section.icon)" />
+            </el-icon>
+            <span>{{ section.title }}</span>
+          </template>
+
+          <el-menu-item
+            v-for="item in section.items"
+            :key="item.path"
+            :index="item.path"
+            :disabled="!isAuthenticated"
+          >
+            <el-icon>
+              <component :is="resolveIcon(item.icon)" />
+            </el-icon>
+            <template #title>{{ item.title }}</template>
+          </el-menu-item>
+        </el-sub-menu>
       </el-menu>
     </el-aside>
 
@@ -37,15 +61,16 @@
 
           <el-breadcrumb separator=">">
             <el-breadcrumb-item to="/">MER</el-breadcrumb-item>
+            <el-breadcrumb-item v-if="activeSectionTitle">{{ activeSectionTitle }}</el-breadcrumb-item>
             <el-breadcrumb-item>{{ currentTitle }}</el-breadcrumb-item>
           </el-breadcrumb>
         </div>
 
         <div class="header-right">
-          <el-tag v-if="isAuthenticated" type="info" effect="plain">API: /api/v1/mer</el-tag>
-          <el-tag v-else type="warning" effect="plain">MER API: chưa đăng nhập</el-tag>
+          <el-tag v-if="isAuthenticated" type="success" effect="plain">Token Active</el-tag>
+          <el-tag v-else type="warning" effect="plain">Yêu cầu đăng nhập API</el-tag>
 
-          <el-dropdown v-if="isAuthenticated">
+          <el-dropdown v-if="isAuthenticated" trigger="click">
             <span class="header-user">
               <el-avatar :size="32">M</el-avatar>
               <strong>{{ adminLabel }}</strong>
@@ -53,7 +78,7 @@
             <template #dropdown>
               <el-dropdown-menu>
                 <el-dropdown-item @click="router.push('/settings')">Cài đặt</el-dropdown-item>
-                <el-dropdown-item @click="reloadWorkspace">Làm mới</el-dropdown-item>
+                <el-dropdown-item @click="refreshProfile">Làm mới hồ sơ</el-dropdown-item>
                 <el-dropdown-item divided @click="logout">Đăng xuất MER API</el-dropdown-item>
               </el-dropdown-menu>
             </template>
@@ -69,11 +94,11 @@
             </template>
 
             <p class="mer-login-note">
-              MER dùng cơ chế auth độc lập. Super Admin Botble không tự cấp token cho MER API.
+              MER dùng token riêng cho API admin. Vui lòng đăng nhập để truy cập toàn bộ module quản trị.
             </p>
 
             <el-form label-position="top" @submit.prevent>
-              <el-form-item label="Email Admin MER">
+              <el-form-item label="Email hoặc số điện thoại admin">
                 <el-input
                   v-model="loginForm.email"
                   autocomplete="username"
@@ -110,31 +135,34 @@
 
 <script setup lang="ts">
 import axios from 'axios'
-import { computed, reactive, ref } from 'vue'
+import { computed, onMounted, onUnmounted, reactive, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { ElMessage } from 'element-plus'
 import {
   Box,
-  ChatRound,
+  ChatLineRound,
   CollectionTag,
   CreditCard,
+  DataAnalysis,
   Document,
   Expand,
   Fold,
   HomeFilled,
   Lock,
   Picture,
+  Reading,
   Setting,
   Share,
   ShoppingCart,
+  Tickets,
   TrendCharts,
   User,
 } from '@element-plus/icons-vue'
-import {
+import apiClient, {
   clearMerApiSession,
-  getMerAdminProfile,
-  getMerApiToken,
   setMerApiSession,
+  syncMerAuthSession,
+  useMerAuthSession,
 } from '@/api/client'
 
 interface MenuItem {
@@ -143,33 +171,81 @@ interface MenuItem {
   icon: string
 }
 
+interface MenuSection {
+  key: string
+  title: string
+  icon: string
+  items: MenuItem[]
+}
+
 const route = useRoute()
 const router = useRouter()
 
 const collapsed = ref(false)
-const isAuthenticated = ref(Boolean(getMerApiToken()))
 const authLoading = ref(false)
-const currentAdmin = ref<Record<string, unknown> | null>(getMerAdminProfile())
+
 const loginForm = reactive({
-  email: 'phuc.pham.dev@gmail.com',
+  email: '',
   password: '',
 })
 
-const flatMenu = computed<MenuItem[]>(() => [
-  { path: '/', title: 'Dashboard', icon: 'HomeFilled' },
-  { path: '/products', title: 'Sản phẩm', icon: 'Box' },
-  { path: '/categories', title: 'Danh mục', icon: 'CollectionTag' },
-  { path: '/orders', title: 'Đơn hàng', icon: 'ShoppingCart' },
-  { path: '/reviews', title: 'Review', icon: 'ChatRound' },
-  { path: '/customers', title: 'Khách hàng', icon: 'User' },
-  { path: '/blogs', title: 'Blogs', icon: 'Document' },
-  { path: '/media', title: 'Media', icon: 'Picture' },
-  { path: '/payments', title: 'Thanh toán', icon: 'CreditCard' },
-  { path: '/affiliate', title: 'Affiliate', icon: 'Share' },
-  { path: '/reports', title: 'Báo cáo', icon: 'TrendCharts' },
-  { path: '/iam', title: 'IAM', icon: 'Lock' },
-  { path: '/settings', title: 'Cài đặt', icon: 'Setting' },
+const authSession = useMerAuthSession()
+const isAuthenticated = computed(() => authSession.isAuthenticated.value)
+const currentAdmin = computed<Record<string, unknown> | null>(() => authSession.profile.value)
+
+const menuSections = computed<MenuSection[]>(() => [
+  {
+    key: 'core',
+    title: 'Core',
+    icon: 'HomeFilled',
+    items: [
+      { path: '/', title: 'Dashboard', icon: 'HomeFilled' },
+      { path: '/frontend-pages', title: 'Frontend Pages', icon: 'Reading' },
+      { path: '/settings', title: 'System Settings', icon: 'Setting' },
+    ],
+  },
+  {
+    key: 'catalog',
+    title: 'Catalog',
+    icon: 'Box',
+    items: [
+      { path: '/products', title: 'Products', icon: 'Box' },
+      { path: '/categories', title: 'Categories', icon: 'CollectionTag' },
+      { path: '/discounts', title: 'Discounts', icon: 'Tickets' },
+      { path: '/media', title: 'Media Center', icon: 'Picture' },
+    ],
+  },
+  {
+    key: 'commerce',
+    title: 'Commerce',
+    icon: 'ShoppingCart',
+    items: [
+      { path: '/orders', title: 'Orders', icon: 'ShoppingCart' },
+      { path: '/payments', title: 'Payments', icon: 'CreditCard' },
+      { path: '/affiliate', title: 'Affiliate', icon: 'Share' },
+      { path: '/reports', title: 'Reports', icon: 'TrendCharts' },
+    ],
+  },
+  {
+    key: 'content',
+    title: 'Content & CRM',
+    icon: 'Document',
+    items: [
+      { path: '/customers', title: 'Customers', icon: 'User' },
+      { path: '/contacts', title: 'Contacts', icon: 'ChatLineRound' },
+      { path: '/blogs', title: 'Blogs', icon: 'Document' },
+      { path: '/reviews', title: 'Reviews', icon: 'DataAnalysis' },
+    ],
+  },
+  {
+    key: 'access',
+    title: 'Access Control',
+    icon: 'Lock',
+    items: [{ path: '/iam', title: 'IAM Center', icon: 'Lock' }],
+  },
 ])
+
+const flatMenu = computed(() => menuSections.value.flatMap((section) => section.items))
 
 const iconMap = {
   HomeFilled,
@@ -177,7 +253,6 @@ const iconMap = {
   Box,
   CollectionTag,
   ShoppingCart,
-  ChatRound,
   User,
   Document,
   Picture,
@@ -185,6 +260,10 @@ const iconMap = {
   Share,
   TrendCharts,
   Setting,
+  Tickets,
+  Reading,
+  ChatLineRound,
+  DataAnalysis,
 } as const
 
 const activePath = computed(() => {
@@ -192,11 +271,28 @@ const activePath = computed(() => {
     return '/'
   }
 
-  const found = flatMenu.value.find((item) => route.path.startsWith(item.path))
-  return found?.path || '/'
+  const matched = flatMenu.value
+    .filter((item) => route.path === item.path || route.path.startsWith(`${item.path}/`))
+    .sort((a, b) => b.path.length - a.path.length)
+
+  return matched[0]?.path || '/'
 })
 
-const currentTitle = computed(() => String(route.meta.title || 'Dashboard'))
+const activeSectionTitle = computed(() => {
+  for (const section of menuSections.value) {
+    if (section.items.some((item) => item.path === activePath.value)) {
+      return section.title
+    }
+  }
+
+  return ''
+})
+
+const currentTitle = computed(() => {
+  const found = flatMenu.value.find((item) => item.path === activePath.value)
+  return found?.title || String(route.meta.title || 'Dashboard')
+})
+
 const adminLabel = computed(() => {
   const fullName = String(currentAdmin.value?.full_name || '').trim()
 
@@ -217,13 +313,41 @@ const resolveIcon = (icon: string) => {
   return iconMap[icon as keyof typeof iconMap] || HomeFilled
 }
 
+const hydrateSessionFromApi = async () => {
+  if (!authSession.token.value) {
+    return
+  }
+
+  try {
+    const response = await apiClient.get('/admin/auth/me')
+    const admin = response?.data?.data
+
+    if (!admin || typeof admin !== 'object') {
+      clearMerApiSession()
+      return
+    }
+
+    setMerApiSession(authSession.token.value, admin)
+  } catch {
+    clearMerApiSession()
+  }
+}
+
+const refreshProfile = async () => {
+  await hydrateSessionFromApi()
+
+  if (isAuthenticated.value) {
+    ElMessage.success('Đã làm mới hồ sơ admin.')
+  }
+}
+
 const login = async () => {
   if (authLoading.value) {
     return
   }
 
   if (loginForm.email.trim() === '' || loginForm.password.trim() === '') {
-    ElMessage.warning('Vui lòng nhập email và mật khẩu MER Admin.')
+    ElMessage.warning('Vui lòng nhập email/số điện thoại và mật khẩu MER Admin.')
     return
   }
 
@@ -254,9 +378,17 @@ const login = async () => {
     }
 
     setMerApiSession(token, admin)
-    currentAdmin.value = admin
-    isAuthenticated.value = true
+
+    if (!admin) {
+      await hydrateSessionFromApi()
+    }
+
     loginForm.password = ''
+
+    if (!flatMenu.value.some((item) => item.path === route.path)) {
+      router.push('/')
+    }
+
     ElMessage.success('Đăng nhập MER Admin thành công.')
   } catch (error: any) {
     const message = String(error?.response?.data?.message || error?.message || 'Đăng nhập thất bại.')
@@ -266,18 +398,49 @@ const login = async () => {
   }
 }
 
-const logout = () => {
+const logout = async () => {
+  try {
+    await apiClient.post('/admin/auth/logout')
+  } catch {
+    // Ignore API logout failure and clear local session anyway.
+  }
+
   clearMerApiSession()
-  currentAdmin.value = null
-  isAuthenticated.value = false
   loginForm.password = ''
   router.push('/')
   ElMessage.success('Đã đăng xuất MER Admin API.')
 }
 
-const reloadWorkspace = () => {
-  window.location.reload()
+const handleMenuSelect = (index: string) => {
+  if (!isAuthenticated.value || index.startsWith('group:')) {
+    return
+  }
+
+  router.push(index)
 }
+
+const handleWindowFocus = () => {
+  syncMerAuthSession()
+}
+
+watch(
+  () => authSession.token.value,
+  (nextToken, prevToken) => {
+    if (nextToken && nextToken !== prevToken) {
+      void hydrateSessionFromApi()
+    }
+  }
+)
+
+onMounted(() => {
+  syncMerAuthSession()
+  void hydrateSessionFromApi()
+  window.addEventListener('focus', handleWindowFocus)
+})
+
+onUnmounted(() => {
+  window.removeEventListener('focus', handleWindowFocus)
+})
 </script>
 
 <style scoped>
@@ -286,14 +449,17 @@ const reloadWorkspace = () => {
 }
 
 .mer-layout__aside {
-  border-right: 1px solid var(--mer-border);
-  background: linear-gradient(180deg, #102346 0%, #0f1b37 100%);
+  border-right: 1px solid rgba(245, 203, 134, 0.18);
+  background:
+    radial-gradient(circle at 0% 0%, rgba(245, 203, 134, 0.2), transparent 35%),
+    linear-gradient(180deg, #191a1c 0%, #141517 100%);
   transition: width 0.2s ease;
+  overflow: hidden;
 }
 
 .mer-brand {
-  height: 72px;
-  padding: 14px 12px;
+  height: 76px;
+  padding: 14px 14px 10px;
   display: flex;
   align-items: center;
   gap: 10px;
@@ -301,27 +467,50 @@ const reloadWorkspace = () => {
 }
 
 .mer-brand__badge {
-  width: 42px;
-  height: 42px;
+  width: 44px;
+  height: 44px;
   border-radius: 12px;
   display: inline-flex;
   align-items: center;
   justify-content: center;
   font-weight: 800;
-  color: #e2e8f0;
-  border: 1px solid rgba(148, 163, 184, 0.35);
-  background: rgba(30, 58, 138, 0.45);
+  color: #1a1410;
+  border: 1px solid rgba(245, 203, 134, 0.7);
+  background: linear-gradient(0deg, #7e5936 0%, #f5cb86 100%);
+  box-shadow: 0 12px 30px -20px rgba(245, 203, 134, 0.9);
 }
 
 .mer-brand__text {
   display: flex;
   flex-direction: column;
   line-height: 1.25;
-  color: #f1f5f9;
+  color: #f9e7c7;
 }
 
 .mer-brand__text small {
-  color: #93a7c6;
+  color: #d8b88d;
+}
+
+.mer-aside-meta {
+  margin: 0 14px 10px;
+  border: 1px solid rgba(245, 203, 134, 0.24);
+  border-radius: 10px;
+  padding: 8px 10px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  background: rgba(126, 89, 54, 0.2);
+}
+
+.mer-aside-meta__label {
+  color: #cfad80;
+  font-size: 12px;
+}
+
+.mer-aside-meta__value {
+  color: #f5cb86;
+  font-size: 12px;
+  font-weight: 700;
 }
 
 .mer-menu {
@@ -329,16 +518,28 @@ const reloadWorkspace = () => {
   background: transparent;
 }
 
+.mer-menu :deep(.el-sub-menu__title),
 .mer-menu :deep(.el-menu-item) {
   margin: 4px 10px;
   border-radius: 10px;
-  color: #aac0e6;
+  color: #cfad80;
 }
 
-.mer-menu :deep(.el-menu-item.is-active),
+.mer-menu :deep(.el-sub-menu__title:hover),
 .mer-menu :deep(.el-menu-item:hover) {
-  color: #f8fafc;
-  background: rgba(37, 99, 235, 0.3) !important;
+  color: #f7e3c2;
+  background: rgba(126, 89, 54, 0.35) !important;
+}
+
+.mer-menu :deep(.el-menu-item.is-active) {
+  color: #f7e6ca;
+  background: linear-gradient(0deg, #7e5936 0%, #f5cb86 100%) !important;
+  border: 1px solid rgba(245, 203, 134, 0.8);
+}
+
+.mer-menu :deep(.el-menu-item.is-active .el-icon),
+.mer-menu :deep(.el-menu-item.is-active .el-menu-tooltip__trigger) {
+  color: #2a1a0e;
 }
 
 .mer-layout__header {
@@ -346,9 +547,9 @@ const reloadWorkspace = () => {
   align-items: center;
   justify-content: space-between;
   padding: 0 16px;
-  border-bottom: 1px solid var(--mer-border);
-  background: rgba(255, 255, 255, 0.86);
-  backdrop-filter: blur(6px);
+  border-bottom: 1px solid rgba(245, 203, 134, 0.2);
+  background: rgba(20, 21, 23, 0.9);
+  backdrop-filter: blur(7px);
 }
 
 .header-left,
@@ -363,7 +564,7 @@ const reloadWorkspace = () => {
   align-items: center;
   gap: 8px;
   cursor: pointer;
-  color: var(--mer-text);
+  color: #f2d7ab;
 }
 
 .mer-layout__main {
@@ -371,19 +572,21 @@ const reloadWorkspace = () => {
 }
 
 .mer-login-wrap {
-  min-height: calc(100vh - 130px);
+  min-height: calc(100vh - 132px);
   display: flex;
   align-items: center;
   justify-content: center;
 }
 
 .mer-login-card {
-  width: min(520px, 100%);
+  width: min(560px, 100%);
+  border: 1px solid rgba(245, 203, 134, 0.2);
+  background: rgba(26, 20, 14, 0.8);
 }
 
 .mer-login-note {
   margin: 0 0 12px;
-  color: var(--mer-text-muted);
+  color: #d7be95;
 }
 
 .fade-slide-enter-active,
@@ -403,7 +606,7 @@ const reloadWorkspace = () => {
 
 @media (max-width: 992px) {
   .mer-layout__aside {
-    width: 82px !important;
+    width: 86px !important;
   }
 }
 </style>

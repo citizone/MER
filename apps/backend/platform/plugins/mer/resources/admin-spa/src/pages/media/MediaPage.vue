@@ -75,25 +75,6 @@ const formatDate = (value?: string | null) => {
   return dayjs(value).format('DD/MM/YYYY HH:mm')
 }
 
-const setFallback = () => {
-  albums.value = [
-    {
-      id: 1,
-      name: 'General Uploads',
-      slug: 'general-uploads',
-      items_count: 15,
-    },
-  ]
-
-  files.value = [
-    {
-      id: 10,
-      path: 'mer/media/demo-1.jpg',
-      url: 'https://via.placeholder.com/80x80.png?text=MER',
-    },
-  ]
-}
-
 const reload = async () => {
   loading.value = true
 
@@ -108,7 +89,8 @@ const reload = async () => {
     files.value = filesData.items
   } catch {
     apiWarning.value = true
-    setFallback()
+    albums.value = []
+    files.value = []
   } finally {
     loading.value = false
   }

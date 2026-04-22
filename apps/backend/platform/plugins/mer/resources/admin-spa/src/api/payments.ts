@@ -4,7 +4,9 @@ import type {
   MerApiEnvelope,
   MerListResult,
   PaginationParams,
+  PaymentLog,
   PaymentMethod,
+  PaymentSetting,
   PaymentTransaction,
 } from '@/types'
 
@@ -55,5 +57,38 @@ export const paymentApi = {
     )
 
     return ensureData(response)
+  },
+
+  async getSettings(params: PaginationParams = {}): Promise<MerListResult<PaymentSetting>> {
+    const response = await apiClient.get<MerApiEnvelope<unknown>>('/payment-settings', {
+      params: {
+        page: params.page,
+        per_page: params.per_page ?? params.perPage,
+      },
+    })
+
+    return toListResult<PaymentSetting>(response)
+  },
+
+  async saveSetting(payload: { key: string; value: Record<string, unknown>; description?: string | null }): Promise<PaymentSetting> {
+    const response = await apiClient.post<MerApiEnvelope<PaymentSetting>>('/payment-settings', payload)
+    return ensureData(response)
+  },
+
+  async getLogs(params: PaginationParams = {}): Promise<MerListResult<PaymentLog>> {
+    const response = await apiClient.get<MerApiEnvelope<unknown>>('/payment-logs', {
+      params: {
+        page: params.page,
+        per_page: params.per_page ?? params.perPage,
+        action: params.action,
+        status: params.status,
+      },
+    })
+
+    return toListResult<PaymentLog>(response)
+  },
+
+  async deleteLog(id: number): Promise<void> {
+    await apiClient.delete<MerApiEnvelope<null>>(`/payment-logs/${id}`)
   },
 }

@@ -2,6 +2,18 @@ import apiClient from './client'
 import { ensureData, toListResult } from './helpers'
 import type { BlogPost, MerApiEnvelope, MerListResult, PaginationParams } from '@/types'
 
+export interface BlogManagePayload {
+  category: 'event' | 'health'
+  title: string
+  excerpt?: string
+  content?: string
+  thumbnail?: string
+  featured?: boolean
+  status?: 'published' | 'draft' | 'pending'
+  slug?: string
+  tags?: string[]
+}
+
 interface BlogsPayload {
   items: BlogPost[]
   page: number
@@ -69,5 +81,19 @@ export const blogApi = {
   async getById(id: number): Promise<BlogPost> {
     const response = await apiClient.get<MerApiEnvelope<BlogPost>>(`/blogs/id/${id}`)
     return ensureData(response)
+  },
+
+  async create(payload: BlogManagePayload): Promise<BlogPost> {
+    const response = await apiClient.post<MerApiEnvelope<BlogPost>>('/blogs/post', payload)
+    return ensureData(response)
+  },
+
+  async update(id: number, payload: Partial<BlogManagePayload>): Promise<BlogPost> {
+    const response = await apiClient.put<MerApiEnvelope<BlogPost>>(`/blogs/post/${id}`, payload)
+    return ensureData(response)
+  },
+
+  async delete(id: number): Promise<void> {
+    await apiClient.delete<MerApiEnvelope<null>>(`/blogs/post/${id}`)
   },
 }

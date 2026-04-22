@@ -5,7 +5,7 @@
         <div>
           <h1 class="mer-hero__title">Thanh toán MER</h1>
           <p class="mer-hero__subtitle">
-            Quản trị phương thức thanh toán và transaction theo API MER; hỗ trợ bật/tắt phương thức và cập nhật trạng thái giao dịch.
+            Quản trị phương thức thanh toán, transaction, payment settings và payment logs trong cùng một trung tâm.
           </p>
         </div>
         <div class="mer-hero__actions">
@@ -29,7 +29,7 @@
             </el-table-column>
             <el-table-column label="Kích hoạt" width="140" align="center">
               <template #default="{ row }">
-                <el-switch :model-value="row.is_enabled" @change="(value) => toggleMethod(row, Boolean(value))" />
+                <el-switch :model-value="row.is_enabled" @change="handleMethodToggle(row, $event)" />
               </template>
             </el-table-column>
             <el-table-column label="Thao tác" width="160" fixed="right">
@@ -77,9 +77,7 @@
             <el-table-column prop="id" label="ID" width="80" />
             <el-table-column prop="order_code" label="Order" width="150" />
             <el-table-column label="Phương thức" min-width="180">
-              <template #default="{ row }">
-                {{ row.payment_method?.name || '-' }}
-              </template>
+              <template #default="{ row }">{{ row.payment_method?.name || '-' }}</template>
             </el-table-column>
             <el-table-column label="Số tiền" width="170" align="right">
               <template #default="{ row }">{{ formatCurrency(row.amount) }}</template>
@@ -90,7 +88,7 @@
                 <el-select
                   :model-value="row.status"
                   size="small"
-                  @change="(value) => updateTransactionStatus(row, String(value))"
+                  @change="handleTransactionStatusChange(row, $event)"
                 >
                   <el-option label="pending" value="pending" />
                   <el-option label="processing" value="processing" />
@@ -103,6 +101,81 @@
             </el-table-column>
             <el-table-column label="Ngày tạo" width="170">
               <template #default="{ row }">{{ formatDate(row.created_at) }}</template>
+            </el-table-column>
+          </el-table>
+        </el-card>
+      </el-tab-pane>
+
+      <el-tab-pane label="Settings" name="settings">
+        <el-card class="mer-panel" shadow="never">
+          <div class="mer-toolbar">
+            <div class="mer-toolbar__left">
+              <el-button type="primary" :icon="Plus" @click="openCreateSetting">Thêm setting</el-button>
+            </div>
+          </div>
+
+          <el-table v-loading="loading.settings" :data="settings" stripe border>
+            <el-table-column prop="key" label="Key" width="260" show-overflow-tooltip />
+            <el-table-column label="Value" min-width="300" show-overflow-tooltip>
+              <template #default="{ row }">
+                <code class="json-inline">{{ toJson(row.value) }}</code>
+              </template>
+            </el-table-column>
+            <el-table-column prop="description" label="Description" min-width="220" />
+            <el-table-column label="Cập nhật" width="170">
+              <template #default="{ row }">{{ formatDate(row.updated_at) }}</template>
+            </el-table-column>
+            <el-table-column label="Thao tác" width="120" fixed="right">
+              <template #default="{ row }">
+                <el-button link type="primary" @click="openEditSetting(row)">Sửa</el-button>
+              </template>
+            </el-table-column>
+          </el-table>
+        </el-card>
+      </el-tab-pane>
+
+      <el-tab-pane label="Logs" name="logs">
+        <el-card class="mer-panel" shadow="never">
+          <div class="mer-toolbar">
+            <div class="mer-toolbar__left">
+              <el-input
+                v-model="logQuery.action"
+                :prefix-icon="Search"
+                style="width: 260px"
+                clearable
+                placeholder="Lọc theo action"
+                @input="debouncedLogSearch"
+              />
+              <el-select
+                v-model="logQuery.status"
+                style="width: 160px"
+                clearable
+                placeholder="Status"
+                @change="fetchLogs"
+              >
+                <el-option label="success" value="success" />
+                <el-option label="warning" value="warning" />
+                <el-option label="error" value="error" />
+              </el-select>
+            </div>
+          </div>
+
+          <el-table v-loading="loading.logs" :data="logs" stripe border>
+            <el-table-column prop="id" label="ID" width="80" />
+            <el-table-column prop="action" label="Action" min-width="220" />
+            <el-table-column label="Status" width="120">
+              <template #default="{ row }">
+                <span class="mer-status-pill" :class="statusClass(row.status)">{{ row.status || '-' }}</span>
+              </template>
+            </el-table-column>
+            <el-table-column prop="message" label="Message" min-width="260" show-overflow-tooltip />
+            <el-table-column label="Thời gian" width="170">
+              <template #default="{ row }">{{ formatDate(row.created_at) }}</template>
+            </el-table-column>
+            <el-table-column label="Thao tác" width="110" fixed="right">
+              <template #default="{ row }">
+                <el-button link type="danger" @click="removeLog(row.id)">Xóa</el-button>
+              </template>
             </el-table-column>
           </el-table>
         </el-card>
@@ -137,6 +210,25 @@
         <el-button type="primary" :loading="loading.savingMethod" @click="submitMethod">Lưu</el-button>
       </template>
     </el-dialog>
+
+    <el-dialog v-model="settingDialog.visible" title="Payment Setting" width="760px">
+      <el-form ref="settingFormRef" :model="settingForm" :rules="settingRules" label-width="120px">
+        <el-form-item label="Key" prop="key">
+          <el-input v-model="settingForm.key" :disabled="settingDialog.mode === 'edit'" />
+        </el-form-item>
+        <el-form-item label="Description">
+          <el-input v-model="settingForm.description" />
+        </el-form-item>
+        <el-form-item label="Value (JSON)" prop="valueJson">
+          <el-input v-model="settingForm.valueJson" type="textarea" :rows="8" />
+        </el-form-item>
+      </el-form>
+
+      <template #footer>
+        <el-button @click="settingDialog.visible = false">Hủy</el-button>
+        <el-button type="primary" :loading="loading.savingSetting" @click="submitSetting">Lưu setting</el-button>
+      </template>
+    </el-dialog>
   </div>
 </template>
 
@@ -147,21 +239,31 @@ import dayjs from 'dayjs'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { Plus, Refresh, Search } from '@element-plus/icons-vue'
 import { paymentApi } from '@/api/payments'
-import type { PaymentMethod, PaymentTransaction } from '@/types'
+import type { PaymentLog, PaymentMethod, PaymentSetting, PaymentTransaction } from '@/types'
 
 const tab = ref('methods')
 
 const loading = reactive({
   methods: false,
   transactions: false,
+  settings: false,
+  logs: false,
   savingMethod: false,
+  savingSetting: false,
 })
 
 const methods = ref<PaymentMethod[]>([])
 const transactions = ref<PaymentTransaction[]>([])
+const settings = ref<PaymentSetting[]>([])
+const logs = ref<PaymentLog[]>([])
 
 const transactionQuery = reactive({
   search: '',
+  status: '',
+})
+
+const logQuery = reactive({
+  action: '',
   status: '',
 })
 
@@ -171,7 +273,14 @@ const methodDialog = reactive({
   editingId: 0,
 })
 
+const settingDialog = reactive({
+  visible: false,
+  mode: 'create' as 'create' | 'edit',
+})
+
 const methodFormRef = ref()
+const settingFormRef = ref()
+
 const methodForm = reactive({
   name: '',
   code: '',
@@ -180,9 +289,36 @@ const methodForm = reactive({
   is_enabled: true,
 })
 
+const settingForm = reactive({
+  key: '',
+  description: '',
+  valueJson: '{}',
+})
+
 const methodRules = {
   name: [{ required: true, message: 'Tên là bắt buộc', trigger: 'blur' }],
   code: [{ required: true, message: 'Code là bắt buộc', trigger: 'blur' }],
+}
+
+const settingRules = {
+  key: [{ required: true, message: 'Key là bắt buộc', trigger: 'blur' }],
+  valueJson: [{ required: true, message: 'Value JSON là bắt buộc', trigger: 'blur' }],
+}
+
+const statusClass = (status?: string | null) => {
+  if (status === 'success') {
+    return 'is-success'
+  }
+
+  if (status === 'warning') {
+    return 'is-warning'
+  }
+
+  if (status === 'error') {
+    return 'is-danger'
+  }
+
+  return 'is-info'
 }
 
 const formatCurrency = (value: number) => {
@@ -197,10 +333,18 @@ const formatDate = (value?: string | null) => {
   return dayjs(value).format('DD/MM/YYYY HH:mm')
 }
 
+const toJson = (value: unknown) => {
+  try {
+    return JSON.stringify(value || {}, null, 0)
+  } catch {
+    return '{}'
+  }
+}
+
 const fetchMethods = async () => {
   loading.methods = true
   try {
-    const list = await paymentApi.getMethods({ page: 1, per_page: 100 })
+    const list = await paymentApi.getMethods({ page: 1, per_page: 200 })
     methods.value = list.items
   } finally {
     loading.methods = false
@@ -212,7 +356,7 @@ const fetchTransactions = async () => {
   try {
     const list = await paymentApi.getTransactions({
       page: 1,
-      per_page: 100,
+      per_page: 120,
       search: transactionQuery.search,
       status: transactionQuery.status,
     })
@@ -223,12 +367,42 @@ const fetchTransactions = async () => {
   }
 }
 
+const fetchSettings = async () => {
+  loading.settings = true
+  try {
+    const list = await paymentApi.getSettings({ page: 1, per_page: 150 })
+    settings.value = list.items
+  } finally {
+    loading.settings = false
+  }
+}
+
+const fetchLogs = async () => {
+  loading.logs = true
+  try {
+    const list = await paymentApi.getLogs({
+      page: 1,
+      per_page: 150,
+      action: logQuery.action,
+      status: logQuery.status,
+    })
+
+    logs.value = list.items
+  } finally {
+    loading.logs = false
+  }
+}
+
 const debouncedTransactionSearch = debounce(() => {
   fetchTransactions()
 }, 450)
 
+const debouncedLogSearch = debounce(() => {
+  fetchLogs()
+}, 450)
+
 const refreshAll = async () => {
-  await Promise.all([fetchMethods(), fetchTransactions()])
+  await Promise.all([fetchMethods(), fetchTransactions(), fetchSettings(), fetchLogs()])
 }
 
 const resetMethodForm = () => {
@@ -238,6 +412,14 @@ const resetMethodForm = () => {
     description: '',
     is_default: false,
     is_enabled: true,
+  })
+}
+
+const resetSettingForm = () => {
+  Object.assign(settingForm, {
+    key: '',
+    description: '',
+    valueJson: '{}',
   })
 }
 
@@ -263,6 +445,22 @@ const openEditMethod = (row: PaymentMethod) => {
   methodDialog.visible = true
 }
 
+const openCreateSetting = () => {
+  settingDialog.mode = 'create'
+  resetSettingForm()
+  settingDialog.visible = true
+}
+
+const openEditSetting = (row: PaymentSetting) => {
+  settingDialog.mode = 'edit'
+  Object.assign(settingForm, {
+    key: row.key,
+    description: row.description || '',
+    valueJson: JSON.stringify(row.value || {}, null, 2),
+  })
+  settingDialog.visible = true
+}
+
 const submitMethod = async () => {
   await methodFormRef.value?.validate()
   loading.savingMethod = true
@@ -283,10 +481,37 @@ const submitMethod = async () => {
   }
 }
 
+const submitSetting = async () => {
+  await settingFormRef.value?.validate()
+  loading.savingSetting = true
+
+  try {
+    const value = JSON.parse(settingForm.valueJson || '{}')
+
+    await paymentApi.saveSetting({
+      key: settingForm.key,
+      value,
+      description: settingForm.description || null,
+    })
+
+    ElMessage.success('Đã cập nhật payment setting')
+    settingDialog.visible = false
+    fetchSettings()
+  } catch (error: any) {
+    ElMessage.error(String(error?.message || 'Value JSON không hợp lệ'))
+  } finally {
+    loading.savingSetting = false
+  }
+}
+
 const toggleMethod = async (row: PaymentMethod, value: boolean) => {
   await paymentApi.updateMethod(row.id, { is_enabled: value })
   ElMessage.success(`Phương thức ${row.name} đã ${value ? 'bật' : 'tắt'}`)
   fetchMethods()
+}
+
+const handleMethodToggle = async (row: PaymentMethod, value: unknown) => {
+  await toggleMethod(row, Boolean(value))
 }
 
 const removeMethod = async (row: PaymentMethod) => {
@@ -301,6 +526,12 @@ const removeMethod = async (row: PaymentMethod) => {
   fetchMethods()
 }
 
+const removeLog = async (id: number) => {
+  await paymentApi.deleteLog(id)
+  ElMessage.success('Đã xóa log')
+  fetchLogs()
+}
+
 const updateTransactionStatus = async (row: PaymentTransaction, status: string) => {
   if (status === row.status) {
     return
@@ -311,7 +542,21 @@ const updateTransactionStatus = async (row: PaymentTransaction, status: string) 
   fetchTransactions()
 }
 
+const handleTransactionStatusChange = async (row: PaymentTransaction, status: unknown) => {
+  await updateTransactionStatus(row, String(status || ''))
+}
+
 onMounted(() => {
   refreshAll()
 })
 </script>
+
+<style scoped>
+.json-inline {
+  display: inline-block;
+  max-width: 100%;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+</style>

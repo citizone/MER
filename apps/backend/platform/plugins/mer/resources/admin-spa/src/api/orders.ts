@@ -1,6 +1,13 @@
 import apiClient from './client'
 import { ensureData, toListResult } from './helpers'
-import type { MerApiEnvelope, MerListResult, Order, PaginationParams } from '@/types'
+import type {
+  MerApiEnvelope,
+  MerListResult,
+  Order,
+  OrderLog,
+  OrderSetting,
+  PaginationParams,
+} from '@/types'
 
 export const orderApi = {
   async getAll(params: PaginationParams): Promise<MerListResult<Order>> {
@@ -36,17 +43,41 @@ export const orderApi = {
     }
   },
 
-  async getLogs(_params: PaginationParams): Promise<MerListResult<Record<string, unknown>>> {
-    return {
-      items: [],
-      page: 1,
-      per_page: 20,
-      total: 0,
-      last_page: 1,
-    }
-  },
-
   async getReports(_params: PaginationParams): Promise<Record<string, number>> {
     return this.getStats()
+  },
+
+  async getLogs(params: PaginationParams = {}): Promise<MerListResult<OrderLog>> {
+    const response = await apiClient.get<MerApiEnvelope<unknown>>('/order-logs', {
+      params: {
+        page: params.page,
+        per_page: params.per_page ?? params.perPage,
+        action: params.action,
+        status: params.status,
+        order_id: params.order_id,
+      },
+    })
+
+    return toListResult<OrderLog>(response)
+  },
+
+  async deleteLog(id: number): Promise<void> {
+    await apiClient.delete<MerApiEnvelope<null>>(`/order-logs/${id}`)
+  },
+
+  async getSettings(params: PaginationParams = {}): Promise<MerListResult<OrderSetting>> {
+    const response = await apiClient.get<MerApiEnvelope<unknown>>('/order-settings', {
+      params: {
+        page: params.page,
+        per_page: params.per_page ?? params.perPage,
+      },
+    })
+
+    return toListResult<OrderSetting>(response)
+  },
+
+  async saveSetting(payload: { key: string; value: Record<string, unknown>; description?: string | null }): Promise<OrderSetting> {
+    const response = await apiClient.post<MerApiEnvelope<OrderSetting>>('/order-settings', payload)
+    return ensureData(response)
   },
 }

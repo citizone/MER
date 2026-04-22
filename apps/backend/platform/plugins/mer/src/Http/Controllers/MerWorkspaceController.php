@@ -24,8 +24,12 @@ class MerWorkspaceController extends BaseController
         $normalizedRoute = Str::lower(trim($routeName));
         $relativePath = Str::lower($this->normalizeMerRelativePath($path));
 
-        if ($relativePath === '' || $relativePath === 'home') {
+        if ($relativePath === '') {
             return '/';
+        }
+
+        if ($relativePath === 'home') {
+            return '/frontend-pages';
         }
 
         $firstSegment = Str::before($relativePath, '/');
@@ -59,6 +63,7 @@ class MerWorkspaceController extends BaseController
             'customers' => '/customers',
             'products' => '/products',
             'categories', 'product-categories' => '/categories',
+            'discounts' => '/discounts',
             'orders', 'order' => '/orders',
             'reviews' => '/reviews',
             'blogs', 'blog-posts', 'blog-categories', 'blog-tags' => '/blogs',
@@ -67,7 +72,8 @@ class MerWorkspaceController extends BaseController
             'affiliate' => '/affiliate',
             'reports' => '/reports',
             'system-access' => '/iam',
-            'settings', 'customer-settings', 'workspace', 'contact', 'contact-settings' => '/settings',
+            'settings', 'customer-settings', 'workspace' => '/settings',
+            'contact', 'contact-settings' => '/contacts',
             default => $this->resolveFallbackSpaPath($normalizedRoute),
         };
     }
@@ -98,6 +104,10 @@ class MerWorkspaceController extends BaseController
             return '/blogs';
         }
 
+        if (Str::contains($normalizedRoute, ['discount'])) {
+            return '/discounts';
+        }
+
         if (Str::contains($normalizedRoute, ['media'])) {
             return '/media';
         }
@@ -120,6 +130,10 @@ class MerWorkspaceController extends BaseController
 
         if (Str::contains($normalizedRoute, ['setting'])) {
             return '/settings';
+        }
+
+        if (Str::contains($normalizedRoute, ['contact'])) {
+            return '/contacts';
         }
 
         return '/';

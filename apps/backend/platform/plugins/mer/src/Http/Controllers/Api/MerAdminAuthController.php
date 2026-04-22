@@ -38,7 +38,8 @@ class MerAdminAuthController extends BaseApiController
 
         $admin->touchLastLoginAt();
 
-        $expiresHours = max(1, (int) setting('mer_admin_token_expiry_hours', 24));
+        $defaultExpiryHours = 720; // 30 days default to avoid frequent admin session invalidation.
+        $expiresHours = max(1, (int) setting('mer_admin_token_expiry_hours', $defaultExpiryHours));
         $token = $tokenService->issueToken(
             $admin,
             $this->resolveTokenName($request),
