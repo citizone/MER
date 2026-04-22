@@ -827,7 +827,11 @@ class MerProductApiController extends BaseApiController
 
     protected function touchCacheVersion(): void
     {
-        Cache::forever(self::CACHE_VERSION_KEY, $this->cacheVersion() + 1);
+        try {
+            Cache::forever(self::CACHE_VERSION_KEY, $this->cacheVersion() + 1);
+        } catch (Throwable) {
+            // Do not fail write APIs when cache backend is temporarily unavailable.
+        }
     }
 
     protected function cacheTtlSeconds(): int
