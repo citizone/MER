@@ -5,7 +5,7 @@
         <div>
           <h1 class="mer-hero__title">Dashboard MER</h1>
           <p class="mer-hero__subtitle">
-            Bảng điều khiển tổng hợp theo chuẩn API-first: doanh thu, đơn hàng, khách hàng và sản phẩm.
+            Trung tâm vận hành tổng quan doanh thu, đơn hàng, khách hàng và sản phẩm theo thời gian thực.
           </p>
         </div>
         <div class="mer-hero__actions">

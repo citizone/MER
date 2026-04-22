@@ -5,7 +5,7 @@
         <div>
           <h1 class="mer-hero__title">Frontend Pages Hub</h1>
           <p class="mer-hero__subtitle">
-            Quản trị cấu hình trang frontend theo từng page key, route map và API mapping như Senci hub.
+            Quản trị nội dung và cấu hình hiển thị từng trang frontend, giúp đội vận hành cập nhật nhanh và đồng bộ.
           </p>
         </div>
         <div class="mer-hero__actions">
