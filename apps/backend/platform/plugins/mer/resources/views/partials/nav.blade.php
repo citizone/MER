@@ -217,10 +217,10 @@
             .mer-nav-pills .nav-link {
                 border: 1px solid #d6e2fb;
                 border-radius: .7rem;
-                background: #f8fbff;
-                color: #334155;
-                font-size: .84rem;
-                font-weight: 600;
+                background: #f3f8ff;
+                color: #1f2a44;
+                font-size: .87rem;
+                font-weight: 700;
                 line-height: 1.2;
                 padding: .48rem .68rem;
                 display: inline-flex;
@@ -231,13 +231,18 @@
 
             .mer-nav-pills .nav-link:hover {
                 border-color: #bfd4ff;
-                background: #eff6ff;
-                color: #1e3a8a;
+                background: #e8f1ff;
+                color: #1e40af;
+            }
+
+            .mer-nav-pills .nav-link:focus-visible {
+                outline: 2px solid #1d4ed8;
+                outline-offset: 1px;
             }
 
             .mer-nav-pills .nav-link.active {
                 border-color: #1d4ed8;
-                background: #1d4ed8;
+                background: linear-gradient(135deg, #1d4ed8, #1e40af);
                 color: #fff;
                 box-shadow: 0 8px 18px -14px rgba(29, 78, 216, .9);
             }

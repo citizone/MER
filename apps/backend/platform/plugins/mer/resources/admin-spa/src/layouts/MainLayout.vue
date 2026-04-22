@@ -590,13 +590,13 @@ onUnmounted(() => {
 
 .mer-aside-meta {
   margin: 0 14px 10px;
-  border: 1px solid rgba(244, 201, 131, 0.24);
+  border: 1px solid rgba(244, 201, 131, 0.34);
   border-radius: 10px;
   padding: 10px;
   display: flex;
   flex-direction: column;
   gap: 8px;
-  background: rgba(155, 109, 54, 0.14);
+  background: rgba(155, 109, 54, 0.2);
 }
 
 .mer-aside-meta__row {
@@ -606,12 +606,12 @@ onUnmounted(() => {
 }
 
 .mer-aside-meta__label {
-  color: #c2a170;
+  color: #dfc49e;
   font-size: 12px;
 }
 
 .mer-aside-meta__value {
-  color: #f4c983;
+  color: #ffe0ad;
   font-size: 12px;
   font-weight: 700;
 }
@@ -629,24 +629,30 @@ onUnmounted(() => {
 .mer-menu :deep(.el-menu-item) {
   margin: 4px 10px;
   border-radius: 10px;
-  color: #cfad80;
+  color: #e1c49c;
+  font-weight: 600;
 }
 
 .mer-menu :deep(.el-sub-menu__title:hover),
 .mer-menu :deep(.el-menu-item:hover) {
-  color: #f7e3c2;
-  background: rgba(155, 109, 54, 0.32) !important;
+  color: #fff1d4;
+  background: rgba(155, 109, 54, 0.42) !important;
+}
+
+.mer-menu :deep(.el-sub-menu.is-active > .el-sub-menu__title) {
+  color: #ffe7c0;
 }
 
 .mer-menu :deep(.el-menu-item.is-active) {
-  color: #f7e6ca;
+  color: #25180d;
   background: linear-gradient(135deg, #f4c983 0%, #9b6d36 100%) !important;
   border: 1px solid rgba(244, 201, 131, 0.8);
+  font-weight: 700;
 }
 
 .mer-menu :deep(.el-menu-item.is-active .el-icon),
 .mer-menu :deep(.el-menu-item.is-active .el-menu-tooltip__trigger) {
-  color: #2a1a0e;
+  color: #25180d;
 }
 
 .mer-layout__header {
@@ -655,7 +661,7 @@ onUnmounted(() => {
   gap: 10px;
   height: auto;
   padding: 10px 16px 12px;
-  border-bottom: 1px solid rgba(244, 201, 131, 0.2);
+  border-bottom: 1px solid rgba(244, 201, 131, 0.3);
   background: rgba(17, 20, 25, 0.9);
   backdrop-filter: blur(10px);
   position: sticky;
@@ -687,7 +693,7 @@ onUnmounted(() => {
   background: rgba(35, 41, 51, 0.66);
   padding: 4px 10px;
   font-size: 0.74rem;
-  color: #f6e0b6;
+  color: #fce7c0;
 }
 
 .ops-dot {
@@ -712,12 +718,12 @@ onUnmounted(() => {
   background: rgba(37, 43, 53, 0.66);
   padding: 4px 9px;
   font-size: 0.72rem;
-  color: #cfb28a;
+  color: #e6cba7;
 }
 
 .ops-time {
   font-size: 0.74rem;
-  color: #c7a46f;
+  color: #e2c49a;
 }
 
 .header-main {
@@ -745,7 +751,7 @@ onUnmounted(() => {
   align-items: center;
   gap: 8px;
   cursor: pointer;
-  color: #f2d7ab;
+  color: #f8e9cc;
 }
 
 .mer-layout__main {
@@ -767,7 +773,7 @@ onUnmounted(() => {
 
 .mer-login-note {
   margin: 0 0 12px;
-  color: #cdb18a;
+  color: #e0c6a1;
 }
 
 .fade-slide-enter-active,
