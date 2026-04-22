@@ -247,7 +247,7 @@ const handleSortChange = ({ prop, order }: any) => {
 }
 
 const handleExport = () => {
-  ElMessage.info('Chức năng xuất Excel đang được phát triển')
+  ElMessage.info('Xuất Excel sẽ áp dụng theo bộ lọc hiện tại trong lần cập nhật kế tiếp.')
 }
 
 onMounted(() => {

@@ -1,6 +1,13 @@
 <template>
-  <div class="page-container">
-    <h2>Affiliate</h2>
-    <p>Module đang được phát triển...</p>
-  </div>
+  <ModuleWorkspace
+    title="Affiliate"
+    subtitle="Điều phối đối tác affiliate, hiệu suất chuyển đổi và chất lượng chiến dịch theo từng giai đoạn."
+    entity-label="Đối tác"
+    storage-key="mer.workspace.affiliate"
+    module-code="AFF"
+  />
 </template>
+
+<script setup lang="ts">
+import ModuleWorkspace from '@/components/ModuleWorkspace.vue'
+</script>

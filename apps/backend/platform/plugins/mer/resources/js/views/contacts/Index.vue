@@ -1,6 +1,13 @@
 <template>
-  <div class="page-container">
-    <h2>Liên hệ</h2>
-    <p>Module đang được phát triển...</p>
-  </div>
+  <ModuleWorkspace
+    title="Liên hệ"
+    subtitle="Tiếp nhận phản hồi khách hàng, phân loại ticket và theo dõi tiến độ xử lý theo ưu tiên."
+    entity-label="Ticket"
+    storage-key="mer.workspace.contacts"
+    module-code="CRM"
+  />
 </template>
+
+<script setup lang="ts">
+import ModuleWorkspace from '@/components/ModuleWorkspace.vue'
+</script>
