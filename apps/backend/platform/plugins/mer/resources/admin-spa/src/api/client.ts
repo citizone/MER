@@ -155,6 +155,10 @@ export function setMerApiSession(token: string, profile?: unknown): void {
     }
 
     normalizedProfile = profile as Record<string, unknown>
+  } else {
+    for (const key of PROFILE_STORAGE_KEYS) {
+      localStorage.removeItem(key)
+    }
   }
 
   merTokenRef.value = normalizedToken

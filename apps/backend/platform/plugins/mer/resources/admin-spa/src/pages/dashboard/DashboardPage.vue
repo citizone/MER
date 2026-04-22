@@ -9,7 +9,7 @@
           </p>
         </div>
         <div class="mer-hero__actions">
-          <el-button type="primary" :icon="Refresh" @click="loadDashboard">Làm mới</el-button>
+          <el-button type="primary" :icon="Refresh" :loading="loading" @click="loadDashboard">Làm mới</el-button>
           <el-button :icon="TrendCharts" @click="router.push('/reports')">Xem báo cáo</el-button>
         </div>
       </div>
@@ -19,18 +19,48 @@
       <article class="mer-kpi">
         <div class="mer-kpi__label">Doanh thu</div>
         <div class="mer-kpi__value">{{ formatCurrency(stats.total_revenue) }}</div>
+        <small class="mer-kpi__hint" :class="trendClass(stats.revenue_change)">
+          {{ formatTrend(stats.revenue_change) }} so với kỳ trước
+        </small>
       </article>
       <article class="mer-kpi">
         <div class="mer-kpi__label">Đơn hàng</div>
         <div class="mer-kpi__value">{{ stats.total_orders.toLocaleString('vi-VN') }}</div>
+        <small class="mer-kpi__hint" :class="trendClass(stats.orders_change)">
+          {{ formatTrend(stats.orders_change) }} theo chu kỳ gần nhất
+        </small>
       </article>
       <article class="mer-kpi">
         <div class="mer-kpi__label">Khách hàng</div>
         <div class="mer-kpi__value">{{ stats.total_customers.toLocaleString('vi-VN') }}</div>
+        <small class="mer-kpi__hint" :class="trendClass(stats.customers_change)">
+          {{ formatTrend(stats.customers_change) }} tỷ lệ tăng trưởng
+        </small>
       </article>
       <article class="mer-kpi">
         <div class="mer-kpi__label">Sản phẩm</div>
         <div class="mer-kpi__value">{{ stats.total_products.toLocaleString('vi-VN') }}</div>
+        <small class="mer-kpi__hint" :class="trendClass(stats.products_change)">
+          {{ formatTrend(stats.products_change) }} thay đổi danh mục
+        </small>
+      </article>
+    </section>
+
+    <section class="dashboard-signals">
+      <article class="signal-card">
+        <span class="signal-card__label">Vận hành đơn hàng</span>
+        <strong>{{ recentOrders.length.toLocaleString('vi-VN') }} đơn cần theo dõi</strong>
+        <p>Tập trung xử lý các đơn trạng thái pending, processing và shipping trong ngày.</p>
+      </article>
+      <article class="signal-card">
+        <span class="signal-card__label">Sản phẩm hiệu suất cao</span>
+        <strong>{{ topProducts.length.toLocaleString('vi-VN') }} mặt hàng top</strong>
+        <p>Duy trì tồn kho và media cho nhóm sản phẩm đang tạo doanh thu chính.</p>
+      </article>
+      <article class="signal-card">
+        <span class="signal-card__label">Độ sẵn sàng API</span>
+        <strong>{{ chartLabels.length > 0 ? 'Online' : 'Đang thu thập dữ liệu' }}</strong>
+        <p>Chart doanh thu phản ánh tín hiệu từ REST API để đối tác theo dõi realtime.</p>
       </article>
     </section>
 
@@ -68,6 +98,22 @@
                 </small>
               </div>
             </article>
+          </div>
+        </el-card>
+
+        <el-card class="mer-panel quick-actions-card" shadow="never">
+          <template #header><strong>Điều phối nhanh</strong></template>
+          <div class="quick-actions-list">
+            <button
+              v-for="action in quickActions"
+              :key="action.path"
+              type="button"
+              class="quick-action-button"
+              @click="router.push(action.path)"
+            >
+              <strong>{{ action.title }}</strong>
+              <small>{{ action.description }}</small>
+            </button>
           </div>
         </el-card>
       </el-col>
@@ -125,6 +171,7 @@ ChartJS.register(CategoryScale, LinearScale, PointElement, LineElement, Tooltip,
 
 const router = useRouter()
 
+const loading = ref(false)
 const period = ref<'week' | 'month' | 'year'>('month')
 const stats = ref<DashboardStats>({
   total_revenue: 0,
@@ -141,6 +188,28 @@ const chartLabels = ref<string[]>([])
 const chartValues = ref<number[]>([])
 const topProducts = ref<TopProduct[]>([])
 const recentOrders = ref<RecentOrder[]>([])
+const compactNumber = new Intl.NumberFormat('vi-VN', {
+  notation: 'compact',
+  maximumFractionDigits: 1,
+})
+
+const quickActions = [
+  {
+    title: 'Quản lý đơn hàng',
+    description: 'Theo dõi đơn mới và cập nhật trạng thái giao dịch.',
+    path: '/orders',
+  },
+  {
+    title: 'Quản lý sản phẩm',
+    description: 'Cập nhật giá, tồn kho và danh mục hiển thị.',
+    path: '/products',
+  },
+  {
+    title: 'Chăm sóc khách hàng',
+    description: 'Phản hồi review, contact và xử lý affiliate.',
+    path: '/customers',
+  },
+]
 
 const lineData = computed<ChartData<'line'>>(() => ({
   labels: chartLabels.value,
@@ -148,11 +217,11 @@ const lineData = computed<ChartData<'line'>>(() => ({
     {
       label: 'Doanh thu',
       data: chartValues.value,
-      borderColor: '#1d4ed8',
-      borderWidth: 2,
-      pointRadius: 3,
+      borderColor: '#f4c983',
+      borderWidth: 2.5,
+      pointRadius: 2.5,
       tension: 0.36,
-      backgroundColor: 'rgba(37, 99, 235, 0.14)',
+      backgroundColor: 'rgba(244, 201, 131, 0.18)',
       fill: true,
     },
   ],
@@ -171,11 +240,29 @@ const lineOptions = {
       ticks: {
         callback: (value: string | number) => {
           const normalized = typeof value === 'number' ? value : Number(value)
-          return `${Math.round(normalized / 1000)}k`
+          return compactNumber.format(normalized)
         },
       },
     },
   },
+}
+
+const formatTrend = (value: number) => {
+  const normalized = Number(value || 0)
+  const prefix = normalized > 0 ? '+' : ''
+  return `${prefix}${normalized.toFixed(1)}%`
+}
+
+const trendClass = (value: number) => {
+  if (value > 0) {
+    return 'is-up'
+  }
+
+  if (value < 0) {
+    return 'is-down'
+  }
+
+  return 'is-flat'
 }
 
 const statusClass = (status: string) => {
@@ -213,17 +300,27 @@ const loadChart = async () => {
 }
 
 const loadDashboard = async () => {
-  const [statsData, topData, orderData] = await Promise.all([
-    dashboardApi.getStats(),
-    dashboardApi.getTopProducts(8),
-    dashboardApi.getRecentOrders(8),
-  ])
+  if (loading.value) {
+    return
+  }
 
-  stats.value = statsData
-  topProducts.value = topData
-  recentOrders.value = orderData
+  loading.value = true
 
-  await loadChart()
+  try {
+    const [statsData, topData, orderData] = await Promise.all([
+      dashboardApi.getStats(),
+      dashboardApi.getTopProducts(8),
+      dashboardApi.getRecentOrders(8),
+    ])
+
+    stats.value = statsData
+    topProducts.value = topData
+    recentOrders.value = orderData
+
+    await loadChart()
+  } finally {
+    loading.value = false
+  }
 }
 
 onMounted(() => {
@@ -234,6 +331,58 @@ onMounted(() => {
 <style scoped>
 .dashboard-page {
   gap: 14px;
+}
+
+.dashboard-signals {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.signal-card {
+  border: 1px solid var(--mer-border);
+  border-radius: 12px;
+  background: linear-gradient(150deg, rgba(42, 49, 61, 0.92) 0%, rgba(26, 30, 36, 0.95) 100%);
+  box-shadow: var(--mer-shadow-soft);
+  padding: 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.signal-card__label {
+  font-size: 0.75rem;
+  color: var(--mer-text-soft);
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+.signal-card strong {
+  color: #f8e3bf;
+}
+
+.signal-card p {
+  margin: 0;
+  font-size: 0.8rem;
+  color: var(--mer-text-muted);
+}
+
+.mer-kpi__hint {
+  margin-top: 6px;
+  font-size: 0.72rem;
+  color: var(--mer-text-soft);
+}
+
+.mer-kpi__hint.is-up {
+  color: #87dcb0;
+}
+
+.mer-kpi__hint.is-down {
+  color: #f5a0a0;
+}
+
+.mer-kpi__hint.is-flat {
+  color: #d6bd93;
 }
 
 .top-product-list {
@@ -273,5 +422,50 @@ onMounted(() => {
 
 .info small {
   color: var(--mer-text-muted);
+}
+
+.quick-actions-card {
+  margin-top: 12px;
+}
+
+.quick-actions-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.quick-action-button {
+  border: 1px solid var(--mer-border);
+  border-radius: 10px;
+  background: rgba(35, 41, 51, 0.78);
+  color: var(--mer-text);
+  padding: 10px;
+  text-align: left;
+  cursor: pointer;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  transition: border-color 0.2s ease, transform 0.2s ease, background 0.2s ease;
+}
+
+.quick-action-button strong {
+  font-size: 0.84rem;
+}
+
+.quick-action-button small {
+  color: var(--mer-text-soft);
+  font-size: 0.76rem;
+}
+
+.quick-action-button:hover {
+  border-color: var(--mer-border-strong);
+  transform: translateY(-1px);
+  background: rgba(49, 58, 72, 0.85);
+}
+
+@media (max-width: 1200px) {
+  .dashboard-signals {
+    grid-template-columns: 1fr;
+  }
 }
 </style>

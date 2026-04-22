@@ -10,8 +10,18 @@
       </div>
 
       <div class="mer-aside-meta" v-if="!collapsed">
-        <span class="mer-aside-meta__label">Theme</span>
-        <span class="mer-aside-meta__value">Golden Ops</span>
+        <div class="mer-aside-meta__row">
+          <span class="mer-aside-meta__label">Môi trường</span>
+          <span class="mer-aside-meta__value mer-aside-meta__value--live">Production</span>
+        </div>
+        <div class="mer-aside-meta__row">
+          <span class="mer-aside-meta__label">API</span>
+          <span class="mer-aside-meta__value">/api/v1/mer</span>
+        </div>
+        <div class="mer-aside-meta__row">
+          <span class="mer-aside-meta__label">Phiên</span>
+          <span class="mer-aside-meta__value">{{ isAuthenticated ? 'Đã xác thực' : 'Chưa xác thực' }}</span>
+        </div>
       </div>
 
       <el-menu
@@ -51,38 +61,73 @@
 
     <el-container>
       <el-header class="mer-layout__header">
-        <div class="header-left">
-          <el-button link @click="collapsed = !collapsed">
-            <el-icon>
-              <Fold v-if="!collapsed" />
-              <Expand v-else />
-            </el-icon>
-          </el-button>
-
-          <el-breadcrumb separator=">">
-            <el-breadcrumb-item to="/">MER</el-breadcrumb-item>
-            <el-breadcrumb-item v-if="activeSectionTitle">{{ activeSectionTitle }}</el-breadcrumb-item>
-            <el-breadcrumb-item>{{ currentTitle }}</el-breadcrumb-item>
-          </el-breadcrumb>
+        <div class="header-topline">
+          <div class="header-topline__left">
+            <span class="ops-badge">
+              <span class="ops-dot" :class="isAuthenticated ? 'is-live' : 'is-warning'" />
+              {{ isAuthenticated ? 'API session ready' : 'API session required' }}
+            </span>
+            <span class="ops-chip">Production</span>
+            <span class="ops-chip">REST /api/v1/mer</span>
+          </div>
+          <div class="header-topline__right">
+            <span class="ops-time">Đồng bộ: {{ lastSyncLabel }}</span>
+          </div>
         </div>
 
-        <div class="header-right">
-          <el-tag v-if="isAuthenticated" type="success" effect="plain">Token Active</el-tag>
-          <el-tag v-else type="warning" effect="plain">Yêu cầu đăng nhập API</el-tag>
+        <div class="header-main">
+          <div class="header-left">
+            <el-button link @click="collapsed = !collapsed">
+              <el-icon>
+                <Fold v-if="!collapsed" />
+                <Expand v-else />
+              </el-icon>
+            </el-button>
 
-          <el-dropdown v-if="isAuthenticated" trigger="click">
-            <span class="header-user">
-              <el-avatar :size="32">M</el-avatar>
-              <strong>{{ adminLabel }}</strong>
-            </span>
-            <template #dropdown>
-              <el-dropdown-menu>
-                <el-dropdown-item @click="router.push('/settings')">Cài đặt</el-dropdown-item>
-                <el-dropdown-item @click="refreshProfile">Làm mới hồ sơ</el-dropdown-item>
-                <el-dropdown-item divided @click="logout">Đăng xuất MER API</el-dropdown-item>
-              </el-dropdown-menu>
-            </template>
-          </el-dropdown>
+            <el-breadcrumb separator=">">
+              <el-breadcrumb-item to="/">MER</el-breadcrumb-item>
+              <el-breadcrumb-item v-if="activeSectionTitle">{{ activeSectionTitle }}</el-breadcrumb-item>
+              <el-breadcrumb-item>{{ currentTitle }}</el-breadcrumb-item>
+            </el-breadcrumb>
+
+            <el-select
+              v-if="isAuthenticated"
+              v-model="quickNavPath"
+              class="header-quick-nav"
+              filterable
+              clearable
+              placeholder="Đi nhanh tới module"
+              @change="handleQuickNavigate"
+            >
+              <el-option
+                v-for="item in flatMenu"
+                :key="item.path"
+                :label="item.title"
+                :value="item.path"
+              />
+            </el-select>
+          </div>
+
+          <div class="header-right">
+            <el-tag v-if="isAuthenticated" type="success" effect="plain">Token Active</el-tag>
+            <el-tag v-else type="warning" effect="plain">Yêu cầu đăng nhập API</el-tag>
+
+            <el-button v-if="isAuthenticated" link @click="refreshProfile">Đồng bộ hồ sơ</el-button>
+
+            <el-dropdown v-if="isAuthenticated" trigger="click">
+              <span class="header-user">
+                <el-avatar :size="32">M</el-avatar>
+                <strong>{{ adminLabel }}</strong>
+              </span>
+              <template #dropdown>
+                <el-dropdown-menu>
+                  <el-dropdown-item @click="router.push('/settings')">Cài đặt</el-dropdown-item>
+                  <el-dropdown-item @click="refreshProfile">Làm mới hồ sơ</el-dropdown-item>
+                  <el-dropdown-item divided @click="logout">Đăng xuất MER API</el-dropdown-item>
+                </el-dropdown-menu>
+              </template>
+            </el-dropdown>
+          </div>
         </div>
       </el-header>
 
@@ -135,6 +180,7 @@
 
 <script setup lang="ts">
 import axios from 'axios'
+import dayjs from 'dayjs'
 import { computed, onMounted, onUnmounted, reactive, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { ElMessage } from 'element-plus'
@@ -183,6 +229,8 @@ const router = useRouter()
 
 const collapsed = ref(false)
 const authLoading = ref(false)
+const quickNavPath = ref('')
+const lastSessionSyncAt = ref<number | null>(null)
 
 const loginForm = reactive({
   email: '',
@@ -293,6 +341,14 @@ const currentTitle = computed(() => {
   return found?.title || String(route.meta.title || 'Dashboard')
 })
 
+const lastSyncLabel = computed(() => {
+  if (!lastSessionSyncAt.value) {
+    return 'chưa có'
+  }
+
+  return dayjs(lastSessionSyncAt.value).format('HH:mm:ss DD/MM')
+})
+
 const adminLabel = computed(() => {
   const fullName = String(currentAdmin.value?.full_name || '').trim()
 
@@ -313,8 +369,13 @@ const resolveIcon = (icon: string) => {
   return iconMap[icon as keyof typeof iconMap] || HomeFilled
 }
 
+const markSessionSynced = () => {
+  lastSessionSyncAt.value = Date.now()
+}
+
 const hydrateSessionFromApi = async () => {
   if (!authSession.token.value) {
+    lastSessionSyncAt.value = null
     return
   }
 
@@ -324,12 +385,15 @@ const hydrateSessionFromApi = async () => {
 
     if (!admin || typeof admin !== 'object') {
       clearMerApiSession()
+      lastSessionSyncAt.value = null
       return
     }
 
     setMerApiSession(authSession.token.value, admin)
+    markSessionSynced()
   } catch {
     clearMerApiSession()
+    lastSessionSyncAt.value = null
   }
 }
 
@@ -378,6 +442,7 @@ const login = async () => {
     }
 
     setMerApiSession(token, admin)
+    markSessionSynced()
 
     if (!admin) {
       await hydrateSessionFromApi()
@@ -406,6 +471,7 @@ const logout = async () => {
   }
 
   clearMerApiSession()
+  lastSessionSyncAt.value = null
   loginForm.password = ''
   router.push('/')
   ElMessage.success('Đã đăng xuất MER Admin API.')
@@ -419,6 +485,16 @@ const handleMenuSelect = (index: string) => {
   router.push(index)
 }
 
+const handleQuickNavigate = (path: string) => {
+  if (!path || !isAuthenticated.value) {
+    return
+  }
+
+  if (route.path !== path) {
+    router.push(path)
+  }
+}
+
 const handleWindowFocus = () => {
   syncMerAuthSession()
 }
@@ -426,10 +502,23 @@ const handleWindowFocus = () => {
 watch(
   () => authSession.token.value,
   (nextToken, prevToken) => {
+    if (!nextToken) {
+      lastSessionSyncAt.value = null
+      return
+    }
+
     if (nextToken && nextToken !== prevToken) {
       void hydrateSessionFromApi()
     }
   }
+)
+
+watch(
+  () => activePath.value,
+  (nextPath) => {
+    quickNavPath.value = nextPath
+  },
+  { immediate: true }
 )
 
 onMounted(() => {
@@ -449,10 +538,10 @@ onUnmounted(() => {
 }
 
 .mer-layout__aside {
-  border-right: 1px solid rgba(245, 203, 134, 0.18);
+  border-right: 1px solid rgba(244, 201, 131, 0.2);
   background:
-    radial-gradient(circle at 0% 0%, rgba(245, 203, 134, 0.2), transparent 35%),
-    linear-gradient(180deg, #191a1c 0%, #141517 100%);
+    radial-gradient(circle at 0% 0%, rgba(244, 201, 131, 0.2), transparent 35%),
+    linear-gradient(180deg, #141821 0%, #111419 100%);
   transition: width 0.2s ease;
   overflow: hidden;
 }
@@ -474,43 +563,53 @@ onUnmounted(() => {
   align-items: center;
   justify-content: center;
   font-weight: 800;
-  color: #1a1410;
-  border: 1px solid rgba(245, 203, 134, 0.7);
-  background: linear-gradient(0deg, #7e5936 0%, #f5cb86 100%);
-  box-shadow: 0 12px 30px -20px rgba(245, 203, 134, 0.9);
+  color: #1c130b;
+  border: 1px solid rgba(244, 201, 131, 0.72);
+  background: linear-gradient(135deg, #f4c983 0%, #9b6d36 100%);
+  box-shadow: 0 12px 30px -20px rgba(244, 201, 131, 0.9);
 }
 
 .mer-brand__text {
   display: flex;
   flex-direction: column;
   line-height: 1.25;
-  color: #f9e7c7;
+  color: #f6e5c7;
 }
 
 .mer-brand__text small {
-  color: #d8b88d;
+  color: #cfb28a;
 }
 
 .mer-aside-meta {
   margin: 0 14px 10px;
-  border: 1px solid rgba(245, 203, 134, 0.24);
+  border: 1px solid rgba(244, 201, 131, 0.24);
   border-radius: 10px;
-  padding: 8px 10px;
+  padding: 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  background: rgba(155, 109, 54, 0.14);
+}
+
+.mer-aside-meta__row {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  background: rgba(126, 89, 54, 0.2);
 }
 
 .mer-aside-meta__label {
-  color: #cfad80;
+  color: #c2a170;
   font-size: 12px;
 }
 
 .mer-aside-meta__value {
-  color: #f5cb86;
+  color: #f4c983;
   font-size: 12px;
   font-weight: 700;
+}
+
+.mer-aside-meta__value--live {
+  color: #8de0ae;
 }
 
 .mer-menu {
@@ -528,13 +627,13 @@ onUnmounted(() => {
 .mer-menu :deep(.el-sub-menu__title:hover),
 .mer-menu :deep(.el-menu-item:hover) {
   color: #f7e3c2;
-  background: rgba(126, 89, 54, 0.35) !important;
+  background: rgba(155, 109, 54, 0.32) !important;
 }
 
 .mer-menu :deep(.el-menu-item.is-active) {
   color: #f7e6ca;
-  background: linear-gradient(0deg, #7e5936 0%, #f5cb86 100%) !important;
-  border: 1px solid rgba(245, 203, 134, 0.8);
+  background: linear-gradient(135deg, #f4c983 0%, #9b6d36 100%) !important;
+  border: 1px solid rgba(244, 201, 131, 0.8);
 }
 
 .mer-menu :deep(.el-menu-item.is-active .el-icon),
@@ -544,12 +643,81 @@ onUnmounted(() => {
 
 .mer-layout__header {
   display: flex;
+  flex-direction: column;
+  gap: 10px;
+  height: auto;
+  padding: 10px 16px 12px;
+  border-bottom: 1px solid rgba(244, 201, 131, 0.2);
+  background: rgba(17, 20, 25, 0.9);
+  backdrop-filter: blur(10px);
+  position: sticky;
+  top: 0;
+  z-index: 20;
+}
+
+.header-topline {
+  display: flex;
   align-items: center;
   justify-content: space-between;
-  padding: 0 16px;
-  border-bottom: 1px solid rgba(245, 203, 134, 0.2);
-  background: rgba(20, 21, 23, 0.9);
-  backdrop-filter: blur(7px);
+  gap: 10px;
+}
+
+.header-topline__left,
+.header-topline__right {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.ops-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  border-radius: 999px;
+  border: 1px solid rgba(244, 201, 131, 0.3);
+  background: rgba(35, 41, 51, 0.66);
+  padding: 4px 10px;
+  font-size: 0.74rem;
+  color: #f6e0b6;
+}
+
+.ops-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+}
+
+.ops-dot.is-live {
+  background: #26c281;
+  box-shadow: 0 0 0 3px rgba(38, 194, 129, 0.24);
+}
+
+.ops-dot.is-warning {
+  background: #f4a731;
+  box-shadow: 0 0 0 3px rgba(244, 167, 49, 0.24);
+}
+
+.ops-chip {
+  border-radius: 999px;
+  border: 1px solid rgba(244, 201, 131, 0.24);
+  background: rgba(37, 43, 53, 0.66);
+  padding: 4px 9px;
+  font-size: 0.72rem;
+  color: #cfb28a;
+}
+
+.ops-time {
+  font-size: 0.74rem;
+  color: #c7a46f;
+}
+
+.header-main {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
 }
 
 .header-left,
@@ -557,6 +725,11 @@ onUnmounted(() => {
   display: inline-flex;
   align-items: center;
   gap: 10px;
+  flex-wrap: wrap;
+}
+
+.header-quick-nav {
+  width: min(320px, 100%);
 }
 
 .header-user {
@@ -568,7 +741,7 @@ onUnmounted(() => {
 }
 
 .mer-layout__main {
-  padding: 16px;
+  padding: 18px 16px;
 }
 
 .mer-login-wrap {
@@ -580,13 +753,13 @@ onUnmounted(() => {
 
 .mer-login-card {
   width: min(560px, 100%);
-  border: 1px solid rgba(245, 203, 134, 0.2);
-  background: rgba(26, 20, 14, 0.8);
+  border: 1px solid rgba(244, 201, 131, 0.2);
+  background: rgba(25, 29, 36, 0.84);
 }
 
 .mer-login-note {
   margin: 0 0 12px;
-  color: #d7be95;
+  color: #cdb18a;
 }
 
 .fade-slide-enter-active,
@@ -607,6 +780,43 @@ onUnmounted(() => {
 @media (max-width: 992px) {
   .mer-layout__aside {
     width: 86px !important;
+  }
+
+  .header-topline {
+    flex-direction: column;
+    align-items: flex-start;
+  }
+
+  .header-main {
+    width: 100%;
+    align-items: stretch;
+  }
+
+  .header-left,
+  .header-right {
+    width: 100%;
+  }
+
+  .header-right {
+    justify-content: space-between;
+  }
+
+  .header-quick-nav {
+    width: 100%;
+  }
+}
+
+@media (max-width: 680px) {
+  .header-left :deep(.el-breadcrumb) {
+    display: none;
+  }
+
+  .ops-chip:last-child {
+    display: none;
+  }
+
+  .mer-layout__main {
+    padding: 14px 12px;
   }
 }
 </style>

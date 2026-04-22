@@ -27,7 +27,7 @@
         <el-table-column prop="comment" label="Nhận xét" min-width="260" show-overflow-tooltip />
         <el-table-column label="Trạng thái" width="140">
           <template #default="{ row }">
-            <span class="mer-status-pill" :class="statusClass(row.status)">{{ row.status }}</span>
+            <span class="mer-status-pill" :class="statusClass(row.status)">{{ row.status || 'pending' }}</span>
           </template>
         </el-table-column>
         <el-table-column label="Ngày tạo" width="170">
@@ -48,9 +48,16 @@ import type { ReviewItem } from '@/types'
 const loading = ref(false)
 const rows = ref<ReviewItem[]>([])
 
-const formatDate = (value: string) => dayjs(value).format('DD/MM/YYYY HH:mm')
+const formatDate = (value?: string | null) => {
+  if (!value) {
+    return '-'
+  }
 
-const statusClass = (status: string) => {
+  const parsed = dayjs(value)
+  return parsed.isValid() ? parsed.format('DD/MM/YYYY HH:mm') : '-'
+}
+
+const statusClass = (status?: string | null) => {
   if (status === 'approved') {
     return 'is-success'
   }
