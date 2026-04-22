@@ -302,14 +302,104 @@ export interface DashboardChart {
 
 export interface BlogPost {
   id: number | string
+  numeric_id?: number
+  public_numeric_id?: number
   title: string
   slug: string
   excerpt?: string
+  content?: string
+  thumbnail?: string
+  category?: 'event' | 'health' | string
+  categories?: BlogCategory[]
+  tags?: BlogTag[]
   author?: string
   featured?: boolean
   status?: string
   publishedAt?: string
+  createdAt?: string
+  updatedAt?: string
   views?: number
+}
+
+export interface BlogCategory {
+  id: number
+  name: string
+  slug: string
+  description?: string
+  parent_id?: number | null
+  status: 'published' | 'draft' | 'pending' | string
+  posts_count?: number
+  created_at?: string | null
+  updated_at?: string | null
+}
+
+export interface BlogTag {
+  id: number
+  name: string
+  slug: string
+  description?: string
+  parent_id?: number | null
+  status: 'published' | 'draft' | 'pending' | string
+  posts_count?: number
+  created_at?: string | null
+  updated_at?: string | null
+}
+
+export interface BlogSettings {
+  eventCategorySlug: string
+  healthCategorySlug: string
+  defaultPerPage: number
+  maxPerPage: number
+  recentPerPage: number
+  defaultAuthor: string
+  cacheTtl: number
+  notes?: string
+}
+
+export interface BlogReportStats {
+  total_posts: number
+  total_views: number
+  total_categories: number
+  total_tags: number
+  published_posts: number
+  draft_posts: number
+  pending_posts: number
+  featured_posts: number
+  average_views_per_post: number
+}
+
+export interface BlogReportPostItem {
+  id: number
+  public_numeric_id?: number
+  title: string
+  slug: string
+  views: number
+  status: string
+  is_featured: boolean
+  categories: string[]
+  tags: string[]
+  published_at?: string | null
+  created_at?: string | null
+}
+
+export interface BlogReport {
+  stats: BlogReportStats
+  posts_per_category: Array<{
+    id: number
+    name: string
+    slug: string
+    status: string
+    posts_count: number
+  }>
+  top_viewed_posts: BlogReportPostItem[]
+  recent_posts: BlogReportPostItem[]
+  tags_usage: Array<{
+    id: number
+    name: string
+    slug: string
+    status: string
+    posts_count: number
+  }>
 }
 
 export interface MediaAlbum {

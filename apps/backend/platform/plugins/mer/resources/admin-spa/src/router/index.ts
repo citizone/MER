@@ -88,7 +88,31 @@ const routes: RouteRecordRaw[] = [
         path: 'blogs',
         name: 'blogs',
         component: () => import('@/pages/blogs/BlogsPage.vue'),
-        meta: { title: 'Blogs', icon: 'Document', group: 'content' },
+        meta: { title: 'Blog Posts', icon: 'Document', group: 'content' },
+      },
+      {
+        path: 'blog-categories',
+        name: 'blog-categories',
+        component: () => import('@/pages/blogs/BlogCategoriesPage.vue'),
+        meta: { title: 'Blog Categories', icon: 'CollectionTag', group: 'content' },
+      },
+      {
+        path: 'blog-tags',
+        name: 'blog-tags',
+        component: () => import('@/pages/blogs/BlogTagsPage.vue'),
+        meta: { title: 'Blog Tags', icon: 'Tickets', group: 'content' },
+      },
+      {
+        path: 'blog-reports',
+        name: 'blog-reports',
+        component: () => import('@/pages/blogs/BlogReportsPage.vue'),
+        meta: { title: 'Blog Reports', icon: 'TrendCharts', group: 'content' },
+      },
+      {
+        path: 'blog-settings',
+        name: 'blog-settings',
+        component: () => import('@/pages/blogs/BlogSettingsPage.vue'),
+        meta: { title: 'Blog Settings', icon: 'Setting', group: 'content' },
       },
       {
         path: 'media',
@@ -159,12 +183,8 @@ const routes: RouteRecordRaw[] = [
         redirect: '/blogs',
       },
       {
-        path: 'blog-categories',
-        redirect: '/blogs',
-      },
-      {
-        path: 'blog-tags',
-        redirect: '/blogs',
+        path: 'blogs/settings',
+        redirect: '/blog-settings',
       },
       {
         path: 'customer-settings',

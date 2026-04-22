@@ -28,6 +28,9 @@ use Botble\Mer\Http\Controllers\Api\MerMediaApiController;
 use Botble\Mer\Http\Controllers\Api\MerIamAdminController;
 use Botble\Mer\Http\Controllers\Api\MerOrderReturnApiController;
 use Botble\Mer\Http\Controllers\Api\MerInvoiceApiController;
+use Botble\Mer\Http\Controllers\Api\MerBlogCategoryApiController;
+use Botble\Mer\Http\Controllers\Api\MerBlogTagApiController;
+use Botble\Mer\Http\Controllers\Api\MerBlogReportApiController;
 use Botble\Mer\Http\Middleware\AuthenticateMerApiToken;
 use Botble\Mer\Http\Middleware\OptionalMerApiKeyAccess;
 use Botble\Mer\Http\Middleware\EnsureApiTokenAccess;
@@ -302,6 +305,20 @@ Route::prefix('api/v1/mer')->middleware('api')->group(function () {
         Route::post('blogs/post', [MerBlogsApiController::class, 'store']);
         Route::put('blogs/post/{id}', [MerBlogsApiController::class, 'updatePost'])->whereNumber('id');
         Route::delete('blogs/post/{id}', [MerBlogsApiController::class, 'deletePost'])->whereNumber('id');
+
+        Route::get('blog-categories', [MerBlogCategoryApiController::class, 'index']);
+        Route::post('blog-categories', [MerBlogCategoryApiController::class, 'store']);
+        Route::get('blog-categories/{id}', [MerBlogCategoryApiController::class, 'show'])->whereNumber('id');
+        Route::match(['put', 'patch'], 'blog-categories/{id}', [MerBlogCategoryApiController::class, 'update'])->whereNumber('id');
+        Route::delete('blog-categories/{id}', [MerBlogCategoryApiController::class, 'destroy'])->whereNumber('id');
+
+        Route::get('blog-tags', [MerBlogTagApiController::class, 'index']);
+        Route::post('blog-tags', [MerBlogTagApiController::class, 'store']);
+        Route::get('blog-tags/{id}', [MerBlogTagApiController::class, 'show'])->whereNumber('id');
+        Route::match(['put', 'patch'], 'blog-tags/{id}', [MerBlogTagApiController::class, 'update'])->whereNumber('id');
+        Route::delete('blog-tags/{id}', [MerBlogTagApiController::class, 'destroy'])->whereNumber('id');
+
+        Route::get('blog-reports', [MerBlogReportApiController::class, 'index']);
 
         Route::get('admin/dashboard', [MerAdminDashboardApiController::class, 'index']);
         Route::get('logs', [LogApiController::class, 'index']);

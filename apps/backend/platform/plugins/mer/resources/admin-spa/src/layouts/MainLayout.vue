@@ -285,7 +285,11 @@ const menuSections = computed<MenuSection[]>(() => [
     items: [
       { path: '/customers', title: 'Customers', icon: 'User' },
       { path: '/contacts', title: 'Contacts', icon: 'ChatLineRound' },
-      { path: '/blogs', title: 'Blogs', icon: 'Document' },
+      { path: '/blogs', title: 'Blog Posts', icon: 'Document' },
+      { path: '/blog-categories', title: 'Blog Categories', icon: 'CollectionTag' },
+      { path: '/blog-tags', title: 'Blog Tags', icon: 'Tickets' },
+      { path: '/blog-reports', title: 'Blog Reports', icon: 'TrendCharts' },
+      { path: '/blog-settings', title: 'Blog Settings', icon: 'Setting' },
       { path: '/reviews', title: 'Reviews', icon: 'DataAnalysis' },
     ],
   },
