@@ -1,15 +1,25 @@
 <template>
   <el-container class="mer-layout">
-    <el-aside class="mer-layout__aside" :width="collapsed ? '88px' : '292px'">
+    <transition name="mer-overlay-fade">
+      <button
+        v-if="isMobile && mobileMenuOpen"
+        class="mer-mobile-overlay"
+        type="button"
+        aria-label="Đóng menu điều hướng"
+        @click="closeMobileMenu"
+      />
+    </transition>
+
+    <el-aside class="mer-layout__aside" :class="{ 'is-mobile-open': mobileMenuOpen }" :width="asideWidth">
       <div class="mer-brand" @click="router.push('/')">
         <div class="mer-brand__badge">MER</div>
-        <div v-if="!collapsed" class="mer-brand__text">
+        <div v-if="!menuCollapsed" class="mer-brand__text">
           <strong>MER Admin Hub</strong>
           <small>Operations Workspace</small>
         </div>
       </div>
 
-      <div class="mer-aside-meta" v-if="!collapsed">
+      <div class="mer-aside-meta" v-if="!menuCollapsed && !isMobile">
         <div class="mer-aside-meta__row">
           <span class="mer-aside-meta__label">Môi trường</span>
           <span class="mer-aside-meta__value mer-aside-meta__value--live">Production</span>
@@ -27,7 +37,7 @@
       <el-menu
         class="mer-menu"
         :default-active="activePath"
-        :collapse="collapsed"
+        :collapse="menuCollapsed"
         :collapse-transition="false"
         @select="handleMenuSelect"
       >
@@ -61,7 +71,7 @@
 
     <el-container>
       <el-header class="mer-layout__header">
-        <div class="header-topline">
+        <div class="header-topline" v-if="!isMobile">
           <div class="header-topline__left">
             <span class="ops-badge">
               <span class="ops-dot" :class="isAuthenticated ? 'is-live' : 'is-warning'" />
@@ -77,9 +87,9 @@
 
         <div class="header-main">
           <div class="header-left">
-            <el-button link @click="collapsed = !collapsed">
+            <el-button link @click="toggleNavigation">
               <el-icon>
-                <Fold v-if="!collapsed" />
+                <Fold v-if="!isMobile && !collapsed" />
                 <Expand v-else />
               </el-icon>
             </el-button>
@@ -227,7 +237,11 @@ interface MenuSection {
 const route = useRoute()
 const router = useRouter()
 
+const MOBILE_BREAKPOINT = 992
+
 const collapsed = ref(false)
+const isMobile = ref(false)
+const mobileMenuOpen = ref(false)
 const authLoading = ref(false)
 const quickNavPath = ref('')
 const lastSessionSyncAt = ref<number | null>(null)
@@ -301,6 +315,8 @@ const menuSections = computed<MenuSection[]>(() => [
   },
 ])
 
+const menuCollapsed = computed(() => !isMobile.value && collapsed.value)
+const asideWidth = computed(() => (isMobile.value ? '264px' : collapsed.value ? '88px' : '292px'))
 const flatMenu = computed(() => menuSections.value.flatMap((section) => section.items))
 
 const iconMap = {
@@ -375,6 +391,31 @@ const adminLabel = computed(() => {
 
 const resolveIcon = (icon: string) => {
   return iconMap[icon as keyof typeof iconMap] || HomeFilled
+}
+
+const closeMobileMenu = () => {
+  mobileMenuOpen.value = false
+}
+
+const toggleNavigation = () => {
+  if (isMobile.value) {
+    mobileMenuOpen.value = !mobileMenuOpen.value
+    return
+  }
+
+  collapsed.value = !collapsed.value
+}
+
+const updateViewportState = () => {
+  const nextIsMobile = window.innerWidth <= MOBILE_BREAKPOINT
+  isMobile.value = nextIsMobile
+
+  if (!nextIsMobile) {
+    mobileMenuOpen.value = false
+    return
+  }
+
+  collapsed.value = false
 }
 
 const markSessionSynced = () => {
@@ -491,6 +532,10 @@ const handleMenuSelect = (index: string) => {
   }
 
   router.push(index)
+
+  if (isMobile.value) {
+    closeMobileMenu()
+  }
 }
 
 const handleQuickNavigate = (path: string) => {
@@ -501,10 +546,18 @@ const handleQuickNavigate = (path: string) => {
   if (route.path !== path) {
     router.push(path)
   }
+
+  if (isMobile.value) {
+    closeMobileMenu()
+  }
 }
 
 const handleWindowFocus = () => {
   syncMerAuthSession()
+}
+
+const handleWindowResize = () => {
+  updateViewportState()
 }
 
 watch(
@@ -525,24 +578,63 @@ watch(
   () => activePath.value,
   (nextPath) => {
     quickNavPath.value = nextPath
+
+    if (isMobile.value) {
+      closeMobileMenu()
+    }
   },
   { immediate: true }
 )
 
+watch([isMobile, mobileMenuOpen], ([mobile, isOpen]) => {
+  if (!mobile || !isOpen) {
+    document.body.style.removeProperty('overflow')
+    return
+  }
+
+  document.body.style.setProperty('overflow', 'hidden')
+})
+
 onMounted(() => {
   syncMerAuthSession()
+  updateViewportState()
   void hydrateSessionFromApi()
   window.addEventListener('focus', handleWindowFocus)
+  window.addEventListener('resize', handleWindowResize)
 })
 
 onUnmounted(() => {
   window.removeEventListener('focus', handleWindowFocus)
+  window.removeEventListener('resize', handleWindowResize)
+  document.body.style.removeProperty('overflow')
 })
 </script>
 
 <style scoped>
 .mer-layout {
   min-height: 100vh;
+  position: relative;
+  overflow-x: clip;
+}
+
+.mer-mobile-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 30;
+  border: 0;
+  padding: 0;
+  background: rgba(12, 16, 24, 0.58);
+  cursor: pointer;
+}
+
+.mer-overlay-fade-enter-active,
+.mer-overlay-fade-leave-active {
+  transition: opacity 0.2s ease;
+}
+
+.mer-overlay-fade-enter-from,
+.mer-overlay-fade-leave-to {
+  opacity: 0;
 }
 
 .mer-layout__aside {
@@ -550,8 +642,9 @@ onUnmounted(() => {
   background:
     radial-gradient(circle at 0% 0%, rgba(244, 201, 131, 0.24), transparent 35%),
     linear-gradient(180deg, #1f2735 0%, #18202b 100%);
-  transition: width 0.2s ease;
+  transition: width 0.2s ease, transform 0.24s ease;
   overflow: hidden;
+  will-change: transform;
 }
 
 .mer-brand {
@@ -623,6 +716,9 @@ onUnmounted(() => {
 .mer-menu {
   border-right: none;
   background: transparent;
+  max-height: calc(100vh - 88px);
+  overflow-y: auto;
+  padding-bottom: 10px;
 }
 
 .mer-menu :deep(.el-sub-menu__title),
@@ -793,44 +889,64 @@ onUnmounted(() => {
 
 @media (max-width: 992px) {
   .mer-layout__aside {
-    width: 86px !important;
+    position: fixed;
+    top: 0;
+    left: 0;
+    z-index: 35;
+    height: 100vh;
+    width: 264px !important;
+    transform: translateX(-104%);
+    box-shadow: 0 22px 48px -18px rgba(0, 0, 0, 0.62);
   }
 
-  .header-topline {
-    flex-direction: column;
-    align-items: flex-start;
+  .mer-layout__aside.is-mobile-open {
+    transform: translateX(0);
   }
 
   .header-main {
     width: 100%;
-    align-items: stretch;
+    align-items: center;
+    gap: 8px;
   }
 
-  .header-left,
+  .header-left {
+    min-width: 0;
+    flex: 1 1 auto;
+  }
+
   .header-right {
-    width: 100%;
+    margin-left: auto;
+    gap: 6px;
   }
 
-  .header-right {
-    justify-content: space-between;
-  }
-
-  .header-quick-nav {
-    width: 100%;
-  }
-}
-
-@media (max-width: 680px) {
-  .header-left :deep(.el-breadcrumb) {
+  .header-right :deep(.el-tag),
+  .header-right > .el-button,
+  .header-quick-nav,
+  .header-left :deep(.el-breadcrumb),
+  .header-user strong {
     display: none;
   }
 
-  .ops-chip:last-child {
-    display: none;
+  .mer-layout__header {
+    padding: 10px 12px 12px;
   }
 
   .mer-layout__main {
     padding: 14px 12px;
+  }
+}
+
+@media (max-width: 680px) {
+  .mer-layout__header {
+    padding: 8px 10px 10px;
+  }
+
+  .mer-brand {
+    height: 70px;
+  }
+
+  .mer-layout__main {
+    padding: 12px 10px;
   }
 }
 </style>
