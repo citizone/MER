@@ -292,7 +292,7 @@ watch(() => props.data, () => {
   border: 1px solid var(--mer-border);
   padding: 12px 24px;
   border-radius: 8px;
-  box-shadow: 0 8px 22px rgba(0, 0, 0, 0.35);
+  box-shadow: var(--mer-shadow);
   display: flex;
   align-items: center;
   gap: 16px;

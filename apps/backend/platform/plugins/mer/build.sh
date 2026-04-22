@@ -1,48 +1,40 @@
-#!/bin/bash
+#!/usr/bin/env bash
 
 # MER Plugin Build & Deploy Script
-set -e
+set -euo pipefail
 
-PLUGIN_DIR="/www/wwwroot/api.victormer.com/apps/backend/platform/plugins/mer"
-PUBLIC_DIR="/www/wwwroot/api.victormer.com/apps/backend/public/vendor/core/plugins/mer"
+PLUGIN_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+BACKEND_DIR="$(cd "$PLUGIN_DIR/../../.." && pwd)"
+LEGACY_PUBLIC_DIR="$BACKEND_DIR/public/vendor/core/plugins/mer"
 
-echo "🚀 Building MER Plugin..."
-
+echo "[MER] Building plugin bundles..."
 cd "$PLUGIN_DIR"
 
-# Install dependencies if needed
-if [ ! -d "node_modules" ]; then
-    echo "📦 Installing dependencies..."
-    pnpm install
-fi
-
-# Build assets
-echo "🔨 Building assets..."
-pnpm build
-
-# Create public directory if not exists
-echo "📁 Creating public directory..."
-mkdir -p "$PUBLIC_DIR"
-
-# Copy build files
-echo "📋 Copying build files..."
-rm -rf "$PUBLIC_DIR/build"
-cp -r "$PLUGIN_DIR/public/build" "$PUBLIC_DIR/"
-
-# Get latest asset hashes
-MAIN_JS=$(ls "$PUBLIC_DIR/build/assets/main-"*.js 2>/dev/null | head -1 | xargs basename)
-MAIN_CSS=$(ls "$PUBLIC_DIR/build/assets/main-"*.css 2>/dev/null | head -1 | xargs basename)
-
-if [ -z "$MAIN_JS" ] || [ -z "$MAIN_CSS" ]; then
-    echo "❌ Error: Build files not found!"
+if ! command -v pnpm >/dev/null 2>&1; then
+    echo "[MER] Error: pnpm is required for legacy bundle build."
     exit 1
 fi
 
-echo "✅ Found assets:"
-echo "   JS:  $MAIN_JS"
-echo "   CSS: $MAIN_CSS"
+if [ ! -d "node_modules" ]; then
+    echo "[MER] Installing plugin dependencies..."
+    pnpm install --no-frozen-lockfile
+fi
 
-# Update view with new hashes
+echo "[MER] Building legacy workspace bundle (/admin/mer)..."
+pnpm run build
+
+MAIN_JS=$(ls "$PLUGIN_DIR"/public/build/assets/main-*.js 2>/dev/null | head -1 | xargs basename || true)
+MAIN_CSS=$(ls "$PLUGIN_DIR"/public/build/assets/main-*.css 2>/dev/null | head -1 | xargs basename || true)
+
+if [ -z "$MAIN_JS" ] || [ -z "$MAIN_CSS" ]; then
+    echo "[MER] Error: legacy build files not found."
+    exit 1
+fi
+
+echo "[MER] Legacy assets:"
+echo "  JS:  $MAIN_JS"
+echo "  CSS: $MAIN_CSS"
+
 VIEW_FILE="$PLUGIN_DIR/resources/views/workspace/index.blade.php"
 cat > "$VIEW_FILE" << EOF
 <!DOCTYPE html>
@@ -61,19 +53,32 @@ cat > "$VIEW_FILE" << EOF
 </html>
 EOF
 
-echo "✅ Updated view file with new asset hashes"
+echo "[MER] Updated blade entry for legacy workspace."
 
-# Set correct permissions
-echo "🔐 Setting permissions..."
-chown -R www:www "$PUBLIC_DIR"
-chmod -R 755 "$PUBLIC_DIR"
+echo "[MER] Syncing legacy workspace bundle to public/vendor..."
+if mkdir -p "$LEGACY_PUBLIC_DIR" \
+    && rm -rf "$LEGACY_PUBLIC_DIR/build" 2>/dev/null \
+    && cp -r "$PLUGIN_DIR/public/build" "$LEGACY_PUBLIC_DIR/" 2>/dev/null; then
+    if command -v chown >/dev/null 2>&1; then
+        chown -R www:www "$LEGACY_PUBLIC_DIR" 2>/dev/null || true
+    fi
+    chmod -R 755 "$LEGACY_PUBLIC_DIR" 2>/dev/null || true
+else
+    echo "[MER] Warning: skip syncing legacy bundle (permission denied on $LEGACY_PUBLIC_DIR)."
+fi
 
-# Clear Laravel cache
-echo "🧹 Clearing Laravel cache..."
-cd /www/wwwroot/api.victormer.com/apps/backend
-php artisan view:clear
-php artisan config:clear
+if [ -f "$BACKEND_DIR/artisan" ]; then
+    echo "[MER] Clearing Laravel cache..."
+    (
+      cd "$BACKEND_DIR"
+      php artisan view:clear || true
+      php artisan config:clear || true
+    ) || echo "[MER] Warning: skip cache clear (permission denied)."
+fi
 
-echo "✅ MER Plugin build completed successfully!"
-echo ""
-echo "🌐 Access: https://api.victormer.com/admin/mer"
+echo "[MER] Building and deploying new SPA workspace (/mer-admin)..."
+bash "$PLUGIN_DIR/deploy.sh"
+
+echo "[MER] Completed."
+echo "  - https://api.victormer.com/admin/mer"
+echo "  - https://api.victormer.com/mer-admin/"

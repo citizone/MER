@@ -65,6 +65,14 @@ jobs:
             echo "apps/admin not found, skip"
           fi
 
+      - name: Build MER Admin SPA
+        run: |
+          if [ -f apps/backend/platform/plugins/mer/deploy.sh ]; then
+            bash apps/backend/platform/plugins/mer/deploy.sh
+          else
+            echo "MER deploy script not found, skip"
+          fi
+
   deploy_vps1:
     name: Deploy Branch to VPS1
     needs: ci
@@ -129,6 +137,10 @@ jobs:
             if [ -f apps/backend/platform/plugins/mer/public/js/mer-admin-vue.js ]; then
               mkdir -p apps/backend/public/vendor/core/plugins/mer/js
               cp apps/backend/platform/plugins/mer/public/js/mer-admin-vue.js apps/backend/public/vendor/core/plugins/mer/js/mer-admin-vue.js
+            fi
+
+            if [ -f apps/backend/platform/plugins/mer/deploy.sh ]; then
+              bash apps/backend/platform/plugins/mer/deploy.sh
             fi
 
             if command -v pnpm >/dev/null 2>&1; then

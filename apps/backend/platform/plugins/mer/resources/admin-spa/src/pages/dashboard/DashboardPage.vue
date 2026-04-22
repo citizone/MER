@@ -211,17 +211,24 @@ const quickActions = [
   },
 ]
 
+const chartPalette = {
+  line: '#0f766e',
+  fill: 'rgba(15, 118, 110, 0.14)',
+  axis: '#334155',
+  grid: 'rgba(100, 116, 139, 0.2)',
+}
+
 const lineData = computed<ChartData<'line'>>(() => ({
   labels: chartLabels.value,
   datasets: [
     {
       label: 'Doanh thu',
       data: chartValues.value,
-      borderColor: '#f4c983',
+      borderColor: chartPalette.line,
       borderWidth: 2.5,
       pointRadius: 2.5,
       tension: 0.36,
-      backgroundColor: 'rgba(244, 201, 131, 0.18)',
+      backgroundColor: chartPalette.fill,
       fill: true,
     },
   ],
@@ -238,22 +245,22 @@ const lineOptions = {
   scales: {
     x: {
       ticks: {
-        color: '#f0dfc5',
+        color: chartPalette.axis,
       },
       grid: {
-        color: 'rgba(244, 201, 131, 0.12)',
+        color: chartPalette.grid,
       },
     },
     y: {
       ticks: {
-        color: '#f0dfc5',
+        color: chartPalette.axis,
         callback: (value: string | number) => {
           const normalized = typeof value === 'number' ? value : Number(value)
           return compactNumber.format(normalized)
         },
       },
       grid: {
-        color: 'rgba(244, 201, 131, 0.14)',
+        color: chartPalette.grid,
       },
     },
   },
@@ -354,7 +361,7 @@ onMounted(() => {
 .signal-card {
   border: 1px solid var(--mer-border);
   border-radius: 12px;
-  background: linear-gradient(150deg, rgba(42, 49, 61, 0.92) 0%, rgba(26, 30, 36, 0.95) 100%);
+  background: linear-gradient(165deg, #ffffff 0%, #f6fbff 100%);
   box-shadow: var(--mer-shadow-soft);
   padding: 12px;
   display: flex;
@@ -370,7 +377,7 @@ onMounted(() => {
 }
 
 .signal-card strong {
-  color: #f8e3bf;
+  color: var(--mer-text);
 }
 
 .signal-card p {
@@ -386,15 +393,15 @@ onMounted(() => {
 }
 
 .mer-kpi__hint.is-up {
-  color: #87dcb0;
+  color: var(--mer-success);
 }
 
 .mer-kpi__hint.is-down {
-  color: #f5a0a0;
+  color: var(--mer-danger);
 }
 
 .mer-kpi__hint.is-flat {
-  color: #d6bd93;
+  color: var(--mer-text-soft);
 }
 
 .top-product-list {
@@ -449,7 +456,7 @@ onMounted(() => {
 .quick-action-button {
   border: 1px solid var(--mer-border);
   border-radius: 10px;
-  background: rgba(35, 41, 51, 0.78);
+  background: var(--mer-surface-muted);
   color: var(--mer-text);
   padding: 10px;
   text-align: left;
@@ -472,7 +479,7 @@ onMounted(() => {
 .quick-action-button:hover {
   border-color: var(--mer-border-strong);
   transform: translateY(-1px);
-  background: rgba(49, 58, 72, 0.85);
+  background: rgba(15, 118, 110, 0.08);
 }
 
 @media (max-width: 1200px) {

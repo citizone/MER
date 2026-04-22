@@ -30,6 +30,11 @@ run_frontend_checks() {
   if [ -d apps/admin ]; then
     pnpm --filter admin build
   fi
+
+  if [ -x apps/backend/platform/plugins/mer/deploy.sh ]; then
+    log "Build and sync MER admin-spa (/mer-admin)."
+    bash apps/backend/platform/plugins/mer/deploy.sh
+  fi
 }
 
 run_backend_checks() {
