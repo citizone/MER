@@ -101,7 +101,12 @@ export interface Product {
   } | null
   category_id?: number | null
   quantity?: number
-  stock?: number
+  stock?:
+    | number
+    | {
+        quantity?: number
+        in_stock?: boolean
+      }
   is_featured?: boolean
   image_url?: string | null
   images?: {

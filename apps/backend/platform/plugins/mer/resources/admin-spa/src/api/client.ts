@@ -243,9 +243,18 @@ apiClient.interceptors.request.use((config) => {
 
 apiClient.interceptors.response.use(
   (response) => response,
-  (error: AxiosError<{ message?: string }>) => {
+  (
+    error: AxiosError<{
+      message?: string
+      errors?: Record<string, string[]>
+    }>
+  ) => {
     const status = error.response?.status
     const message = error.response?.data?.message
+    const validationErrors = error.response?.data?.errors
+    const firstValidationMessage = validationErrors
+      ? Object.values(validationErrors).find((messages) => Array.isArray(messages) && messages.length > 0)?.[0]
+      : undefined
 
     if (status === 401) {
       clearMerApiSession()
@@ -259,6 +268,11 @@ apiClient.interceptors.response.use(
 
     if (status && status >= 500) {
       ElMessage.error(message || 'API MER đang lỗi máy chủ.')
+      return Promise.reject(error)
+    }
+
+    if (firstValidationMessage) {
+      ElMessage.error(firstValidationMessage)
       return Promise.reject(error)
     }
 

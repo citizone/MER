@@ -256,7 +256,15 @@ const rules = {
 }
 
 const resolveQuantity = (row: Product) => {
-  return Number(row.quantity ?? row.stock ?? 0)
+  const stockValue =
+    row.quantity ??
+    (typeof row.stock === 'number'
+      ? row.stock
+      : (row.stock as { quantity?: number } | undefined)?.quantity)
+
+  const parsed = Number(stockValue ?? 0)
+
+  return Number.isFinite(parsed) ? parsed : 0
 }
 
 const resolveFinalPrice = (row: Product) => {
@@ -388,18 +396,28 @@ const openEdit = (row: Product) => {
   dialog.mode = 'edit'
   dialog.editingId = row.id
 
+  const originalPrice =
+    typeof row.price === 'number'
+      ? Number(row.price || 0)
+      : Number((row.price.original ?? row.price.final) || 0)
+
+  const rawSalePrice =
+    typeof row.price === 'number'
+      ? Number(row.sale_price ?? 0)
+      : Number((row.price.sale ?? 0) || 0)
+
+  const normalizedSalePrice =
+    rawSalePrice > 0 && rawSalePrice < originalPrice ? rawSalePrice : 0
+
   Object.assign(form, {
     name: row.name,
     slug: row.slug,
     description: row.description || '',
     sku: row.sku || '',
-    price: typeof row.price === 'number' ? row.price : row.price.original,
-    sale_price:
-      typeof row.price === 'number'
-        ? (row.sale_price ?? 0)
-        : (row.price.sale ?? 0),
+    price: originalPrice,
+    sale_price: normalizedSalePrice,
     quantity: resolveQuantity(row),
-    category_id: row.category_id || row.category?.id,
+    category_id: row.category_id ?? row.category?.id,
     status: (['published', 'draft', 'pending'].includes(row.status) ? row.status : 'draft') as
       | 'published'
       | 'draft'
@@ -416,7 +434,10 @@ const submit = async () => {
 
   const payload = {
     ...form,
-    sale_price: form.sale_price > 0 ? form.sale_price : undefined,
+    price: Number(form.price || 0),
+    quantity: Number.isFinite(Number(form.quantity)) ? Number(form.quantity) : 0,
+    category_id: form.category_id ?? null,
+    sale_price: form.sale_price > 0 ? Number(form.sale_price) : null,
   }
 
   try {
