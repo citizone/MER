@@ -546,10 +546,10 @@ onUnmounted(() => {
 }
 
 .mer-layout__aside {
-  border-right: 1px solid rgba(244, 201, 131, 0.2);
+  border-right: 1px solid rgba(244, 201, 131, 0.32);
   background:
-    radial-gradient(circle at 0% 0%, rgba(244, 201, 131, 0.2), transparent 35%),
-    linear-gradient(180deg, #141821 0%, #111419 100%);
+    radial-gradient(circle at 0% 0%, rgba(244, 201, 131, 0.24), transparent 35%),
+    linear-gradient(180deg, #1f2735 0%, #18202b 100%);
   transition: width 0.2s ease;
   overflow: hidden;
 }
@@ -581,22 +581,22 @@ onUnmounted(() => {
   display: flex;
   flex-direction: column;
   line-height: 1.25;
-  color: #f6e5c7;
+  color: #fdf0d7;
 }
 
 .mer-brand__text small {
-  color: #cfb28a;
+  color: #e1c7a3;
 }
 
 .mer-aside-meta {
   margin: 0 14px 10px;
-  border: 1px solid rgba(244, 201, 131, 0.34);
+  border: 1px solid rgba(244, 201, 131, 0.42);
   border-radius: 10px;
   padding: 10px;
   display: flex;
   flex-direction: column;
   gap: 8px;
-  background: rgba(155, 109, 54, 0.2);
+  background: rgba(155, 109, 54, 0.24);
 }
 
 .mer-aside-meta__row {
@@ -606,12 +606,12 @@ onUnmounted(() => {
 }
 
 .mer-aside-meta__label {
-  color: #dfc49e;
+  color: #f0d7b0;
   font-size: 12px;
 }
 
 .mer-aside-meta__value {
-  color: #ffe0ad;
+  color: #fff1d1;
   font-size: 12px;
   font-weight: 700;
 }
@@ -629,14 +629,14 @@ onUnmounted(() => {
 .mer-menu :deep(.el-menu-item) {
   margin: 4px 10px;
   border-radius: 10px;
-  color: #e1c49c;
+  color: #efd7b4;
   font-weight: 600;
 }
 
 .mer-menu :deep(.el-sub-menu__title:hover),
 .mer-menu :deep(.el-menu-item:hover) {
-  color: #fff1d4;
-  background: rgba(155, 109, 54, 0.42) !important;
+  color: #fff5e2;
+  background: rgba(155, 109, 54, 0.5) !important;
 }
 
 .mer-menu :deep(.el-sub-menu.is-active > .el-sub-menu__title) {
@@ -661,8 +661,8 @@ onUnmounted(() => {
   gap: 10px;
   height: auto;
   padding: 10px 16px 12px;
-  border-bottom: 1px solid rgba(244, 201, 131, 0.3);
-  background: rgba(17, 20, 25, 0.9);
+  border-bottom: 1px solid rgba(244, 201, 131, 0.36);
+  background: rgba(28, 34, 44, 0.92);
   backdrop-filter: blur(10px);
   position: sticky;
   top: 0;
@@ -690,10 +690,10 @@ onUnmounted(() => {
   gap: 6px;
   border-radius: 999px;
   border: 1px solid rgba(244, 201, 131, 0.3);
-  background: rgba(35, 41, 51, 0.66);
+  background: rgba(52, 63, 80, 0.84);
   padding: 4px 10px;
   font-size: 0.74rem;
-  color: #fce7c0;
+  color: #fff2d7;
 }
 
 .ops-dot {
@@ -714,16 +714,16 @@ onUnmounted(() => {
 
 .ops-chip {
   border-radius: 999px;
-  border: 1px solid rgba(244, 201, 131, 0.24);
-  background: rgba(37, 43, 53, 0.66);
+  border: 1px solid rgba(244, 201, 131, 0.34);
+  background: rgba(55, 67, 84, 0.82);
   padding: 4px 9px;
   font-size: 0.72rem;
-  color: #e6cba7;
+  color: #f0d9b8;
 }
 
 .ops-time {
   font-size: 0.74rem;
-  color: #e2c49a;
+  color: #f0dbb9;
 }
 
 .header-main {
@@ -751,7 +751,7 @@ onUnmounted(() => {
   align-items: center;
   gap: 8px;
   cursor: pointer;
-  color: #f8e9cc;
+  color: #fff0d4;
 }
 
 .mer-layout__main {
@@ -767,13 +767,13 @@ onUnmounted(() => {
 
 .mer-login-card {
   width: min(560px, 100%);
-  border: 1px solid rgba(244, 201, 131, 0.2);
-  background: rgba(25, 29, 36, 0.84);
+  border: 1px solid rgba(244, 201, 131, 0.34);
+  background: rgba(40, 48, 61, 0.9);
 }
 
 .mer-login-note {
   margin: 0 0 12px;
-  color: #e0c6a1;
+  color: #f0dbba;
 }
 
 .fade-slide-enter-active,

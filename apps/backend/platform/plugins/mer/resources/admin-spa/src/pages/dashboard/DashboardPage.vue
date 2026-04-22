@@ -236,12 +236,24 @@ const lineOptions = {
     },
   },
   scales: {
+    x: {
+      ticks: {
+        color: '#f0dfc5',
+      },
+      grid: {
+        color: 'rgba(244, 201, 131, 0.12)',
+      },
+    },
     y: {
       ticks: {
+        color: '#f0dfc5',
         callback: (value: string | number) => {
           const normalized = typeof value === 'number' ? value : Number(value)
           return compactNumber.format(normalized)
         },
+      },
+      grid: {
+        color: 'rgba(244, 201, 131, 0.14)',
       },
     },
   },

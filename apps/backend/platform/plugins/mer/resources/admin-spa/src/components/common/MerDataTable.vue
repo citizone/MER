@@ -252,9 +252,11 @@ watch(() => props.data, () => {
 
 <style scoped>
 .mer-data-table {
-  background: #fff;
-  border-radius: 8px;
+  background: var(--mer-surface);
+  border: 1px solid var(--mer-border);
+  border-radius: 12px;
   padding: 20px;
+  color: var(--mer-text);
 }
 
 .table-toolbar {
@@ -286,10 +288,11 @@ watch(() => props.data, () => {
   bottom: 20px;
   left: 50%;
   transform: translateX(-50%);
-  background: #fff;
+  background: var(--mer-surface-elevated);
+  border: 1px solid var(--mer-border);
   padding: 12px 24px;
   border-radius: 8px;
-  box-shadow: 0 2px 12px rgba(0, 0, 0, 0.15);
+  box-shadow: 0 8px 22px rgba(0, 0, 0, 0.35);
   display: flex;
   align-items: center;
   gap: 16px;

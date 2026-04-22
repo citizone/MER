@@ -7,16 +7,16 @@
   --mer-gradient: linear-gradient(135deg, #f4c983 0%, #9b6d36 100%);
   --mer-primary-ink: #23170e;
 
-  --mer-bg: #121418;
-  --mer-surface: #1a1e24;
-  --mer-surface-muted: #232933;
-  --mer-surface-elevated: #2a313d;
-  --mer-border: rgba(244, 201, 131, 0.3);
-  --mer-border-strong: rgba(244, 201, 131, 0.5);
-  --mer-text: #faf4e9;
-  --mer-text-muted: #ebdbc1;
-  --mer-text-soft: #d7bd96;
-  --mer-text-primary: #ffe0ad;
+  --mer-bg: #1a1f29;
+  --mer-surface: #232b38;
+  --mer-surface-muted: #2c3646;
+  --mer-surface-elevated: #364255;
+  --mer-border: rgba(244, 201, 131, 0.36);
+  --mer-border-strong: rgba(244, 201, 131, 0.58);
+  --mer-text: #fdf5e8;
+  --mer-text-muted: #f0e0c6;
+  --mer-text-soft: #e0c7a2;
+  --mer-text-primary: #ffe5b7;
 
   --mer-success: #26c281;
   --mer-warning: #f4a731;
@@ -26,6 +26,17 @@
   --mer-shadow: 0 26px 55px -34px rgba(0, 0, 0, 0.78);
   --mer-shadow-soft: 0 16px 34px -26px rgba(0, 0, 0, 0.7);
   --mer-focus-ring: 0 0 0 3px rgba(244, 201, 131, 0.42);
+
+  --el-bg-color: var(--mer-surface);
+  --el-bg-color-overlay: var(--mer-surface-elevated);
+  --el-bg-color-page: var(--mer-bg);
+  --el-fill-color-blank: rgba(35, 43, 56, 0.98);
+  --el-text-color-primary: var(--mer-text);
+  --el-text-color-regular: var(--mer-text-muted);
+  --el-text-color-secondary: var(--mer-text-soft);
+  --el-border-color: var(--mer-border);
+  --el-border-color-light: rgba(244, 201, 131, 0.26);
+  --el-border-color-lighter: rgba(244, 201, 131, 0.18);
 }
 
 * {
@@ -43,9 +54,9 @@ body {
   margin: 0;
   color: var(--mer-text);
   background:
-    radial-gradient(circle at 0% 0%, rgba(155, 109, 54, 0.24), transparent 34%),
-    radial-gradient(circle at 100% 100%, rgba(244, 201, 131, 0.09), transparent 36%),
-    linear-gradient(170deg, #101217 0%, #181c23 100%);
+    radial-gradient(circle at 0% 0%, rgba(155, 109, 54, 0.22), transparent 34%),
+    radial-gradient(circle at 100% 100%, rgba(244, 201, 131, 0.1), transparent 38%),
+    linear-gradient(170deg, #1a202a 0%, #232c3a 100%);
   font-family: 'Manrope', 'Plus Jakarta Sans', 'Nunito Sans', sans-serif;
   line-height: 1.45;
   -webkit-font-smoothing: antialiased;
@@ -67,7 +78,7 @@ a {
   border-radius: 18px;
   background:
     radial-gradient(circle at 0% 0%, rgba(244, 201, 131, 0.18), transparent 34%),
-    linear-gradient(150deg, rgba(31, 37, 46, 0.96) 0%, rgba(19, 22, 28, 0.97) 100%);
+    linear-gradient(150deg, rgba(50, 61, 76, 0.96) 0%, rgba(34, 42, 54, 0.98) 100%);
   box-shadow: var(--mer-shadow);
   padding: 20px 22px;
 }
@@ -108,7 +119,7 @@ a {
 .mer-kpi {
   border: 1px solid var(--mer-border);
   border-radius: 14px;
-  background: linear-gradient(160deg, rgba(42, 49, 61, 0.92) 0%, rgba(26, 30, 36, 0.95) 100%);
+  background: linear-gradient(160deg, rgba(54, 65, 80, 0.93) 0%, rgba(37, 45, 58, 0.96) 100%);
   box-shadow: var(--mer-shadow-soft);
   padding: 13px;
 }
@@ -145,7 +156,7 @@ a {
 
 .mer-panel .el-card__header {
   border-bottom: 1px solid var(--mer-border);
-  background: rgba(35, 41, 51, 0.76);
+  background: rgba(45, 55, 70, 0.9);
 }
 
 .mer-toolbar {
@@ -226,11 +237,22 @@ a {
   color: var(--mer-text-muted);
 }
 
-.el-tag.el-tag--info.el-tag--plain,
-.el-tag.el-tag--success.el-tag--plain,
+.el-tag.el-tag--info.el-tag--plain {
+  color: #cce2ff;
+  background: rgba(59, 130, 246, 0.2);
+  border-color: rgba(59, 130, 246, 0.36);
+}
+
+.el-tag.el-tag--success.el-tag--plain {
+  color: #baf6d8;
+  background: rgba(38, 194, 129, 0.2);
+  border-color: rgba(38, 194, 129, 0.38);
+}
+
 .el-tag.el-tag--warning.el-tag--plain {
-  background: rgba(42, 49, 61, 0.65);
-  border-color: var(--mer-border);
+  color: #ffe2b0;
+  background: rgba(244, 167, 49, 0.2);
+  border-color: rgba(244, 167, 49, 0.36);
 }
 
 .el-tabs__item {
@@ -249,21 +271,38 @@ a {
   background-color: rgba(244, 201, 131, 0.16);
 }
 
+.el-radio-button__inner {
+  background: rgba(50, 61, 77, 0.95);
+  border-color: rgba(244, 201, 131, 0.32);
+  color: var(--mer-text-muted);
+}
+
+.el-radio-button__inner:hover {
+  color: #fff0d1;
+}
+
+.el-radio-button__original-radio:checked + .el-radio-button__inner {
+  background: var(--mer-gradient);
+  border-color: rgba(244, 201, 131, 0.85);
+  color: var(--mer-primary-ink);
+  box-shadow: -1px 0 0 0 rgba(244, 201, 131, 0.8);
+}
+
 .el-button {
   font-weight: 600;
 }
 
 .el-button--default {
-  border-color: rgba(244, 201, 131, 0.26);
-  background: rgba(33, 38, 46, 0.92);
+  border-color: rgba(244, 201, 131, 0.32);
+  background: rgba(47, 57, 72, 0.95);
   color: var(--mer-text);
 }
 
 .el-button--default:hover,
 .el-button--default:focus {
-  border-color: rgba(244, 201, 131, 0.46);
-  color: #ffe7c0;
-  background: rgba(43, 50, 63, 0.95);
+  border-color: rgba(244, 201, 131, 0.62);
+  color: #fff0d1;
+  background: rgba(59, 71, 88, 0.98);
 }
 
 .el-button--primary {
@@ -298,7 +337,7 @@ a {
 .el-textarea__inner,
 .el-input-number__decrease,
 .el-input-number__increase {
-  background: rgba(31, 36, 45, 0.97);
+  background: rgba(47, 57, 72, 0.98);
   border: 1px solid rgba(244, 201, 131, 0.28);
   box-shadow: inset 0 0 0 1px rgba(244, 201, 131, 0.08);
   transition: border-color 0.2s ease;
@@ -331,17 +370,21 @@ a {
 
 .el-table {
   --el-table-bg-color: transparent;
-  --el-table-border-color: rgba(244, 201, 131, 0.16);
-  --el-table-tr-bg-color: rgba(29, 34, 42, 0.74);
-  --el-table-row-hover-bg-color: rgba(155, 109, 54, 0.24);
-  --el-table-header-bg-color: rgba(37, 43, 53, 0.9);
+  --el-table-border-color: rgba(244, 201, 131, 0.24);
+  --el-table-tr-bg-color: rgba(44, 53, 67, 0.94);
+  --el-table-row-hover-bg-color: rgba(155, 109, 54, 0.3);
+  --el-table-header-bg-color: rgba(56, 67, 84, 0.94);
   --el-table-text-color: var(--mer-text);
-  --el-table-header-text-color: #f9e2b8;
+  --el-table-header-text-color: var(--mer-text-primary);
 }
 
 .el-table th.el-table__cell,
 .el-table td.el-table__cell {
-  border-color: rgba(244, 201, 131, 0.16);
+  border-color: rgba(244, 201, 131, 0.24);
+}
+
+.el-table .cell {
+  color: var(--mer-text);
 }
 
 .el-card,
@@ -351,7 +394,7 @@ a {
 .el-select-dropdown,
 .el-popper.is-light {
   background: var(--mer-surface);
-  border: 1px solid rgba(244, 201, 131, 0.24);
+  border: 1px solid rgba(244, 201, 131, 0.32);
   color: var(--mer-text);
 }
 
@@ -368,18 +411,22 @@ a {
 }
 
 .el-dropdown-menu__item:not(.is-disabled):hover {
-  background: rgba(244, 201, 131, 0.2);
+  background: rgba(244, 201, 131, 0.24);
   color: var(--mer-text-primary);
 }
 
+.el-progress__text {
+  color: var(--mer-text-muted) !important;
+}
+
 .el-select-dropdown__item {
-  color: var(--mer-text-muted);
+  color: var(--mer-text);
 }
 
 .el-select-dropdown__item.hover,
 .el-select-dropdown__item:hover {
-  background: rgba(244, 201, 131, 0.18);
-  color: var(--mer-text);
+  background: rgba(244, 201, 131, 0.24);
+  color: #fff5e2;
 }
 
 .el-select-dropdown__item.selected {
@@ -388,8 +435,8 @@ a {
 }
 
 .el-pagination {
-  --el-pagination-button-bg-color: rgba(37, 43, 53, 0.86);
-  --el-pagination-bg-color: rgba(37, 43, 53, 0.86);
+  --el-pagination-button-bg-color: rgba(53, 64, 80, 0.92);
+  --el-pagination-bg-color: rgba(53, 64, 80, 0.92);
   --el-pagination-button-color: var(--mer-text);
   --el-pagination-text-color: var(--mer-text-muted);
 }
