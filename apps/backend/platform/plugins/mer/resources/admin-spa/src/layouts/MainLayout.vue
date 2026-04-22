@@ -269,6 +269,10 @@ const menuSections = computed<MenuSection[]>(() => [
     icon: 'ShoppingCart',
     items: [
       { path: '/orders', title: 'Orders', icon: 'ShoppingCart' },
+      { path: '/incomplete-orders', title: 'Incomplete Orders', icon: 'DataAnalysis' },
+      { path: '/order-returns', title: 'Order Returns', icon: 'Tickets' },
+      { path: '/shipments', title: 'Shipments', icon: 'Box' },
+      { path: '/invoices', title: 'Invoices', icon: 'Reading' },
       { path: '/payments', title: 'Payments', icon: 'CreditCard' },
       { path: '/affiliate', title: 'Affiliate', icon: 'Share' },
       { path: '/reports', title: 'Reports', icon: 'TrendCharts' },

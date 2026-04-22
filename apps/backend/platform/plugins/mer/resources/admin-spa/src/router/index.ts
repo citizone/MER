@@ -43,6 +43,30 @@ const routes: RouteRecordRaw[] = [
         meta: { title: 'Đơn hàng', icon: 'ShoppingCart', group: 'commerce' },
       },
       {
+        path: 'incomplete-orders',
+        name: 'incomplete-orders',
+        component: () => import('@/pages/orders/IncompleteOrdersPage.vue'),
+        meta: { title: 'Đơn chưa hoàn tất', icon: 'DataAnalysis', group: 'commerce' },
+      },
+      {
+        path: 'order-returns',
+        name: 'order-returns',
+        component: () => import('@/pages/orders/OrderReturnsPage.vue'),
+        meta: { title: 'Trả hàng', icon: 'Tickets', group: 'commerce' },
+      },
+      {
+        path: 'shipments',
+        name: 'shipments',
+        component: () => import('@/pages/orders/ShipmentsPage.vue'),
+        meta: { title: 'Vận chuyển', icon: 'Box', group: 'commerce' },
+      },
+      {
+        path: 'invoices',
+        name: 'invoices',
+        component: () => import('@/pages/orders/InvoicesPage.vue'),
+        meta: { title: 'Hóa đơn', icon: 'Reading', group: 'commerce' },
+      },
+      {
         path: 'reviews',
         name: 'reviews',
         component: () => import('@/pages/reviews/ReviewsPage.vue'),

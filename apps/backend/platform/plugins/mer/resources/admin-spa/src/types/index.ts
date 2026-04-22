@@ -161,13 +161,21 @@ export interface Order {
     email?: string | null
   }
   customer_name?: string
+  customer_phone?: string
+  customer_email?: string
+  shipping_address?: string
+  shipping_method?: 'delivery' | 'store_pickup'
+  shipping_method_label?: string
   payment_method?: string
   payment_status?: 'unpaid' | 'paid' | 'refunded' | 'pending' | 'processing'
   status: 'pending' | 'confirmed' | 'processing' | 'shipping' | 'completed' | 'canceled' | 'cancelled'
+  status_label?: string
   sub_total?: number
   shipping_fee?: number
   discount?: number
   total: number
+  item_count?: number
+  note?: string | null
   commission_status?: string
   created_at?: string | null
   updated_at?: string | null
@@ -224,6 +232,45 @@ export interface OrderSetting {
   value: Record<string, unknown>
   description?: string | null
   updated_at?: string | null
+}
+
+export interface OrderReturn {
+  id: number
+  key: string
+  order_id: number | null
+  order_code: string
+  customer_name?: string
+  customer_phone?: string
+  status: 'requested' | 'reviewing' | 'approved' | 'rejected' | 'refunded' | 'resolved' | 'canceled'
+  reason?: string
+  note?: string
+  resolution_note?: string
+  requested_at?: string | null
+  updated_at?: string | null
+  updated_by?: number | null
+  total?: number
+  payment_status?: string
+  order_status?: string
+}
+
+export interface Invoice {
+  id: number
+  key: string
+  order_id: number | null
+  order_code: string
+  invoice_number: string
+  buyer_name?: string
+  buyer_email?: string
+  buyer_address?: string
+  tax_code?: string
+  status: 'draft' | 'issued' | 'canceled' | 'paid'
+  note?: string
+  issued_at?: string | null
+  updated_at?: string | null
+  updated_by?: number | null
+  total?: number
+  payment_status?: string
+  order_status?: string
 }
 
 export interface OrderLog {

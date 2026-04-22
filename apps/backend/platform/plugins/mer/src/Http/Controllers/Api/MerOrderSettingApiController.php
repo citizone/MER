@@ -23,8 +23,16 @@ class MerOrderSettingApiController extends BaseApiController
      */
     public function index(Request $request): JsonResponse
     {
-        $paginator = MerOrderSetting::query()
-            ->orderBy('key')
+        $query = MerOrderSetting::query()
+            ->orderBy('key');
+
+        if (! $request->boolean('include_reserved')) {
+            $query
+                ->where('key', 'not like', 'order_return:%')
+                ->where('key', 'not like', 'invoice:%');
+        }
+
+        $paginator = $query
             ->paginate($this->resolvePerPage($request))
             ->appends($request->query());
 

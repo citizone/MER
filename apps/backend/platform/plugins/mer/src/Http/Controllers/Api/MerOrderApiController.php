@@ -33,6 +33,7 @@ class MerOrderApiController extends BaseApiController
      * @queryParam per_page integer Items per page. Example: 20
      * @queryParam status string Filter by status (pending, confirmed, processing, shipping, completed, canceled). No-example
      * @queryParam payment_status string Filter by payment status (unpaid, paid, refunded). No-example
+     * @queryParam shipping_method string Filter by shipping method (delivery, store_pickup). No-example
      * @queryParam search string Search by order code, customer name, phone. No-example
      */
     public function index(Request $request): JsonResponse
@@ -57,6 +58,10 @@ class MerOrderApiController extends BaseApiController
 
         if ($paymentStatus = trim((string) $request->input('payment_status', ''))) {
             $query->where('payment_status', $paymentStatus);
+        }
+
+        if ($shippingMethod = trim((string) $request->input('shipping_method', ''))) {
+            $query->where('shipping_method', $shippingMethod);
         }
 
         if ($commissionStatus = trim((string) $request->input('commission_status', ''))) {

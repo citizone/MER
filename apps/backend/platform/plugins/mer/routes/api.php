@@ -26,6 +26,8 @@ use Botble\Mer\Http\Controllers\Api\MerDiscountAdminController;
 use Botble\Mer\Http\Controllers\Api\MerEcommerceCompatApiController;
 use Botble\Mer\Http\Controllers\Api\MerMediaApiController;
 use Botble\Mer\Http\Controllers\Api\MerIamAdminController;
+use Botble\Mer\Http\Controllers\Api\MerOrderReturnApiController;
+use Botble\Mer\Http\Controllers\Api\MerInvoiceApiController;
 use Botble\Mer\Http\Middleware\AuthenticateMerApiToken;
 use Botble\Mer\Http\Middleware\OptionalMerApiKeyAccess;
 use Botble\Mer\Http\Middleware\EnsureApiTokenAccess;
@@ -435,6 +437,22 @@ Route::prefix('api/v1/mer')->middleware('api')->group(function () {
         Route::get('order-logs', [\Botble\Mer\Http\Controllers\Api\MerOrderLogApiController::class, 'index']);
         Route::delete('order-log/{id}', [\Botble\Mer\Http\Controllers\Api\MerOrderLogApiController::class, 'destroy'])->where('id', '[0-9]+');
         Route::delete('order-logs/{id}', [\Botble\Mer\Http\Controllers\Api\MerOrderLogApiController::class, 'destroy'])->where('id', '[0-9]+');
+
+        // Order Returns
+        Route::get('order-returns', [MerOrderReturnApiController::class, 'index']);
+        Route::post('order-returns', [MerOrderReturnApiController::class, 'store']);
+        Route::get('order-returns/{id}', [MerOrderReturnApiController::class, 'show'])->whereNumber('id');
+        Route::match(['put', 'patch'], 'order-returns/{id}', [MerOrderReturnApiController::class, 'update'])->whereNumber('id');
+        Route::delete('order-returns/{id}', [MerOrderReturnApiController::class, 'destroy'])->whereNumber('id');
+        Route::get('orders/{id}/returns', [MerOrderReturnApiController::class, 'byOrder']);
+
+        // Invoices
+        Route::get('invoices', [MerInvoiceApiController::class, 'index']);
+        Route::post('invoices', [MerInvoiceApiController::class, 'store']);
+        Route::get('invoices/{id}', [MerInvoiceApiController::class, 'show'])->whereNumber('id');
+        Route::match(['put', 'patch'], 'invoices/{id}', [MerInvoiceApiController::class, 'update'])->whereNumber('id');
+        Route::delete('invoices/{id}', [MerInvoiceApiController::class, 'destroy'])->whereNumber('id');
+        Route::get('orders/{id}/invoice', [MerInvoiceApiController::class, 'byOrder']);
     });
 
     // Customer Orders (Authenticated)
