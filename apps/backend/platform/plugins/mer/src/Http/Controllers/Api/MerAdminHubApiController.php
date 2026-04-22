@@ -29,7 +29,12 @@ use Botble\Mer\Models\MerCategory;
 use Botble\Mer\Models\MerCategoryActivityLog;
 use Botble\Mer\Models\MerCustomer;
 use Botble\Mer\Models\MerCustomerActivityLog;
+use Botble\Mer\Models\MerCustomerFeatureFlag;
 use Botble\Mer\Models\MerDiscount;
+use Botble\Mer\Models\MerExchange;
+use Botble\Mer\Models\MerExchangeBlock;
+use Botble\Mer\Models\MerExchangeBuilding;
+use Botble\Mer\Models\MerExchangePrice;
 use Botble\Mer\Models\MerFrontendPage;
 use Botble\Mer\Models\MerMediaAlbum;
 use Botble\Mer\Models\MerMediaAlbumItem;
@@ -47,7 +52,9 @@ use Botble\Mer\Models\MerProductActivityLog;
 use Botble\Mer\Models\MerProductCategoryActivityLog;
 use Botble\Mer\Services\AffiliateService;
 use Botble\Mer\Services\Auth\MerAccessTokenService;
+use Botble\Mer\Support\MerFeatureRegistry;
 use Botble\Mer\Support\MerMediaStorage;
+use Botble\Mer\Support\MerSuperAdmin;
 use Botble\Setting\Facades\Setting;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
@@ -2054,6 +2061,11 @@ class MerAdminHubApiController extends BaseApiController
             return $this->apiNotFoundResponse('Resource module not found');
         }
 
+        $featureCheck = $this->ensureResourceFeatureEnabled($request, $definition);
+        if ($featureCheck instanceof JsonResponse) {
+            return $featureCheck;
+        }
+
         /** @var class-string<Model> $modelClass */
         $modelClass = $definition['model'];
         $table = (new $modelClass())->getTable();
@@ -2221,12 +2233,17 @@ class MerAdminHubApiController extends BaseApiController
     /**
      * @subgroup Admin Hub Resources
      */
-    public function showResource(string $resource, int $id): JsonResponse
+    public function showResource(Request $request, string $resource, int $id): JsonResponse
     {
         $definition = $this->resolveResourceDefinition($resource);
 
         if (! $definition) {
             return $this->apiNotFoundResponse('Resource module not found');
+        }
+
+        $featureCheck = $this->ensureResourceFeatureEnabled($request, $definition);
+        if ($featureCheck instanceof JsonResponse) {
+            return $featureCheck;
         }
 
         /** @var class-string<Model> $modelClass */
@@ -2258,6 +2275,11 @@ class MerAdminHubApiController extends BaseApiController
 
         if (! $definition) {
             return $this->apiNotFoundResponse('Resource module not found');
+        }
+
+        $featureCheck = $this->ensureResourceFeatureEnabled($request, $definition);
+        if ($featureCheck instanceof JsonResponse) {
+            return $featureCheck;
         }
 
         if (! ($definition['creatable'] ?? true)) {
@@ -2324,6 +2346,11 @@ class MerAdminHubApiController extends BaseApiController
 
         if (! $definition) {
             return $this->apiNotFoundResponse('Resource module not found');
+        }
+
+        $featureCheck = $this->ensureResourceFeatureEnabled($request, $definition);
+        if ($featureCheck instanceof JsonResponse) {
+            return $featureCheck;
         }
 
         if (! ($definition['editable'] ?? true)) {
@@ -2404,12 +2431,17 @@ class MerAdminHubApiController extends BaseApiController
     /**
      * @subgroup Admin Hub Resources
      */
-    public function destroyResource(string $resource, int $id): JsonResponse
+    public function destroyResource(Request $request, string $resource, int $id): JsonResponse
     {
         $definition = $this->resolveResourceDefinition($resource);
 
         if (! $definition) {
             return $this->apiNotFoundResponse('Resource module not found');
+        }
+
+        $featureCheck = $this->ensureResourceFeatureEnabled($request, $definition);
+        if ($featureCheck instanceof JsonResponse) {
+            return $featureCheck;
         }
 
         if (! ($definition['deletable'] ?? true)) {
@@ -2438,6 +2470,11 @@ class MerAdminHubApiController extends BaseApiController
 
         if (! $definition) {
             return $this->apiNotFoundResponse('Resource module not found');
+        }
+
+        $featureCheck = $this->ensureResourceFeatureEnabled($request, $definition);
+        if ($featureCheck instanceof JsonResponse) {
+            return $featureCheck;
         }
 
         if (! ($definition['bulkable'] ?? true)) {
@@ -2547,6 +2584,139 @@ class MerAdminHubApiController extends BaseApiController
         Setting::save();
 
         return $this->apiSuccessResponse($this->resolveSettings(), 'Admin hub settings updated successfully');
+    }
+
+    /**
+     * @subgroup Admin Hub Features
+     */
+    public function features(Request $request): JsonResponse
+    {
+        $definitions = MerFeatureRegistry::definitions();
+        $customerId = (int) $request->input('customer_id', 0);
+        $customer = $customerId > 0 ? MerCustomer::query()->find($customerId) : null;
+        $states = $customer instanceof MerCustomer
+            ? $this->resolveFeatureStatesForCustomer($customer)
+            : collect();
+
+        $items = $definitions
+            ->map(function (array $definition, string $key) use ($states): array {
+                return [
+                    ...$definition,
+                    'is_enabled' => $states->has($key)
+                        ? (bool) $states->get($key)
+                        : (bool) ($definition['default_enabled'] ?? true),
+                    'is_overridden' => $states->has($key),
+                ];
+            })
+            ->values();
+
+        return $this->apiSuccessResponse([
+            'super_admin_email' => MerSuperAdmin::email(),
+            'customer' => $customer ? [
+                'id' => (int) $customer->getKey(),
+                'email' => (string) $customer->email,
+                'full_name' => (string) $customer->full_name,
+                'exchange_id' => $customer->exchange_id !== null ? (int) $customer->exchange_id : null,
+            ] : null,
+            'items' => $items->all(),
+            'stats' => [
+                'total' => $items->count(),
+                'enabled' => $items->where('is_enabled', true)->count(),
+                'disabled' => $items->where('is_enabled', false)->count(),
+                'overridden' => $items->where('is_overridden', true)->count(),
+            ],
+        ], 'Admin hub features retrieved successfully');
+    }
+
+    /**
+     * @subgroup Admin Hub Features
+     */
+    public function customerFeatures(int $id): JsonResponse
+    {
+        $customer = MerCustomer::query()->find($id);
+
+        if (! $customer) {
+            return $this->apiNotFoundResponse('Customer not found');
+        }
+
+        return $this->apiSuccessResponse($this->buildCustomerFeaturePayload($customer), 'Customer features retrieved successfully');
+    }
+
+    /**
+     * @subgroup Admin Hub Features
+     */
+    public function updateCustomerFeatures(Request $request, int $id): JsonResponse
+    {
+        $customer = MerCustomer::query()->find($id);
+
+        if (! $customer) {
+            return $this->apiNotFoundResponse('Customer not found');
+        }
+
+        $request->validate([
+            'flags' => ['required', 'array', 'min:1'],
+        ]);
+
+        $normalizedFlags = $this->normalizeFeatureFlagPayload((array) $request->input('flags', []));
+        if ($normalizedFlags->isEmpty()) {
+            return $this->apiValidationErrorResponse([
+                'flags' => ['At least one valid feature key is required'],
+            ]);
+        }
+
+        $actorId = $this->resolveActorId($request);
+        $this->upsertCustomerFeatureFlags($customer, $normalizedFlags, $actorId);
+
+        return $this->apiSuccessResponse(
+            $this->buildCustomerFeaturePayload($customer->fresh()),
+            'Customer feature flags updated successfully'
+        );
+    }
+
+    /**
+     * @subgroup Admin Hub Features
+     */
+    public function bulkCustomerFeatures(Request $request): JsonResponse
+    {
+        $request->validate([
+            'customer_ids' => ['required', 'array', 'min:1'],
+            'customer_ids.*' => ['integer', 'distinct', 'exists:mer_customers,id'],
+            'flags' => ['required', 'array', 'min:1'],
+        ]);
+
+        $normalizedFlags = $this->normalizeFeatureFlagPayload((array) $request->input('flags', []));
+        if ($normalizedFlags->isEmpty()) {
+            return $this->apiValidationErrorResponse([
+                'flags' => ['At least one valid feature key is required'],
+            ]);
+        }
+
+        $customerIds = collect((array) $request->input('customer_ids', []))
+            ->map(fn (mixed $id): int => (int) $id)
+            ->filter(fn (int $id): bool => $id > 0)
+            ->unique()
+            ->values();
+
+        $customers = MerCustomer::query()
+            ->whereIn('id', $customerIds->all())
+            ->get();
+
+        if ($customers->isEmpty()) {
+            return $this->apiNotFoundResponse('No valid customer found');
+        }
+
+        $actorId = $this->resolveActorId($request);
+        $affected = 0;
+
+        foreach ($customers as $customer) {
+            $this->upsertCustomerFeatureFlags($customer, $normalizedFlags, $actorId);
+            $affected++;
+        }
+
+        return $this->apiSuccessResponse([
+            'affected_customers' => $affected,
+            'feature_keys' => $normalizedFlags->keys()->all(),
+        ], 'Bulk customer feature flags updated successfully');
     }
 
     protected function safeTableCount(string $table, callable $resolver): int
@@ -3260,7 +3430,137 @@ class MerAdminHubApiController extends BaseApiController
             'auto_search' => $this->parseBooleanSetting(Setting::get('mer_admin_hub_auto_search', true), true),
             'search_debounce_ms' => (int) Setting::get('mer_admin_hub_search_debounce_ms', 450),
             'show_logs_widget' => $this->parseBooleanSetting(Setting::get('mer_admin_hub_show_logs_widget', true), true),
+            'super_admin_email' => MerSuperAdmin::email(),
         ];
+    }
+
+    protected function resolveFeatureStatesForCustomer(MerCustomer $customer): Collection
+    {
+        return MerCustomerFeatureFlag::query()
+            ->where('customer_id', $customer->getKey())
+            ->pluck('is_enabled', 'feature_key')
+            ->map(fn (mixed $enabled): bool => (bool) $enabled);
+    }
+
+    protected function normalizeFeatureFlagPayload(array $payload): Collection
+    {
+        return collect($payload)
+            ->mapWithKeys(function (mixed $value, mixed $key): array {
+                $featureKey = MerFeatureRegistry::normalizeKey((string) $key);
+                if ($featureKey === '' || ! MerFeatureRegistry::isKnown($featureKey)) {
+                    return [];
+                }
+
+                $isEnabled = filter_var($value, FILTER_VALIDATE_BOOLEAN, FILTER_NULL_ON_FAILURE);
+                if ($isEnabled === null) {
+                    return [];
+                }
+
+                return [$featureKey => $isEnabled];
+            });
+    }
+
+    protected function upsertCustomerFeatureFlags(MerCustomer $customer, Collection $flags, int $actorId): void
+    {
+        $timestamp = now();
+
+        $rows = $flags
+            ->map(fn (bool $isEnabled, string $featureKey): array => [
+                'customer_id' => (int) $customer->getKey(),
+                'feature_key' => $featureKey,
+                'is_enabled' => $isEnabled,
+                'created_by' => $actorId,
+                'updated_by' => $actorId,
+                'created_at' => $timestamp,
+                'updated_at' => $timestamp,
+            ])
+            ->values()
+            ->all();
+
+        MerCustomerFeatureFlag::query()->upsert(
+            $rows,
+            ['customer_id', 'feature_key'],
+            ['is_enabled', 'updated_by', 'updated_at']
+        );
+    }
+
+    protected function buildCustomerFeaturePayload(MerCustomer $customer): array
+    {
+        $definitions = MerFeatureRegistry::definitions();
+        $states = $this->resolveFeatureStatesForCustomer($customer);
+
+        $features = $definitions
+            ->map(function (array $definition, string $key) use ($states): array {
+                return [
+                    ...$definition,
+                    'is_enabled' => $states->has($key)
+                        ? (bool) $states->get($key)
+                        : (bool) ($definition['default_enabled'] ?? true),
+                    'is_overridden' => $states->has($key),
+                ];
+            })
+            ->values()
+            ->all();
+
+        return [
+            'super_admin_email' => MerSuperAdmin::email(),
+            'customer' => [
+                'id' => (int) $customer->getKey(),
+                'email' => (string) $customer->email,
+                'full_name' => (string) $customer->full_name,
+                'exchange_id' => $customer->exchange_id !== null ? (int) $customer->exchange_id : null,
+                'status' => (string) $customer->status,
+            ],
+            'features' => $features,
+        ];
+    }
+
+    protected function ensureResourceFeatureEnabled(Request $request, array $definition): ?JsonResponse
+    {
+        $featureKey = MerFeatureRegistry::normalizeKey((string) ($definition['feature_key'] ?? ''));
+
+        if ($featureKey === '') {
+            $group = strtolower(trim((string) ($definition['group'] ?? '')));
+            $featureKey = match ($group) {
+                'crm' => 'mer.customers',
+                'catalog' => 'mer.catalog',
+                'orders' => 'mer.orders',
+                'payments' => 'mer.payments',
+                'content' => 'mer.content',
+                'affiliate' => 'mer.affiliate',
+                'real estate' => 'mer.real_estate',
+                default => 'mer.admin_hub',
+            };
+        }
+
+        if ($featureKey === '') {
+            return null;
+        }
+
+        $admin = $this->resolveAuthenticatedAdmin($request);
+        if (! $admin) {
+            return $this->apiErrorResponse('Unauthenticated', 401);
+        }
+
+        if (MerSuperAdmin::isCustomer($admin)) {
+            return null;
+        }
+
+        $state = $this->resolveFeatureStatesForCustomer($admin);
+        $enabled = $state->has($featureKey)
+            ? (bool) $state->get($featureKey)
+            : MerFeatureRegistry::defaultEnabled($featureKey);
+
+        if ($enabled) {
+            return null;
+        }
+
+        return $this->apiErrorResponse(
+            'Resource feature is disabled for this tenant: ' . $featureKey,
+            403,
+            null,
+            ['error_code' => 'MER_FEATURE_DISABLED']
+        );
     }
 
     protected function buildPaginatedPayload(LengthAwarePaginator $paginator, array $items, array $extra = []): array
@@ -3453,11 +3753,12 @@ class MerAdminHubApiController extends BaseApiController
                 'label' => 'Customers',
                 'model' => MerCustomer::class,
                 'search' => ['email', 'first_name', 'last_name', 'phone_number', 'city', 'country', 'referral_code'],
-                'filters' => ['status', 'role', 'affiliate_status'],
+                'filters' => ['status', 'role', 'affiliate_status', 'exchange_id'],
                 'statuses' => ['active', 'inactive'],
                 'status_field' => 'status',
                 'default_status' => 'active',
                 'fillable' => [
+                    'exchange_id',
                     'email',
                     'password',
                     'first_name',
@@ -3490,10 +3791,11 @@ class MerAdminHubApiController extends BaseApiController
                     'email_verified_at',
                 ],
                 'required' => ['email', 'password', 'first_name', 'last_name', 'status'],
-                'integer_fields' => ['parent_id'],
+                'integer_fields' => ['exchange_id', 'parent_id'],
                 'decimal_fields' => ['commission_pending_balance', 'commission_balance', 'lifetime_commission_earned', 'total_payout_amount'],
                 'datetime_fields' => ['affiliate_requested_at', 'affiliate_approved_at', 'affiliate_rejected_at', 'commission_minimum_bypass_at', 'email_verified_at'],
                 'summary_fields' => [
+                    'exchange_id',
                     'email',
                     'first_name',
                     'last_name',
@@ -3548,20 +3850,28 @@ class MerAdminHubApiController extends BaseApiController
                 'model' => MerProduct::class,
                 'with' => ['category:id,name'],
                 'search' => ['name', 'slug', 'sku', 'description'],
-                'filters' => ['status', 'category_id', 'is_featured'],
+                'filters' => ['status', 'category_id', 'is_featured', 'exchange_id', 'exchange_block_id', 'exchange_building_id', 'real_estate_type'],
                 'statuses' => ['published', 'draft', 'pending'],
                 'status_field' => 'status',
                 'default_status' => 'published',
                 'fillable' => [
+                    'exchange_id', 'exchange_block_id', 'exchange_building_id',
                     'name', 'slug', 'description', 'content', 'sku', 'price', 'sale_price', 'quantity',
-                    'status', 'is_featured', 'category_id', 'image', 'image_media_file_id', 'images', 'order',
+                    'status', 'real_estate_type', 'width_m', 'length_m', 'height_m', 'area_m2',
+                    'bedrooms', 'bathrooms', 'dining_rooms', 'direction', 'amenities', 'real_estate_attributes',
+                    'is_featured', 'category_id', 'image', 'image_media_file_id', 'images', 'order',
                 ],
                 'required' => ['name', 'price', 'status'],
-                'integer_fields' => ['quantity', 'category_id', 'image_media_file_id', 'order'],
+                'integer_fields' => ['exchange_id', 'exchange_block_id', 'exchange_building_id', 'quantity', 'bedrooms', 'bathrooms', 'dining_rooms', 'category_id', 'image_media_file_id', 'order'],
                 'boolean_fields' => ['is_featured'],
-                'decimal_fields' => ['price', 'sale_price'],
-                'json_fields' => ['images'],
-                'summary_fields' => ['name', 'sku', 'price', 'sale_price', 'quantity', 'status', 'is_featured', 'category_id', 'last_price_update_at', 'updated_at'],
+                'decimal_fields' => ['price', 'sale_price', 'width_m', 'length_m', 'height_m', 'area_m2'],
+                'json_fields' => ['images', 'amenities', 'real_estate_attributes'],
+                'summary_fields' => [
+                    'exchange_id', 'exchange_block_id', 'exchange_building_id',
+                    'name', 'sku', 'price', 'sale_price', 'quantity', 'status', 'real_estate_type',
+                    'area_m2', 'bedrooms', 'bathrooms', 'dining_rooms', 'direction',
+                    'is_featured', 'category_id', 'last_price_update_at', 'updated_at',
+                ],
                 'slug_from' => 'name',
                 'edit_route' => 'mer.products.edit',
                 'create_route' => 'mer.products.create',
@@ -3584,20 +3894,22 @@ class MerAdminHubApiController extends BaseApiController
                 'label' => 'Orders',
                 'model' => MerOrder::class,
                 'search' => ['order_code', 'customer_name', 'customer_phone', 'customer_email', 'coupon_code', 'note'],
-                'filters' => ['status', 'payment_status', 'commission_status', 'shipping_method'],
+                'filters' => ['status', 'payment_status', 'commission_status', 'shipping_method', 'exchange_id'],
                 'statuses' => ['pending', 'confirmed', 'processing', 'shipping', 'completed', 'canceled'],
                 'status_field' => 'status',
                 'default_status' => 'pending',
                 'creatable' => false,
                 'fillable' => [
+                    'exchange_id',
                     'customer_name', 'customer_phone', 'customer_email', 'shipping_address', 'shipping_method',
                     'payment_method', 'coupon_code', 'payment_status', 'status', 'sub_total', 'shipping_fee', 'discount',
                     'total', 'commission_status', 'commission_notes', 'note', 'metadata',
                 ],
+                'integer_fields' => ['exchange_id'],
                 'decimal_fields' => ['sub_total', 'shipping_fee', 'discount', 'total'],
                 'json_fields' => ['metadata'],
                 'summary_fields' => [
-                    'order_code', 'customer_name', 'customer_phone', 'customer_email', 'status',
+                    'exchange_id', 'order_code', 'customer_name', 'customer_phone', 'customer_email', 'status',
                     'payment_status', 'coupon_code', 'commission_status', 'total', 'created_at', 'updated_at',
                 ],
                 'edit_route' => 'mer-order-list.edit',
@@ -3632,15 +3944,15 @@ class MerAdminHubApiController extends BaseApiController
                 'model' => MerOrderItem::class,
                 'with' => ['order:id,order_code', 'product:id,name,sku'],
                 'search' => ['product_name', 'product_sku'],
-                'filters' => ['order_id', 'product_id'],
+                'filters' => ['order_id', 'product_id', 'exchange_id'],
                 'creatable' => false,
                 'editable' => false,
                 'bulkable' => false,
-                'fillable' => ['order_id', 'product_id', 'product_name', 'product_sku', 'qty', 'price', 'sub_total', 'metadata'],
-                'integer_fields' => ['order_id', 'product_id', 'qty'],
+                'fillable' => ['exchange_id', 'order_id', 'product_id', 'product_name', 'product_sku', 'qty', 'price', 'sub_total', 'metadata'],
+                'integer_fields' => ['exchange_id', 'order_id', 'product_id', 'qty'],
                 'decimal_fields' => ['price', 'sub_total'],
                 'json_fields' => ['metadata'],
-                'summary_fields' => ['order_id', 'product_id', 'product_name', 'product_sku', 'qty', 'sub_total', 'created_at'],
+                'summary_fields' => ['exchange_id', 'order_id', 'product_id', 'product_name', 'product_sku', 'qty', 'sub_total', 'created_at'],
             ],
             'order-logs' => [
                 'group' => 'Orders',
@@ -3648,16 +3960,16 @@ class MerAdminHubApiController extends BaseApiController
                 'model' => MerOrderLog::class,
                 'with' => ['order:id,order_code'],
                 'search' => ['action', 'status', 'message'],
-                'filters' => ['status', 'action', 'order_id'],
+                'filters' => ['status', 'action', 'order_id', 'exchange_id'],
                 'statuses' => ['success', 'warning', 'error', 'info'],
                 'status_field' => 'status',
                 'creatable' => false,
                 'editable' => false,
                 'bulkable' => false,
-                'fillable' => ['order_id', 'action', 'status', 'message', 'metadata', 'ip_address', 'user_agent', 'user_id'],
-                'integer_fields' => ['order_id', 'user_id'],
+                'fillable' => ['exchange_id', 'order_id', 'action', 'status', 'message', 'metadata', 'ip_address', 'user_agent', 'user_id'],
+                'integer_fields' => ['exchange_id', 'order_id', 'user_id'],
                 'json_fields' => ['metadata'],
-                'summary_fields' => ['order_id', 'action', 'status', 'message', 'created_at'],
+                'summary_fields' => ['exchange_id', 'order_id', 'action', 'status', 'message', 'created_at'],
             ],
             'order-settings' => [
                 'group' => 'Orders',
@@ -3716,36 +4028,37 @@ class MerAdminHubApiController extends BaseApiController
                 'model' => MerPaymentTransaction::class,
                 'with' => ['paymentMethod:id,name'],
                 'search' => ['order_code', 'transaction_id', 'currency'],
-                'filters' => ['status', 'payment_method_id'],
+                'filters' => ['status', 'payment_method_id', 'exchange_id'],
                 'statuses' => ['pending', 'processing', 'completed', 'paid', 'failed', 'cancelled'],
                 'status_field' => 'status',
                 'default_status' => 'pending',
                 'fillable' => [
+                    'exchange_id',
                     'order_code', 'payment_method_id', 'amount', 'currency', 'status', 'transaction_id',
                     'bank_info', 'qr_info', 'metadata', 'paid_at',
                 ],
                 'required' => ['order_code', 'payment_method_id', 'amount', 'status'],
-                'integer_fields' => ['payment_method_id'],
+                'integer_fields' => ['exchange_id', 'payment_method_id'],
                 'decimal_fields' => ['amount'],
                 'json_fields' => ['bank_info', 'qr_info', 'metadata'],
                 'datetime_fields' => ['paid_at'],
-                'summary_fields' => ['order_code', 'payment_method_id', 'amount', 'currency', 'status', 'transaction_id', 'paid_at', 'updated_at'],
+                'summary_fields' => ['exchange_id', 'order_code', 'payment_method_id', 'amount', 'currency', 'status', 'transaction_id', 'paid_at', 'updated_at'],
             ],
             'payment-logs' => [
                 'group' => 'Payments',
                 'label' => 'Payment Logs',
                 'model' => MerPaymentLog::class,
                 'search' => ['action', 'status', 'message', 'ip_address'],
-                'filters' => ['status', 'action', 'transaction_id'],
+                'filters' => ['status', 'action', 'transaction_id', 'exchange_id'],
                 'statuses' => ['success', 'warning', 'error', 'info'],
                 'status_field' => 'status',
                 'creatable' => false,
                 'editable' => false,
                 'bulkable' => false,
-                'fillable' => ['transaction_id', 'action', 'status', 'message', 'request_data', 'response_data', 'ip_address'],
-                'integer_fields' => ['transaction_id'],
+                'fillable' => ['exchange_id', 'transaction_id', 'action', 'status', 'message', 'request_data', 'response_data', 'ip_address'],
+                'integer_fields' => ['exchange_id', 'transaction_id'],
                 'json_fields' => ['request_data', 'response_data'],
-                'summary_fields' => ['transaction_id', 'action', 'status', 'message', 'ip_address', 'created_at'],
+                'summary_fields' => ['exchange_id', 'transaction_id', 'action', 'status', 'message', 'ip_address', 'created_at'],
             ],
             'payment-settings' => [
                 'group' => 'Payments',
@@ -3912,6 +4225,78 @@ class MerAdminHubApiController extends BaseApiController
                 'required' => ['entity_type', 'entity_id', 'usage_type'],
                 'integer_fields' => ['entity_id', 'media_file_id', 'position', 'created_by'],
                 'summary_fields' => ['entity_type', 'entity_id', 'usage_type', 'media_file_id', 'path', 'position', 'created_at', 'updated_at'],
+            ],
+            'exchanges' => [
+                'group' => 'Real Estate',
+                'label' => 'Exchanges',
+                'model' => MerExchange::class,
+                'search' => ['name', 'slug', 'code', 'description'],
+                'filters' => ['status'],
+                'statuses' => ['active', 'inactive'],
+                'status_field' => 'status',
+                'default_status' => 'active',
+                'feature_key' => 'mer.real_estate',
+                'fillable' => ['name', 'slug', 'code', 'description', 'status', 'metadata'],
+                'required' => ['name', 'code'],
+                'json_fields' => ['metadata'],
+                'summary_fields' => ['name', 'slug', 'code', 'status', 'updated_at'],
+                'slug_from' => 'name',
+            ],
+            'exchange-blocks' => [
+                'group' => 'Real Estate',
+                'label' => 'Exchange Blocks',
+                'model' => MerExchangeBlock::class,
+                'search' => ['name', 'code', 'description'],
+                'filters' => ['exchange_id', 'status'],
+                'statuses' => ['active', 'inactive'],
+                'status_field' => 'status',
+                'default_status' => 'active',
+                'feature_key' => 'mer.real_estate',
+                'fillable' => ['exchange_id', 'name', 'code', 'description', 'status', 'metadata'],
+                'required' => ['exchange_id', 'name', 'code'],
+                'integer_fields' => ['exchange_id'],
+                'json_fields' => ['metadata'],
+                'summary_fields' => ['exchange_id', 'name', 'code', 'status', 'updated_at'],
+            ],
+            'exchange-buildings' => [
+                'group' => 'Real Estate',
+                'label' => 'Exchange Buildings',
+                'model' => MerExchangeBuilding::class,
+                'search' => ['name', 'code', 'description'],
+                'filters' => ['exchange_id', 'exchange_block_id', 'status'],
+                'statuses' => ['active', 'inactive'],
+                'status_field' => 'status',
+                'default_status' => 'active',
+                'feature_key' => 'mer.real_estate',
+                'fillable' => ['exchange_id', 'exchange_block_id', 'name', 'code', 'floors', 'description', 'status', 'metadata'],
+                'required' => ['exchange_id', 'name', 'code'],
+                'integer_fields' => ['exchange_id', 'exchange_block_id', 'floors'],
+                'json_fields' => ['metadata'],
+                'summary_fields' => ['exchange_id', 'exchange_block_id', 'name', 'code', 'floors', 'status', 'updated_at'],
+            ],
+            'exchange-prices' => [
+                'group' => 'Real Estate',
+                'label' => 'Exchange Prices',
+                'model' => MerExchangePrice::class,
+                'search' => ['name', 'currency'],
+                'filters' => ['exchange_id', 'exchange_block_id', 'exchange_building_id', 'status'],
+                'statuses' => ['active', 'inactive'],
+                'status_field' => 'status',
+                'default_status' => 'active',
+                'feature_key' => 'mer.real_estate',
+                'fillable' => [
+                    'exchange_id', 'exchange_block_id', 'exchange_building_id',
+                    'name', 'price', 'currency', 'effective_from', 'effective_to', 'status', 'metadata',
+                ],
+                'required' => ['exchange_id', 'name', 'price'],
+                'integer_fields' => ['exchange_id', 'exchange_block_id', 'exchange_building_id'],
+                'decimal_fields' => ['price'],
+                'datetime_fields' => ['effective_from', 'effective_to'],
+                'json_fields' => ['metadata'],
+                'summary_fields' => [
+                    'exchange_id', 'exchange_block_id', 'exchange_building_id',
+                    'name', 'price', 'currency', 'effective_from', 'effective_to', 'status', 'updated_at',
+                ],
             ],
             'contacts' => [
                 'group' => 'CRM',
@@ -4646,6 +5031,10 @@ class MerAdminHubApiController extends BaseApiController
 
     protected function isMerAdmin(MerCustomer $customer): bool
     {
+        if (MerSuperAdmin::isCustomer($customer)) {
+            return true;
+        }
+
         $status = Str::lower(trim((string) $customer->status));
         $role = Str::lower(trim((string) $customer->role));
 
@@ -4657,10 +5046,7 @@ class MerAdminHubApiController extends BaseApiController
 
     protected function isMerSuperAdmin(MerCustomer $customer): bool
     {
-        $status = Str::lower(trim((string) $customer->status));
-        $role = Str::lower(trim((string) $customer->role));
-
-        return in_array($status, ['active', 'activated'], true) && str_contains($role, 'super');
+        return MerSuperAdmin::isCustomer($customer);
     }
 
     protected function transformMerAdmin(MerCustomer $admin): array

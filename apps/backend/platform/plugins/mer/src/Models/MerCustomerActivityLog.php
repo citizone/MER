@@ -2,15 +2,20 @@
 
 namespace Botble\Mer\Models;
 
+use Botble\Mer\Models\Concerns\HasMerExchangeScope;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
 class MerCustomerActivityLog extends Model
 {
+    use HasMerExchangeScope;
+
     protected $table = 'mer_customer_activity_logs';
 
     public $timestamps = false;
 
     protected $fillable = [
+        'exchange_id',
         'customer_id',
         'action',
         'ip_address',
@@ -21,11 +26,17 @@ class MerCustomerActivityLog extends Model
     ];
 
     protected $casts = [
+        'exchange_id' => 'integer',
         'metadata' => 'array',
         'created_at' => 'datetime',
     ];
 
-    public function customer()
+    public function exchange(): BelongsTo
+    {
+        return $this->belongsTo(MerExchange::class, 'exchange_id');
+    }
+
+    public function customer(): BelongsTo
     {
         return $this->belongsTo(MerCustomer::class, 'customer_id');
     }
@@ -33,6 +44,7 @@ class MerCustomerActivityLog extends Model
     public static function log(string $action, ?int $customerId = null, ?string $description = null, array $metadata = []): void
     {
         static::create([
+            'exchange_id' => optional(MerCustomer::query()->select('exchange_id')->find($customerId))->exchange_id,
             'customer_id' => $customerId,
             'action' => $action,
             'ip_address' => request()->ip(),

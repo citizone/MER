@@ -3,13 +3,17 @@
 namespace Botble\Mer\Models;
 
 use Botble\Base\Models\BaseModel;
+use Botble\Mer\Models\Concerns\HasMerExchangeScope;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
 class MerProductActivityLog extends BaseModel
 {
+    use HasMerExchangeScope;
+
     protected $table = 'mer_product_activity_logs';
 
     protected $fillable = [
+        'exchange_id',
         'product_id',
         'action',
         'description',
@@ -18,9 +22,15 @@ class MerProductActivityLog extends BaseModel
     ];
 
     protected $casts = [
+        'exchange_id' => 'integer',
         'created_at' => 'datetime',
         'updated_at' => 'datetime',
     ];
+
+    public function exchange(): BelongsTo
+    {
+        return $this->belongsTo(MerExchange::class, 'exchange_id');
+    }
 
     public function product(): BelongsTo
     {
@@ -30,6 +40,7 @@ class MerProductActivityLog extends BaseModel
     public static function log(string $action, int $productId, ?string $description = null): void
     {
         self::create([
+            'exchange_id' => optional(MerProduct::query()->select('exchange_id')->find($productId))->exchange_id,
             'product_id' => $productId,
             'action' => $action,
             'description' => $description,

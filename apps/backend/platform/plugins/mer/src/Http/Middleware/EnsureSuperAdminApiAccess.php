@@ -3,6 +3,7 @@
 namespace Botble\Mer\Http\Middleware;
 
 use Botble\Mer\Models\MerCustomer;
+use Botble\Mer\Support\MerSuperAdmin;
 use Closure;
 use Illuminate\Http\Request;
 use Symfony\Component\HttpFoundation\Response;
@@ -21,6 +22,14 @@ class EnsureSuperAdminApiAccess
             return $this->errorResponse('Only active MER account can access this endpoint', 403, 'MER_ACCOUNT_INACTIVE');
         }
 
+        if (! $this->isConfiguredSuperAdmin($authenticatedUser)) {
+            return $this->errorResponse(
+                'Only configured super admin can access this endpoint',
+                403,
+                'SUPER_ADMIN_REQUIRED'
+            );
+        }
+
         return $next($request);
     }
 
@@ -34,6 +43,11 @@ class EnsureSuperAdminApiAccess
     protected function isActiveMerCustomer(mixed $user): bool
     {
         return $user instanceof MerCustomer && $user->isActiveMerAccount();
+    }
+
+    protected function isConfiguredSuperAdmin(mixed $user): bool
+    {
+        return $user instanceof MerCustomer && MerSuperAdmin::isCustomer($user);
     }
 
     protected function errorResponse(string $message, int $statusCode, string $errorCode): \Illuminate\Http\JsonResponse

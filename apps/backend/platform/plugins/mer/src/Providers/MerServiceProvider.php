@@ -8,12 +8,16 @@ use Botble\Base\Events\DashboardMenuRetrieved;
 use Botble\Base\Supports\DashboardMenuItem;
 use Botble\Base\Supports\ServiceProvider;
 use Botble\Base\Traits\LoadAndPublishDataTrait;
+use Botble\Mer\Http\Middleware\EnsureMerFeatureEnabled;
 use Botble\Mer\Http\Middleware\EnsureMerApiPermission;
 use Botble\Mer\Http\Middleware\EnsureMerWebSuperAdminAccess;
+use Botble\Mer\Http\Middleware\EnsureSuperAdminApiAccess;
+use Botble\Mer\Http\Middleware\ResolveMerExchangeContext;
 use Botble\Mer\Repositories\Eloquent\MerCustomerRepository;
 use Botble\Mer\Repositories\Eloquent\MerDiscountRepository;
 use Botble\Mer\Repositories\Interfaces\MerCustomerRepositoryInterface;
 use Botble\Mer\Repositories\Interfaces\MerDiscountRepositoryInterface;
+use Botble\Mer\Support\MerExchangeContext;
 use Composer\Autoload\ClassLoader;
 use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Route;
@@ -28,6 +32,7 @@ class MerServiceProvider extends ServiceProvider
     {
         $this->app->bind(MerCustomerRepositoryInterface::class, MerCustomerRepository::class);
         $this->app->bind(MerDiscountRepositoryInterface::class, MerDiscountRepository::class);
+        $this->app->singleton(MerExchangeContext::class, fn (): MerExchangeContext => new MerExchangeContext());
     }
 
     public function boot(): void
@@ -41,11 +46,14 @@ class MerServiceProvider extends ServiceProvider
         }
 
         $this->app['router']->aliasMiddleware('mer.super-admin.web', EnsureMerWebSuperAdminAccess::class);
+        $this->app['router']->aliasMiddleware('mer.super-admin.api', EnsureSuperAdminApiAccess::class);
         $this->app['router']->aliasMiddleware('mer.api.permission', EnsureMerApiPermission::class);
+        $this->app['router']->aliasMiddleware('mer.feature.enabled', EnsureMerFeatureEnabled::class);
+        $this->app['router']->aliasMiddleware('mer.exchange.context', ResolveMerExchangeContext::class);
 
         $this
             ->setNamespace('plugins/mer')
-            ->loadAndPublishConfigurations(['permissions'])
+            ->loadAndPublishConfigurations(['permissions', 'features'])
             ->loadAndPublishViews()
             ->loadMigrations()
             ->loadRoutes(['web', 'api']);

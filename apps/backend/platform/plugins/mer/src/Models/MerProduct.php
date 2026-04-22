@@ -3,17 +3,21 @@
 namespace Botble\Mer\Models;
 
 use Botble\Base\Models\BaseModel;
+use Botble\Mer\Models\Concerns\HasMerExchangeScope;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\SoftDeletes;
 
 class MerProduct extends BaseModel
 {
-    use SoftDeletes;
+    use SoftDeletes, HasMerExchangeScope;
 
     protected $table = 'mer_products';
 
     protected $fillable = [
+        'exchange_id',
+        'exchange_block_id',
+        'exchange_building_id',
         'name',
         'slug',
         'description',
@@ -24,6 +28,17 @@ class MerProduct extends BaseModel
         'last_price_update_at',
         'quantity',
         'status',
+        'real_estate_type',
+        'width_m',
+        'length_m',
+        'height_m',
+        'area_m2',
+        'bedrooms',
+        'bathrooms',
+        'dining_rooms',
+        'direction',
+        'amenities',
+        'real_estate_attributes',
         'is_featured',
         'category_id',
         'image',
@@ -33,8 +48,20 @@ class MerProduct extends BaseModel
     ];
 
     protected $casts = [
+        'exchange_id' => 'integer',
+        'exchange_block_id' => 'integer',
+        'exchange_building_id' => 'integer',
         'price' => 'decimal:2',
         'sale_price' => 'decimal:2',
+        'width_m' => 'decimal:2',
+        'length_m' => 'decimal:2',
+        'height_m' => 'decimal:2',
+        'area_m2' => 'decimal:2',
+        'bedrooms' => 'integer',
+        'bathrooms' => 'integer',
+        'dining_rooms' => 'integer',
+        'amenities' => 'array',
+        'real_estate_attributes' => 'array',
         'last_price_update_at' => 'datetime',
         'quantity' => 'integer',
         'is_featured' => 'boolean',
@@ -46,6 +73,21 @@ class MerProduct extends BaseModel
     public function category(): BelongsTo
     {
         return $this->belongsTo(MerProductCategory::class, 'category_id');
+    }
+
+    public function exchange(): BelongsTo
+    {
+        return $this->belongsTo(MerExchange::class, 'exchange_id');
+    }
+
+    public function block(): BelongsTo
+    {
+        return $this->belongsTo(MerExchangeBlock::class, 'exchange_block_id');
+    }
+
+    public function building(): BelongsTo
+    {
+        return $this->belongsTo(MerExchangeBuilding::class, 'exchange_building_id');
     }
 
     public function activityLogs(): HasMany

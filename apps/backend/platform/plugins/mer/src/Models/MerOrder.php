@@ -3,15 +3,19 @@
 namespace Botble\Mer\Models;
 
 use Botble\Base\Models\BaseModel;
+use Botble\Mer\Models\Concerns\HasMerExchangeScope;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Support\Str;
 
 class MerOrder extends BaseModel
 {
+    use HasMerExchangeScope;
+
     protected $table = 'mer_orders';
 
     protected $fillable = [
+        'exchange_id',
         'order_code',
         'customer_id',
         'customer_name',
@@ -41,6 +45,7 @@ class MerOrder extends BaseModel
     ];
 
     protected $casts = [
+        'exchange_id' => 'integer',
         'metadata' => 'array',
         'sub_total' => 'decimal:2',
         'shipping_fee' => 'decimal:2',
@@ -71,6 +76,11 @@ class MerOrder extends BaseModel
     public function customer(): BelongsTo
     {
         return $this->belongsTo(MerCustomer::class, 'customer_id');
+    }
+
+    public function exchange(): BelongsTo
+    {
+        return $this->belongsTo(MerExchange::class, 'exchange_id');
     }
 
     public function affiliateReferrer(): BelongsTo

@@ -141,16 +141,16 @@ Route::prefix('api/v1/ecommerce')->middleware('api')->group(function (): void {
 
 // All Mer APIs under /api/v1/mer prefix
 Route::prefix('api/v1/mer')->middleware('api')->group(function () {
-    $merTokenMiddleware = [AuthenticateMerApiToken::class, EnsureApiTokenAccess::class];
+    $merTokenMiddleware = [AuthenticateMerApiToken::class, EnsureApiTokenAccess::class, 'mer.exchange.context'];
     $adminApiMiddleware = [...$merTokenMiddleware, EnsureAdminApiAccess::class];
-    $customersAdminMiddleware = [...$adminApiMiddleware, 'mer.api.permission:mer.customers.manage'];
-    $iamAdminMiddleware = [...$adminApiMiddleware, 'mer.api.permission:mer.admin.access'];
-    $discountsAdminMiddleware = [...$adminApiMiddleware, 'mer.api.permission:mer.orders.manage'];
-    $contentAdminMiddleware = [...$adminApiMiddleware, 'mer.api.permission:mer.content.manage'];
-    $catalogAdminMiddleware = [...$adminApiMiddleware, 'mer.api.permission:mer.catalog.manage'];
-    $paymentsAdminMiddleware = [...$adminApiMiddleware, 'mer.api.permission:mer.payments.manage'];
-    $ordersAdminMiddleware = [...$adminApiMiddleware, 'mer.api.permission:mer.orders.manage'];
-    $affiliateAdminCustomerApiMiddleware = [...$adminApiMiddleware, 'mer.api.permission:mer.affiliate.manage'];
+    $customersAdminMiddleware = [...$adminApiMiddleware, 'mer.api.permission:mer.customers.manage', 'mer.feature.enabled:mer.customers'];
+    $iamAdminMiddleware = [...$adminApiMiddleware, 'mer.api.permission:mer.admin.access', 'mer.feature.enabled:mer.iam'];
+    $discountsAdminMiddleware = [...$adminApiMiddleware, 'mer.api.permission:mer.orders.manage', 'mer.feature.enabled:mer.orders'];
+    $contentAdminMiddleware = [...$adminApiMiddleware, 'mer.api.permission:mer.content.manage', 'mer.feature.enabled:mer.content'];
+    $catalogAdminMiddleware = [...$adminApiMiddleware, 'mer.api.permission:mer.catalog.manage', 'mer.feature.enabled:mer.catalog'];
+    $paymentsAdminMiddleware = [...$adminApiMiddleware, 'mer.api.permission:mer.payments.manage', 'mer.feature.enabled:mer.payments'];
+    $ordersAdminMiddleware = [...$adminApiMiddleware, 'mer.api.permission:mer.orders.manage', 'mer.feature.enabled:mer.orders'];
+    $affiliateAdminCustomerApiMiddleware = [...$adminApiMiddleware, 'mer.api.permission:mer.affiliate.manage', 'mer.feature.enabled:mer.affiliate'];
 
     // Customer Auth (Public)
     Route::post('customer/register', [ProfileApiController::class, 'register']);
@@ -519,7 +519,7 @@ Route::prefix('api/v1/mer')->middleware('api')->group(function () {
     });
 
     // Admin Hub Resources (MER admin access)
-    Route::group(['prefix' => 'admin-hub', 'middleware' => $iamAdminMiddleware], function (): void {
+    Route::group(['prefix' => 'admin-hub', 'middleware' => [...$iamAdminMiddleware, 'mer.feature.enabled:mer.admin_hub']], function (): void {
         Route::get('profile', [MerAdminHubApiController::class, 'profile']);
         Route::match(['put', 'patch'], 'profile', [MerAdminHubApiController::class, 'updateProfile']);
         Route::post('profile/avatar-upload', [MerAdminHubApiController::class, 'uploadProfileAvatar']);
@@ -543,7 +543,7 @@ Route::prefix('api/v1/mer')->middleware('api')->group(function () {
     });
 
     // Admin Hub (Access, Users, Roles, Permissions, Reports)
-    Route::group(['prefix' => 'admin-hub', 'middleware' => $iamAdminMiddleware], function (): void {
+    Route::group(['prefix' => 'admin-hub', 'middleware' => [...$iamAdminMiddleware, 'mer.feature.enabled:mer.admin_hub']], function (): void {
         Route::get('overview', [MerAdminHubApiController::class, 'overview']);
         Route::get('recent-activity', [MerAdminHubApiController::class, 'recentActivity']);
         Route::get('logs', [MerAdminHubApiController::class, 'logs']);
@@ -576,5 +576,13 @@ Route::prefix('api/v1/mer')->middleware('api')->group(function () {
         Route::put('permissions/{flag}', [MerIamAdminController::class, 'updatePermissionByFlag'])->where('flag', '[A-Za-z0-9._\-]+');
         Route::patch('permissions/{flag}', [MerIamAdminController::class, 'updatePermissionByFlag'])->where('flag', '[A-Za-z0-9._\-]+');
         Route::delete('permissions/{flag}', [MerIamAdminController::class, 'destroyPermissionByFlag'])->where('flag', '[A-Za-z0-9._\-]+');
+
+        Route::group(['middleware' => ['mer.super-admin.api']], function (): void {
+            Route::get('features', [MerAdminHubApiController::class, 'features']);
+            Route::get('customers/{id}/features', [MerAdminHubApiController::class, 'customerFeatures'])->whereNumber('id');
+            Route::put('customers/{id}/features', [MerAdminHubApiController::class, 'updateCustomerFeatures'])->whereNumber('id');
+            Route::patch('customers/{id}/features', [MerAdminHubApiController::class, 'updateCustomerFeatures'])->whereNumber('id');
+            Route::post('customers/features/bulk', [MerAdminHubApiController::class, 'bulkCustomerFeatures']);
+        });
     });
 });

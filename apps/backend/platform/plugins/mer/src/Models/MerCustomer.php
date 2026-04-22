@@ -3,6 +3,8 @@
 namespace Botble\Mer\Models;
 
 use Botble\Base\Models\BaseModel;
+use Botble\Mer\Models\Concerns\HasMerExchangeScope;
+use Botble\Mer\Support\MerSuperAdmin;
 use Illuminate\Contracts\Auth\Authenticatable as AuthenticatableContract;
 use Illuminate\Auth\Authenticatable;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
@@ -15,11 +17,12 @@ use Illuminate\Support\Facades\Schema;
 
 class MerCustomer extends BaseModel implements AuthenticatableContract
 {
-    use Notifiable, SoftDeletes, Authenticatable;
+    use Notifiable, SoftDeletes, Authenticatable, HasMerExchangeScope;
 
     protected $table = 'mer_customers';
 
     protected $fillable = [
+        'exchange_id',
         'email',
         'password',
         'first_name',
@@ -58,6 +61,7 @@ class MerCustomer extends BaseModel implements AuthenticatableContract
     ];
 
     protected $casts = [
+        'exchange_id' => 'integer',
         'email_verified_at' => 'datetime',
         'last_login_at' => 'datetime',
         'affiliate_requested_at' => 'datetime',
@@ -80,6 +84,11 @@ class MerCustomer extends BaseModel implements AuthenticatableContract
     public function activityLogs(): HasMany
     {
         return $this->hasMany(MerCustomerActivityLog::class, 'customer_id');
+    }
+
+    public function exchange(): BelongsTo
+    {
+        return $this->belongsTo(MerExchange::class, 'exchange_id');
     }
 
     public function parent(): BelongsTo
@@ -208,6 +217,10 @@ class MerCustomer extends BaseModel implements AuthenticatableContract
     {
         if (! $this->isActiveMerAccount()) {
             return false;
+        }
+
+        if (MerSuperAdmin::isCustomer($this)) {
+            return true;
         }
 
         if ($this->hasAnyRoleSlug(['mer_admin', 'mer_super_admin'])) {

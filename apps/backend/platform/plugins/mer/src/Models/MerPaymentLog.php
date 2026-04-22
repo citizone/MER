@@ -2,14 +2,18 @@
 
 namespace Botble\Mer\Models;
 
+use Botble\Mer\Models\Concerns\HasMerExchangeScope;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
 class MerPaymentLog extends Model
 {
+    use HasMerExchangeScope;
+
     protected $table = 'mer_payment_logs';
 
     protected $fillable = [
+        'exchange_id',
         'transaction_id',
         'action',
         'status',
@@ -20,9 +24,15 @@ class MerPaymentLog extends Model
     ];
 
     protected $casts = [
+        'exchange_id' => 'integer',
         'request_data' => 'array',
         'response_data' => 'array',
     ];
+
+    public function exchange(): BelongsTo
+    {
+        return $this->belongsTo(MerExchange::class, 'exchange_id');
+    }
 
     public function transaction(): BelongsTo
     {
@@ -38,6 +48,7 @@ class MerPaymentLog extends Model
         ?array $responseData = null
     ): void {
         self::create([
+            'exchange_id' => optional(MerPaymentTransaction::query()->select('exchange_id')->find($transactionId))->exchange_id,
             'transaction_id' => $transactionId,
             'action' => $action,
             'status' => $status,

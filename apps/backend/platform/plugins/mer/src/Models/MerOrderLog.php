@@ -3,13 +3,17 @@
 namespace Botble\Mer\Models;
 
 use Botble\Base\Models\BaseModel;
+use Botble\Mer\Models\Concerns\HasMerExchangeScope;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
 class MerOrderLog extends BaseModel
 {
+    use HasMerExchangeScope;
+
     protected $table = 'mer_order_logs';
 
     protected $fillable = [
+        'exchange_id',
         'order_id',
         'action',
         'status',
@@ -21,8 +25,14 @@ class MerOrderLog extends BaseModel
     ];
 
     protected $casts = [
+        'exchange_id' => 'integer',
         'metadata' => 'array',
     ];
+
+    public function exchange(): BelongsTo
+    {
+        return $this->belongsTo(MerExchange::class, 'exchange_id');
+    }
 
     public function order(): BelongsTo
     {
@@ -32,6 +42,7 @@ class MerOrderLog extends BaseModel
     public static function log(?int $orderId, string $action, string $status, string $message, ?array $metadata = null): void
     {
         self::create([
+            'exchange_id' => optional(MerOrder::query()->select('exchange_id')->find($orderId))->exchange_id,
             'order_id' => $orderId,
             'action' => $action,
             'status' => $status,
