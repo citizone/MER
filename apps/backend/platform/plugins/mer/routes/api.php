@@ -436,6 +436,7 @@ Route::prefix('api/v1/mer')->middleware('api')->group(function () {
     
     // Orders Management (MER admin access)
     Route::middleware($ordersAdminMiddleware)->group(function (): void {
+        Route::get('orders/stats', [\Botble\Mer\Http\Controllers\Api\MerOrderApiController::class, 'stats']);
         Route::get('orders', [\Botble\Mer\Http\Controllers\Api\MerOrderApiController::class, 'index']);
         Route::get('order/{id}', [\Botble\Mer\Http\Controllers\Api\MerOrderApiController::class, 'show']);
         Route::get('orders/{id}', [\Botble\Mer\Http\Controllers\Api\MerOrderApiController::class, 'show']);
@@ -449,6 +450,7 @@ Route::prefix('api/v1/mer')->middleware('api')->group(function () {
         Route::get('order-setting/{key}', [\Botble\Mer\Http\Controllers\Api\MerOrderSettingApiController::class, 'show']);
         Route::get('order-settings/{key}', [\Botble\Mer\Http\Controllers\Api\MerOrderSettingApiController::class, 'show']);
         Route::post('order-settings', [\Botble\Mer\Http\Controllers\Api\MerOrderSettingApiController::class, 'store']);
+        Route::delete('order-settings/{key}', [\Botble\Mer\Http\Controllers\Api\MerOrderSettingApiController::class, 'destroy']);
 
         // Order Logs
         Route::get('order-logs', [\Botble\Mer\Http\Controllers\Api\MerOrderLogApiController::class, 'index']);

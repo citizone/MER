@@ -506,23 +506,36 @@ export interface ContactSubmission {
 }
 
 export interface TableColumn {
+  key?: string
   prop: string
   label: string
   width?: string | number
+  minWidth?: string | number
+  align?: 'left' | 'center' | 'right'
+  headerAlign?: 'left' | 'center' | 'right'
   sortable?: boolean
   filterable?: boolean
+  fixed?: boolean | 'left' | 'right'
+  defaultVisible?: boolean
+  required?: boolean
+  showOverflowTooltip?: boolean
   formatter?: (row: unknown, column: unknown, cellValue: unknown) => string
 }
 
 export interface FilterOption {
   label: string
-  value: string | number
+  value: string | number | boolean | null
 }
 
 export interface Filter {
   key: string
   label: string
-  type: 'select' | 'date' | 'daterange' | 'input'
+  type: 'select' | 'date' | 'daterange' | 'input' | 'number' | 'switch'
   options?: FilterOption[]
   value?: unknown
+  placeholder?: string
+  width?: string | number
+  clearable?: boolean
+  multiple?: boolean
+  advanced?: boolean
 }

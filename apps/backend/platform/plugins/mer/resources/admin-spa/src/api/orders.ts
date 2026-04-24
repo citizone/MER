@@ -22,6 +22,10 @@ export const orderApi = {
         payment_status: params.payment_status,
         shipping_method: params.shipping_method,
         commission_status: params.commission_status,
+        created_from: params.created_from,
+        created_to: params.created_to,
+        sort_by: params.sort_by,
+        sort_order: params.sort_order ?? params.sort_direction,
       },
     })
 
@@ -33,16 +37,54 @@ export const orderApi = {
     return ensureData(response)
   },
 
-  async updateStatus(id: number, status: string): Promise<Order> {
-    const response = await apiClient.put<MerApiEnvelope<Order>>(`/orders/${id}/status`, { status })
+  async create(payload: {
+    customer_id?: number | null
+    customer_name: string
+    customer_phone: string
+    customer_email?: string | null
+    shipping_address: string
+    shipping_method?: 'delivery' | 'store_pickup'
+    shipping_fee?: number | null
+    payment_method: string
+    coupon_code?: string | null
+    referral_code?: string | null
+    note?: string | null
+    items: Array<{
+      product_id?: number | null
+      product_name: string
+      product_sku?: string | null
+      qty: number
+      price?: number | null
+    }>
+  }): Promise<Order> {
+    const response = await apiClient.post<MerApiEnvelope<Order>>('/orders', payload)
     return ensureData(response)
   },
 
-  async getStats(): Promise<Record<string, number>> {
-    const list = await this.getAll({ page: 1, per_page: 1 })
+  async updateStatus(
+    id: number,
+    payload: {
+      status: string
+      payment_status?: 'unpaid' | 'paid' | 'refunded'
+    }
+  ): Promise<Order> {
+    const response = await apiClient.put<MerApiEnvelope<Order>>(`/orders/${id}/status`, payload)
+    return ensureData(response)
+  },
 
-    return {
-      total: list.total,
+  async delete(id: number): Promise<void> {
+    await apiClient.delete<MerApiEnvelope<null>>(`/orders/${id}`)
+  },
+
+  async getStats(): Promise<Record<string, number>> {
+    try {
+      const response = await apiClient.get<MerApiEnvelope<Record<string, number>>>('/orders/stats')
+      return ensureData(response)
+    } catch {
+      const list = await this.getAll({ page: 1, per_page: 1 })
+      return {
+        total: list.total,
+      }
     }
   },
 
@@ -55,9 +97,12 @@ export const orderApi = {
       params: {
         page: params.page,
         per_page: params.per_page ?? params.perPage,
+        search: params.search ?? params.q,
         action: params.action,
         status: params.status,
         order_id: params.order_id,
+        sort_by: params.sort_by,
+        sort_order: params.sort_order ?? params.sort_direction,
       },
     })
 
@@ -73,6 +118,10 @@ export const orderApi = {
       params: {
         page: params.page,
         per_page: params.per_page ?? params.perPage,
+        search: params.search ?? params.q,
+        include_reserved: params.include_reserved,
+        sort_by: params.sort_by,
+        sort_order: params.sort_order ?? params.sort_direction,
       },
     })
 
@@ -82,6 +131,10 @@ export const orderApi = {
   async saveSetting(payload: { key: string; value: Record<string, unknown>; description?: string | null }): Promise<OrderSetting> {
     const response = await apiClient.post<MerApiEnvelope<OrderSetting>>('/order-settings', payload)
     return ensureData(response)
+  },
+
+  async deleteSetting(key: string): Promise<void> {
+    await apiClient.delete<MerApiEnvelope<null>>(`/order-settings/${encodeURIComponent(key)}`)
   },
 
   async getReturns(params: PaginationParams = {}): Promise<MerListResult<OrderReturn>> {

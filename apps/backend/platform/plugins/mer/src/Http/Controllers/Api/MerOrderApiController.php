@@ -16,6 +16,7 @@ use Botble\Mer\Services\Auth\MerAccessTokenService;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 
@@ -39,8 +40,7 @@ class MerOrderApiController extends BaseApiController
     public function index(Request $request): JsonResponse
     {
         $query = MerOrder::query()
-            ->with(['items', 'customer', 'affiliateReferrer', 'affiliateLink'])
-            ->orderByDesc('created_at');
+            ->with(['items', 'customer', 'affiliateReferrer', 'affiliateLink']);
 
         if (! $this->hasAdminPrivileges($request)) {
             $customer = $this->resolveAuthenticatedCustomer($request);
@@ -68,6 +68,22 @@ class MerOrderApiController extends BaseApiController
             $query->where('commission_status', $commissionStatus);
         }
 
+        if ($createdFrom = trim((string) $request->input('created_from', ''))) {
+            try {
+                $query->where('created_at', '>=', Carbon::parse($createdFrom)->startOfDay());
+            } catch (\Throwable) {
+                // Ignore invalid filter value.
+            }
+        }
+
+        if ($createdTo = trim((string) $request->input('created_to', ''))) {
+            try {
+                $query->where('created_at', '<=', Carbon::parse($createdTo)->endOfDay());
+            } catch (\Throwable) {
+                // Ignore invalid filter value.
+            }
+        }
+
         if ($search = trim((string) $request->input('search', ''))) {
             $query->where(function ($builder) use ($search): void {
                 $builder
@@ -76,6 +92,30 @@ class MerOrderApiController extends BaseApiController
                     ->orWhere('customer_phone', 'like', "%{$search}%");
             });
         }
+
+        $allowedSorts = [
+            'id',
+            'order_code',
+            'customer_name',
+            'total',
+            'status',
+            'payment_status',
+            'created_at',
+            'updated_at',
+        ];
+
+        $sortBy = (string) $request->input('sort_by', 'created_at');
+
+        if (! in_array($sortBy, $allowedSorts, true)) {
+            $sortBy = 'created_at';
+        }
+
+        $sortOrder = strtolower((string) $request->input('sort_order', $request->input('sort_direction', 'desc')));
+        $sortOrder = $sortOrder === 'asc' ? 'asc' : 'desc';
+
+        $query
+            ->orderBy($sortBy, $sortOrder)
+            ->orderByDesc('id');
 
         $paginator = $query
             ->paginate($this->resolvePerPage($request))
@@ -86,6 +126,42 @@ class MerOrderApiController extends BaseApiController
             MerOrderResource::collection($paginator->getCollection())->resolve(),
             'Orders retrieved successfully'
         );
+    }
+
+    /**
+     * Get orders summary stats
+     *
+     * @authenticated
+     */
+    public function stats(Request $request): JsonResponse
+    {
+        if (! $this->hasAdminPrivileges($request)) {
+            return $this->apiErrorResponse('Forbidden', 403);
+        }
+
+        $summary = MerOrder::query()
+            ->selectRaw('COUNT(*) as aggregate_total')
+            ->selectRaw("SUM(CASE WHEN status = 'pending' THEN 1 ELSE 0 END) as aggregate_pending")
+            ->selectRaw("SUM(CASE WHEN status IN ('confirmed', 'processing', 'shipping') THEN 1 ELSE 0 END) as aggregate_processing")
+            ->selectRaw("SUM(CASE WHEN status = 'completed' THEN 1 ELSE 0 END) as aggregate_completed")
+            ->selectRaw("SUM(CASE WHEN status = 'canceled' THEN 1 ELSE 0 END) as aggregate_canceled")
+            ->selectRaw("SUM(CASE WHEN payment_status = 'paid' THEN 1 ELSE 0 END) as aggregate_paid")
+            ->selectRaw("SUM(CASE WHEN payment_status = 'unpaid' THEN 1 ELSE 0 END) as aggregate_unpaid")
+            ->selectRaw("SUM(CASE WHEN status = 'completed' THEN total ELSE 0 END) as aggregate_revenue_completed")
+            ->selectRaw("SUM(CASE WHEN payment_status = 'paid' THEN total ELSE 0 END) as aggregate_revenue_paid")
+            ->first();
+
+        return $this->apiSuccessResponse([
+            'total' => (int) ($summary?->aggregate_total ?? 0),
+            'pending' => (int) ($summary?->aggregate_pending ?? 0),
+            'processing' => (int) ($summary?->aggregate_processing ?? 0),
+            'completed' => (int) ($summary?->aggregate_completed ?? 0),
+            'canceled' => (int) ($summary?->aggregate_canceled ?? 0),
+            'paid' => (int) ($summary?->aggregate_paid ?? 0),
+            'unpaid' => (int) ($summary?->aggregate_unpaid ?? 0),
+            'revenue_completed' => (float) ($summary?->aggregate_revenue_completed ?? 0),
+            'revenue_paid' => (float) ($summary?->aggregate_revenue_paid ?? 0),
+        ], 'Order stats retrieved successfully');
     }
 
     /**

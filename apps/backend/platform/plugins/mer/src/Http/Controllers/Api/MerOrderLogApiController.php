@@ -26,11 +26,22 @@ class MerOrderLogApiController extends BaseApiController
     public function index(Request $request): JsonResponse
     {
         $query = MerOrderLog::query()
-            ->with('order')
-            ->orderByDesc('created_at');
+            ->with('order');
+
+        if ($search = trim((string) $request->input('search', ''))) {
+            $query->where(function ($builder) use ($search): void {
+                $builder
+                    ->where('action', 'like', "%{$search}%")
+                    ->orWhere('status', 'like', "%{$search}%")
+                    ->orWhere('message', 'like', "%{$search}%")
+                    ->orWhereHas('order', function ($orderQuery) use ($search): void {
+                        $orderQuery->where('order_code', 'like', "%{$search}%");
+                    });
+            });
+        }
 
         if ($action = trim((string) $request->input('action', ''))) {
-            $query->where('action', $action);
+            $query->where('action', 'like', "%{$action}%");
         }
 
         if ($status = trim((string) $request->input('status', ''))) {
@@ -40,6 +51,20 @@ class MerOrderLogApiController extends BaseApiController
         if ($orderId = $request->input('order_id')) {
             $query->where('order_id', $orderId);
         }
+
+        $allowedSorts = ['id', 'order_id', 'action', 'status', 'created_at', 'updated_at'];
+        $sortBy = (string) $request->input('sort_by', 'created_at');
+
+        if (! in_array($sortBy, $allowedSorts, true)) {
+            $sortBy = 'created_at';
+        }
+
+        $sortOrder = strtolower((string) $request->input('sort_order', $request->input('sort_direction', 'desc')));
+        $sortOrder = $sortOrder === 'asc' ? 'asc' : 'desc';
+
+        $query
+            ->orderBy($sortBy, $sortOrder)
+            ->orderByDesc('id');
 
         $paginator = $query
             ->paginate($this->resolvePerPage($request))

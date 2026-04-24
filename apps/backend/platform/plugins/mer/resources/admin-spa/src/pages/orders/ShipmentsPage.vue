@@ -212,7 +212,10 @@ const updateStatus = async (row: Order, nextStatus: unknown) => {
     return
   }
 
-  await orderApi.updateStatus(row.id, status)
+  await orderApi.updateStatus(row.id, {
+    status,
+    payment_status: String(row.payment_status || 'unpaid') as 'unpaid' | 'paid' | 'refunded',
+  })
   ElMessage.success(`Đã cập nhật shipment ${row.order_code} -> ${status}`)
   void fetchRows()
 }
