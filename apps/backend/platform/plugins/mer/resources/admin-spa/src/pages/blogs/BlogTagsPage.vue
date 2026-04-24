@@ -209,6 +209,15 @@ const rules = {
   name: [{ required: true, message: 'Tên tag là bắt buộc', trigger: 'blur' }],
 }
 
+const toNullablePositiveInt = (value: unknown): number | null => {
+  const parsed = Number(value)
+  if (!Number.isInteger(parsed) || parsed <= 0) {
+    return null
+  }
+
+  return parsed
+}
+
 const publishedCount = computed(() => rows.value.filter((item) => item.status === 'published').length)
 const draftCount = computed(() => rows.value.filter((item) => item.status === 'draft').length)
 const pendingCount = computed(() => rows.value.filter((item) => item.status === 'pending').length)
@@ -240,13 +249,14 @@ const statusClass = (status?: string) => {
   return 'is-danger'
 }
 
-const parentName = (parentId?: number | null) => {
-  if (!parentId) {
+const parentName = (parentId?: number | string | null) => {
+  const normalizedParentId = toNullablePositiveInt(parentId)
+  if (!normalizedParentId) {
     return '-'
   }
 
-  const found = allTags.value.find((item) => item.id === parentId)
-  return found ? `${found.name} (${found.slug})` : `#${parentId}`
+  const found = allTags.value.find((item) => toNullablePositiveInt(item.id) === normalizedParentId)
+  return found ? `${found.name} (${found.slug})` : `#${normalizedParentId}`
 }
 
 const fetchRows = async () => {
@@ -273,7 +283,20 @@ const fetchRows = async () => {
 
 const loadAllTags = async () => {
   const result = await blogApi.getTags({ page: 1, per_page: 400 })
-  allTags.value = result.items
+  allTags.value = result.items.reduce<BlogTag[]>((acc, item) => {
+      const normalizedId = toNullablePositiveInt(item.id)
+      if (!normalizedId) {
+        return acc
+      }
+
+      acc.push({
+        ...item,
+        id: normalizedId,
+        parent_id: toNullablePositiveInt(item.parent_id),
+      })
+
+      return acc
+    }, [])
 }
 
 const reload = async () => {
@@ -329,7 +352,7 @@ const openEdit = (row: BlogTag) => {
     name: row.name,
     slug: row.slug,
     description: row.description || '',
-    parent_id: row.parent_id ?? null,
+    parent_id: toNullablePositiveInt(row.parent_id),
     status: (row.status as 'published' | 'draft' | 'pending') || 'published',
   })
 

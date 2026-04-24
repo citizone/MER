@@ -255,6 +255,15 @@ const rules = {
   price: [{ required: true, message: 'Giá là bắt buộc', trigger: 'blur' }],
 }
 
+const toOptionalPositiveInt = (value: unknown): number | undefined => {
+  const parsed = Number(value)
+  if (!Number.isInteger(parsed) || parsed <= 0) {
+    return undefined
+  }
+
+  return parsed
+}
+
 const resolveQuantity = (row: Product) => {
   const stockValue =
     row.quantity ??
@@ -317,7 +326,19 @@ const lowStockCount = computed(() => rows.value.filter((row) => resolveQuantity(
 
 const fetchCategories = async () => {
   const list = await categoryApi.getAll({ page: 1, per_page: 200 })
-  categoryOptions.value = list.items
+  categoryOptions.value = list.items.reduce<Category[]>((acc, item) => {
+      const normalizedId = toOptionalPositiveInt(item.id)
+      if (!normalizedId) {
+        return acc
+      }
+
+      acc.push({
+        ...item,
+        id: normalizedId,
+      })
+
+      return acc
+    }, [])
 }
 
 const fetchRows = async () => {
@@ -417,7 +438,7 @@ const openEdit = (row: Product) => {
     price: originalPrice,
     sale_price: normalizedSalePrice,
     quantity: resolveQuantity(row),
-    category_id: row.category_id ?? row.category?.id,
+    category_id: toOptionalPositiveInt(row.category_id ?? row.category?.id),
     status: (['published', 'draft', 'pending'].includes(row.status) ? row.status : 'draft') as
       | 'published'
       | 'draft'
