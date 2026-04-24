@@ -18,23 +18,7 @@ $resolveDocsPath = static function (string $fileName): ?string {
     return null;
 };
 
-$filterOpenApiPaths = static function (array $spec): array {
-    $paths = $spec['paths'] ?? [];
-
-    if (! is_array($paths)) {
-        $spec['paths'] = [];
-
-        return $spec;
-    }
-
-    $spec['paths'] = collect($paths)
-        ->filter(fn (mixed $operations, string $path): bool => str_starts_with($path, '/api/v1/mer'))
-        ->all();
-
-    return $spec;
-};
-
-$readFilteredOpenApi = static function () use ($resolveDocsPath, $filterOpenApiPaths): ?array {
+$readOpenApi = static function () use ($resolveDocsPath): ?array {
     $sourcePath = $resolveDocsPath('openapi.yaml');
 
     if (! $sourcePath) {
@@ -47,18 +31,18 @@ $readFilteredOpenApi = static function () use ($resolveDocsPath, $filterOpenApiP
         return null;
     }
 
-    return $filterOpenApiPaths($spec);
+    return $spec;
 };
 
-Route::get('/docs', function () use ($readFilteredOpenApi) {
-    $spec = $readFilteredOpenApi();
+Route::get('/docs', function () use ($readOpenApi) {
+    $spec = $readOpenApi();
 
     if (! $spec) {
         abort(404);
     }
 
-    $title = (string) ($spec['info']['title'] ?? 'MER API Documentation');
-    $description = (string) ($spec['info']['description'] ?? 'RESTful API documentation for MER plugin only.');
+    $title = (string) ($spec['info']['title'] ?? 'API Documentation');
+    $description = (string) ($spec['info']['description'] ?? 'RESTful API documentation.');
 
     $rows = collect((array) ($spec['paths'] ?? []))
         ->flatMap(function (array $operations, string $path): array {
@@ -130,8 +114,8 @@ HTML;
     return response($html, 200, ['Content-Type' => 'text/html; charset=UTF-8']);
 });
 
-Route::get('/docs.openapi', function () use ($readFilteredOpenApi) {
-    $spec = $readFilteredOpenApi();
+Route::get('/docs.openapi', function () use ($readOpenApi) {
+    $spec = $readOpenApi();
 
     if (! $spec) {
         abort(404);
@@ -156,53 +140,6 @@ Route::get('/docs.postman', function () use ($resolveDocsPath) {
     if (! is_array($collection)) {
         abort(404);
     }
-
-    $filterItems = function (array $items) use (&$filterItems): array {
-        $result = [];
-
-        foreach ($items as $item) {
-            if (! is_array($item)) {
-                continue;
-            }
-
-            if (isset($item['item']) && is_array($item['item'])) {
-                $children = $filterItems($item['item']);
-
-                if ($children !== []) {
-                    $item['item'] = $children;
-                    $result[] = $item;
-                }
-
-                continue;
-            }
-
-            $request = $item['request'] ?? null;
-            if (! is_array($request)) {
-                continue;
-            }
-
-            $url = $request['url'] ?? null;
-            $raw = '';
-
-            if (is_string($url)) {
-                $raw = $url;
-            } elseif (is_array($url)) {
-                $raw = (string) ($url['raw'] ?? '');
-
-                if ($raw === '' && isset($url['path']) && is_array($url['path'])) {
-                    $raw = '/' . implode('/', $url['path']);
-                }
-            }
-
-            if ($raw !== '' && str_contains($raw, '/api/v1/mer')) {
-                $result[] = $item;
-            }
-        }
-
-        return $result;
-    };
-
-    $collection['item'] = $filterItems((array) ($collection['item'] ?? []));
 
     return response(
         json_encode($collection, JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES),

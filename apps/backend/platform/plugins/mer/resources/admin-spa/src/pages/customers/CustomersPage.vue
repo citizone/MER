@@ -35,86 +35,63 @@
     </section>
 
     <el-card class="mer-panel" shadow="never">
-      <div class="mer-toolbar">
-        <div class="mer-toolbar__left">
-          <el-input
-            v-model="query.search"
-            style="width: 280px"
-            :prefix-icon="Search"
-            clearable
-            placeholder="Tìm theo email, tên, số điện thoại"
-            @input="debouncedSearch"
-          />
-          <el-select v-model="query.status" placeholder="Trạng thái" clearable style="width: 150px" @change="reload">
-            <el-option label="Active" value="active" />
-            <el-option label="Inactive" value="inactive" />
-          </el-select>
-          <el-select v-model="query.role" placeholder="Vai trò" clearable style="width: 150px" @change="reload">
-            <el-option label="Customer" value="customer" />
-            <el-option label="Affiliate" value="affiliate" />
-            <el-option label="Admin" value="admin" />
-          </el-select>
-        </div>
-        <div class="mer-toolbar__right">
-          <el-button :icon="Refresh" @click="reload">Làm mới</el-button>
-        </div>
-      </div>
+      <MerDataTable
+        title="Danh sách khách hàng"
+        note="Table Vue tái sử dụng: tìm kiếm thông minh, lọc cơ bản/nâng cao, chọn nhiều, sắp xếp, CRUD, bulk delete, phân trang."
+        :rows="rows"
+        :columns="tableColumns"
+        :filters="tableFilters"
+        :loading="loading"
+        row-key="id"
+        search-enabled
+        search-placeholder="Tìm theo email, tên, số điện thoại"
+        :search-value="query.search"
+        :filter-values="tableFilterValues"
+        selection="multiple"
+        :row-actions="rowActions"
+        :bulk-actions="bulkActions"
+        :pagination="tablePagination"
+        :show-create="true"
+        create-label="Thêm khách hàng"
+        :default-sort="{ prop: query.sort_by, order: query.sort_direction === 'asc' ? 'ascending' : 'descending' }"
+        @create="openCreate"
+        @refresh="reload"
+        @update:search-value="query.search = $event"
+        @update:filter-values="handleFilterModelUpdate"
+        @query-change="handleQueryChange"
+        @page-change="handlePageChange"
+        @size-change="handleSizeChange"
+        @sort-change="handleSortChange"
+        @selection-change="handleSelectionChange"
+        @row-action="handleRowAction"
+        @bulk-action="handleBulkAction"
+      >
+        <template #cell-customer="{ row }">
+          <div class="cell-main">
+            <strong>{{ displayName(row) }}</strong>
+            <small>{{ row.email }}</small>
+          </div>
+        </template>
 
-      <el-table v-loading="loading" :data="rows" stripe border>
-        <el-table-column prop="id" label="ID" width="80" />
-        <el-table-column label="Khách hàng" min-width="220">
-          <template #default="{ row }">
-            <div class="cell-main">
-              <strong>{{ displayName(row) }}</strong>
-              <small>{{ row.email }}</small>
-            </div>
-          </template>
-        </el-table-column>
-        <el-table-column label="Liên hệ" min-width="170">
-          <template #default="{ row }">
-            <div class="cell-main">
-              <strong>{{ row.phone_number || '-' }}</strong>
-              <small>{{ row.city || '-' }}</small>
-            </div>
-          </template>
-        </el-table-column>
-        <el-table-column label="Vai trò" width="130">
-          <template #default="{ row }">
-            <span class="mer-status-pill" :class="roleClass(row.role)">{{ row.role || 'customer' }}</span>
-          </template>
-        </el-table-column>
-        <el-table-column label="Trạng thái" width="130">
-          <template #default="{ row }">
-            <span class="mer-status-pill" :class="row.status === 'active' ? 'is-success' : 'is-danger'">
-              {{ row.status }}
-            </span>
-          </template>
-        </el-table-column>
-        <el-table-column prop="affiliate_status" label="Affiliate" width="130" />
-        <el-table-column label="Ngày tạo" width="170">
-          <template #default="{ row }">{{ formatDate(row.created_at) }}</template>
-        </el-table-column>
-        <el-table-column label="Thao tác" width="160" fixed="right">
-          <template #default="{ row }">
-            <el-space>
-              <el-button link type="primary" @click="openEdit(row)">Sửa</el-button>
-              <el-button link type="danger" @click="remove(row)">Xóa</el-button>
-            </el-space>
-          </template>
-        </el-table-column>
-      </el-table>
+        <template #cell-contact="{ row }">
+          <div class="cell-main">
+            <strong>{{ row.phone_number || '-' }}</strong>
+            <small>{{ row.city || '-' }}</small>
+          </div>
+        </template>
 
-      <div class="table-pagination">
-        <el-pagination
-          v-model:current-page="pagination.page"
-          v-model:page-size="pagination.per_page"
-          :page-sizes="[10, 20, 50, 100]"
-          :total="pagination.total"
-          layout="total, sizes, prev, pager, next, jumper"
-          @current-change="reload"
-          @size-change="onSizeChange"
-        />
-      </div>
+        <template #cell-role="{ row }">
+          <span class="mer-status-pill" :class="roleClass(row.role)">{{ row.role || 'customer' }}</span>
+        </template>
+
+        <template #cell-status="{ row }">
+          <span class="mer-status-pill" :class="row.status === 'active' ? 'is-success' : 'is-danger'">
+            {{ row.status }}
+          </span>
+        </template>
+
+        <template #cell-created_at="{ row }">{{ formatDate(row.created_at) }}</template>
+      </MerDataTable>
     </el-card>
 
     <el-dialog v-model="dialog.visible" :title="dialog.mode === 'create' ? 'Thêm khách hàng' : 'Sửa khách hàng'" width="720px">
@@ -203,12 +180,14 @@
 
 <script setup lang="ts">
 import { computed, onMounted, reactive, ref } from 'vue'
-import { Search, Plus, Refresh } from '@element-plus/icons-vue'
-import { debounce } from 'lodash-es'
+import { Plus } from '@element-plus/icons-vue'
 import dayjs from 'dayjs'
 import { ElMessage, ElMessageBox } from 'element-plus'
+import MerDataTable from '@/components/common/MerDataTable.vue'
 import { customerApi } from '@/api/customers'
-import type { Customer, MerListResult } from '@/types'
+import type { Customer, Filter, MerListResult, TableColumn } from '@/types'
+
+type RowData = Record<string, any>
 
 const loading = ref(false)
 const saving = ref(false)
@@ -225,7 +204,12 @@ const query = reactive({
   search: '',
   status: '',
   role: '',
+  affiliate_status: '',
+  sort_by: 'created_at',
+  sort_direction: 'desc' as 'asc' | 'desc',
 })
+
+const selectedRows = ref<Customer[]>([])
 
 const dialog = reactive({
   visible: false,
@@ -272,6 +256,75 @@ const roleClass = (role?: string) => {
   return 'is-info'
 }
 
+const tableColumns: TableColumn[] = [
+  { key: 'id', prop: 'id', label: 'ID', width: 90, sortable: true, required: true },
+  { key: 'customer', prop: 'full_name', label: 'Khách hàng', minWidth: 240, sortable: true, required: true },
+  { key: 'contact', prop: 'phone_number', label: 'Liên hệ', minWidth: 180 },
+  { key: 'role', prop: 'role', label: 'Vai trò', width: 130, sortable: true },
+  { key: 'status', prop: 'status', label: 'Trạng thái', width: 130, sortable: true },
+  { key: 'affiliate_status', prop: 'affiliate_status', label: 'Affiliate', width: 130, sortable: true },
+  { key: 'created_at', prop: 'created_at', label: 'Ngày tạo', width: 170, sortable: true },
+]
+
+const tableFilters: Filter[] = [
+  {
+    key: 'status',
+    label: 'Trạng thái',
+    type: 'select',
+    width: 160,
+    options: [
+      { label: 'Active', value: 'active' },
+      { label: 'Inactive', value: 'inactive' },
+    ],
+  },
+  {
+    key: 'role',
+    label: 'Vai trò',
+    type: 'select',
+    width: 160,
+    options: [
+      { label: 'Customer', value: 'customer' },
+      { label: 'Affiliate', value: 'affiliate' },
+      { label: 'Admin', value: 'admin' },
+    ],
+  },
+  {
+    key: 'affiliate_status',
+    label: 'Affiliate status',
+    type: 'select',
+    width: 180,
+    advanced: true,
+    options: [
+      { label: 'Inactive', value: 'inactive' },
+      { label: 'Pending', value: 'pending' },
+      { label: 'Active', value: 'active' },
+      { label: 'Rejected', value: 'rejected' },
+    ],
+  },
+]
+
+const rowActions = [
+  { key: 'edit', label: 'Sửa', type: 'primary' as const },
+  { key: 'delete', label: 'Xóa', type: 'danger' as const },
+]
+
+const bulkActions = [
+  { key: 'bulk-delete', label: 'Xóa đã chọn', type: 'danger' as const },
+]
+
+const tableFilterValues = computed<Record<string, unknown>>(() => ({
+  status: query.status || undefined,
+  role: query.role || undefined,
+  affiliate_status: query.affiliate_status || undefined,
+}))
+
+const tablePagination = computed(() => ({
+  page: pagination.page,
+  perPage: pagination.per_page,
+  total: pagination.total,
+  pageSizes: [10, 20, 50, 100],
+}))
+
 const displayName = (row: Customer) => {
   return row.full_name || `${row.first_name || ''} ${row.last_name || ''}`.trim() || row.name || '-'
 }
@@ -294,6 +347,9 @@ const fetchRows = async () => {
       search: query.search,
       status: query.status,
       role: query.role,
+      affiliate_status: query.affiliate_status,
+      sort_by: query.sort_by,
+      sort_direction: query.sort_direction,
     })
 
     rows.value = result.items
@@ -310,14 +366,41 @@ const reload = () => {
   fetchRows()
 }
 
-const debouncedSearch = debounce(() => {
-  pagination.page = 1
-  fetchRows()
-}, 450)
+const handleFilterModelUpdate = (values: Record<string, unknown>) => {
+  query.status = String(values.status || '')
+  query.role = String(values.role || '')
+  query.affiliate_status = String(values.affiliate_status || '')
+}
 
-const onSizeChange = () => {
+const handleQueryChange = (payload: { search: string; filters: Record<string, unknown> }) => {
+  query.search = payload.search || ''
+  query.status = String(payload.filters.status || '')
+  query.role = String(payload.filters.role || '')
+  query.affiliate_status = String(payload.filters.affiliate_status || '')
   pagination.page = 1
   fetchRows()
+}
+
+const handlePageChange = (page: number) => {
+  pagination.page = page
+  fetchRows()
+}
+
+const handleSizeChange = (size: number) => {
+  pagination.per_page = size
+  pagination.page = 1
+  fetchRows()
+}
+
+const handleSortChange = (payload: { prop: string; order: 'asc' | 'desc' | '' }) => {
+  query.sort_by = payload.prop || 'created_at'
+  query.sort_direction = payload.order || 'desc'
+  pagination.page = 1
+  fetchRows()
+}
+
+const handleSelectionChange = (selection: RowData[]) => {
+  selectedRows.value = selection as Customer[]
 }
 
 const resetForm = () => {
@@ -362,6 +445,46 @@ const openEdit = (row: Customer) => {
   dialog.visible = true
 }
 
+const handleRowAction = async (payload: { key: string; row: RowData; index: number }) => {
+  const row = payload.row as Customer
+
+  if (payload.key === 'edit') {
+    openEdit(row)
+
+    return
+  }
+
+  if (payload.key === 'delete') {
+    await remove(row)
+  }
+}
+
+const handleBulkAction = async (payload: { key: string; rows: RowData[] }) => {
+  if (payload.key !== 'bulk-delete') {
+    return
+  }
+
+  const rows = payload.rows as Customer[]
+  const ids = rows.map((row) => Number(row.id)).filter((id) => Number.isInteger(id) && id > 0)
+
+  if (!ids.length) {
+    ElMessage.warning('Vui lòng chọn ít nhất 1 khách hàng')
+
+    return
+  }
+
+  await ElMessageBox.confirm(`Xóa ${ids.length} khách hàng đã chọn?`, 'Xác nhận', {
+    type: 'warning',
+    confirmButtonText: 'Xóa',
+    cancelButtonText: 'Hủy',
+  })
+
+  await customerApi.bulkDelete(ids)
+  ElMessage.success('Đã xóa khách hàng đã chọn')
+  selectedRows.value = []
+  fetchRows()
+}
+
 const submit = async () => {
   await formRef.value?.validate()
   saving.value = true
@@ -400,12 +523,6 @@ onMounted(() => {
 </script>
 
 <style scoped>
-.table-pagination {
-  display: flex;
-  justify-content: flex-end;
-  margin-top: 12px;
-}
-
 .cell-main {
   display: flex;
   flex-direction: column;

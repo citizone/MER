@@ -43,8 +43,14 @@ class MerCustomerActivityLog extends Model
 
     public static function log(string $action, ?int $customerId = null, ?string $description = null, array $metadata = []): void
     {
+        $exchangeId = null;
+
+        if ($customerId !== null) {
+            $exchangeId = MerCustomer::query()->find($customerId)?->exchange_id;
+        }
+
         static::create([
-            'exchange_id' => optional(MerCustomer::query()->select('exchange_id')->find($customerId))->exchange_id,
+            'exchange_id' => $exchangeId,
             'customer_id' => $customerId,
             'action' => $action,
             'ip_address' => request()->ip(),

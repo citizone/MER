@@ -41,8 +41,14 @@ class MerOrderLog extends BaseModel
 
     public static function log(?int $orderId, string $action, string $status, string $message, ?array $metadata = null): void
     {
+        $exchangeId = null;
+
+        if ($orderId !== null) {
+            $exchangeId = MerOrder::query()->find($orderId)?->exchange_id;
+        }
+
         self::create([
-            'exchange_id' => optional(MerOrder::query()->select('exchange_id')->find($orderId))->exchange_id,
+            'exchange_id' => $exchangeId,
             'order_id' => $orderId,
             'action' => $action,
             'status' => $status,

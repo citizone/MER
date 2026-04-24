@@ -6,15 +6,15 @@ use Knuckles\Scribe\Extracting\Strategies;
 use function Knuckles\Scribe\Config\configureStrategy;
 
 return [
-    'title' => config('app.name') . ' MER API Documentation',
-    'description' => 'RESTful API documentation for MER plugin only.',
-    'intro_text' => 'This documentation only includes endpoints under `/api/v1/mer`.',
+    'title' => config('app.name') . ' API Documentation',
+    'description' => 'RESTful API documentation for all available API endpoints.',
+    'intro_text' => 'This documentation includes endpoints under `/api/v1*` and `/api/test-api`.',
     'base_url' => config('app.url'),
 
     'routes' => [
         [
             'match' => [
-                'prefixes' => ['api/v1/mer*'],
+                'prefixes' => ['api/v1*', 'api/test-api'],
                 'domains' => ['*'],
             ],
             'include' => [],
@@ -54,7 +54,7 @@ return [
         'name' => 'Authorization',
         'use_value' => env('SCRIBE_AUTH_KEY'),
         'placeholder' => '{YOUR_AUTH_KEY}',
-        'extra_info' => 'Use a valid MER bearer token.',
+        'extra_info' => 'Use a valid bearer token for protected endpoints.',
     ],
 
     'example_languages' => ['bash', 'javascript'],

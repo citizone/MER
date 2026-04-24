@@ -276,13 +276,13 @@ class BaseServiceProvider extends ServiceProvider
             ],
             'scribe.type' => $this->app->environment('testing') ? 'laravel' : 'static',
             'scribe.assets_directory' => 'vendor/core/packages/api',
-            'scribe.title' => config('app.name') . ' MER API Documentation',
-            'scribe.description' => 'RESTful API documentation for MER plugin only.',
-            'scribe.intro_text' => 'This documentation only includes endpoints under `/api/v1/mer`.',
+            'scribe.title' => config('app.name') . ' API Documentation',
+            'scribe.description' => 'RESTful API documentation for all available API endpoints.',
+            'scribe.intro_text' => 'This documentation includes endpoints under `/api/v1*` and `/api/test-api`.',
             'scribe.routes' => [
                 [
                     'match' => [
-                        'prefixes' => ['api/v1/mer', 'api/v1/mer/*'],
+                        'prefixes' => ['api/v1', 'api/v1/*', 'api/test-api'],
                         'domains' => ['*'],
                     ],
                     'include' => [],
@@ -297,7 +297,7 @@ class BaseServiceProvider extends ServiceProvider
             ],
             'scribe.auth.in' => 'bearer',
             'scribe.auth.name' => 'Authorization',
-            'scribe.auth.extra_info' => 'Use a valid MER bearer token.',
+            'scribe.auth.extra_info' => 'Use a valid bearer token for protected endpoints.',
         ]);
 
         if (

@@ -47,8 +47,14 @@ class MerPaymentLog extends Model
         ?array $requestData = null,
         ?array $responseData = null
     ): void {
+        $exchangeId = null;
+
+        if ($transactionId !== null) {
+            $exchangeId = MerPaymentTransaction::query()->find($transactionId)?->exchange_id;
+        }
+
         self::create([
-            'exchange_id' => optional(MerPaymentTransaction::query()->select('exchange_id')->find($transactionId))->exchange_id,
+            'exchange_id' => $exchangeId,
             'transaction_id' => $transactionId,
             'action' => $action,
             'status' => $status,

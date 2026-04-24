@@ -39,8 +39,10 @@ class MerProductActivityLog extends BaseModel
 
     public static function log(string $action, int $productId, ?string $description = null): void
     {
+        $exchangeId = MerProduct::query()->find($productId)?->exchange_id;
+
         self::create([
-            'exchange_id' => optional(MerProduct::query()->select('exchange_id')->find($productId))->exchange_id,
+            'exchange_id' => $exchangeId,
             'product_id' => $productId,
             'action' => $action,
             'description' => $description,
