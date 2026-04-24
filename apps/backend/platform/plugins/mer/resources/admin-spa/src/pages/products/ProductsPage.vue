@@ -264,6 +264,57 @@ const toOptionalPositiveInt = (value: unknown): number | undefined => {
   return parsed
 }
 
+const upsertCategoryOption = (raw: Partial<Category> & { id?: unknown }): boolean => {
+  const normalizedId = toOptionalPositiveInt(raw.id)
+  if (!normalizedId) {
+    return false
+  }
+
+  const normalized: Category = {
+    ...(raw as Category),
+    id: normalizedId,
+    name: String(raw.name || `#${normalizedId}`),
+    slug: String(raw.slug || `category-${normalizedId}`),
+    status: (raw.status as Category['status']) || 'active',
+  }
+
+  const existingIndex = categoryOptions.value.findIndex((item) => item.id === normalizedId)
+  if (existingIndex >= 0) {
+    categoryOptions.value[existingIndex] = {
+      ...categoryOptions.value[existingIndex],
+      ...normalized,
+      id: normalizedId,
+    }
+    return true
+  }
+
+  categoryOptions.value.push(normalized)
+  return true
+}
+
+const ensureCategoryOption = async (categoryId: unknown, category?: Product['category'] | null) => {
+  const normalizedId = toOptionalPositiveInt(categoryId)
+  if (!normalizedId) {
+    return
+  }
+
+  const exists = categoryOptions.value.some((item) => item.id === normalizedId)
+  if (exists) {
+    return
+  }
+
+  if (category && upsertCategoryOption({ id: category.id, name: category.name, slug: category.slug, status: 'active' })) {
+    return
+  }
+
+  try {
+    const detail = await categoryApi.getById(normalizedId)
+    upsertCategoryOption(detail)
+  } catch {
+    upsertCategoryOption({ id: normalizedId, name: `#${normalizedId}`, slug: `category-${normalizedId}`, status: 'active' })
+  }
+}
+
 const resolveQuantity = (row: Product) => {
   const stockValue =
     row.quantity ??
@@ -413,7 +464,7 @@ const openCreate = () => {
   dialog.visible = true
 }
 
-const openEdit = (row: Product) => {
+const openEdit = async (row: Product) => {
   dialog.mode = 'edit'
   dialog.editingId = row.id
 
@@ -429,6 +480,12 @@ const openEdit = (row: Product) => {
 
   const normalizedSalePrice =
     rawSalePrice > 0 && rawSalePrice < originalPrice ? rawSalePrice : 0
+  const normalizedCategoryId = toOptionalPositiveInt(row.category_id ?? row.category?.id)
+
+  if (categoryOptions.value.length === 0) {
+    await fetchCategories()
+  }
+  await ensureCategoryOption(normalizedCategoryId, row.category)
 
   Object.assign(form, {
     name: row.name,
@@ -438,7 +495,7 @@ const openEdit = (row: Product) => {
     price: originalPrice,
     sale_price: normalizedSalePrice,
     quantity: resolveQuantity(row),
-    category_id: toOptionalPositiveInt(row.category_id ?? row.category?.id),
+    category_id: normalizedCategoryId,
     status: (['published', 'draft', 'pending'].includes(row.status) ? row.status : 'draft') as
       | 'published'
       | 'draft'
