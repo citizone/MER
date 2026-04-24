@@ -1,0 +1,1 @@
+import{B as s,H as n,L as a,P as o}from"./vue-vendor-D7DbXOYz.js";const t={class:"blogs-page"},g=s({__name:"BlogsPage",setup(l){return(p,e)=>(n(),a("div",t,[...e[0]||(e[0]=[o("h1",null,"Blogs Management",-1),o("p",null,"Blogs page - Coming soon",-1)])]))}});export{g as default};

@@ -1,0 +1,1 @@
+import{B as o,H as s,L as t,P as a}from"./vue-vendor-D7DbXOYz.js";const n={class:"categories-page"},g=o({__name:"CategoriesPage",setup(r){return(i,e)=>(s(),t("div",n,[...e[0]||(e[0]=[a("h1",null,"Categories Management",-1),a("p",null,"Categories page - Coming soon",-1)])]))}});export{g as default};

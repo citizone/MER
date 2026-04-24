@@ -1,0 +1,1 @@
+import{B as t,H as n,L as o,P as a}from"./vue-vendor-D7DbXOYz.js";const s={class:"affiliate-page"},p=t({__name:"AffiliatePage",setup(i){return(l,e)=>(n(),o("div",s,[...e[0]||(e[0]=[a("h1",null,"Affiliate Management",-1),a("p",null,"Affiliate page - Coming soon",-1)])]))}});export{p as default};

@@ -1,0 +1,1 @@
+import{B as r,H as n,L as o,P as s}from"./vue-vendor-D7DbXOYz.js";const a={class:"orders-page"},l=r({__name:"OrdersPage",setup(t){return(p,e)=>(n(),o("div",a,[...e[0]||(e[0]=[s("h1",null,"Orders Management",-1),s("p",null,"Orders page - Coming soon",-1)])]))}});export{l as default};

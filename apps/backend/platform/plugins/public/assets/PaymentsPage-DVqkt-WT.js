@@ -1,0 +1,1 @@
+import{B as a,H as s,L as t,P as n}from"./vue-vendor-D7DbXOYz.js";const o={class:"payments-page"},l=a({__name:"PaymentsPage",setup(m){return(p,e)=>(s(),t("div",o,[...e[0]||(e[0]=[n("h1",null,"Payments Management",-1),n("p",null,"Payments page - Coming soon",-1)])]))}});export{l as default};

@@ -1,0 +1,1 @@
+import{B as s,H as t,L as n,P as o}from"./vue-vendor-D7DbXOYz.js";const a={class:"reports-page"},m=s({__name:"ReportsPage",setup(r){return(p,e)=>(t(),n("div",a,[...e[0]||(e[0]=[o("h1",null,"Reports Management",-1),o("p",null,"Reports page - Coming soon",-1)])]))}});export{m as default};

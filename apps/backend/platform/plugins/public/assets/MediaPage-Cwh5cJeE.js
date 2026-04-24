@@ -1,0 +1,1 @@
+import{B as n,H as o,L as s,P as a}from"./vue-vendor-D7DbXOYz.js";const t={class:"media-page"},d=n({__name:"MediaPage",setup(i){return(p,e)=>(o(),s("div",t,[...e[0]||(e[0]=[a("h1",null,"Media Management",-1),a("p",null,"Media page - Coming soon",-1)])]))}});export{d as default};

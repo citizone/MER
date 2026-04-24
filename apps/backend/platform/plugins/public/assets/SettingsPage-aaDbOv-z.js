@@ -1,0 +1,1 @@
+import{B as n,H as s,L as a,P as t}from"./vue-vendor-D7DbXOYz.js";const o={class:"settings-page"},g=n({__name:"SettingsPage",setup(i){return(p,e)=>(s(),a("div",o,[...e[0]||(e[0]=[t("h1",null,"Settings Management",-1),t("p",null,"Settings page - Coming soon",-1)])]))}});export{g as default};
