@@ -1,5 +1,10 @@
 <?php
 
+use Knuckles\Scribe\Config\Defaults;
+use Knuckles\Scribe\Extracting\Strategies;
+
+use function Knuckles\Scribe\Config\configureStrategy;
+
 return [
     'title' => config('app.name') . ' MER API Documentation',
     'description' => 'RESTful API documentation for MER plugin only.',
@@ -9,7 +14,7 @@ return [
     'routes' => [
         [
             'match' => [
-                'prefixes' => ['api/v1/mer/*'],
+                'prefixes' => ['api/v1/mer*'],
                 'domains' => ['*'],
             ],
             'include' => [],
@@ -79,15 +84,38 @@ return [
         'models_source' => ['factoryCreate', 'factoryMake', 'databaseFirst'],
     ],
 
-    // Keep these keys for compatibility; defaults may be resolved by installed Scribe version.
     'strategies' => [
-        'metadata' => [],
-        'headers' => [],
-        'urlParameters' => [],
-        'queryParameters' => [],
-        'bodyParameters' => [],
-        'responses' => [],
-        'responseFields' => [],
+        'metadata' => [
+            ...Defaults::METADATA_STRATEGIES,
+        ],
+        'headers' => [
+            ...Defaults::HEADERS_STRATEGIES,
+            Strategies\StaticData::withSettings(data: [
+                'Content-Type' => 'application/json',
+                'Accept' => 'application/json',
+            ]),
+        ],
+        'urlParameters' => [
+            ...Defaults::URL_PARAMETERS_STRATEGIES,
+        ],
+        'queryParameters' => [
+            ...Defaults::QUERY_PARAMETERS_STRATEGIES,
+        ],
+        'bodyParameters' => [
+            ...Defaults::BODY_PARAMETERS_STRATEGIES,
+        ],
+        'responses' => configureStrategy(
+            Defaults::RESPONSES_STRATEGIES,
+            Strategies\Responses\ResponseCalls::withSettings(
+                only: ['GET *'],
+                config: [
+                    'app.debug' => false,
+                ]
+            )
+        ),
+        'responseFields' => [
+            ...Defaults::RESPONSE_FIELDS_STRATEGIES,
+        ],
     ],
 
     'database_connections_to_transact' => [config('database.default')],
