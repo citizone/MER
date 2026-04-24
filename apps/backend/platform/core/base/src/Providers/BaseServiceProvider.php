@@ -286,7 +286,40 @@ class BaseServiceProvider extends ServiceProvider
                         'domains' => ['*'],
                     ],
                     'include' => [],
-                    'exclude' => [],
+                    'exclude' => [
+                        // Hide backward-compatible aliases to reduce duplicate endpoints in docs.
+                        'api/v1/mer/customers',
+                        'api/v1/mer/customers/*',
+                        'api/v1/mer/admin-hub/users',
+                        'api/v1/mer/admin-hub/users/*',
+                        'api/v1/mer/admin-hub/roles',
+                        'api/v1/mer/admin-hub/roles/*',
+                        'api/v1/mer/admin-hub/permissions',
+                        'api/v1/mer/admin-hub/permissions/*',
+
+                        // Keep public discount read APIs, hide legacy write aliases.
+                        'GET api/v1/mer/discounts/options',
+                        'GET api/v1/mer/discounts/stats',
+                        'POST api/v1/mer/discounts',
+                        'POST api/v1/mer/discounts/bulk',
+                        'PUT api/v1/mer/discounts/{id}',
+                        'PATCH api/v1/mer/discounts/{id}',
+                        'DELETE api/v1/mer/discounts/{id}',
+
+                        // Singular legacy aliases (plural routes are canonical).
+                        'GET api/v1/mer/payment-method/{id}',
+                        'PUT api/v1/mer/payment-method/{id}',
+                        'DELETE api/v1/mer/payment-method/{id}',
+                        'GET api/v1/mer/payment-transaction/{id}',
+                        'PUT api/v1/mer/payment-transaction/{id}/status',
+                        'GET api/v1/mer/payment-setting/{key}',
+                        'GET api/v1/mer/order-setting/{key}',
+                        'DELETE api/v1/mer/order-log/{id}',
+                        'DELETE api/v1/mer/payment-log/{id}',
+                        'GET api/v1/mer/order/{id}',
+                        'PUT api/v1/mer/order/{id}/status',
+                        'DELETE api/v1/mer/order/{id}',
+                    ],
                     'apply' => [
                         'headers' => [
                             'Authorization' => 'Bearer {token}',
