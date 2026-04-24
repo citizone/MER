@@ -518,7 +518,15 @@ class PluginService
             return self::$activatedPlugins;
         }
 
-        $cacheEnabled = Setting::get('plugin_cache_enabled', true);
+        $existingPlugins = BaseHelper::scanFolder(plugin_path());
+        $fallbackPlugins = self::getFallbackActivatedPlugins($existingPlugins);
+        $cacheEnabled = true;
+
+        try {
+            $cacheEnabled = (bool) Setting::get('plugin_cache_enabled', true);
+        } catch (Throwable) {
+            $cacheEnabled = true;
+        }
 
         if (
             $cacheEnabled
@@ -526,30 +534,31 @@ class PluginService
             && ! app()->runningInConsole()
             && ($activatedPlugins = Cache::get($key))
         ) {
+            $activatedPlugins = self::normalizeActivatedPlugins((array) $activatedPlugins, $existingPlugins, $fallbackPlugins);
             self::$activatedPlugins = $activatedPlugins;
 
             return $activatedPlugins;
         }
 
-        $activatedPlugins = Setting::get('activated_plugins');
+        $activatedPlugins = [];
 
-        if (! $activatedPlugins) {
-            return [];
+        try {
+            $rawActivatedPlugins = Setting::get('activated_plugins');
+
+            if (is_array($rawActivatedPlugins)) {
+                $activatedPlugins = $rawActivatedPlugins;
+            } elseif (is_string($rawActivatedPlugins) && $rawActivatedPlugins !== '') {
+                $decodedPlugins = json_decode($rawActivatedPlugins, true);
+
+                if (is_array($decodedPlugins)) {
+                    $activatedPlugins = $decodedPlugins;
+                }
+            }
+        } catch (Throwable) {
+            $activatedPlugins = [];
         }
 
-        $activatedPlugins = json_decode($activatedPlugins, true);
-
-        if (! $activatedPlugins) {
-            return [];
-        }
-
-        $plugins = array_unique($activatedPlugins);
-
-        $existingPlugins = BaseHelper::scanFolder(plugin_path());
-
-        $activatedPlugins = array_diff($plugins, array_diff($plugins, $existingPlugins));
-
-        $activatedPlugins = array_values($activatedPlugins);
+        $activatedPlugins = self::normalizeActivatedPlugins($activatedPlugins, $existingPlugins, $fallbackPlugins);
 
         if ($cacheEnabled) {
             Cache::put('core_installed_plugins', $activatedPlugins, Carbon::now()->addMinutes(30));
@@ -558,6 +567,39 @@ class PluginService
         self::$activatedPlugins = $activatedPlugins;
 
         return $activatedPlugins;
+    }
+
+    protected static function normalizeActivatedPlugins(
+        array $plugins,
+        array $existingPlugins,
+        array $fallbackPlugins = []
+    ): array {
+        $plugins = array_values(array_unique(array_filter(
+            $plugins,
+            static fn (mixed $plugin): bool => is_string($plugin) && $plugin !== ''
+        )));
+
+        if (! $plugins) {
+            $plugins = $fallbackPlugins;
+        }
+
+        return array_values(array_intersect($plugins, $existingPlugins));
+    }
+
+    protected static function getFallbackActivatedPlugins(array $existingPlugins): array
+    {
+        $fallbackPlugins = config('core.base.general.default_activated_plugins', ['mer']);
+
+        if (! is_array($fallbackPlugins)) {
+            $fallbackPlugins = [];
+        }
+
+        $fallbackPlugins = array_values(array_unique(array_filter(array_map(
+            static fn (mixed $plugin): string => is_string($plugin) ? trim($plugin) : '',
+            $fallbackPlugins
+        ))));
+
+        return array_values(array_intersect($fallbackPlugins, $existingPlugins));
     }
 
     public static function getInstalledPlugins(): array
