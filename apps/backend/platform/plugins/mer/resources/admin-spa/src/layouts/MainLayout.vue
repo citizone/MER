@@ -110,9 +110,9 @@
               @change="handleQuickNavigate"
             >
               <el-option
-                v-for="item in flatMenu"
+                v-for="item in quickNavOptions"
                 :key="item.path"
-                :label="item.title"
+                :label="item.label"
                 :value="item.path"
               />
             </el-select>
@@ -234,6 +234,11 @@ interface MenuSection {
   items: MenuItem[]
 }
 
+interface QuickNavOption {
+  path: string
+  label: string
+}
+
 const route = useRoute()
 const router = useRouter()
 
@@ -257,67 +262,70 @@ const currentAdmin = computed<Record<string, unknown> | null>(() => authSession.
 
 const menuSections = computed<MenuSection[]>(() => [
   {
-    key: 'core',
-    title: 'Core',
+    key: 'overview',
+    title: 'Tổng quan',
     icon: 'HomeFilled',
     items: [
       { path: '/', title: 'Dashboard', icon: 'HomeFilled' },
-      { path: '/frontend-pages', title: 'Frontend Pages', icon: 'Reading' },
-      { path: '/settings', title: 'System Settings', icon: 'Setting' },
+      { path: '/reports', title: 'Báo cáo kinh doanh', icon: 'TrendCharts' },
     ],
   },
   {
-    key: 'catalog',
-    title: 'Catalog',
-    icon: 'Box',
-    items: [
-      { path: '/products', title: 'Products', icon: 'Box' },
-      { path: '/categories', title: 'Categories', icon: 'CollectionTag' },
-      { path: '/discounts', title: 'Discounts', icon: 'Tickets' },
-      { path: '/media', title: 'Media Center', icon: 'Picture' },
-    ],
-  },
-  {
-    key: 'commerce',
-    title: 'Commerce',
+    key: 'ecommerce',
+    title: 'Ecommerce',
     icon: 'ShoppingCart',
     items: [
-      { path: '/orders', title: 'Orders', icon: 'ShoppingCart' },
-      { path: '/incomplete-orders', title: 'Incomplete Orders', icon: 'DataAnalysis' },
-      { path: '/order-returns', title: 'Order Returns', icon: 'Tickets' },
-      { path: '/shipments', title: 'Shipments', icon: 'Box' },
-      { path: '/invoices', title: 'Invoices', icon: 'Reading' },
-      { path: '/payments', title: 'Payments', icon: 'CreditCard' },
+      { path: '/orders', title: 'Đơn hàng', icon: 'ShoppingCart' },
+      { path: '/incomplete-orders', title: 'Đơn chưa hoàn tất', icon: 'DataAnalysis' },
+      { path: '/order-returns', title: 'Trả hàng / Hoàn tiền', icon: 'Tickets' },
+      { path: '/shipments', title: 'Vận chuyển', icon: 'Box' },
+      { path: '/invoices', title: 'Hóa đơn', icon: 'Reading' },
+      { path: '/payments', title: 'Thanh toán', icon: 'CreditCard' },
+      { path: '/products', title: 'Sản phẩm', icon: 'Box' },
+      { path: '/categories', title: 'Danh mục sản phẩm', icon: 'CollectionTag' },
+      { path: '/discounts', title: 'Mã giảm giá', icon: 'Tickets' },
+      { path: '/reviews', title: 'Đánh giá sản phẩm', icon: 'DataAnalysis' },
+      { path: '/customers', title: 'Khách hàng', icon: 'User' },
       { path: '/affiliate', title: 'Affiliate', icon: 'Share' },
-      { path: '/reports', title: 'Reports', icon: 'TrendCharts' },
     ],
   },
   {
-    key: 'content',
-    title: 'Content & CRM',
+    key: 'content-crm',
+    title: 'Nội dung & CSKH',
     icon: 'Document',
     items: [
-      { path: '/customers', title: 'Customers', icon: 'User' },
-      { path: '/contacts', title: 'Contacts', icon: 'ChatLineRound' },
-      { path: '/blogs', title: 'Blog Posts', icon: 'Document' },
-      { path: '/blog-categories', title: 'Blog Categories', icon: 'CollectionTag' },
-      { path: '/blog-tags', title: 'Blog Tags', icon: 'Tickets' },
-      { path: '/blog-reports', title: 'Blog Reports', icon: 'TrendCharts' },
-      { path: '/blog-settings', title: 'Blog Settings', icon: 'Setting' },
-      { path: '/reviews', title: 'Reviews', icon: 'DataAnalysis' },
+      { path: '/blogs', title: 'Bài viết', icon: 'Document' },
+      { path: '/blog-categories', title: 'Danh mục blog', icon: 'CollectionTag' },
+      { path: '/blog-tags', title: 'Tag blog', icon: 'Tickets' },
+      { path: '/blog-reports', title: 'Báo cáo blog', icon: 'TrendCharts' },
+      { path: '/blog-settings', title: 'Cài đặt blog', icon: 'Setting' },
+      { path: '/contacts', title: 'Liên hệ', icon: 'ChatLineRound' },
+      { path: '/frontend-pages', title: 'Frontend Pages', icon: 'Reading' },
     ],
   },
   {
-    key: 'access',
-    title: 'Access Control',
+    key: 'system',
+    title: 'Hệ thống',
     icon: 'Lock',
-    items: [{ path: '/iam', title: 'IAM Center', icon: 'Lock' }],
+    items: [
+      { path: '/media', title: 'Media Center', icon: 'Picture' },
+      { path: '/settings', title: 'Cài đặt hệ thống', icon: 'Setting' },
+      { path: '/iam', title: 'Phân quyền (IAM)', icon: 'Lock' },
+    ],
   },
 ])
 
 const menuCollapsed = computed(() => !isMobile.value && collapsed.value)
 const asideWidth = computed(() => (isMobile.value ? '264px' : collapsed.value ? '88px' : '292px'))
 const flatMenu = computed(() => menuSections.value.flatMap((section) => section.items))
+const quickNavOptions = computed<QuickNavOption[]>(() =>
+  menuSections.value.flatMap((section) =>
+    section.items.map((item) => ({
+      path: item.path,
+      label: `${section.title} / ${item.title}`,
+    }))
+  )
+)
 
 const iconMap = {
   HomeFilled,
