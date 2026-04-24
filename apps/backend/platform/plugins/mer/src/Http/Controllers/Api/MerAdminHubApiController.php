@@ -2289,7 +2289,8 @@ class MerAdminHubApiController extends BaseApiController
         $rules = $this->buildResourceValidationRules($definition, false);
         $validated = $request->validate($rules);
         $payload = $this->sanitizeResourcePayload($validated, $definition, false);
-        $hasSlugField = in_array('slug', (array) ($definition['fillable'] ?? []), true);
+        $persistableFields = $this->resolvePersistableFields($definition);
+        $hasSlugField = in_array('slug', $persistableFields, true);
 
         $slugSourceField = (string) ($definition['slug_from'] ?? '');
         if ($slugSourceField === '') {
@@ -2320,7 +2321,11 @@ class MerAdminHubApiController extends BaseApiController
             $payload['slug'] = $this->makeUniqueResourceSlug($definition, (string) $payload['slug']);
         }
 
-        if (! empty($definition['status_field']) && ! isset($payload[$definition['status_field']])) {
+        if (
+            ! empty($definition['status_field'])
+            && in_array((string) $definition['status_field'], $persistableFields, true)
+            && ! isset($payload[$definition['status_field']])
+        ) {
             $payload[$definition['status_field']] = $definition['default_status'] ?? (($definition['statuses'][0] ?? null));
         }
 
@@ -2368,7 +2373,8 @@ class MerAdminHubApiController extends BaseApiController
         $rules = $this->buildResourceValidationRules($definition, true, $id);
         $validated = $request->validate($rules);
         $payload = $this->sanitizeResourcePayload($validated, $definition, true);
-        $hasSlugField = in_array('slug', (array) ($definition['fillable'] ?? []), true);
+        $persistableFields = $this->resolvePersistableFields($definition);
+        $hasSlugField = in_array('slug', $persistableFields, true);
         $slugSourceField = (string) ($definition['slug_from'] ?? '');
         if ($slugSourceField === '') {
             foreach (['name', 'title'] as $candidate) {
@@ -4462,7 +4468,7 @@ class MerAdminHubApiController extends BaseApiController
 
     protected function buildResourceValidationRules(array $definition, bool $isUpdate = false, ?int $id = null): array
     {
-        $fillable = (array) ($definition['fillable'] ?? []);
+        $fillable = $this->resolvePersistableFields($definition);
         $required = collect((array) ($definition['required'] ?? []));
         $rules = [];
 
@@ -4524,7 +4530,7 @@ class MerAdminHubApiController extends BaseApiController
     protected function sanitizeResourcePayload(array $validated, array $definition, bool $isUpdate): array
     {
         $payload = [];
-        $fillable = (array) ($definition['fillable'] ?? []);
+        $fillable = $this->resolvePersistableFields($definition);
 
         foreach ($fillable as $field) {
             if (! array_key_exists($field, $validated)) {
@@ -4600,6 +4606,10 @@ class MerAdminHubApiController extends BaseApiController
             return $payload;
         }
 
+        if (! Schema::hasColumn('mer_products', 'last_price_update_at')) {
+            return $payload;
+        }
+
         if (! array_key_exists('price', $payload) && ! array_key_exists('sale_price', $payload)) {
             return $payload;
         }
@@ -4625,6 +4635,25 @@ class MerAdminHubApiController extends BaseApiController
         }
 
         return $payload;
+    }
+
+    protected function resolvePersistableFields(array $definition): array
+    {
+        $fillable = array_values(array_map('strval', (array) ($definition['fillable'] ?? [])));
+        $modelClass = $definition['model'] ?? null;
+
+        if (! is_string($modelClass) || ! class_exists($modelClass) || $fillable === []) {
+            return $fillable;
+        }
+
+        /** @var Model $model */
+        $model = new $modelClass();
+        $table = $model->getTable();
+
+        return array_values(array_filter(
+            $fillable,
+            static fn (string $field): bool => Schema::hasColumn($table, $field)
+        ));
     }
 
     protected function normalizeResourcePrice(mixed $value): ?string

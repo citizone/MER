@@ -41,13 +41,18 @@ class MerProductActivityLog extends BaseModel
     {
         $exchangeId = MerProduct::query()->find($productId)?->exchange_id;
 
-        self::create([
-            'exchange_id' => $exchangeId,
+        $attributes = [
             'product_id' => $productId,
             'action' => $action,
             'description' => $description,
             'user_type' => auth()->check() ? get_class(auth()->user()) : null,
             'user_id' => auth()->id(),
-        ]);
+        ];
+
+        if (static::tableHasExchangeColumn((new static())->getTable())) {
+            $attributes['exchange_id'] = $exchangeId;
+        }
+
+        self::create($attributes);
     }
 }

@@ -16,6 +16,7 @@ use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Str;
 use Throwable;
 
@@ -148,10 +149,12 @@ class MerProductApiController extends BaseApiController
         $validated['is_featured'] = $validated['is_featured'] ?? false;
         $validated['quantity'] = $validated['quantity'] ?? 0;
         $validated['order'] = $validated['order'] ?? 0;
-        $validated['last_price_update_at'] = now();
+        if ($this->productTableHasColumn('last_price_update_at')) {
+            $validated['last_price_update_at'] = now();
+        }
 
         $preparedMedia = $this->prepareImagePayload($request, $validated);
-        $payload = $preparedMedia['payload'];
+        $payload = $this->sanitizeProductPayload($preparedMedia['payload']);
         MerCategory::syncProductCategoryMirror($payload['category_id'] ?? null);
 
         $product = MerProduct::query()->create($payload);
@@ -227,9 +230,9 @@ class MerProductApiController extends BaseApiController
         }
 
         $preparedMedia = $this->prepareImagePayload($request, $validated, $product);
-        $payload = $preparedMedia['payload'];
+        $payload = $this->sanitizeProductPayload($preparedMedia['payload']);
 
-        if ($this->hasPriceChanged($product, $validated)) {
+        if ($this->hasPriceChanged($product, $validated) && $this->productTableHasColumn('last_price_update_at')) {
             $payload['last_price_update_at'] = now();
         }
 
@@ -749,6 +752,32 @@ class MerProductApiController extends BaseApiController
             : $currentSalePrice;
 
         return $currentPrice !== $nextPrice || $currentSalePrice !== $nextSalePrice;
+    }
+
+    protected function sanitizeProductPayload(array $payload): array
+    {
+        $sanitized = [];
+
+        foreach ($payload as $field => $value) {
+            if (! is_string($field) || ! $this->productTableHasColumn($field)) {
+                continue;
+            }
+
+            $sanitized[$field] = $value;
+        }
+
+        return $sanitized;
+    }
+
+    protected function productTableHasColumn(string $column): bool
+    {
+        static $cache = [];
+
+        if (isset($cache[$column])) {
+            return $cache[$column];
+        }
+
+        return $cache[$column] = Schema::hasColumn((new MerProduct())->getTable(), $column);
     }
 
     protected function normalizePriceValue(mixed $value): ?string

@@ -53,8 +53,7 @@ class MerPaymentLog extends Model
             $exchangeId = MerPaymentTransaction::query()->find($transactionId)?->exchange_id;
         }
 
-        self::create([
-            'exchange_id' => $exchangeId,
+        $attributes = [
             'transaction_id' => $transactionId,
             'action' => $action,
             'status' => $status,
@@ -62,6 +61,12 @@ class MerPaymentLog extends Model
             'request_data' => $requestData,
             'response_data' => $responseData,
             'ip_address' => request()->ip(),
-        ]);
+        ];
+
+        if (static::tableHasExchangeColumn((new static())->getTable())) {
+            $attributes['exchange_id'] = $exchangeId;
+        }
+
+        self::create($attributes);
     }
 }

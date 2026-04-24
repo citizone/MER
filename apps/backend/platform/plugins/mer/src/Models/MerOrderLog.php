@@ -47,8 +47,7 @@ class MerOrderLog extends BaseModel
             $exchangeId = MerOrder::query()->find($orderId)?->exchange_id;
         }
 
-        self::create([
-            'exchange_id' => $exchangeId,
+        $attributes = [
             'order_id' => $orderId,
             'action' => $action,
             'status' => $status,
@@ -57,6 +56,12 @@ class MerOrderLog extends BaseModel
             'ip_address' => request()->ip(),
             'user_agent' => request()->userAgent(),
             'user_id' => auth()->id(),
-        ]);
+        ];
+
+        if (static::tableHasExchangeColumn((new static())->getTable())) {
+            $attributes['exchange_id'] = $exchangeId;
+        }
+
+        self::create($attributes);
     }
 }

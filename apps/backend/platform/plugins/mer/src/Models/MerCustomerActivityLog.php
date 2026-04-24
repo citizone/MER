@@ -49,8 +49,7 @@ class MerCustomerActivityLog extends Model
             $exchangeId = MerCustomer::query()->find($customerId)?->exchange_id;
         }
 
-        static::create([
-            'exchange_id' => $exchangeId,
+        $attributes = [
             'customer_id' => $customerId,
             'action' => $action,
             'ip_address' => request()->ip(),
@@ -58,7 +57,13 @@ class MerCustomerActivityLog extends Model
             'description' => $description,
             'metadata' => $metadata,
             'created_at' => now(),
-        ]);
+        ];
+
+        if (static::tableHasExchangeColumn((new static())->getTable())) {
+            $attributes['exchange_id'] = $exchangeId;
+        }
+
+        static::create($attributes);
     }
 
     public static function cleanOldLogs(int $daysToKeep = 90): int
