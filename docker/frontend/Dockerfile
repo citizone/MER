@@ -14,9 +14,9 @@ WORKDIR /app
 ARG APP_DIR=main
 COPY frontend/.npmrc* ./
 COPY frontend/${APP_DIR}/package.json ./
-RUN printf "allowBuilds:\n  esbuild: true\n" > pnpm-workspace.yaml \
+RUN printf "allowBuilds:\n  esbuild: true\ndangerouslyAllowAllBuilds: true\n" > pnpm-workspace.yaml \
     && echo "only-built-dependencies=esbuild" >> .npmrc \
-    && pnpm install --no-frozen-lockfile --allow-build=esbuild
+    && pnpm install --no-frozen-lockfile
 
 # Builder
 FROM base AS builder
