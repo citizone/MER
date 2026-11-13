@@ -22,7 +22,7 @@
         <tbody>
           <tr>
             <td><strong>System Internal Core</strong></td>
-            <td><code>mer_api_key_2026_secret_mercms_shop</code></td>
+            <td><code>mer_live_sec_5d6dbd1b146025d282b0154a7dc6e793b53be04e432c9ab1e7d7948713b0ef2e</code></td>
             <td><span class="scope-badge">all:admin</span></td>
             <td>13/11/2026</td>
             <td><span class="status-active">Active</span></td>
