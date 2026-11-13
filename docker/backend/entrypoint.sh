@@ -62,7 +62,6 @@ if [ ! -f "/var/www/html/vendor/autoload.php" ] || [ ! -f "/var/www/html/vendor/
     cd /var/www/html
     COMPOSER_ALLOW_SUPERUSER=1 COMPOSER_MEMORY_LIMIT=-1 composer install --no-interaction --prefer-dist --optimize-autoloader || \
     COMPOSER_ALLOW_SUPERUSER=1 COMPOSER_MEMORY_LIMIT=-1 composer install --no-interaction --prefer-dist --optimize-autoloader --no-scripts || true
-    COMPOSER_ALLOW_SUPERUSER=1 composer require symfony/dom-crawler:^7.0 --no-interaction 2>/dev/null || true
     COMPOSER_ALLOW_SUPERUSER=1 COMPOSER_MEMORY_LIMIT=-1 composer dump-autoload --optimize || true
     chown -R www-data:www-data /var/www/html/vendor 2>/dev/null || true
     chmod -R 775 /var/www/html/vendor 2>/dev/null || true
