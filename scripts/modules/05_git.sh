@@ -158,6 +158,14 @@ do_smart_pull() {
             $COMPOSE up -d --build --no-deps backend backend_cron
         fi
 
+        # Kiểm tra và đảm bảo Laravel framework và vendor luôn tồn tại
+        $COMPOSE exec -T backend sh -c "
+            if [ ! -f /var/www/html/vendor/laravel/framework/src/Illuminate/Foundation/Application.php ]; then
+                echo '→ Đang cài đặt Composer dependencies (vendor)...'
+                cd /var/www/html && COMPOSER_ALLOW_SUPERUSER=1 COMPOSER_MEMORY_LIMIT=-1 composer install --no-interaction --prefer-dist --optimize-autoloader
+            fi
+        " 2>/dev/null || true
+
         if echo "$changed_files" | grep -qE 'backend/composer\.(json|lock)'; then
             echo -e "${YELLOW}  🎼 Phát hiện composer.json thay đổi -> Chạy composer install...${NC}"
             $COMPOSE exec -T backend composer install --no-dev --optimize-autoloader 2>/dev/null || true

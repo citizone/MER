@@ -53,14 +53,18 @@ if [ -f "/var/www/html/.env" ]; then
     grep -q "^APP_DEBUG=" /var/www/html/.env && sed -i 's/^APP_DEBUG=.*/APP_DEBUG='"${APP_DEBUG:-false}"'/' /var/www/html/.env || echo "APP_DEBUG=${APP_DEBUG:-false}" >> /var/www/html/.env
 fi
 
-# Run composer install if vendor autoload does not exist
-if [ ! -f "/var/www/html/vendor/autoload.php" ]; then
+# Run composer install if vendor autoload or Laravel framework does not exist
+if [ ! -f "/var/www/html/vendor/autoload.php" ] || [ ! -f "/var/www/html/vendor/laravel/framework/src/Illuminate/Foundation/Application.php" ]; then
     echo "========================================================"
-    echo "→ Vendor autoload not found. Running composer install..."
+    echo "→ Laravel framework or vendor autoload not found."
+    echo "→ Running composer install..."
     echo "========================================================"
     cd /var/www/html
+    COMPOSER_ALLOW_SUPERUSER=1 COMPOSER_MEMORY_LIMIT=-1 composer install --no-interaction --prefer-dist --optimize-autoloader || \
     COMPOSER_ALLOW_SUPERUSER=1 COMPOSER_MEMORY_LIMIT=-1 composer install --no-interaction --prefer-dist --optimize-autoloader --no-scripts || true
     COMPOSER_ALLOW_SUPERUSER=1 COMPOSER_MEMORY_LIMIT=-1 composer dump-autoload --optimize || true
+    chown -R www-data:www-data /var/www/html/vendor 2>/dev/null || true
+    chmod -R 775 /var/www/html/vendor 2>/dev/null || true
 fi
 
 # Clear stale caches

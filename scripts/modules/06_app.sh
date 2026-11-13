@@ -13,6 +13,14 @@ do_composer() {
     $COMPOSE exec -T backend composer "$@"
 }
 
+do_composer_install() {
+    ensure_env
+    echo -e "${CYAN}🎼 Đang cài đặt toàn bộ Composer dependencies cho Backend Laravel...${NC}"
+    $COMPOSE exec backend sh -c "cd /var/www/html && COMPOSER_ALLOW_SUPERUSER=1 COMPOSER_MEMORY_LIMIT=-1 composer install --no-interaction --prefer-dist --optimize-autoloader"
+    $COMPOSE exec backend sh -c "cd /var/www/html && COMPOSER_ALLOW_SUPERUSER=1 COMPOSER_MEMORY_LIMIT=-1 composer dump-autoload --optimize"
+    echo -e "${GREEN}✔ Đã hoàn tất cài đặt Composer dependencies!${NC}"
+}
+
 do_pnpm() {
     if command -v pnpm >/dev/null 2>&1; then
         (cd "$DIR/frontend" && pnpm "$@")
