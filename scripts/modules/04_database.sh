@@ -9,13 +9,25 @@ do_init_database() {
     echo -e "${CYAN}📦 KHỞI TẠO CƠ SỞ DỮ LIỆU MER CMS (MIGRATIONS & SEEDERS 100%)           ${NC}"
     echo -e "${CYAN}========================================================================${NC}"
     
-    echo -e "${YELLOW}1. Thực thi Migrations tạo toàn bộ 165+ cấu trúc bảng...${NC}"
-    $COMPOSE exec -T backend php artisan migrate --force || true
+    echo -e "${YELLOW}1. Đồng bộ cấu hình & quyền thư mục Runtime...${NC}"
+    $COMPOSE exec -T backend sh -c "chmod -R 777 storage bootstrap/cache" 2>/dev/null || true
+    $COMPOSE exec -T backend php artisan key:generate --force 2>/dev/null || true
+    $COMPOSE exec -T backend php artisan storage:link 2>/dev/null || true
 
-    echo -e "${YELLOW}2. Thực thi Seeders nạp dữ liệu chuẩn, tài khoản Admin & API Key...${NC}"
-    $COMPOSE exec -T backend php artisan db:seed --force || true
+    echo -e "${YELLOW}2. Thực thi Migrations tạo toàn bộ 165+ cấu trúc bảng...${NC}"
+    $COMPOSE exec backend php artisan migrate --force
 
-    echo -e "${GREEN}✔ Cơ sở dữ liệu MER CMS đã sẵn sàng 100% không cần dùng file MySQL bên ngoài!${NC}"
+    echo -e "${YELLOW}3. Thực thi Seeders nạp dữ liệu chuẩn, tài khoản Admin & API Key...${NC}"
+    $COMPOSE exec backend php artisan db:seed --force
+
+    echo -e "${YELLOW}4. Xuất bản Assets Admin và xóa cache tối ưu...${NC}"
+    $COMPOSE exec -T backend php artisan cms:publish:assets 2>/dev/null || true
+    $COMPOSE exec -T backend php artisan optimize:clear 2>/dev/null || true
+
+    echo -e "${GREEN}========================================================================${NC}"
+    echo -e "${GREEN}✔ Cơ sở dữ liệu MER CMS đã sẵn sàng 100%!                                ${NC}"
+    echo -e "${GREEN}👉 Đăng nhập: https://admin.mercms.shop (admin / MerCMS_2026!Sec...)     ${NC}"
+    echo -e "${GREEN}========================================================================${NC}"
 }
 
 do_migrate() {
