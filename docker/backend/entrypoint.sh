@@ -110,8 +110,10 @@ if [ $RETRIES -gt 0 ]; then
         echo "⚠️ Database trống (${TABLE_COUNT} tables). Tự động chạy Migration & Seeder..."
         echo "========================================================"
         cd /var/www/html
-        php artisan migrate --force 2>/dev/null || true
-        php artisan db:seed --force 2>/dev/null || true
+        php artisan migrate --force || true
+        php artisan db:seed --force || true
+        php artisan cms:publish:assets 2>/dev/null || true
+        php artisan optimize:clear 2>/dev/null || true
         echo "✔ Đã khởi tạo hoàn tất cấu trúc bảng & dữ liệu mẫu 100% bằng Migrations & Seeders."
     else
         echo "✔ Cơ sở dữ liệu đã sẵn sàng (${TABLE_COUNT} tables)."
