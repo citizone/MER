@@ -3,6 +3,16 @@
 # MODULE 03: SSL & LET'S ENCRYPT CERTIFICATES (MER CMS)
 # ==============================================================================
 
+do_ssl_sync() {
+    echo -e "${CYAN}🔄 Đồng bộ chứng chỉ SSL từ VPS Host / aaPanel vào MER CMS...${NC}"
+    if [ -f "$DIR/scripts/init-ssl.sh" ]; then
+        bash "$DIR/scripts/init-ssl.sh" "$@"
+    else
+        echo -e "${RED}❌ Không tìm thấy scripts/init-ssl.sh${NC}"
+        return 1
+    fi
+}
+
 do_ssl_init() {
     echo -e "${CYAN}🔐 Khởi chạy quy trình cấp chứng chỉ SSL Let's Encrypt...${NC}"
     if [ -f "$DIR/scripts/init-ssl.sh" ]; then
