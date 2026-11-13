@@ -7,16 +7,22 @@
 sync_env_file() {
     local env_file="$1"
     local example_file="$2"
+    local rel_file="${env_file#$DIR/}"
 
     if [ ! -f "$example_file" ]; then
         return 0
     fi
 
     if [ ! -f "$env_file" ]; then
-        echo -e "${YELLOW}⚠️ Chưa có file $(basename "$env_file"), tự động tạo từ $(basename "$example_file")...${NC}"
+        echo -e "${YELLOW}⚠️ Chưa có file ${rel_file}, tự động tạo từ $(basename "$example_file")...${NC}"
         cp "$example_file" "$env_file"
+        chmod 777 "$env_file" 2>/dev/null || true
+        echo -e "   ${GREEN}✔ Đã tạo và phân quyền 777 cho: ${rel_file}${NC}"
         return 0
     fi
+
+    # Đảm bảo quyền 777 cho file .env
+    chmod 777 "$env_file" 2>/dev/null || true
 
     declare -A existing_keys
     while IFS= read -r eline || [ -n "$eline" ]; do
@@ -34,7 +40,7 @@ sync_env_file() {
             local var_name="${BASH_REMATCH[1]}"
             if [ -z "${existing_keys[$var_name]}" ]; then
                 if [ "$missing_count" -eq 0 ]; then
-                    echo -e "${YELLOW}🔄 Tự động đồng bộ các biến mới từ $(basename "$example_file") vào $(basename "$env_file")...${NC}"
+                    echo -e "${YELLOW}🔄 Tự động đồng bộ các biến mới từ $(basename "$example_file") vào ${rel_file}...${NC}"
                 fi
                 echo "$line" >> "$env_file"
                 echo -e "   ${GREEN}+ Bổ sung biến:${NC} ${var_name}"
@@ -45,7 +51,7 @@ sync_env_file() {
     done < "$example_file"
 
     if [ "$missing_count" -gt 0 ]; then
-        echo -e "${GREEN}✓ Đã đồng bộ $missing_count biến mới vào $(basename "$env_file")!${NC}"
+        echo -e "${GREEN}✓ Đã đồng bộ $missing_count biến mới vào ${rel_file}!${NC}"
     fi
 }
 
@@ -62,6 +68,17 @@ ensure_env() {
     fi
     if [ -f "$DIR/frontend/controller/.env.example" ]; then
         sync_env_file "$DIR/frontend/controller/.env" "$DIR/frontend/controller/.env.example"
+    fi
+
+    # Phân quyền 777 cho thư mục runtime Laravel & Certbot đảm bảo 100% hoạt động
+    if [ -d "$DIR/backend/storage" ]; then
+        chmod -R 777 "$DIR/backend/storage" 2>/dev/null || true
+    fi
+    if [ -d "$DIR/backend/bootstrap/cache" ]; then
+        chmod -R 777 "$DIR/backend/bootstrap/cache" 2>/dev/null || true
+    fi
+    if [ -d "$DIR/docker/certbot/www" ]; then
+        chmod -R 777 "$DIR/docker/certbot/www" 2>/dev/null || true
     fi
 }
 
