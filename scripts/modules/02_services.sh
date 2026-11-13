@@ -176,6 +176,12 @@ do_update_backend() {
     ensure_env
     echo -e "${CYAN}🔄 Cập nhật riêng Backend Laravel CMS...${NC}"
     $COMPOSE up -d --build --no-deps backend backend_cron
+    $COMPOSE exec -T backend sh -c "
+        if [ ! -f /var/www/html/vendor/laravel/framework/src/Illuminate/Foundation/Application.php ]; then
+            echo '→ Đang cài đặt Composer dependencies (vendor)...'
+            cd /var/www/html && COMPOSER_ALLOW_SUPERUSER=1 COMPOSER_MEMORY_LIMIT=-1 composer install --no-interaction --prefer-dist --optimize-autoloader
+        fi
+    " 2>/dev/null || true
     echo -e "${GREEN}✔ Backend CMS đã cập nhật!${NC}"
 }
 

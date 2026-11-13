@@ -253,7 +253,15 @@ case "${1:-}" in
 
     composer)
         shift
-        do_composer "$@"
+        if [ "${1:-}" = "install" ]; then
+            do_composer_install
+        else
+            do_composer "$@"
+        fi
+        ;;
+
+    composer-install|install-composer)
+        do_composer_install
         ;;
 
     pnpm)
