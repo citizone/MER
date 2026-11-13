@@ -73,3 +73,7 @@ docker/certbot/conf/.orphaned*
 graphify-out
 graphify-out/*
 
+.agents
+.agents.
+.agents/*
+.agents*
