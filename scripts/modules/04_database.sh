@@ -11,7 +11,7 @@ do_init_database() {
     
     echo -e "${YELLOW}1. Đồng bộ cấu hình & quyền thư mục Runtime...${NC}"
     $COMPOSE exec -T backend sh -c "chmod -R 777 storage bootstrap/cache" 2>/dev/null || true
-    $COMPOSE exec -T backend php artisan key:generate --force 2>/dev/null || true
+    $COMPOSE exec -T backend sh -c 'grep -q "APP_KEY=base64:" .env || php artisan key:generate --force' 2>/dev/null || true
     $COMPOSE exec -T backend php artisan storage:link 2>/dev/null || true
 
     echo -e "${YELLOW}2. Thực thi Migrations tạo toàn bộ 165+ cấu trúc bảng...${NC}"

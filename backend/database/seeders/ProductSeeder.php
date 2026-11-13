@@ -30,6 +30,10 @@ class ProductSeeder extends BaseSeeder
 {
     public function run(): void
     {
+        ini_set('memory_limit', '-1');
+        set_time_limit(0);
+        config(['core.media.media.generate_thumbnails_enabled' => false]);
+
         $this->uploadFiles('products');
 
         $faker = fake();
