@@ -1,0 +1,44 @@
+#!/usr/bin/env bash
+# ==============================================================================
+# MODULE 06: APP & CLI UTILITIES (MER CMS)
+# ==============================================================================
+
+do_artisan() {
+    ensure_env
+    $COMPOSE exec -T backend php artisan "$@"
+}
+
+do_composer() {
+    ensure_env
+    $COMPOSE exec -T backend composer "$@"
+}
+
+do_pnpm() {
+    if command -v pnpm >/dev/null 2>&1; then
+        (cd "$DIR/frontend" && pnpm "$@")
+    else
+        echo -e "${YELLOW}ℹ️ Chạy pnpm qua Docker Node container...${NC}"
+        docker run --rm -v "$DIR/frontend:/app" -w /app node:22-alpine sh -c "corepack enable && pnpm $*"
+    fi
+}
+
+do_key_generate() {
+    ensure_env
+    echo -e "${CYAN}🔑 Khởi tạo App Key mới cho Laravel CMS...${NC}"
+    $COMPOSE exec -T backend php artisan key:generate --force
+    echo -e "${GREEN}✔ Đã cập nhật APP_KEY bảo mật!${NC}"
+}
+
+do_cms_publish_assets() {
+    ensure_env
+    echo -e "${CYAN}🎨 Xuất bản (Publish) toàn bộ Assets Admin Panel...${NC}"
+    $COMPOSE exec -T backend php artisan cms:publish:assets
+    echo -e "${GREEN}✔ Đã xuất bản assets thành công!${NC}"
+}
+
+do_cms_user_create() {
+    ensure_env
+    echo -e "${CYAN}👤 Tạo tài khoản quản trị viên Admin mới...${NC}"
+    $COMPOSE exec backend php artisan cms:user:create
+}
+

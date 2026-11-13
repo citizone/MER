@@ -1,0 +1,10 @@
+# ==============================================================================
+# MER CMS - HỆ THỐNG CRON JOBS NỘI BỘ TRONG DOCKER
+# ==============================================================================
+
+# 1. Laravel Scheduler mặc định (Mỗi phút) chạy dưới user www-data
+* * * * * cd /var/www/html && su -s /bin/sh www-data -c "php artisan schedule:run" >> /var/log/cron.log 2>&1
+
+# 2. Xóa cache và tối ưu định kỳ (3 giờ sáng hàng ngày) chạy dưới user www-data
+0 3 * * * cd /var/www/html && su -s /bin/sh www-data -c "php artisan optimize:clear" >> /var/log/cron.log 2>&1
+

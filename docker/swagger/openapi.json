@@ -1,0 +1,170 @@
+{
+  "openapi": "3.0.3",
+  "info": {
+    "title": "MER CMS - RESTful API Documentation",
+    "version": "1.0.0",
+    "description": "Tài liệu đặc tả chuẩn OpenAPI 3.0 phục vụ 100% các Subdomain mercms.shop: Website chính, Affiliate Portal, Infrastructure Controller, và Khách hàng tích hợp bên ngoài với cơ chế bảo mật Laravel Sanctum API Key.",
+    "contact": {
+      "name": "MER CMS Core Team",
+      "url": "https://mercms.shop",
+      "email": "admin@mercms.shop"
+    }
+  },
+  "servers": [
+    {
+      "url": "/api/v1",
+      "description": "Máy chủ Swagger hiện tại (Same-Origin - Không lỗi CORS)"
+    },
+    {
+      "url": "https://api.mercms.shop/api/v1",
+      "description": "API Gateway Trực tiếp (https://api.mercms.shop/api/v1)"
+    },
+    {
+      "url": "https://admin.mercms.shop/api/v1",
+      "description": "Admin CMS Gateway (https://admin.mercms.shop/api/v1)"
+    },
+    {
+      "url": "http://localhost:8082/api/v1",
+      "description": "Localhost Docker Nginx Gateway (Cổng 8082)"
+    },
+    {
+      "url": "http://localhost:8002/api/v1",
+      "description": "Localhost Direct Backend Laravel (Cổng 8002)"
+    }
+  ],
+  "components": {
+    "securitySchemes": {
+      "ApiKeyAuth": {
+        "type": "apiKey",
+        "in": "header",
+        "name": "X-API-KEY",
+        "description": "API Key được cấp bởi Quản trị viên trong Admin Panel (Sanctum Token)"
+      },
+      "BearerAuth": {
+        "type": "http",
+        "scheme": "bearer",
+        "bearerFormat": "JWT/Sanctum"
+      }
+    }
+  },
+  "security": [
+    {
+      "ApiKeyAuth": []
+    },
+    {
+      "BearerAuth": []
+    }
+  ],
+  "paths": {
+    "/health": {
+      "get": {
+        "summary": "Kiểm tra sức khỏe hệ thống (Health Check)",
+        "responses": {
+          "200": {
+            "description": "Dịch vụ hoạt động bình thường",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "status": { "type": "string", "example": "ok" },
+                    "timestamp": { "type": "string", "example": "2026-11-13T12:00:00Z" }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/posts": {
+      "get": {
+        "summary": "Lấy danh sách bài viết blog",
+        "parameters": [
+          { "name": "page", "in": "query", "schema": { "type": "integer", "default": 1 } },
+          { "name": "limit", "in": "query", "schema": { "type": "integer", "default": 10 } }
+        ],
+        "responses": {
+          "200": {
+            "description": "Danh sách bài viết thành công"
+          }
+        }
+      }
+    },
+    "/posts/{slug}": {
+      "get": {
+        "summary": "Chi tiết bài viết theo slug",
+        "parameters": [
+          { "name": "slug", "in": "path", "required": true, "schema": { "type": "string" } }
+        ],
+        "responses": {
+          "200": { "description": "Chi tiết bài viết" }
+        }
+      }
+    },
+    "/pages/{slug}": {
+      "get": {
+        "summary": "Lấy nội dung trang tĩnh",
+        "parameters": [
+          { "name": "slug", "in": "path", "required": true, "schema": { "type": "string" } }
+        ],
+        "responses": {
+          "200": { "description": "Nội dung trang" }
+        }
+      }
+    },
+    "/contact/send": {
+      "post": {
+        "summary": "Gửi yêu cầu liên hệ / tư vấn",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": ["name", "email", "content"],
+                "properties": {
+                  "name": { "type": "string" },
+                  "email": { "type": "string", "format": "email" },
+                  "phone": { "type": "string" },
+                  "content": { "type": "string" }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": { "description": "Gửi liên hệ thành công" }
+        }
+      }
+    },
+    "/ecommerce/products": {
+      "get": {
+        "summary": "Danh sách sản phẩm ecommerce",
+        "responses": {
+          "200": { "description": "Danh sách sản phẩm" }
+        }
+      }
+    },
+    "/menus/{slug}": {
+      "get": {
+        "summary": "Lấy cấu trúc menu theo slug",
+        "parameters": [
+          { "name": "slug", "in": "path", "required": true, "schema": { "type": "string" } }
+        ],
+        "responses": {
+          "200": { "description": "Cấu trúc menu đa cấp" }
+        }
+      }
+    },
+    "/settings": {
+      "get": {
+        "summary": "Lấy cấu hình chung website & theme",
+        "responses": {
+          "200": { "description": "Cấu hình chung" }
+        }
+      }
+    }
+  }
+}
+

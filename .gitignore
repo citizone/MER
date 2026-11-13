@@ -1,0 +1,75 @@
+# Logs
+/logs
+*.log
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+.pnpm-debug.log*
+
+# OS / Editor
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/
+
+# Dependencies
+node_modules/
+vendor/
+backend/vendor/
+backend/node_modules/
+frontend/node_modules/
+frontend/*/node_modules/
+
+# Environment files
+.env
+.env.*
+!.env.example
+backend/.env
+backend/.env.*
+!backend/.env.example
+frontend/.env
+frontend/.env.*
+!frontend/.env.example
+frontend/*/.env
+frontend/*/.env.*
+!frontend/*/.env.example
+
+# Nuxt 3 Build Output
+.output/
+.data/
+.nuxt/
+.nitro/
+dist/
+frontend/.output/
+frontend/.nuxt/
+frontend/.nitro/
+frontend/.dist/
+frontend/*/.output/
+frontend/*/.nuxt/
+frontend/*/.nitro/
+frontend/*/.dist/
+
+# Laravel Storage & Cache
+backend/storage/*.key
+backend/storage/logs/*.log
+backend/storage/framework/cache/data/*
+backend/storage/framework/sessions/*
+backend/storage/framework/views/*
+backend/bootstrap/cache/*.php
+backend/public/storage
+backend/public/hot
+
+# Generated CMS Thumbnails
+backend/storage/app/public/*-*x*.*
+backend/storage/app/public/*/*-*x*.*
+backend/storage/app/public/*/*/*-*x*.*
+
+# Certbot & Docker runtime volumes
+docker/certbot/conf/archive/
+docker/certbot/conf/renewal/
+docker/certbot/conf/accounts/
+docker/certbot/conf/.orphaned*
+
+graphify-out
+graphify-out/*
+
