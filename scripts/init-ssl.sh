@@ -182,11 +182,16 @@ setup_aapanel_vhost() {
     [ ! -f "$pk_path" ] && pk_path="docker/certbot/conf/live/$p_dom/privkey.pem"
 
     if [ ! -f "$fc_path" ] || [ ! -f "$pk_path" ]; then
-        if [ -f "docker/ssl/dummy/fullchain.pem" ]; then
+        if [ -f "$DIR/docker/ssl/dummy/fullchain.pem" ]; then
+            cp -f "$DIR/docker/ssl/dummy/fullchain.pem" "$fc_path" 2>/dev/null || true
+            cp -f "$DIR/docker/ssl/dummy/privkey.pem" "$pk_path" 2>/dev/null || true
+        elif [ -f "docker/ssl/dummy/fullchain.pem" ]; then
             cp -f "docker/ssl/dummy/fullchain.pem" "$fc_path" 2>/dev/null || true
             cp -f "docker/ssl/dummy/privkey.pem" "$pk_path" 2>/dev/null || true
         fi
     fi
+    chmod -R 755 "$base_path/docker/certbot/conf" "$DIR/docker/certbot/conf" 2>/dev/null || true
+    chmod -R 777 "$base_path/docker/certbot/www" "$DIR/docker/certbot/www" 2>/dev/null || true
     chmod 644 "$fc_path" "$pk_path" 2>/dev/null || true
 
     local vhost_file="$aapanel_vhost_dir/00_mer_gateway.conf"
@@ -267,10 +272,7 @@ server {
 }
 EOF
 
-    # Dọn dẹp cache proxy Nginx trên host
-    rm -rf /www/server/nginx/proxy_cache_dir/* /tmp/nginx_proxy_cache/* /www/server/nginx/cache/* /dev/shm/nginx_cache/* 2>/dev/null || true
-    systemctl unmask nginx 2>/dev/null || true
-
+    echo -e "${YELLOW}→ Đang kiểm tra binary Nginx trên Host...${NC}"
     local nginx_bin=""
     if [ -x "/www/server/nginx/sbin/nginx" ]; then
         nginx_bin="/www/server/nginx/sbin/nginx"
@@ -278,36 +280,39 @@ EOF
         nginx_bin="$(command -v nginx)"
     fi
 
-    # Tạo trước mọi thư mục cache proxy còn thiếu trên host
-    for cdir in $(grep -rohE "proxy_cache_path[[:space:]]+/[^ ;]+" /www/server/ /etc/nginx/ 2>/dev/null | awk '{print $2}'); do
-        if [ -n "$cdir" ]; then
-            local pdir="$(dirname "$cdir")"
-            [ -L "$pdir" ] && rm -f "$pdir" 2>/dev/null || true
-            [ -L "$cdir" ] && rm -f "$cdir" 2>/dev/null || true
-            mkdir -p "$cdir" 2>/dev/null || true
-            chmod -R 777 "$pdir" "$cdir" 2>/dev/null || true
+    if [ -z "$nginx_bin" ]; then
+        echo -e "${YELLOW}ℹ️ Không tìm thấy Nginx binary trên Host. Bỏ qua nạp lại cấu hình Host.${NC}"
+        return 0
+    fi
+
+    echo -e "${YELLOW}→ Kiểm tra cú pháp Nginx Host aaPanel...${NC}"
+    # Tự động khắc phục các thư mục cache Nginx bị thiếu nếu có lỗi mkdir()
+    for _ in 1 2 3; do
+        local test_err
+        test_err="$($nginx_bin -t 2>&1 || true)"
+        if echo "$test_err" | grep -Fq 'mkdir()'; then
+            local missing_dir
+            missing_dir="$(echo "$test_err" | grep -oE '"/[^"]+"' | head -n 1 | tr -d '"')"
+            if [ -n "$missing_dir" ]; then
+                echo -e "${YELLOW}🛠️  Tự động tạo thư mục cache Nginx bị thiếu: ${missing_dir}${NC}"
+                local p_missing="$(dirname "$missing_dir")"
+                [ -L "$p_missing" ] && rm -f "$p_missing" 2>/dev/null || true
+                [ -L "$missing_dir" ] && rm -f "$missing_dir" 2>/dev/null || true
+                mkdir -p "$missing_dir" 2>/dev/null || true
+                chmod -R 777 "$p_missing" "$missing_dir" 2>/dev/null || true
+            fi
+        else
+            break
         fi
     done
 
-    if [ -n "$nginx_bin" ] && $nginx_bin -t >/dev/null 2>&1; then
-        local is_listening=0
-        if command -v ss >/dev/null 2>&1 && ss -tlnp 2>/dev/null | grep -qE ':(80|443) '; then
-            is_listening=1
-        fi
-
-        systemctl unmask nginx 2>/dev/null || true
-        if [ "$is_listening" -eq 1 ] && systemctl is-active --quiet nginx 2>/dev/null; then
-            $nginx_bin -s reload 2>/dev/null || systemctl reload nginx 2>/dev/null || /etc/init.d/nginx reload 2>/dev/null || true
-            echo -e "${GREEN}✓ Đã nạp lại cấu hình aaPanel Gateway cổng 80 & 443 SSL thành công!${NC}"
-        else
-            echo -e "${YELLOW}⚡ Đang khởi động Nginx Host Gateway (cổng 80/443)...${NC}"
-            systemctl restart nginx 2>/dev/null || systemctl start nginx 2>/dev/null || /etc/init.d/nginx restart 2>/dev/null || $nginx_bin 2>/dev/null || true
-            sleep 1
-            echo -e "${GREEN}✓ Đã khởi động Nginx Host Gateway thành công!${NC}"
-        fi
+    if $nginx_bin -t >/dev/null 2>&1; then
+        echo -e "${YELLOW}→ Nạp lại cấu hình Nginx Host (reload)...${NC}"
+        $nginx_bin -s reload 2>/dev/null || /etc/init.d/nginx reload 2>/dev/null || true
+        echo -e "${GREEN}✓ Đã nạp lại cấu hình aaPanel Gateway cổng 80 & 443 SSL thành công!${NC}"
     else
-        echo -e "${YELLOW}⚠️ Cảnh báo: Cú pháp Nginx aaPanel chưa chuẩn. Đang giữ cấu hình trước đó.${NC}"
-        [ -n "$nginx_bin" ] && $nginx_bin -t || true
+        echo -e "${YELLOW}⚠️ Cảnh báo: Cú pháp Nginx aaPanel chưa chuẩn. Chi tiết lỗi:${NC}"
+        $nginx_bin -t 2>&1 | head -n 10 || true
     fi
 }
 
