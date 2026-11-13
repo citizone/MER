@@ -33,7 +33,7 @@ if [ ! -f "/var/www/html/.env" ]; then
 fi
 if [ -f "/var/www/html/.env" ]; then
     chown www-data:www-data /var/www/html/.env 2>/dev/null || true
-    chmod 666 /var/www/html/.env 2>/dev/null || true
+    chmod 777 /var/www/html/.env 2>/dev/null || true
 fi
 
 # Normalize Docker MySQL & CMS settings
