@@ -216,7 +216,7 @@ case "${1:-}" in
         esac
         ;;
 
-    ssl)
+    ssl|ssl-init|ssl-sync)
         shift
         do_ssl_init "$@"
         ;;
