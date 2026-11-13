@@ -311,7 +311,7 @@ case "${1:-}" in
         do_git_pull "$@"
         ;;
 
-    smart-pull)
+    smart-pull|smart-update|git-smart)
         do_smart_pull
         ;;
 
