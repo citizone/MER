@@ -169,12 +169,7 @@ do_deploy() {
 }
 
 do_smart_update() {
-    ensure_env
-    echo -e "${CYAN}🔄 Smart Update: Kéo code mới nhất từ git và cập nhật container tương ứng...${NC}"
-    git pull origin develop || true
-    do_app_build
-    do_nginx_reload
-    echo -e "${GREEN}✔ Đã cập nhật phiên bản mới nhất thành công!${NC}"
+    do_smart_pull "$@"
 }
 
 do_update_backend() {

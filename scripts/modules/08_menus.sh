@@ -9,7 +9,7 @@ menu_main() {
     echo -e "${CYAN}🚀 TRÌNH ĐIỀU HÀNH DOCKER COMPOSE MER CMS (mercms.shop)                  ${NC}"
     echo -e "${CYAN}========================================================================${NC}"
     echo -e " 1) Khởi động toàn bộ (up)          11) Rebuild sạch ứng dụng (rebuild-clean)"
-    echo -e " 2) Dừng toàn bộ (down)             12) Smart Update (Git Develop Pull)"
+    echo -e " 2) Dừng toàn bộ (down)             12) Smart Git Pull & Auto Compose"
     echo -e " 3) Khởi động lại (restart)         13) Nạp lại cấu hình Nginx (0s downtime)"
     echo -e " 4) Kiểm tra trạng thái (ps)        14) Khởi tạo DB (Migrate & Seeders 100%)"
     echo -e " 5) Xem Logs toàn bộ (logs)         15) Sao lưu Database (Backup SQL)"
@@ -34,7 +34,7 @@ menu_main() {
         9) do_update_frontend ;;
         10) do_update_frontend_affiliate && do_update_frontend_controller ;;
         11) do_rebuild_clean_app ;;
-        12) do_smart_update ;;
+        12) do_smart_pull ;;
         13) do_nginx_reload ;;
         14) do_init_database ;;
         15) do_backup_database ;;
