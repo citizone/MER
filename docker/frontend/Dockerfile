@@ -6,20 +6,25 @@ FROM node:22-alpine AS base
 WORKDIR /app
 
 # Enable Corepack for pnpm
-RUN corepack enable && corepack prepare pnpm@latest --activate && apk add --no-cache curl bash
+RUN corepack enable && corepack prepare pnpm@11.9.0 --activate && apk add --no-cache curl bash
 
 # Dependencies
 FROM base AS dependencies
 WORKDIR /app
 ARG APP_DIR=main
+COPY frontend/.npmrc* ./
 COPY frontend/${APP_DIR}/package.json ./
-RUN pnpm install --frozen-lockfile || pnpm install
+RUN printf "allowBuilds:\n  esbuild: true\n" > pnpm-workspace.yaml \
+    && echo "only-built-dependencies=esbuild" >> .npmrc \
+    && pnpm install --no-frozen-lockfile --allow-build=esbuild
 
 # Builder
 FROM base AS builder
 WORKDIR /app
 ARG APP_DIR=main
 COPY --from=dependencies /app/node_modules ./node_modules
+COPY --from=dependencies /app/pnpm-workspace.yaml ./pnpm-workspace.yaml
+COPY --from=dependencies /app/.npmrc ./.npmrc
 COPY frontend/${APP_DIR} ./
 
 ARG NUXT_PUBLIC_API_BASE=https://api.mercms.shop/api/v1
