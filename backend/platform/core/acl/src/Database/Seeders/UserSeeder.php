@@ -24,7 +24,7 @@ class UserSeeder extends BaseSeeder
         $data = [
             'first_name' => 'System',
             'last_name' => 'Admin',
-            'email' => 'admin@company.com',
+            'email' => env('ADMIN_EMAIL', 'admin@mercms.shop'),
             'username' => config('core.base.general.demo.account.username'),
             'password' => config('core.base.general.demo.account.password'),
             'super_user' => 1,
