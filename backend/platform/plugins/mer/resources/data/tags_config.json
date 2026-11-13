@@ -1,0 +1,14 @@
+{
+  "sync_rules": {
+    "min_word_length": 3,
+    "max_tags_per_product": 3,
+    "skip_numbers": true,
+    "auto_publish": true
+  },
+  "default_tag_groups": [
+    { "key": "hot_trend", "name_vi": "Xu Hướng Mới", "name_en": "Trending" },
+    { "key": "best_seller", "name_vi": "Bán Chạy Nhất", "name_en": "Best Seller" },
+    { "key": "sale_off", "name_vi": "Khuyến Mãi Sốc", "name_en": "Mega Sale" },
+    { "key": "new_arrival", "name_vi": "Hàng Mới Về", "name_en": "New Arrival" }
+  ]
+}

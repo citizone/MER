@@ -1,0 +1,11 @@
+{
+    "id": "botble/mer",
+    "name": "MER",
+    "namespace": "Botble\\Mer\\",
+    "provider": "Botble\\Mer\\Providers\\MerServiceProvider",
+    "author": "MER System",
+    "url": "https://api.linhkienanhmap.shop",
+    "version": "1.0.0",
+    "description": "MER Core Plugin: Dashboard, Settings, Permissions, Logs and RESTful API v2.",
+    "minimum_core_version": "7.4.0"
+}

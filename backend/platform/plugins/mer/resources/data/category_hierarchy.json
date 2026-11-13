@@ -1,0 +1,86 @@
+[
+    {
+        "path": ["Thiết Bị Mạng & Wifi", "Router Wifi - Cân Bằng Tải"],
+        "keywords": ["router", "cân bằng tải", "load balancing", "draytek", "mikrotik", "er605", "er7206", "vigor", "hex", "rb750", "rb760", "gateway", "cloud gateway"]
+    },
+    {
+        "path": ["Thiết Bị Mạng & Wifi", "Switch Mạng & Switch PoE"],
+        "keywords": ["switch", "poe", "chia mạng", "tl-sg", "cbs250", "cbs350", "rg-es", "switch cisco", "switch tp-link", "switch ruijie", "switch d-link"]
+    },
+    {
+        "path": ["Thiết Bị Mạng & Wifi", "Wifi Chuyên Dụng (Access Point)"],
+        "keywords": ["access point", "ap ", "wifi chuyên dụng", "unifi", "aruba", "ruijie reyee", "eap", "rg-rap", "u6-pro", "u6-plus", "u6-mesh", "omada", "mesh"]
+    },
+    {
+        "path": ["Thiết Bị Mạng & Wifi", "Module Quang & Converter"],
+        "keywords": ["module quang", "sfp", "sfp+", "converter", "quang điện", "quang 1 sợi", "quang 2 sợi"]
+    },
+    {
+        "path": ["Thiết Bị Mạng & Wifi", "Dây Cáp Mạng & Hạt Mạng"],
+        "keywords": ["cáp mạng", "cat5e", "cat6", "cat6a", "hạt mạng", "rj45", "kìm bấm mạng", "patch cord"]
+    },
+    {
+        "path": ["Thiết Bị Mạng & Wifi", "Thiết Bị Lưu Trữ Mạng (NAS)"],
+        "keywords": ["nas", "synology", "qnap", "diskstation", "ds220", "ds224", "ds923", "ds423"]
+    },
+    {
+        "path": ["Thiết Bị Mạng & Wifi", "Tường Lửa & Firewall"],
+        "keywords": ["firewall", "fortigate", "sophos", "pfsense", "tường lửa"]
+    },
+    {
+        "path": ["Thiết Bị An Ninh", "Camera Quan Sát & Đầu Ghi"],
+        "keywords": ["camera", "dahua", "hikvision", "ezviz", "imou", "đầu ghi", "nvr", "dvr"]
+    },
+    {
+        "path": ["Linh Kiện Máy Tính", "RAM - Bộ Nhớ Trong"],
+        "keywords": ["ram ", "ram pc", "ram laptop", "ddr3", "ddr4", "ddr5", "bộ nhớ trong", "ecc reg", "kingston fury", "corsair vengeance", "g.skill", "adata", "teamgroup", "t-force"]
+    },
+    {
+        "path": ["Linh Kiện Máy Tính", "CPU - Bộ Vi Xử Lý"],
+        "keywords": ["cpu ", "core i3", "core i5", "core i7", "core i9", "ryzen 3", "ryzen 5", "ryzen 7", "ryzen 9", "xeon", "pentium", "bộ vi xử lý", "intel core", "amd ryzen", "lga1700", "lga1200", "am4", "am5"]
+    },
+    {
+        "path": ["Linh Kiện Máy Tính", "Bo Mạch Chủ (Mainboard)"],
+        "keywords": ["mainboard", "bo mạch chủ", "main b", "main h", "main z", "main x", "main a", "b450", "b550", "b650", "b760", "z690", "z790", "h610", "h510", "h410", "a320", "a520", "x570", "x670", "asus rog", "msi mag", "gigabyte aorus"]
+    },
+    {
+        "path": ["Linh Kiện Máy Tính", "Card Màn Hình (VGA)"],
+        "keywords": ["vga", "card màn hình", "geforce", "gtx 16", "rtx 20", "rtx 30", "rtx 40", "radeon", "rx 5", "rx 6", "rx 7", "graphics card", "gt 730", "gt 1030"]
+    },
+    {
+        "path": ["Linh Kiện Máy Tính", "Ổ Cứng SSD - HDD"],
+        "keywords": ["ssd", "hdd", "ổ cứng", "nvme", "m.2", "sata 3", "sata iii", "samsung evo", "wd blue", "wd black", "kingston nv", "crucial", "lexar"]
+    },
+    {
+        "path": ["Linh Kiện Máy Tính", "Nguồn Máy Tính (PSU)"],
+        "keywords": ["nguồn", "psu", "power supply", "centaur", "corsair", "xigmatek", "cooler master", "antec", "aerocool", "deepcool", "segotep", "mik ", "golden field", "acbel", "silverstone", "650w", "750w", "850w", "500w", "550w", "1000w", "80 plus"]
+    },
+    {
+        "path": ["Linh Kiện Máy Tính", "Vỏ Case Máy Tính"],
+        "keywords": ["case", "vỏ case", "thùng máy", "vỏ máy tính", "aquarius", "xigmatek gaming", "mik mori"]
+    },
+    {
+        "path": ["Linh Kiện Máy Tính", "Tản Nhiệt PC"],
+        "keywords": ["tản nhiệt", "cooler", "fan led", "tản nước", "tản khí", "fan case", "quạt tản nhiệt", "thermalright", "cr-1000", "aio "]
+    },
+    {
+        "path": ["Màn Hình Máy Tính", "Màn Hình Gaming & Đồ Họa"],
+        "keywords": ["màn hình", "monitor", "lcd", "ips", "oled", "144hz", "165hz", "240hz", "75hz", "cong 24", "cong 27", "27 inch", "24 inch", "32 inch"]
+    },
+    {
+        "path": ["Laptop", "Laptop Gaming & Văn Phòng"],
+        "keywords": ["laptop", "notebook", "macbook", "dell vostro", "dell inspiron", "asus tuf", "acer aspire", "lenovo thinkpad", "hp pavilion"]
+    },
+    {
+        "path": ["Máy Tính Để Bàn", "PC Gaming & Đồ Họa"],
+        "keywords": ["pc gaming", "máy tính để bàn", "trâu cày", "workstation", "đồng bộ dell", "đồng bộ hp"]
+    },
+    {
+        "path": ["Gaming Gear & Phụ Kiện", "Bàn Phím & Chuột"],
+        "keywords": ["bàn phím", "keyboard", "phím cơ", "chuột", "mouse", "gaming mouse", "logitech g", "razer", "dareu", "akko"]
+    },
+    {
+        "path": ["Gaming Gear & Phụ Kiện", "Tai Nghe & Âm Thanh"],
+        "keywords": ["tai nghe", "headphone", "headset", "loa", "speaker"]
+    }
+]

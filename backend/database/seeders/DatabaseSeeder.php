@@ -44,7 +44,7 @@ class DatabaseSeeder extends BaseSeeder
             ThemeOptionSeeder::class,
             CareerSeeder::class,
             SimpleSliderSeeder::class,
-            TeamSeeder::class,
+            MarketplaceSeeder::class,
             MenuSeeder::class,
             WidgetSeeder::class,
             ApiSeeder::class,
