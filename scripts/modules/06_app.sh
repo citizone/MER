@@ -59,9 +59,10 @@ do_cms_password_change() {
 do_show_errors() {
     ensure_env
     echo -e "${RED}========================================================================${NC}"
-    echo -e "${RED}🚨 100 DÒNG LOG LỖI MỚI NHẤT TỪ LARAVEL (storage/logs/laravel.log)       ${NC}"
+    echo -e "${RED}🚨 DÒNG LOG LỖI MỚI NHẤT TỪ LARAVEL (storage/logs/)                       ${NC}"
     echo -e "${RED}========================================================================${NC}"
-    $COMPOSE exec -T backend tail -n 100 storage/logs/laravel.log 2>/dev/null || echo -e "${YELLOW}Chưa có log file hoặc container backend chưa chạy.${NC}"
+    $COMPOSE exec -T backend tail -n 100 storage/logs/laravel.log 2>/dev/null || true
+    $COMPOSE exec -T backend sh -c 'tail -n 100 storage/logs/laravel-*.log 2>/dev/null' || true
     echo -e "${YELLOW}------------------------------------------------------------------------${NC}"
     echo -e "${YELLOW}🐳 30 DÒNG LOG CONTAINER GẦN NHẤT CỦA BACKEND                            ${NC}"
     echo -e "${YELLOW}------------------------------------------------------------------------${NC}"
