@@ -1,12 +1,46 @@
 <?php
 
+use Botble\Base\Facades\BaseHelper;
 use Illuminate\Support\Facades\Route;
 
+if (! empty(BaseHelper::getAdminPrefix())) {
+    Route::get('/', function () {
+        return redirect('/' . BaseHelper::getAdminPrefix());
+    });
+}
+
 Route::get('/debug-error-log', function () {
-    $file = storage_path('logs/laravel.log');
-    if (!file_exists($file)) {
-        return response('No laravel.log file found at: ' . $file, 200, ['Content-Type' => 'text/plain']);
+    $out = [];
+    foreach ([
+        '/var/log/nginx/php-fpm-error.log',
+        '/var/log/nginx/error.log',
+        storage_path('logs/laravel.log'),
+    ] as $file) {
+        if (file_exists($file)) {
+            $lines = file($file);
+            $out[] = "=== " . $file . " ===\n" . implode('', array_slice($lines, -100));
+        } else {
+            $out[] = "=== " . $file . " (NOT FOUND) ===";
+        }
     }
-    $lines = file($file);
-    return response(implode('', array_slice($lines, -250)), 200, ['Content-Type' => 'text/plain']);
+    return response(implode("\n\n", $out), 200, ['Content-Type' => 'text/plain']);
+});
+
+Route::get('/debug-login-trace', function () {
+    try {
+        $controller = app(\Botble\ACL\Http\Controllers\Auth\LoginController::class);
+        $res = $controller->showLoginForm();
+        if ($res instanceof \Illuminate\Contracts\View\View) {
+            return response($res->render(), 200, ['Content-Type' => 'text/html']);
+        }
+        return response((string) $res, 200);
+    } catch (\Throwable $e) {
+        return response(
+            "Exception: " . $e->getMessage() . "\n" .
+            "File: " . $e->getFile() . ":" . $e->getLine() . "\n\n" .
+            "Trace:\n" . $e->getTraceAsString(),
+            200,
+            ['Content-Type' => 'text/plain']
+        );
+    }
 });
