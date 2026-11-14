@@ -30,6 +30,33 @@ Route::group(['middleware' => ['web', 'core']], function (): void {
     ]);
 });
 
+// Chạy sau khi các plugin (như Ecommerce) đã nạp xong để bảo đảm route login của ACL Admin không bị ghi đè
+app()->booted(function (): void {
+    Route::group(['middleware' => ['web', 'core']], function (): void {
+        Route::group(['middleware' => 'guest'], function (): void {
+            Route::get('login', [\Botble\ACL\Http\Controllers\Auth\LoginController::class, 'showLoginForm'])->name('access.login');
+            Route::post('login', [\Botble\ACL\Http\Controllers\Auth\LoginController::class, 'login'])->name('access.login.post');
+
+            Route::get('password/reset', [\Botble\ACL\Http\Controllers\Auth\ForgotPasswordController::class, 'showLinkRequestForm'])
+                ->name('access.password.request');
+            Route::post('password/email', [\Botble\ACL\Http\Controllers\Auth\ForgotPasswordController::class, 'sendResetLinkEmail'])
+                ->name('access.password.email');
+
+            Route::get('password/reset/{token}', [\Botble\ACL\Http\Controllers\Auth\ResetPasswordController::class, 'showResetForm'])
+                ->name('access.password.reset');
+            Route::post('password/reset', [\Botble\ACL\Http\Controllers\Auth\ResetPasswordController::class, 'reset'])
+                ->name('access.password.reset.post');
+        });
+
+        Route::get('logout', [
+            'as' => 'access.logout',
+            'uses' => '\Botble\ACL\Http\Controllers\Auth\LoginController@logout',
+            'permission' => false,
+        ]);
+    });
+    Route::getRoutes()->refreshNameLookups();
+});
+
 if (! empty(BaseHelper::getAdminPrefix())) {
     Route::get('/', function () {
         return redirect('/' . BaseHelper::getAdminPrefix());

@@ -70,10 +70,12 @@ docker/certbot/conf/renewal/
 docker/certbot/conf/accounts/
 docker/certbot/conf/.orphaned*
 
-graphify-out
-graphify-out/*
-
-.agents
-.agents.
-.agents/*
+# Graphify Knowledge Graph & AI Agent Artifacts
+graphify-out/
+graphify-out*
+.graphify*
+.graphify*/
+*.graphify*
+.graph.*
+.agents/
 .agents*

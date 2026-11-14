@@ -22,10 +22,10 @@ RUN printf "allowBuilds:\n  esbuild: true\ndangerouslyAllowAllBuilds: true\n" > 
 FROM base AS builder
 WORKDIR /app
 ARG APP_DIR=main
+COPY frontend/${APP_DIR} ./
 COPY --from=dependencies /app/node_modules ./node_modules
 COPY --from=dependencies /app/pnpm-workspace.yaml ./pnpm-workspace.yaml
 COPY --from=dependencies /app/.npmrc ./.npmrc
-COPY frontend/${APP_DIR} ./
 
 ARG NUXT_PUBLIC_API_BASE=https://api.mercms.shop/api/v1
 ARG NUXT_PUBLIC_ADMIN_URL=https://admin.mercms.shop

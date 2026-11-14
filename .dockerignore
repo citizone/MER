@@ -1,0 +1,10 @@
+**/.git
+**/node_modules
+**/.output
+**/.nuxt
+**/.nitro
+**/dist
+graphify-out
+.agents
+backend/storage/logs/*
+backend/storage/framework/*
