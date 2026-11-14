@@ -170,13 +170,21 @@ class BaseHelper
 
     public function getAdminPrefix(): ?string
     {
-        $prefix = config('core.base.general.admin_dir');
+        $prefix = (string) config('core.base.general.admin_dir', '');
 
-        if (! $prefix && class_exists('Theme')) {
+        if ($prefix !== '') {
+            return $prefix;
+        }
+
+        if (config('core.base.general.disable_front_theme')) {
+            return '';
+        }
+
+        if (class_exists('Theme')) {
             return 'admin';
         }
 
-        return $prefix;
+        return '';
     }
 
     public function getAdminMasterLayoutTemplate(): string
@@ -669,7 +677,7 @@ class BaseHelper
             return self::$isAdminRequest = false;
         }
 
-        $adminPrefix = config('core.base.general.admin_dir', 'admin');
+        $adminPrefix = $this->getAdminPrefix();
 
         if (empty($adminPrefix)) {
             return self::$isAdminRequest = true;

@@ -1,0 +1,239 @@
+/* MER admin — toolbar + table + copy-btn responsive
+   Load sau CSS plugin. Scope: trang /admin/mer/*
+*/
+
+.main-content .d-flex.justify-content-between,
+.page-content .d-flex.justify-content-between,
+.widget-box .widget-title,
+.card-header.d-flex,
+[class*="mer"] .page-header,
+.main-content h4 + .btn,
+.main-content h3 + .btn {
+  flex-wrap: wrap !important;
+  gap: 10px !important;
+  row-gap: 10px !important;
+}
+
+.main-content .btn,
+.page-content .btn,
+.widget-box .btn,
+.card .btn {
+  white-space: nowrap;
+  max-width: 100%;
+  display: inline-flex !important;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  line-height: 1.25;
+}
+
+.main-content .btn i,
+.page-content .btn i,
+.main-content .btn svg,
+.page-content .btn svg {
+  display: inline-block !important;
+  flex: 0 0 auto;
+  width: 14px;
+  height: 14px;
+  font-size: 14px;
+  line-height: 1;
+  opacity: 1 !important;
+  visibility: visible !important;
+}
+
+/* Header actions: Scraper / Permissions / mọi trang MER */
+.main-content .btn-outline-danger,
+.main-content .btn-success,
+.main-content .btn-primary,
+.main-content .btn-info,
+.main-content .btn-warning {
+  min-height: 38px;
+  padding: 8px 14px;
+}
+
+/* Nhóm nút tiêu đề không tràn */
+.main-content .card > .card-body > .d-flex:first-child,
+.main-content .widget-body > .d-flex:first-child,
+.main-content .mb-3.d-flex,
+.main-content .mb-4.d-flex {
+  display: flex !important;
+  flex-wrap: wrap !important;
+  align-items: flex-start !important;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.main-content .card > .card-body > .d-flex:first-child > div:last-child,
+.main-content .mb-3.d-flex > div:last-child,
+.main-content .mb-4.d-flex > div:last-child {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  justify-content: flex-end;
+  margin-left: auto;
+}
+
+/* Bảng: cuộn ngang, không vỡ cột */
+.main-content .table-responsive,
+.page-content .table-responsive {
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
+  width: 100%;
+}
+
+.main-content table.table,
+.page-content table.table {
+  min-width: 720px;
+}
+
+.main-content table.table td,
+.main-content table.table th {
+  vertical-align: middle;
+  white-space: nowrap;
+}
+
+.main-content table.table td:has(.badge),
+.main-content table.table td .d-flex.flex-wrap {
+  white-space: normal;
+}
+
+/* Badge / scope wrap */
+.main-content .badge,
+.page-content .badge {
+  white-space: nowrap;
+  margin: 0 4px 4px 0;
+}
+
+.main-content td .badge {
+  display: inline-block;
+}
+
+/* Ô API key + secret: input-group bị xẹp thành ô trắng */
+.main-content .input-group,
+.page-content .input-group {
+  display: inline-flex !important;
+  flex-wrap: nowrap !important;
+  width: auto;
+  max-width: 100%;
+  align-items: stretch;
+}
+
+.main-content .input-group .form-control,
+.main-content .input-group input {
+  min-width: 110px;
+  max-width: 180px;
+  height: 36px;
+  font-size: 12px;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+}
+
+.main-content .input-group > .btn,
+.main-content .input-group-text,
+.main-content .input-group [data-copy],
+.main-content .input-group [data-clipboard],
+.main-content button[data-copy],
+.main-content .btn-copy,
+.main-content .copy-btn {
+  min-width: 36px !important;
+  width: 36px !important;
+  height: 36px !important;
+  padding: 0 !important;
+  display: inline-flex !important;
+  align-items: center;
+  justify-content: center;
+  flex: 0 0 36px;
+  border: 1px solid #d0d5dd;
+  background: #fff;
+  color: #344054 !important;
+}
+
+.main-content .input-group > .btn:hover,
+.main-content .btn-copy:hover,
+.main-content button[data-copy]:hover {
+  background: #f2f4f7;
+}
+
+/* Icon copy bị mất font → fallback ký tự */
+.main-content .input-group > .btn:not(:has(i)):not(:has(svg)):empty::before,
+.main-content .btn-copy:empty::before,
+.main-content button[data-copy]:empty::before {
+  content: "⧉";
+  font-size: 14px;
+  line-height: 1;
+}
+
+.main-content .input-group > .btn:nth-last-child(1):not(:has(i)):not(:has(svg)):empty::before,
+.main-content .input-group > .btn[title*="eye" i]::before,
+.main-content .input-group > .btn[data-toggle-secret]::before {
+  content: "◉";
+}
+
+/* Cột hành động */
+.main-content table td:last-child .btn,
+.main-content table td.text-end .btn,
+.main-content table td.text-center .btn {
+  min-width: 72px;
+}
+
+@media (max-width: 1399px) {
+  .main-content table.table {
+    min-width: 960px;
+  }
+}
+
+@media (max-width: 1199px) {
+  .main-content .input-group .form-control,
+  .main-content .input-group input {
+    max-width: 140px;
+  }
+
+  .main-content .card > .card-body > .d-flex:first-child > div:last-child,
+  .main-content .mb-3.d-flex > div:last-child,
+  .main-content .mb-4.d-flex > div:last-child {
+    width: 100%;
+    justify-content: flex-start;
+    margin-left: 0;
+  }
+}
+
+@media (max-width: 991px) {
+  .main-content .btn {
+    white-space: normal;
+    text-align: center;
+  }
+
+  .main-content table.table td,
+  .main-content table.table th {
+    padding: 8px 10px;
+  }
+}
+
+@media (max-width: 767px) {
+  .main-content .btn,
+  .page-content .btn {
+    width: 100%;
+    justify-content: center;
+    white-space: normal;
+  }
+
+  .main-content .card > .card-body > .d-flex:first-child > div:last-child,
+  .main-content .mb-3.d-flex > div:last-child,
+  .main-content .mb-4.d-flex > div:last-child {
+    flex-direction: column;
+    width: 100%;
+  }
+
+  .main-content .input-group {
+    width: 100%;
+  }
+
+  .main-content .input-group .form-control,
+  .main-content .input-group input {
+    max-width: none;
+    flex: 1 1 auto;
+  }
+
+  .main-content table.table {
+    min-width: 680px;
+  }
+}

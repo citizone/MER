@@ -180,6 +180,7 @@ do_smart_pull() {
             $COMPOSE exec -T backend php artisan storage:link 2>/dev/null || true
         fi
 
+        $COMPOSE exec -T backend php artisan cms:publish:assets 2>/dev/null || true
         $COMPOSE exec -T backend php artisan optimize:clear 2>/dev/null || true
         if [ "$rebuild_backend" -eq 0 ]; then
             $COMPOSE restart backend backend_cron

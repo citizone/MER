@@ -19,7 +19,7 @@ services:
       REDIS_PORT: 6379
       APP_URL: ${BACKEND_APP_URL:-https://admin.mercms.shop}
       APP_DEBUG: ${APP_DEBUG:-false}
-      ADMIN_DIR: ${ADMIN_DIR:-admin}
+      ADMIN_DIR: ${ADMIN_DIR:-}
       CMS_DISABLE_FRONT_THEME: "true"
       CMS_ENABLE_INSTALLER: "false"
       CMS_ENABLE_SYSTEM_UPDATER: "false"
@@ -54,7 +54,7 @@ services:
       REDIS_HOST: redis
       REDIS_PORT: 6379
       APP_URL: ${BACKEND_APP_URL:-https://admin.mercms.shop}
-      ADMIN_DIR: ${ADMIN_DIR:-admin}
+      ADMIN_DIR: ${ADMIN_DIR:-}
       CMS_DISABLE_FRONT_THEME: "true"
       CMS_ENABLE_INSTALLER: "false"
       CMS_ENABLE_SYSTEM_UPDATER: "false"

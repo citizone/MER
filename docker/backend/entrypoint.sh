@@ -49,7 +49,7 @@ if [ -f "/var/www/html/.env" ]; then
     grep -q "^CMS_DISABLE_FRONT_THEME=" /var/www/html/.env && sed -i 's/^CMS_DISABLE_FRONT_THEME=.*/CMS_DISABLE_FRONT_THEME=true/' /var/www/html/.env || echo "CMS_DISABLE_FRONT_THEME=true" >> /var/www/html/.env
     grep -q "^CMS_ENABLE_INSTALLER=" /var/www/html/.env && sed -i 's/^CMS_ENABLE_INSTALLER=.*/CMS_ENABLE_INSTALLER=false/' /var/www/html/.env || echo "CMS_ENABLE_INSTALLER=false" >> /var/www/html/.env
     grep -q "^CMS_ENABLE_SYSTEM_UPDATER=" /var/www/html/.env && sed -i 's/^CMS_ENABLE_SYSTEM_UPDATER=.*/CMS_ENABLE_SYSTEM_UPDATER=false/' /var/www/html/.env || echo "CMS_ENABLE_SYSTEM_UPDATER=false" >> /var/www/html/.env
-    grep -q "^ADMIN_DIR=" /var/www/html/.env && sed -i 's/^ADMIN_DIR=.*/ADMIN_DIR='"${ADMIN_DIR:-admin}"'/' /var/www/html/.env || echo "ADMIN_DIR=${ADMIN_DIR:-admin}" >> /var/www/html/.env
+    grep -q "^ADMIN_DIR=" /var/www/html/.env && sed -i 's/^ADMIN_DIR=.*/ADMIN_DIR='"${ADMIN_DIR}"'/' /var/www/html/.env || echo "ADMIN_DIR=${ADMIN_DIR}" >> /var/www/html/.env
     grep -q "^APP_DEBUG=" /var/www/html/.env && sed -i 's/^APP_DEBUG=.*/APP_DEBUG='"${APP_DEBUG:-false}"'/' /var/www/html/.env || echo "APP_DEBUG=${APP_DEBUG:-false}" >> /var/www/html/.env
 fi
 
@@ -85,6 +85,15 @@ if [ ! -L "/var/www/html/public/storage" ]; then
     php artisan storage:link 2>/dev/null || true
 fi
 chmod -R 775 /var/www/html/storage/app/public 2>/dev/null || true
+
+# Ensure CMS assets are published
+if [ ! -d "/var/www/html/public/vendor/core/core/base" ]; then
+    echo "========================================================"
+    echo "→ CMS assets missing. Publishing CMS assets..."
+    echo "========================================================"
+    cd /var/www/html
+    php artisan cms:publish:assets 2>/dev/null || true
+fi
 
 # Check MySQL connection & auto-initialize database via migrations & seeders (No raw mysql required)
 echo "========================================================"
