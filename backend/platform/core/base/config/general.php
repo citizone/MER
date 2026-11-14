@@ -1,7 +1,7 @@
 <?php
 
 return [
-    'admin_dir' => env('ADMIN_DIR', 'admin'),
+    'admin_dir' => env('ADMIN_DIR', ''),
     'disable_front_theme' => env('CMS_DISABLE_FRONT_THEME', false),
     'base_name' => env('APP_NAME', 'Botble Technologies'),
     'logo' => '/vendor/core/core/base/images/logo.png',
