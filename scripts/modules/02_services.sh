@@ -129,7 +129,36 @@ do_service_logs() {
     $COMPOSE logs -f --tail=100 "$@"
 }
 
+do_service_cmd() {
+    local svc="$1"
+    local action="${2:-restart}"
+    case "$action" in
+        up|start) do_service_up "$svc" ;;
+        stop|down) do_service_stop "$svc" ;;
+        restart) do_service_restart "$svc" ;;
+        rebuild|build) do_service_rebuild "$svc" ;;
+        logs) do_service_logs "$svc" ;;
+        *) $COMPOSE "$action" "$svc" ;;
+    esac
+}
+
 # --- REBUILD CLEAN ---
+do_rebuild_clean() {
+    local target="${1:-}"
+    if [ -z "$target" ]; then
+        if type menu_rebuild_clean >/dev/null 2>&1; then
+            menu_rebuild_clean
+        else
+            do_rebuild_clean_all
+        fi
+        return
+    fi
+    case "$target" in
+        app) do_rebuild_clean_app ;;
+        all|*) do_rebuild_clean_all ;;
+    esac
+}
+
 do_rebuild_clean_app() {
     ensure_env
     echo -e "${YELLOW}🧹 Rebuild sạch Nhóm 2 (App) - MySQL & Redis tiếp tục chạy liên tục...${NC}"

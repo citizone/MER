@@ -8,6 +8,16 @@ do_artisan() {
     $COMPOSE exec -T backend php artisan "$@"
 }
 
+do_backend_artisan() {
+    ensure_env
+    echo -e "${CYAN}Chạy lệnh Artisan trên container backend:${NC}"
+    read -rp "php artisan " artisan_cmd
+    artisan_cmd="${artisan_cmd//$'\r'/}"
+    if [ -n "$artisan_cmd" ]; then
+        $COMPOSE exec backend php artisan $artisan_cmd
+    fi
+}
+
 do_composer() {
     ensure_env
     $COMPOSE exec -T backend composer "$@"
@@ -42,6 +52,16 @@ do_cms_publish_assets() {
     echo -e "${CYAN}🎨 Xuất bản (Publish) toàn bộ Assets Admin Panel...${NC}"
     $COMPOSE exec -T backend php artisan cms:publish:assets
     echo -e "${GREEN}✔ Đã xuất bản assets thành công!${NC}"
+}
+
+do_cms_standard_setup() {
+    ensure_env
+    echo -e "${CYAN}👑 Đang thiết lập chuẩn Backend CMS (Key -> Migrate -> Seed -> Publish Assets)...${NC}"
+    do_key_generate || true
+    do_migrate || true
+    do_db_seed || true
+    do_cms_publish_assets || true
+    echo -e "${GREEN}✔ Đã hoàn tất quy trình thiết lập chuẩn CMS!${NC}"
 }
 
 do_cms_user_create() {

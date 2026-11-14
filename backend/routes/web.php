@@ -3,9 +3,44 @@
 use Botble\Base\Facades\BaseHelper;
 use Illuminate\Support\Facades\Route;
 
+// Đảm bảo routes quản trị Admin (access.login, access.logout, dashboard.index) luôn tồn tại 100%
+Route::get('admin/login', fn () => redirect()->route('access.login'));
+Route::get('admin', fn () => redirect('/'));
+
+Route::group(['middleware' => ['web', 'core']], function (): void {
+    Route::group(['middleware' => 'guest'], function (): void {
+        Route::get('login', [\Botble\ACL\Http\Controllers\Auth\LoginController::class, 'showLoginForm'])->name('access.login');
+        Route::post('login', [\Botble\ACL\Http\Controllers\Auth\LoginController::class, 'login'])->name('access.login.post');
+
+        Route::get('password/reset', [\Botble\ACL\Http\Controllers\Auth\ForgotPasswordController::class, 'showLinkRequestForm'])
+            ->name('access.password.request');
+        Route::post('password/email', [\Botble\ACL\Http\Controllers\Auth\ForgotPasswordController::class, 'sendResetLinkEmail'])
+            ->name('access.password.email');
+
+        Route::get('password/reset/{token}', [\Botble\ACL\Http\Controllers\Auth\ResetPasswordController::class, 'showResetForm'])
+            ->name('access.password.reset');
+        Route::post('password/reset', [\Botble\ACL\Http\Controllers\Auth\ResetPasswordController::class, 'reset'])
+            ->name('access.password.reset.post');
+    });
+
+    Route::get('logout', [
+        'as' => 'access.logout',
+        'uses' => '\Botble\ACL\Http\Controllers\Auth\LoginController@logout',
+        'permission' => false,
+    ]);
+});
+
 if (! empty(BaseHelper::getAdminPrefix())) {
     Route::get('/', function () {
         return redirect('/' . BaseHelper::getAdminPrefix());
+    });
+} else {
+    Route::group(['middleware' => ['web', 'core', 'auth']], function (): void {
+        Route::get('', [
+            'as' => 'dashboard.index',
+            'uses' => '\Botble\Dashboard\Http\Controllers\DashboardController@getDashboard',
+            'permission' => false,
+        ]);
     });
 }
 
