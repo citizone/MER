@@ -149,7 +149,7 @@ Route::group(['namespace' => 'Botble\Base\Http\Controllers'], function (): void 
 
             Route::get('toggle-theme-mode', [ToggleThemeModeController::class, '__invoke'])->name('toggle-theme-mode');
 
-            Route::get('search', [SearchController::class, '__invoke'])->name('core.global-search');
+            Route::get('global-search', [SearchController::class, '__invoke'])->name('core.global-search');
 
             Route::get('core-icons', [CoreIconController::class, 'index'])
                 ->name('core-icons')

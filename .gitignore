@@ -68,6 +68,7 @@ backend/storage/app/public/*/*/*-*x*.*
 docker/certbot/conf/archive/
 docker/certbot/conf/renewal/
 docker/certbot/conf/accounts/
+docker/certbot/conf/live/
 docker/certbot/conf/.orphaned*
 
 # Graphify Knowledge Graph & AI Agent Artifacts
