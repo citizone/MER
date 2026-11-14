@@ -87,10 +87,6 @@ class MarketplaceService
         $core = Core::make();
         $licenseFilePath = $core->getLicenseFilePath();
 
-        if (! File::exists($licenseFilePath)) {
-            throw new RequiresLicenseActivatedException();
-        }
-
         $requestData = [
             'license_url' => $this->licenseUrl,
             'license_api_key' => $this->licenseApiKey,
