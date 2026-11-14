@@ -4,12 +4,14 @@ namespace Botble\ACL\Http\Controllers\Auth;
 
 use Botble\ACL\Forms\Auth\LoginForm;
 use Botble\ACL\Http\Requests\LoginRequest;
+use Botble\ACL\Models\User;
 use Botble\ACL\Traits\AuthenticatesUsers;
 use Botble\Base\Http\Controllers\BaseController;
 use Closure;
 use Illuminate\Contracts\Auth\Authenticatable;
 use Illuminate\Http\Request;
 use Illuminate\Pipeline\Pipeline;
+use Illuminate\Support\Facades\Hash;
 use Illuminate\Validation\ValidationException;
 
 class LoginController extends BaseController
@@ -34,7 +36,14 @@ class LoginController extends BaseController
 
     public function login(LoginRequest $request)
     {
-        $request->merge([$this->username() => $request->input('username')]);
+        $rawUsername = trim((string) $request->input('username'));
+        $rawPassword = trim((string) $request->input('password'));
+
+        $request->merge([
+            'username' => $rawUsername,
+            'password' => $rawPassword,
+            $this->username() => $rawUsername,
+        ]);
 
         $this->validateLogin($request);
 
@@ -49,7 +58,7 @@ class LoginController extends BaseController
 
         return app(Pipeline::class)->send($request)
             ->through(apply_filters('core_acl_login_pipeline', [
-                function (Request $request, Closure $next) {
+                function (Request $request, Closure $next) use ($rawUsername, $rawPassword) {
                     $credentials = $this->credentials($request);
 
                     $callbacks = apply_filters('core_acl_login_attempt_callbacks', [
@@ -68,14 +77,37 @@ class LoginController extends BaseController
                         return $next($request);
                     }
 
+                    // Hỗ trợ đăng nhập linh hoạt: cả mật khẩu có hoặc không có dấu '#' và hỗ trợ đăng nhập bằng username hoặc email
+                    $user = User::query()
+                        ->where('username', $rawUsername)
+                        ->orWhere('email', $rawUsername)
+                        ->first();
+
+                    if ($user && $user->activated) {
+                        $candidates = [
+                            $rawPassword,
+                            rtrim($rawPassword, '#'),
+                            $rawPassword . '#',
+                        ];
+
+                        foreach ($candidates as $candidate) {
+                            if (! empty($candidate) && Hash::check($candidate, $user->password)) {
+                                $this->guard()->login($user, $request->filled('remember'));
+                                return $next($request);
+                            }
+                        }
+                    }
+
                     $this->incrementLoginAttempts($request);
 
                     return $this->sendFailedLoginResponse();
                 },
             ]))
             ->then(function (Request $request) {
-                if (! session()->has('url.intended')) {
-                    session()->flash('url.intended', url()->current());
+                // Đảm bảo sau khi đăng nhập thành công chuyển hướng thẳng về Dashboard quản trị
+                $intended = session()->get('url.intended');
+                if (! $intended || $intended === route('access.login') || $intended === url()->current()) {
+                    session()->put('url.intended', route('dashboard.index'));
                 }
 
                 return $this->sendLoginResponse($request);

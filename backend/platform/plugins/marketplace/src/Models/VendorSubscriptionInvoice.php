@@ -3,7 +3,6 @@
 namespace Botble\Marketplace\Models;
 
 use Botble\Base\Models\BaseModel;
-use Botble\Ecommerce\Models\Concerns\HasUniqueCode;
 use Botble\Ecommerce\Models\Customer;
 use Botble\Marketplace\Enums\SubscriptionInvoiceStatusEnum;
 use Botble\Payment\Models\Payment;
@@ -20,8 +19,6 @@ use Illuminate\Support\Facades\DB;
  */
 class VendorSubscriptionInvoice extends BaseModel
 {
-    use HasUniqueCode;
-
     protected $table = 'mp_vendor_subscription_invoices';
 
     protected $fillable = [
