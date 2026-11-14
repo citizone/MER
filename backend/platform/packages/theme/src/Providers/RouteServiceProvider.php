@@ -40,18 +40,5 @@ class RouteServiceProvider extends ServiceProvider
 
     protected function registerApiModeRoutes(): void
     {
-        if (empty(BaseHelper::getAdminPrefix())) {
-            return;
-        }
-
-        Route::middleware(['web', 'core'])->group(function (): void {
-            Route::get('/', function () {
-                return response()->view('core/base::errors.403-api-mode', [], 403);
-            })->name('public.index');
-
-            Route::fallback(function () {
-                return response()->view('core/base::errors.403-api-mode', [], 403);
-            });
-        });
     }
 }

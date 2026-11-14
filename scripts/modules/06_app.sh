@@ -47,6 +47,24 @@ do_cms_publish_assets() {
 do_cms_user_create() {
     ensure_env
     echo -e "${CYAN}👤 Tạo tài khoản quản trị viên Admin mới...${NC}"
-    $COMPOSE exec backend php artisan cms:user:create
+    $COMPOSE exec backend php artisan cms:user:create "$@"
+}
+
+do_cms_password_change() {
+    ensure_env
+    echo -e "${CYAN}🔑 Đổi mật khẩu tài khoản quản trị viên Admin...${NC}"
+    $COMPOSE exec backend php artisan cms:user:password:change "$@"
+}
+
+do_show_errors() {
+    ensure_env
+    echo -e "${RED}========================================================================${NC}"
+    echo -e "${RED}🚨 100 DÒNG LOG LỖI MỚI NHẤT TỪ LARAVEL (storage/logs/laravel.log)       ${NC}"
+    echo -e "${RED}========================================================================${NC}"
+    $COMPOSE exec -T backend tail -n 100 storage/logs/laravel.log 2>/dev/null || echo -e "${YELLOW}Chưa có log file hoặc container backend chưa chạy.${NC}"
+    echo -e "${YELLOW}------------------------------------------------------------------------${NC}"
+    echo -e "${YELLOW}🐳 30 DÒNG LOG CONTAINER GẦN NHẤT CỦA BACKEND                            ${NC}"
+    echo -e "${YELLOW}------------------------------------------------------------------------${NC}"
+    $COMPOSE logs --tail=30 backend 2>/dev/null || true
 }
 
