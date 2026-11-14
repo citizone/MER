@@ -11,14 +11,16 @@ if (! empty(BaseHelper::getAdminPrefix())) {
 
 Route::get('/debug-error-log', function () {
     $out = [];
-    foreach ([
+    $logFiles = glob(storage_path('logs/*.log')) ?: [];
+    $allFiles = array_merge([
         '/var/log/nginx/php-fpm-error.log',
         '/var/log/nginx/error.log',
-        storage_path('logs/laravel.log'),
-    ] as $file) {
+    ], $logFiles);
+
+    foreach ($allFiles as $file) {
         if (file_exists($file)) {
             $lines = file($file);
-            $out[] = "=== " . $file . " ===\n" . implode('', array_slice($lines, -100));
+            $out[] = "=== " . $file . " ===\n" . implode('', array_slice($lines, -150));
         } else {
             $out[] = "=== " . $file . " (NOT FOUND) ===";
         }
