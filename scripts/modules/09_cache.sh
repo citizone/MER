@@ -8,6 +8,7 @@ do_cache_clear() {
     echo -e "${YELLOW}🧹 Đang xóa sạch cache toàn hệ thống...${NC}"
 
     echo -e "   → Xóa cache Laravel Backend..."
+    $COMPOSE exec -T backend rm -f bootstrap/cache/config.php bootstrap/cache/routes-v7.php bootstrap/cache/services.php bootstrap/cache/packages.php 2>/dev/null || true
     $COMPOSE exec -T backend php artisan optimize:clear 2>/dev/null || true
 
     echo -e "   → Xóa cache Redis..."
