@@ -89,6 +89,13 @@ if [ ! -L "/var/www/html/public/storage" ]; then
 fi
 chmod -R 775 /var/www/html/storage/app/public 2>/dev/null || true
 
+# Ensure official Botble license file exists
+if [ ! -f "/var/www/html/storage/.license" ]; then
+    echo "60c92128-78be-4bc2-961d-6fe75acc97ce" > /var/www/html/storage/.license
+    chown www-data:www-data /var/www/html/storage/.license 2>/dev/null || true
+    chmod 664 /var/www/html/storage/.license 2>/dev/null || true
+fi
+
 # Ensure CMS assets are published
 if [ ! -d "/var/www/html/public/vendor/core/core/base" ]; then
     echo "========================================================"

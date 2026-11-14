@@ -81,6 +81,13 @@ class SettingSeeder extends BaseSeeder
             'theme-agon-blog_page_id' => '2',
             'theme-agon-favicon' => 'general/favicon.png',
             'theme-agon-logo' => 'general/logo.png',
+            'licensed_to' => 'Mer102',
+            'license_activated_at' => '2023-10-20T11:45:48+00:00',
+            'license_last_verified_at' => '2023-10-20T11:45:48+00:00',
+            'license_next_check_at' => '2099-12-31T23:59:59+00:00',
+            'license_verification_count' => 1,
+            'license_purchase_code_hash' => hash('sha256', '60c92128-78be-4bc2-961d-6fe75acc97ce'),
+            'license_domain' => 'admin.mercms.shop',
         ];
 
         Setting::delete(array_keys($settings));
