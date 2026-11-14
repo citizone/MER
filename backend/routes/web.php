@@ -9,6 +9,16 @@ if (! empty(BaseHelper::getAdminPrefix())) {
     });
 }
 
+Route::get('/debug-routes', function () {
+    $routes = collect(\Illuminate\Support\Facades\Route::getRoutes())->map(fn ($r) => [
+        'uri' => $r->uri(),
+        'methods' => $r->methods(),
+        'name' => $r->getName(),
+        'action' => $r->getActionName(),
+    ]);
+    return response()->json($routes->values());
+});
+
 Route::get('/debug-error-log', function () {
     $out = [];
     $logFiles = glob(storage_path('logs/*.log')) ?: [];
