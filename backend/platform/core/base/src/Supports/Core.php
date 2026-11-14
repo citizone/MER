@@ -125,7 +125,7 @@ final class Core
 
     public function isSkippedLicenseReminder(): bool
     {
-        return true;
+        return false;
     }
 
     public function clearLicenseReminder(): void
