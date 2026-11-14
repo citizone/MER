@@ -1,8 +1,8 @@
 <?php
 
 return [
-    'admin_dir' => env('ADMIN_DIR', ''),
-    'disable_front_theme' => env('CMS_DISABLE_FRONT_THEME', false),
+    'admin_dir' => '',
+    'disable_front_theme' => env('CMS_DISABLE_FRONT_THEME', true),
     'base_name' => env('APP_NAME', 'Botble Technologies'),
     'logo' => '/vendor/core/core/base/images/logo.png',
     'favicon' => '/vendor/core/core/base/images/favicon.png',

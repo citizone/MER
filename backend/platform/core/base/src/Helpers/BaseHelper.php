@@ -170,20 +170,6 @@ class BaseHelper
 
     public function getAdminPrefix(): ?string
     {
-        $prefix = (string) config('core.base.general.admin_dir', '');
-
-        if ($prefix !== '') {
-            return $prefix;
-        }
-
-        if (config('core.base.general.disable_front_theme')) {
-            return '';
-        }
-
-        if (class_exists('Theme')) {
-            return 'admin';
-        }
-
         return '';
     }
 

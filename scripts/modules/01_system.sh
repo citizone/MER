@@ -107,3 +107,9 @@ do_free_ports() {
     echo -e "${GREEN}✔ Các cổng 8082 & 8442 đã sẵn sàng cho Docker Nginx MER!${NC}"
 }
 
+do_clean_docker() {
+    echo -e "${YELLOW}🧹 Đang dọn dẹp các Container/Image/Cache rác của Docker...${NC}"
+    docker system prune -f
+    echo -e "${GREEN}✔ Đã giải phóng dung lượng đĩa cho hệ thống!${NC}"
+}
+

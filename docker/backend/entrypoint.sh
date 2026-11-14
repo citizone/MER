@@ -72,6 +72,9 @@ rm -f /var/www/html/bootstrap/cache/config.php \
       /var/www/html/bootstrap/cache/routes-v7.php \
       /var/www/html/bootstrap/cache/services.php \
       /var/www/html/bootstrap/cache/packages.php 2>/dev/null || true
+rm -rf /var/www/html/storage/framework/views/* \
+       /var/www/html/storage/framework/cache/data/* 2>/dev/null || true
+cd /var/www/html && php artisan optimize:clear 2>/dev/null || true
 
 # Generate APP_KEY if not set
 cd /var/www/html

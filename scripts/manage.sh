@@ -202,8 +202,73 @@ case "${1:-}" in
         do_status
         ;;
 
-    urls|link|links)
+    urls|link|links|port|ports)
         do_show_urls
+        ;;
+
+    backend)
+        shift
+        sub="${1:-restart}"
+        case "$sub" in
+            clear|cache) do_cache_clear ;;
+            logs|log) $COMPOSE logs -f --tail=100 backend ;;
+            bash|sh|shell) $COMPOSE exec backend sh ;;
+            artisan) shift; do_artisan "$@" ;;
+            rebuild|build) do_service_rebuild backend backend_cron ;;
+            restart|"") do_service_restart backend backend_cron ;;
+            *) do_service_restart backend backend_cron ;;
+        esac
+        ;;
+
+    frontend|web)
+        shift
+        sub="${1:-restart}"
+        case "$sub" in
+            build) do_service_rebuild frontend ;;
+            logs|log) $COMPOSE logs -f --tail=100 frontend ;;
+            restart|"") do_service_restart frontend ;;
+            *) $COMPOSE exec frontend "$@" ;;
+        esac
+        ;;
+
+    affiliate)
+        shift
+        sub="${1:-restart}"
+        case "$sub" in
+            build) do_service_rebuild frontend_affiliate ;;
+            logs|log) $COMPOSE logs -f --tail=100 frontend_affiliate ;;
+            restart|"") do_service_restart frontend_affiliate ;;
+            *) $COMPOSE exec frontend_affiliate "$@" ;;
+        esac
+        ;;
+
+    controller)
+        shift
+        sub="${1:-restart}"
+        case "$sub" in
+            build) do_service_rebuild frontend_controller ;;
+            logs|log) $COMPOSE logs -f --tail=100 frontend_controller ;;
+            restart|"") do_service_restart frontend_controller ;;
+            *) $COMPOSE exec frontend_controller "$@" ;;
+        esac
+        ;;
+
+    redis|redis-cli)
+        shift
+        $COMPOSE exec redis redis-cli "$@"
+        ;;
+
+    db|test-db)
+        do_test_db
+        ;;
+
+    errors|error|logs-error|err)
+        shift
+        do_show_errors "$@"
+        ;;
+
+    clean|prune)
+        do_clean_docker
         ;;
 
     nginx)
@@ -287,11 +352,17 @@ case "${1:-}" in
         do_cms_publish_assets
         ;;
 
-    cms:user:create)
-        do_cms_user_create
+    cms:user:create|user:create|create-user)
+        shift
+        do_cms_user_create "$@"
         ;;
 
-    clear-cache|cache:clear)
+    user:password|change-password|reset-password)
+        shift
+        do_cms_password_change "$@"
+        ;;
+
+    clear-cache|cache:clear|cache-clear|purge-cache)
         do_cache_clear
         ;;
 
@@ -299,7 +370,7 @@ case "${1:-}" in
         shift
         case "${1:-}" in
             warm|warmup) do_cache_warm ;;
-            clear) do_cache_clear ;;
+            clear|purge) do_cache_clear ;;
             refresh) do_cache_refresh ;;
             *) menu_cache ;;
         esac
@@ -332,9 +403,8 @@ case "${1:-}" in
         ;;
 
     *)
-        echo -e "${RED}❌ Lệnh không hợp lệ: $1${NC}"
-        echo -e "Chạy ${CYAN}bash manage.sh${NC} để mở giao diện quản trị trực quan."
-        exit 1
+        # Passthrough trực tiếp qua Docker Compose chuẩn
+        $COMPOSE "$@"
         ;;
 esac
 

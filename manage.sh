@@ -88,8 +88,12 @@ cd "$PROJECT_DIR" || exit 1
 export PROJECT_DIR
 export MER_ROOT_DIR="$PROJECT_DIR"
 
-if [ "$(id -u 2>/dev/null)" = "0" ] && [ -d "/usr/local/bin" ] && [ ! -L "/usr/local/bin/manage-mer" ] && [ ! -f "/usr/local/bin/manage-mer" ]; then
+if [ "$(id -u 2>/dev/null)" = "0" ] && [ -d "/usr/local/bin" ]; then
     ln -sf "$PROJECT_DIR/manage.sh" /usr/local/bin/manage-mer 2>/dev/null || true
+    ln -sf "$PROJECT_DIR/manage.sh" /usr/local/bin/mer 2>/dev/null || true
+    if [ ! -f "/usr/local/bin/manage" ] && [ ! -L "/usr/local/bin/manage" ]; then
+        ln -sf "$PROJECT_DIR/manage.sh" /usr/local/bin/manage 2>/dev/null || true
+    fi
 fi
 
 exec bash "$PROJECT_DIR/scripts/manage.sh" "$@"

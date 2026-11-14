@@ -54,3 +54,28 @@ do_backup_database() {
     echo -e "${GREEN}✔ Đã sao lưu thành công database (${target_file})!${NC}"
 }
 
+do_test_db() {
+    ensure_env
+    echo -e "${CYAN}======================================================${NC}"
+    echo -e "${CYAN}🗄️  KIỂM TRA KẾT NỐI DATABASE MYSQL & REDIS (MER CMS)  ${NC}"
+    echo -e "${CYAN}======================================================${NC}"
+    echo -n "1. Ping MySQL Container: "
+    if $COMPOSE exec -T mysql mysqladmin ping -h localhost -u root -p"${MYSQL_ROOT_PASSWORD:-mer_root_mysql_2026!}" --silent >/dev/null 2>&1; then
+        echo -e "${GREEN}OK (Đang hoạt động)${NC}"
+    else
+        echo -e "${RED}FAILED (Không kết nối được)${NC}"
+    fi
+
+    echo -n "2. Ping Redis Container: "
+    if $COMPOSE exec -T redis redis-cli ping 2>/dev/null | grep -q "PONG"; then
+        echo -e "${GREEN}PONG (Đang hoạt động)${NC}"
+    else
+        echo -e "${RED}FAILED (Không kết nối được)${NC}"
+    fi
+
+    echo -n "3. Kiểm tra Database [${MYSQL_DATABASE:-mer_db}]: "
+    local count
+    count=$($COMPOSE exec -T mysql mysql -u root -p"${MYSQL_ROOT_PASSWORD:-mer_root_mysql_2026!}" -N -e "SELECT COUNT(*) FROM information_schema.tables WHERE table_schema = '${MYSQL_DATABASE:-mer_db}';" 2>/dev/null || echo "0")
+    echo -e "${GREEN}${count} bảng tồn tại${NC}"
+}
+
