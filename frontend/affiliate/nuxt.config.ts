@@ -4,11 +4,13 @@ export default defineNuxtConfig({
 
   app: {
     head: {
-      title: 'Affiliate Portal - MER CMS Network',
+      title: 'Affiliate Portal | MER-CMS',
       meta: [
         { charset: 'utf-8' },
         { name: 'viewport', content: 'width=device-width, initial-scale=1' },
-        { name: 'description', content: 'Cổng đối tác tiếp thị liên kết & theo dõi hoa hồng MER CMS.' }
+        { name: 'description', content: 'Cổng đối tác tiếp thị liên kết & theo dõi hoa hồng MER-CMS.' },
+        { property: 'og:site_name', content: 'MER-CMS' },
+        { property: 'og:title', content: 'Affiliate Portal | MER-CMS' }
       ],
       link: [
         { rel: 'icon', type: 'image/x-icon', href: '/favicon.ico' },

@@ -11,6 +11,7 @@
         http-equiv="X-UA-Compatible"
         content="ie=edge"
     >
+    <meta name="robots" content="noindex, nofollow">
     <title>{{ PageTitle::getTitle() }}</title>
     @if ($csrfToken = csrf_token())
         <meta

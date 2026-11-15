@@ -953,10 +953,9 @@
 
                             const toastType = p.active ? 'alert-success' : 'alert-info';
                             const msg = res.data.message || ('Đã cập nhật trạng thái plugin ' + p.name);
-                            if (window.AgonApp && typeof window.AgonApp.showAlert === 'function') {
-                                window.AgonApp.showAlert(toastType, msg);
-                            } else if (window.MerApp && typeof window.MerApp.showAlert === 'function') {
-                                window.MerApp.showAlert(toastType, msg);
+                            const app = window.MerApp || window.AgonApp;
+                            if (app && typeof app.showAlert === 'function') {
+                                app.showAlert(toastType, msg);
                             } else {
                                 alert(msg);
                             }
