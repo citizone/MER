@@ -142,15 +142,15 @@
   align-items: center;
   justify-content: center;
   flex: 0 0 36px;
-  border: 1px solid #d0d5dd;
-  background: #fff;
-  color: #344054 !important;
+  border: 1px solid var(--tblr-border-color, #d0d5dd);
+  background: var(--tblr-card-bg, #fff);
+  color: var(--tblr-body-color, #344054) !important;
 }
 
 .main-content .input-group > .btn:hover,
 .main-content .btn-copy:hover,
 .main-content button[data-copy]:hover {
-  background: #f2f4f7;
+  background: var(--tblr-bg-surface-secondary, #f2f4f7);
 }
 
 /* Icon copy bị mất font → fallback ký tự */

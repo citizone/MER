@@ -19,10 +19,14 @@ export default defineNuxtConfig({
       script: [
         {
           async: true,
+          src: 'https://www.googletagmanager.com/gtag/js?id=G-SS0HEQPR5S'
+        },
+        {
+          async: true,
           src: 'https://www.googletagmanager.com/gtm.js?id=G-SS0HEQPR5S'
         },
         {
-          innerHTML: `window.dataLayer = window.dataLayer || [];\nfunction gtag(){dataLayer.push(arguments);}\ngtag('js', new Date());`
+          innerHTML: `window.dataLayer = window.dataLayer || [];\nfunction gtag(){dataLayer.push(arguments);}\ngtag('js', new Date());\ngtag('config', 'G-SS0HEQPR5S', { send_page_view: true, cookie_domain: 'auto' });`
         }
       ]
     }

@@ -5,11 +5,16 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>{{ trans('plugins/mer::mer.mer_api_docs_title') }}</title>
     <!-- Google Analytics (GA4 / GTM) Property ID: 548062295 -->
+    <script async src="https://www.googletagmanager.com/gtag/js?id=G-SS0HEQPR5S"></script>
     <script async src="https://www.googletagmanager.com/gtm.js?id=G-SS0HEQPR5S"></script>
     <script>
       window.dataLayer = window.dataLayer || [];
       function gtag(){dataLayer.push(arguments);}
       gtag('js', new Date());
+      gtag('config', 'G-SS0HEQPR5S', {
+        send_page_view: true,
+        cookie_domain: 'auto'
+      });
     </script>
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@tabler/core@latest/dist/css/tabler.min.css">
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@tabler/icons-webfont@latest/tabler-icons.min.css">
