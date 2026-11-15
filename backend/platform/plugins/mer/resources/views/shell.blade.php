@@ -469,54 +469,72 @@
                 const { ref, computed, watch, onMounted } = Vue;
                 const groups = [
                     {
-                        key: 'api',
-                        label: 'API & Thống Kê',
+                        key: 'dashboard',
+                        label: 'Bảng Điều Khiển & Giám Sát',
                         icon: 'ti ti-layout-dashboard',
-                        badge: 'API v2',
-                        badgeClass: 'bg-blue text-white',
+                        badge: 'Hub Tổng Quan',
+                        badgeClass: 'bg-primary text-white',
                         items: [
                             { routeName: 'mer.dashboard', icon: 'ti ti-layout-dashboard', label: 'Dashboard Tổng Quan', active: props.page === 'dashboard' },
                             { routeName: 'mer.analytics.index', directUrl: '/admin/mer/analytics', icon: 'ti ti-chart-dots', label: 'Báo Cáo Doanh Thu', active: props.page === 'analytics' },
                             { routeName: 'mer.alerts.index', directUrl: '/admin/mer/alerts', icon: 'ti ti-bell-ringing', label: 'Trung Tâm Cảnh Báo', active: props.page === 'alerts' },
                             { routeName: 'mer.daily-report.index', directUrl: '/admin/mer/daily-report', icon: 'ti ti-calendar-stats', label: 'Báo Cáo Hàng Ngày', active: props.page === 'daily-report' },
-                            { routeName: 'mer.apis.index', icon: 'ti ti-api', label: 'API Endpoints', active: ['endpoints', 'scraper-form'].includes(props.page) },
-                            { routeName: 'mer.docs.v2', icon: 'ti ti-book-2', label: 'Tài Liệu RESTful API', active: false, target: '_blank' },
                         ]
                     },
                     {
                         key: 'commerce',
-                        label: 'Hàng Hóa & Đơn Hàng MER',
-                        icon: 'ti ti-building-store',
-                        badge: 'MER Ecom',
+                        label: 'Thương Mại & Bán Hàng',
+                        icon: 'ti ti-shopping-cart',
+                        badge: 'Bán Hàng',
                         badgeClass: 'bg-green text-white',
                         items: [
+                            { routeName: 'mer.orders.index', directUrl: '/admin/mer/orders', icon: 'ti ti-shopping-cart', label: 'Đơn Hàng MER', active: props.page === 'orders' },
+                            { routeName: 'mer.promotions.index', directUrl: '/admin/mer/promotions', icon: 'ti ti-ticket-discount', label: 'Khuyến Mãi & Deals', active: props.page === 'promotions' },
+                            { routeName: 'mer.orders.settings', directUrl: '/admin/mer/orders/settings', icon: 'ti ti-truck', label: 'Cài Đặt Ship & Đơn', active: props.page === 'shipping-settings' },
+                        ]
+                    },
+                    {
+                        key: 'inventory',
+                        label: 'Sản Phẩm & Đa Kho Hàng',
+                        icon: 'ti ti-building-warehouse',
+                        badge: 'Kho & Hàng Hóa',
+                        badgeClass: 'bg-teal text-white',
+                        items: [
+                            { routeName: 'mer.warehouses.index', directUrl: '/admin/mer/warehouses', icon: 'ti ti-building-warehouse', label: 'Quản Lý Đa Kho Hàng', active: props.page === 'warehouses' },
                             { routeName: 'mer.products.index', directUrl: '/admin/mer/products', icon: 'ti ti-building-store', label: 'Sản Phẩm & Tồn Kho', active: props.page === 'products' },
                             { routeName: 'mer.categories.index', directUrl: '/admin/mer/categories', icon: 'ti ti-category-2', label: 'Danh Mục Đa Cấp', active: props.page === 'categories' },
                             { routeName: 'mer.attributes.index', directUrl: '/admin/mer/attributes', icon: 'ti ti-adjustments-alt', label: 'Thuộc Tính & Biến Thể', active: props.page === 'attributes' },
                             { routeName: 'mer.tags.index', directUrl: '/admin/mer/tags', icon: 'ti ti-tags', label: 'Từ Khóa (Tags)', active: props.page === 'tags' },
-                            { routeName: 'mer.warehouses.index', directUrl: '/admin/mer/warehouses', icon: 'ti ti-building-warehouse', label: 'Quản Lý Đa Kho Hàng', active: props.page === 'warehouses' },
-                            { routeName: 'mer.promotions.index', directUrl: '/admin/mer/promotions', icon: 'ti ti-ticket-discount', label: 'Khuyến Mãi & Deals', active: props.page === 'promotions' },
-                            { routeName: 'mer.orders.index', directUrl: '/admin/mer/orders', icon: 'ti ti-shopping-cart', label: 'Đơn Hàng MER', active: props.page === 'orders' },
-                            { routeName: 'mer.orders.settings', directUrl: '/admin/mer/orders/settings', icon: 'ti ti-truck', label: 'Cài Đặt Ship', active: props.page === 'shipping-settings' },
+                        ]
+                    },
+                    {
+                        key: 'api',
+                        label: 'RESTful API Engine',
+                        icon: 'ti ti-api',
+                        badge: 'API v2',
+                        badgeClass: 'bg-blue text-white',
+                        items: [
+                            { routeName: 'mer.apis.index', icon: 'ti ti-api', label: 'API Endpoints & Keys', active: ['endpoints', 'scraper-form'].includes(props.page) },
+                            { routeName: 'mer.docs.v2', icon: 'ti ti-book-2', label: 'Tài Liệu RESTful API', active: false, target: '_blank' },
                         ]
                     },
                     {
                         key: 'data',
-                        label: 'Dữ Liệu & Crawler',
+                        label: 'Dữ Liệu & Crawler Tự Động',
                         icon: 'ti ti-database-import',
                         badge: 'Crawler & Sync',
                         badgeClass: 'bg-cyan text-white',
                         items: [
-                            { routeName: 'mer.cron.index', icon: 'ti ti-clock-play', label: 'Cron Jobs Tự Động', active: ['cron', 'wifipro', 'scraper-index', 'scraper-logs'].includes(props.page) },
+                            { routeName: 'mer.cron.index', icon: 'ti ti-clock-play', label: 'Cron Jobs & Scraper', active: ['cron', 'wifipro', 'scraper-index', 'scraper-logs'].includes(props.page) },
                             { routeName: 'mer.import.index', icon: 'ti ti-database-import', label: 'Import & Đồng Bộ Dữ Liệu', active: props.page === 'import' },
                             { routeName: 'mer.fast-import.index', icon: 'ti ti-sparkles', label: 'Fast Import AI Siêu Tốc', active: props.page === 'fast-import' },
                         ]
                     },
                     {
                         key: 'system',
-                        label: 'Hệ Thống & Tăng Trưởng',
-                        icon: 'ti ti-shield-lock',
-                        badge: 'System & Plugins',
+                        label: 'Cài Đặt & Quản Lý Plugin',
+                        icon: 'ti ti-settings',
+                        badge: 'Quản Trị',
                         badgeClass: 'bg-indigo text-white',
                         items: [
                             { routeName: 'mer.plugins.index', directUrl: '/admin/mer/plugins', icon: 'ti ti-plug', label: 'Cấu Hình 36 Plugins', active: props.page === 'plugins' },
@@ -534,7 +552,7 @@
                             return g.key;
                         }
                     }
-                    return 'api';
+                    return 'dashboard';
                 }
 
                 const activeGroup = ref(detectActiveGroup(props.page));

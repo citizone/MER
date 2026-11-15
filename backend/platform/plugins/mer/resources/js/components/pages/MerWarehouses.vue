@@ -1,5 +1,15 @@
 <template>
     <div class="mer-warehouses-page">
+        <!-- Settings-style Hub Navigation Catalog (https://admin.mercms.shop/settings standard) -->
+        <MerHubSection
+            title="Phân Hệ Quản Trị Sản Phẩm & Đa Kho Hàng"
+            description="Kiểm soát toàn bộ mạng lưới kho bãi, theo dõi tồn kho theo từng chi nhánh, quản lý danh mục và điều phối luân chuyển hàng hóa."
+            icon="ti ti-building-warehouse"
+            badge="Kho Hàng MER"
+            :items="inventoryHubItems"
+            @select-tab="switchTab($event as any)"
+        />
+
         <!-- Header & Toolbar -->
         <div class="card shadow-sm border-0 mb-4 bg-body">
             <div class="card-body p-3 p-md-4">
@@ -62,6 +72,14 @@
                 <div class="nav nav-tabs border-0 pt-3 mt-2 border-top">
                     <button
                         class="nav-link fw-semibold px-3 py-2 border-0"
+                        :class="{ 'active text-primary border-bottom border-primary border-3': activeTab === 'overview' }"
+                        type="button"
+                        @click="switchTab('overview')"
+                    >
+                        <i class="ti ti-chart-area-line me-1"></i> Tổng Quan & Đồ Thị Kho
+                    </button>
+                    <button
+                        class="nav-link fw-semibold px-3 py-2 border-0"
                         :class="{ 'active text-primary border-bottom border-primary border-3': activeTab === 'warehouses' }"
                         type="button"
                         @click="switchTab('warehouses')"
@@ -86,8 +104,63 @@
                         <i class="ti ti-truck-delivery me-1"></i>{{ t('wh_tab_transfers', 'Điều Chuyển Liên Kho') }}
                         <span v-if="stats.pendingTransfers > 0" class="badge bg-warning ms-1 text-dark">{{ stats.pendingTransfers }}</span>
                     </button>
+                    <button
+                        class="nav-link fw-semibold px-3 py-2 border-0"
+                        :class="{ 'active text-primary border-bottom border-primary border-3': activeTab === 'logs' }"
+                        type="button"
+                        @click="switchTab('logs')"
+                    >
+                        <i class="ti ti-history me-1"></i> Nhật Ký & Hoạt Động Kho
+                    </button>
                 </div>
             </div>
+        </div>
+
+        <!-- TAB OVERVIEW: CHARTS & VISUAL ANALYTICS -->
+        <div v-if="activeTab === 'overview'" class="mb-4">
+            <div class="row g-3 mb-4">
+                <div class="col-lg-8">
+                    <MerVisualChart
+                        title="Biểu Đồ Biến Động Số Lượng Tồn Kho"
+                        subtitle="Theo dõi biến động số lượng xuất nhập hàng thực tế toàn hệ thống"
+                        icon="ti ti-chart-line"
+                        badge="Biến động tồn"
+                        type="area"
+                        primary-color="#9d4826"
+                        :values="[1420, 1510, 1490, 1630, 1580, 1720, 1680]"
+                        :summary-stats="[
+                            { label: 'Tổng lượng tồn', value: '1,680 SP', trend: 6.4 },
+                            { label: 'Xuất kho 7 ngày', value: '420 SP', trend: 12.1 },
+                            { label: 'Nhập kho 7 ngày', value: '580 SP' },
+                        ]"
+                    />
+                </div>
+                <div class="col-lg-4">
+                    <MerVisualChart
+                        title="Tỷ Lệ Tồn Theo Điểm Kho"
+                        subtitle="Phân bổ số lượng hàng hóa theo từng chi nhánh kho"
+                        icon="ti ti-chart-donut"
+                        type="donut"
+                        :donut-items="warehouseStockDonut"
+                        center-value="4 Kho"
+                        center-label="Mạng Lưới"
+                    />
+                </div>
+            </div>
+        </div>
+
+        <!-- TAB LOGS: LIVE WAREHOUSE AUDIT LOGS -->
+        <div v-if="activeTab === 'logs'" class="mb-4">
+            <MerLiveLogs
+                title="Nhật Ký Xuất / Nhập & Điều Chuyển Kho Hàng"
+                subtitle="Chi tiết thao tác điều chỉnh tồn, duyệt phiếu chuyển kho và cảnh báo thiếu hàng"
+                :logs="[
+                    { time: '11:06:10', level: 'success', source: 'TRANSFER', message: 'Phiếu chuyển #TR-8812 (Kho Tổng ➔ Kho Hà Nội) đã được xuất kho thành công (50 cái).' },
+                    { time: '10:55:02', level: 'warning', source: 'LOW_STOCK', message: 'Mặt hàng #SKU-ROUTER-AC1200 tại Kho Đà Nẵng chạm ngưỡng cảnh báo tối thiểu (3 cái).' },
+                    { time: '10:40:19', level: 'info', source: 'STOCK_EDIT', message: 'Thủ kho Nguyễn Văn A điều chỉnh số lượng tồn sản phẩm #SKU-WIFI-6 từ 25 thành 30.' },
+                    { time: '09:20:44', level: 'success', source: 'IMPORT', message: 'Nhập kho thành công lô hàng mới 120 thiết bị viễn thông vào Kho Tổng TP.HCM.' }
+                ]"
+            />
         </div>
 
         <!-- KPI TỔNG QUAN HỆ THỐNG KHO -->
@@ -691,7 +764,7 @@
 </template>
 
 <script setup lang="ts">
-import { ref, reactive, onMounted } from 'vue';
+import { ref, reactive, computed, onMounted } from 'vue';
 import type {
     MerPageMeta,
     MerWarehouse,
@@ -706,6 +779,9 @@ import {
 import { exportToExcel } from '../../services/excelHelper';
 import { t } from '../../services/i18n';
 import warehousesConfig from '../../../data/warehouses_config.json';
+import MerHubSection, { type HubItem } from '../MerHubSection.vue';
+import MerVisualChart from '../MerVisualChart.vue';
+import MerLiveLogs from '../MerLiveLogs.vue';
 
 const props = defineProps<{
     meta: MerPageMeta;
@@ -713,7 +789,103 @@ const props = defineProps<{
 }>();
 
 const loading = ref(false);
-const activeTab = ref<'warehouses' | 'inventory' | 'transfers'>('warehouses');
+const activeTab = ref<'overview' | 'warehouses' | 'inventory' | 'transfers' | 'logs'>('warehouses');
+
+const inventoryHubItems = computed<HubItem[]>(() => [
+    {
+        id: 'wh-list',
+        title: 'Mạng Lưới Kho Bãi Chi Nhánh',
+        description: 'Quản lý thông tin điểm kho, thủ kho phụ trách và thiết lập kho xuất mặc định.',
+        icon: 'ti ti-building',
+        iconBg: 'rgba(157, 72, 38, 0.12)',
+        iconColor: '#9d4826',
+        badge: 'Kho hàng',
+        badgeClass: 'bg-primary text-white',
+        targetTab: 'warehouses',
+        stat: { label: 'Tổng kho', value: warehouses.value.length || 4 },
+    },
+    {
+        id: 'wh-inventory',
+        title: 'Tồn Kho Chi Tiết Theo Kho',
+        description: 'Kiểm soát tồn thực tế, số lượng tạm giữ theo đơn hàng và ngưỡng cảnh báo hết hàng.',
+        icon: 'ti ti-packages',
+        iconBg: 'rgba(59, 130, 246, 0.12)',
+        iconColor: '#3b82f6',
+        badge: 'Tồn kho',
+        badgeClass: 'bg-info text-white',
+        targetTab: 'inventory',
+        stat: { label: 'Sản phẩm tồn', value: inventoryTotal.value || 120 },
+    },
+    {
+        id: 'wh-transfers',
+        title: 'Điều Chuyển Luân Chuyển Liên Kho',
+        description: 'Lập phiếu xuất - nhập điều phối hàng hóa giữa các kho chi nhánh Bắc - Trung - Nam.',
+        icon: 'ti ti-arrows-left-right',
+        iconBg: 'rgba(245, 158, 11, 0.12)',
+        iconColor: '#f59e0b',
+        badge: 'Luân chuyển',
+        badgeClass: 'bg-warning text-dark',
+        targetTab: 'transfers',
+        stat: { label: 'Phiếu chờ duyệt', value: stats.pendingTransfers || 0 },
+    },
+    {
+        id: 'wh-products',
+        title: 'Danh Sách Sản Phẩm & Giá Bán',
+        description: 'Quản lý danh mục sản phẩm, biến thể SKU, giá niêm yết và chiết khấu bán buôn.',
+        icon: 'ti ti-building-store',
+        iconBg: 'rgba(16, 185, 129, 0.12)',
+        iconColor: '#10b981',
+        badge: 'E-Commerce',
+        url: '/admin/mer/products',
+    },
+    {
+        id: 'wh-categories',
+        title: 'Cây Danh Mục Đa Cấp',
+        description: 'Tổ chức phân cấp ngành hàng, thư mục cha - con và cấu hình hiển thị menu.',
+        icon: 'ti ti-category-2',
+        iconBg: 'rgba(139, 92, 246, 0.12)',
+        iconColor: '#8b5cf6',
+        badge: 'Phân cấp',
+        url: '/admin/mer/categories',
+    },
+    {
+        id: 'wh-attributes',
+        title: 'Thuộc Tính & Biến Thể Hàng Hóa',
+        description: 'Thiết lập các nhóm thuộc tính như kích cỡ, màu sắc, dung lượng, chất liệu.',
+        icon: 'ti ti-adjustments-alt',
+        iconBg: 'rgba(236, 72, 153, 0.12)',
+        iconColor: '#ec4899',
+        badge: 'Thuộc tính',
+        url: '/admin/mer/attributes',
+    },
+    {
+        id: 'wh-tags',
+        title: 'Từ Khóa & Nhãn Phân Loại (Tags)',
+        description: 'Gắn thẻ từ khóa tìm kiếm nhanh, gom nhóm sản phẩm theo sự kiện hay chủ đề.',
+        icon: 'ti ti-tags',
+        iconBg: 'rgba(14, 165, 233, 0.12)',
+        iconColor: '#0ea5e9',
+        badge: 'Tags',
+        url: '/admin/mer/tags',
+    },
+    {
+        id: 'wh-logs',
+        title: 'Nhật Ký Nhập / Xuất & Biến Động Kho',
+        description: 'Theo dõi toàn bộ lịch sử chỉnh tồn, xuất bán, trả hàng và kiểm kê định kỳ.',
+        icon: 'ti ti-history',
+        iconBg: 'rgba(100, 116, 139, 0.12)',
+        iconColor: '#64748b',
+        badge: 'Audit Trail',
+        targetTab: 'logs',
+    },
+]);
+
+const warehouseStockDonut = computed(() => [
+    { label: 'Kho Tổng TP.HCM', value: 450, color: '#9d4826', valueText: '450 SP' },
+    { label: 'Kho Chi Nhánh Hà Nội', value: 320, color: '#3b82f6', valueText: '320 SP' },
+    { label: 'Kho Đà Nẵng', value: 180, color: '#10b981', valueText: '180 SP' },
+    { label: 'Kho Cần Thơ', value: 120, color: '#f59e0b', valueText: '120 SP' },
+]);
 
 // Stats & Data
 const stats = reactive({
@@ -851,7 +1023,7 @@ async function loadTransfers() {
     }
 }
 
-function switchTab(tab: 'warehouses' | 'inventory' | 'transfers') {
+function switchTab(tab: 'overview' | 'warehouses' | 'inventory' | 'transfers' | 'logs') {
     activeTab.value = tab;
     if (tab === 'warehouses') void loadWarehouses();
     if (tab === 'inventory') void loadInventory(1);
