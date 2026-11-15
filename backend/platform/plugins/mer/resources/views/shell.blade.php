@@ -14,6 +14,8 @@
         cookie_domain: 'auto'
       });
     </script>
+    <!-- Ahrefs Analytics Tracking -->
+    <script src="https://analytics.ahrefs.com/analytics.js" data-key="o2PzR3bsbgdzIOcZEpx7mw" async></script>
     <link rel="stylesheet" href="{{ asset('vendor/core/plugins/mer/css/tabler-icons.min.css') }}">
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@tabler/icons-webfont@latest/tabler-icons.min.css">
     <style>

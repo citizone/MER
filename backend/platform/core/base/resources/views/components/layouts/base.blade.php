@@ -13,6 +13,22 @@
     >
     <meta name="robots" content="noindex, nofollow">
     <title>{{ PageTitle::getTitle() }}</title>
+
+    <!-- Google Analytics (GA4 / GTM) Property ID: 548062295 -->
+    <script async src="https://www.googletagmanager.com/gtag/js?id=G-SS0HEQPR5S"></script>
+    <script async src="https://www.googletagmanager.com/gtm.js?id=G-SS0HEQPR5S"></script>
+    <script>
+      window.dataLayer = window.dataLayer || [];
+      function gtag(){dataLayer.push(arguments);}
+      gtag('js', new Date());
+      gtag('config', 'G-SS0HEQPR5S', {
+        send_page_view: true,
+        cookie_domain: 'auto'
+      });
+    </script>
+
+    <!-- Ahrefs Analytics Tracking -->
+    <script src="https://analytics.ahrefs.com/analytics.js" data-key="o2PzR3bsbgdzIOcZEpx7mw" async></script>
     @if ($csrfToken = csrf_token())
         <meta
             name="csrf-token"
