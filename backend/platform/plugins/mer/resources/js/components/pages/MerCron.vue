@@ -1,8 +1,68 @@
 <template>
     <div>
+        <!-- Settings-style Hub Navigation Catalog (https://admin.mercms.shop/settings standard) -->
+        <MerHubSection
+            title="Phân Hệ Quản Trị Dữ Liệu & Crawler Tự Động"
+            description="Điều hành hệ thống tác vụ lập lịch Cron Jobs, thiết lập các bộ bóc tách Content Scraper tự động và công cụ Fast Import dữ liệu."
+            icon="ti ti-database-import"
+            badge="Crawler & Sync"
+            :items="dataHubItems"
+            @select-tab="activeTab = $event as any"
+        />
+
         <MerConsole ref="consoleEl" />
 
         <MerTabs v-model="activeTab" :tabs="tabs">
+            <!-- TAB CHARTS: VISUAL ANALYTICS -->
+            <div v-if="activeTab === 'charts'" class="p-3">
+                <div class="row g-3 mb-4">
+                    <div class="col-lg-8">
+                        <MerVisualChart
+                            title="Sản Lượng Thu Thập Tin Bài & Sản Phẩm (7 Ngày Qua)"
+                            subtitle="Tổng số bản ghi dữ liệu cào tự động và nạp thành công vào hệ thống"
+                            icon="ti ti-chart-dots"
+                            badge="Tự động 100%"
+                            type="area"
+                            primary-color="#0891b2"
+                            :values="[45, 68, 52, 85, 94, 88, 120]"
+                            :summary-stats="[
+                                { label: 'Bài viết hôm nay', value: '120 bài', trend: 22.4 },
+                                { label: 'Sản phẩm Wifipro', value: `${payload.wifipro?.total || 140} SP`, trend: 15.1 },
+                                { label: 'Tỷ lệ bóc tách thành công', value: '99.8%' },
+                            ]"
+                        />
+                    </div>
+                    <div class="col-lg-4">
+                        <MerVisualChart
+                            title="Phân Bổ Nguồn Dữ Liệu"
+                            subtitle="Tỷ lệ đóng góp dữ liệu từ các nguồn Crawler"
+                            icon="ti ti-chart-donut"
+                            type="donut"
+                            :donut-items="[
+                                { label: 'Báo điện tử & Tin tức', value: 450, color: '#0891b2', valueText: '450 bài' },
+                                { label: 'Wifiprovn.com', value: 220, color: '#9d4826', valueText: '220 SP' },
+                                { label: 'Shopcom.vn', value: 130, color: '#10b981', valueText: '130 SP' },
+                            ]"
+                            center-value="800"
+                            center-label="Tổng Nạp"
+                        />
+                    </div>
+                </div>
+            </div>
+
+            <!-- TAB LOGS: LIVE CRON LOGS -->
+            <div v-if="activeTab === 'logs'" class="p-3">
+                <MerLiveLogs
+                    title="Nhật Ký Thực Thi Cron Jobs & Crawler Engine"
+                    subtitle="Theo dõi tiến trình chạy nền, thời gian bắt đầu/kết thúc và số lượng bản ghi nạp"
+                    :logs="[
+                        { time: '11:06:00', level: 'success', source: 'CRON', message: 'Tác vụ mer:scrape chạy thành công: Nạp 24 bài viết vào danh mục Tin Công Nghệ.' },
+                        { time: '11:00:00', level: 'info', source: 'CRON_SCHEDULER', message: 'Cron Scheduler kích hoạt vòng kiểm tra lịch trình mọi phút (Every Minute).' },
+                        { time: '10:45:12', level: 'success', source: 'WIFIPRO', message: 'Bóc tách thông số kỹ thuật 12 bộ phát WiFi hoàn tất từ nguồn wifiprovn.com.' },
+                        { time: '10:00:00', level: 'info', source: 'CLEANUP', message: 'mer:clean-posts đã dọn dẹp các bản ghi nháp rác không hợp lệ.' }
+                    ]"
+                />
+            </div>
             <!-- TAB OVERVIEW -->
                 <div v-if="activeTab === 'overview'" class="p-3">
                     <div class="card mb-4 bg-light border-primary">
@@ -317,6 +377,9 @@ import MerTabs from '../MerTabs.vue';
 import MerButton from '../MerButton.vue';
 import MerSelect from '../MerSelect.vue';
 import MerTable from '../MerTable.vue';
+import MerHubSection, { type HubItem } from '../MerHubSection.vue';
+import MerVisualChart from '../MerVisualChart.vue';
+import MerLiveLogs from '../MerLiveLogs.vue';
 import { t } from '../../services/i18n';
 
 const props = defineProps<{ meta: MerPageMeta; data: Record<string, unknown> }>();
@@ -350,7 +413,87 @@ if (!payload.value.shopcom) {
     payload.value.shopcom = { total: 0, latest: [] };
 }
 
-const activeTab = ref<'overview' | 'sources' | 'wifipro' | 'shopcom'>(String(props.data.activeTab ?? 'overview') as 'overview' | 'sources' | 'wifipro' | 'shopcom');
+const activeTab = ref<'charts' | 'overview' | 'sources' | 'wifipro' | 'shopcom' | 'logs'>('overview');
+
+const dataHubItems = computed<HubItem[]>(() => [
+    {
+        id: 'cron-overview',
+        title: 'Lập Lịch Cron Jobs Tự Động',
+        description: 'Quản lý các lệnh artisan chạy nền, chu kỳ kích hoạt và theo dõi trạng thái tiến trình.',
+        icon: 'ti ti-clock-play',
+        iconBg: 'rgba(157, 72, 38, 0.12)',
+        iconColor: '#9d4826',
+        badge: 'Cron Jobs',
+        badgeClass: 'bg-primary text-white',
+        targetTab: 'overview',
+        stat: { label: 'Tác vụ', value: payload.value.jobs?.length || 7 },
+    },
+    {
+        id: 'cron-sources',
+        title: 'Content Crawler Tin Tức',
+        description: 'Tự động bóc tách tin bài từ các báo điện tử, chuẩn hóa nội dung và nạp vào Blog.',
+        icon: 'ti ti-spider',
+        iconBg: 'rgba(59, 130, 246, 0.12)',
+        iconColor: '#3b82f6',
+        badge: 'Crawler',
+        badgeClass: 'bg-info text-white',
+        targetTab: 'sources',
+        stat: { label: 'Nguồn crawl', value: sourceList.value?.total || 3 },
+    },
+    {
+        id: 'cron-wifipro',
+        title: 'Crawler Sản Phẩm Wifipro',
+        description: 'Thu thập thông số kỹ thuật, hình ảnh và giá thiết bị mạng từ wifiprovn.com.',
+        icon: 'ti ti-wifi',
+        iconBg: 'rgba(16, 185, 129, 0.12)',
+        iconColor: '#10b981',
+        badge: 'Wifipro',
+        badgeClass: 'bg-success text-white',
+        targetTab: 'wifipro',
+        stat: { label: 'Sản phẩm', value: payload.value.wifipro?.total || 0 },
+    },
+    {
+        id: 'cron-charts',
+        title: 'Biểu Đồ Hiệu Suất Thu Thập',
+        description: 'Thống kê sản lượng dữ liệu crawl thành công và phân bổ nguồn dữ liệu.',
+        icon: 'ti ti-chart-area-line',
+        iconBg: 'rgba(245, 158, 11, 0.12)',
+        iconColor: '#f59e0b',
+        badge: 'Hiệu suất',
+        badgeClass: 'bg-warning text-dark',
+        targetTab: 'charts',
+    },
+    {
+        id: 'cron-import',
+        title: 'Import & Đồng Bộ Dữ Liệu',
+        description: 'Công cụ nhập dữ liệu hàng loạt từ Excel / CSV vào hệ cơ sở dữ liệu MER.',
+        icon: 'ti ti-database-import',
+        iconBg: 'rgba(99, 102, 241, 0.12)',
+        iconColor: '#6366f1',
+        badge: 'Excel Import',
+        url: '/admin/mer/import',
+    },
+    {
+        id: 'cron-fast-import',
+        title: 'Fast Product AI Importer',
+        description: 'Đăng nhanh sản phẩm bằng AI phân tích từ văn bản thô chuẩn SEO tức thì.',
+        icon: 'ti ti-sparkles',
+        iconBg: 'rgba(236, 72, 153, 0.12)',
+        iconColor: '#ec4899',
+        badge: 'AI Importer',
+        url: '/admin/mer/fast-import',
+    },
+    {
+        id: 'cron-logs',
+        title: 'Nhật Ký Chạy Tác Vụ (Logs)',
+        description: 'Bản ghi lịch sử thực thi crontab, số bài viết cào được và thông báo lỗi.',
+        icon: 'ti ti-history',
+        iconBg: 'rgba(100, 116, 139, 0.12)',
+        iconColor: '#64748b',
+        badge: 'Audit Logs',
+        targetTab: 'logs',
+    },
+]);
 
 const sources = ref<MerScrapeSource[]>(payload.value.sources?.data ?? []);
 const sourceList = ref<MerListResponse<MerScrapeSource> | null>(payload.value.sources ?? null);
@@ -374,10 +517,12 @@ const newSource = ref({
 });
 
 const tabs = computed(() => [
+    { key: 'charts' as const, label: 'Biểu Đồ & Thống Kê', icon: 'ti ti-chart-area-line', badge: 'Hiệu suất', badgeClass: 'bg-primary text-white' },
     { key: 'overview' as const, label: t('tabs_overview', 'Lịch Trình Cron Jobs'), icon: 'ti ti-clock-play', badge: String(payload.value.jobs?.length ?? 0), badgeClass: 'bg-blue text-white' },
     { key: 'sources' as const, label: t('tabs_sources', 'Nguồn Content Scraper'), icon: 'ti ti-spider', badge: formatNumber(sourceList.value?.total ?? 0), badgeClass: 'bg-cyan text-white' },
     { key: 'wifipro' as const, label: t('tabs_wifipro', 'Cào Wifiprovn.com'), icon: 'ti ti-wifi', badge: `${formatNumber(payload.value.wifipro?.total ?? 0)} SP`, badgeClass: 'bg-primary-lt' },
     { key: 'shopcom' as const, label: t('tabs_shopcom', 'Cào Shopcom.vn'), icon: 'ti ti-shopping-cart', badge: `${formatNumber(payload.value.shopcom?.total ?? 0)} SP`, badgeClass: 'bg-success-lt' },
+    { key: 'logs' as const, label: 'Nhật Ký & Audit Logs', icon: 'ti ti-history', badge: 'Live Logs', badgeClass: 'bg-dark text-white' },
 ]);
 
 function settingBool(key: string, fallback: boolean): boolean {

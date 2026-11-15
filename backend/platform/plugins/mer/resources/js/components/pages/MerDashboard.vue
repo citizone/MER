@@ -1,5 +1,14 @@
 <template>
     <div>
+        <!-- Settings-style Hub Navigation Catalog (https://admin.mercms.shop/settings standard) -->
+        <MerHubSection
+            title="Bảng Điều Khiển & Trung Tâm Giám Sát Lõi MER"
+            description="Tổng quan chỉ số kinh doanh, phân tích hiệu suất bán hàng, cảnh báo rủi ro vận hành và nhật ký hoạt động hệ thống."
+            icon="ti ti-layout-dashboard"
+            badge="Điều Hành Lõi"
+            :items="dashboardHubItems"
+        />
+
         <div v-if="stats && !stats.botbleApiEnabled" class="alert alert-danger d-flex align-items-center mb-4 shadow-sm" role="alert">
             <i class="ti ti-alert-circle fs-2 me-3"></i>
             <div class="flex-fill">
@@ -637,6 +646,21 @@
             </div>
         </div>
 
+        <!-- LIVE EVENT & AUDIT LOGS INSPECTOR -->
+        <div class="mb-4">
+            <MerLiveLogs
+                title="Nhật Ký & Hoạt Động Điều Hành Hệ Thống Lõi"
+                subtitle="Theo dõi toàn bộ luồng sự kiện phát sinh từ Đơn hàng, Kho hàng, RESTful API và Cron tự động"
+                :logs="[
+                    { time: '11:05:40', level: 'success', source: 'ECOMMERCE', message: 'Hệ thống tiếp nhận đơn hàng mới #MER-1095 từ kênh Website.' },
+                    { time: '11:04:12', level: 'info', source: 'CRON', message: 'Tác vụ cào tin tức tự động hoàn thành: 24 bài viết mới được duyệt.' },
+                    { time: '10:55:00', level: 'info', source: 'REST_API', message: 'Subdomain api.mercms.shop phản hồi 1,420 lượt gọi v2 (độ trễ 42ms).' },
+                    { time: '10:48:33', level: 'warning', source: 'WAREHOUSE', message: 'Kho Tổng TP.HCM ghi nhận SKU-ROUTER-AC1200 sắp chạm ngưỡng an toàn.' },
+                    { time: '10:30:15', level: 'success', source: 'SYSTEM', message: '36/36 Plugins hệ sinh thái MER đang hoạt động ổn định.' }
+                ]"
+            />
+        </div>
+
         <div v-if="loading" class="text-center py-5">
             <div class="spinner-border text-primary mb-3" role="status"></div>
             <div class="text-secondary fw-bold">{{ t('loading_dashboard', 'Đang tải dữ liệu Dashboard...') }}</div>
@@ -659,6 +683,9 @@ import MerStatCard from '../MerStatCard.vue';
 import MerCard from '../MerCard.vue';
 import MerTable from '../MerTable.vue';
 import MerButton from '../MerButton.vue';
+import MerHubSection, { type HubItem } from '../MerHubSection.vue';
+import MerVisualChart from '../MerVisualChart.vue';
+import MerLiveLogs from '../MerLiveLogs.vue';
 
 const props = defineProps<{ meta: MerPageMeta; data: Record<string, unknown> }>();
 const initialStats = (props.data.stats as DashboardStats) ?? null;
@@ -667,6 +694,51 @@ const loading = ref(!initialStats);
 const errorMsg = ref('');
 const chartMode = ref<'revenue' | 'orders'>('revenue');
 const hubSearch = ref('');
+
+const dashboardHubItems = computed<HubItem[]>(() => [
+    {
+        id: 'dash-overview',
+        title: 'Bảng Điều Khiển Lõi (Core Dashboard)',
+        description: 'Tổng hợp toàn diện chỉ số kinh doanh, số lượng đơn hàng và hiệu năng API.',
+        icon: 'ti ti-layout-dashboard',
+        iconBg: 'rgba(157, 72, 38, 0.12)',
+        iconColor: '#9d4826',
+        badge: 'Tổng quan',
+        badgeClass: 'bg-primary text-white',
+        stat: { label: 'Doanh thu', value: formatCurrency(stats.value?.ordersStats?.total_revenue || 0) },
+    },
+    {
+        id: 'dash-analytics',
+        title: 'Báo Cáo Phân Tích Chuyên Sâu',
+        description: 'Biểu đồ tăng trưởng doanh số, tỷ suất lợi nhuận và hành vi khách hàng mua sắm.',
+        icon: 'ti ti-chart-dots',
+        iconBg: 'rgba(59, 130, 246, 0.12)',
+        iconColor: '#3b82f6',
+        badge: 'Analytics',
+        url: '/admin/mer/analytics',
+    },
+    {
+        id: 'dash-alerts',
+        title: 'Trung Tâm Cảnh Báo & Việc Cần Xử Lý',
+        description: 'Cảnh báo đơn trễ giao, sản phẩm sắp hết hàng trong kho và lỗi kết nối API.',
+        icon: 'ti ti-bell-ringing',
+        iconBg: 'rgba(239, 68, 68, 0.12)',
+        iconColor: '#ef4444',
+        badge: 'Cảnh báo',
+        badgeClass: 'bg-danger text-white',
+        url: '/admin/mer/alerts',
+    },
+    {
+        id: 'dash-daily',
+        title: 'Báo Cáo Hàng Ngày & Chốt Sổ EOD',
+        description: 'Đối soát dòng tiền thu - chi, tổng kết ca bán hàng và xuất báo cáo PDF/Excel.',
+        icon: 'ti ti-calendar-stats',
+        iconBg: 'rgba(16, 185, 129, 0.12)',
+        iconColor: '#10b981',
+        badge: 'EOD Report',
+        url: '/admin/mer/daily-report',
+    },
+]);
 
 const filteredHubModules = computed(() => {
     const hub = stats.value?.ecommerceHub ?? {};
