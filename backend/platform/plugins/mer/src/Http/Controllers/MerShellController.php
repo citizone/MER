@@ -81,6 +81,11 @@ class MerShellController extends BaseController
         );
     }
 
+    public function plugins(Request $request): \Illuminate\Contracts\View\View
+    {
+        return $this->shell('plugins', 'Cấu hình Plugins', 'mer.index');
+    }
+
     public function settings(): \Illuminate\Contracts\View\View
     {
         $defaultItems = (int) Setting::get('mer_default_items_per_page', 15);

@@ -135,7 +135,7 @@ class PageSeeder extends BaseSeeder
                     ) .
                     Html::tag(
                         'div',
-                        '[contact-form title="Have an project in mind?" subtitle="The right move at the right time saves your investment. live the dream of expanding your business." highlight="Contact us" image="general/email.png" name="Agon Studio" address="4517 Washington Ave. Manchester, Kentucky 39495" phone="(239) 555-0108" email="contact@agon.com"][/contact-form]'
+                        '[contact-form title="Have an project in mind?" subtitle="The right move at the right time saves your investment. live the dream of expanding your business." highlight="Contact us" image="general/email.png" name="MER Studio" address="4517 Washington Ave. Manchester, Kentucky 39495" phone="(239) 555-0108" email="contact@mercms.shop"][/contact-form]'
                     ) .
                     $ourLocation,
             ],
@@ -270,7 +270,7 @@ class PageSeeder extends BaseSeeder
                     $ourNews1x .
                     Html::tag(
                         'div',
-                        '[contact-form title="Have an project in mind?" subtitle="Aliquam a augue suscipit, luctus neque purus ipsum neque at dolor primis libero tempus, blandit" highlight="Contact us" image="general/email.png" name="Agon Studio" address="4517 Washington Ave. Manchester, Kentucky 39495" phone="(239) 555-0108" email="contact@agon.com"][/contact-form]'
+                        '[contact-form title="Have an project in mind?" subtitle="Aliquam a augue suscipit, luctus neque purus ipsum neque at dolor primis libero tempus, blandit" highlight="Contact us" image="general/email.png" name="MER Studio" address="4517 Washington Ave. Manchester, Kentucky 39495" phone="(239) 555-0108" email="contact@mercms.shop"][/contact-form]'
                     ) .
                     $newsletter,
                 'template' => 'homepage',
@@ -388,7 +388,7 @@ class PageSeeder extends BaseSeeder
                     $howItWorks7 .
                     Html::tag(
                         'div',
-                        '[contact-form title="Have an project in mind?" subtitle="Aliquam a augue suscipit, luctus neque purus ipsum neque at dolor primis libero tempus, blandit" highlight="Contact us" image="general/email.png" name="Agon Studio" address="4517 Washington Ave. Manchester, Kentucky 39495" phone="(239) 555-0108" email="contact@agon.com"][/contact-form]'
+                        '[contact-form title="Have an project in mind?" subtitle="Aliquam a augue suscipit, luctus neque purus ipsum neque at dolor primis libero tempus, blandit" highlight="Contact us" image="general/email.png" name="MER Studio" address="4517 Washington Ave. Manchester, Kentucky 39495" phone="(239) 555-0108" email="contact@mercms.shop"][/contact-form]'
                     ) .
                     $newsletter,
             ],
@@ -448,7 +448,7 @@ class PageSeeder extends BaseSeeder
                     ) .
                     Html::tag(
                         'div',
-                        '[contact-form title="Have an project in mind?" subtitle="Aliquam a augue suscipit, luctus neque purus ipsum neque at dolor primis libero tempus, blandit" highlight="Contact us" image="general/email.png" name="Agon Studio" address="4517 Washington Ave. Manchester, Kentucky 39495" phone="(239) 555-0108" email="contact@agon.com"][/contact-form]'
+                        '[contact-form title="Have an project in mind?" subtitle="Aliquam a augue suscipit, luctus neque purus ipsum neque at dolor primis libero tempus, blandit" highlight="Contact us" image="general/email.png" name="MER Studio" address="4517 Washington Ave. Manchester, Kentucky 39495" phone="(239) 555-0108" email="contact@mercms.shop"][/contact-form]'
                     ) .
                     Html::tag(
                         'div',
@@ -611,7 +611,7 @@ class PageSeeder extends BaseSeeder
     {
         $list = [
             1 => [
-                'title' => 'Agon',
+                'title' => 'MER',
                 'image' => 'company/1.png',
                 'link' => '#',
             ],

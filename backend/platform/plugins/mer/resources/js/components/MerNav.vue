@@ -130,6 +130,7 @@ const groups = computed<NavGroup[]>(() => [
             { routeName: 'mer.affiliate.index', icon: 'ti ti-users-group', label: t('affiliate', 'Affiliate'), active: props.page === 'affiliate' },
             { routeName: 'mer.seo-tracking.index', directUrl: '/admin/mer/seo-tracking', icon: 'ti ti-ad-2', label: 'SEO & Tracking Ads', active: props.page === 'seo-tracking' },
             { routeName: 'mer.permissions', icon: 'ti ti-shield-lock', label: t('permissions', 'Phân quyền'), active: props.page === 'permissions' },
+            { routeName: 'mer.plugins.index', directUrl: '/admin/mer/plugins', icon: 'ti ti-plug', label: 'Cấu hình Plugins', active: props.page === 'plugins' },
             { routeName: 'mer.settings', icon: 'ti ti-settings', label: t('settings', 'Cấu hình'), active: props.page === 'settings' },
         ],
     },
