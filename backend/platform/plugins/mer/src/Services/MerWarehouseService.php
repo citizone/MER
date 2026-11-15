@@ -279,7 +279,7 @@ class MerWarehouseService
         }
 
         if ($wh->is_default) {
-            throw new \Exception('Không thể xóa kho mặc định của hệ thống.');
+            throw new \Exception(trans('plugins/mer::mer.cannot_delete_default_warehouse'));
         }
 
         // Xóa tồn kho và điều chuyển liên quan
@@ -470,11 +470,11 @@ class MerWarehouseService
         $items = (array) ($data['items'] ?? []);
 
         if ($fromId <= 0 || $toId <= 0 || $fromId === $toId) {
-            throw new \Exception('Kho xuất và kho nhận phải khác nhau và hợp lệ.');
+            throw new \Exception(trans('plugins/mer::mer.warehouse_transfer_same_warehouse_error'));
         }
 
         if (empty($items)) {
-            throw new \Exception('Vui lòng chọn ít nhất một sản phẩm cần điều chuyển.');
+            throw new \Exception(trans('plugins/mer::mer.warehouse_transfer_no_products_error'));
         }
 
         $code = 'TRF-' . date('Ymd') . '-' . strtoupper(Str::random(4));

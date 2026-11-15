@@ -6,6 +6,14 @@
         <meta content="width=device-width, initial-scale=1, minimum-scale=1, maximum-scale=5, user-scalable=1" name="viewport"/>
         <meta name="csrf-token" content="{{ csrf_token() }}">
 
+        <!-- Google Analytics (GA4 / GTM) Property ID: 548062295 -->
+        <script async src="https://www.googletagmanager.com/gtm.js?id=G-SS0HEQPR5S"></script>
+        <script>
+          window.dataLayer = window.dataLayer || [];
+          function gtag(){dataLayer.push(arguments);}
+          gtag('js', new Date());
+        </script>
+
         {!! BaseHelper::googleFonts('https://fonts.googleapis.com/css2?family=' . urlencode(theme_option('secondary_font', 'Noto Sans')) . ':wght@400;700&family=' . urlencode(theme_option('primary_font', 'Chivo')) . ':wght@400;700&display=swap') !!}
 
         <style>

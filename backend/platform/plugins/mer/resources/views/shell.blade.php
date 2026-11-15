@@ -2,6 +2,13 @@
 
 @section('head')
     <meta name="robots" content="noindex, nofollow">
+    <!-- Google Analytics (GA4 / GTM) Property ID: 548062295 -->
+    <script async src="https://www.googletagmanager.com/gtm.js?id=G-SS0HEQPR5S"></script>
+    <script>
+      window.dataLayer = window.dataLayer || [];
+      function gtag(){dataLayer.push(arguments);}
+      gtag('js', new Date());
+    </script>
     <link rel="stylesheet" href="{{ asset('vendor/core/plugins/mer/css/tabler-icons.min.css') }}">
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@tabler/icons-webfont@latest/tabler-icons.min.css">
     <style>

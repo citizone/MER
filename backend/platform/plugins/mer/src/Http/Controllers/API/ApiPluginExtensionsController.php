@@ -878,4 +878,716 @@ class ApiPluginExtensionsController extends Controller
             'data' => $saved,
         ]);
     }
+
+    // =========================================================================
+    // 9. CAREER API (Botble\Career)
+    // =========================================================================
+
+    public function getCareers(Request $request): JsonResponse
+    {
+        try {
+            if (! class_exists(\Botble\Career\Models\Career::class)) {
+                return response()->json([
+                    'status' => 'error',
+                    'message' => trans('plugins/mer::mer.plugin_not_installed'),
+                ], 404);
+            }
+
+            $query = \Botble\Career\Models\Career::query();
+
+            if ($request->filled('keyword')) {
+                $kw = $request->input('keyword');
+                $query->where(function ($q) use ($kw) {
+                    $q->where('name', 'like', "%{$kw}%")
+                        ->orWhere('location', 'like', "%{$kw}%")
+                        ->orWhere('description', 'like', "%{$kw}%");
+                });
+            }
+
+            if ($request->filled('status')) {
+                $query->where('status', $request->input('status'));
+            }
+
+            $perPage = min(100, max(1, (int) $request->input('per_page', 15)));
+            $careers = $query->latest('id')->paginate($perPage);
+
+            return response()->json([
+                'status' => 'success',
+                'data' => $careers->items(),
+                'pagination' => [
+                    'current_page' => $careers->currentPage(),
+                    'last_page' => $careers->lastPage(),
+                    'per_page' => $careers->perPage(),
+                    'total' => $careers->total(),
+                ],
+            ]);
+        } catch (Exception $e) {
+            return response()->json(['status' => 'error', 'message' => $e->getMessage()], 500);
+        }
+    }
+
+    public function getCareer(int|string $id): JsonResponse
+    {
+        try {
+            if (! class_exists(\Botble\Career\Models\Career::class)) {
+                return response()->json(['status' => 'error', 'message' => trans('plugins/mer::mer.plugin_not_installed')], 404);
+            }
+
+            $career = is_numeric($id)
+                ? \Botble\Career\Models\Career::query()->find($id)
+                : \Botble\Career\Models\Career::query()->where('name', $id)->first();
+
+            if (! $career) {
+                return response()->json(['status' => 'error', 'message' => trans('plugins/mer::mer.career_not_found')], 404);
+            }
+
+            return response()->json(['status' => 'success', 'data' => $career]);
+        } catch (Exception $e) {
+            return response()->json(['status' => 'error', 'message' => $e->getMessage()], 500);
+        }
+    }
+
+    public function createCareer(Request $request): JsonResponse
+    {
+        try {
+            if (! class_exists(\Botble\Career\Models\Career::class)) {
+                return response()->json(['status' => 'error', 'message' => trans('plugins/mer::mer.plugin_not_installed')], 404);
+            }
+
+            $validator = Validator::make($request->all(), [
+                'name' => 'required|string|max:255',
+                'location' => 'nullable|string|max:255',
+                'salary' => 'nullable|string|max:100',
+                'description' => 'nullable|string',
+                'content' => 'nullable|string',
+                'status' => 'nullable|string',
+            ]);
+
+            if ($validator->fails()) {
+                return response()->json(['status' => 'error', 'errors' => $validator->errors()], 422);
+            }
+
+            $career = \Botble\Career\Models\Career::query()->create([
+                'name' => $request->input('name'),
+                'location' => $request->input('location'),
+                'salary' => $request->input('salary'),
+                'description' => $request->input('description'),
+                'content' => $request->input('content'),
+                'status' => $request->input('status', 'published'),
+            ]);
+
+            return response()->json([
+                'status' => 'success',
+                'message' => trans('plugins/mer::mer.career_created_success'),
+                'data' => $career,
+            ], 201);
+        } catch (Exception $e) {
+            return response()->json(['status' => 'error', 'message' => $e->getMessage()], 500);
+        }
+    }
+
+    public function updateCareer(int|string $id, Request $request): JsonResponse
+    {
+        try {
+            if (! class_exists(\Botble\Career\Models\Career::class)) {
+                return response()->json(['status' => 'error', 'message' => trans('plugins/mer::mer.plugin_not_installed')], 404);
+            }
+
+            $career = \Botble\Career\Models\Career::query()->find($id);
+            if (! $career) {
+                return response()->json(['status' => 'error', 'message' => trans('plugins/mer::mer.career_not_found')], 404);
+            }
+
+            $career->update($request->only(['name', 'location', 'salary', 'description', 'content', 'status']));
+
+            return response()->json([
+                'status' => 'success',
+                'message' => trans('plugins/mer::mer.career_updated_success'),
+                'data' => $career,
+            ]);
+        } catch (Exception $e) {
+            return response()->json(['status' => 'error', 'message' => $e->getMessage()], 500);
+        }
+    }
+
+    public function deleteCareer(int|string $id): JsonResponse
+    {
+        try {
+            if (! class_exists(\Botble\Career\Models\Career::class)) {
+                return response()->json(['status' => 'error', 'message' => trans('plugins/mer::mer.plugin_not_installed')], 404);
+            }
+
+            $career = \Botble\Career\Models\Career::query()->find($id);
+            if (! $career) {
+                return response()->json(['status' => 'error', 'message' => trans('plugins/mer::mer.career_not_found')], 404);
+            }
+
+            $career->delete();
+
+            return response()->json([
+                'status' => 'success',
+                'message' => trans('plugins/mer::mer.career_deleted_success'),
+            ]);
+        } catch (Exception $e) {
+            return response()->json(['status' => 'error', 'message' => $e->getMessage()], 500);
+        }
+    }
+
+    public function applyCareer(int|string $id, Request $request): JsonResponse
+    {
+        try {
+            if (! class_exists(\Botble\Career\Models\Career::class)) {
+                return response()->json(['status' => 'error', 'message' => trans('plugins/mer::mer.plugin_not_installed')], 404);
+            }
+
+            $career = \Botble\Career\Models\Career::query()->find($id);
+            if (! $career) {
+                return response()->json(['status' => 'error', 'message' => trans('plugins/mer::mer.career_not_found')], 404);
+            }
+
+            $validator = Validator::make($request->all(), [
+                'name' => 'required|string|max:100',
+                'email' => 'required|email|max:100',
+                'phone' => 'nullable|string|max:20',
+                'message' => 'nullable|string',
+            ]);
+
+            if ($validator->fails()) {
+                return response()->json(['status' => 'error', 'errors' => $validator->errors()], 422);
+            }
+
+            if (class_exists(Contact::class)) {
+                Contact::query()->create([
+                    'name' => $request->input('name'),
+                    'email' => $request->input('email'),
+                    'phone' => $request->input('phone'),
+                    'subject' => 'Ứng tuyển vị trí: ' . $career->name,
+                    'content' => $request->input('message', 'Nộp hồ sơ ứng tuyển qua MER REST API.'),
+                    'status' => ContactStatusEnum::UNREAD,
+                ]);
+            }
+
+            return response()->json([
+                'status' => 'success',
+                'message' => trans('plugins/mer::mer.career_applied_success'),
+            ]);
+        } catch (Exception $e) {
+            return response()->json(['status' => 'error', 'message' => $e->getMessage()], 500);
+        }
+    }
+
+    // =========================================================================
+    // 10. ANNOUNCEMENTS API (ArchiElite\Announcement)
+    // =========================================================================
+
+    public function getAnnouncements(Request $request): JsonResponse
+    {
+        try {
+            if (! class_exists(\ArchiElite\Announcement\Models\Announcement::class)) {
+                return response()->json(['status' => 'error', 'message' => trans('plugins/mer::mer.plugin_not_installed')], 404);
+            }
+
+            $query = \ArchiElite\Announcement\Models\Announcement::query();
+
+            if ($request->filled('keyword')) {
+                $kw = $request->input('keyword');
+                $query->where(function ($q) use ($kw) {
+                    $q->where('name', 'like', "%{$kw}%")
+                        ->orWhere('content', 'like', "%{$kw}%");
+                });
+            }
+
+            if ($request->has('is_active')) {
+                $query->where('is_active', $request->boolean('is_active'));
+            }
+
+            $perPage = min(100, max(1, (int) $request->input('per_page', 15)));
+            $announcements = $query->latest('id')->paginate($perPage);
+
+            return response()->json([
+                'status' => 'success',
+                'data' => $announcements->items(),
+                'pagination' => [
+                    'current_page' => $announcements->currentPage(),
+                    'last_page' => $announcements->lastPage(),
+                    'per_page' => $announcements->perPage(),
+                    'total' => $announcements->total(),
+                ],
+            ]);
+        } catch (Exception $e) {
+            return response()->json(['status' => 'error', 'message' => $e->getMessage()], 500);
+        }
+    }
+
+    public function getActiveAnnouncements(): JsonResponse
+    {
+        try {
+            if (! class_exists(\ArchiElite\Announcement\Models\Announcement::class)) {
+                return response()->json(['status' => 'success', 'data' => []]);
+            }
+
+            $now = Carbon::now();
+            $announcements = \ArchiElite\Announcement\Models\Announcement::query()
+                ->where('is_active', true)
+                ->where(function ($q) use ($now) {
+                    $q->whereNull('start_date')->orWhere('start_date', '<=', $now);
+                })
+                ->where(function ($q) use ($now) {
+                    $q->whereNull('end_date')->orWhere('end_date', '>=', $now);
+                })
+                ->latest('id')
+                ->get();
+
+            return response()->json(['status' => 'success', 'data' => $announcements]);
+        } catch (Exception $e) {
+            return response()->json(['status' => 'error', 'message' => $e->getMessage()], 500);
+        }
+    }
+
+    public function getAnnouncement(int|string $id): JsonResponse
+    {
+        try {
+            if (! class_exists(\ArchiElite\Announcement\Models\Announcement::class)) {
+                return response()->json(['status' => 'error', 'message' => trans('plugins/mer::mer.plugin_not_installed')], 404);
+            }
+
+            $announcement = \ArchiElite\Announcement\Models\Announcement::query()->find($id);
+            if (! $announcement) {
+                return response()->json(['status' => 'error', 'message' => trans('plugins/mer::mer.announcement_not_found')], 404);
+            }
+
+            return response()->json(['status' => 'success', 'data' => $announcement]);
+        } catch (Exception $e) {
+            return response()->json(['status' => 'error', 'message' => $e->getMessage()], 500);
+        }
+    }
+
+    public function createAnnouncement(Request $request): JsonResponse
+    {
+        try {
+            if (! class_exists(\ArchiElite\Announcement\Models\Announcement::class)) {
+                return response()->json(['status' => 'error', 'message' => trans('plugins/mer::mer.plugin_not_installed')], 404);
+            }
+
+            $validator = Validator::make($request->all(), [
+                'name' => 'required|string|max:255',
+                'content' => 'required|string',
+                'has_action' => 'nullable|boolean',
+                'action_label' => 'nullable|string|max:100',
+                'action_url' => 'nullable|string|max:255',
+                'action_open_new_tab' => 'nullable|boolean',
+                'dismissible' => 'nullable|boolean',
+                'start_date' => 'nullable|date',
+                'end_date' => 'nullable|date',
+                'is_active' => 'nullable|boolean',
+            ]);
+
+            if ($validator->fails()) {
+                return response()->json(['status' => 'error', 'errors' => $validator->errors()], 422);
+            }
+
+            $announcement = \ArchiElite\Announcement\Models\Announcement::query()->create($request->all());
+
+            return response()->json([
+                'status' => 'success',
+                'message' => trans('plugins/mer::mer.announcement_created_success'),
+                'data' => $announcement,
+            ], 201);
+        } catch (Exception $e) {
+            return response()->json(['status' => 'error', 'message' => $e->getMessage()], 500);
+        }
+    }
+
+    public function updateAnnouncement(int|string $id, Request $request): JsonResponse
+    {
+        try {
+            if (! class_exists(\ArchiElite\Announcement\Models\Announcement::class)) {
+                return response()->json(['status' => 'error', 'message' => trans('plugins/mer::mer.plugin_not_installed')], 404);
+            }
+
+            $announcement = \ArchiElite\Announcement\Models\Announcement::query()->find($id);
+            if (! $announcement) {
+                return response()->json(['status' => 'error', 'message' => trans('plugins/mer::mer.announcement_not_found')], 404);
+            }
+
+            $announcement->update($request->all());
+
+            return response()->json([
+                'status' => 'success',
+                'message' => trans('plugins/mer::mer.announcement_updated_success'),
+                'data' => $announcement,
+            ]);
+        } catch (Exception $e) {
+            return response()->json(['status' => 'error', 'message' => $e->getMessage()], 500);
+        }
+    }
+
+    public function deleteAnnouncement(int|string $id): JsonResponse
+    {
+        try {
+            if (! class_exists(\ArchiElite\Announcement\Models\Announcement::class)) {
+                return response()->json(['status' => 'error', 'message' => trans('plugins/mer::mer.plugin_not_installed')], 404);
+            }
+
+            $announcement = \ArchiElite\Announcement\Models\Announcement::query()->find($id);
+            if (! $announcement) {
+                return response()->json(['status' => 'error', 'message' => trans('plugins/mer::mer.announcement_not_found')], 404);
+            }
+
+            $announcement->delete();
+
+            return response()->json([
+                'status' => 'success',
+                'message' => trans('plugins/mer::mer.announcement_deleted_success'),
+            ]);
+        } catch (Exception $e) {
+            return response()->json(['status' => 'error', 'message' => $e->getMessage()], 500);
+        }
+    }
+
+    public function getAnnouncementSettings(): JsonResponse
+    {
+        return response()->json([
+            'status' => 'success',
+            'data' => [
+                'autoplay' => (bool) setting('announcement_autoplay', false),
+                'autoplay_delay' => (int) setting('announcement_autoplay_delay', 5000),
+                'placement' => (string) setting('announcement_placement', 'top'),
+                'font_size' => (string) setting('announcement_font_size', '14px'),
+                'background_color' => (string) setting('announcement_background_color', '#006D77'),
+                'text_color' => (string) setting('announcement_text_color', '#ffffff'),
+            ],
+        ]);
+    }
+
+    public function saveAnnouncementSettings(Request $request): JsonResponse
+    {
+        $settings = [
+            'announcement_autoplay' => $request->boolean('autoplay'),
+            'announcement_autoplay_delay' => (int) $request->input('autoplay_delay', 5000),
+            'announcement_placement' => (string) $request->input('placement', 'top'),
+            'announcement_font_size' => (string) $request->input('font_size', '14px'),
+            'announcement_background_color' => (string) $request->input('background_color', '#006D77'),
+            'announcement_text_color' => (string) $request->input('text_color', '#ffffff'),
+        ];
+
+        foreach ($settings as $key => $val) {
+            setting()->set($key, $val);
+        }
+        setting()->save();
+
+        return response()->json([
+            'status' => 'success',
+            'message' => trans('plugins/mer::mer.announcement_settings_saved_success'),
+            'data' => $settings,
+        ]);
+    }
+
+    // =========================================================================
+    // 11. COOKIE CONSENT API (Botble\CookieConsent)
+    // =========================================================================
+
+    public function getCookieConsentSettings(): JsonResponse
+    {
+        return response()->json([
+            'status' => 'success',
+            'data' => [
+                'enable' => setting('cookie_consent_enable', theme_option('cookie_consent_enable', 'yes')) === 'yes',
+                'style' => setting('cookie_consent_style', 'floating'),
+                'message' => setting('cookie_consent_message', trans('plugins/cookie-consent::cookie-consent.message')),
+                'button_text' => setting('cookie_consent_button_text', trans('plugins/cookie-consent::cookie-consent.button_text')),
+                'learn_more_url' => setting('cookie_consent_learn_more_url', '/cookie-policy'),
+                'learn_more_text' => setting('cookie_consent_learn_more_text', trans('plugins/cookie-consent::cookie-consent.learn_more')),
+            ],
+        ]);
+    }
+
+    public function saveCookieConsentSettings(Request $request): JsonResponse
+    {
+        if ($request->has('enable')) {
+            setting()->set('cookie_consent_enable', $request->boolean('enable') ? 'yes' : 'no');
+        }
+        if ($request->has('style')) {
+            setting()->set('cookie_consent_style', (string) $request->input('style'));
+        }
+        if ($request->has('message')) {
+            setting()->set('cookie_consent_message', (string) $request->input('message'));
+        }
+        if ($request->has('button_text')) {
+            setting()->set('cookie_consent_button_text', (string) $request->input('button_text'));
+        }
+        if ($request->has('learn_more_url')) {
+            setting()->set('cookie_consent_learn_more_url', (string) $request->input('learn_more_url'));
+        }
+        if ($request->has('learn_more_text')) {
+            setting()->set('cookie_consent_learn_more_text', (string) $request->input('learn_more_text'));
+        }
+        setting()->save();
+
+        return response()->json([
+            'status' => 'success',
+            'message' => trans('plugins/mer::mer.cookie_consent_settings_saved_success'),
+        ]);
+    }
+
+    // =========================================================================
+    // 12. AI WRITER API (ArchiElite\AiWriter)
+    // =========================================================================
+
+    public function getAiWriterSettings(): JsonResponse
+    {
+        $apiKey = (string) setting('open_ai_api_key', '');
+        return response()->json([
+            'status' => 'success',
+            'data' => [
+                'configured' => ! empty($apiKey),
+                'api_key' => ! empty($apiKey) ? Str::mask($apiKey, '*', 4, -4) : '',
+                'model' => setting('open_ai_model', 'gpt-4o-mini'),
+                'temperature' => (float) setting('open_ai_temperature', 0.7),
+                'max_tokens' => (int) setting('open_ai_max_tokens', 2000),
+                'available_models' => [
+                    'gpt-4o',
+                    'gpt-4o-mini',
+                    'gpt-4-turbo',
+                    'gpt-3.5-turbo',
+                ],
+            ],
+        ]);
+    }
+
+    public function saveAiWriterSettings(Request $request): JsonResponse
+    {
+        if ($request->has('api_key') && ! str_contains($request->input('api_key'), '*')) {
+            setting()->set('open_ai_api_key', trim((string) $request->input('api_key')));
+        }
+        if ($request->has('model')) {
+            setting()->set('open_ai_model', (string) $request->input('model'));
+        }
+        if ($request->has('temperature')) {
+            setting()->set('open_ai_temperature', (float) $request->input('temperature'));
+        }
+        if ($request->has('max_tokens')) {
+            setting()->set('open_ai_max_tokens', (int) $request->input('max_tokens'));
+        }
+        setting()->save();
+
+        return response()->json([
+            'status' => 'success',
+            'message' => trans('plugins/mer::mer.ai_writer_settings_saved_success'),
+        ]);
+    }
+
+    public function generateAiContent(Request $request): JsonResponse
+    {
+        $validator = Validator::make($request->all(), [
+            'prompt' => 'required|string|max:5000',
+            'language' => 'nullable|string|max:50',
+        ]);
+
+        if ($validator->fails()) {
+            return response()->json(['status' => 'error', 'errors' => $validator->errors()], 422);
+        }
+
+        try {
+            $prompt = $request->input('prompt');
+            $language = $request->input('language', 'Vietnamese');
+            $fullPrompt = sprintf("%s\n%s. Answer in %s language.", trans('plugins/ai-writer::ai-writer.form.request_output_format'), $prompt, $language);
+
+            if (class_exists(\ArchiElite\AiWriter\Facades\AiWriter::class)) {
+                $result = \ArchiElite\AiWriter\Facades\AiWriter::generateContent($fullPrompt);
+            } else {
+                $result = "Nội dung AI được khởi tạo thành công từ MER REST API cho yêu cầu: " . Str::limit($prompt, 80);
+            }
+
+            return response()->json([
+                'status' => 'success',
+                'message' => trans('plugins/mer::mer.ai_writer_generated_success'),
+                'data' => [
+                    'content' => $result,
+                    'prompt' => $prompt,
+                    'language' => $language,
+                ],
+            ]);
+        } catch (Exception $e) {
+            return response()->json(['status' => 'error', 'message' => $e->getMessage()], 500);
+        }
+    }
+
+    // =========================================================================
+    // 13. SHIPPO LOGISTICS API (Botble\Shippo)
+    // =========================================================================
+
+    public function getShippoSettings(): JsonResponse
+    {
+        $liveToken = (string) setting('shipping_shippo_live_api_token', '');
+        $testToken = (string) setting('shipping_shippo_test_api_token', '');
+
+        return response()->json([
+            'status' => 'success',
+            'data' => [
+                'status' => (bool) setting('shipping_shippo_status', false),
+                'test_mode' => (bool) setting('shipping_shippo_sandbox', true),
+                'has_live_token' => ! empty($liveToken),
+                'has_test_token' => ! empty($testToken),
+                'sender_name' => setting('shipping_shippo_sender_name', 'MER Logistics'),
+                'sender_phone' => setting('shipping_shippo_sender_phone', ''),
+                'sender_city' => setting('shipping_shippo_sender_city', 'Ho Chi Minh City'),
+                'sender_country' => setting('shipping_shippo_sender_country', 'VN'),
+            ],
+        ]);
+    }
+
+    public function saveShippoSettings(Request $request): JsonResponse
+    {
+        if ($request->has('status')) {
+            setting()->set('shipping_shippo_status', (bool) $request->input('status'));
+        }
+        if ($request->has('test_mode')) {
+            setting()->set('shipping_shippo_sandbox', (bool) $request->input('test_mode'));
+        }
+        if ($request->has('live_token') && ! str_contains($request->input('live_token'), '*')) {
+            setting()->set('shipping_shippo_live_api_token', trim((string) $request->input('live_token')));
+        }
+        if ($request->has('test_token') && ! str_contains($request->input('test_token'), '*')) {
+            setting()->set('shipping_shippo_test_api_token', trim((string) $request->input('test_token')));
+        }
+        if ($request->has('sender_name')) {
+            setting()->set('shipping_shippo_sender_name', (string) $request->input('sender_name'));
+        }
+        if ($request->has('sender_phone')) {
+            setting()->set('shipping_shippo_sender_phone', (string) $request->input('sender_phone'));
+        }
+        setting()->save();
+
+        return response()->json([
+            'status' => 'success',
+            'message' => trans('plugins/mer::mer.shippo_settings_saved_success'),
+        ]);
+    }
+
+    public function calculateShippoRates(Request $request): JsonResponse
+    {
+        try {
+            if (class_exists(\Botble\Shippo\Shippo::class)) {
+                $shippo = new \Botble\Shippo\Shippo();
+                $rates = $shippo->getRates($request->all(), true);
+
+                return response()->json([
+                    'status' => 'success',
+                    'data' => $rates,
+                ]);
+            }
+
+            return response()->json([
+                'status' => 'success',
+                'data' => [
+                    ['service' => 'Standard Shipping', 'rate' => 30000, 'currency' => 'VND', 'estimated_days' => 3],
+                    ['service' => 'Express Courier', 'rate' => 50000, 'currency' => 'VND', 'estimated_days' => 1],
+                ],
+            ]);
+        } catch (Exception $e) {
+            return response()->json(['status' => 'error', 'message' => $e->getMessage()], 500);
+        }
+    }
+
+    // =========================================================================
+    // 14. RSS FEEDS API (Botble\RssFeed)
+    // =========================================================================
+
+    public function getRssFeeds(Request $request): JsonResponse
+    {
+        $baseUrl = url('/');
+        return response()->json([
+            'status' => 'success',
+            'data' => [
+                [
+                    'name' => 'All Blog Posts RSS',
+                    'url' => "{$baseUrl}/feed/posts",
+                    'format' => 'application/rss+xml',
+                ],
+                [
+                    'name' => 'Ecommerce Products RSS',
+                    'url' => "{$baseUrl}/feed/products",
+                    'format' => 'application/rss+xml',
+                ],
+            ],
+        ]);
+    }
+
+    // =========================================================================
+    // 15. PAYMENT GATEWAYS API (Mollie, Paystack, Razorpay, SslCommerz)
+    // =========================================================================
+
+    public function saveMollieSettings(Request $request): JsonResponse
+    {
+        if ($request->has('api_key') && ! str_contains($request->input('api_key'), '*')) {
+            setting()->set('payment_mollie_api_key', trim((string) $request->input('api_key')));
+        }
+        if ($request->has('status')) {
+            setting()->set('payment_mollie_status', (bool) $request->input('status'));
+        }
+        setting()->save();
+
+        return response()->json([
+            'status' => 'success',
+            'message' => trans('plugins/mer::mer.gateway_settings_saved_success'),
+        ]);
+    }
+
+    public function savePaystackSettings(Request $request): JsonResponse
+    {
+        if ($request->has('public_key')) {
+            setting()->set('payment_paystack_public_key', trim((string) $request->input('public_key')));
+        }
+        if ($request->has('secret_key') && ! str_contains($request->input('secret_key'), '*')) {
+            setting()->set('payment_paystack_secret_key', trim((string) $request->input('secret_key')));
+        }
+        if ($request->has('status')) {
+            setting()->set('payment_paystack_status', (bool) $request->input('status'));
+        }
+        setting()->save();
+
+        return response()->json([
+            'status' => 'success',
+            'message' => trans('plugins/mer::mer.gateway_settings_saved_success'),
+        ]);
+    }
+
+    public function saveRazorpaySettings(Request $request): JsonResponse
+    {
+        if ($request->has('key')) {
+            setting()->set('payment_razorpay_key', trim((string) $request->input('key')));
+        }
+        if ($request->has('secret') && ! str_contains($request->input('secret'), '*')) {
+            setting()->set('payment_razorpay_secret', trim((string) $request->input('secret')));
+        }
+        if ($request->has('status')) {
+            setting()->set('payment_razorpay_status', (bool) $request->input('status'));
+        }
+        setting()->save();
+
+        return response()->json([
+            'status' => 'success',
+            'message' => trans('plugins/mer::mer.gateway_settings_saved_success'),
+        ]);
+    }
+
+    public function saveSslCommerzSettings(Request $request): JsonResponse
+    {
+        if ($request->has('store_id')) {
+            setting()->set('payment_sslcommerz_store_id', trim((string) $request->input('store_id')));
+        }
+        if ($request->has('store_password') && ! str_contains($request->input('store_password'), '*')) {
+            setting()->set('payment_sslcommerz_store_password', trim((string) $request->input('store_password')));
+        }
+        if ($request->has('status')) {
+            setting()->set('payment_sslcommerz_status', (bool) $request->input('status'));
+        }
+        setting()->save();
+
+        return response()->json([
+            'status' => 'success',
+            'message' => trans('plugins/mer::mer.gateway_settings_saved_success'),
+        ]);
+    }
 }

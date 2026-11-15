@@ -895,12 +895,12 @@ class MerEcommerceApiController extends BaseController
         try {
             if (Schema::hasTable('ec_abandoned_carts')) {
                 DB::table('ec_abandoned_carts')->where('id', $id)->delete();
-                return response()->json(['error' => false, 'message' => 'Xóa giỏ hàng bỏ quên thành công']);
+                return response()->json(['error' => false, 'message' => trans('plugins/mer::mer.abandoned_cart_deleted_success')]);
             }
         } catch (\Throwable $e) {
             report($e);
         }
-        return response()->json(['error' => false, 'message' => 'Xóa thành công']);
+        return response()->json(['error' => false, 'message' => trans('plugins/mer::mer.deleted_success')]);
     }
 
     public function updateOrderReturn($id, Request $request): JsonResponse
@@ -909,12 +909,12 @@ class MerEcommerceApiController extends BaseController
             if (Schema::hasTable('ec_order_returns')) {
                 $status = $request->input('return_status', $request->input('status', 'completed'));
                 DB::table('ec_order_returns')->where('id', $id)->update(['return_status' => $status, 'updated_at' => now()]);
-                return response()->json(['error' => false, 'message' => 'Cập nhật yêu cầu đổi trả thành công']);
+                return response()->json(['error' => false, 'message' => trans('plugins/mer::mer.order_return_updated_success')]);
             }
         } catch (\Throwable $e) {
             report($e);
         }
-        return response()->json(['error' => false, 'message' => 'Cập nhật thành công']);
+        return response()->json(['error' => false, 'message' => trans('plugins/mer::mer.updated_success')]);
     }
 
     public function deleteOrderReturn($id): JsonResponse
@@ -922,12 +922,12 @@ class MerEcommerceApiController extends BaseController
         try {
             if (Schema::hasTable('ec_order_returns')) {
                 DB::table('ec_order_returns')->where('id', $id)->delete();
-                return response()->json(['error' => false, 'message' => 'Xóa yêu cầu đổi trả thành công']);
+                return response()->json(['error' => false, 'message' => trans('plugins/mer::mer.order_return_deleted_success')]);
             }
         } catch (\Throwable $e) {
             report($e);
         }
-        return response()->json(['error' => false, 'message' => 'Xóa thành công']);
+        return response()->json(['error' => false, 'message' => trans('plugins/mer::mer.deleted_success')]);
     }
 
     public function updateShipment($id, Request $request): JsonResponse
@@ -936,12 +936,12 @@ class MerEcommerceApiController extends BaseController
             if (Schema::hasTable('ec_shipments')) {
                 $status = $request->input('status', 'delivered');
                 DB::table('ec_shipments')->where('id', $id)->update(['status' => $status, 'updated_at' => now()]);
-                return response()->json(['error' => false, 'message' => 'Cập nhật vận đơn thành công']);
+                return response()->json(['error' => false, 'message' => trans('plugins/mer::mer.shipment_updated_success')]);
             }
         } catch (\Throwable $e) {
             report($e);
         }
-        return response()->json(['error' => false, 'message' => 'Cập nhật thành công']);
+        return response()->json(['error' => false, 'message' => trans('plugins/mer::mer.updated_success')]);
     }
 
     public function deleteShipment($id): JsonResponse
@@ -949,12 +949,12 @@ class MerEcommerceApiController extends BaseController
         try {
             if (Schema::hasTable('ec_shipments')) {
                 DB::table('ec_shipments')->where('id', $id)->delete();
-                return response()->json(['error' => false, 'message' => 'Xóa vận đơn thành công']);
+                return response()->json(['error' => false, 'message' => trans('plugins/mer::mer.shipment_deleted_success')]);
             }
         } catch (\Throwable $e) {
             report($e);
         }
-        return response()->json(['error' => false, 'message' => 'Xóa thành công']);
+        return response()->json(['error' => false, 'message' => trans('plugins/mer::mer.deleted_success')]);
     }
 
     public function createProductLabel(Request $request): JsonResponse
@@ -968,12 +968,12 @@ class MerEcommerceApiController extends BaseController
                     'created_at' => now(),
                     'updated_at' => now(),
                 ]);
-                return response()->json(['error' => false, 'message' => 'Tạo nhãn sản phẩm thành công', 'data' => ['id' => $id]], 201);
+                return response()->json(['error' => false, 'message' => trans('plugins/mer::mer.product_label_created_success'), 'data' => ['id' => $id]], 201);
             }
         } catch (\Throwable $e) {
             report($e);
         }
-        return response()->json(['error' => false, 'message' => 'Tạo nhãn thành công']);
+        return response()->json(['error' => false, 'message' => trans('plugins/mer::mer.product_label_created_success')]);
     }
 
     public function updateProductLabel($id, Request $request): JsonResponse
@@ -986,12 +986,12 @@ class MerEcommerceApiController extends BaseController
                     'status' => $request->input('status'),
                     'updated_at' => now(),
                 ], fn ($v) => $v !== null));
-                return response()->json(['error' => false, 'message' => 'Cập nhật nhãn sản phẩm thành công']);
+                return response()->json(['error' => false, 'message' => trans('plugins/mer::mer.product_label_updated_success')]);
             }
         } catch (\Throwable $e) {
             report($e);
         }
-        return response()->json(['error' => false, 'message' => 'Cập nhật thành công']);
+        return response()->json(['error' => false, 'message' => trans('plugins/mer::mer.updated_success')]);
     }
 
     public function deleteProductLabel($id): JsonResponse
@@ -999,12 +999,12 @@ class MerEcommerceApiController extends BaseController
         try {
             if (Schema::hasTable('ec_product_labels')) {
                 DB::table('ec_product_labels')->where('id', $id)->delete();
-                return response()->json(['error' => false, 'message' => 'Xóa nhãn sản phẩm thành công']);
+                return response()->json(['error' => false, 'message' => trans('plugins/mer::mer.product_label_deleted_success')]);
             }
         } catch (\Throwable $e) {
             report($e);
         }
-        return response()->json(['error' => false, 'message' => 'Xóa thành công']);
+        return response()->json(['error' => false, 'message' => trans('plugins/mer::mer.deleted_success')]);
     }
 
     public function createProductOption(Request $request): JsonResponse
@@ -1019,12 +1019,12 @@ class MerEcommerceApiController extends BaseController
                     'created_at' => now(),
                     'updated_at' => now(),
                 ]);
-                return response()->json(['error' => false, 'message' => 'Tạo tùy chọn sản phẩm thành công', 'data' => ['id' => $id]], 201);
+                return response()->json(['error' => false, 'message' => trans('plugins/mer::mer.product_option_created_success'), 'data' => ['id' => $id]], 201);
             }
         } catch (\Throwable $e) {
             report($e);
         }
-        return response()->json(['error' => false, 'message' => 'Tạo tùy chọn thành công']);
+        return response()->json(['error' => false, 'message' => trans('plugins/mer::mer.product_option_created_success')]);
     }
 
     public function updateProductOption($id, Request $request): JsonResponse
@@ -1038,12 +1038,12 @@ class MerEcommerceApiController extends BaseController
                     'status' => $request->input('status'),
                     'updated_at' => now(),
                 ], fn ($v) => $v !== null));
-                return response()->json(['error' => false, 'message' => 'Cập nhật tùy chọn sản phẩm thành công']);
+                return response()->json(['error' => false, 'message' => trans('plugins/mer::mer.product_option_updated_success')]);
             }
         } catch (\Throwable $e) {
             report($e);
         }
-        return response()->json(['error' => false, 'message' => 'Cập nhật thành công']);
+        return response()->json(['error' => false, 'message' => trans('plugins/mer::mer.updated_success')]);
     }
 
     public function deleteProductOption($id): JsonResponse
@@ -1052,12 +1052,12 @@ class MerEcommerceApiController extends BaseController
             $table = Schema::hasTable('ec_options') ? 'ec_options' : (Schema::hasTable('ec_global_options') ? 'ec_global_options' : null);
             if ($table) {
                 DB::table($table)->where('id', $id)->delete();
-                return response()->json(['error' => false, 'message' => 'Xóa tùy chọn sản phẩm thành công']);
+                return response()->json(['error' => false, 'message' => trans('plugins/mer::mer.product_option_deleted_success')]);
             }
         } catch (\Throwable $e) {
             report($e);
         }
-        return response()->json(['error' => false, 'message' => 'Xóa thành công']);
+        return response()->json(['error' => false, 'message' => trans('plugins/mer::mer.deleted_success')]);
     }
 
     public function createLicenseCode(Request $request): JsonResponse
@@ -1071,12 +1071,12 @@ class MerEcommerceApiController extends BaseController
                     'created_at' => now(),
                     'updated_at' => now(),
                 ]);
-                return response()->json(['error' => false, 'message' => 'Tạo mã bản quyền thành công', 'data' => ['id' => $id]], 201);
+                return response()->json(['error' => false, 'message' => trans('plugins/mer::mer.license_code_created_success'), 'data' => ['id' => $id]], 201);
             }
         } catch (\Throwable $e) {
             report($e);
         }
-        return response()->json(['error' => false, 'message' => 'Tạo mã thành công']);
+        return response()->json(['error' => false, 'message' => trans('plugins/mer::mer.license_code_created_success')]);
     }
 
     public function updateLicenseCode($id, Request $request): JsonResponse
@@ -1088,12 +1088,12 @@ class MerEcommerceApiController extends BaseController
                     'status' => $request->input('status'),
                     'updated_at' => now(),
                 ], fn ($v) => $v !== null));
-                return response()->json(['error' => false, 'message' => 'Cập nhật mã bản quyền thành công']);
+                return response()->json(['error' => false, 'message' => trans('plugins/mer::mer.license_code_updated_success')]);
             }
         } catch (\Throwable $e) {
             report($e);
         }
-        return response()->json(['error' => false, 'message' => 'Cập nhật thành công']);
+        return response()->json(['error' => false, 'message' => trans('plugins/mer::mer.updated_success')]);
     }
 
     public function deleteLicenseCode($id): JsonResponse
@@ -1101,12 +1101,12 @@ class MerEcommerceApiController extends BaseController
         try {
             if (Schema::hasTable('ec_product_license_codes')) {
                 DB::table('ec_product_license_codes')->where('id', $id)->delete();
-                return response()->json(['error' => false, 'message' => 'Xóa mã bản quyền thành công']);
+                return response()->json(['error' => false, 'message' => trans('plugins/mer::mer.license_code_deleted_success')]);
             }
         } catch (\Throwable $e) {
             report($e);
         }
-        return response()->json(['error' => false, 'message' => 'Xóa thành công']);
+        return response()->json(['error' => false, 'message' => trans('plugins/mer::mer.deleted_success')]);
     }
 
     public function createSpecification(Request $request): JsonResponse
@@ -1119,12 +1119,12 @@ class MerEcommerceApiController extends BaseController
                     'created_at' => now(),
                     'updated_at' => now(),
                 ]);
-                return response()->json(['error' => false, 'message' => 'Tạo bảng thông số thành công', 'data' => ['id' => $id]], 201);
+                return response()->json(['error' => false, 'message' => trans('plugins/mer::mer.specification_table_created_success'), 'data' => ['id' => $id]], 201);
             }
         } catch (\Throwable $e) {
             report($e);
         }
-        return response()->json(['error' => false, 'message' => 'Tạo thông số thành công']);
+        return response()->json(['error' => false, 'message' => trans('plugins/mer::mer.specification_table_created_success')]);
     }
 
     public function updateSpecification($id, Request $request): JsonResponse
@@ -1136,12 +1136,12 @@ class MerEcommerceApiController extends BaseController
                     'description' => $request->input('description'),
                     'updated_at' => now(),
                 ], fn ($v) => $v !== null));
-                return response()->json(['error' => false, 'message' => 'Cập nhật bảng thông số thành công']);
+                return response()->json(['error' => false, 'message' => trans('plugins/mer::mer.specification_table_updated_success')]);
             }
         } catch (\Throwable $e) {
             report($e);
         }
-        return response()->json(['error' => false, 'message' => 'Cập nhật thành công']);
+        return response()->json(['error' => false, 'message' => trans('plugins/mer::mer.updated_success')]);
     }
 
     public function deleteSpecification($id): JsonResponse
@@ -1149,12 +1149,12 @@ class MerEcommerceApiController extends BaseController
         try {
             if (Schema::hasTable('ec_specification_tables')) {
                 DB::table('ec_specification_tables')->where('id', $id)->delete();
-                return response()->json(['error' => false, 'message' => 'Xóa bảng thông số thành công']);
+                return response()->json(['error' => false, 'message' => trans('plugins/mer::mer.specification_table_deleted_success')]);
             }
         } catch (\Throwable $e) {
             report($e);
         }
-        return response()->json(['error' => false, 'message' => 'Xóa thành công']);
+        return response()->json(['error' => false, 'message' => trans('plugins/mer::mer.deleted_success')]);
     }
 
     public function createStoreLocator(Request $request): JsonResponse
@@ -1172,12 +1172,12 @@ class MerEcommerceApiController extends BaseController
                     'is_primary' => (int) $request->input('is_primary', 0),
                     'is_shipping_location' => (int) $request->input('is_shipping_location', 1),
                 ]);
-                return response()->json(['error' => false, 'message' => 'Tạo địa chỉ cửa hàng thành công', 'data' => ['id' => $id]], 201);
+                return response()->json(['error' => false, 'message' => trans('plugins/mer::mer.store_locator_created_success'), 'data' => ['id' => $id]], 201);
             }
         } catch (\Throwable $e) {
             report($e);
         }
-        return response()->json(['error' => false, 'message' => 'Tạo cửa hàng thành công']);
+        return response()->json(['error' => false, 'message' => trans('plugins/mer::mer.store_locator_created_success')]);
     }
 
     public function updateStoreLocator($id, Request $request): JsonResponse
@@ -1195,12 +1195,12 @@ class MerEcommerceApiController extends BaseController
                     'is_primary' => $request->has('is_primary') ? (int) $request->input('is_primary') : null,
                     'is_shipping_location' => $request->has('is_shipping_location') ? (int) $request->input('is_shipping_location') : null,
                 ], fn ($v) => $v !== null));
-                return response()->json(['error' => false, 'message' => 'Cập nhật địa chỉ cửa hàng thành công']);
+                return response()->json(['error' => false, 'message' => trans('plugins/mer::mer.store_locator_updated_success')]);
             }
         } catch (\Throwable $e) {
             report($e);
         }
-        return response()->json(['error' => false, 'message' => 'Cập nhật thành công']);
+        return response()->json(['error' => false, 'message' => trans('plugins/mer::mer.updated_success')]);
     }
 
     public function deleteStoreLocator($id): JsonResponse
@@ -1208,11 +1208,11 @@ class MerEcommerceApiController extends BaseController
         try {
             if (Schema::hasTable('ec_store_locators')) {
                 DB::table('ec_store_locators')->where('id', $id)->delete();
-                return response()->json(['error' => false, 'message' => 'Xóa địa chỉ cửa hàng thành công']);
+                return response()->json(['error' => false, 'message' => trans('plugins/mer::mer.store_locator_deleted_success')]);
             }
         } catch (\Throwable $e) {
             report($e);
         }
-        return response()->json(['error' => false, 'message' => 'Xóa thành công']);
+        return response()->json(['error' => false, 'message' => trans('plugins/mer::mer.deleted_success')]);
     }
 }

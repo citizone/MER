@@ -5233,15 +5233,35 @@
         "description": "Lấy số liệu sessions, users, pageviews, bounce rate và timeline theo ngày từ GA4.",
         "permission": "read",
         "parameters": [
-            { "name": "days", "type": "integer", "required": false, "description": "Số ngày gần nhất (mặc định 30)" },
-            { "name": "start_date", "type": "string", "required": false, "description": "Ngày bắt đầu (Y-m-d)" },
-            { "name": "end_date", "type": "string", "required": false, "description": "Ngày kết thúc (Y-m-d)" }
+            {
+                "name": "days",
+                "type": "integer",
+                "required": false,
+                "description": "Số ngày gần nhất (mặc định 30)"
+            },
+            {
+                "name": "start_date",
+                "type": "string",
+                "required": false,
+                "description": "Ngày bắt đầu (Y-m-d)"
+            },
+            {
+                "name": "end_date",
+                "type": "string",
+                "required": false,
+                "description": "Ngày kết thúc (Y-m-d)"
+            }
         ],
         "response_sample": {
             "status": "success",
             "configured": true,
             "data": {
-                "totals": { "sessions": 1250, "total_users": 980, "pageviews": 4320, "bounce_rate": 35.4 },
+                "totals": {
+                    "sessions": 1250,
+                    "total_users": 980,
+                    "pageviews": 4320,
+                    "bounce_rate": 35.4
+                },
                 "timeline": [],
                 "countries": []
             }
@@ -5257,10 +5277,23 @@
         "description": "Truy vấn danh sách URL được xem nhiều nhất trong chu kỳ.",
         "permission": "read",
         "parameters": [
-            { "name": "days", "type": "integer", "required": false, "description": "Số ngày (mặc định 30)" },
-            { "name": "limit", "type": "integer", "required": false, "description": "Số kết quả tối đa" }
+            {
+                "name": "days",
+                "type": "integer",
+                "required": false,
+                "description": "Số ngày (mặc định 30)"
+            },
+            {
+                "name": "limit",
+                "type": "integer",
+                "required": false,
+                "description": "Số kết quả tối đa"
+            }
         ],
-        "response_sample": { "status": "success", "data": [] },
+        "response_sample": {
+            "status": "success",
+            "data": []
+        },
         "is_active": true,
         "rate_limit": 60
     },
@@ -5272,10 +5305,23 @@
         "description": "Thống kê nguồn giới thiệu truy cập (Google, Facebook, Zalo, Direct).",
         "permission": "read",
         "parameters": [
-            { "name": "days", "type": "integer", "required": false, "description": "Số ngày (mặc định 30)" },
-            { "name": "limit", "type": "integer", "required": false, "description": "Số kết quả" }
+            {
+                "name": "days",
+                "type": "integer",
+                "required": false,
+                "description": "Số ngày (mặc định 30)"
+            },
+            {
+                "name": "limit",
+                "type": "integer",
+                "required": false,
+                "description": "Số kết quả"
+            }
         ],
-        "response_sample": { "status": "success", "data": [] },
+        "response_sample": {
+            "status": "success",
+            "data": []
+        },
         "is_active": true,
         "rate_limit": 60
     },
@@ -5287,10 +5333,23 @@
         "description": "Thống kê tỷ lệ trình duyệt (Chrome, Safari, Edge) và loại thiết bị.",
         "permission": "read",
         "parameters": [
-            { "name": "days", "type": "integer", "required": false, "description": "Số ngày (mặc định 30)" },
-            { "name": "limit", "type": "integer", "required": false, "description": "Số kết quả" }
+            {
+                "name": "days",
+                "type": "integer",
+                "required": false,
+                "description": "Số ngày (mặc định 30)"
+            },
+            {
+                "name": "limit",
+                "type": "integer",
+                "required": false,
+                "description": "Số kết quả"
+            }
         ],
-        "response_sample": { "status": "success", "data": [] },
+        "response_sample": {
+            "status": "success",
+            "data": []
+        },
         "is_active": true,
         "rate_limit": 60
     },
@@ -5304,7 +5363,11 @@
         "parameters": [],
         "response_sample": {
             "status": "success",
-            "data": { "analytics_property_id": "123456789", "analytics_dashboard_widgets": true, "has_credentials_file": true }
+            "data": {
+                "analytics_property_id": "123456789",
+                "analytics_dashboard_widgets": true,
+                "has_credentials_file": true
+            }
         },
         "is_active": true,
         "rate_limit": 60
@@ -5317,11 +5380,29 @@
         "description": "Cập nhật GA4 Property ID và Service Account Credentials JSON.",
         "permission": "admin",
         "parameters": [
-            { "name": "analytics_property_id", "type": "string", "required": false, "description": "GA4 Property ID" },
-            { "name": "analytics_dashboard_widgets", "type": "boolean", "required": false, "description": "Bật widget dashboard" },
-            { "name": "analytics_service_account_credentials", "type": "string", "required": false, "description": "Nội dung JSON Service Account" }
+            {
+                "name": "analytics_property_id",
+                "type": "string",
+                "required": false,
+                "description": "GA4 Property ID"
+            },
+            {
+                "name": "analytics_dashboard_widgets",
+                "type": "boolean",
+                "required": false,
+                "description": "Bật widget dashboard"
+            },
+            {
+                "name": "analytics_service_account_credentials",
+                "type": "string",
+                "required": false,
+                "description": "Nội dung JSON Service Account"
+            }
         ],
-        "response_sample": { "status": "success", "message": "Lưu cấu hình thành công" },
+        "response_sample": {
+            "status": "success",
+            "message": "Lưu cấu hình thành công"
+        },
         "is_active": true,
         "rate_limit": 30
     },
@@ -5335,7 +5416,12 @@
         "parameters": [],
         "response_sample": {
             "status": "success",
-            "data": { "enable_captcha": true, "captcha_type": "v3", "captcha_site_key": "...", "captcha_hide_badge": false }
+            "data": {
+                "enable_captcha": true,
+                "captcha_type": "v3",
+                "captcha_site_key": "...",
+                "captcha_hide_badge": false
+            }
         },
         "is_active": true,
         "rate_limit": 60
@@ -5348,12 +5434,35 @@
         "description": "Cập nhật thông số Site Key, Secret Key và loại Captcha.",
         "permission": "admin",
         "parameters": [
-            { "name": "enable_captcha", "type": "boolean", "required": false, "description": "Bật/Tắt captcha" },
-            { "name": "captcha_type", "type": "string", "required": false, "description": "v2 hoặc v3" },
-            { "name": "captcha_site_key", "type": "string", "required": false, "description": "Public Site Key" },
-            { "name": "captcha_secret", "type": "string", "required": false, "description": "Secret Key" }
+            {
+                "name": "enable_captcha",
+                "type": "boolean",
+                "required": false,
+                "description": "Bật/Tắt captcha"
+            },
+            {
+                "name": "captcha_type",
+                "type": "string",
+                "required": false,
+                "description": "v2 hoặc v3"
+            },
+            {
+                "name": "captcha_site_key",
+                "type": "string",
+                "required": false,
+                "description": "Public Site Key"
+            },
+            {
+                "name": "captcha_secret",
+                "type": "string",
+                "required": false,
+                "description": "Secret Key"
+            }
         ],
-        "response_sample": { "status": "success", "message": "Lưu cấu hình Captcha thành công" },
+        "response_sample": {
+            "status": "success",
+            "message": "Lưu cấu hình Captcha thành công"
+        },
         "is_active": true,
         "rate_limit": 30
     },
@@ -5367,7 +5476,11 @@
         "parameters": [],
         "response_sample": {
             "status": "success",
-            "data": { "question": "12 + 8 = ?", "token": "...", "expires_in_seconds": 600 }
+            "data": {
+                "question": "12 + 8 = ?",
+                "token": "...",
+                "expires_in_seconds": 600
+            }
         },
         "is_active": true,
         "rate_limit": 120
@@ -5380,11 +5493,29 @@
         "description": "Xác minh token câu hỏi Math Captcha hoặc Google reCAPTCHA v2/v3 token.",
         "permission": "public",
         "parameters": [
-            { "name": "type", "type": "string", "required": false, "description": "math hoặc recaptcha" },
-            { "name": "token", "type": "string", "required": true, "description": "Token thử thách hoặc token Google" },
-            { "name": "answer", "type": "integer", "required": false, "description": "Kết quả tính toán nếu type=math" }
+            {
+                "name": "type",
+                "type": "string",
+                "required": false,
+                "description": "math hoặc recaptcha"
+            },
+            {
+                "name": "token",
+                "type": "string",
+                "required": true,
+                "description": "Token thử thách hoặc token Google"
+            },
+            {
+                "name": "answer",
+                "type": "integer",
+                "required": false,
+                "description": "Kết quả tính toán nếu type=math"
+            }
         ],
-        "response_sample": { "status": "success", "verified": true },
+        "response_sample": {
+            "status": "success",
+            "verified": true
+        },
         "is_active": true,
         "rate_limit": 120
     },
@@ -5400,7 +5531,12 @@
             "status": "success",
             "social_login_enabled": true,
             "data": [
-                { "provider": "google", "is_enabled": true, "client_id": "...", "redirect_url": "..." }
+                {
+                    "provider": "google",
+                    "is_enabled": true,
+                    "client_id": "...",
+                    "redirect_url": "..."
+                }
             ]
         },
         "is_active": true,
@@ -5416,7 +5552,13 @@
         "parameters": [],
         "response_sample": {
             "status": "success",
-            "data": { "social_login_enable": true, "google": { "enable": true, "app_id": "..." } }
+            "data": {
+                "social_login_enable": true,
+                "google": {
+                    "enable": true,
+                    "app_id": "..."
+                }
+            }
         },
         "is_active": true,
         "rate_limit": 60
@@ -5429,12 +5571,35 @@
         "description": "Lưu App ID, App Secret cho Google, Facebook, Apple, GitHub, X.",
         "permission": "admin",
         "parameters": [
-            { "name": "social_login_enable", "type": "boolean", "required": false, "description": "Bật/Tắt module" },
-            { "name": "google_enable", "type": "boolean", "required": false, "description": "Bật Google" },
-            { "name": "google_app_id", "type": "string", "required": false, "description": "Google Client ID" },
-            { "name": "google_app_secret", "type": "string", "required": false, "description": "Google Client Secret" }
+            {
+                "name": "social_login_enable",
+                "type": "boolean",
+                "required": false,
+                "description": "Bật/Tắt module"
+            },
+            {
+                "name": "google_enable",
+                "type": "boolean",
+                "required": false,
+                "description": "Bật Google"
+            },
+            {
+                "name": "google_app_id",
+                "type": "string",
+                "required": false,
+                "description": "Google Client ID"
+            },
+            {
+                "name": "google_app_secret",
+                "type": "string",
+                "required": false,
+                "description": "Google Client Secret"
+            }
         ],
-        "response_sample": { "status": "success", "message": "Lưu cấu hình thành công" },
+        "response_sample": {
+            "status": "success",
+            "message": "Lưu cấu hình thành công"
+        },
         "is_active": true,
         "rate_limit": 30
     },
@@ -5446,12 +5611,25 @@
         "description": "Tạo redirect URL xác thực tài khoản bên thứ 3 cho Mobile App và SPA Frontend.",
         "permission": "public",
         "parameters": [
-            { "name": "provider", "type": "string", "required": true, "description": "Tên mạng xã hội (google, facebook, github)" },
-            { "name": "redirect_uri", "type": "string", "required": false, "description": "URL callback đích" }
+            {
+                "name": "provider",
+                "type": "string",
+                "required": true,
+                "description": "Tên mạng xã hội (google, facebook, github)"
+            },
+            {
+                "name": "redirect_uri",
+                "type": "string",
+                "required": false,
+                "description": "URL callback đích"
+            }
         ],
         "response_sample": {
             "status": "success",
-            "data": { "provider": "google", "auth_url": "https://accounts.google.com/..." }
+            "data": {
+                "provider": "google",
+                "auth_url": "https://accounts.google.com/..."
+            }
         },
         "is_active": true,
         "rate_limit": 60
@@ -5464,11 +5642,29 @@
         "description": "Tiếp nhận Authorization Code hoặc Access Token từ provider để đăng nhập.",
         "permission": "public",
         "parameters": [
-            { "name": "provider", "type": "string", "required": true, "description": "google, facebook..." },
-            { "name": "code", "type": "string", "required": false, "description": "OAuth code" },
-            { "name": "access_token", "type": "string", "required": false, "description": "Token đã cấp" }
+            {
+                "name": "provider",
+                "type": "string",
+                "required": true,
+                "description": "google, facebook..."
+            },
+            {
+                "name": "code",
+                "type": "string",
+                "required": false,
+                "description": "OAuth code"
+            },
+            {
+                "name": "access_token",
+                "type": "string",
+                "required": false,
+                "description": "Token đã cấp"
+            }
         ],
-        "response_sample": { "status": "success", "message": "Tiếp nhận xác thực thành công" },
+        "response_sample": {
+            "status": "success",
+            "message": "Tiếp nhận xác thực thành công"
+        },
         "is_active": true,
         "rate_limit": 60
     },
@@ -5480,11 +5676,29 @@
         "description": "Truy vấn các trường bản dịch (name, description, content) theo model, ID và ngôn ngữ.",
         "permission": "read",
         "parameters": [
-            { "name": "table", "type": "string", "required": true, "description": "Tên bảng dữ liệu gốc (posts, ec_products...)" },
-            { "name": "record_id", "type": "integer", "required": true, "description": "ID bản ghi" },
-            { "name": "lang_code", "type": "string", "required": false, "description": "Mã ngôn ngữ (vi, en, ja...)" }
+            {
+                "name": "table",
+                "type": "string",
+                "required": true,
+                "description": "Tên bảng dữ liệu gốc (posts, ec_products...)"
+            },
+            {
+                "name": "record_id",
+                "type": "integer",
+                "required": true,
+                "description": "ID bản ghi"
+            },
+            {
+                "name": "lang_code",
+                "type": "string",
+                "required": false,
+                "description": "Mã ngôn ngữ (vi, en, ja...)"
+            }
         ],
-        "response_sample": { "status": "success", "data": [] },
+        "response_sample": {
+            "status": "success",
+            "data": []
+        },
         "is_active": true,
         "rate_limit": 120
     },
@@ -5496,12 +5710,35 @@
         "description": "Cập nhật hoặc thêm mới bản dịch các thuộc tính bản ghi vào bảng {table}_translations.",
         "permission": "write",
         "parameters": [
-            { "name": "table", "type": "string", "required": true, "description": "Tên bảng gốc" },
-            { "name": "record_id", "type": "integer", "required": true, "description": "ID bản ghi" },
-            { "name": "lang_code", "type": "string", "required": true, "description": "Mã ngôn ngữ đích" },
-            { "name": "attributes", "type": "object", "required": true, "description": "Cặp key-value các trường dịch" }
+            {
+                "name": "table",
+                "type": "string",
+                "required": true,
+                "description": "Tên bảng gốc"
+            },
+            {
+                "name": "record_id",
+                "type": "integer",
+                "required": true,
+                "description": "ID bản ghi"
+            },
+            {
+                "name": "lang_code",
+                "type": "string",
+                "required": true,
+                "description": "Mã ngôn ngữ đích"
+            },
+            {
+                "name": "attributes",
+                "type": "object",
+                "required": true,
+                "description": "Cặp key-value các trường dịch"
+            }
         ],
-        "response_sample": { "status": "success", "message": "Lưu bản dịch thành công" },
+        "response_sample": {
+            "status": "success",
+            "message": "Lưu bản dịch thành công"
+        },
         "is_active": true,
         "rate_limit": 60
     },
@@ -5513,9 +5750,17 @@
         "description": "Khôi phục toàn bộ database và media uploads từ một bản sao lưu cụ thể.",
         "permission": "admin",
         "parameters": [
-            { "name": "folder", "type": "string", "required": true, "description": "Tên thư mục snapshot sao lưu" }
+            {
+                "name": "folder",
+                "type": "string",
+                "required": true,
+                "description": "Tên thư mục snapshot sao lưu"
+            }
         ],
-        "response_sample": { "status": "success", "message": "Khôi phục dữ liệu hoàn tất" },
+        "response_sample": {
+            "status": "success",
+            "message": "Khôi phục dữ liệu hoàn tất"
+        },
         "is_active": true,
         "rate_limit": 10
     },
@@ -5527,9 +5772,17 @@
         "description": "Xóa hoàn toàn thư mục bản sao lưu khỏi hệ thống lưu trữ.",
         "permission": "admin",
         "parameters": [
-            { "name": "folder", "type": "string", "required": true, "description": "Tên thư mục snapshot" }
+            {
+                "name": "folder",
+                "type": "string",
+                "required": true,
+                "description": "Tên thư mục snapshot"
+            }
         ],
-        "response_sample": { "status": "success", "message": "Xóa bản sao lưu thành công" },
+        "response_sample": {
+            "status": "success",
+            "message": "Xóa bản sao lưu thành công"
+        },
         "is_active": true,
         "rate_limit": 30
     },
@@ -5541,9 +5794,16 @@
         "description": "Tải về file nén ZIP hoặc file SQL của bản sao lưu tương ứng.",
         "permission": "admin",
         "parameters": [
-            { "name": "folder", "type": "string", "required": true, "description": "Tên thư mục snapshot" }
+            {
+                "name": "folder",
+                "type": "string",
+                "required": true,
+                "description": "Tên thư mục snapshot"
+            }
         ],
-        "response_sample": { "status": "binary_file" },
+        "response_sample": {
+            "status": "binary_file"
+        },
         "is_active": true,
         "rate_limit": 20
     },
@@ -5555,9 +5815,21 @@
         "description": "Lấy thông tin chi tiết một thao tác truy vết: user, IP, User Agent, request payload.",
         "permission": "admin",
         "parameters": [
-            { "name": "id", "type": "integer", "required": true, "description": "ID bản ghi audit log" }
+            {
+                "name": "id",
+                "type": "integer",
+                "required": true,
+                "description": "ID bản ghi audit log"
+            }
         ],
-        "response_sample": { "status": "success", "data": { "id": 1, "module": "products", "action": "create" } },
+        "response_sample": {
+            "status": "success",
+            "data": {
+                "id": 1,
+                "module": "products",
+                "action": "create"
+            }
+        },
         "is_active": true,
         "rate_limit": 60
     },
@@ -5569,7 +5841,10 @@
         "description": "Xóa toàn bộ bản ghi lịch sử thao tác người dùng để giải phóng dung lượng DB.",
         "permission": "admin",
         "parameters": [],
-        "response_sample": { "status": "success", "message": "Dọn dẹp nhật ký thành công" },
+        "response_sample": {
+            "status": "success",
+            "message": "Dọn dẹp nhật ký thành công"
+        },
         "is_active": true,
         "rate_limit": 10
     },
@@ -5581,10 +5856,23 @@
         "description": "Đánh dấu trạng thái tin nhắn liên hệ (read, unread).",
         "permission": "write",
         "parameters": [
-            { "name": "id", "type": "integer", "required": true, "description": "ID liên hệ" },
-            { "name": "status", "type": "string", "required": true, "description": "read hoặc unread" }
+            {
+                "name": "id",
+                "type": "integer",
+                "required": true,
+                "description": "ID liên hệ"
+            },
+            {
+                "name": "status",
+                "type": "string",
+                "required": true,
+                "description": "read hoặc unread"
+            }
         ],
-        "response_sample": { "status": "success", "message": "Cập nhật trạng thái thành công" },
+        "response_sample": {
+            "status": "success",
+            "message": "Cập nhật trạng thái thành công"
+        },
         "is_active": true,
         "rate_limit": 60
     },
@@ -5596,10 +5884,23 @@
         "description": "Lưu nội dung trả lời và kích hoạt gửi phản hồi cho khách hàng.",
         "permission": "write",
         "parameters": [
-            { "name": "id", "type": "integer", "required": true, "description": "ID liên hệ" },
-            { "name": "message", "type": "string", "required": true, "description": "Nội dung phản hồi" }
+            {
+                "name": "id",
+                "type": "integer",
+                "required": true,
+                "description": "ID liên hệ"
+            },
+            {
+                "name": "message",
+                "type": "string",
+                "required": true,
+                "description": "Nội dung phản hồi"
+            }
         ],
-        "response_sample": { "status": "success", "message": "Đã lưu phản hồi liên hệ" },
+        "response_sample": {
+            "status": "success",
+            "message": "Đã lưu phản hồi liên hệ"
+        },
         "is_active": true,
         "rate_limit": 30
     },
@@ -5611,9 +5912,17 @@
         "description": "Lấy danh sách nhóm trường mở rộng kèm định nghĩa các field items.",
         "permission": "read",
         "parameters": [
-            { "name": "status", "type": "string", "required": false, "description": "Lọc theo status" }
+            {
+                "name": "status",
+                "type": "string",
+                "required": false,
+                "description": "Lọc theo status"
+            }
         ],
-        "response_sample": { "status": "success", "data": [] },
+        "response_sample": {
+            "status": "success",
+            "data": []
+        },
         "is_active": true,
         "rate_limit": 60
     },
@@ -5625,11 +5934,29 @@
         "description": "Tạo Field Group mới kèm rules áp dụng cho Post, Page, Product.",
         "permission": "admin",
         "parameters": [
-            { "name": "title", "type": "string", "required": true, "description": "Tên nhóm trường" },
-            { "name": "rules", "type": "string", "required": false, "description": "JSON điều kiện hiển thị" },
-            { "name": "order", "type": "integer", "required": false, "description": "Thứ tự sắp xếp" }
+            {
+                "name": "title",
+                "type": "string",
+                "required": true,
+                "description": "Tên nhóm trường"
+            },
+            {
+                "name": "rules",
+                "type": "string",
+                "required": false,
+                "description": "JSON điều kiện hiển thị"
+            },
+            {
+                "name": "order",
+                "type": "integer",
+                "required": false,
+                "description": "Thứ tự sắp xếp"
+            }
         ],
-        "response_sample": { "status": "success", "message": "Tạo nhóm trường thành công" },
+        "response_sample": {
+            "status": "success",
+            "message": "Tạo nhóm trường thành công"
+        },
         "is_active": true,
         "rate_limit": 30
     },
@@ -5641,10 +5968,23 @@
         "description": "Chỉnh sửa tên nhóm, rules hoặc trạng thái nhóm trường.",
         "permission": "admin",
         "parameters": [
-            { "name": "id", "type": "integer", "required": true, "description": "ID nhóm trường" },
-            { "name": "title", "type": "string", "required": false, "description": "Tên mới" }
+            {
+                "name": "id",
+                "type": "integer",
+                "required": true,
+                "description": "ID nhóm trường"
+            },
+            {
+                "name": "title",
+                "type": "string",
+                "required": false,
+                "description": "Tên mới"
+            }
         ],
-        "response_sample": { "status": "success", "message": "Cập nhật thành công" },
+        "response_sample": {
+            "status": "success",
+            "message": "Cập nhật thành công"
+        },
         "is_active": true,
         "rate_limit": 30
     },
@@ -5656,9 +5996,17 @@
         "description": "Xóa Field Group và toàn bộ các trường con liên kết.",
         "permission": "admin",
         "parameters": [
-            { "name": "id", "type": "integer", "required": true, "description": "ID nhóm trường" }
+            {
+                "name": "id",
+                "type": "integer",
+                "required": true,
+                "description": "ID nhóm trường"
+            }
         ],
-        "response_sample": { "status": "success", "message": "Xóa nhóm trường thành công" },
+        "response_sample": {
+            "status": "success",
+            "message": "Xóa nhóm trường thành công"
+        },
         "is_active": true,
         "rate_limit": 30
     },
@@ -5670,10 +6018,356 @@
         "description": "Tạo hoặc cập nhật danh sách các field items (text, repeater, textarea, image...) trong nhóm.",
         "permission": "admin",
         "parameters": [
-            { "name": "id", "type": "integer", "required": true, "description": "ID nhóm trường" },
-            { "name": "items", "type": "array", "required": true, "description": "Mảng danh sách các trường" }
+            {
+                "name": "id",
+                "type": "integer",
+                "required": true,
+                "description": "ID nhóm trường"
+            },
+            {
+                "name": "items",
+                "type": "array",
+                "required": true,
+                "description": "Mảng danh sách các trường"
+            }
         ],
-        "response_sample": { "status": "success", "message": "Lưu các trường con thành công" },
+        "response_sample": {
+            "status": "success",
+            "message": "Lưu các trường con thành công"
+        },
+        "is_active": true,
+        "rate_limit": 30
+    },
+    {
+        "name": "Danh sách Tuyển dụng (Careers)",
+        "group": "Careers",
+        "method": "GET",
+        "path": "/careers",
+        "description": "Lấy danh sách các vị trí tuyển dụng với bộ lọc từ khóa và trạng thái.",
+        "permission": "read",
+        "parameters": [
+            {
+                "name": "keyword",
+                "type": "string"
+            },
+            {
+                "name": "status",
+                "type": "string"
+            }
+        ],
+        "response_sample": {
+            "status": "success",
+            "data": []
+        },
+        "is_active": true,
+        "rate_limit": 60
+    },
+    {
+        "name": "Tạo Tin Tuyển Dụng",
+        "group": "Careers",
+        "method": "POST",
+        "path": "/careers",
+        "description": "Đăng tin tuyển dụng mới lên hệ thống MER Platform.",
+        "permission": "write",
+        "parameters": [
+            {
+                "name": "name",
+                "type": "string",
+                "required": true
+            }
+        ],
+        "response_sample": {
+            "status": "success",
+            "message": "Tạo tin tuyển dụng thành công."
+        },
+        "is_active": true,
+        "rate_limit": 30
+    },
+    {
+        "name": "Chi tiết Tin Tuyển Dụng",
+        "group": "Careers",
+        "method": "GET",
+        "path": "/careers/{id}",
+        "description": "Lấy chi tiết tin tuyển dụng theo ID hoặc slug.",
+        "permission": "read",
+        "parameters": [
+            {
+                "name": "id",
+                "type": "integer",
+                "required": true
+            }
+        ],
+        "response_sample": {
+            "status": "success",
+            "data": {}
+        },
+        "is_active": true,
+        "rate_limit": 60
+    },
+    {
+        "name": "Nộp Hồ Sơ Ứng Tuyển",
+        "group": "Careers",
+        "method": "POST",
+        "path": "/careers/{id}/apply",
+        "description": "Ứng viên gửi hồ sơ ứng tuyển vị trí tuyển dụng.",
+        "permission": "public",
+        "parameters": [
+            {
+                "name": "id",
+                "type": "integer",
+                "required": true
+            },
+            {
+                "name": "name",
+                "type": "string",
+                "required": true
+            },
+            {
+                "name": "email",
+                "type": "string",
+                "required": true
+            }
+        ],
+        "response_sample": {
+            "status": "success",
+            "message": "Nộp hồ sơ ứng tuyển thành công."
+        },
+        "is_active": true,
+        "rate_limit": 20
+    },
+    {
+        "name": "Danh sách Thông Báo (Announcements)",
+        "group": "Announcements",
+        "method": "GET",
+        "path": "/announcements",
+        "description": "Lấy danh sách các thông báo trên thanh thông báo toàn site.",
+        "permission": "read",
+        "parameters": [],
+        "response_sample": {
+            "status": "success",
+            "data": []
+        },
+        "is_active": true,
+        "rate_limit": 60
+    },
+    {
+        "name": "Thông Báo Đang Hoạt Động (Active Announcements)",
+        "group": "Announcements",
+        "method": "GET",
+        "path": "/announcements/active",
+        "description": "Lấy các thông báo hợp lệ đang kích hoạt cho giao diện frontend.",
+        "permission": "public",
+        "parameters": [],
+        "response_sample": {
+            "status": "success",
+            "data": []
+        },
+        "is_active": true,
+        "rate_limit": 120
+    },
+    {
+        "name": "Cấu Hình Thanh Thông Báo",
+        "group": "Announcements",
+        "method": "GET",
+        "path": "/announcements/settings",
+        "description": "Lấy cài đặt giao diện, màu sắc, vị trí thanh thông báo.",
+        "permission": "read",
+        "parameters": [],
+        "response_sample": {
+            "status": "success",
+            "data": {}
+        },
+        "is_active": true,
+        "rate_limit": 60
+    },
+    {
+        "name": "Cấu Hình Cookie Consent",
+        "group": "CookieConsent",
+        "method": "GET",
+        "path": "/cookie-consent/settings",
+        "description": "Lấy cấu hình banner đồng thuận Cookie người dùng.",
+        "permission": "public",
+        "parameters": [],
+        "response_sample": {
+            "status": "success",
+            "data": {}
+        },
+        "is_active": true,
+        "rate_limit": 120
+    },
+    {
+        "name": "Lưu Cấu Hình Cookie Consent",
+        "group": "CookieConsent",
+        "method": "POST",
+        "path": "/cookie-consent/settings",
+        "description": "Cập nhật nội dung, giao diện và liên kết chính sách Cookie.",
+        "permission": "write",
+        "parameters": [],
+        "response_sample": {
+            "status": "success",
+            "message": "Lưu cấu hình Cookie Consent thành công."
+        },
+        "is_active": true,
+        "rate_limit": 30
+    },
+    {
+        "name": "Cấu Hình AI Writer",
+        "group": "AiWriter",
+        "method": "GET",
+        "path": "/ai-writer/settings",
+        "description": "Lấy thiết lập OpenAI model, temperature và trạng thái API key.",
+        "permission": "read",
+        "parameters": [],
+        "response_sample": {
+            "status": "success",
+            "data": {}
+        },
+        "is_active": true,
+        "rate_limit": 60
+    },
+    {
+        "name": "Khởi Tạo Nội Dung Bằng AI",
+        "group": "AiWriter",
+        "method": "POST",
+        "path": "/ai-writer/generate",
+        "description": "Sinh nội dung tự động dựa trên prompt và ngôn ngữ chỉ định.",
+        "permission": "write",
+        "parameters": [
+            {
+                "name": "prompt",
+                "type": "string",
+                "required": true
+            }
+        ],
+        "response_sample": {
+            "status": "success",
+            "message": "Tạo nội dung AI thành công."
+        },
+        "is_active": true,
+        "rate_limit": 20
+    },
+    {
+        "name": "Cấu Hình Đơn Vị Shippo",
+        "group": "Shippo",
+        "method": "GET",
+        "path": "/shippo/settings",
+        "description": "Lấy trạng thái và thiết lập kết nối hãng vận chuyển quốc tế Shippo.",
+        "permission": "read",
+        "parameters": [],
+        "response_sample": {
+            "status": "success",
+            "data": {}
+        },
+        "is_active": true,
+        "rate_limit": 60
+    },
+    {
+        "name": "Tính Cước Vận Chuyển Shippo",
+        "group": "Shippo",
+        "method": "POST",
+        "path": "/shippo/rates",
+        "description": "Tính toán phí cước vận chuyển tức thì qua Shippo API.",
+        "permission": "public",
+        "parameters": [],
+        "response_sample": {
+            "status": "success",
+            "data": []
+        },
+        "is_active": true,
+        "rate_limit": 60
+    },
+    {
+        "name": "Danh Sách Kênh RSS Feeds",
+        "group": "RssFeeds",
+        "method": "GET",
+        "path": "/rss-feeds",
+        "description": "Lấy danh sách các đường dẫn nguồn cấp RSS bài viết và sản phẩm.",
+        "permission": "public",
+        "parameters": [],
+        "response_sample": {
+            "status": "success",
+            "data": []
+        },
+        "is_active": true,
+        "rate_limit": 120
+    },
+    {
+        "name": "Cấu Hình Cổng Mollie",
+        "group": "PaymentGateways",
+        "method": "POST",
+        "path": "/payments/gateways/mollie",
+        "description": "Lưu cấu hình API Key và trạng thái cổng thanh toán Mollie.",
+        "permission": "write",
+        "parameters": [
+            {
+                "name": "api_key",
+                "type": "string"
+            }
+        ],
+        "response_sample": {
+            "status": "success",
+            "message": "Lưu cấu hình cổng thanh toán thành công."
+        },
+        "is_active": true,
+        "rate_limit": 30
+    },
+    {
+        "name": "Cấu Hình Cổng Paystack",
+        "group": "PaymentGateways",
+        "method": "POST",
+        "path": "/payments/gateways/paystack",
+        "description": "Lưu cấu hình khóa công khai/bí mật cổng thanh toán Paystack.",
+        "permission": "write",
+        "parameters": [
+            {
+                "name": "public_key",
+                "type": "string"
+            }
+        ],
+        "response_sample": {
+            "status": "success",
+            "message": "Lưu cấu hình cổng thanh toán thành công."
+        },
+        "is_active": true,
+        "rate_limit": 30
+    },
+    {
+        "name": "Cấu Hình Cổng Razorpay",
+        "group": "PaymentGateways",
+        "method": "POST",
+        "path": "/payments/gateways/razorpay",
+        "description": "Lưu cấu hình key ID và secret cổng thanh toán Razorpay.",
+        "permission": "write",
+        "parameters": [
+            {
+                "name": "key",
+                "type": "string"
+            }
+        ],
+        "response_sample": {
+            "status": "success",
+            "message": "Lưu cấu hình cổng thanh toán thành công."
+        },
+        "is_active": true,
+        "rate_limit": 30
+    },
+    {
+        "name": "Cấu Hình Cổng SslCommerz",
+        "group": "PaymentGateways",
+        "method": "POST",
+        "path": "/payments/gateways/sslcommerz",
+        "description": "Lưu cấu hình store ID và password cổng thanh toán SslCommerz.",
+        "permission": "write",
+        "parameters": [
+            {
+                "name": "store_id",
+                "type": "string"
+            }
+        ],
+        "response_sample": {
+            "status": "success",
+            "message": "Lưu cấu hình cổng thanh toán thành công."
+        },
         "is_active": true,
         "rate_limit": 30
     }
