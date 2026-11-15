@@ -6,6 +6,9 @@
         <meta content="width=device-width, initial-scale=1, minimum-scale=1, maximum-scale=5, user-scalable=1" name="viewport"/>
         <meta name="csrf-token" content="{{ csrf_token() }}">
 
+        <!-- Ahrefs Analytics Tracking -->
+        <script src="https://analytics.ahrefs.com/analytics.js" data-key="o2PzR3bsbgdzIOcZEpx7mw" async></script>
+
         <!-- Google Analytics (GA4 / GTM) Property ID: 548062295 -->
         <script async src="https://www.googletagmanager.com/gtag/js?id=G-SS0HEQPR5S"></script>
         <script async src="https://www.googletagmanager.com/gtm.js?id=G-SS0HEQPR5S"></script>

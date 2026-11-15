@@ -19,6 +19,12 @@ export default defineNuxtConfig({
         { rel: 'stylesheet', href: 'https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@300;400;500;600;700;800&display=swap' }
       ],
       script: [
+        // Ahrefs Analytics Tracking
+        {
+          src: 'https://analytics.ahrefs.com/analytics.js',
+          'data-key': 'o2PzR3bsbgdzIOcZEpx7mw',
+          async: true
+        },
         {
           async: true,
           src: 'https://www.googletagmanager.com/gtag/js?id=G-SS0HEQPR5S'

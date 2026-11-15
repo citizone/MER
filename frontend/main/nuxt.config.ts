@@ -82,6 +82,12 @@ export default defineNuxtConfig({
             ]
           })
         },
+        // Ahrefs Analytics Tracking
+        {
+          src: 'https://analytics.ahrefs.com/analytics.js',
+          'data-key': 'o2PzR3bsbgdzIOcZEpx7mw',
+          async: true
+        },
         // Google Analytics (GA4 / GTM) Property ID: 548062295
         {
           async: true,
