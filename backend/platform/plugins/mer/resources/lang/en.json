@@ -1923,6 +1923,7 @@
     "menu_settings_apis": "RESTful API & Docs",
     "menu_settings_cron": "Cron Job & Scheduler",
     "menu_settings_general": "MER Settings",
+    "menu_settings_plugins": "Plugin Management",
     "role_admin_system_title": "System Administrator",
     "role_admin_system_desc": "Full administrative rights to API, Settings and Logs",
     "role_manager_title": "Manager",

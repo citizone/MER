@@ -527,6 +527,7 @@ class MerServiceProvider extends ServiceProvider
 
                 // ─── 2.12 Nhóm Cài đặt hệ thống (Settings) ───
                 $menu->registerItem($createItem('cms-plugins-mer-settings-general', 1100, 'cms-plugins-mer', 'settings_general', 'ti ti-settings', 'mer.settings'));
+                $menu->registerItem($createItem('cms-plugins-mer-settings-plugins', 1105, 'cms-plugins-mer', 'menu_settings_plugins', 'ti ti-plug', 'mer.plugins.index'));
                 $menu->registerItem($createItem('cms-plugins-mer-settings-cron', 1110, 'cms-plugins-mer', 'settings_cron', 'ti ti-clock-play', 'mer.cron.index'));
                 $menu->registerItem($createItem('cms-plugins-mer-settings-backup', 1120, 'cms-plugins-mer', 'settings_backup', 'ti ti-database-export', 'mer.feature', ['slug' => 'backup']));
                 $menu->registerItem($createItem('cms-plugins-mer-settings-templates', 1130, 'cms-plugins-mer', 'settings_templates', 'ti ti-printer', 'mer.feature', ['slug' => 'settings-print-templates']));

@@ -13,7 +13,7 @@ class StoreLocatorSeeder extends Seeder
         StoreLocator::query()->truncate();
 
         $storeLocator = StoreLocator::query()->create([
-            'name' => 'Agon',
+            'name' => 'MER',
             'email' => 'sales@archielite.com',
             'phone' => '1800979769',
             'address' => '502 New Street',

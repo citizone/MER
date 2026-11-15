@@ -26,6 +26,7 @@ AdminHelper::registerRoutes(function (): void {
         // ── KHỐI ROUTER QUẢN TRỊ & CÀI ĐẶT ─────────────────────────────────
         // 7. Cài đặt hệ thống, Phân quyền & Logs
         require __DIR__ . '/web/general.php';
+        require __DIR__ . '/web/plugins.php';
 
         // 8. Quản lý RESTful API Engine
         require __DIR__ . '/web/apis.php';

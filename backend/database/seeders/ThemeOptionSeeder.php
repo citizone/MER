@@ -25,15 +25,15 @@ class ThemeOptionSeeder extends BaseSeeder
             ],
             [
                 'key' => 'theme-' . $theme . '-site_title',
-                'value' => 'Agon - Multipurpose Agency Laravel Script',
+                'value' => 'MER - Next-Gen Agency & Digital Commerce',
             ],
             [
                 'key' => 'theme-' . $theme . '-seo_description',
-                'value' => 'Agon is a Multipurpose Agency Laravel Script. It is a powerful, clean, modern, and fully responsive template. It is designed for agency, business, corporate, creative, freelancer, portfolio, photography, personal, resume, and any kind of creative fields.',
+                'value' => 'MER is a powerful, clean, modern, and fully responsive platform designed for digital commerce, agency, corporate, and creative operations.',
             ],
             [
                 'key' => 'theme-' . $theme . '-copyright',
-                'value' => sprintf('©%s Archi Elite JSC. All Rights Reserved.', Carbon::now()->format('Y')),
+                'value' => sprintf('©%s MER CMS. All Rights Reserved.', Carbon::now()->format('Y')),
             ],
             [
                 'key' => 'theme-' . $theme . '-homepage_id',
@@ -93,7 +93,7 @@ class ThemeOptionSeeder extends BaseSeeder
             ],
             [
                 'key' => 'theme-' . $theme . '-email',
-                'value' => 'contact@agon.com',
+                'value' => 'contact@mercms.shop',
             ],
             [
                 'key' => 'theme-' . $theme . '-login_background',
@@ -101,7 +101,7 @@ class ThemeOptionSeeder extends BaseSeeder
             ],
             [
                 'key' => 'theme-' . $theme . '-primary_color',
-                'value' => '#006D77',
+                'value' => '#9d4826',
             ],
             [
                 'key' => 'theme-' . $theme . '-secondary_color',

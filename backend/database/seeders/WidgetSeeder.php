@@ -23,7 +23,7 @@ class WidgetSeeder extends BaseSeeder
                     'name' => 'Contact',
                     'address' => '4517 Washington Ave. Manchester, Kentucky 39495',
                     'phone' => '(239) 555-0108',
-                    'email' => 'contact@agon.com',
+                    'email' => 'contact@mercms.shop',
                 ],
             ],
             [

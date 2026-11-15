@@ -39,6 +39,7 @@ const MerAlerts = defineAsyncComponent(() => import('./pages/MerAlerts.vue'));
 const MerSeoTracking = defineAsyncComponent(() => import('./pages/MerSeoTracking.vue'));
 const MerWarehouses = defineAsyncComponent(() => import('./pages/MerWarehouses.vue'));
 const MerTags = defineAsyncComponent(() => import('./pages/MerTags.vue'));
+const MerPlugins = defineAsyncComponent(() => import('./pages/MerPlugins.vue'));
 
 const props = defineProps<{ payload: MerPagePayload }>();
 
@@ -65,6 +66,7 @@ const pageMap: Record<string, unknown> = {
     attributes: MerAttributes,
     promotions: MerPromotions,
     products: MerProducts,
+    plugins: MerPlugins,
     settings: MerSettings,
     permissions: MerPermissions,
     endpoints: MerEndpoints,
