@@ -540,7 +540,7 @@ class ApiTintucController extends BaseController
             'tag_slug' => $slug,
         ]);
 
-        return response()->json(['error' => false, 'message' => 'Tạo thẻ tag thành công', 'data' => ['id' => $id, 'tag' => $tag, 'tag_slug' => $slug]], 201);
+        return response()->json(['error' => false, 'message' => trans('plugins/mer::mer.tag_created_success'), 'data' => ['id' => $id, 'tag' => $tag, 'tag_slug' => $slug]], 201);
     }
 
     public function deleteTag(int $id): JsonResponse
@@ -550,7 +550,7 @@ class ApiTintucController extends BaseController
         }
 
         DB::connection($this->connection)->table('tags')->where('id', $id)->delete();
-        return response()->json(['error' => false, 'message' => 'Xóa thẻ tag thành công']);
+        return response()->json(['error' => false, 'message' => trans('plugins/mer::mer.tag_deleted_success')]);
     }
 
     // ── 7. PAGES (TRANG TĨNH) ────────────────────────────────────────────────
@@ -599,7 +599,7 @@ class ApiTintucController extends BaseController
         ];
 
         $id = DB::connection($this->connection)->table('pages')->insertGetId($data);
-        return response()->json(['error' => false, 'message' => 'Tạo trang thành công', 'data' => array_merge(['id' => $id], $data)], 201);
+        return response()->json(['error' => false, 'message' => trans('plugins/mer::mer.page_created_success'), 'data' => array_merge(['id' => $id], $data)], 201);
     }
 
     public function updatePage(Request $request, int $id): JsonResponse
@@ -616,7 +616,7 @@ class ApiTintucController extends BaseController
         }
 
         $page = DB::connection($this->connection)->table('pages')->where('id', $id)->first();
-        return response()->json(['error' => false, 'message' => 'Cập nhật trang thành công', 'data' => $page]);
+        return response()->json(['error' => false, 'message' => trans('plugins/mer::mer.tintuc_page_updated_success'), 'data' => $page]);
     }
 
     public function deletePage(int $id): JsonResponse
@@ -626,7 +626,7 @@ class ApiTintucController extends BaseController
         }
 
         DB::connection($this->connection)->table('pages')->where('id', $id)->delete();
-        return response()->json(['error' => false, 'message' => 'Xóa trang thành công']);
+        return response()->json(['error' => false, 'message' => trans('plugins/mer::mer.page_deleted_success')]);
     }
 
     // ── 8. CONTACTS (TIN NHẮN LIÊN HỆ) ──────────────────────────────────────
@@ -650,7 +650,7 @@ class ApiTintucController extends BaseController
         }
 
         DB::connection($this->connection)->table('contacts')->where('id', $id)->delete();
-        return response()->json(['error' => false, 'message' => 'Xóa tin nhắn liên hệ thành công']);
+        return response()->json(['error' => false, 'message' => trans('plugins/mer::mer.contact_deleted_success')]);
     }
 
     // ── 9. MEDIA & TỆP TIN ───────────────────────────────────────────────────
@@ -672,7 +672,7 @@ class ApiTintucController extends BaseController
         $request->validate(['file' => 'required|image|max:10240']);
 
         if (!$request->hasFile('file')) {
-            return response()->json(['error' => true, 'message' => 'Không tìm thấy tệp tải lên'], 400);
+            return response()->json(['error' => true, 'message' => trans('plugins/mer::mer.file_not_found_upload')], 400);
         }
 
         $file = $request->file('file');
@@ -702,7 +702,7 @@ class ApiTintucController extends BaseController
 
         return response()->json([
             'error' => false,
-            'message' => 'Tải lên hình ảnh thành công',
+            'message' => trans('plugins/mer::mer.image_uploaded_success'),
             'data' => [
                 'url' => $relativePath,
                 'full_url' => url($relativePath),
@@ -717,7 +717,7 @@ class ApiTintucController extends BaseController
         }
 
         DB::connection($this->connection)->table('images')->where('id', $id)->delete();
-        return response()->json(['error' => false, 'message' => 'Xóa tệp đa phương tiện thành công']);
+        return response()->json(['error' => false, 'message' => trans('plugins/mer::mer.media_file_deleted_success')]);
     }
 
     // ── 10. SETTINGS & USERS ────────────────────────────────────────────────
@@ -754,7 +754,7 @@ class ApiTintucController extends BaseController
             ]);
         }
 
-        return response()->json(['error' => false, 'message' => 'Cập nhật cài đặt Tin Tức Anh Mập thành công']);
+        return response()->json(['error' => false, 'message' => trans('plugins/mer::mer.tintuc_settings_updated_success')]);
     }
 
     public function getUsers(Request $request): JsonResponse
@@ -798,7 +798,7 @@ class ApiTintucController extends BaseController
                 'created_at' => now(),
             ]);
 
-            return response()->json(['error' => false, 'message' => 'Tạo thành viên thành công', 'data' => ['id' => $id]]);
+            return response()->json(['error' => false, 'message' => trans('plugins/mer::mer.member_created_success'), 'data' => ['id' => $id]]);
         }
 
         if (Schema::hasTable('users')) {
@@ -814,10 +814,10 @@ class ApiTintucController extends BaseController
             if ($hasUsername) $insertData['username'] = $username;
 
             $id = DB::table('users')->insertGetId($insertData);
-            return response()->json(['error' => false, 'message' => 'Tạo thành viên thành công', 'data' => ['id' => $id]]);
+            return response()->json(['error' => false, 'message' => trans('plugins/mer::mer.member_created_success'), 'data' => ['id' => $id]]);
         }
 
-        return response()->json(['error' => true, 'message' => 'Lỗi kết nối cơ sở dữ liệu'], 500);
+        return response()->json(['error' => true, 'message' => trans('plugins/mer::mer.db_connection_error')], 500);
     }
 
     public function updateUser(int $id, Request $request): JsonResponse
@@ -838,7 +838,7 @@ class ApiTintucController extends BaseController
 
         if ($this->checkConnection() && Schema::connection($this->connection)->hasTable('users')) {
             DB::connection($this->connection)->table('users')->where('id', $id)->update($updateData);
-            return response()->json(['error' => false, 'message' => 'Cập nhật thành viên thành công']);
+            return response()->json(['error' => false, 'message' => trans('plugins/mer::mer.tintuc_user_updated_success')]);
         }
 
         if (Schema::hasTable('users')) {
@@ -849,25 +849,25 @@ class ApiTintucController extends BaseController
                 $cmsData['updated_at'] = now();
                 DB::table('users')->where('id', $id)->update($cmsData);
             }
-            return response()->json(['error' => false, 'message' => 'Cập nhật thành viên thành công']);
+            return response()->json(['error' => false, 'message' => trans('plugins/mer::mer.tintuc_user_updated_success')]);
         }
 
-        return response()->json(['error' => true, 'message' => 'Lỗi kết nối DB'], 500);
+        return response()->json(['error' => true, 'message' => trans('plugins/mer::mer.db_connection_error')], 500);
     }
 
     public function deleteUser(int $id): JsonResponse
     {
         if ($this->checkConnection() && Schema::connection($this->connection)->hasTable('users')) {
             DB::connection($this->connection)->table('users')->where('id', $id)->delete();
-            return response()->json(['error' => false, 'message' => 'Xóa người dùng thành công']);
+            return response()->json(['error' => false, 'message' => trans('plugins/mer::mer.user_deleted_success')]);
         }
 
         if (Schema::hasTable('users')) {
             DB::table('users')->where('id', $id)->delete();
-            return response()->json(['error' => false, 'message' => 'Xóa người dùng thành công']);
+            return response()->json(['error' => false, 'message' => trans('plugins/mer::mer.user_deleted_success')]);
         }
 
-        return response()->json(['error' => true, 'message' => 'Lỗi kết nối DB'], 500);
+        return response()->json(['error' => true, 'message' => trans('plugins/mer::mer.db_connection_error')], 500);
     }
 
     public function getThemes(): JsonResponse
@@ -892,7 +892,7 @@ class ApiTintucController extends BaseController
     public function createNavigation(Request $request): JsonResponse
     {
         if (!$this->checkConnection() || !Schema::connection($this->connection)->hasTable('navigation')) {
-            return response()->json(['error' => true, 'message' => 'Lỗi DB'], 500);
+            return response()->json(['error' => true, 'message' => trans('plugins/mer::mer.db_error')], 500);
         }
         $id = DB::connection($this->connection)->table('navigation')->insertGetId([
             'title' => $request->input('title', 'Menu Item'),
@@ -903,16 +903,16 @@ class ApiTintucController extends BaseController
             'parent_id' => 0,
             'lang_id' => 1,
         ]);
-        return response()->json(['error' => false, 'message' => 'Thêm menu điều hướng thành công', 'data' => ['id' => $id]]);
+        return response()->json(['error' => false, 'message' => trans('plugins/mer::mer.navigation_menu_created_success'), 'data' => ['id' => $id]]);
     }
 
     public function deleteNavigation(int $id): JsonResponse
     {
         if (!$this->checkConnection() || !Schema::connection($this->connection)->hasTable('navigation')) {
-            return response()->json(['error' => true, 'message' => 'Lỗi DB'], 500);
+            return response()->json(['error' => true, 'message' => trans('plugins/mer::mer.db_error')], 500);
         }
         DB::connection($this->connection)->table('navigation')->where('id', $id)->delete();
-        return response()->json(['error' => false, 'message' => 'Xóa menu thành công']);
+        return response()->json(['error' => false, 'message' => trans('plugins/mer::mer.menu_deleted_success')]);
     }
 
     public function getRssFeeds(): JsonResponse
@@ -927,7 +927,7 @@ class ApiTintucController extends BaseController
     public function createRssFeed(Request $request): JsonResponse
     {
         if (!$this->checkConnection() || !Schema::connection($this->connection)->hasTable('rss_feeds')) {
-            return response()->json(['error' => true, 'message' => 'Lỗi DB'], 500);
+            return response()->json(['error' => true, 'message' => trans('plugins/mer::mer.db_error')], 500);
         }
         $id = DB::connection($this->connection)->table('rss_feeds')->insertGetId([
             'feed_name' => $request->input('feed_name', 'RSS Feed'),
@@ -937,16 +937,16 @@ class ApiTintucController extends BaseController
             'auto_update' => $request->input('auto_update', 1),
             'created_at' => now(),
         ]);
-        return response()->json(['error' => false, 'message' => 'Thêm RSS Feed thành công', 'data' => ['id' => $id]]);
+        return response()->json(['error' => false, 'message' => trans('plugins/mer::mer.rss_feed_created_success'), 'data' => ['id' => $id]]);
     }
 
     public function deleteRssFeed(int $id): JsonResponse
     {
         if (!$this->checkConnection() || !Schema::connection($this->connection)->hasTable('rss_feeds')) {
-            return response()->json(['error' => true, 'message' => 'Lỗi DB'], 500);
+            return response()->json(['error' => true, 'message' => trans('plugins/mer::mer.db_error')], 500);
         }
         DB::connection($this->connection)->table('rss_feeds')->where('id', $id)->delete();
-        return response()->json(['error' => false, 'message' => 'Đã xóa RSS Feed']);
+        return response()->json(['error' => false, 'message' => trans('plugins/mer::mer.rss_feed_deleted_success')]);
     }
 
     public function getWidgets(): JsonResponse
@@ -961,7 +961,7 @@ class ApiTintucController extends BaseController
     public function createWidget(Request $request): JsonResponse
     {
         if (!$this->checkConnection() || !Schema::connection($this->connection)->hasTable('widgets')) {
-            return response()->json(['error' => true, 'message' => 'Lỗi DB'], 500);
+            return response()->json(['error' => true, 'message' => trans('plugins/mer::mer.db_error')], 500);
         }
         $id = DB::connection($this->connection)->table('widgets')->insertGetId([
             'title' => $request->input('title', 'Widget'),
@@ -971,38 +971,38 @@ class ApiTintucController extends BaseController
             'visibility' => 1,
             'lang_id' => 1,
         ]);
-        return response()->json(['error' => false, 'message' => 'Tạo Widget thành công', 'data' => ['id' => $id]]);
+        return response()->json(['error' => false, 'message' => trans('plugins/mer::mer.widget_created_success'), 'data' => ['id' => $id]]);
     }
 
     public function deleteWidget(int $id): JsonResponse
     {
         if (!$this->checkConnection() || !Schema::connection($this->connection)->hasTable('widgets')) {
-            return response()->json(['error' => true, 'message' => 'Lỗi DB'], 500);
+            return response()->json(['error' => true, 'message' => trans('plugins/mer::mer.db_error')], 500);
         }
         DB::connection($this->connection)->table('widgets')->where('id', $id)->delete();
-        return response()->json(['error' => false, 'message' => 'Đã xóa Widget']);
+        return response()->json(['error' => false, 'message' => trans('plugins/mer::mer.widget_deleted_success')]);
     }
 
     public function createPoll(Request $request): JsonResponse
     {
         if (!$this->checkConnection() || !Schema::connection($this->connection)->hasTable('polls')) {
-            return response()->json(['error' => true, 'message' => 'Lỗi DB'], 500);
+            return response()->json(['error' => true, 'message' => trans('plugins/mer::mer.db_error')], 500);
         }
         $id = DB::connection($this->connection)->table('polls')->insertGetId([
             'question' => $request->input('question', 'Bình chọn ý kiến'),
             'status' => 1,
             'created_at' => now(),
         ]);
-        return response()->json(['error' => false, 'message' => 'Tạo bình chọn thành công', 'data' => ['id' => $id]]);
+        return response()->json(['error' => false, 'message' => trans('plugins/mer::mer.poll_created_success'), 'data' => ['id' => $id]]);
     }
 
     public function deletePoll(int $id): JsonResponse
     {
         if (!$this->checkConnection() || !Schema::connection($this->connection)->hasTable('polls')) {
-            return response()->json(['error' => true, 'message' => 'Lỗi DB'], 500);
+            return response()->json(['error' => true, 'message' => trans('plugins/mer::mer.db_error')], 500);
         }
         DB::connection($this->connection)->table('polls')->where('id', $id)->delete();
-        return response()->json(['error' => false, 'message' => 'Đã xóa bình chọn']);
+        return response()->json(['error' => false, 'message' => trans('plugins/mer::mer.poll_deleted_success')]);
     }
 
     public function getAdSpaces(): JsonResponse
@@ -1017,13 +1017,13 @@ class ApiTintucController extends BaseController
     public function updateAdSpace(int $id, Request $request): JsonResponse
     {
         if (!$this->checkConnection() || !Schema::connection($this->connection)->hasTable('ad_spaces')) {
-            return response()->json(['error' => true, 'message' => 'Lỗi DB'], 500);
+            return response()->json(['error' => true, 'message' => trans('plugins/mer::mer.db_error')], 500);
         }
         DB::connection($this->connection)->table('ad_spaces')->where('id', $id)->update([
             'ad_code_desktop' => $request->input('ad_code_desktop', ''),
             'ad_code_mobile' => $request->input('ad_code_mobile', ''),
         ]);
-        return response()->json(['error' => false, 'message' => 'Cập nhật mã quảng cáo thành công']);
+        return response()->json(['error' => false, 'message' => trans('plugins/mer::mer.tintuc_ads_updated_success')]);
     }
 
     public function getGalleryAlbums(): JsonResponse
@@ -1047,15 +1047,15 @@ class ApiTintucController extends BaseController
     public function deleteGalleryImage(int $id): JsonResponse
     {
         if (!$this->checkConnection() || !Schema::connection($this->connection)->hasTable('gallery_images')) {
-            return response()->json(['error' => true, 'message' => 'Lỗi DB'], 500);
+            return response()->json(['error' => true, 'message' => trans('plugins/mer::mer.db_error')], 500);
         }
         DB::connection($this->connection)->table('gallery_images')->where('id', $id)->delete();
-        return response()->json(['error' => false, 'message' => 'Đã xóa ảnh gallery']);
+        return response()->json(['error' => false, 'message' => trans('plugins/mer::mer.gallery_image_deleted_success')]);
     }
 
     public function clearCache(): JsonResponse
     {
-        return response()->json(['error' => false, 'message' => 'Đã xóa toàn bộ cache hệ thống tin tức']);
+        return response()->json(['error' => false, 'message' => trans('plugins/mer::mer.cache_cleared_success')]);
     }
 
     public function getBackups(): JsonResponse

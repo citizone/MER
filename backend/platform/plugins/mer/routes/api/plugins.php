@@ -79,3 +79,58 @@ Route::prefix('custom-fields')->as('custom-fields.')->group(function (): void {
     Route::delete('groups/{id}', [ApiPluginExtensionsController::class, 'deleteFieldGroup'])->name('groups.destroy');
     Route::post('groups/{id}/items', [ApiPluginExtensionsController::class, 'saveFieldItems'])->name('groups.items.save');
 });
+
+// 9. Career & Recruitment Engine
+Route::prefix('careers')->as('careers.')->group(function (): void {
+    Route::get('/', [ApiPluginExtensionsController::class, 'getCareers'])->name('index');
+    Route::post('/', [ApiPluginExtensionsController::class, 'createCareer'])->name('store');
+    Route::get('{id}', [ApiPluginExtensionsController::class, 'getCareer'])->name('show');
+    Route::put('{id}', [ApiPluginExtensionsController::class, 'updateCareer'])->name('update');
+    Route::delete('{id}', [ApiPluginExtensionsController::class, 'deleteCareer'])->name('destroy');
+    Route::post('{id}/apply', [ApiPluginExtensionsController::class, 'applyCareer'])->name('apply');
+});
+
+// 10. Announcements Notification Engine
+Route::prefix('announcements')->as('announcements.')->group(function (): void {
+    Route::get('active', [ApiPluginExtensionsController::class, 'getActiveAnnouncements'])->name('active');
+    Route::get('settings', [ApiPluginExtensionsController::class, 'getAnnouncementSettings'])->name('settings.get');
+    Route::post('settings', [ApiPluginExtensionsController::class, 'saveAnnouncementSettings'])->name('settings.save');
+    Route::get('/', [ApiPluginExtensionsController::class, 'getAnnouncements'])->name('index');
+    Route::post('/', [ApiPluginExtensionsController::class, 'createAnnouncement'])->name('store');
+    Route::get('{id}', [ApiPluginExtensionsController::class, 'getAnnouncement'])->name('show');
+    Route::put('{id}', [ApiPluginExtensionsController::class, 'updateAnnouncement'])->name('update');
+    Route::delete('{id}', [ApiPluginExtensionsController::class, 'deleteAnnouncement'])->name('destroy');
+});
+
+// 11. Cookie Consent Engine
+Route::prefix('cookie-consent')->as('cookie-consent.')->group(function (): void {
+    Route::get('settings', [ApiPluginExtensionsController::class, 'getCookieConsentSettings'])->name('settings.get');
+    Route::post('settings', [ApiPluginExtensionsController::class, 'saveCookieConsentSettings'])->name('settings.save');
+});
+
+// 12. AI Writer Engine
+Route::prefix('ai-writer')->as('ai-writer.')->group(function (): void {
+    Route::get('settings', [ApiPluginExtensionsController::class, 'getAiWriterSettings'])->name('settings.get');
+    Route::post('settings', [ApiPluginExtensionsController::class, 'saveAiWriterSettings'])->name('settings.save');
+    Route::post('generate', [ApiPluginExtensionsController::class, 'generateAiContent'])->name('generate');
+});
+
+// 13. Shippo Logistics Engine
+Route::prefix('shippo')->as('shippo.')->group(function (): void {
+    Route::get('settings', [ApiPluginExtensionsController::class, 'getShippoSettings'])->name('settings.get');
+    Route::post('settings', [ApiPluginExtensionsController::class, 'saveShippoSettings'])->name('settings.save');
+    Route::post('rates', [ApiPluginExtensionsController::class, 'calculateShippoRates'])->name('rates');
+});
+
+// 14. RSS Feeds Engine
+Route::prefix('rss-feeds')->as('rss-feeds.')->group(function (): void {
+    Route::get('/', [ApiPluginExtensionsController::class, 'getRssFeeds'])->name('index');
+});
+
+// 15. Additional Payment Gateways Engine (Mollie, Paystack, Razorpay, SslCommerz)
+Route::prefix('payments/gateways')->as('payments.gateways.')->group(function (): void {
+    Route::post('mollie', [ApiPluginExtensionsController::class, 'saveMollieSettings'])->name('mollie');
+    Route::post('paystack', [ApiPluginExtensionsController::class, 'savePaystackSettings'])->name('paystack');
+    Route::post('razorpay', [ApiPluginExtensionsController::class, 'saveRazorpaySettings'])->name('razorpay');
+    Route::post('sslcommerz', [ApiPluginExtensionsController::class, 'saveSslCommerzSettings'])->name('sslcommerz');
+});

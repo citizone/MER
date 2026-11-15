@@ -284,7 +284,7 @@ HTML;
         if (! $config['fb_capi_enabled']) {
             return [
                 'success' => false,
-                'message' => 'Facebook Conversion API chưa được cấu hình Pixel ID hoặc Access Token.',
+                'message' => trans('plugins/mer::mer.fb_capi_not_configured'),
             ];
         }
 

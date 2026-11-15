@@ -484,7 +484,7 @@ class ApiV2Controller extends Controller
     public function getProducts(Request $request): JsonResponse
     {
         if (! class_exists(Product::class)) {
-            return response()->json(['status' => 'error', 'message' => 'Ecommerce not installed'], 404);
+            return response()->json(['status' => 'error', 'message' => trans('plugins/mer::mer.ecommerce_not_installed')], 404);
         }
 
         $query = Product::query()->with(['categories:id,name,slug', 'brand:id,name']);
@@ -1397,7 +1397,7 @@ class ApiV2Controller extends Controller
             'created_at' => now(),
         ]));
 
-        return response()->json(['status' => 'success', 'message' => 'Tạo hóa đơn thành công', 'data' => $invoice], 201);
+        return response()->json(['status' => 'success', 'message' => trans('plugins/mer::mer.invoice_created_success'), 'data' => $invoice], 201);
     }
 
     public function updateInvoice($id, Request $request): JsonResponse
@@ -1414,7 +1414,7 @@ class ApiV2Controller extends Controller
         $data = $request->only(['customer_name', 'customer_email', 'customer_phone', 'customer_address', 'amount', 'status', 'payment_id']);
         $invoice->update(array_filter($data, fn ($v) => $v !== null));
 
-        return response()->json(['status' => 'success', 'message' => 'Cập nhật hóa đơn thành công', 'data' => $invoice]);
+        return response()->json(['status' => 'success', 'message' => trans('plugins/mer::mer.invoice_updated_success'), 'data' => $invoice]);
     }
 
     public function deleteInvoice($id): JsonResponse
@@ -1429,7 +1429,7 @@ class ApiV2Controller extends Controller
         }
 
         $invoice->delete();
-        return response()->json(['status' => 'success', 'message' => 'Xóa hóa đơn thành công']);
+        return response()->json(['status' => 'success', 'message' => trans('plugins/mer::mer.invoice_deleted_success')]);
     }
 
     public function getCustomers(Request $request): JsonResponse
@@ -1929,7 +1929,7 @@ class ApiV2Controller extends Controller
         ]);
 
         $rule = ShippingRule::create($validated);
-        return response()->json(['status' => 'success', 'message' => 'Tạo phương thức vận chuyển thành công', 'data' => $rule], 201);
+        return response()->json(['status' => 'success', 'message' => trans('plugins/mer::mer.shipping_rule_created_success'), 'data' => $rule], 201);
     }
 
     public function updateShippingMethod($id, Request $request): JsonResponse
@@ -1940,11 +1940,11 @@ class ApiV2Controller extends Controller
 
         $rule = ShippingRule::find($id);
         if (! $rule) {
-            return response()->json(['status' => 'error', 'message' => 'Không tìm thấy phương thức vận chuyển'], 404);
+            return response()->json(['status' => 'error', 'message' => trans('plugins/mer::mer.shipping_rule_not_found')], 404);
         }
 
         $rule->update(array_filter($request->only(['name', 'price', 'type', 'from', 'to']), fn ($v) => $v !== null));
-        return response()->json(['status' => 'success', 'message' => 'Cập nhật phương thức vận chuyển thành công', 'data' => $rule]);
+        return response()->json(['status' => 'success', 'message' => trans('plugins/mer::mer.shipping_rule_updated_success'), 'data' => $rule]);
     }
 
     public function deleteShippingMethod($id): JsonResponse
@@ -1955,11 +1955,11 @@ class ApiV2Controller extends Controller
 
         $rule = ShippingRule::find($id);
         if (! $rule) {
-            return response()->json(['status' => 'error', 'message' => 'Không tìm thấy phương thức vận chuyển'], 404);
+            return response()->json(['status' => 'error', 'message' => trans('plugins/mer::mer.shipping_rule_not_found')], 404);
         }
 
         $rule->delete();
-        return response()->json(['status' => 'success', 'message' => 'Xóa phương thức vận chuyển thành công']);
+        return response()->json(['status' => 'success', 'message' => trans('plugins/mer::mer.shipping_rule_deleted_success')]);
     }
 
     public function getTaxes(): JsonResponse
@@ -2046,7 +2046,7 @@ class ApiV2Controller extends Controller
         ]);
 
         $currency = Currency::create($validated);
-        return response()->json(['status' => 'success', 'message' => 'Tạo tiền tệ thành công', 'data' => $currency], 201);
+        return response()->json(['status' => 'success', 'message' => trans('plugins/mer::mer.currency_created_success'), 'data' => $currency], 201);
     }
 
     public function updateCurrency($id, Request $request): JsonResponse
@@ -2057,11 +2057,11 @@ class ApiV2Controller extends Controller
 
         $currency = Currency::find($id);
         if (! $currency) {
-            return response()->json(['status' => 'error', 'message' => 'Không tìm thấy tiền tệ'], 404);
+            return response()->json(['status' => 'error', 'message' => trans('plugins/mer::mer.currency_not_found')], 404);
         }
 
         $currency->update(array_filter($request->only(['title', 'symbol', 'is_prefix_symbol', 'decimals', 'order', 'is_default', 'exchange_rate']), fn ($v) => $v !== null));
-        return response()->json(['status' => 'success', 'message' => 'Cập nhật tiền tệ thành công', 'data' => $currency]);
+        return response()->json(['status' => 'success', 'message' => trans('plugins/mer::mer.currency_updated_success'), 'data' => $currency]);
     }
 
     public function deleteCurrency($id): JsonResponse
@@ -2072,11 +2072,11 @@ class ApiV2Controller extends Controller
 
         $currency = Currency::find($id);
         if (! $currency) {
-            return response()->json(['status' => 'error', 'message' => 'Không tìm thấy tiền tệ'], 404);
+            return response()->json(['status' => 'error', 'message' => trans('plugins/mer::mer.currency_not_found')], 404);
         }
 
         $currency->delete();
-        return response()->json(['status' => 'success', 'message' => 'Xóa tiền tệ thành công']);
+        return response()->json(['status' => 'success', 'message' => trans('plugins/mer::mer.currency_deleted_success')]);
     }
 
     public function getEcommerceReports(): JsonResponse
@@ -2303,7 +2303,7 @@ class ApiV2Controller extends Controller
         ]);
 
         $category = Category::create($validated);
-        return response()->json(['status' => 'success', 'message' => 'Tạo chuyên mục bài viết thành công', 'data' => $category], 201);
+        return response()->json(['status' => 'success', 'message' => trans('plugins/mer::mer.post_category_created_success'), 'data' => $category], 201);
     }
 
     public function updatePostCategory($id, Request $request): JsonResponse
@@ -2314,11 +2314,11 @@ class ApiV2Controller extends Controller
 
         $category = Category::find($id);
         if (! $category) {
-            return response()->json(['status' => 'error', 'message' => 'Không tìm thấy chuyên mục'], 404);
+            return response()->json(['status' => 'error', 'message' => trans('plugins/mer::mer.category_not_found')], 404);
         }
 
         $category->update(array_filter($request->only(['name', 'description', 'status', 'parent_id']), fn ($v) => $v !== null));
-        return response()->json(['status' => 'success', 'message' => 'Cập nhật chuyên mục thành công', 'data' => $category]);
+        return response()->json(['status' => 'success', 'message' => trans('plugins/mer::mer.post_category_updated_success'), 'data' => $category]);
     }
 
     public function deletePostCategory($id): JsonResponse
@@ -2329,11 +2329,11 @@ class ApiV2Controller extends Controller
 
         $category = Category::find($id);
         if (! $category) {
-            return response()->json(['status' => 'error', 'message' => 'Không tìm thấy chuyên mục'], 404);
+            return response()->json(['status' => 'error', 'message' => trans('plugins/mer::mer.category_not_found')], 404);
         }
 
         $category->delete();
-        return response()->json(['status' => 'success', 'message' => 'Xóa chuyên mục thành công']);
+        return response()->json(['status' => 'success', 'message' => trans('plugins/mer::mer.post_category_deleted_success')]);
     }
 
     public function getTags(): JsonResponse

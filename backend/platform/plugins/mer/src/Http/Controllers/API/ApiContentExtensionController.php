@@ -1104,7 +1104,7 @@ class ApiContentExtensionController extends Controller
     public function createSliderItem(int|string $id, Request $request): JsonResponse
     {
         if (! class_exists(\Botble\SimpleSlider\Models\SimpleSliderItem::class) || ! Schema::hasTable('simple_slider_items')) {
-            return response()->json(['status' => 'error', 'message' => 'Module SimpleSlider chưa sẵn sàng!'], 500);
+            return response()->json(['status' => 'error', 'message' => trans('plugins/mer::mer.slider_module_not_ready')], 500);
         }
 
         $validator = \Illuminate\Support\Facades\Validator::make($request->all(), [
@@ -1304,7 +1304,7 @@ class ApiContentExtensionController extends Controller
         $eventType = $request->input('event_type');
         $resource = $request->input('resource', []);
 
-        return response()->json(['status' => 'success', 'message' => 'Webhook received', 'event' => $eventType]);
+        return response()->json(['status' => 'success', 'message' => trans('plugins/mer::mer.webhook_received'), 'event' => $eventType]);
     }
 
     public function stripeWebhook(Request $request): JsonResponse
@@ -1313,14 +1313,14 @@ class ApiContentExtensionController extends Controller
         $eventType = $request->input('type');
         $data = $request->input('data.object', []);
 
-        return response()->json(['status' => 'success', 'message' => 'Webhook received', 'event' => $eventType]);
+        return response()->json(['status' => 'success', 'message' => trans('plugins/mer::mer.webhook_received'), 'event' => $eventType]);
     }
 
     // ── 9. Pages & Content API ──
     public function getPages(Request $request): JsonResponse
     {
         if (! class_exists(\Botble\Page\Models\Page::class)) {
-            return response()->json(['status' => 'error', 'message' => 'Pages package not activated'], 404);
+            return response()->json(['status' => 'error', 'message' => trans('plugins/mer::mer.pages_package_not_activated')], 404);
         }
 
         $query = \Botble\Page\Models\Page::query();
@@ -1353,7 +1353,7 @@ class ApiContentExtensionController extends Controller
     public function getPage(string|int $idOrSlug): JsonResponse
     {
         if (! class_exists(\Botble\Page\Models\Page::class)) {
-            return response()->json(['status' => 'error', 'message' => 'Pages package not activated'], 404);
+            return response()->json(['status' => 'error', 'message' => trans('plugins/mer::mer.pages_package_not_activated')], 404);
         }
 
         $page = null;
@@ -1376,7 +1376,7 @@ class ApiContentExtensionController extends Controller
         }
 
         if (! $page) {
-            return response()->json(['status' => 'error', 'message' => 'Page not found'], 404);
+            return response()->json(['status' => 'error', 'message' => trans('plugins/mer::mer.page_not_found')], 404);
         }
 
         $page->slug = \Botble\Mer\Services\MerSeoService::resolveSlug($page);
@@ -1392,7 +1392,7 @@ class ApiContentExtensionController extends Controller
     public function getMenus(): JsonResponse
     {
         if (! class_exists(\Botble\Menu\Models\Menu::class)) {
-            return response()->json(['status' => 'error', 'message' => 'Menu package not activated'], 404);
+            return response()->json(['status' => 'error', 'message' => trans('plugins/mer::mer.menu_package_not_activated')], 404);
         }
 
         $menus = \Botble\Menu\Models\Menu::query()->with(['menuNodes' => function ($q) {
@@ -1408,7 +1408,7 @@ class ApiContentExtensionController extends Controller
     public function getMenu(string $slug): JsonResponse
     {
         if (! class_exists(\Botble\Menu\Models\Menu::class)) {
-            return response()->json(['status' => 'error', 'message' => 'Menu package not activated'], 404);
+            return response()->json(['status' => 'error', 'message' => trans('plugins/mer::mer.menu_package_not_activated')], 404);
         }
 
         $menu = \Botble\Menu\Models\Menu::query()
@@ -1420,7 +1420,7 @@ class ApiContentExtensionController extends Controller
             ->first();
 
         if (! $menu) {
-            return response()->json(['status' => 'error', 'message' => 'Menu not found'], 404);
+            return response()->json(['status' => 'error', 'message' => trans('plugins/mer::mer.menu_not_found')], 404);
         }
 
         return response()->json([
