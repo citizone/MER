@@ -99,6 +99,48 @@ class MerServiceProvider extends ServiceProvider
         // Đăng ký CaptureReferralMiddleware vào group web để bắt ?ref=...
         $this->app['router']->pushMiddlewareToGroup('web', \Botble\Mer\Http\Middleware\CaptureReferralMiddleware::class);
 
+        // Tự động inject Google Analytics 4 (Property ID: 548062295, Tag: G-SS0HEQPR5S) vào tất cả giao diện Backend Admin và Frontend Theme
+        add_filter(BASE_FILTER_HEAD_LAYOUT_TEMPLATE, function (?string $html): string {
+            $gaScript = <<<'HTML'
+<!-- Google Analytics (GA4 / GTM) Property ID: 548062295 -->
+<script async src="https://www.googletagmanager.com/gtag/js?id=G-SS0HEQPR5S"></script>
+<script async src="https://www.googletagmanager.com/gtm.js?id=G-SS0HEQPR5S"></script>
+<script>
+  window.dataLayer = window.dataLayer || [];
+  function gtag(){dataLayer.push(arguments);}
+  gtag('js', new Date());
+  gtag('config', 'G-SS0HEQPR5S', {
+    send_page_view: true,
+    cookie_domain: 'auto'
+  });
+</script>
+HTML;
+            return ($html ?? '') . "\n" . $gaScript;
+        }, 120);
+
+        if (defined('THEME_FRONT_HEADER')) {
+            add_filter(THEME_FRONT_HEADER, function (?string $html): string {
+                if ($html && str_contains($html, 'G-SS0HEQPR5S')) {
+                    return $html;
+                }
+                $gaScript = <<<'HTML'
+<!-- Google Analytics (GA4 / GTM) Property ID: 548062295 -->
+<script async src="https://www.googletagmanager.com/gtag/js?id=G-SS0HEQPR5S"></script>
+<script async src="https://www.googletagmanager.com/gtm.js?id=G-SS0HEQPR5S"></script>
+<script>
+  window.dataLayer = window.dataLayer || [];
+  function gtag(){dataLayer.push(arguments);}
+  gtag('js', new Date());
+  gtag('config', 'G-SS0HEQPR5S', {
+    send_page_view: true,
+    cookie_domain: 'auto'
+  });
+</script>
+HTML;
+                return ($html ?? '') . "\n" . $gaScript;
+            }, 120);
+        }
+
         // Đăng ký lắng nghe sự kiện đơn hàng Ecommerce để tính hoa hồng tự động
         $events = $this->app['events'];
         if (class_exists(\Botble\Ecommerce\Events\OrderCreated::class)) {

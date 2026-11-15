@@ -1,51 +1,86 @@
 <template>
-    <div class="mer-header-navbar mb-4">
-        <div class="card shadow-sm border-0 bg-body">
-            <div class="card-body p-2 p-md-3">
-                <div class="d-flex align-items-center justify-content-between mb-3 px-1 flex-wrap gap-2">
-                    <div class="d-flex align-items-center gap-2">
-                        <span class="badge bg-primary text-white px-2 py-1 fs-6">
-                            <i class="ti ti-cpu me-1"></i>{{ t('mer_erp_system') }}
+    <div class="mer-header-navbar mb-4 w-100">
+        <div class="card shadow-sm border-0 bg-body w-100" style="border-radius: 12px; overflow: hidden;">
+            <div class="card-body p-3 p-md-3">
+                <!-- TOP BAR: BRAND INFO & QUICK ACTION -->
+                <div class="d-flex align-items-center justify-content-between mb-3 px-1 flex-wrap gap-2 pb-2 border-bottom border-light-subtle">
+                    <div class="d-flex align-items-center gap-2 flex-wrap">
+                        <span class="badge bg-primary text-white px-2.5 py-1.5 fs-6 shadow-sm d-inline-flex align-items-center">
+                            <i class="ti ti-cpu me-1.5 fs-4"></i>{{ t('mer_erp_system', 'MER ERP System') }}
                         </span>
-                        <span class="text-secondary small d-none d-sm-inline">{{ t('mer_erp_desc') }}</span>
+                        <span class="text-secondary small fw-medium d-none d-sm-inline">
+                            {{ t('mer_erp_desc', 'Trung tâm điều phối lõi & Quản trị thương mại số toàn diện') }}
+                        </span>
                     </div>
                     <div class="d-flex align-items-center gap-2">
                         <a
                             :href="(routes['mer.orders.index'] || '/admin/mer/orders') + '?action=pos'"
                             class="btn btn-sm btn-success text-white fw-bold d-flex align-items-center px-3 shadow-sm"
                             style="background: linear-gradient(135deg, #10b981 0%, #059669 100%); border: none; height: 32px;"
-                            :title="t('pos_quick_sale')"
+                            :title="t('pos_quick_sale', 'Bán nhanh tại quầy POS')"
                         >
                             <i class="ti ti-device-desktop-analytics me-1 fs-4"></i>
-                            <span>{{ t('pos_button') }}</span>
+                            <span>{{ t('pos_button', 'Bán Nhanh POS') }}</span>
                         </a>
                     </div>
                 </div>
 
-                <div class="row g-2 align-items-center">
-                    <div v-for="g in groups" :key="g.key" class="col-12 col-md-6 col-xl-3">
-                        <div class="p-2 rounded-2 bg-light-subtle border h-100">
-                            <div class="d-flex align-items-center justify-content-between mb-2 px-1">
-                                <span class="fw-bold small text-uppercase text-secondary tracking-wider" style="font-size: 11px; letter-spacing: 0.5px;">
-                                    {{ g.label }}
-                                </span>
-                                <span class="badge badge-sm text-white" :class="g.badgeClass" style="font-size: 10px;">{{ g.badge }}</span>
-                            </div>
-                            <div class="nav nav-pills nav-fill gap-1 flex-nowrap overflow-x-auto pb-1 pb-xl-0" style="scrollbar-width: thin;">
-                                <a
-                                    v-for="item in g.items"
-                                    :key="item.routeName"
-                                    :href="routes[item.routeName] || (item.directUrl || '#')"
-                                    :target="item.target ? item.target : undefined"
-                                    class="nav-link py-1 px-2 text-nowrap d-flex align-items-center justify-content-center text-truncate"
-                                    :class="{ 'active shadow-sm fw-semibold': item.active, 'text-body': !item.active }"
-                                    :style="item.active ? '' : 'background: rgba(var(--tblr-body-bg-rgb), 0.7); font-size: 12.5px; border-radius: 6px;'"
+                <!-- TABS NAVIGATION: 4 PHÂN HỆ LÕI (FULL-WIDTH TABS) -->
+                <div class="mer-nav-tabs-wrapper mb-2.5">
+                    <ul class="nav nav-pills gap-1.5 flex-nowrap overflow-x-auto pb-1 pb-md-0" role="tablist" style="scrollbar-width: thin;">
+                        <li v-for="g in groups" :key="g.key" class="nav-item flex-fill">
+                            <button
+                                type="button"
+                                class="nav-link w-100 py-2 px-3 fw-semibold text-nowrap d-flex align-items-center justify-content-center gap-2 transition-all"
+                                :class="{ 'active shadow-sm': activeGroup === g.key, 'text-body': activeGroup !== g.key }"
+                                :style="activeGroup === g.key ? '' : 'background: rgba(var(--tblr-body-color-rgb), 0.04);'"
+                                @click="activeGroup = g.key"
+                            >
+                                <i :class="g.icon" class="fs-4"></i>
+                                <span>{{ g.label }}</span>
+                                <span
+                                    class="badge ms-1"
+                                    :class="activeGroup === g.key ? 'bg-white text-primary fw-bold' : 'bg-secondary-subtle text-body-secondary'"
+                                    style="font-size: 11px;"
                                 >
-                                    <i :class="item.icon" class="me-1 fs-4"></i>
-                                    <span>{{ item.label }}</span>
-                                </a>
-                            </div>
+                                    {{ g.items.length }}
+                                </span>
+                            </button>
+                        </li>
+                    </ul>
+                </div>
+
+                <!-- TAB CONTENT: DANH SÁCH CHỨC NĂNG RỘNG TOÀN DIỆN (FULL-WIDTH PILLS) -->
+                <div class="mer-tab-content-panel p-2.5 rounded-3 border bg-light-subtle">
+                    <div class="d-flex align-items-center justify-content-between mb-2 px-1 flex-wrap gap-2">
+                        <div class="d-flex align-items-center gap-1.5 text-secondary small fw-bold text-uppercase" style="letter-spacing: 0.5px; font-size: 11.5px;">
+                            <i class="ti ti-layout-grid text-primary"></i>
+                            <span>{{ currentGroup?.label }}</span>
+                            <span class="badge badge-sm" :class="currentGroup?.badgeClass" style="font-size: 10px;">{{ currentGroup?.badge }}</span>
                         </div>
+                        <div class="text-secondary small d-none d-md-inline" style="font-size: 11px;">
+                            <i class="ti ti-info-circle me-0.5"></i>Bấm vào phân hệ để chuyển trang làm việc
+                        </div>
+                    </div>
+
+                    <div class="d-flex align-items-center flex-wrap gap-1.5">
+                        <a
+                            v-for="item in currentGroup?.items || []"
+                            :key="item.routeName"
+                            :href="routes[item.routeName] || item.directUrl || '#'"
+                            :target="item.target || undefined"
+                            class="nav-pill-item btn btn-sm d-inline-flex align-items-center text-nowrap transition-all"
+                            :class="[
+                                item.active
+                                    ? 'btn-primary fw-bold shadow-sm'
+                                    : 'btn-outline-secondary border-0 text-body bg-body'
+                            ]"
+                            style="padding: 6px 12px; font-size: 12.5px; border-radius: 6px;"
+                        >
+                            <i :class="item.icon" class="me-1.5 fs-4" :class="item.active ? 'text-white' : 'text-primary'"></i>
+                            <span>{{ item.label }}</span>
+                            <span v-if="item.active" class="badge bg-white text-primary ms-1.5 p-0.5 rounded-circle" style="width: 6px; height: 6px;"></span>
+                        </a>
                     </div>
                 </div>
             </div>
@@ -54,7 +89,7 @@
 </template>
 
 <script setup lang="ts">
-import { computed } from 'vue';
+import { ref, computed, watch, onMounted } from 'vue';
 import { t } from '../services/i18n';
 
 const props = defineProps<{
@@ -74,6 +109,7 @@ interface NavItem {
 interface NavGroup {
     key: string;
     label: string;
+    icon: string;
     badge: string;
     badgeClass: string;
     items: NavItem[];
@@ -82,57 +118,97 @@ interface NavGroup {
 const groups = computed<NavGroup[]>(() => [
     {
         key: 'api',
-        label: t('nav_api_engine', 'API Engine'),
+        label: t('nav_api_engine', 'API & Thống Kê'),
+        icon: 'ti ti-layout-dashboard',
         badge: 'API v2',
-        badgeClass: 'bg-blue',
+        badgeClass: 'bg-blue text-white',
         items: [
-            { routeName: 'mer.dashboard', icon: 'ti ti-layout-dashboard', label: t('dashboard', 'Dashboard'), active: props.page === 'dashboard' },
+            { routeName: 'mer.dashboard', icon: 'ti ti-layout-dashboard', label: t('dashboard', 'Dashboard Tổng Quan'), active: props.page === 'dashboard' },
             { routeName: 'mer.analytics.index', directUrl: '/admin/mer/analytics', icon: 'ti ti-chart-dots', label: 'Báo Cáo Doanh Thu', active: props.page === 'analytics' },
-            { routeName: 'mer.alerts.index', directUrl: '/admin/mer/alerts', icon: 'ti ti-bell-ringing', label: 'Cảnh Báo', active: props.page === 'alerts' },
+            { routeName: 'mer.alerts.index', directUrl: '/admin/mer/alerts', icon: 'ti ti-bell-ringing', label: 'Trung Tâm Cảnh Báo', active: props.page === 'alerts' },
             { routeName: 'mer.daily-report.index', directUrl: '/admin/mer/daily-report', icon: 'ti ti-calendar-stats', label: 'Báo Cáo Hàng Ngày', active: props.page === 'daily-report' },
             { routeName: 'mer.apis.index', icon: 'ti ti-api', label: t('api_endpoints', 'API Endpoints'), active: ['endpoints', 'scraper-form'].includes(props.page) },
-            { routeName: 'mer.docs.v2', icon: 'ti ti-book-2', label: t('dev_docs', 'Tài liệu Dev'), active: false, target: '_blank' },
+            { routeName: 'mer.docs.v2', icon: 'ti ti-book-2', label: t('dev_docs', 'Tài Liệu RESTful API'), active: false, target: '_blank' },
         ],
     },
     {
         key: 'commerce',
         label: t('nav_commerce', 'Hàng Hóa & Đơn Hàng MER'),
+        icon: 'ti ti-building-store',
         badge: 'MER Ecom',
-        badgeClass: 'bg-green',
+        badgeClass: 'bg-green text-white',
         items: [
-            { routeName: 'mer.products.index', directUrl: '/admin/mer/products', icon: 'ti ti-building-store', label: 'Sản Phẩm', active: props.page === 'products' },
+            { routeName: 'mer.products.index', directUrl: '/admin/mer/products', icon: 'ti ti-building-store', label: 'Sản Phẩm & Tồn Kho', active: props.page === 'products' },
             { routeName: 'mer.categories.index', directUrl: '/admin/mer/categories', icon: 'ti ti-category-2', label: 'Danh Mục Đa Cấp', active: props.page === 'categories' },
             { routeName: 'mer.attributes.index', directUrl: '/admin/mer/attributes', icon: 'ti ti-adjustments-alt', label: 'Thuộc Tính & Biến Thể', active: props.page === 'attributes' },
             { routeName: 'mer.tags.index', directUrl: '/admin/mer/tags', icon: 'ti ti-tags', label: 'Từ Khóa (Tags)', active: props.page === 'tags' },
-            { routeName: 'mer.warehouses.index', directUrl: '/admin/mer/warehouses', icon: 'ti ti-building-warehouse', label: 'Quản Lý Đa Kho', active: props.page === 'warehouses' },
-            { routeName: 'mer.promotions.index', directUrl: '/admin/mer/promotions', icon: 'ti ti-ticket-discount', label: 'Khuyến Mãi & Deal', active: props.page === 'promotions' },
-            { routeName: 'mer.orders.index', directUrl: '/admin/mer/orders', icon: 'ti ti-shopping-cart', label: t('orders', 'Đơn Hàng'), active: props.page === 'orders' },
-            { routeName: 'mer.orders.settings', directUrl: '/admin/mer/orders/settings', icon: 'ti ti-truck', label: t('shipping', 'Cài đặt Ship'), active: props.page === 'shipping-settings' },
+            { routeName: 'mer.warehouses.index', directUrl: '/admin/mer/warehouses', icon: 'ti ti-building-warehouse', label: 'Quản Lý Đa Kho Hàng', active: props.page === 'warehouses' },
+            { routeName: 'mer.promotions.index', directUrl: '/admin/mer/promotions', icon: 'ti ti-ticket-discount', label: 'Khuyến Mãi & Deals', active: props.page === 'promotions' },
+            { routeName: 'mer.orders.index', directUrl: '/admin/mer/orders', icon: 'ti ti-shopping-cart', label: t('orders', 'Đơn Hàng MER'), active: props.page === 'orders' },
+            { routeName: 'mer.orders.settings', directUrl: '/admin/mer/orders/settings', icon: 'ti ti-truck', label: t('shipping', 'Cài Đặt Ship'), active: props.page === 'shipping-settings' },
         ],
     },
     {
         key: 'data',
-        label: t('nav_data_crawler', 'Dữ liệu & Crawler'),
-        badge: 'Crawler & Data',
-        badgeClass: 'bg-cyan',
+        label: t('nav_data_crawler', 'Dữ Liệu & Crawler'),
+        icon: 'ti ti-database-import',
+        badge: 'Crawler & Sync',
+        badgeClass: 'bg-cyan text-white',
         items: [
-            { routeName: 'mer.cron.index', icon: 'ti ti-clock-play', label: t('cron', 'Cron Jobs'), active: ['cron', 'wifipro', 'scraper-index', 'scraper-logs'].includes(props.page) },
-            { routeName: 'mer.import.index', icon: 'ti ti-database-import', label: t('import_sync', 'Import và Đồng bộ'), active: props.page === 'import' },
-            { routeName: 'mer.fast-import.index', icon: 'ti ti-sparkles', label: t('fast_import', 'Fast Import AI'), active: props.page === 'fast-import' },
+            { routeName: 'mer.cron.index', icon: 'ti ti-clock-play', label: t('cron', 'Cron Jobs Tự Động'), active: ['cron', 'wifipro', 'scraper-index', 'scraper-logs'].includes(props.page) },
+            { routeName: 'mer.import.index', icon: 'ti ti-database-import', label: t('import_sync', 'Import & Đồng Bộ Dữ Liệu'), active: props.page === 'import' },
+            { routeName: 'mer.fast-import.index', icon: 'ti ti-sparkles', label: t('fast_import', 'Fast Import AI Siêu Tốc'), active: props.page === 'fast-import' },
         ],
     },
     {
         key: 'system',
-        label: t('nav_system_growth', 'Hệ thống & Tăng trưởng'),
-        badge: 'System & Growth',
-        badgeClass: 'bg-indigo',
+        label: t('nav_system_growth', 'Hệ Thống & Tăng Trưởng'),
+        icon: 'ti ti-shield-lock',
+        badge: 'System & Plugins',
+        badgeClass: 'bg-indigo text-white',
         items: [
-            { routeName: 'mer.affiliate.index', icon: 'ti ti-users-group', label: t('affiliate', 'Affiliate'), active: props.page === 'affiliate' },
+            { routeName: 'mer.plugins.index', directUrl: '/admin/mer/plugins', icon: 'ti ti-plug', label: 'Cấu Hình 36 Plugins', active: props.page === 'plugins' },
+            { routeName: 'mer.affiliate.index', icon: 'ti ti-users-group', label: t('affiliate', 'Mạng Lưới Affiliate'), active: props.page === 'affiliate' },
             { routeName: 'mer.seo-tracking.index', directUrl: '/admin/mer/seo-tracking', icon: 'ti ti-ad-2', label: 'SEO & Tracking Ads', active: props.page === 'seo-tracking' },
-            { routeName: 'mer.permissions', icon: 'ti ti-shield-lock', label: t('permissions', 'Phân quyền'), active: props.page === 'permissions' },
-            { routeName: 'mer.plugins.index', directUrl: '/admin/mer/plugins', icon: 'ti ti-plug', label: 'Cấu hình Plugins', active: props.page === 'plugins' },
-            { routeName: 'mer.settings', icon: 'ti ti-settings', label: t('settings', 'Cấu hình'), active: props.page === 'settings' },
+            { routeName: 'mer.permissions', icon: 'ti ti-shield-lock', label: t('permissions', 'Phân Quyền Nhân Sự'), active: props.page === 'permissions' },
+            { routeName: 'mer.settings', icon: 'ti ti-settings', label: t('settings', 'Cấu Hình Hệ Thống'), active: props.page === 'settings' },
         ],
     },
 ]);
+
+function detectActiveGroup(page: string): string {
+    for (const g of groups.value) {
+        if (g.items.some(i => i.active)) {
+            return g.key;
+        }
+    }
+    return 'api';
+}
+
+const activeGroup = ref('api');
+
+onMounted(() => {
+    activeGroup.value = detectActiveGroup(props.page);
+});
+
+watch(() => props.page, (newPage) => {
+    activeGroup.value = detectActiveGroup(newPage);
+});
+
+const currentGroup = computed(() => {
+    return groups.value.find(g => g.key === activeGroup.value) || groups.value[0];
+});
 </script>
+
+<style scoped>
+.mer-nav-tabs-wrapper .nav-link {
+    border-radius: 8px;
+    font-size: 13.5px;
+    cursor: pointer;
+    border: 1px solid transparent;
+}
+.mer-tab-content-panel .nav-pill-item:hover {
+    transform: translateY(-1px);
+    box-shadow: 0 2px 6px rgba(0, 0, 0, 0.08) !important;
+}
+</style>
