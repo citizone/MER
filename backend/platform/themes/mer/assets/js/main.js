@@ -7,45 +7,44 @@
         }
     });
 
-    let MerApp = MerApp || {};
+    let MerApp = window.MerApp || {};
     window.MerApp = MerApp;
     window.AgonApp = MerApp;
-    let AgonApp = MerApp;
 
     const toastLive = $('#live-toast')
     const toast = new bootstrap.Toast(toastLive[0])
 
-    AgonApp.showError = message => {
-        AgonApp.showAlert('alert-danger', message);
+    MerApp.showError = message => {
+        MerApp.showAlert('alert-danger', message);
     }
 
-    AgonApp.showSuccess = message => {
-        AgonApp.showAlert('alert-success', message);
+    MerApp.showSuccess = message => {
+        MerApp.showAlert('alert-success', message);
     }
 
-    AgonApp.handleError = data => {
+    MerApp.handleError = data => {
         if (typeof (data.errors) !== 'undefined' && data.errors.length) {
-            AgonApp.handleValidationError(data.errors);
+            MerApp.handleValidationError(data.errors);
         } else if (typeof (data.responseJSON) !== 'undefined') {
             if (typeof (data.responseJSON.errors) !== 'undefined') {
                 if (data.status === 422) {
-                    AgonApp.handleValidationError(data.responseJSON.errors);
+                    MerApp.handleValidationError(data.responseJSON.errors);
                 }
             } else if (typeof (data.responseJSON.message) !== 'undefined') {
-                AgonApp.showError(data.responseJSON.message);
+                MerApp.showError(data.responseJSON.message);
             } else {
                 $.each(data.responseJSON, (index, el) => {
                     $.each(el, (key, item) => {
-                        AgonApp.showError(item);
+                        MerApp.showError(item);
                     });
                 });
             }
         } else {
-            AgonApp.showError(data.statusText);
+            MerApp.showError(data.statusText);
         }
     }
 
-    AgonApp.handleValidationError = errors => {
+    MerApp.handleValidationError = errors => {
         let message = '';
         $.each(errors, (index, item) => {
             if (message !== '') {
@@ -53,10 +52,10 @@
             }
             message += item;
         });
-        AgonApp.showError(message);
+        MerApp.showError(message);
     }
 
-    AgonApp.showAlert = (messageType, message) => {
+    MerApp.showAlert = (messageType, message) => {
         if (messageType && message !== '') {
             toastLive.removeClass(function (index, className) {
                 return (className.match(/(^|\s)alert-\S+/g) || []).join(' ');
@@ -67,7 +66,7 @@
         }
     }
 
-    AgonApp.backToTop = function () {
+    MerApp.backToTop = function () {
         let scrollPos = 0;
         let element = $('#scrollUp');
         $(window).scroll(function () {
@@ -117,13 +116,13 @@
                 success: res => {
                     if (!res.error) {
                         _self.find('input[type=email]').val('');
-                        AgonApp.showSuccess(res.message);
+                        MerApp.showSuccess(res.message);
                     } else {
-                        AgonApp.showError(res.message);
+                        MerApp.showError(res.message);
                     }
                 },
                 error: res => {
-                    AgonApp.handleError(res);
+                    MerApp.handleError(res);
                 },
                 complete: () => {
                     if (typeof refreshRecaptcha !== 'undefined') {
@@ -141,10 +140,10 @@
             window.noticeMessages.forEach(message => {
                 messages += `<li class="${message.type == 'error' ? 'text-danger' : 'text-success'}">${message.message}</li>`;
             });
-            AgonApp.showAlert('alert-info', '<ul class="toast-list">' + messages + '</ul>');
+            MerApp.showAlert('alert-info', '<ul class="toast-list">' + messages + '</ul>');
         }
 
-        AgonApp.backToTop();
+        MerApp.backToTop();
 
         newsletterForm();
 

@@ -1,4 +1,10 @@
 {
+    "hub_dashboard": "Dashboard & Monitoring",
+    "hub_commerce": "Commerce & Orders Hub",
+    "hub_inventory": "Products & Multi-Warehouse",
+    "hub_api": "RESTful API Engine",
+    "hub_data": "Data & Automated Crawlers",
+    "hub_settings": "Settings & Plugin Manager",
     "close": "Close",
     "copy_log": "Copy Log",
     "console_output": "Console Output",

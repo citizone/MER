@@ -479,102 +479,26 @@ HTML;
                 $menu->registerItem($createItem('cms-plugins-mer', 30, null, 'plugin_mer_title', 'ti ti-layout-grid', 'mer.dashboard'));
 
                 // ══════════════════════════════════════════════════════════════════
-                // 2. DUY NHẤT 1 CẤP SUB-MENU TRỰC TIẾP CỦA PLUGIN MER (THEO CÁC NHÓM)
+                // 2. CÁC NHÓM PHÂN HỆ SUB-MENU ĐIỀU HÀNH LÕI CỦA PLUGIN MER (HUB ARCHITECTURE)
                 // ══════════════════════════════════════════════════════════════════
 
-                // ─── 2.1 Bảng điều khiển & Báo cáo (Dashboard) ───
-                $menu->registerItem($createItem('cms-plugins-mer-dashboard', 10, 'cms-plugins-mer', 'menu_section_dashboard', 'ti ti-layout-dashboard', 'mer.dashboard'));
-                $analyticsRoute = \Illuminate\Support\Facades\Route::has('mer.analytics.index') ? 'mer.analytics.index' : 'mer.feature';
-                $menu->registerItem($createItem('cms-plugins-mer-dashboard-analytics', 20, 'cms-plugins-mer', 'menu_dashboard_analytics', 'ti ti-chart-dots', $analyticsRoute, $analyticsRoute === 'mer.feature' ? ['slug' => 'analytics'] : []));
-                $menu->registerItem($createItem('cms-plugins-mer-dashboard-alerts', 30, 'cms-plugins-mer', 'menu_dashboard_alerts', 'ti ti-bell-ringing', 'mer.alerts.index'));
-                $menu->registerItem($createItem('cms-plugins-mer-dashboard-daily', 40, 'cms-plugins-mer', 'menu_dashboard_daily', 'ti ti-calendar-stats', 'mer.daily-report.index'));
+                // ─── 2.1 Bảng Điều Khiển & Giám Sát (Dashboard, KPI, Analytics, Alerts, Daily) ───
+                $menu->registerItem($createItem('cms-plugins-mer-dashboard', 10, 'cms-plugins-mer', 'hub_dashboard', 'ti ti-layout-dashboard', 'mer.dashboard'));
 
-                // ─── 2.2 Nhóm Đơn hàng (Orders) ───
-                $menu->registerItem($createItem('cms-plugins-mer-orders-manage', 100, 'cms-plugins-mer', 'orders_manage_all', 'ti ti-shopping-cart', 'mer.orders.index'));
-                $menu->registerItem($createItem('cms-plugins-mer-orders-pos', 110, 'cms-plugins-mer', 'orders_quick_pos', 'ti ti-device-desktop-analytics', null, [], url('admin/mer/orders?action=pos')));
-                $menu->registerItem($createItem('cms-plugins-mer-orders-pending', 120, 'cms-plugins-mer', 'orders_pending', 'ti ti-clock-pause', null, [], url('admin/mer/orders?status=pending')));
-                $menu->registerItem($createItem('cms-plugins-mer-orders-processing', 130, 'cms-plugins-mer', 'orders_processing', 'ti ti-package', null, [], url('admin/mer/orders?status=processing')));
-                $menu->registerItem($createItem('cms-plugins-mer-orders-returns', 140, 'cms-plugins-mer', 'orders_returns', 'ti ti-receipt-refund', \Illuminate\Support\Facades\Route::has('order_returns.index') ? 'order_returns.index' : 'mer.feature', \Illuminate\Support\Facades\Route::has('order_returns.index') ? [] : ['slug' => 'order-returns']));
-                $menu->registerItem($createItem('cms-plugins-mer-orders-invoices', 150, 'cms-plugins-mer', 'orders_invoices', 'ti ti-file-invoice', \Illuminate\Support\Facades\Route::has('ecommerce.invoice.index') ? 'ecommerce.invoice.index' : 'mer.feature', \Illuminate\Support\Facades\Route::has('ecommerce.invoice.index') ? [] : ['slug' => 'order-payments']));
+                // ─── 2.2 Thương Mại & Bán Hàng (Orders, POS, Invoices, Shipments, Returns) ───
+                $menu->registerItem($createItem('cms-plugins-mer-commerce', 20, 'cms-plugins-mer', 'hub_commerce', 'ti ti-shopping-cart', 'mer.orders.index'));
 
-                // ─── 2.3 Nhóm Giao hàng & Vận chuyển (Shipping) ───
-                $menu->registerItem($createItem('cms-plugins-mer-shipping-shipments', 200, 'cms-plugins-mer', 'shipping_shipments', 'ti ti-truck-delivery', \Illuminate\Support\Facades\Route::has('ecommerce.shipments.index') ? 'ecommerce.shipments.index' : 'mer.feature', \Illuminate\Support\Facades\Route::has('ecommerce.shipments.index') ? [] : ['slug' => 'shipping-settings']));
-                $menu->registerItem($createItem('cms-plugins-mer-shipping-settings', 210, 'cms-plugins-mer', 'orders_settings', 'ti ti-truck-loading', $orderSettingRoute, $orderSettingRoute === 'mer.feature' ? ['slug' => 'shipping-settings'] : []));
-                $menu->registerItem($createItem('cms-plugins-mer-shipping-locations', 220, 'cms-plugins-mer', 'orders_locations', 'ti ti-map-pin', $locRoute, $locRoute === 'mer.feature' ? ['slug' => 'locations'] : []));
+                // ─── 2.3 Sản Phẩm & Đa Kho Hàng (Products, Multi-Warehouse, Stock, Batches, Categories) ───
+                $menu->registerItem($createItem('cms-plugins-mer-inventory', 30, 'cms-plugins-mer', 'hub_inventory', 'ti ti-building-warehouse', 'mer.warehouses.index'));
 
-                // ─── 2.4 Nhóm Sản phẩm (Products) ───
-                $menu->registerItem($createItem('cms-plugins-mer-products-manage', 300, 'cms-plugins-mer', 'products_all', 'ti ti-box', $prodRoute));
-                $menu->registerItem($createItem('cms-plugins-mer-products-fast-import', 310, 'cms-plugins-mer', 'products_fast_import', 'ti ti-sparkles', 'mer.fast-import.index'));
-                $menu->registerItem($createItem('cms-plugins-mer-products-categories', 320, 'cms-plugins-mer', 'products_categories', 'ti ti-category', \Illuminate\Support\Facades\Route::has('product-categories.index') ? 'product-categories.index' : 'mer.feature', \Illuminate\Support\Facades\Route::has('product-categories.index') ? [] : ['slug' => 'product-categories']));
-                $menu->registerItem($createItem('cms-plugins-mer-products-attributes', 330, 'cms-plugins-mer', 'products_attributes', 'ti ti-adjustments-horizontal', \Illuminate\Support\Facades\Route::has('product-attribute-sets.index') ? 'product-attribute-sets.index' : 'mer.feature', \Illuminate\Support\Facades\Route::has('product-attribute-sets.index') ? [] : ['slug' => 'product-attributes']));
-                $menu->registerItem($createItem('cms-plugins-mer-products-tags', 335, 'cms-plugins-mer', 'products_tags', 'ti ti-tags', 'mer.tags.index'));
-                $menu->registerItem($createItem('cms-plugins-mer-products-combos', 340, 'cms-plugins-mer', 'products_combos', 'ti ti-package-export', 'mer.feature', ['slug' => 'product-combos']));
-                $menu->registerItem($createItem('cms-plugins-mer-products-prices', 350, 'cms-plugins-mer', 'products_prices', 'ti ti-receipt-tax', 'mer.feature', ['slug' => 'price-books']));
+                // ─── 2.4 RESTful API Engine (Endpoints, API Keys, Permissions, Live Tester, Docs v2) ───
+                $menu->registerItem($createItem('cms-plugins-mer-api', 40, 'cms-plugins-mer', 'hub_api', 'ti ti-api', 'mer.apis.index'));
 
-                // ─── 2.5 Nhóm Kho hàng & Tồn kho (Inventory) ───
-                $menu->registerItem($createItem('cms-plugins-mer-inventory-warehouses', 390, 'cms-plugins-mer', 'inventory_warehouses', 'ti ti-building-warehouse', 'mer.warehouses.index'));
-                $menu->registerItem($createItem('cms-plugins-mer-inventory-stock', 400, 'cms-plugins-mer', 'inventory_stock', 'ti ti-stack-2', 'mer.warehouses.index'));
-                $menu->registerItem($createItem('cms-plugins-mer-inventory-import', 410, 'cms-plugins-mer', 'menu_inventory_import', 'ti ti-database-import', 'mer.import.index'));
-                $menu->registerItem($createItem('cms-plugins-mer-inventory-export', 420, 'cms-plugins-mer', 'inventory_export', 'ti ti-arrow-up-right', 'mer.feature', ['slug' => 'inventory-export']));
-                $menu->registerItem($createItem('cms-plugins-mer-inventory-transfer', 430, 'cms-plugins-mer', 'inventory_transfer', 'ti ti-arrows-left-right', 'mer.warehouses.index'));
-                $menu->registerItem($createItem('cms-plugins-mer-inventory-audit', 440, 'cms-plugins-mer', 'inventory_audit', 'ti ti-clipboard-check', 'mer.feature', ['slug' => 'inventory-audit']));
-                $menu->registerItem($createItem('cms-plugins-mer-inventory-batches', 450, 'cms-plugins-mer', 'inventory_batches', 'ti ti-barcode', 'mer.feature', ['slug' => 'inventory-batches']));
-                $menu->registerItem($createItem('cms-plugins-mer-inventory-suppliers', 460, 'cms-plugins-mer', 'inventory_suppliers', 'ti ti-truck-loading', 'mer.feature', ['slug' => 'inventory-suppliers']));
+                // ─── 2.5 Dữ Liệu & Crawler Tự Động (Cron Jobs, Scraper News, Wifipro, Shopcom, Logs) ───
+                $menu->registerItem($createItem('cms-plugins-mer-data', 50, 'cms-plugins-mer', 'hub_data', 'ti ti-database-import', 'mer.cron.index'));
 
-                // ─── 2.6 Nhóm Khách hàng & CRM (Customers) ───
-                $menu->registerItem($createItem('cms-plugins-mer-customers-list', 500, 'cms-plugins-mer', 'customers_list', 'ti ti-users', null, [], $custUrl));
-                $menu->registerItem($createItem('cms-plugins-mer-customers-tiers', 510, 'cms-plugins-mer', 'customers_tiers', 'ti ti-award', 'mer.feature', ['slug' => 'customer-tiers']));
-                $menu->registerItem($createItem('cms-plugins-mer-customers-debts', 520, 'cms-plugins-mer', 'customers_debts', 'ti ti-file-dollar', 'mer.feature', ['slug' => 'customer-debts']));
-                $menu->registerItem($createItem('cms-plugins-mer-customers-care', 530, 'cms-plugins-mer', 'customers_care', 'ti ti-headset', 'mer.feature', ['slug' => 'customer-care']));
-                $menu->registerItem($createItem('cms-plugins-mer-customers-contacts', 540, 'cms-plugins-mer', 'customers_contacts', 'ti ti-mail', $contactRoute, $contactRoute === 'mer.feature' ? ['slug' => 'contacts'] : []));
-                $menu->registerItem($createItem('cms-plugins-mer-customers-newsletters', 550, 'cms-plugins-mer', 'customers_newsletters', 'ti ti-mailbox', $newsletterRoute, $newsletterRoute === 'mer.feature' ? ['slug' => 'newsletters'] : []));
-
-                // ─── 2.7 Nhóm Tài chính & Sổ quỹ (Finance) ───
-                $menu->registerItem($createItem('cms-plugins-mer-finance-cashbook', 600, 'cms-plugins-mer', 'finance_cashbook', 'ti ti-cash-banknote', 'mer.feature', ['slug' => 'finance-cashbook']));
-                $menu->registerItem($createItem('cms-plugins-mer-finance-receipts', 610, 'cms-plugins-mer', 'finance_receipts', 'ti ti-cash', 'mer.feature', ['slug' => 'finance-receipts']));
-                $menu->registerItem($createItem('cms-plugins-mer-finance-expenses', 620, 'cms-plugins-mer', 'finance_expenses', 'ti ti-credit-card-off', 'mer.feature', ['slug' => 'finance-expenses']));
-                $menu->registerItem($createItem('cms-plugins-mer-finance-debts', 630, 'cms-plugins-mer', 'finance_debts', 'ti ti-calculator', 'mer.feature', ['slug' => 'finance-debts']));
-                $menu->registerItem($createItem('cms-plugins-mer-finance-reconciliation', 640, 'cms-plugins-mer', 'finance_reconciliation', 'ti ti-arrows-diff', 'mer.feature', ['slug' => 'finance-reconciliation']));
-                $menu->registerItem($createItem('cms-plugins-mer-finance-gateways', 650, 'cms-plugins-mer', 'finance_gateways', 'ti ti-brand-paypal', $gatewayRoute, $gatewayRoute === 'mer.feature' ? ['slug' => 'payment-gateways'] : []));
-                $menu->registerItem($createItem('cms-plugins-mer-finance-tax', 660, 'cms-plugins-mer', 'finance_tax', 'ti ti-file-certificate', 'mer.feature', ['slug' => 'finance-tax']));
-
-                // ─── 2.8 Nhóm Tiếp thị & Affiliate (Affiliate) ───
-                $menu->registerItem($createItem('cms-plugins-mer-affiliate-dashboard', 700, 'cms-plugins-mer', 'affiliate_dashboard', 'ti ti-affiliate', 'mer.affiliate.index'));
-                $menu->registerItem($createItem('cms-plugins-mer-affiliate-commissions', 710, 'cms-plugins-mer', 'affiliate_commissions', 'ti ti-coins', null, [], url('admin/mer/affiliate?tab=commissions')));
-                $menu->registerItem($createItem('cms-plugins-mer-affiliate-withdrawals', 720, 'cms-plugins-mer', 'affiliate_withdrawals', 'ti ti-receipt-tax', null, [], url('admin/mer/affiliate?tab=withdrawals')));
-                $menu->registerItem($createItem('cms-plugins-mer-affiliate-campaigns', 730, 'cms-plugins-mer', 'affiliate_campaigns', 'ti ti-flag-star', null, [], url('admin/mer/affiliate?tab=campaigns')));
-                $menu->registerItem($createItem('cms-plugins-mer-affiliate-seo', 740, 'cms-plugins-mer', 'marketing_seo_tracking', 'ti ti-ad-2', 'mer.seo-tracking.index'));
-
-                // ─── 2.9 Nhóm Crawler & Thu thập dữ liệu (Scrapers) ───
-                $menu->registerItem($createItem('cms-plugins-mer-scrapers-news', 800, 'cms-plugins-mer', 'scrapers_news', 'ti ti-news', 'mer.scraper.index'));
-                $menu->registerItem($createItem('cms-plugins-mer-scrapers-wifipro', 810, 'cms-plugins-mer', 'scrapers_wifipro', 'ti ti-wifi', 'mer.scrape-wifipro.index'));
-                $menu->registerItem($createItem('cms-plugins-mer-scrapers-shopcom', 820, 'cms-plugins-mer', 'scrapers_shopcom', 'ti ti-building-store', 'mer.scrape-shopcom.index'));
-                $menu->registerItem($createItem('cms-plugins-mer-scrapers-logs', 830, 'cms-plugins-mer', 'scrapers_logs', 'ti ti-file-text', 'mer.scraper.logs'));
-
-                // ─── 2.10 Nhóm Quản trị Nội dung & CMS (Content) ───
-                $menu->registerItem($createItem('cms-plugins-mer-content-posts', 900, 'cms-plugins-mer', 'menu_content_posts', 'ti ti-article', $contentRoute, $contentRoute === 'mer.feature' ? ['slug' => 'posts'] : []));
-                $menu->registerItem($createItem('cms-plugins-mer-content-categories', 910, 'cms-plugins-mer', 'menu_content_categories', 'ti ti-category-2', \Illuminate\Support\Facades\Route::has('categories.index') ? 'categories.index' : 'mer.feature', ['slug' => 'post-categories']));
-                $menu->registerItem($createItem('cms-plugins-mer-content-sliders', 920, 'cms-plugins-mer', 'menu_content_sliders', 'ti ti-slideshow', \Illuminate\Support\Facades\Route::has('simple-slider.index') ? 'simple-slider.index' : 'mer.feature', ['slug' => 'sliders']));
-                $menu->registerItem($createItem('cms-plugins-mer-content-faqs', 930, 'cms-plugins-mer', 'menu_content_faqs', 'ti ti-help-circle', \Illuminate\Support\Facades\Route::has('faq.index') ? 'faq.index' : 'mer.feature', ['slug' => 'faqs']));
-                $menu->registerItem($createItem('cms-plugins-mer-content-galleries', 940, 'cms-plugins-mer', 'menu_content_galleries', 'ti ti-photo', \Illuminate\Support\Facades\Route::has('galleries.index') ? 'galleries.index' : 'mer.feature', ['slug' => 'galleries']));
-                $menu->registerItem($createItem('cms-plugins-mer-content-testimonials', 950, 'cms-plugins-mer', 'menu_content_testimonials', 'ti ti-message-2-star', \Illuminate\Support\Facades\Route::has('testimonial.index') ? 'testimonial.index' : 'mer.feature', ['slug' => 'testimonials']));
-                $menu->registerItem($createItem('cms-plugins-mer-content-blocks', 960, 'cms-plugins-mer', 'menu_content_blocks', 'ti ti-layout-grid-add', \Illuminate\Support\Facades\Route::has('block.index') ? 'block.index' : 'mer.feature', ['slug' => 'blocks']));
-                $menu->registerItem($createItem('cms-plugins-mer-content-comments', 970, 'cms-plugins-mer', 'menu_content_comments', 'ti ti-messages', \Illuminate\Support\Facades\Route::has('fob-comment.index') ? 'fob-comment.index' : 'mer.feature', ['slug' => 'comments']));
-
-                // ─── 2.11 Nhóm RESTful API Engine (APIs) ───
-                $menu->registerItem($createItem('cms-plugins-mer-api-endpoints', 1000, 'cms-plugins-mer', 'api_endpoints', 'ti ti-api', 'mer.apis.index'));
-                $menu->registerItem($createItem('cms-plugins-mer-api-keys', 1010, 'cms-plugins-mer', 'api_keys', 'ti ti-key', 'mer.permissions'));
-                $menu->registerItem($createItem('cms-plugins-mer-api-logs', 1020, 'cms-plugins-mer', 'api_logs', 'ti ti-terminal-2', 'mer.logs'));
-                $menu->registerItem($createItem('cms-plugins-mer-api-docs', 1030, 'cms-plugins-mer', 'api_docs', 'ti ti-book', null, [], url('docs/v2')));
-
-                // ─── 2.12 Nhóm Cài đặt hệ thống (Settings) ───
-                $menu->registerItem($createItem('cms-plugins-mer-settings-general', 1100, 'cms-plugins-mer', 'settings_general', 'ti ti-settings', 'mer.settings'));
-                $menu->registerItem($createItem('cms-plugins-mer-settings-plugins', 1105, 'cms-plugins-mer', 'menu_settings_plugins', 'ti ti-plug', 'mer.plugins.index'));
-                $menu->registerItem($createItem('cms-plugins-mer-settings-cron', 1110, 'cms-plugins-mer', 'settings_cron', 'ti ti-clock-play', 'mer.cron.index'));
-                $menu->registerItem($createItem('cms-plugins-mer-settings-backup', 1120, 'cms-plugins-mer', 'settings_backup', 'ti ti-database-export', 'mer.feature', ['slug' => 'backup']));
-                $menu->registerItem($createItem('cms-plugins-mer-settings-templates', 1130, 'cms-plugins-mer', 'settings_templates', 'ti ti-printer', 'mer.feature', ['slug' => 'settings-print-templates']));
-                $menu->registerItem($createItem('cms-plugins-mer-settings-translations', 1140, 'cms-plugins-mer', 'settings_translations', 'ti ti-language', $transRoute, $transRoute === 'mer.feature' ? ['slug' => 'translations'] : []));
-                $menu->registerItem($createItem('cms-plugins-mer-settings-social-login', 1150, 'cms-plugins-mer', 'settings_social_login', 'ti ti-brand-google', $socialRoute, $socialRoute === 'mer.feature' ? ['slug' => 'social-login'] : []));
+                // ─── 2.6 Cài Đặt & Quản Lý Plugin (36 Plugins Manager, Affiliate, Settings, Backups) ───
+                $menu->registerItem($createItem('cms-plugins-mer-system', 60, 'cms-plugins-mer', 'hub_settings', 'ti ti-settings', 'mer.plugins.index'));
 
             } catch (\Throwable $e) {
                 report($e);

@@ -3,16 +3,19 @@
     <!-- Hero Section -->
     <section class="hero-section">
       <div class="container hero-container">
-        <span class="badge">Next-Generation CMS Architecture</span>
+        <span class="badge">Kết nối bán hàng. Kiểm soát vận hành.</span>
         <h1 class="hero-title">
-          Hệ Thống Quản Trị Đa Nền Tảng <span class="highlight">MER CMS</span>
+          Quản lý bán hàng và vận hành doanh nghiệp <span class="highlight">trên một nền tảng</span>
         </h1>
         <p class="hero-subtitle">
-          Tích hợp toàn diện Headless Laravel Botble CMS API, Frontend Nuxt 3 TypeScript, Swagger OpenAPI và Điều hành 100% bằng Docker Compose.
+          Kết nối đơn hàng, tồn kho, thu chi và nguồn lực để theo dõi hoạt động kinh doanh rõ ràng hơn, từ cửa hàng đến nhiều chi nhánh.
+        </p>
+        <p class="hero-intro">
+          MER-CMS hướng tới việc kết nối bán hàng, kho, tiền, kế toán và nhân sự trên cùng một nền tảng. Hệ thống được thiết kế theo phân hệ, giúp cửa hàng và doanh nghiệp lựa chọn phạm vi phù hợp với nhu cầu vận hành và từng giai đoạn phát triển.
         </p>
         <div class="hero-cta">
-          <a href="https://admin.mercms.shop" target="_blank" class="btn btn-primary">Truy cập Admin Panel</a>
-          <a href="https://docs.mercms.shop" target="_blank" class="btn btn-outline">Khám phá Swagger API</a>
+          <NuxtLink to="/contact" class="btn btn-primary">Yêu cầu tư vấn</NuxtLink>
+          <NuxtLink to="/giai-phap" class="btn btn-outline">Khám phá giải pháp</NuxtLink>
         </div>
       </div>
     </section>
@@ -69,6 +72,19 @@
 </template>
 
 <script setup lang="ts">
+useSeoMeta({
+  title: 'MER-CMS – Quản lý bán hàng và vận hành doanh nghiệp',
+  description: 'Tìm hiểu MER-CMS: giải pháp quản lý bán hàng, tồn kho, thu chi, kế toán và nhân sự cho doanh nghiệp vừa và nhỏ, với các phân hệ theo nhu cầu vận hành.',
+  ogTitle: 'MER-CMS – Phần mềm quản lý bán hàng, kho và doanh nghiệp',
+  ogDescription: 'Tìm hiểu MER-CMS: giải pháp quản lý bán hàng, tồn kho, thu chi, kế toán và nhân sự cho doanh nghiệp vừa và nhỏ, với các phân hệ theo nhu cầu vận hành.',
+  ogImage: 'https://admin.mercms.shop/storage/mer/banner-01.png',
+  ogLocale: 'vi_VN',
+  twitterCard: 'summary_large_image',
+  twitterTitle: 'MER-CMS – Phần mềm quản lý bán hàng, kho và doanh nghiệp',
+  twitterDescription: 'Tìm hiểu MER-CMS: giải pháp quản lý bán hàng, tồn kho, thu chi, kế toán và nhân sự cho doanh nghiệp vừa và nhỏ, với các phân hệ theo nhu cầu vận hành.',
+  twitterImage: 'https://admin.mercms.shop/storage/mer/banner-01.png'
+})
+
 const subdomains = [
   {
     domain: 'mercms.shop',
@@ -147,7 +163,14 @@ const subdomains = [
 .hero-subtitle {
   font-size: 1.15rem;
   color: var(--text-muted);
-  margin-bottom: 2rem;
+  margin-bottom: 1rem;
+}
+.hero-intro {
+  font-size: 0.95rem;
+  color: var(--text-muted);
+  max-width: 720px;
+  margin: 0 auto 2rem auto;
+  line-height: 1.6;
 }
 .hero-cta {
   display: flex;

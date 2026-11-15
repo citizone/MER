@@ -438,10 +438,9 @@ async function togglePlugin(p: PluginItem): Promise<void> {
 
             const toastType = p.active ? 'alert-success' : 'alert-info';
             const msg = res.data.message || `Đã cập nhật trạng thái plugin ${p.name}`;
-            if ((window as any).AgonApp && typeof (window as any).AgonApp.showAlert === 'function') {
-                (window as any).AgonApp.showAlert(toastType, msg);
-            } else if ((window as any).MerApp && typeof (window as any).MerApp.showAlert === 'function') {
-                (window as any).MerApp.showAlert(toastType, msg);
+            const app = (window as any).MerApp || (window as any).AgonApp;
+            if (app && typeof app.showAlert === 'function') {
+                app.showAlert(toastType, msg);
             } else {
                 alert(msg);
             }

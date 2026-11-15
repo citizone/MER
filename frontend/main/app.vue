@@ -9,6 +9,7 @@
 
         <nav class="nav-links">
           <NuxtLink to="/" class="nav-item">Trang chủ</NuxtLink>
+          <NuxtLink to="/giai-phap" class="nav-item">Giải pháp</NuxtLink>
           <NuxtLink to="/services" class="nav-item">Dịch vụ</NuxtLink>
           <NuxtLink to="/blog" class="nav-item">Tin tức</NuxtLink>
           <NuxtLink to="/contact" class="nav-item">Liên hệ</NuxtLink>
@@ -28,8 +29,19 @@
     <footer class="footer">
       <div class="container footer-content">
         <div class="footer-info">
-          <h3>MER CMS Platform</h3>
-          <p>Hệ sinh thái Quản trị Nội dung Headless đa nền tảng tối ưu hóa hiệu năng với Nuxt 3, TypeScript & Laravel Botble API.</p>
+          <h3>MER-CMS</h3>
+          <p>Phần mềm quản lý bán hàng và vận hành doanh nghiệp. Nền tảng kết nối bán hàng, hàng hóa, tồn kho, tài chính, kế toán và nhân sự cho doanh nghiệp vừa và nhỏ.</p>
+        </div>
+        <div class="footer-links">
+          <h4>Giải pháp</h4>
+          <ul>
+            <li><NuxtLink to="/giai-phap/quan-ly-ban-hang">Quản lý bán hàng</NuxtLink></li>
+            <li><NuxtLink to="/giai-phap/quan-ly-kho">Quản lý kho & tồn kho</NuxtLink></li>
+            <li><NuxtLink to="/giai-phap/quan-ly-thu-chi">Quản lý thu chi & công nợ</NuxtLink></li>
+            <li><NuxtLink to="/giai-phap/ke-toan-noi-bo">Kế toán nội bộ</NuxtLink></li>
+            <li><NuxtLink to="/giai-phap/quan-ly-nhan-su">Quản lý nhân sự</NuxtLink></li>
+            <li><NuxtLink to="/giai-phap/bao-cao-kinh-doanh">Báo cáo doanh thu & BI</NuxtLink></li>
+          </ul>
         </div>
         <div class="footer-links">
           <h4>Subdomains</h4>
@@ -44,7 +56,7 @@
         </div>
       </div>
       <div class="footer-bottom">
-        <p>&copy; 2026 MER CMS. All rights reserved. Docker Compose & Nginx Microservices Architecture.</p>
+        <p>&copy; 2026 MER-CMS. All rights reserved.</p>
       </div>
     </footer>
   </div>

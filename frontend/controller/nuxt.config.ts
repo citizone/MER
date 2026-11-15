@@ -4,11 +4,14 @@ export default defineNuxtConfig({
 
   app: {
     head: {
-      title: 'Infrastructure Controller - MER CMS Hub',
+      title: 'Infrastructure Controller | MER-CMS',
       meta: [
         { charset: 'utf-8' },
         { name: 'viewport', content: 'width=device-width, initial-scale=1' },
-        { name: 'description', content: 'Bảng điều khiển & Giám sát Hệ Thống Hạ Tầng MER CMS.' }
+        { name: 'description', content: 'Bảng điều khiển & Giám sát Hệ Thống Hạ Tầng MER-CMS.' },
+        { name: 'robots', content: 'noindex, nofollow' },
+        { property: 'og:site_name', content: 'MER-CMS' },
+        { property: 'og:title', content: 'Infrastructure Controller | MER-CMS' }
       ],
       link: [
         { rel: 'icon', type: 'image/x-icon', href: '/favicon.ico' },

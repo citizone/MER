@@ -90,7 +90,7 @@ MartApp.isRTL = $('body').prop('dir') === 'rtl';
                         }
                     },
                     error: res => {
-                        AgonApp.handleError(res);
+                        MerApp.handleError(res);
                     },
                     complete: () => {
                         MartApp.$quickViewModal.addClass('loaded').removeClass('loading');
@@ -241,11 +241,11 @@ MartApp.isRTL = $('body').prop('dir') === 'rtl';
                 },
                 success: res =>  {
                     if (res.error) {
-                        AgonApp.showError(res.message);
+                        MerApp.showError(res.message);
                         return false;
                     }
 
-                    AgonApp.showSuccess(res.message + $btnViewMore);
+                    MerApp.showSuccess(res.message + $btnViewMore);
                     $('.btn-wishlist .header-item-counter').text(res.data.count);
                     if (res.data?.added) {
                         $(
@@ -258,7 +258,7 @@ MartApp.isRTL = $('body').prop('dir') === 'rtl';
                     }
                 },
                 error: res =>  {
-                    AgonApp.showError(res.message);
+                    MerApp.showError(res.message);
                 },
                 complete: () => {
                     $btn.removeClass('button-loading');
@@ -281,14 +281,14 @@ MartApp.isRTL = $('body').prop('dir') === 'rtl';
                 },
                 success: res =>  {
                     if (res.error) {
-                        AgonApp.showError(res.message);
+                        MerApp.showError(res.message);
                         return false;
                     }
-                    AgonApp.showSuccess(res.message + $btnViewMore);
+                    MerApp.showSuccess(res.message + $btnViewMore);
                     $('.btn-compare .header-item-counter').text(res.data.count);
                 },
                 error: res =>  {
-                    AgonApp.showError(res.message);
+                    MerApp.showError(res.message);
                 },
                 complete: () => {
                     $btn.removeClass('button-loading');
@@ -312,7 +312,7 @@ MartApp.isRTL = $('body').prop('dir') === 'rtl';
                 },
                 success: res => {
                     if (res.error) {
-                        AgonApp.showError(res.message);
+                        MerApp.showError(res.message);
                         return false;
                     }
 
@@ -327,7 +327,7 @@ MartApp.isRTL = $('body').prop('dir') === 'rtl';
                     }
                 },
                 error: res => {
-                    AgonApp.handleError(res, $form);
+                    MerApp.handleError(res, $form);
                 },
                 complete: () => {
                     $btn.removeClass('button-loading');
@@ -363,14 +363,14 @@ MartApp.isRTL = $('body').prop('dir') === 'rtl';
                     if (!res.error) {
                         $('.cart-page-content').load(window.location.href + '?applied_coupon=1 .cart-page-content > *', function () {
                             _self.prop('disabled', false).removeClass('loading');
-                            AgonApp.showSuccess(res.message);
+                            MerApp.showSuccess(res.message);
                         });
                     } else {
-                        AgonApp.showError(res.message);
+                        MerApp.showError(res.message);
                     }
                 },
                 error: data => {
-                    AgonApp.handleError(data);
+                    MerApp.handleError(data);
                 },
                 complete: res => {
                     if (!(res.status == 200 && res?.responseJSON?.error == false)) {
@@ -395,11 +395,11 @@ MartApp.isRTL = $('body').prop('dir') === 'rtl';
                             _self.text(buttonText);
                         });
                     } else {
-                        AgonApp.showError(res.message);
+                        MerApp.showError(res.message);
                     }
                 },
                 error: data => {
-                    AgonApp.handleError(data);
+                    MerApp.handleError(data);
                 },
                 complete: res => {
                     if (!(res.status == 200 && res?.responseJSON?.error == false)) {
@@ -611,11 +611,11 @@ MartApp.isRTL = $('body').prop('dir') === 'rtl';
                             );
                         }
                     } else {
-                        AgonApp.showError(res.message || 'Opps!');
+                        MerApp.showError(res.message || 'Opps!');
                     }
                 },
                 error: function (res) {
-                    AgonApp.handleError(res);
+                    MerApp.handleError(res);
                 },
                 complete: function () {
                     MartApp.$productListing.removeClass('content-loading');
@@ -759,7 +759,7 @@ MartApp.isRTL = $('body').prop('dir') === 'rtl';
             },
             success: res => {
                 if (res.error) {
-                    AgonApp.showError(res.message);
+                    MerApp.showError(res.message);
                     return false;
                 }
 
@@ -767,11 +767,11 @@ MartApp.isRTL = $('body').prop('dir') === 'rtl';
 
                 MartApp.loadAjaxCart();
 
-                AgonApp.showSuccess(res.message);
+                MerApp.showSuccess(res.message);
             },
             error: res => {
                 $this.closest('.ps-table--shopping-cart').removeClass('content-loading');
-                AgonApp.showError(res.message);
+                MerApp.showError(res.message);
             },
             complete: () => {
                 $this.removeClass('button-loading');
@@ -804,7 +804,7 @@ MartApp.isRTL = $('body').prop('dir') === 'rtl';
                 },
                 success: res => {
                     if (res.error) {
-                        AgonApp.showError(res.message);
+                        MerApp.showError(res.message);
                         return false;
                     }
 
@@ -818,7 +818,7 @@ MartApp.isRTL = $('body').prop('dir') === 'rtl';
                     MartApp.loadAjaxCart();
                 },
                 error: res => {
-                    AgonApp.showError(res.message);
+                    MerApp.showError(res.message);
                     _item.fadeIn();
                 },
                 complete: () => {
@@ -844,9 +844,9 @@ MartApp.isRTL = $('body').prop('dir') === 'rtl';
                 },
                 success: res => {
                     if (res.error) {
-                        AgonApp.showError(res.message);
+                        MerApp.showError(res.message);
                     } else {
-                        AgonApp.showSuccess(res.message);
+                        MerApp.showSuccess(res.message);
                         $('.btn-wishlist .header-item-counter').text(res.data.count);
                         if (res.data.count === 0) {
                             $('.wishlist-page-content').load(window.siteConfig.wishlistUrl + ' .wishlist-page-content > *');
@@ -856,7 +856,7 @@ MartApp.isRTL = $('body').prop('dir') === 'rtl';
                     }
                 },
                 error: res => {
-                    AgonApp.showError(res.message);
+                    MerApp.showError(res.message);
                 },
                 complete: () => {
                     _self.removeClass('button-loading');
@@ -881,15 +881,15 @@ MartApp.isRTL = $('body').prop('dir') === 'rtl';
                 },
                 success: res => {
                     if (res.error) {
-                        AgonApp.showError(res.message);
+                        MerApp.showError(res.message);
                     } else {
-                        AgonApp.showSuccess(res.message);
+                        MerApp.showSuccess(res.message);
                         $('.btn-compare .header-item-counter').text(res.data.count);
                         $('.compare-page-content').load(window.location.href + ' .compare-page-content > *');
                     }
                 },
                 error: res => {
-                    AgonApp.showError(res.message);
+                    MerApp.showError(res.message);
                 },
                 complete: () => {
                     _self.removeClass('button-loading');
@@ -1023,14 +1023,14 @@ MartApp.isRTL = $('body').prop('dir') === 'rtl';
                 success: res => {
                     $current.closest('.modal').modal('hide');
                     if (res.error) {
-                        AgonApp.showError(res.message);
+                        MerApp.showError(res.message);
                     } else {
-                        AgonApp.showSuccess(res.message);
+                        MerApp.showSuccess(res.message);
                         $('.btn-trigger-delete-address[data-url="' + $current.data('url') + '"]').closest('.col').remove();
                     }
                 },
                 error: res => {
-                    AgonApp.handleError(res);
+                    MerApp.handleError(res);
                 },
                 complete: () => {
                     $current.removeClass('loading');
@@ -1067,11 +1067,11 @@ MartApp.isRTL = $('body').prop('dir') === 'rtl';
                             }
                             $el.data('loaded', true).find('.loading--wrapper').addClass('d-none');
                         } else {
-                            AgonApp.showError(res.message);
+                            MerApp.showError(res.message);
                         }
                     },
                     error: res => {
-                        AgonApp.handleError(res);
+                        MerApp.handleError(res);
                     },
                     complete: () => {
                         loading = false;

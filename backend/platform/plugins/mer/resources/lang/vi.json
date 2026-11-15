@@ -1,4 +1,10 @@
 {
+    "hub_dashboard": "Bảng Điều Khiển & Giám Sát",
+    "hub_commerce": "Thương Mại & Bán Hàng",
+    "hub_inventory": "Sản Phẩm & Đa Kho Hàng",
+    "hub_api": "RESTful API Engine",
+    "hub_data": "Dữ Liệu & Crawler Tự Động",
+    "hub_settings": "Cấu Hình & Quản Lý Plugin",
     "close": "Đóng",
     "copy_log": "Sao chép Log",
     "console_output": "Console Output",

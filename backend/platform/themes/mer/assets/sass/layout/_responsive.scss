@@ -82,7 +82,7 @@
 
 @include media-breakpoint-down(lg) {
     //max-width: 991.98px
-    // New Agon
+    // New MER
     .list-partners li {
         width: 28%;
     }
@@ -280,7 +280,7 @@
     .page-blog-1 {
         background-size: auto 550px;
     }
-    // End Agon
+    // End MER
     .mt-md-0 {
         margin-top: 0 !important;
     }
@@ -304,7 +304,7 @@
 
 @include media-breakpoint-down(md) {
     //max-width: 767.98px
-    // New Agon
+    // New MER
     .icon-wave::before {
         content: none;
     }
@@ -388,7 +388,7 @@
     .swiper-button-next-5, .swiper-button-prev-5 {
         display: none !important;
     }
-    // End Agon
+    // End MER
     .section-title-large {
         font-size: 42px;
     }
@@ -440,7 +440,7 @@
 
 @include media-breakpoint-down(sm) {
     //max-width: 575.98px
-    // New Agon
+    // New MER
     .header {
         padding: 15px 0;
 
@@ -591,7 +591,7 @@
             text-align: center !important;
         }
     }
-    // End Agon
+    // End MER
     .section-box.mt-70,
     .section-box.mt-80,
     .section-box.mt-100,
@@ -694,7 +694,7 @@
 
 @include media-breakpoint-down(xsm) {
     //max-width: 450px
-    // New Agon
+    // New MER
     .list-steps {
         li {
             padding-left: 0px;
@@ -771,7 +771,7 @@
             }
         }
     }
-    // End Agon
+    // End MER
 }
 
 @include media-breakpoint-up(xxl) {

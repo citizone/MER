@@ -34,6 +34,46 @@
 
         {!! Theme::header() !!}
 
+        <!-- Structured Data Schema.org JSON-LD -->
+        <script type="application/ld+json">
+        {
+            "@context": "https://schema.org",
+            "@graph": [
+                {
+                    "@type": "Organization",
+                    "@id": "{{ url('/') }}/#organization",
+                    "name": "MER-CMS",
+                    "url": "{{ url('/') }}",
+                    "logo": "{{ asset('storage/mer/banner-01.png') }}",
+                    "description": "Nền tảng kết nối bán hàng, hàng hóa, tồn kho, tài chính, kế toán và nhân sự cho doanh nghiệp vừa và nhỏ.",
+                    "email": "contact@mercms.shop"
+                },
+                {
+                    "@type": "WebSite",
+                    "@id": "{{ url('/') }}/#website",
+                    "url": "{{ url('/') }}",
+                    "name": "MER-CMS",
+                    "description": "MER-CMS – Phần mềm quản lý bán hàng và vận hành doanh nghiệp",
+                    "publisher": { "@id": "{{ url('/') }}/#organization" },
+                    "inLanguage": "vi-VN"
+                },
+                {
+                    "@type": "SoftwareApplication",
+                    "@id": "{{ url('/') }}/#software",
+                    "name": "MER-CMS",
+                    "operatingSystem": "Web, Cloud, Windows, macOS, Android, iOS",
+                    "applicationCategory": "BusinessApplication",
+                    "description": "Tìm hiểu MER-CMS: giải pháp quản lý bán hàng, tồn kho, thu chi, kế toán và nhân sự cho doanh nghiệp vừa và nhỏ, với các phân hệ theo nhu cầu vận hành.",
+                    "offers": {
+                        "@type": "Offer",
+                        "price": "0",
+                        "priceCurrency": "VND"
+                    }
+                }
+            ]
+        }
+        </script>
+
         <style>
             :root {
                 --bs-primary-rgb: {{ implode(',', BaseHelper::hexToRgb(theme_option('primary_color', '#006D77'))) }};
