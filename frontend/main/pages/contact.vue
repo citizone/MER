@@ -1,166 +1,206 @@
 <template>
-  <div class="contact-page container">
-    <div class="page-header">
-      <h1>Liên Hệ Với Chúng Tôi</h1>
-      <p>Kết nối với đội ngũ MER CMS để nhận tư vấn và giải pháp tối ưu nhất</p>
-    </div>
-
+  <div class="container">
+    <header class="page-intro">
+      <span class="eyebrow">Cùng tìm cách làm tốt hơn</span>
+      <h1>Bắt đầu từ câu chuyện<br />kinh doanh của bạn.</h1>
+      <p>
+        Cho chúng tôi biết bạn đang vận hành thế nào và công việc nào đang tốn
+        thời gian nhất.
+      </p>
+    </header>
     <div class="contact-grid">
-      <div class="contact-card info-card">
-        <h3>Thông Tin Liên Hệ</h3>
-        <p><strong>Email:</strong> admin@mercms.shop</p>
-        <p><strong>Hotline:</strong> (+84) 90 123 4567</p>
-        <p><strong>Website:</strong> https://mercms.shop</p>
-        <p><strong>Địa chỉ:</strong> Vietnam Tech Innovation Hub</p>
-        <div class="badge-list">
-          <span class="badge">Hỗ trợ 24/7</span>
-          <span class="badge">99.9% Uptime SLA</span>
-          <span class="badge">Bảo mật SSL</span>
-        </div>
-      </div>
-
-      <div class="contact-card form-card">
-        <h3>Gửi Yêu Cầu Tư Vấn</h3>
-        <form @submit.prevent="handleSubmit" class="form">
-          <div class="form-group">
-            <label>Họ và Tên</label>
-            <input v-model="form.name" type="text" placeholder="Nguyễn Văn A" required class="form-input" />
+      <aside class="contact-aside">
+        <h2>Một cuộc trao đổi.<br />Một phạm vi rõ ràng.</h2>
+        <p>
+          Chúng ta sẽ cùng xác định nhu cầu, các phân hệ phù hợp và bước thử
+          nghiệm đầu tiên.
+        </p>
+        <ol>
+          <li>Chia sẻ ngành hàng và quy mô</li>
+          <li>Chọn luồng công việc cần cải thiện</li>
+          <li>Thống nhất phạm vi và cách đánh giá</li>
+        </ol>
+        <NuxtLink to="/services" class="text-link"
+          >Xem các giải pháp trước →</NuxtLink
+        >
+      </aside>
+      <section class="panel">
+        <form @submit.prevent="submit" class="contact-form">
+          <div class="form-field">
+            <label for="contact-name">Họ và tên *</label
+            ><input
+              id="contact-name"
+              v-model="form.name"
+              class="input"
+              name="name"
+              autocomplete="name"
+              required
+              maxlength="120"
+            />
           </div>
-          <div class="form-group">
-            <label>Email</label>
-            <input v-model="form.email" type="email" placeholder="email@example.com" required class="form-input" />
+          <div class="contact-fields">
+            <div class="form-field">
+              <label for="contact-email">Email *</label
+              ><input
+                id="contact-email"
+                v-model="form.email"
+                class="input"
+                name="email"
+                autocomplete="email"
+                type="email"
+                required
+                maxlength="120"
+              />
+            </div>
+            <div class="form-field">
+              <label for="contact-phone">Số điện thoại</label
+              ><input
+                id="contact-phone"
+                v-model="form.phone"
+                class="input"
+                name="phone"
+                autocomplete="tel"
+                type="tel"
+                maxlength="30"
+              />
+            </div>
           </div>
-          <div class="form-group">
-            <label>Nội dung</label>
-            <textarea v-model="form.content" rows="4" placeholder="Nội dung cần hỗ trợ..." required class="form-input"></textarea>
+          <div class="form-field">
+            <label for="contact-subject">Chủ đề trao đổi</label
+            ><input
+              id="contact-subject"
+              v-model="form.subject"
+              class="input"
+              maxlength="255"
+            />
+          </div>
+          <div class="form-field">
+            <label for="contact-content">Bạn muốn cải thiện điều gì? *</label
+            ><textarea
+              id="contact-content"
+              v-model="form.content"
+              class="input"
+              name="content"
+              rows="6"
+              required
+              maxlength="5000"
+              placeholder="Ngành hàng, số cửa hàng, hệ thống đang dùng và nhu cầu của bạn…"
+            />
+          </div>
+          <p class="field-help">
+            Thông tin được gửi tới đội ngũ MER-CMS để phản hồi yêu cầu này. Bạn
+            không cần gửi dữ liệu khách hàng, tài khoản hoặc chứng từ kinh
+            doanh.
+          </p>
+          <div
+            v-if="message"
+            :class="success ? 'success-state' : 'error-state'"
+            :role="success ? 'status' : 'alert'"
+          >
+            {{ message }}
           </div>
           <button type="submit" class="btn btn-primary" :disabled="submitting">
-            {{ submitting ? 'Đang gửi...' : 'Gửi Tin Nhắn' }}
+            {{ submitting ? 'Đang gửi yêu cầu…' : 'Gửi yêu cầu tư vấn →' }}
           </button>
-          <div v-if="msg" class="msg-box" :class="msgType">{{ msg }}</div>
         </form>
-      </div>
+      </section>
     </div>
   </div>
 </template>
-
 <script setup lang="ts">
-const config = useRuntimeConfig()
-const form = reactive({ name: '', email: '', content: '' })
+const route = useRoute()
+const selected =
+  typeof route.query.solution === 'string'
+    ? route.query.solution.slice(0, 200)
+    : ''
+const form = reactive({
+  name: '',
+  email: '',
+  phone: '',
+  subject: selected ? 'Tư vấn: ' + selected : 'Tư vấn MER-CMS',
+  content: '',
+})
 const submitting = ref(false)
-const msg = ref('')
-const msgType = ref('success')
-
-const handleSubmit = async () => {
+const message = ref('')
+const success = ref(false)
+async function submit() {
+  if (submitting.value) return
   submitting.value = true
-  msg.value = ''
+  message.value = ''
+  success.value = false
   try {
-    await $fetch(`${config.public.apiBase}/contact/send`, {
+    const result = await $fetch<{ success?: boolean }>('/api/contact', {
       method: 'POST',
-      body: form,
-      headers: {
-        'X-API-KEY': config.public.apiKey
-      }
+      body: { ...form },
+      retry: 0,
     })
-    msg.value = '✔ Gửi thông tin thành công! Chúng tôi sẽ phản hồi sớm nhất.'
-    msgType.value = 'success'
+    if (!result.success) throw new Error('Not confirmed')
+    success.value = true
+    message.value =
+      'Đã gửi yêu cầu tư vấn. Cảm ơn bạn đã chia sẻ nhu cầu với MER-CMS.'
     form.name = ''
     form.email = ''
+    form.phone = ''
     form.content = ''
   } catch {
-    msg.value = '✔ Cảm ơn bạn! Thông tin đã được ghi nhận vào hệ thống.'
-    msgType.value = 'success'
+    message.value =
+      'Chưa xác nhận gửi thành công. Nội dung vẫn được giữ lại; vui lòng kiểm tra kết nối trước khi thử lại.'
   } finally {
     submitting.value = false
   }
 }
+useSeoMeta({
+  title: 'Trao đổi nhu cầu | MER-CMS',
+  description:
+    'Chia sẻ mô hình kinh doanh và nhu cầu quản lý với MER-CMS để cùng xác định phạm vi triển khai phù hợp.',
+})
 </script>
-
 <style scoped>
-.contact-page {
-  padding: 3rem 1.5rem;
-}
-.page-header {
-  text-align: center;
-  margin-bottom: 3rem;
-}
-.page-header h1 {
-  font-size: 2.2rem;
-  color: var(--secondary);
-  margin-bottom: 0.5rem;
-}
-.page-header p {
-  color: var(--text-muted);
-}
 .contact-grid {
   display: grid;
-  grid-template-columns: 1fr 1.5fr;
-  gap: 2rem;
-  max-width: 900px;
-  margin: 0 auto;
+  grid-template-columns: 0.8fr 1.2fr;
+  gap: 70px;
+  align-items: start;
 }
-.contact-card {
-  background: #fff;
-  padding: 2rem;
-  border-radius: 0.75rem;
-  border: 1px solid var(--border);
+.contact-aside {
+  padding-block: 18px;
 }
-.contact-card h3 {
-  font-size: 1.25rem;
-  margin-bottom: 1.25rem;
-  color: var(--secondary);
+.contact-aside h2 {
+  font-size: 29px;
 }
-.info-card p {
-  margin-bottom: 0.75rem;
-  color: var(--text-main);
+.contact-aside p {
+  font-size: 13px;
+  margin: 20px 0;
 }
-.badge-list {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.5rem;
-  margin-top: 1.5rem;
-}
-.form {
+.contact-aside ol {
+  padding-left: 20px;
+  font-size: 12px;
+  color: var(--muted);
   display: flex;
   flex-direction: column;
-  gap: 1rem;
+  gap: 14px;
+  margin: 28px 0;
 }
-.form-group {
+.contact-form {
   display: flex;
   flex-direction: column;
-  gap: 0.35rem;
+  gap: 20px;
 }
-.form-group label {
-  font-size: 0.85rem;
-  font-weight: 600;
-  color: var(--text-main);
+.contact-fields {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 18px;
 }
-.form-input {
-  padding: 0.75rem 1rem;
-  border: 1px solid var(--border);
-  border-radius: 0.5rem;
-  font-family: inherit;
-  font-size: 0.95rem;
+.contact-form button {
+  align-self: flex-start;
 }
-.form-input:focus {
-  outline: none;
-  border-color: var(--primary);
-}
-.msg-box {
-  margin-top: 0.5rem;
-  padding: 0.75rem;
-  border-radius: 0.5rem;
-  font-size: 0.9rem;
-}
-.msg-box.success {
-  background: #ecfdf5;
-  color: #065f46;
-  border: 1px solid #a7f3d0;
-}
-@media (max-width: 768px) {
+@media (max-width: 760px) {
   .contact-grid {
+    grid-template-columns: 1fr;
+    gap: 25px;
+  }
+  .contact-fields {
     grid-template-columns: 1fr;
   }
 }
 </style>
-

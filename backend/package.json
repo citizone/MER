@@ -10,6 +10,7 @@
     },
     "scripts": {
         "dev": "node vite-build.mjs",
+        "build:mer": "node scripts/build-mer.mjs",
         "development": "node vite-build.mjs",
         "prod": "NODE_ENV=production node vite-build.mjs",
         "production": "NODE_ENV=production node vite-build.mjs",

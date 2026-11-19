@@ -1,34 +1,28 @@
 export default defineNuxtConfig({
   compatibilityDate: '2025-07-15',
   devtools: { enabled: false },
-
   app: {
     head: {
-      title: 'MER CMS - Next-Gen Multipurpose Agency & Digital Commerce',
+      htmlAttrs: { lang: 'vi' },
+      title: 'MER-CMS – Quản lý bán hàng và vận hành doanh nghiệp',
       meta: [
-        { charset: 'utf-8' },
         { name: 'viewport', content: 'width=device-width, initial-scale=1' },
-        { name: 'description', content: 'MER CMS - Powered by Nuxt 3, TypeScript and Headless Laravel Backend API.' }
+        { name: 'theme-color', content: '#2d5947' },
       ],
-      link: [
-        { rel: 'icon', type: 'image/x-icon', href: '/favicon.ico' },
-        { rel: 'preconnect', href: 'https://fonts.googleapis.com' },
-        { rel: 'preconnect', href: 'https://fonts.gstatic.com', crossorigin: '' },
-        { rel: 'stylesheet', href: 'https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@300;400;500;600;700;800&display=swap' }
-      ]
-    }
+      link: [{ rel: 'icon', type: 'image/svg+xml', href: '/favicon.svg' }],
+    },
   },
-
+  // The two public resources are proxied by fixed server routes. No API key is
+  // needed and no privileged credential is serialized into the browser payload.
   runtimeConfig: {
+    upstreamApiBase:
+      process.env.NUXT_UPSTREAM_API_BASE || 'https://api.mercms.shop/api/v2',
     public: {
-      apiBase: process.env.NUXT_PUBLIC_API_BASE || 'https://api.mercms.shop/api/v1',
-      adminUrl: process.env.NUXT_PUBLIC_ADMIN_URL || 'https://admin.mercms.shop',
+      adminUrl:
+        process.env.NUXT_PUBLIC_ADMIN_URL || 'https://admin.mercms.shop',
       siteUrl: process.env.NUXT_PUBLIC_SITE_URL || 'https://mercms.shop',
-      siteName: process.env.NUXT_PUBLIC_SITE_NAME || 'MER CMS',
-      apiKey: process.env.KEY_API || 'mer_api_key_2026_secret_mercms_shop'
-    }
+      siteName: process.env.NUXT_PUBLIC_SITE_NAME || 'MER-CMS',
+    },
   },
-
-  css: ['~/assets/css/main.css']
+  css: ['~/assets/css/main.css'],
 })
-

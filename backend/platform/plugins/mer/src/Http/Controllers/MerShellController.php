@@ -29,6 +29,7 @@ class MerShellController extends BaseController
 
         Assets::addScripts(['vue'])
             ->addStylesDirectly('vendor/core/plugins/mer/css/tabler-icons.min.css')
+            ->addStylesDirectly('vendor/core/plugins/mer/css/mer-app.css')
             ->addScriptsDirectly('vendor/core/plugins/mer/js/mer-app.js');
 
         $request = request();

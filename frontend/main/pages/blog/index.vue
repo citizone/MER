@@ -1,131 +1,80 @@
 <template>
-  <div class="blog-page container">
-    <div class="page-header">
-      <h1>Tin tức & Bài viết</h1>
-      <p>Cập nhật thông tin mới nhất từ hệ thống MER CMS</p>
+  <div class="container">
+    <header class="page-intro">
+      <span class="eyebrow">Góc vận hành</span>
+      <h1>Thêm góc nhìn.<br />Bớt vướng mắc mỗi ngày.</h1>
+      <p>
+        Bài viết và cập nhật từ MER-CMS về kinh doanh, sản phẩm và cách tổ chức
+        công việc.
+      </p>
+    </header>
+    <p v-if="status === 'pending'" class="empty-state" role="status">
+      Đang tải bài viết…
+    </p>
+    <div v-else-if="error" class="error-state" role="alert">
+      <p>Chưa tải được bài viết. Kiểm tra kết nối và thử lại.</p>
+      <button class="btn btn-outline" @click="refresh()">
+        Tải lại bài viết ↻
+      </button>
     </div>
-
-    <div v-if="loading" class="state-msg">Đang tải bài viết...</div>
-    <div v-else-if="posts.length === 0" class="state-msg">Chưa có bài viết nào được xuất bản.</div>
-
+    <div v-else-if="!data?.posts.length" class="empty-state">
+      Chưa có bài viết được xuất bản. Bạn có thể khám phá các giải pháp hoặc
+      trao đổi nhu cầu với MER-CMS.
+    </div>
     <div v-else class="post-grid">
-      <div v-for="post in posts" :key="post.id" class="post-card">
-        <div class="post-img" :style="{ backgroundImage: post.image ? `url(${post.image})` : 'none' }">
-          <span v-if="!post.image" class="placeholder-icon">MER</span>
-        </div>
-        <div class="post-body">
-          <span class="post-date">{{ formatDate(post.created_at) }}</span>
-          <h3>{{ post.name }}</h3>
-          <p>{{ post.description }}</p>
-        </div>
-      </div>
+      <article
+        v-for="post in data.posts"
+        :key="post.id"
+        class="panel post-card"
+      >
+        <span class="eyebrow">{{ formatDate(post.created_at) }}</span>
+        <h2>{{ post.name }}</h2>
+        <p>{{ post.description }}</p>
+      </article>
+    </div>
+    <div class="hero-actions">
+      <NuxtLink to="/services" class="btn btn-outline"
+        >Khám phá giải pháp →</NuxtLink
+      >
     </div>
   </div>
 </template>
-
 <script setup lang="ts">
-interface Post {
-  id: number
-  name: string
-  description?: string
-  image?: string
-  created_at: string
+const { data, status, error, refresh } = await useFetch('/api/posts')
+function formatDate(value: string) {
+  const date = new Date(value)
+  return Number.isNaN(date.getTime()) ? '' : date.toLocaleDateString('vi-VN')
 }
-
-const config = useRuntimeConfig()
-const posts = ref<Post[]>([])
-const loading = ref(true)
-
-onMounted(async () => {
-  try {
-    const res = await $fetch<{ data?: Post[] }>(`${config.public.apiBase}/posts`, {
-      headers: {
-        'X-API-KEY': config.public.apiKey
-      }
-    }).catch(() => null)
-
-    if (res?.data && Array.isArray(res.data)) {
-      posts.value = res.data
-    }
-  } catch (err) {
-    console.warn('API fetch warning:', err)
-  } finally {
-    loading.value = false
-  }
+useSeoMeta({
+  title: 'Góc vận hành | MER-CMS',
+  description:
+    'Bài viết và cập nhật từ MER-CMS về quản lý kinh doanh, sản phẩm và tổ chức công việc.',
 })
-
-const formatDate = (str: string) => {
-  if (!str) return ''
-  return new Date(str).toLocaleDateString('vi-VN')
-}
 </script>
-
 <style scoped>
-.blog-page {
-  padding: 3rem 1.5rem;
-}
-.page-header {
-  text-align: center;
-  margin-bottom: 3rem;
-}
-.page-header h1 {
-  font-size: 2.2rem;
-  color: var(--secondary);
-  margin-bottom: 0.5rem;
-}
-.page-header p {
-  color: var(--text-muted);
-}
-.state-msg {
-  text-align: center;
-  color: var(--text-muted);
-  padding: 3rem;
-}
 .post-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(320px, 1fr));
-  gap: 2rem;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 22px;
 }
-.post-card {
-  background: #fff;
-  border-radius: 0.75rem;
-  border: 1px solid var(--border);
-  overflow: hidden;
-  transition: transform 0.2s;
+.post-card h2 {
+  font-size: 23px;
+  margin-bottom: 18px;
 }
-.post-card:hover {
-  transform: translateY(-3px);
+.post-card p {
+  font-size: 13px;
 }
-.post-img {
-  height: 200px;
-  background-color: #f1f5f9;
-  background-size: cover;
-  background-position: center;
-  display: flex;
-  align-items: center;
-  justify-content: center;
+.error-state button {
+  margin-top: 14px;
 }
-.placeholder-icon {
-  font-size: 1.5rem;
-  font-weight: 800;
-  color: #cbd5e1;
+@media (max-width: 900px) {
+  .post-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
 }
-.post-body {
-  padding: 1.5rem;
-}
-.post-date {
-  font-size: 0.8rem;
-  color: var(--primary);
-  font-weight: 600;
-}
-.post-body h3 {
-  font-size: 1.2rem;
-  margin: 0.5rem 0;
-  color: var(--secondary);
-}
-.post-body p {
-  color: var(--text-muted);
-  font-size: 0.9rem;
+@media (max-width: 600px) {
+  .post-grid {
+    grid-template-columns: 1fr;
+  }
 }
 </style>
-

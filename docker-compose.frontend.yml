@@ -18,6 +18,7 @@ services:
     environment:
       PORT: 3000
       HOST: 0.0.0.0
+      NUXT_UPSTREAM_API_BASE: ${NUXT_UPSTREAM_API_BASE:-https://api.mercms.shop/api/v2}
       NUXT_PUBLIC_API_BASE: ${NUXT_PUBLIC_API_BASE:-https://api.mercms.shop/api/v1}
       NUXT_PUBLIC_ADMIN_URL: ${NUXT_PUBLIC_ADMIN_URL:-https://admin.mercms.shop}
       NUXT_PUBLIC_SITE_URL: ${NUXT_PUBLIC_SITE_URL:-https://mercms.shop}

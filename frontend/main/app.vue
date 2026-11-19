@@ -1,146 +1,96 @@
 <template>
   <div class="site-wrapper">
-    <header class="navbar">
-      <div class="container nav-container">
-        <NuxtLink to="/" class="brand">
-          <span class="brand-badge">MER</span>
-          <span class="brand-name">mercms.shop</span>
-        </NuxtLink>
-
-        <nav class="nav-links">
-          <NuxtLink to="/" class="nav-item">Trang chủ</NuxtLink>
-          <NuxtLink to="/services" class="nav-item">Dịch vụ</NuxtLink>
-          <NuxtLink to="/blog" class="nav-item">Tin tức</NuxtLink>
-          <NuxtLink to="/contact" class="nav-item">Liên hệ</NuxtLink>
+    <a class="skip-link" href="#main-content">Bỏ qua điều hướng</a>
+    <header class="site-header">
+      <div class="container header-inner">
+        <NuxtLink
+          to="/"
+          class="brand"
+          aria-label="MER-CMS · Trang chủ"
+          @click="menuOpen = false"
+          ><span class="brand-mark" aria-hidden="true">m<span>·</span></span
+          ><span>MER<span class="brand-light">CMS</span></span></NuxtLink
+        >
+        <button
+          class="menu-toggle"
+          :aria-expanded="menuOpen"
+          aria-controls="site-navigation"
+          @click="menuOpen = !menuOpen"
+        >
+          {{ menuOpen ? 'Đóng menu' : 'Menu' }}
+          <span aria-hidden="true">{{ menuOpen ? '×' : '☰' }}</span>
+        </button>
+        <nav
+          id="site-navigation"
+          class="site-nav"
+          :class="{ 'is-open': menuOpen }"
+          aria-label="Điều hướng chính"
+          @keydown.esc="menuOpen = false"
+        >
+          <NuxtLink to="/services" @click="menuOpen = false"
+            >Giải pháp</NuxtLink
+          >
+          <NuxtLink to="/experience" @click="menuOpen = false"
+            >Khám phá sản phẩm</NuxtLink
+          >
+          <NuxtLink to="/blog" @click="menuOpen = false">Góc vận hành</NuxtLink>
+          <NuxtLink to="/contact" @click="menuOpen = false">Liên hệ</NuxtLink>
+          <a :href="config.public.adminUrl" class="login-link">Đăng nhập →</a>
+          <NuxtLink
+            to="/contact"
+            class="btn btn-primary nav-cta"
+            @click="menuOpen = false"
+            >Trao đổi nhu cầu →</NuxtLink
+          >
         </nav>
-
-        <div class="nav-actions">
-          <a :href="config.public.adminUrl" target="_blank" class="btn btn-outline">Admin CMS</a>
-          <a href="https://docs.mercms.shop" target="_blank" class="btn btn-primary">API Docs</a>
-        </div>
       </div>
     </header>
-
-    <main class="main-content">
-      <NuxtPage />
-    </main>
-
-    <footer class="footer">
-      <div class="container footer-content">
-        <div class="footer-info">
-          <h3>MER CMS Platform</h3>
-          <p>Hệ sinh thái Quản trị Nội dung Headless đa nền tảng tối ưu hóa hiệu năng với Nuxt 3, TypeScript & Laravel Botble API.</p>
+    <main id="main-content"><NuxtPage /></main>
+    <footer class="site-footer">
+      <div class="container footer-grid">
+        <div>
+          <NuxtLink to="/" class="brand"
+            ><span class="brand-mark" aria-hidden="true">m<span>·</span></span
+            ><span>MER<span class="brand-light">CMS</span></span></NuxtLink
+          >
+          <p>Kết nối bán hàng.<br />Kiểm soát vận hành.</p>
         </div>
-        <div class="footer-links">
-          <h4>Subdomains</h4>
-          <ul>
-            <li><a href="https://admin.mercms.shop">admin.mercms.shop</a></li>
-            <li><a href="https://api.mercms.shop">api.mercms.shop</a></li>
-            <li><a href="https://docs.mercms.shop">docs.mercms.shop</a></li>
-            <li><a href="https://affiliate.mercms.shop">affiliate.mercms.shop</a></li>
-            <li><a href="https://controller.mercms.shop">controller.mercms.shop</a></li>
-            <li><a href="https://phpmyadmin.mercms.shop">phpmyadmin.mercms.shop</a></li>
-          </ul>
+        <div>
+          <h2>Sản phẩm</h2>
+          <NuxtLink to="/services">Giải pháp theo nhu cầu</NuxtLink
+          ><NuxtLink to="/experience">Trải nghiệm minh họa</NuxtLink
+          ><a :href="config.public.adminUrl">Đăng nhập quản trị</a>
+        </div>
+        <div>
+          <h2>Đồng hành</h2>
+          <NuxtLink to="/blog">Góc vận hành</NuxtLink
+          ><NuxtLink to="/contact">Trao đổi với MER-CMS</NuxtLink
+          ><a
+            href="https://docs.mercms.shop"
+            target="_blank"
+            rel="noopener noreferrer"
+            >Tài liệu tích hợp →</a
+          >
         </div>
       </div>
-      <div class="footer-bottom">
-        <p>&copy; 2026 MER CMS. All rights reserved. Docker Compose & Nginx Microservices Architecture.</p>
+      <div class="container footer-bottom">
+        <span>© {{ new Date().getFullYear() }} MER-CMS</span
+        ><span>Dành cho những người làm kinh doanh.</span>
       </div>
     </footer>
   </div>
 </template>
-
 <script setup lang="ts">
 const config = useRuntimeConfig()
+const menuOpen = ref(false)
+const route = useRoute()
+useHead(() => ({
+  link: [
+    {
+      rel: 'canonical',
+      href: config.public.siteUrl.replace(/\/$/, '') + route.path,
+    },
+  ],
+}))
+useSeoMeta({ ogSiteName: 'MER-CMS', ogLocale: 'vi_VN', ogType: 'website' })
 </script>
-
-<style scoped>
-.site-wrapper {
-  display: flex;
-  flex-direction: column;
-  min-height: 100vh;
-}
-.navbar {
-  background: #ffffff;
-  border-bottom: 1px solid var(--border);
-  position: sticky;
-  top: 0;
-  z-index: 50;
-}
-.nav-container {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  height: 70px;
-}
-.brand {
-  display: flex;
-  align-items: center;
-  gap: 0.6rem;
-  font-weight: 800;
-  font-size: 1.25rem;
-  color: var(--secondary);
-}
-.brand-badge {
-  background: var(--primary);
-  color: #fff;
-  padding: 0.2rem 0.5rem;
-  border-radius: 6px;
-  font-size: 0.85rem;
-}
-.nav-links {
-  display: flex;
-  gap: 2rem;
-}
-.nav-item {
-  color: var(--text-muted);
-  font-weight: 500;
-  transition: color 0.2s;
-}
-.nav-item:hover, .nav-item.router-link-active {
-  color: var(--primary);
-}
-.nav-actions {
-  display: flex;
-  gap: 0.75rem;
-}
-.main-content {
-  flex: 1;
-}
-.footer {
-  background: #0f172a;
-  color: #94a3b8;
-  padding: 3rem 0 1.5rem;
-  margin-top: 4rem;
-}
-.footer-content {
-  display: grid;
-  grid-template-columns: 2fr 1fr;
-  gap: 3rem;
-  padding-bottom: 2rem;
-  border-bottom: 1px solid #1e293b;
-}
-.footer-info h3 {
-  color: #f8fafc;
-  margin-bottom: 0.75rem;
-}
-.footer-links h4 {
-  color: #f8fafc;
-  margin-bottom: 0.75rem;
-}
-.footer-links ul {
-  list-style: none;
-  display: flex;
-  flex-direction: column;
-  gap: 0.4rem;
-}
-.footer-links a:hover {
-  color: #38bdf8;
-}
-.footer-bottom {
-  text-align: center;
-  padding-top: 1.5rem;
-  font-size: 0.85rem;
-}
-</style>
-
