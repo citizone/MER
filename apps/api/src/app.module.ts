@@ -1,0 +1,14 @@
+import { HealthController } from './health.controller';
+import { Global, Module } from '@nestjs/common';
+import { APP_GUARD } from '@nestjs/core';
+import { CatalogModule } from '@mer/backend-modules';
+import { DATABASE, createDatabase } from '@mer/backend-platform';
+import { SessionGuard } from './session.guard';
+
+@Global()
+@Module({ providers: [{ provide: DATABASE, useFactory: () => createDatabase().initialize() }], exports: [DATABASE] })
+class DatabaseModule {}
+
+@Module({ imports: [DatabaseModule, CatalogModule], controllers: [HealthController],
+  providers: [{ provide: APP_GUARD, useClass: SessionGuard }] })
+export class AppModule {}

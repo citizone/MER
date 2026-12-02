@@ -1,0 +1,27 @@
+name: Blueprint CI
+on: [push, pull_request]
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm client:generate && git diff --exit-code -- packages/api-client
+      - run: pnpm test && pnpm build
+      - name: Exercise Compose stack
+        env:
+          POSTGRES_PASSWORD: mer_ci_only
+        run: |
+          docker compose up -d --build
+          bash tests/e2e/smoke.sh
+      - if: always()
+        env:
+          POSTGRES_PASSWORD: mer_ci_only
+        run: docker compose down -v

@@ -1,0 +1,37 @@
+x-app: &app
+  build: { context: ., dockerfile: infra/docker/Dockerfile }
+  environment:
+    DATABASE_URL: postgresql://mer:${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD}@db:5432/mer
+  depends_on:
+    migrate: { condition: service_completed_successfully }
+services:
+  db:
+    image: postgres:16.11-bookworm
+    environment:
+      POSTGRES_DB: mer
+      POSTGRES_USER: mer
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD}
+    volumes: [mer-db:/var/lib/postgresql/data]
+    healthcheck:
+      test: [CMD-SHELL, "pg_isready -U mer -d mer"]
+      interval: 3s
+      timeout: 3s
+      retries: 20
+  migrate:
+    <<: *app
+    command: [pnpm, migrate]
+    depends_on:
+      db: {condition: service_healthy}
+  api:
+    <<: *app
+    ports: ["127.0.0.1:3001:3001"]
+  worker:
+    <<: *app
+    command: [pnpm, "dev:worker"]
+  web:
+    <<: *app
+    environment: {API_ORIGIN: "http://api:3001"}
+    command: [pnpm, --filter, "@mer/web", start]
+    ports: ["127.0.0.1:3000:3000"]
+volumes:
+  mer-db:

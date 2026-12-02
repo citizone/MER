@@ -1,6 +1,0 @@
-packages:
-  - 'main'
-  - 'affiliate'
-  - 'controller'
-allowBuilds:
-  esbuild: true
