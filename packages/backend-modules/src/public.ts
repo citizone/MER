@@ -15,3 +15,5 @@ export {
   validateModuleCatalog,
 } from './module-catalog';
 export type { ModuleClassification, ModuleGroup, ModuleTier, PackageTier } from './module-catalog';
+export { ProductSeoModule, PublicSeoController } from './modules/product-seo/public';
+export { PRODUCT_SEO_MANAGE, PRODUCT_SEO_PERMISSION, PRODUCT_SEO_READ } from './modules/product-seo/public';

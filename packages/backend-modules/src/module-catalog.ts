@@ -47,6 +47,14 @@ export const MODULE_CATALOG: readonly ModuleClassification[] = [
     dependencies: [],
   },
   {
+    slug: 'product-seo',
+    name: 'Product SEO',
+    group: 'E',
+    tier: 'extended',
+    packageTiers: ['growth', 'business', 'enterprise'],
+    dependencies: ['catalog'],
+  },
+  {
     slug: 'audit-activity',
     name: 'Audit & Activity',
     ...CORE_PLATFORM,
