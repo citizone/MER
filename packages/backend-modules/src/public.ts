@@ -6,3 +6,12 @@ export { AuditActivityModule } from './modules/audit-activity/audit-activity.mod
 export { AUDIT_READ_PERMISSION } from './modules/audit-activity/presentation/http/permission';
 export { UserAccountsModule } from './modules/user-accounts/user-accounts.module';
 export { USER_ACCOUNTS_PERMISSION } from './modules/user-accounts/presentation/http/permission';
+export {
+  MODULE_CATALOG,
+  getModuleClassification,
+  isModuleEnabledForPackage,
+  listModulesByGroup,
+  listModulesByTier,
+  validateModuleCatalog,
+} from './module-catalog';
+export type { ModuleClassification, ModuleGroup, ModuleTier, PackageTier } from './module-catalog';
