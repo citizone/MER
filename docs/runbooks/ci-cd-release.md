@@ -56,3 +56,14 @@ Also run lint/format checks configured in `packages/tooling` when present.
 - [ ] Staging smoke test passed; approvals recorded
 - [ ] Backup taken immediately before production migration
 - [ ] 30-minute post-deploy watch completed
+
+
+## 6. Production topology (Docker + Nginx + SSL)
+
+Sections 3-5 describe *what* is deployed and approved; the mechanics of
+the production host — the compose stack, nginx reverse proxy, Let's
+Encrypt issuance/renewal, pgAdmin access and `.env` secrets
+(ARCH-11..ARCH-17, ADR-0003) — live in
+[`deployment-docker-ssl.md`](deployment-docker-ssl.md). Follow that
+runbook for first-time provisioning and certificate operations; follow
+this one for the release itself.

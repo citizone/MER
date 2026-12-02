@@ -1,6 +1,10 @@
 node_modules/
 .next/
+# Secrets (ARCH-17): only the *.example templates are committed.
 .env
+.env.*
+!.env.example
+!.env.production.example
 *.tsbuildinfo
 dist/
 coverage/

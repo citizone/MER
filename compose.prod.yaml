@@ -1,9 +1,127 @@
+# Production overlay (ARCH-12..ARCH-16):
+#   docker compose -f compose.yaml -f compose.prod.yaml up -d
+# Only nginx publishes ports (80/443). api/web/db stay on the internal
+# mer-net network; pgAdmin stays on localhost under the "admin" profile.
+# Requires Docker Compose >= 2.24 (for the `!reset` tag used to unpublish
+# the api/web ports from the base file). Real secrets are mandatory: the
+# `:?` interpolations below abort `docker compose up` when .env is missing
+# values (see .env.production.example and ARCH-17).
+
+x-logging: &default-logging
+  driver: json-file
+  options:
+    max-size: "10m"
+    max-file: "3"
+
+x-prod-env: &prod-env
+  NODE_ENV: production
+  DATABASE_URL: postgres://${POSTGRES_USER:-mer}:${POSTGRES_PASSWORD:?POSTGRES_PASSWORD must be set in .env}@db:5432/${POSTGRES_DB:-mer}
+
 services:
-  api:
-    restart: unless-stopped
-  worker:
-    restart: unless-stopped
-  web:
-    restart: unless-stopped
   db:
     restart: unless-stopped
+    environment:
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?POSTGRES_PASSWORD must be set in .env}
+    deploy:
+      resources:
+        limits: { cpus: "2.0", memory: 1G }
+        reservations: { memory: 256M }
+
+  migrate:
+    restart: "no"
+
+  api:
+    restart: unless-stopped
+    ports: !reset []
+    environment: *prod-env
+    deploy:
+      resources:
+        limits: { cpus: "1.0", memory: 512M }
+        reservations: { memory: 128M }
+
+  worker:
+    restart: unless-stopped
+    environment: *prod-env
+    deploy:
+      resources:
+        limits: { cpus: "1.0", memory: 512M }
+        reservations: { memory: 128M }
+
+  web:
+    restart: unless-stopped
+    ports: !reset []
+    environment:
+      NODE_ENV: production
+      API_ORIGIN: "http://api:3001"
+      HEALTHCHECK_URL: "http://127.0.0.1:3000/"
+    deploy:
+      resources:
+        limits: { cpus: "1.0", memory: 512M }
+        reservations: { memory: 128M }
+
+  # Reverse proxy (ARCH-13). The only public entry point.
+  # Config: infra/nginx/nginx.conf + infra/nginx/templates/mer.conf.template
+  # (the official image renders templates with envsubst; only variables that
+  # exist in the container environment — DOMAIN — are substituted, nginx
+  # $variables pass through untouched).
+  nginx:
+    image: nginx:1.27-alpine
+    restart: unless-stopped
+    environment:
+      DOMAIN: ${DOMAIN:?DOMAIN must be set in .env}
+    ports: ["80:80", "443:443"]
+    volumes:
+      - ./infra/nginx/nginx.conf:/etc/nginx/nginx.conf:ro
+      - ./infra/nginx/templates:/etc/nginx/templates:ro
+      - mer-letsencrypt:/etc/letsencrypt:ro
+      - mer-certbot-www:/var/www/certbot:ro
+      - mer-nginx-signal:/var/run/nginx-signal
+    depends_on:
+      api: { condition: service_healthy }
+      web: { condition: service_healthy }
+    # The wrapper drops the image's stock default server, then runs a
+    # watcher: certbot's deploy hook drops a flag file in the shared
+    # mer-nginx-signal volume after a renewal, and nginx reloads within a
+    # minute without dropping connections.
+    command:
+      - sh
+      - -c
+      - |
+        rm -f /etc/nginx/conf.d/default.conf
+        ( while true; do
+            if [ -f /var/run/nginx-signal/.reload-nginx ]; then
+              rm -f /var/run/nginx-signal/.reload-nginx
+              nginx -s reload || true
+            fi
+            sleep 60
+          done ) &
+        exec nginx -g 'daemon off;'
+    logging: *default-logging
+    networks: [mer-net]
+    deploy:
+      resources:
+        limits: { cpus: "0.5", memory: 128M }
+
+  # Let's Encrypt (ARCH-14/ARCH-15). The long-running entrypoint renews
+  # every 12h via the webroot shared with nginx; the deploy hook signals
+  # nginx to reload (see the nginx service above). One-shot use from the
+  # host scripts overrides this entrypoint:
+  #   docker compose ... run --rm --entrypoint certbot certbot certonly ...
+  certbot:
+    image: certbot/certbot:v3.1.0
+    restart: unless-stopped
+    volumes:
+      - mer-letsencrypt:/etc/letsencrypt
+      - mer-certbot-www:/var/www/certbot
+      - mer-nginx-signal:/var/run/nginx-signal
+    entrypoint: ["/bin/sh", "-c", "trap exit TERM; while :; do certbot renew --webroot -w /var/www/certbot --deploy-hook 'touch /var/run/nginx-signal/.reload-nginx'; sleep 12h; done"]
+    logging: *default-logging
+    networks: [mer-net]
+
+  pgadmin:
+    restart: unless-stopped
+
+volumes:
+  mer-letsencrypt:
+  mer-certbot-www:
+  mer-nginx-signal:
