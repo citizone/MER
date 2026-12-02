@@ -14,3 +14,6 @@ export * from './observability/redaction';
 export * from './observability/logger';
 export * from './observability/tracing';
 export * from './observability/metrics';
+export * from './audit/audit-event';
+export * from './audit/diff';
+export * from './audit/audit-store';
