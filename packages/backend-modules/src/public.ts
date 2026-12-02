@@ -4,3 +4,5 @@ export { ArchitectureOperationsModule } from './modules/architecture-operations/
 export { TRACE_READ_PERMISSION } from './modules/architecture-operations/presentation/http/permission';
 export { AuditActivityModule } from './modules/audit-activity/audit-activity.module';
 export { AUDIT_READ_PERMISSION } from './modules/audit-activity/presentation/http/permission';
+export { UserAccountsModule } from './modules/user-accounts/user-accounts.module';
+export { USER_ACCOUNTS_PERMISSION } from './modules/user-accounts/presentation/http/permission';
