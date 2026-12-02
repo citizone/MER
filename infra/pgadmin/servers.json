@@ -1,0 +1,14 @@
+{
+  "Servers": {
+    "1": {
+      "Name": "MER PostgreSQL (docker: db)",
+      "Group": "Servers",
+      "Host": "db",
+      "Port": 5432,
+      "MaintenanceDB": "mer",
+      "Username": "mer",
+      "SSLMode": "prefer",
+      "Comment": "Pre-registered by infra/pgadmin/servers.json (ARCH-16). Password is asked on first connect; it is the POSTGRES_PASSWORD from .env."
+    }
+  }
+}
