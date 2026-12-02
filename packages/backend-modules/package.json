@@ -1,0 +1,10 @@
+{
+  "name": "@mer/backend-modules",
+  "version": "0.1.0",
+  "private": true,
+  "main": "src/modules/catalog/public.ts",
+  "dependencies": {
+    "@nestjs/common": "11.1.12",
+    "@mer/backend-platform": "workspace:*"
+  }
+}
