@@ -1,5 +1,5 @@
-import { TraceStore, traceStep } from '@mer/backend-platform';
-import type { OutboxEnvelope } from '@mer/backend-platform';
+import { TraceStore, traceStep } from "@mer/backend-platform";
+import type { OutboxEnvelope } from "@mer/backend-platform";
 
 /**
  * Worker-side half of correlation tracing (ARCH-06): every job handler runs
@@ -7,10 +7,17 @@ import type { OutboxEnvelope } from '@mer/backend-platform';
  * in a background job is findable from the id created at the API edge.
  */
 export async function runTracedJob<T>(
-  store: TraceStore,
-  envelope: OutboxEnvelope<unknown>,
-  stepName: string,
-  handler: () => Promise<T> | T,
+    store: TraceStore,
+    envelope: OutboxEnvelope<unknown>,
+    stepName: string,
+    handler: () => Promise<T> | T,
 ): Promise<T> {
-  return traceStep(store, envelope.tenantId, envelope.correlationId, stepName, 'worker', handler);
+    return traceStep(
+        store,
+        envelope.tenantId,
+        envelope.correlationId,
+        stepName,
+        "worker",
+        handler,
+    );
 }

@@ -1,6 +1,13 @@
-import type { Metadata } from 'next';
-import type { ReactNode } from 'react';
-export const metadata: Metadata = {title: 'MER ERP', robots: {index: false, follow: false}};
-export default function Layout({children}: {children: ReactNode}) {
-  return <html lang="vi"><body>{children}</body></html>;
+import type { Metadata } from "next";
+import type { ReactNode } from "react";
+export const metadata: Metadata = {
+    title: "MER ERP",
+    robots: { index: false, follow: false },
+};
+export default function Layout({ children }: { children: ReactNode }) {
+    return (
+        <html lang="vi">
+            <body>{children}</body>
+        </html>
+    );
 }
