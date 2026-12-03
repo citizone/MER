@@ -18,3 +18,7 @@ export { POS_SALES_PERMISSION } from './modules/pos-sales/presentation/http/perm
 export { PosSalesService } from './modules/pos-sales/application/pos-sales.service';
 export { PosCheckoutService } from './modules/pos-sales/application/pos-checkout.service';
 export { InMemoryPosStore } from './modules/pos-sales/application/pos-store';
+export { B2bSalesModule } from './modules/b2b-sales/b2b-sales.module';
+export { B2B_SALES_PERMISSION } from './modules/b2b-sales/presentation/http/permission';
+export { B2bSalesService } from './modules/b2b-sales/application/b2b-sales.service';
+export { InMemoryB2bSalesStore } from './modules/b2b-sales/application/b2b-sales-store';
