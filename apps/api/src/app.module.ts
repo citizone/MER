@@ -1,7 +1,7 @@
 import { HealthController } from './health.controller';
 import { Global, Module } from '@nestjs/common';
 import { APP_GUARD } from '@nestjs/core';
-import { AccountingModule, ArchitectureOperationsModule, AuditActivityModule, CatalogInventoryModule, CatalogModule, CustomerCrmModule, PosSalesModule, ProductSeoModule, UserAccountsModule } from '@mer/backend-modules';
+import { AccountingModule, AdvancedWarehouseModule, ArchitectureOperationsModule, AuditActivityModule, B2bSalesModule, CatalogInventoryModule, CatalogModule, CustomerCrmModule, FinanceReceivablesModule, OmnichannelModule, PosSalesModule, ProductSeoModule, PurchasingModule, UserAccountsModule } from '@mer/backend-modules';
 import { DATABASE, createDatabase } from '@mer/backend-platform';
 import { SessionGuard } from './session.guard';
 
@@ -9,6 +9,6 @@ import { SessionGuard } from './session.guard';
 @Module({ providers: [{ provide: DATABASE, useFactory: () => createDatabase().initialize() }], exports: [DATABASE] })
 class DatabaseModule {}
 
-@Module({ imports: [DatabaseModule, CatalogModule, ArchitectureOperationsModule, AuditActivityModule, UserAccountsModule, ProductSeoModule, CatalogInventoryModule, CustomerCrmModule, AccountingModule, PosSalesModule], controllers: [HealthController],
+@Module({ imports: [DatabaseModule, CatalogModule, ArchitectureOperationsModule, AuditActivityModule, UserAccountsModule, ProductSeoModule, CatalogInventoryModule, CustomerCrmModule, AccountingModule, PosSalesModule, PurchasingModule, AdvancedWarehouseModule, FinanceReceivablesModule, OmnichannelModule, B2bSalesModule], controllers: [HealthController],
   providers: [{ provide: APP_GUARD, useClass: SessionGuard }] })
 export class AppModule {}

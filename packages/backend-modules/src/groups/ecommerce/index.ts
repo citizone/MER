@@ -10,3 +10,7 @@ export { CatalogModule } from './modules/catalog/catalog.module';
 export { PRODUCT_LIST_PERMISSION } from './modules/catalog/presentation/http/permission';
 export { ProductSeoModule, PublicSeoController } from './modules/product-seo/public';
 export { PRODUCT_SEO_MANAGE, PRODUCT_SEO_PERMISSION, PRODUCT_SEO_READ } from './modules/product-seo/public';
+export { OmnichannelModule } from './modules/omnichannel/omnichannel.module';
+export { OMNICHANNEL_PERMISSION } from './modules/omnichannel/presentation/http/permission';
+export { OmnichannelService } from './modules/omnichannel/application/omnichannel.service';
+export { InMemoryOmnichannelStore } from './modules/omnichannel/application/omnichannel-store';

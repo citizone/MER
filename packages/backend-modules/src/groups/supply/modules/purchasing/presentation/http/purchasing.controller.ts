@@ -1,0 +1,141 @@
+import { Body, Controller, Get, Inject, Param, ParseUUIDPipe, Patch, Post, Query, SetMetadata } from '@nestjs/common';
+import { PurchasingService } from '../../application/purchasing.service';
+import type { PurchaseOrderStatus } from '../../domain/purchasing';
+import { PURCHASING_PERMISSION } from './permission';
+
+interface SupplierBody {
+  code: string;
+  name: string;
+  taxCode?: string;
+  contactName?: string;
+  email?: string;
+  phone?: string;
+  address?: string;
+  paymentTermDays?: number;
+  actorId?: string;
+}
+
+interface OrderBody {
+  supplierId: string;
+  warehouseId: string;
+  lines: { sku: string; quantity: number; unitCost: number; vatRate?: number }[];
+  expectedDate?: number;
+  note?: string;
+  actorId?: string;
+}
+
+/**
+ * Purchasing API (PUR): suppliers, purchase orders and goods receipts.
+ * Lists follow the ARCH-03 standard pagination; writes declare the
+ * purchasing.manage permission.
+ */
+@Controller({ path: 'orgs/:orgId/purchasing', version: '1' })
+export class PurchasingController {
+  constructor(@Inject(PurchasingService) private readonly purchasing: PurchasingService) {}
+
+  @Post('suppliers')
+  @SetMetadata(PURCHASING_PERMISSION, 'purchasing.manage')
+  async createSupplier(@Param('orgId', new ParseUUIDPipe()) orgId: string, @Body() body: SupplierBody) {
+    return { data: this.purchasing.createSupplier(orgId, body, { actorId: body.actorId }) };
+  }
+
+  @Get('suppliers')
+  @SetMetadata(PURCHASING_PERMISSION, 'purchasing.read')
+  async listSuppliers(
+    @Param('orgId', new ParseUUIDPipe()) orgId: string,
+    @Query('search') search?: string,
+    @Query('page') page?: string,
+    @Query('pageSize') pageSize?: string,
+  ) {
+    return { data: this.purchasing.listSuppliers(orgId, { search }, { page, pageSize }) };
+  }
+
+  @Get('suppliers/:supplierId')
+  @SetMetadata(PURCHASING_PERMISSION, 'purchasing.read')
+  async getSupplier(
+    @Param('orgId', new ParseUUIDPipe()) orgId: string,
+    @Param('supplierId', new ParseUUIDPipe()) supplierId: string,
+  ) {
+    return { data: this.purchasing.getSupplier(orgId, supplierId) };
+  }
+
+  @Patch('suppliers/:supplierId')
+  @SetMetadata(PURCHASING_PERMISSION, 'purchasing.manage')
+  async updateSupplier(
+    @Param('orgId', new ParseUUIDPipe()) orgId: string,
+    @Param('supplierId', new ParseUUIDPipe()) supplierId: string,
+    @Body() body: Partial<SupplierBody>,
+  ) {
+    return { data: this.purchasing.updateSupplier(orgId, supplierId, body) };
+  }
+
+  @Post('orders')
+  @SetMetadata(PURCHASING_PERMISSION, 'purchasing.manage')
+  async createOrder(@Param('orgId', new ParseUUIDPipe()) orgId: string, @Body() body: OrderBody) {
+    return { data: this.purchasing.createPurchaseOrder(orgId, body, { actorId: body.actorId }) };
+  }
+
+  @Get('orders')
+  @SetMetadata(PURCHASING_PERMISSION, 'purchasing.read')
+  async listOrders(
+    @Param('orgId', new ParseUUIDPipe()) orgId: string,
+    @Query('supplierId') supplierId?: string,
+    @Query('status') status?: PurchaseOrderStatus,
+    @Query('page') page?: string,
+    @Query('pageSize') pageSize?: string,
+  ) {
+    return { data: this.purchasing.listPurchaseOrders(orgId, { supplierId, status }, { page, pageSize }) };
+  }
+
+  @Get('orders/:orderId')
+  @SetMetadata(PURCHASING_PERMISSION, 'purchasing.read')
+  async getOrder(
+    @Param('orgId', new ParseUUIDPipe()) orgId: string,
+    @Param('orderId', new ParseUUIDPipe()) orderId: string,
+  ) {
+    return { data: this.purchasing.getPurchaseOrder(orgId, orderId) };
+  }
+
+  @Post('orders/:orderId/approve')
+  @SetMetadata(PURCHASING_PERMISSION, 'purchasing.manage')
+  async approveOrder(
+    @Param('orgId', new ParseUUIDPipe()) orgId: string,
+    @Param('orderId', new ParseUUIDPipe()) orderId: string,
+    @Body() body: { actorId?: string },
+  ) {
+    return { data: this.purchasing.approvePurchaseOrder(orgId, orderId, { actorId: body?.actorId }) };
+  }
+
+  @Post('orders/:orderId/cancel')
+  @SetMetadata(PURCHASING_PERMISSION, 'purchasing.manage')
+  async cancelOrder(
+    @Param('orgId', new ParseUUIDPipe()) orgId: string,
+    @Param('orderId', new ParseUUIDPipe()) orderId: string,
+    @Body() body: { actorId?: string },
+  ) {
+    return { data: this.purchasing.cancelPurchaseOrder(orgId, orderId, { actorId: body?.actorId }) };
+  }
+
+  @Post('orders/:orderId/receipts')
+  @SetMetadata(PURCHASING_PERMISSION, 'purchasing.manage')
+  async receiveGoods(
+    @Param('orgId', new ParseUUIDPipe()) orgId: string,
+    @Param('orderId', new ParseUUIDPipe()) orderId: string,
+    @Body() body: { lines: { sku: string; quantity: number }[]; actorId?: string; correlationId?: string },
+  ) {
+    return {
+      data: this.purchasing.receiveGoods(orgId, orderId, { lines: body.lines }, { actorId: body.actorId, correlationId: body.correlationId }),
+    };
+  }
+
+  @Get('receipts')
+  @SetMetadata(PURCHASING_PERMISSION, 'purchasing.read')
+  async listReceipts(
+    @Param('orgId', new ParseUUIDPipe()) orgId: string,
+    @Query('purchaseOrderId') purchaseOrderId?: string,
+    @Query('page') page?: string,
+    @Query('pageSize') pageSize?: string,
+  ) {
+    return { data: this.purchasing.listReceipts(orgId, { purchaseOrderId }, { page, pageSize }) };
+  }
+}

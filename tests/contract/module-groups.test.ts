@@ -1,15 +1,23 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import {
+  AdvancedWarehouseModule,
   ArchitectureOperationsModule,
   AuditActivityModule,
+  B2bSalesModule,
   CatalogModule,
+  FinanceReceivablesModule,
+  OmnichannelModule,
   ProductSeoModule,
   PublicSeoController,
+  PurchasingModule,
   UserAccountsModule,
 } from '../../packages/backend-modules/src/public';
 import * as systemGroup from '../../packages/backend-modules/src/groups/system';
 import * as ecommerceGroup from '../../packages/backend-modules/src/groups/ecommerce';
+import * as supplyGroup from '../../packages/backend-modules/src/groups/supply';
+import * as financeGroup from '../../packages/backend-modules/src/groups/finance';
+import * as salesGroup from '../../packages/backend-modules/src/groups/sales';
 import {
   GROUP_FOLDERS,
   MODULE_CATALOG,
@@ -32,7 +40,19 @@ test('group folders match the catalog classification', () => {
   );
   assert.deepEqual(
     listModulesByFolder('ecommerce').map((entry) => entry.slug).sort(),
-    ['catalog', 'product-seo'],
+    ['catalog', 'omnichannel', 'product-seo'],
+  );
+  assert.deepEqual(
+    listModulesByFolder('supply').map((entry) => entry.slug).sort(),
+    ['advanced-warehouse', 'catalog-inventory', 'purchasing'],
+  );
+  assert.deepEqual(
+    listModulesByFolder('finance').map((entry) => entry.slug).sort(),
+    ['accounting', 'finance-receivables'],
+  );
+  assert.deepEqual(
+    listModulesByFolder('sales').map((entry) => entry.slug).sort(),
+    ['b2b-sales', 'customer-crm', 'pos-sales'],
   );
 });
 
@@ -43,16 +63,24 @@ test('group barrels export the module classes of their group', () => {
   assert.equal(ecommerceGroup.CatalogModule, CatalogModule);
   assert.equal(ecommerceGroup.ProductSeoModule, ProductSeoModule);
   assert.equal(ecommerceGroup.PublicSeoController, PublicSeoController);
+  // Batch-2 modules are exported by their own group barrels.
+  assert.equal(supplyGroup.PurchasingModule, PurchasingModule);
+  assert.equal(supplyGroup.AdvancedWarehouseModule, AdvancedWarehouseModule);
+  assert.equal(financeGroup.FinanceReceivablesModule, FinanceReceivablesModule);
+  assert.equal(ecommerceGroup.OmnichannelModule, OmnichannelModule);
+  assert.equal(salesGroup.B2bSalesModule, B2bSalesModule);
   // A barrel never leaks the other group's modules.
   assert.equal((systemGroup as Record<string, unknown>).CatalogModule, undefined);
   assert.equal((ecommerceGroup as Record<string, unknown>).UserAccountsModule, undefined);
+  assert.equal((supplyGroup as Record<string, unknown>).B2bSalesModule, undefined);
+  assert.equal((salesGroup as Record<string, unknown>).PurchasingModule, undefined);
 });
 
 interface RouteEntry {
   method: 'GET' | 'POST' | 'PATCH' | 'PUT' | 'DELETE';
   path: string;
   permission: string;
-  since: 'existing' | 'ARCH-18';
+  since: 'existing' | 'ARCH-18' | 'batch-2';
 }
 
 const route = (method: RouteEntry['method'], path: string, permission: string, since: RouteEntry['since'] = 'existing'): RouteEntry => ({
@@ -169,6 +197,78 @@ export const ROUTE_INVENTORY: Record<string, RouteEntry[]> = {
     route('GET', '/orgs/:orgId/accounting/trial-balance', 'accounting.read'),
     route('POST', '/orgs/:orgId/accounting/periods/:period/lock', 'accounting.manage'),
   ],
+  purchasing: [
+    route('POST', '/orgs/:orgId/purchasing/suppliers', 'purchasing.manage', 'batch-2'),
+    route('GET', '/orgs/:orgId/purchasing/suppliers', 'purchasing.read', 'batch-2'),
+    route('GET', '/orgs/:orgId/purchasing/suppliers/:supplierId', 'purchasing.read', 'batch-2'),
+    route('PATCH', '/orgs/:orgId/purchasing/suppliers/:supplierId', 'purchasing.manage', 'batch-2'),
+    route('POST', '/orgs/:orgId/purchasing/orders', 'purchasing.manage', 'batch-2'),
+    route('GET', '/orgs/:orgId/purchasing/orders', 'purchasing.read', 'batch-2'),
+    route('GET', '/orgs/:orgId/purchasing/orders/:orderId', 'purchasing.read', 'batch-2'),
+    route('POST', '/orgs/:orgId/purchasing/orders/:orderId/approve', 'purchasing.manage', 'batch-2'),
+    route('POST', '/orgs/:orgId/purchasing/orders/:orderId/cancel', 'purchasing.manage', 'batch-2'),
+    route('POST', '/orgs/:orgId/purchasing/orders/:orderId/receipts', 'purchasing.manage', 'batch-2'),
+    route('GET', '/orgs/:orgId/purchasing/receipts', 'purchasing.read', 'batch-2'),
+  ],
+  'advanced-warehouse': [
+    route('POST', '/orgs/:orgId/warehouse/zones', 'advanced-warehouse.manage', 'batch-2'),
+    route('GET', '/orgs/:orgId/warehouse/zones', 'advanced-warehouse.read', 'batch-2'),
+    route('POST', '/orgs/:orgId/warehouse/bins', 'advanced-warehouse.manage', 'batch-2'),
+    route('GET', '/orgs/:orgId/warehouse/bins', 'advanced-warehouse.read', 'batch-2'),
+    route('PUT', '/orgs/:orgId/warehouse/assignments', 'advanced-warehouse.manage', 'batch-2'),
+    route('GET', '/orgs/:orgId/warehouse/assignments', 'advanced-warehouse.read', 'batch-2'),
+    route('GET', '/orgs/:orgId/warehouse/putaway-suggestions', 'advanced-warehouse.read', 'batch-2'),
+    route('POST', '/orgs/:orgId/warehouse/pick-tasks', 'advanced-warehouse.manage', 'batch-2'),
+    route('GET', '/orgs/:orgId/warehouse/pick-tasks', 'advanced-warehouse.read', 'batch-2'),
+    route('GET', '/orgs/:orgId/warehouse/pick-tasks/:taskId', 'advanced-warehouse.read', 'batch-2'),
+    route('POST', '/orgs/:orgId/warehouse/pick-tasks/:taskId/confirm', 'advanced-warehouse.manage', 'batch-2'),
+    route('POST', '/orgs/:orgId/warehouse/count-sessions', 'advanced-warehouse.manage', 'batch-2'),
+    route('GET', '/orgs/:orgId/warehouse/count-sessions', 'advanced-warehouse.read', 'batch-2'),
+    route('GET', '/orgs/:orgId/warehouse/count-sessions/:sessionId', 'advanced-warehouse.read', 'batch-2'),
+    route('POST', '/orgs/:orgId/warehouse/count-sessions/:sessionId/counts', 'advanced-warehouse.manage', 'batch-2'),
+    route('POST', '/orgs/:orgId/warehouse/count-sessions/:sessionId/close', 'advanced-warehouse.manage', 'batch-2'),
+  ],
+  'finance-receivables': [
+    route('GET', '/orgs/:orgId/finance/receivables', 'finance-receivables.read', 'batch-2'),
+    route('POST', '/orgs/:orgId/finance/receivables', 'finance-receivables.manage', 'batch-2'),
+    route('GET', '/orgs/:orgId/finance/payables', 'finance-receivables.read', 'batch-2'),
+    route('POST', '/orgs/:orgId/finance/payables', 'finance-receivables.manage', 'batch-2'),
+    route('GET', '/orgs/:orgId/finance/documents/:documentId', 'finance-receivables.read', 'batch-2'),
+    route('POST', '/orgs/:orgId/finance/payments', 'finance-receivables.manage', 'batch-2'),
+    route('GET', '/orgs/:orgId/finance/payments', 'finance-receivables.read', 'batch-2'),
+    route('GET', '/orgs/:orgId/finance/payments/:paymentId', 'finance-receivables.read', 'batch-2'),
+    route('GET', '/orgs/:orgId/finance/aging', 'finance-receivables.read', 'batch-2'),
+    route('POST', '/orgs/:orgId/finance/bank-reconciliation/lines', 'finance-receivables.manage', 'batch-2'),
+    route('GET', '/orgs/:orgId/finance/bank-reconciliation/lines', 'finance-receivables.read', 'batch-2'),
+    route('POST', '/orgs/:orgId/finance/bank-reconciliation/auto-match', 'finance-receivables.manage', 'batch-2'),
+    route('POST', '/orgs/:orgId/finance/bank-reconciliation/lines/:lineId/match', 'finance-receivables.manage', 'batch-2'),
+  ],
+  omnichannel: [
+    route('POST', '/orgs/:orgId/omnichannel/channels', 'omnichannel.manage', 'batch-2'),
+    route('GET', '/orgs/:orgId/omnichannel/channels', 'omnichannel.read', 'batch-2'),
+    route('GET', '/orgs/:orgId/omnichannel/channels/:channelId', 'omnichannel.read', 'batch-2'),
+    route('PATCH', '/orgs/:orgId/omnichannel/channels/:channelId', 'omnichannel.manage', 'batch-2'),
+    route('GET', '/orgs/:orgId/omnichannel/channels/:channelId/availability', 'omnichannel.read', 'batch-2'),
+    route('POST', '/orgs/:orgId/omnichannel/orders/import', 'omnichannel.manage', 'batch-2'),
+    route('GET', '/orgs/:orgId/omnichannel/orders', 'omnichannel.read', 'batch-2'),
+    route('GET', '/orgs/:orgId/omnichannel/orders/:orderId', 'omnichannel.read', 'batch-2'),
+  ],
+  'b2b-sales': [
+    route('POST', '/orgs/:orgId/b2b/price-list', 'b2b-sales.manage', 'batch-2'),
+    route('GET', '/orgs/:orgId/b2b/price-list', 'b2b-sales.read', 'batch-2'),
+    route('POST', '/orgs/:orgId/b2b/quotations', 'b2b-sales.manage', 'batch-2'),
+    route('GET', '/orgs/:orgId/b2b/quotations', 'b2b-sales.read', 'batch-2'),
+    route('GET', '/orgs/:orgId/b2b/quotations/:quotationId', 'b2b-sales.read', 'batch-2'),
+    route('POST', '/orgs/:orgId/b2b/quotations/:quotationId/send', 'b2b-sales.manage', 'batch-2'),
+    route('POST', '/orgs/:orgId/b2b/quotations/:quotationId/accept', 'b2b-sales.manage', 'batch-2'),
+    route('POST', '/orgs/:orgId/b2b/quotations/:quotationId/orders', 'b2b-sales.manage', 'batch-2'),
+    route('GET', '/orgs/:orgId/b2b/orders', 'b2b-sales.read', 'batch-2'),
+    route('GET', '/orgs/:orgId/b2b/orders/:orderId', 'b2b-sales.read', 'batch-2'),
+    route('POST', '/orgs/:orgId/b2b/orders/:orderId/deliver', 'b2b-sales.manage', 'batch-2'),
+    route('POST', '/orgs/:orgId/b2b/orders/:orderId/invoices', 'b2b-sales.manage', 'batch-2'),
+    route('GET', '/orgs/:orgId/b2b/invoices', 'b2b-sales.read', 'batch-2'),
+    route('GET', '/orgs/:orgId/b2b/invoices/:invoiceId', 'b2b-sales.read', 'batch-2'),
+  ],
 };
 
 test('route inventory covers every catalog module with the ARCH-18 minimum surface', () => {
@@ -193,4 +293,9 @@ test('route inventory covers every catalog module with the ARCH-18 minimum surfa
   assert.ok(added('audit-activity') >= 2, 'event detail + alerts added');
   assert.ok(added('user-accounts') >= 5, 'list/get/profile/close added');
   assert.ok(added('product-seo') >= 3, 'admin lists added');
+  // The batch-2 modules register their full REST surface.
+  const batch2 = (slug: string) => ROUTE_INVENTORY[slug]!.filter((r) => r.since === 'batch-2').length;
+  for (const slug of ['purchasing', 'advanced-warehouse', 'finance-receivables', 'omnichannel', 'b2b-sales']) {
+    assert.ok(batch2(slug) >= 8, `${slug} batch-2 routes registered`);
+  }
 });
