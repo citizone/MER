@@ -30,8 +30,8 @@ export const ALL_PACKAGE_TIERS: readonly PackageTier[] = [
  * src/groups/<folder>/modules/<slug>. `system`, `ecommerce`, `sales`,
  * `supply` and `finance` exist today (batch-1 added sales, supply and
  * finance); batch-3 added `people` (group B) and `operations` (group F),
- * and `multi-company` joined `system`. Only `industry` remains a reserved
- * roadmap folder and holds no modules yet.
+ * and `multi-company` joined `system`. Batch-4 populated the last
+ * reserved folder, `industry`, with the five trade verticals.
  */
 export type ModuleFolder =
     | "system"
@@ -75,6 +75,11 @@ export const GROUP_FOLDERS: Readonly<Record<string, ModuleFolder>> = {
     "projects-tasks": "operations",
     "documents-approvals": "operations",
     "multi-company": "system",
+    "services-booking": "industry",
+    "fnb-kitchen": "industry",
+    "manufacturing-quality": "industry",
+    "assets-maintenance": "industry",
+    "delivery-cod": "industry",
 };
 
 export interface ModuleClassification {
@@ -267,6 +272,51 @@ export const MODULE_CATALOG: readonly ModuleClassification[] = [
         packageTiers: ["growth", "business", "enterprise"],
         dependencies: ["accounting"],
         folder: "system",
+    },
+    {
+        slug: "services-booking",
+        name: "Services & Booking",
+        group: "D",
+        tier: "extended",
+        packageTiers: ["growth", "business", "enterprise"],
+        dependencies: ["hrm-payroll", "customer-crm", "accounting"],
+        folder: "industry",
+    },
+    {
+        slug: "fnb-kitchen",
+        name: "F&B & Kitchen",
+        group: "D",
+        tier: "extended",
+        packageTiers: ["growth", "business", "enterprise"],
+        dependencies: ["pos-sales", "catalog-inventory"],
+        folder: "industry",
+    },
+    {
+        slug: "manufacturing-quality",
+        name: "Manufacturing & Quality",
+        group: "E",
+        tier: "extended",
+        packageTiers: ["growth", "business", "enterprise"],
+        dependencies: ["catalog-inventory"],
+        folder: "industry",
+    },
+    {
+        slug: "assets-maintenance",
+        name: "Assets & Maintenance",
+        group: "F",
+        tier: "extended",
+        packageTiers: ["growth", "business", "enterprise"],
+        dependencies: ["hrm-payroll"],
+        folder: "industry",
+    },
+    {
+        slug: "delivery-cod",
+        name: "Delivery & COD",
+        group: "D",
+        tier: "extended",
+        packageTiers: ["growth", "business", "enterprise"],
+        dependencies: ["b2b-sales", "omnichannel"],
+        folder: "industry",
     },
 ];
 
