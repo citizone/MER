@@ -1,6 +1,7 @@
 /**
- * Domain event registry (batch-1): the single source of truth for the
- * business events MER modules publish and consume to work together.
+ * Domain event registry (batch-1 + batch-2): the single source of truth
+ * for the business events MER modules publish and consume to work
+ * together.
  *
  * Every event travels in a DomainEventEnvelope that always carries the
  * tenant id and a correlation id, so one business transaction can be
@@ -94,6 +95,112 @@ export interface AccountingJournalPostedPayload {
   referenceId?: string;
 }
 
+// ── Batch-2 events: purchasing, warehouse, finance, omnichannel, B2B ──
+
+export interface PurOrderApprovedPayload {
+  purchaseOrderId: string;
+  supplierId: string;
+  warehouseId: string;
+  /** Goods amount before VAT (VND). */
+  subtotal: number;
+  vatAmount: number;
+  /** subtotal + vatAmount (VND). */
+  total: number;
+  lineCount: number;
+}
+
+export interface PurGoodsReceivedLine {
+  sku: string;
+  quantity: number;
+  /** Purchase price per unit before VAT (VND). */
+  unitCost: number;
+  vatRate: number;
+}
+
+export interface PurGoodsReceivedPayload {
+  purchaseOrderId: string;
+  /** The goods receipt document id; consumers key idempotency on it. */
+  receiptId: string;
+  supplierId: string;
+  warehouseId: string;
+  /** Supplier payment terms in days, for the payable due date. */
+  paymentTermDays: number;
+  subtotal: number;
+  vatAmount: number;
+  total: number;
+  lines: PurGoodsReceivedLine[];
+}
+
+export interface FinPaymentAllocationPayload {
+  documentId: string;
+  amount: number;
+}
+
+export interface FinPaymentReceivedPayload {
+  paymentId: string;
+  /** CRM customer id the payment came from. */
+  customerId: string;
+  method: string;
+  /** Total amount applied to documents (VND). */
+  amount: number;
+  allocations: FinPaymentAllocationPayload[];
+}
+
+export interface FinPaymentMadePayload {
+  paymentId: string;
+  /** Supplier id the payment went to. */
+  supplierId: string;
+  method: string;
+  amount: number;
+  allocations: FinPaymentAllocationPayload[];
+}
+
+export interface OmniOrderImportedPayload {
+  channelId: string;
+  channelType: string;
+  externalOrderId: string;
+  /** Internal order id created for the imported order. */
+  orderId: string;
+  customerId: string;
+  warehouseId: string;
+  subtotal: number;
+  vatAmount: number;
+  total: number;
+  lineCount: number;
+}
+
+export interface B2bOrderConfirmedPayload {
+  orderId: string;
+  quotationId: string;
+  customerId: string;
+  warehouseId: string;
+  subtotal: number;
+  vatAmount: number;
+  total: number;
+}
+
+export interface B2bInvoiceIssuedPayload {
+  invoiceId: string;
+  orderId: string;
+  customerId: string;
+  /** Epoch milliseconds the invoice falls due. */
+  dueDate: number;
+  subtotal: number;
+  vatAmount: number;
+  total: number;
+}
+
+export interface WarehouseCountVariancePayload {
+  countSessionId: string;
+  warehouseId: string;
+  sku: string;
+  binId?: string;
+  expectedQuantity: number;
+  countedQuantity: number;
+  /** countedQuantity - expectedQuantity. */
+  variance: number;
+}
+
 /** Map of every registered domain event type to its payload shape. */
 export interface DomainEventPayloadMap {
   'pos.order-completed': PosOrderCompletedPayload;
@@ -105,6 +212,14 @@ export interface DomainEventPayloadMap {
   'crm.customer-created': CrmCustomerCreatedPayload;
   'crm.customer-merged': CrmCustomerMergedPayload;
   'accounting.journal-posted': AccountingJournalPostedPayload;
+  'pur.order-approved': PurOrderApprovedPayload;
+  'pur.goods-received': PurGoodsReceivedPayload;
+  'fin.payment-received': FinPaymentReceivedPayload;
+  'fin.payment-made': FinPaymentMadePayload;
+  'omni.order-imported': OmniOrderImportedPayload;
+  'b2b.order-confirmed': B2bOrderConfirmedPayload;
+  'b2b.invoice-issued': B2bInvoiceIssuedPayload;
+  'warehouse.count-variance': WarehouseCountVariancePayload;
 }
 
 export type DomainEventType = keyof DomainEventPayloadMap;
@@ -119,6 +234,14 @@ export const DOMAIN_EVENT_TYPES: readonly DomainEventType[] = [
   'crm.customer-created',
   'crm.customer-merged',
   'accounting.journal-posted',
+  'pur.order-approved',
+  'pur.goods-received',
+  'fin.payment-received',
+  'fin.payment-made',
+  'omni.order-imported',
+  'b2b.order-confirmed',
+  'b2b.invoice-issued',
+  'warehouse.count-variance',
 ];
 
 export function isDomainEventType(value: string): value is DomainEventType {
