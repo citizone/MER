@@ -12,6 +12,8 @@ export * from './groups/ecommerce';
 export * from './groups/sales';
 export * from './groups/supply';
 export * from './groups/finance';
+export * from './groups/people';
+export * from './groups/operations';
 export {
   MODULE_CATALOG,
   GROUP_FOLDERS,

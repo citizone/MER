@@ -24,9 +24,9 @@ export const ALL_PACKAGE_TIERS: readonly PackageTier[] = ['starter', 'growth', '
  * Code folders (ARCH-18): the physical group directory a module lives in,
  * src/groups/<folder>/modules/<slug>. `system`, `ecommerce`, `sales`,
  * `supply` and `finance` exist today (batch-1 added sales, supply and
- * finance); the remaining folders are the reserved roadmap for the other
- * Notion groups (operations = A, people = B, industry = F) and hold no
- * modules yet.
+ * finance); batch-3 added `people` (group B) and `operations` (group F),
+ * and `multi-company` joined `system`. Only `industry` remains a reserved
+ * roadmap folder and holds no modules yet.
  */
 export type ModuleFolder =
   | 'system'
@@ -65,6 +65,11 @@ export const GROUP_FOLDERS: Readonly<Record<string, ModuleFolder>> = {
   accounting: 'finance',
   'finance-receivables': 'finance',
   omnichannel: 'ecommerce',
+  'hrm-payroll': 'people',
+  performance: 'people',
+  'projects-tasks': 'operations',
+  'documents-approvals': 'operations',
+  'multi-company': 'system',
 };
 
 export interface ModuleClassification {
@@ -204,6 +209,51 @@ export const MODULE_CATALOG: readonly ModuleClassification[] = [
     packageTiers: ALL_PACKAGE_TIERS,
     dependencies: ['customer-crm', 'catalog-inventory', 'finance-receivables', 'accounting'],
     folder: 'sales',
+  },
+  {
+    slug: 'hrm-payroll',
+    name: 'HRM & Payroll',
+    group: 'B',
+    tier: 'core',
+    packageTiers: ALL_PACKAGE_TIERS,
+    dependencies: ['user-accounts'],
+    folder: 'people',
+  },
+  {
+    slug: 'performance',
+    name: 'Performance',
+    group: 'B',
+    tier: 'extended',
+    packageTiers: ['growth', 'business', 'enterprise'],
+    dependencies: ['hrm-payroll'],
+    folder: 'people',
+  },
+  {
+    slug: 'projects-tasks',
+    name: 'Projects & Tasks',
+    group: 'F',
+    tier: 'core',
+    packageTiers: ALL_PACKAGE_TIERS,
+    dependencies: ['hrm-payroll'],
+    folder: 'operations',
+  },
+  {
+    slug: 'documents-approvals',
+    name: 'Documents & Approvals',
+    group: 'F',
+    tier: 'core',
+    packageTiers: ALL_PACKAGE_TIERS,
+    dependencies: [],
+    folder: 'operations',
+  },
+  {
+    slug: 'multi-company',
+    name: 'Multi-Company',
+    group: 'G',
+    tier: 'extended',
+    packageTiers: ['growth', 'business', 'enterprise'],
+    dependencies: ['accounting'],
+    folder: 'system',
   },
 ];
 
