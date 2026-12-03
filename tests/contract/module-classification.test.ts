@@ -1,9 +1,11 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import {
+  GROUP_FOLDERS,
   MODULE_CATALOG,
   getModuleClassification,
   isModuleEnabledForPackage,
+  listModulesByFolder,
   listModulesByGroup,
   validateModuleCatalog,
 } from '../../packages/backend-modules/src/module-catalog';
@@ -48,4 +50,30 @@ test('entitlement lookup follows package tiers', () => {
   assert.equal(isModuleEnabledForPackage('user-accounts', 'starter'), true);
   assert.equal(isModuleEnabledForPackage('audit-activity', 'enterprise'), true);
   assert.equal(isModuleEnabledForPackage('does-not-exist', 'starter'), false);
+});
+
+test('every catalog module declares the folder GROUP_FOLDERS assigns to it (ARCH-18)', () => {
+  for (const entry of MODULE_CATALOG) {
+    assert.equal(entry.folder, GROUP_FOLDERS[entry.slug], `${entry.slug} folder`);
+  }
+  assert.deepEqual(
+    listModulesByFolder('system').map((entry) => entry.slug).sort(),
+    ['architecture-operations', 'audit-activity', 'user-accounts'],
+  );
+  assert.deepEqual(
+    listModulesByFolder('ecommerce').map((entry) => entry.slug).sort(),
+    ['catalog', 'product-seo'],
+  );
+  // Reserved roadmap folders hold no modules yet.
+  for (const folder of ['operations', 'people', 'finance', 'sales', 'supply', 'industry'] as const) {
+    assert.deepEqual(listModulesByFolder(folder), [], folder);
+  }
+});
+
+test('validateModuleCatalog rejects a folder that disagrees with GROUP_FOLDERS', () => {
+  const broken = MODULE_CATALOG.map((entry) =>
+    entry.slug === 'catalog' ? { ...entry, folder: 'system' as const } : entry,
+  );
+  const problems = validateModuleCatalog(broken);
+  assert.ok(problems.some((problem) => problem.includes('catalog') && problem.includes('folder')));
 });

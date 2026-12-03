@@ -57,3 +57,18 @@ behind the same `TraceStore` interface.
 - [ ] **ARCH-NC05 — Pilot release & measurement:** enable trace lookup for the
   pilot tenant group, watch `api_requests_total`/error counters for two
   weeks, then decide rollout in the release runbook (operational step).
+
+## ARCH-18 — Group folders & completed REST surface
+
+This module now lives in the **system** group folder
+(`packages/backend-modules/src/groups/system/modules/architecture-operations`);
+the package root (`@mer/backend-modules`) re-exports the same names through
+the group barrels, so consumers did not change. New read endpoints:
+
+- `GET /api/v1/orgs/:orgId/traces` — paginated trace list for the tenant,
+  optional `from`/`to` window; permission `architecture-operations.trace.read`.
+- `GET /api/v1/orgs/:orgId/operations/metrics` — metrics snapshot filtered
+  to the tenant; permission `architecture-operations.read`.
+- `GET /api/v1/orgs/:orgId/operations/modules` — the CORE-11 module
+  registry (classification incl. code folder); permission
+  `architecture-operations.read`.
