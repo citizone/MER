@@ -33,6 +33,27 @@ export function permissionsForRoles(roles: readonly RoleName[]): string[] {
   return [...permissions].sort();
 }
 
+/**
+ * Self-service profile & preferences (USR-03): presentation and
+ * notification choices the account owner controls. Kept apart from the
+ * identity fields (email, roles) that only admins change.
+ */
+export interface AccountProfile {
+  avatarUrl?: string;
+  locale?: string;
+  timezone?: string;
+  notificationPreferences: Record<string, boolean>;
+}
+
+export function emptyProfile(): AccountProfile {
+  return { notificationPreferences: {} };
+}
+
+export function copyProfile(profile?: AccountProfile): AccountProfile {
+  if (!profile) return emptyProfile();
+  return { ...profile, notificationPreferences: { ...profile.notificationPreferences } };
+}
+
 export interface PasswordCredential {
   salt: string;
   hash: string;
@@ -64,6 +85,8 @@ export interface UserAccount {
   /** Most recent previous credentials, newest first (USR-04 history = 5). */
   passwordHistory: PasswordCredential[];
   emailVerifiedAt?: number;
+  /** USR-03 profile & preferences; see AccountProfile. */
+  profile?: AccountProfile;
   inviteTokenHash?: string;
   inviteExpiresAt?: number;
   verificationTokenHash?: string;
@@ -98,6 +121,7 @@ export interface AccountView {
   permissions: string[];
   mfaRequired: boolean;
   mfaEnabled: boolean;
+  profile: AccountProfile;
   emailVerifiedAt?: number;
   mergedIntoId?: string;
   createdAt: number;
@@ -116,6 +140,7 @@ export function toAccountView(account: UserAccount): AccountView {
     permissions: [...account.permissions],
     mfaRequired: account.mfaRequired,
     mfaEnabled: account.mfa.enabled,
+    profile: copyProfile(account.profile),
     emailVerifiedAt: account.emailVerifiedAt,
     mergedIntoId: account.mergedIntoId,
     createdAt: account.createdAt,

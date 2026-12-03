@@ -1,4 +1,5 @@
-import { ApiError } from '@mer/backend-platform';
+import { ApiError, paginate, parsePageQuery } from '@mer/backend-platform';
+import type { PaginatedResult } from '@mer/backend-platform';
 import { buildCategoryBreadcrumb, collectCategorySubtreeIds } from '../domain/category';
 import type { Category, CategoryStore } from '../domain/category';
 import { buildHreflangLinks } from '../domain/hreflang';
@@ -9,7 +10,7 @@ import { buildPageMetadata, formatPrice, robotsForPage } from '../domain/metadat
 import type { PageMetadata } from '../domain/metadata';
 import { generateGoogleMerchantFeed } from '../domain/merchant-feed';
 import type { MerchantFeedResult } from '../domain/merchant-feed';
-import type { PublishedProduct, PublishedProductStore } from '../domain/published-product';
+import type { PublishStatus, PublishedProduct, PublishedProductStore } from '../domain/published-product';
 import { RedirectRegistry, ensureUniqueSlug, slugifyVietnamese } from '../domain/slug';
 import { generateRobotsTxt, generateSitemaps } from '../domain/sitemap';
 import type { GeneratedSitemaps } from '../domain/sitemap';
@@ -60,6 +61,17 @@ export interface PublicTagPage {
   indexable: boolean;
   metadata: PageMetadata;
   hreflang: HreflangLink[];
+}
+
+export interface CategoryTreeNode {
+  category: Category;
+  children: CategoryTreeNode[];
+}
+
+export interface TagOverview {
+  tag: Tag;
+  publishedProductCount: number;
+  indexable: boolean;
 }
 
 export type PublicProductLookup =
@@ -149,6 +161,51 @@ export class ProductSeoService {
       redirects: this.redirects.entries(tenantId),
       existingSlugs,
       checkedAt: this.now(),
+    });
+  }
+
+  /**
+   * ARCH-18: paginated admin listing of the tenant's published-product
+   * profiles, optionally filtered by publish status, newest first.
+   */
+  listPublishedProducts(
+    tenantId: string,
+    filter: { status?: PublishStatus } = {},
+    pageInput?: { page?: unknown; pageSize?: unknown },
+  ): PaginatedResult<PublishedProduct> {
+    const query = parsePageQuery(pageInput ?? {});
+    const matched = this.products
+      .listByTenant(tenantId)
+      .filter((product) => filter.status === undefined || product.status === filter.status)
+      .sort((a, b) => b.updatedAt - a.updatedAt);
+    const start = (query.page - 1) * query.pageSize;
+    return paginate(matched.slice(start, start + query.pageSize), matched.length, query);
+  }
+
+  /** ARCH-18: the tenant's category tree, roots first, children nested. */
+  listCategoryTree(tenantId: string): CategoryTreeNode[] {
+    const categories = this.categories.listByTenant(tenantId);
+    const nodes = new Map<string, CategoryTreeNode>();
+    for (const category of categories) nodes.set(category.id, { category, children: [] });
+    const roots: CategoryTreeNode[] = [];
+    for (const category of categories) {
+      const node = nodes.get(category.id)!;
+      const parent = category.parentId ? nodes.get(category.parentId) : undefined;
+      if (parent) parent.children.push(node);
+      else roots.push(node);
+    }
+    return roots;
+  }
+
+  /**
+   * ARCH-18: tags with their published-product count and index status,
+   * so admins see which tag pages Google may index (SEO-03 policy).
+   */
+  listTagsOverview(tenantId: string): TagOverview[] {
+    const published = this.products.listByTenant(tenantId).filter((product) => product.status === 'published');
+    return this.tags.listByTenant(tenantId).map((tag) => {
+      const publishedProductCount = published.filter((product) => product.tagIds.includes(tag.id)).length;
+      return { tag, publishedProductCount, indexable: isTagIndexable(publishedProductCount) };
     });
   }
 

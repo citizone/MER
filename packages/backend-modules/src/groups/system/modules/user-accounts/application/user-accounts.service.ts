@@ -1,12 +1,14 @@
 import { createHash, randomBytes, randomUUID } from 'node:crypto';
-import { ApiError } from '@mer/backend-platform';
-import type { AuditStore } from '@mer/backend-platform';
+import { ApiError, paginate, parsePageQuery } from '@mer/backend-platform';
+import type { AuditStore, PaginatedResult } from '@mer/backend-platform';
 import {
+  copyProfile,
+  emptyProfile,
   permissionsForRoles,
   roleRequiresMfa,
   toAccountView,
 } from '../domain/account';
-import type { AccountSession, AccountView, RoleName, UserAccount } from '../domain/account';
+import type { AccountKind, AccountProfile, AccountSession, AccountStatus, AccountView, RoleName, UserAccount } from '../domain/account';
 import {
   PASSWORD_HISTORY_LIMIT,
   hashPassword,
@@ -124,6 +126,7 @@ export class UserAccountsService {
       permissions: [],
       mfaRequired: false,
       mfa: { enabled: false, recoveryCodeHashes: [] },
+      profile: emptyProfile(),
       passwordHistory: [],
       createdAt: timestamp,
       updatedAt: timestamp,
@@ -422,6 +425,75 @@ export class UserAccountsService {
       throw new ApiError('NOT_FOUND', 'Session not found', 404);
     }
     return session;
+  }
+
+  /**
+   * ARCH-18: filtered, paginated account listing for the admin API.
+   * Filters are exact matches on kind/status; ordering is stable by
+   * creation time so pages do not drift between requests.
+   */
+  listAccountsPage(
+    tenantId: string,
+    filter: { kind?: AccountKind; status?: AccountStatus } = {},
+    pageInput?: { page?: unknown; pageSize?: unknown },
+  ): PaginatedResult<AccountView> {
+    const query = parsePageQuery(pageInput ?? {});
+    const matched = this.store
+      .listAccountsByTenant(tenantId)
+      .filter((account) => filter.kind === undefined || account.kind === filter.kind)
+      .filter((account) => filter.status === undefined || account.status === filter.status)
+      .sort((a, b) => a.createdAt - b.createdAt);
+    const start = (query.page - 1) * query.pageSize;
+    return paginate(matched.slice(start, start + query.pageSize).map(toAccountView), matched.length, query);
+  }
+
+  /**
+   * USR-03: update the account profile & preferences. Identity fields
+   * (email, roles, status) are deliberately not patchable here; display
+   * name is the one identity-adjacent field the profile owns.
+   */
+  updateProfile(
+    tenantId: string,
+    accountId: string,
+    patch: {
+      displayName?: string;
+      avatarUrl?: string;
+      locale?: string;
+      timezone?: string;
+      notificationPreferences?: Record<string, boolean>;
+    },
+    actorId: string = SYSTEM_ACTOR,
+  ): AccountView {
+    const account = this.requireAccount(tenantId, accountId);
+    if (account.status === 'closed') throw new ApiError('ACCOUNT_CLOSED', 'A closed account cannot be updated', 409);
+    if (patch.displayName !== undefined) {
+      const displayName = patch.displayName.trim();
+      if (!displayName) throw new ApiError('VALIDATION_ERROR', 'displayName must not be empty', 400);
+      account.displayName = displayName;
+    }
+    const profile: AccountProfile = copyProfile(account.profile);
+    for (const field of ['avatarUrl', 'locale', 'timezone'] as const) {
+      const value = patch[field];
+      if (value !== undefined) {
+        if (typeof value !== 'string' || value.trim().length === 0) {
+          throw new ApiError('VALIDATION_ERROR', `${field} must be a non-empty string`, 400);
+        }
+        profile[field] = value.trim();
+      }
+    }
+    if (patch.notificationPreferences !== undefined) {
+      for (const [key, value] of Object.entries(patch.notificationPreferences)) {
+        if (typeof value !== 'boolean') {
+          throw new ApiError('VALIDATION_ERROR', `notificationPreferences.${key} must be a boolean`, 400);
+        }
+        profile.notificationPreferences[key] = value;
+      }
+    }
+    account.profile = profile;
+    account.updatedAt = this.now();
+    this.store.saveAccount(account);
+    this.emit(actorId, 'user-account.profile_updated', account);
+    return toAccountView(account);
   }
 
   getAccount(tenantId: string, accountId: string): AccountView {
