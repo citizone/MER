@@ -6,9 +6,14 @@ import {
   AuditActivityModule,
   B2bSalesModule,
   CatalogModule,
+  DocumentsApprovalsModule,
   FinanceReceivablesModule,
+  HrmPayrollModule,
+  MultiCompanyModule,
   OmnichannelModule,
+  PerformanceModule,
   ProductSeoModule,
+  ProjectsTasksModule,
   PublicSeoController,
   PurchasingModule,
   UserAccountsModule,
@@ -18,6 +23,8 @@ import * as ecommerceGroup from '../../packages/backend-modules/src/groups/ecomm
 import * as supplyGroup from '../../packages/backend-modules/src/groups/supply';
 import * as financeGroup from '../../packages/backend-modules/src/groups/finance';
 import * as salesGroup from '../../packages/backend-modules/src/groups/sales';
+import * as peopleGroup from '../../packages/backend-modules/src/groups/people';
+import * as operationsGroup from '../../packages/backend-modules/src/groups/operations';
 import {
   GROUP_FOLDERS,
   MODULE_CATALOG,
@@ -36,7 +43,15 @@ test('group folders match the catalog classification', () => {
   }
   assert.deepEqual(
     listModulesByFolder('system').map((entry) => entry.slug).sort(),
-    ['architecture-operations', 'audit-activity', 'user-accounts'],
+    ['architecture-operations', 'audit-activity', 'multi-company', 'user-accounts'],
+  );
+  assert.deepEqual(
+    listModulesByFolder('people').map((entry) => entry.slug).sort(),
+    ['hrm-payroll', 'performance'],
+  );
+  assert.deepEqual(
+    listModulesByFolder('operations').map((entry) => entry.slug).sort(),
+    ['documents-approvals', 'projects-tasks'],
   );
   assert.deepEqual(
     listModulesByFolder('ecommerce').map((entry) => entry.slug).sort(),
@@ -69,18 +84,26 @@ test('group barrels export the module classes of their group', () => {
   assert.equal(financeGroup.FinanceReceivablesModule, FinanceReceivablesModule);
   assert.equal(ecommerceGroup.OmnichannelModule, OmnichannelModule);
   assert.equal(salesGroup.B2bSalesModule, B2bSalesModule);
+  // Batch-3 modules are exported by their own group barrels.
+  assert.equal(systemGroup.MultiCompanyModule, MultiCompanyModule);
+  assert.equal(peopleGroup.HrmPayrollModule, HrmPayrollModule);
+  assert.equal(peopleGroup.PerformanceModule, PerformanceModule);
+  assert.equal(operationsGroup.ProjectsTasksModule, ProjectsTasksModule);
+  assert.equal(operationsGroup.DocumentsApprovalsModule, DocumentsApprovalsModule);
   // A barrel never leaks the other group's modules.
   assert.equal((systemGroup as Record<string, unknown>).CatalogModule, undefined);
   assert.equal((ecommerceGroup as Record<string, unknown>).UserAccountsModule, undefined);
   assert.equal((supplyGroup as Record<string, unknown>).B2bSalesModule, undefined);
   assert.equal((salesGroup as Record<string, unknown>).PurchasingModule, undefined);
+  assert.equal((peopleGroup as Record<string, unknown>).MultiCompanyModule, undefined);
+  assert.equal((operationsGroup as Record<string, unknown>).HrmPayrollModule, undefined);
 });
 
 interface RouteEntry {
   method: 'GET' | 'POST' | 'PATCH' | 'PUT' | 'DELETE';
   path: string;
   permission: string;
-  since: 'existing' | 'ARCH-18' | 'batch-2';
+  since: 'existing' | 'ARCH-18' | 'batch-2' | 'batch-3';
 }
 
 const route = (method: RouteEntry['method'], path: string, permission: string, since: RouteEntry['since'] = 'existing'): RouteEntry => ({
@@ -269,6 +292,86 @@ export const ROUTE_INVENTORY: Record<string, RouteEntry[]> = {
     route('GET', '/orgs/:orgId/b2b/invoices', 'b2b-sales.read', 'batch-2'),
     route('GET', '/orgs/:orgId/b2b/invoices/:invoiceId', 'b2b-sales.read', 'batch-2'),
   ],
+  'hrm-payroll': [
+    route('POST', '/orgs/:orgId/hrm/departments', 'hrm-payroll.manage', 'batch-3'),
+    route('GET', '/orgs/:orgId/hrm/departments', 'hrm-payroll.read', 'batch-3'),
+    route('GET', '/orgs/:orgId/hrm/departments/:departmentId', 'hrm-payroll.read', 'batch-3'),
+    route('PATCH', '/orgs/:orgId/hrm/departments/:departmentId', 'hrm-payroll.manage', 'batch-3'),
+    route('POST', '/orgs/:orgId/hrm/positions', 'hrm-payroll.manage', 'batch-3'),
+    route('GET', '/orgs/:orgId/hrm/positions', 'hrm-payroll.read', 'batch-3'),
+    route('POST', '/orgs/:orgId/hrm/employees', 'hrm-payroll.manage', 'batch-3'),
+    route('GET', '/orgs/:orgId/hrm/employees', 'hrm-payroll.read', 'batch-3'),
+    route('GET', '/orgs/:orgId/hrm/employees/:employeeId', 'hrm-payroll.read', 'batch-3'),
+    route('PATCH', '/orgs/:orgId/hrm/employees/:employeeId', 'hrm-payroll.manage', 'batch-3'),
+    route('POST', '/orgs/:orgId/hrm/contracts', 'hrm-payroll.manage', 'batch-3'),
+    route('GET', '/orgs/:orgId/hrm/contracts', 'hrm-payroll.read', 'batch-3'),
+    route('POST', '/orgs/:orgId/hrm/contracts/:contractId/end', 'hrm-payroll.manage', 'batch-3'),
+    route('POST', '/orgs/:orgId/hrm/attendance/check-in', 'hrm-payroll.manage', 'batch-3'),
+    route('POST', '/orgs/:orgId/hrm/attendance/check-out', 'hrm-payroll.manage', 'batch-3'),
+    route('GET', '/orgs/:orgId/hrm/attendance', 'hrm-payroll.read', 'batch-3'),
+    route('POST', '/orgs/:orgId/hrm/leave-requests', 'hrm-payroll.manage', 'batch-3'),
+    route('GET', '/orgs/:orgId/hrm/leave-requests', 'hrm-payroll.read', 'batch-3'),
+    route('POST', '/orgs/:orgId/hrm/leave-requests/:leaveId/decide', 'hrm-payroll.manage', 'batch-3'),
+    route('POST', '/orgs/:orgId/hrm/payroll-runs', 'hrm-payroll.manage', 'batch-3'),
+    route('GET', '/orgs/:orgId/hrm/payroll-runs', 'hrm-payroll.read', 'batch-3'),
+    route('GET', '/orgs/:orgId/hrm/payroll-runs/:runId', 'hrm-payroll.read', 'batch-3'),
+    route('GET', '/orgs/:orgId/hrm/payroll-runs/:runId/payslips', 'hrm-payroll.read', 'batch-3'),
+    route('POST', '/orgs/:orgId/hrm/payroll-runs/:runId/post', 'hrm-payroll.manage', 'batch-3'),
+    route('POST', '/orgs/:orgId/hrm/payroll-runs/:runId/pay', 'hrm-payroll.manage', 'batch-3'),
+  ],
+  performance: [
+    route('POST', '/orgs/:orgId/performance/cycles', 'performance.manage', 'batch-3'),
+    route('GET', '/orgs/:orgId/performance/cycles', 'performance.read', 'batch-3'),
+    route('GET', '/orgs/:orgId/performance/cycles/:cycleId', 'performance.read', 'batch-3'),
+    route('POST', '/orgs/:orgId/performance/cycles/:cycleId/open', 'performance.manage', 'batch-3'),
+    route('POST', '/orgs/:orgId/performance/cycles/:cycleId/close', 'performance.manage', 'batch-3'),
+    route('POST', '/orgs/:orgId/performance/goals', 'performance.manage', 'batch-3'),
+    route('GET', '/orgs/:orgId/performance/goals', 'performance.read', 'batch-3'),
+    route('POST', '/orgs/:orgId/performance/reviews', 'performance.manage', 'batch-3'),
+    route('GET', '/orgs/:orgId/performance/reviews', 'performance.read', 'batch-3'),
+    route('GET', '/orgs/:orgId/performance/reviews/:reviewId', 'performance.read', 'batch-3'),
+    route('POST', '/orgs/:orgId/performance/reviews/:reviewId/self-assessment', 'performance.manage', 'batch-3'),
+    route('POST', '/orgs/:orgId/performance/reviews/:reviewId/manager-review', 'performance.manage', 'batch-3'),
+    route('POST', '/orgs/:orgId/performance/reviews/:reviewId/complete', 'performance.manage', 'batch-3'),
+    route('GET', '/orgs/:orgId/performance/employees/:employeeId/history', 'performance.read', 'batch-3'),
+  ],
+  'projects-tasks': [
+    route('POST', '/orgs/:orgId/projects', 'projects-tasks.manage', 'batch-3'),
+    route('GET', '/orgs/:orgId/projects', 'projects-tasks.read', 'batch-3'),
+    route('GET', '/orgs/:orgId/projects/tasks', 'projects-tasks.read', 'batch-3'),
+    route('GET', '/orgs/:orgId/projects/tasks/:taskId', 'projects-tasks.read', 'batch-3'),
+    route('POST', '/orgs/:orgId/projects/tasks/:taskId/status', 'projects-tasks.manage', 'batch-3'),
+    route('POST', '/orgs/:orgId/projects/tasks/:taskId/time-logs', 'projects-tasks.manage', 'batch-3'),
+    route('GET', '/orgs/:orgId/projects/tasks/:taskId/time-logs', 'projects-tasks.read', 'batch-3'),
+    route('GET', '/orgs/:orgId/projects/:projectId', 'projects-tasks.read', 'batch-3'),
+    route('PATCH', '/orgs/:orgId/projects/:projectId', 'projects-tasks.manage', 'batch-3'),
+    route('POST', '/orgs/:orgId/projects/:projectId/complete', 'projects-tasks.manage', 'batch-3'),
+    route('GET', '/orgs/:orgId/projects/:projectId/report', 'projects-tasks.read', 'batch-3'),
+    route('POST', '/orgs/:orgId/projects/:projectId/milestones', 'projects-tasks.manage', 'batch-3'),
+    route('GET', '/orgs/:orgId/projects/:projectId/milestones', 'projects-tasks.read', 'batch-3'),
+    route('POST', '/orgs/:orgId/projects/:projectId/tasks', 'projects-tasks.manage', 'batch-3'),
+  ],
+  'documents-approvals': [
+    route('POST', '/orgs/:orgId/documents', 'documents-approvals.manage', 'batch-3'),
+    route('GET', '/orgs/:orgId/documents', 'documents-approvals.read', 'batch-3'),
+    route('GET', '/orgs/:orgId/documents/approvals', 'documents-approvals.read', 'batch-3'),
+    route('POST', '/orgs/:orgId/documents/approvals/:workflowId/decide', 'documents-approvals.manage', 'batch-3'),
+    route('GET', '/orgs/:orgId/documents/:documentId', 'documents-approvals.read', 'batch-3'),
+    route('POST', '/orgs/:orgId/documents/:documentId/versions', 'documents-approvals.manage', 'batch-3'),
+    route('GET', '/orgs/:orgId/documents/:documentId/versions', 'documents-approvals.read', 'batch-3'),
+    route('POST', '/orgs/:orgId/documents/:documentId/approvals', 'documents-approvals.manage', 'batch-3'),
+    route('GET', '/orgs/:orgId/documents/:documentId/signatures', 'documents-approvals.read', 'batch-3'),
+  ],
+  'multi-company': [
+    route('POST', '/orgs/:orgId/companies', 'multi-company.manage', 'batch-3'),
+    route('GET', '/orgs/:orgId/companies', 'multi-company.read', 'batch-3'),
+    route('POST', '/orgs/:orgId/companies/intercompany-transactions', 'multi-company.manage', 'batch-3'),
+    route('GET', '/orgs/:orgId/companies/intercompany-transactions', 'multi-company.read', 'batch-3'),
+    route('POST', '/orgs/:orgId/companies/consolidation', 'multi-company.read', 'batch-3'),
+    route('GET', '/orgs/:orgId/companies/:companyId', 'multi-company.read', 'batch-3'),
+    route('PATCH', '/orgs/:orgId/companies/:companyId', 'multi-company.manage', 'batch-3'),
+    route('GET', '/orgs/:orgId/companies/:companyId/subsidiaries', 'multi-company.read', 'batch-3'),
+  ],
 };
 
 test('route inventory covers every catalog module with the ARCH-18 minimum surface', () => {
@@ -297,5 +400,10 @@ test('route inventory covers every catalog module with the ARCH-18 minimum surfa
   const batch2 = (slug: string) => ROUTE_INVENTORY[slug]!.filter((r) => r.since === 'batch-2').length;
   for (const slug of ['purchasing', 'advanced-warehouse', 'finance-receivables', 'omnichannel', 'b2b-sales']) {
     assert.ok(batch2(slug) >= 8, `${slug} batch-2 routes registered`);
+  }
+  // The batch-3 modules register their full REST surface.
+  const batch3 = (slug: string) => ROUTE_INVENTORY[slug]!.filter((r) => r.since === 'batch-3').length;
+  for (const slug of ['hrm-payroll', 'performance', 'projects-tasks', 'documents-approvals', 'multi-company']) {
+    assert.ok(batch3(slug) >= 8, `${slug} batch-3 routes registered`);
   }
 });

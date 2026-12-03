@@ -41,7 +41,7 @@ test('the platform modules are classified as group G, tier core', () => {
   }
   assert.deepEqual(
     listModulesByGroup('G').map((entry) => entry.slug).sort(),
-    ['architecture-operations', 'audit-activity', 'user-accounts'],
+    ['architecture-operations', 'audit-activity', 'multi-company', 'user-accounts'],
   );
   assert.equal(getModuleClassification('user-accounts')?.dependencies.includes('audit-activity'), true);
 });
@@ -58,7 +58,7 @@ test('every catalog module declares the folder GROUP_FOLDERS assigns to it (ARCH
   }
   assert.deepEqual(
     listModulesByFolder('system').map((entry) => entry.slug).sort(),
-    ['architecture-operations', 'audit-activity', 'user-accounts'],
+    ['architecture-operations', 'audit-activity', 'multi-company', 'user-accounts'],
   );
   assert.deepEqual(
     listModulesByFolder('ecommerce').map((entry) => entry.slug).sort(),
@@ -77,10 +77,18 @@ test('every catalog module declares the folder GROUP_FOLDERS assigns to it (ARCH
     listModulesByFolder('finance').map((entry) => entry.slug).sort(),
     ['accounting', 'finance-receivables'],
   );
-  // Reserved roadmap folders hold no modules yet.
-  for (const folder of ['operations', 'people', 'industry'] as const) {
-    assert.deepEqual(listModulesByFolder(folder), [], folder);
-  }
+  // Batch-3 folders: people holds HRM + performance, operations holds
+  // projects + documents.
+  assert.deepEqual(
+    listModulesByFolder('people').map((entry) => entry.slug).sort(),
+    ['hrm-payroll', 'performance'],
+  );
+  assert.deepEqual(
+    listModulesByFolder('operations').map((entry) => entry.slug).sort(),
+    ['documents-approvals', 'projects-tasks'],
+  );
+  // The industry folder is still a reserved roadmap folder.
+  assert.deepEqual(listModulesByFolder('industry'), []);
 });
 
 test('validateModuleCatalog rejects a folder that disagrees with GROUP_FOLDERS', () => {
