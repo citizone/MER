@@ -64,8 +64,21 @@ test('every catalog module declares the folder GROUP_FOLDERS assigns to it (ARCH
     listModulesByFolder('ecommerce').map((entry) => entry.slug).sort(),
     ['catalog', 'product-seo'],
   );
+  // Batch-1 folders: supply, sales and finance hold the batch-1 modules.
+  assert.deepEqual(
+    listModulesByFolder('supply').map((entry) => entry.slug).sort(),
+    ['catalog-inventory'],
+  );
+  assert.deepEqual(
+    listModulesByFolder('sales').map((entry) => entry.slug).sort(),
+    ['customer-crm', 'pos-sales'],
+  );
+  assert.deepEqual(
+    listModulesByFolder('finance').map((entry) => entry.slug).sort(),
+    ['accounting'],
+  );
   // Reserved roadmap folders hold no modules yet.
-  for (const folder of ['operations', 'people', 'finance', 'sales', 'supply', 'industry'] as const) {
+  for (const folder of ['operations', 'people', 'industry'] as const) {
     assert.deepEqual(listModulesByFolder(folder), [], folder);
   }
 });
