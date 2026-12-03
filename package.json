@@ -1,20 +1,22 @@
 {
-  "name": "mer-erp",
-  "private": true,
-  "packageManager": "pnpm@10.28.2",
-  "scripts": {
-    "build": "tsc -p tsconfig.json && pnpm --filter @mer/web build",
-    "test": "node --import tsx --test tests/contract/*.test.ts",
-    "dev:api": "node --import tsx apps/api/src/main.ts",
-    "dev:worker": "node --import tsx apps/worker/src/main.ts",
-    "dev:web": "pnpm --filter @mer/web dev",
-    "migrate": "node --import tsx database/migrate.ts",
-    "client:generate": "openapi-typescript packages/contracts/openapi/v1.json -o packages/api-client/src/schema.ts"
-  },
-  "devDependencies": {
-    "typescript": "5.9.3",
-    "tsx": "4.21.0",
-    "@types/node": "22.19.3",
-    "openapi-typescript": "7.10.1"
-  }
+    "name": "mer-erp",
+    "private": true,
+    "packageManager": "pnpm@10.28.2",
+    "scripts": {
+        "build": "tsc -p tsconfig.json && pnpm --filter @mer/web build",
+        "test": "node --import tsx --test tests/contract/*.test.ts",
+        "dev:api": "node --import tsx apps/api/src/main.ts",
+        "dev:worker": "node --import tsx apps/worker/src/main.ts",
+        "dev:web": "pnpm --filter @mer/web dev",
+        "migrate": "node --import tsx database/migrate.ts",
+        "client:generate": "openapi-typescript packages/contracts/openapi/v1.json -o packages/api-client/src/schema.ts",
+        "format": "prettier --write ."
+    },
+    "devDependencies": {
+        "typescript": "5.9.3",
+        "tsx": "4.21.0",
+        "@types/node": "22.19.3",
+        "openapi-typescript": "7.10.1",
+        "prettier": "^3.10.2"
+    }
 }

@@ -63,3 +63,12 @@ that post their cost into the accounting ledger.
 - Dependent deductions, insurance salary cap and annual PIT
   finalisation in the payroll model.
 - Shift calendars and holiday calendars for attendance/overtime.
+
+## REST additions (ARCH-22)
+
+The ARCH-22 sweep exposed service capabilities that previously had no
+route; the module surface is now fully REST-covered:
+
+- GET `/api/v1/orgs/:orgId/hrm/positions/:positionId` — single position.
+- GET `/api/v1/orgs/:orgId/hrm/contracts/:contractId` — single contract.
+- GET `/api/v1/orgs/:orgId/hrm/leave-requests/:leaveId` — single leave request.

@@ -39,3 +39,10 @@ purchase journal. Purchasing never edits stock or money books itself.
 - Persistent (PostgreSQL) PurchasingStore behind the existing interface.
 - Supplier price history and purchase returns to supplier.
 - Three-way match (PO ↔ receipt ↔ supplier invoice) in finance.
+
+## REST additions (ARCH-22)
+
+The ARCH-22 sweep exposed service capabilities that previously had no
+route; the module surface is now fully REST-covered:
+
+- GET `/api/v1/orgs/:orgId/purchasing/receipts/:receiptId` — single goods receipt.

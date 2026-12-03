@@ -38,3 +38,10 @@ once and every movement is auditable.
 - Persistent (PostgreSQL) InventoryStore behind the existing interface.
 - Batch/lot and expiry tracking; serial numbers for high-value SKUs.
 - Stock-taking (cycle count) workflow on top of adjustments.
+
+## REST additions (ARCH-22)
+
+The ARCH-22 sweep exposed service capabilities that previously had no
+route; the module surface is now fully REST-covered:
+
+- GET `/api/v1/orgs/:orgId/inventory/warehouses/:warehouseId` — single warehouse.

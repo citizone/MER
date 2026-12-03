@@ -8,7 +8,7 @@ metadata + JSON-LD generation, sitemaps, the Google Merchant Center
 feed, hreflang alternates and a tenant SEO audit — the "Rich Results
 Pipeline": from one product record to an indexable page, structured
 data, feed entry and sitemap entry that stay in sync. The rule set is
-documented in `docs/seo-google-standard.md`.
+documented in `docs/standards/seo-google-standard.md`.
 
 ## Structure
 
@@ -119,3 +119,11 @@ Seed/config notes: register a storefront per tenant with
 `ProductSeoService.registerStorefront` (slug, tenantId, base URL,
 locales). Stores are in-memory until PostgreSQL implementations land
 behind the same interfaces.
+
+## REST additions (ARCH-22)
+
+The ARCH-22 sweep exposed service capabilities that previously had no
+route; the module surface is now fully REST-covered:
+
+- POST `/api/v1/orgs/:orgId/product-seo/storefronts` — register a storefront for the organization.
+- GET `/api/v1/orgs/:orgId/product-seo/storefronts/:slug` — read one of the organization's storefronts.

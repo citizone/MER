@@ -5,5 +5,5 @@
  * batch-1 registration checklist. Consumers import the files in this
  * folder through direct paths until that wiring lands.
  */
-export * from './event-registry';
-export * from './outbox';
+export * from "./event-registry";
+export * from "./outbox";

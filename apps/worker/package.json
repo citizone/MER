@@ -1,12 +1,12 @@
 {
-  "name": "@mer/worker",
-  "version": "0.1.0",
-  "private": true,
-  "dependencies": {
-    "@nestjs/common": "11.1.12",
-    "@nestjs/core": "11.1.12",
-    "reflect-metadata": "0.2.2",
-    "rxjs": "7.8.2",
-    "@mer/backend-platform": "workspace:*"
-  }
+    "name": "@mer/worker",
+    "version": "0.1.0",
+    "private": true,
+    "dependencies": {
+        "@nestjs/common": "11.1.12",
+        "@nestjs/core": "11.1.12",
+        "reflect-metadata": "0.2.2",
+        "rxjs": "7.8.2",
+        "@mer/backend-platform": "workspace:*"
+    }
 }

@@ -1,1 +1,1 @@
-export const OMNICHANNEL_PERMISSION = 'mer:required-permission';
+export const OMNICHANNEL_PERMISSION = "mer:required-permission";

@@ -56,3 +56,10 @@ still balances.
 - Persistent (PostgreSQL) FinanceReceivablesStore behind the interface.
 - Dunning/reminder workflows on overdue buckets; supplier statement import.
 - Full bank feed import (CSV/OFX) on top of the statement-line model.
+
+## REST additions (ARCH-22)
+
+The ARCH-22 sweep exposed service capabilities that previously had no
+route; the module surface is now fully REST-covered:
+
+- GET `/api/v1/orgs/:orgId/finance/bank-reconciliation/lines/:lineId` — single bank statement line.

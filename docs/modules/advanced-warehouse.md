@@ -46,3 +46,12 @@ physically picked.
 - Persistent (PostgreSQL) AdvancedWarehouseStore behind the interface.
 - Wave picking, bin capacity checks and travel-path optimisation.
 - Barcode/handheld scanning flows on top of the same task API.
+
+## REST additions (ARCH-22)
+
+The ARCH-22 sweep exposed service capabilities that previously had no
+route; the module surface is now fully REST-covered:
+
+- GET `/api/v1/orgs/:orgId/warehouse/zones/:zoneId` — single zone.
+- GET `/api/v1/orgs/:orgId/warehouse/bins/:binId` — single bin.
+- POST `/api/v1/orgs/:orgId/warehouse/pick-tasks/:taskId/cancel` — cancel a pick task.

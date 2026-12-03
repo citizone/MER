@@ -1,1 +1,1 @@
-export const PERFORMANCE_PERMISSION = 'mer:required-permission';
+export const PERFORMANCE_PERMISSION = "mer:required-permission";

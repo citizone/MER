@@ -1,0 +1,66 @@
+# REST API coverage
+
+Audit of the REST surface of all 19 backend modules (ARCH-22, 2026-12-03).
+Every route below is declared in the module's HTTP controller(s) and is
+mirrored 1:1 in `ROUTE_INVENTORY` (`tests/contract/module-groups.test.ts`),
+which the contract tests check against the module catalog. All routes
+follow the ARCH-03 standard: versioned path
+`/api/v1/orgs/:orgId/...`, the shared response envelope, and a declared
+permission on every handler.
+
+## Coverage by module
+
+| Group | Module | Routes | Status |
+| --- | --- | ---: | --- |
+| system | architecture-operations | 4 | Complete |
+| system | user-accounts | 21 | Complete |
+| system | audit-activity | 4 | Complete |
+| system | multi-company | 8 | Complete |
+| ecommerce | catalog | 5 | Complete |
+| ecommerce | product-seo | 16 | Complete — 2 added in ARCH-22 (create storefront, get storefront by slug) |
+| ecommerce | omnichannel | 8 | Complete |
+| finance | accounting | 9 | Complete — 1 added in ARCH-22 (get account by code) |
+| finance | finance-receivables | 14 | Complete — 1 added in ARCH-22 (get bank-reconciliation line) |
+| sales | customer-crm | 9 | Complete |
+| sales | pos-sales | 10 | Complete — 1 added in ARCH-22 (get shift) |
+| sales | b2b-sales | 14 | Complete |
+| supply | catalog-inventory | 12 | Complete — 1 added in ARCH-22 (get warehouse) |
+| supply | purchasing | 12 | Complete — 1 added in ARCH-22 (get goods receipt) |
+| supply | advanced-warehouse | 19 | Complete — 3 added in ARCH-22 (get zone, get bin, cancel pick task) |
+| people | hrm-payroll | 28 | Complete — 3 added in ARCH-22 (get position, get contract, get leave request) |
+| people | performance | 15 | Complete — 1 added in ARCH-22 (get goal) |
+| operations | projects-tasks | 15 | Complete — 1 added in ARCH-22 (complete milestone) |
+| operations | documents-approvals | 11 | Complete — 2 added in ARCH-22 (get approval workflow, get document version) |
+| **Total** | **19 modules** | **234** | **17 routes added in ARCH-22 (217 before)** |
+
+## Service methods without a route — by design
+
+Not every public service method is a REST endpoint. The audit classified
+the remaining surface as intentional internal integration surface, in three
+groups:
+
+1. **Event / outbox handlers.** Methods such as the finance-receivables
+   handlers for `pur.goods-received` and `b2b.invoice-issued`, and the
+   advanced-warehouse handlers that create putaway suggestions and pick
+   tasks from inventory/order events. They are invoked by the outbox
+   dispatcher with the shared envelope (tenantId + correlationId), not by
+   HTTP clients; their effects are observable through the modules' query
+   routes.
+2. **Cross-module orchestration.** Methods other modules call in-process
+   as part of a larger transaction — e.g. accounting's
+   `postSalesRevenue` / `postSalesReversal` (used by POS, omnichannel and
+   B2B checkout flows), CRM's `recordPurchase`, catalog-inventory's
+   `receiveStock` / `issueStock` / `adjustStock` (used by purchasing,
+   warehouse cycle counts and sales flows), and finance's account-ensuring
+   via accounting's `createAccount`. Exposing these over HTTP would break
+   the atomicity and idempotency-by-reference guarantees the flows rely
+   on; the initiating operation always has its own route.
+3. **Stores and persistence internals.** In-memory stores, repositories
+   and the audit/trace stores are infrastructure behind the services.
+   Their contents are exposed, where intended, through read routes (audit
+   event detail, trace lookup, metrics snapshot) rather than by giving
+   the store itself an HTTP surface.
+
+Everything a user or an external system can initiate is reachable over
+REST; everything without a route is only ever invoked by another module
+or by the event backbone inside the same process.

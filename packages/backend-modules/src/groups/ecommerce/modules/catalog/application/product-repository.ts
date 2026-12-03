@@ -1,10 +1,10 @@
-import type { PaginatedResult } from '@mer/backend-platform';
-import type { ProductRecord, ProductStatus } from '../domain/product';
+import type { PaginatedResult } from "@mer/backend-platform";
+import type { ProductRecord, ProductStatus } from "../domain/product";
 
 export interface ProductListFilter {
-  /** Free-text match against sku or name (case-insensitive). */
-  search?: string;
-  status?: ProductStatus;
+    /** Free-text match against sku or name (case-insensitive). */
+    search?: string;
+    status?: ProductStatus;
 }
 
 /**
@@ -14,9 +14,19 @@ export interface ProductListFilter {
  * a record is only ever visible to its own tenant.
  */
 export interface ProductRepository {
-  list(tenantId: string, filter: ProductListFilter, pageInput?: { page?: unknown; pageSize?: unknown }): Promise<PaginatedResult<ProductRecord>>;
-  getById(tenantId: string, productId: string): Promise<ProductRecord | undefined>;
-  findBySku(tenantId: string, sku: string): Promise<ProductRecord | undefined>;
-  create(record: ProductRecord): Promise<ProductRecord>;
-  update(record: ProductRecord): Promise<ProductRecord>;
+    list(
+        tenantId: string,
+        filter: ProductListFilter,
+        pageInput?: { page?: unknown; pageSize?: unknown },
+    ): Promise<PaginatedResult<ProductRecord>>;
+    getById(
+        tenantId: string,
+        productId: string,
+    ): Promise<ProductRecord | undefined>;
+    findBySku(
+        tenantId: string,
+        sku: string,
+    ): Promise<ProductRecord | undefined>;
+    create(record: ProductRecord): Promise<ProductRecord>;
+    update(record: ProductRecord): Promise<ProductRecord>;
 }

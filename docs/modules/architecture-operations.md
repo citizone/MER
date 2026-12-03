@@ -24,7 +24,7 @@ for every MER development team. Platform primitives live in
 - CI/CD and release: `docs/runbooks/ci-cd-release.md` (ARCH-05)
 - Backup/restore: `docs/runbooks/backup-restore.md` (ARCH-07)
 - Security: `docs/security/threat-model.md`, `docs/runbooks/incident-response.md` (ARCH-08)
-- i18n standard: `docs/i18n-standard.md` (ARCH-09)
+- i18n standard: `docs/standards/i18n-standard.md` (ARCH-09)
 
 ## Development
 
