@@ -5,11 +5,11 @@
  * on: architecture & operations, audit & activity, user accounts. See
  * docs/modules/backend-modules.md for the group taxonomy.
  */
-export { ArchitectureOperationsModule } from './modules/architecture-operations/architecture-operations.module';
-export { TRACE_READ_PERMISSION } from './modules/architecture-operations/presentation/http/permission';
-export { AuditActivityModule } from './modules/audit-activity/audit-activity.module';
-export { AUDIT_READ_PERMISSION } from './modules/audit-activity/presentation/http/permission';
-export { UserAccountsModule } from './modules/user-accounts/user-accounts.module';
-export { USER_ACCOUNTS_PERMISSION } from './modules/user-accounts/presentation/http/permission';
-export { MultiCompanyModule } from './modules/multi-company/multi-company.module';
-export { MULTI_COMPANY_PERMISSION } from './modules/multi-company/presentation/http/permission';
+export { ArchitectureOperationsModule } from "./modules/architecture-operations/architecture-operations.module";
+export { TRACE_READ_PERMISSION } from "./modules/architecture-operations/presentation/http/permission";
+export { AuditActivityModule } from "./modules/audit-activity/audit-activity.module";
+export { AUDIT_READ_PERMISSION } from "./modules/audit-activity/presentation/http/permission";
+export { UserAccountsModule } from "./modules/user-accounts/user-accounts.module";
+export { USER_ACCOUNTS_PERMISSION } from "./modules/user-accounts/presentation/http/permission";
+export { MultiCompanyModule } from "./modules/multi-company/multi-company.module";
+export { MULTI_COMPANY_PERMISSION } from "./modules/multi-company/presentation/http/permission";

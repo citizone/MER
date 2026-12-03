@@ -1,1 +1,1 @@
-export const HRM_PAYROLL_PERMISSION = 'mer:required-permission';
+export const HRM_PAYROLL_PERMISSION = "mer:required-permission";

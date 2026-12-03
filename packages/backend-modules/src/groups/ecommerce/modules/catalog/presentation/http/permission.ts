@@ -1,1 +1,1 @@
-export const PRODUCT_LIST_PERMISSION = 'mer:required-permission';
+export const PRODUCT_LIST_PERMISSION = "mer:required-permission";

@@ -1,1 +1,1 @@
-export const POS_SALES_PERMISSION = 'mer:required-permission';
+export const POS_SALES_PERMISSION = "mer:required-permission";

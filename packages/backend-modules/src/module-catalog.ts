@@ -12,13 +12,18 @@
  * for a tenant when the tenant's package includes it and every declared
  * dependency is also enabled. See docs/module-classification.md.
  */
-export type ModuleGroup = 'A' | 'B' | 'C' | 'D' | 'E' | 'F' | 'G';
+export type ModuleGroup = "A" | "B" | "C" | "D" | "E" | "F" | "G";
 
-export type ModuleTier = 'core' | 'extended' | 'industry';
+export type ModuleTier = "core" | "extended" | "industry";
 
-export type PackageTier = 'starter' | 'growth' | 'business' | 'enterprise';
+export type PackageTier = "starter" | "growth" | "business" | "enterprise";
 
-export const ALL_PACKAGE_TIERS: readonly PackageTier[] = ['starter', 'growth', 'business', 'enterprise'];
+export const ALL_PACKAGE_TIERS: readonly PackageTier[] = [
+    "starter",
+    "growth",
+    "business",
+    "enterprise",
+];
 
 /**
  * Code folders (ARCH-18): the physical group directory a module lives in,
@@ -29,248 +34,260 @@ export const ALL_PACKAGE_TIERS: readonly PackageTier[] = ['starter', 'growth', '
  * roadmap folder and holds no modules yet.
  */
 export type ModuleFolder =
-  | 'system'
-  | 'ecommerce'
-  | 'operations'
-  | 'people'
-  | 'finance'
-  | 'sales'
-  | 'supply'
-  | 'industry';
+    | "system"
+    | "ecommerce"
+    | "operations"
+    | "people"
+    | "finance"
+    | "sales"
+    | "supply"
+    | "industry";
 
 export const MODULE_FOLDERS: readonly ModuleFolder[] = [
-  'system',
-  'ecommerce',
-  'operations',
-  'people',
-  'finance',
-  'sales',
-  'supply',
-  'industry',
+    "system",
+    "ecommerce",
+    "operations",
+    "people",
+    "finance",
+    "sales",
+    "supply",
+    "industry",
 ];
 
 /** Single source of truth for which folder each catalog module lives in. */
 export const GROUP_FOLDERS: Readonly<Record<string, ModuleFolder>> = {
-  'architecture-operations': 'system',
-  'user-accounts': 'system',
-  'audit-activity': 'system',
-  catalog: 'ecommerce',
-  'product-seo': 'ecommerce',
-  'catalog-inventory': 'supply',
-  purchasing: 'supply',
-  'advanced-warehouse': 'supply',
-  'customer-crm': 'sales',
-  'pos-sales': 'sales',
-  'b2b-sales': 'sales',
-  accounting: 'finance',
-  'finance-receivables': 'finance',
-  omnichannel: 'ecommerce',
-  'hrm-payroll': 'people',
-  performance: 'people',
-  'projects-tasks': 'operations',
-  'documents-approvals': 'operations',
-  'multi-company': 'system',
+    "architecture-operations": "system",
+    "user-accounts": "system",
+    "audit-activity": "system",
+    catalog: "ecommerce",
+    "product-seo": "ecommerce",
+    "catalog-inventory": "supply",
+    purchasing: "supply",
+    "advanced-warehouse": "supply",
+    "customer-crm": "sales",
+    "pos-sales": "sales",
+    "b2b-sales": "sales",
+    accounting: "finance",
+    "finance-receivables": "finance",
+    omnichannel: "ecommerce",
+    "hrm-payroll": "people",
+    performance: "people",
+    "projects-tasks": "operations",
+    "documents-approvals": "operations",
+    "multi-company": "system",
 };
 
 export interface ModuleClassification {
-  slug: string;
-  name: string;
-  group: ModuleGroup;
-  tier: ModuleTier;
-  packageTiers: readonly PackageTier[];
-  dependencies: readonly string[];
-  /** Code folder under src/groups/ that contains this module (ARCH-18). */
-  folder: ModuleFolder;
+    slug: string;
+    name: string;
+    group: ModuleGroup;
+    tier: ModuleTier;
+    packageTiers: readonly PackageTier[];
+    dependencies: readonly string[];
+    /** Code folder under src/groups/ that contains this module (ARCH-18). */
+    folder: ModuleFolder;
 }
 
-const CORE_PLATFORM: Pick<ModuleClassification, 'group' | 'tier' | 'packageTiers'> = {
-  group: 'G',
-  tier: 'core',
-  packageTiers: ALL_PACKAGE_TIERS,
+const CORE_PLATFORM: Pick<
+    ModuleClassification,
+    "group" | "tier" | "packageTiers"
+> = {
+    group: "G",
+    tier: "core",
+    packageTiers: ALL_PACKAGE_TIERS,
 };
 
 export const MODULE_CATALOG: readonly ModuleClassification[] = [
-  {
-    slug: 'architecture-operations',
-    name: 'Architecture & Operations',
-    ...CORE_PLATFORM,
-    dependencies: [],
-    folder: 'system',
-  },
-  {
-    slug: 'catalog',
-    name: 'Catalog & Inventory',
-    group: 'E',
-    tier: 'core',
-    packageTiers: ALL_PACKAGE_TIERS,
-    dependencies: [],
-    folder: 'ecommerce',
-  },
-  {
-    slug: 'product-seo',
-    name: 'Product SEO',
-    group: 'E',
-    tier: 'extended',
-    packageTiers: ['growth', 'business', 'enterprise'],
-    dependencies: ['catalog'],
-    folder: 'ecommerce',
-  },
-  {
-    slug: 'audit-activity',
-    name: 'Audit & Activity',
-    ...CORE_PLATFORM,
-    dependencies: ['architecture-operations'],
-    folder: 'system',
-  },
-  {
-    slug: 'user-accounts',
-    name: 'User Accounts',
-    ...CORE_PLATFORM,
-    dependencies: ['audit-activity'],
-    folder: 'system',
-  },
-  {
-    slug: 'catalog-inventory',
-    name: 'Catalog Inventory',
-    group: 'E',
-    tier: 'core',
-    packageTiers: ALL_PACKAGE_TIERS,
-    dependencies: ['catalog'],
-    folder: 'supply',
-  },
-  {
-    slug: 'customer-crm',
-    name: 'Customer CRM',
-    group: 'D',
-    tier: 'core',
-    packageTiers: ALL_PACKAGE_TIERS,
-    dependencies: [],
-    folder: 'sales',
-  },
-  {
-    slug: 'pos-sales',
-    name: 'POS Sales',
-    group: 'D',
-    tier: 'core',
-    packageTiers: ALL_PACKAGE_TIERS,
-    dependencies: ['catalog-inventory', 'customer-crm', 'accounting'],
-    folder: 'sales',
-  },
-  {
-    slug: 'accounting',
-    name: 'Accounting',
-    group: 'C',
-    tier: 'core',
-    packageTiers: ALL_PACKAGE_TIERS,
-    dependencies: [],
-    folder: 'finance',
-  },
-  {
-    slug: 'purchasing',
-    name: 'Purchasing',
-    group: 'E',
-    tier: 'core',
-    packageTiers: ALL_PACKAGE_TIERS,
-    dependencies: ['catalog-inventory'],
-    folder: 'supply',
-  },
-  {
-    slug: 'advanced-warehouse',
-    name: 'Advanced Warehouse',
-    group: 'E',
-    tier: 'extended',
-    packageTiers: ['growth', 'business', 'enterprise'],
-    dependencies: ['catalog-inventory'],
-    folder: 'supply',
-  },
-  {
-    slug: 'finance-receivables',
-    name: 'Finance Receivables',
-    group: 'C',
-    tier: 'core',
-    packageTiers: ALL_PACKAGE_TIERS,
-    dependencies: ['accounting'],
-    folder: 'finance',
-  },
-  {
-    slug: 'omnichannel',
-    name: 'Omnichannel',
-    group: 'D',
-    tier: 'extended',
-    packageTiers: ['growth', 'business', 'enterprise'],
-    dependencies: ['catalog-inventory', 'product-seo'],
-    folder: 'ecommerce',
-  },
-  {
-    slug: 'b2b-sales',
-    name: 'B2B Sales',
-    group: 'D',
-    tier: 'core',
-    packageTiers: ALL_PACKAGE_TIERS,
-    dependencies: ['customer-crm', 'catalog-inventory', 'finance-receivables', 'accounting'],
-    folder: 'sales',
-  },
-  {
-    slug: 'hrm-payroll',
-    name: 'HRM & Payroll',
-    group: 'B',
-    tier: 'core',
-    packageTiers: ALL_PACKAGE_TIERS,
-    dependencies: ['user-accounts'],
-    folder: 'people',
-  },
-  {
-    slug: 'performance',
-    name: 'Performance',
-    group: 'B',
-    tier: 'extended',
-    packageTiers: ['growth', 'business', 'enterprise'],
-    dependencies: ['hrm-payroll'],
-    folder: 'people',
-  },
-  {
-    slug: 'projects-tasks',
-    name: 'Projects & Tasks',
-    group: 'F',
-    tier: 'core',
-    packageTiers: ALL_PACKAGE_TIERS,
-    dependencies: ['hrm-payroll'],
-    folder: 'operations',
-  },
-  {
-    slug: 'documents-approvals',
-    name: 'Documents & Approvals',
-    group: 'F',
-    tier: 'core',
-    packageTiers: ALL_PACKAGE_TIERS,
-    dependencies: [],
-    folder: 'operations',
-  },
-  {
-    slug: 'multi-company',
-    name: 'Multi-Company',
-    group: 'G',
-    tier: 'extended',
-    packageTiers: ['growth', 'business', 'enterprise'],
-    dependencies: ['accounting'],
-    folder: 'system',
-  },
+    {
+        slug: "architecture-operations",
+        name: "Architecture & Operations",
+        ...CORE_PLATFORM,
+        dependencies: [],
+        folder: "system",
+    },
+    {
+        slug: "catalog",
+        name: "Catalog & Inventory",
+        group: "E",
+        tier: "core",
+        packageTiers: ALL_PACKAGE_TIERS,
+        dependencies: [],
+        folder: "ecommerce",
+    },
+    {
+        slug: "product-seo",
+        name: "Product SEO",
+        group: "E",
+        tier: "extended",
+        packageTiers: ["growth", "business", "enterprise"],
+        dependencies: ["catalog"],
+        folder: "ecommerce",
+    },
+    {
+        slug: "audit-activity",
+        name: "Audit & Activity",
+        ...CORE_PLATFORM,
+        dependencies: ["architecture-operations"],
+        folder: "system",
+    },
+    {
+        slug: "user-accounts",
+        name: "User Accounts",
+        ...CORE_PLATFORM,
+        dependencies: ["audit-activity"],
+        folder: "system",
+    },
+    {
+        slug: "catalog-inventory",
+        name: "Catalog Inventory",
+        group: "E",
+        tier: "core",
+        packageTiers: ALL_PACKAGE_TIERS,
+        dependencies: ["catalog"],
+        folder: "supply",
+    },
+    {
+        slug: "customer-crm",
+        name: "Customer CRM",
+        group: "D",
+        tier: "core",
+        packageTiers: ALL_PACKAGE_TIERS,
+        dependencies: [],
+        folder: "sales",
+    },
+    {
+        slug: "pos-sales",
+        name: "POS Sales",
+        group: "D",
+        tier: "core",
+        packageTiers: ALL_PACKAGE_TIERS,
+        dependencies: ["catalog-inventory", "customer-crm", "accounting"],
+        folder: "sales",
+    },
+    {
+        slug: "accounting",
+        name: "Accounting",
+        group: "C",
+        tier: "core",
+        packageTiers: ALL_PACKAGE_TIERS,
+        dependencies: [],
+        folder: "finance",
+    },
+    {
+        slug: "purchasing",
+        name: "Purchasing",
+        group: "E",
+        tier: "core",
+        packageTiers: ALL_PACKAGE_TIERS,
+        dependencies: ["catalog-inventory"],
+        folder: "supply",
+    },
+    {
+        slug: "advanced-warehouse",
+        name: "Advanced Warehouse",
+        group: "E",
+        tier: "extended",
+        packageTiers: ["growth", "business", "enterprise"],
+        dependencies: ["catalog-inventory"],
+        folder: "supply",
+    },
+    {
+        slug: "finance-receivables",
+        name: "Finance Receivables",
+        group: "C",
+        tier: "core",
+        packageTiers: ALL_PACKAGE_TIERS,
+        dependencies: ["accounting"],
+        folder: "finance",
+    },
+    {
+        slug: "omnichannel",
+        name: "Omnichannel",
+        group: "D",
+        tier: "extended",
+        packageTiers: ["growth", "business", "enterprise"],
+        dependencies: ["catalog-inventory", "product-seo"],
+        folder: "ecommerce",
+    },
+    {
+        slug: "b2b-sales",
+        name: "B2B Sales",
+        group: "D",
+        tier: "core",
+        packageTiers: ALL_PACKAGE_TIERS,
+        dependencies: [
+            "customer-crm",
+            "catalog-inventory",
+            "finance-receivables",
+            "accounting",
+        ],
+        folder: "sales",
+    },
+    {
+        slug: "hrm-payroll",
+        name: "HRM & Payroll",
+        group: "B",
+        tier: "core",
+        packageTiers: ALL_PACKAGE_TIERS,
+        dependencies: ["user-accounts"],
+        folder: "people",
+    },
+    {
+        slug: "performance",
+        name: "Performance",
+        group: "B",
+        tier: "extended",
+        packageTiers: ["growth", "business", "enterprise"],
+        dependencies: ["hrm-payroll"],
+        folder: "people",
+    },
+    {
+        slug: "projects-tasks",
+        name: "Projects & Tasks",
+        group: "F",
+        tier: "core",
+        packageTiers: ALL_PACKAGE_TIERS,
+        dependencies: ["hrm-payroll"],
+        folder: "operations",
+    },
+    {
+        slug: "documents-approvals",
+        name: "Documents & Approvals",
+        group: "F",
+        tier: "core",
+        packageTiers: ALL_PACKAGE_TIERS,
+        dependencies: [],
+        folder: "operations",
+    },
+    {
+        slug: "multi-company",
+        name: "Multi-Company",
+        group: "G",
+        tier: "extended",
+        packageTiers: ["growth", "business", "enterprise"],
+        dependencies: ["accounting"],
+        folder: "system",
+    },
 ];
 
-export function getModuleClassification(slug: string): ModuleClassification | undefined {
-  return MODULE_CATALOG.find((entry) => entry.slug === slug);
+export function getModuleClassification(
+    slug: string,
+): ModuleClassification | undefined {
+    return MODULE_CATALOG.find((entry) => entry.slug === slug);
 }
 
 export function listModulesByGroup(group: ModuleGroup): ModuleClassification[] {
-  return MODULE_CATALOG.filter((entry) => entry.group === group);
+    return MODULE_CATALOG.filter((entry) => entry.group === group);
 }
 
 export function listModulesByTier(tier: ModuleTier): ModuleClassification[] {
-  return MODULE_CATALOG.filter((entry) => entry.tier === tier);
+    return MODULE_CATALOG.filter((entry) => entry.tier === tier);
 }
 
-export function listModulesByFolder(folder: ModuleFolder): ModuleClassification[] {
-  return MODULE_CATALOG.filter((entry) => entry.folder === folder);
+export function listModulesByFolder(
+    folder: ModuleFolder,
+): ModuleClassification[] {
+    return MODULE_CATALOG.filter((entry) => entry.folder === folder);
 }
 
 /**
@@ -278,13 +295,16 @@ export function listModulesByFolder(folder: ModuleFolder): ModuleClassification[
  * when the tenant's package tier includes the module. Dependency modules
  * must be checked the same way before the module is switched on.
  */
-export function isModuleEnabledForPackage(slug: string, packageTier: PackageTier): boolean {
-  const entry = getModuleClassification(slug);
-  return entry !== undefined && entry.packageTiers.includes(packageTier);
+export function isModuleEnabledForPackage(
+    slug: string,
+    packageTier: PackageTier,
+): boolean {
+    const entry = getModuleClassification(slug);
+    return entry !== undefined && entry.packageTiers.includes(packageTier);
 }
 
-const VALID_GROUPS: readonly string[] = ['A', 'B', 'C', 'D', 'E', 'F', 'G'];
-const VALID_TIERS: readonly string[] = ['core', 'extended', 'industry'];
+const VALID_GROUPS: readonly string[] = ["A", "B", "C", "D", "E", "F", "G"];
+const VALID_TIERS: readonly string[] = ["core", "extended", "industry"];
 
 /**
  * Structural validation of a catalog: unique slugs, valid group/tier,
@@ -292,29 +312,46 @@ const VALID_TIERS: readonly string[] = ['core', 'extended', 'industry'];
  * a folder that is valid and matches GROUP_FOLDERS (ARCH-18). Returns a
  * list of problems (empty when the catalog is sound).
  */
-export function validateModuleCatalog(catalog: readonly ModuleClassification[] = MODULE_CATALOG): string[] {
-  const problems: string[] = [];
-  const slugs = new Set<string>();
-  for (const entry of catalog) {
-    if (slugs.has(entry.slug)) problems.push(`Duplicate module slug: ${entry.slug}`);
-    slugs.add(entry.slug);
-    if (!VALID_GROUPS.includes(entry.group)) problems.push(`Module ${entry.slug} has invalid group: ${entry.group}`);
-    if (!VALID_TIERS.includes(entry.tier)) problems.push(`Module ${entry.slug} has invalid tier: ${entry.tier}`);
-    if (entry.packageTiers.length === 0) problems.push(`Module ${entry.slug} has no package tiers`);
-    if (!MODULE_FOLDERS.includes(entry.folder)) {
-      problems.push(`Module ${entry.slug} has invalid folder: ${entry.folder}`);
-    } else if (GROUP_FOLDERS[entry.slug] === undefined) {
-      problems.push(`Module ${entry.slug} has no folder declared in GROUP_FOLDERS`);
-    } else if (GROUP_FOLDERS[entry.slug] !== entry.folder) {
-      problems.push(
-        `Module ${entry.slug} declares folder ${entry.folder} but GROUP_FOLDERS places it in ${GROUP_FOLDERS[entry.slug]}`,
-      );
+export function validateModuleCatalog(
+    catalog: readonly ModuleClassification[] = MODULE_CATALOG,
+): string[] {
+    const problems: string[] = [];
+    const slugs = new Set<string>();
+    for (const entry of catalog) {
+        if (slugs.has(entry.slug))
+            problems.push(`Duplicate module slug: ${entry.slug}`);
+        slugs.add(entry.slug);
+        if (!VALID_GROUPS.includes(entry.group))
+            problems.push(
+                `Module ${entry.slug} has invalid group: ${entry.group}`,
+            );
+        if (!VALID_TIERS.includes(entry.tier))
+            problems.push(
+                `Module ${entry.slug} has invalid tier: ${entry.tier}`,
+            );
+        if (entry.packageTiers.length === 0)
+            problems.push(`Module ${entry.slug} has no package tiers`);
+        if (!MODULE_FOLDERS.includes(entry.folder)) {
+            problems.push(
+                `Module ${entry.slug} has invalid folder: ${entry.folder}`,
+            );
+        } else if (GROUP_FOLDERS[entry.slug] === undefined) {
+            problems.push(
+                `Module ${entry.slug} has no folder declared in GROUP_FOLDERS`,
+            );
+        } else if (GROUP_FOLDERS[entry.slug] !== entry.folder) {
+            problems.push(
+                `Module ${entry.slug} declares folder ${entry.folder} but GROUP_FOLDERS places it in ${GROUP_FOLDERS[entry.slug]}`,
+            );
+        }
     }
-  }
-  for (const entry of catalog) {
-    for (const dependency of entry.dependencies) {
-      if (!slugs.has(dependency)) problems.push(`Module ${entry.slug} depends on unknown module: ${dependency}`);
+    for (const entry of catalog) {
+        for (const dependency of entry.dependencies) {
+            if (!slugs.has(dependency))
+                problems.push(
+                    `Module ${entry.slug} depends on unknown module: ${dependency}`,
+                );
+        }
     }
-  }
-  return problems;
+    return problems;
 }

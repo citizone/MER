@@ -8,11 +8,11 @@
  * packages/backend-modules/src/public.ts — see the batch-1
  * registration checklist.
  */
-export { AccountingModule } from './modules/accounting/accounting.module';
-export { ACCOUNTING_PERMISSION } from './modules/accounting/presentation/http/permission';
-export { AccountingService } from './modules/accounting/application/accounting.service';
-export { InMemoryAccountingStore } from './modules/accounting/application/accounting-store';
-export { FinanceReceivablesModule } from './modules/finance-receivables/finance-receivables.module';
-export { FINANCE_RECEIVABLES_PERMISSION } from './modules/finance-receivables/presentation/http/permission';
-export { FinanceReceivablesService } from './modules/finance-receivables/application/finance-receivables.service';
-export { InMemoryFinanceReceivablesStore } from './modules/finance-receivables/application/finance-receivables-store';
+export { AccountingModule } from "./modules/accounting/accounting.module";
+export { ACCOUNTING_PERMISSION } from "./modules/accounting/presentation/http/permission";
+export { AccountingService } from "./modules/accounting/application/accounting.service";
+export { InMemoryAccountingStore } from "./modules/accounting/application/accounting-store";
+export { FinanceReceivablesModule } from "./modules/finance-receivables/finance-receivables.module";
+export { FINANCE_RECEIVABLES_PERMISSION } from "./modules/finance-receivables/presentation/http/permission";
+export { FinanceReceivablesService } from "./modules/finance-receivables/application/finance-receivables.service";
+export { InMemoryFinanceReceivablesStore } from "./modules/finance-receivables/application/finance-receivables-store";

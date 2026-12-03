@@ -1,1 +1,1 @@
-export const PURCHASING_PERMISSION = 'mer:required-permission';
+export const PURCHASING_PERMISSION = "mer:required-permission";
