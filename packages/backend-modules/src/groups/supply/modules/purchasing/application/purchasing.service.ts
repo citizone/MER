@@ -2,7 +2,7 @@ import { randomUUID } from 'node:crypto';
 import { ApiError, assertNonEmptyString, createCorrelationId, paginate, parsePageQuery } from '@mer/backend-platform';
 import type { AuditStore, PaginatedResult } from '@mer/backend-platform';
 import { OutboxStore } from '@mer/backend-platform/src/events/outbox';
-import { CatalogInventoryService } from '../../catalog-inventory/application/catalog-inventory.service';
+import { CatalogInventoryService } from '../../catalog-inventory/public';
 import { priceLine } from '../domain/purchasing';
 import type { GoodsReceipt, PurchaseOrder, PurchaseOrderLine, Supplier } from '../domain/purchasing';
 import type { PurchasingStore } from './purchasing-store';

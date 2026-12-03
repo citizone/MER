@@ -167,6 +167,8 @@ export interface OmniOrderImportedPayload {
   vatAmount: number;
   total: number;
   lineCount: number;
+  /** Order lines, so warehouse picking can be planned from the event. */
+  lines: { sku: string; quantity: number }[];
 }
 
 export interface B2bOrderConfirmedPayload {

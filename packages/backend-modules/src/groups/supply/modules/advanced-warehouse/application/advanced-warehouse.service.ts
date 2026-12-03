@@ -6,7 +6,7 @@ import type {
   InventoryStockAdjustedPayload,
   OmniOrderImportedPayload,
 } from '@mer/backend-platform/src/events/event-registry';
-import { CatalogInventoryService } from '../../catalog-inventory/application/catalog-inventory.service';
+import { CatalogInventoryService } from '../../catalog-inventory/public';
 import type {
   BinAssignment,
   CountSession,

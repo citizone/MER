@@ -6,7 +6,7 @@ import type {
   B2bInvoiceIssuedPayload,
   DomainEventEnvelope,
 } from '@mer/backend-platform/src/events/event-registry';
-import { AccountingService } from '../../accounting/application/accounting.service';
+import { AccountingService } from '../../accounting/public';
 import {
   AGING_BUCKETS,
   bucketFor,
