@@ -132,8 +132,19 @@ test("every catalog module declares the folder GROUP_FOLDERS assigns to it (ARCH
             .sort(),
         ["documents-approvals", "projects-tasks"],
     );
-    // The industry folder is still a reserved roadmap folder.
-    assert.deepEqual(listModulesByFolder("industry"), []);
+    // Batch-4 populated the industry folder with the five verticals.
+    assert.deepEqual(
+        listModulesByFolder("industry")
+            .map((entry) => entry.slug)
+            .sort(),
+        [
+            "assets-maintenance",
+            "delivery-cod",
+            "fnb-kitchen",
+            "manufacturing-quality",
+            "services-booking",
+        ],
+    );
 });
 
 test("validateModuleCatalog rejects a folder that disagrees with GROUP_FOLDERS", () => {
