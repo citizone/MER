@@ -1,0 +1,203 @@
+import {
+    Body,
+    Controller,
+    Get,
+    Inject,
+    Param,
+    ParseUUIDPipe,
+    Post,
+    Query,
+    SetMetadata,
+} from "@nestjs/common";
+import { ManufacturingQualityService } from "../../application/manufacturing-quality.service";
+import type {
+    BomLine,
+    ProductionOrderStatus,
+    QcCriterionResult,
+    QualityDisposition,
+} from "../../domain/manufacturing-quality";
+import { MANUFACTURING_QUALITY_PERMISSION } from "./permission";
+
+/**
+ * Manufacturing & quality API (MRP): BOMs, production orders, the QC
+ * gate and quality-hold resolution.
+ */
+@Controller({ path: "orgs/:orgId/manufacturing", version: "1" })
+export class ManufacturingQualityController {
+    constructor(
+        @Inject(ManufacturingQualityService)
+        private readonly mrp: ManufacturingQualityService,
+    ) {}
+
+    @Post("boms")
+    @SetMetadata(
+        MANUFACTURING_QUALITY_PERMISSION,
+        "manufacturing-quality.manage",
+    )
+    async createBom(
+        @Param("orgId", new ParseUUIDPipe()) orgId: string,
+        @Body()
+        body: { productSku: string; lines: BomLine[]; actorId?: string },
+    ) {
+        return {
+            data: this.mrp.createBom(orgId, body, { actorId: body.actorId }),
+        };
+    }
+
+    @Get("boms")
+    @SetMetadata(MANUFACTURING_QUALITY_PERMISSION, "manufacturing-quality.read")
+    async listBoms(@Param("orgId", new ParseUUIDPipe()) orgId: string) {
+        return { data: this.mrp.listBoms(orgId) };
+    }
+
+    @Get("boms/:bomId")
+    @SetMetadata(MANUFACTURING_QUALITY_PERMISSION, "manufacturing-quality.read")
+    async getBom(
+        @Param("orgId", new ParseUUIDPipe()) orgId: string,
+        @Param("bomId", new ParseUUIDPipe()) bomId: string,
+    ) {
+        return { data: this.mrp.getBom(orgId, bomId) };
+    }
+
+    @Post("orders")
+    @SetMetadata(
+        MANUFACTURING_QUALITY_PERMISSION,
+        "manufacturing-quality.manage",
+    )
+    async createOrder(
+        @Param("orgId", new ParseUUIDPipe()) orgId: string,
+        @Body()
+        body: {
+            bomId: string;
+            warehouseId: string;
+            plannedQuantity: number;
+            actorId?: string;
+        },
+    ) {
+        return {
+            data: this.mrp.createOrder(orgId, body, { actorId: body.actorId }),
+        };
+    }
+
+    @Get("orders")
+    @SetMetadata(MANUFACTURING_QUALITY_PERMISSION, "manufacturing-quality.read")
+    async listOrders(
+        @Param("orgId", new ParseUUIDPipe()) orgId: string,
+        @Query("status") status?: ProductionOrderStatus,
+        @Query("page") page?: string,
+        @Query("pageSize") pageSize?: string,
+    ) {
+        return {
+            data: this.mrp.listOrders(orgId, { status }, { page, pageSize }),
+        };
+    }
+
+    @Get("orders/:orderId")
+    @SetMetadata(MANUFACTURING_QUALITY_PERMISSION, "manufacturing-quality.read")
+    async getOrder(
+        @Param("orgId", new ParseUUIDPipe()) orgId: string,
+        @Param("orderId", new ParseUUIDPipe()) orderId: string,
+    ) {
+        return { data: this.mrp.getOrder(orgId, orderId) };
+    }
+
+    @Post("orders/:orderId/start")
+    @SetMetadata(
+        MANUFACTURING_QUALITY_PERMISSION,
+        "manufacturing-quality.manage",
+    )
+    async startOrder(
+        @Param("orgId", new ParseUUIDPipe()) orgId: string,
+        @Param("orderId", new ParseUUIDPipe()) orderId: string,
+        @Body() body: { actorId?: string },
+    ) {
+        return {
+            data: this.mrp.startOrder(orgId, orderId, {
+                actorId: body?.actorId,
+            }),
+        };
+    }
+
+    @Post("orders/:orderId/qc")
+    @SetMetadata(
+        MANUFACTURING_QUALITY_PERMISSION,
+        "manufacturing-quality.manage",
+    )
+    async recordQc(
+        @Param("orgId", new ParseUUIDPipe()) orgId: string,
+        @Param("orderId", new ParseUUIDPipe()) orderId: string,
+        @Body()
+        body: {
+            criteria: QcCriterionResult[];
+            checkedBy?: string;
+            actorId?: string;
+        },
+    ) {
+        return {
+            data: this.mrp.recordQc(orgId, orderId, body, {
+                actorId: body.actorId,
+            }),
+        };
+    }
+
+    @Get("orders/:orderId/qc")
+    @SetMetadata(MANUFACTURING_QUALITY_PERMISSION, "manufacturing-quality.read")
+    async listQcChecks(
+        @Param("orgId", new ParseUUIDPipe()) orgId: string,
+        @Param("orderId", new ParseUUIDPipe()) orderId: string,
+    ) {
+        return { data: this.mrp.listQcChecks(orgId, orderId) };
+    }
+
+    @Post("orders/:orderId/resolve-hold")
+    @SetMetadata(
+        MANUFACTURING_QUALITY_PERMISSION,
+        "manufacturing-quality.manage",
+    )
+    async resolveQualityHold(
+        @Param("orgId", new ParseUUIDPipe()) orgId: string,
+        @Param("orderId", new ParseUUIDPipe()) orderId: string,
+        @Body()
+        body: { disposition: QualityDisposition; actorId?: string },
+    ) {
+        return {
+            data: this.mrp.resolveQualityHold(orgId, orderId, body, {
+                actorId: body.actorId,
+            }),
+        };
+    }
+
+    @Post("orders/:orderId/complete")
+    @SetMetadata(
+        MANUFACTURING_QUALITY_PERMISSION,
+        "manufacturing-quality.manage",
+    )
+    async completeOrder(
+        @Param("orgId", new ParseUUIDPipe()) orgId: string,
+        @Param("orderId", new ParseUUIDPipe()) orderId: string,
+        @Body() body: { producedQuantity: number; actorId?: string },
+    ) {
+        return {
+            data: this.mrp.completeOrder(orgId, orderId, body, {
+                actorId: body.actorId,
+            }),
+        };
+    }
+
+    @Post("orders/:orderId/cancel")
+    @SetMetadata(
+        MANUFACTURING_QUALITY_PERMISSION,
+        "manufacturing-quality.manage",
+    )
+    async cancelOrder(
+        @Param("orgId", new ParseUUIDPipe()) orgId: string,
+        @Param("orderId", new ParseUUIDPipe()) orderId: string,
+        @Body() body: { actorId?: string },
+    ) {
+        return {
+            data: this.mrp.cancelOrder(orgId, orderId, {
+                actorId: body?.actorId,
+            }),
+        };
+    }
+}
