@@ -1,16 +1,16 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { ProductSeoService } from '../../packages/backend-modules/src/modules/product-seo/application/product-seo.service';
-import { runSeoAudit, summarizeGsc } from '../../packages/backend-modules/src/modules/product-seo/domain/audit';
-import { InMemoryCategoryStore } from '../../packages/backend-modules/src/modules/product-seo/domain/category';
-import { buildHreflangLinks } from '../../packages/backend-modules/src/modules/product-seo/domain/hreflang';
-import { generateGoogleMerchantFeed, validateMerchantItem } from '../../packages/backend-modules/src/modules/product-seo/domain/merchant-feed';
-import { InMemoryPublishedProductStore } from '../../packages/backend-modules/src/modules/product-seo/domain/published-product';
-import type { PublishedProduct } from '../../packages/backend-modules/src/modules/product-seo/domain/published-product';
-import { RedirectRegistry } from '../../packages/backend-modules/src/modules/product-seo/domain/slug';
-import { generateRobotsTxt, generateSitemaps } from '../../packages/backend-modules/src/modules/product-seo/domain/sitemap';
-import { InMemoryTagStore } from '../../packages/backend-modules/src/modules/product-seo/domain/tag';
-import type { Tag } from '../../packages/backend-modules/src/modules/product-seo/domain/tag';
+import { ProductSeoService } from '../../packages/backend-modules/src/groups/ecommerce/modules/product-seo/application/product-seo.service';
+import { runSeoAudit, summarizeGsc } from '../../packages/backend-modules/src/groups/ecommerce/modules/product-seo/domain/audit';
+import { InMemoryCategoryStore } from '../../packages/backend-modules/src/groups/ecommerce/modules/product-seo/domain/category';
+import { buildHreflangLinks } from '../../packages/backend-modules/src/groups/ecommerce/modules/product-seo/domain/hreflang';
+import { generateGoogleMerchantFeed, validateMerchantItem } from '../../packages/backend-modules/src/groups/ecommerce/modules/product-seo/domain/merchant-feed';
+import { InMemoryPublishedProductStore } from '../../packages/backend-modules/src/groups/ecommerce/modules/product-seo/domain/published-product';
+import type { PublishedProduct } from '../../packages/backend-modules/src/groups/ecommerce/modules/product-seo/domain/published-product';
+import { RedirectRegistry } from '../../packages/backend-modules/src/groups/ecommerce/modules/product-seo/domain/slug';
+import { generateRobotsTxt, generateSitemaps } from '../../packages/backend-modules/src/groups/ecommerce/modules/product-seo/domain/sitemap';
+import { InMemoryTagStore } from '../../packages/backend-modules/src/groups/ecommerce/modules/product-seo/domain/tag';
+import type { Tag } from '../../packages/backend-modules/src/groups/ecommerce/modules/product-seo/domain/tag';
 
 const TENANT = 'tenant-a';
 const NOW = 1_700_000_000_000;

@@ -3,7 +3,11 @@
  *
  * Every backend module declares its classification here: the product
  * group (A–G), its tier (core / extended / industry), the package tiers
- * that include it, and the other catalog modules it depends on. Tenant
+ * that include it, the other catalog modules it depends on, and the code
+ * folder (ARCH-18) that physically contains it under
+ * src/groups/<folder>/modules/<slug>. GROUP_FOLDERS below is the single
+ * source of truth for the slug -> folder mapping; validateModuleCatalog
+ * rejects any entry whose declared folder disagrees with it. Tenant
  * enablement is resolved through entitlements (CORE-05): a module is on
  * for a tenant when the tenant's package includes it and every declared
  * dependency is also enabled. See docs/module-classification.md.
@@ -16,6 +20,48 @@ export type PackageTier = 'starter' | 'growth' | 'business' | 'enterprise';
 
 export const ALL_PACKAGE_TIERS: readonly PackageTier[] = ['starter', 'growth', 'business', 'enterprise'];
 
+/**
+ * Code folders (ARCH-18): the physical group directory a module lives in,
+ * src/groups/<folder>/modules/<slug>. `system`, `ecommerce`, `sales`,
+ * `supply` and `finance` exist today (batch-1 added sales, supply and
+ * finance); the remaining folders are the reserved roadmap for the other
+ * Notion groups (operations = A, people = B, industry = F) and hold no
+ * modules yet.
+ */
+export type ModuleFolder =
+  | 'system'
+  | 'ecommerce'
+  | 'operations'
+  | 'people'
+  | 'finance'
+  | 'sales'
+  | 'supply'
+  | 'industry';
+
+export const MODULE_FOLDERS: readonly ModuleFolder[] = [
+  'system',
+  'ecommerce',
+  'operations',
+  'people',
+  'finance',
+  'sales',
+  'supply',
+  'industry',
+];
+
+/** Single source of truth for which folder each catalog module lives in. */
+export const GROUP_FOLDERS: Readonly<Record<string, ModuleFolder>> = {
+  'architecture-operations': 'system',
+  'user-accounts': 'system',
+  'audit-activity': 'system',
+  catalog: 'ecommerce',
+  'product-seo': 'ecommerce',
+  'catalog-inventory': 'supply',
+  'customer-crm': 'sales',
+  'pos-sales': 'sales',
+  accounting: 'finance',
+};
+
 export interface ModuleClassification {
   slug: string;
   name: string;
@@ -23,6 +69,8 @@ export interface ModuleClassification {
   tier: ModuleTier;
   packageTiers: readonly PackageTier[];
   dependencies: readonly string[];
+  /** Code folder under src/groups/ that contains this module (ARCH-18). */
+  folder: ModuleFolder;
 }
 
 const CORE_PLATFORM: Pick<ModuleClassification, 'group' | 'tier' | 'packageTiers'> = {
@@ -37,6 +85,7 @@ export const MODULE_CATALOG: readonly ModuleClassification[] = [
     name: 'Architecture & Operations',
     ...CORE_PLATFORM,
     dependencies: [],
+    folder: 'system',
   },
   {
     slug: 'catalog',
@@ -45,6 +94,7 @@ export const MODULE_CATALOG: readonly ModuleClassification[] = [
     tier: 'core',
     packageTiers: ALL_PACKAGE_TIERS,
     dependencies: [],
+    folder: 'ecommerce',
   },
   {
     slug: 'product-seo',
@@ -53,18 +103,57 @@ export const MODULE_CATALOG: readonly ModuleClassification[] = [
     tier: 'extended',
     packageTiers: ['growth', 'business', 'enterprise'],
     dependencies: ['catalog'],
+    folder: 'ecommerce',
   },
   {
     slug: 'audit-activity',
     name: 'Audit & Activity',
     ...CORE_PLATFORM,
     dependencies: ['architecture-operations'],
+    folder: 'system',
   },
   {
     slug: 'user-accounts',
     name: 'User Accounts',
     ...CORE_PLATFORM,
     dependencies: ['audit-activity'],
+    folder: 'system',
+  },
+  {
+    slug: 'catalog-inventory',
+    name: 'Catalog Inventory',
+    group: 'E',
+    tier: 'core',
+    packageTiers: ALL_PACKAGE_TIERS,
+    dependencies: ['catalog'],
+    folder: 'supply',
+  },
+  {
+    slug: 'customer-crm',
+    name: 'Customer CRM',
+    group: 'D',
+    tier: 'core',
+    packageTiers: ALL_PACKAGE_TIERS,
+    dependencies: [],
+    folder: 'sales',
+  },
+  {
+    slug: 'pos-sales',
+    name: 'POS Sales',
+    group: 'D',
+    tier: 'core',
+    packageTiers: ALL_PACKAGE_TIERS,
+    dependencies: ['catalog-inventory', 'customer-crm', 'accounting'],
+    folder: 'sales',
+  },
+  {
+    slug: 'accounting',
+    name: 'Accounting',
+    group: 'C',
+    tier: 'core',
+    packageTiers: ALL_PACKAGE_TIERS,
+    dependencies: [],
+    folder: 'finance',
   },
 ];
 
@@ -78,6 +167,10 @@ export function listModulesByGroup(group: ModuleGroup): ModuleClassification[] {
 
 export function listModulesByTier(tier: ModuleTier): ModuleClassification[] {
   return MODULE_CATALOG.filter((entry) => entry.tier === tier);
+}
+
+export function listModulesByFolder(folder: ModuleFolder): ModuleClassification[] {
+  return MODULE_CATALOG.filter((entry) => entry.folder === folder);
 }
 
 /**
@@ -95,8 +188,9 @@ const VALID_TIERS: readonly string[] = ['core', 'extended', 'industry'];
 
 /**
  * Structural validation of a catalog: unique slugs, valid group/tier,
- * at least one package tier, and every dependency present in the catalog.
- * Returns a list of problems (empty when the catalog is sound).
+ * at least one package tier, every dependency present in the catalog, and
+ * a folder that is valid and matches GROUP_FOLDERS (ARCH-18). Returns a
+ * list of problems (empty when the catalog is sound).
  */
 export function validateModuleCatalog(catalog: readonly ModuleClassification[] = MODULE_CATALOG): string[] {
   const problems: string[] = [];
@@ -107,6 +201,15 @@ export function validateModuleCatalog(catalog: readonly ModuleClassification[] =
     if (!VALID_GROUPS.includes(entry.group)) problems.push(`Module ${entry.slug} has invalid group: ${entry.group}`);
     if (!VALID_TIERS.includes(entry.tier)) problems.push(`Module ${entry.slug} has invalid tier: ${entry.tier}`);
     if (entry.packageTiers.length === 0) problems.push(`Module ${entry.slug} has no package tiers`);
+    if (!MODULE_FOLDERS.includes(entry.folder)) {
+      problems.push(`Module ${entry.slug} has invalid folder: ${entry.folder}`);
+    } else if (GROUP_FOLDERS[entry.slug] === undefined) {
+      problems.push(`Module ${entry.slug} has no folder declared in GROUP_FOLDERS`);
+    } else if (GROUP_FOLDERS[entry.slug] !== entry.folder) {
+      problems.push(
+        `Module ${entry.slug} declares folder ${entry.folder} but GROUP_FOLDERS places it in ${GROUP_FOLDERS[entry.slug]}`,
+      );
+    }
   }
   for (const entry of catalog) {
     for (const dependency of entry.dependencies) {

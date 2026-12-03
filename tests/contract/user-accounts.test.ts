@@ -1,9 +1,9 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { AuditStore } from '../../packages/backend-platform/src/audit/audit-store';
-import { InMemoryAccountStore } from '../../packages/backend-modules/src/modules/user-accounts/application/account-store';
-import { UserAccountsService } from '../../packages/backend-modules/src/modules/user-accounts/application/user-accounts.service';
-import { generateTotp } from '../../packages/backend-modules/src/modules/user-accounts/domain/totp';
+import { InMemoryAccountStore } from '../../packages/backend-modules/src/groups/system/modules/user-accounts/application/account-store';
+import { UserAccountsService } from '../../packages/backend-modules/src/groups/system/modules/user-accounts/application/user-accounts.service';
+import { generateTotp } from '../../packages/backend-modules/src/groups/system/modules/user-accounts/domain/totp';
 
 const TENANT_A = '11111111-1111-4111-8111-111111111111';
 const TENANT_B = '22222222-2222-4222-8222-222222222222';

@@ -1,4 +1,6 @@
 import { randomUUID } from 'node:crypto';
+import { paginate, parsePageQuery } from '../api-standard';
+import type { PaginatedResult } from '../api-standard';
 import { TenantScopeError } from '../tenant';
 import { redactText } from './redaction';
 
@@ -100,6 +102,34 @@ export class TraceStore {
     return view;
   }
 
+  /**
+   * Paginated trace listing for one tenant (ARCH-18), newest first.
+   * `from`/`to` bound the trace start (its earliest step), in epoch
+   * milliseconds. Other tenants' traces are never included: the store
+   * is keyed by tenant from the start.
+   */
+  listTraces(
+    tenantId: string,
+    filter: { from?: number; to?: number } = {},
+    pageInput?: { page?: unknown; pageSize?: unknown },
+  ): PaginatedResult<TraceView> {
+    const query = parsePageQuery(pageInput ?? {});
+    const prefix = `${tenantId.toLowerCase()}:`;
+    const views: TraceView[] = [];
+    for (const [key, steps] of this.traces) {
+      if (!key.startsWith(prefix) || steps.length === 0) continue;
+      const correlationId = key.slice(prefix.length);
+      const startedAt = Math.min(...steps.map((step) => step.startedAt));
+      if (filter.from !== undefined && startedAt < filter.from) continue;
+      if (filter.to !== undefined && startedAt > filter.to) continue;
+      const view = this.getTrace(tenantId, correlationId);
+      if (view) views.push(view);
+    }
+    views.sort((a, b) => traceStart(b) - traceStart(a));
+    const start = (query.page - 1) * query.pageSize;
+    return paginate(views.slice(start, start + query.pageSize), views.length, query);
+  }
+
   /** Tenant-checked lookup for API handlers: other tenants get a 403. */
   requireTrace(requestingTenantId: string, ownerTenantId: string, correlationId: string): TraceView | undefined {
     if (requestingTenantId.toLowerCase() !== ownerTenantId.toLowerCase()) throw new TenantScopeError();
@@ -138,6 +168,10 @@ export async function traceStep<T>(
     });
     throw error;
   }
+}
+
+function traceStart(view: TraceView): number {
+  return view.steps.length > 0 ? Math.min(...view.steps.map((step) => step.startedAt)) : 0;
 }
 
 export interface OutboxEnvelope<TPayload> {

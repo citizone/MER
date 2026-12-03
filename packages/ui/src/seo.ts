@@ -74,7 +74,7 @@ export function buildSeoMetadata(input: SeoInput): SeoMetadata {
 /**
  * Title/description templates per storefront page type (SEO-05, added for
  * modules-product-seo). Kept identical to the server-side templates in
- * `packages/backend-modules/src/modules/product-seo/domain/metadata.ts`;
+ * `packages/backend-modules/src/groups/ecommerce/modules/product-seo/domain/metadata.ts`;
  * a contract test asserts both renderers agree.
  */
 export type SeoPageType = 'product' | 'category' | 'tag' | 'home';
@@ -104,3 +104,4 @@ export function renderSeoTemplate(template: string, vars: SeoTemplateVars): stri
     .replace(/[\s|·—-]+$/, '')
     .trim();
 }
+
