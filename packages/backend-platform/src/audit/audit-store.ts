@@ -164,6 +164,11 @@ export class AuditStore {
     return paginate(matched.slice(start, start + query.pageSize), matched.length, query);
   }
 
+  /** Single event lookup inside one tenant (ARCH-18). */
+  getById(tenantId: string, eventId: string): AuditEvent | undefined {
+    return this.eventsFor(tenantId).find((event) => event.id === eventId);
+  }
+
   verifyChain(tenantId: string): boolean {
     return verifyAuditChain(this.eventsFor(tenantId));
   }

@@ -1,0 +1,22 @@
+import type { PaginatedResult } from '@mer/backend-platform';
+import type { ProductRecord, ProductStatus } from '../domain/product';
+
+export interface ProductListFilter {
+  /** Free-text match against sku or name (case-insensitive). */
+  search?: string;
+  status?: ProductStatus;
+}
+
+/**
+ * Storage contract for catalog product CRUD (ARCH-18). The SQL
+ * implementation lives in infrastructure/persistence; an in-memory
+ * implementation backs the contract tests. Every method is tenant-scoped:
+ * a record is only ever visible to its own tenant.
+ */
+export interface ProductRepository {
+  list(tenantId: string, filter: ProductListFilter, pageInput?: { page?: unknown; pageSize?: unknown }): Promise<PaginatedResult<ProductRecord>>;
+  getById(tenantId: string, productId: string): Promise<ProductRecord | undefined>;
+  findBySku(tenantId: string, sku: string): Promise<ProductRecord | undefined>;
+  create(record: ProductRecord): Promise<ProductRecord>;
+  update(record: ProductRecord): Promise<ProductRecord>;
+}
