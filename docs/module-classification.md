@@ -40,7 +40,7 @@ their Notion group (E) in the catalog, but sit in one folder because
 they jointly serve the public storefront surface. Group barrels
 (`src/groups/<folder>/index.ts`) re-export each folder's modules, and
 the package root re-exports the barrels, so consumers import the same
-names regardless of layout. See `packages/backend-modules/README.md`
+names regardless of layout. See `docs/modules/backend-modules.md`
 for the conventions when adding a module.
 
 ## Tiers

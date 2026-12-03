@@ -4,7 +4,7 @@
  * Modules in this group run the workforce: HRM master data, attendance,
  * leave and the monthly payroll, plus the performance cycles that score
  * employees against their goals. See
- * packages/backend-modules/README.md for the group taxonomy.
+ * docs/modules/backend-modules.md for the group taxonomy.
  */
 export { HrmPayrollModule } from './modules/hrm-payroll/hrm-payroll.module';
 export { HRM_PAYROLL_PERMISSION } from './modules/hrm-payroll/presentation/http/permission';
