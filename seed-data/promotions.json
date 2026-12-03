@@ -1,0 +1,175 @@
+[
+    {
+        "id": "promo-percent-category",
+        "type": "percent-off",
+        "name": "Giảm % theo nhóm hàng",
+        "rule": {
+            "percent": 10,
+            "appliesToCategoryIds": [
+                "phu-kien"
+            ],
+            "maxDiscount": 500000
+        },
+        "observedMechanism": "Giảm giá trực tiếp theo % trên giá bán, thường áp cho phụ kiện và có mức giảm tối đa."
+    },
+    {
+        "id": "promo-fixed-voucher",
+        "type": "fixed-amount-off",
+        "name": "Voucher giảm số tiền cố định",
+        "rule": {
+            "amount": 300000,
+            "minOrderValue": 5000000,
+            "channel": [
+                "web",
+                "pos"
+            ]
+        },
+        "observedMechanism": "Mã/voucher giảm thẳng số tiền khi đơn đạt giá trị tối thiểu; hay gắn với kênh thanh toán."
+    },
+    {
+        "id": "promo-payment-method",
+        "type": "payment-method-discount",
+        "name": "Ưu đãi theo phương thức thanh toán",
+        "rule": {
+            "percent": 4,
+            "maxDiscount": 250000,
+            "paymentMethods": [
+                "e-wallet",
+                "qr-pay",
+                "card"
+            ]
+        },
+        "observedMechanism": "Giảm thêm khi thanh toán qua ví điện tử / QR / thẻ đối tác, có trần giảm."
+    },
+    {
+        "id": "promo-gift",
+        "type": "gift-with-purchase",
+        "name": "Quà tặng kèm",
+        "rule": {
+            "giftSku": "OPLUNGIPHONE17PROMAX-TRONG",
+            "appliesToProductIds": [
+                "iphone-17-pro-max"
+            ]
+        },
+        "observedMechanism": "Tặng phụ kiện đi kèm khi mua sản phẩm chủ lực trong thời gian chương trình."
+    },
+    {
+        "id": "promo-installment-0",
+        "type": "installment-subsidy",
+        "name": "Trả góp 0% lãi suất",
+        "rule": {
+            "interestRatePercent": 0,
+            "tenorMonths": [
+                3,
+                6,
+                9,
+                12
+            ],
+            "providerTypes": [
+                "credit-card",
+                "finance-company",
+                "bnpl-wallet"
+            ],
+            "minDownPaymentPercent": 0
+        },
+        "observedMechanism": "Chia kỳ 3–12 tháng (có chương trình tới 18 tháng), trả trước 0–10%, qua thẻ tín dụng, công ty tài chính hoặc ví trả sau."
+    },
+    {
+        "id": "promo-trade-in",
+        "type": "trade-in-subsidy",
+        "name": "Thu cũ đổi mới — trợ giá theo model",
+        "rule": {
+            "subsidyCapByGroup": {
+                "iphone": 1000000,
+                "samsung-flagship": 3000000,
+                "laptop-gaming": 3000000,
+                "laptop-other": 2000000,
+                "default": 500000
+            },
+            "gradingTiers": [
+                "type-1",
+                "type-2",
+                "type-3",
+                "type-4"
+            ],
+            "priceFormula": "payable = salePrice - tradeInValue - subsidy",
+            "largeValuePaymentRule": "Định giá > 5.000.000đ: thanh toán phần thu cũ 100% qua chuyển khoản ngân hàng"
+        },
+        "observedMechanism": "Định giá máy cũ theo phân loại tình trạng, trợ giá cộng thêm theo model đích, thành viên được cộng % trên giá thu."
+    },
+    {
+        "id": "promo-member-tier",
+        "type": "member-tier-extra-discount",
+        "name": "Giảm thêm theo hạng thành viên",
+        "rule": {
+            "tiers": {
+                "silver": {
+                    "accessoriesPercent": 2,
+                    "tradeInBonusPercent": 5,
+                    "tradeInBonusCap": 200000,
+                    "birthdayVoucher": 50000
+                },
+                "gold": {
+                    "devicesPercent": 0.5,
+                    "accessoriesPercent": 3,
+                    "tradeInBonusPercent": 5,
+                    "tradeInBonusCap": 300000,
+                    "birthdayVoucher": 200000
+                },
+                "diamond": {
+                    "devicesPercent": 1,
+                    "accessoriesPercent": 5,
+                    "tradeInBonusPercent": 5,
+                    "tradeInBonusCap": 500000,
+                    "birthdayVoucher": 500000
+                }
+            }
+        },
+        "observedMechanism": "Hạng theo tổng chi tiêu tích lũy năm nay + năm trước (silver từ 3tr, gold từ 15tr, diamond từ 50tr); hạng cao giảm thêm % theo nhóm hàng và được voucher sinh nhật."
+    },
+    {
+        "id": "promo-student",
+        "type": "segment-discount",
+        "name": "Ưu đãi học sinh / sinh viên / giáo viên",
+        "rule": {
+            "amountUpTo": 700000,
+            "requiresVerification": "student-or-teacher-id"
+        },
+        "observedMechanism": "Giảm thêm tới 700.000đ/sản phẩm sau khi xác minh thẻ HSSV / giấy tờ giáo viên."
+    },
+    {
+        "id": "promo-flash-sale",
+        "type": "flash-sale",
+        "name": "Flash sale theo khung giờ",
+        "rule": {
+            "windowHours": 4,
+            "stockCapPerSku": 20,
+            "discountPercentUpTo": 50
+        },
+        "observedMechanism": "Giá sốc trong cửa sổ thời gian ngắn (vd sự kiện Black Friday), giới hạn số lượng mỗi SKU."
+    },
+    {
+        "id": "promo-preorder",
+        "type": "preorder-benefit",
+        "name": "Ưu đãi đặt trước",
+        "rule": {
+            "depositAmount": 1000000,
+            "benefits": [
+                "priority-delivery",
+                "trade-in-subsidy",
+                "payment-discount-up-to-3000000"
+            ]
+        },
+        "observedMechanism": "Đặt cọc trước ngày mở bán, ưu tiên nhận hàng, cộng dồn trợ giá thu cũ hoặc ưu đãi thanh toán (chọn một trong hai)."
+    },
+    {
+        "id": "promo-buyback",
+        "type": "guaranteed-buyback",
+        "name": "Cam kết thu lại tối thiểu % giá trị",
+        "rule": {
+            "minBuybackPercent": 65,
+            "withinMonths": 15
+        },
+        "observedMechanism": "Thu lại máy đã bán với giá tối thiểu 65% giá mua trong 15 tháng (chương trình bảo vệ giá trị khi lên đời)."
+    }
+]

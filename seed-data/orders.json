@@ -1,0 +1,229 @@
+[
+    {
+        "id": "ord-2025-0001",
+        "channel": "pos",
+        "customerId": "cus-001",
+        "items": [
+            {
+                "sku": "IPHONE17PROMAX-256G-BAC",
+                "qty": 1,
+                "unitPrice": 34990000
+            },
+            {
+                "sku": "OPLUNGIPHONE17PROMAX-TRONG",
+                "qty": 1,
+                "unitPrice": 390000
+            }
+        ],
+        "status": "completed",
+        "payment": {
+            "method": "card",
+            "status": "paid"
+        },
+        "grandTotal": 35380000,
+        "storeId": "wh-hcm-q1",
+        "createdAt": "2025-11-20T10:24:00+07:00",
+        "loyaltyPointsEarned": 3538
+    },
+    {
+        "id": "ord-2025-0002",
+        "channel": "web",
+        "customerId": "cus-002",
+        "items": [
+            {
+                "sku": "SAMSUNGGALAXYS25ULTRA-256G-XAM",
+                "qty": 1,
+                "unitPrice": 26990000
+            }
+        ],
+        "status": "delivering",
+        "payment": {
+            "method": "cod",
+            "status": "pending",
+            "codAmount": 26990000
+        },
+        "grandTotal": 26990000,
+        "delivery": {
+            "type": "home-delivery",
+            "city": "Hồ Chí Minh",
+            "distanceKm": 8,
+            "shippingFee": 0,
+            "promisedWindow": "same-day-before-21:00"
+        },
+        "createdAt": "2025-12-01T09:12:00+07:00",
+        "loyaltyPointsEarned": 2699
+    },
+    {
+        "id": "ord-2025-0003",
+        "channel": "web",
+        "customerId": "cus-003",
+        "items": [
+            {
+                "sku": "ASUSTUFGAMINGF16-512G-XAM",
+                "qty": 1,
+                "unitPrice": 22990000
+            }
+        ],
+        "status": "installment-active",
+        "payment": {
+            "method": "installment",
+            "status": "partially-paid",
+            "installment": {
+                "providerType": "credit-card",
+                "provider": "Bank A (sample)",
+                "tenorMonths": 12,
+                "interestRatePercent": 0,
+                "downPayment": 0,
+                "monthlyAmount": 1915833,
+                "paidInstallments": 2,
+                "totalInstallments": 12
+            }
+        },
+        "grandTotal": 22990000,
+        "delivery": {
+            "type": "store-pickup",
+            "storeId": "wh-hn-cg",
+            "status": "picked-up"
+        },
+        "createdAt": "2025-10-05T15:40:00+07:00",
+        "loyaltyPointsEarned": 2299
+    },
+    {
+        "id": "ord-2025-0004",
+        "channel": "marketplace",
+        "customerId": "cus-004",
+        "items": [
+            {
+                "sku": "XIAOMIBUDS5-DEN",
+                "qty": 2,
+                "unitPrice": 1890000
+            }
+        ],
+        "status": "completed",
+        "payment": {
+            "method": "e-wallet",
+            "status": "paid"
+        },
+        "grandTotal": 3780000,
+        "externalOrderId": "MKT-88412077",
+        "createdAt": "2025-11-11T20:03:00+07:00",
+        "loyaltyPointsEarned": 378
+    },
+    {
+        "id": "ord-2025-0005",
+        "channel": "pos",
+        "customerId": "cus-005",
+        "items": [
+            {
+                "sku": "XIAOMIREDMINOTE14-128G-XANH",
+                "qty": 1,
+                "unitPrice": 4990000
+            }
+        ],
+        "status": "returned",
+        "payment": {
+            "method": "cash",
+            "status": "refunded"
+        },
+        "grandTotal": 4990000,
+        "storeId": "wh-dn-hc",
+        "createdAt": "2025-11-25T11:31:00+07:00",
+        "returnInfo": {
+            "reason": "customer-change-of-mind",
+            "withinDays": 5,
+            "restockingFeePercent": 20,
+            "refundAmount": 3992000
+        }
+    },
+    {
+        "id": "ord-2025-0006",
+        "channel": "web",
+        "customerId": "cus-008",
+        "items": [
+            {
+                "sku": "ROBOTHUTBUIROBOROCKQ10-TRANG",
+                "qty": 1,
+                "unitPrice": 7990000
+            },
+            {
+                "sku": "MAYLOCKHONGKHIXIAOMI4LITE-TRANG",
+                "qty": 1,
+                "unitPrice": 2490000
+            }
+        ],
+        "status": "completed",
+        "payment": {
+            "method": "bank-transfer",
+            "status": "paid"
+        },
+        "grandTotal": 10480000,
+        "delivery": {
+            "type": "home-delivery",
+            "city": "Hà Nội",
+            "distanceKm": 24,
+            "shippingFee": 0,
+            "promisedWindow": "1-2-days"
+        },
+        "createdAt": "2025-11-18T08:47:00+07:00",
+        "loyaltyPointsEarned": 1048
+    },
+    {
+        "id": "ord-2025-0007",
+        "channel": "web",
+        "customerId": "cus-009",
+        "items": [
+            {
+                "sku": "IPHONE17-256G-DEN",
+                "qty": 1,
+                "unitPrice": 24990000
+            }
+        ],
+        "status": "preorder-pending",
+        "payment": {
+            "method": "card",
+            "status": "deposit-paid",
+            "depositAmount": 1000000
+        },
+        "grandTotal": 24990000,
+        "preorder": {
+            "expectedReleaseDate": "2026-01-15",
+            "queuePosition": 34,
+            "tradeIn": {
+                "oldDeviceModel": "iPhone 12 128GB",
+                "estimatedValue": 5500000,
+                "subsidyCap": 1000000,
+                "memberBonusPercent": 5,
+                "memberBonusCap": 300000
+            }
+        },
+        "createdAt": "2025-12-02T19:22:00+07:00",
+        "loyaltyPointsEarned": 0
+    },
+    {
+        "id": "ord-2025-0008",
+        "channel": "pos",
+        "customerId": "cus-006",
+        "items": [
+            {
+                "sku": "APPLEWATCHSERIES11-42MM-DEN",
+                "qty": 1,
+                "unitPrice": 9990000
+            }
+        ],
+        "status": "exchange-completed",
+        "payment": {
+            "method": "qr-pay",
+            "status": "paid"
+        },
+        "grandTotal": 9990000,
+        "storeId": "wh-hcm-q1",
+        "createdAt": "2025-11-29T13:05:00+07:00",
+        "exchangeInfo": {
+            "returnedSku": "XIAOMIWATCHS4-47MM-DEN",
+            "returnedValue": 2800000,
+            "priceDifferencePaid": 7190000,
+            "reason": "defect-within-30-days"
+        },
+        "loyaltyPointsEarned": 999
+    }
+]
