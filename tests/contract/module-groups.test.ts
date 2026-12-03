@@ -3,12 +3,16 @@ import test from "node:test";
 import {
     AdvancedWarehouseModule,
     ArchitectureOperationsModule,
+    AssetsMaintenanceModule,
     AuditActivityModule,
     B2bSalesModule,
     CatalogModule,
+    DeliveryCodModule,
     DocumentsApprovalsModule,
     FinanceReceivablesModule,
+    FnbKitchenModule,
     HrmPayrollModule,
+    ManufacturingQualityModule,
     MultiCompanyModule,
     OmnichannelModule,
     PerformanceModule,
@@ -16,6 +20,7 @@ import {
     ProjectsTasksModule,
     PublicSeoController,
     PurchasingModule,
+    ServicesBookingModule,
     UserAccountsModule,
 } from "../../packages/backend-modules/src/public";
 import * as systemGroup from "../../packages/backend-modules/src/groups/system";
@@ -25,6 +30,7 @@ import * as financeGroup from "../../packages/backend-modules/src/groups/finance
 import * as salesGroup from "../../packages/backend-modules/src/groups/sales";
 import * as peopleGroup from "../../packages/backend-modules/src/groups/people";
 import * as operationsGroup from "../../packages/backend-modules/src/groups/operations";
+import * as industryGroup from "../../packages/backend-modules/src/groups/industry";
 import {
     GROUP_FOLDERS,
     MODULE_CATALOG,
@@ -88,6 +94,18 @@ test("group folders match the catalog classification", () => {
             .sort(),
         ["b2b-sales", "customer-crm", "pos-sales"],
     );
+    assert.deepEqual(
+        listModulesByFolder("industry")
+            .map((entry) => entry.slug)
+            .sort(),
+        [
+            "assets-maintenance",
+            "delivery-cod",
+            "fnb-kitchen",
+            "manufacturing-quality",
+            "services-booking",
+        ],
+    );
 });
 
 test("group barrels export the module classes of their group", () => {
@@ -118,6 +136,18 @@ test("group barrels export the module classes of their group", () => {
         operationsGroup.DocumentsApprovalsModule,
         DocumentsApprovalsModule,
     );
+    // Batch-4 modules are exported by the industry group barrel.
+    assert.equal(industryGroup.ServicesBookingModule, ServicesBookingModule);
+    assert.equal(industryGroup.FnbKitchenModule, FnbKitchenModule);
+    assert.equal(
+        industryGroup.ManufacturingQualityModule,
+        ManufacturingQualityModule,
+    );
+    assert.equal(
+        industryGroup.AssetsMaintenanceModule,
+        AssetsMaintenanceModule,
+    );
+    assert.equal(industryGroup.DeliveryCodModule, DeliveryCodModule);
     // A barrel never leaks the other group's modules.
     assert.equal(
         (systemGroup as Record<string, unknown>).CatalogModule,
@@ -143,13 +173,18 @@ test("group barrels export the module classes of their group", () => {
         (operationsGroup as Record<string, unknown>).HrmPayrollModule,
         undefined,
     );
+    assert.equal(
+        (industryGroup as Record<string, unknown>).PosSalesModule,
+        undefined,
+    );
 });
 
 interface RouteEntry {
     method: "GET" | "POST" | "PATCH" | "PUT" | "DELETE";
     path: string;
     permission: string;
-    since: "existing" | "ARCH-18" | "batch-2" | "batch-3" | "ARCH-22";
+    since:
+        "existing" | "ARCH-18" | "batch-2" | "batch-3" | "ARCH-22" | "batch-4";
 }
 
 const route = (
@@ -1439,6 +1474,398 @@ export const ROUTE_INVENTORY: Record<string, RouteEntry[]> = {
             "batch-3",
         ),
     ],
+    "services-booking": [
+        route(
+            "POST",
+            "/orgs/:orgId/services/offerings",
+            "services-booking.manage",
+            "batch-4",
+        ),
+        route(
+            "GET",
+            "/orgs/:orgId/services/offerings",
+            "services-booking.read",
+            "batch-4",
+        ),
+        route(
+            "GET",
+            "/orgs/:orgId/services/offerings/:offeringId",
+            "services-booking.read",
+            "batch-4",
+        ),
+        route(
+            "PATCH",
+            "/orgs/:orgId/services/offerings/:offeringId",
+            "services-booking.manage",
+            "batch-4",
+        ),
+        route(
+            "POST",
+            "/orgs/:orgId/services/bookings",
+            "services-booking.manage",
+            "batch-4",
+        ),
+        route(
+            "GET",
+            "/orgs/:orgId/services/bookings",
+            "services-booking.read",
+            "batch-4",
+        ),
+        route(
+            "GET",
+            "/orgs/:orgId/services/bookings/:bookingId",
+            "services-booking.read",
+            "batch-4",
+        ),
+        route(
+            "POST",
+            "/orgs/:orgId/services/bookings/:bookingId/confirm",
+            "services-booking.manage",
+            "batch-4",
+        ),
+        route(
+            "POST",
+            "/orgs/:orgId/services/bookings/:bookingId/complete",
+            "services-booking.manage",
+            "batch-4",
+        ),
+        route(
+            "POST",
+            "/orgs/:orgId/services/bookings/:bookingId/cancel",
+            "services-booking.manage",
+            "batch-4",
+        ),
+        route(
+            "POST",
+            "/orgs/:orgId/services/bookings/:bookingId/no-show",
+            "services-booking.manage",
+            "batch-4",
+        ),
+        route(
+            "GET",
+            "/orgs/:orgId/services/reminders",
+            "services-booking.read",
+            "batch-4",
+        ),
+        route(
+            "POST",
+            "/orgs/:orgId/services/reminders/dispatch",
+            "services-booking.manage",
+            "batch-4",
+        ),
+    ],
+    "fnb-kitchen": [
+        route(
+            "POST",
+            "/orgs/:orgId/fnb/areas",
+            "fnb-kitchen.manage",
+            "batch-4",
+        ),
+        route("GET", "/orgs/:orgId/fnb/areas", "fnb-kitchen.read", "batch-4"),
+        route(
+            "POST",
+            "/orgs/:orgId/fnb/tables",
+            "fnb-kitchen.manage",
+            "batch-4",
+        ),
+        route("GET", "/orgs/:orgId/fnb/tables", "fnb-kitchen.read", "batch-4"),
+        route(
+            "GET",
+            "/orgs/:orgId/fnb/tables/:tableId",
+            "fnb-kitchen.read",
+            "batch-4",
+        ),
+        route(
+            "POST",
+            "/orgs/:orgId/fnb/tables/:tableId/close",
+            "fnb-kitchen.manage",
+            "batch-4",
+        ),
+        route(
+            "POST",
+            "/orgs/:orgId/fnb/recipes",
+            "fnb-kitchen.manage",
+            "batch-4",
+        ),
+        route("GET", "/orgs/:orgId/fnb/recipes", "fnb-kitchen.read", "batch-4"),
+        route(
+            "GET",
+            "/orgs/:orgId/fnb/recipes/:dishSku",
+            "fnb-kitchen.read",
+            "batch-4",
+        ),
+        route(
+            "POST",
+            "/orgs/:orgId/fnb/orders",
+            "fnb-kitchen.manage",
+            "batch-4",
+        ),
+        route(
+            "GET",
+            "/orgs/:orgId/fnb/orders/:orderId",
+            "fnb-kitchen.read",
+            "batch-4",
+        ),
+        route("GET", "/orgs/:orgId/fnb/tickets", "fnb-kitchen.read", "batch-4"),
+        route(
+            "GET",
+            "/orgs/:orgId/fnb/tickets/:ticketId",
+            "fnb-kitchen.read",
+            "batch-4",
+        ),
+        route(
+            "POST",
+            "/orgs/:orgId/fnb/tickets/:ticketId/start",
+            "fnb-kitchen.manage",
+            "batch-4",
+        ),
+        route(
+            "POST",
+            "/orgs/:orgId/fnb/tickets/:ticketId/complete",
+            "fnb-kitchen.manage",
+            "batch-4",
+        ),
+        route(
+            "POST",
+            "/orgs/:orgId/fnb/tickets/:ticketId/cancel",
+            "fnb-kitchen.manage",
+            "batch-4",
+        ),
+    ],
+    "manufacturing-quality": [
+        route(
+            "POST",
+            "/orgs/:orgId/manufacturing/boms",
+            "manufacturing-quality.manage",
+            "batch-4",
+        ),
+        route(
+            "GET",
+            "/orgs/:orgId/manufacturing/boms",
+            "manufacturing-quality.read",
+            "batch-4",
+        ),
+        route(
+            "GET",
+            "/orgs/:orgId/manufacturing/boms/:bomId",
+            "manufacturing-quality.read",
+            "batch-4",
+        ),
+        route(
+            "POST",
+            "/orgs/:orgId/manufacturing/orders",
+            "manufacturing-quality.manage",
+            "batch-4",
+        ),
+        route(
+            "GET",
+            "/orgs/:orgId/manufacturing/orders",
+            "manufacturing-quality.read",
+            "batch-4",
+        ),
+        route(
+            "GET",
+            "/orgs/:orgId/manufacturing/orders/:orderId",
+            "manufacturing-quality.read",
+            "batch-4",
+        ),
+        route(
+            "POST",
+            "/orgs/:orgId/manufacturing/orders/:orderId/start",
+            "manufacturing-quality.manage",
+            "batch-4",
+        ),
+        route(
+            "POST",
+            "/orgs/:orgId/manufacturing/orders/:orderId/qc",
+            "manufacturing-quality.manage",
+            "batch-4",
+        ),
+        route(
+            "GET",
+            "/orgs/:orgId/manufacturing/orders/:orderId/qc",
+            "manufacturing-quality.read",
+            "batch-4",
+        ),
+        route(
+            "POST",
+            "/orgs/:orgId/manufacturing/orders/:orderId/resolve-hold",
+            "manufacturing-quality.manage",
+            "batch-4",
+        ),
+        route(
+            "POST",
+            "/orgs/:orgId/manufacturing/orders/:orderId/complete",
+            "manufacturing-quality.manage",
+            "batch-4",
+        ),
+        route(
+            "POST",
+            "/orgs/:orgId/manufacturing/orders/:orderId/cancel",
+            "manufacturing-quality.manage",
+            "batch-4",
+        ),
+    ],
+    "assets-maintenance": [
+        route(
+            "POST",
+            "/orgs/:orgId/assets",
+            "assets-maintenance.manage",
+            "batch-4",
+        ),
+        route(
+            "GET",
+            "/orgs/:orgId/assets",
+            "assets-maintenance.read",
+            "batch-4",
+        ),
+        route(
+            "POST",
+            "/orgs/:orgId/assets/schedules",
+            "assets-maintenance.manage",
+            "batch-4",
+        ),
+        route(
+            "GET",
+            "/orgs/:orgId/assets/schedules",
+            "assets-maintenance.read",
+            "batch-4",
+        ),
+        route(
+            "POST",
+            "/orgs/:orgId/assets/schedules/check-due",
+            "assets-maintenance.manage",
+            "batch-4",
+        ),
+        route(
+            "POST",
+            "/orgs/:orgId/assets/maintenance",
+            "assets-maintenance.manage",
+            "batch-4",
+        ),
+        route(
+            "GET",
+            "/orgs/:orgId/assets/maintenance",
+            "assets-maintenance.read",
+            "batch-4",
+        ),
+        route(
+            "GET",
+            "/orgs/:orgId/assets/maintenance/:ticketId",
+            "assets-maintenance.read",
+            "batch-4",
+        ),
+        route(
+            "POST",
+            "/orgs/:orgId/assets/maintenance/:ticketId/start",
+            "assets-maintenance.manage",
+            "batch-4",
+        ),
+        route(
+            "POST",
+            "/orgs/:orgId/assets/maintenance/:ticketId/complete",
+            "assets-maintenance.manage",
+            "batch-4",
+        ),
+        route(
+            "GET",
+            "/orgs/:orgId/assets/:assetId",
+            "assets-maintenance.read",
+            "batch-4",
+        ),
+        route(
+            "PATCH",
+            "/orgs/:orgId/assets/:assetId",
+            "assets-maintenance.manage",
+            "batch-4",
+        ),
+        route(
+            "POST",
+            "/orgs/:orgId/assets/:assetId/retire",
+            "assets-maintenance.manage",
+            "batch-4",
+        ),
+        route(
+            "GET",
+            "/orgs/:orgId/assets/:assetId/depreciation",
+            "assets-maintenance.read",
+            "batch-4",
+        ),
+    ],
+    "delivery-cod": [
+        route(
+            "POST",
+            "/orgs/:orgId/delivery/deliveries",
+            "delivery-cod.manage",
+            "batch-4",
+        ),
+        route(
+            "GET",
+            "/orgs/:orgId/delivery/deliveries",
+            "delivery-cod.read",
+            "batch-4",
+        ),
+        route(
+            "GET",
+            "/orgs/:orgId/delivery/deliveries/:deliveryId",
+            "delivery-cod.read",
+            "batch-4",
+        ),
+        route(
+            "POST",
+            "/orgs/:orgId/delivery/deliveries/:deliveryId/assign",
+            "delivery-cod.manage",
+            "batch-4",
+        ),
+        route(
+            "POST",
+            "/orgs/:orgId/delivery/deliveries/:deliveryId/pick",
+            "delivery-cod.manage",
+            "batch-4",
+        ),
+        route(
+            "POST",
+            "/orgs/:orgId/delivery/deliveries/:deliveryId/dispatch",
+            "delivery-cod.manage",
+            "batch-4",
+        ),
+        route(
+            "POST",
+            "/orgs/:orgId/delivery/deliveries/:deliveryId/deliver",
+            "delivery-cod.manage",
+            "batch-4",
+        ),
+        route(
+            "POST",
+            "/orgs/:orgId/delivery/deliveries/:deliveryId/fail",
+            "delivery-cod.manage",
+            "batch-4",
+        ),
+        route(
+            "POST",
+            "/orgs/:orgId/delivery/deliveries/:deliveryId/return",
+            "delivery-cod.manage",
+            "batch-4",
+        ),
+        route(
+            "GET",
+            "/orgs/:orgId/delivery/cod/summary",
+            "delivery-cod.read",
+            "batch-4",
+        ),
+        route(
+            "POST",
+            "/orgs/:orgId/delivery/cod/remittances",
+            "delivery-cod.manage",
+            "batch-4",
+        ),
+        route(
+            "GET",
+            "/orgs/:orgId/delivery/cod/remittances",
+            "delivery-cod.read",
+            "batch-4",
+        ),
+    ],
 };
 
 test("route inventory covers every catalog module with the ARCH-18 minimum surface", () => {
@@ -1525,5 +1952,17 @@ test("route inventory covers every catalog module with the ARCH-18 minimum surfa
         "performance",
     ]) {
         assert.ok(arch22(slug) >= 1, `${slug} ARCH-22 gap closed`);
+    }
+    // The batch-4 industry modules register their full REST surface.
+    const batch4 = (slug: string) =>
+        ROUTE_INVENTORY[slug]!.filter((r) => r.since === "batch-4").length;
+    for (const slug of [
+        "services-booking",
+        "fnb-kitchen",
+        "manufacturing-quality",
+        "assets-maintenance",
+        "delivery-cod",
+    ]) {
+        assert.ok(batch4(slug) >= 8, `${slug} batch-4 routes registered`);
     }
 });
