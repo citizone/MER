@@ -22,10 +22,11 @@ export const ALL_PACKAGE_TIERS: readonly PackageTier[] = ['starter', 'growth', '
 
 /**
  * Code folders (ARCH-18): the physical group directory a module lives in,
- * src/groups/<folder>/modules/<slug>. `system` and `ecommerce` exist
- * today; the remaining folders are the reserved roadmap for the other
- * Notion groups (operations = A, people = B, finance = C, sales = D,
- * supply = E, industry = F) and hold no modules yet.
+ * src/groups/<folder>/modules/<slug>. `system`, `ecommerce`, `sales`,
+ * `supply` and `finance` exist today (batch-1 added sales, supply and
+ * finance); the remaining folders are the reserved roadmap for the other
+ * Notion groups (operations = A, people = B, industry = F) and hold no
+ * modules yet.
  */
 export type ModuleFolder =
   | 'system'
@@ -55,6 +56,10 @@ export const GROUP_FOLDERS: Readonly<Record<string, ModuleFolder>> = {
   'audit-activity': 'system',
   catalog: 'ecommerce',
   'product-seo': 'ecommerce',
+  'catalog-inventory': 'supply',
+  'customer-crm': 'sales',
+  'pos-sales': 'sales',
+  accounting: 'finance',
 };
 
 export interface ModuleClassification {
@@ -113,6 +118,42 @@ export const MODULE_CATALOG: readonly ModuleClassification[] = [
     ...CORE_PLATFORM,
     dependencies: ['audit-activity'],
     folder: 'system',
+  },
+  {
+    slug: 'catalog-inventory',
+    name: 'Catalog Inventory',
+    group: 'E',
+    tier: 'core',
+    packageTiers: ALL_PACKAGE_TIERS,
+    dependencies: ['catalog'],
+    folder: 'supply',
+  },
+  {
+    slug: 'customer-crm',
+    name: 'Customer CRM',
+    group: 'D',
+    tier: 'core',
+    packageTiers: ALL_PACKAGE_TIERS,
+    dependencies: [],
+    folder: 'sales',
+  },
+  {
+    slug: 'pos-sales',
+    name: 'POS Sales',
+    group: 'D',
+    tier: 'core',
+    packageTiers: ALL_PACKAGE_TIERS,
+    dependencies: ['catalog-inventory', 'customer-crm', 'accounting'],
+    folder: 'sales',
+  },
+  {
+    slug: 'accounting',
+    name: 'Accounting',
+    group: 'C',
+    tier: 'core',
+    packageTiers: ALL_PACKAGE_TIERS,
+    dependencies: [],
+    folder: 'finance',
   },
 ];
 

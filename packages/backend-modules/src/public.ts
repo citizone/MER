@@ -9,6 +9,9 @@
  */
 export * from './groups/system';
 export * from './groups/ecommerce';
+export * from './groups/sales';
+export * from './groups/supply';
+export * from './groups/finance';
 export {
   MODULE_CATALOG,
   GROUP_FOLDERS,

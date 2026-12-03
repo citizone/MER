@@ -17,3 +17,4 @@ export * from './observability/metrics';
 export * from './audit/audit-event';
 export * from './audit/diff';
 export * from './audit/audit-store';
+export * from './events/index';
