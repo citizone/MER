@@ -16,3 +16,7 @@ export { FinanceReceivablesModule } from "./modules/finance-receivables/finance-
 export { FINANCE_RECEIVABLES_PERMISSION } from "./modules/finance-receivables/presentation/http/permission";
 export { FinanceReceivablesService } from "./modules/finance-receivables/application/finance-receivables.service";
 export { InMemoryFinanceReceivablesStore } from "./modules/finance-receivables/application/finance-receivables-store";
+export { IntegrationsInvoicingModule } from "./modules/integrations-invoicing/integrations-invoicing.module";
+export { INTEGRATIONS_INVOICING_PERMISSION } from "./modules/integrations-invoicing/presentation/http/permission";
+export { IntegrationsInvoicingService } from "./modules/integrations-invoicing/application/integrations-invoicing.service";
+export { InMemoryIntegrationsInvoicingStore } from "./modules/integrations-invoicing/application/integrations-invoicing-store";

@@ -1,5 +1,5 @@
 /**
- * Domain event registry (batch-1 + batch-2 + batch-3 + batch-4): the single source of truth
+ * Domain event registry (batch-1 + batch-2 + batch-3 + batch-4 + batch-4b): the single source of truth
  * for the business events MER modules publish and consume to work
  * together.
  *
@@ -337,6 +337,90 @@ export interface LogCodCollectedPayload {
     amount: number;
 }
 
+// ── Batch-4b events: marketing, support, integrations, PIM, automation ──
+
+export interface MktCampaignActivatedPayload {
+    campaignId: string;
+    name: string;
+    /** "promotion" or "flash-sale". */
+    campaignType: string;
+}
+
+export interface MktFlashSaleSoldOutPayload {
+    campaignId: string;
+    /** Flash sale item whose quota just ran out. */
+    itemId: string;
+    sku: string;
+    quota: number;
+    sold: number;
+}
+
+export interface SupClaimCreatedPayload {
+    claimId: string;
+    serialId: string;
+    sku: string;
+    customerId?: string;
+    /** Coverage snapshot at report time. */
+    inWarranty: boolean;
+}
+
+export interface SupClaimCompletedPayload {
+    claimId: string;
+    serialId: string;
+    /** "repaired", "replaced" or "rejected". */
+    outcome: string;
+    /** Actual repair cost (VND, 0 when not applicable). */
+    totalCost: number;
+    coveredAmount: number;
+    customerCharge: number;
+}
+
+export interface SupExchangeApprovedPayload {
+    claimId: string;
+    serialId: string;
+    /** Replacement unit's serial record, when a new serial was issued. */
+    replacementSerialId?: string;
+}
+
+export interface IntPaymentSucceededPayload {
+    transactionId: string;
+    provider: string;
+    method: string;
+    amount: number;
+    referenceType?: string;
+    referenceId?: string;
+}
+
+export interface IntEinvoiceIssuedPayload {
+    einvoiceId: string;
+    invoiceNumber: string;
+    sourceType: string;
+    sourceId: string;
+    total: number;
+}
+
+export interface PimProductApprovedPayload {
+    profileId: string;
+    /** Catalog product the approved profile enriches. */
+    productId: string;
+    /** Completeness score at approval time, 0..100. */
+    completeness: number;
+}
+
+export interface AutWebhookDeliveredPayload {
+    deliveryId: string;
+    subscriptionId: string;
+    /** The domain event type that was delivered. */
+    eventType: string;
+}
+
+export interface AutRuleExecutedPayload {
+    ruleId: string;
+    executionId: string;
+    triggerEventType: string;
+    actionType: string;
+}
+
 /** Map of every registered domain event type to its payload shape. */
 export interface DomainEventPayloadMap {
     "pos.order-completed": PosOrderCompletedPayload;
@@ -371,6 +455,16 @@ export interface DomainEventPayloadMap {
     "ast.asset-retired": AstAssetRetiredPayload;
     "log.delivery-completed": LogDeliveryCompletedPayload;
     "log.cod-collected": LogCodCollectedPayload;
+    "mkt.campaign-activated": MktCampaignActivatedPayload;
+    "mkt.flash-sale-sold-out": MktFlashSaleSoldOutPayload;
+    "sup.claim-created": SupClaimCreatedPayload;
+    "sup.claim-completed": SupClaimCompletedPayload;
+    "sup.exchange-approved": SupExchangeApprovedPayload;
+    "int.payment-succeeded": IntPaymentSucceededPayload;
+    "int.einvoice-issued": IntEinvoiceIssuedPayload;
+    "pim.product-approved": PimProductApprovedPayload;
+    "aut.webhook-delivered": AutWebhookDeliveredPayload;
+    "aut.rule-executed": AutRuleExecutedPayload;
 }
 
 export type DomainEventType = keyof DomainEventPayloadMap;
@@ -408,6 +502,16 @@ export const DOMAIN_EVENT_TYPES: readonly DomainEventType[] = [
     "ast.asset-retired",
     "log.delivery-completed",
     "log.cod-collected",
+    "mkt.campaign-activated",
+    "mkt.flash-sale-sold-out",
+    "sup.claim-created",
+    "sup.claim-completed",
+    "sup.exchange-approved",
+    "int.payment-succeeded",
+    "int.einvoice-issued",
+    "pim.product-approved",
+    "aut.webhook-delivered",
+    "aut.rule-executed",
 ];
 
 export function isDomainEventType(value: string): value is DomainEventType {

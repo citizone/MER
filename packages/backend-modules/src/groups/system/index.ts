@@ -13,3 +13,11 @@ export { UserAccountsModule } from "./modules/user-accounts/user-accounts.module
 export { USER_ACCOUNTS_PERMISSION } from "./modules/user-accounts/presentation/http/permission";
 export { MultiCompanyModule } from "./modules/multi-company/multi-company.module";
 export { MULTI_COMPANY_PERMISSION } from "./modules/multi-company/presentation/http/permission";
+export { IndustryPacksModule } from "./modules/industry-packs/industry-packs.module";
+export { INDUSTRY_PACKS_PERMISSION } from "./modules/industry-packs/presentation/http/permission";
+export { IndustryPacksService } from "./modules/industry-packs/application/industry-packs.service";
+export { InMemoryIndustryPacksStore } from "./modules/industry-packs/application/industry-packs-store";
+export { AutomationApiModule } from "./modules/automation-api/automation-api.module";
+export { AUTOMATION_API_PERMISSION } from "./modules/automation-api/presentation/http/permission";
+export { AutomationApiService } from "./modules/automation-api/application/automation-api.service";
+export { InMemoryAutomationApiStore } from "./modules/automation-api/application/automation-api-store";

@@ -21,3 +21,7 @@ export { OmnichannelModule } from "./modules/omnichannel/omnichannel.module";
 export { OMNICHANNEL_PERMISSION } from "./modules/omnichannel/presentation/http/permission";
 export { OmnichannelService } from "./modules/omnichannel/application/omnichannel.service";
 export { InMemoryOmnichannelStore } from "./modules/omnichannel/application/omnichannel-store";
+export { ProductPimModule } from "./modules/product-pim/product-pim.module";
+export { PRODUCT_PIM_PERMISSION } from "./modules/product-pim/presentation/http/permission";
+export { ProductPimService } from "./modules/product-pim/application/product-pim.service";
+export { InMemoryProductPimStore } from "./modules/product-pim/application/product-pim-store";

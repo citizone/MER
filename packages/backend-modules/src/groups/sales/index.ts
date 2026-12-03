@@ -22,3 +22,7 @@ export { B2bSalesModule } from "./modules/b2b-sales/b2b-sales.module";
 export { B2B_SALES_PERMISSION } from "./modules/b2b-sales/presentation/http/permission";
 export { B2bSalesService } from "./modules/b2b-sales/application/b2b-sales.service";
 export { InMemoryB2bSalesStore } from "./modules/b2b-sales/application/b2b-sales-store";
+export { MarketingAutomationModule } from "./modules/marketing-automation/marketing-automation.module";
+export { MARKETING_AUTOMATION_PERMISSION } from "./modules/marketing-automation/presentation/http/permission";
+export { MarketingAutomationService } from "./modules/marketing-automation/application/marketing-automation.service";
+export { InMemoryMarketingAutomationStore } from "./modules/marketing-automation/application/marketing-automation-store";
