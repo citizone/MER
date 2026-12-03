@@ -176,6 +176,17 @@ export class ProjectsTasksController {
     return { data: this.projects.listMilestones(orgId, projectId) };
   }
 
+  @Post(':projectId/milestones/:milestoneId/complete')
+  @SetMetadata(PROJECTS_TASKS_PERMISSION, 'projects-tasks.manage')
+  async completeMilestone(
+    @Param('orgId', new ParseUUIDPipe()) orgId: string,
+    @Param('projectId', new ParseUUIDPipe()) projectId: string,
+    @Param('milestoneId', new ParseUUIDPipe()) milestoneId: string,
+  ) {
+    return { data: this.projects.completeMilestone(orgId, milestoneId) };
+  }
+
+
   @Post(':projectId/tasks')
   @SetMetadata(PROJECTS_TASKS_PERMISSION, 'projects-tasks.manage')
   async createTask(

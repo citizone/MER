@@ -49,6 +49,16 @@ export class DocumentsApprovalsController {
     return { data: this.documents.listWorkflows(orgId, { documentId }) };
   }
 
+  @Get('approvals/:workflowId')
+  @SetMetadata(DOCUMENTS_APPROVALS_PERMISSION, 'documents-approvals.read')
+  async getWorkflow(
+    @Param('orgId', new ParseUUIDPipe()) orgId: string,
+    @Param('workflowId', new ParseUUIDPipe()) workflowId: string,
+  ) {
+    return { data: this.documents.getWorkflow(orgId, workflowId) };
+  }
+
+
   @Post('approvals/:workflowId/decide')
   @SetMetadata(DOCUMENTS_APPROVALS_PERMISSION, 'documents-approvals.manage')
   async decide(
@@ -88,6 +98,17 @@ export class DocumentsApprovalsController {
   ) {
     return { data: this.documents.listVersions(orgId, documentId) };
   }
+
+  @Get(':documentId/versions/:versionNumber')
+  @SetMetadata(DOCUMENTS_APPROVALS_PERMISSION, 'documents-approvals.read')
+  async getVersion(
+    @Param('orgId', new ParseUUIDPipe()) orgId: string,
+    @Param('documentId', new ParseUUIDPipe()) documentId: string,
+    @Param('versionNumber') versionNumber: string,
+  ) {
+    return { data: this.documents.getVersion(orgId, documentId, Number(versionNumber)) };
+  }
+
 
   @Post(':documentId/approvals')
   @SetMetadata(DOCUMENTS_APPROVALS_PERMISSION, 'documents-approvals.manage')

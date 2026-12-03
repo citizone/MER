@@ -93,6 +93,16 @@ export class PerformanceController {
     return { data: this.performance.listGoals(orgId, { cycleId, employeeId }) };
   }
 
+  @Get('goals/:goalId')
+  @SetMetadata(PERFORMANCE_PERMISSION, 'performance.read')
+  async getGoal(
+    @Param('orgId', new ParseUUIDPipe()) orgId: string,
+    @Param('goalId', new ParseUUIDPipe()) goalId: string,
+  ) {
+    return { data: this.performance.getGoal(orgId, goalId) };
+  }
+
+
   @Post('reviews')
   @SetMetadata(PERFORMANCE_PERMISSION, 'performance.manage')
   async createReview(

@@ -103,7 +103,7 @@ interface RouteEntry {
   method: 'GET' | 'POST' | 'PATCH' | 'PUT' | 'DELETE';
   path: string;
   permission: string;
-  since: 'existing' | 'ARCH-18' | 'batch-2' | 'batch-3';
+  since: 'existing' | 'ARCH-18' | 'batch-2' | 'batch-3' | 'ARCH-22';
 }
 
 const route = (method: RouteEntry['method'], path: string, permission: string, since: RouteEntry['since'] = 'existing'): RouteEntry => ({
@@ -167,6 +167,8 @@ export const ROUTE_INVENTORY: Record<string, RouteEntry[]> = {
     route('GET', '/orgs/:orgId/product-seo/products', 'product-seo.read', 'ARCH-18'),
     route('GET', '/orgs/:orgId/product-seo/categories', 'product-seo.read', 'ARCH-18'),
     route('GET', '/orgs/:orgId/product-seo/tags', 'product-seo.read', 'ARCH-18'),
+    route('POST', '/orgs/:orgId/product-seo/storefronts', 'product-seo.manage', 'ARCH-22'),
+    route('GET', '/orgs/:orgId/product-seo/storefronts/:slug', 'product-seo.read', 'ARCH-22'),
     route('GET', '/public/:storefront/products/:slug', 'public'),
     route('GET', '/public/:storefront/categories/:slug', 'public'),
     route('GET', '/public/:storefront/tags/:slug', 'public'),
@@ -178,6 +180,7 @@ export const ROUTE_INVENTORY: Record<string, RouteEntry[]> = {
   'catalog-inventory': [
     route('POST', '/orgs/:orgId/inventory/warehouses', 'catalog-inventory.manage'),
     route('GET', '/orgs/:orgId/inventory/warehouses', 'catalog-inventory.read'),
+    route('GET', '/orgs/:orgId/inventory/warehouses/:warehouseId', 'catalog-inventory.read', 'ARCH-22'),
     route('GET', '/orgs/:orgId/inventory/balances', 'catalog-inventory.read'),
     route('GET', '/orgs/:orgId/inventory/movements', 'catalog-inventory.read'),
     route('POST', '/orgs/:orgId/inventory/receipts', 'catalog-inventory.manage'),
@@ -202,6 +205,7 @@ export const ROUTE_INVENTORY: Record<string, RouteEntry[]> = {
   'pos-sales': [
     route('POST', '/orgs/:orgId/pos/shifts', 'pos-sales.manage'),
     route('GET', '/orgs/:orgId/pos/shifts', 'pos-sales.read'),
+    route('GET', '/orgs/:orgId/pos/shifts/:shiftId', 'pos-sales.read', 'ARCH-22'),
     route('POST', '/orgs/:orgId/pos/shifts/:shiftId/close', 'pos-sales.manage'),
     route('POST', '/orgs/:orgId/pos/orders', 'pos-sales.manage'),
     route('GET', '/orgs/:orgId/pos/orders', 'pos-sales.read'),
@@ -213,6 +217,7 @@ export const ROUTE_INVENTORY: Record<string, RouteEntry[]> = {
   accounting: [
     route('GET', '/orgs/:orgId/accounting/accounts', 'accounting.read'),
     route('POST', '/orgs/:orgId/accounting/accounts', 'accounting.manage'),
+    route('GET', '/orgs/:orgId/accounting/accounts/:accountCode', 'accounting.read', 'ARCH-22'),
     route('GET', '/orgs/:orgId/accounting/journal-entries', 'accounting.read'),
     route('POST', '/orgs/:orgId/accounting/journal-entries', 'accounting.manage'),
     route('GET', '/orgs/:orgId/accounting/journal-entries/:entryId', 'accounting.read'),
@@ -232,12 +237,15 @@ export const ROUTE_INVENTORY: Record<string, RouteEntry[]> = {
     route('POST', '/orgs/:orgId/purchasing/orders/:orderId/cancel', 'purchasing.manage', 'batch-2'),
     route('POST', '/orgs/:orgId/purchasing/orders/:orderId/receipts', 'purchasing.manage', 'batch-2'),
     route('GET', '/orgs/:orgId/purchasing/receipts', 'purchasing.read', 'batch-2'),
+    route('GET', '/orgs/:orgId/purchasing/receipts/:receiptId', 'purchasing.read', 'ARCH-22'),
   ],
   'advanced-warehouse': [
     route('POST', '/orgs/:orgId/warehouse/zones', 'advanced-warehouse.manage', 'batch-2'),
     route('GET', '/orgs/:orgId/warehouse/zones', 'advanced-warehouse.read', 'batch-2'),
+    route('GET', '/orgs/:orgId/warehouse/zones/:zoneId', 'advanced-warehouse.read', 'ARCH-22'),
     route('POST', '/orgs/:orgId/warehouse/bins', 'advanced-warehouse.manage', 'batch-2'),
     route('GET', '/orgs/:orgId/warehouse/bins', 'advanced-warehouse.read', 'batch-2'),
+    route('GET', '/orgs/:orgId/warehouse/bins/:binId', 'advanced-warehouse.read', 'ARCH-22'),
     route('PUT', '/orgs/:orgId/warehouse/assignments', 'advanced-warehouse.manage', 'batch-2'),
     route('GET', '/orgs/:orgId/warehouse/assignments', 'advanced-warehouse.read', 'batch-2'),
     route('GET', '/orgs/:orgId/warehouse/putaway-suggestions', 'advanced-warehouse.read', 'batch-2'),
@@ -245,6 +253,7 @@ export const ROUTE_INVENTORY: Record<string, RouteEntry[]> = {
     route('GET', '/orgs/:orgId/warehouse/pick-tasks', 'advanced-warehouse.read', 'batch-2'),
     route('GET', '/orgs/:orgId/warehouse/pick-tasks/:taskId', 'advanced-warehouse.read', 'batch-2'),
     route('POST', '/orgs/:orgId/warehouse/pick-tasks/:taskId/confirm', 'advanced-warehouse.manage', 'batch-2'),
+    route('POST', '/orgs/:orgId/warehouse/pick-tasks/:taskId/cancel', 'advanced-warehouse.manage', 'ARCH-22'),
     route('POST', '/orgs/:orgId/warehouse/count-sessions', 'advanced-warehouse.manage', 'batch-2'),
     route('GET', '/orgs/:orgId/warehouse/count-sessions', 'advanced-warehouse.read', 'batch-2'),
     route('GET', '/orgs/:orgId/warehouse/count-sessions/:sessionId', 'advanced-warehouse.read', 'batch-2'),
@@ -263,6 +272,7 @@ export const ROUTE_INVENTORY: Record<string, RouteEntry[]> = {
     route('GET', '/orgs/:orgId/finance/aging', 'finance-receivables.read', 'batch-2'),
     route('POST', '/orgs/:orgId/finance/bank-reconciliation/lines', 'finance-receivables.manage', 'batch-2'),
     route('GET', '/orgs/:orgId/finance/bank-reconciliation/lines', 'finance-receivables.read', 'batch-2'),
+    route('GET', '/orgs/:orgId/finance/bank-reconciliation/lines/:lineId', 'finance-receivables.read', 'ARCH-22'),
     route('POST', '/orgs/:orgId/finance/bank-reconciliation/auto-match', 'finance-receivables.manage', 'batch-2'),
     route('POST', '/orgs/:orgId/finance/bank-reconciliation/lines/:lineId/match', 'finance-receivables.manage', 'batch-2'),
   ],
@@ -299,18 +309,21 @@ export const ROUTE_INVENTORY: Record<string, RouteEntry[]> = {
     route('PATCH', '/orgs/:orgId/hrm/departments/:departmentId', 'hrm-payroll.manage', 'batch-3'),
     route('POST', '/orgs/:orgId/hrm/positions', 'hrm-payroll.manage', 'batch-3'),
     route('GET', '/orgs/:orgId/hrm/positions', 'hrm-payroll.read', 'batch-3'),
+    route('GET', '/orgs/:orgId/hrm/positions/:positionId', 'hrm-payroll.read', 'ARCH-22'),
     route('POST', '/orgs/:orgId/hrm/employees', 'hrm-payroll.manage', 'batch-3'),
     route('GET', '/orgs/:orgId/hrm/employees', 'hrm-payroll.read', 'batch-3'),
     route('GET', '/orgs/:orgId/hrm/employees/:employeeId', 'hrm-payroll.read', 'batch-3'),
     route('PATCH', '/orgs/:orgId/hrm/employees/:employeeId', 'hrm-payroll.manage', 'batch-3'),
     route('POST', '/orgs/:orgId/hrm/contracts', 'hrm-payroll.manage', 'batch-3'),
     route('GET', '/orgs/:orgId/hrm/contracts', 'hrm-payroll.read', 'batch-3'),
+    route('GET', '/orgs/:orgId/hrm/contracts/:contractId', 'hrm-payroll.read', 'ARCH-22'),
     route('POST', '/orgs/:orgId/hrm/contracts/:contractId/end', 'hrm-payroll.manage', 'batch-3'),
     route('POST', '/orgs/:orgId/hrm/attendance/check-in', 'hrm-payroll.manage', 'batch-3'),
     route('POST', '/orgs/:orgId/hrm/attendance/check-out', 'hrm-payroll.manage', 'batch-3'),
     route('GET', '/orgs/:orgId/hrm/attendance', 'hrm-payroll.read', 'batch-3'),
     route('POST', '/orgs/:orgId/hrm/leave-requests', 'hrm-payroll.manage', 'batch-3'),
     route('GET', '/orgs/:orgId/hrm/leave-requests', 'hrm-payroll.read', 'batch-3'),
+    route('GET', '/orgs/:orgId/hrm/leave-requests/:leaveId', 'hrm-payroll.read', 'ARCH-22'),
     route('POST', '/orgs/:orgId/hrm/leave-requests/:leaveId/decide', 'hrm-payroll.manage', 'batch-3'),
     route('POST', '/orgs/:orgId/hrm/payroll-runs', 'hrm-payroll.manage', 'batch-3'),
     route('GET', '/orgs/:orgId/hrm/payroll-runs', 'hrm-payroll.read', 'batch-3'),
@@ -327,6 +340,7 @@ export const ROUTE_INVENTORY: Record<string, RouteEntry[]> = {
     route('POST', '/orgs/:orgId/performance/cycles/:cycleId/close', 'performance.manage', 'batch-3'),
     route('POST', '/orgs/:orgId/performance/goals', 'performance.manage', 'batch-3'),
     route('GET', '/orgs/:orgId/performance/goals', 'performance.read', 'batch-3'),
+    route('GET', '/orgs/:orgId/performance/goals/:goalId', 'performance.read', 'ARCH-22'),
     route('POST', '/orgs/:orgId/performance/reviews', 'performance.manage', 'batch-3'),
     route('GET', '/orgs/:orgId/performance/reviews', 'performance.read', 'batch-3'),
     route('GET', '/orgs/:orgId/performance/reviews/:reviewId', 'performance.read', 'batch-3'),
@@ -349,16 +363,19 @@ export const ROUTE_INVENTORY: Record<string, RouteEntry[]> = {
     route('GET', '/orgs/:orgId/projects/:projectId/report', 'projects-tasks.read', 'batch-3'),
     route('POST', '/orgs/:orgId/projects/:projectId/milestones', 'projects-tasks.manage', 'batch-3'),
     route('GET', '/orgs/:orgId/projects/:projectId/milestones', 'projects-tasks.read', 'batch-3'),
+    route('POST', '/orgs/:orgId/projects/:projectId/milestones/:milestoneId/complete', 'projects-tasks.manage', 'ARCH-22'),
     route('POST', '/orgs/:orgId/projects/:projectId/tasks', 'projects-tasks.manage', 'batch-3'),
   ],
   'documents-approvals': [
     route('POST', '/orgs/:orgId/documents', 'documents-approvals.manage', 'batch-3'),
     route('GET', '/orgs/:orgId/documents', 'documents-approvals.read', 'batch-3'),
     route('GET', '/orgs/:orgId/documents/approvals', 'documents-approvals.read', 'batch-3'),
+    route('GET', '/orgs/:orgId/documents/approvals/:workflowId', 'documents-approvals.read', 'ARCH-22'),
     route('POST', '/orgs/:orgId/documents/approvals/:workflowId/decide', 'documents-approvals.manage', 'batch-3'),
     route('GET', '/orgs/:orgId/documents/:documentId', 'documents-approvals.read', 'batch-3'),
     route('POST', '/orgs/:orgId/documents/:documentId/versions', 'documents-approvals.manage', 'batch-3'),
     route('GET', '/orgs/:orgId/documents/:documentId/versions', 'documents-approvals.read', 'batch-3'),
+    route('GET', '/orgs/:orgId/documents/:documentId/versions/:versionNumber', 'documents-approvals.read', 'ARCH-22'),
     route('POST', '/orgs/:orgId/documents/:documentId/approvals', 'documents-approvals.manage', 'batch-3'),
     route('GET', '/orgs/:orgId/documents/:documentId/signatures', 'documents-approvals.read', 'batch-3'),
   ],
@@ -405,5 +422,17 @@ test('route inventory covers every catalog module with the ARCH-18 minimum surfa
   const batch3 = (slug: string) => ROUTE_INVENTORY[slug]!.filter((r) => r.since === 'batch-3').length;
   for (const slug of ['hrm-payroll', 'performance', 'projects-tasks', 'documents-approvals', 'multi-company']) {
     assert.ok(batch3(slug) >= 8, `${slug} batch-3 routes registered`);
+  }
+  // The ARCH-22 sweep closed the remaining service-to-REST gaps:
+  // single-record reads and lifecycle actions that services already
+  // implemented but no controller exposed.
+  const arch22 = (slug: string) => ROUTE_INVENTORY[slug]!.filter((r) => r.since === 'ARCH-22').length;
+  assert.equal(
+    Object.values(ROUTE_INVENTORY).flat().filter((r) => r.since === 'ARCH-22').length,
+    17,
+    'ARCH-22 added 17 routes',
+  );
+  for (const slug of ['accounting', 'catalog-inventory', 'pos-sales', 'purchasing', 'finance-receivables', 'performance']) {
+    assert.ok(arch22(slug) >= 1, `${slug} ARCH-22 gap closed`);
   }
 });

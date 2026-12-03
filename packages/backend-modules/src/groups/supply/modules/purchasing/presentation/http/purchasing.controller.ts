@@ -138,4 +138,14 @@ export class PurchasingController {
   ) {
     return { data: this.purchasing.listReceipts(orgId, { purchaseOrderId }, { page, pageSize }) };
   }
+  @Get('receipts/:receiptId')
+  @SetMetadata(PURCHASING_PERMISSION, 'purchasing.read')
+  async getReceipt(
+    @Param('orgId', new ParseUUIDPipe()) orgId: string,
+    @Param('receiptId', new ParseUUIDPipe()) receiptId: string,
+  ) {
+    return { data: this.purchasing.getReceipt(orgId, receiptId) };
+  }
+
+
 }

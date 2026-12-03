@@ -18,6 +18,16 @@ export class AccountingController {
     return { data: this.accounting.listAccounts(orgId) };
   }
 
+  @Get('accounts/:accountCode')
+  @SetMetadata(ACCOUNTING_PERMISSION, 'accounting.read')
+  async getAccount(
+    @Param('orgId', new ParseUUIDPipe()) orgId: string,
+    @Param('accountCode') accountCode: string,
+  ) {
+    return { data: this.accounting.getAccount(orgId, accountCode) };
+  }
+
+
   @Post('accounts')
   @SetMetadata(ACCOUNTING_PERMISSION, 'accounting.manage')
   async createAccount(

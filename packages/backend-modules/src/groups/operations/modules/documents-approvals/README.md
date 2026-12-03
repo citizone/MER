@@ -58,3 +58,11 @@ provider is future work.
 - Persistent (PostgreSQL) DocumentsApprovalsStore and object storage for file binaries.
 - Parallel approval steps and delegation/substitute approvers.
 - Real PKI/CA signature integration.
+
+## REST additions (ARCH-22)
+
+The ARCH-22 sweep exposed service capabilities that previously had no
+route; the module surface is now fully REST-covered:
+
+- GET `/api/v1/orgs/:orgId/documents/approvals/:workflowId` — single approval workflow.
+- GET `/api/v1/orgs/:orgId/documents/:documentId/versions/:versionNumber` — single document version.

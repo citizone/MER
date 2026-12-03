@@ -1,5 +1,7 @@
 import { Body, Controller, Get, Inject, Param, ParseUUIDPipe, Post, Put, Query, SetMetadata } from '@nestjs/common';
+import { ApiError } from '@mer/backend-platform';
 import { ProductSeoService } from '../../application/product-seo.service';
+import type { StorefrontConfig } from '../../application/product-seo.service';
 import { PRODUCT_SEO_MANAGE, PRODUCT_SEO_PERMISSION, PRODUCT_SEO_READ } from './permission';
 
 /**
@@ -70,4 +72,27 @@ export class AdminSeoController {
   async listTags(@Param('orgId', new ParseUUIDPipe()) orgId: string) {
     return { data: this.seo.listTagsOverview(orgId) };
   }
+  @Post('storefronts')
+  @SetMetadata(PRODUCT_SEO_PERMISSION, PRODUCT_SEO_MANAGE)
+  async registerStorefront(
+    @Param('orgId', new ParseUUIDPipe()) orgId: string,
+    @Body() body: Omit<StorefrontConfig, 'tenantId'>,
+  ) {
+    return { data: this.seo.registerStorefront({ ...body, tenantId: orgId }) };
+  }
+
+  @Get('storefronts/:slug')
+  @SetMetadata(PRODUCT_SEO_PERMISSION, PRODUCT_SEO_READ)
+  async getStorefront(
+    @Param('orgId', new ParseUUIDPipe()) orgId: string,
+    @Param('slug') slug: string,
+  ) {
+    const storefront = this.seo.getStorefront(slug);
+    if (!storefront || storefront.tenantId !== orgId) {
+      throw new ApiError('NOT_FOUND', `Storefront not found: ${slug}`, 404);
+    }
+    return { data: storefront };
+  }
+
+
 }

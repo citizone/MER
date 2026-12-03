@@ -56,6 +56,16 @@ export class PosSalesController {
     return { data: this.pos.listShifts(orgId, { cashierId, status }, { page, pageSize }) };
   }
 
+  @Get('shifts/:shiftId')
+  @SetMetadata(POS_SALES_PERMISSION, 'pos-sales.read')
+  async getShift(
+    @Param('orgId', new ParseUUIDPipe()) orgId: string,
+    @Param('shiftId', new ParseUUIDPipe()) shiftId: string,
+  ) {
+    return { data: this.pos.getShift(orgId, shiftId) };
+  }
+
+
   @Post('shifts/:shiftId/close')
   @SetMetadata(POS_SALES_PERMISSION, 'pos-sales.manage')
   async closeShift(

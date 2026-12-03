@@ -27,6 +27,16 @@ export class AdvancedWarehouseController {
     return { data: this.warehouse.listZones(orgId, { warehouseId }) };
   }
 
+  @Get('zones/:zoneId')
+  @SetMetadata(ADVANCED_WAREHOUSE_PERMISSION, 'advanced-warehouse.read')
+  async getZone(
+    @Param('orgId', new ParseUUIDPipe()) orgId: string,
+    @Param('zoneId', new ParseUUIDPipe()) zoneId: string,
+  ) {
+    return { data: this.warehouse.getZone(orgId, zoneId) };
+  }
+
+
   @Post('bins')
   @SetMetadata(ADVANCED_WAREHOUSE_PERMISSION, 'advanced-warehouse.manage')
   async createBin(@Param('orgId', new ParseUUIDPipe()) orgId: string, @Body() body: { zoneId: string; code: string }) {
@@ -42,6 +52,16 @@ export class AdvancedWarehouseController {
   ) {
     return { data: this.warehouse.listBins(orgId, { warehouseId, zoneId }) };
   }
+
+  @Get('bins/:binId')
+  @SetMetadata(ADVANCED_WAREHOUSE_PERMISSION, 'advanced-warehouse.read')
+  async getBin(
+    @Param('orgId', new ParseUUIDPipe()) orgId: string,
+    @Param('binId', new ParseUUIDPipe()) binId: string,
+  ) {
+    return { data: this.warehouse.getBin(orgId, binId) };
+  }
+
 
   @Put('assignments')
   @SetMetadata(ADVANCED_WAREHOUSE_PERMISSION, 'advanced-warehouse.manage')
@@ -120,6 +140,16 @@ export class AdvancedWarehouseController {
   ) {
     return { data: this.warehouse.confirmPickTask(orgId, taskId, { actorId: body?.actorId }) };
   }
+
+  @Post('pick-tasks/:taskId/cancel')
+  @SetMetadata(ADVANCED_WAREHOUSE_PERMISSION, 'advanced-warehouse.manage')
+  async cancelPickTask(
+    @Param('orgId', new ParseUUIDPipe()) orgId: string,
+    @Param('taskId', new ParseUUIDPipe()) taskId: string,
+  ) {
+    return { data: this.warehouse.cancelPickTask(orgId, taskId) };
+  }
+
 
   @Post('count-sessions')
   @SetMetadata(ADVANCED_WAREHOUSE_PERMISSION, 'advanced-warehouse.manage')

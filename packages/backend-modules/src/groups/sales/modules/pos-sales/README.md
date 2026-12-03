@@ -45,3 +45,10 @@ no journal, no loyalty change.
 - Live payment gateways (the module records payments; it does not
   process them) and e-invoice issuance via modules-integrations-invoicing.
 - Offline mode with later sync for unreliable store connectivity.
+
+## REST additions (ARCH-22)
+
+The ARCH-22 sweep exposed service capabilities that previously had no
+route; the module surface is now fully REST-covered:
+
+- GET `/api/v1/orgs/:orgId/pos/shifts/:shiftId` — single shift.

@@ -47,3 +47,10 @@ with a rating band, and the per-employee review history.
 - Persistent (PostgreSQL) PerformanceStore behind the existing interface.
 - Calibration sessions and 360-degree feedback.
 - Rating distribution analytics for HR.
+
+## REST additions (ARCH-22)
+
+The ARCH-22 sweep exposed service capabilities that previously had no
+route; the module surface is now fully REST-covered:
+
+- GET `/api/v1/orgs/:orgId/performance/goals/:goalId` — single goal.

@@ -103,6 +103,16 @@ export class HrmPayrollController {
     return { data: this.hrm.listPositions(orgId, { departmentId }) };
   }
 
+  @Get('positions/:positionId')
+  @SetMetadata(HRM_PAYROLL_PERMISSION, 'hrm-payroll.read')
+  async getPosition(
+    @Param('orgId', new ParseUUIDPipe()) orgId: string,
+    @Param('positionId', new ParseUUIDPipe()) positionId: string,
+  ) {
+    return { data: this.hrm.getPosition(orgId, positionId) };
+  }
+
+
   @Post('employees')
   @SetMetadata(HRM_PAYROLL_PERMISSION, 'hrm-payroll.manage')
   async createEmployee(@Param('orgId', new ParseUUIDPipe()) orgId: string, @Body() body: EmployeeBody) {
@@ -152,6 +162,16 @@ export class HrmPayrollController {
   async listContracts(@Param('orgId', new ParseUUIDPipe()) orgId: string, @Query('employeeId') employeeId?: string) {
     return { data: this.hrm.listContracts(orgId, { employeeId }) };
   }
+
+  @Get('contracts/:contractId')
+  @SetMetadata(HRM_PAYROLL_PERMISSION, 'hrm-payroll.read')
+  async getContract(
+    @Param('orgId', new ParseUUIDPipe()) orgId: string,
+    @Param('contractId', new ParseUUIDPipe()) contractId: string,
+  ) {
+    return { data: this.hrm.getContract(orgId, contractId) };
+  }
+
 
   @Post('contracts/:contractId/end')
   @SetMetadata(HRM_PAYROLL_PERMISSION, 'hrm-payroll.manage')
@@ -209,6 +229,16 @@ export class HrmPayrollController {
   ) {
     return { data: this.hrm.listLeaveRequests(orgId, { employeeId, status }, { page, pageSize }) };
   }
+
+  @Get('leave-requests/:leaveId')
+  @SetMetadata(HRM_PAYROLL_PERMISSION, 'hrm-payroll.read')
+  async getLeaveRequest(
+    @Param('orgId', new ParseUUIDPipe()) orgId: string,
+    @Param('leaveId', new ParseUUIDPipe()) leaveId: string,
+  ) {
+    return { data: this.hrm.getLeaveRequest(orgId, leaveId) };
+  }
+
 
   @Post('leave-requests/:leaveId/decide')
   @SetMetadata(HRM_PAYROLL_PERMISSION, 'hrm-payroll.manage')

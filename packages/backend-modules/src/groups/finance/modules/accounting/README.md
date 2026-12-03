@@ -39,3 +39,10 @@ events never double-book revenue.
 - Persistent (PostgreSQL) AccountingStore behind the existing interface.
 - Financial statements (balance sheet, P&L) on top of the trial balance.
 - Multi-entity consolidation with modules-multi-company-governance.
+
+## REST additions (ARCH-22)
+
+The ARCH-22 sweep exposed service capabilities that previously had no
+route; the module surface is now fully REST-covered:
+
+- GET `/api/v1/orgs/:orgId/accounting/accounts/:accountCode` — single ledger account by code.

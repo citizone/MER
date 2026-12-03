@@ -134,6 +134,16 @@ export class FinanceReceivablesController {
     return { data: this.finance.listStatementLines(orgId, { status }, { page, pageSize }) };
   }
 
+  @Get('bank-reconciliation/lines/:lineId')
+  @SetMetadata(FINANCE_RECEIVABLES_PERMISSION, 'finance-receivables.read')
+  async getStatementLine(
+    @Param('orgId', new ParseUUIDPipe()) orgId: string,
+    @Param('lineId', new ParseUUIDPipe()) lineId: string,
+  ) {
+    return { data: this.finance.getStatementLine(orgId, lineId) };
+  }
+
+
   @Post('bank-reconciliation/auto-match')
   @SetMetadata(FINANCE_RECEIVABLES_PERMISSION, 'finance-receivables.manage')
   async autoMatch(@Param('orgId', new ParseUUIDPipe()) orgId: string) {

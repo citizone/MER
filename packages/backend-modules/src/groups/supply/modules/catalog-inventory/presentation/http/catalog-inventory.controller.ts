@@ -39,6 +39,16 @@ export class CatalogInventoryController {
     return { data: this.inventory.listWarehouses(orgId) };
   }
 
+  @Get('warehouses/:warehouseId')
+  @SetMetadata(CATALOG_INVENTORY_PERMISSION, 'catalog-inventory.read')
+  async getWarehouse(
+    @Param('orgId', new ParseUUIDPipe()) orgId: string,
+    @Param('warehouseId', new ParseUUIDPipe()) warehouseId: string,
+  ) {
+    return { data: this.inventory.getWarehouse(orgId, warehouseId) };
+  }
+
+
   @Get('balances')
   @SetMetadata(CATALOG_INVENTORY_PERMISSION, 'catalog-inventory.read')
   async listBalances(

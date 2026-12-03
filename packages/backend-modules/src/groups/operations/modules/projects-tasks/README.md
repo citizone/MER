@@ -47,3 +47,10 @@ rolls up against the budget in the progress report.
 - Persistent (PostgreSQL) ProjectsTasksStore behind the existing interface.
 - Gantt/timeline views and task dependencies.
 - Billing approved project time into finance receivables.
+
+## REST additions (ARCH-22)
+
+The ARCH-22 sweep exposed service capabilities that previously had no
+route; the module surface is now fully REST-covered:
+
+- POST `/api/v1/orgs/:orgId/projects/:projectId/milestones/:milestoneId/complete` — complete a milestone.
