@@ -8,7 +8,7 @@ import {
   createStructuredLogger,
   traceStep,
 } from '../../packages/backend-platform/src/index';
-import { GetTrace } from '../../packages/backend-modules/src/modules/architecture-operations/application/get-trace';
+import { GetTrace } from '../../packages/backend-modules/src/groups/system/modules/architecture-operations/application/get-trace';
 import { runTracedJob } from '../../apps/worker/src/traced-job';
 
 const TENANT_A = '11111111-1111-4111-8111-111111111111';

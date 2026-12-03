@@ -1,15 +1,15 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { ProductSeoService } from '../../packages/backend-modules/src/modules/product-seo/application/product-seo.service';
-import { InMemoryCategoryStore, buildCategoryBreadcrumb } from '../../packages/backend-modules/src/modules/product-seo/domain/category';
-import type { Category } from '../../packages/backend-modules/src/modules/product-seo/domain/category';
-import { buildProductJsonLd, validateProductJsonLd } from '../../packages/backend-modules/src/modules/product-seo/domain/json-ld';
-import { buildPageMetadata, renderSeoTemplate, robotsForPage } from '../../packages/backend-modules/src/modules/product-seo/domain/metadata';
-import { InMemoryPublishedProductStore } from '../../packages/backend-modules/src/modules/product-seo/domain/published-product';
-import type { PublishedProduct } from '../../packages/backend-modules/src/modules/product-seo/domain/published-product';
-import { RedirectRegistry, ensureUniqueSlug, slugifyVietnamese } from '../../packages/backend-modules/src/modules/product-seo/domain/slug';
-import { InMemoryTagStore } from '../../packages/backend-modules/src/modules/product-seo/domain/tag';
-import type { Tag } from '../../packages/backend-modules/src/modules/product-seo/domain/tag';
+import { ProductSeoService } from '../../packages/backend-modules/src/groups/ecommerce/modules/product-seo/application/product-seo.service';
+import { InMemoryCategoryStore, buildCategoryBreadcrumb } from '../../packages/backend-modules/src/groups/ecommerce/modules/product-seo/domain/category';
+import type { Category } from '../../packages/backend-modules/src/groups/ecommerce/modules/product-seo/domain/category';
+import { buildProductJsonLd, validateProductJsonLd } from '../../packages/backend-modules/src/groups/ecommerce/modules/product-seo/domain/json-ld';
+import { buildPageMetadata, renderSeoTemplate, robotsForPage } from '../../packages/backend-modules/src/groups/ecommerce/modules/product-seo/domain/metadata';
+import { InMemoryPublishedProductStore } from '../../packages/backend-modules/src/groups/ecommerce/modules/product-seo/domain/published-product';
+import type { PublishedProduct } from '../../packages/backend-modules/src/groups/ecommerce/modules/product-seo/domain/published-product';
+import { RedirectRegistry, ensureUniqueSlug, slugifyVietnamese } from '../../packages/backend-modules/src/groups/ecommerce/modules/product-seo/domain/slug';
+import { InMemoryTagStore } from '../../packages/backend-modules/src/groups/ecommerce/modules/product-seo/domain/tag';
+import type { Tag } from '../../packages/backend-modules/src/groups/ecommerce/modules/product-seo/domain/tag';
 import { buildSeoMetadata, renderSeoTemplate as renderUiTemplate } from '../../packages/ui/src/seo';
 
 const TENANT_A = 'tenant-a';

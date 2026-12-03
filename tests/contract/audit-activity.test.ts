@@ -3,7 +3,7 @@ import test from 'node:test';
 import { InMemoryAlertSink, isSensitiveAction } from '../../packages/backend-platform/src/audit/audit-event';
 import { AuditStore, verifyAuditChain } from '../../packages/backend-platform/src/audit/audit-store';
 import { diffObjects } from '../../packages/backend-platform/src/audit/diff';
-import { GetUserTimeline, QueryAuditLogs } from '../../packages/backend-modules/src/modules/audit-activity/application/query-audit-log';
+import { GetUserTimeline, QueryAuditLogs } from '../../packages/backend-modules/src/groups/system/modules/audit-activity/application/query-audit-log';
 
 const TENANT_A = '11111111-1111-4111-8111-111111111111';
 const TENANT_B = '22222222-2222-4222-8222-222222222222';

@@ -1,19 +1,22 @@
-export { CatalogModule } from './modules/catalog/catalog.module';
-export { PRODUCT_LIST_PERMISSION } from './modules/catalog/presentation/http/permission';
-export { ArchitectureOperationsModule } from './modules/architecture-operations/architecture-operations.module';
-export { TRACE_READ_PERMISSION } from './modules/architecture-operations/presentation/http/permission';
-export { AuditActivityModule } from './modules/audit-activity/audit-activity.module';
-export { AUDIT_READ_PERMISSION } from './modules/audit-activity/presentation/http/permission';
-export { UserAccountsModule } from './modules/user-accounts/user-accounts.module';
-export { USER_ACCOUNTS_PERMISSION } from './modules/user-accounts/presentation/http/permission';
+/**
+ * Public surface of @mer/backend-modules.
+ *
+ * Modules live in group folders under src/groups/<group>/modules and are
+ * re-exported through the group barrels, so consumers keep importing the
+ * same names from the package root regardless of the folder layout
+ * (ARCH-18). The module classification catalog (CORE-11) sits beside the
+ * groups at src/module-catalog.ts.
+ */
+export * from './groups/system';
+export * from './groups/ecommerce';
 export {
   MODULE_CATALOG,
+  GROUP_FOLDERS,
   getModuleClassification,
   isModuleEnabledForPackage,
+  listModulesByFolder,
   listModulesByGroup,
   listModulesByTier,
   validateModuleCatalog,
 } from './module-catalog';
-export type { ModuleClassification, ModuleGroup, ModuleTier, PackageTier } from './module-catalog';
-export { ProductSeoModule, PublicSeoController } from './modules/product-seo/public';
-export { PRODUCT_SEO_MANAGE, PRODUCT_SEO_PERMISSION, PRODUCT_SEO_READ } from './modules/product-seo/public';
+export type { ModuleClassification, ModuleFolder, ModuleGroup, ModuleTier, PackageTier } from './module-catalog';

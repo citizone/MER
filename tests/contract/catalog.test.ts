@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { normalizeSku } from '../../packages/backend-modules/src/modules/catalog/domain/product';
-import { ListProducts } from '../../packages/backend-modules/src/modules/catalog/application/list-products';
+import { normalizeSku } from '../../packages/backend-modules/src/groups/ecommerce/modules/catalog/domain/product';
+import { ListProducts } from '../../packages/backend-modules/src/groups/ecommerce/modules/catalog/application/list-products';
 test('SKU normalization rejects unsupported characters', () => {
   assert.equal(normalizeSku(' ab-1 '), 'AB-1');
   assert.throws(() => normalizeSku('ab/1'), RangeError);
