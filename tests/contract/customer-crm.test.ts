@@ -1,115 +1,211 @@
-import assert from 'node:assert/strict';
-import test from 'node:test';
-import { ApiError } from '../../packages/backend-platform/src/api-standard';
-import { OutboxStore } from '../../packages/backend-platform/src/events/outbox';
-import { CustomerCrmService } from '../../packages/backend-modules/src/groups/sales/modules/customer-crm/application/customer-crm.service';
-import { InMemoryCustomerStore } from '../../packages/backend-modules/src/groups/sales/modules/customer-crm/application/customer-store';
-import { tierForPoints } from '../../packages/backend-modules/src/groups/sales/modules/customer-crm/domain/customer';
+import assert from "node:assert/strict";
+import test from "node:test";
+import { ApiError } from "../../packages/backend-platform/src/api-standard";
+import { OutboxStore } from "../../packages/backend-platform/src/events/outbox";
+import { CustomerCrmService } from "../../packages/backend-modules/src/groups/sales/modules/customer-crm/application/customer-crm.service";
+import { InMemoryCustomerStore } from "../../packages/backend-modules/src/groups/sales/modules/customer-crm/application/customer-store";
+import { tierForPoints } from "../../packages/backend-modules/src/groups/sales/modules/customer-crm/domain/customer";
 
-const TENANT_A = '11111111-1111-4111-8111-111111111111';
-const TENANT_B = '22222222-2222-4222-8222-222222222222';
+const TENANT_A = "11111111-1111-4111-8111-111111111111";
+const TENANT_B = "22222222-2222-4222-8222-222222222222";
 
 function throwsCode(fn: () => unknown, code: string) {
-  assert.throws(fn, (error: unknown) => error instanceof ApiError && error.code === code);
+    assert.throws(
+        fn,
+        (error: unknown) => error instanceof ApiError && error.code === code,
+    );
 }
 
-test('customers are created with a standard tier and creation is emitted as an event', () => {
-  const outbox = new OutboxStore();
-  const crm = new CustomerCrmService(new InMemoryCustomerStore(), { outbox });
-  const customer = crm.createCustomer(
-    TENANT_A,
-    { type: 'business', name: 'Acme Co', taxCode: '0101234567' },
-    { correlationId: 'corr-1', actorId: 'staff-1' },
-  );
-  assert.equal(customer.tier, 'standard');
-  assert.equal(customer.loyaltyPoints, 0);
-  assert.equal(customer.taxCode, '0101234567');
-  const events = outbox.list(TENANT_A, { type: 'crm.customer-created' });
-  assert.equal(events.length, 1);
-  assert.equal(events[0]?.envelope.correlationId, 'corr-1');
+test("customers are created with a standard tier and creation is emitted as an event", () => {
+    const outbox = new OutboxStore();
+    const crm = new CustomerCrmService(new InMemoryCustomerStore(), { outbox });
+    const customer = crm.createCustomer(
+        TENANT_A,
+        { type: "business", name: "Acme Co", taxCode: "0101234567" },
+        { correlationId: "corr-1", actorId: "staff-1" },
+    );
+    assert.equal(customer.tier, "standard");
+    assert.equal(customer.loyaltyPoints, 0);
+    assert.equal(customer.taxCode, "0101234567");
+    const events = outbox.list(TENANT_A, { type: "crm.customer-created" });
+    assert.equal(events.length, 1);
+    assert.equal(events[0]?.envelope.correlationId, "corr-1");
 });
 
-test('purchases grant points (1 per 10,000 VND), build history and are idempotent per order', () => {
-  const crm = new CustomerCrmService(new InMemoryCustomerStore());
-  const customer = crm.createCustomer(TENANT_A, { type: 'individual', name: 'Nguyen Van A' });
-  const first = crm.recordPurchase(TENANT_A, { customerId: customer.id, orderId: 'order-1', total: 250_000 });
-  assert.equal(first.purchase.pointsEarned, 25);
-  assert.equal(first.customer.loyaltyPoints, 25);
-  const replay = crm.recordPurchase(TENANT_A, { customerId: customer.id, orderId: 'order-1', total: 250_000 });
-  assert.equal(replay.purchase.id, first.purchase.id);
-  assert.equal(crm.getCustomer(TENANT_A, customer.id).loyaltyPoints, 25, 'replayed events never double-count points');
-  assert.equal(crm.getPurchaseHistory(TENANT_A, customer.id).total, 1);
+test("purchases grant points (1 per 10,000 VND), build history and are idempotent per order", () => {
+    const crm = new CustomerCrmService(new InMemoryCustomerStore());
+    const customer = crm.createCustomer(TENANT_A, {
+        type: "individual",
+        name: "Nguyen Van A",
+    });
+    const first = crm.recordPurchase(TENANT_A, {
+        customerId: customer.id,
+        orderId: "order-1",
+        total: 250_000,
+    });
+    assert.equal(first.purchase.pointsEarned, 25);
+    assert.equal(first.customer.loyaltyPoints, 25);
+    const replay = crm.recordPurchase(TENANT_A, {
+        customerId: customer.id,
+        orderId: "order-1",
+        total: 250_000,
+    });
+    assert.equal(replay.purchase.id, first.purchase.id);
+    assert.equal(
+        crm.getCustomer(TENANT_A, customer.id).loyaltyPoints,
+        25,
+        "replayed events never double-count points",
+    );
+    assert.equal(crm.getPurchaseHistory(TENANT_A, customer.id).total, 1);
 });
 
-test('tiers follow point thresholds', () => {
-  assert.equal(tierForPoints(0), 'standard');
-  assert.equal(tierForPoints(999), 'standard');
-  assert.equal(tierForPoints(1_000), 'silver');
-  assert.equal(tierForPoints(5_000), 'gold');
-  assert.equal(tierForPoints(20_000), 'platinum');
-  const crm = new CustomerCrmService(new InMemoryCustomerStore());
-  const customer = crm.createCustomer(TENANT_A, { type: 'individual', name: 'Big Spender' });
-  crm.recordPurchase(TENANT_A, { customerId: customer.id, orderId: 'order-big', total: 50_000_000 });
-  assert.equal(crm.getCustomer(TENANT_A, customer.id).tier, 'gold');
+test("tiers follow point thresholds", () => {
+    assert.equal(tierForPoints(0), "standard");
+    assert.equal(tierForPoints(999), "standard");
+    assert.equal(tierForPoints(1_000), "silver");
+    assert.equal(tierForPoints(5_000), "gold");
+    assert.equal(tierForPoints(20_000), "platinum");
+    const crm = new CustomerCrmService(new InMemoryCustomerStore());
+    const customer = crm.createCustomer(TENANT_A, {
+        type: "individual",
+        name: "Big Spender",
+    });
+    crm.recordPurchase(TENANT_A, {
+        customerId: customer.id,
+        orderId: "order-big",
+        total: 50_000_000,
+    });
+    assert.equal(crm.getCustomer(TENANT_A, customer.id).tier, "gold");
 });
 
-test('the walk-in customer is a stable per-tenant record that never earns points', () => {
-  const crm = new CustomerCrmService(new InMemoryCustomerStore());
-  const first = crm.getOrCreateWalkIn(TENANT_A);
-  const second = crm.getOrCreateWalkIn(TENANT_A);
-  assert.equal(second.id, first.id);
-  assert.equal(first.isWalkIn, true);
-  crm.recordPurchase(TENANT_A, { customerId: first.id, orderId: 'order-walk-in', total: 500_000 });
-  assert.equal(crm.getCustomer(TENANT_A, first.id).loyaltyPoints, 0);
-  assert.equal(crm.getPurchaseHistory(TENANT_A, first.id).total, 1);
+test("the walk-in customer is a stable per-tenant record that never earns points", () => {
+    const crm = new CustomerCrmService(new InMemoryCustomerStore());
+    const first = crm.getOrCreateWalkIn(TENANT_A);
+    const second = crm.getOrCreateWalkIn(TENANT_A);
+    assert.equal(second.id, first.id);
+    assert.equal(first.isWalkIn, true);
+    crm.recordPurchase(TENANT_A, {
+        customerId: first.id,
+        orderId: "order-walk-in",
+        total: 500_000,
+    });
+    assert.equal(crm.getCustomer(TENANT_A, first.id).loyaltyPoints, 0);
+    assert.equal(crm.getPurchaseHistory(TENANT_A, first.id).total, 1);
 });
 
-test('segments group customers and list filters by segment', () => {
-  const crm = new CustomerCrmService(new InMemoryCustomerStore());
-  const segment = crm.createSegment(TENANT_A, { name: 'VIP' });
-  const a = crm.createCustomer(TENANT_A, { type: 'individual', name: 'A' });
-  crm.createCustomer(TENANT_A, { type: 'individual', name: 'B' });
-  crm.assignSegment(TENANT_A, a.id, segment.id);
-  const filtered = crm.listCustomers(TENANT_A, { segmentId: segment.id });
-  assert.equal(filtered.total, 1);
-  assert.equal(filtered.items[0]?.id, a.id);
-  throwsCode(() => crm.assignSegment(TENANT_A, a.id, 'missing-segment'), 'SEGMENT_NOT_FOUND');
+test("segments group customers and list filters by segment", () => {
+    const crm = new CustomerCrmService(new InMemoryCustomerStore());
+    const segment = crm.createSegment(TENANT_A, { name: "VIP" });
+    const a = crm.createCustomer(TENANT_A, { type: "individual", name: "A" });
+    crm.createCustomer(TENANT_A, { type: "individual", name: "B" });
+    crm.assignSegment(TENANT_A, a.id, segment.id);
+    const filtered = crm.listCustomers(TENANT_A, { segmentId: segment.id });
+    assert.equal(filtered.total, 1);
+    assert.equal(filtered.items[0]?.id, a.id);
+    throwsCode(
+        () => crm.assignSegment(TENANT_A, a.id, "missing-segment"),
+        "SEGMENT_NOT_FOUND",
+    );
 });
 
-test('merging a duplicate moves points and history and keeps references resolvable', () => {
-  const crm = new CustomerCrmService(new InMemoryCustomerStore());
-  const primary = crm.createCustomer(TENANT_A, { type: 'individual', name: 'Nguyen Van A', phone: '0901' });
-  const duplicate = crm.createCustomer(TENANT_A, { type: 'individual', name: 'N. V. A', phone: '0902' });
-  crm.recordPurchase(TENANT_A, { customerId: primary.id, orderId: 'o1', total: 100_000 });
-  crm.recordPurchase(TENANT_A, { customerId: duplicate.id, orderId: 'o2', total: 300_000 });
-  const result = crm.mergeCustomers(TENANT_A, { primaryId: primary.id, duplicateId: duplicate.id });
-  assert.equal(result.movedPoints, 30);
-  assert.equal(result.movedPurchases, 1);
-  assert.equal(result.primary.loyaltyPoints, 40);
-  assert.equal(result.duplicate.status, 'merged');
-  assert.equal(crm.getPurchaseHistory(TENANT_A, primary.id).total, 2, 'history survives the merge');
-  assert.equal(crm.resolveCustomer(TENANT_A, duplicate.id).id, primary.id, 'old references resolve to the primary');
-  throwsCode(() => crm.updateCustomer(TENANT_A, duplicate.id, { name: 'Edited' }), 'CUSTOMER_MERGED');
-  assert.equal(crm.listCustomers(TENANT_A).total, 1, 'merged records are hidden from default lists');
+test("merging a duplicate moves points and history and keeps references resolvable", () => {
+    const crm = new CustomerCrmService(new InMemoryCustomerStore());
+    const primary = crm.createCustomer(TENANT_A, {
+        type: "individual",
+        name: "Nguyen Van A",
+        phone: "0901",
+    });
+    const duplicate = crm.createCustomer(TENANT_A, {
+        type: "individual",
+        name: "N. V. A",
+        phone: "0902",
+    });
+    crm.recordPurchase(TENANT_A, {
+        customerId: primary.id,
+        orderId: "o1",
+        total: 100_000,
+    });
+    crm.recordPurchase(TENANT_A, {
+        customerId: duplicate.id,
+        orderId: "o2",
+        total: 300_000,
+    });
+    const result = crm.mergeCustomers(TENANT_A, {
+        primaryId: primary.id,
+        duplicateId: duplicate.id,
+    });
+    assert.equal(result.movedPoints, 30);
+    assert.equal(result.movedPurchases, 1);
+    assert.equal(result.primary.loyaltyPoints, 40);
+    assert.equal(result.duplicate.status, "merged");
+    assert.equal(
+        crm.getPurchaseHistory(TENANT_A, primary.id).total,
+        2,
+        "history survives the merge",
+    );
+    assert.equal(
+        crm.resolveCustomer(TENANT_A, duplicate.id).id,
+        primary.id,
+        "old references resolve to the primary",
+    );
+    throwsCode(
+        () => crm.updateCustomer(TENANT_A, duplicate.id, { name: "Edited" }),
+        "CUSTOMER_MERGED",
+    );
+    assert.equal(
+        crm.listCustomers(TENANT_A).total,
+        1,
+        "merged records are hidden from default lists",
+    );
 });
 
-test('returns claw points back without going below zero and are idempotent per return', () => {
-  const crm = new CustomerCrmService(new InMemoryCustomerStore());
-  const customer = crm.createCustomer(TENANT_A, { type: 'individual', name: 'A' });
-  crm.recordPurchase(TENANT_A, { customerId: customer.id, orderId: 'o1', total: 330_000 });
-  assert.equal(crm.getCustomer(TENANT_A, customer.id).loyaltyPoints, 33);
-  const returned = crm.recordReturn(TENANT_A, { customerId: customer.id, returnId: 'r1', orderId: 'o1', refundTotal: 165_000 });
-  assert.equal(returned.purchase.total, -165_000);
-  assert.equal(returned.customer.loyaltyPoints, 17);
-  crm.recordReturn(TENANT_A, { customerId: customer.id, returnId: 'r1', orderId: 'o1', refundTotal: 165_000 });
-  assert.equal(crm.getCustomer(TENANT_A, customer.id).loyaltyPoints, 17, 'replayed returns never claw back twice');
-  assert.equal(crm.getPurchaseHistory(TENANT_A, customer.id).total, 2);
+test("returns claw points back without going below zero and are idempotent per return", () => {
+    const crm = new CustomerCrmService(new InMemoryCustomerStore());
+    const customer = crm.createCustomer(TENANT_A, {
+        type: "individual",
+        name: "A",
+    });
+    crm.recordPurchase(TENANT_A, {
+        customerId: customer.id,
+        orderId: "o1",
+        total: 330_000,
+    });
+    assert.equal(crm.getCustomer(TENANT_A, customer.id).loyaltyPoints, 33);
+    const returned = crm.recordReturn(TENANT_A, {
+        customerId: customer.id,
+        returnId: "r1",
+        orderId: "o1",
+        refundTotal: 165_000,
+    });
+    assert.equal(returned.purchase.total, -165_000);
+    assert.equal(returned.customer.loyaltyPoints, 17);
+    crm.recordReturn(TENANT_A, {
+        customerId: customer.id,
+        returnId: "r1",
+        orderId: "o1",
+        refundTotal: 165_000,
+    });
+    assert.equal(
+        crm.getCustomer(TENANT_A, customer.id).loyaltyPoints,
+        17,
+        "replayed returns never claw back twice",
+    );
+    assert.equal(crm.getPurchaseHistory(TENANT_A, customer.id).total, 2);
 });
 
-test('customers never leak across tenants', () => {
-  const crm = new CustomerCrmService(new InMemoryCustomerStore());
-  const customer = crm.createCustomer(TENANT_A, { type: 'individual', name: 'A' });
-  throwsCode(() => crm.getCustomer(TENANT_B, customer.id), 'CUSTOMER_NOT_FOUND');
-  throwsCode(() => crm.resolveCustomer(TENANT_B, customer.id), 'CUSTOMER_NOT_FOUND');
-  assert.equal(crm.listCustomers(TENANT_B).total, 0);
+test("customers never leak across tenants", () => {
+    const crm = new CustomerCrmService(new InMemoryCustomerStore());
+    const customer = crm.createCustomer(TENANT_A, {
+        type: "individual",
+        name: "A",
+    });
+    throwsCode(
+        () => crm.getCustomer(TENANT_B, customer.id),
+        "CUSTOMER_NOT_FOUND",
+    );
+    throwsCode(
+        () => crm.resolveCustomer(TENANT_B, customer.id),
+        "CUSTOMER_NOT_FOUND",
+    );
+    assert.equal(crm.listCustomers(TENANT_B).total, 0);
 });
