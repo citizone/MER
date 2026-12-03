@@ -1,6 +1,7 @@
 # REST API coverage
 
-Audit of the REST surface of all 19 backend modules (ARCH-22, 2026-12-03).
+Audit of the REST surface of all 24 backend modules (ARCH-22, 2026-12-03;
+batch-4a industry modules added the same day).
 Every route below is declared in the module's HTTP controller(s) and is
 mirrored 1:1 in `ROUTE_INVENTORY` (`tests/contract/module-groups.test.ts`),
 which the contract tests check against the module catalog. All routes
@@ -31,7 +32,12 @@ permission on every handler.
 | people | performance | 15 | Complete — 1 added in ARCH-22 (get goal) |
 | operations | projects-tasks | 15 | Complete — 1 added in ARCH-22 (complete milestone) |
 | operations | documents-approvals | 11 | Complete — 2 added in ARCH-22 (get approval workflow, get document version) |
-| **Total** | **19 modules** | **234** | **17 routes added in ARCH-22 (217 before)** |
+| industry | services-booking | 13 | Complete — new in batch-4a |
+| industry | fnb-kitchen | 16 | Complete — new in batch-4a |
+| industry | manufacturing-quality | 12 | Complete — new in batch-4a |
+| industry | assets-maintenance | 14 | Complete — new in batch-4a |
+| industry | delivery-cod | 12 | Complete — new in batch-4a |
+| **Total** | **24 modules** | **301** | **17 routes added in ARCH-22 (217 before); 67 added in batch-4a** |
 
 ## Service methods without a route — by design
 

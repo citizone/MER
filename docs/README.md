@@ -10,8 +10,8 @@ left at the repository root is the top-level `README.md`.
 - [Repository inventory](repo-inventory.md) — what is in the repo, file by
   file, and where the documentation moved from/to.
 - [REST API coverage](rest-api-coverage.md) — every backend module, its
-  route count and coverage status (234 routes after ARCH-22).
-- [Module classification](module-classification.md) — the 19 code modules,
+  route count and coverage status (301 routes after batch-4a).
+- [Module classification](module-classification.md) — the code modules,
   their groups A–G, tiers and dependencies.
 
 ## Modules
@@ -38,6 +38,11 @@ One document per backend module, plus the package overview:
   [performance](modules/performance.md)
 - Operations: [projects-tasks](modules/projects-tasks.md),
   [documents-approvals](modules/documents-approvals.md)
+- Industry: [services-booking](modules/services-booking.md),
+  [fnb-kitchen](modules/fnb-kitchen.md),
+  [manufacturing-quality](modules/manufacturing-quality.md),
+  [assets-maintenance](modules/assets-maintenance.md),
+  [delivery-cod](modules/delivery-cod.md)
 
 ## Standards
 
