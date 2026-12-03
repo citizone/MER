@@ -1,0 +1,1230 @@
+{
+    "warehouses": [
+        {
+            "id": "wh-hcm-q1",
+            "name": "Cửa hàng Quận 1, TP.HCM",
+            "type": "store",
+            "city": "Hồ Chí Minh"
+        },
+        {
+            "id": "wh-hn-cg",
+            "name": "Cửa hàng Cầu Giấy, Hà Nội",
+            "type": "store",
+            "city": "Hà Nội"
+        },
+        {
+            "id": "wh-dn-hc",
+            "name": "Cửa hàng Hải Châu, Đà Nẵng",
+            "type": "store",
+            "city": "Đà Nẵng"
+        }
+    ],
+    "balances": [
+        {
+            "sku": "IPHONE17PROMAX-256G-BAC",
+            "warehouseId": "wh-hcm-q1",
+            "onHand": 0,
+            "reserved": 0
+        },
+        {
+            "sku": "IPHONE17PROMAX-256G-BAC",
+            "warehouseId": "wh-hn-cg",
+            "onHand": 13,
+            "reserved": 0
+        },
+        {
+            "sku": "IPHONE17PROMAX-256G-BAC",
+            "warehouseId": "wh-dn-hc",
+            "onHand": 1,
+            "reserved": 0
+        },
+        {
+            "sku": "IPHONE17PROMAX-256G-CAM",
+            "warehouseId": "wh-hcm-q1",
+            "onHand": 7,
+            "reserved": 0
+        },
+        {
+            "sku": "IPHONE17PROMAX-256G-CAM",
+            "warehouseId": "wh-hn-cg",
+            "onHand": 20,
+            "reserved": 0
+        },
+        {
+            "sku": "IPHONE17PROMAX-256G-CAM",
+            "warehouseId": "wh-dn-hc",
+            "onHand": 8,
+            "reserved": 2
+        },
+        {
+            "sku": "IPHONE17PROMAX-512G-BAC",
+            "warehouseId": "wh-hcm-q1",
+            "onHand": 14,
+            "reserved": 0
+        },
+        {
+            "sku": "IPHONE17PROMAX-512G-BAC",
+            "warehouseId": "wh-hn-cg",
+            "onHand": 2,
+            "reserved": 2
+        },
+        {
+            "sku": "IPHONE17PROMAX-512G-BAC",
+            "warehouseId": "wh-dn-hc",
+            "onHand": 15,
+            "reserved": 0
+        },
+        {
+            "sku": "IPHONE17PROMAX-1T-BAC",
+            "warehouseId": "wh-hcm-q1",
+            "onHand": 21,
+            "reserved": 2
+        },
+        {
+            "sku": "IPHONE17PROMAX-1T-BAC",
+            "warehouseId": "wh-hn-cg",
+            "onHand": 9,
+            "reserved": 0
+        },
+        {
+            "sku": "IPHONE17PROMAX-1T-BAC",
+            "warehouseId": "wh-dn-hc",
+            "onHand": 0,
+            "reserved": 0
+        },
+        {
+            "sku": "IPHONE17PROMAX-2T-BAC",
+            "warehouseId": "wh-hcm-q1",
+            "onHand": 3,
+            "reserved": 0
+        },
+        {
+            "sku": "IPHONE17PROMAX-2T-BAC",
+            "warehouseId": "wh-hn-cg",
+            "onHand": 0,
+            "reserved": 0
+        },
+        {
+            "sku": "IPHONE17PROMAX-2T-BAC",
+            "warehouseId": "wh-dn-hc",
+            "onHand": 4,
+            "reserved": 2
+        },
+        {
+            "sku": "IPHONE17-256G-DEN",
+            "warehouseId": "wh-hcm-q1",
+            "onHand": 0,
+            "reserved": 0
+        },
+        {
+            "sku": "IPHONE17-256G-DEN",
+            "warehouseId": "wh-hn-cg",
+            "onHand": 23,
+            "reserved": 2
+        },
+        {
+            "sku": "IPHONE17-256G-DEN",
+            "warehouseId": "wh-dn-hc",
+            "onHand": 11,
+            "reserved": 0
+        },
+        {
+            "sku": "IPHONE17-512G-DEN",
+            "warehouseId": "wh-hcm-q1",
+            "onHand": 17,
+            "reserved": 2
+        },
+        {
+            "sku": "IPHONE17-512G-DEN",
+            "warehouseId": "wh-hn-cg",
+            "onHand": 5,
+            "reserved": 0
+        },
+        {
+            "sku": "IPHONE17-512G-DEN",
+            "warehouseId": "wh-dn-hc",
+            "onHand": 18,
+            "reserved": 0
+        },
+        {
+            "sku": "IPHONE16-128G-TRANG",
+            "warehouseId": "wh-hcm-q1",
+            "onHand": 24,
+            "reserved": 0
+        },
+        {
+            "sku": "IPHONE16-128G-TRANG",
+            "warehouseId": "wh-hn-cg",
+            "onHand": 12,
+            "reserved": 0
+        },
+        {
+            "sku": "IPHONE16-128G-TRANG",
+            "warehouseId": "wh-dn-hc",
+            "onHand": 0,
+            "reserved": 0
+        },
+        {
+            "sku": "IPHONE16-256G-TRANG",
+            "warehouseId": "wh-hcm-q1",
+            "onHand": 6,
+            "reserved": 0
+        },
+        {
+            "sku": "IPHONE16-256G-TRANG",
+            "warehouseId": "wh-hn-cg",
+            "onHand": 19,
+            "reserved": 2
+        },
+        {
+            "sku": "IPHONE16-256G-TRANG",
+            "warehouseId": "wh-dn-hc",
+            "onHand": 0,
+            "reserved": 0
+        },
+        {
+            "sku": "SAMSUNGGALAXYS25ULTRA-256G-XAM",
+            "warehouseId": "wh-hcm-q1",
+            "onHand": 13,
+            "reserved": 2
+        },
+        {
+            "sku": "SAMSUNGGALAXYS25ULTRA-256G-XAM",
+            "warehouseId": "wh-hn-cg",
+            "onHand": 0,
+            "reserved": 0
+        },
+        {
+            "sku": "SAMSUNGGALAXYS25ULTRA-256G-XAM",
+            "warehouseId": "wh-dn-hc",
+            "onHand": 14,
+            "reserved": 0
+        },
+        {
+            "sku": "SAMSUNGGALAXYS25ULTRA-512G-XAM",
+            "warehouseId": "wh-hcm-q1",
+            "onHand": 0,
+            "reserved": 0
+        },
+        {
+            "sku": "SAMSUNGGALAXYS25ULTRA-512G-XAM",
+            "warehouseId": "wh-hn-cg",
+            "onHand": 8,
+            "reserved": 0
+        },
+        {
+            "sku": "SAMSUNGGALAXYS25ULTRA-512G-XAM",
+            "warehouseId": "wh-dn-hc",
+            "onHand": 21,
+            "reserved": 2
+        },
+        {
+            "sku": "SAMSUNGGALAXYS25ULTRA-1T-DEN",
+            "warehouseId": "wh-hcm-q1",
+            "onHand": 2,
+            "reserved": 0
+        },
+        {
+            "sku": "SAMSUNGGALAXYS25ULTRA-1T-DEN",
+            "warehouseId": "wh-hn-cg",
+            "onHand": 15,
+            "reserved": 2
+        },
+        {
+            "sku": "SAMSUNGGALAXYS25ULTRA-1T-DEN",
+            "warehouseId": "wh-dn-hc",
+            "onHand": 3,
+            "reserved": 0
+        },
+        {
+            "sku": "SAMSUNGGALAXYZFLIP7-256G-XANH",
+            "warehouseId": "wh-hcm-q1",
+            "onHand": 9,
+            "reserved": 2
+        },
+        {
+            "sku": "SAMSUNGGALAXYZFLIP7-256G-XANH",
+            "warehouseId": "wh-hn-cg",
+            "onHand": 22,
+            "reserved": 0
+        },
+        {
+            "sku": "SAMSUNGGALAXYZFLIP7-256G-XANH",
+            "warehouseId": "wh-dn-hc",
+            "onHand": 10,
+            "reserved": 0
+        },
+        {
+            "sku": "SAMSUNGGALAXYZFLIP7-512G-XANH",
+            "warehouseId": "wh-hcm-q1",
+            "onHand": 16,
+            "reserved": 0
+        },
+        {
+            "sku": "SAMSUNGGALAXYZFLIP7-512G-XANH",
+            "warehouseId": "wh-hn-cg",
+            "onHand": 4,
+            "reserved": 0
+        },
+        {
+            "sku": "SAMSUNGGALAXYZFLIP7-512G-XANH",
+            "warehouseId": "wh-dn-hc",
+            "onHand": 0,
+            "reserved": 0
+        },
+        {
+            "sku": "SAMSUNGGALAXYA56-128G-DEN",
+            "warehouseId": "wh-hcm-q1",
+            "onHand": 23,
+            "reserved": 0
+        },
+        {
+            "sku": "SAMSUNGGALAXYA56-128G-DEN",
+            "warehouseId": "wh-hn-cg",
+            "onHand": 0,
+            "reserved": 0
+        },
+        {
+            "sku": "SAMSUNGGALAXYA56-128G-DEN",
+            "warehouseId": "wh-dn-hc",
+            "onHand": 24,
+            "reserved": 0
+        },
+        {
+            "sku": "SAMSUNGGALAXYA56-256G-DEN",
+            "warehouseId": "wh-hcm-q1",
+            "onHand": 0,
+            "reserved": 0
+        },
+        {
+            "sku": "SAMSUNGGALAXYA56-256G-DEN",
+            "warehouseId": "wh-hn-cg",
+            "onHand": 18,
+            "reserved": 0
+        },
+        {
+            "sku": "SAMSUNGGALAXYA56-256G-DEN",
+            "warehouseId": "wh-dn-hc",
+            "onHand": 6,
+            "reserved": 0
+        },
+        {
+            "sku": "SAMSUNGGALAXYA07-128G-XANH",
+            "warehouseId": "wh-hcm-q1",
+            "onHand": 12,
+            "reserved": 0
+        },
+        {
+            "sku": "SAMSUNGGALAXYA07-128G-XANH",
+            "warehouseId": "wh-hn-cg",
+            "onHand": 0,
+            "reserved": 0
+        },
+        {
+            "sku": "SAMSUNGGALAXYA07-128G-XANH",
+            "warehouseId": "wh-dn-hc",
+            "onHand": 13,
+            "reserved": 2
+        },
+        {
+            "sku": "XIAOMI15TPRO-512G-DEN",
+            "warehouseId": "wh-hcm-q1",
+            "onHand": 19,
+            "reserved": 0
+        },
+        {
+            "sku": "XIAOMI15TPRO-512G-DEN",
+            "warehouseId": "wh-hn-cg",
+            "onHand": 7,
+            "reserved": 2
+        },
+        {
+            "sku": "XIAOMI15TPRO-512G-DEN",
+            "warehouseId": "wh-dn-hc",
+            "onHand": 20,
+            "reserved": 0
+        },
+        {
+            "sku": "XIAOMI15TPRO-1T-DEN",
+            "warehouseId": "wh-hcm-q1",
+            "onHand": 1,
+            "reserved": 1
+        },
+        {
+            "sku": "XIAOMI15TPRO-1T-DEN",
+            "warehouseId": "wh-hn-cg",
+            "onHand": 14,
+            "reserved": 0
+        },
+        {
+            "sku": "XIAOMI15TPRO-1T-DEN",
+            "warehouseId": "wh-dn-hc",
+            "onHand": 0,
+            "reserved": 0
+        },
+        {
+            "sku": "XIAOMIREDMINOTE14-128G-XANH",
+            "warehouseId": "wh-hcm-q1",
+            "onHand": 8,
+            "reserved": 0
+        },
+        {
+            "sku": "XIAOMIREDMINOTE14-128G-XANH",
+            "warehouseId": "wh-hn-cg",
+            "onHand": 0,
+            "reserved": 0
+        },
+        {
+            "sku": "XIAOMIREDMINOTE14-128G-XANH",
+            "warehouseId": "wh-dn-hc",
+            "onHand": 9,
+            "reserved": 2
+        },
+        {
+            "sku": "XIAOMIREDMINOTE14-256G-DEN",
+            "warehouseId": "wh-hcm-q1",
+            "onHand": 0,
+            "reserved": 0
+        },
+        {
+            "sku": "XIAOMIREDMINOTE14-256G-DEN",
+            "warehouseId": "wh-hn-cg",
+            "onHand": 3,
+            "reserved": 2
+        },
+        {
+            "sku": "XIAOMIREDMINOTE14-256G-DEN",
+            "warehouseId": "wh-dn-hc",
+            "onHand": 16,
+            "reserved": 0
+        },
+        {
+            "sku": "XIAOMIPOCOX7-256G-BAC",
+            "warehouseId": "wh-hcm-q1",
+            "onHand": 22,
+            "reserved": 2
+        },
+        {
+            "sku": "XIAOMIPOCOX7-256G-BAC",
+            "warehouseId": "wh-hn-cg",
+            "onHand": 10,
+            "reserved": 0
+        },
+        {
+            "sku": "XIAOMIPOCOX7-256G-BAC",
+            "warehouseId": "wh-dn-hc",
+            "onHand": 23,
+            "reserved": 0
+        },
+        {
+            "sku": "OPPORENO14-256G-TRANG",
+            "warehouseId": "wh-hcm-q1",
+            "onHand": 4,
+            "reserved": 0
+        },
+        {
+            "sku": "OPPORENO14-256G-TRANG",
+            "warehouseId": "wh-hn-cg",
+            "onHand": 17,
+            "reserved": 0
+        },
+        {
+            "sku": "OPPORENO14-256G-TRANG",
+            "warehouseId": "wh-dn-hc",
+            "onHand": 5,
+            "reserved": 2
+        },
+        {
+            "sku": "OPPORENO14-512G-XANH",
+            "warehouseId": "wh-hcm-q1",
+            "onHand": 11,
+            "reserved": 0
+        },
+        {
+            "sku": "OPPORENO14-512G-XANH",
+            "warehouseId": "wh-hn-cg",
+            "onHand": 24,
+            "reserved": 2
+        },
+        {
+            "sku": "OPPORENO14-512G-XANH",
+            "warehouseId": "wh-dn-hc",
+            "onHand": 0,
+            "reserved": 0
+        },
+        {
+            "sku": "OPPOFINDX8-512G-DEN",
+            "warehouseId": "wh-hcm-q1",
+            "onHand": 18,
+            "reserved": 2
+        },
+        {
+            "sku": "OPPOFINDX8-512G-DEN",
+            "warehouseId": "wh-hn-cg",
+            "onHand": 0,
+            "reserved": 0
+        },
+        {
+            "sku": "OPPOFINDX8-512G-DEN",
+            "warehouseId": "wh-dn-hc",
+            "onHand": 19,
+            "reserved": 0
+        },
+        {
+            "sku": "VIVOV40-256G-TIM",
+            "warehouseId": "wh-hcm-q1",
+            "onHand": 0,
+            "reserved": 0
+        },
+        {
+            "sku": "VIVOV40-256G-TIM",
+            "warehouseId": "wh-hn-cg",
+            "onHand": 13,
+            "reserved": 0
+        },
+        {
+            "sku": "VIVOV40-256G-TIM",
+            "warehouseId": "wh-dn-hc",
+            "onHand": 1,
+            "reserved": 1
+        },
+        {
+            "sku": "HONORX9D-256G-DEN",
+            "warehouseId": "wh-hcm-q1",
+            "onHand": 7,
+            "reserved": 0
+        },
+        {
+            "sku": "HONORX9D-256G-DEN",
+            "warehouseId": "wh-hn-cg",
+            "onHand": 20,
+            "reserved": 2
+        },
+        {
+            "sku": "HONORX9D-256G-DEN",
+            "warehouseId": "wh-dn-hc",
+            "onHand": 8,
+            "reserved": 0
+        },
+        {
+            "sku": "HONORX9D-512G-DEN",
+            "warehouseId": "wh-hcm-q1",
+            "onHand": 14,
+            "reserved": 2
+        },
+        {
+            "sku": "HONORX9D-512G-DEN",
+            "warehouseId": "wh-hn-cg",
+            "onHand": 2,
+            "reserved": 0
+        },
+        {
+            "sku": "HONORX9D-512G-DEN",
+            "warehouseId": "wh-dn-hc",
+            "onHand": 15,
+            "reserved": 0
+        },
+        {
+            "sku": "REALMEC75-128G-VANG",
+            "warehouseId": "wh-hcm-q1",
+            "onHand": 21,
+            "reserved": 0
+        },
+        {
+            "sku": "REALMEC75-128G-VANG",
+            "warehouseId": "wh-hn-cg",
+            "onHand": 9,
+            "reserved": 0
+        },
+        {
+            "sku": "REALMEC75-128G-VANG",
+            "warehouseId": "wh-dn-hc",
+            "onHand": 0,
+            "reserved": 0
+        },
+        {
+            "sku": "TECNOSPARK20PRO-256G-DEN",
+            "warehouseId": "wh-hcm-q1",
+            "onHand": 3,
+            "reserved": 0
+        },
+        {
+            "sku": "TECNOSPARK20PRO-256G-DEN",
+            "warehouseId": "wh-hn-cg",
+            "onHand": 0,
+            "reserved": 0
+        },
+        {
+            "sku": "TECNOSPARK20PRO-256G-DEN",
+            "warehouseId": "wh-dn-hc",
+            "onHand": 4,
+            "reserved": 0
+        },
+        {
+            "sku": "IPADAIRM3-128G-XAM",
+            "warehouseId": "wh-hcm-q1",
+            "onHand": 0,
+            "reserved": 0
+        },
+        {
+            "sku": "IPADAIRM3-128G-XAM",
+            "warehouseId": "wh-hn-cg",
+            "onHand": 23,
+            "reserved": 0
+        },
+        {
+            "sku": "IPADAIRM3-128G-XAM",
+            "warehouseId": "wh-dn-hc",
+            "onHand": 11,
+            "reserved": 0
+        },
+        {
+            "sku": "IPADAIRM3-256G-XAM",
+            "warehouseId": "wh-hcm-q1",
+            "onHand": 17,
+            "reserved": 0
+        },
+        {
+            "sku": "IPADAIRM3-256G-XAM",
+            "warehouseId": "wh-hn-cg",
+            "onHand": 5,
+            "reserved": 0
+        },
+        {
+            "sku": "IPADAIRM3-256G-XAM",
+            "warehouseId": "wh-dn-hc",
+            "onHand": 18,
+            "reserved": 2
+        },
+        {
+            "sku": "IPADGEN11-128G-BAC",
+            "warehouseId": "wh-hcm-q1",
+            "onHand": 24,
+            "reserved": 0
+        },
+        {
+            "sku": "IPADGEN11-128G-BAC",
+            "warehouseId": "wh-hn-cg",
+            "onHand": 12,
+            "reserved": 2
+        },
+        {
+            "sku": "IPADGEN11-128G-BAC",
+            "warehouseId": "wh-dn-hc",
+            "onHand": 0,
+            "reserved": 0
+        },
+        {
+            "sku": "IPADGEN11-256G-HONG",
+            "warehouseId": "wh-hcm-q1",
+            "onHand": 6,
+            "reserved": 2
+        },
+        {
+            "sku": "IPADGEN11-256G-HONG",
+            "warehouseId": "wh-hn-cg",
+            "onHand": 19,
+            "reserved": 0
+        },
+        {
+            "sku": "IPADGEN11-256G-HONG",
+            "warehouseId": "wh-dn-hc",
+            "onHand": 0,
+            "reserved": 0
+        },
+        {
+            "sku": "SAMSUNGGALAXYTABS10FE-128G-XAM",
+            "warehouseId": "wh-hcm-q1",
+            "onHand": 13,
+            "reserved": 0
+        },
+        {
+            "sku": "SAMSUNGGALAXYTABS10FE-128G-XAM",
+            "warehouseId": "wh-hn-cg",
+            "onHand": 0,
+            "reserved": 0
+        },
+        {
+            "sku": "SAMSUNGGALAXYTABS10FE-128G-XAM",
+            "warehouseId": "wh-dn-hc",
+            "onHand": 14,
+            "reserved": 2
+        },
+        {
+            "sku": "XIAOMIPAD7-256G-XANH",
+            "warehouseId": "wh-hcm-q1",
+            "onHand": 0,
+            "reserved": 0
+        },
+        {
+            "sku": "XIAOMIPAD7-256G-XANH",
+            "warehouseId": "wh-hn-cg",
+            "onHand": 8,
+            "reserved": 2
+        },
+        {
+            "sku": "XIAOMIPAD7-256G-XANH",
+            "warehouseId": "wh-dn-hc",
+            "onHand": 21,
+            "reserved": 0
+        },
+        {
+            "sku": "MACBOOKAIRM4-256G-BAC",
+            "warehouseId": "wh-hcm-q1",
+            "onHand": 2,
+            "reserved": 2
+        },
+        {
+            "sku": "MACBOOKAIRM4-256G-BAC",
+            "warehouseId": "wh-hn-cg",
+            "onHand": 15,
+            "reserved": 0
+        },
+        {
+            "sku": "MACBOOKAIRM4-256G-BAC",
+            "warehouseId": "wh-dn-hc",
+            "onHand": 3,
+            "reserved": 0
+        },
+        {
+            "sku": "MACBOOKAIRM4-512G-BAC",
+            "warehouseId": "wh-hcm-q1",
+            "onHand": 9,
+            "reserved": 0
+        },
+        {
+            "sku": "MACBOOKAIRM4-512G-BAC",
+            "warehouseId": "wh-hn-cg",
+            "onHand": 22,
+            "reserved": 0
+        },
+        {
+            "sku": "MACBOOKAIRM4-512G-BAC",
+            "warehouseId": "wh-dn-hc",
+            "onHand": 10,
+            "reserved": 2
+        },
+        {
+            "sku": "MACBOOKPROM4-512G-DEN",
+            "warehouseId": "wh-hcm-q1",
+            "onHand": 16,
+            "reserved": 0
+        },
+        {
+            "sku": "MACBOOKPROM4-512G-DEN",
+            "warehouseId": "wh-hn-cg",
+            "onHand": 4,
+            "reserved": 2
+        },
+        {
+            "sku": "MACBOOKPROM4-512G-DEN",
+            "warehouseId": "wh-dn-hc",
+            "onHand": 0,
+            "reserved": 0
+        },
+        {
+            "sku": "ASUSTUFGAMINGF16-512G-XAM",
+            "warehouseId": "wh-hcm-q1",
+            "onHand": 23,
+            "reserved": 2
+        },
+        {
+            "sku": "ASUSTUFGAMINGF16-512G-XAM",
+            "warehouseId": "wh-hn-cg",
+            "onHand": 0,
+            "reserved": 0
+        },
+        {
+            "sku": "ASUSTUFGAMINGF16-512G-XAM",
+            "warehouseId": "wh-dn-hc",
+            "onHand": 24,
+            "reserved": 0
+        },
+        {
+            "sku": "LENOVOIDEAPADSLIM3-512G-XAM",
+            "warehouseId": "wh-hcm-q1",
+            "onHand": 0,
+            "reserved": 0
+        },
+        {
+            "sku": "LENOVOIDEAPADSLIM3-512G-XAM",
+            "warehouseId": "wh-hn-cg",
+            "onHand": 18,
+            "reserved": 0
+        },
+        {
+            "sku": "LENOVOIDEAPADSLIM3-512G-XAM",
+            "warehouseId": "wh-dn-hc",
+            "onHand": 6,
+            "reserved": 2
+        },
+        {
+            "sku": "HPPAVILION15-512G-BAC",
+            "warehouseId": "wh-hcm-q1",
+            "onHand": 12,
+            "reserved": 0
+        },
+        {
+            "sku": "HPPAVILION15-512G-BAC",
+            "warehouseId": "wh-hn-cg",
+            "onHand": 0,
+            "reserved": 0
+        },
+        {
+            "sku": "HPPAVILION15-512G-BAC",
+            "warehouseId": "wh-dn-hc",
+            "onHand": 13,
+            "reserved": 0
+        },
+        {
+            "sku": "MSICYBORG15-512G-DEN",
+            "warehouseId": "wh-hcm-q1",
+            "onHand": 19,
+            "reserved": 2
+        },
+        {
+            "sku": "MSICYBORG15-512G-DEN",
+            "warehouseId": "wh-hn-cg",
+            "onHand": 7,
+            "reserved": 0
+        },
+        {
+            "sku": "MSICYBORG15-512G-DEN",
+            "warehouseId": "wh-dn-hc",
+            "onHand": 20,
+            "reserved": 0
+        },
+        {
+            "sku": "ACERNITROV15-512G-DEN",
+            "warehouseId": "wh-hcm-q1",
+            "onHand": 1,
+            "reserved": 0
+        },
+        {
+            "sku": "ACERNITROV15-512G-DEN",
+            "warehouseId": "wh-hn-cg",
+            "onHand": 14,
+            "reserved": 0
+        },
+        {
+            "sku": "ACERNITROV15-512G-DEN",
+            "warehouseId": "wh-dn-hc",
+            "onHand": 0,
+            "reserved": 0
+        },
+        {
+            "sku": "DELLINSPIRON3530-512G-BAC",
+            "warehouseId": "wh-hcm-q1",
+            "onHand": 8,
+            "reserved": 0
+        },
+        {
+            "sku": "DELLINSPIRON3530-512G-BAC",
+            "warehouseId": "wh-hn-cg",
+            "onHand": 0,
+            "reserved": 0
+        },
+        {
+            "sku": "DELLINSPIRON3530-512G-BAC",
+            "warehouseId": "wh-dn-hc",
+            "onHand": 9,
+            "reserved": 0
+        },
+        {
+            "sku": "AIRPODSPRO2-TRANG",
+            "warehouseId": "wh-hcm-q1",
+            "onHand": 0,
+            "reserved": 0
+        },
+        {
+            "sku": "AIRPODSPRO2-TRANG",
+            "warehouseId": "wh-hn-cg",
+            "onHand": 3,
+            "reserved": 0
+        },
+        {
+            "sku": "AIRPODSPRO2-TRANG",
+            "warehouseId": "wh-dn-hc",
+            "onHand": 16,
+            "reserved": 0
+        },
+        {
+            "sku": "SONYWH1000XM6-DEN",
+            "warehouseId": "wh-hcm-q1",
+            "onHand": 22,
+            "reserved": 0
+        },
+        {
+            "sku": "SONYWH1000XM6-DEN",
+            "warehouseId": "wh-hn-cg",
+            "onHand": 10,
+            "reserved": 0
+        },
+        {
+            "sku": "SONYWH1000XM6-DEN",
+            "warehouseId": "wh-dn-hc",
+            "onHand": 23,
+            "reserved": 2
+        },
+        {
+            "sku": "JBLFLIP7-DEN",
+            "warehouseId": "wh-hcm-q1",
+            "onHand": 4,
+            "reserved": 0
+        },
+        {
+            "sku": "JBLFLIP7-DEN",
+            "warehouseId": "wh-hn-cg",
+            "onHand": 17,
+            "reserved": 2
+        },
+        {
+            "sku": "JBLFLIP7-DEN",
+            "warehouseId": "wh-dn-hc",
+            "onHand": 5,
+            "reserved": 0
+        },
+        {
+            "sku": "XIAOMIBUDS5-DEN",
+            "warehouseId": "wh-hcm-q1",
+            "onHand": 11,
+            "reserved": 2
+        },
+        {
+            "sku": "XIAOMIBUDS5-DEN",
+            "warehouseId": "wh-hn-cg",
+            "onHand": 24,
+            "reserved": 0
+        },
+        {
+            "sku": "XIAOMIBUDS5-DEN",
+            "warehouseId": "wh-dn-hc",
+            "onHand": 0,
+            "reserved": 0
+        },
+        {
+            "sku": "MARSHALLEMBERTON3-DEN",
+            "warehouseId": "wh-hcm-q1",
+            "onHand": 18,
+            "reserved": 0
+        },
+        {
+            "sku": "MARSHALLEMBERTON3-DEN",
+            "warehouseId": "wh-hn-cg",
+            "onHand": 0,
+            "reserved": 0
+        },
+        {
+            "sku": "MARSHALLEMBERTON3-DEN",
+            "warehouseId": "wh-dn-hc",
+            "onHand": 19,
+            "reserved": 2
+        },
+        {
+            "sku": "APPLEWATCHSERIES11-42MM-DEN",
+            "warehouseId": "wh-hcm-q1",
+            "onHand": 0,
+            "reserved": 0
+        },
+        {
+            "sku": "APPLEWATCHSERIES11-42MM-DEN",
+            "warehouseId": "wh-hn-cg",
+            "onHand": 13,
+            "reserved": 2
+        },
+        {
+            "sku": "APPLEWATCHSERIES11-42MM-DEN",
+            "warehouseId": "wh-dn-hc",
+            "onHand": 1,
+            "reserved": 0
+        },
+        {
+            "sku": "SAMSUNGGALAXYWATCH8-40MM-BAC",
+            "warehouseId": "wh-hcm-q1",
+            "onHand": 7,
+            "reserved": 2
+        },
+        {
+            "sku": "SAMSUNGGALAXYWATCH8-40MM-BAC",
+            "warehouseId": "wh-hn-cg",
+            "onHand": 20,
+            "reserved": 0
+        },
+        {
+            "sku": "SAMSUNGGALAXYWATCH8-40MM-BAC",
+            "warehouseId": "wh-dn-hc",
+            "onHand": 8,
+            "reserved": 0
+        },
+        {
+            "sku": "GARMINFORERUNNER265-46MM-DEN",
+            "warehouseId": "wh-hcm-q1",
+            "onHand": 14,
+            "reserved": 0
+        },
+        {
+            "sku": "GARMINFORERUNNER265-46MM-DEN",
+            "warehouseId": "wh-hn-cg",
+            "onHand": 2,
+            "reserved": 0
+        },
+        {
+            "sku": "GARMINFORERUNNER265-46MM-DEN",
+            "warehouseId": "wh-dn-hc",
+            "onHand": 15,
+            "reserved": 2
+        },
+        {
+            "sku": "XIAOMIWATCHS4-47MM-DEN",
+            "warehouseId": "wh-hcm-q1",
+            "onHand": 21,
+            "reserved": 0
+        },
+        {
+            "sku": "XIAOMIWATCHS4-47MM-DEN",
+            "warehouseId": "wh-hn-cg",
+            "onHand": 9,
+            "reserved": 2
+        },
+        {
+            "sku": "XIAOMIWATCHS4-47MM-DEN",
+            "warehouseId": "wh-dn-hc",
+            "onHand": 0,
+            "reserved": 0
+        },
+        {
+            "sku": "ANKERGAN65W-DEN",
+            "warehouseId": "wh-hcm-q1",
+            "onHand": 3,
+            "reserved": 2
+        },
+        {
+            "sku": "ANKERGAN65W-DEN",
+            "warehouseId": "wh-hn-cg",
+            "onHand": 0,
+            "reserved": 0
+        },
+        {
+            "sku": "ANKERGAN65W-DEN",
+            "warehouseId": "wh-dn-hc",
+            "onHand": 4,
+            "reserved": 0
+        },
+        {
+            "sku": "PINDUPHONGXIAOMI20000-TRANG",
+            "warehouseId": "wh-hcm-q1",
+            "onHand": 0,
+            "reserved": 0
+        },
+        {
+            "sku": "PINDUPHONGXIAOMI20000-TRANG",
+            "warehouseId": "wh-hn-cg",
+            "onHand": 23,
+            "reserved": 0
+        },
+        {
+            "sku": "PINDUPHONGXIAOMI20000-TRANG",
+            "warehouseId": "wh-dn-hc",
+            "onHand": 11,
+            "reserved": 2
+        },
+        {
+            "sku": "OPLUNGIPHONE17PROMAX-TRONG",
+            "warehouseId": "wh-hcm-q1",
+            "onHand": 17,
+            "reserved": 0
+        },
+        {
+            "sku": "OPLUNGIPHONE17PROMAX-TRONG",
+            "warehouseId": "wh-hn-cg",
+            "onHand": 5,
+            "reserved": 2
+        },
+        {
+            "sku": "OPLUNGIPHONE17PROMAX-TRONG",
+            "warehouseId": "wh-dn-hc",
+            "onHand": 18,
+            "reserved": 0
+        },
+        {
+            "sku": "ROBOTHUTBUIROBOROCKQ10-TRANG",
+            "warehouseId": "wh-hcm-q1",
+            "onHand": 24,
+            "reserved": 2
+        },
+        {
+            "sku": "ROBOTHUTBUIROBOROCKQ10-TRANG",
+            "warehouseId": "wh-hn-cg",
+            "onHand": 12,
+            "reserved": 0
+        },
+        {
+            "sku": "ROBOTHUTBUIROBOROCKQ10-TRANG",
+            "warehouseId": "wh-dn-hc",
+            "onHand": 0,
+            "reserved": 0
+        },
+        {
+            "sku": "MAYLOCKHONGKHIXIAOMI4LITE-TRANG",
+            "warehouseId": "wh-hcm-q1",
+            "onHand": 6,
+            "reserved": 0
+        },
+        {
+            "sku": "MAYLOCKHONGKHIXIAOMI4LITE-TRANG",
+            "warehouseId": "wh-hn-cg",
+            "onHand": 19,
+            "reserved": 0
+        },
+        {
+            "sku": "MAYLOCKHONGKHIXIAOMI4LITE-TRANG",
+            "warehouseId": "wh-dn-hc",
+            "onHand": 0,
+            "reserved": 0
+        },
+        {
+            "sku": "TULANHXIAOMI430L-XAM",
+            "warehouseId": "wh-hcm-q1",
+            "onHand": 13,
+            "reserved": 0
+        },
+        {
+            "sku": "TULANHXIAOMI430L-XAM",
+            "warehouseId": "wh-hn-cg",
+            "onHand": 0,
+            "reserved": 0
+        },
+        {
+            "sku": "TULANHXIAOMI430L-XAM",
+            "warehouseId": "wh-dn-hc",
+            "onHand": 14,
+            "reserved": 0
+        },
+        {
+            "sku": "TIVITCL554K-55IN-DEN",
+            "warehouseId": "wh-hcm-q1",
+            "onHand": 0,
+            "reserved": 0
+        },
+        {
+            "sku": "TIVITCL554K-55IN-DEN",
+            "warehouseId": "wh-hn-cg",
+            "onHand": 8,
+            "reserved": 0
+        },
+        {
+            "sku": "TIVITCL554K-55IN-DEN",
+            "warehouseId": "wh-dn-hc",
+            "onHand": 21,
+            "reserved": 0
+        },
+        {
+            "sku": "MANHINHLGULTRAGEAR27-27IN-DEN",
+            "warehouseId": "wh-hcm-q1",
+            "onHand": 2,
+            "reserved": 0
+        },
+        {
+            "sku": "MANHINHLGULTRAGEAR27-27IN-DEN",
+            "warehouseId": "wh-hn-cg",
+            "onHand": 15,
+            "reserved": 0
+        },
+        {
+            "sku": "MANHINHLGULTRAGEAR27-27IN-DEN",
+            "warehouseId": "wh-dn-hc",
+            "onHand": 3,
+            "reserved": 2
+        },
+        {
+            "sku": "MANHINHSAMSUNGODYSSEYG5-32IN-DEN",
+            "warehouseId": "wh-hcm-q1",
+            "onHand": 9,
+            "reserved": 0
+        },
+        {
+            "sku": "MANHINHSAMSUNGODYSSEYG5-32IN-DEN",
+            "warehouseId": "wh-hn-cg",
+            "onHand": 22,
+            "reserved": 2
+        },
+        {
+            "sku": "MANHINHSAMSUNGODYSSEYG5-32IN-DEN",
+            "warehouseId": "wh-dn-hc",
+            "onHand": 10,
+            "reserved": 0
+        },
+        {
+            "sku": "PCGAMINGMERBUILDI5RTX4060-DEN",
+            "warehouseId": "wh-hcm-q1",
+            "onHand": 16,
+            "reserved": 2
+        },
+        {
+            "sku": "PCGAMINGMERBUILDI5RTX4060-DEN",
+            "warehouseId": "wh-hn-cg",
+            "onHand": 4,
+            "reserved": 0
+        },
+        {
+            "sku": "PCGAMINGMERBUILDI5RTX4060-DEN",
+            "warehouseId": "wh-dn-hc",
+            "onHand": 0,
+            "reserved": 0
+        },
+        {
+            "sku": "IPHONE13CU-128G-DEN",
+            "warehouseId": "wh-hcm-q1",
+            "onHand": 23,
+            "reserved": 0
+        },
+        {
+            "sku": "IPHONE13CU-128G-DEN",
+            "warehouseId": "wh-hn-cg",
+            "onHand": 0,
+            "reserved": 0
+        },
+        {
+            "sku": "IPHONE13CU-128G-DEN",
+            "warehouseId": "wh-dn-hc",
+            "onHand": 24,
+            "reserved": 2
+        },
+        {
+            "sku": "IPHONE15CU-128G-HONG",
+            "warehouseId": "wh-hcm-q1",
+            "onHand": 0,
+            "reserved": 0
+        },
+        {
+            "sku": "IPHONE15CU-128G-HONG",
+            "warehouseId": "wh-hn-cg",
+            "onHand": 18,
+            "reserved": 2
+        },
+        {
+            "sku": "IPHONE15CU-128G-HONG",
+            "warehouseId": "wh-dn-hc",
+            "onHand": 6,
+            "reserved": 0
+        },
+        {
+            "sku": "MACBOOKAIRM1CU-256G-XAM",
+            "warehouseId": "wh-hcm-q1",
+            "onHand": 12,
+            "reserved": 2
+        },
+        {
+            "sku": "MACBOOKAIRM1CU-256G-XAM",
+            "warehouseId": "wh-hn-cg",
+            "onHand": 0,
+            "reserved": 0
+        },
+        {
+            "sku": "MACBOOKAIRM1CU-256G-XAM",
+            "warehouseId": "wh-dn-hc",
+            "onHand": 13,
+            "reserved": 0
+        }
+    ]
+}

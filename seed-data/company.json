@@ -1,0 +1,75 @@
+{
+    "group": {
+        "id": "grp-mer-retail",
+        "legalName": "Công ty Cổ phần Bán lẻ MER (doanh nghiệp mẫu)",
+        "taxCode": "0300000000",
+        "foundedYear": 2016,
+        "model": "Chuỗi bán lẻ điện tử đa cửa hàng + kho trung tâm + trung tâm dịch vụ/bảo hành riêng + kênh online",
+        "referenceScaleNote": "Quy mô tham chiếu ngành: từ vài chục showroom chuyên sâu (chuỗi PC) tới hàng nghìn siêu thị toàn quốc (tập đoàn đa chuỗi) — dữ liệu mẫu dưới đây ở quy mô nhỏ để kiểm thử."
+    },
+    "companies": [
+        {
+            "id": "co-hq",
+            "name": "MER Retail — Hội sở & kho trung tâm TP.HCM",
+            "type": "head-office-and-central-warehouse",
+            "parentId": "grp-mer-retail",
+            "city": "Hồ Chí Minh",
+            "openedYear": 2016
+        },
+        {
+            "id": "wh-hcm-q1",
+            "name": "Cửa hàng Quận 1, TP.HCM",
+            "type": "store",
+            "parentId": "co-hq",
+            "city": "Hồ Chí Minh",
+            "openedYear": 2017
+        },
+        {
+            "id": "wh-hn-cg",
+            "name": "Cửa hàng Cầu Giấy, Hà Nội",
+            "type": "store",
+            "parentId": "co-hq",
+            "city": "Hà Nội",
+            "openedYear": 2019
+        },
+        {
+            "id": "wh-dn-hc",
+            "name": "Cửa hàng Hải Châu, Đà Nẵng",
+            "type": "store",
+            "parentId": "co-hq",
+            "city": "Đà Nẵng",
+            "openedYear": 2021
+        },
+        {
+            "id": "svc-center-hcm",
+            "name": "Trung tâm bảo hành & dịch vụ TP.HCM",
+            "type": "service-center",
+            "parentId": "co-hq",
+            "city": "Hồ Chí Minh",
+            "openedYear": 2020,
+            "note": "Đơn vị dịch vụ chuyên trách (mô hình tương tự nhánh dịch vụ riêng của các tập đoàn lớn): tiếp nhận bảo hành, sửa chữa, lắp đặt tại nhà."
+        },
+        {
+            "id": "ho-hcm",
+            "name": "Văn phòng hội sở (kế toán, nhân sự, mua hàng, IT)",
+            "type": "head-office",
+            "parentId": "co-hq",
+            "city": "Hồ Chí Minh",
+            "openedYear": 2016
+        }
+    ],
+    "intercompanyFlows": [
+        {
+            "type": "stock-transfer",
+            "description": "Điều chuyển hàng hội sở/kho trung tâm → cửa hàng (giá vốn nội bộ, không doanh thu ngoài)"
+        },
+        {
+            "type": "warranty-routing",
+            "description": "Cửa hàng tiếp nhận bảo hành → chuyển trung tâm dịch vụ xử lý, chi phí dịch vụ ghi nhận liên đơn vị"
+        },
+        {
+            "type": "shared-loyalty",
+            "description": "Điểm thành viên tích/đổi xuyên cửa hàng trong cùng hệ thống (mở rộng: xuyên chuỗi nếu tập đoàn đa thương hiệu)"
+        }
+    ]
+}

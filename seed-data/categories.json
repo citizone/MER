@@ -1,0 +1,212 @@
+[
+    {
+        "id": "dien-thoai",
+        "name": "Điện thoại",
+        "slug": "dien-thoai",
+        "parentId": null,
+        "facetNote": "Lọc theo: hãng, khoảng giá, RAM, bộ nhớ trong, kích thước màn hình, tần số quét, nhu cầu (gaming / chụp ảnh / pin trâu / 5G / màn hình gập)"
+    },
+    {
+        "id": "dien-thoai-iphone",
+        "name": "iPhone",
+        "slug": "dien-thoai-iphone",
+        "parentId": "dien-thoai"
+    },
+    {
+        "id": "dien-thoai-samsung",
+        "name": "Samsung Galaxy",
+        "slug": "dien-thoai-samsung",
+        "parentId": "dien-thoai"
+    },
+    {
+        "id": "dien-thoai-xiaomi",
+        "name": "Xiaomi / Redmi / POCO",
+        "slug": "dien-thoai-xiaomi",
+        "parentId": "dien-thoai"
+    },
+    {
+        "id": "dien-thoai-oppo",
+        "name": "OPPO",
+        "slug": "dien-thoai-oppo",
+        "parentId": "dien-thoai"
+    },
+    {
+        "id": "dien-thoai-khac",
+        "name": "Hãng khác (vivo, HONOR, realme, Tecno...)",
+        "slug": "dien-thoai-khac",
+        "parentId": "dien-thoai"
+    },
+    {
+        "id": "dien-thoai-gaming",
+        "name": "Điện thoại gaming",
+        "slug": "dien-thoai-gaming",
+        "parentId": "dien-thoai"
+    },
+    {
+        "id": "dien-thoai-gap",
+        "name": "Điện thoại màn hình gập",
+        "slug": "dien-thoai-gap",
+        "parentId": "dien-thoai"
+    },
+    {
+        "id": "laptop",
+        "name": "Laptop",
+        "slug": "laptop",
+        "parentId": null,
+        "facetNote": "Lọc theo: hãng, CPU, RAM, ổ cứng, card đồ họa, kích thước màn hình, nhu cầu (văn phòng / gaming / đồ họa)"
+    },
+    {
+        "id": "laptop-macbook",
+        "name": "MacBook",
+        "slug": "laptop-macbook",
+        "parentId": "laptop"
+    },
+    {
+        "id": "laptop-gaming",
+        "name": "Laptop gaming",
+        "slug": "laptop-gaming",
+        "parentId": "laptop"
+    },
+    {
+        "id": "laptop-van-phong",
+        "name": "Laptop văn phòng",
+        "slug": "laptop-van-phong",
+        "parentId": "laptop"
+    },
+    {
+        "id": "tablet",
+        "name": "Tablet",
+        "slug": "tablet",
+        "parentId": null,
+        "facetNote": "Lọc theo: hãng, bộ nhớ, màn hình, hỗ trợ bút / bàn phím"
+    },
+    {
+        "id": "am-thanh",
+        "name": "Âm thanh",
+        "slug": "am-thanh",
+        "parentId": null,
+        "facetNote": "Lọc theo: hãng, loại (tai nghe true wireless / chụp tai / có dây / loa), chống ồn ANC"
+    },
+    {
+        "id": "tai-nghe",
+        "name": "Tai nghe",
+        "slug": "tai-nghe",
+        "parentId": "am-thanh"
+    },
+    {
+        "id": "loa",
+        "name": "Loa",
+        "slug": "loa",
+        "parentId": "am-thanh"
+    },
+    {
+        "id": "dong-ho",
+        "name": "Đồng hồ & vòng đeo",
+        "slug": "dong-ho",
+        "parentId": null,
+        "facetNote": "Lọc theo: hãng, kích thước mặt, tính năng sức khỏe, định vị trẻ em"
+    },
+    {
+        "id": "dong-ho-thong-minh",
+        "name": "Đồng hồ thông minh",
+        "slug": "dong-ho-thong-minh",
+        "parentId": "dong-ho"
+    },
+    {
+        "id": "vong-deo-tay",
+        "name": "Vòng đeo tay thông minh",
+        "slug": "vong-deo-tay",
+        "parentId": "dong-ho"
+    },
+    {
+        "id": "camera",
+        "name": "Camera",
+        "slug": "camera",
+        "parentId": null,
+        "facetNote": "Camera an ninh, camera hành trình, webcam"
+    },
+    {
+        "id": "gia-dung",
+        "name": "Gia dụng",
+        "slug": "gia-dung",
+        "parentId": null,
+        "facetNote": "Robot hút bụi, máy lọc không khí, nồi chiên, máy lọc nước..."
+    },
+    {
+        "id": "suckhoe-lamdep",
+        "name": "Sức khỏe & làm đẹp",
+        "slug": "suckhoe-lamdep",
+        "parentId": null
+    },
+    {
+        "id": "phu-kien",
+        "name": "Phụ kiện",
+        "slug": "phu-kien",
+        "parentId": null,
+        "facetNote": "Lọc theo: loại phụ kiện, hãng, tương thích dòng máy"
+    },
+    {
+        "id": "phu-kien-sac-cap",
+        "name": "Sạc, cáp, pin dự phòng",
+        "slug": "phu-kien-sac-cap",
+        "parentId": "phu-kien"
+    },
+    {
+        "id": "phu-kien-op-lung",
+        "name": "Ốp lưng, bao da, dán màn hình",
+        "slug": "phu-kien-op-lung",
+        "parentId": "phu-kien"
+    },
+    {
+        "id": "pc-man-hinh",
+        "name": "PC & Màn hình",
+        "slug": "pc-man-hinh",
+        "parentId": null,
+        "facetNote": "PC lắp ráp / đồng bộ, màn hình theo kích thước & tần số quét, linh kiện"
+    },
+    {
+        "id": "pc-gaming",
+        "name": "PC gaming",
+        "slug": "pc-gaming",
+        "parentId": "pc-man-hinh"
+    },
+    {
+        "id": "man-hinh",
+        "name": "Màn hình",
+        "slug": "man-hinh",
+        "parentId": "pc-man-hinh"
+    },
+    {
+        "id": "tivi",
+        "name": "Tivi",
+        "slug": "tivi",
+        "parentId": null,
+        "facetNote": "Lọc theo: hãng, kích thước, độ phân giải, tấm nền"
+    },
+    {
+        "id": "dien-may",
+        "name": "Điện máy",
+        "slug": "dien-may",
+        "parentId": null,
+        "facetNote": "Tủ lạnh, máy giặt, điều hòa, máy sấy — kèm dịch vụ giao & lắp đặt"
+    },
+    {
+        "id": "hang-cu",
+        "name": "Hàng cũ",
+        "slug": "hang-cu",
+        "parentId": null,
+        "facetNote": "Máy đã qua sử dụng theo tình trạng (like new 99%, đẹp, trầy xước), bảo hành rút gọn, giá thấp hơn máy mới"
+    },
+    {
+        "id": "hang-cu-iphone",
+        "name": "iPhone cũ",
+        "slug": "hang-cu-iphone",
+        "parentId": "hang-cu"
+    },
+    {
+        "id": "hang-cu-laptop",
+        "name": "Laptop cũ",
+        "slug": "hang-cu-laptop",
+        "parentId": "hang-cu"
+    }
+]

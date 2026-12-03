@@ -1,0 +1,181 @@
+{
+    "note": "Các dòng tiền điển hình của một cửa hàng/chuỗi bán lẻ điện tử, suy từ cơ chế vận hành công khai của 3 nhà bán lẻ tham chiếu. Mã tài khoản theo hệ thống tài khoản rút gọn của module accounting (MER).",
+    "flows": [
+        {
+            "id": "cf-sale-cash",
+            "direction": "in",
+            "type": "retail-sale-cash",
+            "description": "Bán lẻ thu tiền mặt tại quầy POS",
+            "debitAccount": "111",
+            "creditAccount": "511",
+            "counterparty": "customer",
+            "channel": "pos",
+            "frequency": "per-order"
+        },
+        {
+            "id": "cf-sale-card-qr",
+            "direction": "in",
+            "type": "retail-sale-electronic",
+            "description": "Bán lẻ thu qua thẻ / QR / ví điện tử (đối soát cổng thanh toán theo ngày, trừ phí cổng)",
+            "debitAccount": "112",
+            "creditAccount": "511",
+            "counterparty": "payment-gateway",
+            "channel": "pos-and-web",
+            "frequency": "per-order, settled daily"
+        },
+        {
+            "id": "cf-sale-output-vat",
+            "direction": "in",
+            "type": "output-vat",
+            "description": "Thuế GTGT đầu ra trên doanh thu bán hàng",
+            "debitAccount": "511",
+            "creditAccount": "3331",
+            "counterparty": "tax-authority",
+            "channel": "all",
+            "frequency": "per-invoice"
+        },
+        {
+            "id": "cf-installment-finance-disbursement",
+            "direction": "in",
+            "type": "installment-disbursement",
+            "description": "Công ty tài chính / ngân hàng giải ngân thay khách trả góp (cửa hàng nhận đủ, khách nợ đối tác tài chính)",
+            "debitAccount": "112",
+            "creditAccount": "131",
+            "counterparty": "finance-company",
+            "channel": "pos",
+            "frequency": "per-approved-contract"
+        },
+        {
+            "id": "cf-bnpl-disbursement",
+            "direction": "in",
+            "type": "bnpl-disbursement",
+            "description": "Ví trả sau / BNPL (kể cả ví trả sau riêng của chuỗi) thanh toán thay khách, kỳ thu hồi do nền tảng quản lý",
+            "debitAccount": "112",
+            "creditAccount": "131",
+            "counterparty": "bnpl-provider",
+            "channel": "pos-and-web",
+            "frequency": "per-order"
+        },
+        {
+            "id": "cf-cod-remittance",
+            "direction": "in",
+            "type": "cod-remittance",
+            "description": "Shipper nộp lại tiền COD đã thu khi giao hàng thành công (đối soát theo ca/ngày)",
+            "debitAccount": "111",
+            "creditAccount": "131",
+            "counterparty": "shipper",
+            "channel": "delivery",
+            "frequency": "per-shift"
+        },
+        {
+            "id": "cf-deposit-preorder",
+            "direction": "in",
+            "type": "customer-deposit",
+            "description": "Tiền cọc đặt trước / giữ hàng của khách (chưa ghi doanh thu)",
+            "debitAccount": "111",
+            "creditAccount": "131",
+            "counterparty": "customer",
+            "channel": "pos-and-web",
+            "frequency": "per-preorder"
+        },
+        {
+            "id": "cf-bill-collection",
+            "direction": "in",
+            "type": "bill-collection-agency",
+            "description": "Thu hộ điện / nước / internet / sim thẻ cào tại quầy — tiền giữ hộ, định kỳ quyết toán với đơn vị cung cấp, hưởng hoa hồng",
+            "debitAccount": "111",
+            "creditAccount": "338",
+            "counterparty": "utility-provider",
+            "channel": "pos",
+            "frequency": "per-transaction, settled periodically"
+        },
+        {
+            "id": "cf-service-fee",
+            "direction": "in",
+            "type": "service-revenue",
+            "description": "Thu phí dịch vụ: sửa chữa ngoài bảo hành, lắp đặt, nâng cấp, gói bảo hành mở rộng bán kèm",
+            "debitAccount": "111",
+            "creditAccount": "511",
+            "counterparty": "customer",
+            "channel": "service-center",
+            "frequency": "per-service-ticket"
+        },
+        {
+            "id": "cf-refund",
+            "direction": "out",
+            "type": "sales-refund",
+            "description": "Hoàn tiền trả hàng / hủy đơn (theo chính sách đổi trả; một phần bị trừ phí nhập lại)",
+            "debitAccount": "511",
+            "creditAccount": "111",
+            "counterparty": "customer",
+            "channel": "pos-and-web",
+            "frequency": "per-return"
+        },
+        {
+            "id": "cf-supplier-payment",
+            "direction": "out",
+            "type": "supplier-payment",
+            "description": "Thanh toán công nợ nhà cung cấp theo kỳ hạn trên đơn mua",
+            "debitAccount": "331",
+            "creditAccount": "112",
+            "counterparty": "supplier",
+            "channel": "purchasing",
+            "frequency": "per-due-date"
+        },
+        {
+            "id": "cf-payroll",
+            "direction": "out",
+            "type": "payroll-payment",
+            "description": "Chi lương cơ bản + phụ cấp + thưởng KPI/hoa hồng sau khi chốt kỳ lương",
+            "debitAccount": "334",
+            "creditAccount": "112",
+            "counterparty": "employee",
+            "channel": "hrm",
+            "frequency": "monthly"
+        },
+        {
+            "id": "cf-insurance-tax",
+            "direction": "out",
+            "type": "insurance-and-pit",
+            "description": "Nộp bảo hiểm xã hội/y tế/thất nghiệp và thuế TNCN khấu trừ từ lương",
+            "debitAccount": "338",
+            "creditAccount": "112",
+            "counterparty": "state-agencies",
+            "channel": "hrm",
+            "frequency": "monthly"
+        },
+        {
+            "id": "cf-store-opex",
+            "direction": "out",
+            "type": "store-operating-expense",
+            "description": "Chi phí vận hành cửa hàng: thuê mặt bằng, điện nước, vật tư trưng bày",
+            "debitAccount": "642",
+            "creditAccount": "112",
+            "counterparty": "landlord-and-utilities",
+            "channel": "store",
+            "frequency": "monthly"
+        },
+        {
+            "id": "cf-delivery-cost",
+            "direction": "out",
+            "type": "delivery-cost",
+            "description": "Chi phí giao hàng: nhiên liệu đội giao nội bộ / phí đối tác vận chuyển",
+            "debitAccount": "642",
+            "creditAccount": "112",
+            "counterparty": "carrier",
+            "channel": "delivery",
+            "frequency": "per-period"
+        },
+        {
+            "id": "cf-marketplace-fee",
+            "direction": "out",
+            "type": "channel-fee",
+            "description": "Phí sàn TMĐT & phí cổng thanh toán trích từ doanh thu kênh",
+            "debitAccount": "642",
+            "creditAccount": "112",
+            "counterparty": "marketplace-and-gateway",
+            "channel": "omnichannel",
+            "frequency": "per-settlement-cycle"
+        }
+    ]
+}

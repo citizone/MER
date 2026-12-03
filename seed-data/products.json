@@ -1,0 +1,1439 @@
+[
+    {
+        "id": "iphone-17-pro-max",
+        "name": "iPhone 17 Pro Max",
+        "brandId": "apple",
+        "categoryId": "dien-thoai-iphone",
+        "condition": "new",
+        "description": "",
+        "attributes": {
+            "chip": "Apple A19 Pro",
+            "ram": null,
+            "screenInch": 6.9,
+            "screenTech": "Super Retina XDR, ProMotion 120Hz",
+            "rearCamera": "48MP + 48MP + 48MP",
+            "frontCamera": "18MP",
+            "os": "iOS",
+            "sim": "nano-SIM + eSIM",
+            "nfc": true
+        },
+        "variants": [
+            {
+                "sku": "IPHONE17PROMAX-256G-BAC",
+                "storage": "256GB",
+                "color": "BAC",
+                "price": 34990000,
+                "originalPrice": 39990000,
+                "currency": "VND"
+            },
+            {
+                "sku": "IPHONE17PROMAX-256G-CAM",
+                "storage": "256GB",
+                "color": "CAM",
+                "price": 34990000,
+                "originalPrice": 39990000,
+                "currency": "VND"
+            },
+            {
+                "sku": "IPHONE17PROMAX-512G-BAC",
+                "storage": "512GB",
+                "color": "BAC",
+                "price": 40990000,
+                "originalPrice": 44990000,
+                "currency": "VND"
+            },
+            {
+                "sku": "IPHONE17PROMAX-1T-BAC",
+                "storage": "1TB",
+                "color": "BAC",
+                "price": 47990000,
+                "originalPrice": 51990000,
+                "currency": "VND"
+            },
+            {
+                "sku": "IPHONE17PROMAX-2T-BAC",
+                "storage": "2TB",
+                "color": "BAC",
+                "price": 60990000,
+                "originalPrice": 63290000,
+                "currency": "VND"
+            }
+        ],
+        "warrantyMonths": 12,
+        "installmentEligible": true
+    },
+    {
+        "id": "iphone-17",
+        "name": "iPhone 17",
+        "brandId": "apple",
+        "categoryId": "dien-thoai-iphone",
+        "condition": "new",
+        "description": "",
+        "attributes": {
+            "chip": "Apple A19",
+            "screenInch": 6.3,
+            "os": "iOS",
+            "nfc": true
+        },
+        "variants": [
+            {
+                "sku": "IPHONE17-256G-DEN",
+                "storage": "256GB",
+                "color": "DEN",
+                "price": 24990000,
+                "originalPrice": 27490000,
+                "currency": "VND"
+            },
+            {
+                "sku": "IPHONE17-512G-DEN",
+                "storage": "512GB",
+                "color": "DEN",
+                "price": 30990000,
+                "originalPrice": 33490000,
+                "currency": "VND"
+            }
+        ],
+        "warrantyMonths": 12,
+        "installmentEligible": true
+    },
+    {
+        "id": "iphone-16",
+        "name": "iPhone 16",
+        "brandId": "apple",
+        "categoryId": "dien-thoai-iphone",
+        "condition": "new",
+        "description": "",
+        "attributes": {
+            "chip": "Apple A18",
+            "screenInch": 6.1,
+            "os": "iOS",
+            "nfc": true
+        },
+        "variants": [
+            {
+                "sku": "IPHONE16-128G-TRANG",
+                "storage": "128GB",
+                "color": "TRANG",
+                "price": 18990000,
+                "originalPrice": 22990000,
+                "currency": "VND"
+            },
+            {
+                "sku": "IPHONE16-256G-TRANG",
+                "storage": "256GB",
+                "color": "TRANG",
+                "price": 21990000,
+                "originalPrice": 25990000,
+                "currency": "VND"
+            }
+        ],
+        "warrantyMonths": 12,
+        "installmentEligible": true
+    },
+    {
+        "id": "samsung-galaxy-s25-ultra",
+        "name": "Samsung Galaxy S25 Ultra 5G",
+        "brandId": "samsung",
+        "categoryId": "dien-thoai-samsung",
+        "condition": "new",
+        "description": "",
+        "attributes": {
+            "chip": "Snapdragon 8 Elite for Galaxy",
+            "ram": "12GB",
+            "screenInch": 6.9,
+            "os": "Android",
+            "nfc": true,
+            "pen": "S Pen"
+        },
+        "variants": [
+            {
+                "sku": "SAMSUNGGALAXYS25ULTRA-256G-XAM",
+                "storage": "256GB",
+                "color": "XAM",
+                "price": 26990000,
+                "originalPrice": 33990000,
+                "currency": "VND"
+            },
+            {
+                "sku": "SAMSUNGGALAXYS25ULTRA-512G-XAM",
+                "storage": "512GB",
+                "color": "XAM",
+                "price": 29990000,
+                "originalPrice": 37490000,
+                "currency": "VND"
+            },
+            {
+                "sku": "SAMSUNGGALAXYS25ULTRA-1T-DEN",
+                "storage": "1TB",
+                "color": "DEN",
+                "price": 35990000,
+                "originalPrice": 42490000,
+                "currency": "VND"
+            }
+        ],
+        "warrantyMonths": 12,
+        "installmentEligible": true
+    },
+    {
+        "id": "samsung-galaxy-z-flip7",
+        "name": "Samsung Galaxy Z Flip7 5G",
+        "brandId": "samsung",
+        "categoryId": "dien-thoai-gap",
+        "condition": "new",
+        "description": "",
+        "attributes": {
+            "chip": "Exynos 2500",
+            "ram": "12GB",
+            "screenInch": 6.9,
+            "os": "Android",
+            "foldable": true
+        },
+        "variants": [
+            {
+                "sku": "SAMSUNGGALAXYZFLIP7-256G-XANH",
+                "storage": "256GB",
+                "color": "XANH",
+                "price": 21990000,
+                "originalPrice": 25990000,
+                "currency": "VND"
+            },
+            {
+                "sku": "SAMSUNGGALAXYZFLIP7-512G-XANH",
+                "storage": "512GB",
+                "color": "XANH",
+                "price": 18000000,
+                "originalPrice": 28990000,
+                "currency": "VND"
+            }
+        ],
+        "warrantyMonths": 12,
+        "installmentEligible": true
+    },
+    {
+        "id": "samsung-galaxy-a56",
+        "name": "Samsung Galaxy A56 5G",
+        "brandId": "samsung",
+        "categoryId": "dien-thoai-samsung",
+        "condition": "new",
+        "description": "",
+        "attributes": {
+            "chip": "Exynos 1580",
+            "ram": "8GB",
+            "screenInch": 6.7,
+            "os": "Android",
+            "batteryMah": 5000
+        },
+        "variants": [
+            {
+                "sku": "SAMSUNGGALAXYA56-128G-DEN",
+                "storage": "128GB",
+                "color": "DEN",
+                "price": 9490000,
+                "originalPrice": 10990000,
+                "currency": "VND"
+            },
+            {
+                "sku": "SAMSUNGGALAXYA56-256G-DEN",
+                "storage": "256GB",
+                "color": "DEN",
+                "price": 10490000,
+                "originalPrice": 11990000,
+                "currency": "VND"
+            }
+        ],
+        "warrantyMonths": 12,
+        "installmentEligible": true
+    },
+    {
+        "id": "samsung-galaxy-a07",
+        "name": "Samsung Galaxy A07 5G",
+        "brandId": "samsung",
+        "categoryId": "dien-thoai-samsung",
+        "condition": "new",
+        "description": "",
+        "attributes": {
+            "chip": "Dimensity 6300",
+            "ram": "4GB",
+            "screenInch": 6.7,
+            "os": "Android",
+            "batteryMah": 5000
+        },
+        "variants": [
+            {
+                "sku": "SAMSUNGGALAXYA07-128G-XANH",
+                "storage": "128GB",
+                "color": "XANH",
+                "price": 5090000,
+                "originalPrice": 5490000,
+                "currency": "VND"
+            }
+        ],
+        "warrantyMonths": 12,
+        "installmentEligible": true
+    },
+    {
+        "id": "xiaomi-15t-pro",
+        "name": "Xiaomi 15T Pro 5G",
+        "brandId": "xiaomi",
+        "categoryId": "dien-thoai-xiaomi",
+        "condition": "new",
+        "description": "",
+        "attributes": {
+            "chip": "Dimensity 9400+",
+            "ram": "12GB",
+            "screenInch": 6.83,
+            "os": "Android",
+            "batteryMah": 5500
+        },
+        "variants": [
+            {
+                "sku": "XIAOMI15TPRO-512G-DEN",
+                "storage": "512GB",
+                "color": "DEN",
+                "price": 15990000,
+                "originalPrice": 17990000,
+                "currency": "VND"
+            },
+            {
+                "sku": "XIAOMI15TPRO-1T-DEN",
+                "storage": "1TB",
+                "color": "DEN",
+                "price": 17990000,
+                "originalPrice": 19990000,
+                "currency": "VND"
+            }
+        ],
+        "warrantyMonths": 12,
+        "installmentEligible": true
+    },
+    {
+        "id": "xiaomi-redmi-note-14",
+        "name": "Xiaomi Redmi Note 14",
+        "brandId": "xiaomi",
+        "categoryId": "dien-thoai-xiaomi",
+        "condition": "new",
+        "description": "",
+        "attributes": {
+            "chip": "Helio G99 Ultra",
+            "ram": "8GB",
+            "screenInch": 6.67,
+            "os": "Android",
+            "batteryMah": 5500
+        },
+        "variants": [
+            {
+                "sku": "XIAOMIREDMINOTE14-128G-XANH",
+                "storage": "128GB",
+                "color": "XANH",
+                "price": 4990000,
+                "originalPrice": 5790000,
+                "currency": "VND"
+            },
+            {
+                "sku": "XIAOMIREDMINOTE14-256G-DEN",
+                "storage": "256GB",
+                "color": "DEN",
+                "price": 5690000,
+                "originalPrice": 6490000,
+                "currency": "VND"
+            }
+        ],
+        "warrantyMonths": 12,
+        "installmentEligible": true
+    },
+    {
+        "id": "xiaomi-poco-x7",
+        "name": "POCO X7 5G",
+        "brandId": "xiaomi",
+        "categoryId": "dien-thoai-gaming",
+        "condition": "new",
+        "description": "",
+        "attributes": {
+            "chip": "Dimensity 7300 Ultra",
+            "ram": "8GB",
+            "screenInch": 6.67,
+            "os": "Android",
+            "batteryMah": 5110
+        },
+        "variants": [
+            {
+                "sku": "XIAOMIPOCOX7-256G-BAC",
+                "storage": "256GB",
+                "color": "BAC",
+                "price": 7490000,
+                "originalPrice": 8490000,
+                "currency": "VND"
+            }
+        ],
+        "warrantyMonths": 12,
+        "installmentEligible": true
+    },
+    {
+        "id": "oppo-reno14",
+        "name": "OPPO Reno14 5G",
+        "brandId": "oppo",
+        "categoryId": "dien-thoai-oppo",
+        "condition": "new",
+        "description": "",
+        "attributes": {
+            "chip": "Dimensity 8350",
+            "ram": "12GB",
+            "screenInch": 6.59,
+            "os": "Android",
+            "batteryMah": 6000
+        },
+        "variants": [
+            {
+                "sku": "OPPORENO14-256G-TRANG",
+                "storage": "256GB",
+                "color": "TRANG",
+                "price": 11990000,
+                "originalPrice": 13990000,
+                "currency": "VND"
+            },
+            {
+                "sku": "OPPORENO14-512G-XANH",
+                "storage": "512GB",
+                "color": "XANH",
+                "price": 13990000,
+                "originalPrice": 15990000,
+                "currency": "VND"
+            }
+        ],
+        "warrantyMonths": 12,
+        "installmentEligible": true
+    },
+    {
+        "id": "oppo-find-x8",
+        "name": "OPPO Find X8",
+        "brandId": "oppo",
+        "categoryId": "dien-thoai-oppo",
+        "condition": "new",
+        "description": "",
+        "attributes": {
+            "chip": "Dimensity 9400",
+            "ram": "16GB",
+            "screenInch": 6.59,
+            "os": "Android"
+        },
+        "variants": [
+            {
+                "sku": "OPPOFINDX8-512G-DEN",
+                "storage": "512GB",
+                "color": "DEN",
+                "price": 19990000,
+                "originalPrice": 22990000,
+                "currency": "VND"
+            }
+        ],
+        "warrantyMonths": 12,
+        "installmentEligible": true
+    },
+    {
+        "id": "vivo-v40",
+        "name": "vivo V40 5G",
+        "brandId": "vivo",
+        "categoryId": "dien-thoai-khac",
+        "condition": "new",
+        "description": "",
+        "attributes": {
+            "chip": "Snapdragon 7 Gen 3",
+            "ram": "8GB",
+            "screenInch": 6.78,
+            "os": "Android",
+            "batteryMah": 5500
+        },
+        "variants": [
+            {
+                "sku": "VIVOV40-256G-TIM",
+                "storage": "256GB",
+                "color": "TIM",
+                "price": 10990000,
+                "originalPrice": 12990000,
+                "currency": "VND"
+            }
+        ],
+        "warrantyMonths": 12,
+        "installmentEligible": true
+    },
+    {
+        "id": "honor-x9d",
+        "name": "HONOR X9d 5G",
+        "brandId": "honor",
+        "categoryId": "dien-thoai-khac",
+        "condition": "new",
+        "description": "",
+        "attributes": {
+            "chip": "Snapdragon 6 Gen 4",
+            "ram": "12GB",
+            "screenInch": 6.79,
+            "os": "Android",
+            "batteryMah": 8300
+        },
+        "variants": [
+            {
+                "sku": "HONORX9D-256G-DEN",
+                "storage": "256GB",
+                "color": "DEN",
+                "price": 9990000,
+                "originalPrice": 11990000,
+                "currency": "VND"
+            },
+            {
+                "sku": "HONORX9D-512G-DEN",
+                "storage": "512GB",
+                "color": "DEN",
+                "price": 11990000,
+                "originalPrice": 13490000,
+                "currency": "VND"
+            }
+        ],
+        "warrantyMonths": 12,
+        "installmentEligible": true
+    },
+    {
+        "id": "realme-c75",
+        "name": "realme C75",
+        "brandId": "realme",
+        "categoryId": "dien-thoai-khac",
+        "condition": "new",
+        "description": "",
+        "attributes": {
+            "chip": "Helio G92 Max",
+            "ram": "8GB",
+            "screenInch": 6.72,
+            "os": "Android",
+            "batteryMah": 6000
+        },
+        "variants": [
+            {
+                "sku": "REALMEC75-128G-VANG",
+                "storage": "128GB",
+                "color": "VANG",
+                "price": 4990000,
+                "originalPrice": 5490000,
+                "currency": "VND"
+            }
+        ],
+        "warrantyMonths": 12,
+        "installmentEligible": true
+    },
+    {
+        "id": "tecno-spark-20-pro",
+        "name": "Tecno Spark 20 Pro+",
+        "brandId": "tecno",
+        "categoryId": "dien-thoai-khac",
+        "condition": "new",
+        "description": "",
+        "attributes": {
+            "chip": "Helio G99",
+            "ram": "8GB",
+            "screenInch": 6.78,
+            "os": "Android"
+        },
+        "variants": [
+            {
+                "sku": "TECNOSPARK20PRO-256G-DEN",
+                "storage": "256GB",
+                "color": "DEN",
+                "price": 4290000,
+                "originalPrice": 4990000,
+                "currency": "VND"
+            }
+        ],
+        "warrantyMonths": 12,
+        "installmentEligible": true
+    },
+    {
+        "id": "ipad-air-m3",
+        "name": "iPad Air M3 11 inch",
+        "brandId": "apple",
+        "categoryId": "tablet",
+        "condition": "new",
+        "description": "",
+        "attributes": {
+            "chip": "Apple M3",
+            "screenInch": 11,
+            "os": "iPadOS"
+        },
+        "variants": [
+            {
+                "sku": "IPADAIRM3-128G-XAM",
+                "storage": "128GB",
+                "color": "XAM",
+                "price": 16990000,
+                "originalPrice": 18490000,
+                "currency": "VND"
+            },
+            {
+                "sku": "IPADAIRM3-256G-XAM",
+                "storage": "256GB",
+                "color": "XAM",
+                "price": 19990000,
+                "originalPrice": 21490000,
+                "currency": "VND"
+            }
+        ],
+        "warrantyMonths": 12,
+        "installmentEligible": true
+    },
+    {
+        "id": "ipad-gen-11",
+        "name": "iPad Gen 11 (A16)",
+        "brandId": "apple",
+        "categoryId": "tablet",
+        "condition": "new",
+        "description": "",
+        "attributes": {
+            "chip": "Apple A16",
+            "screenInch": 11,
+            "os": "iPadOS"
+        },
+        "variants": [
+            {
+                "sku": "IPADGEN11-128G-BAC",
+                "storage": "128GB",
+                "color": "BAC",
+                "price": 9990000,
+                "originalPrice": 10990000,
+                "currency": "VND"
+            },
+            {
+                "sku": "IPADGEN11-256G-HONG",
+                "storage": "256GB",
+                "color": "HONG",
+                "price": 12490000,
+                "originalPrice": 13490000,
+                "currency": "VND"
+            }
+        ],
+        "warrantyMonths": 12,
+        "installmentEligible": true
+    },
+    {
+        "id": "samsung-galaxy-tab-s10-fe",
+        "name": "Samsung Galaxy Tab S10 FE",
+        "brandId": "samsung",
+        "categoryId": "tablet",
+        "condition": "new",
+        "description": "",
+        "attributes": {
+            "chip": "Exynos 1580",
+            "ram": "8GB",
+            "screenInch": 10.9,
+            "os": "Android",
+            "pen": "S Pen kèm theo"
+        },
+        "variants": [
+            {
+                "sku": "SAMSUNGGALAXYTABS10FE-128G-XAM",
+                "storage": "128GB",
+                "color": "XAM",
+                "price": 9990000,
+                "originalPrice": 11990000,
+                "currency": "VND"
+            }
+        ],
+        "warrantyMonths": 12,
+        "installmentEligible": true
+    },
+    {
+        "id": "xiaomi-pad-7",
+        "name": "Xiaomi Pad 7",
+        "brandId": "xiaomi",
+        "categoryId": "tablet",
+        "condition": "new",
+        "description": "",
+        "attributes": {
+            "chip": "Snapdragon 7+ Gen 3",
+            "ram": "8GB",
+            "screenInch": 11.2,
+            "os": "Android"
+        },
+        "variants": [
+            {
+                "sku": "XIAOMIPAD7-256G-XANH",
+                "storage": "256GB",
+                "color": "XANH",
+                "price": 9490000,
+                "originalPrice": 10990000,
+                "currency": "VND"
+            }
+        ],
+        "warrantyMonths": 12,
+        "installmentEligible": true
+    },
+    {
+        "id": "macbook-air-m4",
+        "name": "MacBook Air M4 13 inch",
+        "brandId": "apple",
+        "categoryId": "laptop-macbook",
+        "condition": "new",
+        "description": "",
+        "attributes": {
+            "chip": "Apple M4",
+            "ram": "16GB",
+            "ssd": "256GB",
+            "screenInch": 13.6,
+            "os": "macOS"
+        },
+        "variants": [
+            {
+                "sku": "MACBOOKAIRM4-256G-BAC",
+                "storage": "256GB",
+                "color": "BAC",
+                "price": 25490000,
+                "originalPrice": 27990000,
+                "currency": "VND"
+            },
+            {
+                "sku": "MACBOOKAIRM4-512G-BAC",
+                "storage": "512GB",
+                "color": "BAC",
+                "price": 30490000,
+                "originalPrice": 32990000,
+                "currency": "VND"
+            }
+        ],
+        "warrantyMonths": 12,
+        "installmentEligible": true
+    },
+    {
+        "id": "macbook-pro-m4",
+        "name": "MacBook Pro M4 14 inch",
+        "brandId": "apple",
+        "categoryId": "laptop-macbook",
+        "condition": "new",
+        "description": "",
+        "attributes": {
+            "chip": "Apple M4",
+            "ram": "16GB",
+            "ssd": "512GB",
+            "screenInch": 14.2,
+            "os": "macOS"
+        },
+        "variants": [
+            {
+                "sku": "MACBOOKPROM4-512G-DEN",
+                "storage": "512GB",
+                "color": "DEN",
+                "price": 39990000,
+                "originalPrice": 42990000,
+                "currency": "VND"
+            }
+        ],
+        "warrantyMonths": 12,
+        "installmentEligible": true
+    },
+    {
+        "id": "asus-tuf-gaming-f16",
+        "name": "ASUS TUF Gaming F16",
+        "brandId": "asus",
+        "categoryId": "laptop-gaming",
+        "condition": "new",
+        "description": "",
+        "attributes": {
+            "cpu": "Intel Core i5-13450HX",
+            "ram": "16GB",
+            "ssd": "512GB",
+            "gpu": "RTX 4050",
+            "screenInch": 16,
+            "os": "Windows 11"
+        },
+        "variants": [
+            {
+                "sku": "ASUSTUFGAMINGF16-512G-XAM",
+                "storage": "512GB",
+                "color": "XAM",
+                "price": 22990000,
+                "originalPrice": 26990000,
+                "currency": "VND"
+            }
+        ],
+        "warrantyMonths": 12,
+        "installmentEligible": true
+    },
+    {
+        "id": "lenovo-ideapad-slim-3",
+        "name": "Lenovo IdeaPad Slim 3 15",
+        "brandId": "lenovo",
+        "categoryId": "laptop-van-phong",
+        "condition": "new",
+        "description": "",
+        "attributes": {
+            "cpu": "AMD Ryzen 5 7530U",
+            "ram": "8GB",
+            "ssd": "512GB",
+            "screenInch": 15.6,
+            "os": "Windows 11"
+        },
+        "variants": [
+            {
+                "sku": "LENOVOIDEAPADSLIM3-512G-XAM",
+                "storage": "512GB",
+                "color": "XAM",
+                "price": 11990000,
+                "originalPrice": 13990000,
+                "currency": "VND"
+            }
+        ],
+        "warrantyMonths": 12,
+        "installmentEligible": true
+    },
+    {
+        "id": "hp-pavilion-15",
+        "name": "HP Pavilion 15",
+        "brandId": "hp",
+        "categoryId": "laptop-van-phong",
+        "condition": "new",
+        "description": "",
+        "attributes": {
+            "cpu": "Intel Core i5-1335U",
+            "ram": "16GB",
+            "ssd": "512GB",
+            "screenInch": 15.6,
+            "os": "Windows 11"
+        },
+        "variants": [
+            {
+                "sku": "HPPAVILION15-512G-BAC",
+                "storage": "512GB",
+                "color": "BAC",
+                "price": 15990000,
+                "originalPrice": 17990000,
+                "currency": "VND"
+            }
+        ],
+        "warrantyMonths": 12,
+        "installmentEligible": true
+    },
+    {
+        "id": "msi-cyborg-15",
+        "name": "MSI Cyborg 15",
+        "brandId": "msi",
+        "categoryId": "laptop-gaming",
+        "condition": "new",
+        "description": "",
+        "attributes": {
+            "cpu": "Intel Core i5-12450H",
+            "ram": "8GB",
+            "ssd": "512GB",
+            "gpu": "RTX 4050",
+            "screenInch": 15.6,
+            "os": "Windows 11"
+        },
+        "variants": [
+            {
+                "sku": "MSICYBORG15-512G-DEN",
+                "storage": "512GB",
+                "color": "DEN",
+                "price": 17490000,
+                "originalPrice": 20490000,
+                "currency": "VND"
+            }
+        ],
+        "warrantyMonths": 12,
+        "installmentEligible": true
+    },
+    {
+        "id": "acer-nitro-v-15",
+        "name": "Acer Nitro V 15",
+        "brandId": "acer",
+        "categoryId": "laptop-gaming",
+        "condition": "new",
+        "description": "",
+        "attributes": {
+            "cpu": "Intel Core i5-13420H",
+            "ram": "8GB",
+            "ssd": "512GB",
+            "gpu": "RTX 2050",
+            "screenInch": 15.6,
+            "os": "Windows 11"
+        },
+        "variants": [
+            {
+                "sku": "ACERNITROV15-512G-DEN",
+                "storage": "512GB",
+                "color": "DEN",
+                "price": 14990000,
+                "originalPrice": 17490000,
+                "currency": "VND"
+            }
+        ],
+        "warrantyMonths": 12,
+        "installmentEligible": true
+    },
+    {
+        "id": "dell-inspiron-3530",
+        "name": "Dell Inspiron 3530",
+        "brandId": "dell",
+        "categoryId": "laptop-van-phong",
+        "condition": "new",
+        "description": "",
+        "attributes": {
+            "cpu": "Intel Core i5-1334U",
+            "ram": "16GB",
+            "ssd": "512GB",
+            "screenInch": 15.6,
+            "os": "Windows 11"
+        },
+        "variants": [
+            {
+                "sku": "DELLINSPIRON3530-512G-BAC",
+                "storage": "512GB",
+                "color": "BAC",
+                "price": 16490000,
+                "originalPrice": 18490000,
+                "currency": "VND"
+            }
+        ],
+        "warrantyMonths": 12,
+        "installmentEligible": true
+    },
+    {
+        "id": "airpods-pro-2",
+        "name": "AirPods Pro 2",
+        "brandId": "apple",
+        "categoryId": "tai-nghe",
+        "condition": "new",
+        "description": "",
+        "attributes": {
+            "type": "True wireless",
+            "anc": true,
+            "case": "USB-C, MagSafe"
+        },
+        "variants": [
+            {
+                "sku": "AIRPODSPRO2-TRANG",
+                "storage": null,
+                "color": "TRANG",
+                "price": 5490000,
+                "originalPrice": 6790000,
+                "currency": "VND"
+            }
+        ],
+        "warrantyMonths": 12,
+        "installmentEligible": false
+    },
+    {
+        "id": "sony-wh1000xm6",
+        "name": "Sony WH-1000XM6",
+        "brandId": "sony",
+        "categoryId": "tai-nghe",
+        "condition": "new",
+        "description": "",
+        "attributes": {
+            "type": "Chụp tai (over-ear)",
+            "anc": true,
+            "batteryHours": 30
+        },
+        "variants": [
+            {
+                "sku": "SONYWH1000XM6-DEN",
+                "storage": null,
+                "color": "DEN",
+                "price": 9490000,
+                "originalPrice": 10990000,
+                "currency": "VND"
+            }
+        ],
+        "warrantyMonths": 12,
+        "installmentEligible": true
+    },
+    {
+        "id": "jbl-flip-7",
+        "name": "Loa JBL Flip 7",
+        "brandId": "jbl",
+        "categoryId": "loa",
+        "condition": "new",
+        "description": "",
+        "attributes": {
+            "type": "Loa di động",
+            "waterproof": "IP68",
+            "batteryHours": 14
+        },
+        "variants": [
+            {
+                "sku": "JBLFLIP7-DEN",
+                "storage": null,
+                "color": "DEN",
+                "price": 3490000,
+                "originalPrice": 3990000,
+                "currency": "VND"
+            }
+        ],
+        "warrantyMonths": 12,
+        "installmentEligible": false
+    },
+    {
+        "id": "xiaomi-buds-5",
+        "name": "Xiaomi Buds 5",
+        "brandId": "xiaomi",
+        "categoryId": "tai-nghe",
+        "condition": "new",
+        "description": "",
+        "attributes": {
+            "type": "True wireless",
+            "anc": true
+        },
+        "variants": [
+            {
+                "sku": "XIAOMIBUDS5-DEN",
+                "storage": null,
+                "color": "DEN",
+                "price": 1890000,
+                "originalPrice": 2290000,
+                "currency": "VND"
+            }
+        ],
+        "warrantyMonths": 12,
+        "installmentEligible": false
+    },
+    {
+        "id": "marshall-emberton-3",
+        "name": "Loa Marshall Emberton III",
+        "brandId": "marshall",
+        "categoryId": "loa",
+        "condition": "new",
+        "description": "",
+        "attributes": {
+            "type": "Loa di động",
+            "batteryHours": 32
+        },
+        "variants": [
+            {
+                "sku": "MARSHALLEMBERTON3-DEN",
+                "storage": null,
+                "color": "DEN",
+                "price": 4990000,
+                "originalPrice": 5490000,
+                "currency": "VND"
+            }
+        ],
+        "warrantyMonths": 12,
+        "installmentEligible": false
+    },
+    {
+        "id": "apple-watch-series-11",
+        "name": "Apple Watch Series 11 GPS 42mm",
+        "brandId": "apple",
+        "categoryId": "dong-ho-thong-minh",
+        "condition": "new",
+        "description": "",
+        "attributes": {
+            "caseSize": "42mm",
+            "connectivity": "GPS",
+            "os": "watchOS"
+        },
+        "variants": [
+            {
+                "sku": "APPLEWATCHSERIES11-42MM-DEN",
+                "storage": "42MM",
+                "color": "DEN",
+                "price": 9990000,
+                "originalPrice": 11490000,
+                "currency": "VND"
+            }
+        ],
+        "warrantyMonths": 12,
+        "installmentEligible": true
+    },
+    {
+        "id": "samsung-galaxy-watch-8",
+        "name": "Samsung Galaxy Watch 8 40mm",
+        "brandId": "samsung",
+        "categoryId": "dong-ho-thong-minh",
+        "condition": "new",
+        "description": "",
+        "attributes": {
+            "caseSize": "40mm",
+            "os": "Wear OS"
+        },
+        "variants": [
+            {
+                "sku": "SAMSUNGGALAXYWATCH8-40MM-BAC",
+                "storage": "40MM",
+                "color": "BAC",
+                "price": 7490000,
+                "originalPrice": 8990000,
+                "currency": "VND"
+            }
+        ],
+        "warrantyMonths": 12,
+        "installmentEligible": true
+    },
+    {
+        "id": "garmin-forerunner-265",
+        "name": "Garmin Forerunner 265",
+        "brandId": "garmin",
+        "categoryId": "dong-ho-thong-minh",
+        "condition": "new",
+        "description": "",
+        "attributes": {
+            "caseSize": "46mm",
+            "batteryDays": 13,
+            "sportModes": true
+        },
+        "variants": [
+            {
+                "sku": "GARMINFORERUNNER265-46MM-DEN",
+                "storage": "46MM",
+                "color": "DEN",
+                "price": 10490000,
+                "originalPrice": 11990000,
+                "currency": "VND"
+            }
+        ],
+        "warrantyMonths": 12,
+        "installmentEligible": true
+    },
+    {
+        "id": "xiaomi-watch-s4",
+        "name": "Xiaomi Watch S4",
+        "brandId": "xiaomi",
+        "categoryId": "dong-ho-thong-minh",
+        "condition": "new",
+        "description": "",
+        "attributes": {
+            "caseSize": "47mm",
+            "batteryDays": 15
+        },
+        "variants": [
+            {
+                "sku": "XIAOMIWATCHS4-47MM-DEN",
+                "storage": "47MM",
+                "color": "DEN",
+                "price": 3490000,
+                "originalPrice": 3990000,
+                "currency": "VND"
+            }
+        ],
+        "warrantyMonths": 12,
+        "installmentEligible": false
+    },
+    {
+        "id": "anker-gan-65w",
+        "name": "Củ sạc nhanh Anker GaN 65W",
+        "brandId": "anker",
+        "categoryId": "phu-kien-sac-cap",
+        "condition": "new",
+        "description": "",
+        "attributes": {
+            "power": "65W",
+            "ports": "2C1A"
+        },
+        "variants": [
+            {
+                "sku": "ANKERGAN65W-DEN",
+                "storage": null,
+                "color": "DEN",
+                "price": 590000,
+                "originalPrice": 890000,
+                "currency": "VND"
+            }
+        ],
+        "warrantyMonths": 18,
+        "installmentEligible": false
+    },
+    {
+        "id": "pin-du-phong-xiaomi-20000",
+        "name": "Pin sạc dự phòng Xiaomi 20000mAh 22.5W",
+        "brandId": "xiaomi",
+        "categoryId": "phu-kien-sac-cap",
+        "condition": "new",
+        "description": "",
+        "attributes": {
+            "capacityMah": 20000,
+            "power": "22.5W"
+        },
+        "variants": [
+            {
+                "sku": "PINDUPHONGXIAOMI20000-TRANG",
+                "storage": null,
+                "color": "TRANG",
+                "price": 490000,
+                "originalPrice": 690000,
+                "currency": "VND"
+            }
+        ],
+        "warrantyMonths": 12,
+        "installmentEligible": false
+    },
+    {
+        "id": "op-lung-iphone-17-pro-max",
+        "name": "Ốp lưng MagSafe iPhone 17 Pro Max",
+        "brandId": "apple",
+        "categoryId": "phu-kien-op-lung",
+        "condition": "new",
+        "description": "",
+        "attributes": {
+            "compatible": "iPhone 17 Pro Max",
+            "magsafe": true
+        },
+        "variants": [
+            {
+                "sku": "OPLUNGIPHONE17PROMAX-TRONG",
+                "storage": null,
+                "color": "TRONG",
+                "price": 390000,
+                "originalPrice": 590000,
+                "currency": "VND"
+            }
+        ],
+        "warrantyMonths": 1,
+        "installmentEligible": false
+    },
+    {
+        "id": "robot-hut-bui-roborock-q10",
+        "name": "Robot hút bụi Roborock Q10",
+        "brandId": "roborock",
+        "categoryId": "gia-dung",
+        "condition": "new",
+        "description": "",
+        "attributes": {
+            "suctionPa": 10000,
+            "dock": "Tự đổ rác"
+        },
+        "variants": [
+            {
+                "sku": "ROBOTHUTBUIROBOROCKQ10-TRANG",
+                "storage": null,
+                "color": "TRANG",
+                "price": 7990000,
+                "originalPrice": 9990000,
+                "currency": "VND"
+            }
+        ],
+        "warrantyMonths": 12,
+        "installmentEligible": true
+    },
+    {
+        "id": "may-loc-khong-khi-xiaomi-4-lite",
+        "name": "Máy lọc không khí Xiaomi Smart Air Purifier 4 Lite",
+        "brandId": "xiaomi",
+        "categoryId": "gia-dung",
+        "condition": "new",
+        "description": "",
+        "attributes": {
+            "roomAreaM2": 43
+        },
+        "variants": [
+            {
+                "sku": "MAYLOCKHONGKHIXIAOMI4LITE-TRANG",
+                "storage": null,
+                "color": "TRANG",
+                "price": 2490000,
+                "originalPrice": 3290000,
+                "currency": "VND"
+            }
+        ],
+        "warrantyMonths": 12,
+        "installmentEligible": false
+    },
+    {
+        "id": "tu-lanh-xiaomi-430l",
+        "name": "Tủ lạnh Xiaomi Mijia 430L",
+        "brandId": "xiaomi",
+        "categoryId": "dien-may",
+        "condition": "new",
+        "description": "",
+        "attributes": {
+            "capacityLitres": 430,
+            "inverter": true
+        },
+        "variants": [
+            {
+                "sku": "TULANHXIAOMI430L-XAM",
+                "storage": null,
+                "color": "XAM",
+                "price": 10990000,
+                "originalPrice": 13990000,
+                "currency": "VND"
+            }
+        ],
+        "warrantyMonths": 24,
+        "installmentEligible": true
+    },
+    {
+        "id": "tivi-tcl-55-4k",
+        "name": "Tivi TCL 55 inch 4K Google TV",
+        "brandId": "tcl",
+        "categoryId": "tivi",
+        "condition": "new",
+        "description": "",
+        "attributes": {
+            "screenInch": 55,
+            "resolution": "4K",
+            "os": "Google TV"
+        },
+        "variants": [
+            {
+                "sku": "TIVITCL554K-55IN-DEN",
+                "storage": "55IN",
+                "color": "DEN",
+                "price": 8990000,
+                "originalPrice": 11990000,
+                "currency": "VND"
+            }
+        ],
+        "warrantyMonths": 24,
+        "installmentEligible": true
+    },
+    {
+        "id": "man-hinh-lg-ultragear-27",
+        "name": "Màn hình LG UltraGear 27 inch QHD 165Hz",
+        "brandId": "lg",
+        "categoryId": "man-hinh",
+        "condition": "new",
+        "description": "",
+        "attributes": {
+            "screenInch": 27,
+            "resolution": "QHD",
+            "refreshHz": 165
+        },
+        "variants": [
+            {
+                "sku": "MANHINHLGULTRAGEAR27-27IN-DEN",
+                "storage": "27IN",
+                "color": "DEN",
+                "price": 5490000,
+                "originalPrice": 6990000,
+                "currency": "VND"
+            }
+        ],
+        "warrantyMonths": 12,
+        "installmentEligible": true
+    },
+    {
+        "id": "man-hinh-samsung-odyssey-g5",
+        "name": "Màn hình Samsung Odyssey G5 32 inch",
+        "brandId": "samsung",
+        "categoryId": "man-hinh",
+        "condition": "new",
+        "description": "",
+        "attributes": {
+            "screenInch": 32,
+            "resolution": "QHD",
+            "refreshHz": 165,
+            "curved": true
+        },
+        "variants": [
+            {
+                "sku": "MANHINHSAMSUNGODYSSEYG5-32IN-DEN",
+                "storage": "32IN",
+                "color": "DEN",
+                "price": 6490000,
+                "originalPrice": 7990000,
+                "currency": "VND"
+            }
+        ],
+        "warrantyMonths": 12,
+        "installmentEligible": true
+    },
+    {
+        "id": "pc-gaming-mer-build-i5-rtx4060",
+        "name": "PC Gaming lắp ráp i5 / RTX 4060",
+        "brandId": "asus",
+        "categoryId": "pc-gaming",
+        "condition": "new",
+        "description": "Cấu hình mẫu do cửa hàng lắp ráp; bảo hành theo từng linh kiện.",
+        "attributes": {
+            "cpu": "Intel Core i5-12400F",
+            "ram": "16GB",
+            "ssd": "500GB",
+            "gpu": "RTX 4060",
+            "os": "Windows 11"
+        },
+        "variants": [
+            {
+                "sku": "PCGAMINGMERBUILDI5RTX4060-DEN",
+                "storage": null,
+                "color": "DEN",
+                "price": 18990000,
+                "originalPrice": 21990000,
+                "currency": "VND"
+            }
+        ],
+        "warrantyMonths": 24,
+        "installmentEligible": true
+    },
+    {
+        "id": "iphone-13-cu",
+        "name": "iPhone 13 128GB — Cũ đẹp",
+        "brandId": "apple",
+        "categoryId": "hang-cu-iphone",
+        "condition": "used",
+        "description": "",
+        "attributes": {
+            "chip": "Apple A15",
+            "screenInch": 6.1,
+            "os": "iOS",
+            "conditionGrade": "like-new-99"
+        },
+        "variants": [
+            {
+                "sku": "IPHONE13CU-128G-DEN",
+                "storage": "128GB",
+                "color": "DEN",
+                "price": 9490000,
+                "originalPrice": 10990000,
+                "currency": "VND"
+            }
+        ],
+        "warrantyMonths": 6,
+        "installmentEligible": true
+    },
+    {
+        "id": "iphone-15-cu",
+        "name": "iPhone 15 128GB — Cũ trầy xước nhẹ",
+        "brandId": "apple",
+        "categoryId": "hang-cu-iphone",
+        "condition": "used",
+        "description": "",
+        "attributes": {
+            "chip": "Apple A16",
+            "screenInch": 6.1,
+            "os": "iOS",
+            "conditionGrade": "good-scratches"
+        },
+        "variants": [
+            {
+                "sku": "IPHONE15CU-128G-HONG",
+                "storage": "128GB",
+                "color": "HONG",
+                "price": 13990000,
+                "originalPrice": 15990000,
+                "currency": "VND"
+            }
+        ],
+        "warrantyMonths": 6,
+        "installmentEligible": true
+    },
+    {
+        "id": "macbook-air-m1-cu",
+        "name": "MacBook Air M1 13 inch — Cũ đẹp",
+        "brandId": "apple",
+        "categoryId": "hang-cu-laptop",
+        "condition": "used",
+        "description": "",
+        "attributes": {
+            "chip": "Apple M1",
+            "ram": "8GB",
+            "ssd": "256GB",
+            "screenInch": 13.3,
+            "conditionGrade": "like-new-99"
+        },
+        "variants": [
+            {
+                "sku": "MACBOOKAIRM1CU-256G-XAM",
+                "storage": "256GB",
+                "color": "XAM",
+                "price": 12490000,
+                "originalPrice": 14490000,
+                "currency": "VND"
+            }
+        ],
+        "warrantyMonths": 6,
+        "installmentEligible": true
+    }
+]

@@ -1,0 +1,114 @@
+[
+    {
+        "id": "apple",
+        "name": "Apple"
+    },
+    {
+        "id": "samsung",
+        "name": "Samsung"
+    },
+    {
+        "id": "xiaomi",
+        "name": "Xiaomi"
+    },
+    {
+        "id": "oppo",
+        "name": "OPPO"
+    },
+    {
+        "id": "vivo",
+        "name": "vivo"
+    },
+    {
+        "id": "honor",
+        "name": "HONOR"
+    },
+    {
+        "id": "realme",
+        "name": "realme"
+    },
+    {
+        "id": "tecno",
+        "name": "Tecno"
+    },
+    {
+        "id": "asus",
+        "name": "ASUS"
+    },
+    {
+        "id": "lenovo",
+        "name": "Lenovo"
+    },
+    {
+        "id": "hp",
+        "name": "HP"
+    },
+    {
+        "id": "dell",
+        "name": "Dell"
+    },
+    {
+        "id": "msi",
+        "name": "MSI"
+    },
+    {
+        "id": "acer",
+        "name": "Acer"
+    },
+    {
+        "id": "lg",
+        "name": "LG"
+    },
+    {
+        "id": "sony",
+        "name": "Sony"
+    },
+    {
+        "id": "jbl",
+        "name": "JBL"
+    },
+    {
+        "id": "anker",
+        "name": "Anker"
+    },
+    {
+        "id": "garmin",
+        "name": "Garmin"
+    },
+    {
+        "id": "huawei",
+        "name": "Huawei"
+    },
+    {
+        "id": "nokia",
+        "name": "Nokia / HMD"
+    },
+    {
+        "id": "roborock",
+        "name": "Roborock"
+    },
+    {
+        "id": "philips",
+        "name": "Philips"
+    },
+    {
+        "id": "marshall",
+        "name": "Marshall"
+    },
+    {
+        "id": "tcl",
+        "name": "TCL"
+    },
+    {
+        "id": "panasonic",
+        "name": "Panasonic"
+    },
+    {
+        "id": "toshiba",
+        "name": "Toshiba"
+    },
+    {
+        "id": "aqua",
+        "name": "AQUA"
+    }
+]
