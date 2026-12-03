@@ -1,0 +1,134 @@
+[
+    {
+        "id": "cus-001",
+        "fullName": "Nguyễn Văn An",
+        "phone": "0901000001",
+        "email": "an.nguyen@example.vn",
+        "tier": "diamond",
+        "points": 8420,
+        "accumulatedSpendCurrentAndPreviousYear": 86500000,
+        "segmentTags": [
+            "apple-ecosystem"
+        ],
+        "isStudent": false,
+        "joinedAt": "2023-03-12"
+    },
+    {
+        "id": "cus-002",
+        "fullName": "Trần Thị Bích Ngọc",
+        "phone": "0901000002",
+        "email": "ngoc.tran@example.vn",
+        "tier": "gold",
+        "points": 3150,
+        "accumulatedSpendCurrentAndPreviousYear": 32800000,
+        "segmentTags": [
+            "photography"
+        ],
+        "isStudent": false,
+        "joinedAt": "2023-08-25"
+    },
+    {
+        "id": "cus-003",
+        "fullName": "Lê Hoàng Nam",
+        "phone": "0901000003",
+        "email": "nam.le@example.vn",
+        "tier": "gold",
+        "points": 2210,
+        "accumulatedSpendCurrentAndPreviousYear": 21450000,
+        "segmentTags": [
+            "gaming"
+        ],
+        "isStudent": false,
+        "joinedAt": "2024-01-19"
+    },
+    {
+        "id": "cus-004",
+        "fullName": "Phạm Thu Hằng",
+        "phone": "0901000004",
+        "email": "hang.pham@example.vn",
+        "tier": "silver",
+        "points": 940,
+        "accumulatedSpendCurrentAndPreviousYear": 9800000,
+        "segmentTags": [],
+        "isStudent": false,
+        "joinedAt": "2024-05-30"
+    },
+    {
+        "id": "cus-005",
+        "fullName": "Đỗ Minh Quân",
+        "phone": "0901000005",
+        "email": "quan.do@example.vn",
+        "tier": "silver",
+        "points": 610,
+        "accumulatedSpendCurrentAndPreviousYear": 6400000,
+        "segmentTags": [
+            "gaming"
+        ],
+        "isStudent": true,
+        "joinedAt": "2024-09-02"
+    },
+    {
+        "id": "cus-006",
+        "fullName": "Vũ Khánh Linh",
+        "phone": "0901000006",
+        "email": "linh.vu@example.vn",
+        "tier": "standard",
+        "points": 120,
+        "accumulatedSpendCurrentAndPreviousYear": 1250000,
+        "segmentTags": [],
+        "isStudent": true,
+        "joinedAt": "2025-02-14"
+    },
+    {
+        "id": "cus-007",
+        "fullName": "Hoàng Đức Anh",
+        "phone": "0901000007",
+        "email": "ducanh.hoang@example.vn",
+        "tier": "standard",
+        "points": 45,
+        "accumulatedSpendCurrentAndPreviousYear": 490000,
+        "segmentTags": [],
+        "isStudent": false,
+        "joinedAt": "2025-06-21"
+    },
+    {
+        "id": "cus-008",
+        "fullName": "Bùi Thanh Tùng",
+        "phone": "0901000008",
+        "email": "tung.bui@example.vn",
+        "tier": "gold",
+        "points": 2875,
+        "accumulatedSpendCurrentAndPreviousYear": 27900000,
+        "segmentTags": [
+            "smarthome"
+        ],
+        "isStudent": false,
+        "joinedAt": "2023-11-08"
+    },
+    {
+        "id": "cus-009",
+        "fullName": "Đặng Mỹ Duyên",
+        "phone": "0901000009",
+        "email": "duyen.dang@example.vn",
+        "tier": "silver",
+        "points": 780,
+        "accumulatedSpendCurrentAndPreviousYear": 8100000,
+        "segmentTags": [
+            "apple-ecosystem"
+        ],
+        "isStudent": false,
+        "joinedAt": "2024-04-17"
+    },
+    {
+        "id": "cus-010",
+        "fullName": "Ngô Quốc Bảo",
+        "phone": "0901000010",
+        "email": "bao.ngo@example.vn",
+        "tier": "standard",
+        "points": 0,
+        "accumulatedSpendCurrentAndPreviousYear": 0,
+        "segmentTags": [],
+        "isStudent": false,
+        "joinedAt": "2025-11-28"
+    }
+]
