@@ -1,0 +1,367 @@
+import {
+    Body,
+    Controller,
+    Get,
+    Inject,
+    Param,
+    ParseUUIDPipe,
+    Patch,
+    Post,
+    Query,
+    SetMetadata,
+} from "@nestjs/common";
+import { MarketingAutomationService } from "../../application/marketing-automation.service";
+import type {
+    BasketLine,
+    CampaignStatus,
+    CampaignType,
+    PromoRule,
+} from "../../domain/marketing-automation";
+import { MARKETING_AUTOMATION_PERMISSION } from "./permission";
+
+interface CampaignBody {
+    name: string;
+    type?: CampaignType;
+    channels?: string[];
+    startsAt: number;
+    endsAt: number;
+    priority?: number;
+    stackable?: boolean;
+    rules: PromoRule[];
+    actorId?: string;
+}
+
+interface VoucherBody {
+    code: string;
+    campaignId?: string;
+    discountKind: "percent" | "fixed";
+    percentOff?: number;
+    fixedOff?: number;
+    maxDiscount?: number;
+    minSubtotal?: number;
+    maxUses: number;
+    perCustomerLimit?: number;
+    startsAt?: number;
+    endsAt?: number;
+    actorId?: string;
+}
+
+interface EvaluateBody {
+    lines: BasketLine[];
+    channel?: string;
+    paymentMethod?: string;
+    customerId?: string;
+    customerSegmentIds?: string[];
+    voucherCode?: string;
+    at?: number;
+}
+
+/**
+ * Marketing automation API (MKT): campaigns and their promotion rules,
+ * vouchers, the basket evaluation the sales channels call, and flash
+ * sales with slot quotas (GAP-04 + GAP-07).
+ */
+@Controller({ path: "orgs/:orgId/marketing", version: "1" })
+export class MarketingAutomationController {
+    constructor(
+        @Inject(MarketingAutomationService)
+        private readonly marketing: MarketingAutomationService,
+    ) {}
+
+    @Post("campaigns")
+    @SetMetadata(MARKETING_AUTOMATION_PERMISSION, "marketing-automation.manage")
+    async createCampaign(
+        @Param("orgId", new ParseUUIDPipe()) orgId: string,
+        @Body() body: CampaignBody,
+    ) {
+        return {
+            data: this.marketing.createCampaign(orgId, body, {
+                actorId: body.actorId,
+            }),
+        };
+    }
+
+    @Get("campaigns")
+    @SetMetadata(MARKETING_AUTOMATION_PERMISSION, "marketing-automation.read")
+    async listCampaigns(
+        @Param("orgId", new ParseUUIDPipe()) orgId: string,
+        @Query("status") status?: CampaignStatus,
+        @Query("type") type?: CampaignType,
+        @Query("page") page?: string,
+        @Query("pageSize") pageSize?: string,
+    ) {
+        return {
+            data: this.marketing.listCampaigns(
+                orgId,
+                { status, type },
+                { page, pageSize },
+            ),
+        };
+    }
+
+    @Get("campaigns/:campaignId")
+    @SetMetadata(MARKETING_AUTOMATION_PERMISSION, "marketing-automation.read")
+    async getCampaign(
+        @Param("orgId", new ParseUUIDPipe()) orgId: string,
+        @Param("campaignId", new ParseUUIDPipe()) campaignId: string,
+    ) {
+        return { data: this.marketing.getCampaign(orgId, campaignId) };
+    }
+
+    @Patch("campaigns/:campaignId")
+    @SetMetadata(MARKETING_AUTOMATION_PERMISSION, "marketing-automation.manage")
+    async updateCampaign(
+        @Param("orgId", new ParseUUIDPipe()) orgId: string,
+        @Param("campaignId", new ParseUUIDPipe()) campaignId: string,
+        @Body() body: Partial<CampaignBody>,
+    ) {
+        return {
+            data: this.marketing.updateCampaign(orgId, campaignId, body, {
+                actorId: body.actorId,
+            }),
+        };
+    }
+
+    @Post("campaigns/:campaignId/activate")
+    @SetMetadata(MARKETING_AUTOMATION_PERMISSION, "marketing-automation.manage")
+    async activateCampaign(
+        @Param("orgId", new ParseUUIDPipe()) orgId: string,
+        @Param("campaignId", new ParseUUIDPipe()) campaignId: string,
+        @Body() body: { actorId?: string },
+    ) {
+        return {
+            data: this.marketing.activateCampaign(orgId, campaignId, {
+                actorId: body?.actorId,
+            }),
+        };
+    }
+
+    @Post("campaigns/:campaignId/pause")
+    @SetMetadata(MARKETING_AUTOMATION_PERMISSION, "marketing-automation.manage")
+    async pauseCampaign(
+        @Param("orgId", new ParseUUIDPipe()) orgId: string,
+        @Param("campaignId", new ParseUUIDPipe()) campaignId: string,
+        @Body() body: { actorId?: string },
+    ) {
+        return {
+            data: this.marketing.pauseCampaign(orgId, campaignId, {
+                actorId: body?.actorId,
+            }),
+        };
+    }
+
+    @Post("campaigns/:campaignId/end")
+    @SetMetadata(MARKETING_AUTOMATION_PERMISSION, "marketing-automation.manage")
+    async endCampaign(
+        @Param("orgId", new ParseUUIDPipe()) orgId: string,
+        @Param("campaignId", new ParseUUIDPipe()) campaignId: string,
+        @Body() body: { actorId?: string },
+    ) {
+        return {
+            data: this.marketing.endCampaign(orgId, campaignId, {
+                actorId: body?.actorId,
+            }),
+        };
+    }
+
+    @Post("vouchers")
+    @SetMetadata(MARKETING_AUTOMATION_PERMISSION, "marketing-automation.manage")
+    async createVoucher(
+        @Param("orgId", new ParseUUIDPipe()) orgId: string,
+        @Body() body: VoucherBody,
+    ) {
+        return {
+            data: this.marketing.createVoucher(orgId, body, {
+                actorId: body.actorId,
+            }),
+        };
+    }
+
+    @Get("vouchers")
+    @SetMetadata(MARKETING_AUTOMATION_PERMISSION, "marketing-automation.read")
+    async listVouchers(
+        @Param("orgId", new ParseUUIDPipe()) orgId: string,
+        @Query("status") status?: string,
+        @Query("page") page?: string,
+        @Query("pageSize") pageSize?: string,
+    ) {
+        return {
+            data: this.marketing.listVouchers(
+                orgId,
+                {
+                    status:
+                        status === "active" || status === "disabled"
+                            ? status
+                            : undefined,
+                },
+                { page, pageSize },
+            ),
+        };
+    }
+
+    @Get("vouchers/:voucherId")
+    @SetMetadata(MARKETING_AUTOMATION_PERMISSION, "marketing-automation.read")
+    async getVoucher(
+        @Param("orgId", new ParseUUIDPipe()) orgId: string,
+        @Param("voucherId", new ParseUUIDPipe()) voucherId: string,
+    ) {
+        return { data: this.marketing.getVoucher(orgId, voucherId) };
+    }
+
+    @Post("vouchers/:voucherId/disable")
+    @SetMetadata(MARKETING_AUTOMATION_PERMISSION, "marketing-automation.manage")
+    async disableVoucher(
+        @Param("orgId", new ParseUUIDPipe()) orgId: string,
+        @Param("voucherId", new ParseUUIDPipe()) voucherId: string,
+        @Body() body: { actorId?: string },
+    ) {
+        return {
+            data: this.marketing.disableVoucher(orgId, voucherId, {
+                actorId: body?.actorId,
+            }),
+        };
+    }
+
+    @Post("vouchers/redeem")
+    @SetMetadata(MARKETING_AUTOMATION_PERMISSION, "marketing-automation.manage")
+    async redeemVoucher(
+        @Param("orgId", new ParseUUIDPipe()) orgId: string,
+        @Body()
+        body: {
+            code: string;
+            customerId?: string;
+            orderReference: string;
+            discount: number;
+            at?: number;
+            actorId?: string;
+        },
+    ) {
+        return {
+            data: this.marketing.redeemVoucher(orgId, body, {
+                actorId: body.actorId,
+            }),
+        };
+    }
+
+    @Get("redemptions")
+    @SetMetadata(MARKETING_AUTOMATION_PERMISSION, "marketing-automation.read")
+    async listRedemptions(
+        @Param("orgId", new ParseUUIDPipe()) orgId: string,
+        @Query("voucherId") voucherId?: string,
+        @Query("customerId") customerId?: string,
+        @Query("page") page?: string,
+        @Query("pageSize") pageSize?: string,
+    ) {
+        return {
+            data: this.marketing.listRedemptions(
+                orgId,
+                { voucherId, customerId },
+                { page, pageSize },
+            ),
+        };
+    }
+
+    @Post("evaluate")
+    @SetMetadata(MARKETING_AUTOMATION_PERMISSION, "marketing-automation.read")
+    async evaluate(
+        @Param("orgId", new ParseUUIDPipe()) orgId: string,
+        @Body() body: EvaluateBody,
+    ) {
+        return {
+            data: this.marketing.evaluatePromotions(orgId, body.lines, body),
+        };
+    }
+
+    @Post("flash-sales")
+    @SetMetadata(MARKETING_AUTOMATION_PERMISSION, "marketing-automation.manage")
+    async createFlashSaleItem(
+        @Param("orgId", new ParseUUIDPipe()) orgId: string,
+        @Body()
+        body: {
+            campaignId: string;
+            sku: string;
+            campaignPrice: number;
+            quota: number;
+            actorId?: string;
+        },
+    ) {
+        return {
+            data: this.marketing.createFlashSaleItem(orgId, body, {
+                actorId: body.actorId,
+            }),
+        };
+    }
+
+    @Get("flash-sales")
+    @SetMetadata(MARKETING_AUTOMATION_PERMISSION, "marketing-automation.read")
+    async listFlashSaleItems(
+        @Param("orgId", new ParseUUIDPipe()) orgId: string,
+        @Query("campaignId") campaignId?: string,
+        @Query("page") page?: string,
+        @Query("pageSize") pageSize?: string,
+    ) {
+        return {
+            data: this.marketing.listFlashSaleItems(
+                orgId,
+                { campaignId },
+                { page, pageSize },
+            ),
+        };
+    }
+
+    @Get("flash-sales/:itemId")
+    @SetMetadata(MARKETING_AUTOMATION_PERMISSION, "marketing-automation.read")
+    async getFlashSaleItem(
+        @Param("orgId", new ParseUUIDPipe()) orgId: string,
+        @Param("itemId", new ParseUUIDPipe()) itemId: string,
+    ) {
+        return { data: this.marketing.getFlashSaleItem(orgId, itemId) };
+    }
+
+    @Post("flash-sales/:itemId/reserve")
+    @SetMetadata(MARKETING_AUTOMATION_PERMISSION, "marketing-automation.manage")
+    async reserveFlashSale(
+        @Param("orgId", new ParseUUIDPipe()) orgId: string,
+        @Param("itemId", new ParseUUIDPipe()) itemId: string,
+        @Body()
+        body: { quantity: number; orderReference: string; actorId?: string },
+    ) {
+        return {
+            data: this.marketing.reserveFlashSale(orgId, itemId, body, {
+                actorId: body.actorId,
+            }),
+        };
+    }
+
+    @Post("flash-sales/reservations/:reservationId/confirm")
+    @SetMetadata(MARKETING_AUTOMATION_PERMISSION, "marketing-automation.manage")
+    async confirmFlashSaleReservation(
+        @Param("orgId", new ParseUUIDPipe()) orgId: string,
+        @Param("reservationId", new ParseUUIDPipe()) reservationId: string,
+        @Body() body: { actorId?: string },
+    ) {
+        return {
+            data: this.marketing.confirmFlashSaleReservation(
+                orgId,
+                reservationId,
+                { actorId: body?.actorId },
+            ),
+        };
+    }
+
+    @Post("flash-sales/reservations/:reservationId/release")
+    @SetMetadata(MARKETING_AUTOMATION_PERMISSION, "marketing-automation.manage")
+    async releaseFlashSaleReservation(
+        @Param("orgId", new ParseUUIDPipe()) orgId: string,
+        @Param("reservationId", new ParseUUIDPipe()) reservationId: string,
+        @Body() body: { actorId?: string },
+    ) {
+        return {
+            data: this.marketing.releaseFlashSaleReservation(
+                orgId,
+                reservationId,
+                { actorId: body?.actorId },
+            ),
+        };
+    }
+}
