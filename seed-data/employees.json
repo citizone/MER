@@ -1,0 +1,374 @@
+{
+    "departments": [
+        {
+            "id": "dept-store-mgmt",
+            "name": "Quản lý cửa hàng",
+            "scope": "store"
+        },
+        {
+            "id": "dept-sales",
+            "name": "Bán hàng & tư vấn",
+            "scope": "store"
+        },
+        {
+            "id": "dept-cashier",
+            "name": "Thu ngân & kế toán cửa hàng",
+            "scope": "store"
+        },
+        {
+            "id": "dept-technical",
+            "name": "Kỹ thuật & bảo hành tại quầy",
+            "scope": "store"
+        },
+        {
+            "id": "dept-warehouse",
+            "name": "Kho cửa hàng & kho trung tâm",
+            "scope": "store-and-central"
+        },
+        {
+            "id": "dept-delivery",
+            "name": "Giao nhận",
+            "scope": "store"
+        },
+        {
+            "id": "dept-service-center",
+            "name": "Trung tâm bảo hành / dịch vụ",
+            "scope": "central"
+        },
+        {
+            "id": "dept-head-office",
+            "name": "Văn phòng: kế toán, nhân sự, mua hàng, IT",
+            "scope": "head-office"
+        }
+    ],
+    "positions": [
+        {
+            "id": "pos-store-manager",
+            "title": "Cửa hàng trưởng",
+            "departmentId": "dept-store-mgmt",
+            "responsibilities": [
+                "Doanh số cửa hàng",
+                "Quản lý hàng hóa, tiền, tài sản",
+                "Điều phối các bộ phận: bán hàng, kho, kỹ thuật, kế toán, bảo vệ",
+                "Đào tạo đội ngũ"
+            ]
+        },
+        {
+            "id": "pos-sales-consultant",
+            "title": "Nhân viên tư vấn bán hàng",
+            "departmentId": "dept-sales",
+            "responsibilities": [
+                "Tư vấn & bán hàng theo chỉ tiêu doanh số",
+                "Trưng bày, vệ sinh khu vực phụ trách",
+                "Phối hợp kiểm kê định kỳ",
+                "Hỗ trợ thu ngân khi cần"
+            ]
+        },
+        {
+            "id": "pos-cashier",
+            "title": "Nhân viên thu ngân",
+            "departmentId": "dept-cashier",
+            "responsibilities": [
+                "Thu tiền, xuất hóa đơn",
+                "Đối chiếu tiền cuối ca",
+                "Thu hộ tiện ích, bán sim/thẻ cào",
+                "Hỗ trợ điều chuyển & kiểm kê hàng hóa"
+            ]
+        },
+        {
+            "id": "pos-technician",
+            "title": "Kỹ thuật viên",
+            "departmentId": "dept-technical",
+            "responsibilities": [
+                "Cài đặt, dán màn hình, hỗ trợ kỹ thuật tại quầy",
+                "Tiếp nhận bảo hành, kiểm tra máy",
+                "Hỗ trợ kho kiểm tra thiết bị nhập"
+            ]
+        },
+        {
+            "id": "pos-warehouse-staff",
+            "title": "Nhân viên kho",
+            "departmentId": "dept-warehouse",
+            "responsibilities": [
+                "Nhập/xuất/điều chuyển hàng",
+                "Kiểm kê định kỳ",
+                "Soạn hàng cho đơn online & giao nhận"
+            ]
+        },
+        {
+            "id": "pos-shipper",
+            "title": "Nhân viên giao nhận",
+            "departmentId": "dept-delivery",
+            "responsibilities": [
+                "Giao hàng tận nhà",
+                "Thu COD và nộp lại theo ca",
+                "Thu bằng chứng giao hàng"
+            ]
+        },
+        {
+            "id": "pos-service-technician",
+            "title": "Kỹ thuật viên trung tâm bảo hành",
+            "departmentId": "dept-service-center",
+            "responsibilities": [
+                "Chẩn đoán & sửa chữa",
+                "Xử lý phiếu bảo hành",
+                "Lắp đặt/nâng cấp tại nhà khách"
+            ]
+        },
+        {
+            "id": "pos-accountant",
+            "title": "Kế toán tổng hợp",
+            "departmentId": "dept-head-office",
+            "responsibilities": [
+                "Hạch toán, đối soát ngân hàng",
+                "Công nợ nhà cung cấp",
+                "Báo cáo thuế"
+            ]
+        },
+        {
+            "id": "pos-buyer",
+            "title": "Nhân viên mua hàng",
+            "departmentId": "dept-head-office",
+            "responsibilities": [
+                "Đặt hàng nhà cung cấp",
+                "Theo dõi giá & chương trình hãng"
+            ]
+        }
+    ],
+    "employees": [
+        {
+            "employeeCode": "NV0001",
+            "fullName": "Trần Quốc Huy",
+            "positionId": "pos-store-manager",
+            "departmentId": "dept-store-mgmt",
+            "storeId": "wh-hcm-q1",
+            "contractType": "indefinite",
+            "baseSalary": 18000000,
+            "allowances": {
+                "meal": 1000000
+            },
+            "bonusScheme": "theo doanh số & vận hành cửa hàng",
+            "shiftPattern": "fixed-day",
+            "startDate": "2021-04-01",
+            "payrollNote": "Lương cơ bản + phụ cấp cơm trưa + thưởng KPI/CSKH; lương tháng 13 theo chính sách năm"
+        },
+        {
+            "employeeCode": "NV0002",
+            "fullName": "Nguyễn Thị Mai Anh",
+            "positionId": "pos-sales-consultant",
+            "departmentId": "dept-sales",
+            "storeId": "wh-hcm-q1",
+            "contractType": "indefinite",
+            "baseSalary": 7000000,
+            "allowances": {
+                "meal": 800000
+            },
+            "bonusScheme": "hoa hồng + thưởng KPI theo doanh số cá nhân",
+            "shiftPattern": "rotating",
+            "startDate": "2023-09-15",
+            "payrollNote": "Lương cơ bản + phụ cấp cơm trưa + thưởng KPI/CSKH; lương tháng 13 theo chính sách năm"
+        },
+        {
+            "employeeCode": "NV0003",
+            "fullName": "Lê Văn Đức",
+            "positionId": "pos-sales-consultant",
+            "departmentId": "dept-sales",
+            "storeId": "wh-hcm-q1",
+            "contractType": "indefinite",
+            "baseSalary": 7000000,
+            "allowances": {
+                "meal": 800000
+            },
+            "bonusScheme": "hoa hồng + thưởng KPI theo doanh số cá nhân",
+            "shiftPattern": "rotating",
+            "startDate": "2024-02-01",
+            "payrollNote": "Lương cơ bản + phụ cấp cơm trưa + thưởng KPI/CSKH; lương tháng 13 theo chính sách năm"
+        },
+        {
+            "employeeCode": "NV0004",
+            "fullName": "Phạm Ngọc Trâm",
+            "positionId": "pos-cashier",
+            "departmentId": "dept-cashier",
+            "storeId": "wh-hcm-q1",
+            "contractType": "indefinite",
+            "baseSalary": 7500000,
+            "allowances": {
+                "meal": 800000
+            },
+            "bonusScheme": "thưởng CSKH",
+            "shiftPattern": "rotating",
+            "startDate": "2022-11-20",
+            "payrollNote": "Lương cơ bản + phụ cấp cơm trưa + thưởng KPI/CSKH; lương tháng 13 theo chính sách năm"
+        },
+        {
+            "employeeCode": "NV0005",
+            "fullName": "Đỗ Thanh Sơn",
+            "positionId": "pos-technician",
+            "departmentId": "dept-technical",
+            "storeId": "wh-hcm-q1",
+            "contractType": "indefinite",
+            "baseSalary": 8500000,
+            "allowances": {
+                "meal": 800000
+            },
+            "bonusScheme": "thưởng theo số phiếu dịch vụ hoàn thành",
+            "shiftPattern": "rotating",
+            "startDate": "2023-01-10",
+            "payrollNote": "Lương cơ bản + phụ cấp cơm trưa + thưởng KPI/CSKH; lương tháng 13 theo chính sách năm"
+        },
+        {
+            "employeeCode": "NV0006",
+            "fullName": "Vũ Đình Khoa",
+            "positionId": "pos-warehouse-staff",
+            "departmentId": "dept-warehouse",
+            "storeId": "wh-hcm-q1",
+            "contractType": "indefinite",
+            "baseSalary": 7000000,
+            "allowances": {
+                "meal": 800000
+            },
+            "bonusScheme": "thưởng kiểm kê & độ chính xác kho",
+            "shiftPattern": "rotating",
+            "startDate": "2024-05-06",
+            "payrollNote": "Lương cơ bản + phụ cấp cơm trưa + thưởng KPI/CSKH; lương tháng 13 theo chính sách năm"
+        },
+        {
+            "employeeCode": "NV0007",
+            "fullName": "Hoàng Anh Tuấn",
+            "positionId": "pos-shipper",
+            "departmentId": "dept-delivery",
+            "storeId": "wh-hcm-q1",
+            "contractType": "indefinite",
+            "baseSalary": 7500000,
+            "allowances": {
+                "meal": 800000
+            },
+            "bonusScheme": "theo số đơn giao thành công",
+            "shiftPattern": "rotating",
+            "startDate": "2024-08-19",
+            "payrollNote": "Lương cơ bản + phụ cấp cơm trưa + thưởng KPI/CSKH; lương tháng 13 theo chính sách năm"
+        },
+        {
+            "employeeCode": "NV0008",
+            "fullName": "Bùi Thị Thu Hiền",
+            "positionId": "pos-store-manager",
+            "departmentId": "dept-store-mgmt",
+            "storeId": "wh-hn-cg",
+            "contractType": "indefinite",
+            "baseSalary": 17000000,
+            "allowances": {
+                "meal": 1000000
+            },
+            "bonusScheme": "theo doanh số & vận hành cửa hàng",
+            "shiftPattern": "fixed-day",
+            "startDate": "2022-03-01",
+            "payrollNote": "Lương cơ bản + phụ cấp cơm trưa + thưởng KPI/CSKH; lương tháng 13 theo chính sách năm"
+        },
+        {
+            "employeeCode": "NV0009",
+            "fullName": "Đặng Quang Vinh",
+            "positionId": "pos-sales-consultant",
+            "departmentId": "dept-sales",
+            "storeId": "wh-hn-cg",
+            "contractType": "indefinite",
+            "baseSalary": 7000000,
+            "allowances": {
+                "meal": 800000
+            },
+            "bonusScheme": "hoa hồng + thưởng KPI theo doanh số cá nhân",
+            "shiftPattern": "rotating",
+            "startDate": "2023-12-01",
+            "payrollNote": "Lương cơ bản + phụ cấp cơm trưa + thưởng KPI/CSKH; lương tháng 13 theo chính sách năm"
+        },
+        {
+            "employeeCode": "NV0010",
+            "fullName": "Ngô Phương Thảo",
+            "positionId": "pos-cashier",
+            "departmentId": "dept-cashier",
+            "storeId": "wh-hn-cg",
+            "contractType": "indefinite",
+            "baseSalary": 7500000,
+            "allowances": {
+                "meal": 800000
+            },
+            "bonusScheme": "thưởng CSKH",
+            "shiftPattern": "rotating",
+            "startDate": "2024-04-15",
+            "payrollNote": "Lương cơ bản + phụ cấp cơm trưa + thưởng KPI/CSKH; lương tháng 13 theo chính sách năm"
+        },
+        {
+            "employeeCode": "NV0011",
+            "fullName": "Trịnh Văn Long",
+            "positionId": "pos-warehouse-staff",
+            "departmentId": "dept-warehouse",
+            "storeId": "wh-dn-hc",
+            "contractType": "indefinite",
+            "baseSalary": 7000000,
+            "allowances": {
+                "meal": 800000
+            },
+            "bonusScheme": "thưởng kiểm kê & độ chính xác kho",
+            "shiftPattern": "rotating",
+            "startDate": "2023-07-24",
+            "payrollNote": "Lương cơ bản + phụ cấp cơm trưa + thưởng KPI/CSKH; lương tháng 13 theo chính sách năm"
+        },
+        {
+            "employeeCode": "NV0012",
+            "fullName": "Lý Minh Châu",
+            "positionId": "pos-service-technician",
+            "departmentId": "dept-service-center",
+            "storeId": "svc-center-hcm",
+            "contractType": "indefinite",
+            "baseSalary": 11000000,
+            "allowances": {
+                "meal": 800000
+            },
+            "bonusScheme": "theo số phiếu sửa chữa/bảo hành hoàn thành",
+            "shiftPattern": "fixed-day",
+            "startDate": "2021-10-11",
+            "payrollNote": "Lương cơ bản + phụ cấp cơm trưa + thưởng KPI/CSKH; lương tháng 13 theo chính sách năm"
+        },
+        {
+            "employeeCode": "NV0013",
+            "fullName": "Phan Hải Yến",
+            "positionId": "pos-accountant",
+            "departmentId": "dept-head-office",
+            "storeId": "ho-hcm",
+            "contractType": "indefinite",
+            "baseSalary": 15000000,
+            "allowances": {
+                "meal": 1000000
+            },
+            "bonusScheme": "thưởng KPI phòng ban",
+            "shiftPattern": "fixed-day",
+            "startDate": "2020-08-03",
+            "payrollNote": "Lương cơ bản + phụ cấp cơm trưa + thưởng KPI/CSKH; lương tháng 13 theo chính sách năm"
+        },
+        {
+            "employeeCode": "NV0014",
+            "fullName": "Chu Đức Mạnh",
+            "positionId": "pos-buyer",
+            "departmentId": "dept-head-office",
+            "storeId": "ho-hcm",
+            "contractType": "indefinite",
+            "baseSalary": 16000000,
+            "allowances": {
+                "meal": 1000000
+            },
+            "bonusScheme": "thưởng KPI phòng ban",
+            "shiftPattern": "fixed-day",
+            "startDate": "2022-06-27",
+            "payrollNote": "Lương cơ bản + phụ cấp cơm trưa + thưởng KPI/CSKH; lương tháng 13 theo chính sách năm"
+        }
+    ],
+    "staffingModels": [
+        {
+            "model": "specialized-roles",
+            "description": "Mỗi vai trò chuyên trách (bán hàng / thu ngân / kỹ thuật / kho) dưới cửa hàng trưởng — quan sát ở chuỗi thiên về PC/laptop và showroom lớn."
+        },
+        {
+            "model": "all-in-one",
+            "description": "Nhân viên siêu thị đa nhiệm: tư vấn + thu ngân + cài đặt + giao hàng, tác nghiệp qua smartphone, ca xoay — quan sát ở chuỗi siêu thị quy mô rất lớn."
+        }
+    ]
+}

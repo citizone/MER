@@ -1,4 +1,4 @@
-# Seed Data — Dữ liệu mẫu bán lẻ điện tử (ARCH-25)
+# Seed Data — Dữ liệu mẫu bán lẻ điện tử (ARCH-25, mở rộng ARCH-27)
 
 Thư mục này chứa dữ liệu mẫu gốc do nhóm MER-ERP tự soạn, dùng để nạp thử
 và kiểm thử các luồng xử lý của hệ thống (catalog → tồn kho → bán hàng đa
@@ -7,13 +7,20 @@ kênh → giao hàng/COD → công nợ → chăm sóc khách hàng).
 ## Nguồn tham chiếu
 
 Cấu trúc dữ liệu và các cơ chế vận hành được mô phỏng theo nghiên cứu công
-khai ngày 2026-12-03 trên website bán lẻ điện tử `cellphones.com.vn`
-(trang chủ, trang danh mục, trang sản phẩm, các trang chính sách giao
-hàng / đổi trả / bảo hành, chương trình khách hàng thân thiết, thu cũ đổi
-mới, trả góp). Chỉ lấy **cấu trúc và dữ kiện**: cây danh mục, tên hãng,
-tên model sản phẩm thật, mặt bằng giá tham chiếu (đã làm tròn), và các cơ
-chế (biến thể dung lượng/màu, hạng thành viên theo chi tiêu tích lũy, trợ
-giá thu cũ theo model, dải khoảng cách giao hàng...).
+khai ngày 2026-12-03 trên **ba** website bán lẻ điện tử lớn của Việt Nam:
+`cellphones.com.vn`, `phongvu.vn` và `thegioididong.com` (trang chủ, trang
+danh mục, trang sản phẩm, các trang chính sách giao hàng / đổi trả / bảo
+hành, chương trình khách hàng thân thiết, thu cũ đổi mới, trả góp, và
+thông tin tuyển dụng / giới thiệu doanh nghiệp công khai). Điểm chung của
+3 nguồn được coi là chuẩn vận hành ngành; điểm riêng từng bên (ví dụ cửa
+sổ đổi trả 10 ngày vs 30 ngày, ngưỡng miễn phí giao hàng 300.000đ vs
+5.000.000đ, mô hình nhân viên chuyên trách vs đa nhiệm, hạng thành viên
+theo tier vs điểm đổi tiền xuyên chuỗi) được ghi nhận như biến thể mà hệ
+thống cần cấu hình linh hoạt — xem `GAP-ANALYSIS.md`. Chỉ lấy **cấu trúc
+và dữ kiện**: cây danh mục, tên hãng, tên model sản phẩm thật, mặt bằng
+giá tham chiếu (đã làm tròn), và các cơ chế (biến thể dung lượng/màu,
+hạng thành viên theo chi tiêu tích lũy, trợ giá thu cũ theo model, dải
+khoảng cách giao hàng...).
 
 Không sao chép văn bản marketing hay mô tả sản phẩm của bên tham chiếu,
 không dùng hình ảnh, và không dùng thương hiệu của nhà bán lẻ đó trong dữ
@@ -38,6 +45,9 @@ hàng của MER tham chiếu hàng hóa theo SKU.
 | `inventory.json` | 3 kho/cửa hàng (TP.HCM, Hà Nội, Đà Nẵng) × tồn theo SKU (`onHand` / `reserved`), gồm cả SKU hết hàng tại một số cửa hàng | catalog-inventory, advanced-warehouse, omnichannel |
 | `orders.json` | 8 đơn đa kênh (POS, web, sàn TMĐT) với trạng thái: hoàn thành, đang giao COD, trả góp đang hoạt động, trả hàng, đổi hàng bù chênh, đặt trước có cọc + thu cũ, nhận tại cửa hàng | pos-sales, omnichannel, finance-receivables, delivery-cod |
 | `promotions.json` | 11 cơ chế khuyến mãi dạng quy tắc: giảm %, voucher số tiền, ưu đãi theo phương thức thanh toán, quà tặng, trả góp 0%, trợ giá thu cũ theo model, giảm thêm theo hạng, ưu đãi học sinh/giáo viên, flash sale, đặt trước, cam kết thu lại | pos-sales, omnichannel, customer-crm, marketing-automation (tương lai) |
+| `employees.json` | 8 phòng ban / 9 chức danh / 14 nhân viên mẫu theo cơ cấu cửa hàng bán lẻ (cửa hàng trưởng, tư vấn bán hàng, thu ngân, kỹ thuật, kho, giao nhận, kỹ thuật viên trung tâm bảo hành, kế toán, mua hàng); lương cơ bản + phụ cấp cơm + thưởng KPI; hai mô hình staffing (chuyên trách / đa nhiệm) | hrm-payroll, performance |
+| `cashflow.json` | 16 dòng tiền điển hình của cửa hàng/chuỗi (bán tiền mặt/điện tử, VAT đầu ra, giải ngân trả góp & BNPL, nộp COD, cọc đặt trước, thu hộ tiện ích, phí dịch vụ, hoàn tiền, trả nhà cung cấp, lương, bảo hiểm/thuế, chi phí vận hành, phí kênh) ánh xạ tài khoản kế toán MER | accounting, finance-receivables |
+| `company.json` | Doanh nghiệp mẫu: hội sở + kho trung tâm, 3 cửa hàng, 1 trung tâm bảo hành/dịch vụ, văn phòng; 3 dòng liên đơn vị (điều chuyển hàng, định tuyến bảo hành, điểm xuyên cửa hàng) | multi-company |
 | `GAP-ANALYSIS.md` | Đối chiếu luồng thực tế với năng lực MER-ERP hiện tại và danh sách việc còn thiếu/sai (ARCH-26) | architecture-operations (theo dõi) |
 
 ## Cách dùng để kiểm thử luồng

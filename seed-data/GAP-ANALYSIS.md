@@ -3,7 +3,9 @@
 Ngày đối chiếu: 2026-12-03. Nguồn thực tế: nghiên cứu công khai trên
 `cellphones.com.vn` (trang chủ, danh mục, sản phẩm, chính sách giao hàng /
 đổi trả / bảo hành, chương trình thành viên, thu cũ đổi mới, trả góp —
-xem `README.md` của thư mục này). Phía MER: `module-catalog` và tài liệu
+xem `README.md` của thư mục này), mở rộng thêm `phongvu.vn` và
+`thegioididong.com` ở mục "Bổ sung đối chiếu 3 nguồn (ARCH-27)" cuối
+tài liệu này. Phía MER: `module-catalog` và tài liệu
 `docs/modules/*.md` trên nhánh develop tại thời điểm đối chiếu (24 module
 code, sau Batch 4 Wave A).
 
@@ -249,3 +251,144 @@ chưa đủ/khác cơ chế thực tế).
    từ POS/INV), GAP-10 + GAP-11 (giao hàng & nhận tại cửa hàng).
 5. GAP-05 + GAP-06 (hoàn thiện vòng đời điểm/hạng), GAP-08
    (pre-order), GAP-14 (theo Wave B).
+
+---
+
+## Bổ sung đối chiếu 3 nguồn (ARCH-27)
+
+Bổ sung từ `phongvu.vn` (chuỗi thiên về PC/laptop/linh kiện, showroom
+chuyên sâu) và `thegioididong.com` (tập đoàn đa chuỗi, hàng nghìn siêu
+thị, nhân viên đa nhiệm). **Điểm chung 3 nguồn** — xác nhận các gap
+GAP-01..15 là chuẩn ngành, không phải đặc thù một nhà bán lẻ: biến thể
+dung lượng/màu + thuộc tính có cấu trúc; trả góp nhiều kênh là nút mua
+chính; khuyến mãi xếp chồng (giảm giá + quà tặng + mã nhập + ưu đãi
+thanh toán); bảo hành theo serial với cửa sổ đổi mới đầu kỳ; giao hàng
+theo ngưỡng giá trị đơn; thu cũ ở cả 3 nhà.
+
+**Điểm riêng từng bên = biến thể cần cấu hình, không hard-code:**
+cửa sổ đổi trả 10 ngày (Phong Vũ) vs 30 ngày (CellphoneS); ngưỡng miễn
+phí giao hàng 5.000.000đ + phí 25.000đ (Phong Vũ) vs 300.000đ
+(CellphoneS); thành viên theo tier + % giảm theo hạng (CellphoneS) vs
+điểm đổi tiền 1 điểm = 1đ dùng xuyên chuỗi + ví voucher (MWG); nhân
+viên chuyên trách từng vai trò (Phong Vũ) vs đa nhiệm all-in-one
+(MWG); PC lắp ráp theo cấu hình khách chọn (Phong Vũ).
+
+### Cập nhật các gap đã có theo bằng chứng 3 nguồn
+
+- **GAP-02 (trả góp):** bổ sung biến thể "ví trả sau / thẻ đồng thương
+  hiệu do chính chuỗi phát hành cùng đối tác ngân hàng" (hạn mức công
+  bố tới 60–200 triệu) và điều kiện tối thiểu theo kênh (vd trả góp
+  thẻ chỉ áp đơn từ 3.000.000đ ở một nhà bán lẻ). Module: pos-sales,
+  finance-receivables.
+- **GAP-05/GAP-06 (thành viên & điểm):** phải hỗ trợ **cả hai mô
+  hình** cấu hình được: (a) tier theo chi tiêu tích lũy + % giảm theo
+  hạng; (b) điểm đổi tiền theo tỷ lệ cố định (1 điểm = 1đ), tích điểm
+  bằng QR/mã định danh tại quầy, điểm tạm tính hiển thị ngay trên
+  trang sản phẩm, và **ví voucher tập trung** ("quà của tôi"). Module:
+  customer-crm, pos-sales, product-seo.
+- **GAP-07 (flash sale):** bổ sung cơ chế hiển thị quota dạng
+  "suất": tổng suất, đã bán, trạng thái "cháy suất", khung giờ bắt
+  đầu/kết thúc có đếm ngược. Module: marketing-automation,
+  product-seo.
+- **GAP-08 (đặt trước):** mở rộng thành **đặt cọc & giữ hàng** nói
+  chung (một nhà bán lẻ có quy định riêng cho giữ hàng tại cửa hàng,
+  không chỉ pre-order sản phẩm sắp ra mắt). Module: omnichannel,
+  pos-sales.
+- **GAP-09 (bảo hành):** bổ sung: bảo hành **theo từng linh kiện**
+  cho PC lắp ráp (thời hạn khác nhau theo linh kiện, tới 36 tháng);
+  **gói dịch vụ bảo hành/sửa chữa tận nơi** bán thu phí; mô hình
+  **trung tâm bảo hành chuyên trách riêng** tiếp nhận từ mọi cửa hàng
+  (một tập đoàn có hẳn công ty dịch vụ riêng). Module:
+  support-warranty, catalog-inventory.
+- **GAP-10 (phí giao hàng):** khẳng định bảng phí phải **cấu hình
+  theo tenant**: ngưỡng miễn phí và mức phí dưới ngưỡng khác nhau rõ
+  rệt giữa các nhà bán lẻ. Module: delivery-cod.
+- **GAP-12 (đổi trả):** cửa sổ và điều kiện đổi trả khác nhau theo
+  nhà bán lẻ (10 vs 30 ngày) → chính sách đổi trả là **dữ liệu cấu
+  hình theo tenant/nhóm hàng**, không phải hằng số trong code. Module:
+  pos-sales.
+
+### GAP-16 — PC cấu hình tùy chỉnh (build-to-order) & bảo hành theo linh kiện
+- **Mức độ:** thiếu hẳn (ở kênh bán lẻ).
+- **Thực tế:** khách tự chọn linh kiện (CPU/main/RAM/VGA/SSD...) tại
+  công cụ "xây dựng cấu hình", cửa hàng lắp ráp miễn phí, bán như một
+  sản phẩm hoàn chỉnh nhưng bảo hành tách theo từng linh kiện với
+  thời hạn riêng; PC lắp ráp không đổi trả nguyên bộ, chỉ xử lý theo
+  linh kiện.
+- **MER hiện tại:** manufacturing-quality có BOM và lệnh sản xuất
+  (góc độ sản xuất nội bộ) nhưng không có cấu hình bán lẻ cho khách,
+  không gắn bảo hành theo linh kiện vào đơn bán.
+- **Module liên quan:** catalog, manufacturing-quality,
+  support-warranty, pos-sales.
+- **Đề xuất:** product kiểu `configurable-build`: danh sách linh kiện
+  (mỗi linh kiện là một SKU tồn kho), giá = tổng linh kiện + phí lắp
+  (có thể 0), khi bán trừ tồn theo linh kiện và sinh bảo hành riêng
+  cho từng linh kiện.
+
+### GAP-17 — Điểm & voucher dùng xuyên chuỗi / đa thương hiệu
+- **Mức độ:** thiếu hẳn.
+- **Thực tế:** một tài khoản điểm dùng chung cho 7 hệ thống bán lẻ
+  cùng tập đoàn; điểm tích ở chuỗi này đổi được ở chuỗi khác; voucher
+  tập trung trong một ví điện tử của khách.
+- **MER hiện tại:** điểm CRM nằm trong một tenant; multi-company chỉ
+  hợp nhất báo cáo tài chính, không có sổ điểm liên công ty hay cơ
+  chế quyết toán điểm nội bộ.
+- **Module liên quan:** customer-crm, multi-company.
+- **Đề xuất:** khi tenant thuộc một group (multi-company), cho phép
+  cấu hình sổ điểm dùng chung cấp group + bút toán quyết toán điểm
+  giữa các công ty con; ví voucher thuộc về khách, không thuộc cửa
+  hàng.
+
+### GAP-18 — Thu hộ dịch vụ tiện ích & sim/thẻ cào tại quầy
+- **Mức độ:** thiếu hẳn.
+- **Thực tế:** thu ngân thu hộ tiền điện/nước/internet, bán sim và
+  thẻ cào ngay tại quầy siêu thị — là một phần mô tả công việc thu
+  ngân và một dòng tiền giữ hộ có hoa hồng (xem `cashflow.json`:
+  `cf-bill-collection`).
+- **MER hiện tại:** POS chỉ bán hàng hóa của cửa hàng; không có loại
+  giao dịch thu hộ (tiền của bên thứ ba) hay mặt hàng dịch vụ số
+  (sim/thẻ cào không tồn kho vật lý theo SKU thông thường).
+- **Module liên quan:** pos-sales, finance-receivables, accounting.
+- **Đề xuất:** loại dòng đơn `agency-collection`: ghi Có phải trả đơn
+  vị tiện ích, quyết toán định kỳ, hoa hồng ghi doanh thu dịch vụ;
+  nhóm hàng dịch vụ số với tồn kho dạng mã thẻ/serial.
+
+### GAP-19 — Doanh số theo nhân viên bán & hoa hồng/KPI cuốn vào lương
+- **Mức độ:** có một phần.
+- **Thực tế:** thu nhập nhân viên bán hàng = lương cơ bản + phụ cấp
+  (cơm trưa) + thưởng KPI/hoa hồng theo doanh số cá nhân và cửa hàng
+  + lương tháng 13; kỹ thuật viên thưởng theo số phiếu dịch vụ; một
+  tập đoàn thăng tiến dựa trên dữ liệu hiệu suất sau 6 tháng. Ca làm
+  việc xoay (2 ca/ngày) là chuẩn ở cả 3 nguồn.
+- **MER hiện tại:** hrm-payroll có lương cơ bản/phụ cấp/kỳ lương và
+  performance có KPI, nhưng: đơn POS không ghi người bán phụ trách,
+  hoa hồng không tự cuốn từ doanh số vào kỳ lương, ca xoay chưa nối
+  với chấm công theo ca bán hàng.
+- **Module liên quan:** pos-sales, hrm-payroll, performance.
+- **Đề xuất:** trường `salespersonId` trên đơn POS/dịch vụ; rule hoa
+  hồng theo % doanh số hoặc theo nhóm hàng; tổng hợp KPI bán hàng
+  vào performance và phụ cấp/thưởng vào kỳ lương tự động.
+
+### GAP-20 — Mô hình nhân viên đa nhiệm (all-in-one) trong phân quyền & ca
+- **Mức độ:** có một phần (khác thực tế ở chuỗi lớn).
+- **Thực tế:** ở chuỗi siêu thị lớn, một nhân viên làm tất cả việc
+  (tư vấn, thu ngân, cài đặt, dán máy, giao hàng) và tác nghiệp qua
+  điện thoại; chuỗi chuyên sâu thì tách vai trò rõ (bán hàng / thu
+  ngân / kỹ thuật / kho / kế toán cửa hàng) dưới cửa hàng trưởng.
+- **MER hiện tại:** phân quyền theo vai trò cố định (platform-access /
+  user-accounts) và chức danh HRM tách bạch — phù hợp mô hình chuyên
+  trách, chưa có khái niệm nhân viên đa nhiệm với quyền gộp theo ca.
+- **Module liên quan:** platform-access, user-accounts, hrm-payroll.
+- **Đề xuất:** cho phép gán nhiều vai trò cho một nhân viên và quyền
+  hiệu lực theo ca làm việc; mẫu tổ chức cửa hàng cấu hình được theo
+  tenant (chuyên trách / đa nhiệm).
+
+## Thứ tự ưu tiên bổ sung (ARCH-27)
+
+1. GAP-19 (nối doanh số → lương: chạm trực tiếp vận hành cửa hàng,
+   dữ liệu đã có ở POS + HRM).
+2. GAP-16 (build PC theo cấu hình — nếu MER nhắm nhóm khách PC/gaming
+   như nguồn Phong Vũ).
+3. GAP-18 (thu hộ — dòng tiền & dịch vụ quầy), GAP-17 (điểm xuyên
+   chuỗi — chỉ cần khi có khách đa thương hiệu), GAP-20 (mô hình đa
+   nhiệm — mức cấu hình tổ chức).
