@@ -1,5 +1,5 @@
 /**
- * Domain event registry (batch-1 + batch-2 + batch-3): the single source of truth
+ * Domain event registry (batch-1 + batch-2 + batch-3 + batch-4): the single source of truth
  * for the business events MER modules publish and consume to work
  * together.
  *
@@ -278,6 +278,65 @@ export interface DmsApprovalDecidedPayload {
     stepCount: number;
 }
 
+// ── Batch-4 events: industry verticals (SVC, FNB, MRP, AST, LOG) ─────
+
+export interface SvcBookingCompletedPayload {
+    bookingId: string;
+    serviceId: string;
+    /** HRM employee who delivered the service. */
+    employeeId: string;
+    customerId?: string;
+    /** Grand total including VAT (VND). */
+    total: number;
+    vatAmount: number;
+}
+
+export interface FnbTicketCompletedPayload {
+    ticketId: string;
+    /** The FNB order the ticket cooked for. */
+    orderId: string;
+    tableId: string;
+    warehouseId: string;
+    lineCount: number;
+}
+
+export interface MrpProductionCompletedPayload {
+    productionOrderId: string;
+    productSku: string;
+    warehouseId: string;
+    producedQuantity: number;
+    lossQuantity: number;
+}
+
+export interface AstMaintenanceDuePayload {
+    scheduleId: string;
+    assetId: string;
+    /** Epoch milliseconds of the due date that arrived. */
+    dueAt: number;
+}
+
+export interface AstAssetRetiredPayload {
+    assetId: string;
+    code: string;
+    /** Book value at retirement (VND). */
+    bookValue: number;
+}
+
+export interface LogDeliveryCompletedPayload {
+    deliveryId: string;
+    sourceType: string;
+    sourceId: string;
+    /** COD cash collected on this delivery (VND, 0 when prepaid). */
+    codAmount: number;
+}
+
+export interface LogCodCollectedPayload {
+    deliveryId: string;
+    /** HRM employee who collected, when the shipper is in-house. */
+    shipperId?: string;
+    amount: number;
+}
+
 /** Map of every registered domain event type to its payload shape. */
 export interface DomainEventPayloadMap {
     "pos.order-completed": PosOrderCompletedPayload;
@@ -305,6 +364,13 @@ export interface DomainEventPayloadMap {
     "prj.project-completed": PrjProjectCompletedPayload;
     "dms.approval-approved": DmsApprovalDecidedPayload;
     "dms.approval-rejected": DmsApprovalDecidedPayload;
+    "svc.booking-completed": SvcBookingCompletedPayload;
+    "fnb.ticket-completed": FnbTicketCompletedPayload;
+    "mrp.production-completed": MrpProductionCompletedPayload;
+    "ast.maintenance-due": AstMaintenanceDuePayload;
+    "ast.asset-retired": AstAssetRetiredPayload;
+    "log.delivery-completed": LogDeliveryCompletedPayload;
+    "log.cod-collected": LogCodCollectedPayload;
 }
 
 export type DomainEventType = keyof DomainEventPayloadMap;
@@ -335,6 +401,13 @@ export const DOMAIN_EVENT_TYPES: readonly DomainEventType[] = [
     "prj.project-completed",
     "dms.approval-approved",
     "dms.approval-rejected",
+    "svc.booking-completed",
+    "fnb.ticket-completed",
+    "mrp.production-completed",
+    "ast.maintenance-due",
+    "ast.asset-retired",
+    "log.delivery-completed",
+    "log.cod-collected",
 ];
 
 export function isDomainEventType(value: string): value is DomainEventType {
