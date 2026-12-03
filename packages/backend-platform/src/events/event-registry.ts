@@ -1,5 +1,5 @@
 /**
- * Domain event registry (batch-1 + batch-2): the single source of truth
+ * Domain event registry (batch-1 + batch-2 + batch-3): the single source of truth
  * for the business events MER modules publish and consume to work
  * together.
  *
@@ -203,6 +203,81 @@ export interface WarehouseCountVariancePayload {
   variance: number;
 }
 
+// ── Batch-3 events: HRM/payroll, performance, projects, documents ──
+
+export interface HrmEmployeeCreatedPayload {
+  employeeId: string;
+  /** Employee code, unique per tenant (e.g. NV-001). */
+  employeeCode: string;
+  departmentId?: string;
+  /** Linked user-accounts id, when the employee has a login. */
+  userId?: string;
+}
+
+export interface HrmPayrollPostedPayload {
+  payrollRunId: string;
+  /** Accounting period, 'YYYY-MM'. */
+  period: string;
+  employeeCount: number;
+  /** Total gross pay before deductions (VND). */
+  grossTotal: number;
+  employeeInsuranceTotal: number;
+  employerInsuranceTotal: number;
+  personalIncomeTaxTotal: number;
+  /** Total net pay owed to employees (VND). */
+  netTotal: number;
+  /** Accounting journal entry that recognised the payroll cost. */
+  journalEntryId?: string;
+}
+
+export interface HrmPayrollPaidPayload {
+  payrollRunId: string;
+  period: string;
+  netTotal: number;
+  /** Accounting journal entry that settled the payroll liability. */
+  journalEntryId?: string;
+}
+
+export interface PerfReviewCompletedPayload {
+  reviewId: string;
+  cycleId: string;
+  employeeId: string;
+  /** Weighted final score, 0..100. */
+  score: number;
+  /** Rating band derived from the score (e.g. 'good'). */
+  rating: string;
+}
+
+export interface PrjTaskCompletedPayload {
+  taskId: string;
+  projectId: string;
+  assigneeId?: string;
+  /** Total minutes logged against the task at completion. */
+  loggedMinutes: number;
+}
+
+export interface PrjProjectCompletedPayload {
+  projectId: string;
+  code: string;
+  taskCount: number;
+  completedTaskCount: number;
+  totalLoggedMinutes: number;
+  /** Total labour cost booked against the project (VND). */
+  totalCost: number;
+  budget: number;
+}
+
+export interface DmsApprovalDecidedPayload {
+  documentId: string;
+  workflowId: string;
+  /** Source object the document belongs to (e.g. a purchase order). */
+  sourceType?: string;
+  sourceId?: string;
+  /** Approver who took the final decision. */
+  decidedBy: string;
+  stepCount: number;
+}
+
 /** Map of every registered domain event type to its payload shape. */
 export interface DomainEventPayloadMap {
   'pos.order-completed': PosOrderCompletedPayload;
@@ -222,6 +297,14 @@ export interface DomainEventPayloadMap {
   'b2b.order-confirmed': B2bOrderConfirmedPayload;
   'b2b.invoice-issued': B2bInvoiceIssuedPayload;
   'warehouse.count-variance': WarehouseCountVariancePayload;
+  'hrm.employee-created': HrmEmployeeCreatedPayload;
+  'hrm.payroll-posted': HrmPayrollPostedPayload;
+  'hrm.payroll-paid': HrmPayrollPaidPayload;
+  'perf.review-completed': PerfReviewCompletedPayload;
+  'prj.task-completed': PrjTaskCompletedPayload;
+  'prj.project-completed': PrjProjectCompletedPayload;
+  'dms.approval-approved': DmsApprovalDecidedPayload;
+  'dms.approval-rejected': DmsApprovalDecidedPayload;
 }
 
 export type DomainEventType = keyof DomainEventPayloadMap;
@@ -244,6 +327,14 @@ export const DOMAIN_EVENT_TYPES: readonly DomainEventType[] = [
   'b2b.order-confirmed',
   'b2b.invoice-issued',
   'warehouse.count-variance',
+  'hrm.employee-created',
+  'hrm.payroll-posted',
+  'hrm.payroll-paid',
+  'perf.review-completed',
+  'prj.task-completed',
+  'prj.project-completed',
+  'dms.approval-approved',
+  'dms.approval-rejected',
 ];
 
 export function isDomainEventType(value: string): value is DomainEventType {
