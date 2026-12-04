@@ -9,19 +9,21 @@ import {
     Post,
     Query,
     SetMetadata,
-} from "@nestjs/common";
-import { CustomerCrmService } from "../../application/customer-crm.service";
-import type { CustomerType } from "../../domain/customer";
-import { CUSTOMER_CRM_PERMISSION } from "./permission";
+} from "@nestjs/common"
+import { CustomerCrmService } from "../../application/customer-crm.service"
+import type { CustomerAudience, CustomerType } from "../../domain/customer"
+import { CUSTOMER_CRM_PERMISSION } from "./permission"
 
 interface CreateCustomerBody {
-    type: CustomerType;
-    name: string;
-    phone?: string;
-    email?: string;
-    taxCode?: string;
-    address?: string;
-    actorId?: string;
+    type: CustomerType
+    name: string
+    phone?: string
+    email?: string
+    taxCode?: string
+    address?: string
+    birthDate?: string
+    audience?: CustomerAudience
+    actorId?: string
 }
 
 /**
@@ -46,7 +48,7 @@ export class CustomerCrmController {
             data: this.customers.createCustomer(orgId, body, {
                 actorId: body.actorId,
             }),
-        };
+        }
     }
 
     @Get()
@@ -64,7 +66,7 @@ export class CustomerCrmController {
                 { segmentId, search },
                 { page, pageSize },
             ),
-        };
+        }
     }
 
     @Post("segments")
@@ -73,13 +75,13 @@ export class CustomerCrmController {
         @Param("orgId", new ParseUUIDPipe()) orgId: string,
         @Body() body: { name: string; description?: string },
     ) {
-        return { data: this.customers.createSegment(orgId, body) };
+        return { data: this.customers.createSegment(orgId, body) }
     }
 
     @Get("segments")
     @SetMetadata(CUSTOMER_CRM_PERMISSION, "customer-crm.read")
     async listSegments(@Param("orgId", new ParseUUIDPipe()) orgId: string) {
-        return { data: this.customers.listSegments(orgId) };
+        return { data: this.customers.listSegments(orgId) }
     }
 
     @Post("merge")
@@ -93,7 +95,7 @@ export class CustomerCrmController {
             data: this.customers.mergeCustomers(orgId, body, {
                 actorId: body.actorId,
             }),
-        };
+        }
     }
 
     @Get(":customerId")
@@ -102,7 +104,7 @@ export class CustomerCrmController {
         @Param("orgId", new ParseUUIDPipe()) orgId: string,
         @Param("customerId", new ParseUUIDPipe()) customerId: string,
     ) {
-        return { data: this.customers.getCustomer(orgId, customerId) };
+        return { data: this.customers.getCustomer(orgId, customerId) }
     }
 
     @Patch(":customerId")
@@ -112,19 +114,21 @@ export class CustomerCrmController {
         @Param("customerId", new ParseUUIDPipe()) customerId: string,
         @Body()
         body: {
-            name?: string;
-            phone?: string;
-            email?: string;
-            taxCode?: string;
-            address?: string;
-            actorId?: string;
+            name?: string
+            phone?: string
+            email?: string
+            taxCode?: string
+            address?: string
+            birthDate?: string
+            audience?: CustomerAudience
+            actorId?: string
         },
     ) {
         return {
             data: this.customers.updateCustomer(orgId, customerId, body, {
                 actorId: body.actorId,
             }),
-        };
+        }
     }
 
     @Post(":customerId/segments")
@@ -140,7 +144,7 @@ export class CustomerCrmController {
                 customerId,
                 body.segmentId,
             ),
-        };
+        }
     }
 
     @Get(":customerId/purchases")
@@ -156,6 +160,135 @@ export class CustomerCrmController {
                 page,
                 pageSize,
             }),
-        };
+        }
+    }
+
+    // ── GAP-05: spend tiers & benefits ──────────────────────────────────
+
+    @Get(":customerId/benefits")
+    @SetMetadata(CUSTOMER_CRM_PERMISSION, "customer-crm.read")
+    async benefits(
+        @Param("orgId", new ParseUUIDPipe()) orgId: string,
+        @Param("customerId", new ParseUUIDPipe()) customerId: string,
+        @Query("categoryId") categoryId?: string,
+    ) {
+        return {
+            data: this.customers.getCustomerBenefits(
+                orgId,
+                customerId,
+                categoryId,
+            ),
+        }
+    }
+
+    @Post(":customerId/benefits/birthday-voucher")
+    @SetMetadata(CUSTOMER_CRM_PERMISSION, "customer-crm.manage")
+    async claimBirthdayVoucher(
+        @Param("orgId", new ParseUUIDPipe()) orgId: string,
+        @Param("customerId", new ParseUUIDPipe()) customerId: string,
+        @Body() body: { year?: number; actorId?: string },
+    ) {
+        return {
+            data: this.customers.claimBirthdayVoucher(
+                orgId,
+                customerId,
+                body.year,
+                { actorId: body.actorId },
+            ),
+        }
+    }
+
+    // ── GAP-06: points ledger ───────────────────────────────────────────
+
+    @Get(":customerId/points")
+    @SetMetadata(CUSTOMER_CRM_PERMISSION, "customer-crm.read")
+    async pointsBalance(
+        @Param("orgId", new ParseUUIDPipe()) orgId: string,
+        @Param("customerId", new ParseUUIDPipe()) customerId: string,
+    ) {
+        return {
+            data: {
+                ...this.customers.getPointsBalance(orgId, customerId),
+                lots: this.customers.listPointLots(orgId, customerId),
+            },
+        }
+    }
+
+    @Get(":customerId/points/transactions")
+    @SetMetadata(CUSTOMER_CRM_PERMISSION, "customer-crm.read")
+    async pointTransactions(
+        @Param("orgId", new ParseUUIDPipe()) orgId: string,
+        @Param("customerId", new ParseUUIDPipe()) customerId: string,
+        @Query("page") page?: string,
+        @Query("pageSize") pageSize?: string,
+    ) {
+        return {
+            data: this.customers.getPointTransactions(orgId, customerId, {
+                page,
+                pageSize,
+            }),
+        }
+    }
+
+    @Post(":customerId/points/spend")
+    @SetMetadata(CUSTOMER_CRM_PERMISSION, "customer-crm.manage")
+    async spendPoints(
+        @Param("orgId", new ParseUUIDPipe()) orgId: string,
+        @Param("customerId", new ParseUUIDPipe()) customerId: string,
+        @Body()
+        body: { points: number; reference: string; actorId?: string },
+    ) {
+        return {
+            data: this.customers.spendPoints(
+                orgId,
+                {
+                    customerId,
+                    points: body.points,
+                    reference: body.reference,
+                },
+                { actorId: body.actorId },
+            ),
+        }
+    }
+
+    @Post(":customerId/points/adjust")
+    @SetMetadata(CUSTOMER_CRM_PERMISSION, "customer-crm.manage")
+    async adjustPoints(
+        @Param("orgId", new ParseUUIDPipe()) orgId: string,
+        @Param("customerId", new ParseUUIDPipe()) customerId: string,
+        @Body()
+        body: {
+            points: number
+            reference: string
+            reason?: string
+            actorId?: string
+        },
+    ) {
+        return {
+            data: this.customers.adjustPoints(
+                orgId,
+                {
+                    customerId,
+                    points: body.points,
+                    reference: body.reference,
+                    reason: body.reason,
+                },
+                { actorId: body.actorId },
+            ),
+        }
+    }
+
+    @Post(":customerId/points/expire")
+    @SetMetadata(CUSTOMER_CRM_PERMISSION, "customer-crm.manage")
+    async expirePoints(
+        @Param("orgId", new ParseUUIDPipe()) orgId: string,
+        @Param("customerId", new ParseUUIDPipe()) customerId: string,
+        @Body() body: { actorId?: string },
+    ) {
+        return {
+            data: this.customers.expirePoints(orgId, customerId, Date.now(), {
+                actorId: body.actorId,
+            }),
+        }
     }
 }
