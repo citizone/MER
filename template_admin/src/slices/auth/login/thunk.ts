@@ -1,6 +1,12 @@
 //Include Both Helper File with needed methods
 import { getFirebaseBackend } from "../../../helpers/firebase_helper";
 import { postJwtLogin } from "../../../helpers/fakebackend_helper";
+import {
+  login as merLogin,
+  verifyMfaAndOpenSession,
+  logout as merLogout,
+} from "../../../lib/mer/auth";
+import { USE_MOCK } from "../../../lib/mer/api";
 
 import Cookies from "js-cookie";
 
@@ -9,7 +15,14 @@ import {
   logoutUserSuccess,
   apiError,
   reset_login_flag,
+  mfaChallengeRequired,
 } from "./reducer";
+
+const toErrorPayload = (error: any) => ({
+  data:
+    error?.message ||
+    (typeof error === "string" ? error : "Đăng nhập thất bại. Thử lại sau."),
+});
 
 export const loginUser = (user: any, router: any) => async (dispatch: any) => {
   try {
@@ -17,35 +30,93 @@ export const loginUser = (user: any, router: any) => async (dispatch: any) => {
     const defaultAuth =
       process.env.NEXT_PUBLIC_DEFAULT_AUTH ||
       process.env.NEXT_PUBLIC_DEFAULTAUTH;
-    let response;
     if (defaultAuth === "firebase") {
       const fireBaseBackend: any = getFirebaseBackend();
-      response = fireBaseBackend.loginUser(user.email, user.password);
-    } else {
-      // JWT or fake auth use the same JWT login endpoint (mocked by fake backend)
-      response = postJwtLogin({
+      const response = await fireBaseBackend.loginUser(
+        user.email,
+        user.password
+      );
+      if (response) {
+        Cookies.set("authUser", JSON.stringify(response), { expires: 1 });
+        dispatch(loginSuccess(response));
+        router.push("/dashboard");
+      }
+      return;
+    }
+
+    if (USE_MOCK) {
+      // Template demo mode (NEXT_PUBLIC_USE_MOCK=true): legacy fake backend.
+      const data: any = await postJwtLogin({
         email: user.email,
-        password: user.password,
+        password: <redacted>
       });
+      if (data) {
+        Cookies.set("authUser", JSON.stringify(data), { expires: 1 });
+        dispatch(loginSuccess(data));
+        router.push("/dashboard");
+      }
+      return;
     }
 
-    const data = await response;
-
-    if (data) {
-      // Store in cookie for persistence
-      Cookies.set("authUser", JSON.stringify(data), { expires: 1 }); // 1 day
-      // Dispatch login success and redirect
-      dispatch(loginSuccess(data));
-      router.push("/dashboard");
+    // MER real API flow (FE-04): resolve account → MFA challenge if the
+    // account has MFA enabled → open session (src/lib/mer/auth.ts).
+    const result = await merLogin({
+      email: user.email,
+      password: <redacted>
+      orgId: user.orgId,
+    });
+    if (result.mfaRequired) {
+      dispatch(
+        mfaChallengeRequired({
+          orgId: result.orgId,
+          accountId: result.accountId,
+          email: result.email,
+        })
+      );
+      return;
     }
+    dispatch(loginSuccess(result.session));
+    router.push("/dashboard");
   } catch (error) {
-    dispatch(apiError(error));
+    dispatch(apiError(toErrorPayload(error)));
   }
 };
 
-export const logoutUser = () => async (dispatch: any) => {
+// Second login step (FE-04): submit the TOTP code, then open the session.
+export const verifyMfa =
+  (code: string, router: any) =>
+  async (dispatch: any, getState: any) => {
+    try {
+      const loginState = getState().Login ?? getState().login ?? {};
+      const mfa = loginState.mfa;
+      if (!mfa) {
+        dispatch(
+          apiError({ data: "Phiên xác thực đã hết hạn. Đăng nhập lại." })
+        );
+        return;
+      }
+      const session = await verifyMfaAndOpenSession({
+        orgId: mfa.orgId,
+        accountId: mfa.accountId,
+        email: mfa.email,
+        code,
+      });
+      dispatch(loginSuccess(session));
+      router.push("/dashboard");
+    } catch (error) {
+      dispatch(apiError(toErrorPayload(error)));
+    }
+  };
+
+export const logoutUser = () => async (dispatch: any, getState: any) => {
   try {
-    Cookies.remove("authUser");
+    const loginState = getState().Login ?? getState().login ?? {};
+    const session = loginState.user ?? {};
+    if (!USE_MOCK) {
+      await merLogout(session);
+    } else {
+      Cookies.remove("authUser");
+    }
     let fireBaseBackend: any = getFirebaseBackend();
     if (process.env.NEXT_PUBLIC_DEFAULTAUTH === "firebase") {
       const response = fireBaseBackend.logout;
@@ -54,7 +125,7 @@ export const logoutUser = () => async (dispatch: any) => {
       dispatch(logoutUserSuccess(true));
     }
   } catch (error) {
-    dispatch(apiError(error));
+    dispatch(apiError(toErrorPayload(error)));
   }
 };
 
@@ -75,7 +146,7 @@ export const socialLogin =
         history("/dashboard");
       }
     } catch (error) {
-      dispatch(apiError(error));
+      dispatch(apiError(toErrorPayload(error)));
     }
   };
 
@@ -84,6 +155,6 @@ export const resetLoginFlag = () => async (dispatch: any) => {
     const response = dispatch(reset_login_flag());
     return response;
   } catch (error) {
-    dispatch(apiError(error));
+    dispatch(apiError(toErrorPayload(error)));
   }
 };
