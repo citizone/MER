@@ -414,6 +414,30 @@ export interface AutWebhookDeliveredPayload {
     eventType: string;
 }
 
+export interface TradeInValuationCompletedPayload {
+    valuationId: string;
+    customerId?: string;
+    deviceModel: string;
+    conditionGrade: string;
+    /** Buy-back price for the old device, integer VND. */
+    tradeInValue: number;
+    tierBonusAmount: number;
+    subsidyAmount: number;
+    /** tradeInValue + tierBonusAmount + subsidyAmount, integer VND. */
+    totalDeduction: number;
+    /** Linked new sale reference, when the quote was accepted with one. */
+    orderReference?: string;
+}
+
+export interface TradeInDeviceCollectedPayload {
+    valuationId: string;
+    /** SKU the collected device was stocked under (used-goods line). */
+    usedSkuCode: string;
+    warehouseId: string;
+    /** Inventory movement that received the device into stock. */
+    movementId: string;
+}
+
 export interface AutRuleExecutedPayload {
     ruleId: string;
     executionId: string;
@@ -465,6 +489,8 @@ export interface DomainEventPayloadMap {
     "pim.product-approved": PimProductApprovedPayload;
     "aut.webhook-delivered": AutWebhookDeliveredPayload;
     "aut.rule-executed": AutRuleExecutedPayload;
+    "tradein.valuation-completed": TradeInValuationCompletedPayload;
+    "tradein.device-collected": TradeInDeviceCollectedPayload;
 }
 
 export type DomainEventType = keyof DomainEventPayloadMap;
@@ -512,6 +538,8 @@ export const DOMAIN_EVENT_TYPES: readonly DomainEventType[] = [
     "pim.product-approved",
     "aut.webhook-delivered",
     "aut.rule-executed",
+    "tradein.valuation-completed",
+    "tradein.device-collected",
 ];
 
 export function isDomainEventType(value: string): value is DomainEventType {

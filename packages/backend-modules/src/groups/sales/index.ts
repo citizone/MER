@@ -26,3 +26,7 @@ export { MarketingAutomationModule } from "./modules/marketing-automation/market
 export { MARKETING_AUTOMATION_PERMISSION } from "./modules/marketing-automation/presentation/http/permission";
 export { MarketingAutomationService } from "./modules/marketing-automation/application/marketing-automation.service";
 export { InMemoryMarketingAutomationStore } from "./modules/marketing-automation/application/marketing-automation-store";
+export { TradeInModule } from "./modules/trade-in/trade-in.module";
+export { TRADE_IN_PERMISSION } from "./modules/trade-in/presentation/http/permission";
+export { TradeInService } from "./modules/trade-in/application/trade-in.service";
+export { InMemoryTradeInStore } from "./modules/trade-in/application/trade-in-store";

@@ -67,6 +67,7 @@ export const GROUP_FOLDERS: Readonly<Record<string, ModuleFolder>> = {
     "customer-crm": "sales",
     "pos-sales": "sales",
     "b2b-sales": "sales",
+    "trade-in": "sales",
     accounting: "finance",
     "finance-receivables": "finance",
     omnichannel: "ecommerce",
@@ -377,6 +378,15 @@ export const MODULE_CATALOG: readonly ModuleClassification[] = [
         packageTiers: ["growth", "business", "enterprise"],
         dependencies: ["audit-activity"],
         folder: "system",
+    },
+    {
+        slug: "trade-in",
+        name: "Trade-In & Device Buy-Back",
+        group: "D",
+        tier: "extended",
+        packageTiers: ["growth", "business", "enterprise"],
+        dependencies: ["customer-crm", "catalog-inventory", "pos-sales"],
+        folder: "sales",
     },
 ];
 
