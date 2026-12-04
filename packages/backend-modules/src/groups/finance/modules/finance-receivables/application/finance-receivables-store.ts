@@ -2,6 +2,8 @@ import type {
     BankStatementLine,
     FinanceDocument,
     FinancePayment,
+    InstallmentContract,
+    InstallmentPeriod,
 } from "../domain/finance-receivables";
 
 /**
@@ -29,6 +31,24 @@ export interface FinanceReceivablesStore {
         tenantId: string,
         paymentId: string,
     ): FinancePayment | undefined;
+    insertInstallmentContract(contract: InstallmentContract): void;
+    updateInstallmentContract(contract: InstallmentContract): void;
+    listInstallmentContracts(tenantId: string): InstallmentContract[];
+    findInstallmentContract(
+        tenantId: string,
+        contractId: string,
+    ): InstallmentContract | undefined;
+    insertInstallmentPeriod(period: InstallmentPeriod): void;
+    updateInstallmentPeriod(period: InstallmentPeriod): void;
+    listInstallmentPeriods(tenantId: string): InstallmentPeriod[];
+    listInstallmentPeriodsByContract(
+        tenantId: string,
+        contractId: string,
+    ): InstallmentPeriod[];
+    findInstallmentPeriod(
+        tenantId: string,
+        periodId: string,
+    ): InstallmentPeriod | undefined;
     insertBankLine(line: BankStatementLine): void;
     updateBankLine(line: BankStatementLine): void;
     listBankLines(tenantId: string): BankStatementLine[];
@@ -47,6 +67,11 @@ export class InMemoryFinanceReceivablesStore implements FinanceReceivablesStore 
     private readonly documents = new Map<string, FinanceDocument[]>();
     private readonly payments = new Map<string, FinancePayment[]>();
     private readonly bankLines = new Map<string, BankStatementLine[]>();
+    private readonly installmentContracts = new Map<
+        string,
+        InstallmentContract[]
+    >();
+    private readonly installmentPeriods = new Map<string, InstallmentPeriod[]>();
 
     private push<T>(map: Map<string, T[]>, tenantId: string, row: T): void {
         const key = tenantKey(tenantId);
@@ -110,6 +135,50 @@ export class InMemoryFinanceReceivablesStore implements FinanceReceivablesStore 
     ): FinancePayment | undefined {
         return this.listPayments(tenantId).find(
             (payment) => payment.id === paymentId,
+        );
+    }
+
+    insertInstallmentContract(contract: InstallmentContract): void {
+        this.push(this.installmentContracts, contract.tenantId, contract);
+    }
+    updateInstallmentContract(contract: InstallmentContract): void {
+        this.replace(this.installmentContracts, contract.tenantId, contract);
+    }
+    listInstallmentContracts(tenantId: string): InstallmentContract[] {
+        return this.all(this.installmentContracts, tenantId);
+    }
+    findInstallmentContract(
+        tenantId: string,
+        contractId: string,
+    ): InstallmentContract | undefined {
+        return this.listInstallmentContracts(tenantId).find(
+            (contract) => contract.id === contractId,
+        );
+    }
+
+    insertInstallmentPeriod(period: InstallmentPeriod): void {
+        this.push(this.installmentPeriods, period.tenantId, period);
+    }
+    updateInstallmentPeriod(period: InstallmentPeriod): void {
+        this.replace(this.installmentPeriods, period.tenantId, period);
+    }
+    listInstallmentPeriods(tenantId: string): InstallmentPeriod[] {
+        return this.all(this.installmentPeriods, tenantId);
+    }
+    listInstallmentPeriodsByContract(
+        tenantId: string,
+        contractId: string,
+    ): InstallmentPeriod[] {
+        return this.listInstallmentPeriods(tenantId)
+            .filter((period) => period.contractId === contractId)
+            .sort((a, b) => a.periodIndex - b.periodIndex);
+    }
+    findInstallmentPeriod(
+        tenantId: string,
+        periodId: string,
+    ): InstallmentPeriod | undefined {
+        return this.listInstallmentPeriods(tenantId).find(
+            (period) => period.id === periodId,
         );
     }
 

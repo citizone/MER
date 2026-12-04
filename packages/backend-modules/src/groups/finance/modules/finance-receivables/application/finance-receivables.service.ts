@@ -25,6 +25,10 @@ import type {
     FinanceDocument,
     FinanceDocumentStatus,
     FinancePayment,
+    InstallmentContract,
+    InstallmentContractStatus,
+    InstallmentPeriod,
+    InstallmentSource,
     PaymentAllocation,
     PaymentDirection,
     PaymentMethod,
@@ -52,6 +56,20 @@ export interface CreateDocumentInput {
     dueDate: number;
     subtotal: number;
     vatAmount: number;
+}
+
+export interface CreateInstallmentContractInput {
+    source: InstallmentSource;
+    provider: string;
+    flatFeePercent?: number;
+    orderReference: string;
+    customerId: string;
+    goodsAmount: number;
+    downPayment?: number;
+    termMonths: number;
+    /** Epoch milliseconds of the first period's due date; defaults to
+     * one month after creation. */
+    firstDueDate?: number;
 }
 
 export interface AgingReport {
@@ -924,6 +942,406 @@ export class FinanceReceivablesService {
             .listBankLines(tenantId)
             .filter((line) => line.status === "unmatched").length;
         return { matched, unmatchedCount };
+    }
+    // ── Consumer installments (GAP-02) ──────────────────────────────
+
+    /**
+     * Creates a consumer installment contract in `pending-approval`.
+     * The financed amount is split into `termMonths` monthly periods of
+     * equal rounded amounts; the final period absorbs the remainder so
+     * the schedule always sums exactly to `totalPayable`.
+     */
+    createInstallmentContract(
+        tenantId: string,
+        input: CreateInstallmentContractInput,
+        options: CallOptions = {},
+    ): { contract: InstallmentContract; periods: InstallmentPeriod[] } {
+        if (
+            input.source !== "credit-card" &&
+            input.source !== "finance-company" &&
+            input.source !== "bnpl"
+        ) {
+            throw new ApiError(
+                "INVALID_INSTALLMENT_SOURCE",
+                "source must be 'credit-card', 'finance-company' or 'bnpl'",
+                400,
+            );
+        }
+        const goodsAmount = assertPositiveMoney(
+            input.goodsAmount,
+            "goodsAmount",
+        );
+        const downPayment = assertMoney(input.downPayment ?? 0, "downPayment");
+        if (downPayment >= goodsAmount) {
+            throw new ApiError(
+                "DOWN_PAYMENT_NOT_BELOW_TOTAL",
+                "downPayment must be smaller than goodsAmount",
+                400,
+            );
+        }
+        if (
+            !Number.isInteger(input.termMonths) ||
+            input.termMonths < 3 ||
+            input.termMonths > 18
+        ) {
+            throw new ApiError(
+                "INVALID_INSTALLMENT_TERM",
+                "termMonths must be an integer between 3 and 18",
+                400,
+            );
+        }
+        const flatFeePercent = input.flatFeePercent ?? 0;
+        if (
+            typeof flatFeePercent !== "number" ||
+            !Number.isFinite(flatFeePercent) ||
+            flatFeePercent < 0 ||
+            flatFeePercent > 100
+        ) {
+            throw new ApiError(
+                "INVALID_FEE_PERCENT",
+                "flatFeePercent must be a number between 0 and 100",
+                400,
+            );
+        }
+        const financedAmount = goodsAmount - downPayment;
+        const feeAmount = Math.round((financedAmount * flatFeePercent) / 100);
+        const totalPayable = financedAmount + feeAmount;
+        const now = Date.now();
+        const firstDueDate = input.firstDueDate ?? now + 30 * DAY_MS;
+        if (!Number.isFinite(firstDueDate)) {
+            throw new ApiError(
+                "INVALID_DUE_DATE",
+                "firstDueDate must be epoch milliseconds",
+                400,
+            );
+        }
+        const correlationId = options.correlationId ?? createCorrelationId();
+        const contract: InstallmentContract = {
+            id: randomUUID(),
+            tenantId: tenantId.trim().toLowerCase(),
+            source: input.source,
+            provider: assertNonEmptyString(input.provider, "provider"),
+            flatFeePercent,
+            orderReference: assertNonEmptyString(
+                input.orderReference,
+                "orderReference",
+            ),
+            customerId: assertNonEmptyString(input.customerId, "customerId"),
+            goodsAmount,
+            downPayment,
+            financedAmount,
+            feeAmount,
+            totalPayable,
+            termMonths: input.termMonths,
+            status: "pending-approval",
+            actorId: options.actorId,
+            correlationId,
+            createdAt: now,
+            updatedAt: now,
+        };
+        this.store.insertInstallmentContract(contract);
+        const perPeriod = Math.floor(totalPayable / input.termMonths);
+        const periods: InstallmentPeriod[] = [];
+        for (let index = 1; index <= input.termMonths; index += 1) {
+            const amount =
+                index < input.termMonths
+                    ? perPeriod
+                    : totalPayable - perPeriod * (input.termMonths - 1);
+            const period: InstallmentPeriod = {
+                id: randomUUID(),
+                tenantId: contract.tenantId,
+                contractId: contract.id,
+                periodIndex: index,
+                dueDate: firstDueDate + (index - 1) * 30 * DAY_MS,
+                amount,
+                status: "scheduled",
+                createdAt: now,
+                updatedAt: now,
+            };
+            this.store.insertInstallmentPeriod(period);
+            periods.push(period);
+        }
+        if (options.emitSideEffects !== false) {
+            this.deps.audit?.append({
+                tenantId: contract.tenantId,
+                actorId: options.actorId ?? "system",
+                action: "finance.installment-created",
+                objectType: "installment-contract",
+                objectId: contract.id,
+                correlationId,
+                after: {
+                    source: contract.source,
+                    provider: contract.provider,
+                    orderReference: contract.orderReference,
+                    totalPayable,
+                    termMonths: contract.termMonths,
+                },
+            });
+        }
+        return { contract, periods };
+    }
+
+    getInstallmentContract(
+        tenantId: string,
+        contractId: string,
+    ): { contract: InstallmentContract; periods: InstallmentPeriod[] } {
+        const contract = this.requireInstallmentContract(tenantId, contractId);
+        return {
+            contract,
+            periods: this.store.listInstallmentPeriodsByContract(
+                tenantId,
+                contract.id,
+            ),
+        };
+    }
+
+    listInstallmentContracts(
+        tenantId: string,
+        filter: {
+            status?: InstallmentContractStatus;
+            customerId?: string;
+        } = {},
+        pageInput?: { page?: string; pageSize?: string },
+    ): PaginatedResult<InstallmentContract> {
+        const query = parsePageQuery(pageInput ?? {});
+        const matched = this.store
+            .listInstallmentContracts(tenantId)
+            .filter((contract) => {
+                if (filter.status && contract.status !== filter.status)
+                    return false;
+                if (filter.customerId && contract.customerId !== filter.customerId)
+                    return false;
+                return true;
+            });
+        const start = (query.page - 1) * query.pageSize;
+        return paginate(
+            matched.slice(start, start + query.pageSize),
+            matched.length,
+            query,
+        );
+    }
+
+    /** Approves (→ active) or rejects (→ cancelled) a pending contract. */
+    decideInstallmentContract(
+        tenantId: string,
+        contractId: string,
+        decision: "approve" | "reject",
+        options: CallOptions = {},
+    ): InstallmentContract {
+        const contract = this.requireInstallmentContract(tenantId, contractId);
+        if (contract.status !== "pending-approval") {
+            throw new ApiError(
+                "INSTALLMENT_NOT_PENDING",
+                `Installment contract is ${contract.status}, not pending-approval`,
+                409,
+            );
+        }
+        const updated: InstallmentContract = {
+            ...contract,
+            status: decision === "approve" ? "active" : "cancelled",
+            updatedAt: Date.now(),
+        };
+        this.store.updateInstallmentContract(updated);
+        if (options.emitSideEffects !== false) {
+            this.deps.audit?.append({
+                tenantId: updated.tenantId,
+                actorId: options.actorId ?? "system",
+                action:
+                    decision === "approve"
+                        ? "finance.installment-approved"
+                        : "finance.installment-rejected",
+                objectType: "installment-contract",
+                objectId: updated.id,
+                correlationId: options.correlationId,
+            });
+        }
+        return updated;
+    }
+
+    cancelInstallmentContract(
+        tenantId: string,
+        contractId: string,
+        options: CallOptions = {},
+    ): InstallmentContract {
+        const contract = this.requireInstallmentContract(tenantId, contractId);
+        if (contract.status === "completed" || contract.status === "cancelled") {
+            throw new ApiError(
+                "INSTALLMENT_NOT_CANCELLABLE",
+                `Installment contract is ${contract.status}`,
+                409,
+            );
+        }
+        const settled = this.store
+            .listInstallmentPeriodsByContract(tenantId, contract.id)
+            .some((period) => period.status !== "scheduled");
+        if (settled) {
+            throw new ApiError(
+                "INSTALLMENT_HAS_RECEIVABLES",
+                "Installment contract already has generated or paid periods",
+                409,
+            );
+        }
+        const updated: InstallmentContract = {
+            ...contract,
+            status: "cancelled",
+            updatedAt: Date.now(),
+        };
+        this.store.updateInstallmentContract(updated);
+        if (options.emitSideEffects !== false) {
+            this.deps.audit?.append({
+                tenantId: updated.tenantId,
+                actorId: options.actorId ?? "system",
+                action: "finance.installment-cancelled",
+                objectType: "installment-contract",
+                objectId: updated.id,
+                correlationId: options.correlationId,
+            });
+        }
+        return updated;
+    }
+
+    /**
+     * Turns every due, not-yet-generated period of every active
+     * contract into a FIN receivable document (sourceType
+     * 'installment-period', sourceId = period id), so the standard
+     * payment/allocation flow settles it. Idempotent: a period whose
+     * document already exists is never generated twice.
+     */
+    generateDueReceivables(
+        tenantId: string,
+        input: { asOf?: number } = {},
+        options: CallOptions = {},
+    ): { generated: FinanceDocument[] } {
+        const asOf = input.asOf ?? Date.now();
+        const generated: FinanceDocument[] = [];
+        const contracts = this.store
+            .listInstallmentContracts(tenantId)
+            .filter((contract) => contract.status === "active");
+        for (const contract of contracts) {
+            const periods = this.store.listInstallmentPeriodsByContract(
+                tenantId,
+                contract.id,
+            );
+            for (const period of periods) {
+                if (period.status !== "scheduled") continue;
+                if (period.dueDate > asOf) continue;
+                const existing = this.store.findDocumentBySource(
+                    tenantId,
+                    "installment-period",
+                    period.id,
+                );
+                if (existing) {
+                    this.store.updateInstallmentPeriod({
+                        ...period,
+                        status: "receivable-generated",
+                        documentId: existing.id,
+                        updatedAt: Date.now(),
+                    });
+                    continue;
+                }
+                const document = this.createReceivable(
+                    tenantId,
+                    {
+                        sourceType: "installment-period",
+                        sourceId: period.id,
+                        counterpartyId: contract.customerId,
+                        issueDate: period.dueDate,
+                        dueDate: period.dueDate,
+                        subtotal: period.amount,
+                        vatAmount: 0,
+                    },
+                    options,
+                );
+                this.store.updateInstallmentPeriod({
+                    ...period,
+                    status: "receivable-generated",
+                    documentId: document.id,
+                    updatedAt: Date.now(),
+                });
+                generated.push(document);
+            }
+        }
+        return { generated };
+    }
+
+    /**
+     * Recomputes period + contract status from the settled state of the
+     * period receivable documents. Call after payments allocate to
+     * installment documents (payments themselves stay generic FIN
+     * payments — this is the read-side sync that marks periods paid,
+     * completes fully settled contracts and flags overdue active ones
+     * as defaulted). Idempotent.
+     */
+    syncInstallmentStatuses(
+        tenantId: string,
+        input: { asOf?: number } = {},
+    ): { contracts: InstallmentContract[] } {
+        const asOf = input.asOf ?? Date.now();
+        const touched: InstallmentContract[] = [];
+        for (const contract of this.store.listInstallmentContracts(tenantId)) {
+            if (contract.status !== "active" && contract.status !== "defaulted")
+                continue;
+            const periods = this.store.listInstallmentPeriodsByContract(
+                tenantId,
+                contract.id,
+            );
+            let allPaid = periods.length > 0;
+            let hasOverdue = false;
+            for (const period of periods) {
+                if (period.status === "paid") continue;
+                const document = period.documentId
+                    ? this.store.findDocument(tenantId, period.documentId)
+                    : this.store.findDocumentBySource(
+                          tenantId,
+                          "installment-period",
+                          period.id,
+                      );
+                if (document && document.status === "paid") {
+                    this.store.updateInstallmentPeriod({
+                        ...period,
+                        status: "paid",
+                        documentId: document.id,
+                        updatedAt: Date.now(),
+                    });
+                    continue;
+                }
+                allPaid = false;
+                if (period.dueDate < asOf) hasOverdue = true;
+            }
+            const nextStatus: InstallmentContractStatus = allPaid
+                ? "completed"
+                : hasOverdue
+                  ? "defaulted"
+                  : "active";
+            if (nextStatus !== contract.status) {
+                const updated: InstallmentContract = {
+                    ...contract,
+                    status: nextStatus,
+                    updatedAt: Date.now(),
+                };
+                this.store.updateInstallmentContract(updated);
+                touched.push(updated);
+            }
+        }
+        return { contracts: touched };
+    }
+
+    private requireInstallmentContract(
+        tenantId: string,
+        contractId: string,
+    ): InstallmentContract {
+        const contract = this.store.findInstallmentContract(
+            tenantId,
+            contractId,
+        );
+        if (!contract) {
+            throw new ApiError(
+                "INSTALLMENT_CONTRACT_NOT_FOUND",
+                `Installment contract not found: ${contractId}`,
+                404,
+            );
+        }
+        return contract;
     }
 }
 

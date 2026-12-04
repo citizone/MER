@@ -35,7 +35,8 @@ One document per backend module, plus the package overview:
   [integrations-invoicing](modules/integrations-invoicing.md)
 - Sales: [customer-crm](modules/customer-crm.md),
   [pos-sales](modules/pos-sales.md), [b2b-sales](modules/b2b-sales.md),
-  [marketing-automation](modules/marketing-automation.md)
+  [marketing-automation](modules/marketing-automation.md),
+  [trade-in](modules/trade-in.md)
 - Supply: [catalog-inventory](modules/catalog-inventory.md),
   [purchasing](modules/purchasing.md),
   [advanced-warehouse](modules/advanced-warehouse.md)

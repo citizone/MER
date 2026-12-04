@@ -982,6 +982,54 @@ export const ROUTE_INVENTORY: Record<string, RouteEntry[]> = {
             "finance-receivables.manage",
             "batch-2",
         ),
+        route(
+            "POST",
+            "/orgs/:orgId/finance/installments/generate-due",
+            "finance-receivables.manage",
+            "gap-1",
+        ),
+        route(
+            "POST",
+            "/orgs/:orgId/finance/installments/sync-statuses",
+            "finance-receivables.manage",
+            "gap-1",
+        ),
+        route(
+            "POST",
+            "/orgs/:orgId/finance/installments",
+            "finance-receivables.manage",
+            "gap-1",
+        ),
+        route(
+            "GET",
+            "/orgs/:orgId/finance/installments",
+            "finance-receivables.read",
+            "gap-1",
+        ),
+        route(
+            "GET",
+            "/orgs/:orgId/finance/installments/:contractId",
+            "finance-receivables.read",
+            "gap-1",
+        ),
+        route(
+            "POST",
+            "/orgs/:orgId/finance/installments/:contractId/approve",
+            "finance-receivables.manage",
+            "gap-1",
+        ),
+        route(
+            "POST",
+            "/orgs/:orgId/finance/installments/:contractId/reject",
+            "finance-receivables.manage",
+            "gap-1",
+        ),
+        route(
+            "POST",
+            "/orgs/:orgId/finance/installments/:contractId/cancel",
+            "finance-receivables.manage",
+            "gap-1",
+        ),
     ],
     omnichannel: [
         route(
@@ -2527,6 +2575,68 @@ export const ROUTE_INVENTORY: Record<string, RouteEntry[]> = {
             "batch-4b",
         ),
     ],
+    "trade-in": [
+        route(
+            "GET",
+            "/orgs/:orgId/trade-in/condition-grades",
+            "trade-in.read",
+            "gap-1",
+        ),
+        route(
+            "PUT",
+            "/orgs/:orgId/trade-in/condition-grades",
+            "trade-in.manage",
+            "gap-1",
+        ),
+        route(
+            "GET",
+            "/orgs/:orgId/trade-in/subsidies",
+            "trade-in.read",
+            "gap-1",
+        ),
+        route(
+            "POST",
+            "/orgs/:orgId/trade-in/subsidies",
+            "trade-in.manage",
+            "gap-1",
+        ),
+        route(
+            "POST",
+            "/orgs/:orgId/trade-in/valuations/expire-overdue",
+            "trade-in.manage",
+            "gap-1",
+        ),
+        route(
+            "POST",
+            "/orgs/:orgId/trade-in/valuations",
+            "trade-in.manage",
+            "gap-1",
+        ),
+        route(
+            "GET",
+            "/orgs/:orgId/trade-in/valuations",
+            "trade-in.read",
+            "gap-1",
+        ),
+        route(
+            "GET",
+            "/orgs/:orgId/trade-in/valuations/:valuationId",
+            "trade-in.read",
+            "gap-1",
+        ),
+        route(
+            "POST",
+            "/orgs/:orgId/trade-in/valuations/:valuationId/accept",
+            "trade-in.manage",
+            "gap-1",
+        ),
+        route(
+            "POST",
+            "/orgs/:orgId/trade-in/valuations/:valuationId/collect",
+            "trade-in.manage",
+            "gap-1",
+        ),
+    ],
 }
 
 test("route inventory covers every catalog module with the ARCH-18 minimum surface", () => {
@@ -2639,21 +2749,27 @@ test("route inventory covers every catalog module with the ARCH-18 minimum surfa
     ]) {
         assert.ok(batch4b(slug) >= 6, `${slug} batch-4b routes registered`)
     }
-    // The gap-1 session-1 fixes register the catalog variant surface
-    // (GAP-01) and the CRM spend-tier / points-ledger surface
-    // (GAP-05 + GAP-06).
+    // The gap-1 fixes register the catalog variant surface (GAP-01),
+    // the CRM spend-tier / points-ledger surface (GAP-05 + GAP-06),
+    // the FIN consumer-installment surface (GAP-02) and the whole
+    // trade-in module surface (GAP-03).
     const gap1 = (slug: string) =>
         ROUTE_INVENTORY[slug]!.filter((r) => r.since === "gap-1").length
     assert.equal(
         Object.values(ROUTE_INVENTORY)
             .flat()
             .filter((r) => r.since === "gap-1").length,
-        12,
-        "gap-1 session 1 added 12 routes",
+        30,
+        "gap-1 added 30 routes (12 session 1 + 18 session 2)",
     )
     assert.ok(gap1("catalog") >= 5, "catalog GAP-01 variant routes")
     assert.ok(
         gap1("customer-crm") >= 7,
         "customer-crm GAP-05/06 benefit + points routes",
     )
+    assert.ok(
+        gap1("finance-receivables") >= 8,
+        "finance-receivables GAP-02 installment routes",
+    )
+    assert.ok(gap1("trade-in") >= 10, "trade-in GAP-03 routes registered")
 })

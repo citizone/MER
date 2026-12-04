@@ -63,3 +63,36 @@ The ARCH-22 sweep exposed service capabilities that previously had no
 route; the module surface is now fully REST-covered:
 
 - GET `/api/v1/orgs/:orgId/finance/bank-reconciliation/lines/:lineId` — single bank statement line.
+
+## Consumer installments (GAP-02)
+
+FIN also owns consumer installment contracts — the trả góp flow of
+electronics retail, previously missing while FIN only served B2B
+credit:
+
+- A contract records the source (`credit-card`, `finance-company` or
+  `bnpl`), a free-text provider, an optional flat fee percent on the
+  financed amount (0 for 0%-interest card plans), the linked
+  `orderReference` and CRM `customerId`, goods amount, down payment
+  and a 3–18 month term.
+- The financed amount is split into equal rounded monthly periods;
+  the final period absorbs the remainder so the schedule always sums
+  exactly to the total payable.
+- Lifecycle: `pending-approval` → (approve) `active` → `completed`,
+  with `defaulted` flagged by status sync while an overdue period is
+  unpaid, and `cancelled` for rejected or withdrawn contracts (a
+  contract with generated or paid periods can no longer cancel).
+- `POST /finance/installments/generate-due` turns every due period of
+  every active contract into a regular FIN receivable document
+  (sourceType `installment-period`, sourceId = period id) — generation
+  is idempotent, and the standard payment/allocation flow (and its
+  journals) settles periods unchanged.
+- `POST /finance/installments/sync-statuses` is the read-side sync to
+  run after payments: it marks periods paid from their documents,
+  completes fully settled contracts and flags overdue ones.
+
+POS touchpoint (remaining): the POS order/payment record does not yet
+carry an `installmentContractId` field. The contract already stores
+the POS order in `orderReference`, so the link exists from the FIN
+side; adding the reverse field on the POS record is a small follow-up
+in modules-pos-sales.

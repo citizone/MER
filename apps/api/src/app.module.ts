@@ -31,6 +31,7 @@ import {
     PurchasingModule,
     ServicesBookingModule,
     SupportWarrantyModule,
+    TradeInModule,
     UserAccountsModule,
 } from "@mer/backend-modules";
 import { DATABASE, createDatabase } from "@mer/backend-platform";
@@ -78,6 +79,7 @@ class DatabaseModule {}
         ProductPimModule,
         IndustryPacksModule,
         AutomationApiModule,
+        TradeInModule,
     ],
     controllers: [HealthController],
     providers: [{ provide: APP_GUARD, useClass: SessionGuard }],

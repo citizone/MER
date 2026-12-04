@@ -114,7 +114,13 @@ test("every catalog module declares the folder GROUP_FOLDERS assigns to it (ARCH
         listModulesByFolder("sales")
             .map((entry) => entry.slug)
             .sort(),
-        ["b2b-sales", "customer-crm", "marketing-automation", "pos-sales"],
+        [
+            "b2b-sales",
+            "customer-crm",
+            "marketing-automation",
+            "pos-sales",
+            "trade-in",
+        ],
     );
     assert.deepEqual(
         listModulesByFolder("finance")

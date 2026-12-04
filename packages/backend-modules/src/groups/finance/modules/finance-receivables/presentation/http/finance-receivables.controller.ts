@@ -12,6 +12,8 @@ import {
 import { FinanceReceivablesService } from "../../application/finance-receivables.service";
 import type {
     FinanceDocumentStatus,
+    InstallmentContractStatus,
+    InstallmentSource,
     PaymentDirection,
     PaymentMethod,
 } from "../../domain/finance-receivables";
@@ -25,6 +27,19 @@ interface CreateDocumentBody {
     dueDate: number;
     subtotal: number;
     vatAmount: number;
+    actorId?: string;
+}
+
+interface InstallmentBody {
+    source: InstallmentSource;
+    provider: string;
+    flatFeePercent?: number;
+    orderReference: string;
+    customerId: string;
+    goodsAmount: number;
+    downPayment?: number;
+    termMonths: number;
+    firstDueDate?: number;
     actorId?: string;
 }
 
@@ -235,6 +250,118 @@ export class FinanceReceivablesController {
                 lineId,
                 body.paymentId,
             ),
+        };
+    }
+
+    // ── Consumer installments (GAP-02) ──────────────────────────────
+
+    @Post("installments/generate-due")
+    @SetMetadata(FINANCE_RECEIVABLES_PERMISSION, "finance-receivables.manage")
+    async generateDueInstallmentReceivables(
+        @Param("orgId", new ParseUUIDPipe()) orgId: string,
+        @Body() body: { asOf?: number; actorId?: string },
+    ) {
+        return {
+            data: this.finance.generateDueReceivables(
+                orgId,
+                { asOf: body?.asOf },
+                { actorId: body?.actorId },
+            ),
+        };
+    }
+
+    @Post("installments/sync-statuses")
+    @SetMetadata(FINANCE_RECEIVABLES_PERMISSION, "finance-receivables.manage")
+    async syncInstallmentStatuses(
+        @Param("orgId", new ParseUUIDPipe()) orgId: string,
+        @Body() body: { asOf?: number },
+    ) {
+        return {
+            data: this.finance.syncInstallmentStatuses(orgId, {
+                asOf: body?.asOf,
+            }),
+        };
+    }
+
+    @Post("installments")
+    @SetMetadata(FINANCE_RECEIVABLES_PERMISSION, "finance-receivables.manage")
+    async createInstallmentContract(
+        @Param("orgId", new ParseUUIDPipe()) orgId: string,
+        @Body() body: InstallmentBody,
+    ) {
+        return {
+            data: this.finance.createInstallmentContract(orgId, body, {
+                actorId: body.actorId,
+            }),
+        };
+    }
+
+    @Get("installments")
+    @SetMetadata(FINANCE_RECEIVABLES_PERMISSION, "finance-receivables.read")
+    async listInstallmentContracts(
+        @Param("orgId", new ParseUUIDPipe()) orgId: string,
+        @Query("status") status?: InstallmentContractStatus,
+        @Query("customerId") customerId?: string,
+        @Query("page") page?: string,
+        @Query("pageSize") pageSize?: string,
+    ) {
+        return {
+            data: this.finance.listInstallmentContracts(
+                orgId,
+                { status, customerId },
+                { page, pageSize },
+            ),
+        };
+    }
+
+    @Get("installments/:contractId")
+    @SetMetadata(FINANCE_RECEIVABLES_PERMISSION, "finance-receivables.read")
+    async getInstallmentContract(
+        @Param("orgId", new ParseUUIDPipe()) orgId: string,
+        @Param("contractId", new ParseUUIDPipe()) contractId: string,
+    ) {
+        return { data: this.finance.getInstallmentContract(orgId, contractId) };
+    }
+
+    @Post("installments/:contractId/approve")
+    @SetMetadata(FINANCE_RECEIVABLES_PERMISSION, "finance-receivables.manage")
+    async approveInstallmentContract(
+        @Param("orgId", new ParseUUIDPipe()) orgId: string,
+        @Param("contractId", new ParseUUIDPipe()) contractId: string,
+        @Body() body: { actorId?: string },
+    ) {
+        return {
+            data: this.finance.decideInstallmentContract(orgId, contractId, "approve", {
+                actorId: body?.actorId,
+            }),
+        };
+    }
+
+    @Post("installments/:contractId/reject")
+    @SetMetadata(FINANCE_RECEIVABLES_PERMISSION, "finance-receivables.manage")
+    async rejectInstallmentContract(
+        @Param("orgId", new ParseUUIDPipe()) orgId: string,
+        @Param("contractId", new ParseUUIDPipe()) contractId: string,
+        @Body() body: { actorId?: string },
+    ) {
+        return {
+            data: this.finance.decideInstallmentContract(orgId, contractId, "reject", {
+                actorId: body?.actorId,
+            }),
+        };
+    }
+
+    @Post("installments/:contractId/cancel")
+    @SetMetadata(FINANCE_RECEIVABLES_PERMISSION, "finance-receivables.manage")
+    async cancelInstallmentContract(
+        @Param("orgId", new ParseUUIDPipe()) orgId: string,
+        @Param("contractId", new ParseUUIDPipe()) contractId: string,
+        @Body() body: { actorId?: string },
+    ) {
+        return {
+            data: this.finance.cancelInstallmentContract(orgId, contractId, {
+                actorId: body?.actorId,
+            }),
         };
     }
 }
