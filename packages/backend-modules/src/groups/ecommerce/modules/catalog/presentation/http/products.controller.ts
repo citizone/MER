@@ -12,7 +12,11 @@ import {
     SetMetadata,
 } from "@nestjs/common"
 import { ManageProducts } from "../../application/manage-products"
-import type { ProductStatus } from "../../domain/product"
+import type {
+    ProductCondition,
+    ProductStatus,
+    UsedGrade,
+} from "../../domain/product"
 import { PRODUCT_LIST_PERMISSION } from "./permission"
 
 interface ProductListQuery {
@@ -22,7 +26,14 @@ interface ProductListQuery {
     status?: string
 }
 
-interface CreateProductBody {
+/** GAP-13 condition fields shared by the product and variant bodies. */
+interface ConditionBody {
+    condition?: ProductCondition
+    grading?: UsedGrade
+    warrantyMonths?: number
+}
+
+interface CreateProductBody extends ConditionBody {
     sku: string
     name: string
     brandId?: string
@@ -31,7 +42,7 @@ interface CreateProductBody {
     attributeValues?: Record<string, string>
 }
 
-interface UpdateProductBody {
+interface UpdateProductBody extends ConditionBody {
     sku?: string
     name?: string
     brandId?: string
@@ -40,14 +51,14 @@ interface UpdateProductBody {
     attributeValues?: Record<string, string>
 }
 
-interface CreateVariantBody {
+interface CreateVariantBody extends ConditionBody {
     sku: string
     attributes?: Record<string, string>
     price: number
     compareAtPrice?: number
 }
 
-interface UpdateVariantBody {
+interface UpdateVariantBody extends ConditionBody {
     sku?: string
     attributes?: Record<string, string>
     price?: number

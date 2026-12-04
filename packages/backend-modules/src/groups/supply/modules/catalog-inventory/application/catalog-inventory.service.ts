@@ -8,16 +8,37 @@ import {
 import type { AuditStore, PaginatedResult } from "@mer/backend-platform";
 import { OutboxStore } from "@mer/backend-platform/src/events/outbox";
 import type {
+    ConditionStockReport,
+    ConditionStockRow,
     StockBalance,
+    StockCondition,
     StockMovement,
     StockMovementType,
     Warehouse,
 } from "../domain/inventory";
 import type { InventoryStore } from "./inventory-store";
 
+/**
+ * GAP-13: the slice of the catalog INV reads — resolving a SKU to its
+ * condition data. Structurally satisfied by the catalog module's
+ * ManageProducts; kept as a narrow local interface so INV never
+ * imports the catalog domain model.
+ */
+export interface InventoryCatalogLookup {
+    resolveSkuCondition(
+        tenantId: string,
+        sku: string,
+    ): Promise<
+        | { condition?: StockCondition; grading?: string }
+        | undefined
+    >;
+}
+
 export interface InventoryServiceDeps {
     audit?: AuditStore;
     outbox?: OutboxStore;
+    /** GAP-13: catalog condition lookup for the new/used stock split. */
+    catalog?: InventoryCatalogLookup;
 }
 
 export interface MovementInput {
@@ -195,6 +216,73 @@ export class CatalogInventoryService {
             balances.length,
             query,
         );
+    }
+
+    /**
+     * GAP-13: every balance split into new vs used stock. Balances are
+     * folded from the ledger exactly like listBalances (no pagination —
+     * this is a report), then each SKU is classified through the
+     * catalog lookup; SKUs unknown to the catalog fall back to the
+     * `USED-` prefix convention trade-in buy-ins are received under.
+     */
+    async listBalancesByCondition(
+        tenantId: string,
+        filter: { warehouseId?: string } = {},
+    ): Promise<ConditionStockReport> {
+        const keys = new Map<string, { warehouseId: string; sku: string }>();
+        for (const movement of this.store.listMovements(tenantId)) {
+            if (
+                filter.warehouseId !== undefined &&
+                movement.warehouseId !== filter.warehouseId
+            )
+                continue;
+            keys.set(`${movement.warehouseId}:${movement.sku}`, {
+                warehouseId: movement.warehouseId,
+                sku: movement.sku,
+            });
+        }
+        const rows: ConditionStockRow[] = [];
+        const totals: ConditionStockReport["totals"] = {
+            new: { onHand: 0, reserved: 0, available: 0 },
+            used: { onHand: 0, reserved: 0, available: 0 },
+        };
+        for (const key of [...keys.values()].sort((a, b) =>
+            a.sku < b.sku ? -1 : a.sku > b.sku ? 1 : 0,
+        )) {
+            const balance = this.getBalance(
+                tenantId,
+                key.warehouseId,
+                key.sku,
+            );
+            const { condition, grading } = await this.resolveCondition(
+                tenantId,
+                key.sku,
+            );
+            rows.push({ ...balance, condition, grading });
+            totals[condition].onHand += balance.onHand;
+            totals[condition].reserved += balance.reserved;
+            totals[condition].available += balance.available;
+        }
+        return { rows, totals };
+    }
+
+    /** Catalog first, `USED-` prefix convention as the fallback. */
+    private async resolveCondition(
+        tenantId: string,
+        sku: string,
+    ): Promise<{ condition: StockCondition; grading?: string }> {
+        if (this.deps.catalog) {
+            const found = await this.deps.catalog.resolveSkuCondition(
+                tenantId,
+                sku,
+            );
+            if (found)
+                return {
+                    condition: found.condition ?? "new",
+                    grading: found.grading,
+                };
+        }
+        return { condition: sku.startsWith("USED-") ? "used" : "new" };
     }
 
     listMovements(

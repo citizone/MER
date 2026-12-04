@@ -12,6 +12,20 @@ export function normalizeSku(value: string): string {
 /** Lifecycle status of a catalog product: deletion is a soft close (ARCH-18). */
 export type ProductStatus = "active" | "closed"
 
+/**
+ * GAP-13: used goods are their own business line. A record is `new`
+ * unless it explicitly says `used`; a used record may carry a grading
+ * (the same A–D scale trade-in valuations use in GAP-03) and its own,
+ * usually shorter, warranty in months.
+ */
+export type ProductCondition = "new" | "used"
+
+export type UsedGrade = "A" | "B" | "C" | "D"
+
+export const PRODUCT_CONDITIONS: ProductCondition[] = ["new", "used"]
+
+export const USED_GRADES: UsedGrade[] = ["A", "B", "C", "D"]
+
 /** Full catalog record as stored per tenant (ARCH-18 CRUD surface). */
 export interface ProductRecord {
     id: string
@@ -29,6 +43,14 @@ export interface ProductRecord {
     brandName?: string
     categoryId?: string
     attributeValues?: Record<string, string>
+    /**
+     * GAP-13 condition extension (optional, defaults to "new" when
+     * absent — GAP-13): condition, used-goods grading and the record's
+     * own warranty length in months.
+     */
+    condition?: ProductCondition
+    grading?: UsedGrade
+    warrantyMonths?: number
 }
 
 /**
@@ -46,4 +68,8 @@ export interface ProductVariant {
     price: number
     compareAtPrice?: number
     status: ProductStatus
+    /** GAP-13: same condition extension as the product record. */
+    condition?: ProductCondition
+    grading?: UsedGrade
+    warrantyMonths?: number
 }

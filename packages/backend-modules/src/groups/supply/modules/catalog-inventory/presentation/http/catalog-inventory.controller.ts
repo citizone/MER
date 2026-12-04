@@ -83,6 +83,20 @@ export class CatalogInventoryController {
         };
     }
 
+    /** GAP-13: balances split into new vs used stock (report, unpaginated). */
+    @Get("balances/by-condition")
+    @SetMetadata(CATALOG_INVENTORY_PERMISSION, "catalog-inventory.read")
+    async listBalancesByCondition(
+        @Param("orgId", new ParseUUIDPipe()) orgId: string,
+        @Query("warehouseId") warehouseId?: string,
+    ) {
+        return {
+            data: await this.inventory.listBalancesByCondition(orgId, {
+                warehouseId,
+            }),
+        };
+    }
+
     @Get("movements")
     @SetMetadata(CATALOG_INVENTORY_PERMISSION, "catalog-inventory.read")
     async listMovements(

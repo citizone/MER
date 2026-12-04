@@ -60,3 +60,25 @@ export interface StockBalance {
     available: number;
     lowStockThreshold?: number;
 }
+
+/**
+ * GAP-13: stock split by goods condition. The catalog owns the
+ * condition of a SKU (product/variant `condition` field); SKUs the
+ * catalog does not know follow the trade-in convention — the
+ * `USED-` prefix GAP-03 buy-ins receive stock under.
+ */
+export type StockCondition = "new" | "used";
+
+export interface ConditionStockRow extends StockBalance {
+    condition: StockCondition;
+    /** Used-goods grading (A–D) when the catalog record carries one. */
+    grading?: string;
+}
+
+export interface ConditionStockReport {
+    rows: ConditionStockRow[];
+    totals: Record<
+        StockCondition,
+        { onHand: number; reserved: number; available: number }
+    >;
+}

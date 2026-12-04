@@ -16,6 +16,9 @@ interface ProductRow {
     brand_name: string | null
     category_id: string | null
     attribute_values: Record<string, string> | string | null
+    condition: "new" | "used" | null
+    grading: "A" | "B" | "C" | "D" | null
+    warranty_months: number | string | null
 }
 
 interface VariantRow {
@@ -27,6 +30,9 @@ interface VariantRow {
     price: string
     compare_at_price: string | null
     status: "active" | "closed"
+    condition: "new" | "used" | null
+    grading: "A" | "B" | "C" | "D" | null
+    warranty_months: number | string | null
 }
 
 /** jsonb comes back parsed from pg, but tolerate a raw string too. */
@@ -58,6 +64,12 @@ function toRecord(row: ProductRow): ProductRecord {
         brandName: row.brand_name ?? undefined,
         categoryId: row.category_id ?? undefined,
         attributeValues: parseJsonObject(row.attribute_values),
+        condition: row.condition ?? undefined,
+        grading: row.grading ?? undefined,
+        warrantyMonths:
+            row.warranty_months === null
+                ? undefined
+                : Number(row.warranty_months),
     }
 }
 
@@ -74,18 +86,25 @@ function toVariant(row: VariantRow): ProductVariant {
                 ? undefined
                 : Number(row.compare_at_price),
         status: row.status,
+        condition: row.condition ?? undefined,
+        grading: row.grading ?? undefined,
+        warrantyMonths:
+            row.warranty_months === null
+                ? undefined
+                : Number(row.warranty_months),
     }
 }
 
 const PRODUCT_COLUMNS =
-    "id, tenant_id, sku, name, status, brand_id, brand_name, category_id, attribute_values"
+    "id, tenant_id, sku, name, status, brand_id, brand_name, category_id, attribute_values, condition, grading, warranty_months"
 const VARIANT_COLUMNS =
-    "id, tenant_id, product_id, sku, attributes, price, compare_at_price, status"
+    "id, tenant_id, product_id, sku, attributes, price, compare_at_price, status, condition, grading, warranty_months"
 
 /**
  * PostgreSQL implementation of ProductRepository over catalog_products
  * (migration 001 + status column from migration 002 + GAP-01 master-data
- * columns and the catalog_product_variants table from migration 003).
+ * columns and the catalog_product_variants table from migration 003 +
+ * GAP-13 condition columns from migration 004).
  * Reads are paginated in SQL; the count query shares the same filter so
  * totals stay exact.
  */
@@ -142,7 +161,7 @@ export function productRepository(
 
         async create(record) {
             const rows = await db.query<ProductRow[]>(
-                `INSERT INTO catalog_products (id, tenant_id, sku, name, status, brand_id, brand_name, category_id, attribute_values) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9) RETURNING ${PRODUCT_COLUMNS}`,
+                `INSERT INTO catalog_products (id, tenant_id, sku, name, status, brand_id, brand_name, category_id, attribute_values, condition, grading, warranty_months) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12) RETURNING ${PRODUCT_COLUMNS}`,
                 [
                     record.id,
                     record.tenantId,
@@ -153,6 +172,9 @@ export function productRepository(
                     record.brandName ?? null,
                     record.categoryId ?? null,
                     JSON.stringify(record.attributeValues ?? {}),
+                    record.condition ?? "new",
+                    record.grading ?? null,
+                    record.warrantyMonths ?? null,
                 ],
             )
             return toRecord(rows[0]!)
@@ -160,7 +182,7 @@ export function productRepository(
 
         async update(record) {
             const rows = await db.query<ProductRow[]>(
-                `UPDATE catalog_products SET sku = $3, name = $4, status = $5, brand_id = $6, brand_name = $7, category_id = $8, attribute_values = $9 WHERE tenant_id = $1 AND id = $2 RETURNING ${PRODUCT_COLUMNS}`,
+                `UPDATE catalog_products SET sku = $3, name = $4, status = $5, brand_id = $6, brand_name = $7, category_id = $8, attribute_values = $9, condition = $10, grading = $11, warranty_months = $12 WHERE tenant_id = $1 AND id = $2 RETURNING ${PRODUCT_COLUMNS}`,
                 [
                     record.tenantId,
                     record.id,
@@ -171,6 +193,9 @@ export function productRepository(
                     record.brandName ?? null,
                     record.categoryId ?? null,
                     JSON.stringify(record.attributeValues ?? {}),
+                    record.condition ?? "new",
+                    record.grading ?? null,
+                    record.warrantyMonths ?? null,
                 ],
             )
             if (!rows[0]) throw new Error(`Product not found: ${record.id}`)
@@ -203,7 +228,7 @@ export function productRepository(
 
         async createVariant(record) {
             const rows = await db.query<VariantRow[]>(
-                `INSERT INTO catalog_product_variants (id, tenant_id, product_id, sku, attributes, price, compare_at_price, status) VALUES ($1, $2, $3, $4, $5, $6, $7, $8) RETURNING ${VARIANT_COLUMNS}`,
+                `INSERT INTO catalog_product_variants (id, tenant_id, product_id, sku, attributes, price, compare_at_price, status, condition, grading, warranty_months) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11) RETURNING ${VARIANT_COLUMNS}`,
                 [
                     record.id,
                     record.tenantId,
@@ -213,6 +238,9 @@ export function productRepository(
                     record.price,
                     record.compareAtPrice ?? null,
                     record.status,
+                    record.condition ?? "new",
+                    record.grading ?? null,
+                    record.warrantyMonths ?? null,
                 ],
             )
             return toVariant(rows[0]!)
@@ -220,7 +248,7 @@ export function productRepository(
 
         async updateVariant(record) {
             const rows = await db.query<VariantRow[]>(
-                `UPDATE catalog_product_variants SET sku = $3, attributes = $4, price = $5, compare_at_price = $6, status = $7 WHERE tenant_id = $1 AND id = $2 RETURNING ${VARIANT_COLUMNS}`,
+                `UPDATE catalog_product_variants SET sku = $3, attributes = $4, price = $5, compare_at_price = $6, status = $7, condition = $8, grading = $9, warranty_months = $10 WHERE tenant_id = $1 AND id = $2 RETURNING ${VARIANT_COLUMNS}`,
                 [
                     record.tenantId,
                     record.id,
@@ -229,6 +257,9 @@ export function productRepository(
                     record.price,
                     record.compareAtPrice ?? null,
                     record.status,
+                    record.condition ?? "new",
+                    record.grading ?? null,
+                    record.warrantyMonths ?? null,
                 ],
             )
             if (!rows[0]) throw new Error(`Variant not found: ${record.id}`)
