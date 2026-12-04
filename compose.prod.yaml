@@ -59,6 +59,37 @@ services:
         limits: { cpus: "1.0", memory: 512M }
         reservations: { memory: 128M }
 
+  # Frontend admin (FED-01/FED-02) — the Velzon console in template_admin/,
+  # built by its own Dockerfile. It is defined here (not in compose.yaml)
+  # because its NEXT_PUBLIC_* values are inlined at build time and the
+  # production values depend on DOMAIN. nginx serves it under /admin/
+  # (FED-03); the container publishes no host port.
+  admin:
+    build:
+      context: ./template_admin
+      dockerfile: Dockerfile
+      args:
+        NEXT_PUBLIC_MER_API_URL: ${NEXT_PUBLIC_MER_API_URL:-https://${DOMAIN:?DOMAIN must be set in .env}/api/v1}
+        NEXT_PUBLIC_USE_MOCK: ${NEXT_PUBLIC_USE_MOCK:-false}
+        NEXT_PUBLIC_MER_ORG_ID: ${NEXT_PUBLIC_MER_ORG_ID:-}
+        NEXT_PUBLIC_BASE_PATH: ${NEXT_PUBLIC_BASE_PATH:-/admin}
+    restart: unless-stopped
+    environment:
+      NODE_ENV: production
+      HEALTHCHECK_URL: "http://127.0.0.1:3000/admin/login"
+    healthcheck:
+      test: [CMD, node, -e, "fetch('http://127.0.0.1:3000/admin/login').then(r => { if (!r.ok) process.exit(1); }).catch(() => process.exit(1))"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+      start_period: 60s
+    logging: *default-logging
+    networks: [mer-net]
+    deploy:
+      resources:
+        limits: { cpus: "1.0", memory: 512M }
+        reservations: { memory: 128M }
+
   # Reverse proxy (ARCH-13). The only public entry point.
   # Config: infra/nginx/nginx.conf + infra/nginx/templates/mer.conf.template
   # (the official image renders templates with envsubst; only variables that
@@ -79,6 +110,7 @@ services:
     depends_on:
       api: { condition: service_healthy }
       web: { condition: service_healthy }
+      admin: { condition: service_healthy }
     # The wrapper drops the image's stock default server, then runs a
     # watcher: certbot's deploy hook drops a flag file in the shared
     # mer-nginx-signal volume after a renewal, and nginx reloads within a

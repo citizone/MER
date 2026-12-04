@@ -17,6 +17,10 @@ const nextConfig = {
   images: {
     unoptimized: true,
   },
+  // FED-03: production nginx serves this admin under /admin/ on the main
+  // domain; the prefix is provided at build time via NEXT_PUBLIC_BASE_PATH
+  // (empty for local dev, where the app is served from /).
+  basePath: process.env.NEXT_PUBLIC_BASE_PATH || "", 
   // Use webpack instead of Turbopack for better Sass support
   // turbopack: {},
   webpack: config => {
