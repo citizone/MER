@@ -5,6 +5,7 @@ import {
     ArchitectureOperationsModule,
     AssetsMaintenanceModule,
     AuditActivityModule,
+    AutomationApiModule,
     B2bSalesModule,
     CatalogModule,
     DeliveryCodModule,
@@ -12,15 +13,20 @@ import {
     FinanceReceivablesModule,
     FnbKitchenModule,
     HrmPayrollModule,
+    IndustryPacksModule,
+    IntegrationsInvoicingModule,
     ManufacturingQualityModule,
+    MarketingAutomationModule,
     MultiCompanyModule,
     OmnichannelModule,
     PerformanceModule,
+    ProductPimModule,
     ProductSeoModule,
     ProjectsTasksModule,
     PublicSeoController,
     PurchasingModule,
     ServicesBookingModule,
+    SupportWarrantyModule,
     UserAccountsModule,
 } from "../../packages/backend-modules/src/public";
 import * as systemGroup from "../../packages/backend-modules/src/groups/system";
@@ -54,6 +60,8 @@ test("group folders match the catalog classification", () => {
         [
             "architecture-operations",
             "audit-activity",
+            "automation-api",
+            "industry-packs",
             "multi-company",
             "user-accounts",
         ],
@@ -68,13 +76,13 @@ test("group folders match the catalog classification", () => {
         listModulesByFolder("operations")
             .map((entry) => entry.slug)
             .sort(),
-        ["documents-approvals", "projects-tasks"],
+        ["documents-approvals", "projects-tasks", "support-warranty"],
     );
     assert.deepEqual(
         listModulesByFolder("ecommerce")
             .map((entry) => entry.slug)
             .sort(),
-        ["catalog", "omnichannel", "product-seo"],
+        ["catalog", "omnichannel", "product-pim", "product-seo"],
     );
     assert.deepEqual(
         listModulesByFolder("supply")
@@ -86,13 +94,13 @@ test("group folders match the catalog classification", () => {
         listModulesByFolder("finance")
             .map((entry) => entry.slug)
             .sort(),
-        ["accounting", "finance-receivables"],
+        ["accounting", "finance-receivables", "integrations-invoicing"],
     );
     assert.deepEqual(
         listModulesByFolder("sales")
             .map((entry) => entry.slug)
             .sort(),
-        ["b2b-sales", "customer-crm", "pos-sales"],
+        ["b2b-sales", "customer-crm", "marketing-automation", "pos-sales"],
     );
     assert.deepEqual(
         listModulesByFolder("industry")
@@ -148,6 +156,19 @@ test("group barrels export the module classes of their group", () => {
         AssetsMaintenanceModule,
     );
     assert.equal(industryGroup.DeliveryCodModule, DeliveryCodModule);
+    // Batch-4b modules are exported by their own group barrels.
+    assert.equal(
+        salesGroup.MarketingAutomationModule,
+        MarketingAutomationModule,
+    );
+    assert.equal(operationsGroup.SupportWarrantyModule, SupportWarrantyModule);
+    assert.equal(
+        financeGroup.IntegrationsInvoicingModule,
+        IntegrationsInvoicingModule,
+    );
+    assert.equal(ecommerceGroup.ProductPimModule, ProductPimModule);
+    assert.equal(systemGroup.IndustryPacksModule, IndustryPacksModule);
+    assert.equal(systemGroup.AutomationApiModule, AutomationApiModule);
     // A barrel never leaks the other group's modules.
     assert.equal(
         (systemGroup as Record<string, unknown>).CatalogModule,
@@ -184,7 +205,13 @@ interface RouteEntry {
     path: string;
     permission: string;
     since:
-        "existing" | "ARCH-18" | "batch-2" | "batch-3" | "ARCH-22" | "batch-4";
+        | "existing"
+        | "ARCH-18"
+        | "batch-2"
+        | "batch-3"
+        | "ARCH-22"
+        | "batch-4"
+        | "batch-4b";
 }
 
 const route = (
@@ -1866,6 +1893,570 @@ export const ROUTE_INVENTORY: Record<string, RouteEntry[]> = {
             "batch-4",
         ),
     ],
+    "marketing-automation": [
+        route(
+            "POST",
+            "/orgs/:orgId/marketing/campaigns",
+            "marketing-automation.manage",
+            "batch-4b",
+        ),
+        route(
+            "GET",
+            "/orgs/:orgId/marketing/campaigns",
+            "marketing-automation.read",
+            "batch-4b",
+        ),
+        route(
+            "GET",
+            "/orgs/:orgId/marketing/campaigns/:campaignId",
+            "marketing-automation.read",
+            "batch-4b",
+        ),
+        route(
+            "PATCH",
+            "/orgs/:orgId/marketing/campaigns/:campaignId",
+            "marketing-automation.manage",
+            "batch-4b",
+        ),
+        route(
+            "POST",
+            "/orgs/:orgId/marketing/campaigns/:campaignId/activate",
+            "marketing-automation.manage",
+            "batch-4b",
+        ),
+        route(
+            "POST",
+            "/orgs/:orgId/marketing/campaigns/:campaignId/pause",
+            "marketing-automation.manage",
+            "batch-4b",
+        ),
+        route(
+            "POST",
+            "/orgs/:orgId/marketing/campaigns/:campaignId/end",
+            "marketing-automation.manage",
+            "batch-4b",
+        ),
+        route(
+            "POST",
+            "/orgs/:orgId/marketing/vouchers",
+            "marketing-automation.manage",
+            "batch-4b",
+        ),
+        route(
+            "GET",
+            "/orgs/:orgId/marketing/vouchers",
+            "marketing-automation.read",
+            "batch-4b",
+        ),
+        route(
+            "GET",
+            "/orgs/:orgId/marketing/vouchers/:voucherId",
+            "marketing-automation.read",
+            "batch-4b",
+        ),
+        route(
+            "POST",
+            "/orgs/:orgId/marketing/vouchers/:voucherId/disable",
+            "marketing-automation.manage",
+            "batch-4b",
+        ),
+        route(
+            "POST",
+            "/orgs/:orgId/marketing/vouchers/redeem",
+            "marketing-automation.manage",
+            "batch-4b",
+        ),
+        route(
+            "GET",
+            "/orgs/:orgId/marketing/redemptions",
+            "marketing-automation.read",
+            "batch-4b",
+        ),
+        route(
+            "POST",
+            "/orgs/:orgId/marketing/evaluate",
+            "marketing-automation.read",
+            "batch-4b",
+        ),
+        route(
+            "POST",
+            "/orgs/:orgId/marketing/flash-sales",
+            "marketing-automation.manage",
+            "batch-4b",
+        ),
+        route(
+            "GET",
+            "/orgs/:orgId/marketing/flash-sales",
+            "marketing-automation.read",
+            "batch-4b",
+        ),
+        route(
+            "GET",
+            "/orgs/:orgId/marketing/flash-sales/:itemId",
+            "marketing-automation.read",
+            "batch-4b",
+        ),
+        route(
+            "POST",
+            "/orgs/:orgId/marketing/flash-sales/:itemId/reserve",
+            "marketing-automation.manage",
+            "batch-4b",
+        ),
+        route(
+            "POST",
+            "/orgs/:orgId/marketing/flash-sales/reservations/:reservationId/confirm",
+            "marketing-automation.manage",
+            "batch-4b",
+        ),
+        route(
+            "POST",
+            "/orgs/:orgId/marketing/flash-sales/reservations/:reservationId/release",
+            "marketing-automation.manage",
+            "batch-4b",
+        ),
+    ],
+    "support-warranty": [
+        route(
+            "POST",
+            "/orgs/:orgId/support/centers",
+            "support-warranty.manage",
+            "batch-4b",
+        ),
+        route(
+            "GET",
+            "/orgs/:orgId/support/centers",
+            "support-warranty.read",
+            "batch-4b",
+        ),
+        route(
+            "GET",
+            "/orgs/:orgId/support/policy",
+            "support-warranty.read",
+            "batch-4b",
+        ),
+        route(
+            "PUT",
+            "/orgs/:orgId/support/policy",
+            "support-warranty.manage",
+            "batch-4b",
+        ),
+        route(
+            "POST",
+            "/orgs/:orgId/support/serials",
+            "support-warranty.manage",
+            "batch-4b",
+        ),
+        route(
+            "POST",
+            "/orgs/:orgId/support/serials/from-sale",
+            "support-warranty.manage",
+            "batch-4b",
+        ),
+        route(
+            "GET",
+            "/orgs/:orgId/support/serials",
+            "support-warranty.read",
+            "batch-4b",
+        ),
+        route(
+            "GET",
+            "/orgs/:orgId/support/serials/:serialId",
+            "support-warranty.read",
+            "batch-4b",
+        ),
+        route(
+            "GET",
+            "/orgs/:orgId/support/lookup/:serial",
+            "support-warranty.read",
+            "batch-4b",
+        ),
+        route(
+            "POST",
+            "/orgs/:orgId/support/serials/:serialId/extended-warranty",
+            "support-warranty.manage",
+            "batch-4b",
+        ),
+        route(
+            "GET",
+            "/orgs/:orgId/support/packs",
+            "support-warranty.read",
+            "batch-4b",
+        ),
+        route(
+            "POST",
+            "/orgs/:orgId/support/claims",
+            "support-warranty.manage",
+            "batch-4b",
+        ),
+        route(
+            "GET",
+            "/orgs/:orgId/support/claims",
+            "support-warranty.read",
+            "batch-4b",
+        ),
+        route(
+            "GET",
+            "/orgs/:orgId/support/claims/:claimId",
+            "support-warranty.read",
+            "batch-4b",
+        ),
+        route(
+            "POST",
+            "/orgs/:orgId/support/claims/:claimId/diagnose",
+            "support-warranty.manage",
+            "batch-4b",
+        ),
+        route(
+            "POST",
+            "/orgs/:orgId/support/claims/:claimId/start-repair",
+            "support-warranty.manage",
+            "batch-4b",
+        ),
+        route(
+            "POST",
+            "/orgs/:orgId/support/claims/:claimId/complete",
+            "support-warranty.manage",
+            "batch-4b",
+        ),
+        route(
+            "POST",
+            "/orgs/:orgId/support/claims/:claimId/reject",
+            "support-warranty.manage",
+            "batch-4b",
+        ),
+        route(
+            "POST",
+            "/orgs/:orgId/support/claims/:claimId/approve-exchange",
+            "support-warranty.manage",
+            "batch-4b",
+        ),
+    ],
+    "integrations-invoicing": [
+        route(
+            "POST",
+            "/orgs/:orgId/integrations/providers",
+            "integrations-invoicing.manage",
+            "batch-4b",
+        ),
+        route(
+            "GET",
+            "/orgs/:orgId/integrations/providers",
+            "integrations-invoicing.read",
+            "batch-4b",
+        ),
+        route(
+            "PATCH",
+            "/orgs/:orgId/integrations/providers/:providerId",
+            "integrations-invoicing.manage",
+            "batch-4b",
+        ),
+        route(
+            "POST",
+            "/orgs/:orgId/integrations/payments",
+            "integrations-invoicing.manage",
+            "batch-4b",
+        ),
+        route(
+            "GET",
+            "/orgs/:orgId/integrations/payments",
+            "integrations-invoicing.read",
+            "batch-4b",
+        ),
+        route(
+            "GET",
+            "/orgs/:orgId/integrations/payments/:transactionId",
+            "integrations-invoicing.read",
+            "batch-4b",
+        ),
+        route(
+            "POST",
+            "/orgs/:orgId/integrations/payments/:transactionId/succeed",
+            "integrations-invoicing.manage",
+            "batch-4b",
+        ),
+        route(
+            "POST",
+            "/orgs/:orgId/integrations/payments/:transactionId/fail",
+            "integrations-invoicing.manage",
+            "batch-4b",
+        ),
+        route(
+            "POST",
+            "/orgs/:orgId/integrations/payments/:transactionId/refund",
+            "integrations-invoicing.manage",
+            "batch-4b",
+        ),
+        route(
+            "POST",
+            "/orgs/:orgId/integrations/payments/reconcile",
+            "integrations-invoicing.read",
+            "batch-4b",
+        ),
+        route(
+            "POST",
+            "/orgs/:orgId/integrations/einvoices",
+            "integrations-invoicing.manage",
+            "batch-4b",
+        ),
+        route(
+            "GET",
+            "/orgs/:orgId/integrations/einvoices",
+            "integrations-invoicing.read",
+            "batch-4b",
+        ),
+        route(
+            "GET",
+            "/orgs/:orgId/integrations/einvoices/by-number/:number",
+            "integrations-invoicing.read",
+            "batch-4b",
+        ),
+        route(
+            "GET",
+            "/orgs/:orgId/integrations/einvoices/:einvoiceId",
+            "integrations-invoicing.read",
+            "batch-4b",
+        ),
+        route(
+            "POST",
+            "/orgs/:orgId/integrations/einvoices/:einvoiceId/issue",
+            "integrations-invoicing.manage",
+            "batch-4b",
+        ),
+        route(
+            "POST",
+            "/orgs/:orgId/integrations/einvoices/:einvoiceId/cancel",
+            "integrations-invoicing.manage",
+            "batch-4b",
+        ),
+        route(
+            "POST",
+            "/orgs/:orgId/integrations/einvoices/:einvoiceId/replace",
+            "integrations-invoicing.manage",
+            "batch-4b",
+        ),
+    ],
+    "product-pim": [
+        route(
+            "POST",
+            "/orgs/:orgId/pim/attribute-sets",
+            "product-pim.manage",
+            "batch-4b",
+        ),
+        route(
+            "GET",
+            "/orgs/:orgId/pim/attribute-sets",
+            "product-pim.read",
+            "batch-4b",
+        ),
+        route(
+            "GET",
+            "/orgs/:orgId/pim/attribute-sets/:setId",
+            "product-pim.read",
+            "batch-4b",
+        ),
+        route(
+            "PATCH",
+            "/orgs/:orgId/pim/attribute-sets/:setId",
+            "product-pim.manage",
+            "batch-4b",
+        ),
+        route(
+            "POST",
+            "/orgs/:orgId/pim/profiles",
+            "product-pim.manage",
+            "batch-4b",
+        ),
+        route(
+            "GET",
+            "/orgs/:orgId/pim/profiles",
+            "product-pim.read",
+            "batch-4b",
+        ),
+        route(
+            "GET",
+            "/orgs/:orgId/pim/profiles/by-product/:productId",
+            "product-pim.read",
+            "batch-4b",
+        ),
+        route(
+            "GET",
+            "/orgs/:orgId/pim/profiles/:profileId",
+            "product-pim.read",
+            "batch-4b",
+        ),
+        route(
+            "PATCH",
+            "/orgs/:orgId/pim/profiles/:profileId",
+            "product-pim.manage",
+            "batch-4b",
+        ),
+        route(
+            "POST",
+            "/orgs/:orgId/pim/profiles/:profileId/submit",
+            "product-pim.manage",
+            "batch-4b",
+        ),
+        route(
+            "POST",
+            "/orgs/:orgId/pim/profiles/:profileId/approve",
+            "product-pim.manage",
+            "batch-4b",
+        ),
+        route(
+            "POST",
+            "/orgs/:orgId/pim/profiles/:profileId/reject",
+            "product-pim.manage",
+            "batch-4b",
+        ),
+        route(
+            "POST",
+            "/orgs/:orgId/pim/profiles/:profileId/reopen",
+            "product-pim.manage",
+            "batch-4b",
+        ),
+    ],
+    "industry-packs": [
+        route(
+            "GET",
+            "/orgs/:orgId/industry-packs",
+            "industry-packs.read",
+            "batch-4b",
+        ),
+        route(
+            "GET",
+            "/orgs/:orgId/industry-packs/compare",
+            "industry-packs.read",
+            "batch-4b",
+        ),
+        route(
+            "GET",
+            "/orgs/:orgId/industry-packs/applications",
+            "industry-packs.read",
+            "batch-4b",
+        ),
+        route(
+            "GET",
+            "/orgs/:orgId/industry-packs/configuration",
+            "industry-packs.read",
+            "batch-4b",
+        ),
+        route(
+            "GET",
+            "/orgs/:orgId/industry-packs/:code",
+            "industry-packs.read",
+            "batch-4b",
+        ),
+        route(
+            "POST",
+            "/orgs/:orgId/industry-packs/:code/apply",
+            "industry-packs.manage",
+            "batch-4b",
+        ),
+    ],
+    "automation-api": [
+        route(
+            "POST",
+            "/orgs/:orgId/automation/api-keys",
+            "automation-api.manage",
+            "batch-4b",
+        ),
+        route(
+            "GET",
+            "/orgs/:orgId/automation/api-keys",
+            "automation-api.read",
+            "batch-4b",
+        ),
+        route(
+            "POST",
+            "/orgs/:orgId/automation/api-keys/verify",
+            "automation-api.read",
+            "batch-4b",
+        ),
+        route(
+            "POST",
+            "/orgs/:orgId/automation/api-keys/:keyId/revoke",
+            "automation-api.manage",
+            "batch-4b",
+        ),
+        route(
+            "POST",
+            "/orgs/:orgId/automation/webhooks",
+            "automation-api.manage",
+            "batch-4b",
+        ),
+        route(
+            "GET",
+            "/orgs/:orgId/automation/webhooks",
+            "automation-api.read",
+            "batch-4b",
+        ),
+        route(
+            "GET",
+            "/orgs/:orgId/automation/webhooks/:subscriptionId",
+            "automation-api.read",
+            "batch-4b",
+        ),
+        route(
+            "POST",
+            "/orgs/:orgId/automation/webhooks/:subscriptionId/pause",
+            "automation-api.manage",
+            "batch-4b",
+        ),
+        route(
+            "POST",
+            "/orgs/:orgId/automation/webhooks/:subscriptionId/resume",
+            "automation-api.manage",
+            "batch-4b",
+        ),
+        route(
+            "GET",
+            "/orgs/:orgId/automation/webhook-deliveries",
+            "automation-api.read",
+            "batch-4b",
+        ),
+        route(
+            "POST",
+            "/orgs/:orgId/automation/events/handle",
+            "automation-api.manage",
+            "batch-4b",
+        ),
+        route(
+            "POST",
+            "/orgs/:orgId/automation/rules",
+            "automation-api.manage",
+            "batch-4b",
+        ),
+        route(
+            "GET",
+            "/orgs/:orgId/automation/rules",
+            "automation-api.read",
+            "batch-4b",
+        ),
+        route(
+            "GET",
+            "/orgs/:orgId/automation/rules/:ruleId",
+            "automation-api.read",
+            "batch-4b",
+        ),
+        route(
+            "POST",
+            "/orgs/:orgId/automation/rules/:ruleId/pause",
+            "automation-api.manage",
+            "batch-4b",
+        ),
+        route(
+            "POST",
+            "/orgs/:orgId/automation/rules/:ruleId/resume",
+            "automation-api.manage",
+            "batch-4b",
+        ),
+        route(
+            "GET",
+            "/orgs/:orgId/automation/executions",
+            "automation-api.read",
+            "batch-4b",
+        ),
+    ],
 };
 
 test("route inventory covers every catalog module with the ARCH-18 minimum surface", () => {
@@ -1964,5 +2555,18 @@ test("route inventory covers every catalog module with the ARCH-18 minimum surfa
         "delivery-cod",
     ]) {
         assert.ok(batch4(slug) >= 8, `${slug} batch-4 routes registered`);
+    }
+    // The batch-4b modules register their full REST surface.
+    const batch4b = (slug: string) =>
+        ROUTE_INVENTORY[slug]!.filter((r) => r.since === "batch-4b").length;
+    for (const slug of [
+        "marketing-automation",
+        "support-warranty",
+        "integrations-invoicing",
+        "product-pim",
+        "industry-packs",
+        "automation-api",
+    ]) {
+        assert.ok(batch4b(slug) >= 6, `${slug} batch-4b routes registered`);
     }
 });
