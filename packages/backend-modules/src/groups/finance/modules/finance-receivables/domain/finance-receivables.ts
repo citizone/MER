@@ -104,3 +104,80 @@ export function bucketFor(dueDate: number, asOf: number): AgingBucket {
     if (daysOverdue <= 90) return "61-90";
     return "90+";
 }
+
+// ── Consumer installments (GAP-02) ──────────────────────────────────
+
+/** Who finances the purchase: the customer's card issuer, a finance
+ * company, or a buy-now-pay-later provider. */
+export type InstallmentSource = "credit-card" | "finance-company" | "bnpl";
+
+export type InstallmentContractStatus =
+    | "pending-approval"
+    | "active"
+    | "completed"
+    | "defaulted"
+    | "cancelled";
+
+export type InstallmentPeriodStatus =
+    | "scheduled"
+    | "receivable-generated"
+    | "paid";
+
+/**
+ * One consumer installment contract (GAP-02). A shopper buys goods now
+ * and pays a provider over `termMonths` monthly periods; the provider's
+ * flat fee is charged on the financed amount. Each period, once due,
+ * becomes a regular FIN receivable document (sourceType
+ * 'installment-period') so the existing payment/allocation machinery —
+ * and its journals — settles it unchanged.
+ */
+export interface InstallmentContract {
+    id: string;
+    tenantId: string;
+    source: InstallmentSource;
+    /** Provider name as free text, e.g. the card issuer or finance company. */
+    provider: string;
+    /** Flat fee percent charged by the provider on the financed amount
+     * (0 for 0%-interest card plans). */
+    flatFeePercent: number;
+    /** Order in the owning sales module this contract pays for. */
+    orderReference: string;
+    /** CRM customer id of the shopper. */
+    customerId: string;
+    /** Full price of the goods, integer VND. */
+    goodsAmount: number;
+    /** Paid up-front by the shopper, integer VND. */
+    downPayment: number;
+    /** goodsAmount - downPayment, integer VND. */
+    financedAmount: number;
+    /** Total flat fee over the whole term, integer VND. */
+    feeAmount: number;
+    /** financedAmount + feeAmount — what the periods sum to. */
+    totalPayable: number;
+    termMonths: number;
+    status: InstallmentContractStatus;
+    actorId?: string;
+    correlationId: string;
+    /** Epoch milliseconds. */
+    createdAt: number;
+    updatedAt: number;
+}
+
+/** One monthly period of an installment contract. */
+export interface InstallmentPeriod {
+    id: string;
+    tenantId: string;
+    contractId: string;
+    /** 1-based period number. */
+    periodIndex: number;
+    /** Epoch milliseconds; the period is due by end of this instant. */
+    dueDate: number;
+    /** Integer VND due this period. */
+    amount: number;
+    status: InstallmentPeriodStatus;
+    /** FIN receivable document created for this period, once generated. */
+    documentId?: string;
+    /** Epoch milliseconds. */
+    createdAt: number;
+    updatedAt: number;
+}

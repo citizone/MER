@@ -4,6 +4,7 @@ export type {
     AgingReport,
     CallOptions,
     CreateDocumentInput,
+    CreateInstallmentContractInput,
     FinanceReceivablesServiceDeps,
 } from "./application/finance-receivables.service";
 export { InMemoryFinanceReceivablesStore } from "./application/finance-receivables-store";
@@ -21,6 +22,11 @@ export type {
     FinanceDocument,
     FinanceDocumentStatus,
     FinancePayment,
+    InstallmentContract,
+    InstallmentContractStatus,
+    InstallmentPeriod,
+    InstallmentPeriodStatus,
+    InstallmentSource,
     PaymentAllocation,
     PaymentDirection,
     PaymentMethod,
