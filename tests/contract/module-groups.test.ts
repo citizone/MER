@@ -1,5 +1,5 @@
-import assert from "node:assert/strict";
-import test from "node:test";
+import assert from "node:assert/strict"
+import test from "node:test"
 import {
     AdvancedWarehouseModule,
     ArchitectureOperationsModule,
@@ -28,20 +28,20 @@ import {
     ServicesBookingModule,
     SupportWarrantyModule,
     UserAccountsModule,
-} from "../../packages/backend-modules/src/public";
-import * as systemGroup from "../../packages/backend-modules/src/groups/system";
-import * as ecommerceGroup from "../../packages/backend-modules/src/groups/ecommerce";
-import * as supplyGroup from "../../packages/backend-modules/src/groups/supply";
-import * as financeGroup from "../../packages/backend-modules/src/groups/finance";
-import * as salesGroup from "../../packages/backend-modules/src/groups/sales";
-import * as peopleGroup from "../../packages/backend-modules/src/groups/people";
-import * as operationsGroup from "../../packages/backend-modules/src/groups/operations";
-import * as industryGroup from "../../packages/backend-modules/src/groups/industry";
+} from "../../packages/backend-modules/src/public"
+import * as systemGroup from "../../packages/backend-modules/src/groups/system"
+import * as ecommerceGroup from "../../packages/backend-modules/src/groups/ecommerce"
+import * as supplyGroup from "../../packages/backend-modules/src/groups/supply"
+import * as financeGroup from "../../packages/backend-modules/src/groups/finance"
+import * as salesGroup from "../../packages/backend-modules/src/groups/sales"
+import * as peopleGroup from "../../packages/backend-modules/src/groups/people"
+import * as operationsGroup from "../../packages/backend-modules/src/groups/operations"
+import * as industryGroup from "../../packages/backend-modules/src/groups/industry"
 import {
     GROUP_FOLDERS,
     MODULE_CATALOG,
     listModulesByFolder,
-} from "../../packages/backend-modules/src/module-catalog";
+} from "../../packages/backend-modules/src/module-catalog"
 
 /**
  * ARCH-18 group taxonomy: modules live in group folders, the catalog's
@@ -51,7 +51,7 @@ import {
  */
 test("group folders match the catalog classification", () => {
     for (const entry of MODULE_CATALOG) {
-        assert.equal(entry.folder, GROUP_FOLDERS[entry.slug], entry.slug);
+        assert.equal(entry.folder, GROUP_FOLDERS[entry.slug], entry.slug)
     }
     assert.deepEqual(
         listModulesByFolder("system")
@@ -65,43 +65,43 @@ test("group folders match the catalog classification", () => {
             "multi-company",
             "user-accounts",
         ],
-    );
+    )
     assert.deepEqual(
         listModulesByFolder("people")
             .map((entry) => entry.slug)
             .sort(),
         ["hrm-payroll", "performance"],
-    );
+    )
     assert.deepEqual(
         listModulesByFolder("operations")
             .map((entry) => entry.slug)
             .sort(),
         ["documents-approvals", "projects-tasks", "support-warranty"],
-    );
+    )
     assert.deepEqual(
         listModulesByFolder("ecommerce")
             .map((entry) => entry.slug)
             .sort(),
         ["catalog", "omnichannel", "product-pim", "product-seo"],
-    );
+    )
     assert.deepEqual(
         listModulesByFolder("supply")
             .map((entry) => entry.slug)
             .sort(),
         ["advanced-warehouse", "catalog-inventory", "purchasing"],
-    );
+    )
     assert.deepEqual(
         listModulesByFolder("finance")
             .map((entry) => entry.slug)
             .sort(),
         ["accounting", "finance-receivables", "integrations-invoicing"],
-    );
+    )
     assert.deepEqual(
         listModulesByFolder("sales")
             .map((entry) => entry.slug)
             .sort(),
         ["b2b-sales", "customer-crm", "marketing-automation", "pos-sales"],
-    );
+    )
     assert.deepEqual(
         listModulesByFolder("industry")
             .map((entry) => entry.slug)
@@ -113,97 +113,94 @@ test("group folders match the catalog classification", () => {
             "manufacturing-quality",
             "services-booking",
         ],
-    );
-});
+    )
+})
 
 test("group barrels export the module classes of their group", () => {
     assert.equal(
         systemGroup.ArchitectureOperationsModule,
         ArchitectureOperationsModule,
-    );
-    assert.equal(systemGroup.AuditActivityModule, AuditActivityModule);
-    assert.equal(systemGroup.UserAccountsModule, UserAccountsModule);
-    assert.equal(ecommerceGroup.CatalogModule, CatalogModule);
-    assert.equal(ecommerceGroup.ProductSeoModule, ProductSeoModule);
-    assert.equal(ecommerceGroup.PublicSeoController, PublicSeoController);
+    )
+    assert.equal(systemGroup.AuditActivityModule, AuditActivityModule)
+    assert.equal(systemGroup.UserAccountsModule, UserAccountsModule)
+    assert.equal(ecommerceGroup.CatalogModule, CatalogModule)
+    assert.equal(ecommerceGroup.ProductSeoModule, ProductSeoModule)
+    assert.equal(ecommerceGroup.PublicSeoController, PublicSeoController)
     // Batch-2 modules are exported by their own group barrels.
-    assert.equal(supplyGroup.PurchasingModule, PurchasingModule);
-    assert.equal(supplyGroup.AdvancedWarehouseModule, AdvancedWarehouseModule);
+    assert.equal(supplyGroup.PurchasingModule, PurchasingModule)
+    assert.equal(supplyGroup.AdvancedWarehouseModule, AdvancedWarehouseModule)
     assert.equal(
         financeGroup.FinanceReceivablesModule,
         FinanceReceivablesModule,
-    );
-    assert.equal(ecommerceGroup.OmnichannelModule, OmnichannelModule);
-    assert.equal(salesGroup.B2bSalesModule, B2bSalesModule);
+    )
+    assert.equal(ecommerceGroup.OmnichannelModule, OmnichannelModule)
+    assert.equal(salesGroup.B2bSalesModule, B2bSalesModule)
     // Batch-3 modules are exported by their own group barrels.
-    assert.equal(systemGroup.MultiCompanyModule, MultiCompanyModule);
-    assert.equal(peopleGroup.HrmPayrollModule, HrmPayrollModule);
-    assert.equal(peopleGroup.PerformanceModule, PerformanceModule);
-    assert.equal(operationsGroup.ProjectsTasksModule, ProjectsTasksModule);
+    assert.equal(systemGroup.MultiCompanyModule, MultiCompanyModule)
+    assert.equal(peopleGroup.HrmPayrollModule, HrmPayrollModule)
+    assert.equal(peopleGroup.PerformanceModule, PerformanceModule)
+    assert.equal(operationsGroup.ProjectsTasksModule, ProjectsTasksModule)
     assert.equal(
         operationsGroup.DocumentsApprovalsModule,
         DocumentsApprovalsModule,
-    );
+    )
     // Batch-4 modules are exported by the industry group barrel.
-    assert.equal(industryGroup.ServicesBookingModule, ServicesBookingModule);
-    assert.equal(industryGroup.FnbKitchenModule, FnbKitchenModule);
+    assert.equal(industryGroup.ServicesBookingModule, ServicesBookingModule)
+    assert.equal(industryGroup.FnbKitchenModule, FnbKitchenModule)
     assert.equal(
         industryGroup.ManufacturingQualityModule,
         ManufacturingQualityModule,
-    );
-    assert.equal(
-        industryGroup.AssetsMaintenanceModule,
-        AssetsMaintenanceModule,
-    );
-    assert.equal(industryGroup.DeliveryCodModule, DeliveryCodModule);
+    )
+    assert.equal(industryGroup.AssetsMaintenanceModule, AssetsMaintenanceModule)
+    assert.equal(industryGroup.DeliveryCodModule, DeliveryCodModule)
     // Batch-4b modules are exported by their own group barrels.
     assert.equal(
         salesGroup.MarketingAutomationModule,
         MarketingAutomationModule,
-    );
-    assert.equal(operationsGroup.SupportWarrantyModule, SupportWarrantyModule);
+    )
+    assert.equal(operationsGroup.SupportWarrantyModule, SupportWarrantyModule)
     assert.equal(
         financeGroup.IntegrationsInvoicingModule,
         IntegrationsInvoicingModule,
-    );
-    assert.equal(ecommerceGroup.ProductPimModule, ProductPimModule);
-    assert.equal(systemGroup.IndustryPacksModule, IndustryPacksModule);
-    assert.equal(systemGroup.AutomationApiModule, AutomationApiModule);
+    )
+    assert.equal(ecommerceGroup.ProductPimModule, ProductPimModule)
+    assert.equal(systemGroup.IndustryPacksModule, IndustryPacksModule)
+    assert.equal(systemGroup.AutomationApiModule, AutomationApiModule)
     // A barrel never leaks the other group's modules.
     assert.equal(
         (systemGroup as Record<string, unknown>).CatalogModule,
         undefined,
-    );
+    )
     assert.equal(
         (ecommerceGroup as Record<string, unknown>).UserAccountsModule,
         undefined,
-    );
+    )
     assert.equal(
         (supplyGroup as Record<string, unknown>).B2bSalesModule,
         undefined,
-    );
+    )
     assert.equal(
         (salesGroup as Record<string, unknown>).PurchasingModule,
         undefined,
-    );
+    )
     assert.equal(
         (peopleGroup as Record<string, unknown>).MultiCompanyModule,
         undefined,
-    );
+    )
     assert.equal(
         (operationsGroup as Record<string, unknown>).HrmPayrollModule,
         undefined,
-    );
+    )
     assert.equal(
         (industryGroup as Record<string, unknown>).PosSalesModule,
         undefined,
-    );
-});
+    )
+})
 
 interface RouteEntry {
-    method: "GET" | "POST" | "PATCH" | "PUT" | "DELETE";
-    path: string;
-    permission: string;
+    method: "GET" | "POST" | "PATCH" | "PUT" | "DELETE"
+    path: string
+    permission: string
     since:
         | "existing"
         | "ARCH-18"
@@ -211,7 +208,8 @@ interface RouteEntry {
         | "batch-3"
         | "ARCH-22"
         | "batch-4"
-        | "batch-4b";
+        | "batch-4b"
+        | "gap-1"
 }
 
 const route = (
@@ -224,7 +222,7 @@ const route = (
     path,
     permission,
     since,
-});
+})
 
 /**
  * Route inventory (ARCH-18): the minimum REST surface each module must
@@ -258,6 +256,36 @@ export const ROUTE_INVENTORY: Record<string, RouteEntry[]> = {
             "/orgs/:orgId/products/:productId",
             "catalog.product.manage",
             "ARCH-18",
+        ),
+        route(
+            "GET",
+            "/orgs/:orgId/products/:productId/variants",
+            "catalog.product.read",
+            "gap-1",
+        ),
+        route(
+            "POST",
+            "/orgs/:orgId/products/:productId/variants",
+            "catalog.product.manage",
+            "gap-1",
+        ),
+        route(
+            "GET",
+            "/orgs/:orgId/products/:productId/variants/:variantId",
+            "catalog.product.read",
+            "gap-1",
+        ),
+        route(
+            "PATCH",
+            "/orgs/:orgId/products/:productId/variants/:variantId",
+            "catalog.product.manage",
+            "gap-1",
+        ),
+        route(
+            "DELETE",
+            "/orgs/:orgId/products/:productId/variants/:variantId",
+            "catalog.product.manage",
+            "gap-1",
         ),
     ],
     "architecture-operations": [
@@ -562,6 +590,48 @@ export const ROUTE_INVENTORY: Record<string, RouteEntry[]> = {
             "GET",
             "/orgs/:orgId/customers/:customerId/purchases",
             "customer-crm.read",
+        ),
+        route(
+            "GET",
+            "/orgs/:orgId/customers/:customerId/benefits",
+            "customer-crm.read",
+            "gap-1",
+        ),
+        route(
+            "POST",
+            "/orgs/:orgId/customers/:customerId/benefits/birthday-voucher",
+            "customer-crm.manage",
+            "gap-1",
+        ),
+        route(
+            "GET",
+            "/orgs/:orgId/customers/:customerId/points",
+            "customer-crm.read",
+            "gap-1",
+        ),
+        route(
+            "GET",
+            "/orgs/:orgId/customers/:customerId/points/transactions",
+            "customer-crm.read",
+            "gap-1",
+        ),
+        route(
+            "POST",
+            "/orgs/:orgId/customers/:customerId/points/spend",
+            "customer-crm.manage",
+            "gap-1",
+        ),
+        route(
+            "POST",
+            "/orgs/:orgId/customers/:customerId/points/adjust",
+            "customer-crm.manage",
+            "gap-1",
+        ),
+        route(
+            "POST",
+            "/orgs/:orgId/customers/:customerId/points/expire",
+            "customer-crm.manage",
+            "gap-1",
         ),
     ],
     "pos-sales": [
@@ -2457,27 +2527,27 @@ export const ROUTE_INVENTORY: Record<string, RouteEntry[]> = {
             "batch-4b",
         ),
     ],
-};
+}
 
 test("route inventory covers every catalog module with the ARCH-18 minimum surface", () => {
     for (const entry of MODULE_CATALOG) {
-        const routes = ROUTE_INVENTORY[entry.slug];
-        assert.ok(routes && routes.length > 0, `${entry.slug} has routes`);
+        const routes = ROUTE_INVENTORY[entry.slug]
+        assert.ok(routes && routes.length > 0, `${entry.slug} has routes`)
         for (const r of routes!) {
             assert.ok(
                 r.method && r.path.startsWith("/"),
                 `${entry.slug} ${r.method} ${r.path}`,
-            );
+            )
             assert.ok(
                 r.permission.length > 0,
                 `${entry.slug} ${r.path} permission`,
-            );
+            )
         }
         // Every module exposes at least one read and follows the org-scoped base.
         assert.ok(
             routes!.some((r) => r.method === "GET"),
             `${entry.slug} has a GET route`,
-        );
+        )
         assert.ok(
             routes!.every(
                 (r) =>
@@ -2485,22 +2555,22 @@ test("route inventory covers every catalog module with the ARCH-18 minimum surfa
                     r.path.startsWith("/public/"),
             ),
             `${entry.slug} routes are org-scoped or public-storefront`,
-        );
+        )
     }
     // The ARCH-18 additions promised per module are all present.
     const added = (slug: string) =>
-        ROUTE_INVENTORY[slug]!.filter((r) => r.since === "ARCH-18").length;
-    assert.ok(added("catalog") >= 4, "catalog CRUD added");
+        ROUTE_INVENTORY[slug]!.filter((r) => r.since === "ARCH-18").length
+    assert.ok(added("catalog") >= 4, "catalog CRUD added")
     assert.ok(
         added("architecture-operations") >= 3,
         "trace list, metrics, registry added",
-    );
-    assert.ok(added("audit-activity") >= 2, "event detail + alerts added");
-    assert.ok(added("user-accounts") >= 5, "list/get/profile/close added");
-    assert.ok(added("product-seo") >= 3, "admin lists added");
+    )
+    assert.ok(added("audit-activity") >= 2, "event detail + alerts added")
+    assert.ok(added("user-accounts") >= 5, "list/get/profile/close added")
+    assert.ok(added("product-seo") >= 3, "admin lists added")
     // The batch-2 modules register their full REST surface.
     const batch2 = (slug: string) =>
-        ROUTE_INVENTORY[slug]!.filter((r) => r.since === "batch-2").length;
+        ROUTE_INVENTORY[slug]!.filter((r) => r.since === "batch-2").length
     for (const slug of [
         "purchasing",
         "advanced-warehouse",
@@ -2508,11 +2578,11 @@ test("route inventory covers every catalog module with the ARCH-18 minimum surfa
         "omnichannel",
         "b2b-sales",
     ]) {
-        assert.ok(batch2(slug) >= 8, `${slug} batch-2 routes registered`);
+        assert.ok(batch2(slug) >= 8, `${slug} batch-2 routes registered`)
     }
     // The batch-3 modules register their full REST surface.
     const batch3 = (slug: string) =>
-        ROUTE_INVENTORY[slug]!.filter((r) => r.since === "batch-3").length;
+        ROUTE_INVENTORY[slug]!.filter((r) => r.since === "batch-3").length
     for (const slug of [
         "hrm-payroll",
         "performance",
@@ -2520,20 +2590,20 @@ test("route inventory covers every catalog module with the ARCH-18 minimum surfa
         "documents-approvals",
         "multi-company",
     ]) {
-        assert.ok(batch3(slug) >= 8, `${slug} batch-3 routes registered`);
+        assert.ok(batch3(slug) >= 8, `${slug} batch-3 routes registered`)
     }
     // The ARCH-22 sweep closed the remaining service-to-REST gaps:
     // single-record reads and lifecycle actions that services already
     // implemented but no controller exposed.
     const arch22 = (slug: string) =>
-        ROUTE_INVENTORY[slug]!.filter((r) => r.since === "ARCH-22").length;
+        ROUTE_INVENTORY[slug]!.filter((r) => r.since === "ARCH-22").length
     assert.equal(
         Object.values(ROUTE_INVENTORY)
             .flat()
             .filter((r) => r.since === "ARCH-22").length,
         17,
         "ARCH-22 added 17 routes",
-    );
+    )
     for (const slug of [
         "accounting",
         "catalog-inventory",
@@ -2542,11 +2612,11 @@ test("route inventory covers every catalog module with the ARCH-18 minimum surfa
         "finance-receivables",
         "performance",
     ]) {
-        assert.ok(arch22(slug) >= 1, `${slug} ARCH-22 gap closed`);
+        assert.ok(arch22(slug) >= 1, `${slug} ARCH-22 gap closed`)
     }
     // The batch-4 industry modules register their full REST surface.
     const batch4 = (slug: string) =>
-        ROUTE_INVENTORY[slug]!.filter((r) => r.since === "batch-4").length;
+        ROUTE_INVENTORY[slug]!.filter((r) => r.since === "batch-4").length
     for (const slug of [
         "services-booking",
         "fnb-kitchen",
@@ -2554,11 +2624,11 @@ test("route inventory covers every catalog module with the ARCH-18 minimum surfa
         "assets-maintenance",
         "delivery-cod",
     ]) {
-        assert.ok(batch4(slug) >= 8, `${slug} batch-4 routes registered`);
+        assert.ok(batch4(slug) >= 8, `${slug} batch-4 routes registered`)
     }
     // The batch-4b modules register their full REST surface.
     const batch4b = (slug: string) =>
-        ROUTE_INVENTORY[slug]!.filter((r) => r.since === "batch-4b").length;
+        ROUTE_INVENTORY[slug]!.filter((r) => r.since === "batch-4b").length
     for (const slug of [
         "marketing-automation",
         "support-warranty",
@@ -2567,6 +2637,23 @@ test("route inventory covers every catalog module with the ARCH-18 minimum surfa
         "industry-packs",
         "automation-api",
     ]) {
-        assert.ok(batch4b(slug) >= 6, `${slug} batch-4b routes registered`);
+        assert.ok(batch4b(slug) >= 6, `${slug} batch-4b routes registered`)
     }
-});
+    // The gap-1 session-1 fixes register the catalog variant surface
+    // (GAP-01) and the CRM spend-tier / points-ledger surface
+    // (GAP-05 + GAP-06).
+    const gap1 = (slug: string) =>
+        ROUTE_INVENTORY[slug]!.filter((r) => r.since === "gap-1").length
+    assert.equal(
+        Object.values(ROUTE_INVENTORY)
+            .flat()
+            .filter((r) => r.since === "gap-1").length,
+        12,
+        "gap-1 session 1 added 12 routes",
+    )
+    assert.ok(gap1("catalog") >= 5, "catalog GAP-01 variant routes")
+    assert.ok(
+        gap1("customer-crm") >= 7,
+        "customer-crm GAP-05/06 benefit + points routes",
+    )
+})

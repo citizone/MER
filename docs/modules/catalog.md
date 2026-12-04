@@ -28,10 +28,35 @@ catalog does not keep an in-memory store.
 ## Application services
 
 - `ManageProducts` — list (search + status filter, paginated), get, create
-  (duplicate SKU per tenant is rejected), update, and soft-close a product.
+  (duplicate SKU per tenant is rejected), update, and soft-close a product;
+  plus the GAP-01 variant surface below.
 - `ListProducts` — read-side listing used by the controller's list handler.
 
-## REST surface (5 routes, ARCH-03 standard)
+## GAP-01: master data + variants (2026-12-04)
+
+The catalog record is now the retail master record, extended in a
+backward-compatible way (every new field is optional; the original
+create/read/update behaviour for SKU + name products is unchanged):
+
+- **Brand & category references** — `brandId`, `brandName`, `categoryId`
+  on the product record.
+- **Structured attribute values** — `attributeValues`, a string map keyed
+  by attribute-set key (e.g. `screenSize`, `chipset`), validated on write.
+- **Variants** — each product can carry priced variants
+  (`ProductVariant`): their own tenant-unique SKU, an attribute
+  combination (e.g. `storage` + `color`), `price` and optional
+  `compareAtPrice` (integer VND), and the same active/closed lifecycle.
+  Variant SKUs share the tenant-wide SKU namespace with product SKUs, so
+  a SKU always resolves to exactly one sellable record; clashes are
+  rejected with `VARIANT_SKU_TAKEN` (409). Published products in
+  product-seo can reference a variant by id through these records.
+
+Persistence: migration `003-catalog-product-variants.sql` adds the
+master-data columns to `catalog_products` (brand/category as plain
+columns, attribute values as `jsonb`) and the `catalog_product_variants`
+table. The SQL and in-memory repositories implement the same contract.
+
+## REST surface (10 routes, ARCH-03 standard)
 
 Base path: `/api/v1/orgs/:orgId/products`
 
@@ -42,6 +67,11 @@ Base path: `/api/v1/orgs/:orgId/products`
 | POST | `/orgs/:orgId/products` | `catalog.product.manage` |
 | PATCH | `/orgs/:orgId/products/:productId` | `catalog.product.manage` |
 | DELETE | `/orgs/:orgId/products/:productId` | `catalog.product.manage` (soft close) |
+| GET | `/orgs/:orgId/products/:productId/variants` | `catalog.product.read` |
+| POST | `/orgs/:orgId/products/:productId/variants` | `catalog.product.manage` |
+| GET | `/orgs/:orgId/products/:productId/variants/:variantId` | `catalog.product.read` |
+| PATCH | `/orgs/:orgId/products/:productId/variants/:variantId` | `catalog.product.manage` |
+| DELETE | `/orgs/:orgId/products/:productId/variants/:variantId` | `catalog.product.manage` (soft close) |
 
 List responses follow the shared paginated envelope; a product's status is
 `active` or `closed` (DELETE performs a soft close, never a hard delete).
