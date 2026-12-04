@@ -36,6 +36,25 @@ interface ReturnBody {
     actorId?: string;
 }
 
+interface ExchangeBody {
+    returnedLines: { sku: string; quantity: number }[];
+    newLines: OrderLineInput[];
+    category?: string;
+    reason: string;
+    actorId?: string;
+}
+
+interface BuyBackBody {
+    warehouseId: string;
+    sku: string;
+    quantity: number;
+    amount: number;
+    customerId?: string;
+    orderId?: string;
+    tradeInValuationId?: string;
+    actorId?: string;
+}
+
 /**
  * POS API (POS): shifts, checkout (the cross-module sale), orders,
  * receipts and returns. Checkout and returns run through
@@ -175,5 +194,63 @@ export class PosSalesController {
         @Param("orderId", new ParseUUIDPipe()) orderId: string,
     ) {
         return { data: this.pos.listReturns(orgId, orderId) };
+    }
+
+    // ── Exchanges & buy-backs (GAP-12) ──────────────────────────────────
+
+    @Post("orders/:orderId/exchanges")
+    @SetMetadata(POS_SALES_PERMISSION, "pos-sales.manage")
+    async createExchange(
+        @Param("orgId", new ParseUUIDPipe()) orgId: string,
+        @Param("orderId", new ParseUUIDPipe()) orderId: string,
+        @Body() body: ExchangeBody,
+    ) {
+        return {
+            data: this.pos.createExchange(
+                orgId,
+                { ...body, orderId },
+                { actorId: body.actorId ?? "pos-terminal" },
+            ),
+        };
+    }
+
+    @Get("orders/:orderId/exchanges")
+    @SetMetadata(POS_SALES_PERMISSION, "pos-sales.read")
+    async listExchanges(
+        @Param("orgId", new ParseUUIDPipe()) orgId: string,
+        @Param("orderId", new ParseUUIDPipe()) orderId: string,
+    ) {
+        return { data: this.pos.listExchanges(orgId, orderId) };
+    }
+
+    @Post("buy-backs")
+    @SetMetadata(POS_SALES_PERMISSION, "pos-sales.manage")
+    async createBuyBack(
+        @Param("orgId", new ParseUUIDPipe()) orgId: string,
+        @Body() body: BuyBackBody,
+    ) {
+        return {
+            data: this.pos.createBuyBack(orgId, body, {
+                actorId: body.actorId ?? "pos-terminal",
+            }),
+        };
+    }
+
+    @Get("buy-backs")
+    @SetMetadata(POS_SALES_PERMISSION, "pos-sales.read")
+    async listBuyBacks(
+        @Param("orgId", new ParseUUIDPipe()) orgId: string,
+        @Query("customerId") customerId?: string,
+        @Query("orderId") orderId?: string,
+        @Query("page") page?: string,
+        @Query("pageSize") pageSize?: string,
+    ) {
+        return {
+            data: this.pos.listBuyBacks(
+                orgId,
+                { customerId, orderId },
+                { page, pageSize },
+            ),
+        };
     }
 }
