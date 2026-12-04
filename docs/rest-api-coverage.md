@@ -1,7 +1,7 @@
 # REST API coverage
 
-Audit of the REST surface of all 24 backend modules (ARCH-22, 2026-12-03;
-batch-4a industry modules added the same day).
+Audit of the REST surface of all 30 backend modules (ARCH-22, 2026-12-03;
+batch-4a industry modules and batch-4b modules added the same day).
 Every route below is declared in the module's HTTP controller(s) and is
 mirrored 1:1 in `ROUTE_INVENTORY` (`tests/contract/module-groups.test.ts`),
 which the contract tests check against the module catalog. All routes
@@ -37,7 +37,13 @@ permission on every handler.
 | industry | manufacturing-quality | 12 | Complete — new in batch-4a |
 | industry | assets-maintenance | 14 | Complete — new in batch-4a |
 | industry | delivery-cod | 12 | Complete — new in batch-4a |
-| **Total** | **24 modules** | **301** | **17 routes added in ARCH-22 (217 before); 67 added in batch-4a** |
+| sales | marketing-automation | 20 | Complete — new in batch-4b (GAP-04 + GAP-07) |
+| operations | support-warranty | 19 | Complete — new in batch-4b (GAP-09) |
+| finance | integrations-invoicing | 17 | Complete — new in batch-4b (GAP-14) |
+| ecommerce | product-pim | 13 | Complete — new in batch-4b |
+| system | industry-packs | 6 | Complete — new in batch-4b |
+| system | automation-api | 17 | Complete — new in batch-4b |
+| **Total** | **30 modules** | **393** | **17 routes added in ARCH-22 (217 before); 67 added in batch-4a; 92 added in batch-4b** |
 
 ## Service methods without a route — by design
 
@@ -46,9 +52,11 @@ the remaining surface as intentional internal integration surface, in three
 groups:
 
 1. **Event / outbox handlers.** Methods such as the finance-receivables
-   handlers for `pur.goods-received` and `b2b.invoice-issued`, and the
+   handlers for `pur.goods-received` and `b2b.invoice-issued`, the
    advanced-warehouse handlers that create putaway suggestions and pick
-   tasks from inventory/order events. They are invoked by the outbox
+   tasks from inventory/order events, and automation-api's
+   `registerOutboxHandlers`, which fans every event out to webhook
+   subscriptions and rules. They are invoked by the outbox
    dispatcher with the shared envelope (tenantId + correlationId), not by
    HTTP clients; their effects are observable through the modules' query
    routes.

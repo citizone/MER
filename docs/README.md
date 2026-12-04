@@ -10,7 +10,7 @@ left at the repository root is the top-level `README.md`.
 - [Repository inventory](repo-inventory.md) — what is in the repo, file by
   file, and where the documentation moved from/to.
 - [REST API coverage](rest-api-coverage.md) — every backend module, its
-  route count and coverage status (301 routes after batch-4a).
+  route count and coverage status (393 routes after batch-4b).
 - [Module classification](module-classification.md) — the code modules,
   their groups A–G, tiers and dependencies.
 
@@ -23,21 +23,27 @@ One document per backend module, plus the package overview:
 - System: [architecture-operations](modules/architecture-operations.md),
   [user-accounts](modules/user-accounts.md),
   [audit-activity](modules/audit-activity.md),
-  [multi-company](modules/multi-company.md)
+  [multi-company](modules/multi-company.md),
+  [industry-packs](modules/industry-packs.md),
+  [automation-api](modules/automation-api.md)
 - Ecommerce: [catalog](modules/catalog.md),
   [product-seo](modules/product-seo.md),
-  [omnichannel](modules/omnichannel.md)
+  [omnichannel](modules/omnichannel.md),
+  [product-pim](modules/product-pim.md)
 - Finance: [accounting](modules/accounting.md),
-  [finance-receivables](modules/finance-receivables.md)
+  [finance-receivables](modules/finance-receivables.md),
+  [integrations-invoicing](modules/integrations-invoicing.md)
 - Sales: [customer-crm](modules/customer-crm.md),
-  [pos-sales](modules/pos-sales.md), [b2b-sales](modules/b2b-sales.md)
+  [pos-sales](modules/pos-sales.md), [b2b-sales](modules/b2b-sales.md),
+  [marketing-automation](modules/marketing-automation.md)
 - Supply: [catalog-inventory](modules/catalog-inventory.md),
   [purchasing](modules/purchasing.md),
   [advanced-warehouse](modules/advanced-warehouse.md)
 - People: [hrm-payroll](modules/hrm-payroll.md),
   [performance](modules/performance.md)
 - Operations: [projects-tasks](modules/projects-tasks.md),
-  [documents-approvals](modules/documents-approvals.md)
+  [documents-approvals](modules/documents-approvals.md),
+  [support-warranty](modules/support-warranty.md)
 - Industry: [services-booking](modules/services-booking.md),
   [fnb-kitchen](modules/fnb-kitchen.md),
   [manufacturing-quality](modules/manufacturing-quality.md),

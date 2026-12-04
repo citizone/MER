@@ -53,6 +53,8 @@ test("the platform modules are classified as group G, tier core", () => {
         [
             "architecture-operations",
             "audit-activity",
+            "automation-api",
+            "industry-packs",
             "multi-company",
             "user-accounts",
         ],
@@ -89,6 +91,8 @@ test("every catalog module declares the folder GROUP_FOLDERS assigns to it (ARCH
         [
             "architecture-operations",
             "audit-activity",
+            "automation-api",
+            "industry-packs",
             "multi-company",
             "user-accounts",
         ],
@@ -97,7 +101,7 @@ test("every catalog module declares the folder GROUP_FOLDERS assigns to it (ARCH
         listModulesByFolder("ecommerce")
             .map((entry) => entry.slug)
             .sort(),
-        ["catalog", "omnichannel", "product-seo"],
+        ["catalog", "omnichannel", "product-pim", "product-seo"],
     );
     // Batch-1 + batch-2 folders: supply, sales and finance hold both batches.
     assert.deepEqual(
@@ -110,13 +114,13 @@ test("every catalog module declares the folder GROUP_FOLDERS assigns to it (ARCH
         listModulesByFolder("sales")
             .map((entry) => entry.slug)
             .sort(),
-        ["b2b-sales", "customer-crm", "pos-sales"],
+        ["b2b-sales", "customer-crm", "marketing-automation", "pos-sales"],
     );
     assert.deepEqual(
         listModulesByFolder("finance")
             .map((entry) => entry.slug)
             .sort(),
-        ["accounting", "finance-receivables"],
+        ["accounting", "finance-receivables", "integrations-invoicing"],
     );
     // Batch-3 folders: people holds HRM + performance, operations holds
     // projects + documents.
@@ -130,7 +134,7 @@ test("every catalog module declares the folder GROUP_FOLDERS assigns to it (ARCH
         listModulesByFolder("operations")
             .map((entry) => entry.slug)
             .sort(),
-        ["documents-approvals", "projects-tasks"],
+        ["documents-approvals", "projects-tasks", "support-warranty"],
     );
     // Batch-4 populated the industry folder with the five verticals.
     assert.deepEqual(

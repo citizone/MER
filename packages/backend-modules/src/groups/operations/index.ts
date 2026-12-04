@@ -14,3 +14,7 @@ export { DocumentsApprovalsModule } from "./modules/documents-approvals/document
 export { DOCUMENTS_APPROVALS_PERMISSION } from "./modules/documents-approvals/presentation/http/permission";
 export { DocumentsApprovalsService } from "./modules/documents-approvals/application/documents-approvals.service";
 export { InMemoryDocumentsApprovalsStore } from "./modules/documents-approvals/application/documents-approvals-store";
+export { SupportWarrantyModule } from "./modules/support-warranty/support-warranty.module";
+export { SUPPORT_WARRANTY_PERMISSION } from "./modules/support-warranty/presentation/http/permission";
+export { SupportWarrantyService } from "./modules/support-warranty/application/support-warranty.service";
+export { InMemorySupportWarrantyStore } from "./modules/support-warranty/application/support-warranty-store";
