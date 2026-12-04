@@ -1,9 +1,10 @@
-# EditorConfig — MER-ERP (ARCH-20). One indentation level = 4 spaces repo-wide.
+# EditorConfig — MER-ERP (ARCH-20). One indentation level = 1 tab (width 4) repo-wide.
 root = true
 
 [*]
-indent_style = space
+indent_style = tab
 indent_size = 4
+tab_width = 4
 charset = utf-8
 end_of_line = lf
 trim_trailing_whitespace = true

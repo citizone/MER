@@ -8,3 +8,8 @@ node_modules/
 *.tsbuildinfo
 dist/
 coverage/
+
+.idea
+.idea/*
+.idea*
+.idea/
