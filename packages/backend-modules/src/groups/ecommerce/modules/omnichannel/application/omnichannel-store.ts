@@ -1,4 +1,8 @@
-import type { ImportedOrder, SalesChannel } from "../domain/omnichannel";
+import type {
+    ImportedOrder,
+    PreOrder,
+    SalesChannel,
+} from "../domain/omnichannel";
 
 /**
  * Storage contract for the omnichannel module. Imported orders are
@@ -19,6 +23,10 @@ export interface OmnichannelStore {
         channelId: string,
         externalOrderId: string,
     ): ImportedOrder | undefined;
+    insertPreOrder(preOrder: PreOrder): void;
+    updatePreOrder(preOrder: PreOrder): void;
+    listPreOrders(tenantId: string): PreOrder[];
+    findPreOrder(tenantId: string, preOrderId: string): PreOrder | undefined;
 }
 
 function tenantKey(tenantId: string): string {
@@ -29,6 +37,7 @@ function tenantKey(tenantId: string): string {
 export class InMemoryOmnichannelStore implements OmnichannelStore {
     private readonly channels = new Map<string, SalesChannel[]>();
     private readonly orders = new Map<string, ImportedOrder[]>();
+    private readonly preOrders = new Map<string, PreOrder[]>();
 
     private push<T>(map: Map<string, T[]>, tenantId: string, row: T): void {
         const key = tenantKey(tenantId);
@@ -84,6 +93,21 @@ export class InMemoryOmnichannelStore implements OmnichannelStore {
             (order) =>
                 order.channelId === channelId &&
                 order.externalOrderId === externalOrderId,
+        );
+    }
+
+    insertPreOrder(preOrder: PreOrder): void {
+        this.push(this.preOrders, preOrder.tenantId, preOrder);
+    }
+    updatePreOrder(preOrder: PreOrder): void {
+        this.replace(this.preOrders, preOrder.tenantId, preOrder);
+    }
+    listPreOrders(tenantId: string): PreOrder[] {
+        return this.all(this.preOrders, tenantId);
+    }
+    findPreOrder(tenantId: string, preOrderId: string): PreOrder | undefined {
+        return this.listPreOrders(tenantId).find(
+            (preOrder) => preOrder.id === preOrderId,
         );
     }
 }

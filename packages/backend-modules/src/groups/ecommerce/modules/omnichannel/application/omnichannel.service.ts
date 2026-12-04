@@ -17,6 +17,8 @@ import type {
     ChannelType,
     ImportedOrder,
     ImportedOrderLine,
+    PreOrder,
+    PreOrderFulfillment,
     SalesChannel,
 } from "../domain/omnichannel";
 import type { OmnichannelStore } from "./omnichannel-store";
@@ -54,6 +56,37 @@ export interface ImportOrderInput {
 }
 
 const DEFAULT_VAT_RATE = 0.1;
+
+const DAY_MS = 86_400_000;
+
+/** GAP-08: how long a pre-order holds stock when the caller sets no deadline. */
+const DEFAULT_PREORDER_HOLD_DAYS = 3;
+
+export interface CreatePreOrderInput {
+    /** Existing CRM customer id. */
+    customerId: string;
+    /** Store/warehouse holding the stock; defaults to the channel's warehouse. */
+    warehouseId?: string;
+    channelId?: string;
+    sku: string;
+    quantity: number;
+    unitPrice: number;
+    /** Deposit already taken (integer VND). Defaults to 0. */
+    depositAmount?: number;
+    /** Defaults to "store-pickup" (click & collect). */
+    fulfillment?: PreOrderFulfillment;
+    /** Hold length in days from creation (default 3). */
+    holdDays?: number;
+    /** Absolute hold deadline (epoch ms); wins over holdDays. */
+    holdUntil?: number;
+}
+
+/** Six-digit pickup code derived from a UUID, shown to the customer. */
+function generatePickupCode(): string {
+    const digits = randomUUID().replace(/\D/g, "");
+    const value = Number.parseInt(digits.slice(0, 6) || "0", 10);
+    return String(100_000 + (value % 900_000));
+}
 
 function normalizeSku(value: unknown): string {
     return assertNonEmptyString(value, "sku").toUpperCase();
@@ -440,6 +473,475 @@ export class OmnichannelService {
             });
         }
         return { order, duplicated: false };
+    }
+
+    // ── Pre-orders & click & collect (GAP-08 + GAP-11) ─────────────────
+
+    /**
+     * Creates a pre-order and immediately tries to hold the stock: when
+     * the INV ledger has enough available units at the store, they are
+     * reserved through INV's own reserve mechanism with the pre-order
+     * id as the movement reference (idempotent — the status gate in
+     * tryReserve means a pre-order is only ever reserved once). When
+     * stock is short the pre-order stays `pending` until a later
+     * reserve attempt succeeds or the hold deadline lapses.
+     */
+    createPreOrder(
+        tenantId: string,
+        input: CreatePreOrderInput,
+        options: CallOptions = {},
+    ): PreOrder {
+        const sku = normalizeSku(input.sku);
+        if (!Number.isInteger(input.quantity) || input.quantity <= 0) {
+            throw new ApiError(
+                "INVALID_QUANTITY",
+                "quantity must be a positive integer",
+                400,
+            );
+        }
+        if (!Number.isInteger(input.unitPrice) || input.unitPrice < 0) {
+            throw new ApiError(
+                "INVALID_AMOUNT",
+                "unitPrice must be a non-negative integer amount (VND)",
+                400,
+            );
+        }
+        const depositAmount = input.depositAmount ?? 0;
+        if (
+            !Number.isInteger(depositAmount) ||
+            depositAmount < 0 ||
+            depositAmount > input.quantity * input.unitPrice
+        ) {
+            throw new ApiError(
+                "INVALID_DEPOSIT",
+                "depositAmount must be an integer between 0 and the pre-order total",
+                400,
+            );
+        }
+        const fulfillment = input.fulfillment ?? "store-pickup";
+        if (fulfillment !== "store-pickup" && fulfillment !== "delivery") {
+            throw new ApiError(
+                "INVALID_FULFILLMENT",
+                "fulfillment must be store-pickup or delivery",
+                400,
+            );
+        }
+        let warehouseId = input.warehouseId;
+        if (input.channelId) {
+            const channel = this.getChannel(tenantId, input.channelId);
+            if (warehouseId !== undefined && warehouseId !== channel.warehouseId) {
+                throw new ApiError(
+                    "PREORDER_WAREHOUSE_MISMATCH",
+                    "warehouseId must be the channel's warehouse",
+                    400,
+                );
+            }
+            warehouseId = channel.warehouseId;
+        }
+        if (!warehouseId) {
+            throw new ApiError(
+                "INVALID_WAREHOUSE",
+                "warehouseId is required when no channelId is given",
+                400,
+            );
+        }
+        this.deps.inventory.getWarehouse(tenantId, warehouseId);
+        const customer = this.deps.crm.resolveCustomer(
+            tenantId,
+            input.customerId,
+        );
+        const now = Date.now();
+        if (
+            input.holdDays !== undefined &&
+            (!Number.isInteger(input.holdDays) || input.holdDays <= 0)
+        ) {
+            throw new ApiError(
+                "INVALID_HOLD",
+                "holdDays must be a positive integer",
+                400,
+            );
+        }
+        const holdUntil =
+            input.holdUntil ??
+            now + (input.holdDays ?? DEFAULT_PREORDER_HOLD_DAYS) * DAY_MS;
+        if (holdUntil <= now) {
+            throw new ApiError(
+                "INVALID_HOLD",
+                "holdUntil must be in the future",
+                400,
+            );
+        }
+        const preOrder: PreOrder = {
+            id: randomUUID(),
+            tenantId: tenantId.trim().toLowerCase(),
+            customerId: customer.id,
+            warehouseId,
+            channelId: input.channelId,
+            sku,
+            quantity: input.quantity,
+            unitPrice: input.unitPrice,
+            depositAmount,
+            fulfillment,
+            status: "pending",
+            holdUntil,
+            pickupCode: generatePickupCode(),
+            createdAt: now,
+            updatedAt: now,
+        };
+        this.store.insertPreOrder(preOrder);
+        if (options.emitSideEffects !== false) {
+            this.deps.audit?.append({
+                tenantId: preOrder.tenantId,
+                actorId: options.actorId ?? "system",
+                action: "omni.preorder-created",
+                objectType: "omni-preorder",
+                objectId: preOrder.id,
+                correlationId: options.correlationId,
+                after: {
+                    customerId: preOrder.customerId,
+                    warehouseId: preOrder.warehouseId,
+                    sku: preOrder.sku,
+                    quantity: preOrder.quantity,
+                    depositAmount: preOrder.depositAmount,
+                    fulfillment: preOrder.fulfillment,
+                    holdUntil: preOrder.holdUntil,
+                },
+            });
+        }
+        return this.tryReserve(preOrder, options);
+    }
+
+    getPreOrder(tenantId: string, preOrderId: string): PreOrder {
+        const preOrder = this.store.findPreOrder(tenantId, preOrderId);
+        if (!preOrder)
+            throw new ApiError(
+                "PREORDER_NOT_FOUND",
+                "Pre-order not found",
+                404,
+            );
+        return preOrder;
+    }
+
+    listPreOrders(
+        tenantId: string,
+        filter: {
+            customerId?: string;
+            channelId?: string;
+            status?: PreOrder["status"];
+        } = {},
+        pageInput?: { page?: unknown; pageSize?: unknown },
+    ): PaginatedResult<PreOrder> {
+        const query = parsePageQuery(pageInput ?? {});
+        const matched = this.store
+            .listPreOrders(tenantId)
+            .filter((preOrder) => {
+                if (
+                    filter.customerId !== undefined &&
+                    preOrder.customerId !== filter.customerId
+                )
+                    return false;
+                if (
+                    filter.channelId !== undefined &&
+                    preOrder.channelId !== filter.channelId
+                )
+                    return false;
+                if (
+                    filter.status !== undefined &&
+                    preOrder.status !== filter.status
+                )
+                    return false;
+                return true;
+            })
+            .sort((a, b) => b.createdAt - a.createdAt);
+        const start = (query.page - 1) * query.pageSize;
+        return paginate(
+            matched.slice(start, start + query.pageSize),
+            matched.length,
+            query,
+        );
+    }
+
+    /**
+     * Retries the stock hold for a pending pre-order (e.g. after a goods
+     * receipt). Idempotent: a pre-order that already holds stock is
+     * returned unchanged.
+     */
+    reservePreOrder(
+        tenantId: string,
+        preOrderId: string,
+        options: CallOptions = {},
+    ): PreOrder {
+        const preOrder = this.getPreOrder(tenantId, preOrderId);
+        if (preOrder.status === "reserved" || preOrder.status === "ready-for-pickup")
+            return preOrder;
+        if (preOrder.status !== "pending") {
+            throw new ApiError(
+                "PREORDER_NOT_RESERVABLE",
+                `Pre-order in status ${preOrder.status} cannot be reserved`,
+                409,
+                { status: preOrder.status },
+            );
+        }
+        return this.tryReserve(preOrder, options);
+    }
+
+    /** Cancels a pre-order, releasing its stock hold when it has one. */
+    cancelPreOrder(
+        tenantId: string,
+        preOrderId: string,
+        options: CallOptions = {},
+    ): PreOrder {
+        const preOrder = this.getPreOrder(tenantId, preOrderId);
+        if (preOrder.status === "cancelled") return preOrder;
+        if (preOrder.status === "picked-up") {
+            throw new ApiError(
+                "PREORDER_ALREADY_PICKED_UP",
+                "A picked-up pre-order cannot be cancelled",
+                409,
+            );
+        }
+        if (preOrder.status === "expired") return preOrder;
+        const correlationId = options.correlationId ?? createCorrelationId();
+        if (
+            preOrder.status === "reserved" ||
+            preOrder.status === "ready-for-pickup"
+        ) {
+            this.releaseHold(preOrder, correlationId, options);
+        }
+        const updated: PreOrder = {
+            ...preOrder,
+            status: "cancelled",
+            cancelledAt: Date.now(),
+            updatedAt: Date.now(),
+        };
+        this.store.updatePreOrder(updated);
+        if (options.emitSideEffects !== false) {
+            this.deps.audit?.append({
+                tenantId: updated.tenantId,
+                actorId: options.actorId ?? "system",
+                action: "omni.preorder-cancelled",
+                objectType: "omni-preorder",
+                objectId: updated.id,
+                correlationId: options.correlationId,
+                after: { status: updated.status },
+            });
+        }
+        return updated;
+    }
+
+    /**
+     * GAP-11 click & collect hand-over. The customer presents the
+     * pickup code; on a match the hold is released and the units are
+     * issued out of the store under the pre-order reference. The
+     * status gate makes confirmation idempotent: a second confirmation
+     * returns the stored record and issues nothing again.
+     */
+    confirmPickup(
+        tenantId: string,
+        preOrderId: string,
+        input: { pickupCode: string },
+        options: CallOptions = {},
+    ): PreOrder {
+        const preOrder = this.getPreOrder(tenantId, preOrderId);
+        if (preOrder.status === "picked-up") return preOrder;
+        if (preOrder.status !== "ready-for-pickup") {
+            throw new ApiError(
+                "PREORDER_NOT_READY",
+                `Pre-order in status ${preOrder.status} is not ready for pickup`,
+                409,
+                { status: preOrder.status },
+            );
+        }
+        if (
+            assertNonEmptyString(input.pickupCode, "pickupCode") !==
+            preOrder.pickupCode
+        ) {
+            throw new ApiError(
+                "INVALID_PICKUP_CODE",
+                "Pickup code does not match this pre-order",
+                403,
+            );
+        }
+        const correlationId = options.correlationId ?? createCorrelationId();
+        this.releaseHold(preOrder, correlationId, options);
+        this.deps.inventory.issueStock(tenantId, {
+            warehouseId: preOrder.warehouseId,
+            sku: preOrder.sku,
+            quantity: preOrder.quantity,
+            referenceType: "omni-preorder-pickup",
+            referenceId: preOrder.id,
+            actorId: options.actorId,
+            correlationId,
+            emitSideEffects: false,
+        });
+        const updated: PreOrder = {
+            ...preOrder,
+            status: "picked-up",
+            pickedUpAt: Date.now(),
+            updatedAt: Date.now(),
+        };
+        this.store.updatePreOrder(updated);
+        if (options.emitSideEffects !== false) {
+            this.deps.outbox?.append({
+                eventId: `omni.order-picked-up:${updated.id}`,
+                type: "omni.order-picked-up",
+                tenantId: updated.tenantId,
+                correlationId,
+                actorId: options.actorId,
+                payload: {
+                    preOrderId: updated.id,
+                    customerId: updated.customerId,
+                    warehouseId: updated.warehouseId,
+                    channelId: updated.channelId,
+                    sku: updated.sku,
+                    quantity: updated.quantity,
+                },
+            });
+            this.deps.audit?.append({
+                tenantId: updated.tenantId,
+                actorId: options.actorId ?? "system",
+                action: "omni.preorder-picked-up",
+                objectType: "omni-preorder",
+                objectId: updated.id,
+                correlationId,
+                after: { status: updated.status },
+            });
+        }
+        return updated;
+    }
+
+    /**
+     * Expires every pre-order whose hold deadline has passed, releasing
+     * any stock hold first. Safe to call repeatedly: expired records
+     * are terminal and never re-processed.
+     */
+    expireOverduePreOrders(
+        tenantId: string,
+        options: CallOptions = {},
+    ): PreOrder[] {
+        const now = Date.now();
+        const expired: PreOrder[] = [];
+        for (const preOrder of this.store.listPreOrders(tenantId)) {
+            if (
+                (preOrder.status !== "pending" &&
+                    preOrder.status !== "reserved" &&
+                    preOrder.status !== "ready-for-pickup") ||
+                preOrder.holdUntil >= now
+            )
+                continue;
+            const correlationId =
+                options.correlationId ?? createCorrelationId();
+            if (preOrder.status !== "pending")
+                this.releaseHold(preOrder, correlationId, options);
+            const updated: PreOrder = {
+                ...preOrder,
+                status: "expired",
+                updatedAt: now,
+            };
+            this.store.updatePreOrder(updated);
+            expired.push(updated);
+            if (options.emitSideEffects !== false) {
+                this.deps.audit?.append({
+                    tenantId: updated.tenantId,
+                    actorId: options.actorId ?? "system",
+                    action: "omni.preorder-expired",
+                    objectType: "omni-preorder",
+                    objectId: updated.id,
+                    correlationId: options.correlationId,
+                    after: { status: updated.status },
+                });
+            }
+        }
+        return expired;
+    }
+
+    /**
+     * Holds the pre-order's units through the INV ledger when enough
+     * stock is available; a no-op in every other state, so callers can
+     * retry freely. A store-pickup hold flips straight to
+     * ready-for-pickup and announces it on the outbox.
+     */
+    private tryReserve(preOrder: PreOrder, options: CallOptions): PreOrder {
+        if (preOrder.status !== "pending") return preOrder;
+        const balance = this.deps.inventory.getBalance(
+            preOrder.tenantId,
+            preOrder.warehouseId,
+            preOrder.sku,
+        );
+        if (balance.available < preOrder.quantity) return preOrder;
+        const correlationId = options.correlationId ?? createCorrelationId();
+        this.deps.inventory.reserveStock(preOrder.tenantId, {
+            warehouseId: preOrder.warehouseId,
+            sku: preOrder.sku,
+            quantity: preOrder.quantity,
+            referenceType: "omni-preorder",
+            referenceId: preOrder.id,
+            actorId: options.actorId,
+            correlationId,
+            emitSideEffects: false,
+        });
+        const now = Date.now();
+        const isPickup = preOrder.fulfillment === "store-pickup";
+        const updated: PreOrder = {
+            ...preOrder,
+            status: isPickup ? "ready-for-pickup" : "reserved",
+            reservedAt: now,
+            readyAt: isPickup ? now : undefined,
+            updatedAt: now,
+        };
+        this.store.updatePreOrder(updated);
+        if (options.emitSideEffects !== false) {
+            this.deps.audit?.append({
+                tenantId: updated.tenantId,
+                actorId: options.actorId ?? "system",
+                action: "omni.preorder-reserved",
+                objectType: "omni-preorder",
+                objectId: updated.id,
+                correlationId,
+                after: {
+                    status: updated.status,
+                    warehouseId: updated.warehouseId,
+                    sku: updated.sku,
+                    quantity: updated.quantity,
+                },
+            });
+            if (isPickup) {
+                this.deps.outbox?.append({
+                    eventId: `omni.order-ready-for-pickup:${updated.id}`,
+                    type: "omni.order-ready-for-pickup",
+                    tenantId: updated.tenantId,
+                    correlationId,
+                    actorId: options.actorId,
+                    payload: {
+                        preOrderId: updated.id,
+                        customerId: updated.customerId,
+                        warehouseId: updated.warehouseId,
+                        channelId: updated.channelId,
+                        sku: updated.sku,
+                        quantity: updated.quantity,
+                    },
+                });
+            }
+        }
+        return updated;
+    }
+
+    /** Releases the INV hold placed by tryReserve (same reference). */
+    private releaseHold(
+        preOrder: PreOrder,
+        correlationId: string,
+        options: CallOptions,
+    ): void {
+        this.deps.inventory.releaseStock(preOrder.tenantId, {
+            warehouseId: preOrder.warehouseId,
+            sku: preOrder.sku,
+            quantity: preOrder.quantity,
+            referenceType: "omni-preorder",
+            referenceId: preOrder.id,
+            actorId: options.actorId,
+            correlationId,
+            emitSideEffects: false,
+        });
     }
 
     private resolveCustomer(

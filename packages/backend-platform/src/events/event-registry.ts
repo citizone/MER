@@ -171,6 +171,17 @@ export interface OmniOrderImportedPayload {
     lines: { sku: string; quantity: number }[];
 }
 
+/** GAP-08/GAP-11: a pre-order whose stock hold is ready at the pickup store, and the completed click & collect hand-over. */
+export interface OmniPreOrderPickupPayload {
+    preOrderId: string;
+    customerId: string;
+    /** Warehouse (store) holding the stock. */
+    warehouseId: string;
+    channelId?: string;
+    sku: string;
+    quantity: number;
+}
+
 export interface B2bOrderConfirmedPayload {
     orderId: string;
     quotationId: string;
@@ -461,6 +472,8 @@ export interface DomainEventPayloadMap {
     "fin.payment-received": FinPaymentReceivedPayload;
     "fin.payment-made": FinPaymentMadePayload;
     "omni.order-imported": OmniOrderImportedPayload;
+    "omni.order-ready-for-pickup": OmniPreOrderPickupPayload;
+    "omni.order-picked-up": OmniPreOrderPickupPayload;
     "b2b.order-confirmed": B2bOrderConfirmedPayload;
     "b2b.invoice-issued": B2bInvoiceIssuedPayload;
     "warehouse.count-variance": WarehouseCountVariancePayload;
@@ -510,6 +523,8 @@ export const DOMAIN_EVENT_TYPES: readonly DomainEventType[] = [
     "fin.payment-received",
     "fin.payment-made",
     "omni.order-imported",
+    "omni.order-ready-for-pickup",
+    "omni.order-picked-up",
     "b2b.order-confirmed",
     "b2b.invoice-issued",
     "warehouse.count-variance",
