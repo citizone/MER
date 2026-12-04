@@ -22,7 +22,7 @@ permission on every handler.
 | ecommerce | product-seo | 16 | Complete — 2 added in ARCH-22 (create storefront, get storefront by slug) |
 | ecommerce | omnichannel | 8 | Complete |
 | finance | accounting | 9 | Complete — 1 added in ARCH-22 (get account by code) |
-| finance | finance-receivables | 14 | Complete — 1 added in ARCH-22 (get bank-reconciliation line) |
+| finance | finance-receivables | 22 | Complete — 1 added in ARCH-22 (get bank-reconciliation line); 8 added in gap-1 session 2 (GAP-02 consumer installments) |
 | sales | customer-crm | 16 | Complete — 7 added in gap-1 (GAP-05 benefits + GAP-06 points ledger) |
 | sales | pos-sales | 10 | Complete — 1 added in ARCH-22 (get shift) |
 | sales | b2b-sales | 14 | Complete |
@@ -39,12 +39,13 @@ permission on every handler.
 | industry | assets-maintenance | 14 | Complete — new in batch-4a |
 | industry | delivery-cod | 12 | Complete — new in batch-4a |
 | sales | marketing-automation | 20 | Complete — new in batch-4b (GAP-04 + GAP-07) |
+| sales | trade-in | 10 | Complete — new in gap-1 session 2 (GAP-03) |
 | operations | support-warranty | 19 | Complete — new in batch-4b (GAP-09) |
 | finance | integrations-invoicing | 17 | Complete — new in batch-4b (GAP-14) |
 | ecommerce | product-pim | 13 | Complete — new in batch-4b |
 | system | industry-packs | 6 | Complete — new in batch-4b |
 | system | automation-api | 17 | Complete — new in batch-4b |
-| **Total** | **30 modules** | **405** | **17 routes added in ARCH-22 (217 before); 67 added in batch-4a; 92 added in batch-4b; 12 added in gap-1 session 1 (GAP-01/05/06)** |
+| **Total** | **31 modules** | **423** | **17 routes added in ARCH-22 (217 before); 67 added in batch-4a; 92 added in batch-4b; 12 added in gap-1 session 1 (GAP-01/05/06); 18 added in gap-1 session 2 (GAP-02 + GAP-03)** |
 
 ## Service methods without a route — by design
 
