@@ -27,7 +27,8 @@ accounting and CRM so the four modules always agree.
 
 | Direction | Partner | Mechanism |
 | --- | --- | --- |
-| Calls | modules-catalog-inventory | stock availability check, then all-or-nothing `issueStock` / `returnStock` |
+| Calls | modules-catalog-inventory | stock availability check, then all-or-nothing `issueStock` / `returnStock`; `receiveStock` for buy-back units (reference `pos-buyback`) |
+| Reads policy from | modules-support-warranty | exchange window via `SupportWarrantyService.getPolicy` (tenant default + per-category override) — POS keeps no copy of the policy (GAP-12) |
 | Calls | modules-customer-crm | customer resolution (walk-in default), merge-aware |
 | Emits events | — | `pos.order-completed`, `pos.payment-recorded`, `pos.shift-closed`, `pos.order-returned` |
 | Consumed by | modules-accounting | handler on `pos.order-completed` posts revenue + VAT; on `pos.order-returned` posts the reversal |
@@ -52,3 +53,30 @@ The ARCH-22 sweep exposed service capabilities that previously had no
 route; the module surface is now fully REST-covered:
 
 - GET `/api/v1/orgs/:orgId/pos/shifts/:shiftId` — single shift.
+
+## Exchanges & buy-backs (GAP-12)
+
+- **Exchanges** — `POST /pos/orders/:orderId/exchanges` records an
+  exchange against a completed order. The window is read live from the
+  support-warranty policy (`getPolicy`: per-category override wins over
+  the tenant default, exactly as SUP resolves claim windows; when the
+  SUP dep is not wired the service falls back to SUP's own 30-day
+  default). An order older than the window is rejected with
+  `POLICY_WINDOW_EXPIRED` (409). Returned goods are valued with the
+  same per-line rounding as the return pipeline; the record snapshots
+  `policyWindowDays` and carries both totals plus `priceDifference`
+  (new − returned) and its `settlement` (`customer-pays` /
+  `refund-due` / `even`). The exchange is a record-level link: goods
+  and money settle through the existing return and sale pipelines, so
+  no journal logic lives in the exchange itself. Quantities already
+  returned or exchanged count against the sold quantity.
+- **Buy-backs** — `POST /pos/buy-backs` records the store buying a
+  used unit from a customer (optionally tied to the original order
+  and/or a GAP-03 trade-in valuation by id — a reference only, POS
+  does not depend on the trade-in module) and receives the unit into
+  INV stock with reference type `pos-buyback`, feeding the used-goods
+  line (GAP-13).
+
+REST additions (4 routes): `POST/GET orders/:orderId/exchanges`,
+`POST/GET buy-backs` — under the module base above,
+`pos-sales.manage` for writes, `pos-sales.read` for reads.

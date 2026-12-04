@@ -35,6 +35,8 @@ any other sale.
 | Posts revenue via | modules-accounting | `postSalesRevenue` (bank-transfer), reference = external order id, idempotent |
 | Records purchases in | modules-customer-crm | `recordPurchase` keyed by the internal order id; customers resolved/created/walk-in |
 | Emits events | — | `omni.order-imported` (WMS builds pick tasks from its lines) |
+| Holds stock via | modules-catalog-inventory | `reserveStock` / `releaseStock` / `issueStock` for pre-orders (reference `omni-preorder`) |
+| Emits events | — | `omni.order-ready-for-pickup`, `omni.order-picked-up` (GAP-11) |
 | Audits to | modules-audit-activity | channel and import actions |
 
 Channel orders deliberately do **not** go through a POS shift: no
@@ -42,8 +44,39 @@ cashier session owns them. The service-level pipeline mirrors POS
 checkout (same partner calls, `emitSideEffects: false`, one
 correlation id) so stock, ledger and loyalty stay consistent.
 
+## Pre-orders & click & collect (GAP-08 + GAP-11)
+
+- **Pre-orders (GAP-08)** — `PreOrder` records reserve one SKU at one
+  store for a CRM customer, with an optional deposit and a hold
+  deadline (`holdUntil`, default 3 days). The hold is placed through
+  INV's own reserve mechanism (`reserveStock`, reference type
+  `omni-preorder`, reference id = the pre-order id), so a held unit is
+  simply `reserved` in the ledger and every availability reader sees
+  it. Creation tries the hold immediately; when stock is short the
+  pre-order stays `pending` and `POST pre-orders/:id/reserve` retries
+  it after a goods receipt. Cancelling releases the hold;
+  `POST pre-orders/expire-overdue` releases and expires lapsed holds.
+- **Click & collect (GAP-11)** — a pre-order with
+  `fulfillment: "store-pickup"` flips to `ready-for-pickup` the moment
+  its hold lands and emits `omni.order-ready-for-pickup`. Pickup is
+  confirmed with the pre-order's pickup code
+  (`POST pre-orders/:id/pickup`): a wrong code is rejected with
+  `INVALID_PICKUP_CODE` (403); on a match the hold is released and the
+  units are issued under reference `omni-preorder-pickup`, and
+  `omni.order-picked-up` is emitted. Confirmation is idempotent — a
+  second call returns the stored record and issues nothing again.
+
+REST additions (7 routes): `POST/GET pre-orders`,
+`POST pre-orders/expire-overdue`, `GET pre-orders/:preOrderId`,
+`POST pre-orders/:preOrderId/reserve`, `POST pre-orders/:preOrderId/cancel`,
+`POST pre-orders/:preOrderId/pickup` — under the module base above,
+`omnichannel.manage` for writes, `omnichannel.read` for reads.
+
 ## Remaining work
 
 - Persistent (PostgreSQL) OmnichannelStore behind the interface.
 - Per-platform connectors/webhooks feeding the normalised import API.
 - Channel returns/refunds mirroring the POS return flow.
+- Deposit settlement for pre-orders (the deposit is recorded on the
+  pre-order; applying it against the final sale stays with the POS /
+  import pipeline).
