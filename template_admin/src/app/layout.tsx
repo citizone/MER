@@ -11,8 +11,9 @@ import "swiper/css/navigation";
 import "swiper/css/pagination";
 
 export const metadata: Metadata = {
-  title: "Velzon - Next.js TypeScript Admin & Dashboard Template",
-  description: "Admin dashboard template",
+  title: "MER Admin — Quản trị bán hàng, tất cả trong một",
+  description:
+    "MER ERP admin console: POS, kho, CRM, kế toán và báo cáo trong một hệ thống.",
 };
 
 export default function RootLayout({
@@ -21,9 +22,18 @@ export default function RootLayout({
   children: React.ReactNode;
 }) {
   return (
-    <html lang="en" suppressHydrationWarning data-qb-installed="true">
+    <html lang="vi" suppressHydrationWarning data-qb-installed="true">
       <head>
-        <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Poppins:wght@300;400;500;600;700&display=swap" />
+        <link rel="preconnect" href="https://fonts.googleapis.com" />
+        <link
+          rel="preconnect"
+          href="https://fonts.gstatic.com"
+          crossOrigin="anonymous"
+        />
+        <link
+          rel="stylesheet"
+          href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@300;400;500;600;700;800&display=swap"
+        />
       </head>
       <body suppressHydrationWarning={true}>
         <ClientProviders>{children}</ClientProviders>

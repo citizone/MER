@@ -2,8 +2,10 @@
 import { NextRequest, NextResponse } from "next/server";
 import { parse } from "cookie";
 
-// List all public (non-protected) paths here
-const publicPaths = ["/auth", "/auth/login", "/auth/register"];
+// List all public (non-protected) paths here.
+// The real auth routes are /login and /register (route group "(auth)");
+// "/auth" is kept for the template's legacy auth pages.
+const publicPaths = ["/login", "/register", "/auth"];
 
 export function middleware(req: NextRequest) {
   const { pathname } = req.nextUrl;
@@ -24,7 +26,7 @@ export function middleware(req: NextRequest) {
 
   // If the path is protected and not authorized, redirect to login
   if (!authUser) {
-    return NextResponse.redirect(new URL("/auth/login", req.url));
+    return NextResponse.redirect(new URL("/login", req.url));
   }
 
   // Otherwise, allow
@@ -41,6 +43,8 @@ export const config = {
     "/dashboard-job/:path*",
     "/dashboard-nft/:path*",
     "/dashboard-projects/:path*",
+    // MER business areas (FE-02/FE-04)
+    "/mer/:path*",
     "/profile/:path*",
     "/profile-settings/:path*",
     "/starter/:path*",

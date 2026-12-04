@@ -6,6 +6,10 @@ export const initialState = {
   loading: false,
   isUserLogout: false,
   errorMsg: false, // for error
+  // MER (FE-04): set when the account requires a TOTP MFA challenge before
+  // the session can be opened. Carries { orgId, accountId, email }.
+  mfaRequired: false,
+  mfa: null as null | { orgId: string; accountId: string; email: string },
 };
 
 const loginSlice = createSlice({
@@ -22,6 +26,15 @@ const loginSlice = createSlice({
       state.user = action.payload;
       state.loading = false;
       state.errorMsg = false;
+      state.mfaRequired = false;
+      state.mfa = null;
+    },
+    mfaChallengeRequired(state, action) {
+      state.mfaRequired = true;
+      state.mfa = action.payload;
+      state.loading = false;
+      state.errorMsg = false;
+      state.error = "";
     },
     logoutUserSuccess(state, action) {
       state.isUserLogout = true;
@@ -30,11 +43,18 @@ const loginSlice = createSlice({
       state.error = "";
       state.loading = false;
       state.errorMsg = false;
+      state.mfaRequired = false;
+      state.mfa = null;
     },
   },
 });
 
-export const { apiError, loginSuccess, logoutUserSuccess, reset_login_flag } =
-  loginSlice.actions;
+export const {
+  apiError,
+  loginSuccess,
+  logoutUserSuccess,
+  reset_login_flag,
+  mfaChallengeRequired,
+} = loginSlice.actions;
 
 export default loginSlice.reducer;

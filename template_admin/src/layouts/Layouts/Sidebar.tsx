@@ -4,10 +4,10 @@ import Link from "next/link";
 import SimpleBar from "simplebar-react";
 import Image from "next/image";
 
-//import logo
-const logoSm = "/images/logo-sm.png";
-const logoDark = "/images/logo-dark.png";
-const logoLight = "/images/logo-light.png";
+//import logo — MER brand assets (FE-01): store badge + wordmark SVGs
+const logoSm = "/images/mer-badge.svg";
+const logoDark = "/images/mer-logo-dark.svg";
+const logoLight = "/images/mer-logo-light.svg";
 
 const avatar1 = "/images/users/avatar-1.jpg";
 
@@ -50,24 +50,28 @@ const Sidebar = ({ layoutType }: any) => {
         <div className="navbar-brand-box">
           <Link href="/" className="logo logo-dark">
             <span className="logo-sm">
-              <Image src={logoSm} alt="Logo Small" width={22} height={22} />
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img src={logoSm} alt="MER" width={32} height={32} />
             </span>
             <span className="logo-lg">
-              <Image src={logoDark} alt="Logo Dark" width={100} height={17} />
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img src={logoDark} alt="MER" width={118} height={32} />
             </span>
           </Link>
 
           <Link href="/" className="logo logo-light">
             <span className="logo-sm">
-              <Image src={logoSm} alt="Logo Small" width={22} height={22} />
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img src={logoSm} alt="MER" width={32} height={32} />
             </span>
             <span className="logo-lg">
-              <Image
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img
                 src={logoLight}
-                alt="Logo Light"
-                width={100}
-                height={17}
-                style={{ width: "100px", height: "17px" }}
+                alt="MER"
+                width={118}
+                height={32}
+                style={{ width: "118px", height: "32px" }}
               />
             </span>
           </Link>
