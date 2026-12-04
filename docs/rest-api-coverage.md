@@ -1,7 +1,8 @@
 # REST API coverage
 
 Audit of the REST surface of all 30 backend modules (ARCH-22, 2026-12-03;
-batch-4a industry modules and batch-4b modules added the same day).
+batch-4a industry modules and batch-4b modules added the same day;
+gap-1 session-1 routes added 2026-12-04).
 Every route below is declared in the module's HTTP controller(s) and is
 mirrored 1:1 in `ROUTE_INVENTORY` (`tests/contract/module-groups.test.ts`),
 which the contract tests check against the module catalog. All routes
@@ -17,12 +18,12 @@ permission on every handler.
 | system | user-accounts | 21 | Complete |
 | system | audit-activity | 4 | Complete |
 | system | multi-company | 8 | Complete |
-| ecommerce | catalog | 5 | Complete |
+| ecommerce | catalog | 10 | Complete — 5 added in gap-1 (GAP-01 variant CRUD) |
 | ecommerce | product-seo | 16 | Complete — 2 added in ARCH-22 (create storefront, get storefront by slug) |
 | ecommerce | omnichannel | 8 | Complete |
 | finance | accounting | 9 | Complete — 1 added in ARCH-22 (get account by code) |
 | finance | finance-receivables | 14 | Complete — 1 added in ARCH-22 (get bank-reconciliation line) |
-| sales | customer-crm | 9 | Complete |
+| sales | customer-crm | 16 | Complete — 7 added in gap-1 (GAP-05 benefits + GAP-06 points ledger) |
 | sales | pos-sales | 10 | Complete — 1 added in ARCH-22 (get shift) |
 | sales | b2b-sales | 14 | Complete |
 | supply | catalog-inventory | 12 | Complete — 1 added in ARCH-22 (get warehouse) |
@@ -43,7 +44,7 @@ permission on every handler.
 | ecommerce | product-pim | 13 | Complete — new in batch-4b |
 | system | industry-packs | 6 | Complete — new in batch-4b |
 | system | automation-api | 17 | Complete — new in batch-4b |
-| **Total** | **30 modules** | **393** | **17 routes added in ARCH-22 (217 before); 67 added in batch-4a; 92 added in batch-4b** |
+| **Total** | **30 modules** | **405** | **17 routes added in ARCH-22 (217 before); 67 added in batch-4a; 92 added in batch-4b; 12 added in gap-1 session 1 (GAP-01/05/06)** |
 
 ## Service methods without a route — by design
 
