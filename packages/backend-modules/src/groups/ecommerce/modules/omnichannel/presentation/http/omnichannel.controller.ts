@@ -36,6 +36,20 @@ interface ImportBody {
     actorId?: string;
 }
 
+interface PreOrderBody {
+    customerId: string;
+    warehouseId?: string;
+    channelId?: string;
+    sku: string;
+    quantity: number;
+    unitPrice: number;
+    depositAmount?: number;
+    fulfillment?: "store-pickup" | "delivery";
+    holdDays?: number;
+    holdUntil?: number;
+    actorId?: string;
+}
+
 /**
  * Omnichannel API (OMNI): sales channels, live channel availability
  * and external order import (idempotent per channel + external id).
@@ -142,5 +156,114 @@ export class OmnichannelController {
         @Param("orderId", new ParseUUIDPipe()) orderId: string,
     ) {
         return { data: this.omni.getOrder(orgId, orderId) };
+    }
+
+    // ── Pre-orders & click & collect (GAP-08 + GAP-11) ──────────────────
+
+    @Post("pre-orders")
+    @SetMetadata(OMNICHANNEL_PERMISSION, "omnichannel.manage")
+    async createPreOrder(
+        @Param("orgId", new ParseUUIDPipe()) orgId: string,
+        @Body() body: PreOrderBody,
+    ) {
+        return {
+            data: this.omni.createPreOrder(orgId, body, {
+                actorId: body.actorId,
+            }),
+        };
+    }
+
+    @Get("pre-orders")
+    @SetMetadata(OMNICHANNEL_PERMISSION, "omnichannel.read")
+    async listPreOrders(
+        @Param("orgId", new ParseUUIDPipe()) orgId: string,
+        @Query("customerId") customerId?: string,
+        @Query("channelId") channelId?: string,
+        @Query("status") status?: string,
+        @Query("page") page?: string,
+        @Query("pageSize") pageSize?: string,
+    ) {
+        return {
+            data: this.omni.listPreOrders(
+                orgId,
+                {
+                    customerId,
+                    channelId,
+                    status: status as
+                        | "pending"
+                        | "reserved"
+                        | "ready-for-pickup"
+                        | "picked-up"
+                        | "cancelled"
+                        | "expired"
+                        | undefined,
+                },
+                { page, pageSize },
+            ),
+        };
+    }
+
+    @Post("pre-orders/expire-overdue")
+    @SetMetadata(OMNICHANNEL_PERMISSION, "omnichannel.manage")
+    async expireOverduePreOrders(
+        @Param("orgId", new ParseUUIDPipe()) orgId: string,
+        @Body() body: { actorId?: string },
+    ) {
+        return {
+            data: this.omni.expireOverduePreOrders(orgId, {
+                actorId: body?.actorId,
+            }),
+        };
+    }
+
+    @Get("pre-orders/:preOrderId")
+    @SetMetadata(OMNICHANNEL_PERMISSION, "omnichannel.read")
+    async getPreOrder(
+        @Param("orgId", new ParseUUIDPipe()) orgId: string,
+        @Param("preOrderId", new ParseUUIDPipe()) preOrderId: string,
+    ) {
+        return { data: this.omni.getPreOrder(orgId, preOrderId) };
+    }
+
+    @Post("pre-orders/:preOrderId/reserve")
+    @SetMetadata(OMNICHANNEL_PERMISSION, "omnichannel.manage")
+    async reservePreOrder(
+        @Param("orgId", new ParseUUIDPipe()) orgId: string,
+        @Param("preOrderId", new ParseUUIDPipe()) preOrderId: string,
+        @Body() body: { actorId?: string },
+    ) {
+        return {
+            data: this.omni.reservePreOrder(orgId, preOrderId, {
+                actorId: body?.actorId,
+            }),
+        };
+    }
+
+    @Post("pre-orders/:preOrderId/cancel")
+    @SetMetadata(OMNICHANNEL_PERMISSION, "omnichannel.manage")
+    async cancelPreOrder(
+        @Param("orgId", new ParseUUIDPipe()) orgId: string,
+        @Param("preOrderId", new ParseUUIDPipe()) preOrderId: string,
+        @Body() body: { actorId?: string },
+    ) {
+        return {
+            data: this.omni.cancelPreOrder(orgId, preOrderId, {
+                actorId: body?.actorId,
+            }),
+        };
+    }
+
+    @Post("pre-orders/:preOrderId/pickup")
+    @SetMetadata(OMNICHANNEL_PERMISSION, "omnichannel.manage")
+    async confirmPickup(
+        @Param("orgId", new ParseUUIDPipe()) orgId: string,
+        @Param("preOrderId", new ParseUUIDPipe()) preOrderId: string,
+        @Body() body: { pickupCode: string; actorId?: string },
+    ) {
+        return {
+            data: this.omni.confirmPickup(orgId, preOrderId, body, {
+                actorId: body.actorId,
+            }),
+        };
     }
 }

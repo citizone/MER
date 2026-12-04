@@ -82,3 +82,67 @@ export interface OrderTotals {
     vatAmount: number;
     total: number;
 }
+
+/** How an exchange settles financially: positive difference is paid by the customer, negative is refunded. */
+export type ExchangeSettlement = "customer-pays" | "refund-due" | "even";
+
+/**
+ * GAP-12: a policy-checked exchange against a completed order. The
+ * exchange window comes from the support-warranty policy (tenant
+ * default + per-category override), snapshotted onto the record. The
+ * record is the link between the two existing pipelines that settle
+ * it — the return pipeline for the goods coming back and a new sale
+ * for the goods going out — so no journal logic lives here; the
+ * price difference states who owes whom.
+ */
+export interface PosExchange {
+    id: string;
+    tenantId: string;
+    orderId: string;
+    /** Policy category the window was resolved with, when supplied. */
+    category?: string;
+    /** Exchange window (days) read from the SUP policy at creation. */
+    policyWindowDays: number;
+    returnedLines: { sku: string; quantity: number }[];
+    newLines: OrderLine[];
+    returnedSubtotal: number;
+    returnedVat: number;
+    /** returnedSubtotal + returnedVat (VND). */
+    returnedTotal: number;
+    newSubtotal: number;
+    newVat: number;
+    /** newSubtotal + newVat (VND). */
+    newTotal: number;
+    /** newTotal - returnedTotal (VND). */
+    priceDifference: number;
+    settlement: ExchangeSettlement;
+    reason: string;
+    correlationId: string;
+    createdBy?: string;
+    /** Epoch milliseconds. */
+    createdAt: number;
+}
+
+/**
+ * GAP-12: a policy buy-back — the store purchases a used device from
+ * a walk-in customer (optionally tied to the original sale and/or a
+ * trade-in valuation from GAP-03) and the unit is received into INV
+ * stock under the buy-back id as the movement reference.
+ */
+export interface PosBuyBack {
+    id: string;
+    tenantId: string;
+    orderId?: string;
+    /** Optional link to a GAP-03 trade-in valuation. */
+    tradeInValuationId?: string;
+    customerId?: string;
+    warehouseId: string;
+    sku: string;
+    quantity: number;
+    /** Total amount the store pays the customer (integer VND). */
+    amount: number;
+    correlationId: string;
+    createdBy?: string;
+    /** Epoch milliseconds. */
+    createdAt: number;
+}

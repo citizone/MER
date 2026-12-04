@@ -7,6 +7,8 @@ import { AccountingModule } from "../../../finance/modules/accounting/accounting
 import { CustomerCrmModule } from "../customer-crm/customer-crm.module";
 import { CatalogInventoryService } from "../../../supply/modules/catalog-inventory/application/catalog-inventory.service";
 import { AccountingService } from "../../../finance/modules/accounting/application/accounting.service";
+import { SupportWarrantyModule } from "../../../operations/modules/support-warranty/support-warranty.module";
+import { SupportWarrantyService } from "../../../operations/modules/support-warranty/application/support-warranty.service";
 import { CustomerCrmService } from "../customer-crm/application/customer-crm.service";
 import { InMemoryPosStore } from "./application/pos-store";
 import { PosCheckoutService } from "./application/pos-checkout.service";
@@ -25,6 +27,7 @@ import { PosSalesController } from "./presentation/http/pos-sales.controller";
         CatalogInventoryModule,
         CustomerCrmModule,
         AccountingModule,
+        SupportWarrantyModule,
     ],
     controllers: [PosSalesController],
     providers: [
@@ -33,12 +36,26 @@ import { PosSalesController } from "./presentation/http/pos-sales.controller";
         { provide: TraceStore, useFactory: () => new TraceStore() },
         {
             provide: PosSalesService,
-            inject: [InMemoryPosStore, AuditStore, OutboxStore],
+            inject: [
+                InMemoryPosStore,
+                AuditStore,
+                OutboxStore,
+                CatalogInventoryService,
+                SupportWarrantyService,
+            ],
             useFactory: (
                 store: InMemoryPosStore,
                 audit: AuditStore,
                 outbox: OutboxStore,
-            ) => new PosSalesService(store, { audit, outbox }),
+                inventory: CatalogInventoryService,
+                warranty: SupportWarrantyService,
+            ) =>
+                new PosSalesService(store, {
+                    audit,
+                    outbox,
+                    inventory,
+                    warranty,
+                }),
         },
         {
             provide: PosCheckoutService,

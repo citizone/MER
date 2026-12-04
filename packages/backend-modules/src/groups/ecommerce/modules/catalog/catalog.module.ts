@@ -22,5 +22,7 @@ import { ProductsController } from "./presentation/http/products.controller";
                 new ManageProducts(productRepository(db)),
         },
     ],
+    // GAP-13: inventory reads SKU condition data through ManageProducts.
+    exports: [ManageProducts],
 })
 export class CatalogModule {}

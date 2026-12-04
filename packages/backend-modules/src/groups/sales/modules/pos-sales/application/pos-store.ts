@@ -1,4 +1,10 @@
-import type { PosOrder, PosReturn, Shift } from "../domain/order";
+import type {
+    PosBuyBack,
+    PosExchange,
+    PosOrder,
+    PosReturn,
+    Shift,
+} from "../domain/order";
 
 /**
  * Storage contract for the POS module. The same interface is what a
@@ -16,6 +22,10 @@ export interface PosStore {
     findOrder(tenantId: string, orderId: string): PosOrder | undefined;
     insertReturn(record: PosReturn): void;
     listReturns(tenantId: string): PosReturn[];
+    insertExchange(record: PosExchange): void;
+    listExchanges(tenantId: string): PosExchange[];
+    insertBuyBack(record: PosBuyBack): void;
+    listBuyBacks(tenantId: string): PosBuyBack[];
 }
 
 function tenantKey(tenantId: string): string {
@@ -27,6 +37,8 @@ export class InMemoryPosStore implements PosStore {
     private readonly shifts = new Map<string, Shift[]>();
     private readonly orders = new Map<string, PosOrder[]>();
     private readonly returns = new Map<string, PosReturn[]>();
+    private readonly exchanges = new Map<string, PosExchange[]>();
+    private readonly buyBacks = new Map<string, PosBuyBack[]>();
 
     insertShift(shift: Shift): void {
         const key = tenantKey(shift.tenantId);
@@ -79,5 +91,27 @@ export class InMemoryPosStore implements PosStore {
 
     listReturns(tenantId: string): PosReturn[] {
         return [...(this.returns.get(tenantKey(tenantId)) ?? [])];
+    }
+
+    insertExchange(record: PosExchange): void {
+        const key = tenantKey(record.tenantId);
+        const list = this.exchanges.get(key) ?? [];
+        list.push(record);
+        this.exchanges.set(key, list);
+    }
+
+    listExchanges(tenantId: string): PosExchange[] {
+        return [...(this.exchanges.get(tenantKey(tenantId)) ?? [])];
+    }
+
+    insertBuyBack(record: PosBuyBack): void {
+        const key = tenantKey(record.tenantId);
+        const list = this.buyBacks.get(key) ?? [];
+        list.push(record);
+        this.buyBacks.set(key, list);
+    }
+
+    listBuyBacks(tenantId: string): PosBuyBack[] {
+        return [...(this.buyBacks.get(tenantKey(tenantId)) ?? [])];
     }
 }

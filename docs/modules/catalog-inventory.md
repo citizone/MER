@@ -32,6 +32,7 @@ once and every movement is auditable.
 | Emits events | — | `inventory.stock-adjusted`, `inventory.low-stock` (outbox, needs correlationId) |
 | Audits to | modules-audit-activity | every movement appends to the shared AuditStore |
 | References | catalog (ecommerce) | SKUs are referenced by code only; product master data stays in catalog |
+| Reads condition from | catalog (ecommerce) | `ManageProducts.resolveSkuCondition` for the new/used stock split (GAP-13); SKUs unknown to the catalog fall back to the `USED-` prefix convention |
 
 ## Remaining work
 
@@ -45,3 +46,21 @@ The ARCH-22 sweep exposed service capabilities that previously had no
 route; the module surface is now fully REST-covered:
 
 - GET `/api/v1/orgs/:orgId/inventory/warehouses/:warehouseId` — single warehouse.
+
+## New/used stock split (GAP-13)
+
+`GET /api/v1/orgs/:orgId/inventory/balances/by-condition` reports every
+balance split by goods condition, with per-condition totals. The
+condition of a SKU comes from the catalog (`condition` field on the
+product or variant record, GAP-13 in catalog); SKUs the catalog does
+not know — e.g. trade-in buy-ins received before a catalog record
+exists — follow the `USED-` prefix convention GAP-03/GAP-12 receive
+stock under. The ledger itself is unchanged: condition is a read-side
+classification, never a second stock book.
+
+Remaining GAP-13 point: the ledger carries no `costPrice`. The
+acquisition cost of a used unit lives on the record that created the
+receipt — the POS buy-back (`amount`) or the trade-in valuation
+(`tradeInValue`) — reachable through the movement's
+`referenceType`/`referenceId`; a dedicated cost column is a future
+migration if margin reporting needs it per movement.

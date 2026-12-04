@@ -20,13 +20,13 @@ permission on every handler.
 | system | multi-company | 8 | Complete |
 | ecommerce | catalog | 10 | Complete — 5 added in gap-1 (GAP-01 variant CRUD) |
 | ecommerce | product-seo | 16 | Complete — 2 added in ARCH-22 (create storefront, get storefront by slug) |
-| ecommerce | omnichannel | 8 | Complete |
+| ecommerce | omnichannel | 15 | Complete — 7 added in gap-1 session 3 (GAP-08 pre-orders + GAP-11 click & collect) |
 | finance | accounting | 9 | Complete — 1 added in ARCH-22 (get account by code) |
 | finance | finance-receivables | 22 | Complete — 1 added in ARCH-22 (get bank-reconciliation line); 8 added in gap-1 session 2 (GAP-02 consumer installments) |
 | sales | customer-crm | 16 | Complete — 7 added in gap-1 (GAP-05 benefits + GAP-06 points ledger) |
-| sales | pos-sales | 10 | Complete — 1 added in ARCH-22 (get shift) |
+| sales | pos-sales | 14 | Complete — 1 added in ARCH-22 (get shift); 4 added in gap-1 session 3 (GAP-12 exchanges + buy-backs) |
 | sales | b2b-sales | 14 | Complete |
-| supply | catalog-inventory | 12 | Complete — 1 added in ARCH-22 (get warehouse) |
+| supply | catalog-inventory | 13 | Complete — 1 added in ARCH-22 (get warehouse); 1 added in gap-1 session 3 (GAP-13 balances by condition) |
 | supply | purchasing | 12 | Complete — 1 added in ARCH-22 (get goods receipt) |
 | supply | advanced-warehouse | 19 | Complete — 3 added in ARCH-22 (get zone, get bin, cancel pick task) |
 | people | hrm-payroll | 28 | Complete — 3 added in ARCH-22 (get position, get contract, get leave request) |
@@ -45,7 +45,7 @@ permission on every handler.
 | ecommerce | product-pim | 13 | Complete — new in batch-4b |
 | system | industry-packs | 6 | Complete — new in batch-4b |
 | system | automation-api | 17 | Complete — new in batch-4b |
-| **Total** | **31 modules** | **423** | **17 routes added in ARCH-22 (217 before); 67 added in batch-4a; 92 added in batch-4b; 12 added in gap-1 session 1 (GAP-01/05/06); 18 added in gap-1 session 2 (GAP-02 + GAP-03)** |
+| **Total** | **31 modules** | **435** | **17 routes added in ARCH-22 (217 before); 67 added in batch-4a; 92 added in batch-4b; 12 added in gap-1 session 1 (GAP-01/05/06); 18 added in gap-1 session 2 (GAP-02 + GAP-03); 12 added in gap-1 session 3 (GAP-08/11 + GAP-12 + GAP-13)** |
 
 ## Service methods without a route — by design
 

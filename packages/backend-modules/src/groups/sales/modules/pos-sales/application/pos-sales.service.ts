@@ -1,11 +1,21 @@
 import { randomUUID } from "node:crypto";
-import { ApiError, paginate, parsePageQuery } from "@mer/backend-platform";
+import {
+    ApiError,
+    assertNonEmptyString,
+    createCorrelationId,
+    paginate,
+    parsePageQuery,
+} from "@mer/backend-platform";
 import type { AuditStore, PaginatedResult } from "@mer/backend-platform";
 import { OutboxStore } from "@mer/backend-platform/src/events/outbox";
+import { SupportWarrantyService } from "../../../operations/modules/support-warranty/public";
+import { CatalogInventoryService } from "../../../supply/modules/catalog-inventory/public";
 import type {
     OrderLineInput,
     OrderTotals,
     PaymentMethod,
+    PosBuyBack,
+    PosExchange,
     PosOrder,
     PosReturn,
     Shift,
@@ -15,7 +25,21 @@ import type { PosStore } from "./pos-store";
 export interface PosServiceDeps {
     audit?: AuditStore;
     outbox?: OutboxStore;
+    /**
+     * GAP-12: the exchange window is read from the support-warranty
+     * policy (tenant default + per-category overrides) — POS never
+     * keeps its own copy of the policy. When the dep is not wired the
+     * service falls back to the same 30-day default SUP itself uses.
+     */
+    warranty?: SupportWarrantyService;
+    /** GAP-12: buy-back units are received into stock through INV. */
+    inventory?: CatalogInventoryService;
 }
+
+const DAY_MS = 86_400_000;
+
+/** Mirrors the support-warranty default exchange window (days). */
+const DEFAULT_EXCHANGE_WINDOW_DAYS = 30;
 
 export interface CallOptions {
     actorId?: string;
@@ -436,5 +460,302 @@ export class PosSalesService {
             shift: this.getShift(tenantId, order.shiftId),
             returns: this.listReturns(tenantId, orderId),
         };
+    }
+
+    // ── Exchanges & buy-backs (GAP-12) ──────────────────────────────────
+
+    /**
+     * The exchange window for a tenant + optional policy category,
+     * read live from the support-warranty policy: the per-category
+     * override wins over the tenant default, exactly as SUP resolves
+     * it for warranty claims.
+     */
+    resolveExchangeWindowDays(tenantId: string, category?: string): number {
+        const policy = this.deps.warranty?.getPolicy(tenantId);
+        if (!policy) return DEFAULT_EXCHANGE_WINDOW_DAYS;
+        if (category !== undefined) {
+            const override = policy.categoryExchangeWindows[category];
+            if (override !== undefined) return override;
+        }
+        return policy.exchangeWindowDays;
+    }
+
+    /**
+     * Records a policy-checked exchange against a completed order. The
+     * window check is the gate: past the SUP policy window the
+     * exchange is rejected with POLICY_WINDOW_EXPIRED. Returned goods
+     * are valued with the same per-line rounding the return pipeline
+     * uses; the record carries both totals and the price difference,
+     * which the existing return + sale pipelines then settle — this
+     * method deliberately moves no stock and posts no journal.
+     */
+    createExchange(
+        tenantId: string,
+        input: {
+            orderId: string;
+            returnedLines: { sku: string; quantity: number }[];
+            newLines: OrderLineInput[];
+            category?: string;
+            reason: string;
+        },
+        options: CallOptions = {},
+    ): PosExchange {
+        const reason = assertNonEmptyString(input.reason, "reason");
+        const order = this.getOrder(tenantId, input.orderId);
+        const windowDays = this.resolveExchangeWindowDays(
+            tenantId,
+            input.category,
+        );
+        const ageDays = Math.floor((Date.now() - order.createdAt) / DAY_MS);
+        if (ageDays > windowDays) {
+            throw new ApiError(
+                "POLICY_WINDOW_EXPIRED",
+                `Exchange window of ${windowDays} days has expired for this order`,
+                409,
+                {
+                    orderId: order.id,
+                    policyWindowDays: windowDays,
+                    ageDays,
+                    purchasedAt: order.createdAt,
+                },
+            );
+        }
+        if (
+            !Array.isArray(input.returnedLines) ||
+            input.returnedLines.length === 0
+        ) {
+            throw new ApiError(
+                "EMPTY_EXCHANGE",
+                "An exchange needs at least one returned line",
+                400,
+            );
+        }
+        const alreadyReturned = this.returnedQuantities(tenantId, order.id);
+        const alreadyExchanged = this.exchangedQuantities(tenantId, order.id);
+        let returnedSubtotal = 0;
+        for (const line of input.returnedLines) {
+            if (!Number.isInteger(line.quantity) || line.quantity <= 0) {
+                throw new ApiError(
+                    "INVALID_QUANTITY",
+                    "quantity must be a positive integer",
+                    400,
+                );
+            }
+            const orderLine = order.lines.find(
+                (entry) => entry.sku === line.sku,
+            );
+            if (!orderLine) {
+                throw new ApiError(
+                    "EXCHANGE_LINE_NOT_IN_ORDER",
+                    `SKU was not part of the order: ${line.sku}`,
+                    400,
+                );
+            }
+            const taken =
+                (alreadyReturned.get(line.sku) ?? 0) +
+                (alreadyExchanged.get(line.sku) ?? 0);
+            if (taken + line.quantity > orderLine.quantity) {
+                throw new ApiError(
+                    "EXCHANGE_QUANTITY_EXCEEDED",
+                    "Exchanged quantity exceeds the sold quantity",
+                    409,
+                    {
+                        sku: line.sku,
+                        sold: orderLine.quantity,
+                        alreadyReturnedOrExchanged: taken,
+                        requested: line.quantity,
+                    },
+                );
+            }
+            returnedSubtotal += Math.round(
+                (orderLine.lineTotal * line.quantity) / orderLine.quantity,
+            );
+        }
+        const newTotals = computeOrderTotals(input.newLines, order.vatRate);
+        const returnedVat = Math.round(returnedSubtotal * order.vatRate);
+        const returnedTotal = returnedSubtotal + returnedVat;
+        const priceDifference = newTotals.total - returnedTotal;
+        const correlationId = options.correlationId ?? createCorrelationId();
+        const record: PosExchange = {
+            id: randomUUID(),
+            tenantId: order.tenantId,
+            orderId: order.id,
+            category: input.category,
+            policyWindowDays: windowDays,
+            returnedLines: input.returnedLines,
+            newLines: newTotals.lines,
+            returnedSubtotal,
+            returnedVat,
+            returnedTotal,
+            newSubtotal: newTotals.subtotal,
+            newVat: newTotals.vatAmount,
+            newTotal: newTotals.total,
+            priceDifference,
+            settlement:
+                priceDifference > 0
+                    ? "customer-pays"
+                    : priceDifference < 0
+                      ? "refund-due"
+                      : "even",
+            reason,
+            correlationId,
+            createdBy: options.actorId,
+            createdAt: Date.now(),
+        };
+        this.store.insertExchange(record);
+        if (options.emitSideEffects !== false) {
+            this.deps.audit?.append({
+                tenantId: record.tenantId,
+                actorId: options.actorId ?? "system",
+                action: "pos.exchange-created",
+                objectType: "pos-order",
+                objectId: order.id,
+                correlationId,
+                after: {
+                    exchangeId: record.id,
+                    policyWindowDays: windowDays,
+                    returnedTotal,
+                    newTotal: newTotals.total,
+                    priceDifference,
+                    settlement: record.settlement,
+                },
+            });
+        }
+        return record;
+    }
+
+    listExchanges(tenantId: string, orderId: string): PosExchange[] {
+        this.getOrder(tenantId, orderId);
+        return this.store
+            .listExchanges(tenantId)
+            .filter((record) => record.orderId === orderId)
+            .sort((a, b) => a.createdAt - b.createdAt);
+    }
+
+    /** Total exchanged quantity per SKU for one order. */
+    exchangedQuantities(
+        tenantId: string,
+        orderId: string,
+    ): Map<string, number> {
+        const totals = new Map<string, number>();
+        for (const record of this.store.listExchanges(tenantId)) {
+            if (record.orderId !== orderId) continue;
+            for (const line of record.returnedLines) {
+                totals.set(
+                    line.sku,
+                    (totals.get(line.sku) ?? 0) + line.quantity,
+                );
+            }
+        }
+        return totals;
+    }
+
+    /**
+     * Records a buy-back: the store pays the customer for a used unit
+     * and the unit enters INV stock under the buy-back reference, so
+     * the used-goods line (GAP-13) can sell it on. When an original
+     * order is referenced it must exist; a GAP-03 trade-in valuation
+     * can be linked by id without POS depending on the trade-in module.
+     */
+    createBuyBack(
+        tenantId: string,
+        input: {
+            warehouseId: string;
+            sku: string;
+            quantity: number;
+            amount: number;
+            customerId?: string;
+            orderId?: string;
+            tradeInValuationId?: string;
+        },
+        options: CallOptions = {},
+    ): PosBuyBack {
+        if (!Number.isInteger(input.quantity) || input.quantity <= 0) {
+            throw new ApiError(
+                "INVALID_QUANTITY",
+                "quantity must be a positive integer",
+                400,
+            );
+        }
+        const amount = assertMoney(input.amount, "amount");
+        const sku = assertNonEmptyString(input.sku, "sku").toUpperCase();
+        if (input.orderId) this.getOrder(tenantId, input.orderId);
+        const correlationId = options.correlationId ?? createCorrelationId();
+        const record: PosBuyBack = {
+            id: randomUUID(),
+            tenantId: tenantId.trim().toLowerCase(),
+            orderId: input.orderId,
+            tradeInValuationId: input.tradeInValuationId,
+            customerId: input.customerId,
+            warehouseId: input.warehouseId,
+            sku,
+            quantity: input.quantity,
+            amount,
+            correlationId,
+            createdBy: options.actorId,
+            createdAt: Date.now(),
+        };
+        if (this.deps.inventory) {
+            this.deps.inventory.receiveStock(tenantId, {
+                warehouseId: input.warehouseId,
+                sku,
+                quantity: input.quantity,
+                referenceType: "pos-buyback",
+                referenceId: record.id,
+                actorId: options.actorId,
+                correlationId,
+                emitSideEffects: false,
+            });
+        }
+        this.store.insertBuyBack(record);
+        if (options.emitSideEffects !== false) {
+            this.deps.audit?.append({
+                tenantId: record.tenantId,
+                actorId: options.actorId ?? "system",
+                action: "pos.buyback-recorded",
+                objectType: "pos-buyback",
+                objectId: record.id,
+                correlationId,
+                after: {
+                    warehouseId: record.warehouseId,
+                    sku: record.sku,
+                    quantity: record.quantity,
+                    amount: record.amount,
+                    orderId: record.orderId,
+                    tradeInValuationId: record.tradeInValuationId,
+                },
+            });
+        }
+        return record;
+    }
+
+    listBuyBacks(
+        tenantId: string,
+        filter: { customerId?: string; orderId?: string } = {},
+        pageInput?: { page?: unknown; pageSize?: unknown },
+    ): PaginatedResult<PosBuyBack> {
+        const query = parsePageQuery(pageInput ?? {});
+        const matched = this.store
+            .listBuyBacks(tenantId)
+            .filter((record) => {
+                if (
+                    filter.customerId !== undefined &&
+                    record.customerId !== filter.customerId
+                )
+                    return false;
+                if (
+                    filter.orderId !== undefined &&
+                    record.orderId !== filter.orderId
+                )
+                    return false;
+                return true;
+            })
+            .sort((a, b) => b.createdAt - a.createdAt);
+        const start = (query.page - 1) * query.pageSize;
+        return paginate(
+            matched.slice(start, start + query.pageSize),
+            matched.length,
+            query,
+        );
     }
 }

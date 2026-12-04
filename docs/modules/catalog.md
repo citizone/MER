@@ -56,6 +56,31 @@ master-data columns to `catalog_products` (brand/category as plain
 columns, attribute values as `jsonb`) and the `catalog_product_variants`
 table. The SQL and in-memory repositories implement the same contract.
 
+## Used goods (GAP-13)
+
+Used goods are their own business line, modelled on the same records —
+no separate used-goods catalog. Products and variants gain three
+optional fields (absent means a new good, so nothing about existing
+records changes):
+
+- **Condition** — `condition`: `"new"` | `"used"`.
+- **Grading** — `grading`: the A–D scale trade-in valuations use
+  (GAP-03); only valid on a used record (`INVALID_GRADING` otherwise),
+  and cleared automatically when a record becomes new again.
+- **Warranty** — `warrantyMonths`: the record's own warranty length;
+  used goods typically carry a shorter one than the manufacturer's.
+
+`ManageProducts.resolveSkuCondition(tenantId, sku)` resolves a SKU
+(product first, then variant — the namespace is shared) to its
+condition data; inventory uses it for the new/used stock split
+(`GET /inventory/balances/by-condition`), and trade-in buy-ins that
+predate a catalog record are covered there by the `USED-` SKU prefix
+convention. Persistence: migration
+`004-catalog-product-condition.sql` adds `condition` (default `'new'`),
+`grading` and `warranty_months` to both `catalog_products` and
+`catalog_product_variants`. No new routes: the fields ride the existing
+create/update bodies.
+
 ## REST surface (10 routes, ARCH-03 standard)
 
 Base path: `/api/v1/orgs/:orgId/products`

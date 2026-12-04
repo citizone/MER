@@ -568,6 +568,12 @@ export const ROUTE_INVENTORY: Record<string, RouteEntry[]> = {
             "/orgs/:orgId/inventory/thresholds",
             "catalog-inventory.manage",
         ),
+        route(
+            "GET",
+            "/orgs/:orgId/inventory/balances/by-condition",
+            "catalog-inventory.read",
+            "gap-1",
+        ),
     ],
     "customer-crm": [
         route("POST", "/orgs/:orgId/customers", "customer-crm.manage"),
@@ -665,6 +671,30 @@ export const ROUTE_INVENTORY: Record<string, RouteEntry[]> = {
             "GET",
             "/orgs/:orgId/pos/orders/:orderId/returns",
             "pos-sales.read",
+        ),
+        route(
+            "POST",
+            "/orgs/:orgId/pos/orders/:orderId/exchanges",
+            "pos-sales.manage",
+            "gap-1",
+        ),
+        route(
+            "GET",
+            "/orgs/:orgId/pos/orders/:orderId/exchanges",
+            "pos-sales.read",
+            "gap-1",
+        ),
+        route(
+            "POST",
+            "/orgs/:orgId/pos/buy-backs",
+            "pos-sales.manage",
+            "gap-1",
+        ),
+        route(
+            "GET",
+            "/orgs/:orgId/pos/buy-backs",
+            "pos-sales.read",
+            "gap-1",
         ),
     ],
     accounting: [
@@ -1079,6 +1109,48 @@ export const ROUTE_INVENTORY: Record<string, RouteEntry[]> = {
             "/orgs/:orgId/omnichannel/orders/:orderId",
             "omnichannel.read",
             "batch-2",
+        ),
+        route(
+            "POST",
+            "/orgs/:orgId/omnichannel/pre-orders",
+            "omnichannel.manage",
+            "gap-1",
+        ),
+        route(
+            "GET",
+            "/orgs/:orgId/omnichannel/pre-orders",
+            "omnichannel.read",
+            "gap-1",
+        ),
+        route(
+            "POST",
+            "/orgs/:orgId/omnichannel/pre-orders/expire-overdue",
+            "omnichannel.manage",
+            "gap-1",
+        ),
+        route(
+            "GET",
+            "/orgs/:orgId/omnichannel/pre-orders/:preOrderId",
+            "omnichannel.read",
+            "gap-1",
+        ),
+        route(
+            "POST",
+            "/orgs/:orgId/omnichannel/pre-orders/:preOrderId/reserve",
+            "omnichannel.manage",
+            "gap-1",
+        ),
+        route(
+            "POST",
+            "/orgs/:orgId/omnichannel/pre-orders/:preOrderId/cancel",
+            "omnichannel.manage",
+            "gap-1",
+        ),
+        route(
+            "POST",
+            "/orgs/:orgId/omnichannel/pre-orders/:preOrderId/pickup",
+            "omnichannel.manage",
+            "gap-1",
         ),
     ],
     "b2b-sales": [
@@ -2752,15 +2824,18 @@ test("route inventory covers every catalog module with the ARCH-18 minimum surfa
     // The gap-1 fixes register the catalog variant surface (GAP-01),
     // the CRM spend-tier / points-ledger surface (GAP-05 + GAP-06),
     // the FIN consumer-installment surface (GAP-02) and the whole
-    // trade-in module surface (GAP-03).
+    // trade-in module surface (GAP-03), plus the session-3 surfaces:
+    // omnichannel pre-orders + click & collect (GAP-08 + GAP-11),
+    // POS exchanges + buy-backs (GAP-12) and the INV new/used stock
+    // split (GAP-13).
     const gap1 = (slug: string) =>
         ROUTE_INVENTORY[slug]!.filter((r) => r.since === "gap-1").length
     assert.equal(
         Object.values(ROUTE_INVENTORY)
             .flat()
             .filter((r) => r.since === "gap-1").length,
-        30,
-        "gap-1 added 30 routes (12 session 1 + 18 session 2)",
+        42,
+        "gap-1 added 42 routes (12 session 1 + 18 session 2 + 12 session 3)",
     )
     assert.ok(gap1("catalog") >= 5, "catalog GAP-01 variant routes")
     assert.ok(
@@ -2772,4 +2847,13 @@ test("route inventory covers every catalog module with the ARCH-18 minimum surfa
         "finance-receivables GAP-02 installment routes",
     )
     assert.ok(gap1("trade-in") >= 10, "trade-in GAP-03 routes registered")
+    assert.ok(
+        gap1("omnichannel") >= 7,
+        "omnichannel GAP-08/11 pre-order + click & collect routes",
+    )
+    assert.ok(gap1("pos-sales") >= 4, "pos-sales GAP-12 exchange routes")
+    assert.ok(
+        gap1("catalog-inventory") >= 1,
+        "catalog-inventory GAP-13 by-condition route",
+    )
 })

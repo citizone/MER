@@ -60,6 +60,57 @@ export interface ImportedOrder {
     createdAt: number;
 }
 
+/**
+ * GAP-08: a pre-order reserves stock ahead of the sale. The customer
+ * reserves one SKU at one store (warehouse), optionally paying a
+ * deposit; when the INV ledger has enough available stock the units
+ * are held through the ledger's own reserve mechanism (reference =
+ * the pre-order id), so the hold is visible in the same availability
+ * math every other module reads.
+ *
+ * GAP-11: a pre-order with `store-pickup` fulfilment is the
+ * click & collect flow — once the hold is in place the order is
+ * ready-for-pickup, and confirming pickup (the customer presents the
+ * pickup code) releases the hold and issues the stock exactly once.
+ */
+export type PreOrderFulfillment = "store-pickup" | "delivery";
+
+export type PreOrderStatus =
+    | "pending"
+    | "reserved"
+    | "ready-for-pickup"
+    | "picked-up"
+    | "cancelled"
+    | "expired";
+
+export interface PreOrder {
+    id: string;
+    tenantId: string;
+    customerId: string;
+    /** Warehouse (store) whose stock is held for this pre-order. */
+    warehouseId: string;
+    /** Channel the pre-order came through, when it came via one. */
+    channelId?: string;
+    sku: string;
+    quantity: number;
+    unitPrice: number;
+    /** Deposit already taken from the customer (integer VND, >= 0). */
+    depositAmount: number;
+    fulfillment: PreOrderFulfillment;
+    status: PreOrderStatus;
+    /** Epoch milliseconds: the stock hold lapses after this instant. */
+    holdUntil: number;
+    /** Code the customer presents at pickup to prove the order is theirs. */
+    pickupCode: string;
+    /** Epoch milliseconds. */
+    createdAt: number;
+    updatedAt: number;
+    reservedAt?: number;
+    readyAt?: number;
+    pickedUpAt?: number;
+    cancelledAt?: number;
+}
+
 /** Live availability of one SKU on one channel. */
 export interface ChannelAvailability {
     sku: string;
