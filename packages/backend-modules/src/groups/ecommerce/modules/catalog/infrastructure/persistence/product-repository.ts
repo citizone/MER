@@ -1,17 +1,50 @@
-import { paginate, parsePageQuery } from "@mer/backend-platform";
-import type { createDatabase } from "@mer/backend-platform";
-import type { ProductRecord } from "../../domain/product";
+import { paginate, parsePageQuery } from "@mer/backend-platform"
+import type { createDatabase } from "@mer/backend-platform"
+import type { ProductRecord, ProductVariant } from "../../domain/product"
 import type {
     ProductListFilter,
     ProductRepository,
-} from "../../application/product-repository";
+} from "../../application/product-repository"
 
 interface ProductRow {
-    id: string;
-    tenant_id: string;
-    sku: string;
-    name: string;
-    status: "active" | "closed";
+    id: string
+    tenant_id: string
+    sku: string
+    name: string
+    status: "active" | "closed"
+    brand_id: string | null
+    brand_name: string | null
+    category_id: string | null
+    attribute_values: Record<string, string> | string | null
+}
+
+interface VariantRow {
+    id: string
+    tenant_id: string
+    product_id: string
+    sku: string
+    attributes: Record<string, string> | string | null
+    price: string
+    compare_at_price: string | null
+    status: "active" | "closed"
+}
+
+/** jsonb comes back parsed from pg, but tolerate a raw string too. */
+function parseJsonObject(
+    value: Record<string, string> | string | null,
+): Record<string, string> {
+    if (value === null || value === undefined) return {}
+    if (typeof value === "string") {
+        try {
+            const parsed: unknown = JSON.parse(value)
+            return parsed && typeof parsed === "object"
+                ? (parsed as Record<string, string>)
+                : {}
+        } catch {
+            return {}
+        }
+    }
+    return value
 }
 
 function toRecord(row: ProductRow): ProductRecord {
@@ -21,92 +54,185 @@ function toRecord(row: ProductRow): ProductRecord {
         sku: row.sku,
         name: row.name,
         status: row.status,
-    };
+        brandId: row.brand_id ?? undefined,
+        brandName: row.brand_name ?? undefined,
+        categoryId: row.category_id ?? undefined,
+        attributeValues: parseJsonObject(row.attribute_values),
+    }
 }
+
+function toVariant(row: VariantRow): ProductVariant {
+    return {
+        id: row.id,
+        tenantId: row.tenant_id,
+        productId: row.product_id,
+        sku: row.sku,
+        attributes: parseJsonObject(row.attributes),
+        price: Number(row.price),
+        compareAtPrice:
+            row.compare_at_price === null
+                ? undefined
+                : Number(row.compare_at_price),
+        status: row.status,
+    }
+}
+
+const PRODUCT_COLUMNS =
+    "id, tenant_id, sku, name, status, brand_id, brand_name, category_id, attribute_values"
+const VARIANT_COLUMNS =
+    "id, tenant_id, product_id, sku, attributes, price, compare_at_price, status"
 
 /**
  * PostgreSQL implementation of ProductRepository over catalog_products
- * (migration 001 + status column from migration 002). Reads are paginated
- * in SQL; the count query shares the same filter so totals stay exact.
+ * (migration 001 + status column from migration 002 + GAP-01 master-data
+ * columns and the catalog_product_variants table from migration 003).
+ * Reads are paginated in SQL; the count query shares the same filter so
+ * totals stay exact.
  */
 export function productRepository(
     db: ReturnType<typeof createDatabase>,
 ): ProductRepository {
     return {
         async list(tenantId, filter: ProductListFilter, pageInput) {
-            const query = parsePageQuery(pageInput ?? {});
-            const clauses = ["tenant_id = $1"];
-            const params: unknown[] = [tenantId];
+            const query = parsePageQuery(pageInput ?? {})
+            const clauses = ["tenant_id = $1"]
+            const params: unknown[] = [tenantId]
             if (filter.status) {
-                params.push(filter.status);
-                clauses.push(`status = $${params.length}`);
+                params.push(filter.status)
+                clauses.push(`status = $${params.length}`)
             }
             if (filter.search) {
-                params.push(`%${filter.search}%`);
+                params.push(`%${filter.search}%`)
                 clauses.push(
                     `(sku ILIKE $${params.length} OR name ILIKE $${params.length})`,
-                );
+                )
             }
-            const where = clauses.join(" AND ");
+            const where = clauses.join(" AND ")
             const totalRows = await db.query<{ count: string }[]>(
                 `SELECT COUNT(*)::text AS count FROM catalog_products WHERE ${where}`,
                 params,
-            );
-            const offset = (query.page - 1) * query.pageSize;
+            )
+            const offset = (query.page - 1) * query.pageSize
             const rows = await db.query<ProductRow[]>(
-                `SELECT id, tenant_id, sku, name, status FROM catalog_products WHERE ${where} ORDER BY sku LIMIT $${params.length + 1} OFFSET $${params.length + 2}`,
+                `SELECT ${PRODUCT_COLUMNS} FROM catalog_products WHERE ${where} ORDER BY sku LIMIT $${params.length + 1} OFFSET $${params.length + 2}`,
                 [...params, query.pageSize, offset],
-            );
+            )
             return paginate(
                 rows.map(toRecord),
                 Number(totalRows[0]?.count ?? 0),
                 query,
-            );
+            )
         },
 
         async getById(tenantId, productId) {
             const rows = await db.query<ProductRow[]>(
-                "SELECT id, tenant_id, sku, name, status FROM catalog_products WHERE tenant_id = $1 AND id = $2",
+                `SELECT ${PRODUCT_COLUMNS} FROM catalog_products WHERE tenant_id = $1 AND id = $2`,
                 [tenantId, productId],
-            );
-            return rows[0] ? toRecord(rows[0]) : undefined;
+            )
+            return rows[0] ? toRecord(rows[0]) : undefined
         },
 
         async findBySku(tenantId, sku) {
             const rows = await db.query<ProductRow[]>(
-                "SELECT id, tenant_id, sku, name, status FROM catalog_products WHERE tenant_id = $1 AND sku = $2",
+                `SELECT ${PRODUCT_COLUMNS} FROM catalog_products WHERE tenant_id = $1 AND sku = $2`,
                 [tenantId, sku],
-            );
-            return rows[0] ? toRecord(rows[0]) : undefined;
+            )
+            return rows[0] ? toRecord(rows[0]) : undefined
         },
 
         async create(record) {
             const rows = await db.query<ProductRow[]>(
-                "INSERT INTO catalog_products (id, tenant_id, sku, name, status) VALUES ($1, $2, $3, $4, $5) RETURNING id, tenant_id, sku, name, status",
+                `INSERT INTO catalog_products (id, tenant_id, sku, name, status, brand_id, brand_name, category_id, attribute_values) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9) RETURNING ${PRODUCT_COLUMNS}`,
                 [
                     record.id,
                     record.tenantId,
                     record.sku,
                     record.name,
                     record.status,
+                    record.brandId ?? null,
+                    record.brandName ?? null,
+                    record.categoryId ?? null,
+                    JSON.stringify(record.attributeValues ?? {}),
                 ],
-            );
-            return toRecord(rows[0]!);
+            )
+            return toRecord(rows[0]!)
         },
 
         async update(record) {
             const rows = await db.query<ProductRow[]>(
-                "UPDATE catalog_products SET sku = $3, name = $4, status = $5 WHERE tenant_id = $1 AND id = $2 RETURNING id, tenant_id, sku, name, status",
+                `UPDATE catalog_products SET sku = $3, name = $4, status = $5, brand_id = $6, brand_name = $7, category_id = $8, attribute_values = $9 WHERE tenant_id = $1 AND id = $2 RETURNING ${PRODUCT_COLUMNS}`,
                 [
                     record.tenantId,
                     record.id,
                     record.sku,
                     record.name,
                     record.status,
+                    record.brandId ?? null,
+                    record.brandName ?? null,
+                    record.categoryId ?? null,
+                    JSON.stringify(record.attributeValues ?? {}),
                 ],
-            );
-            if (!rows[0]) throw new Error(`Product not found: ${record.id}`);
-            return toRecord(rows[0]);
+            )
+            if (!rows[0]) throw new Error(`Product not found: ${record.id}`)
+            return toRecord(rows[0])
         },
-    };
+
+        async listVariants(tenantId, productId) {
+            const rows = await db.query<VariantRow[]>(
+                `SELECT ${VARIANT_COLUMNS} FROM catalog_product_variants WHERE tenant_id = $1 AND product_id = $2 ORDER BY sku`,
+                [tenantId, productId],
+            )
+            return rows.map(toVariant)
+        },
+
+        async getVariantById(tenantId, variantId) {
+            const rows = await db.query<VariantRow[]>(
+                `SELECT ${VARIANT_COLUMNS} FROM catalog_product_variants WHERE tenant_id = $1 AND id = $2`,
+                [tenantId, variantId],
+            )
+            return rows[0] ? toVariant(rows[0]) : undefined
+        },
+
+        async findVariantBySku(tenantId, sku) {
+            const rows = await db.query<VariantRow[]>(
+                `SELECT ${VARIANT_COLUMNS} FROM catalog_product_variants WHERE tenant_id = $1 AND sku = $2`,
+                [tenantId, sku],
+            )
+            return rows[0] ? toVariant(rows[0]) : undefined
+        },
+
+        async createVariant(record) {
+            const rows = await db.query<VariantRow[]>(
+                `INSERT INTO catalog_product_variants (id, tenant_id, product_id, sku, attributes, price, compare_at_price, status) VALUES ($1, $2, $3, $4, $5, $6, $7, $8) RETURNING ${VARIANT_COLUMNS}`,
+                [
+                    record.id,
+                    record.tenantId,
+                    record.productId,
+                    record.sku,
+                    JSON.stringify(record.attributes),
+                    record.price,
+                    record.compareAtPrice ?? null,
+                    record.status,
+                ],
+            )
+            return toVariant(rows[0]!)
+        },
+
+        async updateVariant(record) {
+            const rows = await db.query<VariantRow[]>(
+                `UPDATE catalog_product_variants SET sku = $3, attributes = $4, price = $5, compare_at_price = $6, status = $7 WHERE tenant_id = $1 AND id = $2 RETURNING ${VARIANT_COLUMNS}`,
+                [
+                    record.tenantId,
+                    record.id,
+                    record.sku,
+                    JSON.stringify(record.attributes),
+                    record.price,
+                    record.compareAtPrice ?? null,
+                    record.status,
+                ],
+            )
+            if (!rows[0]) throw new Error(`Variant not found: ${record.id}`)
+            return toVariant(rows[0])
+        },
+    }
 }

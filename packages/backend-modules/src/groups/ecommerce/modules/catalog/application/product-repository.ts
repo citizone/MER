@@ -1,10 +1,14 @@
-import type { PaginatedResult } from "@mer/backend-platform";
-import type { ProductRecord, ProductStatus } from "../domain/product";
+import type { PaginatedResult } from "@mer/backend-platform"
+import type {
+    ProductRecord,
+    ProductStatus,
+    ProductVariant,
+} from "../domain/product"
 
 export interface ProductListFilter {
     /** Free-text match against sku or name (case-insensitive). */
-    search?: string;
-    status?: ProductStatus;
+    search?: string
+    status?: ProductStatus
 }
 
 /**
@@ -18,15 +22,24 @@ export interface ProductRepository {
         tenantId: string,
         filter: ProductListFilter,
         pageInput?: { page?: unknown; pageSize?: unknown },
-    ): Promise<PaginatedResult<ProductRecord>>;
+    ): Promise<PaginatedResult<ProductRecord>>
     getById(
         tenantId: string,
         productId: string,
-    ): Promise<ProductRecord | undefined>;
-    findBySku(
+    ): Promise<ProductRecord | undefined>
+    findBySku(tenantId: string, sku: string): Promise<ProductRecord | undefined>
+    create(record: ProductRecord): Promise<ProductRecord>
+    update(record: ProductRecord): Promise<ProductRecord>
+    /** GAP-01 variants: priced SKUs hanging off a product record. */
+    listVariants(tenantId: string, productId: string): Promise<ProductVariant[]>
+    getVariantById(
+        tenantId: string,
+        variantId: string,
+    ): Promise<ProductVariant | undefined>
+    findVariantBySku(
         tenantId: string,
         sku: string,
-    ): Promise<ProductRecord | undefined>;
-    create(record: ProductRecord): Promise<ProductRecord>;
-    update(record: ProductRecord): Promise<ProductRecord>;
+    ): Promise<ProductVariant | undefined>
+    createVariant(record: ProductVariant): Promise<ProductVariant>
+    updateVariant(record: ProductVariant): Promise<ProductVariant>
 }

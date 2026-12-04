@@ -10,30 +10,52 @@ import {
     Post,
     Query,
     SetMetadata,
-} from "@nestjs/common";
-import { ManageProducts } from "../../application/manage-products";
-import type { ProductStatus } from "../../domain/product";
-import { PRODUCT_LIST_PERMISSION } from "./permission";
+} from "@nestjs/common"
+import { ManageProducts } from "../../application/manage-products"
+import type { ProductStatus } from "../../domain/product"
+import { PRODUCT_LIST_PERMISSION } from "./permission"
 
 interface ProductListQuery {
-    page?: string;
-    pageSize?: string;
-    q?: string;
-    status?: string;
+    page?: string
+    pageSize?: string
+    q?: string
+    status?: string
 }
 
 interface CreateProductBody {
-    sku: string;
-    name: string;
+    sku: string
+    name: string
+    brandId?: string
+    brandName?: string
+    categoryId?: string
+    attributeValues?: Record<string, string>
 }
 
 interface UpdateProductBody {
-    sku?: string;
-    name?: string;
+    sku?: string
+    name?: string
+    brandId?: string
+    brandName?: string
+    categoryId?: string
+    attributeValues?: Record<string, string>
+}
+
+interface CreateVariantBody {
+    sku: string
+    attributes?: Record<string, string>
+    price: number
+    compareAtPrice?: number
+}
+
+interface UpdateVariantBody {
+    sku?: string
+    attributes?: Record<string, string>
+    price?: number
+    compareAtPrice?: number
 }
 
 function parseStatus(value?: string): ProductStatus | undefined {
-    return value === "active" || value === "closed" ? value : undefined;
+    return value === "active" || value === "closed" ? value : undefined
 }
 
 /**
@@ -60,7 +82,7 @@ export class ProductsController {
                 { search: query.q, status: parseStatus(query.status) },
                 { page: query.page, pageSize: query.pageSize },
             ),
-        };
+        }
     }
 
     @Get(":productId")
@@ -69,7 +91,7 @@ export class ProductsController {
         @Param("orgId", new ParseUUIDPipe()) orgId: string,
         @Param("productId", new ParseUUIDPipe()) productId: string,
     ) {
-        return { data: await this.products.get(orgId, productId) };
+        return { data: await this.products.get(orgId, productId) }
     }
 
     @Post()
@@ -78,7 +100,7 @@ export class ProductsController {
         @Param("orgId", new ParseUUIDPipe()) orgId: string,
         @Body() body: CreateProductBody,
     ) {
-        return { data: await this.products.create(orgId, body) };
+        return { data: await this.products.create(orgId, body) }
     }
 
     @Patch(":productId")
@@ -88,7 +110,7 @@ export class ProductsController {
         @Param("productId", new ParseUUIDPipe()) productId: string,
         @Body() body: UpdateProductBody,
     ) {
-        return { data: await this.products.update(orgId, productId, body) };
+        return { data: await this.products.update(orgId, productId, body) }
     }
 
     /** Soft delete: closes the product; the record (and its history) stays. */
@@ -98,6 +120,72 @@ export class ProductsController {
         @Param("orgId", new ParseUUIDPipe()) orgId: string,
         @Param("productId", new ParseUUIDPipe()) productId: string,
     ) {
-        return { data: await this.products.close(orgId, productId) };
+        return { data: await this.products.close(orgId, productId) }
+    }
+
+    // ── GAP-01 variants ─────────────────────────────────────────────────
+
+    @Get(":productId/variants")
+    @SetMetadata(PRODUCT_LIST_PERMISSION, "catalog.product.read")
+    async listVariants(
+        @Param("orgId", new ParseUUIDPipe()) orgId: string,
+        @Param("productId", new ParseUUIDPipe()) productId: string,
+    ) {
+        return { data: await this.products.listVariants(orgId, productId) }
+    }
+
+    @Post(":productId/variants")
+    @SetMetadata(PRODUCT_LIST_PERMISSION, "catalog.product.manage")
+    async createVariant(
+        @Param("orgId", new ParseUUIDPipe()) orgId: string,
+        @Param("productId", new ParseUUIDPipe()) productId: string,
+        @Body() body: CreateVariantBody,
+    ) {
+        return {
+            data: await this.products.createVariant(orgId, productId, body),
+        }
+    }
+
+    @Get(":productId/variants/:variantId")
+    @SetMetadata(PRODUCT_LIST_PERMISSION, "catalog.product.read")
+    async getVariant(
+        @Param("orgId", new ParseUUIDPipe()) orgId: string,
+        @Param("productId", new ParseUUIDPipe()) productId: string,
+        @Param("variantId", new ParseUUIDPipe()) variantId: string,
+    ) {
+        return {
+            data: await this.products.getVariant(orgId, productId, variantId),
+        }
+    }
+
+    @Patch(":productId/variants/:variantId")
+    @SetMetadata(PRODUCT_LIST_PERMISSION, "catalog.product.manage")
+    async updateVariant(
+        @Param("orgId", new ParseUUIDPipe()) orgId: string,
+        @Param("productId", new ParseUUIDPipe()) productId: string,
+        @Param("variantId", new ParseUUIDPipe()) variantId: string,
+        @Body() body: UpdateVariantBody,
+    ) {
+        return {
+            data: await this.products.updateVariant(
+                orgId,
+                productId,
+                variantId,
+                body,
+            ),
+        }
+    }
+
+    /** Soft delete: closes the variant; the record stays. */
+    @Delete(":productId/variants/:variantId")
+    @SetMetadata(PRODUCT_LIST_PERMISSION, "catalog.product.manage")
+    async closeVariant(
+        @Param("orgId", new ParseUUIDPipe()) orgId: string,
+        @Param("productId", new ParseUUIDPipe()) productId: string,
+        @Param("variantId", new ParseUUIDPipe()) variantId: string,
+    ) {
+        return {
+            data: await this.products.closeVariant(orgId, productId, variantId),
+        }
     }
 }
