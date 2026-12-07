@@ -6,11 +6,16 @@ import {
 	Param,
 	ParseUUIDPipe,
 	Post,
+	Put,
 	Query,
 	SetMetadata,
 } from "@nestjs/common";
 import { CustomerSelfServiceService } from "../../application/customer-self-service.service";
-import type { SelfServiceOrderSource } from "../../domain/customer-self-service";
+import type {
+	NotificationChannel,
+	NotificationTopic,
+	SelfServiceOrderSource,
+} from "../../domain/customer-self-service";
 import { CUSTOMER_SELF_SERVICE_PERMISSION } from "./permission";
 
 interface AccountBody {
@@ -19,6 +24,11 @@ interface AccountBody {
 	displayName?: string;
 	email?: string;
 	actorId?: string;
+}
+
+interface NotificationPreferencesBody {
+	userId: string;
+	preferences: Partial<Record<NotificationTopic, NotificationChannel[]>>;
 }
 
 interface ReturnBody {
@@ -90,6 +100,21 @@ export class CustomerSelfServiceController {
 						active === undefined ? undefined : active === "true",
 				},
 				{ page, pageSize },
+			),
+		};
+	}
+
+	@Put("notification-preferences")
+	@SetMetadata(CUSTOMER_SELF_SERVICE_PERMISSION, "self-service.act")
+	async setNotificationPreferences(
+		@Param("orgId", new ParseUUIDPipe()) orgId: string,
+		@Body() body: NotificationPreferencesBody,
+	) {
+		return {
+			data: this.selfService.setNotificationPreferences(
+				orgId,
+				body.userId,
+				body.preferences ?? {},
 			),
 		};
 	}

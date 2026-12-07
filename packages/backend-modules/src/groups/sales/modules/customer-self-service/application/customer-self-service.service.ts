@@ -18,6 +18,8 @@ import { CustomerCrmService } from "../../customer-crm/public";
 import { PosSalesService } from "../../pos-sales/public";
 import type {
 	CustomerAccount,
+	NotificationChannel,
+	NotificationTopic,
 	ReturnRequest,
 	SelfServiceLoyalty,
 	SelfServiceOrder,
@@ -70,6 +72,19 @@ export interface CreateSelfServiceBookingInput {
 }
 
 const DAY_MS = 86_400_000;
+
+const NOTIFICATION_TOPICS: NotificationTopic[] = [
+	"order",
+	"promotion",
+	"warranty",
+	"loyalty",
+];
+const NOTIFICATION_CHANNELS: NotificationChannel[] = [
+	"push",
+	"sms",
+	"email",
+	"zalo",
+];
 
 const ORDER_SOURCES: SelfServiceOrderSource[] = ["pos", "omnichannel", "b2b"];
 
@@ -140,6 +155,7 @@ export class CustomerSelfServiceService {
 			customerId: customer.id,
 			displayName: input.displayName,
 			email: input.email,
+			notificationPreferences: {},
 			active: true,
 			createdAt: now,
 			updatedAt: now,
@@ -233,6 +249,46 @@ export class CustomerSelfServiceService {
 				after: { customerId: updated.customerId },
 			});
 		}
+		return updated;
+	}
+
+	/**
+	 * CSS-07: the customer tunes which channels reach them per topic.
+	 * Unknown topics or channels are rejected, so a typo can never
+	 * silently mute a channel the customer relies on.
+	 */
+	setNotificationPreferences(
+		tenantId: string,
+		userId: string,
+		preferences: Partial<Record<NotificationTopic, NotificationChannel[]>>,
+	): CustomerAccount {
+		const account = this.resolveAccount(tenantId, userId);
+		for (const [topic, channels] of Object.entries(preferences)) {
+			if (!NOTIFICATION_TOPICS.includes(topic as NotificationTopic)) {
+				throw new ApiError(
+					"INVALID_NOTIFICATION_PREFERENCE",
+					`Unknown notification topic: ${topic}`,
+					400,
+					{ topic },
+				);
+			}
+			for (const channel of channels ?? []) {
+				if (!NOTIFICATION_CHANNELS.includes(channel)) {
+					throw new ApiError(
+						"INVALID_NOTIFICATION_PREFERENCE",
+						`Unknown notification channel: ${channel}`,
+						400,
+						{ channel },
+					);
+				}
+			}
+		}
+		const updated: CustomerAccount = {
+			...account,
+			notificationPreferences: { ...preferences },
+			updatedAt: Date.now(),
+		};
+		this.store.updateAccount(updated);
 		return updated;
 	}
 

@@ -17,6 +17,12 @@
  * read views assembled from the owning services.
  */
 
+/** Channels a customer can be reached on (CSS-07). */
+export type NotificationChannel = "push" | "sms" | "email" | "zalo";
+
+/** Topics a customer can tune notification channels for (CSS-07). */
+export type NotificationTopic = "order" | "promotion" | "warranty" | "loyalty";
+
 export interface CustomerAccount {
 	id: string;
 	tenantId: string;
@@ -26,6 +32,13 @@ export interface CustomerAccount {
 	customerId: string;
 	displayName?: string;
 	email?: string;
+	/**
+	 * Per-topic channel choices (CSS-07); an absent topic means the
+	 * tenant default (all channels) applies.
+	 */
+	notificationPreferences: Partial<
+		Record<NotificationTopic, NotificationChannel[]>
+	>;
 	active: boolean;
 	/** Epoch milliseconds. */
 	createdAt: number;
