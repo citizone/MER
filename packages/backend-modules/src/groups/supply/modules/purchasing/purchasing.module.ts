@@ -17,30 +17,30 @@ import { PurchasingController } from "./presentation/http/purchasing.controller"
  * that owns the outbox instance (finance subscribes its handlers).
  */
 @Module({
-    imports: [AuditActivityModule, CatalogInventoryModule],
-    controllers: [PurchasingController],
-    providers: [
-        {
-            provide: InMemoryPurchasingStore,
-            useFactory: () => new InMemoryPurchasingStore(),
-        },
-        { provide: OutboxStore, useFactory: () => new OutboxStore() },
-        {
-            provide: PurchasingService,
-            inject: [
-                InMemoryPurchasingStore,
-                AuditStore,
-                OutboxStore,
-                CatalogInventoryService,
-            ],
-            useFactory: (
-                store: InMemoryPurchasingStore,
-                audit: AuditStore,
-                outbox: OutboxStore,
-                inventory: CatalogInventoryService,
-            ) => new PurchasingService(store, { audit, outbox, inventory }),
-        },
-    ],
-    exports: [PurchasingService, InMemoryPurchasingStore],
+	imports: [AuditActivityModule, CatalogInventoryModule],
+	controllers: [PurchasingController],
+	providers: [
+		{
+			provide: InMemoryPurchasingStore,
+			useFactory: () => new InMemoryPurchasingStore(),
+		},
+		{ provide: OutboxStore, useFactory: () => new OutboxStore() },
+		{
+			provide: PurchasingService,
+			inject: [
+				InMemoryPurchasingStore,
+				AuditStore,
+				OutboxStore,
+				CatalogInventoryService,
+			],
+			useFactory: (
+				store: InMemoryPurchasingStore,
+				audit: AuditStore,
+				outbox: OutboxStore,
+				inventory: CatalogInventoryService,
+			) => new PurchasingService(store, { audit, outbox, inventory }),
+		},
+	],
+	exports: [PurchasingService, InMemoryPurchasingStore],
 })
 export class PurchasingModule {}

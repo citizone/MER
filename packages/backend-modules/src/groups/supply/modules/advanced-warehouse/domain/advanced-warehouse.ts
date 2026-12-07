@@ -10,96 +10,96 @@
  */
 
 export interface WarehouseZone {
-    id: string;
-    tenantId: string;
-    warehouseId: string;
-    code: string;
-    name: string;
-    /** Epoch milliseconds. */
-    createdAt: number;
+	id: string;
+	tenantId: string;
+	warehouseId: string;
+	code: string;
+	name: string;
+	/** Epoch milliseconds. */
+	createdAt: number;
 }
 
 export interface StorageBin {
-    id: string;
-    tenantId: string;
-    warehouseId: string;
-    zoneId: string;
-    code: string;
-    /** Epoch milliseconds. */
-    createdAt: number;
+	id: string;
+	tenantId: string;
+	warehouseId: string;
+	zoneId: string;
+	code: string;
+	/** Epoch milliseconds. */
+	createdAt: number;
 }
 
 /** Placement of one SKU in one bin; a SKU may live in several bins. */
 export interface BinAssignment {
-    id: string;
-    tenantId: string;
-    warehouseId: string;
-    binId: string;
-    sku: string;
-    /** Epoch milliseconds. */
-    assignedAt: number;
+	id: string;
+	tenantId: string;
+	warehouseId: string;
+	binId: string;
+	sku: string;
+	/** Epoch milliseconds. */
+	assignedAt: number;
 }
 
 export interface PutawaySuggestion {
-    id: string;
-    tenantId: string;
-    warehouseId: string;
-    sku: string;
-    quantity: number;
-    /** Bin proposed from the SKU assignment, when one exists. */
-    suggestedBinId?: string;
-    /** Inventory movement (receipt) that triggered the suggestion. */
-    movementId: string;
-    /** Epoch milliseconds. */
-    createdAt: number;
+	id: string;
+	tenantId: string;
+	warehouseId: string;
+	sku: string;
+	quantity: number;
+	/** Bin proposed from the SKU assignment, when one exists. */
+	suggestedBinId?: string;
+	/** Inventory movement (receipt) that triggered the suggestion. */
+	movementId: string;
+	/** Epoch milliseconds. */
+	createdAt: number;
 }
 
 export type PickTaskStatus = "pending" | "picked" | "cancelled";
 
 export interface PickTaskLine {
-    sku: string;
-    quantity: number;
-    binId?: string;
+	sku: string;
+	quantity: number;
+	binId?: string;
 }
 
 export interface PickTask {
-    id: string;
-    tenantId: string;
-    warehouseId: string;
-    /** Source document kind, e.g. 'pos-order' or 'omni-order'. */
-    referenceType: string;
-    referenceId: string;
-    lines: PickTaskLine[];
-    status: PickTaskStatus;
-    createdBy?: string;
-    pickedBy?: string;
-    /** Epoch milliseconds. */
-    createdAt: number;
-    pickedAt?: number;
+	id: string;
+	tenantId: string;
+	warehouseId: string;
+	/** Source document kind, e.g. 'pos-order' or 'omni-order'. */
+	referenceType: string;
+	referenceId: string;
+	lines: PickTaskLine[];
+	status: PickTaskStatus;
+	createdBy?: string;
+	pickedBy?: string;
+	/** Epoch milliseconds. */
+	createdAt: number;
+	pickedAt?: number;
 }
 
 export type CountSessionStatus = "open" | "closed";
 
 export interface CountLine {
-    sku: string;
-    binId?: string;
-    /** On-hand quantity read from INV when the session was created. */
-    expectedQuantity: number;
-    countedQuantity?: number;
-    /** countedQuantity - expectedQuantity, set once counted. */
-    variance?: number;
+	sku: string;
+	binId?: string;
+	/** On-hand quantity read from INV when the session was created. */
+	expectedQuantity: number;
+	countedQuantity?: number;
+	/** countedQuantity - expectedQuantity, set once counted. */
+	variance?: number;
 }
 
 export interface CountSession {
-    id: string;
-    tenantId: string;
-    /** Human-readable per-tenant sequence, e.g. CC-0001. */
-    number: string;
-    warehouseId: string;
-    status: CountSessionStatus;
-    lines: CountLine[];
-    createdBy?: string;
-    /** Epoch milliseconds. */
-    createdAt: number;
-    closedAt?: number;
+	id: string;
+	tenantId: string;
+	/** Human-readable per-tenant sequence, e.g. CC-0001. */
+	number: string;
+	warehouseId: string;
+	status: CountSessionStatus;
+	lines: CountLine[];
+	createdBy?: string;
+	/** Epoch milliseconds. */
+	createdAt: number;
+	closedAt?: number;
 }

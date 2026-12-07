@@ -1,7 +1,7 @@
 import type {
-    GoodsReceipt,
-    PurchaseOrder,
-    Supplier,
+	GoodsReceipt,
+	PurchaseOrder,
+	Supplier,
 } from "../domain/purchasing";
 
 /**
@@ -10,104 +10,104 @@ import type {
  * only ever visible to their own tenant.
  */
 export interface PurchasingStore {
-    insertSupplier(supplier: Supplier): void;
-    updateSupplier(supplier: Supplier): void;
-    listSuppliers(tenantId: string): Supplier[];
-    findSupplier(tenantId: string, supplierId: string): Supplier | undefined;
-    findSupplierByCode(tenantId: string, code: string): Supplier | undefined;
-    insertOrder(order: PurchaseOrder): void;
-    updateOrder(order: PurchaseOrder): void;
-    listOrders(tenantId: string): PurchaseOrder[];
-    findOrder(tenantId: string, orderId: string): PurchaseOrder | undefined;
-    insertReceipt(receipt: GoodsReceipt): void;
-    listReceipts(tenantId: string): GoodsReceipt[];
-    findReceipt(tenantId: string, receiptId: string): GoodsReceipt | undefined;
-    /** Next per-tenant purchase order sequence (1-based). */
-    nextOrderSequence(tenantId: string): number;
+	insertSupplier(supplier: Supplier): void;
+	updateSupplier(supplier: Supplier): void;
+	listSuppliers(tenantId: string): Supplier[];
+	findSupplier(tenantId: string, supplierId: string): Supplier | undefined;
+	findSupplierByCode(tenantId: string, code: string): Supplier | undefined;
+	insertOrder(order: PurchaseOrder): void;
+	updateOrder(order: PurchaseOrder): void;
+	listOrders(tenantId: string): PurchaseOrder[];
+	findOrder(tenantId: string, orderId: string): PurchaseOrder | undefined;
+	insertReceipt(receipt: GoodsReceipt): void;
+	listReceipts(tenantId: string): GoodsReceipt[];
+	findReceipt(tenantId: string, receiptId: string): GoodsReceipt | undefined;
+	/** Next per-tenant purchase order sequence (1-based). */
+	nextOrderSequence(tenantId: string): number;
 }
 
 function tenantKey(tenantId: string): string {
-    return tenantId.trim().toLowerCase();
+	return tenantId.trim().toLowerCase();
 }
 
 /** In-memory PurchasingStore keyed by tenant. */
 export class InMemoryPurchasingStore implements PurchasingStore {
-    private readonly suppliers = new Map<string, Supplier[]>();
-    private readonly orders = new Map<string, PurchaseOrder[]>();
-    private readonly receipts = new Map<string, GoodsReceipt[]>();
-    private readonly sequences = new Map<string, number>();
+	private readonly suppliers = new Map<string, Supplier[]>();
+	private readonly orders = new Map<string, PurchaseOrder[]>();
+	private readonly receipts = new Map<string, GoodsReceipt[]>();
+	private readonly sequences = new Map<string, number>();
 
-    insertSupplier(supplier: Supplier): void {
-        const key = tenantKey(supplier.tenantId);
-        const list = this.suppliers.get(key) ?? [];
-        list.push(supplier);
-        this.suppliers.set(key, list);
-    }
+	insertSupplier(supplier: Supplier): void {
+		const key = tenantKey(supplier.tenantId);
+		const list = this.suppliers.get(key) ?? [];
+		list.push(supplier);
+		this.suppliers.set(key, list);
+	}
 
-    updateSupplier(supplier: Supplier): void {
-        const list = this.suppliers.get(tenantKey(supplier.tenantId)) ?? [];
-        const index = list.findIndex((entry) => entry.id === supplier.id);
-        if (index >= 0) list[index] = supplier;
-    }
+	updateSupplier(supplier: Supplier): void {
+		const list = this.suppliers.get(tenantKey(supplier.tenantId)) ?? [];
+		const index = list.findIndex((entry) => entry.id === supplier.id);
+		if (index >= 0) list[index] = supplier;
+	}
 
-    listSuppliers(tenantId: string): Supplier[] {
-        return [...(this.suppliers.get(tenantKey(tenantId)) ?? [])];
-    }
+	listSuppliers(tenantId: string): Supplier[] {
+		return [...(this.suppliers.get(tenantKey(tenantId)) ?? [])];
+	}
 
-    findSupplier(tenantId: string, supplierId: string): Supplier | undefined {
-        return this.listSuppliers(tenantId).find(
-            (supplier) => supplier.id === supplierId,
-        );
-    }
+	findSupplier(tenantId: string, supplierId: string): Supplier | undefined {
+		return this.listSuppliers(tenantId).find(
+			(supplier) => supplier.id === supplierId,
+		);
+	}
 
-    findSupplierByCode(tenantId: string, code: string): Supplier | undefined {
-        return this.listSuppliers(tenantId).find(
-            (supplier) => supplier.code === code,
-        );
-    }
+	findSupplierByCode(tenantId: string, code: string): Supplier | undefined {
+		return this.listSuppliers(tenantId).find(
+			(supplier) => supplier.code === code,
+		);
+	}
 
-    insertOrder(order: PurchaseOrder): void {
-        const key = tenantKey(order.tenantId);
-        const list = this.orders.get(key) ?? [];
-        list.push(order);
-        this.orders.set(key, list);
-    }
+	insertOrder(order: PurchaseOrder): void {
+		const key = tenantKey(order.tenantId);
+		const list = this.orders.get(key) ?? [];
+		list.push(order);
+		this.orders.set(key, list);
+	}
 
-    updateOrder(order: PurchaseOrder): void {
-        const list = this.orders.get(tenantKey(order.tenantId)) ?? [];
-        const index = list.findIndex((entry) => entry.id === order.id);
-        if (index >= 0) list[index] = order;
-    }
+	updateOrder(order: PurchaseOrder): void {
+		const list = this.orders.get(tenantKey(order.tenantId)) ?? [];
+		const index = list.findIndex((entry) => entry.id === order.id);
+		if (index >= 0) list[index] = order;
+	}
 
-    listOrders(tenantId: string): PurchaseOrder[] {
-        return [...(this.orders.get(tenantKey(tenantId)) ?? [])];
-    }
+	listOrders(tenantId: string): PurchaseOrder[] {
+		return [...(this.orders.get(tenantKey(tenantId)) ?? [])];
+	}
 
-    findOrder(tenantId: string, orderId: string): PurchaseOrder | undefined {
-        return this.listOrders(tenantId).find((order) => order.id === orderId);
-    }
+	findOrder(tenantId: string, orderId: string): PurchaseOrder | undefined {
+		return this.listOrders(tenantId).find((order) => order.id === orderId);
+	}
 
-    insertReceipt(receipt: GoodsReceipt): void {
-        const key = tenantKey(receipt.tenantId);
-        const list = this.receipts.get(key) ?? [];
-        list.push(receipt);
-        this.receipts.set(key, list);
-    }
+	insertReceipt(receipt: GoodsReceipt): void {
+		const key = tenantKey(receipt.tenantId);
+		const list = this.receipts.get(key) ?? [];
+		list.push(receipt);
+		this.receipts.set(key, list);
+	}
 
-    listReceipts(tenantId: string): GoodsReceipt[] {
-        return [...(this.receipts.get(tenantKey(tenantId)) ?? [])];
-    }
+	listReceipts(tenantId: string): GoodsReceipt[] {
+		return [...(this.receipts.get(tenantKey(tenantId)) ?? [])];
+	}
 
-    findReceipt(tenantId: string, receiptId: string): GoodsReceipt | undefined {
-        return this.listReceipts(tenantId).find(
-            (receipt) => receipt.id === receiptId,
-        );
-    }
+	findReceipt(tenantId: string, receiptId: string): GoodsReceipt | undefined {
+		return this.listReceipts(tenantId).find(
+			(receipt) => receipt.id === receiptId,
+		);
+	}
 
-    nextOrderSequence(tenantId: string): number {
-        const key = tenantKey(tenantId);
-        const next = (this.sequences.get(key) ?? 0) + 1;
-        this.sequences.set(key, next);
-        return next;
-    }
+	nextOrderSequence(tenantId: string): number {
+		const key = tenantKey(tenantId);
+		const next = (this.sequences.get(key) ?? 0) + 1;
+		this.sequences.set(key, next);
+		return next;
+	}
 }

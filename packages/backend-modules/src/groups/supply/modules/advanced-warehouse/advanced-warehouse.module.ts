@@ -16,35 +16,35 @@ import { AdvancedWarehouseController } from "./presentation/http/advanced-wareho
  * that owns the shared outbox (receipts → putaway, omni orders → picks).
  */
 @Module({
-    imports: [AuditActivityModule, CatalogInventoryModule],
-    controllers: [AdvancedWarehouseController],
-    providers: [
-        {
-            provide: InMemoryAdvancedWarehouseStore,
-            useFactory: () => new InMemoryAdvancedWarehouseStore(),
-        },
-        { provide: OutboxStore, useFactory: () => new OutboxStore() },
-        {
-            provide: AdvancedWarehouseService,
-            inject: [
-                InMemoryAdvancedWarehouseStore,
-                AuditStore,
-                OutboxStore,
-                CatalogInventoryService,
-            ],
-            useFactory: (
-                store: InMemoryAdvancedWarehouseStore,
-                audit: AuditStore,
-                outbox: OutboxStore,
-                inventory: CatalogInventoryService,
-            ) =>
-                new AdvancedWarehouseService(store, {
-                    audit,
-                    outbox,
-                    inventory,
-                }),
-        },
-    ],
-    exports: [AdvancedWarehouseService, InMemoryAdvancedWarehouseStore],
+	imports: [AuditActivityModule, CatalogInventoryModule],
+	controllers: [AdvancedWarehouseController],
+	providers: [
+		{
+			provide: InMemoryAdvancedWarehouseStore,
+			useFactory: () => new InMemoryAdvancedWarehouseStore(),
+		},
+		{ provide: OutboxStore, useFactory: () => new OutboxStore() },
+		{
+			provide: AdvancedWarehouseService,
+			inject: [
+				InMemoryAdvancedWarehouseStore,
+				AuditStore,
+				OutboxStore,
+				CatalogInventoryService,
+			],
+			useFactory: (
+				store: InMemoryAdvancedWarehouseStore,
+				audit: AuditStore,
+				outbox: OutboxStore,
+				inventory: CatalogInventoryService,
+			) =>
+				new AdvancedWarehouseService(store, {
+					audit,
+					outbox,
+					inventory,
+				}),
+		},
+	],
+	exports: [AdvancedWarehouseService, InMemoryAdvancedWarehouseStore],
 })
 export class AdvancedWarehouseModule {}

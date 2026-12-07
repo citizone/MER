@@ -8,25 +8,25 @@
  */
 
 export interface Warehouse {
-    id: string;
-    tenantId: string;
-    code: string;
-    name: string;
-    active: boolean;
-    /** Epoch milliseconds. */
-    createdAt: number;
-    updatedAt: number;
+	id: string;
+	tenantId: string;
+	code: string;
+	name: string;
+	active: boolean;
+	/** Epoch milliseconds. */
+	createdAt: number;
+	updatedAt: number;
 }
 
 export type StockMovementType =
-    | "receipt"
-    | "issue"
-    | "adjustment"
-    | "transfer-out"
-    | "transfer-in"
-    | "return"
-    | "reserve"
-    | "release";
+	| "receipt"
+	| "issue"
+	| "adjustment"
+	| "transfer-out"
+	| "transfer-in"
+	| "return"
+	| "reserve"
+	| "release";
 
 /**
  * One immutable ledger entry. `quantityDelta` moves on-hand stock,
@@ -35,30 +35,30 @@ export type StockMovementType =
  * update or delete operation for them.
  */
 export interface StockMovement {
-    id: string;
-    tenantId: string;
-    warehouseId: string;
-    sku: string;
-    type: StockMovementType;
-    quantityDelta: number;
-    reservedDelta: number;
-    referenceType?: string;
-    referenceId?: string;
-    reason?: string;
-    actorId?: string;
-    correlationId?: string;
-    /** Epoch milliseconds. */
-    createdAt: number;
+	id: string;
+	tenantId: string;
+	warehouseId: string;
+	sku: string;
+	type: StockMovementType;
+	quantityDelta: number;
+	reservedDelta: number;
+	referenceType?: string;
+	referenceId?: string;
+	reason?: string;
+	actorId?: string;
+	correlationId?: string;
+	/** Epoch milliseconds. */
+	createdAt: number;
 }
 
 export interface StockBalance {
-    tenantId: string;
-    warehouseId: string;
-    sku: string;
-    onHand: number;
-    reserved: number;
-    available: number;
-    lowStockThreshold?: number;
+	tenantId: string;
+	warehouseId: string;
+	sku: string;
+	onHand: number;
+	reserved: number;
+	available: number;
+	lowStockThreshold?: number;
 }
 
 /**
@@ -70,15 +70,15 @@ export interface StockBalance {
 export type StockCondition = "new" | "used";
 
 export interface ConditionStockRow extends StockBalance {
-    condition: StockCondition;
-    /** Used-goods grading (A–D) when the catalog record carries one. */
-    grading?: string;
+	condition: StockCondition;
+	/** Used-goods grading (A–D) when the catalog record carries one. */
+	grading?: string;
 }
 
 export interface ConditionStockReport {
-    rows: ConditionStockRow[];
-    totals: Record<
-        StockCondition,
-        { onHand: number; reserved: number; available: number }
-    >;
+	rows: ConditionStockRow[];
+	totals: Record<
+		StockCondition,
+		{ onHand: number; reserved: number; available: number }
+	>;
 }

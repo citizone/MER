@@ -17,23 +17,23 @@ import { CatalogInventoryController } from "./presentation/http/catalog-inventor
  * ManageProducts.
  */
 @Module({
-    imports: [AuditActivityModule, CatalogModule],
-    controllers: [CatalogInventoryController],
-    providers: [
-        {
-            provide: InMemoryInventoryStore,
-            useFactory: () => new InMemoryInventoryStore(),
-        },
-        {
-            provide: CatalogInventoryService,
-            inject: [InMemoryInventoryStore, AuditStore, ManageProducts],
-            useFactory: (
-                store: InMemoryInventoryStore,
-                audit: AuditStore,
-                catalog: ManageProducts,
-            ) => new CatalogInventoryService(store, { audit, catalog }),
-        },
-    ],
-    exports: [CatalogInventoryService, InMemoryInventoryStore],
+	imports: [AuditActivityModule, CatalogModule],
+	controllers: [CatalogInventoryController],
+	providers: [
+		{
+			provide: InMemoryInventoryStore,
+			useFactory: () => new InMemoryInventoryStore(),
+		},
+		{
+			provide: CatalogInventoryService,
+			inject: [InMemoryInventoryStore, AuditStore, ManageProducts],
+			useFactory: (
+				store: InMemoryInventoryStore,
+				audit: AuditStore,
+				catalog: ManageProducts,
+			) => new CatalogInventoryService(store, { audit, catalog }),
+		},
+	],
+	exports: [CatalogInventoryService, InMemoryInventoryStore],
 })
 export class CatalogInventoryModule {}
