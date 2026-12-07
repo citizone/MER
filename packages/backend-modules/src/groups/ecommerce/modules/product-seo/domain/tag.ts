@@ -5,51 +5,51 @@
  * with `noindex,follow` so crawl budget is not wasted on them.
  */
 export interface Tag {
-    id: string;
-    tenantId: string;
-    slug: string;
-    name: string;
-    createdAt: number;
-    updatedAt: number;
+	id: string;
+	tenantId: string;
+	slug: string;
+	name: string;
+	createdAt: number;
+	updatedAt: number;
 }
 
 /** Minimum published products for a tag page to be indexable (SEO-03). */
 export const MIN_PRODUCTS_FOR_INDEX = 3;
 
 export function isTagIndexable(publishedProductCount: number): boolean {
-    return publishedProductCount >= MIN_PRODUCTS_FOR_INDEX;
+	return publishedProductCount >= MIN_PRODUCTS_FOR_INDEX;
 }
 
 export interface TagStore {
-    upsert(tag: Tag): Tag;
-    getById(tenantId: string, id: string): Tag | undefined;
-    getBySlug(tenantId: string, slug: string): Tag | undefined;
-    listByTenant(tenantId: string): Tag[];
+	upsert(tag: Tag): Tag;
+	getById(tenantId: string, id: string): Tag | undefined;
+	getBySlug(tenantId: string, slug: string): Tag | undefined;
+	listByTenant(tenantId: string): Tag[];
 }
 
 export class InMemoryTagStore implements TagStore {
-    private readonly byId = new Map<string, Tag>();
+	private readonly byId = new Map<string, Tag>();
 
-    upsert(tag: Tag): Tag {
-        this.byId.set(tag.id, tag);
-        return tag;
-    }
+	upsert(tag: Tag): Tag {
+		this.byId.set(tag.id, tag);
+		return tag;
+	}
 
-    getById(tenantId: string, id: string): Tag | undefined {
-        const tag = this.byId.get(id);
-        return tag && tag.tenantId === tenantId ? tag : undefined;
-    }
+	getById(tenantId: string, id: string): Tag | undefined {
+		const tag = this.byId.get(id);
+		return tag && tag.tenantId === tenantId ? tag : undefined;
+	}
 
-    getBySlug(tenantId: string, slug: string): Tag | undefined {
-        for (const tag of this.byId.values()) {
-            if (tag.tenantId === tenantId && tag.slug === slug) return tag;
-        }
-        return undefined;
-    }
+	getBySlug(tenantId: string, slug: string): Tag | undefined {
+		for (const tag of this.byId.values()) {
+			if (tag.tenantId === tenantId && tag.slug === slug) return tag;
+		}
+		return undefined;
+	}
 
-    listByTenant(tenantId: string): Tag[] {
-        return [...this.byId.values()].filter(
-            (tag) => tag.tenantId === tenantId,
-        );
-    }
+	listByTenant(tenantId: string): Tag[] {
+		return [...this.byId.values()].filter(
+			(tag) => tag.tenantId === tenantId,
+		);
+	}
 }

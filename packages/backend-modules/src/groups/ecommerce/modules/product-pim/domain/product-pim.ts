@@ -23,55 +23,55 @@
 export type AttributeValueType = "text" | "number" | "boolean" | "select";
 
 export interface AttributeDefinition {
-    key: string;
-    label: string;
-    type: AttributeValueType;
-    required: boolean;
-    /** Allowed values when type is "select". */
-    options?: string[];
+	key: string;
+	label: string;
+	type: AttributeValueType;
+	required: boolean;
+	/** Allowed values when type is "select". */
+	options?: string[];
 }
 
 export interface AttributeSet {
-    id: string;
-    tenantId: string;
-    name: string;
-    /** Catalog category this set describes, when scoped. */
-    category?: string;
-    attributes: AttributeDefinition[];
-    createdAt: number;
-    updatedAt: number;
+	id: string;
+	tenantId: string;
+	name: string;
+	/** Catalog category this set describes, when scoped. */
+	category?: string;
+	attributes: AttributeDefinition[];
+	createdAt: number;
+	updatedAt: number;
 }
 
 export type MediaKind = "image" | "video" | "document";
 
 export interface MediaReference {
-    kind: MediaKind;
-    /** External URL of the asset; PIM stores references, not binaries. */
-    url: string;
-    alt?: string;
+	kind: MediaKind;
+	/** External URL of the asset; PIM stores references, not binaries. */
+	url: string;
+	alt?: string;
 }
 
 export type ProfileStatus = "draft" | "in-review" | "approved" | "rejected";
 
 export interface ProductProfile {
-    id: string;
-    tenantId: string;
-    /** Catalog product this profile enriches. */
-    productId: string;
-    attributeSetId?: string;
-    shortDescription?: string;
-    longDescription?: string;
-    /** Attribute values keyed by the attribute set's definition keys. */
-    attributes: Record<string, unknown>;
-    media: MediaReference[];
-    status: ProfileStatus;
-    /** 0..100, recomputed on every write. */
-    completeness: number;
-    rejectionReason?: string;
-    approvedBy?: string;
-    approvedAt?: number;
-    createdAt: number;
-    updatedAt: number;
+	id: string;
+	tenantId: string;
+	/** Catalog product this profile enriches. */
+	productId: string;
+	attributeSetId?: string;
+	shortDescription?: string;
+	longDescription?: string;
+	/** Attribute values keyed by the attribute set's definition keys. */
+	attributes: Record<string, unknown>;
+	media: MediaReference[];
+	status: ProfileStatus;
+	/** 0..100, recomputed on every write. */
+	completeness: number;
+	rejectionReason?: string;
+	approvedBy?: string;
+	approvedAt?: number;
+	createdAt: number;
+	updatedAt: number;
 }
 
 /**
@@ -82,29 +82,29 @@ export interface ProductProfile {
  * attribute quarter by carrying at least one attribute value.
  */
 export function computeCompleteness(input: {
-    shortDescription?: string;
-    longDescription?: string;
-    media: MediaReference[];
-    attributes: Record<string, unknown>;
-    requiredKeys: string[];
+	shortDescription?: string;
+	longDescription?: string;
+	media: MediaReference[];
+	attributes: Record<string, unknown>;
+	requiredKeys: string[];
 }): number {
-    let score = 0;
-    if (input.shortDescription && input.shortDescription.trim().length > 0)
-        score += 25;
-    if (input.longDescription && input.longDescription.trim().length > 0)
-        score += 25;
-    if (input.media.length > 0) score += 25;
-    if (input.requiredKeys.length === 0) {
-        if (Object.keys(input.attributes).length > 0) score += 25;
-    } else if (
-        input.requiredKeys.every(
-            (key) =>
-                input.attributes[key] !== undefined &&
-                input.attributes[key] !== null &&
-                input.attributes[key] !== "",
-        )
-    ) {
-        score += 25;
-    }
-    return score;
+	let score = 0;
+	if (input.shortDescription && input.shortDescription.trim().length > 0)
+		score += 25;
+	if (input.longDescription && input.longDescription.trim().length > 0)
+		score += 25;
+	if (input.media.length > 0) score += 25;
+	if (input.requiredKeys.length === 0) {
+		if (Object.keys(input.attributes).length > 0) score += 25;
+	} else if (
+		input.requiredKeys.every(
+			(key) =>
+				input.attributes[key] !== undefined &&
+				input.attributes[key] !== null &&
+				input.attributes[key] !== "",
+		)
+	) {
+		score += 25;
+	}
+	return score;
 }

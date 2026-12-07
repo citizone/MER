@@ -14,40 +14,40 @@ import { PublicSeoController } from "./presentation/http/public-seo.controller";
  * behind stable interfaces, ready for PostgreSQL implementations.
  */
 @Module({
-    controllers: [PublicSeoController, AdminSeoController],
-    providers: [
-        {
-            provide: InMemoryPublishedProductStore,
-            useFactory: () => new InMemoryPublishedProductStore(),
-        },
-        {
-            provide: InMemoryCategoryStore,
-            useFactory: () => new InMemoryCategoryStore(),
-        },
-        { provide: InMemoryTagStore, useFactory: () => new InMemoryTagStore() },
-        { provide: RedirectRegistry, useFactory: () => new RedirectRegistry() },
-        {
-            provide: ProductSeoService,
-            inject: [
-                InMemoryPublishedProductStore,
-                InMemoryCategoryStore,
-                InMemoryTagStore,
-                RedirectRegistry,
-            ],
-            useFactory: (
-                products: InMemoryPublishedProductStore,
-                categories: InMemoryCategoryStore,
-                tags: InMemoryTagStore,
-                redirects: RedirectRegistry,
-            ) => new ProductSeoService(products, categories, tags, redirects),
-        },
-    ],
-    exports: [
-        ProductSeoService,
-        InMemoryPublishedProductStore,
-        InMemoryCategoryStore,
-        InMemoryTagStore,
-        RedirectRegistry,
-    ],
+	controllers: [PublicSeoController, AdminSeoController],
+	providers: [
+		{
+			provide: InMemoryPublishedProductStore,
+			useFactory: () => new InMemoryPublishedProductStore(),
+		},
+		{
+			provide: InMemoryCategoryStore,
+			useFactory: () => new InMemoryCategoryStore(),
+		},
+		{ provide: InMemoryTagStore, useFactory: () => new InMemoryTagStore() },
+		{ provide: RedirectRegistry, useFactory: () => new RedirectRegistry() },
+		{
+			provide: ProductSeoService,
+			inject: [
+				InMemoryPublishedProductStore,
+				InMemoryCategoryStore,
+				InMemoryTagStore,
+				RedirectRegistry,
+			],
+			useFactory: (
+				products: InMemoryPublishedProductStore,
+				categories: InMemoryCategoryStore,
+				tags: InMemoryTagStore,
+				redirects: RedirectRegistry,
+			) => new ProductSeoService(products, categories, tags, redirects),
+		},
+	],
+	exports: [
+		ProductSeoService,
+		InMemoryPublishedProductStore,
+		InMemoryCategoryStore,
+		InMemoryTagStore,
+		RedirectRegistry,
+	],
 })
 export class ProductSeoModule {}

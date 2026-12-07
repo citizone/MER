@@ -20,46 +20,46 @@ import { OmnichannelController } from "./presentation/http/omnichannel.controlle
  * AuditStore of the audit-activity module.
  */
 @Module({
-    imports: [
-        AuditActivityModule,
-        CatalogInventoryModule,
-        AccountingModule,
-        CustomerCrmModule,
-    ],
-    controllers: [OmnichannelController],
-    providers: [
-        {
-            provide: InMemoryOmnichannelStore,
-            useFactory: () => new InMemoryOmnichannelStore(),
-        },
-        { provide: OutboxStore, useFactory: () => new OutboxStore() },
-        {
-            provide: OmnichannelService,
-            inject: [
-                InMemoryOmnichannelStore,
-                AuditStore,
-                OutboxStore,
-                CatalogInventoryService,
-                AccountingService,
-                CustomerCrmService,
-            ],
-            useFactory: (
-                store: InMemoryOmnichannelStore,
-                audit: AuditStore,
-                outbox: OutboxStore,
-                inventory: CatalogInventoryService,
-                accounting: AccountingService,
-                crm: CustomerCrmService,
-            ) =>
-                new OmnichannelService(store, {
-                    audit,
-                    outbox,
-                    inventory,
-                    accounting,
-                    crm,
-                }),
-        },
-    ],
-    exports: [OmnichannelService, InMemoryOmnichannelStore],
+	imports: [
+		AuditActivityModule,
+		CatalogInventoryModule,
+		AccountingModule,
+		CustomerCrmModule,
+	],
+	controllers: [OmnichannelController],
+	providers: [
+		{
+			provide: InMemoryOmnichannelStore,
+			useFactory: () => new InMemoryOmnichannelStore(),
+		},
+		{ provide: OutboxStore, useFactory: () => new OutboxStore() },
+		{
+			provide: OmnichannelService,
+			inject: [
+				InMemoryOmnichannelStore,
+				AuditStore,
+				OutboxStore,
+				CatalogInventoryService,
+				AccountingService,
+				CustomerCrmService,
+			],
+			useFactory: (
+				store: InMemoryOmnichannelStore,
+				audit: AuditStore,
+				outbox: OutboxStore,
+				inventory: CatalogInventoryService,
+				accounting: AccountingService,
+				crm: CustomerCrmService,
+			) =>
+				new OmnichannelService(store, {
+					audit,
+					outbox,
+					inventory,
+					accounting,
+					crm,
+				}),
+		},
+	],
+	exports: [OmnichannelService, InMemoryOmnichannelStore],
 })
 export class OmnichannelModule {}

@@ -15,24 +15,24 @@ import { ProductPimController } from "./presentation/http/product-pim.controller
  * product-seo to consume.
  */
 @Module({
-    imports: [AuditActivityModule, CatalogModule],
-    controllers: [ProductPimController],
-    providers: [
-        {
-            provide: InMemoryProductPimStore,
-            useFactory: () => new InMemoryProductPimStore(),
-        },
-        { provide: OutboxStore, useFactory: () => new OutboxStore() },
-        {
-            provide: ProductPimService,
-            inject: [InMemoryProductPimStore, AuditStore, OutboxStore],
-            useFactory: (
-                store: InMemoryProductPimStore,
-                audit: AuditStore,
-                outbox: OutboxStore,
-            ) => new ProductPimService(store, { audit, outbox }),
-        },
-    ],
-    exports: [ProductPimService, InMemoryProductPimStore],
+	imports: [AuditActivityModule, CatalogModule],
+	controllers: [ProductPimController],
+	providers: [
+		{
+			provide: InMemoryProductPimStore,
+			useFactory: () => new InMemoryProductPimStore(),
+		},
+		{ provide: OutboxStore, useFactory: () => new OutboxStore() },
+		{
+			provide: ProductPimService,
+			inject: [InMemoryProductPimStore, AuditStore, OutboxStore],
+			useFactory: (
+				store: InMemoryProductPimStore,
+				audit: AuditStore,
+				outbox: OutboxStore,
+			) => new ProductPimService(store, { audit, outbox }),
+		},
+	],
+	exports: [ProductPimService, InMemoryProductPimStore],
 })
 export class ProductPimModule {}

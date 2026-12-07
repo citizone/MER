@@ -9,13 +9,13 @@
 export { CatalogModule } from "./modules/catalog/catalog.module";
 export { PRODUCT_LIST_PERMISSION } from "./modules/catalog/presentation/http/permission";
 export {
-    ProductSeoModule,
-    PublicSeoController,
+	ProductSeoModule,
+	PublicSeoController,
 } from "./modules/product-seo/public";
 export {
-    PRODUCT_SEO_MANAGE,
-    PRODUCT_SEO_PERMISSION,
-    PRODUCT_SEO_READ,
+	PRODUCT_SEO_MANAGE,
+	PRODUCT_SEO_PERMISSION,
+	PRODUCT_SEO_READ,
 } from "./modules/product-seo/public";
 export { OmnichannelModule } from "./modules/omnichannel/omnichannel.module";
 export { OMNICHANNEL_PERMISSION } from "./modules/omnichannel/presentation/http/permission";

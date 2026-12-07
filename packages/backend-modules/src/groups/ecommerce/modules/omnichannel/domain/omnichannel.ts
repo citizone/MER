@@ -13,51 +13,51 @@
 export type ChannelType = "web-storefront" | "marketplace" | "social";
 
 export const CHANNEL_TYPES: ChannelType[] = [
-    "web-storefront",
-    "marketplace",
-    "social",
+	"web-storefront",
+	"marketplace",
+	"social",
 ];
 
 export interface SalesChannel {
-    id: string;
-    tenantId: string;
-    type: ChannelType;
-    name: string;
-    /** Warehouse whose stock this channel sells from. */
-    warehouseId: string;
-    /** Units held back from the channel on top of INV reservations. */
-    stockBuffer: number;
-    active: boolean;
-    /** Epoch milliseconds. */
-    createdAt: number;
-    updatedAt: number;
+	id: string;
+	tenantId: string;
+	type: ChannelType;
+	name: string;
+	/** Warehouse whose stock this channel sells from. */
+	warehouseId: string;
+	/** Units held back from the channel on top of INV reservations. */
+	stockBuffer: number;
+	active: boolean;
+	/** Epoch milliseconds. */
+	createdAt: number;
+	updatedAt: number;
 }
 
 export interface ImportedOrderLine {
-    sku: string;
-    quantity: number;
-    unitPrice: number;
-    vatRate: number;
-    subtotal: number;
-    vatAmount: number;
-    total: number;
+	sku: string;
+	quantity: number;
+	unitPrice: number;
+	vatRate: number;
+	subtotal: number;
+	vatAmount: number;
+	total: number;
 }
 
 export interface ImportedOrder {
-    id: string;
-    tenantId: string;
-    channelId: string;
-    /** The channel's own order id — unique per (channel, externalOrderId). */
-    externalOrderId: string;
-    customerId: string;
-    warehouseId: string;
-    lines: ImportedOrderLine[];
-    subtotal: number;
-    vatAmount: number;
-    total: number;
-    status: "imported";
-    /** Epoch milliseconds. */
-    createdAt: number;
+	id: string;
+	tenantId: string;
+	channelId: string;
+	/** The channel's own order id — unique per (channel, externalOrderId). */
+	externalOrderId: string;
+	customerId: string;
+	warehouseId: string;
+	lines: ImportedOrderLine[];
+	subtotal: number;
+	vatAmount: number;
+	total: number;
+	status: "imported";
+	/** Epoch milliseconds. */
+	createdAt: number;
 }
 
 /**
@@ -76,47 +76,47 @@ export interface ImportedOrder {
 export type PreOrderFulfillment = "store-pickup" | "delivery";
 
 export type PreOrderStatus =
-    | "pending"
-    | "reserved"
-    | "ready-for-pickup"
-    | "picked-up"
-    | "cancelled"
-    | "expired";
+	| "pending"
+	| "reserved"
+	| "ready-for-pickup"
+	| "picked-up"
+	| "cancelled"
+	| "expired";
 
 export interface PreOrder {
-    id: string;
-    tenantId: string;
-    customerId: string;
-    /** Warehouse (store) whose stock is held for this pre-order. */
-    warehouseId: string;
-    /** Channel the pre-order came through, when it came via one. */
-    channelId?: string;
-    sku: string;
-    quantity: number;
-    unitPrice: number;
-    /** Deposit already taken from the customer (integer VND, >= 0). */
-    depositAmount: number;
-    fulfillment: PreOrderFulfillment;
-    status: PreOrderStatus;
-    /** Epoch milliseconds: the stock hold lapses after this instant. */
-    holdUntil: number;
-    /** Code the customer presents at pickup to prove the order is theirs. */
-    pickupCode: string;
-    /** Epoch milliseconds. */
-    createdAt: number;
-    updatedAt: number;
-    reservedAt?: number;
-    readyAt?: number;
-    pickedUpAt?: number;
-    cancelledAt?: number;
+	id: string;
+	tenantId: string;
+	customerId: string;
+	/** Warehouse (store) whose stock is held for this pre-order. */
+	warehouseId: string;
+	/** Channel the pre-order came through, when it came via one. */
+	channelId?: string;
+	sku: string;
+	quantity: number;
+	unitPrice: number;
+	/** Deposit already taken from the customer (integer VND, >= 0). */
+	depositAmount: number;
+	fulfillment: PreOrderFulfillment;
+	status: PreOrderStatus;
+	/** Epoch milliseconds: the stock hold lapses after this instant. */
+	holdUntil: number;
+	/** Code the customer presents at pickup to prove the order is theirs. */
+	pickupCode: string;
+	/** Epoch milliseconds. */
+	createdAt: number;
+	updatedAt: number;
+	reservedAt?: number;
+	readyAt?: number;
+	pickedUpAt?: number;
+	cancelledAt?: number;
 }
 
 /** Live availability of one SKU on one channel. */
 export interface ChannelAvailability {
-    sku: string;
-    onHand: number;
-    available: number;
-    buffer: number;
-    /** max(0, available - buffer): what the channel may still sell. */
-    channelAvailable: number;
+	sku: string;
+	onHand: number;
+	available: number;
+	buffer: number;
+	/** max(0, available - buffer): what the channel may still sell. */
+	channelAvailable: number;
 }

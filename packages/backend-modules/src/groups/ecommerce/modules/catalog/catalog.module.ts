@@ -7,22 +7,22 @@ import { productRepository } from "./infrastructure/persistence/product-reposito
 import { ProductsController } from "./presentation/http/products.controller";
 
 @Module({
-    controllers: [ProductsController],
-    providers: [
-        {
-            provide: ListProducts,
-            inject: [DATABASE],
-            useFactory: (db: ReturnType<typeof createDatabase>) =>
-                new ListProducts(productReader(db)),
-        },
-        {
-            provide: ManageProducts,
-            inject: [DATABASE],
-            useFactory: (db: ReturnType<typeof createDatabase>) =>
-                new ManageProducts(productRepository(db)),
-        },
-    ],
-    // GAP-13: inventory reads SKU condition data through ManageProducts.
-    exports: [ManageProducts],
+	controllers: [ProductsController],
+	providers: [
+		{
+			provide: ListProducts,
+			inject: [DATABASE],
+			useFactory: (db: ReturnType<typeof createDatabase>) =>
+				new ListProducts(productReader(db)),
+		},
+		{
+			provide: ManageProducts,
+			inject: [DATABASE],
+			useFactory: (db: ReturnType<typeof createDatabase>) =>
+				new ManageProducts(productRepository(db)),
+		},
+	],
+	// GAP-13: inventory reads SKU condition data through ManageProducts.
+	exports: [ManageProducts],
 })
 export class CatalogModule {}
