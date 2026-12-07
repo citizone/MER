@@ -29,6 +29,7 @@ import {
     PurchasingModule,
     ServicesBookingModule,
     SocialLiveCommerceModule,
+    SupplierPortalModule,
     SupportWarrantyModule,
     UserAccountsModule,
 } from "../../packages/backend-modules/src/public"
@@ -97,6 +98,7 @@ test("group folders match the catalog classification", () => {
             "catalog-inventory",
             "logistics-fulfilment",
             "purchasing",
+            "supplier-portal",
         ],
     )
     assert.deepEqual(
@@ -185,6 +187,8 @@ test("group barrels export the module classes of their group", () => {
     )
     // Phase-2 Batch 4: ai-copilot is exported by the system barrel.
     assert.equal(systemGroup.AiCopilotModule, AiCopilotModule)
+    // Phase-2 Batch 5: supplier-portal is exported by the supply barrel.
+    assert.equal(supplyGroup.SupplierPortalModule, SupplierPortalModule)
     assert.equal(
         financeGroup.IntegrationsInvoicingModule,
         IntegrationsInvoicingModule,
@@ -855,6 +859,42 @@ export const ROUTE_INVENTORY: Record<string, RouteEntry[]> = {
             "purchasing.read",
             "ARCH-22",
         ),
+        route(
+            "GET",
+            "/orgs/:orgId/purchasing/draft-receipts",
+            "purchasing.read",
+            "phase-2",
+        ),
+    ],
+    "supplier-portal": [
+        route("POST", "/orgs/:orgId/supplier-portal/accounts", "supplier.manage", "phase-2"),
+        route("GET", "/orgs/:orgId/supplier-portal/accounts", "supplier.read", "phase-2"),
+        route(
+            "POST",
+            "/orgs/:orgId/supplier-portal/accounts/:accountId/deactivate",
+            "supplier.manage",
+            "phase-2",
+        ),
+        route("GET", "/orgs/:orgId/supplier-portal/purchase-orders", "supplier.read", "phase-2"),
+        route(
+            "POST",
+            "/orgs/:orgId/supplier-portal/purchase-orders/:orderId/confirm",
+            "supplier.act",
+            "phase-2",
+        ),
+        route("POST", "/orgs/:orgId/supplier-portal/asn", "supplier.act", "phase-2"),
+        route("GET", "/orgs/:orgId/supplier-portal/asn", "supplier.read", "phase-2"),
+        route("GET", "/orgs/:orgId/supplier-portal/confirmations", "supplier.read", "phase-2"),
+        route("POST", "/orgs/:orgId/supplier-portal/documents", "supplier.act", "phase-2"),
+        route("GET", "/orgs/:orgId/supplier-portal/documents", "supplier.read", "phase-2"),
+        route(
+            "PATCH",
+            "/orgs/:orgId/supplier-portal/documents/:documentId/status",
+            "supplier.manage",
+            "phase-2",
+        ),
+        route("GET", "/orgs/:orgId/supplier-portal/payables", "supplier.read", "phase-2"),
+        route("GET", "/orgs/:orgId/supplier-portal/notifications", "supplier.read", "phase-2"),
     ],
     "advanced-warehouse": [
         route(
@@ -1104,6 +1144,24 @@ export const ROUTE_INVENTORY: Record<string, RouteEntry[]> = {
             "/orgs/:orgId/finance/installments/:contractId/cancel",
             "finance-receivables.manage",
             "gap-1",
+        ),
+        route(
+            "POST",
+            "/orgs/:orgId/finance/debt-reminders/rules",
+            "finance-receivables.manage",
+            "phase-2",
+        ),
+        route(
+            "POST",
+            "/orgs/:orgId/finance/debt-reminders/run",
+            "finance-receivables.manage",
+            "phase-2",
+        ),
+        route(
+            "GET",
+            "/orgs/:orgId/finance/debt-reminders/log",
+            "finance-receivables.read",
+            "phase-2",
         ),
     ],
     omnichannel: [
@@ -3433,5 +3491,20 @@ test("route inventory covers every catalog module with the ARCH-18 minimum surfa
     assert.ok(
         phase2("social-live-commerce") >= 30,
         "social-live-commerce leftover routes registered",
+    )
+    // Phase-2 Batch 5: supplier-portal registers its full REST
+    // surface, purchasing gains the ASN draft-receipt list and
+    // finance-receivables the FIN-REMIND-01 reminder surface.
+    assert.ok(
+        phase2("supplier-portal") >= 13,
+        "supplier-portal phase-2 routes registered",
+    )
+    assert.ok(
+        phase2("purchasing") >= 1,
+        "purchasing draft-receipt route registered",
+    )
+    assert.ok(
+        phase2("finance-receivables") >= 3,
+        "finance-receivables FIN-REMIND-01 routes registered",
     )
 })
