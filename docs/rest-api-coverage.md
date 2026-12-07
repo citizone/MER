@@ -39,14 +39,15 @@ permission on every handler.
 | industry | assets-maintenance | 14 | Complete — new in batch-4a |
 | industry | delivery-cod | 22 | Complete — new in batch-4a; 10 added in Phase-2 Batch 2 (GAP-10 fee tables + SLA windows) |
 | supply | logistics-fulfilment | 25 | Complete — new in Phase-2 Batch 2 (LOG-01..09: carriers, rate quotes, shipments, webhooks, labels, COD reconciliation, routing rules) |
-| sales | marketing-automation | 20 | Complete — new in batch-4b (GAP-04 + GAP-07) |
+| sales | marketing-automation | 25 | Complete — new in batch-4b (GAP-04 + GAP-07); 5 added in Phase-2 Batch 3 (MKT-PROMO-01 budget cap + usage log, MKT-ABANDON-01 abandoned-cart journey) |
 | sales | trade-in | 10 | Complete — new in gap-1 session 2 (GAP-03) |
-| operations | support-warranty | 19 | Complete — new in batch-4b (GAP-09) |
+| sales | social-live-commerce | 26 | Complete — new in Phase-2 Batch 3 (SLC-01..09: channels, webhook inbox, assignment, draft orders, chatbot flows, live sessions + comment rules, care campaigns) |
+| operations | support-warranty | 21 | Complete — new in batch-4b (GAP-09); 2 added in Phase-2 Batch 3 (SUP-TICKET-01 conversation tickets with priority SLA) |
 | finance | integrations-invoicing | 17 | Complete — new in batch-4b (GAP-14) |
 | ecommerce | product-pim | 13 | Complete — new in batch-4b |
 | system | industry-packs | 6 | Complete — new in batch-4b |
 | system | automation-api | 17 | Complete — new in batch-4b |
-| **Total** | **32 modules** | **481** | **17 routes added in ARCH-22 (217 before); 67 added in batch-4a; 92 added in batch-4b; 12 added in gap-1 session 1 (GAP-01/05/06); 18 added in gap-1 session 2 (GAP-02 + GAP-03); 12 added in gap-1 session 3 (GAP-08/11 + GAP-12 + GAP-13); 11 added in Phase-2 Batch 1 (POS completion + sales-to-payroll spine); 35 added in Phase-2 Batch 2 (logistics-fulfilment 25 + GAP-10 fee/SLA tables in delivery-cod 10)** |
+| **Total** | **33 modules** | **514** | **17 routes added in ARCH-22 (217 before); 67 added in batch-4a; 92 added in batch-4b; 12 added in gap-1 session 1 (GAP-01/05/06); 18 added in gap-1 session 2 (GAP-02 + GAP-03); 12 added in gap-1 session 3 (GAP-08/11 + GAP-12 + GAP-13); 11 added in Phase-2 Batch 1 (POS completion + sales-to-payroll spine); 35 added in Phase-2 Batch 2 (logistics-fulfilment 25 + GAP-10 fee/SLA tables in delivery-cod 10); 33 added in Phase-2 Batch 3 (social-live-commerce 26 + SUP-TICKET-01 in support-warranty 2 + MKT leftovers in marketing-automation 5)** |
 
 ## Service methods without a route — by design
 

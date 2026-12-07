@@ -27,6 +27,7 @@ import {
     PublicSeoController,
     PurchasingModule,
     ServicesBookingModule,
+    SocialLiveCommerceModule,
     SupportWarrantyModule,
     UserAccountsModule,
 } from "../../packages/backend-modules/src/public"
@@ -106,7 +107,13 @@ test("group folders match the catalog classification", () => {
         listModulesByFolder("sales")
             .map((entry) => entry.slug)
             .sort(),
-        ["b2b-sales", "customer-crm", "marketing-automation", "pos-sales"],
+        [
+            "b2b-sales",
+            "customer-crm",
+            "marketing-automation",
+            "pos-sales",
+            "social-live-commerce",
+        ],
     )
     assert.deepEqual(
         listModulesByFolder("industry")
@@ -169,6 +176,11 @@ test("group barrels export the module classes of their group", () => {
         MarketingAutomationModule,
     )
     assert.equal(operationsGroup.SupportWarrantyModule, SupportWarrantyModule)
+    // Phase-2 Batch 3: social-live-commerce is exported by the sales barrel.
+    assert.equal(
+        salesGroup.SocialLiveCommerceModule,
+        SocialLiveCommerceModule,
+    )
     assert.equal(
         financeGroup.IntegrationsInvoicingModule,
         IntegrationsInvoicingModule,
@@ -2493,6 +2505,36 @@ export const ROUTE_INVENTORY: Record<string, RouteEntry[]> = {
             "marketing-automation.manage",
             "batch-4b",
         ),
+        route(
+            "POST",
+            "/orgs/:orgId/marketing/campaigns/record-usage",
+            "marketing-automation.manage",
+            "phase-2",
+        ),
+        route(
+            "GET",
+            "/orgs/:orgId/marketing/campaigns/:campaignId/budget-log",
+            "marketing-automation.read",
+            "phase-2",
+        ),
+        route(
+            "POST",
+            "/orgs/:orgId/marketing/carts/activity",
+            "marketing-automation.manage",
+            "phase-2",
+        ),
+        route(
+            "GET",
+            "/orgs/:orgId/marketing/carts",
+            "marketing-automation.read",
+            "phase-2",
+        ),
+        route(
+            "POST",
+            "/orgs/:orgId/marketing/carts/run-reminders",
+            "marketing-automation.manage",
+            "phase-2",
+        ),
     ],
     "support-warranty": [
         route(
@@ -2608,6 +2650,18 @@ export const ROUTE_INVENTORY: Record<string, RouteEntry[]> = {
             "/orgs/:orgId/support/claims/:claimId/approve-exchange",
             "support-warranty.manage",
             "batch-4b",
+        ),
+        route(
+            "POST",
+            "/orgs/:orgId/support/tickets/from-conversation",
+            "support-warranty.manage",
+            "phase-2",
+        ),
+        route(
+            "GET",
+            "/orgs/:orgId/support/tickets",
+            "support-warranty.read",
+            "phase-2",
         ),
     ],
     "integrations-invoicing": [
@@ -2998,6 +3052,139 @@ export const ROUTE_INVENTORY: Record<string, RouteEntry[]> = {
             "gap-1",
         ),
     ],
+    "social-live-commerce": [
+        route("POST", "/orgs/:orgId/social/channels", "social.manage", "phase-2"),
+        route("GET", "/orgs/:orgId/social/channels", "social.read", "phase-2"),
+        route(
+            "GET",
+            "/orgs/:orgId/social/channels/:channelId",
+            "social.read",
+            "phase-2",
+        ),
+        route(
+            "PATCH",
+            "/orgs/:orgId/social/channels/:channelId",
+            "social.manage",
+            "phase-2",
+        ),
+        route(
+            "DELETE",
+            "/orgs/:orgId/social/channels/:channelId",
+            "social.manage",
+            "phase-2",
+        ),
+        route(
+            "POST",
+            "/orgs/:orgId/social/webhooks/:channelId",
+            "social.webhook",
+            "phase-2",
+        ),
+        route(
+            "GET",
+            "/orgs/:orgId/social/conversations",
+            "social.read",
+            "phase-2",
+        ),
+        route(
+            "GET",
+            "/orgs/:orgId/social/conversations/:conversationId",
+            "social.read",
+            "phase-2",
+        ),
+        route(
+            "POST",
+            "/orgs/:orgId/social/conversations/:conversationId/messages",
+            "social.manage",
+            "phase-2",
+        ),
+        route(
+            "POST",
+            "/orgs/:orgId/social/conversations/:conversationId/assign",
+            "social.manage",
+            "phase-2",
+        ),
+        route(
+            "POST",
+            "/orgs/:orgId/social/conversations/:conversationId/draft-orders",
+            "social.manage",
+            "phase-2",
+        ),
+        route(
+            "POST",
+            "/orgs/:orgId/social/conversations/:conversationId/request-ticket",
+            "social.manage",
+            "phase-2",
+        ),
+        route(
+            "POST",
+            "/orgs/:orgId/social/chatbot-flows",
+            "social.manage",
+            "phase-2",
+        ),
+        route("GET", "/orgs/:orgId/social/chatbot-flows", "social.read", "phase-2"),
+        route(
+            "PATCH",
+            "/orgs/:orgId/social/chatbot-flows/:flowId",
+            "social.manage",
+            "phase-2",
+        ),
+        route(
+            "DELETE",
+            "/orgs/:orgId/social/chatbot-flows/:flowId",
+            "social.manage",
+            "phase-2",
+        ),
+        route(
+            "POST",
+            "/orgs/:orgId/social/chatbot-flows/:flowId/evaluate",
+            "social.manage",
+            "phase-2",
+        ),
+        route(
+            "POST",
+            "/orgs/:orgId/social/live-sessions",
+            "social.manage",
+            "phase-2",
+        ),
+        route("GET", "/orgs/:orgId/social/live-sessions", "social.read", "phase-2"),
+        route(
+            "PATCH",
+            "/orgs/:orgId/social/live-sessions/:sessionId",
+            "social.manage",
+            "phase-2",
+        ),
+        route(
+            "DELETE",
+            "/orgs/:orgId/social/live-sessions/:sessionId",
+            "social.manage",
+            "phase-2",
+        ),
+        route(
+            "POST",
+            "/orgs/:orgId/social/live-sessions/:sessionId/comment-rules",
+            "social.manage",
+            "phase-2",
+        ),
+        route(
+            "GET",
+            "/orgs/:orgId/social/live-sessions/:sessionId/comment-rules",
+            "social.read",
+            "phase-2",
+        ),
+        route(
+            "POST",
+            "/orgs/:orgId/social/live-sessions/:sessionId/comments/simulate",
+            "social.manage",
+            "phase-2",
+        ),
+        route(
+            "POST",
+            "/orgs/:orgId/social/care-campaigns",
+            "social.manage",
+            "phase-2",
+        ),
+        route("GET", "/orgs/:orgId/social/care-campaigns", "social.read", "phase-2"),
+    ],
 }
 
 test("route inventory covers every catalog module with the ARCH-18 minimum surface", () => {
@@ -3144,5 +3331,23 @@ test("route inventory covers every catalog module with the ARCH-18 minimum surfa
     assert.ok(
         gap1("catalog-inventory") >= 1,
         "catalog-inventory GAP-13 by-condition route",
+    )
+    // Phase-2 Batch 3: social-live-commerce registers its full REST
+    // surface, support-warranty gains the conversation-ticket surface
+    // (SUP-TICKET-01) and marketing-automation the budget-cap +
+    // abandoned-cart surface (MKT-PROMO-01 remainder, MKT-ABANDON-01).
+    const phase2 = (slug: string) =>
+        ROUTE_INVENTORY[slug]!.filter((r) => r.since === "phase-2").length
+    assert.ok(
+        phase2("social-live-commerce") >= 26,
+        "social-live-commerce phase-2 routes registered",
+    )
+    assert.ok(
+        phase2("support-warranty") >= 2,
+        "support-warranty SUP-TICKET-01 routes registered",
+    )
+    assert.ok(
+        phase2("marketing-automation") >= 5,
+        "marketing-automation MKT leftover routes registered",
     )
 })
