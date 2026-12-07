@@ -20,3 +20,7 @@ export { AdvancedWarehouseModule } from "./modules/advanced-warehouse/advanced-w
 export { ADVANCED_WAREHOUSE_PERMISSION } from "./modules/advanced-warehouse/presentation/http/permission";
 export { AdvancedWarehouseService } from "./modules/advanced-warehouse/application/advanced-warehouse.service";
 export { InMemoryAdvancedWarehouseStore } from "./modules/advanced-warehouse/application/advanced-warehouse-store";
+export { LogisticsFulfilmentModule } from "./modules/logistics-fulfilment/logistics-fulfilment.module";
+export { LOGISTICS_PERMISSION } from "./modules/logistics-fulfilment/presentation/http/permission";
+export { LogisticsService } from "./modules/logistics-fulfilment/application/logistics.service";
+export { InMemoryLogisticsStore } from "./modules/logistics-fulfilment/application/logistics-store";

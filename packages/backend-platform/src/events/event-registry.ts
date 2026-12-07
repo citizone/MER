@@ -378,6 +378,47 @@ export interface LogCodCollectedPayload {
 	amount: number;
 }
 
+export interface LogisticsShipmentCreatedPayload {
+	shipmentId: string;
+	/** pos-order | omni-order | manual — the sale stays with its module. */
+	sourceType: string;
+	sourceId?: string;
+	carrierId?: string;
+	warehouseId?: string;
+	/** COD cash to collect on delivery (VND, 0 when prepaid). */
+	codAmount: number;
+	/** Quoted shipping fee (VND). */
+	shippingFee: number;
+}
+
+export interface LogisticsShipmentDeliveredPayload {
+	shipmentId: string;
+	carrierId?: string;
+	codAmount: number;
+	/** Epoch milliseconds the carrier reported the drop. */
+	deliveredAt: number;
+}
+
+export interface LogisticsCodReconciledPayload {
+	reconciliationId: string;
+	carrierId: string;
+	shipmentIds: string[];
+	/** COD the delivered shipments say the carrier collected (VND). */
+	expectedAmount: number;
+	/** COD the carrier handed back (VND). */
+	remittedAmount: number;
+	/** remittedAmount - expectedAmount; finance opens the receivable. */
+	difference: number;
+}
+
+export interface LogisticsShipmentExceptionPayload {
+	shipmentId: string;
+	carrierId?: string;
+	/** failed | returned | cancelled — the standardized journey status. */
+	status: string;
+	reason?: string;
+}
+
 // ── Batch-4b events: marketing, support, integrations, PIM, automation ──
 
 export interface MktCampaignActivatedPayload {
@@ -523,6 +564,10 @@ export interface DomainEventPayloadMap {
 	"ast.asset-retired": AstAssetRetiredPayload;
 	"log.delivery-completed": LogDeliveryCompletedPayload;
 	"log.cod-collected": LogCodCollectedPayload;
+	"logistics.shipment-created": LogisticsShipmentCreatedPayload;
+	"logistics.shipment-delivered": LogisticsShipmentDeliveredPayload;
+	"logistics.cod-reconciled": LogisticsCodReconciledPayload;
+	"logistics.shipment-exception": LogisticsShipmentExceptionPayload;
 	"mkt.campaign-activated": MktCampaignActivatedPayload;
 	"mkt.flash-sale-sold-out": MktFlashSaleSoldOutPayload;
 	"sup.claim-created": SupClaimCreatedPayload;
@@ -575,6 +620,10 @@ export const DOMAIN_EVENT_TYPES: readonly DomainEventType[] = [
 	"ast.asset-retired",
 	"log.delivery-completed",
 	"log.cod-collected",
+	"logistics.shipment-created",
+	"logistics.shipment-delivered",
+	"logistics.cod-reconciled",
+	"logistics.shipment-exception",
 	"mkt.campaign-activated",
 	"mkt.flash-sale-sold-out",
 	"sup.claim-created",

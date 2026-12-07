@@ -64,6 +64,7 @@ export const GROUP_FOLDERS: Readonly<Record<string, ModuleFolder>> = {
 	"catalog-inventory": "supply",
 	purchasing: "supply",
 	"advanced-warehouse": "supply",
+	"logistics-fulfilment": "supply",
 	"customer-crm": "sales",
 	"pos-sales": "sales",
 	"b2b-sales": "sales",
@@ -208,6 +209,20 @@ export const MODULE_CATALOG: readonly ModuleClassification[] = [
 		tier: "extended",
 		packageTiers: ["growth", "business", "enterprise"],
 		dependencies: ["catalog-inventory"],
+		folder: "supply",
+	},
+	{
+		slug: "logistics-fulfilment",
+		name: "Logistics & Fulfilment",
+		group: "E",
+		tier: "extended",
+		packageTiers: ["growth", "business", "enterprise"],
+		dependencies: [
+			"catalog-inventory",
+			"delivery-cod",
+			"omnichannel",
+			"finance-receivables",
+		],
 		folder: "supply",
 	},
 	{
