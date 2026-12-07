@@ -12,6 +12,7 @@ import { AccountingService } from "../../../finance/modules/accounting/public";
 import type { JournalLine } from "../../../finance/modules/accounting/public";
 import {
 	DEFAULT_PAYROLL_CONFIG,
+	computePersonalIncomeTax,
 	computePayslip,
 	inclusiveDays,
 	isDateString,
@@ -124,14 +125,52 @@ const emptyTotals = (): PayrollTotals => ({
  * createAccount mechanism, exactly like finance ensured account 133 —
  * the accounting module itself is never modified.
  */
+/**
+ * Phase-2 (Batch 1): the commission source HRM pulls payroll
+ * commissions from. The performance module registers its hooks on
+ * construction (it owns the accruals); HRM never imports the
+ * performance store, only this narrow contract.
+ */
+export interface CommissionHooks {
+	/** Accrued (not yet included) commissions of one 'YYYY-MM' period. */
+	listAccrued(
+		tenantId: string,
+		period: string,
+	): { accrualId: string; employeeId: string; amount: number }[];
+	/** Marks accruals as included in the given payroll run. */
+	markIncluded(
+		tenantId: string,
+		accrualIds: string[],
+		payrollRunId: string,
+	): void;
+}
+
+/** HR-SHIFT-01: whether an employee may open a POS shift on a date. */
+export interface ShiftEligibility {
+	employeeId: string;
+	/** 'YYYY-MM-DD' the verdict applies to. */
+	date: string;
+	eligible: boolean;
+	/** Machine-readable blockers; empty when eligible. */
+	reasons: (
+		"employee-not-active" | "no-active-contract" | "on-approved-leave"
+	)[];
+}
+
 export class HrmPayrollService {
 	private readonly config: PayrollConfig;
+	private commissionHooks?: CommissionHooks;
 
 	constructor(
 		private readonly store: HrmPayrollStore,
 		private readonly deps: HrmPayrollServiceDeps,
 	) {
 		this.config = deps.config ?? DEFAULT_PAYROLL_CONFIG;
+	}
+
+	/** Registered by the performance module (see CommissionHooks). */
+	setCommissionHooks(hooks: CommissionHooks): void {
+		this.commissionHooks = hooks;
 	}
 
 	// ── Departments & positions ─────────────────────────────────────────
@@ -810,6 +849,52 @@ export class HrmPayrollService {
 		);
 	}
 
+	// ── Shift eligibility (HR-SHIFT-01) ─────────────────────────────────
+
+	/**
+	 * Whether an employee may work a POS shift on a date (default:
+	 * today, UTC). Eligible means: the employee is active, holds an
+	 * active contract, and has no approved leave covering the date.
+	 * POS consumes this verdict by employee ID when opening a shift;
+	 * HRM stays the single source of the underlying facts.
+	 */
+	getShiftEligibility(
+		tenantId: string,
+		employeeId: string,
+		date?: string,
+	): ShiftEligibility {
+		const employee = this.getEmployee(tenantId, employeeId);
+		const day = date ?? new Date().toISOString().slice(0, 10);
+		if (!isDateString(day)) {
+			throw new ApiError(
+				"INVALID_DATE",
+				"date must be a 'YYYY-MM-DD' date string",
+				400,
+			);
+		}
+		const reasons: ShiftEligibility["reasons"] = [];
+		if (employee.status !== "active") reasons.push("employee-not-active");
+		if (!this.getActiveContract(tenantId, employee.id)) {
+			reasons.push("no-active-contract");
+		}
+		const onLeave = this.store
+			.listLeaveRequests(tenantId)
+			.some(
+				(leave) =>
+					leave.employeeId === employee.id &&
+					leave.status === "approved" &&
+					leave.startDate <= day &&
+					day <= leave.endDate,
+			);
+		if (onLeave) reasons.push("on-approved-leave");
+		return {
+			employeeId: employee.id,
+			date: day,
+			eligible: reasons.length === 0,
+			reasons,
+		};
+	}
+
 	// ── Payroll runs ────────────────────────────────────────────────────
 
 	/**
@@ -953,6 +1038,101 @@ export class HrmPayrollService {
 
 	listPayslips(tenantId: string, runId: string): Payslip[] {
 		return this.getPayrollRun(tenantId, runId).payslips;
+	}
+
+	/**
+	 * Phase-2 (Batch 1): pulls the period's accrued sales commissions
+	 * (performance module, via the registered CommissionHooks) into a
+	 * DRAFT run. Each affected payslip is recomputed with the
+	 * commission inside gross pay: the insurance base stays the
+	 * contract salary, PIT is re-run on the new taxable income, and the
+	 * run totals move by the exact deltas. Accruals of employees with
+	 * no payslip in this run stay accrued for a later run. Inclusion is
+	 * retry-safe: included accruals are never listed again.
+	 */
+	includeCommissions(
+		tenantId: string,
+		runId: string,
+		options: CallOptions = {},
+	): {
+		run: PayrollRun;
+		includedAccrualIds: string[];
+		totalCommission: number;
+	} {
+		const run = this.getPayrollRun(tenantId, runId);
+		if (run.status !== "draft") {
+			throw new ApiError(
+				"PAYROLL_RUN_NOT_DRAFT",
+				"Commissions can only be included in a draft payroll run",
+				409,
+				{ status: run.status },
+			);
+		}
+		if (!this.commissionHooks) {
+			throw new ApiError(
+				"COMMISSION_SOURCE_UNAVAILABLE",
+				"No commission source is wired (the performance module registers it)",
+				501,
+			);
+		}
+		const accrued = this.commissionHooks.listAccrued(tenantId, run.period);
+		const byEmployee = new Map<string, { amount: number; ids: string[] }>();
+		for (const entry of accrued) {
+			const group = byEmployee.get(entry.employeeId) ?? {
+				amount: 0,
+				ids: [],
+			};
+			group.amount += entry.amount;
+			group.ids.push(entry.accrualId);
+			byEmployee.set(entry.employeeId, group);
+		}
+		const includedAccrualIds: string[] = [];
+		let totalCommission = 0;
+		for (const [employeeId, group] of byEmployee) {
+			const payslip = run.payslips.find(
+				(entry) => entry.employeeId === employeeId,
+			);
+			if (!payslip) continue;
+			const taxBefore = payslip.incomeTax;
+			payslip.commission = (payslip.commission ?? 0) + group.amount;
+			payslip.grossPay += group.amount;
+			payslip.taxableIncome = Math.max(
+				0,
+				payslip.grossPay -
+					payslip.employeeInsuranceTotal -
+					payslip.personalDeduction,
+			);
+			payslip.incomeTax = computePersonalIncomeTax(payslip.taxableIncome);
+			const taxDelta = payslip.incomeTax - taxBefore;
+			payslip.netPay += group.amount - taxDelta;
+			run.totals.grossTotal += group.amount;
+			run.totals.incomeTaxTotal += taxDelta;
+			run.totals.netTotal += group.amount - taxDelta;
+			includedAccrualIds.push(...group.ids);
+			totalCommission += group.amount;
+		}
+		if (includedAccrualIds.length > 0) {
+			run.updatedAt = Date.now();
+			this.store.updatePayrollRun(run);
+			this.commissionHooks.markIncluded(
+				tenantId,
+				includedAccrualIds,
+				run.id,
+			);
+			this.audit(
+				options,
+				run.tenantId,
+				"hrm.commissions-included",
+				"payroll-run",
+				run.id,
+				{
+					period: run.period,
+					accrualCount: includedAccrualIds.length,
+					totalCommission,
+				},
+			);
+		}
+		return { run, includedAccrualIds, totalCommission };
 	}
 
 	/**

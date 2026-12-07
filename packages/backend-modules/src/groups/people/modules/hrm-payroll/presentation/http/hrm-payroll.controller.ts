@@ -187,6 +187,19 @@ export class HrmPayrollController {
 		return { data: this.hrm.getEmployee(orgId, employeeId) };
 	}
 
+	/** HR-SHIFT-01: may this employee open a POS shift on the date? */
+	@Get("employees/:employeeId/shift-eligibility")
+	@SetMetadata(HRM_PAYROLL_PERMISSION, "hrm-payroll.read")
+	async getShiftEligibility(
+		@Param("orgId", new ParseUUIDPipe()) orgId: string,
+		@Param("employeeId", new ParseUUIDPipe()) employeeId: string,
+		@Query("date") date?: string,
+	) {
+		return {
+			data: this.hrm.getShiftEligibility(orgId, employeeId, date),
+		};
+	}
+
 	@Patch("employees/:employeeId")
 	@SetMetadata(HRM_PAYROLL_PERMISSION, "hrm-payroll.manage")
 	async updateEmployee(
@@ -370,6 +383,22 @@ export class HrmPayrollController {
 		@Param("runId", new ParseUUIDPipe()) runId: string,
 	) {
 		return { data: this.hrm.listPayslips(orgId, runId) };
+	}
+
+	/** Phase-2 Batch 1: pull accrued sales commissions into a draft run. */
+	@Post("payroll-runs/:runId/include-commissions")
+	@SetMetadata(HRM_PAYROLL_PERMISSION, "hrm-payroll.manage")
+	async includeCommissions(
+		@Param("orgId", new ParseUUIDPipe()) orgId: string,
+		@Param("runId", new ParseUUIDPipe()) runId: string,
+		@Body() body: { actorId?: string; correlationId?: string },
+	) {
+		return {
+			data: this.hrm.includeCommissions(orgId, runId, {
+				actorId: body?.actorId,
+				correlationId: body?.correlationId,
+			}),
+		};
 	}
 
 	@Post("payroll-runs/:runId/post")

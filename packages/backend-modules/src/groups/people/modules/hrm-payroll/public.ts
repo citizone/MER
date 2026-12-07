@@ -2,8 +2,10 @@ export { HrmPayrollModule } from "./hrm-payroll.module";
 export { HrmPayrollService } from "./application/hrm-payroll.service";
 export type {
 	CallOptions,
+	CommissionHooks,
 	HrmPayrollServiceDeps,
 	PayrollAdjustment,
+	ShiftEligibility,
 } from "./application/hrm-payroll.service";
 export { InMemoryHrmPayrollStore } from "./application/hrm-payroll-store";
 export type { HrmPayrollStore } from "./application/hrm-payroll-store";

@@ -309,6 +309,12 @@ export interface Payslip extends PayslipComputation {
 	/** 'YYYY-MM'. */
 	period: string;
 	createdAt: number;
+	/**
+	 * Phase-2 (Batch 1): sales commission pulled into this payslip
+	 * from the performance module (VND; already inside grossPay,
+	 * netPay and the run totals once included).
+	 */
+	commission?: number;
 }
 
 export interface PayrollTotals {
