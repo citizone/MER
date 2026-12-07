@@ -8,6 +8,7 @@ import {
 } from "@mer/backend-platform";
 import type { AuditStore, PaginatedResult } from "@mer/backend-platform";
 import { OutboxStore } from "@mer/backend-platform/src/events/outbox";
+import type { DomainEventEnvelope } from "@mer/backend-platform/src/events/event-registry";
 import { CustomerCrmService } from "../../../sales/modules/customer-crm/public";
 import type {
 	ClaimStatus,
@@ -15,6 +16,9 @@ import type {
 	IssueType,
 	SerialRecord,
 	SerialSourceType,
+	SupportTicket,
+	TicketPriority,
+	TicketStatus,
 	WarrantyCenter,
 	WarrantyClaim,
 	WarrantyLookup,
@@ -34,6 +38,23 @@ export interface CallOptions {
 	/** When false, the orchestrating caller owns audit + event emission. */
 	emitSideEffects?: boolean;
 }
+
+/** First-response SLA per ticket priority, hours (SUP-TICKET-01). */
+const TICKET_SLA_HOURS: Readonly<Record<TicketPriority, number>> = {
+	urgent: 4,
+	high: 8,
+	normal: 24,
+	low: 72,
+};
+
+const TICKET_PRIORITIES: readonly TicketPriority[] = [
+	"low",
+	"normal",
+	"high",
+	"urgent",
+];
+
+const registeredOutboxes = new WeakSet<OutboxStore>();
 
 const DAY_MS = 86_400_000;
 const DEFAULT_EXCHANGE_WINDOW_DAYS = 30;
@@ -916,6 +937,138 @@ export class SupportWarrantyService {
 				customerCharge: claim.customerCharge,
 			},
 		});
+	}
+
+	// ── Support tickets from conversations (SUP-TICKET-01) ─────────────
+
+	/**
+	 * Subscribes the conversation-escalation handler: when
+	 * social-live-commerce emits `social.ticket-requested`, the ticket
+	 * is opened here — support owns tickets, social owns the
+	 * conversation, and the two meet only through the event. Handler
+	 * registration is idempotent per outbox instance, and ticket
+	 * creation is idempotent per conversation (see below), so a
+	 * redelivered event never opens a second ticket.
+	 */
+	registerOutboxHandlers(outbox: OutboxStore): void {
+		if (registeredOutboxes.has(outbox)) return;
+		registeredOutboxes.add(outbox);
+		outbox.subscribe("social.ticket-requested", (envelope) => {
+			const payload = (
+				envelope as DomainEventEnvelope<"social.ticket-requested">
+			).payload;
+			this.createTicketFromConversation(
+				envelope.tenantId,
+				{
+					conversationId: payload.conversationId,
+					orderId: payload.orderId,
+					customerId: payload.customerId,
+					subject: payload.subject,
+					priority: payload.priority as TicketPriority,
+				},
+				{ correlationId: envelope.correlationId },
+			);
+		});
+	}
+
+	/**
+	 * Opens a support ticket from a conversation. The ticket keeps the
+	 * conversation id and (when known) the order id the customer is
+	 * asking about, and its SLA deadline is stamped from the priority.
+	 * Idempotent: a conversation that already has an open ticket gets
+	 * that ticket back instead of a duplicate.
+	 */
+	createTicketFromConversation(
+		tenantId: string,
+		input: {
+			conversationId: string;
+			orderId?: string;
+			customerId?: string;
+			subject: string;
+			priority?: TicketPriority;
+		},
+		options: CallOptions = {},
+	): SupportTicket {
+		const conversationId = assertNonEmptyString(
+			input.conversationId,
+			"conversationId",
+		);
+		const existing = this.store.findOpenTicketByConversation(
+			tenantId,
+			conversationId,
+		);
+		if (existing) return existing;
+		const priority = input.priority ?? "normal";
+		if (!TICKET_PRIORITIES.includes(priority)) {
+			throw new ApiError(
+				"INVALID_TICKET_PRIORITY",
+				`priority must be one of ${TICKET_PRIORITIES.join(", ")}`,
+				400,
+			);
+		}
+		const now = Date.now();
+		const sequence = this.store.nextTicketSequence(tenantId);
+		const ticket: SupportTicket = {
+			id: randomUUID(),
+			tenantId: tenantId.trim().toLowerCase(),
+			number: `ST-${String(sequence).padStart(4, "0")}`,
+			conversationId,
+			orderId: input.orderId,
+			customerId: input.customerId,
+			subject: assertNonEmptyString(input.subject, "subject"),
+			priority,
+			status: "open",
+			slaDueAt: now + TICKET_SLA_HOURS[priority] * 3_600_000,
+			createdAt: now,
+			updatedAt: now,
+		};
+		this.store.insertTicket(ticket);
+		this.audit(
+			tenantId,
+			options,
+			"support-warranty.ticket-created",
+			ticket.id,
+			{
+				number: ticket.number,
+				conversationId,
+				priority,
+				slaDueAt: ticket.slaDueAt,
+			},
+		);
+		return ticket;
+	}
+
+	listTickets(
+		tenantId: string,
+		filter: {
+			status?: TicketStatus;
+			conversationId?: string;
+		} = {},
+		pageInput?: { page?: unknown; pageSize?: unknown },
+	): PaginatedResult<SupportTicket> {
+		const query = parsePageQuery(pageInput ?? {});
+		const matched = this.store
+			.listTickets(tenantId)
+			.filter((ticket) => {
+				if (
+					filter.status !== undefined &&
+					ticket.status !== filter.status
+				)
+					return false;
+				if (
+					filter.conversationId !== undefined &&
+					ticket.conversationId !== filter.conversationId
+				)
+					return false;
+				return true;
+			})
+			.sort((a, b) => a.slaDueAt - b.slaDueAt);
+		const start = (query.page - 1) * query.pageSize;
+		return paginate(
+			matched.slice(start, start + query.pageSize),
+			matched.length,
+			query,
+		);
 	}
 
 	private audit(

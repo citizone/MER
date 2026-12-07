@@ -15,6 +15,8 @@ import type {
 	ClaimStatus,
 	IssueType,
 	SerialSourceType,
+	TicketPriority,
+	TicketStatus,
 } from "../../domain/support-warranty";
 import { SUPPORT_WARRANTY_PERMISSION } from "./permission";
 
@@ -316,6 +318,47 @@ export class SupportWarrantyController {
 			data: this.support.rejectClaim(orgId, claimId, body, {
 				actorId: body.actorId,
 			}),
+		};
+	}
+
+	// ── Support tickets (SUP-TICKET-01) ─────────────────────────────────
+
+	@Post("tickets/from-conversation")
+	@SetMetadata(SUPPORT_WARRANTY_PERMISSION, "support-warranty.manage")
+	async createTicketFromConversation(
+		@Param("orgId", new ParseUUIDPipe()) orgId: string,
+		@Body()
+		body: {
+			conversationId: string;
+			orderId?: string;
+			customerId?: string;
+			subject: string;
+			priority?: TicketPriority;
+			actorId?: string;
+		},
+	) {
+		return {
+			data: this.support.createTicketFromConversation(orgId, body, {
+				actorId: body.actorId,
+			}),
+		};
+	}
+
+	@Get("tickets")
+	@SetMetadata(SUPPORT_WARRANTY_PERMISSION, "support-warranty.read")
+	async listTickets(
+		@Param("orgId", new ParseUUIDPipe()) orgId: string,
+		@Query("status") status?: TicketStatus,
+		@Query("conversationId") conversationId?: string,
+		@Query("page") page?: string,
+		@Query("pageSize") pageSize?: string,
+	) {
+		return {
+			data: this.support.listTickets(
+				orgId,
+				{ status, conversationId },
+				{ page, pageSize },
+			),
 		};
 	}
 

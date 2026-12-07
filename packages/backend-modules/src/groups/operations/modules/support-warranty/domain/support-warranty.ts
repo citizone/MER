@@ -125,6 +125,38 @@ export interface ExtendedWarrantyPack {
 	createdAt: number;
 }
 
+export type TicketPriority = "low" | "normal" | "high" | "urgent";
+
+export type TicketStatus = "open" | "in-progress" | "resolved" | "closed";
+
+/**
+ * A support ticket opened from a customer conversation
+ * (SUP-TICKET-01). The ticket is deliberately not a claim: it starts
+ * as a conversation hand-off — keeping the links to the conversation
+ * and the order the customer is asking about — and only becomes a
+ * warranty claim when a serial is diagnosed. The SLA deadline is
+ * stamped at creation from the priority, so the queue can be worked
+ * oldest-deadline-first.
+ */
+export interface SupportTicket {
+	id: string;
+	tenantId: string;
+	/** Human-facing ticket number, e.g. ST-0001. */
+	number: string;
+	/** Conversation the ticket was opened from (social-live-commerce id). */
+	conversationId: string;
+	/** Order the customer is asking about, when known (id only). */
+	orderId?: string;
+	customerId?: string;
+	subject: string;
+	priority: TicketPriority;
+	status: TicketStatus;
+	/** Epoch ms the first response / resolution is due, by priority. */
+	slaDueAt: number;
+	createdAt: number;
+	updatedAt: number;
+}
+
 export interface WarrantyLookup {
 	serial: SerialRecord;
 	/** Coverage state at the lookup instant. */

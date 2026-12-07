@@ -1,6 +1,7 @@
 import type {
 	ExtendedWarrantyPack,
 	SerialRecord,
+	SupportTicket,
 	WarrantyCenter,
 	WarrantyClaim,
 	WarrantyPolicy,
@@ -31,8 +32,19 @@ export interface SupportWarrantyStore {
 	savePolicy(policy: WarrantyPolicy): void;
 	insertPack(pack: ExtendedWarrantyPack): void;
 	listPacks(tenantId: string): ExtendedWarrantyPack[];
+	insertTicket(ticket: SupportTicket): void;
+	updateTicket(ticket: SupportTicket): void;
+	listTickets(tenantId: string): SupportTicket[];
+	findTicket(tenantId: string, ticketId: string): SupportTicket | undefined;
+	/** The still-open ticket for a conversation, when one exists. */
+	findOpenTicketByConversation(
+		tenantId: string,
+		conversationId: string,
+	): SupportTicket | undefined;
 	/** Next per-tenant claim sequence (1-based). */
 	nextClaimSequence(tenantId: string): number;
+	/** Next per-tenant ticket sequence (1-based). */
+	nextTicketSequence(tenantId: string): number;
 }
 
 function tenantKey(tenantId: string): string {
@@ -46,7 +58,9 @@ export class InMemorySupportWarrantyStore implements SupportWarrantyStore {
 	private readonly centers = new Map<string, WarrantyCenter[]>();
 	private readonly policies = new Map<string, WarrantyPolicy>();
 	private readonly packs = new Map<string, ExtendedWarrantyPack[]>();
+	private readonly tickets = new Map<string, SupportTicket[]>();
 	private readonly sequences = new Map<string, number>();
+	private readonly ticketSequences = new Map<string, number>();
 
 	private push<T>(map: Map<string, T[]>, tenantId: string, row: T): void {
 		const key = tenantKey(tenantId);
@@ -133,6 +147,36 @@ export class InMemorySupportWarrantyStore implements SupportWarrantyStore {
 	}
 	listPacks(tenantId: string): ExtendedWarrantyPack[] {
 		return this.all(this.packs, tenantId);
+	}
+
+	insertTicket(ticket: SupportTicket): void {
+		this.push(this.tickets, ticket.tenantId, ticket);
+	}
+	updateTicket(ticket: SupportTicket): void {
+		this.replace(this.tickets, ticket.tenantId, ticket);
+	}
+	listTickets(tenantId: string): SupportTicket[] {
+		return this.all(this.tickets, tenantId);
+	}
+	findTicket(tenantId: string, ticketId: string): SupportTicket | undefined {
+		return this.listTickets(tenantId).find((t) => t.id === ticketId);
+	}
+	findOpenTicketByConversation(
+		tenantId: string,
+		conversationId: string,
+	): SupportTicket | undefined {
+		return this.listTickets(tenantId).find(
+			(t) =>
+				t.conversationId === conversationId &&
+				(t.status === "open" || t.status === "in-progress"),
+		);
+	}
+
+	nextTicketSequence(tenantId: string): number {
+		const key = tenantKey(tenantId);
+		const next = (this.ticketSequences.get(key) ?? 0) + 1;
+		this.ticketSequences.set(key, next);
+		return next;
 	}
 
 	nextClaimSequence(tenantId: string): number {
