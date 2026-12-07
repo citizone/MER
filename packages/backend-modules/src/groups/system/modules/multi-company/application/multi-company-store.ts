@@ -6,63 +6,63 @@ import type { Company, IntercompanyTransaction } from "../domain/multi-company";
  * only ever visible to their own tenant.
  */
 export interface MultiCompanyStore {
-    insertCompany(company: Company): void;
-    updateCompany(company: Company): void;
-    listCompanies(tenantId: string): Company[];
-    findCompany(tenantId: string, companyId: string): Company | undefined;
-    findCompanyByCode(tenantId: string, code: string): Company | undefined;
-    insertTransaction(transaction: IntercompanyTransaction): void;
-    listTransactions(tenantId: string): IntercompanyTransaction[];
+	insertCompany(company: Company): void;
+	updateCompany(company: Company): void;
+	listCompanies(tenantId: string): Company[];
+	findCompany(tenantId: string, companyId: string): Company | undefined;
+	findCompanyByCode(tenantId: string, code: string): Company | undefined;
+	insertTransaction(transaction: IntercompanyTransaction): void;
+	listTransactions(tenantId: string): IntercompanyTransaction[];
 }
 
 function tenantKey(tenantId: string): string {
-    return tenantId.trim().toLowerCase();
+	return tenantId.trim().toLowerCase();
 }
 
 function bucket<T>(map: Map<string, T[]>, tenantId: string): T[] {
-    const key = tenantKey(tenantId);
-    const list = map.get(key) ?? [];
-    map.set(key, list);
-    return list;
+	const key = tenantKey(tenantId);
+	const list = map.get(key) ?? [];
+	map.set(key, list);
+	return list;
 }
 
 function replace<T extends { id: string }>(list: T[], item: T): void {
-    const index = list.findIndex((entry) => entry.id === item.id);
-    if (index >= 0) list[index] = item;
+	const index = list.findIndex((entry) => entry.id === item.id);
+	if (index >= 0) list[index] = item;
 }
 
 /** In-memory MultiCompanyStore keyed by tenant. */
 export class InMemoryMultiCompanyStore implements MultiCompanyStore {
-    private readonly companies = new Map<string, Company[]>();
-    private readonly transactions = new Map<
-        string,
-        IntercompanyTransaction[]
-    >();
+	private readonly companies = new Map<string, Company[]>();
+	private readonly transactions = new Map<
+		string,
+		IntercompanyTransaction[]
+	>();
 
-    insertCompany(company: Company): void {
-        bucket(this.companies, company.tenantId).push(company);
-    }
-    updateCompany(company: Company): void {
-        replace(bucket(this.companies, company.tenantId), company);
-    }
-    listCompanies(tenantId: string): Company[] {
-        return [...(this.companies.get(tenantKey(tenantId)) ?? [])];
-    }
-    findCompany(tenantId: string, companyId: string): Company | undefined {
-        return this.listCompanies(tenantId).find(
-            (entry) => entry.id === companyId,
-        );
-    }
-    findCompanyByCode(tenantId: string, code: string): Company | undefined {
-        return this.listCompanies(tenantId).find(
-            (entry) => entry.code === code,
-        );
-    }
+	insertCompany(company: Company): void {
+		bucket(this.companies, company.tenantId).push(company);
+	}
+	updateCompany(company: Company): void {
+		replace(bucket(this.companies, company.tenantId), company);
+	}
+	listCompanies(tenantId: string): Company[] {
+		return [...(this.companies.get(tenantKey(tenantId)) ?? [])];
+	}
+	findCompany(tenantId: string, companyId: string): Company | undefined {
+		return this.listCompanies(tenantId).find(
+			(entry) => entry.id === companyId,
+		);
+	}
+	findCompanyByCode(tenantId: string, code: string): Company | undefined {
+		return this.listCompanies(tenantId).find(
+			(entry) => entry.code === code,
+		);
+	}
 
-    insertTransaction(transaction: IntercompanyTransaction): void {
-        bucket(this.transactions, transaction.tenantId).push(transaction);
-    }
-    listTransactions(tenantId: string): IntercompanyTransaction[] {
-        return [...(this.transactions.get(tenantKey(tenantId)) ?? [])];
-    }
+	insertTransaction(transaction: IntercompanyTransaction): void {
+		bucket(this.transactions, transaction.tenantId).push(transaction);
+	}
+	listTransactions(tenantId: string): IntercompanyTransaction[] {
+		return [...(this.transactions.get(tenantKey(tenantId)) ?? [])];
+	}
 }

@@ -10,20 +10,20 @@ import { UserAccountsController } from "./presentation/http/user-accounts.contro
  * same AuditStore instance the audit-log endpoints query.
  */
 @Module({
-    imports: [AuditActivityModule],
-    controllers: [UserAccountsController],
-    providers: [
-        {
-            provide: InMemoryAccountStore,
-            useFactory: () => new InMemoryAccountStore(),
-        },
-        {
-            provide: UserAccountsService,
-            inject: [InMemoryAccountStore, AuditStore],
-            useFactory: (store: InMemoryAccountStore, audit: AuditStore) =>
-                new UserAccountsService(store, audit),
-        },
-    ],
-    exports: [UserAccountsService, InMemoryAccountStore],
+	imports: [AuditActivityModule],
+	controllers: [UserAccountsController],
+	providers: [
+		{
+			provide: InMemoryAccountStore,
+			useFactory: () => new InMemoryAccountStore(),
+		},
+		{
+			provide: UserAccountsService,
+			inject: [InMemoryAccountStore, AuditStore],
+			useFactory: (store: InMemoryAccountStore, audit: AuditStore) =>
+				new UserAccountsService(store, audit),
+		},
+	],
+	exports: [UserAccountsService, InMemoryAccountStore],
 })
 export class UserAccountsModule {}

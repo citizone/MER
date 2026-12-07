@@ -15,35 +15,35 @@ import { AutomationApiController } from "./presentation/http/automation-api.cont
  * AuditStore.
  */
 @Module({
-    imports: [AuditActivityModule, ProjectsTasksModule],
-    controllers: [AutomationApiController],
-    providers: [
-        {
-            provide: InMemoryAutomationApiStore,
-            useFactory: () => new InMemoryAutomationApiStore(),
-        },
-        { provide: OutboxStore, useFactory: () => new OutboxStore() },
-        {
-            provide: AutomationApiService,
-            inject: [
-                InMemoryAutomationApiStore,
-                AuditStore,
-                OutboxStore,
-                ProjectsTasksService,
-            ],
-            useFactory: (
-                store: InMemoryAutomationApiStore,
-                audit: AuditStore,
-                outbox: OutboxStore,
-                projects: ProjectsTasksService,
-            ) =>
-                new AutomationApiService(store, {
-                    audit,
-                    outbox,
-                    projects,
-                }),
-        },
-    ],
-    exports: [AutomationApiService, InMemoryAutomationApiStore],
+	imports: [AuditActivityModule, ProjectsTasksModule],
+	controllers: [AutomationApiController],
+	providers: [
+		{
+			provide: InMemoryAutomationApiStore,
+			useFactory: () => new InMemoryAutomationApiStore(),
+		},
+		{ provide: OutboxStore, useFactory: () => new OutboxStore() },
+		{
+			provide: AutomationApiService,
+			inject: [
+				InMemoryAutomationApiStore,
+				AuditStore,
+				OutboxStore,
+				ProjectsTasksService,
+			],
+			useFactory: (
+				store: InMemoryAutomationApiStore,
+				audit: AuditStore,
+				outbox: OutboxStore,
+				projects: ProjectsTasksService,
+			) =>
+				new AutomationApiService(store, {
+					audit,
+					outbox,
+					projects,
+				}),
+		},
+	],
+	exports: [AutomationApiService, InMemoryAutomationApiStore],
 })
 export class AutomationApiModule {}

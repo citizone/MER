@@ -8,28 +8,28 @@ import { OperationsController } from "./presentation/http/operations.controller"
 import { TracesController } from "./presentation/http/traces.controller";
 
 @Module({
-    controllers: [TracesController, OperationsController],
-    providers: [
-        { provide: TraceStore, useFactory: () => new TraceStore() },
-        { provide: MetricsRegistry, useFactory: () => new MetricsRegistry() },
-        {
-            provide: GetTrace,
-            inject: [TraceStore],
-            useFactory: (traces: TraceStore) => new GetTrace(traces),
-        },
-        {
-            provide: ListTraces,
-            inject: [TraceStore],
-            useFactory: (traces: TraceStore) => new ListTraces(traces),
-        },
-        {
-            provide: GetMetricsSnapshot,
-            inject: [MetricsRegistry],
-            useFactory: (metrics: MetricsRegistry) =>
-                new GetMetricsSnapshot(metrics),
-        },
-        { provide: ListModules, useFactory: () => new ListModules() },
-    ],
-    exports: [TraceStore, MetricsRegistry],
+	controllers: [TracesController, OperationsController],
+	providers: [
+		{ provide: TraceStore, useFactory: () => new TraceStore() },
+		{ provide: MetricsRegistry, useFactory: () => new MetricsRegistry() },
+		{
+			provide: GetTrace,
+			inject: [TraceStore],
+			useFactory: (traces: TraceStore) => new GetTrace(traces),
+		},
+		{
+			provide: ListTraces,
+			inject: [TraceStore],
+			useFactory: (traces: TraceStore) => new ListTraces(traces),
+		},
+		{
+			provide: GetMetricsSnapshot,
+			inject: [MetricsRegistry],
+			useFactory: (metrics: MetricsRegistry) =>
+				new GetMetricsSnapshot(metrics),
+		},
+		{ provide: ListModules, useFactory: () => new ListModules() },
+	],
+	exports: [TraceStore, MetricsRegistry],
 })
 export class ArchitectureOperationsModule {}

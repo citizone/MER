@@ -14,23 +14,23 @@ import { MultiCompanyController } from "./presentation/http/multi-company.contro
  * shared AccountingService.
  */
 @Module({
-    imports: [AuditActivityModule, AccountingModule],
-    controllers: [MultiCompanyController],
-    providers: [
-        {
-            provide: InMemoryMultiCompanyStore,
-            useFactory: () => new InMemoryMultiCompanyStore(),
-        },
-        {
-            provide: MultiCompanyService,
-            inject: [InMemoryMultiCompanyStore, AuditStore, AccountingService],
-            useFactory: (
-                store: InMemoryMultiCompanyStore,
-                audit: AuditStore,
-                accounting: AccountingService,
-            ) => new MultiCompanyService(store, { audit, accounting }),
-        },
-    ],
-    exports: [MultiCompanyService, InMemoryMultiCompanyStore],
+	imports: [AuditActivityModule, AccountingModule],
+	controllers: [MultiCompanyController],
+	providers: [
+		{
+			provide: InMemoryMultiCompanyStore,
+			useFactory: () => new InMemoryMultiCompanyStore(),
+		},
+		{
+			provide: MultiCompanyService,
+			inject: [InMemoryMultiCompanyStore, AuditStore, AccountingService],
+			useFactory: (
+				store: InMemoryMultiCompanyStore,
+				audit: AuditStore,
+				accounting: AccountingService,
+			) => new MultiCompanyService(store, { audit, accounting }),
+		},
+	],
+	exports: [MultiCompanyService, InMemoryMultiCompanyStore],
 })
 export class MultiCompanyModule {}

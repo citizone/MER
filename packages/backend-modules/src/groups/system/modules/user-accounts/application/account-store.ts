@@ -7,94 +7,94 @@ import type { AccountSession, UserAccount } from "../domain/account";
  * so one tenant can never observe another tenant's accounts.
  */
 export class InMemoryAccountStore {
-    private readonly accounts = new Map<string, UserAccount>();
-    private readonly sessions = new Map<string, AccountSession>();
+	private readonly accounts = new Map<string, UserAccount>();
+	private readonly sessions = new Map<string, AccountSession>();
 
-    saveAccount(account: UserAccount): UserAccount {
-        this.accounts.set(account.id, account);
-        return account;
-    }
+	saveAccount(account: UserAccount): UserAccount {
+		this.accounts.set(account.id, account);
+		return account;
+	}
 
-    getAccountById(accountId: string): UserAccount | undefined {
-        return this.accounts.get(accountId);
-    }
+	getAccountById(accountId: string): UserAccount | undefined {
+		return this.accounts.get(accountId);
+	}
 
-    findAccountByEmail(
-        tenantId: string,
-        email: string,
-    ): UserAccount | undefined {
-        const normalizedTenant = tenantId.toLowerCase();
-        const normalizedEmail = email.trim().toLowerCase();
-        for (const account of this.accounts.values()) {
-            if (
-                account.tenantId === normalizedTenant &&
-                account.email === normalizedEmail &&
-                account.status !== "closed"
-            ) {
-                return account;
-            }
-        }
-        return undefined;
-    }
+	findAccountByEmail(
+		tenantId: string,
+		email: string,
+	): UserAccount | undefined {
+		const normalizedTenant = tenantId.toLowerCase();
+		const normalizedEmail = email.trim().toLowerCase();
+		for (const account of this.accounts.values()) {
+			if (
+				account.tenantId === normalizedTenant &&
+				account.email === normalizedEmail &&
+				account.status !== "closed"
+			) {
+				return account;
+			}
+		}
+		return undefined;
+	}
 
-    findAccountByInviteTokenHash(
-        tenantId: string,
-        tokenHash: string,
-    ): UserAccount | undefined {
-        return this.findByTokenHash(tenantId, tokenHash, "inviteTokenHash");
-    }
+	findAccountByInviteTokenHash(
+		tenantId: string,
+		tokenHash: string,
+	): UserAccount | undefined {
+		return this.findByTokenHash(tenantId, tokenHash, "inviteTokenHash");
+	}
 
-    findAccountByVerificationTokenHash(
-        tenantId: string,
-        tokenHash: string,
-    ): UserAccount | undefined {
-        return this.findByTokenHash(
-            tenantId,
-            tokenHash,
-            "verificationTokenHash",
-        );
-    }
+	findAccountByVerificationTokenHash(
+		tenantId: string,
+		tokenHash: string,
+	): UserAccount | undefined {
+		return this.findByTokenHash(
+			tenantId,
+			tokenHash,
+			"verificationTokenHash",
+		);
+	}
 
-    private findByTokenHash(
-        tenantId: string,
-        tokenHash: string,
-        field: "inviteTokenHash" | "verificationTokenHash",
-    ): UserAccount | undefined {
-        const normalizedTenant = tenantId.toLowerCase();
-        for (const account of this.accounts.values()) {
-            if (
-                account.tenantId === normalizedTenant &&
-                account[field] === tokenHash
-            )
-                return account;
-        }
-        return undefined;
-    }
+	private findByTokenHash(
+		tenantId: string,
+		tokenHash: string,
+		field: "inviteTokenHash" | "verificationTokenHash",
+	): UserAccount | undefined {
+		const normalizedTenant = tenantId.toLowerCase();
+		for (const account of this.accounts.values()) {
+			if (
+				account.tenantId === normalizedTenant &&
+				account[field] === tokenHash
+			)
+				return account;
+		}
+		return undefined;
+	}
 
-    listAccountsByTenant(tenantId: string): UserAccount[] {
-        const normalizedTenant = tenantId.toLowerCase();
-        return [...this.accounts.values()].filter(
-            (account) => account.tenantId === normalizedTenant,
-        );
-    }
+	listAccountsByTenant(tenantId: string): UserAccount[] {
+		const normalizedTenant = tenantId.toLowerCase();
+		return [...this.accounts.values()].filter(
+			(account) => account.tenantId === normalizedTenant,
+		);
+	}
 
-    saveSession(session: AccountSession): AccountSession {
-        this.sessions.set(session.id, session);
-        return session;
-    }
+	saveSession(session: AccountSession): AccountSession {
+		this.sessions.set(session.id, session);
+		return session;
+	}
 
-    getSession(sessionId: string): AccountSession | undefined {
-        return this.sessions.get(sessionId);
-    }
+	getSession(sessionId: string): AccountSession | undefined {
+		return this.sessions.get(sessionId);
+	}
 
-    listSessions(tenantId: string, accountId: string): AccountSession[] {
-        const normalizedTenant = tenantId.toLowerCase();
-        return [...this.sessions.values()]
-            .filter(
-                (session) =>
-                    session.tenantId === normalizedTenant &&
-                    session.accountId === accountId,
-            )
-            .sort((a, b) => b.createdAt - a.createdAt);
-    }
+	listSessions(tenantId: string, accountId: string): AccountSession[] {
+		const normalizedTenant = tenantId.toLowerCase();
+		return [...this.sessions.values()]
+			.filter(
+				(session) =>
+					session.tenantId === normalizedTenant &&
+					session.accountId === accountId,
+			)
+			.sort((a, b) => b.createdAt - a.createdAt);
+	}
 }
