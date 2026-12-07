@@ -1,7 +1,10 @@
 import type {
+	CartReminder,
+	CartSession,
 	FlashReservation,
 	FlashSaleItem,
 	PromoCampaign,
+	PromotionUsage,
 	Voucher,
 	VoucherRedemption,
 } from "../domain/marketing-automation";
@@ -37,6 +40,20 @@ export interface MarketingAutomationStore {
 		tenantId: string,
 		reservationId: string,
 	): FlashReservation | undefined;
+	insertUsage(usage: PromotionUsage): void;
+	listUsages(tenantId: string): PromotionUsage[];
+	insertCart(cart: CartSession): void;
+	updateCart(cart: CartSession): void;
+	listCarts(tenantId: string): CartSession[];
+	findCart(tenantId: string, cartId: string): CartSession | undefined;
+	/** The open cart of one customer on one channel, when one exists. */
+	findOpenCart(
+		tenantId: string,
+		customerId: string,
+		channel: string,
+	): CartSession | undefined;
+	insertReminder(reminder: CartReminder): void;
+	listReminders(tenantId: string): CartReminder[];
 }
 
 function tenantKey(tenantId: string): string {
@@ -50,6 +67,9 @@ export class InMemoryMarketingAutomationStore implements MarketingAutomationStor
 	private readonly redemptions = new Map<string, VoucherRedemption[]>();
 	private readonly flashItems = new Map<string, FlashSaleItem[]>();
 	private readonly reservations = new Map<string, FlashReservation[]>();
+	private readonly usages = new Map<string, PromotionUsage[]>();
+	private readonly carts = new Map<string, CartSession[]>();
+	private readonly reminders = new Map<string, CartReminder[]>();
 
 	private push<T>(map: Map<string, T[]>, tenantId: string, row: T): void {
 		const key = tenantKey(tenantId);
@@ -147,5 +167,44 @@ export class InMemoryMarketingAutomationStore implements MarketingAutomationStor
 		return this.listReservations(tenantId).find(
 			(reservation) => reservation.id === reservationId,
 		);
+	}
+
+	insertUsage(usage: PromotionUsage): void {
+		this.push(this.usages, usage.tenantId, usage);
+	}
+	listUsages(tenantId: string): PromotionUsage[] {
+		return this.all(this.usages, tenantId);
+	}
+
+	insertCart(cart: CartSession): void {
+		this.push(this.carts, cart.tenantId, cart);
+	}
+	updateCart(cart: CartSession): void {
+		this.replace(this.carts, cart.tenantId, cart);
+	}
+	listCarts(tenantId: string): CartSession[] {
+		return this.all(this.carts, tenantId);
+	}
+	findCart(tenantId: string, cartId: string): CartSession | undefined {
+		return this.listCarts(tenantId).find((cart) => cart.id === cartId);
+	}
+	findOpenCart(
+		tenantId: string,
+		customerId: string,
+		channel: string,
+	): CartSession | undefined {
+		return this.listCarts(tenantId).find(
+			(cart) =>
+				cart.customerId === customerId &&
+				cart.channel === channel &&
+				cart.status === "open",
+		);
+	}
+
+	insertReminder(reminder: CartReminder): void {
+		this.push(this.reminders, reminder.tenantId, reminder);
+	}
+	listReminders(tenantId: string): CartReminder[] {
+		return this.all(this.reminders, tenantId);
 	}
 }

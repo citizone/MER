@@ -67,6 +67,17 @@ export interface PromoCampaign {
 	priority: number;
 	/** Whether this campaign may combine with other campaigns. */
 	stackable: boolean;
+	/**
+	 * Campaign budget cap, VND (MKT-PROMO-01): the total discount this
+	 * campaign may grant across all sales. Undefined means uncapped.
+	 * Evaluation never grants past the remaining budget, and once the
+	 * recorded spend reaches the cap the campaign stops granting.
+	 */
+	budgetCap?: number;
+	/** Discount actually granted so far, VND (recorded per sale). */
+	budgetSpent: number;
+	/** Set when the recorded spend first reached the cap (the stop log). */
+	budgetExhaustedAt?: number;
 	rules: PromoRule[];
 	createdAt: number;
 	updatedAt: number;
@@ -166,6 +177,64 @@ export interface GiftLine {
 	campaignId: string;
 	sku: string;
 	quantity: number;
+}
+
+/**
+ * One recorded grant of a campaign's discount on a finished sale
+ * (MKT-PROMO-01). The promotion engine itself stays a pure calculator;
+ * the caller records the grant with `recordPromotionUsage` once the
+ * sale is final, exactly like voucher redemptions. Idempotent per
+ * campaign + order reference.
+ */
+export interface PromotionUsage {
+	id: string;
+	tenantId: string;
+	campaignId: string;
+	/** Business reference of the sale (order id). */
+	orderReference: string;
+	/** Discount granted by this campaign on that sale, VND. */
+	amount: number;
+	recordedAt: number;
+}
+
+export type CartSessionStatus = "open" | "converted" | "expired";
+
+/**
+ * A tracked shopping cart for the abandoned-cart journey
+ * (MKT-ABANDON-01). Channels report cart activity; the journey sweep
+ * reminds the customer while the cart is open, at most a configured
+ * number of times and never twice inside the minimum interval, and a
+ * purchase — reported directly or through the order events — converts
+ * the cart and stops the journey for good.
+ */
+export interface CartSession {
+	id: string;
+	tenantId: string;
+	customerId?: string;
+	/** Sales channel the cart lives on (web, facebook, shopee, ...). */
+	channel: string;
+	/** The channel's own cart id, when it has one. */
+	externalCartId?: string;
+	lines: BasketLine[];
+	/** Cart total, VND. */
+	total: number;
+	status: CartSessionStatus;
+	reminderCount: number;
+	lastActivityAt: number;
+	lastReminderAt?: number;
+	convertedOrderReference?: string;
+	createdAt: number;
+	updatedAt: number;
+}
+
+/** One abandoned-cart reminder actually sent (MKT-ABANDON-01 log). */
+export interface CartReminder {
+	id: string;
+	tenantId: string;
+	cartId: string;
+	customerId?: string;
+	channel: string;
+	sentAt: number;
 }
 
 export interface PromotionEvaluation {

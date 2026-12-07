@@ -15,6 +15,7 @@ import type {
 	BasketLine,
 	CampaignStatus,
 	CampaignType,
+	CartSessionStatus,
 	PromoRule,
 } from "../../domain/marketing-automation";
 import { MARKETING_AUTOMATION_PERMISSION } from "./permission";
@@ -27,6 +28,7 @@ interface CampaignBody {
 	endsAt: number;
 	priority?: number;
 	stackable?: boolean;
+	budgetCap?: number;
 	rules: PromoRule[];
 	actorId?: string;
 }
@@ -134,6 +136,35 @@ export class MarketingAutomationController {
 				actorId: body?.actorId,
 			}),
 		};
+	}
+
+	// ── Campaign budget (MKT-PROMO-01) ──────────────────────────────────
+
+	@Post("campaigns/record-usage")
+	@SetMetadata(MARKETING_AUTOMATION_PERMISSION, "marketing-automation.manage")
+	async recordPromotionUsage(
+		@Param("orgId", new ParseUUIDPipe()) orgId: string,
+		@Body()
+		body: {
+			orderReference: string;
+			usages: { campaignId: string; amount: number }[];
+			actorId?: string;
+		},
+	) {
+		return {
+			data: this.marketing.recordPromotionUsage(orgId, body, {
+				actorId: body.actorId,
+			}),
+		};
+	}
+
+	@Get("campaigns/:campaignId/budget-log")
+	@SetMetadata(MARKETING_AUTOMATION_PERMISSION, "marketing-automation.read")
+	async campaignBudgetLog(
+		@Param("orgId", new ParseUUIDPipe()) orgId: string,
+		@Param("campaignId", new ParseUUIDPipe()) campaignId: string,
+	) {
+		return { data: this.marketing.getCampaignBudgetLog(orgId, campaignId) };
 	}
 
 	@Post("campaigns/:campaignId/pause")
@@ -316,6 +347,67 @@ export class MarketingAutomationController {
 		@Param("itemId", new ParseUUIDPipe()) itemId: string,
 	) {
 		return { data: this.marketing.getFlashSaleItem(orgId, itemId) };
+	}
+
+	// ── Abandoned carts (MKT-ABANDON-01) ────────────────────────────────
+
+	@Post("carts/activity")
+	@SetMetadata(MARKETING_AUTOMATION_PERMISSION, "marketing-automation.manage")
+	async recordCartActivity(
+		@Param("orgId", new ParseUUIDPipe()) orgId: string,
+		@Body()
+		body: {
+			customerId?: string;
+			channel: string;
+			externalCartId?: string;
+			lines: BasketLine[];
+			at?: number;
+			actorId?: string;
+		},
+	) {
+		return {
+			data: this.marketing.recordCartActivity(orgId, body, {
+				actorId: body.actorId,
+			}),
+		};
+	}
+
+	@Get("carts")
+	@SetMetadata(MARKETING_AUTOMATION_PERMISSION, "marketing-automation.read")
+	async listCarts(
+		@Param("orgId", new ParseUUIDPipe()) orgId: string,
+		@Query("status") status?: CartSessionStatus,
+		@Query("customerId") customerId?: string,
+		@Query("page") page?: string,
+		@Query("pageSize") pageSize?: string,
+	) {
+		return {
+			data: this.marketing.listCarts(
+				orgId,
+				{ status, customerId },
+				{ page, pageSize },
+			),
+		};
+	}
+
+	@Post("carts/run-reminders")
+	@SetMetadata(MARKETING_AUTOMATION_PERMISSION, "marketing-automation.manage")
+	async runAbandonedCartReminders(
+		@Param("orgId", new ParseUUIDPipe()) orgId: string,
+		@Body()
+		body: {
+			at?: number;
+			idleMs?: number;
+			maxReminders?: number;
+			minIntervalMs?: number;
+			actorId?: string;
+		},
+	) {
+		return {
+			data: this.marketing.runAbandonedCartReminders(orgId, body ?? {}, {
+				actorId: body?.actorId,
+			}),
+		};
 	}
 
 	@Post("flash-sales/:itemId/reserve")

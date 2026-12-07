@@ -8,11 +8,15 @@ import {
 } from "@mer/backend-platform";
 import type { AuditStore, PaginatedResult } from "@mer/backend-platform";
 import { OutboxStore } from "@mer/backend-platform/src/events/outbox";
+import type { DomainEventEnvelope } from "@mer/backend-platform/src/events/event-registry";
 import { CustomerCrmService } from "../../customer-crm/public";
 import type {
 	BasketLine,
 	CampaignStatus,
 	CampaignType,
+	CartReminder,
+	CartSession,
+	CartSessionStatus,
 	DiscountLine,
 	FlashReservation,
 	FlashSaleItem,
@@ -20,6 +24,7 @@ import type {
 	PromoCampaign,
 	PromoRule,
 	PromotionEvaluation,
+	PromotionUsage,
 	Voucher,
 	VoucherRedemption,
 } from "../domain/marketing-automation";
@@ -128,11 +133,43 @@ function scopedSubtotal(lines: BasketLine[], skus?: string[]): number {
  * evaluates last on what is left. Every discount is capped twice: by
  * its own rule cap and by the remaining basket amount.
  */
+const registeredOutboxes = new WeakSet<OutboxStore>();
+
 export class MarketingAutomationService {
 	constructor(
 		private readonly store: MarketingAutomationStore,
 		private readonly deps: MarketingAutomationServiceDeps = {},
 	) {}
+
+	/**
+	 * Subscribes the purchase handlers of the abandoned-cart journey
+	 * (MKT-ABANDON-01): a completed POS order or an imported
+	 * omnichannel order converts the customer's open carts, which
+	 * stops their reminders. Registration is idempotent per outbox
+	 * instance (the shared-backbone pattern).
+	 */
+	registerOutboxHandlers(outbox: OutboxStore): void {
+		if (registeredOutboxes.has(outbox)) return;
+		registeredOutboxes.add(outbox);
+		outbox.subscribe("pos.order-completed", (envelope) => {
+			const payload = (
+				envelope as DomainEventEnvelope<"pos.order-completed">
+			).payload;
+			this.convertOpenCarts(envelope.tenantId, {
+				customerId: payload.customerId,
+				orderReference: payload.orderId,
+			});
+		});
+		outbox.subscribe("omni.order-imported", (envelope) => {
+			const payload = (
+				envelope as DomainEventEnvelope<"omni.order-imported">
+			).payload;
+			this.convertOpenCarts(envelope.tenantId, {
+				customerId: payload.customerId,
+				orderReference: payload.orderId,
+			});
+		});
+	}
 
 	// ── Campaigns ───────────────────────────────────────────────────────
 
@@ -146,6 +183,7 @@ export class MarketingAutomationService {
 			endsAt: number;
 			priority?: number;
 			stackable?: boolean;
+			budgetCap?: number;
 			rules: PromoRule[];
 		},
 		options: CallOptions = {},
@@ -180,6 +218,11 @@ export class MarketingAutomationService {
 			endsAt,
 			priority: input.priority ?? 100,
 			stackable: input.stackable ?? true,
+			budgetCap:
+				input.budgetCap !== undefined
+					? assertMoney(input.budgetCap, "budgetCap")
+					: undefined,
+			budgetSpent: 0,
 			rules: input.rules,
 			createdAt: now,
 			updatedAt: now,
@@ -242,6 +285,7 @@ export class MarketingAutomationService {
 			endsAt?: number;
 			priority?: number;
 			stackable?: boolean;
+			budgetCap?: number;
 			rules?: PromoRule[];
 		},
 		options: CallOptions = {},
@@ -291,6 +335,10 @@ export class MarketingAutomationService {
 			endsAt,
 			priority: patch.priority ?? campaign.priority,
 			stackable: patch.stackable ?? campaign.stackable,
+			budgetCap:
+				patch.budgetCap !== undefined
+					? assertMoney(patch.budgetCap, "budgetCap")
+					: campaign.budgetCap,
 			rules: patch.rules ?? campaign.rules,
 			updatedAt: Date.now(),
 		};
@@ -911,6 +959,11 @@ export class MarketingAutomationService {
 			.filter((campaign) => {
 				if (campaign.type !== "promotion") return false;
 				if (campaign.status !== "active") return false;
+				if (
+					campaign.budgetCap !== undefined &&
+					campaign.budgetSpent >= campaign.budgetCap
+				)
+					return false;
 				if (at < campaign.startsAt || at > campaign.endsAt)
 					return false;
 				if (
@@ -939,16 +992,26 @@ export class MarketingAutomationService {
 				if (outcome.gift) {
 					gifts.push({ ...outcome.gift, campaignId: campaign.id });
 				}
-				if (outcome.amount > 0) {
+				let amount = outcome.amount;
+				if (campaign.budgetCap !== undefined) {
+					// MKT-PROMO-01: never grant past the campaign's
+					// remaining budget, even mid-basket.
+					const budgetLeft =
+						campaign.budgetCap -
+						campaign.budgetSpent -
+						campaignDiscount;
+					amount = Math.min(amount, Math.max(budgetLeft, 0));
+				}
+				if (amount > 0) {
 					discounts.push({
 						source: "campaign",
 						campaignId: campaign.id,
 						ruleKind: rule.kind,
 						description: `${campaign.name} (${rule.kind})`,
-						amount: outcome.amount,
+						amount,
 					});
-					remaining -= outcome.amount;
-					campaignDiscount += outcome.amount;
+					remaining -= amount;
+					campaignDiscount += amount;
 				}
 			}
 			if (campaignDiscount > 0 && !campaign.stackable) {
@@ -1260,6 +1323,332 @@ export class MarketingAutomationService {
 		if (rule.minSubtotal !== undefined) {
 			assertMoney(rule.minSubtotal, "minSubtotal");
 		}
+	}
+
+	// ── Campaign budget cap (MKT-PROMO-01) ──────────────────────────────
+
+	/**
+	 * Records the campaign discounts a finished sale actually granted
+	 * (the counterpart of `redeemVoucher` for campaigns): each grant
+	 * is added to the campaign's recorded spend, and the moment the
+	 * spend reaches the budget cap the campaign stops — the stop is
+	 * stamped on the campaign (`budgetExhaustedAt`) and written to the
+	 * audit log. Idempotent per campaign + order reference, so a
+	 * retried checkout never double-counts its discounts.
+	 */
+	recordPromotionUsage(
+		tenantId: string,
+		input: {
+			orderReference: string;
+			usages: { campaignId: string; amount: number }[];
+		},
+		options: CallOptions = {},
+	): { usages: PromotionUsage[]; stoppedCampaignIds: string[] } {
+		const orderReference = assertNonEmptyString(
+			input.orderReference,
+			"orderReference",
+		);
+		const recorded: PromotionUsage[] = [];
+		const stoppedCampaignIds: string[] = [];
+		for (const entry of input.usages ?? []) {
+			const campaign = this.getCampaign(tenantId, entry.campaignId);
+			const existing = this.store
+				.listUsages(tenantId)
+				.find(
+					(usage) =>
+						usage.campaignId === campaign.id &&
+						usage.orderReference === orderReference,
+				);
+			if (existing) {
+				recorded.push(existing);
+				continue;
+			}
+			const amount = assertMoney(entry.amount, "amount");
+			const usage: PromotionUsage = {
+				id: randomUUID(),
+				tenantId: campaign.tenantId,
+				campaignId: campaign.id,
+				orderReference,
+				amount,
+				recordedAt: Date.now(),
+			};
+			this.store.insertUsage(usage);
+			recorded.push(usage);
+			const budgetSpent = campaign.budgetSpent + amount;
+			const exhausted =
+				campaign.budgetCap !== undefined &&
+				budgetSpent >= campaign.budgetCap;
+			this.store.updateCampaign({
+				...campaign,
+				budgetSpent,
+				budgetExhaustedAt: exhausted
+					? (campaign.budgetExhaustedAt ?? Date.now())
+					: campaign.budgetExhaustedAt,
+				updatedAt: Date.now(),
+			});
+			this.audit(
+				tenantId,
+				options,
+				"marketing-automation.promotion-usage-recorded",
+				campaign.id,
+				{ orderReference, amount, budgetSpent },
+			);
+			if (exhausted && campaign.budgetExhaustedAt === undefined) {
+				stoppedCampaignIds.push(campaign.id);
+				this.audit(
+					tenantId,
+					options,
+					"marketing-automation.campaign-budget-exhausted",
+					campaign.id,
+					{
+						budgetCap: campaign.budgetCap,
+						budgetSpent,
+						orderReference,
+					},
+				);
+			}
+		}
+		return { usages: recorded, stoppedCampaignIds };
+	}
+
+	/** The budget log of one campaign: cap, spend, remaining, grants. */
+	getCampaignBudgetLog(
+		tenantId: string,
+		campaignId: string,
+	): {
+		campaignId: string;
+		budgetCap?: number;
+		budgetSpent: number;
+		budgetRemaining?: number;
+		budgetExhaustedAt?: number;
+		usages: PromotionUsage[];
+	} {
+		const campaign = this.getCampaign(tenantId, campaignId);
+		return {
+			campaignId: campaign.id,
+			budgetCap: campaign.budgetCap,
+			budgetSpent: campaign.budgetSpent,
+			budgetRemaining:
+				campaign.budgetCap !== undefined
+					? Math.max(campaign.budgetCap - campaign.budgetSpent, 0)
+					: undefined,
+			budgetExhaustedAt: campaign.budgetExhaustedAt,
+			usages: this.store
+				.listUsages(tenantId)
+				.filter((usage) => usage.campaignId === campaign.id)
+				.sort((a, b) => a.recordedAt - b.recordedAt),
+		};
+	}
+
+	// ── Abandoned-cart journey (MKT-ABANDON-01) ─────────────────────────
+
+	/**
+	 * Reports cart activity from a sales channel: the customer's open
+	 * cart on that channel is created or refreshed (lines + total +
+	 * activity clock). A converted cart is never resurrected — a new
+	 * activity after a purchase opens a fresh cart.
+	 */
+	recordCartActivity(
+		tenantId: string,
+		input: {
+			customerId?: string;
+			channel: string;
+			externalCartId?: string;
+			lines: BasketLine[];
+			at?: number;
+		},
+		options: CallOptions = {},
+	): CartSession {
+		const channel = assertNonEmptyString(input.channel, "channel");
+		if (!Array.isArray(input.lines) || input.lines.length === 0) {
+			throw new ApiError(
+				"CART_EMPTY",
+				"Cart activity needs at least one line",
+				400,
+			);
+		}
+		for (const line of input.lines) {
+			assertNonEmptyString(line.sku, "sku");
+			assertMoney(line.unitPrice, "unitPrice");
+		}
+		const at = input.at ?? Date.now();
+		const total = input.lines.reduce(
+			(sum, line) => sum + line.quantity * line.unitPrice,
+			0,
+		);
+		const existing = input.customerId
+			? this.store.findOpenCart(tenantId, input.customerId, channel)
+			: undefined;
+		if (existing) {
+			const updated: CartSession = {
+				...existing,
+				externalCartId: input.externalCartId ?? existing.externalCartId,
+				lines: input.lines,
+				total,
+				lastActivityAt: at,
+				updatedAt: Date.now(),
+			};
+			this.store.updateCart(updated);
+			return updated;
+		}
+		const cart: CartSession = {
+			id: randomUUID(),
+			tenantId: tenantId.trim().toLowerCase(),
+			customerId: input.customerId,
+			channel,
+			externalCartId: input.externalCartId,
+			lines: input.lines,
+			total,
+			status: "open",
+			reminderCount: 0,
+			lastActivityAt: at,
+			createdAt: at,
+			updatedAt: Date.now(),
+		};
+		this.store.insertCart(cart);
+		this.audit(
+			tenantId,
+			options,
+			"marketing-automation.cart-tracked",
+			cart.id,
+			{ channel, total },
+		);
+		return cart;
+	}
+
+	listCarts(
+		tenantId: string,
+		filter: { status?: CartSessionStatus; customerId?: string } = {},
+		pageInput?: { page?: unknown; pageSize?: unknown },
+	): PaginatedResult<CartSession> {
+		const query = parsePageQuery(pageInput ?? {});
+		const matched = this.store
+			.listCarts(tenantId)
+			.filter((cart) => {
+				if (
+					filter.status !== undefined &&
+					cart.status !== filter.status
+				)
+					return false;
+				if (
+					filter.customerId !== undefined &&
+					cart.customerId !== filter.customerId
+				)
+					return false;
+				return true;
+			})
+			.sort((a, b) => b.lastActivityAt - a.lastActivityAt);
+		const start = (query.page - 1) * query.pageSize;
+		return paginate(
+			matched.slice(start, start + query.pageSize),
+			matched.length,
+			query,
+		);
+	}
+
+	/**
+	 * One sweep of the abandoned-cart journey: every open cart idle
+	 * for at least `idleMs` gets one reminder, never more than
+	 * `maxReminders` per cart and never twice inside `minIntervalMs`.
+	 * Converted carts are out of the journey, so a customer who bought
+	 * is never reminded about the cart they already paid for.
+	 */
+	runAbandonedCartReminders(
+		tenantId: string,
+		input: {
+			at?: number;
+			idleMs?: number;
+			maxReminders?: number;
+			minIntervalMs?: number;
+		} = {},
+		options: CallOptions = {},
+	): { sent: CartReminder[]; skipped: number } {
+		const at = input.at ?? Date.now();
+		const idleMs = input.idleMs ?? 30 * 60_000;
+		const maxReminders = input.maxReminders ?? 3;
+		const minIntervalMs = input.minIntervalMs ?? 24 * 3_600_000;
+		const sent: CartReminder[] = [];
+		let skipped = 0;
+		for (const cart of this.store.listCarts(tenantId)) {
+			if (cart.status !== "open") continue;
+			const idleFor = at - cart.lastActivityAt;
+			const tooSoon =
+				cart.lastReminderAt !== undefined &&
+				at - cart.lastReminderAt < minIntervalMs;
+			if (
+				idleFor < idleMs ||
+				cart.reminderCount >= maxReminders ||
+				tooSoon
+			) {
+				skipped += 1;
+				continue;
+			}
+			const reminder: CartReminder = {
+				id: randomUUID(),
+				tenantId: cart.tenantId,
+				cartId: cart.id,
+				customerId: cart.customerId,
+				channel: cart.channel,
+				sentAt: at,
+			};
+			this.store.insertReminder(reminder);
+			sent.push(reminder);
+			this.store.updateCart({
+				...cart,
+				reminderCount: cart.reminderCount + 1,
+				lastReminderAt: at,
+				updatedAt: Date.now(),
+			});
+			this.audit(
+				tenantId,
+				options,
+				"marketing-automation.cart-reminder-sent",
+				cart.id,
+				{
+					reminderCount: cart.reminderCount + 1,
+					channel: cart.channel,
+				},
+			);
+		}
+		return { sent, skipped };
+	}
+
+	/**
+	 * Converts every open cart of a customer (a purchase happened) —
+	 * called by the order-event handlers and by the REST surface when
+	 * a channel reports the sale itself.
+	 */
+	convertOpenCarts(
+		tenantId: string,
+		input: { customerId?: string; orderReference: string },
+		options: CallOptions = {},
+	): CartSession[] {
+		if (!input.customerId) return [];
+		const converted: CartSession[] = [];
+		for (const cart of this.store.listCarts(tenantId)) {
+			if (cart.customerId !== input.customerId || cart.status !== "open")
+				continue;
+			const updated: CartSession = {
+				...cart,
+				status: "converted",
+				convertedOrderReference: input.orderReference,
+				updatedAt: Date.now(),
+			};
+			this.store.updateCart(updated);
+			converted.push(updated);
+			this.audit(
+				tenantId,
+				options,
+				"marketing-automation.cart-converted",
+				cart.id,
+				{ orderReference: input.orderReference },
+			);
+		}
+		return converted;
+	}
+
+	listCartReminders(tenantId: string): CartReminder[] {
+		return this.store.listReminders(tenantId);
 	}
 
 	private audit(
