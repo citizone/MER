@@ -5,6 +5,8 @@ import type {
 	PointLot,
 	PointTransaction,
 	PurchaseRecord,
+	WinbackCampaign,
+	WinbackOutreach,
 } from "../domain/customer"
 
 /**
@@ -34,6 +36,17 @@ export interface CustomerStore {
 	/** GAP-05 benefit claims. */
 	insertBenefitClaim(claim: BenefitClaim): void
 	listBenefitClaims(tenantId: string): BenefitClaim[]
+	/** CRM-WINBACK-01 campaigns and their outreach log. */
+	insertWinbackCampaign(campaign: WinbackCampaign): void
+	updateWinbackCampaign(campaign: WinbackCampaign): void
+	listWinbackCampaigns(tenantId: string): WinbackCampaign[]
+	findWinbackCampaign(
+		tenantId: string,
+		campaignId: string,
+	): WinbackCampaign | undefined
+	insertWinbackOutreach(outreach: WinbackOutreach): void
+	updateWinbackOutreach(outreach: WinbackOutreach): void
+	listWinbackOutreaches(tenantId: string): WinbackOutreach[]
 }
 
 function tenantKey(tenantId: string): string {
@@ -48,6 +61,8 @@ export class InMemoryCustomerStore implements CustomerStore {
 	private readonly pointLots = new Map<string, PointLot[]>()
 	private readonly pointTransactions = new Map<string, PointTransaction[]>()
 	private readonly benefitClaims = new Map<string, BenefitClaim[]>()
+	private readonly winbackCampaigns = new Map<string, WinbackCampaign[]>()
+	private readonly winbackOutreaches = new Map<string, WinbackOutreach[]>()
 
 	insertCustomer(customer: Customer): void {
 		const key = tenantKey(customer.tenantId)
@@ -140,5 +155,50 @@ export class InMemoryCustomerStore implements CustomerStore {
 
 	listBenefitClaims(tenantId: string): BenefitClaim[] {
 		return [...(this.benefitClaims.get(tenantKey(tenantId)) ?? [])]
+	}
+
+	insertWinbackCampaign(campaign: WinbackCampaign): void {
+		const key = tenantKey(campaign.tenantId)
+		const list = this.winbackCampaigns.get(key) ?? []
+		list.push(campaign)
+		this.winbackCampaigns.set(key, list)
+	}
+
+	updateWinbackCampaign(campaign: WinbackCampaign): void {
+		const list =
+			this.winbackCampaigns.get(tenantKey(campaign.tenantId)) ?? []
+		const index = list.findIndex((entry) => entry.id === campaign.id)
+		if (index >= 0) list[index] = campaign
+	}
+
+	listWinbackCampaigns(tenantId: string): WinbackCampaign[] {
+		return [...(this.winbackCampaigns.get(tenantKey(tenantId)) ?? [])]
+	}
+
+	findWinbackCampaign(
+		tenantId: string,
+		campaignId: string,
+	): WinbackCampaign | undefined {
+		return this.listWinbackCampaigns(tenantId).find(
+			(campaign) => campaign.id === campaignId,
+		)
+	}
+
+	insertWinbackOutreach(outreach: WinbackOutreach): void {
+		const key = tenantKey(outreach.tenantId)
+		const list = this.winbackOutreaches.get(key) ?? []
+		list.push(outreach)
+		this.winbackOutreaches.set(key, list)
+	}
+
+	updateWinbackOutreach(outreach: WinbackOutreach): void {
+		const list =
+			this.winbackOutreaches.get(tenantKey(outreach.tenantId)) ?? []
+		const index = list.findIndex((entry) => entry.id === outreach.id)
+		if (index >= 0) list[index] = outreach
+	}
+
+	listWinbackOutreaches(tenantId: string): WinbackOutreach[] {
+		return [...(this.winbackOutreaches.get(tenantKey(tenantId)) ?? [])]
 	}
 }

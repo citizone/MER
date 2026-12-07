@@ -98,6 +98,66 @@ export class CustomerCrmController {
 		}
 	}
 
+	// ── CRM-WINBACK-01: winback campaigns (static routes, before :customerId) ──
+
+	@Post("winback-campaigns")
+	@SetMetadata(CUSTOMER_CRM_PERMISSION, "customer-crm.manage")
+	async createWinbackCampaign(
+		@Param("orgId", new ParseUUIDPipe()) orgId: string,
+		@Body()
+		body: {
+			name: string
+			inactiveDays: number
+			channel?: "sms" | "email" | "zalo" | "in-app"
+			messageTemplate: string
+			actorId?: string
+		},
+	) {
+		return {
+			data: this.customers.createWinbackCampaign(orgId, body, {
+				actorId: body.actorId,
+			}),
+		}
+	}
+
+	@Get("winback-campaigns")
+	@SetMetadata(CUSTOMER_CRM_PERMISSION, "customer-crm.read")
+	async listWinbackCampaigns(
+		@Param("orgId", new ParseUUIDPipe()) orgId: string,
+	) {
+		return { data: this.customers.listWinbackCampaigns(orgId) }
+	}
+
+	@Post("winback-campaigns/:campaignId/run")
+	@SetMetadata(CUSTOMER_CRM_PERMISSION, "customer-crm.manage")
+	async runWinbackCampaign(
+		@Param("orgId", new ParseUUIDPipe()) orgId: string,
+		@Param("campaignId", new ParseUUIDPipe()) campaignId: string,
+		@Body() body: { actorId?: string },
+	) {
+		return {
+			data: this.customers.runWinbackCampaign(orgId, campaignId, {
+				actorId: body?.actorId,
+			}),
+		}
+	}
+
+	@Get("winback-campaigns/:campaignId/outreaches")
+	@SetMetadata(CUSTOMER_CRM_PERMISSION, "customer-crm.read")
+	async listWinbackOutreaches(
+		@Param("orgId", new ParseUUIDPipe()) orgId: string,
+		@Param("campaignId", new ParseUUIDPipe()) campaignId: string,
+		@Query("page") page?: string,
+		@Query("pageSize") pageSize?: string,
+	) {
+		return {
+			data: this.customers.listWinbackOutreaches(orgId, campaignId, {
+				page,
+				pageSize,
+			}),
+		}
+	}
+
 	@Get(":customerId")
 	@SetMetadata(CUSTOMER_CRM_PERMISSION, "customer-crm.read")
 	async get(
@@ -161,6 +221,17 @@ export class CustomerCrmController {
 				pageSize,
 			}),
 		}
+	}
+
+	// ── CRM-CLV-01: lifetime value ──────────────────────────────────────
+
+	@Get(":customerId/clv")
+	@SetMetadata(CUSTOMER_CRM_PERMISSION, "customer-crm.read")
+	async clv(
+		@Param("orgId", new ParseUUIDPipe()) orgId: string,
+		@Param("customerId", new ParseUUIDPipe()) customerId: string,
+	) {
+		return { data: this.customers.getCustomerClv(orgId, customerId) }
 	}
 
 	// ── GAP-05: spend tiers & benefits ──────────────────────────────────

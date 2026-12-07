@@ -2,14 +2,22 @@ import { randomUUID } from "node:crypto"
 import {
 	ApiError,
 	assertNonEmptyString,
+	createCorrelationId,
 	paginate,
 	parsePageQuery,
 } from "@mer/backend-platform"
 import type { AuditStore, PaginatedResult } from "@mer/backend-platform"
 import { OutboxStore } from "@mer/backend-platform/src/events/outbox"
+import type {
+	B2bOrderConfirmedPayload,
+	DomainEventEnvelope,
+	OmniOrderImportedPayload,
+	PosOrderCompletedPayload,
+} from "@mer/backend-platform/src/events/event-registry"
 import {
 	DEFAULT_TIER_CATEGORY_DISCOUNTS,
 	POINTS_PER_VND,
+	WINBACK_RECENT_PURCHASE_EXCLUSION_DAYS,
 	higherTier,
 	tierForPoints,
 	tierForSpend,
@@ -19,6 +27,7 @@ import type {
 	Customer,
 	CustomerAudience,
 	CustomerBenefits,
+	CustomerClv,
 	CustomerSegment,
 	CustomerType,
 	LoyaltyConfig,
@@ -26,14 +35,37 @@ import type {
 	PointLot,
 	PointTransaction,
 	PurchaseRecord,
+	WinbackCampaign,
+	WinbackChannel,
+	WinbackOutreach,
 } from "../domain/customer"
 import type { CustomerStore } from "./customer-store"
+import type { WinbackNotifier } from "./winback-notifier"
 
 export interface CustomerServiceDeps {
 	audit?: AuditStore
 	outbox?: OutboxStore
 	/** GAP-05/GAP-06 tenant-tunable loyalty parameters. */
 	loyalty?: LoyaltyConfig
+	/** CRM-WINBACK-01 delivery seam (mock until a provider is wired). */
+	winbackNotifier?: WinbackNotifier
+}
+
+export interface CreateWinbackCampaignInput {
+	name: string
+	inactiveDays: number
+	channel?: WinbackChannel
+	messageTemplate: string
+}
+
+export interface RunWinbackResult {
+	campaignId: string
+	/** Customers matching the inactivity segment at run time. */
+	targeted: number
+	/** Messages actually sent by this run. */
+	sent: number
+	/** Targets skipped because this campaign already contacted them. */
+	skippedAlreadyContacted: number
 }
 
 export interface CallOptions {
@@ -48,6 +80,10 @@ export interface CallOptions {
 }
 
 const WALK_IN_NAME = "Walk-in customer"
+
+const DAY_MS = 86_400_000
+
+const registeredWinbackOutboxes = new WeakSet<OutboxStore>()
 
 /**
  * Customer application service (CRM). Owns the customer master record,
@@ -1002,6 +1038,329 @@ export class CustomerCrmService {
 			movedPurchases,
 			movedPoints,
 		}
+	}
+
+	// ── CRM-CLV-01: lifetime value ──────────────────────────────────────
+
+	/**
+	 * CRM-CLV-01: lifetime value of one customer, computed from the
+	 * purchase history with the deterministic formula documented on
+	 * the CustomerClv type (net historical value + a recency-weighted
+	 * 12-month projection). Merged duplicate records count towards the
+	 * surviving customer, like the purchase history read does.
+	 */
+	getCustomerClv(
+		tenantId: string,
+		customerId: string,
+		now: number = Date.now(),
+	): CustomerClv {
+		const customer = this.getCustomer(tenantId, customerId)
+		const ids = this.collectCustomerIds(tenantId, customer.id)
+		const records = this.store
+			.listPurchases(tenantId)
+			.filter((record) => ids.has(record.customerId))
+			.sort((a, b) => a.occurredAt - b.occurredAt)
+		const positives = records.filter((record) => record.total > 0)
+		const grossValue = positives.reduce(
+			(sum, record) => sum + record.total,
+			0,
+		)
+		const historicalValue = records.reduce(
+			(sum, record) => sum + record.total,
+			0,
+		)
+		const orderCount = positives.length
+		const firstPurchaseAt = orderCount > 0 ? positives[0].occurredAt : null
+		const lastPurchaseAt =
+			orderCount > 0 ? positives[orderCount - 1].occurredAt : null
+		const averageOrderValue =
+			orderCount > 0 ? Math.round(grossValue / orderCount) : 0
+		let monthsObserved = 1
+		let ordersPerMonth = 0
+		let retentionFactor = 0.25
+		let projectedNext12MonthsValue = 0
+		if (firstPurchaseAt !== null && lastPurchaseAt !== null) {
+			const spanDays = (lastPurchaseAt - firstPurchaseAt) / DAY_MS
+			monthsObserved = Math.max(1, Math.ceil((spanDays + 1) / 30))
+			ordersPerMonth = orderCount / monthsObserved
+			const daysSinceLast = Math.max(0, (now - lastPurchaseAt) / DAY_MS)
+			retentionFactor =
+				daysSinceLast <= 90
+					? 1
+					: daysSinceLast <= 180
+						? 0.75
+						: daysSinceLast <= 365
+							? 0.5
+							: 0.25
+			projectedNext12MonthsValue = Math.round(
+				averageOrderValue * ordersPerMonth * 12 * retentionFactor,
+			)
+		}
+		return {
+			customerId: customer.id,
+			historicalValue,
+			grossValue,
+			orderCount,
+			returnCount: records.length - orderCount,
+			averageOrderValue,
+			firstPurchaseAt,
+			lastPurchaseAt,
+			monthsObserved,
+			ordersPerMonth,
+			retentionFactor,
+			projectedNext12MonthsValue,
+			clv: historicalValue + projectedNext12MonthsValue,
+			computedAt: now,
+		}
+	}
+
+	// ── CRM-WINBACK-01: winback campaigns ───────────────────────────────
+
+	/**
+	 * Reactivation hook (CRM-WINBACK-01): when an order event for a
+	 * customer arrives on the backbone (POS completion, omnichannel
+	 * import, B2B confirmation), every open winback outreach of that
+	 * customer flips to `reactivated` — the campaigns stop contacting
+	 * them. Registration is idempotent per outbox instance.
+	 */
+	registerOutboxHandlers(outbox: OutboxStore): void {
+		if (registeredWinbackOutboxes.has(outbox)) return
+		registeredWinbackOutboxes.add(outbox)
+		const reactivate = (tenantId: string, customerId: string) => {
+			for (const outreach of this.store.listWinbackOutreaches(tenantId)) {
+				if (
+					outreach.customerId === customerId &&
+					outreach.status === "sent"
+				) {
+					this.store.updateWinbackOutreach({
+						...outreach,
+						status: "reactivated",
+						reactivatedAt: Date.now(),
+					})
+				}
+			}
+		}
+		outbox.subscribe("pos.order-completed", (envelope) => {
+			const payload = (
+				envelope as DomainEventEnvelope<"pos.order-completed">
+			).payload as PosOrderCompletedPayload
+			reactivate(envelope.tenantId, payload.customerId)
+		})
+		outbox.subscribe("omni.order-imported", (envelope) => {
+			const payload = (
+				envelope as DomainEventEnvelope<"omni.order-imported">
+			).payload as OmniOrderImportedPayload
+			reactivate(envelope.tenantId, payload.customerId)
+		})
+		outbox.subscribe("b2b.order-confirmed", (envelope) => {
+			const payload = (
+				envelope as DomainEventEnvelope<"b2b.order-confirmed">
+			).payload as B2bOrderConfirmedPayload
+			reactivate(envelope.tenantId, payload.customerId)
+		})
+	}
+
+	createWinbackCampaign(
+		tenantId: string,
+		input: CreateWinbackCampaignInput,
+		options: CallOptions = {},
+	): WinbackCampaign {
+		const name = assertNonEmptyString(input.name, "name")
+		const messageTemplate = assertNonEmptyString(
+			input.messageTemplate,
+			"messageTemplate",
+		)
+		if (
+			!Number.isInteger(input.inactiveDays) ||
+			input.inactiveDays < WINBACK_RECENT_PURCHASE_EXCLUSION_DAYS
+		) {
+			throw new ApiError(
+				"INVALID_INACTIVE_DAYS",
+				`inactiveDays must be an integer of at least ${WINBACK_RECENT_PURCHASE_EXCLUSION_DAYS} (the recent-purchase exclusion floor)`,
+				400,
+			)
+		}
+		const now = Date.now()
+		const campaign: WinbackCampaign = {
+			id: randomUUID(),
+			tenantId: tenantId.trim().toLowerCase(),
+			name,
+			inactiveDays: input.inactiveDays,
+			channel: input.channel ?? "in-app",
+			messageTemplate,
+			active: true,
+			createdAt: now,
+			updatedAt: now,
+		}
+		this.store.insertWinbackCampaign(campaign)
+		if (options.emitSideEffects !== false) {
+			this.deps.audit?.append({
+				tenantId: campaign.tenantId,
+				actorId: options.actorId ?? "system",
+				action: "crm.winback-campaign-created",
+				objectType: "winback-campaign",
+				objectId: campaign.id,
+				correlationId: options.correlationId,
+				after: { name, inactiveDays: input.inactiveDays },
+			})
+		}
+		return campaign
+	}
+
+	listWinbackCampaigns(tenantId: string): WinbackCampaign[] {
+		return this.store
+			.listWinbackCampaigns(tenantId)
+			.sort((a, b) => a.createdAt - b.createdAt)
+	}
+
+	getWinbackCampaign(tenantId: string, campaignId: string): WinbackCampaign {
+		const campaign = this.store.findWinbackCampaign(tenantId, campaignId)
+		if (!campaign)
+			throw new ApiError(
+				"WINBACK_CAMPAIGN_NOT_FOUND",
+				"Winback campaign not found",
+				404,
+			)
+		return campaign
+	}
+
+	/**
+	 * CRM-WINBACK-01 run: segments the customers whose last purchase
+	 * is at least the campaign's `inactiveDays` old (and never a
+	 * customer who bought within the exclusion floor), renders the
+	 * campaign template per customer, sends through the notifier seam
+	 * and logs every send as a WinbackOutreach. A customer already
+	 * contacted by this campaign is not contacted again; a customer
+	 * who bought again has been flipped to `reactivated` by the
+	 * order-event hook and drops out of the segment on its own,
+	 * because their last purchase is recent again.
+	 */
+	runWinbackCampaign(
+		tenantId: string,
+		campaignId: string,
+		options: CallOptions & { now?: number } = {},
+	): RunWinbackResult {
+		const campaign = this.getWinbackCampaign(tenantId, campaignId)
+		if (!campaign.active) {
+			throw new ApiError(
+				"WINBACK_CAMPAIGN_INACTIVE",
+				"An inactive winback campaign cannot run",
+				409,
+			)
+		}
+		const now = options.now ?? Date.now()
+		const correlationId = options.correlationId ?? createCorrelationId()
+		const purchases = this.store.listPurchases(tenantId)
+		let targeted = 0
+		let sent = 0
+		let skippedAlreadyContacted = 0
+		for (const customer of this.store.listCustomers(tenantId)) {
+			if (
+				customer.status !== "active" ||
+				customer.isWalkIn ||
+				customer.mergedIntoId
+			) {
+				continue
+			}
+			const ids = this.collectCustomerIds(tenantId, customer.id)
+			const positives = purchases.filter(
+				(record) => ids.has(record.customerId) && record.total > 0,
+			)
+			if (positives.length === 0) continue
+			const lastPurchaseAt = Math.max(
+				...positives.map((record) => record.occurredAt),
+			)
+			const daysSinceLast = Math.floor((now - lastPurchaseAt) / DAY_MS)
+			if (daysSinceLast < campaign.inactiveDays) continue
+			if (daysSinceLast < WINBACK_RECENT_PURCHASE_EXCLUSION_DAYS) continue
+			targeted += 1
+			const already = this.store
+				.listWinbackOutreaches(tenantId)
+				.some(
+					(outreach) =>
+						outreach.campaignId === campaign.id &&
+						outreach.customerId === customer.id,
+				)
+			if (already) {
+				skippedAlreadyContacted += 1
+				continue
+			}
+			const message = campaign.messageTemplate
+				.replaceAll("{name}", customer.name)
+				.replaceAll("{days}", String(daysSinceLast))
+			const result = this.deps.winbackNotifier?.send({
+				channel: campaign.channel,
+				customerId: customer.id,
+				message,
+			})
+			if (result && !result.delivered) continue
+			const outreach: WinbackOutreach = {
+				id: randomUUID(),
+				tenantId: campaign.tenantId,
+				campaignId: campaign.id,
+				customerId: customer.id,
+				channel: campaign.channel,
+				message,
+				daysSinceLastPurchase: daysSinceLast,
+				status: "sent",
+				sentAt: now,
+				correlationId,
+			}
+			this.store.insertWinbackOutreach(outreach)
+			sent += 1
+			if (options.emitSideEffects !== false) {
+				this.deps.outbox?.append({
+					eventId: `crm.winback-sent:${outreach.id}`,
+					type: "crm.winback-sent",
+					tenantId: campaign.tenantId,
+					correlationId,
+					actorId: options.actorId ?? "system",
+					payload: {
+						campaignId: campaign.id,
+						outreachId: outreach.id,
+						customerId: customer.id,
+						channel: campaign.channel,
+						daysSinceLastPurchase: daysSinceLast,
+					},
+				})
+			}
+		}
+		if (options.emitSideEffects !== false) {
+			this.deps.audit?.append({
+				tenantId: campaign.tenantId,
+				actorId: options.actorId ?? "system",
+				action: "crm.winback-campaign-run",
+				objectType: "winback-campaign",
+				objectId: campaign.id,
+				correlationId,
+				after: { targeted, sent, skippedAlreadyContacted },
+			})
+		}
+		return {
+			campaignId: campaign.id,
+			targeted,
+			sent,
+			skippedAlreadyContacted,
+		}
+	}
+
+	listWinbackOutreaches(
+		tenantId: string,
+		campaignId: string,
+		pageInput?: { page?: unknown; pageSize?: unknown },
+	): PaginatedResult<WinbackOutreach> {
+		this.getWinbackCampaign(tenantId, campaignId)
+		const query = parsePageQuery(pageInput ?? {})
+		const matched = this.store
+			.listWinbackOutreaches(tenantId)
+			.filter((outreach) => outreach.campaignId === campaignId)
+			.sort((a, b) => b.sentAt - a.sentAt)
+		const start = (query.page - 1) * query.pageSize
+		return paginate(
+			matched.slice(start, start + query.pageSize),
+			matched.length,
+			query,
+		)
 	}
 
 	// ── Internals ───────────────────────────────────────────────────────

@@ -214,6 +214,99 @@ export interface BenefitClaim {
 	createdAt: number
 }
 
+/**
+ * CRM-CLV-01: customer lifetime value, computed deterministically
+ * from the purchase history (the same records recordPurchase /
+ * recordReturn append — returns are negative records, so the
+ * historical value is already net):
+ *
+ *   historicalValue   = Σ record.total over all purchase records
+ *   orderCount        = number of records with total > 0
+ *   averageOrderValue = Σ positive totals / orderCount
+ *   monthsObserved    = max(1, ceil((lastPurchaseAt − firstPurchaseAt
+ *                        in days + 1) / 30))
+ *   ordersPerMonth    = orderCount / monthsObserved
+ *   retentionFactor   = 1 when the last purchase is ≤ 90 days old,
+ *                        0.75 at ≤ 180 days, 0.5 at ≤ 365 days,
+ *                        otherwise 0.25
+ *   projectedNext12MonthsValue = round(averageOrderValue ×
+ *                        ordersPerMonth × 12 × retentionFactor)
+ *   clv               = historicalValue + projectedNext12MonthsValue
+ *
+ * A customer with no purchases has clv 0 and null date fields.
+ */
+export interface CustomerClv {
+	customerId: string
+	/** Net lifetime spend (purchases minus returns), VND. */
+	historicalValue: number
+	/** Gross positive spend (returns excluded), VND. */
+	grossValue: number
+	orderCount: number
+	returnCount: number
+	averageOrderValue: number
+	firstPurchaseAt: number | null
+	lastPurchaseAt: number | null
+	monthsObserved: number
+	ordersPerMonth: number
+	retentionFactor: number
+	projectedNext12MonthsValue: number
+	/** historicalValue + projectedNext12MonthsValue, VND. */
+	clv: number
+	/** Epoch milliseconds the value was computed at. */
+	computedAt: number
+}
+
+export type WinbackChannel = "sms" | "email" | "zalo" | "in-app"
+
+/**
+ * CRM-WINBACK-01: a winback campaign targets customers whose last
+ * purchase is at least `inactiveDays` old. A hard floor always
+ * applies on top of the configured threshold: a customer who bought
+ * within the last WINBACK_RECENT_PURCHASE_EXCLUSION_DAYS days is
+ * never targeted, whatever the campaign says.
+ */
+export const WINBACK_RECENT_PURCHASE_EXCLUSION_DAYS = 7
+
+export interface WinbackCampaign {
+	id: string
+	tenantId: string
+	name: string
+	/** Days without a purchase before a customer becomes a target. */
+	inactiveDays: number
+	channel: WinbackChannel
+	/** Message template; {name} and {days} placeholders are rendered per customer. */
+	messageTemplate: string
+	active: boolean
+	/** Epoch milliseconds. */
+	createdAt: number
+	updatedAt: number
+}
+
+export type WinbackOutreachStatus = "sent" | "reactivated"
+
+/**
+ * One winback message sent to one customer under one campaign. A
+ * customer is contacted at most once per campaign until they buy
+ * again: when an order event for the customer arrives, every open
+ * outreach flips to `reactivated` and the customer leaves the target
+ * set (the campaign stops for them).
+ */
+export interface WinbackOutreach {
+	id: string
+	tenantId: string
+	campaignId: string
+	customerId: string
+	channel: WinbackChannel
+	message: string
+	daysSinceLastPurchase: number
+	status: WinbackOutreachStatus
+	/** Epoch milliseconds. */
+	sentAt: number
+	/** Set when a later purchase reactivated the customer. */
+	reactivatedAt?: number
+	correlationId: string
+}
+
 /** GAP-05: the benefit view POS and marketing consume at checkout. */
 export interface CustomerBenefits {
 	customerId: string
