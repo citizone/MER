@@ -2,6 +2,7 @@ import assert from "node:assert/strict"
 import test from "node:test"
 import {
     AdvancedWarehouseModule,
+    AiCopilotModule,
     ArchitectureOperationsModule,
     AssetsMaintenanceModule,
     AuditActivityModule,
@@ -60,6 +61,7 @@ test("group folders match the catalog classification", () => {
             .map((entry) => entry.slug)
             .sort(),
         [
+            "ai-copilot",
             "architecture-operations",
             "audit-activity",
             "automation-api",
@@ -181,6 +183,8 @@ test("group barrels export the module classes of their group", () => {
         salesGroup.SocialLiveCommerceModule,
         SocialLiveCommerceModule,
     )
+    // Phase-2 Batch 4: ai-copilot is exported by the system barrel.
+    assert.equal(systemGroup.AiCopilotModule, AiCopilotModule)
     assert.equal(
         financeGroup.IntegrationsInvoicingModule,
         IntegrationsInvoicingModule,
@@ -770,6 +774,12 @@ export const ROUTE_INVENTORY: Record<string, RouteEntry[]> = {
             "POST",
             "/orgs/:orgId/accounting/periods/:period/lock",
             "accounting.manage",
+        ),
+        route(
+            "POST",
+            "/orgs/:orgId/accounting/input-invoices/validate",
+            "accounting.manage",
+            "phase-2",
         ),
     ],
     purchasing: [
@@ -3184,6 +3194,65 @@ export const ROUTE_INVENTORY: Record<string, RouteEntry[]> = {
             "phase-2",
         ),
         route("GET", "/orgs/:orgId/social/care-campaigns", "social.read", "phase-2"),
+        route(
+            "POST",
+            "/orgs/:orgId/social/conversations/:conversationId/resolve",
+            "social.manage",
+            "phase-2",
+        ),
+        route(
+            "GET",
+            "/orgs/:orgId/social/assignments/stats",
+            "social.read",
+            "phase-2",
+        ),
+        route(
+            "GET",
+            "/orgs/:orgId/social/draft-orders",
+            "social.read",
+            "phase-2",
+        ),
+        route(
+            "GET",
+            "/orgs/:orgId/social/care-campaigns/logs",
+            "social.read",
+            "phase-2",
+        ),
+    ],
+    "ai-copilot": [
+        route("POST", "/orgs/:orgId/ai/documents/extract", "ai.manage", "phase-2"),
+        route(
+            "GET",
+            "/orgs/:orgId/ai/documents/:extractionId",
+            "ai.read",
+            "phase-2",
+        ),
+        route(
+            "POST",
+            "/orgs/:orgId/ai/documents/:extractionId/accounting-proposal",
+            "ai.manage",
+            "phase-2",
+        ),
+        route(
+            "POST",
+            "/orgs/:orgId/ai/accounting-proposals/:proposalId/approve",
+            "ai.approve",
+            "phase-2",
+        ),
+        route(
+            "POST",
+            "/orgs/:orgId/ai/accounting-proposals/:proposalId/reject",
+            "ai.approve",
+            "phase-2",
+        ),
+        route("POST", "/orgs/:orgId/ai/ask", "ai.ask", "phase-2"),
+        route("GET", "/orgs/:orgId/ai/suggestions", "ai.read", "phase-2"),
+        route("POST", "/orgs/:orgId/ai/forecasts/run", "ai.manage", "phase-2"),
+        route("GET", "/orgs/:orgId/ai/forecasts/:runId", "ai.read", "phase-2"),
+        route("GET", "/orgs/:orgId/ai/anomalies", "ai.read", "phase-2"),
+        route("POST", "/orgs/:orgId/ai/drafts", "ai.manage", "phase-2"),
+        route("GET", "/orgs/:orgId/ai/drafts", "ai.read", "phase-2"),
+        route("GET", "/orgs/:orgId/ai/audit-log", "ai.read", "phase-2"),
     ],
 }
 
@@ -3349,5 +3418,20 @@ test("route inventory covers every catalog module with the ARCH-18 minimum surfa
     assert.ok(
         phase2("marketing-automation") >= 5,
         "marketing-automation MKT leftover routes registered",
+    )
+    // Phase-2 Batch 4: ai-copilot registers its full REST surface,
+    // accounting gains the ACC-EINVOICE-01 validation route and
+    // social-live-commerce wires its four leftover service methods.
+    assert.ok(
+        phase2("ai-copilot") >= 13,
+        "ai-copilot phase-2 routes registered",
+    )
+    assert.ok(
+        phase2("accounting") >= 1,
+        "accounting ACC-EINVOICE-01 route registered",
+    )
+    assert.ok(
+        phase2("social-live-commerce") >= 30,
+        "social-live-commerce leftover routes registered",
     )
 })

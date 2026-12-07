@@ -21,7 +21,7 @@ permission on every handler.
 | ecommerce | catalog | 10 | Complete — 5 added in gap-1 (GAP-01 variant CRUD) |
 | ecommerce | product-seo | 16 | Complete — 2 added in ARCH-22 (create storefront, get storefront by slug) |
 | ecommerce | omnichannel | 15 | Complete — 7 added in gap-1 session 3 (GAP-08 pre-orders + GAP-11 click & collect) |
-| finance | accounting | 9 | Complete — 1 added in ARCH-22 (get account by code) |
+| finance | accounting | 10 | Complete — 1 added in ARCH-22 (get account by code); 1 added in Phase-2 Batch 4 (ACC-EINVOICE-01 input-invoice validation) |
 | finance | finance-receivables | 22 | Complete — 1 added in ARCH-22 (get bank-reconciliation line); 8 added in gap-1 session 2 (GAP-02 consumer installments) |
 | sales | customer-crm | 16 | Complete — 7 added in gap-1 (GAP-05 benefits + GAP-06 points ledger) |
 | sales | pos-sales | 16 | Complete — 1 added in ARCH-22 (get shift); 4 added in gap-1 session 3 (GAP-12 exchanges + buy-backs); 2 added in Phase-2 Batch 1 (order display-state + product upsell-suggestions) |
@@ -41,13 +41,14 @@ permission on every handler.
 | supply | logistics-fulfilment | 25 | Complete — new in Phase-2 Batch 2 (LOG-01..09: carriers, rate quotes, shipments, webhooks, labels, COD reconciliation, routing rules) |
 | sales | marketing-automation | 25 | Complete — new in batch-4b (GAP-04 + GAP-07); 5 added in Phase-2 Batch 3 (MKT-PROMO-01 budget cap + usage log, MKT-ABANDON-01 abandoned-cart journey) |
 | sales | trade-in | 10 | Complete — new in gap-1 session 2 (GAP-03) |
-| sales | social-live-commerce | 26 | Complete — new in Phase-2 Batch 3 (SLC-01..09: channels, webhook inbox, assignment, draft orders, chatbot flows, live sessions + comment rules, care campaigns) |
+| sales | social-live-commerce | 30 | Complete — new in Phase-2 Batch 3 (SLC-01..09: channels, webhook inbox, assignment, draft orders, chatbot flows, live sessions + comment rules, care campaigns); 4 added in Phase-2 Batch 4 (assignment stats, draft-order list, care-campaign logs, conversation resolve — the Batch-3 leftover service methods now wired to routes) |
 | operations | support-warranty | 21 | Complete — new in batch-4b (GAP-09); 2 added in Phase-2 Batch 3 (SUP-TICKET-01 conversation tickets with priority SLA) |
 | finance | integrations-invoicing | 17 | Complete — new in batch-4b (GAP-14) |
 | ecommerce | product-pim | 13 | Complete — new in batch-4b |
 | system | industry-packs | 6 | Complete — new in batch-4b |
 | system | automation-api | 17 | Complete — new in batch-4b |
-| **Total** | **33 modules** | **514** | **17 routes added in ARCH-22 (217 before); 67 added in batch-4a; 92 added in batch-4b; 12 added in gap-1 session 1 (GAP-01/05/06); 18 added in gap-1 session 2 (GAP-02 + GAP-03); 12 added in gap-1 session 3 (GAP-08/11 + GAP-12 + GAP-13); 11 added in Phase-2 Batch 1 (POS completion + sales-to-payroll spine); 35 added in Phase-2 Batch 2 (logistics-fulfilment 25 + GAP-10 fee/SLA tables in delivery-cod 10); 33 added in Phase-2 Batch 3 (social-live-commerce 26 + SUP-TICKET-01 in support-warranty 2 + MKT leftovers in marketing-automation 5)** |
+| system | ai-copilot | 13 | Complete — new in Phase-2 Batch 4 (AIC-01..09: document extraction via OCR adapter seam, accounting proposals with human approval, controlled Q&A with scope gating, suggestions, forecast, anomalies, drafts, AI audit log) |
+| **Total** | **34 modules** | **532** | **17 routes added in ARCH-22 (217 before); 67 added in batch-4a; 92 added in batch-4b; 12 added in gap-1 session 1 (GAP-01/05/06); 18 added in gap-1 session 2 (GAP-02 + GAP-03); 12 added in gap-1 session 3 (GAP-08/11 + GAP-12 + GAP-13); 11 added in Phase-2 Batch 1 (POS completion + sales-to-payroll spine); 35 added in Phase-2 Batch 2 (logistics-fulfilment 25 + GAP-10 fee/SLA tables in delivery-cod 10); 33 added in Phase-2 Batch 3 (social-live-commerce 26 + SUP-TICKET-01 in support-warranty 2 + MKT leftovers in marketing-automation 5); 18 added in Phase-2 Batch 4 (ai-copilot 13 + ACC-EINVOICE-01 in accounting 1 + social-live-commerce leftover routes 4)** |
 
 ## Service methods without a route — by design
 
