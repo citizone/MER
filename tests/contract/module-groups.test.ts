@@ -210,6 +210,7 @@ interface RouteEntry {
         | "batch-4"
         | "batch-4b"
         | "gap-1"
+        | "phase-2"
 }
 
 const route = (
@@ -695,6 +696,18 @@ export const ROUTE_INVENTORY: Record<string, RouteEntry[]> = {
             "/orgs/:orgId/pos/buy-backs",
             "pos-sales.read",
             "gap-1",
+        ),
+        route(
+            "GET",
+            "/orgs/:orgId/pos/orders/:orderId/display-state",
+            "pos-sales.read",
+            "phase-2",
+        ),
+        route(
+            "GET",
+            "/orgs/:orgId/pos/products/:productId/upsell-suggestions",
+            "pos-sales.read",
+            "phase-2",
         ),
     ],
     accounting: [
@@ -1398,6 +1411,18 @@ export const ROUTE_INVENTORY: Record<string, RouteEntry[]> = {
             "hrm-payroll.manage",
             "batch-3",
         ),
+        route(
+            "GET",
+            "/orgs/:orgId/hrm/employees/:employeeId/shift-eligibility",
+            "hrm-payroll.read",
+            "phase-2",
+        ),
+        route(
+            "POST",
+            "/orgs/:orgId/hrm/payroll-runs/:runId/include-commissions",
+            "hrm-payroll.manage",
+            "phase-2",
+        ),
     ],
     performance: [
         route(
@@ -1489,6 +1514,48 @@ export const ROUTE_INVENTORY: Record<string, RouteEntry[]> = {
             "/orgs/:orgId/performance/employees/:employeeId/history",
             "performance.read",
             "batch-3",
+        ),
+        route(
+            "POST",
+            "/orgs/:orgId/performance/commission-rules",
+            "performance.manage",
+            "phase-2",
+        ),
+        route(
+            "GET",
+            "/orgs/:orgId/performance/commission-rules",
+            "performance.read",
+            "phase-2",
+        ),
+        route(
+            "GET",
+            "/orgs/:orgId/performance/commission-rules/:ruleId",
+            "performance.read",
+            "phase-2",
+        ),
+        route(
+            "PATCH",
+            "/orgs/:orgId/performance/commission-rules/:ruleId",
+            "performance.manage",
+            "phase-2",
+        ),
+        route(
+            "DELETE",
+            "/orgs/:orgId/performance/commission-rules/:ruleId",
+            "performance.manage",
+            "phase-2",
+        ),
+        route(
+            "GET",
+            "/orgs/:orgId/performance/commission-accruals",
+            "performance.read",
+            "phase-2",
+        ),
+        route(
+            "GET",
+            "/orgs/:orgId/performance/salespeople/:employeeId/sales-kpi",
+            "performance.read",
+            "phase-2",
         ),
     ],
     "projects-tasks": [
