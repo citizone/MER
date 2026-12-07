@@ -130,6 +130,54 @@ export interface JournalEntry {
 	createdAt: number;
 }
 
+/**
+ * One input (purchase) invoice the tenant has recorded, used by the
+ * ACC-EINVOICE-01 validation: a second invoice carrying the same
+ * number + supplier tax code is a duplicate and must not be posted.
+ */
+export interface InputInvoiceRecord {
+	tenantId: string;
+	invoiceNumber: string;
+	/** Supplier tax code (MST), normalized: digits and optional -NNN. */
+	supplierTaxCode: string;
+	supplierName?: string;
+	/** Grand total of the invoice, integer VND. */
+	totalAmount: number;
+	/** Where the record came from: a validation call or an AI proposal. */
+	source: "validation" | "ai-proposal";
+	/** Epoch milliseconds. */
+	recordedAt: number;
+}
+
+export type InputInvoiceIssueCode =
+	| "missing-invoice-number"
+	| "invalid-tax-code"
+	| "duplicate-invoice"
+	| "supplier-on-risk-list";
+
+export interface InputInvoiceIssue {
+	code: InputInvoiceIssueCode;
+	message: string;
+}
+
+/** Result of ACC-EINVOICE-01 validation: valid only with zero issues. */
+export interface InputInvoiceValidation {
+	valid: boolean;
+	invoiceNumber: string;
+	supplierTaxCode: string;
+	issues: InputInvoiceIssue[];
+}
+
+/**
+ * Vietnamese tax code (MST) shape: 10 digits for the head office,
+ * optionally followed by a dash and a 3-digit branch suffix.
+ */
+const TAX_CODE_PATTERN = /^\d{10}(-\d{3})?$/;
+
+export function isValidTaxCode(value: string): boolean {
+	return TAX_CODE_PATTERN.test(value.trim());
+}
+
 export function periodOf(dateMs: number): string {
 	return new Date(dateMs).toISOString().slice(0, 7);
 }

@@ -129,6 +129,31 @@ export class AccountingController {
 		return { data: this.accounting.getTrialBalance(orgId, { period }) };
 	}
 
+	/**
+	 * ACC-EINVOICE-01: validates a supplier invoice before posting —
+	 * duplicate number, MST shape, configured risk list. A result
+	 * with valid: false blocks the posting and carries the reasons.
+	 */
+	@Post("input-invoices/validate")
+	@SetMetadata(ACCOUNTING_PERMISSION, "accounting.manage")
+	async validateInputInvoice(
+		@Param("orgId", new ParseUUIDPipe()) orgId: string,
+		@Body()
+		body: {
+			invoiceNumber: string;
+			supplierTaxCode: string;
+			supplierName?: string;
+			totalAmount?: number;
+			actorId?: string;
+		},
+	) {
+		return {
+			data: this.accounting.validateInputInvoice(orgId, body, {
+				actorId: body.actorId,
+			}),
+		};
+	}
+
 	@Post("periods/:period/lock")
 	@SetMetadata(ACCOUNTING_PERMISSION, "accounting.manage")
 	async lockPeriod(

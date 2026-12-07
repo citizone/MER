@@ -13,11 +13,16 @@ export {
 	ACCOUNT_CODES,
 	DEFAULT_CHART_OF_ACCOUNTS,
 	isPeriod,
+	isValidTaxCode,
 	periodOf,
 } from "./domain/journal";
 export type {
 	AccountType,
 	ChartAccountSeed,
+	InputInvoiceIssue,
+	InputInvoiceIssueCode,
+	InputInvoiceRecord,
+	InputInvoiceValidation,
 	JournalEntry,
 	JournalEntryStatus,
 	JournalLine,

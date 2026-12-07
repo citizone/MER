@@ -7,9 +7,16 @@ import {
 } from "@mer/backend-platform";
 import type { AuditStore, PaginatedResult } from "@mer/backend-platform";
 import { OutboxStore } from "@mer/backend-platform/src/events/outbox";
-import { ACCOUNT_CODES, isPeriod, periodOf } from "../domain/journal";
+import {
+	ACCOUNT_CODES,
+	isPeriod,
+	isValidTaxCode,
+	periodOf,
+} from "../domain/journal";
 import type {
 	AccountType,
+	InputInvoiceIssue,
+	InputInvoiceValidation,
 	JournalEntry,
 	JournalLine,
 	LedgerAccount,
@@ -453,6 +460,119 @@ export class AccountingService {
 
 	isPeriodLocked(tenantId: string, period: string): boolean {
 		return this.store.isPeriodLocked(tenantId, period);
+	}
+
+	// ── Input-invoice validation (ACC-EINVOICE-01) ──────────────────────
+
+	/**
+	 * Validates a supplier (input) invoice BEFORE anything is posted
+	 * from it. Three blocking checks, each with its own reason:
+	 * the invoice number must be present, the supplier tax code must
+	 * have the Vietnamese MST shape, the pair (invoice number, tax
+	 * code) must not already be recorded for this tenant, and the
+	 * supplier must not sit on the tenant's configured risk list.
+	 * A valid invoice is recorded, which is what makes a later
+	 * resubmission of the same invoice a duplicate. An invalid result
+	 * blocks posting: callers (the AI proposal flow, future import
+	 * screens) must surface the issues instead of booking the invoice.
+	 */
+	validateInputInvoice(
+		tenantId: string,
+		input: {
+			invoiceNumber: string;
+			supplierTaxCode: string;
+			supplierName?: string;
+			totalAmount?: number;
+		},
+		options: CallOptions = {},
+	): InputInvoiceValidation {
+		const invoiceNumber = (input.invoiceNumber ?? "").trim();
+		const supplierTaxCode = (input.supplierTaxCode ?? "").trim();
+		const issues: InputInvoiceIssue[] = [];
+		if (invoiceNumber.length === 0) {
+			issues.push({
+				code: "missing-invoice-number",
+				message: "Input invoice carries no invoice number",
+			});
+		}
+		if (!isValidTaxCode(supplierTaxCode)) {
+			issues.push({
+				code: "invalid-tax-code",
+				message: `Supplier tax code "${supplierTaxCode}" is not a valid MST (10 digits, optional -NNN branch suffix)`,
+			});
+		}
+		if (invoiceNumber.length > 0 && isValidTaxCode(supplierTaxCode)) {
+			const duplicate = this.store.findInputInvoice(
+				tenantId,
+				invoiceNumber,
+				supplierTaxCode,
+			);
+			if (duplicate) {
+				issues.push({
+					code: "duplicate-invoice",
+					message: `Invoice ${invoiceNumber} from supplier ${supplierTaxCode} is already recorded; posting it again would double-book the payable`,
+				});
+			}
+			if (
+				this.store.listRiskSuppliers(tenantId).includes(supplierTaxCode)
+			) {
+				issues.push({
+					code: "supplier-on-risk-list",
+					message: `Supplier ${supplierTaxCode} is on the configured risk list; invoices from this supplier need manual review before posting`,
+				});
+			}
+		}
+		const valid = issues.length === 0;
+		if (valid) {
+			this.store.recordInputInvoice({
+				tenantId: tenantId.trim().toLowerCase(),
+				invoiceNumber,
+				supplierTaxCode,
+				supplierName: input.supplierName,
+				totalAmount: input.totalAmount ?? 0,
+				source: "validation",
+				recordedAt: Date.now(),
+			});
+		}
+		if (options.emitSideEffects !== false) {
+			this.deps.audit?.append({
+				tenantId: tenantId.trim().toLowerCase(),
+				actorId: options.actorId ?? "system",
+				action: "accounting.input-invoice-validated",
+				objectType: "input-invoice",
+				objectId: invoiceNumber || "(missing)",
+				correlationId: options.correlationId,
+				after: {
+					valid,
+					issueCodes: issues.map((issue) => issue.code),
+				},
+			});
+		}
+		return { valid, invoiceNumber, supplierTaxCode, issues };
+	}
+
+	/** Adds a supplier tax code to the tenant's configured risk list. */
+	flagRiskSupplier(
+		tenantId: string,
+		supplierTaxCode: string,
+		options: CallOptions = {},
+	): { supplierTaxCode: string; riskListed: true } {
+		const taxCode = assertNonEmptyString(
+			supplierTaxCode,
+			"supplierTaxCode",
+		);
+		this.store.addRiskSupplier(tenantId, taxCode);
+		if (options.emitSideEffects !== false) {
+			this.deps.audit?.append({
+				tenantId: tenantId.trim().toLowerCase(),
+				actorId: options.actorId ?? "system",
+				action: "accounting.supplier-risk-flagged",
+				objectType: "supplier",
+				objectId: taxCode,
+				correlationId: options.correlationId,
+			});
+		}
+		return { supplierTaxCode: taxCode, riskListed: true };
 	}
 
 	// ── Standardized sales postings (consumed from POS events) ─────────
