@@ -68,6 +68,54 @@ export interface CodRemittance {
 	createdAt: number;
 }
 
+/**
+ * Platform delivery fee table (GAP-10). One row prices a delivery by
+ * zone band, distance band and order-value band, with a surcharge for
+ * bulky parcels: fee = baseFee + perKmFee * distanceKm (+ bulky
+ * surcharge). Rows are the platform's own price list for in-house /
+ * flat-rate delivery; carrier-specific pricing lives in the
+ * logistics-fulfilment rate tables, which read these rows through
+ * `DeliveryCodService.quoteFee` when both modules are wired.
+ */
+export interface DeliveryFeeTable {
+	id: string;
+	tenantId: string;
+	name: string;
+	/** Zone the row prices; "*" prices every zone. */
+	zone: string;
+	minDistanceKm: number;
+	maxDistanceKm: number;
+	/** Order-value band the row applies to, integer VND. */
+	minOrderValue: number;
+	maxOrderValue?: number;
+	baseFee: number;
+	perKmFee: number;
+	bulkySurcharge: number;
+	active: boolean;
+	/** Epoch milliseconds. */
+	createdAt: number;
+	updatedAt: number;
+}
+
+/**
+ * Promised delivery window for a zone + distance band (GAP-10 SLA):
+ * an order accepted before `cutoffHour` (local, 0-23) is promised
+ * within `promisedHours`.
+ */
+export interface DeliverySlaWindow {
+	id: string;
+	tenantId: string;
+	name: string;
+	zone: string;
+	minDistanceKm: number;
+	maxDistanceKm: number;
+	promisedHours: number;
+	cutoffHour?: number;
+	active: boolean;
+	createdAt: number;
+	updatedAt: number;
+}
+
 export interface CodSummary {
 	shipperId?: string;
 	shipperName?: string;

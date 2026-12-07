@@ -11,7 +11,9 @@ export type {
 	CodStatus,
 	CodSummary,
 	Delivery,
+	DeliveryFeeTable,
 	DeliveryProof,
+	DeliverySlaWindow,
 	DeliverySourceType,
 	DeliveryStatus,
 } from "./domain/delivery-cod";

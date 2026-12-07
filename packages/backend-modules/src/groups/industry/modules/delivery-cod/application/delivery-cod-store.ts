@@ -1,4 +1,9 @@
-import type { CodRemittance, Delivery } from "../domain/delivery-cod";
+import type {
+	CodRemittance,
+	Delivery,
+	DeliveryFeeTable,
+	DeliverySlaWindow,
+} from "../domain/delivery-cod";
 
 /**
  * Storage contract for the delivery-cod module. The same interface is
@@ -11,6 +16,20 @@ export interface DeliveryCodStore {
 	findDelivery(tenantId: string, deliveryId: string): Delivery | undefined;
 	insertRemittance(remittance: CodRemittance): void;
 	listRemittances(tenantId: string): CodRemittance[];
+	insertFeeTable(row: DeliveryFeeTable): void;
+	updateFeeTable(row: DeliveryFeeTable): void;
+	listFeeTables(tenantId: string): DeliveryFeeTable[];
+	findFeeTable(
+		tenantId: string,
+		feeTableId: string,
+	): DeliveryFeeTable | undefined;
+	insertSlaWindow(window: DeliverySlaWindow): void;
+	updateSlaWindow(window: DeliverySlaWindow): void;
+	listSlaWindows(tenantId: string): DeliverySlaWindow[];
+	findSlaWindow(
+		tenantId: string,
+		slaWindowId: string,
+	): DeliverySlaWindow | undefined;
 	/** Next per-tenant delivery sequence (1-based). */
 	nextDeliverySequence(tenantId: string): number;
 }
@@ -23,6 +42,8 @@ function tenantKey(tenantId: string): string {
 export class InMemoryDeliveryCodStore implements DeliveryCodStore {
 	private readonly deliveries = new Map<string, Delivery[]>();
 	private readonly remittances = new Map<string, CodRemittance[]>();
+	private readonly feeTables = new Map<string, DeliveryFeeTable[]>();
+	private readonly slaWindows = new Map<string, DeliverySlaWindow[]>();
 	private readonly sequences = new Map<string, number>();
 
 	private push<T>(map: Map<string, T[]>, tenantId: string, row: T): void {
@@ -66,6 +87,42 @@ export class InMemoryDeliveryCodStore implements DeliveryCodStore {
 	}
 	listRemittances(tenantId: string): CodRemittance[] {
 		return this.all(this.remittances, tenantId);
+	}
+
+	insertFeeTable(row: DeliveryFeeTable): void {
+		this.push(this.feeTables, row.tenantId, row);
+	}
+	updateFeeTable(row: DeliveryFeeTable): void {
+		this.replace(this.feeTables, row.tenantId, row);
+	}
+	listFeeTables(tenantId: string): DeliveryFeeTable[] {
+		return this.all(this.feeTables, tenantId);
+	}
+	findFeeTable(
+		tenantId: string,
+		feeTableId: string,
+	): DeliveryFeeTable | undefined {
+		return this.listFeeTables(tenantId).find(
+			(row) => row.id === feeTableId,
+		);
+	}
+
+	insertSlaWindow(window: DeliverySlaWindow): void {
+		this.push(this.slaWindows, window.tenantId, window);
+	}
+	updateSlaWindow(window: DeliverySlaWindow): void {
+		this.replace(this.slaWindows, window.tenantId, window);
+	}
+	listSlaWindows(tenantId: string): DeliverySlaWindow[] {
+		return this.all(this.slaWindows, tenantId);
+	}
+	findSlaWindow(
+		tenantId: string,
+		slaWindowId: string,
+	): DeliverySlaWindow | undefined {
+		return this.listSlaWindows(tenantId).find(
+			(window) => window.id === slaWindowId,
+		);
 	}
 
 	nextDeliverySequence(tenantId: string): number {

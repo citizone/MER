@@ -1,10 +1,12 @@
 import {
 	Body,
 	Controller,
+	Delete,
 	Get,
 	Inject,
 	Param,
 	ParseUUIDPipe,
+	Patch,
 	Post,
 	Query,
 	SetMetadata,
@@ -217,6 +219,161 @@ export class DeliveryCodController {
 				{ shipperId, shipperName },
 				{ page, pageSize },
 			),
+		};
+	}
+
+	// ── Fee tables & SLA windows (GAP-10) ───────────────────────────────
+
+	@Post("fee-tables")
+	@SetMetadata(DELIVERY_COD_PERMISSION, "delivery-cod.manage")
+	async createFeeTable(
+		@Param("orgId", new ParseUUIDPipe()) orgId: string,
+		@Body()
+		body: {
+			name: string;
+			zone: string;
+			minDistanceKm: number;
+			maxDistanceKm: number;
+			minOrderValue?: number;
+			maxOrderValue?: number;
+			baseFee: number;
+			perKmFee?: number;
+			bulkySurcharge?: number;
+			actorId?: string;
+		},
+	) {
+		return {
+			data: this.delivery.createFeeTable(orgId, body, {
+				actorId: body.actorId,
+			}),
+		};
+	}
+
+	@Get("fee-tables")
+	@SetMetadata(DELIVERY_COD_PERMISSION, "delivery-cod.read")
+	async listFeeTables(
+		@Param("orgId", new ParseUUIDPipe()) orgId: string,
+		@Query("zone") zone?: string,
+	) {
+		return { data: this.delivery.listFeeTables(orgId, zone) };
+	}
+
+	@Get("fee-tables/:feeTableId")
+	@SetMetadata(DELIVERY_COD_PERMISSION, "delivery-cod.read")
+	async getFeeTable(
+		@Param("orgId", new ParseUUIDPipe()) orgId: string,
+		@Param("feeTableId", new ParseUUIDPipe()) feeTableId: string,
+	) {
+		return { data: this.delivery.getFeeTable(orgId, feeTableId) };
+	}
+
+	@Patch("fee-tables/:feeTableId")
+	@SetMetadata(DELIVERY_COD_PERMISSION, "delivery-cod.manage")
+	async updateFeeTable(
+		@Param("orgId", new ParseUUIDPipe()) orgId: string,
+		@Param("feeTableId", new ParseUUIDPipe()) feeTableId: string,
+		@Body()
+		body: {
+			name?: string;
+			baseFee?: number;
+			perKmFee?: number;
+			bulkySurcharge?: number;
+			active?: boolean;
+			actorId?: string;
+		},
+	) {
+		return {
+			data: this.delivery.updateFeeTable(orgId, feeTableId, body, {
+				actorId: body.actorId,
+			}),
+		};
+	}
+
+	@Delete("fee-tables/:feeTableId")
+	@SetMetadata(DELIVERY_COD_PERMISSION, "delivery-cod.manage")
+	async deleteFeeTable(
+		@Param("orgId", new ParseUUIDPipe()) orgId: string,
+		@Param("feeTableId", new ParseUUIDPipe()) feeTableId: string,
+		@Body() body: { actorId?: string } = {},
+	) {
+		return {
+			data: this.delivery.deleteFeeTable(orgId, feeTableId, {
+				actorId: body?.actorId,
+			}),
+		};
+	}
+
+	@Post("sla-windows")
+	@SetMetadata(DELIVERY_COD_PERMISSION, "delivery-cod.manage")
+	async createSlaWindow(
+		@Param("orgId", new ParseUUIDPipe()) orgId: string,
+		@Body()
+		body: {
+			name: string;
+			zone: string;
+			minDistanceKm: number;
+			maxDistanceKm: number;
+			promisedHours: number;
+			cutoffHour?: number;
+			actorId?: string;
+		},
+	) {
+		return {
+			data: this.delivery.createSlaWindow(orgId, body, {
+				actorId: body.actorId,
+			}),
+		};
+	}
+
+	@Get("sla-windows")
+	@SetMetadata(DELIVERY_COD_PERMISSION, "delivery-cod.read")
+	async listSlaWindows(
+		@Param("orgId", new ParseUUIDPipe()) orgId: string,
+		@Query("zone") zone?: string,
+	) {
+		return { data: this.delivery.listSlaWindows(orgId, zone) };
+	}
+
+	@Get("sla-windows/:slaWindowId")
+	@SetMetadata(DELIVERY_COD_PERMISSION, "delivery-cod.read")
+	async getSlaWindow(
+		@Param("orgId", new ParseUUIDPipe()) orgId: string,
+		@Param("slaWindowId", new ParseUUIDPipe()) slaWindowId: string,
+	) {
+		return { data: this.delivery.getSlaWindow(orgId, slaWindowId) };
+	}
+
+	@Patch("sla-windows/:slaWindowId")
+	@SetMetadata(DELIVERY_COD_PERMISSION, "delivery-cod.manage")
+	async updateSlaWindow(
+		@Param("orgId", new ParseUUIDPipe()) orgId: string,
+		@Param("slaWindowId", new ParseUUIDPipe()) slaWindowId: string,
+		@Body()
+		body: {
+			name?: string;
+			promisedHours?: number;
+			active?: boolean;
+			actorId?: string;
+		},
+	) {
+		return {
+			data: this.delivery.updateSlaWindow(orgId, slaWindowId, body, {
+				actorId: body.actorId,
+			}),
+		};
+	}
+
+	@Delete("sla-windows/:slaWindowId")
+	@SetMetadata(DELIVERY_COD_PERMISSION, "delivery-cod.manage")
+	async deleteSlaWindow(
+		@Param("orgId", new ParseUUIDPipe()) orgId: string,
+		@Param("slaWindowId", new ParseUUIDPipe()) slaWindowId: string,
+		@Body() body: { actorId?: string } = {},
+	) {
+		return {
+			data: this.delivery.deleteSlaWindow(orgId, slaWindowId, {
+				actorId: body?.actorId,
+			}),
 		};
 	}
 }

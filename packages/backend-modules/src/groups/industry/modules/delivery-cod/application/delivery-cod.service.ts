@@ -13,6 +13,8 @@ import type {
 	CodRemittance,
 	CodSummary,
 	Delivery,
+	DeliveryFeeTable,
+	DeliverySlaWindow,
 	DeliverySourceType,
 	DeliveryStatus,
 } from "../domain/delivery-cod";
@@ -569,6 +571,341 @@ export class DeliveryCodService {
 			matched.length,
 			query,
 		);
+	}
+
+	// ── Fee tables & SLA windows (GAP-10) ───────────────────────────────
+
+	createFeeTable(
+		tenantId: string,
+		input: {
+			name: string;
+			zone: string;
+			minDistanceKm: number;
+			maxDistanceKm: number;
+			minOrderValue?: number;
+			maxOrderValue?: number;
+			baseFee: number;
+			perKmFee?: number;
+			bulkySurcharge?: number;
+		},
+		options: CallOptions = {},
+	): DeliveryFeeTable {
+		const now = Date.now();
+		const row: DeliveryFeeTable = {
+			id: randomUUID(),
+			tenantId: tenantId.trim().toLowerCase(),
+			name: assertNonEmptyString(input.name, "name"),
+			zone: assertNonEmptyString(input.zone, "zone"),
+			minDistanceKm: input.minDistanceKm,
+			maxDistanceKm: input.maxDistanceKm,
+			minOrderValue: assertMoney(
+				input.minOrderValue ?? 0,
+				"minOrderValue",
+			),
+			maxOrderValue:
+				input.maxOrderValue !== undefined
+					? assertMoney(input.maxOrderValue, "maxOrderValue")
+					: undefined,
+			baseFee: assertMoney(input.baseFee, "baseFee"),
+			perKmFee: input.perKmFee ?? 0,
+			bulkySurcharge: assertMoney(
+				input.bulkySurcharge ?? 0,
+				"bulkySurcharge",
+			),
+			active: true,
+			createdAt: now,
+			updatedAt: now,
+		};
+		if (
+			!Number.isFinite(row.minDistanceKm) ||
+			!Number.isFinite(row.maxDistanceKm) ||
+			row.minDistanceKm < 0 ||
+			row.maxDistanceKm < row.minDistanceKm
+		) {
+			throw new ApiError(
+				"INVALID_FEE_RANGE",
+				"distance band must satisfy 0 <= minDistanceKm <= maxDistanceKm",
+				400,
+			);
+		}
+		this.store.insertFeeTable(row);
+		this.audit(
+			tenantId,
+			options,
+			"delivery-cod.fee-table-created",
+			row.id,
+			{
+				name: row.name,
+				zone: row.zone,
+			},
+		);
+		return row;
+	}
+
+	listFeeTables(tenantId: string, zone?: string): DeliveryFeeTable[] {
+		return this.store
+			.listFeeTables(tenantId)
+			.filter((row) => zone === undefined || row.zone === zone);
+	}
+
+	getFeeTable(tenantId: string, feeTableId: string): DeliveryFeeTable {
+		const row = this.store.findFeeTable(tenantId, feeTableId);
+		if (!row) {
+			throw new ApiError(
+				"FEE_TABLE_NOT_FOUND",
+				"Fee table not found",
+				404,
+			);
+		}
+		return row;
+	}
+
+	updateFeeTable(
+		tenantId: string,
+		feeTableId: string,
+		input: {
+			name?: string;
+			baseFee?: number;
+			perKmFee?: number;
+			bulkySurcharge?: number;
+			active?: boolean;
+		},
+		options: CallOptions = {},
+	): DeliveryFeeTable {
+		const row = this.getFeeTable(tenantId, feeTableId);
+		const updated: DeliveryFeeTable = {
+			...row,
+			name:
+				input.name !== undefined
+					? assertNonEmptyString(input.name, "name")
+					: row.name,
+			baseFee:
+				input.baseFee !== undefined
+					? assertMoney(input.baseFee, "baseFee")
+					: row.baseFee,
+			perKmFee: input.perKmFee ?? row.perKmFee,
+			bulkySurcharge:
+				input.bulkySurcharge !== undefined
+					? assertMoney(input.bulkySurcharge, "bulkySurcharge")
+					: row.bulkySurcharge,
+			active: input.active ?? row.active,
+			updatedAt: Date.now(),
+		};
+		this.store.updateFeeTable(updated);
+		this.audit(
+			tenantId,
+			options,
+			"delivery-cod.fee-table-updated",
+			updated.id,
+			{ active: updated.active },
+		);
+		return updated;
+	}
+
+	deleteFeeTable(
+		tenantId: string,
+		feeTableId: string,
+		options: CallOptions = {},
+	): DeliveryFeeTable {
+		// Soft delete: historical deliveries keep their priced rows.
+		return this.updateFeeTable(
+			tenantId,
+			feeTableId,
+			{ active: false },
+			options,
+		);
+	}
+
+	createSlaWindow(
+		tenantId: string,
+		input: {
+			name: string;
+			zone: string;
+			minDistanceKm: number;
+			maxDistanceKm: number;
+			promisedHours: number;
+			cutoffHour?: number;
+		},
+		options: CallOptions = {},
+	): DeliverySlaWindow {
+		const now = Date.now();
+		const window: DeliverySlaWindow = {
+			id: randomUUID(),
+			tenantId: tenantId.trim().toLowerCase(),
+			name: assertNonEmptyString(input.name, "name"),
+			zone: assertNonEmptyString(input.zone, "zone"),
+			minDistanceKm: input.minDistanceKm,
+			maxDistanceKm: input.maxDistanceKm,
+			promisedHours: input.promisedHours,
+			cutoffHour: input.cutoffHour,
+			active: true,
+			createdAt: now,
+			updatedAt: now,
+		};
+		if (
+			!Number.isFinite(window.minDistanceKm) ||
+			!Number.isFinite(window.maxDistanceKm) ||
+			window.minDistanceKm < 0 ||
+			window.maxDistanceKm < window.minDistanceKm ||
+			!Number.isFinite(window.promisedHours) ||
+			window.promisedHours <= 0
+		) {
+			throw new ApiError(
+				"INVALID_SLA_RANGE",
+				"SLA window needs a valid distance band and promisedHours > 0",
+				400,
+			);
+		}
+		if (
+			window.cutoffHour !== undefined &&
+			(!Number.isInteger(window.cutoffHour) ||
+				window.cutoffHour < 0 ||
+				window.cutoffHour > 23)
+		) {
+			throw new ApiError(
+				"INVALID_CUTOFF_HOUR",
+				"cutoffHour must be an hour of day, 0-23",
+				400,
+			);
+		}
+		this.store.insertSlaWindow(window);
+		this.audit(
+			tenantId,
+			options,
+			"delivery-cod.sla-window-created",
+			window.id,
+			{ name: window.name, zone: window.zone },
+		);
+		return window;
+	}
+
+	listSlaWindows(tenantId: string, zone?: string): DeliverySlaWindow[] {
+		return this.store
+			.listSlaWindows(tenantId)
+			.filter((window) => zone === undefined || window.zone === zone);
+	}
+
+	getSlaWindow(tenantId: string, slaWindowId: string): DeliverySlaWindow {
+		const window = this.store.findSlaWindow(tenantId, slaWindowId);
+		if (!window) {
+			throw new ApiError(
+				"SLA_WINDOW_NOT_FOUND",
+				"SLA window not found",
+				404,
+			);
+		}
+		return window;
+	}
+
+	updateSlaWindow(
+		tenantId: string,
+		slaWindowId: string,
+		input: { name?: string; promisedHours?: number; active?: boolean },
+		options: CallOptions = {},
+	): DeliverySlaWindow {
+		const window = this.getSlaWindow(tenantId, slaWindowId);
+		const updated: DeliverySlaWindow = {
+			...window,
+			name:
+				input.name !== undefined
+					? assertNonEmptyString(input.name, "name")
+					: window.name,
+			promisedHours: input.promisedHours ?? window.promisedHours,
+			active: input.active ?? window.active,
+			updatedAt: Date.now(),
+		};
+		this.store.updateSlaWindow(updated);
+		this.audit(
+			tenantId,
+			options,
+			"delivery-cod.sla-window-updated",
+			updated.id,
+			{ active: updated.active },
+		);
+		return updated;
+	}
+
+	deleteSlaWindow(
+		tenantId: string,
+		slaWindowId: string,
+		options: CallOptions = {},
+	): DeliverySlaWindow {
+		return this.updateSlaWindow(
+			tenantId,
+			slaWindowId,
+			{ active: false },
+			options,
+		);
+	}
+
+	/**
+	 * Prices one parcel against the GAP-10 tables: the cheapest active
+	 * fee row whose zone (or "*"), distance band and order-value band
+	 * all match, plus the tightest matching SLA promise. This is the
+	 * read the logistics-fulfilment rate quotes consume.
+	 */
+	quoteFee(
+		tenantId: string,
+		input: {
+			zone: string;
+			distanceKm: number;
+			orderValue: number;
+			bulky?: boolean;
+		},
+	):
+		| {
+				feeTableId: string;
+				fee: number;
+				slaWindowId?: string;
+				promisedHours?: number;
+		  }
+		| undefined {
+		const matches = this.store
+			.listFeeTables(tenantId)
+			.filter((row) => {
+				if (!row.active) return false;
+				if (row.zone !== input.zone && row.zone !== "*") return false;
+				if (
+					input.distanceKm < row.minDistanceKm ||
+					input.distanceKm > row.maxDistanceKm
+				)
+					return false;
+				if (input.orderValue < row.minOrderValue) return false;
+				if (
+					row.maxOrderValue !== undefined &&
+					input.orderValue >= row.maxOrderValue
+				)
+					return false;
+				return true;
+			})
+			.map((row) => ({
+				row,
+				fee:
+					row.baseFee +
+					row.perKmFee * input.distanceKm +
+					(input.bulky ? row.bulkySurcharge : 0),
+			}))
+			.sort((a, b) => a.fee - b.fee);
+		const best = matches[0];
+		if (!best) return undefined;
+		const sla = this.store
+			.listSlaWindows(tenantId)
+			.filter((window) => {
+				if (!window.active) return false;
+				if (window.zone !== input.zone && window.zone !== "*")
+					return false;
+				return (
+					input.distanceKm >= window.minDistanceKm &&
+					input.distanceKm <= window.maxDistanceKm
+				);
+			})
+			.sort((a, b) => a.promisedHours - b.promisedHours)[0];
+		return {
+			feeTableId: best.row.id,
+			fee: Math.round(best.fee),
+			slaWindowId: sla?.id,
+			promisedHours: sla?.promisedHours,
+		};
 	}
 
 	// ── Internals ───────────────────────────────────────────────────────
