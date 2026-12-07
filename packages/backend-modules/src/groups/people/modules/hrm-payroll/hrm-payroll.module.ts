@@ -19,30 +19,30 @@ import { HrmPayrollController } from "./presentation/http/hrm-payroll.controller
  * them.
  */
 @Module({
-    imports: [AuditActivityModule, AccountingModule],
-    controllers: [HrmPayrollController],
-    providers: [
-        {
-            provide: InMemoryHrmPayrollStore,
-            useFactory: () => new InMemoryHrmPayrollStore(),
-        },
-        { provide: OutboxStore, useFactory: () => new OutboxStore() },
-        {
-            provide: HrmPayrollService,
-            inject: [
-                InMemoryHrmPayrollStore,
-                AuditStore,
-                OutboxStore,
-                AccountingService,
-            ],
-            useFactory: (
-                store: InMemoryHrmPayrollStore,
-                audit: AuditStore,
-                outbox: OutboxStore,
-                accounting: AccountingService,
-            ) => new HrmPayrollService(store, { audit, outbox, accounting }),
-        },
-    ],
-    exports: [HrmPayrollService, InMemoryHrmPayrollStore],
+	imports: [AuditActivityModule, AccountingModule],
+	controllers: [HrmPayrollController],
+	providers: [
+		{
+			provide: InMemoryHrmPayrollStore,
+			useFactory: () => new InMemoryHrmPayrollStore(),
+		},
+		{ provide: OutboxStore, useFactory: () => new OutboxStore() },
+		{
+			provide: HrmPayrollService,
+			inject: [
+				InMemoryHrmPayrollStore,
+				AuditStore,
+				OutboxStore,
+				AccountingService,
+			],
+			useFactory: (
+				store: InMemoryHrmPayrollStore,
+				audit: AuditStore,
+				outbox: OutboxStore,
+				accounting: AccountingService,
+			) => new HrmPayrollService(store, { audit, outbox, accounting }),
+		},
+	],
+	exports: [HrmPayrollService, InMemoryHrmPayrollStore],
 })
 export class HrmPayrollModule {}

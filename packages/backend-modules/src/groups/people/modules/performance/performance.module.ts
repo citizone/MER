@@ -15,30 +15,30 @@ import { PerformanceController } from "./presentation/http/performance.controlle
  * module's OutboxStore (batch-1/2 pattern).
  */
 @Module({
-    imports: [AuditActivityModule, HrmPayrollModule],
-    controllers: [PerformanceController],
-    providers: [
-        {
-            provide: InMemoryPerformanceStore,
-            useFactory: () => new InMemoryPerformanceStore(),
-        },
-        { provide: OutboxStore, useFactory: () => new OutboxStore() },
-        {
-            provide: PerformanceService,
-            inject: [
-                InMemoryPerformanceStore,
-                AuditStore,
-                OutboxStore,
-                HrmPayrollService,
-            ],
-            useFactory: (
-                store: InMemoryPerformanceStore,
-                audit: AuditStore,
-                outbox: OutboxStore,
-                hrm: HrmPayrollService,
-            ) => new PerformanceService(store, { audit, outbox, hrm }),
-        },
-    ],
-    exports: [PerformanceService, InMemoryPerformanceStore],
+	imports: [AuditActivityModule, HrmPayrollModule],
+	controllers: [PerformanceController],
+	providers: [
+		{
+			provide: InMemoryPerformanceStore,
+			useFactory: () => new InMemoryPerformanceStore(),
+		},
+		{ provide: OutboxStore, useFactory: () => new OutboxStore() },
+		{
+			provide: PerformanceService,
+			inject: [
+				InMemoryPerformanceStore,
+				AuditStore,
+				OutboxStore,
+				HrmPayrollService,
+			],
+			useFactory: (
+				store: InMemoryPerformanceStore,
+				audit: AuditStore,
+				outbox: OutboxStore,
+				hrm: HrmPayrollService,
+			) => new PerformanceService(store, { audit, outbox, hrm }),
+		},
+	],
+	exports: [PerformanceService, InMemoryPerformanceStore],
 })
 export class PerformanceModule {}
