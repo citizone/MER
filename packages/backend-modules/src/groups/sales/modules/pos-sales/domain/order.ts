@@ -15,6 +15,12 @@ export interface Shift {
 	id: string;
 	tenantId: string;
 	cashierId: string;
+	/**
+	 * HR-SHIFT-01: HRM employee id behind this shift, when the caller
+	 * supplied one at opening. Opening validates the employee's HR
+	 * shift eligibility (active contract, not on approved leave).
+	 */
+	employeeId?: string;
 	status: ShiftStatus;
 	openingCash: number;
 	openedAt: number;
@@ -57,6 +63,29 @@ export interface PosOrder {
 	createdBy?: string;
 	/** Epoch milliseconds. */
 	createdAt: number;
+	/**
+	 * GAP-19: HRM employee id of the salesperson who made the sale.
+	 * Drives commission accrual in the performance module; a plain ID
+	 * reference — the employee record stays in HRM.
+	 */
+	salespersonId?: string;
+	/**
+	 * Phase-2: finance-receivables installment contract this order is
+	 * settled under (ID reference only; FIN owns the contract, POS
+	 * never copies its terms).
+	 */
+	installmentContractId?: string;
+	/** Loyalty points the customer spent at this checkout (GAP-06 ledger). */
+	pointsSpent?: number;
+	/** VND value of the points spend, already inside discountTotal. */
+	pointsDiscount?: number;
+	/**
+	 * Tier-benefit discount (VND) applied from the customer's CRM
+	 * effective tier, already inside discountTotal; the tier itself is
+	 * snapshotted so the receipt can explain the benefit later.
+	 */
+	tierDiscount?: number;
+	tierApplied?: string;
 }
 
 export interface PosReturn {
@@ -81,6 +110,41 @@ export interface OrderTotals {
 	discountTotal: number;
 	vatAmount: number;
 	total: number;
+}
+
+/**
+ * POS-UPSELL-01: one deterministic upsell suggestion for a product,
+ * derived from catalog master data (shared category and/or brand).
+ * `available` is present only when the caller asked for a warehouse.
+ */
+export interface UpsellSuggestion {
+	productId: string;
+	sku: string;
+	name: string;
+	reason: "same-category" | "same-brand" | "same-category-and-brand";
+	available?: number;
+}
+
+/**
+ * POS-DEVICE-01: the customer-facing display state of an order — what
+ * a second screen polls while the cashier works. Amounts are exactly
+ * the order's own totals, never recomputed.
+ */
+export interface OrderDisplayState {
+	orderId: string;
+	status: OrderStatus;
+	lines: OrderLine[];
+	/** VAT base after order-level loyalty/tier discounts. */
+	subtotal: number;
+	discountTotal: number;
+	vatAmount: number;
+	total: number;
+	paymentMethod: PaymentMethod;
+	pointsSpent?: number;
+	pointsDiscount?: number;
+	tierDiscount?: number;
+	/** Epoch milliseconds of the order (the display's freshness stamp). */
+	updatedAt: number;
 }
 
 /** How an exchange settles financially: positive difference is paid by the customer, negative is refunded. */

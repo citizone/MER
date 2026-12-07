@@ -13,6 +13,7 @@ import type {
 } from "@mer/backend-platform/src/events/event-registry";
 import { CatalogInventoryService } from "../../../../supply/modules/catalog-inventory/public";
 import { CustomerCrmService } from "../../customer-crm/public";
+import { PerformanceService } from "../../../../people/modules/performance/public";
 import {
 	AccountingService,
 	periodOf,
@@ -33,6 +34,12 @@ export interface PosCheckoutDeps {
 	outbox: OutboxStore;
 	audit: AuditStore;
 	traces?: TraceStore;
+	/**
+	 * Phase-2 (Batch 1): when wired, a completed order carrying a
+	 * salespersonId accrues its sales commission in the performance
+	 * module through the pos.order-completed handler below.
+	 */
+	performance?: PerformanceService;
 }
 
 export interface CheckoutInput {
@@ -46,6 +53,25 @@ export interface CheckoutInput {
 	vatRate?: number;
 	actorId: string;
 	correlationId?: string;
+	/** GAP-19: HRM employee who made the sale (commission + KPI). */
+	salespersonId?: string;
+	/**
+	 * Phase-2: finance-receivables installment contract this sale is
+	 * settled under. Stored on the order and carried by the
+	 * order-completed event as an ID reference only.
+	 */
+	installmentContractId?: string;
+	/**
+	 * Loyalty points the customer spends at this checkout (CRM points
+	 * ledger, GAP-06). Their VND value becomes an order-level discount.
+	 * Requires an identified customer.
+	 */
+	pointsToSpend?: number;
+	/**
+	 * Apply the customer's CRM tier benefit (GAP-05 effective-tier
+	 * category discount, 'default' category) as an order-level discount.
+	 */
+	applyTierBenefits?: boolean;
 }
 
 export interface ReturnInput {
@@ -133,6 +159,40 @@ export class PosCheckoutService {
 				409,
 			);
 		}
+		// Loyalty inputs are validated before any write, like everything
+		// else in this step: spending points needs an identified customer,
+		// and the tier benefit is priced off the CRM benefit view (the
+		// 'default' category rate) so POS never keeps its own tier table.
+		if (
+			input.pointsToSpend !== undefined &&
+			(!Number.isInteger(input.pointsToSpend) || input.pointsToSpend <= 0)
+		) {
+			throw new ApiError(
+				"INVALID_POINTS",
+				"pointsToSpend must be a positive integer",
+				400,
+			);
+		}
+		if (input.pointsToSpend !== undefined && customer.isWalkIn) {
+			throw new ApiError(
+				"POINTS_REQUIRE_CUSTOMER",
+				"Spending loyalty points requires an identified customer",
+				400,
+			);
+		}
+		let tierDiscount = 0;
+		let tierApplied: string | undefined;
+		if (input.applyTierBenefits && !customer.isWalkIn) {
+			const benefits = crm.getCustomerBenefits(tenantId, customer.id);
+			const percent =
+				benefits.discountPercent ??
+				benefits.discountPercentByCategory["default"] ??
+				0;
+			if (percent > 0) {
+				tierDiscount = Math.round((totals.subtotal * percent) / 100);
+				tierApplied = benefits.effectiveTier;
+			}
+		}
 
 		const orderId = randomUUID();
 		const deducted: { sku: string; quantity: number }[] = [];
@@ -155,6 +215,51 @@ export class PosCheckoutService {
 				}
 			});
 
+			// 2b) Spend the customer's loyalty points. The CRM ledger is
+			//     idempotent by (spend, order id), so a replayed checkout
+			//     never spends twice; if the spend throws, the catch below
+			//     still compensates the stock deducted in step 2.
+			let pointsDiscount = 0;
+			if (input.pointsToSpend !== undefined) {
+				const spend = await this.step(
+					tenantId,
+					correlationId,
+					"crm.points-spend",
+					() =>
+						crm.recordPointsSpend(
+							tenantId,
+							{
+								customerId: customer.id,
+								points: input.pointsToSpend!,
+								reference: orderId,
+							},
+							{
+								actorId: input.actorId,
+								correlationId,
+								emitSideEffects: false,
+							},
+						),
+				);
+				pointsDiscount = Math.min(
+					spend.vndValue,
+					totals.subtotal - tierDiscount,
+				);
+				audit.append({
+					tenantId: customer.tenantId,
+					actorId: input.actorId,
+					action: "crm.points-spent",
+					objectType: "customer",
+					objectId: customer.id,
+					correlationId,
+					metadata: {
+						orderId,
+						points: input.pointsToSpend,
+						vndValue: spend.vndValue,
+						pointsDiscount,
+					},
+				});
+			}
+
 			// 3) Record the order and the payment.
 			const order = await this.step(
 				tenantId,
@@ -171,6 +276,16 @@ export class PosCheckoutService {
 						paymentMethod: input.paymentMethod,
 						correlationId,
 						createdBy: input.actorId,
+						salespersonId: input.salespersonId,
+						installmentContractId: input.installmentContractId,
+						pointsSpent: input.pointsToSpend,
+						pointsDiscount:
+							input.pointsToSpend === undefined
+								? undefined
+								: pointsDiscount,
+						tierDiscount:
+							tierDiscount > 0 ? tierDiscount : undefined,
+						tierApplied,
 					}),
 			);
 
@@ -262,6 +377,9 @@ export class PosCheckoutService {
 				total: order.total,
 				paymentMethod: input.paymentMethod,
 				lineCount: order.lines.length,
+				salespersonId: order.salespersonId,
+				pointsSpent: order.pointsSpent,
+				installmentContractId: order.installmentContractId,
 			};
 			outbox.append({
 				type: "pos.order-completed",
@@ -527,6 +645,46 @@ export class PosCheckoutService {
 				correlationId: envelope.correlationId,
 				metadata: { orderId: payload.orderId, total: payload.total },
 			});
+		});
+
+		// Phase-2 (Batch 1): the sales→payroll spine. An order carrying
+		// a salespersonId accrues its commission in the performance
+		// module (idempotent by order id there); payroll later pulls the
+		// accrual into a run through the performance service.
+		outbox.subscribe("pos.order-completed", (envelope) => {
+			const performance = this.deps.performance;
+			const payload = envelope.payload as PosOrderCompletedPayload;
+			if (!performance || !payload.salespersonId) return;
+			const accrual = performance.accrueCommissionForOrder(
+				envelope.tenantId,
+				{
+					orderId: payload.orderId,
+					salespersonId: payload.salespersonId,
+					total: payload.total,
+					occurredAt: envelope.occurredAt,
+				},
+				{
+					actorId: envelope.actorId,
+					correlationId: envelope.correlationId,
+					emitSideEffects: false,
+				},
+			);
+			if (accrual) {
+				audit.append({
+					tenantId: envelope.tenantId,
+					actorId: envelope.actorId ?? "system",
+					action: "performance.commission-accrued",
+					objectType: "commission-accrual",
+					objectId: accrual.id,
+					correlationId: envelope.correlationId,
+					after: {
+						salespersonId: accrual.salespersonId,
+						orderId: accrual.orderId,
+						amount: accrual.amount,
+						ruleId: accrual.ruleId,
+					},
+				});
+			}
 		});
 
 		outbox.subscribe("pos.order-returned", (envelope) => {

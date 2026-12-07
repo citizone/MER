@@ -17,6 +17,8 @@ import { POS_SALES_PERMISSION } from "./permission";
 interface OpenShiftBody {
 	cashierId: string;
 	openingCash: number;
+	/** HR-SHIFT-01: HRM employee behind the shift (eligibility-checked). */
+	employeeId?: string;
 	actorId?: string;
 }
 
@@ -28,6 +30,14 @@ interface CheckoutBody {
 	paymentMethod: PaymentMethod;
 	vatRate?: number;
 	actorId?: string;
+	/** GAP-19: HRM employee who made the sale. */
+	salespersonId?: string;
+	/** Phase-2: FIN installment contract linked by ID only. */
+	installmentContractId?: string;
+	/** Loyalty points spent at this checkout (CRM points ledger). */
+	pointsToSpend?: number;
+	/** Apply the customer's CRM tier benefit as an order discount. */
+	applyTierBenefits?: boolean;
 }
 
 interface ReturnBody {
@@ -169,6 +179,33 @@ export class PosSalesController {
 		@Param("orderId", new ParseUUIDPipe()) orderId: string,
 	) {
 		return { data: this.pos.getReceipt(orgId, orderId) };
+	}
+
+	/** POS-DEVICE-01: live state for the customer-facing second screen. */
+	@Get("orders/:orderId/display-state")
+	@SetMetadata(POS_SALES_PERMISSION, "pos-sales.read")
+	async displayState(
+		@Param("orgId", new ParseUUIDPipe()) orgId: string,
+		@Param("orderId", new ParseUUIDPipe()) orderId: string,
+	) {
+		return { data: this.pos.getOrderDisplayState(orgId, orderId) };
+	}
+
+	/** POS-UPSELL-01: rule-based upsell suggestions for a catalog product. */
+	@Get("products/:productId/upsell-suggestions")
+	@SetMetadata(POS_SALES_PERMISSION, "pos-sales.read")
+	async upsellSuggestions(
+		@Param("orgId", new ParseUUIDPipe()) orgId: string,
+		@Param("productId", new ParseUUIDPipe()) productId: string,
+		@Query("warehouseId") warehouseId?: string,
+		@Query("limit") limit?: string,
+	) {
+		return {
+			data: await this.pos.getUpsellSuggestions(orgId, productId, {
+				warehouseId,
+				limit: limit === undefined ? undefined : Number(limit),
+			}),
+		};
 	}
 
 	@Post("orders/:orderId/returns")

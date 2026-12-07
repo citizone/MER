@@ -8,9 +8,12 @@ import {
 } from "@mer/backend-platform";
 import type { AuditStore, PaginatedResult } from "@mer/backend-platform";
 import { OutboxStore } from "@mer/backend-platform/src/events/outbox";
-import { SupportWarrantyService } from "../../../operations/modules/support-warranty/public";
-import { CatalogInventoryService } from "../../../supply/modules/catalog-inventory/public";
+import { SupportWarrantyService } from "../../../../operations/modules/support-warranty/public";
+import { CatalogInventoryService } from "../../../../supply/modules/catalog-inventory/public";
+import { ManageProducts } from "../../../../ecommerce/modules/catalog/public";
+import { HrmPayrollService } from "../../../../people/modules/hrm-payroll/public";
 import type {
+	OrderDisplayState,
 	OrderLineInput,
 	OrderTotals,
 	PaymentMethod,
@@ -19,6 +22,7 @@ import type {
 	PosOrder,
 	PosReturn,
 	Shift,
+	UpsellSuggestion,
 } from "../domain/order";
 import type { PosStore } from "./pos-store";
 
@@ -34,6 +38,18 @@ export interface PosServiceDeps {
 	warranty?: SupportWarrantyService;
 	/** GAP-12: buy-back units are received into stock through INV. */
 	inventory?: CatalogInventoryService;
+	/**
+	 * POS-UPSELL-01: catalog master data (category/brand relations) the
+	 * upsell suggestions are derived from. Without it the suggestions
+	 * endpoint reports itself unavailable instead of guessing.
+	 */
+	catalog?: ManageProducts;
+	/**
+	 * HR-SHIFT-01: HRM owns the employee's shift eligibility (active
+	 * contract, approved leave). When wired, opening a shift with an
+	 * employeeId is refused for ineligible employees.
+	 */
+	hrm?: HrmPayrollService;
 }
 
 const DAY_MS = 86_400_000;
@@ -135,10 +151,30 @@ export class PosSalesService {
 
 	openShift(
 		tenantId: string,
-		input: { cashierId: string; openingCash: number },
+		input: { cashierId: string; openingCash: number; employeeId?: string },
 		options: CallOptions = {},
 	): Shift {
 		const openingCash = assertMoney(input.openingCash, "openingCash");
+		// HR-SHIFT-01: a shift opened for an HRM employee must belong to
+		// someone allowed to work today (active + active contract + not
+		// on approved leave). HRM decides; POS only enforces the verdict.
+		if (input.employeeId !== undefined && this.deps.hrm) {
+			const eligibility = this.deps.hrm.getShiftEligibility(
+				tenantId,
+				input.employeeId,
+			);
+			if (!eligibility.eligible) {
+				throw new ApiError(
+					"SHIFT_NOT_ELIGIBLE",
+					"Employee is not eligible to open a POS shift",
+					409,
+					{
+						employeeId: input.employeeId,
+						reasons: eligibility.reasons,
+					},
+				);
+			}
+		}
 		const existing = this.store
 			.listShifts(tenantId)
 			.find(
@@ -160,6 +196,7 @@ export class PosSalesService {
 			id: randomUUID(),
 			tenantId: tenantId.trim().toLowerCase(),
 			cashierId: input.cashierId,
+			employeeId: input.employeeId,
 			status: "open",
 			openingCash,
 			openedAt: Date.now(),
@@ -310,9 +347,43 @@ export class PosSalesService {
 			paymentMethod: PaymentMethod;
 			correlationId: string;
 			createdBy?: string;
+			/** GAP-19: HRM employee who made the sale. */
+			salespersonId?: string;
+			/** Phase-2: FIN installment contract linked by ID only. */
+			installmentContractId?: string;
+			/** Loyalty points spent at this checkout (CRM ledger). */
+			pointsSpent?: number;
+			/** VND value of the points spend (order-level discount). */
+			pointsDiscount?: number;
+			/** Tier-benefit discount (VND) from the CRM effective tier. */
+			tierDiscount?: number;
+			tierApplied?: string;
 		},
 	): PosOrder {
 		const totals = computeOrderTotals(input.lines, input.vatRate);
+		// Order-level loyalty/tier discounts reduce the VAT base: the
+		// order subtotal is what remains payable for the goods, so VAT,
+		// the accounting journal and the CRM purchase all read the same
+		// net numbers. Line discounts stay inside discountTotal as well.
+		const pointsDiscount = assertMoney(
+			input.pointsDiscount ?? 0,
+			"pointsDiscount",
+		);
+		const tierDiscount = assertMoney(
+			input.tierDiscount ?? 0,
+			"tierDiscount",
+		);
+		const orderDiscount = pointsDiscount + tierDiscount;
+		if (orderDiscount > totals.subtotal) {
+			throw new ApiError(
+				"INVALID_DISCOUNT",
+				"points/tier discounts cannot exceed the order subtotal",
+				400,
+				{ subtotal: totals.subtotal, orderDiscount },
+			);
+		}
+		const subtotal = totals.subtotal - orderDiscount;
+		const vatAmount = Math.round(subtotal * input.vatRate);
 		const order: PosOrder = {
 			id: input.id ?? randomUUID(),
 			tenantId: tenantId.trim().toLowerCase(),
@@ -320,19 +391,126 @@ export class PosSalesService {
 			customerId: input.customerId,
 			warehouseId: input.warehouseId,
 			lines: totals.lines,
-			subtotal: totals.subtotal,
-			discountTotal: totals.discountTotal,
+			subtotal,
+			discountTotal: totals.discountTotal + orderDiscount,
 			vatRate: input.vatRate,
-			vatAmount: totals.vatAmount,
-			total: totals.total,
+			vatAmount,
+			total: subtotal + vatAmount,
 			paymentMethod: input.paymentMethod,
 			status: "completed",
 			correlationId: input.correlationId,
 			createdBy: input.createdBy,
 			createdAt: Date.now(),
+			salespersonId: input.salespersonId,
+			installmentContractId: input.installmentContractId,
+			pointsSpent: input.pointsSpent,
+			pointsDiscount:
+				input.pointsDiscount === undefined ? undefined : pointsDiscount,
+			tierDiscount:
+				input.tierDiscount === undefined ? undefined : tierDiscount,
+			tierApplied: input.tierApplied,
 		};
 		this.store.insertOrder(order);
 		return order;
+	}
+
+	/**
+	 * POS-DEVICE-01: the customer-display state of an order. A pure
+	 * projection of the stored order — the second screen polls this and
+	 * renders exactly what the receipt will show.
+	 */
+	getOrderDisplayState(tenantId: string, orderId: string): OrderDisplayState {
+		const order = this.getOrder(tenantId, orderId);
+		return {
+			orderId: order.id,
+			status: order.status,
+			lines: order.lines,
+			subtotal: order.subtotal,
+			discountTotal: order.discountTotal,
+			vatAmount: order.vatAmount,
+			total: order.total,
+			paymentMethod: order.paymentMethod,
+			pointsSpent: order.pointsSpent,
+			pointsDiscount: order.pointsDiscount,
+			tierDiscount: order.tierDiscount,
+			updatedAt: order.createdAt,
+		};
+	}
+
+	/**
+	 * POS-UPSELL-01: deterministic upsell suggestions for a catalog
+	 * product. Rule-based only (no ML, no randomness): products sharing
+	 * the category score highest, then products sharing the brand; when
+	 * a warehouse is given, suggestions are restricted to SKUs with
+	 * available stock there and annotated with that availability.
+	 * Ordering is stable: score desc, available desc, name asc.
+	 */
+	async getUpsellSuggestions(
+		tenantId: string,
+		productId: string,
+		options: { warehouseId?: string; limit?: number } = {},
+	): Promise<{ productId: string; suggestions: UpsellSuggestion[] }> {
+		if (!this.deps.catalog) {
+			throw new ApiError(
+				"UPSELL_UNAVAILABLE",
+				"Upsell suggestions need the catalog module to be wired",
+				501,
+			);
+		}
+		const catalog = this.deps.catalog;
+		const base = await catalog.get(tenantId, productId);
+		const limit = Math.min(Math.max(options.limit ?? 5, 1), 20);
+		const listed = await catalog.list(
+			tenantId,
+			{ status: "active" },
+			{ page: 1, pageSize: 100 },
+		);
+		const scored: (UpsellSuggestion & { score: number })[] = [];
+		for (const candidate of listed.items) {
+			if (candidate.id === base.id) continue;
+			const sameCategory =
+				base.categoryId !== undefined &&
+				candidate.categoryId === base.categoryId;
+			const sameBrand =
+				base.brandId !== undefined &&
+				candidate.brandId === base.brandId;
+			if (!sameCategory && !sameBrand) continue;
+			let available: number | undefined;
+			if (options.warehouseId !== undefined && this.deps.inventory) {
+				const stock = this.deps.inventory.getBalance(
+					tenantId,
+					options.warehouseId,
+					candidate.sku,
+				).available;
+				if (stock <= 0) continue;
+				available = stock;
+			}
+			scored.push({
+				productId: candidate.id,
+				sku: candidate.sku,
+				name: candidate.name,
+				reason:
+					sameCategory && sameBrand
+						? "same-category-and-brand"
+						: sameCategory
+							? "same-category"
+							: "same-brand",
+				available,
+				score: (sameCategory ? 2 : 0) + (sameBrand ? 1 : 0),
+			});
+		}
+		scored.sort(
+			(a, b) =>
+				b.score - a.score ||
+				(b.available ?? 0) - (a.available ?? 0) ||
+				(a.name < b.name ? -1 : a.name > b.name ? 1 : 0),
+		);
+		return {
+			productId: base.id,
+			suggestions: scored
+				.slice(0, limit)
+				.map(({ score: _score, ...suggestion }) => suggestion),
+		};
 	}
 
 	getOrder(tenantId: string, orderId: string): PosOrder {

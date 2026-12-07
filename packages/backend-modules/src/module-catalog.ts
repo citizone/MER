@@ -173,7 +173,14 @@ export const MODULE_CATALOG: readonly ModuleClassification[] = [
 		group: "D",
 		tier: "core",
 		packageTiers: ALL_PACKAGE_TIERS,
-		dependencies: ["catalog-inventory", "customer-crm", "accounting"],
+		dependencies: [
+			"catalog-inventory",
+			"customer-crm",
+			"accounting",
+			"catalog",
+			"hrm-payroll",
+			"performance",
+		],
 		folder: "sales",
 	},
 	{

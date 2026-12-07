@@ -17,6 +17,7 @@ export { InMemoryPosStore } from "./application/pos-store";
 export type { PosStore } from "./application/pos-store";
 export type {
 	ExchangeSettlement,
+	OrderDisplayState,
 	OrderLine,
 	OrderLineInput,
 	OrderStatus,
@@ -28,5 +29,6 @@ export type {
 	PosReturn,
 	Shift,
 	ShiftStatus,
+	UpsellSuggestion,
 } from "./domain/order";
 export { POS_SALES_PERMISSION } from "./presentation/http/permission";

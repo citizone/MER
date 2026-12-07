@@ -27,6 +27,16 @@ export interface PosOrderCompletedPayload {
 	total: number;
 	paymentMethod: string;
 	lineCount: number;
+	/**
+	 * Phase-2 / GAP-19 optional extensions (absent on orders completed
+	 * before the sales→payroll spine): the HRM employee who sold, the
+	 * loyalty points the customer spent at this checkout and the
+	 * finance-receivables installment contract the order is linked to
+	 * (an ID reference only — FIN owns the contract).
+	 */
+	salespersonId?: string;
+	pointsSpent?: number;
+	installmentContractId?: string;
 }
 
 export interface PosPaymentRecordedPayload {
@@ -247,6 +257,26 @@ export interface HrmPayrollPaidPayload {
 	netTotal: number;
 	/** Accounting journal entry that settled the payroll liability. */
 	journalEntryId?: string;
+}
+
+/**
+ * Phase-2 (Batch 1): a sales commission accrued in the performance
+ * module from a completed POS order that carried a salespersonId.
+ * Payroll pulls the accrual into a run through the performance
+ * service; this event is the notification other consumers (reporting,
+ * automation) subscribe to.
+ */
+export interface PerfCommissionAccruedPayload {
+	accrualId: string;
+	/** HRM employee id of the salesperson. */
+	salespersonId: string;
+	orderId: string;
+	/** Commission amount (VND). */
+	amount: number;
+	/** Commission rule that produced the accrual, when one matched. */
+	ruleId?: string;
+	/** 'YYYY-MM' of the sale. */
+	period: string;
 }
 
 export interface PerfReviewCompletedPayload {
@@ -481,6 +511,7 @@ export interface DomainEventPayloadMap {
 	"hrm.payroll-posted": HrmPayrollPostedPayload;
 	"hrm.payroll-paid": HrmPayrollPaidPayload;
 	"perf.review-completed": PerfReviewCompletedPayload;
+	"performance.commission-accrued": PerfCommissionAccruedPayload;
 	"prj.task-completed": PrjTaskCompletedPayload;
 	"prj.project-completed": PrjProjectCompletedPayload;
 	"dms.approval-approved": DmsApprovalDecidedPayload;
@@ -532,6 +563,7 @@ export const DOMAIN_EVENT_TYPES: readonly DomainEventType[] = [
 	"hrm.payroll-posted",
 	"hrm.payroll-paid",
 	"perf.review-completed",
+	"performance.commission-accrued",
 	"prj.task-completed",
 	"prj.project-completed",
 	"dms.approval-approved",
