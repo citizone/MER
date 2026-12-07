@@ -253,6 +253,113 @@ export class OmnichannelController {
 		};
 	}
 
+	// ── OMNI-PRICE-01: channel price lists & price sync ─────────────────
+
+	@Post("channels/:channelId/prices")
+	@SetMetadata(OMNICHANNEL_PERMISSION, "omnichannel.manage")
+	async setChannelPrice(
+		@Param("orgId", new ParseUUIDPipe()) orgId: string,
+		@Param("channelId", new ParseUUIDPipe()) channelId: string,
+		@Body() body: { sku: string; price: number; actorId?: string },
+	) {
+		return {
+			data: this.omni.setChannelPrice(orgId, channelId, body, {
+				actorId: body.actorId,
+			}),
+		};
+	}
+
+	@Get("channels/:channelId/prices")
+	@SetMetadata(OMNICHANNEL_PERMISSION, "omnichannel.read")
+	async listChannelPrices(
+		@Param("orgId", new ParseUUIDPipe()) orgId: string,
+		@Param("channelId", new ParseUUIDPipe()) channelId: string,
+		@Query("page") page?: string,
+		@Query("pageSize") pageSize?: string,
+	) {
+		return {
+			data: this.omni.listChannelPrices(
+				orgId,
+				{ channelId },
+				{ page, pageSize },
+			),
+		};
+	}
+
+	@Get("price-sync/policy")
+	@SetMetadata(OMNICHANNEL_PERMISSION, "omnichannel.read")
+	async getPriceSyncPolicy(
+		@Param("orgId", new ParseUUIDPipe()) orgId: string,
+	) {
+		return { data: this.omni.getPriceSyncPolicy(orgId) };
+	}
+
+	@Post("price-sync/policy")
+	@SetMetadata(OMNICHANNEL_PERMISSION, "omnichannel.manage")
+	async setPriceSyncPolicy(
+		@Param("orgId", new ParseUUIDPipe()) orgId: string,
+		@Body()
+		body: {
+			mode: "report-only" | "apply-master";
+			driftThresholdPercent: number;
+			actorId?: string;
+		},
+	) {
+		return {
+			data: this.omni.setPriceSyncPolicy(orgId, body, {
+				actorId: body.actorId,
+			}),
+		};
+	}
+
+	@Post("price-sync/run")
+	@SetMetadata(OMNICHANNEL_PERMISSION, "omnichannel.manage")
+	async runPriceSync(
+		@Param("orgId", new ParseUUIDPipe()) orgId: string,
+		@Body()
+		body: {
+			channelId?: string;
+			policy?: {
+				mode: "report-only" | "apply-master";
+				driftThresholdPercent: number;
+			};
+			actorId?: string;
+		},
+	) {
+		return {
+			data: await this.omni.runPriceSync(orgId, body ?? {}, {
+				actorId: body?.actorId,
+			}),
+		};
+	}
+
+	@Get("price-sync/drift")
+	@SetMetadata(OMNICHANNEL_PERMISSION, "omnichannel.read")
+	async getPriceDrift(
+		@Param("orgId", new ParseUUIDPipe()) orgId: string,
+		@Query("channelId") channelId?: string,
+	) {
+		return { data: await this.omni.getPriceDrift(orgId, { channelId }) };
+	}
+
+	@Get("price-sync/change-log")
+	@SetMetadata(OMNICHANNEL_PERMISSION, "omnichannel.read")
+	async listPriceChangeLog(
+		@Param("orgId", new ParseUUIDPipe()) orgId: string,
+		@Query("channelId") channelId?: string,
+		@Query("sku") sku?: string,
+		@Query("page") page?: string,
+		@Query("pageSize") pageSize?: string,
+	) {
+		return {
+			data: this.omni.listPriceChangeLog(
+				orgId,
+				{ channelId, sku },
+				{ page, pageSize },
+			),
+		};
+	}
+
 	@Post("pre-orders/:preOrderId/pickup")
 	@SetMetadata(OMNICHANNEL_PERMISSION, "omnichannel.manage")
 	async confirmPickup(

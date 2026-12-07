@@ -14,14 +14,33 @@ import { CustomerCrmService } from "../../../../sales/modules/customer-crm/publi
 import { CHANNEL_TYPES } from "../domain/omnichannel";
 import type {
 	ChannelAvailability,
+	ChannelPrice,
 	ChannelType,
 	ImportedOrder,
 	ImportedOrderLine,
 	PreOrder,
 	PreOrderFulfillment,
+	PriceChangeLogEntry,
+	PriceDriftEntry,
+	PriceSyncPolicy,
+	PriceSyncRun,
 	SalesChannel,
 } from "../domain/omnichannel";
 import type { OmnichannelStore } from "./omnichannel-store";
+
+/**
+ * OMNI-PRICE-01 master-price seam: the master price list lives in
+ * the catalog module (variant prices); omnichannel only reads it
+ * through this lookup, the same seam pattern catalog-inventory uses
+ * for SKU condition data. Without a wired lookup every compared
+ * price reports `no-master-price` and nothing is auto-corrected.
+ */
+export interface MasterPriceLookup {
+	resolveMasterPrice(
+		tenantId: string,
+		sku: string,
+	): Promise<number | undefined>;
+}
 
 export interface OmnichannelServiceDeps {
 	audit?: AuditStore;
@@ -29,6 +48,8 @@ export interface OmnichannelServiceDeps {
 	inventory: CatalogInventoryService;
 	accounting: AccountingService;
 	crm: CustomerCrmService;
+	/** OMNI-PRICE-01: master prices from the catalog module. */
+	masterPrices?: MasterPriceLookup;
 }
 
 export interface CallOptions {
@@ -1009,6 +1030,310 @@ export class OmnichannelService {
 					return false;
 				return true;
 			})
+			.sort((a, b) => b.createdAt - a.createdAt);
+		const start = (query.page - 1) * query.pageSize;
+		return paginate(
+			matched.slice(start, start + query.pageSize),
+			matched.length,
+			query,
+		);
+	}
+	// ── OMNI-PRICE-01: channel price lists & price sync ─────────────────
+
+	/**
+	 * Sets (creates or replaces) the price of one SKU on one channel.
+	 * Every change is written to the price change log with its
+	 * before/after values (OMNI-PRICE-01 audit requirement).
+	 */
+	setChannelPrice(
+		tenantId: string,
+		channelId: string,
+		input: { sku: string; price: number },
+		options: CallOptions = {},
+	): ChannelPrice {
+		const channel = this.getChannel(tenantId, channelId);
+		const sku = assertNonEmptyString(input.sku, "sku").toUpperCase();
+		if (!Number.isInteger(input.price) || input.price < 0) {
+			throw new ApiError(
+				"INVALID_PRICE",
+				"price must be a non-negative integer amount (VND)",
+				400,
+			);
+		}
+		const now = Date.now();
+		const existing = this.store.findChannelPrice(tenantId, channel.id, sku);
+		const record: ChannelPrice = existing
+			? { ...existing, price: input.price, updatedAt: now }
+			: {
+					id: randomUUID(),
+					tenantId: tenantId.trim().toLowerCase(),
+					channelId: channel.id,
+					sku,
+					price: input.price,
+					createdAt: now,
+					updatedAt: now,
+				};
+		this.store.upsertChannelPrice(record);
+		const correlationId = options.correlationId ?? createCorrelationId();
+		if (!existing || existing.price !== input.price) {
+			this.store.insertPriceChangeLog({
+				id: randomUUID(),
+				tenantId: record.tenantId,
+				channelId: channel.id,
+				sku,
+				oldPrice: existing?.price,
+				newPrice: input.price,
+				source: "manual",
+				correlationId,
+				createdAt: now,
+			});
+		}
+		if (options.emitSideEffects !== false) {
+			this.deps.audit?.append({
+				tenantId: record.tenantId,
+				actorId: options.actorId ?? "system",
+				action: "omnichannel.channel-price-set",
+				objectType: "channel-price",
+				objectId: record.id,
+				correlationId,
+				after: { channelId: channel.id, sku, price: input.price },
+			});
+		}
+		return record;
+	}
+
+	listChannelPrices(
+		tenantId: string,
+		filter: { channelId?: string } = {},
+		pageInput?: { page?: unknown; pageSize?: unknown },
+	): PaginatedResult<ChannelPrice> {
+		const query = parsePageQuery(pageInput ?? {});
+		const matched = this.store
+			.listChannelPrices(tenantId)
+			.filter(
+				(entry) =>
+					filter.channelId === undefined ||
+					entry.channelId === filter.channelId,
+			)
+			.sort((a, b) => a.sku.localeCompare(b.sku));
+		const start = (query.page - 1) * query.pageSize;
+		return paginate(
+			matched.slice(start, start + query.pageSize),
+			matched.length,
+			query,
+		);
+	}
+
+	getPriceSyncPolicy(tenantId: string): PriceSyncPolicy {
+		return (
+			this.store.getPriceSyncPolicy(tenantId) ?? {
+				mode: "report-only",
+				driftThresholdPercent: 0,
+			}
+		);
+	}
+
+	setPriceSyncPolicy(
+		tenantId: string,
+		policy: PriceSyncPolicy,
+		options: CallOptions = {},
+	): PriceSyncPolicy {
+		if (policy.mode !== "report-only" && policy.mode !== "apply-master") {
+			throw new ApiError(
+				"INVALID_PRICE_SYNC_MODE",
+				"mode must be report-only or apply-master",
+				400,
+			);
+		}
+		if (
+			typeof policy.driftThresholdPercent !== "number" ||
+			!(policy.driftThresholdPercent >= 0) ||
+			policy.driftThresholdPercent > 100
+		) {
+			throw new ApiError(
+				"INVALID_DRIFT_THRESHOLD",
+				"driftThresholdPercent must be between 0 and 100",
+				400,
+			);
+		}
+		this.store.setPriceSyncPolicy(tenantId, policy);
+		if (options.emitSideEffects !== false) {
+			this.deps.audit?.append({
+				tenantId: tenantId.trim().toLowerCase(),
+				actorId: options.actorId ?? "system",
+				action: "omnichannel.price-sync-policy-set",
+				objectType: "price-sync-policy",
+				objectId: tenantId.trim().toLowerCase(),
+				correlationId: options.correlationId,
+				after: { ...policy },
+			});
+		}
+		return policy;
+	}
+
+	/** Compares one channel price against the catalog master price. */
+	private async evaluatePrice(
+		tenantId: string,
+		entry: ChannelPrice,
+		policy: PriceSyncPolicy,
+	): Promise<PriceDriftEntry> {
+		const masterPrice = await this.deps.masterPrices?.resolveMasterPrice(
+			tenantId,
+			entry.sku,
+		);
+		if (masterPrice === undefined) {
+			return {
+				channelId: entry.channelId,
+				sku: entry.sku,
+				channelPrice: entry.price,
+				status: "no-master-price",
+			};
+		}
+		const driftPercent =
+			masterPrice === 0
+				? entry.price === 0
+					? 0
+					: 100
+				: (Math.abs(entry.price - masterPrice) / masterPrice) * 100;
+		const drifted =
+			entry.price !== masterPrice &&
+			driftPercent > policy.driftThresholdPercent;
+		return {
+			channelId: entry.channelId,
+			sku: entry.sku,
+			channelPrice: entry.price,
+			masterPrice,
+			driftPercent,
+			status: drifted ? "drifted" : "in-sync",
+		};
+	}
+
+	/**
+	 * OMNI-PRICE-01 drift report: the current channel prices compared
+	 * against the master price list, without changing anything and
+	 * without recording a run.
+	 */
+	async getPriceDrift(
+		tenantId: string,
+		filter: { channelId?: string } = {},
+	): Promise<PriceDriftEntry[]> {
+		const policy = this.getPriceSyncPolicy(tenantId);
+		const prices = this.store
+			.listChannelPrices(tenantId)
+			.filter(
+				(entry) =>
+					filter.channelId === undefined ||
+					entry.channelId === filter.channelId,
+			)
+			.sort((a, b) => a.sku.localeCompare(b.sku));
+		const entries: PriceDriftEntry[] = [];
+		for (const entry of prices) {
+			entries.push(await this.evaluatePrice(tenantId, entry, policy));
+		}
+		return entries;
+	}
+
+	/**
+	 * OMNI-PRICE-01 sync run: evaluates every channel price (or one
+	 * channel's) against the master list. Under the `apply-master`
+	 * policy each drifted price is rewritten to the master price and
+	 * the change is logged with the run id; under `report-only`
+	 * nothing is rewritten. The run itself is stored, so drift
+	 * history is auditable.
+	 */
+	async runPriceSync(
+		tenantId: string,
+		input: { channelId?: string; policy?: PriceSyncPolicy } = {},
+		options: CallOptions = {},
+	): Promise<PriceSyncRun> {
+		const policy = input.policy ?? this.getPriceSyncPolicy(tenantId);
+		const correlationId = options.correlationId ?? createCorrelationId();
+		const run: PriceSyncRun = {
+			id: randomUUID(),
+			tenantId: tenantId.trim().toLowerCase(),
+			policy,
+			channelId: input.channelId,
+			checked: 0,
+			drifted: 0,
+			corrected: 0,
+			entries: [],
+			correlationId,
+			createdAt: Date.now(),
+		};
+		const prices = this.store
+			.listChannelPrices(tenantId)
+			.filter(
+				(entry) =>
+					input.channelId === undefined ||
+					entry.channelId === input.channelId,
+			)
+			.sort((a, b) => a.sku.localeCompare(b.sku));
+		for (const entry of prices) {
+			const evaluated = await this.evaluatePrice(tenantId, entry, policy);
+			run.checked += 1;
+			if (evaluated.status === "drifted") {
+				run.drifted += 1;
+				if (policy.mode === "apply-master") {
+					const corrected: ChannelPrice = {
+						...entry,
+						price: evaluated.masterPrice!,
+						updatedAt: Date.now(),
+					};
+					this.store.upsertChannelPrice(corrected);
+					this.store.insertPriceChangeLog({
+						id: randomUUID(),
+						tenantId: run.tenantId,
+						channelId: entry.channelId,
+						sku: entry.sku,
+						oldPrice: entry.price,
+						newPrice: evaluated.masterPrice!,
+						source: "price-sync",
+						runId: run.id,
+						correlationId,
+						createdAt: Date.now(),
+					});
+					run.corrected += 1;
+					evaluated.status = "corrected";
+				}
+			}
+			run.entries.push(evaluated);
+		}
+		this.store.insertPriceSyncRun(run);
+		if (options.emitSideEffects !== false) {
+			this.deps.audit?.append({
+				tenantId: run.tenantId,
+				actorId: options.actorId ?? "system",
+				action: "omnichannel.price-sync-run",
+				objectType: "price-sync-run",
+				objectId: run.id,
+				correlationId,
+				after: {
+					checked: run.checked,
+					drifted: run.drifted,
+					corrected: run.corrected,
+					mode: policy.mode,
+				},
+			});
+		}
+		return run;
+	}
+
+	listPriceChangeLog(
+		tenantId: string,
+		filter: { channelId?: string; sku?: string } = {},
+		pageInput?: { page?: unknown; pageSize?: unknown },
+	): PaginatedResult<PriceChangeLogEntry> {
+		const query = parsePageQuery(pageInput ?? {});
+		const matched = this.store
+			.listPriceChangeLog(tenantId)
+			.filter(
+				(entry) =>
+					filter.channelId === undefined ||
+					entry.channelId === filter.channelId,
+			)
+			.filter(
+				(entry) => filter.sku === undefined || entry.sku === filter.sku,
+			)
 			.sort((a, b) => b.createdAt - a.createdAt);
 		const start = (query.page - 1) * query.pageSize;
 		return paginate(

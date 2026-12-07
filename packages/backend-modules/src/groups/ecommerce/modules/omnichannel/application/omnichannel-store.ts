@@ -1,6 +1,10 @@
 import type {
+	ChannelPrice,
 	ImportedOrder,
 	PreOrder,
+	PriceChangeLogEntry,
+	PriceSyncPolicy,
+	PriceSyncRun,
 	SalesChannel,
 } from "../domain/omnichannel";
 
@@ -27,6 +31,20 @@ export interface OmnichannelStore {
 	updatePreOrder(preOrder: PreOrder): void;
 	listPreOrders(tenantId: string): PreOrder[];
 	findPreOrder(tenantId: string, preOrderId: string): PreOrder | undefined;
+	/** OMNI-PRICE-01 channel prices, sync runs, change log and policy. */
+	upsertChannelPrice(price: ChannelPrice): void;
+	listChannelPrices(tenantId: string): ChannelPrice[];
+	findChannelPrice(
+		tenantId: string,
+		channelId: string,
+		sku: string,
+	): ChannelPrice | undefined;
+	insertPriceSyncRun(run: PriceSyncRun): void;
+	listPriceSyncRuns(tenantId: string): PriceSyncRun[];
+	insertPriceChangeLog(entry: PriceChangeLogEntry): void;
+	listPriceChangeLog(tenantId: string): PriceChangeLogEntry[];
+	getPriceSyncPolicy(tenantId: string): PriceSyncPolicy | undefined;
+	setPriceSyncPolicy(tenantId: string, policy: PriceSyncPolicy): void;
 }
 
 function tenantKey(tenantId: string): string {
@@ -38,6 +56,10 @@ export class InMemoryOmnichannelStore implements OmnichannelStore {
 	private readonly channels = new Map<string, SalesChannel[]>();
 	private readonly orders = new Map<string, ImportedOrder[]>();
 	private readonly preOrders = new Map<string, PreOrder[]>();
+	private readonly channelPrices = new Map<string, ChannelPrice[]>();
+	private readonly priceSyncRuns = new Map<string, PriceSyncRun[]>();
+	private readonly priceChangeLog = new Map<string, PriceChangeLogEntry[]>();
+	private readonly priceSyncPolicies = new Map<string, PriceSyncPolicy>();
 
 	private push<T>(map: Map<string, T[]>, tenantId: string, row: T): void {
 		const key = tenantKey(tenantId);
@@ -109,5 +131,47 @@ export class InMemoryOmnichannelStore implements OmnichannelStore {
 		return this.listPreOrders(tenantId).find(
 			(preOrder) => preOrder.id === preOrderId,
 		);
+	}
+
+	upsertChannelPrice(price: ChannelPrice): void {
+		const key = tenantKey(price.tenantId);
+		const list = this.channelPrices.get(key) ?? [];
+		const index = list.findIndex((entry) => entry.id === price.id);
+		if (index >= 0) list[index] = price;
+		else list.push(price);
+		this.channelPrices.set(key, list);
+	}
+	listChannelPrices(tenantId: string): ChannelPrice[] {
+		return this.all(this.channelPrices, tenantId);
+	}
+	findChannelPrice(
+		tenantId: string,
+		channelId: string,
+		sku: string,
+	): ChannelPrice | undefined {
+		return this.listChannelPrices(tenantId).find(
+			(entry) => entry.channelId === channelId && entry.sku === sku,
+		);
+	}
+
+	insertPriceSyncRun(run: PriceSyncRun): void {
+		this.push(this.priceSyncRuns, run.tenantId, run);
+	}
+	listPriceSyncRuns(tenantId: string): PriceSyncRun[] {
+		return this.all(this.priceSyncRuns, tenantId);
+	}
+
+	insertPriceChangeLog(entry: PriceChangeLogEntry): void {
+		this.push(this.priceChangeLog, entry.tenantId, entry);
+	}
+	listPriceChangeLog(tenantId: string): PriceChangeLogEntry[] {
+		return this.all(this.priceChangeLog, tenantId);
+	}
+
+	getPriceSyncPolicy(tenantId: string): PriceSyncPolicy | undefined {
+		return this.priceSyncPolicies.get(tenantKey(tenantId));
+	}
+	setPriceSyncPolicy(tenantId: string, policy: PriceSyncPolicy): void {
+		this.priceSyncPolicies.set(tenantKey(tenantId), policy);
 	}
 }
