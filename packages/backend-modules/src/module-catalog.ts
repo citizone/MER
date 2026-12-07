@@ -57,6 +57,7 @@ export const MODULE_FOLDERS: readonly ModuleFolder[] = [
 /** Single source of truth for which folder each catalog module lives in. */
 export const GROUP_FOLDERS: Readonly<Record<string, ModuleFolder>> = {
 	"architecture-operations": "system",
+	"ai-copilot": "system",
 	"user-accounts": "system",
 	"audit-activity": "system",
 	catalog: "ecommerce",
@@ -419,6 +420,20 @@ export const MODULE_CATALOG: readonly ModuleClassification[] = [
 		packageTiers: ["growth", "business", "enterprise"],
 		dependencies: ["customer-crm", "omnichannel", "support-warranty"],
 		folder: "sales",
+	},
+	{
+		slug: "ai-copilot",
+		name: "AI Copilot",
+		group: "G",
+		tier: "extended",
+		packageTiers: ["growth", "business", "enterprise"],
+		dependencies: [
+			"accounting",
+			"pos-sales",
+			"catalog-inventory",
+			"purchasing",
+		],
+		folder: "system",
 	},
 ];
 

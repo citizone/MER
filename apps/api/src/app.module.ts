@@ -4,6 +4,7 @@ import { APP_GUARD } from "@nestjs/core";
 import {
 	AccountingModule,
 	AdvancedWarehouseModule,
+	AiCopilotModule,
 	ArchitectureOperationsModule,
 	AssetsMaintenanceModule,
 	AuditActivityModule,
@@ -83,6 +84,7 @@ class DatabaseModule {}
 		ProductPimModule,
 		IndustryPacksModule,
 		AutomationApiModule,
+		AiCopilotModule,
 		TradeInModule,
 	],
 	controllers: [HealthController],

@@ -453,6 +453,27 @@ export interface SocialTicketRequestedPayload {
 	priority: string;
 }
 
+// ── Phase-2 Batch 4 events: AI copilot ──
+
+export interface AiProposalApprovedPayload {
+	proposalId: string;
+	extractionId: string;
+	/** Journal entry the approval posted through accounting. */
+	journalEntryId: string;
+	/** Proposal total (== journal total), integer VND. */
+	totalAmount: number;
+}
+
+export interface AiAnomalyDetectedPayload {
+	alertId: string;
+	/** revenue-drop | revenue-spike | stock-out-risk | stock-overstock. */
+	kind: string;
+	/** What was measured, e.g. "revenue:2026-12-06" or a SKU. */
+	metric: string;
+	/** observed / baseline (0 when the baseline is 0). */
+	deviationRatio: number;
+}
+
 // ── Batch-4b events: marketing, support, integrations, PIM, automation ──
 
 export interface MktCampaignActivatedPayload {
@@ -605,6 +626,8 @@ export interface DomainEventPayloadMap {
 	"social.conversation-received": SocialConversationReceivedPayload;
 	"social.draft-order-created": SocialDraftOrderCreatedPayload;
 	"social.ticket-requested": SocialTicketRequestedPayload;
+	"ai.proposal-approved": AiProposalApprovedPayload;
+	"ai.anomaly-detected": AiAnomalyDetectedPayload;
 	"mkt.campaign-activated": MktCampaignActivatedPayload;
 	"mkt.flash-sale-sold-out": MktFlashSaleSoldOutPayload;
 	"sup.claim-created": SupClaimCreatedPayload;
@@ -664,6 +687,8 @@ export const DOMAIN_EVENT_TYPES: readonly DomainEventType[] = [
 	"social.conversation-received",
 	"social.draft-order-created",
 	"social.ticket-requested",
+	"ai.proposal-approved",
+	"ai.anomaly-detected",
 	"mkt.campaign-activated",
 	"mkt.flash-sale-sold-out",
 	"sup.claim-created",

@@ -21,3 +21,7 @@ export { AutomationApiModule } from "./modules/automation-api/automation-api.mod
 export { AUTOMATION_API_PERMISSION } from "./modules/automation-api/presentation/http/permission";
 export { AutomationApiService } from "./modules/automation-api/application/automation-api.service";
 export { InMemoryAutomationApiStore } from "./modules/automation-api/application/automation-api-store";
+export { AiCopilotModule } from "./modules/ai-copilot/ai-copilot.module";
+export { AI_COPILOT_PERMISSION } from "./modules/ai-copilot/presentation/http/permission";
+export { AiCopilotService } from "./modules/ai-copilot/application/ai-copilot.service";
+export { InMemoryAiCopilotStore } from "./modules/ai-copilot/application/ai-copilot-store";
