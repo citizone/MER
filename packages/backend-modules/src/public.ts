@@ -16,19 +16,19 @@ export * from "./groups/people";
 export * from "./groups/operations";
 export * from "./groups/industry";
 export {
-    MODULE_CATALOG,
-    GROUP_FOLDERS,
-    getModuleClassification,
-    isModuleEnabledForPackage,
-    listModulesByFolder,
-    listModulesByGroup,
-    listModulesByTier,
-    validateModuleCatalog,
+	MODULE_CATALOG,
+	GROUP_FOLDERS,
+	getModuleClassification,
+	isModuleEnabledForPackage,
+	listModulesByFolder,
+	listModulesByGroup,
+	listModulesByTier,
+	validateModuleCatalog,
 } from "./module-catalog";
 export type {
-    ModuleClassification,
-    ModuleFolder,
-    ModuleGroup,
-    ModuleTier,
-    PackageTier,
+	ModuleClassification,
+	ModuleFolder,
+	ModuleGroup,
+	ModuleTier,
+	PackageTier,
 } from "./module-catalog";
