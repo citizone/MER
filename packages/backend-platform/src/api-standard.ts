@@ -8,7 +8,7 @@ const ID_PATTERN = /^[A-Za-z0-9._-]{8,128}$/;
 
 /** Generates a new request/correlation identifier (UUID v4). */
 export function createRequestId(): string {
-    return randomUUID();
+	return randomUUID();
 }
 
 /**
@@ -16,123 +16,123 @@ export function createRequestId(): string {
  * otherwise generates a fresh one. Never trust unbounded header values.
  */
 export function resolveRequestId(
-    headerValue: string | string[] | undefined,
+	headerValue: string | string[] | undefined,
 ): string {
-    const candidate = Array.isArray(headerValue) ? headerValue[0] : headerValue;
-    return candidate && ID_PATTERN.test(candidate)
-        ? candidate
-        : createRequestId();
+	const candidate = Array.isArray(headerValue) ? headerValue[0] : headerValue;
+	return candidate && ID_PATTERN.test(candidate)
+		? candidate
+		: createRequestId();
 }
 
 export interface ApiErrorBody {
-    code: string;
-    message: string;
-    requestId: string;
-    details?: unknown;
+	code: string;
+	message: string;
+	requestId: string;
+	details?: unknown;
 }
 
 export interface ApiErrorEnvelope {
-    error: ApiErrorBody;
+	error: ApiErrorBody;
 }
 
 /** Standard error envelope returned by every API endpoint (ARCH-03). */
 export function createErrorEnvelope(
-    code: string,
-    message: string,
-    requestId: string,
-    details?: unknown,
+	code: string,
+	message: string,
+	requestId: string,
+	details?: unknown,
 ): ApiErrorEnvelope {
-    const body: ApiErrorBody = { code, message, requestId };
-    if (details !== undefined) body.details = details;
-    return { error: body };
+	const body: ApiErrorBody = { code, message, requestId };
+	if (details !== undefined) body.details = details;
+	return { error: body };
 }
 
 /** Error type carrying a stable machine-readable code for the envelope. */
 export class ApiError extends Error {
-    constructor(
-        readonly code: string,
-        message: string,
-        readonly status: number = 400,
-        readonly details?: unknown,
-    ) {
-        super(message);
-        this.name = "ApiError";
-    }
+	constructor(
+		readonly code: string,
+		message: string,
+		readonly status: number = 400,
+		readonly details?: unknown,
+	) {
+		super(message);
+		this.name = "ApiError";
+	}
 
-    toEnvelope(requestId: string): ApiErrorEnvelope {
-        return createErrorEnvelope(
-            this.code,
-            this.message,
-            requestId,
-            this.details,
-        );
-    }
+	toEnvelope(requestId: string): ApiErrorEnvelope {
+		return createErrorEnvelope(
+			this.code,
+			this.message,
+			requestId,
+			this.details,
+		);
+	}
 }
 
 export function assertNonEmptyString(value: unknown, field: string): string {
-    if (typeof value !== "string" || value.trim().length === 0) {
-        throw new RangeError(`${field} is required`);
-    }
-    return value.trim();
+	if (typeof value !== "string" || value.trim().length === 0) {
+		throw new RangeError(`${field} is required`);
+	}
+	return value.trim();
 }
 
 export interface PageQuery {
-    page: number;
-    pageSize: number;
+	page: number;
+	pageSize: number;
 }
 
 export const DEFAULT_PAGE_SIZE = 50;
 export const MAX_PAGE_SIZE = 200;
 
 function toPositiveInt(value: unknown, fallback: number): number {
-    const parsed =
-        typeof value === "string"
-            ? Number.parseInt(value, 10)
-            : typeof value === "number"
-              ? Math.trunc(value)
-              : Number.NaN;
-    return Number.isFinite(parsed) && parsed > 0 ? parsed : fallback;
+	const parsed =
+		typeof value === "string"
+			? Number.parseInt(value, 10)
+			: typeof value === "number"
+				? Math.trunc(value)
+				: Number.NaN;
+	return Number.isFinite(parsed) && parsed > 0 ? parsed : fallback;
 }
 
 /** Normalizes raw pagination input; pageSize is clamped to MAX_PAGE_SIZE. */
 export function parsePageQuery(input: {
-    page?: unknown;
-    pageSize?: unknown;
+	page?: unknown;
+	pageSize?: unknown;
 }): PageQuery {
-    const page = toPositiveInt(input.page, 1);
-    const pageSize = Math.min(
-        toPositiveInt(input.pageSize, DEFAULT_PAGE_SIZE),
-        MAX_PAGE_SIZE,
-    );
-    return { page, pageSize };
+	const page = toPositiveInt(input.page, 1);
+	const pageSize = Math.min(
+		toPositiveInt(input.pageSize, DEFAULT_PAGE_SIZE),
+		MAX_PAGE_SIZE,
+	);
+	return { page, pageSize };
 }
 
 export interface PaginatedResult<T> {
-    items: T[];
-    page: number;
-    pageSize: number;
-    total: number;
-    totalPages: number;
+	items: T[];
+	page: number;
+	pageSize: number;
+	total: number;
+	totalPages: number;
 }
 
 export function paginate<T>(
-    items: T[],
-    total: number,
-    query: PageQuery,
+	items: T[],
+	total: number,
+	query: PageQuery,
 ): PaginatedResult<T> {
-    return {
-        items,
-        page: query.page,
-        pageSize: query.pageSize,
-        total,
-        totalPages: Math.max(1, Math.ceil(total / query.pageSize)),
-    };
+	return {
+		items,
+		page: query.page,
+		pageSize: query.pageSize,
+		total,
+		totalPages: Math.max(1, Math.ceil(total / query.pageSize)),
+	};
 }
 
 const IDEMPOTENCY_KEY_PATTERN = /^[A-Za-z0-9._:-]{16,128}$/;
 
 export function isValidIdempotencyKey(value: unknown): value is string {
-    return typeof value === "string" && IDEMPOTENCY_KEY_PATTERN.test(value);
+	return typeof value === "string" && IDEMPOTENCY_KEY_PATTERN.test(value);
 }
 
 /**
@@ -140,10 +140,10 @@ export function isValidIdempotencyKey(value: unknown): value is string {
  * (payments, order creation, imports) so a retry never duplicates a record.
  */
 export function requireIdempotencyKey(value: unknown): string {
-    if (!isValidIdempotencyKey(value)) {
-        throw new RangeError(
-            "A valid Idempotency-Key header (16-128 chars) is required",
-        );
-    }
-    return value;
+	if (!isValidIdempotencyKey(value)) {
+		throw new RangeError(
+			"A valid Idempotency-Key header (16-128 chars) is required",
+		);
+	}
+	return value;
 }

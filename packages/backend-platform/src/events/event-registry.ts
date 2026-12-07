@@ -14,551 +14,551 @@
  */
 
 export interface PosOrderCompletedPayload {
-    orderId: string;
-    shiftId: string;
-    customerId: string;
-    warehouseId: string;
-    /** Goods amount before VAT (VND). */
-    subtotal: number;
-    discountTotal: number;
-    vatRate: number;
-    vatAmount: number;
-    /** subtotal + vatAmount (VND). */
-    total: number;
-    paymentMethod: string;
-    lineCount: number;
+	orderId: string;
+	shiftId: string;
+	customerId: string;
+	warehouseId: string;
+	/** Goods amount before VAT (VND). */
+	subtotal: number;
+	discountTotal: number;
+	vatRate: number;
+	vatAmount: number;
+	/** subtotal + vatAmount (VND). */
+	total: number;
+	paymentMethod: string;
+	lineCount: number;
 }
 
 export interface PosPaymentRecordedPayload {
-    orderId: string;
-    paymentMethod: string;
-    amount: number;
+	orderId: string;
+	paymentMethod: string;
+	amount: number;
 }
 
 export interface PosShiftClosedPayload {
-    shiftId: string;
-    cashierId: string;
-    openingCash: number;
-    expectedCash: number;
-    closingCash: number | null;
-    orderCount: number;
-    totalSales: number;
+	shiftId: string;
+	cashierId: string;
+	openingCash: number;
+	expectedCash: number;
+	closingCash: number | null;
+	orderCount: number;
+	totalSales: number;
 }
 
 export interface PosOrderReturnedPayload {
-    orderId: string;
-    returnId: string;
-    /** Refund amount including VAT (VND). */
-    refundTotal: number;
-    vatRefund: number;
-    reason: string;
+	orderId: string;
+	returnId: string;
+	/** Refund amount including VAT (VND). */
+	refundTotal: number;
+	vatRefund: number;
+	reason: string;
 }
 
 export interface InventoryStockAdjustedPayload {
-    movementId: string;
-    warehouseId: string;
-    sku: string;
-    movementType: string;
-    quantityDelta: number;
-    onHandAfter: number;
-    availableAfter: number;
-    referenceType?: string;
-    referenceId?: string;
+	movementId: string;
+	warehouseId: string;
+	sku: string;
+	movementType: string;
+	quantityDelta: number;
+	onHandAfter: number;
+	availableAfter: number;
+	referenceType?: string;
+	referenceId?: string;
 }
 
 export interface InventoryLowStockPayload {
-    warehouseId: string;
-    sku: string;
-    threshold: number;
-    available: number;
+	warehouseId: string;
+	sku: string;
+	threshold: number;
+	available: number;
 }
 
 export interface CrmCustomerCreatedPayload {
-    customerId: string;
-    customerType: string;
-    name: string;
+	customerId: string;
+	customerType: string;
+	name: string;
 }
 
 export interface CrmCustomerMergedPayload {
-    primaryCustomerId: string;
-    duplicateCustomerId: string;
-    movedPurchases: number;
-    movedPoints: number;
+	primaryCustomerId: string;
+	duplicateCustomerId: string;
+	movedPurchases: number;
+	movedPoints: number;
 }
 
 export interface AccountingJournalPostedPayload {
-    entryId: string;
-    period: string;
-    totalDebit: number;
-    totalCredit: number;
-    referenceType?: string;
-    referenceId?: string;
+	entryId: string;
+	period: string;
+	totalDebit: number;
+	totalCredit: number;
+	referenceType?: string;
+	referenceId?: string;
 }
 
 // ── Batch-2 events: purchasing, warehouse, finance, omnichannel, B2B ──
 
 export interface PurOrderApprovedPayload {
-    purchaseOrderId: string;
-    supplierId: string;
-    warehouseId: string;
-    /** Goods amount before VAT (VND). */
-    subtotal: number;
-    vatAmount: number;
-    /** subtotal + vatAmount (VND). */
-    total: number;
-    lineCount: number;
+	purchaseOrderId: string;
+	supplierId: string;
+	warehouseId: string;
+	/** Goods amount before VAT (VND). */
+	subtotal: number;
+	vatAmount: number;
+	/** subtotal + vatAmount (VND). */
+	total: number;
+	lineCount: number;
 }
 
 export interface PurGoodsReceivedLine {
-    sku: string;
-    quantity: number;
-    /** Purchase price per unit before VAT (VND). */
-    unitCost: number;
-    vatRate: number;
+	sku: string;
+	quantity: number;
+	/** Purchase price per unit before VAT (VND). */
+	unitCost: number;
+	vatRate: number;
 }
 
 export interface PurGoodsReceivedPayload {
-    purchaseOrderId: string;
-    /** The goods receipt document id; consumers key idempotency on it. */
-    receiptId: string;
-    supplierId: string;
-    warehouseId: string;
-    /** Supplier payment terms in days, for the payable due date. */
-    paymentTermDays: number;
-    subtotal: number;
-    vatAmount: number;
-    total: number;
-    lines: PurGoodsReceivedLine[];
+	purchaseOrderId: string;
+	/** The goods receipt document id; consumers key idempotency on it. */
+	receiptId: string;
+	supplierId: string;
+	warehouseId: string;
+	/** Supplier payment terms in days, for the payable due date. */
+	paymentTermDays: number;
+	subtotal: number;
+	vatAmount: number;
+	total: number;
+	lines: PurGoodsReceivedLine[];
 }
 
 export interface FinPaymentAllocationPayload {
-    documentId: string;
-    amount: number;
+	documentId: string;
+	amount: number;
 }
 
 export interface FinPaymentReceivedPayload {
-    paymentId: string;
-    /** CRM customer id the payment came from. */
-    customerId: string;
-    method: string;
-    /** Total amount applied to documents (VND). */
-    amount: number;
-    allocations: FinPaymentAllocationPayload[];
+	paymentId: string;
+	/** CRM customer id the payment came from. */
+	customerId: string;
+	method: string;
+	/** Total amount applied to documents (VND). */
+	amount: number;
+	allocations: FinPaymentAllocationPayload[];
 }
 
 export interface FinPaymentMadePayload {
-    paymentId: string;
-    /** Supplier id the payment went to. */
-    supplierId: string;
-    method: string;
-    amount: number;
-    allocations: FinPaymentAllocationPayload[];
+	paymentId: string;
+	/** Supplier id the payment went to. */
+	supplierId: string;
+	method: string;
+	amount: number;
+	allocations: FinPaymentAllocationPayload[];
 }
 
 export interface OmniOrderImportedPayload {
-    channelId: string;
-    channelType: string;
-    externalOrderId: string;
-    /** Internal order id created for the imported order. */
-    orderId: string;
-    customerId: string;
-    warehouseId: string;
-    subtotal: number;
-    vatAmount: number;
-    total: number;
-    lineCount: number;
-    /** Order lines, so warehouse picking can be planned from the event. */
-    lines: { sku: string; quantity: number }[];
+	channelId: string;
+	channelType: string;
+	externalOrderId: string;
+	/** Internal order id created for the imported order. */
+	orderId: string;
+	customerId: string;
+	warehouseId: string;
+	subtotal: number;
+	vatAmount: number;
+	total: number;
+	lineCount: number;
+	/** Order lines, so warehouse picking can be planned from the event. */
+	lines: { sku: string; quantity: number }[];
 }
 
 /** GAP-08/GAP-11: a pre-order whose stock hold is ready at the pickup store, and the completed click & collect hand-over. */
 export interface OmniPreOrderPickupPayload {
-    preOrderId: string;
-    customerId: string;
-    /** Warehouse (store) holding the stock. */
-    warehouseId: string;
-    channelId?: string;
-    sku: string;
-    quantity: number;
+	preOrderId: string;
+	customerId: string;
+	/** Warehouse (store) holding the stock. */
+	warehouseId: string;
+	channelId?: string;
+	sku: string;
+	quantity: number;
 }
 
 export interface B2bOrderConfirmedPayload {
-    orderId: string;
-    quotationId: string;
-    customerId: string;
-    warehouseId: string;
-    subtotal: number;
-    vatAmount: number;
-    total: number;
+	orderId: string;
+	quotationId: string;
+	customerId: string;
+	warehouseId: string;
+	subtotal: number;
+	vatAmount: number;
+	total: number;
 }
 
 export interface B2bInvoiceIssuedPayload {
-    invoiceId: string;
-    orderId: string;
-    customerId: string;
-    /** Epoch milliseconds the invoice falls due. */
-    dueDate: number;
-    subtotal: number;
-    vatAmount: number;
-    total: number;
+	invoiceId: string;
+	orderId: string;
+	customerId: string;
+	/** Epoch milliseconds the invoice falls due. */
+	dueDate: number;
+	subtotal: number;
+	vatAmount: number;
+	total: number;
 }
 
 export interface WarehouseCountVariancePayload {
-    countSessionId: string;
-    warehouseId: string;
-    sku: string;
-    binId?: string;
-    expectedQuantity: number;
-    countedQuantity: number;
-    /** countedQuantity - expectedQuantity. */
-    variance: number;
+	countSessionId: string;
+	warehouseId: string;
+	sku: string;
+	binId?: string;
+	expectedQuantity: number;
+	countedQuantity: number;
+	/** countedQuantity - expectedQuantity. */
+	variance: number;
 }
 
 // ── Batch-3 events: HRM/payroll, performance, projects, documents ──
 
 export interface HrmEmployeeCreatedPayload {
-    employeeId: string;
-    /** Employee code, unique per tenant (e.g. NV-001). */
-    employeeCode: string;
-    departmentId?: string;
-    /** Linked user-accounts id, when the employee has a login. */
-    userId?: string;
+	employeeId: string;
+	/** Employee code, unique per tenant (e.g. NV-001). */
+	employeeCode: string;
+	departmentId?: string;
+	/** Linked user-accounts id, when the employee has a login. */
+	userId?: string;
 }
 
 export interface HrmPayrollPostedPayload {
-    payrollRunId: string;
-    /** Accounting period, 'YYYY-MM'. */
-    period: string;
-    employeeCount: number;
-    /** Total gross pay before deductions (VND). */
-    grossTotal: number;
-    employeeInsuranceTotal: number;
-    employerInsuranceTotal: number;
-    personalIncomeTaxTotal: number;
-    /** Total net pay owed to employees (VND). */
-    netTotal: number;
-    /** Accounting journal entry that recognised the payroll cost. */
-    journalEntryId?: string;
+	payrollRunId: string;
+	/** Accounting period, 'YYYY-MM'. */
+	period: string;
+	employeeCount: number;
+	/** Total gross pay before deductions (VND). */
+	grossTotal: number;
+	employeeInsuranceTotal: number;
+	employerInsuranceTotal: number;
+	personalIncomeTaxTotal: number;
+	/** Total net pay owed to employees (VND). */
+	netTotal: number;
+	/** Accounting journal entry that recognised the payroll cost. */
+	journalEntryId?: string;
 }
 
 export interface HrmPayrollPaidPayload {
-    payrollRunId: string;
-    period: string;
-    netTotal: number;
-    /** Accounting journal entry that settled the payroll liability. */
-    journalEntryId?: string;
+	payrollRunId: string;
+	period: string;
+	netTotal: number;
+	/** Accounting journal entry that settled the payroll liability. */
+	journalEntryId?: string;
 }
 
 export interface PerfReviewCompletedPayload {
-    reviewId: string;
-    cycleId: string;
-    employeeId: string;
-    /** Weighted final score, 0..100. */
-    score: number;
-    /** Rating band derived from the score (e.g. 'good'). */
-    rating: string;
+	reviewId: string;
+	cycleId: string;
+	employeeId: string;
+	/** Weighted final score, 0..100. */
+	score: number;
+	/** Rating band derived from the score (e.g. 'good'). */
+	rating: string;
 }
 
 export interface PrjTaskCompletedPayload {
-    taskId: string;
-    projectId: string;
-    assigneeId?: string;
-    /** Total minutes logged against the task at completion. */
-    loggedMinutes: number;
+	taskId: string;
+	projectId: string;
+	assigneeId?: string;
+	/** Total minutes logged against the task at completion. */
+	loggedMinutes: number;
 }
 
 export interface PrjProjectCompletedPayload {
-    projectId: string;
-    code: string;
-    taskCount: number;
-    completedTaskCount: number;
-    totalLoggedMinutes: number;
-    /** Total labour cost booked against the project (VND). */
-    totalCost: number;
-    budget: number;
+	projectId: string;
+	code: string;
+	taskCount: number;
+	completedTaskCount: number;
+	totalLoggedMinutes: number;
+	/** Total labour cost booked against the project (VND). */
+	totalCost: number;
+	budget: number;
 }
 
 export interface DmsApprovalDecidedPayload {
-    documentId: string;
-    workflowId: string;
-    /** Source object the document belongs to (e.g. a purchase order). */
-    sourceType?: string;
-    sourceId?: string;
-    /** Approver who took the final decision. */
-    decidedBy: string;
-    stepCount: number;
+	documentId: string;
+	workflowId: string;
+	/** Source object the document belongs to (e.g. a purchase order). */
+	sourceType?: string;
+	sourceId?: string;
+	/** Approver who took the final decision. */
+	decidedBy: string;
+	stepCount: number;
 }
 
 // ── Batch-4 events: industry verticals (SVC, FNB, MRP, AST, LOG) ─────
 
 export interface SvcBookingCompletedPayload {
-    bookingId: string;
-    serviceId: string;
-    /** HRM employee who delivered the service. */
-    employeeId: string;
-    customerId?: string;
-    /** Grand total including VAT (VND). */
-    total: number;
-    vatAmount: number;
+	bookingId: string;
+	serviceId: string;
+	/** HRM employee who delivered the service. */
+	employeeId: string;
+	customerId?: string;
+	/** Grand total including VAT (VND). */
+	total: number;
+	vatAmount: number;
 }
 
 export interface FnbTicketCompletedPayload {
-    ticketId: string;
-    /** The FNB order the ticket cooked for. */
-    orderId: string;
-    tableId: string;
-    warehouseId: string;
-    lineCount: number;
+	ticketId: string;
+	/** The FNB order the ticket cooked for. */
+	orderId: string;
+	tableId: string;
+	warehouseId: string;
+	lineCount: number;
 }
 
 export interface MrpProductionCompletedPayload {
-    productionOrderId: string;
-    productSku: string;
-    warehouseId: string;
-    producedQuantity: number;
-    lossQuantity: number;
+	productionOrderId: string;
+	productSku: string;
+	warehouseId: string;
+	producedQuantity: number;
+	lossQuantity: number;
 }
 
 export interface AstMaintenanceDuePayload {
-    scheduleId: string;
-    assetId: string;
-    /** Epoch milliseconds of the due date that arrived. */
-    dueAt: number;
+	scheduleId: string;
+	assetId: string;
+	/** Epoch milliseconds of the due date that arrived. */
+	dueAt: number;
 }
 
 export interface AstAssetRetiredPayload {
-    assetId: string;
-    code: string;
-    /** Book value at retirement (VND). */
-    bookValue: number;
+	assetId: string;
+	code: string;
+	/** Book value at retirement (VND). */
+	bookValue: number;
 }
 
 export interface LogDeliveryCompletedPayload {
-    deliveryId: string;
-    sourceType: string;
-    sourceId: string;
-    /** COD cash collected on this delivery (VND, 0 when prepaid). */
-    codAmount: number;
+	deliveryId: string;
+	sourceType: string;
+	sourceId: string;
+	/** COD cash collected on this delivery (VND, 0 when prepaid). */
+	codAmount: number;
 }
 
 export interface LogCodCollectedPayload {
-    deliveryId: string;
-    /** HRM employee who collected, when the shipper is in-house. */
-    shipperId?: string;
-    amount: number;
+	deliveryId: string;
+	/** HRM employee who collected, when the shipper is in-house. */
+	shipperId?: string;
+	amount: number;
 }
 
 // ── Batch-4b events: marketing, support, integrations, PIM, automation ──
 
 export interface MktCampaignActivatedPayload {
-    campaignId: string;
-    name: string;
-    /** "promotion" or "flash-sale". */
-    campaignType: string;
+	campaignId: string;
+	name: string;
+	/** "promotion" or "flash-sale". */
+	campaignType: string;
 }
 
 export interface MktFlashSaleSoldOutPayload {
-    campaignId: string;
-    /** Flash sale item whose quota just ran out. */
-    itemId: string;
-    sku: string;
-    quota: number;
-    sold: number;
+	campaignId: string;
+	/** Flash sale item whose quota just ran out. */
+	itemId: string;
+	sku: string;
+	quota: number;
+	sold: number;
 }
 
 export interface SupClaimCreatedPayload {
-    claimId: string;
-    serialId: string;
-    sku: string;
-    customerId?: string;
-    /** Coverage snapshot at report time. */
-    inWarranty: boolean;
+	claimId: string;
+	serialId: string;
+	sku: string;
+	customerId?: string;
+	/** Coverage snapshot at report time. */
+	inWarranty: boolean;
 }
 
 export interface SupClaimCompletedPayload {
-    claimId: string;
-    serialId: string;
-    /** "repaired", "replaced" or "rejected". */
-    outcome: string;
-    /** Actual repair cost (VND, 0 when not applicable). */
-    totalCost: number;
-    coveredAmount: number;
-    customerCharge: number;
+	claimId: string;
+	serialId: string;
+	/** "repaired", "replaced" or "rejected". */
+	outcome: string;
+	/** Actual repair cost (VND, 0 when not applicable). */
+	totalCost: number;
+	coveredAmount: number;
+	customerCharge: number;
 }
 
 export interface SupExchangeApprovedPayload {
-    claimId: string;
-    serialId: string;
-    /** Replacement unit's serial record, when a new serial was issued. */
-    replacementSerialId?: string;
+	claimId: string;
+	serialId: string;
+	/** Replacement unit's serial record, when a new serial was issued. */
+	replacementSerialId?: string;
 }
 
 export interface IntPaymentSucceededPayload {
-    transactionId: string;
-    provider: string;
-    method: string;
-    amount: number;
-    referenceType?: string;
-    referenceId?: string;
+	transactionId: string;
+	provider: string;
+	method: string;
+	amount: number;
+	referenceType?: string;
+	referenceId?: string;
 }
 
 export interface IntEinvoiceIssuedPayload {
-    einvoiceId: string;
-    invoiceNumber: string;
-    sourceType: string;
-    sourceId: string;
-    total: number;
+	einvoiceId: string;
+	invoiceNumber: string;
+	sourceType: string;
+	sourceId: string;
+	total: number;
 }
 
 export interface PimProductApprovedPayload {
-    profileId: string;
-    /** Catalog product the approved profile enriches. */
-    productId: string;
-    /** Completeness score at approval time, 0..100. */
-    completeness: number;
+	profileId: string;
+	/** Catalog product the approved profile enriches. */
+	productId: string;
+	/** Completeness score at approval time, 0..100. */
+	completeness: number;
 }
 
 export interface AutWebhookDeliveredPayload {
-    deliveryId: string;
-    subscriptionId: string;
-    /** The domain event type that was delivered. */
-    eventType: string;
+	deliveryId: string;
+	subscriptionId: string;
+	/** The domain event type that was delivered. */
+	eventType: string;
 }
 
 export interface TradeInValuationCompletedPayload {
-    valuationId: string;
-    customerId?: string;
-    deviceModel: string;
-    conditionGrade: string;
-    /** Buy-back price for the old device, integer VND. */
-    tradeInValue: number;
-    tierBonusAmount: number;
-    subsidyAmount: number;
-    /** tradeInValue + tierBonusAmount + subsidyAmount, integer VND. */
-    totalDeduction: number;
-    /** Linked new sale reference, when the quote was accepted with one. */
-    orderReference?: string;
+	valuationId: string;
+	customerId?: string;
+	deviceModel: string;
+	conditionGrade: string;
+	/** Buy-back price for the old device, integer VND. */
+	tradeInValue: number;
+	tierBonusAmount: number;
+	subsidyAmount: number;
+	/** tradeInValue + tierBonusAmount + subsidyAmount, integer VND. */
+	totalDeduction: number;
+	/** Linked new sale reference, when the quote was accepted with one. */
+	orderReference?: string;
 }
 
 export interface TradeInDeviceCollectedPayload {
-    valuationId: string;
-    /** SKU the collected device was stocked under (used-goods line). */
-    usedSkuCode: string;
-    warehouseId: string;
-    /** Inventory movement that received the device into stock. */
-    movementId: string;
+	valuationId: string;
+	/** SKU the collected device was stocked under (used-goods line). */
+	usedSkuCode: string;
+	warehouseId: string;
+	/** Inventory movement that received the device into stock. */
+	movementId: string;
 }
 
 export interface AutRuleExecutedPayload {
-    ruleId: string;
-    executionId: string;
-    triggerEventType: string;
-    actionType: string;
+	ruleId: string;
+	executionId: string;
+	triggerEventType: string;
+	actionType: string;
 }
 
 /** Map of every registered domain event type to its payload shape. */
 export interface DomainEventPayloadMap {
-    "pos.order-completed": PosOrderCompletedPayload;
-    "pos.payment-recorded": PosPaymentRecordedPayload;
-    "pos.shift-closed": PosShiftClosedPayload;
-    "pos.order-returned": PosOrderReturnedPayload;
-    "inventory.stock-adjusted": InventoryStockAdjustedPayload;
-    "inventory.low-stock": InventoryLowStockPayload;
-    "crm.customer-created": CrmCustomerCreatedPayload;
-    "crm.customer-merged": CrmCustomerMergedPayload;
-    "accounting.journal-posted": AccountingJournalPostedPayload;
-    "pur.order-approved": PurOrderApprovedPayload;
-    "pur.goods-received": PurGoodsReceivedPayload;
-    "fin.payment-received": FinPaymentReceivedPayload;
-    "fin.payment-made": FinPaymentMadePayload;
-    "omni.order-imported": OmniOrderImportedPayload;
-    "omni.order-ready-for-pickup": OmniPreOrderPickupPayload;
-    "omni.order-picked-up": OmniPreOrderPickupPayload;
-    "b2b.order-confirmed": B2bOrderConfirmedPayload;
-    "b2b.invoice-issued": B2bInvoiceIssuedPayload;
-    "warehouse.count-variance": WarehouseCountVariancePayload;
-    "hrm.employee-created": HrmEmployeeCreatedPayload;
-    "hrm.payroll-posted": HrmPayrollPostedPayload;
-    "hrm.payroll-paid": HrmPayrollPaidPayload;
-    "perf.review-completed": PerfReviewCompletedPayload;
-    "prj.task-completed": PrjTaskCompletedPayload;
-    "prj.project-completed": PrjProjectCompletedPayload;
-    "dms.approval-approved": DmsApprovalDecidedPayload;
-    "dms.approval-rejected": DmsApprovalDecidedPayload;
-    "svc.booking-completed": SvcBookingCompletedPayload;
-    "fnb.ticket-completed": FnbTicketCompletedPayload;
-    "mrp.production-completed": MrpProductionCompletedPayload;
-    "ast.maintenance-due": AstMaintenanceDuePayload;
-    "ast.asset-retired": AstAssetRetiredPayload;
-    "log.delivery-completed": LogDeliveryCompletedPayload;
-    "log.cod-collected": LogCodCollectedPayload;
-    "mkt.campaign-activated": MktCampaignActivatedPayload;
-    "mkt.flash-sale-sold-out": MktFlashSaleSoldOutPayload;
-    "sup.claim-created": SupClaimCreatedPayload;
-    "sup.claim-completed": SupClaimCompletedPayload;
-    "sup.exchange-approved": SupExchangeApprovedPayload;
-    "int.payment-succeeded": IntPaymentSucceededPayload;
-    "int.einvoice-issued": IntEinvoiceIssuedPayload;
-    "pim.product-approved": PimProductApprovedPayload;
-    "aut.webhook-delivered": AutWebhookDeliveredPayload;
-    "aut.rule-executed": AutRuleExecutedPayload;
-    "tradein.valuation-completed": TradeInValuationCompletedPayload;
-    "tradein.device-collected": TradeInDeviceCollectedPayload;
+	"pos.order-completed": PosOrderCompletedPayload;
+	"pos.payment-recorded": PosPaymentRecordedPayload;
+	"pos.shift-closed": PosShiftClosedPayload;
+	"pos.order-returned": PosOrderReturnedPayload;
+	"inventory.stock-adjusted": InventoryStockAdjustedPayload;
+	"inventory.low-stock": InventoryLowStockPayload;
+	"crm.customer-created": CrmCustomerCreatedPayload;
+	"crm.customer-merged": CrmCustomerMergedPayload;
+	"accounting.journal-posted": AccountingJournalPostedPayload;
+	"pur.order-approved": PurOrderApprovedPayload;
+	"pur.goods-received": PurGoodsReceivedPayload;
+	"fin.payment-received": FinPaymentReceivedPayload;
+	"fin.payment-made": FinPaymentMadePayload;
+	"omni.order-imported": OmniOrderImportedPayload;
+	"omni.order-ready-for-pickup": OmniPreOrderPickupPayload;
+	"omni.order-picked-up": OmniPreOrderPickupPayload;
+	"b2b.order-confirmed": B2bOrderConfirmedPayload;
+	"b2b.invoice-issued": B2bInvoiceIssuedPayload;
+	"warehouse.count-variance": WarehouseCountVariancePayload;
+	"hrm.employee-created": HrmEmployeeCreatedPayload;
+	"hrm.payroll-posted": HrmPayrollPostedPayload;
+	"hrm.payroll-paid": HrmPayrollPaidPayload;
+	"perf.review-completed": PerfReviewCompletedPayload;
+	"prj.task-completed": PrjTaskCompletedPayload;
+	"prj.project-completed": PrjProjectCompletedPayload;
+	"dms.approval-approved": DmsApprovalDecidedPayload;
+	"dms.approval-rejected": DmsApprovalDecidedPayload;
+	"svc.booking-completed": SvcBookingCompletedPayload;
+	"fnb.ticket-completed": FnbTicketCompletedPayload;
+	"mrp.production-completed": MrpProductionCompletedPayload;
+	"ast.maintenance-due": AstMaintenanceDuePayload;
+	"ast.asset-retired": AstAssetRetiredPayload;
+	"log.delivery-completed": LogDeliveryCompletedPayload;
+	"log.cod-collected": LogCodCollectedPayload;
+	"mkt.campaign-activated": MktCampaignActivatedPayload;
+	"mkt.flash-sale-sold-out": MktFlashSaleSoldOutPayload;
+	"sup.claim-created": SupClaimCreatedPayload;
+	"sup.claim-completed": SupClaimCompletedPayload;
+	"sup.exchange-approved": SupExchangeApprovedPayload;
+	"int.payment-succeeded": IntPaymentSucceededPayload;
+	"int.einvoice-issued": IntEinvoiceIssuedPayload;
+	"pim.product-approved": PimProductApprovedPayload;
+	"aut.webhook-delivered": AutWebhookDeliveredPayload;
+	"aut.rule-executed": AutRuleExecutedPayload;
+	"tradein.valuation-completed": TradeInValuationCompletedPayload;
+	"tradein.device-collected": TradeInDeviceCollectedPayload;
 }
 
 export type DomainEventType = keyof DomainEventPayloadMap;
 
 export const DOMAIN_EVENT_TYPES: readonly DomainEventType[] = [
-    "pos.order-completed",
-    "pos.payment-recorded",
-    "pos.shift-closed",
-    "pos.order-returned",
-    "inventory.stock-adjusted",
-    "inventory.low-stock",
-    "crm.customer-created",
-    "crm.customer-merged",
-    "accounting.journal-posted",
-    "pur.order-approved",
-    "pur.goods-received",
-    "fin.payment-received",
-    "fin.payment-made",
-    "omni.order-imported",
-    "omni.order-ready-for-pickup",
-    "omni.order-picked-up",
-    "b2b.order-confirmed",
-    "b2b.invoice-issued",
-    "warehouse.count-variance",
-    "hrm.employee-created",
-    "hrm.payroll-posted",
-    "hrm.payroll-paid",
-    "perf.review-completed",
-    "prj.task-completed",
-    "prj.project-completed",
-    "dms.approval-approved",
-    "dms.approval-rejected",
-    "svc.booking-completed",
-    "fnb.ticket-completed",
-    "mrp.production-completed",
-    "ast.maintenance-due",
-    "ast.asset-retired",
-    "log.delivery-completed",
-    "log.cod-collected",
-    "mkt.campaign-activated",
-    "mkt.flash-sale-sold-out",
-    "sup.claim-created",
-    "sup.claim-completed",
-    "sup.exchange-approved",
-    "int.payment-succeeded",
-    "int.einvoice-issued",
-    "pim.product-approved",
-    "aut.webhook-delivered",
-    "aut.rule-executed",
-    "tradein.valuation-completed",
-    "tradein.device-collected",
+	"pos.order-completed",
+	"pos.payment-recorded",
+	"pos.shift-closed",
+	"pos.order-returned",
+	"inventory.stock-adjusted",
+	"inventory.low-stock",
+	"crm.customer-created",
+	"crm.customer-merged",
+	"accounting.journal-posted",
+	"pur.order-approved",
+	"pur.goods-received",
+	"fin.payment-received",
+	"fin.payment-made",
+	"omni.order-imported",
+	"omni.order-ready-for-pickup",
+	"omni.order-picked-up",
+	"b2b.order-confirmed",
+	"b2b.invoice-issued",
+	"warehouse.count-variance",
+	"hrm.employee-created",
+	"hrm.payroll-posted",
+	"hrm.payroll-paid",
+	"perf.review-completed",
+	"prj.task-completed",
+	"prj.project-completed",
+	"dms.approval-approved",
+	"dms.approval-rejected",
+	"svc.booking-completed",
+	"fnb.ticket-completed",
+	"mrp.production-completed",
+	"ast.maintenance-due",
+	"ast.asset-retired",
+	"log.delivery-completed",
+	"log.cod-collected",
+	"mkt.campaign-activated",
+	"mkt.flash-sale-sold-out",
+	"sup.claim-created",
+	"sup.claim-completed",
+	"sup.exchange-approved",
+	"int.payment-succeeded",
+	"int.einvoice-issued",
+	"pim.product-approved",
+	"aut.webhook-delivered",
+	"aut.rule-executed",
+	"tradein.valuation-completed",
+	"tradein.device-collected",
 ];
 
 export function isDomainEventType(value: string): value is DomainEventType {
-    return (DOMAIN_EVENT_TYPES as readonly string[]).includes(value);
+	return (DOMAIN_EVENT_TYPES as readonly string[]).includes(value);
 }
 
 /**
@@ -566,14 +566,14 @@ export function isDomainEventType(value: string): value is DomainEventType {
  * are mandatory: an event without them cannot be appended to the outbox.
  */
 export interface DomainEventEnvelope<
-    TType extends DomainEventType = DomainEventType,
+	TType extends DomainEventType = DomainEventType,
 > {
-    eventId: string;
-    type: TType;
-    tenantId: string;
-    correlationId: string;
-    /** Epoch milliseconds. */
-    occurredAt: number;
-    actorId?: string;
-    payload: DomainEventPayloadMap[TType];
+	eventId: string;
+	type: TType;
+	tenantId: string;
+	correlationId: string;
+	/** Epoch milliseconds. */
+	occurredAt: number;
+	actorId?: string;
+	payload: DomainEventPayloadMap[TType];
 }
