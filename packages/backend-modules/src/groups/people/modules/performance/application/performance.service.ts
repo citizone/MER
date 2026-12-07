@@ -12,14 +12,18 @@ import { HrmPayrollService } from "../../hrm-payroll/application/hrm-payroll.ser
 import {
 	DEFAULT_RATING_THRESHOLDS,
 	computeFinalScore,
+	periodOfSale,
 	ratingFor,
 } from "../domain/performance";
 import type {
+	CommissionAccrual,
+	CommissionRule,
 	GoalScore,
 	PerformanceGoal,
 	PerformanceReview,
 	RatingThresholds,
 	ReviewCycle,
+	SalesKpi,
 } from "../domain/performance";
 import type { PerformanceStore } from "./performance-store";
 
@@ -52,6 +56,33 @@ function assertScore(value: unknown, field: string): number {
 		throw new ApiError(
 			"INVALID_SCORE",
 			`${field} must be a number between 0 and 100`,
+			400,
+		);
+	}
+	return value;
+}
+
+function assertRatePercent(value: unknown): number {
+	if (
+		typeof value !== "number" ||
+		!Number.isFinite(value) ||
+		value < 0 ||
+		value > 100
+	) {
+		throw new ApiError(
+			"INVALID_RATE",
+			"ratePercent must be a number between 0 and 100",
+			400,
+		);
+	}
+	return value;
+}
+
+function assertMoneyAmount(value: unknown, field: string): number {
+	if (typeof value !== "number" || !Number.isInteger(value) || value < 0) {
+		throw new ApiError(
+			"INVALID_AMOUNT",
+			`${field} must be a non-negative integer amount (VND)`,
 			400,
 		);
 	}
@@ -95,6 +126,25 @@ export class PerformanceService {
 		private readonly deps: PerformanceServiceDeps = {},
 	) {
 		this.thresholds = deps.thresholds ?? DEFAULT_RATING_THRESHOLDS;
+		// Sales→payroll spine: HRM pulls accrued commissions into a
+		// payroll run through these hooks, so the payroll service never
+		// reaches into the performance store directly.
+		deps.hrm?.setCommissionHooks({
+			listAccrued: (tenantId, period) =>
+				this.listAccruedCommissions(tenantId, period).map(
+					(accrual) => ({
+						accrualId: accrual.id,
+						employeeId: accrual.salespersonId,
+						amount: accrual.amount,
+					}),
+				),
+			markIncluded: (tenantId, accrualIds, payrollRunId) =>
+				this.markCommissionsIncluded(
+					tenantId,
+					accrualIds,
+					payrollRunId,
+				),
+		});
 	}
 
 	// ── Cycles ──────────────────────────────────────────────────────────
@@ -559,6 +609,339 @@ export class PerformanceService {
 					review.status === "completed",
 			)
 			.sort((a, b) => (b.completedAt ?? 0) - (a.completedAt ?? 0));
+	}
+
+	// ── Commission rules (Phase-2 Batch 1) ──────────────────────────────
+
+	createCommissionRule(
+		tenantId: string,
+		input: {
+			name: string;
+			ratePercent: number;
+			categoryId?: string;
+			minOrderTotal?: number;
+		},
+		options: CallOptions = {},
+	): CommissionRule {
+		const now = Date.now();
+		const rule: CommissionRule = {
+			id: randomUUID(),
+			tenantId: normalizeTenant(tenantId),
+			name: assertNonEmptyString(input.name, "name"),
+			ratePercent: assertRatePercent(input.ratePercent),
+			categoryId: input.categoryId,
+			minOrderTotal:
+				input.minOrderTotal === undefined
+					? undefined
+					: assertMoneyAmount(input.minOrderTotal, "minOrderTotal"),
+			active: true,
+			createdAt: now,
+			updatedAt: now,
+		};
+		this.store.insertCommissionRule(rule);
+		this.audit(
+			options,
+			rule.tenantId,
+			"performance.commission-rule-created",
+			"commission-rule",
+			rule.id,
+			{ name: rule.name, ratePercent: rule.ratePercent },
+		);
+		return rule;
+	}
+
+	listCommissionRules(tenantId: string): CommissionRule[] {
+		return this.store
+			.listCommissionRules(tenantId)
+			.sort((a, b) => a.createdAt - b.createdAt);
+	}
+
+	getCommissionRule(tenantId: string, ruleId: string): CommissionRule {
+		const rule = this.store.findCommissionRule(tenantId, ruleId);
+		if (!rule) {
+			throw new ApiError(
+				"COMMISSION_RULE_NOT_FOUND",
+				"Commission rule not found",
+				404,
+			);
+		}
+		return rule;
+	}
+
+	updateCommissionRule(
+		tenantId: string,
+		ruleId: string,
+		patch: {
+			name?: string;
+			ratePercent?: number;
+			categoryId?: string;
+			minOrderTotal?: number;
+			active?: boolean;
+		},
+		options: CallOptions = {},
+	): CommissionRule {
+		const rule = this.getCommissionRule(tenantId, ruleId);
+		const updated: CommissionRule = {
+			...rule,
+			name:
+				patch.name === undefined
+					? rule.name
+					: assertNonEmptyString(patch.name, "name"),
+			ratePercent:
+				patch.ratePercent === undefined
+					? rule.ratePercent
+					: assertRatePercent(patch.ratePercent),
+			categoryId:
+				patch.categoryId === undefined
+					? rule.categoryId
+					: patch.categoryId,
+			minOrderTotal:
+				patch.minOrderTotal === undefined
+					? rule.minOrderTotal
+					: assertMoneyAmount(patch.minOrderTotal, "minOrderTotal"),
+			active: patch.active === undefined ? rule.active : patch.active,
+			updatedAt: Date.now(),
+		};
+		this.store.updateCommissionRule(updated);
+		this.audit(
+			options,
+			updated.tenantId,
+			"performance.commission-rule-updated",
+			"commission-rule",
+			updated.id,
+			{ ratePercent: updated.ratePercent, active: updated.active },
+		);
+		return updated;
+	}
+
+	deleteCommissionRule(
+		tenantId: string,
+		ruleId: string,
+		options: CallOptions = {},
+	): CommissionRule {
+		const rule = this.getCommissionRule(tenantId, ruleId);
+		this.store.deleteCommissionRule(tenantId, ruleId);
+		this.audit(
+			options,
+			rule.tenantId,
+			"performance.commission-rule-deleted",
+			"commission-rule",
+			rule.id,
+			{ name: rule.name },
+		);
+		return rule;
+	}
+
+	// ── Commission accruals & sales KPI (Phase-2 Batch 1) ───────────────
+
+	/**
+	 * Accrues the commission for one completed POS order. Called from
+	 * the POS checkout outbox handler; idempotent by order id (a
+	 * redelivered event returns the original accrual). Returns
+	 * undefined when nothing accrues: no matching active rule, a total
+	 * below the rule floor, a zero amount, or — when HRM is wired — an
+	 * unknown salesperson. A new accrual always publishes
+	 * `performance.commission-accrued` on this module's outbox; the
+	 * audit entry stays with the caller when it orchestrates
+	 * (emitSideEffects=false), matching the batch-1 convention.
+	 */
+	accrueCommissionForOrder(
+		tenantId: string,
+		input: {
+			orderId: string;
+			salespersonId: string;
+			total: number;
+			occurredAt?: number;
+		},
+		options: CallOptions = {},
+	): CommissionAccrual | undefined {
+		const existing = this.store.findCommissionAccrualByOrder(
+			tenantId,
+			input.orderId,
+		);
+		if (existing) return existing;
+		if (input.total <= 0) return undefined;
+		if (this.deps.hrm) {
+			try {
+				this.deps.hrm.getEmployee(tenantId, input.salespersonId);
+			} catch {
+				return undefined;
+			}
+		}
+		const rule = this.listCommissionRules(tenantId).find(
+			(candidate) =>
+				candidate.active &&
+				candidate.categoryId === undefined &&
+				(candidate.minOrderTotal === undefined ||
+					input.total >= candidate.minOrderTotal),
+		);
+		if (!rule) return undefined;
+		const amount = Math.round((input.total * rule.ratePercent) / 100);
+		if (amount <= 0) return undefined;
+		const now = Date.now();
+		const accrual: CommissionAccrual = {
+			id: randomUUID(),
+			tenantId: normalizeTenant(tenantId),
+			salespersonId: input.salespersonId,
+			orderId: input.orderId,
+			ruleId: rule.id,
+			ratePercent: rule.ratePercent,
+			orderTotal: input.total,
+			amount,
+			period: periodOfSale(input.occurredAt ?? now),
+			status: "accrued",
+			createdAt: now,
+			updatedAt: now,
+		};
+		this.store.insertCommissionAccrual(accrual);
+		this.deps.outbox?.append({
+			type: "performance.commission-accrued",
+			tenantId: accrual.tenantId,
+			correlationId: options.correlationId ?? createCorrelationId(),
+			actorId: options.actorId,
+			payload: {
+				accrualId: accrual.id,
+				salespersonId: accrual.salespersonId,
+				orderId: accrual.orderId,
+				amount: accrual.amount,
+				ruleId: accrual.ruleId,
+				period: accrual.period,
+			},
+		});
+		this.audit(
+			options,
+			accrual.tenantId,
+			"performance.commission-accrued",
+			"commission-accrual",
+			accrual.id,
+			{
+				salespersonId: accrual.salespersonId,
+				orderId: accrual.orderId,
+				amount: accrual.amount,
+			},
+		);
+		return accrual;
+	}
+
+	listCommissionAccruals(
+		tenantId: string,
+		filter: {
+			salespersonId?: string;
+			period?: string;
+			status?: CommissionAccrual["status"];
+		} = {},
+		pageInput?: { page?: unknown; pageSize?: unknown },
+	): PaginatedResult<CommissionAccrual> {
+		const query = parsePageQuery(pageInput ?? {});
+		const matched = this.store
+			.listCommissionAccruals(tenantId)
+			.filter((accrual) => {
+				if (
+					filter.salespersonId !== undefined &&
+					accrual.salespersonId !== filter.salespersonId
+				)
+					return false;
+				if (
+					filter.period !== undefined &&
+					accrual.period !== filter.period
+				)
+					return false;
+				if (
+					filter.status !== undefined &&
+					accrual.status !== filter.status
+				)
+					return false;
+				return true;
+			})
+			.sort((a, b) => b.createdAt - a.createdAt);
+		const start = (query.page - 1) * query.pageSize;
+		return paginate(
+			matched.slice(start, start + query.pageSize),
+			matched.length,
+			query,
+		);
+	}
+
+	/** Accruals of one period still waiting for a payroll run. */
+	listAccruedCommissions(
+		tenantId: string,
+		period: string,
+	): CommissionAccrual[] {
+		return this.store
+			.listCommissionAccruals(tenantId)
+			.filter(
+				(accrual) =>
+					accrual.period === period && accrual.status === "accrued",
+			)
+			.sort((a, b) => a.createdAt - b.createdAt);
+	}
+
+	/**
+	 * Flips accruals to included-in-payroll exactly once (the HRM hook
+	 * calls this after the run absorbed them). Already-included or
+	 * unknown ids are skipped, so a retried inclusion never double-pays.
+	 */
+	markCommissionsIncluded(
+		tenantId: string,
+		accrualIds: string[],
+		payrollRunId: string,
+	): CommissionAccrual[] {
+		const updated: CommissionAccrual[] = [];
+		for (const accrual of this.store.listCommissionAccruals(tenantId)) {
+			if (!accrualIds.includes(accrual.id)) continue;
+			if (accrual.status !== "accrued") continue;
+			const next: CommissionAccrual = {
+				...accrual,
+				status: "included-in-payroll",
+				payrollRunId,
+				updatedAt: Date.now(),
+			};
+			this.store.updateCommissionAccrual(next);
+			updated.push(next);
+		}
+		return updated;
+	}
+
+	/**
+	 * Sales KPI for one salesperson, aggregated from their commission
+	 * accruals (which are themselves the record of their completed
+	 * orders). Without a period, all periods are aggregated.
+	 */
+	getSalesKpi(
+		tenantId: string,
+		salespersonId: string,
+		period?: string,
+	): SalesKpi {
+		this.assertEmployee(tenantId, salespersonId);
+		const accruals = this.store
+			.listCommissionAccruals(tenantId)
+			.filter(
+				(accrual) =>
+					accrual.salespersonId === salespersonId &&
+					(period === undefined || accrual.period === period),
+			);
+		let grossSales = 0;
+		let commissionTotal = 0;
+		let commissionPending = 0;
+		let commissionIncluded = 0;
+		for (const accrual of accruals) {
+			grossSales += accrual.orderTotal;
+			commissionTotal += accrual.amount;
+			if (accrual.status === "included-in-payroll") {
+				commissionIncluded += accrual.amount;
+			} else {
+				commissionPending += accrual.amount;
+			}
+		}
+		return {
+			salespersonId,
+			period: period ?? null,
+			orderCount: accruals.length,
+			grossSales,
+			commissionTotal,
+			commissionPending,
+			commissionIncluded,
+		};
 	}
 
 	// ── Internals ───────────────────────────────────────────────────────

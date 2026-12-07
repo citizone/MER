@@ -101,6 +101,78 @@ export interface PerformanceReview {
 }
 
 /**
+ * Phase-2 (Batch 1) — sales commissions, the performance side of the
+ * sales→payroll spine. A commission rule prices a completed POS order
+ * as a percentage of its total; category-scoped rules exist for the
+ * catalog dimension, but the order-completed payload carries no
+ * category, so only unscoped rules match at accrual time (documented,
+ * deterministic). The first matching active rule (oldest first) wins.
+ */
+export interface CommissionRule {
+	id: string;
+	tenantId: string;
+	name: string;
+	/** Percent of the order total, 0..100 (fractions allowed). */
+	ratePercent: number;
+	/** Catalog category the rule is scoped to; absent = all sales. */
+	categoryId?: string;
+	/** Orders below this total (VND) accrue nothing under the rule. */
+	minOrderTotal?: number;
+	active: boolean;
+	createdAt: number;
+	updatedAt: number;
+}
+
+export type CommissionAccrualStatus = "accrued" | "included-in-payroll";
+
+/**
+ * One accrued commission, created from a pos.order-completed event.
+ * Idempotent by order id: a redelivered event returns the original
+ * accrual. Payroll inclusion flips the status exactly once.
+ */
+export interface CommissionAccrual {
+	id: string;
+	tenantId: string;
+	/** HRM employee id of the salesperson (GAP-19). */
+	salespersonId: string;
+	orderId: string;
+	ruleId?: string;
+	ratePercent: number;
+	/** Order total the commission was priced on (VND). */
+	orderTotal: number;
+	/** Commission amount (VND). */
+	amount: number;
+	/** 'YYYY-MM' of the sale — the payroll period it belongs to. */
+	period: string;
+	status: CommissionAccrualStatus;
+	/** Payroll run that pulled this accrual in, once included. */
+	payrollRunId?: string;
+	createdAt: number;
+	updatedAt: number;
+}
+
+/** Aggregated sales KPI for one salesperson, from their accruals. */
+export interface SalesKpi {
+	salespersonId: string;
+	/** 'YYYY-MM' filter applied, or null for all periods. */
+	period: string | null;
+	orderCount: number;
+	/** Sum of order totals the accruals were priced on (VND). */
+	grossSales: number;
+	/** Sum of all commission amounts (VND). */
+	commissionTotal: number;
+	/** Commission still waiting for a payroll run (VND). */
+	commissionPending: number;
+	/** Commission already pulled into payroll (VND). */
+	commissionIncluded: number;
+}
+
+/** 'YYYY-MM' of an epoch-milliseconds instant (UTC, like HRM dates). */
+export function periodOfSale(occurredAt: number): string {
+	return new Date(occurredAt).toISOString().slice(0, 7);
+}
+
+/**
  * Blends goal scores (weight-averaged over the cycle goals) 70% with
  * the manager's overall score 30%. Returns undefined when there is
  * nothing to score yet.

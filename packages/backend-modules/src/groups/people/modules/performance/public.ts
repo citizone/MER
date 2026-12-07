@@ -11,7 +11,11 @@ export {
 	computeFinalScore,
 	ratingFor,
 } from "./domain/performance";
+export { periodOfSale } from "./domain/performance";
 export type {
+	CommissionAccrual,
+	CommissionAccrualStatus,
+	CommissionRule,
 	GoalScore,
 	PerformanceGoal,
 	PerformanceRating,
@@ -20,5 +24,6 @@ export type {
 	ReviewCycle,
 	ReviewCycleStatus,
 	ReviewStatus,
+	SalesKpi,
 } from "./domain/performance";
 export { PERFORMANCE_PERMISSION } from "./presentation/http/permission";

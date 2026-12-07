@@ -1,4 +1,6 @@
 import type {
+	CommissionAccrual,
+	CommissionRule,
 	PerformanceGoal,
 	PerformanceReview,
 	ReviewCycle,
@@ -25,6 +27,21 @@ export interface PerformanceStore {
 		tenantId: string,
 		reviewId: string,
 	): PerformanceReview | undefined;
+	insertCommissionRule(rule: CommissionRule): void;
+	updateCommissionRule(rule: CommissionRule): void;
+	deleteCommissionRule(tenantId: string, ruleId: string): void;
+	listCommissionRules(tenantId: string): CommissionRule[];
+	findCommissionRule(
+		tenantId: string,
+		ruleId: string,
+	): CommissionRule | undefined;
+	insertCommissionAccrual(accrual: CommissionAccrual): void;
+	updateCommissionAccrual(accrual: CommissionAccrual): void;
+	listCommissionAccruals(tenantId: string): CommissionAccrual[];
+	findCommissionAccrualByOrder(
+		tenantId: string,
+		orderId: string,
+	): CommissionAccrual | undefined;
 }
 
 function tenantKey(tenantId: string): string {
@@ -48,6 +65,11 @@ export class InMemoryPerformanceStore implements PerformanceStore {
 	private readonly cycles = new Map<string, ReviewCycle[]>();
 	private readonly goals = new Map<string, PerformanceGoal[]>();
 	private readonly reviews = new Map<string, PerformanceReview[]>();
+	private readonly commissionRules = new Map<string, CommissionRule[]>();
+	private readonly commissionAccruals = new Map<
+		string,
+		CommissionAccrual[]
+	>();
 
 	insertCycle(cycle: ReviewCycle): void {
 		bucket(this.cycles, cycle.tenantId).push(cycle);
@@ -90,6 +112,47 @@ export class InMemoryPerformanceStore implements PerformanceStore {
 	): PerformanceReview | undefined {
 		return this.listReviews(tenantId).find(
 			(entry) => entry.id === reviewId,
+		);
+	}
+
+	insertCommissionRule(rule: CommissionRule): void {
+		bucket(this.commissionRules, rule.tenantId).push(rule);
+	}
+	updateCommissionRule(rule: CommissionRule): void {
+		replace(bucket(this.commissionRules, rule.tenantId), rule);
+	}
+	deleteCommissionRule(tenantId: string, ruleId: string): void {
+		const list = bucket(this.commissionRules, tenantId);
+		const index = list.findIndex((entry) => entry.id === ruleId);
+		if (index >= 0) list.splice(index, 1);
+	}
+	listCommissionRules(tenantId: string): CommissionRule[] {
+		return [...(this.commissionRules.get(tenantKey(tenantId)) ?? [])];
+	}
+	findCommissionRule(
+		tenantId: string,
+		ruleId: string,
+	): CommissionRule | undefined {
+		return this.listCommissionRules(tenantId).find(
+			(entry) => entry.id === ruleId,
+		);
+	}
+
+	insertCommissionAccrual(accrual: CommissionAccrual): void {
+		bucket(this.commissionAccruals, accrual.tenantId).push(accrual);
+	}
+	updateCommissionAccrual(accrual: CommissionAccrual): void {
+		replace(bucket(this.commissionAccruals, accrual.tenantId), accrual);
+	}
+	listCommissionAccruals(tenantId: string): CommissionAccrual[] {
+		return [...(this.commissionAccruals.get(tenantKey(tenantId)) ?? [])];
+	}
+	findCommissionAccrualByOrder(
+		tenantId: string,
+		orderId: string,
+	): CommissionAccrual | undefined {
+		return this.listCommissionAccruals(tenantId).find(
+			(entry) => entry.orderId === orderId,
 		);
 	}
 }

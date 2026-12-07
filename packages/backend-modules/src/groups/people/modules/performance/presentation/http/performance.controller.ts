@@ -1,10 +1,12 @@
 import {
 	Body,
 	Controller,
+	Delete,
 	Get,
 	Inject,
 	Param,
 	ParseUUIDPipe,
+	Patch,
 	Post,
 	Query,
 	SetMetadata,
@@ -36,6 +38,23 @@ interface AssessmentBody {
 	goalScores?: GoalScore[];
 	comment?: string;
 	reviewerId?: string;
+	actorId?: string;
+}
+
+interface CommissionRuleBody {
+	name: string;
+	ratePercent: number;
+	categoryId?: string;
+	minOrderTotal?: number;
+	actorId?: string;
+}
+
+interface CommissionRulePatchBody {
+	name?: string;
+	ratePercent?: number;
+	categoryId?: string;
+	minOrderTotal?: number;
+	active?: boolean;
 	actorId?: string;
 }
 
@@ -227,5 +246,96 @@ export class PerformanceController {
 		@Param("employeeId", new ParseUUIDPipe()) employeeId: string,
 	) {
 		return { data: this.performance.getEmployeeHistory(orgId, employeeId) };
+	}
+
+	// ── Commission rules & sales KPI (Phase-2 Batch 1) ─────────────────
+
+	@Post("commission-rules")
+	@SetMetadata(PERFORMANCE_PERMISSION, "performance.manage")
+	async createCommissionRule(
+		@Param("orgId", new ParseUUIDPipe()) orgId: string,
+		@Body() body: CommissionRuleBody,
+	) {
+		return {
+			data: this.performance.createCommissionRule(orgId, body, {
+				actorId: body.actorId,
+			}),
+		};
+	}
+
+	@Get("commission-rules")
+	@SetMetadata(PERFORMANCE_PERMISSION, "performance.read")
+	async listCommissionRules(
+		@Param("orgId", new ParseUUIDPipe()) orgId: string,
+	) {
+		return { data: this.performance.listCommissionRules(orgId) };
+	}
+
+	@Get("commission-rules/:ruleId")
+	@SetMetadata(PERFORMANCE_PERMISSION, "performance.read")
+	async getCommissionRule(
+		@Param("orgId", new ParseUUIDPipe()) orgId: string,
+		@Param("ruleId", new ParseUUIDPipe()) ruleId: string,
+	) {
+		return { data: this.performance.getCommissionRule(orgId, ruleId) };
+	}
+
+	@Patch("commission-rules/:ruleId")
+	@SetMetadata(PERFORMANCE_PERMISSION, "performance.manage")
+	async updateCommissionRule(
+		@Param("orgId", new ParseUUIDPipe()) orgId: string,
+		@Param("ruleId", new ParseUUIDPipe()) ruleId: string,
+		@Body() body: CommissionRulePatchBody,
+	) {
+		return {
+			data: this.performance.updateCommissionRule(orgId, ruleId, body, {
+				actorId: body.actorId,
+			}),
+		};
+	}
+
+	@Delete("commission-rules/:ruleId")
+	@SetMetadata(PERFORMANCE_PERMISSION, "performance.manage")
+	async deleteCommissionRule(
+		@Param("orgId", new ParseUUIDPipe()) orgId: string,
+		@Param("ruleId", new ParseUUIDPipe()) ruleId: string,
+		@Body() body: { actorId?: string },
+	) {
+		return {
+			data: this.performance.deleteCommissionRule(orgId, ruleId, {
+				actorId: body?.actorId,
+			}),
+		};
+	}
+
+	@Get("commission-accruals")
+	@SetMetadata(PERFORMANCE_PERMISSION, "performance.read")
+	async listCommissionAccruals(
+		@Param("orgId", new ParseUUIDPipe()) orgId: string,
+		@Query("salespersonId") salespersonId?: string,
+		@Query("period") period?: string,
+		@Query("status") status?: "accrued" | "included-in-payroll",
+		@Query("page") page?: string,
+		@Query("pageSize") pageSize?: string,
+	) {
+		return {
+			data: this.performance.listCommissionAccruals(
+				orgId,
+				{ salespersonId, period, status },
+				{ page, pageSize },
+			),
+		};
+	}
+
+	@Get("salespeople/:employeeId/sales-kpi")
+	@SetMetadata(PERFORMANCE_PERMISSION, "performance.read")
+	async getSalesKpi(
+		@Param("orgId", new ParseUUIDPipe()) orgId: string,
+		@Param("employeeId", new ParseUUIDPipe()) employeeId: string,
+		@Query("period") period?: string,
+	) {
+		return {
+			data: this.performance.getSalesKpi(orgId, employeeId, period),
+		};
 	}
 }
