@@ -9,6 +9,7 @@ import {
     AutomationApiModule,
     B2bSalesModule,
     CatalogModule,
+    CustomerSelfServiceModule,
     DeliveryCodModule,
     DocumentsApprovalsModule,
     FinanceReceivablesModule,
@@ -114,6 +115,7 @@ test("group folders match the catalog classification", () => {
         [
             "b2b-sales",
             "customer-crm",
+            "customer-self-service",
             "marketing-automation",
             "pos-sales",
             "social-live-commerce",
@@ -187,6 +189,11 @@ test("group barrels export the module classes of their group", () => {
     )
     // Phase-2 Batch 4: ai-copilot is exported by the system barrel.
     assert.equal(systemGroup.AiCopilotModule, AiCopilotModule)
+    // Phase-2 Batch 6: customer-self-service is exported by the sales barrel.
+    assert.equal(
+        salesGroup.CustomerSelfServiceModule,
+        CustomerSelfServiceModule,
+    )
     // Phase-2 Batch 5: supplier-portal is exported by the supply barrel.
     assert.equal(supplyGroup.SupplierPortalModule, SupplierPortalModule)
     assert.equal(
@@ -670,6 +677,65 @@ export const ROUTE_INVENTORY: Record<string, RouteEntry[]> = {
             "customer-crm.manage",
             "gap-1",
         ),
+        route(
+            "GET",
+            "/orgs/:orgId/customers/:customerId/clv",
+            "customer-crm.read",
+            "phase-2",
+        ),
+        route(
+            "POST",
+            "/orgs/:orgId/customers/winback-campaigns",
+            "customer-crm.manage",
+            "phase-2",
+        ),
+        route(
+            "GET",
+            "/orgs/:orgId/customers/winback-campaigns",
+            "customer-crm.read",
+            "phase-2",
+        ),
+        route(
+            "POST",
+            "/orgs/:orgId/customers/winback-campaigns/:campaignId/run",
+            "customer-crm.manage",
+            "phase-2",
+        ),
+        route(
+            "GET",
+            "/orgs/:orgId/customers/winback-campaigns/:campaignId/outreaches",
+            "customer-crm.read",
+            "phase-2",
+        ),
+    ],
+    "customer-self-service": [
+        route("POST", "/orgs/:orgId/self-service/accounts", "self-service.manage", "phase-2"),
+        route("GET", "/orgs/:orgId/self-service/accounts", "self-service.read", "phase-2"),
+        route(
+            "POST",
+            "/orgs/:orgId/self-service/accounts/:accountId/deactivate",
+            "self-service.manage",
+            "phase-2",
+        ),
+        route("GET", "/orgs/:orgId/self-service/orders", "self-service.read", "phase-2"),
+        route(
+            "GET",
+            "/orgs/:orgId/self-service/orders/:source/:orderId",
+            "self-service.read",
+            "phase-2",
+        ),
+        route(
+            "GET",
+            "/orgs/:orgId/self-service/orders/:source/:orderId/tracking",
+            "self-service.read",
+            "phase-2",
+        ),
+        route("POST", "/orgs/:orgId/self-service/returns", "self-service.act", "phase-2"),
+        route("GET", "/orgs/:orgId/self-service/returns", "self-service.read", "phase-2"),
+        route("GET", "/orgs/:orgId/self-service/loyalty", "self-service.read", "phase-2"),
+        route("GET", "/orgs/:orgId/self-service/warranty", "self-service.read", "phase-2"),
+        route("POST", "/orgs/:orgId/self-service/bookings", "self-service.act", "phase-2"),
+        route("GET", "/orgs/:orgId/self-service/bookings", "self-service.read", "phase-2"),
     ],
     "pos-sales": [
         route("POST", "/orgs/:orgId/pos/shifts", "pos-sales.manage"),
@@ -1254,6 +1320,48 @@ export const ROUTE_INVENTORY: Record<string, RouteEntry[]> = {
             "/orgs/:orgId/omnichannel/pre-orders/:preOrderId/pickup",
             "omnichannel.manage",
             "gap-1",
+        ),
+        route(
+            "POST",
+            "/orgs/:orgId/omnichannel/channels/:channelId/prices",
+            "omnichannel.manage",
+            "phase-2",
+        ),
+        route(
+            "GET",
+            "/orgs/:orgId/omnichannel/channels/:channelId/prices",
+            "omnichannel.read",
+            "phase-2",
+        ),
+        route(
+            "GET",
+            "/orgs/:orgId/omnichannel/price-sync/policy",
+            "omnichannel.read",
+            "phase-2",
+        ),
+        route(
+            "POST",
+            "/orgs/:orgId/omnichannel/price-sync/policy",
+            "omnichannel.manage",
+            "phase-2",
+        ),
+        route(
+            "POST",
+            "/orgs/:orgId/omnichannel/price-sync/run",
+            "omnichannel.manage",
+            "phase-2",
+        ),
+        route(
+            "GET",
+            "/orgs/:orgId/omnichannel/price-sync/drift",
+            "omnichannel.read",
+            "phase-2",
+        ),
+        route(
+            "GET",
+            "/orgs/:orgId/omnichannel/price-sync/change-log",
+            "omnichannel.read",
+            "phase-2",
         ),
     ],
     "b2b-sales": [
@@ -3506,5 +3614,21 @@ test("route inventory covers every catalog module with the ARCH-18 minimum surfa
     assert.ok(
         phase2("finance-receivables") >= 3,
         "finance-receivables FIN-REMIND-01 routes registered",
+    )
+    // Phase-2 Batch 6: customer-self-service registers its full REST
+    // surface, customer-crm gains the CLV + winback surface
+    // (CRM-CLV-01, CRM-WINBACK-01) and omnichannel the OMNI-PRICE-01
+    // channel price-sync surface.
+    assert.ok(
+        phase2("customer-self-service") >= 12,
+        "customer-self-service phase-2 routes registered",
+    )
+    assert.ok(
+        phase2("customer-crm") >= 5,
+        "customer-crm CRM-CLV-01 + CRM-WINBACK-01 routes registered",
+    )
+    assert.ok(
+        phase2("omnichannel") >= 7,
+        "omnichannel OMNI-PRICE-01 routes registered",
     )
 })

@@ -20,15 +20,16 @@ permission on every handler.
 | system | multi-company | 8 | Complete |
 | ecommerce | catalog | 10 | Complete — 5 added in gap-1 (GAP-01 variant CRUD) |
 | ecommerce | product-seo | 16 | Complete — 2 added in ARCH-22 (create storefront, get storefront by slug) |
-| ecommerce | omnichannel | 15 | Complete — 7 added in gap-1 session 3 (GAP-08 pre-orders + GAP-11 click & collect) |
+| ecommerce | omnichannel | 22 | Complete — 7 added in gap-1 session 3 (GAP-08 pre-orders + GAP-11 click & collect); 7 added in Phase-2 Batch 6 (OMNI-PRICE-01 channel price lists, price-sync policy/run/drift report/change log against catalog master prices) |
 | finance | accounting | 10 | Complete — 1 added in ARCH-22 (get account by code); 1 added in Phase-2 Batch 4 (ACC-EINVOICE-01 input-invoice validation) |
 | finance | finance-receivables | 25 | Complete — 1 added in ARCH-22 (get bank-reconciliation line); 8 added in gap-1 session 2 (GAP-02 consumer installments); 3 added in Phase-2 Batch 5 (FIN-REMIND-01 tiered debt reminders: rules, run, send log) |
-| sales | customer-crm | 16 | Complete — 7 added in gap-1 (GAP-05 benefits + GAP-06 points ledger) |
+| sales | customer-crm | 21 | Complete — 7 added in gap-1 (GAP-05 benefits + GAP-06 points ledger); 5 added in Phase-2 Batch 6 (CRM-CLV-01 customer lifetime value, CRM-WINBACK-01 winback campaigns + run + outreach log with notifier seam and order-event reactivation) |
 | sales | pos-sales | 16 | Complete — 1 added in ARCH-22 (get shift); 4 added in gap-1 session 3 (GAP-12 exchanges + buy-backs); 2 added in Phase-2 Batch 1 (order display-state + product upsell-suggestions) |
 | sales | b2b-sales | 14 | Complete |
 | supply | catalog-inventory | 13 | Complete — 1 added in ARCH-22 (get warehouse); 1 added in gap-1 session 3 (GAP-13 balances by condition) |
 | supply | purchasing | 13 | Complete — 1 added in ARCH-22 (get goods receipt); 1 added in Phase-2 Batch 5 (draft goods receipts prepared from supplier ASNs) |
 | supply | supplier-portal | 13 | Complete — new in Phase-2 Batch 5 (SUP-01..08: portal accounts with strict supplier isolation, PO confirmations, ASNs, document upload + two-sided status, own-payables statement, notifications) |
+| sales | customer-self-service | 12 | Complete — new in Phase-2 Batch 6 (CSS-01..09: self-service accounts with strict customer isolation, unified order history across POS/omnichannel/B2B, logistics tracking, policy-checked return requests, loyalty view, warranty lookup, service bookings) |
 | supply | advanced-warehouse | 19 | Complete — 3 added in ARCH-22 (get zone, get bin, cancel pick task) |
 | people | hrm-payroll | 30 | Complete — 3 added in ARCH-22 (get position, get contract, get leave request); 2 added in Phase-2 Batch 1 (employee shift-eligibility + include commissions in a payroll run) |
 | people | performance | 22 | Complete — 1 added in ARCH-22 (get goal); 7 added in Phase-2 Batch 1 (commission-rule CRUD, commission accruals, salesperson sales KPI) |
@@ -49,7 +50,7 @@ permission on every handler.
 | system | industry-packs | 6 | Complete — new in batch-4b |
 | system | automation-api | 17 | Complete — new in batch-4b |
 | system | ai-copilot | 13 | Complete — new in Phase-2 Batch 4 (AIC-01..09: document extraction via OCR adapter seam, accounting proposals with human approval, controlled Q&A with scope gating, suggestions, forecast, anomalies, drafts, AI audit log) |
-| **Total** | **35 modules** | **549** | **17 routes added in ARCH-22 (217 before); 67 added in batch-4a; 92 added in batch-4b; 12 added in gap-1 session 1 (GAP-01/05/06); 18 added in gap-1 session 2 (GAP-02 + GAP-03); 12 added in gap-1 session 3 (GAP-08/11 + GAP-12 + GAP-13); 11 added in Phase-2 Batch 1 (POS completion + sales-to-payroll spine); 35 added in Phase-2 Batch 2 (logistics-fulfilment 25 + GAP-10 fee/SLA tables in delivery-cod 10); 33 added in Phase-2 Batch 3 (social-live-commerce 26 + SUP-TICKET-01 in support-warranty 2 + MKT leftovers in marketing-automation 5); 18 added in Phase-2 Batch 4 (ai-copilot 13 + ACC-EINVOICE-01 in accounting 1 + social-live-commerce leftover routes 4); 17 added in Phase-2 Batch 5 (supplier-portal 13 + purchasing draft-receipts 1 + FIN-REMIND-01 in finance-receivables 3)** |
+| **Total** | **36 modules** | **573** | **17 routes added in ARCH-22 (217 before); 67 added in batch-4a; 92 added in batch-4b; 12 added in gap-1 session 1 (GAP-01/05/06); 18 added in gap-1 session 2 (GAP-02 + GAP-03); 12 added in gap-1 session 3 (GAP-08/11 + GAP-12 + GAP-13); 11 added in Phase-2 Batch 1 (POS completion + sales-to-payroll spine); 35 added in Phase-2 Batch 2 (logistics-fulfilment 25 + GAP-10 fee/SLA tables in delivery-cod 10); 33 added in Phase-2 Batch 3 (social-live-commerce 26 + SUP-TICKET-01 in support-warranty 2 + MKT leftovers in marketing-automation 5); 18 added in Phase-2 Batch 4 (ai-copilot 13 + ACC-EINVOICE-01 in accounting 1 + social-live-commerce leftover routes 4); 17 added in Phase-2 Batch 5 (supplier-portal 13 + purchasing draft-receipts 1 + FIN-REMIND-01 in finance-receivables 3); 24 added in Phase-2 Batch 6 (customer-self-service 12 + CRM-CLV-01/CRM-WINBACK-01 in customer-crm 5 + OMNI-PRICE-01 in omnichannel 7)** |
 
 ## Service methods without a route — by design
 
