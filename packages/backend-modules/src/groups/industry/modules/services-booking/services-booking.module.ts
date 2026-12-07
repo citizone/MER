@@ -20,46 +20,46 @@ import { ServicesBookingController } from "./presentation/http/services-booking.
  * AuditStore.
  */
 @Module({
-    imports: [
-        AuditActivityModule,
-        HrmPayrollModule,
-        CustomerCrmModule,
-        AccountingModule,
-    ],
-    controllers: [ServicesBookingController],
-    providers: [
-        {
-            provide: InMemoryServicesBookingStore,
-            useFactory: () => new InMemoryServicesBookingStore(),
-        },
-        { provide: OutboxStore, useFactory: () => new OutboxStore() },
-        {
-            provide: ServicesBookingService,
-            inject: [
-                InMemoryServicesBookingStore,
-                AuditStore,
-                OutboxStore,
-                HrmPayrollService,
-                CustomerCrmService,
-                AccountingService,
-            ],
-            useFactory: (
-                store: InMemoryServicesBookingStore,
-                audit: AuditStore,
-                outbox: OutboxStore,
-                hrm: HrmPayrollService,
-                crm: CustomerCrmService,
-                accounting: AccountingService,
-            ) =>
-                new ServicesBookingService(store, {
-                    audit,
-                    outbox,
-                    hrm,
-                    crm,
-                    accounting,
-                }),
-        },
-    ],
-    exports: [ServicesBookingService, InMemoryServicesBookingStore],
+	imports: [
+		AuditActivityModule,
+		HrmPayrollModule,
+		CustomerCrmModule,
+		AccountingModule,
+	],
+	controllers: [ServicesBookingController],
+	providers: [
+		{
+			provide: InMemoryServicesBookingStore,
+			useFactory: () => new InMemoryServicesBookingStore(),
+		},
+		{ provide: OutboxStore, useFactory: () => new OutboxStore() },
+		{
+			provide: ServicesBookingService,
+			inject: [
+				InMemoryServicesBookingStore,
+				AuditStore,
+				OutboxStore,
+				HrmPayrollService,
+				CustomerCrmService,
+				AccountingService,
+			],
+			useFactory: (
+				store: InMemoryServicesBookingStore,
+				audit: AuditStore,
+				outbox: OutboxStore,
+				hrm: HrmPayrollService,
+				crm: CustomerCrmService,
+				accounting: AccountingService,
+			) =>
+				new ServicesBookingService(store, {
+					audit,
+					outbox,
+					hrm,
+					crm,
+					accounting,
+				}),
+		},
+	],
+	exports: [ServicesBookingService, InMemoryServicesBookingStore],
 })
 export class ServicesBookingModule {}

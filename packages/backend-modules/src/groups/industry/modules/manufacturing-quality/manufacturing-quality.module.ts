@@ -15,35 +15,35 @@ import { ManufacturingQualityController } from "./presentation/http/manufacturin
  * QC. Audit comes from the shared AuditStore.
  */
 @Module({
-    imports: [AuditActivityModule, CatalogInventoryModule],
-    controllers: [ManufacturingQualityController],
-    providers: [
-        {
-            provide: InMemoryManufacturingQualityStore,
-            useFactory: () => new InMemoryManufacturingQualityStore(),
-        },
-        { provide: OutboxStore, useFactory: () => new OutboxStore() },
-        {
-            provide: ManufacturingQualityService,
-            inject: [
-                InMemoryManufacturingQualityStore,
-                AuditStore,
-                OutboxStore,
-                CatalogInventoryService,
-            ],
-            useFactory: (
-                store: InMemoryManufacturingQualityStore,
-                audit: AuditStore,
-                outbox: OutboxStore,
-                inventory: CatalogInventoryService,
-            ) =>
-                new ManufacturingQualityService(store, {
-                    audit,
-                    outbox,
-                    inventory,
-                }),
-        },
-    ],
-    exports: [ManufacturingQualityService, InMemoryManufacturingQualityStore],
+	imports: [AuditActivityModule, CatalogInventoryModule],
+	controllers: [ManufacturingQualityController],
+	providers: [
+		{
+			provide: InMemoryManufacturingQualityStore,
+			useFactory: () => new InMemoryManufacturingQualityStore(),
+		},
+		{ provide: OutboxStore, useFactory: () => new OutboxStore() },
+		{
+			provide: ManufacturingQualityService,
+			inject: [
+				InMemoryManufacturingQualityStore,
+				AuditStore,
+				OutboxStore,
+				CatalogInventoryService,
+			],
+			useFactory: (
+				store: InMemoryManufacturingQualityStore,
+				audit: AuditStore,
+				outbox: OutboxStore,
+				inventory: CatalogInventoryService,
+			) =>
+				new ManufacturingQualityService(store, {
+					audit,
+					outbox,
+					inventory,
+				}),
+		},
+	],
+	exports: [ManufacturingQualityService, InMemoryManufacturingQualityStore],
 })
 export class ManufacturingQualityModule {}

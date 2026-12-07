@@ -14,30 +14,30 @@ import { AssetsMaintenanceController } from "./presentation/http/assets-maintena
  * master data; audit comes from the shared AuditStore.
  */
 @Module({
-    imports: [AuditActivityModule, HrmPayrollModule],
-    controllers: [AssetsMaintenanceController],
-    providers: [
-        {
-            provide: InMemoryAssetsMaintenanceStore,
-            useFactory: () => new InMemoryAssetsMaintenanceStore(),
-        },
-        { provide: OutboxStore, useFactory: () => new OutboxStore() },
-        {
-            provide: AssetsMaintenanceService,
-            inject: [
-                InMemoryAssetsMaintenanceStore,
-                AuditStore,
-                OutboxStore,
-                HrmPayrollService,
-            ],
-            useFactory: (
-                store: InMemoryAssetsMaintenanceStore,
-                audit: AuditStore,
-                outbox: OutboxStore,
-                hrm: HrmPayrollService,
-            ) => new AssetsMaintenanceService(store, { audit, outbox, hrm }),
-        },
-    ],
-    exports: [AssetsMaintenanceService, InMemoryAssetsMaintenanceStore],
+	imports: [AuditActivityModule, HrmPayrollModule],
+	controllers: [AssetsMaintenanceController],
+	providers: [
+		{
+			provide: InMemoryAssetsMaintenanceStore,
+			useFactory: () => new InMemoryAssetsMaintenanceStore(),
+		},
+		{ provide: OutboxStore, useFactory: () => new OutboxStore() },
+		{
+			provide: AssetsMaintenanceService,
+			inject: [
+				InMemoryAssetsMaintenanceStore,
+				AuditStore,
+				OutboxStore,
+				HrmPayrollService,
+			],
+			useFactory: (
+				store: InMemoryAssetsMaintenanceStore,
+				audit: AuditStore,
+				outbox: OutboxStore,
+				hrm: HrmPayrollService,
+			) => new AssetsMaintenanceService(store, { audit, outbox, hrm }),
+		},
+	],
+	exports: [AssetsMaintenanceService, InMemoryAssetsMaintenanceStore],
 })
 export class AssetsMaintenanceModule {}

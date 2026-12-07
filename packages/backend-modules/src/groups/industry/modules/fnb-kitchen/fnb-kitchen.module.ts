@@ -22,50 +22,50 @@ import { FnbKitchenController } from "./presentation/http/fnb-kitchen.controller
  * Audit comes from the shared AuditStore.
  */
 @Module({
-    imports: [
-        AuditActivityModule,
-        PosSalesModule,
-        CatalogInventoryModule,
-        AccountingModule,
-        CustomerCrmModule,
-    ],
-    controllers: [FnbKitchenController],
-    providers: [
-        {
-            provide: InMemoryFnbKitchenStore,
-            useFactory: () => new InMemoryFnbKitchenStore(),
-        },
-        { provide: OutboxStore, useFactory: () => new OutboxStore() },
-        {
-            provide: FnbKitchenService,
-            inject: [
-                InMemoryFnbKitchenStore,
-                AuditStore,
-                OutboxStore,
-                PosSalesService,
-                CatalogInventoryService,
-                AccountingService,
-                CustomerCrmService,
-            ],
-            useFactory: (
-                store: InMemoryFnbKitchenStore,
-                audit: AuditStore,
-                outbox: OutboxStore,
-                pos: PosSalesService,
-                inventory: CatalogInventoryService,
-                accounting: AccountingService,
-                crm: CustomerCrmService,
-            ) =>
-                new FnbKitchenService(store, {
-                    audit,
-                    outbox,
-                    pos,
-                    inventory,
-                    accounting,
-                    crm,
-                }),
-        },
-    ],
-    exports: [FnbKitchenService, InMemoryFnbKitchenStore],
+	imports: [
+		AuditActivityModule,
+		PosSalesModule,
+		CatalogInventoryModule,
+		AccountingModule,
+		CustomerCrmModule,
+	],
+	controllers: [FnbKitchenController],
+	providers: [
+		{
+			provide: InMemoryFnbKitchenStore,
+			useFactory: () => new InMemoryFnbKitchenStore(),
+		},
+		{ provide: OutboxStore, useFactory: () => new OutboxStore() },
+		{
+			provide: FnbKitchenService,
+			inject: [
+				InMemoryFnbKitchenStore,
+				AuditStore,
+				OutboxStore,
+				PosSalesService,
+				CatalogInventoryService,
+				AccountingService,
+				CustomerCrmService,
+			],
+			useFactory: (
+				store: InMemoryFnbKitchenStore,
+				audit: AuditStore,
+				outbox: OutboxStore,
+				pos: PosSalesService,
+				inventory: CatalogInventoryService,
+				accounting: AccountingService,
+				crm: CustomerCrmService,
+			) =>
+				new FnbKitchenService(store, {
+					audit,
+					outbox,
+					pos,
+					inventory,
+					accounting,
+					crm,
+				}),
+		},
+	],
+	exports: [FnbKitchenService, InMemoryFnbKitchenStore],
 })
 export class FnbKitchenModule {}

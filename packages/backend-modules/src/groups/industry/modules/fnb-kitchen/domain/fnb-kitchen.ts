@@ -11,34 +11,34 @@
  */
 
 export interface DiningArea {
-    id: string;
-    tenantId: string;
-    name: string;
-    /** Epoch milliseconds. */
-    createdAt: number;
-    updatedAt: number;
+	id: string;
+	tenantId: string;
+	name: string;
+	/** Epoch milliseconds. */
+	createdAt: number;
+	updatedAt: number;
 }
 
 export type DiningTableStatus = "free" | "occupied" | "reserved";
 
 export interface DiningTable {
-    id: string;
-    tenantId: string;
-    areaId: string;
-    /** Short code guests and staff use, e.g. T1. Unique per tenant. */
-    code: string;
-    seats: number;
-    status: DiningTableStatus;
-    /** FNB order currently seated at the table, if any. */
-    currentOrderId?: string;
-    createdAt: number;
-    updatedAt: number;
+	id: string;
+	tenantId: string;
+	areaId: string;
+	/** Short code guests and staff use, e.g. T1. Unique per tenant. */
+	code: string;
+	seats: number;
+	status: DiningTableStatus;
+	/** FNB order currently seated at the table, if any. */
+	currentOrderId?: string;
+	createdAt: number;
+	updatedAt: number;
 }
 
 export interface RecipeIngredient {
-    sku: string;
-    /** Units of the ingredient consumed by one serving of the dish. */
-    quantity: number;
+	sku: string;
+	/** Units of the ingredient consumed by one serving of the dish. */
+	quantity: number;
 }
 
 /**
@@ -46,53 +46,53 @@ export interface RecipeIngredient {
  * Dishes without a recipe are sold but consume no tracked stock.
  */
 export interface Recipe {
-    id: string;
-    tenantId: string;
-    dishSku: string;
-    ingredients: RecipeIngredient[];
-    createdAt: number;
-    updatedAt: number;
+	id: string;
+	tenantId: string;
+	dishSku: string;
+	ingredients: RecipeIngredient[];
+	createdAt: number;
+	updatedAt: number;
 }
 
 export type FnbOrderStatus = "open" | "closed";
 
 /** The FNB view of a table order; the sale record itself lives in POS. */
 export interface FnbOrder {
-    id: string;
-    tenantId: string;
-    tableId: string;
-    /** The POS order that carries the sale (totals, payment, receipt). */
-    posOrderId: string;
-    warehouseId: string;
-    customerId: string;
-    /** Grand total including VAT (VND), mirrored from the POS order. */
-    total: number;
-    status: FnbOrderStatus;
-    ticketIds: string[];
-    createdAt: number;
-    closedAt?: number;
+	id: string;
+	tenantId: string;
+	tableId: string;
+	/** The POS order that carries the sale (totals, payment, receipt). */
+	posOrderId: string;
+	warehouseId: string;
+	customerId: string;
+	/** Grand total including VAT (VND), mirrored from the POS order. */
+	total: number;
+	status: FnbOrderStatus;
+	ticketIds: string[];
+	createdAt: number;
+	closedAt?: number;
 }
 
 export type KitchenTicketStatus = "queued" | "cooking" | "served" | "cancelled";
 
 export interface KitchenTicketLine {
-    dishSku: string;
-    quantity: number;
+	dishSku: string;
+	quantity: number;
 }
 
 export interface KitchenTicket {
-    id: string;
-    tenantId: string;
-    /** Human-facing ticket number, e.g. KT-0001. */
-    number: string;
-    /** The FNB order this ticket cooks for. */
-    orderId: string;
-    posOrderId: string;
-    tableId: string;
-    warehouseId: string;
-    lines: KitchenTicketLine[];
-    status: KitchenTicketStatus;
-    createdAt: number;
-    servedAt?: number;
-    updatedAt: number;
+	id: string;
+	tenantId: string;
+	/** Human-facing ticket number, e.g. KT-0001. */
+	number: string;
+	/** The FNB order this ticket cooks for. */
+	orderId: string;
+	posOrderId: string;
+	tableId: string;
+	warehouseId: string;
+	lines: KitchenTicketLine[];
+	status: KitchenTicketStatus;
+	createdAt: number;
+	servedAt?: number;
+	updatedAt: number;
 }
