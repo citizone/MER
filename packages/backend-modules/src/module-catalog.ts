@@ -69,6 +69,7 @@ export const GROUP_FOLDERS: Readonly<Record<string, ModuleFolder>> = {
 	"pos-sales": "sales",
 	"b2b-sales": "sales",
 	"trade-in": "sales",
+	"social-live-commerce": "sales",
 	accounting: "finance",
 	"finance-receivables": "finance",
 	omnichannel: "ecommerce",
@@ -408,6 +409,15 @@ export const MODULE_CATALOG: readonly ModuleClassification[] = [
 		tier: "extended",
 		packageTiers: ["growth", "business", "enterprise"],
 		dependencies: ["customer-crm", "catalog-inventory", "pos-sales"],
+		folder: "sales",
+	},
+	{
+		slug: "social-live-commerce",
+		name: "Social & Live Commerce",
+		group: "D",
+		tier: "extended",
+		packageTiers: ["growth", "business", "enterprise"],
+		dependencies: ["customer-crm", "omnichannel", "support-warranty"],
 		folder: "sales",
 	},
 ];

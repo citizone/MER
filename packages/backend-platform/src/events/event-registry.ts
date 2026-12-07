@@ -419,6 +419,40 @@ export interface LogisticsShipmentExceptionPayload {
 	reason?: string;
 }
 
+export interface SocialConversationReceivedPayload {
+	conversationId: string;
+	channelId: string;
+	/** facebook | zalo | instagram | tiktok | shopee | lazada | livechat | other. */
+	channelType: string;
+	/** chat | comment | livestream — where the conversation started. */
+	source: string;
+	/** Customer identity on the channel (page-scoped id, Zalo id, ...). */
+	externalCustomerId: string;
+	messageId: string;
+}
+
+export interface SocialDraftOrderCreatedPayload {
+	draftOrderId: string;
+	conversationId: string;
+	/** CRM customer id when the conversation identity is linked. */
+	customerId?: string;
+	/** Phone captured from the conversation (digits only), when known. */
+	phone?: string;
+	lines: { sku: string; quantity: number; unitPrice?: number }[];
+	/** draft | needs-info — needs-info drafts wait in the manual queue. */
+	status: string;
+}
+
+export interface SocialTicketRequestedPayload {
+	conversationId: string;
+	/** Order the customer is asking about, when known (id only). */
+	orderId?: string;
+	customerId?: string;
+	subject: string;
+	/** low | normal | high | urgent — drives the support SLA. */
+	priority: string;
+}
+
 // ── Batch-4b events: marketing, support, integrations, PIM, automation ──
 
 export interface MktCampaignActivatedPayload {
@@ -568,6 +602,9 @@ export interface DomainEventPayloadMap {
 	"logistics.shipment-delivered": LogisticsShipmentDeliveredPayload;
 	"logistics.cod-reconciled": LogisticsCodReconciledPayload;
 	"logistics.shipment-exception": LogisticsShipmentExceptionPayload;
+	"social.conversation-received": SocialConversationReceivedPayload;
+	"social.draft-order-created": SocialDraftOrderCreatedPayload;
+	"social.ticket-requested": SocialTicketRequestedPayload;
 	"mkt.campaign-activated": MktCampaignActivatedPayload;
 	"mkt.flash-sale-sold-out": MktFlashSaleSoldOutPayload;
 	"sup.claim-created": SupClaimCreatedPayload;
@@ -624,6 +661,9 @@ export const DOMAIN_EVENT_TYPES: readonly DomainEventType[] = [
 	"logistics.shipment-delivered",
 	"logistics.cod-reconciled",
 	"logistics.shipment-exception",
+	"social.conversation-received",
+	"social.draft-order-created",
+	"social.ticket-requested",
 	"mkt.campaign-activated",
 	"mkt.flash-sale-sold-out",
 	"sup.claim-created",

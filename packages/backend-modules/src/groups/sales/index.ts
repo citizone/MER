@@ -26,6 +26,10 @@ export { MarketingAutomationModule } from "./modules/marketing-automation/market
 export { MARKETING_AUTOMATION_PERMISSION } from "./modules/marketing-automation/presentation/http/permission";
 export { MarketingAutomationService } from "./modules/marketing-automation/application/marketing-automation.service";
 export { InMemoryMarketingAutomationStore } from "./modules/marketing-automation/application/marketing-automation-store";
+export { SocialLiveCommerceModule } from "./modules/social-live-commerce/social-live-commerce.module";
+export { SOCIAL_LIVE_COMMERCE_PERMISSION } from "./modules/social-live-commerce/presentation/http/permission";
+export { SocialLiveCommerceService } from "./modules/social-live-commerce/application/social-live-commerce.service";
+export { InMemorySocialLiveCommerceStore } from "./modules/social-live-commerce/application/social-live-commerce-store";
 export { TradeInModule } from "./modules/trade-in/trade-in.module";
 export { TRADE_IN_PERMISSION } from "./modules/trade-in/presentation/http/permission";
 export { TradeInService } from "./modules/trade-in/application/trade-in.service";
