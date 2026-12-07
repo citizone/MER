@@ -22,50 +22,50 @@ import { B2bSalesController } from "./presentation/http/b2b-sales.controller";
  * fin.payment-received handler on the shared outbox.
  */
 @Module({
-    imports: [
-        AuditActivityModule,
-        CustomerCrmModule,
-        CatalogInventoryModule,
-        AccountingModule,
-        FinanceReceivablesModule,
-    ],
-    controllers: [B2bSalesController],
-    providers: [
-        {
-            provide: InMemoryB2bSalesStore,
-            useFactory: () => new InMemoryB2bSalesStore(),
-        },
-        { provide: OutboxStore, useFactory: () => new OutboxStore() },
-        {
-            provide: B2bSalesService,
-            inject: [
-                InMemoryB2bSalesStore,
-                AuditStore,
-                OutboxStore,
-                CustomerCrmService,
-                CatalogInventoryService,
-                AccountingService,
-                FinanceReceivablesService,
-            ],
-            useFactory: (
-                store: InMemoryB2bSalesStore,
-                audit: AuditStore,
-                outbox: OutboxStore,
-                crm: CustomerCrmService,
-                inventory: CatalogInventoryService,
-                accounting: AccountingService,
-                finance: FinanceReceivablesService,
-            ) =>
-                new B2bSalesService(store, {
-                    audit,
-                    outbox,
-                    crm,
-                    inventory,
-                    accounting,
-                    finance,
-                }),
-        },
-    ],
-    exports: [B2bSalesService, InMemoryB2bSalesStore],
+	imports: [
+		AuditActivityModule,
+		CustomerCrmModule,
+		CatalogInventoryModule,
+		AccountingModule,
+		FinanceReceivablesModule,
+	],
+	controllers: [B2bSalesController],
+	providers: [
+		{
+			provide: InMemoryB2bSalesStore,
+			useFactory: () => new InMemoryB2bSalesStore(),
+		},
+		{ provide: OutboxStore, useFactory: () => new OutboxStore() },
+		{
+			provide: B2bSalesService,
+			inject: [
+				InMemoryB2bSalesStore,
+				AuditStore,
+				OutboxStore,
+				CustomerCrmService,
+				CatalogInventoryService,
+				AccountingService,
+				FinanceReceivablesService,
+			],
+			useFactory: (
+				store: InMemoryB2bSalesStore,
+				audit: AuditStore,
+				outbox: OutboxStore,
+				crm: CustomerCrmService,
+				inventory: CatalogInventoryService,
+				accounting: AccountingService,
+				finance: FinanceReceivablesService,
+			) =>
+				new B2bSalesService(store, {
+					audit,
+					outbox,
+					crm,
+					inventory,
+					accounting,
+					finance,
+				}),
+		},
+	],
+	exports: [B2bSalesService, InMemoryB2bSalesStore],
 })
 export class B2bSalesModule {}

@@ -1,39 +1,39 @@
 import { randomUUID } from "node:crypto";
 import {
-    ApiError,
-    assertNonEmptyString,
-    createCorrelationId,
-    paginate,
-    parsePageQuery,
+	ApiError,
+	assertNonEmptyString,
+	createCorrelationId,
+	paginate,
+	parsePageQuery,
 } from "@mer/backend-platform";
 import type { AuditStore, PaginatedResult } from "@mer/backend-platform";
 import { OutboxStore } from "@mer/backend-platform/src/events/outbox";
 import { SupportWarrantyService } from "../../../operations/modules/support-warranty/public";
 import { CatalogInventoryService } from "../../../supply/modules/catalog-inventory/public";
 import type {
-    OrderLineInput,
-    OrderTotals,
-    PaymentMethod,
-    PosBuyBack,
-    PosExchange,
-    PosOrder,
-    PosReturn,
-    Shift,
+	OrderLineInput,
+	OrderTotals,
+	PaymentMethod,
+	PosBuyBack,
+	PosExchange,
+	PosOrder,
+	PosReturn,
+	Shift,
 } from "../domain/order";
 import type { PosStore } from "./pos-store";
 
 export interface PosServiceDeps {
-    audit?: AuditStore;
-    outbox?: OutboxStore;
-    /**
-     * GAP-12: the exchange window is read from the support-warranty
-     * policy (tenant default + per-category overrides) — POS never
-     * keeps its own copy of the policy. When the dep is not wired the
-     * service falls back to the same 30-day default SUP itself uses.
-     */
-    warranty?: SupportWarrantyService;
-    /** GAP-12: buy-back units are received into stock through INV. */
-    inventory?: CatalogInventoryService;
+	audit?: AuditStore;
+	outbox?: OutboxStore;
+	/**
+	 * GAP-12: the exchange window is read from the support-warranty
+	 * policy (tenant default + per-category overrides) — POS never
+	 * keeps its own copy of the policy. When the dep is not wired the
+	 * service falls back to the same 30-day default SUP itself uses.
+	 */
+	warranty?: SupportWarrantyService;
+	/** GAP-12: buy-back units are received into stock through INV. */
+	inventory?: CatalogInventoryService;
 }
 
 const DAY_MS = 86_400_000;
@@ -42,21 +42,21 @@ const DAY_MS = 86_400_000;
 const DEFAULT_EXCHANGE_WINDOW_DAYS = 30;
 
 export interface CallOptions {
-    actorId?: string;
-    correlationId?: string;
-    /** When false, the orchestrating caller owns audit + event emission. */
-    emitSideEffects?: boolean;
+	actorId?: string;
+	correlationId?: string;
+	/** When false, the orchestrating caller owns audit + event emission. */
+	emitSideEffects?: boolean;
 }
 
 function assertMoney(value: unknown, field: string): number {
-    if (typeof value !== "number" || !Number.isInteger(value) || value < 0) {
-        throw new ApiError(
-            "INVALID_AMOUNT",
-            `${field} must be a non-negative integer amount (VND)`,
-            400,
-        );
-    }
-    return value;
+	if (typeof value !== "number" || !Number.isInteger(value) || value < 0) {
+		throw new ApiError(
+			"INVALID_AMOUNT",
+			`${field} must be a non-negative integer amount (VND)`,
+			400,
+		);
+	}
+	return value;
 }
 
 /**
@@ -65,59 +65,59 @@ function assertMoney(value: unknown, field: string): number {
  * receipt, returns) uses these numbers, never recomputed variants.
  */
 export function computeOrderTotals(
-    lines: OrderLineInput[],
-    vatRate: number,
+	lines: OrderLineInput[],
+	vatRate: number,
 ): OrderTotals {
-    if (!Array.isArray(lines) || lines.length === 0) {
-        throw new ApiError(
-            "EMPTY_ORDER",
-            "An order needs at least one line",
-            400,
-        );
-    }
-    if (typeof vatRate !== "number" || !(vatRate >= 0) || vatRate > 1) {
-        throw new ApiError(
-            "INVALID_VAT_RATE",
-            "vatRate must be between 0 and 1",
-            400,
-        );
-    }
-    let subtotal = 0;
-    let discountTotal = 0;
-    const computed = lines.map((line) => {
-        if (!Number.isInteger(line.quantity) || line.quantity <= 0) {
-            throw new ApiError(
-                "INVALID_QUANTITY",
-                "quantity must be a positive integer",
-                400,
-            );
-        }
-        const unitPrice = assertMoney(line.unitPrice, "unitPrice");
-        const discountAmount = assertMoney(
-            line.discountAmount ?? 0,
-            "discountAmount",
-        );
-        const gross = line.quantity * unitPrice;
-        if (discountAmount > gross) {
-            throw new ApiError(
-                "INVALID_DISCOUNT",
-                "discountAmount cannot exceed the line gross amount",
-                400,
-            );
-        }
-        const lineTotal = gross - discountAmount;
-        subtotal += lineTotal;
-        discountTotal += discountAmount;
-        return { ...line, discountAmount, lineTotal };
-    });
-    const vatAmount = Math.round(subtotal * vatRate);
-    return {
-        lines: computed,
-        subtotal,
-        discountTotal,
-        vatAmount,
-        total: subtotal + vatAmount,
-    };
+	if (!Array.isArray(lines) || lines.length === 0) {
+		throw new ApiError(
+			"EMPTY_ORDER",
+			"An order needs at least one line",
+			400,
+		);
+	}
+	if (typeof vatRate !== "number" || !(vatRate >= 0) || vatRate > 1) {
+		throw new ApiError(
+			"INVALID_VAT_RATE",
+			"vatRate must be between 0 and 1",
+			400,
+		);
+	}
+	let subtotal = 0;
+	let discountTotal = 0;
+	const computed = lines.map((line) => {
+		if (!Number.isInteger(line.quantity) || line.quantity <= 0) {
+			throw new ApiError(
+				"INVALID_QUANTITY",
+				"quantity must be a positive integer",
+				400,
+			);
+		}
+		const unitPrice = assertMoney(line.unitPrice, "unitPrice");
+		const discountAmount = assertMoney(
+			line.discountAmount ?? 0,
+			"discountAmount",
+		);
+		const gross = line.quantity * unitPrice;
+		if (discountAmount > gross) {
+			throw new ApiError(
+				"INVALID_DISCOUNT",
+				"discountAmount cannot exceed the line gross amount",
+				400,
+			);
+		}
+		const lineTotal = gross - discountAmount;
+		subtotal += lineTotal;
+		discountTotal += discountAmount;
+		return { ...line, discountAmount, lineTotal };
+	});
+	const vatAmount = Math.round(subtotal * vatRate);
+	return {
+		lines: computed,
+		subtotal,
+		discountTotal,
+		vatAmount,
+		total: subtotal + vatAmount,
+	};
 }
 
 /**
@@ -126,636 +126,636 @@ export function computeOrderTotals(
  * by PosCheckoutService; this service owns POS-local state and rules.
  */
 export class PosSalesService {
-    constructor(
-        private readonly store: PosStore,
-        private readonly deps: PosServiceDeps = {},
-    ) {}
+	constructor(
+		private readonly store: PosStore,
+		private readonly deps: PosServiceDeps = {},
+	) {}
 
-    // ── Shifts ──────────────────────────────────────────────────────────
+	// ── Shifts ──────────────────────────────────────────────────────────
 
-    openShift(
-        tenantId: string,
-        input: { cashierId: string; openingCash: number },
-        options: CallOptions = {},
-    ): Shift {
-        const openingCash = assertMoney(input.openingCash, "openingCash");
-        const existing = this.store
-            .listShifts(tenantId)
-            .find(
-                (shift) =>
-                    shift.cashierId === input.cashierId &&
-                    shift.status === "open",
-            );
-        if (existing) {
-            throw new ApiError(
-                "SHIFT_ALREADY_OPEN",
-                "This cashier already has an open shift",
-                409,
-                {
-                    shiftId: existing.id,
-                },
-            );
-        }
-        const shift: Shift = {
-            id: randomUUID(),
-            tenantId: tenantId.trim().toLowerCase(),
-            cashierId: input.cashierId,
-            status: "open",
-            openingCash,
-            openedAt: Date.now(),
-        };
-        this.store.insertShift(shift);
-        if (options.emitSideEffects !== false) {
-            this.deps.audit?.append({
-                tenantId: shift.tenantId,
-                actorId: options.actorId ?? input.cashierId,
-                action: "pos.shift-opened",
-                objectType: "pos-shift",
-                objectId: shift.id,
-                correlationId: options.correlationId,
-                after: { cashierId: shift.cashierId, openingCash },
-            });
-        }
-        return shift;
-    }
+	openShift(
+		tenantId: string,
+		input: { cashierId: string; openingCash: number },
+		options: CallOptions = {},
+	): Shift {
+		const openingCash = assertMoney(input.openingCash, "openingCash");
+		const existing = this.store
+			.listShifts(tenantId)
+			.find(
+				(shift) =>
+					shift.cashierId === input.cashierId &&
+					shift.status === "open",
+			);
+		if (existing) {
+			throw new ApiError(
+				"SHIFT_ALREADY_OPEN",
+				"This cashier already has an open shift",
+				409,
+				{
+					shiftId: existing.id,
+				},
+			);
+		}
+		const shift: Shift = {
+			id: randomUUID(),
+			tenantId: tenantId.trim().toLowerCase(),
+			cashierId: input.cashierId,
+			status: "open",
+			openingCash,
+			openedAt: Date.now(),
+		};
+		this.store.insertShift(shift);
+		if (options.emitSideEffects !== false) {
+			this.deps.audit?.append({
+				tenantId: shift.tenantId,
+				actorId: options.actorId ?? input.cashierId,
+				action: "pos.shift-opened",
+				objectType: "pos-shift",
+				objectId: shift.id,
+				correlationId: options.correlationId,
+				after: { cashierId: shift.cashierId, openingCash },
+			});
+		}
+		return shift;
+	}
 
-    getShift(tenantId: string, shiftId: string): Shift {
-        const shift = this.store.findShift(tenantId, shiftId);
-        if (!shift)
-            throw new ApiError("SHIFT_NOT_FOUND", "Shift not found", 404);
-        return shift;
-    }
+	getShift(tenantId: string, shiftId: string): Shift {
+		const shift = this.store.findShift(tenantId, shiftId);
+		if (!shift)
+			throw new ApiError("SHIFT_NOT_FOUND", "Shift not found", 404);
+		return shift;
+	}
 
-    listShifts(
-        tenantId: string,
-        filter: { cashierId?: string; status?: "open" | "closed" } = {},
-        pageInput?: { page?: unknown; pageSize?: unknown },
-    ): PaginatedResult<Shift> {
-        const query = parsePageQuery(pageInput ?? {});
-        const matched = this.store
-            .listShifts(tenantId)
-            .filter((shift) => {
-                if (
-                    filter.cashierId !== undefined &&
-                    shift.cashierId !== filter.cashierId
-                )
-                    return false;
-                if (
-                    filter.status !== undefined &&
-                    shift.status !== filter.status
-                )
-                    return false;
-                return true;
-            })
-            .sort((a, b) => b.openedAt - a.openedAt);
-        const start = (query.page - 1) * query.pageSize;
-        return paginate(
-            matched.slice(start, start + query.pageSize),
-            matched.length,
-            query,
-        );
-    }
+	listShifts(
+		tenantId: string,
+		filter: { cashierId?: string; status?: "open" | "closed" } = {},
+		pageInput?: { page?: unknown; pageSize?: unknown },
+	): PaginatedResult<Shift> {
+		const query = parsePageQuery(pageInput ?? {});
+		const matched = this.store
+			.listShifts(tenantId)
+			.filter((shift) => {
+				if (
+					filter.cashierId !== undefined &&
+					shift.cashierId !== filter.cashierId
+				)
+					return false;
+				if (
+					filter.status !== undefined &&
+					shift.status !== filter.status
+				)
+					return false;
+				return true;
+			})
+			.sort((a, b) => b.openedAt - a.openedAt);
+		const start = (query.page - 1) * query.pageSize;
+		return paginate(
+			matched.slice(start, start + query.pageSize),
+			matched.length,
+			query,
+		);
+	}
 
-    closeShift(
-        tenantId: string,
-        shiftId: string,
-        input: { closingCash?: number } = {},
-        options: CallOptions = {},
-    ): Shift {
-        const shift = this.getShift(tenantId, shiftId);
-        if (shift.status === "closed") {
-            throw new ApiError(
-                "SHIFT_ALREADY_CLOSED",
-                "Shift is already closed",
-                409,
-            );
-        }
-        const orders = this.store
-            .listOrders(tenantId)
-            .filter((order) => order.shiftId === shiftId);
-        const returns = this.store
-            .listReturns(tenantId)
-            .filter((record) =>
-                orders.some((order) => order.id === record.orderId),
-            );
-        const cashIn = orders
-            .filter((order) => order.paymentMethod === "cash")
-            .reduce((sum, order) => sum + order.total, 0);
-        const orderById = new Map(orders.map((order) => [order.id, order]));
-        const cashOut = returns
-            .filter(
-                (record) =>
-                    orderById.get(record.orderId)?.paymentMethod === "cash",
-            )
-            .reduce((sum, record) => sum + record.refundTotal, 0);
-        const closed: Shift = {
-            ...shift,
-            status: "closed",
-            closedAt: Date.now(),
-            closingCash:
-                input.closingCash !== undefined
-                    ? assertMoney(input.closingCash, "closingCash")
-                    : undefined,
-            expectedCash: shift.openingCash + cashIn - cashOut,
-        };
-        this.store.updateShift(closed);
-        if (options.emitSideEffects !== false) {
-            this.deps.audit?.append({
-                tenantId: closed.tenantId,
-                actorId: options.actorId ?? closed.cashierId,
-                action: "pos.shift-closed",
-                objectType: "pos-shift",
-                objectId: closed.id,
-                correlationId: options.correlationId,
-                after: {
-                    expectedCash: closed.expectedCash,
-                    closingCash: closed.closingCash,
-                },
-            });
-            if (this.deps.outbox && options.correlationId) {
-                this.deps.outbox.append({
-                    type: "pos.shift-closed",
-                    tenantId: closed.tenantId,
-                    correlationId: options.correlationId,
-                    actorId: options.actorId,
-                    payload: {
-                        shiftId: closed.id,
-                        cashierId: closed.cashierId,
-                        openingCash: closed.openingCash,
-                        expectedCash: closed.expectedCash ?? 0,
-                        closingCash: closed.closingCash ?? null,
-                        orderCount: orders.length,
-                        totalSales: orders.reduce(
-                            (sum, order) => sum + order.total,
-                            0,
-                        ),
-                    },
-                });
-            }
-        }
-        return closed;
-    }
+	closeShift(
+		tenantId: string,
+		shiftId: string,
+		input: { closingCash?: number } = {},
+		options: CallOptions = {},
+	): Shift {
+		const shift = this.getShift(tenantId, shiftId);
+		if (shift.status === "closed") {
+			throw new ApiError(
+				"SHIFT_ALREADY_CLOSED",
+				"Shift is already closed",
+				409,
+			);
+		}
+		const orders = this.store
+			.listOrders(tenantId)
+			.filter((order) => order.shiftId === shiftId);
+		const returns = this.store
+			.listReturns(tenantId)
+			.filter((record) =>
+				orders.some((order) => order.id === record.orderId),
+			);
+		const cashIn = orders
+			.filter((order) => order.paymentMethod === "cash")
+			.reduce((sum, order) => sum + order.total, 0);
+		const orderById = new Map(orders.map((order) => [order.id, order]));
+		const cashOut = returns
+			.filter(
+				(record) =>
+					orderById.get(record.orderId)?.paymentMethod === "cash",
+			)
+			.reduce((sum, record) => sum + record.refundTotal, 0);
+		const closed: Shift = {
+			...shift,
+			status: "closed",
+			closedAt: Date.now(),
+			closingCash:
+				input.closingCash !== undefined
+					? assertMoney(input.closingCash, "closingCash")
+					: undefined,
+			expectedCash: shift.openingCash + cashIn - cashOut,
+		};
+		this.store.updateShift(closed);
+		if (options.emitSideEffects !== false) {
+			this.deps.audit?.append({
+				tenantId: closed.tenantId,
+				actorId: options.actorId ?? closed.cashierId,
+				action: "pos.shift-closed",
+				objectType: "pos-shift",
+				objectId: closed.id,
+				correlationId: options.correlationId,
+				after: {
+					expectedCash: closed.expectedCash,
+					closingCash: closed.closingCash,
+				},
+			});
+			if (this.deps.outbox && options.correlationId) {
+				this.deps.outbox.append({
+					type: "pos.shift-closed",
+					tenantId: closed.tenantId,
+					correlationId: options.correlationId,
+					actorId: options.actorId,
+					payload: {
+						shiftId: closed.id,
+						cashierId: closed.cashierId,
+						openingCash: closed.openingCash,
+						expectedCash: closed.expectedCash ?? 0,
+						closingCash: closed.closingCash ?? null,
+						orderCount: orders.length,
+						totalSales: orders.reduce(
+							(sum, order) => sum + order.total,
+							0,
+						),
+					},
+				});
+			}
+		}
+		return closed;
+	}
 
-    // ── Orders & returns (records; orchestration lives in checkout) ────
+	// ── Orders & returns (records; orchestration lives in checkout) ────
 
-    recordCompletedOrder(
-        tenantId: string,
-        input: {
-            id?: string;
-            shiftId: string;
-            customerId: string;
-            warehouseId: string;
-            lines: OrderLineInput[];
-            vatRate: number;
-            paymentMethod: PaymentMethod;
-            correlationId: string;
-            createdBy?: string;
-        },
-    ): PosOrder {
-        const totals = computeOrderTotals(input.lines, input.vatRate);
-        const order: PosOrder = {
-            id: input.id ?? randomUUID(),
-            tenantId: tenantId.trim().toLowerCase(),
-            shiftId: input.shiftId,
-            customerId: input.customerId,
-            warehouseId: input.warehouseId,
-            lines: totals.lines,
-            subtotal: totals.subtotal,
-            discountTotal: totals.discountTotal,
-            vatRate: input.vatRate,
-            vatAmount: totals.vatAmount,
-            total: totals.total,
-            paymentMethod: input.paymentMethod,
-            status: "completed",
-            correlationId: input.correlationId,
-            createdBy: input.createdBy,
-            createdAt: Date.now(),
-        };
-        this.store.insertOrder(order);
-        return order;
-    }
+	recordCompletedOrder(
+		tenantId: string,
+		input: {
+			id?: string;
+			shiftId: string;
+			customerId: string;
+			warehouseId: string;
+			lines: OrderLineInput[];
+			vatRate: number;
+			paymentMethod: PaymentMethod;
+			correlationId: string;
+			createdBy?: string;
+		},
+	): PosOrder {
+		const totals = computeOrderTotals(input.lines, input.vatRate);
+		const order: PosOrder = {
+			id: input.id ?? randomUUID(),
+			tenantId: tenantId.trim().toLowerCase(),
+			shiftId: input.shiftId,
+			customerId: input.customerId,
+			warehouseId: input.warehouseId,
+			lines: totals.lines,
+			subtotal: totals.subtotal,
+			discountTotal: totals.discountTotal,
+			vatRate: input.vatRate,
+			vatAmount: totals.vatAmount,
+			total: totals.total,
+			paymentMethod: input.paymentMethod,
+			status: "completed",
+			correlationId: input.correlationId,
+			createdBy: input.createdBy,
+			createdAt: Date.now(),
+		};
+		this.store.insertOrder(order);
+		return order;
+	}
 
-    getOrder(tenantId: string, orderId: string): PosOrder {
-        const order = this.store.findOrder(tenantId, orderId);
-        if (!order)
-            throw new ApiError("ORDER_NOT_FOUND", "Order not found", 404);
-        return order;
-    }
+	getOrder(tenantId: string, orderId: string): PosOrder {
+		const order = this.store.findOrder(tenantId, orderId);
+		if (!order)
+			throw new ApiError("ORDER_NOT_FOUND", "Order not found", 404);
+		return order;
+	}
 
-    listOrders(
-        tenantId: string,
-        filter: { shiftId?: string; customerId?: string; status?: string } = {},
-        pageInput?: { page?: unknown; pageSize?: unknown },
-    ): PaginatedResult<PosOrder> {
-        const query = parsePageQuery(pageInput ?? {});
-        const matched = this.store
-            .listOrders(tenantId)
-            .filter((order) => {
-                if (
-                    filter.shiftId !== undefined &&
-                    order.shiftId !== filter.shiftId
-                )
-                    return false;
-                if (
-                    filter.customerId !== undefined &&
-                    order.customerId !== filter.customerId
-                )
-                    return false;
-                if (
-                    filter.status !== undefined &&
-                    order.status !== filter.status
-                )
-                    return false;
-                return true;
-            })
-            .sort((a, b) => b.createdAt - a.createdAt);
-        const start = (query.page - 1) * query.pageSize;
-        return paginate(
-            matched.slice(start, start + query.pageSize),
-            matched.length,
-            query,
-        );
-    }
+	listOrders(
+		tenantId: string,
+		filter: { shiftId?: string; customerId?: string; status?: string } = {},
+		pageInput?: { page?: unknown; pageSize?: unknown },
+	): PaginatedResult<PosOrder> {
+		const query = parsePageQuery(pageInput ?? {});
+		const matched = this.store
+			.listOrders(tenantId)
+			.filter((order) => {
+				if (
+					filter.shiftId !== undefined &&
+					order.shiftId !== filter.shiftId
+				)
+					return false;
+				if (
+					filter.customerId !== undefined &&
+					order.customerId !== filter.customerId
+				)
+					return false;
+				if (
+					filter.status !== undefined &&
+					order.status !== filter.status
+				)
+					return false;
+				return true;
+			})
+			.sort((a, b) => b.createdAt - a.createdAt);
+		const start = (query.page - 1) * query.pageSize;
+		return paginate(
+			matched.slice(start, start + query.pageSize),
+			matched.length,
+			query,
+		);
+	}
 
-    recordReturn(
-        tenantId: string,
-        input: {
-            id?: string;
-            orderId: string;
-            lines: { sku: string; quantity: number }[];
-            refundSubtotal: number;
-            vatRefund: number;
-            reason: string;
-            correlationId: string;
-            createdBy?: string;
-        },
-    ): PosReturn {
-        const record: PosReturn = {
-            id: input.id ?? randomUUID(),
-            tenantId: tenantId.trim().toLowerCase(),
-            orderId: input.orderId,
-            lines: input.lines,
-            refundSubtotal: input.refundSubtotal,
-            vatRefund: input.vatRefund,
-            refundTotal: input.refundSubtotal + input.vatRefund,
-            reason: input.reason,
-            correlationId: input.correlationId,
-            createdBy: input.createdBy,
-            createdAt: Date.now(),
-        };
-        this.store.insertReturn(record);
-        const order = this.getOrder(tenantId, input.orderId);
-        const returned = this.returnedQuantities(tenantId, input.orderId);
-        const fullyReturned = order.lines.every(
-            (line) => (returned.get(line.sku) ?? 0) >= line.quantity,
-        );
-        const anyReturned = [...returned.values()].some(
-            (quantity) => quantity > 0,
-        );
-        const status = fullyReturned
-            ? "returned"
-            : anyReturned
-              ? "partially-returned"
-              : order.status;
-        if (status !== order.status)
-            this.store.updateOrder({ ...order, status });
-        return record;
-    }
+	recordReturn(
+		tenantId: string,
+		input: {
+			id?: string;
+			orderId: string;
+			lines: { sku: string; quantity: number }[];
+			refundSubtotal: number;
+			vatRefund: number;
+			reason: string;
+			correlationId: string;
+			createdBy?: string;
+		},
+	): PosReturn {
+		const record: PosReturn = {
+			id: input.id ?? randomUUID(),
+			tenantId: tenantId.trim().toLowerCase(),
+			orderId: input.orderId,
+			lines: input.lines,
+			refundSubtotal: input.refundSubtotal,
+			vatRefund: input.vatRefund,
+			refundTotal: input.refundSubtotal + input.vatRefund,
+			reason: input.reason,
+			correlationId: input.correlationId,
+			createdBy: input.createdBy,
+			createdAt: Date.now(),
+		};
+		this.store.insertReturn(record);
+		const order = this.getOrder(tenantId, input.orderId);
+		const returned = this.returnedQuantities(tenantId, input.orderId);
+		const fullyReturned = order.lines.every(
+			(line) => (returned.get(line.sku) ?? 0) >= line.quantity,
+		);
+		const anyReturned = [...returned.values()].some(
+			(quantity) => quantity > 0,
+		);
+		const status = fullyReturned
+			? "returned"
+			: anyReturned
+				? "partially-returned"
+				: order.status;
+		if (status !== order.status)
+			this.store.updateOrder({ ...order, status });
+		return record;
+	}
 
-    listReturns(tenantId: string, orderId: string): PosReturn[] {
-        this.getOrder(tenantId, orderId);
-        return this.store
-            .listReturns(tenantId)
-            .filter((record) => record.orderId === orderId)
-            .sort((a, b) => a.createdAt - b.createdAt);
-    }
+	listReturns(tenantId: string, orderId: string): PosReturn[] {
+		this.getOrder(tenantId, orderId);
+		return this.store
+			.listReturns(tenantId)
+			.filter((record) => record.orderId === orderId)
+			.sort((a, b) => a.createdAt - b.createdAt);
+	}
 
-    /** Total returned quantity per SKU for one order. */
-    returnedQuantities(tenantId: string, orderId: string): Map<string, number> {
-        const totals = new Map<string, number>();
-        for (const record of this.store.listReturns(tenantId)) {
-            if (record.orderId !== orderId) continue;
-            for (const line of record.lines) {
-                totals.set(
-                    line.sku,
-                    (totals.get(line.sku) ?? 0) + line.quantity,
-                );
-            }
-        }
-        return totals;
-    }
+	/** Total returned quantity per SKU for one order. */
+	returnedQuantities(tenantId: string, orderId: string): Map<string, number> {
+		const totals = new Map<string, number>();
+		for (const record of this.store.listReturns(tenantId)) {
+			if (record.orderId !== orderId) continue;
+			for (const line of record.lines) {
+				totals.set(
+					line.sku,
+					(totals.get(line.sku) ?? 0) + line.quantity,
+				);
+			}
+		}
+		return totals;
+	}
 
-    /** Receipt view of an order: the document a customer walks away with. */
-    getReceipt(
-        tenantId: string,
-        orderId: string,
-    ): {
-        order: PosOrder;
-        shift: Shift;
-        returns: PosReturn[];
-    } {
-        const order = this.getOrder(tenantId, orderId);
-        return {
-            order,
-            shift: this.getShift(tenantId, order.shiftId),
-            returns: this.listReturns(tenantId, orderId),
-        };
-    }
+	/** Receipt view of an order: the document a customer walks away with. */
+	getReceipt(
+		tenantId: string,
+		orderId: string,
+	): {
+		order: PosOrder;
+		shift: Shift;
+		returns: PosReturn[];
+	} {
+		const order = this.getOrder(tenantId, orderId);
+		return {
+			order,
+			shift: this.getShift(tenantId, order.shiftId),
+			returns: this.listReturns(tenantId, orderId),
+		};
+	}
 
-    // ── Exchanges & buy-backs (GAP-12) ──────────────────────────────────
+	// ── Exchanges & buy-backs (GAP-12) ──────────────────────────────────
 
-    /**
-     * The exchange window for a tenant + optional policy category,
-     * read live from the support-warranty policy: the per-category
-     * override wins over the tenant default, exactly as SUP resolves
-     * it for warranty claims.
-     */
-    resolveExchangeWindowDays(tenantId: string, category?: string): number {
-        const policy = this.deps.warranty?.getPolicy(tenantId);
-        if (!policy) return DEFAULT_EXCHANGE_WINDOW_DAYS;
-        if (category !== undefined) {
-            const override = policy.categoryExchangeWindows[category];
-            if (override !== undefined) return override;
-        }
-        return policy.exchangeWindowDays;
-    }
+	/**
+	 * The exchange window for a tenant + optional policy category,
+	 * read live from the support-warranty policy: the per-category
+	 * override wins over the tenant default, exactly as SUP resolves
+	 * it for warranty claims.
+	 */
+	resolveExchangeWindowDays(tenantId: string, category?: string): number {
+		const policy = this.deps.warranty?.getPolicy(tenantId);
+		if (!policy) return DEFAULT_EXCHANGE_WINDOW_DAYS;
+		if (category !== undefined) {
+			const override = policy.categoryExchangeWindows[category];
+			if (override !== undefined) return override;
+		}
+		return policy.exchangeWindowDays;
+	}
 
-    /**
-     * Records a policy-checked exchange against a completed order. The
-     * window check is the gate: past the SUP policy window the
-     * exchange is rejected with POLICY_WINDOW_EXPIRED. Returned goods
-     * are valued with the same per-line rounding the return pipeline
-     * uses; the record carries both totals and the price difference,
-     * which the existing return + sale pipelines then settle — this
-     * method deliberately moves no stock and posts no journal.
-     */
-    createExchange(
-        tenantId: string,
-        input: {
-            orderId: string;
-            returnedLines: { sku: string; quantity: number }[];
-            newLines: OrderLineInput[];
-            category?: string;
-            reason: string;
-        },
-        options: CallOptions = {},
-    ): PosExchange {
-        const reason = assertNonEmptyString(input.reason, "reason");
-        const order = this.getOrder(tenantId, input.orderId);
-        const windowDays = this.resolveExchangeWindowDays(
-            tenantId,
-            input.category,
-        );
-        const ageDays = Math.floor((Date.now() - order.createdAt) / DAY_MS);
-        if (ageDays > windowDays) {
-            throw new ApiError(
-                "POLICY_WINDOW_EXPIRED",
-                `Exchange window of ${windowDays} days has expired for this order`,
-                409,
-                {
-                    orderId: order.id,
-                    policyWindowDays: windowDays,
-                    ageDays,
-                    purchasedAt: order.createdAt,
-                },
-            );
-        }
-        if (
-            !Array.isArray(input.returnedLines) ||
-            input.returnedLines.length === 0
-        ) {
-            throw new ApiError(
-                "EMPTY_EXCHANGE",
-                "An exchange needs at least one returned line",
-                400,
-            );
-        }
-        const alreadyReturned = this.returnedQuantities(tenantId, order.id);
-        const alreadyExchanged = this.exchangedQuantities(tenantId, order.id);
-        let returnedSubtotal = 0;
-        for (const line of input.returnedLines) {
-            if (!Number.isInteger(line.quantity) || line.quantity <= 0) {
-                throw new ApiError(
-                    "INVALID_QUANTITY",
-                    "quantity must be a positive integer",
-                    400,
-                );
-            }
-            const orderLine = order.lines.find(
-                (entry) => entry.sku === line.sku,
-            );
-            if (!orderLine) {
-                throw new ApiError(
-                    "EXCHANGE_LINE_NOT_IN_ORDER",
-                    `SKU was not part of the order: ${line.sku}`,
-                    400,
-                );
-            }
-            const taken =
-                (alreadyReturned.get(line.sku) ?? 0) +
-                (alreadyExchanged.get(line.sku) ?? 0);
-            if (taken + line.quantity > orderLine.quantity) {
-                throw new ApiError(
-                    "EXCHANGE_QUANTITY_EXCEEDED",
-                    "Exchanged quantity exceeds the sold quantity",
-                    409,
-                    {
-                        sku: line.sku,
-                        sold: orderLine.quantity,
-                        alreadyReturnedOrExchanged: taken,
-                        requested: line.quantity,
-                    },
-                );
-            }
-            returnedSubtotal += Math.round(
-                (orderLine.lineTotal * line.quantity) / orderLine.quantity,
-            );
-        }
-        const newTotals = computeOrderTotals(input.newLines, order.vatRate);
-        const returnedVat = Math.round(returnedSubtotal * order.vatRate);
-        const returnedTotal = returnedSubtotal + returnedVat;
-        const priceDifference = newTotals.total - returnedTotal;
-        const correlationId = options.correlationId ?? createCorrelationId();
-        const record: PosExchange = {
-            id: randomUUID(),
-            tenantId: order.tenantId,
-            orderId: order.id,
-            category: input.category,
-            policyWindowDays: windowDays,
-            returnedLines: input.returnedLines,
-            newLines: newTotals.lines,
-            returnedSubtotal,
-            returnedVat,
-            returnedTotal,
-            newSubtotal: newTotals.subtotal,
-            newVat: newTotals.vatAmount,
-            newTotal: newTotals.total,
-            priceDifference,
-            settlement:
-                priceDifference > 0
-                    ? "customer-pays"
-                    : priceDifference < 0
-                      ? "refund-due"
-                      : "even",
-            reason,
-            correlationId,
-            createdBy: options.actorId,
-            createdAt: Date.now(),
-        };
-        this.store.insertExchange(record);
-        if (options.emitSideEffects !== false) {
-            this.deps.audit?.append({
-                tenantId: record.tenantId,
-                actorId: options.actorId ?? "system",
-                action: "pos.exchange-created",
-                objectType: "pos-order",
-                objectId: order.id,
-                correlationId,
-                after: {
-                    exchangeId: record.id,
-                    policyWindowDays: windowDays,
-                    returnedTotal,
-                    newTotal: newTotals.total,
-                    priceDifference,
-                    settlement: record.settlement,
-                },
-            });
-        }
-        return record;
-    }
+	/**
+	 * Records a policy-checked exchange against a completed order. The
+	 * window check is the gate: past the SUP policy window the
+	 * exchange is rejected with POLICY_WINDOW_EXPIRED. Returned goods
+	 * are valued with the same per-line rounding the return pipeline
+	 * uses; the record carries both totals and the price difference,
+	 * which the existing return + sale pipelines then settle — this
+	 * method deliberately moves no stock and posts no journal.
+	 */
+	createExchange(
+		tenantId: string,
+		input: {
+			orderId: string;
+			returnedLines: { sku: string; quantity: number }[];
+			newLines: OrderLineInput[];
+			category?: string;
+			reason: string;
+		},
+		options: CallOptions = {},
+	): PosExchange {
+		const reason = assertNonEmptyString(input.reason, "reason");
+		const order = this.getOrder(tenantId, input.orderId);
+		const windowDays = this.resolveExchangeWindowDays(
+			tenantId,
+			input.category,
+		);
+		const ageDays = Math.floor((Date.now() - order.createdAt) / DAY_MS);
+		if (ageDays > windowDays) {
+			throw new ApiError(
+				"POLICY_WINDOW_EXPIRED",
+				`Exchange window of ${windowDays} days has expired for this order`,
+				409,
+				{
+					orderId: order.id,
+					policyWindowDays: windowDays,
+					ageDays,
+					purchasedAt: order.createdAt,
+				},
+			);
+		}
+		if (
+			!Array.isArray(input.returnedLines) ||
+			input.returnedLines.length === 0
+		) {
+			throw new ApiError(
+				"EMPTY_EXCHANGE",
+				"An exchange needs at least one returned line",
+				400,
+			);
+		}
+		const alreadyReturned = this.returnedQuantities(tenantId, order.id);
+		const alreadyExchanged = this.exchangedQuantities(tenantId, order.id);
+		let returnedSubtotal = 0;
+		for (const line of input.returnedLines) {
+			if (!Number.isInteger(line.quantity) || line.quantity <= 0) {
+				throw new ApiError(
+					"INVALID_QUANTITY",
+					"quantity must be a positive integer",
+					400,
+				);
+			}
+			const orderLine = order.lines.find(
+				(entry) => entry.sku === line.sku,
+			);
+			if (!orderLine) {
+				throw new ApiError(
+					"EXCHANGE_LINE_NOT_IN_ORDER",
+					`SKU was not part of the order: ${line.sku}`,
+					400,
+				);
+			}
+			const taken =
+				(alreadyReturned.get(line.sku) ?? 0) +
+				(alreadyExchanged.get(line.sku) ?? 0);
+			if (taken + line.quantity > orderLine.quantity) {
+				throw new ApiError(
+					"EXCHANGE_QUANTITY_EXCEEDED",
+					"Exchanged quantity exceeds the sold quantity",
+					409,
+					{
+						sku: line.sku,
+						sold: orderLine.quantity,
+						alreadyReturnedOrExchanged: taken,
+						requested: line.quantity,
+					},
+				);
+			}
+			returnedSubtotal += Math.round(
+				(orderLine.lineTotal * line.quantity) / orderLine.quantity,
+			);
+		}
+		const newTotals = computeOrderTotals(input.newLines, order.vatRate);
+		const returnedVat = Math.round(returnedSubtotal * order.vatRate);
+		const returnedTotal = returnedSubtotal + returnedVat;
+		const priceDifference = newTotals.total - returnedTotal;
+		const correlationId = options.correlationId ?? createCorrelationId();
+		const record: PosExchange = {
+			id: randomUUID(),
+			tenantId: order.tenantId,
+			orderId: order.id,
+			category: input.category,
+			policyWindowDays: windowDays,
+			returnedLines: input.returnedLines,
+			newLines: newTotals.lines,
+			returnedSubtotal,
+			returnedVat,
+			returnedTotal,
+			newSubtotal: newTotals.subtotal,
+			newVat: newTotals.vatAmount,
+			newTotal: newTotals.total,
+			priceDifference,
+			settlement:
+				priceDifference > 0
+					? "customer-pays"
+					: priceDifference < 0
+						? "refund-due"
+						: "even",
+			reason,
+			correlationId,
+			createdBy: options.actorId,
+			createdAt: Date.now(),
+		};
+		this.store.insertExchange(record);
+		if (options.emitSideEffects !== false) {
+			this.deps.audit?.append({
+				tenantId: record.tenantId,
+				actorId: options.actorId ?? "system",
+				action: "pos.exchange-created",
+				objectType: "pos-order",
+				objectId: order.id,
+				correlationId,
+				after: {
+					exchangeId: record.id,
+					policyWindowDays: windowDays,
+					returnedTotal,
+					newTotal: newTotals.total,
+					priceDifference,
+					settlement: record.settlement,
+				},
+			});
+		}
+		return record;
+	}
 
-    listExchanges(tenantId: string, orderId: string): PosExchange[] {
-        this.getOrder(tenantId, orderId);
-        return this.store
-            .listExchanges(tenantId)
-            .filter((record) => record.orderId === orderId)
-            .sort((a, b) => a.createdAt - b.createdAt);
-    }
+	listExchanges(tenantId: string, orderId: string): PosExchange[] {
+		this.getOrder(tenantId, orderId);
+		return this.store
+			.listExchanges(tenantId)
+			.filter((record) => record.orderId === orderId)
+			.sort((a, b) => a.createdAt - b.createdAt);
+	}
 
-    /** Total exchanged quantity per SKU for one order. */
-    exchangedQuantities(
-        tenantId: string,
-        orderId: string,
-    ): Map<string, number> {
-        const totals = new Map<string, number>();
-        for (const record of this.store.listExchanges(tenantId)) {
-            if (record.orderId !== orderId) continue;
-            for (const line of record.returnedLines) {
-                totals.set(
-                    line.sku,
-                    (totals.get(line.sku) ?? 0) + line.quantity,
-                );
-            }
-        }
-        return totals;
-    }
+	/** Total exchanged quantity per SKU for one order. */
+	exchangedQuantities(
+		tenantId: string,
+		orderId: string,
+	): Map<string, number> {
+		const totals = new Map<string, number>();
+		for (const record of this.store.listExchanges(tenantId)) {
+			if (record.orderId !== orderId) continue;
+			for (const line of record.returnedLines) {
+				totals.set(
+					line.sku,
+					(totals.get(line.sku) ?? 0) + line.quantity,
+				);
+			}
+		}
+		return totals;
+	}
 
-    /**
-     * Records a buy-back: the store pays the customer for a used unit
-     * and the unit enters INV stock under the buy-back reference, so
-     * the used-goods line (GAP-13) can sell it on. When an original
-     * order is referenced it must exist; a GAP-03 trade-in valuation
-     * can be linked by id without POS depending on the trade-in module.
-     */
-    createBuyBack(
-        tenantId: string,
-        input: {
-            warehouseId: string;
-            sku: string;
-            quantity: number;
-            amount: number;
-            customerId?: string;
-            orderId?: string;
-            tradeInValuationId?: string;
-        },
-        options: CallOptions = {},
-    ): PosBuyBack {
-        if (!Number.isInteger(input.quantity) || input.quantity <= 0) {
-            throw new ApiError(
-                "INVALID_QUANTITY",
-                "quantity must be a positive integer",
-                400,
-            );
-        }
-        const amount = assertMoney(input.amount, "amount");
-        const sku = assertNonEmptyString(input.sku, "sku").toUpperCase();
-        if (input.orderId) this.getOrder(tenantId, input.orderId);
-        const correlationId = options.correlationId ?? createCorrelationId();
-        const record: PosBuyBack = {
-            id: randomUUID(),
-            tenantId: tenantId.trim().toLowerCase(),
-            orderId: input.orderId,
-            tradeInValuationId: input.tradeInValuationId,
-            customerId: input.customerId,
-            warehouseId: input.warehouseId,
-            sku,
-            quantity: input.quantity,
-            amount,
-            correlationId,
-            createdBy: options.actorId,
-            createdAt: Date.now(),
-        };
-        if (this.deps.inventory) {
-            this.deps.inventory.receiveStock(tenantId, {
-                warehouseId: input.warehouseId,
-                sku,
-                quantity: input.quantity,
-                referenceType: "pos-buyback",
-                referenceId: record.id,
-                actorId: options.actorId,
-                correlationId,
-                emitSideEffects: false,
-            });
-        }
-        this.store.insertBuyBack(record);
-        if (options.emitSideEffects !== false) {
-            this.deps.audit?.append({
-                tenantId: record.tenantId,
-                actorId: options.actorId ?? "system",
-                action: "pos.buyback-recorded",
-                objectType: "pos-buyback",
-                objectId: record.id,
-                correlationId,
-                after: {
-                    warehouseId: record.warehouseId,
-                    sku: record.sku,
-                    quantity: record.quantity,
-                    amount: record.amount,
-                    orderId: record.orderId,
-                    tradeInValuationId: record.tradeInValuationId,
-                },
-            });
-        }
-        return record;
-    }
+	/**
+	 * Records a buy-back: the store pays the customer for a used unit
+	 * and the unit enters INV stock under the buy-back reference, so
+	 * the used-goods line (GAP-13) can sell it on. When an original
+	 * order is referenced it must exist; a GAP-03 trade-in valuation
+	 * can be linked by id without POS depending on the trade-in module.
+	 */
+	createBuyBack(
+		tenantId: string,
+		input: {
+			warehouseId: string;
+			sku: string;
+			quantity: number;
+			amount: number;
+			customerId?: string;
+			orderId?: string;
+			tradeInValuationId?: string;
+		},
+		options: CallOptions = {},
+	): PosBuyBack {
+		if (!Number.isInteger(input.quantity) || input.quantity <= 0) {
+			throw new ApiError(
+				"INVALID_QUANTITY",
+				"quantity must be a positive integer",
+				400,
+			);
+		}
+		const amount = assertMoney(input.amount, "amount");
+		const sku = assertNonEmptyString(input.sku, "sku").toUpperCase();
+		if (input.orderId) this.getOrder(tenantId, input.orderId);
+		const correlationId = options.correlationId ?? createCorrelationId();
+		const record: PosBuyBack = {
+			id: randomUUID(),
+			tenantId: tenantId.trim().toLowerCase(),
+			orderId: input.orderId,
+			tradeInValuationId: input.tradeInValuationId,
+			customerId: input.customerId,
+			warehouseId: input.warehouseId,
+			sku,
+			quantity: input.quantity,
+			amount,
+			correlationId,
+			createdBy: options.actorId,
+			createdAt: Date.now(),
+		};
+		if (this.deps.inventory) {
+			this.deps.inventory.receiveStock(tenantId, {
+				warehouseId: input.warehouseId,
+				sku,
+				quantity: input.quantity,
+				referenceType: "pos-buyback",
+				referenceId: record.id,
+				actorId: options.actorId,
+				correlationId,
+				emitSideEffects: false,
+			});
+		}
+		this.store.insertBuyBack(record);
+		if (options.emitSideEffects !== false) {
+			this.deps.audit?.append({
+				tenantId: record.tenantId,
+				actorId: options.actorId ?? "system",
+				action: "pos.buyback-recorded",
+				objectType: "pos-buyback",
+				objectId: record.id,
+				correlationId,
+				after: {
+					warehouseId: record.warehouseId,
+					sku: record.sku,
+					quantity: record.quantity,
+					amount: record.amount,
+					orderId: record.orderId,
+					tradeInValuationId: record.tradeInValuationId,
+				},
+			});
+		}
+		return record;
+	}
 
-    listBuyBacks(
-        tenantId: string,
-        filter: { customerId?: string; orderId?: string } = {},
-        pageInput?: { page?: unknown; pageSize?: unknown },
-    ): PaginatedResult<PosBuyBack> {
-        const query = parsePageQuery(pageInput ?? {});
-        const matched = this.store
-            .listBuyBacks(tenantId)
-            .filter((record) => {
-                if (
-                    filter.customerId !== undefined &&
-                    record.customerId !== filter.customerId
-                )
-                    return false;
-                if (
-                    filter.orderId !== undefined &&
-                    record.orderId !== filter.orderId
-                )
-                    return false;
-                return true;
-            })
-            .sort((a, b) => b.createdAt - a.createdAt);
-        const start = (query.page - 1) * query.pageSize;
-        return paginate(
-            matched.slice(start, start + query.pageSize),
-            matched.length,
-            query,
-        );
-    }
+	listBuyBacks(
+		tenantId: string,
+		filter: { customerId?: string; orderId?: string } = {},
+		pageInput?: { page?: unknown; pageSize?: unknown },
+	): PaginatedResult<PosBuyBack> {
+		const query = parsePageQuery(pageInput ?? {});
+		const matched = this.store
+			.listBuyBacks(tenantId)
+			.filter((record) => {
+				if (
+					filter.customerId !== undefined &&
+					record.customerId !== filter.customerId
+				)
+					return false;
+				if (
+					filter.orderId !== undefined &&
+					record.orderId !== filter.orderId
+				)
+					return false;
+				return true;
+			})
+			.sort((a, b) => b.createdAt - a.createdAt);
+		const start = (query.page - 1) * query.pageSize;
+		return paginate(
+			matched.slice(start, start + query.pageSize),
+			matched.length,
+			query,
+		);
+	}
 }

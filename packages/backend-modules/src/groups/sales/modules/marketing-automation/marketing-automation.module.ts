@@ -15,35 +15,35 @@ import { MarketingAutomationController } from "./presentation/http/marketing-aut
  * shared AuditStore, campaign and flash-sale events go to the outbox.
  */
 @Module({
-    imports: [AuditActivityModule, CustomerCrmModule],
-    controllers: [MarketingAutomationController],
-    providers: [
-        {
-            provide: InMemoryMarketingAutomationStore,
-            useFactory: () => new InMemoryMarketingAutomationStore(),
-        },
-        { provide: OutboxStore, useFactory: () => new OutboxStore() },
-        {
-            provide: MarketingAutomationService,
-            inject: [
-                InMemoryMarketingAutomationStore,
-                AuditStore,
-                OutboxStore,
-                CustomerCrmService,
-            ],
-            useFactory: (
-                store: InMemoryMarketingAutomationStore,
-                audit: AuditStore,
-                outbox: OutboxStore,
-                crm: CustomerCrmService,
-            ) =>
-                new MarketingAutomationService(store, {
-                    audit,
-                    outbox,
-                    crm,
-                }),
-        },
-    ],
-    exports: [MarketingAutomationService, InMemoryMarketingAutomationStore],
+	imports: [AuditActivityModule, CustomerCrmModule],
+	controllers: [MarketingAutomationController],
+	providers: [
+		{
+			provide: InMemoryMarketingAutomationStore,
+			useFactory: () => new InMemoryMarketingAutomationStore(),
+		},
+		{ provide: OutboxStore, useFactory: () => new OutboxStore() },
+		{
+			provide: MarketingAutomationService,
+			inject: [
+				InMemoryMarketingAutomationStore,
+				AuditStore,
+				OutboxStore,
+				CustomerCrmService,
+			],
+			useFactory: (
+				store: InMemoryMarketingAutomationStore,
+				audit: AuditStore,
+				outbox: OutboxStore,
+				crm: CustomerCrmService,
+			) =>
+				new MarketingAutomationService(store, {
+					audit,
+					outbox,
+					crm,
+				}),
+		},
+	],
+	exports: [MarketingAutomationService, InMemoryMarketingAutomationStore],
 })
 export class MarketingAutomationModule {}

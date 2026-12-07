@@ -22,72 +22,72 @@ import { PosSalesController } from "./presentation/http/pos-sales.controller";
  * and a process-wide OutboxStore created here.
  */
 @Module({
-    imports: [
-        AuditActivityModule,
-        CatalogInventoryModule,
-        CustomerCrmModule,
-        AccountingModule,
-        SupportWarrantyModule,
-    ],
-    controllers: [PosSalesController],
-    providers: [
-        { provide: InMemoryPosStore, useFactory: () => new InMemoryPosStore() },
-        { provide: OutboxStore, useFactory: () => new OutboxStore() },
-        { provide: TraceStore, useFactory: () => new TraceStore() },
-        {
-            provide: PosSalesService,
-            inject: [
-                InMemoryPosStore,
-                AuditStore,
-                OutboxStore,
-                CatalogInventoryService,
-                SupportWarrantyService,
-            ],
-            useFactory: (
-                store: InMemoryPosStore,
-                audit: AuditStore,
-                outbox: OutboxStore,
-                inventory: CatalogInventoryService,
-                warranty: SupportWarrantyService,
-            ) =>
-                new PosSalesService(store, {
-                    audit,
-                    outbox,
-                    inventory,
-                    warranty,
-                }),
-        },
-        {
-            provide: PosCheckoutService,
-            inject: [
-                PosSalesService,
-                CatalogInventoryService,
-                CustomerCrmService,
-                AccountingService,
-                OutboxStore,
-                AuditStore,
-                TraceStore,
-            ],
-            useFactory: (
-                pos: PosSalesService,
-                inventory: CatalogInventoryService,
-                crm: CustomerCrmService,
-                accounting: AccountingService,
-                outbox: OutboxStore,
-                audit: AuditStore,
-                traces: TraceStore,
-            ) =>
-                new PosCheckoutService({
-                    pos,
-                    inventory,
-                    crm,
-                    accounting,
-                    outbox,
-                    audit,
-                    traces,
-                }),
-        },
-    ],
-    exports: [PosSalesService, PosCheckoutService, InMemoryPosStore],
+	imports: [
+		AuditActivityModule,
+		CatalogInventoryModule,
+		CustomerCrmModule,
+		AccountingModule,
+		SupportWarrantyModule,
+	],
+	controllers: [PosSalesController],
+	providers: [
+		{ provide: InMemoryPosStore, useFactory: () => new InMemoryPosStore() },
+		{ provide: OutboxStore, useFactory: () => new OutboxStore() },
+		{ provide: TraceStore, useFactory: () => new TraceStore() },
+		{
+			provide: PosSalesService,
+			inject: [
+				InMemoryPosStore,
+				AuditStore,
+				OutboxStore,
+				CatalogInventoryService,
+				SupportWarrantyService,
+			],
+			useFactory: (
+				store: InMemoryPosStore,
+				audit: AuditStore,
+				outbox: OutboxStore,
+				inventory: CatalogInventoryService,
+				warranty: SupportWarrantyService,
+			) =>
+				new PosSalesService(store, {
+					audit,
+					outbox,
+					inventory,
+					warranty,
+				}),
+		},
+		{
+			provide: PosCheckoutService,
+			inject: [
+				PosSalesService,
+				CatalogInventoryService,
+				CustomerCrmService,
+				AccountingService,
+				OutboxStore,
+				AuditStore,
+				TraceStore,
+			],
+			useFactory: (
+				pos: PosSalesService,
+				inventory: CatalogInventoryService,
+				crm: CustomerCrmService,
+				accounting: AccountingService,
+				outbox: OutboxStore,
+				audit: AuditStore,
+				traces: TraceStore,
+			) =>
+				new PosCheckoutService({
+					pos,
+					inventory,
+					crm,
+					accounting,
+					outbox,
+					audit,
+					traces,
+				}),
+		},
+	],
+	exports: [PosSalesService, PosCheckoutService, InMemoryPosStore],
 })
 export class PosSalesModule {}

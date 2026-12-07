@@ -11,20 +11,20 @@ import { CustomerCrmController } from "./presentation/http/customer-crm.controll
  * emitted when callers construct the service with an OutboxStore.
  */
 @Module({
-    imports: [AuditActivityModule],
-    controllers: [CustomerCrmController],
-    providers: [
-        {
-            provide: InMemoryCustomerStore,
-            useFactory: () => new InMemoryCustomerStore(),
-        },
-        {
-            provide: CustomerCrmService,
-            inject: [InMemoryCustomerStore, AuditStore],
-            useFactory: (store: InMemoryCustomerStore, audit: AuditStore) =>
-                new CustomerCrmService(store, { audit }),
-        },
-    ],
-    exports: [CustomerCrmService, InMemoryCustomerStore],
+	imports: [AuditActivityModule],
+	controllers: [CustomerCrmController],
+	providers: [
+		{
+			provide: InMemoryCustomerStore,
+			useFactory: () => new InMemoryCustomerStore(),
+		},
+		{
+			provide: CustomerCrmService,
+			inject: [InMemoryCustomerStore, AuditStore],
+			useFactory: (store: InMemoryCustomerStore, audit: AuditStore) =>
+				new CustomerCrmService(store, { audit }),
+		},
+	],
+	exports: [CustomerCrmService, InMemoryCustomerStore],
 })
 export class CustomerCrmModule {}

@@ -12,75 +12,75 @@ export type PaymentMethod = "cash" | "bank-transfer" | "card";
 export type ShiftStatus = "open" | "closed";
 
 export interface Shift {
-    id: string;
-    tenantId: string;
-    cashierId: string;
-    status: ShiftStatus;
-    openingCash: number;
-    openedAt: number;
-    closedAt?: number;
-    closingCash?: number;
-    /** openingCash + cash payments - cash refunds over the shift. */
-    expectedCash?: number;
+	id: string;
+	tenantId: string;
+	cashierId: string;
+	status: ShiftStatus;
+	openingCash: number;
+	openedAt: number;
+	closedAt?: number;
+	closingCash?: number;
+	/** openingCash + cash payments - cash refunds over the shift. */
+	expectedCash?: number;
 }
 
 export interface OrderLineInput {
-    sku: string;
-    name?: string;
-    quantity: number;
-    unitPrice: number;
-    discountAmount?: number;
+	sku: string;
+	name?: string;
+	quantity: number;
+	unitPrice: number;
+	discountAmount?: number;
 }
 
 export interface OrderLine extends OrderLineInput {
-    discountAmount: number;
-    lineTotal: number;
+	discountAmount: number;
+	lineTotal: number;
 }
 
 export type OrderStatus = "completed" | "partially-returned" | "returned";
 
 export interface PosOrder {
-    id: string;
-    tenantId: string;
-    shiftId: string;
-    customerId: string;
-    warehouseId: string;
-    lines: OrderLine[];
-    subtotal: number;
-    discountTotal: number;
-    vatRate: number;
-    vatAmount: number;
-    total: number;
-    paymentMethod: PaymentMethod;
-    status: OrderStatus;
-    correlationId: string;
-    createdBy?: string;
-    /** Epoch milliseconds. */
-    createdAt: number;
+	id: string;
+	tenantId: string;
+	shiftId: string;
+	customerId: string;
+	warehouseId: string;
+	lines: OrderLine[];
+	subtotal: number;
+	discountTotal: number;
+	vatRate: number;
+	vatAmount: number;
+	total: number;
+	paymentMethod: PaymentMethod;
+	status: OrderStatus;
+	correlationId: string;
+	createdBy?: string;
+	/** Epoch milliseconds. */
+	createdAt: number;
 }
 
 export interface PosReturn {
-    id: string;
-    tenantId: string;
-    orderId: string;
-    lines: { sku: string; quantity: number }[];
-    /** Goods amount refunded before VAT (VND). */
-    refundSubtotal: number;
-    vatRefund: number;
-    /** refundSubtotal + vatRefund (VND). */
-    refundTotal: number;
-    reason: string;
-    correlationId: string;
-    createdBy?: string;
-    createdAt: number;
+	id: string;
+	tenantId: string;
+	orderId: string;
+	lines: { sku: string; quantity: number }[];
+	/** Goods amount refunded before VAT (VND). */
+	refundSubtotal: number;
+	vatRefund: number;
+	/** refundSubtotal + vatRefund (VND). */
+	refundTotal: number;
+	reason: string;
+	correlationId: string;
+	createdBy?: string;
+	createdAt: number;
 }
 
 export interface OrderTotals {
-    lines: OrderLine[];
-    subtotal: number;
-    discountTotal: number;
-    vatAmount: number;
-    total: number;
+	lines: OrderLine[];
+	subtotal: number;
+	discountTotal: number;
+	vatAmount: number;
+	total: number;
 }
 
 /** How an exchange settles financially: positive difference is paid by the customer, negative is refunded. */
@@ -96,31 +96,31 @@ export type ExchangeSettlement = "customer-pays" | "refund-due" | "even";
  * price difference states who owes whom.
  */
 export interface PosExchange {
-    id: string;
-    tenantId: string;
-    orderId: string;
-    /** Policy category the window was resolved with, when supplied. */
-    category?: string;
-    /** Exchange window (days) read from the SUP policy at creation. */
-    policyWindowDays: number;
-    returnedLines: { sku: string; quantity: number }[];
-    newLines: OrderLine[];
-    returnedSubtotal: number;
-    returnedVat: number;
-    /** returnedSubtotal + returnedVat (VND). */
-    returnedTotal: number;
-    newSubtotal: number;
-    newVat: number;
-    /** newSubtotal + newVat (VND). */
-    newTotal: number;
-    /** newTotal - returnedTotal (VND). */
-    priceDifference: number;
-    settlement: ExchangeSettlement;
-    reason: string;
-    correlationId: string;
-    createdBy?: string;
-    /** Epoch milliseconds. */
-    createdAt: number;
+	id: string;
+	tenantId: string;
+	orderId: string;
+	/** Policy category the window was resolved with, when supplied. */
+	category?: string;
+	/** Exchange window (days) read from the SUP policy at creation. */
+	policyWindowDays: number;
+	returnedLines: { sku: string; quantity: number }[];
+	newLines: OrderLine[];
+	returnedSubtotal: number;
+	returnedVat: number;
+	/** returnedSubtotal + returnedVat (VND). */
+	returnedTotal: number;
+	newSubtotal: number;
+	newVat: number;
+	/** newSubtotal + newVat (VND). */
+	newTotal: number;
+	/** newTotal - returnedTotal (VND). */
+	priceDifference: number;
+	settlement: ExchangeSettlement;
+	reason: string;
+	correlationId: string;
+	createdBy?: string;
+	/** Epoch milliseconds. */
+	createdAt: number;
 }
 
 /**
@@ -130,19 +130,19 @@ export interface PosExchange {
  * stock under the buy-back id as the movement reference.
  */
 export interface PosBuyBack {
-    id: string;
-    tenantId: string;
-    orderId?: string;
-    /** Optional link to a GAP-03 trade-in valuation. */
-    tradeInValuationId?: string;
-    customerId?: string;
-    warehouseId: string;
-    sku: string;
-    quantity: number;
-    /** Total amount the store pays the customer (integer VND). */
-    amount: number;
-    correlationId: string;
-    createdBy?: string;
-    /** Epoch milliseconds. */
-    createdAt: number;
+	id: string;
+	tenantId: string;
+	orderId?: string;
+	/** Optional link to a GAP-03 trade-in valuation. */
+	tradeInValuationId?: string;
+	customerId?: string;
+	warehouseId: string;
+	sku: string;
+	quantity: number;
+	/** Total amount the store pays the customer (integer VND). */
+	amount: number;
+	correlationId: string;
+	createdBy?: string;
+	/** Epoch milliseconds. */
+	createdAt: number;
 }

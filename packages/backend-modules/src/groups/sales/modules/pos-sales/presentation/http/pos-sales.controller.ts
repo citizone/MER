@@ -1,13 +1,13 @@
 import {
-    Body,
-    Controller,
-    Get,
-    Inject,
-    Param,
-    ParseUUIDPipe,
-    Post,
-    Query,
-    SetMetadata,
+	Body,
+	Controller,
+	Get,
+	Inject,
+	Param,
+	ParseUUIDPipe,
+	Post,
+	Query,
+	SetMetadata,
 } from "@nestjs/common";
 import { PosCheckoutService } from "../../application/pos-checkout.service";
 import { PosSalesService } from "../../application/pos-sales.service";
@@ -15,44 +15,44 @@ import type { OrderLineInput, PaymentMethod } from "../../domain/order";
 import { POS_SALES_PERMISSION } from "./permission";
 
 interface OpenShiftBody {
-    cashierId: string;
-    openingCash: number;
-    actorId?: string;
+	cashierId: string;
+	openingCash: number;
+	actorId?: string;
 }
 
 interface CheckoutBody {
-    shiftId: string;
-    warehouseId: string;
-    customerId?: string;
-    lines: OrderLineInput[];
-    paymentMethod: PaymentMethod;
-    vatRate?: number;
-    actorId?: string;
+	shiftId: string;
+	warehouseId: string;
+	customerId?: string;
+	lines: OrderLineInput[];
+	paymentMethod: PaymentMethod;
+	vatRate?: number;
+	actorId?: string;
 }
 
 interface ReturnBody {
-    lines: { sku: string; quantity: number }[];
-    reason: string;
-    actorId?: string;
+	lines: { sku: string; quantity: number }[];
+	reason: string;
+	actorId?: string;
 }
 
 interface ExchangeBody {
-    returnedLines: { sku: string; quantity: number }[];
-    newLines: OrderLineInput[];
-    category?: string;
-    reason: string;
-    actorId?: string;
+	returnedLines: { sku: string; quantity: number }[];
+	newLines: OrderLineInput[];
+	category?: string;
+	reason: string;
+	actorId?: string;
 }
 
 interface BuyBackBody {
-    warehouseId: string;
-    sku: string;
-    quantity: number;
-    amount: number;
-    customerId?: string;
-    orderId?: string;
-    tradeInValuationId?: string;
-    actorId?: string;
+	warehouseId: string;
+	sku: string;
+	quantity: number;
+	amount: number;
+	customerId?: string;
+	orderId?: string;
+	tradeInValuationId?: string;
+	actorId?: string;
 }
 
 /**
@@ -62,195 +62,195 @@ interface BuyBackBody {
  */
 @Controller({ path: "orgs/:orgId/pos", version: "1" })
 export class PosSalesController {
-    constructor(
-        @Inject(PosSalesService) private readonly pos: PosSalesService,
-        @Inject(PosCheckoutService)
-        private readonly checkoutService: PosCheckoutService,
-    ) {}
+	constructor(
+		@Inject(PosSalesService) private readonly pos: PosSalesService,
+		@Inject(PosCheckoutService)
+		private readonly checkoutService: PosCheckoutService,
+	) {}
 
-    @Post("shifts")
-    @SetMetadata(POS_SALES_PERMISSION, "pos-sales.manage")
-    async openShift(
-        @Param("orgId", new ParseUUIDPipe()) orgId: string,
-        @Body() body: OpenShiftBody,
-    ) {
-        return {
-            data: this.pos.openShift(orgId, body, {
-                actorId: body.actorId ?? body.cashierId,
-            }),
-        };
-    }
+	@Post("shifts")
+	@SetMetadata(POS_SALES_PERMISSION, "pos-sales.manage")
+	async openShift(
+		@Param("orgId", new ParseUUIDPipe()) orgId: string,
+		@Body() body: OpenShiftBody,
+	) {
+		return {
+			data: this.pos.openShift(orgId, body, {
+				actorId: body.actorId ?? body.cashierId,
+			}),
+		};
+	}
 
-    @Get("shifts")
-    @SetMetadata(POS_SALES_PERMISSION, "pos-sales.read")
-    async listShifts(
-        @Param("orgId", new ParseUUIDPipe()) orgId: string,
-        @Query("cashierId") cashierId?: string,
-        @Query("status") status?: "open" | "closed",
-        @Query("page") page?: string,
-        @Query("pageSize") pageSize?: string,
-    ) {
-        return {
-            data: this.pos.listShifts(
-                orgId,
-                { cashierId, status },
-                { page, pageSize },
-            ),
-        };
-    }
+	@Get("shifts")
+	@SetMetadata(POS_SALES_PERMISSION, "pos-sales.read")
+	async listShifts(
+		@Param("orgId", new ParseUUIDPipe()) orgId: string,
+		@Query("cashierId") cashierId?: string,
+		@Query("status") status?: "open" | "closed",
+		@Query("page") page?: string,
+		@Query("pageSize") pageSize?: string,
+	) {
+		return {
+			data: this.pos.listShifts(
+				orgId,
+				{ cashierId, status },
+				{ page, pageSize },
+			),
+		};
+	}
 
-    @Get("shifts/:shiftId")
-    @SetMetadata(POS_SALES_PERMISSION, "pos-sales.read")
-    async getShift(
-        @Param("orgId", new ParseUUIDPipe()) orgId: string,
-        @Param("shiftId", new ParseUUIDPipe()) shiftId: string,
-    ) {
-        return { data: this.pos.getShift(orgId, shiftId) };
-    }
+	@Get("shifts/:shiftId")
+	@SetMetadata(POS_SALES_PERMISSION, "pos-sales.read")
+	async getShift(
+		@Param("orgId", new ParseUUIDPipe()) orgId: string,
+		@Param("shiftId", new ParseUUIDPipe()) shiftId: string,
+	) {
+		return { data: this.pos.getShift(orgId, shiftId) };
+	}
 
-    @Post("shifts/:shiftId/close")
-    @SetMetadata(POS_SALES_PERMISSION, "pos-sales.manage")
-    async closeShift(
-        @Param("orgId", new ParseUUIDPipe()) orgId: string,
-        @Param("shiftId", new ParseUUIDPipe()) shiftId: string,
-        @Body() body: { closingCash?: number; actorId?: string },
-    ) {
-        return {
-            data: this.pos.closeShift(orgId, shiftId, body ?? {}, {
-                actorId: body?.actorId,
-            }),
-        };
-    }
+	@Post("shifts/:shiftId/close")
+	@SetMetadata(POS_SALES_PERMISSION, "pos-sales.manage")
+	async closeShift(
+		@Param("orgId", new ParseUUIDPipe()) orgId: string,
+		@Param("shiftId", new ParseUUIDPipe()) shiftId: string,
+		@Body() body: { closingCash?: number; actorId?: string },
+	) {
+		return {
+			data: this.pos.closeShift(orgId, shiftId, body ?? {}, {
+				actorId: body?.actorId,
+			}),
+		};
+	}
 
-    @Post("orders")
-    @SetMetadata(POS_SALES_PERMISSION, "pos-sales.manage")
-    async checkout(
-        @Param("orgId", new ParseUUIDPipe()) orgId: string,
-        @Body() body: CheckoutBody,
-    ) {
-        const result = await this.checkoutService.checkout(orgId, {
-            ...body,
-            actorId: body.actorId ?? "pos-terminal",
-        });
-        return { data: result };
-    }
+	@Post("orders")
+	@SetMetadata(POS_SALES_PERMISSION, "pos-sales.manage")
+	async checkout(
+		@Param("orgId", new ParseUUIDPipe()) orgId: string,
+		@Body() body: CheckoutBody,
+	) {
+		const result = await this.checkoutService.checkout(orgId, {
+			...body,
+			actorId: body.actorId ?? "pos-terminal",
+		});
+		return { data: result };
+	}
 
-    @Get("orders")
-    @SetMetadata(POS_SALES_PERMISSION, "pos-sales.read")
-    async listOrders(
-        @Param("orgId", new ParseUUIDPipe()) orgId: string,
-        @Query("shiftId") shiftId?: string,
-        @Query("customerId") customerId?: string,
-        @Query("page") page?: string,
-        @Query("pageSize") pageSize?: string,
-    ) {
-        return {
-            data: this.pos.listOrders(
-                orgId,
-                { shiftId, customerId },
-                { page, pageSize },
-            ),
-        };
-    }
+	@Get("orders")
+	@SetMetadata(POS_SALES_PERMISSION, "pos-sales.read")
+	async listOrders(
+		@Param("orgId", new ParseUUIDPipe()) orgId: string,
+		@Query("shiftId") shiftId?: string,
+		@Query("customerId") customerId?: string,
+		@Query("page") page?: string,
+		@Query("pageSize") pageSize?: string,
+	) {
+		return {
+			data: this.pos.listOrders(
+				orgId,
+				{ shiftId, customerId },
+				{ page, pageSize },
+			),
+		};
+	}
 
-    @Get("orders/:orderId")
-    @SetMetadata(POS_SALES_PERMISSION, "pos-sales.read")
-    async getOrder(
-        @Param("orgId", new ParseUUIDPipe()) orgId: string,
-        @Param("orderId", new ParseUUIDPipe()) orderId: string,
-    ) {
-        return { data: this.pos.getOrder(orgId, orderId) };
-    }
+	@Get("orders/:orderId")
+	@SetMetadata(POS_SALES_PERMISSION, "pos-sales.read")
+	async getOrder(
+		@Param("orgId", new ParseUUIDPipe()) orgId: string,
+		@Param("orderId", new ParseUUIDPipe()) orderId: string,
+	) {
+		return { data: this.pos.getOrder(orgId, orderId) };
+	}
 
-    @Get("orders/:orderId/receipt")
-    @SetMetadata(POS_SALES_PERMISSION, "pos-sales.read")
-    async receipt(
-        @Param("orgId", new ParseUUIDPipe()) orgId: string,
-        @Param("orderId", new ParseUUIDPipe()) orderId: string,
-    ) {
-        return { data: this.pos.getReceipt(orgId, orderId) };
-    }
+	@Get("orders/:orderId/receipt")
+	@SetMetadata(POS_SALES_PERMISSION, "pos-sales.read")
+	async receipt(
+		@Param("orgId", new ParseUUIDPipe()) orgId: string,
+		@Param("orderId", new ParseUUIDPipe()) orderId: string,
+	) {
+		return { data: this.pos.getReceipt(orgId, orderId) };
+	}
 
-    @Post("orders/:orderId/returns")
-    @SetMetadata(POS_SALES_PERMISSION, "pos-sales.manage")
-    async processReturn(
-        @Param("orgId", new ParseUUIDPipe()) orgId: string,
-        @Param("orderId", new ParseUUIDPipe()) orderId: string,
-        @Body() body: ReturnBody,
-    ) {
-        const result = await this.checkoutService.processReturn(orgId, {
-            orderId,
-            lines: body.lines,
-            reason: body.reason,
-            actorId: body.actorId ?? "pos-terminal",
-        });
-        return { data: result };
-    }
+	@Post("orders/:orderId/returns")
+	@SetMetadata(POS_SALES_PERMISSION, "pos-sales.manage")
+	async processReturn(
+		@Param("orgId", new ParseUUIDPipe()) orgId: string,
+		@Param("orderId", new ParseUUIDPipe()) orderId: string,
+		@Body() body: ReturnBody,
+	) {
+		const result = await this.checkoutService.processReturn(orgId, {
+			orderId,
+			lines: body.lines,
+			reason: body.reason,
+			actorId: body.actorId ?? "pos-terminal",
+		});
+		return { data: result };
+	}
 
-    @Get("orders/:orderId/returns")
-    @SetMetadata(POS_SALES_PERMISSION, "pos-sales.read")
-    async listReturns(
-        @Param("orgId", new ParseUUIDPipe()) orgId: string,
-        @Param("orderId", new ParseUUIDPipe()) orderId: string,
-    ) {
-        return { data: this.pos.listReturns(orgId, orderId) };
-    }
+	@Get("orders/:orderId/returns")
+	@SetMetadata(POS_SALES_PERMISSION, "pos-sales.read")
+	async listReturns(
+		@Param("orgId", new ParseUUIDPipe()) orgId: string,
+		@Param("orderId", new ParseUUIDPipe()) orderId: string,
+	) {
+		return { data: this.pos.listReturns(orgId, orderId) };
+	}
 
-    // ── Exchanges & buy-backs (GAP-12) ──────────────────────────────────
+	// ── Exchanges & buy-backs (GAP-12) ──────────────────────────────────
 
-    @Post("orders/:orderId/exchanges")
-    @SetMetadata(POS_SALES_PERMISSION, "pos-sales.manage")
-    async createExchange(
-        @Param("orgId", new ParseUUIDPipe()) orgId: string,
-        @Param("orderId", new ParseUUIDPipe()) orderId: string,
-        @Body() body: ExchangeBody,
-    ) {
-        return {
-            data: this.pos.createExchange(
-                orgId,
-                { ...body, orderId },
-                { actorId: body.actorId ?? "pos-terminal" },
-            ),
-        };
-    }
+	@Post("orders/:orderId/exchanges")
+	@SetMetadata(POS_SALES_PERMISSION, "pos-sales.manage")
+	async createExchange(
+		@Param("orgId", new ParseUUIDPipe()) orgId: string,
+		@Param("orderId", new ParseUUIDPipe()) orderId: string,
+		@Body() body: ExchangeBody,
+	) {
+		return {
+			data: this.pos.createExchange(
+				orgId,
+				{ ...body, orderId },
+				{ actorId: body.actorId ?? "pos-terminal" },
+			),
+		};
+	}
 
-    @Get("orders/:orderId/exchanges")
-    @SetMetadata(POS_SALES_PERMISSION, "pos-sales.read")
-    async listExchanges(
-        @Param("orgId", new ParseUUIDPipe()) orgId: string,
-        @Param("orderId", new ParseUUIDPipe()) orderId: string,
-    ) {
-        return { data: this.pos.listExchanges(orgId, orderId) };
-    }
+	@Get("orders/:orderId/exchanges")
+	@SetMetadata(POS_SALES_PERMISSION, "pos-sales.read")
+	async listExchanges(
+		@Param("orgId", new ParseUUIDPipe()) orgId: string,
+		@Param("orderId", new ParseUUIDPipe()) orderId: string,
+	) {
+		return { data: this.pos.listExchanges(orgId, orderId) };
+	}
 
-    @Post("buy-backs")
-    @SetMetadata(POS_SALES_PERMISSION, "pos-sales.manage")
-    async createBuyBack(
-        @Param("orgId", new ParseUUIDPipe()) orgId: string,
-        @Body() body: BuyBackBody,
-    ) {
-        return {
-            data: this.pos.createBuyBack(orgId, body, {
-                actorId: body.actorId ?? "pos-terminal",
-            }),
-        };
-    }
+	@Post("buy-backs")
+	@SetMetadata(POS_SALES_PERMISSION, "pos-sales.manage")
+	async createBuyBack(
+		@Param("orgId", new ParseUUIDPipe()) orgId: string,
+		@Body() body: BuyBackBody,
+	) {
+		return {
+			data: this.pos.createBuyBack(orgId, body, {
+				actorId: body.actorId ?? "pos-terminal",
+			}),
+		};
+	}
 
-    @Get("buy-backs")
-    @SetMetadata(POS_SALES_PERMISSION, "pos-sales.read")
-    async listBuyBacks(
-        @Param("orgId", new ParseUUIDPipe()) orgId: string,
-        @Query("customerId") customerId?: string,
-        @Query("orderId") orderId?: string,
-        @Query("page") page?: string,
-        @Query("pageSize") pageSize?: string,
-    ) {
-        return {
-            data: this.pos.listBuyBacks(
-                orgId,
-                { customerId, orderId },
-                { page, pageSize },
-            ),
-        };
-    }
+	@Get("buy-backs")
+	@SetMetadata(POS_SALES_PERMISSION, "pos-sales.read")
+	async listBuyBacks(
+		@Param("orgId", new ParseUUIDPipe()) orgId: string,
+		@Query("customerId") customerId?: string,
+		@Query("orderId") orderId?: string,
+		@Query("page") page?: string,
+		@Query("pageSize") pageSize?: string,
+	) {
+		return {
+			data: this.pos.listBuyBacks(
+				orgId,
+				{ customerId, orderId },
+				{ page, pageSize },
+			),
+		};
+	}
 }

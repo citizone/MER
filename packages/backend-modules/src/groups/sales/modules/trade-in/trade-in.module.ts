@@ -18,32 +18,32 @@ import { TradeInController } from "./presentation/http/trade-in.controller";
  * `tradein.device-collected` on the shared outbox pattern.
  */
 @Module({
-    imports: [AuditActivityModule, CustomerCrmModule, CatalogInventoryModule],
-    controllers: [TradeInController],
-    providers: [
-        {
-            provide: InMemoryTradeInStore,
-            useFactory: () => new InMemoryTradeInStore(),
-        },
-        { provide: OutboxStore, useFactory: () => new OutboxStore() },
-        {
-            provide: TradeInService,
-            inject: [
-                InMemoryTradeInStore,
-                AuditStore,
-                OutboxStore,
-                CustomerCrmService,
-                CatalogInventoryService,
-            ],
-            useFactory: (
-                store: InMemoryTradeInStore,
-                audit: AuditStore,
-                outbox: OutboxStore,
-                crm: CustomerCrmService,
-                inventory: CatalogInventoryService,
-            ) => new TradeInService(store, { audit, outbox, crm, inventory }),
-        },
-    ],
-    exports: [TradeInService, InMemoryTradeInStore],
+	imports: [AuditActivityModule, CustomerCrmModule, CatalogInventoryModule],
+	controllers: [TradeInController],
+	providers: [
+		{
+			provide: InMemoryTradeInStore,
+			useFactory: () => new InMemoryTradeInStore(),
+		},
+		{ provide: OutboxStore, useFactory: () => new OutboxStore() },
+		{
+			provide: TradeInService,
+			inject: [
+				InMemoryTradeInStore,
+				AuditStore,
+				OutboxStore,
+				CustomerCrmService,
+				CatalogInventoryService,
+			],
+			useFactory: (
+				store: InMemoryTradeInStore,
+				audit: AuditStore,
+				outbox: OutboxStore,
+				crm: CustomerCrmService,
+				inventory: CatalogInventoryService,
+			) => new TradeInService(store, { audit, outbox, crm, inventory }),
+		},
+	],
+	exports: [TradeInService, InMemoryTradeInStore],
 })
 export class TradeInModule {}
