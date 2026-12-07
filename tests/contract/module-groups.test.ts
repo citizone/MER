@@ -717,6 +717,12 @@ export const ROUTE_INVENTORY: Record<string, RouteEntry[]> = {
             "self-service.manage",
             "phase-2",
         ),
+        route(
+            "PUT",
+            "/orgs/:orgId/self-service/notification-preferences",
+            "self-service.act",
+            "phase-2",
+        ),
         route("GET", "/orgs/:orgId/self-service/orders", "self-service.read", "phase-2"),
         route(
             "GET",
@@ -3620,7 +3626,7 @@ test("route inventory covers every catalog module with the ARCH-18 minimum surfa
     // (CRM-CLV-01, CRM-WINBACK-01) and omnichannel the OMNI-PRICE-01
     // channel price-sync surface.
     assert.ok(
-        phase2("customer-self-service") >= 12,
+        phase2("customer-self-service") >= 13,
         "customer-self-service phase-2 routes registered",
     )
     assert.ok(

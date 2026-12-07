@@ -213,6 +213,37 @@ test("self-service accounts isolate customers from each other (CSS-01/CSS-09)", 
 	);
 	assert.equal(ownWarranty.length, 1);
 	assert.equal(ownWarranty[0].coverage, "in-warranty");
+	// CSS-07: A tunes notification channels per topic; the choice is
+	// stored on A's account only, and unknown topics/channels are
+	// rejected instead of silently muting a channel.
+	const tuned = s.selfService.setNotificationPreferences(TENANT, "user-a", {
+		order: ["push", "zalo"],
+		promotion: ["email"],
+	});
+	assert.deepEqual(tuned.notificationPreferences.order, ["push", "zalo"]);
+	assert.deepEqual(
+		s.selfService.resolveAccount(TENANT, "user-a").notificationPreferences
+			.promotion,
+		["email"],
+	);
+	assert.deepEqual(
+		s.selfService.resolveAccount(TENANT, "user-b").notificationPreferences,
+		{},
+	);
+	throwsCode(
+		() =>
+			s.selfService.setNotificationPreferences(TENANT, "user-a", {
+				order: ["pigeon"],
+			} as never),
+		"INVALID_NOTIFICATION_PREFERENCE",
+	);
+	throwsCode(
+		() =>
+			s.selfService.setNotificationPreferences(TENANT, "user-stranger", {
+				order: ["push"],
+			}),
+		"CUSTOMER_ACCESS_DENIED",
+	);
 	// A user with no account gets nothing at all.
 	throwsCode(
 		() => s.selfService.listOwnOrders(TENANT, "user-stranger"),
