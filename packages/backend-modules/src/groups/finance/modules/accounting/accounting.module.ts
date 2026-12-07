@@ -11,20 +11,20 @@ import { AccountingController } from "./presentation/http/accounting.controller"
  * service with an OutboxStore (see the POS checkout orchestration).
  */
 @Module({
-    imports: [AuditActivityModule],
-    controllers: [AccountingController],
-    providers: [
-        {
-            provide: InMemoryAccountingStore,
-            useFactory: () => new InMemoryAccountingStore(),
-        },
-        {
-            provide: AccountingService,
-            inject: [InMemoryAccountingStore, AuditStore],
-            useFactory: (store: InMemoryAccountingStore, audit: AuditStore) =>
-                new AccountingService(store, { audit }),
-        },
-    ],
-    exports: [AccountingService, InMemoryAccountingStore],
+	imports: [AuditActivityModule],
+	controllers: [AccountingController],
+	providers: [
+		{
+			provide: InMemoryAccountingStore,
+			useFactory: () => new InMemoryAccountingStore(),
+		},
+		{
+			provide: AccountingService,
+			inject: [InMemoryAccountingStore, AuditStore],
+			useFactory: (store: InMemoryAccountingStore, audit: AuditStore) =>
+				new AccountingService(store, { audit }),
+		},
+	],
+	exports: [AccountingService, InMemoryAccountingStore],
 })
 export class AccountingModule {}

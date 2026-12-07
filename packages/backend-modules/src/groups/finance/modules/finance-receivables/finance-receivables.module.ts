@@ -16,35 +16,35 @@ import { FinanceReceivablesController } from "./presentation/http/finance-receiv
  * pur.goods-received and b2b.invoice-issued build the subledger.
  */
 @Module({
-    imports: [AuditActivityModule, AccountingModule],
-    controllers: [FinanceReceivablesController],
-    providers: [
-        {
-            provide: InMemoryFinanceReceivablesStore,
-            useFactory: () => new InMemoryFinanceReceivablesStore(),
-        },
-        { provide: OutboxStore, useFactory: () => new OutboxStore() },
-        {
-            provide: FinanceReceivablesService,
-            inject: [
-                InMemoryFinanceReceivablesStore,
-                AuditStore,
-                OutboxStore,
-                AccountingService,
-            ],
-            useFactory: (
-                store: InMemoryFinanceReceivablesStore,
-                audit: AuditStore,
-                outbox: OutboxStore,
-                accounting: AccountingService,
-            ) =>
-                new FinanceReceivablesService(store, {
-                    audit,
-                    outbox,
-                    accounting,
-                }),
-        },
-    ],
-    exports: [FinanceReceivablesService, InMemoryFinanceReceivablesStore],
+	imports: [AuditActivityModule, AccountingModule],
+	controllers: [FinanceReceivablesController],
+	providers: [
+		{
+			provide: InMemoryFinanceReceivablesStore,
+			useFactory: () => new InMemoryFinanceReceivablesStore(),
+		},
+		{ provide: OutboxStore, useFactory: () => new OutboxStore() },
+		{
+			provide: FinanceReceivablesService,
+			inject: [
+				InMemoryFinanceReceivablesStore,
+				AuditStore,
+				OutboxStore,
+				AccountingService,
+			],
+			useFactory: (
+				store: InMemoryFinanceReceivablesStore,
+				audit: AuditStore,
+				outbox: OutboxStore,
+				accounting: AccountingService,
+			) =>
+				new FinanceReceivablesService(store, {
+					audit,
+					outbox,
+					accounting,
+				}),
+		},
+	],
+	exports: [FinanceReceivablesService, InMemoryFinanceReceivablesStore],
 })
 export class FinanceReceivablesModule {}

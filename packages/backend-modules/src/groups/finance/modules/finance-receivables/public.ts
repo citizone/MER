@@ -1,34 +1,34 @@
 export { FinanceReceivablesModule } from "./finance-receivables.module";
 export { FinanceReceivablesService } from "./application/finance-receivables.service";
 export type {
-    AgingReport,
-    CallOptions,
-    CreateDocumentInput,
-    CreateInstallmentContractInput,
-    FinanceReceivablesServiceDeps,
+	AgingReport,
+	CallOptions,
+	CreateDocumentInput,
+	CreateInstallmentContractInput,
+	FinanceReceivablesServiceDeps,
 } from "./application/finance-receivables.service";
 export { InMemoryFinanceReceivablesStore } from "./application/finance-receivables-store";
 export type { FinanceReceivablesStore } from "./application/finance-receivables-store";
 export {
-    AGING_BUCKETS,
-    bucketFor,
-    outstandingOf,
+	AGING_BUCKETS,
+	bucketFor,
+	outstandingOf,
 } from "./domain/finance-receivables";
 export type {
-    AgingBucket,
-    BankLineStatus,
-    BankStatementLine,
-    FinanceDirection,
-    FinanceDocument,
-    FinanceDocumentStatus,
-    FinancePayment,
-    InstallmentContract,
-    InstallmentContractStatus,
-    InstallmentPeriod,
-    InstallmentPeriodStatus,
-    InstallmentSource,
-    PaymentAllocation,
-    PaymentDirection,
-    PaymentMethod,
+	AgingBucket,
+	BankLineStatus,
+	BankStatementLine,
+	FinanceDirection,
+	FinanceDocument,
+	FinanceDocumentStatus,
+	FinancePayment,
+	InstallmentContract,
+	InstallmentContractStatus,
+	InstallmentPeriod,
+	InstallmentPeriodStatus,
+	InstallmentSource,
+	PaymentAllocation,
+	PaymentDirection,
+	PaymentMethod,
 } from "./domain/finance-receivables";
 export { FINANCE_RECEIVABLES_PERMISSION } from "./presentation/http/permission";

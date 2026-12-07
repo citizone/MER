@@ -17,35 +17,35 @@ import { IntegrationsInvoicingController } from "./presentation/http/integration
  * outbox.
  */
 @Module({
-    imports: [AuditActivityModule, AccountingModule, FinanceReceivablesModule],
-    controllers: [IntegrationsInvoicingController],
-    providers: [
-        {
-            provide: InMemoryIntegrationsInvoicingStore,
-            useFactory: () => new InMemoryIntegrationsInvoicingStore(),
-        },
-        { provide: OutboxStore, useFactory: () => new OutboxStore() },
-        {
-            provide: IntegrationsInvoicingService,
-            inject: [
-                InMemoryIntegrationsInvoicingStore,
-                AuditStore,
-                OutboxStore,
-                FinanceReceivablesService,
-            ],
-            useFactory: (
-                store: InMemoryIntegrationsInvoicingStore,
-                audit: AuditStore,
-                outbox: OutboxStore,
-                fin: FinanceReceivablesService,
-            ) =>
-                new IntegrationsInvoicingService(store, {
-                    audit,
-                    outbox,
-                    fin,
-                }),
-        },
-    ],
-    exports: [IntegrationsInvoicingService, InMemoryIntegrationsInvoicingStore],
+	imports: [AuditActivityModule, AccountingModule, FinanceReceivablesModule],
+	controllers: [IntegrationsInvoicingController],
+	providers: [
+		{
+			provide: InMemoryIntegrationsInvoicingStore,
+			useFactory: () => new InMemoryIntegrationsInvoicingStore(),
+		},
+		{ provide: OutboxStore, useFactory: () => new OutboxStore() },
+		{
+			provide: IntegrationsInvoicingService,
+			inject: [
+				InMemoryIntegrationsInvoicingStore,
+				AuditStore,
+				OutboxStore,
+				FinanceReceivablesService,
+			],
+			useFactory: (
+				store: InMemoryIntegrationsInvoicingStore,
+				audit: AuditStore,
+				outbox: OutboxStore,
+				fin: FinanceReceivablesService,
+			) =>
+				new IntegrationsInvoicingService(store, {
+					audit,
+					outbox,
+					fin,
+				}),
+		},
+	],
+	exports: [IntegrationsInvoicingService, InMemoryIntegrationsInvoicingStore],
 })
 export class IntegrationsInvoicingModule {}
