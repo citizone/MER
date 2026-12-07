@@ -190,6 +190,32 @@ export interface FinanceDebtReminderSentPayload {
 	outstanding: number;
 }
 
+export interface SelfServiceReturnRequestedLine {
+	sku: string;
+	quantity: number;
+}
+
+export interface SelfServiceReturnRequestedPayload {
+	returnRequestId: string;
+	/** CRM customer id that raised the request. */
+	customerId: string;
+	/** Owning sales module of the original order: pos | omnichannel | b2b. */
+	source: string;
+	orderId: string;
+	lines: SelfServiceReturnRequestedLine[];
+	reason: string;
+}
+
+export interface CrmWinbackSentPayload {
+	campaignId: string;
+	outreachId: string;
+	/** CRM customer id the winback message was sent to. */
+	customerId: string;
+	channel: string;
+	/** Whole days since the customer's previous purchase at send time. */
+	daysSinceLastPurchase: number;
+}
+
 export interface FinPaymentAllocationPayload {
 	documentId: string;
 	amount: number;
@@ -647,6 +673,8 @@ export interface DomainEventPayloadMap {
 	"supplier.po-confirmed": SupplierPoConfirmedPayload;
 	"supplier.asn-created": SupplierAsnCreatedPayload;
 	"finance.debt-reminder-sent": FinanceDebtReminderSentPayload;
+	"selfservice.return-requested": SelfServiceReturnRequestedPayload;
+	"crm.winback-sent": CrmWinbackSentPayload;
 	"fin.payment-received": FinPaymentReceivedPayload;
 	"fin.payment-made": FinPaymentMadePayload;
 	"omni.order-imported": OmniOrderImportedPayload;
@@ -756,6 +784,8 @@ export const DOMAIN_EVENT_TYPES: readonly DomainEventType[] = [
 	"aut.rule-executed",
 	"tradein.valuation-completed",
 	"tradein.device-collected",
+	"selfservice.return-requested",
+	"crm.winback-sent",
 ];
 
 export function isDomainEventType(value: string): value is DomainEventType {
