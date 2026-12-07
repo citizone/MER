@@ -18,197 +18,197 @@ const TENANT_A = "11111111-1111-4111-8111-111111111111";
 const TENANT_B = "22222222-2222-4222-8222-222222222222";
 
 function throwsCode(fn: () => unknown, code: string) {
-    assert.throws(
-        fn,
-        (error: unknown) => error instanceof ApiError && error.code === code,
-    );
+	assert.throws(
+		fn,
+		(error: unknown) => error instanceof ApiError && error.code === code,
+	);
 }
 
 function makeStack() {
-    const audit = new AuditStore();
-    const outbox = new OutboxStore();
-    const inventory = new CatalogInventoryService(
-        new InMemoryInventoryStore(),
-        { audit, outbox },
-    );
-    const accounting = new AccountingService(new InMemoryAccountingStore(), {
-        audit,
-        outbox,
-    });
-    const crm = new CustomerCrmService(new InMemoryCustomerStore(), {
-        audit,
-        outbox,
-    });
-    const pos = new PosSalesService(new InMemoryPosStore(), { audit, outbox });
-    const fnb = new FnbKitchenService(new InMemoryFnbKitchenStore(), {
-        audit,
-        outbox,
-        pos,
-        inventory,
-        accounting,
-        crm,
-    });
-    return { audit, outbox, inventory, accounting, crm, pos, fnb };
+	const audit = new AuditStore();
+	const outbox = new OutboxStore();
+	const inventory = new CatalogInventoryService(
+		new InMemoryInventoryStore(),
+		{ audit, outbox },
+	);
+	const accounting = new AccountingService(new InMemoryAccountingStore(), {
+		audit,
+		outbox,
+	});
+	const crm = new CustomerCrmService(new InMemoryCustomerStore(), {
+		audit,
+		outbox,
+	});
+	const pos = new PosSalesService(new InMemoryPosStore(), { audit, outbox });
+	const fnb = new FnbKitchenService(new InMemoryFnbKitchenStore(), {
+		audit,
+		outbox,
+		pos,
+		inventory,
+		accounting,
+		crm,
+	});
+	return { audit, outbox, inventory, accounting, crm, pos, fnb };
 }
 
 function makeRoom(stack: ReturnType<typeof makeStack>) {
-    const warehouse = stack.inventory.createWarehouse(TENANT_A, {
-        code: "MAIN",
-        name: "Main",
-    });
-    const area = stack.fnb.createArea(TENANT_A, { name: "Terrace" });
-    const table = stack.fnb.createTable(TENANT_A, {
-        areaId: area.id,
-        code: "T1",
-        seats: 4,
-    });
-    const shift = stack.pos.openShift(TENANT_A, {
-        cashierId: "cashier-1",
-        openingCash: 1_000_000,
-    });
-    return { warehouse, area, table, shift };
+	const warehouse = stack.inventory.createWarehouse(TENANT_A, {
+		code: "MAIN",
+		name: "Main",
+	});
+	const area = stack.fnb.createArea(TENANT_A, { name: "Terrace" });
+	const table = stack.fnb.createTable(TENANT_A, {
+		areaId: area.id,
+		code: "T1",
+		seats: 4,
+	});
+	const shift = stack.pos.openShift(TENANT_A, {
+		cashierId: "cashier-1",
+		openingCash: 1_000_000,
+	});
+	return { warehouse, area, table, shift };
 }
 
 test("tables: duplicate code rejected, occupied table cannot take a second order", () => {
-    const s = makeStack();
-    const { warehouse, area, table, shift } = makeRoom(s);
-    throwsCode(
-        () =>
-            s.fnb.createTable(TENANT_A, {
-                areaId: area.id,
-                code: "t1",
-                seats: 2,
-            }),
-        "TABLE_CODE_TAKEN",
-    );
-    const order = s.fnb.openOrder(TENANT_A, {
-        tableId: table.id,
-        shiftId: shift.id,
-        warehouseId: warehouse.id,
-        lines: [{ sku: "PHO", quantity: 1, unitPrice: 50_000 }],
-        paymentMethod: "cash",
-    });
-    assert.equal(order.status, "open");
-    assert.equal(order.total, 55_000);
-    assert.equal(s.fnb.getTable(TENANT_A, table.id).status, "occupied");
-    throwsCode(
-        () =>
-            s.fnb.openOrder(TENANT_A, {
-                tableId: table.id,
-                shiftId: shift.id,
-                warehouseId: warehouse.id,
-                lines: [{ sku: "PHO", quantity: 1, unitPrice: 50_000 }],
-                paymentMethod: "cash",
-            }),
-        "TABLE_OCCUPIED",
-    );
-    // The sale exists once in POS and the revenue once in accounting.
-    assert.equal(s.pos.listOrders(TENANT_A).total, 1);
-    assert.equal(
-        s.accounting.listEntries(TENANT_A, { referenceId: order.posOrderId })
-            .total,
-        1,
-    );
+	const s = makeStack();
+	const { warehouse, area, table, shift } = makeRoom(s);
+	throwsCode(
+		() =>
+			s.fnb.createTable(TENANT_A, {
+				areaId: area.id,
+				code: "t1",
+				seats: 2,
+			}),
+		"TABLE_CODE_TAKEN",
+	);
+	const order = s.fnb.openOrder(TENANT_A, {
+		tableId: table.id,
+		shiftId: shift.id,
+		warehouseId: warehouse.id,
+		lines: [{ sku: "PHO", quantity: 1, unitPrice: 50_000 }],
+		paymentMethod: "cash",
+	});
+	assert.equal(order.status, "open");
+	assert.equal(order.total, 55_000);
+	assert.equal(s.fnb.getTable(TENANT_A, table.id).status, "occupied");
+	throwsCode(
+		() =>
+			s.fnb.openOrder(TENANT_A, {
+				tableId: table.id,
+				shiftId: shift.id,
+				warehouseId: warehouse.id,
+				lines: [{ sku: "PHO", quantity: 1, unitPrice: 50_000 }],
+				paymentMethod: "cash",
+			}),
+		"TABLE_OCCUPIED",
+	);
+	// The sale exists once in POS and the revenue once in accounting.
+	assert.equal(s.pos.listOrders(TENANT_A).total, 1);
+	assert.equal(
+		s.accounting.listEntries(TENANT_A, { referenceId: order.posOrderId })
+			.total,
+		1,
+	);
 });
 
 test("kitchen: completing a ticket consumes recipe ingredients exactly once", () => {
-    const s = makeStack();
-    const { warehouse, table, shift } = makeRoom(s);
-    s.inventory.receiveStock(TENANT_A, {
-        warehouseId: warehouse.id,
-        sku: "FLOUR",
-        quantity: 100,
-    });
-    s.inventory.receiveStock(TENANT_A, {
-        warehouseId: warehouse.id,
-        sku: "EGG",
-        quantity: 100,
-    });
-    s.fnb.upsertRecipe(TENANT_A, {
-        dishSku: "CAKE",
-        ingredients: [
-            { sku: "FLOUR", quantity: 2 },
-            { sku: "EGG", quantity: 1 },
-        ],
-    });
-    const order = s.fnb.openOrder(TENANT_A, {
-        tableId: table.id,
-        shiftId: shift.id,
-        warehouseId: warehouse.id,
-        lines: [{ sku: "CAKE", quantity: 3, unitPrice: 40_000 }],
-        paymentMethod: "cash",
-    });
-    const ticket = s.fnb.getTicket(TENANT_A, order.ticketIds[0]!);
-    assert.equal(ticket.status, "queued");
-    s.fnb.startTicket(TENANT_A, ticket.id);
-    const served = s.fnb.completeTicket(TENANT_A, ticket.id);
-    assert.equal(served.status, "served");
-    // 3 cakes x (2 flour + 1 egg).
-    assert.equal(
-        s.inventory.getBalance(TENANT_A, warehouse.id, "FLOUR").onHand,
-        94,
-    );
-    assert.equal(
-        s.inventory.getBalance(TENANT_A, warehouse.id, "EGG").onHand,
-        97,
-    );
-    // Completing again deducts nothing more.
-    s.fnb.completeTicket(TENANT_A, ticket.id);
-    assert.equal(
-        s.inventory.getBalance(TENANT_A, warehouse.id, "FLOUR").onHand,
-        94,
-    );
-    // Table can close once the kitchen is done.
-    const closed = s.fnb.closeTable(TENANT_A, table.id);
-    assert.equal(closed.status, "free");
-    assert.equal(s.fnb.getOrder(TENANT_A, order.id).status, "closed");
+	const s = makeStack();
+	const { warehouse, table, shift } = makeRoom(s);
+	s.inventory.receiveStock(TENANT_A, {
+		warehouseId: warehouse.id,
+		sku: "FLOUR",
+		quantity: 100,
+	});
+	s.inventory.receiveStock(TENANT_A, {
+		warehouseId: warehouse.id,
+		sku: "EGG",
+		quantity: 100,
+	});
+	s.fnb.upsertRecipe(TENANT_A, {
+		dishSku: "CAKE",
+		ingredients: [
+			{ sku: "FLOUR", quantity: 2 },
+			{ sku: "EGG", quantity: 1 },
+		],
+	});
+	const order = s.fnb.openOrder(TENANT_A, {
+		tableId: table.id,
+		shiftId: shift.id,
+		warehouseId: warehouse.id,
+		lines: [{ sku: "CAKE", quantity: 3, unitPrice: 40_000 }],
+		paymentMethod: "cash",
+	});
+	const ticket = s.fnb.getTicket(TENANT_A, order.ticketIds[0]!);
+	assert.equal(ticket.status, "queued");
+	s.fnb.startTicket(TENANT_A, ticket.id);
+	const served = s.fnb.completeTicket(TENANT_A, ticket.id);
+	assert.equal(served.status, "served");
+	// 3 cakes x (2 flour + 1 egg).
+	assert.equal(
+		s.inventory.getBalance(TENANT_A, warehouse.id, "FLOUR").onHand,
+		94,
+	);
+	assert.equal(
+		s.inventory.getBalance(TENANT_A, warehouse.id, "EGG").onHand,
+		97,
+	);
+	// Completing again deducts nothing more.
+	s.fnb.completeTicket(TENANT_A, ticket.id);
+	assert.equal(
+		s.inventory.getBalance(TENANT_A, warehouse.id, "FLOUR").onHand,
+		94,
+	);
+	// Table can close once the kitchen is done.
+	const closed = s.fnb.closeTable(TENANT_A, table.id);
+	assert.equal(closed.status, "free");
+	assert.equal(s.fnb.getOrder(TENANT_A, order.id).status, "closed");
 });
 
 test("kitchen: insufficient ingredients block completion and keep the ticket cooking", () => {
-    const s = makeStack();
-    const { warehouse, table, shift } = makeRoom(s);
-    s.inventory.receiveStock(TENANT_A, {
-        warehouseId: warehouse.id,
-        sku: "FLOUR",
-        quantity: 1,
-    });
-    s.fnb.upsertRecipe(TENANT_A, {
-        dishSku: "CAKE",
-        ingredients: [{ sku: "FLOUR", quantity: 2 }],
-    });
-    const order = s.fnb.openOrder(TENANT_A, {
-        tableId: table.id,
-        shiftId: shift.id,
-        warehouseId: warehouse.id,
-        lines: [{ sku: "CAKE", quantity: 1, unitPrice: 40_000 }],
-        paymentMethod: "cash",
-    });
-    const ticket = s.fnb.getTicket(TENANT_A, order.ticketIds[0]!);
-    throwsCode(
-        () => s.fnb.completeTicket(TENANT_A, ticket.id),
-        "INSUFFICIENT_STOCK",
-    );
-    assert.equal(s.fnb.getTicket(TENANT_A, ticket.id).status, "queued");
-    // Closing the table is blocked while the ticket is open.
-    throwsCode(
-        () => s.fnb.closeTable(TENANT_A, table.id),
-        "TABLE_HAS_OPEN_TICKETS",
-    );
-    // Cancelling the ticket unblocks the table.
-    s.fnb.cancelTicket(TENANT_A, ticket.id);
-    assert.equal(s.fnb.closeTable(TENANT_A, table.id).status, "free");
+	const s = makeStack();
+	const { warehouse, table, shift } = makeRoom(s);
+	s.inventory.receiveStock(TENANT_A, {
+		warehouseId: warehouse.id,
+		sku: "FLOUR",
+		quantity: 1,
+	});
+	s.fnb.upsertRecipe(TENANT_A, {
+		dishSku: "CAKE",
+		ingredients: [{ sku: "FLOUR", quantity: 2 }],
+	});
+	const order = s.fnb.openOrder(TENANT_A, {
+		tableId: table.id,
+		shiftId: shift.id,
+		warehouseId: warehouse.id,
+		lines: [{ sku: "CAKE", quantity: 1, unitPrice: 40_000 }],
+		paymentMethod: "cash",
+	});
+	const ticket = s.fnb.getTicket(TENANT_A, order.ticketIds[0]!);
+	throwsCode(
+		() => s.fnb.completeTicket(TENANT_A, ticket.id),
+		"INSUFFICIENT_STOCK",
+	);
+	assert.equal(s.fnb.getTicket(TENANT_A, ticket.id).status, "queued");
+	// Closing the table is blocked while the ticket is open.
+	throwsCode(
+		() => s.fnb.closeTable(TENANT_A, table.id),
+		"TABLE_HAS_OPEN_TICKETS",
+	);
+	// Cancelling the ticket unblocks the table.
+	s.fnb.cancelTicket(TENANT_A, ticket.id);
+	assert.equal(s.fnb.closeTable(TENANT_A, table.id).status, "free");
 });
 
 test("cross-tenant isolation for tables, recipes and tickets", () => {
-    const s = makeStack();
-    const { table } = makeRoom(s);
-    s.fnb.upsertRecipe(TENANT_A, {
-        dishSku: "PHO",
-        ingredients: [{ sku: "FLOUR", quantity: 1 }],
-    });
-    assert.equal(s.fnb.listTables(TENANT_B).total, 0);
-    assert.equal(s.fnb.listRecipes(TENANT_B).length, 0);
-    assert.equal(s.fnb.listTickets(TENANT_B).total, 0);
-    throwsCode(() => s.fnb.getTable(TENANT_B, table.id), "TABLE_NOT_FOUND");
-    throwsCode(() => s.fnb.getRecipe(TENANT_B, "PHO"), "RECIPE_NOT_FOUND");
+	const s = makeStack();
+	const { table } = makeRoom(s);
+	s.fnb.upsertRecipe(TENANT_A, {
+		dishSku: "PHO",
+		ingredients: [{ sku: "FLOUR", quantity: 1 }],
+	});
+	assert.equal(s.fnb.listTables(TENANT_B).total, 0);
+	assert.equal(s.fnb.listRecipes(TENANT_B).length, 0);
+	assert.equal(s.fnb.listTickets(TENANT_B).total, 0);
+	throwsCode(() => s.fnb.getTable(TENANT_B, table.id), "TABLE_NOT_FOUND");
+	throwsCode(() => s.fnb.getRecipe(TENANT_B, "PHO"), "RECIPE_NOT_FOUND");
 });
