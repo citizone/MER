@@ -11,6 +11,7 @@ import { OutboxStore } from "@mer/backend-platform/src/events/outbox";
 import type {
 	B2bInvoiceIssuedPayload,
 	DomainEventEnvelope,
+	LogisticsCodReconciledPayload,
 } from "@mer/backend-platform/src/events/event-registry";
 import { AccountingService } from "../../accounting/public";
 import {
@@ -155,6 +156,11 @@ export class FinanceReceivablesService {
 		outbox.subscribe("b2b.invoice-issued", (envelope) => {
 			this.handleInvoiceIssued(
 				envelope as DomainEventEnvelope<"b2b.invoice-issued">,
+			);
+		});
+		outbox.subscribe("logistics.cod-reconciled", (envelope) => {
+			this.handleCodReconciled(
+				envelope as DomainEventEnvelope<"logistics.cod-reconciled">,
 			);
 		});
 	}
@@ -391,6 +397,39 @@ export class FinanceReceivablesService {
 			},
 		);
 		return document;
+	}
+
+	/**
+	 * logistics.cod-reconciled → carrier COD receivable (Phase-2 Batch 2).
+	 * The carrier owes the shop the COD its delivered shipments
+	 * collected: the receivable opens for the expected amount against
+	 * the carrier as counterparty, due 7 days after the reconciliation.
+	 * Idempotent by reconciliation id through createDocument's source
+	 * rule; the cash the carrier already handed back is settled through
+	 * the normal payment flow, never by editing this document.
+	 */
+	handleCodReconciled(
+		envelope: DomainEventEnvelope<"logistics.cod-reconciled">,
+	): FinanceDocument {
+		const payload: LogisticsCodReconciledPayload = envelope.payload;
+		const issuedAt = envelope.occurredAt || Date.now();
+		return this.createReceivable(
+			envelope.tenantId,
+			{
+				sourceType: "logistics-cod-reconciliation",
+				sourceId: payload.reconciliationId,
+				counterpartyId: payload.carrierId,
+				issueDate: issuedAt,
+				dueDate: issuedAt + 7 * DAY_MS,
+				subtotal: payload.expectedAmount,
+				vatAmount: 0,
+			},
+			{
+				actorId: envelope.actorId,
+				correlationId: envelope.correlationId,
+				emitSideEffects: false,
+			},
+		);
 	}
 
 	/** b2b.invoice-issued → accounts receivable (due date from the invoice). */
