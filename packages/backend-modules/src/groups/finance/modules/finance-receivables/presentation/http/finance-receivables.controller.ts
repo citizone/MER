@@ -188,6 +188,65 @@ export class FinanceReceivablesController {
         };
     }
 
+    @Post("debt-reminders/rules")
+    @SetMetadata(FINANCE_RECEIVABLES_PERMISSION, "finance-receivables.manage")
+    async upsertReminderRule(
+        @Param("orgId", new ParseUUIDPipe()) orgId: string,
+        @Body()
+        body: {
+            direction?: "receivable" | "payable";
+            tier: "before-due" | "due" | "overdue";
+            offsetDays?: number;
+            channel: "email" | "sms" | "zalo" | "internal";
+            template: string;
+            active?: boolean;
+            actorId?: string;
+        },
+    ) {
+        return {
+            data: this.finance.upsertReminderRule(orgId, body, {
+                actorId: body.actorId,
+            }),
+        };
+    }
+
+    @Post("debt-reminders/run")
+    @SetMetadata(FINANCE_RECEIVABLES_PERMISSION, "finance-receivables.manage")
+    async runDebtReminders(
+        @Param("orgId", new ParseUUIDPipe()) orgId: string,
+        @Body()
+        body: {
+            asOf?: number;
+            direction?: "receivable" | "payable";
+            actorId?: string;
+        },
+    ) {
+        return {
+            data: this.finance.runDebtReminders(orgId, body ?? {}, {
+                actorId: body?.actorId,
+            }),
+        };
+    }
+
+    @Get("debt-reminders/log")
+    @SetMetadata(FINANCE_RECEIVABLES_PERMISSION, "finance-receivables.read")
+    async listReminderLog(
+        @Param("orgId", new ParseUUIDPipe()) orgId: string,
+        @Query("documentId") documentId?: string,
+        @Query("counterpartyId") counterpartyId?: string,
+        @Query("tier") tier?: "before-due" | "due" | "overdue",
+        @Query("page") page?: string,
+        @Query("pageSize") pageSize?: string,
+    ) {
+        return {
+            data: this.finance.listReminderLog(
+                orgId,
+                { documentId, counterpartyId, tier },
+                { page, pageSize },
+            ),
+        };
+    }
+
     @Post("bank-reconciliation/lines")
     @SetMetadata(FINANCE_RECEIVABLES_PERMISSION, "finance-receivables.manage")
     async importStatementLines(

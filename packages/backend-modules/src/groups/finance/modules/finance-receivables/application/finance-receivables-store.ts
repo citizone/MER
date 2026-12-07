@@ -1,5 +1,7 @@
 import type {
 	BankStatementLine,
+	DebtReminderLog,
+	DebtReminderRule,
 	FinanceDocument,
 	FinancePayment,
 	InstallmentContract,
@@ -56,6 +58,19 @@ export interface FinanceReceivablesStore {
 		tenantId: string,
 		lineId: string,
 	): BankStatementLine | undefined;
+	insertReminderRule(rule: DebtReminderRule): void;
+	updateReminderRule(rule: DebtReminderRule): void;
+	listReminderRules(tenantId: string): DebtReminderRule[];
+	findReminderRule(
+		tenantId: string,
+		ruleId: string,
+	): DebtReminderRule | undefined;
+	insertReminderLog(log: DebtReminderLog): void;
+	listReminderLogs(tenantId: string): DebtReminderLog[];
+	findReminderLogByKey(
+		tenantId: string,
+		idempotencyKey: string,
+	): DebtReminderLog | undefined;
 }
 
 function tenantKey(tenantId: string): string {
@@ -75,6 +90,8 @@ export class InMemoryFinanceReceivablesStore implements FinanceReceivablesStore 
 		string,
 		InstallmentPeriod[]
 	>();
+	private readonly reminderRules = new Map<string, DebtReminderRule[]>();
+	private readonly reminderLogs = new Map<string, DebtReminderLog[]>();
 
 	private push<T>(map: Map<string, T[]>, tenantId: string, row: T): void {
 		const key = tenantKey(tenantId);
@@ -199,5 +216,38 @@ export class InMemoryFinanceReceivablesStore implements FinanceReceivablesStore 
 		lineId: string,
 	): BankStatementLine | undefined {
 		return this.listBankLines(tenantId).find((line) => line.id === lineId);
+	}
+
+	insertReminderRule(rule: DebtReminderRule): void {
+		this.push(this.reminderRules, rule.tenantId, rule);
+	}
+	updateReminderRule(rule: DebtReminderRule): void {
+		this.replace(this.reminderRules, rule.tenantId, rule);
+	}
+	listReminderRules(tenantId: string): DebtReminderRule[] {
+		return this.all(this.reminderRules, tenantId);
+	}
+	findReminderRule(
+		tenantId: string,
+		ruleId: string,
+	): DebtReminderRule | undefined {
+		return this.listReminderRules(tenantId).find(
+			(rule) => rule.id === ruleId,
+		);
+	}
+
+	insertReminderLog(log: DebtReminderLog): void {
+		this.push(this.reminderLogs, log.tenantId, log);
+	}
+	listReminderLogs(tenantId: string): DebtReminderLog[] {
+		return this.all(this.reminderLogs, tenantId);
+	}
+	findReminderLogByKey(
+		tenantId: string,
+		idempotencyKey: string,
+	): DebtReminderLog | undefined {
+		return this.listReminderLogs(tenantId).find(
+			(log) => log.idempotencyKey === idempotencyKey,
+		);
 	}
 }

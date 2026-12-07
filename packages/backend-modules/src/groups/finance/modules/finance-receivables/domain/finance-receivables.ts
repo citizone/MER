@@ -181,3 +181,68 @@ export interface InstallmentPeriod {
     createdAt: number;
     updatedAt: number;
 }
+
+// ── Debt reminders (FIN-REMIND-01, Phase-2 Batch 5) ─────────────────
+
+export type DebtReminderTier = "before-due" | "due" | "overdue";
+
+export type DebtReminderChannel = "email" | "sms" | "zalo" | "internal";
+
+/**
+ * One tiered reminder rule. `offsetDays` positions the tier: for
+ * before-due it is how many days before the due date the reminder
+ * fires; for overdue, how many days past due it must be before the
+ * reminder fires; for the due tier it is ignored (the due date
+ * itself). The template may use {counterpartyId}, {amount},
+ * {dueDate}, {days} and {documentId} placeholders.
+ */
+export interface DebtReminderRule {
+    id: string;
+    tenantId: string;
+    direction: FinanceDirection;
+    tier: DebtReminderTier;
+    offsetDays: number;
+    channel: DebtReminderChannel;
+    template: string;
+    active: boolean;
+    /** Epoch milliseconds. */
+    createdAt: number;
+    updatedAt: number;
+}
+
+/** One reminder actually sent (or attempted) by a reminder run. */
+export interface DebtReminderLog {
+    id: string;
+    tenantId: string;
+    ruleId: string;
+    documentId: string;
+    counterpartyId: string;
+    direction: FinanceDirection;
+    tier: DebtReminderTier;
+    channel: DebtReminderChannel;
+    /** Outstanding amount at send time (VND). */
+    outstanding: number;
+    renderedMessage: string;
+    status: "sent" | "failed";
+    /** documentId + ruleId + run day — a debt is reminded at most
+     * once per tier rule per day. */
+    idempotencyKey: string;
+    correlationId: string;
+    /** Epoch milliseconds. */
+    sentAt: number;
+}
+
+/**
+ * The reminder tier of a document at a point in time, with the day
+ * distance that positions it inside the tier (days before due for
+ * before-due, days past due for overdue, 0 on the due date itself).
+ */
+export function reminderTierFor(
+    dueDate: number,
+    asOf: number,
+): { tier: DebtReminderTier; days: number } {
+    const daysOverdue = Math.floor((asOf - dueDate) / 86_400_000);
+    if (daysOverdue < 0) return { tier: "before-due", days: -daysOverdue };
+    if (daysOverdue === 0) return { tier: "due", days: 0 };
+    return { tier: "overdue", days: daysOverdue };
+}

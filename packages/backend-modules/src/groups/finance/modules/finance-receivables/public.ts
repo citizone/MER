@@ -13,11 +13,16 @@ export {
 	AGING_BUCKETS,
 	bucketFor,
 	outstandingOf,
+	reminderTierFor,
 } from "./domain/finance-receivables";
 export type {
 	AgingBucket,
 	BankLineStatus,
 	BankStatementLine,
+	DebtReminderChannel,
+	DebtReminderLog,
+	DebtReminderRule,
+	DebtReminderTier,
 	FinanceDirection,
 	FinanceDocument,
 	FinanceDocumentStatus,
@@ -31,4 +36,10 @@ export type {
 	PaymentDirection,
 	PaymentMethod,
 } from "./domain/finance-receivables";
+export { MockDebtReminderNotifier } from "./application/debt-reminder-notifier";
+export type {
+	DebtReminderNotifier,
+	DebtReminderSendInput,
+	DebtReminderSendResult,
+} from "./application/debt-reminder-notifier";
 export { FINANCE_RECEIVABLES_PERMISSION } from "./presentation/http/permission";

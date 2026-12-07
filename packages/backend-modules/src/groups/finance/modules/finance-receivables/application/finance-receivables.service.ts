@@ -18,10 +18,15 @@ import {
 	AGING_BUCKETS,
 	bucketFor,
 	outstandingOf,
+	reminderTierFor,
 } from "../domain/finance-receivables";
 import type {
 	AgingBucket,
 	BankStatementLine,
+	DebtReminderChannel,
+	DebtReminderLog,
+	DebtReminderRule,
+	DebtReminderTier,
 	FinanceDirection,
 	FinanceDocument,
 	FinanceDocumentStatus,
@@ -34,12 +39,16 @@ import type {
 	PaymentDirection,
 	PaymentMethod,
 } from "../domain/finance-receivables";
+import type { DebtReminderNotifier } from "./debt-reminder-notifier";
+import { MockDebtReminderNotifier } from "./debt-reminder-notifier";
 import type { FinanceReceivablesStore } from "./finance-receivables-store";
 
 export interface FinanceReceivablesServiceDeps {
 	audit?: AuditStore;
 	outbox?: OutboxStore;
 	accounting: AccountingService;
+	/** Debt-reminder delivery seam; defaults to the mock sender. */
+	notifier?: DebtReminderNotifier;
 }
 
 export interface CallOptions {
@@ -816,6 +825,300 @@ export class FinanceReceivablesService {
 		}
 		documents.sort((a, b) => a.dueDate - b.dueDate);
 		return { asOf, receivables, payables, documents };
+	}
+
+	// ── Debt reminders (FIN-REMIND-01) ──────────────────────────────────
+
+	/**
+	 * Creates or updates a tiered reminder rule. Rules are unique per
+	 * (direction, tier, offsetDays): re-posting the same triple updates
+	 * the template/channel instead of duplicating the rule.
+	 */
+	upsertReminderRule(
+		tenantId: string,
+		input: {
+			direction?: FinanceDirection;
+			tier: DebtReminderTier;
+			offsetDays?: number;
+			channel: DebtReminderChannel;
+			template: string;
+			active?: boolean;
+		},
+		options: CallOptions = {},
+	): DebtReminderRule {
+		const direction = input.direction ?? "receivable";
+		const tiers: DebtReminderTier[] = ["before-due", "due", "overdue"];
+		if (!tiers.includes(input.tier)) {
+			throw new ApiError(
+				"INVALID_REMINDER_TIER",
+				`tier must be one of ${tiers.join(", ")}`,
+				400,
+			);
+		}
+		const channels: DebtReminderChannel[] = [
+			"email",
+			"sms",
+			"zalo",
+			"internal",
+		];
+		if (!channels.includes(input.channel)) {
+			throw new ApiError(
+				"INVALID_REMINDER_CHANNEL",
+				`channel must be one of ${channels.join(", ")}`,
+				400,
+			);
+		}
+		const offsetDays = input.offsetDays ?? 0;
+		if (!Number.isInteger(offsetDays) || offsetDays < 0) {
+			throw new ApiError(
+				"INVALID_REMINDER_OFFSET",
+				"offsetDays must be a non-negative integer",
+				400,
+			);
+		}
+		if (input.tier === "overdue" && offsetDays < 1) {
+			throw new ApiError(
+				"INVALID_REMINDER_OFFSET",
+				"An overdue rule needs offsetDays of at least 1",
+				400,
+			);
+		}
+		const template = assertNonEmptyString(input.template, "template");
+		const existing = this.store
+			.listReminderRules(tenantId)
+			.find(
+				(rule) =>
+					rule.direction === direction &&
+					rule.tier === input.tier &&
+					rule.offsetDays === offsetDays,
+			);
+		const now = Date.now();
+		if (existing) {
+			const updated: DebtReminderRule = {
+				...existing,
+				channel: input.channel,
+				template,
+				active: input.active ?? existing.active,
+				updatedAt: now,
+			};
+			this.store.updateReminderRule(updated);
+			return updated;
+		}
+		const rule: DebtReminderRule = {
+			id: randomUUID(),
+			tenantId: tenantId.trim().toLowerCase(),
+			direction,
+			tier: input.tier,
+			offsetDays,
+			channel: input.channel,
+			template,
+			active: input.active ?? true,
+			createdAt: now,
+			updatedAt: now,
+		};
+		this.store.insertReminderRule(rule);
+		if (options.emitSideEffects !== false) {
+			this.deps.audit?.append({
+				tenantId: rule.tenantId,
+				actorId: options.actorId ?? "system",
+				action: "finance.debt-reminder-rule-upserted",
+				objectType: "debt-reminder-rule",
+				objectId: rule.id,
+				correlationId: options.correlationId,
+				after: {
+					direction,
+					tier: rule.tier,
+					offsetDays,
+					channel: rule.channel,
+				},
+			});
+		}
+		return rule;
+	}
+
+	listReminderRules(
+		tenantId: string,
+		filter: { direction?: FinanceDirection } = {},
+	): DebtReminderRule[] {
+		return this.store
+			.listReminderRules(tenantId)
+			.filter(
+				(rule) =>
+					filter.direction === undefined ||
+					rule.direction === filter.direction,
+			)
+			.sort((a, b) => a.createdAt - b.createdAt);
+	}
+
+	/**
+	 * Evaluates every open document against the active rules and
+	 * sends the reminders whose tier matches the document's age
+	 * (before-due / due / overdue). Each document is reminded at most
+	 * once per rule per day, so re-running the job the same day sends
+	 * nothing new. Delivery goes through the notifier seam (mock
+	 * sender until a provider is wired at pilot).
+	 */
+	runDebtReminders(
+		tenantId: string,
+		input: { asOf?: number; direction?: FinanceDirection } = {},
+		options: CallOptions = {},
+	): {
+		asOf: number;
+		evaluated: number;
+		sent: DebtReminderLog[];
+		skipped: number;
+	} {
+		const asOf = input.asOf ?? Date.now();
+		const dayKey = new Date(asOf).toISOString().slice(0, 10);
+		const rules = this.store
+			.listReminderRules(tenantId)
+			.filter((rule) => rule.active)
+			.filter(
+				(rule) =>
+					input.direction === undefined ||
+					rule.direction === input.direction,
+			);
+		const notifier = this.deps.notifier ?? new MockDebtReminderNotifier();
+		const sent: DebtReminderLog[] = [];
+		let evaluated = 0;
+		let skipped = 0;
+		for (const document of this.store.listDocuments(tenantId)) {
+			const outstanding = outstandingOf(document);
+			if (outstanding <= 0 || document.status === "void") continue;
+			if (
+				input.direction !== undefined &&
+				document.direction !== input.direction
+			)
+				continue;
+			evaluated += 1;
+			const { tier, days } = reminderTierFor(document.dueDate, asOf);
+			const candidates = rules
+				.filter(
+					(rule) =>
+						rule.direction === document.direction &&
+						rule.tier === tier,
+				)
+				.filter((rule) => {
+					if (tier === "before-due") return days <= rule.offsetDays;
+					if (tier === "overdue") return days >= rule.offsetDays;
+					return true;
+				})
+				.sort((a, b) =>
+					tier === "before-due"
+						? a.offsetDays - b.offsetDays
+						: b.offsetDays - a.offsetDays,
+				);
+			const rule = candidates[0];
+			if (!rule) continue;
+			const idempotencyKey = `${document.id}|${rule.id}|${dayKey}`;
+			if (this.store.findReminderLogByKey(tenantId, idempotencyKey)) {
+				skipped += 1;
+				continue;
+			}
+			const renderedMessage = rule.template
+				.replaceAll("{counterpartyId}", document.counterpartyId)
+				.replaceAll("{amount}", String(outstanding))
+				.replaceAll(
+					"{dueDate}",
+					new Date(document.dueDate).toISOString().slice(0, 10),
+				)
+				.replaceAll("{days}", String(days))
+				.replaceAll("{documentId}", document.id);
+			const result = notifier.send({
+				channel: rule.channel,
+				counterpartyId: document.counterpartyId,
+				message: renderedMessage,
+			});
+			const correlationId =
+				options.correlationId ?? createCorrelationId();
+			const log: DebtReminderLog = {
+				id: randomUUID(),
+				tenantId: document.tenantId,
+				ruleId: rule.id,
+				documentId: document.id,
+				counterpartyId: document.counterpartyId,
+				direction: document.direction,
+				tier,
+				channel: rule.channel,
+				outstanding,
+				renderedMessage,
+				status: result.delivered ? "sent" : "failed",
+				idempotencyKey,
+				correlationId,
+				sentAt: Date.now(),
+			};
+			this.store.insertReminderLog(log);
+			sent.push(log);
+			if (options.emitSideEffects !== false) {
+				this.deps.audit?.append({
+					tenantId: log.tenantId,
+					actorId: options.actorId ?? "system",
+					action: "finance.debt-reminder-sent",
+					objectType: "finance-document",
+					objectId: document.id,
+					correlationId,
+					after: {
+						tier,
+						channel: rule.channel,
+						outstanding,
+						status: log.status,
+					},
+				});
+				this.deps.outbox?.append({
+					eventId: `finance.debt-reminder-sent:${log.id}`,
+					type: "finance.debt-reminder-sent",
+					tenantId: log.tenantId,
+					correlationId,
+					actorId: options.actorId,
+					payload: {
+						logId: log.id,
+						documentId: document.id,
+						counterpartyId: document.counterpartyId,
+						direction: document.direction,
+						tier,
+						channel: rule.channel,
+						outstanding,
+					},
+				});
+			}
+		}
+		return { asOf, evaluated, sent, skipped };
+	}
+
+	listReminderLog(
+		tenantId: string,
+		filter: {
+			documentId?: string;
+			counterpartyId?: string;
+			tier?: DebtReminderTier;
+		} = {},
+		pageInput?: { page?: unknown; pageSize?: unknown },
+	): PaginatedResult<DebtReminderLog> {
+		const query = parsePageQuery(pageInput ?? {});
+		const matched = this.store
+			.listReminderLogs(tenantId)
+			.filter((log) => {
+				if (
+					filter.documentId !== undefined &&
+					log.documentId !== filter.documentId
+				)
+					return false;
+				if (
+					filter.counterpartyId !== undefined &&
+					log.counterpartyId !== filter.counterpartyId
+				)
+					return false;
+				if (filter.tier !== undefined && log.tier !== filter.tier)
+					return false;
+				return true;
+			})
+			.sort((a, b) => b.sentAt - a.sentAt);
+		const start = (query.page - 1) * query.pageSize;
+		return paginate(
+			matched.slice(start, start + query.pageSize),
+			matched.length,
+			query,
+		);
 	}
 
 	// ── Bank reconciliation (reduced) ──────────────────────────────────
