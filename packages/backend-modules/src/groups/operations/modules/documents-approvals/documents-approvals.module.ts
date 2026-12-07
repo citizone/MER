@@ -13,24 +13,24 @@ import { DocumentsApprovalsController } from "./presentation/http/documents-appr
  * this module's OutboxStore (batch-1/2 pattern).
  */
 @Module({
-    imports: [AuditActivityModule],
-    controllers: [DocumentsApprovalsController],
-    providers: [
-        {
-            provide: InMemoryDocumentsApprovalsStore,
-            useFactory: () => new InMemoryDocumentsApprovalsStore(),
-        },
-        { provide: OutboxStore, useFactory: () => new OutboxStore() },
-        {
-            provide: DocumentsApprovalsService,
-            inject: [InMemoryDocumentsApprovalsStore, AuditStore, OutboxStore],
-            useFactory: (
-                store: InMemoryDocumentsApprovalsStore,
-                audit: AuditStore,
-                outbox: OutboxStore,
-            ) => new DocumentsApprovalsService(store, { audit, outbox }),
-        },
-    ],
-    exports: [DocumentsApprovalsService, InMemoryDocumentsApprovalsStore],
+	imports: [AuditActivityModule],
+	controllers: [DocumentsApprovalsController],
+	providers: [
+		{
+			provide: InMemoryDocumentsApprovalsStore,
+			useFactory: () => new InMemoryDocumentsApprovalsStore(),
+		},
+		{ provide: OutboxStore, useFactory: () => new OutboxStore() },
+		{
+			provide: DocumentsApprovalsService,
+			inject: [InMemoryDocumentsApprovalsStore, AuditStore, OutboxStore],
+			useFactory: (
+				store: InMemoryDocumentsApprovalsStore,
+				audit: AuditStore,
+				outbox: OutboxStore,
+			) => new DocumentsApprovalsService(store, { audit, outbox }),
+		},
+	],
+	exports: [DocumentsApprovalsService, InMemoryDocumentsApprovalsStore],
 })
 export class DocumentsApprovalsModule {}

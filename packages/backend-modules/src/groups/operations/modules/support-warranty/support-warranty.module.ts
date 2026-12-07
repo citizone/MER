@@ -16,30 +16,30 @@ import { SupportWarrantyController } from "./presentation/http/support-warranty.
  * AuditStore, claim events go to the outbox.
  */
 @Module({
-    imports: [AuditActivityModule, CatalogInventoryModule, CustomerCrmModule],
-    controllers: [SupportWarrantyController],
-    providers: [
-        {
-            provide: InMemorySupportWarrantyStore,
-            useFactory: () => new InMemorySupportWarrantyStore(),
-        },
-        { provide: OutboxStore, useFactory: () => new OutboxStore() },
-        {
-            provide: SupportWarrantyService,
-            inject: [
-                InMemorySupportWarrantyStore,
-                AuditStore,
-                OutboxStore,
-                CustomerCrmService,
-            ],
-            useFactory: (
-                store: InMemorySupportWarrantyStore,
-                audit: AuditStore,
-                outbox: OutboxStore,
-                crm: CustomerCrmService,
-            ) => new SupportWarrantyService(store, { audit, outbox, crm }),
-        },
-    ],
-    exports: [SupportWarrantyService, InMemorySupportWarrantyStore],
+	imports: [AuditActivityModule, CatalogInventoryModule, CustomerCrmModule],
+	controllers: [SupportWarrantyController],
+	providers: [
+		{
+			provide: InMemorySupportWarrantyStore,
+			useFactory: () => new InMemorySupportWarrantyStore(),
+		},
+		{ provide: OutboxStore, useFactory: () => new OutboxStore() },
+		{
+			provide: SupportWarrantyService,
+			inject: [
+				InMemorySupportWarrantyStore,
+				AuditStore,
+				OutboxStore,
+				CustomerCrmService,
+			],
+			useFactory: (
+				store: InMemorySupportWarrantyStore,
+				audit: AuditStore,
+				outbox: OutboxStore,
+				crm: CustomerCrmService,
+			) => new SupportWarrantyService(store, { audit, outbox, crm }),
+		},
+	],
+	exports: [SupportWarrantyService, InMemorySupportWarrantyStore],
 })
 export class SupportWarrantyModule {}
