@@ -24,3 +24,7 @@ export { LogisticsFulfilmentModule } from "./modules/logistics-fulfilment/logist
 export { LOGISTICS_PERMISSION } from "./modules/logistics-fulfilment/presentation/http/permission";
 export { LogisticsService } from "./modules/logistics-fulfilment/application/logistics.service";
 export { InMemoryLogisticsStore } from "./modules/logistics-fulfilment/application/logistics-store";
+export { SupplierPortalModule } from "./modules/supplier-portal/supplier-portal.module";
+export { SUPPLIER_PORTAL_PERMISSION } from "./modules/supplier-portal/presentation/http/permission";
+export { SupplierPortalService } from "./modules/supplier-portal/application/supplier-portal.service";
+export { InMemorySupplierPortalStore } from "./modules/supplier-portal/application/supplier-portal-store";

@@ -8,6 +8,8 @@ export type {
 export { InMemoryPurchasingStore } from "./application/purchasing-store";
 export type { PurchasingStore } from "./application/purchasing-store";
 export type {
+	DraftGoodsReceipt,
+	DraftGoodsReceiptLine,
 	GoodsReceipt,
 	GoodsReceiptLine,
 	PurchaseOrder,

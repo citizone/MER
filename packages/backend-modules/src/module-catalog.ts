@@ -66,6 +66,7 @@ export const GROUP_FOLDERS: Readonly<Record<string, ModuleFolder>> = {
 	purchasing: "supply",
 	"advanced-warehouse": "supply",
 	"logistics-fulfilment": "supply",
+	"supplier-portal": "supply",
 	"customer-crm": "sales",
 	"pos-sales": "sales",
 	"b2b-sales": "sales",
@@ -225,6 +226,15 @@ export const MODULE_CATALOG: readonly ModuleClassification[] = [
 			"omnichannel",
 			"finance-receivables",
 		],
+		folder: "supply",
+	},
+	{
+		slug: "supplier-portal",
+		name: "Supplier Portal",
+		group: "E",
+		tier: "extended",
+		packageTiers: ["growth", "business", "enterprise"],
+		dependencies: ["purchasing", "finance-receivables"],
 		folder: "supply",
 	},
 	{

@@ -83,6 +83,36 @@ export interface GoodsReceipt {
 	createdAt: number;
 }
 
+export interface DraftGoodsReceiptLine {
+	sku: string;
+	quantity: number;
+	/** Supplier lot / batch code announced on the ASN, when tracked. */
+	lot?: string;
+	/** Epoch milliseconds; expiry of the lot, when applicable. */
+	expiryDate?: number;
+}
+
+/**
+ * A draft goods receipt prepared from a supplier's advance shipping
+ * notice (Phase-2 Batch 5, SUP-03). It is a preparation artefact
+ * only: no stock has moved and no payable exists until the warehouse
+ * confirms the physical arrival through the regular goods-receipt
+ * flow. Idempotent by ASN id — one announcement, one draft.
+ */
+export interface DraftGoodsReceipt {
+	id: string;
+	tenantId: string;
+	/** The supplier-portal ASN this draft was prepared from. */
+	asnId: string;
+	purchaseOrderId: string;
+	supplierId: string;
+	warehouseId: string;
+	lines: DraftGoodsReceiptLine[];
+	status: "draft";
+	/** Epoch milliseconds. */
+	createdAt: number;
+}
+
 /** Goods amount and VAT for one priced line; VAT rounds to whole VND. */
 export function priceLine(
 	quantity: number,

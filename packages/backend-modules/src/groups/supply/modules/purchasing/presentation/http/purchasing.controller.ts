@@ -209,6 +209,23 @@ export class PurchasingController {
 			),
 		};
 	}
+	@Get("draft-receipts")
+	@SetMetadata(PURCHASING_PERMISSION, "purchasing.read")
+	async listDraftReceipts(
+		@Param("orgId", new ParseUUIDPipe()) orgId: string,
+		@Query("purchaseOrderId") purchaseOrderId?: string,
+		@Query("page") page?: string,
+		@Query("pageSize") pageSize?: string,
+	) {
+		return {
+			data: this.purchasing.listDraftReceipts(
+				orgId,
+				{ purchaseOrderId },
+				{ page, pageSize },
+			),
+		};
+	}
+
 	@Get("receipts/:receiptId")
 	@SetMetadata(PURCHASING_PERMISSION, "purchasing.read")
 	async getReceipt(

@@ -141,6 +141,55 @@ export interface PurGoodsReceivedPayload {
 	lines: PurGoodsReceivedLine[];
 }
 
+// ── Phase-2 Batch 5 events: supplier portal, debt reminders ─────────
+
+export interface SupplierPoConfirmedLine {
+	sku: string;
+	quantity: number;
+}
+
+export interface SupplierPoConfirmedPayload {
+	confirmationId: string;
+	purchaseOrderId: string;
+	supplierId: string;
+	/** full | partial | reschedule */
+	mode: string;
+	lines: SupplierPoConfirmedLine[];
+	newExpectedDate?: number;
+	reason?: string;
+}
+
+export interface SupplierAsnLinePayload {
+	sku: string;
+	quantity: number;
+	lot?: string;
+	expiryDate?: number;
+}
+
+export interface SupplierAsnCreatedPayload {
+	asnId: string;
+	asnNumber: string;
+	purchaseOrderId: string;
+	supplierId: string;
+	warehouseId: string;
+	packageCount: number;
+	lines: SupplierAsnLinePayload[];
+}
+
+export interface FinanceDebtReminderSentPayload {
+	logId: string;
+	documentId: string;
+	/** Customer (receivable) or supplier (payable) that was reminded. */
+	counterpartyId: string;
+	/** receivable | payable */
+	direction: string;
+	/** before-due | due | overdue */
+	tier: string;
+	channel: string;
+	/** Outstanding amount reminded about (VND). */
+	outstanding: number;
+}
+
 export interface FinPaymentAllocationPayload {
 	documentId: string;
 	amount: number;
@@ -595,6 +644,9 @@ export interface DomainEventPayloadMap {
 	"accounting.journal-posted": AccountingJournalPostedPayload;
 	"pur.order-approved": PurOrderApprovedPayload;
 	"pur.goods-received": PurGoodsReceivedPayload;
+	"supplier.po-confirmed": SupplierPoConfirmedPayload;
+	"supplier.asn-created": SupplierAsnCreatedPayload;
+	"finance.debt-reminder-sent": FinanceDebtReminderSentPayload;
 	"fin.payment-received": FinPaymentReceivedPayload;
 	"fin.payment-made": FinPaymentMadePayload;
 	"omni.order-imported": OmniOrderImportedPayload;
@@ -656,6 +708,9 @@ export const DOMAIN_EVENT_TYPES: readonly DomainEventType[] = [
 	"accounting.journal-posted",
 	"pur.order-approved",
 	"pur.goods-received",
+	"supplier.po-confirmed",
+	"supplier.asn-created",
+	"finance.debt-reminder-sent",
 	"fin.payment-received",
 	"fin.payment-made",
 	"omni.order-imported",

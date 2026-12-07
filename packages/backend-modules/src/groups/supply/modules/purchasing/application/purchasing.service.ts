@@ -8,9 +8,15 @@ import {
 } from "@mer/backend-platform";
 import type { AuditStore, PaginatedResult } from "@mer/backend-platform";
 import { OutboxStore } from "@mer/backend-platform/src/events/outbox";
+import type {
+	DomainEventEnvelope,
+	SupplierAsnCreatedPayload,
+} from "@mer/backend-platform/src/events/event-registry";
 import { CatalogInventoryService } from "../../catalog-inventory/public";
 import { priceLine } from "../domain/purchasing";
 import type {
+	DraftGoodsReceipt,
+	DraftGoodsReceiptLine,
 	GoodsReceipt,
 	PurchaseOrder,
 	PurchaseOrderLine,
@@ -93,11 +99,42 @@ function assertVatRate(value: unknown): number {
  * `pur.goods-received` event lets finance create the payable and post
  * the purchase journal — this service writes neither book itself.
  */
+const registeredOutboxes = new WeakSet<OutboxStore>();
+
 export class PurchasingService {
 	constructor(
 		private readonly store: PurchasingStore,
 		private readonly deps: PurchasingServiceDeps,
 	) {}
+
+	/**
+	 * Subscribes the handlers that prepare purchasing artefacts from
+	 * other modules' facts (Phase-2 Batch 5): a supplier's advance
+	 * shipping notice becomes a draft goods receipt. Registration is
+	 * idempotent per outbox instance and the handler is idempotent
+	 * by ASN id, so re-delivery changes nothing.
+	 */
+	registerOutboxHandlers(outbox: OutboxStore): void {
+		if (registeredOutboxes.has(outbox)) return;
+		registeredOutboxes.add(outbox);
+		outbox.subscribe("supplier.asn-created", (envelope) => {
+			const typed =
+				envelope as DomainEventEnvelope<"supplier.asn-created">;
+			const payload = typed.payload as SupplierAsnCreatedPayload;
+			this.createDraftReceipt(
+				typed.tenantId,
+				{
+					purchaseOrderId: payload.purchaseOrderId,
+					asnId: payload.asnId,
+					lines: payload.lines,
+				},
+				{
+					actorId: typed.actorId,
+					correlationId: typed.correlationId,
+				},
+			);
+		});
+	}
 
 	// ── Suppliers ───────────────────────────────────────────────────────
 
@@ -635,6 +672,105 @@ export class PurchasingService {
 			});
 		}
 		return { receipt, order: updated };
+	}
+
+	// ── Draft goods receipts (from supplier ASNs) ───────────────────────
+
+	/**
+	 * Prepares a draft goods receipt from a supplier-portal ASN
+	 * (SUP-03). The draft carries the announced lots and quantities
+	 * so the warehouse can verify the physical delivery against it;
+	 * stock and payables only move when the real receipt is confirmed
+	 * through receiveGoods. Idempotent by ASN id.
+	 */
+	createDraftReceipt(
+		tenantId: string,
+		input: {
+			purchaseOrderId: string;
+			asnId: string;
+			lines: DraftGoodsReceiptLine[];
+		},
+		options: CallOptions = {},
+	): DraftGoodsReceipt {
+		const existing = this.store.findDraftReceiptByAsn(
+			tenantId,
+			input.asnId,
+		);
+		if (existing) return existing;
+		const order = this.getPurchaseOrder(tenantId, input.purchaseOrderId);
+		if (!Array.isArray(input.lines) || input.lines.length === 0) {
+			throw new ApiError(
+				"EMPTY_RECEIPT",
+				"A draft goods receipt needs at least one line",
+				400,
+			);
+		}
+		const lines: DraftGoodsReceiptLine[] = input.lines.map((line) => {
+			const sku = normalizeSku(line.sku);
+			if (!order.lines.some((entry) => entry.sku === sku)) {
+				throw new ApiError(
+					"RECEIPT_LINE_NOT_IN_ORDER",
+					`SKU was not part of the purchase order: ${sku}`,
+					400,
+				);
+			}
+			return {
+				sku,
+				quantity: assertPositiveQuantity(line.quantity),
+				lot: line.lot,
+				expiryDate: line.expiryDate,
+			};
+		});
+		const draft: DraftGoodsReceipt = {
+			id: randomUUID(),
+			tenantId: normalizeTenant(tenantId),
+			asnId: input.asnId,
+			purchaseOrderId: order.id,
+			supplierId: order.supplierId,
+			warehouseId: order.warehouseId,
+			lines,
+			status: "draft",
+			createdAt: Date.now(),
+		};
+		this.store.insertDraftReceipt(draft);
+		if (options.emitSideEffects !== false) {
+			this.deps.audit?.append({
+				tenantId: draft.tenantId,
+				actorId: options.actorId ?? "system",
+				action: "purchasing.draft-receipt-created",
+				objectType: "draft-goods-receipt",
+				objectId: draft.id,
+				correlationId: options.correlationId,
+				after: {
+					asnId: draft.asnId,
+					purchaseOrderId: draft.purchaseOrderId,
+					lineCount: draft.lines.length,
+				},
+			});
+		}
+		return draft;
+	}
+
+	listDraftReceipts(
+		tenantId: string,
+		filter: { purchaseOrderId?: string } = {},
+		pageInput?: { page?: unknown; pageSize?: unknown },
+	): PaginatedResult<DraftGoodsReceipt> {
+		const query = parsePageQuery(pageInput ?? {});
+		const matched = this.store
+			.listDraftReceipts(tenantId)
+			.filter(
+				(receipt) =>
+					filter.purchaseOrderId === undefined ||
+					receipt.purchaseOrderId === filter.purchaseOrderId,
+			)
+			.sort((a, b) => b.createdAt - a.createdAt);
+		const start = (query.page - 1) * query.pageSize;
+		return paginate(
+			matched.slice(start, start + query.pageSize),
+			matched.length,
+			query,
+		);
 	}
 
 	listReceipts(

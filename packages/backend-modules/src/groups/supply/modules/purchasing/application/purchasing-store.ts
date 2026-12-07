@@ -1,4 +1,5 @@
 import type {
+	DraftGoodsReceipt,
 	GoodsReceipt,
 	PurchaseOrder,
 	Supplier,
@@ -22,6 +23,16 @@ export interface PurchasingStore {
 	insertReceipt(receipt: GoodsReceipt): void;
 	listReceipts(tenantId: string): GoodsReceipt[];
 	findReceipt(tenantId: string, receiptId: string): GoodsReceipt | undefined;
+	insertDraftReceipt(receipt: DraftGoodsReceipt): void;
+	listDraftReceipts(tenantId: string): DraftGoodsReceipt[];
+	findDraftReceipt(
+		tenantId: string,
+		receiptId: string,
+	): DraftGoodsReceipt | undefined;
+	findDraftReceiptByAsn(
+		tenantId: string,
+		asnId: string,
+	): DraftGoodsReceipt | undefined;
 	/** Next per-tenant purchase order sequence (1-based). */
 	nextOrderSequence(tenantId: string): number;
 }
@@ -35,6 +46,7 @@ export class InMemoryPurchasingStore implements PurchasingStore {
 	private readonly suppliers = new Map<string, Supplier[]>();
 	private readonly orders = new Map<string, PurchaseOrder[]>();
 	private readonly receipts = new Map<string, GoodsReceipt[]>();
+	private readonly draftReceipts = new Map<string, DraftGoodsReceipt[]>();
 	private readonly sequences = new Map<string, number>();
 
 	insertSupplier(supplier: Supplier): void {
@@ -101,6 +113,35 @@ export class InMemoryPurchasingStore implements PurchasingStore {
 	findReceipt(tenantId: string, receiptId: string): GoodsReceipt | undefined {
 		return this.listReceipts(tenantId).find(
 			(receipt) => receipt.id === receiptId,
+		);
+	}
+
+	insertDraftReceipt(receipt: DraftGoodsReceipt): void {
+		const key = tenantKey(receipt.tenantId);
+		const list = this.draftReceipts.get(key) ?? [];
+		list.push(receipt);
+		this.draftReceipts.set(key, list);
+	}
+
+	listDraftReceipts(tenantId: string): DraftGoodsReceipt[] {
+		return [...(this.draftReceipts.get(tenantKey(tenantId)) ?? [])];
+	}
+
+	findDraftReceipt(
+		tenantId: string,
+		receiptId: string,
+	): DraftGoodsReceipt | undefined {
+		return this.listDraftReceipts(tenantId).find(
+			(receipt) => receipt.id === receiptId,
+		);
+	}
+
+	findDraftReceiptByAsn(
+		tenantId: string,
+		asnId: string,
+	): DraftGoodsReceipt | undefined {
+		return this.listDraftReceipts(tenantId).find(
+			(receipt) => receipt.asnId === asnId,
 		);
 	}
 
