@@ -37,7 +37,8 @@ permission on every handler.
 | industry | fnb-kitchen | 16 | Complete — new in batch-4a |
 | industry | manufacturing-quality | 12 | Complete — new in batch-4a |
 | industry | assets-maintenance | 14 | Complete — new in batch-4a |
-| industry | delivery-cod | 12 | Complete — new in batch-4a |
+| industry | delivery-cod | 22 | Complete — new in batch-4a; 10 added in Phase-2 Batch 2 (GAP-10 fee tables + SLA windows) |
+| supply | logistics-fulfilment | 25 | Complete — new in Phase-2 Batch 2 (LOG-01..09: carriers, rate quotes, shipments, webhooks, labels, COD reconciliation, routing rules) |
 | sales | marketing-automation | 20 | Complete — new in batch-4b (GAP-04 + GAP-07) |
 | sales | trade-in | 10 | Complete — new in gap-1 session 2 (GAP-03) |
 | operations | support-warranty | 19 | Complete — new in batch-4b (GAP-09) |
@@ -45,7 +46,7 @@ permission on every handler.
 | ecommerce | product-pim | 13 | Complete — new in batch-4b |
 | system | industry-packs | 6 | Complete — new in batch-4b |
 | system | automation-api | 17 | Complete — new in batch-4b |
-| **Total** | **31 modules** | **446** | **17 routes added in ARCH-22 (217 before); 67 added in batch-4a; 92 added in batch-4b; 12 added in gap-1 session 1 (GAP-01/05/06); 18 added in gap-1 session 2 (GAP-02 + GAP-03); 12 added in gap-1 session 3 (GAP-08/11 + GAP-12 + GAP-13); 11 added in Phase-2 Batch 1 (POS completion + sales-to-payroll spine)** |
+| **Total** | **32 modules** | **481** | **17 routes added in ARCH-22 (217 before); 67 added in batch-4a; 92 added in batch-4b; 12 added in gap-1 session 1 (GAP-01/05/06); 18 added in gap-1 session 2 (GAP-02 + GAP-03); 12 added in gap-1 session 3 (GAP-08/11 + GAP-12 + GAP-13); 11 added in Phase-2 Batch 1 (POS completion + sales-to-payroll spine); 35 added in Phase-2 Batch 2 (logistics-fulfilment 25 + GAP-10 fee/SLA tables in delivery-cod 10)** |
 
 ## Service methods without a route — by design
 

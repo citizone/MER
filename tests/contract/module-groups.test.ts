@@ -15,6 +15,7 @@ import {
     HrmPayrollModule,
     IndustryPacksModule,
     IntegrationsInvoicingModule,
+    LogisticsFulfilmentModule,
     ManufacturingQualityModule,
     MarketingAutomationModule,
     MultiCompanyModule,
@@ -88,7 +89,12 @@ test("group folders match the catalog classification", () => {
         listModulesByFolder("supply")
             .map((entry) => entry.slug)
             .sort(),
-        ["advanced-warehouse", "catalog-inventory", "purchasing"],
+        [
+            "advanced-warehouse",
+            "catalog-inventory",
+            "logistics-fulfilment",
+            "purchasing",
+        ],
     )
     assert.deepEqual(
         listModulesByFolder("finance")
@@ -129,6 +135,10 @@ test("group barrels export the module classes of their group", () => {
     // Batch-2 modules are exported by their own group barrels.
     assert.equal(supplyGroup.PurchasingModule, PurchasingModule)
     assert.equal(supplyGroup.AdvancedWarehouseModule, AdvancedWarehouseModule)
+    assert.equal(
+        supplyGroup.LogisticsFulfilmentModule,
+        LogisticsFulfilmentModule,
+    )
     assert.equal(
         financeGroup.FinanceReceivablesModule,
         FinanceReceivablesModule,
@@ -2148,6 +2158,218 @@ export const ROUTE_INVENTORY: Record<string, RouteEntry[]> = {
             "/orgs/:orgId/delivery/cod/remittances",
             "delivery-cod.read",
             "batch-4",
+        ),
+        route(
+            "POST",
+            "/orgs/:orgId/delivery/fee-tables",
+            "delivery-cod.manage",
+            "phase-2",
+        ),
+        route(
+            "GET",
+            "/orgs/:orgId/delivery/fee-tables",
+            "delivery-cod.read",
+            "phase-2",
+        ),
+        route(
+            "GET",
+            "/orgs/:orgId/delivery/fee-tables/:feeTableId",
+            "delivery-cod.read",
+            "phase-2",
+        ),
+        route(
+            "PATCH",
+            "/orgs/:orgId/delivery/fee-tables/:feeTableId",
+            "delivery-cod.manage",
+            "phase-2",
+        ),
+        route(
+            "DELETE",
+            "/orgs/:orgId/delivery/fee-tables/:feeTableId",
+            "delivery-cod.manage",
+            "phase-2",
+        ),
+        route(
+            "POST",
+            "/orgs/:orgId/delivery/sla-windows",
+            "delivery-cod.manage",
+            "phase-2",
+        ),
+        route(
+            "GET",
+            "/orgs/:orgId/delivery/sla-windows",
+            "delivery-cod.read",
+            "phase-2",
+        ),
+        route(
+            "GET",
+            "/orgs/:orgId/delivery/sla-windows/:slaWindowId",
+            "delivery-cod.read",
+            "phase-2",
+        ),
+        route(
+            "PATCH",
+            "/orgs/:orgId/delivery/sla-windows/:slaWindowId",
+            "delivery-cod.manage",
+            "phase-2",
+        ),
+        route(
+            "DELETE",
+            "/orgs/:orgId/delivery/sla-windows/:slaWindowId",
+            "delivery-cod.manage",
+            "phase-2",
+        ),
+    ],
+    "logistics-fulfilment": [
+        route(
+            "POST",
+            "/orgs/:orgId/logistics/carriers",
+            "logistics.manage",
+            "phase-2",
+        ),
+        route(
+            "GET",
+            "/orgs/:orgId/logistics/carriers",
+            "logistics.read",
+            "phase-2",
+        ),
+        route(
+            "GET",
+            "/orgs/:orgId/logistics/carriers/:carrierId",
+            "logistics.read",
+            "phase-2",
+        ),
+        route(
+            "PATCH",
+            "/orgs/:orgId/logistics/carriers/:carrierId",
+            "logistics.manage",
+            "phase-2",
+        ),
+        route(
+            "DELETE",
+            "/orgs/:orgId/logistics/carriers/:carrierId",
+            "logistics.manage",
+            "phase-2",
+        ),
+        route(
+            "POST",
+            "/orgs/:orgId/logistics/carriers/:carrierId/services",
+            "logistics.manage",
+            "phase-2",
+        ),
+        route(
+            "POST",
+            "/orgs/:orgId/logistics/rate-tables",
+            "logistics.manage",
+            "phase-2",
+        ),
+        route(
+            "POST",
+            "/orgs/:orgId/logistics/promises",
+            "logistics.manage",
+            "phase-2",
+        ),
+        route(
+            "POST",
+            "/orgs/:orgId/logistics/rate-quotes",
+            "logistics.read",
+            "phase-2",
+        ),
+        route(
+            "POST",
+            "/orgs/:orgId/logistics/shipments",
+            "logistics.manage",
+            "phase-2",
+        ),
+        route(
+            "GET",
+            "/orgs/:orgId/logistics/shipments",
+            "logistics.read",
+            "phase-2",
+        ),
+        route(
+            "GET",
+            "/orgs/:orgId/logistics/shipments/:shipmentId",
+            "logistics.read",
+            "phase-2",
+        ),
+        route(
+            "POST",
+            "/orgs/:orgId/logistics/shipments/bulk-dispatch",
+            "logistics.manage",
+            "phase-2",
+        ),
+        route(
+            "POST",
+            "/orgs/:orgId/logistics/shipments/:shipmentId/cancel",
+            "logistics.manage",
+            "phase-2",
+        ),
+        route(
+            "GET",
+            "/orgs/:orgId/logistics/shipments/:shipmentId/tracking",
+            "logistics.read",
+            "phase-2",
+        ),
+        route(
+            "POST",
+            "/orgs/:orgId/logistics/tracking/webhooks/:carrierCode",
+            "logistics.webhook",
+            "phase-2",
+        ),
+        route(
+            "POST",
+            "/orgs/:orgId/logistics/label-batches",
+            "logistics.manage",
+            "phase-2",
+        ),
+        route(
+            "GET",
+            "/orgs/:orgId/logistics/label-batches/:batchId",
+            "logistics.read",
+            "phase-2",
+        ),
+        route(
+            "POST",
+            "/orgs/:orgId/logistics/cod-reconciliations",
+            "logistics.manage",
+            "phase-2",
+        ),
+        route(
+            "GET",
+            "/orgs/:orgId/logistics/cod-reconciliations",
+            "logistics.read",
+            "phase-2",
+        ),
+        route(
+            "POST",
+            "/orgs/:orgId/logistics/cod-reconciliations/:reconciliationId/resolve",
+            "logistics.manage",
+            "phase-2",
+        ),
+        route(
+            "POST",
+            "/orgs/:orgId/logistics/routing-rules",
+            "logistics.manage",
+            "phase-2",
+        ),
+        route(
+            "GET",
+            "/orgs/:orgId/logistics/routing-rules",
+            "logistics.read",
+            "phase-2",
+        ),
+        route(
+            "PATCH",
+            "/orgs/:orgId/logistics/routing-rules/:ruleId",
+            "logistics.manage",
+            "phase-2",
+        ),
+        route(
+            "DELETE",
+            "/orgs/:orgId/logistics/routing-rules/:ruleId",
+            "logistics.manage",
+            "phase-2",
         ),
     ],
     "marketing-automation": [
