@@ -13,32 +13,32 @@ export type MembershipTier = "standard" | "silver" | "gold" | "platinum"
 export const POINTS_PER_VND = 10_000
 
 export const TIER_THRESHOLDS: Record<MembershipTier, number> = {
-    standard: 0,
-    silver: 1_000,
-    gold: 5_000,
-    platinum: 20_000,
+	standard: 0,
+	silver: 1_000,
+	gold: 5_000,
+	platinum: 20_000,
 }
 
 export function tierForPoints(points: number): MembershipTier {
-    if (points >= TIER_THRESHOLDS.platinum) return "platinum"
-    if (points >= TIER_THRESHOLDS.gold) return "gold"
-    if (points >= TIER_THRESHOLDS.silver) return "silver"
-    return "standard"
+	if (points >= TIER_THRESHOLDS.platinum) return "platinum"
+	if (points >= TIER_THRESHOLDS.gold) return "gold"
+	if (points >= TIER_THRESHOLDS.silver) return "silver"
+	return "standard"
 }
 
 const TIER_RANK: Record<MembershipTier, number> = {
-    standard: 0,
-    silver: 1,
-    gold: 2,
-    platinum: 3,
+	standard: 0,
+	silver: 1,
+	gold: 2,
+	platinum: 3,
 }
 
 /** The higher of two tiers (GAP-05 effective-tier rule). */
 export function higherTier(
-    a: MembershipTier,
-    b: MembershipTier,
+	a: MembershipTier,
+	b: MembershipTier,
 ): MembershipTier {
-    return TIER_RANK[a] >= TIER_RANK[b] ? a : b
+	return TIER_RANK[a] >= TIER_RANK[b] ? a : b
 }
 
 /**
@@ -49,20 +49,20 @@ export function higherTier(
  * whole table through LoyaltyConfig.
  */
 export const SPEND_TIER_THRESHOLDS: Record<MembershipTier, number> = {
-    standard: 0,
-    silver: 3_000_000,
-    gold: 15_000_000,
-    platinum: 50_000_000,
+	standard: 0,
+	silver: 3_000_000,
+	gold: 15_000_000,
+	platinum: 50_000_000,
 }
 
 export function tierForSpend(
-    totalSpend: number,
-    thresholds: Record<MembershipTier, number> = SPEND_TIER_THRESHOLDS,
+	totalSpend: number,
+	thresholds: Record<MembershipTier, number> = SPEND_TIER_THRESHOLDS,
 ): MembershipTier {
-    if (totalSpend >= thresholds.platinum) return "platinum"
-    if (totalSpend >= thresholds.gold) return "gold"
-    if (totalSpend >= thresholds.silver) return "silver"
-    return "standard"
+	if (totalSpend >= thresholds.platinum) return "platinum"
+	if (totalSpend >= thresholds.gold) return "gold"
+	if (totalSpend >= thresholds.silver) return "silver"
+	return "standard"
 }
 
 /**
@@ -71,75 +71,75 @@ export function tierForSpend(
  * tenants override the table through LoyaltyConfig.
  */
 export const DEFAULT_TIER_CATEGORY_DISCOUNTS: Record<
-    string,
-    Record<MembershipTier, number>
+	string,
+	Record<MembershipTier, number>
 > = {
-    default: { standard: 0, silver: 1, gold: 2, platinum: 3 },
-    phones: { standard: 0, silver: 2, gold: 3, platinum: 5 },
-    accessories: { standard: 0, silver: 5, gold: 10, platinum: 15 },
+	default: { standard: 0, silver: 1, gold: 2, platinum: 3 },
+	phones: { standard: 0, silver: 2, gold: 3, platinum: 5 },
+	accessories: { standard: 0, silver: 5, gold: 10, platinum: 15 },
 }
 
 /** Tenant-tunable loyalty parameters (GAP-05/GAP-06). */
 export interface LoyaltyConfig {
-    spendThresholds?: Record<MembershipTier, number>
-    /** VND value of one point when spending points (default 1). */
-    pointsToVnd?: number
-    /** Months an earned point lot stays spendable (default 12). */
-    pointExpiryMonths?: number
-    categoryDiscounts?: Record<string, Record<MembershipTier, number>>
+	spendThresholds?: Record<MembershipTier, number>
+	/** VND value of one point when spending points (default 1). */
+	pointsToVnd?: number
+	/** Months an earned point lot stays spendable (default 12). */
+	pointExpiryMonths?: number
+	categoryDiscounts?: Record<string, Record<MembershipTier, number>>
 }
 
 /** Verified audience segment used by retailer benefit programmes. */
 export interface CustomerAudience {
-    kind: "student" | "teacher"
-    verified: boolean
+	kind: "student" | "teacher"
+	verified: boolean
 }
 
 export type CustomerStatus = "active" | "merged"
 
 export interface Customer {
-    id: string
-    tenantId: string
-    type: CustomerType
-    name: string
-    phone?: string
-    email?: string
-    /** Required for business customers that need VAT invoices. */
-    taxCode?: string
-    address?: string
-    segmentIds: string[]
-    loyaltyPoints: number
-    /**
-     * Tier derived from loyalty points (the original mechanism). The
-     * benefit-facing effective tier is the higher of this and spendTier;
-     * see CustomerBenefits and docs/modules/customer-crm.md (GAP-05).
-     */
-    tier: MembershipTier
-    /** GAP-05: completed-purchase totals (VND) per calendar year. */
-    spendCurrentYear: number
-    spendPreviousYear: number
-    /** Tier derived from spendCurrentYear + spendPreviousYear. */
-    spendTier: MembershipTier
-    /** ISO date (yyyy-mm-dd); drives birthday-voucher eligibility. */
-    birthDate?: string
-    /** Student/teacher segment flag with verification state (GAP-05). */
-    audience?: CustomerAudience
-    status: CustomerStatus
-    /** Set when this record was merged into another customer. */
-    mergedIntoId?: string
-    /** The shared walk-in pseudo customer used for anonymous POS sales. */
-    isWalkIn: boolean
-    /** Epoch milliseconds. */
-    createdAt: number
-    updatedAt: number
+	id: string
+	tenantId: string
+	type: CustomerType
+	name: string
+	phone?: string
+	email?: string
+	/** Required for business customers that need VAT invoices. */
+	taxCode?: string
+	address?: string
+	segmentIds: string[]
+	loyaltyPoints: number
+	/**
+	 * Tier derived from loyalty points (the original mechanism). The
+	 * benefit-facing effective tier is the higher of this and spendTier;
+	 * see CustomerBenefits and docs/modules/customer-crm.md (GAP-05).
+	 */
+	tier: MembershipTier
+	/** GAP-05: completed-purchase totals (VND) per calendar year. */
+	spendCurrentYear: number
+	spendPreviousYear: number
+	/** Tier derived from spendCurrentYear + spendPreviousYear. */
+	spendTier: MembershipTier
+	/** ISO date (yyyy-mm-dd); drives birthday-voucher eligibility. */
+	birthDate?: string
+	/** Student/teacher segment flag with verification state (GAP-05). */
+	audience?: CustomerAudience
+	status: CustomerStatus
+	/** Set when this record was merged into another customer. */
+	mergedIntoId?: string
+	/** The shared walk-in pseudo customer used for anonymous POS sales. */
+	isWalkIn: boolean
+	/** Epoch milliseconds. */
+	createdAt: number
+	updatedAt: number
 }
 
 export interface CustomerSegment {
-    id: string
-    tenantId: string
-    name: string
-    description?: string
-    createdAt: number
+	id: string
+	tenantId: string
+	name: string
+	description?: string
+	createdAt: number
 }
 
 /**
@@ -148,17 +148,17 @@ export interface CustomerSegment {
  * edited afterwards; corrections are new records.
  */
 export interface PurchaseRecord {
-    id: string
-    tenantId: string
-    customerId: string
-    /** The sale order id, or the return id for negative records. */
-    orderId: string
-    /** VND; negative for returns. */
-    total: number
-    /** Points granted (positive) or clawed back (negative). */
-    pointsEarned: number
-    occurredAt: number
-    correlationId?: string
+	id: string
+	tenantId: string
+	customerId: string
+	/** The sale order id, or the return id for negative records. */
+	orderId: string
+	/** VND; negative for returns. */
+	total: number
+	/** Points granted (positive) or clawed back (negative). */
+	pointsEarned: number
+	occurredAt: number
+	correlationId?: string
 }
 
 /**
@@ -167,15 +167,15 @@ export interface PurchaseRecord {
  * sum of lot remainings and expiry is a sweep over lots, never a guess.
  */
 export interface PointLot {
-    id: string
-    tenantId: string
-    customerId: string
-    /** Idempotency reference of the earning event (usually the order id). */
-    reference: string
-    pointsGranted: number
-    pointsRemaining: number
-    earnedAt: number
-    expiresAt: number
+	id: string
+	tenantId: string
+	customerId: string
+	/** Idempotency reference of the earning event (usually the order id). */
+	reference: string
+	pointsGranted: number
+	pointsRemaining: number
+	earnedAt: number
+	expiresAt: number
 }
 
 export type PointTransactionType = "earn" | "spend" | "expire" | "adjust"
@@ -186,49 +186,49 @@ export type PointTransactionType = "earn" | "spend" | "expire" | "adjust"
  * returns the original entry and never moves points twice.
  */
 export interface PointTransaction {
-    id: string
-    tenantId: string
-    customerId: string
-    type: PointTransactionType
-    /** Signed: positive for earn/adjust-up, negative otherwise. */
-    points: number
-    reference: string
-    /** FIFO breakdown for spend/adjust-down/expire entries. */
-    lotAllocations?: { lotId: string; points: number }[]
-    /** VND value of a spend at the configured pointsToVnd rate. */
-    vndValue?: number
-    reason?: string
-    createdAt: number
-    correlationId?: string
+	id: string
+	tenantId: string
+	customerId: string
+	type: PointTransactionType
+	/** Signed: positive for earn/adjust-up, negative otherwise. */
+	points: number
+	reference: string
+	/** FIFO breakdown for spend/adjust-down/expire entries. */
+	lotAllocations?: { lotId: string; points: number }[]
+	/** VND value of a spend at the configured pointsToVnd rate. */
+	vndValue?: number
+	reason?: string
+	createdAt: number
+	correlationId?: string
 }
 
 /** GAP-05: a claimed automatic benefit (e.g. the birthday voucher). */
 export interface BenefitClaim {
-    id: string
-    tenantId: string
-    customerId: string
-    kind: "birthday-voucher"
-    /** Calendar year the claim belongs to (one claim per year). */
-    year: number
-    status: "issued"
-    createdAt: number
+	id: string
+	tenantId: string
+	customerId: string
+	kind: "birthday-voucher"
+	/** Calendar year the claim belongs to (one claim per year). */
+	year: number
+	status: "issued"
+	createdAt: number
 }
 
 /** GAP-05: the benefit view POS and marketing consume at checkout. */
 export interface CustomerBenefits {
-    customerId: string
-    pointsTier: MembershipTier
-    spendTier: MembershipTier
-    /** The higher of pointsTier and spendTier — benefits price off this. */
-    effectiveTier: MembershipTier
-    spendCurrentYear: number
-    spendPreviousYear: number
-    spendTotal: number
-    /** Discount percent of the effective tier for every known category. */
-    discountPercentByCategory: Record<string, number>
-    /** Present when the caller asked about one specific category. */
-    discountPercent?: number
-    birthdayVoucherEligible: boolean
-    birthdayVoucherClaimedThisYear: boolean
-    audience?: CustomerAudience
+	customerId: string
+	pointsTier: MembershipTier
+	spendTier: MembershipTier
+	/** The higher of pointsTier and spendTier — benefits price off this. */
+	effectiveTier: MembershipTier
+	spendCurrentYear: number
+	spendPreviousYear: number
+	spendTotal: number
+	/** Discount percent of the effective tier for every known category. */
+	discountPercentByCategory: Record<string, number>
+	/** Present when the caller asked about one specific category. */
+	discountPercent?: number
+	birthdayVoucherEligible: boolean
+	birthdayVoucherClaimedThisYear: boolean
+	audience?: CustomerAudience
 }
