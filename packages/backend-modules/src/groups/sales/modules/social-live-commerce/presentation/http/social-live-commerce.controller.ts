@@ -19,6 +19,7 @@ import type {
 	ChannelConnectionStatus,
 	ChatbotBlock,
 	ConversationStatus,
+	DraftOrder,
 	DraftOrderLine,
 	SocialChannelType,
 } from "../../domain/social-live-commerce";
@@ -216,6 +217,28 @@ export class SocialLiveCommerceController {
 		};
 	}
 
+	@Post("conversations/:conversationId/resolve")
+	@SetMetadata(SOCIAL_LIVE_COMMERCE_PERMISSION, "social.manage")
+	async resolveConversation(
+		@Param("orgId", new ParseUUIDPipe()) orgId: string,
+		@Param("conversationId", new ParseUUIDPipe()) conversationId: string,
+		@Body() body: ActorBody = {},
+	) {
+		return {
+			data: this.social.resolveConversation(orgId, conversationId, {
+				actorId: body?.actorId,
+			}),
+		};
+	}
+
+	@Get("assignments/stats")
+	@SetMetadata(SOCIAL_LIVE_COMMERCE_PERMISSION, "social.read")
+	async getAssignmentStats(
+		@Param("orgId", new ParseUUIDPipe()) orgId: string,
+	) {
+		return { data: this.social.getAssignmentStats(orgId) };
+	}
+
 	@Post("conversations/:conversationId/draft-orders")
 	@SetMetadata(SOCIAL_LIVE_COMMERCE_PERMISSION, "social.manage")
 	async createDraftOrder(
@@ -232,6 +255,21 @@ export class SocialLiveCommerceController {
 		return {
 			data: this.social.createDraftOrder(orgId, conversationId, body, {
 				actorId: body.actorId,
+			}),
+		};
+	}
+
+	@Get("draft-orders")
+	@SetMetadata(SOCIAL_LIVE_COMMERCE_PERMISSION, "social.read")
+	async listDraftOrders(
+		@Param("orgId", new ParseUUIDPipe()) orgId: string,
+		@Query("status") status?: DraftOrder["status"],
+		@Query("conversationId") conversationId?: string,
+	) {
+		return {
+			data: this.social.listDraftOrders(orgId, {
+				status,
+				conversationId,
 			}),
 		};
 	}
@@ -460,5 +498,11 @@ export class SocialLiveCommerceController {
 		@Param("orgId", new ParseUUIDPipe()) orgId: string,
 	) {
 		return { data: this.social.listCareCampaigns(orgId) };
+	}
+
+	@Get("care-campaigns/logs")
+	@SetMetadata(SOCIAL_LIVE_COMMERCE_PERMISSION, "social.read")
+	async listCareLogs(@Param("orgId", new ParseUUIDPipe()) orgId: string) {
+		return { data: this.social.listCareLogs(orgId) };
 	}
 }
