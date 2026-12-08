@@ -260,7 +260,7 @@ const DocumentsView = ({
     <React.Fragment>
       <MockNotice />
       <ErrorNotice error={error} />
-      <SuccessNotice notice={notice} />
+      <SuccessNotice message={notice} />
       <Row>
         <Col xl={8}>
           <Card>
@@ -354,7 +354,16 @@ const DocumentsView = ({
                   </tbody>
                 </Table>
               )}
-              <Pager page={page} total={total} pageSize={pageSize} onPage={setPage} />
+              <Pager
+                page={{
+                  items: [],
+                  page: page,
+                  total: total,
+                  pageSize: pageSize,
+                  totalPages: Math.max(1, Math.ceil(total / pageSize)),
+                }}
+                onChange={setPage}
+              />
               {selected && (
                 <div className="border rounded p-3 mt-3">
                   <div className="d-flex justify-content-between">
@@ -647,7 +656,16 @@ const PaymentsView = () => {
               </tbody>
             </Table>
           )}
-          <Pager page={page} total={total} pageSize={pageSize} onPage={setPage} />
+          <Pager
+            page={{
+              items: [],
+              page: page,
+              total: total,
+              pageSize: pageSize,
+              totalPages: Math.max(1, Math.ceil(total / pageSize)),
+            }}
+            onChange={setPage}
+          />
           {selected && (
             <div className="border rounded p-3 mt-3">
               <div className="d-flex justify-content-between">
@@ -888,7 +906,7 @@ const BankReconciliationView = () => {
     <React.Fragment>
       <MockNotice />
       <ErrorNotice error={error} />
-      <SuccessNotice notice={notice} />
+      <SuccessNotice message={notice} />
       <Row>
         <Col xl={8}>
           <Card>
@@ -984,7 +1002,16 @@ const BankReconciliationView = () => {
                   </tbody>
                 </Table>
               )}
-              <Pager page={page} total={total} pageSize={pageSize} onPage={setPage} />
+              <Pager
+                page={{
+                  items: [],
+                  page: page,
+                  total: total,
+                  pageSize: pageSize,
+                  totalPages: Math.max(1, Math.ceil(total / pageSize)),
+                }}
+                onChange={setPage}
+              />
             </CardBody>
           </Card>
         </Col>
@@ -1129,7 +1156,7 @@ const InstallmentsView = () => {
     <React.Fragment>
       <MockNotice />
       <ErrorNotice error={error} />
-      <SuccessNotice notice={notice} />
+      <SuccessNotice message={notice} />
       <Row>
         <Col xl={8}>
           <Card>
@@ -1227,7 +1254,16 @@ const InstallmentsView = () => {
                   </tbody>
                 </Table>
               )}
-              <Pager page={page} total={total} pageSize={pageSize} onPage={setPage} />
+              <Pager
+                page={{
+                  items: [],
+                  page: page,
+                  total: total,
+                  pageSize: pageSize,
+                  totalPages: Math.max(1, Math.ceil(total / pageSize)),
+                }}
+                onChange={setPage}
+              />
               {view && (
                 <div className="border rounded p-3 mt-3">
                   <div className="d-flex flex-wrap justify-content-between align-items-center">
@@ -1538,7 +1574,7 @@ const DebtRemindersView = () => {
     <React.Fragment>
       <MockNotice />
       <ErrorNotice error={error} />
-      <SuccessNotice notice={notice} />
+      <SuccessNotice message={notice} />
       <Row>
         <Col xl={7}>
           <Card>
@@ -1641,7 +1677,16 @@ const DebtRemindersView = () => {
                   </tbody>
                 </Table>
               )}
-              <Pager page={logPage} total={logTotal} pageSize={pageSize} onPage={setLogPage} />
+              <Pager
+                page={{
+                  items: [],
+                  page: logPage,
+                  total: logTotal,
+                  pageSize: pageSize,
+                  totalPages: Math.max(1, Math.ceil(logTotal / pageSize)),
+                }}
+                onChange={setLogPage}
+              />
             </CardBody>
           </Card>
         </Col>
@@ -1804,7 +1849,7 @@ const AgencyPartnersView = () => {
     <React.Fragment>
       <MockNotice />
       <ErrorNotice error={error} />
-      <SuccessNotice notice={notice} />
+      <SuccessNotice message={notice} />
       <Row>
         <Col xl={8}>
           <Card>
@@ -2038,7 +2083,7 @@ const AgencyCollectionsView = () => {
     <React.Fragment>
       <MockNotice />
       <ErrorNotice error={error} />
-      <SuccessNotice notice={notice} />
+      <SuccessNotice message={notice} />
       <Row>
         <Col xl={8}>
           <Card>
@@ -2126,7 +2171,16 @@ const AgencyCollectionsView = () => {
                   </tbody>
                 </Table>
               )}
-              <Pager page={page} total={total} pageSize={pageSize} onPage={setPage} />
+              <Pager
+                page={{
+                  items: [],
+                  page: page,
+                  total: total,
+                  pageSize: pageSize,
+                  totalPages: Math.max(1, Math.ceil(total / pageSize)),
+                }}
+                onChange={setPage}
+              />
             </CardBody>
           </Card>
         </Col>
@@ -2256,7 +2310,7 @@ const AgencySettlementsView = () => {
     <React.Fragment>
       <MockNotice />
       <ErrorNotice error={error} />
-      <SuccessNotice notice={notice} />
+      <SuccessNotice message={notice} />
       <Row>
         <Col xl={8}>
           <Card>

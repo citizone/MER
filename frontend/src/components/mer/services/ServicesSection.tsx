@@ -1,3 +1,5 @@
+"use client";
+
 import React, { useCallback, useEffect, useState } from "react";
 import {
   Alert,
@@ -159,7 +161,7 @@ const BookingsView = () => {
   return (
     <React.Fragment>
       <MockNotice />
-      {error && <ErrorNotice message={error} />}
+      {error && <ErrorNotice error={error} />}
       {success && <SuccessNotice message={success} />}
       <Row>
         <Col xl={8}>
@@ -467,7 +469,7 @@ const OfferingsView = () => {
   return (
     <React.Fragment>
       <MockNotice />
-      {error && <ErrorNotice message={error} />}
+      {error && <ErrorNotice error={error} />}
       {success && <SuccessNotice message={success} />}
       <Row>
         <Col xl={8}>
@@ -634,7 +636,7 @@ const RemindersView = () => {
   return (
     <React.Fragment>
       <MockNotice />
-      {error && <ErrorNotice message={error} />}
+      {error && <ErrorNotice error={error} />}
       {success && <SuccessNotice message={success} />}
       <Alert color="info">
         Module này quản lý <strong>bản ghi nhắc lịch</strong> (kênh, thời điểm,

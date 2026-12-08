@@ -1,3 +1,5 @@
+"use client";
+
 import React, { useCallback, useEffect, useState } from "react";
 import {
   Alert,
@@ -140,7 +142,7 @@ const ProductsView = () => {
   return (
     <React.Fragment>
       <MockNotice />
-      {error && <ErrorNotice message={error} />}
+      {error && <ErrorNotice error={error} />}
       {success && <SuccessNotice message={success} />}
       <Row>
         <Col xl={selected ? 6 : 8}>
@@ -794,7 +796,7 @@ const SearchView = () => {
   return (
     <React.Fragment>
       <MockNotice />
-      {error && <ErrorNotice message={error} />}
+      {error && <ErrorNotice error={error} />}
       <Row>
         <Col xl={4}>
           <Card>
@@ -929,7 +931,7 @@ const FacetsView = () => {
   return (
     <React.Fragment>
       <MockNotice />
-      {error && <ErrorNotice message={error} />}
+      {error && <ErrorNotice error={error} />}
       <Card>
         <CardBody>
           <h5 className="card-title mb-3">Tổng quan bộ lọc (facets)</h5>
@@ -1018,7 +1020,7 @@ const SkuRulesView = () => {
   return (
     <React.Fragment>
       <MockNotice />
-      {error && <ErrorNotice message={error} />}
+      {error && <ErrorNotice error={error} />}
       {success && <SuccessNotice message={success} />}
       <Row>
         <Col xl={7}>

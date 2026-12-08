@@ -1,3 +1,5 @@
+"use client";
+
 import React, { useCallback, useEffect, useState } from "react";
 import {
   Alert,
@@ -157,7 +159,7 @@ const PaymentsView = () => {
   return (
     <React.Fragment>
       <MockNotice />
-      {error && <ErrorNotice message={error} />}
+      {error && <ErrorNotice error={error} />}
       {success && <SuccessNotice message={success} />}
       <Row>
         <Col xl={7}>
@@ -520,7 +522,7 @@ const EInvoicesView = () => {
   return (
     <React.Fragment>
       <MockNotice />
-      {error && <ErrorNotice message={error} />}
+      {error && <ErrorNotice error={error} />}
       {success && <SuccessNotice message={success} />}
       <Row>
         <Col xl={7}>
@@ -853,7 +855,7 @@ const CashRegistersView = () => {
   return (
     <React.Fragment>
       <MockNotice />
-      {error && <ErrorNotice message={error} />}
+      {error && <ErrorNotice error={error} />}
       {success && <SuccessNotice message={success} />}
       <Row>
         <Col xl={7}>
@@ -1099,7 +1101,7 @@ const ProvidersView = () => {
   return (
     <React.Fragment>
       <MockNotice />
-      {error && <ErrorNotice message={error} />}
+      {error && <ErrorNotice error={error} />}
       {success && <SuccessNotice message={success} />}
       <Alert color="warning">
         Màn hình này chỉ lưu <strong>thiết lập không nhạy cảm</strong> của nhà

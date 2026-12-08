@@ -1,3 +1,5 @@
+"use client";
+
 import React, { useCallback, useEffect, useState } from "react";
 import {
   Badge,
@@ -135,7 +137,7 @@ const OrdersView = () => {
   return (
     <React.Fragment>
       <MockNotice />
-      {error && <ErrorNotice message={error} />}
+      {error && <ErrorNotice error={error} />}
       {success && <SuccessNotice message={success} />}
       <Row>
         <Col xl={8}>
@@ -357,7 +359,7 @@ const TicketsView = () => {
   return (
     <React.Fragment>
       <MockNotice />
-      {error && <ErrorNotice message={error} />}
+      {error && <ErrorNotice error={error} />}
       {success && <SuccessNotice message={success} />}
       <Card>
         <CardBody>
@@ -543,7 +545,7 @@ const RecipesView = () => {
   return (
     <React.Fragment>
       <MockNotice />
-      {error && <ErrorNotice message={error} />}
+      {error && <ErrorNotice error={error} />}
       {success && <SuccessNotice message={success} />}
       <Row>
         <Col xl={7}>
@@ -693,7 +695,7 @@ const TablesView = () => {
   return (
     <React.Fragment>
       <MockNotice />
-      {error && <ErrorNotice message={error} />}
+      {error && <ErrorNotice error={error} />}
       {success && <SuccessNotice message={success} />}
       <Row>
         <Col xl={7}>
@@ -899,7 +901,7 @@ const AreasView = () => {
   return (
     <React.Fragment>
       <MockNotice />
-      {error && <ErrorNotice message={error} />}
+      {error && <ErrorNotice error={error} />}
       {success && <SuccessNotice message={success} />}
       <Row>
         <Col xl={7}>

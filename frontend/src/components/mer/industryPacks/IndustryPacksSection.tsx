@@ -1,3 +1,5 @@
+"use client";
+
 import React, { useCallback, useEffect, useState } from "react";
 import {
   Badge,
@@ -69,7 +71,7 @@ const PacksView = () => {
   return (
     <React.Fragment>
       <MockNotice />
-      {error && <ErrorNotice message={error} />}
+      {error && <ErrorNotice error={error} />}
       {success && <SuccessNotice message={success} />}
       {!packs ? (
         <Spinner size="sm" />
@@ -205,7 +207,7 @@ const CompareView = () => {
   return (
     <React.Fragment>
       <MockNotice />
-      {error && <ErrorNotice message={error} />}
+      {error && <ErrorNotice error={error} />}
       <Card>
         <CardBody>
           <h5 className="card-title mb-3">So sánh hai gói ngành</h5>
@@ -331,7 +333,7 @@ const ConfigurationView = () => {
   return (
     <React.Fragment>
       <MockNotice />
-      {error && <ErrorNotice message={error} />}
+      {error && <ErrorNotice error={error} />}
       {!config ? (
         <Spinner size="sm" />
       ) : (
@@ -426,7 +428,7 @@ const ApplicationsView = () => {
   return (
     <React.Fragment>
       <MockNotice />
-      {error && <ErrorNotice message={error} />}
+      {error && <ErrorNotice error={error} />}
       <Card>
         <CardBody>
           <h5 className="card-title mb-3">Lịch sử áp dụng gói</h5>

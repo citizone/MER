@@ -58,7 +58,10 @@ export function SuccessNotice({ message }: { message: string | null }) {
   );
 }
 
-export function errText(e: unknown, fallback: string): string {
+export function errText(
+  e: unknown,
+  fallback: string = "Đã xảy ra lỗi, vui lòng thử lại."
+): string {
   return (e as any)?.message || fallback;
 }
 

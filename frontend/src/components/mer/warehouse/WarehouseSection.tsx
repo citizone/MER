@@ -113,7 +113,7 @@ const ZonesView = () => {
     <React.Fragment>
       <MockNotice />
       <ErrorNotice error={error} />
-      <SuccessNotice notice={notice} />
+      <SuccessNotice message={notice} />
       <Row>
         <Col xl={8}>
           <Card>
@@ -254,7 +254,7 @@ const BinsView = () => {
     <React.Fragment>
       <MockNotice />
       <ErrorNotice error={error} />
-      <SuccessNotice notice={notice} />
+      <SuccessNotice message={notice} />
       <Row>
         <Col xl={8}>
           <Card>
@@ -412,7 +412,7 @@ const AssignmentsView = () => {
     <React.Fragment>
       <MockNotice />
       <ErrorNotice error={error} />
-      <SuccessNotice notice={notice} />
+      <SuccessNotice message={notice} />
       <Row>
         <Col xl={8}>
           <Card>
@@ -474,7 +474,16 @@ const AssignmentsView = () => {
                   </tbody>
                 </Table>
               )}
-              <Pager page={page} total={total} pageSize={pageSize} onPage={setPage} />
+              <Pager
+                page={{
+                  items: [],
+                  page: page,
+                  total: total,
+                  pageSize: pageSize,
+                  totalPages: Math.max(1, Math.ceil(total / pageSize)),
+                }}
+                onChange={setPage}
+              />
             </CardBody>
           </Card>
         </Col>
@@ -623,7 +632,16 @@ const PutawayView = () => {
               </tbody>
             </Table>
           )}
-          <Pager page={page} total={total} pageSize={pageSize} onPage={setPage} />
+          <Pager
+            page={{
+              items: [],
+              page: page,
+              total: total,
+              pageSize: pageSize,
+              totalPages: Math.max(1, Math.ceil(total / pageSize)),
+            }}
+            onChange={setPage}
+          />
         </CardBody>
       </Card>
     </React.Fragment>
@@ -709,7 +727,7 @@ const PickTasksView = () => {
     <React.Fragment>
       <MockNotice />
       <ErrorNotice error={error} />
-      <SuccessNotice notice={notice} />
+      <SuccessNotice message={notice} />
       <Card>
         <CardBody>
           <h5 className="card-title">Nhiệm vụ lấy hàng (picking)</h5>
@@ -834,7 +852,16 @@ const PickTasksView = () => {
               </tbody>
             </Table>
           )}
-          <Pager page={page} total={total} pageSize={pageSize} onPage={setPage} />
+          <Pager
+            page={{
+              items: [],
+              page: page,
+              total: total,
+              pageSize: pageSize,
+              totalPages: Math.max(1, Math.ceil(total / pageSize)),
+            }}
+            onChange={setPage}
+          />
         </CardBody>
       </Card>
 
@@ -1011,7 +1038,7 @@ const CountSessionsView = () => {
     <React.Fragment>
       <MockNotice />
       <ErrorNotice error={error} />
-      <SuccessNotice notice={notice} />
+      <SuccessNotice message={notice} />
       <Row>
         <Col xl={7}>
           <Card>
@@ -1074,7 +1101,16 @@ const CountSessionsView = () => {
                   </tbody>
                 </Table>
               )}
-              <Pager page={page} total={total} pageSize={pageSize} onPage={setPage} />
+              <Pager
+                page={{
+                  items: [],
+                  page: page,
+                  total: total,
+                  pageSize: pageSize,
+                  totalPages: Math.max(1, Math.ceil(total / pageSize)),
+                }}
+                onChange={setPage}
+              />
               {selected && (
                 <div className="border rounded p-3 mt-3">
                   <div className="d-flex justify-content-between align-items-center">

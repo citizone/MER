@@ -210,7 +210,7 @@ const CarriersView = () => {
     <React.Fragment>
       <MockNotice />
       <ErrorNotice error={error} />
-      <SuccessNotice notice={notice} />
+      <SuccessNotice message={notice} />
       <Row>
         <Col xl={7}>
           <Card>
@@ -481,7 +481,7 @@ const RateTablesView = () => {
     <React.Fragment>
       <MockNotice />
       <ErrorNotice error={error} />
-      <SuccessNotice notice={notice} />
+      <SuccessNotice message={notice} />
       <Row>
         <Col xl={5}>
           <Card>
@@ -709,7 +709,7 @@ const PromisesView = () => {
     <React.Fragment>
       <MockNotice />
       <ErrorNotice error={error} />
-      <SuccessNotice notice={notice} />
+      <SuccessNotice message={notice} />
       <Row>
         <Col xl={5}>
           <Card>
@@ -1108,7 +1108,7 @@ const ShipmentsView = () => {
     <React.Fragment>
       <MockNotice />
       <ErrorNotice error={error} />
-      <SuccessNotice notice={notice} />
+      <SuccessNotice message={notice} />
       <Card>
         <CardBody>
           <div className="d-flex flex-wrap align-items-center justify-content-between mb-3">
@@ -1210,7 +1210,16 @@ const ShipmentsView = () => {
               </tbody>
             </Table>
           )}
-          <Pager page={page} total={total} pageSize={pageSize} onPage={setPage} />
+          <Pager
+            page={{
+              items: [],
+              page: page,
+              total: total,
+              pageSize: pageSize,
+              totalPages: Math.max(1, Math.ceil(total / pageSize)),
+            }}
+            onChange={setPage}
+          />
         </CardBody>
       </Card>
 
@@ -1491,7 +1500,7 @@ const LabelBatchesView = () => {
     <React.Fragment>
       <MockNotice />
       <ErrorNotice error={error} />
-      <SuccessNotice notice={notice} />
+      <SuccessNotice message={notice} />
       <Row>
         <Col xl={6}>
           <Card>
@@ -1672,7 +1681,7 @@ const CodReconciliationsView = () => {
     <React.Fragment>
       <MockNotice />
       <ErrorNotice error={error} />
-      <SuccessNotice notice={notice} />
+      <SuccessNotice message={notice} />
       <Row>
         <Col xl={8}>
           <Card>
@@ -1766,7 +1775,16 @@ const CodReconciliationsView = () => {
                   </tbody>
                 </Table>
               )}
-              <Pager page={page} total={total} pageSize={pageSize} onPage={setPage} />
+              <Pager
+                page={{
+                  items: [],
+                  page: page,
+                  total: total,
+                  pageSize: pageSize,
+                  totalPages: Math.max(1, Math.ceil(total / pageSize)),
+                }}
+                onChange={setPage}
+              />
             </CardBody>
           </Card>
         </Col>
@@ -1901,7 +1919,7 @@ const RoutingRulesView = () => {
     <React.Fragment>
       <MockNotice />
       <ErrorNotice error={error} />
-      <SuccessNotice notice={notice} />
+      <SuccessNotice message={notice} />
       <Row>
         <Col xl={8}>
           <Card>

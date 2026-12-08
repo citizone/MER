@@ -191,7 +191,7 @@ const AccountsView = () => {
     <React.Fragment>
       <MockNotice />
       <ErrorNotice error={error} />
-      <SuccessNotice notice={notice} />
+      <SuccessNotice message={notice} />
       <Row>
         <Col xl={8}>
           <Card>
@@ -259,7 +259,16 @@ const AccountsView = () => {
                   </tbody>
                 </Table>
               )}
-              <Pager page={page} total={total} pageSize={pageSize} onPage={setPage} />
+              <Pager
+                page={{
+                  items: [],
+                  page: page,
+                  total: total,
+                  pageSize: pageSize,
+                  totalPages: Math.max(1, Math.ceil(total / pageSize)),
+                }}
+                onChange={setPage}
+              />
             </CardBody>
           </Card>
         </Col>
@@ -387,7 +396,7 @@ const PurchaseOrdersView = () => {
     <React.Fragment>
       <MockNotice />
       <ErrorNotice error={error} />
-      <SuccessNotice notice={notice} />
+      <SuccessNotice message={notice} />
       <Card>
         <CardBody>
           <h5 className="card-title">Đơn mua của nhà cung cấp (góc nhìn portal)</h5>
@@ -462,7 +471,16 @@ const PurchaseOrdersView = () => {
               </tbody>
             </Table>
           )}
-          <Pager page={page} total={total} pageSize={pageSize} onPage={setPage} />
+          <Pager
+            page={{
+              items: [],
+              page: page,
+              total: total,
+              pageSize: pageSize,
+              totalPages: Math.max(1, Math.ceil(total / pageSize)),
+            }}
+            onChange={setPage}
+          />
         </CardBody>
       </Card>
 
@@ -605,7 +623,7 @@ const AsnView = () => {
     <React.Fragment>
       <MockNotice />
       <ErrorNotice error={error} />
-      <SuccessNotice notice={notice} />
+      <SuccessNotice message={notice} />
       <Row>
         <Col xl={8}>
           <Card>
@@ -657,7 +675,16 @@ const AsnView = () => {
                   </tbody>
                 </Table>
               )}
-              <Pager page={page} total={total} pageSize={pageSize} onPage={setPage} />
+              <Pager
+                page={{
+                  items: [],
+                  page: page,
+                  total: total,
+                  pageSize: pageSize,
+                  totalPages: Math.max(1, Math.ceil(total / pageSize)),
+                }}
+                onChange={setPage}
+              />
             </CardBody>
           </Card>
         </Col>
@@ -826,7 +853,7 @@ const DocumentsView = () => {
     <React.Fragment>
       <MockNotice />
       <ErrorNotice error={error} />
-      <SuccessNotice notice={notice} />
+      <SuccessNotice message={notice} />
       <Card>
         <CardBody>
           <h5 className="card-title">Chứng từ nhà cung cấp</h5>
@@ -932,7 +959,16 @@ const DocumentsView = () => {
               </tbody>
             </Table>
           )}
-          <Pager page={page} total={total} pageSize={pageSize} onPage={setPage} />
+          <Pager
+            page={{
+              items: [],
+              page: page,
+              total: total,
+              pageSize: pageSize,
+              totalPages: Math.max(1, Math.ceil(total / pageSize)),
+            }}
+            onChange={setPage}
+          />
         </CardBody>
       </Card>
 
@@ -1197,7 +1233,16 @@ const ConfirmationsView = () => {
               </tbody>
             </Table>
           )}
-          <Pager page={page} total={total} pageSize={pageSize} onPage={setPage} />
+          <Pager
+            page={{
+              items: [],
+              page: page,
+              total: total,
+              pageSize: pageSize,
+              totalPages: Math.max(1, Math.ceil(total / pageSize)),
+            }}
+            onChange={setPage}
+          />
         </CardBody>
       </Card>
     </React.Fragment>
@@ -1294,7 +1339,16 @@ const NotificationsView = () => {
               </tbody>
             </Table>
           )}
-          <Pager page={page} total={total} pageSize={pageSize} onPage={setPage} />
+          <Pager
+            page={{
+              items: [],
+              page: page,
+              total: total,
+              pageSize: pageSize,
+              totalPages: Math.max(1, Math.ceil(total / pageSize)),
+            }}
+            onChange={setPage}
+          />
         </CardBody>
       </Card>
     </React.Fragment>

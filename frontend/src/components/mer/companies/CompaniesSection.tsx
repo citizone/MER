@@ -170,7 +170,7 @@ const CompaniesView = () => {
     <React.Fragment>
       <MockNotice />
       <ErrorNotice error={error} />
-      <SuccessNotice notice={notice} />
+      <SuccessNotice message={notice} />
       <Row>
         <Col xl={8}>
           <Card>
@@ -257,7 +257,16 @@ const CompaniesView = () => {
                   </tbody>
                 </Table>
               )}
-              <Pager page={page} total={total} pageSize={pageSize} onPage={setPage} />
+              <Pager
+                page={{
+                  items: [],
+                  page: page,
+                  total: total,
+                  pageSize: pageSize,
+                  totalPages: Math.max(1, Math.ceil(total / pageSize)),
+                }}
+                onChange={setPage}
+              />
               {subsOf && subsidiaries && (
                 <div className="border rounded p-3 mt-3">
                   <div className="d-flex justify-content-between">
@@ -474,7 +483,7 @@ const IntercompanyView = () => {
     <React.Fragment>
       <MockNotice />
       <ErrorNotice error={error} />
-      <SuccessNotice notice={notice} />
+      <SuccessNotice message={notice} />
       <Row>
         <Col xl={8}>
           <Card>
@@ -536,7 +545,16 @@ const IntercompanyView = () => {
                   </tbody>
                 </Table>
               )}
-              <Pager page={page} total={total} pageSize={pageSize} onPage={setPage} />
+              <Pager
+                page={{
+                  items: [],
+                  page: page,
+                  total: total,
+                  pageSize: pageSize,
+                  totalPages: Math.max(1, Math.ceil(total / pageSize)),
+                }}
+                onChange={setPage}
+              />
             </CardBody>
           </Card>
         </Col>
@@ -828,7 +846,7 @@ const PointsSettlementsView = () => {
     <React.Fragment>
       <MockNotice />
       <ErrorNotice error={error} />
-      <SuccessNotice notice={notice} />
+      <SuccessNotice message={notice} />
       <Row>
         <Col xl={8}>
           <Card>
@@ -877,7 +895,16 @@ const PointsSettlementsView = () => {
                   </tbody>
                 </Table>
               )}
-              <Pager page={page} total={total} pageSize={pageSize} onPage={setPage} />
+              <Pager
+                page={{
+                  items: [],
+                  page: page,
+                  total: total,
+                  pageSize: pageSize,
+                  totalPages: Math.max(1, Math.ceil(total / pageSize)),
+                }}
+                onChange={setPage}
+              />
             </CardBody>
           </Card>
         </Col>

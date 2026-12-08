@@ -185,7 +185,7 @@ const SuppliersView = () => {
     <React.Fragment>
       <MockNotice />
       <ErrorNotice error={error} />
-      <SuccessNotice notice={notice} />
+      <SuccessNotice message={notice} />
       <Row>
         <Col xl={8}>
           <Card>
@@ -264,7 +264,16 @@ const SuppliersView = () => {
                   </tbody>
                 </Table>
               )}
-              <Pager page={page} total={total} pageSize={pageSize} onPage={setPage} />
+              <Pager
+                page={{
+                  items: [],
+                  page: page,
+                  total: total,
+                  pageSize: pageSize,
+                  totalPages: Math.max(1, Math.ceil(total / pageSize)),
+                }}
+                onChange={setPage}
+              />
               {editing && (
                 <div className="border rounded p-3 mt-3">
                   <h6>Sửa nhà cung cấp {editing.code}</h6>
@@ -568,7 +577,7 @@ const OrdersView = () => {
     <React.Fragment>
       <MockNotice />
       <ErrorNotice error={error} />
-      <SuccessNotice notice={notice} />
+      <SuccessNotice message={notice} />
       <Card>
         <CardBody>
           <h5 className="card-title">Đơn mua hàng (PO)</h5>
@@ -657,7 +666,16 @@ const OrdersView = () => {
               </tbody>
             </Table>
           )}
-          <Pager page={page} total={total} pageSize={pageSize} onPage={setPage} />
+          <Pager
+            page={{
+              items: [],
+              page: page,
+              total: total,
+              pageSize: pageSize,
+              totalPages: Math.max(1, Math.ceil(total / pageSize)),
+            }}
+            onChange={setPage}
+          />
           {selected && (
             <div className="border rounded p-3 mt-3">
               <div className="d-flex flex-wrap justify-content-between align-items-center">
@@ -989,7 +1007,16 @@ const ReceiptsView = () => {
               </tbody>
             </Table>
           )}
-          <Pager page={page} total={total} pageSize={pageSize} onPage={setPage} />
+          <Pager
+            page={{
+              items: [],
+              page: page,
+              total: total,
+              pageSize: pageSize,
+              totalPages: Math.max(1, Math.ceil(total / pageSize)),
+            }}
+            onChange={setPage}
+          />
         </CardBody>
       </Card>
     </React.Fragment>
@@ -1097,7 +1124,16 @@ const DraftReceiptsView = () => {
               </tbody>
             </Table>
           )}
-          <Pager page={page} total={total} pageSize={pageSize} onPage={setPage} />
+          <Pager
+            page={{
+              items: [],
+              page: page,
+              total: total,
+              pageSize: pageSize,
+              totalPages: Math.max(1, Math.ceil(total / pageSize)),
+            }}
+            onChange={setPage}
+          />
         </CardBody>
       </Card>
     </React.Fragment>
