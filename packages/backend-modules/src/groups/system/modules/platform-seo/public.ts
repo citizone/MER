@@ -8,7 +8,24 @@ export {
   MockSearchProvider,
   type SearchProvider,
 } from "./application/search-provider";
+export { PlatformSeoVisibilityService } from "./application/platform-seo-visibility.service";
+export {
+  InMemoryPlatformSeoVisibilityStore,
+  type PlatformSeoVisibilityStore,
+} from "./application/platform-seo-visibility-store";
+export {
+  MockGbpProvider,
+  gbpRemoteLocationId,
+  type GbpProvider,
+  type GbpRemoteLocation,
+} from "./application/gbp-provider";
+export {
+  MockSerpProvider,
+  type SerpProvider,
+  type SerpAppearanceRow,
+} from "./application/serp-provider";
 export * from "./domain/platform-seo";
+export * from "./domain/visibility";
 export * from "./domain/metadata";
 export * from "./domain/redirects";
 export * from "./domain/sitemap";

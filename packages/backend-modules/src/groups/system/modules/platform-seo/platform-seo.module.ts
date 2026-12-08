@@ -7,7 +7,12 @@ import { ProductSeoService } from "../../../ecommerce/modules/product-seo/applic
 import { PlatformSeoService } from "./application/platform-seo.service";
 import { InMemoryPlatformSeoStore } from "./application/platform-seo-store";
 import { MockSearchProvider } from "./application/search-provider";
+import { PlatformSeoVisibilityService } from "./application/platform-seo-visibility.service";
+import { InMemoryPlatformSeoVisibilityStore } from "./application/platform-seo-visibility-store";
+import { MockGbpProvider } from "./application/gbp-provider";
+import { MockSerpProvider } from "./application/serp-provider";
 import { PlatformSeoController } from "./presentation/http/platform-seo.controller";
+import { PlatformSeoVisibilityController } from "./presentation/http/platform-seo-visibility.controller";
 
 /**
  * Platform SEO & Google Search Foundation. A system-group module:
@@ -20,7 +25,7 @@ import { PlatformSeoController } from "./presentation/http/platform-seo.controll
  */
 @Module({
   imports: [AuditActivityModule, ProductSeoModule],
-  controllers: [PlatformSeoController],
+  controllers: [PlatformSeoController, PlatformSeoVisibilityController],
   providers: [
     { provide: OutboxStore, useFactory: () => new OutboxStore() },
     {
@@ -39,7 +44,24 @@ import { PlatformSeoController } from "./presentation/http/platform-seo.controll
           productSeo,
         ),
     },
+    {
+      provide: PlatformSeoVisibilityService,
+      inject: [PlatformSeoService, AuditStore, OutboxStore],
+      useFactory: (
+        platformSeo: PlatformSeoService,
+        audit: AuditStore,
+        outbox: OutboxStore,
+      ) =>
+        new PlatformSeoVisibilityService(
+          platformSeo,
+          new InMemoryPlatformSeoVisibilityStore(),
+          audit,
+          outbox,
+          new MockGbpProvider(),
+          new MockSerpProvider(),
+        ),
+    },
   ],
-  exports: [PlatformSeoService],
+  exports: [PlatformSeoService, PlatformSeoVisibilityService],
 })
 export class PlatformSeoModule {}
