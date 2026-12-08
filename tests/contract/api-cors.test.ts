@@ -68,6 +68,12 @@ test("cors: no Origin header passes; production without config fails closed", ()
 	assert.equal(isOriginAllowed("https://anything.example", bare), false);
 	const dev = { NODE_ENV: "development" };
 	assert.equal(isOriginAllowed("http://localhost:3000", dev), true);
+	// Laptop local-dev ports (ARCH-29): storefront + admin console.
+	assert.equal(isOriginAllowed("http://localhost:13000", dev), true);
+	assert.equal(isOriginAllowed("http://localhost:13002", dev), true);
+	assert.equal(isOriginAllowed("http://127.0.0.1:13002", dev), true);
+	// An arbitrary localhost port is still not an allowed origin.
+	assert.equal(isOriginAllowed("http://localhost:9999", dev), false);
 });
 
 test("cors: built options carry credentials + ARCH-03 headers", () => {

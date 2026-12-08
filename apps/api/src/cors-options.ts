@@ -30,10 +30,19 @@ export interface CorsEnv {
 	NODE_ENV?: string;
 }
 
+// Non-production fallback only (reached when neither an explicit
+// list nor DOMAIN is configured): the template's default dev port
+// plus the laptop local-dev ports (ARCH-29 — storefront 13000,
+// admin console 13002). Production never reaches this list: with no
+// configuration it fails closed instead (see allowedOriginsFromEnv).
 const DEV_ORIGINS: readonly string[] = [
 	"http://localhost:3000",
 	"http://localhost:3001",
+	"http://localhost:13000",
+	"http://localhost:13002",
 	"http://127.0.0.1:3000",
+	"http://127.0.0.1:13000",
+	"http://127.0.0.1:13002",
 ];
 
 function splitList(value: string | undefined): string[] {
