@@ -12,6 +12,7 @@ import type {
 	PosOrderReturnedPayload,
 } from "@mer/backend-platform/src/events/event-registry";
 import { CatalogInventoryService } from "../../../../supply/modules/catalog-inventory/public";
+import { ManageProducts } from "../../../../ecommerce/modules/catalog/public";
 import { CustomerCrmService } from "../../customer-crm/public";
 import { PerformanceService } from "../../../../people/modules/performance/public";
 import {
@@ -55,6 +56,13 @@ export interface PosCheckoutDeps {
 	 * component (per-component warranty terms) in support-warranty.
 	 */
 	warranty?: SupportWarrantyService;
+	/**
+	 * PIM-02 (Phase-2 Batch 11): when wired, a checkout line whose
+	 * SKU is a catalog combo product is sold as the combo — the
+	 * combo's own price, a component snapshot on the order line, and
+	 * stock issued against the components instead of the combo SKU.
+	 */
+	catalog?: ManageProducts;
 }
 
 export interface CheckoutInput {
@@ -140,7 +148,48 @@ export class PosCheckoutService {
 		const customer = input.customerId
 			? crm.resolveCustomer(tenantId, input.customerId)
 			: crm.getOrCreateWalkIn(tenantId);
-		const totals = computeOrderTotals(input.lines, vatRate);
+		// PIM-02: combo lines are expanded against the catalog
+		// definition before totals: the line keeps the combo SKU and
+		// takes the combo's own price, and it carries the component
+		// snapshot every later stock movement (issue now, return
+		// later) is derived from. A combo outside its effective
+		// window cannot be sold as a combo at all.
+		const expandedLines: OrderLineInput[] = [];
+		for (const line of input.lines) {
+			const combo =
+				this.deps.catalog &&
+				(line.lineType === undefined || line.lineType === "goods")
+					? await this.deps.catalog.resolveComboBySku(
+							tenantId,
+							line.sku,
+						)
+					: undefined;
+			if (!combo) {
+				expandedLines.push(line);
+				continue;
+			}
+			if (!combo.active) {
+				throw new ApiError(
+					"COMBO_NOT_ACTIVE",
+					`Combo ${combo.product.sku} is outside its effective window`,
+					409,
+					{ sku: combo.product.sku },
+				);
+			}
+			expandedLines.push({
+				...line,
+				name: line.name ?? combo.product.name,
+				unitPrice: combo.comboSpec.price,
+				comboComponents: combo.comboSpec.components.map(
+					(component) => ({
+						sku: component.sku,
+						quantity: component.quantity,
+					}),
+				),
+				comboVersion: combo.comboSpec.version,
+			});
+		}
+		const totals = computeOrderTotals(expandedLines, vatRate);
 		// GAP-18: agency-collection lines carry third-party money. They
 		// are validated up front (partner + bill reference + the finance
 		// module wired) and, like digital-service lines, never touch
@@ -168,6 +217,18 @@ export class PosCheckoutService {
 		for (const line of totals.lines) {
 			if (line.lineType !== undefined && line.lineType !== "goods")
 				continue;
+			// PIM-02: a combo line reserves its components, never the
+			// combo SKU itself (the combo holds no stock of its own).
+			if (line.comboComponents) {
+				for (const component of line.comboComponents) {
+					required.set(
+						component.sku,
+						(required.get(component.sku) ?? 0) +
+							component.quantity * line.quantity,
+					);
+				}
+				continue;
+			}
 			required.set(
 				line.sku,
 				(required.get(line.sku) ?? 0) + line.quantity,
@@ -246,17 +307,28 @@ export class PosCheckoutService {
 						line.lineType !== "goods"
 					)
 						continue;
-					inventory.issueStock(tenantId, {
-						warehouseId: input.warehouseId,
-						sku: line.sku,
-						quantity: line.quantity,
-						referenceType: "pos-order",
-						referenceId: orderId,
-						actorId: input.actorId,
-						correlationId,
-						emitSideEffects: false,
-					});
-					deducted.push({ sku: line.sku, quantity: line.quantity });
+					// PIM-02: combo lines issue every component; the
+					// deducted list (compensation + audit below) is
+					// per component SKU, exactly what moved.
+					const issues = line.comboComponents
+						? line.comboComponents.map((component) => ({
+								sku: component.sku,
+								quantity: component.quantity * line.quantity,
+							}))
+						: [{ sku: line.sku, quantity: line.quantity }];
+					for (const issue of issues) {
+						inventory.issueStock(tenantId, {
+							warehouseId: input.warehouseId,
+							sku: issue.sku,
+							quantity: issue.quantity,
+							referenceType: "pos-order",
+							referenceId: orderId,
+							actorId: input.actorId,
+							correlationId,
+							emitSideEffects: false,
+						});
+						deducted.push(issue);
+					}
 				}
 			});
 
@@ -833,31 +905,45 @@ export class PosCheckoutService {
 		const returnId = randomUUID();
 
 		for (const line of input.lines) {
-			inventory.returnStock(tenantId, {
-				warehouseId: order.warehouseId,
-				sku: line.sku,
-				quantity: line.quantity,
-				referenceType: "pos-return",
-				referenceId: returnId,
-				reason,
-				actorId: input.actorId,
-				correlationId,
-				emitSideEffects: false,
-			});
-			audit.append({
-				tenantId: order.tenantId,
-				actorId: input.actorId,
-				action: "inventory.stock-adjusted",
-				objectType: "stock-movement",
-				objectId: returnId,
-				correlationId,
-				after: {
+			// PIM-02: returning a combo restores its components by
+			// the sale-time snapshot — exactly the quantities the
+			// sale issued, never the combo SKU itself.
+			const orderLine = order.lines.find(
+				(entry) => entry.sku === line.sku,
+			);
+			const restores = orderLine?.comboComponents
+				? orderLine.comboComponents.map((component) => ({
+						sku: component.sku,
+						quantity: component.quantity * line.quantity,
+					}))
+				: [{ sku: line.sku, quantity: line.quantity }];
+			for (const restore of restores) {
+				inventory.returnStock(tenantId, {
 					warehouseId: order.warehouseId,
-					sku: line.sku,
-					movementType: "return",
-					quantityDelta: line.quantity,
-				},
-			});
+					sku: restore.sku,
+					quantity: restore.quantity,
+					referenceType: "pos-return",
+					referenceId: returnId,
+					reason,
+					actorId: input.actorId,
+					correlationId,
+					emitSideEffects: false,
+				});
+				audit.append({
+					tenantId: order.tenantId,
+					actorId: input.actorId,
+					action: "inventory.stock-adjusted",
+					objectType: "stock-movement",
+					objectId: returnId,
+					correlationId,
+					after: {
+						warehouseId: order.warehouseId,
+						sku: restore.sku,
+						movementType: "return",
+						quantityDelta: restore.quantity,
+					},
+				});
+			}
 		}
 		const record = pos.recordReturn(tenantId, {
 			id: returnId,

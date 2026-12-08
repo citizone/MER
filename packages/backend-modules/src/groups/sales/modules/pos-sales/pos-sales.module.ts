@@ -38,6 +38,8 @@ import { PosSalesController } from "./presentation/http/pos-sales.controller";
  * POS sales of its warehouse, aggregated here from PosSalesService —
  * the wiring lives in this module because it is the one that owns
  * both sides (the GAP-15 composition pattern, no import cycle).
+ * Phase-2 Batch 11 (PIM-02) also passes the catalog into the
+ * checkout orchestrator so combo lines expand to their components.
  */
 @Module({
 	imports: [
@@ -99,6 +101,7 @@ import { PosSalesController } from "./presentation/http/pos-sales.controller";
 				PerformanceService,
 				FinanceReceivablesService,
 				SupportWarrantyService,
+				ManageProducts,
 			],
 			useFactory: (
 				pos: PosSalesService,
@@ -111,6 +114,7 @@ import { PosSalesController } from "./presentation/http/pos-sales.controller";
 				performance: PerformanceService,
 				finance: FinanceReceivablesService,
 				warranty: SupportWarrantyService,
+				catalog: ManageProducts,
 			) =>
 				new PosCheckoutService({
 					pos,
@@ -123,6 +127,7 @@ import { PosSalesController } from "./presentation/http/pos-sales.controller";
 					performance,
 					finance,
 					warranty,
+					catalog,
 				}),
 		},
 		{

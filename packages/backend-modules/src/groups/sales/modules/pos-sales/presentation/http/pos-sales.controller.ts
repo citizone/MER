@@ -226,6 +226,23 @@ export class PosSalesController {
 		};
 	}
 
+	/** PIM-02: whole combos still sellable at one warehouse, with the limiting components. */
+	@Get("products/:productId/combo-availability")
+	@SetMetadata(POS_SALES_PERMISSION, "pos-sales.read")
+	async comboAvailability(
+		@Param("orgId", new ParseUUIDPipe()) orgId: string,
+		@Param("productId", new ParseUUIDPipe()) productId: string,
+		@Query("warehouseId") warehouseId: string,
+	) {
+		return {
+			data: await this.pos.getComboAvailability(
+				orgId,
+				productId,
+				warehouseId,
+			),
+		};
+	}
+
 	@Post("orders/:orderId/returns")
 	@SetMetadata(POS_SALES_PERMISSION, "pos-sales.manage")
 	async processReturn(

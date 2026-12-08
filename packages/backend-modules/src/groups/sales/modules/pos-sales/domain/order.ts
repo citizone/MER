@@ -54,6 +54,16 @@ export interface OrderLineInput {
 	agencyPartnerId?: string;
 	/** GAP-18: bill / service reference at the partner (agency-collection lines). */
 	externalReference?: string;
+	/**
+	 * PIM-02: for a combo line, the component snapshot taken from the
+	 * combo definition at sale time — the component SKUs and how many
+	 * units of each ONE combo consumes. Stock moves against these
+	 * components (never against the combo SKU itself), and a return
+	 * of the combo restores exactly these quantities.
+	 */
+	comboComponents?: { sku: string; quantity: number }[];
+	/** PIM-02: combo definition version the snapshot was taken from. */
+	comboVersion?: number;
 }
 
 export interface OrderLine extends OrderLineInput {

@@ -515,6 +515,95 @@ export class PosSalesService {
 		};
 	}
 
+	/**
+	 * PIM-02: combo availability at one warehouse — how many whole
+	 * combos this warehouse can still sell, from the available stock
+	 * of every component, and which components limit the count. The
+	 * till shows this before offering the combo; the checkout itself
+	 * re-derives the components from the catalog definition, so the
+	 * number shown and the stock moved can never diverge.
+	 */
+	async getComboAvailability(
+		tenantId: string,
+		productId: string,
+		warehouseId: string,
+	): Promise<{
+		productId: string;
+		sku: string;
+		warehouseId: string;
+		price: number;
+		version: number;
+		active: boolean;
+		combosAvailable: number;
+		limitingSkus: string[];
+		components: {
+			sku: string;
+			quantity: number;
+			available: number;
+			combos: number;
+		}[];
+	}> {
+		if (!this.deps.catalog) {
+			throw new ApiError(
+				"COMBO_CATALOG_UNAVAILABLE",
+				"Combo availability requires the catalog module",
+				503,
+			);
+		}
+		if (!this.deps.inventory) {
+			throw new ApiError(
+				"COMBO_INVENTORY_UNAVAILABLE",
+				"Combo availability requires the inventory module",
+				503,
+			);
+		}
+		const product = await this.deps.catalog.get(tenantId, productId);
+		if (
+			(product.productType ?? "standard") !== "combo" ||
+			!product.comboSpec
+		) {
+			throw new ApiError(
+				"NOT_A_COMBO_PRODUCT",
+				`Product ${product.sku} is not a combo product`,
+				400,
+			);
+		}
+		const spec = product.comboSpec;
+		const components = spec.components.map((component) => {
+			const available = this.deps.inventory!.getBalance(
+				tenantId,
+				warehouseId,
+				component.sku,
+			).available;
+			return {
+				sku: component.sku,
+				quantity: component.quantity,
+				available,
+				combos: Math.floor(available / component.quantity),
+			};
+		});
+		const combosAvailable = Math.min(
+			...components.map((entry) => entry.combos),
+		);
+		const now = Date.now();
+		return {
+			productId: product.id,
+			sku: product.sku,
+			warehouseId,
+			price: spec.price,
+			version: spec.version,
+			active:
+				(spec.effectiveFrom === undefined ||
+					now >= spec.effectiveFrom) &&
+				(spec.effectiveTo === undefined || now < spec.effectiveTo),
+			combosAvailable,
+			limitingSkus: components
+				.filter((entry) => entry.combos === combosAvailable)
+				.map((entry) => entry.sku),
+			components,
+		};
+	}
+
 	getOrder(tenantId: string, orderId: string): PosOrder {
 		const order = this.store.findOrder(tenantId, orderId);
 		if (!order)
