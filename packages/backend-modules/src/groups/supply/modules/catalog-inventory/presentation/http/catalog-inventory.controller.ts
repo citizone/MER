@@ -1,6 +1,7 @@
 import {
 	Body,
 	Controller,
+	Delete,
 	Get,
 	Inject,
 	Param,
@@ -184,5 +185,98 @@ export class CatalogInventoryController {
 		@Body() body: { warehouseId: string; sku: string; threshold: number },
 	) {
 		return { data: this.inventory.setLowStockThreshold(orgId, body) };
+	}
+
+	// ── INV-EXPIRY-01: lots, per-category thresholds, FEFO ─────────────
+
+	@Post("lots")
+	@SetMetadata(CATALOG_INVENTORY_PERMISSION, "catalog-inventory.manage")
+	async receiveLot(
+		@Param("orgId", new ParseUUIDPipe()) orgId: string,
+		@Body()
+		body: MovementBody & { lotCode: string; expiryDate: number },
+	) {
+		return { data: this.inventory.receiveLotStock(orgId, body) };
+	}
+
+	@Get("lots")
+	@SetMetadata(CATALOG_INVENTORY_PERMISSION, "catalog-inventory.read")
+	async listLots(
+		@Param("orgId", new ParseUUIDPipe()) orgId: string,
+		@Query("warehouseId") warehouseId?: string,
+		@Query("sku") sku?: string,
+	) {
+		return { data: this.inventory.listLots(orgId, { warehouseId, sku }) };
+	}
+
+	@Post("expiry-thresholds")
+	@SetMetadata(CATALOG_INVENTORY_PERMISSION, "catalog-inventory.manage")
+	async setExpiryThreshold(
+		@Param("orgId", new ParseUUIDPipe()) orgId: string,
+		@Body() body: { categoryId: string; warningDays: number },
+	) {
+		return { data: this.inventory.setExpiryThreshold(orgId, body) };
+	}
+
+	@Get("expiry-thresholds")
+	@SetMetadata(CATALOG_INVENTORY_PERMISSION, "catalog-inventory.read")
+	async listExpiryThresholds(
+		@Param("orgId", new ParseUUIDPipe()) orgId: string,
+	) {
+		return { data: this.inventory.listExpiryThresholds(orgId) };
+	}
+
+	@Delete("expiry-thresholds/:categoryId")
+	@SetMetadata(CATALOG_INVENTORY_PERMISSION, "catalog-inventory.manage")
+	async deleteExpiryThreshold(
+		@Param("orgId", new ParseUUIDPipe()) orgId: string,
+		@Param("categoryId") categoryId: string,
+	) {
+		this.inventory.deleteExpiryThreshold(orgId, categoryId);
+		return { data: { deleted: true } };
+	}
+
+	@Get("expiry-report")
+	@SetMetadata(CATALOG_INVENTORY_PERMISSION, "catalog-inventory.read")
+	async expiryReport(
+		@Param("orgId", new ParseUUIDPipe()) orgId: string,
+		@Query("warehouseId") warehouseId?: string,
+		@Query("withinDays") withinDays?: string,
+	) {
+		return {
+			data: await this.inventory.getExpiryReport(orgId, {
+				warehouseId,
+				withinDays:
+					withinDays === undefined ? undefined : Number(withinDays),
+			}),
+		};
+	}
+
+	@Get("fefo-suggestion")
+	@SetMetadata(CATALOG_INVENTORY_PERMISSION, "catalog-inventory.read")
+	async fefoSuggestion(
+		@Param("orgId", new ParseUUIDPipe()) orgId: string,
+		@Query("warehouseId") warehouseId: string,
+		@Query("sku") sku: string,
+		@Query("quantity") quantity: string,
+	) {
+		return {
+			data: this.inventory.suggestFefoAllocation(orgId, {
+				warehouseId,
+				sku,
+				quantity: Number(quantity),
+			}),
+		};
+	}
+
+	@Post("expiry-scan")
+	@SetMetadata(CATALOG_INVENTORY_PERMISSION, "catalog-inventory.manage")
+	async expiryScan(
+		@Param("orgId", new ParseUUIDPipe()) orgId: string,
+		@Body() body: { actorId?: string; correlationId?: string },
+	) {
+		return {
+			data: await this.inventory.scanExpiryWarnings(orgId, body ?? {}),
+		};
 	}
 }

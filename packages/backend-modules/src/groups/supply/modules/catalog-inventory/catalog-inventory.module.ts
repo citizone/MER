@@ -3,8 +3,11 @@ import { AuditStore } from "@mer/backend-platform";
 import { AuditActivityModule } from "../../../system/modules/audit-activity/audit-activity.module";
 import { CatalogModule } from "../../../ecommerce/modules/catalog/catalog.module";
 import { ManageProducts } from "../../../ecommerce/modules/catalog/application/manage-products";
+import { BarcodeLabelService } from "./application/barcode-label.service";
 import { CatalogInventoryService } from "./application/catalog-inventory.service";
 import { InMemoryInventoryStore } from "./application/inventory-store";
+import { InMemoryLabelStore } from "./application/label-store";
+import { BarcodeLabelController } from "./presentation/http/barcode-label.controller";
 import { CatalogInventoryController } from "./presentation/http/catalog-inventory.controller";
 
 /**
@@ -18,14 +21,30 @@ import { CatalogInventoryController } from "./presentation/http/catalog-inventor
  * module wires its balance view into ManageProducts as the faceted
  * search stock lookup (the catalog module cannot import this one —
  * that would be a cycle — so the wiring provider lives here).
+ * Phase-2 Batch 10 adds the INV-EXPIRY-01 lot/expiry surface on the
+ * inventory service itself and the INV-BARCODE-01 label slice as a
+ * second controller + service over the same catalog lookup.
  */
 @Module({
 	imports: [AuditActivityModule, CatalogModule],
-	controllers: [CatalogInventoryController],
+	controllers: [CatalogInventoryController, BarcodeLabelController],
 	providers: [
 		{
 			provide: InMemoryInventoryStore,
 			useFactory: () => new InMemoryInventoryStore(),
+		},
+		{
+			provide: InMemoryLabelStore,
+			useFactory: () => new InMemoryLabelStore(),
+		},
+		{
+			provide: BarcodeLabelService,
+			inject: [InMemoryLabelStore, AuditStore, ManageProducts],
+			useFactory: (
+				store: InMemoryLabelStore,
+				audit: AuditStore,
+				catalog: ManageProducts,
+			) => new BarcodeLabelService(store, { audit, catalog }),
 		},
 		{
 			provide: CatalogInventoryService,
@@ -61,6 +80,11 @@ import { CatalogInventoryController } from "./presentation/http/catalog-inventor
 			},
 		},
 	],
-	exports: [CatalogInventoryService, InMemoryInventoryStore],
+	exports: [
+		CatalogInventoryService,
+		InMemoryInventoryStore,
+		BarcodeLabelService,
+		InMemoryLabelStore,
+	],
 })
 export class CatalogInventoryModule {}

@@ -10,8 +10,13 @@ import { OutboxStore } from "@mer/backend-platform/src/events/outbox";
 import type {
     ConditionStockReport,
     ConditionStockRow,
+    ExpiryReport,
+    ExpiryReportRow,
+    ExpiryThresholdRule,
+    FefoSuggestion,
     StockBalance,
     StockCondition,
+    StockLot,
     StockMovement,
     StockMovementType,
     Warehouse,
@@ -30,6 +35,26 @@ export interface InventoryCatalogLookup {
         sku: string,
     ): Promise<
         | { condition?: StockCondition; grading?: string }
+        | undefined
+    >;
+    /**
+     * INV-EXPIRY-01 / INV-BARCODE-01 (Phase-2 Batch 10): catalog facts
+     * for one SKU — category (expiry thresholds are configured per
+     * category) plus name/price (label payloads). Optional: inventory
+     * works without it, falling back to the tenant default threshold
+     * and SKU-only labels. Satisfied by ManageProducts.
+     */
+    resolveSkuCatalogInfo?(
+        tenantId: string,
+        sku: string,
+    ): Promise<
+        | {
+              productId: string;
+              variantId?: string;
+              name: string;
+              categoryId?: string;
+              price?: number;
+          }
         | undefined
     >;
 }
@@ -375,7 +400,41 @@ export class CatalogInventoryService {
                 },
             );
         }
-        return this.applyMovement(tenantId, "issue", input, -quantity, 0);
+        // INV-EXPIRY-01: expired lot stock is physically present but
+        // must never be sold. This is the check the POS checkout path
+        // inherits, because checkout issues stock through here — the
+        // sale is blocked with a precise reason instead of silently
+        // promising dead stock.
+        const expired = this.expiredLotQuantity(
+            tenantId,
+            input.warehouseId,
+            balance.sku,
+            Date.now(),
+        );
+        if (expired > 0 && quantity > balance.available - expired) {
+            throw new ApiError(
+                "STOCK_EXPIRED",
+                `Available stock for SKU ${balance.sku} includes ${expired} expired unit(s) that cannot be sold`,
+                409,
+                {
+                    sku: balance.sku,
+                    warehouseId: input.warehouseId,
+                    available: balance.available,
+                    expiredQuantity: expired,
+                    sellableQuantity: balance.available - expired,
+                    requested: quantity,
+                },
+            );
+        }
+        const result = this.applyMovement(tenantId, "issue", input, -quantity, 0);
+        this.consumeLotsFefo(
+            tenantId,
+            input.warehouseId,
+            balance.sku,
+            quantity,
+            Date.now(),
+        );
+        return result;
     }
 
     adjustStock(
@@ -460,6 +519,34 @@ export class CatalogInventoryService {
             assertPositiveQuantity(input.quantity),
             0,
         );
+        // INV-EXPIRY-01: lots travel with the stock — consume the
+        // source lots (FEFO, expired included: a transfer may move
+        // dead stock to a disposal warehouse) and re-create the same
+        // lot slices at the destination so expiry reporting stays
+        // attached to the warehouse that physically holds the goods.
+        const slices = this.consumeLotsFefo(
+            tenantId,
+            input.fromWarehouseId,
+            out.movement.sku,
+            input.quantity,
+            Date.now(),
+            true,
+        );
+        for (const slice of slices) {
+            this.store.insertLot({
+                id: randomUUID(),
+                tenantId: tenantId.trim().toLowerCase(),
+                warehouseId: input.toWarehouseId,
+                sku: slice.lot.sku,
+                lotCode: slice.lot.lotCode,
+                expiryDate: slice.lot.expiryDate,
+                receivedQuantity: slice.quantity,
+                consumedQuantity: 0,
+                referenceType: "stock-transfer",
+                referenceId,
+                createdAt: Date.now(),
+            });
+        }
         return { outMovement: out.movement, inMovement: inMovement.movement };
     }
 
@@ -525,6 +612,406 @@ export class CatalogInventoryService {
             input.threshold,
         );
         return this.getBalance(tenantId, input.warehouseId, input.sku);
+    }
+
+    // ── INV-EXPIRY-01: lots, thresholds, FEFO (Phase-2 Batch 10) ────
+
+    /**
+     * Receive stock under a dated lot: the aggregate receipt movement
+     * is recorded exactly like receiveStock, and the lot carries the
+     * expiry dimension the ledger itself does not model.
+     */
+    receiveLotStock(
+        tenantId: string,
+        input: MovementInput & { lotCode: string; expiryDate: number },
+    ): { movement: StockMovement; balance: StockBalance; lot: StockLot } {
+        const lotCode = assertNonEmptyString(input.lotCode, "lotCode");
+        if (
+            typeof input.expiryDate !== "number" ||
+            !Number.isFinite(input.expiryDate) ||
+            input.expiryDate <= 0
+        ) {
+            throw new ApiError(
+                "INVALID_EXPIRY_DATE",
+                "expiryDate must be epoch milliseconds in the future",
+                400,
+            );
+        }
+        const duplicate = this.store
+            .listLots(tenantId)
+            .find(
+                (lot) =>
+                    lot.warehouseId === input.warehouseId &&
+                    lot.sku === normalizeSku(input.sku) &&
+                    lot.lotCode === lotCode,
+            );
+        if (duplicate) {
+            throw new ApiError(
+                "LOT_CODE_TAKEN",
+                `Lot ${lotCode} already exists for SKU ${duplicate.sku} in this warehouse`,
+                409,
+            );
+        }
+        const result = this.receiveStock(tenantId, input);
+        const lot: StockLot = {
+            id: randomUUID(),
+            tenantId: tenantId.trim().toLowerCase(),
+            warehouseId: input.warehouseId,
+            sku: result.movement.sku,
+            lotCode,
+            expiryDate: input.expiryDate,
+            receivedQuantity: result.movement.quantityDelta,
+            consumedQuantity: 0,
+            referenceType: input.referenceType,
+            referenceId: input.referenceId,
+            createdAt: Date.now(),
+        };
+        this.store.insertLot(lot);
+        return { ...result, lot };
+    }
+
+    listLots(
+        tenantId: string,
+        filter: { warehouseId?: string; sku?: string } = {},
+    ): (StockLot & { remainingQuantity: number })[] {
+        return this.store
+            .listLots(tenantId)
+            .filter((lot) => {
+                if (
+                    filter.warehouseId !== undefined &&
+                    lot.warehouseId !== filter.warehouseId
+                )
+                    return false;
+                if (
+                    filter.sku !== undefined &&
+                    lot.sku !== normalizeSku(filter.sku)
+                )
+                    return false;
+                return true;
+            })
+            .sort((a, b) => a.expiryDate - b.expiryDate)
+            .map((lot) => ({
+                ...lot,
+                remainingQuantity: lot.receivedQuantity - lot.consumedQuantity,
+            }));
+    }
+
+    /** Upsert the warning window for one category ("*" = tenant default). */
+    setExpiryThreshold(
+        tenantId: string,
+        input: { categoryId: string; warningDays: number },
+    ): ExpiryThresholdRule {
+        const categoryId = assertNonEmptyString(input.categoryId, "categoryId");
+        if (
+            !Number.isInteger(input.warningDays) ||
+            input.warningDays < 0 ||
+            input.warningDays > 3650
+        ) {
+            throw new ApiError(
+                "INVALID_THRESHOLD",
+                "warningDays must be an integer between 0 and 3650",
+                400,
+            );
+        }
+        const existing = this.store
+            .listExpiryThresholdRules(tenantId)
+            .find((rule) => rule.categoryId === categoryId);
+        const now = Date.now();
+        const rule: ExpiryThresholdRule = {
+            id: existing?.id ?? randomUUID(),
+            tenantId: tenantId.trim().toLowerCase(),
+            categoryId,
+            warningDays: input.warningDays,
+            createdAt: existing?.createdAt ?? now,
+            updatedAt: now,
+        };
+        this.store.upsertExpiryThresholdRule(rule);
+        this.deps.audit?.append({
+            tenantId: rule.tenantId,
+            actorId: "system",
+            action: "inventory.expiry-threshold-updated",
+            objectType: "expiry-threshold",
+            objectId: rule.id,
+            after: { categoryId, warningDays: input.warningDays },
+        });
+        return rule;
+    }
+
+    listExpiryThresholds(tenantId: string): ExpiryThresholdRule[] {
+        return this.store.listExpiryThresholdRules(tenantId);
+    }
+
+    deleteExpiryThreshold(tenantId: string, categoryId: string): void {
+        const removed = this.store.deleteExpiryThresholdRule(
+            tenantId,
+            assertNonEmptyString(categoryId, "categoryId"),
+        );
+        if (!removed) {
+            throw new ApiError(
+                "EXPIRY_THRESHOLD_NOT_FOUND",
+                "Expiry threshold rule not found",
+                404,
+            );
+        }
+    }
+
+    /**
+     * The expiry report: every lot with stock remaining that is
+     * already expired or inside its category's warning window,
+     * nearest expiry first. Thresholds resolve per lot at read time —
+     * category rule, else the "*" default rule, else the caller's
+     * `withinDays`, else 30 days — so a threshold change is visible
+     * on the very next report (the card's acceptance criterion).
+     */
+    async getExpiryReport(
+        tenantId: string,
+        filter: { warehouseId?: string; withinDays?: number } = {},
+        now: number = Date.now(),
+    ): Promise<ExpiryReport> {
+        const rows: ExpiryReportRow[] = [];
+        const counts = { expired: 0, expiring: 0 };
+        for (const lot of this.store.listLots(tenantId)) {
+            if (
+                filter.warehouseId !== undefined &&
+                lot.warehouseId !== filter.warehouseId
+            )
+                continue;
+            const remaining = lot.receivedQuantity - lot.consumedQuantity;
+            if (remaining <= 0) continue;
+            const info = await this.resolveCatalogInfo(tenantId, lot.sku);
+            const thresholdDays = this.expiryThresholdFor(
+                tenantId,
+                info?.categoryId,
+                filter.withinDays,
+            );
+            const daysToExpiry = Math.floor(
+                (lot.expiryDate - now) / 86_400_000,
+            );
+            const bucket =
+                lot.expiryDate <= now
+                    ? ("expired" as const)
+                    : daysToExpiry <= thresholdDays
+                      ? ("expiring" as const)
+                      : undefined;
+            if (!bucket) continue;
+            counts[bucket] += 1;
+            rows.push({
+                lotId: lot.id,
+                warehouseId: lot.warehouseId,
+                sku: lot.sku,
+                lotCode: lot.lotCode,
+                categoryId: info?.categoryId,
+                expiryDate: lot.expiryDate,
+                daysToExpiry,
+                bucket,
+                remainingQuantity: remaining,
+                thresholdDays,
+            });
+        }
+        rows.sort(
+            (a, b) =>
+                a.expiryDate - b.expiryDate ||
+                (a.lotCode < b.lotCode ? -1 : 1),
+        );
+        return { generatedAt: now, rows, counts };
+    }
+
+    /**
+     * FEFO suggestion for a pick: allocate the requested quantity
+     * across the warehouse's lots, earliest expiry first, never
+     * touching expired lots. Read-only — the actual issue still goes
+     * through issueStock, which consumes lots in the same order.
+     */
+    suggestFefoAllocation(
+        tenantId: string,
+        input: { warehouseId: string; sku: string; quantity: number },
+        now: number = Date.now(),
+    ): FefoSuggestion {
+        const quantity = assertPositiveQuantity(input.quantity);
+        this.getWarehouse(tenantId, input.warehouseId);
+        const sku = normalizeSku(input.sku);
+        let expiredSkipped = 0;
+        let stillNeeded = quantity;
+        const allocations: FefoSuggestion["allocations"] = [];
+        for (const lot of this.sortedLots(tenantId, input.warehouseId, sku)) {
+            const remaining = lot.receivedQuantity - lot.consumedQuantity;
+            if (remaining <= 0) continue;
+            if (lot.expiryDate <= now) {
+                expiredSkipped += remaining;
+                continue;
+            }
+            if (stillNeeded <= 0) continue;
+            const take = Math.min(remaining, stillNeeded);
+            allocations.push({
+                lotId: lot.id,
+                lotCode: lot.lotCode,
+                expiryDate: lot.expiryDate,
+                quantity: take,
+            });
+            stillNeeded -= take;
+        }
+        return {
+            warehouseId: input.warehouseId,
+            sku,
+            requested: quantity,
+            allocations,
+            shortfall: stillNeeded,
+            expiredSkipped,
+        };
+    }
+
+    /**
+     * Evaluate the expiry report and emit one `inventory.expiry-warning`
+     * event per newly-warning lot (the store remembers warned lots, so
+     * re-running the scan never duplicates an alert). Returns the rows
+     * this scan warned about.
+     */
+    async scanExpiryWarnings(
+        tenantId: string,
+        input: { actorId?: string; correlationId?: string } = {},
+        now: number = Date.now(),
+    ): Promise<{ warned: ExpiryReportRow[] }> {
+        const report = await this.getExpiryReport(tenantId, {}, now);
+        const warned: ExpiryReportRow[] = [];
+        for (const row of report.rows) {
+            if (this.store.hasExpiryWarning(tenantId, row.lotId)) continue;
+            this.store.markExpiryWarning(tenantId, row.lotId);
+            warned.push(row);
+            this.deps.audit?.append({
+                tenantId: tenantId.trim().toLowerCase(),
+                actorId: input.actorId ?? "system",
+                action: "inventory.expiry-warning",
+                objectType: "stock-lot",
+                objectId: row.lotId,
+                correlationId: input.correlationId,
+                after: {
+                    sku: row.sku,
+                    lotCode: row.lotCode,
+                    bucket: row.bucket,
+                    daysToExpiry: row.daysToExpiry,
+                    remainingQuantity: row.remainingQuantity,
+                },
+            });
+            if (this.deps.outbox && input.correlationId) {
+                this.deps.outbox.append({
+                    type: "inventory.expiry-warning",
+                    tenantId: tenantId.trim().toLowerCase(),
+                    correlationId: input.correlationId,
+                    actorId: input.actorId,
+                    payload: {
+                        lotId: row.lotId,
+                        warehouseId: row.warehouseId,
+                        sku: row.sku,
+                        lotCode: row.lotCode,
+                        categoryId: row.categoryId,
+                        expiryDate: row.expiryDate,
+                        daysToExpiry: row.daysToExpiry,
+                        bucket: row.bucket,
+                        remainingQuantity: row.remainingQuantity,
+                        thresholdDays: row.thresholdDays,
+                    },
+                });
+            }
+        }
+        return { warned };
+    }
+
+    /** Lots of one warehouse + SKU in FEFO order (expiry, then receipt). */
+    private sortedLots(
+        tenantId: string,
+        warehouseId: string,
+        sku: string,
+    ): StockLot[] {
+        return this.store
+            .listLots(tenantId)
+            .filter(
+                (lot) => lot.warehouseId === warehouseId && lot.sku === sku,
+            )
+            .sort(
+                (a, b) =>
+                    a.expiryDate - b.expiryDate || a.createdAt - b.createdAt,
+            );
+    }
+
+    /** Remaining quantity sitting in lots already expired at `now`. */
+    private expiredLotQuantity(
+        tenantId: string,
+        warehouseId: string,
+        sku: string,
+        now: number,
+    ): number {
+        let total = 0;
+        for (const lot of this.sortedLots(tenantId, warehouseId, sku)) {
+            if (lot.expiryDate <= now)
+                total += lot.receivedQuantity - lot.consumedQuantity;
+        }
+        return total;
+    }
+
+    /**
+     * Consume up to `quantity` from the lots in FEFO order, skipping
+     * lots expired at `now` unless `includeExpired` is set (transfers
+     * may legitimately move dead stock). Returns the consumed slices.
+     */
+    private consumeLotsFefo(
+        tenantId: string,
+        warehouseId: string,
+        sku: string,
+        quantity: number,
+        now: number,
+        includeExpired = false,
+    ): { lot: StockLot; quantity: number }[] {
+        const slices: { lot: StockLot; quantity: number }[] = [];
+        let stillNeeded = quantity;
+        for (const lot of this.sortedLots(tenantId, warehouseId, sku)) {
+            if (stillNeeded <= 0) break;
+            if (!includeExpired && lot.expiryDate <= now) continue;
+            const remaining = lot.receivedQuantity - lot.consumedQuantity;
+            if (remaining <= 0) continue;
+            const take = Math.min(remaining, stillNeeded);
+            const updated: StockLot = {
+                ...lot,
+                consumedQuantity: lot.consumedQuantity + take,
+            };
+            this.store.updateLot(updated);
+            slices.push({ lot: updated, quantity: take });
+            stillNeeded -= take;
+        }
+        return slices;
+    }
+
+    private expiryThresholdFor(
+        tenantId: string,
+        categoryId: string | undefined,
+        withinDays: number | undefined,
+    ): number {
+        const rules = this.store.listExpiryThresholdRules(tenantId);
+        if (categoryId !== undefined) {
+            const byCategory = rules.find(
+                (rule) => rule.categoryId === categoryId,
+            );
+            if (byCategory) return byCategory.warningDays;
+        }
+        const fallback = rules.find((rule) => rule.categoryId === "*");
+        if (fallback) return fallback.warningDays;
+        return withinDays ?? 30;
+    }
+
+    private async resolveCatalogInfo(
+        tenantId: string,
+        sku: string,
+    ): Promise<
+        | {
+              productId: string;
+              variantId?: string;
+              name: string;
+              categoryId?: string;
+              price?: number;
+          }
+        | undefined
+    > {
+        if (!this.deps.catalog?.resolveSkuCatalogInfo) return undefined;
+        return this.deps.catalog.resolveSkuCatalogInfo(tenantId, sku);
     }
 
     // ── Internals ───────────────────────────────────────────────────────

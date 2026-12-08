@@ -1,0 +1,411 @@
+import { randomUUID } from "node:crypto";
+import {
+	ApiError,
+	assertNonEmptyString,
+	paginate,
+	parsePageQuery,
+} from "@mer/backend-platform";
+import type { AuditStore, PaginatedResult } from "@mer/backend-platform";
+import {
+	internalBarcode,
+	type BarcodeAssignment,
+	type BarcodeLabelTemplate,
+	type LabelPrintJob,
+} from "../domain/barcode";
+import type { LabelStore } from "./label-store";
+
+/** Catalog facts the label payloads resolve through (name + price). */
+export interface LabelCatalogLookup {
+	resolveSkuCatalogInfo?(
+		tenantId: string,
+		sku: string,
+	): Promise<
+		| {
+				productId: string;
+				variantId?: string;
+				name: string;
+				categoryId?: string;
+				price?: number;
+		  }
+		| undefined
+	>;
+}
+
+export interface BarcodeLabelServiceDeps {
+	audit?: AuditStore;
+	catalog?: LabelCatalogLookup;
+}
+
+export interface BarcodeLookupResult {
+	barcode: string;
+	sku: string;
+	name: string;
+	price?: number;
+	productId?: string;
+	variantId?: string;
+}
+
+function normalizeSku(value: unknown): string {
+	return assertNonEmptyString(value, "sku").toUpperCase();
+}
+
+function assertCopies(value: unknown): number {
+	if (typeof value !== "number" || !Number.isInteger(value) || value <= 0) {
+		throw new ApiError(
+			"INVALID_COPIES",
+			"copies must be a positive integer",
+			400,
+		);
+	}
+	return value;
+}
+
+function assertDimension(value: unknown, field: string): number {
+	if (
+		typeof value !== "number" ||
+		!Number.isFinite(value) ||
+		value <= 0 ||
+		value > 500
+	) {
+		throw new ApiError(
+			"INVALID_LABEL_SIZE",
+			`${field} must be a number of millimetres between 1 and 500`,
+			400,
+		);
+	}
+	return value;
+}
+
+/** Escape a value for a ZPL ^FD field (control chars are stripped). */
+function zplText(value: string): string {
+	return value.replace(/[\^~]/g, "").replace(/[\r\n]+/g, " ");
+}
+
+/**
+ * Barcode label service (INV-BARCODE-01). Owns label templates, the
+ * per-tenant SKU → barcode registry and print jobs. Rendering is a
+ * pure function of (template, items), so a job's payload is stable
+ * and reviewable before anything reaches a printer.
+ */
+export class BarcodeLabelService {
+	constructor(
+		private readonly store: LabelStore,
+		private readonly deps: BarcodeLabelServiceDeps = {},
+	) {}
+
+	// ── Templates ───────────────────────────────────────────────────────
+
+	createTemplate(
+		tenantId: string,
+		input: {
+			name: string;
+			widthMm: number;
+			heightMm: number;
+			showName?: boolean;
+			showPrice?: boolean;
+			showSku?: boolean;
+			showExpiry?: boolean;
+			defaultCopies?: number;
+			actorId?: string;
+		},
+	): BarcodeLabelTemplate {
+		const now = Date.now();
+		const template: BarcodeLabelTemplate = {
+			id: randomUUID(),
+			tenantId: tenantId.trim().toLowerCase(),
+			name: assertNonEmptyString(input.name, "name"),
+			widthMm: assertDimension(input.widthMm, "widthMm"),
+			heightMm: assertDimension(input.heightMm, "heightMm"),
+			showName: input.showName ?? true,
+			showPrice: input.showPrice ?? true,
+			showSku: input.showSku ?? true,
+			showExpiry: input.showExpiry ?? false,
+			defaultCopies:
+				input.defaultCopies === undefined
+					? 1
+					: assertCopies(input.defaultCopies),
+			createdAt: now,
+			updatedAt: now,
+		};
+		this.store.insertTemplate(template);
+		this.deps.audit?.append({
+			tenantId: template.tenantId,
+			actorId: input.actorId ?? "system",
+			action: "inventory.label-template-created",
+			objectType: "label-template",
+			objectId: template.id,
+			after: { name: template.name },
+		});
+		return template;
+	}
+
+	listTemplates(tenantId: string): BarcodeLabelTemplate[] {
+		return this.store.listTemplates(tenantId);
+	}
+
+	getTemplate(tenantId: string, templateId: string): BarcodeLabelTemplate {
+		const template = this.store.findTemplate(tenantId, templateId);
+		if (!template)
+			throw new ApiError(
+				"LABEL_TEMPLATE_NOT_FOUND",
+				"Label template not found",
+				404,
+			);
+		return template;
+	}
+
+	updateTemplate(
+		tenantId: string,
+		templateId: string,
+		input: Partial<{
+			name: string;
+			widthMm: number;
+			heightMm: number;
+			showName: boolean;
+			showPrice: boolean;
+			showSku: boolean;
+			showExpiry: boolean;
+			defaultCopies: number;
+		}>,
+	): BarcodeLabelTemplate {
+		const current = this.getTemplate(tenantId, templateId);
+		const updated: BarcodeLabelTemplate = {
+			...current,
+			name:
+				input.name === undefined
+					? current.name
+					: assertNonEmptyString(input.name, "name"),
+			widthMm:
+				input.widthMm === undefined
+					? current.widthMm
+					: assertDimension(input.widthMm, "widthMm"),
+			heightMm:
+				input.heightMm === undefined
+					? current.heightMm
+					: assertDimension(input.heightMm, "heightMm"),
+			showName: input.showName ?? current.showName,
+			showPrice: input.showPrice ?? current.showPrice,
+			showSku: input.showSku ?? current.showSku,
+			showExpiry: input.showExpiry ?? current.showExpiry,
+			defaultCopies:
+				input.defaultCopies === undefined
+					? current.defaultCopies
+					: assertCopies(input.defaultCopies),
+			updatedAt: Date.now(),
+		};
+		this.store.updateTemplate(updated);
+		return updated;
+	}
+
+	deleteTemplate(tenantId: string, templateId: string): void {
+		if (!this.store.deleteTemplate(tenantId, templateId))
+			throw new ApiError(
+				"LABEL_TEMPLATE_NOT_FOUND",
+				"Label template not found",
+				404,
+			);
+	}
+
+	// ── Barcode registry ────────────────────────────────────────────────
+
+	/**
+	 * The SKU's one barcode: the existing assignment when there is
+	 * one (reprints never mint a second code), otherwise the next
+	 * internal EAN-13, recorded before it is returned.
+	 */
+	ensureBarcode(tenantId: string, sku: string): BarcodeAssignment {
+		const normalized = normalizeSku(sku);
+		const existing = this.store.findAssignment(tenantId, normalized);
+		if (existing) return existing;
+		const assignment: BarcodeAssignment = {
+			tenantId: tenantId.trim().toLowerCase(),
+			sku: normalized,
+			barcode: internalBarcode(this.store.nextBarcodeSequence(tenantId)),
+			createdAt: Date.now(),
+		};
+		this.store.insertAssignment(assignment);
+		return assignment;
+	}
+
+	/** Scan resolution: code → SKU → catalog product/variant. */
+	async lookupBarcode(
+		tenantId: string,
+		barcode: string,
+	): Promise<BarcodeLookupResult> {
+		const code = assertNonEmptyString(barcode, "barcode");
+		const assignment = this.store.findAssignmentByBarcode(tenantId, code);
+		if (!assignment)
+			throw new ApiError(
+				"BARCODE_NOT_FOUND",
+				`No product is registered under barcode ${code}`,
+				404,
+			);
+		const info = await this.deps.catalog?.resolveSkuCatalogInfo?.(
+			tenantId,
+			assignment.sku,
+		);
+		return {
+			barcode: assignment.barcode,
+			sku: assignment.sku,
+			name: info?.name ?? assignment.sku,
+			price: info?.price,
+			productId: info?.productId,
+			variantId: info?.variantId,
+		};
+	}
+
+	// ── Print jobs ──────────────────────────────────────────────────────
+
+	/**
+	 * Build a print job for a set of SKUs (typically the lines of one
+	 * goods receipt). Every item resolves its barcode through the
+	 * registry first, so a job for goods that already have codes
+	 * reprints those codes instead of creating new ones.
+	 */
+	async createPrintJob(
+		tenantId: string,
+		input: {
+			templateId: string;
+			goodsReceiptId?: string;
+			items: { sku: string; copies?: number }[];
+			actorId?: string;
+			correlationId?: string;
+		},
+	): Promise<LabelPrintJob> {
+		const template = this.getTemplate(tenantId, input.templateId);
+		if (!Array.isArray(input.items) || input.items.length === 0)
+			throw new ApiError(
+				"EMPTY_PRINT_JOB",
+				"A print job needs at least one item",
+				400,
+			);
+		const items: LabelPrintJob["items"] = [];
+		for (const item of input.items) {
+			const sku = normalizeSku(item.sku);
+			const assignment = this.ensureBarcode(tenantId, sku);
+			const info = await this.deps.catalog?.resolveSkuCatalogInfo?.(
+				tenantId,
+				sku,
+			);
+			items.push({
+				sku,
+				barcode: assignment.barcode,
+				name: info?.name ?? sku,
+				price: info?.price,
+				copies:
+					item.copies === undefined
+						? template.defaultCopies
+						: assertCopies(item.copies),
+			});
+		}
+		const sequence = this.store.nextPrintJobSequence(tenantId);
+		const job: LabelPrintJob = {
+			id: randomUUID(),
+			tenantId: tenantId.trim().toLowerCase(),
+			number: `LBL-${String(sequence).padStart(4, "0")}`,
+			templateId: template.id,
+			goodsReceiptId: input.goodsReceiptId,
+			items,
+			totalLabels: items.reduce((sum, item) => sum + item.copies, 0),
+			payload: renderZpl(template, items),
+			status: "queued",
+			createdAt: Date.now(),
+		};
+		this.store.insertPrintJob(job);
+		this.deps.audit?.append({
+			tenantId: job.tenantId,
+			actorId: input.actorId ?? "system",
+			action: "inventory.label-print-job-created",
+			objectType: "label-print-job",
+			objectId: job.id,
+			correlationId: input.correlationId,
+			after: {
+				number: job.number,
+				templateId: job.templateId,
+				goodsReceiptId: job.goodsReceiptId,
+				totalLabels: job.totalLabels,
+			},
+		});
+		return job;
+	}
+
+	listPrintJobs(
+		tenantId: string,
+		filter: { status?: LabelPrintJob["status"] } = {},
+		pageInput?: { page?: unknown; pageSize?: unknown },
+	): PaginatedResult<LabelPrintJob> {
+		const query = parsePageQuery(pageInput ?? {});
+		const matched = this.store
+			.listPrintJobs(tenantId)
+			.filter(
+				(job) =>
+					filter.status === undefined || job.status === filter.status,
+			)
+			.sort((a, b) => b.createdAt - a.createdAt);
+		const start = (query.page - 1) * query.pageSize;
+		return paginate(
+			matched.slice(start, start + query.pageSize),
+			matched.length,
+			query,
+		);
+	}
+
+	getPrintJob(tenantId: string, jobId: string): LabelPrintJob {
+		const job = this.store.findPrintJob(tenantId, jobId);
+		if (!job)
+			throw new ApiError(
+				"PRINT_JOB_NOT_FOUND",
+				"Label print job not found",
+				404,
+			);
+		return job;
+	}
+
+	markPrintJobPrinted(tenantId: string, jobId: string): LabelPrintJob {
+		const job = this.getPrintJob(tenantId, jobId);
+		if (job.status === "printed") return job;
+		const updated: LabelPrintJob = {
+			...job,
+			status: "printed",
+			printedAt: Date.now(),
+		};
+		this.store.updatePrintJob(updated);
+		return updated;
+	}
+}
+
+/**
+ * Render one job to ZPL: one ^XA…^XZ block per item, ^PQ carrying
+ * the copy count. 203 dpi ≈ 8 dots per millimetre. Pure and
+ * deterministic — the same template + items always render the same
+ * payload.
+ */
+export function renderZpl(
+	template: BarcodeLabelTemplate,
+	items: LabelPrintJob["items"],
+): string {
+	const widthDots = Math.round(template.widthMm * 8);
+	const heightDots = Math.round(template.heightMm * 8);
+	const blocks: string[] = [];
+	for (const item of items) {
+		const lines = ["^XA", `^PW${widthDots}`, `^LL${heightDots}`];
+		let y = 16;
+		if (template.showName) {
+			lines.push(`^FO16,${y}^A0N,26,26^FD${zplText(item.name)}^FS`);
+			y += 36;
+		}
+		lines.push(`^FO16,${y}^BY2^BCN,56,Y,N,N^FD${item.barcode}^FS`);
+		y += 76;
+		const footer: string[] = [];
+		if (template.showSku) footer.push(item.sku);
+		if (template.showPrice && item.price !== undefined)
+			footer.push(`${item.price} VND`);
+		if (footer.length > 0)
+			lines.push(
+				`^FO16,${y}^A0N,22,22^FD${zplText(footer.join(" · "))}^FS`,
+			);
+		lines.push(`^PQ${item.copies}`, "^XZ");
+		blocks.push(lines.join("\n"));
+	}
+	return blocks.join("\n");
+}

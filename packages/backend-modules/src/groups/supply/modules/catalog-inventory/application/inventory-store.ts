@@ -1,4 +1,9 @@
-import type { StockMovement, Warehouse } from "../domain/inventory";
+import type {
+	ExpiryThresholdRule,
+	StockLot,
+	StockMovement,
+	Warehouse,
+} from "../domain/inventory";
 
 /**
  * Storage contract for the inventory module. The ledger is append-only:
@@ -24,6 +29,16 @@ export interface InventoryStore {
 		warehouseId: string,
 		sku: string,
 	): number | undefined;
+	// INV-EXPIRY-01 (Phase-2 Batch 10): lots + per-category thresholds.
+	insertLot(lot: StockLot): void;
+	updateLot(lot: StockLot): void;
+	listLots(tenantId: string): StockLot[];
+	upsertExpiryThresholdRule(rule: ExpiryThresholdRule): void;
+	listExpiryThresholdRules(tenantId: string): ExpiryThresholdRule[];
+	deleteExpiryThresholdRule(tenantId: string, categoryId: string): boolean;
+	/** True once an expiry warning was emitted for the lot (dedupe). */
+	hasExpiryWarning(tenantId: string, lotId: string): boolean;
+	markExpiryWarning(tenantId: string, lotId: string): void;
 }
 
 function tenantKey(tenantId: string): string {
@@ -35,6 +50,9 @@ export class InMemoryInventoryStore implements InventoryStore {
 	private readonly warehouses = new Map<string, Warehouse[]>();
 	private readonly movements = new Map<string, StockMovement[]>();
 	private readonly thresholds = new Map<string, number>();
+	private readonly lots = new Map<string, StockLot[]>();
+	private readonly expiryRules = new Map<string, ExpiryThresholdRule[]>();
+	private readonly expiryWarnings = new Set<string>();
 
 	insertWarehouse(warehouse: Warehouse): void {
 		const key = tenantKey(warehouse.tenantId);
@@ -93,5 +111,54 @@ export class InMemoryInventoryStore implements InventoryStore {
 		return this.thresholds.get(
 			`${tenantKey(tenantId)}:${warehouseId}:${sku}`,
 		);
+	}
+
+	insertLot(lot: StockLot): void {
+		const key = tenantKey(lot.tenantId);
+		const list = this.lots.get(key) ?? [];
+		list.push(lot);
+		this.lots.set(key, list);
+	}
+
+	updateLot(lot: StockLot): void {
+		const list = this.lots.get(tenantKey(lot.tenantId)) ?? [];
+		const index = list.findIndex((entry) => entry.id === lot.id);
+		if (index >= 0) list[index] = lot;
+	}
+
+	listLots(tenantId: string): StockLot[] {
+		return [...(this.lots.get(tenantKey(tenantId)) ?? [])];
+	}
+
+	upsertExpiryThresholdRule(rule: ExpiryThresholdRule): void {
+		const key = tenantKey(rule.tenantId);
+		const list = this.expiryRules.get(key) ?? [];
+		const index = list.findIndex(
+			(entry) => entry.categoryId === rule.categoryId,
+		);
+		if (index >= 0) list[index] = rule;
+		else list.push(rule);
+		this.expiryRules.set(key, list);
+	}
+
+	listExpiryThresholdRules(tenantId: string): ExpiryThresholdRule[] {
+		return [...(this.expiryRules.get(tenantKey(tenantId)) ?? [])];
+	}
+
+	deleteExpiryThresholdRule(tenantId: string, categoryId: string): boolean {
+		const key = tenantKey(tenantId);
+		const list = this.expiryRules.get(key) ?? [];
+		const next = list.filter((entry) => entry.categoryId !== categoryId);
+		if (next.length === list.length) return false;
+		this.expiryRules.set(key, next);
+		return true;
+	}
+
+	hasExpiryWarning(tenantId: string, lotId: string): boolean {
+		return this.expiryWarnings.has(`${tenantKey(tenantId)}:${lotId}`);
+	}
+
+	markExpiryWarning(tenantId: string, lotId: string): void {
+		this.expiryWarnings.add(`${tenantKey(tenantId)}:${lotId}`);
 	}
 }
