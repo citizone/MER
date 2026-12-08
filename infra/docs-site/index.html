@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>MER ERP — Developer Documentation</title>
+<meta name="description" content="Public developer documentation for MER ERP: REST API reference and integration guide.">
+<style>
+  body { font-family: system-ui, -apple-system, "Segoe UI", sans-serif; margin: 0; color: #1c1917; background: #faf7f2; }
+  main { max-width: 880px; margin: 0 auto; padding: 48px 24px 64px; }
+  h1 { font-size: 32px; margin: 0 0 8px; }
+  p.lead { color: #57534e; font-size: 17px; margin: 0 0 32px; }
+  .cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 16px; }
+  a.card { display: block; background: #fff; border: 1px solid #e7e0d4; border-radius: 12px; padding: 20px; text-decoration: none; color: inherit; }
+  a.card:hover { border-color: #b45309; }
+  a.card h2 { font-size: 19px; margin: 0 0 6px; color: #92400e; }
+  a.card p { margin: 0; color: #57534e; font-size: 14px; line-height: 1.5; }
+  footer { margin-top: 40px; color: #78716c; font-size: 13px; line-height: 1.6; }
+  code { background: #f0e9dd; padding: 1px 5px; border-radius: 4px; font-size: 13px; }
+</style>
+</head>
+<body>
+<main>
+  <h1>MER ERP — Developer Documentation</h1>
+  <p class="lead">Public documentation for partners and integrators. The API lives at <code>https://api.mercms.shop</code>; this site is the public half of MER's documentation — internal engineering docs are not published here.</p>
+  <div class="cards">
+    <a class="card" href="/api-reference.html">
+      <h2>API Reference</h2>
+      <p>Every REST endpoint of every module, generated from the ARCH-03 route contracts: methods, paths, required permissions and the standard error model.</p>
+    </a>
+    <a class="card" href="/integration-guide.html">
+      <h2>Integration Guide</h2>
+      <p>Base URL, authentication, correlation IDs, idempotency, pagination, error handling and rate limits — the rules every integration must follow.</p>
+    </a>
+    <a class="card" href="/openapi.json">
+      <h2>OpenAPI JSON</h2>
+      <p>The machine-readable OpenAPI 3.0 document behind the reference, for client generation and contract testing.</p>
+    </a>
+  </div>
+  <footer>
+    <p>Health check: <code>GET https://api.mercms.shop/api/v1/health</code> returns <code>{"status":"ok"}</code>.<br>
+    Documentation generated from the repository contracts; routes marked with a permission require a session whose role grants it.</p>
+  </footer>
+</main>
+</body>
+</html>

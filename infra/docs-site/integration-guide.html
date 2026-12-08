@@ -1,0 +1,52 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>MER ERP — Integration Guide</title>
+<meta name="description" content="How to integrate with the MER ERP REST API: base URL, auth, correlation IDs, idempotency, pagination, errors and rate limits.">
+<style>
+  body { font-family: system-ui, -apple-system, "Segoe UI", sans-serif; margin: 0; color: #1c1917; background: #faf7f2; }
+  main { max-width: 880px; margin: 0 auto; padding: 48px 24px 64px; line-height: 1.65; }
+  h1 { font-size: 30px; } h2 { font-size: 20px; margin-top: 36px; color: #92400e; }
+  code { background: #f0e9dd; padding: 1px 5px; border-radius: 4px; font-size: 13.5px; }
+  pre { background: #1c1917; color: #f5f0e6; padding: 14px 16px; border-radius: 10px; overflow-x: auto; font-size: 13px; }
+  pre code { background: none; color: inherit; padding: 0; }
+  a { color: #b45309; }
+</style>
+</head>
+<body>
+<main>
+  <p><a href="/">&larr; Documentation home</a></p>
+  <h1>Integration Guide</h1>
+  <p>Every MER module exposes its full function set through one REST API built to a single standard (ARCH-03). This guide covers the rules that apply to <em>all</em> endpoints; per-endpoint details are in the <a href="/api-reference.html">API reference</a>.</p>
+
+  <h2>Base URL and versioning</h2>
+  <p>Production base URL: <code>https://api.mercms.shop/api/v1</code>. The version is part of the path (<code>/api/v1/...</code>); breaking changes ship as a new version, never in place. Almost every route is tenant-scoped: <code>/api/v1/orgs/{orgId}/...</code>.</p>
+
+  <h2>Authentication</h2>
+  <p>Sign in through the user-accounts credential verification endpoint of your organisation; the response returns the account and, when MFA is enabled, an <code>mfaRequired</code> flag instead of a session. Send the session token as <code>Authorization: Bearer &lt;token&gt;</code>. Each operation in the reference lists the permission it requires (<code>x-permission</code>); a token whose role lacks it gets <code>403</code>.</p>
+
+  <h2>Correlation IDs</h2>
+  <p>Every request carries a correlation ID. Send <code>x-correlation-id</code> (UUID) if you have one; the API generates one otherwise and echoes it — together with <code>x-request-id</code> — on every response, including errors. Quote the <code>requestId</code> from an error body when reporting a problem: support can trace the exact request with it.</p>
+
+  <h2>Idempotency</h2>
+  <p>Write operations (POST/PUT/PATCH) accept an <code>Idempotency-Key</code> header. Repeating a request with the same key replays the first result instead of applying the operation twice — always send one when retrying after a timeout.</p>
+
+  <h2>Pagination</h2>
+  <p>List endpoints accept <code>?page=1&amp;pageSize=20</code> (pageSize max 100) and return:</p>
+  <pre><code>{ "data": { "items": [ ... ], "page": 1, "pageSize": 20, "total": 137, "totalPages": 7 } }</code></pre>
+
+  <h2>Errors</h2>
+  <p>Errors use one envelope with a stable machine-readable <code>code</code> — branch on the code, never on the message text:</p>
+  <pre><code>{ "error": { "code": "VALIDATION_FAILED", "message": "...", "requestId": "..." } }</code></pre>
+  <p>Common statuses: <code>400</code> validation, <code>401</code> unauthenticated, <code>403</code> missing permission, <code>404</code> not found, <code>409</code> conflict, <code>422</code> unprocessable, <code>429</code> rate limited.</p>
+
+  <h2>Rate limits and CORS</h2>
+  <p>The API host rate-limits per client IP (a stricter zone guards credential verification). Browser calls are only accepted from the storefront and admin origins of the platform and from tenant domains the operator has allowlisted — server-to-server calls are unaffected by CORS.</p>
+
+  <h2>Health</h2>
+  <p><code>GET https://api.mercms.shop/api/v1/health</code> is public and returns only <code>{"status":"ok"}</code> — use it for uptime checks, not as a readiness contract for business functions.</p>
+</main>
+</body>
+</html>
