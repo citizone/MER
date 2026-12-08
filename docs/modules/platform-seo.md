@@ -108,12 +108,73 @@ other module (PSEO-NC02).
   and returns pass/fail with reasons; `releaseId` links the
   verdict to a release-progress gate by ID only.
 
+## Search visibility extension (Phase-2 Batch 14, PSEO-16..22)
+
+- **Sitelinks readiness (PSEO-16)**: a per-domain report over the
+  PSEO-04 registry. Every sitelink-candidate page type (home,
+  category, landing, service, store-location, page, faq, event,
+  job, article) is scored on six preconditions — reachable within
+  2 clicks of home (BFS over the declared internal links), not an
+  orphan, indexable, complete metadata, present in a sitemap
+  provider, and a unique canonical title (the anchor-text source).
+  The site score is the mean of the page scores; the report states
+  plainly that Google alone decides sitelinks.
+- **Sitelink searchbox (PSEO-17)**: per-tenant WebSite +
+  SearchAction configuration (search path, query parameter, target
+  template that must carry `{search_term_string}` exactly once),
+  rendered as JSON-LD and validated three ways — the PSEO-06
+  registry validation, the PSEO-03 Googlebot rendering decision
+  for the search path, and the generated robots.txt.
+- **Local pack per branch (PSEO-18)**: branch local profiles
+  reference the owning module's branch by `branchEntityId` only
+  and carry NAP, geo, opening hours and category. Each active
+  branch gets an indexable `store-location` entity projection and
+  a slot in the `locations` sitemap provider; its LocalBusiness
+  JSON-LD (with `url` and `hasMap`) is validated against the
+  registry's `store` template.
+- **Google Business Profile sync (PSEO-19)**: MER is the system
+  of record; GBP sync runs through the `GbpProvider` seam (the
+  bundled provider is a deterministic mock, labelled in every
+  response). One idempotent sync record per branch with a stable
+  remote location id, the local→GBP field mapping, per-field
+  errors instead of hard failures, a canonical GBP export, a
+  website ↔ GBP NAP consistency report (profile edits after a
+  sync show up as drift/mismatches until re-synced) and a
+  review-response reminder flow. Creating/updating the actual
+  Google listings remains operator work guided by the export +
+  checklist, and the OAuth-backed GBP client is pilot scope.
+- **Geo / region landing pages (PSEO-20)**: province/city pages
+  with localized metadata, their branches and featured paths,
+  registered as `landing` entity projections and in the `regions`
+  sitemap provider. A near-duplicate guard compares section text
+  by Jaccard token similarity and warns at or above the
+  configured threshold (default 0.8). A visitor's region choice
+  is remembered per visitor id.
+- **Grouped results / topic clusters (PSEO-21)**: a cluster is
+  one pillar page plus satellites, each owning exactly one
+  search intent. Evaluation reports cannibalization conflicts
+  (duplicate intent, duplicate title, unregistered member,
+  missing pillar) and in-cluster link suggestions produced by
+  the PSEO-12 engine restricted to cluster members.
+- **SERP-feature tracking (PSEO-22)**: appearance records
+  (sitelinks, local-pack, rich-results, grouped-results,
+  searchbox) per page × query × day, synced through the
+  `SerpProvider` seam for verified domains only (mock rows are
+  labelled, never presented as real Search Console data), with a
+  per-feature trend view. The alert evaluation compares a
+  baseline window with the current window for key pages
+  (sitelink candidates + branch pages) and emits
+  `platform-seo.serp-feature-lost` when a page held a feature in
+  the baseline, still appears in the current window, and no
+  longer holds it.
+
 ## Backbone linkage
 
 - Emits `platform-seo.audit-completed` and
   `platform-seo.redirect-registered` on the shared outbox
   (registered in the backend-platform event registry, payload map
-  + type list).
+  + type list). Batch 14 adds `platform-seo.serp-features-synced`
+  and `platform-seo.serp-feature-lost` on the same registry.
 - Every mutation writes an audit-activity entry with a correlation
   ID; reads/writes are permission-gated (`platform-seo.read` /
   `platform-seo.manage`).
@@ -125,5 +186,8 @@ other module (PSEO-NC02).
 
 Real Search Console / GA4 data requires the tenant's verified
 Google property and the OAuth-backed provider; real index/CTR
-evidence closes the pilot card. Everything else in this module is
-deterministic and testable offline.
+evidence closes the pilot card. The same boundary applies to
+Google Business Profile: Batch 14 syncs through the deterministic
+mock GbpProvider, and the real GBP API client (plus the SERP
+appearance data behind PSEO-22) lands with the pilot. Everything
+else in this module is deterministic and testable offline.

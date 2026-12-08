@@ -655,9 +655,41 @@ export const ROUTE_INVENTORY: Record<string, RouteEntry[]> = {
             "product-seo.read",
             "ARCH-22",
         ),
+        route(
+            "GET",
+            "/orgs/:orgId/product-seo/categories/:categoryId/sitelink-fitness",
+            "product-seo.read",
+            "phase-2",
+        ),
+        route(
+            "POST",
+            "/orgs/:orgId/product-seo/brands",
+            "product-seo.manage",
+            "phase-2",
+        ),
+        route(
+            "GET",
+            "/orgs/:orgId/product-seo/brands",
+            "product-seo.read",
+            "phase-2",
+        ),
+        route(
+            "PUT",
+            "/orgs/:orgId/product-seo/trade-in/config",
+            "product-seo.manage",
+            "phase-2",
+        ),
+        route(
+            "GET",
+            "/orgs/:orgId/product-seo/trade-in/config",
+            "product-seo.read",
+            "phase-2",
+        ),
         route("GET", "/public/:storefront/products/:slug", "public"),
         route("GET", "/public/:storefront/categories/:slug", "public"),
         route("GET", "/public/:storefront/tags/:slug", "public"),
+        route("GET", "/public/:storefront/brands/:slug", "public"),
+        route("GET", "/public/:storefront/trade-in", "public"),
         route("GET", "/public/:storefront/sitemap.xml", "public"),
         route("GET", "/public/:storefront/sitemaps/:fileName", "public"),
         route("GET", "/public/:storefront/robots.txt", "public"),
@@ -4189,6 +4221,32 @@ export const ROUTE_INVENTORY: Record<string, RouteEntry[]> = {
         route("GET", "/orgs/:orgId/seo/audits", "platform-seo.read", "phase-2"),
         route("GET", "/orgs/:orgId/seo/audits/:auditId", "platform-seo.read", "phase-2"),
         route("GET", "/orgs/:orgId/seo/gate", "platform-seo.read", "phase-2"),
+        route("GET", "/orgs/:orgId/seo/sitelinks/readiness", "platform-seo.read", "phase-2"),
+        route("GET", "/orgs/:orgId/seo/searchbox/config", "platform-seo.read", "phase-2"),
+        route("PUT", "/orgs/:orgId/seo/searchbox/config", "platform-seo.manage", "phase-2"),
+        route("GET", "/orgs/:orgId/seo/searchbox/schema", "platform-seo.read", "phase-2"),
+        route("POST", "/orgs/:orgId/seo/searchbox/validate", "platform-seo.read", "phase-2"),
+        route("POST", "/orgs/:orgId/seo/branches", "platform-seo.manage", "phase-2"),
+        route("GET", "/orgs/:orgId/seo/branches", "platform-seo.read", "phase-2"),
+        route("GET", "/orgs/:orgId/seo/branches/:branchId", "platform-seo.read", "phase-2"),
+        route("GET", "/orgs/:orgId/seo/branches/:branchId/schema", "platform-seo.read", "phase-2"),
+        route("POST", "/orgs/:orgId/seo/branches/:branchId/gbp/sync", "platform-seo.manage", "phase-2"),
+        route("GET", "/orgs/:orgId/seo/branches/:branchId/gbp", "platform-seo.read", "phase-2"),
+        route("POST", "/orgs/:orgId/seo/branches/:branchId/gbp/review-response", "platform-seo.manage", "phase-2"),
+        route("GET", "/orgs/:orgId/seo/gbp/consistency", "platform-seo.read", "phase-2"),
+        route("GET", "/orgs/:orgId/seo/gbp/export", "platform-seo.read", "phase-2"),
+        route("POST", "/orgs/:orgId/seo/regions", "platform-seo.manage", "phase-2"),
+        route("GET", "/orgs/:orgId/seo/regions", "platform-seo.read", "phase-2"),
+        route("GET", "/orgs/:orgId/seo/regions/:regionCode", "platform-seo.read", "phase-2"),
+        route("POST", "/orgs/:orgId/seo/regions/selection", "platform-seo.manage", "phase-2"),
+        route("GET", "/orgs/:orgId/seo/regions/selection/:visitorId", "platform-seo.read", "phase-2"),
+        route("POST", "/orgs/:orgId/seo/clusters", "platform-seo.manage", "phase-2"),
+        route("GET", "/orgs/:orgId/seo/clusters", "platform-seo.read", "phase-2"),
+        route("GET", "/orgs/:orgId/seo/clusters/:clusterId/evaluate", "platform-seo.read", "phase-2"),
+        route("POST", "/orgs/:orgId/seo/search-console/serp/sync", "platform-seo.manage", "phase-2"),
+        route("GET", "/orgs/:orgId/seo/search-console/serp", "platform-seo.read", "phase-2"),
+        route("GET", "/orgs/:orgId/seo/search-console/serp/trends", "platform-seo.read", "phase-2"),
+        route("POST", "/orgs/:orgId/seo/search-console/serp/alerts/evaluate", "platform-seo.manage", "phase-2"),
     ],
 }
 
@@ -4463,8 +4521,11 @@ test("route inventory covers every catalog module with the ARCH-18 minimum surfa
     )
     // Phase-2 Batch 13: platform-seo (PSEO-01..15) registers the
     // whole-project SEO foundation surface under /orgs/:orgId/seo.
+    // Phase-2 Batch 14: the search-visibility extension (PSEO-16..22)
+    // adds sitelinks/searchbox, branches + GBP, regions, clusters
+    // and SERP-feature routes on the same base path.
     assert.ok(
-        phase2("platform-seo") >= 44,
+        phase2("platform-seo") >= 70,
         "platform-seo PSEO routes registered",
     )
 })
