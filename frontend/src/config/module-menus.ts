@@ -131,7 +131,7 @@ export const MODULE_MENUS: ModuleMenu[] = [
       },
       {
         "id": "search",
-        "label": "search",
+        "label": "Tìm kiếm nâng cao",
         "kind": "functions",
         "path": "/modules/catalog/search",
         "endpoints": [
@@ -144,7 +144,7 @@ export const MODULE_MENUS: ModuleMenu[] = [
       },
       {
         "id": "facets",
-        "label": "facets",
+        "label": "Bộ lọc thuộc tính (facets)",
         "kind": "functions",
         "path": "/modules/catalog/facets",
         "endpoints": [
@@ -157,8 +157,8 @@ export const MODULE_MENUS: ModuleMenu[] = [
       },
       {
         "id": "sku-rules",
-        "label": "sku-rules",
-        "kind": "functions",
+        "label": "Quy tắc sinh SKU",
+        "kind": "configuration",
         "path": "/modules/catalog/sku-rules",
         "endpoints": [
           {
@@ -534,19 +534,6 @@ export const MODULE_MENUS: ModuleMenu[] = [
         ]
       },
       {
-        "id": "audit",
-        "label": "Kiểm tra SEO",
-        "kind": "functions",
-        "path": "/modules/product-seo/audit",
-        "endpoints": [
-          {
-            "method": "GET",
-            "path": "/orgs/:orgId/product-seo/audit",
-            "permission": "product-seo.read"
-          }
-        ]
-      },
-      {
         "id": "categories",
         "label": "Danh mục (SEO)",
         "kind": "functions",
@@ -630,6 +617,19 @@ export const MODULE_MENUS: ModuleMenu[] = [
             "method": "GET",
             "path": "/public/:storefront/feeds/google-merchant.xml",
             "permission": "public"
+          }
+        ]
+      },
+      {
+        "id": "audit",
+        "label": "Kiểm tra SEO",
+        "kind": "logs",
+        "path": "/modules/product-seo/audit",
+        "endpoints": [
+          {
+            "method": "GET",
+            "path": "/orgs/:orgId/product-seo/audit",
+            "permission": "product-seo.read"
           }
         ]
       }
@@ -4785,7 +4785,7 @@ export const MODULE_MENUS: ModuleMenu[] = [
       },
       {
         "id": "cash-registers",
-        "label": "cash-registers",
+        "label": "Máy tính tiền (kết nối thuế)",
         "kind": "functions",
         "path": "/modules/integrations-invoicing/cash-registers",
         "endpoints": [

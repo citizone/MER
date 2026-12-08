@@ -19,6 +19,16 @@ import PerformanceSection from "@/components/mer/performance/PerformanceSection"
 import ProjectsSection from "@/components/mer/projects/ProjectsSection";
 import DocumentsSection from "@/components/mer/documents/DocumentsSection";
 import B2bSection from "@/components/mer/b2b/B2bSection";
+import ServicesSection from "@/components/mer/services/ServicesSection";
+import FnbSection from "@/components/mer/fnb/FnbSection";
+import ManufacturingSection from "@/components/mer/manufacturing/ManufacturingSection";
+import AssetsSection from "@/components/mer/assets/AssetsSection";
+import IndustryPacksSection from "@/components/mer/industryPacks/IndustryPacksSection";
+import MarketingSection from "@/components/mer/marketing/MarketingSection";
+import SupportSection from "@/components/mer/support/SupportSection";
+import IntegrationsSection from "@/components/mer/integrations/IntegrationsSection";
+import CatalogSection from "@/components/mer/catalog/CatalogSection";
+import ProductSeoSection from "@/components/mer/productSeo/ProductSeoSection";
 import ModulePlaceholder from "@/components/mer/ModulePlaceholder";
 import { findSubmenu } from "@/config/module-menus";
 
@@ -93,6 +103,36 @@ export default async function ModuleSectionPage({
   }
   if (slug === "b2b-sales") {
     return <B2bSection section={section} />;
+  }
+  if (slug === "services-booking") {
+    return <ServicesSection section={section} />;
+  }
+  if (slug === "fnb-kitchen") {
+    return <FnbSection section={section} />;
+  }
+  if (slug === "manufacturing-quality") {
+    return <ManufacturingSection section={section} />;
+  }
+  if (slug === "assets-maintenance") {
+    return <AssetsSection section={section} />;
+  }
+  if (slug === "industry-packs") {
+    return <IndustryPacksSection section={section} />;
+  }
+  if (slug === "marketing-automation") {
+    return <MarketingSection section={section} />;
+  }
+  if (slug === "support-warranty") {
+    return <SupportSection section={section} />;
+  }
+  if (slug === "integrations-invoicing") {
+    return <IntegrationsSection section={section} />;
+  }
+  if (slug === "catalog") {
+    return <CatalogSection section={section} />;
+  }
+  if (slug === "product-seo") {
+    return <ProductSeoSection section={section} />;
   }
   return (
     <ModulePlaceholder module={found.module} submenu={found.submenu} />
