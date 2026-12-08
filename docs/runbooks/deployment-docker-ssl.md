@@ -29,7 +29,7 @@ mercms.shop hosts to 18080/18443. On a dedicated VPS set
 `MER_HTTP_PORT=80` / `MER_HTTPS_PORT=443` in `.env` and nginx is
 exposed directly (the front-proxy hop disappears). api/web/db have
 no host ports (`ports: !reset []` in `compose.prod.yaml`); everything
-talks over the internal `mer-net` bridge network. Container logs use
+talks over the internal `mer-cms-net` bridge network. Container logs use
 the `json-file` driver with rotation (10 MB × 3 files) so disks
 cannot fill with logs.
 
@@ -87,7 +87,7 @@ challenge — `init-ssl.sh` breaks the cycle with a 1-day dummy cert:
 ```
 
 What it does: DNS preflight → dummy self-signed cert in the
-`mer-letsencrypt` volume → start nginx → delete dummy → request the real
+`mer-cms_mer-letsencrypt` volume → start nginx → delete dummy → request the real
 cert for `$DOMAIN` + `www.$DOMAIN` via webroot → reload nginx.
 
 ## 5. Start the full stack and verify
@@ -106,7 +106,7 @@ tests/e2e/infra-smoke.sh                                      # static checks
 
 Automatic: the `certbot` service runs `certbot renew` every 12 hours.
 On a successful renewal its deploy hook drops a flag file into the shared
-`mer-nginx-signal` volume; the nginx container notices within a minute
+`mer-cms_mer-nginx-signal` volume; the nginx container notices within a minute
 and reloads gracefully — no dropped connections, no host cron needed.
 
 Manual / monitoring hooks:
@@ -143,7 +143,8 @@ pgAdmin binds localhost only — never publish port 15050.
 
 | Symptom | Likely cause / fix |
 | --- | --- |
-| nginx exits: `cannot load certificate` | Cert not issued yet, or the `mer-letsencrypt` volume was wiped. Re-run §4 (`init-ssl.sh` recreates the dummy and re-issues). |
+| nginx exits: `cannot load certificate` | Cert not issued yet, or the `mer-cms_mer-letsencrypt` volume was wiped. Re-run §4 (`init-ssl.sh` recreates the dummy and re-issues). |
+| nginx runs but serves nothing (no vhosts, empty logs) | The rendered `conf.d/mer.conf` is missing. The wrapper command renders it explicitly and runs `nginx -t` before starting, so recreate the container (`up -d --force-recreate nginx`) and check `docker exec mer-cms-nginx ls /etc/nginx/conf.d/`. |
 | certbot: DNS problem / NXDOMAIN / wrong IP | Records for `$DOMAIN`/`www.$DOMAIN` missing or not propagated. Fix DNS, wait, re-run `init-ssl.sh`. Use `--staging` while debugging to avoid Let's Encrypt rate limits. |
 | `port is already allocated` on 18080/18443 | Another process holds the MER host ports (`MER_HTTP_PORT`/`MER_HTTPS_PORT`). Find it with `ss -ltnp`; either free the port or pick different values in `.env`. (On a shared VPS, host 80/443 belonging to the other project's front proxy is expected — MER must not bind them.) |
 | api/web unhealthy in `docker compose ps` | Read their logs (`docker compose ... logs api`); the healthchecks probe `/api/v1/health` and `/` with node `fetch` from inside the container. |
@@ -158,7 +159,7 @@ commit, then
 `docker compose -f compose.yaml -f compose.prod.yaml up -d --build`.
 Application rollback (previous image/version + migration notes) is in
 `ci-cd-release.md` §5. Database restore is in `backup-restore.md`.
-Named volumes (`mer-db`, `mer-letsencrypt`, `mer-pgadmin`) survive
+Named volumes (`mer-cms_mer-db`, `mer-cms_mer-letsencrypt`, `mer-cms_mer-pgadmin`) survive
 `docker compose down`; never use `down -v` outside a deliberate wipe.
 
 ## Known limits (read before optimising)

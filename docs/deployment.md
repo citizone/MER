@@ -26,9 +26,27 @@ Production (`docker compose -f compose.yaml -f compose.prod.yaml`):
 | `api`     | NestJS REST API (ARCH-03)                        | —               |
 | `worker`  | Outbox / background jobs                         | —               |
 | `migrate` | One-shot DB migrations, runs before `api`        | —               |
-| `db`      | PostgreSQL on named volume `mer-db`              | —               |
+| `db`      | PostgreSQL on named volume `mer-cms_mer-db`      | —               |
 | `certbot` | Let's Encrypt issue + 12h renewal loop           | —               |
 | `pgadmin` | DB admin UI, profile `admin` only (see §5)       | —               |
+
+**Stack identity:** the Compose project is pinned to **`mer-cms`**
+(`name: mer-cms` in `compose.yaml`), and every service carries an
+explicit `container_name`, so on the host everything belonging to this
+stack is namespaced: containers `mer-cms-db`, `mer-cms-migrate`,
+`mer-cms-api`, `mer-cms-web`, `mer-cms-worker`, `mer-cms-frontend`,
+`mer-cms-nginx`, `mer-cms-certbot`, `mer-cms-docs`, `mer-cms-pgadmin`;
+volumes `mer-cms_mer-db`, `mer-cms_mer-letsencrypt`,
+`mer-cms_mer-certbot-www`, `mer-cms_mer-nginx-signal`,
+`mer-cms_mer-pgadmin`; network `mer-cms-net`; locally built images
+`mer-cms-api`, `mer-cms-web`, `mer-cms-worker`, `mer-cms-migrate`,
+`mer-cms-frontend`. The production VPS is shared with another project
+— this namespace is what keeps the two stacks from ever colliding.
+(In compose files the volume/network *keys* are still `mer-db`,
+`mer-letsencrypt`, `mer-net`, etc.; the `mer-cms` prefix comes from
+the project name. The PostgreSQL database and user are both still
+named `mer`, and uploads still live at `/www/wwwroot/mer-uploads` —
+those are data/host names, not stack identity, and do not change.)
 
 Domains (see MEMORY/project decisions): apex `mercms.shop` is the
 storefront (`www` redirects to apex); `admin.mercms.shop` serves the
@@ -63,8 +81,8 @@ a sister project, applied here from day one:
   The API/worker write there; Nginx serves it read-only at `/uploads/`.
   A rebuild, `docker compose down`, or a git pull can never delete an
   uploaded file.
-- **The database lives in the named volume `mer-db`.** Never run
-  `docker compose down -v` in production — `-v` deletes the volume.
+- **The database lives in the named volume `mer-cms_mer-db`.** Never
+  run `docker compose down -v` in production — `-v` deletes the volume.
 - **Never store uploads in the repository** (no `public/uploads`, no
   committing user files) and never in a container's writable layer.
 - Backups are taken **before** migrations, in the order: database →
@@ -85,11 +103,11 @@ Follow `docs/runbooks/deployment-docker-ssl.md` end to end:
 
 ## 4. SSL / certificates
 
-- Certificates live in the `mer-letsencrypt` volume; the ACME webroot
-  challenge is served from `mer-certbot-www`.
+- Certificates live in the `mer-cms_mer-letsencrypt` volume; the ACME
+  webroot challenge is served from `mer-cms_mer-certbot-www`.
 - `certbot` runs a 12-hour renewal loop. On renewal it touches the
-  shared `mer-nginx-signal` volume; Nginx watches that signal and
-  reloads, so renewed certificates are picked up without downtime.
+  shared `mer-cms_mer-nginx-signal` volume; Nginx watches that signal
+  and reloads, so renewed certificates are picked up without downtime.
 - To check status: `docker compose ... logs certbot` and confirm the
   served certificate dates via the smoke test's TLS check.
 - Do not bind-mount host certificate directories into the containers —
@@ -148,10 +166,70 @@ uses) — there are no static `upstream {}` blocks, so recreating a
 service container (which gives it a new IP) never requires an nginx
 restart.
 
+Note on nginx config rendering: the nginx container's wrapper command
+renders `infra/nginx/templates/mer.conf.template` to
+`/etc/nginx/conf.d/mer.conf` itself (envsubst restricted to
+`${DOMAIN}`) and runs `nginx -t` before starting nginx. It does not
+rely on the image entrypoint's template rendering, which on the
+production VPS silently produced an empty `conf.d/` — nginx ran with
+no vhosts, listened on no port, and (having no server block to serve)
+wrote no access/error log lines, which is why `docker compose logs
+nginx` was empty during that outage.
+
 ## 8. API documentation (Swagger)
 
 The API exposes its OpenAPI document from the running `api` service;
 the Swagger UI is served behind the API subdomain in non-production
 environments. Do not commit a generated `swagger.json` snapshot as
 documentation — it drifts; link to the live document instead.
+
+## 9. One-time migration: stack rename `mer` → `mer-cms`
+
+The stack identity was renamed (project `mer` → `mer-cms`, December
+2026) so this stack can never collide with the other project on the
+shared production VPS. Renaming the project **orphans the old
+volumes**: `mer_mer-db`, `mer_mer-letsencrypt`, `mer_mer-certbot-www`,
+`mer_mer-nginx-signal` and `mer_mer-pgadmin` keep all existing data,
+but the new stack creates fresh, empty `mer-cms_*` volumes. Run this
+migration **once**, on the server, in order. Never use `down -v`
+anywhere in this procedure.
+
+```bash
+cd /www/wwwroot/MER        # the production checkout
+
+# 1. Stop the OLD stack. The old project name was `mer`; pin it with
+#    -p mer so Compose stops the old containers even if you have
+#    already pulled the renamed compose files. The database must be
+#    stopped before its volume is copied (step 3).
+docker compose -p mer -f compose.yaml -f compose.prod.yaml down
+
+# 2. Pull the renamed stack (name: mer-cms + container_name values).
+git pull origin develop
+
+# 3. Create the new volumes and copy the data across, volume by
+#    volume. (Compose may warn that a volume "was not created by
+#    Docker Compose" on the first `up` — expected; it adopts them.)
+docker volume create mer-cms_mer-db
+docker volume create mer-cms_mer-letsencrypt
+docker volume create mer-cms_mer-certbot-www
+docker volume create mer-cms_mer-nginx-signal
+docker volume create mer-cms_mer-pgadmin
+docker run --rm -v mer_mer-db:/from:ro -v mer-cms_mer-db:/to alpine sh -c 'cp -a /from/. /to/'
+docker run --rm -v mer_mer-letsencrypt:/from:ro -v mer-cms_mer-letsencrypt:/to alpine sh -c 'cp -a /from/. /to/'
+docker run --rm -v mer_mer-certbot-www:/from:ro -v mer-cms_mer-certbot-www:/to alpine sh -c 'cp -a /from/. /to/'
+docker run --rm -v mer_mer-nginx-signal:/from:ro -v mer-cms_mer-nginx-signal:/to alpine sh -c 'cp -a /from/. /to/'
+docker run --rm -v mer_mer-pgadmin:/from:ro -v mer-cms_mer-pgadmin:/to alpine sh -c 'cp -a /from/. /to/'
+
+# 4. Bring the renamed stack up and verify (§7 smoke test). The
+#    uploads bind mount (/www/wwwroot/mer-uploads) and .env are
+#    untouched by the rename — no data moves there.
+docker compose -f compose.yaml -f compose.prod.yaml up -d
+docker compose -f compose.yaml -f compose.prod.yaml ps
+
+# 5. Only AFTER the new stack is verified healthy and serving, the
+#    old volumes may be removed (step 1's `down` already removed the
+#    old containers and the old network) — this is the point of no
+#    return, so keep them for a few days if disk allows:
+#    docker volume rm mer_mer-db mer_mer-letsencrypt mer_mer-certbot-www mer_mer-nginx-signal mer_mer-pgadmin
+```
 

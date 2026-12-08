@@ -1,8 +1,10 @@
 # MER — virtual hosts for the mercms.shop domain architecture
-# (ARCH-18..ARCH-23). Rendered to conf.d/mer.conf by the nginx image
-# entrypoint; ${DOMAIN} comes from the container environment and is
-# the apex (production: mercms.shop). Every public host is a subdomain
-# by role:
+# (ARCH-18..ARCH-23). Rendered to conf.d/mer.conf by the nginx
+# service's wrapper command in compose.prod.yaml (explicit envsubst
+# restricted to ${DOMAIN}; the image entrypoint renders the same file
+# the same way when it runs). ${DOMAIN} comes from the container
+# environment and is the apex (production: mercms.shop). Every public
+# host is a subdomain by role:
 #
 #   ${DOMAIN}          apex — main site / storefront (apps/web), indexable
 #   www.${DOMAIN}      301 -> apex (one canonical host, ARCH-18)

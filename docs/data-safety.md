@@ -13,11 +13,11 @@ construction.
 
 | State | Where it lives | Mechanism |
 | --- | --- | --- |
-| Database (PostgreSQL) | Docker **named volume** `mer-db` → `/var/lib/postgresql/data` in the `db` container | Declared in `compose.yaml`; survives `down`, rebuilds and image updates |
+| Database (PostgreSQL) | Docker **named volume** `mer-cms_mer-db` → `/var/lib/postgresql/data` in the `db` container | Declared in `compose.yaml` (key `mer-db`, project `mer-cms`); survives `down`, rebuilds and image updates |
 | Uploaded media (product images, documents, attachments) | **Host directory** `$MER_UPLOADS_DIR`, default `/www/wwwroot/mer-uploads`, bind-mounted: `api` + `worker` read-write at `/app/uploads`, `nginx` read-only at `/var/www/uploads` (served at `/uploads/`) | Host bind-mount in `compose.yaml` / `compose.prod.yaml` |
-| TLS certificates | Named volume `mer-letsencrypt` | Written by certbot, read by nginx |
-| pgAdmin settings | Named volume `mer-pgadmin` | Profile `admin` only |
-| Certbot webroot + reload signal | Named volumes `mer-certbot-www`, `mer-nginx-signal` | ARCH-14/15 renewal loop |
+| TLS certificates | Named volume `mer-cms_mer-letsencrypt` | Written by certbot, read by nginx |
+| pgAdmin settings | Named volume `mer-cms_mer-pgadmin` | Profile `admin` only |
+| Certbot webroot + reload signal | Named volumes `mer-cms_mer-certbot-www`, `mer-cms_mer-nginx-signal` | ARCH-14/15 renewal loop |
 
 ## The rules (non-negotiable)
 
@@ -29,7 +29,7 @@ construction.
    anything written outside a volume/bind-mount is expected to vanish on
    recreate — so nothing persistent may be written there. The API/worker
    write uploads only under `/app/uploads` (the bind-mount).
-3. **The database lives only in the `mer-db` named volume.** No host
+3. **The database lives only in the `mer-cms_mer-db` named volume.** No host
    bind-mount of the Postgres data directory, no data files in the repo.
 4. **`docker compose down -v` is forbidden** outside a deliberate,
    backed-up, full wipe: `-v` deletes the named volumes (database,
@@ -43,7 +43,7 @@ construction.
 
 ## What survives what
 
-| Operation | DB (`mer-db`) | Uploads (host dir) | Certificates |
+| Operation | DB (`mer-cms_mer-db`) | Uploads (host dir) | Certificates |
 | --- | --- | --- | --- |
 | `docker compose up -d --build` (new code) | ✅ kept | ✅ kept | ✅ kept |
 | `docker compose down` then `up` | ✅ kept | ✅ kept | ✅ kept |
