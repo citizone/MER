@@ -81,7 +81,7 @@ case "$PLUGIN" in
     ;;
   manual)
     IMAGE="certbot/certbot:v3.1.0"
-    AUTH_ARGS=(--manual --preferred-challenges dns --manual-public-ip-logging-ok)
+    AUTH_ARGS=(--manual --preferred-challenges dns)
     echo ">> MANUAL DNS-01: certbot will show TXT records for _acme-challenge.$DOMAIN."
     echo "   Add BOTH values at your registrar, wait for propagation, then press Enter."
     echo "   (Apex and wildcard share the same _acme-challenge name — two TXT values.)"
