@@ -103,9 +103,11 @@ renew_wildcard() {
   local image="certbot/dns-$plugin:v3.1.0"
   [[ "$plugin" == "route53" ]] && image="certbot/dns-route53:v3.1.0"
   local le_volume
-  le_volume="$(docker volume ls -q --filter label=com.docker.compose.volume=mer-letsencrypt | head -n1 || true)"
+  # Filter by the project label as well as the volume key, so an
+  # orphaned pre-rename volume (project `mer`) is never picked.
+  le_volume="$(docker volume ls -q --filter label=com.docker.compose.project=mer-cms --filter label=com.docker.compose.volume=mer-letsencrypt | head -n1 || true)"
   if [[ -z "$le_volume" ]]; then
-    echo "ERROR: compose volume mer-letsencrypt not found. Start the certbot service once ('docker compose -f compose.yaml -f compose.prod.yaml up -d certbot') so compose creates it — only certbot/nginx mount that volume." >&2
+    echo "ERROR: compose volume mer-letsencrypt (project mer-cms) not found. Start the certbot service once ('docker compose -f compose.yaml -f compose.prod.yaml up -d certbot') so compose creates it — only certbot/nginx mount that volume." >&2
     return 2
   fi
   echo ">> Renewing wildcard lineage with $image"

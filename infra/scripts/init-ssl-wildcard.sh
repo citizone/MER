@@ -110,9 +110,13 @@ for host in "$DOMAIN" "www.$DOMAIN" "admin.$DOMAIN" "api.$DOMAIN" "docs.$DOMAIN"
 done
 
 # --- 2. Locate the letsencrypt volume the compose stack owns.
-LE_VOLUME="$(docker volume ls -q --filter label=com.docker.compose.volume=mer-letsencrypt | head -n1 || true)"
+# The volume KEY is mer-letsencrypt; its full name is
+# mer-cms_mer-letsencrypt under the pinned project name. Filter by BOTH
+# labels so an orphaned pre-rename volume (project `mer`) can never be
+# picked by mistake.
+LE_VOLUME="$(docker volume ls -q --filter label=com.docker.compose.project=mer-cms --filter label=com.docker.compose.volume=mer-letsencrypt | head -n1 || true)"
 if [[ -z "$LE_VOLUME" ]]; then
-  echo "ERROR: compose volume mer-letsencrypt not found. Start the certbot service once (e.g. 'docker compose -f compose.yaml -f compose.prod.yaml up -d certbot') so compose creates the volume — only certbot/nginx mount it; 'up -d db' does NOT create it." >&2
+  echo "ERROR: compose volume mer-letsencrypt (project mer-cms) not found. Start the certbot service once (e.g. 'docker compose -f compose.yaml -f compose.prod.yaml up -d certbot') so compose creates the volume — only certbot/nginx mount it; 'up -d db' does NOT create it." >&2
   exit 1
 fi
 echo ">> Using letsencrypt volume: $LE_VOLUME"

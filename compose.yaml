@@ -5,6 +5,14 @@
 # Secrets come from .env (see .env.example / ARCH-17). The defaults below
 # exist only so a fresh clone runs locally; compose.prod.yaml refuses to
 # start without real secrets.
+#
+# Stack identity: the Compose project is pinned to `mer-cms` (below) so
+# containers, volumes, networks and locally built images are namespaced
+# mer-cms-* / mer-cms_* on every machine — this stack shares its
+# production VPS with another project and must never collide with it.
+# Services also carry explicit container_name values (mer-cms-<service>).
+
+name: mer-cms
 
 x-logging: &default-logging
   driver: json-file
@@ -24,6 +32,7 @@ x-app: &app
 
 services:
   db:
+    container_name: mer-cms-db
     image: postgres:16.11-bookworm
     environment:
       POSTGRES_DB: ${POSTGRES_DB:-mer}
@@ -40,12 +49,14 @@ services:
 
   migrate:
     <<: *app
+    container_name: mer-cms-migrate
     command: [pnpm, migrate]
     depends_on:
       db: { condition: service_healthy }
 
   api:
     <<: *app
+    container_name: mer-cms-api
     # Host-side debug port is deliberately unusual (13001) so a local
     # stack never clashes with other projects on the same machine;
     # the container still listens on 3001.
@@ -63,6 +74,7 @@ services:
 
   worker:
     <<: *app
+    container_name: mer-cms-worker
     command: [pnpm, "dev:worker"]
     # Workers process uploaded files (imports, image jobs) from the same
     # host bind-mount as the API. See docs/data-safety.md.
@@ -80,6 +92,7 @@ services:
 
   web:
     <<: *app
+    container_name: mer-cms-web
     environment:
       NODE_ENV: ${NODE_ENV:-development}
       API_ORIGIN: "http://api:3001"
@@ -98,6 +111,7 @@ services:
   # intentionally NOT part of this stack.
   #   docker compose --profile admin up -d pgadmin   -> 127.0.0.1:15050
   pgadmin:
+    container_name: mer-cms-pgadmin
     image: dpage/pgadmin4:8.14
     profiles: ["admin"]
     environment:
@@ -115,7 +129,9 @@ services:
 
 networks:
   mer-net:
-    name: mer-net
+    # The key stays `mer-net` (service references), but the real network
+    # name is pinned into the mer-cms namespace like everything else.
+    name: mer-cms-net
     driver: bridge
 
 volumes:
