@@ -786,6 +786,21 @@ export interface PimProductApprovedPayload {
 	completeness: number;
 }
 
+export interface PimBulkPublishCompletedPayload {
+	/** Publish batch the completed run belongs to. */
+	batchId: string;
+	/** Human-facing batch number, e.g. PUB-0001. */
+	batchNumber: string;
+	/** The run that just finished (one batch may run several times). */
+	runId: string;
+	/** "publish" for a full pass, "resend" for a failed-items retry. */
+	kind: string;
+	publishedCount: number;
+	failedCount: number;
+	/** Items left untouched because they were already published. */
+	skippedCount: number;
+}
+
 export interface AutWebhookDeliveredPayload {
 	deliveryId: string;
 	subscriptionId: string;
@@ -894,6 +909,7 @@ export interface DomainEventPayloadMap {
 	"int.einvoice-issued": IntEinvoiceIssuedPayload;
 	"int.cash-register-batch-transmitted": IntCashRegisterBatchTransmittedPayload;
 	"pim.product-approved": PimProductApprovedPayload;
+	"pim.bulk-publish-completed": PimBulkPublishCompletedPayload;
 	"aut.webhook-delivered": AutWebhookDeliveredPayload;
 	"aut.rule-executed": AutRuleExecutedPayload;
 	"tradein.valuation-completed": TradeInValuationCompletedPayload;
@@ -969,6 +985,7 @@ export const DOMAIN_EVENT_TYPES: readonly DomainEventType[] = [
 	"int.einvoice-issued",
 	"int.cash-register-batch-transmitted",
 	"pim.product-approved",
+	"pim.bulk-publish-completed",
 	"aut.webhook-delivered",
 	"aut.rule-executed",
 	"tradein.valuation-completed",
