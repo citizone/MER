@@ -18,3 +18,11 @@ export { SupportWarrantyModule } from "./modules/support-warranty/support-warran
 export { SUPPORT_WARRANTY_PERMISSION } from "./modules/support-warranty/presentation/http/permission";
 export { SupportWarrantyService } from "./modules/support-warranty/application/support-warranty.service";
 export { InMemorySupportWarrantyStore } from "./modules/support-warranty/application/support-warranty-store";
+export { ReportingAlertsModule } from "./modules/reporting-alerts/reporting-alerts.module";
+export { REPORTING_ALERTS_PERMISSION } from "./modules/reporting-alerts/presentation/http/permission";
+export { ReportingAlertsService } from "./modules/reporting-alerts/application/reporting-alerts.service";
+export { InMemoryReportingAlertsStore } from "./modules/reporting-alerts/application/reporting-alerts-store";
+export { BiBudgetingModule } from "./modules/bi-budgeting/bi-budgeting.module";
+export { BI_BUDGETING_PERMISSION } from "./modules/bi-budgeting/presentation/http/permission";
+export { BiBudgetingService } from "./modules/bi-budgeting/application/bi-budgeting.service";
+export { InMemoryBiBudgetingStore } from "./modules/bi-budgeting/application/bi-budgeting-store";

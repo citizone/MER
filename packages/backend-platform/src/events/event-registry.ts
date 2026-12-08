@@ -549,6 +549,45 @@ export interface AiAnomalyDetectedPayload {
 	deviationRatio: number;
 }
 
+// ── Phase-2 Batch 7 events: reporting & alerts, BI & budgeting ─────
+
+export interface ReportingAlertTriggeredPayload {
+	instanceId: string;
+	ruleId: string;
+	/** Metric key the rule evaluated (DATA-01 dictionary). */
+	metric: string;
+	/** Observed value (deviation percent for anomaly rules). */
+	value: number;
+	/** Threshold or deviation percent the rule fired against. */
+	limit: number;
+	severity: string;
+	/** Grouped occurrence count at triggering time (DATA-NC01). */
+	occurrenceCount: number;
+}
+
+export interface ReportingReportGeneratedPayload {
+	runId: string;
+	definitionId: string;
+	metric: string;
+	value: number;
+	/** Window start (inclusive), epoch milliseconds. */
+	from: number;
+	/** Window end (exclusive), epoch milliseconds. */
+	to: number;
+}
+
+export interface BiBudgetVarianceBreachPayload {
+	budgetId: string;
+	/** Budget period, YYYY-MM. */
+	period: string;
+	accountCode: string;
+	budgetAmount: number;
+	actualAmount: number;
+	/** Signed variance percent; 0 when the budget amount is zero. */
+	variancePct: number;
+	thresholdPct: number;
+}
+
 // ── Batch-4b events: marketing, support, integrations, PIM, automation ──
 
 export interface MktCampaignActivatedPayload {
@@ -708,6 +747,9 @@ export interface DomainEventPayloadMap {
 	"social.ticket-requested": SocialTicketRequestedPayload;
 	"ai.proposal-approved": AiProposalApprovedPayload;
 	"ai.anomaly-detected": AiAnomalyDetectedPayload;
+	"reporting.alert-triggered": ReportingAlertTriggeredPayload;
+	"reporting.report-generated": ReportingReportGeneratedPayload;
+	"bi.budget-variance-breach": BiBudgetVarianceBreachPayload;
 	"mkt.campaign-activated": MktCampaignActivatedPayload;
 	"mkt.flash-sale-sold-out": MktFlashSaleSoldOutPayload;
 	"sup.claim-created": SupClaimCreatedPayload;
@@ -772,6 +814,9 @@ export const DOMAIN_EVENT_TYPES: readonly DomainEventType[] = [
 	"social.ticket-requested",
 	"ai.proposal-approved",
 	"ai.anomaly-detected",
+	"reporting.alert-triggered",
+	"reporting.report-generated",
+	"bi.budget-variance-breach",
 	"mkt.campaign-activated",
 	"mkt.flash-sale-sold-out",
 	"sup.claim-created",

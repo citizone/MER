@@ -80,6 +80,8 @@ export const GROUP_FOLDERS: Readonly<Record<string, ModuleFolder>> = {
 	performance: "people",
 	"projects-tasks": "operations",
 	"documents-approvals": "operations",
+	"reporting-alerts": "operations",
+	"bi-budgeting": "operations",
 	"multi-company": "system",
 	"services-booking": "industry",
 	"fnb-kitchen": "industry",
@@ -462,6 +464,29 @@ export const MODULE_CATALOG: readonly ModuleClassification[] = [
 			"purchasing",
 		],
 		folder: "system",
+	},
+	{
+		slug: "reporting-alerts",
+		name: "Reporting & Alerts",
+		group: "F",
+		tier: "extended",
+		packageTiers: ["growth", "business", "enterprise"],
+		dependencies: [
+			"pos-sales",
+			"catalog-inventory",
+			"purchasing",
+			"accounting",
+		],
+		folder: "operations",
+	},
+	{
+		slug: "bi-budgeting",
+		name: "BI & Budgeting",
+		group: "F",
+		tier: "extended",
+		packageTiers: ["growth", "business", "enterprise"],
+		dependencies: ["accounting", "pos-sales", "catalog-inventory"],
+		folder: "operations",
 	},
 ];
 
