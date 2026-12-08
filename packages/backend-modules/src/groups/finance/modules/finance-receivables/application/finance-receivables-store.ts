@@ -1,4 +1,7 @@
 import type {
+	AgencyCollection,
+	AgencyPartner,
+	AgencySettlementRun,
 	BankStatementLine,
 	DebtReminderLog,
 	DebtReminderRule,
@@ -71,6 +74,32 @@ export interface FinanceReceivablesStore {
 		tenantId: string,
 		idempotencyKey: string,
 	): DebtReminderLog | undefined;
+	/** GAP-18 agency bill collection (Phase-2 Batch 9). */
+	insertAgencyPartner(partner: AgencyPartner): void;
+	updateAgencyPartner(partner: AgencyPartner): void;
+	listAgencyPartners(tenantId: string): AgencyPartner[];
+	findAgencyPartner(
+		tenantId: string,
+		partnerId: string,
+	): AgencyPartner | undefined;
+	findAgencyPartnerByCode(
+		tenantId: string,
+		code: string,
+	): AgencyPartner | undefined;
+	insertAgencyCollection(collection: AgencyCollection): void;
+	updateAgencyCollection(collection: AgencyCollection): void;
+	listAgencyCollections(tenantId: string): AgencyCollection[];
+	findAgencyCollection(
+		tenantId: string,
+		collectionId: string,
+	): AgencyCollection | undefined;
+	findAgencyCollectionByReference(
+		tenantId: string,
+		partnerId: string,
+		externalReference: string,
+	): AgencyCollection | undefined;
+	insertAgencySettlementRun(run: AgencySettlementRun): void;
+	listAgencySettlementRuns(tenantId: string): AgencySettlementRun[];
 }
 
 function tenantKey(tenantId: string): string {
@@ -92,6 +121,12 @@ export class InMemoryFinanceReceivablesStore implements FinanceReceivablesStore 
 	>();
 	private readonly reminderRules = new Map<string, DebtReminderRule[]>();
 	private readonly reminderLogs = new Map<string, DebtReminderLog[]>();
+	private readonly agencyPartners = new Map<string, AgencyPartner[]>();
+	private readonly agencyCollections = new Map<string, AgencyCollection[]>();
+	private readonly agencySettlementRuns = new Map<
+		string,
+		AgencySettlementRun[]
+	>();
 
 	private push<T>(map: Map<string, T[]>, tenantId: string, row: T): void {
 		const key = tenantKey(tenantId);
@@ -249,5 +284,67 @@ export class InMemoryFinanceReceivablesStore implements FinanceReceivablesStore 
 		return this.listReminderLogs(tenantId).find(
 			(log) => log.idempotencyKey === idempotencyKey,
 		);
+	}
+
+	insertAgencyPartner(partner: AgencyPartner): void {
+		this.push(this.agencyPartners, partner.tenantId, partner);
+	}
+	updateAgencyPartner(partner: AgencyPartner): void {
+		this.replace(this.agencyPartners, partner.tenantId, partner);
+	}
+	listAgencyPartners(tenantId: string): AgencyPartner[] {
+		return this.all(this.agencyPartners, tenantId);
+	}
+	findAgencyPartner(
+		tenantId: string,
+		partnerId: string,
+	): AgencyPartner | undefined {
+		return this.listAgencyPartners(tenantId).find(
+			(partner) => partner.id === partnerId,
+		);
+	}
+	findAgencyPartnerByCode(
+		tenantId: string,
+		code: string,
+	): AgencyPartner | undefined {
+		return this.listAgencyPartners(tenantId).find(
+			(partner) => partner.code === code,
+		);
+	}
+
+	insertAgencyCollection(collection: AgencyCollection): void {
+		this.push(this.agencyCollections, collection.tenantId, collection);
+	}
+	updateAgencyCollection(collection: AgencyCollection): void {
+		this.replace(this.agencyCollections, collection.tenantId, collection);
+	}
+	listAgencyCollections(tenantId: string): AgencyCollection[] {
+		return this.all(this.agencyCollections, tenantId);
+	}
+	findAgencyCollection(
+		tenantId: string,
+		collectionId: string,
+	): AgencyCollection | undefined {
+		return this.listAgencyCollections(tenantId).find(
+			(collection) => collection.id === collectionId,
+		);
+	}
+	findAgencyCollectionByReference(
+		tenantId: string,
+		partnerId: string,
+		externalReference: string,
+	): AgencyCollection | undefined {
+		return this.listAgencyCollections(tenantId).find(
+			(collection) =>
+				collection.partnerId === partnerId &&
+				collection.externalReference === externalReference,
+		);
+	}
+
+	insertAgencySettlementRun(run: AgencySettlementRun): void {
+		this.push(this.agencySettlementRuns, run.tenantId, run);
+	}
+	listAgencySettlementRuns(tenantId: string): AgencySettlementRun[] {
+		return this.all(this.agencySettlementRuns, tenantId);
 	}
 }

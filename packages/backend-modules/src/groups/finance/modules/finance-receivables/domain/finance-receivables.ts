@@ -246,3 +246,90 @@ export function reminderTierFor(
     if (daysOverdue === 0) return { tier: "due", days: 0 };
     return { tier: "overdue", days: daysOverdue };
 }
+
+// ── Agency bill collection (GAP-18, Phase-2 Batch 9) ───────────────
+
+/**
+ * A third-party service provider whose bills the store collects at
+ * the counter (utilities, telecom, ...). The store is only an agent:
+ * the cash it takes in is the partner's money, the store keeps a
+ * commission and owes the rest. `commissionPercent` is a percentage
+ * with up to two decimals (e.g. 1.5 = 1.5%).
+ */
+export interface AgencyPartner {
+    id: string;
+    tenantId: string;
+    /** Short partner code, unique per tenant (e.g. EVN, VNPT). */
+    code: string;
+    name: string;
+    commissionPercent: number;
+    status: "active" | "inactive";
+    /** Epoch milliseconds. */
+    createdAt: number;
+    updatedAt: number;
+}
+
+export type AgencyCollectionStatus = "collected" | "settled";
+
+/**
+ * One agency collection: cash taken from a walk-in customer for a
+ * partner bill. The collection books a payable document of
+ * `payableAmount` (= amount - commissionAmount) owed to the partner
+ * and a journal (Dr cash / Cr payable / Cr service revenue for the
+ * commission). Collections are idempotent by (partnerId,
+ * externalReference): re-recording the same bill returns the
+ * original record and never books twice.
+ */
+export interface AgencyCollection {
+    id: string;
+    tenantId: string;
+    partnerId: string;
+    /** Bill / service reference at the partner (e.g. the invoice code). */
+    externalReference: string;
+    /** Optional payer reference (customer code at the partner). */
+    customerReference?: string;
+    /** POS order that carried the collection line, when sold at the till. */
+    posOrderId?: string;
+    /** Cash collected from the customer (VND). */
+    amount: number;
+    /** Commission kept by the store (VND). */
+    commissionAmount: number;
+    /** Amount owed to the partner: amount - commissionAmount (VND). */
+    payableAmount: number;
+    /** Finance payable document carrying the amount owed. */
+    payableDocumentId: string;
+    status: AgencyCollectionStatus;
+    /** Settlement run that settled this collection, once settled. */
+    settlementRunId?: string;
+    correlationId: string;
+    createdBy?: string;
+    /** Epoch milliseconds. */
+    createdAt: number;
+}
+
+/**
+ * One periodic settlement run over a partner's unsettled collections:
+ * the totals the store must remit (totalPayable) and keeps
+ * (totalCommission). Payment itself flows through the normal
+ * recordPayment pipeline against the per-collection payable
+ * documents; the run is the auditable grouping of what was settled.
+ */
+export interface AgencySettlementRun {
+    id: string;
+    tenantId: string;
+    partnerId: string;
+    collectionIds: string[];
+    collectionCount: number;
+    totalCollected: number;
+    totalCommission: number;
+    totalPayable: number;
+    correlationId: string;
+    createdBy?: string;
+    /** Epoch milliseconds. */
+    createdAt: number;
+}
+
+/** Commission for a collection: round(amount * percent / 100), integer VND. */
+export function agencyCommission(amount: number, percent: number): number {
+    return Math.round((amount * percent) / 100);
+}

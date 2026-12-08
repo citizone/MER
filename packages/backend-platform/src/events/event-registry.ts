@@ -235,9 +235,67 @@ export interface FinPaymentMadePayload {
 	paymentId: string;
 	/** Supplier id the payment went to. */
 	supplierId: string;
+	/**
+	 * Generic counterparty id of the payment (Phase-2 Batch 9 fix):
+	 * for a payment made this is the supplier id, carried under the
+	 * neutral name so consumers (e.g. the supplier portal's payment
+	 * notification, SUP-06) do not have to know the direction-specific
+	 * field. Always equal to supplierId for this event.
+	 */
+	counterpartyId: string;
 	method: string;
 	amount: number;
 	allocations: FinPaymentAllocationPayload[];
+}
+
+export interface CrmChainPointsTransferredPayload {
+	transferId: string;
+	chainId: string;
+	fromTenantId: string;
+	toTenantId: string;
+	fromCustomerId: string;
+	toCustomerId: string;
+	/** Points moved between the two store balances (GAP-17). */
+	points: number;
+	/** Caller-supplied idempotency reference of the transfer. */
+	reference: string;
+}
+
+export interface CrmChainVoucherRedeemedPayload {
+	voucherId: string;
+	chainId: string;
+	/** Tenant the voucher was issued in. */
+	issuedTenantId: string;
+	/** Tenant the voucher was redeemed in (may differ — GAP-17). */
+	redeemedTenantId: string;
+	customerId: string;
+	/** Face value of the voucher (VND). */
+	valueVnd: number;
+}
+
+export interface FinAgencyCollectionRecordedPayload {
+	collectionId: string;
+	partnerId: string;
+	/** Bill / service reference at the partner (e.g. the invoice code). */
+	externalReference: string;
+	/** Cash collected from the walk-in customer (VND). */
+	amount: number;
+	/** Commission the store keeps, booked as service revenue (VND). */
+	commissionAmount: number;
+	/** Amount owed to the partner: amount - commissionAmount (VND). */
+	payableAmount: number;
+	/** Finance payable document carrying the amount owed. */
+	payableDocumentId: string;
+}
+
+export interface FinAgencySettledPayload {
+	settlementRunId: string;
+	partnerId: string;
+	collectionCount: number;
+	totalCollected: number;
+	totalCommission: number;
+	/** Sum owed to the partner across the settled collections (VND). */
+	totalPayable: number;
 }
 
 export interface OmniOrderImportedPayload {
@@ -742,6 +800,10 @@ export interface DomainEventPayloadMap {
 	"crm.winback-sent": CrmWinbackSentPayload;
 	"fin.payment-received": FinPaymentReceivedPayload;
 	"fin.payment-made": FinPaymentMadePayload;
+	"crm.chain-points-transferred": CrmChainPointsTransferredPayload;
+	"crm.chain-voucher-redeemed": CrmChainVoucherRedeemedPayload;
+	"fin.agency-collection-recorded": FinAgencyCollectionRecordedPayload;
+	"fin.agency-settled": FinAgencySettledPayload;
 	"omni.order-imported": OmniOrderImportedPayload;
 	"omni.order-ready-for-pickup": OmniPreOrderPickupPayload;
 	"omni.order-picked-up": OmniPreOrderPickupPayload;
@@ -811,6 +873,10 @@ export const DOMAIN_EVENT_TYPES: readonly DomainEventType[] = [
 	"finance.debt-reminder-sent",
 	"fin.payment-received",
 	"fin.payment-made",
+	"crm.chain-points-transferred",
+	"crm.chain-voucher-redeemed",
+	"fin.agency-collection-recorded",
+	"fin.agency-settled",
 	"omni.order-imported",
 	"omni.order-ready-for-pickup",
 	"omni.order-picked-up",

@@ -5,6 +5,7 @@ import {
     Inject,
     Param,
     ParseUUIDPipe,
+    Patch,
     Post,
     Query,
     SetMetadata,
@@ -421,6 +422,127 @@ export class FinanceReceivablesController {
             data: this.finance.cancelInstallmentContract(orgId, contractId, {
                 actorId: body?.actorId,
             }),
+        };
+    }
+
+    // ── GAP-18: agency bill collection ─────────────────────────────
+
+    @Post("agency-partners")
+    @SetMetadata(FINANCE_RECEIVABLES_PERMISSION, "finance-receivables.manage")
+    async createAgencyPartner(
+        @Param("orgId", new ParseUUIDPipe()) orgId: string,
+        @Body()
+        body: {
+            code: string;
+            name: string;
+            commissionPercent: number;
+            actorId?: string;
+        },
+    ) {
+        return {
+            data: this.finance.createAgencyPartner(orgId, body, {
+                actorId: body.actorId,
+            }),
+        };
+    }
+
+    @Get("agency-partners")
+    @SetMetadata(FINANCE_RECEIVABLES_PERMISSION, "finance-receivables.read")
+    async listAgencyPartners(
+        @Param("orgId", new ParseUUIDPipe()) orgId: string,
+    ) {
+        return { data: this.finance.listAgencyPartners(orgId) };
+    }
+
+    @Get("agency-partners/:partnerId")
+    @SetMetadata(FINANCE_RECEIVABLES_PERMISSION, "finance-receivables.read")
+    async getAgencyPartner(
+        @Param("orgId", new ParseUUIDPipe()) orgId: string,
+        @Param("partnerId", new ParseUUIDPipe()) partnerId: string,
+    ) {
+        return { data: this.finance.getAgencyPartner(orgId, partnerId) };
+    }
+
+    @Patch("agency-partners/:partnerId")
+    @SetMetadata(FINANCE_RECEIVABLES_PERMISSION, "finance-receivables.manage")
+    async updateAgencyPartner(
+        @Param("orgId", new ParseUUIDPipe()) orgId: string,
+        @Param("partnerId", new ParseUUIDPipe()) partnerId: string,
+        @Body()
+        body: {
+            name?: string;
+            commissionPercent?: number;
+            status?: "active" | "inactive";
+            actorId?: string;
+        },
+    ) {
+        return {
+            data: this.finance.updateAgencyPartner(orgId, partnerId, body, {
+                actorId: body.actorId,
+            }),
+        };
+    }
+
+    @Post("agency-collections")
+    @SetMetadata(FINANCE_RECEIVABLES_PERMISSION, "finance-receivables.manage")
+    async recordAgencyCollection(
+        @Param("orgId", new ParseUUIDPipe()) orgId: string,
+        @Body()
+        body: {
+            partnerId: string;
+            externalReference: string;
+            customerReference?: string;
+            amount: number;
+            method?: PaymentMethod;
+            actorId?: string;
+        },
+    ) {
+        return {
+            data: this.finance.recordAgencyCollection(orgId, body, {
+                actorId: body.actorId,
+            }),
+        };
+    }
+
+    @Get("agency-collections")
+    @SetMetadata(FINANCE_RECEIVABLES_PERMISSION, "finance-receivables.read")
+    async listAgencyCollections(
+        @Param("orgId", new ParseUUIDPipe()) orgId: string,
+        @Query("partnerId") partnerId?: string,
+        @Query("status") status?: "collected" | "settled",
+        @Query("page") page?: string,
+        @Query("pageSize") pageSize?: string,
+    ) {
+        return {
+            data: this.finance.listAgencyCollections(
+                orgId,
+                { partnerId, status },
+                { page, pageSize },
+            ),
+        };
+    }
+
+    @Post("agency-settlements")
+    @SetMetadata(FINANCE_RECEIVABLES_PERMISSION, "finance-receivables.manage")
+    async runAgencySettlement(
+        @Param("orgId", new ParseUUIDPipe()) orgId: string,
+        @Body() body: { partnerId: string; actorId?: string },
+    ) {
+        return {
+            data: this.finance.runAgencySettlement(orgId, body, {
+                actorId: body.actorId,
+            }),
+        };
+    }
+
+    @Get("agency-settlements")
+    @SetMetadata(FINANCE_RECEIVABLES_PERMISSION, "finance-receivables.read")
+    async listAgencySettlementRuns(
+        @Param("orgId", new ParseUUIDPipe()) orgId: string,
+        @Query("partnerId") partnerId?: string,
+    ) {
+        return {
+            data: this.finance.listAgencySettlementRuns(orgId, { partnerId }),
         };
     }
 }

@@ -11,11 +11,16 @@ export { InMemoryFinanceReceivablesStore } from "./application/finance-receivabl
 export type { FinanceReceivablesStore } from "./application/finance-receivables-store";
 export {
 	AGING_BUCKETS,
+	agencyCommission,
 	bucketFor,
 	outstandingOf,
 	reminderTierFor,
 } from "./domain/finance-receivables";
 export type {
+	AgencyCollection,
+	AgencyCollectionStatus,
+	AgencyPartner,
+	AgencySettlementRun,
 	AgingBucket,
 	BankLineStatus,
 	BankStatementLine,

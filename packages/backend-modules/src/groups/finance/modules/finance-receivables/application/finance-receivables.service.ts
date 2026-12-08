@@ -16,11 +16,15 @@ import type {
 import { AccountingService } from "../../accounting/public";
 import {
 	AGING_BUCKETS,
+	agencyCommission,
 	bucketFor,
 	outstandingOf,
 	reminderTierFor,
 } from "../domain/finance-receivables";
 import type {
+	AgencyCollection,
+	AgencyPartner,
+	AgencySettlementRun,
 	AgingBucket,
 	BankStatementLine,
 	DebtReminderChannel,
@@ -731,6 +735,7 @@ export class FinanceReceivablesService {
 					payload: {
 						paymentId: payment.id,
 						supplierId: payment.counterpartyId,
+						counterpartyId: payment.counterpartyId,
 						method: input.method,
 						amount,
 						allocations,
@@ -1672,6 +1677,428 @@ export class FinanceReceivablesService {
 			}
 		}
 		return { contracts: touched };
+	}
+
+	// ── GAP-18: agency bill collection ──────────────────────────────────
+
+	/**
+	 * Registers an agency partner (utility / telecom / ...) whose bills
+	 * the store collects at the counter. The code is the stable handle
+	 * POS lines reference; commission is a percent with ≤ 2 decimals.
+	 */
+	createAgencyPartner(
+		tenantId: string,
+		input: { code: string; name: string; commissionPercent: number },
+		options: CallOptions = {},
+	): AgencyPartner {
+		const code = assertNonEmptyString(input.code, "code")
+			.trim()
+			.toUpperCase();
+		if (
+			typeof input.commissionPercent !== "number" ||
+			!Number.isFinite(input.commissionPercent) ||
+			input.commissionPercent < 0 ||
+			input.commissionPercent > 100
+		) {
+			throw new ApiError(
+				"INVALID_COMMISSION_PERCENT",
+				"commissionPercent must be between 0 and 100",
+				400,
+			);
+		}
+		if (this.store.findAgencyPartnerByCode(tenantId, code)) {
+			throw new ApiError(
+				"AGENCY_PARTNER_CODE_TAKEN",
+				`An agency partner with code ${code} already exists`,
+				409,
+			);
+		}
+		const now = Date.now();
+		const partner: AgencyPartner = {
+			id: randomUUID(),
+			tenantId: tenantId.trim().toLowerCase(),
+			code,
+			name: assertNonEmptyString(input.name, "name"),
+			commissionPercent: input.commissionPercent,
+			status: "active",
+			createdAt: now,
+			updatedAt: now,
+		};
+		this.store.insertAgencyPartner(partner);
+		if (options.emitSideEffects !== false) {
+			this.deps.audit?.append({
+				tenantId: partner.tenantId,
+				actorId: options.actorId ?? "system",
+				action: "finance.agency-partner-created",
+				objectType: "agency-partner",
+				objectId: partner.id,
+				correlationId: options.correlationId,
+				after: {
+					code: partner.code,
+					commissionPercent: partner.commissionPercent,
+				},
+			});
+		}
+		return partner;
+	}
+
+	getAgencyPartner(tenantId: string, partnerId: string): AgencyPartner {
+		const partner = this.store.findAgencyPartner(tenantId, partnerId);
+		if (!partner) {
+			throw new ApiError(
+				"AGENCY_PARTNER_NOT_FOUND",
+				"Agency partner not found",
+				404,
+			);
+		}
+		return partner;
+	}
+
+	getAgencyPartnerByCode(
+		tenantId: string,
+		code: string,
+	): AgencyPartner | undefined {
+		return this.store.findAgencyPartnerByCode(
+			tenantId,
+			code.trim().toUpperCase(),
+		);
+	}
+
+	listAgencyPartners(tenantId: string): AgencyPartner[] {
+		return this.store
+			.listAgencyPartners(tenantId)
+			.sort((a, b) => (a.code < b.code ? -1 : 1));
+	}
+
+	updateAgencyPartner(
+		tenantId: string,
+		partnerId: string,
+		patch: {
+			name?: string;
+			commissionPercent?: number;
+			status?: "active" | "inactive";
+		},
+		options: CallOptions = {},
+	): AgencyPartner {
+		const partner = this.getAgencyPartner(tenantId, partnerId);
+		if (patch.commissionPercent !== undefined) {
+			if (
+				typeof patch.commissionPercent !== "number" ||
+				!Number.isFinite(patch.commissionPercent) ||
+				patch.commissionPercent < 0 ||
+				patch.commissionPercent > 100
+			) {
+				throw new ApiError(
+					"INVALID_COMMISSION_PERCENT",
+					"commissionPercent must be between 0 and 100",
+					400,
+				);
+			}
+			partner.commissionPercent = patch.commissionPercent;
+		}
+		if (patch.name !== undefined)
+			partner.name = assertNonEmptyString(patch.name, "name");
+		if (patch.status !== undefined) {
+			if (patch.status !== "active" && patch.status !== "inactive") {
+				throw new ApiError(
+					"INVALID_PARTNER_STATUS",
+					"status must be 'active' or 'inactive'",
+					400,
+				);
+			}
+			partner.status = patch.status;
+		}
+		partner.updatedAt = Date.now();
+		this.store.updateAgencyPartner(partner);
+		if (options.emitSideEffects !== false) {
+			this.deps.audit?.append({
+				tenantId: partner.tenantId,
+				actorId: options.actorId ?? "system",
+				action: "finance.agency-partner-updated",
+				objectType: "agency-partner",
+				objectId: partner.id,
+				correlationId: options.correlationId,
+				after: {
+					commissionPercent: partner.commissionPercent,
+					status: partner.status,
+				},
+			});
+		}
+		return partner;
+	}
+
+	/**
+	 * Records one agency collection: cash taken from a walk-in customer
+	 * for a partner bill. Books the payable document owed to the
+	 * partner (amount − commission) and the journal Dr cash /
+	 * Cr 331 payable / Cr 511 service revenue (the commission).
+	 * Idempotent by (partnerId, externalReference) — and the payable
+	 * document and journal are themselves idempotent by the
+	 * collection id, so a replay never books twice.
+	 */
+	recordAgencyCollection(
+		tenantId: string,
+		input: {
+			partnerId: string;
+			externalReference: string;
+			customerReference?: string;
+			amount: number;
+			method?: PaymentMethod;
+			posOrderId?: string;
+		},
+		options: CallOptions = {},
+	): AgencyCollection {
+		const partner = this.getAgencyPartner(tenantId, input.partnerId);
+		if (partner.status !== "active") {
+			throw new ApiError(
+				"AGENCY_PARTNER_INACTIVE",
+				`Agency partner ${partner.code} is inactive`,
+				409,
+			);
+		}
+		const externalReference = assertNonEmptyString(
+			input.externalReference,
+			"externalReference",
+		);
+		const existing = this.store.findAgencyCollectionByReference(
+			tenantId,
+			partner.id,
+			externalReference,
+		);
+		if (existing) return existing;
+		const amount = assertPositiveMoney(input.amount, "amount");
+		const commissionAmount = agencyCommission(
+			amount,
+			partner.commissionPercent,
+		);
+		const payableAmount = amount - commissionAmount;
+		const correlationId = options.correlationId ?? createCorrelationId();
+		const collectionId = randomUUID();
+		const payable = this.createPayable(
+			tenantId,
+			{
+				sourceType: "agency-collection",
+				sourceId: collectionId,
+				counterpartyId: partner.id,
+				dueDate: Date.now(),
+				subtotal: payableAmount,
+				vatAmount: 0,
+			},
+			{ ...options, correlationId, emitSideEffects: false },
+		);
+		const cashAccount = (input.method ?? "cash") === "cash" ? "111" : "112";
+		const lines = [{ accountCode: cashAccount, debit: amount, credit: 0 }];
+		if (payableAmount > 0) {
+			lines.push({ accountCode: "331", debit: 0, credit: payableAmount });
+		}
+		if (commissionAmount > 0) {
+			lines.push({
+				accountCode: "511",
+				debit: 0,
+				credit: commissionAmount,
+			});
+		}
+		this.deps.accounting.postEntry(
+			tenantId,
+			{
+				memo: `Agency collection ${partner.code} ${externalReference}`,
+				lines,
+				referenceType: "agency-collection",
+				referenceId: collectionId,
+			},
+			{
+				actorId: options.actorId,
+				correlationId,
+				emitSideEffects: false,
+			},
+		);
+		const collection: AgencyCollection = {
+			id: collectionId,
+			tenantId: tenantId.trim().toLowerCase(),
+			partnerId: partner.id,
+			externalReference,
+			customerReference: input.customerReference,
+			posOrderId: input.posOrderId,
+			amount,
+			commissionAmount,
+			payableAmount,
+			payableDocumentId: payable.id,
+			status: "collected",
+			correlationId,
+			createdBy: options.actorId,
+			createdAt: Date.now(),
+		};
+		this.store.insertAgencyCollection(collection);
+		if (options.emitSideEffects !== false) {
+			this.deps.audit?.append({
+				tenantId: collection.tenantId,
+				actorId: options.actorId ?? "system",
+				action: "finance.agency-collection-recorded",
+				objectType: "agency-collection",
+				objectId: collection.id,
+				correlationId,
+				after: {
+					partnerId: partner.id,
+					externalReference,
+					amount,
+					commissionAmount,
+					payableAmount,
+					payableDocumentId: payable.id,
+				},
+			});
+			this.deps.outbox?.append({
+				eventId: `fin.agency-collection-recorded:${collection.id}`,
+				type: "fin.agency-collection-recorded",
+				tenantId: collection.tenantId,
+				correlationId,
+				actorId: options.actorId,
+				payload: {
+					collectionId: collection.id,
+					partnerId: partner.id,
+					externalReference,
+					amount,
+					commissionAmount,
+					payableAmount,
+					payableDocumentId: payable.id,
+				},
+			});
+		}
+		return collection;
+	}
+
+	listAgencyCollections(
+		tenantId: string,
+		filter: {
+			partnerId?: string;
+			status?: AgencyCollection["status"];
+		} = {},
+		pageInput?: { page?: unknown; pageSize?: unknown },
+	): PaginatedResult<AgencyCollection> {
+		const query = parsePageQuery(pageInput ?? {});
+		const matched = this.store
+			.listAgencyCollections(tenantId)
+			.filter(
+				(collection) =>
+					(filter.partnerId === undefined ||
+						collection.partnerId === filter.partnerId) &&
+					(filter.status === undefined ||
+						collection.status === filter.status),
+			)
+			.sort((a, b) => b.createdAt - a.createdAt);
+		const start = (query.page - 1) * query.pageSize;
+		return paginate(
+			matched.slice(start, start + query.pageSize),
+			matched.length,
+			query,
+		);
+	}
+
+	/**
+	 * Settles every still-open collection of one partner in a single
+	 * run: the collections are stamped with the run id and the run
+	 * carries the exact totals to remit (totalPayable) and to keep
+	 * (totalCommission). A run with nothing to settle is an error, so
+	 * an accidental double-run can never fabricate a zero settlement.
+	 */
+	runAgencySettlement(
+		tenantId: string,
+		input: { partnerId: string },
+		options: CallOptions = {},
+	): AgencySettlementRun {
+		const partner = this.getAgencyPartner(tenantId, input.partnerId);
+		const open = this.store
+			.listAgencyCollections(tenantId)
+			.filter(
+				(collection) =>
+					collection.partnerId === partner.id &&
+					collection.status === "collected",
+			)
+			.sort((a, b) => a.createdAt - b.createdAt);
+		if (open.length === 0) {
+			throw new ApiError(
+				"AGENCY_SETTLEMENT_EMPTY",
+				`No unsettled collections for partner ${partner.code}`,
+				409,
+			);
+		}
+		const correlationId = options.correlationId ?? createCorrelationId();
+		const run: AgencySettlementRun = {
+			id: randomUUID(),
+			tenantId: tenantId.trim().toLowerCase(),
+			partnerId: partner.id,
+			collectionIds: open.map((collection) => collection.id),
+			collectionCount: open.length,
+			totalCollected: open.reduce(
+				(sum, collection) => sum + collection.amount,
+				0,
+			),
+			totalCommission: open.reduce(
+				(sum, collection) => sum + collection.commissionAmount,
+				0,
+			),
+			totalPayable: open.reduce(
+				(sum, collection) => sum + collection.payableAmount,
+				0,
+			),
+			correlationId,
+			createdBy: options.actorId,
+			createdAt: Date.now(),
+		};
+		this.store.insertAgencySettlementRun(run);
+		for (const collection of open) {
+			this.store.updateAgencyCollection({
+				...collection,
+				status: "settled",
+				settlementRunId: run.id,
+			});
+		}
+		if (options.emitSideEffects !== false) {
+			this.deps.audit?.append({
+				tenantId: run.tenantId,
+				actorId: options.actorId ?? "system",
+				action: "finance.agency-settled",
+				objectType: "agency-settlement-run",
+				objectId: run.id,
+				correlationId,
+				after: {
+					partnerId: partner.id,
+					collectionCount: run.collectionCount,
+					totalCollected: run.totalCollected,
+					totalCommission: run.totalCommission,
+					totalPayable: run.totalPayable,
+				},
+			});
+			this.deps.outbox?.append({
+				eventId: `fin.agency-settled:${run.id}`,
+				type: "fin.agency-settled",
+				tenantId: run.tenantId,
+				correlationId,
+				actorId: options.actorId,
+				payload: {
+					settlementRunId: run.id,
+					partnerId: partner.id,
+					collectionCount: run.collectionCount,
+					totalCollected: run.totalCollected,
+					totalCommission: run.totalCommission,
+					totalPayable: run.totalPayable,
+				},
+			});
+		}
+		return run;
+	}
+
+	listAgencySettlementRuns(
+		tenantId: string,
+		filter: { partnerId?: string } = {},
+	): AgencySettlementRun[] {
+		return this.store
+			.listAgencySettlementRuns(tenantId)
+			.filter(
+				(run) =>
+					filter.partnerId === undefined ||
+					run.partnerId === filter.partnerId,
+			)
+			.sort((a, b) => b.createdAt - a.createdAt);
 	}
 
 	private requireInstallmentContract(
