@@ -158,6 +158,62 @@ export class CustomerCrmController {
 		}
 	}
 
+	// ── GAP-17: chain configuration (static routes, before :customerId) ──
+
+	@Post("chains")
+	@SetMetadata(CUSTOMER_CRM_PERMISSION, "customer-crm.manage")
+	async configureChain(
+		@Param("orgId", new ParseUUIDPipe()) orgId: string,
+		@Body()
+		body: {
+			chainId: string
+			memberTenantIds: string[]
+			pointsToVnd?: number
+			enabled?: boolean
+			actorId?: string
+		},
+	) {
+		return {
+			data: this.customers.configureChain(orgId, body, {
+				actorId: body.actorId,
+			}),
+		}
+	}
+
+	@Get("chains/:chainId")
+	@SetMetadata(CUSTOMER_CRM_PERMISSION, "customer-crm.read")
+	async getChain(
+		@Param("orgId", new ParseUUIDPipe()) orgId: string,
+		@Param("chainId") chainId: string,
+	) {
+		return { data: this.customers.getChainConfig(orgId, chainId) }
+	}
+
+	@Get("chains/:chainId/settlement")
+	@SetMetadata(CUSTOMER_CRM_PERMISSION, "customer-crm.read")
+	async getChainSettlement(
+		@Param("orgId", new ParseUUIDPipe()) orgId: string,
+		@Param("chainId") chainId: string,
+	) {
+		return { data: this.customers.getChainSettlement(orgId, chainId) }
+	}
+
+	@Get("chains/:chainId/transfers")
+	@SetMetadata(CUSTOMER_CRM_PERMISSION, "customer-crm.read")
+	async listChainTransfers(
+		@Param("orgId", new ParseUUIDPipe()) orgId: string,
+		@Param("chainId") chainId: string,
+		@Query("page") page?: string,
+		@Query("pageSize") pageSize?: string,
+	) {
+		return {
+			data: this.customers.listChainTransfers(orgId, chainId, {
+				page,
+				pageSize,
+			}),
+		}
+	}
+
 	@Get(":customerId")
 	@SetMetadata(CUSTOMER_CRM_PERMISSION, "customer-crm.read")
 	async get(
@@ -360,6 +416,130 @@ export class CustomerCrmController {
 			data: this.customers.expirePoints(orgId, customerId, Date.now(), {
 				actorId: body.actorId,
 			}),
+		}
+	}
+
+	// ── GAP-17: per-customer chain points & voucher wallet ──────────
+
+	@Get(":customerId/chain-points")
+	@SetMetadata(CUSTOMER_CRM_PERMISSION, "customer-crm.read")
+	async getChainPoints(
+		@Param("orgId", new ParseUUIDPipe()) orgId: string,
+		@Param("customerId", new ParseUUIDPipe()) customerId: string,
+		@Query("chainId") chainId?: string,
+	) {
+		return {
+			data: this.customers.getChainPointsView(
+				orgId,
+				chainId ?? "",
+				customerId,
+			),
+		}
+	}
+
+	@Post(":customerId/chain-points/transfer")
+	@SetMetadata(CUSTOMER_CRM_PERMISSION, "customer-crm.manage")
+	async transferChainPoints(
+		@Param("orgId", new ParseUUIDPipe()) orgId: string,
+		@Param("customerId", new ParseUUIDPipe()) customerId: string,
+		@Body()
+		body: {
+			chainId: string
+			toTenantId: string
+			points: number
+			reference: string
+			actorId?: string
+		},
+	) {
+		return {
+			data: this.customers.transferChainPoints(
+				orgId,
+				{
+					chainId: body.chainId,
+					customerId,
+					toTenantId: body.toTenantId,
+					points: body.points,
+					reference: body.reference,
+				},
+				{ actorId: body.actorId },
+			),
+		}
+	}
+
+	@Post(":customerId/chain-points/spend")
+	@SetMetadata(CUSTOMER_CRM_PERMISSION, "customer-crm.manage")
+	async spendChainPoints(
+		@Param("orgId", new ParseUUIDPipe()) orgId: string,
+		@Param("customerId", new ParseUUIDPipe()) customerId: string,
+		@Body()
+		body: {
+			chainId: string
+			points: number
+			reference: string
+			actorId?: string
+		},
+	) {
+		return {
+			data: this.customers.spendChainPoints(
+				orgId,
+				{
+					chainId: body.chainId,
+					customerId,
+					points: body.points,
+					reference: body.reference,
+				},
+				{ actorId: body.actorId },
+			),
+		}
+	}
+
+	@Post(":customerId/chain-vouchers")
+	@SetMetadata(CUSTOMER_CRM_PERMISSION, "customer-crm.manage")
+	async issueChainVoucher(
+		@Param("orgId", new ParseUUIDPipe()) orgId: string,
+		@Param("customerId", new ParseUUIDPipe()) customerId: string,
+		@Body()
+		body: { chainId: string; valueVnd: number; actorId?: string },
+	) {
+		return {
+			data: this.customers.issueChainVoucher(
+				orgId,
+				{ chainId: body.chainId, customerId, valueVnd: body.valueVnd },
+				{ actorId: body.actorId },
+			),
+		}
+	}
+
+	@Get(":customerId/voucher-wallet")
+	@SetMetadata(CUSTOMER_CRM_PERMISSION, "customer-crm.read")
+	async getVoucherWallet(
+		@Param("orgId", new ParseUUIDPipe()) orgId: string,
+		@Param("customerId", new ParseUUIDPipe()) customerId: string,
+		@Query("chainId") chainId?: string,
+	) {
+		return {
+			data: this.customers.getChainVoucherWallet(
+				orgId,
+				chainId ?? "",
+				customerId,
+			),
+		}
+	}
+
+	@Post(":customerId/voucher-wallet/:voucherId/redeem")
+	@SetMetadata(CUSTOMER_CRM_PERMISSION, "customer-crm.manage")
+	async redeemChainVoucher(
+		@Param("orgId", new ParseUUIDPipe()) orgId: string,
+		@Param("customerId", new ParseUUIDPipe()) customerId: string,
+		@Param("voucherId", new ParseUUIDPipe()) voucherId: string,
+		@Body() body: { chainId: string; actorId?: string },
+	) {
+		return {
+			data: this.customers.redeemChainVoucher(
+				orgId,
+				{ chainId: body.chainId, customerId, voucherId },
+				{ actorId: body?.actorId },
+			),
 		}
 	}
 }

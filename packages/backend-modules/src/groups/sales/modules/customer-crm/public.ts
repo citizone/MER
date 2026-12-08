@@ -26,6 +26,10 @@ export {
 } from "./domain/customer"
 export type {
 	BenefitClaim,
+	ChainConfig,
+	ChainTransfer,
+	ChainVoucher,
+	ChainVoucherStatus,
 	Customer,
 	CustomerAudience,
 	CustomerBenefits,

@@ -307,6 +307,76 @@ export interface WinbackOutreach {
 	correlationId: string
 }
 
+/**
+ * GAP-17: a chain configuration linking several tenant scopes
+ * (stores of one retail chain) into one shared loyalty pool. The
+ * chain record itself is NOT tenant-owned: it names its member
+ * tenants, and every chain operation first checks the caller's
+ * tenant is a member. Points stay in per-tenant lots (each store's
+ * ledger remains its own); the chain layer moves value between the
+ * per-tenant customer records that share one identity key — the
+ * customer's normalized phone number — and keeps a chain-level
+ * transfer ledger for settlement.
+ */
+export interface ChainConfig {
+	/** Caller-chosen chain identifier (e.g. the chain's code). */
+	chainId: string
+	/** Tenant that created the configuration. */
+	ownerTenantId: string
+	/** Tenant scopes (stores) whose points pool together. */
+	memberTenantIds: string[]
+	/** VND value of one point for inter-store settlement. */
+	pointsToVnd: number
+	enabled: boolean
+	createdAt: number
+	updatedAt: number
+}
+
+/**
+ * GAP-17: one idempotent movement of points between two member
+ * tenants' records of the same customer (matched by phone identity
+ * key). Idempotent by (chainId, reference): replaying a transfer
+ * returns the original record and never moves points twice.
+ */
+export interface ChainTransfer {
+	id: string
+	chainId: string
+	fromTenantId: string
+	toTenantId: string
+	fromCustomerId: string
+	toCustomerId: string
+	/** The shared identity key (normalized phone digits). */
+	chainCustomerKey: string
+	points: number
+	/** Caller idempotency reference, unique within the chain. */
+	reference: string
+	createdAt: number
+	correlationId?: string
+}
+
+export type ChainVoucherStatus = "active" | "redeemed"
+
+/**
+ * GAP-17: a voucher issued inside a chain. The wallet belongs to
+ * the customer (identified by the chain identity key), not to the
+ * issuing store: any member store can list and redeem it, and the
+ * redemption records which store took it so settlement can charge
+ * the issuer.
+ */
+export interface ChainVoucher {
+	id: string
+	chainId: string
+	chainCustomerKey: string
+	issuedTenantId: string
+	/** Customer record (in the issuing tenant) the voucher was issued to. */
+	issuedCustomerId: string
+	valueVnd: number
+	status: ChainVoucherStatus
+	redeemedTenantId?: string
+	redeemedAt?: number
+	createdAt: number
+}
+
 /** GAP-05: the benefit view POS and marketing consume at checkout. */
 export interface CustomerBenefits {
 	customerId: string

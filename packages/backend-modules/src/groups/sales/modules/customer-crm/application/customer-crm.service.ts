@@ -24,6 +24,9 @@ import {
 } from "../domain/customer"
 import type {
 	BenefitClaim,
+	ChainConfig,
+	ChainTransfer,
+	ChainVoucher,
 	Customer,
 	CustomerAudience,
 	CustomerBenefits,
@@ -930,6 +933,693 @@ export class CustomerCrmService {
 			}
 		}
 		return { expiredPoints, transactions }
+	}
+
+	// ── GAP-17: cross-chain points & vouchers ───────────────────────
+
+	/**
+	 * Creates or replaces a chain configuration. The calling tenant
+	 * owns the configuration and must itself be a member; at least
+	 * two member stores are required (a chain of one is meaningless).
+	 */
+	configureChain(
+		tenantId: string,
+		input: {
+			chainId: string
+			memberTenantIds: string[]
+			pointsToVnd?: number
+			enabled?: boolean
+		},
+		options: CallOptions = {},
+	): ChainConfig {
+		const chainId = assertNonEmptyString(input.chainId, "chainId").trim()
+		const caller = tenantId.trim().toLowerCase()
+		const members = [
+			...new Set(
+				(input.memberTenantIds ?? [])
+					.map((id) => id.trim().toLowerCase())
+					.filter((id) => id.length > 0),
+			),
+		]
+		if (!members.includes(caller)) {
+			throw new ApiError(
+				"CHAIN_CALLER_NOT_MEMBER",
+				"The configuring tenant must be a member of its own chain",
+				400,
+			)
+		}
+		if (members.length < 2) {
+			throw new ApiError(
+				"CHAIN_NEEDS_TWO_MEMBERS",
+				"A chain needs at least two member stores",
+				400,
+			)
+		}
+		const pointsToVnd = input.pointsToVnd ?? this.pointsToVnd()
+		if (!Number.isInteger(pointsToVnd) || pointsToVnd <= 0) {
+			throw new ApiError(
+				"INVALID_POINTS_RATE",
+				"pointsToVnd must be a positive integer",
+				400,
+			)
+		}
+		const existing = this.store.findChainConfig(chainId)
+		if (existing && existing.ownerTenantId !== caller) {
+			throw new ApiError(
+				"CHAIN_OWNED_BY_OTHER",
+				"This chain is configured by another member store",
+				409,
+			)
+		}
+		const now = Date.now()
+		const config: ChainConfig = {
+			chainId,
+			ownerTenantId: existing?.ownerTenantId ?? caller,
+			memberTenantIds: members,
+			pointsToVnd,
+			enabled: input.enabled ?? existing?.enabled ?? true,
+			createdAt: existing?.createdAt ?? now,
+			updatedAt: now,
+		}
+		this.store.saveChainConfig(config)
+		if (options.emitSideEffects !== false) {
+			this.deps.audit?.append({
+				tenantId: caller,
+				actorId: options.actorId ?? "system",
+				action: "crm.chain-configured",
+				objectType: "chain",
+				objectId: chainId,
+				correlationId: options.correlationId,
+				after: {
+					memberTenantIds: members,
+					pointsToVnd,
+					enabled: config.enabled,
+				},
+			})
+		}
+		return config
+	}
+
+	getChainConfig(tenantId: string, chainId: string): ChainConfig {
+		return this.requireChainMember(tenantId, chainId)
+	}
+
+	/**
+	 * The chain-wide points view for one customer: the balance of
+	 * every member store's record of this customer (matched by the
+	 * phone identity key) plus the chain total that can actually be
+	 * spent.
+	 */
+	getChainPointsView(
+		tenantId: string,
+		chainId: string,
+		customerId: string,
+		now: number = Date.now(),
+	): {
+		chainId: string
+		chainCustomerKey: string
+		pointsToVnd: number
+		stores: {
+			tenantId: string
+			customerId?: string
+			balance: number
+			spendable: number
+		}[]
+		totalSpendable: number
+	} {
+		const chain = this.requireChainMember(tenantId, chainId)
+		const customer = this.resolveCustomer(tenantId, customerId)
+		const key = this.chainCustomerKey(customer)
+		const stores = chain.memberTenantIds.map((memberTenantId) => {
+			const counterpart = this.findCustomerByChainKey(memberTenantId, key)
+			if (!counterpart) {
+				return { tenantId: memberTenantId, balance: 0, spendable: 0 }
+			}
+			return {
+				tenantId: memberTenantId,
+				customerId: counterpart.id,
+				balance: counterpart.loyaltyPoints,
+				spendable: this.spendablePoints(counterpart, now),
+			}
+		})
+		return {
+			chainId: chain.chainId,
+			chainCustomerKey: key,
+			pointsToVnd: chain.pointsToVnd,
+			stores,
+			totalSpendable: stores.reduce(
+				(sum, store) => sum + store.spendable,
+				0,
+			),
+		}
+	}
+
+	/**
+	 * Moves points between two member stores' records of the same
+	 * customer. The source lots are consumed FIFO and recreated in
+	 * the target store preserving each lot's expiry, so a transfer
+	 * never extends or shortens a point's life. Idempotent by
+	 * (chainId, reference).
+	 */
+	transferChainPoints(
+		tenantId: string,
+		input: {
+			chainId: string
+			customerId: string
+			toTenantId: string
+			points: number
+			reference: string
+		},
+		options: CallOptions = {},
+	): {
+		transfer: ChainTransfer
+		fromCustomer: Customer
+		toCustomer: Customer
+	} {
+		const chain = this.requireChainEnabled(tenantId, input.chainId)
+		const points = assertPositivePoints(input.points)
+		const reference = assertNonEmptyString(input.reference, "reference")
+		const from = this.resolveCustomer(tenantId, input.customerId)
+		const key = this.chainCustomerKey(from)
+		const toTenantId = input.toTenantId.trim().toLowerCase()
+		if (!chain.memberTenantIds.includes(toTenantId)) {
+			throw new ApiError(
+				"CHAIN_NOT_MEMBER",
+				"The target store is not a member of this chain",
+				400,
+			)
+		}
+		if (toTenantId === from.tenantId) {
+			throw new ApiError(
+				"CHAIN_TRANSFER_SAME_STORE",
+				"A chain transfer needs two different stores",
+				400,
+			)
+		}
+		const existing = this.store
+			.listChainTransfers(chain.chainId)
+			.find((entry) => entry.reference === reference)
+		if (existing) {
+			const toCustomer = this.resolveCustomer(
+				existing.toTenantId,
+				existing.toCustomerId,
+			)
+			return { transfer: existing, fromCustomer: from, toCustomer }
+		}
+		const to = this.findCustomerByChainKey(toTenantId, key)
+		if (!to) {
+			throw new ApiError(
+				"CHAIN_CUSTOMER_NOT_FOUND",
+				"The customer has no record in the target store",
+				404,
+			)
+		}
+		const now = Date.now()
+		const transferId = randomUUID()
+		const correlationId = options.correlationId ?? createCorrelationId()
+		const outTransaction = this.consumeLots(
+			from,
+			points,
+			`chain-transfer:${transferId}:out`,
+			"adjust",
+			now,
+			correlationId,
+			"chain transfer out",
+		)
+		const sourceLots = new Map(
+			this.listPointLots(from.tenantId, from.id).map((lot) => [
+				lot.id,
+				lot,
+			]),
+		)
+		const inAllocations: { lotId: string; points: number }[] = []
+		for (const allocation of outTransaction.lotAllocations ?? []) {
+			const sourceLot = sourceLots.get(allocation.lotId)
+			const lot: PointLot = {
+				id: randomUUID(),
+				tenantId: to.tenantId,
+				customerId: to.id,
+				reference: `chain-transfer:${transferId}:in`,
+				pointsGranted: allocation.points,
+				pointsRemaining: allocation.points,
+				earnedAt: now,
+				expiresAt: sourceLot?.expiresAt ?? now,
+			}
+			this.store.insertPointLot(lot)
+			inAllocations.push({ lotId: lot.id, points: allocation.points })
+		}
+		const inTransaction: PointTransaction = {
+			id: randomUUID(),
+			tenantId: to.tenantId,
+			customerId: to.id,
+			type: "adjust",
+			points,
+			reference: `chain-transfer:${transferId}:in`,
+			lotAllocations: inAllocations,
+			reason: "chain transfer in",
+			createdAt: now,
+			correlationId,
+		}
+		this.store.appendPointTransaction(inTransaction)
+		const transfer: ChainTransfer = {
+			id: transferId,
+			chainId: chain.chainId,
+			fromTenantId: from.tenantId,
+			toTenantId: to.tenantId,
+			fromCustomerId: from.id,
+			toCustomerId: to.id,
+			chainCustomerKey: key,
+			points,
+			reference,
+			createdAt: now,
+			correlationId,
+		}
+		this.store.insertChainTransfer(transfer)
+		const fromCustomer = this.refreshLoyalty(from)
+		const toCustomer = this.refreshLoyalty(to)
+		if (options.emitSideEffects !== false) {
+			for (const side of [fromCustomer, toCustomer]) {
+				this.deps.audit?.append({
+					tenantId: side.tenantId,
+					actorId: options.actorId ?? "system",
+					action: "crm.chain-points-transferred",
+					objectType: "chain-transfer",
+					objectId: transferId,
+					correlationId,
+					metadata: {
+						chainId: chain.chainId,
+						points,
+						reference,
+						fromTenantId: from.tenantId,
+						toTenantId: to.tenantId,
+					},
+				})
+			}
+			this.deps.outbox?.append({
+				type: "crm.chain-points-transferred",
+				tenantId: from.tenantId,
+				correlationId,
+				actorId: options.actorId,
+				payload: {
+					transferId,
+					chainId: chain.chainId,
+					fromTenantId: from.tenantId,
+					toTenantId: to.tenantId,
+					fromCustomerId: from.id,
+					toCustomerId: to.id,
+					points,
+					reference,
+				},
+			})
+		}
+		return { transfer, fromCustomer, toCustomer }
+	}
+
+	/**
+	 * Spends points at one store against the whole chain pool: the
+	 * local balance is used first; any shortfall is pulled from the
+	 * customer's records at other member stores (earliest-expiring
+	 * store first) through regular chain transfers, then the spend
+	 * itself is recorded locally. Idempotent by (spend, reference) —
+	 * a replay returns the original spend and pulls nothing twice.
+	 * If the chain total still cannot cover the spend, the local
+	 * recordPointsSpend throws INSUFFICIENT_POINTS; points already
+	 * pulled stay in the spending store (they are the customer's own
+	 * points, moved and fully audited).
+	 */
+	spendChainPoints(
+		tenantId: string,
+		input: {
+			chainId: string
+			customerId: string
+			points: number
+			reference: string
+		},
+		options: CallOptions = {},
+	): {
+		transaction: PointTransaction
+		customer: Customer
+		vndValue: number
+		transfers: ChainTransfer[]
+	} {
+		const chain = this.requireChainEnabled(tenantId, input.chainId)
+		const points = assertPositivePoints(input.points)
+		const reference = assertNonEmptyString(input.reference, "reference")
+		const customer = this.resolveCustomer(tenantId, input.customerId)
+		const existing = this.findPointTransaction(
+			tenantId,
+			customer.id,
+			"spend",
+			reference,
+		)
+		if (existing) {
+			return {
+				transaction: existing,
+				customer,
+				vndValue: existing.vndValue ?? 0,
+				transfers: [],
+			}
+		}
+		const now = Date.now()
+		let shortfall = points - this.spendablePoints(customer, now)
+		const transfers: ChainTransfer[] = []
+		if (shortfall > 0) {
+			const key = this.chainCustomerKey(customer)
+			const sources: {
+				customer: Customer
+				spendable: number
+				earliestExpiry: number
+			}[] = []
+			for (const memberTenantId of chain.memberTenantIds) {
+				if (memberTenantId === customer.tenantId) continue
+				const counterpart = this.findCustomerByChainKey(
+					memberTenantId,
+					key,
+				)
+				if (!counterpart) continue
+				const spendable = this.spendablePoints(counterpart, now)
+				if (spendable <= 0) continue
+				const lots = this.listPointLots(memberTenantId, counterpart.id)
+				sources.push({
+					customer: counterpart,
+					spendable,
+					earliestExpiry:
+						lots[0]?.expiresAt ?? Number.MAX_SAFE_INTEGER,
+				})
+			}
+			sources.sort((a, b) => a.earliestExpiry - b.earliestExpiry)
+			for (const source of sources) {
+				if (shortfall <= 0) break
+				const pull = Math.min(shortfall, source.spendable)
+				const result = this.transferChainPoints(
+					source.customer.tenantId,
+					{
+						chainId: chain.chainId,
+						customerId: source.customer.id,
+						toTenantId: customer.tenantId,
+						points: pull,
+						reference: `${reference}:pull:${source.customer.tenantId}`,
+					},
+					options,
+				)
+				transfers.push(result.transfer)
+				shortfall -= pull
+			}
+		}
+		const spend = this.recordPointsSpend(
+			tenantId,
+			{ customerId: customer.id, points, reference },
+			options,
+		)
+		return { ...spend, transfers }
+	}
+
+	listChainTransfers(
+		tenantId: string,
+		chainId: string,
+		pageInput?: { page?: unknown; pageSize?: unknown },
+	): PaginatedResult<ChainTransfer> {
+		const chain = this.requireChainMember(tenantId, chainId)
+		const query = parsePageQuery(pageInput ?? {})
+		const matched = this.store
+			.listChainTransfers(chain.chainId)
+			.sort((a, b) => b.createdAt - a.createdAt)
+		const start = (query.page - 1) * query.pageSize
+		return paginate(
+			matched.slice(start, start + query.pageSize),
+			matched.length,
+			query,
+		)
+	}
+
+	/**
+	 * Per-store settlement summary over the chain ledger: points
+	 * flowed in/out per store (net valued at the chain rate — a
+	 * positive net means the chain owes that store) and the voucher
+	 * position (value redeemed at the store minus value it issued).
+	 * Multi-company books the actual intercompany entries from
+	 * these figures.
+	 */
+	getChainSettlement(
+		tenantId: string,
+		chainId: string,
+	): {
+		chainId: string
+		pointsToVnd: number
+		stores: {
+			tenantId: string
+			pointsIn: number
+			pointsOut: number
+			netPoints: number
+			pointsSettlementVnd: number
+			vouchersIssuedValue: number
+			vouchersRedeemedValue: number
+			netSettlementVnd: number
+		}[]
+	} {
+		const chain = this.requireChainMember(tenantId, chainId)
+		const transfers = this.store.listChainTransfers(chain.chainId)
+		const vouchers = this.store.listChainVouchers(chain.chainId)
+		const stores = chain.memberTenantIds.map((memberTenantId) => {
+			const pointsIn = transfers
+				.filter((entry) => entry.toTenantId === memberTenantId)
+				.reduce((sum, entry) => sum + entry.points, 0)
+			const pointsOut = transfers
+				.filter((entry) => entry.fromTenantId === memberTenantId)
+				.reduce((sum, entry) => sum + entry.points, 0)
+			const netPoints = pointsIn - pointsOut
+			const pointsSettlementVnd = netPoints * chain.pointsToVnd
+			const vouchersIssuedValue = vouchers
+				.filter((entry) => entry.issuedTenantId === memberTenantId)
+				.reduce((sum, entry) => sum + entry.valueVnd, 0)
+			const vouchersRedeemedValue = vouchers
+				.filter(
+					(entry) =>
+						entry.status === "redeemed" &&
+						entry.redeemedTenantId === memberTenantId,
+				)
+				.reduce((sum, entry) => sum + entry.valueVnd, 0)
+			return {
+				tenantId: memberTenantId,
+				pointsIn,
+				pointsOut,
+				netPoints,
+				pointsSettlementVnd,
+				vouchersIssuedValue,
+				vouchersRedeemedValue,
+				netSettlementVnd:
+					pointsSettlementVnd +
+					(vouchersRedeemedValue - vouchersIssuedValue),
+			}
+		})
+		return {
+			chainId: chain.chainId,
+			pointsToVnd: chain.pointsToVnd,
+			stores,
+		}
+	}
+
+	/** Issues a chain voucher to a customer (wallet keyed by phone). */
+	issueChainVoucher(
+		tenantId: string,
+		input: { chainId: string; customerId: string; valueVnd: number },
+		options: CallOptions = {},
+	): ChainVoucher {
+		const chain = this.requireChainEnabled(tenantId, input.chainId)
+		if (!Number.isInteger(input.valueVnd) || input.valueVnd <= 0) {
+			throw new ApiError(
+				"INVALID_VOUCHER_VALUE",
+				"valueVnd must be a positive integer",
+				400,
+			)
+		}
+		const customer = this.resolveCustomer(tenantId, input.customerId)
+		const voucher: ChainVoucher = {
+			id: randomUUID(),
+			chainId: chain.chainId,
+			chainCustomerKey: this.chainCustomerKey(customer),
+			issuedTenantId: customer.tenantId,
+			issuedCustomerId: customer.id,
+			valueVnd: input.valueVnd,
+			status: "active",
+			createdAt: Date.now(),
+		}
+		this.store.insertChainVoucher(voucher)
+		if (options.emitSideEffects !== false) {
+			this.deps.audit?.append({
+				tenantId: customer.tenantId,
+				actorId: options.actorId ?? "system",
+				action: "crm.chain-voucher-issued",
+				objectType: "chain-voucher",
+				objectId: voucher.id,
+				correlationId: options.correlationId,
+				metadata: { chainId: chain.chainId, valueVnd: input.valueVnd },
+			})
+		}
+		return voucher
+	}
+
+	/**
+	 * The customer's chain wallet: every voucher issued to their
+	 * identity key at ANY member store — the wallet belongs to the
+	 * customer, not to the issuing store (GAP-17).
+	 */
+	getChainVoucherWallet(
+		tenantId: string,
+		chainId: string,
+		customerId: string,
+	): {
+		chainCustomerKey: string
+		vouchers: ChainVoucher[]
+		totalActiveValue: number
+	} {
+		const chain = this.requireChainMember(tenantId, chainId)
+		const customer = this.resolveCustomer(tenantId, customerId)
+		const key = this.chainCustomerKey(customer)
+		const vouchers = this.store
+			.listChainVouchers(chain.chainId)
+			.filter((voucher) => voucher.chainCustomerKey === key)
+			.sort((a, b) => b.createdAt - a.createdAt)
+		return {
+			chainCustomerKey: key,
+			vouchers,
+			totalActiveValue: vouchers
+				.filter((voucher) => voucher.status === "active")
+				.reduce((sum, voucher) => sum + voucher.valueVnd, 0),
+		}
+	}
+
+	/**
+	 * Redeems one of the customer's chain vouchers at the calling
+	 * store, whoever issued it. The redeeming store is stamped on
+	 * the voucher so settlement can charge the issuer.
+	 */
+	redeemChainVoucher(
+		tenantId: string,
+		input: { chainId: string; customerId: string; voucherId: string },
+		options: CallOptions = {},
+	): ChainVoucher {
+		const chain = this.requireChainEnabled(tenantId, input.chainId)
+		const customer = this.resolveCustomer(tenantId, input.customerId)
+		const key = this.chainCustomerKey(customer)
+		const voucher = this.store.findChainVoucher(
+			chain.chainId,
+			input.voucherId,
+		)
+		if (!voucher || voucher.chainCustomerKey !== key) {
+			throw new ApiError(
+				"VOUCHER_NOT_FOUND",
+				"Voucher not found in this customer's chain wallet",
+				404,
+			)
+		}
+		if (voucher.status === "redeemed") {
+			throw new ApiError(
+				"VOUCHER_ALREADY_REDEEMED",
+				"This voucher was already redeemed",
+				409,
+			)
+		}
+		const correlationId = options.correlationId ?? createCorrelationId()
+		const updated: ChainVoucher = {
+			...voucher,
+			status: "redeemed",
+			redeemedTenantId: customer.tenantId,
+			redeemedAt: Date.now(),
+		}
+		this.store.updateChainVoucher(updated)
+		if (options.emitSideEffects !== false) {
+			this.deps.audit?.append({
+				tenantId: customer.tenantId,
+				actorId: options.actorId ?? "system",
+				action: "crm.chain-voucher-redeemed",
+				objectType: "chain-voucher",
+				objectId: voucher.id,
+				correlationId,
+				metadata: {
+					chainId: chain.chainId,
+					issuedTenantId: voucher.issuedTenantId,
+					valueVnd: voucher.valueVnd,
+				},
+			})
+			this.deps.outbox?.append({
+				type: "crm.chain-voucher-redeemed",
+				tenantId: customer.tenantId,
+				correlationId,
+				actorId: options.actorId,
+				payload: {
+					voucherId: voucher.id,
+					chainId: chain.chainId,
+					issuedTenantId: voucher.issuedTenantId,
+					redeemedTenantId: customer.tenantId,
+					customerId: customer.id,
+					valueVnd: voucher.valueVnd,
+				},
+			})
+		}
+		return updated
+	}
+
+	/** Loads a chain and proves the caller's tenant belongs to it. */
+	private requireChainMember(tenantId: string, chainId: string): ChainConfig {
+		const config = this.store.findChainConfig(chainId.trim())
+		if (!config) {
+			throw new ApiError("CHAIN_NOT_FOUND", "Chain not found", 404)
+		}
+		if (!config.memberTenantIds.includes(tenantId.trim().toLowerCase())) {
+			throw new ApiError(
+				"CHAIN_NOT_MEMBER",
+				"The calling store is not a member of this chain",
+				403,
+			)
+		}
+		return config
+	}
+
+	private requireChainEnabled(
+		tenantId: string,
+		chainId: string,
+	): ChainConfig {
+		const config = this.requireChainMember(tenantId, chainId)
+		if (!config.enabled) {
+			throw new ApiError(
+				"CHAIN_DISABLED",
+				"This chain configuration is disabled",
+				409,
+			)
+		}
+		return config
+	}
+
+	/**
+	 * The chain identity key: the customer's phone digits. Customers
+	 * without a phone cannot be matched across stores and are
+	 * rejected from chain operations rather than silently mismatched.
+	 */
+	private chainCustomerKey(customer: Customer): string {
+		const digits = (customer.phone ?? "").replace(/\D/g, "")
+		if (!digits) {
+			throw new ApiError(
+				"CHAIN_PHONE_REQUIRED",
+				"Chain operations need a customer with a phone number",
+				400,
+			)
+		}
+		return digits
+	}
+
+	private findCustomerByChainKey(
+		tenantId: string,
+		key: string,
+	): Customer | undefined {
+		return this.store
+			.listCustomers(tenantId)
+			.find(
+				(customer) =>
+					!customer.isWalkIn &&
+					customer.status === "active" &&
+					(customer.phone ?? "").replace(/\D/g, "") === key,
+			)
 	}
 
 	// ── Merge ───────────────────────────────────────────────────────────

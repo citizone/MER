@@ -1,5 +1,8 @@
 import type {
 	BenefitClaim,
+	ChainConfig,
+	ChainTransfer,
+	ChainVoucher,
 	Customer,
 	CustomerSegment,
 	PointLot,
@@ -47,6 +50,22 @@ export interface CustomerStore {
 	insertWinbackOutreach(outreach: WinbackOutreach): void
 	updateWinbackOutreach(outreach: WinbackOutreach): void
 	listWinbackOutreaches(tenantId: string): WinbackOutreach[]
+	/**
+	 * GAP-17 chain storage. Chain records are keyed by chainId, NOT
+	 * by tenant: membership is a property of the record itself and
+	 * the service enforces it on every call.
+	 */
+	saveChainConfig(config: ChainConfig): void
+	findChainConfig(chainId: string): ChainConfig | undefined
+	insertChainTransfer(transfer: ChainTransfer): void
+	listChainTransfers(chainId: string): ChainTransfer[]
+	insertChainVoucher(voucher: ChainVoucher): void
+	updateChainVoucher(voucher: ChainVoucher): void
+	listChainVouchers(chainId: string): ChainVoucher[]
+	findChainVoucher(
+		chainId: string,
+		voucherId: string,
+	): ChainVoucher | undefined
 }
 
 function tenantKey(tenantId: string): string {
@@ -63,6 +82,9 @@ export class InMemoryCustomerStore implements CustomerStore {
 	private readonly benefitClaims = new Map<string, BenefitClaim[]>()
 	private readonly winbackCampaigns = new Map<string, WinbackCampaign[]>()
 	private readonly winbackOutreaches = new Map<string, WinbackOutreach[]>()
+	private readonly chainConfigs = new Map<string, ChainConfig>()
+	private readonly chainTransfers = new Map<string, ChainTransfer[]>()
+	private readonly chainVouchers = new Map<string, ChainVoucher[]>()
 
 	insertCustomer(customer: Customer): void {
 		const key = tenantKey(customer.tenantId)
@@ -200,5 +222,48 @@ export class InMemoryCustomerStore implements CustomerStore {
 
 	listWinbackOutreaches(tenantId: string): WinbackOutreach[] {
 		return [...(this.winbackOutreaches.get(tenantKey(tenantId)) ?? [])]
+	}
+
+	saveChainConfig(config: ChainConfig): void {
+		this.chainConfigs.set(config.chainId, config)
+	}
+
+	findChainConfig(chainId: string): ChainConfig | undefined {
+		return this.chainConfigs.get(chainId)
+	}
+
+	insertChainTransfer(transfer: ChainTransfer): void {
+		const list = this.chainTransfers.get(transfer.chainId) ?? []
+		list.push(transfer)
+		this.chainTransfers.set(transfer.chainId, list)
+	}
+
+	listChainTransfers(chainId: string): ChainTransfer[] {
+		return [...(this.chainTransfers.get(chainId) ?? [])]
+	}
+
+	insertChainVoucher(voucher: ChainVoucher): void {
+		const list = this.chainVouchers.get(voucher.chainId) ?? []
+		list.push(voucher)
+		this.chainVouchers.set(voucher.chainId, list)
+	}
+
+	updateChainVoucher(voucher: ChainVoucher): void {
+		const list = this.chainVouchers.get(voucher.chainId) ?? []
+		const index = list.findIndex((entry) => entry.id === voucher.id)
+		if (index >= 0) list[index] = voucher
+	}
+
+	listChainVouchers(chainId: string): ChainVoucher[] {
+		return [...(this.chainVouchers.get(chainId) ?? [])]
+	}
+
+	findChainVoucher(
+		chainId: string,
+		voucherId: string,
+	): ChainVoucher | undefined {
+		return this.listChainVouchers(chainId).find(
+			(voucher) => voucher.id === voucherId,
+		)
 	}
 }
