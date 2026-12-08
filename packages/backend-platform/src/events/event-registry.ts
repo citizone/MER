@@ -877,6 +877,28 @@ export interface PlatformSeoRedirectRegisteredPayload {
 	statusCode: number;
 }
 
+export interface PlatformSeoSerpFeaturesSyncedPayload {
+	/** The verified domain whose Search Console data was synced. */
+	domain: string;
+	/** Provider seam implementation id (the bundled one is a mock). */
+	provider: string;
+	/** Number of appearance records stored by this sync. */
+	records: number;
+	fromDate: string;
+	toDate: string;
+}
+
+export interface PlatformSeoSerpFeatureLostPayload {
+	/** The verified domain whose Search Console data was evaluated. */
+	domain: string;
+	/** Public path of the page that lost the SERP feature. */
+	page: string;
+	/** The lost feature: sitelinks, local-pack, rich-results, grouped-results or searchbox. */
+	feature: string;
+	/** Last date (yyyy-mm-dd) the feature was present in the baseline window. */
+	lastPresentDate: string;
+}
+
 /** Map of every registered domain event type to its payload shape. */
 export interface DomainEventPayloadMap {
 	"pos.order-completed": PosOrderCompletedPayload;
@@ -956,6 +978,8 @@ export interface DomainEventPayloadMap {
 	"platform.tenant-branding-changed": PlatformTenantBrandingChangedPayload;
 	"platform-seo.audit-completed": PlatformSeoAuditCompletedPayload;
 	"platform-seo.redirect-registered": PlatformSeoRedirectRegisteredPayload;
+	"platform-seo.serp-features-synced": PlatformSeoSerpFeaturesSyncedPayload;
+	"platform-seo.serp-feature-lost": PlatformSeoSerpFeatureLostPayload;
 }
 
 export type DomainEventType = keyof DomainEventPayloadMap;
@@ -1038,6 +1062,8 @@ export const DOMAIN_EVENT_TYPES: readonly DomainEventType[] = [
 	"platform.tenant-branding-changed",
 	"platform-seo.audit-completed",
 	"platform-seo.redirect-registered",
+	"platform-seo.serp-features-synced",
+	"platform-seo.serp-feature-lost",
 ];
 
 export function isDomainEventType(value: string): value is DomainEventType {
