@@ -29,3 +29,7 @@ export { PlatformAdminModule } from "./modules/platform-admin/platform-admin.mod
 export { PLATFORM_ADMIN_PERMISSION } from "./modules/platform-admin/presentation/http/permission";
 export { PlatformAdminService } from "./modules/platform-admin/application/platform-admin.service";
 export { InMemoryPlatformTenantStore } from "./modules/platform-admin/application/platform-tenant-store";
+export { PlatformSeoModule } from "./modules/platform-seo/platform-seo.module";
+export { PLATFORM_SEO_PERMISSION_KEY } from "./modules/platform-seo/presentation/http/permission";
+export { PlatformSeoService } from "./modules/platform-seo/application/platform-seo.service";
+export { InMemoryPlatformSeoStore } from "./modules/platform-seo/application/platform-seo-store";
