@@ -14,7 +14,10 @@ import {
 	normalizeSku,
 } from "../domain/product"
 import type {
+	BarcodeRegistryPort,
 	BuildSpec,
+	ComboAvailability,
+	ComboSpec,
 	FacetGroup,
 	FacetStockLookup,
 	FacetValueCount,
@@ -25,6 +28,9 @@ import type {
 	ProductRecord,
 	ProductType,
 	ProductVariant,
+	SkuGenerationRule,
+	SkuTransactionLookup,
+	UnitConversion,
 	UsedGrade,
 } from "../domain/product"
 import { evaluateBuild } from "../domain/build-config"
@@ -48,6 +54,17 @@ export interface ProductMasterDataInput {
 	/** GAP-16/18: product kind + build definition (configurable-build). */
 	productType?: ProductType
 	buildSpec?: BuildSpec
+	/**
+	 * PIM-01 completion: the record's scannable barcode (unique per
+	 * tenant across products and variants, registered with the
+	 * INV-BARCODE-01 registry when one is wired), the base unit of
+	 * measure and the product's unit conversions into it.
+	 */
+	barcode?: string
+	baseUnit?: string
+	unitConversions?: UnitConversion[]
+	/** PIM-02: fixed bundle definition (only on `combo` products). */
+	comboSpec?: ComboSpec
 }
 
 /** GAP-13 fields accepted on variant create/update. */
@@ -241,15 +258,174 @@ function assertProductType(value: ProductType | undefined): ProductType {
 	return productType
 }
 
+/** PIM-01: a barcode is a non-empty scannable code (digits/letters/dashes). */
+function assertBarcode(value: string | undefined): string | undefined {
+	if (value === undefined) return undefined
+	const code = value.trim()
+	if (!/^[A-Za-z0-9-]{4,64}$/.test(code)) {
+		throw new ApiError(
+			"INVALID_BARCODE",
+			"barcode must be 4-64 characters of letters, digits or dashes",
+			400,
+		)
+	}
+	return code
+}
+
+/**
+ * PIM-01 unit-conversion rules: the base unit is implicit with
+ * factor 1 and must not be redeclared; every other unit needs a
+ * unique name and a positive factor (how many base units one of
+ * this unit contains). Factors may be fractional (a "half box").
+ */
+function assertUnitConversions(
+	baseUnit: string | undefined,
+	conversions: UnitConversion[] | undefined,
+): UnitConversion[] | undefined {
+	if (conversions === undefined) return undefined
+	if (!Array.isArray(conversions)) {
+		throw new ApiError(
+			"INVALID_UNIT_CONVERSION",
+			"unitConversions must be an array",
+			400,
+		)
+	}
+	const seen = new Set<string>()
+	const result: UnitConversion[] = []
+	for (const conversion of conversions) {
+		const unit = assertNonEmptyString(
+			conversion.unit,
+			"unitConversions.unit",
+		)
+		if (baseUnit !== undefined && unit === baseUnit) {
+			throw new ApiError(
+				"INVALID_UNIT_CONVERSION",
+				`Unit ${unit} is the base unit and cannot be redeclared`,
+				400,
+			)
+		}
+		if (seen.has(unit)) {
+			throw new ApiError(
+				"INVALID_UNIT_CONVERSION",
+				`Duplicate unit conversion for ${unit}`,
+				400,
+			)
+		}
+		seen.add(unit)
+		if (
+			typeof conversion.factor !== "number" ||
+			!Number.isFinite(conversion.factor) ||
+			conversion.factor <= 0
+		) {
+			throw new ApiError(
+				"INVALID_UNIT_CONVERSION",
+				`Conversion factor for ${unit} must be a positive number`,
+				400,
+			)
+		}
+		result.push({ unit, factor: conversion.factor })
+	}
+	return result
+}
+
+/**
+ * PIM-02 combo rules: a combo spec is only meaningful on a combo
+ * product; it needs at least one component with a positive integer
+ * quantity, no component twice, its own non-negative price, and a
+ * sane effective window. The version is server-owned: creates start
+ * at 1, updates increment — a caller-supplied version is ignored.
+ */
+function assertComboSpec(
+	productType: ProductType,
+	comboSpec: ComboSpec | undefined,
+	previous?: ComboSpec,
+): ComboSpec | undefined {
+	if (productType !== "combo") {
+		if (comboSpec !== undefined) {
+			throw new ApiError(
+				"COMBO_SPEC_NOT_ALLOWED",
+				"comboSpec is only allowed on combo products",
+				400,
+			)
+		}
+		return undefined
+	}
+	if (comboSpec === undefined) {
+		throw new ApiError(
+			"COMBO_SPEC_REQUIRED",
+			"A combo product requires a comboSpec",
+			400,
+		)
+	}
+	if (
+		!Array.isArray(comboSpec.components) ||
+		comboSpec.components.length === 0
+	) {
+		throw new ApiError(
+			"INVALID_COMBO_SPEC",
+			"comboSpec.components must be a non-empty array",
+			400,
+		)
+	}
+	const seen = new Set<string>()
+	const components = comboSpec.components.map((component) => {
+		const sku = normalizeSku(
+			assertNonEmptyString(component.sku, "comboSpec.components.sku"),
+		)
+		if (seen.has(sku)) {
+			throw new ApiError(
+				"INVALID_COMBO_SPEC",
+				`Duplicate combo component SKU: ${sku}`,
+				400,
+			)
+		}
+		seen.add(sku)
+		if (!Number.isInteger(component.quantity) || component.quantity <= 0) {
+			throw new ApiError(
+				"INVALID_COMBO_SPEC",
+				`Combo component ${sku} needs a positive integer quantity`,
+				400,
+			)
+		}
+		return { sku, quantity: component.quantity }
+	})
+	assertPrice(comboSpec.price, "comboSpec.price")
+	if (
+		comboSpec.effectiveFrom !== undefined &&
+		comboSpec.effectiveTo !== undefined &&
+		comboSpec.effectiveFrom >= comboSpec.effectiveTo
+	) {
+		throw new ApiError(
+			"INVALID_COMBO_SPEC",
+			"comboSpec effectiveFrom must be before effectiveTo",
+			400,
+		)
+	}
+	return {
+		components,
+		price: comboSpec.price,
+		effectiveFrom: comboSpec.effectiveFrom,
+		effectiveTo: comboSpec.effectiveTo,
+		version: (previous?.version ?? 0) + 1,
+	}
+}
+
 /**
  * Catalog product CRUD use cases (ARCH-18). Create/update validate the
  * SKU through the domain normalizer and reject duplicates inside the
  * tenant; delete is a soft close so order/SEO history keeps resolving.
  */
 export class ManageProducts {
+	/** PIM-01: SKU rules by `${tenant}` and `${tenant}:${categoryId}`. */
+	private readonly skuRules = new Map<string, SkuGenerationRule>()
+	/** PIM-01: last issued sequence per `${tenant}:${prefix}`. */
+	private readonly skuSequences = new Map<string, number>()
+
 	constructor(
 		private readonly products: ProductRepository,
 		private stockLookup?: FacetStockLookup,
+		private barcodeRegistry?: BarcodeRegistryPort,
+		private skuTransactions?: SkuTransactionLookup,
 	) {}
 
 	/**
@@ -262,6 +438,119 @@ export class ManageProducts {
 	 */
 	setStockLookup(lookup: FacetStockLookup): void {
 		this.stockLookup = lookup
+	}
+
+	/**
+	 * PIM-01 composition seams, wired by catalog-inventory's module
+	 * for the same cycle reason as the stock lookup: the barcode
+	 * registry (INV-BARCODE-01 stays the one assignment authority for
+	 * scannable codes) and the transaction lookup behind the SKU-edit
+	 * guard (the inventory movement ledger). Until they are wired,
+	 * barcodes are catalog-local facts and SKUs stay freely editable.
+	 */
+	setBarcodeRegistry(registry: BarcodeRegistryPort): void {
+		this.barcodeRegistry = registry
+	}
+
+	setSkuTransactionLookup(lookup: SkuTransactionLookup): void {
+		this.skuTransactions = lookup
+	}
+
+	// ── PIM-01: automatic SKU generation ────────────────────────────
+
+	/** Creates or replaces one SKU generation rule of the tenant. */
+	setSkuRule(tenantId: string, rule: SkuGenerationRule): SkuGenerationRule {
+		const prefix = assertNonEmptyString(rule.prefix, "prefix")
+			.trim()
+			.toUpperCase()
+		if (!/^[A-Z0-9]{1,16}$/.test(prefix)) {
+			throw new ApiError(
+				"INVALID_SKU_RULE",
+				"prefix must be 1-16 uppercase letters or digits",
+				400,
+			)
+		}
+		const sequenceWidth = rule.sequenceWidth ?? 6
+		if (
+			!Number.isInteger(sequenceWidth) ||
+			sequenceWidth < 1 ||
+			sequenceWidth > 12
+		) {
+			throw new ApiError(
+				"INVALID_SKU_RULE",
+				"sequenceWidth must be an integer between 1 and 12",
+				400,
+			)
+		}
+		const stored: SkuGenerationRule = {
+			prefix,
+			sequenceWidth,
+			separator: rule.separator ?? "",
+			categoryId: rule.categoryId,
+		}
+		this.skuRules.set(this.skuRuleKey(tenantId, rule.categoryId), stored)
+		return stored
+	}
+
+	listSkuRules(tenantId: string): SkuGenerationRule[] {
+		const prefix = `${tenantId.trim().toLowerCase()}:`
+		return [...this.skuRules.entries()]
+			.filter(
+				([key]) =>
+					key === tenantId.trim().toLowerCase() ||
+					key.startsWith(prefix),
+			)
+			.map(([, rule]) => rule)
+			.sort((a, b) =>
+				(a.categoryId ?? "") < (b.categoryId ?? "") ? -1 : 1,
+			)
+	}
+
+	/**
+	 * Generates the next free SKU for a tenant: the category rule
+	 * wins over the tenant rule, which wins over the derived default
+	 * (the category id uppercased, else "SP"). The sequence advances
+	 * past every value already taken in the shared product/variant
+	 * namespace, so a generated SKU can never collide — even when a
+	 * merchant hand-created SKUs inside the generated range.
+	 */
+	async generateSku(
+		tenantId: string,
+		input: { categoryId?: string } = {},
+	): Promise<string> {
+		const tenant = tenantId.trim().toLowerCase()
+		const rule =
+			(input.categoryId !== undefined
+				? this.skuRules.get(this.skuRuleKey(tenantId, input.categoryId))
+				: undefined) ??
+			this.skuRules.get(this.skuRuleKey(tenantId, undefined))
+		const derived = (input.categoryId ?? "SP")
+			.toUpperCase()
+			.replace(/[^A-Z0-9]/g, "")
+			.slice(0, 16)
+		const prefix = rule?.prefix ?? (derived.length > 0 ? derived : "SP")
+		const width = rule?.sequenceWidth ?? 6
+		const separator = rule?.separator ?? ""
+		const key = `${tenant}:${prefix}`
+		let sequence = this.skuSequences.get(key) ?? 0
+		for (;;) {
+			sequence += 1
+			const candidate = normalizeSku(
+				`${prefix}${separator}${String(sequence).padStart(width, "0")}`,
+			)
+			const taken =
+				(await this.products.findBySku(tenantId, candidate)) ??
+				(await this.products.findVariantBySku(tenantId, candidate))
+			if (!taken) {
+				this.skuSequences.set(key, sequence)
+				return candidate
+			}
+		}
+	}
+
+	private skuRuleKey(tenantId: string, categoryId?: string): string {
+		const tenant = tenantId.trim().toLowerCase()
+		return categoryId === undefined ? tenant : `${tenant}:${categoryId}`
 	}
 
 	list(
@@ -278,9 +567,17 @@ export class ManageProducts {
 
 	async create(
 		tenantId: string,
-		input: { sku: string; name: string } & ProductMasterDataInput,
+		input: { sku?: string; name: string } & ProductMasterDataInput,
 	): Promise<ProductRecord> {
-		const sku = normalizeSku(assertNonEmptyString(input.sku, "sku"))
+		// PIM-01: the SKU is optional now — without one, the tenant's
+		// generation rule mints the next free SKU. A supplied SKU keeps
+		// the exact legacy behaviour (normalize + duplicate check).
+		const sku =
+			input.sku === undefined
+				? await this.generateSku(tenantId, {
+						categoryId: input.categoryId,
+					})
+				: normalizeSku(assertNonEmptyString(input.sku, "sku"))
 		const name = assertNonEmptyString(input.name, "name")
 		if (await this.products.findBySku(tenantId, sku)) {
 			throw new ApiError(
@@ -292,6 +589,12 @@ export class ManageProducts {
 		assertConditionFields(input, input.condition ?? "new")
 		const productType = assertProductType(input.productType)
 		const buildSpec = assertBuildSpec(productType, input.buildSpec)
+		const comboSpec = assertComboSpec(productType, input.comboSpec)
+		const barcode = await this.resolveBarcodeOnCreate(
+			tenantId,
+			sku,
+			input.barcode,
+		)
 		return this.products.create({
 			id: randomUUID(),
 			tenantId,
@@ -311,6 +614,16 @@ export class ManageProducts {
 			// "standard" stays absent on the record (the domain default).
 			productType: productType === "standard" ? undefined : productType,
 			buildSpec,
+			barcode,
+			baseUnit:
+				input.baseUnit === undefined
+					? undefined
+					: assertNonEmptyString(input.baseUnit, "baseUnit"),
+			unitConversions: assertUnitConversions(
+				input.baseUnit,
+				input.unitConversions,
+			),
+			comboSpec,
 		})
 	}
 
@@ -324,15 +637,37 @@ export class ManageProducts {
 			product.name = assertNonEmptyString(patch.name, "name")
 		if (patch.sku !== undefined) {
 			const sku = normalizeSku(assertNonEmptyString(patch.sku, "sku"))
-			const clash = await this.products.findBySku(tenantId, sku)
-			if (clash && clash.id !== product.id) {
-				throw new ApiError(
-					"PRODUCT_SKU_TAKEN",
-					`A product with SKU ${sku} already exists in this tenant`,
-					409,
-				)
+			if (sku !== product.sku) {
+				// PIM-01: a SKU with transaction history is locked —
+				// renaming it would orphan every movement and order
+				// line that references it.
+				await this.assertSkuEditable(tenantId, product.sku)
+				const clash = await this.products.findBySku(tenantId, sku)
+				if (clash && clash.id !== product.id) {
+					throw new ApiError(
+						"PRODUCT_SKU_TAKEN",
+						`A product with SKU ${sku} already exists in this tenant`,
+						409,
+					)
+				}
+				product.sku = sku
 			}
-			product.sku = sku
+		}
+		if (patch.barcode !== undefined) {
+			product.barcode = await this.resolveBarcodeOnUpdate(
+				tenantId,
+				product.sku,
+				patch.barcode,
+				{ productId: product.id },
+			)
+		}
+		if (patch.baseUnit !== undefined)
+			product.baseUnit = assertNonEmptyString(patch.baseUnit, "baseUnit")
+		if (patch.unitConversions !== undefined) {
+			product.unitConversions = assertUnitConversions(
+				patch.baseUnit ?? product.baseUnit,
+				patch.unitConversions,
+			)
 		}
 		if (patch.brandId !== undefined) product.brandId = patch.brandId
 		if (patch.brandName !== undefined) product.brandName = patch.brandName
@@ -362,7 +697,11 @@ export class ManageProducts {
 			if (patch.warrantyMonths !== undefined)
 				product.warrantyMonths = patch.warrantyMonths
 		}
-		if (patch.productType !== undefined || patch.buildSpec !== undefined) {
+		if (
+			patch.productType !== undefined ||
+			patch.buildSpec !== undefined ||
+			patch.comboSpec !== undefined
+		) {
 			const productType = assertProductType(
 				patch.productType ?? product.productType,
 			)
@@ -371,6 +710,12 @@ export class ManageProducts {
 			product.buildSpec = assertBuildSpec(
 				productType,
 				patch.buildSpec ?? product.buildSpec,
+			)
+			product.comboSpec = assertComboSpec(
+				productType,
+				patch.comboSpec ??
+					(productType === "combo" ? product.comboSpec : undefined),
+				product.comboSpec,
 			)
 		}
 		return this.products.update(product)
@@ -410,14 +755,24 @@ export class ManageProducts {
 		tenantId: string,
 		productId: string,
 		input: {
-			sku: string
+			sku?: string
 			attributes?: Record<string, string>
 			price: number
 			compareAtPrice?: number
+			/** PIM-01: the variant's own scannable barcode. */
+			barcode?: string
 		} & VariantConditionInput,
 	): Promise<ProductVariant> {
-		await this.requireProduct(tenantId, productId)
-		const sku = normalizeSku(assertNonEmptyString(input.sku, "sku"))
+		const product = await this.requireProduct(tenantId, productId)
+		// PIM-01: variants mint SKUs from the same generator (the
+		// parent product's category rule applies), sharing the
+		// tenant-wide namespace with products.
+		const sku =
+			input.sku === undefined
+				? await this.generateSku(tenantId, {
+						categoryId: product.categoryId,
+					})
+				: normalizeSku(assertNonEmptyString(input.sku, "sku"))
 		if (
 			(await this.products.findVariantBySku(tenantId, sku)) ||
 			(await this.products.findBySku(tenantId, sku))
@@ -429,6 +784,11 @@ export class ManageProducts {
 			)
 		}
 		assertConditionFields(input, input.condition ?? "new")
+		const barcode = await this.resolveBarcodeOnCreate(
+			tenantId,
+			sku,
+			input.barcode,
+		)
 		return this.products.createVariant({
 			id: randomUUID(),
 			tenantId,
@@ -445,6 +805,7 @@ export class ManageProducts {
 			condition: input.condition,
 			grading: input.grading,
 			warrantyMonths: input.warrantyMonths,
+			barcode,
 		})
 	}
 
@@ -457,6 +818,8 @@ export class ManageProducts {
 			attributes?: Record<string, string>
 			price?: number
 			compareAtPrice?: number
+			/** PIM-01: the variant's own scannable barcode. */
+			barcode?: string
 		} & VariantConditionInput,
 	): Promise<ProductVariant> {
 		const variant = await this.requireVariant(
@@ -466,22 +829,37 @@ export class ManageProducts {
 		)
 		if (patch.sku !== undefined) {
 			const sku = normalizeSku(assertNonEmptyString(patch.sku, "sku"))
-			const variantClash = await this.products.findVariantBySku(
-				tenantId,
-				sku,
-			)
-			const productClash = await this.products.findBySku(tenantId, sku)
-			if (
-				(variantClash && variantClash.id !== variant.id) ||
-				productClash
-			) {
-				throw new ApiError(
-					"VARIANT_SKU_TAKEN",
-					`A product or variant with SKU ${sku} already exists in this tenant`,
-					409,
+			if (sku !== variant.sku) {
+				// PIM-01: the SKU-edit guard applies to variants too.
+				await this.assertSkuEditable(tenantId, variant.sku)
+				const variantClash = await this.products.findVariantBySku(
+					tenantId,
+					sku,
 				)
+				const productClash = await this.products.findBySku(
+					tenantId,
+					sku,
+				)
+				if (
+					(variantClash && variantClash.id !== variant.id) ||
+					productClash
+				) {
+					throw new ApiError(
+						"VARIANT_SKU_TAKEN",
+						`A product or variant with SKU ${sku} already exists in this tenant`,
+						409,
+					)
+				}
+				variant.sku = sku
 			}
-			variant.sku = sku
+		}
+		if (patch.barcode !== undefined) {
+			variant.barcode = await this.resolveBarcodeOnUpdate(
+				tenantId,
+				variant.sku,
+				patch.barcode,
+				{ variantId: variant.id },
+			)
 		}
 		if (patch.attributes !== undefined) {
 			variant.attributes =
@@ -909,11 +1287,11 @@ export class ManageProducts {
 		sku: string,
 	): Promise<
 		| {
-				productId: string;
-				variantId?: string;
-				name: string;
-				categoryId?: string;
-				price?: number;
+				productId: string
+				variantId?: string
+				name: string
+				categoryId?: string
+				price?: number
 		  }
 		| undefined
 	> {
@@ -944,6 +1322,346 @@ export class ManageProducts {
 			}
 		}
 		return undefined
+	}
+
+	// ── PIM-01: unit conversions ────────────────────────────────────
+
+	/**
+	 * PIM-01: converts a quantity between two units of a product.
+	 * Everything is anchored on the base unit: baseQuantity =
+	 * quantity × factor(from); the result is baseQuantity /
+	 * factor(to). `exact` reports whether the result is a whole
+	 * number — stock itself only ever moves in whole base units.
+	 */
+	async convertQuantity(
+		tenantId: string,
+		productId: string,
+		input: { quantity: number; fromUnit?: string; toUnit?: string },
+	): Promise<{
+		productId: string
+		sku: string
+		fromUnit: string
+		toUnit: string
+		quantity: number
+		baseQuantity: number
+		exact: boolean
+	}> {
+		const product = await this.requireProduct(tenantId, productId)
+		if (
+			typeof input.quantity !== "number" ||
+			!Number.isFinite(input.quantity) ||
+			input.quantity <= 0
+		) {
+			throw new ApiError(
+				"INVALID_QUANTITY",
+				"quantity must be a positive number",
+				400,
+			)
+		}
+		const fromUnit = input.fromUnit ?? product.baseUnit ?? "unit"
+		const toUnit = input.toUnit ?? product.baseUnit ?? "unit"
+		const fromFactor = this.unitFactor(product, fromUnit)
+		const toFactor = this.unitFactor(product, toUnit)
+		const baseQuantity = input.quantity * fromFactor
+		const quantity = baseQuantity / toFactor
+		return {
+			productId: product.id,
+			sku: product.sku,
+			fromUnit,
+			toUnit,
+			quantity,
+			baseQuantity,
+			exact: Number.isInteger(quantity),
+		}
+	}
+
+	/**
+	 * PIM-01: the conversion factor of one unit of a SKU (product
+	 * SKU or variant SKU — a variant converts with its parent
+	 * product's units). Satisfies the catalog-inventory port that
+	 * lets stock movements be expressed in trade units. Returns
+	 * undefined when the SKU or the unit is unknown.
+	 */
+	async resolveUnitConversion(
+		tenantId: string,
+		sku: string,
+		unit: string,
+	): Promise<{ factor: number; baseUnit: string } | undefined> {
+		const normalized = normalizeSku(assertNonEmptyString(sku, "sku"))
+		let product = await this.products.findBySku(tenantId, normalized)
+		if (!product) {
+			const variant = await this.products.findVariantBySku(
+				tenantId,
+				normalized,
+			)
+			if (!variant) return undefined
+			product = await this.products.getById(tenantId, variant.productId)
+			if (!product) return undefined
+		}
+		const baseUnit = product.baseUnit ?? "unit"
+		if (unit === baseUnit) return { factor: 1, baseUnit }
+		const conversion = (product.unitConversions ?? []).find(
+			(entry) => entry.unit === unit,
+		)
+		if (!conversion) return undefined
+		return { factor: conversion.factor, baseUnit }
+	}
+
+	private unitFactor(product: ProductRecord, unit: string): number {
+		const baseUnit = product.baseUnit ?? "unit"
+		if (unit === baseUnit) return 1
+		const conversion = (product.unitConversions ?? []).find(
+			(entry) => entry.unit === unit,
+		)
+		if (!conversion) {
+			throw new ApiError(
+				"UNKNOWN_UNIT",
+				`Product ${product.sku} has no unit ${unit}`,
+				400,
+				{ sku: product.sku, unit },
+			)
+		}
+		return conversion.factor
+	}
+
+	// ── PIM-02: combos ──────────────────────────────────────────────
+
+	/**
+	 * PIM-02: how many whole combos can still be sold, from the
+	 * available stock of every component (the GAP-15 stock lookup —
+	 * totals across warehouses). The limiting components are the
+	 * ones attaining the minimum; the acceptance scenario of the
+	 * card (2×A + 1×B with 5 A and 4 B on hand) yields exactly 2,
+	 * limited by A.
+	 */
+	async getComboAvailability(
+		tenantId: string,
+		productId: string,
+	): Promise<ComboAvailability> {
+		const product = await this.requireProduct(tenantId, productId)
+		if (
+			(product.productType ?? "standard") !== "combo" ||
+			!product.comboSpec
+		) {
+			throw new ApiError(
+				"NOT_A_COMBO_PRODUCT",
+				`Product ${product.sku} is not a combo product`,
+				400,
+			)
+		}
+		const spec = product.comboSpec
+		const components: ComboAvailability["components"] = []
+		for (const component of spec.components) {
+			const available = this.stockLookup
+				? ((await this.stockLookup.availableQuantity(
+						tenantId,
+						component.sku,
+					)) ?? 0)
+				: null
+			components.push({
+				sku: component.sku,
+				quantity: component.quantity,
+				available,
+				combos:
+					available === null
+						? null
+						: Math.floor(available / component.quantity),
+			})
+		}
+		const known = components.filter((entry) => entry.combos !== null)
+		const combosAvailable =
+			known.length === components.length && known.length > 0
+				? Math.min(...known.map((entry) => entry.combos!))
+				: null
+		return {
+			productId: product.id,
+			sku: product.sku,
+			version: spec.version,
+			price: spec.price,
+			active: this.comboIsActive(spec),
+			components,
+			combosAvailable,
+			limitingSkus:
+				combosAvailable === null
+					? []
+					: components
+							.filter((entry) => entry.combos === combosAvailable)
+							.map((entry) => entry.sku),
+		}
+	}
+
+	/**
+	 * PIM-02: resolves a SKU to its combo definition for the POS
+	 * checkout — the combo product behind the SKU, its spec and
+	 * whether the spec is inside its effective window right now.
+	 * Returns undefined when the SKU is not a combo product at all.
+	 */
+	async resolveComboBySku(
+		tenantId: string,
+		sku: string,
+	): Promise<
+		| { product: ProductRecord; comboSpec: ComboSpec; active: boolean }
+		| undefined
+	> {
+		const normalized = normalizeSku(assertNonEmptyString(sku, "sku"))
+		const product = await this.products.findBySku(tenantId, normalized)
+		if (
+			!product ||
+			(product.productType ?? "standard") !== "combo" ||
+			!product.comboSpec
+		) {
+			return undefined
+		}
+		return {
+			product,
+			comboSpec: product.comboSpec,
+			active: this.comboIsActive(product.comboSpec),
+		}
+	}
+
+	private comboIsActive(spec: ComboSpec, at = Date.now()): boolean {
+		if (spec.effectiveFrom !== undefined && at < spec.effectiveFrom)
+			return false
+		if (spec.effectiveTo !== undefined && at >= spec.effectiveTo)
+			return false
+		return true
+	}
+
+	// ── PIM-01 internals: SKU guard + barcode registry ─────────────
+
+	/** The SKU-edit guard: transacted SKUs keep their SKU forever. */
+	private async assertSkuEditable(
+		tenantId: string,
+		sku: string,
+	): Promise<void> {
+		if (!this.skuTransactions) return
+		if (await this.skuTransactions.hasTransactions(tenantId, sku)) {
+			throw new ApiError(
+				"SKU_LOCKED_BY_TRANSACTIONS",
+				`SKU ${sku} already has transactions and cannot be renamed`,
+				409,
+				{ sku },
+			)
+		}
+	}
+
+	/**
+	 * Barcode on create: a supplied code must be free across the
+	 * whole tenant catalog and is registered with the INV-BARCODE-01
+	 * registry when one is wired (the registry stays the assignment
+	 * authority). Without a supplied code, a wired registry assigns
+	 * the SKU's one code so the master record and the registry agree
+	 * from birth; without a registry the record simply has no code.
+	 */
+	private async resolveBarcodeOnCreate(
+		tenantId: string,
+		sku: string,
+		supplied: string | undefined,
+	): Promise<string | undefined> {
+		const code = assertBarcode(supplied)
+		if (code !== undefined) {
+			await this.assertBarcodeFree(tenantId, code)
+			this.barcodeRegistry?.registerCode(tenantId, sku, code)
+			return code
+		}
+		if (this.barcodeRegistry) {
+			return this.barcodeRegistry.ensureCode(tenantId, sku)
+		}
+		return undefined
+	}
+
+	/** Barcode on update: same uniqueness rule, excluding the record itself. */
+	private async resolveBarcodeOnUpdate(
+		tenantId: string,
+		sku: string,
+		supplied: string,
+		self: { productId?: string; variantId?: string },
+	): Promise<string> {
+		const code = assertBarcode(supplied)
+		if (code === undefined) {
+			throw new ApiError(
+				"INVALID_BARCODE",
+				"barcode must be a non-empty code",
+				400,
+			)
+		}
+		await this.assertBarcodeFree(tenantId, code, self)
+		this.barcodeRegistry?.registerCode(tenantId, sku, code)
+		return code
+	}
+
+	/**
+	 * A barcode belongs to exactly one sellable record per tenant:
+	 * the check walks products and their variants (the same full
+	 * scan the faceted search performs), plus the registry when one
+	 * is wired — a code the registry gave to another SKU is taken
+	 * even before that SKU's record carries it.
+	 */
+	private async assertBarcodeFree(
+		tenantId: string,
+		code: string,
+		self: { productId?: string; variantId?: string } = {},
+	): Promise<void> {
+		const owner = this.barcodeRegistry?.ownerOf(tenantId, code)
+		if (owner !== undefined) {
+			const selfSku =
+				self.productId !== undefined
+					? (await this.products.getById(tenantId, self.productId))
+							?.sku
+					: self.variantId !== undefined
+						? (
+								await this.products.getVariantById(
+									tenantId,
+									self.variantId,
+								)
+							)?.sku
+						: undefined
+			if (owner !== selfSku) {
+				throw new ApiError(
+					"BARCODE_TAKEN",
+					`Barcode ${code} already belongs to SKU ${owner}`,
+					409,
+					{ barcode: code, sku: owner },
+				)
+			}
+		}
+		let page = 1
+		for (;;) {
+			const result = await this.products.list(
+				tenantId,
+				{},
+				{ page, pageSize: 200 },
+			)
+			for (const product of result.items) {
+				if (product.barcode === code && product.id !== self.productId) {
+					throw new ApiError(
+						"BARCODE_TAKEN",
+						`Barcode ${code} already belongs to SKU ${product.sku}`,
+						409,
+						{ barcode: code, sku: product.sku },
+					)
+				}
+				const variants = await this.products.listVariants(
+					tenantId,
+					product.id,
+				)
+				for (const variant of variants) {
+					if (
+						variant.barcode === code &&
+						variant.id !== self.variantId
+					) {
+						throw new ApiError(
+							"BARCODE_TAKEN",
+							`Barcode ${code} already belongs to SKU ${variant.sku}`,
+							409,
+							{ barcode: code, sku: variant.sku },
+						)
+					}
+				}
+			}
+			if (result.items.length === 0 || page >= result.totalPages) break
+			page += 1
+		}
 	}
 
 	private async requireVariant(

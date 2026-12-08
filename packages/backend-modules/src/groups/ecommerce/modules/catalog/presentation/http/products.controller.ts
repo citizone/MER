@@ -14,9 +14,12 @@ import {
 import { ManageProducts } from "../../application/manage-products"
 import type {
 	BuildSpec,
+	ComboSpec,
 	ProductCondition,
 	ProductStatus,
 	ProductType,
+	SkuGenerationRule,
+	UnitConversion,
 	UsedGrade,
 } from "../../domain/product"
 import { PRODUCT_LIST_PERMISSION } from "./permission"
@@ -90,7 +93,8 @@ interface ConditionBody {
 }
 
 interface CreateProductBody extends ConditionBody {
-	sku: string
+	/** PIM-01: optional — omitted SKUs are generated from the tenant rule. */
+	sku?: string
 	name: string
 	brandId?: string
 	brandName?: string
@@ -98,6 +102,11 @@ interface CreateProductBody extends ConditionBody {
 	attributeValues?: Record<string, string>
 	productType?: ProductType
 	buildSpec?: BuildSpec
+	/** PIM-01/02 completion fields. */
+	barcode?: string
+	baseUnit?: string
+	unitConversions?: UnitConversion[]
+	comboSpec?: ComboSpec
 }
 
 interface UpdateProductBody extends ConditionBody {
@@ -109,13 +118,19 @@ interface UpdateProductBody extends ConditionBody {
 	attributeValues?: Record<string, string>
 	productType?: ProductType
 	buildSpec?: BuildSpec
+	barcode?: string
+	baseUnit?: string
+	unitConversions?: UnitConversion[]
+	comboSpec?: ComboSpec
 }
 
 interface CreateVariantBody extends ConditionBody {
-	sku: string
+	/** PIM-01: optional — omitted SKUs are generated from the tenant rule. */
+	sku?: string
 	attributes?: Record<string, string>
 	price: number
 	compareAtPrice?: number
+	barcode?: string
 }
 
 interface UpdateVariantBody extends ConditionBody {
@@ -123,6 +138,7 @@ interface UpdateVariantBody extends ConditionBody {
 	attributes?: Record<string, string>
 	price?: number
 	compareAtPrice?: number
+	barcode?: string
 }
 
 function parseStatus(value?: string): ProductStatus | undefined {
@@ -183,6 +199,22 @@ export class ProductsController {
 		}
 	}
 
+	/** PIM-01: the tenant's automatic-SKU generation rules. */
+	@Post("sku-rules")
+	@SetMetadata(PRODUCT_LIST_PERMISSION, "catalog.product.manage")
+	async setSkuRule(
+		@Param("orgId", new ParseUUIDPipe()) orgId: string,
+		@Body() body: SkuGenerationRule,
+	) {
+		return { data: this.products.setSkuRule(orgId, body) }
+	}
+
+	@Get("sku-rules")
+	@SetMetadata(PRODUCT_LIST_PERMISSION, "catalog.product.read")
+	async listSkuRules(@Param("orgId", new ParseUUIDPipe()) orgId: string) {
+		return { data: this.products.listSkuRules(orgId) }
+	}
+
 	@Get(":productId")
 	@SetMetadata(PRODUCT_LIST_PERMISSION, "catalog.product.read")
 	async get(
@@ -190,6 +222,32 @@ export class ProductsController {
 		@Param("productId", new ParseUUIDPipe()) productId: string,
 	) {
 		return { data: await this.products.get(orgId, productId) }
+	}
+
+	/** PIM-02: whole combos still sellable from component stock. */
+	@Get(":productId/combo-availability")
+	@SetMetadata(PRODUCT_LIST_PERMISSION, "catalog.product.read")
+	async comboAvailability(
+		@Param("orgId", new ParseUUIDPipe()) orgId: string,
+		@Param("productId", new ParseUUIDPipe()) productId: string,
+	) {
+		return {
+			data: await this.products.getComboAvailability(orgId, productId),
+		}
+	}
+
+	/** PIM-01: convert a quantity between two units of the product. */
+	@Post(":productId/convert-quantity")
+	@SetMetadata(PRODUCT_LIST_PERMISSION, "catalog.product.read")
+	async convertQuantity(
+		@Param("orgId", new ParseUUIDPipe()) orgId: string,
+		@Param("productId", new ParseUUIDPipe()) productId: string,
+		@Body()
+		body: { quantity: number; fromUnit?: string; toUnit?: string },
+	) {
+		return {
+			data: await this.products.convertQuantity(orgId, productId, body),
+		}
 	}
 
 	/** GAP-16: quote a build (compatibility check + price) without selling it. */

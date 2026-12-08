@@ -11,9 +11,14 @@ export {
 	USED_GRADES,
 } from "./domain/product"
 export type {
+	BarcodeRegistryPort,
 	BuildCompatibilityRule,
 	BuildSlot,
 	BuildSpec,
+	ComboAvailability,
+	ComboComponent,
+	ComboComponentAvailability,
+	ComboSpec,
 	FacetGroup,
 	FacetSort,
 	FacetStockLookup,
@@ -27,6 +32,9 @@ export type {
 	ProductStatus,
 	ProductType,
 	ProductVariant,
+	SkuGenerationRule,
+	SkuTransactionLookup,
+	UnitConversion,
 	UsedGrade,
 } from "./domain/product"
 export { evaluateBuild } from "./domain/build-config"

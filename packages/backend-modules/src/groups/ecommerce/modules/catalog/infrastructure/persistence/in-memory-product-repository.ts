@@ -26,6 +26,19 @@ function cloneRecord(record: ProductRecord): ProductRecord {
 					rules: record.buildSpec.rules.map((rule) => ({ ...rule })),
 				}
 			: undefined,
+		unitConversions: record.unitConversions
+			? record.unitConversions.map((conversion) => ({ ...conversion }))
+			: undefined,
+		comboSpec: record.comboSpec
+			? {
+					...record.comboSpec,
+					components: record.comboSpec.components.map(
+						(component) => ({
+							...component,
+						}),
+					),
+				}
+			: undefined,
 	}
 }
 

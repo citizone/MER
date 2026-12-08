@@ -2,9 +2,11 @@ import { paginate, parsePageQuery } from "@mer/backend-platform"
 import type { createDatabase } from "@mer/backend-platform"
 import type {
 	BuildSpec,
+	ComboSpec,
 	ProductRecord,
 	ProductType,
 	ProductVariant,
+	UnitConversion,
 } from "../../domain/product"
 import type {
 	ProductListFilter,
@@ -26,6 +28,10 @@ interface ProductRow {
 	warranty_months: number | string | null
 	product_type: string | null
 	build_spec: BuildSpec | string | null
+	barcode: string | null
+	base_unit: string | null
+	unit_conversions: UnitConversion[] | string | null
+	combo_spec: ComboSpec | string | null
 }
 
 interface VariantRow {
@@ -40,6 +46,7 @@ interface VariantRow {
 	condition: "new" | "used" | null
 	grading: "A" | "B" | "C" | "D" | null
 	warranty_months: number | string | null
+	barcode: string | null
 }
 
 /** jsonb comes back parsed from pg, but tolerate a raw string too. */
@@ -78,6 +85,37 @@ function parseBuildSpec(
 	return value
 }
 
+/** PIM-01/02 (migration 006): the unit-conversion list and the combo spec are jsonb documents too. */
+function parseJsonArray<T>(value: T[] | string | null): T[] | undefined {
+	if (value === null || value === undefined) return undefined
+	if (typeof value === "string") {
+		try {
+			const parsed: unknown = JSON.parse(value)
+			return Array.isArray(parsed) ? (parsed as T[]) : undefined
+		} catch {
+			return undefined
+		}
+	}
+	return value
+}
+
+function parseComboSpec(
+	value: ComboSpec | string | null,
+): ComboSpec | undefined {
+	if (value === null || value === undefined) return undefined
+	if (typeof value === "string") {
+		try {
+			const parsed: unknown = JSON.parse(value)
+			return parsed && typeof parsed === "object"
+				? (parsed as ComboSpec)
+				: undefined
+		} catch {
+			return undefined
+		}
+	}
+	return value
+}
+
 function toRecord(row: ProductRow): ProductRecord {
 	return {
 		id: row.id,
@@ -100,6 +138,10 @@ function toRecord(row: ProductRow): ProductRecord {
 				? undefined
 				: (row.product_type as ProductType),
 		buildSpec: parseBuildSpec(row.build_spec),
+		barcode: row.barcode ?? undefined,
+		baseUnit: row.base_unit ?? undefined,
+		unitConversions: parseJsonArray<UnitConversion>(row.unit_conversions),
+		comboSpec: parseComboSpec(row.combo_spec),
 	}
 }
 
@@ -122,20 +164,23 @@ function toVariant(row: VariantRow): ProductVariant {
 			row.warranty_months === null
 				? undefined
 				: Number(row.warranty_months),
+		barcode: row.barcode ?? undefined,
 	}
 }
 
 const PRODUCT_COLUMNS =
-	"id, tenant_id, sku, name, status, brand_id, brand_name, category_id, attribute_values, condition, grading, warranty_months, product_type, build_spec"
+	"id, tenant_id, sku, name, status, brand_id, brand_name, category_id, attribute_values, condition, grading, warranty_months, product_type, build_spec, barcode, base_unit, unit_conversions, combo_spec"
 const VARIANT_COLUMNS =
-	"id, tenant_id, product_id, sku, attributes, price, compare_at_price, status, condition, grading, warranty_months"
+	"id, tenant_id, product_id, sku, attributes, price, compare_at_price, status, condition, grading, warranty_months, barcode"
 
 /**
  * PostgreSQL implementation of ProductRepository over catalog_products
  * (migration 001 + status column from migration 002 + GAP-01 master-data
  * columns and the catalog_product_variants table from migration 003 +
  * GAP-13 condition columns from migration 004 + GAP-16/18 product_type
- * and build_spec columns from migration 005).
+ * and build_spec columns from migration 005 + PIM-01/02 barcode,
+ * base_unit, unit_conversions and combo_spec columns from
+ * migration 006).
  * Reads are paginated in SQL; the count query shares the same filter so
  * totals stay exact.
  */
@@ -192,7 +237,7 @@ export function productRepository(
 
 		async create(record) {
 			const rows = await db.query<ProductRow[]>(
-				`INSERT INTO catalog_products (id, tenant_id, sku, name, status, brand_id, brand_name, category_id, attribute_values, condition, grading, warranty_months, product_type, build_spec) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14) RETURNING ${PRODUCT_COLUMNS}`,
+				`INSERT INTO catalog_products (id, tenant_id, sku, name, status, brand_id, brand_name, category_id, attribute_values, condition, grading, warranty_months, product_type, build_spec, barcode, base_unit, unit_conversions, combo_spec) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18) RETURNING ${PRODUCT_COLUMNS}`,
 				[
 					record.id,
 					record.tenantId,
@@ -208,6 +253,12 @@ export function productRepository(
 					record.warrantyMonths ?? null,
 					record.productType ?? null,
 					record.buildSpec ? JSON.stringify(record.buildSpec) : null,
+					record.barcode ?? null,
+					record.baseUnit ?? null,
+					record.unitConversions
+						? JSON.stringify(record.unitConversions)
+						: null,
+					record.comboSpec ? JSON.stringify(record.comboSpec) : null,
 				],
 			)
 			return toRecord(rows[0]!)
@@ -215,7 +266,7 @@ export function productRepository(
 
 		async update(record) {
 			const rows = await db.query<ProductRow[]>(
-				`UPDATE catalog_products SET sku = $3, name = $4, status = $5, brand_id = $6, brand_name = $7, category_id = $8, attribute_values = $9, condition = $10, grading = $11, warranty_months = $12, product_type = $13, build_spec = $14 WHERE tenant_id = $1 AND id = $2 RETURNING ${PRODUCT_COLUMNS}`,
+				`UPDATE catalog_products SET sku = $3, name = $4, status = $5, brand_id = $6, brand_name = $7, category_id = $8, attribute_values = $9, condition = $10, grading = $11, warranty_months = $12, product_type = $13, build_spec = $14, barcode = $15, base_unit = $16, unit_conversions = $17, combo_spec = $18 WHERE tenant_id = $1 AND id = $2 RETURNING ${PRODUCT_COLUMNS}`,
 				[
 					record.tenantId,
 					record.id,
@@ -231,6 +282,12 @@ export function productRepository(
 					record.warrantyMonths ?? null,
 					record.productType ?? null,
 					record.buildSpec ? JSON.stringify(record.buildSpec) : null,
+					record.barcode ?? null,
+					record.baseUnit ?? null,
+					record.unitConversions
+						? JSON.stringify(record.unitConversions)
+						: null,
+					record.comboSpec ? JSON.stringify(record.comboSpec) : null,
 				],
 			)
 			if (!rows[0]) throw new Error(`Product not found: ${record.id}`)
@@ -263,7 +320,7 @@ export function productRepository(
 
 		async createVariant(record) {
 			const rows = await db.query<VariantRow[]>(
-				`INSERT INTO catalog_product_variants (id, tenant_id, product_id, sku, attributes, price, compare_at_price, status, condition, grading, warranty_months) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11) RETURNING ${VARIANT_COLUMNS}`,
+				`INSERT INTO catalog_product_variants (id, tenant_id, product_id, sku, attributes, price, compare_at_price, status, condition, grading, warranty_months, barcode) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12) RETURNING ${VARIANT_COLUMNS}`,
 				[
 					record.id,
 					record.tenantId,
@@ -276,6 +333,7 @@ export function productRepository(
 					record.condition ?? "new",
 					record.grading ?? null,
 					record.warrantyMonths ?? null,
+					record.barcode ?? null,
 				],
 			)
 			return toVariant(rows[0]!)
@@ -283,7 +341,7 @@ export function productRepository(
 
 		async updateVariant(record) {
 			const rows = await db.query<VariantRow[]>(
-				`UPDATE catalog_product_variants SET sku = $3, attributes = $4, price = $5, compare_at_price = $6, status = $7, condition = $8, grading = $9, warranty_months = $10 WHERE tenant_id = $1 AND id = $2 RETURNING ${VARIANT_COLUMNS}`,
+				`UPDATE catalog_product_variants SET sku = $3, attributes = $4, price = $5, compare_at_price = $6, status = $7, condition = $8, grading = $9, warranty_months = $10, barcode = $11 WHERE tenant_id = $1 AND id = $2 RETURNING ${VARIANT_COLUMNS}`,
 				[
 					record.tenantId,
 					record.id,
@@ -295,6 +353,7 @@ export function productRepository(
 					record.condition ?? "new",
 					record.grading ?? null,
 					record.warrantyMonths ?? null,
+					record.barcode ?? null,
 				],
 			)
 			if (!rows[0]) throw new Error(`Variant not found: ${record.id}`)

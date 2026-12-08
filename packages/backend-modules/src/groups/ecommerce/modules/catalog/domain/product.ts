@@ -31,12 +31,14 @@ export type UsedGrade = "A" | "B" | "C" | "D"
  * non-physical service good (sim / scratch card / top-up): it carries
  * no warehouse stock movement at the till.
  */
-export type ProductType = "standard" | "configurable-build" | "digital-service"
+export type ProductType =
+	"standard" | "configurable-build" | "digital-service" | "combo"
 
 export const PRODUCT_TYPES: ProductType[] = [
 	"standard",
 	"configurable-build",
 	"digital-service",
+	"combo",
 ]
 
 /**
@@ -101,6 +103,46 @@ export interface BuildSpec {
 	rules: BuildCompatibilityRule[]
 }
 
+/**
+ * PIM-02: one component of a fixed combo product — a sellable SKU
+ * (product or variant SKU; the tenant SKU namespace is shared) and
+ * how many units of it one combo consumes.
+ */
+export interface ComboComponent {
+	sku: string
+	quantity: number
+}
+
+/**
+ * PIM-02: the fixed bundle definition carried by a `combo` product.
+ * Unlike a GAP-16 build, the composition is not customer-chosen: the
+ * components, their quantities and the combo's own price are fixed
+ * by the merchant. `version` starts at 1 and increments on every
+ * composition/price change, so an order line's component snapshot can
+ * be traced back to the definition it was sold under. The effective
+ * window is optional; outside it the combo is not sellable as a combo.
+ */
+export interface ComboSpec {
+	components: ComboComponent[]
+	/** The combo's own selling price in integer VND. */
+	price: number
+	effectiveFrom?: number
+	effectiveTo?: number
+	version: number
+}
+
+/**
+ * PIM-01: one non-base unit of measure of a product. `factor` says
+ * how many base units one of this unit contains (a "box of 12" has
+ * factor 12 when the base unit is the piece). Stock is always kept
+ * in base units; conversions only translate quantities at the edges
+ * (display, goods issue/receipt in trade units).
+ */
+export interface UnitConversion {
+	unit: string
+	factor: number
+}
+
 export const PRODUCT_CONDITIONS: ProductCondition[] = ["new", "used"]
 
 export const USED_GRADES: UsedGrade[] = ["A", "B", "C", "D"]
@@ -137,6 +179,20 @@ export interface ProductRecord {
 	 */
 	productType?: ProductType
 	buildSpec?: BuildSpec
+	/**
+	 * PIM-01 master-data completion (all optional — records created
+	 * before PIM-01 completion simply omit them): the scannable
+	 * barcode of the record, kept in step with the INV-BARCODE-01
+	 * registry (that registry is the assignment authority; this field
+	 * is the master record's copy of the same code), the base unit of
+	 * measure stock is kept in, and the product's other units with
+	 * their conversion factors into the base unit.
+	 */
+	barcode?: string
+	baseUnit?: string
+	unitConversions?: UnitConversion[]
+	/** PIM-02: the fixed bundle definition of a `combo` product. */
+	comboSpec?: ComboSpec
 }
 
 /**
@@ -158,6 +214,8 @@ export interface ProductVariant {
 	condition?: ProductCondition
 	grading?: UsedGrade
 	warrantyMonths?: number
+	/** PIM-01: the variant's own scannable barcode (see ProductRecord). */
+	barcode?: string
 }
 
 // ── GAP-15: faceted search (Phase-2 Batch 9) ────────────────────────
@@ -248,4 +306,90 @@ export interface FacetedSearchResult {
 	page: number
 	pageSize: number
 	facets: FacetGroup[]
+}
+
+// ── PIM-01 completion: SKU generation, barcode registry, SKU lock ──
+
+/**
+ * PIM-01: the tenant's automatic-SKU rule. A rule scoped to a
+ * category wins over the tenant-wide rule; without any rule the
+ * generator derives a prefix from the category (or "SP" for
+ * products, "SKU" as the last resort). The sequence is per
+ * (tenant, prefix) and always skips values already taken in the
+ * shared product/variant SKU namespace, so generated SKUs are unique
+ * by construction — and a caller-supplied SKU stays allowed.
+ */
+export interface SkuGenerationRule {
+	/** Uppercase prefix, e.g. "DT" for phones. */
+	prefix: string
+	/** Zero-padded width of the numeric sequence (default 6). */
+	sequenceWidth?: number
+	/** Separator between prefix and sequence (default ""). */
+	separator?: string
+	/** Catalog category this rule is scoped to; absent = tenant-wide. */
+	categoryId?: string
+}
+
+/**
+ * PIM-01: the barcode registry port. The INV-BARCODE-01 registry in
+ * catalog-inventory is the one assignment authority for scannable
+ * codes; the catalog never mints its own. The composition root
+ * (catalog-inventory's module, which already wires the GAP-15 stock
+ * lookup in this direction) satisfies this port over
+ * BarcodeLabelService. `registerCode` throws BARCODE_TAKEN when the
+ * code already belongs to another SKU.
+ */
+export interface BarcodeRegistryPort {
+	/** The SKU's existing code, or a freshly assigned one. */
+	ensureCode(tenantId: string, sku: string): string
+	/** Records a merchant-supplied code for a SKU. */
+	registerCode(tenantId: string, sku: string, code: string): void
+	/** The SKU a code belongs to, when assigned. */
+	ownerOf(tenantId: string, code: string): string | undefined
+}
+
+/**
+ * PIM-01: has this SKU already transacted? A SKU that appears on
+ * stock movements (every receipt, sale, return and transfer writes
+ * one) is part of the tenant's history; renaming it would orphan
+ * that history, so the catalog refuses the rename with
+ * SKU_LOCKED_BY_TRANSACTIONS. Wired by catalog-inventory's module
+ * over its movement ledger, like the other composition ports.
+ */
+export interface SkuTransactionLookup {
+	hasTransactions(tenantId: string, sku: string): Promise<boolean>
+}
+
+// ── PIM-02: combo availability ──────────────────────────────────────
+
+/** One component's contribution to a combo availability computation. */
+export interface ComboComponentAvailability {
+	sku: string
+	/** Units of this component one combo consumes. */
+	quantity: number
+	/** Available stock across warehouses; null when no lookup is wired. */
+	available: number | null
+	/** Whole combos this component alone could supply; null likewise. */
+	combos: number | null
+}
+
+export interface ComboAvailability {
+	productId: string
+	sku: string
+	/** The combo definition version the computation ran against. */
+	version: number
+	/** The combo's own selling price (integer VND). */
+	price: number
+	/** True when now falls inside the spec's effective window. */
+	active: boolean
+	components: ComboComponentAvailability[]
+	/**
+	 * How many whole combos can still be sold: the minimum over the
+	 * components (the limiting components are the ones attaining it).
+	 * Null when no stock lookup is wired — availability is then
+	 * unknown, never invented.
+	 */
+	combosAvailable: number | null
+	/** SKUs of the components that limit the combo count. */
+	limitingSkus: string[]
 }
