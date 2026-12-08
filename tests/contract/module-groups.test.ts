@@ -369,6 +369,30 @@ export const ROUTE_INVENTORY: Record<string, RouteEntry[]> = {
             "catalog.product.read",
             "phase-2",
         ),
+        route(
+            "POST",
+            "/orgs/:orgId/products/sku-rules",
+            "catalog.product.manage",
+            "phase-2",
+        ),
+        route(
+            "GET",
+            "/orgs/:orgId/products/sku-rules",
+            "catalog.product.read",
+            "phase-2",
+        ),
+        route(
+            "GET",
+            "/orgs/:orgId/products/:productId/combo-availability",
+            "catalog.product.read",
+            "phase-2",
+        ),
+        route(
+            "POST",
+            "/orgs/:orgId/products/:productId/convert-quantity",
+            "catalog.product.read",
+            "phase-2",
+        ),
     ],
     "architecture-operations": [
         route(
@@ -806,6 +830,12 @@ export const ROUTE_INVENTORY: Record<string, RouteEntry[]> = {
             "catalog-inventory.read",
             "phase-2",
         ),
+        route(
+            "GET",
+            "/orgs/:orgId/inventory/balances/in-unit",
+            "catalog-inventory.read",
+            "phase-2",
+        ),
     ],
     "customer-crm": [
         route("POST", "/orgs/:orgId/customers", "customer-crm.manage"),
@@ -1143,6 +1173,12 @@ export const ROUTE_INVENTORY: Record<string, RouteEntry[]> = {
             "POST",
             "/orgs/:orgId/pos/build-orders/:buildOrderId/cancel",
             "pos-sales.manage",
+            "phase-2",
+        ),
+        route(
+            "GET",
+            "/orgs/:orgId/pos/products/:productId/combo-availability",
+            "pos-sales.read",
             "phase-2",
         ),
     ],
@@ -3531,6 +3567,126 @@ export const ROUTE_INVENTORY: Record<string, RouteEntry[]> = {
             "product-pim.manage",
             "batch-4b",
         ),
+        route(
+            "PUT",
+            "/orgs/:orgId/pim/profiles/:profileId/channels/:channel",
+            "product-pim.manage",
+            "phase-2",
+        ),
+        route(
+            "GET",
+            "/orgs/:orgId/pim/profiles/:profileId/channels/:channel",
+            "product-pim.read",
+            "phase-2",
+        ),
+        route(
+            "GET",
+            "/orgs/:orgId/pim/profiles/:profileId/versions",
+            "product-pim.read",
+            "phase-2",
+        ),
+        route(
+            "POST",
+            "/orgs/:orgId/pim/channel-sku-mappings",
+            "product-pim.manage",
+            "phase-2",
+        ),
+        route(
+            "GET",
+            "/orgs/:orgId/pim/channel-sku-mappings",
+            "product-pim.read",
+            "phase-2",
+        ),
+        route(
+            "POST",
+            "/orgs/:orgId/pim/price-lists",
+            "product-pim.manage",
+            "phase-2",
+        ),
+        route(
+            "GET",
+            "/orgs/:orgId/pim/price-lists",
+            "product-pim.read",
+            "phase-2",
+        ),
+        route(
+            "GET",
+            "/orgs/:orgId/pim/price-lists/:listId",
+            "product-pim.read",
+            "phase-2",
+        ),
+        route(
+            "PATCH",
+            "/orgs/:orgId/pim/price-lists/:listId",
+            "product-pim.manage",
+            "phase-2",
+        ),
+        route(
+            "DELETE",
+            "/orgs/:orgId/pim/price-lists/:listId",
+            "product-pim.manage",
+            "phase-2",
+        ),
+        route(
+            "GET",
+            "/orgs/:orgId/pim/price-resolution",
+            "product-pim.read",
+            "phase-2",
+        ),
+        route(
+            "PUT",
+            "/orgs/:orgId/pim/channel-rule-sets/:channel",
+            "product-pim.manage",
+            "phase-2",
+        ),
+        route(
+            "GET",
+            "/orgs/:orgId/pim/channel-rule-sets",
+            "product-pim.read",
+            "phase-2",
+        ),
+        route(
+            "GET",
+            "/orgs/:orgId/pim/channel-rule-sets/:channel",
+            "product-pim.read",
+            "phase-2",
+        ),
+        route(
+            "POST",
+            "/orgs/:orgId/pim/publish-batches/preview",
+            "product-pim.manage",
+            "phase-2",
+        ),
+        route(
+            "POST",
+            "/orgs/:orgId/pim/publish-batches",
+            "product-pim.manage",
+            "phase-2",
+        ),
+        route(
+            "GET",
+            "/orgs/:orgId/pim/publish-batches",
+            "product-pim.read",
+            "phase-2",
+        ),
+        route(
+            "GET",
+            "/orgs/:orgId/pim/publish-batches/:batchId",
+            "product-pim.read",
+            "phase-2",
+        ),
+        route(
+            "POST",
+            "/orgs/:orgId/pim/publish-batches/:batchId/publish",
+            "product-pim.manage",
+            "phase-2",
+        ),
+        route(
+            "POST",
+            "/orgs/:orgId/pim/publish-batches/:batchId/resend",
+            "product-pim.manage",
+            "phase-2",
+        ),
     ],
     "industry-packs": [
         route(
@@ -4209,5 +4365,24 @@ test("route inventory covers every catalog module with the ARCH-18 minimum surfa
     assert.ok(
         phase2("user-accounts") >= 2,
         "user-accounts USR-09 + role preview routes registered",
+    )
+    // Phase-2 Batch 11 (PIM completion): catalog gains the PIM-01 SKU
+    // rules + PIM-02 combo availability + unit conversion surface,
+    // catalog-inventory the trade-unit balance read, pos-sales the
+    // per-warehouse combo availability, and product-pim the PIM-03
+    // channel profiles / versions / SKU mappings, PIM-04 price lists
+    // + resolution, and PIM-05 rule sets + bulk publishing surface.
+    assert.ok(phase2("catalog") >= 7, "catalog PIM-01/02 routes registered")
+    assert.ok(
+        phase2("catalog-inventory") >= 19,
+        "catalog-inventory phase-2 routes registered",
+    )
+    assert.ok(
+        phase2("pos-sales") >= 6,
+        "pos-sales phase-2 routes registered",
+    )
+    assert.ok(
+        phase2("product-pim") >= 20,
+        "product-pim PIM-03/04/05 routes registered",
     )
 })
