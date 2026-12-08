@@ -588,6 +588,32 @@ export interface BiBudgetVarianceBreachPayload {
 	thresholdPct: number;
 }
 
+// ── Phase-2 Batch 8 events: strategy-okr, release-progress ──
+
+export interface OkrCheckInRecordedPayload {
+	checkInId: string;
+	keyResultId: string;
+	objectiveId: string;
+	/** Planning cycle of the objective, e.g. "2026-Q1". */
+	cycleId: string;
+	/** KR value evidenced by the check-in. */
+	value: number;
+	/** Confidence 0..1 that the cycle target will be met. */
+	confidence: number;
+	/** Target in force at check-in time (snapshot). */
+	targetAtTime: number;
+}
+
+export interface ReleaseGatePassedPayload {
+	releaseId: string;
+	gateId: string;
+	/** Template key or custom key of the gate that passed. */
+	gateKey: string;
+	/** Release version label. */
+	version: string;
+	signedOffBy: string;
+}
+
 // ── Batch-4b events: marketing, support, integrations, PIM, automation ──
 
 export interface MktCampaignActivatedPayload {
@@ -750,6 +776,8 @@ export interface DomainEventPayloadMap {
 	"reporting.alert-triggered": ReportingAlertTriggeredPayload;
 	"reporting.report-generated": ReportingReportGeneratedPayload;
 	"bi.budget-variance-breach": BiBudgetVarianceBreachPayload;
+	"okr.check-in-recorded": OkrCheckInRecordedPayload;
+	"release.gate-passed": ReleaseGatePassedPayload;
 	"mkt.campaign-activated": MktCampaignActivatedPayload;
 	"mkt.flash-sale-sold-out": MktFlashSaleSoldOutPayload;
 	"sup.claim-created": SupClaimCreatedPayload;
@@ -817,6 +845,8 @@ export const DOMAIN_EVENT_TYPES: readonly DomainEventType[] = [
 	"reporting.alert-triggered",
 	"reporting.report-generated",
 	"bi.budget-variance-breach",
+	"okr.check-in-recorded",
+	"release.gate-passed",
 	"mkt.campaign-activated",
 	"mkt.flash-sale-sold-out",
 	"sup.claim-created",
