@@ -67,6 +67,16 @@ services:
     # Workers process uploaded files (imports, image jobs) from the same
     # host bind-mount as the API. See docs/data-safety.md.
     volumes: ["${MER_UPLOADS_DIR:-/www/wwwroot/mer-uploads}:/app/uploads"]
+    # The worker serves no HTTP, so the image's fetch-based HEALTHCHECK
+    # can never pass for it. Probe the process instead: the compose
+    # command is exec-form, so PID 1 IS pnpm, and pnpm exits when the
+    # worker process it runs dies — PID-1 liveness tracks the worker.
+    healthcheck:
+      test: ["CMD-SHELL", "kill -0 1"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 40s
 
   web:
     <<: *app
