@@ -26,6 +26,7 @@ import {
     OmnichannelModule,
     PerformanceModule,
     PlatformAdminModule,
+    PlatformSeoModule,
     ProductPimModule,
     ProductSeoModule,
     ProjectsTasksModule,
@@ -76,6 +77,7 @@ test("group folders match the catalog classification", () => {
             "industry-packs",
             "multi-company",
             "platform-admin",
+            "platform-seo",
             "user-accounts",
         ],
     )
@@ -135,6 +137,7 @@ test("group folders match the catalog classification", () => {
             "marketing-automation",
             "pos-sales",
             "social-live-commerce",
+            "trade-in",
         ],
     )
     assert.deepEqual(
@@ -219,6 +222,8 @@ test("group barrels export the module classes of their group", () => {
     assert.equal(systemGroup.AiCopilotModule, AiCopilotModule)
     // Phase-2 Batch 12: platform-admin is exported by the system barrel.
     assert.equal(systemGroup.PlatformAdminModule, PlatformAdminModule)
+    // Phase-2 Batch 13: platform-seo is exported by the system barrel.
+    assert.equal(systemGroup.PlatformSeoModule, PlatformSeoModule)
     // Phase-2 Batch 6: customer-self-service is exported by the sales barrel.
     assert.equal(
         salesGroup.CustomerSelfServiceModule,
@@ -4139,6 +4144,52 @@ export const ROUTE_INVENTORY: Record<string, RouteEntry[]> = {
         route("PUT", "/platform/tenants/:tenantId/branding", "platform.tenants.manage", "phase-2"),
         route("GET", "/orgs/:orgId/branding", "platform.branding.read", "phase-2"),
     ],
+    "platform-seo": [
+        route("GET", "/orgs/:orgId/seo/settings", "platform-seo.read", "phase-2"),
+        route("PUT", "/orgs/:orgId/seo/settings", "platform-seo.manage", "phase-2"),
+        route("POST", "/orgs/:orgId/seo/settings/domains", "platform-seo.manage", "phase-2"),
+        route("POST", "/orgs/:orgId/seo/settings/domains/:domain/verify", "platform-seo.manage", "phase-2"),
+        route("GET", "/orgs/:orgId/seo/metadata/templates", "platform-seo.read", "phase-2"),
+        route("PUT", "/orgs/:orgId/seo/metadata/templates/:pageType", "platform-seo.manage", "phase-2"),
+        route("POST", "/orgs/:orgId/seo/metadata/resolve", "platform-seo.read", "phase-2"),
+        route("GET", "/orgs/:orgId/seo/rendering/rules", "platform-seo.read", "phase-2"),
+        route("POST", "/orgs/:orgId/seo/rendering/evaluate", "platform-seo.read", "phase-2"),
+        route("POST", "/orgs/:orgId/seo/entities", "platform-seo.manage", "phase-2"),
+        route("GET", "/orgs/:orgId/seo/entities", "platform-seo.read", "phase-2"),
+        route("POST", "/orgs/:orgId/seo/slugs", "platform-seo.manage", "phase-2"),
+        route("GET", "/orgs/:orgId/seo/slugs", "platform-seo.read", "phase-2"),
+        route("POST", "/orgs/:orgId/seo/slugs/gone", "platform-seo.manage", "phase-2"),
+        route("POST", "/orgs/:orgId/seo/redirects", "platform-seo.manage", "phase-2"),
+        route("GET", "/orgs/:orgId/seo/redirects", "platform-seo.read", "phase-2"),
+        route("DELETE", "/orgs/:orgId/seo/redirects/:redirectId", "platform-seo.manage", "phase-2"),
+        route("GET", "/orgs/:orgId/seo/redirects/resolve", "platform-seo.read", "phase-2"),
+        route("POST", "/orgs/:orgId/seo/sitemaps/providers", "platform-seo.manage", "phase-2"),
+        route("GET", "/orgs/:orgId/seo/sitemaps/providers", "platform-seo.read", "phase-2"),
+        route("GET", "/orgs/:orgId/seo/sitemaps/index", "platform-seo.read", "phase-2"),
+        route("GET", "/orgs/:orgId/seo/sitemaps/robots", "platform-seo.read", "phase-2"),
+        route("GET", "/orgs/:orgId/seo/schema/registry", "platform-seo.read", "phase-2"),
+        route("POST", "/orgs/:orgId/seo/schema/registry", "platform-seo.manage", "phase-2"),
+        route("POST", "/orgs/:orgId/seo/schema/validate", "platform-seo.read", "phase-2"),
+        route("POST", "/orgs/:orgId/seo/schema/render", "platform-seo.read", "phase-2"),
+        route("GET", "/orgs/:orgId/seo/local/business", "platform-seo.read", "phase-2"),
+        route("PUT", "/orgs/:orgId/seo/local/business", "platform-seo.manage", "phase-2"),
+        route("GET", "/orgs/:orgId/seo/cwv/budgets", "platform-seo.read", "phase-2"),
+        route("PUT", "/orgs/:orgId/seo/cwv/budgets/:pageType", "platform-seo.manage", "phase-2"),
+        route("POST", "/orgs/:orgId/seo/cwv/measurements", "platform-seo.manage", "phase-2"),
+        route("GET", "/orgs/:orgId/seo/cwv/breaches", "platform-seo.read", "phase-2"),
+        route("GET", "/orgs/:orgId/seo/links/suggestions", "platform-seo.read", "phase-2"),
+        route("GET", "/orgs/:orgId/seo/links/graph", "platform-seo.read", "phase-2"),
+        route("POST", "/orgs/:orgId/seo/indexation/urls", "platform-seo.manage", "phase-2"),
+        route("GET", "/orgs/:orgId/seo/indexation/urls", "platform-seo.read", "phase-2"),
+        route("POST", "/orgs/:orgId/seo/indexation/crawl", "platform-seo.manage", "phase-2"),
+        route("GET", "/orgs/:orgId/seo/search-console/status", "platform-seo.read", "phase-2"),
+        route("POST", "/orgs/:orgId/seo/search-console/sync", "platform-seo.manage", "phase-2"),
+        route("GET", "/orgs/:orgId/seo/search-console/metrics", "platform-seo.read", "phase-2"),
+        route("POST", "/orgs/:orgId/seo/audits/run", "platform-seo.manage", "phase-2"),
+        route("GET", "/orgs/:orgId/seo/audits", "platform-seo.read", "phase-2"),
+        route("GET", "/orgs/:orgId/seo/audits/:auditId", "platform-seo.read", "phase-2"),
+        route("GET", "/orgs/:orgId/seo/gate", "platform-seo.read", "phase-2"),
+    ],
 }
 
 test("route inventory covers every catalog module with the ARCH-18 minimum surface", () => {
@@ -4409,5 +4460,11 @@ test("route inventory covers every catalog module with the ARCH-18 minimum surfa
     assert.ok(
         phase2("platform-admin") >= 8,
         "platform-admin CORE-01/06 routes registered",
+    )
+    // Phase-2 Batch 13: platform-seo (PSEO-01..15) registers the
+    // whole-project SEO foundation surface under /orgs/:orgId/seo.
+    assert.ok(
+        phase2("platform-seo") >= 44,
+        "platform-seo PSEO routes registered",
     )
 })
