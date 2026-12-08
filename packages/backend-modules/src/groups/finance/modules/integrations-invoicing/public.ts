@@ -6,8 +6,18 @@ export type {
 } from "./application/integrations-invoicing.service";
 export { InMemoryIntegrationsInvoicingStore } from "./application/integrations-invoicing-store";
 export type { IntegrationsInvoicingStore } from "./application/integrations-invoicing-store";
-export { MockEInvoiceProviderAdapter } from "./domain/integrations-invoicing";
+export {
+	MockCashRegisterTaxAdapter,
+	MockEInvoiceProviderAdapter,
+} from "./domain/integrations-invoicing";
 export type {
+	CashRegister,
+	CashRegisterBatch,
+	CashRegisterBatchPayload,
+	CashRegisterBatchStatus,
+	CashRegisterSalesSource,
+	CashRegisterSalesSummary,
+	CashRegisterTaxAdapter,
 	EInvoice,
 	EInvoiceProviderAdapter,
 	EInvoiceSourceType,

@@ -371,4 +371,180 @@ export class IntegrationsInvoicingController {
 			}),
 		};
 	}
+
+	// ── EINV-CASHREG-01: cash registers (Phase-2 Batch 10) ──────────
+
+	@Post("cash-registers")
+	@SetMetadata(
+		INTEGRATIONS_INVOICING_PERMISSION,
+		"integrations-invoicing.manage",
+	)
+	async createCashRegister(
+		@Param("orgId", new ParseUUIDPipe()) orgId: string,
+		@Body()
+		body: {
+			code: string;
+			name: string;
+			warehouseId: string;
+			provider?: string;
+			series?: string;
+			actorId?: string;
+			correlationId?: string;
+		},
+	) {
+		return {
+			data: this.integrations.createCashRegister(orgId, body, {
+				actorId: body.actorId,
+				correlationId: body.correlationId,
+			}),
+		};
+	}
+
+	@Get("cash-registers")
+	@SetMetadata(
+		INTEGRATIONS_INVOICING_PERMISSION,
+		"integrations-invoicing.read",
+	)
+	async listCashRegisters(
+		@Param("orgId", new ParseUUIDPipe()) orgId: string,
+		@Query("status") status?: string,
+	) {
+		return {
+			data: this.integrations.listCashRegisters(orgId, {
+				status:
+					status === "active" || status === "inactive"
+						? status
+						: undefined,
+			}),
+		};
+	}
+
+	@Get("cash-registers/:registerId")
+	@SetMetadata(
+		INTEGRATIONS_INVOICING_PERMISSION,
+		"integrations-invoicing.read",
+	)
+	async getCashRegister(
+		@Param("orgId", new ParseUUIDPipe()) orgId: string,
+		@Param("registerId", new ParseUUIDPipe()) registerId: string,
+	) {
+		return { data: this.integrations.getCashRegister(orgId, registerId) };
+	}
+
+	@Patch("cash-registers/:registerId")
+	@SetMetadata(
+		INTEGRATIONS_INVOICING_PERMISSION,
+		"integrations-invoicing.manage",
+	)
+	async updateCashRegister(
+		@Param("orgId", new ParseUUIDPipe()) orgId: string,
+		@Param("registerId", new ParseUUIDPipe()) registerId: string,
+		@Body()
+		body: {
+			name?: string;
+			provider?: string;
+			series?: string;
+			status?: "active" | "inactive";
+			actorId?: string;
+			correlationId?: string;
+		},
+	) {
+		return {
+			data: this.integrations.updateCashRegister(
+				orgId,
+				registerId,
+				body,
+				{
+					actorId: body.actorId,
+					correlationId: body.correlationId,
+				},
+			),
+		};
+	}
+
+	@Post("cash-registers/:registerId/transmission-batches")
+	@SetMetadata(
+		INTEGRATIONS_INVOICING_PERMISSION,
+		"integrations-invoicing.manage",
+	)
+	async createCashRegisterBatch(
+		@Param("orgId", new ParseUUIDPipe()) orgId: string,
+		@Param("registerId", new ParseUUIDPipe()) registerId: string,
+		@Body()
+		body: {
+			periodStart: string;
+			periodEnd: string;
+			actorId?: string;
+			correlationId?: string;
+		},
+	) {
+		return {
+			data: this.integrations.createCashRegisterBatch(
+				orgId,
+				registerId,
+				body,
+				{
+					actorId: body.actorId,
+					correlationId: body.correlationId,
+				},
+			),
+		};
+	}
+
+	@Get("cash-registers/:registerId/transmission-batches")
+	@SetMetadata(
+		INTEGRATIONS_INVOICING_PERMISSION,
+		"integrations-invoicing.read",
+	)
+	async listCashRegisterBatches(
+		@Param("orgId", new ParseUUIDPipe()) orgId: string,
+		@Param("registerId", new ParseUUIDPipe()) registerId: string,
+	) {
+		return {
+			data: this.integrations.listCashRegisterBatches(orgId, registerId),
+		};
+	}
+
+	@Get("cash-registers/:registerId/transmission-batches/:batchId")
+	@SetMetadata(
+		INTEGRATIONS_INVOICING_PERMISSION,
+		"integrations-invoicing.read",
+	)
+	async getCashRegisterBatch(
+		@Param("orgId", new ParseUUIDPipe()) orgId: string,
+		@Param("registerId", new ParseUUIDPipe()) registerId: string,
+		@Param("batchId", new ParseUUIDPipe()) batchId: string,
+	) {
+		return {
+			data: this.integrations.getCashRegisterBatch(
+				orgId,
+				registerId,
+				batchId,
+			),
+		};
+	}
+
+	@Post("cash-registers/:registerId/transmission-batches/:batchId/retry")
+	@SetMetadata(
+		INTEGRATIONS_INVOICING_PERMISSION,
+		"integrations-invoicing.manage",
+	)
+	async retryCashRegisterBatch(
+		@Param("orgId", new ParseUUIDPipe()) orgId: string,
+		@Param("registerId", new ParseUUIDPipe()) registerId: string,
+		@Param("batchId", new ParseUUIDPipe()) batchId: string,
+		@Body() body: { actorId?: string; correlationId?: string },
+	) {
+		return {
+			data: this.integrations.retryCashRegisterBatch(
+				orgId,
+				registerId,
+				batchId,
+				{
+					actorId: body?.actorId,
+					correlationId: body?.correlationId,
+				},
+			),
+		};
+	}
 }

@@ -1,4 +1,6 @@
 import type {
+	CashRegister,
+	CashRegisterBatch,
 	EInvoice,
 	PaymentTransaction,
 	ProviderConfig,
@@ -46,6 +48,33 @@ export interface IntegrationsInvoicingStore {
 	nextTransactionSequence(tenantId: string): number;
 	/** Next per-tenant e-invoice number sequence (1-based). */
 	nextInvoiceSequence(tenantId: string): number;
+	// EINV-CASHREG-01 (Phase-2 Batch 10): registers + batches.
+	insertCashRegister(register: CashRegister): void;
+	updateCashRegister(register: CashRegister): void;
+	listCashRegisters(tenantId: string): CashRegister[];
+	findCashRegister(
+		tenantId: string,
+		registerId: string,
+	): CashRegister | undefined;
+	findCashRegisterByCode(
+		tenantId: string,
+		code: string,
+	): CashRegister | undefined;
+	insertCashRegisterBatch(batch: CashRegisterBatch): void;
+	updateCashRegisterBatch(batch: CashRegisterBatch): void;
+	listCashRegisterBatches(tenantId: string): CashRegisterBatch[];
+	findCashRegisterBatch(
+		tenantId: string,
+		batchId: string,
+	): CashRegisterBatch | undefined;
+	findCashRegisterBatchByPeriod(
+		tenantId: string,
+		registerId: string,
+		periodStart: string,
+		periodEnd: string,
+	): CashRegisterBatch | undefined;
+	/** Next per-tenant cash-register batch sequence (1-based). */
+	nextCashRegisterBatchSequence(tenantId: string): number;
 }
 
 function tenantKey(tenantId: string): string {
@@ -59,6 +88,12 @@ export class InMemoryIntegrationsInvoicingStore implements IntegrationsInvoicing
 	private readonly einvoices = new Map<string, EInvoice[]>();
 	private readonly transactionSequences = new Map<string, number>();
 	private readonly invoiceSequences = new Map<string, number>();
+	private readonly cashRegisters = new Map<string, CashRegister[]>();
+	private readonly cashRegisterBatches = new Map<
+		string,
+		CashRegisterBatch[]
+	>();
+	private readonly cashRegisterBatchSequences = new Map<string, number>();
 
 	private push<T>(map: Map<string, T[]>, tenantId: string, row: T): void {
 		const key = tenantKey(tenantId);
@@ -162,6 +197,69 @@ export class InMemoryIntegrationsInvoicingStore implements IntegrationsInvoicing
 				invoice.status !== "cancelled" &&
 				invoice.status !== "replaced",
 		);
+	}
+
+	insertCashRegister(register: CashRegister): void {
+		this.push(this.cashRegisters, register.tenantId, register);
+	}
+	updateCashRegister(register: CashRegister): void {
+		this.replace(this.cashRegisters, register.tenantId, register);
+	}
+	listCashRegisters(tenantId: string): CashRegister[] {
+		return this.all(this.cashRegisters, tenantId);
+	}
+	findCashRegister(
+		tenantId: string,
+		registerId: string,
+	): CashRegister | undefined {
+		return this.listCashRegisters(tenantId).find(
+			(register) => register.id === registerId,
+		);
+	}
+	findCashRegisterByCode(
+		tenantId: string,
+		code: string,
+	): CashRegister | undefined {
+		return this.listCashRegisters(tenantId).find(
+			(register) => register.code === code,
+		);
+	}
+
+	insertCashRegisterBatch(batch: CashRegisterBatch): void {
+		this.push(this.cashRegisterBatches, batch.tenantId, batch);
+	}
+	updateCashRegisterBatch(batch: CashRegisterBatch): void {
+		this.replace(this.cashRegisterBatches, batch.tenantId, batch);
+	}
+	listCashRegisterBatches(tenantId: string): CashRegisterBatch[] {
+		return this.all(this.cashRegisterBatches, tenantId);
+	}
+	findCashRegisterBatch(
+		tenantId: string,
+		batchId: string,
+	): CashRegisterBatch | undefined {
+		return this.listCashRegisterBatches(tenantId).find(
+			(batch) => batch.id === batchId,
+		);
+	}
+	findCashRegisterBatchByPeriod(
+		tenantId: string,
+		registerId: string,
+		periodStart: string,
+		periodEnd: string,
+	): CashRegisterBatch | undefined {
+		return this.listCashRegisterBatches(tenantId).find(
+			(batch) =>
+				batch.registerId === registerId &&
+				batch.periodStart === periodStart &&
+				batch.periodEnd === periodEnd,
+		);
+	}
+	nextCashRegisterBatchSequence(tenantId: string): number {
+		const key = tenantKey(tenantId);
+		const next = (this.cashRegisterBatchSequences.get(key) ?? 0) + 1;
+		this.cashRegisterBatchSequences.set(key, next);
+		return next;
 	}
 
 	nextTransactionSequence(tenantId: string): number {

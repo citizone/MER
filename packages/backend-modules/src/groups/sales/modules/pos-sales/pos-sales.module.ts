@@ -18,6 +18,8 @@ import { PerformanceModule } from "../../../people/modules/performance/performan
 import { PerformanceService } from "../../../people/modules/performance/application/performance.service";
 import { FinanceReceivablesModule } from "../../../finance/modules/finance-receivables/finance-receivables.module";
 import { FinanceReceivablesService } from "../../../finance/modules/finance-receivables/application/finance-receivables.service";
+import { IntegrationsInvoicingModule } from "../../../finance/modules/integrations-invoicing/integrations-invoicing.module";
+import { IntegrationsInvoicingService } from "../../../finance/modules/integrations-invoicing/application/integrations-invoicing.service";
 import { InMemoryPosStore } from "./application/pos-store";
 import { PosCheckoutService } from "./application/pos-checkout.service";
 import { PosSalesService } from "./application/pos-sales.service";
@@ -30,7 +32,12 @@ import { PosSalesController } from "./presentation/http/pos-sales.controller";
  * and a process-wide OutboxStore created here. Batch 9 (GAP-16/18)
  * also imports finance-receivables so agency-collection lines are
  * booked at checkout, and passes support-warranty into the checkout
- * orchestrator for per-component build warranties.
+ * orchestrator for per-component build warranties. Phase-2 Batch 10
+ * (EINV-CASHREG-01) also imports integrations-invoicing and wires
+ * the cash-register sales source into it: the register reports the
+ * POS sales of its warehouse, aggregated here from PosSalesService —
+ * the wiring lives in this module because it is the one that owns
+ * both sides (the GAP-15 composition pattern, no import cycle).
  */
 @Module({
 	imports: [
@@ -43,6 +50,7 @@ import { PosSalesController } from "./presentation/http/pos-sales.controller";
 		HrmPayrollModule,
 		PerformanceModule,
 		FinanceReceivablesModule,
+		IntegrationsInvoicingModule,
 	],
 	controllers: [PosSalesController],
 	providers: [
@@ -116,6 +124,53 @@ import { PosSalesController } from "./presentation/http/pos-sales.controller";
 					finance,
 					warranty,
 				}),
+		},
+		{
+			provide: "CASH_REGISTER_SALES_SOURCE_WIRING",
+			inject: [IntegrationsInvoicingService, PosSalesService],
+			useFactory: (
+				integrations: IntegrationsInvoicingService,
+				pos: PosSalesService,
+			) => {
+				integrations.setCashRegisterSalesSource({
+					summarizeRegisterSales(
+						tenantId,
+						warehouseId,
+						periodStartMs,
+						periodEndMs,
+					) {
+						const page = pos.listOrders(
+							tenantId,
+							{},
+							{ page: 1, pageSize: 1000 },
+						);
+						const orders = page.items.filter(
+							(order) =>
+								order.warehouseId === warehouseId &&
+								order.status !== "returned" &&
+								order.createdAt >= periodStartMs &&
+								order.createdAt <= periodEndMs,
+						);
+						return {
+							orderCount: orders.length,
+							subtotal: orders.reduce(
+								(sum, order) => sum + order.subtotal,
+								0,
+							),
+							vatAmount: orders.reduce(
+								(sum, order) => sum + order.vatAmount,
+								0,
+							),
+							total: orders.reduce(
+								(sum, order) => sum + order.total,
+								0,
+							),
+							orderIds: orders.map((order) => order.id),
+						};
+					},
+				});
+				return true;
+			},
 		},
 	],
 	exports: [PosSalesService, PosCheckoutService, InMemoryPosStore],

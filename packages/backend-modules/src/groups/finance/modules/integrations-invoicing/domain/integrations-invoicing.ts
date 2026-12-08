@@ -138,3 +138,128 @@ export class MockEInvoiceProviderAdapter implements EInvoiceProviderAdapter {
 		};
 	}
 }
+
+// ── EINV-CASHREG-01: cash registers (Phase-2 Batch 10) ──────────────
+
+/**
+ * A cash register (máy tính tiền) whose sales must be reported to
+ * the tax authority — the household-business flow of Decree 70/2025:
+ * the register is connected, sales are aggregated per period, and
+ * the totals are transmitted as one batch. A register sits in one
+ * warehouse (the point of sale); POS owns the orders themselves and
+ * this module only ever reads their aggregates through the
+ * `CashRegisterSalesSource` port, wired at composition time.
+ */
+export interface CashRegister {
+	id: string;
+	tenantId: string;
+	/** Register code, unique per tenant (e.g. REG-01). */
+	code: string;
+	name: string;
+	/** Warehouse whose POS sales this register reports. */
+	warehouseId: string;
+	/** Tax-reporting provider key (matches an einvoice ProviderConfig). */
+	provider: string;
+	/** Invoice series the register issues under. */
+	series: string;
+	status: "active" | "inactive";
+	createdAt: number;
+	updatedAt: number;
+}
+
+/** Aggregated POS sales for one register over one period. */
+export interface CashRegisterSalesSummary {
+	orderCount: number;
+	/** Sum of order subtotals (before VAT), VND. */
+	subtotal: number;
+	vatAmount: number;
+	/** Sum of order totals (subtotal + VAT), VND. */
+	total: number;
+	orderIds: string[];
+}
+
+/**
+ * The read port over POS sales. Implementations aggregate the
+ * register warehouse's completed orders inside the period; the
+ * module never reaches into the POS store itself.
+ */
+export interface CashRegisterSalesSource {
+	summarizeRegisterSales(
+		tenantId: string,
+		warehouseId: string,
+		periodStartMs: number,
+		periodEndMs: number,
+	): CashRegisterSalesSummary;
+}
+
+/** The tax-report payload transmitted for one batch. */
+export interface CashRegisterBatchPayload {
+	registerCode: string;
+	series: string;
+	/** 'YYYY-MM-DD', inclusive. */
+	periodStart: string;
+	/** 'YYYY-MM-DD', inclusive. */
+	periodEnd: string;
+	orderCount: number;
+	subtotal: number;
+	vatAmount: number;
+	total: number;
+	currency: "VND";
+	orderIds: string[];
+}
+
+export type CashRegisterBatchStatus = "transmitted" | "failed";
+
+/**
+ * One transmission batch = one register + one period, exactly once.
+ * The (registerId, periodStart, periodEnd) triple is the idempotency
+ * key: re-creating a batch for an already-transmitted period returns
+ * the original batch, and a retry re-sends the original payload
+ * under the original idempotency key, so the tax authority can never
+ * receive the same period twice.
+ */
+export interface CashRegisterBatch {
+	id: string;
+	tenantId: string;
+	registerId: string;
+	/** Human-facing batch number, e.g. CRB-0001. */
+	number: string;
+	/** 'YYYY-MM-DD', inclusive. */
+	periodStart: string;
+	/** 'YYYY-MM-DD', inclusive. */
+	periodEnd: string;
+	orderCount: number;
+	subtotal: number;
+	vatAmount: number;
+	total: number;
+	payload: CashRegisterBatchPayload;
+	status: CashRegisterBatchStatus;
+	/** Provider reference of the successful transmission. */
+	providerReference?: string;
+	/** Transmission attempts so far (create = 1, each retry + 1). */
+	attempts: number;
+	lastError?: string;
+	/** Epoch milliseconds of the latest attempt. */
+	lastAttemptAt: number;
+	transmittedAt?: number;
+	createdAt: number;
+	updatedAt: number;
+}
+
+/** The provider boundary for cash-register tax transmissions. */
+export interface CashRegisterTaxAdapter {
+	transmit(input: {
+		idempotencyKey: string;
+		payload: CashRegisterBatchPayload;
+	}): { providerReference: string };
+}
+
+/** Deterministic mock adapter — the reference echoes the idempotency key. */
+export class MockCashRegisterTaxAdapter implements CashRegisterTaxAdapter {
+	transmit(input: {
+		idempotencyKey: string;
+		payload: CashRegisterBatchPayload;
+	}): { providerReference: string } {
+		return { providerReference: `MOCK-CR-${input.idempotencyKey}` };
+	}
+}

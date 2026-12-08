@@ -10,7 +10,13 @@ import type { AuditStore, PaginatedResult } from "@mer/backend-platform";
 import { OutboxStore } from "@mer/backend-platform/src/events/outbox";
 import { FinanceReceivablesService } from "../../finance-receivables/public";
 import {
+	MockCashRegisterTaxAdapter,
 	MockEInvoiceProviderAdapter,
+	type CashRegister,
+	type CashRegisterBatch,
+	type CashRegisterBatchPayload,
+	type CashRegisterSalesSource,
+	type CashRegisterTaxAdapter,
 	type EInvoice,
 	type EInvoiceProviderAdapter,
 	type EInvoiceSourceType,
@@ -28,6 +34,15 @@ export interface IntegrationsInvoicingServiceDeps {
 	outbox?: OutboxStore;
 	fin?: FinanceReceivablesService;
 	einvoiceAdapter?: EInvoiceProviderAdapter;
+	/** EINV-CASHREG-01: tax-transmission adapter (mock by default). */
+	cashRegisterAdapter?: CashRegisterTaxAdapter;
+	/**
+	 * EINV-CASHREG-01: POS sales read port. Optional at construction —
+	 * the composition root wires it via setCashRegisterSalesSource
+	 * (the GAP-15 pattern: the module that owns both sides does the
+	 * wiring, so no import cycle appears).
+	 */
+	cashRegisterSales?: CashRegisterSalesSource;
 }
 
 export interface CallOptions {
@@ -63,6 +78,24 @@ function assertPositiveMoney(value: unknown, field: string): number {
 	return amount;
 }
 
+const PERIOD_DATE_PATTERN = /^\d{4}-\d{2}-\d{2}$/;
+
+/** Validate a 'YYYY-MM-DD' period boundary and return it unchanged. */
+function assertPeriodDate(value: unknown, field: string): string {
+	const text = assertNonEmptyString(value, field);
+	if (
+		!PERIOD_DATE_PATTERN.test(text) ||
+		Number.isNaN(Date.parse(`${text}T00:00:00Z`))
+	) {
+		throw new ApiError(
+			"INVALID_PERIOD_DATE",
+			`${field} must be a 'YYYY-MM-DD' date`,
+			400,
+		);
+	}
+	return text;
+}
+
 /**
  * Integrations & invoicing application service (INT) — GAP-14.
  *
@@ -80,6 +113,8 @@ function assertPositiveMoney(value: unknown, field: string): number {
  */
 export class IntegrationsInvoicingService {
 	private readonly einvoiceAdapter: EInvoiceProviderAdapter;
+	private readonly cashRegisterAdapter: CashRegisterTaxAdapter;
+	private cashRegisterSales?: CashRegisterSalesSource;
 
 	constructor(
 		private readonly store: IntegrationsInvoicingStore,
@@ -87,6 +122,14 @@ export class IntegrationsInvoicingService {
 	) {
 		this.einvoiceAdapter =
 			deps.einvoiceAdapter ?? new MockEInvoiceProviderAdapter();
+		this.cashRegisterAdapter =
+			deps.cashRegisterAdapter ?? new MockCashRegisterTaxAdapter();
+		this.cashRegisterSales = deps.cashRegisterSales;
+	}
+
+	/** Composition wiring for the POS sales read port (see deps). */
+	setCashRegisterSalesSource(source: CashRegisterSalesSource): void {
+		this.cashRegisterSales = source;
 	}
 
 	// ── Provider configuration ──────────────────────────────────────────
@@ -782,6 +825,322 @@ export class IntegrationsInvoicingService {
 	}
 
 	// ── Internals ───────────────────────────────────────────────────────
+
+	// ── EINV-CASHREG-01: cash registers (Phase-2 Batch 10) ──────────
+
+	createCashRegister(
+		tenantId: string,
+		input: {
+			code: string;
+			name: string;
+			warehouseId: string;
+			provider?: string;
+			series?: string;
+		},
+		options: CallOptions = {},
+	): CashRegister {
+		const code = assertNonEmptyString(input.code, "code").toUpperCase();
+		if (this.store.findCashRegisterByCode(tenantId, code)) {
+			throw new ApiError(
+				"CASH_REGISTER_CODE_TAKEN",
+				`Cash register code already exists: ${code}`,
+				409,
+			);
+		}
+		const now = Date.now();
+		const register: CashRegister = {
+			id: randomUUID(),
+			tenantId: tenantId.trim().toLowerCase(),
+			code,
+			name: assertNonEmptyString(input.name, "name"),
+			warehouseId: assertNonEmptyString(input.warehouseId, "warehouseId"),
+			provider: input.provider ?? DEFAULT_EINVOICE_PROVIDER,
+			series: input.series ?? DEFAULT_SERIES,
+			status: "active",
+			createdAt: now,
+			updatedAt: now,
+		};
+		this.store.insertCashRegister(register);
+		this.audit(
+			tenantId,
+			options,
+			"integrations.cash-register-created",
+			register.id,
+			{ code, warehouseId: register.warehouseId },
+		);
+		return register;
+	}
+
+	listCashRegisters(
+		tenantId: string,
+		filter: { status?: "active" | "inactive" } = {},
+	): CashRegister[] {
+		return this.store
+			.listCashRegisters(tenantId)
+			.filter(
+				(register) =>
+					filter.status === undefined ||
+					register.status === filter.status,
+			)
+			.sort((a, b) => a.createdAt - b.createdAt);
+	}
+
+	getCashRegister(tenantId: string, registerId: string): CashRegister {
+		const register = this.store.findCashRegister(tenantId, registerId);
+		if (!register)
+			throw new ApiError(
+				"CASH_REGISTER_NOT_FOUND",
+				"Cash register not found",
+				404,
+			);
+		return register;
+	}
+
+	updateCashRegister(
+		tenantId: string,
+		registerId: string,
+		input: {
+			name?: string;
+			provider?: string;
+			series?: string;
+			status?: "active" | "inactive";
+		},
+		options: CallOptions = {},
+	): CashRegister {
+		const current = this.getCashRegister(tenantId, registerId);
+		const updated: CashRegister = {
+			...current,
+			name:
+				input.name === undefined
+					? current.name
+					: assertNonEmptyString(input.name, "name"),
+			provider: input.provider ?? current.provider,
+			series: input.series ?? current.series,
+			status: input.status ?? current.status,
+			updatedAt: Date.now(),
+		};
+		this.store.updateCashRegister(updated);
+		this.audit(
+			tenantId,
+			options,
+			"integrations.cash-register-updated",
+			updated.id,
+			{ status: updated.status },
+		);
+		return updated;
+	}
+
+	/**
+	 * Create (and immediately transmit) the tax-report batch for one
+	 * register + period. Idempotent by (register, period): when a
+	 * batch already exists for the period it is returned as-is — a
+	 * transmitted period is never reported twice, and a failed one is
+	 * resumed through the retry endpoint, not by re-creating.
+	 */
+	createCashRegisterBatch(
+		tenantId: string,
+		registerId: string,
+		input: { periodStart: string; periodEnd: string },
+		options: CallOptions = {},
+	): CashRegisterBatch {
+		const register = this.getCashRegister(tenantId, registerId);
+		if (register.status !== "active") {
+			throw new ApiError(
+				"CASH_REGISTER_INACTIVE",
+				"Cash register is inactive",
+				409,
+			);
+		}
+		const periodStart = assertPeriodDate(input.periodStart, "periodStart");
+		const periodEnd = assertPeriodDate(input.periodEnd, "periodEnd");
+		if (periodEnd < periodStart) {
+			throw new ApiError(
+				"INVALID_PERIOD",
+				"periodEnd must not be before periodStart",
+				400,
+			);
+		}
+		const existing = this.store.findCashRegisterBatchByPeriod(
+			tenantId,
+			register.id,
+			periodStart,
+			periodEnd,
+		);
+		if (existing) return existing;
+		if (!this.cashRegisterSales) {
+			throw new ApiError(
+				"CASH_REGISTER_SALES_SOURCE_MISSING",
+				"No POS sales source is wired for cash-register reporting",
+				409,
+			);
+		}
+		const summary = this.cashRegisterSales.summarizeRegisterSales(
+			tenantId,
+			register.warehouseId,
+			Date.parse(`${periodStart}T00:00:00Z`),
+			Date.parse(`${periodEnd}T23:59:59.999Z`),
+		);
+		const payload: CashRegisterBatchPayload = {
+			registerCode: register.code,
+			series: register.series,
+			periodStart,
+			periodEnd,
+			orderCount: summary.orderCount,
+			subtotal: summary.subtotal,
+			vatAmount: summary.vatAmount,
+			total: summary.total,
+			currency: "VND",
+			orderIds: summary.orderIds,
+		};
+		const now = Date.now();
+		const batch: CashRegisterBatch = {
+			id: randomUUID(),
+			tenantId: tenantId.trim().toLowerCase(),
+			registerId: register.id,
+			number: `CRB-${String(this.store.nextCashRegisterBatchSequence(tenantId)).padStart(4, "0")}`,
+			periodStart,
+			periodEnd,
+			orderCount: summary.orderCount,
+			subtotal: summary.subtotal,
+			vatAmount: summary.vatAmount,
+			total: summary.total,
+			payload,
+			status: "failed",
+			attempts: 0,
+			lastAttemptAt: now,
+			createdAt: now,
+			updatedAt: now,
+		};
+		this.store.insertCashRegisterBatch(batch);
+		return this.transmitCashRegisterBatch(batch, options);
+	}
+
+	listCashRegisterBatches(
+		tenantId: string,
+		registerId: string,
+	): CashRegisterBatch[] {
+		this.getCashRegister(tenantId, registerId);
+		return this.store
+			.listCashRegisterBatches(tenantId)
+			.filter((batch) => batch.registerId === registerId)
+			.sort((a, b) => b.createdAt - a.createdAt);
+	}
+
+	getCashRegisterBatch(
+		tenantId: string,
+		registerId: string,
+		batchId: string,
+	): CashRegisterBatch {
+		this.getCashRegister(tenantId, registerId);
+		const batch = this.store.findCashRegisterBatch(tenantId, batchId);
+		if (!batch || batch.registerId !== registerId)
+			throw new ApiError(
+				"CASH_REGISTER_BATCH_NOT_FOUND",
+				"Cash register batch not found",
+				404,
+			);
+		return batch;
+	}
+
+	/**
+	 * Re-transmit a failed batch. The payload and the idempotency key
+	 * are the original ones, so a provider that actually received the
+	 * first attempt dedupes on its side — a retry can never produce a
+	 * second report for the period.
+	 */
+	retryCashRegisterBatch(
+		tenantId: string,
+		registerId: string,
+		batchId: string,
+		options: CallOptions = {},
+	): CashRegisterBatch {
+		const batch = this.getCashRegisterBatch(tenantId, registerId, batchId);
+		if (batch.status === "transmitted") return batch;
+		return this.transmitCashRegisterBatch(batch, options);
+	}
+
+	/** One transmission attempt; the outcome is recorded on the batch. */
+	private transmitCashRegisterBatch(
+		batch: CashRegisterBatch,
+		options: CallOptions,
+	): CashRegisterBatch {
+		const register = this.getCashRegister(batch.tenantId, batch.registerId);
+		const idempotencyKey = `${register.code}:${batch.periodStart}:${batch.periodEnd}`;
+		const attemptedAt = Date.now();
+		let updated: CashRegisterBatch;
+		try {
+			const result = this.cashRegisterAdapter.transmit({
+				idempotencyKey,
+				payload: batch.payload,
+			});
+			updated = {
+				...batch,
+				status: "transmitted",
+				providerReference: result.providerReference,
+				attempts: batch.attempts + 1,
+				lastError: undefined,
+				lastAttemptAt: attemptedAt,
+				transmittedAt: attemptedAt,
+				updatedAt: attemptedAt,
+			};
+		} catch (error) {
+			updated = {
+				...batch,
+				status: "failed",
+				attempts: batch.attempts + 1,
+				lastError:
+					error instanceof Error
+						? error.message
+						: "Transmission failed",
+				lastAttemptAt: attemptedAt,
+				updatedAt: attemptedAt,
+			};
+		}
+		this.store.updateCashRegisterBatch(updated);
+		this.audit(
+			batch.tenantId,
+			options,
+			updated.status === "transmitted"
+				? "integrations.cash-register-batch-transmitted"
+				: "integrations.cash-register-batch-failed",
+			updated.id,
+			{
+				number: updated.number,
+				registerCode: register.code,
+				periodStart: updated.periodStart,
+				periodEnd: updated.periodEnd,
+				total: updated.total,
+				attempts: updated.attempts,
+				providerReference: updated.providerReference,
+			},
+		);
+		if (
+			updated.status === "transmitted" &&
+			updated.providerReference &&
+			this.deps.outbox &&
+			options.correlationId
+		) {
+			this.deps.outbox.append({
+				type: "int.cash-register-batch-transmitted",
+				tenantId: updated.tenantId,
+				correlationId: options.correlationId,
+				actorId: options.actorId,
+				payload: {
+					batchId: updated.id,
+					batchNumber: updated.number,
+					registerId: register.id,
+					registerCode: register.code,
+					periodStart: updated.periodStart,
+					periodEnd: updated.periodEnd,
+					orderCount: updated.orderCount,
+					total: updated.total,
+					providerReference: updated.providerReference,
+					idempotencyKey,
+				},
+			});
+		}
+		return updated;
+	}
 
 	private audit(
 		tenantId: string,
