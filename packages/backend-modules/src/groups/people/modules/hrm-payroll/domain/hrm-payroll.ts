@@ -369,6 +369,73 @@ export interface StoreOrgConfig {
 	updatedBy?: string;
 }
 
+// ── HR-RECRUIT-01: recruitment pipeline (Phase-2 Batch 10) ──────────
+
+/**
+ * A vacancy the pipeline recruits against. Postings carry the org
+ * placement (department + position) a hired candidate inherits, so
+ * conversion to an employee record needs no re-typing.
+ */
+export interface JobPosting {
+	id: string;
+	tenantId: string;
+	/** Posting code, unique per tenant (e.g. REC-2026-01). */
+	code: string;
+	title: string;
+	departmentId?: string;
+	positionId?: string;
+	/** Number of hires this posting is open for. */
+	openings: number;
+	status: "open" | "closed";
+	createdAt: number;
+	updatedAt: number;
+}
+
+/**
+ * Pipeline stages in order. `hired` and `rejected` are terminal;
+ * rejection is reachable from every non-terminal stage.
+ */
+export type CandidateStage =
+	"applied" | "screening" | "interview" | "offer" | "hired" | "rejected";
+
+export const CANDIDATE_STAGES: readonly CandidateStage[] = [
+	"applied",
+	"screening",
+	"interview",
+	"offer",
+	"hired",
+	"rejected",
+];
+
+export interface CandidateStageChange {
+	stage: CandidateStage;
+	/** Epoch milliseconds. */
+	at: number;
+	actorId?: string;
+	note?: string;
+}
+
+export interface Candidate {
+	id: string;
+	tenantId: string;
+	postingId: string;
+	fullName: string;
+	email?: string;
+	phone?: string;
+	stage: CandidateStage;
+	/** Full audit trail of stage changes, oldest first. */
+	stageHistory: CandidateStageChange[];
+	rejectionReason?: string;
+	/**
+	 * The employee record created from this candidate on conversion.
+	 * Set exactly once — conversion is idempotent and always returns
+	 * this record afterwards.
+	 */
+	employeeId?: string;
+	createdAt: number;
+	updatedAt: number;
+}
+
 /** Whole calendar days between two 'YYYY-MM-DD' dates, inclusive. */
 export function inclusiveDays(startDate: string, endDate: string): number {
 	const start = Date.parse(`${startDate}T00:00:00Z`);

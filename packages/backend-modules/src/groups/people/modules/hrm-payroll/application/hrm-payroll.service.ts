@@ -11,6 +11,7 @@ import { OutboxStore } from "@mer/backend-platform/src/events/outbox";
 import { AccountingService } from "../../../finance/modules/accounting/public";
 import type { JournalLine } from "../../../finance/modules/accounting/public";
 import {
+	CANDIDATE_STAGES,
 	DEFAULT_PAYROLL_CONFIG,
 	STORE_ORG_MODELS,
 	computePersonalIncomeTax,
@@ -20,11 +21,14 @@ import {
 } from "../domain/hrm-payroll";
 import type {
 	AttendanceRecord,
+	Candidate,
+	CandidateStage,
 	ContractType,
 	Department,
 	Employee,
 	EmployeeStatus,
 	EmploymentContract,
+	JobPosting,
 	LeaveRequest,
 	LeaveType,
 	PayrollConfig,
@@ -1467,6 +1471,373 @@ export class HrmPayrollService {
 					return true;
 				return false;
 			}
+		}
+	}
+
+	// ── HR-RECRUIT-01: recruitment pipeline (Phase-2 Batch 10) ──────
+
+	createJobPosting(
+		tenantId: string,
+		input: {
+			code: string;
+			title: string;
+			departmentId?: string;
+			positionId?: string;
+			openings?: number;
+		},
+		options: CallOptions = {},
+	): JobPosting {
+		const code = assertNonEmptyString(input.code, "code").toUpperCase();
+		if (this.store.findJobPostingByCode(tenantId, code)) {
+			throw new ApiError(
+				"JOB_POSTING_CODE_TAKEN",
+				`Job posting code already exists: ${code}`,
+				409,
+			);
+		}
+		if (input.departmentId)
+			this.getDepartment(tenantId, input.departmentId);
+		if (input.positionId) this.getPosition(tenantId, input.positionId);
+		const openings = input.openings ?? 1;
+		if (!Number.isInteger(openings) || openings <= 0) {
+			throw new ApiError(
+				"INVALID_OPENINGS",
+				"openings must be a positive integer",
+				400,
+			);
+		}
+		const now = Date.now();
+		const posting: JobPosting = {
+			id: randomUUID(),
+			tenantId: normalizeTenant(tenantId),
+			code,
+			title: assertNonEmptyString(input.title, "title"),
+			departmentId: input.departmentId,
+			positionId: input.positionId,
+			openings,
+			status: "open",
+			createdAt: now,
+			updatedAt: now,
+		};
+		this.store.insertJobPosting(posting);
+		this.audit(
+			options,
+			posting.tenantId,
+			"hrm.job-posting-created",
+			"job-posting",
+			posting.id,
+			{ code, title: posting.title },
+		);
+		return posting;
+	}
+
+	getJobPosting(tenantId: string, postingId: string): JobPosting {
+		const posting = this.store.findJobPosting(tenantId, postingId);
+		if (!posting)
+			throw new ApiError(
+				"JOB_POSTING_NOT_FOUND",
+				"Job posting not found",
+				404,
+			);
+		return posting;
+	}
+
+	listJobPostings(
+		tenantId: string,
+		filter: { status?: "open" | "closed"; departmentId?: string } = {},
+	): JobPosting[] {
+		return this.store
+			.listJobPostings(tenantId)
+			.filter((posting) => {
+				if (
+					filter.status !== undefined &&
+					posting.status !== filter.status
+				)
+					return false;
+				if (
+					filter.departmentId !== undefined &&
+					posting.departmentId !== filter.departmentId
+				)
+					return false;
+				return true;
+			})
+			.sort((a, b) => a.createdAt - b.createdAt);
+	}
+
+	updateJobPosting(
+		tenantId: string,
+		postingId: string,
+		input: {
+			title?: string;
+			openings?: number;
+			status?: "open" | "closed";
+		},
+		options: CallOptions = {},
+	): JobPosting {
+		const current = this.getJobPosting(tenantId, postingId);
+		if (
+			input.openings !== undefined &&
+			(!Number.isInteger(input.openings) || input.openings <= 0)
+		) {
+			throw new ApiError(
+				"INVALID_OPENINGS",
+				"openings must be a positive integer",
+				400,
+			);
+		}
+		const updated: JobPosting = {
+			...current,
+			title:
+				input.title === undefined
+					? current.title
+					: assertNonEmptyString(input.title, "title"),
+			openings: input.openings ?? current.openings,
+			status: input.status ?? current.status,
+			updatedAt: Date.now(),
+		};
+		this.store.updateJobPosting(updated);
+		this.audit(
+			options,
+			updated.tenantId,
+			"hrm.job-posting-updated",
+			"job-posting",
+			updated.id,
+			{ status: updated.status },
+		);
+		return updated;
+	}
+
+	createCandidate(
+		tenantId: string,
+		input: {
+			postingId: string;
+			fullName: string;
+			email?: string;
+			phone?: string;
+		},
+		options: CallOptions = {},
+	): Candidate {
+		const posting = this.getJobPosting(tenantId, input.postingId);
+		if (posting.status !== "open") {
+			throw new ApiError(
+				"JOB_POSTING_CLOSED",
+				"Candidates can only apply to an open posting",
+				409,
+			);
+		}
+		const now = Date.now();
+		const candidate: Candidate = {
+			id: randomUUID(),
+			tenantId: normalizeTenant(tenantId),
+			postingId: posting.id,
+			fullName: assertNonEmptyString(input.fullName, "fullName"),
+			email: input.email,
+			phone: input.phone,
+			stage: "applied",
+			stageHistory: [
+				{ stage: "applied", at: now, actorId: options.actorId },
+			],
+			createdAt: now,
+			updatedAt: now,
+		};
+		this.store.insertCandidate(candidate);
+		this.audit(
+			options,
+			candidate.tenantId,
+			"hrm.candidate-created",
+			"candidate",
+			candidate.id,
+			{
+				postingId: posting.id,
+				fullName: candidate.fullName,
+			},
+		);
+		return candidate;
+	}
+
+	getCandidate(tenantId: string, candidateId: string): Candidate {
+		const candidate = this.store.findCandidate(tenantId, candidateId);
+		if (!candidate)
+			throw new ApiError(
+				"CANDIDATE_NOT_FOUND",
+				"Candidate not found",
+				404,
+			);
+		return candidate;
+	}
+
+	listCandidates(
+		tenantId: string,
+		filter: { postingId?: string; stage?: CandidateStage } = {},
+		pageInput?: { page?: unknown; pageSize?: unknown },
+	): PaginatedResult<Candidate> {
+		const query = parsePageQuery(pageInput ?? {});
+		const matched = this.store
+			.listCandidates(tenantId)
+			.filter((candidate) => {
+				if (
+					filter.postingId !== undefined &&
+					candidate.postingId !== filter.postingId
+				)
+					return false;
+				if (
+					filter.stage !== undefined &&
+					candidate.stage !== filter.stage
+				)
+					return false;
+				return true;
+			})
+			.sort((a, b) => a.createdAt - b.createdAt);
+		const start = (query.page - 1) * query.pageSize;
+		return paginate(
+			matched.slice(start, start + query.pageSize),
+			matched.length,
+			query,
+		);
+	}
+
+	/**
+	 * Move a candidate along the pipeline. Forward moves follow the
+	 * stage order (skipping a stage is allowed — a strong candidate
+	 * can go straight to an offer); `rejected` is reachable from any
+	 * non-terminal stage and needs a reason; terminal stages
+	 * (`hired`, `rejected`) never move again. Every move lands in the
+	 * candidate's stage history and the audit log.
+	 */
+	moveCandidateStage(
+		tenantId: string,
+		candidateId: string,
+		input: {
+			stage: CandidateStage;
+			note?: string;
+			rejectionReason?: string;
+		},
+		options: CallOptions = {},
+	): Candidate {
+		const candidate = this.getCandidate(tenantId, candidateId);
+		if (!CANDIDATE_STAGES.includes(input.stage)) {
+			throw new ApiError(
+				"INVALID_CANDIDATE_STAGE",
+				`Unknown candidate stage: ${String(input.stage)}`,
+				400,
+			);
+		}
+		const from = candidate.stage;
+		const terminal = from === "hired" || from === "rejected";
+		const forward =
+			CANDIDATE_STAGES.indexOf(input.stage) >
+			CANDIDATE_STAGES.indexOf(from);
+		if (terminal || (!forward && input.stage !== "rejected")) {
+			throw new ApiError(
+				"INVALID_STAGE_TRANSITION",
+				`Candidate cannot move from ${from} to ${input.stage}`,
+				409,
+			);
+		}
+		if (input.stage === "rejected") {
+			assertNonEmptyString(input.rejectionReason, "rejectionReason");
+		}
+		const now = Date.now();
+		const updated: Candidate = {
+			...candidate,
+			stage: input.stage,
+			rejectionReason:
+				input.stage === "rejected"
+					? input.rejectionReason
+					: candidate.rejectionReason,
+			stageHistory: [
+				...candidate.stageHistory,
+				{
+					stage: input.stage,
+					at: now,
+					actorId: options.actorId,
+					note: input.note,
+				},
+			],
+			updatedAt: now,
+		};
+		this.store.updateCandidate(updated);
+		this.audit(
+			options,
+			updated.tenantId,
+			"hrm.candidate-stage-changed",
+			"candidate",
+			updated.id,
+			{ from, to: input.stage },
+		);
+		return updated;
+	}
+
+	/**
+	 * Convert a hired candidate into an employee record, pre-filled
+	 * from the candidate and the posting's org placement (the card's
+	 * acceptance criterion). Idempotent: a candidate converts exactly
+	 * once — a second call returns the record the first one created.
+	 * The employee code defaults to the next free NV-### code and can
+	 * be overridden by the caller.
+	 */
+	convertCandidateToEmployee(
+		tenantId: string,
+		candidateId: string,
+		input: {
+			employeeCode?: string;
+			departmentId?: string;
+			positionId?: string;
+			hiredAt?: number;
+		} = {},
+		options: CallOptions = {},
+	): Employee {
+		const candidate = this.getCandidate(tenantId, candidateId);
+		if (candidate.employeeId) {
+			return this.getEmployee(tenantId, candidate.employeeId);
+		}
+		if (candidate.stage !== "hired") {
+			throw new ApiError(
+				"CANDIDATE_NOT_HIRED",
+				"Only a hired candidate can be converted to an employee",
+				409,
+				{ stage: candidate.stage },
+			);
+		}
+		const posting = this.getJobPosting(tenantId, candidate.postingId);
+		const employee = this.createEmployee(
+			tenantId,
+			{
+				code: input.employeeCode ?? this.nextEmployeeCode(tenantId),
+				fullName: candidate.fullName,
+				email: candidate.email,
+				phone: candidate.phone,
+				departmentId: input.departmentId ?? posting.departmentId,
+				positionId: input.positionId ?? posting.positionId,
+				hiredAt: input.hiredAt,
+			},
+			options,
+		);
+		const updated: Candidate = {
+			...candidate,
+			employeeId: employee.id,
+			updatedAt: Date.now(),
+		};
+		this.store.updateCandidate(updated);
+		this.audit(
+			options,
+			updated.tenantId,
+			"hrm.candidate-converted",
+			"candidate",
+			updated.id,
+			{
+				employeeId: employee.id,
+				employeeCode: employee.code,
+			},
+		);
+		return employee;
+	}
+
+	/** Next free NV-### employee code (fills the first gap). */
+	private nextEmployeeCode(tenantId: string): string {
+		for (let sequence = 1; ; sequence += 1) {
+			const code = `NV-${String(sequence).padStart(3, "0")}`;
+			if (!this.store.findEmployeeByCode(tenantId, code)) return code;
 		}
 	}
 

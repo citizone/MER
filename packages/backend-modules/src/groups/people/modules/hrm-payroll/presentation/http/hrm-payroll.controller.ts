@@ -14,6 +14,7 @@ import {
 import { HrmPayrollService } from "../../application/hrm-payroll.service";
 import type { PayrollAdjustment } from "../../application/hrm-payroll.service";
 import type {
+	CandidateStage,
 	ContractType,
 	EmployeeStatus,
 	LeaveType,
@@ -452,6 +453,182 @@ export class HrmPayrollController {
 				actorId: body?.actorId,
 				correlationId: body?.correlationId,
 			}),
+		};
+	}
+
+	// ── HR-RECRUIT-01: recruitment pipeline (Phase-2 Batch 10) ──────
+
+	@Post("job-postings")
+	@SetMetadata(HRM_PAYROLL_PERMISSION, "hrm-payroll.manage")
+	async createJobPosting(
+		@Param("orgId", new ParseUUIDPipe()) orgId: string,
+		@Body()
+		body: {
+			code: string;
+			title: string;
+			departmentId?: string;
+			positionId?: string;
+			openings?: number;
+			actorId?: string;
+			correlationId?: string;
+		},
+	) {
+		return {
+			data: this.hrm.createJobPosting(orgId, body, {
+				actorId: body.actorId,
+				correlationId: body.correlationId,
+			}),
+		};
+	}
+
+	@Get("job-postings")
+	@SetMetadata(HRM_PAYROLL_PERMISSION, "hrm-payroll.read")
+	async listJobPostings(
+		@Param("orgId", new ParseUUIDPipe()) orgId: string,
+		@Query("status") status?: string,
+		@Query("departmentId") departmentId?: string,
+	) {
+		return {
+			data: this.hrm.listJobPostings(orgId, {
+				status:
+					status === "open" || status === "closed"
+						? status
+						: undefined,
+				departmentId,
+			}),
+		};
+	}
+
+	@Get("job-postings/:postingId")
+	@SetMetadata(HRM_PAYROLL_PERMISSION, "hrm-payroll.read")
+	async getJobPosting(
+		@Param("orgId", new ParseUUIDPipe()) orgId: string,
+		@Param("postingId", new ParseUUIDPipe()) postingId: string,
+	) {
+		return { data: this.hrm.getJobPosting(orgId, postingId) };
+	}
+
+	@Patch("job-postings/:postingId")
+	@SetMetadata(HRM_PAYROLL_PERMISSION, "hrm-payroll.manage")
+	async updateJobPosting(
+		@Param("orgId", new ParseUUIDPipe()) orgId: string,
+		@Param("postingId", new ParseUUIDPipe()) postingId: string,
+		@Body()
+		body: {
+			title?: string;
+			openings?: number;
+			status?: "open" | "closed";
+			actorId?: string;
+			correlationId?: string;
+		},
+	) {
+		return {
+			data: this.hrm.updateJobPosting(orgId, postingId, body, {
+				actorId: body.actorId,
+				correlationId: body.correlationId,
+			}),
+		};
+	}
+
+	@Post("candidates")
+	@SetMetadata(HRM_PAYROLL_PERMISSION, "hrm-payroll.manage")
+	async createCandidate(
+		@Param("orgId", new ParseUUIDPipe()) orgId: string,
+		@Body()
+		body: {
+			postingId: string;
+			fullName: string;
+			email?: string;
+			phone?: string;
+			actorId?: string;
+			correlationId?: string;
+		},
+	) {
+		return {
+			data: this.hrm.createCandidate(orgId, body, {
+				actorId: body.actorId,
+				correlationId: body.correlationId,
+			}),
+		};
+	}
+
+	@Get("candidates")
+	@SetMetadata(HRM_PAYROLL_PERMISSION, "hrm-payroll.read")
+	async listCandidates(
+		@Param("orgId", new ParseUUIDPipe()) orgId: string,
+		@Query("postingId") postingId?: string,
+		@Query("stage") stage?: string,
+		@Query("page") page?: string,
+		@Query("pageSize") pageSize?: string,
+	) {
+		return {
+			data: this.hrm.listCandidates(
+				orgId,
+				{
+					postingId,
+					stage: stage as CandidateStage | undefined,
+				},
+				{ page, pageSize },
+			),
+		};
+	}
+
+	@Get("candidates/:candidateId")
+	@SetMetadata(HRM_PAYROLL_PERMISSION, "hrm-payroll.read")
+	async getCandidate(
+		@Param("orgId", new ParseUUIDPipe()) orgId: string,
+		@Param("candidateId", new ParseUUIDPipe()) candidateId: string,
+	) {
+		return { data: this.hrm.getCandidate(orgId, candidateId) };
+	}
+
+	@Post("candidates/:candidateId/stage")
+	@SetMetadata(HRM_PAYROLL_PERMISSION, "hrm-payroll.manage")
+	async moveCandidateStage(
+		@Param("orgId", new ParseUUIDPipe()) orgId: string,
+		@Param("candidateId", new ParseUUIDPipe()) candidateId: string,
+		@Body()
+		body: {
+			stage: CandidateStage;
+			note?: string;
+			rejectionReason?: string;
+			actorId?: string;
+			correlationId?: string;
+		},
+	) {
+		return {
+			data: this.hrm.moveCandidateStage(orgId, candidateId, body, {
+				actorId: body.actorId,
+				correlationId: body.correlationId,
+			}),
+		};
+	}
+
+	@Post("candidates/:candidateId/convert-to-employee")
+	@SetMetadata(HRM_PAYROLL_PERMISSION, "hrm-payroll.manage")
+	async convertCandidateToEmployee(
+		@Param("orgId", new ParseUUIDPipe()) orgId: string,
+		@Param("candidateId", new ParseUUIDPipe()) candidateId: string,
+		@Body()
+		body: {
+			employeeCode?: string;
+			departmentId?: string;
+			positionId?: string;
+			hiredAt?: number;
+			actorId?: string;
+			correlationId?: string;
+		},
+	) {
+		return {
+			data: this.hrm.convertCandidateToEmployee(
+				orgId,
+				candidateId,
+				body ?? {},
+				{
+					actorId: body?.actorId,
+					correlationId: body?.correlationId,
+				},
+			),
 		};
 	}
 }

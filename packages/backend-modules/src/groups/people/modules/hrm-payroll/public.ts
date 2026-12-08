@@ -16,8 +16,12 @@ export {
 	computePayslip,
 	computePersonalIncomeTax,
 } from "./domain/hrm-payroll";
+export { CANDIDATE_STAGES } from "./domain/hrm-payroll";
 export type {
 	AttendanceRecord,
+	Candidate,
+	CandidateStage,
+	CandidateStageChange,
 	ContractStatus,
 	ContractType,
 	Department,
@@ -25,6 +29,7 @@ export type {
 	EmployeeStatus,
 	EmploymentContract,
 	InsuranceRates,
+	JobPosting,
 	LeaveRequest,
 	LeaveStatus,
 	LeaveType,

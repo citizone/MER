@@ -1,8 +1,10 @@
 import type {
 	AttendanceRecord,
+	Candidate,
 	Department,
 	Employee,
 	EmploymentContract,
+	JobPosting,
 	LeaveRequest,
 	PayrollRun,
 	Position,
@@ -68,6 +70,19 @@ export interface HrmPayrollStore {
 	/** GAP-20: one store-org config per tenant. */
 	getStoreOrgConfig(tenantId: string): StoreOrgConfig | undefined;
 	saveStoreOrgConfig(config: StoreOrgConfig): void;
+	// HR-RECRUIT-01 (Phase-2 Batch 10): postings + candidates.
+	insertJobPosting(posting: JobPosting): void;
+	updateJobPosting(posting: JobPosting): void;
+	listJobPostings(tenantId: string): JobPosting[];
+	findJobPosting(tenantId: string, postingId: string): JobPosting | undefined;
+	findJobPostingByCode(
+		tenantId: string,
+		code: string,
+	): JobPosting | undefined;
+	insertCandidate(candidate: Candidate): void;
+	updateCandidate(candidate: Candidate): void;
+	listCandidates(tenantId: string): Candidate[];
+	findCandidate(tenantId: string, candidateId: string): Candidate | undefined;
 }
 
 function tenantKey(tenantId: string): string {
@@ -96,6 +111,8 @@ export class InMemoryHrmPayrollStore implements HrmPayrollStore {
 	private readonly leaveRequests = new Map<string, LeaveRequest[]>();
 	private readonly payrollRuns = new Map<string, PayrollRun[]>();
 	private readonly storeOrgConfigs = new Map<string, StoreOrgConfig>();
+	private readonly jobPostings = new Map<string, JobPosting[]>();
+	private readonly candidates = new Map<string, Candidate[]>();
 
 	insertDepartment(department: Department): void {
 		bucket(this.departments, department.tenantId).push(department);
@@ -243,5 +260,49 @@ export class InMemoryHrmPayrollStore implements HrmPayrollStore {
 	}
 	saveStoreOrgConfig(config: StoreOrgConfig): void {
 		this.storeOrgConfigs.set(tenantKey(config.tenantId), config);
+	}
+
+	insertJobPosting(posting: JobPosting): void {
+		bucket(this.jobPostings, posting.tenantId).push(posting);
+	}
+	updateJobPosting(posting: JobPosting): void {
+		replace(bucket(this.jobPostings, posting.tenantId), posting);
+	}
+	listJobPostings(tenantId: string): JobPosting[] {
+		return [...(this.jobPostings.get(tenantKey(tenantId)) ?? [])];
+	}
+	findJobPosting(
+		tenantId: string,
+		postingId: string,
+	): JobPosting | undefined {
+		return this.listJobPostings(tenantId).find(
+			(entry) => entry.id === postingId,
+		);
+	}
+	findJobPostingByCode(
+		tenantId: string,
+		code: string,
+	): JobPosting | undefined {
+		return this.listJobPostings(tenantId).find(
+			(entry) => entry.code === code,
+		);
+	}
+
+	insertCandidate(candidate: Candidate): void {
+		bucket(this.candidates, candidate.tenantId).push(candidate);
+	}
+	updateCandidate(candidate: Candidate): void {
+		replace(bucket(this.candidates, candidate.tenantId), candidate);
+	}
+	listCandidates(tenantId: string): Candidate[] {
+		return [...(this.candidates.get(tenantKey(tenantId)) ?? [])];
+	}
+	findCandidate(
+		tenantId: string,
+		candidateId: string,
+	): Candidate | undefined {
+		return this.listCandidates(tenantId).find(
+			(entry) => entry.id === candidateId,
+		);
 	}
 }
