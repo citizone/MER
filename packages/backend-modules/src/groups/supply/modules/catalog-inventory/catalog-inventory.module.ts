@@ -14,7 +14,10 @@ import { CatalogInventoryController } from "./presentation/http/catalog-inventor
  * (see the POS checkout orchestration); the REST surface itself only
  * needs the audit dep. GAP-13 also imports the catalog module so the
  * new/used stock split can resolve SKU conditions through
- * ManageProducts.
+ * ManageProducts. GAP-15 closes the loop in the other direction: this
+ * module wires its balance view into ManageProducts as the faceted
+ * search stock lookup (the catalog module cannot import this one —
+ * that would be a cycle — so the wiring provider lives here).
  */
 @Module({
 	imports: [AuditActivityModule, CatalogModule],
@@ -32,6 +35,30 @@ import { CatalogInventoryController } from "./presentation/http/catalog-inventor
 				audit: AuditStore,
 				catalog: ManageProducts,
 			) => new CatalogInventoryService(store, { audit, catalog }),
+		},
+		{
+			provide: "CATALOG_FACET_STOCK_LOOKUP_WIRING",
+			inject: [ManageProducts, CatalogInventoryService],
+			useFactory: (
+				catalog: ManageProducts,
+				inventory: CatalogInventoryService,
+			) => {
+				catalog.setStockLookup({
+					async availableQuantity(tenantId, sku) {
+						const page = inventory.listBalances(
+							tenantId,
+							{ sku },
+							{ page: 1, pageSize: 200 },
+						);
+						if (page.total === 0) return undefined;
+						return page.items.reduce(
+							(sum, balance) => sum + balance.available,
+							0,
+						);
+					},
+				});
+				return true;
+			},
 		},
 	],
 	exports: [CatalogInventoryService, InMemoryInventoryStore],
