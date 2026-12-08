@@ -256,6 +256,67 @@ export class MultiCompanyService {
 		return transaction;
 	}
 
+	/**
+	 * GAP-17: books one chain points settlement between two companies
+	 * of the group. The CRM chain settlement summary reports, per
+	 * store, a net points position; this endpoint turns one such
+	 * position into the intercompany record the two companies'
+	 * books settle against — amount = |netPoints| × pointsToVnd,
+	 * flowing from the company whose customers' points were spent
+	 * elsewhere (net outflow) to the company that honoured them
+	 * (net inflow). Idempotent by the derived reference: replaying
+	 * the same settlement returns the original record.
+	 */
+	recordPointsSettlement(
+		tenantId: string,
+		input: {
+			chainId: string;
+			fromCompanyId: string;
+			toCompanyId: string;
+			netPoints: number;
+			pointsToVnd: number;
+			reference?: string;
+		},
+		options: CallOptions = {},
+	): IntercompanyTransaction {
+		const chainId = assertNonEmptyString(input.chainId, "chainId");
+		if (!Number.isInteger(input.netPoints) || input.netPoints === 0) {
+			throw new ApiError(
+				"INVALID_POINTS",
+				"netPoints must be a non-zero integer",
+				400,
+			);
+		}
+		if (!Number.isInteger(input.pointsToVnd) || input.pointsToVnd <= 0) {
+			throw new ApiError(
+				"INVALID_POINTS_RATE",
+				"pointsToVnd must be a positive integer",
+				400,
+			);
+		}
+		const reference =
+			input.reference ??
+			`chain-points-settlement:${chainId}:${input.fromCompanyId}:${input.toCompanyId}:${input.netPoints}`;
+		const existing = this.store
+			.listTransactions(tenantId)
+			.find((entry) => entry.reference === reference);
+		if (existing) return existing;
+		return this.recordIntercompanyTransaction(
+			tenantId,
+			{
+				fromCompanyId: input.fromCompanyId,
+				toCompanyId: input.toCompanyId,
+				type: "other",
+				amount: Math.abs(input.netPoints) * input.pointsToVnd,
+				reference,
+				note:
+					`GAP-17 chain points settlement for chain ${chainId}: ` +
+					`${input.netPoints} net points at ${input.pointsToVnd} VND/point`,
+			},
+			options,
+		);
+	}
+
 	listIntercompanyTransactions(
 		tenantId: string,
 		filter: {

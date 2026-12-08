@@ -92,6 +92,29 @@ export class MultiCompanyController {
 		};
 	}
 
+	/** GAP-17: book a chain points settlement as an intercompany record. */
+	@Post("points-settlements")
+	@SetMetadata(MULTI_COMPANY_PERMISSION, "multi-company.manage")
+	async recordPointsSettlement(
+		@Param("orgId", new ParseUUIDPipe()) orgId: string,
+		@Body()
+		body: {
+			chainId: string;
+			fromCompanyId: string;
+			toCompanyId: string;
+			netPoints: number;
+			pointsToVnd: number;
+			reference?: string;
+			actorId?: string;
+		},
+	) {
+		return {
+			data: this.companies.recordPointsSettlement(orgId, body, {
+				actorId: body.actorId,
+			}),
+		};
+	}
+
 	@Get("intercompany-transactions")
 	@SetMetadata(MULTI_COMPANY_PERMISSION, "multi-company.read")
 	async listIntercompanyTransactions(
