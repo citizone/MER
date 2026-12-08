@@ -48,7 +48,7 @@ export const loginUser = (user: any, router: any) => async (dispatch: any) => {
       // Template demo mode (NEXT_PUBLIC_USE_MOCK=true): legacy fake backend.
       const data: any = await postJwtLogin({
         email: user.email,
-        password: <redacted>
+        password: user.password,
       });
       if (data) {
         Cookies.set("authUser", JSON.stringify(data), { expires: 1 });
@@ -62,7 +62,7 @@ export const loginUser = (user: any, router: any) => async (dispatch: any) => {
     // account has MFA enabled → open session (src/lib/mer/auth.ts).
     const result = await merLogin({
       email: user.email,
-      password: <redacted>
+      password: user.password,
       orgId: user.orgId,
     });
     if (result.mfaRequired) {

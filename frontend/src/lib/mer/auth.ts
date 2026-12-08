@@ -106,7 +106,7 @@ async function openSession(
 
 export async function login(input: {
   email: string;
-  password: <redacted>
+    password: string;
   orgId?: string;
 }): Promise<LoginResult> {
   const orgId = input.orgId || getDefaultOrgId();
