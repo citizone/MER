@@ -8,7 +8,7 @@ import {
 } from "@mer/backend-platform";
 import type { AuditStore, PaginatedResult } from "@mer/backend-platform";
 import { OutboxStore } from "@mer/backend-platform/src/events/outbox";
-import { HrmPayrollService } from "../../../people/modules/hrm-payroll/application/hrm-payroll.service";
+import { HrmPayrollService } from "../../../../people/modules/hrm-payroll/public";
 import { costOfLog } from "../domain/projects-tasks";
 import type {
 	AssigneeType,

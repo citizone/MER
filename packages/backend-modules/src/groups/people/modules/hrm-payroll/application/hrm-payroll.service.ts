@@ -8,8 +8,8 @@ import {
 } from "@mer/backend-platform";
 import type { AuditStore, PaginatedResult } from "@mer/backend-platform";
 import { OutboxStore } from "@mer/backend-platform/src/events/outbox";
-import { AccountingService } from "../../../finance/modules/accounting/public";
-import type { JournalLine } from "../../../finance/modules/accounting/public";
+import { AccountingService } from "../../../../finance/modules/accounting/public";
+import type { JournalLine } from "../../../../finance/modules/accounting/public";
 import {
 	CANDIDATE_STAGES,
 	DEFAULT_PAYROLL_CONFIG,

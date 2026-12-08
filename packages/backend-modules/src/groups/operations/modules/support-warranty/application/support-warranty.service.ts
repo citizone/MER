@@ -9,7 +9,7 @@ import {
 import type { AuditStore, PaginatedResult } from "@mer/backend-platform";
 import { OutboxStore } from "@mer/backend-platform/src/events/outbox";
 import type { DomainEventEnvelope } from "@mer/backend-platform/src/events/event-registry";
-import { CustomerCrmService } from "../../../sales/modules/customer-crm/public";
+import { CustomerCrmService } from "../../../../sales/modules/customer-crm/public";
 import type {
 	ClaimStatus,
 	ExtendedWarrantyPack,

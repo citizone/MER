@@ -9,7 +9,7 @@ import {
 import type { AuditStore, PaginatedResult } from "@mer/backend-platform";
 import { OutboxStore } from "@mer/backend-platform/src/events/outbox";
 import { isDomainEventType } from "@mer/backend-platform/src/events/event-registry";
-import { ProjectsTasksService } from "../../../operations/modules/projects-tasks/public";
+import { ProjectsTasksService } from "../../../../operations/modules/projects-tasks/public";
 import {
 	evaluateCondition,
 	type ApiKey,
@@ -90,7 +90,7 @@ export class AutomationApiService {
 			this.handleEvent(envelope.tenantId, {
 				eventId: envelope.eventId,
 				type: envelope.type,
-				payload: envelope.payload as Record<string, unknown>,
+				payload: envelope.payload as unknown as Record<string, unknown>,
 			});
 		});
 	}

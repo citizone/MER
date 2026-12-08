@@ -6,7 +6,7 @@ import {
 	parsePageQuery,
 } from "@mer/backend-platform";
 import type { AuditStore, PaginatedResult } from "@mer/backend-platform";
-import { MODULE_CATALOG } from "../../../../module-catalog";
+import { MODULE_CATALOG } from "../../../../../module-catalog";
 import {
 	INDUSTRY_PACKS,
 	findIndustryPack,

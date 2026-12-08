@@ -6,7 +6,7 @@ import {
 	parsePageQuery,
 } from "@mer/backend-platform";
 import type { AuditStore, PaginatedResult } from "@mer/backend-platform";
-import { AccountingService } from "../../../finance/modules/accounting/public";
+import { AccountingService } from "../../../../finance/modules/accounting/public";
 import type {
 	Company,
 	CompanyStatus,
