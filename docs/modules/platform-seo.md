@@ -182,6 +182,39 @@ other module (PSEO-NC02).
   product data via ProductSeoService, release gates via
   release-progress IDs.
 
+## Domain architecture policy (Phase-2 Batch 15, PSEO-23)
+
+The platform runs on ONE domain — mercms.shop — split by role into
+subdomains (ARCH-18..23). `domain/host-policy.ts` is the single
+source of truth and the foundation enforces it everywhere:
+
+| Host | Role | Index | Sitemap | robots.txt |
+| --- | --- | --- | --- | --- |
+| mercms.shop | storefront | yes | yes | standard (defaults + tenant additions) |
+| docs.mercms.shop | docs | yes | yes | standard |
+| www.mercms.shop | redirect | no (301 → apex) | never | — |
+| admin.mercms.shop | admin | forced noindex,nofollow | never | Disallow: / |
+| api.mercms.shop | api | forced noindex,nofollow | never | Disallow: / |
+
+- Enforcement: `resolveMetadata` forces the host's robots value and
+  builds canonical URLs on the canonical host (www → apex);
+  `generateSitemapIndex` throws for a non-eligible host instead of
+  emitting an empty file; `generateRobotsTxt` returns disallow-all
+  for admin/api. Unlisted mercms.shop subdomains fail closed.
+- Settings model: every registered domain is stamped with
+  `hostRole` + `indexation` in `SeoDomainConfig`; the platform
+  policy wins over tenant input, so an admin host can never be saved
+  as indexable. `PlatformSeoService.describeHostPolicy(host)`
+  exposes the effective policy. Tenant custom domains keep the
+  "tenant" role — their own settings decide.
+- The same rules are enforced a second time at the edge (nginx
+  X-Robots-Tag + robots.txt on admin/api, ARCH-19/20) so neither
+  layer alone can leak an internal host into the index.
+- Search Console coverage is ONE Domain Property for mercms.shop
+  (operator-created, see `docs/runbooks/domain-mercms-shop.md`
+  Step 7 and the DNS record in `docs/dns-inventory.md` §3); real
+  per-subdomain GSC data arrives with the pilot (PSEO-NC05).
+
 ## Pilot boundary (PSEO-NC05)
 
 Real Search Console / GA4 data requires the tenant's verified
