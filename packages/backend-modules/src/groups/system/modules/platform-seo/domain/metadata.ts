@@ -5,6 +5,7 @@ import type {
   SeoPageType,
   SeoSettings,
 } from "./platform-seo";
+import { canonicalHostFor, forcedRobotsForHost } from "./host-policy";
 
 /**
  * Shared metadata framework (PSEO-02): one template set per page type
@@ -209,7 +210,10 @@ export function resolveMetadata(input: ResolveMetadataInput): ResolvedMetadata {
     ...(input.vars ?? {}),
   };
   if (entity?.title && vars.name === undefined) vars.name = entity.title;
-  const base = `https://${input.domain}`;
+  // Domain architecture (PSEO-23): canonical URLs always point at
+  // the canonical host for the serving host (www -> apex), never at
+  // the alias the crawler happened to arrive on.
+  const base = `https://${canonicalHostFor(input.domain)}`;
   const canonicalUrl = joinPublicUrl(base, input.path);
   const title = (
     entity?.title ?? renderTemplate(template.titleTemplate, vars)
@@ -217,8 +221,13 @@ export function resolveMetadata(input: ResolveMetadataInput): ResolvedMetadata {
   const description = clampDescription(
     entity?.description ?? renderTemplate(template.descriptionTemplate, vars),
   );
+  // Domain architecture (PSEO-23): a non-indexable platform host
+  // (admin/api) forces noindex on every page, whatever the template
+  // or the entity registration says.
+  const forcedRobots = forcedRobotsForHost(input.domain);
   const robots: RobotsValue =
-    entity && !entity.indexable ? "noindex,follow" : template.robots;
+    forcedRobots ??
+    (entity && !entity.indexable ? "noindex,follow" : template.robots);
   const imageUrl = entity?.imageUrl ?? settings.defaultOgImageUrl;
   const hreflang: HreflangAlternate[] = [];
   if (entity && Object.keys(entity.localePaths).length > 0) {

@@ -25,6 +25,7 @@ export {
   type SerpAppearanceRow,
 } from "./application/serp-provider";
 export * from "./domain/platform-seo";
+export * from "./domain/host-policy";
 export * from "./domain/visibility";
 export * from "./domain/metadata";
 export * from "./domain/redirects";

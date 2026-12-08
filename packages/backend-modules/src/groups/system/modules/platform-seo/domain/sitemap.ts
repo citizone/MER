@@ -3,6 +3,10 @@ import type {
   SitemapProviderRegistration,
 } from "./platform-seo";
 import { joinPublicUrl } from "./metadata";
+import {
+  isRobotsDisallowAllHost,
+  isSitemapEligibleHost,
+} from "./host-policy";
 
 /**
  * Aggregated sitemap index (PSEO-05): every module registers its
@@ -43,6 +47,16 @@ export function generateSitemapIndex(input: {
   providers: readonly SitemapProviderRegistration[];
   maxUrlsPerFile?: number;
 }): GeneratedSitemapIndex {
+  // Domain architecture (PSEO-23): sitemaps are generated ONLY for
+  // indexable public hosts. Asking for one on admin/api/www (or any
+  // unlisted platform subdomain) is a configuration error, not an
+  // empty sitemap — fail loudly so it can never ship by accident.
+  if (!isSitemapEligibleHost(input.domain))
+    throw new Error(
+      `Host ${input.domain} is not sitemap-eligible under the domain ` +
+        `architecture policy (PSEO-23): non-public hosts never appear ` +
+        `in any sitemap`,
+    );
   const max = input.maxUrlsPerFile ?? SITEMAP_MAX_URLS;
   if (max < 1) throw new RangeError("maxUrlsPerFile must be >= 1");
   const base = `https://${input.domain}`;
@@ -123,6 +137,10 @@ export function generateRobotsTxt(input: {
   domainConfig?: SeoDomainConfig;
   extraDisallow?: readonly string[];
 }): string {
+  // Domain architecture (PSEO-23): admin/api hosts disallow every
+  // path and advertise no sitemap at all.
+  if (isRobotsDisallowAllHost(input.domain))
+    return ["User-agent: *", "Disallow: /"].join("\n");
   const lines = ["User-agent: *", "Allow: /"];
   const disallow = new Set<string>([
     ...DEFAULT_ROBOTS_DISALLOW,

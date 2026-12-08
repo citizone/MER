@@ -12,6 +12,8 @@
  * leak into another tenant's public surface.
  */
 
+import type { HostRole } from "./host-policy";
+
 /** Page types the shared metadata framework knows templates for. */
 export type SeoPageType =
   | "home"
@@ -71,6 +73,19 @@ export interface SeoDomainConfig {
   verifiedAt?: number;
   /** Extra robots.txt Disallow paths for this domain. */
   extraDisallow: string[];
+  /**
+   * Role of this host in the mercms.shop domain architecture
+   * (PSEO-23): stamped from the platform host policy for platform
+   * hosts, "tenant" for custom domains. Undefined on records saved
+   * before PSEO-23.
+   */
+  hostRole?: HostRole;
+  /**
+   * Indexation decision for this host (PSEO-23). For platform hosts
+   * the domain-architecture policy wins over tenant preference:
+   * admin/api hosts are always "noindex".
+   */
+  indexation?: "index" | "noindex";
 }
 
 export interface SeoSettings {

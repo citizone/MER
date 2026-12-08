@@ -46,6 +46,11 @@ import {
 } from "../domain/metadata";
 import { analyseRedirect, decidePath } from "../domain/redirects";
 import {
+  effectiveHostPolicy,
+  platformHostPolicy,
+  type HostIndexationPolicy,
+} from "../domain/host-policy";
+import {
   generateRobotsTxt,
   generateSitemapIndex,
   type GeneratedSitemapIndex,
@@ -306,6 +311,17 @@ export class PlatformSeoService {
     );
     if (ga4 !== undefined) config.ga4PropertyId = ga4;
     if (found?.verifiedAt !== undefined) config.verifiedAt = found.verifiedAt;
+    // Domain architecture (PSEO-23): every registered domain carries
+    // its architecture role + indexation decision in the settings
+    // model. For mercms.shop hosts the platform policy wins over the
+    // caller's input — admin/api can never be saved as indexable.
+    const policy = platformHostPolicy(host);
+    config.hostRole = policy ? policy.role : "tenant";
+    config.indexation = policy
+      ? policy.indexable
+        ? "index"
+        : "noindex"
+      : (found?.indexation ?? "index");
     return config;
   }
 
@@ -911,6 +927,21 @@ export class PlatformSeoService {
       ...(decision.location ? { location: decision.location } : {}),
       prerender: isBot && decision.statusCode === 200,
     };
+  }
+
+  // ---------------------------------------------------------------
+  // Domain architecture (PSEO-23)
+  // ---------------------------------------------------------------
+
+  /**
+   * The indexation policy the domain architecture assigns to one
+   * host: platform policy for mercms.shop hosts (apex/docs indexable;
+   * admin/api/www and unlisted subdomains fail closed), the tenant
+   * policy for custom domains. The sitemap, robots and metadata
+   * surfaces of this service all enforce the same table.
+   */
+  describeHostPolicy(domain: string): HostIndexationPolicy {
+    return effectiveHostPolicy(domain);
   }
 
   // ---------------------------------------------------------------
