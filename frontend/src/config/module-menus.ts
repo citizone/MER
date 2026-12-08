@@ -5,7 +5,7 @@
 // MODULE_META / RESOURCE_LABELS / RESOURCE_KIND tables and re-run it.
 //
 // One top-level menu per backend module (43 modules,
-// 804 routes). Each submenu maps to a route under
+// 837 routes). Each submenu maps to a route under
 // /modules/<slug>/<segment> and lists the exact ARCH-03 endpoints the
 // screen consumes. kind: functions | settings | configuration | logs.
 // ─────────────────────────────────────────────────────────────────────────────
@@ -503,7 +503,7 @@ export const MODULE_MENUS: ModuleMenu[] = [
     "icon": "ri-search-eye-line",
     "group": "ecommerce",
     "apiBase": "/orgs/:orgId/product-seo",
-    "routeCount": 16,
+    "routeCount": 23,
     "submenus": [
       {
         "id": "products",
@@ -543,6 +543,11 @@ export const MODULE_MENUS: ModuleMenu[] = [
             "method": "GET",
             "path": "/orgs/:orgId/product-seo/categories",
             "permission": "product-seo.read"
+          },
+          {
+            "method": "GET",
+            "path": "/orgs/:orgId/product-seo/categories/:categoryId/sitelink-fitness",
+            "permission": "product-seo.read"
           }
         ]
       },
@@ -578,6 +583,42 @@ export const MODULE_MENUS: ModuleMenu[] = [
         ]
       },
       {
+        "id": "brands",
+        "label": "Trang thương hiệu (SEO)",
+        "kind": "functions",
+        "path": "/modules/product-seo/brands",
+        "endpoints": [
+          {
+            "method": "POST",
+            "path": "/orgs/:orgId/product-seo/brands",
+            "permission": "product-seo.manage"
+          },
+          {
+            "method": "GET",
+            "path": "/orgs/:orgId/product-seo/brands",
+            "permission": "product-seo.read"
+          }
+        ]
+      },
+      {
+        "id": "trade-in",
+        "label": "Trang thu cũ (SEO)",
+        "kind": "functions",
+        "path": "/modules/product-seo/trade-in",
+        "endpoints": [
+          {
+            "method": "PUT",
+            "path": "/orgs/:orgId/product-seo/trade-in/config",
+            "permission": "product-seo.manage"
+          },
+          {
+            "method": "GET",
+            "path": "/orgs/:orgId/product-seo/trade-in/config",
+            "permission": "product-seo.read"
+          }
+        ]
+      },
+      {
         "id": "root",
         "label": "Tổng quan",
         "kind": "functions",
@@ -596,6 +637,16 @@ export const MODULE_MENUS: ModuleMenu[] = [
           {
             "method": "GET",
             "path": "/public/:storefront/tags/:slug",
+            "permission": "public"
+          },
+          {
+            "method": "GET",
+            "path": "/public/:storefront/brands/:slug",
+            "permission": "public"
+          },
+          {
+            "method": "GET",
+            "path": "/public/:storefront/trade-in",
             "permission": "public"
           },
           {
@@ -761,7 +812,7 @@ export const MODULE_MENUS: ModuleMenu[] = [
       },
       {
         "id": "lots",
-        "label": "lots",
+        "label": "Lô hàng & hạn dùng",
         "kind": "functions",
         "path": "/modules/catalog-inventory/lots",
         "endpoints": [
@@ -778,9 +829,76 @@ export const MODULE_MENUS: ModuleMenu[] = [
         ]
       },
       {
-        "id": "expiry-thresholds",
-        "label": "expiry-thresholds",
+        "id": "fefo-suggestion",
+        "label": "Gợi ý xuất FEFO",
         "kind": "functions",
+        "path": "/modules/catalog-inventory/fefo-suggestion",
+        "endpoints": [
+          {
+            "method": "GET",
+            "path": "/orgs/:orgId/inventory/fefo-suggestion",
+            "permission": "catalog-inventory.read"
+          }
+        ]
+      },
+      {
+        "id": "label-print-jobs",
+        "label": "Lệnh in tem",
+        "kind": "functions",
+        "path": "/modules/catalog-inventory/label-print-jobs",
+        "endpoints": [
+          {
+            "method": "POST",
+            "path": "/orgs/:orgId/inventory/label-print-jobs",
+            "permission": "catalog-inventory.manage"
+          },
+          {
+            "method": "GET",
+            "path": "/orgs/:orgId/inventory/label-print-jobs",
+            "permission": "catalog-inventory.read"
+          },
+          {
+            "method": "GET",
+            "path": "/orgs/:orgId/inventory/label-print-jobs/:jobId",
+            "permission": "catalog-inventory.read"
+          },
+          {
+            "method": "POST",
+            "path": "/orgs/:orgId/inventory/label-print-jobs/:jobId/mark-printed",
+            "permission": "catalog-inventory.manage"
+          }
+        ]
+      },
+      {
+        "id": "barcodes",
+        "label": "Tra cứu mã vạch",
+        "kind": "functions",
+        "path": "/modules/catalog-inventory/barcodes",
+        "endpoints": [
+          {
+            "method": "GET",
+            "path": "/orgs/:orgId/inventory/barcodes/:code",
+            "permission": "catalog-inventory.read"
+          }
+        ]
+      },
+      {
+        "id": "thresholds",
+        "label": "Ngưỡng tồn kho",
+        "kind": "settings",
+        "path": "/modules/catalog-inventory/thresholds",
+        "endpoints": [
+          {
+            "method": "PUT",
+            "path": "/orgs/:orgId/inventory/thresholds",
+            "permission": "catalog-inventory.manage"
+          }
+        ]
+      },
+      {
+        "id": "expiry-thresholds",
+        "label": "Ngưỡng cảnh báo hạn dùng",
+        "kind": "settings",
         "path": "/modules/catalog-inventory/expiry-thresholds",
         "endpoints": [
           {
@@ -801,48 +919,9 @@ export const MODULE_MENUS: ModuleMenu[] = [
         ]
       },
       {
-        "id": "expiry-report",
-        "label": "expiry-report",
-        "kind": "functions",
-        "path": "/modules/catalog-inventory/expiry-report",
-        "endpoints": [
-          {
-            "method": "GET",
-            "path": "/orgs/:orgId/inventory/expiry-report",
-            "permission": "catalog-inventory.read"
-          }
-        ]
-      },
-      {
-        "id": "fefo-suggestion",
-        "label": "fefo-suggestion",
-        "kind": "functions",
-        "path": "/modules/catalog-inventory/fefo-suggestion",
-        "endpoints": [
-          {
-            "method": "GET",
-            "path": "/orgs/:orgId/inventory/fefo-suggestion",
-            "permission": "catalog-inventory.read"
-          }
-        ]
-      },
-      {
-        "id": "expiry-scan",
-        "label": "expiry-scan",
-        "kind": "functions",
-        "path": "/modules/catalog-inventory/expiry-scan",
-        "endpoints": [
-          {
-            "method": "POST",
-            "path": "/orgs/:orgId/inventory/expiry-scan",
-            "permission": "catalog-inventory.manage"
-          }
-        ]
-      },
-      {
         "id": "label-templates",
-        "label": "label-templates",
-        "kind": "functions",
+        "label": "Mẫu tem mã vạch",
+        "kind": "configuration",
         "path": "/modules/catalog-inventory/label-templates",
         "endpoints": [
           {
@@ -873,60 +952,6 @@ export const MODULE_MENUS: ModuleMenu[] = [
         ]
       },
       {
-        "id": "label-print-jobs",
-        "label": "label-print-jobs",
-        "kind": "functions",
-        "path": "/modules/catalog-inventory/label-print-jobs",
-        "endpoints": [
-          {
-            "method": "POST",
-            "path": "/orgs/:orgId/inventory/label-print-jobs",
-            "permission": "catalog-inventory.manage"
-          },
-          {
-            "method": "GET",
-            "path": "/orgs/:orgId/inventory/label-print-jobs",
-            "permission": "catalog-inventory.read"
-          },
-          {
-            "method": "GET",
-            "path": "/orgs/:orgId/inventory/label-print-jobs/:jobId",
-            "permission": "catalog-inventory.read"
-          },
-          {
-            "method": "POST",
-            "path": "/orgs/:orgId/inventory/label-print-jobs/:jobId/mark-printed",
-            "permission": "catalog-inventory.manage"
-          }
-        ]
-      },
-      {
-        "id": "barcodes",
-        "label": "barcodes",
-        "kind": "functions",
-        "path": "/modules/catalog-inventory/barcodes",
-        "endpoints": [
-          {
-            "method": "GET",
-            "path": "/orgs/:orgId/inventory/barcodes/:code",
-            "permission": "catalog-inventory.read"
-          }
-        ]
-      },
-      {
-        "id": "thresholds",
-        "label": "Ngưỡng tồn kho",
-        "kind": "settings",
-        "path": "/modules/catalog-inventory/thresholds",
-        "endpoints": [
-          {
-            "method": "PUT",
-            "path": "/orgs/:orgId/inventory/thresholds",
-            "permission": "catalog-inventory.manage"
-          }
-        ]
-      },
-      {
         "id": "movements",
         "label": "Biến động kho",
         "kind": "logs",
@@ -936,6 +961,32 @@ export const MODULE_MENUS: ModuleMenu[] = [
             "method": "GET",
             "path": "/orgs/:orgId/inventory/movements",
             "permission": "catalog-inventory.read"
+          }
+        ]
+      },
+      {
+        "id": "expiry-report",
+        "label": "Báo cáo hạn dùng",
+        "kind": "logs",
+        "path": "/modules/catalog-inventory/expiry-report",
+        "endpoints": [
+          {
+            "method": "GET",
+            "path": "/orgs/:orgId/inventory/expiry-report",
+            "permission": "catalog-inventory.read"
+          }
+        ]
+      },
+      {
+        "id": "expiry-scan",
+        "label": "Quét hạn dùng",
+        "kind": "logs",
+        "path": "/modules/catalog-inventory/expiry-scan",
+        "endpoints": [
+          {
+            "method": "POST",
+            "path": "/orgs/:orgId/inventory/expiry-scan",
+            "permission": "catalog-inventory.manage"
           }
         ]
       }
@@ -6096,7 +6147,7 @@ export const MODULE_MENUS: ModuleMenu[] = [
       {
         "id": "branding",
         "label": "Nhận diện thương hiệu",
-        "kind": "functions",
+        "kind": "configuration",
         "path": "/modules/platform-admin/branding",
         "endpoints": [
           {
@@ -6114,7 +6165,7 @@ export const MODULE_MENUS: ModuleMenu[] = [
     "icon": "ri-search-eye-line",
     "group": "system",
     "apiBase": "/orgs/:orgId/seo",
-    "routeCount": 44,
+    "routeCount": 70,
     "submenus": [
       {
         "id": "rendering",
@@ -6130,24 +6181,6 @@ export const MODULE_MENUS: ModuleMenu[] = [
           {
             "method": "POST",
             "path": "/orgs/:orgId/seo/rendering/evaluate",
-            "permission": "platform-seo.read"
-          }
-        ]
-      },
-      {
-        "id": "entities",
-        "label": "Thực thể & dữ liệu cấu trúc",
-        "kind": "functions",
-        "path": "/modules/platform-seo/entities",
-        "endpoints": [
-          {
-            "method": "POST",
-            "path": "/orgs/:orgId/seo/entities",
-            "permission": "platform-seo.manage"
-          },
-          {
-            "method": "GET",
-            "path": "/orgs/:orgId/seo/entities",
             "permission": "platform-seo.read"
           }
         ]
@@ -6268,24 +6301,113 @@ export const MODULE_MENUS: ModuleMenu[] = [
         ]
       },
       {
-        "id": "search-console",
-        "label": "Google Search Console",
+        "id": "sitelinks",
+        "label": "Sẵn sàng Sitelinks",
         "kind": "functions",
-        "path": "/modules/platform-seo/search-console",
+        "path": "/modules/platform-seo/sitelinks",
         "endpoints": [
           {
             "method": "GET",
-            "path": "/orgs/:orgId/seo/search-console/status",
+            "path": "/orgs/:orgId/seo/sitelinks/readiness",
             "permission": "platform-seo.read"
-          },
+          }
+        ]
+      },
+      {
+        "id": "branches",
+        "label": "Chi nhánh & Local Pack",
+        "kind": "functions",
+        "path": "/modules/platform-seo/branches",
+        "endpoints": [
           {
             "method": "POST",
-            "path": "/orgs/:orgId/seo/search-console/sync",
+            "path": "/orgs/:orgId/seo/branches",
             "permission": "platform-seo.manage"
           },
           {
             "method": "GET",
-            "path": "/orgs/:orgId/seo/search-console/metrics",
+            "path": "/orgs/:orgId/seo/branches",
+            "permission": "platform-seo.read"
+          },
+          {
+            "method": "GET",
+            "path": "/orgs/:orgId/seo/branches/:branchId",
+            "permission": "platform-seo.read"
+          },
+          {
+            "method": "GET",
+            "path": "/orgs/:orgId/seo/branches/:branchId/schema",
+            "permission": "platform-seo.read"
+          },
+          {
+            "method": "POST",
+            "path": "/orgs/:orgId/seo/branches/:branchId/gbp/sync",
+            "permission": "platform-seo.manage"
+          },
+          {
+            "method": "GET",
+            "path": "/orgs/:orgId/seo/branches/:branchId/gbp",
+            "permission": "platform-seo.read"
+          },
+          {
+            "method": "POST",
+            "path": "/orgs/:orgId/seo/branches/:branchId/gbp/review-response",
+            "permission": "platform-seo.manage"
+          }
+        ]
+      },
+      {
+        "id": "regions",
+        "label": "Vùng địa lý",
+        "kind": "functions",
+        "path": "/modules/platform-seo/regions",
+        "endpoints": [
+          {
+            "method": "POST",
+            "path": "/orgs/:orgId/seo/regions",
+            "permission": "platform-seo.manage"
+          },
+          {
+            "method": "GET",
+            "path": "/orgs/:orgId/seo/regions",
+            "permission": "platform-seo.read"
+          },
+          {
+            "method": "GET",
+            "path": "/orgs/:orgId/seo/regions/:regionCode",
+            "permission": "platform-seo.read"
+          },
+          {
+            "method": "POST",
+            "path": "/orgs/:orgId/seo/regions/selection",
+            "permission": "platform-seo.manage"
+          },
+          {
+            "method": "GET",
+            "path": "/orgs/:orgId/seo/regions/selection/:visitorId",
+            "permission": "platform-seo.read"
+          }
+        ]
+      },
+      {
+        "id": "clusters",
+        "label": "Cụm nội dung",
+        "kind": "functions",
+        "path": "/modules/platform-seo/clusters",
+        "endpoints": [
+          {
+            "method": "POST",
+            "path": "/orgs/:orgId/seo/clusters",
+            "permission": "platform-seo.manage"
+          },
+          {
+            "method": "GET",
+            "path": "/orgs/:orgId/seo/clusters",
+            "permission": "platform-seo.read"
+          },
+          {
+            "method": "GET",
+            "path": "/orgs/:orgId/seo/clusters/:clusterId/evaluate",
             "permission": "platform-seo.read"
           }
         ]
@@ -6355,6 +6477,24 @@ export const MODULE_MENUS: ModuleMenu[] = [
         ]
       },
       {
+        "id": "entities",
+        "label": "Thực thể & dữ liệu cấu trúc",
+        "kind": "configuration",
+        "path": "/modules/platform-seo/entities",
+        "endpoints": [
+          {
+            "method": "POST",
+            "path": "/orgs/:orgId/seo/entities",
+            "permission": "platform-seo.manage"
+          },
+          {
+            "method": "GET",
+            "path": "/orgs/:orgId/seo/entities",
+            "permission": "platform-seo.read"
+          }
+        ]
+      },
+      {
         "id": "schema",
         "label": "Schema / JSON-LD",
         "kind": "configuration",
@@ -6378,6 +6518,34 @@ export const MODULE_MENUS: ModuleMenu[] = [
           {
             "method": "POST",
             "path": "/orgs/:orgId/seo/schema/render",
+            "permission": "platform-seo.read"
+          }
+        ]
+      },
+      {
+        "id": "searchbox",
+        "label": "Searchbox sitelink",
+        "kind": "configuration",
+        "path": "/modules/platform-seo/searchbox",
+        "endpoints": [
+          {
+            "method": "GET",
+            "path": "/orgs/:orgId/seo/searchbox/config",
+            "permission": "platform-seo.read"
+          },
+          {
+            "method": "PUT",
+            "path": "/orgs/:orgId/seo/searchbox/config",
+            "permission": "platform-seo.manage"
+          },
+          {
+            "method": "GET",
+            "path": "/orgs/:orgId/seo/searchbox/schema",
+            "permission": "platform-seo.read"
+          },
+          {
+            "method": "POST",
+            "path": "/orgs/:orgId/seo/searchbox/validate",
             "permission": "platform-seo.read"
           }
         ]
@@ -6434,6 +6602,49 @@ export const MODULE_MENUS: ModuleMenu[] = [
         ]
       },
       {
+        "id": "search-console",
+        "label": "Google Search Console",
+        "kind": "logs",
+        "path": "/modules/platform-seo/search-console",
+        "endpoints": [
+          {
+            "method": "GET",
+            "path": "/orgs/:orgId/seo/search-console/status",
+            "permission": "platform-seo.read"
+          },
+          {
+            "method": "POST",
+            "path": "/orgs/:orgId/seo/search-console/sync",
+            "permission": "platform-seo.manage"
+          },
+          {
+            "method": "GET",
+            "path": "/orgs/:orgId/seo/search-console/metrics",
+            "permission": "platform-seo.read"
+          },
+          {
+            "method": "POST",
+            "path": "/orgs/:orgId/seo/search-console/serp/sync",
+            "permission": "platform-seo.manage"
+          },
+          {
+            "method": "GET",
+            "path": "/orgs/:orgId/seo/search-console/serp",
+            "permission": "platform-seo.read"
+          },
+          {
+            "method": "GET",
+            "path": "/orgs/:orgId/seo/search-console/serp/trends",
+            "permission": "platform-seo.read"
+          },
+          {
+            "method": "POST",
+            "path": "/orgs/:orgId/seo/search-console/serp/alerts/evaluate",
+            "permission": "platform-seo.manage"
+          }
+        ]
+      },
+      {
         "id": "audits",
         "label": "Kiểm toán SEO",
         "kind": "logs",
@@ -6452,6 +6663,24 @@ export const MODULE_MENUS: ModuleMenu[] = [
           {
             "method": "GET",
             "path": "/orgs/:orgId/seo/audits/:auditId",
+            "permission": "platform-seo.read"
+          }
+        ]
+      },
+      {
+        "id": "gbp",
+        "label": "Google Business Profile",
+        "kind": "logs",
+        "path": "/modules/platform-seo/gbp",
+        "endpoints": [
+          {
+            "method": "GET",
+            "path": "/orgs/:orgId/seo/gbp/consistency",
+            "permission": "platform-seo.read"
+          },
+          {
+            "method": "GET",
+            "path": "/orgs/:orgId/seo/gbp/export",
             "permission": "platform-seo.read"
           }
         ]

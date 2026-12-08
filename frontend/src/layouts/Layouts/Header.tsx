@@ -18,6 +18,7 @@ import NotificationDropdown from "@common/NotificationDropdown";
 import ProfileDropdown from "@common/ProfileDropdown";
 import LightDark from "@common/LightDark";
 
+import { useTenantBranding } from "@/components/mer/branding/BrandingProvider";
 import { changeSidebarVisibility } from "@slices/thunks";
 import { useSelector, useDispatch } from "react-redux";
 import { createSelector } from "reselect";
@@ -31,6 +32,8 @@ const Header = ({ onChangeLayoutMode, layoutModeType, headerClass }: any) => {
   );
   // Inside your component
   const sidebarVisibilitytype = useSelector(selectDashboardData);
+
+  const tenantBranding = useTenantBranding();
 
   const [search, setSearch] = useState<boolean>(false);
   const toogleSearch = () => {
@@ -88,29 +91,52 @@ const Header = ({ onChangeLayoutMode, layoutModeType, headerClass }: any) => {
           <div className="navbar-header">
             <div className="d-flex">
               <div className="navbar-brand-box horizontal-logo">
-                <Link href="/" className="logo logo-dark">
-                  <span className="logo-sm">
-                    <Image src={logoSm} width={22} alt="" height={22} />
-                  </span>
-                  <span className="logo-lg">
-                    <Image src={logoDark} alt="" width={100} height={17} />
-                  </span>
-                </Link>
+                {tenantBranding ? (
+                  <Link href="/" className="logo">
+                    <span className="logo-sm">
+                      {tenantBranding.logoUrl ? (
+                        // eslint-disable-next-line @next/next/no-img-element
+                        <img src={tenantBranding.logoUrl} width={22} height={22} alt="" />
+                      ) : (
+                        <span className="fw-bold">{tenantBranding.appName.slice(0, 2).toUpperCase()}</span>
+                      )}
+                    </span>
+                    <span className="logo-lg">
+                      {tenantBranding.logoUrl ? (
+                        // eslint-disable-next-line @next/next/no-img-element
+                        <img src={tenantBranding.logoUrl} alt={tenantBranding.appName} style={{ height: 22 }} />
+                      ) : (
+                        <span className="fw-bold fs-16">{tenantBranding.appName}</span>
+                      )}
+                    </span>
+                  </Link>
+                ) : (
+                  <React.Fragment>
+                    <Link href="/" className="logo logo-dark">
+                      <span className="logo-sm">
+                        <Image src={logoSm} width={22} alt="" height={22} />
+                      </span>
+                      <span className="logo-lg">
+                        <Image src={logoDark} alt="" width={100} height={17} />
+                      </span>
+                    </Link>
 
-                <Link href="/" className="logo logo-light">
-                  <span className="logo-sm">
-                    <Image src={logoSm} width={20} alt="" height={20} />
-                  </span>
-                  <span className="logo-lg">
-                    <Image
-                      src={logoLight}
-                      width={100}
-                      alt=""
-                      height={17}
-                      style={{ width: "100px", height: "17px" }}
-                    />
-                  </span>
-                </Link>
+                    <Link href="/" className="logo logo-light">
+                      <span className="logo-sm">
+                        <Image src={logoSm} width={20} alt="" height={20} />
+                      </span>
+                      <span className="logo-lg">
+                        <Image
+                          src={logoLight}
+                          width={100}
+                          alt=""
+                          height={17}
+                          style={{ width: "100px", height: "17px" }}
+                        />
+                      </span>
+                    </Link>
+                  </React.Fragment>
+                )}
               </div>
 
               <button

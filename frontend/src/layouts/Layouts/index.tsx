@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { usePathname } from "next/navigation";
 
 //import Components
+import BrandingProvider from "@/components/mer/branding/BrandingProvider";
 import Header from "./Header";
 import Sidebar from "./Sidebar";
 import Footer from "./Footer";
@@ -145,7 +146,7 @@ const Layout = ({ children }: { children: React.ReactNode }) => {
   }, [sidebarVisibilitytype, layoutType]);
 
   return (
-    <>
+    <BrandingProvider>
       <div id="layout-wrapper">
         <Header
           headerClass={headerClass}
@@ -159,7 +160,7 @@ const Layout = ({ children }: { children: React.ReactNode }) => {
         </div>
       </div>
       <RightSidebar />
-    </>
+    </BrandingProvider>
   );
 };
 

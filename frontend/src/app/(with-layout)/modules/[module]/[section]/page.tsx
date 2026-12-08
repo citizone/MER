@@ -29,15 +29,30 @@ import SupportSection from "@/components/mer/support/SupportSection";
 import IntegrationsSection from "@/components/mer/integrations/IntegrationsSection";
 import CatalogSection from "@/components/mer/catalog/CatalogSection";
 import ProductSeoSection from "@/components/mer/productSeo/ProductSeoSection";
+import UsersSection from "@/components/mer/users/UsersSection";
+import AuditSection from "@/components/mer/audit/AuditSection";
+import AutomationSection from "@/components/mer/automation/AutomationSection";
+import ReportingSection from "@/components/mer/reporting/ReportingSection";
+import BiSection from "@/components/mer/bi/BiSection";
+import OkrSection from "@/components/mer/okr/OkrSection";
+import ExecutiveSection from "@/components/mer/executive/ExecutiveSection";
+import ReleaseSection from "@/components/mer/release/ReleaseSection";
+import AiSection from "@/components/mer/ai/AiSection";
+import SelfServiceSection from "@/components/mer/selfService/SelfServiceSection";
+import TradeInSection from "@/components/mer/tradeIn/TradeInSection";
+import PlatformAdminSection from "@/components/mer/platformAdmin/PlatformAdminSection";
+import PlatformSeoSection from "@/components/mer/platformSeo/PlatformSeoSection";
 import ModulePlaceholder from "@/components/mer/ModulePlaceholder";
 import { findSubmenu } from "@/config/module-menus";
 
 // One dynamic route serves every module submenu:
 //   /modules/<module-slug>/<submenu-id>
 // Modules with dedicated screens (reference: catalog-inventory; sales
-// core in Phase 2; finance + supply in Phase 3) render them here;
-// every other submenu renders the honest endpoint-map placeholder
-// until its frontend wave lands.
+// core in Phase 2; finance + supply in Phase 3; PIM/HR/B2B in Phase 4;
+// industry + marketing/support + catalog/SEO in Phase 5; system,
+// reporting, admin + trade-in in Phase 6) render them here; every
+// other submenu renders the honest endpoint-map placeholder until its
+// frontend wave lands.
 export default async function ModuleSectionPage({
   params,
 }: {
@@ -133,6 +148,45 @@ export default async function ModuleSectionPage({
   }
   if (slug === "product-seo") {
     return <ProductSeoSection section={section} />;
+  }
+  if (slug === "user-accounts") {
+    return <UsersSection section={section} />;
+  }
+  if (slug === "audit-activity") {
+    return <AuditSection section={section} />;
+  }
+  if (slug === "automation-api") {
+    return <AutomationSection section={section} />;
+  }
+  if (slug === "reporting-alerts") {
+    return <ReportingSection section={section} />;
+  }
+  if (slug === "bi-budgeting") {
+    return <BiSection section={section} />;
+  }
+  if (slug === "strategy-okr") {
+    return <OkrSection section={section} />;
+  }
+  if (slug === "executive-workspace") {
+    return <ExecutiveSection section={section} />;
+  }
+  if (slug === "release-progress") {
+    return <ReleaseSection section={section} />;
+  }
+  if (slug === "ai-copilot") {
+    return <AiSection section={section} />;
+  }
+  if (slug === "customer-self-service") {
+    return <SelfServiceSection section={section} />;
+  }
+  if (slug === "trade-in") {
+    return <TradeInSection section={section} />;
+  }
+  if (slug === "platform-admin") {
+    return <PlatformAdminSection section={section} />;
+  }
+  if (slug === "platform-seo") {
+    return <PlatformSeoSection section={section} />;
   }
   return (
     <ModulePlaceholder module={found.module} submenu={found.submenu} />
