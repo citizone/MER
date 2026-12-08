@@ -1,4 +1,5 @@
 import type {
+	PosBuildOrder,
 	PosBuyBack,
 	PosExchange,
 	PosOrder,
@@ -26,6 +27,14 @@ export interface PosStore {
 	listExchanges(tenantId: string): PosExchange[];
 	insertBuyBack(record: PosBuyBack): void;
 	listBuyBacks(tenantId: string): PosBuyBack[];
+	/** GAP-16 build orders (Phase-2 Batch 9). */
+	insertBuildOrder(record: PosBuildOrder): void;
+	updateBuildOrder(record: PosBuildOrder): void;
+	listBuildOrders(tenantId: string): PosBuildOrder[];
+	findBuildOrder(
+		tenantId: string,
+		buildOrderId: string,
+	): PosBuildOrder | undefined;
 }
 
 function tenantKey(tenantId: string): string {
@@ -39,6 +48,7 @@ export class InMemoryPosStore implements PosStore {
 	private readonly returns = new Map<string, PosReturn[]>();
 	private readonly exchanges = new Map<string, PosExchange[]>();
 	private readonly buyBacks = new Map<string, PosBuyBack[]>();
+	private readonly buildOrders = new Map<string, PosBuildOrder[]>();
 
 	insertShift(shift: Shift): void {
 		const key = tenantKey(shift.tenantId);
@@ -113,5 +123,31 @@ export class InMemoryPosStore implements PosStore {
 
 	listBuyBacks(tenantId: string): PosBuyBack[] {
 		return [...(this.buyBacks.get(tenantKey(tenantId)) ?? [])];
+	}
+
+	insertBuildOrder(record: PosBuildOrder): void {
+		const key = tenantKey(record.tenantId);
+		const list = this.buildOrders.get(key) ?? [];
+		list.push(record);
+		this.buildOrders.set(key, list);
+	}
+
+	updateBuildOrder(record: PosBuildOrder): void {
+		const list = this.buildOrders.get(tenantKey(record.tenantId)) ?? [];
+		const index = list.findIndex((entry) => entry.id === record.id);
+		if (index >= 0) list[index] = record;
+	}
+
+	listBuildOrders(tenantId: string): PosBuildOrder[] {
+		return [...(this.buildOrders.get(tenantKey(tenantId)) ?? [])];
+	}
+
+	findBuildOrder(
+		tenantId: string,
+		buildOrderId: string,
+	): PosBuildOrder | undefined {
+		return this.listBuildOrders(tenantId).find(
+			(record) => record.id === buildOrderId,
+		);
 	}
 }

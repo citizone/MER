@@ -30,12 +30,30 @@ export interface Shift {
 	expectedCash?: number;
 }
 
+/**
+ * GAP-18 line kinds. `goods` is the default (absent = goods): a
+ * stocked item of the store. `agency-collection` is third-party
+ * money: the cashier collects a partner bill (utility, telecom) —
+ * the amount is the partner's, the store keeps a commission booked
+ * in finance-receivables, and no stock ever moves. `digital-service`
+ * is a non-physical service good (sim / scratch card / top-up,
+ * catalog productType digital-service): revenue is the store's own
+ * but no warehouse stock moves either.
+ */
+export type OrderLineType = "goods" | "agency-collection" | "digital-service";
+
 export interface OrderLineInput {
 	sku: string;
 	name?: string;
 	quantity: number;
 	unitPrice: number;
 	discountAmount?: number;
+	/** GAP-18: line kind; absent means "goods". */
+	lineType?: OrderLineType;
+	/** GAP-18: finance-receivables agency partner id (agency-collection lines). */
+	agencyPartnerId?: string;
+	/** GAP-18: bill / service reference at the partner (agency-collection lines). */
+	externalReference?: string;
 }
 
 export interface OrderLine extends OrderLineInput {
@@ -209,4 +227,58 @@ export interface PosBuyBack {
 	createdBy?: string;
 	/** Epoch milliseconds. */
 	createdAt: number;
+}
+
+export type BuildOrderStatus = "reserved" | "completed" | "cancelled";
+
+/** One component of a build order, with the quantity the build consumes. */
+export interface BuildOrderComponent {
+	slotKey: string;
+	sku: string;
+	quantity: number;
+	/** Unit price of the component at reservation time (integer VND). */
+	unitPrice: number;
+	/** Per-component warranty in months from the catalog (GAP-16). */
+	warrantyMonths?: number;
+}
+
+/**
+ * GAP-16: a build-to-order sale in two steps. Creating the build
+ * order validates the customer's component selection against the
+ * catalog build spec (compatibility rules included) and reserves
+ * every component in stock; completing it converts the reservations
+ * into issues, records the sale as one POS order (one build line at
+ * the build price) and registers one warranty serial for the
+ * assembled unit plus one per component (per-component warranty
+ * terms, GAP-09). Cancelling releases the reservations. A build is
+ * never returned as a whole — after completion, problems are handled
+ * per component through support-warranty, per the GAP-16 definition.
+ */
+export interface PosBuildOrder {
+	id: string;
+	tenantId: string;
+	/** Catalog configurable-build product this build instantiates. */
+	buildProductId: string;
+	buildProductSku: string;
+	buildProductName: string;
+	warehouseId: string;
+	customerId?: string;
+	quantity: number;
+	components: BuildOrderComponent[];
+	/** Sum of component prices × quantity (integer VND). */
+	componentsTotal: number;
+	/** Assembly fee × quantity (integer VND). */
+	assemblyFee: number;
+	/** (componentsTotal + assemblyFee) — the unit build price × quantity. */
+	totalPrice: number;
+	status: BuildOrderStatus;
+	/** POS order recorded at completion. */
+	orderId?: string;
+	/** Serial of the assembled unit registered at completion. */
+	unitSerial?: string;
+	correlationId: string;
+	createdBy?: string;
+	/** Epoch milliseconds. */
+	createdAt: number;
+	updatedAt: number;
 }

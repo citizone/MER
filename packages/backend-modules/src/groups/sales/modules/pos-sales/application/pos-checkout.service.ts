@@ -18,9 +18,12 @@ import {
 	AccountingService,
 	periodOf,
 } from "../../../../finance/modules/accounting/public";
+import { FinanceReceivablesService } from "../../../../finance/modules/finance-receivables/public";
+import { SupportWarrantyService } from "../../../../operations/modules/support-warranty/public";
 import type {
 	OrderLineInput,
 	PaymentMethod,
+	PosBuildOrder,
 	PosOrder,
 	PosReturn,
 } from "../domain/order";
@@ -40,6 +43,18 @@ export interface PosCheckoutDeps {
 	 * module through the pos.order-completed handler below.
 	 */
 	performance?: PerformanceService;
+	/**
+	 * GAP-18 (Phase-2 Batch 9): when wired, agency-collection order
+	 * lines are handed to finance-receivables, which books the
+	 * partner payable + commission and settles periodically.
+	 */
+	finance?: FinanceReceivablesService;
+	/**
+	 * GAP-16 (Phase-2 Batch 9): when wired, completing a build order
+	 * registers the assembled unit's serial plus one serial per
+	 * component (per-component warranty terms) in support-warranty.
+	 */
+	warranty?: SupportWarrantyService;
 }
 
 export interface CheckoutInput {
@@ -126,8 +141,33 @@ export class PosCheckoutService {
 			? crm.resolveCustomer(tenantId, input.customerId)
 			: crm.getOrCreateWalkIn(tenantId);
 		const totals = computeOrderTotals(input.lines, vatRate);
+		// GAP-18: agency-collection lines carry third-party money. They
+		// are validated up front (partner + bill reference + the finance
+		// module wired) and, like digital-service lines, never touch
+		// stock — only goods lines reserve/issue inventory.
+		for (const line of totals.lines) {
+			if (line.lineType === "agency-collection") {
+				if (!this.deps.finance) {
+					throw new ApiError(
+						"AGENCY_FINANCE_UNAVAILABLE",
+						"Agency collection requires the finance-receivables module",
+						503,
+					);
+				}
+				if (!line.agencyPartnerId || !line.externalReference) {
+					throw new ApiError(
+						"AGENCY_LINE_INCOMPLETE",
+						"An agency-collection line needs agencyPartnerId and externalReference",
+						400,
+						{ sku: line.sku },
+					);
+				}
+			}
+		}
 		const required = new Map<string, number>();
 		for (const line of totals.lines) {
+			if (line.lineType !== undefined && line.lineType !== "goods")
+				continue;
 			required.set(
 				line.sku,
 				(required.get(line.sku) ?? 0) + line.quantity,
@@ -201,6 +241,11 @@ export class PosCheckoutService {
 			//    partially fail on availability).
 			await this.step(tenantId, correlationId, "inventory.issue", () => {
 				for (const line of totals.lines) {
+					if (
+						line.lineType !== undefined &&
+						line.lineType !== "goods"
+					)
+						continue;
 					inventory.issueStock(tenantId, {
 						warehouseId: input.warehouseId,
 						sku: line.sku,
@@ -389,6 +434,46 @@ export class PosCheckoutService {
 				payload: completedPayload,
 			});
 
+			// 4b) GAP-18: hand each agency-collection line to
+			//     finance-receivables, which books the partner payable
+			//     and the commission revenue and holds the collection
+			//     for the next settlement run. Idempotent per
+			//     (partner, bill reference), so a replayed checkout
+			//     never collects twice. The collection amount is the
+			//     line total (the bill amount the customer paid).
+			const agencyLines = totals.lines.filter(
+				(line) => line.lineType === "agency-collection",
+			);
+			if (agencyLines.length > 0 && this.deps.finance) {
+				const finance = this.deps.finance;
+				await this.step(
+					tenantId,
+					correlationId,
+					"finance.agency-collection",
+					async () => {
+						for (const line of agencyLines) {
+							await finance.recordAgencyCollection(
+								tenantId,
+								{
+									partnerId: line.agencyPartnerId!,
+									externalReference: line.externalReference!,
+									amount: line.lineTotal,
+									// Finance books collections to cash (111)
+									// or bank (112); a card payment settles
+									// through the bank account.
+									method:
+										input.paymentMethod === "cash"
+											? "cash"
+											: "bank-transfer",
+									posOrderId: orderId,
+								},
+								{ actorId: input.actorId, correlationId },
+							);
+						}
+					},
+				);
+			}
+
 			// 5) Dispatch: accounting + CRM handlers (registered below) post
 			//    the journal and the loyalty/purchase records.
 			const result = await this.step(
@@ -416,6 +501,261 @@ export class PosCheckoutService {
 						sku: line.sku,
 						quantity: line.quantity,
 						referenceType: "pos-checkout-compensation",
+						referenceId: orderId,
+						actorId: input.actorId,
+						correlationId,
+						emitSideEffects: false,
+					});
+				} catch {
+					// Best effort: the original error is the one that matters.
+				}
+			}
+			throw error;
+		}
+	}
+
+	/**
+	 * GAP-16: completes a reserved build order. The component
+	 * reservations become issues, the sale is recorded as one POS
+	 * order (a single build line at the build price, so the standard
+	 * order-completed handlers post the revenue journal and the CRM
+	 * purchase), and — when support-warranty is wired — the assembled
+	 * unit's serial plus one serial per component are registered with
+	 * the components' own warranty terms, linked under the unit.
+	 */
+	async completeBuildOrder(
+		tenantId: string,
+		input: {
+			buildOrderId: string;
+			shiftId: string;
+			paymentMethod: PaymentMethod;
+			vatRate?: number;
+			actorId: string;
+			correlationId?: string;
+			/** Serial of the assembled unit; generated when omitted. */
+			unitSerial?: string;
+			/** Real component serials by slot key; generated when omitted. */
+			componentSerials?: Record<string, string>;
+		},
+	): Promise<{
+		buildOrder: PosBuildOrder;
+		order: PosOrder;
+		journalEntryId?: string;
+	}> {
+		const { pos, inventory, crm, accounting, outbox, audit } = this.deps;
+		const correlationId = input.correlationId ?? createCorrelationId();
+		const vatRate = input.vatRate ?? 0.1;
+		const buildOrder = pos.getBuildOrder(tenantId, input.buildOrderId);
+		if (buildOrder.status !== "reserved") {
+			throw new ApiError(
+				"BUILD_ORDER_NOT_RESERVED",
+				`Build order is ${buildOrder.status} and cannot be completed`,
+				409,
+			);
+		}
+		const shift = pos.getShift(tenantId, input.shiftId);
+		if (shift.status !== "open") {
+			throw new ApiError("SHIFT_NOT_OPEN", "Shift is not open", 409, {
+				shiftId: shift.id,
+			});
+		}
+		const customer = buildOrder.customerId
+			? crm.resolveCustomer(tenantId, buildOrder.customerId)
+			: crm.getOrCreateWalkIn(tenantId);
+		if (accounting.isPeriodLocked(tenantId, periodOf(Date.now()))) {
+			throw new ApiError(
+				"PERIOD_LOCKED",
+				"The current accounting period is locked",
+				409,
+			);
+		}
+		const orderId = randomUUID();
+		const issued: { sku: string; quantity: number }[] = [];
+		try {
+			// Convert each reservation into an issue: release first so
+			// the reserved quantity returns to available, then issue
+			// deducts on-hand (net effect: onHand −q, reserved −q).
+			await this.step(tenantId, correlationId, "inventory.issue", () => {
+				for (const component of buildOrder.components) {
+					inventory.releaseStock(tenantId, {
+						warehouseId: buildOrder.warehouseId,
+						sku: component.sku,
+						quantity: component.quantity,
+						referenceType: "pos-build-order",
+						referenceId: buildOrder.id,
+						actorId: input.actorId,
+						correlationId,
+						emitSideEffects: false,
+					});
+					inventory.issueStock(tenantId, {
+						warehouseId: buildOrder.warehouseId,
+						sku: component.sku,
+						quantity: component.quantity,
+						referenceType: "pos-order",
+						referenceId: orderId,
+						actorId: input.actorId,
+						correlationId,
+						emitSideEffects: false,
+					});
+					issued.push({
+						sku: component.sku,
+						quantity: component.quantity,
+					});
+				}
+			});
+
+			const order = await this.step(
+				tenantId,
+				correlationId,
+				"pos.order-record",
+				() =>
+					pos.recordCompletedOrder(tenantId, {
+						id: orderId,
+						shiftId: shift.id,
+						customerId: customer.id,
+						warehouseId: buildOrder.warehouseId,
+						lines: [
+							{
+								sku: buildOrder.buildProductSku,
+								name: buildOrder.buildProductName,
+								quantity: buildOrder.quantity,
+								unitPrice:
+									buildOrder.totalPrice / buildOrder.quantity,
+							},
+						],
+						vatRate,
+						paymentMethod: input.paymentMethod,
+						correlationId,
+						createdBy: input.actorId,
+					}),
+			);
+
+			// Per-component warranties (GAP-16): the assembled unit is
+			// registered first, then every component under it with the
+			// component's own catalog warranty term.
+			let unitSerial: string | undefined;
+			if (this.deps.warranty) {
+				unitSerial =
+					input.unitSerial ??
+					`BLD-${buildOrder.id.slice(0, 8).toUpperCase()}`;
+				const warranty = this.deps.warranty;
+				await this.step(
+					tenantId,
+					correlationId,
+					"warranty.register-build",
+					() =>
+						warranty.registerSerialsFromSale(tenantId, {
+							sourceType: "pos-order",
+							sourceId: orderId,
+							customerId: customer.isWalkIn
+								? undefined
+								: customer.id,
+							lines: [
+								{
+									serial: unitSerial!,
+									sku: buildOrder.buildProductSku,
+								},
+								...buildOrder.components.map((component) => ({
+									serial:
+										input.componentSerials?.[
+											component.slotKey
+										] ??
+										`${unitSerial}-${component.slotKey.toUpperCase()}`,
+									sku: component.sku,
+									warrantyMonths: component.warrantyMonths,
+									parentSerial: unitSerial,
+								})),
+							],
+						}),
+				);
+			}
+
+			const completed = pos.markBuildOrderCompleted(
+				tenantId,
+				buildOrder.id,
+				{ orderId, unitSerial },
+			);
+			audit.append({
+				tenantId: order.tenantId,
+				actorId: input.actorId,
+				action: "pos.build-order-completed",
+				objectType: "pos-build-order",
+				objectId: buildOrder.id,
+				correlationId,
+				after: { orderId, total: order.total, unitSerial },
+			});
+			audit.append({
+				tenantId: order.tenantId,
+				actorId: input.actorId,
+				action: "pos.order-completed",
+				objectType: "pos-order",
+				objectId: orderId,
+				correlationId,
+				after: {
+					total: order.total,
+					paymentMethod: input.paymentMethod,
+					customerId: customer.id,
+					buildOrderId: buildOrder.id,
+				},
+			});
+			outbox.append({
+				type: "pos.payment-recorded",
+				tenantId: order.tenantId,
+				correlationId,
+				actorId: input.actorId,
+				payload: {
+					orderId,
+					paymentMethod: input.paymentMethod,
+					amount: order.total,
+				},
+			});
+			const completedPayload: PosOrderCompletedPayload = {
+				orderId,
+				shiftId: shift.id,
+				customerId: customer.id,
+				warehouseId: buildOrder.warehouseId,
+				subtotal: order.subtotal,
+				discountTotal: order.discountTotal,
+				vatRate: order.vatRate,
+				vatAmount: order.vatAmount,
+				total: order.total,
+				paymentMethod: input.paymentMethod,
+				lineCount: order.lines.length,
+			};
+			outbox.append({
+				type: "pos.order-completed",
+				tenantId: order.tenantId,
+				correlationId,
+				actorId: input.actorId,
+				payload: completedPayload,
+			});
+			const result = await this.step(
+				tenantId,
+				correlationId,
+				"outbox.dispatch",
+				() => outbox.dispatchPending(),
+			);
+			if (result.failed > 0) {
+				throw new ApiError(
+					"INTEGRATION_DISPATCH_FAILED",
+					"Some domain event handlers failed",
+					502,
+					result,
+				);
+			}
+			return {
+				buildOrder: completed,
+				order,
+				journalEntryId: this.journalByOrder.get(orderId),
+			};
+		} catch (error) {
+			for (const line of issued) {
+				try {
+					inventory.returnStock(tenantId, {
+						warehouseId: buildOrder.warehouseId,
+						sku: line.sku,
+						quantity: line.quantity,
+						referenceType: "pos-build-compensation",
 						referenceId: orderId,
 						actorId: input.actorId,
 						correlationId,

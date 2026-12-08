@@ -13,10 +13,12 @@ import { CatalogInventoryService } from "../../../../supply/modules/catalog-inve
 import { ManageProducts } from "../../../../ecommerce/modules/catalog/public";
 import { HrmPayrollService } from "../../../../people/modules/hrm-payroll/public";
 import type {
+	BuildOrderStatus,
 	OrderDisplayState,
 	OrderLineInput,
 	OrderTotals,
 	PaymentMethod,
+	PosBuildOrder,
 	PosBuyBack,
 	PosExchange,
 	PosOrder,
@@ -904,6 +906,270 @@ export class PosSalesService {
 				},
 			});
 		}
+		return record;
+	}
+
+	// ── GAP-16: build-to-order ──────────────────────────────────────
+
+	/**
+	 * Creates a build order: the selection is evaluated against the
+	 * catalog build spec (compatibility rules included — a violated
+	 * rule is rejected with the rule named), priced as components +
+	 * assembly fee, and every component is reserved in stock. The
+	 * sale itself happens at completion (PosCheckoutService), which
+	 * converts the reservations into issues.
+	 */
+	async createBuildOrder(
+		tenantId: string,
+		input: {
+			buildProductId: string;
+			selections: { slotKey: string; sku: string }[];
+			warehouseId: string;
+			customerId?: string;
+			quantity?: number;
+		},
+		options: CallOptions = {},
+	): Promise<PosBuildOrder> {
+		if (!this.deps.catalog) {
+			throw new ApiError(
+				"BUILD_CATALOG_UNAVAILABLE",
+				"Build orders require the catalog module",
+				503,
+			);
+		}
+		if (!this.deps.inventory) {
+			throw new ApiError(
+				"BUILD_INVENTORY_UNAVAILABLE",
+				"Build orders require the inventory module",
+				503,
+			);
+		}
+		const quantity = input.quantity ?? 1;
+		if (!Number.isInteger(quantity) || quantity <= 0) {
+			throw new ApiError(
+				"INVALID_QUANTITY",
+				"quantity must be a positive integer",
+				400,
+			);
+		}
+		const evaluation = await this.deps.catalog.evaluateBuildQuote(
+			tenantId,
+			input.buildProductId,
+			input.selections ?? [],
+		);
+		if (!evaluation.valid) {
+			throw new ApiError(
+				"BUILD_INCOMPATIBLE",
+				"The selected components do not form a valid build",
+				422,
+				{ violations: evaluation.violations },
+			);
+		}
+		const correlationId = options.correlationId ?? createCorrelationId();
+		const buildOrderId = randomUUID();
+		const components = Object.entries(evaluation.components).map(
+			([slotKey, component]) => ({
+				slotKey,
+				sku: component.sku,
+				quantity,
+				unitPrice: component.price,
+				warrantyMonths: component.warrantyMonths,
+			}),
+		);
+		const reserved: { sku: string; quantity: number }[] = [];
+		try {
+			for (const component of components) {
+				this.deps.inventory.reserveStock(tenantId, {
+					warehouseId: input.warehouseId,
+					sku: component.sku,
+					quantity: component.quantity,
+					referenceType: "pos-build-order",
+					referenceId: buildOrderId,
+					actorId: options.actorId,
+					correlationId,
+					emitSideEffects: false,
+				});
+				reserved.push({
+					sku: component.sku,
+					quantity: component.quantity,
+				});
+			}
+		} catch (error) {
+			for (const entry of reserved) {
+				try {
+					this.deps.inventory.releaseStock(tenantId, {
+						warehouseId: input.warehouseId,
+						sku: entry.sku,
+						quantity: entry.quantity,
+						referenceType: "pos-build-order-compensation",
+						referenceId: buildOrderId,
+						actorId: options.actorId,
+						correlationId,
+						emitSideEffects: false,
+					});
+				} catch {
+					// Best effort: the original error is the one that matters.
+				}
+			}
+			throw error;
+		}
+		const now = Date.now();
+		const record: PosBuildOrder = {
+			id: buildOrderId,
+			tenantId: tenantId.trim().toLowerCase(),
+			buildProductId: evaluation.product.id,
+			buildProductSku: evaluation.product.sku,
+			buildProductName: evaluation.product.name,
+			warehouseId: input.warehouseId,
+			customerId: input.customerId,
+			quantity,
+			components,
+			componentsTotal: evaluation.componentsTotal * quantity,
+			assemblyFee: evaluation.assemblyFee * quantity,
+			totalPrice: evaluation.totalPrice * quantity,
+			status: "reserved",
+			correlationId,
+			createdBy: options.actorId,
+			createdAt: now,
+			updatedAt: now,
+		};
+		this.store.insertBuildOrder(record);
+		if (options.emitSideEffects !== false) {
+			this.deps.audit?.append({
+				tenantId: record.tenantId,
+				actorId: options.actorId ?? "system",
+				action: "pos.build-order-created",
+				objectType: "pos-build-order",
+				objectId: record.id,
+				correlationId,
+				after: {
+					buildProductSku: record.buildProductSku,
+					totalPrice: record.totalPrice,
+					components: components.map((component) => ({
+						slotKey: component.slotKey,
+						sku: component.sku,
+						quantity: component.quantity,
+					})),
+				},
+			});
+		}
+		return record;
+	}
+
+	getBuildOrder(tenantId: string, buildOrderId: string): PosBuildOrder {
+		const record = this.store.findBuildOrder(tenantId, buildOrderId);
+		if (!record) {
+			throw new ApiError(
+				"BUILD_ORDER_NOT_FOUND",
+				"Build order not found",
+				404,
+			);
+		}
+		return record;
+	}
+
+	listBuildOrders(
+		tenantId: string,
+		filter: { status?: BuildOrderStatus; customerId?: string } = {},
+		pageInput?: { page?: unknown; pageSize?: unknown },
+	): PaginatedResult<PosBuildOrder> {
+		const query = parsePageQuery(pageInput ?? {});
+		const matched = this.store
+			.listBuildOrders(tenantId)
+			.filter((record) => {
+				if (
+					filter.status !== undefined &&
+					record.status !== filter.status
+				)
+					return false;
+				if (
+					filter.customerId !== undefined &&
+					record.customerId !== filter.customerId
+				)
+					return false;
+				return true;
+			})
+			.sort((a, b) => b.createdAt - a.createdAt);
+		const start = (query.page - 1) * query.pageSize;
+		return paginate(
+			matched.slice(start, start + query.pageSize),
+			matched.length,
+			query,
+		);
+	}
+
+	/**
+	 * Cancels a still-reserved build order: every component
+	 * reservation is released back to available stock. A completed
+	 * build can no longer be cancelled — it is a sale, handled
+	 * per component through support-warranty (GAP-16).
+	 */
+	cancelBuildOrder(
+		tenantId: string,
+		buildOrderId: string,
+		options: CallOptions = {},
+	): PosBuildOrder {
+		const record = this.getBuildOrder(tenantId, buildOrderId);
+		if (record.status !== "reserved") {
+			throw new ApiError(
+				"BUILD_ORDER_NOT_RESERVED",
+				`Build order is ${record.status} and cannot be cancelled`,
+				409,
+			);
+		}
+		if (this.deps.inventory) {
+			for (const component of record.components) {
+				this.deps.inventory.releaseStock(tenantId, {
+					warehouseId: record.warehouseId,
+					sku: component.sku,
+					quantity: component.quantity,
+					referenceType: "pos-build-order-cancel",
+					referenceId: record.id,
+					actorId: options.actorId,
+					correlationId: options.correlationId,
+					emitSideEffects: false,
+				});
+			}
+		}
+		record.status = "cancelled";
+		record.updatedAt = Date.now();
+		this.store.updateBuildOrder(record);
+		if (options.emitSideEffects !== false) {
+			this.deps.audit?.append({
+				tenantId: record.tenantId,
+				actorId: options.actorId ?? "system",
+				action: "pos.build-order-cancelled",
+				objectType: "pos-build-order",
+				objectId: record.id,
+				correlationId: options.correlationId,
+			});
+		}
+		return record;
+	}
+
+	/**
+	 * State transition used by the checkout orchestrator once the
+	 * sale is recorded: reserved → completed, carrying the POS order
+	 * id and the assembled unit's serial.
+	 */
+	markBuildOrderCompleted(
+		tenantId: string,
+		buildOrderId: string,
+		input: { orderId: string; unitSerial?: string },
+	): PosBuildOrder {
+		const record = this.getBuildOrder(tenantId, buildOrderId);
+		if (record.status !== "reserved") {
+			throw new ApiError(
+				"BUILD_ORDER_NOT_RESERVED",
+				`Build order is ${record.status} and cannot be completed`,
+				409,
+			);
+		}
+		record.status = "completed";
+		record.orderId = input.orderId;
+		record.unitSerial = input.unitSerial;
+		record.updatedAt = Date.now();
+		this.store.updateBuildOrder(record);
 		return record;
 	}
 

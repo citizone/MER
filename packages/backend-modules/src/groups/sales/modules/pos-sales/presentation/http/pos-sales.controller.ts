@@ -65,6 +65,24 @@ interface BuyBackBody {
 	actorId?: string;
 }
 
+interface BuildOrderBody {
+	buildProductId: string;
+	selections: { slotKey: string; sku: string }[];
+	warehouseId: string;
+	customerId?: string;
+	quantity?: number;
+	actorId?: string;
+}
+
+interface CompleteBuildOrderBody {
+	shiftId: string;
+	paymentMethod: PaymentMethod;
+	vatRate?: number;
+	actorId?: string;
+	unitSerial?: string;
+	componentSerials?: Record<string, string>;
+}
+
 /**
  * POS API (POS): shifts, checkout (the cross-module sale), orders,
  * receipts and returns. Checkout and returns run through
@@ -288,6 +306,81 @@ export class PosSalesController {
 				{ customerId, orderId },
 				{ page, pageSize },
 			),
+		};
+	}
+
+	// ── Build-to-order (GAP-16) ─────────────────────────────────────
+
+	@Post("build-orders")
+	@SetMetadata(POS_SALES_PERMISSION, "pos-sales.manage")
+	async createBuildOrder(
+		@Param("orgId", new ParseUUIDPipe()) orgId: string,
+		@Body() body: BuildOrderBody,
+	) {
+		return {
+			data: await this.pos.createBuildOrder(orgId, body, {
+				actorId: body.actorId ?? "pos-terminal",
+			}),
+		};
+	}
+
+	@Get("build-orders")
+	@SetMetadata(POS_SALES_PERMISSION, "pos-sales.read")
+	async listBuildOrders(
+		@Param("orgId", new ParseUUIDPipe()) orgId: string,
+		@Query("status") status?: "reserved" | "completed" | "cancelled",
+		@Query("customerId") customerId?: string,
+		@Query("page") page?: string,
+		@Query("pageSize") pageSize?: string,
+	) {
+		return {
+			data: this.pos.listBuildOrders(
+				orgId,
+				{ status, customerId },
+				{ page, pageSize },
+			),
+		};
+	}
+
+	@Get("build-orders/:buildOrderId")
+	@SetMetadata(POS_SALES_PERMISSION, "pos-sales.read")
+	async getBuildOrder(
+		@Param("orgId", new ParseUUIDPipe()) orgId: string,
+		@Param("buildOrderId", new ParseUUIDPipe()) buildOrderId: string,
+	) {
+		return { data: this.pos.getBuildOrder(orgId, buildOrderId) };
+	}
+
+	@Post("build-orders/:buildOrderId/complete")
+	@SetMetadata(POS_SALES_PERMISSION, "pos-sales.manage")
+	async completeBuildOrder(
+		@Param("orgId", new ParseUUIDPipe()) orgId: string,
+		@Param("buildOrderId", new ParseUUIDPipe()) buildOrderId: string,
+		@Body() body: CompleteBuildOrderBody,
+	) {
+		const result = await this.checkoutService.completeBuildOrder(orgId, {
+			buildOrderId,
+			shiftId: body.shiftId,
+			paymentMethod: body.paymentMethod,
+			vatRate: body.vatRate,
+			actorId: body.actorId ?? "pos-terminal",
+			unitSerial: body.unitSerial,
+			componentSerials: body.componentSerials,
+		});
+		return { data: result };
+	}
+
+	@Post("build-orders/:buildOrderId/cancel")
+	@SetMetadata(POS_SALES_PERMISSION, "pos-sales.manage")
+	async cancelBuildOrder(
+		@Param("orgId", new ParseUUIDPipe()) orgId: string,
+		@Param("buildOrderId", new ParseUUIDPipe()) buildOrderId: string,
+		@Body() body: { actorId?: string },
+	) {
+		return {
+			data: this.pos.cancelBuildOrder(orgId, buildOrderId, {
+				actorId: body?.actorId ?? "pos-terminal",
+			}),
 		};
 	}
 }

@@ -16,6 +16,8 @@ import { HrmPayrollModule } from "../../../people/modules/hrm-payroll/hrm-payrol
 import { HrmPayrollService } from "../../../people/modules/hrm-payroll/application/hrm-payroll.service";
 import { PerformanceModule } from "../../../people/modules/performance/performance.module";
 import { PerformanceService } from "../../../people/modules/performance/application/performance.service";
+import { FinanceReceivablesModule } from "../../../finance/modules/finance-receivables/finance-receivables.module";
+import { FinanceReceivablesService } from "../../../finance/modules/finance-receivables/application/finance-receivables.service";
 import { InMemoryPosStore } from "./application/pos-store";
 import { PosCheckoutService } from "./application/pos-checkout.service";
 import { PosSalesService } from "./application/pos-sales.service";
@@ -25,7 +27,10 @@ import { PosSalesController } from "./presentation/http/pos-sales.controller";
  * The integration module of batch-1: imports inventory, CRM and
  * accounting so PosCheckoutService can orchestrate one sale across all
  * four modules against the shared AuditStore (from AuditActivityModule)
- * and a process-wide OutboxStore created here.
+ * and a process-wide OutboxStore created here. Batch 9 (GAP-16/18)
+ * also imports finance-receivables so agency-collection lines are
+ * booked at checkout, and passes support-warranty into the checkout
+ * orchestrator for per-component build warranties.
  */
 @Module({
 	imports: [
@@ -37,6 +42,7 @@ import { PosSalesController } from "./presentation/http/pos-sales.controller";
 		CatalogModule,
 		HrmPayrollModule,
 		PerformanceModule,
+		FinanceReceivablesModule,
 	],
 	controllers: [PosSalesController],
 	providers: [
@@ -83,6 +89,8 @@ import { PosSalesController } from "./presentation/http/pos-sales.controller";
 				AuditStore,
 				TraceStore,
 				PerformanceService,
+				FinanceReceivablesService,
+				SupportWarrantyService,
 			],
 			useFactory: (
 				pos: PosSalesService,
@@ -93,6 +101,8 @@ import { PosSalesController } from "./presentation/http/pos-sales.controller";
 				audit: AuditStore,
 				traces: TraceStore,
 				performance: PerformanceService,
+				finance: FinanceReceivablesService,
+				warranty: SupportWarrantyService,
 			) =>
 				new PosCheckoutService({
 					pos,
@@ -103,6 +113,8 @@ import { PosSalesController } from "./presentation/http/pos-sales.controller";
 					audit,
 					traces,
 					performance,
+					finance,
+					warranty,
 				}),
 		},
 	],

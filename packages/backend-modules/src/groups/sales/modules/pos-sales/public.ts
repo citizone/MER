@@ -16,13 +16,17 @@ export type {
 export { InMemoryPosStore } from "./application/pos-store";
 export type { PosStore } from "./application/pos-store";
 export type {
+	BuildOrderComponent,
+	BuildOrderStatus,
 	ExchangeSettlement,
 	OrderDisplayState,
 	OrderLine,
 	OrderLineInput,
+	OrderLineType,
 	OrderStatus,
 	OrderTotals,
 	PaymentMethod,
+	PosBuildOrder,
 	PosBuyBack,
 	PosExchange,
 	PosOrder,
