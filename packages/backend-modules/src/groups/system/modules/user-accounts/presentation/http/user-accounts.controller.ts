@@ -130,6 +130,28 @@ export class UserAccountsController {
 		return { data: this.accounts.verifyEmail(orgId, body.token) };
 	}
 
+	/**
+	 * USR-09: verify sign-in credentials for the login flow. Returns
+	 * the account plus the MFA-required flag on success; failures are
+	 * a single constant-shape 401 (and 423 while locked) so the
+	 * response never reveals whether the account exists.
+	 */
+	@Post("auth/verify-credentials")
+	@SetMetadata(USER_ACCOUNTS_PERMISSION, "user-accounts.manage")
+	async verifyCredentials(
+		@Param("orgId", new ParseUUIDPipe()) orgId: string,
+		@Body() body: { email: string; password: string },
+	) {
+		return { data: this.accounts.verifyCredentials(orgId, body) };
+	}
+
+	/** CORE-10-T1: preview the permission set each role resolves to. */
+	@Get("roles")
+	@SetMetadata(USER_ACCOUNTS_PERMISSION, "user-accounts.read")
+	async listRoles() {
+		return { data: this.accounts.listRolePermissions() };
+	}
+
 	@Get(":accountId")
 	@SetMetadata(USER_ACCOUNTS_PERMISSION, "user-accounts.read")
 	async get(

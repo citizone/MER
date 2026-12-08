@@ -9,6 +9,10 @@ import type { PasswordCredential, UserAccount } from "./account";
 export const MIN_PASSWORD_LENGTH = 10;
 export const PASSWORD_HISTORY_LIMIT = 5;
 
+/** USR-09 sign-in lockout: failed verifications before the lock, and its length. */
+export const MAX_FAILED_LOGIN_ATTEMPTS = 5;
+export const LOGIN_LOCKOUT_MS = 15 * 60 * 1000;
+
 const COMMON_PASSWORDS: ReadonlySet<string> = new Set([
 	"password",
 	"password1",

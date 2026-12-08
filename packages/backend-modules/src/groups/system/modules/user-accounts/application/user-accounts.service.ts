@@ -2,6 +2,7 @@ import { createHash, randomBytes, randomUUID } from "node:crypto";
 import { ApiError, paginate, parsePageQuery } from "@mer/backend-platform";
 import type { AuditStore, PaginatedResult } from "@mer/backend-platform";
 import {
+	ROLE_PERMISSIONS,
 	copyProfile,
 	emptyProfile,
 	permissionsForRoles,
@@ -14,14 +15,18 @@ import type {
 	AccountSession,
 	AccountStatus,
 	AccountView,
+	PasswordCredential,
 	RoleName,
 	UserAccount,
 } from "../domain/account";
 import {
+	LOGIN_LOCKOUT_MS,
+	MAX_FAILED_LOGIN_ATTEMPTS,
 	PASSWORD_HISTORY_LIMIT,
 	hashPassword,
 	isPasswordReused,
 	validatePassword,
+	verifyPassword,
 } from "../domain/password-policy";
 import {
 	generateRecoveryCodes,
@@ -34,6 +39,22 @@ import { InMemoryAccountStore } from "./account-store";
 
 const TOKEN_TTL_MS = 24 * 60 * 60 * 1000;
 const SYSTEM_ACTOR = "system";
+
+/** Result of a successful credential verification (USR-09). */
+export interface CredentialVerification {
+	account: AccountView;
+	credentialsVerified: true;
+	/** True when the account must still complete the TOTP challenge. */
+	mfaRequired: boolean;
+	mfaEnabled: boolean;
+}
+
+/** One platform role with the permission set it resolves to (CORE-10-T1). */
+export interface RolePermissionPreview {
+	role: RoleName;
+	permissions: string[];
+	mfaRequired: boolean;
+}
 
 function hashToken(token: string): string {
 	return createHash("sha256").update(token).digest("hex");
@@ -62,6 +83,20 @@ export class UserAccountsService {
 	 * SHA-256 hash of the secret (see AccountMfa.secretHash).
 	 */
 	private readonly totpSecretVault = new Map<string, string>();
+
+	/**
+	 * Throwaway credential used to keep verification timing uniform
+	 * when the account does not exist or has no password (USR-09):
+	 * every attempt pays one scrypt verification, so response timing
+	 * cannot reveal whether the email is registered.
+	 */
+	private timingDummy?: PasswordCredential;
+
+	private dummyCredential(): PasswordCredential {
+		if (!this.timingDummy)
+			this.timingDummy = hashPassword("timing-equalizer-not-a-login");
+		return this.timingDummy;
+	}
 
 	constructor(
 		private readonly store: InMemoryAccountStore,
@@ -297,6 +332,115 @@ export class UserAccountsService {
 			via: "email-verification",
 		});
 		return toAccountView(account);
+	}
+
+	/**
+	 * USR-09: verify sign-in credentials (email + password) for the
+	 * admin login flow. Passwords are stored only as scrypt hashes
+	 * (USR-04) and compared with the timing-safe verifier. Every
+	 * failure — unknown email, no password set, non-active account,
+	 * wrong password — returns the identical INVALID_CREDENTIALS
+	 * error, and every attempt runs exactly one scrypt verification,
+	 * so neither the response nor its timing reveals whether the
+	 * account exists. Consecutive failures on a real account count
+	 * towards the lockout policy (MAX_FAILED_LOGIN_ATTEMPTS within
+	 * LOGIN_LOCKOUT_MS); success resets the counter. Both outcomes
+	 * are written to the audit trail. On success the caller learns
+	 * whether a TOTP challenge is still required before a session
+	 * may be opened — this method never opens a session itself.
+	 */
+	verifyCredentials(
+		tenantId: string,
+		input: { email: string; password: string },
+	): CredentialVerification {
+		const account = this.store.findAccountByEmail(
+			tenantId,
+			normalizeEmail(input.email ?? ""),
+		);
+		const now = this.now();
+		const passwordMatches =
+			typeof input.password === "string" &&
+			input.password.length > 0 &&
+			verifyPassword(
+				input.password,
+				account?.password ?? this.dummyCredential(),
+			);
+		if (account?.lockedUntil !== undefined && account.lockedUntil > now) {
+			this.emit(
+				account.id,
+				"user-account.login_locked_attempt",
+				account,
+				{
+					lockedUntil: account.lockedUntil,
+				},
+			);
+			throw new ApiError(
+				"ACCOUNT_LOCKED",
+				"Account is temporarily locked after repeated failed sign-ins",
+				423,
+				{
+					retryAfterSeconds: Math.ceil(
+						(account.lockedUntil - now) / 1000,
+					),
+				},
+			);
+		}
+		const usable =
+			account !== undefined &&
+			account.status === "active" &&
+			account.password !== undefined;
+		if (!usable || !passwordMatches) {
+			if (
+				account !== undefined &&
+				account.status === "active" &&
+				account.password !== undefined
+			) {
+				account.failedLoginCount = (account.failedLoginCount ?? 0) + 1;
+				const locked =
+					account.failedLoginCount >= MAX_FAILED_LOGIN_ATTEMPTS;
+				if (locked) {
+					account.lockedUntil = now + LOGIN_LOCKOUT_MS;
+					account.failedLoginCount = 0;
+				}
+				account.updatedAt = now;
+				this.store.saveAccount(account);
+				this.emit(account.id, "user-account.login_failed", account, {
+					locked,
+				});
+			}
+			throw new ApiError(
+				"INVALID_CREDENTIALS",
+				"Invalid email or password",
+				401,
+			);
+		}
+		account.failedLoginCount = 0;
+		account.lockedUntil = undefined;
+		account.lastLoginAt = now;
+		account.updatedAt = now;
+		this.store.saveAccount(account);
+		this.emit(account.id, "user-account.login_succeeded", account, {
+			mfaRequired: account.mfaRequired,
+		});
+		return {
+			account: toAccountView(account),
+			credentialsVerified: true,
+			mfaRequired: account.mfaRequired,
+			mfaEnabled: account.mfa.enabled,
+		};
+	}
+
+	/**
+	 * CORE-10-T1 / WS-01: preview the exact permission set a role
+	 * resolves to (and whether it forces MFA) before an admin assigns
+	 * it — "check the real permissions before granting them".
+	 */
+	listRolePermissions(): RolePermissionPreview[] {
+		return (Object.keys(ROLE_PERMISSIONS) as RoleName[]).map((role) => ({
+			role,
+			permissions: [...ROLE_PERMISSIONS[role]],
+			mfaRequired: roleRequiresMfa(role),
+		}));
 	}
 
 	activate(

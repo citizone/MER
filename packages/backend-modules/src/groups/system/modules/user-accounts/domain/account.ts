@@ -96,6 +96,12 @@ export interface UserAccount {
 	password?: PasswordCredential;
 	/** Most recent previous credentials, newest first (USR-04 history = 5). */
 	passwordHistory: PasswordCredential[];
+	/** Consecutive failed credential verifications (USR-09 lockout). */
+	failedLoginCount?: number;
+	/** Epoch ms until which credential verification is locked (USR-09). */
+	lockedUntil?: number;
+	/** Epoch ms of the last successful credential verification (USR-09). */
+	lastLoginAt?: number;
 	emailVerifiedAt?: number;
 	/** USR-03 profile & preferences; see AccountProfile. */
 	profile?: AccountProfile;
