@@ -24,6 +24,8 @@ interface MovementBody {
 	warehouseId: string;
 	sku: string;
 	quantity: number;
+	/** PIM-01: trade unit the quantity is expressed in (converted to base units). */
+	unit?: string;
 	referenceType?: string;
 	referenceId?: string;
 	reason?: string;
@@ -84,6 +86,25 @@ export class CatalogInventoryController {
 		};
 	}
 
+	/** PIM-01: one balance expressed in a trade unit of the SKU. */
+	@Get("balances/in-unit")
+	@SetMetadata(CATALOG_INVENTORY_PERMISSION, "catalog-inventory.read")
+	async getBalanceInUnit(
+		@Param("orgId", new ParseUUIDPipe()) orgId: string,
+		@Query("warehouseId") warehouseId: string,
+		@Query("sku") sku: string,
+		@Query("unit") unit: string,
+	) {
+		return {
+			data: await this.inventory.getBalanceInUnit(
+				orgId,
+				warehouseId,
+				sku,
+				unit,
+			),
+		};
+	}
+
 	/** GAP-13: balances split into new vs used stock (report, unpaginated). */
 	@Get("balances/by-condition")
 	@SetMetadata(CATALOG_INVENTORY_PERMISSION, "catalog-inventory.read")
@@ -123,6 +144,16 @@ export class CatalogInventoryController {
 		@Param("orgId", new ParseUUIDPipe()) orgId: string,
 		@Body() body: MovementBody,
 	) {
+		// PIM-01: a quantity in a trade unit is converted to base
+		// units through the catalog conversion before it is recorded.
+		if (body.unit !== undefined) {
+			return {
+				data: await this.inventory.receiveStockInUnit(orgId, {
+					...body,
+					unit: body.unit,
+				}),
+			};
+		}
 		return { data: this.inventory.receiveStock(orgId, body) };
 	}
 
@@ -132,6 +163,14 @@ export class CatalogInventoryController {
 		@Param("orgId", new ParseUUIDPipe()) orgId: string,
 		@Body() body: MovementBody,
 	) {
+		if (body.unit !== undefined) {
+			return {
+				data: await this.inventory.issueStockInUnit(orgId, {
+					...body,
+					unit: body.unit,
+				}),
+			};
+		}
 		return { data: this.inventory.issueStock(orgId, body) };
 	}
 

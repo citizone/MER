@@ -24,6 +24,12 @@ import { CatalogInventoryController } from "./presentation/http/catalog-inventor
  * Phase-2 Batch 10 adds the INV-EXPIRY-01 lot/expiry surface on the
  * inventory service itself and the INV-BARCODE-01 label slice as a
  * second controller + service over the same catalog lookup.
+ * Phase-2 Batch 11 (PIM-01) closes the loop once more: this module
+ * wires the barcode registry and the movement-ledger transaction
+ * lookup into ManageProducts — the registry stays the one barcode
+ * assignment authority behind the catalog master record's barcode
+ * field, and a SKU that appears on any stock movement is locked
+ * against renaming in the catalog.
  */
 @Module({
 	imports: [AuditActivityModule, CatalogModule],
@@ -74,6 +80,40 @@ import { CatalogInventoryController } from "./presentation/http/catalog-inventor
 							(sum, balance) => sum + balance.available,
 							0,
 						);
+					},
+				});
+				return true;
+			},
+		},
+		{
+			provide: "CATALOG_PIM_COMPLETION_WIRING",
+			inject: [
+				ManageProducts,
+				CatalogInventoryService,
+				BarcodeLabelService,
+			],
+			useFactory: (
+				catalog: ManageProducts,
+				inventory: CatalogInventoryService,
+				labels: BarcodeLabelService,
+			) => {
+				catalog.setBarcodeRegistry({
+					ensureCode: (tenantId, sku) =>
+						labels.ensureBarcode(tenantId, sku).barcode,
+					registerCode: (tenantId, sku, code) => {
+						labels.registerBarcode(tenantId, sku, code);
+					},
+					ownerOf: (tenantId, code) =>
+						labels.findSkuByBarcode(tenantId, code),
+				});
+				catalog.setSkuTransactionLookup({
+					async hasTransactions(tenantId, sku) {
+						const page = inventory.listMovements(
+							tenantId,
+							{ sku },
+							{ page: 1, pageSize: 1 },
+						);
+						return page.total > 0;
 					},
 				});
 				return true;

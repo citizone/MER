@@ -57,6 +57,19 @@ export interface InventoryCatalogLookup {
           }
         | undefined
     >;
+    /**
+     * PIM-01 (Phase-2 Batch 11): the conversion factor of one trade
+     * unit of a SKU into the product's base unit, resolved through
+     * the catalog (the unit definitions live on the master record).
+     * Optional: without it, unit-expressed balances and movements
+     * report UNKNOWN_UNIT instead of guessing a factor. Satisfied
+     * by ManageProducts.
+     */
+    resolveUnitConversion?(
+        tenantId: string,
+        sku: string,
+        unit: string,
+    ): Promise<{ factor: number; baseUnit: string } | undefined>;
 }
 
 export interface InventoryServiceDeps {
@@ -207,6 +220,93 @@ export class CatalogInventoryService {
                 normalizedSku,
             ),
         };
+    }
+
+    /**
+     * PIM-01: one balance expressed in a trade unit of the SKU. The
+     * ledger always counts base units; this view divides by the
+     * catalog conversion factor (quantities in the trade unit may be
+     * fractional — half a box on hand is a fact, not an error) and
+     * keeps the base figures alongside for audit.
+     */
+    async getBalanceInUnit(
+        tenantId: string,
+        warehouseId: string,
+        sku: string,
+        unit: string,
+    ): Promise<StockBalance & { unit: string; baseUnit: string; factor: number; onHandInUnit: number; reservedInUnit: number; availableInUnit: number }> {
+        const balance = this.getBalance(tenantId, warehouseId, sku);
+        const conversion = await this.resolveConversion(tenantId, balance.sku, unit);
+        return {
+            ...balance,
+            unit,
+            baseUnit: conversion.baseUnit,
+            factor: conversion.factor,
+            onHandInUnit: balance.onHand / conversion.factor,
+            reservedInUnit: balance.reserved / conversion.factor,
+            availableInUnit: balance.available / conversion.factor,
+        };
+    }
+
+    /**
+     * PIM-01: a goods receipt whose quantity is expressed in a trade
+     * unit ("3 boxes"). The movement itself is recorded in base
+     * units — the conversion must land on a whole number of base
+     * units, otherwise the receipt is refused as inexact instead of
+     * silently rounding stock.
+     */
+    async receiveStockInUnit(
+        tenantId: string,
+        input: MovementInput & { unit: string },
+    ): Promise<{ movement: StockMovement; balance: StockBalance }> {
+        const quantity = await this.toBaseQuantity(tenantId, input.sku, input.quantity, input.unit);
+        return this.receiveStock(tenantId, { ...input, quantity });
+    }
+
+    /** PIM-01: a goods issue in a trade unit; same exactness rule. */
+    async issueStockInUnit(
+        tenantId: string,
+        input: MovementInput & { unit: string },
+    ): Promise<{ movement: StockMovement; balance: StockBalance }> {
+        const quantity = await this.toBaseQuantity(tenantId, input.sku, input.quantity, input.unit);
+        return this.issueStock(tenantId, { ...input, quantity });
+    }
+
+    private async resolveConversion(
+        tenantId: string,
+        sku: string,
+        unit: string,
+    ): Promise<{ factor: number; baseUnit: string }> {
+        const conversion = await this.deps.catalog?.resolveUnitConversion?.(tenantId, sku, unit);
+        if (!conversion) {
+            throw new ApiError(
+                "UNKNOWN_UNIT",
+                `SKU ${sku} has no unit conversion for ${unit}`,
+                400,
+                { sku, unit },
+            );
+        }
+        return conversion;
+    }
+
+    private async toBaseQuantity(
+        tenantId: string,
+        sku: string,
+        quantity: number,
+        unit: string,
+    ): Promise<number> {
+        assertPositiveQuantity(quantity);
+        const conversion = await this.resolveConversion(tenantId, normalizeSku(sku), unit);
+        const baseQuantity = quantity * conversion.factor;
+        if (!Number.isInteger(baseQuantity) || baseQuantity <= 0) {
+            throw new ApiError(
+                "UNIT_CONVERSION_INEXACT",
+                `${quantity} ${unit} is not a whole number of base units (${conversion.baseUnit}) for SKU ${sku}`,
+                400,
+                { sku, unit, quantity, factor: conversion.factor },
+            );
+        }
+        return baseQuantity;
     }
 
     listBalances(

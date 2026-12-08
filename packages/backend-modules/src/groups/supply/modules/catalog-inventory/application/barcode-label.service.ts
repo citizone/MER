@@ -227,6 +227,54 @@ export class BarcodeLabelService {
 		return assignment;
 	}
 
+	/**
+	 * PIM-01: records a merchant-supplied code for a SKU — the path
+	 * the catalog master record's barcode field registers through, so
+	 * the registry stays the one assignment authority. One SKU owns
+	 * one code and one code belongs to one SKU: re-registering the
+	 * same pair is a no-op, either half conflicting is BARCODE_TAKEN.
+	 */
+	registerBarcode(
+		tenantId: string,
+		sku: string,
+		barcode: string,
+	): BarcodeAssignment {
+		const normalized = normalizeSku(sku);
+		const code = assertNonEmptyString(barcode, "barcode");
+		const forSku = this.store.findAssignment(tenantId, normalized);
+		if (forSku) {
+			if (forSku.barcode === code) return forSku;
+			throw new ApiError(
+				"BARCODE_TAKEN",
+				`SKU ${normalized} already owns barcode ${forSku.barcode}`,
+				409,
+				{ sku: normalized, barcode: forSku.barcode },
+			);
+		}
+		const forCode = this.store.findAssignmentByBarcode(tenantId, code);
+		if (forCode) {
+			throw new ApiError(
+				"BARCODE_TAKEN",
+				`Barcode ${code} already belongs to SKU ${forCode.sku}`,
+				409,
+				{ sku: forCode.sku, barcode: code },
+			);
+		}
+		const assignment: BarcodeAssignment = {
+			tenantId: tenantId.trim().toLowerCase(),
+			sku: normalized,
+			barcode: code,
+			createdAt: Date.now(),
+		};
+		this.store.insertAssignment(assignment);
+		return assignment;
+	}
+
+	/** PIM-01: the SKU a code belongs to, when the registry assigned it. */
+	findSkuByBarcode(tenantId: string, barcode: string): string | undefined {
+		return this.store.findAssignmentByBarcode(tenantId, barcode)?.sku;
+	}
+
 	/** Scan resolution: code → SKU → catalog product/variant. */
 	async lookupBarcode(
 		tenantId: string,
