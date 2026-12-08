@@ -7,6 +7,7 @@ import {
 	ParseUUIDPipe,
 	Patch,
 	Post,
+	Put,
 	Query,
 	SetMetadata,
 } from "@nestjs/common";
@@ -16,6 +17,7 @@ import type {
 	ContractType,
 	EmployeeStatus,
 	LeaveType,
+	StoreOrgModel,
 } from "../../domain/hrm-payroll";
 import { HRM_PAYROLL_PERMISSION } from "./permission";
 
@@ -76,6 +78,28 @@ export class HrmPayrollController {
 	constructor(
 		@Inject(HrmPayrollService) private readonly hrm: HrmPayrollService,
 	) {}
+
+	/** GAP-20: the tenant's store organisation model. */
+	@Get("store-org-config")
+	@SetMetadata(HRM_PAYROLL_PERMISSION, "hrm-payroll.read")
+	async getStoreOrgConfig(
+		@Param("orgId", new ParseUUIDPipe()) orgId: string,
+	) {
+		return { data: this.hrm.getStoreOrgConfig(orgId) };
+	}
+
+	@Put("store-org-config")
+	@SetMetadata(HRM_PAYROLL_PERMISSION, "hrm-payroll.manage")
+	async updateStoreOrgConfig(
+		@Param("orgId", new ParseUUIDPipe()) orgId: string,
+		@Body() body: { model: StoreOrgModel; actorId?: string },
+	) {
+		return {
+			data: this.hrm.updateStoreOrgConfig(orgId, body, {
+				actorId: body.actorId,
+			}),
+		};
+	}
 
 	@Post("departments")
 	@SetMetadata(HRM_PAYROLL_PERMISSION, "hrm-payroll.manage")

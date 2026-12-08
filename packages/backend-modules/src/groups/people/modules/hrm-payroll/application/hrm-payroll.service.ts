@@ -12,6 +12,7 @@ import { AccountingService } from "../../../finance/modules/accounting/public";
 import type { JournalLine } from "../../../finance/modules/accounting/public";
 import {
 	DEFAULT_PAYROLL_CONFIG,
+	STORE_ORG_MODELS,
 	computePersonalIncomeTax,
 	computePayslip,
 	inclusiveDays,
@@ -31,6 +32,8 @@ import type {
 	PayrollTotals,
 	Payslip,
 	Position,
+	StoreOrgConfig,
+	StoreOrgModel,
 } from "../domain/hrm-payroll";
 import type { HrmPayrollStore } from "./hrm-payroll-store";
 
@@ -171,6 +174,62 @@ export class HrmPayrollService {
 	/** Registered by the performance module (see CommissionHooks). */
 	setCommissionHooks(hooks: CommissionHooks): void {
 		this.commissionHooks = hooks;
+	}
+
+	// ── GAP-20: store organisation model ────────────────────────────
+
+	/**
+	 * The tenant's declared store model. Defaults to "specialist"
+	 * (the classic one-function-per-employee model) until the tenant
+	 * configures otherwise.
+	 */
+	getStoreOrgConfig(tenantId: string): StoreOrgConfig {
+		return (
+			this.store.getStoreOrgConfig(tenantId) ?? {
+				tenantId: normalizeTenant(tenantId),
+				model: "specialist",
+				updatedAt: 0,
+			}
+		);
+	}
+
+	/**
+	 * Declares (or changes) the store model. Switching to
+	 * "all-in-one" is what licenses staff to hold several job roles
+	 * and switch context per shift in user-accounts; HRM owns the
+	 * declaration, user-accounts owns the mechanism.
+	 */
+	updateStoreOrgConfig(
+		tenantId: string,
+		input: { model: StoreOrgModel },
+		options: CallOptions = {},
+	): StoreOrgConfig {
+		if (!STORE_ORG_MODELS.includes(input.model)) {
+			throw new ApiError(
+				"INVALID_STORE_ORG_MODEL",
+				"model must be specialist or all-in-one",
+				400,
+			);
+		}
+		const config: StoreOrgConfig = {
+			tenantId: normalizeTenant(tenantId),
+			model: input.model,
+			updatedAt: Date.now(),
+			updatedBy: options.actorId,
+		};
+		this.store.saveStoreOrgConfig(config);
+		if (options.emitSideEffects !== false) {
+			this.deps.audit?.append({
+				tenantId: config.tenantId,
+				actorId: options.actorId ?? "system",
+				action: "hrm.store-org-config-updated",
+				objectType: "store-org-config",
+				objectId: config.tenantId,
+				correlationId: options.correlationId,
+				after: { model: config.model },
+			});
+		}
+		return config;
 	}
 
 	// ── Departments & positions ─────────────────────────────────────────

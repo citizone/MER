@@ -6,6 +6,7 @@ import type {
 	LeaveRequest,
 	PayrollRun,
 	Position,
+	StoreOrgConfig,
 } from "../domain/hrm-payroll";
 
 /**
@@ -64,6 +65,9 @@ export interface HrmPayrollStore {
 		tenantId: string,
 		period: string,
 	): PayrollRun | undefined;
+	/** GAP-20: one store-org config per tenant. */
+	getStoreOrgConfig(tenantId: string): StoreOrgConfig | undefined;
+	saveStoreOrgConfig(config: StoreOrgConfig): void;
 }
 
 function tenantKey(tenantId: string): string {
@@ -91,6 +95,7 @@ export class InMemoryHrmPayrollStore implements HrmPayrollStore {
 	private readonly attendance = new Map<string, AttendanceRecord[]>();
 	private readonly leaveRequests = new Map<string, LeaveRequest[]>();
 	private readonly payrollRuns = new Map<string, PayrollRun[]>();
+	private readonly storeOrgConfigs = new Map<string, StoreOrgConfig>();
 
 	insertDepartment(department: Department): void {
 		bucket(this.departments, department.tenantId).push(department);
@@ -231,5 +236,12 @@ export class InMemoryHrmPayrollStore implements HrmPayrollStore {
 		return this.listPayrollRuns(tenantId).find(
 			(entry) => entry.period === period,
 		);
+	}
+
+	getStoreOrgConfig(tenantId: string): StoreOrgConfig | undefined {
+		return this.storeOrgConfigs.get(tenantKey(tenantId));
+	}
+	saveStoreOrgConfig(config: StoreOrgConfig): void {
+		this.storeOrgConfigs.set(tenantKey(config.tenantId), config);
 	}
 }

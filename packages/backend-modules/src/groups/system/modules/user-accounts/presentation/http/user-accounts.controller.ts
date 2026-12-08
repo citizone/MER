@@ -14,6 +14,7 @@ import {
 import type {
 	AccountKind,
 	AccountStatus,
+	JobRoleName,
 	RoleName,
 } from "../../domain/account";
 import { UserAccountsService } from "../../application/user-accounts.service";
@@ -152,6 +153,13 @@ export class UserAccountsController {
 		return { data: this.accounts.listRolePermissions() };
 	}
 
+	/** GAP-20: preview the module permissions each job role carries. */
+	@Get("job-roles")
+	@SetMetadata(USER_ACCOUNTS_PERMISSION, "user-accounts.read")
+	async listJobRoles() {
+		return { data: this.accounts.listJobRolePermissions() };
+	}
+
 	@Get(":accountId")
 	@SetMetadata(USER_ACCOUNTS_PERMISSION, "user-accounts.read")
 	async get(
@@ -254,6 +262,73 @@ export class UserAccountsController {
 				body.role,
 				body.actorId,
 			),
+		};
+	}
+
+	/** GAP-20: grant one job role; an account may hold several. */
+	@Post(":accountId/job-roles")
+	@SetMetadata(USER_ACCOUNTS_PERMISSION, "user-accounts.manage")
+	async assignJobRole(
+		@Param("orgId", new ParseUUIDPipe()) orgId: string,
+		@Param("accountId", new ParseUUIDPipe()) accountId: string,
+		@Body() body: { jobRole: JobRoleName; actorId?: string },
+	) {
+		return {
+			data: this.accounts.assignJobRole(
+				orgId,
+				accountId,
+				body.jobRole,
+				body.actorId,
+			),
+		};
+	}
+
+	/** GAP-20: revoke one job role. */
+	@Delete(":accountId/job-roles/:jobRole")
+	@SetMetadata(USER_ACCOUNTS_PERMISSION, "user-accounts.manage")
+	async removeJobRole(
+		@Param("orgId", new ParseUUIDPipe()) orgId: string,
+		@Param("accountId", new ParseUUIDPipe()) accountId: string,
+		@Param("jobRole") jobRole: JobRoleName,
+		@Body() body: { actorId?: string },
+	) {
+		return {
+			data: this.accounts.removeJobRole(
+				orgId,
+				accountId,
+				jobRole,
+				body?.actorId,
+			),
+		};
+	}
+
+	/** GAP-20: switch (or clear, with an empty list) the role context. */
+	@Post(":accountId/role-context")
+	@SetMetadata(USER_ACCOUNTS_PERMISSION, "user-accounts.manage")
+	async switchRoleContext(
+		@Param("orgId", new ParseUUIDPipe()) orgId: string,
+		@Param("accountId", new ParseUUIDPipe()) accountId: string,
+		@Body() body: { activeJobRoles: JobRoleName[]; actorId?: string },
+	) {
+		return {
+			data: this.accounts.switchRoleContext(
+				orgId,
+				accountId,
+				body.activeJobRoles ?? [],
+				body.actorId,
+			),
+		};
+	}
+
+	/** GAP-20: effective permissions (context-aware) + all held. */
+	@Get(":accountId/effective-permissions")
+	@SetMetadata(USER_ACCOUNTS_PERMISSION, "user-accounts.read")
+	async getEffectivePermissions(
+		@Param("orgId", new ParseUUIDPipe()) orgId: string,
+		@Param("accountId", new ParseUUIDPipe()) accountId: string,
+	) {
+		return {
+			data: this.accounts.getEffectivePermissions(orgId, accountId),
 		};
 	}
 

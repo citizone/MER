@@ -12,6 +12,7 @@ export type { HrmPayrollStore } from "./application/hrm-payroll-store";
 export {
 	DEFAULT_PAYROLL_CONFIG,
 	PIT_BRACKETS,
+	STORE_ORG_MODELS,
 	computePayslip,
 	computePersonalIncomeTax,
 } from "./domain/hrm-payroll";
@@ -35,6 +36,8 @@ export type {
 	PayslipComputation,
 	PayslipComputationInput,
 	Position,
+	StoreOrgConfig,
+	StoreOrgModel,
 	TaxBracket,
 } from "./domain/hrm-payroll";
 export { HRM_PAYROLL_PERMISSION } from "./presentation/http/permission";

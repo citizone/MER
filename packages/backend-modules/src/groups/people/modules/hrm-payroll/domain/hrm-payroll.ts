@@ -347,6 +347,28 @@ export interface PayrollRun {
 	updatedAt: number;
 }
 
+/**
+ * GAP-20: the tenant's store organisation model. `specialist` =
+ * each employee works one function (the classic department store);
+ * `all-in-one` = staff hold multiple job roles and switch context
+ * per shift (user-accounts owns that mechanism). HRM owns this
+ * declaration because it owns the org structure; consumers read
+ * the config and apply their side of the policy.
+ */
+export type StoreOrgModel = "specialist" | "all-in-one";
+
+export const STORE_ORG_MODELS: readonly StoreOrgModel[] = [
+	"specialist",
+	"all-in-one",
+];
+
+export interface StoreOrgConfig {
+	tenantId: string;
+	model: StoreOrgModel;
+	updatedAt: number;
+	updatedBy?: string;
+}
+
 /** Whole calendar days between two 'YYYY-MM-DD' dates, inclusive. */
 export function inclusiveDays(startDate: string, endDate: string): number {
 	const start = Date.parse(`${startDate}T00:00:00Z`);

@@ -2,10 +2,14 @@ import { createHash, randomBytes, randomUUID } from "node:crypto";
 import { ApiError, paginate, parsePageQuery } from "@mer/backend-platform";
 import type { AuditStore, PaginatedResult } from "@mer/backend-platform";
 import {
+	JOB_ROLE_NAMES,
+	JOB_ROLE_PERMISSIONS,
 	ROLE_PERMISSIONS,
 	copyProfile,
 	emptyProfile,
-	permissionsForRoles,
+	isJobRoleName,
+	permissionsForAccount,
+	permissionsForJobRoles,
 	roleRequiresMfa,
 	toAccountView,
 } from "../domain/account";
@@ -15,6 +19,7 @@ import type {
 	AccountSession,
 	AccountStatus,
 	AccountView,
+	JobRoleName,
 	PasswordCredential,
 	RoleName,
 	UserAccount,
@@ -47,6 +52,14 @@ export interface CredentialVerification {
 	/** True when the account must still complete the TOTP challenge. */
 	mfaRequired: boolean;
 	mfaEnabled: boolean;
+	/**
+	 * GAP-20: the account's platform roles and job roles, spelled out
+	 * at the top level so a sign-in client can build its menu without
+	 * a second call, plus the effective permission union.
+	 */
+	roles: RoleName[];
+	jobRoles: JobRoleName[];
+	effectivePermissions: string[];
 }
 
 /** One platform role with the permission set it resolves to (CORE-10-T1). */
@@ -54,6 +67,12 @@ export interface RolePermissionPreview {
 	role: RoleName;
 	permissions: string[];
 	mfaRequired: boolean;
+}
+
+/** One job role with the module permissions it carries (GAP-20). */
+export interface JobRolePermissionPreview {
+	jobRole: JobRoleName;
+	permissions: string[];
 }
 
 function hashToken(token: string): string {
@@ -171,7 +190,14 @@ export class UserAccountsService {
 	}
 
 	private refreshRoleDerivedFields(account: UserAccount): void {
-		account.permissions = permissionsForRoles(account.roles);
+		// GAP-20: the denormalized permission set is the effective
+		// union — platform roles plus job roles (the active context
+		// only, while a context switch is in force).
+		account.permissions = permissionsForAccount(
+			account.roles,
+			account.jobRoles ?? [],
+			account.activeJobRoles,
+		);
 		account.mfaRequired =
 			account.roles.some(roleRequiresMfa) && !account.mfa.enabled;
 	}
@@ -427,6 +453,13 @@ export class UserAccountsService {
 			credentialsVerified: true,
 			mfaRequired: account.mfaRequired,
 			mfaEnabled: account.mfa.enabled,
+			roles: [...account.roles],
+			jobRoles: [...(account.jobRoles ?? [])],
+			effectivePermissions: permissionsForAccount(
+				account.roles,
+				account.jobRoles ?? [],
+				account.activeJobRoles,
+			),
 		};
 	}
 
@@ -441,6 +474,165 @@ export class UserAccountsService {
 			permissions: [...ROLE_PERMISSIONS[role]],
 			mfaRequired: roleRequiresMfa(role),
 		}));
+	}
+
+	/** GAP-20: preview the module permissions each job role carries. */
+	listJobRolePermissions(): JobRolePermissionPreview[] {
+		return JOB_ROLE_NAMES.map((jobRole) => ({
+			jobRole,
+			permissions: [...JOB_ROLE_PERMISSIONS[jobRole]],
+		}));
+	}
+
+	/**
+	 * GAP-20: grant one job role to a staff account. An account may
+	 * hold several job roles (the "all-in-one" staff member); the
+	 * effective permissions are the union, recomputed on the record.
+	 * Recorded as a permission change in the audit trail.
+	 */
+	assignJobRole(
+		tenantId: string,
+		accountId: string,
+		jobRole: JobRoleName,
+		actorId: string = SYSTEM_ACTOR,
+	): AccountView {
+		const account = this.requireAccount(tenantId, accountId);
+		if (!isJobRoleName(jobRole)) {
+			throw new ApiError(
+				"INVALID_JOB_ROLE",
+				`Unknown job role: ${jobRole}`,
+				400,
+			);
+		}
+		if (account.kind !== "staff") {
+			throw new ApiError(
+				"JOB_ROLE_STAFF_ONLY",
+				"Job roles can only be held by staff accounts",
+				400,
+			);
+		}
+		const held = account.jobRoles ?? [];
+		if (!held.includes(jobRole)) account.jobRoles = [...held, jobRole];
+		this.refreshRoleDerivedFields(account);
+		account.updatedAt = this.now();
+		this.store.saveAccount(account);
+		this.emit(actorId, "permission.change", account, {
+			jobRole,
+			jobRoles: account.jobRoles,
+		});
+		return toAccountView(account);
+	}
+
+	/** GAP-20: revoke one job role (also drops it from an active context). */
+	removeJobRole(
+		tenantId: string,
+		accountId: string,
+		jobRole: JobRoleName,
+		actorId: string = SYSTEM_ACTOR,
+	): AccountView {
+		const account = this.requireAccount(tenantId, accountId);
+		if (!isJobRoleName(jobRole)) {
+			throw new ApiError(
+				"INVALID_JOB_ROLE",
+				`Unknown job role: ${jobRole}`,
+				400,
+			);
+		}
+		account.jobRoles = (account.jobRoles ?? []).filter(
+			(held) => held !== jobRole,
+		);
+		if (account.activeJobRoles) {
+			account.activeJobRoles = account.activeJobRoles.filter(
+				(held) => held !== jobRole,
+			);
+			if (account.activeJobRoles.length === 0)
+				account.activeJobRoles = undefined;
+		}
+		this.refreshRoleDerivedFields(account);
+		account.updatedAt = this.now();
+		this.store.saveAccount(account);
+		this.emit(actorId, "permission.change", account, {
+			removedJobRole: jobRole,
+			jobRoles: account.jobRoles,
+		});
+		return toAccountView(account);
+	}
+
+	/**
+	 * GAP-20: switch the account's active job-role context — the hat
+	 * the employee works under for this shift. The context must be a
+	 * subset of the held job roles; an empty list clears the context
+	 * (all held roles apply again). Every switch is written to the
+	 * audit trail, so who acted under which hat is reconstructable.
+	 */
+	switchRoleContext(
+		tenantId: string,
+		accountId: string,
+		activeJobRoles: JobRoleName[],
+		actorId: string = SYSTEM_ACTOR,
+	): AccountView {
+		const account = this.requireAccount(tenantId, accountId);
+		const held = account.jobRoles ?? [];
+		for (const jobRole of activeJobRoles) {
+			if (!isJobRoleName(jobRole)) {
+				throw new ApiError(
+					"INVALID_JOB_ROLE",
+					`Unknown job role: ${jobRole}`,
+					400,
+				);
+			}
+			if (!held.includes(jobRole)) {
+				throw new ApiError(
+					"JOB_ROLE_NOT_HELD",
+					`Account does not hold job role: ${jobRole}`,
+					400,
+				);
+			}
+		}
+		account.activeJobRoles =
+			activeJobRoles.length > 0 ? [...activeJobRoles] : undefined;
+		this.refreshRoleDerivedFields(account);
+		account.updatedAt = this.now();
+		this.store.saveAccount(account);
+		this.emit(actorId, "user-account.role-context-switched", account, {
+			activeJobRoles: account.activeJobRoles ?? [],
+			jobRoles: held,
+		});
+		return toAccountView(account);
+	}
+
+	/**
+	 * GAP-20: the account's effective permission view — the union
+	 * with and without the active context, so a caller can see both
+	 * what the employee can do right now and everything they hold.
+	 */
+	getEffectivePermissions(
+		tenantId: string,
+		accountId: string,
+	): {
+		accountId: string;
+		roles: RoleName[];
+		jobRoles: JobRoleName[];
+		activeJobRoles?: JobRoleName[];
+		permissions: string[];
+		allHeldPermissions: string[];
+	} {
+		const account = this.requireAccount(tenantId, accountId);
+		const jobRoles = account.jobRoles ?? [];
+		return {
+			accountId: account.id,
+			roles: [...account.roles],
+			jobRoles: [...jobRoles],
+			activeJobRoles: account.activeJobRoles
+				? [...account.activeJobRoles]
+				: undefined,
+			permissions: permissionsForAccount(
+				account.roles,
+				jobRoles,
+				account.activeJobRoles,
+			),
+			allHeldPermissions: permissionsForAccount(account.roles, jobRoles),
+		};
 	}
 
 	activate(

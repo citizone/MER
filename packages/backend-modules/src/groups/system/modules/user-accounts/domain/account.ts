@@ -43,6 +43,105 @@ export function permissionsForRoles(roles: readonly RoleName[]): string[] {
 }
 
 /**
+ * GAP-20: job roles — the functional hats one staff member wears in
+ * the store (a cashier who also works the warehouse, a technician
+ * who also sells). Job roles are separate from the platform RBAC
+ * roles above: platform roles govern account administration, job
+ * roles carry the day-to-day module permissions, using the real
+ * `<module>.read/.manage` strings the module controllers declare.
+ * One account may hold several job roles; its effective permission
+ * set is the union over platform roles + held job roles — or, while
+ * a role context is active (the employee "clocked in" to one hat
+ * for this shift), platform roles + the ACTIVE job roles only.
+ */
+export type JobRoleName =
+	| "cashier"
+	| "salesperson"
+	| "warehouse"
+	| "technician"
+	| "store-manager"
+	| "accountant";
+
+export const JOB_ROLE_NAMES: readonly JobRoleName[] = [
+	"cashier",
+	"salesperson",
+	"warehouse",
+	"technician",
+	"store-manager",
+	"accountant",
+];
+
+export const JOB_ROLE_PERMISSIONS: Record<JobRoleName, readonly string[]> = {
+	cashier: ["pos-sales.read", "pos-sales.manage", "customer-crm.read"],
+	salesperson: [
+		"pos-sales.read",
+		"pos-sales.manage",
+		"customer-crm.read",
+		"customer-crm.manage",
+		"catalog.product.read",
+	],
+	warehouse: [
+		"catalog-inventory.read",
+		"catalog-inventory.manage",
+		"purchasing.read",
+	],
+	technician: [
+		"support-warranty.read",
+		"support-warranty.manage",
+		"catalog.product.read",
+	],
+	"store-manager": [
+		"pos-sales.read",
+		"pos-sales.manage",
+		"catalog-inventory.read",
+		"catalog-inventory.manage",
+		"customer-crm.read",
+		"customer-crm.manage",
+		"hrm-payroll.read",
+		"support-warranty.read",
+	],
+	accountant: [
+		"accounting.read",
+		"accounting.manage",
+		"finance-receivables.read",
+		"finance-receivables.manage",
+	],
+};
+
+export function isJobRoleName(value: string): value is JobRoleName {
+	return (JOB_ROLE_NAMES as readonly string[]).includes(value);
+}
+
+export function permissionsForJobRoles(
+	jobRoles: readonly JobRoleName[],
+): string[] {
+	const permissions = new Set<string>();
+	for (const role of jobRoles) {
+		for (const permission of JOB_ROLE_PERMISSIONS[role])
+			permissions.add(permission);
+	}
+	return [...permissions].sort();
+}
+
+/**
+ * The full effective permission set of an account: platform roles ∪
+ * job roles. When `activeJobRoles` is provided (a role context is
+ * set), only those job roles contribute — platform roles always do.
+ */
+export function permissionsForAccount(
+	roles: readonly RoleName[],
+	jobRoles: readonly JobRoleName[],
+	activeJobRoles?: readonly JobRoleName[],
+): string[] {
+	const contributing = activeJobRoles ?? jobRoles;
+	const permissions = new Set<string>([
+		...permissionsForRoles(roles),
+		...permissionsForJobRoles(contributing),
+	]);
+	return [...permissions].sort();
+}
+
+/**
  * Self-service profile & preferences (USR-03): presentation and
  * notification choices the account owner controls. Kept apart from the
  * identity fields (email, roles) that only admins change.
@@ -88,6 +187,18 @@ export interface UserAccount {
 	email: string;
 	displayName: string;
 	roles: RoleName[];
+	/**
+	 * GAP-20: functional job roles the staff member holds (cashier,
+	 * warehouse, …). Additive to the platform roles; default empty.
+	 */
+	jobRoles?: JobRoleName[];
+	/**
+	 * GAP-20: the job-role context currently in force for this
+	 * account (subset of jobRoles). When set, effective permissions
+	 * are computed from these roles only (plus platform roles).
+	 * Undefined means no context switch — all held job roles apply.
+	 */
+	activeJobRoles?: JobRoleName[];
 	/** Derived from roles via ROLE_PERMISSIONS; kept denormalized for sessions. */
 	permissions: string[];
 	/** True when a held role requires MFA but enrolment is not complete. */
@@ -136,6 +247,10 @@ export interface AccountView {
 	email: string;
 	displayName: string;
 	roles: RoleName[];
+	/** GAP-20: job roles held by the account (empty for non-staff). */
+	jobRoles: JobRoleName[];
+	/** GAP-20: active job-role context, when one is switched on. */
+	activeJobRoles?: JobRoleName[];
 	permissions: string[];
 	mfaRequired: boolean;
 	mfaEnabled: boolean;
@@ -155,6 +270,10 @@ export function toAccountView(account: UserAccount): AccountView {
 		email: account.email,
 		displayName: account.displayName,
 		roles: [...account.roles],
+		jobRoles: [...(account.jobRoles ?? [])],
+		activeJobRoles: account.activeJobRoles
+			? [...account.activeJobRoles]
+			: undefined,
 		permissions: [...account.permissions],
 		mfaRequired: account.mfaRequired,
 		mfaEnabled: account.mfa.enabled,
