@@ -894,6 +894,58 @@ export class ManageProducts {
 		return undefined
 	}
 
+	/**
+	 * Phase-2 Batch 10: resolve one SKU to the catalog facts the
+	 * inventory surfaces need — display name and category for the
+	 * INV-EXPIRY-01 per-category thresholds, name + price for the
+	 * INV-BARCODE-01 label payloads. Same lookup order as
+	 * resolveSkuCondition (product first, then variant; a variant
+	 * resolves its name/category through its parent product and
+	 * contributes its own price). Returns undefined when the SKU is
+	 * unknown to the catalog.
+	 */
+	async resolveSkuCatalogInfo(
+		tenantId: string,
+		sku: string,
+	): Promise<
+		| {
+				productId: string;
+				variantId?: string;
+				name: string;
+				categoryId?: string;
+				price?: number;
+		  }
+		| undefined
+	> {
+		const normalized = normalizeSku(assertNonEmptyString(sku, "sku"))
+		const product = await this.products.findBySku(tenantId, normalized)
+		if (product) {
+			return {
+				productId: product.id,
+				name: product.name,
+				categoryId: product.categoryId,
+			}
+		}
+		const variant = await this.products.findVariantBySku(
+			tenantId,
+			normalized,
+		)
+		if (variant) {
+			const parent = await this.products.getById(
+				tenantId,
+				variant.productId,
+			)
+			return {
+				productId: variant.productId,
+				variantId: variant.id,
+				name: parent?.name ?? variant.sku,
+				categoryId: parent?.categoryId,
+				price: variant.price,
+			}
+		}
+		return undefined
+	}
+
 	private async requireVariant(
 		tenantId: string,
 		productId: string,
