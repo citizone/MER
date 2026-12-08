@@ -239,9 +239,9 @@ test("check-ins snapshot the target in force and target changes are versioned (S
 	);
 	assert.equal(updated.target, 120);
 	assert.equal(updated.targetHistory.length, 2);
-	assert.equal(updated.targetHistory[0].target, 100);
-	assert.equal(updated.targetHistory[1].target, 120);
-	assert.equal(updated.targetHistory[1].reason, "Board raised the bar");
+	assert.equal(updated.targetHistory[0]!.target, 100);
+	assert.equal(updated.targetHistory[1]!.target, 120);
+	assert.equal(updated.targetHistory[1]!.reason, "Board raised the bar");
 	const second = s.okr.recordCheckIn(T, kr.id, {
 		value: 60,
 		confidence: 0.5,
@@ -416,8 +416,8 @@ test("approval decisions delegate to documents-approvals and change state only t
 	});
 	const inbox = s.executive.listApprovals(T, { approverId: "boss-1" });
 	assert.equal(inbox.length, 1);
-	assert.equal(inbox[0].documentTitle, "PO approval");
-	assert.ok(inbox[0].deeplink.includes(document.id));
+	assert.equal(inbox[0]!.documentTitle, "PO approval");
+	assert.ok(inbox[0]!.deeplink.includes(document.id));
 	// Reading the inbox does not change the source document.
 	assert.equal(s.documents.getDocument(T, document.id).status, "in-approval");
 	// Another person cannot decide boss-1's step (enforced by the owner module).

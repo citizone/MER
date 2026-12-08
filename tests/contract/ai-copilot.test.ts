@@ -343,10 +343,10 @@ test("ask answers from POS figures and logs the query; payroll scope is blocked 
 	});
 	assert.equal(answer.figures.revenue, 550000);
 	assert.equal(answer.figures.orderCount, 2);
-	assert.equal(answer.sources[0].module, "pos-sales");
+	assert.equal(answer.sources[0]!.module, "pos-sales");
 	const logs = s.ai.listAuditLog(TENANT, { kind: "ask" });
 	assert.equal(logs.total, 1);
-	assert.equal(logs.items[0].blocked, false);
+	assert.equal(logs.items[0]!.blocked, false);
 	throwsCode(
 		() =>
 			s.ai.ask(TENANT, {
@@ -361,7 +361,7 @@ test("ask answers from POS figures and logs the query; payroll scope is blocked 
 		blocked: true,
 	});
 	assert.equal(blockedLogs.total, 1);
-	assert.equal(blockedLogs.items[0].scope, "payroll");
+	assert.equal(blockedLogs.items[0]!.scope, "payroll");
 });
 
 test("anomaly scan fires on a planted revenue drop and publishes the event (AIC-06)", () => {

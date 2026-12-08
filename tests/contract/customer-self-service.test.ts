@@ -212,7 +212,7 @@ test("self-service accounts isolate customers from each other (CSS-01/CSS-09)", 
 		"SN-A-001",
 	);
 	assert.equal(ownWarranty.length, 1);
-	assert.equal(ownWarranty[0].coverage, "in-warranty");
+	assert.equal(ownWarranty[0]!.coverage, "in-warranty");
 	// CSS-07: A tunes notification channels per topic; the choice is
 	// stored on A's account only, and unknown topics/channels are
 	// rejected instead of silently muting a channel.
@@ -520,9 +520,9 @@ test("winback targets only inactive customers and stops on reactivation (CRM-WIN
 	assert.equal(run.targeted, 1);
 	assert.equal(run.sent, 1);
 	assert.equal(s.winbackNotifier.sent.length, 1);
-	assert.equal(s.winbackNotifier.sent[0].customerId, inactive.id);
-	assert.match(s.winbackNotifier.sent[0].message, /Inactive Ivan/);
-	assert.match(s.winbackNotifier.sent[0].message, /100 days/);
+	assert.equal(s.winbackNotifier.sent[0]!.customerId, inactive.id);
+	assert.match(s.winbackNotifier.sent[0]!.message, /Inactive Ivan/);
+	assert.match(s.winbackNotifier.sent[0]!.message, /100 days/);
 	// A second run does not contact the same customer again.
 	const rerun = s.crm.runWinbackCampaign(TENANT, campaign.id, { now });
 	assert.equal(rerun.sent, 0);
@@ -551,7 +551,7 @@ test("winback targets only inactive customers and stops on reactivation (CRM-WIN
 	await s.outbox.dispatchPending();
 	const outreaches = s.crm.listWinbackOutreaches(TENANT, campaign.id);
 	assert.equal(outreaches.total, 1);
-	assert.equal(outreaches.items[0].status, "reactivated");
+	assert.equal(outreaches.items[0]!.status, "reactivated");
 });
 
 test("price drift is detected and corrected per policy, with a change log (OMNI-PRICE-01)", async () => {
@@ -606,9 +606,9 @@ test("price drift is detected and corrected per policy, with a change log (OMNI-
 		(entry) => entry.source === "price-sync",
 	);
 	assert.equal(syncEntries.length, 1);
-	assert.equal(syncEntries[0].oldPrice, 900_000);
-	assert.equal(syncEntries[0].newPrice, 1_000_000);
-	assert.equal(syncEntries[0].runId, applyRun.id);
+	assert.equal(syncEntries[0]!.oldPrice, 900_000);
+	assert.equal(syncEntries[0]!.newPrice, 1_000_000);
+	assert.equal(syncEntries[0]!.runId, applyRun.id);
 	// After correction the drift report is clean for SKU-1.
 	const after = await s.omni.getPriceDrift(TENANT, {
 		channelId: channel.id,

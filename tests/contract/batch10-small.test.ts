@@ -202,8 +202,8 @@ test("INV-EXPIRY-01: expiry buckets, per-category thresholds, FEFO order and the
 		["L-OLD", "L-NEAR"],
 	);
 	assert.deepEqual(report.counts, { expired: 1, expiring: 1 });
-	assert.equal(report.rows[0].bucket, "expired");
-	assert.equal(report.rows[1].daysToExpiry, 5);
+	assert.equal(report.rows[0]!.bucket, "expired");
+	assert.equal(report.rows[1]!.daysToExpiry, 5);
 
 	// The scan emits one warning per lot and never repeats itself.
 	const scan = await s.inventory.scanExpiryWarnings(
@@ -247,7 +247,7 @@ test("INV-EXPIRY-01: expiry buckets, per-category thresholds, FEFO order and the
 		widened.rows.map((row) => row.lotCode),
 		["L-OLD", "L-NEAR"],
 	);
-	assert.equal(widened.rows[1].thresholdDays, 7);
+	assert.equal(widened.rows[1]!.thresholdDays, 7);
 
 	// FEFO: earliest live lot first, expired stock skipped, the
 	// untracked/lotless remainder reported as shortfall.
@@ -352,19 +352,19 @@ test("INV-BARCODE-01: label jobs carry stable codes, the right SKUs/copies, and 
 	});
 	assert.equal(job.number, "LBL-0001");
 	assert.equal(job.totalLabels, 5);
-	assert.equal(job.items[0].name, "Instant noodles");
-	assert.equal(job.items[0].price, 12_000);
-	assert.equal(job.items[0].copies, 2);
-	assert.equal(job.items[1].copies, 3);
+	assert.equal(job.items[0]!.name, "Instant noodles");
+	assert.equal(job.items[0]!.price, 12_000);
+	assert.equal(job.items[0]!.copies, 2);
+	assert.equal(job.items[1]!.copies, 3);
 	// The payload is ZPL: one block per item, the barcode and the
 	// copy count inside, the SKU + price footer from the template.
 	assert.equal(job.payload.match(/\^XA/g)?.length, 2);
-	assert.ok(job.payload.includes(`^FD${job.items[0].barcode}^FS`));
+	assert.ok(job.payload.includes(`^FD${job.items[0]!.barcode}^FS`));
 	assert.ok(job.payload.includes("^PQ2"));
 	assert.ok(job.payload.includes("^PQ3"));
 	assert.ok(job.payload.includes("NOODLE-SPICY"));
 	assert.ok(job.payload.includes("12000 VND"));
-	assert.notEqual(job.items[0].barcode, job.items[1].barcode);
+	assert.notEqual(job.items[0]!.barcode, job.items[1]!.barcode);
 
 	// Reprinting the same goods mints no new codes.
 	const reprint = await s.labels.createPrintJob(TENANT, {
@@ -378,7 +378,7 @@ test("INV-BARCODE-01: label jobs carry stable codes, the right SKUs/copies, and 
 	);
 
 	// A scan resolves back to the variant behind the code.
-	const scanned = await s.labels.lookupBarcode(TENANT, job.items[0].barcode);
+	const scanned = await s.labels.lookupBarcode(TENANT, job.items[0]!.barcode);
 	assert.equal(scanned.sku, "NOODLE-SPICY");
 	assert.equal(scanned.name, "Instant noodles");
 	assert.equal(scanned.price, 12_000);
@@ -638,8 +638,8 @@ test("EINV-CASHREG-01: register batches match POS sales and a retry never double
 	assert.equal(retried.attempts, 2);
 	assert.equal(retried.total, 242_000);
 	assert.equal(transmissions.length, 1);
-	assert.equal(transmissions[0].key, `REG-02:${today}:${today}`);
-	assert.deepEqual(transmissions[0].payload, retried.payload);
+	assert.equal(transmissions[0]!.key, `REG-02:${today}:${today}`);
+	assert.deepEqual(transmissions[0]!.payload, retried.payload);
 
 	// Retrying a transmitted batch is a no-op, and the transmission
 	// event fired exactly once.

@@ -120,10 +120,10 @@ test("phase-2 batch 2: rate quote picks the cheapest matching carrier and carrie
 	});
 	assert.equal(quotes.length, 2);
 	// ghtk: 20000 + 1000*10 + 5000*2 = 40000 beats ghn: 30000 + 2000*10 = 50000.
-	assert.equal(quotes[0].carrierId, ghtk.id);
-	assert.equal(quotes[0].fee, 40000);
-	assert.equal(quotes[1].carrierId, ghn.id);
-	assert.equal(quotes[1].fee, 50000);
+	assert.equal(quotes[0]!.carrierId, ghtk.id);
+	assert.equal(quotes[0]!.fee, 40000);
+	assert.equal(quotes[1]!.carrierId, ghn.id);
+	assert.equal(quotes[1]!.fee, 50000);
 	// GAP-10 platform table: 15000 + 1000*10 = 25000 with a 24h promise.
 	assert.equal(platformFee?.fee, 25000);
 	assert.equal(platformFee?.promisedHours, 24);
@@ -148,14 +148,14 @@ test("phase-2 batch 2: shipment lifecycle, COD reconciliation with a difference,
 	const [dispatched] = s.logistics.bulkDispatch(TENANT, {
 		shipmentIds: [shipment.id],
 	});
-	assert.equal(dispatched.status, "dispatched");
-	assert.equal(dispatched.trackingCode, "GHTK-SH-0001");
+	assert.equal(dispatched!.status, "dispatched");
+	assert.equal(dispatched!.trackingCode, "GHTK-SH-0001");
 
 	const batch = s.logistics.createLabelBatch(TENANT, {
 		shipmentIds: [shipment.id],
 	});
 	assert.equal(batch.labels.length, 1);
-	assert.equal(batch.labels[0].trackingCode, "GHTK-SH-0001");
+	assert.equal(batch.labels[0]!.trackingCode, "GHTK-SH-0001");
 
 	const inTransit = s.logistics.ingestCarrierWebhook(TENANT, "ghtk", {
 		eventId: "wh-1",
@@ -261,7 +261,7 @@ test("phase-2 batch 2: webhook replay is idempotent and terminal shipments ignor
 	const [dispatched] = s.logistics.bulkDispatch(TENANT, {
 		shipmentIds: [shipment.id],
 	});
-	const trackingCode = dispatched.trackingCode!;
+	const trackingCode = dispatched!.trackingCode!;
 	s.logistics.ingestCarrierWebhook(TENANT, "ghtk", {
 		eventId: "wh-final",
 		trackingCode,

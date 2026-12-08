@@ -95,9 +95,9 @@ test("sitemap splits at the configured limit and keeps lastmod + image titles", 
 		],
 	);
 	assert.ok(result.indexXml.includes("sitemap-products-3.xml"));
-	assert.ok(productFiles[0].xml.includes(new Date(NOW + 1).toISOString()));
+	assert.ok(productFiles[0]!.xml.includes(new Date(NOW + 1).toISOString()));
 	assert.ok(
-		productFiles[0].xml.includes("<image:title>Áo thun</image:title>"),
+		productFiles[0]!.xml.includes("<image:title>Áo thun</image:title>"),
 	);
 	const tagFile = result.files.find(
 		(file) => file.name === "sitemap-tags.xml",
@@ -135,9 +135,9 @@ test("merchant feed emits required g: fields, escapes XML and reports identifier
 	});
 	assert.deepEqual(feed.includedProductIds, ["p1"]);
 	assert.equal(feed.problems.length, 1);
-	assert.equal(feed.problems[0].productId, "p2");
+	assert.equal(feed.problems[0]!.productId, "p2");
 	assert.ok(
-		feed.problems[0].errors.some((error) => error.includes("gtin or mpn")),
+		feed.problems[0]!.errors.some((error) => error.includes("gtin or mpn")),
 	);
 	assert.ok(feed.xml.includes("<g:id>AT-001</g:id>"));
 	assert.ok(feed.xml.includes("<g:price>123000.00 VND</g:price>"));

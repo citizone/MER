@@ -165,7 +165,7 @@ test("report run aggregates seeded sales with drill-down sources (DATA-01/02/03)
 	assert.equal(s.reporting.runReport(T, ordersDef.id, {}).value, 3);
 	const metrics = s.reporting.getMetrics(T, { metric: "sales.total" });
 	assert.equal(metrics.length, 1);
-	assert.equal(metrics[0].value, 3_850_000);
+	assert.equal(metrics[0]!.value, 3_850_000);
 });
 
 test("alert rules group occurrences, dedupe inside cooldown and retrigger after it (DATA-11/NC01)", () => {
@@ -224,10 +224,10 @@ test("alert rules group occurrences, dedupe inside cooldown and retrigger after 
 	assert.equal(eventCount(s, T, "reporting.alert-triggered"), 4);
 	assert.equal(s.notifier.sent.length, 4);
 	const patientNow = s.reporting.listInstances(T, { ruleId: patient.id })
-		.items[0];
+		.items[0]!;
 	assert.equal(patientNow.occurrenceCount, 2);
 	const eagerNow = s.reporting.listInstances(T, { ruleId: eager.id })
-		.items[0];
+		.items[0]!;
 	assert.equal(eagerNow.occurrenceCount, 2);
 	assert.equal(s.reporting.listInstances(T, {}).total, 3);
 
@@ -281,12 +281,12 @@ test("scheduled reports generate, deliver and log exactly once per slot (DATA-10
 	});
 	const due = s.reporting.runDueSchedules(T, {});
 	assert.equal(due.runs.length, 1);
-	assert.equal(due.runs[0].value, 220_000);
+	assert.equal(due.runs[0]!.value, 220_000);
 	assert.equal(due.schedules.length, 1);
-	assert.equal(due.schedules[0].deliveryLog.length, 1);
-	assert.equal(due.schedules[0].deliveryLog[0].delivered, true);
-	assert.equal(due.schedules[0].lastRunId, due.runs[0].id);
-	assert.ok(due.schedules[0].nextRunAt > Date.now());
+	assert.equal(due.schedules[0]!.deliveryLog.length, 1);
+	assert.equal(due.schedules[0]!.deliveryLog[0]!.delivered, true);
+	assert.equal(due.schedules[0]!.lastRunId, due.runs[0]!.id);
+	assert.ok(due.schedules[0]!.nextRunAt > Date.now());
 	assert.equal(
 		s.notifier.sent.filter((entry) =>
 			entry.subject.includes("Morning sales mail"),
@@ -464,8 +464,8 @@ test("KPI values carry period comparison and the data-quality block (BI-01/06/08
 	assert.equal(value.deltaPct, 25);
 	assert.equal(value.quality.coveragePct, 100);
 	assert.equal(value.quality.freshnessMinutes, 0);
-	assert.equal(value.quality.sources[0].name, "accounting");
-	assert.equal(value.quality.sources[0].status, "ok");
+	assert.equal(value.quality.sources[0]!.name, "accounting");
+	assert.equal(value.quality.sources[0]!.status, "ok");
 });
 
 test("sales KPI reconciles POS totals against the revenue ledger (BI-08-T2)", () => {
