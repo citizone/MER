@@ -351,6 +351,24 @@ export const ROUTE_INVENTORY: Record<string, RouteEntry[]> = {
             "catalog.product.manage",
             "gap-1",
         ),
+        route(
+            "GET",
+            "/orgs/:orgId/products/search",
+            "catalog.product.read",
+            "phase-2",
+        ),
+        route(
+            "GET",
+            "/orgs/:orgId/products/facets",
+            "catalog.product.read",
+            "phase-2",
+        ),
+        route(
+            "POST",
+            "/orgs/:orgId/products/:productId/build-quote",
+            "catalog.product.read",
+            "phase-2",
+        ),
     ],
     "architecture-operations": [
         route(
@@ -523,6 +541,36 @@ export const ROUTE_INVENTORY: Record<string, RouteEntry[]> = {
         route(
             "GET",
             "/orgs/:orgId/user-accounts/roles",
+            "user-accounts.read",
+            "phase-2",
+        ),
+        route(
+            "GET",
+            "/orgs/:orgId/user-accounts/job-roles",
+            "user-accounts.read",
+            "phase-2",
+        ),
+        route(
+            "POST",
+            "/orgs/:orgId/user-accounts/:accountId/job-roles",
+            "user-accounts.manage",
+            "phase-2",
+        ),
+        route(
+            "DELETE",
+            "/orgs/:orgId/user-accounts/:accountId/job-roles/:jobRole",
+            "user-accounts.manage",
+            "phase-2",
+        ),
+        route(
+            "POST",
+            "/orgs/:orgId/user-accounts/:accountId/role-context",
+            "user-accounts.manage",
+            "phase-2",
+        ),
+        route(
+            "GET",
+            "/orgs/:orgId/user-accounts/:accountId/effective-permissions",
             "user-accounts.read",
             "phase-2",
         ),
@@ -745,6 +793,66 @@ export const ROUTE_INVENTORY: Record<string, RouteEntry[]> = {
             "customer-crm.read",
             "phase-2",
         ),
+        route(
+            "POST",
+            "/orgs/:orgId/customers/chains",
+            "customer-crm.manage",
+            "phase-2",
+        ),
+        route(
+            "GET",
+            "/orgs/:orgId/customers/chains/:chainId",
+            "customer-crm.read",
+            "phase-2",
+        ),
+        route(
+            "GET",
+            "/orgs/:orgId/customers/chains/:chainId/settlement",
+            "customer-crm.read",
+            "phase-2",
+        ),
+        route(
+            "GET",
+            "/orgs/:orgId/customers/chains/:chainId/transfers",
+            "customer-crm.read",
+            "phase-2",
+        ),
+        route(
+            "GET",
+            "/orgs/:orgId/customers/:customerId/chain-points",
+            "customer-crm.read",
+            "phase-2",
+        ),
+        route(
+            "POST",
+            "/orgs/:orgId/customers/:customerId/chain-points/transfer",
+            "customer-crm.manage",
+            "phase-2",
+        ),
+        route(
+            "POST",
+            "/orgs/:orgId/customers/:customerId/chain-points/spend",
+            "customer-crm.manage",
+            "phase-2",
+        ),
+        route(
+            "POST",
+            "/orgs/:orgId/customers/:customerId/chain-vouchers",
+            "customer-crm.manage",
+            "phase-2",
+        ),
+        route(
+            "GET",
+            "/orgs/:orgId/customers/:customerId/voucher-wallet",
+            "customer-crm.read",
+            "phase-2",
+        ),
+        route(
+            "POST",
+            "/orgs/:orgId/customers/:customerId/voucher-wallet/:voucherId/redeem",
+            "customer-crm.manage",
+            "phase-2",
+        ),
     ],
     "customer-self-service": [
         route("POST", "/orgs/:orgId/self-service/accounts", "self-service.manage", "phase-2"),
@@ -897,6 +1005,36 @@ export const ROUTE_INVENTORY: Record<string, RouteEntry[]> = {
             "GET",
             "/orgs/:orgId/pos/products/:productId/upsell-suggestions",
             "pos-sales.read",
+            "phase-2",
+        ),
+        route(
+            "POST",
+            "/orgs/:orgId/pos/build-orders",
+            "pos-sales.manage",
+            "phase-2",
+        ),
+        route(
+            "GET",
+            "/orgs/:orgId/pos/build-orders",
+            "pos-sales.read",
+            "phase-2",
+        ),
+        route(
+            "GET",
+            "/orgs/:orgId/pos/build-orders/:buildOrderId",
+            "pos-sales.read",
+            "phase-2",
+        ),
+        route(
+            "POST",
+            "/orgs/:orgId/pos/build-orders/:buildOrderId/complete",
+            "pos-sales.manage",
+            "phase-2",
+        ),
+        route(
+            "POST",
+            "/orgs/:orgId/pos/build-orders/:buildOrderId/cancel",
+            "pos-sales.manage",
             "phase-2",
         ),
     ],
@@ -1323,6 +1461,54 @@ export const ROUTE_INVENTORY: Record<string, RouteEntry[]> = {
             "finance-receivables.read",
             "phase-2",
         ),
+        route(
+            "POST",
+            "/orgs/:orgId/finance/agency-partners",
+            "finance-receivables.manage",
+            "phase-2",
+        ),
+        route(
+            "GET",
+            "/orgs/:orgId/finance/agency-partners",
+            "finance-receivables.read",
+            "phase-2",
+        ),
+        route(
+            "GET",
+            "/orgs/:orgId/finance/agency-partners/:partnerId",
+            "finance-receivables.read",
+            "phase-2",
+        ),
+        route(
+            "PATCH",
+            "/orgs/:orgId/finance/agency-partners/:partnerId",
+            "finance-receivables.manage",
+            "phase-2",
+        ),
+        route(
+            "POST",
+            "/orgs/:orgId/finance/agency-collections",
+            "finance-receivables.manage",
+            "phase-2",
+        ),
+        route(
+            "GET",
+            "/orgs/:orgId/finance/agency-collections",
+            "finance-receivables.read",
+            "phase-2",
+        ),
+        route(
+            "POST",
+            "/orgs/:orgId/finance/agency-settlements",
+            "finance-receivables.manage",
+            "phase-2",
+        ),
+        route(
+            "GET",
+            "/orgs/:orgId/finance/agency-settlements",
+            "finance-receivables.read",
+            "phase-2",
+        ),
     ],
     omnichannel: [
         route(
@@ -1715,6 +1901,18 @@ export const ROUTE_INVENTORY: Record<string, RouteEntry[]> = {
             "hrm-payroll.manage",
             "phase-2",
         ),
+        route(
+            "GET",
+            "/orgs/:orgId/hrm/store-org-config",
+            "hrm-payroll.read",
+            "phase-2",
+        ),
+        route(
+            "PUT",
+            "/orgs/:orgId/hrm/store-org-config",
+            "hrm-payroll.manage",
+            "phase-2",
+        ),
     ],
     performance: [
         route(
@@ -2048,6 +2246,12 @@ export const ROUTE_INVENTORY: Record<string, RouteEntry[]> = {
             "/orgs/:orgId/companies/:companyId/subsidiaries",
             "multi-company.read",
             "batch-3",
+        ),
+        route(
+            "POST",
+            "/orgs/:orgId/companies/points-settlements",
+            "multi-company.manage",
+            "phase-2",
         ),
     ],
     "services-booking": [
