@@ -15,7 +15,7 @@ Never invent them; each row says where the real value comes from.
 
 ## 1. Host records — the domain architecture (ARCH-18..21)
 
-All five hosts point at the production server. `A` records are the
+All five web hosts point at the production server. The table also lists a sixth host, `db` — it is NOT a website (see its row). `A` records are the
 canonical form; a `CNAME` to the apex is acceptable for the four
 subdomains if the provider prefers it — pick ONE form per host and
 keep the inventory honest about which.
@@ -28,6 +28,7 @@ keep the inventory honest about which.
 | `admin.mercms.shop` | A | `<SERVER_IPV4>` | 3600 | Admin console (noindex) | ARCH-19 |
 | `api.mercms.shop` | A | `<SERVER_IPV4>` | 3600 | REST API gateway (noindex) | ARCH-20 |
 | `docs.mercms.shop` | A | `<SERVER_IPV4>` | 3600 | Public documentation | ARCH-21 |
+| `db.mercms.shop` | A | `<SERVER_IPV4>` | 3600 | Remote dev-database endpoint (ARCH-28): PostgreSQL over TLS on `MER_DB_PORT` (default 15432) for the laptop local-dev mode. **NOT a website** — no HTTP service answers for this name; it exists so the TLS certificate can be verified against it. It must never appear in a sitemap, a robots file, or any search index | ARCH-28 |
 
 ## 2. TLS — DNS-01 challenge (ARCH-22)
 
@@ -75,6 +76,7 @@ lookups) — all three must pass before the rollout step counts as done.
   `test.`, `old.`, `dev.` pointing at retired servers) — orphan
   subdomains are an attack surface; the quarterly review deletes
   them or documents their owner here.
+- `db.mercms.shop` in any sitemap, `robots.txt`, or search index — it is a PostgreSQL endpoint (ARCH-28), not a web host; indexing rules (PSEO-23) apply to web hosts only, and this name must stay out of every SEO surface.
 - Wildcard `*` A records: MER does NOT use a DNS wildcard (the
   wildcard exists only in the TLS certificate). A DNS wildcard
   would make every typo subdomain resolve to the server.

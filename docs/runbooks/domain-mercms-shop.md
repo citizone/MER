@@ -221,6 +221,33 @@ dashboard), verify with `dig` + an external checker, and log each
 record. Follow the DMARC rollout steps in the inventory — never
 jump straight to `p=reject`.
 
+## Remote dev database + laptop local dev (ARCH-28 / ARCH-29)
+
+The domain architecture has a sixth name, `db.mercms.shop`, which
+is NOT a website: it is the TLS name for reaching PostgreSQL on
+this server from William's laptop (the wildcard certificate covers
+it), for the laptop local-dev mode. One-time setup:
+
+1. **[registrar]** Add the `db` A record (docs/dns-inventory.md §1).
+2. **[server]** In `.env`, set `MER_DB_PORT` (default 15432) and a
+   generated `MER_DEV_DB_PASSWORD` — it must differ from
+   `POSTGRES_PASSWORD` (the bootstrap script enforces this).
+3. **[server]** Recreate db WITH the opt-in overlay, then bootstrap
+   the isolated dev database:
+
+   ```bash
+   docker compose -f compose.yaml -f compose.prod.yaml -f compose.db-access.yaml up -d db
+   bash infra/scripts/init-dev-db.sh
+   ```
+
+4. **[laptop]** Follow `docs/runbooks/local-dev-laptop.md`.
+
+Production data is not reachable with the dev credentials:
+privileges grant mer_dev nothing on the production database, and
+`infra/postgres/pg_hba.conf` pins mer_dev to the mer_dev database
+with TLS mandatory. The full design is commented in
+`compose.db-access.yaml` and `infra/postgres/pg_hba.conf`.
+
 ## Decisions still open (William)
 
 - **Admin IP/VPN restriction** (ARCH-19): the hook is ready
