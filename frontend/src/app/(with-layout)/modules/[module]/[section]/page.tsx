@@ -13,6 +13,12 @@ import WarehouseSection from "@/components/mer/warehouse/WarehouseSection";
 import DeliverySection from "@/components/mer/delivery/DeliverySection";
 import LogisticsSection from "@/components/mer/logistics/LogisticsSection";
 import SupplierPortalSection from "@/components/mer/supplierPortal/SupplierPortalSection";
+import PimSection from "@/components/mer/pim/PimSection";
+import HrmSection from "@/components/mer/hrm/HrmSection";
+import PerformanceSection from "@/components/mer/performance/PerformanceSection";
+import ProjectsSection from "@/components/mer/projects/ProjectsSection";
+import DocumentsSection from "@/components/mer/documents/DocumentsSection";
+import B2bSection from "@/components/mer/b2b/B2bSection";
 import ModulePlaceholder from "@/components/mer/ModulePlaceholder";
 import { findSubmenu } from "@/config/module-menus";
 
@@ -69,6 +75,24 @@ export default async function ModuleSectionPage({
   }
   if (slug === "supplier-portal") {
     return <SupplierPortalSection section={section} />;
+  }
+  if (slug === "product-pim") {
+    return <PimSection section={section} />;
+  }
+  if (slug === "hrm-payroll") {
+    return <HrmSection section={section} />;
+  }
+  if (slug === "performance") {
+    return <PerformanceSection section={section} />;
+  }
+  if (slug === "projects-tasks") {
+    return <ProjectsSection section={section} />;
+  }
+  if (slug === "documents-approvals") {
+    return <DocumentsSection section={section} />;
+  }
+  if (slug === "b2b-sales") {
+    return <B2bSection section={section} />;
   }
   return (
     <ModulePlaceholder module={found.module} submenu={found.submenu} />

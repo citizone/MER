@@ -4,8 +4,8 @@
 // DO NOT EDIT BY HAND. To change a label or a kind, edit the generator's
 // MODULE_META / RESOURCE_LABELS / RESOURCE_KIND tables and re-run it.
 //
-// One top-level menu per backend module (42 modules,
-// 760 routes). Each submenu maps to a route under
+// One top-level menu per backend module (43 modules,
+// 804 routes). Each submenu maps to a route under
 // /modules/<slug>/<segment> and lists the exact ARCH-03 endpoints the
 // screen consumes. kind: functions | settings | configuration | logs.
 // ─────────────────────────────────────────────────────────────────────────────
@@ -2981,26 +2981,8 @@ export const MODULE_MENUS: ModuleMenu[] = [
         ]
       },
       {
-        "id": "store-org-config",
-        "label": "store-org-config",
-        "kind": "functions",
-        "path": "/modules/hrm-payroll/store-org-config",
-        "endpoints": [
-          {
-            "method": "GET",
-            "path": "/orgs/:orgId/hrm/store-org-config",
-            "permission": "hrm-payroll.read"
-          },
-          {
-            "method": "PUT",
-            "path": "/orgs/:orgId/hrm/store-org-config",
-            "permission": "hrm-payroll.manage"
-          }
-        ]
-      },
-      {
         "id": "job-postings",
-        "label": "job-postings",
+        "label": "Tin tuyển dụng",
         "kind": "functions",
         "path": "/modules/hrm-payroll/job-postings",
         "endpoints": [
@@ -3028,7 +3010,7 @@ export const MODULE_MENUS: ModuleMenu[] = [
       },
       {
         "id": "candidates",
-        "label": "candidates",
+        "label": "Ứng viên",
         "kind": "functions",
         "path": "/modules/hrm-payroll/candidates",
         "endpoints": [
@@ -3107,6 +3089,24 @@ export const MODULE_MENUS: ModuleMenu[] = [
             "method": "GET",
             "path": "/orgs/:orgId/hrm/positions/:positionId",
             "permission": "hrm-payroll.read"
+          }
+        ]
+      },
+      {
+        "id": "store-org-config",
+        "label": "Cấu hình tổ chức cửa hàng",
+        "kind": "configuration",
+        "path": "/modules/hrm-payroll/store-org-config",
+        "endpoints": [
+          {
+            "method": "GET",
+            "path": "/orgs/:orgId/hrm/store-org-config",
+            "permission": "hrm-payroll.read"
+          },
+          {
+            "method": "PUT",
+            "path": "/orgs/:orgId/hrm/store-org-config",
+            "permission": "hrm-payroll.manage"
           }
         ]
       }
@@ -4865,26 +4865,8 @@ export const MODULE_MENUS: ModuleMenu[] = [
     "routeCount": 33,
     "submenus": [
       {
-        "id": "channel-sku-mappings",
-        "label": "channel-sku-mappings",
-        "kind": "functions",
-        "path": "/modules/product-pim/channel-sku-mappings",
-        "endpoints": [
-          {
-            "method": "POST",
-            "path": "/orgs/:orgId/pim/channel-sku-mappings",
-            "permission": "product-pim.manage"
-          },
-          {
-            "method": "GET",
-            "path": "/orgs/:orgId/pim/channel-sku-mappings",
-            "permission": "product-pim.read"
-          }
-        ]
-      },
-      {
         "id": "price-lists",
-        "label": "price-lists",
+        "label": "Bảng giá (PIM)",
         "kind": "functions",
         "path": "/modules/product-pim/price-lists",
         "endpoints": [
@@ -4917,7 +4899,7 @@ export const MODULE_MENUS: ModuleMenu[] = [
       },
       {
         "id": "price-resolution",
-        "label": "price-resolution",
+        "label": "Tra cứu giá hiệu lực",
         "kind": "functions",
         "path": "/modules/product-pim/price-resolution",
         "endpoints": [
@@ -4929,31 +4911,8 @@ export const MODULE_MENUS: ModuleMenu[] = [
         ]
       },
       {
-        "id": "channel-rule-sets",
-        "label": "channel-rule-sets",
-        "kind": "functions",
-        "path": "/modules/product-pim/channel-rule-sets",
-        "endpoints": [
-          {
-            "method": "PUT",
-            "path": "/orgs/:orgId/pim/channel-rule-sets/:channel",
-            "permission": "product-pim.manage"
-          },
-          {
-            "method": "GET",
-            "path": "/orgs/:orgId/pim/channel-rule-sets",
-            "permission": "product-pim.read"
-          },
-          {
-            "method": "GET",
-            "path": "/orgs/:orgId/pim/channel-rule-sets/:channel",
-            "permission": "product-pim.read"
-          }
-        ]
-      },
-      {
         "id": "publish-batches",
-        "label": "publish-batches",
+        "label": "Xuất bản hàng loạt",
         "kind": "functions",
         "path": "/modules/product-pim/publish-batches",
         "endpoints": [
@@ -5081,6 +5040,47 @@ export const MODULE_MENUS: ModuleMenu[] = [
           {
             "method": "GET",
             "path": "/orgs/:orgId/pim/profiles/:profileId/versions",
+            "permission": "product-pim.read"
+          }
+        ]
+      },
+      {
+        "id": "channel-sku-mappings",
+        "label": "Ánh xạ SKU theo kênh",
+        "kind": "configuration",
+        "path": "/modules/product-pim/channel-sku-mappings",
+        "endpoints": [
+          {
+            "method": "POST",
+            "path": "/orgs/:orgId/pim/channel-sku-mappings",
+            "permission": "product-pim.manage"
+          },
+          {
+            "method": "GET",
+            "path": "/orgs/:orgId/pim/channel-sku-mappings",
+            "permission": "product-pim.read"
+          }
+        ]
+      },
+      {
+        "id": "channel-rule-sets",
+        "label": "Luật xuất bản theo kênh",
+        "kind": "configuration",
+        "path": "/modules/product-pim/channel-rule-sets",
+        "endpoints": [
+          {
+            "method": "PUT",
+            "path": "/orgs/:orgId/pim/channel-rule-sets/:channel",
+            "permission": "product-pim.manage"
+          },
+          {
+            "method": "GET",
+            "path": "/orgs/:orgId/pim/channel-rule-sets",
+            "permission": "product-pim.read"
+          },
+          {
+            "method": "GET",
+            "path": "/orgs/:orgId/pim/channel-rule-sets/:channel",
             "permission": "product-pim.read"
           }
         ]
@@ -6103,6 +6103,356 @@ export const MODULE_MENUS: ModuleMenu[] = [
             "method": "GET",
             "path": "/orgs/:orgId/branding",
             "permission": "platform.branding.read"
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "slug": "platform-seo",
+    "title": "SEO nền tảng & Google",
+    "icon": "ri-search-eye-line",
+    "group": "system",
+    "apiBase": "/orgs/:orgId/seo",
+    "routeCount": 44,
+    "submenus": [
+      {
+        "id": "rendering",
+        "label": "SSR / prerender & trạng thái HTTP",
+        "kind": "functions",
+        "path": "/modules/platform-seo/rendering",
+        "endpoints": [
+          {
+            "method": "GET",
+            "path": "/orgs/:orgId/seo/rendering/rules",
+            "permission": "platform-seo.read"
+          },
+          {
+            "method": "POST",
+            "path": "/orgs/:orgId/seo/rendering/evaluate",
+            "permission": "platform-seo.read"
+          }
+        ]
+      },
+      {
+        "id": "entities",
+        "label": "Thực thể & dữ liệu cấu trúc",
+        "kind": "functions",
+        "path": "/modules/platform-seo/entities",
+        "endpoints": [
+          {
+            "method": "POST",
+            "path": "/orgs/:orgId/seo/entities",
+            "permission": "platform-seo.manage"
+          },
+          {
+            "method": "GET",
+            "path": "/orgs/:orgId/seo/entities",
+            "permission": "platform-seo.read"
+          }
+        ]
+      },
+      {
+        "id": "slugs",
+        "label": "Slug dùng chung",
+        "kind": "functions",
+        "path": "/modules/platform-seo/slugs",
+        "endpoints": [
+          {
+            "method": "POST",
+            "path": "/orgs/:orgId/seo/slugs",
+            "permission": "platform-seo.manage"
+          },
+          {
+            "method": "GET",
+            "path": "/orgs/:orgId/seo/slugs",
+            "permission": "platform-seo.read"
+          },
+          {
+            "method": "POST",
+            "path": "/orgs/:orgId/seo/slugs/gone",
+            "permission": "platform-seo.manage"
+          }
+        ]
+      },
+      {
+        "id": "redirects",
+        "label": "Chuyển hướng (redirect)",
+        "kind": "functions",
+        "path": "/modules/platform-seo/redirects",
+        "endpoints": [
+          {
+            "method": "POST",
+            "path": "/orgs/:orgId/seo/redirects",
+            "permission": "platform-seo.manage"
+          },
+          {
+            "method": "GET",
+            "path": "/orgs/:orgId/seo/redirects",
+            "permission": "platform-seo.read"
+          },
+          {
+            "method": "DELETE",
+            "path": "/orgs/:orgId/seo/redirects/:redirectId",
+            "permission": "platform-seo.manage"
+          },
+          {
+            "method": "GET",
+            "path": "/orgs/:orgId/seo/redirects/resolve",
+            "permission": "platform-seo.read"
+          }
+        ]
+      },
+      {
+        "id": "sitemaps",
+        "label": "Sitemap tổng hợp",
+        "kind": "functions",
+        "path": "/modules/platform-seo/sitemaps",
+        "endpoints": [
+          {
+            "method": "POST",
+            "path": "/orgs/:orgId/seo/sitemaps/providers",
+            "permission": "platform-seo.manage"
+          },
+          {
+            "method": "GET",
+            "path": "/orgs/:orgId/seo/sitemaps/providers",
+            "permission": "platform-seo.read"
+          },
+          {
+            "method": "GET",
+            "path": "/orgs/:orgId/seo/sitemaps/index",
+            "permission": "platform-seo.read"
+          },
+          {
+            "method": "GET",
+            "path": "/orgs/:orgId/seo/sitemaps/robots",
+            "permission": "platform-seo.read"
+          }
+        ]
+      },
+      {
+        "id": "local",
+        "label": "SEO địa phương",
+        "kind": "functions",
+        "path": "/modules/platform-seo/local",
+        "endpoints": [
+          {
+            "method": "GET",
+            "path": "/orgs/:orgId/seo/local/business",
+            "permission": "platform-seo.read"
+          },
+          {
+            "method": "PUT",
+            "path": "/orgs/:orgId/seo/local/business",
+            "permission": "platform-seo.manage"
+          }
+        ]
+      },
+      {
+        "id": "links",
+        "label": "Liên kết nội bộ",
+        "kind": "functions",
+        "path": "/modules/platform-seo/links",
+        "endpoints": [
+          {
+            "method": "GET",
+            "path": "/orgs/:orgId/seo/links/suggestions",
+            "permission": "platform-seo.read"
+          },
+          {
+            "method": "GET",
+            "path": "/orgs/:orgId/seo/links/graph",
+            "permission": "platform-seo.read"
+          }
+        ]
+      },
+      {
+        "id": "search-console",
+        "label": "Google Search Console",
+        "kind": "functions",
+        "path": "/modules/platform-seo/search-console",
+        "endpoints": [
+          {
+            "method": "GET",
+            "path": "/orgs/:orgId/seo/search-console/status",
+            "permission": "platform-seo.read"
+          },
+          {
+            "method": "POST",
+            "path": "/orgs/:orgId/seo/search-console/sync",
+            "permission": "platform-seo.manage"
+          },
+          {
+            "method": "GET",
+            "path": "/orgs/:orgId/seo/search-console/metrics",
+            "permission": "platform-seo.read"
+          }
+        ]
+      },
+      {
+        "id": "gate",
+        "label": "Cổng kiểm tra SEO",
+        "kind": "settings",
+        "path": "/modules/platform-seo/gate",
+        "endpoints": [
+          {
+            "method": "GET",
+            "path": "/orgs/:orgId/seo/gate",
+            "permission": "platform-seo.read"
+          }
+        ]
+      },
+      {
+        "id": "settings",
+        "label": "Cài đặt",
+        "kind": "configuration",
+        "path": "/modules/platform-seo/settings",
+        "endpoints": [
+          {
+            "method": "GET",
+            "path": "/orgs/:orgId/seo/settings",
+            "permission": "platform-seo.read"
+          },
+          {
+            "method": "PUT",
+            "path": "/orgs/:orgId/seo/settings",
+            "permission": "platform-seo.manage"
+          },
+          {
+            "method": "POST",
+            "path": "/orgs/:orgId/seo/settings/domains",
+            "permission": "platform-seo.manage"
+          },
+          {
+            "method": "POST",
+            "path": "/orgs/:orgId/seo/settings/domains/:domain/verify",
+            "permission": "platform-seo.manage"
+          }
+        ]
+      },
+      {
+        "id": "metadata",
+        "label": "Metadata dùng chung",
+        "kind": "configuration",
+        "path": "/modules/platform-seo/metadata",
+        "endpoints": [
+          {
+            "method": "GET",
+            "path": "/orgs/:orgId/seo/metadata/templates",
+            "permission": "platform-seo.read"
+          },
+          {
+            "method": "PUT",
+            "path": "/orgs/:orgId/seo/metadata/templates/:pageType",
+            "permission": "platform-seo.manage"
+          },
+          {
+            "method": "POST",
+            "path": "/orgs/:orgId/seo/metadata/resolve",
+            "permission": "platform-seo.read"
+          }
+        ]
+      },
+      {
+        "id": "schema",
+        "label": "Schema / JSON-LD",
+        "kind": "configuration",
+        "path": "/modules/platform-seo/schema",
+        "endpoints": [
+          {
+            "method": "GET",
+            "path": "/orgs/:orgId/seo/schema/registry",
+            "permission": "platform-seo.read"
+          },
+          {
+            "method": "POST",
+            "path": "/orgs/:orgId/seo/schema/registry",
+            "permission": "platform-seo.manage"
+          },
+          {
+            "method": "POST",
+            "path": "/orgs/:orgId/seo/schema/validate",
+            "permission": "platform-seo.read"
+          },
+          {
+            "method": "POST",
+            "path": "/orgs/:orgId/seo/schema/render",
+            "permission": "platform-seo.read"
+          }
+        ]
+      },
+      {
+        "id": "cwv",
+        "label": "Core Web Vitals",
+        "kind": "logs",
+        "path": "/modules/platform-seo/cwv",
+        "endpoints": [
+          {
+            "method": "GET",
+            "path": "/orgs/:orgId/seo/cwv/budgets",
+            "permission": "platform-seo.read"
+          },
+          {
+            "method": "PUT",
+            "path": "/orgs/:orgId/seo/cwv/budgets/:pageType",
+            "permission": "platform-seo.manage"
+          },
+          {
+            "method": "POST",
+            "path": "/orgs/:orgId/seo/cwv/measurements",
+            "permission": "platform-seo.manage"
+          },
+          {
+            "method": "GET",
+            "path": "/orgs/:orgId/seo/cwv/breaches",
+            "permission": "platform-seo.read"
+          }
+        ]
+      },
+      {
+        "id": "indexation",
+        "label": "Theo dõi index",
+        "kind": "logs",
+        "path": "/modules/platform-seo/indexation",
+        "endpoints": [
+          {
+            "method": "POST",
+            "path": "/orgs/:orgId/seo/indexation/urls",
+            "permission": "platform-seo.manage"
+          },
+          {
+            "method": "GET",
+            "path": "/orgs/:orgId/seo/indexation/urls",
+            "permission": "platform-seo.read"
+          },
+          {
+            "method": "POST",
+            "path": "/orgs/:orgId/seo/indexation/crawl",
+            "permission": "platform-seo.manage"
+          }
+        ]
+      },
+      {
+        "id": "audits",
+        "label": "Kiểm toán SEO",
+        "kind": "logs",
+        "path": "/modules/platform-seo/audits",
+        "endpoints": [
+          {
+            "method": "POST",
+            "path": "/orgs/:orgId/seo/audits/run",
+            "permission": "platform-seo.manage"
+          },
+          {
+            "method": "GET",
+            "path": "/orgs/:orgId/seo/audits",
+            "permission": "platform-seo.read"
+          },
+          {
+            "method": "GET",
+            "path": "/orgs/:orgId/seo/audits/:auditId",
+            "permission": "platform-seo.read"
           }
         ]
       }
