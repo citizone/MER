@@ -141,9 +141,17 @@ production build serves it at `/login`, so a single-path probe against
 `/admin/login` reported the healthy app as unhealthy and blocked
 nginx from starting.
 
+Note on nginx upstreams: every proxy location resolves its api/web/
+frontend container through Docker DNS at request time (`resolver
+127.0.0.11` + a variable `proxy_pass`, the same pattern the docs vhost
+uses) — there are no static `upstream {}` blocks, so recreating a
+service container (which gives it a new IP) never requires an nginx
+restart.
+
 ## 8. API documentation (Swagger)
 
 The API exposes its OpenAPI document from the running `api` service;
 the Swagger UI is served behind the API subdomain in non-production
 environments. Do not commit a generated `swagger.json` snapshot as
 documentation — it drifts; link to the live document instead.
+

@@ -21,21 +21,22 @@
 # (platform-seo host policy, PSEO-23), so neither layer alone can
 # leak the internal hosts into Google's index.
 
-upstream mer_api {
-  server api:3001;
-  keepalive 32;
-}
-
-upstream mer_web {
-  server web:3000;
-  keepalive 32;
-}
-
-# Frontend admin: the Velzon console, built with basePath /admin.
-upstream mer_frontend {
-  server frontend:3000;
-  keepalive 32;
-}
+# ---------------------------------------------------------------------
+# Upstreams are resolved DYNAMICALLY at request time — the pattern
+# the docs vhost at the bottom of this file has used from the start:
+# every proxy location sets
+#   resolver 127.0.0.11 valid=10s ipv6=off;
+#   set $mer_<name>_upstream http://<service>:<port>;
+#   proxy_pass $mer_<name>_upstream;
+# Static `upstream {}` blocks resolve the container names ONCE when
+# nginx starts, so recreating a service container (new IP) left nginx
+# proxying to the stale address and every host answered 502 until
+# nginx was restarted. With the resolver + variable form, Docker's
+# embedded DNS is re-queried at request time (10s cache), and
+# container recreations need no nginx restart.
+# In-container ports: api 3001, web 3000, frontend 3000 (the frontend
+# admin is the Velzon console, built with basePath /admin).
+# ---------------------------------------------------------------------
 
 # ---------------------------------------------------------------------
 # HTTP: the ACME webroot stays available for the legacy HTTP-01 flow;
@@ -115,7 +116,9 @@ server {
   location /api/ {
     limit_req zone=api_limit burst=20 nodelay;
 
-    proxy_pass http://mer_api;
+    resolver 127.0.0.11 valid=10s ipv6=off;
+    set $mer_api_upstream http://api:3001;
+    proxy_pass $mer_api_upstream;
     proxy_http_version 1.1;
     proxy_set_header Host $host;
     proxy_set_header X-Real-IP $remote_addr;
@@ -151,7 +154,9 @@ server {
   }
 
   location / {
-    proxy_pass http://mer_web;
+    resolver 127.0.0.11 valid=10s ipv6=off;
+    set $mer_web_upstream http://web:3000;
+    proxy_pass $mer_web_upstream;
     proxy_http_version 1.1;
     proxy_set_header Host $host;
     proxy_set_header X-Real-IP $remote_addr;
@@ -222,7 +227,9 @@ server {
   location = /admin/login {
     limit_req zone=auth_limit burst=5 nodelay;
 
-    proxy_pass http://mer_frontend;
+    resolver 127.0.0.11 valid=10s ipv6=off;
+    set $mer_frontend_upstream http://frontend:3000;
+    proxy_pass $mer_frontend_upstream;
     proxy_http_version 1.1;
     proxy_set_header Host $host;
     proxy_set_header X-Real-IP $remote_addr;
@@ -235,7 +242,9 @@ server {
   }
 
   location / {
-    proxy_pass http://mer_frontend;
+    resolver 127.0.0.11 valid=10s ipv6=off;
+    set $mer_frontend_upstream http://frontend:3000;
+    proxy_pass $mer_frontend_upstream;
     proxy_http_version 1.1;
     proxy_set_header Host $host;
     proxy_set_header X-Real-IP $remote_addr;
@@ -297,7 +306,9 @@ server {
   location ~ ^/api/v1/orgs/[^/]+/user-accounts/auth/ {
     limit_req zone=auth_limit burst=10 nodelay;
 
-    proxy_pass http://mer_api;
+    resolver 127.0.0.11 valid=10s ipv6=off;
+    set $mer_api_upstream http://api:3001;
+    proxy_pass $mer_api_upstream;
     proxy_http_version 1.1;
     proxy_set_header Host $host;
     proxy_set_header X-Real-IP $remote_addr;
@@ -310,7 +321,9 @@ server {
   location / {
     limit_req zone=api_limit burst=20 nodelay;
 
-    proxy_pass http://mer_api;
+    resolver 127.0.0.11 valid=10s ipv6=off;
+    set $mer_api_upstream http://api:3001;
+    proxy_pass $mer_api_upstream;
     proxy_http_version 1.1;
     proxy_set_header Host $host;
     proxy_set_header X-Real-IP $remote_addr;
@@ -367,3 +380,4 @@ server {
     proxy_read_timeout 60s;
   }
 }
+
