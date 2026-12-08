@@ -15,7 +15,7 @@ permission on every handler.
 | Group | Module | Routes | Status |
 | --- | --- | ---: | --- |
 | system | architecture-operations | 4 | Complete |
-| system | user-accounts | 21 | Complete |
+| system | user-accounts | 23 | Complete — 2 added in Phase-2 Batch 8 (USR-09 credential verification with lockout policy + audit, CORE-10-T1 role-permission preview) |
 | system | audit-activity | 4 | Complete |
 | system | multi-company | 8 | Complete |
 | ecommerce | catalog | 10 | Complete — 5 added in gap-1 (GAP-01 variant CRUD) |
@@ -37,6 +37,9 @@ permission on every handler.
 | operations | reporting-alerts | 26 | Complete — new in Phase-2 Batch 7 (DATA-01..11 + DATA-NC01..04: metric definitions + report catalog, runs with drill-down source refs, dashboard metric feed, scheduled reports via notifier seam, alert rules with grouped lifecycle + escalation, anomaly mode, purchase suggestions DATA-05 with explained arithmetic, suggestion quality DATA-08) |
 | operations | bi-budgeting | 20 | Complete — new in Phase-2 Batch 7 (BI-01..08 + BI-NC01..04: KPI dictionary, budgets + versions + lines, live budget-vs-actual variance with breach events, deterministic scenario projection, KPI values with previous-period comparison and the freshness/coverage/reconciliation quality block, role dashboard widgets) |
 | operations | documents-approvals | 11 | Complete — 2 added in ARCH-22 (get approval workflow, get document version) |
+| operations | strategy-okr | 16 | Complete — new in Phase-2 Batch 8 (STR-01..06 + STR-NC01..04: objective tree with cascade allocation, key results with versioned targets, evidenced check-ins with target snapshots, deterministic cycle scorecard, initiatives linked by id, decision log with mandatory measure/owner/review cycle and follow-up spawning) |
+| operations | executive-workspace | 9 | Complete — new in Phase-2 Batch 8 (WS-01..06 + WS-NC01..04: role workspace registry, one aggregated overview read over reporting/finance/OKR services, approval inbox delegating decisions to documents-approvals, deduplicated cross-module action inbox, deterministic daily briefing) |
+| operations | release-progress | 10 | Complete — new in Phase-2 Batch 8 (REL-01..06 + REL-NC01..04: releases with the six standard gate templates, evidence sign-off with expected-vs-actual deviation capture, deterministic gate progress rollup, generated release notes) |
 | industry | services-booking | 13 | Complete — new in batch-4a |
 | industry | fnb-kitchen | 16 | Complete — new in batch-4a |
 | industry | manufacturing-quality | 12 | Complete — new in batch-4a |
@@ -52,7 +55,7 @@ permission on every handler.
 | system | industry-packs | 6 | Complete — new in batch-4b |
 | system | automation-api | 17 | Complete — new in batch-4b |
 | system | ai-copilot | 13 | Complete — new in Phase-2 Batch 4 (AIC-01..09: document extraction via OCR adapter seam, accounting proposals with human approval, controlled Q&A with scope gating, suggestions, forecast, anomalies, drafts, AI audit log) |
-| **Total** | **38 modules** | **620** | **17 routes added in ARCH-22 (217 before); 67 added in batch-4a; 92 added in batch-4b; 12 added in gap-1 session 1 (GAP-01/05/06); 18 added in gap-1 session 2 (GAP-02 + GAP-03); 12 added in gap-1 session 3 (GAP-08/11 + GAP-12 + GAP-13); 11 added in Phase-2 Batch 1 (POS completion + sales-to-payroll spine); 35 added in Phase-2 Batch 2 (logistics-fulfilment 25 + GAP-10 fee/SLA tables in delivery-cod 10); 33 added in Phase-2 Batch 3 (social-live-commerce 26 + SUP-TICKET-01 in support-warranty 2 + MKT leftovers in marketing-automation 5); 18 added in Phase-2 Batch 4 (ai-copilot 13 + ACC-EINVOICE-01 in accounting 1 + social-live-commerce leftover routes 4); 17 added in Phase-2 Batch 5 (supplier-portal 13 + purchasing draft-receipts 1 + FIN-REMIND-01 in finance-receivables 3); 25 added in Phase-2 Batch 6 (customer-self-service 13 + CRM-CLV-01/CRM-WINBACK-01 in customer-crm 5 + OMNI-PRICE-01 in omnichannel 7); 46 added in Phase-2 Batch 7 (reporting-alerts 26 + bi-budgeting 20, both in the operations group)** |
+| **Total** | **41 modules** | **657** | **17 routes added in ARCH-22 (217 before); 67 added in batch-4a; 92 added in batch-4b; 12 added in gap-1 session 1 (GAP-01/05/06); 18 added in gap-1 session 2 (GAP-02 + GAP-03); 12 added in gap-1 session 3 (GAP-08/11 + GAP-12 + GAP-13); 11 added in Phase-2 Batch 1 (POS completion + sales-to-payroll spine); 35 added in Phase-2 Batch 2 (logistics-fulfilment 25 + GAP-10 fee/SLA tables in delivery-cod 10); 33 added in Phase-2 Batch 3 (social-live-commerce 26 + SUP-TICKET-01 in support-warranty 2 + MKT leftovers in marketing-automation 5); 18 added in Phase-2 Batch 4 (ai-copilot 13 + ACC-EINVOICE-01 in accounting 1 + social-live-commerce leftover routes 4); 17 added in Phase-2 Batch 5 (supplier-portal 13 + purchasing draft-receipts 1 + FIN-REMIND-01 in finance-receivables 3); 25 added in Phase-2 Batch 6 (customer-self-service 13 + CRM-CLV-01/CRM-WINBACK-01 in customer-crm 5 + OMNI-PRICE-01 in omnichannel 7); 46 added in Phase-2 Batch 7 (reporting-alerts 26 + bi-budgeting 20, both in the operations group); 37 added in Phase-2 Batch 8 (strategy-okr 16 + executive-workspace 9 + release-progress 10, all in the operations group, + USR-09/CORE-10-T1 in user-accounts 2)** |
 
 ## Service methods without a route — by design
 

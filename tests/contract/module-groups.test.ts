@@ -13,6 +13,7 @@ import {
     CustomerSelfServiceModule,
     DeliveryCodModule,
     DocumentsApprovalsModule,
+    ExecutiveWorkspaceModule,
     FinanceReceivablesModule,
     FnbKitchenModule,
     HrmPayrollModule,
@@ -29,9 +30,11 @@ import {
     ProjectsTasksModule,
     PublicSeoController,
     PurchasingModule,
+    ReleaseProgressModule,
     ReportingAlertsModule,
     ServicesBookingModule,
     SocialLiveCommerceModule,
+    StrategyOkrModule,
     SupplierPortalModule,
     SupportWarrantyModule,
     UserAccountsModule,
@@ -87,8 +90,11 @@ test("group folders match the catalog classification", () => {
         [
             "bi-budgeting",
             "documents-approvals",
+            "executive-workspace",
             "projects-tasks",
+            "release-progress",
             "reporting-alerts",
+            "strategy-okr",
             "support-warranty",
         ],
     )
@@ -194,6 +200,14 @@ test("group barrels export the module classes of their group", () => {
     // by the operations barrel.
     assert.equal(operationsGroup.ReportingAlertsModule, ReportingAlertsModule)
     assert.equal(operationsGroup.BiBudgetingModule, BiBudgetingModule)
+    // Phase-2 Batch 8: strategy-okr, executive-workspace and
+    // release-progress are exported by the operations barrel.
+    assert.equal(operationsGroup.StrategyOkrModule, StrategyOkrModule)
+    assert.equal(
+        operationsGroup.ExecutiveWorkspaceModule,
+        ExecutiveWorkspaceModule,
+    )
+    assert.equal(operationsGroup.ReleaseProgressModule, ReleaseProgressModule)
     // Phase-2 Batch 3: social-live-commerce is exported by the sales barrel.
     assert.equal(
         salesGroup.SocialLiveCommerceModule,
@@ -499,6 +513,18 @@ export const ROUTE_INVENTORY: Record<string, RouteEntry[]> = {
             "/orgs/:orgId/user-accounts/:accountId/mfa/challenge",
             "user-accounts.manage",
             "ARCH-18",
+        ),
+        route(
+            "POST",
+            "/orgs/:orgId/user-accounts/auth/verify-credentials",
+            "user-accounts.manage",
+            "phase-2",
+        ),
+        route(
+            "GET",
+            "/orgs/:orgId/user-accounts/roles",
+            "user-accounts.read",
+            "phase-2",
         ),
     ],
     "product-seo": [
@@ -3488,6 +3514,47 @@ export const ROUTE_INVENTORY: Record<string, RouteEntry[]> = {
         route("GET", "/orgs/:orgId/ai/drafts", "ai.read", "phase-2"),
         route("GET", "/orgs/:orgId/ai/audit-log", "ai.read", "phase-2"),
     ],
+    "strategy-okr": [
+        route("POST", "/orgs/:orgId/okr/objectives", "okr.manage", "phase-2"),
+        route("GET", "/orgs/:orgId/okr/objectives", "okr.read", "phase-2"),
+        route("GET", "/orgs/:orgId/okr/objectives/:objectiveId", "okr.read", "phase-2"),
+        route("PATCH", "/orgs/:orgId/okr/objectives/:objectiveId", "okr.manage", "phase-2"),
+        route("DELETE", "/orgs/:orgId/okr/objectives/:objectiveId", "okr.manage", "phase-2"),
+        route("POST", "/orgs/:orgId/okr/objectives/:objectiveId/key-results", "okr.manage", "phase-2"),
+        route("GET", "/orgs/:orgId/okr/objectives/:objectiveId/key-results", "okr.read", "phase-2"),
+        route("PATCH", "/orgs/:orgId/okr/key-results/:keyResultId", "okr.manage", "phase-2"),
+        route("POST", "/orgs/:orgId/okr/key-results/:keyResultId/check-ins", "okr.act", "phase-2"),
+        route("GET", "/orgs/:orgId/okr/key-results/:keyResultId/check-ins", "okr.read", "phase-2"),
+        route("GET", "/orgs/:orgId/okr/cycles/:cycleId/scorecard", "okr.read", "phase-2"),
+        route("POST", "/orgs/:orgId/okr/objectives/:objectiveId/initiatives", "okr.manage", "phase-2"),
+        route("GET", "/orgs/:orgId/okr/objectives/:objectiveId/initiatives", "okr.read", "phase-2"),
+        route("POST", "/orgs/:orgId/okr/decisions", "okr.manage", "phase-2"),
+        route("GET", "/orgs/:orgId/okr/decisions", "okr.read", "phase-2"),
+        route("POST", "/orgs/:orgId/okr/decisions/:decisionId/review", "okr.act", "phase-2"),
+    ],
+    "executive-workspace": [
+        route("POST", "/orgs/:orgId/executive/workspaces", "executive.manage", "phase-2"),
+        route("GET", "/orgs/:orgId/executive/workspaces", "executive.read", "phase-2"),
+        route("GET", "/orgs/:orgId/executive/workspaces/:workspaceId", "executive.read", "phase-2"),
+        route("PATCH", "/orgs/:orgId/executive/workspaces/:workspaceId", "executive.manage", "phase-2"),
+        route("GET", "/orgs/:orgId/executive/overview", "executive.read", "phase-2"),
+        route("GET", "/orgs/:orgId/executive/briefing", "executive.read", "phase-2"),
+        route("GET", "/orgs/:orgId/executive/approvals", "executive.read", "phase-2"),
+        route("POST", "/orgs/:orgId/executive/approvals/:workflowId/decide", "executive.act", "phase-2"),
+        route("GET", "/orgs/:orgId/executive/action-items", "executive.read", "phase-2"),
+    ],
+    "release-progress": [
+        route("GET", "/orgs/:orgId/release/gate-templates", "release.read", "phase-2"),
+        route("POST", "/orgs/:orgId/release/releases", "release.manage", "phase-2"),
+        route("GET", "/orgs/:orgId/release/releases", "release.read", "phase-2"),
+        route("GET", "/orgs/:orgId/release/releases/:releaseId", "release.read", "phase-2"),
+        route("PATCH", "/orgs/:orgId/release/releases/:releaseId", "release.manage", "phase-2"),
+        route("POST", "/orgs/:orgId/release/releases/:releaseId/gates", "release.manage", "phase-2"),
+        route("GET", "/orgs/:orgId/release/releases/:releaseId/gates", "release.read", "phase-2"),
+        route("POST", "/orgs/:orgId/release/releases/:releaseId/gates/:gateId/sign-off", "release.act", "phase-2"),
+        route("GET", "/orgs/:orgId/release/releases/:releaseId/progress", "release.read", "phase-2"),
+        route("GET", "/orgs/:orgId/release/releases/:releaseId/notes", "release.read", "phase-2"),
+    ],
 }
 
 test("route inventory covers every catalog module with the ARCH-18 minimum surface", () => {
@@ -3708,5 +3775,25 @@ test("route inventory covers every catalog module with the ARCH-18 minimum surfa
     assert.ok(
         phase2("bi-budgeting") >= 20,
         "bi-budgeting phase-2 routes registered",
+    )
+    // Phase-2 Batch 8: strategy-okr (STR), executive-workspace (WS)
+    // and release-progress (REL) register their REST surfaces in the
+    // operations group, and user-accounts gains USR-09 + the
+    // role-permission preview (CORE-10-T1).
+    assert.ok(
+        phase2("strategy-okr") >= 16,
+        "strategy-okr phase-2 routes registered",
+    )
+    assert.ok(
+        phase2("executive-workspace") >= 9,
+        "executive-workspace phase-2 routes registered",
+    )
+    assert.ok(
+        phase2("release-progress") >= 10,
+        "release-progress phase-2 routes registered",
+    )
+    assert.ok(
+        phase2("user-accounts") >= 2,
+        "user-accounts USR-09 + role preview routes registered",
     )
 })
