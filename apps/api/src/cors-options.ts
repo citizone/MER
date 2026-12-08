@@ -1,0 +1,125 @@
+/**
+ * CORS policy for the REST API (ARCH-20).
+ *
+ * The API is served on its own host (api.mercms.shop) and is called
+ * cross-origin by the storefront (apex) and the admin console
+ * (admin subdomain). Only those origins — plus tenant custom domains
+ * the operator explicitly allows — may read API responses from a
+ * browser. Everything is env-driven (see .env.production.example):
+ *
+ *   CORS_ALLOWED_ORIGINS          comma-separated exact origins,
+ *                                 e.g. "https://mercms.shop,https://admin.mercms.shop"
+ *   CORS_ALLOWED_ORIGIN_SUFFIXES  comma-separated host suffixes for
+ *                                 tenant custom domains, e.g.
+ *                                 ".shop.example.com" (https only)
+ *   DOMAIN                        when CORS_ALLOWED_ORIGINS is unset,
+ *                                 the allowlist defaults to
+ *                                 https://<DOMAIN> + https://admin.<DOMAIN>
+ *
+ * With neither variable set outside production, local development
+ * origins (localhost) are allowed; in production the API fails
+ * closed (no cross-origin browser access) rather than reflecting
+ * arbitrary origins. Requests without an Origin header (curl,
+ * server-to-server, health checks) are not CORS requests and pass.
+ */
+
+export interface CorsEnv {
+	CORS_ALLOWED_ORIGINS?: string;
+	CORS_ALLOWED_ORIGIN_SUFFIXES?: string;
+	DOMAIN?: string;
+	NODE_ENV?: string;
+}
+
+const DEV_ORIGINS: readonly string[] = [
+	"http://localhost:3000",
+	"http://localhost:3001",
+	"http://127.0.0.1:3000",
+];
+
+function splitList(value: string | undefined): string[] {
+	if (!value) return [];
+	return value
+		.split(",")
+		.map((item) => item.trim())
+		.filter((item) => item.length > 0);
+}
+
+/** The exact origins allowed when they are configured explicitly. */
+export function allowedOriginsFromEnv(env: CorsEnv): string[] {
+	const explicit = splitList(env.CORS_ALLOWED_ORIGINS);
+	if (explicit.length > 0) return explicit;
+	const domain = env.DOMAIN?.trim().toLowerCase();
+	if (domain) return [`https://${domain}`, `https://admin.${domain}`];
+	if (env.NODE_ENV !== "production") return [...DEV_ORIGINS];
+	return [];
+}
+
+function originHost(origin: string): string | undefined {
+	try {
+		return new URL(origin).hostname.toLowerCase();
+	} catch {
+		return undefined;
+	}
+}
+
+/**
+ * Whether one Origin header value may access the API. Exact matches
+ * win first; tenant suffixes match on the hostname only and never
+ * for plain http (localhost development origins are exact-listed).
+ */
+export function isOriginAllowed(
+	origin: string | undefined,
+	env: CorsEnv,
+): boolean {
+	if (origin === undefined || origin === "") return true;
+	if (allowedOriginsFromEnv(env).includes(origin)) return true;
+	const suffixes = splitList(env.CORS_ALLOWED_ORIGIN_SUFFIXES).map((s) =>
+		s.toLowerCase(),
+	);
+	if (suffixes.length === 0) return false;
+	if (!origin.startsWith("https://")) return false;
+	const host = originHost(origin);
+	if (!host) return false;
+	return suffixes.some(
+		(suffix) => host === suffix.replace(/^\./, "") || host.endsWith(suffix),
+	);
+}
+
+export interface MerCorsOptions {
+	origin: (
+		origin: string | undefined,
+		callback: (error: Error | null, allow?: boolean) => void,
+	) => void;
+	credentials: boolean;
+	methods: string[];
+	allowedHeaders: string[];
+	exposedHeaders: string[];
+	maxAge: number;
+}
+
+/** Builds the options object handed to Nest's enableCors(). */
+export function buildCorsOptions(env: CorsEnv): MerCorsOptions {
+	return {
+		origin: (origin, callback) => {
+			if (isOriginAllowed(origin, env)) callback(null, true);
+			else
+				callback(
+					new Error(
+						`Origin ${origin ?? "<none>"} is not allowed by CORS`,
+					),
+				);
+		},
+		credentials: true,
+		methods: ["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
+		allowedHeaders: [
+			"authorization",
+			"content-type",
+			"idempotency-key",
+			"x-request-id",
+			"x-correlation-id",
+			"x-tenant-id",
+		],
+		exposedHeaders: ["x-request-id", "x-correlation-id"],
+		maxAge: 600,
+	};
+}
