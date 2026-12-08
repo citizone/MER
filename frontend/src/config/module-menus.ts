@@ -5,7 +5,7 @@
 // MODULE_META / RESOURCE_LABELS / RESOURCE_KIND tables and re-run it.
 //
 // One top-level menu per backend module (41 modules,
-// 657 routes). Each submenu maps to a route under
+// 752 routes). Each submenu maps to a route under
 // /modules/<slug>/<segment> and lists the exact ARCH-03 endpoints the
 // screen consumes. kind: functions | settings | configuration | logs.
 // ─────────────────────────────────────────────────────────────────────────────
@@ -54,7 +54,7 @@ export const MODULE_MENUS: ModuleMenu[] = [
     "icon": "ri-archive-line",
     "group": "ecommerce",
     "apiBase": "/orgs/:orgId/products",
-    "routeCount": 10,
+    "routeCount": 17,
     "submenus": [
       {
         "id": "products",
@@ -111,6 +111,65 @@ export const MODULE_MENUS: ModuleMenu[] = [
             "method": "DELETE",
             "path": "/orgs/:orgId/products/:productId/variants/:variantId",
             "permission": "catalog.product.manage"
+          },
+          {
+            "method": "POST",
+            "path": "/orgs/:orgId/products/:productId/build-quote",
+            "permission": "catalog.product.read"
+          },
+          {
+            "method": "GET",
+            "path": "/orgs/:orgId/products/:productId/combo-availability",
+            "permission": "catalog.product.read"
+          },
+          {
+            "method": "POST",
+            "path": "/orgs/:orgId/products/:productId/convert-quantity",
+            "permission": "catalog.product.read"
+          }
+        ]
+      },
+      {
+        "id": "search",
+        "label": "search",
+        "kind": "functions",
+        "path": "/modules/catalog/search",
+        "endpoints": [
+          {
+            "method": "GET",
+            "path": "/orgs/:orgId/products/search",
+            "permission": "catalog.product.read"
+          }
+        ]
+      },
+      {
+        "id": "facets",
+        "label": "facets",
+        "kind": "functions",
+        "path": "/modules/catalog/facets",
+        "endpoints": [
+          {
+            "method": "GET",
+            "path": "/orgs/:orgId/products/facets",
+            "permission": "catalog.product.read"
+          }
+        ]
+      },
+      {
+        "id": "sku-rules",
+        "label": "sku-rules",
+        "kind": "functions",
+        "path": "/modules/catalog/sku-rules",
+        "endpoints": [
+          {
+            "method": "POST",
+            "path": "/orgs/:orgId/products/sku-rules",
+            "permission": "catalog.product.manage"
+          },
+          {
+            "method": "GET",
+            "path": "/orgs/:orgId/products/sku-rules",
+            "permission": "catalog.product.read"
           }
         ]
       }
@@ -230,7 +289,7 @@ export const MODULE_MENUS: ModuleMenu[] = [
     "icon": "ri-user-settings-line",
     "group": "system",
     "apiBase": "/orgs/:orgId/user-accounts",
-    "routeCount": 23,
+    "routeCount": 28,
     "submenus": [
       {
         "id": "user-accounts",
@@ -322,6 +381,26 @@ export const MODULE_MENUS: ModuleMenu[] = [
             "method": "POST",
             "path": "/orgs/:orgId/user-accounts/:accountId/mfa/challenge",
             "permission": "user-accounts.manage"
+          },
+          {
+            "method": "POST",
+            "path": "/orgs/:orgId/user-accounts/:accountId/job-roles",
+            "permission": "user-accounts.manage"
+          },
+          {
+            "method": "DELETE",
+            "path": "/orgs/:orgId/user-accounts/:accountId/job-roles/:jobRole",
+            "permission": "user-accounts.manage"
+          },
+          {
+            "method": "POST",
+            "path": "/orgs/:orgId/user-accounts/:accountId/role-context",
+            "permission": "user-accounts.manage"
+          },
+          {
+            "method": "GET",
+            "path": "/orgs/:orgId/user-accounts/:accountId/effective-permissions",
+            "permission": "user-accounts.read"
           }
         ]
       },
@@ -387,6 +466,19 @@ export const MODULE_MENUS: ModuleMenu[] = [
             "method": "POST",
             "path": "/orgs/:orgId/user-accounts/auth/verify-credentials",
             "permission": "user-accounts.manage"
+          }
+        ]
+      },
+      {
+        "id": "job-roles",
+        "label": "job-roles",
+        "kind": "functions",
+        "path": "/modules/user-accounts/job-roles",
+        "endpoints": [
+          {
+            "method": "GET",
+            "path": "/orgs/:orgId/user-accounts/job-roles",
+            "permission": "user-accounts.read"
           }
         ]
       },
@@ -549,7 +641,7 @@ export const MODULE_MENUS: ModuleMenu[] = [
     "icon": "ri-inbox-archive-line",
     "group": "supply",
     "apiBase": "/orgs/:orgId/inventory",
-    "routeCount": 13,
+    "routeCount": 32,
     "submenus": [
       {
         "id": "warehouses",
@@ -588,6 +680,11 @@ export const MODULE_MENUS: ModuleMenu[] = [
           {
             "method": "GET",
             "path": "/orgs/:orgId/inventory/balances/by-condition",
+            "permission": "catalog-inventory.read"
+          },
+          {
+            "method": "GET",
+            "path": "/orgs/:orgId/inventory/balances/in-unit",
             "permission": "catalog-inventory.read"
           }
         ]
@@ -663,6 +760,160 @@ export const MODULE_MENUS: ModuleMenu[] = [
         ]
       },
       {
+        "id": "lots",
+        "label": "lots",
+        "kind": "functions",
+        "path": "/modules/catalog-inventory/lots",
+        "endpoints": [
+          {
+            "method": "POST",
+            "path": "/orgs/:orgId/inventory/lots",
+            "permission": "catalog-inventory.manage"
+          },
+          {
+            "method": "GET",
+            "path": "/orgs/:orgId/inventory/lots",
+            "permission": "catalog-inventory.read"
+          }
+        ]
+      },
+      {
+        "id": "expiry-thresholds",
+        "label": "expiry-thresholds",
+        "kind": "functions",
+        "path": "/modules/catalog-inventory/expiry-thresholds",
+        "endpoints": [
+          {
+            "method": "POST",
+            "path": "/orgs/:orgId/inventory/expiry-thresholds",
+            "permission": "catalog-inventory.manage"
+          },
+          {
+            "method": "GET",
+            "path": "/orgs/:orgId/inventory/expiry-thresholds",
+            "permission": "catalog-inventory.read"
+          },
+          {
+            "method": "DELETE",
+            "path": "/orgs/:orgId/inventory/expiry-thresholds/:categoryId",
+            "permission": "catalog-inventory.manage"
+          }
+        ]
+      },
+      {
+        "id": "expiry-report",
+        "label": "expiry-report",
+        "kind": "functions",
+        "path": "/modules/catalog-inventory/expiry-report",
+        "endpoints": [
+          {
+            "method": "GET",
+            "path": "/orgs/:orgId/inventory/expiry-report",
+            "permission": "catalog-inventory.read"
+          }
+        ]
+      },
+      {
+        "id": "fefo-suggestion",
+        "label": "fefo-suggestion",
+        "kind": "functions",
+        "path": "/modules/catalog-inventory/fefo-suggestion",
+        "endpoints": [
+          {
+            "method": "GET",
+            "path": "/orgs/:orgId/inventory/fefo-suggestion",
+            "permission": "catalog-inventory.read"
+          }
+        ]
+      },
+      {
+        "id": "expiry-scan",
+        "label": "expiry-scan",
+        "kind": "functions",
+        "path": "/modules/catalog-inventory/expiry-scan",
+        "endpoints": [
+          {
+            "method": "POST",
+            "path": "/orgs/:orgId/inventory/expiry-scan",
+            "permission": "catalog-inventory.manage"
+          }
+        ]
+      },
+      {
+        "id": "label-templates",
+        "label": "label-templates",
+        "kind": "functions",
+        "path": "/modules/catalog-inventory/label-templates",
+        "endpoints": [
+          {
+            "method": "POST",
+            "path": "/orgs/:orgId/inventory/label-templates",
+            "permission": "catalog-inventory.manage"
+          },
+          {
+            "method": "GET",
+            "path": "/orgs/:orgId/inventory/label-templates",
+            "permission": "catalog-inventory.read"
+          },
+          {
+            "method": "GET",
+            "path": "/orgs/:orgId/inventory/label-templates/:templateId",
+            "permission": "catalog-inventory.read"
+          },
+          {
+            "method": "PATCH",
+            "path": "/orgs/:orgId/inventory/label-templates/:templateId",
+            "permission": "catalog-inventory.manage"
+          },
+          {
+            "method": "DELETE",
+            "path": "/orgs/:orgId/inventory/label-templates/:templateId",
+            "permission": "catalog-inventory.manage"
+          }
+        ]
+      },
+      {
+        "id": "label-print-jobs",
+        "label": "label-print-jobs",
+        "kind": "functions",
+        "path": "/modules/catalog-inventory/label-print-jobs",
+        "endpoints": [
+          {
+            "method": "POST",
+            "path": "/orgs/:orgId/inventory/label-print-jobs",
+            "permission": "catalog-inventory.manage"
+          },
+          {
+            "method": "GET",
+            "path": "/orgs/:orgId/inventory/label-print-jobs",
+            "permission": "catalog-inventory.read"
+          },
+          {
+            "method": "GET",
+            "path": "/orgs/:orgId/inventory/label-print-jobs/:jobId",
+            "permission": "catalog-inventory.read"
+          },
+          {
+            "method": "POST",
+            "path": "/orgs/:orgId/inventory/label-print-jobs/:jobId/mark-printed",
+            "permission": "catalog-inventory.manage"
+          }
+        ]
+      },
+      {
+        "id": "barcodes",
+        "label": "barcodes",
+        "kind": "functions",
+        "path": "/modules/catalog-inventory/barcodes",
+        "endpoints": [
+          {
+            "method": "GET",
+            "path": "/orgs/:orgId/inventory/barcodes/:code",
+            "permission": "catalog-inventory.read"
+          }
+        ]
+      },
+      {
         "id": "thresholds",
         "label": "Ngưỡng tồn kho",
         "kind": "settings",
@@ -696,7 +947,7 @@ export const MODULE_MENUS: ModuleMenu[] = [
     "icon": "ri-team-line",
     "group": "sales",
     "apiBase": "/orgs/:orgId/customers",
-    "routeCount": 21,
+    "routeCount": 31,
     "submenus": [
       {
         "id": "customers",
@@ -773,6 +1024,36 @@ export const MODULE_MENUS: ModuleMenu[] = [
             "method": "GET",
             "path": "/orgs/:orgId/customers/:customerId/clv",
             "permission": "customer-crm.read"
+          },
+          {
+            "method": "GET",
+            "path": "/orgs/:orgId/customers/:customerId/chain-points",
+            "permission": "customer-crm.read"
+          },
+          {
+            "method": "POST",
+            "path": "/orgs/:orgId/customers/:customerId/chain-points/transfer",
+            "permission": "customer-crm.manage"
+          },
+          {
+            "method": "POST",
+            "path": "/orgs/:orgId/customers/:customerId/chain-points/spend",
+            "permission": "customer-crm.manage"
+          },
+          {
+            "method": "POST",
+            "path": "/orgs/:orgId/customers/:customerId/chain-vouchers",
+            "permission": "customer-crm.manage"
+          },
+          {
+            "method": "GET",
+            "path": "/orgs/:orgId/customers/:customerId/voucher-wallet",
+            "permission": "customer-crm.read"
+          },
+          {
+            "method": "POST",
+            "path": "/orgs/:orgId/customers/:customerId/voucher-wallet/:voucherId/redeem",
+            "permission": "customer-crm.manage"
           }
         ]
       },
@@ -813,6 +1094,34 @@ export const MODULE_MENUS: ModuleMenu[] = [
           {
             "method": "GET",
             "path": "/orgs/:orgId/customers/winback-campaigns/:campaignId/outreaches",
+            "permission": "customer-crm.read"
+          }
+        ]
+      },
+      {
+        "id": "chains",
+        "label": "chains",
+        "kind": "functions",
+        "path": "/modules/customer-crm/chains",
+        "endpoints": [
+          {
+            "method": "POST",
+            "path": "/orgs/:orgId/customers/chains",
+            "permission": "customer-crm.manage"
+          },
+          {
+            "method": "GET",
+            "path": "/orgs/:orgId/customers/chains/:chainId",
+            "permission": "customer-crm.read"
+          },
+          {
+            "method": "GET",
+            "path": "/orgs/:orgId/customers/chains/:chainId/settlement",
+            "permission": "customer-crm.read"
+          },
+          {
+            "method": "GET",
+            "path": "/orgs/:orgId/customers/chains/:chainId/transfers",
             "permission": "customer-crm.read"
           }
         ]
@@ -1328,7 +1637,7 @@ export const MODULE_MENUS: ModuleMenu[] = [
     "icon": "ri-store-2-line",
     "group": "sales",
     "apiBase": "/orgs/:orgId/pos",
-    "routeCount": 16,
+    "routeCount": 22,
     "submenus": [
       {
         "id": "shifts",
@@ -1439,6 +1748,44 @@ export const MODULE_MENUS: ModuleMenu[] = [
             "method": "GET",
             "path": "/orgs/:orgId/pos/products/:productId/upsell-suggestions",
             "permission": "pos-sales.read"
+          },
+          {
+            "method": "GET",
+            "path": "/orgs/:orgId/pos/products/:productId/combo-availability",
+            "permission": "pos-sales.read"
+          }
+        ]
+      },
+      {
+        "id": "build-orders",
+        "label": "build-orders",
+        "kind": "functions",
+        "path": "/modules/pos-sales/build-orders",
+        "endpoints": [
+          {
+            "method": "POST",
+            "path": "/orgs/:orgId/pos/build-orders",
+            "permission": "pos-sales.manage"
+          },
+          {
+            "method": "GET",
+            "path": "/orgs/:orgId/pos/build-orders",
+            "permission": "pos-sales.read"
+          },
+          {
+            "method": "GET",
+            "path": "/orgs/:orgId/pos/build-orders/:buildOrderId",
+            "permission": "pos-sales.read"
+          },
+          {
+            "method": "POST",
+            "path": "/orgs/:orgId/pos/build-orders/:buildOrderId/complete",
+            "permission": "pos-sales.manage"
+          },
+          {
+            "method": "POST",
+            "path": "/orgs/:orgId/pos/build-orders/:buildOrderId/cancel",
+            "permission": "pos-sales.manage"
           }
         ]
       }
@@ -1949,7 +2296,7 @@ export const MODULE_MENUS: ModuleMenu[] = [
     "icon": "ri-money-dollar-circle-line",
     "group": "finance",
     "apiBase": "/orgs/:orgId/finance",
-    "routeCount": 25,
+    "routeCount": 33,
     "submenus": [
       {
         "id": "receivables",
@@ -2114,6 +2461,70 @@ export const MODULE_MENUS: ModuleMenu[] = [
             "method": "POST",
             "path": "/orgs/:orgId/finance/installments/:contractId/cancel",
             "permission": "finance-receivables.manage"
+          }
+        ]
+      },
+      {
+        "id": "agency-partners",
+        "label": "agency-partners",
+        "kind": "functions",
+        "path": "/modules/finance-receivables/agency-partners",
+        "endpoints": [
+          {
+            "method": "POST",
+            "path": "/orgs/:orgId/finance/agency-partners",
+            "permission": "finance-receivables.manage"
+          },
+          {
+            "method": "GET",
+            "path": "/orgs/:orgId/finance/agency-partners",
+            "permission": "finance-receivables.read"
+          },
+          {
+            "method": "GET",
+            "path": "/orgs/:orgId/finance/agency-partners/:partnerId",
+            "permission": "finance-receivables.read"
+          },
+          {
+            "method": "PATCH",
+            "path": "/orgs/:orgId/finance/agency-partners/:partnerId",
+            "permission": "finance-receivables.manage"
+          }
+        ]
+      },
+      {
+        "id": "agency-collections",
+        "label": "agency-collections",
+        "kind": "functions",
+        "path": "/modules/finance-receivables/agency-collections",
+        "endpoints": [
+          {
+            "method": "POST",
+            "path": "/orgs/:orgId/finance/agency-collections",
+            "permission": "finance-receivables.manage"
+          },
+          {
+            "method": "GET",
+            "path": "/orgs/:orgId/finance/agency-collections",
+            "permission": "finance-receivables.read"
+          }
+        ]
+      },
+      {
+        "id": "agency-settlements",
+        "label": "agency-settlements",
+        "kind": "functions",
+        "path": "/modules/finance-receivables/agency-settlements",
+        "endpoints": [
+          {
+            "method": "POST",
+            "path": "/orgs/:orgId/finance/agency-settlements",
+            "permission": "finance-receivables.manage"
+          },
+          {
+            "method": "GET",
+            "path": "/orgs/:orgId/finance/agency-settlements",
+            "permission": "finance-receivables.read"
           }
         ]
       },
@@ -2412,7 +2823,7 @@ export const MODULE_MENUS: ModuleMenu[] = [
     "icon": "ri-user-star-line",
     "group": "people",
     "apiBase": "/orgs/:orgId/hrm",
-    "routeCount": 30,
+    "routeCount": 41,
     "submenus": [
       {
         "id": "employees",
@@ -2565,6 +2976,85 @@ export const MODULE_MENUS: ModuleMenu[] = [
           {
             "method": "POST",
             "path": "/orgs/:orgId/hrm/payroll-runs/:runId/include-commissions",
+            "permission": "hrm-payroll.manage"
+          }
+        ]
+      },
+      {
+        "id": "store-org-config",
+        "label": "store-org-config",
+        "kind": "functions",
+        "path": "/modules/hrm-payroll/store-org-config",
+        "endpoints": [
+          {
+            "method": "GET",
+            "path": "/orgs/:orgId/hrm/store-org-config",
+            "permission": "hrm-payroll.read"
+          },
+          {
+            "method": "PUT",
+            "path": "/orgs/:orgId/hrm/store-org-config",
+            "permission": "hrm-payroll.manage"
+          }
+        ]
+      },
+      {
+        "id": "job-postings",
+        "label": "job-postings",
+        "kind": "functions",
+        "path": "/modules/hrm-payroll/job-postings",
+        "endpoints": [
+          {
+            "method": "POST",
+            "path": "/orgs/:orgId/hrm/job-postings",
+            "permission": "hrm-payroll.manage"
+          },
+          {
+            "method": "GET",
+            "path": "/orgs/:orgId/hrm/job-postings",
+            "permission": "hrm-payroll.read"
+          },
+          {
+            "method": "GET",
+            "path": "/orgs/:orgId/hrm/job-postings/:postingId",
+            "permission": "hrm-payroll.read"
+          },
+          {
+            "method": "PATCH",
+            "path": "/orgs/:orgId/hrm/job-postings/:postingId",
+            "permission": "hrm-payroll.manage"
+          }
+        ]
+      },
+      {
+        "id": "candidates",
+        "label": "candidates",
+        "kind": "functions",
+        "path": "/modules/hrm-payroll/candidates",
+        "endpoints": [
+          {
+            "method": "POST",
+            "path": "/orgs/:orgId/hrm/candidates",
+            "permission": "hrm-payroll.manage"
+          },
+          {
+            "method": "GET",
+            "path": "/orgs/:orgId/hrm/candidates",
+            "permission": "hrm-payroll.read"
+          },
+          {
+            "method": "GET",
+            "path": "/orgs/:orgId/hrm/candidates/:candidateId",
+            "permission": "hrm-payroll.read"
+          },
+          {
+            "method": "POST",
+            "path": "/orgs/:orgId/hrm/candidates/:candidateId/stage",
+            "permission": "hrm-payroll.manage"
+          },
+          {
+            "method": "POST",
+            "path": "/orgs/:orgId/hrm/candidates/:candidateId/convert-to-employee",
             "permission": "hrm-payroll.manage"
           }
         ]
@@ -2986,7 +3476,7 @@ export const MODULE_MENUS: ModuleMenu[] = [
     "icon": "ri-building-4-line",
     "group": "system",
     "apiBase": "/orgs/:orgId/companies",
-    "routeCount": 8,
+    "routeCount": 9,
     "submenus": [
       {
         "id": "companies",
@@ -3049,6 +3539,19 @@ export const MODULE_MENUS: ModuleMenu[] = [
             "method": "POST",
             "path": "/orgs/:orgId/companies/consolidation",
             "permission": "multi-company.read"
+          }
+        ]
+      },
+      {
+        "id": "points-settlements",
+        "label": "points-settlements",
+        "kind": "functions",
+        "path": "/modules/multi-company/points-settlements",
+        "endpoints": [
+          {
+            "method": "POST",
+            "path": "/orgs/:orgId/companies/points-settlements",
+            "permission": "multi-company.manage"
           }
         ]
       }
@@ -4192,7 +4695,7 @@ export const MODULE_MENUS: ModuleMenu[] = [
     "icon": "ri-links-line",
     "group": "finance",
     "apiBase": "/orgs/:orgId/integrations",
-    "routeCount": 17,
+    "routeCount": 25,
     "submenus": [
       {
         "id": "payments",
@@ -4281,6 +4784,54 @@ export const MODULE_MENUS: ModuleMenu[] = [
         ]
       },
       {
+        "id": "cash-registers",
+        "label": "cash-registers",
+        "kind": "functions",
+        "path": "/modules/integrations-invoicing/cash-registers",
+        "endpoints": [
+          {
+            "method": "POST",
+            "path": "/orgs/:orgId/integrations/cash-registers",
+            "permission": "integrations-invoicing.manage"
+          },
+          {
+            "method": "GET",
+            "path": "/orgs/:orgId/integrations/cash-registers",
+            "permission": "integrations-invoicing.read"
+          },
+          {
+            "method": "GET",
+            "path": "/orgs/:orgId/integrations/cash-registers/:registerId",
+            "permission": "integrations-invoicing.read"
+          },
+          {
+            "method": "PATCH",
+            "path": "/orgs/:orgId/integrations/cash-registers/:registerId",
+            "permission": "integrations-invoicing.manage"
+          },
+          {
+            "method": "POST",
+            "path": "/orgs/:orgId/integrations/cash-registers/:registerId/transmission-batches",
+            "permission": "integrations-invoicing.manage"
+          },
+          {
+            "method": "GET",
+            "path": "/orgs/:orgId/integrations/cash-registers/:registerId/transmission-batches",
+            "permission": "integrations-invoicing.read"
+          },
+          {
+            "method": "GET",
+            "path": "/orgs/:orgId/integrations/cash-registers/:registerId/transmission-batches/:batchId",
+            "permission": "integrations-invoicing.read"
+          },
+          {
+            "method": "POST",
+            "path": "/orgs/:orgId/integrations/cash-registers/:registerId/transmission-batches/:batchId/retry",
+            "permission": "integrations-invoicing.manage"
+          }
+        ]
+      },
+      {
         "id": "providers",
         "label": "Nhà cung cấp tích hợp",
         "kind": "configuration",
@@ -4311,8 +4862,133 @@ export const MODULE_MENUS: ModuleMenu[] = [
     "icon": "ri-database-2-line",
     "group": "ecommerce",
     "apiBase": "/orgs/:orgId/pim",
-    "routeCount": 13,
+    "routeCount": 33,
     "submenus": [
+      {
+        "id": "channel-sku-mappings",
+        "label": "channel-sku-mappings",
+        "kind": "functions",
+        "path": "/modules/product-pim/channel-sku-mappings",
+        "endpoints": [
+          {
+            "method": "POST",
+            "path": "/orgs/:orgId/pim/channel-sku-mappings",
+            "permission": "product-pim.manage"
+          },
+          {
+            "method": "GET",
+            "path": "/orgs/:orgId/pim/channel-sku-mappings",
+            "permission": "product-pim.read"
+          }
+        ]
+      },
+      {
+        "id": "price-lists",
+        "label": "price-lists",
+        "kind": "functions",
+        "path": "/modules/product-pim/price-lists",
+        "endpoints": [
+          {
+            "method": "POST",
+            "path": "/orgs/:orgId/pim/price-lists",
+            "permission": "product-pim.manage"
+          },
+          {
+            "method": "GET",
+            "path": "/orgs/:orgId/pim/price-lists",
+            "permission": "product-pim.read"
+          },
+          {
+            "method": "GET",
+            "path": "/orgs/:orgId/pim/price-lists/:listId",
+            "permission": "product-pim.read"
+          },
+          {
+            "method": "PATCH",
+            "path": "/orgs/:orgId/pim/price-lists/:listId",
+            "permission": "product-pim.manage"
+          },
+          {
+            "method": "DELETE",
+            "path": "/orgs/:orgId/pim/price-lists/:listId",
+            "permission": "product-pim.manage"
+          }
+        ]
+      },
+      {
+        "id": "price-resolution",
+        "label": "price-resolution",
+        "kind": "functions",
+        "path": "/modules/product-pim/price-resolution",
+        "endpoints": [
+          {
+            "method": "GET",
+            "path": "/orgs/:orgId/pim/price-resolution",
+            "permission": "product-pim.read"
+          }
+        ]
+      },
+      {
+        "id": "channel-rule-sets",
+        "label": "channel-rule-sets",
+        "kind": "functions",
+        "path": "/modules/product-pim/channel-rule-sets",
+        "endpoints": [
+          {
+            "method": "PUT",
+            "path": "/orgs/:orgId/pim/channel-rule-sets/:channel",
+            "permission": "product-pim.manage"
+          },
+          {
+            "method": "GET",
+            "path": "/orgs/:orgId/pim/channel-rule-sets",
+            "permission": "product-pim.read"
+          },
+          {
+            "method": "GET",
+            "path": "/orgs/:orgId/pim/channel-rule-sets/:channel",
+            "permission": "product-pim.read"
+          }
+        ]
+      },
+      {
+        "id": "publish-batches",
+        "label": "publish-batches",
+        "kind": "functions",
+        "path": "/modules/product-pim/publish-batches",
+        "endpoints": [
+          {
+            "method": "POST",
+            "path": "/orgs/:orgId/pim/publish-batches/preview",
+            "permission": "product-pim.manage"
+          },
+          {
+            "method": "POST",
+            "path": "/orgs/:orgId/pim/publish-batches",
+            "permission": "product-pim.manage"
+          },
+          {
+            "method": "GET",
+            "path": "/orgs/:orgId/pim/publish-batches",
+            "permission": "product-pim.read"
+          },
+          {
+            "method": "GET",
+            "path": "/orgs/:orgId/pim/publish-batches/:batchId",
+            "permission": "product-pim.read"
+          },
+          {
+            "method": "POST",
+            "path": "/orgs/:orgId/pim/publish-batches/:batchId/publish",
+            "permission": "product-pim.manage"
+          },
+          {
+            "method": "POST",
+            "path": "/orgs/:orgId/pim/publish-batches/:batchId/resend",
+            "permission": "product-pim.manage"
+          }
+        ]
+      },
       {
         "id": "attribute-sets",
         "label": "Bộ thuộc tính",
@@ -4391,6 +5067,21 @@ export const MODULE_MENUS: ModuleMenu[] = [
             "method": "POST",
             "path": "/orgs/:orgId/pim/profiles/:profileId/reopen",
             "permission": "product-pim.manage"
+          },
+          {
+            "method": "PUT",
+            "path": "/orgs/:orgId/pim/profiles/:profileId/channels/:channel",
+            "permission": "product-pim.manage"
+          },
+          {
+            "method": "GET",
+            "path": "/orgs/:orgId/pim/profiles/:profileId/channels/:channel",
+            "permission": "product-pim.read"
+          },
+          {
+            "method": "GET",
+            "path": "/orgs/:orgId/pim/profiles/:profileId/versions",
+            "permission": "product-pim.read"
           }
         ]
       }
