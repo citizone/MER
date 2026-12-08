@@ -1,12 +1,14 @@
 import {
 	Body,
 	Controller,
+	Delete,
 	Get,
 	Inject,
 	Param,
 	ParseUUIDPipe,
 	Patch,
 	Post,
+	Put,
 	Query,
 	SetMetadata,
 } from "@nestjs/common";
@@ -14,7 +16,10 @@ import { ProductPimService } from "../../application/product-pim.service";
 import type { ProfileInput } from "../../application/product-pim.service";
 import type {
 	AttributeDefinition,
+	MediaReference,
+	PriceScope,
 	ProfileStatus,
+	PublishableField,
 } from "../../domain/product-pim";
 import { PRODUCT_PIM_PERMISSION } from "./permission";
 
@@ -197,6 +202,329 @@ export class ProductPimController {
 	) {
 		return {
 			data: this.pim.reopenProfile(orgId, profileId, {
+				actorId: body?.actorId,
+			}),
+		};
+	}
+
+	// ── PIM-03: channel profiles, version history, SKU mappings ─────
+
+	@Put("profiles/:profileId/channels/:channel")
+	@SetMetadata(PRODUCT_PIM_PERMISSION, "product-pim.manage")
+	async upsertChannelProfile(
+		@Param("orgId", new ParseUUIDPipe()) orgId: string,
+		@Param("profileId", new ParseUUIDPipe()) profileId: string,
+		@Param("channel") channel: string,
+		@Body()
+		body: {
+			title?: string;
+			shortDescription?: string;
+			longDescription?: string;
+			attributes?: Record<string, unknown>;
+			media?: MediaReference[];
+			actorId?: string;
+		},
+	) {
+		return {
+			data: this.pim.upsertChannelProfile(
+				orgId,
+				profileId,
+				channel,
+				body,
+				{
+					actorId: body.actorId,
+				},
+			),
+		};
+	}
+
+	@Get("profiles/:profileId/channels/:channel")
+	@SetMetadata(PRODUCT_PIM_PERMISSION, "product-pim.read")
+	async getChannelProfile(
+		@Param("orgId", new ParseUUIDPipe()) orgId: string,
+		@Param("profileId", new ParseUUIDPipe()) profileId: string,
+		@Param("channel") channel: string,
+	) {
+		return {
+			data: this.pim.getEffectiveChannelProfile(
+				orgId,
+				profileId,
+				channel,
+			),
+		};
+	}
+
+	@Get("profiles/:profileId/versions")
+	@SetMetadata(PRODUCT_PIM_PERMISSION, "product-pim.read")
+	async listProfileVersions(
+		@Param("orgId", new ParseUUIDPipe()) orgId: string,
+		@Param("profileId", new ParseUUIDPipe()) profileId: string,
+	) {
+		return { data: this.pim.listProfileVersions(orgId, profileId) };
+	}
+
+	@Post("channel-sku-mappings")
+	@SetMetadata(PRODUCT_PIM_PERMISSION, "product-pim.manage")
+	async setChannelSkuMapping(
+		@Param("orgId", new ParseUUIDPipe()) orgId: string,
+		@Body()
+		body: {
+			productId: string;
+			channel: string;
+			channelSku: string;
+			externalSku?: string;
+			actorId?: string;
+		},
+	) {
+		return {
+			data: this.pim.setChannelSkuMapping(orgId, body, {
+				actorId: body.actorId,
+			}),
+		};
+	}
+
+	@Get("channel-sku-mappings")
+	@SetMetadata(PRODUCT_PIM_PERMISSION, "product-pim.read")
+	async listChannelSkuMappings(
+		@Param("orgId", new ParseUUIDPipe()) orgId: string,
+		@Query("channel") channel?: string,
+		@Query("productId") productId?: string,
+		@Query("page") page?: string,
+		@Query("pageSize") pageSize?: string,
+	) {
+		return {
+			data: this.pim.listChannelSkuMappings(
+				orgId,
+				{ channel, productId },
+				{ page, pageSize },
+			),
+		};
+	}
+
+	// ── PIM-04: price lists + resolution ────────────────────────────
+
+	@Post("price-lists")
+	@SetMetadata(PRODUCT_PIM_PERMISSION, "product-pim.manage")
+	async createPriceList(
+		@Param("orgId", new ParseUUIDPipe()) orgId: string,
+		@Body()
+		body: {
+			name: string;
+			scope?: PriceScope;
+			priority?: number;
+			effectiveFrom?: number;
+			effectiveTo?: number;
+			entries: {
+				sku: string;
+				unitPrice: number;
+				compareAtPrice?: number;
+			}[];
+			actorId?: string;
+		},
+	) {
+		return {
+			data: this.pim.createPriceList(orgId, body, {
+				actorId: body.actorId,
+			}),
+		};
+	}
+
+	@Get("price-lists")
+	@SetMetadata(PRODUCT_PIM_PERMISSION, "product-pim.read")
+	async listPriceLists(
+		@Param("orgId", new ParseUUIDPipe()) orgId: string,
+		@Query("page") page?: string,
+		@Query("pageSize") pageSize?: string,
+	) {
+		return { data: this.pim.listPriceLists(orgId, { page, pageSize }) };
+	}
+
+	@Get("price-lists/:listId")
+	@SetMetadata(PRODUCT_PIM_PERMISSION, "product-pim.read")
+	async getPriceList(
+		@Param("orgId", new ParseUUIDPipe()) orgId: string,
+		@Param("listId", new ParseUUIDPipe()) listId: string,
+	) {
+		return { data: this.pim.getPriceList(orgId, listId) };
+	}
+
+	@Patch("price-lists/:listId")
+	@SetMetadata(PRODUCT_PIM_PERMISSION, "product-pim.manage")
+	async updatePriceList(
+		@Param("orgId", new ParseUUIDPipe()) orgId: string,
+		@Param("listId", new ParseUUIDPipe()) listId: string,
+		@Body()
+		body: {
+			name?: string;
+			scope?: PriceScope;
+			priority?: number;
+			effectiveFrom?: number;
+			effectiveTo?: number;
+			entries?: {
+				sku: string;
+				unitPrice: number;
+				compareAtPrice?: number;
+			}[];
+			actorId?: string;
+		},
+	) {
+		return {
+			data: this.pim.updatePriceList(orgId, listId, body, {
+				actorId: body.actorId,
+			}),
+		};
+	}
+
+	@Delete("price-lists/:listId")
+	@SetMetadata(PRODUCT_PIM_PERMISSION, "product-pim.manage")
+	async deletePriceList(
+		@Param("orgId", new ParseUUIDPipe()) orgId: string,
+		@Param("listId", new ParseUUIDPipe()) listId: string,
+	) {
+		this.pim.deletePriceList(orgId, listId);
+		return { data: { deleted: true } };
+	}
+
+	@Get("price-resolution")
+	@SetMetadata(PRODUCT_PIM_PERMISSION, "product-pim.read")
+	async resolvePrice(
+		@Param("orgId", new ParseUUIDPipe()) orgId: string,
+		@Query("sku") sku: string,
+		@Query("channel") channel?: string,
+		@Query("branchId") branchId?: string,
+		@Query("segmentId") segmentId?: string,
+		@Query("at") at?: string,
+	) {
+		return {
+			data: this.pim.resolvePrice(orgId, {
+				sku,
+				channel,
+				branchId,
+				segmentId,
+				at: at === undefined ? undefined : Number(at),
+			}),
+		};
+	}
+
+	// ── PIM-05: channel rule sets + bulk publishing ─────────────────
+
+	@Put("channel-rule-sets/:channel")
+	@SetMetadata(PRODUCT_PIM_PERMISSION, "product-pim.manage")
+	async upsertChannelRuleSet(
+		@Param("orgId", new ParseUUIDPipe()) orgId: string,
+		@Param("channel") channel: string,
+		@Body()
+		body: {
+			requiredFields?: PublishableField[];
+			minMedia?: number;
+			requiredAttributes?: string[];
+			actorId?: string;
+		},
+	) {
+		return {
+			data: this.pim.upsertChannelRuleSet(orgId, channel, body, {
+				actorId: body.actorId,
+			}),
+		};
+	}
+
+	@Get("channel-rule-sets")
+	@SetMetadata(PRODUCT_PIM_PERMISSION, "product-pim.read")
+	async listChannelRuleSets(
+		@Param("orgId", new ParseUUIDPipe()) orgId: string,
+	) {
+		return { data: this.pim.listChannelRuleSets(orgId) };
+	}
+
+	@Get("channel-rule-sets/:channel")
+	@SetMetadata(PRODUCT_PIM_PERMISSION, "product-pim.read")
+	async getChannelRuleSet(
+		@Param("orgId", new ParseUUIDPipe()) orgId: string,
+		@Param("channel") channel: string,
+	) {
+		return { data: this.pim.getChannelRuleSet(orgId, channel) };
+	}
+
+	@Post("publish-batches/preview")
+	@SetMetadata(PRODUCT_PIM_PERMISSION, "product-pim.manage")
+	async previewPublish(
+		@Param("orgId", new ParseUUIDPipe()) orgId: string,
+		@Body()
+		body: { items: { productId: string; sku: string; channel: string }[] },
+	) {
+		return { data: this.pim.previewPublish(orgId, body.items ?? []) };
+	}
+
+	@Post("publish-batches")
+	@SetMetadata(PRODUCT_PIM_PERMISSION, "product-pim.manage")
+	async createPublishBatch(
+		@Param("orgId", new ParseUUIDPipe()) orgId: string,
+		@Body()
+		body: {
+			items: {
+				productId: string;
+				sku: string;
+				channel: string;
+				channelProfile?: {
+					title?: string;
+					shortDescription?: string;
+					longDescription?: string;
+					attributes?: Record<string, unknown>;
+					media?: MediaReference[];
+				};
+			}[];
+			actorId?: string;
+		},
+	) {
+		return {
+			data: this.pim.createPublishBatch(orgId, body, {
+				actorId: body.actorId,
+			}),
+		};
+	}
+
+	@Get("publish-batches")
+	@SetMetadata(PRODUCT_PIM_PERMISSION, "product-pim.read")
+	async listPublishBatches(
+		@Param("orgId", new ParseUUIDPipe()) orgId: string,
+		@Query("page") page?: string,
+		@Query("pageSize") pageSize?: string,
+	) {
+		return { data: this.pim.listPublishBatches(orgId, { page, pageSize }) };
+	}
+
+	@Get("publish-batches/:batchId")
+	@SetMetadata(PRODUCT_PIM_PERMISSION, "product-pim.read")
+	async getPublishBatch(
+		@Param("orgId", new ParseUUIDPipe()) orgId: string,
+		@Param("batchId", new ParseUUIDPipe()) batchId: string,
+	) {
+		return { data: this.pim.getPublishBatch(orgId, batchId) };
+	}
+
+	@Post("publish-batches/:batchId/publish")
+	@SetMetadata(PRODUCT_PIM_PERMISSION, "product-pim.manage")
+	async publishBatch(
+		@Param("orgId", new ParseUUIDPipe()) orgId: string,
+		@Param("batchId", new ParseUUIDPipe()) batchId: string,
+		@Body() body: { actorId?: string },
+	) {
+		return {
+			data: this.pim.publishBatch(orgId, batchId, {
+				actorId: body?.actorId,
+			}),
+		};
+	}
+
+	@Post("publish-batches/:batchId/resend")
+	@SetMetadata(PRODUCT_PIM_PERMISSION, "product-pim.manage")
+	async resendPublishBatch(
+		@Param("orgId", new ParseUUIDPipe()) orgId: string,
+		@Param("batchId", new ParseUUIDPipe()) batchId: string,
+		@Body() body: { productIds?: string[]; actorId?: string },
+	) {
+		return {
+			data: this.pim.resendPublishBatch(orgId, batchId, body ?? {}, {
 				actorId: body?.actorId,
 			}),
 		};

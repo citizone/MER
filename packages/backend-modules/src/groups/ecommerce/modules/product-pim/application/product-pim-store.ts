@@ -1,4 +1,13 @@
-import type { AttributeSet, ProductProfile } from "../domain/product-pim";
+import type {
+	AttributeSet,
+	ChannelProfile,
+	ChannelRuleSet,
+	ChannelSkuMapping,
+	PriceList,
+	ProductProfile,
+	ProfileVersion,
+	PublishBatch,
+} from "../domain/product-pim";
 
 /**
  * Storage contract for the product-pim module. The same interface is
@@ -20,6 +29,40 @@ export interface ProductPimStore {
 		tenantId: string,
 		productId: string,
 	): ProductProfile | undefined;
+	// PIM-03: channel layers, version history, channel SKU mappings.
+	insertChannelProfile(profile: ChannelProfile): void;
+	updateChannelProfile(profile: ChannelProfile): void;
+	listChannelProfiles(tenantId: string, profileId: string): ChannelProfile[];
+	findChannelProfile(
+		tenantId: string,
+		profileId: string,
+		channel: string,
+	): ChannelProfile | undefined;
+	insertProfileVersion(version: ProfileVersion): void;
+	listProfileVersions(tenantId: string, profileId: string): ProfileVersion[];
+	insertSkuMapping(mapping: ChannelSkuMapping): void;
+	updateSkuMapping(mapping: ChannelSkuMapping): void;
+	listSkuMappings(tenantId: string): ChannelSkuMapping[];
+	// PIM-04: price lists.
+	insertPriceList(list: PriceList): void;
+	updatePriceList(list: PriceList): void;
+	deletePriceList(tenantId: string, listId: string): boolean;
+	listPriceLists(tenantId: string): PriceList[];
+	findPriceList(tenantId: string, listId: string): PriceList | undefined;
+	// PIM-05: channel rule sets + publish batches.
+	insertRuleSet(ruleSet: ChannelRuleSet): void;
+	updateRuleSet(ruleSet: ChannelRuleSet): void;
+	listRuleSets(tenantId: string): ChannelRuleSet[];
+	findRuleSet(tenantId: string, channel: string): ChannelRuleSet | undefined;
+	insertPublishBatch(batch: PublishBatch): void;
+	updatePublishBatch(batch: PublishBatch): void;
+	listPublishBatches(tenantId: string): PublishBatch[];
+	findPublishBatch(
+		tenantId: string,
+		batchId: string,
+	): PublishBatch | undefined;
+	/** Next per-tenant publish batch sequence (1-based). */
+	nextPublishSequence(tenantId: string): number;
 }
 
 function tenantKey(tenantId: string): string {
@@ -30,6 +73,13 @@ function tenantKey(tenantId: string): string {
 export class InMemoryProductPimStore implements ProductPimStore {
 	private readonly attributeSets = new Map<string, AttributeSet[]>();
 	private readonly profiles = new Map<string, ProductProfile[]>();
+	private readonly channelProfiles = new Map<string, ChannelProfile[]>();
+	private readonly profileVersions = new Map<string, ProfileVersion[]>();
+	private readonly skuMappings = new Map<string, ChannelSkuMapping[]>();
+	private readonly priceLists = new Map<string, PriceList[]>();
+	private readonly ruleSets = new Map<string, ChannelRuleSet[]>();
+	private readonly publishBatches = new Map<string, PublishBatch[]>();
+	private readonly publishSequences = new Map<string, number>();
 
 	private push<T>(map: Map<string, T[]>, tenantId: string, row: T): void {
 		const key = tenantKey(tenantId);
@@ -92,5 +142,105 @@ export class InMemoryProductPimStore implements ProductPimStore {
 		return this.listProfiles(tenantId).find(
 			(profile) => profile.productId === productId,
 		);
+	}
+
+	insertChannelProfile(profile: ChannelProfile): void {
+		this.push(this.channelProfiles, profile.tenantId, profile);
+	}
+	updateChannelProfile(profile: ChannelProfile): void {
+		this.replace(this.channelProfiles, profile.tenantId, profile);
+	}
+	listChannelProfiles(tenantId: string, profileId: string): ChannelProfile[] {
+		return this.all(this.channelProfiles, tenantId).filter(
+			(profile) => profile.profileId === profileId,
+		);
+	}
+	findChannelProfile(
+		tenantId: string,
+		profileId: string,
+		channel: string,
+	): ChannelProfile | undefined {
+		return this.listChannelProfiles(tenantId, profileId).find(
+			(profile) => profile.channel === channel,
+		);
+	}
+
+	insertProfileVersion(version: ProfileVersion): void {
+		this.push(this.profileVersions, version.tenantId, version);
+	}
+	listProfileVersions(tenantId: string, profileId: string): ProfileVersion[] {
+		return this.all(this.profileVersions, tenantId)
+			.filter((version) => version.profileId === profileId)
+			.sort((a, b) => a.createdAt - b.createdAt);
+	}
+
+	insertSkuMapping(mapping: ChannelSkuMapping): void {
+		this.push(this.skuMappings, mapping.tenantId, mapping);
+	}
+	updateSkuMapping(mapping: ChannelSkuMapping): void {
+		this.replace(this.skuMappings, mapping.tenantId, mapping);
+	}
+	listSkuMappings(tenantId: string): ChannelSkuMapping[] {
+		return this.all(this.skuMappings, tenantId);
+	}
+
+	insertPriceList(list: PriceList): void {
+		this.push(this.priceLists, list.tenantId, list);
+	}
+	updatePriceList(list: PriceList): void {
+		this.replace(this.priceLists, list.tenantId, list);
+	}
+	deletePriceList(tenantId: string, listId: string): boolean {
+		const key = tenantKey(tenantId);
+		const list = this.priceLists.get(key) ?? [];
+		const next = list.filter((entry) => entry.id !== listId);
+		if (next.length === list.length) return false;
+		this.priceLists.set(key, next);
+		return true;
+	}
+	listPriceLists(tenantId: string): PriceList[] {
+		return this.all(this.priceLists, tenantId);
+	}
+	findPriceList(tenantId: string, listId: string): PriceList | undefined {
+		return this.listPriceLists(tenantId).find((list) => list.id === listId);
+	}
+
+	insertRuleSet(ruleSet: ChannelRuleSet): void {
+		this.push(this.ruleSets, ruleSet.tenantId, ruleSet);
+	}
+	updateRuleSet(ruleSet: ChannelRuleSet): void {
+		this.replace(this.ruleSets, ruleSet.tenantId, ruleSet);
+	}
+	listRuleSets(tenantId: string): ChannelRuleSet[] {
+		return this.all(this.ruleSets, tenantId);
+	}
+	findRuleSet(tenantId: string, channel: string): ChannelRuleSet | undefined {
+		return this.listRuleSets(tenantId).find(
+			(ruleSet) => ruleSet.channel === channel,
+		);
+	}
+
+	insertPublishBatch(batch: PublishBatch): void {
+		this.push(this.publishBatches, batch.tenantId, batch);
+	}
+	updatePublishBatch(batch: PublishBatch): void {
+		this.replace(this.publishBatches, batch.tenantId, batch);
+	}
+	listPublishBatches(tenantId: string): PublishBatch[] {
+		return this.all(this.publishBatches, tenantId);
+	}
+	findPublishBatch(
+		tenantId: string,
+		batchId: string,
+	): PublishBatch | undefined {
+		return this.listPublishBatches(tenantId).find(
+			(batch) => batch.id === batchId,
+		);
+	}
+	nextPublishSequence(tenantId: string): number {
+		const key = tenantKey(tenantId);
+		const next = (this.publishSequences.get(key) ?? 0) + 1;
+		this.publishSequences.set(key, next);
+		return next;
 	}
 }

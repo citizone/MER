@@ -67,11 +67,264 @@ export interface ProductProfile {
 	status: ProfileStatus;
 	/** 0..100, recomputed on every write. */
 	completeness: number;
+	/**
+	 * PIM-03: content version of the master profile — 1 at creation,
+	 * incremented on every content or status change; each increment
+	 * leaves a ProfileVersion entry in the history.
+	 */
+	version: number;
 	rejectionReason?: string;
 	approvedBy?: string;
 	approvedAt?: number;
 	createdAt: number;
 	updatedAt: number;
+}
+
+/**
+ * PIM-03: the per-channel layer of a product profile. A channel
+ * profile overrides only the fields it sets — title, descriptions,
+ * attributes and media layer over the master profile, which stays
+ * the fallback for everything the channel does not override. This is
+ * what lets one product read differently on a marketplace than on
+ * the own storefront without forking the master record.
+ */
+export interface ChannelProfile {
+	id: string;
+	tenantId: string;
+	/** Master profile this layer belongs to. */
+	profileId: string;
+	/** Catalog product (denormalized from the master for lookups). */
+	productId: string;
+	channel: string;
+	/** Channel-facing title; the master profile carries none. */
+	title?: string;
+	shortDescription?: string;
+	longDescription?: string;
+	/** Attribute overrides, merged over the master profile's values. */
+	attributes: Record<string, unknown>;
+	/** Media override; when set (even empty) it replaces the master's. */
+	media?: MediaReference[];
+	/** Content version of this channel layer (see ProductProfile). */
+	version: number;
+	createdAt: number;
+	updatedAt: number;
+}
+
+/**
+ * PIM-03: one entry of a profile's version history. Every content
+ * change — master or channel layer — and every workflow transition
+ * appends an entry with the author and a human-readable diff
+ * summary, so "what changed, who changed it" is answerable per
+ * field instead of guessed from timestamps.
+ */
+export interface ProfileVersion {
+	id: string;
+	tenantId: string;
+	profileId: string;
+	/** "master" for the master profile, otherwise the channel code. */
+	scope: string;
+	/** The version number this entry created. */
+	version: number;
+	authorId?: string;
+	/** Changed fields, e.g. "shortDescription", "status: draft → in-review". */
+	diffSummary: string[];
+	createdAt: number;
+}
+
+/**
+ * PIM-03: the SKU a product is known by on one channel. The pair
+ * (channel, channelSku) is unique per tenant — two products can
+ * never claim the same channel SKU — and (productId, channel) is
+ * unique too: a product has exactly one identity per channel.
+ */
+export interface ChannelSkuMapping {
+	id: string;
+	tenantId: string;
+	productId: string;
+	channel: string;
+	channelSku: string;
+	/** The id the channel assigned back, when it differs. */
+	externalSku?: string;
+	createdAt: number;
+	updatedAt: number;
+}
+
+// ── PIM-04: price lists with branch, schedule and priority ─────────
+
+/** The scope a price list applies to; an unset dimension is a wildcard. */
+export interface PriceScope {
+	channel?: string;
+	branchId?: string;
+	segmentId?: string;
+}
+
+export interface PriceListEntry {
+	sku: string;
+	unitPrice: number;
+	compareAtPrice?: number;
+}
+
+export type PriceListStatus = "scheduled" | "active" | "expired";
+
+/**
+ * PIM-04: a governed price list. Entries price SKUs for one scope
+ * (channel × branch × customer segment, each dimension optional)
+ * inside an optional effective window, at an explicit priority.
+ * Two lists of the same scope and priority whose windows overlap
+ * over a shared SKU are a conflict and are refused at write time —
+ * the resolution rule (highest priority, then most specific scope,
+ * then latest start) must never have to break a genuine tie.
+ */
+export interface PriceList {
+	id: string;
+	tenantId: string;
+	name: string;
+	scope: PriceScope;
+	priority: number;
+	effectiveFrom?: number;
+	effectiveTo?: number;
+	entries: PriceListEntry[];
+	createdAt: number;
+	updatedAt: number;
+}
+
+/** The outcome of resolving one SKU at one moment in one scope. */
+export interface PriceResolution {
+	sku: string;
+	unitPrice: number;
+	compareAtPrice?: number;
+	/** The list that won, and why (its priority and scope). */
+	priceListId: string;
+	priceListName: string;
+	priority: number;
+	scope: PriceScope;
+	resolvedAt: number;
+}
+
+// ── PIM-05: channel rule sets and bulk publishing ──────────────────
+
+/** Fields a channel rule set may require before publishing. */
+export const PUBLISHABLE_FIELDS = [
+	"title",
+	"shortDescription",
+	"longDescription",
+	"media",
+	"channelSku",
+	"price",
+] as const;
+
+export type PublishableField = (typeof PUBLISHABLE_FIELDS)[number];
+
+/**
+ * PIM-05.1: the per-channel publication gate — which fields must be
+ * present on the effective (master + channel layer) profile, how
+ * many media references are required, and which attribute keys must
+ * be filled. Versioned with the channel profile data it gates.
+ */
+export interface ChannelRuleSet {
+	id: string;
+	tenantId: string;
+	channel: string;
+	requiredFields: PublishableField[];
+	/** Minimum media references when "media" is required. */
+	minMedia: number;
+	requiredAttributes: string[];
+	createdAt: number;
+	updatedAt: number;
+}
+
+/** One field-level problem (or warning) of one publish item. */
+export interface PublishFieldIssue {
+	field: string;
+	code: string;
+	message: string;
+}
+
+export type PublishItemStatus = "pending" | "published" | "failed";
+
+/**
+ * One SKU × channel line of a publish batch, with its validation
+ * outcome and its publication record: the run that published it
+ * (the "mã lần xuất" of PIM-05-T2), the id the channel assigned,
+ * and how many publish attempts it took. A published item is never
+ * re-sent by a later run — re-sends touch failed items only.
+ */
+export interface PublishItem {
+	productId: string;
+	sku: string;
+	channel: string;
+	status: PublishItemStatus;
+	errors: PublishFieldIssue[];
+	warnings: PublishFieldIssue[];
+	/** Id the channel assigned to this product (adapter-assigned). */
+	externalId?: string;
+	/** The run that last attempted this item. */
+	runId?: string;
+	attempts: number;
+	publishedAt?: number;
+	/** Channel profile version that was (or would be) published. */
+	profileVersion?: number;
+}
+
+/** One publish or re-send pass over a batch. */
+export interface PublishRun {
+	id: string;
+	kind: "publish" | "resend";
+	/** Item keys (`productId::channel`) the run attempted. */
+	itemKeys: string[];
+	publishedCount: number;
+	failedCount: number;
+	/** Items already published and therefore left untouched. */
+	skippedCount: number;
+	actorId?: string;
+	createdAt: number;
+}
+
+export type PublishBatchStatus =
+	"previewed" | "partially-published" | "published";
+
+/**
+ * PIM-05: a bulk channel publication. Created with its items
+ * already validated (the preview is stored on the items), then
+ * published run by run: valid items go out, invalid or failed
+ * items stay behind with field-level errors, and a re-send retries
+ * exactly those after their data is fixed.
+ */
+export interface PublishBatch {
+	id: string;
+	tenantId: string;
+	/** Human-facing batch number, e.g. PUB-0001. */
+	number: string;
+	status: PublishBatchStatus;
+	items: PublishItem[];
+	runs: PublishRun[];
+	createdBy?: string;
+	createdAt: number;
+	updatedAt: number;
+}
+
+/** The payload handed to a channel adapter for one item. */
+export interface ChannelPublishInput {
+	tenantId: string;
+	channel: string;
+	sku: string;
+	channelSku?: string;
+	title?: string;
+	shortDescription?: string;
+	longDescription?: string;
+	attributes: Record<string, unknown>;
+	media: MediaReference[];
+	unitPrice?: number;
+}
+
+/**
+ * The channel adapter seam: publishing talks to marketplaces and
+ * storefronts through this port. The deterministic mock is the
+ * default; a real channel integration replaces it at the
+ * composition root without touching the publish flow.
+ */
+export interface ChannelPublisher {
+	publish(input: ChannelPublishInput): { externalId: string };
 }
 
 /**
