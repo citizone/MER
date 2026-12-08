@@ -7,7 +7,12 @@ import {
 	UnauthorizedException,
 } from "@nestjs/common";
 import { createHash } from "node:crypto";
-import { DATABASE, createDatabase } from "@mer/backend-platform";
+import {
+	DATABASE,
+	PLATFORM_TENANT_ID,
+	createDatabase,
+	sharedTenantStatusRegistry,
+} from "@mer/backend-platform";
 import { HealthController } from "./health.controller";
 import {
 	PRODUCT_LIST_PERMISSION,
@@ -49,10 +54,27 @@ export class SessionGuard implements CanActivate {
 		);
 		const session = rows[0];
 		if (!session) throw new UnauthorizedException();
+		if (permission.startsWith("platform.")) {
+			// Platform-scoped routes (CORE-01) have no orgId in the
+			// path: only a platform session — the reserved `platform`
+			// tenant scope — carrying the declared platform permission
+			// may pass. A tenant's own session never satisfies this,
+			// whatever roles it holds inside its tenant.
+			if (
+				session.tenant_id !== PLATFORM_TENANT_ID ||
+				!session.permissions.includes(permission)
+			)
+				throw new ForbiddenException();
+			return true;
+		}
 		if (
 			session.tenant_id !== req.params.orgId?.toLowerCase() ||
 			!session.permissions.includes(permission)
 		)
+			throw new ForbiddenException();
+		// CORE-01 lifecycle: while a tenant is suspended on the
+		// platform registry, all of its org-scoped traffic is refused.
+		if (sharedTenantStatusRegistry.isSuspended(session.tenant_id))
 			throw new ForbiddenException();
 		return true;
 	}
