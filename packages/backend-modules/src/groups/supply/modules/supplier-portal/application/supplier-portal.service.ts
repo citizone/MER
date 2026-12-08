@@ -10,6 +10,7 @@ import type { AuditStore, PaginatedResult } from "@mer/backend-platform";
 import { OutboxStore } from "@mer/backend-platform/src/events/outbox";
 import type {
 	DomainEventEnvelope,
+	FinPaymentMadePayload,
 	PurGoodsReceivedPayload,
 	PurOrderApprovedPayload,
 } from "@mer/backend-platform/src/events/event-registry";
@@ -123,10 +124,26 @@ export class SupplierPortalService {
 	 * against it, every active portal account of that supplier gets a
 	 * notification. Registration is idempotent per outbox instance and
 	 * notifications are idempotent per (account, kind, reference).
+	 * The payment notification joined in Phase-2 Batch 9, once the
+	 * fin.payment-made payload grew its generic counterpartyId (it
+	 * previously carried only direction-specific fields the portal
+	 * could not rely on).
 	 */
 	registerOutboxHandlers(outbox: OutboxStore): void {
 		if (registeredOutboxes.has(outbox)) return;
 		registeredOutboxes.add(outbox);
+		outbox.subscribe("fin.payment-made", (envelope) => {
+			const payload = (
+				envelope as DomainEventEnvelope<"fin.payment-made">
+			).payload as FinPaymentMadePayload;
+			this.notifySupplier(
+				envelope.tenantId,
+				payload.counterpartyId,
+				"payment-made",
+				payload.paymentId,
+				`Payment ${payload.paymentId} of ${payload.amount} was made to your company`,
+			);
+		});
 		outbox.subscribe("pur.order-approved", (envelope) => {
 			const payload = (
 				envelope as DomainEventEnvelope<"pur.order-approved">

@@ -120,7 +120,7 @@ export interface SupplierDocument {
 }
 
 export type SupplierNotificationKind =
-	"order-issued" | "goods-received" | "document-status";
+	"order-issued" | "goods-received" | "document-status" | "payment-made";
 
 /**
  * Two-way order-status notification (SUP-06): entries are created
