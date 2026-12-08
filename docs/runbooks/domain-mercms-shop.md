@@ -108,7 +108,27 @@ docker compose -f compose.yaml -f compose.prod.yaml --profile docs up -d docs
 docker compose -f compose.yaml -f compose.prod.yaml ps
 ```
 
+**Shared-VPS port note:** this VPS already runs another project
+whose stack owns host **80/443**, so MER's nginx does NOT bind them.
+Compose publishes MER's nginx on the host ports `MER_HTTP_PORT` /
+`MER_HTTPS_PORT` from `.env` (defaults **18080** / **18443**); inside
+the container nginx still listens on 80/443, so every vhost and the
+wildcard certificate work unchanged, and ACME stays DNS-01 (no
+port-80 dependency). For the public names to answer, the host's
+front proxy (the panel's nginx) must forward each of the five hosts
+— `mercms.shop`, `www`, `admin`, `api`, `docs` — to this stack:
+HTTPS traffic to `https://127.0.0.1:18443` with the original `Host`
+header and SNI preserved, HTTP either redirected to HTTPS or
+forwarded to `http://127.0.0.1:18080`. Only on a dedicated VPS
+would you instead set `MER_HTTP_PORT=80` / `MER_HTTPS_PORT=443` in
+`.env` and skip the front proxy entirely.
+
 ## Step 5 — Acceptance checks [your computer]
+
+These checks use the public names on the standard ports — on the
+shared VPS that traffic passes through the host's front proxy
+(public 443 → MER nginx on 18443), which is exactly the path real
+visitors take, so a pass here proves the whole chain.
 
 ```bash
 curl -fsSI https://mercms.shop/ | head -n1                       # 200 from the storefront
@@ -131,6 +151,25 @@ that is NOT allowlisted (e.g. `https://example.com`) must receive no
 ```bash
 curl -fsSI -H "Origin: https://example.com" https://api.mercms.shop/api/v1/health | grep -i access-control || echo "no CORS header — correct"
 ```
+
+**On the server, bypassing the front proxy** — if a public check
+above fails, test MER's nginx directly on its host port to learn
+whether the fault is in this stack or in the front-proxy forwarding.
+Run from the **[server]** (`--resolve` pins each name to localhost
+while keeping the correct Host/SNI, so the right vhost and the
+wildcard certificate are exercised; `-k` tolerates the staging /
+dummy certificate during first boot):
+
+```bash
+curl -k --resolve mercms.shop:18443:127.0.0.1      https://mercms.shop:18443/ | head -c 200
+curl -k --resolve www.mercms.shop:18443:127.0.0.1  https://www.mercms.shop:18443/ -o /dev/null -w '%{http_code} %{redirect_url}\n'   # 301 -> https://mercms.shop/
+curl -k --resolve admin.mercms.shop:18443:127.0.0.1 https://admin.mercms.shop:18443/ -o /dev/null -w '%{http_code}\n'                  # 302 -> /admin/
+curl -k --resolve api.mercms.shop:18443:127.0.0.1  https://api.mercms.shop:18443/api/v1/health                                        # {"status":"ok"}
+curl -k --resolve docs.mercms.shop:18443:127.0.0.1 https://docs.mercms.shop:18443/ -o /dev/null -w '%{http_code}\n'                     # 200
+```
+
+(If you changed `MER_HTTPS_PORT` in `.env`, substitute that value
+for `18443` in every `--resolve` and URL above.)
 
 ## Step 6 — Renewal automation [server]
 

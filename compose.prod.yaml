@@ -1,7 +1,12 @@
 # Production overlay (ARCH-12..ARCH-16):
 #   docker compose -f compose.yaml -f compose.prod.yaml up -d
-# Only nginx publishes ports (80/443). api/web/db stay on the internal
-# mer-net network; pgAdmin stays on localhost under the "admin" profile.
+# Only nginx publishes ports, on the host ports MER_HTTP_PORT /
+# MER_HTTPS_PORT (defaults 18080/18443 — deliberately unusual so MER
+# can share a VPS with another stack that owns host 80/443; the host's
+# front proxy forwards the public hosts to these ports. On a dedicated
+# VPS set MER_HTTP_PORT=80 / MER_HTTPS_PORT=443 in .env to expose
+# nginx directly). api/web/db stay on the internal mer-net network;
+# pgAdmin stays on localhost under the "admin" profile.
 # Requires Docker Compose >= 2.24 (for the `!reset` tag used to unpublish
 # the api/web ports from the base file). Real secrets are mandatory: the
 # `:?` interpolations below abort `docker compose up` when .env is missing
@@ -102,7 +107,10 @@ services:
     restart: unless-stopped
     environment:
       DOMAIN: ${DOMAIN:?DOMAIN must be set in .env}
-    ports: ["80:80", "443:443"]
+    # Host ports are env-parameterized (defaults 18080/18443) so this
+    # stack never clashes with another project owning host 80/443 on a
+    # shared VPS; inside the container nginx still listens on 80/443.
+    ports: ["${MER_HTTP_PORT:-18080}:80", "${MER_HTTPS_PORT:-18443}:443"]
     volumes:
       - ./infra/nginx/nginx.conf:/etc/nginx/nginx.conf:ro
       - ./infra/nginx/templates:/etc/nginx/templates:ro

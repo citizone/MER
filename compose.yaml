@@ -46,7 +46,10 @@ services:
 
   api:
     <<: *app
-    ports: ["127.0.0.1:3001:3001"]
+    # Host-side debug port is deliberately unusual (13001) so a local
+    # stack never clashes with other projects on the same machine;
+    # the container still listens on 3001.
+    ports: ["127.0.0.1:13001:3001"]
     # Uploaded media (DATA-SAFETY): host bind-mount OUTSIDE the git tree.
     # Rebuilding or recreating this container can never delete uploads.
     # See docs/data-safety.md.
@@ -72,7 +75,7 @@ services:
       API_ORIGIN: "http://api:3001"
       HEALTHCHECK_URL: "http://127.0.0.1:3000/"
     command: [pnpm, --filter, "@mer/web", start]
-    ports: ["127.0.0.1:3000:3000"]
+    ports: ["127.0.0.1:13000:3000"]
     healthcheck:
       test: [CMD, node, -e, "fetch('http://127.0.0.1:3000/').then(r => { if (!r.ok) process.exit(1); }).catch(() => process.exit(1))"]
       interval: 10s
@@ -83,7 +86,7 @@ services:
   # pgAdmin (ARCH-16) — PostgreSQL admin UI. MER uses PostgreSQL, so the
   # correct tool is pgAdmin; phpMyAdmin only supports MySQL/MariaDB and is
   # intentionally NOT part of this stack.
-  #   docker compose --profile admin up -d pgadmin   -> 127.0.0.1:5050
+  #   docker compose --profile admin up -d pgadmin   -> 127.0.0.1:15050
   pgadmin:
     image: dpage/pgadmin4:8.14
     profiles: ["admin"]
@@ -91,7 +94,7 @@ services:
       PGADMIN_DEFAULT_EMAIL: ${PGADMIN_DEFAULT_EMAIL:-admin@mer.local}
       PGADMIN_DEFAULT_PASSWORD: ${PGADMIN_DEFAULT_PASSWORD:?PGADMIN_DEFAULT_PASSWORD must be set in .env (see .env.example)}
       PGADMIN_CONFIG_SERVER_MODE: "True"
-    ports: ["127.0.0.1:5050:80"]
+    ports: ["127.0.0.1:15050:80"]
     volumes:
       - mer-pgadmin:/var/lib/pgadmin
       - ./infra/pgadmin/servers.json:/pgadmin4/servers.json:ro

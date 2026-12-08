@@ -20,7 +20,7 @@ Production (`docker compose -f compose.yaml -f compose.prod.yaml`):
 
 | Service   | Role                                             | Published ports |
 |-----------|--------------------------------------------------|-----------------|
-| `nginx`   | Reverse proxy + TLS termination + `/uploads/`    | 80, 443 (only)  |
+| `nginx`   | Reverse proxy + TLS termination + `/uploads/`    | host 18080, 18443 (only) — env `MER_HTTP_PORT` / `MER_HTTPS_PORT` |
 | `frontend`| Next.js admin UI (Velzon-based, `frontend/`)     | —               |
 | `web`     | Storefront                                       | —               |
 | `api`     | NestJS REST API (ARCH-03)                        | —               |
@@ -36,6 +36,22 @@ admin UI, `api.mercms.shop` the REST API, `docs.mercms.shop` the
 documentation. Admin/API subdomains are kept out of the Google index
 (noindex + robots); docs may be indexed. The platform-seo settings
 screen mirrors these values — keep the two in sync.
+
+**Shared-VPS port isolation:** the production VPS also hosts another
+project whose stack owns host 80/443, so MER never binds them. The
+nginx container still listens on 80/443 *inside* the stack, but
+compose publishes it on the host ports `MER_HTTP_PORT` /
+`MER_HTTPS_PORT` (defaults **18080** / **18443**, set in `.env` — see
+`.env.production.example`). The host's front proxy (the panel's
+nginx) terminates the public 80/443 for the five mercms.shop hosts
+and forwards to those ports with Host/SNI preserved; the domain
+runbook (`docs/runbooks/domain-mercms-shop.md`, Step 4–5) has the
+forwarding expectation and the direct `--resolve` checks against
+18443 for bypassing the proxy while debugging. On a dedicated VPS,
+setting `MER_HTTP_PORT=80` / `MER_HTTPS_PORT=443` restores direct
+exposure with no other change. The localhost debug ports follow the
+same "unusual port" rule in the base stack: API `127.0.0.1:13001`,
+web `127.0.0.1:13000`, pgAdmin `127.0.0.1:15050`.
 
 ## 2. Data safety (non-negotiable)
 
@@ -85,7 +101,7 @@ Follow `docs/runbooks/deployment-docker-ssl.md` end to end:
   published on any host port. Start it only when needed:
   `docker compose -f compose.yaml -f compose.prod.yaml --profile admin up -d pgadmin`
 - Reach it through an SSH tunnel from your workstation
-  (`ssh -L 5050:127.0.0.1:5050 <host>`) — the runbook has the exact
+  (`ssh -L 15050:127.0.0.1:15050 <host>`) — the runbook has the exact
   command. Never expose pgAdmin publicly.
 
 ## 6. Upgrade & rollback

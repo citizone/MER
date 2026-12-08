@@ -112,7 +112,7 @@ done
 # --- 2. Locate the letsencrypt volume the compose stack owns.
 LE_VOLUME="$(docker volume ls -q --filter label=com.docker.compose.volume=mer-letsencrypt | head -n1 || true)"
 if [[ -z "$LE_VOLUME" ]]; then
-  echo "ERROR: compose volume mer-letsencrypt not found. Run any compose command once (e.g. 'docker compose -f compose.yaml -f compose.prod.yaml up -d db') so the project volumes exist." >&2
+  echo "ERROR: compose volume mer-letsencrypt not found. Start the certbot service once (e.g. 'docker compose -f compose.yaml -f compose.prod.yaml up -d certbot') so compose creates the volume — only certbot/nginx mount it; 'up -d db' does NOT create it." >&2
   exit 1
 fi
 echo ">> Using letsencrypt volume: $LE_VOLUME"

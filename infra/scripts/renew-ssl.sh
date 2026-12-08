@@ -105,7 +105,7 @@ renew_wildcard() {
   local le_volume
   le_volume="$(docker volume ls -q --filter label=com.docker.compose.volume=mer-letsencrypt | head -n1 || true)"
   if [[ -z "$le_volume" ]]; then
-    echo "ERROR: compose volume mer-letsencrypt not found." >&2
+    echo "ERROR: compose volume mer-letsencrypt not found. Start the certbot service once ('docker compose -f compose.yaml -f compose.prod.yaml up -d certbot') so compose creates it — only certbot/nginx mount that volume." >&2
     return 2
   fi
   echo ">> Renewing wildcard lineage with $image"

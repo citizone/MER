@@ -61,7 +61,7 @@ pgAdmin (phpMyAdmin only supports MySQL/MariaDB). It is behind the
 `admin` profile and binds to localhost only:
 
 ```bash
-docker compose --profile admin up -d pgadmin   # http://127.0.0.1:5050
+docker compose --profile admin up -d pgadmin   # http://127.0.0.1:15050
 ```
 
 On a server, reach it through an SSH tunnel — never publish it.
@@ -71,7 +71,7 @@ publishes the database on `127.0.0.1:5432` for host-side tools:
 
 ```bash
 docker compose -f compose.yaml -f compose.dev.yaml up --build
-# web: http://localhost:3000 · api health: http://localhost:3001/api/v1/health
+# web: http://localhost:13000 · api health: http://localhost:13001/api/v1/health
 ```
 
 ## Option 2 — Run on localhost (no Docker)
