@@ -13,7 +13,8 @@ this document owns the infrastructure mechanics.
 ```
 internet ──80/443──> nginx ──/api/──> api:3001 ──┐
                       │                            ├── db:5432 (PostgreSQL)
-                      ├─────/admin/──> admin:3000 (frontend admin, Velzon)
+                      ├─────/admin/──> frontend:3000 (admin console, Velzon)
+                      ├─────/uploads/─> host dir /www/wwwroot/mer-uploads (ro)
                       └────────────> web:3000 ────┘   worker (jobs, outbox)
 certbot ──webroot──> nginx /.well-known/acme-challenge/
 pgAdmin (profile "admin") ── 127.0.0.1:5050 only, via SSH tunnel
@@ -159,34 +160,43 @@ Named volumes (`mer-db`, `mer-letsencrypt`, `mer-pgadmin`) survive
 - One host, one replica per service. Horizontal scaling is an ADR-0002
   "split on measured bottlenecks" step, not a compose edit.
 
-## 10. Frontend admin (FED-01..FED-03)
+## 10. Frontend admin
 
-The Velzon admin console (`template_admin/`) ships as the `admin` service,
-defined in `compose.prod.yaml` and built by `template_admin/Dockerfile`
-(multi-stage: `npm ci` → `next build` → `next start`, non-root, port 3000).
+The admin console lives in `frontend/` (scaffolded from the Velzon
+template in `template_admin/`, which remains the UI/UX standard) and
+ships as the `frontend` service, defined in `compose.prod.yaml` and built
+by `frontend/Dockerfile` (multi-stage: `npm ci` → `next build` →
+`next start`, non-root, port 3000). On a fresh clone, run
+`bash frontend/scripts/sync-template-assets.sh` once before the first
+build — it mirrors the template's binary assets (fonts, images) that are
+not duplicated into `frontend/` in git.
 
 ```bash
-docker compose -f compose.yaml -f compose.prod.yaml up -d --build admin
+docker compose -f compose.yaml -f compose.prod.yaml up -d --build frontend
 curl -fsSI https://$DOMAIN/admin/login | head -n1     # admin via nginx
 ```
 
 Key facts:
 
-- **Routing (FED-03):** nginx proxies `/admin/` to `admin:3000`. The app is
+- **Routing:** nginx proxies `/admin/` to `frontend:3000`. The app is
   built with `basePath=/admin` (`NEXT_PUBLIC_BASE_PATH`, wired through
-  `template_admin/next.config.js`), so no path rewrite is needed and the
+  `frontend/next.config.js`), so no path rewrite is needed and the
   existing `$DOMAIN` + `www.$DOMAIN` certificate covers it — no extra
   subdomain or certificate.
-- **Build-time env (FED-02):** `NEXT_PUBLIC_MER_API_URL`,
+- **Build-time env:** `NEXT_PUBLIC_MER_API_URL`,
   `NEXT_PUBLIC_USE_MOCK`, `NEXT_PUBLIC_MER_ORG_ID` and
   `NEXT_PUBLIC_BASE_PATH` are inlined into the client bundle at build time
   (see `.env.production.example`). Changing any of them requires
-  `--build admin`; a container restart is not enough.
+  `--build frontend`; a container restart is not enough.
 - **API access:** the browser calls the public API origin
   (`https://$DOMAIN/api/v1`) — the same nginx `/api/` route as the web app.
-  The admin container itself publishes no host port.
+  The frontend container itself publishes no host port.
 - **Healthcheck:** the container probes `http://127.0.0.1:3000/admin/login`;
-  nginx waits for `admin` to be healthy (`depends_on: service_healthy`).
-- **Local dev:** run `npm install && npm run dev` inside `template_admin/`
+  nginx waits for `frontend` to be healthy (`depends_on: service_healthy`).
+- **Local dev:** run `npm install && npm run dev` inside `frontend/`
   (base path empty, API at `http://localhost:3001/api/v1` per
-  `template_admin/.env.example`), or build the production image as above.
+  `frontend/.env.example`), or build the production image as above.
+- **Uploads:** user-uploaded media is NOT in this image and NOT in the
+  repo — it lives on the host at `$MER_UPLOADS_DIR` and is served by
+  nginx at `/uploads/`. See `docs/data-safety.md` before touching any
+  volume or mount.
