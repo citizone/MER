@@ -83,6 +83,29 @@ export interface InventoryLowStockPayload {
 	available: number;
 }
 
+/**
+ * INV-EXPIRY-01 (Phase-2 Batch 10): one stock lot entered the expiry
+ * warning window (or is already expired) during an expiry scan. The
+ * scan emits at most once per lot, so consumers never see duplicates
+ * for the same lot.
+ */
+export interface InventoryExpiryWarningPayload {
+	lotId: string;
+	warehouseId: string;
+	sku: string;
+	lotCode: string;
+	categoryId?: string;
+	/** Epoch milliseconds of the lot's expiry date. */
+	expiryDate: number;
+	/** Whole days until expiry; negative once expired. */
+	daysToExpiry: number;
+	bucket: "expired" | "expiring";
+	/** Units of the lot still on hand when the warning fired. */
+	remainingQuantity: number;
+	/** Warning window (days) that was in force for the lot's category. */
+	thresholdDays: number;
+}
+
 export interface CrmCustomerCreatedPayload {
 	customerId: string;
 	customerType: string;
@@ -734,6 +757,27 @@ export interface IntEinvoiceIssuedPayload {
 	total: number;
 }
 
+/**
+ * EINV-CASHREG-01 (Phase-2 Batch 10): one cash-register period batch
+ * was transmitted to the tax-reporting provider. Emitted once per
+ * batch — retries of a failed batch emit only when they succeed, and
+ * the (register, period) idempotency key travels with the event.
+ */
+export interface IntCashRegisterBatchTransmittedPayload {
+	batchId: string;
+	batchNumber: string;
+	registerId: string;
+	registerCode: string;
+	/** 'YYYY-MM-DD', inclusive. */
+	periodStart: string;
+	/** 'YYYY-MM-DD', inclusive. */
+	periodEnd: string;
+	orderCount: number;
+	total: number;
+	providerReference: string;
+	idempotencyKey: string;
+}
+
 export interface PimProductApprovedPayload {
 	profileId: string;
 	/** Catalog product the approved profile enriches. */
@@ -788,6 +832,7 @@ export interface DomainEventPayloadMap {
 	"pos.order-returned": PosOrderReturnedPayload;
 	"inventory.stock-adjusted": InventoryStockAdjustedPayload;
 	"inventory.low-stock": InventoryLowStockPayload;
+	"inventory.expiry-warning": InventoryExpiryWarningPayload;
 	"crm.customer-created": CrmCustomerCreatedPayload;
 	"crm.customer-merged": CrmCustomerMergedPayload;
 	"accounting.journal-posted": AccountingJournalPostedPayload;
@@ -847,6 +892,7 @@ export interface DomainEventPayloadMap {
 	"sup.exchange-approved": SupExchangeApprovedPayload;
 	"int.payment-succeeded": IntPaymentSucceededPayload;
 	"int.einvoice-issued": IntEinvoiceIssuedPayload;
+	"int.cash-register-batch-transmitted": IntCashRegisterBatchTransmittedPayload;
 	"pim.product-approved": PimProductApprovedPayload;
 	"aut.webhook-delivered": AutWebhookDeliveredPayload;
 	"aut.rule-executed": AutRuleExecutedPayload;
@@ -863,6 +909,7 @@ export const DOMAIN_EVENT_TYPES: readonly DomainEventType[] = [
 	"pos.order-returned",
 	"inventory.stock-adjusted",
 	"inventory.low-stock",
+	"inventory.expiry-warning",
 	"crm.customer-created",
 	"crm.customer-merged",
 	"accounting.journal-posted",
@@ -920,6 +967,7 @@ export const DOMAIN_EVENT_TYPES: readonly DomainEventType[] = [
 	"sup.exchange-approved",
 	"int.payment-succeeded",
 	"int.einvoice-issued",
+	"int.cash-register-batch-transmitted",
 	"pim.product-approved",
 	"aut.webhook-delivered",
 	"aut.rule-executed",
