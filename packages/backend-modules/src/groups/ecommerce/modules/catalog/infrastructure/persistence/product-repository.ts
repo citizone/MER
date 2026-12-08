@@ -1,6 +1,11 @@
 import { paginate, parsePageQuery } from "@mer/backend-platform"
 import type { createDatabase } from "@mer/backend-platform"
-import type { ProductRecord, ProductVariant } from "../../domain/product"
+import type {
+	BuildSpec,
+	ProductRecord,
+	ProductType,
+	ProductVariant,
+} from "../../domain/product"
 import type {
 	ProductListFilter,
 	ProductRepository,
@@ -19,6 +24,8 @@ interface ProductRow {
 	condition: "new" | "used" | null
 	grading: "A" | "B" | "C" | "D" | null
 	warranty_months: number | string | null
+	product_type: string | null
+	build_spec: BuildSpec | string | null
 }
 
 interface VariantRow {
@@ -53,6 +60,24 @@ function parseJsonObject(
 	return value
 }
 
+/** GAP-16: the build spec is a jsonb document; tolerate a raw string too. */
+function parseBuildSpec(
+	value: BuildSpec | string | null,
+): BuildSpec | undefined {
+	if (value === null || value === undefined) return undefined
+	if (typeof value === "string") {
+		try {
+			const parsed: unknown = JSON.parse(value)
+			return parsed && typeof parsed === "object"
+				? (parsed as BuildSpec)
+				: undefined
+		} catch {
+			return undefined
+		}
+	}
+	return value
+}
+
 function toRecord(row: ProductRow): ProductRecord {
 	return {
 		id: row.id,
@@ -70,6 +95,11 @@ function toRecord(row: ProductRow): ProductRecord {
 			row.warranty_months === null
 				? undefined
 				: Number(row.warranty_months),
+		productType:
+			row.product_type === null
+				? undefined
+				: (row.product_type as ProductType),
+		buildSpec: parseBuildSpec(row.build_spec),
 	}
 }
 
@@ -96,7 +126,7 @@ function toVariant(row: VariantRow): ProductVariant {
 }
 
 const PRODUCT_COLUMNS =
-	"id, tenant_id, sku, name, status, brand_id, brand_name, category_id, attribute_values, condition, grading, warranty_months"
+	"id, tenant_id, sku, name, status, brand_id, brand_name, category_id, attribute_values, condition, grading, warranty_months, product_type, build_spec"
 const VARIANT_COLUMNS =
 	"id, tenant_id, product_id, sku, attributes, price, compare_at_price, status, condition, grading, warranty_months"
 
@@ -104,7 +134,8 @@ const VARIANT_COLUMNS =
  * PostgreSQL implementation of ProductRepository over catalog_products
  * (migration 001 + status column from migration 002 + GAP-01 master-data
  * columns and the catalog_product_variants table from migration 003 +
- * GAP-13 condition columns from migration 004).
+ * GAP-13 condition columns from migration 004 + GAP-16/18 product_type
+ * and build_spec columns from migration 005).
  * Reads are paginated in SQL; the count query shares the same filter so
  * totals stay exact.
  */
@@ -161,7 +192,7 @@ export function productRepository(
 
 		async create(record) {
 			const rows = await db.query<ProductRow[]>(
-				`INSERT INTO catalog_products (id, tenant_id, sku, name, status, brand_id, brand_name, category_id, attribute_values, condition, grading, warranty_months) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12) RETURNING ${PRODUCT_COLUMNS}`,
+				`INSERT INTO catalog_products (id, tenant_id, sku, name, status, brand_id, brand_name, category_id, attribute_values, condition, grading, warranty_months, product_type, build_spec) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14) RETURNING ${PRODUCT_COLUMNS}`,
 				[
 					record.id,
 					record.tenantId,
@@ -175,6 +206,8 @@ export function productRepository(
 					record.condition ?? "new",
 					record.grading ?? null,
 					record.warrantyMonths ?? null,
+					record.productType ?? null,
+					record.buildSpec ? JSON.stringify(record.buildSpec) : null,
 				],
 			)
 			return toRecord(rows[0]!)
@@ -182,7 +215,7 @@ export function productRepository(
 
 		async update(record) {
 			const rows = await db.query<ProductRow[]>(
-				`UPDATE catalog_products SET sku = $3, name = $4, status = $5, brand_id = $6, brand_name = $7, category_id = $8, attribute_values = $9, condition = $10, grading = $11, warranty_months = $12 WHERE tenant_id = $1 AND id = $2 RETURNING ${PRODUCT_COLUMNS}`,
+				`UPDATE catalog_products SET sku = $3, name = $4, status = $5, brand_id = $6, brand_name = $7, category_id = $8, attribute_values = $9, condition = $10, grading = $11, warranty_months = $12, product_type = $13, build_spec = $14 WHERE tenant_id = $1 AND id = $2 RETURNING ${PRODUCT_COLUMNS}`,
 				[
 					record.tenantId,
 					record.id,
@@ -196,6 +229,8 @@ export function productRepository(
 					record.condition ?? "new",
 					record.grading ?? null,
 					record.warrantyMonths ?? null,
+					record.productType ?? null,
+					record.buildSpec ? JSON.stringify(record.buildSpec) : null,
 				],
 			)
 			if (!rows[0]) throw new Error(`Product not found: ${record.id}`)

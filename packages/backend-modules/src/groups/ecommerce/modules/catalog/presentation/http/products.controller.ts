@@ -13,8 +13,10 @@ import {
 } from "@nestjs/common"
 import { ManageProducts } from "../../application/manage-products"
 import type {
+	BuildSpec,
 	ProductCondition,
 	ProductStatus,
+	ProductType,
 	UsedGrade,
 } from "../../domain/product"
 import { PRODUCT_LIST_PERMISSION } from "./permission"
@@ -24,6 +26,60 @@ interface ProductListQuery {
 	pageSize?: string
 	q?: string
 	status?: string
+}
+
+/** GAP-15: faceted-search query params; attribute filters arrive as attr.<key>=v1,v2. */
+interface FacetSearchQuery {
+	page?: string
+	pageSize?: string
+	q?: string
+	categoryIds?: string
+	brands?: string
+	priceMin?: string
+	priceMax?: string
+	condition?: string
+	inStock?: string
+	sort?: string
+	[key: string]: string | undefined
+}
+
+function parseFacetQuery(query: FacetSearchQuery) {
+	const attributes: Record<string, string[]> = {}
+	for (const [key, value] of Object.entries(query)) {
+		if (key.startsWith("attr.") && value !== undefined) {
+			attributes[key.slice("attr.".length)] = value
+				.split(",")
+				.map((entry) => entry.trim())
+				.filter((entry) => entry.length > 0)
+		}
+	}
+	const split = (value?: string) =>
+		value === undefined
+			? undefined
+			: value
+					.split(",")
+					.map((entry) => entry.trim())
+					.filter((entry) => entry.length > 0)
+	const toNumber = (value?: string) =>
+		value === undefined || value.trim() === "" ? undefined : Number(value)
+	const condition: "new" | "used" | undefined =
+		query.condition === "new" || query.condition === "used"
+			? query.condition
+			: undefined
+	return {
+		q: query.q,
+		categoryIds: split(query.categoryIds),
+		brands: split(query.brands),
+		attributes,
+		priceMin: toNumber(query.priceMin),
+		priceMax: toNumber(query.priceMax),
+		condition,
+		inStock: query.inStock === "true" ? true : undefined,
+		sort: query.sort as
+			"price-asc" | "price-desc" | "name-asc" | "name-desc" | undefined,
+		page: query.page,
+		pageSize: query.pageSize,
+	}
 }
 
 /** GAP-13 condition fields shared by the product and variant bodies. */
@@ -40,6 +96,8 @@ interface CreateProductBody extends ConditionBody {
 	brandName?: string
 	categoryId?: string
 	attributeValues?: Record<string, string>
+	productType?: ProductType
+	buildSpec?: BuildSpec
 }
 
 interface UpdateProductBody extends ConditionBody {
@@ -49,6 +107,8 @@ interface UpdateProductBody extends ConditionBody {
 	brandName?: string
 	categoryId?: string
 	attributeValues?: Record<string, string>
+	productType?: ProductType
+	buildSpec?: BuildSpec
 }
 
 interface CreateVariantBody extends ConditionBody {
@@ -96,6 +156,33 @@ export class ProductsController {
 		}
 	}
 
+	/** GAP-15: faceted search over sellable items (priced variants). */
+	@Get("search")
+	@SetMetadata(PRODUCT_LIST_PERMISSION, "catalog.product.read")
+	async search(
+		@Param("orgId", new ParseUUIDPipe()) orgId: string,
+		@Query() query: FacetSearchQuery,
+	) {
+		return {
+			data: await this.products.facetedSearch(
+				orgId,
+				parseFacetQuery(query),
+			),
+		}
+	}
+
+	/** GAP-15: the facet index (counts per dimension) for a filter set. */
+	@Get("facets")
+	@SetMetadata(PRODUCT_LIST_PERMISSION, "catalog.product.read")
+	async facets(
+		@Param("orgId", new ParseUUIDPipe()) orgId: string,
+		@Query() query: FacetSearchQuery,
+	) {
+		return {
+			data: await this.products.getFacets(orgId, parseFacetQuery(query)),
+		}
+	}
+
 	@Get(":productId")
 	@SetMetadata(PRODUCT_LIST_PERMISSION, "catalog.product.read")
 	async get(
@@ -103,6 +190,24 @@ export class ProductsController {
 		@Param("productId", new ParseUUIDPipe()) productId: string,
 	) {
 		return { data: await this.products.get(orgId, productId) }
+	}
+
+	/** GAP-16: quote a build (compatibility check + price) without selling it. */
+	@Post(":productId/build-quote")
+	@SetMetadata(PRODUCT_LIST_PERMISSION, "catalog.product.read")
+	async buildQuote(
+		@Param("orgId", new ParseUUIDPipe()) orgId: string,
+		@Param("productId", new ParseUUIDPipe()) productId: string,
+		@Body()
+		body: { selections: { slotKey: string; sku: string }[] },
+	) {
+		return {
+			data: await this.products.evaluateBuildQuote(
+				orgId,
+				productId,
+				body.selections ?? [],
+			),
+		}
 	}
 
 	@Post()

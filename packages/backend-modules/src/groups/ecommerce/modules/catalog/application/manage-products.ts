@@ -1,17 +1,38 @@
 import { randomUUID } from "node:crypto"
-import { ApiError, assertNonEmptyString } from "@mer/backend-platform"
+import {
+	ApiError,
+	assertNonEmptyString,
+	paginate,
+	parsePageQuery,
+} from "@mer/backend-platform"
 import type { PaginatedResult } from "@mer/backend-platform"
 import {
+	FACET_SORTS,
 	PRODUCT_CONDITIONS,
+	PRODUCT_TYPES,
 	USED_GRADES,
 	normalizeSku,
 } from "../domain/product"
 import type {
+	BuildSpec,
+	FacetGroup,
+	FacetStockLookup,
+	FacetValueCount,
+	FacetedSearchItem,
+	FacetedSearchQuery,
+	FacetedSearchResult,
 	ProductCondition,
 	ProductRecord,
+	ProductType,
 	ProductVariant,
 	UsedGrade,
 } from "../domain/product"
+import { evaluateBuild } from "../domain/build-config"
+import type {
+	BuildComponent,
+	BuildEvaluation,
+	BuildSelection,
+} from "../domain/build-config"
 import type { ProductListFilter, ProductRepository } from "./product-repository"
 
 /** GAP-01: optional master-data fields accepted on product create/update. */
@@ -24,6 +45,9 @@ export interface ProductMasterDataInput {
 	condition?: ProductCondition
 	grading?: UsedGrade
 	warrantyMonths?: number
+	/** GAP-16/18: product kind + build definition (configurable-build). */
+	productType?: ProductType
+	buildSpec?: BuildSpec
 }
 
 /** GAP-13 fields accepted on variant create/update. */
@@ -121,12 +145,124 @@ function assertPrice(value: unknown, field: string): number {
 }
 
 /**
+ * GAP-16 build-spec rules: a build spec is only meaningful on a
+ * configurable-build product; slots need unique keys and at least
+ * one allowed component SKU; the assembly fee is a non-negative
+ * integer; rules must reference declared slots.
+ */
+function assertBuildSpec(
+	productType: ProductType,
+	buildSpec: BuildSpec | undefined,
+): BuildSpec | undefined {
+	if (productType !== "configurable-build") {
+		if (buildSpec !== undefined) {
+			throw new ApiError(
+				"BUILD_SPEC_NOT_ALLOWED",
+				"buildSpec is only allowed on configurable-build products",
+				400,
+			)
+		}
+		return undefined
+	}
+	if (buildSpec === undefined) {
+		throw new ApiError(
+			"BUILD_SPEC_REQUIRED",
+			"A configurable-build product requires a buildSpec",
+			400,
+		)
+	}
+	assertPrice(buildSpec.assemblyFee, "buildSpec.assemblyFee")
+	if (!Array.isArray(buildSpec.slots) || buildSpec.slots.length === 0) {
+		throw new ApiError(
+			"INVALID_BUILD_SPEC",
+			"buildSpec.slots must be a non-empty array",
+			400,
+		)
+	}
+	const keys = new Set<string>()
+	for (const slot of buildSpec.slots) {
+		const key = assertNonEmptyString(slot.key, "buildSpec.slots.key")
+		if (keys.has(key)) {
+			throw new ApiError(
+				"INVALID_BUILD_SPEC",
+				`Duplicate build slot key: ${key}`,
+				400,
+			)
+		}
+		keys.add(key)
+		assertNonEmptyString(slot.label, "buildSpec.slots.label")
+		if (
+			!Array.isArray(slot.componentSkus) ||
+			slot.componentSkus.length === 0
+		) {
+			throw new ApiError(
+				"INVALID_BUILD_SPEC",
+				`Build slot ${key} must allow at least one component SKU`,
+				400,
+			)
+		}
+	}
+	for (const rule of buildSpec.rules ?? []) {
+		const referenced =
+			rule.kind === "power-budget"
+				? [rule.psuSlot]
+				: [rule.slotA, rule.slotB]
+		for (const slotKey of referenced) {
+			if (!keys.has(slotKey)) {
+				throw new ApiError(
+					"INVALID_BUILD_SPEC",
+					`Compatibility rule ${rule.id} references unknown slot ${slotKey}`,
+					400,
+				)
+			}
+		}
+	}
+	return {
+		assemblyFee: buildSpec.assemblyFee,
+		slots: buildSpec.slots.map((slot) => ({
+			key: slot.key,
+			label: slot.label,
+			required: slot.required === true,
+			componentSkus: [...slot.componentSkus],
+		})),
+		rules: (buildSpec.rules ?? []).map((rule) => ({ ...rule })),
+	}
+}
+
+function assertProductType(value: ProductType | undefined): ProductType {
+	const productType = value ?? "standard"
+	if (!PRODUCT_TYPES.includes(productType)) {
+		throw new ApiError(
+			"INVALID_PRODUCT_TYPE",
+			`productType must be one of: ${PRODUCT_TYPES.join(", ")}`,
+			400,
+		)
+	}
+	return productType
+}
+
+/**
  * Catalog product CRUD use cases (ARCH-18). Create/update validate the
  * SKU through the domain normalizer and reject duplicates inside the
  * tenant; delete is a soft close so order/SEO history keeps resolving.
  */
 export class ManageProducts {
-	constructor(private readonly products: ProductRepository) {}
+	constructor(
+		private readonly products: ProductRepository,
+		private stockLookup?: FacetStockLookup,
+	) {}
+
+	/**
+	 * GAP-15 composition seam: catalog-inventory's module wires its
+	 * balance view in as the stock lookup (it already imports this
+	 * module for the GAP-13 condition lookup, so the wiring lives
+	 * there and no import cycle appears). Until a lookup is wired,
+	 * faceted search reports availability as unknown (null) and the
+	 * inStock filter matches nothing — it never invents stock.
+	 */
+	setStockLookup(lookup: FacetStockLookup): void {
+		this.stockLookup = lookup
+	}
 
 	list(
 		tenantId: string,
@@ -154,6 +290,8 @@ export class ManageProducts {
 			)
 		}
 		assertConditionFields(input, input.condition ?? "new")
+		const productType = assertProductType(input.productType)
+		const buildSpec = assertBuildSpec(productType, input.buildSpec)
 		return this.products.create({
 			id: randomUUID(),
 			tenantId,
@@ -170,6 +308,9 @@ export class ManageProducts {
 			condition: input.condition,
 			grading: input.grading,
 			warrantyMonths: input.warrantyMonths,
+			// "standard" stays absent on the record (the domain default).
+			productType: productType === "standard" ? undefined : productType,
+			buildSpec,
 		})
 	}
 
@@ -220,6 +361,17 @@ export class ManageProducts {
 			if (patch.grading !== undefined) product.grading = patch.grading
 			if (patch.warrantyMonths !== undefined)
 				product.warrantyMonths = patch.warrantyMonths
+		}
+		if (patch.productType !== undefined || patch.buildSpec !== undefined) {
+			const productType = assertProductType(
+				patch.productType ?? product.productType,
+			)
+			product.productType =
+				productType === "standard" ? undefined : productType
+			product.buildSpec = assertBuildSpec(
+				productType,
+				patch.buildSpec ?? product.buildSpec,
+			)
 		}
 		return this.products.update(product)
 	}
@@ -376,6 +528,329 @@ export class ManageProducts {
 		)
 		variant.status = "closed"
 		return this.products.updateVariant(variant)
+	}
+
+	// ── GAP-15: faceted search ──────────────────────────────────────
+
+	/**
+	 * Faceted search over the tenant's sellable items (active variants
+	 * of active products — variants carry the price, GAP-01). Facet
+	 * counts follow the standard rule: the counts of one dimension
+	 * are computed over the items matching every OTHER dimension, so
+	 * the selected dimension stays fully visible. Sorting is
+	 * deterministic (price/name with SKU as the tiebreak).
+	 */
+	async facetedSearch(
+		tenantId: string,
+		query: FacetedSearchQuery = {},
+	): Promise<FacetedSearchResult> {
+		if (query.sort !== undefined && !FACET_SORTS.includes(query.sort)) {
+			throw new ApiError(
+				"INVALID_SORT",
+				`sort must be one of: ${FACET_SORTS.join(", ")}`,
+				400,
+			)
+		}
+		if (
+			query.condition !== undefined &&
+			!PRODUCT_CONDITIONS.includes(query.condition)
+		) {
+			throw new ApiError(
+				"INVALID_CONDITION",
+				`condition must be one of: ${PRODUCT_CONDITIONS.join(", ")}`,
+				400,
+			)
+		}
+		const items = await this.collectFacetItems(tenantId)
+		const facets = this.computeFacets(items, query)
+		const matched = items.filter((item) =>
+			this.matchesFacetQuery(item, query),
+		)
+		const sort = query.sort ?? "name-asc"
+		matched.sort((a, b) => {
+			if (sort === "price-asc")
+				return a.price - b.price || (a.sku < b.sku ? -1 : 1)
+			if (sort === "price-desc")
+				return b.price - a.price || (a.sku < b.sku ? -1 : 1)
+			if (sort === "name-desc")
+				return b.name.localeCompare(a.name) || (a.sku < b.sku ? -1 : 1)
+			return a.name.localeCompare(b.name) || (a.sku < b.sku ? -1 : 1)
+		})
+		const page = parsePageQuery({
+			page: query.page,
+			pageSize: query.pageSize,
+		})
+		const result = paginate(
+			matched.slice(
+				(page.page - 1) * page.pageSize,
+				page.page * page.pageSize,
+			),
+			matched.length,
+			page,
+		)
+		return {
+			items: result.items,
+			total: result.total,
+			page: result.page,
+			pageSize: result.pageSize,
+			facets,
+		}
+	}
+
+	/** The facet index alone (same computation, no item page). */
+	async getFacets(
+		tenantId: string,
+		query: FacetedSearchQuery = {},
+	): Promise<{ facets: FacetGroup[]; total: number }> {
+		const result = await this.facetedSearch(tenantId, {
+			...query,
+			page: 1,
+			pageSize: 1,
+		})
+		return { facets: result.facets, total: result.total }
+	}
+
+	private async collectFacetItems(
+		tenantId: string,
+	): Promise<FacetedSearchItem[]> {
+		const items: FacetedSearchItem[] = []
+		let page = 1
+		for (;;) {
+			const result = await this.products.list(
+				tenantId,
+				{ status: "active" },
+				{ page, pageSize: 200 },
+			)
+			for (const product of result.items) {
+				const variants = await this.products.listVariants(
+					tenantId,
+					product.id,
+				)
+				for (const variant of variants) {
+					if (variant.status !== "active") continue
+					const availableQuantity = this.stockLookup
+						? ((await this.stockLookup.availableQuantity(
+								tenantId,
+								variant.sku,
+							)) ?? null)
+						: null
+					items.push({
+						productId: product.id,
+						variantId: variant.id,
+						sku: variant.sku,
+						name: product.name,
+						brandId: product.brandId,
+						brandName: product.brandName,
+						categoryId: product.categoryId,
+						price: variant.price,
+						compareAtPrice: variant.compareAtPrice,
+						condition:
+							variant.condition ?? product.condition ?? "new",
+						grading: variant.grading ?? product.grading,
+						attributes: {
+							...(product.attributeValues ?? {}),
+							...variant.attributes,
+						},
+						availableQuantity,
+					})
+				}
+			}
+			if (result.items.length === 0 || page >= result.totalPages) break
+			page += 1
+		}
+		return items
+	}
+
+	private matchesFacetQuery(
+		item: FacetedSearchItem,
+		query: FacetedSearchQuery,
+		except?: string,
+	): boolean {
+		if (query.q !== undefined) {
+			const needle = query.q.toLowerCase()
+			if (
+				!item.name.toLowerCase().includes(needle) &&
+				!item.sku.toLowerCase().includes(needle)
+			)
+				return false
+		}
+		if (
+			except !== "category" &&
+			query.categoryIds !== undefined &&
+			query.categoryIds.length > 0 &&
+			(item.categoryId === undefined ||
+				!query.categoryIds.includes(item.categoryId))
+		)
+			return false
+		if (
+			except !== "brand" &&
+			query.brands !== undefined &&
+			query.brands.length > 0 &&
+			!query.brands.includes(item.brandId ?? "") &&
+			!query.brands.includes(item.brandName ?? "")
+		)
+			return false
+		if (
+			except !== "condition" &&
+			query.condition !== undefined &&
+			item.condition !== query.condition
+		)
+			return false
+		if (query.priceMin !== undefined && item.price < query.priceMin)
+			return false
+		if (query.priceMax !== undefined && item.price > query.priceMax)
+			return false
+		if (
+			query.inStock === true &&
+			(item.availableQuantity === null || item.availableQuantity <= 0)
+		)
+			return false
+		for (const [key, values] of Object.entries(query.attributes ?? {})) {
+			if (except === `attr:${key}`) continue
+			if (values.length === 0) continue
+			const value = item.attributes[key]
+			if (value === undefined || !values.includes(value)) return false
+		}
+		return true
+	}
+
+	private computeFacets(
+		items: FacetedSearchItem[],
+		query: FacetedSearchQuery,
+	): FacetGroup[] {
+		const groups: FacetGroup[] = []
+		const countBy = (
+			subset: FacetedSearchItem[],
+			keyOf: (item: FacetedSearchItem) => string | undefined,
+		): FacetValueCount[] => {
+			const counts = new Map<string, number>()
+			for (const item of subset) {
+				const value = keyOf(item)
+				if (value === undefined) continue
+				counts.set(value, (counts.get(value) ?? 0) + 1)
+			}
+			return [...counts.entries()]
+				.map(([value, count]) => ({ value, count }))
+				.sort(
+					(a, b) => b.count - a.count || (a.value < b.value ? -1 : 1),
+				)
+		}
+		groups.push({
+			key: "category",
+			values: countBy(
+				items.filter((item) =>
+					this.matchesFacetQuery(item, query, "category"),
+				),
+				(item) => item.categoryId,
+			),
+		})
+		groups.push({
+			key: "brand",
+			values: countBy(
+				items.filter((item) =>
+					this.matchesFacetQuery(item, query, "brand"),
+				),
+				(item) => item.brandName ?? item.brandId,
+			),
+		})
+		groups.push({
+			key: "condition",
+			values: countBy(
+				items.filter((item) =>
+					this.matchesFacetQuery(item, query, "condition"),
+				),
+				(item) => item.condition,
+			),
+		})
+		const attributeKeys = new Set<string>()
+		for (const item of items) {
+			for (const key of Object.keys(item.attributes))
+				attributeKeys.add(key)
+		}
+		for (const key of [...attributeKeys].sort()) {
+			groups.push({
+				key: `attr:${key}`,
+				values: countBy(
+					items.filter((item) =>
+						this.matchesFacetQuery(item, query, `attr:${key}`),
+					),
+					(item) => item.attributes[key],
+				),
+			})
+		}
+		return groups
+	}
+
+	// ── GAP-16: build-to-order evaluation ───────────────────────────
+
+	/**
+	 * Quotes a customer build against a configurable-build product:
+	 * resolves every selected component SKU through the catalog
+	 * (variant price + merged attributes + warranty months) and runs
+	 * the spec's compatibility rules. The same evaluation backs the
+	 * catalog quote endpoint and the POS build-order flow, so a build
+	 * can never be priced one way and sold another.
+	 */
+	async evaluateBuildQuote(
+		tenantId: string,
+		productId: string,
+		selections: BuildSelection[],
+	): Promise<BuildEvaluation & { product: ProductRecord }> {
+		const product = await this.requireProduct(tenantId, productId)
+		if (
+			(product.productType ?? "standard") !== "configurable-build" ||
+			!product.buildSpec
+		) {
+			throw new ApiError(
+				"NOT_A_BUILD_PRODUCT",
+				`Product ${product.sku} is not a configurable-build product`,
+				400,
+			)
+		}
+		const resolved = new Map<string, BuildComponent>()
+		for (const selection of selections) {
+			if (resolved.has(selection.sku)) continue
+			const component = await this.resolveBuildComponent(
+				tenantId,
+				selection.sku,
+			)
+			if (component) resolved.set(selection.sku, component)
+		}
+		const evaluation = evaluateBuild(product.buildSpec, selections, (sku) =>
+			resolved.get(sku),
+		)
+		return { ...evaluation, product }
+	}
+
+	/** Resolves one component SKU to its priced catalog component. */
+	async resolveBuildComponent(
+		tenantId: string,
+		sku: string,
+	): Promise<BuildComponent | undefined> {
+		const normalized = normalizeSku(assertNonEmptyString(sku, "sku"))
+		const variant = await this.products.findVariantBySku(
+			tenantId,
+			normalized,
+		)
+		if (variant) {
+			const product = await this.products.getById(
+				tenantId,
+				variant.productId,
+			)
+			return {
+				sku: variant.sku,
+				price: variant.price,
+				attributes: {
+					...(product?.attributeValues ?? {}),
+					...variant.attributes,
+				},
+				warrantyMonths:
+					variant.warrantyMonths ?? product?.warrantyMonths,
+			}
+		}
+		// A bare product SKU carries no price in this catalog (variants
+		// are priced), so it can never be a build component.
+		return undefined
 	}
 
 	/**

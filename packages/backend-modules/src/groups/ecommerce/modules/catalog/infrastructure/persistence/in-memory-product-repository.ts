@@ -10,6 +10,25 @@ function cloneVariant(variant: ProductVariant): ProductVariant {
 	return { ...variant, attributes: { ...variant.attributes } }
 }
 
+function cloneRecord(record: ProductRecord): ProductRecord {
+	return {
+		...record,
+		attributeValues: record.attributeValues
+			? { ...record.attributeValues }
+			: undefined,
+		buildSpec: record.buildSpec
+			? {
+					...record.buildSpec,
+					slots: record.buildSpec.slots.map((slot) => ({
+						...slot,
+						componentSkus: [...slot.componentSkus],
+					})),
+					rules: record.buildSpec.rules.map((rule) => ({ ...rule })),
+				}
+			: undefined,
+	}
+}
+
 /** In-memory ProductRepository backing the contract tests. */
 export class InMemoryProductRepository implements ProductRepository {
 	private readonly byId = new Map<string, ProductRecord>()
@@ -64,22 +83,12 @@ export class InMemoryProductRepository implements ProductRepository {
 	}
 
 	async create(record: ProductRecord): Promise<ProductRecord> {
-		this.byId.set(record.id, {
-			...record,
-			attributeValues: record.attributeValues
-				? { ...record.attributeValues }
-				: undefined,
-		})
+		this.byId.set(record.id, cloneRecord(record))
 		return record
 	}
 
 	async update(record: ProductRecord): Promise<ProductRecord> {
-		this.byId.set(record.id, {
-			...record,
-			attributeValues: record.attributeValues
-				? { ...record.attributeValues }
-				: undefined,
-		})
+		this.byId.set(record.id, cloneRecord(record))
 		return record
 	}
 
