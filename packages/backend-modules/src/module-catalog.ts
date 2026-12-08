@@ -98,6 +98,7 @@ export const GROUP_FOLDERS: Readonly<Record<string, ModuleFolder>> = {
 	"industry-packs": "system",
 	"automation-api": "system",
 	"platform-admin": "system",
+	"platform-seo": "system",
 };
 
 export interface ModuleClassification {
@@ -529,6 +530,15 @@ export const MODULE_CATALOG: readonly ModuleClassification[] = [
 		name: "Platform Admin",
 		...CORE_PLATFORM,
 		dependencies: ["user-accounts", "audit-activity"],
+		folder: "system",
+	},
+	{
+		slug: "platform-seo",
+		name: "Platform SEO",
+		group: "G",
+		tier: "extended",
+		packageTiers: ["growth", "business", "enterprise"],
+		dependencies: ["product-seo", "audit-activity"],
 		folder: "system",
 	},
 ];
