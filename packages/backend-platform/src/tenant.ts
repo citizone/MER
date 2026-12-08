@@ -81,3 +81,61 @@ export function requireTenantRow<T extends { tenantId: string }>(
 	assertSameTenant(context, row.tenantId);
 	return row;
 }
+
+/**
+ * Reserved tenant id of the platform operator scope (CORE-01). Platform
+ * sessions live under this tenant id; platform-admin permissions
+ * (`platform.*`) are only honoured on sessions of this scope, never on
+ * a tenant's own session.
+ */
+export const PLATFORM_TENANT_ID = "platform";
+
+/** Lifecycle status of a tenant on the platform (CORE-01). */
+export type TenantStatus = "active" | "suspended";
+
+/**
+ * Process-wide view of tenant lifecycle status. The platform-admin
+ * module is the only writer (provisioning registers a tenant as
+ * active; suspend/activate flip the status); the API session guard is
+ * the reader that enforces it on org-scoped routes. Tenants the
+ * platform API never provisioned (deployment-seeded tenants) have no
+ * entry and are treated as active. The same contract is what a
+ * persistent (database-backed) registry must honour.
+ */
+export class TenantStatusRegistry {
+	private readonly statuses = new Map<string, TenantStatus>();
+
+	setStatus(tenantId: string, status: TenantStatus): void {
+		this.statuses.set(tenantId.trim().toLowerCase(), status);
+	}
+
+	getStatus(tenantId: string): TenantStatus | undefined {
+		return this.statuses.get(tenantId.trim().toLowerCase());
+	}
+
+	isSuspended(tenantId: string): boolean {
+		return this.getStatus(tenantId) === "suspended";
+	}
+}
+
+/** The shared registry instance the guard and platform-admin agree on. */
+export const sharedTenantStatusRegistry = new TenantStatusRegistry();
+
+/**
+ * The suspension gate for org-scoped traffic (CORE-01): throws
+ * TENANT_SUSPENDED (403) when the tenant is marked suspended in the
+ * registry. The session guard calls this for every org-scoped route;
+ * services may call it too when they act on a tenant outside a request.
+ */
+export function assertTenantActive(
+	tenantId: string,
+	registry: TenantStatusRegistry = sharedTenantStatusRegistry,
+): void {
+	if (registry.isSuspended(tenantId)) {
+		throw new ApiError(
+			"TENANT_SUSPENDED",
+			"Tenant is suspended; its org-scoped APIs are unavailable",
+			403,
+		);
+	}
+}

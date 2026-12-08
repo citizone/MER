@@ -839,6 +839,25 @@ export interface AutRuleExecutedPayload {
 	actionType: string;
 }
 
+export interface PlatformTenantProvisionedPayload {
+	/** The new tenant (org) id. */
+	tenantId: string;
+	/** Human-facing tenant slug, unique across the platform. */
+	slug: string;
+	/** First owner account created inside the tenant (user-accounts id). */
+	ownerAccountId: string;
+	/** Package tier the tenant starts on. */
+	packageTier: string;
+}
+
+export interface PlatformTenantBrandingChangedPayload {
+	tenantId: string;
+	/** Branding version after the change (starts at 1, monotonic). */
+	version: number;
+	/** Field names that actually changed, e.g. ["primaryColor"]. */
+	changedFields: string[];
+}
+
 /** Map of every registered domain event type to its payload shape. */
 export interface DomainEventPayloadMap {
 	"pos.order-completed": PosOrderCompletedPayload;
@@ -914,6 +933,8 @@ export interface DomainEventPayloadMap {
 	"aut.rule-executed": AutRuleExecutedPayload;
 	"tradein.valuation-completed": TradeInValuationCompletedPayload;
 	"tradein.device-collected": TradeInDeviceCollectedPayload;
+	"platform.tenant-provisioned": PlatformTenantProvisionedPayload;
+	"platform.tenant-branding-changed": PlatformTenantBrandingChangedPayload;
 }
 
 export type DomainEventType = keyof DomainEventPayloadMap;
@@ -992,6 +1013,8 @@ export const DOMAIN_EVENT_TYPES: readonly DomainEventType[] = [
 	"tradein.device-collected",
 	"selfservice.return-requested",
 	"crm.winback-sent",
+	"platform.tenant-provisioned",
+	"platform.tenant-branding-changed",
 ];
 
 export function isDomainEventType(value: string): value is DomainEventType {
