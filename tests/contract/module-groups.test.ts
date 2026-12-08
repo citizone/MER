@@ -8,6 +8,7 @@ import {
     AuditActivityModule,
     AutomationApiModule,
     B2bSalesModule,
+    BiBudgetingModule,
     CatalogModule,
     CustomerSelfServiceModule,
     DeliveryCodModule,
@@ -28,6 +29,7 @@ import {
     ProjectsTasksModule,
     PublicSeoController,
     PurchasingModule,
+    ReportingAlertsModule,
     ServicesBookingModule,
     SocialLiveCommerceModule,
     SupplierPortalModule,
@@ -82,7 +84,13 @@ test("group folders match the catalog classification", () => {
         listModulesByFolder("operations")
             .map((entry) => entry.slug)
             .sort(),
-        ["documents-approvals", "projects-tasks", "support-warranty"],
+        [
+            "bi-budgeting",
+            "documents-approvals",
+            "projects-tasks",
+            "reporting-alerts",
+            "support-warranty",
+        ],
     )
     assert.deepEqual(
         listModulesByFolder("ecommerce")
@@ -182,6 +190,10 @@ test("group barrels export the module classes of their group", () => {
         MarketingAutomationModule,
     )
     assert.equal(operationsGroup.SupportWarrantyModule, SupportWarrantyModule)
+    // Phase-2 Batch 7: reporting-alerts and bi-budgeting are exported
+    // by the operations barrel.
+    assert.equal(operationsGroup.ReportingAlertsModule, ReportingAlertsModule)
+    assert.equal(operationsGroup.BiBudgetingModule, BiBudgetingModule)
     // Phase-2 Batch 3: social-live-commerce is exported by the sales barrel.
     assert.equal(
         salesGroup.SocialLiveCommerceModule,
@@ -742,6 +754,56 @@ export const ROUTE_INVENTORY: Record<string, RouteEntry[]> = {
         route("GET", "/orgs/:orgId/self-service/warranty", "self-service.read", "phase-2"),
         route("POST", "/orgs/:orgId/self-service/bookings", "self-service.act", "phase-2"),
         route("GET", "/orgs/:orgId/self-service/bookings", "self-service.read", "phase-2"),
+    ],
+    "reporting-alerts": [
+        route("POST", "/orgs/:orgId/reporting/definitions", "reporting.manage", "phase-2"),
+        route("GET", "/orgs/:orgId/reporting/definitions", "reporting.read", "phase-2"),
+        route("GET", "/orgs/:orgId/reporting/definitions/:definitionId", "reporting.read", "phase-2"),
+        route("PATCH", "/orgs/:orgId/reporting/definitions/:definitionId", "reporting.manage", "phase-2"),
+        route("DELETE", "/orgs/:orgId/reporting/definitions/:definitionId", "reporting.manage", "phase-2"),
+        route("POST", "/orgs/:orgId/reporting/reports/:definitionId/run", "reporting.run", "phase-2"),
+        route("GET", "/orgs/:orgId/reporting/runs", "reporting.read", "phase-2"),
+        route("GET", "/orgs/:orgId/reporting/runs/:runId", "reporting.read", "phase-2"),
+        route("GET", "/orgs/:orgId/reporting/metrics", "reporting.read", "phase-2"),
+        route("POST", "/orgs/:orgId/reporting/schedules", "reporting.manage", "phase-2"),
+        route("GET", "/orgs/:orgId/reporting/schedules", "reporting.read", "phase-2"),
+        route("POST", "/orgs/:orgId/reporting/schedules/run-due", "reporting.run", "phase-2"),
+        route("PATCH", "/orgs/:orgId/reporting/schedules/:scheduleId", "reporting.manage", "phase-2"),
+        route("DELETE", "/orgs/:orgId/reporting/schedules/:scheduleId", "reporting.manage", "phase-2"),
+        route("POST", "/orgs/:orgId/reporting/alert-rules", "reporting.manage", "phase-2"),
+        route("GET", "/orgs/:orgId/reporting/alert-rules", "reporting.read", "phase-2"),
+        route("PATCH", "/orgs/:orgId/reporting/alert-rules/:ruleId", "reporting.manage", "phase-2"),
+        route("DELETE", "/orgs/:orgId/reporting/alert-rules/:ruleId", "reporting.manage", "phase-2"),
+        route("POST", "/orgs/:orgId/reporting/alerts/evaluate", "reporting.run", "phase-2"),
+        route("GET", "/orgs/:orgId/reporting/alerts/instances", "reporting.read", "phase-2"),
+        route("POST", "/orgs/:orgId/reporting/alerts/instances/:instanceId/acknowledge", "reporting.act", "phase-2"),
+        route("POST", "/orgs/:orgId/reporting/alerts/instances/:instanceId/escalate", "reporting.act", "phase-2"),
+        route("POST", "/orgs/:orgId/reporting/alerts/instances/:instanceId/resolve", "reporting.act", "phase-2"),
+        route("GET", "/orgs/:orgId/reporting/purchase-suggestions", "reporting.read", "phase-2"),
+        route("POST", "/orgs/:orgId/reporting/purchase-suggestions/:suggestionId/feedback", "reporting.act", "phase-2"),
+        route("GET", "/orgs/:orgId/reporting/suggestion-quality", "reporting.read", "phase-2"),
+    ],
+    "bi-budgeting": [
+        route("POST", "/orgs/:orgId/bi/budgets", "bi.manage", "phase-2"),
+        route("GET", "/orgs/:orgId/bi/budgets", "bi.read", "phase-2"),
+        route("GET", "/orgs/:orgId/bi/budgets/:budgetId", "bi.read", "phase-2"),
+        route("PATCH", "/orgs/:orgId/bi/budgets/:budgetId", "bi.manage", "phase-2"),
+        route("DELETE", "/orgs/:orgId/bi/budgets/:budgetId", "bi.manage", "phase-2"),
+        route("POST", "/orgs/:orgId/bi/budgets/:budgetId/lines", "bi.manage", "phase-2"),
+        route("GET", "/orgs/:orgId/bi/budgets/:budgetId/variance", "bi.read", "phase-2"),
+        route("POST", "/orgs/:orgId/bi/scenarios", "bi.manage", "phase-2"),
+        route("GET", "/orgs/:orgId/bi/scenarios", "bi.read", "phase-2"),
+        route("GET", "/orgs/:orgId/bi/scenarios/:scenarioId", "bi.read", "phase-2"),
+        route("DELETE", "/orgs/:orgId/bi/scenarios/:scenarioId", "bi.manage", "phase-2"),
+        route("POST", "/orgs/:orgId/bi/scenarios/:scenarioId/project", "bi.run", "phase-2"),
+        route("POST", "/orgs/:orgId/bi/kpis", "bi.manage", "phase-2"),
+        route("GET", "/orgs/:orgId/bi/kpis", "bi.read", "phase-2"),
+        route("GET", "/orgs/:orgId/bi/kpis/:key/value", "bi.read", "phase-2"),
+        route("DELETE", "/orgs/:orgId/bi/kpis/:key", "bi.manage", "phase-2"),
+        route("POST", "/orgs/:orgId/bi/widgets", "bi.manage", "phase-2"),
+        route("GET", "/orgs/:orgId/bi/widgets", "bi.read", "phase-2"),
+        route("PATCH", "/orgs/:orgId/bi/widgets/:widgetId", "bi.manage", "phase-2"),
+        route("DELETE", "/orgs/:orgId/bi/widgets/:widgetId", "bi.manage", "phase-2"),
     ],
     "pos-sales": [
         route("POST", "/orgs/:orgId/pos/shifts", "pos-sales.manage"),
@@ -3636,5 +3698,15 @@ test("route inventory covers every catalog module with the ARCH-18 minimum surfa
     assert.ok(
         phase2("omnichannel") >= 7,
         "omnichannel OMNI-PRICE-01 routes registered",
+    )
+    // Phase-2 Batch 7: reporting-alerts (DATA) and bi-budgeting (BI)
+    // register their full REST surfaces in the operations group.
+    assert.ok(
+        phase2("reporting-alerts") >= 26,
+        "reporting-alerts phase-2 routes registered",
+    )
+    assert.ok(
+        phase2("bi-budgeting") >= 20,
+        "bi-budgeting phase-2 routes registered",
     )
 })
