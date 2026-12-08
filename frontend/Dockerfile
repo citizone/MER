@@ -10,8 +10,7 @@
 # NEXT_PUBLIC_* values are inlined into the client bundle at BUILD time,
 # so they are build args, not runtime env: rebuild the image to change
 # the API URL, the base path or the default org id.
-#   docker build --build-arg NEXT_PUBLIC_BASE_PATH=/admin \
-#                --build-arg NEXT_PUBLIC_MER_API_URL=https://<DOMAIN>/api/v1 \
+#   docker build --build-arg NEXT_PUBLIC_MER_API_URL=https://<DOMAIN>/api/v1 \
 #                -f frontend/Dockerfile frontend/
 # (compose.prod.yaml passes these automatically.)
 #
@@ -42,11 +41,11 @@ WORKDIR /app
 ENV NODE_ENV=production \
     NEXT_TELEMETRY_DISABLED=1 \
     PORT=3000 \
-    HEALTHCHECK_URL=http://127.0.0.1:3000/
+    HEALTHCHECK_URL=http://127.0.0.1:3000/login
 COPY --from=build --chown=node:node /app ./
 # Never run as root.
 USER node
 EXPOSE 3000
 HEALTHCHECK --interval=30s --timeout=5s --start-period=40s --retries=3 \
-  CMD node -e "fetch(process.env.HEALTHCHECK_URL || 'http://127.0.0.1:3000/').then(r => { if (!r.ok) process.exit(1); }).catch(() => process.exit(1))"
+  CMD node -e "fetch(process.env.HEALTHCHECK_URL || 'http://127.0.0.1:3000/login').then(r => { if (!r.ok) process.exit(1); }).catch(() => process.exit(1))"
 CMD ["npm", "run", "start"]

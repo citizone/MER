@@ -6,7 +6,7 @@
  *
  *   web storefront   http://localhost:13000
  *   API              http://localhost:13001  (PORT env; /api/v1/...)
- *   admin frontend   http://localhost:13002  (served under /admin/)
+ *   admin frontend   http://localhost:13002  (served at root, no basePath)
  *
  * All three talk to the ISOLATED dev database on the VPS (ARCH-28)
  * through the DATABASE_URL in .env.local — never to production.

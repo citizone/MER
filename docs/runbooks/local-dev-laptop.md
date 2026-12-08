@@ -181,7 +181,7 @@ One terminal now runs all three apps with prefixed logs
 | --- | --- |
 | Storefront (web) | http://localhost:13000 |
 | API health check | http://localhost:13001/api/v1/health |
-| Admin console | http://localhost:13002/admin/ |
+| Admin console | http://localhost:13002/ |
 
 Open the health check first — it must answer `{"status":"ok"}`
 before the other two are worth opening.

@@ -17,9 +17,11 @@ const nextConfig = {
   images: {
     unoptimized: true,
   },
-  // FED-03: production nginx serves this admin under /admin/ on the main
-  // domain; the prefix is provided at build time via NEXT_PUBLIC_BASE_PATH
-  // (empty for local dev, where the app is served from /).
+  // FED-03: the console serves at the ROOT of its own host
+  // (https://admin.<DOMAIN> in production, localhost in dev) — there is
+  // no basePath. NEXT_PUBLIC_BASE_PATH stays as an escape hatch only:
+  // it is empty by default and next.config applies a prefix solely
+  // when a non-empty value is provided at build time.
   basePath: process.env.NEXT_PUBLIC_BASE_PATH || "", 
   // Use webpack instead of Turbopack for better Sass support
   // turbopack: {},

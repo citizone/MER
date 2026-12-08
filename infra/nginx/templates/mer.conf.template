@@ -37,7 +37,8 @@
 # embedded DNS is re-queried at request time (10s cache), and
 # container recreations need no nginx restart.
 # In-container ports: api 3001, web 3000, frontend 3000 (the frontend
-# admin is the Velzon console, built with basePath /admin).
+# admin is the Velzon console, served at the root of its subdomain —
+# no basePath).
 # ---------------------------------------------------------------------
 
 # ---------------------------------------------------------------------
@@ -132,14 +133,15 @@ server {
     proxy_read_timeout 60s;
   }
 
-  # The admin console moved to its own subdomain (ARCH-19). The old
-  # /admin/ path permanently redirects, path preserved, so existing
-  # bookmarks land on the same screen on admin.${DOMAIN}.
+  # The admin console moved to its own subdomain (ARCH-19), where it
+  # serves at the ROOT (no /admin basePath). The old /admin/ path on
+  # the apex permanently redirects with the prefix stripped, so
+  # existing bookmarks land on the same screen on admin.${DOMAIN}.
   location /admin/ {
-    return 301 https://admin.${DOMAIN}$request_uri;
+    rewrite ^/admin/(.*)$ https://admin.${DOMAIN}/$1 permanent;
   }
   location = /admin {
-    return 301 https://admin.${DOMAIN}/admin/;
+    return 301 https://admin.${DOMAIN}/;
   }
 
   # Uploaded media (DATA-SAFETY): files live on the host at
@@ -176,10 +178,9 @@ server {
 #
 # - HTTPS only, X-Robots-Tag noindex + robots.txt disallow-all: the
 #   console must never appear in Google's index (see also PSEO-23).
-# - The frontend image is still built with basePath /admin, so the
-#   app lives under /admin/ on this host too and / redirects there.
-#   Rebuilding the frontend with NEXT_PUBLIC_BASE_PATH="" removes the
-#   prefix; until that rebuild is scheduled, keep the redirect.
+# - The frontend app serves at the ROOT of this host (built with
+#   NEXT_PUBLIC_BASE_PATH empty — no basePath), so / redirects
+#   straight to the login page at /login.
 # - Session cookies: the admin app must set them HOST-ONLY for
 #   admin.${DOMAIN} (no Domain attribute, never Domain=.${DOMAIN}),
 #   so a session can never leak to the apex or the API host. This is
@@ -220,13 +221,13 @@ server {
   }
 
   location = / {
-    return 302 /admin/;
+    return 302 /login;
   }
 
   # The login page itself is rate-limited (auth_limit, 5 r/m) as a
   # brute-force brake; credential verification calls additionally
   # pass the API host's auth zone (see the api vhost below).
-  location = /admin/login {
+  location = /login {
     limit_req zone=auth_limit burst=5 nodelay;
 
     resolver 127.0.0.11 valid=10s ipv6=off;

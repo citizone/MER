@@ -151,13 +151,13 @@ admin login page and the TLS certificate; it exits non-zero on the
 first failure class. A deploy is not "done" until the smoke test
 passes on the live environment.
 
-Note on the frontend healthcheck: the compose probe tries
-`/admin/login` first and then `/login`, passing if either returns OK.
-The login page lives at `/admin/login` only when the `/admin` basePath
-was applied at build time (`NEXT_PUBLIC_BASE_PATH`); the current
-production build serves it at `/login`, so a single-path probe against
-`/admin/login` reported the healthy app as unhealthy and blocked
-nginx from starting.
+Note on the frontend healthcheck: the compose probe fetches `/login`
+on the frontend container. The admin app serves at the root of its
+subdomain (no `/admin` basePath — `NEXT_PUBLIC_BASE_PATH` is empty),
+so the login page is `https://admin.mercms.shop/login`. (An earlier
+build carried the `/admin` basePath; a probe aimed at `/admin/login`
+then reported the healthy app as unhealthy and blocked nginx from
+starting — that is why the probe targets the root login path.)
 
 Note on nginx upstreams: every proxy location resolves its api/web/
 frontend container through Docker DNS at request time (`resolver

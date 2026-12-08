@@ -69,8 +69,8 @@ services:
   # standard). It is defined here (not in compose.yaml) because its
   # NEXT_PUBLIC_* values are inlined at build time and the production
   # values depend on DOMAIN. nginx serves it on the admin.${DOMAIN}
-  # subdomain (ARCH-19; the app itself still uses the /admin basePath
-  # on that host); the container publishes no host port.
+  # subdomain (ARCH-19), where the app lives at the root of the host
+  # (no basePath); the container publishes no host port.
   frontend:
     container_name: mer-cms-frontend
     build:
@@ -80,19 +80,17 @@ services:
         NEXT_PUBLIC_MER_API_URL: ${NEXT_PUBLIC_MER_API_URL:-https://api.${DOMAIN:?DOMAIN must be set in .env}/api/v1}
         NEXT_PUBLIC_USE_MOCK: ${NEXT_PUBLIC_USE_MOCK:-false}
         NEXT_PUBLIC_MER_ORG_ID: ${NEXT_PUBLIC_MER_ORG_ID:-}
-        NEXT_PUBLIC_BASE_PATH: ${NEXT_PUBLIC_BASE_PATH:-/admin}
+        NEXT_PUBLIC_BASE_PATH: ${NEXT_PUBLIC_BASE_PATH:-}
     restart: unless-stopped
     environment:
       NODE_ENV: production
       # Single-URL fallback read by the image-level HEALTHCHECK in
-      # frontend/Dockerfile. The compose probe below is authoritative:
-      # it tries both login paths, because the page serves at
-      # /admin/login when the /admin basePath is applied at build time
-      # and at /login when it is not (the current production build
-      # serves /login).
+      # frontend/Dockerfile. The compose probe below is authoritative.
+      # The app serves at the root of its host (no basePath), so the
+      # login page is /login.
       HEALTHCHECK_URL: "http://127.0.0.1:3000/login"
     healthcheck:
-      test: [CMD, node, -e, "(async () => { for (const p of ['/admin/login', '/login']) { try { const r = await fetch('http://127.0.0.1:3000' + p); if (r.ok) process.exit(0); } catch {} } process.exit(1); })()"]
+      test: [CMD, node, -e, "fetch('http://127.0.0.1:3000/login').then(r => process.exit(r.ok ? 0 : 1)).catch(() => process.exit(1))"]
       interval: 10s
       timeout: 5s
       retries: 12

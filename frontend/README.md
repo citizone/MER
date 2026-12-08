@@ -40,12 +40,13 @@ Copy `.env.example` to `.env.local`. The values that matter:
 - `NEXT_PUBLIC_MER_ORG_ID` — default organisation (tenant) id.
 - `NEXT_PUBLIC_USE_MOCK` — `true` serves deterministic local fixtures in
   the MER API wrappers (screen development without a backend).
-- `NEXT_PUBLIC_BASE_PATH` — `/admin` in production (nginx route), empty
-  for local dev.
+- `NEXT_PUBLIC_BASE_PATH` — empty: the console serves at the root of
+  its host in production and local dev alike (no basePath).
 
 ## Production
 
 Built by this directory's `Dockerfile` and run as the `frontend`
-service in `compose.prod.yaml` (nginx serves it under `/admin/`).
+service in `compose.prod.yaml` (nginx serves it at the root of the
+admin subdomain, https://admin.mercms.shop).
 Deployment + SSL: `docs/runbooks/deployment-docker-ssl.md`.
 Data safety (uploads/database survive every rebuild): `docs/data-safety.md`.

@@ -141,9 +141,10 @@ curl -fsSI https://docs.mercms.shop/ | head -n1                  # 200, document
 curl -fsS  https://mercms.shop/robots.txt                        # storefront robots: Allow + Sitemap line
 ```
 
-Admin login must work at `https://admin.mercms.shop` (it redirects
-to `/admin/` on the same host — the app keeps its `/admin` basePath
-until a no-basePath rebuild is scheduled). A cross-origin check: the
+Admin login must work at `https://admin.mercms.shop/login` (the
+host root `/` redirects to `/login` on the same host — the app
+serves at the root of the subdomain, with no `/admin` basePath).
+A cross-origin check: the
 admin console loads data from `https://api.mercms.shop`; an origin
 that is NOT allowlisted (e.g. `https://example.com`) must receive no
 `Access-Control-Allow-Origin` header:
@@ -163,7 +164,7 @@ dummy certificate during first boot):
 ```bash
 curl -k --resolve mercms.shop:18443:127.0.0.1      https://mercms.shop:18443/ | head -c 200
 curl -k --resolve www.mercms.shop:18443:127.0.0.1  https://www.mercms.shop:18443/ -o /dev/null -w '%{http_code} %{redirect_url}\n'   # 301 -> https://mercms.shop/
-curl -k --resolve admin.mercms.shop:18443:127.0.0.1 https://admin.mercms.shop:18443/ -o /dev/null -w '%{http_code}\n'                  # 302 -> /admin/
+curl -k --resolve admin.mercms.shop:18443:127.0.0.1 https://admin.mercms.shop:18443/ -o /dev/null -w '%{http_code}\n'                  # 302 -> /login
 curl -k --resolve api.mercms.shop:18443:127.0.0.1  https://api.mercms.shop:18443/api/v1/health                                        # {"status":"ok"}
 curl -k --resolve docs.mercms.shop:18443:127.0.0.1 https://docs.mercms.shop:18443/ -o /dev/null -w '%{http_code}\n'                     # 200
 ```
@@ -253,7 +254,7 @@ with TLS mandatory. The full design is commented in
 - **Admin IP/VPN restriction** (ARCH-19): the hook is ready
   (`infra/nginx/snippets/admin-allowlist.conf.example`); enabling it
   needs the decision + the real office/VPN ranges.
-- **Admin basePath**: the console currently lives under `/admin/` on
-  its subdomain; removing the prefix needs a frontend rebuild with
-  `NEXT_PUBLIC_BASE_PATH=""` — schedule it as a frontend change,
-  not an ops change.
+- **Admin basePath**: RESOLVED — the `/admin` prefix was removed;
+  the console serves at the root of its subdomain
+  (`NEXT_PUBLIC_BASE_PATH` empty, login at
+  `https://admin.mercms.shop/login`).
