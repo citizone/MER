@@ -497,9 +497,8 @@ export class AiCopilotService {
 						: "sales";
 		this.assertScope(tenantId, scope, callOptions, { question });
 		const daysMatch = lower.match(/(\d+)\s*ngày/);
-		const periodDays = daysMatch
-			? Math.max(1, parseInt(daysMatch[1], 10))
-			: 7;
+		const daysText = daysMatch?.[1];
+		const periodDays = daysText ? Math.max(1, parseInt(daysText, 10)) : 7;
 		if (scope === "inventory") {
 			const balances = this.collectBalances(tenantId);
 			const figures = {

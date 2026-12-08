@@ -112,7 +112,8 @@ export function defaultTemplateFor(pageType: SeoPageType): MetadataTemplate {
   // SEO_PAGE_TYPES and the defaults are kept in lockstep; the last
   // entry ("page") is the safe fallback.
   return (
-    found ?? DEFAULT_METADATA_TEMPLATES[DEFAULT_METADATA_TEMPLATES.length - 1]
+    found ??
+    DEFAULT_METADATA_TEMPLATES[DEFAULT_METADATA_TEMPLATES.length - 1]!
   );
 }
 

@@ -1760,9 +1760,9 @@ export class CustomerCrmService {
 			0,
 		)
 		const orderCount = positives.length
-		const firstPurchaseAt = orderCount > 0 ? positives[0].occurredAt : null
+		const firstPurchaseAt = positives[0]?.occurredAt ?? null
 		const lastPurchaseAt =
-			orderCount > 0 ? positives[orderCount - 1].occurredAt : null
+			positives[orderCount - 1]?.occurredAt ?? null
 		const averageOrderValue =
 			orderCount > 0 ? Math.round(grossValue / orderCount) : 0
 		let monthsObserved = 1

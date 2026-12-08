@@ -91,13 +91,17 @@ function assertGrowthPct(value: unknown, field: string): number {
 }
 
 function previousPeriod(period: string): string {
-	const [year, month] = period.split("-").map((part) => parseInt(part, 10));
+	const [year = Number.NaN, month = Number.NaN] = period
+		.split("-")
+		.map((part) => parseInt(part, 10));
 	const date = new Date(Date.UTC(year, month - 2, 1));
 	return date.toISOString().slice(0, 7);
 }
 
 function periodRange(period: string): { from: number; to: number } {
-	const [year, month] = period.split("-").map((part) => parseInt(part, 10));
+	const [year = Number.NaN, month = Number.NaN] = period
+		.split("-")
+		.map((part) => parseInt(part, 10));
 	return {
 		from: Date.UTC(year, month - 1, 1),
 		to: Date.UTC(year, month, 1),

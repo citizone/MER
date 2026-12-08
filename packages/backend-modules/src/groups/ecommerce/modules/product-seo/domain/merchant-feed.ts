@@ -29,7 +29,7 @@ export function validateMerchantItem(product: PublishedProduct): string[] {
 	if (!(product.description ?? product.seoDescription)?.trim())
 		errors.push("description is required");
 	if (!product.slug.trim()) errors.push("link is required (missing slug)");
-	if (product.images.length === 0 || !product.images[0].url)
+	if (product.images.length === 0 || !product.images[0]?.url)
 		errors.push("image_link is required");
 	if (!(product.price.amount > 0))
 		errors.push("price must be greater than 0");
@@ -76,7 +76,7 @@ export function generateGoogleMerchantFeed(
 			`<title>${escapeXml(product.name)}</title>`,
 			`<description>${escapeXml((product.description ?? product.seoDescription ?? "").trim())}</description>`,
 			`<link>${escapeXml(link)}</link>`,
-			`<g:image_link>${escapeXml(product.images[0].url)}</g:image_link>`,
+			`<g:image_link>${escapeXml(product.images[0]!.url)}</g:image_link>`,
 		];
 		for (const extra of product.images.slice(1)) {
 			parts.push(

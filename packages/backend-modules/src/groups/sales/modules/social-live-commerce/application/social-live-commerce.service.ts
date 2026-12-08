@@ -557,7 +557,7 @@ export class SocialLiveCommerceService {
 					conversation.channelId,
 					next,
 				);
-				assigneeId = pool[next].agentId;
+				assigneeId = pool[next]!.agentId;
 			}
 		}
 		const assignment: ConversationAssignment = {
@@ -1370,11 +1370,19 @@ export class SocialLiveCommerceService {
 		let best = pool[0];
 		for (const candidate of pool) {
 			if (
+				best === undefined ||
 				(counts.get(candidate.agentId) ?? 0) <
-				(counts.get(best.agentId) ?? 0)
+					(counts.get(best.agentId) ?? 0)
 			) {
 				best = candidate;
 			}
+		}
+		if (best === undefined) {
+			throw new ApiError(
+				"ASSIGNMENT_POOL_EMPTY",
+				"No assignment candidates match the requested mode",
+				400,
+			);
 		}
 		return best.agentId;
 	}

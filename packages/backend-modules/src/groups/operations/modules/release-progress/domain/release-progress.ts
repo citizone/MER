@@ -157,10 +157,12 @@ export function compareSnapshots(
 	const deviations: GateDeviation[] = [];
 	for (const field of Object.keys(expected).sort()) {
 		const actualValue = actual[field];
-		if (actualValue === undefined || actualValue !== expected[field]) {
+		const expectedValue = expected[field];
+		if (expectedValue === undefined) continue;
+		if (actualValue === undefined || actualValue !== expectedValue) {
 			deviations.push({
 				field,
-				expected: expected[field],
+				expected: expectedValue,
 				actual: actualValue ?? Number.NaN,
 			});
 		}

@@ -102,21 +102,32 @@ const PASSWORD_SETS = [
  * character classes, regenerated until the user-accounts password
  * policy (USR-04) accepts it for the owner's email.
  */
+/** One cryptographically random byte (a one-byte buffer always has one). */
+function randomByte(): number {
+	return randomBytes(1)[0] ?? 0;
+}
+
 function generateInitialPassword(email: string): string {
 	for (let attempt = 0; attempt < 64; attempt++) {
 		const chars: string[] = [];
 		for (const set of PASSWORD_SETS) {
 			for (let i = 0; i < 4; i++)
-				chars.push(set[randomBytes(1)[0] % set.length]);
+				chars.push(set.charAt(randomByte() % set.length));
 		}
 		while (chars.length < 18) {
-			const set = PASSWORD_SETS[randomBytes(1)[0] % PASSWORD_SETS.length];
-			chars.push(set[randomBytes(1)[0] % set.length]);
+			const set =
+				PASSWORD_SETS[randomByte() % PASSWORD_SETS.length] ??
+				PASSWORD_SETS[0];
+			chars.push(set.charAt(randomByte() % set.length));
 		}
 		// Fisher-Yates shuffle driven by random bytes.
 		for (let i = chars.length - 1; i > 0; i--) {
-			const j = randomBytes(1)[0] % (i + 1);
-			[chars[i], chars[j]] = [chars[j], chars[i]];
+			const j = randomByte() % (i + 1);
+			const current = chars[i];
+			const target = chars[j];
+			if (current === undefined || target === undefined) continue;
+			chars[i] = target;
+			chars[j] = current;
 		}
 		const candidate = chars.join("");
 		if (validatePassword(candidate, { email }).valid) return candidate;
