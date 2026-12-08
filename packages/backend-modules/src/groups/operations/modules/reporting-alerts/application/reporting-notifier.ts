@@ -1,0 +1,40 @@
+import type { ReportChannel } from "../domain/reporting-alerts";
+
+export interface ReportDeliveryInput {
+	channel: ReportChannel;
+	/** Recipient identifiers (user ids, emails or phone numbers). */
+	recipients: string[];
+	subject: string;
+	body: string;
+}
+
+export interface ReportDeliveryResult {
+	delivered: boolean;
+	detail?: string;
+}
+
+/**
+ * Delivery seam for scheduled reports and alert notifications
+ * (DATA-10 / DATA-11), mirroring the notifier seams of
+ * finance-receivables (FIN-REMIND-01) and customer-crm winback:
+ * the reporting engine renders, schedules and logs; actual
+ * email/SMS/Zalo delivery is plugged in behind this interface at
+ * pilot time.
+ */
+export interface ReportingNotifier {
+	send(input: ReportDeliveryInput): ReportDeliveryResult;
+}
+
+/**
+ * Deterministic mock sender: every delivery is recorded in memory
+ * and nothing leaves the process. Used until a real provider is
+ * wired at pilot.
+ */
+export class MockReportingNotifier implements ReportingNotifier {
+	readonly sent: ReportDeliveryInput[] = [];
+
+	send(input: ReportDeliveryInput): ReportDeliveryResult {
+		this.sent.push(input);
+		return { delivered: true, detail: "mock-delivered" };
+	}
+}

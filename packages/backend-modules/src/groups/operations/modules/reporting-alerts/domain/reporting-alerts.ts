@@ -1,0 +1,279 @@
+/**
+ * Reporting & Alerts domain model (DATA): report definitions, runs,
+ * scheduled deliveries, alert rules and the alert lifecycle, metric
+ * snapshots and purchase suggestions.
+ *
+ * The module owns no business data. Every number it reports is
+ * computed on demand through the owning modules' public services
+ * (POS orders, inventory balances, purchase orders, the accounting
+ * ledger), and every artefact it stores — a definition, a run, an
+ * alert — keeps the source references it was derived from, so any
+ * figure can be drilled back to the documents that produced it
+ * (DATA-03, DATA-04-T1). Money is integer VND; timestamps are epoch
+ * milliseconds.
+ */
+
+/** Metric keys the reporting engine knows how to compute. */
+export type MetricKey =
+	| "sales.total"
+	| "sales.orders"
+	| "sales.vat"
+	| "inventory.availableUnits"
+	| "inventory.lowStockCount"
+	| "ledger.balance"
+	| "purchasing.openOrders"
+	| "purchasing.openValue";
+
+export const METRIC_KEYS: readonly MetricKey[] = [
+	"sales.total",
+	"sales.orders",
+	"sales.vat",
+	"inventory.availableUnits",
+	"inventory.lowStockCount",
+	"ledger.balance",
+	"purchasing.openOrders",
+	"purchasing.openValue",
+];
+
+export function isMetricKey(value: unknown): value is MetricKey {
+	return (
+		typeof value === "string" &&
+		(METRIC_KEYS as readonly string[]).includes(value)
+	);
+}
+
+/** DATA-01 / DATA-09: a named, catalogued metric definition. */
+export interface ReportDefinition {
+	id: string;
+	tenantId: string;
+	/** Human-readable per-tenant code, e.g. RPT-SALES-DAILY. */
+	code: string;
+	name: string;
+	/** Catalog grouping (DATA-09): sales / inventory / finance / purchasing. */
+	category: string;
+	metric: MetricKey;
+	/** Optional scope: one warehouse for sales/inventory metrics. */
+	warehouseId?: string;
+	/** Required for ledger.balance: the ledger account code. */
+	accountCode?: string;
+	/** Default aggregation window in days when a run gives no range. */
+	windowDays: number;
+	/** DATA-02: pinned to the store dashboard feed. */
+	dashboard: boolean;
+	active: boolean;
+	createdBy?: string;
+	/** Epoch milliseconds. */
+	createdAt: number;
+	updatedAt: number;
+}
+
+export interface ReportBreakdownRow {
+	/** Day key (YYYY-MM-DD) or dimension key of the slice. */
+	key: string;
+	value: number;
+}
+
+/** One executed report: the figure, its slices and its sources. */
+export interface ReportRun {
+	id: string;
+	tenantId: string;
+	definitionId: string;
+	metric: MetricKey;
+	/** Window start (inclusive), epoch milliseconds. */
+	from: number;
+	/** Window end (exclusive), epoch milliseconds. */
+	to: number;
+	value: number;
+	breakdown: ReportBreakdownRow[];
+	/** Ids of the source documents the figure aggregates (capped). */
+	sourceRefs: string[];
+	/** CSV rendering of the breakdown (DATA-10 export). */
+	csv: string;
+	correlationId: string;
+	createdBy?: string;
+	/** Epoch milliseconds. */
+	createdAt: number;
+}
+
+export type ReportChannel = "in-app" | "email" | "sms" | "zalo";
+
+export type ScheduleFrequency = "daily" | "weekly";
+
+export interface ScheduleDelivery {
+	runId: string;
+	/** Epoch milliseconds. */
+	at: number;
+	delivered: boolean;
+	detail?: string;
+}
+
+/** DATA-10: a recurring report delivery through the notifier seam. */
+export interface ScheduledReport {
+	id: string;
+	tenantId: string;
+	definitionId: string;
+	name: string;
+	frequency: ScheduleFrequency;
+	channel: ReportChannel;
+	recipients: string[];
+	/** Next due slot, epoch milliseconds. */
+	nextRunAt: number;
+	lastRunId?: string;
+	lastDeliveredAt?: number;
+	deliveryLog: ScheduleDelivery[];
+	active: boolean;
+	createdBy?: string;
+	createdAt: number;
+	updatedAt: number;
+}
+
+export type AlertOperator = "gt" | "gte" | "lt" | "lte";
+
+export type AlertSeverity = "info" | "warning" | "critical";
+
+export type AlertMode = "threshold" | "anomaly";
+
+/**
+ * DATA-11 / DATA-06: an alert rule. In threshold mode the metric is
+ * compared against `threshold` with `operator`. In anomaly mode the
+ * current window is compared against the immediately preceding
+ * baseline window and the rule fires when the relative deviation
+ * reaches `deviationPct` percent.
+ */
+export interface AlertRule {
+	id: string;
+	tenantId: string;
+	name: string;
+	metric: MetricKey;
+	warehouseId?: string;
+	accountCode?: string;
+	windowDays: number;
+	mode: AlertMode;
+	operator: AlertOperator;
+	threshold: number;
+	/** Anomaly mode: baseline window length in days (default = windowDays). */
+	baselineWindowDays?: number;
+	/** Anomaly mode: deviation percent that triggers the alert. */
+	deviationPct?: number;
+	severity: AlertSeverity;
+	channel: ReportChannel;
+	/** Recipients the alert is delivered to through the notifier seam. */
+	recipients: string[];
+	/** Minutes between two triggerings of the same grouped alert. */
+	cooldownMinutes: number;
+	active: boolean;
+	createdBy?: string;
+	createdAt: number;
+	updatedAt: number;
+}
+
+export type AlertStatus = "open" | "acknowledged" | "escalated" | "resolved";
+
+export interface AlertHistoryEntry {
+	/** Epoch milliseconds. */
+	at: number;
+	action: string;
+	actorId?: string;
+	note?: string;
+}
+
+/**
+ * DATA-04 / DATA-11 / DATA-NC01..04: one grouped alert per rule and
+ * subject. Repeated breaches inside the evaluation stream fold into
+ * the same instance — occurrenceCount, first/last seen — instead of
+ * spawning a card per event; a breach after resolution reopens the
+ * instance and keeps the full history.
+ */
+export interface AlertInstance {
+	id: string;
+	tenantId: string;
+	ruleId: string;
+	/** Grouping key: rule + metric subject (DATA-NC01). */
+	dedupeKey: string;
+	metric: MetricKey;
+	/** Latest observed metric value. */
+	value: number;
+	/** Threshold or deviation percent the rule fired against. */
+	limit: number;
+	status: AlertStatus;
+	severity: AlertSeverity;
+	occurrenceCount: number;
+	firstSeenAt: number;
+	lastSeenAt: number;
+	/** Last time the alert actually triggered (notified + event). */
+	lastTriggeredAt: number;
+	reopenedCount: number;
+	assigneeId?: string;
+	acknowledgedBy?: string;
+	acknowledgedAt?: number;
+	escalationLevel: number;
+	escalatedAt?: number;
+	resolvedAt?: number;
+	/** Source documents behind the latest evaluation (DATA-04-T1). */
+	sourceRefs: string[];
+	history: AlertHistoryEntry[];
+	createdAt: number;
+	updatedAt: number;
+}
+
+/** A computed metric value kept for dashboards and rule evaluation. */
+export interface MetricSnapshot {
+	id: string;
+	tenantId: string;
+	metric: MetricKey;
+	warehouseId?: string;
+	accountCode?: string;
+	from: number;
+	to: number;
+	value: number;
+	/** Epoch milliseconds the value was computed at. */
+	computedAt: number;
+}
+
+export type PurchaseSuggestionStatus = "open" | "accepted" | "rejected";
+
+/**
+ * DATA-05: a purchase suggestion with its arithmetic exposed.
+ * suggestedQuantity = max(0, demand − onHand − inTransitOnTime)
+ * + safetyStock. Late in-transit quantities are shown but never
+ * counted toward coverage, because they cannot be relied on.
+ */
+export interface PurchaseSuggestion {
+	id: string;
+	tenantId: string;
+	sku: string;
+	/** Warehouse the suggestion is scoped to, when not tenant-wide. */
+	warehouseId?: string;
+	/** Units sold inside the demand window. */
+	demandUnits: number;
+	windowDays: number;
+	/** Available units right now. */
+	onHand: number;
+	/** Open PO remainder expected to arrive on time. */
+	inTransitOnTime: number;
+	/** Open PO remainder already past its expected date. */
+	inTransitLate: number;
+	safetyStock: number;
+	suggestedQuantity: number;
+	/** The arithmetic, in words, exactly as computed. */
+	explanation: string;
+	status: PurchaseSuggestionStatus;
+	feedbackNote?: string;
+	/** Quantity actually ordered, when the buyer reports the outcome. */
+	actualOrderedQuantity?: number;
+	decidedBy?: string;
+	createdAt: number;
+	updatedAt: number;
+}
+
+/** DATA-08: aggregate quality of the suggestion engine. */
+export interface SuggestionQuality {
+	total: number;
+	open: number;
+	accepted: number;
+	rejected: number;
+	/** accepted / (accepted + rejected); 0 when nothing decided yet. */
+	acceptanceRate: number;
+	/** Mean |actual − suggested| / suggested over decided suggestions. */
+	meanDeviationPct: number;
+}
