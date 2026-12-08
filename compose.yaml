@@ -47,6 +47,10 @@ services:
   api:
     <<: *app
     ports: ["127.0.0.1:3001:3001"]
+    # Uploaded media (DATA-SAFETY): host bind-mount OUTSIDE the git tree.
+    # Rebuilding or recreating this container can never delete uploads.
+    # See docs/data-safety.md.
+    volumes: ["${MER_UPLOADS_DIR:-/www/wwwroot/mer-uploads}:/app/uploads"]
     healthcheck:
       test: [CMD, node, -e, "fetch('http://127.0.0.1:3001/api/v1/health').then(r => { if (!r.ok) process.exit(1); }).catch(() => process.exit(1))"]
       interval: 10s
@@ -57,6 +61,9 @@ services:
   worker:
     <<: *app
     command: [pnpm, "dev:worker"]
+    # Workers process uploaded files (imports, image jobs) from the same
+    # host bind-mount as the API. See docs/data-safety.md.
+    volumes: ["${MER_UPLOADS_DIR:-/www/wwwroot/mer-uploads}:/app/uploads"]
 
   web:
     <<: *app

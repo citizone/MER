@@ -59,14 +59,15 @@ services:
         limits: { cpus: "1.0", memory: 512M }
         reservations: { memory: 128M }
 
-  # Frontend admin (FED-01/FED-02) — the Velzon console in template_admin/,
-  # built by its own Dockerfile. It is defined here (not in compose.yaml)
-  # because its NEXT_PUBLIC_* values are inlined at build time and the
-  # production values depend on DOMAIN. nginx serves it under /admin/
-  # (FED-03); the container publishes no host port.
-  admin:
+  # Frontend admin — the dedicated admin console in frontend/ (scaffolded
+  # from the Velzon template in template_admin/, which remains the UI/UX
+  # standard). It is defined here (not in compose.yaml) because its
+  # NEXT_PUBLIC_* values are inlined at build time and the production
+  # values depend on DOMAIN. nginx serves it under /admin/; the container
+  # publishes no host port.
+  frontend:
     build:
-      context: ./template_admin
+      context: ./frontend
       dockerfile: Dockerfile
       args:
         NEXT_PUBLIC_MER_API_URL: ${NEXT_PUBLIC_MER_API_URL:-https://${DOMAIN:?DOMAIN must be set in .env}/api/v1}
@@ -107,10 +108,13 @@ services:
       - mer-letsencrypt:/etc/letsencrypt:ro
       - mer-certbot-www:/var/www/certbot:ro
       - mer-nginx-signal:/var/run/nginx-signal
+      # Uploaded media, served read-only at /uploads/ (DATA-SAFETY:
+      # host bind-mount outside the git tree — see docs/data-safety.md).
+      - ${MER_UPLOADS_DIR:-/www/wwwroot/mer-uploads}:/var/www/uploads:ro
     depends_on:
       api: { condition: service_healthy }
       web: { condition: service_healthy }
-      admin: { condition: service_healthy }
+      frontend: { condition: service_healthy }
     # The wrapper drops the image's stock default server, then runs a
     # watcher: certbot's deploy hook drops a flag file in the shared
     # mer-nginx-signal volume after a renewal, and nginx reloads within a

@@ -11,9 +11,9 @@ upstream mer_web {
   keepalive 32;
 }
 
-# Frontend admin (FED-03): the Velzon console, built with basePath /admin.
-upstream mer_admin {
-  server admin:3000;
+# Frontend admin: the Velzon console, built with basePath /admin.
+upstream mer_frontend {
+  server frontend:3000;
   keepalive 32;
 }
 
@@ -69,11 +69,11 @@ server {
     proxy_read_timeout 60s;
   }
 
-  # The admin app is built with basePath=/admin, so the path is passed
+  # The frontend app is built with basePath=/admin, so the path is passed
   # through unchanged (no rewrite). Its own middleware guards the pages;
   # the API it calls stays under /api/ above.
   location /admin/ {
-    proxy_pass http://mer_admin;
+    proxy_pass http://mer_frontend;
     proxy_http_version 1.1;
     proxy_set_header Host $host;
     proxy_set_header X-Real-IP $remote_addr;
@@ -83,6 +83,18 @@ server {
     proxy_set_header Upgrade $http_upgrade;
     proxy_set_header Connection $connection_upgrade;
     proxy_read_timeout 60s;
+  }
+
+  # Uploaded media (DATA-SAFETY): files live on the host at
+  # ${MER_UPLOADS_DIR} (default /www/wwwroot/mer-uploads), OUTSIDE the git
+  # tree and outside every container layer, bind-mounted read-only here.
+  # Rebuilding any container never touches them. See docs/data-safety.md.
+  location /uploads/ {
+    alias /var/www/uploads/;
+    expires 7d;
+    add_header Cache-Control "public, immutable";
+    add_header X-Content-Type-Options "nosniff" always;
+    try_files $uri =404;
   }
 
   location / {
