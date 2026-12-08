@@ -827,3 +827,349 @@ export async function fetchMerchantFeed(storefront: string): Promise<PublicRespo
   }
   return publicFetch(`/public/${storefront}/feeds/google-merchant.xml`);
 }
+
+// ── Admin: brand landing pages (SEO-12, Batch 14) ─────────────────────────
+// Mirrors domain/landing.ts BrandLanding + the admin controller:
+// POST /orgs/:orgId/product-seo/brands (upsert — returns the landing
+// plus cannibalization/empty-brand warnings), GET .../brands (list).
+export type LandingStatus = "draft" | "published";
+
+export interface BrandLanding {
+  id: string;
+  tenantId: string;
+  brand: string;
+  slug: string;
+  logoUrl?: string;
+  intro: string;
+  seoTitle?: string;
+  seoDescription?: string;
+  featuredProductIds: string[];
+  status: LandingStatus;
+  createdAt: number;
+  updatedAt: number;
+}
+
+export interface BrandLandingBody {
+  brand: string;
+  slug?: string;
+  logoUrl?: string;
+  intro: string;
+  seoTitle?: string;
+  seoDescription?: string;
+  featuredProductIds?: string[];
+  status?: LandingStatus;
+}
+
+export interface BrandUpsertResult {
+  landing: BrandLanding;
+  warnings: string[];
+}
+
+const BRAND1 = "pb111111-1111-4111-8111-111111111111";
+
+let mockBrands: BrandLanding[] = [
+  {
+    id: BRAND1,
+    tenantId: "mock",
+    brand: "Xiaomi",
+    slug: "xiaomi",
+    intro:
+      "Xiaomi chính hãng tại MER Store — điện thoại, phụ kiện và hệ sinh thái nhà thông minh, bảo hành 12 tháng tại trung tâm uỷ quyền.",
+    seoTitle: "Xiaomi chính hãng | MER Store",
+    featuredProductIds: [PUB1],
+    status: "published",
+    createdAt: T0,
+    updatedAt: T0,
+  },
+];
+
+export async function listBrandLandings(orgId: string): Promise<BrandLanding[]> {
+  if (USE_MOCK) return mockDelay([...mockBrands]);
+  const data: any = await merGet<any>(`${adminBase(orgId)}/brands`);
+  return Array.isArray(data) ? data : (data?.items ?? []);
+}
+
+export async function upsertBrandLanding(
+  orgId: string,
+  body: BrandLandingBody
+): Promise<BrandUpsertResult> {
+  if (USE_MOCK) {
+    const slug =
+      body.slug ||
+      body.brand
+        .toLowerCase()
+        .normalize("NFD")
+        .replace(/[\u0300-\u036f]/g, "")
+        .replace(/[^a-z0-9]+/g, "-")
+        .replace(/^-+|-+$/g, "");
+    const existing = mockBrands.find(b => b.slug === slug);
+    const landing: BrandLanding = {
+      id: existing?.id ?? `pb000000-0000-4000-8000-${String(mockBrands.length + 1).padStart(12, "0")}`,
+      tenantId: "mock",
+      brand: body.brand,
+      slug,
+      logoUrl: body.logoUrl,
+      intro: body.intro,
+      seoTitle: body.seoTitle,
+      seoDescription: body.seoDescription,
+      featuredProductIds: body.featuredProductIds ?? [],
+      status: body.status ?? "draft",
+      createdAt: existing?.createdAt ?? Date.now(),
+      updatedAt: Date.now(),
+    };
+    mockBrands = existing
+      ? mockBrands.map(b => (b.slug === slug ? landing : b))
+      : [...mockBrands, landing];
+    const warnings = mockPublished.some(
+      p => p.status === "published" && p.brand === body.brand
+    )
+      ? []
+      : [`Chưa có sản phẩm đã xuất bản nào mang thương hiệu "${body.brand}".`];
+    return mockDelay({ landing, warnings });
+  }
+  return merPost<BrandUpsertResult>(`${adminBase(orgId)}/brands`, body);
+}
+
+// ── Admin: trade-in landing config (SEO-13, Batch 14) ────────────────────
+// PUT/GET /orgs/:orgId/product-seo/trade-in/config — a single config
+// per tenant; GET answers 404 until the page is configured, which the
+// screen renders as an honest "not configured yet" state.
+export interface TradeInPriceRow {
+  modelLine: string;
+  referencePrice: number;
+  currency: string;
+}
+
+export interface TradeInLandingConfig {
+  tenantId: string;
+  title: string;
+  description: string;
+  intro: string;
+  ctaPath: string;
+  usedCategoryPath?: string;
+  priceRows: TradeInPriceRow[];
+  status: LandingStatus;
+  updatedAt: number;
+}
+
+export interface TradeInConfigBody {
+  title: string;
+  description: string;
+  intro: string;
+  ctaPath?: string;
+  usedCategoryPath?: string;
+  priceRows?: TradeInPriceRow[];
+  status?: LandingStatus;
+}
+
+/** Condition-grade buy factors published by the trade-in module. */
+export const TRADE_IN_GRADE_FACTORS: Record<string, number> = {
+  A: 0.85,
+  B: 0.7,
+  C: 0.5,
+  D: 0.3,
+};
+
+let mockTradeIn: TradeInLandingConfig | null = {
+  tenantId: "mock",
+  title: "Thu cũ đổi mới — lên đời điện thoại, trợ giá cao",
+  description:
+    "Thu mua điện thoại cũ mọi tình trạng, trợ giá khi lên đời máy mới tại MER Store.",
+  intro:
+    "Mang máy cũ tới bất kỳ cửa hàng MER Store nào để được định giá tại chỗ theo tình trạng thực tế (hạng A–D). Giá thu tham khảo theo bảng dưới đây; giá cuối cùng xác nhận sau khi kiểm tra máy.",
+  ctaPath: "/trade-in",
+  usedCategoryPath: "/categories/dien-thoai-cu",
+  priceRows: [
+    { modelLine: "iPhone 15", referencePrice: 16990000, currency: "VND" },
+    { modelLine: "Samsung Galaxy S24", referencePrice: 15490000, currency: "VND" },
+  ],
+  status: "published",
+  updatedAt: T0,
+};
+
+export async function getTradeInConfig(
+  orgId: string
+): Promise<TradeInLandingConfig | null> {
+  if (USE_MOCK) return mockDelay(mockTradeIn ? { ...mockTradeIn } : null);
+  try {
+    return await merGet<TradeInLandingConfig>(`${adminBase(orgId)}/trade-in/config`);
+  } catch (e) {
+    if ((e as any)?.status === 404 || (e as any)?.code === "NOT_FOUND") return null;
+    throw e;
+  }
+}
+
+export async function upsertTradeInConfig(
+  orgId: string,
+  body: TradeInConfigBody
+): Promise<TradeInLandingConfig> {
+  if (USE_MOCK) {
+    mockTradeIn = {
+      tenantId: "mock",
+      title: body.title,
+      description: body.description,
+      intro: body.intro,
+      ctaPath: body.ctaPath ?? "/trade-in",
+      usedCategoryPath: body.usedCategoryPath,
+      priceRows: body.priceRows ?? [],
+      status: body.status ?? "draft",
+      updatedAt: Date.now(),
+    };
+    return mockDelay({ ...mockTradeIn });
+  }
+  return merPut<TradeInLandingConfig>(`${adminBase(orgId)}/trade-in/config`, body);
+}
+
+// ── Public: brand + trade-in landing pages (Batch 14) ────────────────────
+export interface PublicBrandPage {
+  landing: BrandLanding;
+  products: PublishedProduct[];
+  featuredProducts: PublishedProduct[];
+  relatedCategories: SeoCategory[];
+  metadata: PageMetadata;
+  jsonLd: Record<string, unknown>[];
+  breadcrumbs: BreadcrumbItem[];
+  hreflang: HreflangAlternate[];
+}
+
+export interface TradeInPriceTableRow {
+  modelLine: string;
+  currency: string;
+  /** Formatted by the backend (formatPrice). */
+  referencePrice: string;
+  byGrade: Record<string, string>;
+}
+
+export interface PublicTradeInPage {
+  config: TradeInLandingConfig;
+  priceTable: TradeInPriceTableRow[];
+  cta: { path: string; url: string };
+  usedCategoryUrl?: string;
+  metadata: PageMetadata;
+  jsonLd: Record<string, unknown>[];
+  breadcrumbs: BreadcrumbItem[];
+  hreflang: HreflangAlternate[];
+}
+
+function mockPublicBrandPage(slug: string): PublicPageResult<PublicBrandPage> {
+  const landing = mockBrands.find(b => b.slug === slug && b.status === "published");
+  if (!landing) return { status: 404, raw: "Not Found" };
+  const url = `https://store.mer.vn/brands/${landing.slug}`;
+  const products = mockPublished.filter(
+    p => p.status === "published" && p.brand === landing.brand
+  );
+  return {
+    status: 200,
+    page: {
+      landing,
+      products,
+      featuredProducts: products.filter(p => landing.featuredProductIds.includes(p.id)),
+      relatedCategories: mockCategories.filter(c =>
+        products.some(p => p.categoryIds.includes(c.id))
+      ),
+      metadata: {
+        title: landing.seoTitle ?? `${landing.brand} chính hãng | MER Store`,
+        description: landing.seoDescription ?? landing.intro,
+        canonicalUrl: url,
+        robots: "index,follow",
+        openGraph: {
+          title: landing.seoTitle ?? landing.brand,
+          description: landing.seoDescription,
+          url,
+          type: "website",
+          images: landing.logoUrl ? [landing.logoUrl] : [],
+        },
+      },
+      jsonLd: [
+        {
+          "@context": "https://schema.org",
+          "@type": "Brand",
+          name: landing.brand,
+          url,
+        },
+      ],
+      breadcrumbs: [
+        { name: "Trang chủ", url: "https://store.mer.vn/" },
+        { name: landing.brand, url },
+      ],
+      hreflang: [{ locale: "vi", url }],
+    },
+    raw: "",
+  };
+}
+
+export async function fetchPublicBrandPage(
+  storefront: string,
+  slug: string
+): Promise<PublicPageResult<PublicBrandPage>> {
+  if (USE_MOCK) return mockDelay(mockPublicBrandPage(slug));
+  return publicPage<PublicBrandPage>(
+    `/public/${storefront}/brands/${encodeURIComponent(slug)}`
+  );
+}
+
+function mockPublicTradeInPage(): PublicPageResult<PublicTradeInPage> {
+  if (!mockTradeIn || mockTradeIn.status !== "published") {
+    return { status: 404, raw: "Not Found" };
+  }
+  const cfg = mockTradeIn;
+  const url = "https://store.mer.vn/trade-in";
+  const fmt = (amount: number, currency: string) =>
+    currency === "VND" ? `${amount.toLocaleString("vi-VN")} ₫` : `${amount} ${currency}`;
+  return {
+    status: 200,
+    page: {
+      config: cfg,
+      priceTable: cfg.priceRows.map(row => ({
+        modelLine: row.modelLine,
+        currency: row.currency,
+        referencePrice: fmt(row.referencePrice, row.currency),
+        byGrade: Object.fromEntries(
+          Object.entries(TRADE_IN_GRADE_FACTORS).map(([grade, factor]) => [
+            grade,
+            fmt(Math.round(row.referencePrice * factor), row.currency),
+          ])
+        ),
+      })),
+      cta: { path: cfg.ctaPath, url: `https://store.mer.vn${cfg.ctaPath}` },
+      usedCategoryUrl: cfg.usedCategoryPath
+        ? `https://store.mer.vn${cfg.usedCategoryPath}`
+        : undefined,
+      metadata: {
+        title: cfg.title,
+        description: cfg.description,
+        canonicalUrl: url,
+        robots: "index,follow",
+        openGraph: {
+          title: cfg.title,
+          description: cfg.description,
+          url,
+          type: "website",
+          images: [],
+        },
+      },
+      jsonLd: [
+        {
+          "@context": "https://schema.org",
+          "@type": "Service",
+          name: cfg.title,
+          url,
+          serviceType: "Trade-in",
+        },
+      ],
+      breadcrumbs: [
+        { name: "Trang chủ", url: "https://store.mer.vn/" },
+        { name: cfg.title, url },
+      ],
+      hreflang: [{ locale: "vi", url }],
+    },
+    raw: "",
+  };
+}
+
+export async function fetchPublicTradeInPage(
+  storefront: string
+): Promise<PublicPageResult<PublicTradeInPage>> {
+  if (USE_MOCK) return mockDelay(mockPublicTradeInPage());
+  return publicPage<PublicTradeInPage>(`/public/${storefront}/trade-in`);
+}

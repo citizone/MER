@@ -1,3 +1,5 @@
+"use client";
+
 import React, { useCallback, useEffect, useState } from "react";
 import {
   Alert,
@@ -32,9 +34,11 @@ import {
   deleteCategory,
   deleteTag,
   fetchMerchantFeed,
+  fetchPublicBrandPage,
   fetchPublicCategoryPage,
   fetchPublicProductPage,
   fetchPublicTagPage,
+  fetchPublicTradeInPage,
   fetchRobots,
   fetchSitemapFile,
   fetchSitemapIndex,
@@ -42,29 +46,41 @@ import {
   getSeoAudit,
   getStorefront,
   getTagOverview,
+  getTradeInConfig,
+  listBrandLandings,
   listPublishedProducts,
   listStorefronts,
   listTags,
   productSeoOrgId,
   publishProduct,
+  TRADE_IN_GRADE_FACTORS,
   unpublishProduct,
   updateCategory,
   updateProductSlug,
   updateTag,
+  upsertBrandLanding,
+  upsertTradeInConfig,
+  type BrandLanding,
   type CategoryTreeNode,
+  type PublicBrandPage,
   type PublicListingPage,
   type PublicProductPage,
   type PublicResponse,
   type PublishedProduct,
+  type PublicTradeInPage,
   type SeoAuditReport,
   type SeoTag,
   type StorefrontConfig,
   type TagOverview,
+  type TradeInLandingConfig,
 } from "@/lib/mer/productSeo";
 
 // ─────────────────────────────────────────────────────────────────────────────
 // product-seo admin screens (frontend Phase 5 — completes FE-06).
-// Submenus: products / audit / categories / tags / storefronts / root.
+// Submenus: products / audit / categories / tags / storefronts /
+// brands / trade-in / root. brands + trade-in are the Batch 14 landing
+// pages (SEO-12/13): admin config here, public pages inspected under
+// "root" like every other public surface.
 // "root" is the PUBLIC storefront surface (sitemap, robots, merchant
 // feed, live page metadata + JSON-LD) — inspected over the real
 // public endpoints, because the backend deliberately exposes no
@@ -131,7 +147,7 @@ const ProductsView = () => {
   return (
     <React.Fragment>
       <MockNotice />
-      {error && <ErrorNotice message={error} />}
+      {error && <ErrorNotice error={error} />}
       {success && <SuccessNotice message={success} />}
       <Row>
         <Col xl={8}>
@@ -432,7 +448,7 @@ const AuditView = () => {
   return (
     <React.Fragment>
       <MockNotice />
-      {error && <ErrorNotice message={error} />}
+      {error && <ErrorNotice error={error} />}
       <Card>
         <CardBody>
           <div className="d-flex align-items-center gap-2 mb-3">
@@ -643,7 +659,7 @@ const CategoriesView = () => {
   return (
     <React.Fragment>
       <MockNotice />
-      {error && <ErrorNotice message={error} />}
+      {error && <ErrorNotice error={error} />}
       {success && <SuccessNotice message={success} />}
       <Row>
         <Col xl={7}>
@@ -826,7 +842,7 @@ const TagsView = () => {
   return (
     <React.Fragment>
       <MockNotice />
-      {error && <ErrorNotice message={error} />}
+      {error && <ErrorNotice error={error} />}
       {success && <SuccessNotice message={success} />}
       <Row>
         <Col xl={7}>
@@ -1034,7 +1050,7 @@ const StorefrontsView = () => {
   return (
     <React.Fragment>
       <MockNotice />
-      {error && <ErrorNotice message={error} />}
+      {error && <ErrorNotice error={error} />}
       {success && <SuccessNotice message={success} />}
       <Row>
         <Col xl={7}>
@@ -1219,7 +1235,11 @@ const RawBlock = ({ response }: { response: PublicResponse }) => (
 const MetadataBlock = ({
   page,
 }: {
-  page: PublicProductPage | PublicListingPage;
+  page: {
+    metadata: PublicProductPage["metadata"];
+    breadcrumbs?: { name: string; url: string }[];
+    hreflang?: { locale: string; url: string }[];
+  };
 }) => (
   <div className="fs-13">
     <p className="mb-1">
@@ -1252,10 +1272,578 @@ const MetadataBlock = ({
   </div>
 );
 
+
+const BrandsView = () => {
+  const orgId = useOrgId(productSeoOrgId);
+  const [brands, setBrands] = useState<BrandLanding[] | null>(null);
+  const [warnings, setWarnings] = useState<string[]>([]);
+  const [error, setError] = useState<string | null>(null);
+  const [success, setSuccess] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [form, setForm] = useState({
+    brand: "",
+    slug: "",
+    logoUrl: "",
+    intro: "",
+    seoTitle: "",
+    seoDescription: "",
+    featured: "",
+    status: "draft" as BrandLanding["status"],
+  });
+
+  const load = useCallback(async () => {
+    if (!orgId) return;
+    setError(null);
+    try {
+      setBrands(await listBrandLandings(orgId));
+    } catch (e) {
+      setError(errText(e));
+    }
+  }, [orgId]);
+
+  useEffect(() => {
+    void load();
+  }, [load]);
+
+  const edit = (b: BrandLanding) => {
+    setWarnings([]);
+    setForm({
+      brand: b.brand,
+      slug: b.slug,
+      logoUrl: b.logoUrl ?? "",
+      intro: b.intro,
+      seoTitle: b.seoTitle ?? "",
+      seoDescription: b.seoDescription ?? "",
+      featured: b.featuredProductIds.join(", "),
+      status: b.status,
+    });
+  };
+
+  return (
+    <React.Fragment>
+      <MockNotice />
+      {error && <ErrorNotice error={error} />}
+      {success && <SuccessNotice message={success} />}
+      {warnings.length > 0 && (
+        <Alert color="warning" className="py-2">
+          <strong>Cảnh báo từ backend:</strong>
+          <ul className="mb-0 mt-1">
+            {warnings.map((w, i) => (
+              <li key={i}>{w}</li>
+            ))}
+          </ul>
+        </Alert>
+      )}
+      <Row>
+        <Col xl={7}>
+          <Card>
+            <CardBody>
+              <h5 className="card-title mb-3">Trang thương hiệu (landing)</h5>
+              {!brands ? (
+                <Spinner size="sm" />
+              ) : (
+                <div className="table-responsive">
+                  <Table className="align-middle mb-0" hover>
+                    <thead>
+                      <tr>
+                        <th>Thương hiệu</th>
+                        <th>Slug</th>
+                        <th>SEO title</th>
+                        <th>Trạng thái</th>
+                        <th style={{ width: 90 }}></th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {brands.map(b => (
+                        <tr key={b.id}>
+                          <td>
+                            <span className="fw-medium">{b.brand}</span>
+                            <div className="text-muted fs-11">
+                              {b.featuredProductIds.length} sản phẩm nổi bật ·
+                              cập nhật {fmtTime(b.updatedAt)}
+                            </div>
+                          </td>
+                          <td className="font-monospace fs-12">{b.slug}</td>
+                          <td className="fs-12">
+                            {b.seoTitle ?? (
+                              <span className="text-muted">
+                                (mặc định: {b.brand} chính hãng)
+                              </span>
+                            )}
+                          </td>
+                          <td>
+                            <Badge
+                              color={b.status === "published" ? "success" : "secondary"}
+                            >
+                              {b.status === "published" ? "Đã xuất bản" : "Nháp"}
+                            </Badge>
+                          </td>
+                          <td>
+                            <Button
+                              size="sm"
+                              color="primary"
+                              outline
+                              disabled={busy}
+                              onClick={() => edit(b)}
+                            >
+                              Sửa
+                            </Button>
+                          </td>
+                        </tr>
+                      ))}
+                      {brands.length === 0 && (
+                        <tr>
+                          <td colSpan={5} className="text-muted">
+                            Chưa có trang thương hiệu nào.
+                          </td>
+                        </tr>
+                      )}
+                    </tbody>
+                  </Table>
+                </div>
+              )}
+              <p className="text-muted fs-12 mt-3 mb-0">
+                Trang thương hiệu sống tại{" "}
+                <span className="font-monospace">/brands/&lt;slug&gt;</span> với
+                mẫu title riêng («Brand chính hãng») để không tranh canonical
+                với trang danh mục. Backend cảnh báo khi title trùng trang danh
+                mục hoặc khi chưa có sản phẩm đã xuất bản nào của hãng. Xem bản
+                công khai ở mục "Storefront công khai" (loại trang: Thương hiệu).
+              </p>
+            </CardBody>
+          </Card>
+        </Col>
+        <Col xl={5}>
+          <Card>
+            <CardBody>
+              <h5 className="card-title mb-3">Tạo / cập nhật trang thương hiệu</h5>
+              <FormGroup>
+                <Label>Tên thương hiệu (khớp trường brand của sản phẩm)</Label>
+                <Input
+                  value={form.brand}
+                  onChange={e => setForm({ ...form, brand: e.target.value })}
+                  placeholder="vd: Xiaomi"
+                />
+              </FormGroup>
+              <FormGroup>
+                <Label>Slug (để trống = tự suy từ tên hãng)</Label>
+                <Input
+                  value={form.slug}
+                  onChange={e => setForm({ ...form, slug: e.target.value })}
+                  placeholder="vd: xiaomi"
+                />
+              </FormGroup>
+              <FormGroup>
+                <Label>Logo URL</Label>
+                <Input
+                  value={form.logoUrl}
+                  onChange={e => setForm({ ...form, logoUrl: e.target.value })}
+                />
+              </FormGroup>
+              <FormGroup>
+                <Label>Giới thiệu hãng</Label>
+                <Input
+                  type="textarea"
+                  rows={3}
+                  value={form.intro}
+                  onChange={e => setForm({ ...form, intro: e.target.value })}
+                />
+              </FormGroup>
+              <FormGroup>
+                <Label>SEO title</Label>
+                <Input
+                  value={form.seoTitle}
+                  onChange={e => setForm({ ...form, seoTitle: e.target.value })}
+                />
+              </FormGroup>
+              <FormGroup>
+                <Label>SEO description</Label>
+                <Input
+                  type="textarea"
+                  rows={2}
+                  value={form.seoDescription}
+                  onChange={e => setForm({ ...form, seoDescription: e.target.value })}
+                />
+              </FormGroup>
+              <FormGroup>
+                <Label>ID sản phẩm nổi bật (cách nhau dấu phẩy)</Label>
+                <Input
+                  value={form.featured}
+                  onChange={e => setForm({ ...form, featured: e.target.value })}
+                  placeholder="ID các sản phẩm đã xuất bản"
+                />
+              </FormGroup>
+              <FormGroup>
+                <Label>Trạng thái</Label>
+                <Input
+                  type="select"
+                  value={form.status}
+                  onChange={e =>
+                    setForm({
+                      ...form,
+                      status: e.target.value as BrandLanding["status"],
+                    })
+                  }
+                >
+                  <option value="draft">Nháp</option>
+                  <option value="published">Đã xuất bản</option>
+                </Input>
+              </FormGroup>
+              <Button
+                color="primary"
+                disabled={busy}
+                onClick={async () => {
+                  setBusy(true);
+                  setError(null);
+                  setSuccess(null);
+                  setWarnings([]);
+                  try {
+                    const res = await upsertBrandLanding(orgId!, {
+                      brand: form.brand,
+                      slug: form.slug || undefined,
+                      logoUrl: form.logoUrl || undefined,
+                      intro: form.intro,
+                      seoTitle: form.seoTitle || undefined,
+                      seoDescription: form.seoDescription || undefined,
+                      featuredProductIds: form.featured
+                        .split(",")
+                        .map(x => x.trim())
+                        .filter(Boolean),
+                      status: form.status,
+                    });
+                    setWarnings(res.warnings);
+                    setSuccess(
+                      `Đã lưu trang thương hiệu ${res.landing.brand} (/${res.landing.slug}).`
+                    );
+                    await load();
+                  } catch (e) {
+                    setError(errText(e));
+                  } finally {
+                    setBusy(false);
+                  }
+                }}
+              >
+                Lưu trang thương hiệu
+              </Button>
+            </CardBody>
+          </Card>
+        </Col>
+      </Row>
+    </React.Fragment>
+  );
+};
+
+const TradeInView = () => {
+  const orgId = useOrgId(productSeoOrgId);
+  const [loaded, setLoaded] = useState(false);
+  const [configured, setConfigured] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [success, setSuccess] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [form, setForm] = useState({
+    title: "",
+    description: "",
+    intro: "",
+    ctaPath: "/trade-in",
+    usedCategoryPath: "",
+    status: "draft" as TradeInLandingConfig["status"],
+  });
+  const [rows, setRows] = useState<
+    { modelLine: string; referencePrice: string; currency: string }[]
+  >([]);
+
+  const load = useCallback(async () => {
+    if (!orgId) return;
+    setError(null);
+    try {
+      const cfg = await getTradeInConfig(orgId);
+      setConfigured(!!cfg);
+      if (cfg) {
+        setForm({
+          title: cfg.title,
+          description: cfg.description,
+          intro: cfg.intro,
+          ctaPath: cfg.ctaPath,
+          usedCategoryPath: cfg.usedCategoryPath ?? "",
+          status: cfg.status,
+        });
+        setRows(
+          cfg.priceRows.map(r => ({
+            modelLine: r.modelLine,
+            referencePrice: String(r.referencePrice),
+            currency: r.currency,
+          }))
+        );
+      }
+    } catch (e) {
+      setError(errText(e));
+    } finally {
+      setLoaded(true);
+    }
+  }, [orgId]);
+
+  useEffect(() => {
+    void load();
+  }, [load]);
+
+  return (
+    <React.Fragment>
+      <MockNotice />
+      {error && <ErrorNotice error={error} />}
+      {success && <SuccessNotice message={success} />}
+      {!loaded ? (
+        <Spinner size="sm" />
+      ) : (
+        <Row>
+          <Col xl={7}>
+            <Card>
+              <CardBody>
+                <h5 className="card-title mb-3">Trang thu cũ đổi mới (landing)</h5>
+                {!configured && (
+                  <Alert color="warning" className="py-2">
+                    Tenant chưa cấu hình trang thu cũ — trang công khai{" "}
+                    <span className="font-monospace">/trade-in</span> đang trả
+                    404. Điền form và lưu để tạo cấu hình.
+                  </Alert>
+                )}
+                <FormGroup>
+                  <Label>Tiêu đề trang</Label>
+                  <Input
+                    value={form.title}
+                    onChange={e => setForm({ ...form, title: e.target.value })}
+                  />
+                </FormGroup>
+                <FormGroup>
+                  <Label>Mô tả (meta description)</Label>
+                  <Input
+                    type="textarea"
+                    rows={2}
+                    value={form.description}
+                    onChange={e => setForm({ ...form, description: e.target.value })}
+                  />
+                </FormGroup>
+                <FormGroup>
+                  <Label>Giới thiệu dịch vụ</Label>
+                  <Input
+                    type="textarea"
+                    rows={3}
+                    value={form.intro}
+                    onChange={e => setForm({ ...form, intro: e.target.value })}
+                  />
+                </FormGroup>
+                <Row>
+                  <Col md={6}>
+                    <FormGroup>
+                      <Label>Đường dẫn CTA (luồng thu cũ)</Label>
+                      <Input
+                        value={form.ctaPath}
+                        onChange={e => setForm({ ...form, ctaPath: e.target.value })}
+                      />
+                    </FormGroup>
+                  </Col>
+                  <Col md={6}>
+                    <FormGroup>
+                      <Label>Đường dẫn danh mục máy cũ</Label>
+                      <Input
+                        value={form.usedCategoryPath}
+                        onChange={e =>
+                          setForm({ ...form, usedCategoryPath: e.target.value })
+                        }
+                        placeholder="vd: /categories/dien-thoai-cu"
+                      />
+                    </FormGroup>
+                  </Col>
+                </Row>
+                <FormGroup>
+                  <Label>Trạng thái</Label>
+                  <Input
+                    type="select"
+                    value={form.status}
+                    onChange={e =>
+                      setForm({
+                        ...form,
+                        status: e.target.value as TradeInLandingConfig["status"],
+                      })
+                    }
+                  >
+                    <option value="draft">Nháp</option>
+                    <option value="published">Đã xuất bản</option>
+                  </Input>
+                </FormGroup>
+                <Button
+                  color="primary"
+                  disabled={busy}
+                  onClick={async () => {
+                    setBusy(true);
+                    setError(null);
+                    setSuccess(null);
+                    try {
+                      await upsertTradeInConfig(orgId!, {
+                        title: form.title,
+                        description: form.description,
+                        intro: form.intro,
+                        ctaPath: form.ctaPath || undefined,
+                        usedCategoryPath: form.usedCategoryPath || undefined,
+                        priceRows: rows
+                          .filter(r => r.modelLine.trim())
+                          .map(r => ({
+                            modelLine: r.modelLine.trim(),
+                            referencePrice: Number(r.referencePrice),
+                            currency: r.currency || "VND",
+                          })),
+                        status: form.status,
+                      });
+                      setSuccess("Đã lưu cấu hình trang thu cũ.");
+                      await load();
+                    } catch (e) {
+                      setError(errText(e));
+                    } finally {
+                      setBusy(false);
+                    }
+                  }}
+                >
+                  Lưu cấu hình
+                </Button>
+                <p className="text-muted fs-12 mt-3 mb-0">
+                  Hệ số thu theo tình trạng do module thu cũ công bố (A 85% · B
+                  70% · C 50% · D 30% của giá tham chiếu) — bảng giá công khai
+                  sinh từ chính các dòng giá này, xem ở mục "Storefront công
+                  khai" (loại trang: Thu cũ).
+                </p>
+              </CardBody>
+            </Card>
+          </Col>
+          <Col xl={5}>
+            <Card>
+              <CardBody>
+                <h5 className="card-title mb-3">Bảng giá tham chiếu</h5>
+                <div className="table-responsive">
+                  <Table className="align-middle mb-0">
+                    <thead>
+                      <tr>
+                        <th>Dòng máy</th>
+                        <th>Giá tham chiếu</th>
+                        <th>Tiền tệ</th>
+                        <th></th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {rows.map((r, i) => (
+                        <tr key={i}>
+                          <td>
+                            <Input
+                              bsSize="sm"
+                              value={r.modelLine}
+                              onChange={e =>
+                                setRows(
+                                  rows.map((x, j) =>
+                                    j === i ? { ...x, modelLine: e.target.value } : x
+                                  )
+                                )
+                              }
+                              placeholder="vd: iPhone 15"
+                            />
+                          </td>
+                          <td>
+                            <Input
+                              bsSize="sm"
+                              type="number"
+                              value={r.referencePrice}
+                              onChange={e =>
+                                setRows(
+                                  rows.map((x, j) =>
+                                    j === i
+                                      ? { ...x, referencePrice: e.target.value }
+                                      : x
+                                  )
+                                )
+                              }
+                            />
+                          </td>
+                          <td>
+                            <Input
+                              bsSize="sm"
+                              value={r.currency}
+                              onChange={e =>
+                                setRows(
+                                  rows.map((x, j) =>
+                                    j === i ? { ...x, currency: e.target.value } : x
+                                  )
+                                )
+                              }
+                            />
+                          </td>
+                          <td>
+                            <Button
+                              size="sm"
+                              color="danger"
+                              outline
+                              onClick={() => setRows(rows.filter((_, j) => j !== i))}
+                            >
+                              Xoá
+                            </Button>
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </Table>
+                </div>
+                <Button
+                  size="sm"
+                  color="secondary"
+                  outline
+                  className="mt-2"
+                  onClick={() =>
+                    setRows([
+                      ...rows,
+                      { modelLine: "", referencePrice: "", currency: "VND" },
+                    ])
+                  }
+                >
+                  Thêm dòng máy
+                </Button>
+                {rows.some(r => Number(r.referencePrice) > 0) && (
+                  <div className="mt-3 fs-12">
+                    <strong>Xem trước giá thu theo hạng</strong> (tính tại trình
+                    duyệt từ hệ số A {TRADE_IN_GRADE_FACTORS.A} · B{" "}
+                    {TRADE_IN_GRADE_FACTORS.B} · C {TRADE_IN_GRADE_FACTORS.C} · D{" "}
+                    {TRADE_IN_GRADE_FACTORS.D}):
+                    <ul className="mb-0 mt-1">
+                      {rows
+                        .filter(r => r.modelLine.trim() && Number(r.referencePrice) > 0)
+                        .map((r, i) => (
+                          <li key={i}>
+                            {r.modelLine}:{" "}
+                            {Object.entries(TRADE_IN_GRADE_FACTORS)
+                              .map(
+                                ([g, f]) =>
+                                  `${g} ${fmtVnd(Math.round(Number(r.referencePrice) * f))}`
+                              )
+                              .join(" · ")}
+                          </li>
+                        ))}
+                    </ul>
+                  </div>
+                )}
+              </CardBody>
+            </Card>
+          </Col>
+        </Row>
+      )}
+    </React.Fragment>
+  );
+};
+
 const PublicSurfaceView = () => {
   const [storefront, setStorefront] = useState("cua-hang-chinh");
   const [slug, setSlug] = useState("dien-thoai-xiaomi-14");
-  const [kind, setKind] = useState<"product" | "category" | "tag">("product");
+  const [kind, setKind] = useState<
+    "product" | "category" | "tag" | "brand" | "tradein"
+  >("product");
+  const [brandPage, setBrandPage] = useState<PublicBrandPage | null>(null);
+  const [brandStatus, setBrandStatus] = useState<number | null>(null);
+  const [tradeInPage, setTradeInPage] = useState<PublicTradeInPage | null>(null);
+  const [tradeInStatus, setTradeInStatus] = useState<number | null>(null);
   const [pageResult, setPageResult] = useState<{
     status: number;
     page?: PublicProductPage | PublicListingPage;
@@ -1289,7 +1877,7 @@ const PublicSurfaceView = () => {
   return (
     <React.Fragment>
       <MockNotice />
-      {error && <ErrorNotice message={error} />}
+      {error && <ErrorNotice error={error} />}
       <Alert color="info">
         Đây là bề mặt <strong>công khai</strong> mà Google và khách hàng thực sự
         nhận được — backend không có bản sao admin cho JSON-LD, sitemap hay
@@ -1321,13 +1909,19 @@ const PublicSurfaceView = () => {
                   <option value="product">Sản phẩm</option>
                   <option value="category">Danh mục</option>
                   <option value="tag">Tag</option>
+                  <option value="brand">Thương hiệu</option>
+                  <option value="tradein">Thu cũ (không cần slug)</option>
                 </Input>
               </FormGroup>
             </Col>
             <Col md={4}>
               <FormGroup>
                 <Label>Slug</Label>
-                <Input value={slug} onChange={e => setSlug(e.target.value)} />
+                <Input
+                  value={slug}
+                  disabled={kind === "tradein"}
+                  onChange={e => setSlug(e.target.value)}
+                />
               </FormGroup>
             </Col>
             <Col md={2}>
@@ -1337,6 +1931,24 @@ const PublicSurfaceView = () => {
                 className="mb-3"
                 onClick={() =>
                   void run(async () => {
+                    setBrandPage(null);
+                    setBrandStatus(null);
+                    setTradeInPage(null);
+                    setTradeInStatus(null);
+                    if (kind === "brand") {
+                      const res = await fetchPublicBrandPage(storefront, slug);
+                      setPageResult(null);
+                      setBrandStatus(res.status);
+                      setBrandPage(res.page ?? null);
+                      return;
+                    }
+                    if (kind === "tradein") {
+                      const res = await fetchPublicTradeInPage(storefront);
+                      setPageResult(null);
+                      setTradeInStatus(res.status);
+                      setTradeInPage(res.page ?? null);
+                      return;
+                    }
                     const res =
                       kind === "product"
                         ? await fetchPublicProductPage(storefront, slug)
@@ -1390,6 +2002,97 @@ const PublicSurfaceView = () => {
               )}
             </React.Fragment>
           )}
+          {kind === "brand" &&
+            (brandPage ? (
+              <React.Fragment>
+                <MetadataBlock page={brandPage} />
+                <p className="fs-13 mt-2 mb-1">
+                  Trang thương hiệu <strong>{brandPage.landing.brand}</strong>:{" "}
+                  {brandPage.products.length} sản phẩm đã xuất bản ·{" "}
+                  {brandPage.featuredProducts.length} sản phẩm nổi bật ·{" "}
+                  {brandPage.relatedCategories.length} danh mục liên quan.
+                </p>
+                {brandPage.jsonLd?.length > 0 && (
+                  <React.Fragment>
+                    <h6 className="mt-3">JSON-LD ({brandPage.jsonLd.length} khối)</h6>
+                    <pre
+                      className="bg-light p-2 fs-11"
+                      style={{ maxHeight: 300, overflow: "auto" }}
+                    >
+                      {JSON.stringify(brandPage.jsonLd, null, 2)}
+                    </pre>
+                  </React.Fragment>
+                )}
+              </React.Fragment>
+            ) : brandStatus !== null ? (
+              <Alert color="danger" className="py-2">
+                HTTP {brandStatus} — không lấy được trang thương hiệu (slug
+                không tồn tại hoặc trang đang ở trạng thái nháp).
+              </Alert>
+            ) : null)}
+          {kind === "tradein" &&
+            (tradeInPage ? (
+              <React.Fragment>
+                <MetadataBlock page={tradeInPage} />
+                <p className="fs-13 mt-2 mb-1">
+                  CTA:{" "}
+                  <span className="font-monospace">{tradeInPage.cta.url}</span>
+                  {tradeInPage.usedCategoryUrl &&
+                    ` · Danh mục máy cũ: ${tradeInPage.usedCategoryUrl}`}
+                </p>
+                <div className="table-responsive mt-2">
+                  <Table className="align-middle mb-0" hover size="sm">
+                    <thead>
+                      <tr>
+                        <th>Dòng máy</th>
+                        <th>Giá tham chiếu</th>
+                        <th>A</th>
+                        <th>B</th>
+                        <th>C</th>
+                        <th>D</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {tradeInPage.priceTable.map((row, i) => (
+                        <tr key={i}>
+                          <td className="fw-medium">{row.modelLine}</td>
+                          <td>{row.referencePrice}</td>
+                          <td>{row.byGrade.A}</td>
+                          <td>{row.byGrade.B}</td>
+                          <td>{row.byGrade.C}</td>
+                          <td>{row.byGrade.D}</td>
+                        </tr>
+                      ))}
+                      {tradeInPage.priceTable.length === 0 && (
+                        <tr>
+                          <td colSpan={6} className="text-muted">
+                            Chưa có dòng giá nào trong cấu hình.
+                          </td>
+                        </tr>
+                      )}
+                    </tbody>
+                  </Table>
+                </div>
+                {tradeInPage.jsonLd?.length > 0 && (
+                  <React.Fragment>
+                    <h6 className="mt-3">
+                      JSON-LD ({tradeInPage.jsonLd.length} khối)
+                    </h6>
+                    <pre
+                      className="bg-light p-2 fs-11"
+                      style={{ maxHeight: 300, overflow: "auto" }}
+                    >
+                      {JSON.stringify(tradeInPage.jsonLd, null, 2)}
+                    </pre>
+                  </React.Fragment>
+                )}
+              </React.Fragment>
+            ) : tradeInStatus !== null ? (
+              <Alert color="danger" className="py-2">
+                HTTP {tradeInStatus} — trang thu cũ chưa được cấu hình hoặc
+                đang ở trạng thái nháp.
+              </Alert>
+            ) : null)}
         </CardBody>
       </Card>
       <Row>
@@ -1498,6 +2201,8 @@ const ProductSeoSection = ({ section }: { section: string }) => {
     categories: "Danh mục storefront",
     tags: "Tags storefront",
     storefronts: "Cấu hình storefront",
+    brands: "Trang thương hiệu (landing)",
+    "trade-in": "Trang thu cũ đổi mới (landing)",
     root: "Storefront công khai (sitemap, feed, JSON-LD)",
   };
   return (
@@ -1512,6 +2217,8 @@ const ProductSeoSection = ({ section }: { section: string }) => {
         {section === "categories" && <CategoriesView />}
         {section === "tags" && <TagsView />}
         {section === "storefronts" && <StorefrontsView />}
+        {section === "brands" && <BrandsView />}
+        {section === "trade-in" && <TradeInView />}
         {section === "root" && <PublicSurfaceView />}
       </div>
     </div>
