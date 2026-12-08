@@ -4,8 +4,8 @@
 // DO NOT EDIT BY HAND. To change a label or a kind, edit the generator's
 // MODULE_META / RESOURCE_LABELS / RESOURCE_KIND tables and re-run it.
 //
-// One top-level menu per backend module (41 modules,
-// 752 routes). Each submenu maps to a route under
+// One top-level menu per backend module (42 modules,
+// 760 routes). Each submenu maps to a route under
 // /modules/<slug>/<segment> and lists the exact ARCH-03 endpoints the
 // screen consumes. kind: functions | settings | configuration | logs.
 // ─────────────────────────────────────────────────────────────────────────────
@@ -2466,7 +2466,7 @@ export const MODULE_MENUS: ModuleMenu[] = [
       },
       {
         "id": "agency-partners",
-        "label": "agency-partners",
+        "label": "Đối tác thu hộ",
         "kind": "functions",
         "path": "/modules/finance-receivables/agency-partners",
         "endpoints": [
@@ -2494,7 +2494,7 @@ export const MODULE_MENUS: ModuleMenu[] = [
       },
       {
         "id": "agency-collections",
-        "label": "agency-collections",
+        "label": "Thu hộ đại lý",
         "kind": "functions",
         "path": "/modules/finance-receivables/agency-collections",
         "endpoints": [
@@ -2512,7 +2512,7 @@ export const MODULE_MENUS: ModuleMenu[] = [
       },
       {
         "id": "agency-settlements",
-        "label": "agency-settlements",
+        "label": "Quyết toán thu hộ",
         "kind": "functions",
         "path": "/modules/finance-receivables/agency-settlements",
         "endpoints": [
@@ -3544,7 +3544,7 @@ export const MODULE_MENUS: ModuleMenu[] = [
       },
       {
         "id": "points-settlements",
-        "label": "points-settlements",
+        "label": "Quyết toán điểm chuỗi",
         "kind": "functions",
         "path": "/modules/multi-company/points-settlements",
         "endpoints": [
@@ -6037,6 +6037,72 @@ export const MODULE_MENUS: ModuleMenu[] = [
             "method": "GET",
             "path": "/orgs/:orgId/release/gate-templates",
             "permission": "release.read"
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "slug": "platform-admin",
+    "title": "Quản trị nền tảng",
+    "icon": "ri-settings-3-line",
+    "group": "system",
+    "apiBase": "/orgs/:orgId/branding",
+    "routeCount": 8,
+    "submenus": [
+      {
+        "id": "root",
+        "label": "Tổng quan",
+        "kind": "functions",
+        "path": "/modules/platform-admin/root",
+        "endpoints": [
+          {
+            "method": "POST",
+            "path": "/platform/tenants",
+            "permission": "platform.tenants.manage"
+          },
+          {
+            "method": "GET",
+            "path": "/platform/tenants",
+            "permission": "platform.tenants.read"
+          },
+          {
+            "method": "GET",
+            "path": "/platform/tenants/:tenantId",
+            "permission": "platform.tenants.read"
+          },
+          {
+            "method": "POST",
+            "path": "/platform/tenants/:tenantId/suspend",
+            "permission": "platform.tenants.manage"
+          },
+          {
+            "method": "POST",
+            "path": "/platform/tenants/:tenantId/activate",
+            "permission": "platform.tenants.manage"
+          },
+          {
+            "method": "GET",
+            "path": "/platform/tenants/:tenantId/branding",
+            "permission": "platform.tenants.read"
+          },
+          {
+            "method": "PUT",
+            "path": "/platform/tenants/:tenantId/branding",
+            "permission": "platform.tenants.manage"
+          }
+        ]
+      },
+      {
+        "id": "branding",
+        "label": "Nhận diện thương hiệu",
+        "kind": "functions",
+        "path": "/modules/platform-admin/branding",
+        "endpoints": [
+          {
+            "method": "GET",
+            "path": "/orgs/:orgId/branding",
+            "permission": "platform.branding.read"
           }
         ]
       }
