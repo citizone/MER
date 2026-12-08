@@ -131,18 +131,42 @@ fi
 echo ">> Using letsencrypt volume: $LE_VOLUME"
 
 # --- 3. Dummy cert so nginx can start before the real one exists.
-echo ">> Creating dummy certificate for $DOMAIN (bootstrap only)"
-"${COMPOSE[@]}" run --rm --entrypoint sh certbot -c "
-  mkdir -p '$CERT_DIR' &&
-  openssl req -x509 -nodes -newkey rsa:2048 -days 1 \
-    -keyout '$CERT_DIR/privkey.pem' \
-    -out '$CERT_DIR/fullchain.pem' \
-    -subj '/CN=$DOMAIN'"
+# Written ONLY when no certificate files are present at all: re-running
+# this script on a server that already holds a REAL lineage must never
+# clobber it with a fresh 1-day dummy.
+if "${COMPOSE[@]}" run --rm --entrypoint sh certbot -c "
+  test -f '$CERT_DIR/fullchain.pem' && test -f '$CERT_DIR/privkey.pem'"; then
+  echo ">> Certificate files already present for $DOMAIN — leaving them untouched (no dummy written)"
+else
+  echo ">> Creating dummy certificate for $DOMAIN (bootstrap only)"
+  "${COMPOSE[@]}" run --rm --entrypoint sh certbot -c "
+    mkdir -p '$CERT_DIR' &&
+    openssl req -x509 -nodes -newkey rsa:2048 -days 1 \
+      -keyout '$CERT_DIR/privkey.pem' \
+      -out '$CERT_DIR/fullchain.pem' \
+      -subj '/CN=$DOMAIN'"
+fi
 
-echo ">> Starting nginx with the dummy certificate"
+echo ">> Starting nginx with the current certificate"
 "${COMPOSE[@]}" up -d nginx
 
 # --- 4. Issue the wildcard certificate via DNS-01.
+# The step-3 dummy is PLAIN files in live/$DOMAIN — no archive/ symlinks
+# and no renewal/$DOMAIN.conf — so it is not a lineage certbot can save
+# over: once the challenges validate, issuance aborts with "live
+# directory exists for $DOMAIN". Detect exactly that shape (live dir
+# present, renewal config absent) and clear it before issuing. The
+# running nginx keeps serving the dummy from memory until the step-5
+# reload, so removing the files now is safe. A REAL lineage always has
+# a renewal config — when one is present, delete nothing.
+if "${COMPOSE[@]}" run --rm --entrypoint sh certbot -c "
+  test -d '$CERT_DIR' && test ! -f '/etc/letsencrypt/renewal/$DOMAIN.conf'"; then
+  echo ">> Clearing bootstrap dummy lineage for $DOMAIN so certbot can save the real certificate"
+  "${COMPOSE[@]}" run --rm --entrypoint sh certbot -c "
+    rm -rf '$CERT_DIR' '/etc/letsencrypt/archive/$DOMAIN' &&
+    rm -f '/etc/letsencrypt/renewal/$DOMAIN.conf'"
+fi
+
 echo ">> Requesting wildcard certificate (plugin=$PLUGIN staging=$STAGING)"
 DOCKER_ARGS=(run --rm -v "$LE_VOLUME:/etc/letsencrypt" -v "$PWD/infra/certbot:/etc/certbot-dns:ro")
 if [[ "$PLUGIN" == "manual" ]]; then
