@@ -63,14 +63,15 @@ services:
   # from the Velzon template in template_admin/, which remains the UI/UX
   # standard). It is defined here (not in compose.yaml) because its
   # NEXT_PUBLIC_* values are inlined at build time and the production
-  # values depend on DOMAIN. nginx serves it under /admin/; the container
-  # publishes no host port.
+  # values depend on DOMAIN. nginx serves it on the admin.${DOMAIN}
+  # subdomain (ARCH-19; the app itself still uses the /admin basePath
+  # on that host); the container publishes no host port.
   frontend:
     build:
       context: ./frontend
       dockerfile: Dockerfile
       args:
-        NEXT_PUBLIC_MER_API_URL: ${NEXT_PUBLIC_MER_API_URL:-https://${DOMAIN:?DOMAIN must be set in .env}/api/v1}
+        NEXT_PUBLIC_MER_API_URL: ${NEXT_PUBLIC_MER_API_URL:-https://api.${DOMAIN:?DOMAIN must be set in .env}/api/v1}
         NEXT_PUBLIC_USE_MOCK: ${NEXT_PUBLIC_USE_MOCK:-false}
         NEXT_PUBLIC_MER_ORG_ID: ${NEXT_PUBLIC_MER_ORG_ID:-}
         NEXT_PUBLIC_BASE_PATH: ${NEXT_PUBLIC_BASE_PATH:-/admin}
@@ -105,6 +106,10 @@ services:
     volumes:
       - ./infra/nginx/nginx.conf:/etc/nginx/nginx.conf:ro
       - ./infra/nginx/templates:/etc/nginx/templates:ro
+      # Snippets (ARCH-19 admin allowlist hook): mounted so the
+      # operator can activate admin-allowlist.conf without an image
+      # rebuild; only the .example file is committed.
+      - ./infra/nginx/snippets:/etc/nginx/snippets:ro
       - mer-letsencrypt:/etc/letsencrypt:ro
       - mer-certbot-www:/var/www/certbot:ro
       - mer-nginx-signal:/var/run/nginx-signal
@@ -143,6 +148,15 @@ services:
   # nginx to reload (see the nginx service above). One-shot use from the
   # host scripts overrides this entrypoint:
   #   docker compose ... run --rm --entrypoint certbot certbot certonly ...
+  # NOTE (ARCH-22): this stock image renews the webroot lineage
+  # (apex + www). The WILDCARD lineage (*.${DOMAIN}, DNS-01) needs a
+  # DNS plugin this image does not ship — renew it from the host with
+  # infra/scripts/renew-ssl.sh --wildcard (which runs the matching
+  # certbot/dns-<plugin> image against the same volumes) or let the
+  # host cron/systemd timer from docs/runbooks/domain-mercms-shop.md
+  # do it. The DNS plugin credentials directory is mounted read-only
+  # at /etc/certbot-dns for the scripts; real credentials never enter
+  # git (see infra/certbot/credentials.example.ini).
   certbot:
     image: certbot/certbot:v3.1.0
     restart: unless-stopped
@@ -150,9 +164,27 @@ services:
       - mer-letsencrypt:/etc/letsencrypt
       - mer-certbot-www:/var/www/certbot
       - mer-nginx-signal:/var/run/nginx-signal
+      - ./infra/certbot:/etc/certbot-dns:ro
     entrypoint: ["/bin/sh", "-c", "trap exit TERM; while :; do certbot renew --webroot -w /var/www/certbot --deploy-hook 'touch /var/run/nginx-signal/.reload-nginx'; sleep 12h; done"]
     logging: *default-logging
     networks: [mer-net]
+
+  # Public documentation site (ARCH-21), opt-in profile "docs":
+  #   docker compose -f compose.yaml -f compose.prod.yaml --profile docs up -d docs
+  # Serves the static public docs (infra/docs-site/) that nginx
+  # proxies for docs.${DOMAIN}. Internal documentation is NOT part of
+  # this site — it stays in the repo under docs/ (GitHub access).
+  docs:
+    image: nginx:1.27-alpine
+    profiles: ["docs"]
+    restart: unless-stopped
+    volumes:
+      - ./infra/docs-site:/usr/share/nginx/html:ro
+    logging: *default-logging
+    networks: [mer-net]
+    deploy:
+      resources:
+        limits: { cpus: "0.25", memory: 64M }
 
   pgadmin:
     restart: unless-stopped

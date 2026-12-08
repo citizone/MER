@@ -13,3 +13,6 @@ coverage/
 .idea/*
 .idea*
 .idea/
+# Certbot DNS plugin credentials (ARCH-22): only the example is committed.
+infra/certbot/*.ini
+!infra/certbot/credentials.example.ini
