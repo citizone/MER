@@ -111,10 +111,19 @@ done
 
 # --- 2. Locate the letsencrypt volume the compose stack owns.
 # The volume KEY is mer-letsencrypt; its full name is
-# mer-cms_mer-letsencrypt under the pinned project name. Filter by BOTH
-# labels so an orphaned pre-rename volume (project `mer`) can never be
-# picked by mistake.
+# mer-cms_mer-letsencrypt under the pinned project name. Primary
+# lookup filters by BOTH compose labels so an orphaned pre-rename
+# volume (project `mer`, full name mer_mer-letsencrypt) can never be
+# picked by mistake. Fallback: a volume created manually with
+# `docker volume create` (e.g. during a data migration) carries NO
+# labels and Compose merely adopts it, so if the label lookup comes
+# up empty, adopt the volume by its exact deterministic name — a
+# different name from the pre-rename one, so the safety intent holds.
 LE_VOLUME="$(docker volume ls -q --filter label=com.docker.compose.project=mer-cms --filter label=com.docker.compose.volume=mer-letsencrypt | head -n1 || true)"
+if [[ -z "$LE_VOLUME" ]] && docker volume inspect mer-cms_mer-letsencrypt >/dev/null 2>&1; then
+  LE_VOLUME="mer-cms_mer-letsencrypt"
+  echo ">> Note: letsencrypt volume has no compose labels (manually created) — adopting it by exact name: $LE_VOLUME"
+fi
 if [[ -z "$LE_VOLUME" ]]; then
   echo "ERROR: compose volume mer-letsencrypt (project mer-cms) not found. Start the certbot service once (e.g. 'docker compose -f compose.yaml -f compose.prod.yaml up -d certbot') so compose creates the volume — only certbot/nginx mount it; 'up -d db' does NOT create it." >&2
   exit 1

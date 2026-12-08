@@ -103,9 +103,18 @@ renew_wildcard() {
   local image="certbot/dns-$plugin:v3.1.0"
   [[ "$plugin" == "route53" ]] && image="certbot/dns-route53:v3.1.0"
   local le_volume
-  # Filter by the project label as well as the volume key, so an
-  # orphaned pre-rename volume (project `mer`) is never picked.
+  # Primary lookup filters by the project label as well as the
+  # volume key, so an orphaned pre-rename volume (project `mer`,
+  # full name mer_mer-letsencrypt) is never picked. Fallback: a
+  # volume created manually with `docker volume create` carries NO
+  # labels and Compose merely adopts it, so if the label lookup
+  # comes up empty, adopt the volume by its exact deterministic
+  # name — still a different name from the pre-rename one.
   le_volume="$(docker volume ls -q --filter label=com.docker.compose.project=mer-cms --filter label=com.docker.compose.volume=mer-letsencrypt | head -n1 || true)"
+  if [[ -z "$le_volume" ]] && docker volume inspect mer-cms_mer-letsencrypt >/dev/null 2>&1; then
+    le_volume="mer-cms_mer-letsencrypt"
+    echo ">> Note: letsencrypt volume has no compose labels (manually created) — adopting it by exact name: $le_volume"
+  fi
   if [[ -z "$le_volume" ]]; then
     echo "ERROR: compose volume mer-letsencrypt (project mer-cms) not found. Start the certbot service once ('docker compose -f compose.yaml -f compose.prod.yaml up -d certbot') so compose creates it — only certbot/nginx mount that volume." >&2
     return 2
