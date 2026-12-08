@@ -83,9 +83,15 @@ services:
     restart: unless-stopped
     environment:
       NODE_ENV: production
-      HEALTHCHECK_URL: "http://127.0.0.1:3000/admin/login"
+      # Single-URL fallback read by the image-level HEALTHCHECK in
+      # frontend/Dockerfile. The compose probe below is authoritative:
+      # it tries both login paths, because the page serves at
+      # /admin/login when the /admin basePath is applied at build time
+      # and at /login when it is not (the current production build
+      # serves /login).
+      HEALTHCHECK_URL: "http://127.0.0.1:3000/login"
     healthcheck:
-      test: [CMD, node, -e, "fetch('http://127.0.0.1:3000/admin/login').then(r => { if (!r.ok) process.exit(1); }).catch(() => process.exit(1))"]
+      test: [CMD, node, -e, "(async () => { for (const p of ['/admin/login', '/login']) { try { const r = await fetch('http://127.0.0.1:3000' + p); if (r.ok) process.exit(0); } catch {} } process.exit(1); })()"]
       interval: 10s
       timeout: 5s
       retries: 12
