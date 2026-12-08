@@ -25,3 +25,7 @@ export { AiCopilotModule } from "./modules/ai-copilot/ai-copilot.module";
 export { AI_COPILOT_PERMISSION } from "./modules/ai-copilot/presentation/http/permission";
 export { AiCopilotService } from "./modules/ai-copilot/application/ai-copilot.service";
 export { InMemoryAiCopilotStore } from "./modules/ai-copilot/application/ai-copilot-store";
+export { PlatformAdminModule } from "./modules/platform-admin/platform-admin.module";
+export { PLATFORM_ADMIN_PERMISSION } from "./modules/platform-admin/presentation/http/permission";
+export { PlatformAdminService } from "./modules/platform-admin/application/platform-admin.service";
+export { InMemoryPlatformTenantStore } from "./modules/platform-admin/application/platform-tenant-store";

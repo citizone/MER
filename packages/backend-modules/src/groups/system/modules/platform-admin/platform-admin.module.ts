@@ -1,0 +1,50 @@
+import { Module } from "@nestjs/common";
+import { AuditStore } from "@mer/backend-platform";
+import { OutboxStore } from "@mer/backend-platform/src/events/outbox";
+import { AuditActivityModule } from "../audit-activity/audit-activity.module";
+import { UserAccountsModule } from "../user-accounts/user-accounts.module";
+import { UserAccountsService } from "../user-accounts/application/user-accounts.service";
+import { InMemoryPlatformTenantStore } from "./application/platform-tenant-store";
+import { PlatformAdminService } from "./application/platform-admin.service";
+import { PlatformAdminController } from "./presentation/http/platform-admin.controller";
+import { TenantBrandingController } from "./presentation/http/tenant-branding.controller";
+
+/**
+ * Platform administration (CORE-01 + CORE-06). A dedicated module —
+ * not part of backend-platform (a contract library with no HTTP
+ * surface) and not part of user-accounts (org-scoped by definition):
+ * the platform surface operates across tenants, so it gets its own
+ * module, its own permission family (`platform.*`) and its own store.
+ * It composes user-accounts through its public service only (the
+ * first owner is an ordinary invite + accept inside the new tenant)
+ * and writes lifecycle status into the shared tenant status registry
+ * the session guard enforces.
+ */
+@Module({
+	imports: [AuditActivityModule, UserAccountsModule],
+	controllers: [PlatformAdminController, TenantBrandingController],
+	providers: [
+		{
+			provide: InMemoryPlatformTenantStore,
+			useFactory: () => new InMemoryPlatformTenantStore(),
+		},
+		{ provide: OutboxStore, useFactory: () => new OutboxStore() },
+		{
+			provide: PlatformAdminService,
+			inject: [
+				InMemoryPlatformTenantStore,
+				UserAccountsService,
+				AuditStore,
+				OutboxStore,
+			],
+			useFactory: (
+				store: InMemoryPlatformTenantStore,
+				accounts: UserAccountsService,
+				audit: AuditStore,
+				outbox: OutboxStore,
+			) => new PlatformAdminService(store, accounts, { audit, outbox }),
+		},
+	],
+	exports: [PlatformAdminService, InMemoryPlatformTenantStore],
+})
+export class PlatformAdminModule {}
