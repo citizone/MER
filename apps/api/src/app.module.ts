@@ -47,6 +47,7 @@ import {
 	UserAccountsModule,
 } from "@mer/backend-modules";
 import { DATABASE, createDatabase } from "@mer/backend-platform";
+import { FirstRunBootstrapService } from "./bootstrap/first-run-bootstrap.service";
 import { SessionGuard } from "./session.guard";
 
 @Global()
@@ -106,6 +107,9 @@ class DatabaseModule {}
 		TradeInModule,
 	],
 	controllers: [HealthController],
-	providers: [{ provide: APP_GUARD, useClass: SessionGuard }],
+	providers: [
+		{ provide: APP_GUARD, useClass: SessionGuard },
+		FirstRunBootstrapService,
+	],
 })
 export class AppModule {}

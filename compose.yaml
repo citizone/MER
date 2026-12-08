@@ -25,6 +25,15 @@ x-app: &app
   environment:
     NODE_ENV: ${NODE_ENV:-development}
     DATABASE_URL: postgres://${POSTGRES_USER:-mer}:${POSTGRES_PASSWORD:-mer_dev_password}@db:5432/${POSTGRES_DB:-mer}
+    # First-run bootstrap (docs/runbooks/first-run-bootstrap.md): read
+    # only by the api service at startup; empty means disabled. Shared
+    # via this anchor like DATABASE_URL — worker/migrate ignore them.
+    BOOTSTRAP_ORG_NAME: ${BOOTSTRAP_ORG_NAME:-}
+    BOOTSTRAP_ORG_SLUG: ${BOOTSTRAP_ORG_SLUG:-}
+    BOOTSTRAP_ADMIN_NAME: ${BOOTSTRAP_ADMIN_NAME:-}
+    BOOTSTRAP_ADMIN_EMAIL: ${BOOTSTRAP_ADMIN_EMAIL:-}
+    BOOTSTRAP_ADMIN_PASSWORD: ${BOOTSTRAP_ADMIN_PASSWORD:-}
+    BOOTSTRAP_PACKAGE_TIER: ${BOOTSTRAP_PACKAGE_TIER:-}
   depends_on:
     migrate: { condition: service_completed_successfully }
   logging: *default-logging

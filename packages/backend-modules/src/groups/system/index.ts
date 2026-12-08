@@ -11,6 +11,7 @@ export { AuditActivityModule } from "./modules/audit-activity/audit-activity.mod
 export { AUDIT_READ_PERMISSION } from "./modules/audit-activity/presentation/http/permission";
 export { UserAccountsModule } from "./modules/user-accounts/user-accounts.module";
 export { USER_ACCOUNTS_PERMISSION } from "./modules/user-accounts/presentation/http/permission";
+export { UserAccountsService } from "./modules/user-accounts/application/user-accounts.service";
 export { MultiCompanyModule } from "./modules/multi-company/multi-company.module";
 export { MULTI_COMPANY_PERMISSION } from "./modules/multi-company/presentation/http/permission";
 export { IndustryPacksModule } from "./modules/industry-packs/industry-packs.module";
@@ -29,6 +30,7 @@ export { PlatformAdminModule } from "./modules/platform-admin/platform-admin.mod
 export { PLATFORM_ADMIN_PERMISSION } from "./modules/platform-admin/presentation/http/permission";
 export { PlatformAdminService } from "./modules/platform-admin/application/platform-admin.service";
 export { InMemoryPlatformTenantStore } from "./modules/platform-admin/application/platform-tenant-store";
+export { PLATFORM_PERMISSIONS } from "./modules/platform-admin/domain/platform-admin";
 export { PlatformSeoModule } from "./modules/platform-seo/platform-seo.module";
 export { PLATFORM_SEO_PERMISSION_KEY } from "./modules/platform-seo/presentation/http/permission";
 export { PlatformSeoService } from "./modules/platform-seo/application/platform-seo.service";

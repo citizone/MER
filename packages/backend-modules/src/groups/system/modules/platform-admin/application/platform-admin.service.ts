@@ -58,6 +58,13 @@ export interface ProvisionTenantInput {
 	timezone?: string;
 	locale?: string;
 	industryTemplateId?: string;
+	/**
+	 * Optional caller-chosen tenant id (UUID). Provisioning normally
+	 * mints a random UUID; the first-run bootstrap passes a
+	 * deterministic one so the deployment's default org id stays
+	 * stable across API restarts while the tenant store is in-memory.
+	 */
+	tenantId?: string;
 	/** Idempotency-Key of the provisioning call (safe to retry). */
 	requestKey: string;
 }
@@ -89,6 +96,9 @@ export interface UpdateBrandingInput {
 export interface CallOptions {
 	correlationId?: string;
 }
+
+const UUID_PATTERN =
+	/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 const PASSWORD_SETS = [
 	"abcdefghijkmnopqrstuvwxyz",
@@ -273,7 +283,21 @@ export class PlatformAdminService {
 				400,
 			);
 		}
-		const tenantId = randomUUID();
+		const tenantId = input.tenantId ?? randomUUID();
+		if (!UUID_PATTERN.test(tenantId)) {
+			throw new ApiError(
+				"INVALID_TENANT_ID",
+				"tenantId must be a UUID",
+				400,
+			);
+		}
+		if (this.store.findTenantById(tenantId)) {
+			throw new ApiError(
+				"TENANT_ID_TAKEN",
+				`A tenant with id "${tenantId}" already exists`,
+				409,
+			);
+		}
 		const actorId = actor.actorId?.trim() || "platform-console";
 		// The owner is created entirely through the user-accounts
 		// public surface: invite (token shown once, kept internal to

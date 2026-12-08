@@ -21,6 +21,14 @@ x-logging: &default-logging
 x-prod-env: &prod-env
   NODE_ENV: production
   DATABASE_URL: postgres://${POSTGRES_USER:-mer}:${POSTGRES_PASSWORD:?POSTGRES_PASSWORD must be set in .env}@db:5432/${POSTGRES_DB:-mer}
+  # First-run bootstrap (docs/runbooks/first-run-bootstrap.md): read
+  # only by the api service at startup; empty means disabled.
+  BOOTSTRAP_ORG_NAME: ${BOOTSTRAP_ORG_NAME:-}
+  BOOTSTRAP_ORG_SLUG: ${BOOTSTRAP_ORG_SLUG:-}
+  BOOTSTRAP_ADMIN_NAME: ${BOOTSTRAP_ADMIN_NAME:-}
+  BOOTSTRAP_ADMIN_EMAIL: ${BOOTSTRAP_ADMIN_EMAIL:-}
+  BOOTSTRAP_ADMIN_PASSWORD: ${BOOTSTRAP_ADMIN_PASSWORD:-}
+  BOOTSTRAP_PACKAGE_TIER: ${BOOTSTRAP_PACKAGE_TIER:-}
 
 services:
   db:
