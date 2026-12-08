@@ -146,7 +146,7 @@ test("workflow: only an approved profile emits pim.product-approved", () => {
 	const events = s.outbox.list(TENANT_A, { type: "pim.product-approved" });
 	assert.equal(events.length, 1);
 	assert.equal(
-		(events[0]?.payload as { productId?: string }).productId,
+		(events[0]?.envelope.payload as { productId?: string }).productId,
 		PRODUCT_ID,
 	);
 	assert.equal(s.pim.listProfiles(TENANT_B).total, 0);

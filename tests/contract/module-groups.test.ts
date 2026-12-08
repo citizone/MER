@@ -25,6 +25,7 @@ import {
     MultiCompanyModule,
     OmnichannelModule,
     PerformanceModule,
+    PlatformAdminModule,
     ProductPimModule,
     ProductSeoModule,
     ProjectsTasksModule,
@@ -74,6 +75,7 @@ test("group folders match the catalog classification", () => {
             "automation-api",
             "industry-packs",
             "multi-company",
+            "platform-admin",
             "user-accounts",
         ],
     )
@@ -215,6 +217,8 @@ test("group barrels export the module classes of their group", () => {
     )
     // Phase-2 Batch 4: ai-copilot is exported by the system barrel.
     assert.equal(systemGroup.AiCopilotModule, AiCopilotModule)
+    // Phase-2 Batch 12: platform-admin is exported by the system barrel.
+    assert.equal(systemGroup.PlatformAdminModule, PlatformAdminModule)
     // Phase-2 Batch 6: customer-self-service is exported by the sales barrel.
     assert.equal(
         salesGroup.CustomerSelfServiceModule,
@@ -4125,6 +4129,16 @@ export const ROUTE_INVENTORY: Record<string, RouteEntry[]> = {
         route("GET", "/orgs/:orgId/release/releases/:releaseId/progress", "release.read", "phase-2"),
         route("GET", "/orgs/:orgId/release/releases/:releaseId/notes", "release.read", "phase-2"),
     ],
+    "platform-admin": [
+        route("POST", "/platform/tenants", "platform.tenants.manage", "phase-2"),
+        route("GET", "/platform/tenants", "platform.tenants.read", "phase-2"),
+        route("GET", "/platform/tenants/:tenantId", "platform.tenants.read", "phase-2"),
+        route("POST", "/platform/tenants/:tenantId/suspend", "platform.tenants.manage", "phase-2"),
+        route("POST", "/platform/tenants/:tenantId/activate", "platform.tenants.manage", "phase-2"),
+        route("GET", "/platform/tenants/:tenantId/branding", "platform.tenants.read", "phase-2"),
+        route("PUT", "/platform/tenants/:tenantId/branding", "platform.tenants.manage", "phase-2"),
+        route("GET", "/orgs/:orgId/branding", "platform.branding.read", "phase-2"),
+    ],
 }
 
 test("route inventory covers every catalog module with the ARCH-18 minimum surface", () => {
@@ -4150,9 +4164,13 @@ test("route inventory covers every catalog module with the ARCH-18 minimum surfa
             routes!.every(
                 (r) =>
                     r.path.startsWith("/orgs/:orgId/") ||
-                    r.path.startsWith("/public/"),
+                    r.path.startsWith("/public/") ||
+                    // CORE-01: the platform-admin surface is
+                    // platform-scoped by design — tenants are its
+                    // resources, not its caller scope.
+                    r.path.startsWith("/platform/"),
             ),
-            `${entry.slug} routes are org-scoped or public-storefront`,
+            `${entry.slug} routes are org-scoped, public-storefront or platform-scoped`,
         )
     }
     // The ARCH-18 additions promised per module are all present.
@@ -4384,5 +4402,12 @@ test("route inventory covers every catalog module with the ARCH-18 minimum surfa
     assert.ok(
         phase2("product-pim") >= 20,
         "product-pim PIM-03/04/05 routes registered",
+    )
+    // Phase-2 Batch 12: platform-admin (CORE-01 tenant provisioning +
+    // CORE-06 per-tenant branding) registers its platform-scoped
+    // surface plus the one tenant-facing branding read.
+    assert.ok(
+        phase2("platform-admin") >= 8,
+        "platform-admin CORE-01/06 routes registered",
     )
 })
