@@ -7,3 +7,4 @@ export {
 } from "./presentation/http/permission";
 export { ProductSeoService } from "./application/product-seo.service";
 export type { StorefrontConfig } from "./application/product-seo.service";
+export * from "./domain/landing";

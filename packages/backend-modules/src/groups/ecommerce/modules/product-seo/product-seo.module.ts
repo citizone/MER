@@ -1,6 +1,7 @@
 import { Module } from "@nestjs/common";
 import { ProductSeoService } from "./application/product-seo.service";
 import { InMemoryCategoryStore } from "./domain/category";
+import { InMemoryLandingPageStore } from "./domain/landing";
 import { InMemoryPublishedProductStore } from "./domain/published-product";
 import { RedirectRegistry } from "./domain/slug";
 import { InMemoryTagStore } from "./domain/tag";
@@ -27,19 +28,33 @@ import { PublicSeoController } from "./presentation/http/public-seo.controller";
 		{ provide: InMemoryTagStore, useFactory: () => new InMemoryTagStore() },
 		{ provide: RedirectRegistry, useFactory: () => new RedirectRegistry() },
 		{
+			provide: InMemoryLandingPageStore,
+			useFactory: () => new InMemoryLandingPageStore(),
+		},
+		{
 			provide: ProductSeoService,
 			inject: [
 				InMemoryPublishedProductStore,
 				InMemoryCategoryStore,
 				InMemoryTagStore,
 				RedirectRegistry,
+				InMemoryLandingPageStore,
 			],
 			useFactory: (
 				products: InMemoryPublishedProductStore,
 				categories: InMemoryCategoryStore,
 				tags: InMemoryTagStore,
 				redirects: RedirectRegistry,
-			) => new ProductSeoService(products, categories, tags, redirects),
+				landings: InMemoryLandingPageStore,
+			) =>
+				new ProductSeoService(
+					products,
+					categories,
+					tags,
+					redirects,
+					undefined,
+					landings,
+				),
 		},
 	],
 	exports: [
@@ -48,6 +63,7 @@ import { PublicSeoController } from "./presentation/http/public-seo.controller";
 		InMemoryCategoryStore,
 		InMemoryTagStore,
 		RedirectRegistry,
+		InMemoryLandingPageStore,
 	],
 })
 export class ProductSeoModule {}

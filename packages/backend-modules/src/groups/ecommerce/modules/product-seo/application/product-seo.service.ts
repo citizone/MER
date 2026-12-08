@@ -37,6 +37,21 @@ import { isTagIndexable } from "../domain/tag";
 import type { Tag, TagStore } from "../domain/tag";
 import { runSeoAudit } from "../domain/audit";
 import type { SeoAuditReport } from "../domain/audit";
+import {
+	InMemoryLandingPageStore,
+	TRADE_IN_LANDING_PATH,
+	buildTradeInServiceJsonLd,
+	defaultBrandTitle,
+	evaluateCategorySitelinkFitness,
+	tradeInPriceTable,
+} from "../domain/landing";
+import type {
+	BrandLanding,
+	CategorySitelinkFitness,
+	LandingPageStore,
+	TradeInLandingConfig,
+	TradeInPriceRow,
+} from "../domain/landing";
 import { joinUrl } from "../domain/xml";
 
 /**
@@ -82,6 +97,31 @@ export interface PublicTagPage {
 	hreflang: HreflangLink[];
 }
 
+export interface PublicBrandPage {
+	landing: BrandLanding;
+	/** Every published product carrying the brand. */
+	products: PublishedProduct[];
+	/** Featured products resolved from the landing's product ids. */
+	featuredProducts: PublishedProduct[];
+	/** Categories the brand's products live in (inbound link sources). */
+	relatedCategories: Category[];
+	metadata: PageMetadata;
+	jsonLd: JsonLdObject[];
+	breadcrumbs: { name: string; url: string }[];
+	hreflang: HreflangLink[];
+}
+
+export interface PublicTradeInPage {
+	config: TradeInLandingConfig;
+	priceTable: ReturnType<typeof tradeInPriceTable>;
+	cta: { path: string; url: string };
+	usedCategoryUrl?: string;
+	metadata: PageMetadata;
+	jsonLd: JsonLdObject[];
+	breadcrumbs: { name: string; url: string }[];
+	hreflang: HreflangLink[];
+}
+
 export interface CategoryTreeNode {
 	category: Category;
 	children: CategoryTreeNode[];
@@ -106,6 +146,7 @@ export class ProductSeoService {
 		private readonly tags: TagStore,
 		private readonly redirects: RedirectRegistry,
 		private readonly now: () => number = () => Date.now(),
+		private readonly landings: LandingPageStore = new InMemoryLandingPageStore(),
 	) {}
 
 	registerStorefront(config: StorefrontConfig): StorefrontConfig {
@@ -453,6 +494,383 @@ export class ProductSeoService {
 		};
 	}
 
+	// ----- Landing pages (SEO-11..13) --------------------------------------
+
+	private storefrontForTenant(
+		tenantId: string,
+	): StorefrontConfig | undefined {
+		return [...this.storefronts.values()].find(
+			(storefront) => storefront.tenantId === tenantId,
+		);
+	}
+
+	private renderedCategoryTitle(
+		storefront: StorefrontConfig | undefined,
+		category: Category,
+	): string {
+		if (!storefront) return category.name;
+		return buildPageMetadata({
+			pageType: "category",
+			baseUrl: storefront.baseUrl,
+			path: `/categories/${category.slug}`,
+			vars: { name: category.name, storefront: storefront.name },
+			robots: robotsForPage({ pageType: "category" }),
+		}).title;
+	}
+
+	/**
+	 * Sitelink fitness of one category page (SEO-11): the PSEO-16
+	 * preconditions specialized for category pages — own title/H1/
+	 * description, intro thickness, depth from home, self-referencing
+	 * canonical, sitemap presence and outbound link coverage.
+	 */
+	getCategorySitelinkFitness(
+		tenantId: string,
+		categoryId: string,
+	): CategorySitelinkFitness {
+		const category = this.categories.getById(tenantId, categoryId);
+		if (!category)
+			throw new ApiError("NOT_FOUND", "Category not found", 404);
+		const storefront = this.storefrontForTenant(tenantId);
+		const categories = this.categories.listByTenant(tenantId);
+		const chain = buildCategoryBreadcrumb(categories, category.id);
+		const title = this.renderedCategoryTitle(storefront, category);
+		const otherTitles = categories
+			.filter((entry) => entry.id !== category.id)
+			.map((entry) => this.renderedCategoryTitle(storefront, entry));
+		const expectedCanonicalUrl = storefront
+			? joinUrl(storefront.baseUrl, `/categories/${category.slug}`)
+			: "";
+		let canonicalUrl = "";
+		let inSitemap = false;
+		if (storefront) {
+			canonicalUrl = buildPageMetadata({
+				pageType: "category",
+				baseUrl: storefront.baseUrl,
+				path: `/categories/${category.slug}`,
+				vars: { name: category.name, storefront: storefront.name },
+				description: category.description,
+				robots: robotsForPage({ pageType: "category" }),
+			}).canonicalUrl;
+			inSitemap = this.getSitemaps(storefront.slug).files.some((file) =>
+				file.xml.includes(expectedCanonicalUrl),
+			);
+		}
+		const subtreeIds = collectCategorySubtreeIds(categories, category.id);
+		const publishedProductCount = this.products
+			.listByTenant(tenantId)
+			.filter(
+				(product) =>
+					product.status === "published" &&
+					product.categoryIds.some((id) => subtreeIds.has(id)),
+			).length;
+		return evaluateCategorySitelinkFitness({
+			categoryId: category.id,
+			slug: category.slug,
+			title,
+			otherTitles,
+			h1: category.name,
+			description: category.description,
+			clicksFromHome: Math.max(1, chain.length),
+			canonicalUrl,
+			expectedCanonicalUrl,
+			inSitemap,
+			childCategoryCount: categories.filter(
+				(entry) => entry.parentId === category.id,
+			).length,
+			publishedProductCount,
+		});
+	}
+
+	/**
+	 * Creates or updates a brand landing page (SEO-12). Featured
+	 * products are validated by id against the tenant's published
+	 * products; the result warns when the page's title would collide
+	 * with a category page title (cannibalization) or when no
+	 * published product carries the brand yet.
+	 */
+	upsertBrandLanding(
+		tenantId: string,
+		input: {
+			brand: string;
+			slug?: string;
+			logoUrl?: string;
+			intro: string;
+			seoTitle?: string;
+			seoDescription?: string;
+			featuredProductIds?: string[];
+			status?: "draft" | "published";
+		},
+	): { landing: BrandLanding; warnings: string[] } {
+		const brand = input.brand?.trim();
+		if (!brand) throw new ApiError("VALIDATION", "brand is required", 400);
+		const featuredProductIds = input.featuredProductIds ?? [];
+		for (const productId of featuredProductIds) {
+			if (!this.products.getById(tenantId, productId))
+				throw new ApiError(
+					"VALIDATION",
+					`featuredProductIds references unknown product ${productId}`,
+					400,
+				);
+		}
+		const baseSlug = slugifyVietnamese(input.slug ?? brand);
+		if (!baseSlug)
+			throw new ApiError(
+				"INVALID_SLUG",
+				"Slug must contain at least one letter or digit",
+				400,
+			);
+		const existing = this.landings
+			.listBrandLandings(tenantId)
+			.find((landing) => landing.brand === brand);
+		const slug =
+			existing?.slug ??
+			ensureUniqueSlug(
+				baseSlug,
+				(candidate) =>
+					this.landings.findBrandLanding(tenantId, candidate) !==
+					undefined,
+			);
+		const landing: BrandLanding = {
+			id: existing?.id ?? `brand-${slug}`,
+			tenantId,
+			brand,
+			slug,
+			intro: input.intro ?? "",
+			featuredProductIds,
+			status: input.status ?? existing?.status ?? "draft",
+			createdAt: existing?.createdAt ?? this.now(),
+			updatedAt: this.now(),
+			...((input.logoUrl ?? existing?.logoUrl)
+				? { logoUrl: input.logoUrl ?? existing?.logoUrl }
+				: {}),
+			...((input.seoTitle ?? existing?.seoTitle)
+				? { seoTitle: input.seoTitle ?? existing?.seoTitle }
+				: {}),
+			...((input.seoDescription ?? existing?.seoDescription)
+				? {
+						seoDescription:
+							input.seoDescription ?? existing?.seoDescription,
+					}
+				: {}),
+		};
+		this.landings.saveBrandLanding(landing);
+		const warnings: string[] = [];
+		const storefront = this.storefrontForTenant(tenantId);
+		const title =
+			landing.seoTitle ??
+			defaultBrandTitle(brand, storefront?.name ?? "");
+		const categoryTitles = this.categories
+			.listByTenant(tenantId)
+			.map((category) =>
+				this.renderedCategoryTitle(storefront, category),
+			);
+		if (
+			categoryTitles.some(
+				(categoryTitle) =>
+					categoryTitle.trim().toLowerCase() ===
+					title.trim().toLowerCase(),
+			)
+		)
+			warnings.push(
+				`Brand page title "${title}" collides with a category page title; change seoTitle to avoid cannibalization`,
+			);
+		const hasProducts = this.products
+			.listByTenant(tenantId)
+			.some(
+				(product) =>
+					product.status === "published" && product.brand === brand,
+			);
+		if (!hasProducts)
+			warnings.push(
+				`No published product carries brand "${brand}" yet; the landing page would be thin`,
+			);
+		return { landing, warnings };
+	}
+
+	listBrandLandings(tenantId: string): BrandLanding[] {
+		return this.landings.listBrandLandings(tenantId);
+	}
+
+	getPublicBrandPage(
+		storefrontSlug: string,
+		slug: string,
+	): PublicBrandPage | undefined {
+		const storefront = this.requireStorefront(storefrontSlug);
+		const landing = this.landings.findBrandLanding(
+			storefront.tenantId,
+			slug,
+		);
+		if (!landing || landing.status !== "published") return undefined;
+		const published = this.products
+			.listByTenant(storefront.tenantId)
+			.filter((product) => product.status === "published");
+		const products = published
+			.filter((product) => product.brand === landing.brand)
+			.sort((a, b) => a.name.localeCompare(b.name));
+		const featuredProducts = landing.featuredProductIds
+			.map((id) => published.find((product) => product.id === id))
+			.filter((product) => product !== undefined);
+		const categories = this.categories.listByTenant(storefront.tenantId);
+		const relatedCategoryIds = new Set(
+			products.flatMap((product) => product.categoryIds),
+		);
+		const relatedCategories = categories.filter((category) =>
+			relatedCategoryIds.has(category.id),
+		);
+		const url = joinUrl(storefront.baseUrl, `/brands/${landing.slug}`);
+		const breadcrumbs = [
+			{ name: storefront.name, url: storefront.baseUrl },
+			{ name: landing.brand, url },
+		];
+		const metadata = buildPageMetadata({
+			pageType: "landing",
+			baseUrl: storefront.baseUrl,
+			path: `/brands/${landing.slug}`,
+			vars: { name: landing.brand, storefront: storefront.name },
+			title:
+				landing.seoTitle ??
+				defaultBrandTitle(landing.brand, storefront.name),
+			description: landing.seoDescription ?? landing.intro,
+			robots: robotsForPage({ pageType: "landing" }),
+			imageUrl: landing.logoUrl,
+			locale: storefront.defaultLocale,
+		});
+		const brandJsonLd: JsonLdObject = {
+			"@context": "https://schema.org",
+			"@type": "Brand",
+			name: landing.brand,
+			url,
+		};
+		if (landing.logoUrl) brandJsonLd.logo = landing.logoUrl;
+		if (landing.intro) brandJsonLd.description = landing.intro;
+		return {
+			landing,
+			products,
+			featuredProducts,
+			relatedCategories,
+			metadata,
+			jsonLd: [
+				brandJsonLd,
+				buildBreadcrumbJsonLd(breadcrumbs),
+				buildItemListJsonLd(
+					products.map((product) => ({
+						name: product.name,
+						url: this.productUrl(storefront, product.slug),
+					})),
+				),
+			],
+			breadcrumbs,
+			hreflang: buildHreflangLinks({
+				baseUrl: storefront.baseUrl,
+				path: `/brands/${landing.slug}`,
+				locales: storefront.locales,
+				defaultLocale: storefront.defaultLocale,
+			}),
+		};
+	}
+
+	/** Creates or replaces the trade-in landing configuration (SEO-13). */
+	upsertTradeInConfig(
+		tenantId: string,
+		input: {
+			title: string;
+			description: string;
+			intro: string;
+			ctaPath?: string;
+			usedCategoryPath?: string;
+			priceRows?: TradeInPriceRow[];
+			status?: "draft" | "published";
+		},
+	): TradeInLandingConfig {
+		if (!input.title?.trim())
+			throw new ApiError("VALIDATION", "title is required", 400);
+		for (const row of input.priceRows ?? []) {
+			if (!row.modelLine?.trim() || !(row.referencePrice > 0))
+				throw new ApiError(
+					"VALIDATION",
+					"each price row needs a modelLine and a positive referencePrice",
+					400,
+				);
+		}
+		const config: TradeInLandingConfig = {
+			tenantId,
+			title: input.title,
+			description: input.description ?? "",
+			intro: input.intro ?? "",
+			ctaPath: input.ctaPath ?? TRADE_IN_LANDING_PATH,
+			priceRows: input.priceRows ?? [],
+			status: input.status ?? "draft",
+			updatedAt: this.now(),
+			...(input.usedCategoryPath
+				? { usedCategoryPath: input.usedCategoryPath }
+				: {}),
+		};
+		this.landings.saveTradeInConfig(config);
+		return config;
+	}
+
+	getTradeInConfig(tenantId: string): TradeInLandingConfig | undefined {
+		return this.landings.findTradeInConfig(tenantId);
+	}
+
+	getPublicTradeInPage(
+		storefrontSlug: string,
+	): PublicTradeInPage | undefined {
+		const storefront = this.requireStorefront(storefrontSlug);
+		const config = this.landings.findTradeInConfig(storefront.tenantId);
+		if (!config || config.status !== "published") return undefined;
+		const url = joinUrl(storefront.baseUrl, TRADE_IN_LANDING_PATH);
+		const breadcrumbs = [
+			{ name: storefront.name, url: storefront.baseUrl },
+			{ name: config.title, url },
+		];
+		const metadata = buildPageMetadata({
+			pageType: "landing",
+			baseUrl: storefront.baseUrl,
+			path: TRADE_IN_LANDING_PATH,
+			vars: { name: config.title, storefront: storefront.name },
+			title: config.title,
+			description: config.description,
+			robots: robotsForPage({ pageType: "landing" }),
+			locale: storefront.defaultLocale,
+		});
+		return {
+			config,
+			priceTable: tradeInPriceTable(config.priceRows),
+			cta: {
+				path: config.ctaPath,
+				url: joinUrl(storefront.baseUrl, config.ctaPath),
+			},
+			...(config.usedCategoryPath
+				? {
+						usedCategoryUrl: joinUrl(
+							storefront.baseUrl,
+							config.usedCategoryPath,
+						),
+					}
+				: {}),
+			metadata,
+			jsonLd: [
+				buildTradeInServiceJsonLd({
+					name: config.title,
+					url,
+					description: config.description,
+					providerName: storefront.name,
+					priceRows: config.priceRows,
+				}),
+				buildBreadcrumbJsonLd(breadcrumbs),
+			],
+			breadcrumbs,
+			hreflang: buildHreflangLinks({
+				baseUrl: storefront.baseUrl,
+				path: TRADE_IN_LANDING_PATH,
+				locales: storefront.locales,
+				defaultLocale: storefront.defaultLocale,
+			}),
+		};
+	}
+
 	// ----- SEO files -------------------------------------------------------
 
 	getSitemaps(storefrontSlug: string): GeneratedSitemaps {
@@ -467,6 +885,22 @@ export class ProductSeoService {
 					(tagProductCounts.get(tagId) ?? 0) + 1,
 				);
 		}
+		const landingPages: { path: string; updatedAt: number }[] =
+			this.landings
+				.listBrandLandings(storefront.tenantId)
+				.filter((landing) => landing.status === "published")
+				.map((landing) => ({
+					path: `/brands/${landing.slug}`,
+					updatedAt: landing.updatedAt,
+				}));
+		const tradeInConfig = this.landings.findTradeInConfig(
+			storefront.tenantId,
+		);
+		if (tradeInConfig?.status === "published")
+			landingPages.push({
+				path: TRADE_IN_LANDING_PATH,
+				updatedAt: tradeInConfig.updatedAt,
+			});
 		return generateSitemaps({
 			siteBaseUrl: storefront.baseUrl,
 			sitemapBaseUrl: storefront.publicApiUrl ?? storefront.baseUrl,
@@ -474,7 +908,10 @@ export class ProductSeoService {
 			categories: this.categories.listByTenant(storefront.tenantId),
 			tags: this.tags.listByTenant(storefront.tenantId),
 			tagProductCounts,
-			staticPages: [{ path: "/", updatedAt: this.now() }],
+			staticPages: [
+				{ path: "/", updatedAt: this.now() },
+				...landingPages,
+			],
 		});
 	}
 

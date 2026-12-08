@@ -111,6 +111,80 @@ export class AdminSeoController {
 		};
 	}
 
+	@Get("categories/:categoryId/sitelink-fitness")
+	@SetMetadata(PRODUCT_SEO_PERMISSION, PRODUCT_SEO_READ)
+	async categorySitelinkFitness(
+		@Param("orgId", new ParseUUIDPipe()) orgId: string,
+		@Param("categoryId") categoryId: string,
+	) {
+		return {
+			data: this.seo.getCategorySitelinkFitness(orgId, categoryId),
+		};
+	}
+
+	@Post("brands")
+	@SetMetadata(PRODUCT_SEO_PERMISSION, PRODUCT_SEO_MANAGE)
+	async upsertBrandLanding(
+		@Param("orgId", new ParseUUIDPipe()) orgId: string,
+		@Body()
+		body: {
+			brand: string;
+			slug?: string;
+			logoUrl?: string;
+			intro: string;
+			seoTitle?: string;
+			seoDescription?: string;
+			featuredProductIds?: string[];
+			status?: "draft" | "published";
+		},
+	) {
+		return { data: this.seo.upsertBrandLanding(orgId, body) };
+	}
+
+	@Get("brands")
+	@SetMetadata(PRODUCT_SEO_PERMISSION, PRODUCT_SEO_READ)
+	async listBrandLandings(
+		@Param("orgId", new ParseUUIDPipe()) orgId: string,
+	) {
+		return { data: this.seo.listBrandLandings(orgId) };
+	}
+
+	@Put("trade-in/config")
+	@SetMetadata(PRODUCT_SEO_PERMISSION, PRODUCT_SEO_MANAGE)
+	async upsertTradeInConfig(
+		@Param("orgId", new ParseUUIDPipe()) orgId: string,
+		@Body()
+		body: {
+			title: string;
+			description: string;
+			intro: string;
+			ctaPath?: string;
+			usedCategoryPath?: string;
+			priceRows?: {
+				modelLine: string;
+				referencePrice: number;
+				currency: string;
+			}[];
+			status?: "draft" | "published";
+		},
+	) {
+		return { data: this.seo.upsertTradeInConfig(orgId, body) };
+	}
+
+	@Get("trade-in/config")
+	@SetMetadata(PRODUCT_SEO_PERMISSION, PRODUCT_SEO_READ)
+	async getTradeInConfig(@Param("orgId", new ParseUUIDPipe()) orgId: string) {
+		const config = this.seo.getTradeInConfig(orgId);
+		if (!config) {
+			throw new ApiError(
+				"NOT_FOUND",
+				"Trade-in landing is not configured",
+				404,
+			);
+		}
+		return { data: config };
+	}
+
 	@Get("storefronts/:slug")
 	@SetMetadata(PRODUCT_SEO_PERMISSION, PRODUCT_SEO_READ)
 	async getStorefront(

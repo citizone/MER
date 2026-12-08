@@ -10,13 +10,14 @@ import { isTagIndexable } from "./tag";
  * storefront is indexable. The templates here and in the UI package are
  * kept identical and are covered by a consistency contract test.
  */
-export type SeoPageType = "product" | "category" | "tag" | "home";
+export type SeoPageType = "product" | "category" | "tag" | "home" | "landing";
 
 export const SEO_TITLE_TEMPLATES: Record<SeoPageType, string> = {
 	product: "{name} | {brand}",
 	category: "{name} | {storefront}",
 	tag: "{name} | {storefront}",
 	home: "{storefront}",
+	landing: "{name} | {storefront}",
 };
 
 export const SEO_DESCRIPTION_TEMPLATES: Record<SeoPageType, string> = {
@@ -24,6 +25,7 @@ export const SEO_DESCRIPTION_TEMPLATES: Record<SeoPageType, string> = {
 	category: "{name} at {storefront}",
 	tag: "Products tagged {name} at {storefront}",
 	home: "{storefront}",
+	landing: "{name} at {storefront}",
 };
 
 export type SeoTemplateVars = Partial<

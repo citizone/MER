@@ -54,6 +54,23 @@ export class PublicSeoController {
 		return { data: page };
 	}
 
+	@Get("brands/:slug")
+	async brand(
+		@Param("storefront") storefront: string,
+		@Param("slug") slug: string,
+	) {
+		const page = this.seo.getPublicBrandPage(storefront, slug);
+		if (!page) throw new NotFoundException();
+		return { data: page };
+	}
+
+	@Get("trade-in")
+	async tradeIn(@Param("storefront") storefront: string) {
+		const page = this.seo.getPublicTradeInPage(storefront);
+		if (!page) throw new NotFoundException();
+		return { data: page };
+	}
+
 	@Get("sitemap.xml")
 	@Header("Content-Type", "application/xml; charset=utf-8")
 	async sitemapIndex(@Param("storefront") storefront: string) {
