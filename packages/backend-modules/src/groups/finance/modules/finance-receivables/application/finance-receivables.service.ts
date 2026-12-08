@@ -374,7 +374,7 @@ export class FinanceReceivablesService {
 		envelope: DomainEventEnvelope<"pur.goods-received">,
 	): FinanceDocument {
 		const payload = envelope.payload;
-		const occurredAt = Date.parse(envelope.occurredAt);
+		const occurredAt = envelope.occurredAt;
 		const document = this.createPayable(
 			envelope.tenantId,
 			{
@@ -456,8 +456,8 @@ export class FinanceReceivablesService {
 				sourceType: "b2b-invoice",
 				sourceId: payload.invoiceId,
 				counterpartyId: payload.customerId,
-				issueDate: Date.parse(envelope.occurredAt) || Date.now(),
-				dueDate: Date.parse(payload.dueDate),
+				issueDate: envelope.occurredAt || Date.now(),
+				dueDate: payload.dueDate,
 				subtotal: payload.subtotal,
 				vatAmount: payload.vatAmount,
 			},

@@ -45,7 +45,7 @@ function goodsReceivedEnvelope(
 		type: "pur.goods-received",
 		tenantId: TENANT_A,
 		correlationId: "corr-fin-1",
-		occurredAt: now.toISOString(),
+		occurredAt: now.getTime(),
 		payload: {
 			purchaseOrderId: "po-1",
 			receiptId,

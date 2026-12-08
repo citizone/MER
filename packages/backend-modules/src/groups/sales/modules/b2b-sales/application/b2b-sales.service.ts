@@ -737,7 +737,7 @@ export class B2bSalesService {
 					invoiceId: invoice.id,
 					orderId: order.id,
 					customerId: invoice.customerId,
-					dueDate: new Date(invoice.dueDate).toISOString(),
+					dueDate: invoice.dueDate,
 					subtotal: invoice.subtotal,
 					vatAmount: invoice.vatAmount,
 					total: invoice.total,
