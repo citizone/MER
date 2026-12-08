@@ -858,6 +858,25 @@ export interface PlatformTenantBrandingChangedPayload {
 	changedFields: string[];
 }
 
+export interface PlatformSeoAuditCompletedPayload {
+	/** The audit run id in platform-seo. */
+	auditId: string;
+	/** Deterministic health score 0-100 (100 - 10*critical - 4*major - minor). */
+	healthScore: number;
+	criticalCount: number;
+	majorCount: number;
+	minorCount: number;
+}
+
+export interface PlatformSeoRedirectRegisteredPayload {
+	/** The redirect rule id in platform-seo. */
+	redirectId: string;
+	fromPath: string;
+	toPath: string;
+	/** 301 (permanent) or 410 (gone). */
+	statusCode: number;
+}
+
 /** Map of every registered domain event type to its payload shape. */
 export interface DomainEventPayloadMap {
 	"pos.order-completed": PosOrderCompletedPayload;
@@ -935,6 +954,8 @@ export interface DomainEventPayloadMap {
 	"tradein.device-collected": TradeInDeviceCollectedPayload;
 	"platform.tenant-provisioned": PlatformTenantProvisionedPayload;
 	"platform.tenant-branding-changed": PlatformTenantBrandingChangedPayload;
+	"platform-seo.audit-completed": PlatformSeoAuditCompletedPayload;
+	"platform-seo.redirect-registered": PlatformSeoRedirectRegisteredPayload;
 }
 
 export type DomainEventType = keyof DomainEventPayloadMap;
@@ -1015,6 +1036,8 @@ export const DOMAIN_EVENT_TYPES: readonly DomainEventType[] = [
 	"crm.winback-sent",
 	"platform.tenant-provisioned",
 	"platform.tenant-branding-changed",
+	"platform-seo.audit-completed",
+	"platform-seo.redirect-registered",
 ];
 
 export function isDomainEventType(value: string): value is DomainEventType {
