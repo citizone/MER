@@ -20,6 +20,17 @@ replacement layout/CSS here. What MER adds on top of the foundation
   `src/lib/mer/inventory.ts`; other modules show their real endpoint
   map until their screen wave lands.
 
+## Scope: MER screens only
+
+`frontend/` contains only MER product screens. The Velzon demo surface
+(demo dashboards, the ecommerce/chat/mail/calendar demo features and
+their Redux slices, mock data and demo-only components) was pruned on
+2026-12-08; `template_admin/` stays in the repo purely as the UI/UX
+reference library and is not part of any Docker build. When a new
+screen is needed, extract its view/CSS/components from
+`template_admin/` and wire the backend REST APIs — do not copy demo
+areas wholesale, and do not hand-write a replacement interface.
+
 ## First-time setup on a fresh clone
 
 ```bash
