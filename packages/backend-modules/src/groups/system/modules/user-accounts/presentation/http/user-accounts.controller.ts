@@ -11,6 +11,7 @@ import {
 	Query,
 	SetMetadata,
 } from "@nestjs/common";
+import { PUBLIC_ROUTE } from "@mer/backend-platform";
 import type {
 	AccountKind,
 	AccountStatus,
@@ -139,6 +140,7 @@ export class UserAccountsController {
 	 */
 	@Post("auth/verify-credentials")
 	@SetMetadata(USER_ACCOUNTS_PERMISSION, "user-accounts.manage")
+	@SetMetadata(PUBLIC_ROUTE, true)
 	async verifyCredentials(
 		@Param("orgId", new ParseUUIDPipe()) orgId: string,
 		@Body() body: { email: string; password: string },
@@ -201,7 +203,9 @@ export class UserAccountsController {
 		@Param("orgId", new ParseUUIDPipe()) orgId: string,
 		@Param("accountId", new ParseUUIDPipe()) accountId: string,
 	) {
-		return { data: this.accounts.suspend(orgId, accountId) };
+		const data = this.accounts.suspend(orgId, accountId);
+		await this.accounts.purgeApiSessions(orgId, accountId);
+		return { data };
 	}
 
 	/** Close an account; anonymize=true wipes personal data (USR-08). */
@@ -212,11 +216,11 @@ export class UserAccountsController {
 		@Param("accountId", new ParseUUIDPipe()) accountId: string,
 		@Body() body: { anonymize?: boolean; actorId?: string },
 	) {
-		return {
-			data: this.accounts.close(orgId, accountId, body?.actorId, {
-				anonymize: body?.anonymize === true,
-			}),
-		};
+		const data = this.accounts.close(orgId, accountId, body?.actorId, {
+			anonymize: body?.anonymize === true,
+		});
+		await this.accounts.purgeApiSessions(orgId, accountId);
+		return { data };
 	}
 
 	@Post(":accountId/merge")
@@ -226,14 +230,14 @@ export class UserAccountsController {
 		@Param("accountId", new ParseUUIDPipe()) accountId: string,
 		@Body() body: { duplicateId: string; actorId?: string },
 	) {
-		return {
-			data: this.accounts.mergeAccounts(
-				orgId,
-				accountId,
-				body.duplicateId,
-				body.actorId,
-			),
-		};
+		const data = this.accounts.mergeAccounts(
+			orgId,
+			accountId,
+			body.duplicateId,
+			body.actorId,
+		);
+		await this.accounts.purgeApiSessions(orgId, body.duplicateId);
+		return { data };
 	}
 
 	@Post(":accountId/change-password")
@@ -341,14 +345,24 @@ export class UserAccountsController {
 		return { data: this.accounts.listSessions(orgId, accountId) };
 	}
 
+	/**
+	 * Session issuance is part of the pre-auth login chain (PUBLIC_ROUTE):
+	 * it runs right after credential verification + MFA, before any
+	 * session exists. The issuance gate itself lives in the service
+	 * (active account, MFA enrolled). The response carries the bridged
+	 * API token the session guard accepts.
+	 */
 	@Post(":accountId/sessions")
 	@SetMetadata(USER_ACCOUNTS_PERMISSION, "user-accounts.manage")
+	@SetMetadata(PUBLIC_ROUTE, true)
 	async createSession(
 		@Param("orgId", new ParseUUIDPipe()) orgId: string,
 		@Param("accountId", new ParseUUIDPipe()) accountId: string,
 		@Body() body: { deviceLabel: string; trustedDevice?: boolean },
 	) {
-		return { data: this.accounts.createSession(orgId, accountId, body) };
+		return {
+			data: await this.accounts.openSession(orgId, accountId, body),
+		};
 	}
 
 	@Delete(":accountId/sessions/:sessionId")
@@ -358,7 +372,7 @@ export class UserAccountsController {
 		@Param("accountId", new ParseUUIDPipe()) accountId: string,
 		@Param("sessionId", new ParseUUIDPipe()) sessionId: string,
 	) {
-		this.accounts.revokeSession(orgId, accountId, sessionId);
+		await this.accounts.closeSession(orgId, accountId, sessionId);
 		return { data: { revoked: true } };
 	}
 
@@ -370,7 +384,7 @@ export class UserAccountsController {
 	) {
 		return {
 			data: {
-				revoked: this.accounts.revokeAllSessions(orgId, accountId),
+				revoked: await this.accounts.closeAllSessions(orgId, accountId),
 			},
 		};
 	}
@@ -387,6 +401,7 @@ export class UserAccountsController {
 
 	@Post(":accountId/mfa/enroll")
 	@SetMetadata(USER_ACCOUNTS_PERMISSION, "user-accounts.manage")
+	@SetMetadata(PUBLIC_ROUTE, true)
 	async enrollMfa(
 		@Param("orgId", new ParseUUIDPipe()) orgId: string,
 		@Param("accountId", new ParseUUIDPipe()) accountId: string,
@@ -396,6 +411,7 @@ export class UserAccountsController {
 
 	@Post(":accountId/mfa/verify")
 	@SetMetadata(USER_ACCOUNTS_PERMISSION, "user-accounts.manage")
+	@SetMetadata(PUBLIC_ROUTE, true)
 	async verifyMfa(
 		@Param("orgId", new ParseUUIDPipe()) orgId: string,
 		@Param("accountId", new ParseUUIDPipe()) accountId: string,
@@ -412,6 +428,7 @@ export class UserAccountsController {
 
 	@Post(":accountId/mfa/challenge")
 	@SetMetadata(USER_ACCOUNTS_PERMISSION, "user-accounts.manage")
+	@SetMetadata(PUBLIC_ROUTE, true)
 	async verifyMfaChallenge(
 		@Param("orgId", new ParseUUIDPipe()) orgId: string,
 		@Param("accountId", new ParseUUIDPipe()) accountId: string,

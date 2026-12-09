@@ -10,6 +10,7 @@ import { createHash } from "node:crypto";
 import {
 	DATABASE,
 	PLATFORM_TENANT_ID,
+	PUBLIC_ROUTE,
 	createDatabase,
 	sharedTenantStatusRegistry,
 } from "@mer/backend-platform";
@@ -32,6 +33,13 @@ export class SessionGuard implements CanActivate {
 			ctx.getClass() === HealthController ||
 			ctx.getClass() === PublicSeoController
 		)
+			return true;
+		// Pre-auth login chain (credential verification, MFA
+		// enrolment/challenge, session issuance): these handlers run
+		// before any session can exist, so they are exempted by
+		// metadata. The handlers themselves keep their issuance gates
+		// (credential check, MFA enrolment) in the service layer.
+		if (this.reflector.get<boolean>(PUBLIC_ROUTE, ctx.getHandler()))
 			return true;
 		const req = ctx.switchToHttp().getRequest<{
 			headers: { authorization?: string };

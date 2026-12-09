@@ -2,26 +2,32 @@ import Cookies from "js-cookie";
 import { merApi, MerApiError } from "./api";
 
 // ─────────────────────────────────────────────────────────────────────────────
-// MER auth flow (FE-04) — wired to the real user-accounts module:
+// MER auth flow (FE-04 + USR-09 + auth session bridge) — wired to the
+// real user-accounts module:
 //
 //   base path   /orgs/:orgId/user-accounts            (API version 1)
-//   step 1      GET  …/user-accounts                  resolve account by email
-//   step 2      POST …/:accountId/mfa/challenge       only when MFA is enabled
-//               body { code } → { verified: boolean }
+//   step 1      POST …/auth/verify-credentials        email + password
+//               → 401 uniform failure, 423 while locked; on success the
+//               account view plus the MFA state (enrolment pending /
+//               MFA enabled / no MFA)
+//   step 2a     enrolment pending (first login of an MFA role):
+//               POST …/:accountId/mfa/enroll          → { secret, otpauthUrl }
+//               POST …/:accountId/mfa/verify          body { code }
+//   step 2b     MFA enabled:
+//               POST …/:accountId/mfa/challenge       body { code }
+//               → { verified: boolean }
 //   step 3      POST …/:accountId/sessions            open the session
-//               body { deviceLabel, trustedDevice } → AccountSession
+//               body { deviceLabel, trustedDevice } → session + apiToken
 //   logout      DELETE …/:accountId/sessions/:sessionId (best effort)
 //
-// KNOWN BACKEND GAP: user-accounts currently exposes no credential-check
-// endpoint (nothing verifies email + password server-side yet — passwords
-// are only *set* via register / accept-invite / change-password). The login
-// form therefore collects the password and this adapter resolves the
-// account, enforces the MFA challenge when the account has MFA enabled,
-// and opens the session. When the backend ships a password verification
-// endpoint, only `login()` below needs to change.
+// Steps 1–3 are the pre-auth chain: the API marks them PUBLIC_ROUTE so
+// they run before a session exists. The session response carries the
+// bridged `apiToken` — the Bearer credential the API session guard
+// accepts — which is what gets persisted as MerSession.token (the
+// in-memory session id is kept only for the logout call).
 //
-// The org id comes from NEXT_PUBLIC_MER_ORG_ID (single-tenant default) or
-// can be passed explicitly by the caller.
+// The org id comes from NEXT_PUBLIC_MER_ORG_ID (single-tenant default)
+// or can be passed explicitly by the caller.
 // ─────────────────────────────────────────────────────────────────────────────
 
 export interface MerSession {
@@ -30,12 +36,21 @@ export interface MerSession {
   orgId: string;
   email: string;
   displayName: string;
-  // Alias of sessionId: the template's legacy helpers read `.token`.
+  // The bridged API token: the template's legacy helpers read `.token`,
+  // and the API client sends it as the Bearer credential.
   token: string;
 }
 
 export type LoginResult =
-  | { mfaRequired: true; orgId: string; accountId: string; email: string }
+  | {
+      mfaRequired: true;
+      // True when MFA enrolment is still pending (first login of an
+      // owner/admin): the MFA step must enrol before it can challenge.
+      enrolmentRequired: boolean;
+      orgId: string;
+      accountId: string;
+      email: string;
+    }
   | { mfaRequired: false; session: MerSession };
 
 const accountsBase = (orgId: string) => `/orgs/${orgId}/user-accounts`;
@@ -64,27 +79,15 @@ const invalidCredentials = () =>
     message: "Email hoặc mật khẩu không đúng.",
   });
 
-async function findAccountByEmail(
-  orgId: string,
-  email: string
-): Promise<any | null> {
-  const data: any = await merApi
-    .get(accountsBase(orgId))
-    .then(r => r.data)
-    .catch(() => null);
-  const list: any[] = Array.isArray(data) ? data : (data?.items ?? []);
-  return (
-    list.find(
-      (a: any) =>
-        typeof a?.email === "string" &&
-        a.email.toLowerCase() === email.toLowerCase()
-    ) ?? null
-  );
-}
+const invalidMfaCode = () =>
+  new MerApiError(401, {
+    code: "MFA_CODE_INVALID",
+    message: "Mã xác thực không đúng hoặc đã hết hạn.",
+  });
 
 async function openSession(
   orgId: string,
-  account: any
+  account: { id: string; email: string; displayName?: string }
 ): Promise<MerSession> {
   const created: any = await merApi
     .post(`${accountsBase(orgId)}/${account.id}/sessions`, {
@@ -98,7 +101,7 @@ async function openSession(
     orgId,
     email: account.email,
     displayName: account.displayName || account.email,
-    token: created.id,
+    token: created.apiToken,
   };
   persistSession(session);
   return session;
@@ -106,7 +109,7 @@ async function openSession(
 
 export async function login(input: {
   email: string;
-    password: string;
+  password: string;
   orgId?: string;
 }): Promise<LoginResult> {
   const orgId = input.orgId || getDefaultOrgId();
@@ -120,13 +123,43 @@ export async function login(input: {
   if (!input.email || !input.password) {
     throw invalidCredentials();
   }
-  const account = await findAccountByEmail(orgId, input.email);
-  if (!account || account.status !== "active") {
+  let verification: any;
+  try {
+    verification = await merApi
+      .post(`${accountsBase(orgId)}/auth/verify-credentials`, {
+        email: input.email,
+        password: input.password,
+      })
+      .then(r => r.data);
+  } catch (error) {
+    if (error instanceof MerApiError && error.status === 423) {
+      throw new MerApiError(423, {
+        code: "ACCOUNT_LOCKED",
+        message:
+          "Tài khoản tạm khoá do đăng nhập sai nhiều lần. Vui lòng thử lại sau ít phút.",
+      });
+    }
+    // USR-09 failures are a uniform 401 by design; surface nothing more.
     throw invalidCredentials();
   }
-  if (account.mfa?.enabled) {
+  const account = verification?.account;
+  if (!account) {
+    throw invalidCredentials();
+  }
+  if (verification.mfaRequired) {
+    // A role that requires MFA but has not enrolled yet.
     return {
       mfaRequired: true,
+      enrolmentRequired: true,
+      orgId,
+      accountId: account.id,
+      email: account.email,
+    };
+  }
+  if (verification.mfaEnabled) {
+    return {
+      mfaRequired: true,
+      enrolmentRequired: false,
       orgId,
       accountId: account.id,
       email: account.email,
@@ -134,6 +167,37 @@ export async function login(input: {
   }
   const session = await openSession(orgId, account);
   return { mfaRequired: false, session };
+}
+
+export async function enrollMfa(
+  orgId: string,
+  accountId: string
+): Promise<{ secret: string; otpauthUrl: string }> {
+  return merApi
+    .post(`${accountsBase(orgId)}/${accountId}/mfa/enroll`, {})
+    .then(r => r.data);
+}
+
+export async function verifyMfaEnrollmentAndOpenSession(input: {
+  orgId: string;
+  accountId: string;
+  email: string;
+  code: string;
+}): Promise<MerSession> {
+  try {
+    await merApi
+      .post(`${accountsBase(input.orgId)}/${input.accountId}/mfa/verify`, {
+        code: input.code,
+      })
+      .then(r => r.data);
+  } catch {
+    throw invalidMfaCode();
+  }
+  return openSession(input.orgId, {
+    id: input.accountId,
+    email: input.email,
+    displayName: input.email,
+  });
 }
 
 export async function verifyMfaAndOpenSession(input: {
@@ -150,10 +214,7 @@ export async function verifyMfaAndOpenSession(input: {
   const verified =
     result === true || result?.verified === true || result?.data === true;
   if (!verified) {
-    throw new MerApiError(401, {
-      code: "MFA_CODE_INVALID",
-      message: "Mã xác thực không đúng hoặc đã hết hạn.",
-    });
+    throw invalidMfaCode();
   }
   const session = await openSession(input.orgId, {
     id: input.accountId,

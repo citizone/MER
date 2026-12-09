@@ -236,6 +236,12 @@ export interface AccountSession {
 	createdAt: number;
 	lastSeenAt: number;
 	revokedAt?: number;
+	/**
+	 * SHA-256 of the bridged API session token (auth session bridge):
+	 * the mapping from this in-memory session to its row in the API
+	 * session table. The raw token is shown exactly once, at issuance.
+	 */
+	apiTokenHash?: string;
 }
 
 /** Public view of an account: no credential, token or MFA secret material. */

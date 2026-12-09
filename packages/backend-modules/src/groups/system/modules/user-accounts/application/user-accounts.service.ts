@@ -41,6 +41,7 @@ import {
 	verifyTotp,
 } from "../domain/totp";
 import { InMemoryAccountStore } from "./account-store";
+import type { ApiSessionBridge } from "./api-session-bridge";
 
 const TOKEN_TTL_MS = 24 * 60 * 60 * 1000;
 const SYSTEM_ACTOR = "system";
@@ -60,6 +61,17 @@ export interface CredentialVerification {
 	roles: RoleName[];
 	jobRoles: JobRoleName[];
 	effectivePermissions: string[];
+}
+
+/**
+ * A session opened through the API session bridge: the in-memory
+ * session plus the raw API token, shown exactly once. The token —
+ * not the session id — is what clients send as the Bearer credential
+ * the API session guard accepts.
+ */
+export interface IssuedSession extends AccountSession {
+	apiToken: string;
+	apiTokenExpiresAt: number;
 }
 
 /** One platform role with the permission set it resolves to (CORE-10-T1). */
@@ -121,6 +133,7 @@ export class UserAccountsService {
 		private readonly store: InMemoryAccountStore,
 		private readonly audit?: AuditStore,
 		private readonly now: () => number = () => Date.now(),
+		private readonly apiSessions?: ApiSessionBridge,
 	) {}
 
 	private emit(
@@ -935,6 +948,83 @@ export class UserAccountsService {
 			}
 		}
 		return revoked;
+	}
+
+	/**
+	 * USR-06 + auth session bridge: open a session through the single
+	 * sync issuance gate (createSession — active account, MFA enrolled)
+	 * and mirror it into the API session table, so the token returned
+	 * here is the Bearer credential the API session guard accepts.
+	 * When no bridge is wired (service-level hosts without a database)
+	 * the session stays in-memory only and apiToken is empty.
+	 */
+	async openSession(
+		tenantId: string,
+		accountId: string,
+		input: { deviceLabel: string; trustedDevice?: boolean },
+	): Promise<IssuedSession> {
+		const session = this.createSession(tenantId, accountId, input);
+		if (!this.apiSessions)
+			return { ...session, apiToken: "", apiTokenExpiresAt: 0 };
+		const account = this.requireAccount(tenantId, accountId);
+		const issued = await this.apiSessions.issue({
+			tenantId: account.tenantId,
+			permissions: permissionsForAccount(
+				account.roles,
+				account.jobRoles ?? [],
+				account.activeJobRoles,
+			),
+		});
+		session.apiTokenHash = issued.tokenHash;
+		this.store.saveSession(session);
+		return {
+			...session,
+			apiToken: issued.token,
+			apiTokenExpiresAt: issued.expiresAt.getTime(),
+		};
+	}
+
+	/** Logout: revoke the in-memory session and delete its bridged API row. */
+	async closeSession(
+		tenantId: string,
+		accountId: string,
+		sessionId: string,
+	): Promise<void> {
+		const session = this.requireSession(tenantId, accountId, sessionId);
+		const tokenHash = session.apiTokenHash;
+		this.revokeSession(tenantId, accountId, sessionId);
+		if (this.apiSessions && tokenHash)
+			await this.apiSessions.revoke(tokenHash);
+	}
+
+	/** Revoke every session of the account, bridged API rows included. */
+	async closeAllSessions(
+		tenantId: string,
+		accountId: string,
+	): Promise<number> {
+		const tokenHashes = this.store
+			.listSessions(tenantId, accountId)
+			.map((session) => session.apiTokenHash)
+			.filter((hash): hash is string => hash !== undefined);
+		const revoked = this.revokeAllSessions(tenantId, accountId);
+		if (this.apiSessions)
+			for (const hash of tokenHashes) await this.apiSessions.revoke(hash);
+		return revoked;
+	}
+
+	/**
+	 * Delete the bridged API rows of every session the account holds.
+	 * Called by the controller after suspend / close / merge, whose
+	 * sync lifecycle methods have already revoked the in-memory
+	 * sessions: a suspended, closed or merged-away account must not
+	 * keep a working API token.
+	 */
+	async purgeApiSessions(tenantId: string, accountId: string): Promise<void> {
+		if (!this.apiSessions) return;
+		for (const session of this.store.listSessions(tenantId, accountId)) {
+			if (session.apiTokenHash)
+				await this.apiSessions.revoke(session.apiTokenHash);
+		}
 	}
 
 	private requireSession(

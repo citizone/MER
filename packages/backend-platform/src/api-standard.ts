@@ -1,5 +1,14 @@
 import { randomUUID } from "node:crypto";
 
+/**
+ * Handler metadata key marking a route as reachable without an API
+ * session (value `true`). Reserved for the pre-auth login chain —
+ * credential verification, MFA enrolment/challenge and session
+ * issuance — which by definition runs before any session exists.
+ * The API session guard honours it; every other handler stays guarded.
+ */
+export const PUBLIC_ROUTE = "mer:public-route";
+
 export const REQUEST_ID_HEADER = "x-request-id";
 export const CORRELATION_ID_HEADER = "x-correlation-id";
 export const IDEMPOTENCY_KEY_HEADER = "idempotency-key";

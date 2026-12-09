@@ -2,9 +2,18 @@ export { UserAccountsModule } from "./user-accounts.module";
 export { UserAccountsService } from "./application/user-accounts.service";
 export type {
 	CredentialVerification,
+	IssuedSession,
 	JobRolePermissionPreview,
 	RolePermissionPreview,
 } from "./application/user-accounts.service";
+export {
+	API_SESSION_TTL_MS,
+	ApiSessionBridge,
+} from "./application/api-session-bridge";
+export type {
+	ApiSessionDatabase,
+	IssuedApiSession,
+} from "./application/api-session-bridge";
 export { InMemoryAccountStore } from "./application/account-store";
 export {
 	JOB_ROLE_NAMES,
