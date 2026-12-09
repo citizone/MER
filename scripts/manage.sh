@@ -367,8 +367,27 @@ http_code() { # $1=url, thêm đối số curl tuỳ chọn ở $@[2..]
     printf '%s' "${out:-000}"
 }
 
+# Sau khi nginx bị tạo lại (vd: update nginx), container cần vài giây để
+# render cấu hình + chạy nginx -t + khởi động xong mới bắt đầu nghe ở
+# $HTTPS_PORT. Kiểm tra sức khoẻ chạy ngay lúc đó sẽ thấy 000/502 oan dù hệ
+# thống không hỏng. Chờ nginx phản hồi HTTP (bất kỳ mã nào — 200/301/302...
+# đều tính là đã nghe; chỉ 000 mới là chưa kết nối được), tối đa ~60s.
+# Hết giờ mà vẫn 000 thì vẫn chạy kiểm tra như thường để báo lỗi thật.
+wait_nginx() {
+    local timeout_s=60 waited=0 code
+    while (( waited < timeout_s )); do
+        code="$(http_code "https://admin.$DOMAIN:$HTTPS_PORT/login" --resolve "admin.$DOMAIN:$HTTPS_PORT:127.0.0.1" -k)"
+        [[ "$code" != "000" ]] && return 0
+        (( waited == 0 )) && info "Đang chờ MER nginx sẵn sàng (tối đa ${timeout_s}s)..."
+        sleep 2; waited=$((waited + 2))
+    done
+    warn "MER nginx chưa phản hồi sau ${timeout_s}s — vẫn kiểm tra tiếp để ghi nhận lỗi."
+    return 0
+}
+
 cmd_health() {
     local fail=0 code
+    wait_nginx
     sect "Lớp 1 — MER nginx trực tiếp (127.0.0.1:$HTTPS_PORT, bỏ qua panel)"
     code="$(http_code "https://$DOMAIN:$HTTPS_PORT/" --resolve "$DOMAIN:$HTTPS_PORT:127.0.0.1" -k)"
     [[ "$code" == "200" ]] && ok "  apex / -> 200" || { err "  apex / -> $code"; fail=1; }
