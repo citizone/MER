@@ -15,6 +15,12 @@ export type {
 	IssuedApiSession,
 } from "./application/api-session-bridge";
 export { InMemoryAccountStore } from "./application/account-store";
+export { MockAccountMailer } from "./application/account-mail";
+export type {
+	AccountMailMessage,
+	AccountMailSendResult,
+	AccountMailer,
+} from "./application/account-mail";
 export {
 	JOB_ROLE_NAMES,
 	JOB_ROLE_PERMISSIONS,

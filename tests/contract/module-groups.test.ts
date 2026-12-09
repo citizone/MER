@@ -576,6 +576,24 @@ export const ROUTE_INVENTORY: Record<string, RouteEntry[]> = {
             "phase-2",
         ),
         route(
+            "POST",
+            "/orgs/:orgId/user-accounts/auth/register",
+            "user-accounts.manage",
+            "phase-2",
+        ),
+        route(
+            "POST",
+            "/orgs/:orgId/user-accounts/auth/forgot-password",
+            "user-accounts.manage",
+            "phase-2",
+        ),
+        route(
+            "POST",
+            "/orgs/:orgId/user-accounts/auth/reset-password",
+            "user-accounts.manage",
+            "phase-2",
+        ),
+        route(
             "GET",
             "/orgs/:orgId/user-accounts/roles",
             "user-accounts.read",

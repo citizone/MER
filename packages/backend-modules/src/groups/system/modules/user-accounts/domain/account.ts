@@ -220,6 +220,10 @@ export interface UserAccount {
 	inviteExpiresAt?: number;
 	verificationTokenHash?: string;
 	verificationExpiresAt?: number;
+	/** SHA-256 of the password-reset token; the token itself is only ever delivered through the mail seam. */
+	passwordResetTokenHash?: string;
+	/** Epoch ms after which the password-reset token is refused. */
+	passwordResetExpiresAt?: number;
 	/** Set on the duplicate when two accounts are merged (USR-02). */
 	mergedIntoId?: string;
 	anonymizedAt?: number;

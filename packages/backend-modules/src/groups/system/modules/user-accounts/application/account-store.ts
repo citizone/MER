@@ -55,10 +55,24 @@ export class InMemoryAccountStore {
 		);
 	}
 
+	findAccountByPasswordResetTokenHash(
+		tenantId: string,
+		tokenHash: string,
+	): UserAccount | undefined {
+		return this.findByTokenHash(
+			tenantId,
+			tokenHash,
+			"passwordResetTokenHash",
+		);
+	}
+
 	private findByTokenHash(
 		tenantId: string,
 		tokenHash: string,
-		field: "inviteTokenHash" | "verificationTokenHash",
+		field:
+			| "inviteTokenHash"
+			| "verificationTokenHash"
+			| "passwordResetTokenHash",
 	): UserAccount | undefined {
 		const normalizedTenant = tenantId.toLowerCase();
 		for (const account of this.accounts.values()) {

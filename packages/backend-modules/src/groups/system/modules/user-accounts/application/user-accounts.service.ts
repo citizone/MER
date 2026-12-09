@@ -41,9 +41,12 @@ import {
 	verifyTotp,
 } from "../domain/totp";
 import { InMemoryAccountStore } from "./account-store";
+import type { AccountMailer } from "./account-mail";
 import type { ApiSessionBridge } from "./api-session-bridge";
 
 const TOKEN_TTL_MS = 24 * 60 * 60 * 1000;
+/** Password-reset tokens live one hour — long enough to reach the mailbox, short enough to bound exposure. */
+const PASSWORD_RESET_TOKEN_TTL_MS = 60 * 60 * 1000;
 const SYSTEM_ACTOR = "system";
 
 /** Result of a successful credential verification (USR-09). */
@@ -134,6 +137,7 @@ export class UserAccountsService {
 		private readonly audit?: AuditStore,
 		private readonly now: () => number = () => Date.now(),
 		private readonly apiSessions?: ApiSessionBridge,
+		private readonly mailer?: AccountMailer,
 	) {}
 
 	private emit(
@@ -370,6 +374,144 @@ export class UserAccountsService {
 		this.emit(account.id, "user-account.activated", account, {
 			via: "email-verification",
 		});
+		return toAccountView(account);
+	}
+
+	/**
+	 * Self-registration from the admin console's public register
+	 * screen. The account is created as staff with the plain `staff`
+	 * role and stays in the module's pending state (`invited` — the
+	 * same non-login-able state every new account starts in): the
+	 * password is set, but verifyCredentials refuses non-active
+	 * accounts with the uniform INVALID_CREDENTIALS, and session
+	 * issuance refuses them outright. The organisation owner activates
+	 * the account from the admin user list (POST :accountId/activate);
+	 * until then the registration grants nothing. Duplicate emails
+	 * follow the module's existing convention (409
+	 * ACCOUNT_EMAIL_TAKEN, shared with invite/registerCustomer): the
+	 * register screen is reached from the org's own admin URL, so the
+	 * enumeration trade-off is accepted here — unlike the reset flow
+	 * below, which is fully uniform.
+	 */
+	registerStaff(
+		tenantId: string,
+		input: { email: string; displayName: string; password: string },
+	): AccountView {
+		this.assertEmailAvailable(tenantId, input.email);
+		const policy = validatePassword(input.password, {
+			email: input.email,
+		});
+		if (!policy.valid)
+			throw new ApiError(
+				"PASSWORD_POLICY_VIOLATION",
+				policy.errors.join("; "),
+				400,
+				policy.errors,
+			);
+		const displayName =
+			typeof input.displayName === "string"
+				? input.displayName.trim()
+				: "";
+		if (!displayName)
+			throw new ApiError(
+				"VALIDATION_ERROR",
+				"displayName must not be empty",
+				400,
+			);
+		const account = this.createAccount({
+			tenantId,
+			kind: "staff",
+			email: input.email,
+			displayName,
+			roles: ["staff"],
+		});
+		this.setPassword(account, input.password);
+		account.updatedAt = this.now();
+		this.store.saveAccount(account);
+		this.emit(account.id, "user-account.registered", account, {
+			kind: "staff",
+			via: "self-registration",
+		});
+		return toAccountView(account);
+	}
+
+	/**
+	 * Forgot password, step 1: ask for a reset link. The response is
+	 * uniform by design — the caller always reports success — so the
+	 * endpoint never reveals whether the email belongs to an account.
+	 * A token is only minted for an account that could actually use
+	 * it (exists, active, has a password): a fresh token replaces any
+	 * previous one, only its SHA-256 hash is stored, and the raw
+	 * token leaves the process exclusively through the mail seam.
+	 */
+	requestPasswordReset(tenantId: string, email: string): void {
+		const account = this.store.findAccountByEmail(
+			tenantId,
+			normalizeEmail(email ?? ""),
+		);
+		if (
+			!account ||
+			account.status !== "active" ||
+			account.password === undefined
+		) {
+			return;
+		}
+		const { token, tokenHash } = createOneTimeToken();
+		account.passwordResetTokenHash = tokenHash;
+		account.passwordResetExpiresAt =
+			this.now() + PASSWORD_RESET_TOKEN_TTL_MS;
+		account.updatedAt = this.now();
+		this.store.saveAccount(account);
+		this.mailer?.send({
+			kind: "password-reset",
+			to: account.email,
+			displayName: account.displayName,
+			resetToken: token,
+			expiresAt: account.passwordResetExpiresAt,
+		});
+		this.emit(account.id, "user-account.password_reset_requested", account);
+	}
+
+	/**
+	 * Forgot password, step 2: exchange the mailed token for a new
+	 * password. The token is single-use (consumed on success), the
+	 * new password passes the same USR-04 policy + reuse checks as a
+	 * password change, and every live session is revoked — in-memory
+	 * sessions here; the controller additionally purges the bridged
+	 * API sessions, following the suspend/close pattern. A pending
+	 * sign-in lockout is cleared: controlling the mailbox is the
+	 * recovery proof the lockout exists to substitute for.
+	 */
+	confirmPasswordReset(
+		tenantId: string,
+		token: string,
+		newPassword: string,
+	): AccountView {
+		const account = this.store.findAccountByPasswordResetTokenHash(
+			tenantId,
+			hashToken(typeof token === "string" ? token : ""),
+		);
+		if (
+			!account ||
+			!account.passwordResetExpiresAt ||
+			account.passwordResetExpiresAt < this.now()
+		) {
+			throw new ApiError(
+				"PASSWORD_RESET_INVALID",
+				"Password reset token is invalid, used or expired",
+				400,
+			);
+		}
+		this.assertPasswordAcceptable(account, newPassword);
+		this.setPassword(account, newPassword);
+		account.passwordResetTokenHash = undefined;
+		account.passwordResetExpiresAt = undefined;
+		account.failedLoginCount = 0;
+		account.lockedUntil = undefined;
+		account.updatedAt = this.now();
+		this.store.saveAccount(account);
+		this.revokeAllSessions(tenantId, account.id);
+		this.emit(account.id, "user-account.password_reset", account);
 		return toAccountView(account);
 	}
 
@@ -703,6 +845,8 @@ export class UserAccountsService {
 		account.status = "closed";
 		account.inviteTokenHash = undefined;
 		account.verificationTokenHash = undefined;
+		account.passwordResetTokenHash = undefined;
+		account.passwordResetExpiresAt = undefined;
 		if (options?.anonymize) {
 			account.email = `anonymized-${account.id}@invalid.local`;
 			account.displayName = "Anonymized user";

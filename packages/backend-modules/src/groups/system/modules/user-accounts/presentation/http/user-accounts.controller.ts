@@ -148,6 +148,63 @@ export class UserAccountsController {
 		return { data: this.accounts.verifyCredentials(orgId, body) };
 	}
 
+	/**
+	 * Public self-registration for the admin console's register
+	 * screen (PUBLIC_ROUTE — it runs before any session exists). The
+	 * service creates the account in the pending (`invited`) state:
+	 * it cannot sign in until the organisation owner activates it
+	 * from the admin user list, so opening this route grants nothing
+	 * by itself.
+	 */
+	@Post("auth/register")
+	@SetMetadata(USER_ACCOUNTS_PERMISSION, "user-accounts.manage")
+	@SetMetadata(PUBLIC_ROUTE, true)
+	async selfRegister(
+		@Param("orgId", new ParseUUIDPipe()) orgId: string,
+		@Body() body: RegisterBody,
+	) {
+		return { data: this.accounts.registerStaff(orgId, body) };
+	}
+
+	/**
+	 * Forgot password, step 1 (PUBLIC_ROUTE). The response is the
+	 * same whatever the email — the service only mints and mails a
+	 * token when an active account actually matches, so the endpoint
+	 * cannot be used to enumerate registered emails.
+	 */
+	@Post("auth/forgot-password")
+	@SetMetadata(USER_ACCOUNTS_PERMISSION, "user-accounts.manage")
+	@SetMetadata(PUBLIC_ROUTE, true)
+	async forgotPassword(
+		@Param("orgId", new ParseUUIDPipe()) orgId: string,
+		@Body() body: { email: string },
+	) {
+		this.accounts.requestPasswordReset(orgId, body?.email);
+		return { data: { accepted: true } };
+	}
+
+	/**
+	 * Forgot password, step 2 (PUBLIC_ROUTE): exchange the mailed
+	 * token for a new password. The service consumes the token and
+	 * revokes the in-memory sessions; the bridged API sessions are
+	 * purged here, following the suspend/close pattern.
+	 */
+	@Post("auth/reset-password")
+	@SetMetadata(USER_ACCOUNTS_PERMISSION, "user-accounts.manage")
+	@SetMetadata(PUBLIC_ROUTE, true)
+	async resetPassword(
+		@Param("orgId", new ParseUUIDPipe()) orgId: string,
+		@Body() body: { token: string; password: string },
+	) {
+		const data = this.accounts.confirmPasswordReset(
+			orgId,
+			body?.token,
+			body?.password,
+		);
+		await this.accounts.purgeApiSessions(orgId, data.id);
+		return { data };
+	}
+
 	/** CORE-10-T1: preview the permission set each role resolves to. */
 	@Get("roles")
 	@SetMetadata(USER_ACCOUNTS_PERMISSION, "user-accounts.read")
