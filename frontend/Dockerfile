@@ -21,7 +21,11 @@
 FROM node:22.22.0-bookworm-slim AS deps
 WORKDIR /app
 COPY package.json package-lock.json ./
-RUN npm ci --legacy-peer-deps --no-audit --no-fund
+# The BuildKit cache mount persists the npm download cache across builds,
+# so a lockfile change re-downloads only the delta instead of all
+# ~1300 packages (docs/deployment.md §12).
+RUN --mount=type=cache,target=/root/.npm \
+    npm ci --legacy-peer-deps --no-audit --no-fund
 
 FROM deps AS build
 ARG NEXT_PUBLIC_MER_API_URL=http://localhost:3001/api/v1

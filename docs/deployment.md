@@ -309,3 +309,45 @@ docker compose -f compose.yaml -f compose.prod.yaml up -d
 Compose recreates only the containers whose configuration changed
 (theirs will show as recreated) and leaves the rest running. Verify
 with `docker stats` or `bash manage.sh status` afterwards.
+
+## 12. Build performance
+
+Why rebuilds used to be slow even though `template_admin/` was never a
+Docker service (audit 2026-12-09; timings measured in a staging workspace
+with a warm pnpm store — the VPS is slower in absolute terms, but the
+proportions hold):
+
+- **The compile steps were never the bottleneck.** Measured locally:
+  `pnpm fetch` ≈ 3 s, `pnpm install --offline` ≈ 1–3 s, the root `tsc`
+  typecheck ≈ 10 s (already scoped: backend apps/packages, `database/`,
+  contract tests — it does not typecheck the whole repo), and the
+  `@mer/web` Next build ≈ 28 s. The frontend admin's own Next build
+  measured ≈ 50 s after the demo-slice prune.
+- **The build context was.** The root `.dockerignore` did not exclude
+  `template_admin/` (2,816 files in the repo, most of them binary demo
+  assets), `frontend/`, or `docs/`, so every monorepo build hashed and
+  transferred all of them, baked two dead trees into the image, and —
+  worst of all — any edit in those trees invalidated the `COPY . .`
+  layer and forced the install + full build to re-run. No Dockerfile
+  reads `template_admin/` from the context: its assets are mirrored into
+  `frontend/` and `apps/web/` on the host by the sync scripts before
+  building. The root `.dockerignore` now excludes `template_admin/`,
+  `frontend/` and `docs/`, and `frontend/` has its own `.dockerignore`.
+- **The install layer was ordered after the source copy.** The deps
+  stage now installs from the workspace manifests only (root + 3 apps +
+  7 packages) before `COPY . .` lands the sources over them, so a
+  source-only change no longer re-runs `pnpm install`.
+- **Downloads now survive cache invalidation.** BuildKit cache mounts
+  persist the pnpm store (`infra/docker/Dockerfile`) and the npm cache
+  (`frontend/Dockerfile`), so a lockfile change downloads only the delta
+  instead of the full dependency set.
+
+Operator notes:
+
+- The **first** build after this change is still cold (new layers, new
+  cache mounts) — judge the improvement from the second build onward.
+- Avoid routine `docker compose build --no-cache` and
+  `docker builder prune`: both throw away the layer + mount caches that
+  make incremental rebuilds fast.
+- Rebuild only what changed (`bash manage.sh update <service>`); a
+  frontend-only change no longer touches the backend image at all.

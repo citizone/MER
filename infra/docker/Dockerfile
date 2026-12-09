@@ -2,7 +2,9 @@
 # MER monorepo image (ARCH-11) — one image, four roles (migrate/api/worker/web).
 # The role is chosen by the compose `command:`; this Dockerfile only builds.
 #
-# Stages: base -> deps (pnpm store fetched from the lockfile only, cacheable)
+# Stages: base -> deps (pnpm store fetched from the lockfile only, cacheable;
+#         install runs on workspace manifests BEFORE sources are copied, so
+#         source-only changes do not re-run it — see docs/deployment.md §12)
 #         -> build (typecheck + web build) -> runtime (fresh slim image).
 #
 # NOTE (production runtime): the api/worker entry points still execute the
@@ -14,15 +16,35 @@
 
 FROM node:22.22.0-bookworm-slim AS base
 WORKDIR /srv
-RUN npm install -g pnpm@10.28.2
+RUN --mount=type=cache,target=/root/.npm \
+    npm install -g pnpm@10.28.2
 
 FROM base AS deps
 # Fetch the pnpm store from the lockfile alone so this layer is reused
-# unless dependencies actually change.
+# unless dependencies actually change. The BuildKit cache mount keeps the
+# store across builds even when a layer is invalidated, so a lockfile
+# change downloads only the delta instead of the full store.
 COPY package.json pnpm-lock.yaml pnpm-workspace.yaml ./
-RUN pnpm fetch --frozen-lockfile
+RUN --mount=type=cache,target=/root/.local/share/pnpm/store \
+    pnpm fetch --frozen-lockfile
+# Install from the workspace MANIFESTS only, before any source is copied.
+# pnpm links the workspace from these manifests; the `COPY . .` below then
+# lands the real sources over them. This keeps the (comparatively slow)
+# install layer valid across source-only changes — previously ANY file
+# change in the context re-ran the install.
+COPY apps/api/package.json ./apps/api/package.json
+COPY apps/web/package.json ./apps/web/package.json
+COPY apps/worker/package.json ./apps/worker/package.json
+COPY packages/api-client/package.json ./packages/api-client/package.json
+COPY packages/backend-modules/package.json ./packages/backend-modules/package.json
+COPY packages/backend-platform/package.json ./packages/backend-platform/package.json
+COPY packages/contracts/package.json ./packages/contracts/package.json
+COPY packages/i18n/package.json ./packages/i18n/package.json
+COPY packages/tooling/package.json ./packages/tooling/package.json
+COPY packages/ui/package.json ./packages/ui/package.json
+RUN --mount=type=cache,target=/root/.local/share/pnpm/store \
+    pnpm install --frozen-lockfile --offline
 COPY . .
-RUN pnpm install --frozen-lockfile --offline
 
 FROM deps AS build
 RUN pnpm build
@@ -30,7 +52,8 @@ RUN pnpm build
 FROM node:22.22.0-bookworm-slim AS runtime
 WORKDIR /srv
 ENV NODE_ENV=production
-RUN npm install -g pnpm@10.28.2
+RUN --mount=type=cache,target=/root/.npm \
+    npm install -g pnpm@10.28.2
 COPY --from=build --chown=node:node /srv ./
 # Never run as root (ARCH-11).
 USER node

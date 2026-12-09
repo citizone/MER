@@ -6,3 +6,22 @@ node_modules
 .env.*
 coverage
 dist
+
+# ── Build-context hygiene (docs/deployment.md §12) ──────────────────────
+# The monorepo image (infra/docker/Dockerfile, context = repo root) only
+# consumes apps/, packages/, database/, tests/ and the root manifests.
+# The trees below are NOT build inputs and are excluded so they are never
+# hashed, transferred, or baked into the image, and so edits in them stop
+# invalidating the backend build cache:
+# - template_admin/ — the Velzon reference template. Its binary assets are
+#   mirrored into frontend/ and apps/web/ ON THE HOST before building by
+#   frontend/scripts/sync-template-assets.sh and
+#   apps/web/scripts/sync-landing-assets.sh; no Dockerfile reads
+#   template_admin/ from the build context.
+# - frontend/ — the admin console ships as its own image
+#   (compose.prod.yaml: context ./frontend, its own .dockerignore).
+# - docs/ — documentation; the docs site serves infra/docs-site through a
+#   host bind mount, not from this image.
+template_admin
+frontend
+docs
