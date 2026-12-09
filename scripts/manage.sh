@@ -1,0 +1,953 @@
+#!/usr/bin/env bash
+# ==============================================================================
+# MER — Trình điều khiển toàn bộ hệ thống Docker Compose (project: mer-cms)
+# ==============================================================================
+# Bản nâng cấp "thông minh & an toàn hơn" của mẫu manage.sh (WECONS):
+#   * status  : một bảng tổng quan — container/health, git, hạn SSL, disk, .env
+#   * deploy  : preflight -> kéo code AN TOÀN -> build -> kiểm tra sức khoẻ 2 lớp
+#   * update  : chỉ build lại dịch vụ ứng với phần code vừa thay đổi
+#   * ssl     : bọc infra/scripts/*; gia hạn xong nạp lại CẢ MER nginx lẫn
+#               nginx của panel (panel đọc cert trực tiếp từ volume)
+#   * backup  : pg_dump ra NGOÀI repo + xoay vòng; restore luôn sao lưu trước
+#
+# NGUYÊN TẮC AN TOÀN (không thương lượng — bài học mất ảnh production của
+# dự án chị em, nơi script cũ chạy git stash + reset --hard):
+#   * KHÔNG BAO GIỜ: git stash | git reset --hard | docker compose down -v
+#     | docker volume rm/prune. Kéo code = fetch + merge --ff-only.
+#   * Cây thư mục có thay đổi chưa commit -> DỪNG, báo rõ, không tự xử lý.
+#   * down / rebuild-clean / restore bắt buộc gõ đúng từ xác nhận.
+#   * Không bao giờ in giá trị bí mật trong .env — chỉ kiểm tra tên khoá.
+#
+# Cấu hình qua biến môi trường (không bắt buộc):
+#   MER_DEPLOY_BRANCH   nhánh deploy            (mặc định: develop)
+#   MER_BACKUP_DIR      thư mục sao lưu         (mặc định: /www/wwwroot/mer-backups)
+#   MER_BACKUP_KEEP     số bản sao lưu giữ lại  (mặc định: 7)
+#   MER_MIN_FREE_GB     disk trống tối thiểu    (mặc định: 5 GB)
+#   MER_DB_ACCESS=1     thêm overlay compose.db-access.yaml (db qua 15432)
+# ==============================================================================
+
+# Không dùng -e: script điều khiển phải tự quyết định lỗi nào là chí mạng,
+# lỗi nào chỉ là cảnh báo (đặc biệt trong menu tương tác và status).
+set -uo pipefail
+
+# --------------------------------------------------------------------------
+# 0. Định vị thư mục dự án + hằng số
+# --------------------------------------------------------------------------
+if [[ -n "${MER_PROJECT_DIR:-}" && -f "${MER_PROJECT_DIR}/compose.yaml" ]]; then
+    PROJECT_DIR="$MER_PROJECT_DIR"
+else
+    _src="${BASH_SOURCE[0]}"
+    while [[ -h "$_src" ]]; do
+        _d="$(cd -P "$(dirname "$_src")" >/dev/null 2>&1 && pwd)"
+        _src="$(readlink "$_src")"
+        [[ "$_src" != /* ]] && _src="$_d/$_src"
+    done
+    PROJECT_DIR="$(cd -P "$(dirname "$_src")/.." >/dev/null 2>&1 && pwd)"
+    unset _src _d
+fi
+cd "$PROJECT_DIR" || { echo "Không vào được thư mục dự án: $PROJECT_DIR" >&2; exit 1; }
+
+DEPLOY_BRANCH="${MER_DEPLOY_BRANCH:-develop}"
+BACKUP_DIR="${MER_BACKUP_DIR:-/www/wwwroot/mer-backups}"
+BACKUP_KEEP="${MER_BACKUP_KEEP:-7}"
+MIN_FREE_GB="${MER_MIN_FREE_GB:-5}"
+UPLOADS_DIR_DEFAULT="/www/wwwroot/mer-uploads"
+PANEL_NGINX_BIN="/www/server/nginx/sbin/nginx"
+PANEL_NGINX_CONF="/www/server/nginx/conf/nginx.conf"
+LE_VOLUME="mer-cms_mer-letsencrypt"
+
+CORE_SERVICES=(db migrate api web worker frontend nginx certbot)
+BUILDABLE_SERVICES=(api worker web frontend)   # có build: trong compose
+RECREATE_ONLY_SERVICES=(db nginx certbot docs pgadmin)
+
+# --------------------------------------------------------------------------
+# 1. Tiện ích hiển thị + xác nhận
+# --------------------------------------------------------------------------
+if [[ -t 1 ]]; then
+    C_OK=$'\033[1;32m'; C_WARN=$'\033[1;33m'; C_ERR=$'\033[1;31m'
+    C_DIM=$'\033[2m'; C_BOLD=$'\033[1m'; C_OFF=$'\033[0m'
+else
+    C_OK=""; C_WARN=""; C_ERR=""; C_DIM=""; C_BOLD=""; C_OFF=""
+fi
+info() { printf '%s\n' "$*"; }
+ok()   { printf '%s✓%s %s\n' "$C_OK" "$C_OFF" "$*"; }
+warn() { printf '%s!%s %s\n' "$C_WARN" "$C_OFF" "$*" >&2; }
+err()  { printf '%s✗%s %s\n' "$C_ERR" "$C_OFF" "$*" >&2; }
+die()  { err "$*"; exit 1; }
+sect() { printf '\n%s── %s %s\n' "$C_BOLD" "$*" "$C_OFF"; }
+
+# Gõ đúng từ xác nhận mới chạy tiếp (cho down / rebuild-clean / restore).
+confirm_typed() {
+    local word="$1" prompt="$2" ans=""
+    printf '%s%s%s\n' "$C_WARN" "$prompt" "$C_OFF" >&2
+    printf 'Gõ đúng "%s" để tiếp tục (Enter = huỷ): ' "$word" >&2
+    read -r ans || true
+    [[ "$ans" == "$word" ]]
+}
+
+# --------------------------------------------------------------------------
+# 2. Truy cập .env — CHỈ theo tên khoá, không bao giờ in giá trị bí mật
+# --------------------------------------------------------------------------
+ENV_FILE="$PROJECT_DIR/.env"
+
+# env_get KEY -> in giá trị (chỉ dùng cho khoá KHÔNG bí mật: DOMAIN, cổng...)
+env_get() {
+    local key="$1" line=""
+    [[ -f "$ENV_FILE" ]] || { printf ''; return 0; }
+    line="$(grep -E "^[[:space:]]*${key}=" "$ENV_FILE" 2>/dev/null | tail -n 1 || true)"
+    [[ -z "$line" ]] && { printf ''; return 0; }
+    line="${line#*=}"
+    line="${line%$'\r'}"
+    # Bỏ cặp nháy bao ngoài nếu có
+    case "$line" in
+        \"*\") line="${line:1:${#line}-2}" ;;
+        \'*\') line="${line:1:${#line}-2}" ;;
+    esac
+    printf '%s' "$line"
+}
+
+# env_present KEY -> 0 nếu khoá tồn tại và có giá trị khác rỗng
+env_present() {
+    [[ -n "$(env_get "$1")" ]]
+}
+
+DOMAIN="$(env_get DOMAIN)";            DOMAIN="${DOMAIN:-mercms.shop}"
+HTTPS_PORT="$(env_get MER_HTTPS_PORT)"; HTTPS_PORT="${HTTPS_PORT:-18443}"
+HTTP_PORT="$(env_get MER_HTTP_PORT)";   HTTP_PORT="${HTTP_PORT:-18080}"
+UPLOADS_DIR="$(env_get MER_UPLOADS_DIR)"; UPLOADS_DIR="${UPLOADS_DIR:-$UPLOADS_DIR_DEFAULT}"
+PG_DB="$(env_get POSTGRES_DB)";        PG_DB="${PG_DB:-mer}"
+PG_USER="$(env_get POSTGRES_USER)";    PG_USER="${PG_USER:-mer}"
+
+# --------------------------------------------------------------------------
+# 3. Docker Compose — luôn dùng đúng bộ file production của MER
+# --------------------------------------------------------------------------
+COMPOSE_FILES=(-f compose.yaml -f compose.prod.yaml)
+if [[ "${MER_DB_ACCESS:-0}" == "1" ]]; then
+    COMPOSE_FILES+=(-f compose.db-access.yaml)
+fi
+dc()          { docker compose "${COMPOSE_FILES[@]}" "$@"; }
+dc_admin()    { dc --profile admin "$@"; }
+dc_docs()     { dc --profile docs "$@"; }
+
+require_docker() {
+    command -v docker >/dev/null 2>&1 || die "Không thấy lệnh docker trên máy này."
+    docker compose version >/dev/null 2>&1 || die "Không thấy Docker Compose v2 (docker compose)."
+    docker info >/dev/null 2>&1 || die "Docker daemon không chạy (hoặc không có quyền). Thử: sudo systemctl start docker"
+}
+
+# Trạng thái health của 1 container (running/healthy/...), rỗng nếu chưa có
+container_state() {
+    docker inspect --format '{{.State.Status}}{{if .State.Health}}/{{.State.Health.Status}}{{end}}' "mer-cms-$1" 2>/dev/null || printf ''
+}
+
+# --------------------------------------------------------------------------
+# 4. Kiểm tra .env (dùng cho status + preflight) — chỉ tên khoá, không giá trị
+# --------------------------------------------------------------------------
+ENV_PROBLEMS=0
+env_sanity() {
+    local quiet="${1:-0}"
+    ENV_PROBLEMS=0
+    if [[ ! -f "$ENV_FILE" ]]; then
+        err ".env: KHÔNG TỒN TẠI — tạo từ .env.production.example rồi điền giá trị thật."
+        ENV_PROBLEMS=$((ENV_PROBLEMS + 1))
+        return 0
+    fi
+    local key
+    for key in DOMAIN POSTGRES_PASSWORD SSL_EMAIL PGADMIN_DEFAULT_PASSWORD; do
+        if ! env_present "$key"; then
+            err ".env: thiếu khoá bắt buộc $key (hoặc đang để trống)"
+            ENV_PROBLEMS=$((ENV_PROBLEMS + 1))
+        fi
+    done
+    # Mật khẩu còn nguyên giá trị mẫu của file example = chưa cấu hình
+    case "$(env_get POSTGRES_PASSWORD)" in
+        CHANGE_ME*) err ".env: POSTGRES_PASSWORD vẫn là giá trị mẫu CHANGE_ME"; ENV_PROBLEMS=$((ENV_PROBLEMS + 1)) ;;
+    esac
+    case "$(env_get PGADMIN_DEFAULT_PASSWORD)" in
+        CHANGE_ME*) err ".env: PGADMIN_DEFAULT_PASSWORD vẫn là giá trị mẫu CHANGE_ME"; ENV_PROBLEMS=$((ENV_PROBLEMS + 1)) ;;
+    esac
+    [[ "$quiet" == "1" ]] && return 0
+    # Các cảnh báo không chặn deploy nhưng ảnh hưởng vận hành:
+    if grep -Eq '^[[:space:]]*NEXT_PUBLIC_BASE_PATH=.+' "$ENV_FILE"; then
+        warn ".env: còn dòng NEXT_PUBLIC_BASE_PATH có giá trị — admin đã bỏ basePath, hãy xoá dòng này rồi build lại frontend."
+    fi
+    if ! env_present NEXT_PUBLIC_MER_ORG_ID; then
+        warn ".env: NEXT_PUBLIC_MER_ORG_ID đang trống — trang admin sẽ báo 'Chưa cấu hình tổ chức'. Chạy: $0 bootstrap"
+    fi
+    local n=0 k
+    for k in BOOTSTRAP_ORG_NAME BOOTSTRAP_ORG_SLUG BOOTSTRAP_ADMIN_NAME BOOTSTRAP_ADMIN_EMAIL BOOTSTRAP_ADMIN_PASSWORD BOOTSTRAP_PACKAGE_TIER; do
+        env_present "$k" && n=$((n + 1))
+    done
+    info "  BOOTSTRAP_*: đã điền $n/6 khoá (chỉ đếm, không hiển thị giá trị)"
+    local perm
+    perm="$(stat -c '%a' "$ENV_FILE" 2>/dev/null || stat -f '%Lp' "$ENV_FILE" 2>/dev/null || echo '?')"
+    if [[ "$perm" != "600" ]]; then
+        warn ".env: quyền file đang là $perm — nên chmod 600 .env vì file chứa mật khẩu."
+    fi
+    return 0
+}
+
+# --------------------------------------------------------------------------
+# 5. Git an toàn — fetch + ff-only, cây bẩn là dừng. KHÔNG stash/reset.
+# --------------------------------------------------------------------------
+git_dirty_tracked() { [[ -n "$(git status --porcelain --untracked-files=no 2>/dev/null)" ]]; }
+git_untracked()     { git status --porcelain --untracked-files=normal 2>/dev/null | grep -c '^??' || true; }
+
+# safe_pull: kéo code mới nhất của $DEPLOY_BRANCH.
+# Đặt biến toàn cục: PULL_CHANGED (0/1), PULL_OLD, PULL_NEW, PULL_FILES (ds file đổi)
+PULL_CHANGED=0; PULL_OLD=""; PULL_NEW=""; PULL_FILES=""
+safe_pull() {
+    git rev-parse --git-dir >/dev/null 2>&1 || die "Thư mục dự án không phải git working tree."
+    local branch
+    branch="$(git rev-parse --abbrev-ref HEAD 2>/dev/null || echo '?')"
+    [[ "$branch" == "$DEPLOY_BRANCH" ]] || die "Đang ở nhánh '$branch', không phải nhánh deploy '$DEPLOY_BRANCH'. Dừng để tránh kéo nhầm code."
+    if git_dirty_tracked; then
+        err "Cây thư mục có thay đổi CHƯA COMMIT (file tracked):"
+        git status --porcelain --untracked-files=no | sed 's/^/    /' >&2
+        die "Dừng. Script KHÔNG tự stash/reset — hãy commit hoặc tự xử lý các thay đổi trên rồi chạy lại."
+    fi
+    local nu
+    nu="$(git_untracked)"
+    [[ "$nu" != "0" ]] && warn "Có $nu file untracked (không ảnh hưởng pull ff-only, script không đụng vào chúng)."
+    info ">> git fetch origin $DEPLOY_BRANCH ..."
+    git fetch --quiet origin "$DEPLOY_BRANCH" || die "git fetch thất bại (mạng/ quyền truy cập remote?). Không thay đổi gì thêm."
+    PULL_OLD="$(git rev-parse HEAD)"
+    PULL_NEW="$(git rev-parse "origin/$DEPLOY_BRANCH")"
+    if [[ "$PULL_OLD" == "$PULL_NEW" ]]; then
+        PULL_CHANGED=0; PULL_FILES=""
+        ok "Code đã ở bản mới nhất ($DEPLOY_BRANCH @ ${PULL_OLD:0:8})."
+        return 0
+    fi
+    if ! git merge-base --is-ancestor "$PULL_OLD" "$PULL_NEW"; then
+        die "Lịch sử git đã PHÂN KỲ (local $PULL_OLD không phải tổ tiên của origin/$DEPLOY_BRANCH). Dừng — cần người xem xét thủ công, script không tự merge/reset."
+    fi
+    PULL_FILES="$(git diff --name-only "$PULL_OLD" "$PULL_NEW")"
+    git merge --ff-only "origin/$DEPLOY_BRANCH" >/dev/null || die "git merge --ff-only thất bại. Không thay đổi trạng thái container nào."
+    PULL_CHANGED=1
+    ok "Đã kéo code: ${PULL_OLD:0:8} -> ${PULL_NEW:0:8} ($(printf '%s\n' "$PULL_FILES" | grep -c . || true) file thay đổi)"
+}
+
+# Ánh xạ file thay đổi -> dịch vụ cần build/tạo lại.
+# In ra danh sách dịch vụ, mỗi dòng 1 tên, đã khử trùng lặp.
+services_for_changes() {
+    local files="$1" f
+    printf '%s\n' "$files" | while IFS= read -r f; do
+        [[ -z "$f" ]] && continue
+        case "$f" in
+            frontend/*) echo frontend ;;
+            apps/*|packages/*|infra/docker/*|package.json|pnpm-lock.yaml|pnpm-workspace.yaml|tsconfig.json|tsconfig.*.json)
+                echo api; echo worker; echo web ;;
+            infra/nginx/*) echo nginx ;;
+            infra/docs-site/*) echo docs ;;
+            infra/postgres/*) echo db ;;
+            compose.yaml|compose.prod.yaml|compose.db-access.yaml) echo __ALL__ ;;
+            *) : ;;  # docs/, infra/scripts/, scripts/, *.md... không ảnh hưởng container
+        esac
+    done | sort -u
+}
+
+is_buildable() { local s; for s in "${BUILDABLE_SERVICES[@]}"; do [[ "$s" == "$1" ]] && return 0; done; return 1; }
+
+# Chờ các dịch vụ lên trạng thái healthy (tối đa ~$1 giây), bỏ qua dịch vụ
+# không có healthcheck (db có, certbot/migrate không chờ).
+wait_healthy() {
+    local timeout_s="${1:-180}" waited=0 svc state pending
+    while (( waited < timeout_s )); do
+        pending=0
+        for svc in api web frontend db; do
+            state="$(container_state "$svc")"
+            case "$state" in
+                running/healthy|running) : ;;
+                "") : ;;  # chưa tạo container -> không chặn (vd frontend chưa bật)
+                *) pending=1 ;;
+            esac
+        done
+        (( pending == 0 )) && return 0
+        sleep 5; waited=$((waited + 5))
+    done
+    warn "Hết thời gian chờ healthy (${timeout_s}s) — xem chi tiết ở bước kiểm tra sức khoẻ."
+    return 1
+}
+
+# --------------------------------------------------------------------------
+# 6. status — bảng tổng quan một màn hình
+# --------------------------------------------------------------------------
+cert_file_path() {
+    local mp
+    mp="$(docker volume inspect --format '{{.Mountpoint}}' "$LE_VOLUME" 2>/dev/null || true)"
+    [[ -z "$mp" ]] && mp="/var/lib/docker/volumes/${LE_VOLUME}/_data"
+    printf '%s/live/%s/fullchain.pem' "$mp" "$DOMAIN"
+}
+
+cmd_status() {
+    require_docker
+    sect "MER — trạng thái tổng quan"
+    info "Thư mục: $PROJECT_DIR"
+
+    sect "Git"
+    local branch head ahead behind
+    branch="$(git rev-parse --abbrev-ref HEAD 2>/dev/null || echo '?')"
+    head="$(git rev-parse --short HEAD 2>/dev/null || echo '?')"
+    ahead=0; behind=0
+    if git rev-parse "origin/$DEPLOY_BRANCH" >/dev/null 2>&1; then
+        read -r ahead behind <<< "$(git rev-list --left-right --count "HEAD...origin/$DEPLOY_BRANCH" 2>/dev/null || echo '0 0')"
+    fi
+    info "  Nhánh: $branch @ $head (so với origin/$DEPLOY_BRANCH theo lần fetch gần nhất: ahead $ahead, behind $behind)"
+    if git_dirty_tracked; then
+        warn "  Cây thư mục có thay đổi chưa commit — deploy/update sẽ dừng ở preflight."
+    else
+        ok "  Cây thư mục sạch."
+    fi
+
+    sect "Containers (project mer-cms)"
+    local svc state
+    for svc in "${CORE_SERVICES[@]}" docs pgadmin; do
+        state="$(container_state "$svc")"
+        if [[ -z "$state" ]]; then
+            printf '  %-10s %s\n' "$svc" "(chưa tạo)"
+        elif [[ "$state" == *unhealthy* ]]; then
+            printf '  %-10s %s%s%s\n' "$svc" "$C_ERR" "$state" "$C_OFF"
+        else
+            printf '  %-10s %s\n' "$svc" "$state"
+        fi
+    done
+
+    sect "SSL (wildcard *.$DOMAIN)"
+    local cf; cf="$(cert_file_path)"
+    if [[ -r "$cf" ]]; then
+        local end issuer days epoch now
+        end="$(openssl x509 -noout -enddate -in "$cf" 2>/dev/null | cut -d= -f2 || true)"
+        issuer="$(openssl x509 -noout -issuer -in "$cf" 2>/dev/null | sed 's/^issuer=//' || true)"
+        if [[ -n "$end" ]]; then
+            epoch="$(date -d "$end" +%s 2>/dev/null || echo 0)"; now="$(date +%s)"
+            days=$(( (epoch - now) / 86400 ))
+            if (( days < 0 )); then err "  Chứng chỉ ĐÃ HẾT HẠN ($end). Gia hạn ngay: $0 ssl renew"
+            elif (( days <= 30 )); then warn "  Còn $days ngày (hết hạn $end) — nên gia hạn: $0 ssl renew"
+            else ok "  Còn $days ngày (hết hạn $end)"; fi
+            info "  Issuer: $issuer"
+        else
+            warn "  Không đọc được ngày hết hạn từ $cf"
+        fi
+    else
+        warn "  Chưa đọc được file cert ($cf) — cert chưa cấp hoặc cần quyền root để đọc volume."
+    fi
+
+    sect "Disk"
+    if [[ -d "$UPLOADS_DIR" ]]; then
+        info "  Uploads ($UPLOADS_DIR): $(du -sh "$UPLOADS_DIR" 2>/dev/null | cut -f1 || echo '?')"
+    else
+        warn "  Thư mục uploads chưa tồn tại: $UPLOADS_DIR"
+    fi
+    local vol mp sz
+    for vol in mer-cms_mer-db mer-cms_mer-letsencrypt mer-cms_mer-certbot-www mer-cms_mer-nginx-signal mer-cms_mer-pgadmin; do
+        mp="$(docker volume inspect --format '{{.Mountpoint}}' "$vol" 2>/dev/null || true)"
+        if [[ -n "$mp" ]]; then
+            sz="$(du -sh "$mp" 2>/dev/null | cut -f1 || echo 'n/a (cần root)')"
+            info "  Volume $vol: $sz"
+        fi
+    done
+    info "  Ổ đĩa ($PROJECT_DIR): $(df -h "$PROJECT_DIR" 2>/dev/null | awk 'NR==2 {print $4 " trống / " $2 " (" $5 " đã dùng)"}')"
+
+    sect ".env"
+    env_sanity 0
+    if (( ENV_PROBLEMS > 0 )); then
+        err "  Có $ENV_PROBLEMS vấn đề cấu hình ở trên."
+    else
+        ok "  Các khoá bắt buộc đều có mặt."
+    fi
+}
+
+# --------------------------------------------------------------------------
+# 7. health — kiểm tra 2 lớp, quy trách nhiệm rõ lớp nào hỏng
+# --------------------------------------------------------------------------
+http_code() { # $1=url, thêm đối số curl tuỳ chọn ở $@[2..]
+    local url="$1"; shift
+    local out
+    out="$(curl -s -o /dev/null -w '%{http_code}' --max-time 15 "$@" "$url" 2>/dev/null || true)"
+    printf '%s' "${out:-000}"
+}
+
+cmd_health() {
+    local fail=0 code
+    sect "Lớp 1 — MER nginx trực tiếp (127.0.0.1:$HTTPS_PORT, bỏ qua panel)"
+    code="$(http_code "https://$DOMAIN:$HTTPS_PORT/" --resolve "$DOMAIN:$HTTPS_PORT:127.0.0.1" -k)"
+    [[ "$code" == "200" ]] && ok "  apex / -> 200" || { err "  apex / -> $code"; fail=1; }
+    code="$(http_code "https://api.$DOMAIN:$HTTPS_PORT/api/v1/health" --resolve "api.$DOMAIN:$HTTPS_PORT:127.0.0.1" -k)"
+    [[ "$code" == "200" ]] && ok "  api /api/v1/health -> 200" || { err "  api /api/v1/health -> $code"; fail=1; }
+    code="$(http_code "https://admin.$DOMAIN:$HTTPS_PORT/login" --resolve "admin.$DOMAIN:$HTTPS_PORT:127.0.0.1" -k)"
+    [[ "$code" == "200" ]] && ok "  admin /login -> 200" || { err "  admin /login -> $code"; fail=1; }
+    local layer1=$fail
+
+    sect "Lớp 2 — Public qua panel nginx (80/443)"
+    code="$(http_code "https://$DOMAIN/")"
+    [[ "$code" == "200" ]] && ok "  https://$DOMAIN/ -> 200" || { err "  https://$DOMAIN/ -> $code"; fail=1; }
+    code="$(http_code "https://api.$DOMAIN/api/v1/health")"
+    [[ "$code" == "200" ]] && ok "  https://api.$DOMAIN/api/v1/health -> 200" || { err "  https://api.$DOMAIN/api/v1/health -> $code"; fail=1; }
+    code="$(http_code "https://admin.$DOMAIN/login")"
+    [[ "$code" == "200" ]] && ok "  https://admin.$DOMAIN/login -> 200" || { err "  https://admin.$DOMAIN/login -> $code"; fail=1; }
+
+    sect "Kết luận"
+    if (( fail == 0 )); then
+        ok "Cả 2 lớp đều khoẻ."
+    elif (( layer1 != 0 )); then
+        err "Hỏng ở LỚP 1 (stack MER / MER nginx). Kiểm tra: $0 ps ; $0 logs nginx ; $0 logs api"
+    else
+        err "Lớp 1 khoẻ nhưng LỚP 2 hỏng -> lỗi ở panel gateway (aaPanel nginx -> 127.0.0.1:$HTTPS_PORT). Kiểm tra vhost panel + cert panel đọc từ volume $LE_VOLUME, rồi reload panel nginx."
+    fi
+    return $fail
+}
+
+# --------------------------------------------------------------------------
+# 8. deploy / update
+# --------------------------------------------------------------------------
+preflight() {
+    require_docker
+    sect "Preflight"
+    local avail_kb avail_gb
+    avail_kb="$(df -Pk "$PROJECT_DIR" 2>/dev/null | awk 'NR==2 {print $4}')"
+    avail_gb=$(( ${avail_kb:-0} / 1024 / 1024 ))
+    if (( avail_gb < MIN_FREE_GB )); then
+        die "Disk chỉ còn ${avail_gb}GB trống (< ${MIN_FREE_GB}GB tối thiểu). Dọn disk trước khi deploy (ảnh docker cũ: docker image prune — KHÔNG prune volume)."
+    fi
+    ok "Disk trống: ${avail_gb}GB"
+    env_sanity 0
+    (( ENV_PROBLEMS == 0 )) || die "Preflight dừng: .env còn $ENV_PROBLEMS vấn đề bắt buộc (xem ở trên)."
+    if git_dirty_tracked; then
+        err "Cây thư mục có thay đổi chưa commit:"
+        git status --porcelain --untracked-files=no | sed 's/^/    /' >&2
+        die "Preflight dừng: script không tự stash/commit. Xử lý các thay đổi trên rồi chạy lại."
+    fi
+    ok "Cây thư mục sạch, .env đạt yêu cầu."
+}
+
+# Build (nếu có build:) + tạo lại các dịch vụ trong danh sách $1 (mỗi dòng 1 tên)
+apply_services() {
+    local svcs="$1" build_list=() plain_list=() s
+    while IFS= read -r s; do
+        [[ -z "$s" ]] && continue
+        if is_buildable "$s"; then build_list+=("$s"); else plain_list+=("$s"); fi
+    done <<< "$svcs"
+    if (( ${#build_list[@]} > 0 )); then
+        info ">> Build: ${build_list[*]}"
+        dc build "${build_list[@]}" || die "Build thất bại: ${build_list[*]}"
+        # Backend dùng chung 1 image: chạy migrate một lần trước khi up api
+        local b
+        for b in "${build_list[@]}"; do
+            if [[ "$b" == "api" || "$b" == "worker" || "$b" == "web" ]]; then
+                info ">> Chạy migrate (one-shot) bằng image mới..."
+                dc run --rm migrate || die "Migrate thất bại — KHÔNG up dịch vụ mới. Kiểm tra log migrate ở trên."
+                break
+            fi
+        done
+        info ">> Up: ${build_list[*]}"
+        dc up -d "${build_list[@]}" || die "Up thất bại: ${build_list[*]}"
+    fi
+    if (( ${#plain_list[@]} > 0 )); then
+        local normal=() p
+        for p in "${plain_list[@]}"; do
+            if [[ "$p" == "docs" ]]; then
+                info ">> Up: docs (profile docs)"
+                dc_docs up -d docs || die "Up docs thất bại."
+            elif [[ "$p" == "pgadmin" ]]; then
+                info ">> Up: pgadmin (profile admin)"
+                dc_admin up -d pgadmin || die "Up pgadmin thất bại."
+            else
+                normal+=("$p")
+            fi
+        done
+        if (( ${#normal[@]} > 0 )); then
+            info ">> Tạo lại (không build): ${normal[*]}"
+            dc up -d --force-recreate "${normal[@]}" || die "Tạo lại thất bại: ${normal[*]}"
+        fi
+    fi
+}
+
+cmd_deploy() {
+    sect "DEPLOY toàn diện — MER (mer-cms)"
+    preflight
+    safe_pull
+    info ">> Build toàn bộ dịch vụ có image tự build..."
+    dc build || die "Build toàn cục thất bại."
+    info ">> Chạy migrate (one-shot)..."
+    dc run --rm migrate || die "Migrate thất bại — dừng deploy."
+    info ">> Up toàn bộ stack..."
+    dc up -d || die "Up stack thất bại."
+    wait_healthy 240 || true
+    cmd_health || die "Deploy xong nhưng kiểm tra sức khoẻ THẤT BẠI (xem quy trách nhiệm ở trên)."
+    ok "DEPLOY HOÀN TẤT."
+}
+
+cmd_update() {
+    local target="${1:-}"
+    sect "UPDATE thông minh — MER (mer-cms)"
+    preflight
+    safe_pull
+    if [[ -n "$target" ]]; then
+        validate_service "$target" || die "Dịch vụ không hợp lệ: $target (hợp lệ: ${CORE_SERVICES[*]} docs pgadmin)"
+        info ">> Cập nhật riêng dịch vụ: $target"
+        apply_services "$target"
+    elif (( PULL_CHANGED == 0 )); then
+        info "Không có commit mới — bỏ qua build. Vẫn kiểm tra sức khoẻ:"
+        cmd_health || die "Kiểm tra sức khoẻ thất bại."
+        ok "Đã ở bản mới nhất."
+        return 0
+    else
+        local svcs
+        svcs="$(services_for_changes "$PULL_FILES")"
+        if [[ "$svcs" == *__ALL__* ]]; then
+            info ">> Compose thay đổi -> build + up toàn bộ stack."
+            dc build || die "Build toàn cục thất bại."
+            dc run --rm migrate || die "Migrate thất bại."
+            dc up -d || die "Up stack thất bại."
+        elif [[ -z "$svcs" ]]; then
+            info ">> Commit mới chỉ chạm docs/scripts/cấu hình không thuộc container nào — không cần build lại."
+            dc up -d >/dev/null 2>&1 || true   # hội tụ trạng thái compose nếu có lệch
+        else
+            info ">> Dịch vụ bị ảnh hưởng bởi thay đổi code: $(printf '%s' "$svcs" | paste -sd' ' -)"
+            apply_services "$svcs"
+        fi
+    fi
+    wait_healthy 240 || true
+    cmd_health || die "Update xong nhưng kiểm tra sức khoẻ THẤT BẠI (xem quy trách nhiệm ở trên)."
+    ok "UPDATE HOÀN TẤT."
+}
+
+# --------------------------------------------------------------------------
+# 9. SSL — bọc infra/scripts/*; sau gia hạn nạp lại CẢ 2 lớp nginx
+# --------------------------------------------------------------------------
+reload_mer_nginx() {
+    dc exec -T nginx nginx -s reload >/dev/null 2>&1 && ok "Đã reload MER nginx." || warn "Không reload được MER nginx qua exec (container chưa chạy?) — nginx watcher cũng tự reload trong ~1 phút nhờ volume signal."
+}
+reload_panel_nginx() {
+    if [[ -x "$PANEL_NGINX_BIN" ]]; then
+        if "$PANEL_NGINX_BIN" -t -c "$PANEL_NGINX_CONF" >/dev/null 2>&1; then
+            "$PANEL_NGINX_BIN" -s reload -c "$PANEL_NGINX_CONF" >/dev/null 2>&1 \
+                && ok "Đã reload panel nginx (nó đọc cert trực tiếp từ volume $LE_VOLUME nên bước này bắt buộc sau gia hạn)." \
+                || warn "Reload panel nginx thất bại — chạy tay: $PANEL_NGINX_BIN -s reload -c $PANEL_NGINX_CONF"
+        else
+            warn "Panel nginx config test KHÔNG đạt — bỏ qua reload. Kiểm tra: $PANEL_NGINX_BIN -t -c $PANEL_NGINX_CONF"
+        fi
+    else
+        info "Không thấy panel nginx ($PANEL_NGINX_BIN) trên máy này — bỏ qua lớp panel."
+    fi
+}
+
+cmd_ssl() {
+    local sub="${1:-check}"; shift || true
+    case "$sub" in
+        init)
+            info ">> Cấp chứng chỉ wildcard lần đầu (DNS-01): infra/scripts/init-ssl-wildcard.sh $*"
+            bash infra/scripts/init-ssl-wildcard.sh "$@" || die "init-ssl-wildcard.sh thất bại (xem lỗi ở trên)."
+            reload_mer_nginx; reload_panel_nginx
+            cmd_ssl check
+            ;;
+        renew)
+            info ">> Gia hạn wildcard: infra/scripts/renew-ssl.sh --wildcard"
+            info "   (script đó tự reload MER nginx; manage.sh reload thêm panel nginx)"
+            bash infra/scripts/renew-ssl.sh --wildcard || die "Gia hạn thất bại. Nếu .env để CERTBOT_DNS_PLUGIN=manual: lineage manual KHÔNG tự gia hạn được — chạy '$0 ssl init' để cấp lại, hoặc đổi sang plugin DNS."
+            reload_panel_nginx
+            ok "Gia hạn xong."
+            ;;
+        check)
+            bash infra/scripts/renew-ssl.sh --check-all || true
+            local cf; cf="$(cert_file_path)"
+            if [[ -r "$cf" ]]; then
+                sect "Chứng chỉ trong volume ($cf)"
+                openssl x509 -noout -issuer -subject -dates -in "$cf" 2>/dev/null | sed 's/^/  /' || true
+                openssl x509 -noout -ext subjectAltName -in "$cf" 2>/dev/null | sed 's/^/  /' || true
+            fi
+            ;;
+        *) die "ssl: dùng init | renew | check" ;;
+    esac
+}
+
+# --------------------------------------------------------------------------
+# 10. bootstrap — tạo tổ chức + owner đầu tiên từ BOOTSTRAP_* trong .env
+# --------------------------------------------------------------------------
+cmd_bootstrap() {
+    require_docker
+    sect "Bootstrap tổ chức đầu tiên"
+    local missing=() k
+    for k in BOOTSTRAP_ORG_NAME BOOTSTRAP_ADMIN_EMAIL BOOTSTRAP_ADMIN_PASSWORD; do
+        env_present "$k" || missing+=("$k")
+    done
+    if (( ${#missing[@]} > 0 )); then
+        die "Thiếu các khoá BOOTSTRAP bắt buộc trong .env: ${missing[*]} (chỉ báo tên khoá). Điền đủ rồi chạy lại — mật khẩu tự đặt trên server, không gửi qua chat."
+    fi
+    ok "BOOTSTRAP_* bắt buộc đã có mặt (không hiển thị giá trị)."
+    info ">> Tạo lại api để bootstrap chạy..."
+    dc up -d --force-recreate api || die "Không tạo lại được api."
+    info ">> Chờ dòng [bootstrap] trong log api (tối đa ~90s)..."
+    local line="" i
+    for i in $(seq 1 18); do
+        line="$(dc logs --no-color api 2>/dev/null | grep '\[bootstrap\]' | tail -n 2 || true)"
+        [[ -n "$line" ]] && break
+        sleep 5
+    done
+    if [[ -z "$line" ]]; then
+        warn "Chưa thấy dòng [bootstrap] trong log. Xem trực tiếp: $0 logs api"
+        return 1
+    fi
+    printf '%s\n' "$line" | sed 's/^/  /'
+    local org_id
+    org_id="$(printf '%s\n' "$line" | grep -oE '[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}' | head -n 1 || true)"
+    if [[ -n "$org_id" ]]; then
+        sect "Bước tiếp theo (bắt buộc để admin đăng nhập được)"
+        info "  1) Ghi vào .env:  NEXT_PUBLIC_MER_ORG_ID=$org_id"
+        info "  2) Build lại frontend (NEXT_PUBLIC_* được nhúng lúc build):"
+        info "       $0 rebuild frontend"
+        info "  3) Mở https://admin.$DOMAIN/login và đăng nhập bằng BOOTSTRAP_ADMIN_EMAIL + mật khẩu đã đặt; lần đầu sẽ phải cài TOTP (MFA)."
+    else
+        warn "Không tách được org id từ log — nếu log báo tổ chức đã tồn tại, bootstrap không chạy lại; xem docs/runbooks/first-run-bootstrap.md."
+    fi
+}
+
+# --------------------------------------------------------------------------
+# 11. backup / backups / restore
+# --------------------------------------------------------------------------
+cmd_backup() {
+    require_docker
+    mkdir -p "$BACKUP_DIR" 2>/dev/null || die "Không tạo được thư mục sao lưu: $BACKUP_DIR"
+    local ts file
+    ts="$(date +%Y%m%d-%H%M%S)"
+    file="$BACKUP_DIR/mer-$ts.sql.gz"
+    info ">> pg_dump $PG_DB (qua container db) -> $file"
+    if ! dc exec -T db pg_dump -U "$PG_USER" -d "$PG_DB" 2>/dev/null | gzip -c > "$file"; then
+        rm -f "$file"
+        die "pg_dump thất bại — đã xoá file dở. Kiểm tra container db: $0 ps"
+    fi
+    [[ -s "$file" ]] || { rm -f "$file"; die "File sao lưu rỗng — coi như thất bại, đã xoá."; }
+    ok "Đã sao lưu: $file ($(du -h "$file" | cut -f1))"
+    # Xoay vòng: chỉ giữ $BACKUP_KEEP bản mới nhất theo mẫu tên của chính script
+    local -a files=()
+    mapfile -t files < <(ls -1t "$BACKUP_DIR"/mer-*.sql.gz 2>/dev/null || true)
+    if (( ${#files[@]} > BACKUP_KEEP )); then
+        local old
+        for old in "${files[@]:BACKUP_KEEP}"; do
+            info "  Xoá bản cũ quá hạn giữ: $old"
+            rm -f "$old"
+        done
+    fi
+    LAST_BACKUP_FILE="$file"
+}
+
+cmd_backups() {
+    sect "Các bản sao lưu trong $BACKUP_DIR (giữ tối đa $BACKUP_KEEP bản)"
+    if ls "$BACKUP_DIR"/mer-*.sql.gz >/dev/null 2>&1; then
+        ls -1t "$BACKUP_DIR"/mer-*.sql.gz | while IFS= read -r f; do
+            printf '  %s  (%s)\n' "$f" "$(du -h "$f" | cut -f1)"
+        done
+    else
+        info "  (chưa có bản nào — chạy: $0 backup)"
+    fi
+}
+
+cmd_restore() {
+    local file="${1:-}"
+    require_docker
+    [[ -n "$file" && -f "$file" ]] || die "restore: cần đường dẫn file sao lưu tồn tại. Xem danh sách: $0 backups"
+    case "$file" in *.sql.gz) : ;; *) die "restore: chỉ nhận file .sql.gz do '$0 backup' tạo ra." ;; esac
+    sect "KHÔI PHỤC DATABASE từ $file"
+    warn "Thao tác này GHI ĐÈ dữ liệu hiện tại của database $PG_DB."
+    confirm_typed "restore" "Để an toàn, script sẽ tự sao lưu trạng thái hiện tại TRƯỚC khi khôi phục." || { info "Đã huỷ."; return 0; }
+    cmd_backup
+    info ">> Đang khôi phục (bản trước-khôi-phục: $LAST_BACKUP_FILE)..."
+    if gunzip -c "$file" | dc exec -T db psql -q -U "$PG_USER" -d "$PG_DB" >/dev/null; then
+        ok "Khôi phục xong. Nên chạy: $0 health"
+    else
+        die "Khôi phục LỖI giữa chừng — database có thể đang dở dang. Bản trước-khôi-phục: $LAST_BACKUP_FILE"
+    fi
+}
+
+# --------------------------------------------------------------------------
+# 12. Lệnh hằng ngày
+# --------------------------------------------------------------------------
+validate_service() {
+    local s="$1" v
+    for v in "${CORE_SERVICES[@]}" docs pgadmin; do [[ "$v" == "$s" ]] && return 0; done
+    return 1
+}
+
+# up 1 dịch vụ, tôn trọng profile
+svc_up() {
+    case "$1" in
+        docs) dc_docs up -d docs ;;
+        pgadmin) dc_admin up -d pgadmin ;;
+        migrate) dc run --rm migrate ;;
+        *) dc up -d "$1" ;;
+    esac
+}
+
+cmd_up() {
+    require_docker
+    local svc="${1:-}"
+    if [[ -z "$svc" ]]; then
+        info ">> Up toàn bộ stack (profile docs/pgadmin không tự bật)..."
+        dc up -d
+    else
+        validate_service "$svc" || die "Dịch vụ không hợp lệ: $svc"
+        svc_up "$svc"
+    fi
+}
+
+cmd_down() {
+    require_docker
+    sect "Dừng toàn bộ stack"
+    info "Volumes mer-cms_* và thư mục uploads ($UPLOADS_DIR) KHÔNG bị đụng vào — lệnh này không có -v và script không bao giờ thêm -v."
+    confirm_typed "down" "Toàn bộ container của MER sẽ dừng." || { info "Đã huỷ."; return 0; }
+    dc down
+    ok "Đã dừng. Bật lại: $0 up"
+}
+
+cmd_restart() {
+    require_docker
+    local svc="${1:-}"
+    if [[ -z "$svc" ]]; then dc restart; else
+        validate_service "$svc" || die "Dịch vụ không hợp lệ: $svc"
+        case "$svc" in
+            docs) dc_docs restart docs ;;
+            pgadmin) dc_admin restart pgadmin ;;
+            *) dc restart "$svc" ;;
+        esac
+    fi
+}
+
+cmd_stop() {
+    require_docker
+    local svc="${1:-}"
+    [[ -n "$svc" ]] || die "stop: cần tên dịch vụ. Dừng toàn bộ thì dùng: $0 down"
+    validate_service "$svc" || die "Dịch vụ không hợp lệ: $svc"
+    case "$svc" in
+        docs) dc_docs stop docs ;;
+        pgadmin) dc_admin stop pgadmin ;;
+        *) dc stop "$svc" ;;
+    esac
+}
+
+cmd_ps() { require_docker; dc ps "$@"; }
+
+cmd_logs() {
+    require_docker
+    local svc="${1:-}"; [[ $# -gt 0 ]] && shift
+    if [[ -z "$svc" ]]; then
+        dc logs -f --tail=200 "$@"
+    else
+        validate_service "$svc" || die "Dịch vụ không hợp lệ: $svc"
+        case "$svc" in
+            docs) dc_docs logs -f --tail=200 docs "$@" ;;
+            pgadmin) dc_admin logs -f --tail=200 pgadmin "$@" ;;
+            *) dc logs -f --tail=200 "$svc" "$@" ;;
+        esac
+    fi
+}
+
+cmd_shell() {
+    require_docker
+    local svc="${1:-}"
+    [[ -n "$svc" ]] || die "shell: cần tên dịch vụ (vd: $0 shell api ; $0 shell db)"
+    validate_service "$svc" || die "Dịch vụ không hợp lệ: $svc"
+    if [[ "$svc" == "db" ]]; then
+        info ">> psql vào $PG_DB (gõ \\q để thoát)"
+        dc exec db psql -U "$PG_USER" -d "$PG_DB"
+    elif [[ "$svc" == "docs" ]]; then
+        dc_docs exec docs sh
+    elif [[ "$svc" == "pgadmin" ]]; then
+        dc_admin exec pgadmin sh
+    else
+        dc exec "$svc" sh
+    fi
+}
+
+cmd_rebuild() {
+    require_docker
+    local svc="${1:-}"
+    [[ -n "$svc" ]] || die "rebuild: cần tên dịch vụ (vd: $0 rebuild frontend)"
+    validate_service "$svc" || die "Dịch vụ không hợp lệ: $svc"
+    apply_services "$svc"
+    wait_healthy 180 || true
+    ok "Đã rebuild: $svc"
+}
+
+cmd_rebuild_clean() {
+    require_docker
+    local target="${1:-all}" svcs
+    case "$target" in
+        all) svcs="$(printf '%s\n' "${BUILDABLE_SERVICES[@]}")" ;;
+        app) svcs="$(printf '%s\n' api worker web frontend)" ;;
+        *) validate_service "$target" || die "rebuild-clean: đích không hợp lệ: $target (all | app | <dịch vụ>)"
+           svcs="$target" ;;
+    esac
+    sect "REBUILD SẠCH (--no-cache): $(printf '%s' "$svcs" | paste -sd' ' -)"
+    info "BẢO TOÀN 100%: mọi volume mer-cms_* (gồm mer-cms_mer-db, mer-cms_mer-letsencrypt)"
+    info "và thư mục uploads ngoài repo ($UPLOADS_DIR) — lệnh này không xoá volume, không down -v."
+    confirm_typed "rebuild-clean" "Build lại từ đầu sẽ tốn thời gian và container đích tạm dừng." || { info "Đã huỷ."; return 0; }
+    local build_list=() s
+    while IFS= read -r s; do [[ -n "$s" ]] && is_buildable "$s" && build_list+=("$s"); done <<< "$svcs"
+    if (( ${#build_list[@]} > 0 )); then
+        dc build --no-cache "${build_list[@]}" || die "Build --no-cache thất bại."
+        local b
+        for b in "${build_list[@]}"; do
+            if [[ "$b" == "api" || "$b" == "worker" || "$b" == "web" ]]; then
+                dc run --rm migrate || die "Migrate thất bại sau rebuild-clean."
+                break
+            fi
+        done
+        dc up -d "${build_list[@]}" || die "Up thất bại sau rebuild-clean."
+    fi
+    # Các dịch vụ không có build (nginx...) trong đích: chỉ tạo lại
+    local plain=()
+    while IFS= read -r s; do [[ -n "$s" ]] && ! is_buildable "$s" && plain+=("$s"); done <<< "$svcs"
+    if (( ${#plain[@]} > 0 )); then
+        dc up -d --force-recreate "${plain[@]}" || die "Tạo lại thất bại: ${plain[*]}"
+    fi
+    wait_healthy 240 || true
+    ok "Rebuild-clean xong. Dữ liệu (volume + uploads) nguyên vẹn."
+}
+
+# --------------------------------------------------------------------------
+# 13. help + menu tương tác
+# --------------------------------------------------------------------------
+cmd_help() {
+    cat <<'EOF'
+MER manage.sh — điều khiển toàn bộ Docker Compose (project mer-cms)
+
+Dùng: bash manage.sh <lệnh> [đối số]     (không đối số + terminal -> mở menu)
+
+TỔNG QUAN & TRIỂN KHAI
+  status                  Bảng tổng quan: container/health, git, hạn SSL, disk, .env
+  deploy                  Preflight -> kéo code an toàn -> build tất cả -> migrate -> up -> health 2 lớp
+  update [dịch vụ]        Smart update: kéo code, chỉ build dịch vụ bị ảnh hưởng bởi file thay đổi
+  pull                    Chỉ kéo code an toàn (fetch + ff-only), không build
+  health                  Kiểm tra 2 lớp: MER nginx trực tiếp (18443) + public qua panel; chỉ rõ lớp hỏng
+
+HẰNG NGÀY
+  up [dịch vụ]            Up toàn bộ stack, hoặc 1 dịch vụ (docs/pgadmin tự dùng đúng profile)
+  down                    Dừng toàn bộ (gõ xác nhận; KHÔNG xoá volume)
+  restart [dịch vụ]       Restart toàn bộ hoặc 1 dịch vụ
+  stop <dịch vụ>          Dừng 1 dịch vụ
+  ps                      Trạng thái container
+  logs [dịch vụ]          Logs (follow, --tail=200 mặc định; Ctrl+C thoát)
+  shell <dịch vụ>         Shell trong container (db -> psql)
+  rebuild <dịch vụ>       Build + tạo lại 1 dịch vụ (vd: rebuild frontend sau khi đổi NEXT_PUBLIC_*)
+  rebuild-clean [all|app|<dịch vụ>]
+                          Build --no-cache; BẢO TOÀN 100% volume mer-cms_* + uploads (gõ xác nhận)
+
+SSL
+  ssl check               Kiểm tra cert mọi host (hạn dùng + SAN) + thông tin cert trong volume
+  ssl renew               Gia hạn wildcard, reload MER nginx VÀ panel nginx
+  ssl init [--staging|--force]
+                          Cấp wildcard lần đầu qua DNS-01 (infra/scripts/init-ssl-wildcard.sh)
+
+KHỞI TẠO & DỮ LIỆU
+  bootstrap               Tạo tổ chức + owner đầu tiên từ BOOTSTRAP_*; in org id để điền NEXT_PUBLIC_MER_ORG_ID
+  backup                  pg_dump -> /www/wwwroot/mer-backups/mer-<thời gian>.sql.gz (giữ 7 bản)
+  backups                 Liệt kê các bản sao lưu
+  restore <file.sql.gz>   Khôi phục DB (tự sao lưu hiện tại trước; gõ xác nhận)
+
+Dịch vụ hợp lệ: db migrate api web worker frontend nginx certbot docs pgadmin
+
+AN TOÀN: script không bao giờ chạy git stash / reset --hard / down -v / xoá volume.
+Kéo code chỉ ff-only; cây bẩn hoặc lịch sử phân kỳ -> dừng và báo rõ.
+Biến môi trường: MER_DEPLOY_BRANCH, MER_BACKUP_DIR, MER_BACKUP_KEEP,
+MER_MIN_FREE_GB, MER_DB_ACCESS=1 (thêm overlay compose.db-access.yaml).
+EOF
+}
+
+pick_service() {
+    local prompt="$1" ans
+    printf '%s\n' "Dịch vụ: ${CORE_SERVICES[*]} docs pgadmin" >&2
+    printf '%s' "$prompt" >&2
+    read -r ans || ans=""
+    printf '%s' "$ans"
+}
+
+cmd_menu() {
+    require_docker
+    local choice svc
+    while true; do
+        cat <<'EOF'
+
+================= MER — MENU ĐIỀU KHIỂN (mer-cms) =================
+  1) status            Bảng trạng thái tổng quan
+  2) deploy            Deploy toàn diện
+  3) update            Cập nhật thông minh (chỉ build phần thay đổi)
+  4) health            Kiểm tra sức khoẻ 2 lớp
+  5) up                Khởi động toàn bộ
+  6) up 1 dịch vụ      Khởi động riêng 1 dịch vụ
+  7) restart           Khởi động lại toàn bộ
+  8) logs              Xem logs (chọn dịch vụ, Enter = tất cả)
+  9) rebuild           Build lại 1 dịch vụ
+ 10) rebuild-clean     Rebuild sạch (bảo toàn dữ liệu, gõ xác nhận)
+ 11) down              Dừng toàn bộ (gõ xác nhận)
+ 12) ssl check         Kiểm tra chứng chỉ
+ 13) ssl renew         Gia hạn chứng chỉ + reload 2 lớp nginx
+ 14) bootstrap         Tạo tổ chức + owner đầu tiên
+ 15) backup            Sao lưu database
+ 16) backups           Danh sách bản sao lưu
+  0) Thoát
+=====================================================================
+EOF
+        printf 'Chọn: '
+        read -r choice || break
+        case "$choice" in
+            1) cmd_status ;;
+            2) cmd_deploy ;;
+            3) cmd_update ;;
+            4) cmd_health || true ;;
+            5) cmd_up ;;
+            6) svc="$(pick_service 'Dịch vụ cần up: ')"; [[ -n "$svc" ]] && cmd_up "$svc" ;;
+            7) cmd_restart ;;
+            8) svc="$(pick_service 'Dịch vụ cần xem logs (Enter = tất cả): ')"; if [[ -n "$svc" ]]; then cmd_logs "$svc"; else cmd_logs; fi ;;
+            9) svc="$(pick_service 'Dịch vụ cần rebuild: ')"; [[ -n "$svc" ]] && cmd_rebuild "$svc" ;;
+            10) cmd_rebuild_clean all ;;
+            11) cmd_down ;;
+            12) cmd_ssl check ;;
+            13) cmd_ssl renew ;;
+            14) cmd_bootstrap || true ;;
+            15) cmd_backup ;;
+            16) cmd_backups ;;
+            0|"") break ;;
+            *) warn "Lựa chọn không hợp lệ: $choice" ;;
+        esac
+    done
+}
+
+# --------------------------------------------------------------------------
+# 14. Điều phối lệnh
+# --------------------------------------------------------------------------
+main() {
+    if (( $# == 0 )); then
+        if [[ -t 0 && -t 1 ]]; then cmd_menu; else cmd_help; fi
+        return 0
+    fi
+    local cmd="$1"; shift
+    case "$cmd" in
+        status) cmd_status ;;
+        deploy) cmd_deploy ;;
+        update) cmd_update "${1:-}" ;;
+        pull|git-pull) require_docker; safe_pull ;;
+        health) cmd_health ;;
+        up) cmd_up "${1:-}" ;;
+        down) cmd_down ;;
+        restart) cmd_restart "${1:-}" ;;
+        stop) cmd_stop "${1:-}" ;;
+        ps) cmd_ps "$@" ;;
+        logs) cmd_logs "$@" ;;
+        shell) cmd_shell "${1:-}" ;;
+        rebuild) cmd_rebuild "${1:-}" ;;
+        rebuild-clean) cmd_rebuild_clean "${1:-all}" ;;
+        ssl) cmd_ssl "$@" ;;
+        check-ssl) cmd_ssl check ;;
+        renew-ssl) cmd_ssl renew ;;
+        bootstrap) cmd_bootstrap ;;
+        backup) cmd_backup ;;
+        backups) cmd_backups ;;
+        restore) cmd_restore "${1:-}" ;;
+        env-check) env_sanity 0; (( ENV_PROBLEMS == 0 )) || exit 1 ;;
+        menu) cmd_menu ;;
+        help|-h|--help) cmd_help ;;
+        *) err "Lệnh không rõ: $cmd"; cmd_help; exit 2 ;;
+    esac
+}
+
+main "$@"

@@ -233,3 +233,36 @@ docker compose -f compose.yaml -f compose.prod.yaml ps
 #    docker volume rm mer_mer-db mer_mer-letsencrypt mer_mer-certbot-www mer_mer-nginx-signal mer_mer-pgadmin
 ```
 
+## 10. Day-to-day control: `manage.sh`
+
+`manage.sh` at the repository root (a thin locator wrapper, like the
+sister project's) delegates to `scripts/manage.sh` and controls the
+whole production stack from any directory; as root it also installs a
+global `mer-manage` symlink (deliberately **not** `manage` — the
+WECONS stack on the same VPS owns that name). Run it bare in a
+terminal for the grouped interactive menu, or pass a command:
+
+| Command | What it does |
+|---|---|
+| `status` | One dashboard: container state/health, git branch/HEAD + ahead/behind, SSL days left (read from the `mer-cms_mer-letsencrypt` volume), uploads + volume disk usage, `.env` sanity (key names only — secret values are never printed) |
+| `deploy` | Preflight (disk, `.env`, clean tree) → safe pull → build all → migrate → up → two-layer health check |
+| `update [service]` | Safe pull, then build/recreate **only** the services whose code changed (path→service mapping: `frontend/**` → frontend; `apps/**`/`packages/**`/`infra/docker/**` → api+worker+web; `infra/nginx/**` → nginx recreate; `infra/docs-site/**` → docs; compose changes → whole stack) |
+| `health` | Checks MER nginx directly (`127.0.0.1:18443` with SNI/Host) **and** the public hosts through the panel nginx, and says which layer failed |
+| `ssl check\|renew\|init` | Wraps `infra/scripts/renew-ssl.sh` / `init-ssl-wildcard.sh`; after a renewal it reloads **both** MER nginx and the panel nginx (the panel reads the certificate straight from the volume path, so it would otherwise keep serving the old cert from memory) |
+| `bootstrap` | Verifies `BOOTSTRAP_*` is present (count only), recreates `api`, extracts the org id from the `[bootstrap]` log line and prints the `NEXT_PUBLIC_MER_ORG_ID` + frontend-rebuild follow-up |
+| `backup` / `backups` / `restore <file>` | `pg_dump` to `/www/wwwroot/mer-backups/mer-<timestamp>.sql.gz` (outside the repo, keeps the last 7); restore takes a fresh backup first |
+| `up/down/restart/stop/ps/logs/shell/rebuild/rebuild-clean` | Everyday control; `shell db` drops into `psql` |
+
+Safety contract (the reason this script exists — a sister project
+once lost production uploads to a manage script): it **never** runs
+`git stash`, `git reset --hard`, `docker compose down -v`, or any
+volume deletion. Pulls are fetch + `merge --ff-only` only; a dirty
+tree or a diverged history is a hard stop with the offending files
+listed. `down`, `rebuild-clean` and `restore` require typing the
+command word as confirmation, and `rebuild-clean` (build `--no-cache`)
+preserves every `mer-cms_*` volume and the uploads directory by
+construction. Configuration knobs: `MER_DEPLOY_BRANCH`,
+`MER_BACKUP_DIR`, `MER_BACKUP_KEEP`, `MER_MIN_FREE_GB`, and
+`MER_DB_ACCESS=1` to add the `compose.db-access.yaml` overlay.
+Full command surface: `bash manage.sh help`.
+
