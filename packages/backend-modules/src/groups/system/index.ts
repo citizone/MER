@@ -35,3 +35,8 @@ export { PlatformSeoModule } from "./modules/platform-seo/platform-seo.module";
 export { PLATFORM_SEO_PERMISSION_KEY } from "./modules/platform-seo/presentation/http/permission";
 export { PlatformSeoService } from "./modules/platform-seo/application/platform-seo.service";
 export { InMemoryPlatformSeoStore } from "./modules/platform-seo/application/platform-seo-store";
+export { GrowthAiModule } from "./modules/growth-ai/growth-ai.module";
+export { GROWTH_AI_PERMISSION } from "./modules/growth-ai/presentation/http/permission";
+export { GrowthAiService } from "./modules/growth-ai/application/growth-ai.service";
+export { GrowthCommerceService } from "./modules/growth-ai/application/growth-commerce.service";
+export { InMemoryGrowthAiStore } from "./modules/growth-ai/application/growth-ai-store";

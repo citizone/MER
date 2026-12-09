@@ -99,6 +99,7 @@ export const GROUP_FOLDERS: Readonly<Record<string, ModuleFolder>> = {
 	"automation-api": "system",
 	"platform-admin": "system",
 	"platform-seo": "system",
+	"growth-ai": "system",
 };
 
 export interface ModuleClassification {
@@ -539,6 +540,15 @@ export const MODULE_CATALOG: readonly ModuleClassification[] = [
 		tier: "extended",
 		packageTiers: ["growth", "business", "enterprise"],
 		dependencies: ["product-seo", "audit-activity"],
+		folder: "system",
+	},
+	{
+		slug: "growth-ai",
+		name: "Growth AI & Smart Commerce",
+		group: "G",
+		tier: "extended",
+		packageTiers: ["growth", "business", "enterprise"],
+		dependencies: ["ai-copilot", "automation-api", "audit-activity"],
 		folder: "system",
 	},
 ];
