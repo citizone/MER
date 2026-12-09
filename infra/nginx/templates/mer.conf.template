@@ -224,12 +224,22 @@ server {
     return 302 /login;
   }
 
-  # The login page itself is rate-limited (auth_limit, 5 r/m) as a
-  # brute-force brake; credential verification calls additionally
-  # pass the API host's auth zone (see the api vhost below).
+  # The login PAGE is deliberately NOT rate-limited here. It is a
+  # document, not a credential attempt: one page view fans out into
+  # the document plus a burst of Next.js RSC prefetch requests for
+  # /login, /register and /forgot-password, and nginx location
+  # matching ignores the query string, so every /login?_rsc=...
+  # prefetch used to land in this exact-match location. With the
+  # auth_limit zone keyed on the proxy address (every public request
+  # arrives via the panel gateway), a few reloads exhausted the
+  # shared bucket and even plain GET /login answered 503 for ~1
+  # minute — and an RSC request failing mid-navigation surfaces in
+  # Next.js as the generic client-side "Application error" page
+  # (incident 2026-12-09). Brute-force protection lives where the
+  # credentials actually move: the API host's auth_limit zone on
+  # the auth endpoints (see the api vhost below) plus the USR-09
+  # account lockout in the app itself.
   location = /login {
-    limit_req zone=auth_limit burst=5 nodelay;
-
     resolver 127.0.0.11 valid=10s ipv6=off;
     set $mer_frontend_upstream http://frontend:3000;
     proxy_pass $mer_frontend_upstream;
