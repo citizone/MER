@@ -20,6 +20,15 @@ import { merApi, MerApiError } from "./api";
 //               body { deviceLabel, trustedDevice } → session + apiToken
 //   logout      DELETE …/:accountId/sessions/:sessionId (best effort)
 //
+//   register    POST …/auth/register                  self-registration:
+//               the account is created pending (`invited`) and cannot
+//               sign in until the org owner activates it in user-accounts
+//   forgot      POST …/auth/forgot-password           uniform response;
+//               a reset token is mailed only when an active account
+//               matches the email
+//   reset       POST …/auth/reset-password            token + new
+//               password; consumes the token and revokes all sessions
+//
 // Steps 1–3 are the pre-auth chain: the API marks them PUBLIC_ROUTE so
 // they run before a session exists. The session response carries the
 // bridged `apiToken` — the Bearer credential the API session guard
@@ -222,6 +231,91 @@ export async function verifyMfaAndOpenSession(input: {
     displayName: input.email,
   });
   return session;
+}
+
+const orgNotConfigured = () =>
+  new MerApiError(500, {
+    code: "MER_ORG_NOT_CONFIGURED",
+    message:
+      "Chưa cấu hình tổ chức (NEXT_PUBLIC_MER_ORG_ID) cho trang quản trị.",
+  });
+
+export interface RegisteredAccount {
+  id: string;
+  email: string;
+  displayName: string;
+  status: string;
+}
+
+/**
+ * Self-registration from the register screen. The API creates the
+ * account in the pending (`invited`) state — it cannot sign in until
+ * the organisation owner activates it — so a resolved promise means
+ * "request recorded", not "access granted". API failures propagate as
+ * MerApiError with the ARCH-03 envelope code (ACCOUNT_EMAIL_TAKEN,
+ * PASSWORD_POLICY_VIOLATION with the policy lines in `details`, …).
+ */
+export async function registerAccount(input: {
+  displayName: string;
+  email: string;
+  password: string;
+  orgId?: string;
+}): Promise<RegisteredAccount> {
+  const orgId = input.orgId || getDefaultOrgId();
+  if (!orgId) {
+    throw orgNotConfigured();
+  }
+  return merApi
+    .post(`${accountsBase(orgId)}/auth/register`, {
+      displayName: input.displayName,
+      email: input.email,
+      password: input.password,
+    })
+    .then(r => r.data);
+}
+
+/**
+ * Forgot password, step 1. The API answers uniformly whether or not
+ * the email belongs to an account, so callers must show the same
+ * "check your mailbox" state either way.
+ */
+export async function requestPasswordReset(input: {
+  email: string;
+  orgId?: string;
+}): Promise<void> {
+  const orgId = input.orgId || getDefaultOrgId();
+  if (!orgId) {
+    throw orgNotConfigured();
+  }
+  await merApi
+    .post(`${accountsBase(orgId)}/auth/forgot-password`, {
+      email: input.email,
+    })
+    .then(r => r.data);
+}
+
+/**
+ * Forgot password, step 2: exchange the token from the reset link
+ * (the `token` query parameter) for a new password. The API consumes
+ * the token and revokes every existing session of the account.
+ * Failures propagate as MerApiError (PASSWORD_RESET_INVALID,
+ * PASSWORD_POLICY_VIOLATION, PASSWORD_REUSED, …).
+ */
+export async function confirmPasswordReset(input: {
+  token: string;
+  password: string;
+  orgId?: string;
+}): Promise<void> {
+  const orgId = input.orgId || getDefaultOrgId();
+  if (!orgId) {
+    throw orgNotConfigured();
+  }
+  await merApi
+    .post(`${accountsBase(orgId)}/auth/reset-password`, {
+      token: input.token,
+      password: input.password,
+    })
+    .then(r => r.data);
 }
 
 export async function logout(session: {

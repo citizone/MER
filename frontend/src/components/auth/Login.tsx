@@ -87,6 +87,11 @@ const Login = () => {
                 />
               </div>
               <div className="mb-3">
+                <div className="float-end">
+                  <Link href="/forgot-password" className="text-muted">
+                    Quên mật khẩu?
+                  </Link>
+                </div>
                 <Label htmlFor="password-input" className="form-label">
                   Mật khẩu
                 </Label>

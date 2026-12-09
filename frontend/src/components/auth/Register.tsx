@@ -1,26 +1,18 @@
 "use client";
-import React, { useEffect, useState } from "react";
-import { useDispatch, useSelector } from "react-redux";
-import { useRouter } from "next/navigation";
+import React, { useState } from "react";
 import Link from "next/link";
 import { Alert, Button, Form, Input, Label } from "reactstrap";
-import { registerUser, resetRegisterFlag } from "@slices/auth/register/thunk";
-import type { AppDispatch } from "@slices/store";
+import { registerAccount } from "@/lib/mer/auth";
+import { MerApiError } from "@/lib/mer/api";
 
 // MER register on the Velzon cover form column: same shell and field
 // patterns as the template's sign-up view (password visibility toggle,
 // #password-contain rule hints from _authentication.scss), wired to
-// the template's bundled register slice. Note: MER admin accounts are
-// provisioned by the organisation owner in user-accounts; this public
-// screen follows the template's bundled registration flow.
+// the real user-accounts API (POST /auth/register). The account is
+// created pending activation: the success state below says so plainly
+// — the new account cannot sign in until the organisation owner
+// activates it in the admin user list.
 const Register = () => {
-  const dispatch = useDispatch<AppDispatch>();
-  const router = useRouter();
-  const accountState = useSelector(
-    (state: any) => state.Account ?? state.account ?? {}
-  );
-  const { success, error, registrationError } = accountState;
-
   const [formData, setFormData] = useState({
     name: "",
     email: "",
@@ -28,7 +20,9 @@ const Register = () => {
     confirmPassword: "",
   });
   const [passwordShow, setPasswordShow] = useState(false);
-  const [localError, setLocalError] = useState("");
+  const [submitting, setSubmitting] = useState(false);
+  const [registered, setRegistered] = useState(false);
+  const [errorLines, setErrorLines] = useState<string[]>([]);
 
   const handleChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     setFormData({
@@ -37,36 +31,88 @@ const Register = () => {
     });
   };
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (formData.password !== formData.confirmPassword) {
-      setLocalError("Mật khẩu nhập lại không khớp.");
+      setErrorLines(["Mật khẩu nhập lại không khớp."]);
       return;
     }
-    setLocalError("");
-    dispatch(registerUser({ ...formData, username: formData.name }) as any);
+    setErrorLines([]);
+    setSubmitting(true);
+    try {
+      await registerAccount({
+        displayName: formData.name,
+        email: formData.email,
+        password: formData.password,
+      });
+      setRegistered(true);
+    } catch (error) {
+      if (error instanceof MerApiError) {
+        if (error.code === "ACCOUNT_EMAIL_TAKEN") {
+          setErrorLines([
+            "Email này đã có tài khoản trong tổ chức. Nếu bạn đã đăng ký, hãy chờ chủ tổ chức kích hoạt hoặc dùng chức năng quên mật khẩu.",
+          ]);
+        } else if (
+          error.code === "PASSWORD_POLICY_VIOLATION" &&
+          Array.isArray(error.details)
+        ) {
+          setErrorLines([
+            "Mật khẩu chưa đạt yêu cầu:",
+            ...(error.details as string[]),
+          ]);
+        } else {
+          setErrorLines([error.message]);
+        }
+      } else {
+        setErrorLines(["Đăng ký thất bại. Kiểm tra lại thông tin."]);
+      }
+    } finally {
+      setSubmitting(false);
+    }
   };
 
-  useEffect(() => {
-    if (success) {
-      const timer = setTimeout(() => router.push("/login"), 3000);
-      return () => clearTimeout(timer);
-    }
-  }, [success, router]);
-
-  useEffect(() => {
-    return () => {
-      dispatch(resetRegisterFlag() as any);
-    };
-  }, [dispatch]);
-
   const password = formData.password;
+  const classCount = [/[a-z]/, /[A-Z]/, /[0-9]/, /[^A-Za-z0-9]/].filter(
+    pattern => pattern.test(password)
+  ).length;
+  // USR-04: at least 10 characters and at least 3 of the 4 classes.
   const rules = [
-    { ok: password.length >= 8, label: "Ít nhất 8 ký tự" },
+    { ok: password.length >= 10, label: "Ít nhất 10 ký tự" },
     { ok: /[a-z]/.test(password), label: "Có chữ thường (a-z)" },
     { ok: /[A-Z]/.test(password), label: "Có chữ hoa (A-Z)" },
     { ok: /[0-9]/.test(password), label: "Có chữ số (0-9)" },
+    { ok: /[^A-Za-z0-9]/.test(password), label: "Có ký hiệu (ví dụ !@#)" },
+    {
+      ok: classCount >= 3,
+      label: "Trộn ít nhất 3 trong 4 nhóm ký tự trên",
+    },
   ];
+
+  if (registered) {
+    return (
+      <React.Fragment>
+        <div>
+          <h5 className="text-primary">Đăng ký thành công</h5>
+          <p className="text-muted">
+            Tài khoản của bạn đã được tạo và đang chờ kích hoạt.
+          </p>
+        </div>
+        <div className="mt-4">
+          <Alert color="success" className="py-2">
+            Tài khoản <strong>{formData.email}</strong> đang ở trạng thái chờ
+            duyệt. Chủ tổ chức sẽ kích hoạt tài khoản trong mục quản lý người
+            dùng — sau khi được kích hoạt, bạn đăng nhập bằng email và mật khẩu
+            vừa đăng ký.
+          </Alert>
+          <div className="mt-4">
+            <Link href="/login" className="btn btn-primary w-100">
+              Đi tới đăng nhập
+            </Link>
+          </div>
+        </div>
+      </React.Fragment>
+    );
+  }
 
   return (
     <React.Fragment>
@@ -76,17 +122,11 @@ const Register = () => {
       </div>
 
       <div className="mt-4">
-        {success ? (
-          <Alert color="success" className="py-2">
-            Đăng ký thành công ! Đang chuyển tới trang đăng nhập…
-          </Alert>
-        ) : null}
-        {localError || (error && registrationError) ? (
+        {errorLines.length > 0 ? (
           <Alert color="danger" className="py-2">
-            {localError ||
-              (typeof registrationError === "string"
-                ? registrationError
-                : "Đăng ký thất bại. Kiểm tra lại thông tin.")}
+            {errorLines.map((line, index) => (
+              <div key={index}>{line}</div>
+            ))}
           </Alert>
         ) : null}
 
@@ -172,19 +212,18 @@ const Register = () => {
           </div>
 
           <p className="mt-3 mb-0 fs-13 text-muted fst-italic">
-            Bằng việc đăng ký, bạn đồng ý với{" "}
-            <Link
-              href="#"
-              className="text-primary text-decoration-underline fst-normal fw-medium"
-            >
-              Điều khoản sử dụng
-            </Link>{" "}
-            của MER.
+            Tài khoản đăng ký sẽ ở trạng thái chờ chủ tổ chức kích hoạt trước
+            khi đăng nhập được.
           </p>
 
           <div className="mt-4">
-            <Button color="primary" className="w-100" type="submit">
-              Đăng ký
+            <Button
+              color="primary"
+              className="w-100"
+              type="submit"
+              disabled={submitting}
+            >
+              {submitting ? "Đang đăng ký…" : "Đăng ký"}
             </Button>
           </div>
         </Form>
