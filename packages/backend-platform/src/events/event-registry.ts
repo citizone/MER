@@ -888,6 +888,60 @@ export interface PlatformSeoSerpFeaturesSyncedPayload {
 	toDate: string;
 }
 
+export interface GrowthForecastCompletedPayload {
+	/** The forecast run id in growth-ai. */
+	runId: string;
+	horizonDays: number;
+	/** SKUs covered by the run. */
+	skuCount: number;
+	/** Reorder proposals drafted from the run (0 at run time). */
+	proposalCount: number;
+}
+
+export interface GrowthReorderProposedPayload {
+	/** The pending action id in growth-ai's approval queue. */
+	actionId: string;
+	sku: string;
+	warehouseId: string;
+	quantity: number;
+	supplierId?: string;
+}
+
+export interface GrowthActionExecutedPayload {
+	/** The pending action id that was approved and executed. */
+	actionId: string;
+	/** The executed action kind, e.g. "purchase-order.create". */
+	kind: string;
+	/** Host module that performed the write, e.g. "purchasing". */
+	hostModule: string;
+	/** The host module's own record id for the execution. */
+	hostReferenceId: string;
+}
+
+export interface GrowthChurnFlaggedPayload {
+	/** CRM customer id (ID reference only). */
+	customerId: string;
+	/** 0..1 churn risk from the growth-ai RFM model. */
+	churnRisk: number;
+	/** Segment the customer landed in, e.g. "churn-risk". */
+	segment: string;
+	/** Suggested next-best-action, e.g. "winback-offer". */
+	nextBestAction: string;
+}
+
+export interface GrowthInboxMessageClassifiedPayload {
+	/** The inbox message id in growth-ai. */
+	messageId: string;
+	/** Channel the message arrived on: zalo, facebook, tiktok, web. */
+	channel: string;
+	/** Classified intent, e.g. "price-ask", "complaint". */
+	intent: string;
+	/** 0..1 classifier confidence. */
+	confidence: number;
+	/** True when the reply waits for a human (not auto-sent). */
+	requiresApproval: boolean;
+}
+
 export interface PlatformSeoSerpFeatureLostPayload {
 	/** The verified domain whose Search Console data was evaluated. */
 	domain: string;
@@ -980,6 +1034,11 @@ export interface DomainEventPayloadMap {
 	"platform-seo.redirect-registered": PlatformSeoRedirectRegisteredPayload;
 	"platform-seo.serp-features-synced": PlatformSeoSerpFeaturesSyncedPayload;
 	"platform-seo.serp-feature-lost": PlatformSeoSerpFeatureLostPayload;
+	"growth.forecast-completed": GrowthForecastCompletedPayload;
+	"growth.reorder-proposed": GrowthReorderProposedPayload;
+	"growth.action-executed": GrowthActionExecutedPayload;
+	"growth.churn-flagged": GrowthChurnFlaggedPayload;
+	"growth.inbox-message-classified": GrowthInboxMessageClassifiedPayload;
 }
 
 export type DomainEventType = keyof DomainEventPayloadMap;
@@ -1064,6 +1123,11 @@ export const DOMAIN_EVENT_TYPES: readonly DomainEventType[] = [
 	"platform-seo.redirect-registered",
 	"platform-seo.serp-features-synced",
 	"platform-seo.serp-feature-lost",
+	"growth.forecast-completed",
+	"growth.reorder-proposed",
+	"growth.action-executed",
+	"growth.churn-flagged",
+	"growth.inbox-message-classified",
 ];
 
 export function isDomainEventType(value: string): value is DomainEventType {
