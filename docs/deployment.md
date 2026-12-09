@@ -266,3 +266,46 @@ construction. Configuration knobs: `MER_DEPLOY_BRANCH`,
 `MER_DB_ACCESS=1` to add the `compose.db-access.yaml` overlay.
 Full command surface: `bash manage.sh help`.
 
+## 11. Resource caps (~80% of the host)
+
+The production VPS has **6 CPUs / 11 GiB RAM** and is shared with
+another project. `compose.prod.yaml` therefore caps **every** service
+with `deploy.resources.limits`, sized so the always-on services sum
+to ≈80% of the host: **4.8 of 6 CPUs** and **8960 MiB of ≈11 GiB
+RAM**. They are limits, not reservations — there are deliberately no
+`reservations` anywhere in the overlay, so a MER container consumes
+only what it actually uses and never pins CPU/RAM away from the
+other stack; the caps only bite under contention or a runaway
+process.
+
+| Service | CPU cap | Mem cap | % host CPU | % host RAM | Notes |
+|---|---|---|---|---|---|
+| `db` | 1.5 | 3584M | 25% | 32% | Largest share — PostgreSQL |
+| `api` | 1.25 | 1536M | 21% | 14% | |
+| `worker` | 0.75 | 1280M | 13% | 11% | |
+| `frontend` | 0.5 | 1280M | 8% | 11% | |
+| `web` | 0.5 | 1024M | 8% | 9% | |
+| `nginx` | 0.2 | 128M | 3% | 1% | Hard-coded |
+| `certbot` | 0.1 | 128M | 2% | 1% | Hard-coded |
+| **Always-on total** | **4.8** | **8960M** | **80%** | **≈80%** | |
+| `migrate` | 0.5 | 512M | — | — | One-shot, hard-coded; outside the always-on budget |
+| `pgadmin` | 0.25 | 256M | — | — | Profile `admin` only, hard-coded |
+| `docs` | 0.25 | 64M | — | — | Profile `docs` only, hard-coded |
+
+The five big services are tunable from `.env` (`MER_DB_CPU` /
+`MER_DB_MEM`, `MER_API_*`, `MER_WORKER_*`, `MER_WEB_*`,
+`MER_FRONTEND_*` — see `.env.production.example`); unset variables
+fall back to exactly the values in this table. The base
+`compose.yaml` (local dev) intentionally carries no caps.
+
+**Applying a change:** limits live in the service configuration, not
+the images, so no rebuild is needed — pull and recreate:
+
+```
+git pull origin develop
+docker compose -f compose.yaml -f compose.prod.yaml up -d
+```
+
+Compose recreates only the containers whose configuration changed
+(theirs will show as recreated) and leaves the rest running. Verify
+with `docker stats` or `bash manage.sh status` afterwards.
