@@ -24,6 +24,16 @@ x-app: &app
   build: { context: ., dockerfile: infra/docker/Dockerfile }
   environment:
     NODE_ENV: ${NODE_ENV:-development}
+    # CORS (ARCH-20): apps/api derives its browser allowlist from
+    # DOMAIN (apex + admin subdomain) unless the operator overrides
+    # it via CORS_ALLOWED_ORIGINS / CORS_ALLOWED_ORIGIN_SUFFIXES.
+    # These MUST reach the api container: without DOMAIN the API
+    # fails closed and every browser Origin is refused (the
+    # 2026-12-09 production login outage — nginx and the frontend
+    # build received DOMAIN, the api never did).
+    DOMAIN: ${DOMAIN:-}
+    CORS_ALLOWED_ORIGINS: ${CORS_ALLOWED_ORIGINS:-}
+    CORS_ALLOWED_ORIGIN_SUFFIXES: ${CORS_ALLOWED_ORIGIN_SUFFIXES:-}
     DATABASE_URL: postgres://${POSTGRES_USER:-mer}:${POSTGRES_PASSWORD:-mer_dev_password}@db:5432/${POSTGRES_DB:-mer}
     # First-run bootstrap (docs/runbooks/first-run-bootstrap.md): read
     # only by the api service at startup; empty means disabled. Shared

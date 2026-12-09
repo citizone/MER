@@ -109,14 +109,17 @@ export interface MerCorsOptions {
 /** Builds the options object handed to Nest's enableCors(). */
 export function buildCorsOptions(env: CorsEnv): MerCorsOptions {
 	return {
+		// A denied origin is refused gracefully (allow=false): the
+		// cors middleware answers without any Access-Control-Allow-*
+		// headers, so browsers block the response — while the
+		// request itself is processed normally. Passing an Error to
+		// the callback instead makes the middleware forward it to
+		// the exception handler, which turned EVERY request from a
+		// non-allowlisted Origin (preflights included) into an
+		// HTTP 500 (production login outage, 2026-12-09).
 		origin: (origin, callback) => {
 			if (isOriginAllowed(origin, env)) callback(null, true);
-			else
-				callback(
-					new Error(
-						`Origin ${origin ?? "<none>"} is not allowed by CORS`,
-					),
-				);
+			else callback(null, false);
 		},
 		credentials: true,
 		methods: ["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],

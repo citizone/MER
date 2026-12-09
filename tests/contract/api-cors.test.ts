@@ -90,9 +90,16 @@ test("cors: built options carry credentials + ARCH-03 headers", () => {
 	});
 	assert.equal(allowed, true);
 
-	let blocked = false;
-	options.origin("https://phishing.example", (error) => {
-		blocked = error instanceof Error;
+	// A denied origin is refused gracefully — no error, allow=false.
+	// The cors middleware forwards a callback Error to the exception
+	// handler, which turned every request from a non-allowlisted
+	// Origin (preflights included) into an HTTP 500 in production.
+	let blockedError: Error | null = new Error("callback never ran");
+	let blockedAllow: boolean | undefined;
+	options.origin("https://phishing.example", (error, allow) => {
+		blockedError = error;
+		blockedAllow = allow;
 	});
-	assert.equal(blocked, true);
+	assert.equal(blockedError, null);
+	assert.equal(blockedAllow, false);
 });
