@@ -154,6 +154,16 @@ export class AccountingController {
 		};
 	}
 
+	/** ACC-UP26: read-only ledger anomaly scan with suggested fixes. */
+	@Get("health-check")
+	@SetMetadata(ACCOUNTING_PERMISSION, "accounting.read")
+	async healthCheck(
+		@Param("orgId", new ParseUUIDPipe()) orgId: string,
+		@Query("period") period?: string,
+	) {
+		return { data: this.accounting.getHealthCheck(orgId, { period }) };
+	}
+
 	@Post("periods/:period/lock")
 	@SetMetadata(ACCOUNTING_PERMISSION, "accounting.manage")
 	async lockPeriod(

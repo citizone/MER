@@ -154,6 +154,43 @@ export interface ExpiryReport {
 	counts: Record<ExpiryBucket, number>;
 }
 
+// ── INV-UP26: replenishment suggestions ─────────────────────────────
+
+/** One SKU projected to run out before a replenishment can arrive. */
+export interface ReplenishmentSuggestion {
+	warehouseId: string;
+	sku: string;
+	onHand: number;
+	reserved: number;
+	available: number;
+	/** Units issued (issue + transfer-out) in the trailing 28 days. */
+	issuedLast28Days: number;
+	/** issuedLast28Days / 28, rounded to 4 decimals. */
+	dailyUsage: number;
+	/** available / dailyUsage; negative once already out of stock. */
+	daysUntilStockout: number;
+	/** Epoch milliseconds when available stock is projected to hit 0. */
+	estimatedStockoutAt: number;
+	/**
+	 * Units to order so stock covers leadTimeDays + coverDays of
+	 * usage at the current rate: ceil(dailyUsage * (lead + cover)
+	 * - available), always positive for listed rows.
+	 */
+	suggestedQuantity: number;
+	lowStockThreshold?: number;
+}
+
+export interface ReplenishmentReport {
+	/** Epoch milliseconds the report was generated at. */
+	generatedAt: number;
+	/** Trailing usage window the daily rate is derived from. */
+	windowDays: 28;
+	leadTimeDays: number;
+	coverDays: number;
+	/** Soonest stockout first; only SKUs running out within lead time. */
+	rows: ReplenishmentSuggestion[];
+}
+
 /** One lot slice of a FEFO allocation suggestion. */
 export interface FefoAllocation {
 	lotId: string;

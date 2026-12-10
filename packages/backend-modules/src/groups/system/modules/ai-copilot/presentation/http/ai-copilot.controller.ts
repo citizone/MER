@@ -11,7 +11,11 @@ import {
 } from "@nestjs/common";
 import { AiCopilotService } from "../../application/ai-copilot.service";
 import type { OcrDocumentPayload } from "../../application/ocr-adapter";
-import type { AiQueryKind, DraftKind } from "../../domain/ai-copilot";
+import type {
+	AiQueryKind,
+	ConversationMessageInput,
+	DraftKind,
+} from "../../domain/ai-copilot";
 import { AI_COPILOT_PERMISSION } from "./permission";
 
 interface ActorBody {
@@ -209,6 +213,38 @@ export class AiCopilotController {
 		@Query("kind") kind?: DraftKind,
 	) {
 		return { data: this.ai.listDrafts(orgId, { kind }) };
+	}
+
+	@Post("drafts/:draftId/approve")
+	@SetMetadata(AI_COPILOT_PERMISSION, "ai.approve")
+	async approveDraft(
+		@Param("orgId", new ParseUUIDPipe()) orgId: string,
+		@Param("draftId", new ParseUUIDPipe()) draftId: string,
+		@Body() body: ActorBody = {},
+	) {
+		return {
+			data: this.ai.approveDraft(orgId, draftId, {
+				actorId: body?.actorId,
+				role: body?.role,
+				scopes: body?.scopes,
+			}),
+		};
+	}
+
+	@Post("conversations/summarize")
+	@SetMetadata(AI_COPILOT_PERMISSION, "ai.ask")
+	async summarizeConversation(
+		@Param("orgId", new ParseUUIDPipe()) orgId: string,
+		@Body()
+		body: { messages: ConversationMessageInput[] } & ActorBody,
+	) {
+		return {
+			data: this.ai.summarizeConversation(
+				orgId,
+				{ messages: body?.messages },
+				{ actorId: body?.actorId, role: body?.role },
+			),
+		};
 	}
 
 	@Get("audit-log")

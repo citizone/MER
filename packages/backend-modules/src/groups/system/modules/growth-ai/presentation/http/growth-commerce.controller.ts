@@ -129,6 +129,27 @@ export class GrowthCommerceController {
 		};
 	}
 
+	@Post("pricing/auto")
+	@SetMetadata(GROWTH_AI_PERMISSION, "growth-ai.manage")
+	async autoPricingRecommendation(
+		@Param("orgId", new ParseUUIDPipe()) orgId: string,
+		@Body()
+		body: {
+			sku: string;
+			currentPrice: number;
+			costPrice: number;
+			availableStock?: number;
+			monthlyVolume?: number;
+			elasticity?: number;
+		} & ActorBody,
+	) {
+		return {
+			data: this.commerce.autoPricingRecommendation(orgId, body, {
+				actorId: body.actorId,
+			}),
+		};
+	}
+
 	// ── GRW-06: offline sync ────────────────────────────────────────────
 
 	@Post("offline/batches")

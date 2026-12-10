@@ -71,6 +71,7 @@ export type {
 	SocialListing,
 	SocialPerformanceRow,
 	SocialVariantStatus,
+	WinbackOffer,
 } from "./domain/engagement";
 export { BENCHMARK_MIN_COHORT } from "./domain/commerce";
 export type {

@@ -97,6 +97,40 @@ export interface CustomerAudience {
 
 export type CustomerStatus = "active" | "merged"
 
+/** CRM-UP26: outreach channels a customer can consent to. */
+export type ConsentChannel = "sms" | "email" | "zalo" | "in-app"
+
+/**
+ * CRM-UP26: marketing/outreach consent. Only channels listed here may
+ * be used for winback/outreach; absence means no consent recorded.
+ */
+export interface CustomerConsent {
+	channels: ConsentChannel[]
+	/** Epoch ms consent was captured (absent when channels is empty). */
+	optedInAt?: number
+	/** Where consent came from, e.g. "pos", "web-form", "import". */
+	source?: string
+}
+
+/** CRM-UP26: churn-risk row scored against the customer's own cycle. */
+export interface CustomerAtRisk {
+	customerId: string
+	name: string
+	phone?: string
+	lastPurchaseAt: number
+	daysSinceLastPurchase: number
+	/** Median gap between this customer's purchases, in days. */
+	typicalCycleDays: number
+	/** daysSinceLastPurchase / typicalCycleDays. */
+	overdueRatio: number
+	/** 0-100, higher = more likely churned. */
+	riskScore: number
+	riskLevel: "low" | "medium" | "high"
+	orderCount: number
+	totalSpend: number
+	consentChannels: ConsentChannel[]
+}
+
 export interface Customer {
 	id: string
 	tenantId: string
@@ -124,6 +158,8 @@ export interface Customer {
 	birthDate?: string
 	/** Student/teacher segment flag with verification state (GAP-05). */
 	audience?: CustomerAudience
+	/** CRM-UP26: outreach consent per channel. */
+	consent?: CustomerConsent
 	status: CustomerStatus
 	/** Set when this record was merged into another customer. */
 	mergedIntoId?: string
@@ -256,7 +292,7 @@ export interface CustomerClv {
 	computedAt: number
 }
 
-export type WinbackChannel = "sms" | "email" | "zalo" | "in-app"
+export type WinbackChannel = ConsentChannel
 
 /**
  * CRM-WINBACK-01: a winback campaign targets customers whose last

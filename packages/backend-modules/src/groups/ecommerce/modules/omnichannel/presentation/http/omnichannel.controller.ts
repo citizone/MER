@@ -11,7 +11,10 @@ import {
 	SetMetadata,
 } from "@nestjs/common";
 import { OmnichannelService } from "../../application/omnichannel.service";
-import type { ChannelType } from "../../domain/omnichannel";
+import type {
+	ChannelFeeStatus,
+	ChannelType,
+} from "../../domain/omnichannel";
 import { OMNICHANNEL_PERMISSION } from "./permission";
 
 interface ChannelBody {
@@ -159,6 +162,52 @@ export class OmnichannelController {
 	}
 
 	// ── Pre-orders & click & collect (GAP-08 + GAP-11) ──────────────────
+
+	// OMNI-UP26: import a marketplace fee/payout statement (JSON rows).
+	@Post("fee-statements/import")
+	@SetMetadata(OMNICHANNEL_PERMISSION, "omnichannel.manage")
+	async importFeeStatement(
+		@Param("orgId", new ParseUUIDPipe()) orgId: string,
+		@Body()
+		body: {
+			channelId: string;
+			rows: {
+				externalOrderId: string;
+				feeAmount: number;
+				payoutAmount: number;
+			}[];
+			toleranceAmount?: number;
+			actorId?: string;
+		},
+	) {
+		return {
+			data: this.omni.importChannelFeeStatement(orgId, body, {
+				actorId: body.actorId,
+			}),
+		};
+	}
+
+	@Get("fee-statements")
+	@SetMetadata(OMNICHANNEL_PERMISSION, "omnichannel.read")
+	async listFeeStatements(
+		@Param("orgId", new ParseUUIDPipe()) orgId: string,
+		@Query("channelId") channelId?: string,
+		@Query("status") status?: ChannelFeeStatus,
+	) {
+		return {
+			data: this.omni.listChannelFeeStatements(orgId, { channelId, status }),
+		};
+	}
+
+	// OMNI-UP26: total fees / payouts / discrepancies.
+	@Get("fee-statements/report")
+	@SetMetadata(OMNICHANNEL_PERMISSION, "omnichannel.read")
+	async feeReport(
+		@Param("orgId", new ParseUUIDPipe()) orgId: string,
+		@Query("channelId") channelId?: string,
+	) {
+		return { data: this.omni.getChannelFeeReport(orgId, { channelId }) };
+	}
 
 	@Post("pre-orders")
 	@SetMetadata(OMNICHANNEL_PERMISSION, "omnichannel.manage")

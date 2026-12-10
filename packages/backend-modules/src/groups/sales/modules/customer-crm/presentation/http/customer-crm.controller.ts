@@ -11,7 +11,12 @@ import {
 	SetMetadata,
 } from "@nestjs/common"
 import { CustomerCrmService } from "../../application/customer-crm.service"
-import type { CustomerAudience, CustomerType } from "../../domain/customer"
+import type {
+	ConsentChannel,
+	CustomerAudience,
+	CustomerConsent,
+	CustomerType,
+} from "../../domain/customer"
 import { CUSTOMER_CRM_PERMISSION } from "./permission"
 
 interface CreateCustomerBody {
@@ -23,6 +28,7 @@ interface CreateCustomerBody {
 	address?: string
 	birthDate?: string
 	audience?: CustomerAudience
+	consent?: CustomerConsent
 	actorId?: string
 }
 
@@ -66,6 +72,23 @@ export class CustomerCrmController {
 				{ segmentId, search },
 				{ page, pageSize },
 			),
+		}
+	}
+
+	// CRM-UP26: churn-risk list (static route, before :customerId).
+	@Get("at-risk")
+	@SetMetadata(CUSTOMER_CRM_PERMISSION, "customer-crm.read")
+	async atRisk(
+		@Param("orgId", new ParseUUIDPipe()) orgId: string,
+		@Query("minRiskScore") minRiskScore?: string,
+		@Query("limit") limit?: string,
+	) {
+		return {
+			data: this.customers.listAtRiskCustomers(orgId, {
+				minRiskScore:
+					minRiskScore === undefined ? undefined : Number(minRiskScore),
+				limit: limit === undefined ? undefined : Number(limit),
+			}),
 		}
 	}
 
@@ -242,6 +265,27 @@ export class CustomerCrmController {
 	) {
 		return {
 			data: this.customers.updateCustomer(orgId, customerId, body, {
+				actorId: body.actorId,
+			}),
+		}
+	}
+
+	// CRM-UP26: replace outreach consent for one customer.
+	@Patch(":customerId/consent")
+	@SetMetadata(CUSTOMER_CRM_PERMISSION, "customer-crm.manage")
+	async updateConsent(
+		@Param("orgId", new ParseUUIDPipe()) orgId: string,
+		@Param("customerId", new ParseUUIDPipe()) customerId: string,
+		@Body()
+		body: {
+			channels: ConsentChannel[]
+			optedInAt?: number
+			source?: string
+			actorId?: string
+		},
+	) {
+		return {
+			data: this.customers.updateCustomerConsent(orgId, customerId, body, {
 				actorId: body.actorId,
 			}),
 		}

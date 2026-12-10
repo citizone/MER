@@ -125,7 +125,9 @@ export type AiQueryKind =
 	| "suggestion"
 	| "forecast"
 	| "anomaly-scan"
-	| "draft";
+	| "draft"
+	| "draft-approval"
+	| "conversation-summary";
 
 /** One row of the AIC-01 query/action log. */
 export interface AiQueryLog {
@@ -222,17 +224,80 @@ export interface AnomalyAlert {
 }
 
 export type DraftKind =
-	"product-description" | "debt-reminder" | "customer-reply";
+	| "product-description"
+	| "debt-reminder"
+	| "customer-reply"
+	| "sales-order";
 
-/** AI-suggested content (AIC-07). Always a draft: a human sends it. */
+/**
+ * AI-suggested content (AIC-07). Content drafts stay drafts until a
+ * human sends them; a "sales-order" draft (AIC-UP26) additionally
+ * carries a validated order specification in `context` and, once a
+ * human approves it, the real POS order it created — re-approving
+ * returns that same order instead of creating a duplicate.
+ */
 export interface DraftContent {
 	id: string;
 	tenantId: string;
 	kind: DraftKind;
 	title: string;
 	body: string;
-	status: "draft";
+	status: "draft" | "approved";
 	context?: Record<string, unknown>;
+	/** POS order created on approval (sales-order drafts only). */
+	approvedOrderId?: string;
+	decidedBy?: string;
+	decidedAt?: number;
 	createdBy?: string;
 	createdAt: number;
+}
+
+/** One message of a conversation handed to the summariser (AIC-UP26). */
+export interface ConversationMessageInput {
+	sender?: string;
+	text: string;
+	/** Epoch milliseconds, when the host recorded it. */
+	sentAt?: number;
+}
+
+/** A commitment extracted from one message by deterministic rules. */
+export interface ConversationCommitment {
+	/** The message the commitment was read from, verbatim. */
+	text: string;
+	sender?: string;
+	/** Amount mentioned, integer VND, when one was found. */
+	amount?: number;
+	/** Promised date, YYYY-MM-DD, when one was found. */
+	dueDate?: string;
+	/** Order code mentioned, when one was found. */
+	orderCode?: string;
+}
+
+/** A follow-up task derived from a commitment; always has a due date. */
+export interface ConversationNextAction {
+	title: string;
+	/** YYYY-MM-DD. */
+	dueDate: string;
+	amount?: number;
+	orderCode?: string;
+}
+
+/**
+ * Deterministic conversation summary (AIC-UP26): no model call —
+ * commitments are extracted by documented rules (amounts, promised
+ * dates, order codes, commitment verbs) so the result is auditable
+ * and identical for identical input.
+ */
+export interface ConversationSummary {
+	summary: string;
+	messageCount: number;
+	participants: string[];
+	commitments: ConversationCommitment[];
+	nextActions: ConversationNextAction[];
+	/** Every distinct amount found, integer VND. */
+	amounts: number[];
+	/** Every distinct order code found. */
+	orderCodes: string[];
+	/** Earliest promised date found, YYYY-MM-DD. */
+	nearestDueDate?: string;
 }

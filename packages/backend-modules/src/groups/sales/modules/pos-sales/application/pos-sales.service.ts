@@ -18,12 +18,14 @@ import type {
 	OrderLineInput,
 	OrderTotals,
 	PaymentMethod,
+	PaymentTender,
 	PosBuildOrder,
 	PosBuyBack,
 	PosExchange,
 	PosOrder,
 	PosReturn,
 	Shift,
+	ShiftPaymentReconciliation,
 	UpsellSuggestion,
 } from "../domain/order";
 import type { PosStore } from "./pos-store";
@@ -75,6 +77,72 @@ function assertMoney(value: unknown, field: string): number {
 		);
 	}
 	return value;
+}
+
+const PAYMENT_METHODS: readonly PaymentMethod[] = [
+	"cash",
+	"bank-transfer",
+	"card",
+];
+
+/**
+ * POS-UP26: validates split-payment tenders. Shape always; the sum
+ * too when the expected order total is known. Returns a normalised
+ * copy (same-method tenders merged) so reconciliation stays simple.
+ */
+export function validatePaymentTenders(
+	payments: PaymentTender[] | undefined,
+	expectedTotal?: number,
+): PaymentTender[] | undefined {
+	if (payments === undefined) return undefined;
+	if (!Array.isArray(payments) || payments.length === 0) {
+		throw new ApiError(
+			"INVALID_PAYMENT_TENDERS",
+			"payments must be a non-empty array of {method, amount} tenders",
+			400,
+		);
+	}
+	const merged = new Map<PaymentMethod, number>();
+	for (const tender of payments) {
+		if (!tender || !PAYMENT_METHODS.includes(tender.method)) {
+			throw new ApiError(
+				"INVALID_PAYMENT_METHOD",
+				`payments[].method must be one of ${PAYMENT_METHODS.join(", ")}`,
+				400,
+				{ method: tender?.method },
+			);
+		}
+		const amount = assertMoney(tender.amount, "payments[].amount");
+		if (amount <= 0) {
+			throw new ApiError(
+				"INVALID_PAYMENT_TENDERS",
+				"payments[].amount must be a positive integer amount (VND)",
+				400,
+			);
+		}
+		merged.set(tender.method, (merged.get(tender.method) ?? 0) + amount);
+	}
+	const tenders = [...merged.entries()].map(([method, amount]) => ({
+		method,
+		amount,
+	}));
+	if (expectedTotal !== undefined) {
+		const tenderTotal = tenders.reduce((sum, x) => sum + x.amount, 0);
+		if (tenderTotal !== expectedTotal) {
+			throw new ApiError(
+				"PAYMENT_TENDERS_MISMATCH",
+				`payments total ${tenderTotal} does not match order total ${expectedTotal}`,
+				400,
+				{ tenderTotal, orderTotal: expectedTotal },
+			);
+		}
+	}
+	return tenders;
+}
+
+/** POS-UP26: tenders of an order, synthesising legacy single-method rows. */
+export function orderTenders(order: PosOrder): PaymentTender[] {
+	return order.payments ?? [{ method: order.paymentMethod, amount: order.total }];
 }
 
 /**
@@ -258,7 +326,7 @@ export class PosSalesService {
 	closeShift(
 		tenantId: string,
 		shiftId: string,
-		input: { closingCash?: number } = {},
+		input: { closingCash?: number; countedCash?: number } = {},
 		options: CallOptions = {},
 	): Shift {
 		const shift = this.getShift(tenantId, shiftId);
@@ -277,16 +345,52 @@ export class PosSalesService {
 			.filter((record) =>
 				orders.some((order) => order.id === record.orderId),
 			);
-		const cashIn = orders
-			.filter((order) => order.paymentMethod === "cash")
-			.reduce((sum, order) => sum + order.total, 0);
+		// POS-UP26: reconcile per payment method from the actual
+		// tenders (legacy orders synthesise one tender from
+		// paymentMethod). A refund is attributed to the order's
+		// tenders pro-rata by tender share, cash first for the drawer.
+		const rows = new Map<PaymentMethod, ShiftPaymentReconciliation>(
+			PAYMENT_METHODS.map((method) => [
+				method,
+				{ method, orderCount: 0, gross: 0, refunds: 0, net: 0 },
+			]),
+		);
+		for (const order of orders) {
+			for (const tender of orderTenders(order)) {
+				const row = rows.get(tender.method)!;
+				row.orderCount += 1;
+				row.gross += tender.amount;
+			}
+		}
 		const orderById = new Map(orders.map((order) => [order.id, order]));
-		const cashOut = returns
-			.filter(
-				(record) =>
-					orderById.get(record.orderId)?.paymentMethod === "cash",
-			)
-			.reduce((sum, record) => sum + record.refundTotal, 0);
+		for (const record of returns) {
+			const order = orderById.get(record.orderId);
+			if (!order || order.total <= 0) continue;
+			let remaining = record.refundTotal;
+			const tenders = orderTenders(order);
+			tenders.forEach((tender, index) => {
+				const share =
+					index === tenders.length - 1
+						? remaining
+						: Math.round(
+								(record.refundTotal * tender.amount) / order.total,
+							);
+				const attributed = Math.max(0, Math.min(share, remaining));
+				rows.get(tender.method)!.refunds += attributed;
+				remaining -= attributed;
+			});
+		}
+		const paymentReconciliation = [...rows.values()].map((row) => ({
+			...row,
+			net: row.gross - row.refunds,
+		}));
+		const cashRow = rows.get("cash")!;
+		const expectedCash =
+			shift.openingCash + cashRow.gross - cashRow.refunds;
+		const countedCash =
+			input.countedCash !== undefined
+				? assertMoney(input.countedCash, "countedCash")
+				: undefined;
 		const closed: Shift = {
 			...shift,
 			status: "closed",
@@ -294,8 +398,14 @@ export class PosSalesService {
 			closingCash:
 				input.closingCash !== undefined
 					? assertMoney(input.closingCash, "closingCash")
-					: undefined,
-			expectedCash: shift.openingCash + cashIn - cashOut,
+					: countedCash,
+			expectedCash,
+			countedCash,
+			cashVariance:
+				countedCash === undefined
+					? undefined
+					: countedCash - expectedCash,
+			paymentReconciliation,
 		};
 		this.store.updateShift(closed);
 		if (options.emitSideEffects !== false) {
@@ -309,6 +419,8 @@ export class PosSalesService {
 				after: {
 					expectedCash: closed.expectedCash,
 					closingCash: closed.closingCash,
+					cashVariance: closed.cashVariance,
+					paymentReconciliation,
 				},
 			});
 			if (this.deps.outbox && options.correlationId) {
@@ -347,6 +459,10 @@ export class PosSalesService {
 			lines: OrderLineInput[];
 			vatRate: number;
 			paymentMethod: PaymentMethod;
+			/** POS-UP26: split tenders; sum must equal the order total. */
+			payments?: PaymentTender[];
+			/** POS-UP26: offline client idempotency key. */
+			clientOrderId?: string;
 			correlationId: string;
 			createdBy?: string;
 			/** GAP-19: HRM employee who made the sale. */
@@ -386,6 +502,10 @@ export class PosSalesService {
 		}
 		const subtotal = totals.subtotal - orderDiscount;
 		const vatAmount = Math.round(subtotal * input.vatRate);
+		const payments = validatePaymentTenders(
+			input.payments,
+			subtotal + vatAmount,
+		);
 		const order: PosOrder = {
 			id: input.id ?? randomUUID(),
 			tenantId: tenantId.trim().toLowerCase(),
@@ -399,6 +519,8 @@ export class PosSalesService {
 			vatAmount,
 			total: subtotal + vatAmount,
 			paymentMethod: input.paymentMethod,
+			payments,
+			clientOrderId: input.clientOrderId,
 			status: "completed",
 			correlationId: input.correlationId,
 			createdBy: input.createdBy,
@@ -414,6 +536,16 @@ export class PosSalesService {
 		};
 		this.store.insertOrder(order);
 		return order;
+	}
+
+	/** POS-UP26: offline replay lookup by client-generated order id. */
+	findOrderByClientOrderId(
+		tenantId: string,
+		clientOrderId: string,
+	): PosOrder | undefined {
+		return this.store
+			.listOrders(tenantId)
+			.find((order) => order.clientOrderId === clientOrderId);
 	}
 
 	/**

@@ -2,10 +2,13 @@ export { AiCopilotModule } from "./ai-copilot.module";
 export {
 	AiCopilotService,
 	AI_ACCOUNT_MAPPING,
+	DRAFT_KINDS,
+	parseSalesOrderDraftContext,
 } from "./application/ai-copilot.service";
 export type {
 	AiCopilotServiceDeps,
 	CallOptions,
+	SalesOrderDraftContext,
 } from "./application/ai-copilot.service";
 export { InMemoryAiCopilotStore } from "./application/ai-copilot-store";
 export type { AiCopilotStore } from "./application/ai-copilot-store";
@@ -27,6 +30,10 @@ export type {
 	AiScope,
 	AnomalyAlert,
 	AnomalyKind,
+	ConversationCommitment,
+	ConversationMessageInput,
+	ConversationNextAction,
+	ConversationSummary,
 	DraftContent,
 	DraftKind,
 	ExtractedLine,

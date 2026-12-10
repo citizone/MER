@@ -1,12 +1,20 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { ApiError } from "../../packages/backend-platform/src/api-standard";
+import { AuditStore } from "../../packages/backend-platform/src/audit/audit-store";
 import { OutboxStore } from "../../packages/backend-platform/src/events/outbox";
 import {
 	computeOrderTotals,
 	PosSalesService,
 } from "../../packages/backend-modules/src/groups/sales/modules/pos-sales/application/pos-sales.service";
 import { InMemoryPosStore } from "../../packages/backend-modules/src/groups/sales/modules/pos-sales/application/pos-store";
+import { PosCheckoutService } from "../../packages/backend-modules/src/groups/sales/modules/pos-sales/application/pos-checkout.service";
+import { CatalogInventoryService } from "../../packages/backend-modules/src/groups/supply/modules/catalog-inventory/application/catalog-inventory.service";
+import { InMemoryInventoryStore } from "../../packages/backend-modules/src/groups/supply/modules/catalog-inventory/application/inventory-store";
+import { AccountingService } from "../../packages/backend-modules/src/groups/finance/modules/accounting/application/accounting.service";
+import { InMemoryAccountingStore } from "../../packages/backend-modules/src/groups/finance/modules/accounting/application/accounting-store";
+import { CustomerCrmService } from "../../packages/backend-modules/src/groups/sales/modules/customer-crm/application/customer-crm.service";
+import { InMemoryCustomerStore } from "../../packages/backend-modules/src/groups/sales/modules/customer-crm/application/customer-store";
 
 const TENANT_A = "11111111-1111-4111-8111-111111111111";
 const TENANT_B = "22222222-2222-4222-8222-222222222222";
@@ -206,4 +214,109 @@ test("orders and shifts never leak across tenants", () => {
 	throwsCode(() => pos.getOrder(TENANT_B, order.id), "ORDER_NOT_FOUND");
 	throwsCode(() => pos.getShift(TENANT_B, shift.id), "SHIFT_NOT_FOUND");
 	assert.equal(pos.listOrders(TENANT_B).total, 0);
+});
+
+test("POS-UP26: split tenders must sum to the total and close reconciles per method with cash variance", () => {
+	const pos = new PosSalesService(new InMemoryPosStore());
+	const shift = pos.openShift(TENANT_A, {
+		cashierId: "cashier-1",
+		openingCash: 500_000,
+	});
+	// Total = 100,000 + 10% VAT = 110,000, split cash/card.
+	const order = pos.recordCompletedOrder(TENANT_A, {
+		shiftId: shift.id,
+		customerId: "walk-in",
+		warehouseId: "wh-1",
+		lines: [{ sku: "SKU-1", quantity: 1, unitPrice: 100_000 }],
+		vatRate: 0.1,
+		paymentMethod: "cash",
+		payments: [
+			{ method: "cash", amount: 60_000 },
+			{ method: "card", amount: 50_000 },
+		],
+		clientOrderId: "client-1",
+		correlationId: "corr-up26",
+	});
+	assert.deepEqual(order.payments, [
+		{ method: "cash", amount: 60_000 },
+		{ method: "card", amount: 50_000 },
+	]);
+	assert.equal(pos.findOrderByClientOrderId(TENANT_A, "client-1")?.id, order.id);
+	throwsCode(
+		() =>
+			pos.recordCompletedOrder(TENANT_A, {
+				shiftId: shift.id,
+				customerId: "walk-in",
+				warehouseId: "wh-1",
+				lines: [{ sku: "SKU-1", quantity: 1, unitPrice: 100_000 }],
+				vatRate: 0.1,
+				paymentMethod: "cash",
+				payments: [{ method: "cash", amount: 100_000 }],
+				correlationId: "corr-up26-bad",
+			}),
+		"PAYMENT_TENDERS_MISMATCH",
+	);
+	const closed = pos.closeShift(TENANT_A, shift.id, { countedCash: 555_000 });
+	assert.equal(closed.expectedCash, 560_000);
+	assert.equal(closed.cashVariance, -5_000);
+	const byMethod = new Map(
+		closed.paymentReconciliation!.map((row) => [row.method, row]),
+	);
+	assert.equal(byMethod.get("cash")!.gross, 60_000);
+	assert.equal(byMethod.get("card")!.gross, 50_000);
+	assert.equal(byMethod.get("bank-transfer")!.net, 0);
+});
+
+test("POS-UP26: checkout replay with the same clientOrderId returns the original order without deducting stock again", async () => {
+	const audit = new AuditStore();
+	const outbox = new OutboxStore();
+	const inventory = new CatalogInventoryService(new InMemoryInventoryStore(), {
+		outbox,
+	});
+	const accounting = new AccountingService(new InMemoryAccountingStore(), {
+		outbox,
+	});
+	const crm = new CustomerCrmService(new InMemoryCustomerStore(), { outbox });
+	const pos = new PosSalesService(new InMemoryPosStore(), { outbox });
+	const checkout = new PosCheckoutService({
+		pos,
+		inventory,
+		crm,
+		accounting,
+		outbox,
+		audit,
+	});
+	const warehouse = inventory.createWarehouse(TENANT_A, {
+		code: "MAIN",
+		name: "Main",
+	});
+	inventory.receiveStock(TENANT_A, {
+		warehouseId: warehouse.id,
+		sku: "SKU-1",
+		quantity: 5,
+	});
+	const shift = pos.openShift(TENANT_A, {
+		cashierId: "cashier-1",
+		openingCash: 0,
+	});
+	const input = {
+		shiftId: shift.id,
+		warehouseId: warehouse.id,
+		lines: [{ sku: "SKU-1", quantity: 2, unitPrice: 100_000 }],
+		paymentMethod: "cash" as const,
+		payments: [
+			{ method: "cash" as const, amount: 120_000 },
+			{ method: "bank-transfer" as const, amount: 100_000 },
+		],
+		clientOrderId: "offline-42",
+		actorId: "cashier-1",
+	};
+	const first = await checkout.checkout(TENANT_A, input);
+	assert.equal(first.order.total, 220_000);
+	const replay = await checkout.checkout(TENANT_A, input);
+	assert.equal(replay.duplicated, true);
+	assert.equal(replay.order.id, first.order.id);
+	assert.equal(pos.listOrders(TENANT_A).total, 1);
+	const balance = inventory.getBalance(TENANT_A, warehouse.id, "SKU-1");
+	assert.equal(balance.onHand, 3, "stock deducted exactly once");
 });

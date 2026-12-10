@@ -187,3 +187,43 @@ const PERIOD_PATTERN = /^\d{4}-(0[1-9]|1[0-2])$/;
 export function isPeriod(value: string): boolean {
 	return PERIOD_PATTERN.test(value);
 }
+
+// ── ACC-UP26: ledger health check ────────────────────────────────────
+
+export type AccountingHealthIssueCode =
+	| "MISSING_REFERENCE"
+	| "UNKNOWN_ACCOUNT"
+	| "POSTED_INTO_LOCKED_PERIOD"
+	| "NEGATIVE_REVENUE"
+	| "DUPLICATE_REFERENCE";
+
+/**
+ * One anomaly found by the health check. The check is read-only: it
+ * reports the entry and a suggested fix, it never edits the ledger.
+ */
+export interface AccountingHealthIssue {
+	code: AccountingHealthIssueCode;
+	severity: "warning" | "error";
+	entryId: string;
+	period: string;
+	/** Business date of the entry, epoch milliseconds. */
+	date: number;
+	memo: string;
+	accountCode?: string;
+	referenceType?: string;
+	referenceId?: string;
+	message: string;
+	/** Suggested fix for the accountant; never applied automatically. */
+	suggestion: string;
+}
+
+export interface AccountingHealthReport {
+	/** Epoch milliseconds the report was generated at. */
+	generatedAt: number;
+	/** Period filter applied, when the caller scoped the scan. */
+	period?: string;
+	scannedEntries: number;
+	healthy: boolean;
+	countsByCode: Partial<Record<AccountingHealthIssueCode, number>>;
+	issues: AccountingHealthIssue[];
+}

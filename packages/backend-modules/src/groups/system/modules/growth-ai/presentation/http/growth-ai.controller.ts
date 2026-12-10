@@ -453,4 +453,30 @@ export class GrowthAiController {
 	async segmentSummary(@Param("orgId", new ParseUUIDPipe()) orgId: string) {
 		return { data: this.growth.segmentSummary(orgId) };
 	}
+
+	@Post("cdp/customers/:customerId/winback-offer")
+	@SetMetadata(GROWTH_AI_PERMISSION, "growth-ai.manage")
+	async createWinbackOffer(
+		@Param("orgId", new ParseUUIDPipe()) orgId: string,
+		@Param("customerId") customerId: string,
+		@Body()
+		body: {
+			channel?: "zalo" | "sms" | "email";
+			maxDiscountPercent?: number;
+			validDays?: number;
+		} & ActorBody = {},
+	) {
+		return {
+			data: this.growth.createWinbackOffer(
+				orgId,
+				customerId,
+				{
+					channel: body?.channel,
+					maxDiscountPercent: body?.maxDiscountPercent,
+					validDays: body?.validDays,
+				},
+				{ actorId: body?.actorId },
+			),
+		};
+	}
 }

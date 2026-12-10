@@ -266,3 +266,141 @@ test("balances and movements never leak across tenants", () => {
 		"WAREHOUSE_NOT_FOUND",
 	);
 });
+
+test("INV-UP26 replenishment: only SKUs running out within lead time, with suggested quantity", () => {
+	const store = new InMemoryInventoryStore();
+	const inventory = new CatalogInventoryService(store);
+	const main = inventory.createWarehouse(TENANT_A, {
+		code: "MAIN",
+		name: "Main",
+	});
+	const branch = inventory.createWarehouse(TENANT_A, {
+		code: "BRANCH",
+		name: "Branch",
+	});
+	// SKU-A: 56 issued in 28 days = 2/day, 14 left = 7 days of cover.
+	inventory.receiveStock(TENANT_A, {
+		warehouseId: main.id,
+		sku: "SKU-A",
+		quantity: 70,
+	});
+	inventory.issueStock(TENANT_A, {
+		warehouseId: main.id,
+		sku: "SKU-A",
+		quantity: 56,
+	});
+	// SKU-B: 1/day, 72 left — plenty of cover, must not be listed.
+	inventory.receiveStock(TENANT_A, {
+		warehouseId: main.id,
+		sku: "SKU-B",
+		quantity: 100,
+	});
+	inventory.issueStock(TENANT_A, {
+		warehouseId: main.id,
+		sku: "SKU-B",
+		quantity: 28,
+	});
+	// SKU-C: transfer-out counts as usage: 1/day, 7 left = 7 days.
+	inventory.receiveStock(TENANT_A, {
+		warehouseId: main.id,
+		sku: "SKU-C",
+		quantity: 35,
+	});
+	inventory.transferStock(TENANT_A, {
+		fromWarehouseId: main.id,
+		toWarehouseId: branch.id,
+		sku: "SKU-C",
+		quantity: 28,
+	});
+	// SKU-D: usage older than 28 days does not count.
+	const old = Date.now() - 40 * 86_400_000;
+	store.appendMovement({
+		id: "old-receipt",
+		tenantId: TENANT_A,
+		warehouseId: main.id,
+		sku: "SKU-D",
+		type: "receipt",
+		quantityDelta: 100,
+		reservedDelta: 0,
+		createdAt: old,
+	});
+	store.appendMovement({
+		id: "old-issue",
+		tenantId: TENANT_A,
+		warehouseId: main.id,
+		sku: "SKU-D",
+		type: "issue",
+		quantityDelta: -100,
+		reservedDelta: 0,
+		createdAt: old,
+	});
+
+	const now = Date.now();
+	const report = inventory.getReplenishmentSuggestions(
+		TENANT_A,
+		{ warehouseId: main.id, leadTimeDays: 7, coverDays: 14 },
+		now,
+	);
+	assert.equal(report.windowDays, 28);
+	assert.deepEqual(
+		report.rows.map((row) => row.sku),
+		["SKU-A", "SKU-C"],
+	);
+	const a = report.rows[0]!;
+	assert.equal(a.issuedLast28Days, 56);
+	assert.equal(a.dailyUsage, 2);
+	assert.equal(a.available, 14);
+	assert.equal(a.daysUntilStockout, 7);
+	assert.equal(a.estimatedStockoutAt, now + 7 * 86_400_000);
+	// Cover lead 7 + cover 14 days at 2/day = 42, minus 14 on hand.
+	assert.equal(a.suggestedQuantity, 28);
+	assert.equal(report.rows[1]!.suggestedQuantity, 14);
+
+	// A shorter lead time drops both rows (7 days of cover is enough).
+	assert.equal(
+		inventory.getReplenishmentSuggestions(
+			TENANT_A,
+			{ warehouseId: main.id, leadTimeDays: 3, coverDays: 14 },
+			now,
+		).rows.length,
+		0,
+	);
+	// Tenant isolation: tenant B sees nothing.
+	assert.equal(
+		inventory.getReplenishmentSuggestions(TENANT_B, {}, now).rows.length,
+		0,
+	);
+});
+
+test("INV-UP26 replenishment: invalid parameters report every field at once", () => {
+	const inventory = makeService();
+	assert.throws(
+		() =>
+			inventory.getReplenishmentSuggestions(TENANT_A, {
+				warehouseId: "",
+				leadTimeDays: -1,
+				coverDays: 0,
+			}),
+		(error: any) =>
+			error.code === "VALIDATION_FAILED" &&
+			error.status === 400 &&
+			error.fields.map((f: any) => f.field).join(",") ===
+				"leadTimeDays,coverDays,warehouseId",
+	);
+	assert.throws(
+		() =>
+			inventory.getReplenishmentSuggestions(TENANT_A, {
+				leadTimeDays: Number.NaN,
+				coverDays: 1.5,
+			}),
+		(error: any) =>
+			error.code === "VALIDATION_FAILED" && error.fields.length === 2,
+	);
+	throwsCode(
+		() =>
+			inventory.getReplenishmentSuggestions(TENANT_A, {
+				warehouseId: "missing-warehouse",
+			}),
+		"WAREHOUSE_NOT_FOUND",
+	);
+});

@@ -31,11 +31,49 @@ import type {
 	Message,
 	SocialChannelType,
 } from "../domain/social-live-commerce";
+import type {
+	ImportOrderInput,
+	ImportedOrder,
+} from "../../../../ecommerce/modules/omnichannel/public";
 import type { SocialLiveCommerceStore } from "./social-live-commerce-store";
+
+/**
+ * SLC-UP26 seam: the real order is opened by omnichannel importOrder
+ * (stock, revenue, CRM purchase) — this module never writes an order
+ * ledger itself. OmnichannelService satisfies this structurally.
+ */
+export interface DraftOrderConfirmer {
+	importOrder(
+		tenantId: string,
+		input: ImportOrderInput,
+		options?: { actorId?: string; correlationId?: string },
+	): { order: ImportedOrder; duplicated: boolean };
+}
+
+export interface ConfirmDraftOrderInput {
+	/** Omnichannel sales-channel id the order is imported under. */
+	channelId: string;
+	/** Agent confirming; defaults to the draft/conversation assignee. */
+	assigneeId?: string;
+	customerId?: string;
+	/** Customer name when the draft only captured a phone. */
+	customerName?: string;
+	/** Unit prices (VND) by SKU for lines captured without a price. */
+	unitPrices?: Record<string, number>;
+}
+
+export interface ConfirmDraftOrderResult {
+	draftOrder: DraftOrder;
+	order: ImportedOrder;
+	/** True when this draft was already confirmed (no second order). */
+	duplicated: boolean;
+}
 
 export interface SocialLiveCommerceServiceDeps {
 	audit?: AuditStore;
 	outbox?: OutboxStore;
+	/** SLC-UP26: omnichannel order import seam for draft confirm. */
+	orders?: DraftOrderConfirmer;
 }
 
 export interface CallOptions {
@@ -583,23 +621,41 @@ export class SocialLiveCommerceService {
 
 	/** Handling ratios per agent (SLC-05): assigned vs resolved. */
 	getAssignmentStats(tenantId: string): AgentHandlingStat[] {
-		const assignments = this.store.listAssignments(tenantId);
 		const byAgent = new Map<
 			string,
-			{ assigned: number; handled: number }
+			{ assigned: number; handled: number; draft: number; confirmed: number; draftsTotal: number }
 		>();
-		for (const assignment of assignments) {
-			const row = byAgent.get(assignment.assigneeId) ?? {
+		const rowFor = (agentId: string) => {
+			const row = byAgent.get(agentId) ?? {
 				assigned: 0,
 				handled: 0,
+				draft: 0,
+				confirmed: 0,
+				draftsTotal: 0,
 			};
+			byAgent.set(agentId, row);
+			return row;
+		};
+		for (const assignment of this.store.listAssignments(tenantId)) {
+			const row = rowFor(assignment.assigneeId);
 			row.assigned += 1;
 			const conversation = this.store.findConversation(
 				tenantId,
 				assignment.conversationId,
 			);
 			if (conversation?.status === "resolved") row.handled += 1;
-			byAgent.set(assignment.assigneeId, row);
+		}
+		// SLC-UP26: draft ownership + conversion per agent.
+		for (const draft of this.store.listDraftOrders(tenantId)) {
+			if (!draft.assigneeId) continue;
+			const row = rowFor(draft.assigneeId);
+			row.draftsTotal += 1;
+			if (draft.status === "draft" || draft.status === "needs-info") {
+				row.draft += 1;
+			}
+			if (draft.status === "confirmed" || draft.status === "handed-off") {
+				row.confirmed += 1;
+			}
 		}
 		return [...byAgent.entries()]
 			.map(([agentId, row]) => ({
@@ -607,6 +663,10 @@ export class SocialLiveCommerceService {
 				assigned: row.assigned,
 				handled: row.handled,
 				ratio: row.assigned === 0 ? 0 : row.handled / row.assigned,
+				draft: row.draft,
+				confirmed: row.confirmed,
+				conversionRate:
+					row.draftsTotal === 0 ? 0 : row.confirmed / row.draftsTotal,
 			}))
 			.sort((a, b) => a.agentId.localeCompare(b.agentId));
 	}
@@ -653,6 +713,8 @@ export class SocialLiveCommerceService {
 			phone?: string;
 			address?: string;
 			sourceMessageId?: string;
+			/** SLC-UP26: owning agent; defaults to conversation assignee. */
+			assigneeId?: string;
 		},
 		options: CallOptions = {},
 	): DraftOrder {
@@ -664,6 +726,13 @@ export class SocialLiveCommerceService {
 			);
 			if (existing) return existing;
 		}
+		// SLC-UP26: draft inherits the conversation's latest assignee.
+		const assigneeId =
+			input.assigneeId ??
+			this.store
+				.listAssignments(tenantId)
+				.filter((a) => a.conversationId === conversation.id)
+				.at(-1)?.assigneeId;
 		const lines = (input.lines ?? []).filter(
 			(line) => line.sku && line.quantity > 0,
 		);
@@ -679,6 +748,7 @@ export class SocialLiveCommerceService {
 			phone,
 			address: input.address,
 			customerId: conversation.customerId,
+			assigneeId,
 			status: lines.length > 0 && phone ? "draft" : "needs-info",
 			sourceMessageId: input.sourceMessageId,
 			createdAt: now,
@@ -729,6 +799,102 @@ export class SocialLiveCommerceService {
 				return true;
 			})
 			.sort((a, b) => a.createdAt - b.createdAt);
+	}
+
+	getDraftOrder(tenantId: string, draftOrderId: string): DraftOrder {
+		const draft = this.store.findDraftOrder(tenantId, draftOrderId);
+		if (!draft) {
+			throw new ApiError(
+				"DRAFT_ORDER_NOT_FOUND",
+				"Draft order not found",
+				404,
+			);
+		}
+		return draft;
+	}
+
+	/**
+	 * SLC-UP26: confirms a draft into a real order through omnichannel
+	 * importOrder (the seam wired in the module). The external order id
+	 * is derived from the draft id, so confirming again — or a retry
+	 * after a crash between import and draft update — returns the same
+	 * order flagged duplicated and never creates a second one. Lines
+	 * captured without a price need unitPrices by SKU.
+	 */
+	confirmDraftOrder(
+		tenantId: string,
+		draftOrderId: string,
+		input: ConfirmDraftOrderInput,
+		options: CallOptions = {},
+	): ConfirmDraftOrderResult {
+		const draft = this.getDraftOrder(tenantId, draftOrderId);
+		if (!this.deps.orders) {
+			throw new ApiError(
+				"DRAFT_CONFIRM_NOT_WIRED",
+				"Draft confirm needs the omnichannel order seam to be wired",
+				501,
+			);
+		}
+		const channelId = assertNonEmptyString(input.channelId, "channelId");
+		if (draft.status === "cancelled") {
+			throw new ApiError(
+				"DRAFT_ORDER_CANCELLED",
+				"Cancelled draft cannot be confirmed",
+				409,
+			);
+		}
+		if (draft.lines.length === 0) {
+			throw new ApiError(
+				"DRAFT_ORDER_NEEDS_INFO",
+				"Draft has no lines to confirm",
+				409,
+			);
+		}
+		const lines = draft.lines.map((line) => {
+			const unitPrice = line.unitPrice ?? input.unitPrices?.[line.sku];
+			if (unitPrice === undefined) {
+				throw new ApiError(
+					"DRAFT_LINE_PRICE_REQUIRED",
+					`Draft line ${line.sku} has no unit price; pass unitPrices.${line.sku}`,
+					400,
+					{ sku: line.sku },
+				);
+			}
+			return { sku: line.sku, quantity: line.quantity, unitPrice };
+		});
+		const customerId = input.customerId ?? draft.customerId;
+		const { order, duplicated } = this.deps.orders.importOrder(
+			tenantId,
+			{
+				channelId,
+				externalOrderId: `slc-${draft.id}`,
+				customerId,
+				customer:
+					customerId === undefined
+						? {
+								name: input.customerName ?? draft.phone ?? "Social customer",
+								phone: draft.phone,
+							}
+						: undefined,
+				lines,
+			},
+			{ actorId: options.actorId, correlationId: options.correlationId },
+		);
+		const updated: DraftOrder = {
+			...draft,
+			status: "confirmed",
+			handedOffOrderId: order.id,
+			customerId: order.customerId,
+			assigneeId: input.assigneeId ?? draft.assigneeId,
+			updatedAt: Date.now(),
+		};
+		this.store.updateDraftOrder(updated);
+		this.audit(tenantId, options, "social.draft-order-confirmed", draft.id, {
+			number: draft.number,
+			orderId: order.id,
+			duplicated,
+		});
+		return { draftOrder: updated, order, duplicated };
 	}
 
 	// ── Support escalation (SUP-TICKET-01, social side) ─────────────────

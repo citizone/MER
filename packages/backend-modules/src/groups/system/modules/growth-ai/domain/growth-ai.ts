@@ -118,7 +118,8 @@ export type GrowthActionKind =
 	| "inbox.reply"
 	| "price.change"
 	| "stock.transfer"
-	| "social.publish";
+	| "social.publish"
+	| "customer.winback-offer";
 
 export type GrowthActionStatus =
 	"pending" | "suggested" | "approved" | "rejected" | "executed" | "failed";
@@ -132,7 +133,8 @@ export type GrowthActionSource =
 	| "pricing"
 	| "transfer"
 	| "reconciliation"
-	| "social";
+	| "social"
+	| "cdp";
 
 /**
  * One drafted action awaiting a human decision (GRW-NC02). The
@@ -249,18 +251,39 @@ export interface SeasonalEvent {
 	createdAt: number;
 }
 
-/** Default demand-calendar events seeded per tenant (GRW-01). */
+/**
+ * Default demand-calendar events seeded per tenant (GRW-01).
+ * `exactDatesByYear` pins events that move with the lunar calendar
+ * (GRW-UP26): Tết Nguyên Đán falls on 2025-01-29, 2026-02-17,
+ * 2027-02-06 and 2028-01-26, so its demand window is seeded as
+ * [Tết − 14 days, Tết + 3 days] per year instead of one fixed
+ * month-day range. Years outside the table fall back to
+ * monthDayStart/monthDayEnd until the table is extended.
+ */
 export const DEFAULT_SEASONAL_EVENTS: readonly {
 	name: string;
 	monthDayStart: string;
 	monthDayEnd: string;
 	upliftFactor: number;
+	exactDatesByYear?: Readonly<
+		Record<number, { monthDayStart: string; monthDayEnd: string }>
+	>;
 }[] = [
 	{
 		name: "Tết Nguyên Đán",
 		monthDayStart: "01-20",
 		monthDayEnd: "02-10",
 		upliftFactor: 1.45,
+		exactDatesByYear: {
+			// Tết 2025-01-29 → window 2025-01-15 .. 2025-02-01
+			2025: { monthDayStart: "01-15", monthDayEnd: "02-01" },
+			// Tết 2026-02-17 → window 2026-02-03 .. 2026-02-20
+			2026: { monthDayStart: "02-03", monthDayEnd: "02-20" },
+			// Tết 2027-02-06 → window 2027-01-23 .. 2027-02-09
+			2027: { monthDayStart: "01-23", monthDayEnd: "02-09" },
+			// Tết 2028-01-26 → window 2028-01-12 .. 2028-01-29
+			2028: { monthDayStart: "01-12", monthDayEnd: "01-29" },
+		},
 	},
 	{
 		name: "Giỗ Tổ Hùng Vương",

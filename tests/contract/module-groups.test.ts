@@ -287,6 +287,7 @@ interface RouteEntry {
         | "batch-4b"
         | "gap-1"
         | "phase-2"
+        | "UP26"
 }
 
 const route = (
@@ -917,6 +918,9 @@ export const ROUTE_INVENTORY: Record<string, RouteEntry[]> = {
             "catalog-inventory.read",
             "phase-2",
         ),
+        route("GET", "/orgs/:orgId/inventory/replenishment-suggestions", "catalog-inventory.read", "UP26"),
+        route("PATCH", "/orgs/:orgId/customers/:customerId/consent", "customer-crm.manage", "UP26"),
+        route("GET", "/orgs/:orgId/customers/at-risk", "customer-crm.read", "UP26"),
     ],
     "customer-crm": [
         route("POST", "/orgs/:orgId/customers", "customer-crm.manage"),
@@ -1308,6 +1312,7 @@ export const ROUTE_INVENTORY: Record<string, RouteEntry[]> = {
             "accounting.manage",
             "phase-2",
         ),
+        route("GET", "/orgs/:orgId/accounting/health-check", "accounting.read", "UP26"),
     ],
     purchasing: [
         route(
@@ -1734,6 +1739,10 @@ export const ROUTE_INVENTORY: Record<string, RouteEntry[]> = {
             "finance-receivables.read",
             "phase-2",
         ),
+        route("GET", "/orgs/:orgId/finance/cashflow-forecast", "finance-receivables.read", "UP26"),
+        route("POST", "/orgs/:orgId/omnichannel/fee-statements/import", "omnichannel.manage", "UP26"),
+        route("GET", "/orgs/:orgId/omnichannel/fee-statements", "omnichannel.read", "UP26"),
+        route("GET", "/orgs/:orgId/omnichannel/fee-statements/report", "omnichannel.read", "UP26"),
     ],
     omnichannel: [
         route(
@@ -2612,6 +2621,8 @@ export const ROUTE_INVENTORY: Record<string, RouteEntry[]> = {
             "services-booking.manage",
             "batch-4",
         ),
+        route("GET", "/orgs/:orgId/fnb/reports/dish-profit", "fnb-kitchen.read", "UP26"),
+        route("GET", "/orgs/:orgId/fnb/reports/table-turnover", "fnb-kitchen.read", "UP26"),
     ],
     "fnb-kitchen": [
         route(
@@ -3416,6 +3427,7 @@ export const ROUTE_INVENTORY: Record<string, RouteEntry[]> = {
             "support-warranty.read",
             "phase-2",
         ),
+        route("GET", "/orgs/:orgId/integrations/health", "integrations-invoicing.read", "UP26"),
     ],
     "integrations-invoicing": [
         route(
@@ -3972,6 +3984,7 @@ export const ROUTE_INVENTORY: Record<string, RouteEntry[]> = {
             "trade-in.manage",
             "gap-1",
         ),
+        route("POST", "/orgs/:orgId/social/draft-orders/:draftOrderId/confirm", "social.manage", "UP26"),
     ],
     "social-live-commerce": [
         route("POST", "/orgs/:orgId/social/channels", "social.manage", "phase-2"),
@@ -4164,6 +4177,8 @@ export const ROUTE_INVENTORY: Record<string, RouteEntry[]> = {
         route("POST", "/orgs/:orgId/ai/drafts", "ai.manage", "phase-2"),
         route("GET", "/orgs/:orgId/ai/drafts", "ai.read", "phase-2"),
         route("GET", "/orgs/:orgId/ai/audit-log", "ai.read", "phase-2"),
+        route("POST", "/orgs/:orgId/ai/drafts/:draftId/approve", "ai.approve", "UP26"),
+        route("POST", "/orgs/:orgId/ai/conversations/summarize", "ai.ask", "UP26"),
     ],
     "strategy-okr": [
         route("POST", "/orgs/:orgId/okr/objectives", "okr.manage", "phase-2"),
@@ -4358,6 +4373,8 @@ export const ROUTE_INVENTORY: Record<string, RouteEntry[]> = {
         route("POST", "/orgs/:orgId/growth-ai/payments/installments/quote", "growth-ai.read", "phase-2"),
         route("POST", "/orgs/:orgId/growth-ai/payments/reconcile", "growth-ai.manage", "phase-2"),
         route("GET", "/orgs/:orgId/growth-ai/payments", "growth-ai.read", "phase-2"),
+        route("POST", "/orgs/:orgId/growth-ai/cdp/customers/:customerId/winback-offer", "growth-ai.manage", "UP26"),
+        route("POST", "/orgs/:orgId/growth-ai/pricing/auto", "growth-ai.manage", "UP26"),
     ],
 }
 

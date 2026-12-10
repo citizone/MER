@@ -1,8 +1,12 @@
 import { randomUUID } from "node:crypto";
 import {
 	ApiError,
+	assertEnum,
 	assertNonEmptyString,
+	assertNumber,
+	assertString,
 	createCorrelationId,
+	FieldValidator,
 	paginate,
 	parsePageQuery,
 } from "@mer/backend-platform";
@@ -22,6 +26,10 @@ import {
 	type AiQueryLog,
 	type AiScope,
 	type AnomalyAlert,
+	type ConversationCommitment,
+	type ConversationMessageInput,
+	type ConversationNextAction,
+	type ConversationSummary,
 	type DraftContent,
 	type DraftKind,
 	type ExtractionIssue,
@@ -95,6 +103,237 @@ function assertMoney(value: unknown, field: string): number {
 	}
 	return value;
 }
+
+export const DRAFT_KINDS: readonly DraftKind[] = [
+	"product-description",
+	"debt-reminder",
+	"customer-reply",
+	"sales-order",
+];
+
+/** Validated sales-order specification carried by a sales-order draft. */
+export interface SalesOrderDraftContext {
+	shiftId: string;
+	customerId: string;
+	customerName?: string;
+	warehouseId: string;
+	lines: {
+		sku: string;
+		name?: string;
+		quantity: number;
+		unitPrice: number;
+		discountAmount?: number;
+	}[];
+	vatRate: number;
+	paymentMethod: "cash" | "bank-transfer" | "card";
+}
+
+/**
+ * Validates a sales-order draft context at the service boundary
+ * (ARCH-03): every wrong field is reported together in one
+ * VALIDATION_FAILED response instead of failing one field at a time.
+ */
+export function parseSalesOrderDraftContext(
+	context: Record<string, unknown>,
+): SalesOrderDraftContext {
+	const validator = new FieldValidator();
+	let shiftId = "";
+	let customerId = "";
+	let warehouseId = "";
+	let vatRate = 0.1;
+	let paymentMethod: SalesOrderDraftContext["paymentMethod"] = "cash";
+	const lines: SalesOrderDraftContext["lines"] = [];
+	validator
+		.check(() => {
+			shiftId = assertString(context.shiftId, "context.shiftId");
+		})
+		.check(() => {
+			customerId = assertString(context.customerId, "context.customerId");
+		})
+		.check(() => {
+			warehouseId = assertString(
+				context.warehouseId,
+				"context.warehouseId",
+			);
+		})
+		.check(() => {
+			if (context.vatRate !== undefined) {
+				vatRate = assertNumber(context.vatRate, "context.vatRate", {
+					min: 0,
+					max: 1,
+				});
+			}
+		})
+		.check(() => {
+			if (context.paymentMethod !== undefined) {
+				paymentMethod = assertEnum(
+					context.paymentMethod,
+					"context.paymentMethod",
+					["cash", "bank-transfer", "card"] as const,
+				);
+			}
+		});
+	if (!Array.isArray(context.lines) || context.lines.length === 0) {
+		validator.add(
+			"context.lines",
+			"REQUIRED",
+			"context.lines phải là mảng có ít nhất 1 dòng hàng",
+		);
+	} else if (context.lines.length > 100) {
+		validator.add(
+			"context.lines",
+			"TOO_MANY",
+			"context.lines tối đa 100 dòng hàng",
+		);
+	} else {
+		context.lines.forEach((raw, index) => {
+			const field = `context.lines[${index}]`;
+			if (!raw || typeof raw !== "object" || Array.isArray(raw)) {
+				validator.add(field, "INVALID_LINE", `${field} phải là object`);
+				return;
+			}
+			const line = raw as Record<string, unknown>;
+			let sku = "";
+			let quantity = 0;
+			let unitPrice = 0;
+			let discountAmount: number | undefined;
+			validator
+				.check(() => {
+					sku = assertString(line.sku, `${field}.sku`);
+				})
+				.check(() => {
+					quantity = assertNumber(line.quantity, `${field}.quantity`, {
+						integer: true,
+						min: 1,
+					});
+				})
+				.check(() => {
+					unitPrice = assertNumber(
+						line.unitPrice,
+						`${field}.unitPrice`,
+						{ integer: true, min: 0 },
+					);
+				})
+				.check(() => {
+					if (line.discountAmount !== undefined) {
+						discountAmount = assertNumber(
+							line.discountAmount,
+							`${field}.discountAmount`,
+							{ integer: true, min: 0 },
+						);
+					}
+				});
+			if (
+				discountAmount !== undefined &&
+				quantity > 0 &&
+				discountAmount > quantity * unitPrice
+			) {
+				validator.add(
+					`${field}.discountAmount`,
+					"TOO_LARGE",
+					`${field}.discountAmount không được vượt quá thành tiền của dòng`,
+				);
+			}
+			lines.push({
+				sku,
+				name:
+					typeof line.name === "string" && line.name.trim()
+						? line.name.trim()
+						: undefined,
+				quantity,
+				unitPrice,
+				discountAmount,
+			});
+		});
+	}
+	validator.throwIfInvalid();
+	return {
+		shiftId,
+		customerId,
+		customerName:
+			typeof context.customerName === "string" &&
+			context.customerName.trim()
+				? context.customerName.trim()
+				: undefined,
+		warehouseId,
+		lines,
+		vatRate,
+		paymentMethod,
+	};
+}
+
+/** Amounts like 1.500.000đ, 500k, 2,5 triệu — deterministic rules. */
+function extractAmount(text: string): number | undefined {
+	const scaled = text.match(
+		/(\d+(?:[.,]\d+)?)\s*(triệu|tr|nghìn|ngàn|k)\b/i,
+	);
+	if (scaled) {
+		const value = Number(scaled[1]!.replace(",", "."));
+		const unit = scaled[2]!.toLowerCase();
+		const factor =
+			unit === "triệu" || unit === "tr" ? 1_000_000 : 1_000;
+		if (Number.isFinite(value) && value > 0)
+			return Math.round(value * factor);
+	}
+	const grouped = text.match(
+		/(\d{1,3}(?:[.,]\d{3})+)\s*(?:đ|vnd|vnđ|đồng)?\b/i,
+	);
+	if (grouped) {
+		const value = Number(grouped[1]!.replace(/[.,]/g, ""));
+		if (value > 0) return value;
+	}
+	const plain = text.match(/(\d{5,})\s*(?:đ|vnd|vnđ|đồng)\b/i);
+	if (plain) return Number(plain[1]);
+	return undefined;
+}
+
+function extractOrderCode(text: string): string | undefined {
+	const labelled = text.match(
+		/mã\s*(?:đơn|hàng)?\s*[:#]?\s*([A-Za-z]{1,5}[-_]?\d{3,})/i,
+	);
+	if (labelled) return labelled[1]!.toUpperCase();
+	const coded = text.match(/\b((?:DH|ORD|SO|HD)[-_]?\d{3,})\b/i);
+	return coded ? coded[1]!.toUpperCase() : undefined;
+}
+
+function isoDate(ms: number): string {
+	return new Date(ms).toISOString().slice(0, 10);
+}
+
+/** Explicit dd/mm/yyyy, dd-mm-yyyy, yyyy-mm-dd, plus relative phrases. */
+function extractDueDate(text: string, now: number): string | undefined {
+	const lower = text.toLowerCase();
+	const dmy = lower.match(/\b(\d{1,2})[/-](\d{1,2})[/-](\d{4})\b/);
+	if (dmy) {
+		const day = Number(dmy[1]);
+		const month = Number(dmy[2]);
+		const year = Number(dmy[3]);
+		const ms = Date.UTC(year, month - 1, day);
+		const check = new Date(ms);
+		if (
+			check.getUTCDate() === day &&
+			check.getUTCMonth() === month - 1 &&
+			check.getUTCFullYear() === year
+		) {
+			return isoDate(ms);
+		}
+		return undefined;
+	}
+	const ymd = lower.match(/\b(\d{4})-(\d{2})-(\d{2})\b/);
+	if (ymd) {
+		const ms = Date.UTC(Number(ymd[1]), Number(ymd[2]) - 1, Number(ymd[3]));
+		if (isoDate(ms) === ymd[0]) return ymd[0];
+		return undefined;
+	}
+	if (/ngày kia/.test(lower)) return isoDate(now + 2 * DAY_MS);
+	if (/ngày mai/.test(lower)) return isoDate(now + DAY_MS);
+	if (/tuần sau/.test(lower)) return isoDate(now + 7 * DAY_MS);
+	if (/hôm nay/.test(lower)) return isoDate(now);
+	return undefined;
+}
+
+const COMMITMENT_PATTERN =
+	/sẽ|cam kết|hứa|thanh toán|chuyển khoản|giao hàng|gửi hàng|chốt đơn|xác nhận|hẹn|trả tiền|đặt hàng|giữ hàng/i;
 
 /**
  * AI Copilot application service (AIC). The copilot reads the business
@@ -852,16 +1091,63 @@ export class AiCopilotService {
 
 	// ── Draft content (AIC-07) ──────────────────────────────────────────
 
-	/** Creates AI-suggested content. The output is always a draft. */
+	/**
+	 * Creates AI-suggested content. The output is always a draft.
+	 * A "sales-order" draft (AIC-UP26) validates and normalises the
+	 * order specification up front, so approval never discovers a
+	 * malformed order; the normalised context is what approval posts.
+	 */
 	createDraft(
 		tenantId: string,
 		input: { kind: DraftKind; context: Record<string, unknown> },
 		options: CallOptions = {},
 	): DraftContent {
-		const context = input.context ?? {};
+		const kind = assertEnum(input.kind, "kind", DRAFT_KINDS);
+		if (
+			input.context !== undefined &&
+			(typeof input.context !== "object" ||
+				input.context === null ||
+				Array.isArray(input.context))
+		) {
+			throw new ApiError(
+				"VALIDATION_FAILED",
+				"context phải là object",
+				400,
+				{
+					fields: [
+						{
+							field: "context",
+							code: "INVALID_OBJECT",
+							message: "context phải là object",
+						},
+					],
+				},
+			);
+		}
+		let context: Record<string, unknown> = input.context ?? {};
 		let title: string;
 		let body: string;
-		if (input.kind === "product-description") {
+		if (kind === "sales-order") {
+			const order = parseSalesOrderDraftContext(context);
+			context = { ...order };
+			const subtotal = order.lines.reduce(
+				(sum, line) =>
+					sum +
+					line.quantity * line.unitPrice -
+					(line.discountAmount ?? 0),
+				0,
+			);
+			const total = subtotal + Math.round(subtotal * order.vatRate);
+			title = `Nháp đơn bán — ${order.customerName ?? order.customerId}`;
+			body =
+				order.lines
+					.map(
+						(line) =>
+							`${line.sku}${line.name ? ` (${line.name})` : ""} × ${line.quantity} @ ${line.unitPrice} VND`,
+					)
+					.join("; ") +
+				`. Tổng dự kiến ${total} VND (đã gồm VAT ${(order.vatRate * 100).toFixed(0)}%). Đơn chỉ được tạo khi người duyệt xác nhận.`;
+		} else if (kind === "product-description") {
 			const name = String(
 				context.productName ?? context.name ?? "Sản phẩm",
 			);
@@ -874,7 +1160,7 @@ export class AiCopilotService {
 				.join("; ");
 			title = `Mô tả sản phẩm — ${name}`;
 			body = `${name}${sku ? ` (${sku})` : ""} — lựa chọn đáng tin cậy cho nhu cầu hằng ngày, chất lượng được kiểm tra trước khi giao.${attributes ? ` Thông tin thêm: ${attributes}.` : ""} Đặt hàng ngay để được tư vấn và giao nhanh.`;
-		} else if (input.kind === "debt-reminder") {
+		} else if (kind === "debt-reminder") {
 			const customerName = String(context.customerName ?? "Quý khách");
 			const amount = assertMoney(context.amount ?? 0, "amount");
 			const dueDate = String(context.dueDate ?? "");
@@ -888,7 +1174,7 @@ export class AiCopilotService {
 		const draft: DraftContent = {
 			id: randomUUID(),
 			tenantId: tenantId.trim().toLowerCase(),
-			kind: input.kind,
+			kind,
 			title,
 			body,
 			status: "draft",
@@ -900,9 +1186,9 @@ export class AiCopilotService {
 		this.log(
 			tenantId,
 			"draft",
-			input.kind === "debt-reminder" ? "accounting" : "sales",
+			kind === "debt-reminder" ? "accounting" : "sales",
 			options,
-			{ detail: `draft ${draft.id} (${input.kind})` },
+			{ detail: `draft ${draft.id} (${kind})` },
 		);
 		return draft;
 	}
@@ -918,6 +1204,252 @@ export class AiCopilotService {
 					filter.kind === undefined || draft.kind === filter.kind,
 			)
 			.sort((a, b) => b.createdAt - a.createdAt);
+	}
+
+	getDraft(tenantId: string, draftId: string): DraftContent {
+		const draft = this.store.findDraft(tenantId, draftId);
+		if (!draft)
+			throw new ApiError("AI_DRAFT_NOT_FOUND", "Draft not found", 404);
+		return draft;
+	}
+
+	/**
+	 * Approves a sales-order draft (AIC-UP26): creates the real POS
+	 * order through the injected PosSalesService — the copilot never
+	 * writes POS data directly. Idempotent: re-approving returns the
+	 * already-created order (matched by draft status, then by the
+	 * order's correlation id) and never creates a duplicate. Content
+	 * drafts are not approvable here and fail with a clear error.
+	 */
+	approveDraft(
+		tenantId: string,
+		draftId: string,
+		options: CallOptions = {},
+	): { draft: DraftContent; order: PosOrder; alreadyApproved: boolean } {
+		const draft = this.getDraft(tenantId, draftId);
+		if (draft.kind !== "sales-order") {
+			throw new ApiError(
+				"AI_DRAFT_NOT_APPROVABLE",
+				`Nháp loại "${draft.kind}" không duyệt tạo đơn được; chỉ nháp "sales-order" mới duyệt được qua endpoint này`,
+				422,
+				{ kind: draft.kind },
+			);
+		}
+		if (!this.deps.posSales) {
+			throw new ApiError(
+				"AI_POS_NOT_WIRED",
+				"PosSalesService is not wired into the copilot",
+				500,
+			);
+		}
+		const correlationId = `ai-draft:${draft.id}`;
+		const existing = this.collectOrders(tenantId).find(
+			(order) =>
+				order.id === draft.approvedOrderId ||
+				order.correlationId === correlationId,
+		);
+		if (existing) {
+			const approved: DraftContent =
+				draft.status === "approved" &&
+				draft.approvedOrderId === existing.id
+					? draft
+					: {
+							...draft,
+							status: "approved",
+							approvedOrderId: existing.id,
+							decidedBy: draft.decidedBy ?? options.actorId,
+							decidedAt: draft.decidedAt ?? Date.now(),
+						};
+			if (approved !== draft) this.store.updateDraft(approved);
+			return { draft: approved, order: existing, alreadyApproved: true };
+		}
+		const spec = parseSalesOrderDraftContext(draft.context ?? {});
+		const order = this.deps.posSales.recordCompletedOrder(tenantId, {
+			shiftId: spec.shiftId,
+			customerId: spec.customerId,
+			warehouseId: spec.warehouseId,
+			lines: spec.lines,
+			vatRate: spec.vatRate,
+			paymentMethod: spec.paymentMethod,
+			correlationId,
+			createdBy: options.actorId,
+		});
+		const approved: DraftContent = {
+			...draft,
+			status: "approved",
+			approvedOrderId: order.id,
+			decidedBy: options.actorId,
+			decidedAt: Date.now(),
+		};
+		this.store.updateDraft(approved);
+		this.log(tenantId, "draft-approval", "sales", options, {
+			detail: `draft ${draft.id} approved → POS order ${order.id} (${order.total} VND)`,
+		});
+		this.audit(tenantId, options, "ai.draft-approved", draft.id, {
+			orderId: order.id,
+			total: order.total,
+			customerId: spec.customerId,
+		});
+		return { draft: approved, order, alreadyApproved: false };
+	}
+
+	// ── Conversation summary (AIC-UP26) ─────────────────────────────────
+
+	/**
+	 * Summarises a conversation and extracts commitments with
+	 * deterministic rules: amounts (1.500.000đ, 500k, 2,5 triệu),
+	 * promised dates (dd/mm/yyyy, yyyy-mm-dd, ngày mai/kia, tuần sau,
+	 * hôm nay) and order codes (DH-1234, mã đơn: ...). A message is a
+	 * commitment when it carries a commitment verb or any extracted
+	 * amount/date/order code. Every commitment becomes a next action
+	 * with a due date (the promised date, else tomorrow).
+	 */
+	summarizeConversation(
+		tenantId: string,
+		input: { messages: ConversationMessageInput[] },
+		options: CallOptions = {},
+	): ConversationSummary {
+		const validator = new FieldValidator();
+		if (!Array.isArray(input?.messages) || input.messages.length === 0) {
+			validator.add(
+				"messages",
+				"REQUIRED",
+				"messages phải là mảng có ít nhất 1 tin nhắn",
+			);
+		} else if (input.messages.length > 200) {
+			validator.add(
+				"messages",
+				"TOO_MANY",
+				"messages tối đa 200 tin nhắn",
+			);
+		}
+		const messages: ConversationMessageInput[] = [];
+		if (Array.isArray(input?.messages)) {
+			input.messages.forEach((raw, index) => {
+				const field = `messages[${index}]`;
+				if (!raw || typeof raw !== "object" || Array.isArray(raw)) {
+					validator.add(
+						field,
+						"INVALID_MESSAGE",
+						`${field} phải là object có trường text`,
+					);
+					return;
+				}
+				let text = "";
+				validator.check(() => {
+					text = assertString(raw.text, `${field}.text`, {
+						maxLength: 4000,
+					});
+				});
+				if (
+					raw.sender !== undefined &&
+					typeof raw.sender !== "string"
+				) {
+					validator.add(
+						`${field}.sender`,
+						"INVALID_SENDER",
+						`${field}.sender phải là chuỗi`,
+					);
+				}
+				if (
+					raw.sentAt !== undefined &&
+					(typeof raw.sentAt !== "number" ||
+						!Number.isFinite(raw.sentAt) ||
+						raw.sentAt < 0)
+				) {
+					validator.add(
+						`${field}.sentAt`,
+						"INVALID_NUMBER",
+						`${field}.sentAt phải là số epoch milliseconds không âm`,
+					);
+				}
+				messages.push({
+					sender:
+						typeof raw.sender === "string" && raw.sender.trim()
+							? raw.sender.trim()
+							: undefined,
+					text,
+					sentAt: raw.sentAt,
+				});
+			});
+		}
+		validator.throwIfInvalid();
+		const now = Date.now();
+		const commitments: ConversationCommitment[] = [];
+		for (const message of messages) {
+			const amount = extractAmount(message.text);
+			const dueDate = extractDueDate(message.text, now);
+			const orderCode = extractOrderCode(message.text);
+			if (
+				COMMITMENT_PATTERN.test(message.text) ||
+				amount !== undefined ||
+				dueDate !== undefined ||
+				orderCode !== undefined
+			) {
+				commitments.push({
+					text: message.text,
+					sender: message.sender,
+					amount,
+					dueDate,
+					orderCode,
+				});
+			}
+		}
+		const nextActions: ConversationNextAction[] = commitments.map(
+			(commitment) => ({
+				title:
+					`Thực hiện cam kết${commitment.orderCode ? ` cho đơn ${commitment.orderCode}` : ""}` +
+					`${commitment.amount !== undefined ? ` (${commitment.amount} VND)` : ""}: ${commitment.text}`,
+				dueDate: commitment.dueDate ?? isoDate(now + DAY_MS),
+				amount: commitment.amount,
+				orderCode: commitment.orderCode,
+			}),
+		);
+		const amounts = [
+			...new Set(
+				commitments
+					.map((c) => c.amount)
+					.filter((a): a is number => a !== undefined),
+			),
+		];
+		const orderCodes = [
+			...new Set(
+				commitments
+					.map((c) => c.orderCode)
+					.filter((c): c is string => c !== undefined),
+			),
+		];
+		const dueDates = commitments
+			.map((c) => c.dueDate)
+			.filter((d): d is string => d !== undefined)
+			.sort();
+		const participants = [
+			...new Set(
+				messages
+					.map((m) => m.sender)
+					.filter((s): s is string => s !== undefined),
+			),
+		];
+		const summary =
+			`Hội thoại ${messages.length} tin nhắn` +
+			`${participants.length ? ` giữa ${participants.join(", ")}` : ""}: ` +
+			`${commitments.length} cam kết được trích xuất` +
+			`${amounts.length ? `, số tiền nhắc tới: ${amounts.join(", ")} VND` : ""}` +
+			`${orderCodes.length ? `, mã đơn: ${orderCodes.join(", ")}` : ""}` +
+			`${dueDates.length ? `, hạn gần nhất: ${dueDates[0]}` : ""}.`;
+		this.log(tenantId, "conversation-summary", "sales", options, {
+			detail: `${messages.length} messages → ${commitments.length} commitment(s)`,
+		});
+		return {
+			summary,
+			messageCount: messages.length,
+			participants,
+			commitments,
+			nextActions,
+			amounts,
+			orderCodes,
+			nearestDueDate: dueDates[0],
+		};
 	}
 
 	// ── Query log (AIC-01) ──────────────────────────────────────────────

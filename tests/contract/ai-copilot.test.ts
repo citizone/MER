@@ -450,3 +450,139 @@ test("draft content is always created as a draft (AIC-07)", () => {
 	assert.ok(draft.body.includes("Chị Lan"));
 	assert.equal(s.ai.listDrafts(TENANT, { kind: "debt-reminder" }).length, 1);
 });
+
+test("AIC-UP26: sales-order draft approval creates one real POS order; re-approval does not duplicate", () => {
+	const s = makeStack();
+	const warehouse = s.inventory.createWarehouse(TENANT, {
+		code: "MAIN",
+		name: "Main",
+	});
+	const draft = s.ai.createDraft(TENANT, {
+		kind: "sales-order",
+		context: {
+			shiftId: "shift-1",
+			customerId: "customer-1",
+			customerName: "Chị Lan",
+			warehouseId: warehouse.id,
+			lines: [
+				{ sku: "CHA-CA", quantity: 2, unitPrice: 100000 },
+				{
+					sku: "GIA-VI",
+					quantity: 1,
+					unitPrice: 50000,
+					discountAmount: 10000,
+				},
+			],
+			vatRate: 0.1,
+			paymentMethod: "bank-transfer",
+		},
+	});
+	assert.equal(draft.status, "draft");
+	assert.ok(draft.body.includes("264000"));
+	const approved = s.ai.approveDraft(TENANT, draft.id, {
+		actorId: "owner-1",
+	});
+	assert.equal(approved.alreadyApproved, false);
+	assert.equal(approved.draft.status, "approved");
+	assert.equal(approved.draft.approvedOrderId, approved.order.id);
+	assert.equal(approved.order.total, 264000);
+	assert.equal(approved.order.customerId, "customer-1");
+	assert.equal(approved.order.correlationId, `ai-draft:${draft.id}`);
+	const again = s.ai.approveDraft(TENANT, draft.id, {
+		actorId: "owner-1",
+	});
+	assert.equal(again.alreadyApproved, true);
+	assert.equal(again.order.id, approved.order.id);
+	assert.equal(s.pos.listOrders(TENANT, {}, { page: 1, pageSize: 50 }).total, 1);
+});
+
+test("AIC-UP26: approving a content draft fails clearly; invalid sales-order context reports all fields", () => {
+	const s = makeStack();
+	const reply = s.ai.createDraft(TENANT, {
+		kind: "customer-reply",
+		context: { question: "Còn hàng không?" },
+	});
+	throwsCode(
+		() => s.ai.approveDraft(TENANT, reply.id, { actorId: "owner-1" }),
+		"AI_DRAFT_NOT_APPROVABLE",
+	);
+	assert.throws(
+		() =>
+			s.ai.createDraft(TENANT, {
+				kind: "sales-order",
+				context: {
+					lines: [{ quantity: 0, unitPrice: -1 }],
+					vatRate: 2,
+					paymentMethod: "crypto",
+				},
+			}),
+		(error: unknown) => {
+			if (!(error instanceof ApiError)) return false;
+			const fields = (
+				error.details as { fields: { field: string }[] }
+			).fields.map((f) => f.field);
+			return (
+				error.code === "VALIDATION_FAILED" &&
+				fields.includes("context.shiftId") &&
+				fields.includes("context.customerId") &&
+				fields.includes("context.warehouseId") &&
+				fields.includes("context.vatRate") &&
+				fields.includes("context.paymentMethod") &&
+				fields.includes("context.lines[0].sku") &&
+				fields.includes("context.lines[0].quantity") &&
+				fields.includes("context.lines[0].unitPrice")
+			);
+		},
+	);
+	throwsCode(
+		() =>
+			s.ai.createDraft(TENANT, {
+				kind: "unknown-kind" as never,
+				context: {},
+			}),
+		"VALIDATION_FAILED",
+	);
+});
+
+test("AIC-UP26: conversation summary extracts commitments, amounts, dates and order codes deterministically", () => {
+	const s = makeStack();
+	const result = s.ai.summarizeConversation(TENANT, {
+		messages: [
+			{ sender: "Khách", text: "Shop còn chả cá không ạ?" },
+			{
+				sender: "Shop",
+				text: "Dạ còn ạ, em sẽ giao đơn DH-1234 vào ngày 20/12/2026, tổng 1.500.000đ ạ.",
+			},
+			{
+				sender: "Khách",
+				text: "Ok, mình cam kết chuyển khoản 500k ngày mai nhé.",
+			},
+			{
+				sender: "Shop",
+				text: "Em xác nhận giữ hàng, hẹn thanh toán phần còn lại 2,5 triệu tuần sau.",
+			},
+		],
+	});
+	assert.equal(result.messageCount, 4);
+	assert.deepEqual(result.participants, ["Khách", "Shop"]);
+	assert.equal(result.commitments.length, 3);
+	assert.deepEqual(result.amounts, [1500000, 500000, 2500000]);
+	assert.deepEqual(result.orderCodes, ["DH-1234"]);
+	assert.equal(result.commitments[0]!.dueDate, "2026-12-20");
+	assert.equal(result.nextActions.length, 3);
+	assert.ok(result.nextActions.every((action) => action.dueDate));
+	assert.equal(result.nextActions[0]!.orderCode, "DH-1234");
+	assert.ok(result.summary.includes("DH-1234"));
+	assert.throws(
+		() =>
+			s.ai.summarizeConversation(TENANT, {
+				messages: [{ text: "" }, { text: 42 as never }],
+			}),
+		(error: unknown) =>
+			error instanceof ApiError && error.code === "VALIDATION_FAILED",
+	);
+	throwsCode(
+		() => s.ai.summarizeConversation(TENANT, { messages: [] }),
+		"VALIDATION_FAILED",
+	);
+});

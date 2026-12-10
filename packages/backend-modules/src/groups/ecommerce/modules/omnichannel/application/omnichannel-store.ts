@@ -1,4 +1,5 @@
 import type {
+	ChannelFeeStatement,
 	ChannelPrice,
 	ImportedOrder,
 	PreOrder,
@@ -43,6 +44,14 @@ export interface OmnichannelStore {
 	listPriceSyncRuns(tenantId: string): PriceSyncRun[];
 	insertPriceChangeLog(entry: PriceChangeLogEntry): void;
 	listPriceChangeLog(tenantId: string): PriceChangeLogEntry[];
+	/** OMNI-UP26: marketplace fee statements. */
+	insertFeeStatement(statement: ChannelFeeStatement): void;
+	listFeeStatements(tenantId: string): ChannelFeeStatement[];
+	findFeeStatement(
+		tenantId: string,
+		channelId: string,
+		externalOrderId: string,
+	): ChannelFeeStatement | undefined;
 	getPriceSyncPolicy(tenantId: string): PriceSyncPolicy | undefined;
 	setPriceSyncPolicy(tenantId: string, policy: PriceSyncPolicy): void;
 }
@@ -59,6 +68,7 @@ export class InMemoryOmnichannelStore implements OmnichannelStore {
 	private readonly channelPrices = new Map<string, ChannelPrice[]>();
 	private readonly priceSyncRuns = new Map<string, PriceSyncRun[]>();
 	private readonly priceChangeLog = new Map<string, PriceChangeLogEntry[]>();
+	private readonly feeStatements = new Map<string, ChannelFeeStatement[]>();
 	private readonly priceSyncPolicies = new Map<string, PriceSyncPolicy>();
 
 	private push<T>(map: Map<string, T[]>, tenantId: string, row: T): void {
@@ -166,6 +176,24 @@ export class InMemoryOmnichannelStore implements OmnichannelStore {
 	}
 	listPriceChangeLog(tenantId: string): PriceChangeLogEntry[] {
 		return this.all(this.priceChangeLog, tenantId);
+	}
+
+	insertFeeStatement(statement: ChannelFeeStatement): void {
+		this.push(this.feeStatements, statement.tenantId, statement);
+	}
+	listFeeStatements(tenantId: string): ChannelFeeStatement[] {
+		return this.all(this.feeStatements, tenantId);
+	}
+	findFeeStatement(
+		tenantId: string,
+		channelId: string,
+		externalOrderId: string,
+	): ChannelFeeStatement | undefined {
+		return this.listFeeStatements(tenantId).find(
+			(entry) =>
+				entry.channelId === channelId &&
+				entry.externalOrderId === externalOrderId,
+		);
 	}
 
 	getPriceSyncPolicy(tenantId: string): PriceSyncPolicy | undefined {

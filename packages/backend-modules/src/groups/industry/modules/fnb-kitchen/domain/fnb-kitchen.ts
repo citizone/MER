@@ -39,7 +39,12 @@ export interface RecipeIngredient {
 	sku: string;
 	/** Units of the ingredient consumed by one serving of the dish. */
 	quantity: number;
+	/** FNB-UP26: ingredient cost per unit (VND), when known. */
+	unitCost?: number;
 }
+
+/** FNB-UP26: station dishes without a recipe/station are routed to. */
+export const DEFAULT_KITCHEN_STATION = "kitchen";
 
 /**
  * A recipe maps a sold dish (a POS line SKU) to the stock it consumes.
@@ -49,6 +54,8 @@ export interface Recipe {
 	id: string;
 	tenantId: string;
 	dishSku: string;
+	/** FNB-UP26: kitchen station that cooks this dish, e.g. "grill". */
+	station?: string;
 	ingredients: RecipeIngredient[];
 	createdAt: number;
 	updatedAt: number;
@@ -78,6 +85,8 @@ export type KitchenTicketStatus = "queued" | "cooking" | "served" | "cancelled";
 export interface KitchenTicketLine {
 	dishSku: string;
 	quantity: number;
+	/** FNB-UP26: station this line is routed to. */
+	station: string;
 }
 
 export interface KitchenTicket {
@@ -90,9 +99,50 @@ export interface KitchenTicket {
 	posOrderId: string;
 	tableId: string;
 	warehouseId: string;
+	/** FNB-UP26: the one station this ticket belongs to. */
+	station: string;
 	lines: KitchenTicketLine[];
 	status: KitchenTicketStatus;
 	createdAt: number;
 	servedAt?: number;
 	updatedAt: number;
+}
+
+/** FNB-UP26: per-dish profitability from POS lines + recipe costs. */
+export interface DishProfitRow {
+	dishSku: string;
+	station: string;
+	quantitySold: number;
+	/** Ex-VAT line revenue (VND). */
+	revenue: number;
+	/** False when the recipe or any ingredient unitCost is missing. */
+	costKnown: boolean;
+	ingredientCost: number | null;
+	grossProfit: number | null;
+	/** grossProfit / revenue, null when cost is unknown. */
+	marginRate: number | null;
+}
+
+export interface DishProfitReport {
+	rows: DishProfitRow[];
+	totalRevenue: number;
+	/** Cost/profit summed over cost-known dishes only. */
+	totalIngredientCost: number;
+	totalGrossProfit: number;
+}
+
+/** FNB-UP26: per-table turnover from FNB order open/close times. */
+export interface TableTurnoverRow {
+	tableId: string;
+	tableCode: string;
+	seats: number;
+	orderCount: number;
+	closedOrderCount: number;
+	totalRevenue: number;
+	averageOrderValue: number;
+	/** Mean minutes a closed order occupied the table. */
+	averageOccupancyMinutes: number | null;
+	/** Closed orders per day over the observed window. */
+	turnoverPerDay: number;
+	revenuePerSeat: number;
 }

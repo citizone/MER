@@ -24,11 +24,16 @@ import { SupportWarrantyService } from "../../../../operations/modules/support-w
 import type {
 	OrderLineInput,
 	PaymentMethod,
+	PaymentTender,
 	PosBuildOrder,
 	PosOrder,
 	PosReturn,
 } from "../domain/order";
-import { computeOrderTotals, PosSalesService } from "./pos-sales.service";
+import {
+	computeOrderTotals,
+	PosSalesService,
+	validatePaymentTenders,
+} from "./pos-sales.service";
 
 export interface PosCheckoutDeps {
 	pos: PosSalesService;
@@ -72,6 +77,10 @@ export interface CheckoutInput {
 	customerId?: string;
 	lines: OrderLineInput[];
 	paymentMethod: PaymentMethod;
+	/** POS-UP26: split tenders; sum must equal the order total. */
+	payments?: PaymentTender[];
+	/** POS-UP26: offline client idempotency key; replay returns the original order. */
+	clientOrderId?: string;
 	/** Defaults to 0.1 (10% VAT). */
 	vatRate?: number;
 	actorId: string;
@@ -132,8 +141,34 @@ export class PosCheckoutService {
 	async checkout(
 		tenantId: string,
 		input: CheckoutInput,
-	): Promise<{ order: PosOrder; journalEntryId?: string }> {
+	): Promise<{
+		order: PosOrder;
+		journalEntryId?: string;
+		/** POS-UP26: true when clientOrderId replayed an earlier checkout. */
+		duplicated?: boolean;
+	}> {
 		const { pos, inventory, crm, accounting, outbox, audit } = this.deps;
+		// POS-UP26: offline replay dedupe happens before any validation
+		// or write — the original order is returned as-is, stock is not
+		// deducted again and no second journal/loyalty record is made.
+		if (input.clientOrderId !== undefined) {
+			const clientOrderId = assertNonEmptyString(
+				input.clientOrderId,
+				"clientOrderId",
+			);
+			const existing = pos.findOrderByClientOrderId(
+				tenantId,
+				clientOrderId,
+			);
+			if (existing) {
+				return {
+					order: existing,
+					journalEntryId: this.journalByOrder.get(existing.id),
+					duplicated: true,
+				};
+			}
+		}
+		validatePaymentTenders(input.payments);
 		const correlationId = input.correlationId ?? createCorrelationId();
 		const vatRate = input.vatRate ?? 0.1;
 
@@ -295,6 +330,17 @@ export class PosCheckoutService {
 			}
 		}
 
+		// POS-UP26: exact tender check before stock moves whenever the
+		// total is already knowable (no points spend in play); with
+		// points, recordCompletedOrder re-checks against the final total.
+		if (input.payments !== undefined && input.pointsToSpend === undefined) {
+			const expectedSubtotal = totals.subtotal - tierDiscount;
+			validatePaymentTenders(
+				input.payments,
+				expectedSubtotal + Math.round(expectedSubtotal * vatRate),
+			);
+		}
+
 		const orderId = randomUUID();
 		const deducted: { sku: string; quantity: number }[] = [];
 		try {
@@ -391,6 +437,8 @@ export class PosCheckoutService {
 						lines: totals.lines,
 						vatRate,
 						paymentMethod: input.paymentMethod,
+						payments: input.payments,
+						clientOrderId: input.clientOrderId,
 						correlationId,
 						createdBy: input.actorId,
 						salespersonId: input.salespersonId,

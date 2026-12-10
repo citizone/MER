@@ -14,6 +14,9 @@ import { CustomerCrmService } from "../../../../sales/modules/customer-crm/publi
 import { CHANNEL_TYPES } from "../domain/omnichannel";
 import type {
 	ChannelAvailability,
+	ChannelFeeReport,
+	ChannelFeeStatement,
+	ChannelFeeStatus,
 	ChannelPrice,
 	ChannelType,
 	ImportedOrder,
@@ -77,6 +80,41 @@ export interface ImportOrderInput {
 }
 
 const DEFAULT_VAT_RATE = 0.1;
+
+/** OMNI-UP26: one marketplace fee-statement row (JSON import). */
+export interface ChannelFeeRowInput {
+	externalOrderId: string;
+	/** Marketplace fee charged for the order (integer VND, >= 0). */
+	feeAmount: number;
+	/** Amount the marketplace actually paid out (integer VND, >= 0). */
+	payoutAmount: number;
+}
+
+export interface ImportChannelFeesResult {
+	channelId: string;
+	imported: number;
+	/** Rows already present from an earlier import (idempotent replay). */
+	duplicated: number;
+	matched: number;
+	discrepancy: number;
+	unmatched: number;
+	statements: ChannelFeeStatement[];
+}
+
+/** OMNI-UP26: default |discrepancy| still treated as matched (VND). */
+export const DEFAULT_FEE_TOLERANCE_AMOUNT = 1_000;
+
+function assertFeeAmount(value: unknown, field: string): number {
+	if (typeof value !== "number" || !Number.isInteger(value) || value < 0) {
+		throw new ApiError(
+			"INVALID_FEE_AMOUNT",
+			`${field} must be a non-negative integer amount (VND)`,
+			400,
+			{ field },
+		);
+	}
+	return value;
+}
 
 const DAY_MS = 86_400_000;
 
@@ -1038,6 +1076,178 @@ export class OmnichannelService {
 			query,
 		);
 	}
+	// ── OMNI-UP26: marketplace fee statement reconciliation ─────────────
+
+	/**
+	 * Imports a marketplace fee/payout statement (JSON rows) and
+	 * reconciles each row against the imported order with the same
+	 * externalOrderId on this channel. Expected payout is
+	 * order.total - feeAmount; |payout - expected| within
+	 * toleranceAmount (default 1,000 VND) is matched, beyond it is a
+	 * discrepancy, and a row with no imported order is unmatched.
+	 * Re-importing the same (channelId, externalOrderId) is idempotent:
+	 * the first statement stands and the row counts as duplicated.
+	 */
+	importChannelFeeStatement(
+		tenantId: string,
+		input: {
+			channelId: string;
+			rows: ChannelFeeRowInput[];
+			toleranceAmount?: number;
+		},
+		options: CallOptions = {},
+	): ImportChannelFeesResult {
+		const channel = this.getChannel(tenantId, input.channelId);
+		if (!Array.isArray(input.rows) || input.rows.length === 0) {
+			throw new ApiError(
+				"INVALID_FEE_STATEMENT",
+				"rows must be a non-empty array of {externalOrderId, feeAmount, payoutAmount}",
+				400,
+			);
+		}
+		const tolerance =
+			input.toleranceAmount === undefined
+				? DEFAULT_FEE_TOLERANCE_AMOUNT
+				: assertFeeAmount(input.toleranceAmount, "toleranceAmount");
+		// Validate every row before writing any of them.
+		const rows = input.rows.map((row) => ({
+			externalOrderId: assertNonEmptyString(
+				row?.externalOrderId,
+				"rows[].externalOrderId",
+			),
+			feeAmount: assertFeeAmount(row?.feeAmount, "rows[].feeAmount"),
+			payoutAmount: assertFeeAmount(
+				row?.payoutAmount,
+				"rows[].payoutAmount",
+			),
+		}));
+		const statements: ChannelFeeStatement[] = [];
+		let duplicated = 0;
+		for (const row of rows) {
+			const existing = this.store.findFeeStatement(
+				tenantId,
+				channel.id,
+				row.externalOrderId,
+			);
+			if (existing) {
+				duplicated += 1;
+				statements.push(existing);
+				continue;
+			}
+			const order = this.store.findOrderByExternal(
+				tenantId,
+				channel.id,
+				row.externalOrderId,
+			);
+			let statement: ChannelFeeStatement;
+			if (!order) {
+				statement = {
+					id: randomUUID(),
+					tenantId,
+					channelId: channel.id,
+					externalOrderId: row.externalOrderId,
+					feeAmount: row.feeAmount,
+					payoutAmount: row.payoutAmount,
+					status: "unmatched",
+					importedAt: Date.now(),
+				};
+			} else {
+				const expectedPayout = order.total - row.feeAmount;
+				const discrepancyAmount = row.payoutAmount - expectedPayout;
+				statement = {
+					id: randomUUID(),
+					tenantId,
+					channelId: channel.id,
+					externalOrderId: row.externalOrderId,
+					orderId: order.id,
+					orderTotal: order.total,
+					feeAmount: row.feeAmount,
+					payoutAmount: row.payoutAmount,
+					expectedPayout,
+					discrepancyAmount,
+					status:
+						Math.abs(discrepancyAmount) <= tolerance
+							? "matched"
+							: "discrepancy",
+					importedAt: Date.now(),
+				};
+			}
+			this.store.insertFeeStatement(statement);
+			statements.push(statement);
+		}
+		const count = (status: ChannelFeeStatus) =>
+			statements.filter((s) => s.status === status).length;
+		const result: ImportChannelFeesResult = {
+			channelId: channel.id,
+			imported: statements.length - duplicated,
+			duplicated,
+			matched: count("matched"),
+			discrepancy: count("discrepancy"),
+			unmatched: count("unmatched"),
+			statements,
+		};
+		if (options.emitSideEffects !== false) {
+			this.deps.audit?.append({
+				tenantId,
+				actorId: options.actorId ?? "system",
+				action: "omnichannel.fee-statement-imported",
+				objectType: "sales-channel",
+				objectId: channel.id,
+				correlationId: options.correlationId,
+				after: {
+					imported: result.imported,
+					duplicated: result.duplicated,
+					matched: result.matched,
+					discrepancy: result.discrepancy,
+					unmatched: result.unmatched,
+				},
+			});
+		}
+		return result;
+	}
+
+	listChannelFeeStatements(
+		tenantId: string,
+		filter: { channelId?: string; status?: ChannelFeeStatus } = {},
+	): ChannelFeeStatement[] {
+		return this.store
+			.listFeeStatements(tenantId)
+			.filter(
+				(s) =>
+					(filter.channelId === undefined ||
+						s.channelId === filter.channelId) &&
+					(filter.status === undefined || s.status === filter.status),
+			)
+			.sort((a, b) => b.importedAt - a.importedAt);
+	}
+
+	/** OMNI-UP26: total fees / payouts / discrepancies, optionally per channel. */
+	getChannelFeeReport(
+		tenantId: string,
+		filter: { channelId?: string } = {},
+	): ChannelFeeReport {
+		const statements = this.listChannelFeeStatements(tenantId, filter);
+		const sum = (pick: (s: ChannelFeeStatement) => number) =>
+			statements.reduce((total, s) => total + pick(s), 0);
+		return {
+			channelId: filter.channelId,
+			statementCount: statements.length,
+			matchedCount: statements.filter((s) => s.status === "matched").length,
+			discrepancyCount: statements.filter(
+				(s) => s.status === "discrepancy",
+			).length,
+			unmatchedCount: statements.filter((s) => s.status === "unmatched")
+				.length,
+			totalFees: sum((s) => s.feeAmount),
+			totalPayout: sum((s) => s.payoutAmount),
+			totalExpectedPayout: sum((s) => s.expectedPayout ?? 0),
+			totalDiscrepancy: sum((s) => s.discrepancyAmount ?? 0),
+			totalAbsoluteDiscrepancy: sum((s) =>
+				Math.abs(s.discrepancyAmount ?? 0),
+			),
+		};
+	}
+
 	// ── OMNI-PRICE-01: channel price lists & price sync ─────────────────
 
 	/**

@@ -119,6 +119,7 @@ export class FnbKitchenController {
 		@Body()
 		body: {
 			dishSku: string;
+			station?: string;
 			ingredients: RecipeIngredient[];
 			actorId?: string;
 		},
@@ -170,13 +171,14 @@ export class FnbKitchenController {
 		@Query("tableId") tableId?: string,
 		@Query("orderId") orderId?: string,
 		@Query("status") status?: KitchenTicketStatus,
+		@Query("station") station?: string,
 		@Query("page") page?: string,
 		@Query("pageSize") pageSize?: string,
 	) {
 		return {
 			data: this.fnb.listTickets(
 				orgId,
-				{ tableId, orderId, status },
+				{ tableId, orderId, status, station },
 				{ page, pageSize },
 			),
 		};
@@ -232,4 +234,36 @@ export class FnbKitchenController {
 			}),
 		};
 	}
+	// FNB-UP26: per-dish profitability (revenue vs recipe cost).
+	@Get("reports/dish-profit")
+	@SetMetadata(FNB_KITCHEN_PERMISSION, "fnb-kitchen.read")
+	async dishProfit(
+		@Param("orgId", new ParseUUIDPipe()) orgId: string,
+		@Query("from") from?: string,
+		@Query("to") to?: string,
+	) {
+		return {
+			data: this.fnb.getDishProfitReport(orgId, {
+				from: from === undefined ? undefined : Number(from),
+				to: to === undefined ? undefined : Number(to),
+			}),
+		};
+	}
+
+	// FNB-UP26: per-table turnover and occupancy.
+	@Get("reports/table-turnover")
+	@SetMetadata(FNB_KITCHEN_PERMISSION, "fnb-kitchen.read")
+	async tableTurnover(
+		@Param("orgId", new ParseUUIDPipe()) orgId: string,
+		@Query("from") from?: string,
+		@Query("to") to?: string,
+	) {
+		return {
+			data: this.fnb.getTableTurnoverReport(orgId, {
+				from: from === undefined ? undefined : Number(from),
+				to: to === undefined ? undefined : Number(to),
+			}),
+		};
+	}
+
 }

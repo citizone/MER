@@ -23,6 +23,8 @@ export type {
 	AgencySettlementRun,
 	AgingBucket,
 	BankLineStatus,
+	CashflowForecast,
+	CashflowForecastWeek,
 	BankStatementLine,
 	DebtReminderChannel,
 	DebtReminderLog,

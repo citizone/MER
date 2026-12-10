@@ -127,6 +127,12 @@ export interface AgentHandlingStat {
 	handled: number;
 	/** handled / assigned, 0 when nothing was assigned. */
 	ratio: number;
+	/** SLC-UP26: open draft orders owned by this agent. */
+	draft: number;
+	/** SLC-UP26: drafts this agent confirmed into real orders. */
+	confirmed: number;
+	/** SLC-UP26: confirmed / all drafts owned by this agent. */
+	conversionRate: number;
 }
 
 /**
@@ -195,7 +201,12 @@ export interface CommentRule {
 }
 
 export type DraftOrderStatus =
-	"draft" | "handed-off" | "needs-info" | "cancelled";
+	| "draft"
+	| "handed-off"
+	| "needs-info"
+	| "cancelled"
+	/** SLC-UP26: confirmed into a real omnichannel order. */
+	| "confirmed";
 
 export interface DraftOrderLine {
 	sku: string;
@@ -222,6 +233,8 @@ export interface DraftOrder {
 	phone?: string;
 	address?: string;
 	customerId?: string;
+	/** SLC-UP26: agent owning this draft (from conversation assignment). */
+	assigneeId?: string;
 	status: DraftOrderStatus;
 	/** Channel message/comment this draft was captured from (dedupe key). */
 	sourceMessageId?: string;

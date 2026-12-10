@@ -169,3 +169,51 @@ test("channels and orders never leak across tenants; inactive channels refuse im
 		"CHANNEL_INACTIVE",
 	);
 });
+
+test("OMNI-UP26: fee statement import matches, flags discrepancy/unmatched, is idempotent and reports totals", () => {
+	const stack = makeStack();
+	const { channel } = makeChannel(stack);
+	// Order total = 2 x 90,000 + 10% VAT = 198,000.
+	stack.omni.importOrder(TENANT_A, {
+		channelId: channel.id,
+		externalOrderId: "SP-1",
+		lines: [{ sku: "SKU-TEE", quantity: 2, unitPrice: 90_000 }],
+	});
+	stack.omni.importOrder(TENANT_A, {
+		channelId: channel.id,
+		externalOrderId: "SP-2",
+		lines: [{ sku: "SKU-TEE", quantity: 1, unitPrice: 90_000 }],
+	});
+	const rows = [
+		// Expected payout 198,000 - 19,800 = 178,200: exact match.
+		{ externalOrderId: "SP-1", feeAmount: 19_800, payoutAmount: 178_200 },
+		// Expected 99,000 - 9,900 = 89,100 but paid 80,000: discrepancy -9,100.
+		{ externalOrderId: "SP-2", feeAmount: 9_900, payoutAmount: 80_000 },
+		{ externalOrderId: "SP-404", feeAmount: 5_000, payoutAmount: 45_000 },
+	];
+	const imported = stack.omni.importChannelFeeStatement(TENANT_A, {
+		channelId: channel.id,
+		rows,
+	});
+	assert.equal(imported.imported, 3);
+	assert.equal(imported.matched, 1);
+	assert.equal(imported.discrepancy, 1);
+	assert.equal(imported.unmatched, 1);
+	const replay = stack.omni.importChannelFeeStatement(TENANT_A, {
+		channelId: channel.id,
+		rows,
+	});
+	assert.equal(replay.imported, 0);
+	assert.equal(replay.duplicated, 3);
+	assert.equal(stack.omni.listChannelFeeStatements(TENANT_A).length, 3);
+	const report = stack.omni.getChannelFeeReport(TENANT_A, {
+		channelId: channel.id,
+	});
+	assert.equal(report.statementCount, 3);
+	assert.equal(report.totalFees, 34_700);
+	assert.equal(report.totalPayout, 303_200);
+	assert.equal(report.totalDiscrepancy, -9_100);
+	assert.equal(report.totalAbsoluteDiscrepancy, 9_100);
+	assert.equal(report.discrepancyCount, 1);
+	assert.equal(report.unmatchedCount, 1);
+});

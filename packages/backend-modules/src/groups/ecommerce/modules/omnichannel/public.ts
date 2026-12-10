@@ -2,7 +2,9 @@ export { OmnichannelModule } from "./omnichannel.module";
 export { OmnichannelService } from "./application/omnichannel.service";
 export type {
 	CallOptions,
+	ChannelFeeRowInput,
 	CreatePreOrderInput,
+	ImportChannelFeesResult,
 	ImportOrderInput,
 	ImportOrderLineInput,
 	MasterPriceLookup,
@@ -14,6 +16,9 @@ export type { OmnichannelStore } from "./application/omnichannel-store";
 export { CHANNEL_TYPES } from "./domain/omnichannel";
 export type {
 	ChannelAvailability,
+	ChannelFeeReport,
+	ChannelFeeStatement,
+	ChannelFeeStatus,
 	ChannelPrice,
 	ChannelType,
 	ImportedOrder,

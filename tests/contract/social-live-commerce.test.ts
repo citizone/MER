@@ -12,6 +12,14 @@ import {
 	extractPhone,
 	maskPhones,
 } from "../../packages/backend-modules/src/groups/sales/modules/social-live-commerce/public";
+import { CatalogInventoryService } from "../../packages/backend-modules/src/groups/supply/modules/catalog-inventory/application/catalog-inventory.service";
+import { InMemoryInventoryStore } from "../../packages/backend-modules/src/groups/supply/modules/catalog-inventory/application/inventory-store";
+import { AccountingService } from "../../packages/backend-modules/src/groups/finance/modules/accounting/application/accounting.service";
+import { InMemoryAccountingStore } from "../../packages/backend-modules/src/groups/finance/modules/accounting/application/accounting-store";
+import { CustomerCrmService } from "../../packages/backend-modules/src/groups/sales/modules/customer-crm/application/customer-crm.service";
+import { InMemoryCustomerStore } from "../../packages/backend-modules/src/groups/sales/modules/customer-crm/application/customer-store";
+import { OmnichannelService } from "../../packages/backend-modules/src/groups/ecommerce/modules/omnichannel/application/omnichannel.service";
+import { InMemoryOmnichannelStore } from "../../packages/backend-modules/src/groups/ecommerce/modules/omnichannel/application/omnichannel-store";
 
 const TENANT = "11111111-1111-4111-8111-111111111111";
 
@@ -413,4 +421,92 @@ test("promo stacking honours priority and the budget cap stops the campaign", ()
 		[tail.id],
 	);
 	assert.equal(afterCap.totalDiscount, 200_000);
+});
+
+test("SLC-UP26: confirming a draft opens a real omnichannel order once, stats show conversion", () => {
+	const audit = new AuditStore();
+	const outbox = new OutboxStore();
+	const inventory = new CatalogInventoryService(new InMemoryInventoryStore(), {
+		audit,
+		outbox,
+	});
+	const accounting = new AccountingService(new InMemoryAccountingStore(), {
+		audit,
+		outbox,
+	});
+	const crm = new CustomerCrmService(new InMemoryCustomerStore(), {
+		audit,
+		outbox,
+	});
+	const omni = new OmnichannelService(new InMemoryOmnichannelStore(), {
+		audit,
+		outbox,
+		inventory,
+		accounting,
+		crm,
+	});
+	const social = new SocialLiveCommerceService(
+		new InMemorySocialLiveCommerceStore(),
+		{ audit, outbox, orders: omni },
+	);
+	const warehouse = inventory.createWarehouse(TENANT, {
+		code: "MAIN",
+		name: "Main",
+	});
+	inventory.receiveStock(TENANT, {
+		warehouseId: warehouse.id,
+		sku: "CHA-CA",
+		quantity: 10,
+	});
+	const omniChannel = omni.createChannel(TENANT, {
+		type: "social",
+		name: "Facebook shop",
+		warehouseId: warehouse.id,
+	});
+	const channel = social.createChannel(TENANT, {
+		channelType: "facebook",
+		externalId: "page-up26",
+		name: "Fanpage MER",
+	});
+	const inbound = social.ingestWebhook(TENANT, channel.id, {
+		eventId: "evt-up26",
+		kind: "message",
+		externalCustomerId: "fb-user-up26",
+		customerName: "Chị Lan",
+		text: "Lấy em 2kg chả cá, gọi 0901 234 567 nhé",
+	});
+	social.assignConversation(TENANT, inbound.conversation.id, {
+		mode: "manual",
+		assigneeId: "agent-a",
+	});
+	const draft = social.createDraftOrder(TENANT, inbound.conversation.id, {
+		lines: [{ sku: "CHA-CA", quantity: 2, unitPrice: 250_000 }],
+	});
+	assert.equal(draft.assigneeId, "agent-a", "draft inherits conversation assignee");
+	const confirmed = social.confirmDraftOrder(TENANT, draft.id, {
+		channelId: omniChannel.id,
+		customerName: "Chị Lan",
+	});
+	assert.equal(confirmed.duplicated, false);
+	assert.equal(confirmed.draftOrder.status, "confirmed");
+	assert.equal(confirmed.draftOrder.handedOffOrderId, confirmed.order.id);
+	assert.equal(confirmed.order.total, 550_000);
+	const again = social.confirmDraftOrder(TENANT, draft.id, {
+		channelId: omniChannel.id,
+		customerName: "Chị Lan",
+	});
+	assert.equal(again.duplicated, true);
+	assert.equal(again.order.id, confirmed.order.id);
+	assert.equal(omni.listOrders(TENANT).total, 1, "no second order");
+	assert.equal(
+		inventory.getBalance(TENANT, warehouse.id, "CHA-CA").onHand,
+		8,
+		"stock issued exactly once",
+	);
+	const stats = social
+		.getAssignmentStats(TENANT)
+		.find((row) => row.agentId === "agent-a")!;
+	assert.equal(stats.draft, 0);
+	assert.equal(stats.confirmed, 1);
+	assert.equal(stats.conversionRate, 1);
 });

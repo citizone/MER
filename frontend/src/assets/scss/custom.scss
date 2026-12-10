@@ -39,3 +39,19 @@ File: Custom Css File
   --vz-font-sans-serif: "Be Vietnam Pro", "Poppins", system-ui, -apple-system,
     "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
 }
+
+// ─────────────────────────────────────────────────────────────────────────────
+// UX-UP26 — cỡ chữ lớn cho chủ shop: the template sizes type in rem
+// (fs-13, fs-14, …), so scaling the root font-size scales the whole
+// admin proportionally. RightSidebar toggles these classes on <html>
+// and persists the choice in localStorage (mer-font-size).
+// ─────────────────────────────────────────────────────────────────────────────
+html.mer-font-large {
+  font-size: 112.5%;
+  --vz-font-base: 1.125rem;
+}
+
+html.mer-font-xlarge {
+  font-size: 125%;
+  --vz-font-base: 1.25rem;
+}

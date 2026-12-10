@@ -189,6 +189,20 @@ export class FinanceReceivablesController {
         };
     }
 
+    /** FIN-UP26: weekly cashflow forecast from open documents. */
+    @Get("cashflow-forecast")
+    @SetMetadata(FINANCE_RECEIVABLES_PERMISSION, "finance-receivables.read")
+    async getCashflowForecast(
+        @Param("orgId", new ParseUUIDPipe()) orgId: string,
+        @Query("weeks") weeks?: string,
+    ) {
+        return {
+            data: this.finance.getCashflowForecast(orgId, {
+                weeks: weeks === undefined ? undefined : Number(weeks),
+            }),
+        };
+    }
+
     @Post("debt-reminders/rules")
     @SetMetadata(FINANCE_RECEIVABLES_PERMISSION, "finance-receivables.manage")
     async upsertReminderRule(

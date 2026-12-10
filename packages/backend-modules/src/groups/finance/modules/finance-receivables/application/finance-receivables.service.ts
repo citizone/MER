@@ -1,7 +1,9 @@
 import { randomUUID } from "node:crypto";
 import {
 	ApiError,
+	FieldValidator,
 	assertNonEmptyString,
+	assertNumber,
 	createCorrelationId,
 	paginate,
 	parsePageQuery,
@@ -23,6 +25,7 @@ import {
 } from "../domain/finance-receivables";
 import type {
 	AgencyCollection,
+	CashflowForecast,
 	AgencyPartner,
 	AgencySettlementRun,
 	AgingBucket,
@@ -830,6 +833,100 @@ export class FinanceReceivablesService {
 		}
 		documents.sort((a, b) => a.dueDate - b.dueDate);
 		return { asOf, receivables, payables, documents };
+	}
+
+
+	// ── Cashflow forecast (FIN-UP26) ──────────────────────────────────
+
+	/**
+	 * FIN-UP26: weekly cashflow forecast from open documents.
+	 * Receivables are inflow, payables outflow, bucketed by due
+	 * date into 7-day weeks starting now; everything already
+	 * overdue lands in week 0 (it is due immediately). Void and
+	 * fully-paid documents are excluded, partially-paid ones count
+	 * only their outstanding remainder. `firstNegativeWeek` is the
+	 * first week the cumulative net goes below zero.
+	 */
+	getCashflowForecast(
+		tenantId: string,
+		input: { weeks?: unknown } = {},
+		now: number = Date.now(),
+	): CashflowForecast {
+		const validator = new FieldValidator();
+		let weekCount = 8;
+		if (input.weeks !== undefined) {
+			validator.check(() => {
+				weekCount = assertNumber(input.weeks, "weeks", {
+					integer: true,
+					min: 1,
+					max: 52,
+				});
+			});
+		}
+		validator.throwIfInvalid();
+
+		const weekMs = 7 * 86_400_000;
+		const weeks: CashflowForecast["weeks"] = Array.from(
+			{ length: weekCount },
+			(_, index) => ({
+				index,
+				periodStart: now + index * weekMs,
+				periodEnd: now + (index + 1) * weekMs,
+				inflow: 0,
+				outflow: 0,
+				net: 0,
+				cumulativeNet: 0,
+				receivableCount: 0,
+				payableCount: 0,
+			}),
+		);
+		const beyondHorizon = { inflow: 0, outflow: 0, documentCount: 0 };
+		for (const document of this.store.listDocuments(tenantId)) {
+			const outstanding = outstandingOf(document);
+			if (outstanding <= 0 || document.status === "void") continue;
+			const index =
+				document.dueDate < now
+					? 0
+					: Math.floor((document.dueDate - now) / weekMs);
+			if (index >= weekCount) {
+				if (document.direction === "receivable") {
+					beyondHorizon.inflow += outstanding;
+				} else {
+					beyondHorizon.outflow += outstanding;
+				}
+				beyondHorizon.documentCount += 1;
+				continue;
+			}
+			const week = weeks[index] as CashflowForecast["weeks"][number];
+			if (document.direction === "receivable") {
+				week.inflow += outstanding;
+				week.receivableCount += 1;
+			} else {
+				week.outflow += outstanding;
+				week.payableCount += 1;
+			}
+		}
+		let cumulativeNet = 0;
+		let firstNegativeWeek: number | null = null;
+		for (const week of weeks) {
+			week.net = week.inflow - week.outflow;
+			cumulativeNet += week.net;
+			week.cumulativeNet = cumulativeNet;
+			if (firstNegativeWeek === null && cumulativeNet < 0) {
+				firstNegativeWeek = week.index;
+			}
+		}
+		return {
+			generatedAt: now,
+			weeks,
+			totals: {
+				inflow: weeks.reduce((sum, week) => sum + week.inflow, 0),
+				outflow: weeks.reduce((sum, week) => sum + week.outflow, 0),
+				net: cumulativeNet,
+			},
+			beyondHorizon,
+			firstNegativeWeek,
+		};
 	}
 
 	// ── Debt reminders (FIN-REMIND-01) ──────────────────────────────────

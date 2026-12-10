@@ -1,266 +1,174 @@
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
-import Image from "next/image";
+import { useRouter } from "next/navigation";
 import { Input } from "reactstrap";
-import Navdata from "@layouts/LayoutMenuData";
 
 //SimpleBar
 import SimpleBar from "simplebar-react";
 
-//import images
-const image2 = "/images/users/avatar-2.jpg";
-const image3 = "/images/users/avatar-3.jpg";
-const image5 = "/images/users/avatar-5.jpg";
+import {
+  searchEntities,
+  searchQuickCommands,
+  searchScreens,
+  type SearchGroup,
+  type SearchHit,
+} from "@/lib/mer/globalSearch";
+
+// ─────────────────────────────────────────────────────────────────────────────
+// Global search (FE-UP26) in the template's SearchOption box: same
+// markup/classes as Velzon, real MER results — Vietnamese quick
+// commands, permission-filtered admin screens, and live customers /
+// products / orders grouped by source (lib/mer/globalSearch).
+// Matching ignores Vietnamese diacritics; Ctrl/Cmd+K focuses the box;
+// Enter opens the first result; entity API failures never break it.
+// ─────────────────────────────────────────────────────────────────────────────
 
 const SearchOption = () => {
-  const navData = Navdata().props.children;
+  const router = useRouter();
   const [searchTerm, setSearchTerm] = useState("");
-  const [filterData, setFilterData] = useState([]);
+  const [open, setOpen] = useState(false);
+  const [entityGroups, setEntityGroups] = useState<SearchGroup[]>([]);
+  const inputRef = useRef<HTMLInputElement | null>(null);
+  const requestSeq = useRef(0);
 
+  // Ctrl/Cmd+K focuses the search box from anywhere in the admin.
   useEffect(() => {
-    const searchOptions = document.getElementById(
-      "search-close-options"
-    ) as HTMLElement;
-    const dropdown = document.getElementById("search-dropdown") as HTMLElement;
-    const searchInput = document.getElementById(
-      "search-options"
-    ) as HTMLInputElement;
-
-    const handleSearchInput = () => {
-      const inputLength = searchInput.value.length;
-      if (inputLength > 0) {
-        dropdown.classList.add("show");
-        searchOptions.classList.remove("d-none");
-      } else {
-        dropdown.classList.remove("show");
-        searchOptions.classList.add("d-none");
+    const onKeyDown = (e: KeyboardEvent) => {
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "k") {
+        e.preventDefault();
+        inputRef.current?.focus();
+        inputRef.current?.select();
+        setOpen(true);
       }
+      if (e.key === "Escape") setOpen(false);
     };
+    document.addEventListener("keydown", onKeyDown);
+    return () => document.removeEventListener("keydown", onKeyDown);
+  }, []);
 
-    searchInput.addEventListener("focus", handleSearchInput);
-    searchInput.addEventListener("keyup", handleSearchInput);
-
-    searchOptions.addEventListener("click", () => {
-      searchInput.value = "";
-      dropdown.classList.remove("show");
-      searchOptions.classList.add("d-none");
-    });
-
-    document.body.addEventListener("click", (e: any) => {
-      if (e.target.getAttribute("id") !== "search-options") {
-        dropdown.classList.remove("show");
-        searchOptions.classList.add("d-none");
-      }
-    });
+  // Live entity groups, debounced; stale responses are dropped.
+  useEffect(() => {
+    const term = searchTerm.trim();
+    if (term.length < 2) {
+      setEntityGroups([]);
+      return;
+    }
+    const seq = ++requestSeq.current;
+    const timer = setTimeout(() => {
+      searchEntities(term)
+        .then(groups => {
+          if (requestSeq.current === seq) setEntityGroups(groups);
+        })
+        .catch(() => {
+          if (requestSeq.current === seq) setEntityGroups([]);
+        });
+    }, 300);
+    return () => clearTimeout(timer);
   }, [searchTerm]);
 
-  const onKeyDownPress = (e: any) => {
-    const { key } = e;
-    if (key === "Enter") {
+  const groups = useMemo<SearchGroup[]>(() => {
+    const result: SearchGroup[] = [];
+    const commands = searchQuickCommands(searchTerm);
+    if (commands.length > 0) result.push({ title: "Lệnh nhanh", hits: commands });
+    const screens = searchScreens(searchTerm);
+    if (screens.length > 0) result.push({ title: "Màn hình", hits: screens });
+    result.push(...entityGroups);
+    return result;
+  }, [searchTerm, entityGroups]);
+
+  const firstHit: SearchHit | undefined = groups[0]?.hits[0];
+
+  const close = () => setOpen(false);
+
+  const onKeyDownPress = (e: React.KeyboardEvent<HTMLInputElement>) => {
+    if (e.key === "Enter") {
       e.preventDefault();
-      setSearchTerm(e.target.value);
+      if (firstHit) {
+        close();
+        router.push(firstHit.href);
+      }
     }
   };
-  const handleChange = (event: React.ChangeEvent<HTMLInputElement>) => {
-    event.preventDefault();
-    setSearchTerm(event.target.value);
-  };
-
-  // Filter routes based on search term
-  useEffect(() => {
-    const filteredMenuItems = navData.reduce((result: any, menuItem: any) => {
-      const lowercaseLabel = menuItem.label ? menuItem.label.toLowerCase() : "";
-      const lowercaseLink = menuItem.link ? menuItem.link.toLowerCase() : "";
-
-      if (
-        lowercaseLabel.includes(searchTerm.toLowerCase()) ||
-        lowercaseLink.includes(searchTerm.toLowerCase())
-      ) {
-        result.push(menuItem);
-      }
-
-      const filteredSubItems = (menuItem.subItems || []).filter(
-        (subItem: any) => {
-          const lowercaseSubItemLabel = subItem.label
-            ? subItem.label.toLowerCase()
-            : "";
-          const lowercaseSubItemLink = subItem.link
-            ? subItem.link.toLowerCase()
-            : "";
-
-          return (
-            lowercaseSubItemLabel.includes(searchTerm.toLowerCase()) ||
-            lowercaseSubItemLink.includes(searchTerm.toLowerCase())
-          );
-        }
-      );
-
-      if (filteredSubItems.length > 0) {
-        const menuItemWithSubItems = {
-          ...menuItem,
-          subItems: filteredSubItems,
-        };
-        result.push(menuItemWithSubItems);
-      }
-
-      return result;
-    }, []);
-
-    setFilterData(filteredMenuItems);
-  }, [searchTerm]);
 
   return (
     <React.Fragment>
-      <form className="app-search d-none d-md-block">
+      <form
+        className="app-search d-none d-md-block"
+        onSubmit={e => e.preventDefault()}
+      >
         <div className="position-relative">
           <Input
             type="text"
             className="form-control"
-            placeholder="Search..."
+            placeholder="Tìm kiếm… (Ctrl+K)"
             id="search-options"
+            innerRef={inputRef}
             value={searchTerm}
+            autoComplete="off"
             onKeyDown={onKeyDownPress}
-            onChange={handleChange}
+            onChange={e => {
+              setSearchTerm(e.target.value);
+              setOpen(true);
+            }}
+            onFocus={() => setOpen(true)}
+            onBlur={() => setTimeout(close, 150)}
           />
           <span className="mdi mdi-magnify search-widget-icon"></span>
-          <span
-            className="mdi mdi-close-circle search-widget-icon search-widget-icon-close d-none"
-            id="search-close-options"
-          ></span>
+          {searchTerm && (
+            <span
+              className="mdi mdi-close-circle search-widget-icon search-widget-icon-close"
+              id="search-close-options"
+              role="button"
+              aria-label="Xóa tìm kiếm"
+              onMouseDown={e => {
+                e.preventDefault();
+                setSearchTerm("");
+                inputRef.current?.focus();
+              }}
+            ></span>
+          )}
         </div>
-        <div className="dropdown-menu dropdown-menu-lg" id="search-dropdown">
+        <div
+          className={`dropdown-menu dropdown-menu-lg${open ? " show" : ""}`}
+          id="search-dropdown"
+        >
           <SimpleBar style={{ height: "320px" }}>
-            <div className="dropdown-header">
-              <h6 className="text-overflow text-muted mb-0 text-uppercase">
-                Recent Searches
-              </h6>
-            </div>
-
-            <div className="dropdown-item bg-transparent text-wrap">
-              <Link
-                href="/"
-                className="btn btn-soft-secondary btn-sm rounded-pill"
-              >
-                how to setup <i className="mdi mdi-magnify ms-1"></i>
-              </Link>
-              <Link
-                href="/"
-                className="btn btn-soft-secondary btn-sm rounded-pill"
-              >
-                buttons <i className="mdi mdi-magnify ms-1"></i>
-              </Link>
-            </div>
-
-            {filterData.map((menuItem: any, index) => (
-              <React.Fragment key={index}>
-                {!menuItem.subItems ? (
+            {groups.length === 0 && (
+              <div className="dropdown-item bg-transparent text-wrap text-muted">
+                Không tìm thấy kết quả cho “{searchTerm}”. Thử “tạo đơn”,
+                “mở kho” hoặc “khách hàng”.
+              </div>
+            )}
+            {groups.map(group => (
+              <React.Fragment key={group.title}>
+                <div className="dropdown-header mt-2">
+                  <h6 className="text-overflow text-muted mb-1 text-uppercase">
+                    {group.title}
+                  </h6>
+                </div>
+                {group.hits.map((hit, index) => (
                   <Link
-                    href={menuItem.link || "/"}
+                    key={`${hit.href}-${index}`}
+                    href={hit.href}
                     className="dropdown-item notify-item"
+                    onClick={close}
                   >
                     <i
                       className={
-                        menuItem.icon + " align-middle fs-xl text-muted me-2"
+                        hit.icon + " align-middle fs-xl text-muted me-2"
                       }
                     ></i>
-                    <span>{menuItem.label}</span>
+                    <span>{hit.label}</span>
+                    {hit.sublabel && (
+                      <span className="text-muted fs-12 ms-2">
+                        {hit.sublabel}
+                      </span>
+                    )}
                   </Link>
-                ) : (
-                  <div className="dropdown-header mt-2">
-                    <h6 className="text-overflow text-muted mb-1 text-uppercase">
-                      {menuItem.label}
-                    </h6>
-                  </div>
-                )}
-                {menuItem.subItems && menuItem.subItems.length > 0 && (
-                  <>
-                    {menuItem.subItems.map((subItem: any, subIndex: number) => (
-                      <Link
-                        key={subIndex}
-                        href={subItem.link || "/"}
-                        className="dropdown-item notify-item"
-                      >
-                        <i
-                          className={
-                            menuItem.icon +
-                            " align-middle fs-xl text-muted me-2"
-                          }
-                        ></i>
-                        <span>{subItem.label}</span>
-                      </Link>
-                    ))}
-                  </>
-                )}
+                ))}
               </React.Fragment>
             ))}
-
-            <div className="dropdown-header mt-2">
-              <h6 className="text-overflow text-muted mb-2 text-uppercase">
-                Members
-              </h6>
-            </div>
-
-            <div className="notification-list">
-              <Link href="#" className="dropdown-item notify-item py-2">
-                <div className="d-flex">
-                  <Image
-                    src={image2}
-                    className="me-3 rounded-circle avatar-xs"
-                    alt="user-pic"
-                    width={32}
-                    height={32}
-                  />
-                  <div className="flex-grow-1">
-                    <h6 className="m-0">Angela Bernier</h6>
-                    <span className="fs-11 mb-0 text-muted">Manager</span>
-                  </div>
-                </div>
-              </Link>
-
-              <Link href="#" className="dropdown-item notify-item py-2">
-                <div className="d-flex">
-                  <Image
-                    src={image3}
-                    className="me-3 rounded-circle avatar-xs"
-                    alt="user-pic"
-                    width={32}
-                    height={32}
-                  />
-                  <div className="flex-grow-1">
-                    <h6 className="m-0">David Grasso</h6>
-                    <span className="fs-11 mb-0 text-muted">Web Designer</span>
-                  </div>
-                </div>
-              </Link>
-
-              <Link href="#" className="dropdown-item notify-item py-2">
-                <div className="d-flex">
-                  <Image
-                    src={image5}
-                    className="me-3 rounded-circle avatar-xs"
-                    alt="user-pic"
-                    width={32}
-                    height={32}
-                  />
-                  <div className="flex-grow-1">
-                    <h6 className="m-0">Mike Bunch</h6>
-                    <span className="fs-11 mb-0 text-muted">
-                      React Developer
-                    </span>
-                  </div>
-                </div>
-              </Link>
-            </div>
           </SimpleBar>
-
-          <div className="text-center pt-3 pb-1">
-            <Link
-              href="/pages-search-results"
-              className="btn btn-primary btn-sm"
-            >
-              View All Results <i className="ri-arrow-right-line ms-1"></i>
-            </Link>
-          </div>
         </div>
       </form>
     </React.Fragment>

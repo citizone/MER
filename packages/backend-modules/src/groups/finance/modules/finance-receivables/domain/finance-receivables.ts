@@ -333,3 +333,36 @@ export interface AgencySettlementRun {
 export function agencyCommission(amount: number, percent: number): number {
     return Math.round((amount * percent) / 100);
 }
+
+// ── FIN-UP26: cashflow forecast ──────────────────────────────────────
+
+/** One forecast week; week 0 also carries everything already overdue. */
+export interface CashflowForecastWeek {
+    /** 0-based week index from the forecast start. */
+    index: number;
+    /** Epoch milliseconds, inclusive. */
+    periodStart: number;
+    /** Epoch milliseconds, exclusive. */
+    periodEnd: number;
+    /** Outstanding receivables due in this week (VND). */
+    inflow: number;
+    /** Outstanding payables due in this week (VND). */
+    outflow: number;
+    /** inflow - outflow. */
+    net: number;
+    /** Running sum of net from week 0 through this week. */
+    cumulativeNet: number;
+    receivableCount: number;
+    payableCount: number;
+}
+
+export interface CashflowForecast {
+    /** Epoch milliseconds the forecast was generated at. */
+    generatedAt: number;
+    weeks: CashflowForecastWeek[];
+    totals: { inflow: number; outflow: number; net: number };
+    /** Open documents due after the forecast horizon. */
+    beyondHorizon: { inflow: number; outflow: number; documentCount: number };
+    /** First week whose cumulative net is negative, or null. */
+    firstNegativeWeek: number | null;
+}

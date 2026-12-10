@@ -119,6 +119,26 @@ export class CatalogInventoryController {
 		};
 	}
 
+	/** INV-UP26: SKUs projected to run out within the lead time. */
+	@Get("replenishment-suggestions")
+	@SetMetadata(CATALOG_INVENTORY_PERMISSION, "catalog-inventory.read")
+	async replenishmentSuggestions(
+		@Param("orgId", new ParseUUIDPipe()) orgId: string,
+		@Query("warehouseId") warehouseId?: string,
+		@Query("leadTimeDays") leadTimeDays?: string,
+		@Query("coverDays") coverDays?: string,
+	) {
+		return {
+			data: this.inventory.getReplenishmentSuggestions(orgId, {
+				warehouseId,
+				leadTimeDays:
+					leadTimeDays === undefined ? undefined : Number(leadTimeDays),
+				coverDays:
+					coverDays === undefined ? undefined : Number(coverDays),
+			}),
+		};
+	}
+
 	@Get("movements")
 	@SetMetadata(CATALOG_INVENTORY_PERMISSION, "catalog-inventory.read")
 	async listMovements(

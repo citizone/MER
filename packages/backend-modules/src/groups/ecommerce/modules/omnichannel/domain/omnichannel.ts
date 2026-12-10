@@ -205,3 +205,44 @@ export interface ChannelAvailability {
 	/** max(0, available - buffer): what the channel may still sell. */
 	channelAvailable: number;
 }
+
+/** OMNI-UP26: reconciliation outcome of one marketplace fee row. */
+export type ChannelFeeStatus = "matched" | "discrepancy" | "unmatched";
+
+/**
+ * OMNI-UP26: one row of a marketplace fee/payout statement, matched
+ * against the imported order with the same (channelId,
+ * externalOrderId). Expected payout = order total - feeAmount;
+ * discrepancyAmount = payoutAmount - expectedPayout.
+ */
+export interface ChannelFeeStatement {
+	id: string;
+	tenantId: string;
+	channelId: string;
+	externalOrderId: string;
+	/** Imported order matched by externalOrderId, when found. */
+	orderId?: string;
+	orderTotal?: number;
+	feeAmount: number;
+	payoutAmount: number;
+	expectedPayout?: number;
+	discrepancyAmount?: number;
+	status: ChannelFeeStatus;
+	importedAt: number;
+}
+
+/** OMNI-UP26: aggregate fee reconciliation report. */
+export interface ChannelFeeReport {
+	channelId?: string;
+	statementCount: number;
+	matchedCount: number;
+	discrepancyCount: number;
+	unmatchedCount: number;
+	totalFees: number;
+	totalPayout: number;
+	totalExpectedPayout: number;
+	/** Sum of signed discrepancyAmount over matched/discrepancy rows. */
+	totalDiscrepancy: number;
+	/** Sum of |discrepancyAmount| — the amount needing follow-up. */
+	totalAbsoluteDiscrepancy: number;
+}

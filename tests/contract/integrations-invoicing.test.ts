@@ -203,3 +203,141 @@ test("e-invoices: totals come from the finance document, numbers are unique", ()
 	);
 	assert.equal(s.int.listEInvoices(TENANT_B).total, 0);
 });
+
+test("INT-UP26 health: failed batches, overdue drafts and pending payments grouped by provider", () => {
+	const store = new InMemoryIntegrationsInvoicingStore();
+	const int = new IntegrationsInvoicingService(store);
+	int.createProvider(TENANT_A, {
+		kind: "einvoice",
+		provider: "tax-provider",
+		displayName: "Tax provider",
+	});
+	int.createProvider(TENANT_A, {
+		kind: "payment",
+		provider: "momo-qr",
+		displayName: "MoMo QR",
+	});
+	const now = T0 + 3 * DAY;
+	store.insertCashRegister({
+		id: "reg-1",
+		tenantId: TENANT_A,
+		code: "REG-01",
+		name: "Register 1",
+		warehouseId: "warehouse-1",
+		provider: "tax-provider",
+		series: "1C26TAA",
+		status: "active",
+		createdAt: T0,
+		updatedAt: T0,
+	});
+	store.insertCashRegisterBatch({
+		id: "batch-1",
+		tenantId: TENANT_A,
+		registerId: "reg-1",
+		number: "CRB-0001",
+		periodStart: "2026-12-01",
+		periodEnd: "2026-12-01",
+		orderCount: 5,
+		subtotal: 1_000_000,
+		vatAmount: 100_000,
+		total: 1_100_000,
+		payload: {
+			registerCode: "REG-01",
+			series: "1C26TAA",
+			periodStart: "2026-12-01",
+			periodEnd: "2026-12-01",
+			orderCount: 5,
+			subtotal: 1_000_000,
+			vatAmount: 100_000,
+			total: 1_100_000,
+			currency: "VND",
+			orderIds: [],
+		},
+		status: "failed",
+		attempts: 3,
+		lastError: "provider timeout",
+		lastAttemptAt: now - 60_000,
+		createdAt: T0,
+		updatedAt: now - 60_000,
+	});
+	// Draft older than 24h counts; a fresh draft does not.
+	for (const [id, createdAt] of [
+		["inv-old", now - 2 * DAY],
+		["inv-fresh", now - 60_000],
+	] as const) {
+		store.insertEInvoice({
+			id,
+			tenantId: TENANT_A,
+			series: "1C26TAA",
+			sourceType: "pos-order",
+			sourceId: `order-${id}`,
+			subtotal: 100_000,
+			vatAmount: 10_000,
+			total: 110_000,
+			status: "draft",
+			provider: "tax-provider",
+			createdAt,
+			updatedAt: createdAt,
+		});
+	}
+	// Pending longer than 30 minutes counts; a fresh one does not.
+	for (const [id, createdAt] of [
+		["tx-old", now - 2 * 60 * 60 * 1000],
+		["tx-fresh", now - 60_000],
+	] as const) {
+		store.insertTransaction({
+			id,
+			tenantId: TENANT_A,
+			number: `PT-${id}`,
+			provider: "momo-qr",
+			method: "qr",
+			amount: 200_000,
+			providerReference: `ref-${id}`,
+			status: "pending",
+			refundedAmount: 0,
+			createdAt,
+			updatedAt: createdAt,
+		});
+	}
+
+	const report = int.getIntegrationHealth(TENANT_A, now);
+	assert.equal(report.needsAction, true);
+	assert.deepEqual(report.totals, {
+		failedBatches: 1,
+		overdueDraftInvoices: 1,
+		overduePendingPayments: 1,
+		providersNeedingAction: 2,
+	});
+	const tax = report.providers.find((h) => h.provider === "tax-provider");
+	assert.ok(tax);
+	assert.equal(tax.configured, true);
+	assert.deepEqual(
+		tax.registers.map((r) => r.code),
+		["REG-01"],
+	);
+	assert.equal(tax.failedBatchCount, 1);
+	assert.equal(tax.failedBatchAttempts, 3);
+	assert.equal(tax.lastError, "provider timeout");
+	assert.equal(tax.failedBatches[0]!.registerCode, "REG-01");
+	assert.equal(tax.overdueDraftCount, 1);
+	assert.equal(tax.overdueDraftInvoices[0]!.einvoiceId, "inv-old");
+	assert.equal(tax.needsAction, true);
+	assert.ok(
+		tax.suggestedActions.some((action) => action.includes("trong hôm nay")),
+	);
+	const momo = report.providers.find((h) => h.provider === "momo-qr");
+	assert.ok(momo);
+	assert.equal(momo.overduePendingCount, 1);
+	assert.equal(momo.overduePendingPayments[0]!.ageMinutes, 120);
+	// Tenant isolation.
+	assert.equal(int.getIntegrationHealth(TENANT_B, now).needsAction, false);
+});
+
+test("INT-UP26 health: a quiet tenant needs no action", () => {
+	const s = makeStack();
+	const report = s.int.getIntegrationHealth(TENANT_A, T0);
+	assert.equal(report.needsAction, false);
+	assert.deepEqual(report.providers, []);
+	assert.equal(report.thresholds.draftInvoiceOverdueHours, 24);
+	assert.equal(report.thresholds.pendingPaymentOverdueMinutes, 30);
+});

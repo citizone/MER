@@ -216,3 +216,100 @@ test("entries never leak across tenants", () => {
 	assert.equal(accounting.listEntries(TENANT_B).total, 0);
 	assert.equal(accounting.getLedger(TENANT_B, "511").closingBalance, 0);
 });
+
+test("ACC-UP26 health check: flags every anomaly code with a suggested fix, read-only", () => {
+	const store = new InMemoryAccountingStore();
+	const accounting = new AccountingService(store);
+	const jan = Date.UTC(2026, 0, 15);
+	const feb = Date.UTC(2026, 1, 10);
+	const seed = (
+		id: string,
+		overrides: Record<string, unknown>,
+	) =>
+		store.appendEntry({
+			id,
+			tenantId: TENANT_A,
+			date: jan,
+			period: "2026-01",
+			memo: id,
+			referenceType: "pos-order",
+			referenceId: `ref-${id}`,
+			lines: [
+				{ accountCode: "111", debit: 100_000, credit: 0 },
+				{ accountCode: "511", debit: 0, credit: 100_000 },
+			],
+			totalDebit: 100_000,
+			totalCredit: 100_000,
+			status: "posted",
+			createdAt: jan,
+			...overrides,
+		} as never);
+	seed("healthy", {});
+	seed("no-reference", { referenceType: undefined, referenceId: undefined });
+	seed("unknown-account", {
+		lines: [
+			{ accountCode: "999", debit: 100_000, credit: 0 },
+			{ accountCode: "511", debit: 0, credit: 100_000 },
+		],
+	});
+	seed("negative-revenue", {
+		lines: [
+			{ accountCode: "511", debit: 100_000, credit: 0 },
+			{ accountCode: "111", debit: 0, credit: 100_000 },
+		],
+	});
+	seed("duplicate-a", { referenceId: "ref-shared" });
+	seed("duplicate-b", { referenceId: "ref-shared" });
+	// Created in February but backdated into January, then January locks.
+	seed("backdated", { createdAt: feb });
+	accounting.lockPeriod(TENANT_A, "2026-01");
+
+	const entriesBefore = store.listEntries(TENANT_A).length;
+	const report = accounting.getHealthCheck(TENANT_A, { period: "2026-01" });
+	assert.equal(report.scannedEntries, 7);
+	assert.equal(report.healthy, false);
+	assert.deepEqual(report.countsByCode, {
+		MISSING_REFERENCE: 1,
+		UNKNOWN_ACCOUNT: 1,
+		NEGATIVE_REVENUE: 1,
+		DUPLICATE_REFERENCE: 1,
+		POSTED_INTO_LOCKED_PERIOD: 1,
+	});
+	for (const issue of report.issues) {
+		assert.ok(issue.message.length > 0, issue.code);
+		assert.ok(issue.suggestion.length > 0, issue.code);
+		assert.notEqual(issue.entryId, "healthy");
+	}
+	// Read-only: the scan never edits the ledger.
+	assert.equal(store.listEntries(TENANT_A).length, entriesBefore);
+	// Period filter scopes the scan; other tenants are clean.
+	assert.equal(
+		accounting.getHealthCheck(TENANT_A, { period: "2026-02" })
+			.scannedEntries,
+		0,
+	);
+	assert.equal(accounting.getHealthCheck(TENANT_B).healthy, true);
+});
+
+test("ACC-UP26 health check: a clean ledger is healthy and a bad period is a 400", () => {
+	const accounting = makeService();
+	accounting.postEntry(TENANT_A, {
+		memo: "Sale",
+		referenceType: "pos-order",
+		referenceId: "order-1",
+		lines: [
+			{ accountCode: "111", debit: 50_000, credit: 0 },
+			{ accountCode: "511", debit: 0, credit: 50_000 },
+		],
+	});
+	const report = accounting.getHealthCheck(TENANT_A);
+	assert.equal(report.healthy, true);
+	assert.deepEqual(report.issues, []);
+	assert.throws(
+		() => accounting.getHealthCheck(TENANT_A, { period: "2026-13" }),
+		(error: any) =>
+			error.code === "VALIDATION_FAILED" &&
+			error.status === 400 &&
+			error.fields[0].field === "period",
+	);
+});

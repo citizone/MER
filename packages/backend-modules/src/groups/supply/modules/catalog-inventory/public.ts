@@ -36,6 +36,8 @@ export type {
 	ExpiryThresholdRule,
 	FefoAllocation,
 	FefoSuggestion,
+	ReplenishmentReport,
+	ReplenishmentSuggestion,
 	StockBalance,
 	StockCondition,
 	StockLot,

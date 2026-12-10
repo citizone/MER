@@ -11,7 +11,11 @@ import {
 } from "@nestjs/common";
 import { PosCheckoutService } from "../../application/pos-checkout.service";
 import { PosSalesService } from "../../application/pos-sales.service";
-import type { OrderLineInput, PaymentMethod } from "../../domain/order";
+import type {
+	OrderLineInput,
+	PaymentMethod,
+	PaymentTender,
+} from "../../domain/order";
 import { POS_SALES_PERMISSION } from "./permission";
 
 interface OpenShiftBody {
@@ -28,6 +32,10 @@ interface CheckoutBody {
 	customerId?: string;
 	lines: OrderLineInput[];
 	paymentMethod: PaymentMethod;
+	/** POS-UP26: split tenders; sum must equal the order total. */
+	payments?: PaymentTender[];
+	/** POS-UP26: offline client idempotency key. */
+	clientOrderId?: string;
 	vatRate?: number;
 	actorId?: string;
 	/** GAP-19: HRM employee who made the sale. */
@@ -141,7 +149,8 @@ export class PosSalesController {
 	async closeShift(
 		@Param("orgId", new ParseUUIDPipe()) orgId: string,
 		@Param("shiftId", new ParseUUIDPipe()) shiftId: string,
-		@Body() body: { closingCash?: number; actorId?: string },
+		@Body()
+		body: { closingCash?: number; countedCash?: number; actorId?: string },
 	) {
 		return {
 			data: this.pos.closeShift(orgId, shiftId, body ?? {}, {

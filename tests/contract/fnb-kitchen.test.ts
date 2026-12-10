@@ -212,3 +212,61 @@ test("cross-tenant isolation for tables, recipes and tickets", () => {
 	throwsCode(() => s.fnb.getTable(TENANT_B, table.id), "TABLE_NOT_FOUND");
 	throwsCode(() => s.fnb.getRecipe(TENANT_B, "PHO"), "RECIPE_NOT_FOUND");
 });
+
+test("FNB-UP26: tickets split by station and dish-profit/table-turnover reports compute from sales data", () => {
+	const s = makeStack();
+	const { warehouse, table, shift } = makeRoom(s);
+	s.fnb.upsertRecipe(TENANT_A, {
+		dishSku: "PHO",
+		station: "stove",
+		ingredients: [{ sku: "BEEF", quantity: 1, unitCost: 20_000 }],
+	});
+	s.fnb.upsertRecipe(TENANT_A, {
+		dishSku: "GOI-CUON",
+		station: "cold",
+		ingredients: [{ sku: "SHRIMP", quantity: 2 }],
+	});
+	const order = s.fnb.openOrder(TENANT_A, {
+		tableId: table.id,
+		shiftId: shift.id,
+		warehouseId: warehouse.id,
+		lines: [
+			{ sku: "PHO", quantity: 2, unitPrice: 50_000 },
+			{ sku: "PHO", quantity: 1, unitPrice: 50_000 },
+			{ sku: "GOI-CUON", quantity: 1, unitPrice: 40_000 },
+			{ sku: "TRA-DA", quantity: 1, unitPrice: 5_000 },
+		],
+		paymentMethod: "cash",
+	});
+	assert.equal(order.ticketIds.length, 3, "stove + cold + default station");
+	const tickets = s.fnb.listTickets(TENANT_A, { orderId: order.id }).items;
+	const stove = tickets.find((ticket) => ticket.station === "stove")!;
+	assert.deepEqual(stove.lines, [
+		{ dishSku: "PHO", quantity: 3, station: "stove" },
+	]);
+	assert.ok(tickets.some((ticket) => ticket.station === "cold"));
+	assert.ok(tickets.some((ticket) => ticket.station === "kitchen"));
+	assert.equal(
+		s.fnb.listTickets(TENANT_A, { station: "cold" }).total,
+		1,
+	);
+	const profit = s.fnb.getDishProfitReport(TENANT_A);
+	const pho = profit.rows.find((row) => row.dishSku === "PHO")!;
+	assert.equal(pho.quantitySold, 3);
+	assert.equal(pho.revenue, 150_000);
+	assert.equal(pho.ingredientCost, 60_000);
+	assert.equal(pho.grossProfit, 90_000);
+	assert.equal(pho.marginRate, 0.6);
+	const goi = profit.rows.find((row) => row.dishSku === "GOI-CUON")!;
+	assert.equal(goi.costKnown, false, "no unitCost -> profit not invented");
+	assert.equal(goi.grossProfit, null);
+	for (const ticket of tickets) s.fnb.cancelTicket(TENANT_A, ticket.id);
+	s.fnb.closeTable(TENANT_A, table.id);
+	const turnover = s.fnb.getTableTurnoverReport(TENANT_A);
+	const row = turnover.find((entry) => entry.tableId === table.id)!;
+	assert.equal(row.orderCount, 1);
+	assert.equal(row.closedOrderCount, 1);
+	assert.equal(row.totalRevenue, order.total);
+	assert.equal(row.averageOrderValue, order.total);
+	assert.ok(row.averageOccupancyMinutes !== null);
+});

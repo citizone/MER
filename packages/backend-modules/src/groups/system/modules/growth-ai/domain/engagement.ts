@@ -114,6 +114,30 @@ export interface CustomerInsight {
 	computedAt: number;
 }
 
+/**
+ * A drafted winback offer for one at-risk customer (GRW-UP26),
+ * sized from the customer's CLV estimate and churn risk. It is only
+ * ever a draft inside a pending action: nothing is sent to the
+ * customer until a human approves that action.
+ */
+export interface WinbackOffer {
+	customerId: string;
+	segment: CustomerSegment;
+	churnRisk: number;
+	clvEstimate: number;
+	/** Discount percentage offered, 5..25 by risk/CLV tier. */
+	discountPercent: number;
+	/** Cap on the discount value, integer VND. */
+	maxDiscountAmount: number;
+	voucherCode: string;
+	channel: "zalo" | "sms" | "email";
+	/** Draft message for the approver to review; not sent yet. */
+	messageDraft: string;
+	/** YYYY-MM-DD the offer stops being valid. */
+	expiresAt: string;
+	explanation: string[];
+}
+
 /** One product attached to a live/video session (GRW-13). */
 export interface SocialListing {
 	id: string;

@@ -2,6 +2,8 @@ export { PosSalesModule } from "./pos-sales.module";
 export {
 	PosSalesService,
 	computeOrderTotals,
+	orderTenders,
+	validatePaymentTenders,
 } from "./application/pos-sales.service";
 export type {
 	CallOptions,
@@ -26,12 +28,14 @@ export type {
 	OrderStatus,
 	OrderTotals,
 	PaymentMethod,
+	PaymentTender,
 	PosBuildOrder,
 	PosBuyBack,
 	PosExchange,
 	PosOrder,
 	PosReturn,
 	Shift,
+	ShiftPaymentReconciliation,
 	ShiftStatus,
 	UpsellSuggestion,
 } from "./domain/order";

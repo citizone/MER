@@ -19,6 +19,7 @@ import { InMemoryAiCopilotStore } from "../../packages/backend-modules/src/group
 import { GrowthAiService } from "../../packages/backend-modules/src/groups/system/modules/growth-ai/application/growth-ai.service";
 import { GrowthCommerceService } from "../../packages/backend-modules/src/groups/system/modules/growth-ai/application/growth-commerce.service";
 import { InMemoryGrowthAiStore } from "../../packages/backend-modules/src/groups/system/modules/growth-ai/application/growth-ai-store";
+import { DEFAULT_SEASONAL_EVENTS } from "../../packages/backend-modules/src/groups/system/modules/growth-ai/domain/growth-ai";
 
 const TENANT = "11111111-1111-4111-8111-111111111111";
 const TENANT_B = "22222222-2222-4222-8222-222222222222";
@@ -1045,5 +1046,163 @@ test("growth-ai artefacts are tenant-isolated", () => {
 				s.growth.listActions(TENANT, {}, {}).items[0]!.id,
 			),
 		"GROWTH_ACTION_NOT_FOUND",
+	);
+});
+
+test("GRW-UP26: winback offer drafts a pending action sized by CLV/risk and only executes after approval", () => {
+	const s = makeStack();
+	const churn = s.crm.createCustomer(TENANT, {
+		type: "individual",
+		name: "Khách Vắng Lâu",
+	});
+	const customer = s.crm.createCustomer(TENANT, {
+		type: "individual",
+		name: "Khách Thân Thiết",
+	});
+	const now = Date.now();
+	for (let d = 1; d <= 5; d += 1) {
+		seedOrder(s, {
+			customerId: customer.id,
+			warehouseId: s.whA,
+			sku: "CA-CHA-01",
+			quantity: 2,
+			unitPrice: 55_000,
+			createdAt: now - d * DAY_MS,
+		});
+	}
+	s.growth.refreshInsights(TENANT, {}, ACTOR);
+	const result = s.growth.createWinbackOffer(TENANT, churn.id, {
+		channel: "zalo",
+	});
+	assert.equal(result.sent, false);
+	assert.equal(result.action.status, "pending");
+	assert.equal(result.action.kind, "customer.winback-offer");
+	assert.equal(result.action.source, "cdp");
+	assert.ok(result.offer.discountPercent >= 10);
+	assert.ok(result.offer.maxDiscountAmount >= 50_000);
+	assert.ok(result.offer.maxDiscountAmount <= 500_000);
+	assert.ok(result.offer.messageDraft.includes(result.offer.voucherCode));
+	assert.equal(
+		s.growth.listActions(TENANT, { status: "pending" }).total,
+		1,
+	);
+	// Nothing has executed/sent before approval: no execution record
+	// and no growth.action-executed event yet.
+	assert.equal(result.action.execution, undefined);
+	assert.equal(
+		s.outbox.list(TENANT, { type: "growth.action-executed" }).length,
+		0,
+	);
+	const executed = s.growth.approveAction(TENANT, result.action.id, {
+		actorId: "owner-1",
+	});
+	assert.equal(executed.status, "executed");
+	assert.equal(executed.execution?.hostModule, "marketing-automation");
+	assert.equal(executed.execution?.hostReferenceId, churn.id);
+	// A loyal customer gets a smaller, still-pending offer.
+	const loyal = s.growth.createWinbackOffer(TENANT, customer.id, {});
+	assert.equal(loyal.action.status, "pending");
+	assert.ok(loyal.offer.discountPercent <= result.offer.discountPercent);
+	throwsCode(
+		() => s.growth.createWinbackOffer(TENANT, "missing-customer", {}),
+		"CUSTOMER_INSIGHT_NOT_FOUND",
+	);
+	throwsCode(
+		() =>
+			s.growth.createWinbackOffer(TENANT, churn.id, {
+				channel: "pigeon" as never,
+			}),
+		"VALIDATION_FAILED",
+	);
+});
+
+test("GRW-UP26: Tết seasonal window follows the exact lunar date per year", () => {
+	const tet = DEFAULT_SEASONAL_EVENTS.find(
+		(event) => event.name === "Tết Nguyên Đán",
+	);
+	assert.ok(tet);
+	assert.deepEqual(tet.exactDatesByYear?.[2025], {
+		monthDayStart: "01-15",
+		monthDayEnd: "02-01",
+	});
+	assert.deepEqual(tet.exactDatesByYear?.[2026], {
+		monthDayStart: "02-03",
+		monthDayEnd: "02-20",
+	});
+	assert.deepEqual(tet.exactDatesByYear?.[2027], {
+		monthDayStart: "01-23",
+		monthDayEnd: "02-09",
+	});
+	assert.deepEqual(tet.exactDatesByYear?.[2028], {
+		monthDayStart: "01-12",
+		monthDayEnd: "01-29",
+	});
+	// The seeded window for the current/next year contains that
+	// year's Tết day (when the year is in the table).
+	const s = makeStack();
+	const events = s.growth
+		.listSeasonalEvents(TENANT)
+		.filter((event) => event.name === "Tết Nguyên Đán");
+	assert.ok(events.length >= 2);
+	const tetDayByYear: Record<string, string> = {
+		"2025": "2025-01-29",
+		"2026": "2026-02-17",
+		"2027": "2027-02-06",
+		"2028": "2028-01-26",
+	};
+	for (const event of events) {
+		const tetDay = tetDayByYear[event.startDate.slice(0, 4)];
+		if (tetDay) {
+			assert.ok(event.startDate <= tetDay && tetDay <= event.endDate);
+			assert.notEqual(
+				`${event.startDate.slice(5)}..${event.endDate.slice(5)}`,
+				"01-20..02-10",
+			);
+		}
+	}
+});
+
+test("GRW-UP26: automatic pricing drafts a pending discount for overstock and keeps price otherwise", () => {
+	const s = makeStack();
+	const overstock = s.commerce.autoPricingRecommendation(TENANT, {
+		sku: "CHA-CA",
+		currentPrice: 100000,
+		costPrice: 60000,
+		availableStock: 1000,
+		monthlyVolume: 100,
+	});
+	// 1000 units at 100/month ≈ 300 days of cover → 15% tier.
+	assert.equal(overstock.discountPercent, 15);
+	assert.equal(overstock.simulation?.candidatePrice, 85000);
+	assert.equal(overstock.action?.status, "pending");
+	assert.equal(overstock.action?.kind, "price.change");
+	assert.equal(overstock.action?.payload.auto, true);
+	const healthy = s.commerce.autoPricingRecommendation(TENANT, {
+		sku: "CHA-CA",
+		currentPrice: 100000,
+		costPrice: 60000,
+		availableStock: 50,
+		monthlyVolume: 100,
+	});
+	assert.equal(healthy.action, null);
+	assert.equal(healthy.discountPercent, 0);
+	// The cost+5% floor caps the discount: never below 63000 here.
+	const floored = s.commerce.autoPricingRecommendation(TENANT, {
+		sku: "CHA-CA",
+		currentPrice: 70000,
+		costPrice: 60000,
+		availableStock: 1000,
+		monthlyVolume: 100,
+	});
+	assert.equal(floored.simulation?.candidatePrice, 63000);
+	assert.equal(floored.simulation?.lossBlocked, false);
+	throwsCode(
+		() =>
+			s.commerce.autoPricingRecommendation(TENANT, {
+				sku: "",
+				currentPrice: -1,
+				costPrice: -2,
+			}),
+		"VALIDATION_FAILED",
 	);
 });

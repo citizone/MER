@@ -250,6 +250,7 @@ export class SocialLiveCommerceController {
 			phone?: string;
 			address?: string;
 			sourceMessageId?: string;
+			assigneeId?: string;
 		} & ActorBody,
 	) {
 		return {
@@ -270,6 +271,28 @@ export class SocialLiveCommerceController {
 			data: this.social.listDraftOrders(orgId, {
 				status,
 				conversationId,
+			}),
+		};
+	}
+
+	// SLC-UP26: confirm a draft into a real omnichannel order.
+	@Post("draft-orders/:draftOrderId/confirm")
+	@SetMetadata(SOCIAL_LIVE_COMMERCE_PERMISSION, "social.manage")
+	async confirmDraftOrder(
+		@Param("orgId", new ParseUUIDPipe()) orgId: string,
+		@Param("draftOrderId", new ParseUUIDPipe()) draftOrderId: string,
+		@Body()
+		body: {
+			channelId: string;
+			assigneeId?: string;
+			customerId?: string;
+			customerName?: string;
+			unitPrices?: Record<string, number>;
+		} & ActorBody,
+	) {
+		return {
+			data: this.social.confirmDraftOrder(orgId, draftOrderId, body, {
+				actorId: body.actorId,
 			}),
 		};
 	}

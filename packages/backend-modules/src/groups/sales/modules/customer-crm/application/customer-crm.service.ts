@@ -30,7 +30,10 @@ import type {
 	ChainConfig,
 	ChainTransfer,
 	ChainVoucher,
+	ConsentChannel,
 	Customer,
+	CustomerAtRisk,
+	CustomerConsent,
 	CustomerAudience,
 	CustomerBenefits,
 	CustomerClv,
@@ -72,6 +75,47 @@ export interface RunWinbackResult {
 	sent: number
 	/** Targets skipped because this campaign already contacted them. */
 	skippedAlreadyContacted: number
+	/** CRM-UP26: targets skipped for missing consent on the channel. */
+	skippedNoConsent: number
+}
+
+const CONSENT_CHANNELS: readonly ConsentChannel[] = [
+	"sms",
+	"email",
+	"zalo",
+	"in-app",
+]
+
+/** CRM-UP26: validates + normalises a consent payload. */
+function normalizeConsent(
+	input: { channels: ConsentChannel[]; optedInAt?: number; source?: string } | undefined,
+): CustomerConsent | undefined {
+	if (input === undefined) return undefined
+	if (!Array.isArray(input.channels)) {
+		throw new ApiError(
+			"INVALID_CONSENT",
+			"consent.channels must be an array of sms, email, zalo, in-app",
+			400,
+		)
+	}
+	const channels: ConsentChannel[] = []
+	for (const channel of input.channels) {
+		if (!CONSENT_CHANNELS.includes(channel)) {
+			throw new ApiError(
+				"INVALID_CONSENT_CHANNEL",
+				`Unknown consent channel: ${channel}`,
+				400,
+				{ channel },
+			)
+		}
+		if (!channels.includes(channel)) channels.push(channel)
+	}
+	return {
+		channels,
+		optedInAt:
+			channels.length === 0 ? undefined : (input.optedInAt ?? Date.now()),
+		source: input.source,
+	}
 }
 
 export interface CallOptions {
@@ -115,9 +159,11 @@ export class CustomerCrmService {
 			address?: string
 			birthDate?: string
 			audience?: CustomerAudience
+			/** CRM-UP26: outreach consent captured at creation. */
+			consent?: CustomerConsent
 		},
 		options: CallOptions = {},
-	): Customer {
+	): Customer & { duplicated?: boolean } {
 		const name = assertNonEmptyString(input.name, "name")
 		if (input.type !== "individual" && input.type !== "business") {
 			throw new ApiError(
@@ -136,6 +182,21 @@ export class CustomerCrmService {
 			email = assertOptionalEmail(input.email)
 		})
 		validator.throwIfInvalid()
+		const consent = normalizeConsent(input.consent)
+		// CRM-UP26: one profile per normalised phone per tenant. A
+		// second create with the same number (any formatting) returns
+		// the existing customer flagged duplicated, never a new record.
+		if (phone !== undefined) {
+			const existing = this.store
+				.listCustomers(tenantId)
+				.find(
+					(entry) =>
+						entry.status === "active" &&
+						!entry.isWalkIn &&
+						entry.phone === phone,
+				)
+			if (existing) return { ...existing, duplicated: true }
+		}
 		const now = Date.now()
 		const customer: Customer = {
 			id: randomUUID(),
@@ -154,6 +215,7 @@ export class CustomerCrmService {
 			spendTier: "standard",
 			birthDate: input.birthDate,
 			audience: input.audience,
+			consent,
 			status: "active",
 			isWalkIn: false,
 			createdAt: now,
@@ -356,6 +418,102 @@ export class CustomerCrmService {
 			})
 		}
 		return updated
+	}
+
+	/** CRM-UP26: replaces a customer's outreach consent. */
+	updateCustomerConsent(
+		tenantId: string,
+		customerId: string,
+		input: { channels: ConsentChannel[]; optedInAt?: number; source?: string },
+		options: CallOptions = {},
+	): Customer {
+		const customer = this.resolveCustomer(tenantId, customerId)
+		const consent = normalizeConsent(input)
+		const updated: Customer = {
+			...customer,
+			consent,
+			updatedAt: Date.now(),
+		}
+		this.store.updateCustomer(updated)
+		if (options.emitSideEffects !== false) {
+			this.deps.audit?.append({
+				tenantId: updated.tenantId,
+				actorId: options.actorId ?? "system",
+				action: "crm.customer-consent-updated",
+				objectType: "customer",
+				objectId: updated.id,
+				correlationId: options.correlationId,
+				after: { channels: consent?.channels ?? [], source: consent?.source },
+			})
+		}
+		return updated
+	}
+
+	/**
+	 * CRM-UP26: churn risk scored against each customer's own purchase
+	 * cycle (median gap between positive purchases; a single purchase
+	 * falls back to a 30-day cycle). Score rises once the customer is
+	 * overdue relative to that cycle, so a weekly buyer silent for a
+	 * month outranks a quarterly buyer silent for the same month.
+	 */
+	listAtRiskCustomers(
+		tenantId: string,
+		options: { now?: number; minRiskScore?: number; limit?: number } = {},
+	): CustomerAtRisk[] {
+		const now = options.now ?? Date.now()
+		const minRiskScore = options.minRiskScore ?? 50
+		const purchases = this.store.listPurchases(tenantId)
+		const rows: CustomerAtRisk[] = []
+		for (const customer of this.store.listCustomers(tenantId)) {
+			if (customer.status !== "active" || customer.isWalkIn) continue
+			const ids = this.collectCustomerIds(tenantId, customer.id)
+			const positives = purchases
+				.filter((r) => ids.has(r.customerId) && r.total > 0)
+				.sort((a, b) => a.occurredAt - b.occurredAt)
+			if (positives.length === 0) continue
+			const gaps: number[] = []
+			for (let i = 1; i < positives.length; i++) {
+				gaps.push(
+					(positives[i]!.occurredAt - positives[i - 1]!.occurredAt) / DAY_MS,
+				)
+			}
+			gaps.sort((a, b) => a - b)
+			const typicalCycleDays =
+				gaps.length === 0
+					? 30
+					: Math.max(1, gaps[Math.floor(gaps.length / 2)]!)
+			const lastPurchaseAt = positives[positives.length - 1]!.occurredAt
+			const daysSinceLastPurchase = Math.max(
+				0,
+				Math.floor((now - lastPurchaseAt) / DAY_MS),
+			)
+			const overdueRatio = daysSinceLastPurchase / typicalCycleDays
+			const riskScore = Math.min(
+				100,
+				overdueRatio <= 1
+					? Math.round(overdueRatio * 30)
+					: Math.round(30 + (overdueRatio - 1) * 35),
+			)
+			if (riskScore < minRiskScore) continue
+			rows.push({
+				customerId: customer.id,
+				name: customer.name,
+				phone: customer.phone,
+				lastPurchaseAt,
+				daysSinceLastPurchase,
+				typicalCycleDays: Math.round(typicalCycleDays * 10) / 10,
+				overdueRatio: Math.round(overdueRatio * 100) / 100,
+				riskScore,
+				riskLevel: riskScore >= 75 ? "high" : riskScore >= 50 ? "medium" : "low",
+				orderCount: positives.length,
+				totalSpend: positives.reduce((sum, r) => sum + r.total, 0),
+				consentChannels: customer.consent?.channels ?? [],
+			})
+		}
+		rows.sort((a, b) => b.riskScore - a.riskScore)
+		return options.limit !== undefined
+			? rows.slice(0, Math.max(0, options.limit))
+			: rows
 	}
 
 	// ── Segments ────────────────────────────────────────────────────────
@@ -1969,6 +2127,7 @@ export class CustomerCrmService {
 		let targeted = 0
 		let sent = 0
 		let skippedAlreadyContacted = 0
+		let skippedNoConsent = 0
 		for (const customer of this.store.listCustomers(tenantId)) {
 			if (
 				customer.status !== "active" ||
@@ -1989,6 +2148,11 @@ export class CustomerCrmService {
 			if (daysSinceLast < campaign.inactiveDays) continue
 			if (daysSinceLast < WINBACK_RECENT_PURCHASE_EXCLUSION_DAYS) continue
 			targeted += 1
+			// CRM-UP26: outreach only on a consented channel.
+			if (!customer.consent?.channels.includes(campaign.channel)) {
+				skippedNoConsent += 1
+				continue
+			}
 			const already = this.store
 				.listWinbackOutreaches(tenantId)
 				.some(
@@ -2048,7 +2212,7 @@ export class CustomerCrmService {
 				objectType: "winback-campaign",
 				objectId: campaign.id,
 				correlationId,
-				after: { targeted, sent, skippedAlreadyContacted },
+				after: { targeted, sent, skippedAlreadyContacted, skippedNoConsent },
 			})
 		}
 		return {
@@ -2056,6 +2220,7 @@ export class CustomerCrmService {
 			targeted,
 			sent,
 			skippedAlreadyContacted,
+			skippedNoConsent,
 		}
 	}
 

@@ -4,6 +4,10 @@ import {
   MENU_GROUP_LABELS,
   MODULE_MENUS,
 } from "@/config/module-menus";
+import {
+  filterModuleMenus,
+  getSessionPermissions,
+} from "@/lib/mer/permissions";
 
 // ─────────────────────────────────────────────────────────────────────────────
 // MER sidebar menu — one top-level menu per backend module.
@@ -67,8 +71,17 @@ const Navdata = () => {
     },
   ];
 
+  // UX-UP26: hide screens the signed-in role cannot use (endpoint
+  // permissions in MODULE_MENUS vs session.permissions). Unknown
+  // permissions and owner/admin keep the full menu — see
+  // lib/mer/permissions.ts for the safety rules.
+  const visibleMenus = filterModuleMenus(
+    MODULE_MENUS,
+    getSessionPermissions()
+  );
+
   for (const group of GROUP_ORDER) {
-    const modules = MODULE_MENUS.filter(m => m.group === group);
+    const modules = visibleMenus.filter(m => m.group === group);
     if (modules.length === 0) continue;
     menuItems.push({ label: MENU_GROUP_LABELS[group] || group, isHeader: true });
     for (const mod of modules) {

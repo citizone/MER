@@ -524,6 +524,18 @@ export class IntegrationsInvoicingController {
 		};
 	}
 
+	/** INT-UP26: per-provider/register integration health summary. */
+	@Get("health")
+	@SetMetadata(
+		INTEGRATIONS_INVOICING_PERMISSION,
+		"integrations-invoicing.read",
+	)
+	async integrationHealth(
+		@Param("orgId", new ParseUUIDPipe()) orgId: string,
+	) {
+		return { data: this.integrations.getIntegrationHealth(orgId) };
+	}
+
 	@Post("cash-registers/:registerId/transmission-batches/:batchId/retry")
 	@SetMetadata(
 		INTEGRATIONS_INVOICING_PERMISSION,

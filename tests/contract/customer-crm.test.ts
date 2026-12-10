@@ -4,6 +4,7 @@ import { ApiError } from "../../packages/backend-platform/src/api-standard"
 import { OutboxStore } from "../../packages/backend-platform/src/events/outbox"
 import { CustomerCrmService } from "../../packages/backend-modules/src/groups/sales/modules/customer-crm/application/customer-crm.service"
 import { InMemoryCustomerStore } from "../../packages/backend-modules/src/groups/sales/modules/customer-crm/application/customer-store"
+import { MockWinbackNotifier } from "../../packages/backend-modules/src/groups/sales/modules/customer-crm/application/winback-notifier"
 import { tierForPoints } from "../../packages/backend-modules/src/groups/sales/modules/customer-crm/domain/customer"
 
 const TENANT_A = "11111111-1111-4111-8111-111111111111"
@@ -395,4 +396,97 @@ test("customers never leak across tenants", () => {
 		"CUSTOMER_NOT_FOUND",
 	)
 	assert.equal(crm.listCustomers(TENANT_B).total, 0)
+})
+
+test("CRM-UP26: duplicate normalised phone returns the existing customer, consent is stored and updatable", () => {
+	const crm = new CustomerCrmService(new InMemoryCustomerStore())
+	const first = crm.createCustomer(TENANT_A, {
+		type: "individual",
+		name: "Nguyen Van A",
+		phone: "0901 234 567",
+		consent: { channels: ["sms", "zalo"], source: "pos" },
+	})
+	assert.equal(first.phone, "0901234567")
+	assert.deepEqual(first.consent?.channels, ["sms", "zalo"])
+	assert.equal(first.consent?.source, "pos")
+	assert.ok(first.consent?.optedInAt)
+	const duplicate = crm.createCustomer(TENANT_A, {
+		type: "individual",
+		name: "N. V. A",
+		phone: "+84 901 234 567",
+	})
+	assert.equal(duplicate.id, first.id)
+	assert.equal(duplicate.duplicated, true)
+	assert.equal(crm.listCustomers(TENANT_A).total, 1, "no second profile")
+	const updated = crm.updateCustomerConsent(TENANT_A, first.id, {
+		channels: ["email"],
+		source: "web-form",
+	})
+	assert.deepEqual(updated.consent?.channels, ["email"])
+	assert.equal(updated.consent?.source, "web-form")
+	throwsCode(
+		() =>
+			crm.updateCustomerConsent(TENANT_A, first.id, {
+				// @ts-expect-error deliberate invalid channel
+				channels: ["fax"],
+			}),
+		"INVALID_CONSENT_CHANNEL",
+	)
+})
+
+test("CRM-UP26: at-risk scores against the customer's own purchase cycle and winback respects consent", () => {
+	const DAY = 86_400_000
+	const T0 = Date.UTC(2026, 0, 1)
+	const notifier = new MockWinbackNotifier()
+	const crm = new CustomerCrmService(new InMemoryCustomerStore(), {
+		winbackNotifier: notifier,
+	})
+	// Weekly buyer, silent for 40 days: heavily overdue for their cycle.
+	const weekly = crm.createCustomer(TENANT_A, {
+		type: "individual",
+		name: "Weekly",
+		phone: "0901111111",
+		consent: { channels: ["sms"], source: "pos" },
+	})
+	for (const [index, offset] of [0, 7, 14].entries()) {
+		crm.recordPurchase(TENANT_A, {
+			customerId: weekly.id,
+			orderId: `weekly-${index}`,
+			total: 100_000,
+			occurredAt: T0 + offset * DAY,
+		})
+	}
+	// Quarterly buyer, silent the same 40 days: not yet overdue.
+	const quarterly = crm.createCustomer(TENANT_A, {
+		type: "individual",
+		name: "Quarterly",
+		phone: "0902222222",
+	})
+	for (const [index, offset] of [-76, 14].entries()) {
+		crm.recordPurchase(TENANT_A, {
+			customerId: quarterly.id,
+			orderId: `quarterly-${index}`,
+			total: 100_000,
+			occurredAt: T0 + offset * DAY,
+		})
+	}
+	const now = T0 + 54 * DAY
+	const atRisk = crm.listAtRiskCustomers(TENANT_A, { now })
+	assert.equal(atRisk.length, 1)
+	assert.equal(atRisk[0]!.customerId, weekly.id)
+	assert.equal(atRisk[0]!.typicalCycleDays, 7)
+	assert.equal(atRisk[0]!.daysSinceLastPurchase, 40)
+	assert.equal(atRisk[0]!.riskLevel, "high")
+	// Winback on sms: weekly consented, quarterly did not.
+	const campaign = crm.createWinbackCampaign(TENANT_A, {
+		name: "Winback UP26",
+		inactiveDays: 30,
+		channel: "sms",
+		messageTemplate: "Hi {name}",
+	})
+	const run = crm.runWinbackCampaign(TENANT_A, campaign.id, { now })
+	assert.equal(run.targeted, 2)
+	assert.equal(run.sent, 1)
+	assert.equal(run.skippedNoConsent, 1)
+	assert.equal(notifier.sent[0]!.customerId, weekly.id)
 })

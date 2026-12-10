@@ -290,3 +290,72 @@ test("bank reconciliation matches by amount and reference, manually and automati
 	assert.equal(matched.status, "matched");
 	assert.equal(matched.matchedPaymentId, payment2.id);
 });
+
+test("FIN-UP26 cashflow forecast: weekly in/out, cumulative net and first negative week", () => {
+	const { finance } = makeStack();
+	const now = Date.now();
+	const doc = (
+		kind: "receivable" | "payable",
+		sourceId: string,
+		dueInDays: number,
+		total: number,
+	) => {
+		const input = {
+			sourceType: "manual",
+			sourceId,
+			counterpartyId: "counterparty-1",
+			issueDate: now,
+			dueDate: now + dueInDays * DAY,
+			subtotal: total,
+			vatAmount: 0,
+		};
+		return kind === "receivable"
+			? finance.createReceivable(TENANT_A, input)
+			: finance.createPayable(TENANT_A, input);
+	};
+	doc("receivable", "r-overdue", -3, 1_000_000); // overdue -> week 0
+	doc("receivable", "r-week0", 2, 2_000_000);
+	doc("payable", "p-week0", 5, 1_500_000);
+	doc("payable", "p-week1", 10, 4_000_000);
+	doc("receivable", "r-week2", 15, 10_000_000);
+	doc("receivable", "r-beyond", 70, 7_000_000); // beyond 8 weeks
+
+	const forecast = finance.getCashflowForecast(TENANT_A, { weeks: 8 }, now);
+	assert.equal(forecast.weeks.length, 8);
+	assert.equal(forecast.weeks[0]!.inflow, 3_000_000);
+	assert.equal(forecast.weeks[0]!.outflow, 1_500_000);
+	assert.equal(forecast.weeks[0]!.net, 1_500_000);
+	assert.equal(forecast.weeks[0]!.cumulativeNet, 1_500_000);
+	assert.equal(forecast.weeks[1]!.outflow, 4_000_000);
+	assert.equal(forecast.weeks[1]!.cumulativeNet, -2_500_000);
+	assert.equal(forecast.firstNegativeWeek, 1);
+	assert.equal(forecast.weeks[2]!.cumulativeNet, 7_500_000);
+	assert.deepEqual(forecast.totals, {
+		inflow: 13_000_000,
+		outflow: 5_500_000,
+		net: 7_500_000,
+	});
+	assert.deepEqual(forecast.beyondHorizon, {
+		inflow: 7_000_000,
+		outflow: 0,
+		documentCount: 1,
+	});
+	// Default horizon is 8 weeks; tenant B is empty and never negative.
+	assert.equal(finance.getCashflowForecast(TENANT_A, {}, now).weeks.length, 8);
+	const empty = finance.getCashflowForecast(TENANT_B, { weeks: 4 }, now);
+	assert.equal(empty.firstNegativeWeek, null);
+	assert.equal(empty.totals.net, 0);
+});
+
+test("FIN-UP26 cashflow forecast: invalid weeks is a 400 validation error", () => {
+	const { finance } = makeStack();
+	for (const weeks of [0, 53, 1.5, Number.NaN]) {
+		assert.throws(
+			() => finance.getCashflowForecast(TENANT_A, { weeks }),
+			(error: any) =>
+				error.code === "VALIDATION_FAILED" &&
+				error.status === 400 &&
+				error.fields[0].field === "weeks",
+		);
+	}
+});

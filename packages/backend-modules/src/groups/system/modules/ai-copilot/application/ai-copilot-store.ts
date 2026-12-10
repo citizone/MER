@@ -54,6 +54,8 @@ export interface AiCopilotStore {
 	findAnomalyByKey(tenantId: string, key: string): AnomalyAlert | undefined;
 	rememberAnomalyKey(tenantId: string, key: string, alertId: string): void;
 	insertDraft(draft: DraftContent): void;
+	updateDraft(draft: DraftContent): void;
+	findDraft(tenantId: string, draftId: string): DraftContent | undefined;
 	listDrafts(tenantId: string): DraftContent[];
 }
 
@@ -193,6 +195,17 @@ export class InMemoryAiCopilotStore implements AiCopilotStore {
 
 	insertDraft(draft: DraftContent): void {
 		this.push(this.drafts, draft.tenantId, draft);
+	}
+	updateDraft(draft: DraftContent): void {
+		const list = this.drafts.get(tenantKey(draft.tenantId)) ?? [];
+		const index = list.findIndex((entry) => entry.id === draft.id);
+		if (index >= 0) list[index] = draft;
+	}
+	findDraft(
+		tenantId: string,
+		draftId: string,
+	): DraftContent | undefined {
+		return this.listDrafts(tenantId).find((d) => d.id === draftId);
 	}
 	listDrafts(tenantId: string): DraftContent[] {
 		return this.all(this.drafts, tenantId);

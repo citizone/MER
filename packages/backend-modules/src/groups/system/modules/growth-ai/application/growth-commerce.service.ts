@@ -2,6 +2,8 @@ import { createHash, randomBytes, randomUUID } from "node:crypto";
 import {
 	ApiError,
 	assertNonEmptyString,
+	assertNumber,
+	FieldValidator,
 	paginate,
 	parsePageQuery,
 } from "@mer/backend-platform";
@@ -444,6 +446,164 @@ export class GrowthCommerceService {
 			options,
 		);
 		return { simulation, action };
+	}
+
+	/**
+	 * Automatic price/promotion suggestion (GRW-UP26): the discount
+	 * tier follows stock cover (over 90 days → 15%, over 60 → 10%,
+	 * over 30 → 5%, otherwise keep the price), and the candidate
+	 * price never drops below cost + 5% margin floor. A worthwhile
+	 * change is drafted as a pending price.change action for human
+	 * approval — the price itself is never changed automatically.
+	 */
+	autoPricingRecommendation(
+		tenantId: string,
+		input: {
+			sku: string;
+			currentPrice: number;
+			costPrice: number;
+			availableStock?: number;
+			monthlyVolume?: number;
+			elasticity?: number;
+		},
+		options: GrowthCallOptions = {},
+	) {
+		const validator = new FieldValidator();
+		let sku = "";
+		let currentPrice = 0;
+		let costPrice = 0;
+		validator
+			.check(() => {
+				sku = assertNonEmptyString(input.sku, "sku");
+			})
+			.check(() => {
+				currentPrice = assertNumber(
+					input.currentPrice,
+					"currentPrice",
+					{ integer: true, min: 1 },
+				);
+			})
+			.check(() => {
+				costPrice = assertNumber(input.costPrice, "costPrice", {
+					integer: true,
+					min: 0,
+				});
+			})
+			.check(() => {
+				if (input.availableStock !== undefined) {
+					assertNumber(input.availableStock, "availableStock", {
+						integer: true,
+						min: 0,
+					});
+				}
+			})
+			.check(() => {
+				if (input.monthlyVolume !== undefined) {
+					assertNumber(input.monthlyVolume, "monthlyVolume", {
+						min: 0,
+					});
+				}
+			});
+		validator.throwIfInvalid();
+		const availableStock =
+			input.availableStock ??
+			this.core
+				.collectBalances(tenantId)
+				.filter((balance) => balance.sku === sku)
+				.reduce((sum, balance) => sum + balance.available, 0);
+		const monthlyVolume =
+			input.monthlyVolume ??
+			Math.round(this.monthlyVolumeFor(tenantId, sku));
+		const coverDays =
+			monthlyVolume > 0
+				? Math.round((availableStock / (monthlyVolume / 30)) * 10) /
+					10
+				: null;
+		const discountPercent =
+			coverDays === null
+				? 0
+				: coverDays > 90
+					? 15
+					: coverDays > 60
+						? 10
+						: coverDays > 30
+							? 5
+							: 0;
+		const floorPrice = Math.ceil(costPrice * 1.05);
+		const candidatePrice = Math.max(
+			floorPrice,
+			Math.round(currentPrice * (1 - discountPercent / 100)),
+		);
+		if (discountPercent === 0 || candidatePrice >= currentPrice) {
+			return {
+				sku,
+				availableStock,
+				monthlyVolume,
+				coverDays,
+				discountPercent: 0,
+				simulation: null,
+				action: null,
+				reason:
+					coverDays === null
+						? "Chưa có dữ liệu bán để tính ngày tồn; giữ nguyên giá."
+						: `Tồn kho còn ${coverDays} ngày bán, chưa cần giảm giá; giữ nguyên giá.`,
+			};
+		}
+		const simulation = this.simulatePricing(
+			tenantId,
+			{
+				sku,
+				currentPrice,
+				costPrice,
+				candidatePrice,
+				elasticity: input.elasticity,
+				monthlyVolume,
+			},
+			options,
+		);
+		if (simulation.lossBlocked) {
+			throw new ApiError(
+				"PROMOTION_LOSS_BLOCKED",
+				"The automatic price would be below cost; loss-making promotions are blocked (GRW-05)",
+				422,
+			);
+		}
+		const effectiveDiscountPercent = Number(
+			(((currentPrice - candidatePrice) / currentPrice) * 100).toFixed(2),
+		);
+		const action = this.core.createAction(
+			tenantId,
+			{
+				kind: "price.change",
+				source: "pricing",
+				title: `Giảm giá tự động ${sku} → ${candidatePrice} VND (-${effectiveDiscountPercent}%)`,
+				explanation:
+					`Tồn kho ${availableStock} đơn vị ≈ ${coverDays} ngày bán; ` +
+					`giảm ${discountPercent}% theo bậc tồn, sàn giá vốn +5% là ${floorPrice} VND. ` +
+					simulation.explanation.join("; "),
+				payload: {
+					sku,
+					currentPrice,
+					newPrice: candidatePrice,
+					simulationId: simulation.id,
+					auto: true,
+					coverDays,
+					discountPercent: effectiveDiscountPercent,
+				},
+				confidence: 0.75,
+			},
+			options,
+		);
+		return {
+			sku,
+			availableStock,
+			monthlyVolume,
+			coverDays,
+			discountPercent: effectiveDiscountPercent,
+			simulation,
+			action,
+			reason: `Tồn kho ${coverDays} ngày bán: đề xuất giảm ${effectiveDiscountPercent}% chờ người duyệt, chưa đổi giá.`,
+		};
 	}
 
 	// ── GRW-06: offline-first POS sync ──────────────────────────────────

@@ -489,6 +489,8 @@ test("winback targets only inactive customers and stops on reactivation (CRM-WIN
 	const inactive = s.crm.createCustomer(TENANT, {
 		type: "individual",
 		name: "Inactive Ivan",
+		// CRM-UP26: winback only contacts customers who consented.
+		consent: { channels: ["sms"], source: "pos" },
 	});
 	s.crm.recordPurchase(TENANT, {
 		customerId: inactive.id,

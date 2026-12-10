@@ -18,6 +18,9 @@ export {
 } from "./domain/journal";
 export type {
 	AccountType,
+	AccountingHealthIssue,
+	AccountingHealthIssueCode,
+	AccountingHealthReport,
 	ChartAccountSeed,
 	InputInvoiceIssue,
 	InputInvoiceIssueCode,

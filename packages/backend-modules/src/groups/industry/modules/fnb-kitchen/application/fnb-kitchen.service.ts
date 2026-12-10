@@ -16,8 +16,12 @@ import type {
 import { CatalogInventoryService } from "../../../../supply/modules/catalog-inventory/public";
 import { AccountingService } from "../../../../finance/modules/accounting/public";
 import { CustomerCrmService } from "../../../../sales/modules/customer-crm/public";
+import { DEFAULT_KITCHEN_STATION } from "../domain/fnb-kitchen";
 import type {
 	DiningArea,
+	DishProfitReport,
+	DishProfitRow,
+	TableTurnoverRow,
 	DiningTable,
 	DiningTableStatus,
 	FnbOrder,
@@ -242,7 +246,7 @@ export class FnbKitchenService {
 
 	upsertRecipe(
 		tenantId: string,
-		input: { dishSku: string; ingredients: RecipeIngredient[] },
+		input: { dishSku: string; station?: string; ingredients: RecipeIngredient[] },
 		options: CallOptions = {},
 	): Recipe {
 		const dishSku = normalizeSku(input.dishSku, "dishSku");
@@ -256,16 +260,34 @@ export class FnbKitchenService {
 				400,
 			);
 		}
-		const ingredients = input.ingredients.map((ingredient) => ({
-			sku: normalizeSku(ingredient.sku),
-			quantity: assertPositiveInt(ingredient.quantity, "quantity"),
-		}));
+		const ingredients = input.ingredients.map((ingredient) => {
+			if (
+				ingredient.unitCost !== undefined &&
+				(!Number.isInteger(ingredient.unitCost) || ingredient.unitCost < 0)
+			) {
+				throw new ApiError(
+					"INVALID_UNIT_COST",
+					"unitCost must be a non-negative integer amount (VND)",
+					400,
+				);
+			}
+			return {
+				sku: normalizeSku(ingredient.sku),
+				quantity: assertPositiveInt(ingredient.quantity, "quantity"),
+				unitCost: ingredient.unitCost,
+			};
+		});
+		const station =
+			input.station !== undefined
+				? assertNonEmptyString(input.station, "station").toLowerCase()
+				: undefined;
 		const existing = this.store.findRecipe(tenantId, dishSku);
 		const now = Date.now();
 		const recipe: Recipe = {
 			id: existing?.id ?? randomUUID(),
 			tenantId: tenantId.trim().toLowerCase(),
 			dishSku,
+			station: station ?? existing?.station,
 			ingredients,
 			createdAt: existing?.createdAt ?? now,
 			updatedAt: now,
@@ -372,38 +394,57 @@ export class FnbKitchenService {
 			{ actorId: options.actorId, correlationId, emitSideEffects: false },
 		);
 		const now = Date.now();
-		const sequence = this.store.nextTicketSequence(tenantId);
-		const ticket: KitchenTicket = {
-			id: randomUUID(),
-			tenantId: tenantId.trim().toLowerCase(),
-			number: `KT-${String(sequence).padStart(4, "0")}`,
-			orderId: "",
-			posOrderId: posOrder.id,
-			tableId: table.id,
-			warehouseId: input.warehouseId,
-			lines: posOrder.lines.map((line) => ({
-				dishSku: line.sku.toUpperCase(),
-				quantity: line.quantity,
-			})),
-			status: "queued",
-			createdAt: now,
-			updatedAt: now,
-		};
+		const orderId = randomUUID();
+		// FNB-UP26: one ticket per kitchen station; lines of the same
+		// dish at the same station are merged. Dishes without a recipe
+		// (or a station on it) route to the default station.
+		const byStation = new Map<string, Map<string, number>>();
+		for (const line of posOrder.lines) {
+			const dishSku = line.sku.toUpperCase();
+			const station =
+				this.store.findRecipe(tenantId, dishSku)?.station ??
+				DEFAULT_KITCHEN_STATION;
+			const dishes = byStation.get(station) ?? new Map<string, number>();
+			dishes.set(dishSku, (dishes.get(dishSku) ?? 0) + line.quantity);
+			byStation.set(station, dishes);
+		}
+		const tickets: KitchenTicket[] = [...byStation.entries()].map(
+			([station, dishes]) => {
+				const sequence = this.store.nextTicketSequence(tenantId);
+				return {
+					id: randomUUID(),
+					tenantId: tenantId.trim().toLowerCase(),
+					number: `KT-${String(sequence).padStart(4, "0")}`,
+					orderId,
+					posOrderId: posOrder.id,
+					tableId: table.id,
+					warehouseId: input.warehouseId,
+					station,
+					lines: [...dishes.entries()].map(([dishSku, quantity]) => ({
+						dishSku,
+						quantity,
+						station,
+					})),
+					status: "queued" as const,
+					createdAt: now,
+					updatedAt: now,
+				};
+			},
+		);
 		const order: FnbOrder = {
-			id: randomUUID(),
-			tenantId: ticket.tenantId,
+			id: orderId,
+			tenantId: tenantId.trim().toLowerCase(),
 			tableId: table.id,
 			posOrderId: posOrder.id,
 			warehouseId: input.warehouseId,
 			customerId: customer.id,
 			total: posOrder.total,
 			status: "open",
-			ticketIds: [ticket.id],
+			ticketIds: tickets.map((ticket) => ticket.id),
 			createdAt: now,
 		};
-		ticket.orderId = order.id;
 		this.store.insertOrder(order);
-		this.store.insertTicket(ticket);
+		for (const ticket of tickets) this.store.insertTicket(ticket);
 		this.store.updateTable({
 			...table,
 			status: "occupied",
@@ -438,6 +479,7 @@ export class FnbKitchenService {
 			tableId?: string;
 			orderId?: string;
 			status?: KitchenTicketStatus;
+			station?: string;
 		} = {},
 		pageInput?: { page?: unknown; pageSize?: unknown },
 	): PaginatedResult<KitchenTicket> {
@@ -458,6 +500,11 @@ export class FnbKitchenService {
 				if (
 					filter.status !== undefined &&
 					ticket.status !== filter.status
+				)
+					return false;
+				if (
+					filter.station !== undefined &&
+					ticket.station !== filter.station
 				)
 					return false;
 				return true;
@@ -644,6 +691,144 @@ export class FnbKitchenService {
 			{},
 		);
 		return updated;
+	}
+
+	// ── FNB-UP26 reports ────────────────────────────────────────────────
+
+	/**
+	 * Dish profitability from the POS lines behind FNB orders plus
+	 * recipe ingredient costs. A dish whose recipe (or any ingredient
+	 * unitCost) is missing reports revenue with costKnown=false and
+	 * null profit — cost is never invented.
+	 */
+	getDishProfitReport(
+		tenantId: string,
+		filter: { from?: number; to?: number } = {},
+	): DishProfitReport {
+		const byDish = new Map<string, DishProfitRow>();
+		for (const order of this.store.listOrders(tenantId)) {
+			if (filter.from !== undefined && order.createdAt < filter.from) continue;
+			if (filter.to !== undefined && order.createdAt > filter.to) continue;
+			let posOrder;
+			try {
+				posOrder = this.deps.pos.getOrder(tenantId, order.posOrderId);
+			} catch {
+				continue;
+			}
+			for (const line of posOrder.lines) {
+				const dishSku = line.sku.toUpperCase();
+				const recipe = this.store.findRecipe(tenantId, dishSku);
+				const row = byDish.get(dishSku) ?? {
+					dishSku,
+					station: recipe?.station ?? DEFAULT_KITCHEN_STATION,
+					quantitySold: 0,
+					revenue: 0,
+					costKnown: false,
+					ingredientCost: null,
+					grossProfit: null,
+					marginRate: null,
+				};
+				row.quantitySold += line.quantity;
+				row.revenue += line.lineTotal;
+				byDish.set(dishSku, row);
+			}
+		}
+		const rows = [...byDish.values()].map((row) => {
+			const recipe = this.store.findRecipe(tenantId, row.dishSku);
+			if (
+				!recipe ||
+				recipe.ingredients.some((i) => i.unitCost === undefined)
+			) {
+				return row;
+			}
+			const costPerServing = recipe.ingredients.reduce(
+				(sum, i) => sum + i.quantity * (i.unitCost ?? 0),
+				0,
+			);
+			const ingredientCost = costPerServing * row.quantitySold;
+			const grossProfit = row.revenue - ingredientCost;
+			return {
+				...row,
+				costKnown: true,
+				ingredientCost,
+				grossProfit,
+				marginRate: row.revenue === 0 ? null : grossProfit / row.revenue,
+			};
+		});
+		rows.sort((a, b) => b.revenue - a.revenue);
+		return {
+			rows,
+			totalRevenue: rows.reduce((sum, r) => sum + r.revenue, 0),
+			totalIngredientCost: rows.reduce(
+				(sum, r) => sum + (r.ingredientCost ?? 0),
+				0,
+			),
+			totalGrossProfit: rows.reduce(
+				(sum, r) => sum + (r.grossProfit ?? 0),
+				0,
+			),
+		};
+	}
+
+	/** Table turnover: orders, revenue and occupancy per table. */
+	getTableTurnoverReport(
+		tenantId: string,
+		filter: { from?: number; to?: number; now?: number } = {},
+	): TableTurnoverRow[] {
+		const orders = this.store
+			.listOrders(tenantId)
+			.filter(
+				(order) =>
+					(filter.from === undefined || order.createdAt >= filter.from) &&
+					(filter.to === undefined || order.createdAt <= filter.to),
+			);
+		const now = filter.now ?? Date.now();
+		const windowStart =
+			filter.from ??
+			(orders.length > 0
+				? Math.min(...orders.map((o) => o.createdAt))
+				: now);
+		const windowDays = Math.max(1, (now - windowStart) / 86_400_000);
+		return this.store
+			.listTables(tenantId)
+			.map((table) => {
+				const tableOrders = orders.filter((o) => o.tableId === table.id);
+				const closed = tableOrders.filter(
+					(o) => o.status === "closed" && o.closedAt !== undefined,
+				);
+				const totalRevenue = tableOrders.reduce(
+					(sum, o) => sum + o.total,
+					0,
+				);
+				return {
+					tableId: table.id,
+					tableCode: table.code,
+					seats: table.seats,
+					orderCount: tableOrders.length,
+					closedOrderCount: closed.length,
+					totalRevenue,
+					averageOrderValue:
+						tableOrders.length === 0
+							? 0
+							: Math.round(totalRevenue / tableOrders.length),
+					averageOccupancyMinutes:
+						closed.length === 0
+							? null
+							: Math.round(
+									closed.reduce(
+										(sum, o) => sum + (o.closedAt! - o.createdAt),
+										0,
+									) /
+										closed.length /
+										60_000,
+								),
+					turnoverPerDay:
+						Math.round((closed.length / windowDays) * 100) / 100,
+					revenuePerSeat:
+						table.seats === 0 ? 0 : Math.round(totalRevenue / table.seats),
+				};
+			})
+			.sort((a, b) => b.totalRevenue - a.totalRevenue);
 	}
 
 	// ── Internals ───────────────────────────────────────────────────────

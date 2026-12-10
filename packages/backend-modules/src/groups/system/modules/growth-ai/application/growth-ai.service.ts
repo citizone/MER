@@ -1,8 +1,11 @@
 import { randomUUID } from "node:crypto";
 import {
 	ApiError,
+	assertEnum,
 	assertNonEmptyString,
+	assertNumber,
 	createCorrelationId,
+	FieldValidator,
 	paginate,
 	parsePageQuery,
 } from "@mer/backend-platform";
@@ -44,6 +47,7 @@ import type {
 	InboxMessage,
 	InboxStats,
 	NextBestAction,
+	WinbackOffer,
 } from "../domain/engagement";
 import type { GrowthAiStore } from "./growth-ai-store";
 import {
@@ -829,6 +833,18 @@ export class GrowthAiService {
 					hostReferenceId: String(payload.messageId ?? action.id),
 				};
 			}
+			case "customer.winback-offer":
+				// Recorded execution (GRW-UP26): approval is the only
+				// trigger that lets the host (marketing-automation /
+				// CRM messaging) send the drafted offer; the payload
+				// travels on growth.action-executed. Nothing was sent
+				// while the action was pending.
+				return {
+					hostModule: "marketing-automation",
+					hostReferenceId: String(
+						payload.customerId ?? action.id,
+					),
+				};
 			case "price.change":
 				return { hostModule: "catalog", hostReferenceId: action.id };
 			case "stock.transfer":
@@ -1561,6 +1577,144 @@ export class GrowthAiService {
 		}));
 	}
 
+	/**
+	 * Drafts a personalised winback offer for one customer
+	 * (GRW-UP26) and queues it as a pending action. The discount is
+	 * sized deterministically from churn risk (5/10/15/20% tiers) and
+	 * CLV (high-CLV customers may reach 25%, low-CLV capped at 10%;
+	 * the VND cap is 2% of CLV clamped to 50k..500k). Nothing is sent
+	 * to the customer here: only approval of the pending action lets
+	 * the host send the drafted message.
+	 */
+	createWinbackOffer(
+		tenantId: string,
+		customerId: string,
+		input: {
+			channel?: WinbackOffer["channel"];
+			maxDiscountPercent?: number;
+			validDays?: number;
+		} = {},
+		options: GrowthCallOptions = {},
+	): {
+		insight: CustomerInsight;
+		offer: WinbackOffer;
+		action: PendingAction;
+		sent: false;
+	} {
+		const validator = new FieldValidator();
+		let channel: WinbackOffer["channel"] = "zalo";
+		let validDays = 14;
+		validator
+			.check(() => {
+				if (input.channel !== undefined) {
+					channel = assertEnum(input.channel, "channel", [
+						"zalo",
+						"sms",
+						"email",
+					] as const);
+				}
+			})
+			.check(() => {
+				if (input.maxDiscountPercent !== undefined) {
+					assertNumber(
+						input.maxDiscountPercent,
+						"maxDiscountPercent",
+						{ min: 1, max: 50 },
+					);
+				}
+			})
+			.check(() => {
+				if (input.validDays !== undefined) {
+					validDays = assertNumber(input.validDays, "validDays", {
+						integer: true,
+						min: 1,
+						max: 90,
+					});
+				}
+			});
+		validator.throwIfInvalid();
+		let insight = this.store
+			.listInsights(tenantId)
+			.find((row) => row.customerId === customerId);
+		if (!insight) {
+			insight = this.refreshInsights(tenantId, {}, options).find(
+				(row) => row.customerId === customerId,
+			);
+		}
+		if (!insight) {
+			throw new ApiError(
+				"CUSTOMER_INSIGHT_NOT_FOUND",
+				`Không tìm thấy khách hàng ${customerId} trong CDP; hãy kiểm tra mã khách hoặc chạy cdp/refresh`,
+				404,
+				{ customerId },
+			);
+		}
+		const risk = insight.churnRisk;
+		let discountPercent =
+			risk >= 0.85 ? 20 : risk >= 0.7 ? 15 : risk >= 0.5 ? 10 : 5;
+		if (insight.clvEstimate >= 20_000_000) discountPercent += 5;
+		if (insight.clvEstimate < 2_000_000)
+			discountPercent = Math.min(discountPercent, 10);
+		discountPercent = Math.min(discountPercent, 25);
+		if (input.maxDiscountPercent !== undefined) {
+			discountPercent = Math.min(
+				discountPercent,
+				input.maxDiscountPercent,
+			);
+		}
+		const maxDiscountAmount = Math.min(
+			500_000,
+			Math.max(
+				50_000,
+				Math.round((insight.clvEstimate * 0.02) / 10_000) * 10_000,
+			),
+		);
+		const expiresAt = dayKey(Date.now() + validDays * DAY_MS);
+		const voucherCode = `WINBACK-${customerId.replace(/[^a-zA-Z0-9]/g, "").slice(-6).toUpperCase() || "MER"}-${discountPercent}`;
+		const offer: WinbackOffer = {
+			customerId,
+			segment: insight.segment,
+			churnRisk: risk,
+			clvEstimate: insight.clvEstimate,
+			discountPercent,
+			maxDiscountAmount,
+			voucherCode,
+			channel,
+			messageDraft:
+				`Chào bạn, chúng tôi rất nhớ bạn${insight.recencyDays !== null ? ` (đã ${insight.recencyDays} ngày từ lần mua gần nhất)` : ""}. ` +
+				`Tặng bạn ưu đãi giảm ${discountPercent}% (tối đa ${maxDiscountAmount} VND) với mã ${voucherCode}, áp dụng tới ${expiresAt}. ` +
+				`Rất mong được phục vụ bạn trở lại!`,
+			expiresAt,
+			explanation: [
+				`Phân khúc ${insight.segment}, rủi ro rời bỏ ${risk}, CLV ước tính ${insight.clvEstimate} VND`,
+				`Mức giảm ${discountPercent}% theo bậc rủi ro/CLV, trần giảm ${maxDiscountAmount} VND (2% CLV, kẹp 50.000–500.000)`,
+				"Ưu đãi chỉ là bản nháp trong hàng chờ duyệt; chưa gửi cho khách.",
+			],
+		};
+		const action = this.createAction(
+			tenantId,
+			{
+				kind: "customer.winback-offer",
+				source: "cdp",
+				title: `Ưu đãi giữ chân khách ${customerId}: giảm ${discountPercent}%`,
+				explanation: offer.explanation.join("; "),
+				payload: { ...offer },
+				confidence: Number(
+					Math.min(0.95, 0.55 + 0.4 * risk).toFixed(4),
+				),
+			},
+			options,
+		);
+		this.audit(tenantId, options, "growth.winback-offer-drafted", action.id, {
+			customerId,
+			discountPercent,
+			maxDiscountAmount,
+			churnRisk: risk,
+			clvEstimate: insight.clvEstimate,
+		});
+		return { insight, offer, action, sent: false };
+	}
+
 	// ── Shared reads used by the commerce service ───────────────────────
 
 	/** All POS orders of the tenant (paged through the POS service). */
@@ -1729,12 +1883,16 @@ export class GrowthAiService {
 					}
 				} else {
 					for (const y of [year, year + 1]) {
+						// GRW-UP26: lunar-calendar events (Tết) seed
+						// their exact per-year window when the table
+						// has one; other years use the fallback range.
+						const exact = def.exactDatesByYear?.[y];
 						this.store.insertSeasonalEvent({
 							id: randomUUID(),
 							tenantId: key,
 							name: def.name,
-							startDate: `${y}-${def.monthDayStart}`,
-							endDate: `${y}-${def.monthDayEnd}`,
+							startDate: `${y}-${exact?.monthDayStart ?? def.monthDayStart}`,
+							endDate: `${y}-${exact?.monthDayEnd ?? def.monthDayEnd}`,
 							upliftFactor: def.upliftFactor,
 							createdAt: now,
 						});

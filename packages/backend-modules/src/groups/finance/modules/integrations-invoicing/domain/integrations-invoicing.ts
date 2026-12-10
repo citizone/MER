@@ -263,3 +263,79 @@ export class MockCashRegisterTaxAdapter implements CashRegisterTaxAdapter {
 		return { providerReference: `MOCK-CR-${input.idempotencyKey}` };
 	}
 }
+
+// ── INT-UP26: integration health ─────────────────────────────────────
+
+/** A draft e-invoice not issued within this window needs action. */
+export const DRAFT_EINVOICE_OVERDUE_MS = 24 * 60 * 60 * 1000;
+/** A gateway payment still pending after this window needs action. */
+export const PENDING_PAYMENT_OVERDUE_MS = 30 * 60 * 1000;
+
+export interface FailedBatchHealth {
+	batchId: string;
+	number: string;
+	registerId: string;
+	registerCode?: string;
+	periodStart: string;
+	periodEnd: string;
+	attempts: number;
+	lastError?: string;
+	lastAttemptAt: number;
+}
+
+export interface OverdueDraftInvoiceHealth {
+	einvoiceId: string;
+	series: string;
+	sourceType: EInvoiceSourceType;
+	sourceId: string;
+	total: number;
+	createdAt: number;
+	ageHours: number;
+}
+
+export interface OverduePendingPaymentHealth {
+	transactionId: string;
+	number: string;
+	amount: number;
+	providerReference: string;
+	createdAt: number;
+	ageMinutes: number;
+}
+
+/** Health of one provider (and its cash registers, when it has any). */
+export interface ProviderHealth {
+	provider: string;
+	kinds: ProviderKind[];
+	/** False when no active ProviderConfig exists for this provider. */
+	configured: boolean;
+	registers: { registerId: string; code: string; status: string }[];
+	failedBatches: FailedBatchHealth[];
+	failedBatchCount: number;
+	/** Sum of transmission attempts across the failed batches. */
+	failedBatchAttempts: number;
+	/** Most recent transmission error among the failed batches. */
+	lastError?: string;
+	overdueDraftInvoices: OverdueDraftInvoiceHealth[];
+	overdueDraftCount: number;
+	overduePendingPayments: OverduePendingPaymentHealth[];
+	overduePendingCount: number;
+	needsAction: boolean;
+	suggestedActions: string[];
+}
+
+export interface IntegrationHealthReport {
+	/** Epoch milliseconds the report was generated at. */
+	generatedAt: number;
+	thresholds: {
+		draftInvoiceOverdueHours: number;
+		pendingPaymentOverdueMinutes: number;
+	};
+	needsAction: boolean;
+	totals: {
+		failedBatches: number;
+		overdueDraftInvoices: number;
+		overduePendingPayments: number;
+		providersNeedingAction: number;
+	};
+	providers: ProviderHealth[];
+}

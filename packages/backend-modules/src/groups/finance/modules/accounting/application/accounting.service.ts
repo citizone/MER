@@ -1,6 +1,7 @@
 import { randomUUID } from "node:crypto";
 import {
 	ApiError,
+	FieldValidator,
 	assertNonEmptyString,
 	paginate,
 	parsePageQuery,
@@ -15,6 +16,8 @@ import {
 } from "../domain/journal";
 import type {
 	AccountType,
+	AccountingHealthIssue,
+	AccountingHealthReport,
 	InputInvoiceIssue,
 	InputInvoiceValidation,
 	JournalEntry,
@@ -427,6 +430,143 @@ export class AccountingService {
 			rows,
 			totalDebit: rows.reduce((sum, row) => sum + row.totalDebit, 0),
 			totalCredit: rows.reduce((sum, row) => sum + row.totalCredit, 0),
+		};
+	}
+
+
+	// ── Ledger health check (ACC-UP26) ────────────────────────────────
+
+	/**
+	 * ACC-UP26: read-only scan of posted entries for anomalies the
+	 * posting path normally prevents (legacy/imported rows can still
+	 * carry them): missing source reference, lines on accounts that
+	 * are not in the chart, entries backdated into a period that was
+	 * already locked when they were created, revenue lines netting
+	 * negative, and duplicated source references. Every issue
+	 * carries a suggested fix; the ledger is never modified here.
+	 */
+	getHealthCheck(
+		tenantId: string,
+		input: { period?: unknown } = {},
+		now: number = Date.now(),
+	): AccountingHealthReport {
+		const validator = new FieldValidator();
+		let period: string | undefined;
+		if (input.period !== undefined) {
+			if (typeof input.period === "string" && isPeriod(input.period)) {
+				period = input.period;
+			} else {
+				validator.add(
+					"period",
+					"INVALID_PERIOD",
+					"period phải có định dạng YYYY-MM",
+				);
+			}
+		}
+		validator.throwIfInvalid();
+
+		const accounts = new Map(
+			this.store
+				.listAccounts(tenantId)
+				.map((account) => [account.code, account]),
+		);
+		const entries = this.store
+			.listEntries(tenantId)
+			.filter((entry) => period === undefined || entry.period === period)
+			.sort((a, b) => a.date - b.date || a.createdAt - b.createdAt);
+		const issues: AccountingHealthIssue[] = [];
+		const seenReferences = new Map<string, string>();
+		for (const entry of entries) {
+			const base = {
+				entryId: entry.id,
+				period: entry.period,
+				date: entry.date,
+				memo: entry.memo,
+				referenceType: entry.referenceType,
+				referenceId: entry.referenceId,
+			};
+			if (!entry.referenceType || !entry.referenceId) {
+				issues.push({
+					...base,
+					code: "MISSING_REFERENCE",
+					severity: "warning",
+					message:
+						"Bút toán thiếu tham chiếu chứng từ nguồn (referenceType/referenceId)",
+					suggestion:
+						"Bổ sung tham chiếu chứng từ gốc hoặc ghi rõ lý do hạch toán thủ công trong diễn giải",
+				});
+			} else {
+				const key = `${entry.referenceType}:${entry.referenceId}`;
+				const firstEntryId = seenReferences.get(key);
+				if (firstEntryId !== undefined) {
+					issues.push({
+						...base,
+						code: "DUPLICATE_REFERENCE",
+						severity: "error",
+						message: `Tham chiếu ${key} đã được hạch toán ở bút toán ${firstEntryId}`,
+						suggestion:
+							"Kiểm tra chứng từ gốc; nếu trùng, lập bút toán đảo cho bút toán thừa thay vì sửa sổ",
+					});
+				} else {
+					seenReferences.set(key, entry.id);
+				}
+			}
+			const unknownCodes = new Set<string>();
+			let revenueNet = 0;
+			for (const line of entry.lines) {
+				const account = accounts.get(line.accountCode);
+				if (!account) {
+					unknownCodes.add(line.accountCode);
+				} else if (account.type === "revenue") {
+					revenueNet += line.credit - line.debit;
+				}
+			}
+			for (const accountCode of unknownCodes) {
+				issues.push({
+					...base,
+					code: "UNKNOWN_ACCOUNT",
+					severity: "error",
+					accountCode,
+					message: `Tài khoản ${accountCode} không có trong hệ thống tài khoản`,
+					suggestion:
+						"Tạo tài khoản trong hệ thống tài khoản hoặc lập bút toán điều chỉnh sang tài khoản đúng",
+				});
+			}
+			if (
+				this.store.isPeriodLocked(tenantId, entry.period) &&
+				periodOf(entry.createdAt) > entry.period
+			) {
+				issues.push({
+					...base,
+					code: "POSTED_INTO_LOCKED_PERIOD",
+					severity: "error",
+					message: `Bút toán được tạo sau khi kỳ ${entry.period} đã khóa nhưng ghi ngày thuộc kỳ đó`,
+					suggestion:
+						"Chuyển bút toán sang kỳ đang mở bằng bút toán điều chỉnh; không mở khóa kỳ cũ nếu không có phê duyệt",
+				});
+			}
+			if (revenueNet < 0) {
+				issues.push({
+					...base,
+					code: "NEGATIVE_REVENUE",
+					severity: "warning",
+					message: `Doanh thu của bút toán âm bất thường (${revenueNet} VND)`,
+					suggestion:
+						"Kiểm tra đây có phải hàng bán bị trả lại/giảm giá hay hạch toán ngược chiều doanh thu",
+				});
+			}
+		}
+		const countsByCode: AccountingHealthReport["countsByCode"] = {};
+		for (const issue of issues) {
+			countsByCode[issue.code] = (countsByCode[issue.code] ?? 0) + 1;
+		}
+		return {
+			generatedAt: now,
+			period,
+			scannedEntries: entries.length,
+			healthy: issues.length === 0,
+			countsByCode,
+			issues,
 		};
 	}
 

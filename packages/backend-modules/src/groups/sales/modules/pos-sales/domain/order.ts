@@ -9,6 +9,24 @@
 
 export type PaymentMethod = "cash" | "bank-transfer" | "card";
 
+/** POS-UP26: one tender of a split payment (integer VND). */
+export interface PaymentTender {
+	method: PaymentMethod;
+	amount: number;
+}
+
+/** POS-UP26: per-method reconciliation row produced at shift close. */
+export interface ShiftPaymentReconciliation {
+	method: PaymentMethod;
+	orderCount: number;
+	/** Sum of tenders taken by this method (VND). */
+	gross: number;
+	/** Refunds attributed to this method (VND). */
+	refunds: number;
+	/** gross - refunds (VND). */
+	net: number;
+}
+
 export type ShiftStatus = "open" | "closed";
 
 export interface Shift {
@@ -28,6 +46,12 @@ export interface Shift {
 	closingCash?: number;
 	/** openingCash + cash payments - cash refunds over the shift. */
 	expectedCash?: number;
+	/** POS-UP26: cash physically counted at close, when supplied. */
+	countedCash?: number;
+	/** POS-UP26: countedCash - expectedCash (negative = drawer short). */
+	cashVariance?: number;
+	/** POS-UP26: tender totals per payment method at close. */
+	paymentReconciliation?: ShiftPaymentReconciliation[];
 }
 
 /**
@@ -86,6 +110,13 @@ export interface PosOrder {
 	vatAmount: number;
 	total: number;
 	paymentMethod: PaymentMethod;
+	/**
+	 * POS-UP26: split-payment tenders; their sum always equals total.
+	 * Absent on legacy single-method orders (paymentMethod carries it).
+	 */
+	payments?: PaymentTender[];
+	/** POS-UP26: client-generated idempotency key for offline replay. */
+	clientOrderId?: string;
 	status: OrderStatus;
 	correlationId: string;
 	createdBy?: string;

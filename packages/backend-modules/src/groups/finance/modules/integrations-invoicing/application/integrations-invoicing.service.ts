@@ -10,7 +10,9 @@ import type { AuditStore, PaginatedResult } from "@mer/backend-platform";
 import { OutboxStore } from "@mer/backend-platform/src/events/outbox";
 import { FinanceReceivablesService } from "../../finance-receivables/public";
 import {
+	DRAFT_EINVOICE_OVERDUE_MS,
 	MockCashRegisterTaxAdapter,
+	PENDING_PAYMENT_OVERDUE_MS,
 	MockEInvoiceProviderAdapter,
 	type CashRegister,
 	type CashRegisterBatch,
@@ -20,6 +22,8 @@ import {
 	type EInvoice,
 	type EInvoiceProviderAdapter,
 	type EInvoiceSourceType,
+	type IntegrationHealthReport,
+	type ProviderHealth,
 	type PaymentMethodKind,
 	type PaymentTransaction,
 	type ProviderConfig,
@@ -1140,6 +1144,161 @@ export class IntegrationsInvoicingService {
 			});
 		}
 		return updated;
+	}
+
+
+	// ── Integration health (INT-UP26) ─────────────────────────────────
+
+	/**
+	 * INT-UP26: one health view per provider (cash registers roll up
+	 * under their tax-reporting provider): failed transmission
+	 * batches with attempts and the latest error, draft e-invoices
+	 * older than 24h, and gateway payments pending longer than
+	 * 30 minutes. `needsAction` plus Vietnamese suggested actions
+	 * tell the operator exactly what to do today — in particular,
+	 * failed cash-register batches must be retried the same day so
+	 * the tax report is not late.
+	 */
+	getIntegrationHealth(
+		tenantId: string,
+		now: number = Date.now(),
+	): IntegrationHealthReport {
+		const byProvider = new Map<string, ProviderHealth>();
+		const ensure = (provider: string): ProviderHealth => {
+			let health = byProvider.get(provider);
+			if (!health) {
+				health = {
+					provider,
+					kinds: [],
+					configured: false,
+					registers: [],
+					failedBatches: [],
+					failedBatchCount: 0,
+					failedBatchAttempts: 0,
+					overdueDraftInvoices: [],
+					overdueDraftCount: 0,
+					overduePendingPayments: [],
+					overduePendingCount: 0,
+					needsAction: false,
+					suggestedActions: [],
+				};
+				byProvider.set(provider, health);
+			}
+			return health;
+		};
+		for (const config of this.store.listProviders(tenantId)) {
+			const health = ensure(config.provider);
+			if (!health.kinds.includes(config.kind)) health.kinds.push(config.kind);
+			if (config.active) health.configured = true;
+		}
+		const registers = this.store.listCashRegisters(tenantId);
+		const registerById = new Map(registers.map((r) => [r.id, r]));
+		for (const register of registers) {
+			ensure(register.provider).registers.push({
+				registerId: register.id,
+				code: register.code,
+				status: register.status,
+			});
+		}
+		for (const batch of this.store.listCashRegisterBatches(tenantId)) {
+			if (batch.status !== "failed") continue;
+			const register = registerById.get(batch.registerId);
+			const health = ensure(register?.provider ?? "unknown");
+			health.failedBatches.push({
+				batchId: batch.id,
+				number: batch.number,
+				registerId: batch.registerId,
+				registerCode: register?.code,
+				periodStart: batch.periodStart,
+				periodEnd: batch.periodEnd,
+				attempts: batch.attempts,
+				lastError: batch.lastError,
+				lastAttemptAt: batch.lastAttemptAt,
+			});
+		}
+		for (const invoice of this.store.listEInvoices(tenantId)) {
+			if (invoice.status !== "draft") continue;
+			if (now - invoice.createdAt <= DRAFT_EINVOICE_OVERDUE_MS) continue;
+			ensure(invoice.provider).overdueDraftInvoices.push({
+				einvoiceId: invoice.id,
+				series: invoice.series,
+				sourceType: invoice.sourceType,
+				sourceId: invoice.sourceId,
+				total: invoice.total,
+				createdAt: invoice.createdAt,
+				ageHours:
+					Math.round(((now - invoice.createdAt) / 3_600_000) * 10) / 10,
+			});
+		}
+		for (const tx of this.store.listTransactions(tenantId)) {
+			if (tx.status !== "pending") continue;
+			if (now - tx.createdAt <= PENDING_PAYMENT_OVERDUE_MS) continue;
+			ensure(tx.provider).overduePendingPayments.push({
+				transactionId: tx.id,
+				number: tx.number,
+				amount: tx.amount,
+				providerReference: tx.providerReference,
+				createdAt: tx.createdAt,
+				ageMinutes: Math.floor((now - tx.createdAt) / 60_000),
+			});
+		}
+		const providers = [...byProvider.values()].sort((a, b) =>
+			a.provider < b.provider ? -1 : a.provider > b.provider ? 1 : 0,
+		);
+		for (const health of providers) {
+			health.failedBatches.sort((a, b) => b.lastAttemptAt - a.lastAttemptAt);
+			health.failedBatchCount = health.failedBatches.length;
+			health.failedBatchAttempts = health.failedBatches.reduce(
+				(sum, batch) => sum + batch.attempts,
+				0,
+			);
+			health.lastError = health.failedBatches[0]?.lastError;
+			health.overdueDraftInvoices.sort((a, b) => a.createdAt - b.createdAt);
+			health.overdueDraftCount = health.overdueDraftInvoices.length;
+			health.overduePendingPayments.sort((a, b) => a.createdAt - b.createdAt);
+			health.overduePendingCount = health.overduePendingPayments.length;
+			if (health.failedBatchCount > 0) {
+				health.suggestedActions.push(
+					`Gửi lại ${health.failedBatchCount} lô dữ liệu máy tính tiền bị lỗi ngay trong hôm nay (lỗi cuối: ${health.lastError ?? "không rõ"})`,
+				);
+			}
+			if (health.overdueDraftCount > 0) {
+				health.suggestedActions.push(
+					`Phát hành hoặc hủy ${health.overdueDraftCount} hóa đơn điện tử nháp quá 24 giờ`,
+				);
+			}
+			if (health.overduePendingCount > 0) {
+				health.suggestedActions.push(
+					`Kiểm tra trạng thái ${health.overduePendingCount} thanh toán chờ quá 30 phút với nhà cung cấp và đối soát lại`,
+				);
+			}
+			health.needsAction = health.suggestedActions.length > 0;
+		}
+		const totals = {
+			failedBatches: providers.reduce(
+				(sum, h) => sum + h.failedBatchCount,
+				0,
+			),
+			overdueDraftInvoices: providers.reduce(
+				(sum, h) => sum + h.overdueDraftCount,
+				0,
+			),
+			overduePendingPayments: providers.reduce(
+				(sum, h) => sum + h.overduePendingCount,
+				0,
+			),
+			providersNeedingAction: providers.filter((h) => h.needsAction).length,
+		};
+		return {
+			generatedAt: now,
+			thresholds: {
+				draftInvoiceOverdueHours: DRAFT_EINVOICE_OVERDUE_MS / 3_600_000,
+				pendingPaymentOverdueMinutes: PENDING_PAYMENT_OVERDUE_MS / 60_000,
+			},
+			needsAction: totals.providersNeedingAction > 0,
+			totals,
+			providers,
+		};
 	}
 
 	private audit(

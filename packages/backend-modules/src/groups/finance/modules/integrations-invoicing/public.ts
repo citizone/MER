@@ -7,7 +7,9 @@ export type {
 export { InMemoryIntegrationsInvoicingStore } from "./application/integrations-invoicing-store";
 export type { IntegrationsInvoicingStore } from "./application/integrations-invoicing-store";
 export {
+	DRAFT_EINVOICE_OVERDUE_MS,
 	MockCashRegisterTaxAdapter,
+	PENDING_PAYMENT_OVERDUE_MS,
 	MockEInvoiceProviderAdapter,
 } from "./domain/integrations-invoicing";
 export type {
@@ -22,6 +24,11 @@ export type {
 	EInvoiceProviderAdapter,
 	EInvoiceSourceType,
 	EInvoiceStatus,
+	FailedBatchHealth,
+	IntegrationHealthReport,
+	OverdueDraftInvoiceHealth,
+	OverduePendingPaymentHealth,
+	ProviderHealth,
 	PaymentMethodKind,
 	PaymentTransaction,
 	PaymentTransactionStatus,

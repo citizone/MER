@@ -2,6 +2,9 @@ export { SocialLiveCommerceModule } from "./social-live-commerce.module";
 export { SocialLiveCommerceService } from "./application/social-live-commerce.service";
 export type {
 	CallOptions,
+	ConfirmDraftOrderInput,
+	ConfirmDraftOrderResult,
+	DraftOrderConfirmer,
 	SocialLiveCommerceServiceDeps,
 	AssignmentCandidate,
 } from "./application/social-live-commerce.service";

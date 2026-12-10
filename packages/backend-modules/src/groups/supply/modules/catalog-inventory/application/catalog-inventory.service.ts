@@ -1,7 +1,9 @@
 import { randomUUID } from "node:crypto";
 import {
     ApiError,
+    FieldValidator,
     assertNonEmptyString,
+    assertNumber,
     paginate,
     parsePageQuery,
 } from "@mer/backend-platform";
@@ -14,6 +16,8 @@ import type {
     ExpiryReportRow,
     ExpiryThresholdRule,
     FefoSuggestion,
+    ReplenishmentReport,
+    ReplenishmentSuggestion,
     StockBalance,
     StockCondition,
     StockLot,
@@ -389,6 +393,130 @@ export class CatalogInventoryService {
             totals[condition].available += balance.available;
         }
         return { rows, totals };
+    }
+
+
+    /**
+     * INV-UP26: replenishment suggestions from the trailing 28 days
+     * of outbound movements (issue + transfer-out). A SKU is listed
+     * only when its available stock runs out within the supplier
+     * lead time; the suggested quantity then covers lead time plus
+     * the requested cover days at the current daily usage rate.
+     * Query parameters are validated with the shared FieldValidator
+     * so every invalid field is reported in one 400 response.
+     */
+    getReplenishmentSuggestions(
+        tenantId: string,
+        input: {
+            warehouseId?: unknown;
+            leadTimeDays?: unknown;
+            coverDays?: unknown;
+        } = {},
+        now: number = Date.now(),
+    ): ReplenishmentReport {
+        const validator = new FieldValidator();
+        let leadTimeDays = 7;
+        let coverDays = 14;
+        let warehouseId: string | undefined;
+        if (input.leadTimeDays !== undefined) {
+            validator.check(() => {
+                leadTimeDays = assertNumber(input.leadTimeDays, "leadTimeDays", {
+                    integer: true,
+                    min: 0,
+                    max: 90,
+                });
+            });
+        }
+        if (input.coverDays !== undefined) {
+            validator.check(() => {
+                coverDays = assertNumber(input.coverDays, "coverDays", {
+                    integer: true,
+                    min: 1,
+                    max: 180,
+                });
+            });
+        }
+        if (input.warehouseId !== undefined) {
+            if (
+                typeof input.warehouseId !== "string" ||
+                input.warehouseId.trim().length === 0
+            ) {
+                validator.add(
+                    "warehouseId",
+                    "REQUIRED",
+                    "warehouseId là bắt buộc",
+                );
+            } else {
+                warehouseId = input.warehouseId.trim();
+            }
+        }
+        validator.throwIfInvalid();
+        if (warehouseId !== undefined) this.getWarehouse(tenantId, warehouseId);
+
+        const windowDays = 28 as const;
+        const windowStart = now - windowDays * 86_400_000;
+        const issued = new Map<string, number>();
+        const keys = new Map<string, { warehouseId: string; sku: string }>();
+        for (const movement of this.store.listMovements(tenantId)) {
+            if (
+                warehouseId !== undefined &&
+                movement.warehouseId !== warehouseId
+            )
+                continue;
+            const key = `${movement.warehouseId}:${movement.sku}`;
+            keys.set(key, {
+                warehouseId: movement.warehouseId,
+                sku: movement.sku,
+            });
+            if (
+                (movement.type === "issue" ||
+                    movement.type === "transfer-out") &&
+                movement.createdAt >= windowStart &&
+                movement.createdAt <= now
+            ) {
+                issued.set(
+                    key,
+                    (issued.get(key) ?? 0) + Math.abs(movement.quantityDelta),
+                );
+            }
+        }
+        const rows: ReplenishmentSuggestion[] = [];
+        for (const [key, ref] of keys) {
+            const issuedLast28Days = issued.get(key) ?? 0;
+            if (issuedLast28Days <= 0) continue;
+            const dailyUsage = issuedLast28Days / windowDays;
+            const balance = this.getBalance(tenantId, ref.warehouseId, ref.sku);
+            const daysUntilStockout = balance.available / dailyUsage;
+            if (daysUntilStockout > leadTimeDays) continue;
+            rows.push({
+                warehouseId: ref.warehouseId,
+                sku: ref.sku,
+                onHand: balance.onHand,
+                reserved: balance.reserved,
+                available: balance.available,
+                issuedLast28Days,
+                dailyUsage: Math.round(dailyUsage * 10_000) / 10_000,
+                daysUntilStockout:
+                    Math.round(daysUntilStockout * 100) / 100,
+                estimatedStockoutAt: Math.round(
+                    now + daysUntilStockout * 86_400_000,
+                ),
+                suggestedQuantity: Math.max(
+                    1,
+                    Math.ceil(
+                        dailyUsage * (leadTimeDays + coverDays) -
+                            balance.available,
+                    ),
+                ),
+                lowStockThreshold: balance.lowStockThreshold,
+            });
+        }
+        rows.sort(
+            (a, b) =>
+                a.daysUntilStockout - b.daysUntilStockout ||
+                (a.sku < b.sku ? -1 : a.sku > b.sku ? 1 : 0),
+        );
+        return { generatedAt: now, windowDays, leadTimeDays, coverDays, rows };
     }
 
     /** Catalog first, `USED-` prefix convention as the fallback. */

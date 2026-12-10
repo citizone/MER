@@ -157,6 +157,39 @@ const RightSidebar = (props: any) => {
     }
   }, [pathname]);
 
+  // UX-UP26 — cỡ chữ (Thường / Lớn / Rất lớn): toggles the template
+  // root font-size classes defined in assets/scss/custom.scss and
+  // persists the choice so it survives reloads.
+  const [fontSize, setFontSize] = useState<string>("normal");
+
+  const applyFontSize = (value: string) => {
+    setFontSize(value);
+    document.documentElement.classList.remove(
+      "mer-font-large",
+      "mer-font-xlarge"
+    );
+    if (value === "large") {
+      document.documentElement.classList.add("mer-font-large");
+    } else if (value === "xlarge") {
+      document.documentElement.classList.add("mer-font-xlarge");
+    }
+    try {
+      window.localStorage.setItem("mer-font-size", value);
+    } catch {
+      // Storage unavailable (private mode): choice applies to this tab.
+    }
+  };
+
+  useEffect(() => {
+    try {
+      const saved = window.localStorage.getItem("mer-font-size");
+      if (saved === "large" || saved === "xlarge") applyFontSize(saved);
+    } catch {
+      // Keep the default size.
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
   //Sidebar User Profile Avatar
   const [sidebarAvatar, setSidebarAvatar] = useState<boolean>(false);
 
@@ -221,6 +254,35 @@ const RightSidebar = (props: any) => {
           <OffcanvasBody className="p-0">
             <SimpleBar className="h-100">
               <div className="p-4">
+                <h6 className="mb-0 fw-semibold text-uppercase">Cỡ chữ</h6>
+                <p className="text-muted">
+                  Chữ lớn hơn cho dễ đọc trên mọi màn hình quản trị.
+                </p>
+                <div className="btn-group radio mb-4" role="group">
+                  {[
+                    { value: "normal", label: "Thường" },
+                    { value: "large", label: "Lớn" },
+                    { value: "xlarge", label: "Rất lớn" },
+                  ].map(option => (
+                    <React.Fragment key={option.value}>
+                      <input
+                        type="radio"
+                        className="btn-check"
+                        name="mer-font-size"
+                        id={`mer-font-size-${option.value}`}
+                        value={option.value}
+                        checked={fontSize === option.value}
+                        onChange={e => applyFontSize(e.target.value)}
+                      />
+                      <label
+                        className="btn btn-light w-sm"
+                        htmlFor={`mer-font-size-${option.value}`}
+                      >
+                        {option.label}
+                      </label>
+                    </React.Fragment>
+                  ))}
+                </div>
                 <h6 className="mb-0 fw-semibold text-uppercase">Layout</h6>
                 <p className="text-muted">Choose your layout</p>
                 <div className="row gy-3">

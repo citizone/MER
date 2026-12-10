@@ -5,7 +5,7 @@
 // MODULE_META / RESOURCE_LABELS / RESOURCE_KIND tables and re-run it.
 //
 // One top-level menu per backend module (44 modules,
-// 913 routes). Each submenu maps to a route under
+// 929 routes). Each submenu maps to a route under
 // /modules/<slug>/<segment> and lists the exact ARCH-03 endpoints the
 // screen consumes. kind: functions | settings | configuration | logs.
 // ─────────────────────────────────────────────────────────────────────────────
@@ -722,7 +722,7 @@ export const MODULE_MENUS: ModuleMenu[] = [
     "icon": "ri-inbox-archive-line",
     "group": "supply",
     "apiBase": "/orgs/:orgId/inventory",
-    "routeCount": 32,
+    "routeCount": 35,
     "submenus": [
       {
         "id": "warehouses",
@@ -909,6 +909,37 @@ export const MODULE_MENUS: ModuleMenu[] = [
             "method": "GET",
             "path": "/orgs/:orgId/inventory/barcodes/:code",
             "permission": "catalog-inventory.read"
+          }
+        ]
+      },
+      {
+        "id": "replenishment-suggestions",
+        "label": "replenishment-suggestions",
+        "kind": "functions",
+        "path": "/modules/catalog-inventory/replenishment-suggestions",
+        "endpoints": [
+          {
+            "method": "GET",
+            "path": "/orgs/:orgId/inventory/replenishment-suggestions",
+            "permission": "catalog-inventory.read"
+          }
+        ]
+      },
+      {
+        "id": "customers",
+        "label": "Khách hàng",
+        "kind": "functions",
+        "path": "/modules/catalog-inventory/customers",
+        "endpoints": [
+          {
+            "method": "PATCH",
+            "path": "/orgs/:orgId/customers/:customerId/consent",
+            "permission": "customer-crm.manage"
+          },
+          {
+            "method": "GET",
+            "path": "/orgs/:orgId/customers/at-risk",
+            "permission": "customer-crm.read"
           }
         ]
       },
@@ -1878,7 +1909,7 @@ export const MODULE_MENUS: ModuleMenu[] = [
     "icon": "ri-book-2-line",
     "group": "finance",
     "apiBase": "/orgs/:orgId/accounting",
-    "routeCount": 10,
+    "routeCount": 11,
     "submenus": [
       {
         "id": "journal-entries",
@@ -1939,6 +1970,19 @@ export const MODULE_MENUS: ModuleMenu[] = [
             "method": "POST",
             "path": "/orgs/:orgId/accounting/input-invoices/validate",
             "permission": "accounting.manage"
+          }
+        ]
+      },
+      {
+        "id": "health-check",
+        "label": "health-check",
+        "kind": "functions",
+        "path": "/modules/accounting/health-check",
+        "endpoints": [
+          {
+            "method": "GET",
+            "path": "/orgs/:orgId/accounting/health-check",
+            "permission": "accounting.read"
           }
         ]
       },
@@ -2377,7 +2421,7 @@ export const MODULE_MENUS: ModuleMenu[] = [
     "icon": "ri-money-dollar-circle-line",
     "group": "finance",
     "apiBase": "/orgs/:orgId/finance",
-    "routeCount": 33,
+    "routeCount": 37,
     "submenus": [
       {
         "id": "receivables",
@@ -2606,6 +2650,42 @@ export const MODULE_MENUS: ModuleMenu[] = [
             "method": "GET",
             "path": "/orgs/:orgId/finance/agency-settlements",
             "permission": "finance-receivables.read"
+          }
+        ]
+      },
+      {
+        "id": "cashflow-forecast",
+        "label": "cashflow-forecast",
+        "kind": "functions",
+        "path": "/modules/finance-receivables/cashflow-forecast",
+        "endpoints": [
+          {
+            "method": "GET",
+            "path": "/orgs/:orgId/finance/cashflow-forecast",
+            "permission": "finance-receivables.read"
+          }
+        ]
+      },
+      {
+        "id": "omnichannel",
+        "label": "omnichannel",
+        "kind": "functions",
+        "path": "/modules/finance-receivables/omnichannel",
+        "endpoints": [
+          {
+            "method": "POST",
+            "path": "/orgs/:orgId/omnichannel/fee-statements/import",
+            "permission": "omnichannel.manage"
+          },
+          {
+            "method": "GET",
+            "path": "/orgs/:orgId/omnichannel/fee-statements",
+            "permission": "omnichannel.read"
+          },
+          {
+            "method": "GET",
+            "path": "/orgs/:orgId/omnichannel/fee-statements/report",
+            "permission": "omnichannel.read"
           }
         ]
       },
@@ -3644,7 +3724,7 @@ export const MODULE_MENUS: ModuleMenu[] = [
     "icon": "ri-calendar-check-line",
     "group": "industry",
     "apiBase": "/orgs/:orgId/services",
-    "routeCount": 13,
+    "routeCount": 15,
     "submenus": [
       {
         "id": "bookings",
@@ -3686,6 +3766,24 @@ export const MODULE_MENUS: ModuleMenu[] = [
             "method": "POST",
             "path": "/orgs/:orgId/services/bookings/:bookingId/no-show",
             "permission": "services-booking.manage"
+          }
+        ]
+      },
+      {
+        "id": "fnb",
+        "label": "fnb",
+        "kind": "functions",
+        "path": "/modules/services-booking/fnb",
+        "endpoints": [
+          {
+            "method": "GET",
+            "path": "/orgs/:orgId/fnb/reports/dish-profit",
+            "permission": "fnb-kitchen.read"
+          },
+          {
+            "method": "GET",
+            "path": "/orgs/:orgId/fnb/reports/table-turnover",
+            "permission": "fnb-kitchen.read"
           }
         ]
       },
@@ -4605,7 +4703,7 @@ export const MODULE_MENUS: ModuleMenu[] = [
     "icon": "ri-shield-check-line",
     "group": "operations",
     "apiBase": "/orgs/:orgId/support",
-    "routeCount": 21,
+    "routeCount": 22,
     "submenus": [
       {
         "id": "centers",
@@ -4747,6 +4845,19 @@ export const MODULE_MENUS: ModuleMenu[] = [
             "method": "GET",
             "path": "/orgs/:orgId/support/tickets",
             "permission": "support-warranty.read"
+          }
+        ]
+      },
+      {
+        "id": "integrations",
+        "label": "integrations",
+        "kind": "functions",
+        "path": "/modules/support-warranty/integrations",
+        "endpoints": [
+          {
+            "method": "GET",
+            "path": "/orgs/:orgId/integrations/health",
+            "permission": "integrations-invoicing.read"
           }
         ]
       },
@@ -5389,7 +5500,7 @@ export const MODULE_MENUS: ModuleMenu[] = [
     "icon": "ri-swap-box-line",
     "group": "sales",
     "apiBase": "/orgs/:orgId/trade-in",
-    "routeCount": 10,
+    "routeCount": 11,
     "submenus": [
       {
         "id": "valuations",
@@ -5426,6 +5537,19 @@ export const MODULE_MENUS: ModuleMenu[] = [
             "method": "POST",
             "path": "/orgs/:orgId/trade-in/valuations/:valuationId/collect",
             "permission": "trade-in.manage"
+          }
+        ]
+      },
+      {
+        "id": "social",
+        "label": "Bán hàng mạng xã hội",
+        "kind": "functions",
+        "path": "/modules/trade-in/social",
+        "endpoints": [
+          {
+            "method": "POST",
+            "path": "/orgs/:orgId/social/draft-orders/:draftOrderId/confirm",
+            "permission": "social.manage"
           }
         ]
       },
@@ -5697,7 +5821,7 @@ export const MODULE_MENUS: ModuleMenu[] = [
     "icon": "ri-sparkling-2-line",
     "group": "system",
     "apiBase": "/orgs/:orgId/ai",
-    "routeCount": 13,
+    "routeCount": 15,
     "submenus": [
       {
         "id": "documents",
@@ -5799,6 +5923,24 @@ export const MODULE_MENUS: ModuleMenu[] = [
             "method": "GET",
             "path": "/orgs/:orgId/ai/drafts",
             "permission": "ai.read"
+          },
+          {
+            "method": "POST",
+            "path": "/orgs/:orgId/ai/drafts/:draftId/approve",
+            "permission": "ai.approve"
+          }
+        ]
+      },
+      {
+        "id": "conversations",
+        "label": "Hội thoại",
+        "kind": "functions",
+        "path": "/modules/ai-copilot/conversations",
+        "endpoints": [
+          {
+            "method": "POST",
+            "path": "/orgs/:orgId/ai/conversations/summarize",
+            "permission": "ai.ask"
           }
         ]
       },
@@ -6723,7 +6865,7 @@ export const MODULE_MENUS: ModuleMenu[] = [
     "icon": "ri-line-chart-line",
     "group": "system",
     "apiBase": "/orgs/:orgId/growth-ai",
-    "routeCount": 70,
+    "routeCount": 72,
     "submenus": [
       {
         "id": "models",
@@ -6950,6 +7092,11 @@ export const MODULE_MENUS: ModuleMenu[] = [
             "method": "GET",
             "path": "/orgs/:orgId/growth-ai/cdp/segments",
             "permission": "growth-ai.read"
+          },
+          {
+            "method": "POST",
+            "path": "/orgs/:orgId/growth-ai/cdp/customers/:customerId/winback-offer",
+            "permission": "growth-ai.manage"
           }
         ]
       },
@@ -6990,6 +7137,11 @@ export const MODULE_MENUS: ModuleMenu[] = [
           {
             "method": "POST",
             "path": "/orgs/:orgId/growth-ai/pricing/recommendations",
+            "permission": "growth-ai.manage"
+          },
+          {
+            "method": "POST",
+            "path": "/orgs/:orgId/growth-ai/pricing/auto",
             "permission": "growth-ai.manage"
           }
         ]
