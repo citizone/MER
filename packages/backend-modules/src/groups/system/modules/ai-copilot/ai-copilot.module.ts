@@ -1,5 +1,5 @@
 import { Module } from "@nestjs/common";
-import { AuditStore } from "@mer/backend-platform";
+import { AuditStore, registerPersistentStore } from "@mer/backend-platform";
 import { OutboxStore } from "@mer/backend-platform/src/events/outbox";
 import { AccountingModule } from "../../../finance/modules/accounting/accounting.module";
 import { AccountingService } from "../../../finance/modules/accounting/application/accounting.service";
@@ -34,9 +34,20 @@ import { AiCopilotController } from "./presentation/http/ai-copilot.controller";
 	providers: [
 		{
 			provide: InMemoryAiCopilotStore,
-			useFactory: () => new InMemoryAiCopilotStore(),
+			useFactory: () =>
+				registerPersistentStore(
+					"ai-copilot:InMemoryAiCopilotStore",
+					new InMemoryAiCopilotStore(),
+				),
 		},
-		{ provide: OutboxStore, useFactory: () => new OutboxStore() },
+		{
+			provide: OutboxStore,
+			useFactory: () =>
+				registerPersistentStore(
+					"ai-copilot:OutboxStore",
+					new OutboxStore(),
+				),
+		},
 		{
 			provide: AiCopilotService,
 			inject: [

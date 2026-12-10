@@ -36,7 +36,6 @@ import {
 } from "@/lib/mer/purchasing";
 import {
   ErrorNotice,
-  MockNotice,
   Pager,
   SuccessNotice,
   errText,
@@ -183,7 +182,6 @@ const SuppliersView = () => {
 
   return (
     <React.Fragment>
-      <MockNotice />
       <ErrorNotice error={error} />
       <SuccessNotice message={notice} />
       <Row>
@@ -575,7 +573,6 @@ const OrdersView = () => {
 
   return (
     <React.Fragment>
-      <MockNotice />
       <ErrorNotice error={error} />
       <SuccessNotice message={notice} />
       <Card>
@@ -954,7 +951,6 @@ const ReceiptsView = () => {
 
   return (
     <React.Fragment>
-      <MockNotice />
       <ErrorNotice error={error} />
       <Card>
         <CardBody>
@@ -1058,7 +1054,6 @@ const DraftReceiptsView = () => {
 
   return (
     <React.Fragment>
-      <MockNotice />
       <ErrorNotice error={error} />
       <Card>
         <CardBody>

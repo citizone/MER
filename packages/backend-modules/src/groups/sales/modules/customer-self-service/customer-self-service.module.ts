@@ -1,5 +1,5 @@
 import { Module } from "@nestjs/common";
-import { AuditStore } from "@mer/backend-platform";
+import { AuditStore, registerPersistentStore } from "@mer/backend-platform";
 import { OutboxStore } from "@mer/backend-platform/src/events/outbox";
 import { OmnichannelModule } from "../../../ecommerce/modules/omnichannel/omnichannel.module";
 import { OmnichannelService } from "../../../ecommerce/modules/omnichannel/application/omnichannel.service";
@@ -44,9 +44,20 @@ import { CustomerSelfServiceController } from "./presentation/http/customer-self
 	providers: [
 		{
 			provide: InMemoryCustomerSelfServiceStore,
-			useFactory: () => new InMemoryCustomerSelfServiceStore(),
+			useFactory: () =>
+				registerPersistentStore(
+					"customer-self-service:InMemoryCustomerSelfServiceStore",
+					new InMemoryCustomerSelfServiceStore(),
+				),
 		},
-		{ provide: OutboxStore, useFactory: () => new OutboxStore() },
+		{
+			provide: OutboxStore,
+			useFactory: () =>
+				registerPersistentStore(
+					"customer-self-service:OutboxStore",
+					new OutboxStore(),
+				),
+		},
 		{
 			provide: CustomerSelfServiceService,
 			inject: [

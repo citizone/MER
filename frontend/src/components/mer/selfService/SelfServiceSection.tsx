@@ -17,7 +17,6 @@ import {
 import BreadCrumb from "@/components/Common/BreadCrumb";
 import {
   ErrorNotice,
-  MockNotice,
   Pager,
   SuccessNotice,
   errText,
@@ -89,7 +88,6 @@ const AccountsView = ({ onPickUser }: { onPickUser: (userId: string) => void }) 
 
   return (
     <React.Fragment>
-      <MockNotice />
       <ErrorNotice error={error} />
       <SuccessNotice message={success} />
       <Card>
@@ -252,7 +250,6 @@ const OrdersView = ({ userId: initialUserId }: { userId: string }) => {
 
   return (
     <React.Fragment>
-      <MockNotice />
       <ErrorNotice error={error} />
       <Card>
         <CardBody>
@@ -360,7 +357,6 @@ const ReturnsView = ({ userId: initialUserId }: { userId: string }) => {
 
   return (
     <React.Fragment>
-      <MockNotice />
       <ErrorNotice error={error} />
       <SuccessNotice message={success} />
       <Card>
@@ -463,7 +459,6 @@ const LoyaltyView = ({ userId: initialUserId }: { userId: string }) => {
 
   return (
     <React.Fragment>
-      <MockNotice />
       <ErrorNotice error={error} />
       <Card>
         <CardBody>
@@ -528,7 +523,6 @@ const WarrantyView = ({ userId: initialUserId }: { userId: string }) => {
 
   return (
     <React.Fragment>
-      <MockNotice />
       <ErrorNotice error={error} />
       <Card>
         <CardBody>
@@ -614,7 +608,6 @@ const BookingsView = ({ userId: initialUserId }: { userId: string }) => {
 
   return (
     <React.Fragment>
-      <MockNotice />
       <ErrorNotice error={error} />
       <SuccessNotice message={success} />
       <Card>
@@ -724,7 +717,6 @@ const PreferencesView = () => {
 
   return (
     <React.Fragment>
-      <MockNotice />
       <ErrorNotice error={error} />
       <SuccessNotice message={success} />
       <Card>

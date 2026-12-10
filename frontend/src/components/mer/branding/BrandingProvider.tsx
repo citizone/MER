@@ -14,7 +14,7 @@ import { getOwnBranding, platformOrgId, type TenantBranding } from "@/lib/mer/pl
 // Saving a tenant's branding in the platform-admin screens
 // dispatches a `mer:branding-updated` event, which re-applies
 // instantly when the detail matches.
-// When the endpoint is unavailable (mock mode, no org), the
+// When the endpoint is unavailable (API down, no org), the
 // template defaults stay — branding is cosmetic, never blocking.
 // ─────────────────────────────────────────────────────────────────────────────
 

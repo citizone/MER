@@ -17,7 +17,6 @@ import {
 import BreadCrumb from "@/components/Common/BreadCrumb";
 import {
   ErrorNotice,
-  MockNotice,
   Pager,
   SuccessNotice,
   errText,
@@ -121,7 +120,6 @@ const ReleasesView = () => {
 
   return (
     <React.Fragment>
-      <MockNotice />
       <ErrorNotice error={error} />
       <SuccessNotice message={success} />
       <Card>
@@ -440,7 +438,6 @@ const GateTemplatesView = () => {
 
   return (
     <React.Fragment>
-      <MockNotice />
       <ErrorNotice error={error} />
       <Card>
         <CardBody>

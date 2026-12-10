@@ -59,14 +59,14 @@ from this config, so navigation cannot drift from the real API.
 implement **all nine** submenus of Tồn kho end-to-end (warehouses,
 balances + by-condition, movement ledger, receipts/issues/adjustments/
 transfers/reservations, thresholds) against the ARCH-03 client
-(`src/lib/mer/api.ts`), with the foundation's `NEXT_PUBLIC_USE_MOCK`
-fixture fallback for screen development without a running API.
+(`src/lib/mer/api.ts`). There is no mock mode: demo data is seeded
+into Postgres with `pnpm db:seed` (docs/runbooks/database-seed.md).
 
 ## Adding a screen for another module (the wave pattern)
 
 1. Add `src/lib/mer/<module>.ts`: typed wrappers over `merGet/merPost/
    merPut/merPatch/merDelete`, types mirroring the backend domain model,
-   mock fixtures behind `USE_MOCK` like `inventory.ts`.
+   No mock fixtures — seed demo data via `pnpm db:seed`.
 2. Add `src/components/mer/<module>/<Module>Section.tsx`: one component
    per submenu, Velzon primitives only (Card, Table, Form, BreadCrumb).
 3. Dispatch from `src/app/(with-layout)/modules/[module]/[section]/page.tsx`

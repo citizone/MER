@@ -45,7 +45,6 @@ import {
 import type { PageResult } from "@/lib/mer/api";
 import {
   ErrorNotice,
-  MockNotice,
   Pager,
   SuccessNotice,
   errText,
@@ -126,7 +125,6 @@ const CyclesView = () => {
 
   return (
     <React.Fragment>
-      <MockNotice />
       <ErrorNotice error={error} />
       <SuccessNotice message={notice} />
       <Card>
@@ -262,7 +260,6 @@ const GoalsView = () => {
 
   return (
     <React.Fragment>
-      <MockNotice />
       <ErrorNotice error={error} />
       <SuccessNotice message={notice} />
       <Card>
@@ -418,7 +415,6 @@ const ReviewsView = () => {
 
   return (
     <React.Fragment>
-      <MockNotice />
       <ErrorNotice error={error} />
       <SuccessNotice message={notice} />
       <Card>
@@ -590,7 +586,6 @@ const EmployeesHistoryView = () => {
 
   return (
     <React.Fragment>
-      <MockNotice />
       <ErrorNotice error={error} />
       <Card>
         <CardBody>
@@ -715,7 +710,6 @@ const CommissionRulesView = () => {
 
   return (
     <React.Fragment>
-      <MockNotice />
       <ErrorNotice error={error} />
       <SuccessNotice message={notice} />
       <Card>
@@ -849,7 +843,6 @@ const CommissionAccrualsView = () => {
 
   return (
     <React.Fragment>
-      <MockNotice />
       <ErrorNotice error={error} />
       <Card>
         <CardBody>
@@ -965,7 +958,6 @@ const SalespeopleView = () => {
 
   return (
     <React.Fragment>
-      <MockNotice />
       <ErrorNotice error={error} />
       <Card>
         <CardBody>

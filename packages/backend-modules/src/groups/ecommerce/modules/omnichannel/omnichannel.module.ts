@@ -1,5 +1,5 @@
 import { Module } from "@nestjs/common";
-import { AuditStore } from "@mer/backend-platform";
+import { AuditStore, registerPersistentStore } from "@mer/backend-platform";
 import { OutboxStore } from "@mer/backend-platform/src/events/outbox";
 import { AuditActivityModule } from "../../../system/modules/audit-activity/audit-activity.module";
 import { CatalogInventoryModule } from "../../../supply/modules/catalog-inventory/catalog-inventory.module";
@@ -36,9 +36,20 @@ import { OmnichannelController } from "./presentation/http/omnichannel.controlle
 	providers: [
 		{
 			provide: InMemoryOmnichannelStore,
-			useFactory: () => new InMemoryOmnichannelStore(),
+			useFactory: () =>
+				registerPersistentStore(
+					"omnichannel:InMemoryOmnichannelStore",
+					new InMemoryOmnichannelStore(),
+				),
 		},
-		{ provide: OutboxStore, useFactory: () => new OutboxStore() },
+		{
+			provide: OutboxStore,
+			useFactory: () =>
+				registerPersistentStore(
+					"omnichannel:OutboxStore",
+					new OutboxStore(),
+				),
+		},
 		{
 			provide: CatalogMasterPriceLookup,
 			inject: [ManageProducts],

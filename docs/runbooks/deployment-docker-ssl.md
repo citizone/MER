@@ -196,7 +196,7 @@ Key facts:
   existing `$DOMAIN` + `www.$DOMAIN` certificate covers it — no extra
   subdomain or certificate.
 - **Build-time env:** `NEXT_PUBLIC_MER_API_URL`,
-  `NEXT_PUBLIC_USE_MOCK`, `NEXT_PUBLIC_MER_ORG_ID` and
+  `NEXT_PUBLIC_MER_ORG_ID` and
   `NEXT_PUBLIC_BASE_PATH` are inlined into the client bundle at build time
   (see `.env.production.example`). Changing any of them requires
   `--build frontend`; a container restart is not enough.

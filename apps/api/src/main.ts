@@ -1,6 +1,11 @@
 import "reflect-metadata";
 import { ValidationPipe, VersioningType } from "@nestjs/common";
 import { NestFactory } from "@nestjs/core";
+import {
+	DATABASE,
+	initializePersistentStores,
+	stopStorePersistence,
+} from "@mer/backend-platform";
 import { AppModule } from "./app.module";
 import { buildCorsOptions } from "./cors-options";
 async function bootstrap() {
@@ -26,6 +31,23 @@ async function bootstrap() {
 		}),
 	);
 	app.enableShutdownHooks();
+	// Hydrate every registered module store from its Postgres snapshot
+	// before accepting traffic, then write-through mutations on a
+	// debounced hash-diff loop (see backend-platform store-snapshots).
+	// This is what makes module data real and durable instead of
+	// process-memory only.
+	const db = await app.get(DATABASE);
+	const { registered, hydrated } = await initializePersistentStores(db);
+	console.log(
+		`store snapshots: ${hydrated}/${registered} stores hydrated from database`,
+	);
+	for (const signal of ["SIGTERM", "SIGINT"] as const) {
+		process.once(signal, () => {
+			void stopStorePersistence().catch((error) => {
+				console.error("store snapshot shutdown flush failed:", error);
+			});
+		});
+	}
 	await app.listen(Number(process.env.PORT ?? 3001), "0.0.0.0");
 }
 void bootstrap();

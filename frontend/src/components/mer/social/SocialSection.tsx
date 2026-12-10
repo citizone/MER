@@ -61,7 +61,6 @@ import {
 } from "@/lib/mer/social";
 import {
   ErrorNotice,
-  MockNotice,
   Pager,
   SuccessNotice,
   errText,
@@ -423,7 +422,6 @@ function ConversationsSection() {
   return (
     <React.Fragment>
       <BreadCrumb title="Hội thoại" pageTitle={PAGE_TITLE} />
-      <MockNotice />
       <ErrorNotice error={error} />
       <Row>
         <Col lg={selectedId ? 5 : 12}>
@@ -614,7 +612,6 @@ function LiveSessionsSection() {
   return (
     <React.Fragment>
       <BreadCrumb title="Phiên livestream" pageTitle={PAGE_TITLE} />
-      <MockNotice />
       <ErrorNotice error={error} />
       <SuccessNotice message={notice} />
       <Row>
@@ -877,7 +874,6 @@ function CareCampaignsSection() {
   return (
     <React.Fragment>
       <BreadCrumb title="Chiến dịch chăm sóc" pageTitle={PAGE_TITLE} />
-      <MockNotice />
       <ErrorNotice error={error} />
       <SuccessNotice message={notice} />
       <Row>
@@ -1015,7 +1011,6 @@ function ChannelsSection() {
   return (
     <React.Fragment>
       <BreadCrumb title="Kênh bán" pageTitle={PAGE_TITLE} />
-      <MockNotice />
       <ErrorNotice error={error} />
       <SuccessNotice message={notice} />
       <Row>
@@ -1188,7 +1183,6 @@ function ChatbotFlowsSection() {
   return (
     <React.Fragment>
       <BreadCrumb title="Kịch bản chatbot" pageTitle={PAGE_TITLE} />
-      <MockNotice />
       <ErrorNotice error={error} />
       <SuccessNotice message={notice} />
       <Row>
@@ -1401,7 +1395,6 @@ function AssignmentsSection() {
   return (
     <React.Fragment>
       <BreadCrumb title="Phân công" pageTitle={PAGE_TITLE} />
-      <MockNotice />
       <ErrorNotice error={error} />
       <Card>
         <CardBody>
@@ -1470,7 +1463,6 @@ function DraftOrdersSection() {
   return (
     <React.Fragment>
       <BreadCrumb title="Đơn nháp từ chat" pageTitle={PAGE_TITLE} />
-      <MockNotice />
       <ErrorNotice error={error} />
       <Card>
         <CardBody>

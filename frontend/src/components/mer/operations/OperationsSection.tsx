@@ -5,7 +5,6 @@ import { Badge, Card, CardBody, Col, Row, Table } from "reactstrap";
 import BreadCrumb from "@/components/Common/BreadCrumb";
 import {
   ErrorNotice,
-  MockNotice,
   Pager,
   errText,
   fmtNum,
@@ -51,7 +50,6 @@ const TracesView = () => {
 
   return (
     <React.Fragment>
-      <MockNotice />
       <ErrorNotice error={error} />
       <Card>
         <CardBody>
@@ -124,7 +122,6 @@ const OperationsView = () => {
 
   return (
     <React.Fragment>
-      <MockNotice />
       <ErrorNotice error={error} />
       <Row>
         <Col xl={5}>

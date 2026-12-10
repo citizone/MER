@@ -1,5 +1,5 @@
 import { Module } from "@nestjs/common";
-import { AuditStore } from "@mer/backend-platform";
+import { AuditStore, registerPersistentStore } from "@mer/backend-platform";
 import { OutboxStore } from "@mer/backend-platform/src/events/outbox";
 import { AuditActivityModule } from "../../../system/modules/audit-activity/audit-activity.module";
 import { InMemoryCustomerStore } from "./application/customer-store";
@@ -23,9 +23,20 @@ import { CustomerCrmController } from "./presentation/http/customer-crm.controll
 	providers: [
 		{
 			provide: InMemoryCustomerStore,
-			useFactory: () => new InMemoryCustomerStore(),
+			useFactory: () =>
+				registerPersistentStore(
+					"customer-crm:InMemoryCustomerStore",
+					new InMemoryCustomerStore(),
+				),
 		},
-		{ provide: OutboxStore, useFactory: () => new OutboxStore() },
+		{
+			provide: OutboxStore,
+			useFactory: () =>
+				registerPersistentStore(
+					"customer-crm:OutboxStore",
+					new OutboxStore(),
+				),
+		},
 		{
 			provide: CustomerCrmService,
 			inject: [InMemoryCustomerStore, AuditStore, OutboxStore],

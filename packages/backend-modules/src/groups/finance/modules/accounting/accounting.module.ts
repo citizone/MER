@@ -1,5 +1,5 @@
 import { Module } from "@nestjs/common";
-import { AuditStore } from "@mer/backend-platform";
+import { AuditStore, registerPersistentStore } from "@mer/backend-platform";
 import { AuditActivityModule } from "../../../system/modules/audit-activity/audit-activity.module";
 import { InMemoryAccountingStore } from "./application/accounting-store";
 import { AccountingService } from "./application/accounting.service";
@@ -16,7 +16,11 @@ import { AccountingController } from "./presentation/http/accounting.controller"
 	providers: [
 		{
 			provide: InMemoryAccountingStore,
-			useFactory: () => new InMemoryAccountingStore(),
+			useFactory: () =>
+				registerPersistentStore(
+					"accounting:InMemoryAccountingStore",
+					new InMemoryAccountingStore(),
+				),
 		},
 		{
 			provide: AccountingService,

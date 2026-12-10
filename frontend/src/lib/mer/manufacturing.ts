@@ -2,7 +2,6 @@ import {
   merGet,
   merPost,
   merPut,
-  USE_MOCK,
   type PageResult,
 } from "./api";
 import { getDefaultOrgId } from "./auth";
@@ -20,7 +19,6 @@ import { getDefaultOrgId } from "./auth";
 // (accept / rework / scrap), so defective output can never silently
 // become sellable stock.
 //
-// Mock fallback follows the foundation convention (NEXT_PUBLIC_USE_MOCK).
 // ─────────────────────────────────────────────────────────────────────────────
 
 export interface BomLine {
@@ -110,59 +108,10 @@ async function pageOf<T>(
   };
 }
 
-const mockDelay = <T,>(value: T): Promise<T> =>
-  new Promise(resolve => setTimeout(() => resolve(value), 150));
-
-function mockPage<T>(all: T[], page = 1, pageSize = 20): PageResult<T> {
-  const total = all.length;
-  return {
-    items: all.slice((page - 1) * pageSize, page * pageSize),
-    total,
-    page,
-    pageSize,
-    totalPages: Math.max(1, Math.ceil(total / pageSize)),
-  };
-}
-
-// ── Mock fixtures (USE_MOCK only) ──────────────────────────────────────────
 const BOM1 = "m1111111-1111-4111-8111-111111111111";
 const MO1 = "o1111111-1111-4111-8111-111111111111";
 const WH = "w1111111-1111-4111-8111-111111111111";
 const T0 = 1733500000000;
-
-let mockBoms: Bom[] = [
-  {
-    id: BOM1,
-    tenantId: "mock",
-    productSku: "CHA-CA-500G",
-    lines: [
-      { sku: "CA-THU-RAW", quantity: 0.6 },
-      { sku: "BOT-NANG", quantity: 0.05 },
-      { sku: "GIA-VI-MIX", quantity: 0.02 },
-    ],
-    active: true,
-    createdAt: T0,
-    updatedAt: T0,
-  },
-];
-
-let mockOrders: ProductionOrder[] = [
-  {
-    id: MO1,
-    tenantId: "mock",
-    number: "MO-0001",
-    bomId: BOM1,
-    productSku: "CHA-CA-500G",
-    warehouseId: WH,
-    plannedQuantity: 200,
-    status: "in-progress",
-    qcStatus: "pending",
-    qcChecks: [],
-    startedAt: T0,
-    createdAt: T0,
-    updatedAt: T0,
-  },
-];
 
 // ── BOMs (settings) ────────────────────────────────────────────────────────
 export async function listBoms(
@@ -171,18 +120,7 @@ export async function listBoms(
   page = 1,
   pageSize = 20
 ): Promise<PageResult<Bom>> {
-  if (USE_MOCK) {
-    return mockDelay(
-      mockPage(
-        mockBoms.filter(
-          b => !filter.productSku || b.productSku === filter.productSku
-        ),
-        page,
-        pageSize
-      )
-    );
-  }
-  return pageOf<Bom>(`${base(orgId)}/boms`, { ...filter, page, pageSize });
+    return pageOf<Bom>(`${base(orgId)}/boms`, { ...filter, page, pageSize });
 }
 
 export async function upsertBom(
@@ -190,26 +128,7 @@ export async function upsertBom(
   productSku: string,
   lines: BomLine[]
 ): Promise<Bom> {
-  if (USE_MOCK) {
-    const existing = mockBoms.find(b => b.productSku === productSku);
-    const bom: Bom = existing
-      ? { ...existing, lines, updatedAt: Date.now() }
-      : {
-          id: `m0000000-0000-4000-8000-${String(mockBoms.length + 1).padStart(12, "0")}`,
-          tenantId: "mock",
-          productSku,
-          lines,
-          active: true,
-          createdAt: Date.now(),
-          updatedAt: Date.now(),
-        };
-    mockBoms = [
-      ...mockBoms.filter(b => b.productSku !== productSku),
-      bom,
-    ];
-    return mockDelay(bom);
-  }
-  return merPut<Bom>(`${base(orgId)}/boms`, { productSku, lines });
+    return merPut<Bom>(`${base(orgId)}/boms`, { productSku, lines });
 }
 
 // ── Production orders ──────────────────────────────────────────────────────
@@ -223,21 +142,7 @@ export async function listOrders(
   page = 1,
   pageSize = 20
 ): Promise<PageResult<ProductionOrder>> {
-  if (USE_MOCK) {
-    return mockDelay(
-      mockPage(
-        mockOrders.filter(
-          o =>
-            (!filter.status || o.status === filter.status) &&
-            (!filter.qcStatus || o.qcStatus === filter.qcStatus) &&
-            (!filter.warehouseId || o.warehouseId === filter.warehouseId)
-        ),
-        page,
-        pageSize
-      )
-    );
-  }
-  return pageOf<ProductionOrder>(`${base(orgId)}/orders`, {
+    return pageOf<ProductionOrder>(`${base(orgId)}/orders`, {
     ...filter,
     page,
     pageSize,
@@ -248,58 +153,22 @@ export async function getOrder(
   orgId: string,
   orderId: string
 ): Promise<ProductionOrder> {
-  if (USE_MOCK) {
-    return mockDelay(mockOrders.find(o => o.id === orderId) as ProductionOrder);
-  }
-  return merGet<ProductionOrder>(`${base(orgId)}/orders/${orderId}`);
+    return merGet<ProductionOrder>(`${base(orgId)}/orders/${orderId}`);
 }
 
 export async function createOrder(
   orgId: string,
   body: { bomId: string; warehouseId: string; plannedQuantity: number }
 ): Promise<ProductionOrder> {
-  if (USE_MOCK) {
-    const bom = mockBoms.find(b => b.id === body.bomId);
-    const order: ProductionOrder = {
-      id: `o0000000-0000-4000-8000-${String(mockOrders.length + 1).padStart(12, "0")}`,
-      tenantId: "mock",
-      number: `MO-${String(mockOrders.length + 1).padStart(4, "0")}`,
-      bomId: body.bomId,
-      productSku: bom?.productSku ?? "",
-      warehouseId: body.warehouseId,
-      plannedQuantity: body.plannedQuantity,
-      status: "planned",
-      qcStatus: "pending",
-      qcChecks: [],
-      createdAt: Date.now(),
-      updatedAt: Date.now(),
-    };
-    mockOrders = [...mockOrders, order];
-    return mockDelay(order);
-  }
-  return merPost<ProductionOrder>(`${base(orgId)}/orders`, body);
+    return merPost<ProductionOrder>(`${base(orgId)}/orders`, body);
 }
 
-function patchOrder(
-  orderId: string,
-  patch: Partial<ProductionOrder>
-): ProductionOrder {
-  mockOrders = mockOrders.map(o =>
-    o.id === orderId ? { ...o, ...patch, updatedAt: Date.now() } : o
-  );
-  return mockOrders.find(o => o.id === orderId) as ProductionOrder;
-}
 
 export async function startOrder(
   orgId: string,
   orderId: string
 ): Promise<ProductionOrder> {
-  if (USE_MOCK) {
-    return mockDelay(
-      patchOrder(orderId, { status: "in-progress", startedAt: Date.now() })
-    );
-  }
-  return merPost<ProductionOrder>(`${base(orgId)}/orders/${orderId}/start`, {});
+    return merPost<ProductionOrder>(`${base(orgId)}/orders/${orderId}/start`, {});
 }
 
 export async function recordQc(
@@ -307,22 +176,7 @@ export async function recordQc(
   orderId: string,
   body: { criteria: QcCriterion[]; checkedBy?: string }
 ): Promise<ProductionOrder> {
-  if (USE_MOCK) {
-    const order = mockOrders.find(o => o.id === orderId) as ProductionOrder;
-    const result = body.criteria.every(c => c.result === "pass")
-      ? ("pass" as const)
-      : ("fail" as const);
-    return mockDelay(
-      patchOrder(orderId, {
-        qcStatus: result === "pass" ? "passed" : "quality-hold",
-        qcChecks: [
-          ...order.qcChecks,
-          { criteria: body.criteria, result, checkedBy: body.checkedBy, checkedAt: Date.now() },
-        ],
-      })
-    );
-  }
-  return merPost<ProductionOrder>(`${base(orgId)}/orders/${orderId}/qc`, body);
+    return merPost<ProductionOrder>(`${base(orgId)}/orders/${orderId}/qc`, body);
 }
 
 export async function resolveHold(
@@ -330,16 +184,7 @@ export async function resolveHold(
   orderId: string,
   disposition: HoldDisposition
 ): Promise<ProductionOrder> {
-  if (USE_MOCK) {
-    return mockDelay(
-      patchOrder(orderId, {
-        holdDisposition: disposition,
-        qcStatus: disposition === "accept" ? "passed" : "pending",
-        status: disposition === "scrap" ? "cancelled" : undefined,
-      })
-    );
-  }
-  return merPost<ProductionOrder>(
+    return merPost<ProductionOrder>(
     `${base(orgId)}/orders/${orderId}/resolve-hold`,
     { disposition }
   );
@@ -350,18 +195,7 @@ export async function completeOrder(
   orderId: string,
   producedQuantity: number
 ): Promise<ProductionOrder> {
-  if (USE_MOCK) {
-    const order = mockOrders.find(o => o.id === orderId) as ProductionOrder;
-    return mockDelay(
-      patchOrder(orderId, {
-        status: "completed",
-        producedQuantity,
-        lossQuantity: Math.max(0, order.plannedQuantity - producedQuantity),
-        completedAt: Date.now(),
-      })
-    );
-  }
-  return merPost<ProductionOrder>(`${base(orgId)}/orders/${orderId}/complete`, {
+    return merPost<ProductionOrder>(`${base(orgId)}/orders/${orderId}/complete`, {
     producedQuantity,
   });
 }
@@ -370,8 +204,5 @@ export async function cancelOrder(
   orgId: string,
   orderId: string
 ): Promise<ProductionOrder> {
-  if (USE_MOCK) {
-    return mockDelay(patchOrder(orderId, { status: "cancelled" }));
-  }
-  return merPost<ProductionOrder>(`${base(orgId)}/orders/${orderId}/cancel`, {});
+    return merPost<ProductionOrder>(`${base(orgId)}/orders/${orderId}/cancel`, {});
 }

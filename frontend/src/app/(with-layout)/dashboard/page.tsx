@@ -5,7 +5,7 @@ import Link from "next/link";
 import { Alert, Badge, Card, CardBody, Col, Row, Spinner } from "reactstrap";
 import BreadCrumb from "@/components/Common/BreadCrumb";
 import { MENU_GROUP_LABELS, MODULE_MENUS } from "@/config/module-menus";
-import { USE_MOCK, loadOverview, overviewOrgId, type OverviewData } from "@/lib/mer/overview";
+import { loadOverview, overviewOrgId, type OverviewData } from "@/lib/mer/overview";
 import OnboardingChecklist from "@/components/mer/onboarding/OnboardingChecklist";
 import WorkQueueWidget from "@/components/mer/executive/WorkQueueWidget";
 
@@ -15,8 +15,8 @@ import WorkQueueWidget from "@/components/mer/executive/WorkQueueWidget";
 // overview, reporting-alerts metrics + open alerts, bi-budgeting KPI
 // values) via src/lib/mer/overview.ts — no figure is invented here.
 // When a source fails, the widget area shows the error instead of a
-// fake number; in NEXT_PUBLIC_USE_MOCK mode the composed fixtures of
-// those same libs are used and the page says so. The module hub below
+// fake number. Demo data is seeded into the database (pnpm db:seed).
+// The module hub below
 // still comes from src/config/module-menus.ts (generated from
 // ROUTE_INVENTORY), so it can never drift from the real API surface.
 const GROUP_ORDER = [
@@ -61,12 +61,6 @@ export default function DashboardPage() {
   return (
     <React.Fragment>
       <BreadCrumb title="Tổng quan" pageTitle="MER Admin" />
-      {USE_MOCK && (
-        <Alert color="info" className="py-2">
-          Đang ở chế độ dữ liệu mẫu (NEXT_PUBLIC_USE_MOCK) — các con số dưới đây là fixture của chính các module,
-          không phải số liệu thật.
-        </Alert>
-      )}
       <OnboardingChecklist />
       <WorkQueueWidget />
       {loading && (

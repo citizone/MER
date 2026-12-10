@@ -16,7 +16,6 @@ import {
 import BreadCrumb from "@/components/Common/BreadCrumb";
 import {
   ErrorNotice,
-  MockNotice,
   Pager,
   errText,
   fmtTime,
@@ -83,7 +82,6 @@ const LogsView = () => {
 
   return (
     <React.Fragment>
-      <MockNotice />
       <ErrorNotice error={error} />
       <Row>
         <Col xl={selected ? 7 : 12}>
@@ -218,7 +216,6 @@ const AlertsView = () => {
 
   return (
     <React.Fragment>
-      <MockNotice />
       <ErrorNotice error={error} />
       <Card>
         <CardBody>
@@ -288,7 +285,6 @@ const TimelineView = () => {
 
   return (
     <React.Fragment>
-      <MockNotice />
       <ErrorNotice error={error} />
       <Card>
         <CardBody>

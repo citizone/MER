@@ -17,7 +17,6 @@ import {
 import BreadCrumb from "@/components/Common/BreadCrumb";
 import {
   ErrorNotice,
-  MockNotice,
   Pager,
   SuccessNotice,
   errText,
@@ -119,7 +118,6 @@ const ObjectivesView = ({ onSelect }: { onSelect: (o: OkrObjective) => void }) =
 
   return (
     <React.Fragment>
-      <MockNotice />
       <ErrorNotice error={error} />
       <SuccessNotice message={success} />
       <Card>
@@ -357,7 +355,6 @@ const KeyResultsView = ({ objective }: { objective: OkrObjective | null }) => {
 
   return (
     <React.Fragment>
-      <MockNotice />
       <ErrorNotice error={error} />
       <SuccessNotice message={success} />
       <Card>
@@ -603,7 +600,6 @@ const CyclesView = () => {
 
   return (
     <React.Fragment>
-      <MockNotice />
       <ErrorNotice error={error} />
       <Card>
         <CardBody>
@@ -702,7 +698,6 @@ const DecisionsView = () => {
 
   return (
     <React.Fragment>
-      <MockNotice />
       <ErrorNotice error={error} />
       <SuccessNotice message={success} />
       <Card>

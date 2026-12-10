@@ -1,5 +1,5 @@
 import { Module } from "@nestjs/common";
-import { AuditStore } from "@mer/backend-platform";
+import { AuditStore, registerPersistentStore } from "@mer/backend-platform";
 import { OutboxStore } from "@mer/backend-platform/src/events/outbox";
 import { AuditActivityModule } from "../../../system/modules/audit-activity/audit-activity.module";
 import { HrmPayrollModule } from "../../../people/modules/hrm-payroll/hrm-payroll.module";
@@ -19,9 +19,20 @@ import { AssetsMaintenanceController } from "./presentation/http/assets-maintena
 	providers: [
 		{
 			provide: InMemoryAssetsMaintenanceStore,
-			useFactory: () => new InMemoryAssetsMaintenanceStore(),
+			useFactory: () =>
+				registerPersistentStore(
+					"assets-maintenance:InMemoryAssetsMaintenanceStore",
+					new InMemoryAssetsMaintenanceStore(),
+				),
 		},
-		{ provide: OutboxStore, useFactory: () => new OutboxStore() },
+		{
+			provide: OutboxStore,
+			useFactory: () =>
+				registerPersistentStore(
+					"assets-maintenance:OutboxStore",
+					new OutboxStore(),
+				),
+		},
 		{
 			provide: AssetsMaintenanceService,
 			inject: [

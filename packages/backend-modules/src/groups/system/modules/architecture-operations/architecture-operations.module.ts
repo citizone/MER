@@ -1,5 +1,9 @@
 import { Module } from "@nestjs/common";
-import { MetricsRegistry, TraceStore } from "@mer/backend-platform";
+import {
+	MetricsRegistry,
+	TraceStore,
+	registerPersistentStore,
+} from "@mer/backend-platform";
 import { GetMetricsSnapshot } from "./application/get-metrics";
 import { GetTrace } from "./application/get-trace";
 import { ListModules } from "./application/list-modules";
@@ -10,8 +14,22 @@ import { TracesController } from "./presentation/http/traces.controller";
 @Module({
 	controllers: [TracesController, OperationsController],
 	providers: [
-		{ provide: TraceStore, useFactory: () => new TraceStore() },
-		{ provide: MetricsRegistry, useFactory: () => new MetricsRegistry() },
+		{
+			provide: TraceStore,
+			useFactory: () =>
+				registerPersistentStore(
+					"architecture-operations:TraceStore",
+					new TraceStore(),
+				),
+		},
+		{
+			provide: MetricsRegistry,
+			useFactory: () =>
+				registerPersistentStore(
+					"architecture-operations:MetricsRegistry",
+					new MetricsRegistry(),
+				),
+		},
 		{
 			provide: GetTrace,
 			inject: [TraceStore],

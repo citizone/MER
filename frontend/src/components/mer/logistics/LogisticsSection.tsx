@@ -56,7 +56,6 @@ import {
 } from "@/lib/mer/logistics";
 import {
   ErrorNotice,
-  MockNotice,
   Pager,
   SuccessNotice,
   errText,
@@ -102,7 +101,7 @@ const statusColor = (status: string): string => {
 // COD is reconciled against what delivered shipments collected.
 // Rate tables, promises and carrier services are POST-only in the
 // backend API (no list endpoint) — their screens are the create forms
-// plus, in mock mode, the rows created this session.
+// plus the rows created this session (from real API responses).
 // ─────────────────────────────────────────────────────────────────────────────
 
 const CarriersView = () => {
@@ -208,7 +207,6 @@ const CarriersView = () => {
 
   return (
     <React.Fragment>
-      <MockNotice />
       <ErrorNotice error={error} />
       <SuccessNotice message={notice} />
       <Row>
@@ -310,7 +308,7 @@ const CarriersView = () => {
               <p className="text-muted">
                 API hiện chỉ có endpoint tạo dịch vụ (không có endpoint đọc danh
                 sách) — bảng dưới đây hiển thị các dịch vụ đã tạo trong phiên
-                (chế độ mock). Kiểm chứng dịch vụ qua công cụ báo giá.
+                (từ phản hồi API thật). Kiểm chứng dịch vụ qua công cụ báo giá.
               </p>
               <Table responsive className="align-middle mb-0">
                 <thead>
@@ -479,7 +477,6 @@ const RateTablesView = () => {
 
   return (
     <React.Fragment>
-      <MockNotice />
       <ErrorNotice error={error} />
       <SuccessNotice message={notice} />
       <Row>
@@ -625,7 +622,7 @@ const RateTablesView = () => {
         <Col xl={7}>
           <Card>
             <CardBody>
-              <h5 className="card-title">Dòng giá đã tạo trong phiên (mock)</h5>
+              <h5 className="card-title">Dòng giá đã tạo trong phiên</h5>
               <Table responsive className="align-middle mb-0">
                 <thead>
                   <tr>
@@ -707,7 +704,6 @@ const PromisesView = () => {
 
   return (
     <React.Fragment>
-      <MockNotice />
       <ErrorNotice error={error} />
       <SuccessNotice message={notice} />
       <Row>
@@ -718,7 +714,7 @@ const PromisesView = () => {
               <p className="text-muted">
                 Cam kết theo hãng + vùng được đính kèm vào kết quả báo giá để
                 hiển thị cho khách. API là POST-only — danh sách bên phải là các
-                cam kết đã tạo trong phiên (chế độ mock).
+                cam kết đã tạo trong phiên (từ phản hồi API thật).
               </p>
               <Form onSubmit={create}>
                 <FormGroup>
@@ -775,7 +771,7 @@ const PromisesView = () => {
         <Col xl={7}>
           <Card>
             <CardBody>
-              <h5 className="card-title">Cam kết đã tạo trong phiên (mock)</h5>
+              <h5 className="card-title">Cam kết đã tạo trong phiên</h5>
               <Table responsive className="align-middle mb-0">
                 <thead>
                   <tr>
@@ -859,7 +855,6 @@ const RateQuotesView = () => {
 
   return (
     <React.Fragment>
-      <MockNotice />
       <ErrorNotice error={error} />
       <Row>
         <Col xl={4}>
@@ -1106,7 +1101,6 @@ const ShipmentsView = () => {
 
   return (
     <React.Fragment>
-      <MockNotice />
       <ErrorNotice error={error} />
       <SuccessNotice message={notice} />
       <Card>
@@ -1366,7 +1360,6 @@ const TrackingView = () => {
 
   return (
     <React.Fragment>
-      <MockNotice />
       <ErrorNotice error={error} />
       <Card>
         <CardBody>
@@ -1498,7 +1491,6 @@ const LabelBatchesView = () => {
 
   return (
     <React.Fragment>
-      <MockNotice />
       <ErrorNotice error={error} />
       <SuccessNotice message={notice} />
       <Row>
@@ -1679,7 +1671,6 @@ const CodReconciliationsView = () => {
 
   return (
     <React.Fragment>
-      <MockNotice />
       <ErrorNotice error={error} />
       <SuccessNotice message={notice} />
       <Row>
@@ -1917,7 +1908,6 @@ const RoutingRulesView = () => {
 
   return (
     <React.Fragment>
-      <MockNotice />
       <ErrorNotice error={error} />
       <SuccessNotice message={notice} />
       <Row>

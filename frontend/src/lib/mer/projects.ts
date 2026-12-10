@@ -2,7 +2,6 @@ import {
   merGet,
   merPatch,
   merPost,
-  USE_MOCK,
   type PageResult,
 } from "./api";
 import { getDefaultOrgId } from "./auth";
@@ -22,7 +21,6 @@ import { getDefaultOrgId } from "./auth";
 // this module into just two submenus (projects, tasks); milestones,
 // time logs and the budget report live inside them.
 //
-// Mock fallback follows the foundation convention (NEXT_PUBLIC_USE_MOCK).
 // ─────────────────────────────────────────────────────────────────────────────
 
 export type ProjectStatus = "planned" | "active" | "completed" | "cancelled";
@@ -143,101 +141,10 @@ async function listOf<T>(path: string, params: Record<string, unknown> = {}): Pr
   return Array.isArray(data) ? data : (data?.items ?? []);
 }
 
-const mockDelay = <T,>(value: T): Promise<T> =>
-  new Promise(resolve => setTimeout(() => resolve(value), 150));
-
-function mockPage<T>(all: T[], page = 1, pageSize = 20): PageResult<T> {
-  const total = all.length;
-  return {
-    items: all.slice((page - 1) * pageSize, page * pageSize),
-    total,
-    page,
-    pageSize,
-    totalPages: Math.max(1, Math.ceil(total / pageSize)),
-  };
-}
-
-// ── Mock fixtures (USE_MOCK only) ──────────────────────────────────────────
 const PROJECT_ID = "d1111111-1111-4111-8111-111111111111";
 const MILESTONE_ID = "d2222222-2222-4222-8222-222222222222";
 const TASK_ID = "d3333333-3333-4333-8333-333333333333";
 const EMP_ID = "b3333333-3333-4333-8333-333333333333";
-
-let mockProjects: Project[] = [
-  {
-    id: PROJECT_ID,
-    tenantId: "mock",
-    code: "PRJ-ERP",
-    name: "Triển khai MER tại chuỗi Minh Anh",
-    description: "Giai đoạn 1: POS + tồn kho cho 3 cửa hàng.",
-    status: "active",
-    budget: 120000000,
-    hourlyRate: 150000,
-    startsAt: 1733000000000,
-    createdAt: 1732900000000,
-    updatedAt: 1733600000000,
-  },
-];
-
-let mockMilestones: Milestone[] = [
-  {
-    id: MILESTONE_ID,
-    tenantId: "mock",
-    projectId: PROJECT_ID,
-    name: "Go-live cửa hàng 1",
-    dueDate: 1736200000000,
-    status: "open",
-    createdAt: 1733000000000,
-    updatedAt: 1733000000000,
-  },
-];
-
-let mockTasks: ProjectTask[] = [
-  {
-    id: TASK_ID,
-    tenantId: "mock",
-    projectId: PROJECT_ID,
-    milestoneId: MILESTONE_ID,
-    title: "Nhập dữ liệu sản phẩm ban đầu",
-    assigneeId: EMP_ID,
-    assigneeType: "employee",
-    status: "in-progress",
-    priority: "high",
-    dueDate: 1735000000000,
-    estimatedMinutes: 480,
-    createdAt: 1733100000000,
-    updatedAt: 1733600000000,
-  },
-  {
-    id: "d3434343-4343-4434-8434-343434343434",
-    tenantId: "mock",
-    projectId: PROJECT_ID,
-    title: "Đào tạo thu ngân ca 1",
-    assigneeType: "employee",
-    status: "todo",
-    priority: "medium",
-    estimatedMinutes: 240,
-    createdAt: 1733100000000,
-    updatedAt: 1733100000000,
-  },
-];
-
-let mockLogs: TimeLog[] = [
-  {
-    id: "d4444444-4444-4444-8444-444444444444",
-    tenantId: "mock",
-    taskId: TASK_ID,
-    projectId: PROJECT_ID,
-    workerId: EMP_ID,
-    workerType: "employee",
-    minutes: 240,
-    date: "2026-12-07",
-    note: "Nhập 60% danh mục",
-    hourlyRate: 150000,
-    cost: 600000,
-    createdAt: 1733600000000,
-  },
-];
 
 // ── Projects (+ milestones + budget report) ────────────────────────────────
 export interface ProjectBody {
@@ -257,52 +164,21 @@ export async function listProjects(
   page = 1,
   pageSize = 20
 ): Promise<PageResult<Project>> {
-  if (USE_MOCK) {
-    const q = (filter.search ?? "").toLowerCase();
-    return mockDelay(
-      mockPage(
-        mockProjects.filter(
-          p =>
-            (!filter.status || p.status === filter.status) &&
-            (!q ||
-              p.name.toLowerCase().includes(q) ||
-              p.code.toLowerCase().includes(q))
-        ),
-        page,
-        pageSize
-      )
-    );
-  }
-  return pageOf<Project>(base(orgId), { ...filter, page, pageSize });
+    return pageOf<Project>(base(orgId), { ...filter, page, pageSize });
 }
 
 export async function getProject(
   orgId: string,
   projectId: string
 ): Promise<Project> {
-  if (USE_MOCK) {
-    return mockDelay(mockProjects.find(p => p.id === projectId) as Project);
-  }
-  return merGet<Project>(`${base(orgId)}/${projectId}`);
+    return merGet<Project>(`${base(orgId)}/${projectId}`);
 }
 
 export async function createProject(
   orgId: string,
   body: ProjectBody
 ): Promise<Project> {
-  if (USE_MOCK) {
-    const project: Project = {
-      id: `d1000000-0000-4000-8000-${String(mockProjects.length + 1).padStart(12, "0")}`,
-      tenantId: "mock",
-      ...body,
-      status: "planned",
-      createdAt: Date.now(),
-      updatedAt: Date.now(),
-    };
-    mockProjects = [...mockProjects, project];
-    return mockDelay(project);
-  }
-  return merPost<Project>(base(orgId), body);
+    return merPost<Project>(base(orgId), body);
 }
 
 export async function updateProject(
@@ -310,66 +186,28 @@ export async function updateProject(
   projectId: string,
   body: Partial<ProjectBody> & { status?: ProjectStatus }
 ): Promise<Project> {
-  if (USE_MOCK) {
-    mockProjects = mockProjects.map(p =>
-      p.id === projectId ? { ...p, ...body, updatedAt: Date.now() } : p
-    );
-    return mockDelay(mockProjects.find(p => p.id === projectId) as Project);
-  }
-  return merPatch<Project>(`${base(orgId)}/${projectId}`, body);
+    return merPatch<Project>(`${base(orgId)}/${projectId}`, body);
 }
 
 export async function completeProject(
   orgId: string,
   projectId: string
 ): Promise<Project> {
-  if (USE_MOCK) {
-    mockProjects = mockProjects.map(p =>
-      p.id === projectId
-        ? { ...p, status: "completed" as const, completedAt: Date.now(), updatedAt: Date.now() }
-        : p
-    );
-    return mockDelay(mockProjects.find(p => p.id === projectId) as Project);
-  }
-  return merPost<Project>(`${base(orgId)}/${projectId}/complete`, {});
+    return merPost<Project>(`${base(orgId)}/${projectId}/complete`, {});
 }
 
 export async function getProjectReport(
   orgId: string,
   projectId: string
 ): Promise<ProjectReport> {
-  if (USE_MOCK) {
-    const project = mockProjects.find(p => p.id === projectId) as Project;
-    const tasks = mockTasks.filter(t => t.projectId === projectId);
-    const logs = mockLogs.filter(l => l.projectId === projectId);
-    const totalCost = logs.reduce((s, l) => s + l.cost, 0);
-    const completed = tasks.filter(t => t.status === "done").length;
-    return mockDelay({
-      projectId,
-      code: project.code,
-      status: project.status,
-      taskCount: tasks.length,
-      completedTaskCount: completed,
-      progressPercent: tasks.length ? Math.round((completed / tasks.length) * 1000) / 10 : 0,
-      totalLoggedMinutes: logs.reduce((s, l) => s + l.minutes, 0),
-      totalCost,
-      budget: project.budget,
-      budgetUsedPercent:
-        project.budget > 0 ? Math.round((totalCost / project.budget) * 1000) / 10 : 0,
-      remainingBudget: project.budget - totalCost,
-    });
-  }
-  return merGet<ProjectReport>(`${base(orgId)}/${projectId}/report`);
+    return merGet<ProjectReport>(`${base(orgId)}/${projectId}/report`);
 }
 
 export async function listMilestones(
   orgId: string,
   projectId: string
 ): Promise<Milestone[]> {
-  if (USE_MOCK) {
-    return mockDelay(mockMilestones.filter(m => m.projectId === projectId));
-  }
-  return listOf<Milestone>(`${base(orgId)}/${projectId}/milestones`);
+    return listOf<Milestone>(`${base(orgId)}/${projectId}/milestones`);
 }
 
 export async function createMilestone(
@@ -377,20 +215,7 @@ export async function createMilestone(
   projectId: string,
   body: { name: string; dueDate?: number }
 ): Promise<Milestone> {
-  if (USE_MOCK) {
-    const milestone: Milestone = {
-      id: `d2000000-0000-4000-8000-${String(mockMilestones.length + 1).padStart(12, "0")}`,
-      tenantId: "mock",
-      projectId,
-      ...body,
-      status: "open",
-      createdAt: Date.now(),
-      updatedAt: Date.now(),
-    };
-    mockMilestones = [...mockMilestones, milestone];
-    return mockDelay(milestone);
-  }
-  return merPost<Milestone>(`${base(orgId)}/${projectId}/milestones`, body);
+    return merPost<Milestone>(`${base(orgId)}/${projectId}/milestones`, body);
 }
 
 export async function completeMilestone(
@@ -398,13 +223,7 @@ export async function completeMilestone(
   projectId: string,
   milestoneId: string
 ): Promise<Milestone> {
-  if (USE_MOCK) {
-    mockMilestones = mockMilestones.map(m =>
-      m.id === milestoneId ? { ...m, status: "done" as const, updatedAt: Date.now() } : m
-    );
-    return mockDelay(mockMilestones.find(m => m.id === milestoneId) as Milestone);
-  }
-  return merPost<Milestone>(
+    return merPost<Milestone>(
     `${base(orgId)}/${projectId}/milestones/${milestoneId}/complete`,
     {}
   );
@@ -428,28 +247,11 @@ export async function listTasks(
   page = 1,
   pageSize = 20
 ): Promise<PageResult<ProjectTask>> {
-  if (USE_MOCK) {
-    return mockDelay(
-      mockPage(
-        mockTasks.filter(
-          t =>
-            (!filter.projectId || t.projectId === filter.projectId) &&
-            (!filter.assigneeId || t.assigneeId === filter.assigneeId) &&
-            (!filter.status || t.status === filter.status)
-        ),
-        page,
-        pageSize
-      )
-    );
-  }
-  return pageOf<ProjectTask>(`${base(orgId)}/tasks`, { ...filter, page, pageSize });
+    return pageOf<ProjectTask>(`${base(orgId)}/tasks`, { ...filter, page, pageSize });
 }
 
 export async function getTask(orgId: string, taskId: string): Promise<ProjectTask> {
-  if (USE_MOCK) {
-    return mockDelay(mockTasks.find(t => t.id === taskId) as ProjectTask);
-  }
-  return merGet<ProjectTask>(`${base(orgId)}/tasks/${taskId}`);
+    return merGet<ProjectTask>(`${base(orgId)}/tasks/${taskId}`);
 }
 
 export async function createTask(
@@ -457,22 +259,7 @@ export async function createTask(
   projectId: string,
   body: TaskBody
 ): Promise<ProjectTask> {
-  if (USE_MOCK) {
-    const task: ProjectTask = {
-      id: `d3000000-0000-4000-8000-${String(mockTasks.length + 1).padStart(12, "0")}`,
-      tenantId: "mock",
-      projectId,
-      ...body,
-      assigneeType: body.assigneeType ?? "employee",
-      status: "todo",
-      priority: body.priority ?? "medium",
-      createdAt: Date.now(),
-      updatedAt: Date.now(),
-    };
-    mockTasks = [...mockTasks, task];
-    return mockDelay(task);
-  }
-  return merPost<ProjectTask>(`${base(orgId)}/${projectId}/tasks`, body);
+    return merPost<ProjectTask>(`${base(orgId)}/${projectId}/tasks`, body);
 }
 
 export async function setTaskStatus(
@@ -480,20 +267,7 @@ export async function setTaskStatus(
   taskId: string,
   status: TaskStatus
 ): Promise<ProjectTask> {
-  if (USE_MOCK) {
-    mockTasks = mockTasks.map(t =>
-      t.id === taskId
-        ? {
-            ...t,
-            status,
-            completedAt: status === "done" ? Date.now() : t.completedAt,
-            updatedAt: Date.now(),
-          }
-        : t
-    );
-    return mockDelay(mockTasks.find(t => t.id === taskId) as ProjectTask);
-  }
-  return merPost<ProjectTask>(`${base(orgId)}/tasks/${taskId}/status`, { status });
+    return merPost<ProjectTask>(`${base(orgId)}/tasks/${taskId}/status`, { status });
 }
 
 export interface TimeLogBody {
@@ -509,10 +283,7 @@ export async function listTimeLogs(
   orgId: string,
   taskId: string
 ): Promise<TimeLog[]> {
-  if (USE_MOCK) {
-    return mockDelay(mockLogs.filter(l => l.taskId === taskId));
-  }
-  return listOf<TimeLog>(`${base(orgId)}/tasks/${taskId}/time-logs`);
+    return listOf<TimeLog>(`${base(orgId)}/tasks/${taskId}/time-logs`);
 }
 
 export async function logTime(
@@ -520,26 +291,5 @@ export async function logTime(
   taskId: string,
   body: TimeLogBody
 ): Promise<TimeLog> {
-  if (USE_MOCK) {
-    const task = mockTasks.find(t => t.id === taskId) as ProjectTask;
-    const project = mockProjects.find(p => p.id === task.projectId);
-    const rate = body.hourlyRate ?? project?.hourlyRate ?? 0;
-    const log: TimeLog = {
-      id: `d4000000-0000-4000-8000-${String(mockLogs.length + 1).padStart(12, "0")}`,
-      tenantId: "mock",
-      taskId,
-      projectId: task.projectId,
-      workerId: body.workerId,
-      workerType: body.workerType ?? "employee",
-      minutes: body.minutes,
-      date: body.date,
-      note: body.note,
-      hourlyRate: rate,
-      cost: Math.round((body.minutes / 60) * rate),
-      createdAt: Date.now(),
-    };
-    mockLogs = [...mockLogs, log];
-    return mockDelay(log);
-  }
-  return merPost<TimeLog>(`${base(orgId)}/tasks/${taskId}/time-logs`, body);
+    return merPost<TimeLog>(`${base(orgId)}/tasks/${taskId}/time-logs`, body);
 }

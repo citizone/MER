@@ -7,6 +7,7 @@
  * for the group taxonomy.
  */
 export { CatalogModule } from "./modules/catalog/catalog.module";
+export { ManageProducts } from "./modules/catalog/application/manage-products";
 export { PRODUCT_LIST_PERMISSION } from "./modules/catalog/presentation/http/permission";
 export {
 	ProductSeoModule,

@@ -1,5 +1,5 @@
 import { Module } from "@nestjs/common";
-import { AuditStore } from "@mer/backend-platform";
+import { AuditStore, registerPersistentStore } from "@mer/backend-platform";
 import { OutboxStore } from "@mer/backend-platform/src/events/outbox";
 import { AuditActivityModule } from "../audit-activity/audit-activity.module";
 import { ProjectsTasksModule } from "../../../operations/modules/projects-tasks/projects-tasks.module";
@@ -20,9 +20,20 @@ import { AutomationApiController } from "./presentation/http/automation-api.cont
 	providers: [
 		{
 			provide: InMemoryAutomationApiStore,
-			useFactory: () => new InMemoryAutomationApiStore(),
+			useFactory: () =>
+				registerPersistentStore(
+					"automation-api:InMemoryAutomationApiStore",
+					new InMemoryAutomationApiStore(),
+				),
 		},
-		{ provide: OutboxStore, useFactory: () => new OutboxStore() },
+		{
+			provide: OutboxStore,
+			useFactory: () =>
+				registerPersistentStore(
+					"automation-api:OutboxStore",
+					new OutboxStore(),
+				),
+		},
 		{
 			provide: AutomationApiService,
 			inject: [

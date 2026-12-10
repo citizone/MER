@@ -1,5 +1,5 @@
 import { Module } from "@nestjs/common";
-import { AuditStore } from "@mer/backend-platform";
+import { AuditStore, registerPersistentStore } from "@mer/backend-platform";
 import { OutboxStore } from "@mer/backend-platform/src/events/outbox";
 import { FinanceReceivablesModule } from "../../../finance/modules/finance-receivables/finance-receivables.module";
 import { FinanceReceivablesService } from "../../../finance/modules/finance-receivables/application/finance-receivables.service";
@@ -25,9 +25,20 @@ import { SupplierPortalController } from "./presentation/http/supplier-portal.co
 	providers: [
 		{
 			provide: InMemorySupplierPortalStore,
-			useFactory: () => new InMemorySupplierPortalStore(),
+			useFactory: () =>
+				registerPersistentStore(
+					"supplier-portal:InMemorySupplierPortalStore",
+					new InMemorySupplierPortalStore(),
+				),
 		},
-		{ provide: OutboxStore, useFactory: () => new OutboxStore() },
+		{
+			provide: OutboxStore,
+			useFactory: () =>
+				registerPersistentStore(
+					"supplier-portal:OutboxStore",
+					new OutboxStore(),
+				),
+		},
 		{
 			provide: SupplierPortalService,
 			inject: [

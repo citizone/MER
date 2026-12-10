@@ -41,8 +41,8 @@ chứng test; mục này nằm trong checklist ở [08](08-accessibility-qa.md).
   token Bearer gắn qua interceptor của API client, không ghi vào
   localStorage bởi code MER (redux-persist của template chỉ dùng cho state
   giao diện của template).
-- Chế độ mock (`NEXT_PUBLIC_USE_MOCK=true`) dùng fixture cục bộ trong
-  `lib/mer/*.ts`, chỉ phục vụ phát triển màn hình.
+- Không có chế độ mock: admin luôn gọi API thật; dữ liệu demo được
+  seed vào database bằng `pnpm db:seed`.
 
 ## 3. PWA & offline — CHƯA triển khai (kiểm chứng trong code)
 

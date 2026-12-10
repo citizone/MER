@@ -18,7 +18,6 @@ import {
 import BreadCrumb from "@/components/Common/BreadCrumb";
 import {
   ErrorNotice,
-  MockNotice,
   Pager,
   SuccessNotice,
   errText,
@@ -91,7 +90,6 @@ const CentersView = () => {
 
   return (
     <React.Fragment>
-      <MockNotice />
       {error && <ErrorNotice error={error} />}
       {success && <SuccessNotice message={success} />}
       <Row>
@@ -248,7 +246,6 @@ const SerialsView = () => {
 
   return (
     <React.Fragment>
-      <MockNotice />
       {error && <ErrorNotice error={error} />}
       {success && <SuccessNotice message={success} />}
       <Row>
@@ -499,7 +496,6 @@ const LookupView = () => {
 
   return (
     <React.Fragment>
-      <MockNotice />
       {error && <ErrorNotice error={error} />}
       <Card>
         <CardBody>
@@ -619,7 +615,6 @@ const PacksView = () => {
 
   return (
     <React.Fragment>
-      <MockNotice />
       {error && <ErrorNotice error={error} />}
       {success && <SuccessNotice message={success} />}
       <Row>
@@ -813,7 +808,6 @@ const ClaimsView = () => {
 
   return (
     <React.Fragment>
-      <MockNotice />
       {error && <ErrorNotice error={error} />}
       {success && <SuccessNotice message={success} />}
       <Row>
@@ -1229,7 +1223,6 @@ const TicketsView = () => {
 
   return (
     <React.Fragment>
-      <MockNotice />
       {error && <ErrorNotice error={error} />}
       {success && <SuccessNotice message={success} />}
       <Row>
@@ -1501,7 +1494,6 @@ const PolicyView = () => {
 
   return (
     <React.Fragment>
-      <MockNotice />
       {error && <ErrorNotice error={error} />}
       {success && <SuccessNotice message={success} />}
       <Row>

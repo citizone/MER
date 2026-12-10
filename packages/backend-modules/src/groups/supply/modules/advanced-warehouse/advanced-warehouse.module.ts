@@ -1,5 +1,5 @@
 import { Module } from "@nestjs/common";
-import { AuditStore } from "@mer/backend-platform";
+import { AuditStore, registerPersistentStore } from "@mer/backend-platform";
 import { OutboxStore } from "@mer/backend-platform/src/events/outbox";
 import { AuditActivityModule } from "../../../system/modules/audit-activity/audit-activity.module";
 import { CatalogInventoryModule } from "../catalog-inventory/catalog-inventory.module";
@@ -21,9 +21,20 @@ import { AdvancedWarehouseController } from "./presentation/http/advanced-wareho
 	providers: [
 		{
 			provide: InMemoryAdvancedWarehouseStore,
-			useFactory: () => new InMemoryAdvancedWarehouseStore(),
+			useFactory: () =>
+				registerPersistentStore(
+					"advanced-warehouse:InMemoryAdvancedWarehouseStore",
+					new InMemoryAdvancedWarehouseStore(),
+				),
 		},
-		{ provide: OutboxStore, useFactory: () => new OutboxStore() },
+		{
+			provide: OutboxStore,
+			useFactory: () =>
+				registerPersistentStore(
+					"advanced-warehouse:OutboxStore",
+					new OutboxStore(),
+				),
+		},
 		{
 			provide: AdvancedWarehouseService,
 			inject: [

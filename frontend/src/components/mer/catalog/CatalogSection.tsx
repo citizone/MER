@@ -18,7 +18,6 @@ import {
 import BreadCrumb from "@/components/Common/BreadCrumb";
 import {
   ErrorNotice,
-  MockNotice,
   Pager,
   SuccessNotice,
   errText,
@@ -141,7 +140,6 @@ const ProductsView = () => {
 
   return (
     <React.Fragment>
-      <MockNotice />
       {error && <ErrorNotice error={error} />}
       {success && <SuccessNotice message={success} />}
       <Row>
@@ -795,7 +793,6 @@ const SearchView = () => {
 
   return (
     <React.Fragment>
-      <MockNotice />
       {error && <ErrorNotice error={error} />}
       <Row>
         <Col xl={4}>
@@ -930,7 +927,6 @@ const FacetsView = () => {
 
   return (
     <React.Fragment>
-      <MockNotice />
       {error && <ErrorNotice error={error} />}
       <Card>
         <CardBody>
@@ -1019,7 +1015,6 @@ const SkuRulesView = () => {
 
   return (
     <React.Fragment>
-      <MockNotice />
       {error && <ErrorNotice error={error} />}
       {success && <SuccessNotice message={success} />}
       <Row>

@@ -17,7 +17,6 @@ import {
 import BreadCrumb from "@/components/Common/BreadCrumb";
 import {
   ErrorNotice,
-  MockNotice,
   Pager,
   SuccessNotice,
   errText,
@@ -219,7 +218,6 @@ const TenantsView = ({ onSelectTenant }: { onSelectTenant: (tenant: PlatformTena
 
   return (
     <React.Fragment>
-      <MockNotice />
       <ErrorNotice error={error} />
       <SuccessNotice message={success} />
       <Card>
@@ -426,7 +424,6 @@ const BrandingView = ({ tenant }: { tenant: PlatformTenant | null }) => {
 
   return (
     <React.Fragment>
-      <MockNotice />
       <ErrorNotice error={error} />
       <SuccessNotice message={success} />
       <Card>

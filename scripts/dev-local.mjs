@@ -106,7 +106,6 @@ const children = [
 		env: {
 			...baseEnv,
 			NEXT_PUBLIC_MER_API_URL: `http://localhost:${API_PORT}/api/v1`,
-			NEXT_PUBLIC_USE_MOCK: "false",
 		},
 	},
 ];

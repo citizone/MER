@@ -31,8 +31,8 @@ no logins, no writes, no database access.
 ## 2. Manual — frontend route sweep (needs a browser + a test account)
 
 With a non-production (or read-only operator) account, open each route
-and confirm it renders real data (or the honest mock notice when
-`NEXT_PUBLIC_USE_MOCK=true`), with no console errors:
+and confirm it renders real data (or an honest empty/error state),
+with no console errors:
 
 - [ ] `/dashboard` — overview widgets load (sales, attention list, KPI, OKR/budget)
 - [ ] `/modules/catalog-inventory/balances` and the 8 Batch-10 screens (`lots`, `expiry-thresholds`, `expiry-report`, `fefo-suggestion`, `expiry-scan`, `label-templates`, `label-print-jobs`, `barcodes`)

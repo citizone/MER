@@ -1,5 +1,5 @@
 import { Module } from "@nestjs/common";
-import { AuditStore } from "@mer/backend-platform";
+import { AuditStore, registerPersistentStore } from "@mer/backend-platform";
 import { AuditActivityModule } from "../audit-activity/audit-activity.module";
 import { AccountingModule } from "../../../finance/modules/accounting/accounting.module";
 import { AccountingService } from "../../../finance/modules/accounting/application/accounting.service";
@@ -19,7 +19,11 @@ import { MultiCompanyController } from "./presentation/http/multi-company.contro
 	providers: [
 		{
 			provide: InMemoryMultiCompanyStore,
-			useFactory: () => new InMemoryMultiCompanyStore(),
+			useFactory: () =>
+				registerPersistentStore(
+					"multi-company:InMemoryMultiCompanyStore",
+					new InMemoryMultiCompanyStore(),
+				),
 		},
 		{
 			provide: MultiCompanyService,

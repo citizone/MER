@@ -1,9 +1,4 @@
-//Include Both Helper File with needed methods
-import { getFirebaseBackend } from "../../../helpers/firebase_helper";
-import {
-  postFakeRegister,
-  postJwtRegister,
-} from "../../../helpers/fakebackend_helper";
+import { registerAccount } from "../../../lib/mer/auth";
 
 // action
 import {
@@ -12,32 +7,20 @@ import {
   resetRegisterFlagChange,
 } from "./reducer";
 
-// initialize relavant method of both Auth
-const fireBaseBackend: any = getFirebaseBackend();
-
-// Is user register successfull then direct plot user in redux.
+// MER: registration goes through the real user-accounts API
+// (src/lib/mer/auth.ts); the account starts pending activation.
+// There is no fake backend.
 export const registerUser = (user: any) => async (dispatch: any) => {
   try {
-    let response;
-
-    if (process.env.NEXT_PUBLIC_DEFAULTAUTH === "firebase") {
-      response = fireBaseBackend.registerUser(user.email, user.password);
-      // yield put(registerUserSuccessful(response));
-    } else if (process.env.NEXT_PUBLIC_DEFAULTAUTH === "jwt") {
-      response = postJwtRegister("/post-jwt-register", user);
-      // yield put(registerUserSuccessful(response));
-    } else if (process.env.REACT_APP_API_URL) {
-      response = postFakeRegister(user);
-      const data: any = await response;
-
-      if (data.message === "success") {
-        dispatch(registerUserSuccessful(data));
-      } else {
-        dispatch(registerUserFailed(data));
-      }
-    }
+    const data = await registerAccount({
+      displayName: user.displayName || user.username || user.email,
+      email: user.email,
+      password: user.password,
+      orgId: user.orgId,
+    });
+    dispatch(registerUserSuccessful(data as any));
   } catch (error: any) {
-    dispatch(registerUserFailed(error));
+    dispatch(registerUserFailed(error?.message || error));
   }
 };
 

@@ -1,5 +1,5 @@
 import { Module } from "@nestjs/common";
-import { AuditStore } from "@mer/backend-platform";
+import { AuditStore, registerPersistentStore } from "@mer/backend-platform";
 import { OutboxStore } from "@mer/backend-platform/src/events/outbox";
 import { AuditActivityModule } from "../../../system/modules/audit-activity/audit-activity.module";
 import { CustomerCrmModule } from "../customer-crm/customer-crm.module";
@@ -33,9 +33,20 @@ import { B2bSalesController } from "./presentation/http/b2b-sales.controller";
 	providers: [
 		{
 			provide: InMemoryB2bSalesStore,
-			useFactory: () => new InMemoryB2bSalesStore(),
+			useFactory: () =>
+				registerPersistentStore(
+					"b2b-sales:InMemoryB2bSalesStore",
+					new InMemoryB2bSalesStore(),
+				),
 		},
-		{ provide: OutboxStore, useFactory: () => new OutboxStore() },
+		{
+			provide: OutboxStore,
+			useFactory: () =>
+				registerPersistentStore(
+					"b2b-sales:OutboxStore",
+					new OutboxStore(),
+				),
+		},
 		{
 			provide: B2bSalesService,
 			inject: [

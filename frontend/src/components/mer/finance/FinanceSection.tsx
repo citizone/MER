@@ -64,7 +64,6 @@ import {
 } from "@/lib/mer/finance";
 import {
   ErrorNotice,
-  MockNotice,
   Pager,
   SuccessNotice,
   errText,
@@ -258,7 +257,6 @@ const DocumentsView = ({
 
   return (
     <React.Fragment>
-      <MockNotice />
       <ErrorNotice error={error} />
       <SuccessNotice message={notice} />
       <Row>
@@ -577,7 +575,6 @@ const PaymentsView = () => {
 
   return (
     <React.Fragment>
-      <MockNotice />
       <ErrorNotice error={error} />
       <Card>
         <CardBody>
@@ -741,7 +738,6 @@ const AgingView = () => {
 
   return (
     <React.Fragment>
-      <MockNotice />
       <ErrorNotice error={error} />
       <Card>
         <CardBody>
@@ -904,7 +900,6 @@ const BankReconciliationView = () => {
 
   return (
     <React.Fragment>
-      <MockNotice />
       <ErrorNotice error={error} />
       <SuccessNotice message={notice} />
       <Row>
@@ -1154,7 +1149,6 @@ const InstallmentsView = () => {
 
   return (
     <React.Fragment>
-      <MockNotice />
       <ErrorNotice error={error} />
       <SuccessNotice message={notice} />
       <Row>
@@ -1572,7 +1566,6 @@ const DebtRemindersView = () => {
 
   return (
     <React.Fragment>
-      <MockNotice />
       <ErrorNotice error={error} />
       <SuccessNotice message={notice} />
       <Row>
@@ -1847,7 +1840,6 @@ const AgencyPartnersView = () => {
 
   return (
     <React.Fragment>
-      <MockNotice />
       <ErrorNotice error={error} />
       <SuccessNotice message={notice} />
       <Row>
@@ -2081,7 +2073,6 @@ const AgencyCollectionsView = () => {
 
   return (
     <React.Fragment>
-      <MockNotice />
       <ErrorNotice error={error} />
       <SuccessNotice message={notice} />
       <Row>
@@ -2308,7 +2299,6 @@ const AgencySettlementsView = () => {
 
   return (
     <React.Fragment>
-      <MockNotice />
       <ErrorNotice error={error} />
       <SuccessNotice message={notice} />
       <Row>

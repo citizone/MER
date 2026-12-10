@@ -49,7 +49,6 @@ thuộc tính ARIA của Bootstrap.
 |---|---|
 | `ModuleOverview` | Trang đích của module: bản đồ submenu theo kind |
 | `ModulePlaceholder` | **Empty state chuẩn**: module chưa có màn hình riêng → hiện bản đồ endpoint thật (method, path, quyền), không bịa dữ liệu |
-| `shared.tsx` — `MockNotice` | Báo đang ở chế độ mock (`NEXT_PUBLIC_USE_MOCK=true`) |
 | `shared.tsx` — `ErrorNotice` / `SuccessNotice` | **Error/success state chuẩn**: Alert danger/success từ envelope lỗi ARCH-03 |
 | `shared.tsx` — `Pager` | Phân trang cho `PaginatedResult` (Tổng N bản ghi · trang x/y, Trước/Sau) |
 | `shared.tsx` — `fmtVnd`, `fmtNum`, `fmtTime`, `errText`, `useOrgId` | Định dạng vi-VN + trích thông điệp lỗi |

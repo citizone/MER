@@ -1,5 +1,5 @@
 import { Module } from "@nestjs/common";
-import { AuditStore } from "@mer/backend-platform";
+import { AuditStore, registerPersistentStore } from "@mer/backend-platform";
 import { OutboxStore } from "@mer/backend-platform/src/events/outbox";
 import { AccountingModule } from "../../../finance/modules/accounting/accounting.module";
 import { AccountingService } from "../../../finance/modules/accounting/application/accounting.service";
@@ -30,9 +30,20 @@ import { BiBudgetingController } from "./presentation/http/bi-budgeting.controll
 	providers: [
 		{
 			provide: InMemoryBiBudgetingStore,
-			useFactory: () => new InMemoryBiBudgetingStore(),
+			useFactory: () =>
+				registerPersistentStore(
+					"bi-budgeting:InMemoryBiBudgetingStore",
+					new InMemoryBiBudgetingStore(),
+				),
 		},
-		{ provide: OutboxStore, useFactory: () => new OutboxStore() },
+		{
+			provide: OutboxStore,
+			useFactory: () =>
+				registerPersistentStore(
+					"bi-budgeting:OutboxStore",
+					new OutboxStore(),
+				),
+		},
 		{
 			provide: BiBudgetingService,
 			inject: [

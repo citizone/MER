@@ -35,7 +35,6 @@ import {
 import type { PageResult } from "@/lib/mer/api";
 import {
   ErrorNotice,
-  MockNotice,
   Pager,
   SuccessNotice,
   errText,
@@ -168,7 +167,6 @@ const DocumentsView = () => {
 
   return (
     <React.Fragment>
-      <MockNotice />
       <ErrorNotice error={error} />
       <SuccessNotice message={notice} />
       <Card>
@@ -451,7 +449,6 @@ const ApprovalsView = () => {
 
   return (
     <React.Fragment>
-      <MockNotice />
       <ErrorNotice error={error} />
       <SuccessNotice message={notice} />
       <Card>

@@ -1,6 +1,5 @@
 //Include Both Helper File with needed methods
 import { getFirebaseBackend } from "../../../helpers/firebase_helper";
-import { postJwtLogin } from "../../../helpers/fakebackend_helper";
 import {
   login as merLogin,
   enrollMfa,
@@ -8,7 +7,6 @@ import {
   verifyMfaEnrollmentAndOpenSession,
   logout as merLogout,
 } from "../../../lib/mer/auth";
-import { USE_MOCK } from "../../../lib/mer/api";
 
 import Cookies from "js-cookie";
 
@@ -41,20 +39,6 @@ export const loginUser = (user: any, router: any) => async (dispatch: any) => {
       if (response) {
         Cookies.set("authUser", JSON.stringify(response), { expires: 1 });
         dispatch(loginSuccess(response));
-        router.push("/dashboard");
-      }
-      return;
-    }
-
-    if (USE_MOCK) {
-      // Template demo mode (NEXT_PUBLIC_USE_MOCK=true): legacy fake backend.
-      const data: any = await postJwtLogin({
-        email: user.email,
-        password: user.password,
-      });
-      if (data) {
-        Cookies.set("authUser", JSON.stringify(data), { expires: 1 });
-        dispatch(loginSuccess(data));
         router.push("/dashboard");
       }
       return;
@@ -105,8 +89,7 @@ export const loginUser = (user: any, router: any) => async (dispatch: any) => {
 // session. On a first-login enrolment the same code confirms the
 // enrolment instead of answering a challenge.
 export const verifyMfa =
-  (code: string, router: any) =>
-  async (dispatch: any, getState: any) => {
+  (code: string, router: any) => async (dispatch: any, getState: any) => {
     try {
       const loginState = getState().Login ?? getState().login ?? {};
       const mfa = loginState.mfa;
@@ -140,11 +123,7 @@ export const logoutUser = () => async (dispatch: any, getState: any) => {
   try {
     const loginState = getState().Login ?? getState().login ?? {};
     const session = loginState.user ?? {};
-    if (!USE_MOCK) {
-      await merLogout(session);
-    } else {
-      Cookies.remove("authUser");
-    }
+    await merLogout(session);
     let fireBaseBackend: any = getFirebaseBackend();
     if (process.env.NEXT_PUBLIC_DEFAULTAUTH === "firebase") {
       const response = fireBaseBackend.logout;

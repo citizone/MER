@@ -1,4 +1,4 @@
-import { merDelete, merGet, merPut, USE_MOCK } from "./api";
+import { merDelete, merGet, merPut } from "./api";
 import { getDefaultOrgId } from "./auth";
 import { listAccounts } from "./accounting";
 import { listProducts } from "./catalog";
@@ -243,14 +243,10 @@ const base = (orgId: string) => `/orgs/${orgId}/onboarding`;
 
 export const onboardingOrgId = (): string => getDefaultOrgId();
 
-// ── Progress API (mock fallback follows the foundation convention) ──────────
-let mockProgress: OnboardingProgress[] = [];
-
 export async function listOnboardingProgress(
   orgId: string
 ): Promise<OnboardingProgress[]> {
-  if (USE_MOCK) return [...mockProgress];
-  const data: any = await merGet<any>(`${base(orgId)}/progress`);
+    const data: any = await merGet<any>(`${base(orgId)}/progress`);
   return Array.isArray(data?.flows) ? data.flows : [];
 }
 
@@ -260,17 +256,7 @@ export async function saveOnboardingProgress(
   currentStepCode: string,
   draftRef?: string
 ): Promise<OnboardingProgress> {
-  if (USE_MOCK) {
-    const progress: OnboardingProgress = {
-      flowId,
-      currentStepCode,
-      draftRef,
-      updatedAt: Date.now(),
-    };
-    mockProgress = [...mockProgress.filter(p => p.flowId !== flowId), progress];
-    return progress;
-  }
-  // Stable idempotency key per resume point: a retry after a network
+    // Stable idempotency key per resume point: a retry after a network
   // drop replays the same save instead of creating a second record.
   return merPut<OnboardingProgress>(
     `${base(orgId)}/progress/${flowId}`,
@@ -285,11 +271,7 @@ export async function clearOnboardingProgress(
   orgId: string,
   flowId: OnboardingFlowId
 ): Promise<void> {
-  if (USE_MOCK) {
-    mockProgress = mockProgress.filter(p => p.flowId !== flowId);
-    return;
-  }
-  await merDelete(`${base(orgId)}/progress/${flowId}`);
+    await merDelete(`${base(orgId)}/progress/${flowId}`);
 }
 
 // ── Completion conditions, read from the owning modules ─────────────────────

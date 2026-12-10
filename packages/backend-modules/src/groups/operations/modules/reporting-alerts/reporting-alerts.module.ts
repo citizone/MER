@@ -1,5 +1,5 @@
 import { Module } from "@nestjs/common";
-import { AuditStore } from "@mer/backend-platform";
+import { AuditStore, registerPersistentStore } from "@mer/backend-platform";
 import { OutboxStore } from "@mer/backend-platform/src/events/outbox";
 import { AccountingModule } from "../../../finance/modules/accounting/accounting.module";
 import { AccountingService } from "../../../finance/modules/accounting/application/accounting.service";
@@ -33,9 +33,20 @@ import { ReportingAlertsController } from "./presentation/http/reporting-alerts.
 	providers: [
 		{
 			provide: InMemoryReportingAlertsStore,
-			useFactory: () => new InMemoryReportingAlertsStore(),
+			useFactory: () =>
+				registerPersistentStore(
+					"reporting-alerts:InMemoryReportingAlertsStore",
+					new InMemoryReportingAlertsStore(),
+				),
 		},
-		{ provide: OutboxStore, useFactory: () => new OutboxStore() },
+		{
+			provide: OutboxStore,
+			useFactory: () =>
+				registerPersistentStore(
+					"reporting-alerts:OutboxStore",
+					new OutboxStore(),
+				),
+		},
 		{
 			provide: ReportingAlertsService,
 			inject: [

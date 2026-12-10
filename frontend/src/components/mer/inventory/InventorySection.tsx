@@ -17,7 +17,6 @@ import {
   Table,
 } from "reactstrap";
 import BreadCrumb from "@/components/Common/BreadCrumb";
-import { USE_MOCK } from "@/lib/mer/api";
 import {
   adjustStock,
   createLabelPrintJob,
@@ -65,8 +64,7 @@ import {
 // catalog-inventory screens — the REFERENCE implementation for the
 // frontend module waves. Every submenu of the module (from
 // src/config/module-menus.ts) renders a real screen here, wired to the
-// ARCH-03 API through src/lib/mer/inventory.ts (with the foundation's
-// NEXT_PUBLIC_USE_MOCK fixture fallback). Later waves copy this pattern:
+// ARCH-03 API through src/lib/mer/inventory.ts. Later waves copy this pattern:
 // one dispatcher per module, one component per submenu kind.
 // ─────────────────────────────────────────────────────────────────────────────
 
@@ -78,15 +76,6 @@ function useOrgId() {
   return orgId;
 }
 
-function MockNotice() {
-  if (!USE_MOCK) return null;
-  return (
-    <Alert color="info" className="py-2">
-      Đang ở chế độ <strong>mock</strong> (NEXT_PUBLIC_USE_MOCK=true): dữ liệu
-      mẫu cục bộ, không gọi API thật.
-    </Alert>
-  );
-}
 
 function ErrorNotice({ error }: { error: string | null }) {
   if (!error) return null;
@@ -143,7 +132,6 @@ function WarehousesSection() {
   return (
     <React.Fragment>
       <BreadCrumb title="Kho hàng" pageTitle="Tồn kho" />
-      <MockNotice />
       <ErrorNotice error={error} />
       <Row>
         <Col lg={8}>
@@ -267,7 +255,6 @@ function BalancesSection() {
   return (
     <React.Fragment>
       <BreadCrumb title="Số dư tồn kho" pageTitle="Tồn kho" />
-      <MockNotice />
       <ErrorNotice error={error} />
       <Card>
         <CardBody>
@@ -399,7 +386,6 @@ function MovementsSection() {
   return (
     <React.Fragment>
       <BreadCrumb title="Biến động kho" pageTitle="Tồn kho" />
-      <MockNotice />
       <ErrorNotice error={error} />
       <Card>
         <CardBody>
@@ -582,7 +568,6 @@ function StockActionSection({ kind }: { kind: ActionKind }) {
   return (
     <React.Fragment>
       <BreadCrumb title={meta.title} pageTitle="Tồn kho" />
-      <MockNotice />
       <Card>
         <CardBody>
           {done && (
@@ -747,7 +732,6 @@ function ThresholdsSection() {
   return (
     <React.Fragment>
       <BreadCrumb title="Ngưỡng tồn kho" pageTitle="Tồn kho" />
-      <MockNotice />
       <Card>
         <CardBody>
           <h5 className="card-title mb-3">Ngưỡng cảnh báo tồn thấp</h5>
@@ -856,7 +840,6 @@ function LotsSection() {
 
   return (
     <React.Fragment>
-      <MockNotice />
       {error && <Alert color="danger">{error}</Alert>}
       {success && <Alert color="success">{success}</Alert>}
       <Card>
@@ -997,7 +980,6 @@ function ExpiryThresholdsSection() {
 
   return (
     <React.Fragment>
-      <MockNotice />
       {error && <Alert color="danger">{error}</Alert>}
       {success && <Alert color="success">{success}</Alert>}
       <Card>
@@ -1092,7 +1074,6 @@ function ExpiryReportSection({ withScan }: { withScan?: boolean }) {
 
   return (
     <React.Fragment>
-      <MockNotice />
       {error && <Alert color="danger">{error}</Alert>}
       <Card>
         <CardBody>
@@ -1194,7 +1175,6 @@ function FefoSection() {
 
   return (
     <React.Fragment>
-      <MockNotice />
       {error && <Alert color="danger">{error}</Alert>}
       <Card>
         <CardBody>
@@ -1299,7 +1279,6 @@ function LabelTemplatesSection() {
 
   return (
     <React.Fragment>
-      <MockNotice />
       {error && <Alert color="danger">{error}</Alert>}
       {success && <Alert color="success">{success}</Alert>}
       <Card>
@@ -1473,7 +1452,6 @@ function LabelPrintJobsSection() {
 
   return (
     <React.Fragment>
-      <MockNotice />
       {error && <Alert color="danger">{error}</Alert>}
       {success && <Alert color="success">{success}</Alert>}
       <Card>
@@ -1618,7 +1596,6 @@ function BarcodesSection() {
 
   return (
     <React.Fragment>
-      <MockNotice />
       {error && <Alert color="danger">{error}</Alert>}
       <Card>
         <CardBody>

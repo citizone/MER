@@ -18,7 +18,6 @@ import BreadCrumb from "@/components/Common/BreadCrumb";
 import OnboardingChecklist from "@/components/mer/onboarding/OnboardingChecklist";
 import {
   ErrorNotice,
-  MockNotice,
   Pager,
   SuccessNotice,
   errText,
@@ -171,7 +170,6 @@ const AccountsView = () => {
 
   return (
     <React.Fragment>
-      <MockNotice />
       <ErrorNotice error={error} />
       <SuccessNotice message={success} />
       <Row>
@@ -683,7 +681,6 @@ const InviteView = () => {
 
   return (
     <React.Fragment>
-      <MockNotice />
       <ErrorNotice error={error} />
       <SuccessNotice message={success} />
       <Card>
@@ -762,7 +759,6 @@ const RegisterView = () => {
 
   return (
     <React.Fragment>
-      <MockNotice />
       <ErrorNotice error={error} />
       <SuccessNotice message={success} />
       <Card>
@@ -826,7 +822,6 @@ const TokenFlowView = ({ mode }: { mode: "accept-invite" | "verify-email" }) => 
 
   return (
     <React.Fragment>
-      <MockNotice />
       <ErrorNotice error={error} />
       <SuccessNotice message={success} />
       <Card>
@@ -893,7 +888,6 @@ const AuthView = () => {
 
   return (
     <React.Fragment>
-      <MockNotice />
       <ErrorNotice error={error} />
       {result && <SuccessNotice message={result} />}
       <Card>
@@ -950,7 +944,6 @@ const RolesView = ({ kind }: { kind: "roles" | "job-roles" }) => {
 
   return (
     <React.Fragment>
-      <MockNotice />
       <ErrorNotice error={error} />
       <Card>
         <CardBody>

@@ -1,5 +1,9 @@
 import { Module } from "@nestjs/common";
-import { AuditStore, TraceStore } from "@mer/backend-platform";
+import {
+	AuditStore,
+	TraceStore,
+	registerPersistentStore,
+} from "@mer/backend-platform";
 import { OutboxStore } from "@mer/backend-platform/src/events/outbox";
 import { AuditActivityModule } from "../../../system/modules/audit-activity/audit-activity.module";
 import { CatalogInventoryModule } from "../../../supply/modules/catalog-inventory/catalog-inventory.module";
@@ -56,9 +60,30 @@ import { PosSalesController } from "./presentation/http/pos-sales.controller";
 	],
 	controllers: [PosSalesController],
 	providers: [
-		{ provide: InMemoryPosStore, useFactory: () => new InMemoryPosStore() },
-		{ provide: OutboxStore, useFactory: () => new OutboxStore() },
-		{ provide: TraceStore, useFactory: () => new TraceStore() },
+		{
+			provide: InMemoryPosStore,
+			useFactory: () =>
+				registerPersistentStore(
+					"pos-sales:InMemoryPosStore",
+					new InMemoryPosStore(),
+				),
+		},
+		{
+			provide: OutboxStore,
+			useFactory: () =>
+				registerPersistentStore(
+					"pos-sales:OutboxStore",
+					new OutboxStore(),
+				),
+		},
+		{
+			provide: TraceStore,
+			useFactory: () =>
+				registerPersistentStore(
+					"pos-sales:TraceStore",
+					new TraceStore(),
+				),
+		},
 		{
 			provide: PosSalesService,
 			inject: [
@@ -116,19 +141,24 @@ import { PosSalesController } from "./presentation/http/pos-sales.controller";
 				warranty: SupportWarrantyService,
 				catalog: ManageProducts,
 			) =>
-				new PosCheckoutService({
-					pos,
-					inventory,
-					crm,
-					accounting,
-					outbox,
-					audit,
-					traces,
-					performance,
-					finance,
-					warranty,
-					catalog,
-				}),
+				// Registered for its journal idempotency maps; injected
+				// services are class instances and excluded from the snapshot.
+				registerPersistentStore(
+					"pos-sales:PosCheckoutServiceState",
+					new PosCheckoutService({
+						pos,
+						inventory,
+						crm,
+						accounting,
+						outbox,
+						audit,
+						traces,
+						performance,
+						finance,
+						warranty,
+						catalog,
+					}),
+				),
 		},
 		{
 			provide: "CASH_REGISTER_SALES_SOURCE_WIRING",

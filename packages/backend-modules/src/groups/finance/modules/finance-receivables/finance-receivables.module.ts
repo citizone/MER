@@ -1,5 +1,5 @@
 import { Module } from "@nestjs/common";
-import { AuditStore } from "@mer/backend-platform";
+import { AuditStore, registerPersistentStore } from "@mer/backend-platform";
 import { OutboxStore } from "@mer/backend-platform/src/events/outbox";
 import { AuditActivityModule } from "../../../system/modules/audit-activity/audit-activity.module";
 import { AccountingModule } from "../accounting/accounting.module";
@@ -21,9 +21,20 @@ import { FinanceReceivablesController } from "./presentation/http/finance-receiv
 	providers: [
 		{
 			provide: InMemoryFinanceReceivablesStore,
-			useFactory: () => new InMemoryFinanceReceivablesStore(),
+			useFactory: () =>
+				registerPersistentStore(
+					"finance-receivables:InMemoryFinanceReceivablesStore",
+					new InMemoryFinanceReceivablesStore(),
+				),
 		},
-		{ provide: OutboxStore, useFactory: () => new OutboxStore() },
+		{
+			provide: OutboxStore,
+			useFactory: () =>
+				registerPersistentStore(
+					"finance-receivables:OutboxStore",
+					new OutboxStore(),
+				),
+		},
 		{
 			provide: FinanceReceivablesService,
 			inject: [

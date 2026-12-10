@@ -1,5 +1,9 @@
 import { Module } from "@nestjs/common";
-import { AuditStore, InMemoryAlertSink } from "@mer/backend-platform";
+import {
+	AuditStore,
+	InMemoryAlertSink,
+	registerPersistentStore,
+} from "@mer/backend-platform";
 import {
 	GetAuditEvent,
 	GetUserTimeline,
@@ -18,12 +22,20 @@ import { AuditLogsController } from "./presentation/http/audit-logs.controller";
 	providers: [
 		{
 			provide: InMemoryAlertSink,
-			useFactory: () => new InMemoryAlertSink(),
+			useFactory: () =>
+				registerPersistentStore(
+					"audit-activity:InMemoryAlertSink",
+					new InMemoryAlertSink(),
+				),
 		},
 		{
 			provide: AuditStore,
 			inject: [InMemoryAlertSink],
-			useFactory: (sink: InMemoryAlertSink) => new AuditStore(sink),
+			useFactory: (sink: InMemoryAlertSink) =>
+				registerPersistentStore(
+					"audit-activity:AuditStore",
+					new AuditStore(sink),
+				),
 		},
 		{
 			provide: QueryAuditLogs,

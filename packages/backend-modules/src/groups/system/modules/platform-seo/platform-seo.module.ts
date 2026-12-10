@@ -1,5 +1,5 @@
 import { Module } from "@nestjs/common";
-import { AuditStore } from "@mer/backend-platform";
+import { AuditStore, registerPersistentStore } from "@mer/backend-platform";
 import { OutboxStore } from "@mer/backend-platform/src/events/outbox";
 import { AuditActivityModule } from "../audit-activity/audit-activity.module";
 import { ProductSeoModule } from "../../../ecommerce/modules/product-seo/product-seo.module";
@@ -24,44 +24,57 @@ import { PlatformSeoVisibilityController } from "./presentation/http/platform-se
  * trail; Google access sits behind the SearchProvider seam.
  */
 @Module({
-  imports: [AuditActivityModule, ProductSeoModule],
-  controllers: [PlatformSeoController, PlatformSeoVisibilityController],
-  providers: [
-    { provide: OutboxStore, useFactory: () => new OutboxStore() },
-    {
-      provide: PlatformSeoService,
-      inject: [AuditStore, OutboxStore, ProductSeoService],
-      useFactory: (
-        audit: AuditStore,
-        outbox: OutboxStore,
-        productSeo: ProductSeoService,
-      ) =>
-        new PlatformSeoService(
-          new InMemoryPlatformSeoStore(),
-          audit,
-          outbox,
-          new MockSearchProvider(),
-          productSeo,
-        ),
-    },
-    {
-      provide: PlatformSeoVisibilityService,
-      inject: [PlatformSeoService, AuditStore, OutboxStore],
-      useFactory: (
-        platformSeo: PlatformSeoService,
-        audit: AuditStore,
-        outbox: OutboxStore,
-      ) =>
-        new PlatformSeoVisibilityService(
-          platformSeo,
-          new InMemoryPlatformSeoVisibilityStore(),
-          audit,
-          outbox,
-          new MockGbpProvider(),
-          new MockSerpProvider(),
-        ),
-    },
-  ],
-  exports: [PlatformSeoService, PlatformSeoVisibilityService],
+	imports: [AuditActivityModule, ProductSeoModule],
+	controllers: [PlatformSeoController, PlatformSeoVisibilityController],
+	providers: [
+		{
+			provide: OutboxStore,
+			useFactory: () =>
+				registerPersistentStore(
+					"platform-seo:OutboxStore",
+					new OutboxStore(),
+				),
+		},
+		{
+			provide: PlatformSeoService,
+			inject: [AuditStore, OutboxStore, ProductSeoService],
+			useFactory: (
+				audit: AuditStore,
+				outbox: OutboxStore,
+				productSeo: ProductSeoService,
+			) =>
+				new PlatformSeoService(
+					registerPersistentStore(
+						"platform-seo:InMemoryPlatformSeoStore",
+						new InMemoryPlatformSeoStore(),
+					),
+					audit,
+					outbox,
+					new MockSearchProvider(),
+					productSeo,
+				),
+		},
+		{
+			provide: PlatformSeoVisibilityService,
+			inject: [PlatformSeoService, AuditStore, OutboxStore],
+			useFactory: (
+				platformSeo: PlatformSeoService,
+				audit: AuditStore,
+				outbox: OutboxStore,
+			) =>
+				new PlatformSeoVisibilityService(
+					platformSeo,
+					registerPersistentStore(
+						"platform-seo:InMemoryPlatformSeoVisibilityStore",
+						new InMemoryPlatformSeoVisibilityStore(),
+					),
+					audit,
+					outbox,
+					new MockGbpProvider(),
+					new MockSerpProvider(),
+				),
+		},
+	],
+	exports: [PlatformSeoService, PlatformSeoVisibilityService],
 })
 export class PlatformSeoModule {}

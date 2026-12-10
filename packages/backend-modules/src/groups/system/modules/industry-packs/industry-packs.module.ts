@@ -1,5 +1,5 @@
 import { Module } from "@nestjs/common";
-import { AuditStore } from "@mer/backend-platform";
+import { AuditStore, registerPersistentStore } from "@mer/backend-platform";
 import { AuditActivityModule } from "../audit-activity/audit-activity.module";
 import { InMemoryIndustryPacksStore } from "./application/industry-packs-store";
 import { IndustryPacksService } from "./application/industry-packs.service";
@@ -16,7 +16,11 @@ import { IndustryPacksController } from "./presentation/http/industry-packs.cont
 	providers: [
 		{
 			provide: InMemoryIndustryPacksStore,
-			useFactory: () => new InMemoryIndustryPacksStore(),
+			useFactory: () =>
+				registerPersistentStore(
+					"industry-packs:InMemoryIndustryPacksStore",
+					new InMemoryIndustryPacksStore(),
+				),
 		},
 		{
 			provide: IndustryPacksService,

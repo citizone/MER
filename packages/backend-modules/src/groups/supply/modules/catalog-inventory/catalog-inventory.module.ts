@@ -1,5 +1,5 @@
 import { Module } from "@nestjs/common";
-import { AuditStore } from "@mer/backend-platform";
+import { AuditStore, registerPersistentStore } from "@mer/backend-platform";
 import { AuditActivityModule } from "../../../system/modules/audit-activity/audit-activity.module";
 import { CatalogModule } from "../../../ecommerce/modules/catalog/catalog.module";
 import { ManageProducts } from "../../../ecommerce/modules/catalog/application/manage-products";
@@ -37,11 +37,19 @@ import { CatalogInventoryController } from "./presentation/http/catalog-inventor
 	providers: [
 		{
 			provide: InMemoryInventoryStore,
-			useFactory: () => new InMemoryInventoryStore(),
+			useFactory: () =>
+				registerPersistentStore(
+					"catalog-inventory:InMemoryInventoryStore",
+					new InMemoryInventoryStore(),
+				),
 		},
 		{
 			provide: InMemoryLabelStore,
-			useFactory: () => new InMemoryLabelStore(),
+			useFactory: () =>
+				registerPersistentStore(
+					"catalog-inventory:InMemoryLabelStore",
+					new InMemoryLabelStore(),
+				),
 		},
 		{
 			provide: BarcodeLabelService,

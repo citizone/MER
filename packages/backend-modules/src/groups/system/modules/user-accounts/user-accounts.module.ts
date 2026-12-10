@@ -1,5 +1,9 @@
 import { Module } from "@nestjs/common";
-import { AuditStore, DATABASE } from "@mer/backend-platform";
+import {
+	AuditStore,
+	DATABASE,
+	registerPersistentStore,
+} from "@mer/backend-platform";
 import { AuditActivityModule } from "../audit-activity/audit-activity.module";
 import { InMemoryAccountStore } from "./application/account-store";
 import { MockAccountMailer } from "./application/account-mail";
@@ -34,11 +38,19 @@ import { OnboardingController } from "./presentation/http/onboarding.controller"
 	providers: [
 		{
 			provide: InMemoryAccountStore,
-			useFactory: () => new InMemoryAccountStore(),
+			useFactory: () =>
+				registerPersistentStore(
+					"user-accounts:InMemoryAccountStore",
+					new InMemoryAccountStore(),
+				),
 		},
 		{
 			provide: InMemoryOnboardingProgressStore,
-			useFactory: () => new InMemoryOnboardingProgressStore(),
+			useFactory: () =>
+				registerPersistentStore(
+					"user-accounts:InMemoryOnboardingProgressStore",
+					new InMemoryOnboardingProgressStore(),
+				),
 		},
 		{
 			provide: OnboardingProgressService,

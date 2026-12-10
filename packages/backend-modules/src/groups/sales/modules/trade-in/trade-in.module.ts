@@ -1,5 +1,5 @@
 import { Module } from "@nestjs/common";
-import { AuditStore } from "@mer/backend-platform";
+import { AuditStore, registerPersistentStore } from "@mer/backend-platform";
 import { OutboxStore } from "@mer/backend-platform/src/events/outbox";
 import { AuditActivityModule } from "../../../system/modules/audit-activity/audit-activity.module";
 import { CustomerCrmModule } from "../customer-crm/customer-crm.module";
@@ -23,9 +23,20 @@ import { TradeInController } from "./presentation/http/trade-in.controller";
 	providers: [
 		{
 			provide: InMemoryTradeInStore,
-			useFactory: () => new InMemoryTradeInStore(),
+			useFactory: () =>
+				registerPersistentStore(
+					"trade-in:InMemoryTradeInStore",
+					new InMemoryTradeInStore(),
+				),
 		},
-		{ provide: OutboxStore, useFactory: () => new OutboxStore() },
+		{
+			provide: OutboxStore,
+			useFactory: () =>
+				registerPersistentStore(
+					"trade-in:OutboxStore",
+					new OutboxStore(),
+				),
+		},
 		{
 			provide: TradeInService,
 			inject: [

@@ -50,7 +50,6 @@ import {
 } from "@/lib/mer/pos";
 import {
   ErrorNotice,
-  MockNotice,
   Pager,
   SuccessNotice,
   errText,
@@ -174,7 +173,6 @@ function OrdersSection() {
   return (
     <React.Fragment>
       <BreadCrumb title="Đơn hàng" pageTitle={PAGE_TITLE} />
-      <MockNotice />
       <ErrorNotice error={error} />
       <Card>
         <CardBody>
@@ -430,7 +428,6 @@ function ShiftsSection() {
   return (
     <React.Fragment>
       <BreadCrumb title="Ca bán hàng" pageTitle={PAGE_TITLE} />
-      <MockNotice />
       <ErrorNotice error={error} />
       <SuccessNotice message={notice} />
       <Row>
@@ -622,7 +619,6 @@ function BuyBacksSection() {
   return (
     <React.Fragment>
       <BreadCrumb title="Mua lại / đổi trả tại quầy" pageTitle={PAGE_TITLE} />
-      <MockNotice />
       <ErrorNotice error={error} />
       <SuccessNotice message={notice} />
       <Row>
@@ -752,7 +748,6 @@ function ProductsSection() {
   return (
     <React.Fragment>
       <BreadCrumb title="Sản phẩm" pageTitle={PAGE_TITLE} />
-      <MockNotice />
       <ErrorNotice error={error} />
       <Row>
         <Col lg={6}>
@@ -911,7 +906,6 @@ function BuildOrdersSection() {
   return (
     <React.Fragment>
       <BreadCrumb title="Đơn lắp ráp (Build-to-order)" pageTitle={PAGE_TITLE} />
-      <MockNotice />
       <ErrorNotice error={error} />
       <SuccessNotice message={notice} />
       <Card>

@@ -15,7 +15,6 @@ import {
 import BreadCrumb from "@/components/Common/BreadCrumb";
 import {
   ErrorNotice,
-  MockNotice,
   Pager,
   SuccessNotice,
   errText,
@@ -70,7 +69,6 @@ const PacksView = () => {
 
   return (
     <React.Fragment>
-      <MockNotice />
       {error && <ErrorNotice error={error} />}
       {success && <SuccessNotice message={success} />}
       {!packs ? (
@@ -206,7 +204,6 @@ const CompareView = () => {
 
   return (
     <React.Fragment>
-      <MockNotice />
       {error && <ErrorNotice error={error} />}
       <Card>
         <CardBody>
@@ -332,7 +329,6 @@ const ConfigurationView = () => {
 
   return (
     <React.Fragment>
-      <MockNotice />
       {error && <ErrorNotice error={error} />}
       {!config ? (
         <Spinner size="sm" />
@@ -427,7 +423,6 @@ const ApplicationsView = () => {
 
   return (
     <React.Fragment>
-      <MockNotice />
       {error && <ErrorNotice error={error} />}
       <Card>
         <CardBody>

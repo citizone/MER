@@ -18,7 +18,6 @@ import {
 import BreadCrumb from "@/components/Common/BreadCrumb";
 import {
   ErrorNotice,
-  MockNotice,
   Pager,
   SuccessNotice,
   errText,
@@ -146,7 +145,6 @@ const ProductsView = () => {
 
   return (
     <React.Fragment>
-      <MockNotice />
       {error && <ErrorNotice error={error} />}
       {success && <SuccessNotice message={success} />}
       <Row>
@@ -447,7 +445,6 @@ const AuditView = () => {
 
   return (
     <React.Fragment>
-      <MockNotice />
       {error && <ErrorNotice error={error} />}
       <Card>
         <CardBody>
@@ -658,7 +655,6 @@ const CategoriesView = () => {
 
   return (
     <React.Fragment>
-      <MockNotice />
       {error && <ErrorNotice error={error} />}
       {success && <SuccessNotice message={success} />}
       <Row>
@@ -841,7 +837,6 @@ const TagsView = () => {
 
   return (
     <React.Fragment>
-      <MockNotice />
       {error && <ErrorNotice error={error} />}
       {success && <SuccessNotice message={success} />}
       <Row>
@@ -1049,7 +1044,6 @@ const StorefrontsView = () => {
 
   return (
     <React.Fragment>
-      <MockNotice />
       {error && <ErrorNotice error={error} />}
       {success && <SuccessNotice message={success} />}
       <Row>
@@ -1321,7 +1315,6 @@ const BrandsView = () => {
 
   return (
     <React.Fragment>
-      <MockNotice />
       {error && <ErrorNotice error={error} />}
       {success && <SuccessNotice message={success} />}
       {warnings.length > 0 && (
@@ -1588,7 +1581,6 @@ const TradeInView = () => {
 
   return (
     <React.Fragment>
-      <MockNotice />
       {error && <ErrorNotice error={error} />}
       {success && <SuccessNotice message={success} />}
       {!loaded ? (
@@ -1876,7 +1868,6 @@ const PublicSurfaceView = () => {
 
   return (
     <React.Fragment>
-      <MockNotice />
       {error && <ErrorNotice error={error} />}
       <Alert color="info">
         Đây là bề mặt <strong>công khai</strong> mà Google và khách hàng thực sự

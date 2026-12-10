@@ -1,5 +1,5 @@
 import { Module } from "@nestjs/common";
-import { AuditStore } from "@mer/backend-platform";
+import { AuditStore, registerPersistentStore } from "@mer/backend-platform";
 import { OutboxStore } from "@mer/backend-platform/src/events/outbox";
 import { AuditActivityModule } from "../../../system/modules/audit-activity/audit-activity.module";
 import { CatalogInventoryModule } from "../catalog-inventory/catalog-inventory.module";
@@ -22,9 +22,20 @@ import { PurchasingController } from "./presentation/http/purchasing.controller"
 	providers: [
 		{
 			provide: InMemoryPurchasingStore,
-			useFactory: () => new InMemoryPurchasingStore(),
+			useFactory: () =>
+				registerPersistentStore(
+					"purchasing:InMemoryPurchasingStore",
+					new InMemoryPurchasingStore(),
+				),
 		},
-		{ provide: OutboxStore, useFactory: () => new OutboxStore() },
+		{
+			provide: OutboxStore,
+			useFactory: () =>
+				registerPersistentStore(
+					"purchasing:OutboxStore",
+					new OutboxStore(),
+				),
+		},
 		{
 			provide: PurchasingService,
 			inject: [

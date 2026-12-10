@@ -13,6 +13,7 @@ export { UserAccountsModule } from "./modules/user-accounts/user-accounts.module
 export { USER_ACCOUNTS_PERMISSION } from "./modules/user-accounts/presentation/http/permission";
 export { UserAccountsService } from "./modules/user-accounts/application/user-accounts.service";
 export { MultiCompanyModule } from "./modules/multi-company/multi-company.module";
+export { MultiCompanyService } from "./modules/multi-company/application/multi-company.service";
 export { MULTI_COMPANY_PERMISSION } from "./modules/multi-company/presentation/http/permission";
 export { IndustryPacksModule } from "./modules/industry-packs/industry-packs.module";
 export { INDUSTRY_PACKS_PERMISSION } from "./modules/industry-packs/presentation/http/permission";

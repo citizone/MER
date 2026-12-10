@@ -2,7 +2,6 @@ import {
   merGet,
   merPatch,
   merPost,
-  USE_MOCK,
   type PageResult,
 } from "./api";
 import { getDefaultOrgId } from "./auth";
@@ -20,7 +19,6 @@ import { getDefaultOrgId } from "./auth";
 // flash-sale items hold quota with reserve → confirm/release;
 // abandoned carts are tracked per channel with bounded reminders.
 //
-// Mock fallback follows the foundation convention (NEXT_PUBLIC_USE_MOCK).
 // ─────────────────────────────────────────────────────────────────────────────
 
 export type CampaignType = "promotion" | "flash-sale";
@@ -211,134 +209,12 @@ async function pageOf<T>(
   };
 }
 
-const mockDelay = <T,>(value: T): Promise<T> =>
-  new Promise(resolve => setTimeout(() => resolve(value), 150));
-
-function mockPage<T>(all: T[], page = 1, pageSize = 20): PageResult<T> {
-  const total = all.length;
-  return {
-    items: all.slice((page - 1) * pageSize, page * pageSize),
-    total,
-    page,
-    pageSize,
-    totalPages: Math.max(1, Math.ceil(total / pageSize)),
-  };
-}
-
-// ── Mock fixtures (USE_MOCK only) ──────────────────────────────────────────
 const CAMP1 = "mc111111-1111-4111-8111-111111111111";
 const CAMP2 = "mc222222-2222-4222-8222-222222222222";
 const VOU1 = "mv111111-1111-4111-8111-111111111111";
 const FLS1 = "mf111111-1111-4111-8111-111111111111";
 const CART1 = "mk111111-1111-4111-8111-111111111111";
 const T0 = 1733500000000;
-
-let mockCampaigns: PromoCampaign[] = [
-  {
-    id: CAMP1,
-    tenantId: "mock",
-    name: "Giảm 10% đơn từ 2 triệu (POS)",
-    type: "promotion",
-    status: "active",
-    channels: ["pos"],
-    startsAt: T0 - 86400000,
-    endsAt: T0 + 30 * 86400000,
-    priority: 10,
-    stackable: false,
-    budgetCap: 50000000,
-    budgetSpent: 3200000,
-    rules: [{ kind: "percent", percentOff: 10, minSubtotal: 2000000, maxDiscount: 500000 }],
-    createdAt: T0,
-    updatedAt: T0,
-  },
-  {
-    id: CAMP2,
-    tenantId: "mock",
-    name: "Flash sale cuối tuần — tai nghe",
-    type: "flash-sale",
-    status: "active",
-    channels: ["online"],
-    startsAt: T0 - 3600000,
-    endsAt: T0 + 2 * 86400000,
-    priority: 20,
-    stackable: false,
-    budgetSpent: 0,
-    rules: [],
-    createdAt: T0,
-    updatedAt: T0,
-  },
-];
-
-let mockVouchers: Voucher[] = [
-  {
-    id: VOU1,
-    tenantId: "mock",
-    code: "TET2026",
-    campaignId: CAMP1,
-    discountKind: "percent",
-    percentOff: 15,
-    maxDiscount: 300000,
-    minSubtotal: 1000000,
-    maxUses: 500,
-    usedCount: 37,
-    perCustomerLimit: 1,
-    startsAt: T0 - 86400000,
-    endsAt: T0 + 45 * 86400000,
-    status: "active",
-    createdAt: T0,
-    updatedAt: T0,
-  },
-];
-
-let mockRedemptions: VoucherRedemption[] = [
-  {
-    id: "mr111111-1111-4111-8111-111111111111",
-    tenantId: "mock",
-    voucherId: VOU1,
-    customerId: "c1111111-1111-4111-8111-111111111111",
-    orderReference: "POS-2026-000123",
-    discount: 150000,
-    redeemedAt: T0,
-  },
-];
-
-let mockFlashItems: FlashSaleItem[] = [
-  {
-    id: FLS1,
-    tenantId: "mock",
-    campaignId: CAMP2,
-    sku: "TAI-NGHE-X9",
-    campaignPrice: 890000,
-    quota: 50,
-    reserved: 3,
-    sold: 21,
-    soldOutNotified: false,
-    createdAt: T0,
-    updatedAt: T0,
-  },
-];
-
-let mockReservations: FlashReservation[] = [];
-
-let mockCarts: CartSession[] = [
-  {
-    id: CART1,
-    tenantId: "mock",
-    customerId: "c2222222-2222-4222-8222-222222222222",
-    channel: "online",
-    externalCartId: "web-cart-8812",
-    lines: [{ sku: "TAI-NGHE-X9", quantity: 1, unitPrice: 1290000 }],
-    total: 1290000,
-    status: "open",
-    reminderCount: 1,
-    lastActivityAt: T0 - 5 * 3600000,
-    lastReminderAt: T0 - 3600000,
-    createdAt: T0 - 6 * 3600000,
-    updatedAt: T0 - 3600000,
-  },
-];
-
-let mockUsages: PromotionUsage[] = [];
 
 // ── Campaigns ──────────────────────────────────────────────────────────────
 export interface CampaignBody {
@@ -359,21 +235,7 @@ export async function listCampaigns(
   page = 1,
   pageSize = 20
 ): Promise<PageResult<PromoCampaign>> {
-  if (USE_MOCK) {
-    return mockDelay(
-      mockPage(
-        mockCampaigns.filter(
-          c =>
-            (!filter.status || c.status === filter.status) &&
-            (!filter.type || c.type === filter.type) &&
-            (!filter.channel || c.channels.includes(filter.channel))
-        ),
-        page,
-        pageSize
-      )
-    );
-  }
-  return pageOf<PromoCampaign>(`${base(orgId)}/campaigns`, {
+    return pageOf<PromoCampaign>(`${base(orgId)}/campaigns`, {
     ...filter,
     page,
     pageSize,
@@ -384,38 +246,14 @@ export async function getCampaign(
   orgId: string,
   campaignId: string
 ): Promise<PromoCampaign> {
-  if (USE_MOCK) {
-    return mockDelay(mockCampaigns.find(c => c.id === campaignId) as PromoCampaign);
-  }
-  return merGet<PromoCampaign>(`${base(orgId)}/campaigns/${campaignId}`);
+    return merGet<PromoCampaign>(`${base(orgId)}/campaigns/${campaignId}`);
 }
 
 export async function createCampaign(
   orgId: string,
   body: CampaignBody
 ): Promise<PromoCampaign> {
-  if (USE_MOCK) {
-    const campaign: PromoCampaign = {
-      id: `mc000000-0000-4000-8000-${String(mockCampaigns.length + 1).padStart(12, "0")}`,
-      tenantId: "mock",
-      name: body.name,
-      type: body.type ?? "promotion",
-      status: "draft",
-      channels: body.channels ?? [],
-      startsAt: body.startsAt,
-      endsAt: body.endsAt,
-      priority: body.priority ?? 0,
-      stackable: body.stackable ?? false,
-      budgetCap: body.budgetCap,
-      budgetSpent: 0,
-      rules: body.rules,
-      createdAt: Date.now(),
-      updatedAt: Date.now(),
-    };
-    mockCampaigns = [...mockCampaigns, campaign];
-    return mockDelay(campaign);
-  }
-  return merPost<PromoCampaign>(`${base(orgId)}/campaigns`, body);
+    return merPost<PromoCampaign>(`${base(orgId)}/campaigns`, body);
 }
 
 export async function updateCampaign(
@@ -423,13 +261,7 @@ export async function updateCampaign(
   campaignId: string,
   body: Partial<CampaignBody>
 ): Promise<PromoCampaign> {
-  if (USE_MOCK) {
-    mockCampaigns = mockCampaigns.map(c =>
-      c.id === campaignId ? { ...c, ...body, updatedAt: Date.now() } : c
-    );
-    return mockDelay(mockCampaigns.find(c => c.id === campaignId) as PromoCampaign);
-  }
-  return merPatch<PromoCampaign>(`${base(orgId)}/campaigns/${campaignId}`, body);
+    return merPatch<PromoCampaign>(`${base(orgId)}/campaigns/${campaignId}`, body);
 }
 
 async function campaignAction(
@@ -438,13 +270,7 @@ async function campaignAction(
   action: "activate" | "pause" | "end",
   next: CampaignStatus
 ): Promise<PromoCampaign> {
-  if (USE_MOCK) {
-    mockCampaigns = mockCampaigns.map(c =>
-      c.id === campaignId ? { ...c, status: next, updatedAt: Date.now() } : c
-    );
-    return mockDelay(mockCampaigns.find(c => c.id === campaignId) as PromoCampaign);
-  }
-  return merPost<PromoCampaign>(`${base(orgId)}/campaigns/${campaignId}/${action}`, {});
+    return merPost<PromoCampaign>(`${base(orgId)}/campaigns/${campaignId}/${action}`, {});
 }
 
 export const activateCampaign = (orgId: string, campaignId: string) =>
@@ -460,12 +286,7 @@ export async function getCampaignBudgetLog(
   page = 1,
   pageSize = 20
 ): Promise<PageResult<PromotionUsage>> {
-  if (USE_MOCK) {
-    return mockDelay(
-      mockPage(mockUsages.filter(u => u.campaignId === campaignId), page, pageSize)
-    );
-  }
-  return pageOf<PromotionUsage>(`${base(orgId)}/campaigns/${campaignId}/budget-log`, {
+    return pageOf<PromotionUsage>(`${base(orgId)}/campaigns/${campaignId}/budget-log`, {
     page,
     pageSize,
   });
@@ -475,25 +296,7 @@ export async function recordUsage(
   orgId: string,
   body: { orderReference: string; usages: { campaignId: string; amount: number }[] }
 ): Promise<PromotionUsage[]> {
-  if (USE_MOCK) {
-    const recorded = body.usages.map((u, i) => ({
-      id: `mu000000-0000-4000-8000-${String(mockUsages.length + i + 1).padStart(12, "0")}`,
-      tenantId: "mock",
-      campaignId: u.campaignId,
-      orderReference: body.orderReference,
-      amount: u.amount,
-      recordedAt: Date.now(),
-    }));
-    mockUsages = [...mockUsages, ...recorded];
-    mockCampaigns = mockCampaigns.map(c => {
-      const used = recorded
-        .filter(r => r.campaignId === c.id)
-        .reduce((s, r) => s + r.amount, 0);
-      return used > 0 ? { ...c, budgetSpent: c.budgetSpent + used } : c;
-    });
-    return mockDelay(recorded);
-  }
-  return merPost<PromotionUsage[]>(`${base(orgId)}/record-usage`, body);
+    return merPost<PromotionUsage[]>(`${base(orgId)}/record-usage`, body);
 }
 
 // ── Evaluate (promotion preview, shared with POS/B2B) ─────────────────────
@@ -511,47 +314,7 @@ export async function evaluatePromotions(
   orgId: string,
   body: EvaluateBody
 ): Promise<PromotionEvaluation> {
-  if (USE_MOCK) {
-    const subtotal = body.lines.reduce((s, l) => s + l.quantity * l.unitPrice, 0);
-    const discounts: DiscountLine[] = [];
-    const now = body.at ?? Date.now();
-    for (const campaign of mockCampaigns) {
-      if (campaign.status !== "active") continue;
-      if (now < campaign.startsAt || now > campaign.endsAt) continue;
-      if (
-        campaign.budgetCap !== undefined &&
-        campaign.budgetSpent >= campaign.budgetCap
-      )
-        continue;
-      for (const rule of campaign.rules) {
-        if (rule.kind !== "percent" && rule.kind !== "fixed") continue;
-        if (rule.minSubtotal !== undefined && subtotal < rule.minSubtotal) continue;
-        let amount =
-          rule.kind === "percent"
-            ? Math.floor((subtotal * (rule.percentOff ?? 0)) / 100)
-            : (rule.fixedOff ?? 0);
-        if (rule.maxDiscount !== undefined) amount = Math.min(amount, rule.maxDiscount);
-        if (amount > 0) {
-          discounts.push({
-            campaignId: campaign.id,
-            campaignName: campaign.name,
-            ruleKind: rule.kind,
-            amount,
-          });
-          if (!campaign.stackable) break;
-        }
-      }
-    }
-    const totalDiscount = discounts.reduce((s, d) => s + d.amount, 0);
-    return mockDelay({
-      subtotal,
-      discounts,
-      gifts: [],
-      totalDiscount,
-      payable: subtotal - totalDiscount,
-    });
-  }
-  return merPost<PromotionEvaluation>(`${base(orgId)}/evaluate`, body);
+    return merPost<PromotionEvaluation>(`${base(orgId)}/evaluate`, body);
 }
 
 // ── Vouchers ───────────────────────────────────────────────────────────────
@@ -575,78 +338,28 @@ export async function listVouchers(
   page = 1,
   pageSize = 20
 ): Promise<PageResult<Voucher>> {
-  if (USE_MOCK) {
-    return mockDelay(
-      mockPage(
-        mockVouchers.filter(
-          v =>
-            (!filter.status || v.status === filter.status) &&
-            (!filter.campaignId || v.campaignId === filter.campaignId)
-        ),
-        page,
-        pageSize
-      )
-    );
-  }
-  return pageOf<Voucher>(`${base(orgId)}/vouchers`, { ...filter, page, pageSize });
+    return pageOf<Voucher>(`${base(orgId)}/vouchers`, { ...filter, page, pageSize });
 }
 
 export async function createVoucher(
   orgId: string,
   body: VoucherBody
 ): Promise<Voucher> {
-  if (USE_MOCK) {
-    const voucher: Voucher = {
-      id: `mv000000-0000-4000-8000-${String(mockVouchers.length + 1).padStart(12, "0")}`,
-      tenantId: "mock",
-      ...body,
-      usedCount: 0,
-      perCustomerLimit: body.perCustomerLimit ?? 1,
-      status: "active",
-      createdAt: Date.now(),
-      updatedAt: Date.now(),
-    };
-    mockVouchers = [...mockVouchers, voucher];
-    return mockDelay(voucher);
-  }
-  return merPost<Voucher>(`${base(orgId)}/vouchers`, body);
+    return merPost<Voucher>(`${base(orgId)}/vouchers`, body);
 }
 
 export async function disableVoucher(
   orgId: string,
   voucherId: string
 ): Promise<Voucher> {
-  if (USE_MOCK) {
-    mockVouchers = mockVouchers.map(v =>
-      v.id === voucherId ? { ...v, status: "disabled" as const, updatedAt: Date.now() } : v
-    );
-    return mockDelay(mockVouchers.find(v => v.id === voucherId) as Voucher);
-  }
-  return merPost<Voucher>(`${base(orgId)}/vouchers/${voucherId}/disable`, {});
+    return merPost<Voucher>(`${base(orgId)}/vouchers/${voucherId}/disable`, {});
 }
 
 export async function redeemVoucher(
   orgId: string,
   body: { code: string; customerId?: string; orderReference: string; discount: number; at?: number }
 ): Promise<VoucherRedemption> {
-  if (USE_MOCK) {
-    const voucher = mockVouchers.find(v => v.code === body.code) as Voucher;
-    const redemption: VoucherRedemption = {
-      id: `mr000000-0000-4000-8000-${String(mockRedemptions.length + 1).padStart(12, "0")}`,
-      tenantId: "mock",
-      voucherId: voucher.id,
-      customerId: body.customerId,
-      orderReference: body.orderReference,
-      discount: body.discount,
-      redeemedAt: body.at ?? Date.now(),
-    };
-    mockRedemptions = [...mockRedemptions, redemption];
-    mockVouchers = mockVouchers.map(v =>
-      v.id === voucher.id ? { ...v, usedCount: v.usedCount + 1 } : v
-    );
-    return mockDelay(redemption);
-  }
-  return merPost<VoucherRedemption>(`${base(orgId)}/vouchers/redeem`, body);
+    return merPost<VoucherRedemption>(`${base(orgId)}/vouchers/redeem`, body);
 }
 
 export async function listRedemptions(
@@ -655,20 +368,7 @@ export async function listRedemptions(
   page = 1,
   pageSize = 20
 ): Promise<PageResult<VoucherRedemption>> {
-  if (USE_MOCK) {
-    return mockDelay(
-      mockPage(
-        mockRedemptions.filter(
-          r =>
-            (!filter.voucherId || r.voucherId === filter.voucherId) &&
-            (!filter.customerId || r.customerId === filter.customerId)
-        ),
-        page,
-        pageSize
-      )
-    );
-  }
-  return pageOf<VoucherRedemption>(`${base(orgId)}/voucher-redemptions`, {
+    return pageOf<VoucherRedemption>(`${base(orgId)}/voucher-redemptions`, {
     ...filter,
     page,
     pageSize,
@@ -682,12 +382,7 @@ export async function listFlashItems(
   page = 1,
   pageSize = 20
 ): Promise<PageResult<FlashSaleItem>> {
-  if (USE_MOCK) {
-    return mockDelay(
-      mockPage(mockFlashItems.filter(i => i.campaignId === campaignId), page, pageSize)
-    );
-  }
-  return pageOf<FlashSaleItem>(`${base(orgId)}/campaigns/${campaignId}/flash-items`, {
+    return pageOf<FlashSaleItem>(`${base(orgId)}/campaigns/${campaignId}/flash-items`, {
     page,
     pageSize,
   });
@@ -698,24 +393,7 @@ export async function createFlashItem(
   campaignId: string,
   body: { sku: string; campaignPrice: number; quota: number }
 ): Promise<FlashSaleItem> {
-  if (USE_MOCK) {
-    const item: FlashSaleItem = {
-      id: `mf000000-0000-4000-8000-${String(mockFlashItems.length + 1).padStart(12, "0")}`,
-      tenantId: "mock",
-      campaignId,
-      sku: body.sku,
-      campaignPrice: body.campaignPrice,
-      quota: body.quota,
-      reserved: 0,
-      sold: 0,
-      soldOutNotified: false,
-      createdAt: Date.now(),
-      updatedAt: Date.now(),
-    };
-    mockFlashItems = [...mockFlashItems, item];
-    return mockDelay(item);
-  }
-  return merPost<FlashSaleItem>(`${base(orgId)}/campaigns/${campaignId}/flash-items`, body);
+    return merPost<FlashSaleItem>(`${base(orgId)}/campaigns/${campaignId}/flash-items`, body);
 }
 
 export async function reserveFlashItem(
@@ -723,24 +401,7 @@ export async function reserveFlashItem(
   itemId: string,
   body: { quantity: number; orderReference: string }
 ): Promise<FlashReservation> {
-  if (USE_MOCK) {
-    const reservation: FlashReservation = {
-      id: `mz000000-0000-4000-8000-${String(mockReservations.length + 1).padStart(12, "0")}`,
-      tenantId: "mock",
-      itemId,
-      quantity: body.quantity,
-      orderReference: body.orderReference,
-      status: "reserved",
-      createdAt: Date.now(),
-      updatedAt: Date.now(),
-    };
-    mockReservations = [...mockReservations, reservation];
-    mockFlashItems = mockFlashItems.map(i =>
-      i.id === itemId ? { ...i, reserved: i.reserved + body.quantity } : i
-    );
-    return mockDelay(reservation);
-  }
-  return merPost<FlashReservation>(`${base(orgId)}/flash-items/${itemId}/reserve`, body);
+    return merPost<FlashReservation>(`${base(orgId)}/flash-items/${itemId}/reserve`, body);
 }
 
 export async function listReservations(
@@ -749,20 +410,7 @@ export async function listReservations(
   page = 1,
   pageSize = 20
 ): Promise<PageResult<FlashReservation>> {
-  if (USE_MOCK) {
-    return mockDelay(
-      mockPage(
-        mockReservations.filter(
-          r =>
-            (!filter.itemId || r.itemId === filter.itemId) &&
-            (!filter.status || r.status === filter.status)
-        ),
-        page,
-        pageSize
-      )
-    );
-  }
-  return pageOf<FlashReservation>(`${base(orgId)}/flash-reservations`, {
+    return pageOf<FlashReservation>(`${base(orgId)}/flash-reservations`, {
     ...filter,
     page,
     pageSize,
@@ -775,15 +423,7 @@ async function reservationAction(
   action: "confirm" | "release",
   next: FlashReservationStatus
 ): Promise<FlashReservation> {
-  if (USE_MOCK) {
-    mockReservations = mockReservations.map(r =>
-      r.id === reservationId ? { ...r, status: next, updatedAt: Date.now() } : r
-    );
-    return mockDelay(
-      mockReservations.find(r => r.id === reservationId) as FlashReservation
-    );
-  }
-  return merPost<FlashReservation>(
+    return merPost<FlashReservation>(
     `${base(orgId)}/flash-reservations/${reservationId}/${action}`,
     {}
   );
@@ -801,21 +441,7 @@ export async function listCarts(
   page = 1,
   pageSize = 20
 ): Promise<PageResult<CartSession>> {
-  if (USE_MOCK) {
-    return mockDelay(
-      mockPage(
-        mockCarts.filter(
-          c =>
-            (!filter.status || c.status === filter.status) &&
-            (!filter.customerId || c.customerId === filter.customerId) &&
-            (!filter.channel || c.channel === filter.channel)
-        ),
-        page,
-        pageSize
-      )
-    );
-  }
-  return pageOf<CartSession>(`${base(orgId)}/carts`, { ...filter, page, pageSize });
+    return pageOf<CartSession>(`${base(orgId)}/carts`, { ...filter, page, pageSize });
 }
 
 export async function recordCartActivity(
@@ -828,61 +454,12 @@ export async function recordCartActivity(
     at?: number;
   }
 ): Promise<CartSession> {
-  if (USE_MOCK) {
-    const total = body.lines.reduce((s, l) => s + l.quantity * l.unitPrice, 0);
-    const existing = mockCarts.find(
-      c =>
-        c.channel === body.channel &&
-        c.externalCartId === body.externalCartId &&
-        c.status === "open"
-    );
-    if (existing) {
-      const updated: CartSession = {
-        ...existing,
-        lines: body.lines,
-        total,
-        lastActivityAt: body.at ?? Date.now(),
-        updatedAt: Date.now(),
-      };
-      mockCarts = mockCarts.map(c => (c.id === existing.id ? updated : c));
-      return mockDelay(updated);
-    }
-    const cart: CartSession = {
-      id: `mk000000-0000-4000-8000-${String(mockCarts.length + 1).padStart(12, "0")}`,
-      tenantId: "mock",
-      customerId: body.customerId,
-      channel: body.channel,
-      externalCartId: body.externalCartId,
-      lines: body.lines,
-      total,
-      status: "open",
-      reminderCount: 0,
-      lastActivityAt: body.at ?? Date.now(),
-      createdAt: Date.now(),
-      updatedAt: Date.now(),
-    };
-    mockCarts = [...mockCarts, cart];
-    return mockDelay(cart);
-  }
-  return merPost<CartSession>(`${base(orgId)}/carts/activity`, body);
+    return merPost<CartSession>(`${base(orgId)}/carts/activity`, body);
 }
 
 export async function runCartReminders(
   orgId: string,
   body: { at?: number; idleMs?: number; maxReminders?: number; minIntervalMs?: number } = {}
 ): Promise<CartSession[]> {
-  if (USE_MOCK) {
-    const now = body.at ?? Date.now();
-    const idleMs = body.idleMs ?? 3600000;
-    const reminded = mockCarts.filter(
-      c => c.status === "open" && now - c.lastActivityAt >= idleMs
-    );
-    mockCarts = mockCarts.map(c =>
-      reminded.some(r => r.id === c.id)
-        ? { ...c, reminderCount: c.reminderCount + 1, lastReminderAt: now, updatedAt: now }
-        : c
-    );
-    return mockDelay(reminded);
-  }
-  return merPost<CartSession[]>(`${base(orgId)}/carts/run-reminders`, body);
+    return merPost<CartSession[]>(`${base(orgId)}/carts/run-reminders`, body);
 }

@@ -1,5 +1,5 @@
 import { Module } from "@nestjs/common";
-import { AuditStore } from "@mer/backend-platform";
+import { AuditStore, registerPersistentStore } from "@mer/backend-platform";
 import { OutboxStore } from "@mer/backend-platform/src/events/outbox";
 import { AuditActivityModule } from "../../../system/modules/audit-activity/audit-activity.module";
 import { CatalogInventoryModule } from "../../../supply/modules/catalog-inventory/catalog-inventory.module";
@@ -21,9 +21,20 @@ import { SupportWarrantyController } from "./presentation/http/support-warranty.
 	providers: [
 		{
 			provide: InMemorySupportWarrantyStore,
-			useFactory: () => new InMemorySupportWarrantyStore(),
+			useFactory: () =>
+				registerPersistentStore(
+					"support-warranty:InMemorySupportWarrantyStore",
+					new InMemorySupportWarrantyStore(),
+				),
 		},
-		{ provide: OutboxStore, useFactory: () => new OutboxStore() },
+		{
+			provide: OutboxStore,
+			useFactory: () =>
+				registerPersistentStore(
+					"support-warranty:OutboxStore",
+					new OutboxStore(),
+				),
+		},
 		{
 			provide: SupportWarrantyService,
 			inject: [

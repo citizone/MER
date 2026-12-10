@@ -17,7 +17,7 @@ import type { PackageTier } from "@mer/backend-modules";
  * Name-based UUID (SHA-256 in the v5 layout) for the bootstrap
  * tenant: stable for a given slug, so an API restart re-provisions
  * the SAME org id and the frontend's baked NEXT_PUBLIC_MER_ORG_ID
- * stays valid while the tenant store is in-memory.
+ * stays valid across restarts.
  */
 function deterministicTenantId(slug: string): string {
 	const hash = createHash("sha256")
@@ -57,12 +57,12 @@ function slugify(value: string): string {
  * BOOTSTRAP_ADMIN_PASSWORD in the API's environment AND the tenant
  * registry is still empty. See docs/runbooks/first-run-bootstrap.md.
  *
- * Why in-process: the tenant registry and the account store are
- * in-memory (platform-tenant-store.ts, account-store.ts), so a
- * separate CLI process could never create state the running API
- * can see; running at application bootstrap, inside the API
- * process, is the only vehicle that works until persistent stores
- * land. The provisioning itself goes through the platform-admin
+ * Why in-process: provisioning at application bootstrap keeps the
+ * first org creation atomic with API startup. Tenant/account stores
+ * are snapshot-persisted to Postgres (migration 008), and main.ts
+ * hydrates them before listen, so on later starts this sees the
+ * existing organisation and skips. The provisioning itself goes
+ * through the platform-admin
  * service layer (tenant + branding + first owner via user-
  * accounts invite/accept), then the owner's password is replaced
  * with the operator-chosen one through user-accounts (scrypt-
@@ -158,7 +158,7 @@ export class FirstRunBootstrapService implements OnApplicationBootstrap {
 		);
 		this.logger.log(`[bootstrap] Admin account: ${adminEmail}`);
 		this.logger.log(
-			"[bootstrap] Keep the BOOTSTRAP_* variables set: while the tenant store is in-memory, the organisation is re-created with this same id on every API start.",
+			"[bootstrap] Organisation persisted to the database; BOOTSTRAP_* variables may now be removed.",
 		);
 	}
 }

@@ -1,4 +1,4 @@
-import { merGet, merPost, USE_MOCK } from "./api";
+import { merGet, merPost } from "./api";
 import { getDefaultOrgId } from "./auth";
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -7,7 +7,6 @@ import { getDefaultOrgId } from "./auth";
 // (approve/reject) for the action queue. Write flows that need a
 // payload (commands, forecasts, pricing...) stay API-driven; the
 // screens show the live records those flows produce.
-// Mock fallback follows the foundation convention (NEXT_PUBLIC_USE_MOCK).
 // ─────────────────────────────────────────────────────────────────────────────
 
 export const growthAiOrgId = (): string => getDefaultOrgId();
@@ -42,8 +41,7 @@ export async function readGrowthAiSection(
 ): Promise<unknown> {
   const path = GROWTH_AI_READ_PATHS[section];
   if (!path) return null;
-  if (USE_MOCK) return [];
-  return merGet<any>(`${base(orgId)}${path}`);
+    return merGet<any>(`${base(orgId)}${path}`);
 }
 
 export async function approveGrowthAction(

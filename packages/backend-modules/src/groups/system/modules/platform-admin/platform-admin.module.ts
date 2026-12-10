@@ -1,5 +1,5 @@
 import { Module } from "@nestjs/common";
-import { AuditStore } from "@mer/backend-platform";
+import { AuditStore, registerPersistentStore } from "@mer/backend-platform";
 import { OutboxStore } from "@mer/backend-platform/src/events/outbox";
 import { AuditActivityModule } from "../audit-activity/audit-activity.module";
 import { UserAccountsModule } from "../user-accounts/user-accounts.module";
@@ -26,9 +26,20 @@ import { TenantBrandingController } from "./presentation/http/tenant-branding.co
 	providers: [
 		{
 			provide: InMemoryPlatformTenantStore,
-			useFactory: () => new InMemoryPlatformTenantStore(),
+			useFactory: () =>
+				registerPersistentStore(
+					"platform-admin:InMemoryPlatformTenantStore",
+					new InMemoryPlatformTenantStore(),
+				),
 		},
-		{ provide: OutboxStore, useFactory: () => new OutboxStore() },
+		{
+			provide: OutboxStore,
+			useFactory: () =>
+				registerPersistentStore(
+					"platform-admin:OutboxStore",
+					new OutboxStore(),
+				),
+		},
 		{
 			provide: PlatformAdminService,
 			inject: [

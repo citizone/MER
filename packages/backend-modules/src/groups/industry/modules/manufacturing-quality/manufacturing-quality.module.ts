@@ -1,5 +1,5 @@
 import { Module } from "@nestjs/common";
-import { AuditStore } from "@mer/backend-platform";
+import { AuditStore, registerPersistentStore } from "@mer/backend-platform";
 import { OutboxStore } from "@mer/backend-platform/src/events/outbox";
 import { AuditActivityModule } from "../../../system/modules/audit-activity/audit-activity.module";
 import { CatalogInventoryModule } from "../../../supply/modules/catalog-inventory/catalog-inventory.module";
@@ -20,9 +20,20 @@ import { ManufacturingQualityController } from "./presentation/http/manufacturin
 	providers: [
 		{
 			provide: InMemoryManufacturingQualityStore,
-			useFactory: () => new InMemoryManufacturingQualityStore(),
+			useFactory: () =>
+				registerPersistentStore(
+					"manufacturing-quality:InMemoryManufacturingQualityStore",
+					new InMemoryManufacturingQualityStore(),
+				),
 		},
-		{ provide: OutboxStore, useFactory: () => new OutboxStore() },
+		{
+			provide: OutboxStore,
+			useFactory: () =>
+				registerPersistentStore(
+					"manufacturing-quality:OutboxStore",
+					new OutboxStore(),
+				),
+		},
 		{
 			provide: ManufacturingQualityService,
 			inject: [

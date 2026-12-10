@@ -7,6 +7,7 @@ import { RedirectRegistry } from "./domain/slug";
 import { InMemoryTagStore } from "./domain/tag";
 import { AdminSeoController } from "./presentation/http/admin-seo.controller";
 import { PublicSeoController } from "./presentation/http/public-seo.controller";
+import { registerPersistentStore } from "@mer/backend-platform";
 
 /**
  * modules-product-seo: the public storefront SEO pipeline (published
@@ -19,17 +20,43 @@ import { PublicSeoController } from "./presentation/http/public-seo.controller";
 	providers: [
 		{
 			provide: InMemoryPublishedProductStore,
-			useFactory: () => new InMemoryPublishedProductStore(),
+			useFactory: () =>
+				registerPersistentStore(
+					"product-seo:InMemoryPublishedProductStore",
+					new InMemoryPublishedProductStore(),
+				),
 		},
 		{
 			provide: InMemoryCategoryStore,
-			useFactory: () => new InMemoryCategoryStore(),
+			useFactory: () =>
+				registerPersistentStore(
+					"product-seo:InMemoryCategoryStore",
+					new InMemoryCategoryStore(),
+				),
 		},
-		{ provide: InMemoryTagStore, useFactory: () => new InMemoryTagStore() },
-		{ provide: RedirectRegistry, useFactory: () => new RedirectRegistry() },
+		{
+			provide: InMemoryTagStore,
+			useFactory: () =>
+				registerPersistentStore(
+					"product-seo:InMemoryTagStore",
+					new InMemoryTagStore(),
+				),
+		},
+		{
+			provide: RedirectRegistry,
+			useFactory: () =>
+				registerPersistentStore(
+					"product-seo:RedirectRegistry",
+					new RedirectRegistry(),
+				),
+		},
 		{
 			provide: InMemoryLandingPageStore,
-			useFactory: () => new InMemoryLandingPageStore(),
+			useFactory: () =>
+				registerPersistentStore(
+					"product-seo:InMemoryLandingPageStore",
+					new InMemoryLandingPageStore(),
+				),
 		},
 		{
 			provide: ProductSeoService,
@@ -47,13 +74,18 @@ import { PublicSeoController } from "./presentation/http/public-seo.controller";
 				redirects: RedirectRegistry,
 				landings: InMemoryLandingPageStore,
 			) =>
-				new ProductSeoService(
-					products,
-					categories,
-					tags,
-					redirects,
-					undefined,
-					landings,
+				// Registered for its own storefront-config map; injected
+				// stores are class instances and excluded from the snapshot.
+				registerPersistentStore(
+					"product-seo:ProductSeoServiceState",
+					new ProductSeoService(
+						products,
+						categories,
+						tags,
+						redirects,
+						undefined,
+						landings,
+					),
 				),
 		},
 	],

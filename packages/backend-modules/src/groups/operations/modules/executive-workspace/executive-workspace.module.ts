@@ -1,5 +1,5 @@
 import { Module } from "@nestjs/common";
-import { AuditStore } from "@mer/backend-platform";
+import { AuditStore, registerPersistentStore } from "@mer/backend-platform";
 import { FinanceReceivablesModule } from "../../../finance/modules/finance-receivables/finance-receivables.module";
 import { FinanceReceivablesService } from "../../../finance/modules/finance-receivables/application/finance-receivables.service";
 import { AuditActivityModule } from "../../../system/modules/audit-activity/audit-activity.module";
@@ -33,7 +33,11 @@ import { ExecutiveWorkspaceController } from "./presentation/http/executive-work
 	providers: [
 		{
 			provide: InMemoryExecutiveWorkspaceStore,
-			useFactory: () => new InMemoryExecutiveWorkspaceStore(),
+			useFactory: () =>
+				registerPersistentStore(
+					"executive-workspace:InMemoryExecutiveWorkspaceStore",
+					new InMemoryExecutiveWorkspaceStore(),
+				),
 		},
 		{
 			provide: ExecutiveWorkspaceService,

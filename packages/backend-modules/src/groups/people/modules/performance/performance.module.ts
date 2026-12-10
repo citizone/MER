@@ -1,5 +1,5 @@
 import { Module } from "@nestjs/common";
-import { AuditStore } from "@mer/backend-platform";
+import { AuditStore, registerPersistentStore } from "@mer/backend-platform";
 import { OutboxStore } from "@mer/backend-platform/src/events/outbox";
 import { AuditActivityModule } from "../../../system/modules/audit-activity/audit-activity.module";
 import { HrmPayrollModule } from "../hrm-payroll/hrm-payroll.module";
@@ -20,9 +20,20 @@ import { PerformanceController } from "./presentation/http/performance.controlle
 	providers: [
 		{
 			provide: InMemoryPerformanceStore,
-			useFactory: () => new InMemoryPerformanceStore(),
+			useFactory: () =>
+				registerPersistentStore(
+					"performance:InMemoryPerformanceStore",
+					new InMemoryPerformanceStore(),
+				),
 		},
-		{ provide: OutboxStore, useFactory: () => new OutboxStore() },
+		{
+			provide: OutboxStore,
+			useFactory: () =>
+				registerPersistentStore(
+					"performance:OutboxStore",
+					new OutboxStore(),
+				),
+		},
 		{
 			provide: PerformanceService,
 			inject: [

@@ -1,5 +1,5 @@
 import { Module } from "@nestjs/common";
-import { AuditStore } from "@mer/backend-platform";
+import { AuditStore, registerPersistentStore } from "@mer/backend-platform";
 import { OutboxStore } from "@mer/backend-platform/src/events/outbox";
 import { AuditActivityModule } from "../../../system/modules/audit-activity/audit-activity.module";
 import { CatalogModule } from "../catalog/catalog.module";
@@ -26,9 +26,20 @@ import { ProductPimController } from "./presentation/http/product-pim.controller
 	providers: [
 		{
 			provide: InMemoryProductPimStore,
-			useFactory: () => new InMemoryProductPimStore(),
+			useFactory: () =>
+				registerPersistentStore(
+					"product-pim:InMemoryProductPimStore",
+					new InMemoryProductPimStore(),
+				),
 		},
-		{ provide: OutboxStore, useFactory: () => new OutboxStore() },
+		{
+			provide: OutboxStore,
+			useFactory: () =>
+				registerPersistentStore(
+					"product-pim:OutboxStore",
+					new OutboxStore(),
+				),
+		},
 		{
 			provide: ProductPimService,
 			inject: [InMemoryProductPimStore, AuditStore, OutboxStore],

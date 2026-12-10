@@ -5,7 +5,6 @@ import { Badge, Button, Card, CardBody, Table } from "reactstrap";
 import BreadCrumb from "@/components/Common/BreadCrumb";
 import {
   ErrorNotice,
-  MockNotice,
   SuccessNotice,
   errText,
   useOrgId,
@@ -91,7 +90,6 @@ const GrowthAiSection = ({ section }: { section: string }) => {
           title={submenu?.label ?? "Growth AI"}
           pageTitle="Hệ thống · Growth AI"
         />
-        <MockNotice />
         <ErrorNotice error={error} />
         <SuccessNotice message={notice} />
         <Card>

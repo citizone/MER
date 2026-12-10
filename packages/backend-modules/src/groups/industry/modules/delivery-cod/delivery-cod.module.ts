@@ -1,5 +1,5 @@
 import { Module } from "@nestjs/common";
-import { AuditStore } from "@mer/backend-platform";
+import { AuditStore, registerPersistentStore } from "@mer/backend-platform";
 import { OutboxStore } from "@mer/backend-platform/src/events/outbox";
 import { AuditActivityModule } from "../../../system/modules/audit-activity/audit-activity.module";
 import { HrmPayrollModule } from "../../../people/modules/hrm-payroll/hrm-payroll.module";
@@ -20,9 +20,20 @@ import { DeliveryCodController } from "./presentation/http/delivery-cod.controll
 	providers: [
 		{
 			provide: InMemoryDeliveryCodStore,
-			useFactory: () => new InMemoryDeliveryCodStore(),
+			useFactory: () =>
+				registerPersistentStore(
+					"delivery-cod:InMemoryDeliveryCodStore",
+					new InMemoryDeliveryCodStore(),
+				),
 		},
-		{ provide: OutboxStore, useFactory: () => new OutboxStore() },
+		{
+			provide: OutboxStore,
+			useFactory: () =>
+				registerPersistentStore(
+					"delivery-cod:OutboxStore",
+					new OutboxStore(),
+				),
+		},
 		{
 			provide: DeliveryCodService,
 			inject: [

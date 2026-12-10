@@ -105,6 +105,11 @@ pnpm dev
 # admin       http://localhost:13002/
 ```
 
+Demo data (no frontend mock mode — the admin always calls the real
+API): `pnpm db:seed:local` seeds `seed-data/*.json` into a demo org
+in the database through the domain services; module data persists in
+Postgres across restarts. See `docs/runbooks/database-seed.md`.
+
 Laptop mode can never touch production data: the `mer_dev` role owns
 only the `mer_dev` database and is locked out of production by both
 privileges and `pg_hba.conf`. Full walkthrough (including the one-time

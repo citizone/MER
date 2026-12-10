@@ -2,13 +2,12 @@
 
 import React, { useState } from "react";
 import { Alert, Button, ButtonGroup } from "reactstrap";
-import { USE_MOCK, type PageResult } from "@/lib/mer/api";
+import type { PageResult } from "@/lib/mer/api";
 
 // ─────────────────────────────────────────────────────────────────────────────
 // Shared building blocks for the module screen waves (Phase 2+), in the
 // same shape as the reference module's local helpers
-// (src/components/mer/inventory/InventorySection.tsx): mock notice,
-// error notice, vi-VN formatting and a minimal pager for ARCH-03
+// (src/components/mer/inventory/InventorySection.tsx): error notice, vi-VN formatting and a minimal pager for ARCH-03
 // PaginatedResult lists.
 // ─────────────────────────────────────────────────────────────────────────────
 
@@ -30,15 +29,6 @@ export function useOrgId(getter: () => string): string {
   return orgId;
 }
 
-export function MockNotice() {
-  if (!USE_MOCK) return null;
-  return (
-    <Alert color="info" className="py-2">
-      Đang ở chế độ <strong>mock</strong> (NEXT_PUBLIC_USE_MOCK=true): dữ liệu
-      mẫu cục bộ, không gọi API thật.
-    </Alert>
-  );
-}
 
 export function ErrorNotice({ error }: { error: string | null }) {
   if (!error) return null;

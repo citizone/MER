@@ -24,3 +24,4 @@ export * from "./audit/audit-event";
 export * from "./audit/diff";
 export * from "./audit/audit-store";
 export * from "./events/index";
+export * from "./persistence/store-snapshots";

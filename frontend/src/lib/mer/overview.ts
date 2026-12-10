@@ -1,4 +1,3 @@
-import { USE_MOCK } from "./api";
 import { getDefaultOrgId } from "./auth";
 import {
   getOverview,
@@ -23,7 +22,6 @@ import { getKpiValue, listKpis, type KpiValue } from "./bi";
 //   * reporting-alerts metric snapshots + open alert instances;
 //   * bi-budgeting KPI values for the tenant's KPI dictionary.
 // When the API is unreachable the widgets show their error state
-// instead of fake numbers; in NEXT_PUBLIC_USE_MOCK mode the composed
 // fixtures of those same libs are used, and the page says so.
 //
 // ─────────────────────────────────────────────────────────────────────────────
@@ -77,4 +75,3 @@ export async function loadOverview(orgId: string): Promise<OverviewData> {
   };
 }
 
-export { USE_MOCK };

@@ -16,15 +16,13 @@ import Cookies from "js-cookie";
 //              X-Correlation-Id on every request, Idempotency-Key when the
 //              caller supplies one for a mutating request.
 //
-// The Velzon fake backend stays available for template demo pages only when
-// NEXT_PUBLIC_USE_MOCK=true (see src/helpers/api_helper.ts); this client
-// always targets the real API.
+// There is no mock/fake mode: the admin always talks to the real API
+// and shows honest empty/error states. Demo data comes from the
+// database seeder (pnpm db:seed), not from frontend fixtures.
 // ─────────────────────────────────────────────────────────────────────────────
 
 export const MER_API_URL =
   process.env.NEXT_PUBLIC_MER_API_URL || "http://localhost:3001/api/v1";
-
-export const USE_MOCK = process.env.NEXT_PUBLIC_USE_MOCK === "true";
 
 export interface MerApiErrorShape {
   code: string;

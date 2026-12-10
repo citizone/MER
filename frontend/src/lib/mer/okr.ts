@@ -3,7 +3,6 @@ import {
   merGet,
   merPatch,
   merPost,
-  USE_MOCK,
   type PageResult,
 } from "./api";
 import { getDefaultOrgId } from "./auth";
@@ -20,7 +19,6 @@ import { getDefaultOrgId } from "./auth";
 // deterministic function of baseline/target/current — the screens
 // render the scorecard the API computes, never a local re-invention.
 //
-// Mock fallback follows the foundation convention (NEXT_PUBLIC_USE_MOCK).
 // ─────────────────────────────────────────────────────────────────────────────
 
 export type OkrDirection = "increase" | "decrease";
@@ -165,105 +163,10 @@ async function pageOf<T>(
   };
 }
 
-const mockDelay = <T,>(value: T): Promise<T> =>
-  new Promise(resolve => setTimeout(() => resolve(value), 150));
-
-function mockPage<T>(all: T[], page = 1, pageSize = 20): PageResult<T> {
-  const total = all.length;
-  return {
-    items: all.slice((page - 1) * pageSize, page * pageSize),
-    total,
-    page,
-    pageSize,
-    totalPages: Math.max(1, Math.ceil(total / pageSize)),
-  };
-}
-
-// ── Mock fixtures (USE_MOCK only) ──────────────────────────────────────────
 const OBJ1 = "ob111111-1111-4111-8111-111111111111";
 const KR1 = "kr111111-1111-4111-8111-111111111111";
 const DEC1 = "dc111111-1111-4111-8111-111111111111";
 const T0 = 1733500000000;
-
-let mockObjectives: OkrObjective[] = [
-  {
-    id: OBJ1,
-    tenantId: "mock",
-    cycleId: "2026-Q4",
-    title: "Tăng doanh thu chuỗi lên 1,2 tỷ/quý",
-    description: "Tập trung kênh online và khách quay lại.",
-    ownerId: "ua111111-1111-4111-8111-111111111111",
-    direction: "increase",
-    weight: 1,
-    allocationTarget: 1200000000,
-    status: "active",
-    createdAt: T0,
-    updatedAt: T0,
-  },
-];
-
-let mockKeyResults: KeyResult[] = [
-  {
-    id: KR1,
-    tenantId: "mock",
-    objectiveId: OBJ1,
-    title: "Doanh thu quý đạt 1,2 tỷ",
-    metricKey: "sales.total",
-    unit: "VND",
-    direction: "increase",
-    baseline: 900000000,
-    target: 1200000000,
-    currentValue: 1040000000,
-    weight: 1,
-    targetHistory: [
-      { target: 1200000000, reason: "Mục tiêu đầu chu kỳ", changedAt: T0 },
-    ],
-    createdAt: T0,
-    updatedAt: T0,
-  },
-];
-
-let mockCheckIns: OkrCheckIn[] = [
-  {
-    id: "ci1",
-    tenantId: "mock",
-    keyResultId: KR1,
-    value: 1040000000,
-    confidence: 0.7,
-    note: "Đang bám sát kế hoạch tháng 12.",
-    targetAtTime: 1200000000,
-    createdAt: T0,
-  },
-];
-
-let mockInitiatives: OkrInitiative[] = [
-  {
-    id: "in1",
-    tenantId: "mock",
-    objectiveId: OBJ1,
-    title: "Chiến dịch livestream cuối năm",
-    ownerId: "ua111111-1111-4111-8111-111111111111",
-    status: "in-progress",
-    createdAt: T0,
-    updatedAt: T0,
-  },
-];
-
-let mockDecisions: DecisionRecord[] = [
-  {
-    id: DEC1,
-    tenantId: "mock",
-    title: "Mở thêm kênh livestream bán hàng",
-    keyResultId: KR1,
-    targetSnapshot: 1200000000,
-    hypothesis: "Livestream đóng góp thêm 15% doanh thu quý.",
-    ownerId: "ua111111-1111-4111-8111-111111111111",
-    reviewCycle: "2027-Q1",
-    status: "open",
-    createdAt: T0,
-    updatedAt: T0,
-  },
-];
 
 const krProgress = (kr: KeyResult): number => {
   const span =
@@ -285,13 +188,7 @@ export async function listObjectives(
   page = 1,
   pageSize = 20
 ): Promise<PageResult<OkrObjective>> {
-  if (USE_MOCK) {
-    const all = mockObjectives.filter(
-      o => !filter.cycleId || o.cycleId === filter.cycleId
-    );
-    return mockDelay(mockPage(all, page, pageSize));
-  }
-  return pageOf<OkrObjective>(`${base(orgId)}/objectives`, {
+    return pageOf<OkrObjective>(`${base(orgId)}/objectives`, {
     ...filter,
     page,
     pageSize,
@@ -302,31 +199,14 @@ export async function getObjective(
   orgId: string,
   objectiveId: string
 ): Promise<OkrObjective> {
-  if (USE_MOCK) {
-    return mockDelay(mockObjectives.find(o => o.id === objectiveId) ?? mockObjectives[0]);
-  }
-  return merGet<OkrObjective>(`${base(orgId)}/objectives/${objectiveId}`);
+    return merGet<OkrObjective>(`${base(orgId)}/objectives/${objectiveId}`);
 }
 
 export async function createObjective(
   orgId: string,
   body: Partial<OkrObjective> & { cycleId: string; title: string; ownerId: string }
 ): Promise<OkrObjective> {
-  if (USE_MOCK) {
-    const o: OkrObjective = {
-      id: `ob${Math.floor(Math.random() * 1e6)}`,
-      tenantId: "mock",
-      direction: "increase",
-      weight: 1,
-      status: "draft",
-      createdAt: Date.now(),
-      updatedAt: Date.now(),
-      ...body,
-    } as OkrObjective;
-    mockObjectives = [o, ...mockObjectives];
-    return mockDelay(o);
-  }
-  return merPost<OkrObjective>(`${base(orgId)}/objectives`, body);
+    return merPost<OkrObjective>(`${base(orgId)}/objectives`, body);
 }
 
 export async function updateObjective(
@@ -334,33 +214,21 @@ export async function updateObjective(
   objectiveId: string,
   body: Partial<OkrObjective>
 ): Promise<OkrObjective> {
-  if (USE_MOCK) {
-    const o = mockObjectives.find(x => x.id === objectiveId) ?? mockObjectives[0];
-    Object.assign(o, body, { updatedAt: Date.now() });
-    return mockDelay(o);
-  }
-  return merPatch<OkrObjective>(`${base(orgId)}/objectives/${objectiveId}`, body);
+    return merPatch<OkrObjective>(`${base(orgId)}/objectives/${objectiveId}`, body);
 }
 
 export async function deleteObjective(
   orgId: string,
   objectiveId: string
 ): Promise<{ deleted: boolean }> {
-  if (USE_MOCK) {
-    mockObjectives = mockObjectives.filter(o => o.id !== objectiveId);
-    return mockDelay({ deleted: true });
-  }
-  return merDelete<{ deleted: boolean }>(`${base(orgId)}/objectives/${objectiveId}`);
+    return merDelete<{ deleted: boolean }>(`${base(orgId)}/objectives/${objectiveId}`);
 }
 
 export async function listKeyResults(
   orgId: string,
   objectiveId: string
 ): Promise<KeyResult[]> {
-  if (USE_MOCK) {
-    return mockDelay(mockKeyResults.filter(k => k.objectiveId === objectiveId));
-  }
-  const data: any = await merGet<any>(
+    const data: any = await merGet<any>(
     `${base(orgId)}/objectives/${objectiveId}/key-results`
   );
   return Array.isArray(data) ? data : (data?.items ?? []);
@@ -371,26 +239,7 @@ export async function createKeyResult(
   objectiveId: string,
   body: Partial<KeyResult> & { title: string }
 ): Promise<KeyResult> {
-  if (USE_MOCK) {
-    const kr: KeyResult = {
-      id: `kr${Math.floor(Math.random() * 1e6)}`,
-      tenantId: "mock",
-      objectiveId,
-      unit: "VND",
-      direction: "increase",
-      baseline: 0,
-      target: 0,
-      currentValue: 0,
-      weight: 1,
-      targetHistory: [],
-      createdAt: Date.now(),
-      updatedAt: Date.now(),
-      ...body,
-    } as KeyResult;
-    mockKeyResults = [kr, ...mockKeyResults];
-    return mockDelay(kr);
-  }
-  return merPost<KeyResult>(
+    return merPost<KeyResult>(
     `${base(orgId)}/objectives/${objectiveId}/key-results`,
     body
   );
@@ -401,22 +250,14 @@ export async function updateKeyResult(
   keyResultId: string,
   body: Partial<KeyResult> & { targetChangeReason?: string }
 ): Promise<KeyResult> {
-  if (USE_MOCK) {
-    const kr = mockKeyResults.find(x => x.id === keyResultId) ?? mockKeyResults[0];
-    Object.assign(kr, body, { updatedAt: Date.now() });
-    return mockDelay(kr);
-  }
-  return merPatch<KeyResult>(`${base(orgId)}/key-results/${keyResultId}`, body);
+    return merPatch<KeyResult>(`${base(orgId)}/key-results/${keyResultId}`, body);
 }
 
 export async function listCheckIns(
   orgId: string,
   keyResultId: string
 ): Promise<OkrCheckIn[]> {
-  if (USE_MOCK) {
-    return mockDelay(mockCheckIns.filter(c => c.keyResultId === keyResultId));
-  }
-  const data: any = await merGet<any>(
+    const data: any = await merGet<any>(
     `${base(orgId)}/key-results/${keyResultId}/check-ins`
   );
   return Array.isArray(data) ? data : (data?.items ?? []);
@@ -427,21 +268,7 @@ export async function createCheckIn(
   keyResultId: string,
   body: { value: number; confidence: number; note?: string; blocker?: string }
 ): Promise<OkrCheckIn> {
-  if (USE_MOCK) {
-    const kr = mockKeyResults.find(x => x.id === keyResultId);
-    const ci: OkrCheckIn = {
-      id: `ci${Math.floor(Math.random() * 1e6)}`,
-      tenantId: "mock",
-      keyResultId,
-      targetAtTime: kr?.target ?? 0,
-      createdAt: Date.now(),
-      ...body,
-    };
-    mockCheckIns = [ci, ...mockCheckIns];
-    if (kr) kr.currentValue = body.value;
-    return mockDelay(ci);
-  }
-  return merPost<OkrCheckIn>(
+    return merPost<OkrCheckIn>(
     `${base(orgId)}/key-results/${keyResultId}/check-ins`,
     body
   );
@@ -451,33 +278,7 @@ export async function getCycleScorecard(
   orgId: string,
   cycleId: string
 ): Promise<CycleScorecard> {
-  if (USE_MOCK) {
-    const entries: ScorecardEntry[] = mockObjectives
-      .filter(o => o.cycleId === cycleId)
-      .map(objective => {
-        const krs = mockKeyResults
-          .filter(k => k.objectiveId === objective.id)
-          .map(kr => ({
-            ...kr,
-            progress: krProgress(kr),
-            latestCheckIn: mockCheckIns.find(c => c.keyResultId === kr.id),
-          }));
-        const progress =
-          krs.length === 0
-            ? 0
-            : krs.reduce((n, k) => n + k.progress, 0) / krs.length;
-        return { objective, progress, keyResults: krs };
-      });
-    return mockDelay({
-      cycleId,
-      progress:
-        entries.length === 0
-          ? 0
-          : entries.reduce((n, e) => n + e.progress, 0) / entries.length,
-      entries,
-    });
-  }
-  return merGet<CycleScorecard>(`${base(orgId)}/cycles/${cycleId}/scorecard`);
+    return merGet<CycleScorecard>(`${base(orgId)}/cycles/${cycleId}/scorecard`);
 }
 
 // ── Initiatives ────────────────────────────────────────────────────────────
@@ -485,10 +286,7 @@ export async function listInitiatives(
   orgId: string,
   objectiveId: string
 ): Promise<OkrInitiative[]> {
-  if (USE_MOCK) {
-    return mockDelay(mockInitiatives.filter(i => i.objectiveId === objectiveId));
-  }
-  const data: any = await merGet<any>(
+    const data: any = await merGet<any>(
     `${base(orgId)}/objectives/${objectiveId}/initiatives`
   );
   return Array.isArray(data) ? data : (data?.items ?? []);
@@ -499,20 +297,7 @@ export async function createInitiative(
   objectiveId: string,
   body: Partial<OkrInitiative> & { title: string; ownerId: string }
 ): Promise<OkrInitiative> {
-  if (USE_MOCK) {
-    const i: OkrInitiative = {
-      id: `in${Math.floor(Math.random() * 1e6)}`,
-      tenantId: "mock",
-      objectiveId,
-      status: "planned",
-      createdAt: Date.now(),
-      updatedAt: Date.now(),
-      ...body,
-    } as OkrInitiative;
-    mockInitiatives = [i, ...mockInitiatives];
-    return mockDelay(i);
-  }
-  return merPost<OkrInitiative>(
+    return merPost<OkrInitiative>(
     `${base(orgId)}/objectives/${objectiveId}/initiatives`,
     body
   );
@@ -524,27 +309,14 @@ export async function listDecisions(
   page = 1,
   pageSize = 20
 ): Promise<PageResult<DecisionRecord>> {
-  if (USE_MOCK) return mockDelay(mockPage(mockDecisions, page, pageSize));
-  return pageOf<DecisionRecord>(`${base(orgId)}/decisions`, { page, pageSize });
+    return pageOf<DecisionRecord>(`${base(orgId)}/decisions`, { page, pageSize });
 }
 
 export async function createDecision(
   orgId: string,
   body: Partial<DecisionRecord> & { title: string; ownerId: string; reviewCycle: string }
 ): Promise<DecisionRecord> {
-  if (USE_MOCK) {
-    const d: DecisionRecord = {
-      id: `dc${Math.floor(Math.random() * 1e6)}`,
-      tenantId: "mock",
-      status: "open",
-      createdAt: Date.now(),
-      updatedAt: Date.now(),
-      ...body,
-    } as DecisionRecord;
-    mockDecisions = [d, ...mockDecisions];
-    return mockDelay(d);
-  }
-  return merPost<DecisionRecord>(`${base(orgId)}/decisions`, body);
+    return merPost<DecisionRecord>(`${base(orgId)}/decisions`, body);
 }
 
 export async function reviewDecision(
@@ -552,16 +324,7 @@ export async function reviewDecision(
   decisionId: string,
   body: { status: DecisionStatus; outcome?: DecisionOutcome; note?: string }
 ): Promise<DecisionRecord> {
-  if (USE_MOCK) {
-    const d = mockDecisions.find(x => x.id === decisionId) ?? mockDecisions[0];
-    if (d) {
-      d.status = body.status;
-      d.outcome = body.outcome;
-      d.reviewedAt = Date.now();
-    }
-    return mockDelay(d);
-  }
-  return merPost<DecisionRecord>(
+    return merPost<DecisionRecord>(
     `${base(orgId)}/decisions/${decisionId}/review`,
     body
   );

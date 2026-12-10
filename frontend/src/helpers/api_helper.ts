@@ -1,13 +1,8 @@
 import axios, { AxiosResponse, AxiosRequestConfig } from "axios";
 import config from "../config";
 
-// MER (FE-03): the Velzon fake backend is opt-in. It is loaded only when
-// NEXT_PUBLIC_USE_MOCK=true; by default the admin talks to the real MER API
-// through src/lib/mer/api.ts. The mock code itself is kept untouched.
-if (process.env.NEXT_PUBLIC_USE_MOCK === "true") {
-  // eslint-disable-next-line @typescript-eslint/no-require-imports
-  require("./fakebackend");
-}
+// MER: no fake backend. The admin talks to the real MER API
+// through src/lib/mer/api.ts; demo data is seeded via pnpm db:seed.
 
 const { api } = config;
 

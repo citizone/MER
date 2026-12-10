@@ -1,5 +1,5 @@
 import { Module } from "@nestjs/common";
-import { AuditStore } from "@mer/backend-platform";
+import { AuditStore, registerPersistentStore } from "@mer/backend-platform";
 import { OutboxStore } from "@mer/backend-platform/src/events/outbox";
 import { AuditActivityModule } from "../../../system/modules/audit-activity/audit-activity.module";
 import { DeliveryCodModule } from "../../../industry/modules/delivery-cod/delivery-cod.module";
@@ -25,9 +25,20 @@ import { LogisticsController } from "./presentation/http/logistics.controller";
 	providers: [
 		{
 			provide: InMemoryLogisticsStore,
-			useFactory: () => new InMemoryLogisticsStore(),
+			useFactory: () =>
+				registerPersistentStore(
+					"logistics-fulfilment:InMemoryLogisticsStore",
+					new InMemoryLogisticsStore(),
+				),
 		},
-		{ provide: OutboxStore, useFactory: () => new OutboxStore() },
+		{
+			provide: OutboxStore,
+			useFactory: () =>
+				registerPersistentStore(
+					"logistics-fulfilment:OutboxStore",
+					new OutboxStore(),
+				),
+		},
 		{
 			provide: LogisticsService,
 			inject: [

@@ -57,7 +57,6 @@ import {
 } from "@/lib/mer/crm";
 import {
   ErrorNotice,
-  MockNotice,
   Pager,
   SuccessNotice,
   errText,
@@ -562,7 +561,6 @@ function CustomersSection() {
   return (
     <React.Fragment>
       <BreadCrumb title="Khách hàng" pageTitle={PAGE_TITLE} />
-      <MockNotice />
       <ErrorNotice error={error} />
       <SuccessNotice message={notice} />
       <Row>
@@ -748,7 +746,6 @@ function SegmentsSection() {
   return (
     <React.Fragment>
       <BreadCrumb title="Phân khúc khách hàng" pageTitle={PAGE_TITLE} />
-      <MockNotice />
       <ErrorNotice error={error} />
       <SuccessNotice message={notice} />
       <Row>
@@ -869,7 +866,6 @@ function MergeSection() {
   return (
     <React.Fragment>
       <BreadCrumb title="Gộp khách hàng trùng" pageTitle={PAGE_TITLE} />
-      <MockNotice />
       <ErrorNotice error={error} />
       <SuccessNotice message={notice} />
       <Card>
@@ -987,7 +983,6 @@ function WinbackSection() {
   return (
     <React.Fragment>
       <BreadCrumb title="Chiến dịch winback" pageTitle={PAGE_TITLE} />
-      <MockNotice />
       <ErrorNotice error={error} />
       <SuccessNotice message={notice} />
       <Row>
@@ -1205,7 +1200,6 @@ function ChainsSection() {
   return (
     <React.Fragment>
       <BreadCrumb title="Chuỗi cửa hàng (điểm liên thông)" pageTitle={PAGE_TITLE} />
-      <MockNotice />
       <ErrorNotice error={error} />
       <SuccessNotice message={notice} />
       <Card>

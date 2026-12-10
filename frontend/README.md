@@ -49,8 +49,9 @@ Copy `.env.example` to `.env.local`. The values that matter:
 - `NEXT_PUBLIC_MER_API_URL` — ARCH-03 API base (default
   `http://localhost:3001/api/v1`).
 - `NEXT_PUBLIC_MER_ORG_ID` — default organisation (tenant) id.
-- `NEXT_PUBLIC_USE_MOCK` — `true` serves deterministic local fixtures in
-  the MER API wrappers (screen development without a backend).
+- No mock mode: the console always calls the real API. Demo data is
+  seeded into Postgres with `pnpm db:seed` (see
+  `docs/runbooks/database-seed.md`).
 - `NEXT_PUBLIC_BASE_PATH` — empty: the console serves at the root of
   its host in production and local dev alike (no basePath).
 

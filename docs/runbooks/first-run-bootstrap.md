@@ -13,15 +13,11 @@ service layer của platform-admin (kèm branding mặc định), tài khoản
 owner qua user-accounts (mật khẩu lưu dạng hash scrypt), rồi mật khẩu
 owner được đổi thành mật khẩu trong `BOOTSTRAP_ADMIN_PASSWORD`.
 
-> Vì sao không phải một script CLI riêng? Store của tenant/account
-> hiện là in-memory trong tiến trình API, nên một tiến trình ngoài
-> không thể tạo dữ liệu mà API đang chạy nhìn thấy được. Bootstrap
-> phải chạy ngay trong tiến trình API — và vì cùng lý do đó, **phải
-> giữ nguyên các biến `BOOTSTRAP_*` trong `.env`**: mỗi lần API khởi
-> động lại, tổ chức được tạo lại với **cùng một org id** (id được suy
-> ra xác định từ slug tổ chức), nên `NEXT_PUBLIC_MER_ORG_ID` đã build
-> vào frontend vẫn đúng. Chỉ gỡ các biến này khi store bền (PostgreSQL)
-> cho tenant/account đã land.
+> Store của tenant/account đã được persist vào PostgreSQL (snapshot
+> JSONB, migration 008 — xem `docs/runbooks/database-seed.md`) và API
+> hydrate trước khi listen, nên bootstrap chỉ tạo tổ chức ở lần khởi
+> động đầu tiên; các lần sau thấy registry đã có tổ chức và bỏ qua.
+> Sau lần chạy đầu, có thể gỡ các biến `BOOTSTRAP_*` khỏi `.env`.
 
 ## Điều kiện mật khẩu (USR-04)
 
@@ -95,10 +91,8 @@ docker compose -f compose.yaml -f compose.prod.yaml up -d --build frontend
   chức khác, dùng API platform-admin (`POST /api/v1/platform/tenants`)
   bằng một phiên platform — không dùng lại bootstrap.
 - Đổi mật khẩu admin về sau: dùng chức năng đổi mật khẩu trong admin
-  (user-accounts), không cần sửa `BOOTSTRAP_ADMIN_PASSWORD` — nhưng
-  nếu API khởi động lại trong lúc store còn in-memory, bootstrap sẽ
-  tạo lại owner với mật khẩu trong `.env`, vì vậy hãy cập nhật cả
-  biến này khi đổi mật khẩu.
+  (user-accounts); mật khẩu mới được persist vào database, không cần
+  sửa `BOOTSTRAP_ADMIN_PASSWORD`.
 - Vai trò owner bắt buộc enrol MFA (TOTP) trước khi hệ thống cấp
   phiên làm việc (USR-05/USR-06) — đây là hành vi theo thiết kế của
   user-accounts, không phải lỗi của bootstrap.

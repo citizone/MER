@@ -1,42 +1,13 @@
-//Include Both Helper File with needed methods
-import { getFirebaseBackend } from "../../../helpers/firebase_helper";
-import {
-  postFakeProfile,
-  postJwtProfile,
-} from "../../../helpers/fakebackend_helper";
+import { profileError, resetProfileFlagChange } from "./reducer";
 
-// action
-import {
-  profileSuccess,
-  profileError,
-  resetProfileFlagChange,
-} from "./reducer";
-
-const fireBaseBackend: any = getFirebaseBackend();
-
+// MER: there is no profile-edit endpoint in the real API yet and no
+// fake backend to simulate one, so this surfaces an honest error
+// instead of pretending the edit saved.
 export const editProfile = (user: any) => async (dispatch: any) => {
-  try {
-    let response;
-
-    if (process.env.NEXT_PUBLIC_DEFAULTAUTH === "firebase") {
-      response = fireBaseBackend.editProfileAPI(user.first_name, user.idx);
-    } else if (process.env.NEXT_PUBLIC_DEFAULTAUTH === "jwt") {
-      response = postJwtProfile({
-        username: user.username,
-        idx: user.idx,
-      });
-    } else if (process.env.NEXT_PUBLIC_DEFAULTAUTH === "fake") {
-      response = postFakeProfile(user);
-    }
-
-    const data = await response;
-
-    if (data) {
-      dispatch(profileSuccess(data));
-    }
-  } catch (error) {
-    dispatch(profileError(error));
-  }
+  void user;
+  dispatch(
+    profileError("Chỉnh sửa hồ sơ chưa có API thật — chưa thể lưu thay đổi.")
+  );
 };
 
 export const resetProfileFlag = () => {

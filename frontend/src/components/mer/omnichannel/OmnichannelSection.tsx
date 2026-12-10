@@ -54,7 +54,6 @@ import {
 } from "@/lib/mer/omnichannel";
 import {
   ErrorNotice,
-  MockNotice,
   Pager,
   SuccessNotice,
   errText,
@@ -150,7 +149,6 @@ function OrdersSection() {
   return (
     <React.Fragment>
       <BreadCrumb title="Đơn hàng" pageTitle={PAGE_TITLE} />
-      <MockNotice />
       <ErrorNotice error={error} />
       <Card>
         <CardBody>
@@ -334,7 +332,6 @@ function PreOrdersSection() {
   return (
     <React.Fragment>
       <BreadCrumb title="Đơn đặt trước" pageTitle={PAGE_TITLE} />
-      <MockNotice />
       <ErrorNotice error={error} />
       <SuccessNotice message={notice} />
       <Row>
@@ -621,7 +618,6 @@ function ChannelsSection() {
   return (
     <React.Fragment>
       <BreadCrumb title="Kênh bán" pageTitle={PAGE_TITLE} />
-      <MockNotice />
       <ErrorNotice error={error} />
       <SuccessNotice message={notice} />
       <Row>
@@ -938,7 +934,6 @@ function PriceSyncSection() {
   return (
     <React.Fragment>
       <BreadCrumb title="Đồng bộ giá đa kênh" pageTitle={PAGE_TITLE} />
-      <MockNotice />
       <ErrorNotice error={error} />
       <SuccessNotice message={notice} />
       <Row>
