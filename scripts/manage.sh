@@ -125,7 +125,9 @@ COMPOSE_FILES=(-f compose.yaml -f compose.prod.yaml)
 if [[ "${MER_DB_ACCESS:-0}" == "1" ]]; then
     COMPOSE_FILES+=(-f compose.db-access.yaml)
 fi
-dc()          { docker compose "${COMPOSE_FILES[@]}" "$@"; }
+# COMPOSE_BAKE builds independent services (backend image + frontend)
+# in parallel through BuildKit instead of one after another.
+dc()          { COMPOSE_BAKE=true docker compose "${COMPOSE_FILES[@]}" "$@"; }
 dc_admin()    { dc --profile admin "$@"; }
 dc_docs()     { dc --profile docs "$@"; }
 

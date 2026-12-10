@@ -47,7 +47,10 @@ RUN --mount=type=cache,target=/root/.local/share/pnpm/store \
 COPY . .
 
 FROM deps AS build
-RUN pnpm build
+ENV NEXT_TELEMETRY_DISABLED=1
+# Cache mount keeps the @mer/web Next build cache across rebuilds, so a
+# source-only change recompiles only what changed instead of cold-building.
+RUN --mount=type=cache,target=/srv/apps/web/.next/cache pnpm build
 
 FROM node:22.22.0-bookworm-slim AS runtime
 WORKDIR /srv

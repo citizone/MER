@@ -101,6 +101,7 @@ services:
   # (no basePath); the container publishes no host port.
   frontend:
     container_name: mer-cms-frontend
+    image: mer-cms-frontend:latest
     build:
       context: ./frontend
       dockerfile: Dockerfile

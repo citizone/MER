@@ -38,7 +38,9 @@ ENV NEXT_PUBLIC_MER_API_URL=${NEXT_PUBLIC_MER_API_URL} \
     NEXT_PUBLIC_BASE_PATH=${NEXT_PUBLIC_BASE_PATH} \
     NEXT_TELEMETRY_DISABLED=1
 COPY . .
-RUN npm run build
+# Cache mount keeps the Next build cache across rebuilds (source-only
+# changes then recompile incrementally instead of cold-building).
+RUN --mount=type=cache,target=/app/.next/cache npm run build
 
 FROM node:22.22.0-bookworm-slim AS runtime
 WORKDIR /app

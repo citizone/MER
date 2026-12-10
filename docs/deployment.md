@@ -351,3 +351,27 @@ Operator notes:
   make incremental rebuilds fast.
 - Rebuild only what changed (`bash manage.sh update <service>`); a
   frontend-only change no longer touches the backend image at all.
+
+Đợt tối ưu 10/12/2026 (rebuild trên VPS 6 CPU/16 GB vẫn lâu):
+
+- **Một image backend dùng chung.** `migrate`/`api`/`worker`/`web` trước
+  đây không có `image:` chung nên Compose build + export cùng một
+  Dockerfile cho từng service (layer runtime chứa toàn bộ workspace).
+  Nay cả bốn dùng `image: mer-cms-app:latest`, frontend dùng
+  `mer-cms-frontend:latest` — build một lần.
+- **Cache Next build.** Cả hai Dockerfile mount cache `.next/cache`
+  qua BuildKit, thay đổi source-only biên dịch tăng dần thay vì cold.
+- **Build song song.** `manage.sh` đặt `COMPOSE_BAKE=true` để image
+  backend và frontend build đồng thời thay vì nối tiếp.
+
+Lệnh cập nhật nhanh trên VPS (chỉ build service có code thay đổi,
+không build toàn bộ, không `--no-cache`):
+
+```bash
+cd /www/wwwroot/MER
+bash manage.sh update
+```
+
+Build đầu tiên sau đợt này vẫn lạnh (layer mới); từ lần thứ hai trở đi
+mới thấy rõ tốc độ. Tránh `docker builder prune` định kỳ vì xoá chính
+cache làm rebuild nhanh.

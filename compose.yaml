@@ -21,6 +21,10 @@ x-logging: &default-logging
     max-file: "3"
 
 x-app: &app
+  # One shared image tag for migrate/api/worker/web: without it Compose
+  # builds and exports the same Dockerfile once per service (the runtime
+  # layer carries the full workspace), which dominated rebuild time.
+  image: mer-cms-app:latest
   build: { context: ., dockerfile: infra/docker/Dockerfile }
   environment:
     NODE_ENV: ${NODE_ENV:-development}
