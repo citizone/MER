@@ -31,6 +31,10 @@ import { PosSalesService } from "../../packages/backend-modules/src/groups/sales
 import { InMemoryPosStore } from "../../packages/backend-modules/src/groups/sales/modules/pos-sales/application/pos-store";
 import { CatalogInventoryService } from "../../packages/backend-modules/src/groups/supply/modules/catalog-inventory/application/catalog-inventory.service";
 import { InMemoryInventoryStore } from "../../packages/backend-modules/src/groups/supply/modules/catalog-inventory/application/inventory-store";
+import { BiBudgetingService } from "../../packages/backend-modules/src/groups/operations/modules/bi-budgeting/application/bi-budgeting.service";
+import { InMemoryBiBudgetingStore } from "../../packages/backend-modules/src/groups/operations/modules/bi-budgeting/application/bi-budgeting-store";
+import { ReportingAlertsService } from "../../packages/backend-modules/src/groups/operations/modules/reporting-alerts/application/reporting-alerts.service";
+import { InMemoryReportingAlertsStore } from "../../packages/backend-modules/src/groups/operations/modules/reporting-alerts/application/reporting-alerts-store";
 import { MultiCompanyService } from "../../packages/backend-modules/src/groups/system/modules/multi-company/application/multi-company.service";
 import { InMemoryMultiCompanyStore } from "../../packages/backend-modules/src/groups/system/modules/multi-company/application/multi-company-store";
 import { PlatformAdminService } from "../../packages/backend-modules/src/groups/system/modules/platform-admin/application/platform-admin.service";
@@ -254,6 +258,17 @@ function makeSeedServices(): SeedServices {
 			accounting,
 			crm,
 		}),
+		reporting: new ReportingAlertsService(
+			new InMemoryReportingAlertsStore(),
+			{ audit, outbox, posSales: pos, inventory, accounting },
+		),
+		bi: new BiBudgetingService(new InMemoryBiBudgetingStore(), {
+			audit,
+			outbox,
+			accounting,
+			posSales: pos,
+			inventory,
+		}),
 	};
 }
 
@@ -335,6 +350,16 @@ test("seeder: seeds demo org through domain services and is idempotent on re-run
 	assert.equal(first.created.employees, 1);
 	assert.equal(first.created.posOrders, 1);
 	assert.equal(first.created.omnichannelOrders, 1);
+	assert.equal(first.created.reportDefinitions, 4);
+	assert.equal(first.created.kpiDefinitions, 4);
+	assert.equal(first.created.alertRules, 1);
+	// Dashboard feeds return real rows computed from seeded data.
+	assert.equal(services.bi.listKpis(first.orgId).length, 4);
+	assert.ok(
+		services.reporting
+			.getMetrics(first.orgId)
+			.some((metric) => metric.metric === "sales.total" && metric.value > 0),
+	);
 
 	const orgId = first.orgId;
 	const warehouse = services.inventory.listWarehouses(orgId)[0];

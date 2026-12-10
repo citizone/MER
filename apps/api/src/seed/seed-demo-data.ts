@@ -9,6 +9,7 @@ import {
 	stopStorePersistence,
 } from "@mer/backend-platform";
 import {
+	BiBudgetingService,
 	CatalogInventoryService,
 	CustomerCrmService,
 	HrmPayrollService,
@@ -19,6 +20,7 @@ import {
 	PlatformAdminService,
 	PosCheckoutService,
 	PosSalesService,
+	ReportingAlertsService,
 } from "@mer/backend-modules";
 import { AppModule } from "../app.module";
 
@@ -50,6 +52,10 @@ import { AppModule } from "../app.module";
  * Safety, mirroring database/reset.ts:
  *   DATABASE_URL                     target database (required)
  *   MER_SEED_ALLOW_PRODUCTION=yes    required when NODE_ENV=production
+ *   MER_SEED_ORG_ID=<uuid>           seed into this EXISTING org
+ *                                    (e.g. the bootstrap org the admin
+ *                                    uses, NEXT_PUBLIC_MER_ORG_ID)
+ *                                    instead of the mer-demo org
  * The demo owner account is provisioned by platform-admin with a
  * generated password that is never printed or stored here; sign in
  * with a real account created via BOOTSTRAP_* / invite flow.
@@ -67,6 +73,8 @@ export interface SeedServices {
 	pos: PosSalesService;
 	checkout: PosCheckoutService;
 	omnichannel: OmnichannelService;
+	reporting: ReportingAlertsService;
+	bi: BiBudgetingService;
 }
 
 interface SeedProduct {
@@ -165,17 +173,40 @@ function tally(
 export async function seedDemoData(
 	services: SeedServices,
 	data: SeedData,
-	options: { orgSlug?: string; orgName?: string; ownerEmail?: string } = {},
+	options: {
+		orgSlug?: string;
+		orgName?: string;
+		ownerEmail?: string;
+		/** Seed into this existing tenant instead of provisioning mer-demo. */
+		orgId?: string;
+	} = {},
 ): Promise<SeedSummary> {
-	const orgSlug = options.orgSlug ?? "mer-demo";
 	const summary: SeedSummary = {
 		orgId: "",
-		orgSlug,
+		orgSlug: options.orgSlug ?? "mer-demo",
 		created: {},
 		skipped: {},
 	};
 
-	// ── Demo org ──────────────────────────────────────────────────────
+	// ── Target org ────────────────────────────────────────────────────
+	// MER_SEED_ORG_ID: the admin signs in to the bootstrap org
+	// (NEXT_PUBLIC_MER_ORG_ID), so demo data must land THERE to be
+	// visible; provisioning a separate mer-demo org leaves the
+	// dashboard empty. The tenant must already exist.
+	if (options.orgId) {
+		const tenant = services.platform.getTenant(
+			{
+				actorId: SEED_ACTOR,
+				permissions: [PLATFORM_PERMISSIONS.tenantsRead],
+			},
+			options.orgId.trim().toLowerCase(),
+		);
+		summary.orgId = tenant.id;
+		summary.orgSlug = tenant.slug;
+		tally(summary, "skipped", "org");
+		return seedIntoOrg(services, data, summary, tenant.id);
+	}
+	const orgSlug = summary.orgSlug;
 	const provisioned = services.platform.provisionTenant(
 		{
 			actorId: SEED_ACTOR,
@@ -199,6 +230,15 @@ export async function seedDemoData(
 	const orgId = provisioned.tenant.id;
 	summary.orgId = orgId;
 	tally(summary, provisioned.replayed ? "skipped" : "created", "org");
+	return seedIntoOrg(services, data, summary, orgId);
+}
+
+async function seedIntoOrg(
+	services: SeedServices,
+	data: SeedData,
+	summary: SeedSummary,
+	orgId: string,
+): Promise<SeedSummary> {
 
 	// ── Companies (multi-company) ─────────────────────────────────────
 	const existingCompanies = new Map(
@@ -532,6 +572,74 @@ export async function seedDemoData(
 		);
 	}
 
+	// ── Reporting + BI definitions (dashboard real-data feed) ────────
+	// Metric/KPI VALUES are computed live from the POS, inventory and
+	// accounting data seeded above; only the definitions need seeding
+	// so reporting/metrics, reporting/alerts and bi/kpis return rows.
+	const existingReports = new Set(
+		services.reporting
+			.listDefinitions(orgId, {}, { page: 1, pageSize: 200 })
+			.items.map((definition) => definition.code),
+	);
+	for (const definition of [
+		{ code: "SALES-TOTAL", name: "Doanh thu bán hàng", category: "sales", metric: "sales.total" as const },
+		{ code: "SALES-ORDERS", name: "Số đơn bán hàng", category: "sales", metric: "sales.orders" as const },
+		{ code: "INV-AVAILABLE", name: "Tồn kho khả dụng", category: "inventory", metric: "inventory.availableUnits" as const },
+		{ code: "INV-LOW-STOCK", name: "Mặt hàng sắp hết", category: "inventory", metric: "inventory.lowStockCount" as const },
+	]) {
+		if (existingReports.has(definition.code)) {
+			tally(summary, "skipped", "reportDefinitions");
+			continue;
+		}
+		services.reporting.createDefinition(
+			orgId,
+			{ ...definition, windowDays: 30, dashboard: true },
+			{ actorId: SEED_ACTOR },
+		);
+		tally(summary, "created", "reportDefinitions");
+	}
+	const existingKpis = new Set(
+		services.bi.listKpis(orgId).map((kpi) => kpi.key),
+	);
+	for (const kpi of [
+		{ key: "doanh-thu", name: "Doanh thu", kind: "sales.total" as const },
+		{ key: "so-don-hang", name: "Số đơn hàng", kind: "sales.orders" as const },
+		{ key: "mat-hang-sap-het", name: "Mặt hàng sắp hết", kind: "inventory.lowStockCount" as const },
+		{ key: "doanh-thu-511", name: "Doanh thu TK 511", kind: "ledger.balance" as const, accountCode: "511" },
+	]) {
+		if (existingKpis.has(kpi.key)) {
+			tally(summary, "skipped", "kpiDefinitions");
+			continue;
+		}
+		services.bi.createKpi(orgId, kpi, { actorId: SEED_ACTOR });
+		tally(summary, "created", "kpiDefinitions");
+	}
+	const lowStockRuleName = "Cảnh báo sắp hết hàng";
+	if (
+		services.reporting
+			.listRules(orgId)
+			.some((rule) => rule.name === lowStockRuleName)
+	) {
+		tally(summary, "skipped", "alertRules");
+	} else {
+		services.reporting.createRule(
+			orgId,
+			{
+				name: lowStockRuleName,
+				metric: "inventory.lowStockCount",
+				windowDays: 30,
+				operator: "gte",
+				threshold: 1,
+				severity: "warning",
+				channel: "in-app",
+			},
+			{ actorId: SEED_ACTOR },
+		);
+		tally(summary, "created", "alertRules");
+	}
+	// Evaluate once so open alert instances reflect seeded stock.
+	services.reporting.evaluateAlerts(orgId, { actorId: SEED_ACTOR });
+
 	return summary;
 }
 
@@ -583,6 +691,8 @@ async function main(): Promise<void> {
 				pos: app.get(PosSalesService),
 				checkout: app.get(PosCheckoutService),
 				omnichannel: app.get(OmnichannelService),
+				reporting: app.get(ReportingAlertsService),
+				bi: app.get(BiBudgetingService),
 			},
 			await loadSeedData(),
 			{
@@ -590,6 +700,7 @@ async function main(): Promise<void> {
 				orgName: process.env.MER_SEED_ORG_NAME?.trim() || undefined,
 				ownerEmail:
 					process.env.MER_SEED_OWNER_EMAIL?.trim() || undefined,
+				orgId: process.env.MER_SEED_ORG_ID?.trim() || undefined,
 			},
 		);
 		const written = await flushPersistentStores(db);

@@ -627,6 +627,11 @@ export class UserAccountsService {
 		}
 		account.failedLoginCount = 0;
 		account.lockedUntil = undefined;
+		// Pick up role-catalog changes (e.g. owner gaining the full
+		// tenant module catalog) without DB surgery: the denormalized
+		// set is refreshed on every successful sign-in, and the
+		// session issued next carries the refreshed permissions.
+		this.refreshRoleDerivedFields(account);
 		account.lastLoginAt = now;
 		account.updatedAt = now;
 		this.store.saveAccount(account);
@@ -1276,6 +1281,11 @@ export class UserAccountsService {
 			this.loginProofs.delete(hashToken(input.loginProof as string));
 		}
 		const session = this.createSession(tenantId, accountId, input);
+		// Same refresh at issuance: bridged API sessions freeze the
+		// permission set, so it must reflect the current catalog.
+		const issuing = this.requireAccount(tenantId, accountId);
+		this.refreshRoleDerivedFields(issuing);
+		this.store.saveAccount(issuing);
 		if (!this.apiSessions)
 			return { ...session, apiToken: "", apiTokenExpiresAt: 0 };
 		const account = this.requireAccount(tenantId, accountId);

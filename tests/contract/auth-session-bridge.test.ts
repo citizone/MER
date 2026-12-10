@@ -89,7 +89,9 @@ const handlerMeta = new Map<
 const readHandler = () => undefined;
 handlerMeta.set(readHandler, { permission: "user-accounts.read" });
 const accountingHandler = () => undefined;
-handlerMeta.set(accountingHandler, { permission: "accounting.read" });
+// Owner holds the full tenant catalog (accounting.read included);
+// platform scope is what a tenant owner must never hold.
+handlerMeta.set(accountingHandler, { permission: "platform.tenants.read" });
 const preAuthHandler = () => undefined;
 handlerMeta.set(preAuthHandler, { publicRoute: true });
 
@@ -217,7 +219,7 @@ test("auth bridge: login chain issues a guard-accepted API token; logout revokes
 		),
 		isForbidden,
 	);
-	// …refuses it for a permission the owner does not hold…
+	// …refuses it for a platform-scope permission the owner does not hold…
 	await assert.rejects(
 		guard.canActivate(
 			makeContext(accountingHandler, {

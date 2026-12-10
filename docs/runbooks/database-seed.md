@@ -67,5 +67,15 @@ counts.
 Optional overrides: `MER_SEED_ORG_SLUG`, `MER_SEED_ORG_NAME`,
 `MER_SEED_OWNER_EMAIL`.
 
+**Seed into the admin's org:** by default data lands in a separate
+`mer-demo` org, while the admin signs in to the bootstrap org
+(`NEXT_PUBLIC_MER_ORG_ID`) — the dashboard then shows empty widgets.
+Set `MER_SEED_ORG_ID=<bootstrap org uuid>` to seed into that existing
+org instead (the tenant must already exist). The seeder also creates
+reporting definitions, BI KPI definitions and a low-stock alert rule
+there; their values are computed live from the seeded POS/inventory/
+accounting data, so reporting metrics/alerts, BI KPIs and the
+executive overview return real rows.
+
 Not seeded (no owning service surface yet): `promotions.json`,
 `cashflow.json`, `brands.json`, `categories.json` taxonomy files.
