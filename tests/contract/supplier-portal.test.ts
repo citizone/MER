@@ -258,9 +258,14 @@ test("ASN creates a draft goods receipt in purchasing (SUP-03)", async () => {
 	assert.equal(asn.number, "ASN-0001");
 	assert.equal(asn.status, "announced");
 
-	// Before dispatch there is no draft yet; the event creates it.
-	assert.equal(s.purchasing.listDraftReceipts(TENANT).total, 0);
+	// createAsn dispatches the outbox itself (no background dispatcher
+	// exists in production composition); dispatch is serialized and
+	// deferred to a microtask, so awaiting a pass lands the draft and
+	// a manual re-dispatch must not duplicate it.
 	await s.outbox.dispatchPending();
+	assert.equal(s.purchasing.listDraftReceipts(TENANT).total, 1);
+	await s.outbox.dispatchPending();
+	assert.equal(s.purchasing.listDraftReceipts(TENANT).total, 1);
 	const drafts = s.purchasing.listDraftReceipts(TENANT, {
 		purchaseOrderId: seed.orderA.id,
 	});

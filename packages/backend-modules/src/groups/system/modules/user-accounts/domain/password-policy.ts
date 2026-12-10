@@ -35,30 +35,40 @@ export interface PasswordPolicyResult {
 	errors: string[];
 }
 
+export const MAX_PASSWORD_LENGTH = 256;
+
 export function validatePassword(
 	password: string,
 	context?: { email?: string },
 ): PasswordPolicyResult {
+	const text = typeof password === "string" ? password : "";
 	const errors: string[] = [];
-	if (typeof password !== "string" || password.length < MIN_PASSWORD_LENGTH) {
+	if (text.length < MIN_PASSWORD_LENGTH) {
 		errors.push(
 			`Password must be at least ${MIN_PASSWORD_LENGTH} characters`,
 		);
 	}
+	if (text.length > MAX_PASSWORD_LENGTH) {
+		errors.push(
+			`Password must be at most ${MAX_PASSWORD_LENGTH} characters`,
+		);
+	}
 	const classes = [/[a-z]/, /[A-Z]/, /[0-9]/, /[^A-Za-z0-9]/].filter(
-		(pattern) => pattern.test(password ?? ""),
+		(pattern) => pattern.test(text),
 	).length;
 	if (classes < 3)
 		errors.push(
 			"Password must mix at least 3 of: lowercase, uppercase, digit, symbol",
 		);
-	if (COMMON_PASSWORDS.has((password ?? "").toLowerCase()))
+	if (COMMON_PASSWORDS.has(text.toLowerCase()))
 		errors.push("Password is too common");
-	const localPart = context?.email?.split("@")[0]?.toLowerCase();
+	const localPart = (typeof context?.email === "string" ? context.email : "")
+		.split("@")[0]
+		?.toLowerCase();
 	if (
 		localPart &&
 		localPart.length >= 3 &&
-		(password ?? "").toLowerCase().includes(localPart)
+		text.toLowerCase().includes(localPart)
 	) {
 		errors.push("Password must not contain the email name");
 	}

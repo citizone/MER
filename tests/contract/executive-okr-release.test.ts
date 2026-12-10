@@ -248,10 +248,11 @@ test("check-ins snapshot the target in force and target changes are versioned (S
 	});
 	assert.equal(second.targetAtTime, 120);
 	// History is never rewritten: the first check-in still shows 100.
+	// Lists are newest-first (admin principle), so 120 precedes 100.
 	const checkIns = s.okr.listCheckIns(T, kr.id);
 	assert.deepEqual(
 		checkIns.map((entry) => entry.targetAtTime),
-		[100, 120],
+		[120, 100],
 	);
 	assert.equal(eventCount(s, T, "okr.check-in-recorded"), 2);
 });

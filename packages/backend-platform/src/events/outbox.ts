@@ -45,6 +45,7 @@ export class OutboxStore {
 	private readonly records: OutboxRecord[] = [];
 	private readonly byId = new Map<string, OutboxRecord>();
 	private readonly handlers = new Map<string, DomainEventHandler[]>();
+	private dispatchChain: Promise<unknown> = Promise.resolve();
 
 	/** Subscribe to one event type, or '*' for every type. */
 	subscribe(type: DomainEventType | "*", handler: DomainEventHandler): void {
@@ -92,6 +93,21 @@ export class OutboxStore {
 	 * record failed; later records are still attempted.
 	 */
 	async dispatchPending(): Promise<{ dispatched: number; failed: number }> {
+		// Serialize dispatchers: services fire dispatch after append
+		// while callers may also await it — each call queues a fresh
+		// pass behind the previous one (deferred to a microtask, so
+		// same-tick related writes land first), hence a record is never
+		// delivered twice in parallel and records appended after a pass
+		// started are still picked up by the queued pass.
+		const run = this.dispatchChain.then(() => this.dispatchPendingOnce());
+		this.dispatchChain = run.catch(() => undefined);
+		return run;
+	}
+
+	private async dispatchPendingOnce(): Promise<{
+		dispatched: number;
+		failed: number;
+	}> {
 		let dispatched = 0;
 		let failed = 0;
 		for (const record of this.records) {

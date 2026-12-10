@@ -58,7 +58,11 @@ test("owner/admin catalog covers every declared tenant permission", () => {
 
 test("platform-scope permissions stay out of the tenant catalog", () => {
 	for (const permission of Object.values(PLATFORM_PERMISSIONS)) {
-		assert.equal(TENANT_MODULE_PERMISSIONS.includes(permission), false);
+		// Tenant-side platform-admin permissions (branding read,
+		// support consent) are org-scoped and DO belong to the
+		// catalog; true platform.* scope never does.
+		if (permission.startsWith("platform."))
+			assert.equal(TENANT_MODULE_PERMISSIONS.includes(permission), false);
 	}
 	assert.equal(TENANT_MODULE_PERMISSIONS.includes("public"), false);
 });

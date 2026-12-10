@@ -61,8 +61,10 @@ test("multi-company: registry, parent links and record-only intercompany transac
 	);
 
 	const subsidiaries = s.companies.listSubsidiaries(TENANT_A, parent.id);
+	// Newest-first list: same-millisecond creations may tie, so assert
+	// the set rather than a fragile insertion order.
 	assert.deepEqual(
-		subsidiaries.map((company) => company.code),
+		subsidiaries.map((company) => company.code).sort(),
 		["MER-HCM", "MER-HN"],
 	);
 

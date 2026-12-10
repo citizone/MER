@@ -117,7 +117,21 @@ function createOneTimeToken(): { token: string; tokenHash: string } {
 }
 
 function normalizeEmail(email: string): string {
-	return email.trim().toLowerCase();
+	return typeof email === "string" ? email.trim().toLowerCase() : "";
+}
+
+const ROLE_NAMES: readonly RoleName[] = ["owner", "admin", "staff", "customer"];
+
+function assertRoleName(role: unknown): asserts role is RoleName {
+	if (!(ROLE_NAMES as readonly unknown[]).includes(role)) {
+		throw new ApiError("INVALID_ROLE", `Unknown role: ${String(role)}`, 400);
+	}
+}
+
+/** Session view: the bridged-token hash is credential material, never API output. */
+function publicSession(session: AccountSession): AccountSession {
+	const { apiTokenHash: _apiTokenHash, ...view } = session;
+	return view;
 }
 
 /**
@@ -196,7 +210,27 @@ export class UserAccountsService {
 		return account;
 	}
 
+	/** Email + displayName validated together: every field error at once. */
+	private assertIdentityInput(
+		tenantId: string,
+		input: { email?: unknown; displayName?: unknown },
+	): void {
+		const validator = new FieldValidator();
+		validator.check(() => assertEmail(input?.email));
+		if (
+			typeof input?.displayName !== "string" ||
+			input.displayName.trim() === ""
+		) {
+			validator.add("displayName", "REQUIRED", "displayName is required");
+		}
+		validator.throwIfInvalid();
+		this.assertEmailAvailable(tenantId, input.email as string);
+	}
+
 	private assertEmailAvailable(tenantId: string, email: string): void {
+		// Validate before lookup: a missing/wrong-typed email must be a
+		// 400 field error, never a 500 from the store's trim.
+		assertEmail(email);
 		if (this.store.findAccountByEmail(tenantId, email)) {
 			throw new ApiError(
 				"ACCOUNT_EMAIL_TAKEN",
@@ -300,7 +334,8 @@ export class UserAccountsService {
 			invitedBy?: string;
 		},
 	): { account: AccountView; inviteToken: string } {
-		this.assertEmailAvailable(tenantId, input.email);
+		if (input?.role !== undefined) assertRoleName(input.role);
+		this.assertIdentityInput(tenantId, input ?? {});
 		const account = this.createAccount({
 			tenantId,
 			kind: "staff",
@@ -330,7 +365,7 @@ export class UserAccountsService {
 	): AccountView {
 		const account = this.store.findAccountByInviteTokenHash(
 			tenantId,
-			hashToken(token),
+			hashToken(typeof token === "string" ? token : ""),
 		);
 		if (
 			!account ||
@@ -363,8 +398,8 @@ export class UserAccountsService {
 		tenantId: string,
 		input: { email: string; displayName: string; password: string },
 	): { account: AccountView; verificationToken: string } {
-		this.assertEmailAvailable(tenantId, input.email);
-		const policy = validatePassword(input.password, { email: input.email });
+		this.assertIdentityInput(tenantId, input ?? {});
+		const policy = validatePassword(input?.password, { email: input?.email });
 		if (!policy.valid)
 			throw new ApiError(
 				"PASSWORD_POLICY_VIOLATION",
@@ -395,7 +430,7 @@ export class UserAccountsService {
 	verifyEmail(tenantId: string, token: string): AccountView {
 		const account = this.store.findAccountByVerificationTokenHash(
 			tenantId,
-			hashToken(token),
+			hashToken(typeof token === "string" ? token : ""),
 		);
 		if (
 			!account ||
@@ -440,9 +475,9 @@ export class UserAccountsService {
 		tenantId: string,
 		input: { email: string; displayName: string; password: string },
 	): AccountView {
-		this.assertEmailAvailable(tenantId, input.email);
-		const policy = validatePassword(input.password, {
-			email: input.email,
+		this.assertIdentityInput(tenantId, input ?? {});
+		const policy = validatePassword(input?.password, {
+			email: input?.email,
 		});
 		if (!policy.valid)
 			throw new ApiError(
@@ -452,7 +487,7 @@ export class UserAccountsService {
 				policy.errors,
 			);
 		const displayName =
-			typeof input.displayName === "string"
+			typeof input?.displayName === "string"
 				? input.displayName.trim()
 				: "";
 		if (!displayName)
@@ -650,6 +685,7 @@ export class UserAccountsService {
 		this.store.saveAccount(account);
 		this.emit(account.id, "user-account.login_succeeded", account, {
 			mfaRequired: false,
+			mfaEnabled: account.mfa.enabled,
 		});
 		const proof = createOneTimeToken();
 		const loginProofExpiresAt = now + 5 * 60 * 1000;
@@ -663,6 +699,8 @@ export class UserAccountsService {
 			credentialsVerified: true,
 			loginProof: proof.token,
 			loginProofExpiresAt,
+			// MFA is voluntary: enrolment is never required, while
+			// mfaEnabled tells the client to run the TOTP challenge.
 			mfaRequired: false,
 			mfaEnabled: account.mfa.enabled,
 			roles: [...account.roles],
@@ -784,6 +822,13 @@ export class UserAccountsService {
 		actorId: string = SYSTEM_ACTOR,
 	): AccountView {
 		const account = this.requireAccount(tenantId, accountId);
+		if (!Array.isArray(activeJobRoles)) {
+			throw new ApiError(
+				"VALIDATION_ERROR",
+				"activeJobRoles must be an array",
+				400,
+			);
+		}
 		const held = account.jobRoles ?? [];
 		for (const jobRole of activeJobRoles) {
 			if (!isJobRoleName(jobRole)) {
@@ -992,6 +1037,7 @@ export class UserAccountsService {
 		role: RoleName,
 		actorId: string = SYSTEM_ACTOR,
 	): AccountView {
+		assertRoleName(role);
 		const account = this.requireAccount(tenantId, accountId);
 		if (!account.roles.includes(role))
 			account.roles = [...account.roles, role];
@@ -1246,7 +1292,7 @@ export class UserAccountsService {
 			createdAt: timestamp,
 			lastSeenAt: timestamp,
 		};
-		return this.store.saveSession(session);
+		return publicSession(this.store.saveSession(session));
 	}
 
 	/** USR-06: mark a session's device as trusted. */
@@ -1258,14 +1304,15 @@ export class UserAccountsService {
 		const session = this.requireSession(tenantId, accountId, sessionId);
 		session.trustedDevice = true;
 		session.lastSeenAt = this.now();
-		return this.store.saveSession(session);
+		return publicSession(this.store.saveSession(session));
 	}
 
 	listSessions(tenantId: string, accountId: string): AccountSession[] {
 		this.requireAccount(tenantId, accountId);
 		return this.store
 			.listSessions(tenantId, accountId)
-			.filter((session) => session.revokedAt === undefined);
+			.filter((session) => session.revokedAt === undefined)
+			.map(publicSession);
 	}
 
 	revokeSession(
@@ -1336,7 +1383,7 @@ export class UserAccountsService {
 		this.refreshRoleDerivedFields(issuing);
 		this.store.saveAccount(issuing);
 		if (!this.apiSessions)
-			return { ...session, apiToken: "", apiTokenExpiresAt: 0 };
+			return { ...publicSession(session), apiToken: "", apiTokenExpiresAt: 0 };
 		const account = this.requireAccount(tenantId, accountId);
 		const issued = await this.apiSessions.issue({
 			tenantId: account.tenantId,
@@ -1422,22 +1469,60 @@ export class UserAccountsService {
 	 */
 	listAccountsPage(
 		tenantId: string,
-		filter: { kind?: AccountKind; status?: AccountStatus } = {},
+		filter: { kind?: AccountKind; status?: AccountStatus; q?: string } = {},
 		pageInput?: { page?: unknown; pageSize?: unknown },
 	): PaginatedResult<AccountView> {
+		if (
+			filter?.kind !== undefined &&
+			filter.kind !== "staff" &&
+			filter.kind !== "customer"
+		) {
+			throw new ApiError("VALIDATION_ERROR", "kind is invalid", 400);
+		}
+		if (
+			filter?.status !== undefined &&
+			!["invited", "active", "suspended", "closed"].includes(filter.status)
+		) {
+			throw new ApiError("VALIDATION_ERROR", "status is invalid", 400);
+		}
+		if (filter?.q !== undefined && typeof filter.q !== "string") {
+			throw new ApiError("VALIDATION_ERROR", "q must be a string", 400);
+		}
 		const query = parsePageQuery(pageInput ?? {});
+		const needle = filter?.q?.trim().toLowerCase() ?? "";
+		if (needle.length > 200) {
+			throw new ApiError(
+				"VALIDATION_ERROR",
+				"q must be at most 200 characters",
+				400,
+			);
+		}
 		const matched = this.store
 			.listAccountsByTenant(tenantId)
+			.map((account, index) => ({ account, index }))
 			.filter(
-				(account) =>
-					filter.kind === undefined || account.kind === filter.kind,
+				({ account }) =>
+					filter?.kind === undefined || account.kind === filter.kind,
 			)
 			.filter(
-				(account) =>
-					filter.status === undefined ||
+				({ account }) =>
+					filter?.status === undefined ||
 					account.status === filter.status,
 			)
-			.sort((a, b) => a.createdAt - b.createdAt);
+			.filter(
+				({ account }) =>
+					!needle ||
+					account.email.toLowerCase().includes(needle) ||
+					account.displayName.toLowerCase().includes(needle),
+			)
+			// Admin lists are newest-first; insertion order breaks
+			// same-millisecond ties deterministically.
+			.sort(
+				(a, b) =>
+					b.account.createdAt - a.account.createdAt ||
+					b.index - a.index,
+			)
+			.map(({ account }) => account);
 		const start = (query.page - 1) * query.pageSize;
 		return paginate(
 			matched.slice(start, start + query.pageSize).map(toAccountView),
@@ -1470,35 +1555,72 @@ export class UserAccountsService {
 				"A closed account cannot be updated",
 				409,
 			);
-		if (patch.displayName !== undefined) {
-			const displayName = patch.displayName.trim();
-			if (!displayName)
+		const input = patch && typeof patch === "object" ? patch : {};
+		if (input.displayName !== undefined) {
+			if (typeof input.displayName !== "string") {
 				throw new ApiError(
 					"VALIDATION_ERROR",
-					"displayName must not be empty",
+					"displayName must be a string",
+					400,
+				);
+			}
+			const displayName = input.displayName.trim();
+			if (!displayName || displayName.length > 120)
+				throw new ApiError(
+					"VALIDATION_ERROR",
+					"displayName must be 1-120 characters",
 					400,
 				);
 			account.displayName = displayName;
 		}
 		const profile: AccountProfile = copyProfile(account.profile);
+		const limits = { avatarUrl: 2048, locale: 10, timezone: 100 } as const;
 		for (const field of ["avatarUrl", "locale", "timezone"] as const) {
-			const value = patch[field];
+			const value = input[field];
 			if (value !== undefined) {
-				if (typeof value !== "string" || value.trim().length === 0) {
+				if (
+					typeof value !== "string" ||
+					value.trim().length === 0 ||
+					value.trim().length > limits[field]
+				) {
 					throw new ApiError(
 						"VALIDATION_ERROR",
-						`${field} must be a non-empty string`,
+						`${field} must be a non-empty string up to ${limits[field]} characters`,
+						400,
+					);
+				}
+				if (field === "locale" && value.trim() !== "vi" && value.trim() !== "en") {
+					throw new ApiError(
+						"VALIDATION_ERROR",
+						"Ngôn ngữ chỉ hỗ trợ tiếng Việt (vi) và English (en)",
 						400,
 					);
 				}
 				profile[field] = value.trim();
 			}
 		}
-		if (patch.notificationPreferences !== undefined) {
-			for (const [key, value] of Object.entries(
-				patch.notificationPreferences,
-			)) {
-				if (typeof value !== "boolean") {
+		if (input.notificationPreferences !== undefined) {
+			if (
+				!input.notificationPreferences ||
+				typeof input.notificationPreferences !== "object" ||
+				Array.isArray(input.notificationPreferences)
+			) {
+				throw new ApiError(
+					"VALIDATION_ERROR",
+					"notificationPreferences must be an object",
+					400,
+				);
+			}
+			const entries = Object.entries(input.notificationPreferences);
+			if (entries.length > 100) {
+				throw new ApiError(
+					"VALIDATION_ERROR",
+					"notificationPreferences has too many entries",
+					400,
+				);
+			}
+			for (const [key, value] of entries) {
+				if (!key || key.length > 100 || typeof value !== "boolean") {
 					throw new ApiError(
 						"VALIDATION_ERROR",
 						`notificationPreferences.${key} must be a boolean`,

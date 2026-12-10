@@ -380,7 +380,7 @@ test("BI-UP26 three scenarios, org-unit variance alerts, KPI confidence drill-do
 	assert.ok(confidence.drilldown.some((d) => d.type === "journal-entry"));
 });
 
-test("USR-UP26 data scope, templates, simulation, OTP login, passkey seam, device sessions", () => {
+test("USR-UP26 data scope, templates, simulation, OTP login, passkey seam, device sessions", async () => {
 	const store = new InMemoryAccountStore();
 	const mailer = new MockAccountMailer();
 	const accounts = new UserAccountsService(
@@ -427,13 +427,13 @@ test("USR-UP26 data scope, templates, simulation, OTP login, passkey seam, devic
 	up26.requestLoginOtp(T, "manager@mer.vn");
 	const otpMail = mailer.sentOtp.find((m) => m.kind === "login-otp");
 	assert.ok(otpMail?.otpCode);
-	const loggedIn = up26.verifyLoginOtp(T, {
+	const loggedIn = await up26.verifyLoginOtp(T, {
 		email: "manager@mer.vn",
 		code: otpMail!.otpCode!,
 		deviceLabel: "iPhone",
 	});
 	assert.equal(loggedIn.session.deviceLabel, "iPhone");
-	assert.throws(() =>
+	await assert.rejects(() =>
 		up26.verifyLoginOtp(T, {
 			email: "manager@mer.vn",
 			code: otpMail!.otpCode!,
@@ -465,7 +465,7 @@ test("USR-UP26 data scope, templates, simulation, OTP login, passkey seam, devic
 	const deviceMail = mailer.sentOtp.find(
 		(m) => m.kind === "device-change-otp",
 	);
-	const changed = up26.confirmDeviceChange(T, registered.id, {
+	const changed = await up26.confirmDeviceChange(T, registered.id, {
 		code: deviceMail!.otpCode!,
 	});
 	assert.equal(changed.session.deviceLabel, "Android");

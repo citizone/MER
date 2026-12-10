@@ -87,6 +87,7 @@ export function verifyTotp(
 	code: string,
 	timestamp: number = Date.now(),
 ): boolean {
+	if (typeof code !== "string") return false;
 	const normalized = code.replace(/\s/g, "");
 	if (!/^\d{6}$/.test(normalized)) return false;
 	for (const drift of [-1, 0, 1]) {
@@ -107,7 +108,11 @@ export function generateRecoveryCodes(count = 8): string[] {
 
 export function hashRecoveryCode(code: string): string {
 	return createHash("sha256")
-		.update(code.toUpperCase().replace(/[-\s]/g, ""))
+		.update(
+			(typeof code === "string" ? code : "")
+				.toUpperCase()
+				.replace(/[-\s]/g, ""),
+		)
 		.digest("hex");
 }
 

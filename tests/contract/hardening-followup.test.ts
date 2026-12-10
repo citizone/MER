@@ -226,8 +226,8 @@ test("public routes stay within the audited allowlist", () => {
 	const root = join(process.cwd(), "packages/backend-modules/src");
 	const allowed = new Set([
 		"groups/ecommerce/modules/product-seo/presentation/http/public-seo.controller.ts",
-		"groups/system/modules/headless-api/presentation/http/headless-api.controller.ts",
-		"groups/system/modules/site-builder/presentation/http/site-builder.controller.ts",
+		"groups/system/modules/headless-api/presentation/http/headless-public.controller.ts",
+		"groups/system/modules/site-builder/presentation/http/public-site.controller.ts",
 		"groups/system/modules/user-accounts/presentation/http/user-accounts.controller.ts",
 	]);
 	const found: string[] = [];

@@ -28,7 +28,8 @@ interface InviteBody {
 	email: string;
 	displayName: string;
 	role?: RoleName;
-	invitedBy?: string;
+	/** Session-stamped by ActorIdentityInterceptor; never client-trusted. */
+	actorId?: string;
 }
 
 interface RegisterBody {
@@ -40,6 +41,7 @@ interface RegisterBody {
 interface AccountListQuery {
 	kind?: string;
 	status?: string;
+	q?: string;
 	page?: string;
 	pageSize?: string;
 }
@@ -53,16 +55,19 @@ interface ProfileBody {
 }
 
 function parseKind(value?: string): AccountKind | undefined {
-	return value === "staff" || value === "customer" ? value : undefined;
+	// Pass invalid values through: the service rejects them with a
+	// validation error instead of silently ignoring the filter.
+	return value as AccountKind | undefined;
 }
 
 function parseStatus(value?: string): AccountStatus | undefined {
-	return value === "invited" ||
-		value === "active" ||
-		value === "suspended" ||
-		value === "closed"
-		? value
-		: undefined;
+	return value as AccountStatus | undefined;
+}
+
+/** HTTP session view: bridged-token hash is credential material. */
+function publicIssuedSession<T extends { apiTokenHash?: string }>(session: T) {
+	const { apiTokenHash: _apiTokenHash, ...view } = session;
+	return view;
 }
 
 /**
@@ -93,6 +98,7 @@ export class UserAccountsController {
 				{
 					kind: parseKind(query.kind),
 					status: parseStatus(query.status),
+					q: query.q,
 				},
 				{ page: query.page, pageSize: query.pageSize },
 			),
@@ -105,7 +111,12 @@ export class UserAccountsController {
 		@Param("orgId", new ParseUUIDPipe()) orgId: string,
 		@Body() body: InviteBody,
 	) {
-		return { data: this.accounts.inviteStaff(orgId, body) };
+		return {
+			data: this.accounts.inviteStaff(orgId, {
+				...(body ?? ({} as InviteBody)),
+				invitedBy: body?.actorId,
+			}),
+		};
 	}
 
 	@Post("register")
@@ -114,27 +125,33 @@ export class UserAccountsController {
 		@Param("orgId", new ParseUUIDPipe()) orgId: string,
 		@Body() body: RegisterBody,
 	) {
-		return { data: this.accounts.registerCustomer(orgId, body) };
+		return { data: this.accounts.registerCustomer(orgId, body ?? ({} as RegisterBody)) };
 	}
 
 	@Post("accept-invite")
 	@SetMetadata(USER_ACCOUNTS_PERMISSION, "user-accounts.manage")
+	// Token-bearing pre-auth flow for a caller with no session yet
+	// The one-time token in the body is the credential.
+	@SetMetadata(PUBLIC_ROUTE, true)
 	async acceptInvite(
 		@Param("orgId", new ParseUUIDPipe()) orgId: string,
 		@Body() body: { token: string; password: string },
 	) {
 		return {
-			data: this.accounts.acceptInvite(orgId, body.token, body.password),
+			data: this.accounts.acceptInvite(orgId, body?.token, body?.password),
 		};
 	}
 
 	@Post("verify-email")
 	@SetMetadata(USER_ACCOUNTS_PERMISSION, "user-accounts.manage")
+	// Token-bearing pre-auth flow for a caller with no session yet
+	// The one-time token in the body is the credential.
+	@SetMetadata(PUBLIC_ROUTE, true)
 	async verifyEmail(
 		@Param("orgId", new ParseUUIDPipe()) orgId: string,
 		@Body() body: { token: string },
 	) {
-		return { data: this.accounts.verifyEmail(orgId, body.token) };
+		return { data: this.accounts.verifyEmail(orgId, body?.token) };
 	}
 
 	/**
@@ -150,7 +167,7 @@ export class UserAccountsController {
 		@Param("orgId", new ParseUUIDPipe()) orgId: string,
 		@Body() body: { email: string; password: string },
 	) {
-		return { data: this.accounts.verifyCredentials(orgId, body) };
+		return { data: this.accounts.verifyCredentials(orgId, body ?? ({} as { email: string; password: string })) };
 	}
 
 	/**
@@ -168,7 +185,7 @@ export class UserAccountsController {
 		@Param("orgId", new ParseUUIDPipe()) orgId: string,
 		@Body() body: RegisterBody,
 	) {
-		return { data: this.accounts.registerStaff(orgId, body) };
+		return { data: this.accounts.registerStaff(orgId, body ?? ({} as RegisterBody)) };
 	}
 
 	/**
@@ -250,6 +267,13 @@ export class UserAccountsController {
 		};
 	}
 
+	@Get("role-templates")
+	@SetMetadata(USER_ACCOUNTS_PERMISSION, "user-accounts.read")
+	async listRoleTemplates() {
+		return { data: this.up26.listRoleTemplates() };
+	}
+
+
 	@Get(":accountId")
 	@SetMetadata(USER_ACCOUNTS_PERMISSION, "user-accounts.read")
 	async get(
@@ -270,8 +294,8 @@ export class UserAccountsController {
 			data: this.accounts.updateProfile(
 				orgId,
 				accountId,
-				body,
-				body.actorId,
+				body ?? {},
+				body?.actorId,
 			),
 		};
 	}
@@ -321,10 +345,10 @@ export class UserAccountsController {
 		const data = this.accounts.mergeAccounts(
 			orgId,
 			accountId,
-			body.duplicateId,
-			body.actorId,
+			body?.duplicateId,
+			body?.actorId,
 		);
-		await this.accounts.purgeApiSessions(orgId, body.duplicateId);
+		await this.accounts.purgeApiSessions(orgId, body?.duplicateId);
 		return { data };
 	}
 
@@ -336,7 +360,7 @@ export class UserAccountsController {
 		@Body() body: { password: string },
 	) {
 		return {
-			data: this.accounts.changePassword(orgId, accountId, body.password),
+			data: this.accounts.changePassword(orgId, accountId, body?.password),
 		};
 	}
 
@@ -351,8 +375,8 @@ export class UserAccountsController {
 			data: this.accounts.assignRole(
 				orgId,
 				accountId,
-				body.role,
-				body.actorId,
+				body?.role,
+				body?.actorId,
 			),
 		};
 	}
@@ -369,8 +393,8 @@ export class UserAccountsController {
 			data: this.accounts.assignJobRole(
 				orgId,
 				accountId,
-				body.jobRole,
-				body.actorId,
+				body?.jobRole,
+				body?.actorId,
 			),
 		};
 	}
@@ -406,8 +430,8 @@ export class UserAccountsController {
 			data: this.accounts.switchRoleContext(
 				orgId,
 				accountId,
-				body.activeJobRoles ?? [],
-				body.actorId,
+				body?.activeJobRoles ?? [],
+				body?.actorId,
 			),
 		};
 	}
@@ -454,10 +478,12 @@ export class UserAccountsController {
 		},
 	) {
 		return {
-			data: await this.accounts.openSession(orgId, accountId, {
-				...(body ?? {}),
-				requireLoginProof: true,
-			}),
+			data: publicIssuedSession(
+				await this.accounts.openSession(orgId, accountId, {
+					...(body ?? {}),
+					requireLoginProof: true,
+				}),
+			),
 		};
 	}
 
@@ -551,12 +577,6 @@ export class UserAccountsController {
 
 	// ── CORE/USR-UP26 ─────────────────────────────────────────────────
 
-	@Get("role-templates")
-	@SetMetadata(USER_ACCOUNTS_PERMISSION, "user-accounts.read")
-	async listRoleTemplates() {
-		return { data: this.up26.listRoleTemplates() };
-	}
-
 	@Post("permissions/simulate")
 	@SetMetadata(USER_ACCOUNTS_PERMISSION, "user-accounts.read")
 	async simulatePermissions(
@@ -582,7 +602,8 @@ export class UserAccountsController {
 		@Param("orgId", new ParseUUIDPipe()) orgId: string,
 		@Body() body: Parameters<Up26AccountsService["verifyLoginOtp"]>[1],
 	) {
-		return { data: this.up26.verifyLoginOtp(orgId, body) };
+		const result = await this.up26.verifyLoginOtp(orgId, body ?? ({} as Parameters<Up26AccountsService["verifyLoginOtp"]>[1]));
+		return { data: { ...result, session: publicIssuedSession(result.session) } };
 	}
 
 	@Put(":accountId/data-scope")
@@ -628,7 +649,7 @@ export class UserAccountsController {
 		@Param("accountId", new ParseUUIDPipe()) accountId: string,
 		@Body() body: { newDeviceLabel: string },
 	) {
-		return { data: this.up26.requestDeviceChange(orgId, accountId, body) };
+		return { data: this.up26.requestDeviceChange(orgId, accountId, body ?? ({} as { newDeviceLabel: string })) };
 	}
 
 	@Post(":accountId/device-change/confirm")
@@ -638,7 +659,8 @@ export class UserAccountsController {
 		@Param("accountId", new ParseUUIDPipe()) accountId: string,
 		@Body() body: { code: string },
 	) {
-		return { data: this.up26.confirmDeviceChange(orgId, accountId, body) };
+		const result = await this.up26.confirmDeviceChange(orgId, accountId, body ?? ({} as { code: string }));
+		return { data: { ...result, session: publicIssuedSession(result.session) } };
 	}
 
 	@Post(":accountId/passkeys/challenge")
@@ -657,7 +679,7 @@ export class UserAccountsController {
 		@Param("accountId", new ParseUUIDPipe()) accountId: string,
 		@Body() body: Parameters<Up26AccountsService["registerPasskey"]>[2],
 	) {
-		return { data: this.up26.registerPasskey(orgId, accountId, body) };
+		return { data: this.up26.registerPasskey(orgId, accountId, body ?? ({} as Parameters<Up26AccountsService["registerPasskey"]>[2])) };
 	}
 
 	@Get(":accountId/passkeys")
@@ -685,6 +707,6 @@ export class UserAccountsController {
 		@Param("accountId", new ParseUUIDPipe()) accountId: string,
 		@Body() body: { deviceLabel: string },
 	) {
-		return { data: this.up26.revokeDevice(orgId, accountId, body) };
+		return { data: this.up26.revokeDevice(orgId, accountId, body ?? ({} as { deviceLabel: string })) };
 	}
 }

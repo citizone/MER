@@ -71,10 +71,10 @@ test("standards: public routes are an explicit, reviewed allowlist", () => {
 	// headless (api-key + rate limit), site-builder resolve,
 	// product-seo public storefront, user-accounts pre-auth chain.
 	assert.deepEqual(publicRoutes.sort(), [
-		"headless-api/presentation/http/headless-api.controller.ts:3",
+		"headless-api/presentation/http/headless-public.controller.ts:3",
 		"product-seo/presentation/http/public-seo.controller.ts:9",
-		"site-builder/presentation/http/site-builder.controller.ts:1",
-		"user-accounts/presentation/http/user-accounts.controller.ts:8",
+		"site-builder/presentation/http/public-site.controller.ts:1",
+		"user-accounts/presentation/http/user-accounts.controller.ts:10",
 	]);
 });
 
