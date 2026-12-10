@@ -77,3 +77,20 @@ export interface BookingReminder {
 	sentAt?: number;
 	createdAt: number;
 }
+
+/** Liên kết/QR đặt lịch online 24/7 (SVC-UP26-P1). */
+export interface BookingLink {
+	id: string; tenantId: string; serviceId: string; employeeId?: string;
+	token: string; active: boolean; createdAt: number;
+}
+/** Thẻ liệu trình: mua N buổi, mỗi lần dùng tự trừ 1 buổi. */
+export interface TreatmentCard {
+	id: string; tenantId: string; customerId: string; serviceId: string;
+	totalSessions: number; usedSessions: number; price: number;
+	expiresAt?: number; createdAt: number; updatedAt: number;
+}
+export interface ServiceReview {
+	id: string; tenantId: string; bookingId: string; serviceId: string;
+	employeeId: string; customerId?: string; score: number;
+	comment?: string; createdAt: number;
+}

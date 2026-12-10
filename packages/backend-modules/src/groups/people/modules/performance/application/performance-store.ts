@@ -1,8 +1,10 @@
 import type {
 	CommissionAccrual,
 	CommissionRule,
+	ImprovementPlan,
 	PerformanceGoal,
 	PerformanceReview,
+	QuickAssessment,
 	ReviewCycle,
 } from "../domain/performance";
 
@@ -42,6 +44,17 @@ export interface PerformanceStore {
 		tenantId: string,
 		orderId: string,
 	): CommissionAccrual | undefined;
+	/** PERF-UP26: lightweight assessments between formal cycles. */
+	insertQuickAssessment(assessment: QuickAssessment): void;
+	listQuickAssessments(tenantId: string): QuickAssessment[];
+	/** PERF-UP26: performance improvement plans. */
+	insertImprovementPlan(plan: ImprovementPlan): void;
+	updateImprovementPlan(plan: ImprovementPlan): void;
+	listImprovementPlans(tenantId: string): ImprovementPlan[];
+	findImprovementPlan(
+		tenantId: string,
+		planId: string,
+	): ImprovementPlan | undefined;
 }
 
 function tenantKey(tenantId: string): string {
@@ -70,6 +83,8 @@ export class InMemoryPerformanceStore implements PerformanceStore {
 		string,
 		CommissionAccrual[]
 	>();
+	private readonly quickAssessments = new Map<string, QuickAssessment[]>();
+	private readonly improvementPlans = new Map<string, ImprovementPlan[]>();
 
 	insertCycle(cycle: ReviewCycle): void {
 		bucket(this.cycles, cycle.tenantId).push(cycle);
@@ -153,6 +168,31 @@ export class InMemoryPerformanceStore implements PerformanceStore {
 	): CommissionAccrual | undefined {
 		return this.listCommissionAccruals(tenantId).find(
 			(entry) => entry.orderId === orderId,
+		);
+	}
+
+	insertQuickAssessment(assessment: QuickAssessment): void {
+		bucket(this.quickAssessments, assessment.tenantId).push(assessment);
+	}
+	listQuickAssessments(tenantId: string): QuickAssessment[] {
+		return [...(this.quickAssessments.get(tenantKey(tenantId)) ?? [])];
+	}
+
+	insertImprovementPlan(plan: ImprovementPlan): void {
+		bucket(this.improvementPlans, plan.tenantId).push(plan);
+	}
+	updateImprovementPlan(plan: ImprovementPlan): void {
+		replace(bucket(this.improvementPlans, plan.tenantId), plan);
+	}
+	listImprovementPlans(tenantId: string): ImprovementPlan[] {
+		return [...(this.improvementPlans.get(tenantKey(tenantId)) ?? [])];
+	}
+	findImprovementPlan(
+		tenantId: string,
+		planId: string,
+	): ImprovementPlan | undefined {
+		return this.listImprovementPlans(tenantId).find(
+			(entry) => entry.id === planId,
 		);
 	}
 }

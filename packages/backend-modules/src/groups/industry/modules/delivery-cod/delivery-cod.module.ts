@@ -6,6 +6,7 @@ import { HrmPayrollModule } from "../../../people/modules/hrm-payroll/hrm-payrol
 import { HrmPayrollService } from "../../../people/modules/hrm-payroll/application/hrm-payroll.service";
 import { InMemoryDeliveryCodStore } from "./application/delivery-cod-store";
 import { DeliveryCodService } from "./application/delivery-cod.service";
+import { DeliveryCodUp26Service } from "./application/up26-p1.service";
 import { DeliveryCodController } from "./presentation/http/delivery-cod.controller";
 
 /**
@@ -49,7 +50,19 @@ import { DeliveryCodController } from "./presentation/http/delivery-cod.controll
 				hrm: HrmPayrollService,
 			) => new DeliveryCodService(store, { audit, outbox, hrm }),
 		},
+		{
+			provide: DeliveryCodUp26Service,
+			inject: [InMemoryDeliveryCodStore, DeliveryCodService],
+			useFactory: (
+				store: InMemoryDeliveryCodStore,
+				main: DeliveryCodService,
+			) => new DeliveryCodUp26Service(store, main),
+		},
 	],
-	exports: [DeliveryCodService, InMemoryDeliveryCodStore],
+	exports: [
+		DeliveryCodService,
+		DeliveryCodUp26Service,
+		InMemoryDeliveryCodStore,
+	],
 })
 export class DeliveryCodModule {}

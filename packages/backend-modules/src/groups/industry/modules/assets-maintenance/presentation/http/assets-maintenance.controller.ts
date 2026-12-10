@@ -11,6 +11,7 @@ import {
 	SetMetadata,
 } from "@nestjs/common";
 import { AssetsMaintenanceService } from "../../application/assets-maintenance.service";
+import { Up26AssetsService } from "../../application/up26-assets.service";
 import type {
 	AssetStatus,
 	MaintenanceTicketStatus,
@@ -40,6 +41,8 @@ export class AssetsMaintenanceController {
 	constructor(
 		@Inject(AssetsMaintenanceService)
 		private readonly assets: AssetsMaintenanceService,
+		@Inject(Up26AssetsService)
+		private readonly up26: Up26AssetsService,
 	) {}
 
 	@Post()
@@ -192,6 +195,52 @@ export class AssetsMaintenanceController {
 		};
 	}
 
+	// ── AST-UP26 literal routes (before :assetId) ─────────────────────
+
+	@Get("lookup/qr")
+	@SetMetadata(ASSETS_MAINTENANCE_PERMISSION, "assets-maintenance.read")
+	async lookupByQr(
+		@Param("orgId", new ParseUUIDPipe()) orgId: string,
+		@Query("payload") payload: string,
+	) {
+		return { data: this.up26.lookupByQr(orgId, payload) };
+	}
+
+	@Get("reminders")
+	@SetMetadata(ASSETS_MAINTENANCE_PERMISSION, "assets-maintenance.read")
+	async maintenanceReminders(
+		@Param("orgId", new ParseUUIDPipe()) orgId: string,
+		@Query("withinDays") withinDays?: string,
+	) {
+		return {
+			data: this.up26.maintenanceReminders(orgId, {
+				withinDays:
+					withinDays === undefined ? undefined : Number(withinDays),
+			}),
+		};
+	}
+
+	@Get("idle")
+	@SetMetadata(ASSETS_MAINTENANCE_PERMISSION, "assets-maintenance.read")
+	async idleAssets(
+		@Param("orgId", new ParseUUIDPipe()) orgId: string,
+		@Query("idleDays") idleDays?: string,
+	) {
+		return {
+			data: this.up26.idleAssets(orgId, {
+				idleDays: idleDays === undefined ? undefined : Number(idleDays),
+			}),
+		};
+	}
+
+	@Get("depreciation-journal-proposals")
+	@SetMetadata(ASSETS_MAINTENANCE_PERMISSION, "assets-maintenance.read")
+	async listJournalProposals(
+		@Param("orgId", new ParseUUIDPipe()) orgId: string,
+	) {
+		return { data: this.up26.listJournalProposals(orgId) };
+	}
+
 	@Get(":assetId")
 	@SetMetadata(ASSETS_MAINTENANCE_PERMISSION, "assets-maintenance.read")
 	async getAsset(
@@ -249,6 +298,57 @@ export class AssetsMaintenanceController {
 				assetId,
 				at === undefined ? undefined : Number(at),
 			),
+		};
+	}
+
+	@Get(":assetId/qr")
+	@SetMetadata(ASSETS_MAINTENANCE_PERMISSION, "assets-maintenance.read")
+	async qrPayload(
+		@Param("orgId", new ParseUUIDPipe()) orgId: string,
+		@Param("assetId", new ParseUUIDPipe()) assetId: string,
+	) {
+		return { data: this.up26.qrPayload(orgId, assetId) };
+	}
+
+	@Post(":assetId/usage")
+	@SetMetadata(ASSETS_MAINTENANCE_PERMISSION, "assets-maintenance.manage")
+	async recordUsage(
+		@Param("orgId", new ParseUUIDPipe()) orgId: string,
+		@Param("assetId", new ParseUUIDPipe()) assetId: string,
+		@Body() body: Parameters<Up26AssetsService["recordUsage"]>[2],
+	) {
+		return { data: this.up26.recordUsage(orgId, assetId, body) };
+	}
+
+	@Post(":assetId/usage-plan")
+	@SetMetadata(ASSETS_MAINTENANCE_PERMISSION, "assets-maintenance.manage")
+	async setUsagePlan(
+		@Param("orgId", new ParseUUIDPipe()) orgId: string,
+		@Param("assetId", new ParseUUIDPipe()) assetId: string,
+		@Body() body: Parameters<Up26AssetsService["setUsagePlan"]>[2],
+	) {
+		return { data: this.up26.setUsagePlan(orgId, assetId, body) };
+	}
+
+	@Get(":assetId/lifecycle-cost")
+	@SetMetadata(ASSETS_MAINTENANCE_PERMISSION, "assets-maintenance.read")
+	async lifecycleCost(
+		@Param("orgId", new ParseUUIDPipe()) orgId: string,
+		@Param("assetId", new ParseUUIDPipe()) assetId: string,
+	) {
+		return { data: this.up26.lifecycleCost(orgId, assetId) };
+	}
+
+	@Post(":assetId/depreciation-journal-proposal")
+	@SetMetadata(ASSETS_MAINTENANCE_PERMISSION, "assets-maintenance.manage")
+	async depreciationJournalProposal(
+		@Param("orgId", new ParseUUIDPipe()) orgId: string,
+		@Param("assetId", new ParseUUIDPipe()) assetId: string,
+		@Body()
+		body: Parameters<Up26AssetsService["depreciationJournalProposal"]>[2],
+	) {
+		return {
+			data: this.up26.depreciationJournalProposal(orgId, assetId, body),
 		};
 	}
 }

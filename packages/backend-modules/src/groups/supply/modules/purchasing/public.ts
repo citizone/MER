@@ -1,5 +1,10 @@
 export { PurchasingModule } from "./purchasing.module";
 export { PurchasingService } from "./application/purchasing.service";
+export { PurchasingPlanningService } from "./application/purchasing-planning.service";
+export type {
+	DemandForecastLine,
+	PurchasingPlanningServiceDeps,
+} from "./application/purchasing-planning.service";
 export type {
 	CallOptions,
 	PurchaseOrderLineInput,
@@ -13,6 +18,17 @@ export type {
 	GoodsReceipt,
 	GoodsReceiptLine,
 	PurchaseOrder,
+	PurchaseSuggestion,
+	PurchaseSuggestionReport,
+	QuoteComparisonRow,
+	SupplierInvoice,
+	SupplierInvoiceLine,
+	SupplierInvoiceMatchStatus,
+	SupplierPriceAlert,
+	SupplierQuote,
+	ThreeWayMatchDiscrepancy,
+	ThreeWayMatchLine,
+	ThreeWayMatchResult,
 	PurchaseOrderLine,
 	PurchaseOrderStatus,
 	Supplier,

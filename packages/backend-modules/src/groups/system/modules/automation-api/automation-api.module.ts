@@ -7,6 +7,7 @@ import { ProjectsTasksService } from "../../../operations/modules/projects-tasks
 import { InMemoryAutomationApiStore } from "./application/automation-api-store";
 import { AutomationApiService } from "./application/automation-api.service";
 import { AutomationApiController } from "./presentation/http/automation-api.controller";
+import { Up26AutomationService } from "./application/up26-automation.service";
 
 /**
  * Automation & API (AUT). Webhook delivery and rule execution hang off
@@ -54,7 +55,20 @@ import { AutomationApiController } from "./presentation/http/automation-api.cont
 					projects,
 				}),
 		},
+		{
+			provide: Up26AutomationService,
+			inject: [AutomationApiService],
+			useFactory: (automation: AutomationApiService) =>
+				registerPersistentStore(
+					"automation-api:Up26AutomationService",
+					new Up26AutomationService(automation),
+				),
+		},
 	],
-	exports: [AutomationApiService, InMemoryAutomationApiStore],
+	exports: [
+		AutomationApiService,
+		InMemoryAutomationApiStore,
+		Up26AutomationService,
+	],
 })
 export class AutomationApiModule {}

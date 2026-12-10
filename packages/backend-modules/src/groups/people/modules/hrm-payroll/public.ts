@@ -46,3 +46,4 @@ export type {
 	TaxBracket,
 } from "./domain/hrm-payroll";
 export { HRM_PAYROLL_PERMISSION } from "./presentation/http/permission";
+export { HrmUp26Service } from "./application/up26-p1.service";

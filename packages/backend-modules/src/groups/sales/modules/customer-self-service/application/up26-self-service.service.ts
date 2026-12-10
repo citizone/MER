@@ -1,0 +1,399 @@
+import { randomUUID } from "node:crypto";
+import {
+	ApiError,
+	FieldValidator,
+	assertEnum,
+	assertNumber,
+	assertString,
+} from "@mer/backend-platform";
+import type {
+	SelfServiceOrderLine,
+	SelfServiceOrderSource,
+} from "../domain/customer-self-service";
+import type {
+	CallOptions,
+	CustomerSelfServiceService,
+} from "./customer-self-service.service";
+
+/**
+ * CSS-UP26 (P1): one-screen customer portal summary (points / orders /
+ * warranty / bookings), one-touch reorder drafts from an own order,
+ * and the benefit wallet — prepaid cards, vouchers and treatment
+ * packages with remaining sessions. Wallet balances are issued by the
+ * tenant (manage permission) and spent by the customer with an
+ * idempotency key; a confirmed reorder is the hand-off record for the
+ * store/checkout flow to turn into a real order (no reorder domain
+ * event exists in the shared registry yet) — this module never
+ * fabricates a paid order.
+ */
+
+export type BenefitKind = "prepaid" | "voucher" | "treatment";
+
+export interface BenefitBalance {
+	id: string;
+	tenantId: string;
+	customerId: string;
+	kind: BenefitKind;
+	label: string;
+	/** Remaining VND for prepaid/voucher. */
+	balanceAmount?: number;
+	/** Treatment packages: total and used sessions. */
+	sessionsTotal?: number;
+	sessionsUsed?: number;
+	expiresAt?: number;
+	status: "active" | "exhausted" | "expired";
+	createdAt: number;
+	updatedAt: number;
+}
+
+export interface BenefitUse {
+	id: string;
+	tenantId: string;
+	balanceId: string;
+	customerId: string;
+	amount?: number;
+	sessions?: number;
+	idempotencyKey: string;
+	createdAt: number;
+}
+
+export interface ReorderDraft {
+	id: string;
+	tenantId: string;
+	customerId: string;
+	source: SelfServiceOrderSource;
+	sourceOrderId: string;
+	lines: SelfServiceOrderLine[];
+	estimatedTotal: number;
+	status: "draft" | "confirmed" | "cancelled";
+	createdAt: number;
+	confirmedAt?: number;
+}
+
+function tenantKey(tenantId: string): string {
+	return tenantId.trim().toLowerCase();
+}
+
+export class Up26SelfServiceService {
+	private readonly balances = new Map<string, BenefitBalance[]>();
+	private readonly uses: BenefitUse[] = [];
+	private readonly reorders = new Map<string, ReorderDraft[]>();
+
+	constructor(private readonly selfService: CustomerSelfServiceService) {}
+
+	// ── Portal summary ──────────────────────────────────────────────────
+
+	portalSummary(tenantId: string, userId: string) {
+		const account = this.selfService.resolveAccount(tenantId, userId);
+		const orders = this.selfService.listOwnOrders(
+			tenantId,
+			userId,
+			{},
+			{ page: 1, pageSize: 5 },
+		);
+		const warranty = this.selfService.getOwnWarranty(tenantId, userId);
+		const bookings = this.selfService.listOwnBookings(tenantId, userId, {
+			page: 1,
+			pageSize: 5,
+		});
+		const returns = this.selfService.listOwnReturnRequests(
+			tenantId,
+			userId,
+			{
+				page: 1,
+				pageSize: 5,
+			},
+		);
+		return {
+			customerId: account.customerId,
+			displayName: account.displayName,
+			loyalty: this.selfService.getOwnLoyalty(tenantId, userId),
+			recentOrders: orders.items,
+			totalOrders: orders.total,
+			warranty: {
+				total: warranty.length,
+				inWarranty: warranty.filter(
+					(item) => item.coverage === "in-warranty",
+				).length,
+				items: warranty,
+			},
+			upcomingBookings: bookings.items,
+			recentReturns: returns.items,
+			wallet: this.walletView(tenantId, account.customerId),
+		};
+	}
+
+	// ── One-touch reorder ───────────────────────────────────────────────
+
+	createReorder(
+		tenantId: string,
+		userId: string,
+		source: SelfServiceOrderSource,
+		orderId: string,
+	): ReorderDraft {
+		const account = this.selfService.resolveAccount(tenantId, userId);
+		const order = this.selfService.getOwnOrder(
+			tenantId,
+			userId,
+			source,
+			orderId,
+		);
+		const draft: ReorderDraft = {
+			id: randomUUID(),
+			tenantId: tenantKey(tenantId),
+			customerId: account.customerId,
+			source,
+			sourceOrderId: order.id,
+			lines: order.lines.map((line) => ({ ...line })),
+			estimatedTotal: order.total,
+			status: "draft",
+			createdAt: Date.now(),
+		};
+		const list = this.reorders.get(draft.tenantId) ?? [];
+		list.push(draft);
+		this.reorders.set(draft.tenantId, list);
+		return draft;
+	}
+
+	listReorders(tenantId: string, userId: string): ReorderDraft[] {
+		const account = this.selfService.resolveAccount(tenantId, userId);
+		return (this.reorders.get(tenantKey(tenantId)) ?? [])
+			.filter((draft) => draft.customerId === account.customerId)
+			.sort((a, b) => b.createdAt - a.createdAt);
+	}
+
+	confirmReorder(
+		tenantId: string,
+		userId: string,
+		reorderId: string,
+		options: CallOptions = {},
+	): ReorderDraft {
+		const account = this.selfService.resolveAccount(tenantId, userId);
+		const draft = (this.reorders.get(tenantKey(tenantId)) ?? []).find(
+			(entry) =>
+				entry.id === reorderId &&
+				entry.customerId === account.customerId,
+		);
+		if (!draft)
+			throw new ApiError(
+				"REORDER_NOT_FOUND",
+				"Không tìm thấy đơn đặt lại",
+				404,
+			);
+		if (draft.status === "confirmed") return draft;
+		if (draft.status === "cancelled") {
+			throw new ApiError(
+				"REORDER_CANCELLED",
+				"Đơn đặt lại đã bị hủy",
+				409,
+			);
+		}
+		draft.status = "confirmed";
+		draft.confirmedAt = Date.now();
+		void options;
+		return draft;
+	}
+
+	// ── Benefit wallet ──────────────────────────────────────────────────
+
+	issueBenefit(
+		tenantId: string,
+		input: {
+			customerId: string;
+			kind: BenefitKind;
+			label: string;
+			balanceAmount?: number;
+			sessionsTotal?: number;
+			expiresAt?: number;
+		},
+	): BenefitBalance {
+		const validator = new FieldValidator();
+		let customerId = "";
+		let label = "";
+		let kind = "prepaid" as BenefitKind;
+		validator.check(() => {
+			customerId = assertString(input?.customerId, "customerId");
+		});
+		validator.check(() => {
+			label = assertString(input?.label, "label", { maxLength: 160 });
+		});
+		validator.check(() => {
+			kind = assertEnum(input?.kind, "kind", [
+				"prepaid",
+				"voucher",
+				"treatment",
+			] as const);
+		});
+		validator.throwIfInvalid();
+		if (kind === "treatment") {
+			assertNumber(input.sessionsTotal, "sessionsTotal", {
+				integer: true,
+				min: 1,
+			});
+		} else {
+			assertNumber(input.balanceAmount, "balanceAmount", {
+				integer: true,
+				min: 1,
+			});
+		}
+		const now = Date.now();
+		const balance: BenefitBalance = {
+			id: randomUUID(),
+			tenantId: tenantKey(tenantId),
+			customerId,
+			kind,
+			label,
+			balanceAmount:
+				kind === "treatment" ? undefined : input.balanceAmount,
+			sessionsTotal:
+				kind === "treatment" ? input.sessionsTotal : undefined,
+			sessionsUsed: kind === "treatment" ? 0 : undefined,
+			expiresAt: input.expiresAt,
+			status: "active",
+			createdAt: now,
+			updatedAt: now,
+		};
+		const list = this.balances.get(balance.tenantId) ?? [];
+		list.push(balance);
+		this.balances.set(balance.tenantId, list);
+		return balance;
+	}
+
+	private refreshStatus(balance: BenefitBalance): BenefitBalance {
+		if (balance.expiresAt !== undefined && balance.expiresAt < Date.now()) {
+			balance.status = "expired";
+		} else if (
+			(balance.kind === "treatment" &&
+				(balance.sessionsUsed ?? 0) >= (balance.sessionsTotal ?? 0)) ||
+			(balance.kind !== "treatment" && (balance.balanceAmount ?? 0) <= 0)
+		) {
+			balance.status = "exhausted";
+		}
+		return balance;
+	}
+
+	private walletView(tenantId: string, customerId: string) {
+		const items = (this.balances.get(tenantKey(tenantId)) ?? [])
+			.filter((balance) => balance.customerId === customerId)
+			.map((balance) => ({
+				...this.refreshStatus(balance),
+				sessionsRemaining:
+					balance.kind === "treatment"
+						? (balance.sessionsTotal ?? 0) -
+							(balance.sessionsUsed ?? 0)
+						: undefined,
+			}));
+		return {
+			items,
+			totalPrepaidBalance: items
+				.filter(
+					(item) =>
+						item.kind !== "treatment" && item.status === "active",
+				)
+				.reduce((sum, item) => sum + (item.balanceAmount ?? 0), 0),
+			treatmentSessionsRemaining: items
+				.filter(
+					(item) =>
+						item.kind === "treatment" && item.status === "active",
+				)
+				.reduce((sum, item) => sum + (item.sessionsRemaining ?? 0), 0),
+		};
+	}
+
+	getWallet(tenantId: string, userId: string) {
+		const account = this.selfService.resolveAccount(tenantId, userId);
+		return {
+			customerId: account.customerId,
+			loyalty: this.selfService.getOwnLoyalty(tenantId, userId),
+			...this.walletView(tenantId, account.customerId),
+		};
+	}
+
+	useBenefit(
+		tenantId: string,
+		userId: string,
+		balanceId: string,
+		input: { amount?: number; sessions?: number; idempotencyKey: string },
+	): { balance: BenefitBalance; use: BenefitUse } {
+		const account = this.selfService.resolveAccount(tenantId, userId);
+		const idempotencyKey = assertString(
+			input?.idempotencyKey,
+			"idempotencyKey",
+			{
+				maxLength: 128,
+			},
+		);
+		const existingUse = this.uses.find(
+			(use) =>
+				use.tenantId === tenantKey(tenantId) &&
+				use.idempotencyKey === idempotencyKey,
+		);
+		const balance = (this.balances.get(tenantKey(tenantId)) ?? []).find(
+			(entry) =>
+				entry.id === balanceId &&
+				entry.customerId === account.customerId,
+		);
+		if (!balance) {
+			throw new ApiError(
+				"BENEFIT_NOT_FOUND",
+				"Không tìm thấy ưu đãi trong ví",
+				404,
+			);
+		}
+		if (existingUse) return { balance, use: existingUse };
+		this.refreshStatus(balance);
+		if (balance.status !== "active") {
+			throw new ApiError(
+				"BENEFIT_NOT_ACTIVE",
+				`Ưu đãi đang ở trạng thái ${balance.status}`,
+				409,
+			);
+		}
+		if (balance.kind === "treatment") {
+			const sessions = assertNumber(input.sessions ?? 1, "sessions", {
+				integer: true,
+				min: 1,
+			});
+			const remaining =
+				(balance.sessionsTotal ?? 0) - (balance.sessionsUsed ?? 0);
+			if (sessions > remaining) {
+				throw new ApiError(
+					"BENEFIT_INSUFFICIENT",
+					`Liệu trình chỉ còn ${remaining} buổi`,
+					400,
+				);
+			}
+			balance.sessionsUsed = (balance.sessionsUsed ?? 0) + sessions;
+		} else {
+			const amount = assertNumber(input.amount, "amount", {
+				integer: true,
+				min: 1,
+			});
+			if (amount > (balance.balanceAmount ?? 0)) {
+				throw new ApiError(
+					"BENEFIT_INSUFFICIENT",
+					`Số dư chỉ còn ${balance.balanceAmount ?? 0}đ`,
+					400,
+				);
+			}
+			balance.balanceAmount = (balance.balanceAmount ?? 0) - amount;
+		}
+		balance.updatedAt = Date.now();
+		this.refreshStatus(balance);
+		const use: BenefitUse = {
+			id: randomUUID(),
+			tenantId: tenantKey(tenantId),
+			balanceId,
+			customerId: account.customerId,
+			amount: balance.kind === "treatment" ? undefined : input.amount,
+			sessions:
+				balance.kind === "treatment"
+					? (input.sessions ?? 1)
+					: undefined,
+			idempotencyKey,
+			createdAt: Date.now(),
+		};
+		this.uses.push(use);
+		return { balance, use };
+	}
+}

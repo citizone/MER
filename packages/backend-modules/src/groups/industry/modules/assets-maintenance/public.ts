@@ -19,3 +19,10 @@ export type {
 	MaintenanceTicketStatus,
 } from "./domain/assets-maintenance";
 export { ASSETS_MAINTENANCE_PERMISSION } from "./presentation/http/permission";
+export { Up26AssetsService } from "./application/up26-assets.service";
+export type {
+	AssetUsagePlan,
+	AssetUsageReading,
+	DepreciationJournalProposal,
+	MaintenanceReminder,
+} from "./application/up26-assets.service";

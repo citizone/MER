@@ -19,3 +19,4 @@ export type {
 	SignatureRecord,
 } from "./domain/documents-approvals";
 export { DOCUMENTS_APPROVALS_PERMISSION } from "./presentation/http/permission";
+export { DocumentsUp26Service } from "./application/up26-p1.service";

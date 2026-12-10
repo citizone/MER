@@ -28,3 +28,5 @@ export type {
 	ScenarioProjectionLine,
 } from "./domain/bi-budgeting";
 export { BI_BUDGETING_PERMISSION } from "./presentation/http/permission";
+export { Up26BiService } from "./application/up26-bi.service";
+export type { ForecastScenarioInput } from "./application/up26-bi.service";

@@ -1,7 +1,10 @@
 import type {
 	Booking,
+	BookingLink,
 	BookingReminder,
 	ServiceOffering,
+	ServiceReview,
+	TreatmentCard,
 } from "../domain/services-booking";
 
 /**
@@ -24,6 +27,14 @@ export interface ServicesBookingStore {
 	updateReminder(reminder: BookingReminder): void;
 	listReminders(tenantId: string): BookingReminder[];
 	/** Next per-tenant booking sequence (1-based). */
+	insertBookingLink(link: BookingLink): void;
+	listBookingLinks(tenantId: string): BookingLink[];
+	insertTreatmentCard(card: TreatmentCard): void;
+	updateTreatmentCard(card: TreatmentCard): void;
+	listTreatmentCards(tenantId: string): TreatmentCard[];
+	findTreatmentCard(tenantId: string, cardId: string): TreatmentCard | undefined;
+	insertReview(review: ServiceReview): void;
+	listReviews(tenantId: string): ServiceReview[];
 	nextBookingSequence(tenantId: string): number;
 }
 
@@ -37,6 +48,9 @@ export class InMemoryServicesBookingStore implements ServicesBookingStore {
 	private readonly bookings = new Map<string, Booking[]>();
 	private readonly reminders = new Map<string, BookingReminder[]>();
 	private readonly sequences = new Map<string, number>();
+	private readonly bookingLinks = new Map<string, BookingLink[]>();
+	private readonly treatmentCards = new Map<string, TreatmentCard[]>();
+	private readonly reviews = new Map<string, ServiceReview[]>();
 
 	private push<T>(map: Map<string, T[]>, tenantId: string, row: T): void {
 		const key = tenantKey(tenantId);
@@ -108,4 +122,15 @@ export class InMemoryServicesBookingStore implements ServicesBookingStore {
 		this.sequences.set(key, next);
 		return next;
 	}
+
+	insertBookingLink(link: BookingLink): void { this.push(this.bookingLinks, link.tenantId, link); }
+	listBookingLinks(tenantId: string): BookingLink[] { return this.all(this.bookingLinks, tenantId); }
+	insertTreatmentCard(card: TreatmentCard): void { this.push(this.treatmentCards, card.tenantId, card); }
+	updateTreatmentCard(card: TreatmentCard): void { this.replace(this.treatmentCards, card.tenantId, card); }
+	listTreatmentCards(tenantId: string): TreatmentCard[] { return this.all(this.treatmentCards, tenantId); }
+	findTreatmentCard(tenantId: string, cardId: string): TreatmentCard | undefined {
+		return this.listTreatmentCards(tenantId).find((c) => c.id === cardId);
+	}
+	insertReview(review: ServiceReview): void { this.push(this.reviews, review.tenantId, review); }
+	listReviews(tenantId: string): ServiceReview[] { return this.all(this.reviews, tenantId); }
 }

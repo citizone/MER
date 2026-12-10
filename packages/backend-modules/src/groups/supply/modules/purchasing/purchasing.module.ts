@@ -6,7 +6,9 @@ import { CatalogInventoryModule } from "../catalog-inventory/catalog-inventory.m
 import { CatalogInventoryService } from "../catalog-inventory/application/catalog-inventory.service";
 import { InMemoryPurchasingStore } from "./application/purchasing-store";
 import { PurchasingService } from "./application/purchasing.service";
+import { PurchasingPlanningService } from "./application/purchasing-planning.service";
 import { PurchasingController } from "./presentation/http/purchasing.controller";
+import { PurchasingPlanningController } from "./presentation/http/purchasing-planning.controller";
 
 /**
  * Imports the inventory module so goods receipts move stock through the
@@ -18,7 +20,7 @@ import { PurchasingController } from "./presentation/http/purchasing.controller"
  */
 @Module({
 	imports: [AuditActivityModule, CatalogInventoryModule],
-	controllers: [PurchasingController],
+	controllers: [PurchasingController, PurchasingPlanningController],
 	providers: [
 		{
 			provide: InMemoryPurchasingStore,
@@ -51,7 +53,21 @@ import { PurchasingController } from "./presentation/http/purchasing.controller"
 				inventory: CatalogInventoryService,
 			) => new PurchasingService(store, { audit, outbox, inventory }),
 		},
+		{
+			// PUR-UP26 planning shares the same store instance.
+			provide: PurchasingPlanningService,
+			inject: [InMemoryPurchasingStore, AuditStore, CatalogInventoryService],
+			useFactory: (
+				store: InMemoryPurchasingStore,
+				audit: AuditStore,
+				inventory: CatalogInventoryService,
+			) => new PurchasingPlanningService(store, { audit, inventory }),
+		},
 	],
-	exports: [PurchasingService, InMemoryPurchasingStore],
+	exports: [
+		PurchasingService,
+		PurchasingPlanningService,
+		InMemoryPurchasingStore,
+	],
 })
 export class PurchasingModule {}

@@ -18,3 +18,4 @@ export type {
 	DeliveryStatus,
 } from "./domain/delivery-cod";
 export { DELIVERY_COD_PERMISSION } from "./presentation/http/permission";
+export { DeliveryCodUp26Service } from "./application/up26-p1.service";

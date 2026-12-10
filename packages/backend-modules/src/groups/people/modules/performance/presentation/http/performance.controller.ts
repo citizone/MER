@@ -12,6 +12,11 @@ import {
 	SetMetadata,
 } from "@nestjs/common";
 import { PerformanceService } from "../../application/performance.service";
+import type {
+	ImprovementCheckInInput,
+	ImprovementPlanInput,
+	QuickAssessmentInput,
+} from "../../application/performance.service";
 import type { GoalScore } from "../../domain/performance";
 import { PERFORMANCE_PERMISSION } from "./permission";
 
@@ -336,6 +341,151 @@ export class PerformanceController {
 	) {
 		return {
 			data: this.performance.getSalesKpi(orgId, employeeId, period),
+		};
+	}
+
+	// ── PERF-UP26: auto KPI, alerts, light review, improvement ─────────
+
+	@Get("kpi/employees")
+	@SetMetadata(PERFORMANCE_PERMISSION, "performance.read")
+	async listEmployeeKpiSummaries(
+		@Param("orgId", new ParseUUIDPipe()) orgId: string,
+		@Query("period") period?: string,
+	) {
+		return {
+			data: this.performance.listEmployeeKpiSummaries(orgId, { period }),
+		};
+	}
+
+	@Get("kpi/employees/:employeeId")
+	@SetMetadata(PERFORMANCE_PERMISSION, "performance.read")
+	async getEmployeeKpiSummary(
+		@Param("orgId", new ParseUUIDPipe()) orgId: string,
+		@Param("employeeId", new ParseUUIDPipe()) employeeId: string,
+		@Query("period") period?: string,
+	) {
+		return {
+			data: this.performance.getEmployeeKpiSummary(orgId, employeeId, {
+				period,
+			}),
+		};
+	}
+
+	@Get("alerts")
+	@SetMetadata(PERFORMANCE_PERMISSION, "performance.read")
+	async getPerformanceAlerts(
+		@Param("orgId", new ParseUUIDPipe()) orgId: string,
+		@Query("type") type?: "outstanding" | "resignation-risk",
+		@Query("period") period?: string,
+	) {
+		return {
+			data: this.performance.getPerformanceAlerts(orgId, {
+				type,
+				period,
+			}),
+		};
+	}
+
+	@Post("quick-assessments")
+	@SetMetadata(PERFORMANCE_PERMISSION, "performance.manage")
+	async submitQuickAssessment(
+		@Param("orgId", new ParseUUIDPipe()) orgId: string,
+		@Body() body: QuickAssessmentInput & { actorId?: string },
+	) {
+		return {
+			data: this.performance.submitQuickAssessment(orgId, body, {
+				actorId: body.actorId,
+			}),
+		};
+	}
+
+	@Get("quick-assessments")
+	@SetMetadata(PERFORMANCE_PERMISSION, "performance.read")
+	async listQuickAssessments(
+		@Param("orgId", new ParseUUIDPipe()) orgId: string,
+		@Query("employeeId") employeeId?: string,
+	) {
+		return {
+			data: this.performance.listQuickAssessments(orgId, { employeeId }),
+		};
+	}
+
+	@Post("improvement-plans")
+	@SetMetadata(PERFORMANCE_PERMISSION, "performance.manage")
+	async createImprovementPlan(
+		@Param("orgId", new ParseUUIDPipe()) orgId: string,
+		@Body() body: ImprovementPlanInput & { actorId?: string },
+	) {
+		return {
+			data: this.performance.createImprovementPlan(orgId, body, {
+				actorId: body.actorId,
+			}),
+		};
+	}
+
+	@Get("improvement-plans")
+	@SetMetadata(PERFORMANCE_PERMISSION, "performance.read")
+	async listImprovementPlans(
+		@Param("orgId", new ParseUUIDPipe()) orgId: string,
+		@Query("employeeId") employeeId?: string,
+		@Query("status") status?: "active" | "completed" | "cancelled",
+	) {
+		return {
+			data: this.performance.listImprovementPlans(orgId, {
+				employeeId,
+				status,
+			}),
+		};
+	}
+
+	@Get("improvement-plans/:planId")
+	@SetMetadata(PERFORMANCE_PERMISSION, "performance.read")
+	async getImprovementPlan(
+		@Param("orgId", new ParseUUIDPipe()) orgId: string,
+		@Param("planId", new ParseUUIDPipe()) planId: string,
+	) {
+		return { data: this.performance.getImprovementPlan(orgId, planId) };
+	}
+
+	@Post("improvement-plans/:planId/check-ins")
+	@SetMetadata(PERFORMANCE_PERMISSION, "performance.manage")
+	async addImprovementCheckIn(
+		@Param("orgId", new ParseUUIDPipe()) orgId: string,
+		@Param("planId", new ParseUUIDPipe()) planId: string,
+		@Body() body: ImprovementCheckInInput & { actorId?: string },
+	) {
+		return {
+			data: this.performance.addImprovementCheckIn(orgId, planId, body, {
+				actorId: body.actorId,
+			}),
+		};
+	}
+
+	@Post("improvement-plans/:planId/complete")
+	@SetMetadata(PERFORMANCE_PERMISSION, "performance.manage")
+	async completeImprovementPlan(
+		@Param("orgId", new ParseUUIDPipe()) orgId: string,
+		@Param("planId", new ParseUUIDPipe()) planId: string,
+		@Body() body: { actorId?: string },
+	) {
+		return {
+			data: this.performance.completeImprovementPlan(orgId, planId, {
+				actorId: body?.actorId,
+			}),
+		};
+	}
+
+	@Post("improvement-plans/:planId/cancel")
+	@SetMetadata(PERFORMANCE_PERMISSION, "performance.manage")
+	async cancelImprovementPlan(
+		@Param("orgId", new ParseUUIDPipe()) orgId: string,
+		@Param("planId", new ParseUUIDPipe()) planId: string,
+		@Body() body: { actorId?: string },
+	) {
+		return {
+			data: this.performance.cancelImprovementPlan(orgId, planId, {
+				actorId: body?.actorId,
+			}),
 		};
 	}
 }

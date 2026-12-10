@@ -19,6 +19,7 @@ import { PosSalesService } from "../pos-sales/application/pos-sales.service";
 import { InMemoryCustomerSelfServiceStore } from "./application/customer-self-service-store";
 import { CustomerSelfServiceService } from "./application/customer-self-service.service";
 import { CustomerSelfServiceController } from "./presentation/http/customer-self-service.controller";
+import { Up26SelfServiceService } from "./application/up26-self-service.service";
 
 /**
  * Customer self-service (CSS). A pure aggregation surface: it imports
@@ -96,7 +97,20 @@ import { CustomerSelfServiceController } from "./presentation/http/customer-self
 					bookings,
 				}),
 		},
+		{
+			provide: Up26SelfServiceService,
+			inject: [CustomerSelfServiceService],
+			useFactory: (selfService: CustomerSelfServiceService) =>
+				registerPersistentStore(
+					"customer-self-service:Up26SelfServiceService",
+					new Up26SelfServiceService(selfService),
+				),
+		},
 	],
-	exports: [CustomerSelfServiceService, InMemoryCustomerSelfServiceStore],
+	exports: [
+		CustomerSelfServiceService,
+		InMemoryCustomerSelfServiceStore,
+		Up26SelfServiceService,
+	],
 })
 export class CustomerSelfServiceModule {}

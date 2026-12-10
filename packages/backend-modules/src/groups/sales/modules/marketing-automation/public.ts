@@ -29,3 +29,4 @@ export type {
 	VoucherStatus,
 } from "./domain/marketing-automation";
 export { MARKETING_AUTOMATION_PERMISSION } from "./presentation/http/permission";
+export { MarketingUp26Service } from "./application/up26-p1.service";

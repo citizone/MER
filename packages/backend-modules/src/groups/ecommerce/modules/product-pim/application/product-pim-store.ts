@@ -5,6 +5,7 @@ import type {
 	ChannelSkuMapping,
 	PriceList,
 	ProductProfile,
+	ProductVariant,
 	ProfileVersion,
 	PublishBatch,
 } from "../domain/product-pim";
@@ -63,6 +64,15 @@ export interface ProductPimStore {
 	): PublishBatch | undefined;
 	/** Next per-tenant publish batch sequence (1-based). */
 	nextPublishSequence(tenantId: string): number;
+	// PIM-UP26: variants / combos / unit conversions.
+	insertVariant(variant: ProductVariant): void;
+	updateVariant(variant: ProductVariant): void;
+	listVariants(tenantId: string): ProductVariant[];
+	findVariant(
+		tenantId: string,
+		variantId: string,
+	): ProductVariant | undefined;
+	findVariantBySku(tenantId: string, sku: string): ProductVariant | undefined;
 }
 
 function tenantKey(tenantId: string): string {
@@ -80,6 +90,7 @@ export class InMemoryProductPimStore implements ProductPimStore {
 	private readonly ruleSets = new Map<string, ChannelRuleSet[]>();
 	private readonly publishBatches = new Map<string, PublishBatch[]>();
 	private readonly publishSequences = new Map<string, number>();
+	private readonly variants = new Map<string, ProductVariant[]>();
 
 	private push<T>(map: Map<string, T[]>, tenantId: string, row: T): void {
 		const key = tenantKey(tenantId);
@@ -242,5 +253,31 @@ export class InMemoryProductPimStore implements ProductPimStore {
 		const next = (this.publishSequences.get(key) ?? 0) + 1;
 		this.publishSequences.set(key, next);
 		return next;
+	}
+	insertVariant(variant: ProductVariant): void {
+		this.push(this.variants, variant.tenantId, variant);
+	}
+	updateVariant(variant: ProductVariant): void {
+		this.replace(this.variants, variant.tenantId, variant);
+	}
+	listVariants(tenantId: string): ProductVariant[] {
+		return this.all(this.variants, tenantId);
+	}
+	findVariant(
+		tenantId: string,
+		variantId: string,
+	): ProductVariant | undefined {
+		return this.listVariants(tenantId).find(
+			(variant) => variant.id === variantId,
+		);
+	}
+	findVariantBySku(
+		tenantId: string,
+		sku: string,
+	): ProductVariant | undefined {
+		const normalized = sku.trim().toUpperCase();
+		return this.listVariants(tenantId).find(
+			(variant) => variant.sku === normalized,
+		);
 	}
 }

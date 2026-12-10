@@ -8,6 +8,7 @@ import { GetMetricsSnapshot } from "./application/get-metrics";
 import { GetTrace } from "./application/get-trace";
 import { ListModules } from "./application/list-modules";
 import { ListTraces } from "./application/list-traces";
+import { Up26OperationsService } from "./application/up26-operations.service";
 import { OperationsController } from "./presentation/http/operations.controller";
 import { TracesController } from "./presentation/http/traces.controller";
 
@@ -47,7 +48,16 @@ import { TracesController } from "./presentation/http/traces.controller";
 				new GetMetricsSnapshot(metrics),
 		},
 		{ provide: ListModules, useFactory: () => new ListModules() },
+		{
+			provide: Up26OperationsService,
+			inject: [MetricsRegistry],
+			useFactory: (metrics: MetricsRegistry) =>
+				registerPersistentStore(
+					"architecture-operations:Up26OperationsService",
+					new Up26OperationsService(metrics),
+				),
+		},
 	],
-	exports: [TraceStore, MetricsRegistry],
+	exports: [TraceStore, MetricsRegistry, Up26OperationsService],
 })
 export class ArchitectureOperationsModule {}

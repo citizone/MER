@@ -17,6 +17,10 @@ export const PLATFORM_PERMISSIONS = {
 	tenantsManage: "platform.tenants.manage",
 	/** Tenant-side read of the tenant's own branding (theming). */
 	brandingRead: "platform.branding.read",
+	/** PADM-UP26: request/start/end a consented support session. */
+	supportManage: "platform.support.manage",
+	/** PADM-UP26: tenant-side grant/decline/revoke of support consent. */
+	supportConsent: "platform.support.consent",
 } as const;
 
 export type PlatformTenantStatus = "active" | "suspended";
@@ -111,4 +115,296 @@ export function isValidTimezone(value: unknown): value is string {
 	} catch {
 		return false;
 	}
+}
+
+// ── PADM-UP26: industry sample-store templates ────────────────────────
+
+/**
+ * PADM-UP26: one industry sample-store template. Provisioning from a
+ * template creates the tenant + first owner through the existing
+ * CORE-01 flow and applies the template branding in the same call, so
+ * a sample store is usable within minutes. Seeding sample catalogue /
+ * orders into the owning modules is NOT done here (that data belongs
+ * to catalog/POS and their seeders) — those steps stay explicit
+ * `pending` checklist items instead of fabricated data.
+ */
+export interface IndustryTemplate {
+	id: string;
+	/** Vietnamese display name shown in the platform console. */
+	name: string;
+	description: string;
+	recommendedPackageTier: PackageTier;
+	branding: { primaryColor: string; accentColor: string };
+	/** Setup steps after provisioning; `moduleHint` is advisory only. */
+	setupChecklist: readonly {
+		key: string;
+		label: string;
+		moduleHint?: string;
+	}[];
+}
+
+const COMMON_CHECKLIST = [
+	{
+		key: "sample-catalog",
+		label: "Nhập danh mục hàng mẫu theo ngành",
+		moduleHint: "catalog-inventory",
+	},
+	{
+		key: "payment-setup",
+		label: "Cấu hình phương thức thanh toán",
+		moduleHint: "pos-sales",
+	},
+	{
+		key: "staff-invites",
+		label: "Mời nhân viên vào gian hàng",
+		moduleHint: "user-accounts",
+	},
+] as const;
+
+export const INDUSTRY_TEMPLATES: readonly IndustryTemplate[] = [
+	{
+		id: "retail-general",
+		name: "Bán lẻ tổng hợp",
+		description:
+			"Cửa hàng bán lẻ đa ngành: POS, kho, khách hàng thân thiết.",
+		recommendedPackageTier: "starter",
+		branding: { primaryColor: "#6F4E37", accentColor: "#E4572E" },
+		setupChecklist: COMMON_CHECKLIST,
+	},
+	{
+		id: "fashion",
+		name: "Thời trang",
+		description:
+			"Shop thời trang: biến thể size/màu, đổi trả, khuyến mãi theo mùa.",
+		recommendedPackageTier: "growth",
+		branding: { primaryColor: "#1F2430", accentColor: "#C9A227" },
+		setupChecklist: [
+			{
+				key: "size-color-variants",
+				label: "Tạo biến thể size/màu cho sản phẩm mẫu",
+				moduleHint: "catalog-inventory",
+			},
+			...COMMON_CHECKLIST,
+		],
+	},
+	{
+		id: "grocery-convenience",
+		name: "Tạp hóa / tiện lợi",
+		description:
+			"Tạp hóa và cửa hàng tiện lợi: mã vạch, hạn dùng, bán nhanh tại quầy.",
+		recommendedPackageTier: "starter",
+		branding: { primaryColor: "#1B7A43", accentColor: "#F2B705" },
+		setupChecklist: [
+			{
+				key: "barcode-labels",
+				label: "In tem mã vạch cho hàng mẫu",
+				moduleHint: "catalog-inventory",
+			},
+			...COMMON_CHECKLIST,
+		],
+	},
+	{
+		id: "cafe-fnb",
+		name: "Cà phê / F&B",
+		description: "Quán cà phê, nhà hàng nhỏ: thực đơn, bàn, trạm bếp.",
+		recommendedPackageTier: "growth",
+		branding: { primaryColor: "#4B2E2B", accentColor: "#D98E4A" },
+		setupChecklist: [
+			{
+				key: "menu-tables",
+				label: "Dựng thực đơn và sơ đồ bàn mẫu",
+				moduleHint: "fnb-kitchen",
+			},
+			...COMMON_CHECKLIST,
+		],
+	},
+	{
+		id: "cosmetics",
+		name: "Mỹ phẩm",
+		description: "Shop mỹ phẩm: tư vấn theo loại da, combo, tích điểm.",
+		recommendedPackageTier: "growth",
+		branding: { primaryColor: "#8E4A6B", accentColor: "#E8B4C8" },
+		setupChecklist: COMMON_CHECKLIST,
+	},
+	{
+		id: "electronics",
+		name: "Điện máy / điện tử",
+		description: "Cửa hàng điện tử: seri/IMEI, bảo hành, trả góp.",
+		recommendedPackageTier: "business",
+		branding: { primaryColor: "#123A6D", accentColor: "#1FA2C9" },
+		setupChecklist: [
+			{
+				key: "warranty-policy",
+				label: "Khai báo chính sách bảo hành mẫu",
+				moduleHint: "catalog-inventory",
+			},
+			...COMMON_CHECKLIST,
+		],
+	},
+	{
+		id: "home-living",
+		name: "Gia dụng / nội thất",
+		description: "Đồ gia dụng và nội thất: giao lắp, báo giá theo phòng.",
+		recommendedPackageTier: "growth",
+		branding: { primaryColor: "#33544D", accentColor: "#C97B4A" },
+		setupChecklist: COMMON_CHECKLIST,
+	},
+] as const;
+
+export function findIndustryTemplate(
+	templateId: string,
+): IndustryTemplate | undefined {
+	return INDUSTRY_TEMPLATES.find((template) => template.id === templateId);
+}
+
+// ── PADM-UP26: per-tenant usage + health ──────────────────────────────
+
+/**
+ * PADM-UP26: one usage snapshot for a tenant, ingested from the
+ * platform's internal collectors (the collector job itself lives
+ * outside this module — this registry only stores what it is given,
+ * never invents numbers). All metrics are optional individually but a
+ * snapshot must carry at least one.
+ */
+export interface TenantUsageSnapshot {
+	id: string;
+	tenantId: string;
+	/** Collector/source identifier, e.g. "nightly-usage-collector". */
+	source: string;
+	/** When the metrics were measured (epoch ms). */
+	capturedAt: number;
+	activeUsers?: number;
+	/** Orders in the trailing 30 days at capture time. */
+	orders30d?: number;
+	/** Revenue in the trailing 30 days at capture time (VND). */
+	revenue30dVnd?: number;
+	products?: number;
+	storageMb?: number;
+	apiCalls30d?: number;
+	/** Last tenant activity observed by the collector (epoch ms). */
+	lastActiveAt?: number;
+	createdAt: number;
+}
+
+/** PADM-UP26: soft usage ceilings per package tier (null = unbounded). */
+export interface TierUsageLimits {
+	activeUsers: number | null;
+	orders30d: number | null;
+	products: number | null;
+	storageMb: number | null;
+}
+
+export const TIER_USAGE_LIMITS: Record<PackageTier, TierUsageLimits> = {
+	starter: {
+		activeUsers: 5,
+		orders30d: 1_000,
+		products: 500,
+		storageMb: 1_024,
+	},
+	growth: {
+		activeUsers: 20,
+		orders30d: 10_000,
+		products: 5_000,
+		storageMb: 10_240,
+	},
+	business: {
+		activeUsers: 100,
+		orders30d: 100_000,
+		products: 50_000,
+		storageMb: 102_400,
+	},
+	enterprise: {
+		activeUsers: null,
+		orders30d: null,
+		products: null,
+		storageMb: null,
+	},
+};
+
+export type TenantHealthStatus =
+	"healthy" | "attention" | "critical" | "unknown";
+
+export interface TenantHealthSignal {
+	code: string;
+	severity: "info" | "warning" | "critical";
+	message: string;
+	metric?: string;
+	value?: number;
+	limit?: number;
+	/** value/limit rounded to 3 decimals, when both are known. */
+	ratio?: number;
+}
+
+/** PADM-UP26: computed health view of one tenant (read-only). */
+export interface TenantHealth {
+	tenantId: string;
+	slug: string;
+	name: string;
+	status: PlatformTenantStatus;
+	packageTier: PackageTier;
+	industryTemplateId?: string;
+	healthStatus: TenantHealthStatus;
+	/** 0..100, 100 minus documented deductions; null when no usage data. */
+	healthScore: number | null;
+	signals: TenantHealthSignal[];
+	latestUsage: TenantUsageSnapshot | null;
+	limits: TierUsageLimits;
+	computedAt: number;
+}
+
+// ── PADM-UP26: consented support screen-view sessions ─────────────────
+
+export type SupportSessionStatus =
+	| "pending-consent"
+	| "consented-awaiting-provider"
+	| "declined"
+	| "revoked"
+	| "ended"
+	| "expired";
+
+/**
+ * PADM-UP26 seam state of the actual screen view. There is no
+ * screen-sharing provider wired yet: after consent the session waits
+ * at `provider-not-configured` and no join URL is ever fabricated.
+ * When a real provider lands it fills `provider`/`joinUrl` here.
+ */
+export interface SupportScreenView {
+	status: "awaiting-consent" | "provider-not-configured" | "closed";
+	provider: string | null;
+	joinUrl: string | null;
+	note: string;
+}
+
+export interface SupportSessionEvent {
+	at: number;
+	actorId: string;
+	action: string;
+	note?: string;
+}
+
+/**
+ * PADM-UP26: a support session that may only proceed with explicit
+ * tenant consent. Every transition is appended to `events` (the
+ * in-record audit trail) and mirrored to the shared AuditStore.
+ */
+export interface SupportSession {
+	id: string;
+	tenantId: string;
+	/** Platform operator who requested the session. */
+	requestedBy: string;
+	reason: string;
+	scope: "screen-view";
+	status: SupportSessionStatus;
+	/** Consent must be granted before this instant (epoch ms). */
+	consentExpiresAt: number;
+	consentedBy?: string;
+	consentedAt?: number;
+	declinedBy?: string;
+	declinedAt?: number;
+	endedBy?: string;
+	endedAt?: number;
+	screenView: SupportScreenView;
+	events: SupportSessionEvent[];
+	createdAt: number;
+	updatedAt: number;
 }

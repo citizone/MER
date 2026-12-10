@@ -13,6 +13,8 @@ import { MockGbpProvider } from "./application/gbp-provider";
 import { MockSerpProvider } from "./application/serp-provider";
 import { PlatformSeoController } from "./presentation/http/platform-seo.controller";
 import { PlatformSeoVisibilityController } from "./presentation/http/platform-seo-visibility.controller";
+import { PlatformSeoHealthService } from "./application/platform-seo-health.service";
+import { PlatformSeoHealthController } from "./presentation/http/platform-seo-health.controller";
 
 /**
  * Platform SEO & Google Search Foundation. A system-group module:
@@ -25,7 +27,11 @@ import { PlatformSeoVisibilityController } from "./presentation/http/platform-se
  */
 @Module({
 	imports: [AuditActivityModule, ProductSeoModule],
-	controllers: [PlatformSeoController, PlatformSeoVisibilityController],
+	controllers: [
+		PlatformSeoController,
+		PlatformSeoVisibilityController,
+		PlatformSeoHealthController,
+	],
 	providers: [
 		{
 			provide: OutboxStore,
@@ -36,23 +42,44 @@ import { PlatformSeoVisibilityController } from "./presentation/http/platform-se
 				),
 		},
 		{
+			provide: InMemoryPlatformSeoStore,
+			useFactory: () =>
+				registerPersistentStore(
+					"platform-seo:InMemoryPlatformSeoStore",
+					new InMemoryPlatformSeoStore(),
+				),
+		},
+		{
 			provide: PlatformSeoService,
-			inject: [AuditStore, OutboxStore, ProductSeoService],
+			inject: [
+				InMemoryPlatformSeoStore,
+				AuditStore,
+				OutboxStore,
+				ProductSeoService,
+			],
 			useFactory: (
+				store: InMemoryPlatformSeoStore,
 				audit: AuditStore,
 				outbox: OutboxStore,
 				productSeo: ProductSeoService,
 			) =>
 				new PlatformSeoService(
-					registerPersistentStore(
-						"platform-seo:InMemoryPlatformSeoStore",
-						new InMemoryPlatformSeoStore(),
-					),
+					store,
 					audit,
 					outbox,
 					new MockSearchProvider(),
 					productSeo,
 				),
+		},
+		{
+			// PSEO-UP26 health shares the same store instance.
+			provide: PlatformSeoHealthService,
+			inject: [PlatformSeoService, InMemoryPlatformSeoStore, AuditStore],
+			useFactory: (
+				platformSeo: PlatformSeoService,
+				store: InMemoryPlatformSeoStore,
+				audit: AuditStore,
+			) => new PlatformSeoHealthService(platformSeo, store, { audit }),
 		},
 		{
 			provide: PlatformSeoVisibilityService,
@@ -75,6 +102,10 @@ import { PlatformSeoVisibilityController } from "./presentation/http/platform-se
 				),
 		},
 	],
-	exports: [PlatformSeoService, PlatformSeoVisibilityService],
+	exports: [
+		PlatformSeoService,
+		PlatformSeoVisibilityService,
+		PlatformSeoHealthService,
+	],
 })
 export class PlatformSeoModule {}

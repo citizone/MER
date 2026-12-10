@@ -17,6 +17,7 @@ import {
 } from "./application/onboarding-progress.service";
 import { UserAccountsController } from "./presentation/http/user-accounts.controller";
 import { OnboardingController } from "./presentation/http/onboarding.controller";
+import { Up26AccountsService } from "./application/up26-accounts.service";
 
 /**
  * Imports AuditActivityModule so lifecycle events are emitted into the
@@ -92,9 +93,27 @@ import { OnboardingController } from "./presentation/http/onboarding.controller"
 					mailer,
 				),
 		},
+		{
+			provide: Up26AccountsService,
+			inject: [
+				InMemoryAccountStore,
+				UserAccountsService,
+				MockAccountMailer,
+			],
+			useFactory: (
+				store: InMemoryAccountStore,
+				accounts: UserAccountsService,
+				mailer: AccountMailer,
+			) =>
+				registerPersistentStore(
+					"user-accounts:Up26AccountsService",
+					new Up26AccountsService(store, accounts, mailer),
+				),
+		},
 	],
 	exports: [
 		UserAccountsService,
+		Up26AccountsService,
 		OnboardingProgressService,
 		InMemoryOnboardingProgressStore,
 		InMemoryAccountStore,

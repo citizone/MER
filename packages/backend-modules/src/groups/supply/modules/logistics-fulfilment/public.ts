@@ -26,3 +26,4 @@ export type {
 	WarehouseRoutingRule,
 } from "./domain/logistics";
 export { LOGISTICS_PERMISSION } from "./presentation/http/permission";
+export { LogisticsUp26Service } from "./application/up26-p1.service";

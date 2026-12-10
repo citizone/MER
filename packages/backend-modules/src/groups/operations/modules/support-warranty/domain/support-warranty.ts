@@ -165,3 +165,17 @@ export interface WarrantyLookup {
 	components: SerialRecord[];
 	claims: WarrantyClaim[];
 }
+
+/** Khảo sát hài lòng sau xử lý bảo hành (SUP-UP26-P1). */
+export interface SatisfactionSurvey {
+	id: string;
+	tenantId: string;
+	claimId: string;
+	customerId?: string;
+	status: "pending" | "submitted";
+	/** Điểm 1..5 khi khách đã trả lời. */
+	score?: number;
+	comment?: string;
+	createdAt: number;
+	submittedAt?: number;
+}

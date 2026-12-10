@@ -15,7 +15,10 @@ import { PLATFORM_PERMISSIONS } from "../../domain/platform-admin";
 import { PlatformAdminService } from "../../application/platform-admin.service";
 import type {
 	PlatformActor,
+	ProvisionFromTemplateInput,
 	ProvisionTenantInput,
+	RecordUsageSnapshotInput,
+	RequestSupportSessionInput,
 	UpdateBrandingInput,
 } from "../../application/platform-admin.service";
 import { PLATFORM_ADMIN_PERMISSION } from "./permission";
@@ -72,6 +75,64 @@ export class PlatformAdminController {
 				{
 					...body,
 					requestKey: body.requestKey ?? idempotencyKey ?? "",
+				},
+			),
+		};
+	}
+
+	// PADM-UP26: industry sample-store templates (static, before :tenantId).
+	@Get("industry-templates")
+	@SetMetadata(PLATFORM_ADMIN_PERMISSION, PLATFORM_PERMISSIONS.tenantsRead)
+	async listIndustryTemplates(
+		@Headers("x-actor-id") actorId: string | undefined,
+		@Headers("x-actor-permissions") permissions: string | undefined,
+	) {
+		return {
+			data: this.platform.listIndustryTemplates(
+				platformActor(actorId, permissions),
+			),
+		};
+	}
+
+	// PADM-UP26: provision a sample store from an industry template.
+	@Post("from-template")
+	@SetMetadata(PLATFORM_ADMIN_PERMISSION, PLATFORM_PERMISSIONS.tenantsManage)
+	async provisionFromTemplate(
+		@Headers("x-actor-id") actorId: string | undefined,
+		@Headers("x-actor-permissions") permissions: string | undefined,
+		@Headers("idempotency-key") idempotencyKey: string | undefined,
+		@Body() body: ProvisionFromTemplateInput & { requestKey?: string },
+	) {
+		return {
+			data: this.platform.provisionFromTemplate(
+				platformActor(actorId, permissions),
+				{
+					...body,
+					requestKey: body.requestKey ?? idempotencyKey ?? "",
+				},
+			),
+		};
+	}
+
+	// PADM-UP26: health/usage overview of every tenant, worst first.
+	@Get("health")
+	@SetMetadata(PLATFORM_ADMIN_PERMISSION, PLATFORM_PERMISSIONS.tenantsRead)
+	async listTenantHealth(
+		@Headers("x-actor-id") actorId: string | undefined,
+		@Headers("x-actor-permissions") permissions: string | undefined,
+		@Query("healthStatus") healthStatus?: string,
+	) {
+		return {
+			data: this.platform.listTenantHealth(
+				platformActor(actorId, permissions),
+				{
+					healthStatus:
+						healthStatus === "healthy" ||
+						healthStatus === "attention" ||
+						healthStatus === "critical" ||
+						healthStatus === "unknown"
+							? healthStatus
+							: undefined,
 				},
 			),
 		};
@@ -173,6 +234,144 @@ export class PlatformAdminController {
 				platformActor(actorId, permissions),
 				tenantId,
 				body,
+			),
+		};
+	}
+
+	// PADM-UP26: health of one tenant from latest usage vs tier limits.
+	@Get(":tenantId/health")
+	@SetMetadata(PLATFORM_ADMIN_PERMISSION, PLATFORM_PERMISSIONS.tenantsRead)
+	async getTenantHealth(
+		@Headers("x-actor-id") actorId: string | undefined,
+		@Headers("x-actor-permissions") permissions: string | undefined,
+		@Param("tenantId", new ParseUUIDPipe()) tenantId: string,
+	) {
+		return {
+			data: this.platform.getTenantHealth(
+				platformActor(actorId, permissions),
+				tenantId,
+			),
+		};
+	}
+
+	// PADM-UP26: ingest a usage snapshot from a platform collector.
+	@Post(":tenantId/usage-snapshots")
+	@SetMetadata(PLATFORM_ADMIN_PERMISSION, PLATFORM_PERMISSIONS.tenantsManage)
+	async recordUsageSnapshot(
+		@Headers("x-actor-id") actorId: string | undefined,
+		@Headers("x-actor-permissions") permissions: string | undefined,
+		@Param("tenantId", new ParseUUIDPipe()) tenantId: string,
+		@Body() body: RecordUsageSnapshotInput,
+	) {
+		return {
+			data: this.platform.recordUsageSnapshot(
+				platformActor(actorId, permissions),
+				tenantId,
+				body,
+			),
+		};
+	}
+
+	@Get(":tenantId/usage-snapshots")
+	@SetMetadata(PLATFORM_ADMIN_PERMISSION, PLATFORM_PERMISSIONS.tenantsRead)
+	async listUsageSnapshots(
+		@Headers("x-actor-id") actorId: string | undefined,
+		@Headers("x-actor-permissions") permissions: string | undefined,
+		@Param("tenantId", new ParseUUIDPipe()) tenantId: string,
+		@Query("limit") limit?: string,
+	) {
+		return {
+			data: this.platform.listUsageSnapshots(
+				platformActor(actorId, permissions),
+				tenantId,
+				limit === undefined ? undefined : Number(limit),
+			),
+		};
+	}
+
+	// PADM-UP26: request a support screen-view session (needs consent).
+	@Post(":tenantId/support-sessions")
+	@SetMetadata(PLATFORM_ADMIN_PERMISSION, PLATFORM_PERMISSIONS.supportManage)
+	async requestSupportSession(
+		@Headers("x-actor-id") actorId: string | undefined,
+		@Headers("x-actor-permissions") permissions: string | undefined,
+		@Param("tenantId", new ParseUUIDPipe()) tenantId: string,
+		@Body() body: RequestSupportSessionInput,
+	) {
+		return {
+			data: this.platform.requestSupportSession(
+				platformActor(actorId, permissions),
+				tenantId,
+				body,
+			),
+		};
+	}
+
+	@Get(":tenantId/support-sessions")
+	@SetMetadata(PLATFORM_ADMIN_PERMISSION, PLATFORM_PERMISSIONS.tenantsRead)
+	async listSupportSessions(
+		@Headers("x-actor-id") actorId: string | undefined,
+		@Headers("x-actor-permissions") permissions: string | undefined,
+		@Param("tenantId", new ParseUUIDPipe()) tenantId: string,
+	) {
+		return {
+			data: this.platform.listSupportSessions(
+				platformActor(actorId, permissions),
+				tenantId,
+			),
+		};
+	}
+
+	@Get(":tenantId/support-sessions/:sessionId")
+	@SetMetadata(PLATFORM_ADMIN_PERMISSION, PLATFORM_PERMISSIONS.tenantsRead)
+	async getSupportSession(
+		@Headers("x-actor-id") actorId: string | undefined,
+		@Headers("x-actor-permissions") permissions: string | undefined,
+		@Param("tenantId", new ParseUUIDPipe()) tenantId: string,
+		@Param("sessionId", new ParseUUIDPipe()) sessionId: string,
+	) {
+		return {
+			data: this.platform.getSupportSession(
+				platformActor(actorId, permissions),
+				tenantId,
+				sessionId,
+			),
+		};
+	}
+
+	// PADM-UP26: start only works after tenant consent; provider is a seam.
+	@Post(":tenantId/support-sessions/:sessionId/start")
+	@SetMetadata(PLATFORM_ADMIN_PERMISSION, PLATFORM_PERMISSIONS.supportManage)
+	async startSupportSession(
+		@Headers("x-actor-id") actorId: string | undefined,
+		@Headers("x-actor-permissions") permissions: string | undefined,
+		@Param("tenantId", new ParseUUIDPipe()) tenantId: string,
+		@Param("sessionId", new ParseUUIDPipe()) sessionId: string,
+	) {
+		return {
+			data: this.platform.startSupportSession(
+				platformActor(actorId, permissions),
+				tenantId,
+				sessionId,
+			),
+		};
+	}
+
+	@Post(":tenantId/support-sessions/:sessionId/end")
+	@SetMetadata(PLATFORM_ADMIN_PERMISSION, PLATFORM_PERMISSIONS.supportManage)
+	async endSupportSession(
+		@Headers("x-actor-id") actorId: string | undefined,
+		@Headers("x-actor-permissions") permissions: string | undefined,
+		@Param("tenantId", new ParseUUIDPipe()) tenantId: string,
+		@Param("sessionId", new ParseUUIDPipe()) sessionId: string,
+		@Body() body: { note?: string },
+	) {
+		return {
+			data: this.platform.endSupportSession(
+				platformActor(actorId, permissions),
+				tenantId,
+				sessionId,
+				{ note: body?.note },
 			),
 		};
 	}

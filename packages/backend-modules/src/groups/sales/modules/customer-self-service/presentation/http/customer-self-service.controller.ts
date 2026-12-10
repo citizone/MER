@@ -16,6 +16,7 @@ import type {
 	NotificationTopic,
 	SelfServiceOrderSource,
 } from "../../domain/customer-self-service";
+import { Up26SelfServiceService } from "../../application/up26-self-service.service";
 import { CUSTOMER_SELF_SERVICE_PERMISSION } from "./permission";
 
 interface AccountBody {
@@ -67,6 +68,8 @@ export class CustomerSelfServiceController {
 	constructor(
 		@Inject(CustomerSelfServiceService)
 		private readonly selfService: CustomerSelfServiceService,
+		@Inject(Up26SelfServiceService)
+		private readonly up26: Up26SelfServiceService,
 	) {}
 
 	@Post("accounts")
@@ -267,6 +270,91 @@ export class CustomerSelfServiceController {
 				page,
 				pageSize,
 			}),
+		};
+	}
+
+	// ── CSS-UP26 ──────────────────────────────────────────────────────
+
+	@Get("portal-summary")
+	@SetMetadata(CUSTOMER_SELF_SERVICE_PERMISSION, "self-service.read")
+	async portalSummary(
+		@Param("orgId", new ParseUUIDPipe()) orgId: string,
+		@Query("userId") userId: string,
+	) {
+		return { data: this.up26.portalSummary(orgId, userId) };
+	}
+
+	@Post("orders/:source/:orderId/reorder")
+	@SetMetadata(CUSTOMER_SELF_SERVICE_PERMISSION, "self-service.act")
+	async createReorder(
+		@Param("orgId", new ParseUUIDPipe()) orgId: string,
+		@Param("source") source: string,
+		@Param("orderId", new ParseUUIDPipe()) orderId: string,
+		@Body() body: { userId: string },
+	) {
+		return {
+			data: this.up26.createReorder(
+				orgId,
+				body.userId,
+				source as SelfServiceOrderSource,
+				orderId,
+			),
+		};
+	}
+
+	@Get("reorders")
+	@SetMetadata(CUSTOMER_SELF_SERVICE_PERMISSION, "self-service.read")
+	async listReorders(
+		@Param("orgId", new ParseUUIDPipe()) orgId: string,
+		@Query("userId") userId: string,
+	) {
+		return { data: this.up26.listReorders(orgId, userId) };
+	}
+
+	@Post("reorders/:reorderId/confirm")
+	@SetMetadata(CUSTOMER_SELF_SERVICE_PERMISSION, "self-service.act")
+	async confirmReorder(
+		@Param("orgId", new ParseUUIDPipe()) orgId: string,
+		@Param("reorderId", new ParseUUIDPipe()) reorderId: string,
+		@Body() body: { userId: string; actorId?: string },
+	) {
+		return {
+			data: this.up26.confirmReorder(orgId, body.userId, reorderId, {
+				actorId: body.actorId,
+			}),
+		};
+	}
+
+	@Get("wallet")
+	@SetMetadata(CUSTOMER_SELF_SERVICE_PERMISSION, "self-service.read")
+	async getWallet(
+		@Param("orgId", new ParseUUIDPipe()) orgId: string,
+		@Query("userId") userId: string,
+	) {
+		return { data: this.up26.getWallet(orgId, userId) };
+	}
+
+	@Post("wallet/balances")
+	@SetMetadata(CUSTOMER_SELF_SERVICE_PERMISSION, "self-service.manage")
+	async issueBenefit(
+		@Param("orgId", new ParseUUIDPipe()) orgId: string,
+		@Body() body: Parameters<Up26SelfServiceService["issueBenefit"]>[1],
+	) {
+		return { data: this.up26.issueBenefit(orgId, body) };
+	}
+
+	@Post("wallet/balances/:balanceId/use")
+	@SetMetadata(CUSTOMER_SELF_SERVICE_PERMISSION, "self-service.act")
+	async useBenefit(
+		@Param("orgId", new ParseUUIDPipe()) orgId: string,
+		@Param("balanceId", new ParseUUIDPipe()) balanceId: string,
+		@Body()
+		body: Parameters<Up26SelfServiceService["useBenefit"]>[3] & {
+			userId: string;
+		},
+	) {
+		return {
+			data: this.up26.useBenefit(orgId, body.userId, balanceId, body),
 		};
 	}
 }

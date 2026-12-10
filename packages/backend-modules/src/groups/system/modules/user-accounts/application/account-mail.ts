@@ -25,8 +25,19 @@ export interface AccountMailSendResult {
 	detail?: string;
 }
 
+export interface AccountOtpMessage {
+	kind: "login-otp" | "device-change-otp";
+	to: string;
+	displayName: string;
+	/** Raw one-time OTP code, delivered to the mailbox owner only. */
+	otpCode: string;
+	expiresAt: number;
+}
+
 export interface AccountMailer {
 	send(message: AccountMailMessage): AccountMailSendResult;
+	/** USR-UP26 OTP delivery; optional so existing mailers keep working. */
+	sendOtp?(message: AccountOtpMessage): AccountMailSendResult;
 }
 
 /**
@@ -37,9 +48,15 @@ export interface AccountMailer {
  */
 export class MockAccountMailer implements AccountMailer {
 	readonly sent: AccountMailMessage[] = [];
+	readonly sentOtp: AccountOtpMessage[] = [];
 
 	send(message: AccountMailMessage): AccountMailSendResult {
 		this.sent.push(message);
+		return { delivered: true, detail: "mock-delivered" };
+	}
+
+	sendOtp(message: AccountOtpMessage): AccountMailSendResult {
+		this.sentOtp.push(message);
 		return { delivered: true, detail: "mock-delivered" };
 	}
 }

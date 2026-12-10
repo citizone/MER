@@ -246,4 +246,62 @@ export class ServicesBookingController {
 			),
 		};
 	}
+
+	@Post("booking-links")
+	@SetMetadata(SERVICES_BOOKING_PERMISSION, "services-booking.manage")
+	async createBookingLink(@Param("orgId", new ParseUUIDPipe()) orgId: string,
+		@Body() body: { serviceId: string; employeeId?: string }) {
+		return { data: this.services.createBookingLink(orgId, body) };
+	}
+
+	@Post("booking-links/:token/book")
+	@SetMetadata(SERVICES_BOOKING_PERMISSION, "services-booking.manage")
+	async bookViaLink(@Param("orgId", new ParseUUIDPipe()) orgId: string,
+		@Param("token") token: string,
+		@Body() body: { employeeId?: string; customerId?: string; startsAt: number; notes?: string }) {
+		return { data: this.services.bookViaLink(orgId, token, body) };
+	}
+
+	@Post("treatment-cards")
+	@SetMetadata(SERVICES_BOOKING_PERMISSION, "services-booking.manage")
+	async createTreatmentCard(@Param("orgId", new ParseUUIDPipe()) orgId: string,
+		@Body() body: { customerId: string; serviceId: string; totalSessions: number; price: number; expiresAt?: number }) {
+		return { data: this.services.createTreatmentCard(orgId, body) };
+	}
+
+	@Post("treatment-cards/:cardId/redeem")
+	@SetMetadata(SERVICES_BOOKING_PERMISSION, "services-booking.manage")
+	async redeem(@Param("orgId", new ParseUUIDPipe()) orgId: string,
+		@Param("cardId", new ParseUUIDPipe()) cardId: string) {
+		return { data: this.services.redeemTreatmentSession(orgId, cardId) };
+	}
+
+	@Get("treatment-cards")
+	@SetMetadata(SERVICES_BOOKING_PERMISSION, "services-booking.read")
+	async customerCards(@Param("orgId", new ParseUUIDPipe()) orgId: string,
+		@Query("customerId") customerId: string) {
+		return { data: this.services.listCustomerTreatmentCards(orgId, customerId) };
+	}
+
+	@Get("commissions")
+	@SetMetadata(SERVICES_BOOKING_PERMISSION, "services-booking.read")
+	async commissions(@Param("orgId", new ParseUUIDPipe()) orgId: string,
+		@Query("ratePct") ratePct: string, @Query("from") from?: string, @Query("to") to?: string) {
+		return { data: this.services.technicianCommissions(orgId,
+			{ ratePct: Number(ratePct), from: from ? Number(from) : undefined, to: to ? Number(to) : undefined }) };
+	}
+
+	@Post("bookings/:bookingId/review")
+	@SetMetadata(SERVICES_BOOKING_PERMISSION, "services-booking.manage")
+	async review(@Param("orgId", new ParseUUIDPipe()) orgId: string,
+		@Param("bookingId", new ParseUUIDPipe()) bookingId: string,
+		@Body() body: { score: number; comment?: string }) {
+		return { data: this.services.createServiceReview(orgId, bookingId, body) };
+	}
+
+	@Get("reviews/summary")
+	@SetMetadata(SERVICES_BOOKING_PERMISSION, "services-booking.read")
+	async reviewSummary(@Param("orgId", new ParseUUIDPipe()) orgId: string) {
+		return { data: this.services.reviewSummary(orgId) };
+	}
 }

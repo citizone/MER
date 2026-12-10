@@ -295,4 +295,18 @@ export class SupplierPortalController {
 			}),
 		};
 	}
+
+	@Get("payment-schedule")
+	@SetMetadata(SUPPLIER_PORTAL_PERMISSION, "supplier.read")
+	async paymentSchedule(@Param("orgId", new ParseUUIDPipe()) orgId: string,
+		@Query("userId") userId: string) {
+		return { data: this.portal.getPaymentSchedule(orgId, userId) };
+	}
+
+	@Get("scorecard")
+	@SetMetadata(SUPPLIER_PORTAL_PERMISSION, "supplier.read")
+	async scorecard(@Param("orgId", new ParseUUIDPipe()) orgId: string,
+		@Query("userId") userId: string) {
+		return { data: this.portal.getSupplierScorecard(orgId, userId) };
+	}
 }

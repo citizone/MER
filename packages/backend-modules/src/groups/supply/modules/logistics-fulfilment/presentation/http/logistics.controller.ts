@@ -12,6 +12,7 @@ import {
 	SetMetadata,
 } from "@nestjs/common";
 import { LogisticsService } from "../../application/logistics.service";
+import { LogisticsUp26Service } from "../../application/up26-p1.service";
 import type { RateQuoteInput } from "../../application/logistics.service";
 import type {
 	ShipmentSourceType,
@@ -34,7 +35,59 @@ export class LogisticsController {
 	constructor(
 		@Inject(LogisticsService)
 		private readonly logistics: LogisticsService,
+		@Inject(LogisticsUp26Service)
+		private readonly up26: LogisticsUp26Service,
 	) {}
+
+	@Post("carrier-comparison")
+	@SetMetadata(LOGISTICS_PERMISSION, "logistics.read")
+	async up26Compare(
+		@Param("orgId", new ParseUUIDPipe()) orgId: string,
+		@Body()
+		body: {
+			zone: string;
+			distanceKm: number;
+			weightGrams: number;
+			bulky?: boolean;
+			orderValue?: number;
+		},
+	) {
+		return { data: this.up26.compareCarriers(orgId, body) };
+	}
+
+	@Post("shipments/dispatch-and-label")
+	@SetMetadata(LOGISTICS_PERMISSION, "logistics.manage")
+	async up26DispatchLabel(
+		@Param("orgId", new ParseUUIDPipe()) orgId: string,
+		@Body() body: { shipmentIds: unknown },
+	) {
+		return { data: this.up26.dispatchAndLabel(orgId, body) };
+	}
+
+	@Post("late-risk")
+	@SetMetadata(LOGISTICS_PERMISSION, "logistics.manage")
+	async up26LateRisk(
+		@Param("orgId", new ParseUUIDPipe()) orgId: string,
+		@Body() body: { notify?: boolean; channel?: string; at?: number },
+	) {
+		return { data: this.up26.lateRisk(orgId, body ?? {}) };
+	}
+
+	@Get("customer-notices")
+	@SetMetadata(LOGISTICS_PERMISSION, "logistics.read")
+	async up26Notices(@Param("orgId", new ParseUUIDPipe()) orgId: string) {
+		return { data: this.up26.listNotices(orgId) };
+	}
+
+	@Post("customer-notices/:noticeId/provider-result")
+	@SetMetadata(LOGISTICS_PERMISSION, "logistics.manage")
+	async up26NoticeResult(
+		@Param("orgId", new ParseUUIDPipe()) orgId: string,
+		@Param("noticeId") noticeId: string,
+		@Body() body: { sent: boolean },
+	) {
+		return { data: this.up26.recordNoticeResult(orgId, noticeId, body) };
+	}
 
 	// ── Carriers ────────────────────────────────────────────────────────
 

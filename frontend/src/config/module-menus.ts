@@ -5,7 +5,7 @@
 // MODULE_META / RESOURCE_LABELS / RESOURCE_KIND tables and re-run it.
 //
 // One top-level menu per backend module (44 modules,
-// 929 routes). Each submenu maps to a route under
+// 1143 routes). Each submenu maps to a route under
 // /modules/<slug>/<segment> and lists the exact ARCH-03 endpoints the
 // screen consumes. kind: functions | settings | configuration | logs.
 // ─────────────────────────────────────────────────────────────────────────────
@@ -181,7 +181,7 @@ export const MODULE_MENUS: ModuleMenu[] = [
     "icon": "ri-server-line",
     "group": "system",
     "apiBase": "/orgs/:orgId/traces",
-    "routeCount": 4,
+    "routeCount": 13,
     "submenus": [
       {
         "id": "operations",
@@ -198,6 +198,51 @@ export const MODULE_MENUS: ModuleMenu[] = [
             "method": "GET",
             "path": "/orgs/:orgId/operations/modules",
             "permission": "architecture-operations.read"
+          },
+          {
+            "method": "POST",
+            "path": "/orgs/:orgId/operations/offline-sync/batch",
+            "permission": "architecture-operations.manage"
+          },
+          {
+            "method": "GET",
+            "path": "/orgs/:orgId/operations/offline-sync/operations",
+            "permission": "architecture-operations.read"
+          },
+          {
+            "method": "POST",
+            "path": "/orgs/:orgId/operations/offline-sync/operations/:clientOpId/complete",
+            "permission": "architecture-operations.manage"
+          },
+          {
+            "method": "GET",
+            "path": "/orgs/:orgId/operations/health",
+            "permission": "architecture-operations.read"
+          },
+          {
+            "method": "POST",
+            "path": "/orgs/:orgId/operations/backup-schedules",
+            "permission": "architecture-operations.manage"
+          },
+          {
+            "method": "GET",
+            "path": "/orgs/:orgId/operations/backup-schedules",
+            "permission": "architecture-operations.read"
+          },
+          {
+            "method": "POST",
+            "path": "/orgs/:orgId/operations/backup-schedules/run-due",
+            "permission": "architecture-operations.manage"
+          },
+          {
+            "method": "GET",
+            "path": "/orgs/:orgId/operations/backup-drills",
+            "permission": "architecture-operations.read"
+          },
+          {
+            "method": "POST",
+            "path": "/orgs/:orgId/operations/backup-drills/:drillId/complete",
+            "permission": "architecture-operations.manage"
           }
         ]
       },
@@ -227,8 +272,39 @@ export const MODULE_MENUS: ModuleMenu[] = [
     "icon": "ri-file-list-3-line",
     "group": "system",
     "apiBase": "/orgs/:orgId/audit-logs",
-    "routeCount": 4,
+    "routeCount": 8,
     "submenus": [
+      {
+        "id": "trace-package",
+        "label": "trace-package",
+        "kind": "functions",
+        "path": "/modules/audit-activity/trace-package",
+        "endpoints": [
+          {
+            "method": "POST",
+            "path": "/orgs/:orgId/audit-logs/trace-package",
+            "permission": "audit-activity.read"
+          }
+        ]
+      },
+      {
+        "id": "anomalies",
+        "label": "Bất thường",
+        "kind": "functions",
+        "path": "/modules/audit-activity/anomalies",
+        "endpoints": [
+          {
+            "method": "POST",
+            "path": "/orgs/:orgId/audit-logs/anomalies/scan",
+            "permission": "audit-activity.read"
+          },
+          {
+            "method": "GET",
+            "path": "/orgs/:orgId/audit-logs/anomalies",
+            "permission": "audit-activity.read"
+          }
+        ]
+      },
       {
         "id": "audit-logs",
         "label": "Nhật ký audit",
@@ -257,6 +333,11 @@ export const MODULE_MENUS: ModuleMenu[] = [
             "method": "GET",
             "path": "/orgs/:orgId/audit-logs/alerts",
             "permission": "audit-activity.read"
+          },
+          {
+            "method": "GET",
+            "path": "/orgs/:orgId/audit-logs/alerts/feed",
+            "permission": "audit-activity.read"
           }
         ]
       },
@@ -281,7 +362,7 @@ export const MODULE_MENUS: ModuleMenu[] = [
     "icon": "ri-user-settings-line",
     "group": "system",
     "apiBase": "/orgs/:orgId/user-accounts",
-    "routeCount": 34,
+    "routeCount": 48,
     "submenus": [
       {
         "id": "user-accounts",
@@ -393,6 +474,56 @@ export const MODULE_MENUS: ModuleMenu[] = [
             "method": "GET",
             "path": "/orgs/:orgId/user-accounts/:accountId/effective-permissions",
             "permission": "user-accounts.read"
+          },
+          {
+            "method": "PUT",
+            "path": "/orgs/:orgId/user-accounts/:accountId/data-scope",
+            "permission": "user-accounts.manage"
+          },
+          {
+            "method": "GET",
+            "path": "/orgs/:orgId/user-accounts/:accountId/data-scope",
+            "permission": "user-accounts.read"
+          },
+          {
+            "method": "POST",
+            "path": "/orgs/:orgId/user-accounts/:accountId/apply-role-template",
+            "permission": "user-accounts.manage"
+          },
+          {
+            "method": "POST",
+            "path": "/orgs/:orgId/user-accounts/:accountId/device-change/request",
+            "permission": "user-accounts.manage"
+          },
+          {
+            "method": "POST",
+            "path": "/orgs/:orgId/user-accounts/:accountId/device-change/confirm",
+            "permission": "user-accounts.manage"
+          },
+          {
+            "method": "POST",
+            "path": "/orgs/:orgId/user-accounts/:accountId/passkeys/challenge",
+            "permission": "user-accounts.manage"
+          },
+          {
+            "method": "POST",
+            "path": "/orgs/:orgId/user-accounts/:accountId/passkeys",
+            "permission": "user-accounts.manage"
+          },
+          {
+            "method": "GET",
+            "path": "/orgs/:orgId/user-accounts/:accountId/passkeys",
+            "permission": "user-accounts.read"
+          },
+          {
+            "method": "GET",
+            "path": "/orgs/:orgId/user-accounts/:accountId/devices",
+            "permission": "user-accounts.read"
+          },
+          {
+            "method": "POST",
+            "path": "/orgs/:orgId/user-accounts/:accountId/devices/revoke",
+            "permission": "user-accounts.manage"
           }
         ]
       },
@@ -473,6 +604,16 @@ export const MODULE_MENUS: ModuleMenu[] = [
             "method": "POST",
             "path": "/orgs/:orgId/user-accounts/auth/reset-password",
             "permission": "user-accounts.manage"
+          },
+          {
+            "method": "POST",
+            "path": "/orgs/:orgId/user-accounts/auth/otp/request",
+            "permission": "user-accounts.manage"
+          },
+          {
+            "method": "POST",
+            "path": "/orgs/:orgId/user-accounts/auth/otp/verify",
+            "permission": "user-accounts.manage"
           }
         ]
       },
@@ -513,6 +654,32 @@ export const MODULE_MENUS: ModuleMenu[] = [
         ]
       },
       {
+        "id": "role-templates",
+        "label": "role-templates",
+        "kind": "functions",
+        "path": "/modules/user-accounts/role-templates",
+        "endpoints": [
+          {
+            "method": "GET",
+            "path": "/orgs/:orgId/user-accounts/role-templates",
+            "permission": "user-accounts.read"
+          }
+        ]
+      },
+      {
+        "id": "permissions",
+        "label": "permissions",
+        "kind": "functions",
+        "path": "/modules/user-accounts/permissions",
+        "endpoints": [
+          {
+            "method": "POST",
+            "path": "/orgs/:orgId/user-accounts/permissions/simulate",
+            "permission": "user-accounts.read"
+          }
+        ]
+      },
+      {
         "id": "roles",
         "label": "Vai trò & quyền",
         "kind": "configuration",
@@ -533,7 +700,7 @@ export const MODULE_MENUS: ModuleMenu[] = [
     "icon": "ri-search-eye-line",
     "group": "ecommerce",
     "apiBase": "/orgs/:orgId/product-seo",
-    "routeCount": 23,
+    "routeCount": 26,
     "submenus": [
       {
         "id": "products",
@@ -698,6 +865,45 @@ export const MODULE_MENUS: ModuleMenu[] = [
             "method": "GET",
             "path": "/public/:storefront/feeds/google-merchant.xml",
             "permission": "public"
+          }
+        ]
+      },
+      {
+        "id": "bulk-metadata",
+        "label": "bulk-metadata",
+        "kind": "functions",
+        "path": "/modules/product-seo/bulk-metadata",
+        "endpoints": [
+          {
+            "method": "POST",
+            "path": "/orgs/:orgId/product-seo/bulk-metadata",
+            "permission": "product-seo.manage"
+          }
+        ]
+      },
+      {
+        "id": "traffic-alerts",
+        "label": "traffic-alerts",
+        "kind": "functions",
+        "path": "/modules/product-seo/traffic-alerts",
+        "endpoints": [
+          {
+            "method": "POST",
+            "path": "/orgs/:orgId/product-seo/traffic-alerts",
+            "permission": "product-seo.manage"
+          }
+        ]
+      },
+      {
+        "id": "feed-auto-fix",
+        "label": "feed-auto-fix",
+        "kind": "functions",
+        "path": "/modules/product-seo/feed-auto-fix",
+        "endpoints": [
+          {
+            "method": "POST",
+            "path": "/orgs/:orgId/product-seo/feed-auto-fix",
+            "permission": "product-seo.manage"
           }
         ]
       },
@@ -1264,7 +1470,7 @@ export const MODULE_MENUS: ModuleMenu[] = [
     "icon": "ri-customer-service-2-line",
     "group": "sales",
     "apiBase": "/orgs/:orgId/self-service",
-    "routeCount": 13,
+    "routeCount": 20,
     "submenus": [
       {
         "id": "accounts",
@@ -1309,6 +1515,11 @@ export const MODULE_MENUS: ModuleMenu[] = [
             "method": "GET",
             "path": "/orgs/:orgId/self-service/orders/:source/:orderId/tracking",
             "permission": "self-service.read"
+          },
+          {
+            "method": "POST",
+            "path": "/orgs/:orgId/self-service/orders/:source/:orderId/reorder",
+            "permission": "self-service.act"
           }
         ]
       },
@@ -1375,6 +1586,60 @@ export const MODULE_MENUS: ModuleMenu[] = [
         ]
       },
       {
+        "id": "portal-summary",
+        "label": "portal-summary",
+        "kind": "functions",
+        "path": "/modules/customer-self-service/portal-summary",
+        "endpoints": [
+          {
+            "method": "GET",
+            "path": "/orgs/:orgId/self-service/portal-summary",
+            "permission": "self-service.read"
+          }
+        ]
+      },
+      {
+        "id": "reorders",
+        "label": "reorders",
+        "kind": "functions",
+        "path": "/modules/customer-self-service/reorders",
+        "endpoints": [
+          {
+            "method": "GET",
+            "path": "/orgs/:orgId/self-service/reorders",
+            "permission": "self-service.read"
+          },
+          {
+            "method": "POST",
+            "path": "/orgs/:orgId/self-service/reorders/:reorderId/confirm",
+            "permission": "self-service.act"
+          }
+        ]
+      },
+      {
+        "id": "wallet",
+        "label": "wallet",
+        "kind": "functions",
+        "path": "/modules/customer-self-service/wallet",
+        "endpoints": [
+          {
+            "method": "GET",
+            "path": "/orgs/:orgId/self-service/wallet",
+            "permission": "self-service.read"
+          },
+          {
+            "method": "POST",
+            "path": "/orgs/:orgId/self-service/wallet/balances",
+            "permission": "self-service.manage"
+          },
+          {
+            "method": "POST",
+            "path": "/orgs/:orgId/self-service/wallet/balances/:balanceId/use",
+            "permission": "self-service.act"
+          }
+        ]
+      },
+      {
         "id": "notification-preferences",
         "label": "Tuỳ chọn thông báo",
         "kind": "settings",
@@ -1395,7 +1660,7 @@ export const MODULE_MENUS: ModuleMenu[] = [
     "icon": "ri-bar-chart-2-line",
     "group": "operations",
     "apiBase": "/orgs/:orgId/reporting",
-    "routeCount": 26,
+    "routeCount": 32,
     "submenus": [
       {
         "id": "reports",
@@ -1450,6 +1715,55 @@ export const MODULE_MENUS: ModuleMenu[] = [
           {
             "method": "GET",
             "path": "/orgs/:orgId/reporting/suggestion-quality",
+            "permission": "reporting.read"
+          }
+        ]
+      },
+      {
+        "id": "digests",
+        "label": "digests",
+        "kind": "functions",
+        "path": "/modules/reporting-alerts/digests",
+        "endpoints": [
+          {
+            "method": "POST",
+            "path": "/orgs/:orgId/reporting/digests/run",
+            "permission": "reporting.act"
+          },
+          {
+            "method": "GET",
+            "path": "/orgs/:orgId/reporting/digests",
+            "permission": "reporting.read"
+          }
+        ]
+      },
+      {
+        "id": "alert-tasks",
+        "label": "alert-tasks",
+        "kind": "functions",
+        "path": "/modules/reporting-alerts/alert-tasks",
+        "endpoints": [
+          {
+            "method": "GET",
+            "path": "/orgs/:orgId/reporting/alert-tasks",
+            "permission": "reporting.read"
+          },
+          {
+            "method": "POST",
+            "path": "/orgs/:orgId/reporting/alert-tasks/:taskId/complete",
+            "permission": "reporting.act"
+          }
+        ]
+      },
+      {
+        "id": "revenue",
+        "label": "revenue",
+        "kind": "functions",
+        "path": "/modules/reporting-alerts/revenue",
+        "endpoints": [
+          {
+            "method": "GET",
+            "path": "/orgs/:orgId/reporting/revenue/root-cause",
             "permission": "reporting.read"
           }
         ]
@@ -1596,6 +1910,11 @@ export const MODULE_MENUS: ModuleMenu[] = [
             "method": "POST",
             "path": "/orgs/:orgId/reporting/alerts/instances/:instanceId/resolve",
             "permission": "reporting.act"
+          },
+          {
+            "method": "POST",
+            "path": "/orgs/:orgId/reporting/alerts/instances/:instanceId/assign",
+            "permission": "reporting.act"
           }
         ]
       }
@@ -1607,7 +1926,7 @@ export const MODULE_MENUS: ModuleMenu[] = [
     "icon": "ri-pie-chart-2-line",
     "group": "operations",
     "apiBase": "/orgs/:orgId/bi",
-    "routeCount": 20,
+    "routeCount": 23,
     "submenus": [
       {
         "id": "budgets",
@@ -1649,6 +1968,11 @@ export const MODULE_MENUS: ModuleMenu[] = [
             "method": "GET",
             "path": "/orgs/:orgId/bi/budgets/:budgetId/variance",
             "permission": "bi.read"
+          },
+          {
+            "method": "GET",
+            "path": "/orgs/:orgId/bi/budgets/:budgetId/org-unit-variance",
+            "permission": "bi.read"
           }
         ]
       },
@@ -1686,6 +2010,19 @@ export const MODULE_MENUS: ModuleMenu[] = [
         ]
       },
       {
+        "id": "forecasts",
+        "label": "Dự báo",
+        "kind": "functions",
+        "path": "/modules/bi-budgeting/forecasts",
+        "endpoints": [
+          {
+            "method": "POST",
+            "path": "/orgs/:orgId/bi/forecasts/three-scenarios",
+            "permission": "bi.run"
+          }
+        ]
+      },
+      {
         "id": "kpis",
         "label": "KPI",
         "kind": "configuration",
@@ -1710,6 +2047,11 @@ export const MODULE_MENUS: ModuleMenu[] = [
             "method": "DELETE",
             "path": "/orgs/:orgId/bi/kpis/:key",
             "permission": "bi.manage"
+          },
+          {
+            "method": "GET",
+            "path": "/orgs/:orgId/bi/kpis/:key/confidence",
+            "permission": "bi.read"
           }
         ]
       },
@@ -2030,7 +2372,7 @@ export const MODULE_MENUS: ModuleMenu[] = [
     "icon": "ri-shopping-cart-2-line",
     "group": "supply",
     "apiBase": "/orgs/:orgId/purchasing",
-    "routeCount": 13,
+    "routeCount": 23,
     "submenus": [
       {
         "id": "orders",
@@ -2102,6 +2444,88 @@ export const MODULE_MENUS: ModuleMenu[] = [
         ]
       },
       {
+        "id": "suggestions",
+        "label": "Gợi ý AI",
+        "kind": "functions",
+        "path": "/modules/purchasing/suggestions",
+        "endpoints": [
+          {
+            "method": "GET",
+            "path": "/orgs/:orgId/purchasing/suggestions",
+            "permission": "purchasing.read"
+          },
+          {
+            "method": "POST",
+            "path": "/orgs/:orgId/purchasing/suggestions",
+            "permission": "purchasing.read"
+          }
+        ]
+      },
+      {
+        "id": "quotes",
+        "label": "quotes",
+        "kind": "functions",
+        "path": "/modules/purchasing/quotes",
+        "endpoints": [
+          {
+            "method": "POST",
+            "path": "/orgs/:orgId/purchasing/quotes",
+            "permission": "purchasing.manage"
+          },
+          {
+            "method": "GET",
+            "path": "/orgs/:orgId/purchasing/quotes",
+            "permission": "purchasing.read"
+          },
+          {
+            "method": "GET",
+            "path": "/orgs/:orgId/purchasing/quotes/compare",
+            "permission": "purchasing.read"
+          }
+        ]
+      },
+      {
+        "id": "price-alerts",
+        "label": "price-alerts",
+        "kind": "functions",
+        "path": "/modules/purchasing/price-alerts",
+        "endpoints": [
+          {
+            "method": "GET",
+            "path": "/orgs/:orgId/purchasing/price-alerts",
+            "permission": "purchasing.read"
+          }
+        ]
+      },
+      {
+        "id": "invoices",
+        "label": "Hoá đơn",
+        "kind": "functions",
+        "path": "/modules/purchasing/invoices",
+        "endpoints": [
+          {
+            "method": "POST",
+            "path": "/orgs/:orgId/purchasing/invoices",
+            "permission": "purchasing.manage"
+          },
+          {
+            "method": "GET",
+            "path": "/orgs/:orgId/purchasing/invoices",
+            "permission": "purchasing.read"
+          },
+          {
+            "method": "GET",
+            "path": "/orgs/:orgId/purchasing/invoices/:invoiceId",
+            "permission": "purchasing.read"
+          },
+          {
+            "method": "POST",
+            "path": "/orgs/:orgId/purchasing/invoices/:invoiceId/match",
+            "permission": "purchasing.manage"
+          }
+        ]
+      },
+      {
         "id": "suppliers",
         "label": "Nhà cung cấp",
         "kind": "configuration",
@@ -2137,7 +2561,7 @@ export const MODULE_MENUS: ModuleMenu[] = [
     "icon": "ri-truck-line",
     "group": "supply",
     "apiBase": "/orgs/:orgId/supplier-portal",
-    "routeCount": 13,
+    "routeCount": 15,
     "submenus": [
       {
         "id": "accounts",
@@ -2235,6 +2659,32 @@ export const MODULE_MENUS: ModuleMenu[] = [
         ]
       },
       {
+        "id": "payment-schedule",
+        "label": "payment-schedule",
+        "kind": "functions",
+        "path": "/modules/supplier-portal/payment-schedule",
+        "endpoints": [
+          {
+            "method": "GET",
+            "path": "/orgs/:orgId/supplier-portal/payment-schedule",
+            "permission": "supplier.read"
+          }
+        ]
+      },
+      {
+        "id": "scorecard",
+        "label": "Bảng điểm mục tiêu",
+        "kind": "functions",
+        "path": "/modules/supplier-portal/scorecard",
+        "endpoints": [
+          {
+            "method": "GET",
+            "path": "/orgs/:orgId/supplier-portal/scorecard",
+            "permission": "supplier.read"
+          }
+        ]
+      },
+      {
         "id": "confirmations",
         "label": "Xác nhận đơn của NCC",
         "kind": "logs",
@@ -2268,7 +2718,7 @@ export const MODULE_MENUS: ModuleMenu[] = [
     "icon": "ri-layout-grid-line",
     "group": "supply",
     "apiBase": "/orgs/:orgId/warehouse",
-    "routeCount": 19,
+    "routeCount": 23,
     "submenus": [
       {
         "id": "assignments",
@@ -2363,6 +2813,50 @@ export const MODULE_MENUS: ModuleMenu[] = [
           {
             "method": "POST",
             "path": "/orgs/:orgId/warehouse/count-sessions/:sessionId/close",
+            "permission": "advanced-warehouse.manage"
+          }
+        ]
+      },
+      {
+        "id": "pick-waves",
+        "label": "pick-waves",
+        "kind": "functions",
+        "path": "/modules/advanced-warehouse/pick-waves",
+        "endpoints": [
+          {
+            "method": "POST",
+            "path": "/orgs/:orgId/warehouse/pick-waves",
+            "permission": "advanced-warehouse.manage"
+          },
+          {
+            "method": "POST",
+            "path": "/orgs/:orgId/warehouse/pick-waves/:waveId/scan",
+            "permission": "advanced-warehouse.manage"
+          }
+        ]
+      },
+      {
+        "id": "fefo-promotions",
+        "label": "fefo-promotions",
+        "kind": "functions",
+        "path": "/modules/advanced-warehouse/fefo-promotions",
+        "endpoints": [
+          {
+            "method": "GET",
+            "path": "/orgs/:orgId/warehouse/fefo-promotions",
+            "permission": "advanced-warehouse.read"
+          }
+        ]
+      },
+      {
+        "id": "cycle-counts",
+        "label": "cycle-counts",
+        "kind": "functions",
+        "path": "/modules/advanced-warehouse/cycle-counts",
+        "endpoints": [
+          {
+            "method": "POST",
+            "path": "/orgs/:orgId/warehouse/cycle-counts/by-location",
             "permission": "advanced-warehouse.manage"
           }
         ]
@@ -2872,7 +3366,7 @@ export const MODULE_MENUS: ModuleMenu[] = [
     "icon": "ri-briefcase-4-line",
     "group": "sales",
     "apiBase": "/orgs/:orgId/b2b",
-    "routeCount": 14,
+    "routeCount": 21,
     "submenus": [
       {
         "id": "quotations",
@@ -2908,6 +3402,16 @@ export const MODULE_MENUS: ModuleMenu[] = [
           {
             "method": "POST",
             "path": "/orgs/:orgId/b2b/quotations/:quotationId/orders",
+            "permission": "b2b-sales.manage"
+          },
+          {
+            "method": "POST",
+            "path": "/orgs/:orgId/b2b/quotations/:quotationId/customer-decision",
+            "permission": "b2b-sales.manage"
+          },
+          {
+            "method": "POST",
+            "path": "/orgs/:orgId/b2b/quotations/:quotationId/signature-request",
             "permission": "b2b-sales.manage"
           }
         ]
@@ -2959,6 +3463,47 @@ export const MODULE_MENUS: ModuleMenu[] = [
         ]
       },
       {
+        "id": "customers",
+        "label": "Khách hàng",
+        "kind": "functions",
+        "path": "/modules/b2b-sales/customers",
+        "endpoints": [
+          {
+            "method": "POST",
+            "path": "/orgs/:orgId/b2b/customers/:customerId/credit-terms",
+            "permission": "b2b-sales.manage"
+          },
+          {
+            "method": "GET",
+            "path": "/orgs/:orgId/b2b/customers/:customerId/credit",
+            "permission": "b2b-sales.read"
+          }
+        ]
+      },
+      {
+        "id": "dealer",
+        "label": "dealer",
+        "kind": "functions",
+        "path": "/modules/b2b-sales/dealer",
+        "endpoints": [
+          {
+            "method": "GET",
+            "path": "/orgs/:orgId/b2b/dealer/catalog",
+            "permission": "b2b-sales.read"
+          },
+          {
+            "method": "POST",
+            "path": "/orgs/:orgId/b2b/dealer/orders",
+            "permission": "b2b-sales.manage"
+          },
+          {
+            "method": "GET",
+            "path": "/orgs/:orgId/b2b/dealer/orders",
+            "permission": "b2b-sales.read"
+          }
+        ]
+      },
+      {
         "id": "price-list",
         "label": "Bảng giá sỉ",
         "kind": "settings",
@@ -2984,7 +3529,7 @@ export const MODULE_MENUS: ModuleMenu[] = [
     "icon": "ri-user-star-line",
     "group": "people",
     "apiBase": "/orgs/:orgId/hrm",
-    "routeCount": 41,
+    "routeCount": 49,
     "submenus": [
       {
         "id": "employees",
@@ -3067,6 +3612,36 @@ export const MODULE_MENUS: ModuleMenu[] = [
             "method": "GET",
             "path": "/orgs/:orgId/hrm/attendance",
             "permission": "hrm-payroll.read"
+          },
+          {
+            "method": "POST",
+            "path": "/orgs/:orgId/hrm/attendance/sites",
+            "permission": "hrm-payroll.manage"
+          },
+          {
+            "method": "GET",
+            "path": "/orgs/:orgId/hrm/attendance/sites",
+            "permission": "hrm-payroll.read"
+          },
+          {
+            "method": "GET",
+            "path": "/orgs/:orgId/hrm/attendance/sites/:siteId/qr-token",
+            "permission": "hrm-payroll.manage"
+          },
+          {
+            "method": "POST",
+            "path": "/orgs/:orgId/hrm/attendance/punch",
+            "permission": "hrm-payroll.manage"
+          },
+          {
+            "method": "POST",
+            "path": "/orgs/:orgId/hrm/attendance/face-punches/:punchId/provider-result",
+            "permission": "hrm-payroll.manage"
+          },
+          {
+            "method": "POST",
+            "path": "/orgs/:orgId/hrm/attendance/shift-day",
+            "permission": "hrm-payroll.read"
           }
         ]
       },
@@ -3138,6 +3713,16 @@ export const MODULE_MENUS: ModuleMenu[] = [
             "method": "POST",
             "path": "/orgs/:orgId/hrm/payroll-runs/:runId/include-commissions",
             "permission": "hrm-payroll.manage"
+          },
+          {
+            "method": "GET",
+            "path": "/orgs/:orgId/hrm/payroll-runs/:runId/payslips/:employeeId/explanation",
+            "permission": "hrm-payroll.read"
+          },
+          {
+            "method": "GET",
+            "path": "/orgs/:orgId/hrm/payroll-runs/:runId/flow",
+            "permission": "hrm-payroll.read"
           }
         ]
       },
@@ -3279,7 +3864,7 @@ export const MODULE_MENUS: ModuleMenu[] = [
     "icon": "ri-line-chart-line",
     "group": "people",
     "apiBase": "/orgs/:orgId/performance",
-    "routeCount": 22,
+    "routeCount": 33,
     "submenus": [
       {
         "id": "cycles",
@@ -3402,6 +3987,93 @@ export const MODULE_MENUS: ModuleMenu[] = [
         ]
       },
       {
+        "id": "kpi",
+        "label": "kpi",
+        "kind": "functions",
+        "path": "/modules/performance/kpi",
+        "endpoints": [
+          {
+            "method": "GET",
+            "path": "/orgs/:orgId/performance/kpi/employees",
+            "permission": "performance.read"
+          },
+          {
+            "method": "GET",
+            "path": "/orgs/:orgId/performance/kpi/employees/:employeeId",
+            "permission": "performance.read"
+          }
+        ]
+      },
+      {
+        "id": "alerts",
+        "label": "Cảnh báo",
+        "kind": "functions",
+        "path": "/modules/performance/alerts",
+        "endpoints": [
+          {
+            "method": "GET",
+            "path": "/orgs/:orgId/performance/alerts",
+            "permission": "performance.read"
+          }
+        ]
+      },
+      {
+        "id": "quick-assessments",
+        "label": "quick-assessments",
+        "kind": "functions",
+        "path": "/modules/performance/quick-assessments",
+        "endpoints": [
+          {
+            "method": "POST",
+            "path": "/orgs/:orgId/performance/quick-assessments",
+            "permission": "performance.manage"
+          },
+          {
+            "method": "GET",
+            "path": "/orgs/:orgId/performance/quick-assessments",
+            "permission": "performance.read"
+          }
+        ]
+      },
+      {
+        "id": "improvement-plans",
+        "label": "improvement-plans",
+        "kind": "functions",
+        "path": "/modules/performance/improvement-plans",
+        "endpoints": [
+          {
+            "method": "POST",
+            "path": "/orgs/:orgId/performance/improvement-plans",
+            "permission": "performance.manage"
+          },
+          {
+            "method": "GET",
+            "path": "/orgs/:orgId/performance/improvement-plans",
+            "permission": "performance.read"
+          },
+          {
+            "method": "GET",
+            "path": "/orgs/:orgId/performance/improvement-plans/:planId",
+            "permission": "performance.read"
+          },
+          {
+            "method": "POST",
+            "path": "/orgs/:orgId/performance/improvement-plans/:planId/check-ins",
+            "permission": "performance.manage"
+          },
+          {
+            "method": "POST",
+            "path": "/orgs/:orgId/performance/improvement-plans/:planId/complete",
+            "permission": "performance.manage"
+          },
+          {
+            "method": "POST",
+            "path": "/orgs/:orgId/performance/improvement-plans/:planId/cancel",
+            "permission": "performance.manage"
+          }
+        ]
+      },
+      {
         "id": "commission-rules",
         "label": "Luật hoa hồng",
         "kind": "settings",
@@ -3455,7 +4127,7 @@ export const MODULE_MENUS: ModuleMenu[] = [
     "icon": "ri-task-line",
     "group": "operations",
     "apiBase": "/orgs/:orgId/projects",
-    "routeCount": 15,
+    "routeCount": 25,
     "submenus": [
       {
         "id": "projects",
@@ -3512,6 +4184,21 @@ export const MODULE_MENUS: ModuleMenu[] = [
             "method": "POST",
             "path": "/orgs/:orgId/projects/:projectId/tasks",
             "permission": "projects-tasks.manage"
+          },
+          {
+            "method": "POST",
+            "path": "/orgs/:orgId/projects/:projectId/auto-assign",
+            "permission": "projects-tasks.manage"
+          },
+          {
+            "method": "GET",
+            "path": "/orgs/:orgId/projects/:projectId/forecast",
+            "permission": "projects-tasks.read"
+          },
+          {
+            "method": "GET",
+            "path": "/orgs/:orgId/projects/:projectId/profitability",
+            "permission": "projects-tasks.read"
           }
         ]
       },
@@ -3545,6 +4232,57 @@ export const MODULE_MENUS: ModuleMenu[] = [
             "method": "GET",
             "path": "/orgs/:orgId/projects/tasks/:taskId/time-logs",
             "permission": "projects-tasks.read"
+          },
+          {
+            "method": "POST",
+            "path": "/orgs/:orgId/projects/tasks/:taskId/timer/start",
+            "permission": "projects-tasks.manage"
+          }
+        ]
+      },
+      {
+        "id": "templates",
+        "label": "templates",
+        "kind": "functions",
+        "path": "/modules/projects-tasks/templates",
+        "endpoints": [
+          {
+            "method": "POST",
+            "path": "/orgs/:orgId/projects/templates",
+            "permission": "projects-tasks.manage"
+          },
+          {
+            "method": "GET",
+            "path": "/orgs/:orgId/projects/templates",
+            "permission": "projects-tasks.read"
+          },
+          {
+            "method": "GET",
+            "path": "/orgs/:orgId/projects/templates/:templateId",
+            "permission": "projects-tasks.read"
+          },
+          {
+            "method": "POST",
+            "path": "/orgs/:orgId/projects/templates/:templateId/instantiate",
+            "permission": "projects-tasks.manage"
+          }
+        ]
+      },
+      {
+        "id": "timers",
+        "label": "timers",
+        "kind": "functions",
+        "path": "/modules/projects-tasks/timers",
+        "endpoints": [
+          {
+            "method": "POST",
+            "path": "/orgs/:orgId/projects/timers/:timerId/stop",
+            "permission": "projects-tasks.manage"
+          },
+          {
+            "method": "GET",
+            "path": "/orgs/:orgId/projects/timers/active",
+            "permission": "projects-tasks.read"
           }
         ]
       }
@@ -3556,7 +4294,7 @@ export const MODULE_MENUS: ModuleMenu[] = [
     "icon": "ri-file-check-line",
     "group": "operations",
     "apiBase": "/orgs/:orgId/documents",
-    "routeCount": 11,
+    "routeCount": 19,
     "submenus": [
       {
         "id": "documents",
@@ -3626,6 +4364,70 @@ export const MODULE_MENUS: ModuleMenu[] = [
             "method": "POST",
             "path": "/orgs/:orgId/documents/approvals/:workflowId/decide",
             "permission": "documents-approvals.manage"
+          },
+          {
+            "method": "POST",
+            "path": "/orgs/:orgId/documents/approvals/:workflowId/decide-one-tap",
+            "permission": "documents-approvals.manage"
+          }
+        ]
+      },
+      {
+        "id": "approval-inbox",
+        "label": "approval-inbox",
+        "kind": "functions",
+        "path": "/modules/documents-approvals/approval-inbox",
+        "endpoints": [
+          {
+            "method": "GET",
+            "path": "/orgs/:orgId/documents/approval-inbox",
+            "permission": "documents-approvals.read"
+          }
+        ]
+      },
+      {
+        "id": "signing-batches",
+        "label": "signing-batches",
+        "kind": "functions",
+        "path": "/modules/documents-approvals/signing-batches",
+        "endpoints": [
+          {
+            "method": "POST",
+            "path": "/orgs/:orgId/documents/signing-batches",
+            "permission": "documents-approvals.manage"
+          },
+          {
+            "method": "GET",
+            "path": "/orgs/:orgId/documents/signing-batches",
+            "permission": "documents-approvals.read"
+          },
+          {
+            "method": "POST",
+            "path": "/orgs/:orgId/documents/signing-batches/:batchId/provider-result",
+            "permission": "documents-approvals.manage"
+          }
+        ]
+      },
+      {
+        "id": "ocr-jobs",
+        "label": "ocr-jobs",
+        "kind": "functions",
+        "path": "/modules/documents-approvals/ocr-jobs",
+        "endpoints": [
+          {
+            "method": "POST",
+            "path": "/orgs/:orgId/documents/ocr-jobs",
+            "permission": "documents-approvals.manage"
+          },
+          {
+            "method": "GET",
+            "path": "/orgs/:orgId/documents/ocr-jobs",
+            "permission": "documents-approvals.read"
+          },
+          {
+            "method": "POST",
+            "path": "/orgs/:orgId/documents/ocr-jobs/:jobId/provider-result",
+            "permission": "documents-approvals.manage"
           }
         ]
       }
@@ -3637,7 +4439,7 @@ export const MODULE_MENUS: ModuleMenu[] = [
     "icon": "ri-building-4-line",
     "group": "system",
     "apiBase": "/orgs/:orgId/companies",
-    "routeCount": 9,
+    "routeCount": 15,
     "submenus": [
       {
         "id": "companies",
@@ -3715,6 +4517,68 @@ export const MODULE_MENUS: ModuleMenu[] = [
             "permission": "multi-company.manage"
           }
         ]
+      },
+      {
+        "id": "consolidated-realtime",
+        "label": "consolidated-realtime",
+        "kind": "functions",
+        "path": "/modules/multi-company/consolidated-realtime",
+        "endpoints": [
+          {
+            "method": "POST",
+            "path": "/orgs/:orgId/companies/consolidated-realtime",
+            "permission": "multi-company.read"
+          }
+        ]
+      },
+      {
+        "id": "intercompany-matching",
+        "label": "intercompany-matching",
+        "kind": "functions",
+        "path": "/modules/multi-company/intercompany-matching",
+        "endpoints": [
+          {
+            "method": "GET",
+            "path": "/orgs/:orgId/companies/intercompany-matching",
+            "permission": "multi-company.read"
+          }
+        ]
+      },
+      {
+        "id": "accountant-grants",
+        "label": "accountant-grants",
+        "kind": "functions",
+        "path": "/modules/multi-company/accountant-grants",
+        "endpoints": [
+          {
+            "method": "POST",
+            "path": "/orgs/:orgId/companies/accountant-grants",
+            "permission": "multi-company.manage"
+          },
+          {
+            "method": "GET",
+            "path": "/orgs/:orgId/companies/accountant-grants",
+            "permission": "multi-company.read"
+          },
+          {
+            "method": "POST",
+            "path": "/orgs/:orgId/companies/accountant-grants/:grantId/revoke",
+            "permission": "multi-company.manage"
+          }
+        ]
+      },
+      {
+        "id": "accountant-portfolio",
+        "label": "accountant-portfolio",
+        "kind": "functions",
+        "path": "/modules/multi-company/accountant-portfolio",
+        "endpoints": [
+          {
+            "method": "GET",
+            "path": "/orgs/:orgId/companies/accountant-portfolio",
+            "permission": "multi-company.read"
+          }
+        ]
       }
     ]
   },
@@ -3724,7 +4588,7 @@ export const MODULE_MENUS: ModuleMenu[] = [
     "icon": "ri-calendar-check-line",
     "group": "industry",
     "apiBase": "/orgs/:orgId/services",
-    "routeCount": 15,
+    "routeCount": 23,
     "submenus": [
       {
         "id": "bookings",
@@ -3766,6 +4630,11 @@ export const MODULE_MENUS: ModuleMenu[] = [
             "method": "POST",
             "path": "/orgs/:orgId/services/bookings/:bookingId/no-show",
             "permission": "services-booking.manage"
+          },
+          {
+            "method": "POST",
+            "path": "/orgs/:orgId/services/bookings/:bookingId/review",
+            "permission": "services-booking.manage"
           }
         ]
       },
@@ -3784,6 +4653,73 @@ export const MODULE_MENUS: ModuleMenu[] = [
             "method": "GET",
             "path": "/orgs/:orgId/fnb/reports/table-turnover",
             "permission": "fnb-kitchen.read"
+          }
+        ]
+      },
+      {
+        "id": "booking-links",
+        "label": "booking-links",
+        "kind": "functions",
+        "path": "/modules/services-booking/booking-links",
+        "endpoints": [
+          {
+            "method": "POST",
+            "path": "/orgs/:orgId/services/booking-links",
+            "permission": "services-booking.manage"
+          },
+          {
+            "method": "POST",
+            "path": "/orgs/:orgId/services/booking-links/:token/book",
+            "permission": "services-booking.manage"
+          }
+        ]
+      },
+      {
+        "id": "treatment-cards",
+        "label": "treatment-cards",
+        "kind": "functions",
+        "path": "/modules/services-booking/treatment-cards",
+        "endpoints": [
+          {
+            "method": "POST",
+            "path": "/orgs/:orgId/services/treatment-cards",
+            "permission": "services-booking.manage"
+          },
+          {
+            "method": "POST",
+            "path": "/orgs/:orgId/services/treatment-cards/:cardId/redeem",
+            "permission": "services-booking.manage"
+          },
+          {
+            "method": "GET",
+            "path": "/orgs/:orgId/services/treatment-cards",
+            "permission": "services-booking.read"
+          }
+        ]
+      },
+      {
+        "id": "commissions",
+        "label": "commissions",
+        "kind": "functions",
+        "path": "/modules/services-booking/commissions",
+        "endpoints": [
+          {
+            "method": "GET",
+            "path": "/orgs/:orgId/services/commissions",
+            "permission": "services-booking.read"
+          }
+        ]
+      },
+      {
+        "id": "reviews",
+        "label": "Đánh giá hiệu suất",
+        "kind": "functions",
+        "path": "/modules/services-booking/reviews",
+        "endpoints": [
+          {
+            "method": "GET",
+            "path": "/orgs/:orgId/services/reviews/summary",
+            "permission": "services-booking.read"
           }
         ]
       },
@@ -3971,7 +4907,7 @@ export const MODULE_MENUS: ModuleMenu[] = [
     "icon": "ri-factory-line",
     "group": "industry",
     "apiBase": "/orgs/:orgId/manufacturing",
-    "routeCount": 12,
+    "routeCount": 17,
     "submenus": [
       {
         "id": "orders",
@@ -4027,6 +4963,55 @@ export const MODULE_MENUS: ModuleMenu[] = [
         ]
       },
       {
+        "id": "bom-explosion",
+        "label": "bom-explosion",
+        "kind": "functions",
+        "path": "/modules/manufacturing-quality/bom-explosion",
+        "endpoints": [
+          {
+            "method": "POST",
+            "path": "/orgs/:orgId/manufacturing/bom-explosion",
+            "permission": "manufacturing-quality.read"
+          }
+        ]
+      },
+      {
+        "id": "production-plan",
+        "label": "production-plan",
+        "kind": "functions",
+        "path": "/modules/manufacturing-quality/production-plan",
+        "endpoints": [
+          {
+            "method": "POST",
+            "path": "/orgs/:orgId/manufacturing/production-plan",
+            "permission": "manufacturing-quality.read"
+          }
+        ]
+      },
+      {
+        "id": "lot-traces",
+        "label": "lot-traces",
+        "kind": "functions",
+        "path": "/modules/manufacturing-quality/lot-traces",
+        "endpoints": [
+          {
+            "method": "POST",
+            "path": "/orgs/:orgId/manufacturing/lot-traces",
+            "permission": "manufacturing-quality.manage"
+          },
+          {
+            "method": "GET",
+            "path": "/orgs/:orgId/manufacturing/lot-traces/finished/:finishedLot",
+            "permission": "manufacturing-quality.read"
+          },
+          {
+            "method": "GET",
+            "path": "/orgs/:orgId/manufacturing/lot-traces/material/:materialLot",
+            "permission": "manufacturing-quality.read"
+          }
+        ]
+      },
+      {
         "id": "boms",
         "label": "Định mức nguyên liệu (BOM)",
         "kind": "settings",
@@ -4057,7 +5042,7 @@ export const MODULE_MENUS: ModuleMenu[] = [
     "icon": "ri-tools-line",
     "group": "industry",
     "apiBase": "/orgs/:orgId/assets",
-    "routeCount": 14,
+    "routeCount": 23,
     "submenus": [
       {
         "id": "assets",
@@ -4094,6 +5079,31 @@ export const MODULE_MENUS: ModuleMenu[] = [
             "method": "GET",
             "path": "/orgs/:orgId/assets/:assetId/depreciation",
             "permission": "assets-maintenance.read"
+          },
+          {
+            "method": "GET",
+            "path": "/orgs/:orgId/assets/:assetId/qr",
+            "permission": "assets-maintenance.read"
+          },
+          {
+            "method": "POST",
+            "path": "/orgs/:orgId/assets/:assetId/usage",
+            "permission": "assets-maintenance.manage"
+          },
+          {
+            "method": "POST",
+            "path": "/orgs/:orgId/assets/:assetId/usage-plan",
+            "permission": "assets-maintenance.manage"
+          },
+          {
+            "method": "GET",
+            "path": "/orgs/:orgId/assets/:assetId/lifecycle-cost",
+            "permission": "assets-maintenance.read"
+          },
+          {
+            "method": "POST",
+            "path": "/orgs/:orgId/assets/:assetId/depreciation-journal-proposal",
+            "permission": "assets-maintenance.manage"
           }
         ]
       },
@@ -4131,6 +5141,58 @@ export const MODULE_MENUS: ModuleMenu[] = [
         ]
       },
       {
+        "id": "lookup",
+        "label": "Tra cứu bảo hành",
+        "kind": "functions",
+        "path": "/modules/assets-maintenance/lookup",
+        "endpoints": [
+          {
+            "method": "GET",
+            "path": "/orgs/:orgId/assets/lookup/qr",
+            "permission": "assets-maintenance.read"
+          }
+        ]
+      },
+      {
+        "id": "reminders",
+        "label": "Nhắc lịch",
+        "kind": "functions",
+        "path": "/modules/assets-maintenance/reminders",
+        "endpoints": [
+          {
+            "method": "GET",
+            "path": "/orgs/:orgId/assets/reminders",
+            "permission": "assets-maintenance.read"
+          }
+        ]
+      },
+      {
+        "id": "idle",
+        "label": "idle",
+        "kind": "functions",
+        "path": "/modules/assets-maintenance/idle",
+        "endpoints": [
+          {
+            "method": "GET",
+            "path": "/orgs/:orgId/assets/idle",
+            "permission": "assets-maintenance.read"
+          }
+        ]
+      },
+      {
+        "id": "depreciation-journal-proposals",
+        "label": "depreciation-journal-proposals",
+        "kind": "functions",
+        "path": "/modules/assets-maintenance/depreciation-journal-proposals",
+        "endpoints": [
+          {
+            "method": "GET",
+            "path": "/orgs/:orgId/assets/depreciation-journal-proposals",
+            "permission": "assets-maintenance.read"
+          }
+        ]
+      },
+      {
         "id": "schedules",
         "label": "Lịch bảo trì",
         "kind": "configuration",
@@ -4161,7 +5223,7 @@ export const MODULE_MENUS: ModuleMenu[] = [
     "icon": "ri-e-bike-2-line",
     "group": "industry",
     "apiBase": "/orgs/:orgId/delivery",
-    "routeCount": 22,
+    "routeCount": 26,
     "submenus": [
       {
         "id": "deliveries",
@@ -4213,6 +5275,19 @@ export const MODULE_MENUS: ModuleMenu[] = [
             "method": "POST",
             "path": "/orgs/:orgId/delivery/deliveries/:deliveryId/return",
             "permission": "delivery-cod.manage"
+          }
+        ]
+      },
+      {
+        "id": "failure-alerts",
+        "label": "failure-alerts",
+        "kind": "functions",
+        "path": "/modules/delivery-cod/failure-alerts",
+        "endpoints": [
+          {
+            "method": "GET",
+            "path": "/orgs/:orgId/delivery/failure-alerts",
+            "permission": "delivery-cod.read"
           }
         ]
       },
@@ -4302,6 +5377,21 @@ export const MODULE_MENUS: ModuleMenu[] = [
             "method": "GET",
             "path": "/orgs/:orgId/delivery/cod/remittances",
             "permission": "delivery-cod.read"
+          },
+          {
+            "method": "POST",
+            "path": "/orgs/:orgId/delivery/cod/reconcile-batch",
+            "permission": "delivery-cod.manage"
+          },
+          {
+            "method": "POST",
+            "path": "/orgs/:orgId/delivery/cod/settlement-schedule",
+            "permission": "delivery-cod.manage"
+          },
+          {
+            "method": "GET",
+            "path": "/orgs/:orgId/delivery/cod/settlement-calendar",
+            "permission": "delivery-cod.read"
           }
         ]
       }
@@ -4313,7 +5403,7 @@ export const MODULE_MENUS: ModuleMenu[] = [
     "icon": "ri-route-line",
     "group": "supply",
     "apiBase": "/orgs/:orgId/logistics",
-    "routeCount": 25,
+    "routeCount": 30,
     "submenus": [
       {
         "id": "rate-quotes",
@@ -4363,6 +5453,11 @@ export const MODULE_MENUS: ModuleMenu[] = [
             "method": "GET",
             "path": "/orgs/:orgId/logistics/shipments/:shipmentId/tracking",
             "permission": "logistics.read"
+          },
+          {
+            "method": "POST",
+            "path": "/orgs/:orgId/logistics/shipments/dispatch-and-label",
+            "permission": "logistics.manage"
           }
         ]
       },
@@ -4381,6 +5476,50 @@ export const MODULE_MENUS: ModuleMenu[] = [
             "method": "GET",
             "path": "/orgs/:orgId/logistics/label-batches/:batchId",
             "permission": "logistics.read"
+          }
+        ]
+      },
+      {
+        "id": "carrier-comparison",
+        "label": "carrier-comparison",
+        "kind": "functions",
+        "path": "/modules/logistics-fulfilment/carrier-comparison",
+        "endpoints": [
+          {
+            "method": "POST",
+            "path": "/orgs/:orgId/logistics/carrier-comparison",
+            "permission": "logistics.read"
+          }
+        ]
+      },
+      {
+        "id": "late-risk",
+        "label": "late-risk",
+        "kind": "functions",
+        "path": "/modules/logistics-fulfilment/late-risk",
+        "endpoints": [
+          {
+            "method": "POST",
+            "path": "/orgs/:orgId/logistics/late-risk",
+            "permission": "logistics.manage"
+          }
+        ]
+      },
+      {
+        "id": "customer-notices",
+        "label": "customer-notices",
+        "kind": "functions",
+        "path": "/modules/logistics-fulfilment/customer-notices",
+        "endpoints": [
+          {
+            "method": "GET",
+            "path": "/orgs/:orgId/logistics/customer-notices",
+            "permission": "logistics.read"
+          },
+          {
+            "method": "POST",
+            "path": "/orgs/:orgId/logistics/customer-notices/:noticeId/provider-result",
+            "permission": "logistics.manage"
           }
         ]
       },
@@ -4520,7 +5659,7 @@ export const MODULE_MENUS: ModuleMenu[] = [
     "icon": "ri-megaphone-line",
     "group": "sales",
     "apiBase": "/orgs/:orgId/marketing",
-    "routeCount": 25,
+    "routeCount": 34,
     "submenus": [
       {
         "id": "campaigns",
@@ -4683,6 +5822,75 @@ export const MODULE_MENUS: ModuleMenu[] = [
         ]
       },
       {
+        "id": "journeys",
+        "label": "journeys",
+        "kind": "functions",
+        "path": "/modules/marketing-automation/journeys",
+        "endpoints": [
+          {
+            "method": "POST",
+            "path": "/orgs/:orgId/marketing/journeys",
+            "permission": "marketing-automation.manage"
+          },
+          {
+            "method": "GET",
+            "path": "/orgs/:orgId/marketing/journeys",
+            "permission": "marketing-automation.read"
+          },
+          {
+            "method": "POST",
+            "path": "/orgs/:orgId/marketing/journeys/trigger",
+            "permission": "marketing-automation.manage"
+          },
+          {
+            "method": "POST",
+            "path": "/orgs/:orgId/marketing/journeys/run-due",
+            "permission": "marketing-automation.manage"
+          }
+        ]
+      },
+      {
+        "id": "messages",
+        "label": "messages",
+        "kind": "functions",
+        "path": "/modules/marketing-automation/messages",
+        "endpoints": [
+          {
+            "method": "POST",
+            "path": "/orgs/:orgId/marketing/messages/dispatch",
+            "permission": "marketing-automation.manage"
+          },
+          {
+            "method": "GET",
+            "path": "/orgs/:orgId/marketing/messages",
+            "permission": "marketing-automation.read"
+          }
+        ]
+      },
+      {
+        "id": "personal-offers",
+        "label": "personal-offers",
+        "kind": "functions",
+        "path": "/modules/marketing-automation/personal-offers",
+        "endpoints": [
+          {
+            "method": "POST",
+            "path": "/orgs/:orgId/marketing/personal-offers",
+            "permission": "marketing-automation.manage"
+          },
+          {
+            "method": "GET",
+            "path": "/orgs/:orgId/marketing/personal-offers",
+            "permission": "marketing-automation.read"
+          },
+          {
+            "method": "POST",
+            "path": "/orgs/:orgId/marketing/personal-offers/:offerId/revenue",
+            "permission": "marketing-automation.manage"
+          }
+        ]
+      },
+      {
         "id": "redemptions",
         "label": "Lượt dùng voucher",
         "kind": "logs",
@@ -4703,7 +5911,7 @@ export const MODULE_MENUS: ModuleMenu[] = [
     "icon": "ri-shield-check-line",
     "group": "operations",
     "apiBase": "/orgs/:orgId/support",
-    "routeCount": 22,
+    "routeCount": 28,
     "submenus": [
       {
         "id": "centers",
@@ -4766,6 +5974,11 @@ export const MODULE_MENUS: ModuleMenu[] = [
             "method": "GET",
             "path": "/orgs/:orgId/support/lookup/:serial",
             "permission": "support-warranty.read"
+          },
+          {
+            "method": "POST",
+            "path": "/orgs/:orgId/support/lookup",
+            "permission": "support-warranty.read"
           }
         ]
       },
@@ -4827,6 +6040,11 @@ export const MODULE_MENUS: ModuleMenu[] = [
             "method": "POST",
             "path": "/orgs/:orgId/support/claims/:claimId/approve-exchange",
             "permission": "support-warranty.manage"
+          },
+          {
+            "method": "POST",
+            "path": "/orgs/:orgId/support/claims/:claimId/survey",
+            "permission": "support-warranty.manage"
           }
         ]
       },
@@ -4858,6 +6076,50 @@ export const MODULE_MENUS: ModuleMenu[] = [
             "method": "GET",
             "path": "/orgs/:orgId/integrations/health",
             "permission": "integrations-invoicing.read"
+          }
+        ]
+      },
+      {
+        "id": "reply-suggestions",
+        "label": "reply-suggestions",
+        "kind": "functions",
+        "path": "/modules/support-warranty/reply-suggestions",
+        "endpoints": [
+          {
+            "method": "POST",
+            "path": "/orgs/:orgId/support/reply-suggestions",
+            "permission": "support-warranty.read"
+          }
+        ]
+      },
+      {
+        "id": "sla-alerts",
+        "label": "sla-alerts",
+        "kind": "functions",
+        "path": "/modules/support-warranty/sla-alerts",
+        "endpoints": [
+          {
+            "method": "GET",
+            "path": "/orgs/:orgId/support/sla-alerts",
+            "permission": "support-warranty.read"
+          }
+        ]
+      },
+      {
+        "id": "surveys",
+        "label": "surveys",
+        "kind": "functions",
+        "path": "/modules/support-warranty/surveys",
+        "endpoints": [
+          {
+            "method": "POST",
+            "path": "/orgs/:orgId/support/surveys/:surveyId/submit",
+            "permission": "support-warranty.manage"
+          },
+          {
+            "method": "GET",
+            "path": "/orgs/:orgId/support/surveys/summary",
+            "permission": "support-warranty.read"
           }
         ]
       },
@@ -5054,7 +6316,7 @@ export const MODULE_MENUS: ModuleMenu[] = [
     "icon": "ri-database-2-line",
     "group": "ecommerce",
     "apiBase": "/orgs/:orgId/pim",
-    "routeCount": 33,
+    "routeCount": 41,
     "submenus": [
       {
         "id": "price-lists",
@@ -5137,6 +6399,44 @@ export const MODULE_MENUS: ModuleMenu[] = [
             "method": "POST",
             "path": "/orgs/:orgId/pim/publish-batches/:batchId/resend",
             "permission": "product-pim.manage"
+          }
+        ]
+      },
+      {
+        "id": "variants",
+        "label": "variants",
+        "kind": "functions",
+        "path": "/modules/product-pim/variants",
+        "endpoints": [
+          {
+            "method": "POST",
+            "path": "/orgs/:orgId/pim/variants",
+            "permission": "product-pim.manage"
+          },
+          {
+            "method": "GET",
+            "path": "/orgs/:orgId/pim/variants",
+            "permission": "product-pim.read"
+          },
+          {
+            "method": "GET",
+            "path": "/orgs/:orgId/pim/variants/:variantId",
+            "permission": "product-pim.read"
+          },
+          {
+            "method": "POST",
+            "path": "/orgs/:orgId/pim/variants/:variantId/sync",
+            "permission": "product-pim.manage"
+          },
+          {
+            "method": "POST",
+            "path": "/orgs/:orgId/pim/variants/:variantId/convert-quantity",
+            "permission": "product-pim.read"
+          },
+          {
+            "method": "GET",
+            "path": "/orgs/:orgId/pim/variants/:variantId/price",
+            "permission": "product-pim.read"
           }
         ]
       },
@@ -5233,6 +6533,16 @@ export const MODULE_MENUS: ModuleMenu[] = [
             "method": "GET",
             "path": "/orgs/:orgId/pim/profiles/:profileId/versions",
             "permission": "product-pim.read"
+          },
+          {
+            "method": "POST",
+            "path": "/orgs/:orgId/pim/profiles/:profileId/generate-channel-content",
+            "permission": "product-pim.manage"
+          },
+          {
+            "method": "GET",
+            "path": "/orgs/:orgId/pim/profiles/:profileId/data-quality",
+            "permission": "product-pim.read"
           }
         ]
       },
@@ -5285,7 +6595,7 @@ export const MODULE_MENUS: ModuleMenu[] = [
     "icon": "ri-stack-line",
     "group": "system",
     "apiBase": "/orgs/:orgId/industry-packs",
-    "routeCount": 6,
+    "routeCount": 13,
     "submenus": [
       {
         "id": "industry-packs",
@@ -5324,6 +6634,81 @@ export const MODULE_MENUS: ModuleMenu[] = [
         ]
       },
       {
+        "id": "starter-kit",
+        "label": "starter-kit",
+        "kind": "functions",
+        "path": "/modules/industry-packs/starter-kit",
+        "endpoints": [
+          {
+            "method": "POST",
+            "path": "/orgs/:orgId/industry-packs/starter-kit/:code",
+            "permission": "industry-packs.manage"
+          }
+        ]
+      },
+      {
+        "id": "templates",
+        "label": "templates",
+        "kind": "functions",
+        "path": "/modules/industry-packs/templates",
+        "endpoints": [
+          {
+            "method": "GET",
+            "path": "/orgs/:orgId/industry-packs/templates/:code",
+            "permission": "industry-packs.read"
+          }
+        ]
+      },
+      {
+        "id": "import-preview",
+        "label": "import-preview",
+        "kind": "functions",
+        "path": "/modules/industry-packs/import-preview",
+        "endpoints": [
+          {
+            "method": "POST",
+            "path": "/orgs/:orgId/industry-packs/import-preview",
+            "permission": "industry-packs.manage"
+          },
+          {
+            "method": "POST",
+            "path": "/orgs/:orgId/industry-packs/import-preview/:previewId/commit",
+            "permission": "industry-packs.manage"
+          }
+        ]
+      },
+      {
+        "id": "upgrade-suggestions",
+        "label": "upgrade-suggestions",
+        "kind": "functions",
+        "path": "/modules/industry-packs/upgrade-suggestions",
+        "endpoints": [
+          {
+            "method": "POST",
+            "path": "/orgs/:orgId/industry-packs/upgrade-suggestions",
+            "permission": "industry-packs.read"
+          }
+        ]
+      },
+      {
+        "id": "features",
+        "label": "features",
+        "kind": "functions",
+        "path": "/modules/industry-packs/features",
+        "endpoints": [
+          {
+            "method": "POST",
+            "path": "/orgs/:orgId/industry-packs/features",
+            "permission": "industry-packs.manage"
+          },
+          {
+            "method": "GET",
+            "path": "/orgs/:orgId/industry-packs/features",
+            "permission": "industry-packs.read"
+          }
+        ]
+      },
+      {
         "id": "configuration",
         "label": "Cấu hình gói ngành",
         "kind": "configuration",
@@ -5357,8 +6742,62 @@ export const MODULE_MENUS: ModuleMenu[] = [
     "icon": "ri-robot-line",
     "group": "system",
     "apiBase": "/orgs/:orgId/automation",
-    "routeCount": 17,
+    "routeCount": 24,
     "submenus": [
+      {
+        "id": "templates",
+        "label": "templates",
+        "kind": "functions",
+        "path": "/modules/automation-api/templates",
+        "endpoints": [
+          {
+            "method": "GET",
+            "path": "/orgs/:orgId/automation/templates",
+            "permission": "automation-api.read"
+          },
+          {
+            "method": "GET",
+            "path": "/orgs/:orgId/automation/templates/:templateId",
+            "permission": "automation-api.read"
+          },
+          {
+            "method": "POST",
+            "path": "/orgs/:orgId/automation/templates/:templateId/instantiate",
+            "permission": "automation-api.manage"
+          }
+        ]
+      },
+      {
+        "id": "partner-events",
+        "label": "partner-events",
+        "kind": "functions",
+        "path": "/modules/automation-api/partner-events",
+        "endpoints": [
+          {
+            "method": "GET",
+            "path": "/orgs/:orgId/automation/partner-events",
+            "permission": "automation-api.read"
+          }
+        ]
+      },
+      {
+        "id": "partner-subscriptions",
+        "label": "partner-subscriptions",
+        "kind": "functions",
+        "path": "/modules/automation-api/partner-subscriptions",
+        "endpoints": [
+          {
+            "method": "POST",
+            "path": "/orgs/:orgId/automation/partner-subscriptions",
+            "permission": "automation-api.manage"
+          },
+          {
+            "method": "GET",
+            "path": "/orgs/:orgId/automation/partner-subscriptions",
+            "permission": "automation-api.read"
+          }
+        ]
+      },
       {
         "id": "api-keys",
         "label": "API keys",
@@ -5450,6 +6889,11 @@ export const MODULE_MENUS: ModuleMenu[] = [
             "method": "POST",
             "path": "/orgs/:orgId/automation/rules/:ruleId/resume",
             "permission": "automation-api.manage"
+          },
+          {
+            "method": "POST",
+            "path": "/orgs/:orgId/automation/rules/dry-run",
+            "permission": "automation-api.read"
           }
         ]
       },
@@ -5978,7 +7422,7 @@ export const MODULE_MENUS: ModuleMenu[] = [
     "icon": "ri-focus-3-line",
     "group": "operations",
     "apiBase": "/orgs/:orgId/okr",
-    "routeCount": 16,
+    "routeCount": 19,
     "submenus": [
       {
         "id": "objectives",
@@ -6070,6 +7514,32 @@ export const MODULE_MENUS: ModuleMenu[] = [
         ]
       },
       {
+        "id": "kpi-sync",
+        "label": "kpi-sync",
+        "kind": "functions",
+        "path": "/modules/strategy-okr/kpi-sync",
+        "endpoints": [
+          {
+            "method": "POST",
+            "path": "/orgs/:orgId/okr/kpi-sync",
+            "permission": "okr.act"
+          }
+        ]
+      },
+      {
+        "id": "scenarios",
+        "label": "Kịch bản dự phóng",
+        "kind": "functions",
+        "path": "/modules/strategy-okr/scenarios",
+        "endpoints": [
+          {
+            "method": "POST",
+            "path": "/orgs/:orgId/okr/scenarios/simulate",
+            "permission": "okr.read"
+          }
+        ]
+      },
+      {
         "id": "decisions",
         "label": "Nhật ký quyết định",
         "kind": "logs",
@@ -6089,6 +7559,11 @@ export const MODULE_MENUS: ModuleMenu[] = [
             "method": "POST",
             "path": "/orgs/:orgId/okr/decisions/:decisionId/review",
             "permission": "okr.act"
+          },
+          {
+            "method": "GET",
+            "path": "/orgs/:orgId/okr/decisions/verification-board",
+            "permission": "okr.read"
           }
         ]
       }
@@ -6100,7 +7575,7 @@ export const MODULE_MENUS: ModuleMenu[] = [
     "icon": "ri-dashboard-3-line",
     "group": "operations",
     "apiBase": "/orgs/:orgId/executive",
-    "routeCount": 9,
+    "routeCount": 12,
     "submenus": [
       {
         "id": "workspaces",
@@ -6186,6 +7661,45 @@ export const MODULE_MENUS: ModuleMenu[] = [
             "permission": "executive.read"
           }
         ]
+      },
+      {
+        "id": "digest",
+        "label": "digest",
+        "kind": "functions",
+        "path": "/modules/executive-workspace/digest",
+        "endpoints": [
+          {
+            "method": "GET",
+            "path": "/orgs/:orgId/executive/digest",
+            "permission": "executive.read"
+          }
+        ]
+      },
+      {
+        "id": "ask",
+        "label": "Hỏi đáp số liệu",
+        "kind": "functions",
+        "path": "/modules/executive-workspace/ask",
+        "endpoints": [
+          {
+            "method": "POST",
+            "path": "/orgs/:orgId/executive/ask",
+            "permission": "executive.read"
+          }
+        ]
+      },
+      {
+        "id": "prioritized-inbox",
+        "label": "prioritized-inbox",
+        "kind": "functions",
+        "path": "/modules/executive-workspace/prioritized-inbox",
+        "endpoints": [
+          {
+            "method": "GET",
+            "path": "/orgs/:orgId/executive/prioritized-inbox",
+            "permission": "executive.read"
+          }
+        ]
       }
     ]
   },
@@ -6195,7 +7709,7 @@ export const MODULE_MENUS: ModuleMenu[] = [
     "icon": "ri-rocket-2-line",
     "group": "operations",
     "apiBase": "/orgs/:orgId/release",
-    "routeCount": 10,
+    "routeCount": 18,
     "submenus": [
       {
         "id": "releases",
@@ -6247,6 +7761,46 @@ export const MODULE_MENUS: ModuleMenu[] = [
             "method": "GET",
             "path": "/orgs/:orgId/release/releases/:releaseId/notes",
             "permission": "release.read"
+          },
+          {
+            "method": "GET",
+            "path": "/orgs/:orgId/release/releases/:releaseId/gates/scorecard",
+            "permission": "release.read"
+          },
+          {
+            "method": "POST",
+            "path": "/orgs/:orgId/release/releases/:releaseId/changes",
+            "permission": "release.manage"
+          },
+          {
+            "method": "GET",
+            "path": "/orgs/:orgId/release/releases/:releaseId/changes",
+            "permission": "release.read"
+          },
+          {
+            "method": "GET",
+            "path": "/orgs/:orgId/release/releases/:releaseId/changelog",
+            "permission": "release.read"
+          },
+          {
+            "method": "POST",
+            "path": "/orgs/:orgId/release/releases/:releaseId/canary",
+            "permission": "release.act"
+          },
+          {
+            "method": "GET",
+            "path": "/orgs/:orgId/release/releases/:releaseId/canary",
+            "permission": "release.read"
+          },
+          {
+            "method": "POST",
+            "path": "/orgs/:orgId/release/releases/:releaseId/canary/:canaryId/rollback",
+            "permission": "release.act"
+          },
+          {
+            "method": "POST",
+            "path": "/orgs/:orgId/release/releases/:releaseId/canary/:canaryId/promote",
+            "permission": "release.act"
           }
         ]
       },
@@ -6271,7 +7825,7 @@ export const MODULE_MENUS: ModuleMenu[] = [
     "icon": "ri-settings-3-line",
     "group": "system",
     "apiBase": "/orgs/:orgId/branding",
-    "routeCount": 8,
+    "routeCount": 22,
     "submenus": [
       {
         "id": "root",
@@ -6313,6 +7867,84 @@ export const MODULE_MENUS: ModuleMenu[] = [
             "method": "PUT",
             "path": "/platform/tenants/:tenantId/branding",
             "permission": "platform.tenants.manage"
+          },
+          {
+            "method": "GET",
+            "path": "/platform/tenants/industry-templates",
+            "permission": "platform.tenants.read"
+          },
+          {
+            "method": "POST",
+            "path": "/platform/tenants/from-template",
+            "permission": "platform.tenants.manage"
+          },
+          {
+            "method": "GET",
+            "path": "/platform/tenants/health",
+            "permission": "platform.tenants.read"
+          },
+          {
+            "method": "GET",
+            "path": "/platform/tenants/:tenantId/health",
+            "permission": "platform.tenants.read"
+          },
+          {
+            "method": "POST",
+            "path": "/platform/tenants/:tenantId/usage-snapshots",
+            "permission": "platform.tenants.manage"
+          },
+          {
+            "method": "GET",
+            "path": "/platform/tenants/:tenantId/usage-snapshots",
+            "permission": "platform.tenants.read"
+          },
+          {
+            "method": "POST",
+            "path": "/platform/tenants/:tenantId/support-sessions",
+            "permission": "platform.support.manage"
+          },
+          {
+            "method": "GET",
+            "path": "/platform/tenants/:tenantId/support-sessions",
+            "permission": "platform.tenants.read"
+          },
+          {
+            "method": "GET",
+            "path": "/platform/tenants/:tenantId/support-sessions/:sessionId",
+            "permission": "platform.tenants.read"
+          },
+          {
+            "method": "POST",
+            "path": "/platform/tenants/:tenantId/support-sessions/:sessionId/start",
+            "permission": "platform.support.manage"
+          },
+          {
+            "method": "POST",
+            "path": "/platform/tenants/:tenantId/support-sessions/:sessionId/end",
+            "permission": "platform.support.manage"
+          }
+        ]
+      },
+      {
+        "id": "support-sessions",
+        "label": "support-sessions",
+        "kind": "functions",
+        "path": "/modules/platform-admin/support-sessions",
+        "endpoints": [
+          {
+            "method": "POST",
+            "path": "/orgs/:orgId/support-sessions/:sessionId/consent",
+            "permission": "platform.support.consent"
+          },
+          {
+            "method": "POST",
+            "path": "/orgs/:orgId/support-sessions/:sessionId/decline",
+            "permission": "platform.support.consent"
+          },
+          {
+            "method": "POST",
+            "path": "/orgs/:orgId/support-sessions/:sessionId/revoke",
+            "permission": "platform.support.consent"
           }
         ]
       },
@@ -6337,7 +7969,7 @@ export const MODULE_MENUS: ModuleMenu[] = [
     "icon": "ri-search-eye-line",
     "group": "system",
     "apiBase": "/orgs/:orgId/seo",
-    "routeCount": 70,
+    "routeCount": 76,
     "submenus": [
       {
         "id": "rendering",
@@ -6581,6 +8213,52 @@ export const MODULE_MENUS: ModuleMenu[] = [
             "method": "GET",
             "path": "/orgs/:orgId/seo/clusters/:clusterId/evaluate",
             "permission": "platform-seo.read"
+          }
+        ]
+      },
+      {
+        "id": "health",
+        "label": "health",
+        "kind": "functions",
+        "path": "/modules/platform-seo/health",
+        "endpoints": [
+          {
+            "method": "GET",
+            "path": "/orgs/:orgId/seo/health/pages",
+            "permission": "platform-seo.read"
+          },
+          {
+            "method": "POST",
+            "path": "/orgs/:orgId/seo/health/snapshots/import",
+            "permission": "platform-seo.manage"
+          },
+          {
+            "method": "GET",
+            "path": "/orgs/:orgId/seo/health/snapshots",
+            "permission": "platform-seo.read"
+          },
+          {
+            "method": "GET",
+            "path": "/orgs/:orgId/seo/health/alerts",
+            "permission": "platform-seo.read"
+          },
+          {
+            "method": "POST",
+            "path": "/orgs/:orgId/seo/health/alerts/:alertId/acknowledge",
+            "permission": "platform-seo.manage"
+          }
+        ]
+      },
+      {
+        "id": "pages",
+        "label": "pages",
+        "kind": "functions",
+        "path": "/modules/platform-seo/pages",
+        "endpoints": [
+          {
+            "method": "POST",
+            "path": "/orgs/:orgId/seo/pages/provision",
+            "permission": "platform-seo.manage"
           }
         ]
       },

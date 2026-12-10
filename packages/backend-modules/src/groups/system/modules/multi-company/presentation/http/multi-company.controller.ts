@@ -11,6 +11,7 @@ import {
 	SetMetadata,
 } from "@nestjs/common";
 import { MultiCompanyService } from "../../application/multi-company.service";
+import { MultiCompanyUp26Service } from "../../application/up26-p1.service";
 import type {
 	CompanyStatus,
 	IntercompanyTransactionType,
@@ -46,7 +47,63 @@ export class MultiCompanyController {
 	constructor(
 		@Inject(MultiCompanyService)
 		private readonly companies: MultiCompanyService,
+		@Inject(MultiCompanyUp26Service)
+		private readonly up26: MultiCompanyUp26Service,
 	) {}
+
+	@Post("consolidated-realtime")
+	@SetMetadata(MULTI_COMPANY_PERMISSION, "multi-company.read")
+	async up26Consolidated(
+		@Param("orgId", new ParseUUIDPipe()) orgId: string,
+		@Body() body: { orgIds?: string[]; period?: string },
+	) {
+		return { data: this.up26.consolidatedRealtime(orgId, body ?? {}) };
+	}
+
+	@Get("intercompany-matching")
+	@SetMetadata(MULTI_COMPANY_PERMISSION, "multi-company.read")
+	async up26Matching(@Param("orgId", new ParseUUIDPipe()) orgId: string) {
+		return { data: this.up26.matchIntercompany(orgId) };
+	}
+
+	@Post("accountant-grants")
+	@SetMetadata(MULTI_COMPANY_PERMISSION, "multi-company.manage")
+	async up26Grant(
+		@Param("orgId", new ParseUUIDPipe()) orgId: string,
+		@Body()
+		body: {
+			accountantId: string;
+			companyId: string;
+			role: string;
+			actorId?: string;
+		},
+	) {
+		return { data: this.up26.grantAccountantAccess(orgId, body) };
+	}
+
+	@Get("accountant-grants")
+	@SetMetadata(MULTI_COMPANY_PERMISSION, "multi-company.read")
+	async up26ListGrants(@Param("orgId", new ParseUUIDPipe()) orgId: string) {
+		return { data: this.up26.listGrants(orgId) };
+	}
+
+	@Post("accountant-grants/:grantId/revoke")
+	@SetMetadata(MULTI_COMPANY_PERMISSION, "multi-company.manage")
+	async up26Revoke(
+		@Param("orgId", new ParseUUIDPipe()) orgId: string,
+		@Param("grantId") grantId: string,
+	) {
+		return { data: this.up26.revokeAccountantAccess(orgId, grantId) };
+	}
+
+	@Get("accountant-portfolio")
+	@SetMetadata(MULTI_COMPANY_PERMISSION, "multi-company.read")
+	async up26Portfolio(
+		@Param("orgId", new ParseUUIDPipe()) orgId: string,
+		@Query("accountantId") accountantId: string,
+	) {
+		return { data: this.up26.accountantPortfolio(orgId, accountantId) };
+	}
 
 	@Post()
 	@SetMetadata(MULTI_COMPANY_PERMISSION, "multi-company.manage")

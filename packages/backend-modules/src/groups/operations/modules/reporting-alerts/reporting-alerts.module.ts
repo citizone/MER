@@ -13,6 +13,7 @@ import { AuditActivityModule } from "../../../system/modules/audit-activity/audi
 import { InMemoryReportingAlertsStore } from "./application/reporting-alerts-store";
 import { ReportingAlertsService } from "./application/reporting-alerts.service";
 import { ReportingAlertsController } from "./presentation/http/reporting-alerts.controller";
+import { Up26ReportingService } from "./application/up26-reporting.service";
 
 /**
  * Reporting & Alerts (DATA). Imports the modules whose public
@@ -76,7 +77,28 @@ import { ReportingAlertsController } from "./presentation/http/reporting-alerts.
 					accounting,
 				}),
 		},
+		{
+			provide: Up26ReportingService,
+			inject: [
+				InMemoryReportingAlertsStore,
+				ReportingAlertsService,
+				PosSalesService,
+			],
+			useFactory: (
+				store: InMemoryReportingAlertsStore,
+				reporting: ReportingAlertsService,
+				posSales: PosSalesService,
+			) =>
+				registerPersistentStore(
+					"reporting-alerts:Up26ReportingService",
+					new Up26ReportingService(store, reporting, posSales),
+				),
+		},
 	],
-	exports: [ReportingAlertsService, InMemoryReportingAlertsStore],
+	exports: [
+		ReportingAlertsService,
+		InMemoryReportingAlertsStore,
+		Up26ReportingService,
+	],
 })
 export class ReportingAlertsModule {}

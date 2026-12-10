@@ -5,6 +5,7 @@ import { AccountingModule } from "../../../finance/modules/accounting/accounting
 import { AccountingService } from "../../../finance/modules/accounting/application/accounting.service";
 import { InMemoryMultiCompanyStore } from "./application/multi-company-store";
 import { MultiCompanyService } from "./application/multi-company.service";
+import { MultiCompanyUp26Service } from "./application/up26-p1.service";
 import { MultiCompanyController } from "./presentation/http/multi-company.controller";
 
 /**
@@ -34,7 +35,19 @@ import { MultiCompanyController } from "./presentation/http/multi-company.contro
 				accounting: AccountingService,
 			) => new MultiCompanyService(store, { audit, accounting }),
 		},
+		{
+			provide: MultiCompanyUp26Service,
+			inject: [InMemoryMultiCompanyStore, MultiCompanyService],
+			useFactory: (
+				store: InMemoryMultiCompanyStore,
+				main: MultiCompanyService,
+			) => new MultiCompanyUp26Service(store, main),
+		},
 	],
-	exports: [MultiCompanyService, InMemoryMultiCompanyStore],
+	exports: [
+		MultiCompanyService,
+		MultiCompanyUp26Service,
+		InMemoryMultiCompanyStore,
+	],
 })
 export class MultiCompanyModule {}

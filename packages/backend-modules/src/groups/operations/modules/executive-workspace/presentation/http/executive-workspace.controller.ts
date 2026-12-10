@@ -157,4 +157,25 @@ export class ExecutiveWorkspaceController {
 			data: this.executive.listActionItems(orgId, { actorId, role }),
 		};
 	}
+
+	@Get("digest")
+	@SetMetadata(EXECUTIVE_WORKSPACE_PERMISSION, "executive.read")
+	async digest(@Param("orgId", new ParseUUIDPipe()) orgId: string,
+		@Query("cycleId") cycleId?: string) {
+		return { data: this.executive.getExecutiveDigest(orgId, { cycleId }) };
+	}
+
+	@Post("ask")
+	@SetMetadata(EXECUTIVE_WORKSPACE_PERMISSION, "executive.read")
+	async ask(@Param("orgId", new ParseUUIDPipe()) orgId: string,
+		@Body() body: { question: string; cycleId?: string }) {
+		return { data: this.executive.askMetrics(orgId, body) };
+	}
+
+	@Get("prioritized-inbox")
+	@SetMetadata(EXECUTIVE_WORKSPACE_PERMISSION, "executive.read")
+	async prioritizedInbox(@Param("orgId", new ParseUUIDPipe()) orgId: string,
+		@Query("actorId") actorId?: string, @Query("role") role?: string) {
+		return { data: this.executive.prioritizedInbox(orgId, { actorId, role }) };
+	}
 }

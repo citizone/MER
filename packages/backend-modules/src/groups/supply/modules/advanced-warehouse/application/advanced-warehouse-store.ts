@@ -2,6 +2,7 @@ import type {
 	BinAssignment,
 	CountSession,
 	PickTask,
+	PickWave,
 	PutawaySuggestion,
 	StorageBin,
 	WarehouseZone,
@@ -36,6 +37,10 @@ export interface AdvancedWarehouseStore {
 		sessionId: string,
 	): CountSession | undefined;
 	/** Next per-tenant cycle count sequence (1-based). */
+	insertPickWave(wave: PickWave): void;
+	updatePickWave(wave: PickWave): void;
+	listPickWaves(tenantId: string): PickWave[];
+	findPickWave(tenantId: string, waveId: string): PickWave | undefined;
 	nextCountSequence(tenantId: string): number;
 }
 
@@ -52,6 +57,7 @@ export class InMemoryAdvancedWarehouseStore implements AdvancedWarehouseStore {
 	private readonly pickTasks = new Map<string, PickTask[]>();
 	private readonly countSessions = new Map<string, CountSession[]>();
 	private readonly sequences = new Map<string, number>();
+	private readonly pickWaves = new Map<string, PickWave[]>();
 
 	private push<T>(map: Map<string, T[]>, tenantId: string, row: T): void {
 		const key = tenantKey(tenantId);
@@ -144,5 +150,12 @@ export class InMemoryAdvancedWarehouseStore implements AdvancedWarehouseStore {
 		const next = (this.sequences.get(key) ?? 0) + 1;
 		this.sequences.set(key, next);
 		return next;
+	}
+
+	insertPickWave(wave: PickWave): void { this.push(this.pickWaves, wave.tenantId, wave); }
+	updatePickWave(wave: PickWave): void { this.replace(this.pickWaves, wave.tenantId, wave); }
+	listPickWaves(tenantId: string): PickWave[] { return this.all(this.pickWaves, tenantId); }
+	findPickWave(tenantId: string, waveId: string): PickWave | undefined {
+		return this.listPickWaves(tenantId).find((w) => w.id === waveId);
 	}
 }

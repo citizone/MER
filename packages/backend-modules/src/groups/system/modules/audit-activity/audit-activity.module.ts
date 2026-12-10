@@ -11,6 +11,7 @@ import {
 	QueryAuditLogs,
 } from "./application/query-audit-log";
 import { AuditLogsController } from "./presentation/http/audit-logs.controller";
+import { Up26AuditService } from "./application/up26-audit.service";
 
 /**
  * Owns the shared AuditStore instance for the API process: modules that
@@ -53,11 +54,20 @@ import { AuditLogsController } from "./presentation/http/audit-logs.controller";
 			useFactory: (store: AuditStore) => new GetAuditEvent(store),
 		},
 		{
+			provide: Up26AuditService,
+			inject: [AuditStore, InMemoryAlertSink],
+			useFactory: (store: AuditStore, sink: InMemoryAlertSink) =>
+				registerPersistentStore(
+					"audit-activity:Up26AuditService",
+					new Up26AuditService(store, sink),
+				),
+		},
+		{
 			provide: ListAuditAlerts,
 			inject: [InMemoryAlertSink],
 			useFactory: (sink: InMemoryAlertSink) => new ListAuditAlerts(sink),
 		},
 	],
-	exports: [AuditStore, InMemoryAlertSink],
+	exports: [AuditStore, InMemoryAlertSink, Up26AuditService],
 })
 export class AuditActivityModule {}

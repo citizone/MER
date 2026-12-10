@@ -15,3 +15,4 @@ export type {
 	IntercompanyTransactionType,
 } from "./domain/multi-company";
 export { MULTI_COMPANY_PERMISSION } from "./presentation/http/permission";
+export { MultiCompanyUp26Service } from "./application/up26-p1.service";

@@ -18,6 +18,8 @@ import type {
 	MetricKey,
 	ScheduledReport,
 } from "../../domain/reporting-alerts";
+import { Up26ReportingService } from "../../application/up26-reporting.service";
+import type { AlertTask } from "../../application/up26-reporting.service";
 import { REPORTING_ALERTS_PERMISSION } from "./permission";
 
 interface ActorBody {
@@ -36,6 +38,8 @@ export class ReportingAlertsController {
 	constructor(
 		@Inject(ReportingAlertsService)
 		private readonly reporting: ReportingAlertsService,
+		@Inject(Up26ReportingService)
+		private readonly up26: Up26ReportingService,
 	) {}
 
 	// ── Definitions & catalog ──────────────────────────────────────────
@@ -57,11 +61,9 @@ export class ReportingAlertsController {
 		} & ActorBody,
 	) {
 		return {
-			data: this.reporting.createDefinition(
-				orgId,
-				body,
-				{ actorId: body.actorId },
-			),
+			data: this.reporting.createDefinition(orgId, body, {
+				actorId: body.actorId,
+			}),
 		};
 	}
 
@@ -80,7 +82,9 @@ export class ReportingAlertsController {
 				{
 					category,
 					dashboard:
-						dashboard === undefined ? undefined : dashboard === "true",
+						dashboard === undefined
+							? undefined
+							: dashboard === "true",
 				},
 				{ page, pageSize },
 			),
@@ -110,7 +114,8 @@ export class ReportingAlertsController {
 			windowDays: number;
 			dashboard: boolean;
 			active: boolean;
-		}> & ActorBody,
+		}> &
+			ActorBody,
 	) {
 		return {
 			data: this.reporting.updateDefinition(orgId, definitionId, body, {
@@ -253,7 +258,8 @@ export class ReportingAlertsController {
 			recipients: string[];
 			nextRunAt: number;
 			active: boolean;
-		}> & ActorBody,
+		}> &
+			ActorBody,
 	) {
 		return {
 			data: this.reporting.updateSchedule(orgId, scheduleId, body, {
@@ -327,7 +333,8 @@ export class ReportingAlertsController {
 			recipients: string[];
 			cooldownMinutes: number;
 			active: boolean;
-		}> & ActorBody,
+		}> &
+			ActorBody,
 	) {
 		return {
 			data: this.reporting.updateRule(orgId, ruleId, body, {
@@ -477,5 +484,78 @@ export class ReportingAlertsController {
 		@Param("orgId", new ParseUUIDPipe()) orgId: string,
 	) {
 		return { data: this.reporting.getSuggestionQuality(orgId) };
+	}
+
+	// ── DATA-UP26 ─────────────────────────────────────────────────────
+
+	@Post("digests/run")
+	@SetMetadata(REPORTING_ALERTS_PERMISSION, "reporting.act")
+	async runDigest(
+		@Param("orgId", new ParseUUIDPipe()) orgId: string,
+		@Body() body: Parameters<Up26ReportingService["runDigest"]>[1],
+	) {
+		return { data: this.up26.runDigest(orgId, body ?? {}) };
+	}
+
+	@Get("digests")
+	@SetMetadata(REPORTING_ALERTS_PERMISSION, "reporting.read")
+	async listDigests(@Param("orgId", new ParseUUIDPipe()) orgId: string) {
+		return { data: this.up26.listDigests(orgId) };
+	}
+
+	@Post("alerts/instances/:instanceId/assign")
+	@SetMetadata(REPORTING_ALERTS_PERMISSION, "reporting.act")
+	async assignAlertTask(
+		@Param("orgId", new ParseUUIDPipe()) orgId: string,
+		@Param("instanceId", new ParseUUIDPipe()) instanceId: string,
+		@Body()
+		body: Parameters<Up26ReportingService["assignAlertTask"]>[2] &
+			ActorBody,
+	) {
+		return {
+			data: this.up26.assignAlertTask(orgId, instanceId, body, {
+				actorId: body.actorId,
+			}),
+		};
+	}
+
+	@Get("alert-tasks")
+	@SetMetadata(REPORTING_ALERTS_PERMISSION, "reporting.read")
+	async listAlertTasks(
+		@Param("orgId", new ParseUUIDPipe()) orgId: string,
+		@Query("assigneeId") assigneeId?: string,
+		@Query("status") status?: AlertTask["status"],
+	) {
+		return {
+			data: this.up26.listAlertTasks(orgId, { assigneeId, status }),
+		};
+	}
+
+	@Post("alert-tasks/:taskId/complete")
+	@SetMetadata(REPORTING_ALERTS_PERMISSION, "reporting.act")
+	async completeAlertTask(
+		@Param("orgId", new ParseUUIDPipe()) orgId: string,
+		@Param("taskId", new ParseUUIDPipe()) taskId: string,
+		@Body() body: ActorBody = {},
+	) {
+		return {
+			data: this.up26.completeAlertTask(orgId, taskId, {
+				actorId: body?.actorId,
+			}),
+		};
+	}
+
+	@Get("revenue/root-cause")
+	@SetMetadata(REPORTING_ALERTS_PERMISSION, "reporting.read")
+	async revenueRootCause(
+		@Param("orgId", new ParseUUIDPipe()) orgId: string,
+		@Query("windowDays") windowDays?: string,
+	) {
+		return {
+			data: this.up26.revenueRootCause(orgId, {
+				windowDays:
+					windowDays === undefined ? undefined : Number(windowDays),
+			}),
+		};
 	}
 }

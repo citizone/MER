@@ -9,6 +9,13 @@ export {
   type SearchProvider,
 } from "./application/search-provider";
 export { PlatformSeoVisibilityService } from "./application/platform-seo-visibility.service";
+export { PlatformSeoHealthService } from "./application/platform-seo-health.service";
+export type {
+  PlatformSeoHealthServiceDeps,
+  ProvisionPageInput,
+  ProvisionPageResult,
+  SearchSnapshotRowInput,
+} from "./application/platform-seo-health.service";
 export {
   InMemoryPlatformSeoVisibilityStore,
   type PlatformSeoVisibilityStore,
@@ -33,3 +40,4 @@ export * from "./domain/sitemap";
 export * from "./domain/json-ld";
 export * from "./domain/audit";
 export * from "./domain/linking";
+export * from "./domain/search-health";

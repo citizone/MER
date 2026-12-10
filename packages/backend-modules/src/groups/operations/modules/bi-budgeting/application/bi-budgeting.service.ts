@@ -249,6 +249,8 @@ export class BiBudgetingService {
 		input: {
 			accountCode: string;
 			category?: string;
+			branchId?: string;
+			departmentId?: string;
 			amount: number;
 			note?: string;
 		},
@@ -271,7 +273,14 @@ export class BiBudgetingService {
 		this.deps.accounting?.getAccount(tenantId, accountCode);
 		const duplicate = this.store
 			.listLines(tenantId, budgetId)
-			.some((line) => line.accountCode === accountCode);
+			.some(
+				(line) =>
+					line.accountCode === accountCode &&
+					(line.branchId ?? undefined) ===
+						(input.branchId ?? undefined) &&
+					(line.departmentId ?? undefined) ===
+						(input.departmentId ?? undefined),
+			);
 		if (duplicate) {
 			throw new ApiError(
 				"BUDGET_LINE_EXISTS",
@@ -286,6 +295,8 @@ export class BiBudgetingService {
 			budgetId,
 			accountCode,
 			category: input.category,
+			branchId: input.branchId,
+			departmentId: input.departmentId,
 			amount: assertAmount(input.amount, "amount"),
 			note: input.note,
 			createdAt: now,

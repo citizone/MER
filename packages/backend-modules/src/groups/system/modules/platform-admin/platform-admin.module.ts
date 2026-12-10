@@ -8,6 +8,7 @@ import { InMemoryPlatformTenantStore } from "./application/platform-tenant-store
 import { PlatformAdminService } from "./application/platform-admin.service";
 import { PlatformAdminController } from "./presentation/http/platform-admin.controller";
 import { TenantBrandingController } from "./presentation/http/tenant-branding.controller";
+import { TenantSupportController } from "./presentation/http/tenant-support.controller";
 
 /**
  * Platform administration (CORE-01 + CORE-06). A dedicated module —
@@ -22,7 +23,11 @@ import { TenantBrandingController } from "./presentation/http/tenant-branding.co
  */
 @Module({
 	imports: [AuditActivityModule, UserAccountsModule],
-	controllers: [PlatformAdminController, TenantBrandingController],
+	controllers: [
+		PlatformAdminController,
+		TenantBrandingController,
+		TenantSupportController,
+	],
 	providers: [
 		{
 			provide: InMemoryPlatformTenantStore,

@@ -1,4 +1,4 @@
-import { ApiError, paginate, parsePageQuery } from "@mer/backend-platform";
+import { ApiError, assertNumber, paginate, parsePageQuery } from "@mer/backend-platform";
 import type { PaginatedResult } from "@mer/backend-platform";
 import {
 	buildCategoryBreadcrumb,
@@ -19,7 +19,7 @@ import {
 	robotsForPage,
 } from "../domain/metadata";
 import type { PageMetadata } from "../domain/metadata";
-import { generateGoogleMerchantFeed } from "../domain/merchant-feed";
+import { generateGoogleMerchantFeed, validateMerchantItem } from "../domain/merchant-feed";
 import type { MerchantFeedResult } from "../domain/merchant-feed";
 import type {
 	PublishStatus,
@@ -36,6 +36,7 @@ import type { GeneratedSitemaps } from "../domain/sitemap";
 import { isTagIndexable } from "../domain/tag";
 import type { Tag, TagStore } from "../domain/tag";
 import { runSeoAudit } from "../domain/audit";
+import type { GscMetrics } from "../domain/audit";
 import type { SeoAuditReport } from "../domain/audit";
 import {
 	InMemoryLandingPageStore,
@@ -934,5 +935,124 @@ export class ProductSeoService {
 				generatedAt: this.now(),
 			},
 		);
+	}
+
+	// ── SEO-UP26-P1: bulk metadata, traffic alerts, feed auto-fix ──────
+
+	/** Tự soạn tiêu đề/mô tả chuẩn tìm kiếm hàng loạt từ dữ liệu sản phẩm thật. */
+	bulkGenerateSeoMetadata(
+		tenantId: string,
+		input: { productIds?: string[]; overwrite?: boolean } = {},
+	) {
+		const categories = new Map(
+			this.categories.listByTenant(tenantId).map((c) => [c.id, c.name]),
+		);
+		const clamp = (text: string, limit: number) => {
+			const clean = text.replace(/\s+/g, " ").trim();
+			if (clean.length <= limit) return clean;
+			const cut = clean.slice(0, limit - 1);
+			const at = cut.lastIndexOf(" ");
+			return `${(at > 20 ? cut.slice(0, at) : cut).trim()}…`;
+		};
+		const results: {
+			productId: string; slug: string; seoTitle: string;
+			seoDescription: string; changed: boolean;
+		}[] = [];
+		for (const product of this.products.listByTenant(tenantId)) {
+			if (input.productIds && !input.productIds.includes(product.id)) continue;
+			const category = product.categoryIds
+				.map((id) => categories.get(id)).find(Boolean);
+			const title = clamp(
+				[product.name, product.brand, category].filter(Boolean).join(" | "), 60);
+			const priceText = product.price.amount > 0
+				? `Giá ${formatPrice(product.price.amount, product.price.currency)}.` : "";
+			const description = clamp(
+				[product.description?.trim() ||
+					`${product.name}${product.brand ? ` chính hãng ${product.brand}` : ""}${category ? ` thuộc nhóm ${category}` : ""}.`,
+				 priceText, product.availability === "in_stock" ? "Còn hàng, giao nhanh." : ""]
+					.filter(Boolean).join(" "), 160);
+			const changed = Boolean(input.overwrite) ||
+				!product.seoTitle?.trim() || !product.seoDescription?.trim();
+			if (changed) {
+				if (input.overwrite || !product.seoTitle?.trim()) product.seoTitle = title;
+				if (input.overwrite || !product.seoDescription?.trim())
+					product.seoDescription = description;
+				product.updatedAt = this.now();
+				this.products.upsert(product);
+			}
+			results.push({ productId: product.id, slug: product.slug,
+				seoTitle: product.seoTitle ?? title,
+				seoDescription: product.seoDescription ?? description, changed });
+		}
+		return { generatedAt: this.now(), total: results.length,
+			changed: results.filter((r) => r.changed).length, results };
+	}
+
+	/**
+	 * Cảnh báo mất thứ hạng/lưu lượng: so hai kỳ số liệu Search Console.
+	 * Seam: số liệu do tích hợp Search Console (đối tác Google) cấp vào;
+	 * module không tự gọi Google khi chưa có tài khoản/quyền thật.
+	 */
+	detectSeoTrafficAlerts(
+		_tenantId: string,
+		input: { current: GscMetrics[]; previous: GscMetrics[];
+			clickDropPct?: number; positionDrop?: number },
+	) {
+		if (!Array.isArray(input?.current) || !Array.isArray(input?.previous))
+			throw new ApiError("VALIDATION_FAILED", "current và previous phải là mảng số liệu", 400);
+		const clickDropPct = input.clickDropPct === undefined ? 30
+			: assertNumber(input.clickDropPct, "clickDropPct", { min: 0, max: 100 });
+		const positionDrop = input.positionDrop === undefined ? 3
+			: assertNumber(input.positionDrop, "positionDrop", { min: 0 });
+		const before = new Map(input.previous.map((r) => [r.page, r]));
+		const alerts = [];
+		for (const row of input.current) {
+			const prev = before.get(row.page);
+			if (!prev) continue;
+			const clickChangePct = prev.clicks > 0
+				? Math.round(((row.clicks - prev.clicks) / prev.clicks) * 10000) / 100 : 0;
+			const positionChange = Math.round((row.position - prev.position) * 100) / 100;
+			const reasons: string[] = [];
+			if (clickChangePct <= -clickDropPct) reasons.push(`lượt nhấp giảm ${Math.abs(clickChangePct)}%`);
+			if (positionChange >= positionDrop) reasons.push(`thứ hạng tụt ${positionChange} bậc`);
+			if (reasons.length)
+				alerts.push({ page: row.page, severity: clickChangePct <= -50 || positionChange >= 10 ? "critical" : "warning",
+					clicks: row.clicks, previousClicks: prev.clicks, clickChangePct,
+					position: row.position, previousPosition: prev.position, positionChange, reasons });
+		}
+		return { generatedAt: this.now(), source: "search-console-seam",
+			partnerStatus: "awaiting-google-search-console-account", alerts };
+	}
+
+	/** Tự sửa lỗi dữ liệu gửi sàn/kênh quảng cáo sửa được từ dữ liệu sẵn có. */
+	autoFixFeedData(tenantId: string, input: { productIds?: string[] } = {}) {
+		const results = [];
+		for (const product of this.products.listByTenant(tenantId)) {
+			if (product.status !== "published") continue;
+			if (input.productIds && !input.productIds.includes(product.id)) continue;
+			const errorsBefore = validateMerchantItem(product);
+			const fixes: string[] = [];
+			if (!product.slug?.trim() && product.name.trim()) {
+				product.slug = ensureUniqueSlug(slugifyVietnamese(product.name),
+					(slug) => this.products.slugExists(tenantId, slug, product.id));
+				fixes.push("slug");
+			}
+			if (!(product.description ?? product.seoDescription)?.trim() && product.name.trim()) {
+				product.seoDescription = `${product.name}${product.brand ? ` ${product.brand}` : ""} — mã ${product.sku}.`;
+				fixes.push("description");
+			}
+			if (!product.price.currency?.trim()) { product.price.currency = "VND"; fixes.push("currency"); }
+			if (!product.gtin?.trim() && !product.mpn?.trim() && product.sku?.trim()) {
+				product.mpn = product.sku.trim(); fixes.push("mpn-from-sku");
+			}
+			for (const image of product.images)
+				if (!image.alt?.trim()) { image.alt = product.name; fixes.push("image-alt"); break; }
+			if (fixes.length) { product.updatedAt = this.now(); this.products.upsert(product); }
+			results.push({ productId: product.id, slug: product.slug, fixes,
+				errorsBefore, errorsAfter: validateMerchantItem(product) });
+		}
+		return { generatedAt: this.now(), total: results.length,
+			fixed: results.filter((r) => r.fixes.length).length,
+			stillInvalid: results.filter((r) => r.errorsAfter.length).length, results };
 	}
 }

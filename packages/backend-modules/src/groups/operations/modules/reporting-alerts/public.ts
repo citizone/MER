@@ -35,3 +35,8 @@ export type {
 	SuggestionQuality,
 } from "./domain/reporting-alerts";
 export { REPORTING_ALERTS_PERMISSION } from "./presentation/http/permission";
+export { Up26ReportingService } from "./application/up26-reporting.service";
+export type {
+	AlertTask,
+	ReportDigest,
+} from "./application/up26-reporting.service";

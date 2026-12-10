@@ -8,6 +8,7 @@ import { CatalogInventoryModule } from "../catalog-inventory/catalog-inventory.m
 import { CatalogInventoryService } from "../catalog-inventory/application/catalog-inventory.service";
 import { InMemoryLogisticsStore } from "./application/logistics-store";
 import { LogisticsService } from "./application/logistics.service";
+import { LogisticsUp26Service } from "./application/up26-p1.service";
 import { LogisticsController } from "./presentation/http/logistics.controller";
 
 /**
@@ -62,7 +63,15 @@ import { LogisticsController } from "./presentation/http/logistics.controller";
 					deliveryCod,
 				}),
 		},
+		{
+			provide: LogisticsUp26Service,
+			inject: [InMemoryLogisticsStore, LogisticsService],
+			useFactory: (
+				store: InMemoryLogisticsStore,
+				main: LogisticsService,
+			) => new LogisticsUp26Service(store, main),
+		},
 	],
-	exports: [LogisticsService, InMemoryLogisticsStore],
+	exports: [LogisticsService, LogisticsUp26Service, InMemoryLogisticsStore],
 })
 export class LogisticsFulfilmentModule {}

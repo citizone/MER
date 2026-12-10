@@ -8,6 +8,7 @@ import {
 	ParseUUIDPipe,
 	Patch,
 	Post,
+	Put,
 	Query,
 	SetMetadata,
 } from "@nestjs/common";
@@ -19,6 +20,7 @@ import type {
 	RoleName,
 } from "../../domain/account";
 import { UserAccountsService } from "../../application/user-accounts.service";
+import { Up26AccountsService } from "../../application/up26-accounts.service";
 import { USER_ACCOUNTS_PERMISSION } from "./permission";
 
 interface InviteBody {
@@ -74,6 +76,8 @@ export class UserAccountsController {
 	constructor(
 		@Inject(UserAccountsService)
 		private readonly accounts: UserAccountsService,
+		@Inject(Up26AccountsService)
+		private readonly up26: Up26AccountsService,
 	) {}
 
 	@Get()
@@ -500,5 +504,144 @@ export class UserAccountsController {
 				),
 			},
 		};
+	}
+
+	// ── CORE/USR-UP26 ─────────────────────────────────────────────────
+
+	@Get("role-templates")
+	@SetMetadata(USER_ACCOUNTS_PERMISSION, "user-accounts.read")
+	async listRoleTemplates() {
+		return { data: this.up26.listRoleTemplates() };
+	}
+
+	@Post("permissions/simulate")
+	@SetMetadata(USER_ACCOUNTS_PERMISSION, "user-accounts.read")
+	async simulatePermissions(
+		@Body() body: Parameters<Up26AccountsService["simulatePermissions"]>[0],
+	) {
+		return { data: this.up26.simulatePermissions(body ?? {}) };
+	}
+
+	@Post("auth/otp/request")
+	@SetMetadata(USER_ACCOUNTS_PERMISSION, "user-accounts.manage")
+	@SetMetadata(PUBLIC_ROUTE, true)
+	async requestLoginOtp(
+		@Param("orgId", new ParseUUIDPipe()) orgId: string,
+		@Body() body: { email: string },
+	) {
+		return { data: this.up26.requestLoginOtp(orgId, body?.email) };
+	}
+
+	@Post("auth/otp/verify")
+	@SetMetadata(USER_ACCOUNTS_PERMISSION, "user-accounts.manage")
+	@SetMetadata(PUBLIC_ROUTE, true)
+	async verifyLoginOtp(
+		@Param("orgId", new ParseUUIDPipe()) orgId: string,
+		@Body() body: Parameters<Up26AccountsService["verifyLoginOtp"]>[1],
+	) {
+		return { data: this.up26.verifyLoginOtp(orgId, body) };
+	}
+
+	@Put(":accountId/data-scope")
+	@SetMetadata(USER_ACCOUNTS_PERMISSION, "user-accounts.manage")
+	async setDataScope(
+		@Param("orgId", new ParseUUIDPipe()) orgId: string,
+		@Param("accountId", new ParseUUIDPipe()) accountId: string,
+		@Body() body: Parameters<Up26AccountsService["setDataScope"]>[2],
+	) {
+		return { data: this.up26.setDataScope(orgId, accountId, body ?? {}) };
+	}
+
+	@Get(":accountId/data-scope")
+	@SetMetadata(USER_ACCOUNTS_PERMISSION, "user-accounts.read")
+	async getDataScope(
+		@Param("orgId", new ParseUUIDPipe()) orgId: string,
+		@Param("accountId", new ParseUUIDPipe()) accountId: string,
+	) {
+		return { data: this.up26.getDataScope(orgId, accountId) };
+	}
+
+	@Post(":accountId/apply-role-template")
+	@SetMetadata(USER_ACCOUNTS_PERMISSION, "user-accounts.manage")
+	async applyRoleTemplate(
+		@Param("orgId", new ParseUUIDPipe()) orgId: string,
+		@Param("accountId", new ParseUUIDPipe()) accountId: string,
+		@Body() body: { templateId: string; actorId?: string },
+	) {
+		return {
+			data: this.up26.applyRoleTemplate(
+				orgId,
+				accountId,
+				body?.templateId,
+				body?.actorId,
+			),
+		};
+	}
+
+	@Post(":accountId/device-change/request")
+	@SetMetadata(USER_ACCOUNTS_PERMISSION, "user-accounts.manage")
+	async requestDeviceChange(
+		@Param("orgId", new ParseUUIDPipe()) orgId: string,
+		@Param("accountId", new ParseUUIDPipe()) accountId: string,
+		@Body() body: { newDeviceLabel: string },
+	) {
+		return { data: this.up26.requestDeviceChange(orgId, accountId, body) };
+	}
+
+	@Post(":accountId/device-change/confirm")
+	@SetMetadata(USER_ACCOUNTS_PERMISSION, "user-accounts.manage")
+	async confirmDeviceChange(
+		@Param("orgId", new ParseUUIDPipe()) orgId: string,
+		@Param("accountId", new ParseUUIDPipe()) accountId: string,
+		@Body() body: { code: string },
+	) {
+		return { data: this.up26.confirmDeviceChange(orgId, accountId, body) };
+	}
+
+	@Post(":accountId/passkeys/challenge")
+	@SetMetadata(USER_ACCOUNTS_PERMISSION, "user-accounts.manage")
+	async passkeyChallenge(
+		@Param("orgId", new ParseUUIDPipe()) orgId: string,
+		@Param("accountId", new ParseUUIDPipe()) accountId: string,
+	) {
+		return { data: this.up26.passkeyChallenge(orgId, accountId) };
+	}
+
+	@Post(":accountId/passkeys")
+	@SetMetadata(USER_ACCOUNTS_PERMISSION, "user-accounts.manage")
+	async registerPasskey(
+		@Param("orgId", new ParseUUIDPipe()) orgId: string,
+		@Param("accountId", new ParseUUIDPipe()) accountId: string,
+		@Body() body: Parameters<Up26AccountsService["registerPasskey"]>[2],
+	) {
+		return { data: this.up26.registerPasskey(orgId, accountId, body) };
+	}
+
+	@Get(":accountId/passkeys")
+	@SetMetadata(USER_ACCOUNTS_PERMISSION, "user-accounts.read")
+	async listPasskeys(
+		@Param("orgId", new ParseUUIDPipe()) orgId: string,
+		@Param("accountId", new ParseUUIDPipe()) accountId: string,
+	) {
+		return { data: this.up26.listPasskeys(orgId, accountId) };
+	}
+
+	@Get(":accountId/devices")
+	@SetMetadata(USER_ACCOUNTS_PERMISSION, "user-accounts.read")
+	async listDeviceSessions(
+		@Param("orgId", new ParseUUIDPipe()) orgId: string,
+		@Param("accountId", new ParseUUIDPipe()) accountId: string,
+	) {
+		return { data: this.up26.listDeviceSessions(orgId, accountId) };
+	}
+
+	@Post(":accountId/devices/revoke")
+	@SetMetadata(USER_ACCOUNTS_PERMISSION, "user-accounts.manage")
+	async revokeDevice(
+		@Param("orgId", new ParseUUIDPipe()) orgId: string,
+		@Param("accountId", new ParseUUIDPipe()) accountId: string,
+		@Body() body: { deviceLabel: string },
+	) {
+		return { data: this.up26.revokeDevice(orgId, accountId, body) };
 	}
 }

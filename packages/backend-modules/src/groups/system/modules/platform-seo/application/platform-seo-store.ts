@@ -14,6 +14,10 @@ import type {
   SlugRecord,
   UrlIndexRecord,
 } from "../domain/platform-seo";
+import type {
+  SearchHealthAlert,
+  SearchSnapshotRecord,
+} from "../domain/search-health";
 
 /**
  * Storage contract for platform-seo. It stores only the SEO
@@ -73,6 +77,16 @@ export interface PlatformSeoStore {
   insertAuditRun(run: SeoAuditRun): void;
   listAuditRuns(tenantId: string): SeoAuditRun[];
   findAuditRun(tenantId: string, auditId: string): SeoAuditRun | undefined;
+  // PSEO-UP26: imported search snapshots + health alerts.
+  insertSearchSnapshots(records: SearchSnapshotRecord[]): void;
+  listSearchSnapshots(tenantId: string): SearchSnapshotRecord[];
+  insertSearchHealthAlert(alert: SearchHealthAlert): void;
+  updateSearchHealthAlert(alert: SearchHealthAlert): void;
+  listSearchHealthAlerts(tenantId: string): SearchHealthAlert[];
+  findSearchHealthAlert(
+    tenantId: string,
+    alertId: string,
+  ): SearchHealthAlert | undefined;
 }
 
 export class InMemoryPlatformSeoStore implements PlatformSeoStore {
@@ -89,6 +103,8 @@ export class InMemoryPlatformSeoStore implements PlatformSeoStore {
   private readonly urlRecords = new Map<string, UrlIndexRecord>();
   private readonly searchMetrics = new Map<string, SearchMetricRecord>();
   private readonly auditRuns = new Map<string, SeoAuditRun>();
+  private readonly searchSnapshots: SearchSnapshotRecord[] = [];
+  private readonly searchHealthAlerts = new Map<string, SearchHealthAlert>();
 
   getSettings(tenantId: string): SeoSettings | undefined {
     return this.settings.get(tenantId);
@@ -287,5 +303,38 @@ export class InMemoryPlatformSeoStore implements PlatformSeoStore {
   findAuditRun(tenantId: string, auditId: string): SeoAuditRun | undefined {
     const run = this.auditRuns.get(auditId);
     return run && run.tenantId === tenantId ? run : undefined;
+  }
+
+  insertSearchSnapshots(records: SearchSnapshotRecord[]): void {
+    this.searchSnapshots.push(...records);
+  }
+
+  listSearchSnapshots(tenantId: string): SearchSnapshotRecord[] {
+    return this.searchSnapshots.filter(
+      (record) => record.tenantId === tenantId,
+    );
+  }
+
+  insertSearchHealthAlert(alert: SearchHealthAlert): void {
+    this.searchHealthAlerts.set(alert.id, alert);
+  }
+
+  updateSearchHealthAlert(alert: SearchHealthAlert): void {
+    if (this.searchHealthAlerts.has(alert.id))
+      this.searchHealthAlerts.set(alert.id, alert);
+  }
+
+  listSearchHealthAlerts(tenantId: string): SearchHealthAlert[] {
+    return [...this.searchHealthAlerts.values()]
+      .filter((alert) => alert.tenantId === tenantId)
+      .sort((a, b) => b.createdAt - a.createdAt);
+  }
+
+  findSearchHealthAlert(
+    tenantId: string,
+    alertId: string,
+  ): SearchHealthAlert | undefined {
+    const alert = this.searchHealthAlerts.get(alertId);
+    return alert && alert.tenantId === tenantId ? alert : undefined;
   }
 }

@@ -2,6 +2,7 @@ import { randomUUID } from "node:crypto";
 import {
 	ApiError,
 	assertNonEmptyString,
+	assertNumber as assertValidNumber,
 	createCorrelationId,
 	paginate,
 	parsePageQuery,
@@ -14,9 +15,12 @@ import { AccountingService } from "../../../../finance/modules/accounting/public
 import type { SalesPaymentMethod } from "../../../../finance/modules/accounting/public";
 import type {
 	Booking,
+	BookingLink,
 	BookingReminder,
 	BookingStatus,
 	ServiceOffering,
+	ServiceReview,
+	TreatmentCard,
 } from "../domain/services-booking";
 import type { ServicesBookingStore } from "./services-booking-store";
 
@@ -681,6 +685,105 @@ export class ServicesBookingService {
 				);
 			}
 		}
+	}
+
+
+	// ── SVC-UP26-P1 ────────────────────────────────────────────────────
+
+	createBookingLink(tenantId: string, input: { serviceId: string; employeeId?: string }) {
+		const offering = this.getOffering(tenantId, input.serviceId);
+		const link: BookingLink = { id: randomUUID(), tenantId, serviceId: offering.id,
+			employeeId: input.employeeId, token: randomUUID().replace(/-/g, ""),
+			active: true, createdAt: Date.now() };
+		this.store.insertBookingLink(link);
+		const path = `/book/${link.token}`;
+		return { ...link, path, qrPayload: path };
+	}
+
+	/** Đặt lịch online 24/7 qua liên kết/QR — dùng chung guard trùng lịch. */
+	bookViaLink(tenantId: string, token: string,
+		input: { employeeId?: string; customerId?: string; startsAt: number; notes?: string },
+		options: CallOptions = {}) {
+		const link = this.store.listBookingLinks(tenantId).find((l) => l.token === token && l.active);
+		if (!link) throw new ApiError("BOOKING_LINK_NOT_FOUND", "Liên kết đặt lịch không hợp lệ", 404);
+		const employeeId = input.employeeId ?? link.employeeId;
+		if (!employeeId) throw new ApiError("VALIDATION_FAILED", "Cần chọn kỹ thuật viên", 400);
+		return this.createBooking(tenantId, { serviceId: link.serviceId, employeeId,
+			customerId: input.customerId, startsAt: input.startsAt, notes: input.notes }, options);
+	}
+
+	createTreatmentCard(tenantId: string, input: { customerId: string; serviceId: string;
+		totalSessions: number; price: number; expiresAt?: number }) {
+		this.getOffering(tenantId, input.serviceId);
+		const card: TreatmentCard = { id: randomUUID(), tenantId,
+			customerId: assertNonEmptyString(input.customerId, "customerId"),
+			serviceId: input.serviceId,
+			totalSessions: assertPositiveInt(input.totalSessions, "totalSessions"),
+			usedSessions: 0, price: assertMoney(input.price, "price"),
+			expiresAt: input.expiresAt, createdAt: Date.now(), updatedAt: Date.now() };
+		this.store.insertTreatmentCard(card);
+		return { ...card, remainingSessions: card.totalSessions };
+	}
+
+	redeemTreatmentSession(tenantId: string, cardId: string) {
+		const card = this.store.findTreatmentCard(tenantId, cardId);
+		if (!card) throw new ApiError("CARD_NOT_FOUND", "Treatment card not found", 404);
+		if (card.expiresAt && card.expiresAt < Date.now())
+			throw new ApiError("CARD_EXPIRED", "Thẻ liệu trình đã hết hạn", 409);
+		if (card.usedSessions >= card.totalSessions)
+			throw new ApiError("CARD_EXHAUSTED", "Thẻ liệu trình đã hết buổi", 409);
+		const updated = { ...card, usedSessions: card.usedSessions + 1, updatedAt: Date.now() };
+		this.store.updateTreatmentCard(updated);
+		return { ...updated, remainingSessions: updated.totalSessions - updated.usedSessions };
+	}
+
+	/** Khách xem buổi còn lại của các thẻ của mình. */
+	listCustomerTreatmentCards(tenantId: string, customerId: string) {
+		return this.store.listTreatmentCards(tenantId)
+			.filter((c) => c.customerId === customerId)
+			.map((c) => ({ ...c, remainingSessions: c.totalSessions - c.usedSessions }));
+	}
+
+	/** Hoa hồng kỹ thuật viên tự tính từ booking đã hoàn thành. */
+	technicianCommissions(tenantId: string,
+		input: { from?: number; to?: number; ratePct: number }) {
+		const ratePct = assertValidNumber(input.ratePct, "ratePct", { min: 0, max: 100 });
+		const byEmployee = new Map<string, { employeeId: string; bookings: number; revenue: number; commission: number }>();
+		for (const b of this.store.listBookings(tenantId)) {
+			if (b.status !== "done") continue;
+			const at = b.completedAt ?? b.startsAt;
+			if (input.from && at < input.from) continue;
+			if (input.to && at >= input.to) continue;
+			const row = byEmployee.get(b.employeeId) ?? { employeeId: b.employeeId, bookings: 0, revenue: 0, commission: 0 };
+			row.bookings += 1; row.revenue += b.price;
+			row.commission += Math.round(b.price * ratePct / 100);
+			byEmployee.set(b.employeeId, row);
+		}
+		return { ratePct, rows: [...byEmployee.values()].sort((a, b) => b.commission - a.commission) };
+	}
+
+	createServiceReview(tenantId: string, bookingId: string,
+		input: { score: number; comment?: string }): ServiceReview {
+		const booking = this.getBooking(tenantId, bookingId);
+		if (booking.status !== "done")
+			throw new ApiError("BOOKING_NOT_DONE", "Chỉ đánh giá sau khi hoàn thành dịch vụ", 409);
+		if (this.store.listReviews(tenantId).some((r) => r.bookingId === bookingId))
+			throw new ApiError("REVIEW_EXISTS", "Booking đã được đánh giá", 409);
+		const review: ServiceReview = { id: randomUUID(), tenantId, bookingId,
+			serviceId: booking.serviceId, employeeId: booking.employeeId,
+			customerId: booking.customerId,
+			score: assertValidNumber(input.score, "score", { min: 1, max: 5, integer: true }),
+			comment: input.comment?.trim() || undefined, createdAt: Date.now() };
+		this.store.insertReview(review);
+		return review;
+	}
+
+	reviewSummary(tenantId: string) {
+		const reviews = this.store.listReviews(tenantId);
+		return { total: reviews.length,
+			averageScore: reviews.length
+				? Math.round((reviews.reduce((a, r) => a + r.score, 0) / reviews.length) * 100) / 100 : null,
+			reviews };
 	}
 
 	private audit(

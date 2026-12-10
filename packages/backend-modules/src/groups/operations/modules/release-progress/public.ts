@@ -10,14 +10,25 @@ export {
 	GATE_TEMPLATES,
 	compareSnapshots,
 	computeProgress,
+	computeScorecard,
+	scoreGate,
 } from "./domain/release-progress";
 export type {
+	CanaryRollout,
+	CanaryStatus,
 	GateDeviation,
+	GateScore,
+	GateScoreCheck,
 	GateStatus,
 	GateTemplate,
 	Release,
+	ReleaseChange,
+	ReleaseChangeKind,
+	ReleaseChangelog,
 	ReleaseGate,
 	ReleaseProgress,
+	ReleaseScorecard,
+	ReleaseScoreVerdict,
 	ReleaseStatus,
 } from "./domain/release-progress";
 export { RELEASE_PROGRESS_PERMISSION } from "./presentation/http/permission";

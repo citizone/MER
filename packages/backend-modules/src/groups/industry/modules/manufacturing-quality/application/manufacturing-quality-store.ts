@@ -103,4 +103,38 @@ export class InMemoryManufacturingQualityStore implements ManufacturingQualitySt
 		this.sequences.set(key, next);
 		return next;
 	}
+
+	/** UP26 P1 records (journeys, seams, batches) kept in this store so
+	 * the snapshot persistence layer durably saves them with the module. */
+	private readonly up26Records = new Map<string, unknown[]>();
+
+	up26List<T>(tenantId: string, kind: string): T[] {
+		return [
+			...((this.up26Records.get(
+				`${tenantId.trim().toLowerCase()}|${kind}`,
+			) ?? []) as T[]),
+		];
+	}
+
+	up26Insert<T>(tenantId: string, kind: string, row: T): T {
+		const key = `${tenantId.trim().toLowerCase()}|${kind}`;
+		const list = this.up26Records.get(key) ?? [];
+		list.push(row);
+		this.up26Records.set(key, list);
+		return row;
+	}
+
+	up26Update<T extends { id: string }>(
+		tenantId: string,
+		kind: string,
+		row: T,
+	): T {
+		const key = `${tenantId.trim().toLowerCase()}|${kind}`;
+		const list = (this.up26Records.get(key) ?? []) as T[];
+		const index = list.findIndex((entry) => entry.id === row.id);
+		if (index >= 0) list[index] = row;
+		else list.push(row);
+		this.up26Records.set(key, list as unknown[]);
+		return row;
+	}
 }

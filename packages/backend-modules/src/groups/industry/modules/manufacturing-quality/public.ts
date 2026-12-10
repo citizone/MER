@@ -17,3 +17,4 @@ export type {
 	QualityDisposition,
 } from "./domain/manufacturing-quality";
 export { MANUFACTURING_QUALITY_PERMISSION } from "./presentation/http/permission";
+export { ManufacturingUp26Service } from "./application/up26-p1.service";

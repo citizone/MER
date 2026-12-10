@@ -4,6 +4,7 @@ import { OutboxStore } from "@mer/backend-platform/src/events/outbox";
 import { AuditActivityModule } from "../../../system/modules/audit-activity/audit-activity.module";
 import { InMemoryDocumentsApprovalsStore } from "./application/documents-approvals-store";
 import { DocumentsApprovalsService } from "./application/documents-approvals.service";
+import { DocumentsUp26Service } from "./application/up26-p1.service";
 import { DocumentsApprovalsController } from "./presentation/http/documents-approvals.controller";
 
 /**
@@ -41,7 +42,22 @@ import { DocumentsApprovalsController } from "./presentation/http/documents-appr
 				outbox: OutboxStore,
 			) => new DocumentsApprovalsService(store, { audit, outbox }),
 		},
+		{
+			provide: DocumentsUp26Service,
+			inject: [
+				InMemoryDocumentsApprovalsStore,
+				DocumentsApprovalsService,
+			],
+			useFactory: (
+				store: InMemoryDocumentsApprovalsStore,
+				main: DocumentsApprovalsService,
+			) => new DocumentsUp26Service(store, main),
+		},
 	],
-	exports: [DocumentsApprovalsService, InMemoryDocumentsApprovalsStore],
+	exports: [
+		DocumentsApprovalsService,
+		DocumentsUp26Service,
+		InMemoryDocumentsApprovalsStore,
+	],
 })
 export class DocumentsApprovalsModule {}

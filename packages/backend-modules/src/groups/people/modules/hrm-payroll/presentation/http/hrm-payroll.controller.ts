@@ -12,6 +12,7 @@ import {
 	SetMetadata,
 } from "@nestjs/common";
 import { HrmPayrollService } from "../../application/hrm-payroll.service";
+import { HrmUp26Service } from "../../application/up26-p1.service";
 import type { PayrollAdjustment } from "../../application/hrm-payroll.service";
 import type {
 	CandidateStage,
@@ -78,7 +79,100 @@ interface LeaveBody {
 export class HrmPayrollController {
 	constructor(
 		@Inject(HrmPayrollService) private readonly hrm: HrmPayrollService,
+		@Inject(HrmUp26Service) private readonly up26: HrmUp26Service,
 	) {}
+
+	@Post("attendance/sites")
+	@SetMetadata(HRM_PAYROLL_PERMISSION, "hrm-payroll.manage")
+	async up26RegisterSite(
+		@Param("orgId", new ParseUUIDPipe()) orgId: string,
+		@Body()
+		body: {
+			name: string;
+			latitude: number;
+			longitude: number;
+			radiusMeters?: number;
+		},
+	) {
+		return { data: this.up26.registerSite(orgId, body) };
+	}
+
+	@Get("attendance/sites")
+	@SetMetadata(HRM_PAYROLL_PERMISSION, "hrm-payroll.read")
+	async up26ListSites(@Param("orgId", new ParseUUIDPipe()) orgId: string) {
+		return { data: this.up26.listSites(orgId) };
+	}
+
+	@Get("attendance/sites/:siteId/qr-token")
+	@SetMetadata(HRM_PAYROLL_PERMISSION, "hrm-payroll.manage")
+	async up26QrToken(
+		@Param("orgId", new ParseUUIDPipe()) orgId: string,
+		@Param("siteId") siteId: string,
+	) {
+		return { data: this.up26.issueQrToken(orgId, siteId) };
+	}
+
+	@Post("attendance/punch")
+	@SetMetadata(HRM_PAYROLL_PERMISSION, "hrm-payroll.manage")
+	async up26Punch(
+		@Param("orgId", new ParseUUIDPipe()) orgId: string,
+		@Body()
+		body: {
+			employeeId: string;
+			date: string;
+			direction: string;
+			method: string;
+			siteId?: string;
+			qrToken?: string;
+			latitude?: number;
+			longitude?: number;
+			at?: number;
+		},
+	) {
+		return { data: this.up26.punch(orgId, body) };
+	}
+
+	@Post("attendance/face-punches/:punchId/provider-result")
+	@SetMetadata(HRM_PAYROLL_PERMISSION, "hrm-payroll.manage")
+	async up26FaceResult(
+		@Param("orgId", new ParseUUIDPipe()) orgId: string,
+		@Param("punchId") punchId: string,
+		@Body() body: { verified: boolean; providerRef?: string },
+	) {
+		return { data: this.up26.recordFaceResult(orgId, punchId, body) };
+	}
+
+	@Post("attendance/shift-day")
+	@SetMetadata(HRM_PAYROLL_PERMISSION, "hrm-payroll.read")
+	async up26ShiftDay(
+		@Param("orgId", new ParseUUIDPipe()) orgId: string,
+		@Body()
+		body: {
+			segments: { start: string; end: string }[];
+			standardMinutes?: number;
+		},
+	) {
+		return { data: this.up26.computeShiftDay(body) };
+	}
+
+	@Get("payroll-runs/:runId/payslips/:employeeId/explanation")
+	@SetMetadata(HRM_PAYROLL_PERMISSION, "hrm-payroll.read")
+	async up26PayslipExplanation(
+		@Param("orgId", new ParseUUIDPipe()) orgId: string,
+		@Param("runId") runId: string,
+		@Param("employeeId") employeeId: string,
+	) {
+		return { data: this.up26.payslipExplanation(orgId, runId, employeeId) };
+	}
+
+	@Get("payroll-runs/:runId/flow")
+	@SetMetadata(HRM_PAYROLL_PERMISSION, "hrm-payroll.read")
+	async up26PayrollFlow(
+		@Param("orgId", new ParseUUIDPipe()) orgId: string,
+		@Param("runId") runId: string,
+	) {
+		return { data: this.up26.payrollFlow(orgId, runId) };
+	}
 
 	/** GAP-20: the tenant's store organisation model. */
 	@Get("store-org-config")

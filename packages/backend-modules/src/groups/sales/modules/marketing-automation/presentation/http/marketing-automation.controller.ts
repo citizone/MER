@@ -11,6 +11,7 @@ import {
 	SetMetadata,
 } from "@nestjs/common";
 import { MarketingAutomationService } from "../../application/marketing-automation.service";
+import { MarketingUp26Service } from "../../application/up26-p1.service";
 import type {
 	BasketLine,
 	CampaignStatus,
@@ -68,7 +69,107 @@ export class MarketingAutomationController {
 	constructor(
 		@Inject(MarketingAutomationService)
 		private readonly marketing: MarketingAutomationService,
+		@Inject(MarketingUp26Service)
+		private readonly up26: MarketingUp26Service,
 	) {}
+
+	@Post("journeys")
+	@SetMetadata(MARKETING_AUTOMATION_PERMISSION, "marketing-automation.manage")
+	async up26CreateJourney(
+		@Param("orgId", new ParseUUIDPipe()) orgId: string,
+		@Body()
+		body: {
+			name: string;
+			trigger: string;
+			steps: { delayHours: number; channel: string; template: string }[];
+		},
+	) {
+		return { data: this.up26.createJourney(orgId, body) };
+	}
+
+	@Get("journeys")
+	@SetMetadata(MARKETING_AUTOMATION_PERMISSION, "marketing-automation.read")
+	async up26ListJourneys(@Param("orgId", new ParseUUIDPipe()) orgId: string) {
+		return { data: this.up26.listJourneys(orgId) };
+	}
+
+	@Post("journeys/trigger")
+	@SetMetadata(MARKETING_AUTOMATION_PERMISSION, "marketing-automation.manage")
+	async up26Trigger(
+		@Param("orgId", new ParseUUIDPipe()) orgId: string,
+		@Body()
+		body: {
+			trigger: string;
+			customerId: string;
+			consents?: Record<string, boolean>;
+			at?: number;
+		},
+	) {
+		return { data: this.up26.triggerJourney(orgId, body as never) };
+	}
+
+	@Post("journeys/run-due")
+	@SetMetadata(MARKETING_AUTOMATION_PERMISSION, "marketing-automation.manage")
+	async up26RunDue(
+		@Param("orgId", new ParseUUIDPipe()) orgId: string,
+		@Body() body: { at?: number },
+	) {
+		return { data: this.up26.runDueSteps(orgId, body?.at) };
+	}
+
+	@Post("messages/dispatch")
+	@SetMetadata(MARKETING_AUTOMATION_PERMISSION, "marketing-automation.manage")
+	async up26Dispatch(
+		@Param("orgId", new ParseUUIDPipe()) orgId: string,
+		@Body()
+		body: {
+			customerId: string;
+			channels: string[];
+			content: string;
+			dedupeKey: string;
+			consents?: Record<string, boolean>;
+		},
+	) {
+		return { data: this.up26.dispatchMultiChannel(orgId, body as never) };
+	}
+
+	@Get("messages")
+	@SetMetadata(MARKETING_AUTOMATION_PERMISSION, "marketing-automation.read")
+	async up26Messages(@Param("orgId", new ParseUUIDPipe()) orgId: string) {
+		return { data: this.up26.listMessages(orgId) };
+	}
+
+	@Post("personal-offers")
+	@SetMetadata(MARKETING_AUTOMATION_PERMISSION, "marketing-automation.manage")
+	async up26PersonalOffer(
+		@Param("orgId", new ParseUUIDPipe()) orgId: string,
+		@Body()
+		body: {
+			customerId: string;
+			percentOff: number;
+			maxDiscount?: number;
+			baselineRevenue?: number;
+			validDays?: number;
+		},
+	) {
+		return { data: this.up26.createPersonalOffer(orgId, body) };
+	}
+
+	@Get("personal-offers")
+	@SetMetadata(MARKETING_AUTOMATION_PERMISSION, "marketing-automation.read")
+	async up26ListOffers(@Param("orgId", new ParseUUIDPipe()) orgId: string) {
+		return { data: this.up26.listOffers(orgId) };
+	}
+
+	@Post("personal-offers/:offerId/revenue")
+	@SetMetadata(MARKETING_AUTOMATION_PERMISSION, "marketing-automation.manage")
+	async up26OfferRevenue(
+		@Param("orgId", new ParseUUIDPipe()) orgId: string,
+		@Param("offerId") offerId: string,
+		@Body() body: { orderRevenue: number; discountGranted?: number },
+	) {
+		return { data: this.up26.recordOfferRevenue(orgId, offerId, body) };
+	}
 
 	@Post("campaigns")
 	@SetMetadata(MARKETING_AUTOMATION_PERMISSION, "marketing-automation.manage")

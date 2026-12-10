@@ -6,6 +6,7 @@ import { CustomerCrmModule } from "../../modules/customer-crm/customer-crm.modul
 import { CustomerCrmService } from "../../modules/customer-crm/application/customer-crm.service";
 import { InMemoryMarketingAutomationStore } from "./application/marketing-automation-store";
 import { MarketingAutomationService } from "./application/marketing-automation.service";
+import { MarketingUp26Service } from "./application/up26-p1.service";
 import { MarketingAutomationController } from "./presentation/http/marketing-automation.controller";
 
 /**
@@ -54,7 +55,22 @@ import { MarketingAutomationController } from "./presentation/http/marketing-aut
 					crm,
 				}),
 		},
+		{
+			provide: MarketingUp26Service,
+			inject: [
+				InMemoryMarketingAutomationStore,
+				MarketingAutomationService,
+			],
+			useFactory: (
+				store: InMemoryMarketingAutomationStore,
+				main: MarketingAutomationService,
+			) => new MarketingUp26Service(store, main),
+		},
 	],
-	exports: [MarketingAutomationService, InMemoryMarketingAutomationStore],
+	exports: [
+		MarketingAutomationService,
+		MarketingUp26Service,
+		InMemoryMarketingAutomationStore,
+	],
 })
 export class MarketingAutomationModule {}

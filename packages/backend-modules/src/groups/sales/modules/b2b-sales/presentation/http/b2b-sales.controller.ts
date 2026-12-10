@@ -46,7 +46,12 @@ export class B2bSalesController {
 	async setPrice(
 		@Param("orgId", new ParseUUIDPipe()) orgId: string,
 		@Body()
-		body: { segmentId?: string | null; sku: string; unitPrice: number },
+		body: {
+			segmentId?: string | null;
+			customerId?: string | null;
+			sku: string;
+			unitPrice: number;
+		},
 	) {
 		return { data: this.b2b.setPriceListEntry(orgId, body) };
 	}
@@ -56,11 +61,16 @@ export class B2bSalesController {
 	async listPrices(
 		@Param("orgId", new ParseUUIDPipe()) orgId: string,
 		@Query("sku") sku?: string,
+		@Query("customerId") customerId?: string,
 		@Query("page") page?: string,
 		@Query("pageSize") pageSize?: string,
 	) {
 		return {
-			data: this.b2b.listPriceList(orgId, { sku }, { page, pageSize }),
+			data: this.b2b.listPriceList(
+				orgId,
+				{ sku, customerId },
+				{ page, pageSize },
+			),
 		};
 	}
 
@@ -230,5 +240,116 @@ export class B2bSalesController {
 		@Param("invoiceId", new ParseUUIDPipe()) invoiceId: string,
 	) {
 		return { data: this.b2b.getInvoice(orgId, invoiceId) };
+	}
+
+	@Post("quotations/:quotationId/customer-decision")
+	@SetMetadata(B2B_SALES_PERMISSION, "b2b-sales.manage")
+	async recordCustomerDecision(
+		@Param("orgId", new ParseUUIDPipe()) orgId: string,
+		@Param("quotationId", new ParseUUIDPipe()) quotationId: string,
+		@Body()
+		body: {
+			decision: "approved" | "rejected";
+			decidedBy: string;
+			comment?: string;
+			requireSignature?: boolean;
+			actorId?: string;
+		},
+	) {
+		return {
+			data: this.b2b.recordCustomerDecision(orgId, quotationId, body, {
+				actorId: body.actorId,
+			}),
+		};
+	}
+
+	@Post("quotations/:quotationId/signature-request")
+	@SetMetadata(B2B_SALES_PERMISSION, "b2b-sales.manage")
+	async requestQuotationSignature(
+		@Param("orgId", new ParseUUIDPipe()) orgId: string,
+		@Param("quotationId", new ParseUUIDPipe()) quotationId: string,
+		@Body() body: { actorId?: string },
+	) {
+		return {
+			data: this.b2b.requestQuotationSignature(orgId, quotationId, {
+				actorId: body?.actorId,
+			}),
+		};
+	}
+
+	@Post("customers/:customerId/credit-terms")
+	@SetMetadata(B2B_SALES_PERMISSION, "b2b-sales.manage")
+	async setCreditTerms(
+		@Param("orgId", new ParseUUIDPipe()) orgId: string,
+		@Param("customerId", new ParseUUIDPipe()) customerId: string,
+		@Body()
+		body: {
+			creditLimit: number;
+			paymentTermDays?: number;
+			status?: "active" | "suspended";
+			note?: string;
+			actorId?: string;
+		},
+	) {
+		return {
+			data: this.b2b.setCreditTerms(orgId, customerId, body, {
+				actorId: body.actorId,
+			}),
+		};
+	}
+
+	@Get("customers/:customerId/credit")
+	@SetMetadata(B2B_SALES_PERMISSION, "b2b-sales.read")
+	async getCreditSummary(
+		@Param("orgId", new ParseUUIDPipe()) orgId: string,
+		@Param("customerId", new ParseUUIDPipe()) customerId: string,
+	) {
+		return { data: this.b2b.getCreditSummary(orgId, customerId) };
+	}
+
+	@Get("dealer/catalog")
+	@SetMetadata(B2B_SALES_PERMISSION, "b2b-sales.read")
+	async getDealerCatalog(
+		@Param("orgId", new ParseUUIDPipe()) orgId: string,
+		@Query("customerId") customerId: string,
+	) {
+		return { data: this.b2b.getDealerCatalog(orgId, customerId) };
+	}
+
+	@Post("dealer/orders")
+	@SetMetadata(B2B_SALES_PERMISSION, "b2b-sales.manage")
+	async createDealerOrder(
+		@Param("orgId", new ParseUUIDPipe()) orgId: string,
+		@Body()
+		body: {
+			customerId: string;
+			warehouseId: string;
+			lines: { sku: string; quantity: number; vatRate?: number }[];
+			clientOrderId?: string;
+			actorId?: string;
+		},
+	) {
+		return {
+			data: this.b2b.createDealerOrder(orgId, body, {
+				actorId: body.actorId,
+			}),
+		};
+	}
+
+	@Get("dealer/orders")
+	@SetMetadata(B2B_SALES_PERMISSION, "b2b-sales.read")
+	async listDealerOrders(
+		@Param("orgId", new ParseUUIDPipe()) orgId: string,
+		@Query("customerId") customerId: string,
+		@Query("page") page?: string,
+		@Query("pageSize") pageSize?: string,
+	) {
+		return {
+			data: this.b2b.listOrders(
+				orgId,
+				{ customerId },
+				{ page, pageSize },
+			),
+		};
 	}
 }

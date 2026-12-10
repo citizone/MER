@@ -16,8 +16,14 @@ export type {
 	B2bLine,
 	B2bOrder,
 	B2bOrderStatus,
+	CustomerCreditSummary,
+	CustomerCreditTerms,
+	DealerCatalogEntry,
 	PriceListEntry,
 	Quotation,
+	QuotationCustomerDecision,
+	QuotationSignature,
+	QuotationSignatureStatus,
 	QuotationStatus,
 } from "./domain/b2b-sales";
 export { B2B_SALES_PERMISSION } from "./presentation/http/permission";

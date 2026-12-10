@@ -6,6 +6,7 @@ import { AccountingModule } from "../../../finance/modules/accounting/accounting
 import { AccountingService } from "../../../finance/modules/accounting/application/accounting.service";
 import { InMemoryHrmPayrollStore } from "./application/hrm-payroll-store";
 import { HrmPayrollService } from "./application/hrm-payroll.service";
+import { HrmUp26Service } from "./application/up26-p1.service";
 import { HrmPayrollController } from "./presentation/http/hrm-payroll.controller";
 
 /**
@@ -53,7 +54,15 @@ import { HrmPayrollController } from "./presentation/http/hrm-payroll.controller
 				accounting: AccountingService,
 			) => new HrmPayrollService(store, { audit, outbox, accounting }),
 		},
+		{
+			provide: HrmUp26Service,
+			inject: [InMemoryHrmPayrollStore, HrmPayrollService],
+			useFactory: (
+				store: InMemoryHrmPayrollStore,
+				main: HrmPayrollService,
+			) => new HrmUp26Service(store, main),
+		},
 	],
-	exports: [HrmPayrollService, InMemoryHrmPayrollStore],
+	exports: [HrmPayrollService, HrmUp26Service, InMemoryHrmPayrollStore],
 })
 export class HrmPayrollModule {}

@@ -3,6 +3,8 @@ import type {
 	GoodsReceipt,
 	PurchaseOrder,
 	Supplier,
+	SupplierInvoice,
+	SupplierQuote,
 } from "../domain/purchasing";
 
 /**
@@ -35,6 +37,16 @@ export interface PurchasingStore {
 	): DraftGoodsReceipt | undefined;
 	/** Next per-tenant purchase order sequence (1-based). */
 	nextOrderSequence(tenantId: string): number;
+	// PUR-UP26: supplier quotes + supplier invoices.
+	insertQuote(quote: SupplierQuote): void;
+	listQuotes(tenantId: string): SupplierQuote[];
+	insertInvoice(invoice: SupplierInvoice): void;
+	updateInvoice(invoice: SupplierInvoice): void;
+	listInvoices(tenantId: string): SupplierInvoice[];
+	findInvoice(
+		tenantId: string,
+		invoiceId: string,
+	): SupplierInvoice | undefined;
 }
 
 function tenantKey(tenantId: string): string {
@@ -48,6 +60,8 @@ export class InMemoryPurchasingStore implements PurchasingStore {
 	private readonly receipts = new Map<string, GoodsReceipt[]>();
 	private readonly draftReceipts = new Map<string, DraftGoodsReceipt[]>();
 	private readonly sequences = new Map<string, number>();
+	private readonly quotes = new Map<string, SupplierQuote[]>();
+	private readonly invoices = new Map<string, SupplierInvoice[]>();
 
 	insertSupplier(supplier: Supplier): void {
 		const key = tenantKey(supplier.tenantId);
@@ -142,6 +156,43 @@ export class InMemoryPurchasingStore implements PurchasingStore {
 	): DraftGoodsReceipt | undefined {
 		return this.listDraftReceipts(tenantId).find(
 			(receipt) => receipt.asnId === asnId,
+		);
+	}
+
+	insertQuote(quote: SupplierQuote): void {
+		const key = tenantKey(quote.tenantId);
+		const list = this.quotes.get(key) ?? [];
+		list.push(quote);
+		this.quotes.set(key, list);
+	}
+
+	listQuotes(tenantId: string): SupplierQuote[] {
+		return [...(this.quotes.get(tenantKey(tenantId)) ?? [])];
+	}
+
+	insertInvoice(invoice: SupplierInvoice): void {
+		const key = tenantKey(invoice.tenantId);
+		const list = this.invoices.get(key) ?? [];
+		list.push(invoice);
+		this.invoices.set(key, list);
+	}
+
+	updateInvoice(invoice: SupplierInvoice): void {
+		const list = this.invoices.get(tenantKey(invoice.tenantId)) ?? [];
+		const index = list.findIndex((entry) => entry.id === invoice.id);
+		if (index >= 0) list[index] = invoice;
+	}
+
+	listInvoices(tenantId: string): SupplierInvoice[] {
+		return [...(this.invoices.get(tenantKey(tenantId)) ?? [])];
+	}
+
+	findInvoice(
+		tenantId: string,
+		invoiceId: string,
+	): SupplierInvoice | undefined {
+		return this.listInvoices(tenantId).find(
+			(invoice) => invoice.id === invoiceId,
 		);
 	}
 

@@ -2,7 +2,9 @@ export { ProductPimModule } from "./product-pim.module";
 export { ProductPimService } from "./application/product-pim.service";
 export type {
 	CallOptions,
+	GenerateChannelContentInput,
 	ProductPimServiceDeps,
+	ProductVariantInput,
 	ProfileInput,
 } from "./application/product-pim.service";
 export { InMemoryProductPimStore } from "./application/product-pim-store";
@@ -17,7 +19,11 @@ export type {
 	ChannelPublishInput,
 	ChannelPublisher,
 	ChannelRuleSet,
+	ChannelQualityScore,
 	ChannelSkuMapping,
+	DataQualityCheck,
+	DataQualityReport,
+	GeneratedChannelContent,
 	MediaKind,
 	MediaReference,
 	PriceList,
@@ -34,6 +40,14 @@ export type {
 	PublishItem,
 	PublishItemStatus,
 	PublishRun,
+	ProductVariant,
+	ProductVariantKind,
+	ProductVariantStatus,
 	PublishableField,
+	UnitConversion,
+	VariantChannelSync,
+	VariantChannelSyncStatus,
+	VariantComponent,
+	VariantQuantityConversion,
 } from "./domain/product-pim";
 export { PRODUCT_PIM_PERMISSION } from "./presentation/http/permission";

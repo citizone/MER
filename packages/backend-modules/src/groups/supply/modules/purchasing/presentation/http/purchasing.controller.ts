@@ -23,6 +23,7 @@ interface SupplierBody {
 	phone?: string;
 	address?: string;
 	paymentTermDays?: number;
+	leadTimeDays?: number;
 	actorId?: string;
 }
 

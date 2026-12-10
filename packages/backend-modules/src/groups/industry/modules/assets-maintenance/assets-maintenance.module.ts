@@ -7,6 +7,7 @@ import { HrmPayrollService } from "../../../people/modules/hrm-payroll/applicati
 import { InMemoryAssetsMaintenanceStore } from "./application/assets-maintenance-store";
 import { AssetsMaintenanceService } from "./application/assets-maintenance.service";
 import { AssetsMaintenanceController } from "./presentation/http/assets-maintenance.controller";
+import { Up26AssetsService } from "./application/up26-assets.service";
 
 /**
  * Assets & maintenance (AST). Imports HRM so asset ownership
@@ -48,7 +49,23 @@ import { AssetsMaintenanceController } from "./presentation/http/assets-maintena
 				hrm: HrmPayrollService,
 			) => new AssetsMaintenanceService(store, { audit, outbox, hrm }),
 		},
+		{
+			provide: Up26AssetsService,
+			inject: [InMemoryAssetsMaintenanceStore, AssetsMaintenanceService],
+			useFactory: (
+				store: InMemoryAssetsMaintenanceStore,
+				assets: AssetsMaintenanceService,
+			) =>
+				registerPersistentStore(
+					"assets-maintenance:Up26AssetsService",
+					new Up26AssetsService(store, assets),
+				),
+		},
 	],
-	exports: [AssetsMaintenanceService, InMemoryAssetsMaintenanceStore],
+	exports: [
+		AssetsMaintenanceService,
+		InMemoryAssetsMaintenanceStore,
+		Up26AssetsService,
+	],
 })
 export class AssetsMaintenanceModule {}

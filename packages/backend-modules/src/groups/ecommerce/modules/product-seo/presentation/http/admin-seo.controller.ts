@@ -201,4 +201,25 @@ export class AdminSeoController {
 		}
 		return { data: storefront };
 	}
+
+	@Post("bulk-metadata")
+	@SetMetadata(PRODUCT_SEO_PERMISSION, PRODUCT_SEO_MANAGE)
+	async bulkMetadata(@Param("orgId", new ParseUUIDPipe()) orgId: string,
+		@Body() body: { productIds?: string[]; overwrite?: boolean }) {
+		return { data: this.seo.bulkGenerateSeoMetadata(orgId, body ?? {}) };
+	}
+
+	@Post("traffic-alerts")
+	@SetMetadata(PRODUCT_SEO_PERMISSION, PRODUCT_SEO_READ)
+	async trafficAlerts(@Param("orgId", new ParseUUIDPipe()) orgId: string,
+		@Body() body: { current: never[]; previous: never[]; clickDropPct?: number; positionDrop?: number }) {
+		return { data: this.seo.detectSeoTrafficAlerts(orgId, body) };
+	}
+
+	@Post("feed-auto-fix")
+	@SetMetadata(PRODUCT_SEO_PERMISSION, PRODUCT_SEO_MANAGE)
+	async feedAutoFix(@Param("orgId", new ParseUUIDPipe()) orgId: string,
+		@Body() body: { productIds?: string[] }) {
+		return { data: this.seo.autoFixFeedData(orgId, body ?? {}) };
+	}
 }

@@ -10,6 +10,7 @@ import {
 	SetMetadata,
 } from "@nestjs/common";
 import { ManufacturingQualityService } from "../../application/manufacturing-quality.service";
+import { ManufacturingUp26Service } from "../../application/up26-p1.service";
 import type {
 	BomLine,
 	ProductionOrderStatus,
@@ -27,7 +28,74 @@ export class ManufacturingQualityController {
 	constructor(
 		@Inject(ManufacturingQualityService)
 		private readonly mrp: ManufacturingQualityService,
+		@Inject(ManufacturingUp26Service)
+		private readonly up26: ManufacturingUp26Service,
 	) {}
+
+	@Post("bom-explosion")
+	@SetMetadata(MANUFACTURING_QUALITY_PERMISSION, "manufacturing-quality.read")
+	async up26Explode(
+		@Param("orgId", new ParseUUIDPipe()) orgId: string,
+		@Body()
+		body: {
+			productSku: string;
+			quantity?: number;
+			materialPrices?: Record<string, number>;
+			substitutes?: Record<string, { sku: string; factor?: number }>;
+		},
+	) {
+		return { data: this.up26.explodeBom(orgId, body) };
+	}
+
+	@Post("production-plan")
+	@SetMetadata(MANUFACTURING_QUALITY_PERMISSION, "manufacturing-quality.read")
+	async up26Plan(
+		@Param("orgId", new ParseUUIDPipe()) orgId: string,
+		@Body()
+		body: {
+			capacityPerDay: number;
+			startDate?: string;
+			dueDates?: Record<string, string>;
+		},
+	) {
+		return { data: this.up26.productionPlan(orgId, body) };
+	}
+
+	@Post("lot-traces")
+	@SetMetadata(
+		MANUFACTURING_QUALITY_PERMISSION,
+		"manufacturing-quality.manage",
+	)
+	async up26LotTrace(
+		@Param("orgId", new ParseUUIDPipe()) orgId: string,
+		@Body()
+		body: {
+			finishedLot: string;
+			productSku: string;
+			productionOrderId?: string;
+			materials: { sku: string; lot: string; quantity: number }[];
+		},
+	) {
+		return { data: this.up26.registerLotTrace(orgId, body) };
+	}
+
+	@Get("lot-traces/finished/:finishedLot")
+	@SetMetadata(MANUFACTURING_QUALITY_PERMISSION, "manufacturing-quality.read")
+	async up26TraceFinished(
+		@Param("orgId", new ParseUUIDPipe()) orgId: string,
+		@Param("finishedLot") finishedLot: string,
+	) {
+		return { data: this.up26.traceFinishedLot(orgId, finishedLot) };
+	}
+
+	@Get("lot-traces/material/:materialLot")
+	@SetMetadata(MANUFACTURING_QUALITY_PERMISSION, "manufacturing-quality.read")
+	async up26TraceMaterial(
+		@Param("orgId", new ParseUUIDPipe()) orgId: string,
+		@Param("materialLot") materialLot: string,
+	) {
+		return { data: this.up26.traceMaterialLot(orgId, materialLot) };
+	}
 
 	@Post("boms")
 	@SetMetadata(

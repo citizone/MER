@@ -10,6 +10,7 @@ import {
 	SetMetadata,
 } from "@nestjs/common";
 import { DocumentsApprovalsService } from "../../application/documents-approvals.service";
+import { DocumentsUp26Service } from "../../application/up26-p1.service";
 import type { ApprovalStepInput } from "../../application/documents-approvals.service";
 import type { DocumentStatus } from "../../domain/documents-approvals";
 import { DOCUMENTS_APPROVALS_PERMISSION } from "./permission";
@@ -34,7 +35,88 @@ export class DocumentsApprovalsController {
 	constructor(
 		@Inject(DocumentsApprovalsService)
 		private readonly documents: DocumentsApprovalsService,
+		@Inject(DocumentsUp26Service)
+		private readonly up26: DocumentsUp26Service,
 	) {}
+
+	@Get("approval-inbox")
+	@SetMetadata(DOCUMENTS_APPROVALS_PERMISSION, "documents-approvals.read")
+	async up26ApprovalInbox(
+		@Param("orgId", new ParseUUIDPipe()) orgId: string,
+		@Query("approverId") approverId: string,
+		@Query("role") role?: string,
+	) {
+		return { data: this.up26.approvalInbox(orgId, approverId, role) };
+	}
+
+	@Post("approvals/:workflowId/decide-one-tap")
+	@SetMetadata(DOCUMENTS_APPROVALS_PERMISSION, "documents-approvals.manage")
+	async up26DecideOneTap(
+		@Param("orgId", new ParseUUIDPipe()) orgId: string,
+		@Param("workflowId") workflowId: string,
+		@Body() body: { decision: string; note?: string; actorId: string },
+	) {
+		return { data: this.up26.decideOneTap(orgId, workflowId, body) };
+	}
+
+	@Post("signing-batches")
+	@SetMetadata(DOCUMENTS_APPROVALS_PERMISSION, "documents-approvals.manage")
+	async up26BulkSigning(
+		@Param("orgId", new ParseUUIDPipe()) orgId: string,
+		@Body()
+		body: { documentIds: unknown; provider?: string; actorId?: string },
+	) {
+		return { data: this.up26.requestBulkSigning(orgId, body) };
+	}
+
+	@Get("signing-batches")
+	@SetMetadata(DOCUMENTS_APPROVALS_PERMISSION, "documents-approvals.read")
+	async up26ListSigning(@Param("orgId", new ParseUUIDPipe()) orgId: string) {
+		return { data: this.up26.listSigningBatches(orgId) };
+	}
+
+	@Post("signing-batches/:batchId/provider-result")
+	@SetMetadata(DOCUMENTS_APPROVALS_PERMISSION, "documents-approvals.manage")
+	async up26SigningResult(
+		@Param("orgId", new ParseUUIDPipe()) orgId: string,
+		@Param("batchId") batchId: string,
+		@Body()
+		body: {
+			results: {
+				documentId: string;
+				signed: boolean;
+				providerRef?: string;
+			}[];
+		},
+	) {
+		return { data: this.up26.recordSigningResult(orgId, batchId, body) };
+	}
+
+	@Post("ocr-jobs")
+	@SetMetadata(DOCUMENTS_APPROVALS_PERMISSION, "documents-approvals.manage")
+	async up26RequestOcr(
+		@Param("orgId", new ParseUUIDPipe()) orgId: string,
+		@Body() body: { documentType: string; imageRef: string },
+	) {
+		return { data: this.up26.requestOcr(orgId, body) };
+	}
+
+	@Get("ocr-jobs")
+	@SetMetadata(DOCUMENTS_APPROVALS_PERMISSION, "documents-approvals.read")
+	async up26ListOcr(@Param("orgId", new ParseUUIDPipe()) orgId: string) {
+		return { data: this.up26.listOcrJobs(orgId) };
+	}
+
+	@Post("ocr-jobs/:jobId/provider-result")
+	@SetMetadata(DOCUMENTS_APPROVALS_PERMISSION, "documents-approvals.manage")
+	async up26OcrResult(
+		@Param("orgId", new ParseUUIDPipe()) orgId: string,
+		@Param("jobId") jobId: string,
+		@Body()
+		body: { extractedFields?: Record<string, unknown>; failed?: boolean },
+	) {
+		return { data: this.up26.recordOcrResult(orgId, jobId, body) };
+	}
 
 	@Post()
 	@SetMetadata(DOCUMENTS_APPROVALS_PERMISSION, "documents-approvals.manage")

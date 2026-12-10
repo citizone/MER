@@ -2,6 +2,8 @@ import type {
 	Milestone,
 	Project,
 	ProjectTask,
+	ProjectTemplate,
+	TaskTimer,
 	TimeLog,
 } from "../domain/projects-tasks";
 
@@ -26,6 +28,22 @@ export interface ProjectsTasksStore {
 	findTask(tenantId: string, taskId: string): ProjectTask | undefined;
 	insertTimeLog(log: TimeLog): void;
 	listTimeLogs(tenantId: string): TimeLog[];
+	// PRJ-UP26: project templates + one-touch timers.
+	insertTemplate(template: ProjectTemplate): void;
+	updateTemplate(template: ProjectTemplate): void;
+	listTemplates(tenantId: string): ProjectTemplate[];
+	findTemplate(
+		tenantId: string,
+		templateId: string,
+	): ProjectTemplate | undefined;
+	findTemplateByCode(
+		tenantId: string,
+		code: string,
+	): ProjectTemplate | undefined;
+	insertTimer(timer: TaskTimer): void;
+	updateTimer(timer: TaskTimer): void;
+	listTimers(tenantId: string): TaskTimer[];
+	findTimer(tenantId: string, timerId: string): TaskTimer | undefined;
 }
 
 function tenantKey(tenantId: string): string {
@@ -50,6 +68,8 @@ export class InMemoryProjectsTasksStore implements ProjectsTasksStore {
 	private readonly milestones = new Map<string, Milestone[]>();
 	private readonly tasks = new Map<string, ProjectTask[]>();
 	private readonly timeLogs = new Map<string, TimeLog[]>();
+	private readonly templates = new Map<string, ProjectTemplate[]>();
+	private readonly timers = new Map<string, TaskTimer[]>();
 
 	insertProject(project: Project): void {
 		bucket(this.projects, project.tenantId).push(project);
@@ -105,5 +125,42 @@ export class InMemoryProjectsTasksStore implements ProjectsTasksStore {
 	}
 	listTimeLogs(tenantId: string): TimeLog[] {
 		return [...(this.timeLogs.get(tenantKey(tenantId)) ?? [])];
+	}
+	insertTemplate(template: ProjectTemplate): void {
+		bucket(this.templates, template.tenantId).push(template);
+	}
+	updateTemplate(template: ProjectTemplate): void {
+		replace(bucket(this.templates, template.tenantId), template);
+	}
+	listTemplates(tenantId: string): ProjectTemplate[] {
+		return [...(this.templates.get(tenantKey(tenantId)) ?? [])];
+	}
+	findTemplate(
+		tenantId: string,
+		templateId: string,
+	): ProjectTemplate | undefined {
+		return this.listTemplates(tenantId).find(
+			(entry) => entry.id === templateId,
+		);
+	}
+	findTemplateByCode(
+		tenantId: string,
+		code: string,
+	): ProjectTemplate | undefined {
+		return this.listTemplates(tenantId).find(
+			(entry) => entry.code === code,
+		);
+	}
+	insertTimer(timer: TaskTimer): void {
+		bucket(this.timers, timer.tenantId).push(timer);
+	}
+	updateTimer(timer: TaskTimer): void {
+		replace(bucket(this.timers, timer.tenantId), timer);
+	}
+	listTimers(tenantId: string): TaskTimer[] {
+		return [...(this.timers.get(tenantKey(tenantId)) ?? [])];
+	}
+	findTimer(tenantId: string, timerId: string): TaskTimer | undefined {
+		return this.listTimers(tenantId).find((entry) => entry.id === timerId);
 	}
 }

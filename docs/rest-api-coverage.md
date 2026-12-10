@@ -96,3 +96,19 @@ groups:
 Everything a user or an external system can initiate is reachable over
 REST; everything without a route is only ever invoked by another module
 or by the event backbone inside the same process.
+
+## UP26 P1 batch (2026-12-10)
+
+The 33 P1 competitive-upgrade cards (`-UP26`) added 214 routes across
+31 modules (offline sync, asset QR, audit alerts, automation templates,
+BI scenarios, data-scope/OTP/passkey seam, self-service wallet, digests,
+industry starter kits, approval inbox/signing/OCR seams, consolidated
+reporting, attendance, COD batch reconciliation, carrier comparison,
+marketing journeys, BOM explosion, tenant provisioning, performance KPI,
+PIM channel content, project templates/timers, SEO health, purchasing
+suggestions/three-way match, release gates/canary, B2B dealer portal,
+bulk SEO metadata, OKR KPI sync, warranty lookup, supplier scorecard,
+booking links/treatment cards, pick waves/FEFO, executive digest).
+Route inventory total: 1,143. External-provider steps (remote signing,
+OCR, face verification, messaging, WebAuthn, Search Console) are
+explicit `awaiting-provider` seams, not fabricated completions.

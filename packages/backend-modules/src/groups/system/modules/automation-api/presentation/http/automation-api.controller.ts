@@ -12,6 +12,7 @@ import {
 import { AutomationApiService } from "../../application/automation-api.service";
 import type { AutomationEventInput } from "../../application/automation-api.service";
 import type { RuleAction, RuleCondition } from "../../domain/automation-api";
+import { Up26AutomationService } from "../../application/up26-automation.service";
 import { AUTOMATION_API_PERMISSION } from "./permission";
 
 /**
@@ -24,6 +25,8 @@ export class AutomationApiController {
 	constructor(
 		@Inject(AutomationApiService)
 		private readonly automation: AutomationApiService,
+		@Inject(Up26AutomationService)
+		private readonly up26: Up26AutomationService,
 	) {}
 
 	@Post("api-keys")
@@ -261,5 +264,77 @@ export class AutomationApiController {
 				{ page, pageSize },
 			),
 		};
+	}
+
+	// ── AUT-UP26: templates, partner subscriptions, dry-run ───────────
+
+	@Get("templates")
+	@SetMetadata(AUTOMATION_API_PERMISSION, "automation-api.read")
+	async listTemplates() {
+		return { data: this.up26.listTemplates() };
+	}
+
+	@Get("templates/:templateId")
+	@SetMetadata(AUTOMATION_API_PERMISSION, "automation-api.read")
+	async getTemplate(@Param("templateId") templateId: string) {
+		return { data: this.up26.getTemplate(templateId) };
+	}
+
+	@Post("templates/:templateId/instantiate")
+	@SetMetadata(AUTOMATION_API_PERMISSION, "automation-api.manage")
+	async instantiateTemplate(
+		@Param("orgId", new ParseUUIDPipe()) orgId: string,
+		@Param("templateId") templateId: string,
+		@Body()
+		body: Parameters<Up26AutomationService["instantiateTemplate"]>[2] & {
+			actorId?: string;
+		},
+	) {
+		return {
+			data: this.up26.instantiateTemplate(orgId, templateId, body ?? {}, {
+				actorId: body?.actorId,
+			}),
+		};
+	}
+
+	@Get("partner-events")
+	@SetMetadata(AUTOMATION_API_PERMISSION, "automation-api.read")
+	async partnerEventCatalog() {
+		return { data: this.up26.partnerEventCatalog() };
+	}
+
+	@Post("partner-subscriptions")
+	@SetMetadata(AUTOMATION_API_PERMISSION, "automation-api.manage")
+	async createPartnerSubscription(
+		@Param("orgId", new ParseUUIDPipe()) orgId: string,
+		@Body()
+		body: Parameters<
+			Up26AutomationService["createPartnerSubscription"]
+		>[1] & {
+			actorId?: string;
+		},
+	) {
+		return {
+			data: this.up26.createPartnerSubscription(orgId, body, {
+				actorId: body?.actorId,
+			}),
+		};
+	}
+
+	@Get("partner-subscriptions")
+	@SetMetadata(AUTOMATION_API_PERMISSION, "automation-api.read")
+	async listPartnerSubscriptions(
+		@Param("orgId", new ParseUUIDPipe()) orgId: string,
+	) {
+		return { data: this.up26.listPartnerSubscriptions(orgId) };
+	}
+
+	@Post("rules/dry-run")
+	@SetMetadata(AUTOMATION_API_PERMISSION, "automation-api.read")
+	async dryRun(
+		@Param("orgId", new ParseUUIDPipe()) orgId: string,
+		@Body() body: Parameters<Up26AutomationService["dryRun"]>[1],
+	) {
+		return { data: this.up26.dryRun(orgId, body) };
 	}
 }

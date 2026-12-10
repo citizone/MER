@@ -169,3 +169,211 @@ export function compareSnapshots(
 	}
 	return deviations;
 }
+
+// ── REL-UP26: gate auto-scoring, canary rollout, per-module changelog ──
+
+export type ReleaseChangeKind = "feature" | "fix" | "improvement" | "breaking";
+
+/** One customer-facing (or internal) change shipped in a release. */
+export interface ReleaseChange {
+	id: string;
+	tenantId: string;
+	releaseId: string;
+	/** Module the change belongs to, e.g. "pos-sales", "customer-crm". */
+	moduleKey: string;
+	kind: ReleaseChangeKind;
+	title: string;
+	description?: string;
+	/** Only customer-visible changes appear in the generated changelog. */
+	customerVisible: boolean;
+	createdAt: number;
+}
+
+export type CanaryStatus = "active" | "promoted" | "rolled-back";
+
+/**
+ * Canary rollout of one release to one target tenant. Rollback is a
+ * single state flip back to `previousVersion` (one-touch, idempotent);
+ * actually redeploying that version is the deploy pipeline's job and
+ * is driven off this record / audit trail.
+ */
+export interface CanaryRollout {
+	id: string;
+	tenantId: string;
+	releaseId: string;
+	/** Tenant receiving the canary build. */
+	targetTenantId: string;
+	/** Share of the target tenant's traffic/users on the canary, 1-100. */
+	percent: number;
+	status: CanaryStatus;
+	/** Version the target tenant returns to on rollback, when known. */
+	previousVersion?: string;
+	startedBy: string;
+	startedAt: number;
+	endedAt?: number;
+	endedBy?: string;
+	rollbackReason?: string;
+}
+
+export interface GateScoreCheck {
+	key: "verdict" | "evidence" | "sign-off" | "deviations";
+	label: string;
+	passed: boolean;
+	points: number;
+	maxPoints: number;
+	detail: string;
+}
+
+export interface GateScore {
+	gateId: string;
+	gateKey: string;
+	title: string;
+	required: boolean;
+	status: GateStatus;
+	/** 0-100, deterministic from the evidence already on the gate. */
+	score: number;
+	checks: GateScoreCheck[];
+	blockers: string[];
+}
+
+export type ReleaseScoreVerdict = "ready" | "blocked" | "in-progress";
+
+export interface ReleaseScorecard {
+	releaseId: string;
+	version: string;
+	/** Weighted mean of gate scores (required gates count double). */
+	score: number;
+	verdict: ReleaseScoreVerdict;
+	readyToRelease: boolean;
+	gates: GateScore[];
+	/** Every reason the release is not ready yet, in gate order. */
+	blockers: string[];
+	computedAt: number;
+}
+
+/**
+ * Scores one gate purely from evidence already recorded on it —
+ * verdict (50), evidence reference (20), named sign-off (15) and a
+ * clean deviation list (15). It never signs a gate off by itself:
+ * a high score on a pending gate still needs a human verdict.
+ */
+export function scoreGate(gate: ReleaseGate): GateScore {
+	const verdictPassed = gate.status === "passed" || gate.status === "waived";
+	const hasEvidence = Boolean(gate.evidenceRef?.trim());
+	const hasSignOff = Boolean(gate.signedOffBy && gate.signedOffAt);
+	const cleanDeviations = gate.deviations.length === 0;
+	const checks: GateScoreCheck[] = [
+		{
+			key: "verdict",
+			label: "Kết luận cổng",
+			passed: verdictPassed,
+			points: verdictPassed ? 50 : 0,
+			maxPoints: 50,
+			detail: `status=${gate.status}`,
+		},
+		{
+			key: "evidence",
+			label: "Bằng chứng đính kèm",
+			passed: hasEvidence,
+			points: hasEvidence ? 20 : 0,
+			maxPoints: 20,
+			detail: hasEvidence ? gate.evidenceRef! : "chưa có evidenceRef",
+		},
+		{
+			key: "sign-off",
+			label: "Người ký duyệt",
+			passed: hasSignOff,
+			points: hasSignOff ? 15 : 0,
+			maxPoints: 15,
+			detail: hasSignOff
+				? `${gate.signedOffBy} @ ${gate.signedOffAt}`
+				: "chưa có người ký",
+		},
+		{
+			key: "deviations",
+			label: "Không lệch số liệu",
+			passed: cleanDeviations,
+			points: cleanDeviations ? 15 : 0,
+			maxPoints: 15,
+			detail: cleanDeviations
+				? "không có deviation"
+				: `${gate.deviations.length} deviation: ${gate.deviations.map((d) => d.field).join(", ")}`,
+		},
+	];
+	const blockers: string[] = [];
+	if (gate.required && gate.status === "failed")
+		blockers.push(`Cổng bắt buộc "${gate.title}" đã failed`);
+	if (gate.required && gate.status === "pending")
+		blockers.push(`Cổng bắt buộc "${gate.title}" chưa được ký duyệt`);
+	if (!cleanDeviations)
+		blockers.push(
+			`Cổng "${gate.title}" còn ${gate.deviations.length} deviation chưa xử lý`,
+		);
+	if (gate.status === "waived" && !gate.deviationNote?.trim())
+		blockers.push(`Cổng "${gate.title}" waived nhưng thiếu lý do`);
+	return {
+		gateId: gate.id,
+		gateKey: gate.gateKey,
+		title: gate.title,
+		required: gate.required,
+		status: gate.status,
+		score: checks.reduce((sum, check) => sum + check.points, 0),
+		checks,
+		blockers,
+	};
+}
+
+/** Deterministic scorecard for a release from its gates' evidence. */
+export function computeScorecard(
+	release: Release,
+	gates: readonly ReleaseGate[],
+	now: number = Date.now(),
+): ReleaseScorecard {
+	const scored = gates.map(scoreGate);
+	const progress = computeProgress(release.id, gates);
+	const weightOf = (gate: GateScore) => (gate.required ? 2 : 1);
+	const totalWeight = scored.reduce((sum, gate) => sum + weightOf(gate), 0);
+	const score =
+		totalWeight === 0
+			? 0
+			: Math.round(
+					(scored.reduce(
+						(sum, gate) => sum + gate.score * weightOf(gate),
+						0,
+					) /
+						totalWeight) *
+						100,
+				) / 100;
+	const blockers = scored.flatMap((gate) => gate.blockers);
+	if (gates.length === 0) blockers.push("Bản phát hành chưa có cổng nào");
+	const hardBlocked = gates.some(
+		(gate) =>
+			(gate.required && gate.status === "failed") ||
+			gate.deviations.length > 0,
+	);
+	return {
+		releaseId: release.id,
+		version: release.version,
+		score,
+		verdict: hardBlocked
+			? "blocked"
+			: progress.readyToRelease && blockers.length === 0
+				? "ready"
+				: "in-progress",
+		readyToRelease: progress.readyToRelease,
+		gates: scored,
+		blockers,
+		computedAt: now,
+	};
+}
+
+export interface ReleaseChangelog {
+	releaseId: string;
+	version: string;
+	/** Modules the changelog was filtered to (empty input = all present). */
+	moduleKeys: string[];
+	groups: { moduleKey: string; changes: ReleaseChange[] }[];
+	/** Deterministic markdown rendering of the same groups. */
+	markdown: string;
+	generatedAt: number;
+}

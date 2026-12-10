@@ -2,6 +2,8 @@ import { randomUUID } from "node:crypto";
 import {
 	ApiError,
 	assertNonEmptyString,
+	assertNumber as assertValidNumber,
+	assertPhoneVN,
 	createCorrelationId,
 	paginate,
 	parsePageQuery,
@@ -15,6 +17,7 @@ import type {
 	ExtendedWarrantyPack,
 	IssueType,
 	SerialRecord,
+	SatisfactionSurvey,
 	SerialSourceType,
 	SupportTicket,
 	TicketPriority,
@@ -1069,6 +1072,101 @@ export class SupportWarrantyService {
 			matched.length,
 			query,
 		);
+	}
+
+
+	// ── SUP-UP26-P1 ────────────────────────────────────────────────────
+
+	/** Tra bảo hành bằng SĐT / serial / nội dung QR (URL, JSON hoặc mã thô). */
+	lookupWarranty(tenantId: string,
+		input: { phone?: string; serial?: string; qrPayload?: string; at?: number }) {
+		let serial = input.serial?.trim();
+		if (!serial && input.qrPayload?.trim()) {
+			const raw = input.qrPayload.trim();
+			try { serial = (JSON.parse(raw) as { serial?: string }).serial; } catch { /* not JSON */ }
+			if (!serial) {
+				const match = raw.match(/[?&]serial=([^&#]+)/i) ?? raw.match(/serial[:=]\s*([A-Za-z0-9-]+)/i);
+				serial = match ? decodeURIComponent(match[1] ?? raw) : raw;
+			}
+		}
+		if (serial) return { matchedBy: "serial" as const, results: [this.lookupSerial(tenantId, serial, { at: input.at })] };
+		if (input.phone) {
+			const phone = assertPhoneVN(input.phone, "phone");
+			if (!this.deps.crm) throw new ApiError("CRM_NOT_WIRED", "CRM chưa nối để tra theo SĐT", 500);
+			const customers = this.deps.crm.listCustomers(tenantId, { search: phone }, { page: 1, pageSize: 100 }).items
+				.filter((c) => c.phone === phone);
+			const ids = new Set(customers.map((c) => c.id));
+			const serials = this.store.listSerials(tenantId).filter((r) => r.customerId && ids.has(r.customerId));
+			return { matchedBy: "phone" as const, phone,
+				results: serials.map((r) => this.lookupSerial(tenantId, r.serial, { at: input.at })) };
+		}
+		throw new ApiError("VALIDATION_FAILED", "Cần phone, serial hoặc qrPayload", 400);
+	}
+
+	/** Gợi ý trả lời từ lịch sử xử lý tương tự (khớp từ khoá không dấu). */
+	suggestReply(tenantId: string, input: { issue: string; limit?: number }) {
+		const norm = (t: string) => t.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/đ/g, "d");
+		const tokens = new Set(norm(assertNonEmptyString(input.issue, "issue")).split(/[^a-z0-9]+/).filter((w) => w.length > 2));
+		const scored = this.store.listClaims(tenantId)
+			.filter((c) => c.status === "done" && c.diagnosis)
+			.map((c) => {
+				const words = new Set(norm(`${c.issue} ${c.diagnosis}`).split(/[^a-z0-9]+/));
+				const hits = [...tokens].filter((w) => words.has(w)).length;
+				return { claim: c, score: tokens.size ? hits / tokens.size : 0 };
+			}).filter((x) => x.score > 0).sort((a, b) => b.score - a.score)
+			.slice(0, Math.min(input.limit ?? 3, 10));
+		return { suggestions: scored.map(({ claim, score }) => ({
+			claimId: claim.id, number: claim.number, score: Math.round(score * 10000) / 10000,
+			issue: claim.issue, diagnosis: claim.diagnosis, outcome: claim.outcome,
+			suggestedReply: `Trường hợp tương tự (${claim.number}) đã xử lý: ${claim.diagnosis}. Chúng tôi sẽ kiểm tra và phản hồi kết quả cho anh/chị sớm nhất.`,
+		})) };
+	}
+
+	/** Cảnh báo ticket sắp/quá hạn cam kết SLA. */
+	slaAlerts(tenantId: string, input: { withinHours?: number; at?: number } = {}) {
+		const at = input.at ?? Date.now();
+		const withinMs = (input.withinHours === undefined ? 4
+			: assertValidNumber(input.withinHours, "withinHours", { min: 0 })) * 3_600_000;
+		const alerts = this.store.listTickets(tenantId)
+			.filter((t) => (t.status === "open" || t.status === "in-progress") && t.slaDueAt <= at + withinMs)
+			.sort((a, b) => a.slaDueAt - b.slaDueAt)
+			.map((t) => ({ ticketId: t.id, number: t.number, subject: t.subject, priority: t.priority,
+				status: t.status, slaDueAt: t.slaDueAt, overdue: t.slaDueAt < at,
+				minutesRemaining: Math.round((t.slaDueAt - at) / 60000) }));
+		return { generatedAt: at, overdue: alerts.filter((a) => a.overdue).length, alerts };
+	}
+
+	createSatisfactionSurvey(tenantId: string, claimId: string): SatisfactionSurvey {
+		const claim = this.getClaim(tenantId, claimId);
+		if (claim.status !== "done")
+			throw new ApiError("CLAIM_NOT_DONE", "Chỉ khảo sát sau khi xử lý xong", 409);
+		const existing = this.store.listSurveys(tenantId).find((x) => x.claimId === claimId);
+		if (existing) return existing;
+		const survey: SatisfactionSurvey = { id: randomUUID(), tenantId, claimId,
+			customerId: claim.customerId, status: "pending", createdAt: Date.now() };
+		this.store.insertSurvey(survey);
+		return survey;
+	}
+
+	submitSatisfactionSurvey(tenantId: string, surveyId: string,
+		input: { score: number; comment?: string }): SatisfactionSurvey {
+		const survey = this.store.findSurvey(tenantId, surveyId);
+		if (!survey) throw new ApiError("SURVEY_NOT_FOUND", "Survey not found", 404);
+		const score = assertValidNumber(input.score, "score", { min: 1, max: 5, integer: true });
+		const updated: SatisfactionSurvey = { ...survey, status: "submitted", score,
+			comment: input.comment?.trim() || undefined, submittedAt: Date.now() };
+		this.store.updateSurvey(updated);
+		return updated;
+	}
+
+	surveySummary(tenantId: string) {
+		const surveys = this.store.listSurveys(tenantId);
+		const submitted = surveys.filter((x) => x.status === "submitted" && x.score !== undefined);
+		return { total: surveys.length, submitted: submitted.length,
+			pending: surveys.length - submitted.length,
+			averageScore: submitted.length
+				? Math.round((submitted.reduce((a, x) => a + (x.score ?? 0), 0) / submitted.length) * 100) / 100 : null,
+			surveys };
 	}
 
 	private audit(

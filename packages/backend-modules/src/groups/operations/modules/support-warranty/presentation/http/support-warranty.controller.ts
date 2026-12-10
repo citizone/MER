@@ -375,4 +375,46 @@ export class SupportWarrantyController {
 			}),
 		};
 	}
+
+	@Post("lookup")
+	@SetMetadata(SUPPORT_WARRANTY_PERMISSION, "support-warranty.read")
+	async lookup(@Param("orgId", new ParseUUIDPipe()) orgId: string,
+		@Body() body: { phone?: string; serial?: string; qrPayload?: string; at?: number }) {
+		return { data: this.support.lookupWarranty(orgId, body ?? {}) };
+	}
+
+	@Post("reply-suggestions")
+	@SetMetadata(SUPPORT_WARRANTY_PERMISSION, "support-warranty.read")
+	async replySuggestions(@Param("orgId", new ParseUUIDPipe()) orgId: string,
+		@Body() body: { issue: string; limit?: number }) {
+		return { data: this.support.suggestReply(orgId, body) };
+	}
+
+	@Get("sla-alerts")
+	@SetMetadata(SUPPORT_WARRANTY_PERMISSION, "support-warranty.read")
+	async slaAlerts(@Param("orgId", new ParseUUIDPipe()) orgId: string,
+		@Query("withinHours") withinHours?: string) {
+		return { data: this.support.slaAlerts(orgId, { withinHours: withinHours ? Number(withinHours) : undefined }) };
+	}
+
+	@Post("claims/:claimId/survey")
+	@SetMetadata(SUPPORT_WARRANTY_PERMISSION, "support-warranty.manage")
+	async createSurvey(@Param("orgId", new ParseUUIDPipe()) orgId: string,
+		@Param("claimId", new ParseUUIDPipe()) claimId: string) {
+		return { data: this.support.createSatisfactionSurvey(orgId, claimId) };
+	}
+
+	@Post("surveys/:surveyId/submit")
+	@SetMetadata(SUPPORT_WARRANTY_PERMISSION, "support-warranty.manage")
+	async submitSurvey(@Param("orgId", new ParseUUIDPipe()) orgId: string,
+		@Param("surveyId", new ParseUUIDPipe()) surveyId: string,
+		@Body() body: { score: number; comment?: string }) {
+		return { data: this.support.submitSatisfactionSurvey(orgId, surveyId, body) };
+	}
+
+	@Get("surveys/summary")
+	@SetMetadata(SUPPORT_WARRANTY_PERMISSION, "support-warranty.read")
+	async surveySummary(@Param("orgId", new ParseUUIDPipe()) orgId: string) {
+		return { data: this.support.surveySummary(orgId) };
+	}
 }

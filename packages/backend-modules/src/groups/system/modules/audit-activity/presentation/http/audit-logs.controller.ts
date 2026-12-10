@@ -1,9 +1,11 @@
 import {
+	Body,
 	Controller,
 	Get,
 	Inject,
 	Param,
 	ParseUUIDPipe,
+	Post,
 	Query,
 	SetMetadata,
 } from "@nestjs/common";
@@ -13,6 +15,7 @@ import {
 	ListAuditAlerts,
 	QueryAuditLogs,
 } from "../../application/query-audit-log";
+import { Up26AuditService } from "../../application/up26-audit.service";
 import { AUDIT_READ_PERMISSION } from "./permission";
 
 interface AuditLogQuery {
@@ -45,6 +48,7 @@ export class AuditLogsController {
 		@Inject(GetUserTimeline) private readonly timeline: GetUserTimeline,
 		@Inject(GetAuditEvent) private readonly getEvent: GetAuditEvent,
 		@Inject(ListAuditAlerts) private readonly alerts: ListAuditAlerts,
+		@Inject(Up26AuditService) private readonly up26: Up26AuditService,
 	) {}
 
 	@Get()
@@ -81,6 +85,47 @@ export class AuditLogsController {
 				pageSize: query.pageSize,
 			}),
 		};
+	}
+
+	// ── AUD-UP26 ──────────────────────────────────────────────────────
+
+	@Get("alerts/feed")
+	@SetMetadata(AUDIT_READ_PERMISSION, "audit-activity.read")
+	async sensitiveAlertFeed(
+		@Param("orgId", new ParseUUIDPipe()) orgId: string,
+		@Query("since") since?: string,
+		@Query("limit") limit?: string,
+	) {
+		return {
+			data: this.up26.sensitiveAlertFeed(orgId, {
+				since: since === undefined ? undefined : Number(since),
+				limit: limit === undefined ? undefined : Number(limit),
+			}),
+		};
+	}
+
+	@Post("trace-package")
+	@SetMetadata(AUDIT_READ_PERMISSION, "audit-activity.read")
+	async tracePackage(
+		@Param("orgId", new ParseUUIDPipe()) orgId: string,
+		@Body() body: Parameters<Up26AuditService["tracePackage"]>[1],
+	) {
+		return { data: this.up26.tracePackage(orgId, body ?? {}) };
+	}
+
+	@Post("anomalies/scan")
+	@SetMetadata(AUDIT_READ_PERMISSION, "audit-activity.read")
+	async scanAnomalies(
+		@Param("orgId", new ParseUUIDPipe()) orgId: string,
+		@Body() body: Parameters<Up26AuditService["scanAnomalies"]>[1],
+	) {
+		return { data: this.up26.scanAnomalies(orgId, body ?? {}) };
+	}
+
+	@Get("anomalies")
+	@SetMetadata(AUDIT_READ_PERMISSION, "audit-activity.read")
+	async listAnomalies(@Param("orgId", new ParseUUIDPipe()) orgId: string) {
+		return { data: this.up26.listAnomalies(orgId) };
 	}
 
 	@Get("timeline/:userId")

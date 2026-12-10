@@ -2,6 +2,7 @@ import { randomUUID } from "node:crypto";
 import {
 	ApiError,
 	assertNonEmptyString,
+	assertNumber as assertValidNumber,
 	createCorrelationId,
 } from "@mer/backend-platform";
 import type { AuditStore } from "@mer/backend-platform";
@@ -865,6 +866,75 @@ export class StrategyOkrService {
 			);
 		}
 		return keyResult;
+	}
+
+
+	// ── STR-UP26-P1 ────────────────────────────────────────────────────
+
+	/** OKR tự cập nhật từ KPI thật: khớp metricKey, ghi check-in có nguồn. */
+	syncKeyResultsFromKpis(tenantId: string,
+		input: { metrics: { metricKey: string; value: number }[]; confidence?: number },
+		options: CallOptions = {}) {
+		const tenant = normalizeTenant(tenantId);
+		if (!Array.isArray(input?.metrics) || input.metrics.length === 0)
+			throw new ApiError("VALIDATION_FAILED", "metrics phải là mảng không rỗng", 400);
+		const confidence = input.confidence === undefined ? 0.8
+			: assertValidNumber(input.confidence, "confidence", { min: 0, max: 1 });
+		const updated = []; const unmatched: string[] = [];
+		for (const metric of input.metrics) {
+			const key = assertNonEmptyString(metric.metricKey, "metricKey");
+			const value = assertValidNumber(metric.value, `metrics.${key}`);
+			const krs = this.store.listKeyResults(tenant).filter((kr) => kr.metricKey === key);
+			if (!krs.length) { unmatched.push(key); continue; }
+			for (const kr of krs) {
+				const checkIn = this.recordCheckIn(tenant, kr.id,
+					{ value, confidence, note: `Tự cập nhật từ KPI ${key}` }, options);
+				updated.push({ keyResultId: kr.id, metricKey: key, value,
+					progress: keyResultProgress({ ...kr, currentValue: value }), checkInId: checkIn.id });
+			}
+		}
+		return { syncedAt: Date.now(), updated, unmatched };
+	}
+
+	/** Mô phỏng kịch bản doanh thu/chi phí theo % thay đổi, không ghi dữ liệu. */
+	simulateScenario(_tenantId: string, input: {
+		baseRevenue: number; baseCost: number;
+		scenarios: { name: string; revenueChangePct: number; costChangePct: number }[];
+	}) {
+		const baseRevenue = assertValidNumber(input?.baseRevenue, "baseRevenue", { min: 0 });
+		const baseCost = assertValidNumber(input?.baseCost, "baseCost", { min: 0 });
+		if (!Array.isArray(input.scenarios) || !input.scenarios.length)
+			throw new ApiError("VALIDATION_FAILED", "scenarios phải là mảng không rỗng", 400);
+		const round = (n: number) => Math.round(n);
+		const scenarios = input.scenarios.map((sc) => {
+			const revenue = round(baseRevenue * (1 + assertValidNumber(sc.revenueChangePct, "revenueChangePct", { min: -100 }) / 100));
+			const cost = round(baseCost * (1 + assertValidNumber(sc.costChangePct, "costChangePct", { min: -100 }) / 100));
+			const profit = revenue - cost;
+			return { name: assertNonEmptyString(sc.name, "name"), revenue, cost, profit,
+				marginPct: revenue > 0 ? Math.round((profit / revenue) * 10000) / 100 : 0,
+				profitDeltaVsBase: profit - (baseRevenue - baseCost) };
+		});
+		return { base: { revenue: baseRevenue, cost: baseCost, profit: baseRevenue - baseCost },
+			scenarios: scenarios.sort((a, b) => b.profit - a.profit) };
+	}
+
+	/** Theo dõi quyết định tới lần kiểm chứng: trạng thái + giá trị KR hiện tại vs snapshot. */
+	decisionVerificationBoard(tenantId: string, input: { cycleId?: string } = {}) {
+		const tenant = normalizeTenant(tenantId);
+		const rows = this.store.listDecisions(tenant)
+			.filter((d) => !input.cycleId || d.reviewCycle === input.cycleId)
+			.map((d) => {
+				const kr = d.keyResultId ? this.store.findKeyResult(tenant, d.keyResultId) : undefined;
+				return { decisionId: d.id, title: d.title, status: d.status, outcome: d.outcome,
+					reviewCycle: d.reviewCycle, ownerId: d.ownerId,
+					needsVerification: d.status === "open",
+					targetSnapshot: d.targetSnapshot,
+					currentValue: kr?.currentValue, target: kr?.target,
+					progress: kr ? keyResultProgress(kr) : undefined,
+					followUpDecisionId: d.followUpDecisionId, reviewedAt: d.reviewedAt };
+			});
+		return { generatedAt: Date.now(), total: rows.length,
+			awaitingVerification: rows.filter((r) => r.needsVerification).length, rows };
 	}
 
 	private audit(

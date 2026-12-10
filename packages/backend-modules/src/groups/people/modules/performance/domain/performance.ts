@@ -206,3 +206,134 @@ export function computeFinalScore(input: {
 	}
 	return final === undefined ? undefined : Math.round(final * 10) / 10;
 }
+
+// ── PERF-UP26: auto KPI, talent alerts, light review + improvement ────
+
+/**
+ * PERF-UP26: KPI summary for one employee computed only from data
+ * already inside this module — completed reviews, goals and commission
+ * accruals (themselves the record of completed POS orders) plus light
+ * quick assessments. Nothing is fetched or invented from other
+ * modules; absent data stays null/0 and is listed in `dataSources`.
+ */
+export interface EmployeeKpiSummary {
+	employeeId: string;
+	/** 'YYYY-MM' sales period filter applied, or null for all periods. */
+	period: string | null;
+	sales: SalesKpi;
+	reviews: {
+		completedCount: number;
+		latestFinalScore: number | null;
+		latestRating: PerformanceRating | null;
+		previousFinalScore: number | null;
+		/** latest − previous final score (1 decimal), null if <2 reviews. */
+		scoreTrend: number | null;
+		averageFinalScore: number | null;
+	};
+	goals: {
+		totalGoals: number;
+		/** Goals in the employee's most recent cycle that has goals. */
+		latestCycleGoalCount: number;
+		/** Weight-averaged manager goal score of the latest completed review. */
+		latestGoalScore: number | null;
+	};
+	quickAssessments: {
+		count: number;
+		latestScore: number | null;
+		averageScore: number | null;
+	};
+	/** Which in-module sources actually contributed rows. */
+	dataSources: (
+		"reviews" | "goals" | "commission-accruals" | "quick-assessments"
+	)[];
+	computedAt: number;
+}
+
+export type PerformanceAlertType = "outstanding" | "resignation-risk";
+
+export interface PerformanceAlertReason {
+	code: string;
+	message: string;
+	/** Evidence numbers behind the reason (never estimated). */
+	metrics: Record<string, number>;
+}
+
+/**
+ * PERF-UP26: one talent alert. `outstanding` flags top performers to
+ * retain/recognise; `resignation-risk` flags documented decline
+ * signals (score drop, repeated low rating, sales collapse, low light
+ * assessment) so a manager can intervene early. Heuristics are
+ * deterministic and every reason carries its evidence metrics.
+ */
+export interface PerformanceAlert {
+	employeeId: string;
+	type: PerformanceAlertType;
+	severity: "info" | "warning" | "critical";
+	reasons: PerformanceAlertReason[];
+	latestFinalScore: number | null;
+	latestRating: PerformanceRating | null;
+	computedAt: number;
+}
+
+/**
+ * PERF-UP26: a lightweight assessment between formal cycles — one
+ * score plus strengths/concerns, no cycle or goal ceremony. Feeds the
+ * KPI summary and the resignation-risk alerts.
+ */
+export interface QuickAssessment {
+	id: string;
+	tenantId: string;
+	employeeId: string;
+	reviewerId?: string;
+	/** 0..100. */
+	score: number;
+	strengths?: string;
+	concerns?: string;
+	createdAt: number;
+	updatedAt: number;
+}
+
+export type ImprovementActionStatus = "pending" | "done";
+
+export interface ImprovementAction {
+	id: string;
+	title: string;
+	dueAt?: number;
+	status: ImprovementActionStatus;
+	completedAt?: number;
+}
+
+export interface ImprovementCheckIn {
+	at: number;
+	by?: string;
+	note: string;
+	/** Self/manager-reported progress 0..100 at this check-in. */
+	progressPercent: number;
+	completedActionIds: string[];
+}
+
+export type ImprovementPlanStatus = "active" | "completed" | "cancelled";
+
+/**
+ * PERF-UP26: performance improvement plan attached to an employee
+ * (optionally to the review that triggered it): concrete actions with
+ * due dates and a check-in trail. Completion requires every action
+ * done, so "completed" always means the plan was actually worked.
+ */
+export interface ImprovementPlan {
+	id: string;
+	tenantId: string;
+	employeeId: string;
+	reviewId?: string;
+	title: string;
+	reason: string;
+	actions: ImprovementAction[];
+	checkIns: ImprovementCheckIn[];
+	status: ImprovementPlanStatus;
+	createdBy?: string;
+	dueAt?: number;
+	completedAt?: number;
+	cancelledAt?: number;
+	createdAt: number;
+	updatedAt: number;
+}

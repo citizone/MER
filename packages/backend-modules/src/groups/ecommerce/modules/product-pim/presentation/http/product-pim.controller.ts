@@ -13,11 +13,17 @@ import {
 	SetMetadata,
 } from "@nestjs/common";
 import { ProductPimService } from "../../application/product-pim.service";
-import type { ProfileInput } from "../../application/product-pim.service";
+import type {
+	GenerateChannelContentInput,
+	ProductVariantInput,
+	ProfileInput,
+} from "../../application/product-pim.service";
 import type {
 	AttributeDefinition,
 	MediaReference,
 	PriceScope,
+	ProductVariantKind,
+	ProductVariantStatus,
 	ProfileStatus,
 	PublishableField,
 } from "../../domain/product-pim";
@@ -527,6 +533,123 @@ export class ProductPimController {
 			data: this.pim.resendPublishBatch(orgId, batchId, body ?? {}, {
 				actorId: body?.actorId,
 			}),
+		};
+	}
+
+	// ── PIM-UP26: generated content, data quality, variants ─────────
+
+	@Post("profiles/:profileId/generate-channel-content")
+	@SetMetadata(PRODUCT_PIM_PERMISSION, "product-pim.manage")
+	async generateChannelContent(
+		@Param("orgId", new ParseUUIDPipe()) orgId: string,
+		@Param("profileId", new ParseUUIDPipe()) profileId: string,
+		@Body() body: GenerateChannelContentInput & { actorId?: string },
+	) {
+		return {
+			data: this.pim.generateChannelContent(orgId, profileId, body, {
+				actorId: body.actorId,
+			}),
+		};
+	}
+
+	@Get("profiles/:profileId/data-quality")
+	@SetMetadata(PRODUCT_PIM_PERMISSION, "product-pim.read")
+	async getDataQualityReport(
+		@Param("orgId", new ParseUUIDPipe()) orgId: string,
+		@Param("profileId", new ParseUUIDPipe()) profileId: string,
+		@Query("channels") channels?: string,
+		@Query("sku") sku?: string,
+		@Query("threshold") threshold?: string,
+	) {
+		return {
+			data: this.pim.getDataQualityReport(orgId, profileId, {
+				channels: channels ? channels.split(",") : undefined,
+				sku,
+				threshold:
+					threshold === undefined ? undefined : Number(threshold),
+			}),
+		};
+	}
+
+	@Post("variants")
+	@SetMetadata(PRODUCT_PIM_PERMISSION, "product-pim.manage")
+	async upsertProductVariant(
+		@Param("orgId", new ParseUUIDPipe()) orgId: string,
+		@Body() body: ProductVariantInput & { actorId?: string },
+	) {
+		return {
+			data: this.pim.upsertProductVariant(orgId, body, {
+				actorId: body.actorId,
+			}),
+		};
+	}
+
+	@Get("variants")
+	@SetMetadata(PRODUCT_PIM_PERMISSION, "product-pim.read")
+	async listProductVariants(
+		@Param("orgId", new ParseUUIDPipe()) orgId: string,
+		@Query("productId") productId?: string,
+		@Query("kind") kind?: ProductVariantKind,
+		@Query("status") status?: ProductVariantStatus,
+	) {
+		return {
+			data: this.pim.listProductVariants(orgId, {
+				productId,
+				kind,
+				status,
+			}),
+		};
+	}
+
+	@Get("variants/:variantId")
+	@SetMetadata(PRODUCT_PIM_PERMISSION, "product-pim.read")
+	async getProductVariant(
+		@Param("orgId", new ParseUUIDPipe()) orgId: string,
+		@Param("variantId", new ParseUUIDPipe()) variantId: string,
+	) {
+		return { data: this.pim.getProductVariant(orgId, variantId) };
+	}
+
+	@Post("variants/:variantId/sync")
+	@SetMetadata(PRODUCT_PIM_PERMISSION, "product-pim.manage")
+	async syncVariantToChannels(
+		@Param("orgId", new ParseUUIDPipe()) orgId: string,
+		@Param("variantId", new ParseUUIDPipe()) variantId: string,
+		@Body()
+		body: {
+			channels: string[];
+			channelSkuPrefix?: string;
+			actorId?: string;
+		},
+	) {
+		return {
+			data: this.pim.syncVariantToChannels(orgId, variantId, body, {
+				actorId: body.actorId,
+			}),
+		};
+	}
+
+	@Post("variants/:variantId/convert-quantity")
+	@SetMetadata(PRODUCT_PIM_PERMISSION, "product-pim.read")
+	async convertVariantQuantity(
+		@Param("orgId", new ParseUUIDPipe()) orgId: string,
+		@Param("variantId", new ParseUUIDPipe()) variantId: string,
+		@Body() body: { quantity: number; fromUnit: string; toUnit: string },
+	) {
+		return {
+			data: this.pim.convertVariantQuantity(orgId, variantId, body),
+		};
+	}
+
+	@Get("variants/:variantId/price")
+	@SetMetadata(PRODUCT_PIM_PERMISSION, "product-pim.read")
+	async estimateVariantPrice(
+		@Param("orgId", new ParseUUIDPipe()) orgId: string,
+		@Param("variantId", new ParseUUIDPipe()) variantId: string,
+		@Query("channel") channel?: string,
+	) {
+		return {
+			data: this.pim.estimateVariantPrice(orgId, variantId, { channel }),
 		};
 	}
 }

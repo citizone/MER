@@ -361,3 +361,130 @@ export function computeCompleteness(input: {
 	}
 	return score;
 }
+
+// ── PIM-UP26: generated channel content, data quality, variants ────
+
+/** PIM-UP26: one channel's content composed from the master profile. */
+export interface GeneratedChannelContent {
+	channel: string;
+	title: string;
+	shortDescription: string;
+	longDescription: string;
+	/** Master-profile fields the composition actually drew on. */
+	sourceFields: string[];
+	/** Fields written onto the channel layer by this call. */
+	appliedFields: string[];
+	/** Fields kept from the existing channel layer (no overwrite). */
+	skippedFields: string[];
+	warnings: string[];
+	channelProfile: ChannelProfile;
+}
+
+export interface DataQualityCheck {
+	key: string;
+	label: string;
+	/** Points this check can earn; all weights sum to 100. */
+	weight: number;
+	earned: number;
+	status: "pass" | "warn" | "fail";
+	message: string;
+	suggestion?: string;
+}
+
+export interface ChannelQualityScore {
+	channel: string;
+	/** 0..100 against the channel rule set + effective content. */
+	score: number;
+	ready: boolean;
+	issues: PublishFieldIssue[];
+}
+
+/**
+ * PIM-UP26: pre-publish data-quality score of one profile. Unlike the
+ * coarse 0/25/50/75/100 completeness, every check earns proportional
+ * points and names the fix; `readyToPublish` additionally requires an
+ * approved profile and no failing check.
+ */
+export interface DataQualityReport {
+	profileId: string;
+	productId: string;
+	profileStatus: ProfileStatus;
+	score: number;
+	grade: "A" | "B" | "C" | "D";
+	threshold: number;
+	readyToPublish: boolean;
+	checks: DataQualityCheck[];
+	channelScores: ChannelQualityScore[];
+	evaluatedAt: number;
+}
+
+export type ProductVariantKind = "variant" | "combo";
+export type ProductVariantStatus = "active" | "inactive";
+
+/** One component line of a combo (quantity in the component's unit). */
+export interface VariantComponent {
+	sku: string;
+	quantity: number;
+	unit?: string;
+}
+
+/** e.g. { unit: "thùng", factorToBase: 24 } when baseUnit is "chai". */
+export interface UnitConversion {
+	unit: string;
+	/** How many base units one of this unit contains (> 0). */
+	factorToBase: number;
+	barcode?: string;
+}
+
+export type VariantChannelSyncStatus = "synced" | "failed" | "pending";
+
+/** Last sync outcome of one variant on one channel. */
+export interface VariantChannelSync {
+	channel: string;
+	channelSku: string;
+	status: VariantChannelSyncStatus;
+	externalId?: string;
+	error?: string;
+	/** Variant version that was synced. */
+	variantVersion: number;
+	syncedAt: number;
+}
+
+/**
+ * PIM-UP26: a sellable variant or combo of a catalog product, with its
+ * unit conversions and per-channel sync state. One record is the
+ * source every channel syncs from, so a variant/combo/unit change is
+ * made once and pushed everywhere instead of edited per channel.
+ */
+export interface ProductVariant {
+	id: string;
+	tenantId: string;
+	productId: string;
+	profileId?: string;
+	/** Master SKU of the variant/combo, unique per tenant. */
+	sku: string;
+	name: string;
+	kind: ProductVariantKind;
+	/** Variant-defining attributes, e.g. { color: "Đỏ", size: "M" }. */
+	attributes: Record<string, unknown>;
+	/** Combo recipe; empty for plain variants. */
+	components: VariantComponent[];
+	baseUnit: string;
+	unitConversions: UnitConversion[];
+	status: ProductVariantStatus;
+	channelSyncs: VariantChannelSync[];
+	version: number;
+	createdAt: number;
+	updatedAt: number;
+}
+
+export interface VariantQuantityConversion {
+	variantId: string;
+	sku: string;
+	quantity: number;
+	fromUnit: string;
+	toUnit: string;
+	/** Quantity expressed in the variant's base unit. */
+	baseQuantity: number;
+	convertedQuantity: number;
+}

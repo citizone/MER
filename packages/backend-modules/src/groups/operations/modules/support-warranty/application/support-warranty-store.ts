@@ -4,6 +4,7 @@ import type {
 	SupportTicket,
 	WarrantyCenter,
 	WarrantyClaim,
+	SatisfactionSurvey,
 	WarrantyPolicy,
 } from "../domain/support-warranty";
 
@@ -42,6 +43,10 @@ export interface SupportWarrantyStore {
 		conversationId: string,
 	): SupportTicket | undefined;
 	/** Next per-tenant claim sequence (1-based). */
+	insertSurvey(survey: SatisfactionSurvey): void;
+	updateSurvey(survey: SatisfactionSurvey): void;
+	listSurveys(tenantId: string): SatisfactionSurvey[];
+	findSurvey(tenantId: string, surveyId: string): SatisfactionSurvey | undefined;
 	nextClaimSequence(tenantId: string): number;
 	/** Next per-tenant ticket sequence (1-based). */
 	nextTicketSequence(tenantId: string): number;
@@ -61,6 +66,7 @@ export class InMemorySupportWarrantyStore implements SupportWarrantyStore {
 	private readonly tickets = new Map<string, SupportTicket[]>();
 	private readonly sequences = new Map<string, number>();
 	private readonly ticketSequences = new Map<string, number>();
+	private readonly surveys = new Map<string, SatisfactionSurvey[]>();
 
 	private push<T>(map: Map<string, T[]>, tenantId: string, row: T): void {
 		const key = tenantKey(tenantId);
@@ -184,5 +190,12 @@ export class InMemorySupportWarrantyStore implements SupportWarrantyStore {
 		const next = (this.sequences.get(key) ?? 0) + 1;
 		this.sequences.set(key, next);
 		return next;
+	}
+
+	insertSurvey(survey: SatisfactionSurvey): void { this.push(this.surveys, survey.tenantId, survey); }
+	updateSurvey(survey: SatisfactionSurvey): void { this.replace(this.surveys, survey.tenantId, survey); }
+	listSurveys(tenantId: string): SatisfactionSurvey[] { return this.all(this.surveys, tenantId); }
+	findSurvey(tenantId: string, surveyId: string): SatisfactionSurvey | undefined {
+		return this.listSurveys(tenantId).find((x) => x.id === surveyId);
 	}
 }

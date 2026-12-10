@@ -6,6 +6,7 @@ import { CatalogInventoryModule } from "../../../supply/modules/catalog-inventor
 import { CatalogInventoryService } from "../../../supply/modules/catalog-inventory/application/catalog-inventory.service";
 import { InMemoryManufacturingQualityStore } from "./application/manufacturing-quality-store";
 import { ManufacturingQualityService } from "./application/manufacturing-quality.service";
+import { ManufacturingUp26Service } from "./application/up26-p1.service";
 import { ManufacturingQualityController } from "./presentation/http/manufacturing-quality.controller";
 
 /**
@@ -54,7 +55,22 @@ import { ManufacturingQualityController } from "./presentation/http/manufacturin
 					inventory,
 				}),
 		},
+		{
+			provide: ManufacturingUp26Service,
+			inject: [
+				InMemoryManufacturingQualityStore,
+				ManufacturingQualityService,
+			],
+			useFactory: (
+				store: InMemoryManufacturingQualityStore,
+				main: ManufacturingQualityService,
+			) => new ManufacturingUp26Service(store, main),
+		},
 	],
-	exports: [ManufacturingQualityService, InMemoryManufacturingQualityStore],
+	exports: [
+		ManufacturingQualityService,
+		ManufacturingUp26Service,
+		InMemoryManufacturingQualityStore,
+	],
 })
 export class ManufacturingQualityModule {}

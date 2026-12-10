@@ -267,4 +267,34 @@ export class AdvancedWarehouseController {
 			}),
 		};
 	}
+
+	@Post("pick-waves")
+	@SetMetadata(ADVANCED_WAREHOUSE_PERMISSION, "advanced-warehouse.manage")
+	async createPickWave(@Param("orgId", new ParseUUIDPipe()) orgId: string,
+		@Body() body: { warehouseId: string; taskIds?: string[] }) {
+		return { data: this.warehouse.createPickWave(orgId, body) };
+	}
+
+	@Post("pick-waves/:waveId/scan")
+	@SetMetadata(ADVANCED_WAREHOUSE_PERMISSION, "advanced-warehouse.manage")
+	async scanPickWave(@Param("orgId", new ParseUUIDPipe()) orgId: string,
+		@Param("waveId", new ParseUUIDPipe()) waveId: string,
+		@Body() body: { scannedCode: string; actorId?: string }) {
+		return { data: this.warehouse.scanPickWave(orgId, waveId, body, { actorId: body.actorId }) };
+	}
+
+	@Get("fefo-promotions")
+	@SetMetadata(ADVANCED_WAREHOUSE_PERMISSION, "advanced-warehouse.read")
+	async fefoPromotions(@Param("orgId", new ParseUUIDPipe()) orgId: string,
+		@Query("warehouseId") warehouseId: string, @Query("withinDays") withinDays?: string) {
+		return { data: this.warehouse.fefoPromotionSuggestions(orgId,
+			{ warehouseId, withinDays: withinDays ? Number(withinDays) : undefined }) };
+	}
+
+	@Post("cycle-counts/by-location")
+	@SetMetadata(ADVANCED_WAREHOUSE_PERMISSION, "advanced-warehouse.manage")
+	async cycleCountByLocation(@Param("orgId", new ParseUUIDPipe()) orgId: string,
+		@Body() body: { warehouseId: string; binCount?: number; actorId?: string }) {
+		return { data: this.warehouse.createCycleCountByLocation(orgId, body, { actorId: body.actorId }) };
+	}
 }

@@ -967,4 +967,64 @@ export class SupplierPortalService {
 			query,
 		);
 	}
+
+	// ── SUPP-UP26-P1: lịch thanh toán minh bạch + chấm điểm NCC ───────
+	// (Xác nhận đơn, báo giao ASN, đính hóa đơn đã có ở SUP-02/03/04.)
+
+	getPaymentSchedule(tenantId: string, userId: string, input: { at?: number } = {}) {
+		const at = input.at ?? Date.now();
+		const statement = this.getOwnPayables(tenantId, userId);
+		const DAY = 86_400_000;
+		const open = statement.documents.filter((d) => d.outstanding > 0)
+			.sort((a, b) => a.expectedPaymentDate - b.expectedPaymentDate)
+			.map((d) => ({ ...d, daysUntilDue: Math.floor((d.expectedPaymentDate - at) / DAY),
+				bucket: d.expectedPaymentDate < at ? "overdue"
+					: d.expectedPaymentDate <= at + 7 * DAY ? "due-7-days"
+					: d.expectedPaymentDate <= at + 30 * DAY ? "due-30-days" : "later" }));
+		const sum = (bucket: string) => open.filter((d) => d.bucket === bucket)
+			.reduce((a, d) => a + d.outstanding, 0);
+		return { supplierId: statement.supplierId, generatedAt: at,
+			totalOutstanding: statement.totalOutstanding, totalPaid: statement.totalPaid,
+			buckets: { overdue: sum("overdue"), due7Days: sum("due-7-days"),
+				due30Days: sum("due-30-days"), later: sum("later") },
+			lines: open };
+	}
+
+	/** Chấm điểm NCC theo đúng hạn giao, xác nhận đúng đơn và chất lượng chứng từ. */
+	getSupplierScorecard(tenantId: string, userId: string) {
+		const account = this.resolveAccount(tenantId, userId);
+		const supplierId = account.supplierId;
+		const orders = this.deps.purchasing.listPurchaseOrders(tenantId,
+			{ supplierId }, { page: 1, pageSize: 1000 }).items
+			.filter((o) => SUPPLIER_VISIBLE_STATUSES.includes(o.status));
+		const asns = this.store.listAsns(tenantId).filter((a) => a.supplierId === supplierId && a.status === "announced");
+		const confirmations = this.store.listConfirmations(tenantId).filter((c) => c.supplierId === supplierId);
+		const documents = this.store.listDocuments(tenantId).filter((d) => d.supplierId === supplierId);
+		const orderById = new Map(orders.map((o) => [o.id, o]));
+		const timed = asns.filter((a) => a.expectedArrivalDate && orderById.get(a.purchaseOrderId)?.expectedDate);
+		const onTime = timed.filter((a) => (a.expectedArrivalDate as number) <= (orderById.get(a.purchaseOrderId)?.expectedDate as number)).length;
+		const onTimeRate = timed.length ? onTime / timed.length : null;
+		const fullRate = confirmations.length
+			? confirmations.filter((c) => c.mode === "full").length / confirmations.length : null;
+		const decided = documents.filter((d) => d.status !== "uploaded");
+		const qualityRate = decided.length
+			? decided.filter((d) => d.status === "verified").length / decided.length : null;
+		const parts: { weight: number; rate: number }[] = [];
+		if (onTimeRate !== null) parts.push({ weight: 0.5, rate: onTimeRate });
+		if (fullRate !== null) parts.push({ weight: 0.25, rate: fullRate });
+		if (qualityRate !== null) parts.push({ weight: 0.25, rate: qualityRate });
+		const totalWeight = parts.reduce((a, x) => a + x.weight, 0);
+		const score = totalWeight
+			? Math.round((parts.reduce((a, x) => a + x.weight * x.rate, 0) / totalWeight) * 10000) / 100 : null;
+		const receivedLines = orders.flatMap((o) => o.lines);
+		const fillRate = receivedLines.length
+			? receivedLines.reduce((a, l) => a + Math.min(l.receivedQuantity, l.quantity), 0) /
+				Math.max(1, receivedLines.reduce((a, l) => a + l.quantity, 0)) : null;
+		return { supplierId, generatedAt: Date.now(), score,
+			grade: score === null ? "insufficient-data" : score >= 90 ? "A" : score >= 75 ? "B" : score >= 60 ? "C" : "D",
+			onTimeRate, fullConfirmationRate: fullRate, documentQualityRate: qualityRate,
+			fillRate: fillRate === null ? null : Math.round(fillRate * 10000) / 10000,
+			counts: { orders: orders.length, asns: asns.length,
+				confirmations: confirmations.length, documents: documents.length } };
+	}
 }

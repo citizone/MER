@@ -7,10 +7,14 @@ import {
 	ParseUUIDPipe,
 	Patch,
 	Post,
+	Query,
 	SetMetadata,
 } from "@nestjs/common";
 import { ReleaseProgressService } from "../../application/release-progress.service";
-import type { ReleaseStatus } from "../../domain/release-progress";
+import type {
+	ReleaseChangeKind,
+	ReleaseStatus,
+} from "../../domain/release-progress";
 import { RELEASE_PROGRESS_PERMISSION } from "./permission";
 
 interface ActorBody {
@@ -156,5 +160,126 @@ export class ReleaseProgressController {
 		@Param("releaseId", new ParseUUIDPipe()) releaseId: string,
 	) {
 		return { data: this.release.getReleaseNotes(orgId, releaseId) };
+	}
+
+	@Get("releases/:releaseId/gates/scorecard")
+	@SetMetadata(RELEASE_PROGRESS_PERMISSION, "release.read")
+	async getGateScorecard(
+		@Param("orgId", new ParseUUIDPipe()) orgId: string,
+		@Param("releaseId", new ParseUUIDPipe()) releaseId: string,
+	) {
+		return { data: this.release.getGateScorecard(orgId, releaseId) };
+	}
+
+	@Post("releases/:releaseId/changes")
+	@SetMetadata(RELEASE_PROGRESS_PERMISSION, "release.manage")
+	async addReleaseChange(
+		@Param("orgId", new ParseUUIDPipe()) orgId: string,
+		@Param("releaseId", new ParseUUIDPipe()) releaseId: string,
+		@Body()
+		body: {
+			moduleKey: string;
+			title: string;
+			kind?: ReleaseChangeKind;
+			description?: string;
+			customerVisible?: boolean;
+		} & ActorBody,
+	) {
+		return {
+			data: this.release.addReleaseChange(orgId, releaseId, body, {
+				actorId: body.actorId,
+			}),
+		};
+	}
+
+	@Get("releases/:releaseId/changes")
+	@SetMetadata(RELEASE_PROGRESS_PERMISSION, "release.read")
+	async listReleaseChanges(
+		@Param("orgId", new ParseUUIDPipe()) orgId: string,
+		@Param("releaseId", new ParseUUIDPipe()) releaseId: string,
+		@Query("moduleKey") moduleKey?: string,
+	) {
+		return {
+			data: this.release.listReleaseChanges(orgId, releaseId, {
+				moduleKey,
+			}),
+		};
+	}
+
+	/** Changelog filtered to the modules one customer uses: ?modules=pos-sales,customer-crm */
+	@Get("releases/:releaseId/changelog")
+	@SetMetadata(RELEASE_PROGRESS_PERMISSION, "release.read")
+	async getChangelog(
+		@Param("orgId", new ParseUUIDPipe()) orgId: string,
+		@Param("releaseId", new ParseUUIDPipe()) releaseId: string,
+		@Query("modules") modules?: string,
+	) {
+		return {
+			data: this.release.getChangelog(orgId, releaseId, {
+				moduleKeys: modules ? modules.split(",") : undefined,
+			}),
+		};
+	}
+
+	@Post("releases/:releaseId/canary")
+	@SetMetadata(RELEASE_PROGRESS_PERMISSION, "release.act")
+	async startCanary(
+		@Param("orgId", new ParseUUIDPipe()) orgId: string,
+		@Param("releaseId", new ParseUUIDPipe()) releaseId: string,
+		@Body()
+		body: {
+			targetTenantId: string;
+			percent?: number;
+			previousVersion?: string;
+		} & ActorBody,
+	) {
+		return {
+			data: this.release.startCanary(orgId, releaseId, body, {
+				actorId: body.actorId,
+			}),
+		};
+	}
+
+	@Get("releases/:releaseId/canary")
+	@SetMetadata(RELEASE_PROGRESS_PERMISSION, "release.read")
+	async listCanaries(
+		@Param("orgId", new ParseUUIDPipe()) orgId: string,
+		@Param("releaseId", new ParseUUIDPipe()) releaseId: string,
+	) {
+		return { data: this.release.listCanaries(orgId, releaseId) };
+	}
+
+	@Post("releases/:releaseId/canary/:canaryId/rollback")
+	@SetMetadata(RELEASE_PROGRESS_PERMISSION, "release.act")
+	async rollbackCanary(
+		@Param("orgId", new ParseUUIDPipe()) orgId: string,
+		@Param("releaseId", new ParseUUIDPipe()) releaseId: string,
+		@Param("canaryId", new ParseUUIDPipe()) canaryId: string,
+		@Body() body: { reason?: string } & ActorBody,
+	) {
+		return {
+			data: this.release.rollbackCanary(
+				orgId,
+				releaseId,
+				canaryId,
+				{ reason: body?.reason },
+				{ actorId: body?.actorId },
+			),
+		};
+	}
+
+	@Post("releases/:releaseId/canary/:canaryId/promote")
+	@SetMetadata(RELEASE_PROGRESS_PERMISSION, "release.act")
+	async promoteCanary(
+		@Param("orgId", new ParseUUIDPipe()) orgId: string,
+		@Param("releaseId", new ParseUUIDPipe()) releaseId: string,
+		@Param("canaryId", new ParseUUIDPipe()) canaryId: string,
+		@Body() body: ActorBody,
+	) {
+		return {
+			data: this.release.promoteCanary(orgId, releaseId, canaryId, {
+				actorId: body?.actorId,
+			}),
+		};
 	}
 }

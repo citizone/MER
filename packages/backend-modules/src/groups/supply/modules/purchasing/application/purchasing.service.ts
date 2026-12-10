@@ -2,6 +2,7 @@ import { randomUUID } from "node:crypto";
 import {
 	ApiError,
 	assertNonEmptyString,
+	assertNumber,
 	createCorrelationId,
 	paginate,
 	parsePageQuery,
@@ -149,6 +150,7 @@ export class PurchasingService {
 			phone?: string;
 			address?: string;
 			paymentTermDays?: number;
+			leadTimeDays?: number;
 		},
 		options: CallOptions = {},
 	): Supplier {
@@ -180,6 +182,14 @@ export class PurchasingService {
 			phone: input.phone,
 			address: input.address,
 			paymentTermDays,
+			leadTimeDays:
+				input.leadTimeDays === undefined
+					? undefined
+					: assertNumber(input.leadTimeDays, "leadTimeDays", {
+							integer: true,
+							min: 0,
+							max: 365,
+						}),
 			active: true,
 			createdAt: now,
 			updatedAt: now,
@@ -248,6 +258,7 @@ export class PurchasingService {
 			phone?: string;
 			address?: string;
 			paymentTermDays?: number;
+			leadTimeDays?: number;
 			active?: boolean;
 		},
 	): Supplier {
@@ -275,6 +286,14 @@ export class PurchasingService {
 			phone: patch.phone ?? supplier.phone,
 			address: patch.address ?? supplier.address,
 			paymentTermDays: patch.paymentTermDays ?? supplier.paymentTermDays,
+			leadTimeDays:
+				patch.leadTimeDays === undefined
+					? supplier.leadTimeDays
+					: assertNumber(patch.leadTimeDays, "leadTimeDays", {
+							integer: true,
+							min: 0,
+							max: 365,
+						}),
 			active: patch.active ?? supplier.active,
 			updatedAt: Date.now(),
 		};

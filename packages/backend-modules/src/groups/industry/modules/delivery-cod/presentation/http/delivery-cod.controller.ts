@@ -12,6 +12,7 @@ import {
 	SetMetadata,
 } from "@nestjs/common";
 import { DeliveryCodService } from "../../application/delivery-cod.service";
+import { DeliveryCodUp26Service } from "../../application/up26-p1.service";
 import type {
 	DeliverySourceType,
 	DeliveryStatus,
@@ -39,7 +40,56 @@ export class DeliveryCodController {
 	constructor(
 		@Inject(DeliveryCodService)
 		private readonly delivery: DeliveryCodService,
+		@Inject(DeliveryCodUp26Service)
+		private readonly up26: DeliveryCodUp26Service,
 	) {}
+
+	@Post("cod/reconcile-batch")
+	@SetMetadata(DELIVERY_COD_PERMISSION, "delivery-cod.manage")
+	async up26ReconcileBatch(
+		@Param("orgId", new ParseUUIDPipe()) orgId: string,
+		@Body()
+		body: {
+			shipperId?: string;
+			shipperName?: string;
+			lines: { deliveryId: string; collectedAmount: number }[];
+			settleMatched?: boolean;
+		},
+	) {
+		return { data: this.up26.reconcileBatch(orgId, body) };
+	}
+
+	@Post("cod/settlement-schedule")
+	@SetMetadata(DELIVERY_COD_PERMISSION, "delivery-cod.manage")
+	async up26SetSchedule(
+		@Param("orgId", new ParseUUIDPipe()) orgId: string,
+		@Body() body: { weekday: number; cutoffHour?: number },
+	) {
+		return { data: this.up26.setSettlementSchedule(orgId, body) };
+	}
+
+	@Get("cod/settlement-calendar")
+	@SetMetadata(DELIVERY_COD_PERMISSION, "delivery-cod.read")
+	async up26Calendar(
+		@Param("orgId", new ParseUUIDPipe()) orgId: string,
+		@Query("shipperId") shipperId?: string,
+		@Query("shipperName") shipperName?: string,
+	) {
+		return {
+			data: this.up26.settlementCalendar(orgId, {
+				shipperId,
+				shipperName,
+			}),
+		};
+	}
+
+	@Get("failure-alerts")
+	@SetMetadata(DELIVERY_COD_PERMISSION, "delivery-cod.read")
+	async up26FailureAlerts(
+		@Param("orgId", new ParseUUIDPipe()) orgId: string,
+	) {
+		return { data: this.up26.failureAlerts(orgId) };
+	}
 
 	@Post("deliveries")
 	@SetMetadata(DELIVERY_COD_PERMISSION, "delivery-cod.manage")

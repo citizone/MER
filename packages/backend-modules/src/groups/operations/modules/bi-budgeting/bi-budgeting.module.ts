@@ -11,6 +11,7 @@ import { AuditActivityModule } from "../../../system/modules/audit-activity/audi
 import { InMemoryBiBudgetingStore } from "./application/bi-budgeting-store";
 import { BiBudgetingService } from "./application/bi-budgeting.service";
 import { BiBudgetingController } from "./presentation/http/bi-budgeting.controller";
+import { Up26BiService } from "./application/up26-bi.service";
 
 /**
  * BI & Budgeting (BI). Imports the modules whose public services
@@ -70,7 +71,22 @@ import { BiBudgetingController } from "./presentation/http/bi-budgeting.controll
 					inventory,
 				}),
 		},
+		{
+			provide: Up26BiService,
+			inject: [
+				InMemoryBiBudgetingStore,
+				BiBudgetingService,
+				AccountingService,
+				PosSalesService,
+			],
+			useFactory: (
+				store: InMemoryBiBudgetingStore,
+				bi: BiBudgetingService,
+				accounting: AccountingService,
+				posSales: PosSalesService,
+			) => new Up26BiService(store, bi, { accounting, posSales }),
+		},
 	],
-	exports: [BiBudgetingService, InMemoryBiBudgetingStore],
+	exports: [BiBudgetingService, InMemoryBiBudgetingStore, Up26BiService],
 })
 export class BiBudgetingModule {}

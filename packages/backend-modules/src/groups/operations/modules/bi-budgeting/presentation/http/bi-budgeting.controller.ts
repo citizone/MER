@@ -17,6 +17,7 @@ import type {
 	DashboardWidget,
 	KpiDefinition,
 } from "../../domain/bi-budgeting";
+import { Up26BiService } from "../../application/up26-bi.service";
 import { BI_BUDGETING_PERMISSION } from "./permission";
 
 interface ActorBody {
@@ -35,6 +36,8 @@ export class BiBudgetingController {
 	constructor(
 		@Inject(BiBudgetingService)
 		private readonly bi: BiBudgetingService,
+		@Inject(Up26BiService)
+		private readonly up26: Up26BiService,
 	) {}
 
 	// ── Budgets & lines ────────────────────────────────────────────────
@@ -85,7 +88,8 @@ export class BiBudgetingController {
 			name: string;
 			status: Budget["status"];
 			varianceThresholdPct: number;
-		}> & ActorBody,
+		}> &
+			ActorBody,
 	) {
 		return {
 			data: this.bi.updateBudget(orgId, budgetId, body, {
@@ -114,6 +118,8 @@ export class BiBudgetingController {
 		body: {
 			accountCode: string;
 			category?: string;
+			branchId?: string;
+			departmentId?: string;
 			amount: number;
 			note?: string;
 		} & ActorBody,
@@ -290,7 +296,8 @@ export class BiBudgetingController {
 			budgetId?: string;
 			config?: Record<string, unknown>;
 			position: number;
-		}> & ActorBody,
+		}> &
+			ActorBody,
 	) {
 		return {
 			data: this.bi.updateWidget(orgId, widgetId, body, {
@@ -308,5 +315,43 @@ export class BiBudgetingController {
 	) {
 		this.bi.deleteWidget(orgId, widgetId, { actorId: body?.actorId });
 		return { data: { deleted: true } };
+	}
+
+	// ── BI-UP26 ───────────────────────────────────────────────────────
+
+	@Post("forecasts/three-scenarios")
+	@SetMetadata(BI_BUDGETING_PERMISSION, "bi.run")
+	async threeScenarioForecast(
+		@Param("orgId", new ParseUUIDPipe()) orgId: string,
+		@Body() body: Parameters<Up26BiService["threeScenarioForecast"]>[1],
+	) {
+		return { data: this.up26.threeScenarioForecast(orgId, body) };
+	}
+
+	@Get("budgets/:budgetId/org-unit-variance")
+	@SetMetadata(BI_BUDGETING_PERMISSION, "bi.read")
+	async orgUnitVariance(
+		@Param("orgId", new ParseUUIDPipe()) orgId: string,
+		@Param("budgetId", new ParseUUIDPipe()) budgetId: string,
+		@Query("alertThresholdPct") alertThresholdPct?: string,
+	) {
+		return {
+			data: this.up26.orgUnitVariance(orgId, budgetId, {
+				alertThresholdPct:
+					alertThresholdPct === undefined
+						? undefined
+						: Number(alertThresholdPct),
+			}),
+		};
+	}
+
+	@Get("kpis/:key/confidence")
+	@SetMetadata(BI_BUDGETING_PERMISSION, "bi.read")
+	async kpiConfidence(
+		@Param("orgId", new ParseUUIDPipe()) orgId: string,
+		@Param("key") key: string,
+		@Query("period") period?: string,
+	) {
+		return { data: this.up26.kpiConfidence(orgId, key, { period }) };
 	}
 }

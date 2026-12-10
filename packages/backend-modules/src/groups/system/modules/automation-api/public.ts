@@ -25,3 +25,12 @@ export type {
 	WebhookSubscription,
 } from "./domain/automation-api";
 export { AUTOMATION_API_PERMISSION } from "./presentation/http/permission";
+export {
+	AUTOMATION_TEMPLATES,
+	Up26AutomationService,
+} from "./application/up26-automation.service";
+export type {
+	AutomationTemplate,
+	AutomationTemplateNode,
+	PartnerSubscription,
+} from "./application/up26-automation.service";

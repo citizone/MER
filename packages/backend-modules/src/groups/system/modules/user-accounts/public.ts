@@ -18,6 +18,7 @@ export { InMemoryAccountStore } from "./application/account-store";
 export { MockAccountMailer } from "./application/account-mail";
 export type {
 	AccountMailMessage,
+	AccountOtpMessage,
 	AccountMailSendResult,
 	AccountMailer,
 } from "./application/account-mail";
@@ -59,3 +60,12 @@ export {
 	isOnboardingStepCode,
 } from "./domain/onboarding";
 export type { OnboardingFlowId, OnboardingProgress } from "./domain/onboarding";
+export {
+	INDUSTRY_ROLE_TEMPLATES,
+	Up26AccountsService,
+} from "./application/up26-accounts.service";
+export type {
+	DataScope,
+	IndustryRoleTemplate,
+	PasskeyCredential,
+} from "./application/up26-accounts.service";

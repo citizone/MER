@@ -1,6 +1,7 @@
 import type {
 	B2bInvoice,
 	B2bOrder,
+	CustomerCreditTerms,
 	PriceListEntry,
 	Quotation,
 } from "../domain/b2b-sales";
@@ -30,6 +31,16 @@ export interface B2bSalesStore {
 	updateInvoice(invoice: B2bInvoice): void;
 	listInvoices(tenantId: string): B2bInvoice[];
 	findInvoice(tenantId: string, invoiceId: string): B2bInvoice | undefined;
+	findOrderByClientOrderId(
+		tenantId: string,
+		customerId: string,
+		clientOrderId: string,
+	): B2bOrder | undefined;
+	upsertCreditTerms(terms: CustomerCreditTerms): void;
+	findCreditTerms(
+		tenantId: string,
+		customerId: string,
+	): CustomerCreditTerms | undefined;
 	/** Next per-tenant document sequence (1-based) for a kind. */
 	nextSequence(tenantId: string, kind: SequenceKind): number;
 }
@@ -44,6 +55,7 @@ export class InMemoryB2bSalesStore implements B2bSalesStore {
 	private readonly quotations = new Map<string, Quotation[]>();
 	private readonly orders = new Map<string, B2bOrder[]>();
 	private readonly invoices = new Map<string, B2bInvoice[]>();
+	private readonly creditTerms = new Map<string, CustomerCreditTerms[]>();
 	private readonly sequences = new Map<string, number>();
 
 	private push<T>(map: Map<string, T[]>, tenantId: string, row: T): void {
@@ -70,7 +82,10 @@ export class InMemoryB2bSalesStore implements B2bSalesStore {
 	upsertPriceListEntry(entry: PriceListEntry): void {
 		const list = this.priceList.get(tenantKey(entry.tenantId)) ?? [];
 		const index = list.findIndex(
-			(row) => row.segmentId === entry.segmentId && row.sku === entry.sku,
+			(row) =>
+				row.segmentId === entry.segmentId &&
+				(row.customerId ?? null) === (entry.customerId ?? null) &&
+				row.sku === entry.sku,
 		);
 		if (index >= 0) list[index] = entry;
 		else list.push(entry);
@@ -131,6 +146,37 @@ export class InMemoryB2bSalesStore implements B2bSalesStore {
 	findInvoice(tenantId: string, invoiceId: string): B2bInvoice | undefined {
 		return this.listInvoices(tenantId).find(
 			(invoice) => invoice.id === invoiceId,
+		);
+	}
+
+	findOrderByClientOrderId(
+		tenantId: string,
+		customerId: string,
+		clientOrderId: string,
+	): B2bOrder | undefined {
+		return this.listOrders(tenantId).find(
+			(order) =>
+				order.customerId === customerId &&
+				order.clientOrderId === clientOrderId,
+		);
+	}
+
+	upsertCreditTerms(terms: CustomerCreditTerms): void {
+		const list = this.creditTerms.get(tenantKey(terms.tenantId)) ?? [];
+		const index = list.findIndex(
+			(row) => row.customerId === terms.customerId,
+		);
+		if (index >= 0) list[index] = terms;
+		else list.push(terms);
+		this.creditTerms.set(tenantKey(terms.tenantId), list);
+	}
+
+	findCreditTerms(
+		tenantId: string,
+		customerId: string,
+	): CustomerCreditTerms | undefined {
+		return (this.creditTerms.get(tenantKey(tenantId)) ?? []).find(
+			(row) => row.customerId === customerId,
 		);
 	}
 

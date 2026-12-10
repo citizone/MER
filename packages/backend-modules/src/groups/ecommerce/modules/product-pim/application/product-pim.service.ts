@@ -1,7 +1,11 @@
 import { randomUUID } from "node:crypto";
 import {
 	ApiError,
+	FieldValidator,
+	assertEnum,
 	assertNonEmptyString,
+	assertNumber,
+	assertString,
 	createCorrelationId,
 	paginate,
 	parsePageQuery,
@@ -30,6 +34,17 @@ import {
 	type PublishItem,
 	type PublishRun,
 	type PublishableField,
+	type ChannelQualityScore,
+	type DataQualityCheck,
+	type DataQualityReport,
+	type GeneratedChannelContent,
+	type ProductVariant,
+	type ProductVariantKind,
+	type ProductVariantStatus,
+	type UnitConversion,
+	type VariantChannelSync,
+	type VariantComponent,
+	type VariantQuantityConversion,
 } from "../domain/product-pim";
 import type { ProductPimStore } from "./product-pim-store";
 
@@ -53,6 +68,43 @@ export interface ProfileInput {
 	longDescription?: string;
 	attributes?: Record<string, unknown>;
 	media?: MediaReference[];
+}
+
+/** PIM-UP26: channels to compose content for, from the master profile. */
+export interface GenerateChannelContentInput {
+	/** Catalog product name (the master profile carries no title). */
+	productName?: string;
+	channels: {
+		channel: string;
+		maxTitleLength?: number;
+		maxShortDescriptionLength?: number;
+		tone?: "marketplace" | "storefront" | "social" | "wholesale";
+	}[];
+	keywords?: string[];
+	/** Replace existing channel-layer fields instead of only filling gaps. */
+	overwrite?: boolean;
+}
+
+export interface ProductVariantInput {
+	productId: string;
+	profileId?: string;
+	sku: string;
+	name: string;
+	kind?: ProductVariantKind;
+	attributes?: Record<string, unknown>;
+	components?: VariantComponent[];
+	baseUnit?: string;
+	unitConversions?: UnitConversion[];
+	status?: ProductVariantStatus;
+}
+
+/** PIM-UP26: truncates at a word boundary, never mid-word. */
+function truncateWords(text: string, maxLength: number): string {
+	const clean = text.replace(/\s+/g, " ").trim();
+	if (clean.length <= maxLength) return clean;
+	const cut = clean.slice(0, maxLength);
+	const lastSpace = cut.lastIndexOf(" ");
+	return (lastSpace > 0 ? cut.slice(0, lastSpace) : cut).trim();
 }
 
 /**
@@ -1237,6 +1289,951 @@ export class ProductPimService {
 			input.productIds,
 			options,
 		);
+	}
+
+	// ── PIM-UP26: generated content, data quality, variants ─────────
+
+	/**
+	 * PIM-UP26: composes per-channel title/descriptions from the master
+	 * profile (name + descriptions + attribute values) and writes them
+	 * onto each channel layer. Composition is deterministic and only
+	 * rearranges source facts — it never invents claims — so the same
+	 * master always yields the same channel copy; a real LLM writer can
+	 * replace the composition step behind this same contract later.
+	 * Existing channel fields are kept unless `overwrite` is set.
+	 */
+	generateChannelContent(
+		tenantId: string,
+		profileId: string,
+		input: GenerateChannelContentInput,
+		options: CallOptions = {},
+	): { profileId: string; items: GeneratedChannelContent[] } {
+		const profile = this.getProfile(tenantId, profileId);
+		const validator = new FieldValidator();
+		if (!Array.isArray(input?.channels) || input.channels.length === 0) {
+			validator.add(
+				"channels",
+				"REQUIRED",
+				"channels phải có ít nhất một kênh",
+			);
+		}
+		const channels = (input?.channels ?? []).map((entry, index) => {
+			let channel = "";
+			let tone: GenerateChannelContentInput["channels"][number]["tone"];
+			validator
+				.check(() => {
+					channel = assertString(
+						entry?.channel,
+						`channels[${index}].channel`,
+					);
+				})
+				.check(() => {
+					if (entry?.maxTitleLength !== undefined)
+						assertNumber(
+							entry.maxTitleLength,
+							`channels[${index}].maxTitleLength`,
+							{
+								min: 10,
+								integer: true,
+							},
+						);
+					if (entry?.maxShortDescriptionLength !== undefined)
+						assertNumber(
+							entry.maxShortDescriptionLength,
+							`channels[${index}].maxShortDescriptionLength`,
+							{ min: 20, integer: true },
+						);
+					if (entry?.tone !== undefined)
+						tone = assertEnum(
+							entry.tone,
+							`channels[${index}].tone`,
+							[
+								"marketplace",
+								"storefront",
+								"social",
+								"wholesale",
+							] as const,
+						);
+				});
+			return { ...entry, channel, tone };
+		});
+		if (new Set(channels.map((c) => c.channel)).size !== channels.length) {
+			validator.add(
+				"channels",
+				"DUPLICATE",
+				"channels không được trùng kênh",
+			);
+		}
+		validator.throwIfInvalid();
+
+		const set = profile.attributeSetId
+			? this.store.findAttributeSet(tenantId, profile.attributeSetId)
+			: undefined;
+		const labelOf = (key: string) =>
+			set?.attributes.find((d) => d.key === key)?.label ?? key;
+		const facts = Object.entries(profile.attributes).filter(
+			([, value]) =>
+				(typeof value === "string" && value.trim().length > 0) ||
+				typeof value === "number" ||
+				typeof value === "boolean",
+		);
+		const specLines = facts.map(
+			([key, value]) => `- ${labelOf(key)}: ${String(value)}`,
+		);
+		const highlights = facts
+			.map(([, value]) => String(value).trim())
+			.filter((value) => value.length > 0 && value.length <= 30)
+			.slice(0, 3);
+		const productName = input.productName?.trim();
+		const sourceFields: string[] = [];
+		if (productName) sourceFields.push("productName");
+		if (profile.shortDescription) sourceFields.push("shortDescription");
+		if (profile.longDescription) sourceFields.push("longDescription");
+		if (facts.length > 0) sourceFields.push("attributes");
+		if (sourceFields.length === 0) {
+			throw new ApiError(
+				"INSUFFICIENT_SOURCE_CONTENT",
+				"Master profile has no name, description or attributes to compose channel content from",
+				400,
+				{ profileId: profile.id },
+			);
+		}
+		const keywords = (input.keywords ?? [])
+			.map((k) => k.trim())
+			.filter((k) => k.length > 0);
+
+		const items = channels.map((entry) => {
+			const warnings: string[] = [];
+			if (!productName)
+				warnings.push(
+					"Thiếu productName từ catalog; tiêu đề được ghép từ mô tả/thuộc tính gốc",
+				);
+			if (!profile.shortDescription && !profile.longDescription)
+				warnings.push(
+					"Hồ sơ gốc chưa có mô tả; nội dung chỉ dựa trên thuộc tính",
+				);
+			const maxTitle = entry.maxTitleLength ?? 120;
+			const maxShort = entry.maxShortDescriptionLength ?? 500;
+			const titleBase =
+				productName ??
+				profile.shortDescription?.split(/[.!?]/)[0]?.trim() ??
+				highlights.join(" ");
+			const title = truncateWords(
+				[
+					titleBase,
+					...highlights.filter((h) => !titleBase.includes(h)),
+				].join(" "),
+				maxTitle,
+			);
+			let short =
+				profile.shortDescription?.trim() ??
+				profile.longDescription
+					?.trim()
+					.split(/\n{2,}/)[0]
+					?.trim() ??
+				specLines.map((line) => line.replace(/^- /, "")).join("; ");
+			if (entry.tone === "social" && keywords.length > 0) {
+				short = `${short} ${keywords.map((k) => `#${k.replace(/\s+/g, "")}`).join(" ")}`;
+			}
+			const shortDescription = truncateWords(short, maxShort);
+			const longParts: string[] = [];
+			if (profile.longDescription?.trim())
+				longParts.push(profile.longDescription.trim());
+			else if (profile.shortDescription?.trim())
+				longParts.push(profile.shortDescription.trim());
+			if (specLines.length > 0)
+				longParts.push(`Thông số:\n${specLines.join("\n")}`);
+			if (keywords.length > 0 && entry.tone !== "social")
+				longParts.push(`Từ khóa: ${keywords.join(", ")}`);
+			const longDescription = longParts.join("\n\n");
+
+			const generated = { title, shortDescription, longDescription };
+			const existing = this.store.findChannelProfile(
+				tenantId,
+				profile.id,
+				entry.channel,
+			);
+			const appliedFields: string[] = [];
+			const skippedFields: string[] = [];
+			const patch: typeof generated = { ...generated };
+			for (const field of [
+				"title",
+				"shortDescription",
+				"longDescription",
+			] as const) {
+				if (existing?.[field] && !input.overwrite) {
+					skippedFields.push(field);
+					delete (patch as Partial<typeof generated>)[field];
+				} else {
+					appliedFields.push(field);
+				}
+			}
+			const channelProfile =
+				appliedFields.length === 0 && existing
+					? existing
+					: this.upsertChannelProfile(
+							tenantId,
+							profile.id,
+							entry.channel,
+							patch,
+							options,
+						);
+			return {
+				channel: entry.channel,
+				...generated,
+				sourceFields,
+				appliedFields,
+				skippedFields,
+				warnings,
+				channelProfile,
+			};
+		});
+		this.audit(
+			tenantId,
+			options,
+			"product-pim.channel-content-generated",
+			profile.id,
+			{ channels: items.map((item) => item.channel) },
+		);
+		return { profileId: profile.id, items };
+	}
+
+	/**
+	 * PIM-UP26: proportional pre-publish data-quality score (see
+	 * DataQualityReport). Read-only; channel scores, when channels are
+	 * given, grade the effective profile against each channel rule set.
+	 */
+	getDataQualityReport(
+		tenantId: string,
+		profileId: string,
+		input: { channels?: string[]; sku?: string; threshold?: number } = {},
+	): DataQualityReport {
+		const profile = this.getProfile(tenantId, profileId);
+		const validator = new FieldValidator();
+		let threshold = 80;
+		validator.check(() => {
+			if (input.threshold !== undefined)
+				threshold = assertNumber(input.threshold, "threshold", {
+					min: 0,
+					max: 100,
+				});
+		});
+		validator.throwIfInvalid();
+		const set = profile.attributeSetId
+			? this.store.findAttributeSet(tenantId, profile.attributeSetId)
+			: undefined;
+		const checks: DataQualityCheck[] = [];
+		const add = (
+			key: string,
+			label: string,
+			weight: number,
+			earned: number,
+			message: string,
+			suggestion?: string,
+		) => {
+			const rounded = Math.round(earned * 10) / 10;
+			checks.push({
+				key,
+				label,
+				weight,
+				earned: rounded,
+				status:
+					rounded >= weight
+						? "pass"
+						: rounded >= weight / 2
+							? "warn"
+							: "fail",
+				message,
+				suggestion: rounded >= weight ? undefined : suggestion,
+			});
+		};
+		const shortLen = profile.shortDescription?.trim().length ?? 0;
+		add(
+			"shortDescription",
+			"Mô tả ngắn",
+			15,
+			shortLen >= 80 ? 15 : shortLen >= 30 ? 10 : shortLen > 0 ? 5 : 0,
+			`Mô tả ngắn dài ${shortLen} ký tự`,
+			"Viết mô tả ngắn ít nhất 80 ký tự nêu lợi ích chính",
+		);
+		const longLen = profile.longDescription?.trim().length ?? 0;
+		add(
+			"longDescription",
+			"Mô tả dài",
+			20,
+			longLen >= 300
+				? 20
+				: longLen >= 120
+					? 14
+					: longLen >= 40
+						? 8
+						: longLen > 0
+							? 4
+							: 0,
+			`Mô tả dài ${longLen} ký tự`,
+			"Bổ sung mô tả dài ít nhất 300 ký tự (công dụng, cách dùng, bảo hành)",
+		);
+		const mediaCount = profile.media.length;
+		const altRatio =
+			mediaCount === 0
+				? 0
+				: profile.media.filter((m) => m.alt?.trim()).length /
+					mediaCount;
+		add(
+			"media",
+			"Hình ảnh/media",
+			20,
+			(mediaCount >= 3
+				? 14
+				: mediaCount === 2
+					? 11
+					: mediaCount === 1
+						? 7
+						: 0) +
+				altRatio * 6,
+			`${mediaCount} media, ${Math.round(altRatio * 100)}% có alt text`,
+			"Thêm tối thiểu 3 ảnh và alt text cho từng ảnh",
+		);
+		const filled = (key: string) => {
+			const value = profile.attributes[key];
+			return value !== undefined && value !== null && value !== "";
+		};
+		let attributeEarned: number;
+		let attributeMessage: string;
+		if (set) {
+			const required = set.attributes.filter((d) => d.required);
+			const optional = set.attributes.filter((d) => !d.required);
+			const requiredRatio =
+				required.length === 0
+					? 1
+					: required.filter((d) => filled(d.key)).length /
+						required.length;
+			const optionalRatio =
+				optional.length === 0
+					? 1
+					: optional.filter((d) => filled(d.key)).length /
+						optional.length;
+			attributeEarned = requiredRatio * 18 + optionalRatio * 7;
+			attributeMessage = `Thuộc tính bắt buộc ${required.filter((d) => filled(d.key)).length}/${required.length}, tùy chọn ${optional.filter((d) => filled(d.key)).length}/${optional.length}`;
+		} else {
+			const count = Object.keys(profile.attributes).filter(filled).length;
+			attributeEarned = count >= 3 ? 25 : count >= 1 ? 15 : 0;
+			attributeMessage = `Chưa gắn bộ thuộc tính; đang có ${count} thuộc tính tự do`;
+		}
+		add(
+			"attributes",
+			"Thuộc tính",
+			25,
+			attributeEarned,
+			attributeMessage,
+			"Điền đủ thuộc tính bắt buộc của bộ thuộc tính danh mục",
+		);
+		add(
+			"approval",
+			"Phê duyệt",
+			10,
+			profile.status === "approved"
+				? 10
+				: profile.status === "in-review"
+					? 5
+					: 0,
+			`Trạng thái hồ sơ: ${profile.status}`,
+			"Gửi duyệt và phê duyệt hồ sơ trước khi xuất bản",
+		);
+		const mappings = this.store
+			.listSkuMappings(tenantId)
+			.filter((m) => m.productId === profile.productId);
+		const channels = [
+			...new Set(
+				(input.channels ?? []).map((c) => c.trim()).filter(Boolean),
+			),
+		];
+		const mappedRatio =
+			channels.length === 0
+				? mappings.length > 0
+					? 1
+					: 0
+				: channels.filter((c) => mappings.some((m) => m.channel === c))
+						.length / channels.length;
+		add(
+			"channelSku",
+			"Định danh SKU kênh",
+			10,
+			mappedRatio * 10,
+			channels.length === 0
+				? `${mappings.length} ánh xạ SKU kênh`
+				: `Đã ánh xạ ${channels.filter((c) => mappings.some((m) => m.channel === c)).length}/${channels.length} kênh yêu cầu`,
+			"Gán channel SKU cho từng kênh trước khi xuất bản",
+		);
+
+		const score = Math.round(checks.reduce((sum, c) => sum + c.earned, 0));
+		const channelScores: ChannelQualityScore[] = channels.map((channel) => {
+			const { effective } = this.getEffectiveChannelProfile(
+				tenantId,
+				profile.id,
+				channel,
+			);
+			const ruleSet = this.getChannelRuleSet(tenantId, channel);
+			const issues: PublishFieldIssue[] = [];
+			let possible = 0;
+			let earned = 0;
+			const fieldOk: Record<string, boolean> = {
+				title: Boolean(effective.title),
+				shortDescription: Boolean(effective.shortDescription),
+				longDescription: Boolean(effective.longDescription),
+				media: effective.media.length >= ruleSet.minMedia,
+				channelSku: mappings.some((m) => m.channel === channel),
+				price:
+					input.sku === undefined
+						? false
+						: (() => {
+								try {
+									this.resolvePrice(tenantId, {
+										sku: input.sku,
+										channel,
+									});
+									return true;
+								} catch {
+									return false;
+								}
+							})(),
+			};
+			for (const field of ruleSet.requiredFields) {
+				if (field === "price" && input.sku === undefined) continue;
+				possible += 70 / Math.max(ruleSet.requiredFields.length, 1);
+				if (fieldOk[field])
+					earned += 70 / Math.max(ruleSet.requiredFields.length, 1);
+				else
+					issues.push({
+						field,
+						code: "REQUIRED_FIELD_MISSING",
+						message: `Field ${field} is required by channel ${channel} and is missing`,
+					});
+			}
+			if (ruleSet.requiredFields.length === 0) {
+				possible += 70;
+				earned += 70;
+			}
+			if (ruleSet.requiredAttributes.length === 0) {
+				possible += 30;
+				earned += 30;
+			} else {
+				for (const key of ruleSet.requiredAttributes) {
+					possible += 30 / ruleSet.requiredAttributes.length;
+					const value = effective.attributes[key];
+					if (value !== undefined && value !== null && value !== "")
+						earned += 30 / ruleSet.requiredAttributes.length;
+					else
+						issues.push({
+							field: `attributes.${key}`,
+							code: "REQUIRED_FIELD_MISSING",
+							message: `Attribute ${key} is required by channel ${channel} and is missing`,
+						});
+				}
+			}
+			const channelScore =
+				possible === 0 ? 100 : Math.round((earned / possible) * 100);
+			return {
+				channel,
+				score: channelScore,
+				ready:
+					channelScore >= threshold &&
+					issues.length === 0 &&
+					profile.status === "approved",
+				issues,
+			};
+		});
+		return {
+			profileId: profile.id,
+			productId: profile.productId,
+			profileStatus: profile.status,
+			score,
+			grade:
+				score >= 90 ? "A" : score >= 75 ? "B" : score >= 50 ? "C" : "D",
+			threshold,
+			readyToPublish:
+				score >= threshold &&
+				profile.status === "approved" &&
+				checks.every((c) => c.status !== "fail") &&
+				channelScores.every((c) => c.ready),
+			checks,
+			channelScores,
+			evaluatedAt: Date.now(),
+		};
+	}
+
+	/**
+	 * PIM-UP26: creates or updates the variant/combo master record for
+	 * a SKU. Updating marks every channel sync pending again, so a
+	 * changed variant is visibly out of sync until re-pushed.
+	 */
+	upsertProductVariant(
+		tenantId: string,
+		input: ProductVariantInput,
+		options: CallOptions = {},
+	): ProductVariant {
+		const validator = new FieldValidator();
+		let productId = "";
+		let sku = "";
+		let name = "";
+		let kind = "variant" as ProductVariantKind;
+		let status: ProductVariantStatus = "active";
+		validator
+			.check(() => {
+				productId = assertString(input?.productId, "productId");
+			})
+			.check(() => {
+				sku = assertString(input?.sku, "sku").toUpperCase();
+			})
+			.check(() => {
+				name = assertString(input?.name, "name");
+			})
+			.check(() => {
+				if (input?.kind !== undefined)
+					kind = assertEnum(input.kind, "kind", [
+						"variant",
+						"combo",
+					] as const);
+				if (input?.status !== undefined)
+					status = assertEnum(input.status, "status", [
+						"active",
+						"inactive",
+					] as const);
+			});
+		const baseUnit = input?.baseUnit?.trim() || "cái";
+		const components = input?.components ?? [];
+		if ((kind as ProductVariantKind) === "combo" && components.length < 2)
+			validator.add(
+				"components",
+				"TOO_FEW_COMPONENTS",
+				"Combo phải có ít nhất 2 dòng thành phần",
+			);
+		if ((kind as ProductVariantKind) === "variant" && components.length > 0)
+			validator.add(
+				"components",
+				"NOT_ALLOWED",
+				"Biến thể thường không có thành phần; dùng kind=combo",
+			);
+		const componentSkus = new Set<string>();
+		components.forEach((component, index) => {
+			validator.check(() => {
+				const componentSku = assertString(
+					component?.sku,
+					`components[${index}].sku`,
+				).toUpperCase();
+				assertNumber(
+					component?.quantity,
+					`components[${index}].quantity`,
+					{
+						min: 0.000001,
+					},
+				);
+				if (componentSku === sku)
+					validator.add(
+						`components[${index}].sku`,
+						"SELF_COMPONENT",
+						"Combo không thể chứa chính nó",
+					);
+				if (componentSkus.has(componentSku))
+					validator.add(
+						`components[${index}].sku`,
+						"DUPLICATE",
+						`Thành phần ${componentSku} bị trùng`,
+					);
+				componentSkus.add(componentSku);
+			});
+		});
+		const conversions = input?.unitConversions ?? [];
+		const units = new Set<string>();
+		conversions.forEach((conversion, index) => {
+			validator.check(() => {
+				const unit = assertString(
+					conversion?.unit,
+					`unitConversions[${index}].unit`,
+				);
+				assertNumber(
+					conversion?.factorToBase,
+					`unitConversions[${index}].factorToBase`,
+					{ min: 0.000001 },
+				);
+				const key = unit.toLowerCase();
+				if (
+					key === baseUnit.toLowerCase() &&
+					conversion.factorToBase !== 1
+				)
+					validator.add(
+						`unitConversions[${index}].factorToBase`,
+						"BASE_UNIT_FACTOR",
+						"Đơn vị gốc phải có hệ số quy đổi bằng 1",
+					);
+				if (units.has(key))
+					validator.add(
+						`unitConversions[${index}].unit`,
+						"DUPLICATE",
+						`Đơn vị ${unit} bị trùng`,
+					);
+				units.add(key);
+			});
+		});
+		validator.throwIfInvalid();
+		if (input.profileId) {
+			const profile = this.getProfile(tenantId, input.profileId);
+			if (profile.productId !== productId)
+				throw new ApiError(
+					"PROFILE_PRODUCT_MISMATCH",
+					"Profile does not belong to this product",
+					400,
+					{ profileId: input.profileId, productId },
+				);
+		}
+		const existing = this.store.findVariantBySku(tenantId, sku);
+		if (existing && existing.productId !== productId) {
+			throw new ApiError(
+				"VARIANT_SKU_TAKEN",
+				`Variant SKU ${sku} already belongs to product ${existing.productId}`,
+				409,
+				{ sku, productId: existing.productId },
+			);
+		}
+		const now = Date.now();
+		const variant: ProductVariant = {
+			id: existing?.id ?? randomUUID(),
+			tenantId: tenantId.trim().toLowerCase(),
+			productId,
+			profileId: input.profileId ?? existing?.profileId,
+			sku,
+			name,
+			kind,
+			attributes: input.attributes ?? existing?.attributes ?? {},
+			components: components.map((c) => ({
+				sku: c.sku.trim().toUpperCase(),
+				quantity: c.quantity,
+				unit: c.unit,
+			})),
+			baseUnit,
+			unitConversions: conversions
+				.filter(
+					(c) =>
+						c.unit.trim().toLowerCase() !== baseUnit.toLowerCase(),
+				)
+				.map((c) => ({
+					unit: c.unit.trim(),
+					factorToBase: c.factorToBase,
+					barcode: c.barcode,
+				})),
+			status,
+			channelSyncs: (existing?.channelSyncs ?? []).map((sync) => ({
+				...sync,
+				status: "pending" as const,
+			})),
+			version: (existing?.version ?? 0) + 1,
+			createdAt: existing?.createdAt ?? now,
+			updatedAt: now,
+		};
+		if (existing) this.store.updateVariant(variant);
+		else this.store.insertVariant(variant);
+		this.audit(
+			tenantId,
+			options,
+			"product-pim.variant-upserted",
+			variant.id,
+			{
+				sku,
+				kind,
+				version: variant.version,
+			},
+		);
+		return variant;
+	}
+
+	getProductVariant(tenantId: string, variantId: string): ProductVariant {
+		const variant = this.store.findVariant(tenantId, variantId);
+		if (!variant)
+			throw new ApiError(
+				"VARIANT_NOT_FOUND",
+				"Product variant not found",
+				404,
+			);
+		return variant;
+	}
+
+	listProductVariants(
+		tenantId: string,
+		filter: {
+			productId?: string;
+			kind?: ProductVariantKind;
+			status?: ProductVariantStatus;
+		} = {},
+	): ProductVariant[] {
+		return this.store
+			.listVariants(tenantId)
+			.filter(
+				(variant) =>
+					(filter.productId === undefined ||
+						variant.productId === filter.productId) &&
+					(filter.kind === undefined ||
+						variant.kind === filter.kind) &&
+					(filter.status === undefined ||
+						variant.status === filter.status),
+			)
+			.sort((a, b) => a.sku.localeCompare(b.sku));
+	}
+
+	/** PIM-UP26: converts a quantity between the variant's units. */
+	convertVariantQuantity(
+		tenantId: string,
+		variantId: string,
+		input: { quantity: number; fromUnit: string; toUnit: string },
+	): VariantQuantityConversion {
+		const variant = this.getProductVariant(tenantId, variantId);
+		const validator = new FieldValidator();
+		let quantity = 0;
+		validator.check(() => {
+			quantity = assertNumber(input?.quantity, "quantity", {
+				min: 0.000001,
+			});
+			assertString(input?.fromUnit, "fromUnit");
+			assertString(input?.toUnit, "toUnit");
+		});
+		validator.throwIfInvalid();
+		const factorOf = (unit: string): number => {
+			if (unit.trim().toLowerCase() === variant.baseUnit.toLowerCase())
+				return 1;
+			const conversion = variant.unitConversions.find(
+				(c) => c.unit.toLowerCase() === unit.trim().toLowerCase(),
+			);
+			if (!conversion)
+				throw new ApiError(
+					"UNIT_NOT_DEFINED",
+					`Unit ${unit} is not defined for variant ${variant.sku}`,
+					400,
+					{
+						unit,
+						knownUnits: [
+							variant.baseUnit,
+							...variant.unitConversions.map((c) => c.unit),
+						],
+					},
+				);
+			return conversion.factorToBase;
+		};
+		const baseQuantity = quantity * factorOf(input.fromUnit);
+		const round = (value: number) => Math.round(value * 1e6) / 1e6;
+		return {
+			variantId: variant.id,
+			sku: variant.sku,
+			quantity,
+			fromUnit: input.fromUnit.trim(),
+			toUnit: input.toUnit.trim(),
+			baseQuantity: round(baseQuantity),
+			convertedQuantity: round(baseQuantity / factorOf(input.toUnit)),
+		};
+	}
+
+	/**
+	 * PIM-UP26: price of a variant/combo on a channel. A combo without
+	 * its own price-list entry is priced from its components
+	 * (quantity x resolved component price); `complete` is false when
+	 * any component has no resolvable price.
+	 */
+	estimateVariantPrice(
+		tenantId: string,
+		variantId: string,
+		input: { channel?: string } = {},
+	): {
+		variantId: string;
+		sku: string;
+		kind: ProductVariantKind;
+		channel?: string;
+		unitPrice?: number;
+		source: "price-list" | "components" | "unresolved";
+		complete: boolean;
+		componentPrices: {
+			sku: string;
+			quantity: number;
+			unitPrice?: number;
+			lineTotal?: number;
+		}[];
+	} {
+		const variant = this.getProductVariant(tenantId, variantId);
+		const tryPrice = (sku: string): number | undefined => {
+			try {
+				return this.resolvePrice(tenantId, {
+					sku,
+					channel: input.channel,
+				}).unitPrice;
+			} catch {
+				return undefined;
+			}
+		};
+		const own = tryPrice(variant.sku);
+		const componentPrices = variant.components.map((component) => {
+			const unitPrice = tryPrice(component.sku);
+			return {
+				sku: component.sku,
+				quantity: component.quantity,
+				unitPrice,
+				lineTotal:
+					unitPrice === undefined
+						? undefined
+						: Math.round(unitPrice * component.quantity),
+			};
+		});
+		if (own !== undefined)
+			return {
+				variantId: variant.id,
+				sku: variant.sku,
+				kind: variant.kind,
+				channel: input.channel,
+				unitPrice: own,
+				source: "price-list",
+				complete: true,
+				componentPrices,
+			};
+		const complete =
+			componentPrices.length > 0 &&
+			componentPrices.every((line) => line.lineTotal !== undefined);
+		return {
+			variantId: variant.id,
+			sku: variant.sku,
+			kind: variant.kind,
+			channel: input.channel,
+			unitPrice: complete
+				? componentPrices.reduce(
+						(sum, line) => sum + (line.lineTotal ?? 0),
+						0,
+					)
+				: undefined,
+			source: complete ? "components" : "unresolved",
+			complete,
+			componentPrices,
+		};
+	}
+
+	/**
+	 * PIM-UP26: pushes one variant/combo (with its unit conversions
+	 * and component recipe) to every named channel through the channel
+	 * publisher seam and records the per-channel outcome on the master
+	 * record. Without a wired publisher the sync stays "pending"
+	 * instead of pretending the channel received it.
+	 */
+	syncVariantToChannels(
+		tenantId: string,
+		variantId: string,
+		input: { channels: string[]; channelSkuPrefix?: string },
+		options: CallOptions = {},
+	): { variant: ProductVariant; syncs: VariantChannelSync[] } {
+		const variant = this.getProductVariant(tenantId, variantId);
+		if (variant.status !== "active")
+			throw new ApiError(
+				"VARIANT_INACTIVE",
+				`Variant ${variant.sku} is inactive and cannot be synced`,
+				409,
+				{ sku: variant.sku },
+			);
+		const channels = [
+			...new Set(
+				(input?.channels ?? []).map((c) => c?.trim()).filter(Boolean),
+			),
+		] as string[];
+		if (channels.length === 0)
+			throw new ApiError(
+				"VALIDATION_FAILED",
+				"channels phải có ít nhất một kênh",
+				400,
+				{
+					fields: [
+						{
+							field: "channels",
+							code: "REQUIRED",
+							message: "channels phải có ít nhất một kênh",
+						},
+					],
+				},
+			);
+		const profile = variant.profileId
+			? this.store.findProfile(tenantId, variant.profileId)
+			: this.store.findProfileByProduct(tenantId, variant.productId);
+		const syncs: VariantChannelSync[] = channels.map((channel) => {
+			const channelSku = input.channelSkuPrefix?.trim()
+				? `${input.channelSkuPrefix.trim().toUpperCase()}-${variant.sku}`
+				: variant.sku;
+			const base: VariantChannelSync = {
+				channel,
+				channelSku,
+				status: "pending",
+				variantVersion: variant.version,
+				syncedAt: Date.now(),
+			};
+			if (!this.deps.publisher)
+				return { ...base, error: "No channel publisher is wired" };
+			const effective = profile
+				? this.getEffectiveChannelProfile(tenantId, profile.id, channel)
+						.effective
+				: undefined;
+			try {
+				const result = this.deps.publisher.publish({
+					tenantId: variant.tenantId,
+					channel,
+					sku: variant.sku,
+					channelSku,
+					title: variant.name,
+					shortDescription: effective?.shortDescription,
+					longDescription: effective?.longDescription,
+					attributes: {
+						...(effective?.attributes ?? {}),
+						...variant.attributes,
+						kind: variant.kind,
+						baseUnit: variant.baseUnit,
+						unitConversions: variant.unitConversions,
+						components: variant.components,
+					},
+					media: effective?.media ?? [],
+					unitPrice: this.estimateVariantPrice(tenantId, variant.id, {
+						channel,
+					}).unitPrice,
+				});
+				return {
+					...base,
+					status: "synced" as const,
+					externalId: result.externalId,
+				};
+			} catch (error) {
+				return {
+					...base,
+					status: "failed" as const,
+					error:
+						error instanceof Error
+							? error.message
+							: "Channel sync failed",
+				};
+			}
+		});
+		const merged = new Map(
+			variant.channelSyncs.map((sync) => [sync.channel, sync]),
+		);
+		for (const sync of syncs) merged.set(sync.channel, sync);
+		const updated: ProductVariant = {
+			...variant,
+			channelSyncs: [...merged.values()].sort((a, b) =>
+				a.channel.localeCompare(b.channel),
+			),
+			updatedAt: Date.now(),
+		};
+		this.store.updateVariant(updated);
+		this.audit(
+			tenantId,
+			options,
+			"product-pim.variant-synced",
+			variant.id,
+			{
+				sku: variant.sku,
+				channels,
+				synced: syncs.filter((s) => s.status === "synced").length,
+				failed: syncs.filter((s) => s.status === "failed").length,
+			},
+		);
+		return { variant: updated, syncs };
 	}
 
 	// ── Internals ───────────────────────────────────────────────────────

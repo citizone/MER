@@ -41,6 +41,10 @@ export interface BudgetLine {
 	accountCode: string;
 	/** Optional management category (e.g. store-operations). */
 	category?: string;
+	/** BI-UP26: branch this line is planned for. */
+	branchId?: string;
+	/** BI-UP26: department this line is planned for. */
+	departmentId?: string;
 	/** Planned amount for the budget period (integer VND). */
 	amount: number;
 	note?: string;

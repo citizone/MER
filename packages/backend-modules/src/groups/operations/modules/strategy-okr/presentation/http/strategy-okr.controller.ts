@@ -306,4 +306,25 @@ export class StrategyOkrController {
 			}),
 		};
 	}
+
+	@Post("kpi-sync")
+	@SetMetadata(STRATEGY_OKR_PERMISSION, "okr.act")
+	async kpiSync(@Param("orgId", new ParseUUIDPipe()) orgId: string,
+		@Body() body: { metrics: { metricKey: string; value: number }[]; confidence?: number } & ActorBody) {
+		return { data: this.okr.syncKeyResultsFromKpis(orgId, body, { actorId: body.actorId }) };
+	}
+
+	@Post("scenarios/simulate")
+	@SetMetadata(STRATEGY_OKR_PERMISSION, "okr.read")
+	async simulate(@Param("orgId", new ParseUUIDPipe()) orgId: string,
+		@Body() body: { baseRevenue: number; baseCost: number; scenarios: { name: string; revenueChangePct: number; costChangePct: number }[] }) {
+		return { data: this.okr.simulateScenario(orgId, body) };
+	}
+
+	@Get("decisions/verification-board")
+	@SetMetadata(STRATEGY_OKR_PERMISSION, "okr.read")
+	async verificationBoard(@Param("orgId", new ParseUUIDPipe()) orgId: string,
+		@Query("cycleId") cycleId?: string) {
+		return { data: this.okr.decisionVerificationBoard(orgId, { cycleId }) };
+	}
 }

@@ -14,3 +14,4 @@ export type {
 	PackComparison,
 } from "./domain/industry-packs";
 export { INDUSTRY_PACKS_PERMISSION } from "./presentation/http/permission";
+export { IndustryPacksUp26Service } from "./application/up26-p1.service";

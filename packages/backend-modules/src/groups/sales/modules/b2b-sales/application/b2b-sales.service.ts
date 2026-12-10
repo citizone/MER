@@ -1,7 +1,10 @@
 import { randomUUID } from "node:crypto";
 import {
 	ApiError,
+	assertEnum,
 	assertNonEmptyString,
+	assertNumber,
+	assertString,
 	createCorrelationId,
 	paginate,
 	parsePageQuery,
@@ -26,6 +29,9 @@ import type {
 	B2bLine,
 	B2bOrder,
 	B2bOrderStatus,
+	CustomerCreditSummary,
+	CustomerCreditTerms,
+	DealerCatalogEntry,
 	PriceListEntry,
 	Quotation,
 	QuotationStatus,
@@ -130,10 +136,19 @@ export class B2bSalesService {
 
 	// ── Price list ──────────────────────────────────────────────────────
 
-	/** Sets (or replaces) the price of one SKU for a segment, or the default price. */
+	/**
+	 * Sets (or replaces) the price of one SKU: for one customer
+	 * (customerId), for a segment (segmentId), or the default price.
+	 * Customer price beats segment price beats default at resolution.
+	 */
 	setPriceListEntry(
 		tenantId: string,
-		input: { segmentId?: string | null; sku: string; unitPrice: number },
+		input: {
+			segmentId?: string | null;
+			customerId?: string | null;
+			sku: string;
+			unitPrice: number;
+		},
 	): PriceListEntry {
 		const sku = normalizeSku(input.sku);
 		if (!Number.isInteger(input.unitPrice) || input.unitPrice < 0) {
@@ -144,6 +159,18 @@ export class B2bSalesService {
 			);
 		}
 		const segmentId = input.segmentId ?? null;
+		const customerId = input.customerId ?? null;
+		if (customerId !== null && segmentId !== null) {
+			throw new ApiError(
+				"INVALID_PRICE_SCOPE",
+				"A price is either customer-specific or segment-specific, not both",
+				400,
+			);
+		}
+		if (customerId !== null) {
+			// Throws when the customer does not exist in this tenant.
+			this.deps.crm.resolveCustomer(tenantId, customerId);
+		}
 		if (segmentId !== null) {
 			const segment = this.deps.crm
 				.listSegments(tenantId)
@@ -158,13 +185,17 @@ export class B2bSalesService {
 		const existing = this.store
 			.listPriceList(tenantId)
 			.find(
-				(entry) => entry.segmentId === segmentId && entry.sku === sku,
+				(entry) =>
+					entry.segmentId === segmentId &&
+					(entry.customerId ?? null) === customerId &&
+					entry.sku === sku,
 			);
 		const now = Date.now();
 		const entry: PriceListEntry = {
 			id: existing?.id ?? randomUUID(),
 			tenantId: tenantId.trim().toLowerCase(),
 			segmentId,
+			customerId,
 			sku,
 			unitPrice: input.unitPrice,
 			createdAt: existing?.createdAt ?? now,
@@ -176,7 +207,11 @@ export class B2bSalesService {
 
 	listPriceList(
 		tenantId: string,
-		filter: { segmentId?: string | null; sku?: string } = {},
+		filter: {
+			segmentId?: string | null;
+			customerId?: string | null;
+			sku?: string;
+		} = {},
 		pageInput?: { page?: unknown; pageSize?: unknown },
 	): PaginatedResult<PriceListEntry> {
 		const query = parsePageQuery(pageInput ?? {});
@@ -186,6 +221,11 @@ export class B2bSalesService {
 				if (
 					filter.segmentId !== undefined &&
 					entry.segmentId !== filter.segmentId
+				)
+					return false;
+				if (
+					filter.customerId !== undefined &&
+					(entry.customerId ?? null) !== filter.customerId
 				)
 					return false;
 				if (
@@ -204,23 +244,61 @@ export class B2bSalesService {
 		);
 	}
 
-	/** Segment price for the customer's first matching segment, else the default price. */
+	/**
+	 * Price resolution for one customer + SKU: customer-specific price
+	 * first, then the customer's first matching segment, then default.
+	 */
+	resolvePrice(
+		tenantId: string,
+		customer: Customer,
+		sku: string,
+	): DealerCatalogEntry | undefined {
+		const normalized = normalizeSku(sku);
+		const entries = this.store.listPriceList(tenantId);
+		const customerEntry = entries.find(
+			(row) => row.customerId === customer.id && row.sku === normalized,
+		);
+		if (customerEntry)
+			return {
+				sku: normalized,
+				unitPrice: customerEntry.unitPrice,
+				priceSource: "customer",
+			};
+		for (const segmentId of customer.segmentIds) {
+			const entry = entries.find(
+				(row) =>
+					row.segmentId === segmentId &&
+					(row.customerId ?? null) === null &&
+					row.sku === normalized,
+			);
+			if (entry)
+				return {
+					sku: normalized,
+					unitPrice: entry.unitPrice,
+					priceSource: "segment",
+				};
+		}
+		const fallback = entries.find(
+			(row) =>
+				row.segmentId === null &&
+				(row.customerId ?? null) === null &&
+				row.sku === normalized,
+		);
+		return fallback
+			? {
+					sku: normalized,
+					unitPrice: fallback.unitPrice,
+					priceSource: "default",
+				}
+			: undefined;
+	}
+
 	resolveUnitPrice(
 		tenantId: string,
 		customer: Customer,
 		sku: string,
 	): number | undefined {
-		const normalized = normalizeSku(sku);
-		const entries = this.store.listPriceList(tenantId);
-		for (const segmentId of customer.segmentIds) {
-			const entry = entries.find(
-				(row) => row.segmentId === segmentId && row.sku === normalized,
-			);
-			if (entry) return entry.unitPrice;
-		}
-		return entries.find(
-			(row) => row.segmentId === null && row.sku === normalized,
-		)?.unitPrice;
+		return this.resolvePrice(tenantId, customer, sku)?.unitPrice;
 	}
 
 	// ── Quotations ──────────────────────────────────────────────────────
@@ -470,6 +548,11 @@ export class B2bSalesService {
 				409,
 			);
 		}
+		this.assertCreditAllows(
+			tenantId,
+			quotation.customerId,
+			quotation.total,
+		);
 		const correlationId = options.correlationId ?? createCorrelationId();
 		const sequence = this.store.nextSequence(tenantId, "order");
 		const order: B2bOrder = {
@@ -477,6 +560,7 @@ export class B2bSalesService {
 			tenantId: quotation.tenantId,
 			number: `SO-${String(sequence).padStart(4, "0")}`,
 			quotationId: quotation.id,
+			source: "quotation",
 			customerId: quotation.customerId,
 			warehouseId: quotation.warehouseId,
 			status: "confirmed",
@@ -664,7 +748,11 @@ export class B2bSalesService {
 				409,
 			);
 		}
-		const dueDays = input.dueDays ?? DEFAULT_DUE_DAYS;
+		const dueDays =
+			input.dueDays ??
+			this.store.findCreditTerms(tenantId, order.customerId)
+				?.paymentTermDays ??
+			DEFAULT_DUE_DAYS;
 		if (!Number.isInteger(dueDays) || dueDays < 0) {
 			throw new ApiError(
 				"INVALID_DUE_DAYS",
@@ -809,6 +897,461 @@ export class B2bSalesService {
 			matched.length,
 			query,
 		);
+	}
+
+	// ── SAL-UP26: interactive quotation approval / signature seam ─────
+
+	/**
+	 * Records the customer's own online decision on a sent quotation.
+	 * Approval accepts the quotation — unless a digital signature is
+	 * required, in which case the quotation stays "sent" with
+	 * signature.status "awaiting-provider" (no provider is integrated
+	 * yet, so nothing here fabricates signing evidence) and cannot
+	 * become an order until a provider callback completes signing.
+	 * Rejection is terminal for this quotation.
+	 */
+	recordCustomerDecision(
+		tenantId: string,
+		quotationId: string,
+		input: {
+			decision: "approved" | "rejected";
+			decidedBy: string;
+			comment?: string;
+			requireSignature?: boolean;
+		},
+		options: CallOptions = {},
+	): Quotation {
+		const quotation = this.getQuotation(tenantId, quotationId);
+		if (quotation.status !== "sent") {
+			throw new ApiError(
+				"INVALID_QUOTATION_STATUS",
+				`Only a sent quotation can be decided by the customer (current: ${quotation.status})`,
+				409,
+			);
+		}
+		const decision = assertEnum(input.decision, "decision", [
+			"approved",
+			"rejected",
+		] as const);
+		const decidedBy = assertString(input.decidedBy, "decidedBy", {
+			maxLength: 200,
+		});
+		const now = Date.now();
+		if (now > quotation.validUntil) {
+			this.store.updateQuotation({
+				...quotation,
+				status: "expired",
+				updatedAt: now,
+			});
+			throw new ApiError(
+				"QUOTATION_EXPIRED",
+				"Quotation validity has passed; it can no longer be decided",
+				409,
+			);
+		}
+		const customerDecision = {
+			decision,
+			decidedBy,
+			comment: input.comment?.trim() || undefined,
+			decidedAt: now,
+		};
+		let updated: Quotation;
+		if (decision === "rejected") {
+			updated = {
+				...quotation,
+				status: "rejected",
+				rejectedAt: now,
+				customerDecision,
+				updatedAt: now,
+			};
+		} else if (input.requireSignature) {
+			updated = {
+				...quotation,
+				customerDecision,
+				signature: {
+					status: "awaiting-provider",
+					provider: null,
+					requestedAt: now,
+				},
+				updatedAt: now,
+			};
+		} else {
+			updated = {
+				...quotation,
+				status: "accepted",
+				acceptedAt: now,
+				customerDecision,
+				signature: quotation.signature ?? {
+					status: "not-requested",
+					provider: null,
+				},
+				updatedAt: now,
+			};
+		}
+		this.store.updateQuotation(updated);
+		if (options.emitSideEffects !== false) {
+			this.deps.audit?.append({
+				tenantId: quotation.tenantId,
+				actorId: options.actorId ?? decidedBy,
+				action: `b2b.quotation-customer-${decision}`,
+				objectType: "b2b-quotation",
+				objectId: quotation.id,
+				correlationId: options.correlationId,
+				after: {
+					number: quotation.number,
+					decidedBy,
+					status: updated.status,
+					signatureStatus: updated.signature?.status,
+				},
+			});
+		}
+		return updated;
+	}
+
+	/**
+	 * Requests a digital signature on a sent quotation. SEAM: no
+	 * signing provider is contracted yet, so this only records the
+	 * explicit "awaiting-provider" state — provider stays null and no
+	 * signedAt/evidenceRef is ever set here.
+	 */
+	requestQuotationSignature(
+		tenantId: string,
+		quotationId: string,
+		options: CallOptions = {},
+	): Quotation {
+		const quotation = this.getQuotation(tenantId, quotationId);
+		if (quotation.status !== "sent") {
+			throw new ApiError(
+				"INVALID_QUOTATION_STATUS",
+				`Only a sent quotation can be sent for signing (current: ${quotation.status})`,
+				409,
+			);
+		}
+		if (quotation.signature?.status === "awaiting-provider") {
+			return quotation;
+		}
+		const updated: Quotation = {
+			...quotation,
+			signature: {
+				status: "awaiting-provider",
+				provider: null,
+				requestedAt: Date.now(),
+			},
+			updatedAt: Date.now(),
+		};
+		this.store.updateQuotation(updated);
+		if (options.emitSideEffects !== false) {
+			this.deps.audit?.append({
+				tenantId: quotation.tenantId,
+				actorId: options.actorId ?? "system",
+				action: "b2b.quotation-signature-requested",
+				objectType: "b2b-quotation",
+				objectId: quotation.id,
+				correlationId: options.correlationId,
+				after: {
+					number: quotation.number,
+					signatureStatus: "awaiting-provider",
+					provider: null,
+				},
+			});
+		}
+		return updated;
+	}
+
+	// ── SAL-UP26: customer credit terms ────────────────────────────────
+
+	setCreditTerms(
+		tenantId: string,
+		customerId: string,
+		input: {
+			creditLimit: number;
+			paymentTermDays?: number;
+			status?: "active" | "suspended";
+			note?: string;
+		},
+		options: CallOptions = {},
+	): CustomerCreditTerms {
+		const customer = this.deps.crm.resolveCustomer(tenantId, customerId);
+		const creditLimit = assertNumber(input.creditLimit, "creditLimit", {
+			min: 0,
+			integer: true,
+		});
+		const paymentTermDays =
+			input.paymentTermDays === undefined
+				? DEFAULT_DUE_DAYS
+				: assertNumber(input.paymentTermDays, "paymentTermDays", {
+						min: 0,
+						max: 365,
+						integer: true,
+					});
+		const existing = this.store.findCreditTerms(tenantId, customer.id);
+		const now = Date.now();
+		const terms: CustomerCreditTerms = {
+			id: existing?.id ?? randomUUID(),
+			tenantId: customer.tenantId,
+			customerId: customer.id,
+			creditLimit,
+			paymentTermDays,
+			status:
+				input.status === undefined
+					? (existing?.status ?? "active")
+					: assertEnum(input.status, "status", [
+							"active",
+							"suspended",
+						] as const),
+			note: input.note?.trim() || existing?.note,
+			createdAt: existing?.createdAt ?? now,
+			updatedAt: now,
+		};
+		this.store.upsertCreditTerms(terms);
+		if (options.emitSideEffects !== false) {
+			this.deps.audit?.append({
+				tenantId: terms.tenantId,
+				actorId: options.actorId ?? "system",
+				action: "b2b.credit-terms-set",
+				objectType: "b2b-credit-terms",
+				objectId: terms.id,
+				correlationId: options.correlationId,
+				after: {
+					customerId: customer.id,
+					creditLimit,
+					paymentTermDays,
+					status: terms.status,
+				},
+			});
+		}
+		return terms;
+	}
+
+	/**
+	 * Live credit picture: unpaid invoices (FIN outstanding when the
+	 * receivable exists, else the invoice total) plus confirmed /
+	 * delivered orders not yet invoiced. No terms = not governed.
+	 */
+	getCreditSummary(
+		tenantId: string,
+		customerId: string,
+	): CustomerCreditSummary {
+		const customer = this.deps.crm.resolveCustomer(tenantId, customerId);
+		const terms = this.store.findCreditTerms(tenantId, customer.id) ?? null;
+		let invoiceOutstanding = 0;
+		for (const invoice of this.store.listInvoices(tenantId)) {
+			if (invoice.customerId !== customer.id || invoice.status === "paid")
+				continue;
+			let outstanding = invoice.total;
+			if (invoice.financeDocumentId) {
+				try {
+					outstanding = Math.max(
+						0,
+						outstandingOf(
+							this.deps.finance.getDocument(
+								tenantId,
+								invoice.financeDocumentId,
+							),
+						),
+					);
+				} catch {
+					// FIN document unreadable: fall back to invoice total.
+				}
+			}
+			invoiceOutstanding += outstanding;
+		}
+		const openOrderTotal = this.store
+			.listOrders(tenantId)
+			.filter(
+				(order) =>
+					order.customerId === customer.id &&
+					(order.status === "confirmed" ||
+						order.status === "delivered"),
+			)
+			.reduce((sum, order) => sum + order.total, 0);
+		const exposure = invoiceOutstanding + openOrderTotal;
+		return {
+			customerId: customer.id,
+			terms,
+			creditLimit: terms?.creditLimit ?? null,
+			invoiceOutstanding,
+			openOrderTotal,
+			exposure,
+			availableCredit: terms ? terms.creditLimit - exposure : null,
+			overLimit: terms ? exposure > terms.creditLimit : false,
+		};
+	}
+
+	/** Throws when a new commitment would breach the customer's terms. */
+	private assertCreditAllows(
+		tenantId: string,
+		customerId: string,
+		additionalAmount: number,
+	): void {
+		const summary = this.getCreditSummary(tenantId, customerId);
+		if (!summary.terms) return;
+		if (summary.terms.status === "suspended") {
+			throw new ApiError(
+				"CREDIT_SUSPENDED",
+				"Credit is suspended for this customer",
+				409,
+				{ customerId },
+			);
+		}
+		if (summary.exposure + additionalAmount > summary.terms.creditLimit) {
+			throw new ApiError(
+				"CREDIT_LIMIT_EXCEEDED",
+				"Order would exceed the customer's credit limit",
+				409,
+				{
+					customerId,
+					creditLimit: summary.terms.creditLimit,
+					exposure: summary.exposure,
+					availableCredit: summary.availableCredit,
+					requested: additionalAmount,
+				},
+			);
+		}
+	}
+
+	// ── SAL-UP26: dealer portal self-ordering ──────────────────────────
+
+	/** Resolved catalog for one dealer: one row per priced SKU. */
+	getDealerCatalog(
+		tenantId: string,
+		customerId: string,
+	): DealerCatalogEntry[] {
+		const customer = this.deps.crm.resolveCustomer(tenantId, customerId);
+		const skus = [
+			...new Set(
+				this.store.listPriceList(tenantId).map((entry) => entry.sku),
+			),
+		].sort();
+		return skus
+			.map((sku) => this.resolvePrice(tenantId, customer, sku))
+			.filter(
+				(entry): entry is DealerCatalogEntry => entry !== undefined,
+			);
+	}
+
+	/**
+	 * Dealer self-order: prices always come from the price list
+	 * (customer > segment > default) — an explicit unitPrice from the
+	 * portal is refused so a dealer can never name their own price.
+	 * Credit terms are enforced, and `clientOrderId` makes retries
+	 * idempotent per customer.
+	 */
+	createDealerOrder(
+		tenantId: string,
+		input: {
+			customerId: string;
+			warehouseId: string;
+			lines: QuotationLineInput[];
+			clientOrderId?: string;
+		},
+		options: CallOptions = {},
+	): B2bOrder {
+		const customer = this.deps.crm.resolveCustomer(
+			tenantId,
+			input.customerId,
+		);
+		const clientOrderId = input.clientOrderId?.trim() || undefined;
+		if (clientOrderId) {
+			const existing = this.store.findOrderByClientOrderId(
+				tenantId,
+				customer.id,
+				clientOrderId,
+			);
+			if (existing) return existing;
+		}
+		this.deps.inventory.getWarehouse(tenantId, input.warehouseId);
+		if (!Array.isArray(input.lines) || input.lines.length === 0) {
+			throw new ApiError(
+				"EMPTY_ORDER",
+				"A dealer order needs at least one line",
+				400,
+			);
+		}
+		const lines = input.lines.map((line) => {
+			if (line.unitPrice !== undefined) {
+				throw new ApiError(
+					"PRICE_NOT_ALLOWED",
+					"Dealer orders are priced from the price list; unitPrice must not be supplied",
+					400,
+				);
+			}
+			const sku = normalizeSku(line.sku);
+			const quantity = assertNumber(line.quantity, "quantity", {
+				min: 1,
+				integer: true,
+			});
+			const resolved = this.resolvePrice(tenantId, customer, sku);
+			if (!resolved) {
+				throw new ApiError(
+					"PRICE_NOT_FOUND",
+					`No price for SKU ${sku} for this customer`,
+					400,
+					{ sku },
+				);
+			}
+			const vatRate = line.vatRate ?? DEFAULT_VAT_RATE;
+			if (typeof vatRate !== "number" || vatRate < 0 || vatRate > 1) {
+				throw new ApiError(
+					"INVALID_VAT_RATE",
+					"vatRate must be between 0 and 1",
+					400,
+				);
+			}
+			return priceLine(sku, quantity, resolved.unitPrice, vatRate);
+		});
+		const totals = totalsOf(lines);
+		this.assertCreditAllows(tenantId, customer.id, totals.total);
+		const correlationId = options.correlationId ?? createCorrelationId();
+		const sequence = this.store.nextSequence(tenantId, "order");
+		const order: B2bOrder = {
+			id: randomUUID(),
+			tenantId: customer.tenantId,
+			number: `SO-${String(sequence).padStart(4, "0")}`,
+			quotationId: "",
+			source: "dealer-portal",
+			clientOrderId,
+			customerId: customer.id,
+			warehouseId: input.warehouseId,
+			status: "confirmed",
+			lines,
+			...totals,
+			createdAt: Date.now(),
+		};
+		this.store.insertOrder(order);
+		if (options.emitSideEffects !== false) {
+			this.deps.outbox?.append({
+				eventId: `b2b.order-confirmed:${order.id}`,
+				type: "b2b.order-confirmed",
+				tenantId: order.tenantId,
+				correlationId,
+				actorId: options.actorId,
+				payload: {
+					orderId: order.id,
+					quotationId: order.quotationId,
+					customerId: order.customerId,
+					warehouseId: order.warehouseId,
+					subtotal: order.subtotal,
+					vatAmount: order.vatAmount,
+					total: order.total,
+				},
+			});
+			this.deps.audit?.append({
+				tenantId: order.tenantId,
+				actorId: options.actorId ?? "system",
+				action: "b2b.dealer-order-confirmed",
+				objectType: "b2b-order",
+				objectId: order.id,
+				correlationId,
+				after: {
+					number: order.number,
+					customerId: customer.id,
+					clientOrderId,
+					total: order.total,
+				},
+			});
+		}
+		return order;
 	}
 
 	// ── Payment status mirroring ────────────────────────────────────────

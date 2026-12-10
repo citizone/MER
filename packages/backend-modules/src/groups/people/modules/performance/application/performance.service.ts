@@ -1,7 +1,11 @@
 import { randomUUID } from "node:crypto";
 import {
 	ApiError,
+	FieldValidator,
+	assertEnum,
 	assertNonEmptyString,
+	assertNumber,
+	assertString,
 	createCorrelationId,
 	paginate,
 	parsePageQuery,
@@ -18,9 +22,14 @@ import {
 import type {
 	CommissionAccrual,
 	CommissionRule,
+	EmployeeKpiSummary,
 	GoalScore,
+	ImprovementPlan,
+	PerformanceAlert,
+	PerformanceAlertReason,
 	PerformanceGoal,
 	PerformanceReview,
+	QuickAssessment,
 	RatingThresholds,
 	ReviewCycle,
 	SalesKpi,
@@ -40,6 +49,34 @@ export interface CallOptions {
 	correlationId?: string;
 	/** When false, the orchestrating caller owns audit + event emission. */
 	emitSideEffects?: boolean;
+}
+
+/** PERF-UP26: lightweight assessment input. */
+export interface QuickAssessmentInput {
+	employeeId: string;
+	reviewerId?: string;
+	score: number;
+	strengths?: string;
+	concerns?: string;
+}
+
+/** PERF-UP26: improvement plan input. */
+export interface ImprovementPlanInput {
+	employeeId: string;
+	reviewId?: string;
+	title: string;
+	reason: string;
+	actions: { title: string; dueAt?: number }[];
+	createdBy?: string;
+	dueAt?: number;
+}
+
+/** PERF-UP26: improvement plan check-in input. */
+export interface ImprovementCheckInInput {
+	note: string;
+	progressPercent: number;
+	completedActionIds?: string[];
+	by?: string;
 }
 
 function normalizeTenant(tenantId: string): string {
@@ -109,6 +146,51 @@ function assertGoalScores(
 			score: assertScore(entry.score, "goal score"),
 		};
 	});
+}
+
+/** PERF-UP26: 'YYYY-MM' period guard for KPI/alert queries. */
+function assertPeriod(period: string): void {
+	if (!/^\d{4}-(0[1-9]|1[0-2])$/.test(period)) {
+		throw new ApiError(
+			"INVALID_PERIOD",
+			"period must look like 'YYYY-MM'",
+			400,
+		);
+	}
+}
+
+/** PERF-UP26: the 'YYYY-MM' month before the given one. */
+function previousPeriod(period: string): string {
+	const [year, month] = period.split("-").map(Number);
+	const date = new Date(Date.UTC(year ?? 1970, (month ?? 1) - 2, 1));
+	return date.toISOString().slice(0, 7);
+}
+
+/**
+ * PERF-UP26: completed reviews of one employee, newest first.
+ * Insertion order breaks completedAt ties (two reviews can complete
+ * inside the same millisecond in tests and batch jobs).
+ */
+function completedReviewsOf(
+	store: PerformanceStore,
+	tenantId: string,
+	employeeId: string,
+): PerformanceReview[] {
+	return store
+		.listReviews(tenantId)
+		.map((review, index) => ({ review, index }))
+		.filter(
+			({ review }) =>
+				review.employeeId === employeeId &&
+				review.status === "completed" &&
+				review.finalScore !== undefined,
+		)
+		.sort(
+			(a, b) =>
+				(b.review.completedAt ?? 0) - (a.review.completedAt ?? 0) ||
+				b.index - a.index,
+		)
+		.map(({ review }) => review);
 }
 
 /**
@@ -913,6 +995,14 @@ export class PerformanceService {
 		period?: string,
 	): SalesKpi {
 		this.assertEmployee(tenantId, salespersonId);
+		return this.computeSalesKpi(tenantId, salespersonId, period);
+	}
+
+	private computeSalesKpi(
+		tenantId: string,
+		salespersonId: string,
+		period?: string,
+	): SalesKpi {
 		const accruals = this.store
 			.listCommissionAccruals(tenantId)
 			.filter(
@@ -942,6 +1032,682 @@ export class PerformanceService {
 			commissionPending,
 			commissionIncluded,
 		};
+	}
+
+	// ── PERF-UP26: auto KPI from in-module operational data ────────────
+
+	/**
+	 * PERF-UP26: KPI summary for one employee, computed only from data
+	 * already in this module (completed reviews, goals, commission
+	 * accruals = completed orders, quick assessments). `period`
+	 * ('YYYY-MM') filters the sales part; review/goal parts always use
+	 * the employee's full history in the module.
+	 */
+	getEmployeeKpiSummary(
+		tenantId: string,
+		employeeId: string,
+		filter: { period?: string } = {},
+	): EmployeeKpiSummary {
+		this.assertEmployee(tenantId, employeeId);
+		return this.computeKpiSummary(tenantId, employeeId, filter.period);
+	}
+
+	/**
+	 * PERF-UP26: KPI summaries for every employee who appears in this
+	 * module's data (reviews, goals, accruals or quick assessments),
+	 * best latest score first (employees without a completed review
+	 * last, then by gross sales).
+	 */
+	listEmployeeKpiSummaries(
+		tenantId: string,
+		filter: { period?: string } = {},
+	): EmployeeKpiSummary[] {
+		if (filter.period !== undefined) assertPeriod(filter.period);
+		return this.knownEmployeeIds(tenantId)
+			.map((employeeId) =>
+				this.computeKpiSummary(tenantId, employeeId, filter.period),
+			)
+			.sort((a, b) => {
+				const scoreA = a.reviews.latestFinalScore;
+				const scoreB = b.reviews.latestFinalScore;
+				if (scoreA === null && scoreB === null)
+					return b.sales.grossSales - a.sales.grossSales;
+				if (scoreA === null) return 1;
+				if (scoreB === null) return -1;
+				return scoreB - scoreA;
+			});
+	}
+
+	private computeKpiSummary(
+		tenantId: string,
+		employeeId: string,
+		period?: string,
+	): EmployeeKpiSummary {
+		if (period !== undefined) assertPeriod(period);
+		const sales = this.computeSalesKpi(tenantId, employeeId, period);
+		const completed = completedReviewsOf(this.store, tenantId, employeeId);
+		const latest = completed[0];
+		const previous = completed[1];
+		const goals = this.store
+			.listGoals(tenantId)
+			.filter((goal) => goal.employeeId === employeeId);
+		const latestCycleId = goals
+			.slice()
+			.sort((a, b) => b.createdAt - a.createdAt)[0]?.cycleId;
+		let latestGoalScore: number | null = null;
+		if (latest && latest.managerGoalScores.length > 0) {
+			const cycleGoals = goals.filter(
+				(goal) => goal.cycleId === latest.cycleId,
+			);
+			let weighted = 0;
+			let weights = 0;
+			for (const goal of cycleGoals) {
+				const scored = latest.managerGoalScores.find(
+					(entry) => entry.goalId === goal.id,
+				);
+				if (!scored) continue;
+				weighted += scored.score * goal.weight;
+				weights += goal.weight;
+			}
+			if (weights > 0)
+				latestGoalScore = Math.round((weighted / weights) * 10) / 10;
+		}
+		const quick = this.store
+			.listQuickAssessments(tenantId)
+			.filter((entry) => entry.employeeId === employeeId)
+			.sort((a, b) => b.createdAt - a.createdAt);
+		const dataSources: EmployeeKpiSummary["dataSources"] = [];
+		if (completed.length > 0) dataSources.push("reviews");
+		if (goals.length > 0) dataSources.push("goals");
+		if (sales.orderCount > 0) dataSources.push("commission-accruals");
+		if (quick.length > 0) dataSources.push("quick-assessments");
+		return {
+			employeeId,
+			period: period ?? null,
+			sales,
+			reviews: {
+				completedCount: completed.length,
+				latestFinalScore: latest?.finalScore ?? null,
+				latestRating: latest?.rating ?? null,
+				previousFinalScore: previous?.finalScore ?? null,
+				scoreTrend:
+					latest?.finalScore !== undefined &&
+					previous?.finalScore !== undefined
+						? Math.round(
+								(latest.finalScore - previous.finalScore) * 10,
+							) / 10
+						: null,
+				averageFinalScore:
+					completed.length === 0
+						? null
+						: Math.round(
+								(completed.reduce(
+									(sum, review) =>
+										sum + (review.finalScore ?? 0),
+									0,
+								) /
+									completed.length) *
+									10,
+							) / 10,
+			},
+			goals: {
+				totalGoals: goals.length,
+				latestCycleGoalCount:
+					latestCycleId === undefined
+						? 0
+						: goals.filter((goal) => goal.cycleId === latestCycleId)
+								.length,
+				latestGoalScore,
+			},
+			quickAssessments: {
+				count: quick.length,
+				latestScore: quick[0]?.score ?? null,
+				averageScore:
+					quick.length === 0
+						? null
+						: Math.round(
+								(quick.reduce(
+									(sum, entry) => sum + entry.score,
+									0,
+								) /
+									quick.length) *
+									10,
+							) / 10,
+			},
+			dataSources,
+			computedAt: Date.now(),
+		};
+	}
+
+	private knownEmployeeIds(tenantId: string): string[] {
+		const ids = new Set<string>();
+		for (const review of this.store.listReviews(tenantId))
+			ids.add(review.employeeId);
+		for (const goal of this.store.listGoals(tenantId))
+			ids.add(goal.employeeId);
+		for (const accrual of this.store.listCommissionAccruals(tenantId))
+			ids.add(accrual.salespersonId);
+		for (const entry of this.store.listQuickAssessments(tenantId))
+			ids.add(entry.employeeId);
+		return [...ids];
+	}
+
+	/**
+	 * PERF-UP26: talent alerts from in-module data only.
+	 * Outstanding: latest completed score at/above the outstanding
+	 * threshold, or a ≥10-point rise landing at/above the good band.
+	 * Resignation risk: score drop ≥15 between the last two completed
+	 * reviews, latest rating needs-improvement (critical when repeated),
+	 * gross sales in `period` (default: latest accrual period present)
+	 * down ≥40% vs the previous month on a base of ≥3 orders, latest
+	 * quick assessment <50 or down ≥20 vs the previous one. Every
+	 * reason carries the evidence metrics it was derived from.
+	 */
+	getPerformanceAlerts(
+		tenantId: string,
+		filter: {
+			type?: PerformanceAlert["type"];
+			period?: string;
+		} = {},
+	): PerformanceAlert[] {
+		if (filter.type !== undefined) {
+			assertEnum(filter.type, "type", [
+				"outstanding",
+				"resignation-risk",
+			] as const);
+		}
+		if (filter.period !== undefined) assertPeriod(filter.period);
+		const accruals = this.store.listCommissionAccruals(tenantId);
+		const salesPeriod =
+			filter.period ??
+			accruals
+				.map((accrual) => accrual.period)
+				.sort()
+				.at(-1);
+		const alerts: PerformanceAlert[] = [];
+		for (const employeeId of this.knownEmployeeIds(tenantId)) {
+			const completed = completedReviewsOf(
+				this.store,
+				tenantId,
+				employeeId,
+			);
+			const latest = completed[0];
+			const previous = completed[1];
+			const trend =
+				latest?.finalScore !== undefined &&
+				previous?.finalScore !== undefined
+					? Math.round(
+							(latest.finalScore - previous.finalScore) * 10,
+						) / 10
+					: null;
+			const outstandingReasons: PerformanceAlertReason[] = [];
+			if (
+				latest?.finalScore !== undefined &&
+				latest.finalScore >= this.thresholds.outstanding
+			) {
+				outstandingReasons.push({
+					code: "outstanding-score",
+					message: `Điểm đánh giá gần nhất ${latest.finalScore} đạt ngưỡng xuất sắc ${this.thresholds.outstanding}`,
+					metrics: {
+						latestFinalScore: latest.finalScore,
+						threshold: this.thresholds.outstanding,
+					},
+				});
+			} else if (
+				trend !== null &&
+				trend >= 10 &&
+				latest?.finalScore !== undefined &&
+				latest.finalScore >= this.thresholds.good
+			) {
+				outstandingReasons.push({
+					code: "strong-improvement",
+					message: `Điểm tăng ${trend} so với kỳ trước, lên ${latest.finalScore}`,
+					metrics: {
+						latestFinalScore: latest.finalScore,
+						scoreTrend: trend,
+					},
+				});
+			}
+			if (outstandingReasons.length > 0) {
+				alerts.push({
+					employeeId,
+					type: "outstanding",
+					severity: "info",
+					reasons: outstandingReasons,
+					latestFinalScore: latest?.finalScore ?? null,
+					latestRating: latest?.rating ?? null,
+					computedAt: Date.now(),
+				});
+			}
+			const riskReasons: PerformanceAlertReason[] = [];
+			if (trend !== null && trend <= -15) {
+				riskReasons.push({
+					code: "score-drop",
+					message: `Điểm giảm ${Math.abs(trend)} so với kỳ trước (${previous?.finalScore} → ${latest?.finalScore})`,
+					metrics: {
+						latestFinalScore: latest?.finalScore ?? 0,
+						previousFinalScore: previous?.finalScore ?? 0,
+						scoreTrend: trend,
+					},
+				});
+			}
+			if (latest?.rating === "needs-improvement") {
+				const repeated = previous?.rating === "needs-improvement";
+				riskReasons.push({
+					code: repeated
+						? "repeated-needs-improvement"
+						: "needs-improvement",
+					message: repeated
+						? "Hai kỳ liên tiếp xếp loại cần cải thiện"
+						: "Kỳ gần nhất xếp loại cần cải thiện",
+					metrics: { latestFinalScore: latest.finalScore ?? 0 },
+				});
+			}
+			if (salesPeriod !== undefined) {
+				const current = this.computeSalesKpi(
+					tenantId,
+					employeeId,
+					salesPeriod,
+				);
+				const prior = this.computeSalesKpi(
+					tenantId,
+					employeeId,
+					previousPeriod(salesPeriod),
+				);
+				if (
+					prior.orderCount >= 3 &&
+					prior.grossSales > 0 &&
+					current.grossSales <= prior.grossSales * 0.6
+				) {
+					riskReasons.push({
+						code: "sales-drop",
+						message: `Doanh số ${salesPeriod} giảm mạnh so với ${previousPeriod(salesPeriod)} (${prior.grossSales} → ${current.grossSales} VND)`,
+						metrics: {
+							grossSalesCurrent: current.grossSales,
+							grossSalesPrevious: prior.grossSales,
+							orderCountPrevious: prior.orderCount,
+						},
+					});
+				}
+			}
+			const quick = this.store
+				.listQuickAssessments(tenantId)
+				.filter((entry) => entry.employeeId === employeeId)
+				.sort((a, b) => b.createdAt - a.createdAt);
+			if (quick[0] && quick[0].score < 50) {
+				riskReasons.push({
+					code: "low-quick-assessment",
+					message: `Đánh giá nhẹ gần nhất chỉ ${quick[0].score}/100`,
+					metrics: { latestQuickScore: quick[0].score },
+				});
+			} else if (
+				quick[0] &&
+				quick[1] &&
+				quick[0].score - quick[1].score <= -20
+			) {
+				riskReasons.push({
+					code: "quick-assessment-drop",
+					message: `Đánh giá nhẹ giảm ${quick[1].score - quick[0].score} điểm (${quick[1].score} → ${quick[0].score})`,
+					metrics: {
+						latestQuickScore: quick[0].score,
+						previousQuickScore: quick[1].score,
+					},
+				});
+			}
+			if (riskReasons.length > 0) {
+				const critical =
+					riskReasons.some(
+						(reason) =>
+							reason.code === "repeated-needs-improvement",
+					) ||
+					(trend !== null && trend <= -25) ||
+					riskReasons.length >= 3;
+				alerts.push({
+					employeeId,
+					type: "resignation-risk",
+					severity: critical ? "critical" : "warning",
+					reasons: riskReasons,
+					latestFinalScore: latest?.finalScore ?? null,
+					latestRating: latest?.rating ?? null,
+					computedAt: Date.now(),
+				});
+			}
+		}
+		const severityRank = { critical: 0, warning: 1, info: 2 } as const;
+		return alerts
+			.filter(
+				(alert) =>
+					filter.type === undefined || alert.type === filter.type,
+			)
+			.sort(
+				(a, b) =>
+					severityRank[a.severity] - severityRank[b.severity] ||
+					(b.latestFinalScore ?? -1) - (a.latestFinalScore ?? -1),
+			);
+	}
+
+	// ── PERF-UP26: light review + improvement plan ─────────────────────
+
+	/** PERF-UP26: record a lightweight assessment between formal cycles. */
+	submitQuickAssessment(
+		tenantId: string,
+		input: QuickAssessmentInput,
+		options: CallOptions = {},
+	): QuickAssessment {
+		this.assertEmployee(tenantId, input.employeeId);
+		const validator = new FieldValidator();
+		let score = 0;
+		validator.check(() => {
+			score = assertNumber(input.score, "score", { min: 0, max: 100 });
+		});
+		validator.throwIfInvalid();
+		const now = Date.now();
+		const assessment: QuickAssessment = {
+			id: randomUUID(),
+			tenantId: normalizeTenant(tenantId),
+			employeeId: input.employeeId,
+			reviewerId: input.reviewerId,
+			score,
+			strengths: input.strengths,
+			concerns: input.concerns,
+			createdAt: now,
+			updatedAt: now,
+		};
+		this.store.insertQuickAssessment(assessment);
+		this.audit(
+			options,
+			assessment.tenantId,
+			"performance.quick-assessment-submitted",
+			"quick-assessment",
+			assessment.id,
+			{ employeeId: assessment.employeeId, score },
+		);
+		return assessment;
+	}
+
+	listQuickAssessments(
+		tenantId: string,
+		filter: { employeeId?: string } = {},
+	): QuickAssessment[] {
+		return this.store
+			.listQuickAssessments(tenantId)
+			.filter(
+				(entry) =>
+					filter.employeeId === undefined ||
+					entry.employeeId === filter.employeeId,
+			)
+			.sort((a, b) => b.createdAt - a.createdAt);
+	}
+
+	/**
+	 * PERF-UP26: open an improvement plan with concrete actions. When
+	 * `reviewId` is given it must be a review of the same employee.
+	 */
+	createImprovementPlan(
+		tenantId: string,
+		input: ImprovementPlanInput,
+		options: CallOptions = {},
+	): ImprovementPlan {
+		this.assertEmployee(tenantId, input.employeeId);
+		if (input.reviewId !== undefined) {
+			const review = this.getReview(tenantId, input.reviewId);
+			if (review.employeeId !== input.employeeId) {
+				throw new ApiError(
+					"REVIEW_EMPLOYEE_MISMATCH",
+					"reviewId belongs to a different employee",
+					400,
+				);
+			}
+		}
+		const validator = new FieldValidator();
+		let title = "";
+		let reason = "";
+		validator.check(() => {
+			title = assertString(input.title, "title", { maxLength: 200 });
+		});
+		validator.check(() => {
+			reason = assertString(input.reason, "reason", { maxLength: 1000 });
+		});
+		if (!Array.isArray(input.actions) || input.actions.length === 0) {
+			validator.add(
+				"actions",
+				"REQUIRED",
+				"actions phải có ít nhất một hành động cải thiện",
+			);
+		}
+		const actions: ImprovementPlan["actions"] = [];
+		for (const [index, action] of (input.actions ?? []).entries()) {
+			validator.check(() => {
+				actions.push({
+					id: randomUUID(),
+					title: assertString(
+						action?.title,
+						`actions[${index}].title`,
+						{
+							maxLength: 300,
+						},
+					),
+					dueAt: action?.dueAt,
+					status: "pending",
+				});
+			});
+		}
+		validator.throwIfInvalid();
+		const now = Date.now();
+		const plan: ImprovementPlan = {
+			id: randomUUID(),
+			tenantId: normalizeTenant(tenantId),
+			employeeId: input.employeeId,
+			reviewId: input.reviewId,
+			title,
+			reason,
+			actions,
+			checkIns: [],
+			status: "active",
+			createdBy: input.createdBy ?? options.actorId,
+			dueAt: input.dueAt,
+			createdAt: now,
+			updatedAt: now,
+		};
+		this.store.insertImprovementPlan(plan);
+		this.audit(
+			options,
+			plan.tenantId,
+			"performance.improvement-plan-created",
+			"improvement-plan",
+			plan.id,
+			{ employeeId: plan.employeeId, actionCount: actions.length },
+		);
+		return plan;
+	}
+
+	getImprovementPlan(tenantId: string, planId: string): ImprovementPlan {
+		const plan = this.store.findImprovementPlan(tenantId, planId);
+		if (!plan) {
+			throw new ApiError(
+				"IMPROVEMENT_PLAN_NOT_FOUND",
+				"Improvement plan not found",
+				404,
+			);
+		}
+		return plan;
+	}
+
+	listImprovementPlans(
+		tenantId: string,
+		filter: {
+			employeeId?: string;
+			status?: ImprovementPlan["status"];
+		} = {},
+	): ImprovementPlan[] {
+		if (filter.status !== undefined) {
+			assertEnum(filter.status, "status", [
+				"active",
+				"completed",
+				"cancelled",
+			] as const);
+		}
+		return this.store
+			.listImprovementPlans(tenantId)
+			.filter((plan) => {
+				if (
+					filter.employeeId !== undefined &&
+					plan.employeeId !== filter.employeeId
+				)
+					return false;
+				if (
+					filter.status !== undefined &&
+					plan.status !== filter.status
+				)
+					return false;
+				return true;
+			})
+			.sort((a, b) => b.createdAt - a.createdAt);
+	}
+
+	/**
+	 * PERF-UP26: record a check-in on an active plan, optionally marking
+	 * actions done. Unknown action ids are rejected so progress can
+	 * never be claimed against actions that do not exist.
+	 */
+	addImprovementCheckIn(
+		tenantId: string,
+		planId: string,
+		input: ImprovementCheckInInput,
+		options: CallOptions = {},
+	): ImprovementPlan {
+		const plan = this.getImprovementPlan(tenantId, planId);
+		this.assertPlanActive(plan);
+		const validator = new FieldValidator();
+		let note = "";
+		let progressPercent = 0;
+		validator.check(() => {
+			note = assertString(input.note, "note", { maxLength: 1000 });
+		});
+		validator.check(() => {
+			progressPercent = assertNumber(
+				input.progressPercent,
+				"progressPercent",
+				{ min: 0, max: 100 },
+			);
+		});
+		validator.throwIfInvalid();
+		const completedIds = input.completedActionIds ?? [];
+		const knownIds = new Set(plan.actions.map((action) => action.id));
+		const unknown = completedIds.filter((id) => !knownIds.has(id));
+		if (unknown.length > 0) {
+			throw new ApiError(
+				"IMPROVEMENT_ACTION_NOT_FOUND",
+				`Unknown action ids for this plan: ${unknown.join(", ")}`,
+				400,
+			);
+		}
+		const now = Date.now();
+		const updated: ImprovementPlan = {
+			...plan,
+			actions: plan.actions.map((action) =>
+				completedIds.includes(action.id) && action.status !== "done"
+					? { ...action, status: "done" as const, completedAt: now }
+					: action,
+			),
+			checkIns: [
+				...plan.checkIns,
+				{
+					at: now,
+					by: input.by ?? options.actorId,
+					note,
+					progressPercent,
+					completedActionIds: [...completedIds],
+				},
+			],
+			updatedAt: now,
+		};
+		this.store.updateImprovementPlan(updated);
+		this.audit(
+			options,
+			updated.tenantId,
+			"performance.improvement-check-in",
+			"improvement-plan",
+			updated.id,
+			{ employeeId: updated.employeeId, progressPercent },
+		);
+		return updated;
+	}
+
+	/**
+	 * PERF-UP26: complete a plan — only when every action is done, so a
+	 * completed plan always reflects work actually finished.
+	 */
+	completeImprovementPlan(
+		tenantId: string,
+		planId: string,
+		options: CallOptions = {},
+	): ImprovementPlan {
+		const plan = this.getImprovementPlan(tenantId, planId);
+		this.assertPlanActive(plan);
+		const pending = plan.actions.filter(
+			(action) => action.status !== "done",
+		);
+		if (pending.length > 0) {
+			throw new ApiError(
+				"IMPROVEMENT_PLAN_INCOMPLETE",
+				`Plan still has ${pending.length} pending action(s): ${pending.map((action) => action.title).join("; ")}`,
+				409,
+			);
+		}
+		const now = Date.now();
+		const updated: ImprovementPlan = {
+			...plan,
+			status: "completed",
+			completedAt: now,
+			updatedAt: now,
+		};
+		this.store.updateImprovementPlan(updated);
+		this.audit(
+			options,
+			updated.tenantId,
+			"performance.improvement-plan-completed",
+			"improvement-plan",
+			updated.id,
+			{ employeeId: updated.employeeId },
+		);
+		return updated;
+	}
+
+	cancelImprovementPlan(
+		tenantId: string,
+		planId: string,
+		options: CallOptions = {},
+	): ImprovementPlan {
+		const plan = this.getImprovementPlan(tenantId, planId);
+		this.assertPlanActive(plan);
+		const now = Date.now();
+		const updated: ImprovementPlan = {
+			...plan,
+			status: "cancelled",
+			cancelledAt: now,
+			updatedAt: now,
+		};
+		this.store.updateImprovementPlan(updated);
+		this.audit(
+			options,
+			updated.tenantId,
+			"performance.improvement-plan-cancelled",
+			"improvement-plan",
+			updated.id,
+			{ employeeId: updated.employeeId },
+		);
+		return updated;
+	}
+
+	private assertPlanActive(plan: ImprovementPlan): void {
+		if (plan.status !== "active") {
+			throw new ApiError(
+				"IMPROVEMENT_PLAN_CLOSED",
+				`Improvement plan is already "${plan.status}"`,
+				409,
+			);
+		}
 	}
 
 	// ── Internals ───────────────────────────────────────────────────────

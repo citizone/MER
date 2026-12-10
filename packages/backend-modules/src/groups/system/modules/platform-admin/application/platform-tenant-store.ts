@@ -1,4 +1,9 @@
-import type { PlatformTenant, TenantBranding } from "../domain/platform-admin";
+import type {
+	PlatformTenant,
+	SupportSession,
+	TenantBranding,
+	TenantUsageSnapshot,
+} from "../domain/platform-admin";
 
 /**
  * Storage contract for the platform-admin module. It stores only the
@@ -18,6 +23,17 @@ export interface PlatformTenantStore {
 	listTenants(): PlatformTenant[];
 	saveBranding(branding: TenantBranding): void;
 	findBranding(tenantId: string): TenantBranding | undefined;
+	/** PADM-UP26: usage snapshots ingested from platform collectors. */
+	insertUsageSnapshot(snapshot: TenantUsageSnapshot): void;
+	listUsageSnapshots(tenantId: string): TenantUsageSnapshot[];
+	/** PADM-UP26: consented support screen-view sessions. */
+	insertSupportSession(session: SupportSession): void;
+	updateSupportSession(session: SupportSession): void;
+	findSupportSession(
+		tenantId: string,
+		sessionId: string,
+	): SupportSession | undefined;
+	listSupportSessions(tenantId: string): SupportSession[];
 }
 
 function key(value: string): string {
@@ -27,6 +43,8 @@ function key(value: string): string {
 export class InMemoryPlatformTenantStore implements PlatformTenantStore {
 	private readonly tenants = new Map<string, PlatformTenant>();
 	private readonly branding = new Map<string, TenantBranding>();
+	private readonly usageSnapshots = new Map<string, TenantUsageSnapshot[]>();
+	private readonly supportSessions = new Map<string, SupportSession[]>();
 
 	insertTenant(tenant: PlatformTenant): void {
 		this.tenants.set(key(tenant.id), tenant);
@@ -67,5 +85,45 @@ export class InMemoryPlatformTenantStore implements PlatformTenantStore {
 
 	findBranding(tenantId: string): TenantBranding | undefined {
 		return this.branding.get(key(tenantId));
+	}
+
+	insertUsageSnapshot(snapshot: TenantUsageSnapshot): void {
+		const list = this.usageSnapshots.get(key(snapshot.tenantId)) ?? [];
+		list.push(snapshot);
+		this.usageSnapshots.set(key(snapshot.tenantId), list);
+	}
+
+	listUsageSnapshots(tenantId: string): TenantUsageSnapshot[] {
+		return [...(this.usageSnapshots.get(key(tenantId)) ?? [])].sort(
+			(a, b) => b.capturedAt - a.capturedAt,
+		);
+	}
+
+	insertSupportSession(session: SupportSession): void {
+		const list = this.supportSessions.get(key(session.tenantId)) ?? [];
+		list.push(session);
+		this.supportSessions.set(key(session.tenantId), list);
+	}
+
+	updateSupportSession(session: SupportSession): void {
+		const list = this.supportSessions.get(key(session.tenantId)) ?? [];
+		const index = list.findIndex((entry) => entry.id === session.id);
+		if (index >= 0) list[index] = session;
+		this.supportSessions.set(key(session.tenantId), list);
+	}
+
+	findSupportSession(
+		tenantId: string,
+		sessionId: string,
+	): SupportSession | undefined {
+		return this.listSupportSessions(tenantId).find(
+			(entry) => entry.id === sessionId,
+		);
+	}
+
+	listSupportSessions(tenantId: string): SupportSession[] {
+		return [...(this.supportSessions.get(key(tenantId)) ?? [])].sort(
+			(a, b) => b.createdAt - a.createdAt,
+		);
 	}
 }
