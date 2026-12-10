@@ -17,3 +17,6 @@ coverage/
 # Certbot DNS plugin credentials (ARCH-22): only the example is committed.
 infra/certbot/*.ini
 !infra/certbot/credentials.example.ini
+
+# Graphify generated knowledge graph (~23 MB graph.json; rebuild with graphify update .)
+graphify-out/
