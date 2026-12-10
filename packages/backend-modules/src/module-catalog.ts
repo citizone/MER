@@ -105,6 +105,7 @@ export const GROUP_FOLDERS: Readonly<Record<string, ModuleFolder>> = {
 	"content-cms": "system",
 	"headless-api": "system",
 	"website-packs": "system",
+	"customization-engine": "system",
 };
 
 export interface ModuleClassification {
@@ -599,6 +600,15 @@ export const MODULE_CATALOG: readonly ModuleClassification[] = [
 		tier: "extended",
 		packageTiers: ALL_PACKAGE_TIERS,
 		dependencies: ["platform-core", "site-builder", "content-cms", "headless-api"],
+		folder: "system",
+	},
+	{
+		slug: "customization-engine",
+		name: "Customization Engine",
+		group: "H",
+		tier: "extended",
+		packageTiers: ALL_PACKAGE_TIERS,
+		dependencies: ["platform-core"],
 		folder: "system",
 	},
 ];

@@ -4,8 +4,8 @@
 // DO NOT EDIT BY HAND. To change a label or a kind, edit the generator's
 // MODULE_META / RESOURCE_LABELS / RESOURCE_KIND tables and re-run it.
 //
-// One top-level menu per backend module (49 modules,
-// 1177 routes). Each submenu maps to a route under
+// One top-level menu per backend module (50 modules,
+// 1185 routes). Each submenu maps to a route under
 // /modules/<slug>/<segment> and lists the exact ARCH-03 endpoints the
 // screen consumes. kind: functions | settings | configuration | logs.
 // ─────────────────────────────────────────────────────────────────────────────
@@ -9410,6 +9410,96 @@ export const MODULE_MENUS: ModuleMenu[] = [
             "method": "POST",
             "path": "/orgs/:orgId/website-packs/provision",
             "permission": "website-packs.manage"
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "slug": "customization-engine",
+    "title": "customization-engine",
+    "icon": "ri-apps-2-line",
+    "group": "system",
+    "apiBase": "/orgs/:orgId/customization-engine",
+    "routeCount": 8,
+    "submenus": [
+      {
+        "id": "fields",
+        "label": "fields",
+        "kind": "functions",
+        "path": "/modules/customization-engine/fields",
+        "endpoints": [
+          {
+            "method": "POST",
+            "path": "/orgs/:orgId/customization-engine/fields",
+            "permission": "customization-engine.manage"
+          },
+          {
+            "method": "GET",
+            "path": "/orgs/:orgId/customization-engine/fields",
+            "permission": "customization-engine.read"
+          },
+          {
+            "method": "DELETE",
+            "path": "/orgs/:orgId/customization-engine/fields/:fieldId",
+            "permission": "customization-engine.manage"
+          }
+        ]
+      },
+      {
+        "id": "values",
+        "label": "values",
+        "kind": "functions",
+        "path": "/modules/customization-engine/values",
+        "endpoints": [
+          {
+            "method": "PUT",
+            "path": "/orgs/:orgId/customization-engine/values/:objectType/:objectId",
+            "permission": "customization-engine.manage"
+          },
+          {
+            "method": "GET",
+            "path": "/orgs/:orgId/customization-engine/values/:objectType/:objectId",
+            "permission": "customization-engine.read"
+          }
+        ]
+      },
+      {
+        "id": "admin-schema",
+        "label": "admin-schema",
+        "kind": "functions",
+        "path": "/modules/customization-engine/admin-schema",
+        "endpoints": [
+          {
+            "method": "GET",
+            "path": "/orgs/:orgId/customization-engine/admin-schema/:objectType",
+            "permission": "customization-engine.read"
+          }
+        ]
+      },
+      {
+        "id": "export",
+        "label": "export",
+        "kind": "functions",
+        "path": "/modules/customization-engine/export",
+        "endpoints": [
+          {
+            "method": "GET",
+            "path": "/orgs/:orgId/customization-engine/export",
+            "permission": "customization-engine.read"
+          }
+        ]
+      },
+      {
+        "id": "merge-defaults",
+        "label": "merge-defaults",
+        "kind": "functions",
+        "path": "/modules/customization-engine/merge-defaults",
+        "endpoints": [
+          {
+            "method": "POST",
+            "path": "/orgs/:orgId/customization-engine/merge-defaults",
+            "permission": "customization-engine.manage"
           }
         ]
       }

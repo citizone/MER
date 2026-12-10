@@ -32,6 +32,7 @@ import {
     ContentCmsModule,
     HeadlessApiModule,
     WebsitePacksModule,
+    CustomizationEngineModule,
     PlatformSeoModule,
     ProductPimModule,
     ProductSeoModule,
@@ -81,6 +82,7 @@ test("group folders match the catalog classification", () => {
             "audit-activity",
             "automation-api",
             "content-cms",
+            "customization-engine",
             "growth-ai",
             "headless-api",
             "industry-packs",
@@ -239,6 +241,7 @@ test("group barrels export the module classes of their group", () => {
     assert.equal(systemGroup.ContentCmsModule, ContentCmsModule)
     assert.equal(systemGroup.HeadlessApiModule, HeadlessApiModule)
     assert.equal(systemGroup.WebsitePacksModule, WebsitePacksModule)
+    assert.equal(systemGroup.CustomizationEngineModule, CustomizationEngineModule)
     // Phase-2 Batch 13: platform-seo is exported by the system barrel.
     assert.equal(systemGroup.PlatformSeoModule, PlatformSeoModule)
     // Phase-2 Batch 16: growth-ai is exported by the system barrel.
@@ -4649,6 +4652,16 @@ export const ROUTE_INVENTORY: Record<string, RouteEntry[]> = {
         route("GET", "/orgs/:orgId/website-packs/blueprints", "website-packs.read", "PLAT"),
         route("GET", "/orgs/:orgId/website-packs/blueprints/:code", "website-packs.read", "PLAT"),
         route("POST", "/orgs/:orgId/website-packs/provision", "website-packs.manage", "PLAT"),
+    ],
+    "customization-engine": [
+        route("POST", "/orgs/:orgId/customization-engine/fields", "customization-engine.manage", "PLAT"),
+        route("GET", "/orgs/:orgId/customization-engine/fields", "customization-engine.read", "PLAT"),
+        route("DELETE", "/orgs/:orgId/customization-engine/fields/:fieldId", "customization-engine.manage", "PLAT"),
+        route("PUT", "/orgs/:orgId/customization-engine/values/:objectType/:objectId", "customization-engine.manage", "PLAT"),
+        route("GET", "/orgs/:orgId/customization-engine/values/:objectType/:objectId", "customization-engine.read", "PLAT"),
+        route("GET", "/orgs/:orgId/customization-engine/admin-schema/:objectType", "customization-engine.read", "PLAT"),
+        route("GET", "/orgs/:orgId/customization-engine/export", "customization-engine.read", "PLAT"),
+        route("POST", "/orgs/:orgId/customization-engine/merge-defaults", "customization-engine.manage", "PLAT"),
     ],
 }
 test("route inventory covers every catalog module with the ARCH-18 minimum surface", () => {

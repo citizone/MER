@@ -60,3 +60,7 @@ export { InMemoryHeadlessApiStore } from "./modules/headless-api/application/hea
 export { WebsitePacksModule } from "./modules/website-packs/website-packs.module";
 export { WEBSITE_PACKS_PERMISSION } from "./modules/website-packs/presentation/http/permission";
 export { WebsitePacksService } from "./modules/website-packs/application/website-packs.service";
+export { CustomizationEngineModule } from "./modules/customization-engine/customization-engine.module";
+export { CUSTOMIZATION_ENGINE_PERMISSION } from "./modules/customization-engine/presentation/http/permission";
+export { CustomizationEngineService } from "./modules/customization-engine/application/customization-engine.service";
+export { InMemoryCustomizationEngineStore } from "./modules/customization-engine/application/customization-engine-store";
