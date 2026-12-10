@@ -62,10 +62,9 @@ export interface ModuleManifest {
 }
 
 /**
- * CORE modules every MER site runs (PLAT-01). site-builder,
- * content-cms and headless-api join this set when those modules are
- * registered; until then the kernel, identity, audit, operations and
- * platform administration are the mandatory floor.
+ * CORE modules every MER site runs (PLAT-01): the kernel, identity,
+ * audit, operations, platform administration and the website floor
+ * (site-builder, content-cms, headless-api).
  */
 export const CORE_MODULE_SLUGS: readonly string[] = [
 	"platform-core",
@@ -73,6 +72,9 @@ export const CORE_MODULE_SLUGS: readonly string[] = [
 	"audit-activity",
 	"user-accounts",
 	"platform-admin",
+	"site-builder",
+	"content-cms",
+	"headless-api",
 ];
 
 export function isCoreModule(slug: string): boolean {

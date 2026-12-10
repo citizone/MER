@@ -28,6 +28,9 @@ import {
     PerformanceModule,
     PlatformAdminModule,
     PlatformCoreModule,
+    SiteBuilderModule,
+    ContentCmsModule,
+    HeadlessApiModule,
     PlatformSeoModule,
     ProductPimModule,
     ProductSeoModule,
@@ -76,12 +79,15 @@ test("group folders match the catalog classification", () => {
             "architecture-operations",
             "audit-activity",
             "automation-api",
+            "content-cms",
             "growth-ai",
+            "headless-api",
             "industry-packs",
             "multi-company",
             "platform-admin",
             "platform-core",
             "platform-seo",
+            "site-builder",
             "user-accounts",
         ],
     )
@@ -227,6 +233,9 @@ test("group barrels export the module classes of their group", () => {
     // Phase-2 Batch 12: platform-admin is exported by the system barrel.
     assert.equal(systemGroup.PlatformAdminModule, PlatformAdminModule)
     assert.equal(systemGroup.PlatformCoreModule, PlatformCoreModule)
+    assert.equal(systemGroup.SiteBuilderModule, SiteBuilderModule)
+    assert.equal(systemGroup.ContentCmsModule, ContentCmsModule)
+    assert.equal(systemGroup.HeadlessApiModule, HeadlessApiModule)
     // Phase-2 Batch 13: platform-seo is exported by the system barrel.
     assert.equal(systemGroup.PlatformSeoModule, PlatformSeoModule)
     // Phase-2 Batch 16: growth-ai is exported by the system barrel.
@@ -4602,6 +4611,36 @@ export const ROUTE_INVENTORY: Record<string, RouteEntry[]> = {
         route("GET", "/orgs/:orgId/platform-core/history", "platform-core.read", "PLAT"),
         route("POST", "/orgs/:orgId/platform-core/enable", "platform-core.manage", "PLAT"),
         route("POST", "/orgs/:orgId/platform-core/modules/:slug/disable", "platform-core.manage", "PLAT"),
+    ],
+    "site-builder": [
+        route("GET", "/orgs/:orgId/site-builder/sites", "site-builder.read", "PLAT"),
+        route("POST", "/orgs/:orgId/site-builder/sites", "site-builder.manage", "PLAT"),
+        route("GET", "/orgs/:orgId/site-builder/sites/:siteId", "site-builder.read", "PLAT"),
+        route("PATCH", "/orgs/:orgId/site-builder/sites/:siteId", "site-builder.manage", "PLAT"),
+        route("POST", "/orgs/:orgId/site-builder/sites/:siteId/publish", "site-builder.manage", "PLAT"),
+        route("POST", "/orgs/:orgId/site-builder/sites/:siteId/suspend", "site-builder.manage", "PLAT"),
+        route("GET", "/orgs/:orgId/site-builder/sites/:siteId/theme", "site-builder.read", "PLAT"),
+        route("PUT", "/orgs/:orgId/site-builder/sites/:siteId/theme", "site-builder.manage", "PLAT"),
+        route("GET", "/orgs/:orgId/site-builder/sites/:siteId/figma-handover", "site-builder.read", "PLAT"),
+        route("GET", "/public/sites/resolve", "public", "PLAT"),
+    ],
+    "content-cms": [
+        route("POST", "/orgs/:orgId/content-cms/types", "content-cms.manage", "PLAT"),
+        route("GET", "/orgs/:orgId/content-cms/types", "content-cms.read", "PLAT"),
+        route("GET", "/orgs/:orgId/content-cms/types/:code", "content-cms.read", "PLAT"),
+        route("POST", "/orgs/:orgId/content-cms/entries", "content-cms.manage", "PLAT"),
+        route("GET", "/orgs/:orgId/content-cms/entries", "content-cms.read", "PLAT"),
+        route("GET", "/orgs/:orgId/content-cms/entries/:entryId", "content-cms.read", "PLAT"),
+        route("PATCH", "/orgs/:orgId/content-cms/entries/:entryId", "content-cms.manage", "PLAT"),
+        route("POST", "/orgs/:orgId/content-cms/entries/:entryId/transition", "content-cms.manage", "PLAT"),
+    ],
+    "headless-api": [
+        route("POST", "/orgs/:orgId/headless-api/keys", "headless-api.manage", "PLAT"),
+        route("GET", "/orgs/:orgId/headless-api/keys", "headless-api.read", "PLAT"),
+        route("POST", "/orgs/:orgId/headless-api/keys/:keyId/revoke", "headless-api.manage", "PLAT"),
+        route("GET", "/public/sites/:siteId/content/:typeCode", "public", "PLAT"),
+        route("GET", "/public/sites/:siteId/content/:typeCode/:slug", "public", "PLAT"),
+        route("GET", "/public/sites/:siteId/theme", "public", "PLAT"),
     ],
 }
 test("route inventory covers every catalog module with the ARCH-18 minimum surface", () => {

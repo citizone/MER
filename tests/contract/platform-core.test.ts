@@ -29,7 +29,7 @@ function throwsCode(fn: () => unknown, code: string) {
 
 function manifest(overrides: Partial<ModuleManifest>): ModuleManifest {
 	return {
-		slug: "site-builder",
+		slug: "future-site-module",
 		name: "Site Builder",
 		version: "1.0.0",
 		group: "H",
@@ -93,7 +93,7 @@ test("PLAT-02: invalid and duplicate manifests are refused at registration", () 
 		() =>
 			core.registerManifest(
 				manifest({
-					dependencies: [{ slug: "site-builder", versionRange: "^1.0.0" }],
+					dependencies: [{ slug: "future-site-module", versionRange: "^1.0.0" }],
 				}),
 			),
 		"MANIFEST_INVALID",

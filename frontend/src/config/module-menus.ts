@@ -4,8 +4,8 @@
 // DO NOT EDIT BY HAND. To change a label or a kind, edit the generator's
 // MODULE_META / RESOURCE_LABELS / RESOURCE_KIND tables and re-run it.
 //
-// One top-level menu per backend module (45 modules,
-// 1150 routes). Each submenu maps to a route under
+// One top-level menu per backend module (48 modules,
+// 1174 routes). Each submenu maps to a route under
 // /modules/<slug>/<segment> and lists the exact ARCH-03 endpoints the
 // screen consumes. kind: functions | settings | configuration | logs.
 // ─────────────────────────────────────────────────────────────────────────────
@@ -9171,6 +9171,204 @@ export const MODULE_MENUS: ModuleMenu[] = [
             "method": "POST",
             "path": "/orgs/:orgId/platform-core/enable",
             "permission": "platform-core.manage"
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "slug": "site-builder",
+    "title": "site-builder",
+    "icon": "ri-apps-2-line",
+    "group": "system",
+    "apiBase": "/orgs/:orgId/site-builder",
+    "routeCount": 10,
+    "submenus": [
+      {
+        "id": "sites",
+        "label": "sites",
+        "kind": "functions",
+        "path": "/modules/site-builder/sites",
+        "endpoints": [
+          {
+            "method": "GET",
+            "path": "/orgs/:orgId/site-builder/sites",
+            "permission": "site-builder.read"
+          },
+          {
+            "method": "POST",
+            "path": "/orgs/:orgId/site-builder/sites",
+            "permission": "site-builder.manage"
+          },
+          {
+            "method": "GET",
+            "path": "/orgs/:orgId/site-builder/sites/:siteId",
+            "permission": "site-builder.read"
+          },
+          {
+            "method": "PATCH",
+            "path": "/orgs/:orgId/site-builder/sites/:siteId",
+            "permission": "site-builder.manage"
+          },
+          {
+            "method": "POST",
+            "path": "/orgs/:orgId/site-builder/sites/:siteId/publish",
+            "permission": "site-builder.manage"
+          },
+          {
+            "method": "POST",
+            "path": "/orgs/:orgId/site-builder/sites/:siteId/suspend",
+            "permission": "site-builder.manage"
+          },
+          {
+            "method": "GET",
+            "path": "/orgs/:orgId/site-builder/sites/:siteId/theme",
+            "permission": "site-builder.read"
+          },
+          {
+            "method": "PUT",
+            "path": "/orgs/:orgId/site-builder/sites/:siteId/theme",
+            "permission": "site-builder.manage"
+          },
+          {
+            "method": "GET",
+            "path": "/orgs/:orgId/site-builder/sites/:siteId/figma-handover",
+            "permission": "site-builder.read"
+          }
+        ]
+      },
+      {
+        "id": "root",
+        "label": "Tổng quan",
+        "kind": "functions",
+        "path": "/modules/site-builder/root",
+        "endpoints": [
+          {
+            "method": "GET",
+            "path": "/public/sites/resolve",
+            "permission": "public"
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "slug": "content-cms",
+    "title": "content-cms",
+    "icon": "ri-apps-2-line",
+    "group": "system",
+    "apiBase": "/orgs/:orgId/content-cms",
+    "routeCount": 8,
+    "submenus": [
+      {
+        "id": "types",
+        "label": "types",
+        "kind": "functions",
+        "path": "/modules/content-cms/types",
+        "endpoints": [
+          {
+            "method": "POST",
+            "path": "/orgs/:orgId/content-cms/types",
+            "permission": "content-cms.manage"
+          },
+          {
+            "method": "GET",
+            "path": "/orgs/:orgId/content-cms/types",
+            "permission": "content-cms.read"
+          },
+          {
+            "method": "GET",
+            "path": "/orgs/:orgId/content-cms/types/:code",
+            "permission": "content-cms.read"
+          }
+        ]
+      },
+      {
+        "id": "entries",
+        "label": "entries",
+        "kind": "functions",
+        "path": "/modules/content-cms/entries",
+        "endpoints": [
+          {
+            "method": "POST",
+            "path": "/orgs/:orgId/content-cms/entries",
+            "permission": "content-cms.manage"
+          },
+          {
+            "method": "GET",
+            "path": "/orgs/:orgId/content-cms/entries",
+            "permission": "content-cms.read"
+          },
+          {
+            "method": "GET",
+            "path": "/orgs/:orgId/content-cms/entries/:entryId",
+            "permission": "content-cms.read"
+          },
+          {
+            "method": "PATCH",
+            "path": "/orgs/:orgId/content-cms/entries/:entryId",
+            "permission": "content-cms.manage"
+          },
+          {
+            "method": "POST",
+            "path": "/orgs/:orgId/content-cms/entries/:entryId/transition",
+            "permission": "content-cms.manage"
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "slug": "headless-api",
+    "title": "headless-api",
+    "icon": "ri-apps-2-line",
+    "group": "system",
+    "apiBase": "/orgs/:orgId/headless-api",
+    "routeCount": 6,
+    "submenus": [
+      {
+        "id": "keys",
+        "label": "keys",
+        "kind": "functions",
+        "path": "/modules/headless-api/keys",
+        "endpoints": [
+          {
+            "method": "POST",
+            "path": "/orgs/:orgId/headless-api/keys",
+            "permission": "headless-api.manage"
+          },
+          {
+            "method": "GET",
+            "path": "/orgs/:orgId/headless-api/keys",
+            "permission": "headless-api.read"
+          },
+          {
+            "method": "POST",
+            "path": "/orgs/:orgId/headless-api/keys/:keyId/revoke",
+            "permission": "headless-api.manage"
+          }
+        ]
+      },
+      {
+        "id": "root",
+        "label": "Tổng quan",
+        "kind": "functions",
+        "path": "/modules/headless-api/root",
+        "endpoints": [
+          {
+            "method": "GET",
+            "path": "/public/sites/:siteId/content/:typeCode",
+            "permission": "public"
+          },
+          {
+            "method": "GET",
+            "path": "/public/sites/:siteId/content/:typeCode/:slug",
+            "permission": "public"
+          },
+          {
+            "method": "GET",
+            "path": "/public/sites/:siteId/theme",
+            "permission": "public"
           }
         ]
       }

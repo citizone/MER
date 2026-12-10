@@ -101,6 +101,9 @@ export const GROUP_FOLDERS: Readonly<Record<string, ModuleFolder>> = {
 	"platform-seo": "system",
 	"growth-ai": "system",
 	"platform-core": "system",
+	"site-builder": "system",
+	"content-cms": "system",
+	"headless-api": "system",
 };
 
 export interface ModuleClassification {
@@ -559,6 +562,33 @@ export const MODULE_CATALOG: readonly ModuleClassification[] = [
 		tier: "core",
 		packageTiers: ALL_PACKAGE_TIERS,
 		dependencies: [],
+		folder: "system",
+	},
+	{
+		slug: "site-builder",
+		name: "Site & Theme Engine",
+		group: "H",
+		tier: "core",
+		packageTiers: ALL_PACKAGE_TIERS,
+		dependencies: ["platform-core"],
+		folder: "system",
+	},
+	{
+		slug: "content-cms",
+		name: "Content CMS",
+		group: "H",
+		tier: "core",
+		packageTiers: ALL_PACKAGE_TIERS,
+		dependencies: ["platform-core", "site-builder"],
+		folder: "system",
+	},
+	{
+		slug: "headless-api",
+		name: "Headless Delivery API",
+		group: "H",
+		tier: "core",
+		packageTiers: ALL_PACKAGE_TIERS,
+		dependencies: ["platform-core", "site-builder", "content-cms"],
 		folder: "system",
 	},
 ];
