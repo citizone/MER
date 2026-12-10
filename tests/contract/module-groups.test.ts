@@ -33,6 +33,7 @@ import {
     HeadlessApiModule,
     WebsitePacksModule,
     CustomizationEngineModule,
+    SiteOperationsModule,
     PlatformSeoModule,
     ProductPimModule,
     ProductSeoModule,
@@ -91,6 +92,7 @@ test("group folders match the catalog classification", () => {
             "platform-core",
             "platform-seo",
             "site-builder",
+            "site-operations",
             "user-accounts",
             "website-packs",
         ],
@@ -242,6 +244,7 @@ test("group barrels export the module classes of their group", () => {
     assert.equal(systemGroup.HeadlessApiModule, HeadlessApiModule)
     assert.equal(systemGroup.WebsitePacksModule, WebsitePacksModule)
     assert.equal(systemGroup.CustomizationEngineModule, CustomizationEngineModule)
+    assert.equal(systemGroup.SiteOperationsModule, SiteOperationsModule)
     // Phase-2 Batch 13: platform-seo is exported by the system barrel.
     assert.equal(systemGroup.PlatformSeoModule, PlatformSeoModule)
     // Phase-2 Batch 16: growth-ai is exported by the system barrel.
@@ -4662,6 +4665,19 @@ export const ROUTE_INVENTORY: Record<string, RouteEntry[]> = {
         route("GET", "/orgs/:orgId/customization-engine/admin-schema/:objectType", "customization-engine.read", "PLAT"),
         route("GET", "/orgs/:orgId/customization-engine/export", "customization-engine.read", "PLAT"),
         route("POST", "/orgs/:orgId/customization-engine/merge-defaults", "customization-engine.manage", "PLAT"),
+    ],
+    "site-operations": [
+        route("POST", "/orgs/:orgId/site-operations/provision", "site-operations.manage", "PLAT"),
+        route("GET", "/orgs/:orgId/site-operations/operations", "site-operations.read", "PLAT"),
+        route("GET", "/orgs/:orgId/site-operations/operations/:id", "site-operations.read", "PLAT"),
+        route("POST", "/orgs/:orgId/site-operations/operations/:id/checklist/:key/complete", "site-operations.manage", "PLAT"),
+        route("POST", "/orgs/:orgId/site-operations/operations/:id/go-live", "site-operations.manage", "PLAT"),
+        route("POST", "/orgs/:orgId/site-operations/operations/:id/suspend", "site-operations.manage", "PLAT"),
+        route("POST", "/orgs/:orgId/site-operations/operations/:id/resume", "site-operations.manage", "PLAT"),
+        route("POST", "/orgs/:orgId/site-operations/upgrade-waves", "site-operations.manage", "PLAT"),
+        route("GET", "/orgs/:orgId/site-operations/upgrade-waves", "site-operations.read", "PLAT"),
+        route("GET", "/orgs/:orgId/site-operations/upgrade-waves/:id", "site-operations.read", "PLAT"),
+        route("POST", "/orgs/:orgId/site-operations/upgrade-waves/:id/run", "site-operations.manage", "PLAT"),
     ],
 }
 test("route inventory covers every catalog module with the ARCH-18 minimum surface", () => {

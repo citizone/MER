@@ -64,3 +64,7 @@ export { CustomizationEngineModule } from "./modules/customization-engine/custom
 export { CUSTOMIZATION_ENGINE_PERMISSION } from "./modules/customization-engine/presentation/http/permission";
 export { CustomizationEngineService } from "./modules/customization-engine/application/customization-engine.service";
 export { InMemoryCustomizationEngineStore } from "./modules/customization-engine/application/customization-engine-store";
+export { SiteOperationsModule } from "./modules/site-operations/site-operations.module";
+export { SITE_OPERATIONS_PERMISSION } from "./modules/site-operations/presentation/http/permission";
+export { SiteOperationsService } from "./modules/site-operations/application/site-operations.service";
+export { InMemorySiteOperationsStore } from "./modules/site-operations/application/site-operations-store";

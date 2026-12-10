@@ -4,8 +4,8 @@
 // DO NOT EDIT BY HAND. To change a label or a kind, edit the generator's
 // MODULE_META / RESOURCE_LABELS / RESOURCE_KIND tables and re-run it.
 //
-// One top-level menu per backend module (50 modules,
-// 1185 routes). Each submenu maps to a route under
+// One top-level menu per backend module (51 modules,
+// 1196 routes). Each submenu maps to a route under
 // /modules/<slug>/<segment> and lists the exact ARCH-03 endpoints the
 // screen consumes. kind: functions | settings | configuration | logs.
 // ─────────────────────────────────────────────────────────────────────────────
@@ -9500,6 +9500,95 @@ export const MODULE_MENUS: ModuleMenu[] = [
             "method": "POST",
             "path": "/orgs/:orgId/customization-engine/merge-defaults",
             "permission": "customization-engine.manage"
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "slug": "site-operations",
+    "title": "site-operations",
+    "icon": "ri-apps-2-line",
+    "group": "system",
+    "apiBase": "/orgs/:orgId/site-operations",
+    "routeCount": 11,
+    "submenus": [
+      {
+        "id": "provision",
+        "label": "provision",
+        "kind": "functions",
+        "path": "/modules/site-operations/provision",
+        "endpoints": [
+          {
+            "method": "POST",
+            "path": "/orgs/:orgId/site-operations/provision",
+            "permission": "site-operations.manage"
+          }
+        ]
+      },
+      {
+        "id": "operations",
+        "label": "Tổng quan vận hành",
+        "kind": "functions",
+        "path": "/modules/site-operations/operations",
+        "endpoints": [
+          {
+            "method": "GET",
+            "path": "/orgs/:orgId/site-operations/operations",
+            "permission": "site-operations.read"
+          },
+          {
+            "method": "GET",
+            "path": "/orgs/:orgId/site-operations/operations/:id",
+            "permission": "site-operations.read"
+          },
+          {
+            "method": "POST",
+            "path": "/orgs/:orgId/site-operations/operations/:id/checklist/:key/complete",
+            "permission": "site-operations.manage"
+          },
+          {
+            "method": "POST",
+            "path": "/orgs/:orgId/site-operations/operations/:id/go-live",
+            "permission": "site-operations.manage"
+          },
+          {
+            "method": "POST",
+            "path": "/orgs/:orgId/site-operations/operations/:id/suspend",
+            "permission": "site-operations.manage"
+          },
+          {
+            "method": "POST",
+            "path": "/orgs/:orgId/site-operations/operations/:id/resume",
+            "permission": "site-operations.manage"
+          }
+        ]
+      },
+      {
+        "id": "upgrade-waves",
+        "label": "upgrade-waves",
+        "kind": "functions",
+        "path": "/modules/site-operations/upgrade-waves",
+        "endpoints": [
+          {
+            "method": "POST",
+            "path": "/orgs/:orgId/site-operations/upgrade-waves",
+            "permission": "site-operations.manage"
+          },
+          {
+            "method": "GET",
+            "path": "/orgs/:orgId/site-operations/upgrade-waves",
+            "permission": "site-operations.read"
+          },
+          {
+            "method": "GET",
+            "path": "/orgs/:orgId/site-operations/upgrade-waves/:id",
+            "permission": "site-operations.read"
+          },
+          {
+            "method": "POST",
+            "path": "/orgs/:orgId/site-operations/upgrade-waves/:id/run",
+            "permission": "site-operations.manage"
           }
         ]
       }
