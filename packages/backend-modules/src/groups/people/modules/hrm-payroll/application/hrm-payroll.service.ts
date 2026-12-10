@@ -1,7 +1,10 @@
 import { randomUUID } from "node:crypto";
 import {
 	ApiError,
+	FieldValidator,
 	assertNonEmptyString,
+	assertOptionalEmail,
+	assertOptionalPhoneVN,
 	createCorrelationId,
 	paginate,
 	parsePageQuery,
@@ -402,14 +405,24 @@ export class HrmPayrollService {
 		if (input.departmentId)
 			this.getDepartment(tenantId, input.departmentId);
 		if (input.positionId) this.getPosition(tenantId, input.positionId);
+		const validator = new FieldValidator();
+		let email: string | undefined;
+		let phone: string | undefined;
+		validator.check(() => {
+			email = assertOptionalEmail(input.email);
+		});
+		validator.check(() => {
+			phone = assertOptionalPhoneVN(input.phone);
+		});
+		validator.throwIfInvalid();
 		const now = Date.now();
 		const employee: Employee = {
 			id: randomUUID(),
 			tenantId: normalizeTenant(tenantId),
 			code,
 			fullName: assertNonEmptyString(input.fullName, "fullName"),
-			email: input.email,
-			phone: input.phone,
+			email,
+			phone,
 			userId: input.userId,
 			departmentId: input.departmentId,
 			positionId: input.positionId,

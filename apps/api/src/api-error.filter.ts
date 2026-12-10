@@ -24,9 +24,24 @@ import {
  * the validation pipe's 400) are not ApiErrors and keep Nest's
  * standard handling.
  */
-@Catch(ApiError)
+@Catch(ApiError, RangeError)
 export class ApiErrorFilter implements ExceptionFilter {
-	catch(exception: ApiError, host: ArgumentsHost): void {
+	catch(exception: ApiError | RangeError, host: ArgumentsHost): void {
+		// Domain RangeErrors are input-validation failures (invalid SKU,
+		// missing SEO title, bad tenant id...): answer 400 with the
+		// standard envelope instead of Nest's default 500.
+		const apiError =
+			exception instanceof ApiError
+				? exception
+				: new ApiError("VALIDATION_FAILED", exception.message, 400, {
+						fields: [
+							{
+								field: "input",
+								code: "INVALID",
+								message: exception.message,
+							},
+						],
+					});
 		const http = host.switchToHttp();
 		const request = http.getRequest<{
 			headers: Record<string, string | string[] | undefined>;
@@ -37,6 +52,6 @@ export class ApiErrorFilter implements ExceptionFilter {
 		}>();
 		const requestId = resolveRequestId(request.headers[REQUEST_ID_HEADER]);
 		response.setHeader(REQUEST_ID_HEADER, requestId);
-		response.status(exception.status).json(exception.toEnvelope(requestId));
+		response.status(apiError.status).json(apiError.toEnvelope(requestId));
 	}
 }

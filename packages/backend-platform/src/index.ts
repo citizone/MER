@@ -14,6 +14,7 @@ export function createDatabase() {
 export const DATABASE = Symbol("MER database");
 
 export * from "./api-standard";
+export * from "./validation";
 export * from "./tenant";
 export * from "./observability/redaction";
 export * from "./observability/logger";

@@ -149,7 +149,7 @@ test("CORE-01: a taken slug and malformed input are refused", () => {
 	);
 	assert.throws(
 		() => s.platform.provisionTenant(ADMIN, provisionInput("short")),
-		RangeError,
+		/Idempotency-Key/,
 	);
 	assert.equal(s.platform.listTenants(ADMIN).total, 1);
 });

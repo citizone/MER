@@ -80,7 +80,10 @@ export class ApiError extends Error {
 
 export function assertNonEmptyString(value: unknown, field: string): string {
 	if (typeof value !== "string" || value.trim().length === 0) {
-		throw new RangeError(`${field} is required`);
+		// A missing/invalid field is a client error (400), never a 500.
+		throw new ApiError("VALIDATION_FAILED", `${field} là bắt buộc`, 400, {
+			fields: [{ field, code: "REQUIRED", message: `${field} là bắt buộc` }],
+		});
 	}
 	return value.trim();
 }
@@ -150,8 +153,19 @@ export function isValidIdempotencyKey(value: unknown): value is string {
  */
 export function requireIdempotencyKey(value: unknown): string {
 	if (!isValidIdempotencyKey(value)) {
-		throw new RangeError(
-			"A valid Idempotency-Key header (16-128 chars) is required",
+		throw new ApiError(
+			"VALIDATION_FAILED",
+			"Idempotency-Key hợp lệ (16-128 ký tự) là bắt buộc",
+			400,
+			{
+				fields: [
+					{
+						field: "Idempotency-Key",
+						code: "REQUIRED",
+						message: "Idempotency-Key hợp lệ (16-128 ký tự) là bắt buộc",
+					},
+				],
+			},
 		);
 	}
 	return value;

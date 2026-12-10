@@ -113,12 +113,12 @@ test("merging a duplicate moves points and history and keeps references resolvab
 	const primary = crm.createCustomer(TENANT_A, {
 		type: "individual",
 		name: "Nguyen Van A",
-		phone: "0901",
+		phone: "0901111111",
 	})
 	const duplicate = crm.createCustomer(TENANT_A, {
 		type: "individual",
 		name: "N. V. A",
-		phone: "0902",
+		phone: "0902222222",
 	})
 	crm.recordPurchase(TENANT_A, {
 		customerId: primary.id,

@@ -1,5 +1,12 @@
 import { createHash, randomBytes, randomUUID } from "node:crypto";
-import { ApiError, paginate, parsePageQuery } from "@mer/backend-platform";
+import {
+	ApiError,
+	FieldValidator,
+	assertEmail,
+	assertString,
+	paginate,
+	parsePageQuery,
+} from "@mer/backend-platform";
 import type { AuditStore, PaginatedResult } from "@mer/backend-platform";
 import {
 	JOB_ROLE_NAMES,
@@ -226,14 +233,27 @@ export class UserAccountsService {
 		displayName: string;
 		roles: RoleName[];
 	}): UserAccount {
+		// Report every invalid field together (email format, missing name).
+		const validator = new FieldValidator();
+		let email = "";
+		let displayName = "";
+		validator.check(() => {
+			email = assertEmail(input.email);
+		});
+		validator.check(() => {
+			displayName = assertString(input.displayName, "displayName", {
+				maxLength: 120,
+			});
+		});
+		validator.throwIfInvalid();
 		const timestamp = this.now();
 		const account: UserAccount = {
 			id: randomUUID(),
 			tenantId: input.tenantId.toLowerCase(),
 			kind: input.kind,
 			status: "invited",
-			email: normalizeEmail(input.email),
-			displayName: input.displayName,
+			email,
+			displayName,
 			roles: [...input.roles],
 			permissions: [],
 			mfaRequired: false,

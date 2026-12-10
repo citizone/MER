@@ -1,7 +1,10 @@
 import { randomUUID } from "node:crypto"
 import {
 	ApiError,
+	FieldValidator,
 	assertNonEmptyString,
+	assertOptionalEmail,
+	assertOptionalPhoneVN,
 	createCorrelationId,
 	paginate,
 	parsePageQuery,
@@ -123,14 +126,24 @@ export class CustomerCrmService {
 				400,
 			)
 		}
+		const validator = new FieldValidator()
+		let phone: string | undefined
+		let email: string | undefined
+		validator.check(() => {
+			phone = assertOptionalPhoneVN(input.phone)
+		})
+		validator.check(() => {
+			email = assertOptionalEmail(input.email)
+		})
+		validator.throwIfInvalid()
 		const now = Date.now()
 		const customer: Customer = {
 			id: randomUUID(),
 			tenantId: tenantId.trim().toLowerCase(),
 			type: input.type,
 			name,
-			phone: input.phone,
-			email: input.email,
+			phone,
+			email,
 			taxCode: input.taxCode,
 			address: input.address,
 			segmentIds: [],
@@ -294,6 +307,18 @@ export class CustomerCrmService {
 				409,
 			)
 		}
+		const validator = new FieldValidator()
+		let phone = customer.phone
+		let email = customer.email
+		if (patch.phone !== undefined)
+			validator.check(() => {
+				phone = assertOptionalPhoneVN(patch.phone)
+			})
+		if (patch.email !== undefined)
+			validator.check(() => {
+				email = assertOptionalEmail(patch.email)
+			})
+		validator.throwIfInvalid()
 		const before = { ...customer }
 		const updated: Customer = {
 			...customer,
@@ -301,8 +326,8 @@ export class CustomerCrmService {
 				patch.name !== undefined
 					? assertNonEmptyString(patch.name, "name")
 					: customer.name,
-			phone: patch.phone ?? customer.phone,
-			email: patch.email ?? customer.email,
+			phone,
+			email,
 			taxCode: patch.taxCode ?? customer.taxCode,
 			address: patch.address ?? customer.address,
 			birthDate: patch.birthDate ?? customer.birthDate,

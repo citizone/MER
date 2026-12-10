@@ -53,5 +53,5 @@ test("idempotency keys must be 16-128 safe characters", () => {
 		requireIdempotencyKey("checkout-7f3a-0001"),
 		"checkout-7f3a-0001",
 	);
-	assert.throws(() => requireIdempotencyKey(undefined), RangeError);
+	assert.throws(() => requireIdempotencyKey(undefined), /Idempotency-Key/);
 });
