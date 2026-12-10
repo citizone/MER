@@ -1126,7 +1126,7 @@ const CyclesView = ({ refData }: { refData: ReferenceData }) => {
 
   const entries = useMemo(
     () =>
-      (scorecard?.entries ?? []).filter(entry =>
+      (scorecard?.objectives ?? []).filter(entry =>
         includes(
           `${entry.objective.title} ${refData.ownerName(entry.objective.ownerId)}`,
           search
@@ -1160,8 +1160,8 @@ const CyclesView = ({ refData }: { refData: ReferenceData }) => {
               <p className="text-muted fs-13 mt-2 mb-0">
                 {scorecard
                   ? t(
-                      `${scorecard.entries.length} mục tiêu trong chu kỳ ${scorecard.cycleId}.`,
-                      `${scorecard.entries.length} objectives in cycle ${scorecard.cycleId}.`
+                      `${scorecard.objectives.length} mục tiêu trong chu kỳ ${scorecard.cycleId}.`,
+                      `${scorecard.objectives.length} objectives in cycle ${scorecard.cycleId}.`
                     )
                   : t("Chưa có dữ liệu chu kỳ.", "No cycle data yet.")}
               </p>
@@ -1385,9 +1385,9 @@ const DecisionsView = ({ refData }: { refData: ReferenceData }) => {
       name: "outcome",
       label: t("Kết quả so với mục tiêu", "Outcome vs target"),
       type: "select",
+      required: true,
       col: 6,
       options: [
-        { value: "", label: t("— Chưa kết luận —", "— Not concluded —") },
         { value: "achieved", label: t("Đạt mục tiêu", "Achieved") },
         { value: "missed", label: t("Chưa đạt mục tiêu", "Missed") },
       ],
@@ -1525,17 +1525,16 @@ const DecisionsView = ({ refData }: { refData: ReferenceData }) => {
             : ""
         }
         fields={reviewFields}
-        initialValues={{ status: "continued", outcome: "", note: "" }}
+        initialValues={{ status: "continued", outcome: "achieved", note: "" }}
         submitLabel={t("Lưu rà soát", "Save review")}
         onClose={() => setReviewing(null)}
         onSubmit={async values => {
           if (!reviewing) return;
           await reviewDecision(orgId, reviewing.id, {
             status: str(values.status) as DecisionRecord["status"],
-            outcome: (str(values.outcome) || undefined) as
-              | DecisionRecord["outcome"]
-              | undefined,
-            note: str(values.note) || undefined,
+            outcome: str(values.outcome) as NonNullable<
+              DecisionRecord["outcome"]
+            >,
           });
           notifySuccess(
             t("Đã lưu rà soát quyết định.", "Decision review saved.")

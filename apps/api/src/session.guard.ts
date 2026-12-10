@@ -48,6 +48,7 @@ export class SessionGuard implements CanActivate {
 		// Never trust a client-supplied actor identity: it is only
 		// set below, from the authenticated session row.
 		delete req.headers["x-actor-id"];
+		delete (req.headers as Record<string, unknown>)["x-actor-permissions"];
 		const token = /^Bearer ([A-Za-z0-9_-]{32,256})$/.exec(
 			req.headers.authorization ?? "",
 		)?.[1];
@@ -70,6 +71,11 @@ export class SessionGuard implements CanActivate {
 		const session = rows[0];
 		if (!session) throw new UnauthorizedException();
 		if (session.account_id) req.headers["x-actor-id"] = session.account_id;
+		// Stamp the session's permission set for handlers that re-check
+		// it in the service layer (platform-admin): the value comes
+		// from the session row, never from the client.
+		(req.headers as Record<string, unknown>)["x-actor-permissions"] =
+			session.permissions.join(",");
 		if (permission.startsWith("platform.")) {
 			// Platform-scoped routes (CORE-01) have no orgId in the
 			// path: only a platform session — the reserved `platform`

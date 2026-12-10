@@ -221,15 +221,7 @@ const base = (orgId: string) => `/orgs/${orgId}/logistics`;
 
 export const logisticsOrgId = (): string => getDefaultOrgId();
 
-async function pageOf<T>(
-  path: string,
-  params: Record<string, unknown> = {}
-): Promise<PageResult<T>> {
-  const page = Number(params.page ?? 1);
-  const pageSize = Number(params.pageSize ?? 20);
-  const data: any = await merGet<any>(path, {
-    params: { ...params, page, pageSize },
-  });
+function pageResult<T>(data: any, page: number, pageSize: number): PageResult<T> {
   if (Array.isArray(data)) {
     return { items: data, total: data.length, page, pageSize, totalPages: 1 };
   }
@@ -246,14 +238,14 @@ async function pageOf<T>(
   };
 }
 
-async function arrayOf<T>(path: string): Promise<T[]> {
-  const data: any = await merGet<any>(path);
+function arrayResult<T>(data: any): T[] {
   return Array.isArray(data) ? data : (data?.items ?? []);
 }
 
 // ── Carriers (configuration) ───────────────────────────────────────────────
 export async function listCarriers(orgId: string): Promise<Carrier[]> {
-    return arrayOf<Carrier>(`${base(orgId)}/carriers`);
+    const data: any = await merGet<any>(`${base(orgId)}/carriers`);
+    return arrayResult<Carrier>(data);
 }
 
 export async function getCarrier(
@@ -362,11 +354,12 @@ export async function listShipments(
   page = 1,
   pageSize = 20
 ): Promise<PageResult<Shipment>> {
-    return pageOf<Shipment>(`${base(orgId)}/shipments`, {
+    const data: any = await merGet<any>(`${base(orgId)}/shipments`, { params: {
     ...filter,
     page,
     pageSize,
-  });
+  } });
+    return pageResult<Shipment>(data, page, pageSize);
 }
 
 export async function getShipment(
@@ -436,11 +429,12 @@ export async function listCodReconciliations(
   page = 1,
   pageSize = 20
 ): Promise<PageResult<CodReconciliation>> {
-    return pageOf<CodReconciliation>(`${base(orgId)}/cod-reconciliations`, {
+    const data: any = await merGet<any>(`${base(orgId)}/cod-reconciliations`, { params: {
     ...filter,
     page,
     pageSize,
-  });
+  } });
+    return pageResult<CodReconciliation>(data, page, pageSize);
 }
 
 export async function resolveCodReconciliation(

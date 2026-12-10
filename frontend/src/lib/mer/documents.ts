@@ -96,15 +96,7 @@ const base = (orgId: string) => `/orgs/${orgId}/documents`;
 
 export const docOrgId = (): string => getDefaultOrgId();
 
-async function pageOf<T>(
-  path: string,
-  params: Record<string, unknown> = {}
-): Promise<PageResult<T>> {
-  const page = Number(params.page ?? 1);
-  const pageSize = Number(params.pageSize ?? 20);
-  const data: any = await merGet<any>(path, {
-    params: { ...params, page, pageSize },
-  });
+function toPage<T>(data: any, page: number, pageSize: number): PageResult<T> {
   if (Array.isArray(data)) {
     return { items: data, total: data.length, page, pageSize, totalPages: 1 };
   }
@@ -121,8 +113,7 @@ async function pageOf<T>(
   };
 }
 
-async function listOf<T>(path: string, params: Record<string, unknown> = {}): Promise<T[]> {
-  const data: any = await merGet<any>(path, { params });
+function toList<T>(data: any): T[] {
   return Array.isArray(data) ? data : (data?.items ?? []);
 }
 
@@ -148,7 +139,7 @@ export async function listDocuments(
   page = 1,
   pageSize = 20
 ): Promise<PageResult<DocumentRecord>> {
-    return pageOf<DocumentRecord>(base(orgId), { ...filter, page, pageSize });
+    return toPage<DocumentRecord>(await merGet<any>(`${base(orgId)}`, { params: { ...filter, page, pageSize } }), page, pageSize);
 }
 
 export async function getDocument(
@@ -162,14 +153,14 @@ export async function createDocument(
   orgId: string,
   body: DocumentBody
 ): Promise<DocumentRecord> {
-    return merPost<DocumentRecord>(base(orgId), body);
+    return merPost<DocumentRecord>(`${base(orgId)}`, body);
 }
 
 export async function listVersions(
   orgId: string,
   documentId: string
 ): Promise<DocumentVersion[]> {
-    return listOf<DocumentVersion>(`${base(orgId)}/${documentId}/versions`);
+    return toList<DocumentVersion>(await merGet<any>(`${base(orgId)}/${documentId}/versions`));
 }
 
 export async function addVersion(
@@ -184,7 +175,7 @@ export async function listSignatures(
   orgId: string,
   documentId: string
 ): Promise<SignatureRecord[]> {
-    return listOf<SignatureRecord>(`${base(orgId)}/${documentId}/signatures`);
+    return toList<SignatureRecord>(await merGet<any>(`${base(orgId)}/${documentId}/signatures`));
 }
 
 // ── Approval workflows ─────────────────────────────────────────────────────
@@ -192,7 +183,7 @@ export async function listWorkflows(
   orgId: string,
   filter: { documentId?: string } = {}
 ): Promise<ApprovalWorkflow[]> {
-    return listOf<ApprovalWorkflow>(`${base(orgId)}/approvals`, filter);
+    return toList<ApprovalWorkflow>(await merGet<any>(`${base(orgId)}/approvals`, { params: filter }));
 }
 
 export async function getWorkflow(
@@ -272,7 +263,7 @@ export interface SigningBatch {
   completedAt?: number;
 }
 export async function listSigningBatches(orgId: string): Promise<SigningBatch[]> {
-  return listOf<SigningBatch>(`${base(orgId)}/signing-batches`);
+  return toList<SigningBatch>(await merGet<any>(`${base(orgId)}/signing-batches`));
 }
 export async function requestBulkSigning(
   orgId: string,
@@ -291,7 +282,7 @@ export interface OcrJob {
   completedAt?: number;
 }
 export async function listOcrJobs(orgId: string): Promise<OcrJob[]> {
-  return listOf<OcrJob>(`${base(orgId)}/ocr-jobs`);
+  return toList<OcrJob>(await merGet<any>(`${base(orgId)}/ocr-jobs`));
 }
 export async function requestOcr(
   orgId: string,

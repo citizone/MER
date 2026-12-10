@@ -90,15 +90,7 @@ const base = (orgId: string) => `/orgs/${orgId}/assets`;
 
 export const assetsOrgId = (): string => getDefaultOrgId();
 
-async function pageOf<T>(
-  path: string,
-  params: Record<string, unknown> = {}
-): Promise<PageResult<T>> {
-  const page = Number(params.page ?? 1);
-  const pageSize = Number(params.pageSize ?? 20);
-  const data: any = await merGet<any>(path, {
-    params: { ...params, page, pageSize },
-  });
+function pageResult<T>(data: any, page: number, pageSize: number): PageResult<T> {
   if (Array.isArray(data)) {
     return { items: data, total: data.length, page, pageSize, totalPages: 1 };
   }
@@ -134,7 +126,8 @@ export async function listAssets(
   page = 1,
   pageSize = 20
 ): Promise<PageResult<Asset>> {
-    return pageOf<Asset>(base(orgId), { ...filter, page, pageSize });
+    const data: any = await merGet<any>(`${base(orgId)}`, { params: { ...filter, page, pageSize } });
+    return pageResult<Asset>(data, page, pageSize);
 }
 
 export async function getAsset(orgId: string, assetId: string): Promise<Asset> {
@@ -142,7 +135,7 @@ export async function getAsset(orgId: string, assetId: string): Promise<Asset> {
 }
 
 export async function createAsset(orgId: string, body: AssetBody): Promise<Asset> {
-    return merPost<Asset>(base(orgId), body);
+    return merPost<Asset>(`${base(orgId)}`, body);
 }
 
 export async function updateAsset(
@@ -174,11 +167,12 @@ export async function listSchedules(
   page = 1,
   pageSize = 20
 ): Promise<PageResult<MaintenanceSchedule>> {
-    return pageOf<MaintenanceSchedule>(`${base(orgId)}/schedules`, {
+    const data: any = await merGet<any>(`${base(orgId)}/schedules`, { params: {
     ...filter,
     page,
     pageSize,
-  });
+  } });
+    return pageResult<MaintenanceSchedule>(data, page, pageSize);
 }
 
 export async function createSchedule(
@@ -204,11 +198,12 @@ export async function listTickets(
   page = 1,
   pageSize = 20
 ): Promise<PageResult<MaintenanceTicket>> {
-    return pageOf<MaintenanceTicket>(`${base(orgId)}/maintenance`, {
+    const data: any = await merGet<any>(`${base(orgId)}/maintenance`, { params: {
     ...filter,
     page,
     pageSize,
-  });
+  } });
+    return pageResult<MaintenanceTicket>(data, page, pageSize);
 }
 
 export async function createTicket(

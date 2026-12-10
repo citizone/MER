@@ -115,15 +115,12 @@ const base = (orgId: string) => `/orgs/${orgId}/accounting`;
 
 export const accOrgId = (): string => getDefaultOrgId();
 
-async function pageOf<T>(
-  path: string,
+function toPage<T>(
+  data: any,
   params: Record<string, unknown> = {}
-): Promise<PageResult<T>> {
+): PageResult<T> {
   const page = Number(params.page ?? 1);
   const pageSize = Number(params.pageSize ?? 20);
-  const data: any = await merGet<any>(path, {
-    params: { ...params, page, pageSize },
-  });
   if (Array.isArray(data)) {
     return { items: data, total: data.length, page, pageSize, totalPages: 1 };
   }
@@ -146,7 +143,7 @@ export async function listAccounts(
   page = 1,
   pageSize = 100
 ): Promise<PageResult<LedgerAccount>> {
-    return pageOf<LedgerAccount>(`${base(orgId)}/accounts`, { page, pageSize });
+    return toPage<LedgerAccount>(await merGet<any>(`${base(orgId)}/accounts`, { params: { page, pageSize } }), { page, pageSize });
 }
 
 export async function getAccount(
@@ -175,7 +172,11 @@ export async function listEntries(
   page = 1,
   pageSize = 20
 ): Promise<PageResult<JournalEntry>> {
-    return pageOf<JournalEntry>(`${base(orgId)}/journal-entries`, {
+    return toPage<JournalEntry>(await merGet<any>(`${base(orgId)}/journal-entries`, { params: {
+    ...filter,
+    page,
+    pageSize,
+  } }), {
     ...filter,
     page,
     pageSize,
@@ -247,4 +248,19 @@ export async function validateInputInvoice(
     `${base(orgId)}/input-invoices/validate`,
     body
   );
+}
+
+export interface AccountingHealthReport {
+  period?: string;
+  issues: unknown[];
+  [key: string]: unknown;
+}
+
+export async function getHealthCheck(
+  orgId: string,
+  period?: string
+): Promise<AccountingHealthReport> {
+  return merGet<AccountingHealthReport>(`${base(orgId)}/health-check`, {
+    params: period ? { period } : {},
+  });
 }

@@ -80,15 +80,7 @@ const base = (orgId: string) => `/orgs/${orgId}/companies`;
 
 export const companiesOrgId = (): string => getDefaultOrgId();
 
-async function pageOf<T>(
-  path: string,
-  params: Record<string, unknown> = {}
-): Promise<PageResult<T>> {
-  const page = Number(params.page ?? 1);
-  const pageSize = Number(params.pageSize ?? 20);
-  const data: any = await merGet<any>(path, {
-    params: { ...params, page, pageSize },
-  });
+function toPage<T>(data: any, page: number, pageSize: number): PageResult<T> {
   if (Array.isArray(data)) {
     return { items: data, total: data.length, page, pageSize, totalPages: 1 };
   }
@@ -112,7 +104,7 @@ export async function listCompanies(
   page = 1,
   pageSize = 20
 ): Promise<PageResult<Company>> {
-    return pageOf<Company>(`${base(orgId)}`, { ...filter, page, pageSize });
+    return toPage<Company>(await merGet<any>(`${base(orgId)}`, { params: { ...filter, page, pageSize } }), page, pageSize);
 }
 
 export async function registerCompany(
@@ -184,10 +176,7 @@ export async function listIntercompanyTransactions(
   page = 1,
   pageSize = 20
 ): Promise<PageResult<IntercompanyTransaction>> {
-    return pageOf<IntercompanyTransaction>(
-    `${base(orgId)}/intercompany-transactions`,
-    { ...filter, page, pageSize }
-  );
+    return toPage<IntercompanyTransaction>(await merGet<any>(`${base(orgId)}/intercompany-transactions`, { params: { ...filter, page, pageSize } }), page, pageSize);
 }
 
 // ── Consolidation (functions) ──────────────────────────────────────────────

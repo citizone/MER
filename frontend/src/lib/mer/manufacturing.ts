@@ -51,10 +51,13 @@ export interface QcCriterion {
 }
 
 export interface QcCheck {
+  id: string;
+  productionOrderId: string;
   criteria: QcCriterion[];
   result: "pass" | "fail";
   checkedBy?: string;
-  checkedAt: number;
+  checkedAt?: number;
+  createdAt: number;
 }
 
 export type HoldDisposition = "accept" | "rework" | "scrap";
@@ -83,15 +86,7 @@ const base = (orgId: string) => `/orgs/${orgId}/manufacturing`;
 
 export const manufacturingOrgId = (): string => getDefaultOrgId();
 
-async function pageOf<T>(
-  path: string,
-  params: Record<string, unknown> = {}
-): Promise<PageResult<T>> {
-  const page = Number(params.page ?? 1);
-  const pageSize = Number(params.pageSize ?? 20);
-  const data: any = await merGet<any>(path, {
-    params: { ...params, page, pageSize },
-  });
+function pageResult<T>(data: any, page: number, pageSize: number): PageResult<T> {
   if (Array.isArray(data)) {
     return { items: data, total: data.length, page, pageSize, totalPages: 1 };
   }
@@ -116,7 +111,8 @@ export async function listBoms(
   page = 1,
   pageSize = 20
 ): Promise<PageResult<Bom>> {
-    return pageOf<Bom>(`${base(orgId)}/boms`, { ...filter, page, pageSize });
+    const data: any = await merGet<any>(`${base(orgId)}/boms`, { params: { ...filter, page, pageSize } });
+    return pageResult<Bom>(data, page, pageSize);
 }
 
 export async function upsertBom(
@@ -138,11 +134,12 @@ export async function listOrders(
   page = 1,
   pageSize = 20
 ): Promise<PageResult<ProductionOrder>> {
-    return pageOf<ProductionOrder>(`${base(orgId)}/orders`, {
+    const data: any = await merGet<any>(`${base(orgId)}/orders`, { params: {
     ...filter,
     page,
     pageSize,
-  });
+  } });
+    return pageResult<ProductionOrder>(data, page, pageSize);
 }
 
 export async function getOrder(
@@ -171,8 +168,8 @@ export async function recordQc(
   orgId: string,
   orderId: string,
   body: { criteria: QcCriterion[]; checkedBy?: string }
-): Promise<ProductionOrder> {
-    return merPost<ProductionOrder>(`${base(orgId)}/orders/${orderId}/qc`, body);
+): Promise<QcCheck> {
+    return merPost<QcCheck>(`${base(orgId)}/orders/${orderId}/qc`, body);
 }
 
 export async function resolveHold(

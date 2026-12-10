@@ -400,7 +400,9 @@ export async function loadOnboardingChecklist(
         continue;
       }
       try {
-        const result = await CONDITIONS[definition.code](orgId);
+        const condition = CONDITIONS[definition.code];
+        if (!condition) throw new Error(`Unknown onboarding step ${definition.code}`);
+        const result = await condition(orgId);
         if (result.draftRef) draftRef = result.draftRef;
         steps.push({
           ...definition,

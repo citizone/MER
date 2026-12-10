@@ -33,6 +33,7 @@ import {
   type CommentRule, type Conversation, type ConversationDetail,
   type DraftOrder, type LiveSession, type SocialChannelType,
 } from "@/lib/mer/social";
+import { listChannels as listOmniChannels } from "@/lib/mer/omnichannel";
 
 const CHANNEL_TYPE_LABEL: Record<SocialChannelType, string> = {
   facebook: "Facebook", zalo: "Zalo", instagram: "Instagram",
@@ -731,6 +732,10 @@ function DraftOrdersSection() {
   const [search, setSearch] = useState(""); const [page, setPage] = useState(1);
   const [detail, setDetail] = useState<DraftOrder | null>(null);
   const { data, error, loading, reload } = useLoad(() => listDraftOrders(orgId), [orgId]);
+  const { data: omniChannels } = useLoad(
+    () => listOmniChannels(orgId, {}, 1, 100),
+    [orgId]
+  );
   const orders = newestFirst(data ?? [], o => o.createdAt);
   const rows = orders.filter(o => matches(search, o.number, o.phone,
     o.lines.map(l => l.sku).join(" ")));
@@ -739,6 +744,7 @@ function DraftOrdersSection() {
     const map: Record<DraftOrder["status"], [string, CrudBadgeColor]> = {
       draft: [t("Bản nháp", "Draft"), "warning"],
       "handed-off": [t("Đã chuyển thành đơn", "Handed off"), "success"],
+      confirmed: [t("Đã xác nhận thành đơn", "Confirmed as order"), "success"],
       "needs-info": [t("Thiếu thông tin", "Needs info"), "info"],
       cancelled: [t("Đã huỷ", "Cancelled"), "secondary"],
     };
@@ -750,7 +756,7 @@ function DraftOrdersSection() {
   return <Shell title={t("Đơn nháp từ chat", "Draft orders from chat")}>
     <KpiRow kpis={[
       { label: t("Đơn nháp chờ xác nhận", "Awaiting confirmation"), value: fmtNum(orders.filter(o => o.status === "draft").length), icon: "ri-file-list-line", color: "warning" },
-      { label: t("Đã chuyển thành đơn", "Handed off"), value: fmtNum(orders.filter(o => o.status === "handed-off").length), icon: "ri-check-double-line", color: "success" },
+      { label: t("Đã chuyển thành đơn", "Handed off"), value: fmtNum(orders.filter(o => o.status === "handed-off" || o.status === "confirmed").length), icon: "ri-check-double-line", color: "success" },
       { label: t("Thiếu thông tin", "Needs info"), value: fmtNum(orders.filter(o => o.status === "needs-info").length), icon: "ri-information-line", color: "info" },
       { label: t("Giá trị đơn nháp", "Draft value"), value: fmtVnd(orders.reduce((s, o) => s + totalOf(o), 0)), icon: "ri-wallet-3-line", color: "primary" },
     ]} />
@@ -775,8 +781,11 @@ function DraftOrdersSection() {
         { key: "actions", header: "", render: o => <CrudRowActions actions={[
           { label: t("Xem chi tiết", "View details"), icon: "ri-eye-line", onClick: () => setDetail(o) },
           { label: t("Xác nhận thành đơn", "Confirm as order"), icon: "ri-check-line",
-            hidden: o.status === "handed-off" || o.status === "cancelled",
-            onClick: async () => { try { await confirmDraftOrder(orgId, o.id);
+            hidden: o.status === "handed-off" || o.status === "confirmed" || o.status === "cancelled",
+            onClick: async () => { try {
+              const channel = (omniChannels?.items ?? []).find(c => c.active);
+              if (!channel) throw new Error(t("Chưa có kênh bán đa kênh đang hoạt động để chuyển đơn nháp thành đơn.", "No active omnichannel sales channel to confirm this draft into."));
+              await confirmDraftOrder(orgId, o.id, { channelId: channel.id });
               notifySuccess(t("Đã xác nhận đơn nháp.", "Draft order confirmed.")); await reload();
             } catch (e) { notifyError(e); } } },
         ]} /> },

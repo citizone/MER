@@ -297,21 +297,23 @@ const SettingsView = () => {
               disabled={!domainForm.domain}
               onClick={() =>
                 void (async () => {
-                  setData(await addSeoDomain(orgId, { domain: domainForm.domain }));
+                  const added = await addSeoDomain(orgId, { domain: domainForm.domain });
+                  setData(settings ? { ...settings, domains: [...settings.domains.filter(d => d.domain !== added.domain), added] } : settings);
                   setNotice("Đã thêm tên miền — trạng thái pending cho tới khi xác minh token.");
                 })()
               }
             >
               Thêm tên miền
             </Button>
-            <Input value={domainForm.token} onChange={e => setDomainForm({ ...domainForm, token: e.target.value })} placeholder="Token đã công bố trên DNS/meta" style={{ maxWidth: 320 }} />
+            <Input value={domainForm.token} onChange={e => setDomainForm({ ...domainForm, token: e.target.value })} placeholder="Đã công bố token trên DNS TXT" style={{ maxWidth: 320 }} />
             <Button
               color="success"
               outline
-              disabled={!domainForm.domain || !domainForm.token}
+              disabled={!domainForm.domain}
               onClick={() =>
                 void (async () => {
-                  setData(await verifySeoDomain(orgId, domainForm.domain, domainForm.token));
+                  const verified = await verifySeoDomain(orgId, domainForm.domain);
+                  setData(settings ? { ...settings, domains: settings.domains.map(d => d.domain === verified.domain ? verified : d) } : settings);
                   setNotice("Đã gửi xác minh tên miền.");
                 })()
               }
@@ -1196,7 +1198,7 @@ const CwvView = () => {
             <ul className="fs-13 mb-0">
               {(breaches ?? []).map((b, i) => (
                 <li key={i}>
-                  {b.measurement.path} ({b.measurement.pageType}): {b.breaches.join("; ")}
+                  {b.path} ({b.pageType}): {b.detail}
                 </li>
               ))}
             </ul>
@@ -2172,7 +2174,7 @@ const RegionsView = () => {
               disabled={!form.regionCode || !form.name || !form.path}
               onClick={() =>
                 void (async () => {
-                  await createRegion(orgId, { regionCode: form.regionCode, name: form.name, path: form.path, title: form.title || undefined, description: form.description || undefined });
+                  await createRegion(orgId, { regionCode: form.regionCode!, name: form.name!, path: form.path!, title: form.title || form.name!, description: form.description || "" });
                   setNotice("Đã tạo trang khu vực.");
                   await reload();
                 })()

@@ -260,14 +260,12 @@ const base = (orgId: string) => `/orgs/${orgId}/products`;
 export const catalogOrgId = (): string => getDefaultOrgId();
 
 async function pageOf<T>(
-  path: string,
+  dataPromise: Promise<any>,
   params: Record<string, unknown> = {}
 ): Promise<PageResult<T>> {
   const page = Number(params.page ?? 1);
   const pageSize = Number(params.pageSize ?? 20);
-  const data: any = await merGet<any>(path, {
-    params: { ...params, page, pageSize },
-  });
+  const data: any = await dataPromise;
   if (Array.isArray(data)) {
     return { items: data, total: data.length, page, pageSize, totalPages: 1 };
   }
@@ -297,7 +295,7 @@ export async function listProducts(
   page = 1,
   pageSize = 20
 ): Promise<PageResult<ProductRecord>> {
-    return pageOf<ProductRecord>(base(orgId), { ...filter, page, pageSize });
+    return pageOf<ProductRecord>(merGet<any>(`${base(orgId)}`, { params: { ...filter, page, pageSize } }), { ...filter, page, pageSize });
 }
 
 export async function getProduct(
@@ -311,7 +309,7 @@ export async function createProduct(
   orgId: string,
   body: ProductBody
 ): Promise<ProductRecord> {
-    return merPost<ProductRecord>(base(orgId), body);
+    return merPost<ProductRecord>(`${base(orgId)}`, body);
 }
 
 export async function updateProduct(
@@ -381,7 +379,10 @@ export async function listVariants(
   page = 1,
   pageSize = 20
 ): Promise<PageResult<ProductVariant>> {
-    return pageOf<ProductVariant>(`${base(orgId)}/${productId}/variants`, {
+    return pageOf<ProductVariant>(merGet<any>(`${base(orgId)}/${productId}/variants`, { params: {
+    page,
+    pageSize,
+  } }), {
     page,
     pageSize,
   });
@@ -462,7 +463,7 @@ export async function listSkuRules(
   page = 1,
   pageSize = 20
 ): Promise<PageResult<SkuGenerationRule>> {
-    return pageOf<SkuGenerationRule>(`${base(orgId)}/sku-rules`, { page, pageSize });
+    return pageOf<SkuGenerationRule>(merGet<any>(`${base(orgId)}/sku-rules`, { params: { page, pageSize } }), { page, pageSize });
 }
 
 export async function createSkuRule(

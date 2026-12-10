@@ -330,7 +330,8 @@ export async function receiveLot(
   orgId: string,
   body: MovementBody & { lotCode: string; expiryDate: number }
 ): Promise<StockLot> {
-  return merPost<StockLot>(`${base(orgId)}/lots`, body);
+  const data: any = await merPost<any>(`${base(orgId)}/lots`, body);
+  return (data?.lot ?? data) as StockLot;
 }
 
 export async function listExpiryThresholds(
@@ -348,9 +349,8 @@ export async function setExpiryThreshold(
 }
 
 export async function deleteExpiryThreshold(orgId: string, categoryId: string) {
-  return merDelete(
-    `${base(orgId)}/expiry-thresholds/${encodeURIComponent(categoryId)}`
-  );
+  const encodedCategoryId = encodeURIComponent(categoryId);
+  return merDelete(`${base(orgId)}/expiry-thresholds/${encodedCategoryId}`);
 }
 
 export async function getExpiryReport(
@@ -370,7 +370,19 @@ export async function getFefoSuggestion(
 }
 
 export async function runExpiryScan(orgId: string): Promise<ExpiryReport> {
-  return merPost<ExpiryReport>(`${base(orgId)}/expiry-scan`, {});
+  // Backend scan returns { warned } (newly warned rows); the screen
+  // renders an ExpiryReport, so map counts from the warned rows.
+  const data: any = await merPost<any>(`${base(orgId)}/expiry-scan`, {});
+  if (Array.isArray(data?.rows)) return data as ExpiryReport;
+  const rows: ExpiryReportRow[] = data?.warned ?? [];
+  return {
+    generatedAt: Date.now(),
+    rows,
+    counts: {
+      expired: rows.filter((r) => r.bucket === "expired").length,
+      expiring: rows.filter((r) => r.bucket === "expiring").length,
+    },
+  };
 }
 
 // ── INV-BARCODE-01: label templates, print jobs, scan lookup (Batch 10) ──
@@ -496,9 +508,8 @@ export async function lookupBarcode(
   orgId: string,
   code: string
 ): Promise<BarcodeLookup> {
-  return merGet<BarcodeLookup>(
-    `${base(orgId)}/barcodes/${encodeURIComponent(code)}`
-  );
+  const encodedCode = encodeURIComponent(code);
+  return merGet<BarcodeLookup>(`${base(orgId)}/barcodes/${encodedCode}`);
 }
 
 // ── Settings: low-stock thresholds ─────────────────────────────────────────

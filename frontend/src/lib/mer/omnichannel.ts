@@ -150,14 +150,11 @@ const base = (orgId: string) => `/orgs/${orgId}/omnichannel`;
 export const omniOrgId = (): string => getDefaultOrgId();
 
 async function pageOf<T>(
-  path: string,
-  params: Record<string, unknown> = {}
+  request: Promise<any>,
+  page = 1,
+  pageSize = 20
 ): Promise<PageResult<T>> {
-  const page = Number(params.page ?? 1);
-  const pageSize = Number(params.pageSize ?? 20);
-  const data: any = await merGet<any>(path, {
-    params: { ...params, page, pageSize },
-  });
+  const data: any = await request;
   if (Array.isArray(data)) {
     return { items: data, total: data.length, page, pageSize, totalPages: 1 };
   }
@@ -181,11 +178,11 @@ export async function listChannels(
   page = 1,
   pageSize = 20
 ): Promise<PageResult<SalesChannel>> {
-  return pageOf<SalesChannel>(`${base(orgId)}/channels`, {
+  return pageOf<SalesChannel>(merGet<any>(`${base(orgId)}/channels`, { params: {
     ...filter,
     page,
     pageSize,
-  });
+  } }), page, pageSize);
 }
 
 export async function getChannel(
@@ -237,11 +234,11 @@ export async function listChannelOrders(
   page = 1,
   pageSize = 20
 ): Promise<PageResult<ImportedOrder>> {
-  return pageOf<ImportedOrder>(`${base(orgId)}/orders`, {
+  return pageOf<ImportedOrder>(merGet<any>(`${base(orgId)}/orders`, { params: {
     ...filter,
     page,
     pageSize,
-  });
+  } }), page, pageSize);
 }
 
 export async function getChannelOrder(
@@ -263,11 +260,11 @@ export async function listPreOrders(
   page = 1,
   pageSize = 20
 ): Promise<PageResult<PreOrder>> {
-  return pageOf<PreOrder>(`${base(orgId)}/pre-orders`, {
+  return pageOf<PreOrder>(merGet<any>(`${base(orgId)}/pre-orders`, { params: {
     ...filter,
     page,
     pageSize,
-  });
+  } }), page, pageSize);
 }
 
 export async function createPreOrder(
@@ -334,10 +331,10 @@ export async function listChannelPrices(
   page = 1,
   pageSize = 20
 ): Promise<PageResult<ChannelPrice>> {
-  return pageOf<ChannelPrice>(`${base(orgId)}/channels/${channelId}/prices`, {
+  return pageOf<ChannelPrice>(merGet<any>(`${base(orgId)}/channels/${channelId}/prices`, { params: {
     page,
     pageSize,
-  });
+  } }), page, pageSize);
 }
 
 export async function setChannelPrice(
@@ -387,11 +384,11 @@ export async function listPriceChangeLog(
   page = 1,
   pageSize = 20
 ): Promise<PageResult<PriceChangeLogEntry>> {
-  return pageOf<PriceChangeLogEntry>(`${base(orgId)}/price-sync/change-log`, {
+  return pageOf<PriceChangeLogEntry>(merGet<any>(`${base(orgId)}/price-sync/change-log`, { params: {
     ...filter,
     page,
     pageSize,
-  });
+  } }), page, pageSize);
 }
 
 // ── Admin mutations wired in sprint 2 (order import + fee statement

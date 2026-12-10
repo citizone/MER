@@ -237,15 +237,7 @@ const base = (orgId: string) => `/orgs/${orgId}/customers`;
 
 export const crmOrgId = (): string => getDefaultOrgId();
 
-async function pageOf<T>(
-  path: string,
-  params: Record<string, unknown> = {}
-): Promise<PageResult<T>> {
-  const page = Number(params.page ?? 1);
-  const pageSize = Number(params.pageSize ?? 20);
-  const data: any = await merGet<any>(path, {
-    params: { ...params, page, pageSize },
-  });
+function toPage<T>(data: any, page: number, pageSize: number): PageResult<T> {
   if (Array.isArray(data)) {
     return { items: data, total: data.length, page, pageSize, totalPages: 1 };
   }
@@ -269,7 +261,10 @@ export async function listCustomers(
   page = 1,
   pageSize = 20
 ): Promise<PageResult<Customer>> {
-    return pageOf<Customer>(base(orgId), { ...filter, page, pageSize });
+  const data: any = await merGet<any>(`${base(orgId)}`, {
+    params: { ...filter, page, pageSize },
+  });
+  return toPage<Customer>(data, page, pageSize);
 }
 
 export async function getCustomer(
@@ -289,9 +284,11 @@ export async function createCustomer(
     taxCode?: string;
     address?: string;
     birthDate?: string;
+    consent?: { channels: WinbackChannel[]; source?: string };
+    audience?: CustomerAudience;
   }
 ): Promise<Customer> {
-    return merPost<Customer>(base(orgId), body);
+    return merPost<Customer>(`${base(orgId)}`, body);
 }
 
 export async function listPurchases(
@@ -300,10 +297,11 @@ export async function listPurchases(
   page = 1,
   pageSize = 20
 ): Promise<PageResult<PurchaseRecord>> {
-    return pageOf<PurchaseRecord>(`${base(orgId)}/${customerId}/purchases`, {
-    page,
-    pageSize,
-  });
+  const data: any = await merGet<any>(
+    `${base(orgId)}/${customerId}/purchases`,
+    { params: { page, pageSize } }
+  );
+  return toPage<PurchaseRecord>(data, page, pageSize);
 }
 
 // ── Points ledger & benefits ───────────────────────────────────────────────
@@ -320,18 +318,24 @@ export async function listPointTransactions(
   page = 1,
   pageSize = 20
 ): Promise<PageResult<PointTransaction>> {
-    return pageOf<PointTransaction>(
+  const data: any = await merGet<any>(
     `${base(orgId)}/${customerId}/points/transactions`,
-    { page, pageSize }
+    { params: { page, pageSize } }
   );
+  return toPage<PointTransaction>(data, page, pageSize);
+}
+
+export interface AdjustPointsResult {
+  transaction: PointTransaction;
+  customer: Customer;
 }
 
 export async function adjustPoints(
   orgId: string,
   customerId: string,
   body: { points: number; reference: string; reason?: string }
-): Promise<PointTransaction> {
-    return merPost<PointTransaction>(
+): Promise<AdjustPointsResult> {
+    return merPost<AdjustPointsResult>(
     `${base(orgId)}/${customerId}/points/adjust`,
     body
   );
@@ -378,11 +382,18 @@ export async function assignSegment(
 }
 
 // ── Merge ──────────────────────────────────────────────────────────────────
+export interface MergeCustomersResult {
+  primary: Customer;
+  duplicate: Customer;
+  movedPurchases: number;
+  movedPoints: number;
+}
+
 export async function mergeCustomers(
   orgId: string,
   body: { primaryId: string; duplicateId: string }
-): Promise<Customer> {
-    return merPost<Customer>(`${base(orgId)}/merge`, body);
+): Promise<MergeCustomersResult> {
+    return merPost<MergeCustomersResult>(`${base(orgId)}/merge`, body);
 }
 
 // ── Winback campaigns ──────────────────────────────────────────────────────
@@ -405,15 +416,22 @@ export async function createWinbackCampaign(
     return merPost<WinbackCampaign>(`${base(orgId)}/winback-campaigns`, body);
 }
 
+export interface WinbackRunResult {
+  campaignId: string;
+  targeted: number;
+  sent: number;
+  skippedAlreadyContacted: number;
+  skippedNoConsent: number;
+}
+
 export async function runWinbackCampaign(
   orgId: string,
   campaignId: string
-): Promise<WinbackOutreach[]> {
-    const data: any = await merPost<any>(
+): Promise<WinbackRunResult> {
+    return merPost<WinbackRunResult>(
     `${base(orgId)}/winback-campaigns/${campaignId}/run`,
     {}
   );
-  return Array.isArray(data) ? data : (data?.outreaches ?? data?.items ?? []);
 }
 
 export async function listWinbackOutreaches(
@@ -422,10 +440,11 @@ export async function listWinbackOutreaches(
   page = 1,
   pageSize = 20
 ): Promise<PageResult<WinbackOutreach>> {
-    return pageOf<WinbackOutreach>(
+  const data: any = await merGet<any>(
     `${base(orgId)}/winback-campaigns/${campaignId}/outreaches`,
-    { page, pageSize }
+    { params: { page, pageSize } }
   );
+  return toPage<WinbackOutreach>(data, page, pageSize);
 }
 
 // ── Chains (GAP-17) ────────────────────────────────────────────────────────
@@ -461,10 +480,11 @@ export async function listChainTransfers(
   page = 1,
   pageSize = 20
 ): Promise<PageResult<ChainTransfer>> {
-    return pageOf<ChainTransfer>(`${base(orgId)}/chains/${chainId}/transfers`, {
-    page,
-    pageSize,
-  });
+  const data: any = await merGet<any>(
+    `${base(orgId)}/chains/${chainId}/transfers`,
+    { params: { page, pageSize } }
+  );
+  return toPage<ChainTransfer>(data, page, pageSize);
 }
 
 export async function getChainPoints(
@@ -511,4 +531,140 @@ export async function updateCustomer(
   }>
 ): Promise<Customer> {
     return merPatch<Customer>(`${base(orgId)}/${customerId}`, body);
+}
+
+// ── At-risk, consent, birthday, points spend/expire ────────────────────────
+export interface AtRiskCustomer {
+  customerId: string;
+  name: string;
+  phone?: string;
+  lastPurchaseAt: number;
+  daysSinceLastPurchase: number;
+  typicalCycleDays: number;
+  overdueRatio: number;
+  riskScore: number;
+  riskLevel: "low" | "medium" | "high";
+  orderCount: number;
+  totalSpend: number;
+}
+
+export async function listAtRiskCustomers(
+  orgId: string,
+  filter: { minRiskScore?: number; limit?: number } = {}
+): Promise<AtRiskCustomer[]> {
+  return merGet<AtRiskCustomer[]>(`${base(orgId)}/at-risk`, {
+    params: filter,
+  });
+}
+
+export async function updateCustomerConsent(
+  orgId: string,
+  customerId: string,
+  body: { channels: WinbackChannel[]; source?: string }
+): Promise<Customer> {
+  return merPatch<Customer>(`${base(orgId)}/${customerId}/consent`, body);
+}
+
+export interface BirthdayVoucher {
+  id: string;
+  tenantId: string;
+  customerId: string;
+  kind: "birthday-voucher";
+  year: number;
+  status: "issued";
+  createdAt: number;
+}
+
+export async function claimBirthdayVoucher(
+  orgId: string,
+  customerId: string,
+  year?: number
+): Promise<BirthdayVoucher> {
+  return merPost<BirthdayVoucher>(
+    `${base(orgId)}/${customerId}/benefits/birthday-voucher`,
+    year === undefined ? {} : { year }
+  );
+}
+
+export interface SpendPointsResult {
+  transaction: PointTransaction;
+  customer: Customer;
+  vndValue: number;
+}
+
+export async function spendPoints(
+  orgId: string,
+  customerId: string,
+  body: { points: number; reference: string }
+): Promise<SpendPointsResult> {
+  return merPost<SpendPointsResult>(
+    `${base(orgId)}/${customerId}/points/spend`,
+    body
+  );
+}
+
+export async function expirePoints(
+  orgId: string,
+  customerId: string
+): Promise<{ expiredPoints: number; transactions: PointTransaction[] }> {
+  return merPost<{ expiredPoints: number; transactions: PointTransaction[] }>(
+    `${base(orgId)}/${customerId}/points/expire`,
+    {}
+  );
+}
+
+// ── Chain points transfer/spend + voucher issue/redeem ─────────────────────
+export async function transferChainPoints(
+  orgId: string,
+  customerId: string,
+  body: {
+    chainId: string;
+    toTenantId: string;
+    points: number;
+    reference: string;
+  }
+): Promise<{
+  transfer: ChainTransfer;
+  fromCustomer: Customer;
+  toCustomer: Customer;
+}> {
+  return merPost<{
+    transfer: ChainTransfer;
+    fromCustomer: Customer;
+    toCustomer: Customer;
+  }>(`${base(orgId)}/${customerId}/chain-points/transfer`, body);
+}
+
+export async function spendChainPoints(
+  orgId: string,
+  customerId: string,
+  body: { chainId: string; points: number; reference: string }
+): Promise<SpendPointsResult & { transfers: ChainTransfer[] }> {
+  return merPost<SpendPointsResult & { transfers: ChainTransfer[] }>(
+    `${base(orgId)}/${customerId}/chain-points/spend`,
+    body
+  );
+}
+
+export async function issueChainVoucher(
+  orgId: string,
+  customerId: string,
+  body: { chainId: string; valueVnd: number }
+): Promise<ChainVoucher> {
+  return merPost<ChainVoucher>(
+    `${base(orgId)}/${customerId}/chain-vouchers`,
+    body
+  );
+}
+
+export async function redeemChainVoucher(
+  orgId: string,
+  customerId: string,
+  voucherId: string,
+  chainId: string
+): Promise<ChainVoucher> {
+  return merPost<ChainVoucher>(
+    `${base(orgId)}/${customerId}/voucher-wallet/${voucherId}/redeem`,
+    { chainId }
+  );
 }

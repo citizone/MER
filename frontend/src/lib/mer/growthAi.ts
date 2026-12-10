@@ -9,15 +9,11 @@ import { getDefaultOrgId } from "./auth";
 export const growthAiOrgId = (): string => getDefaultOrgId();
 const base = (orgId: string) => `/orgs/${orgId}/growth-ai`;
 
-async function listOf<T>(path: string, params: Record<string, unknown> = {}): Promise<T[]> {
-  const data: any = await merGet<any>(path, { params });
+function listResult<T>(data: any): T[] {
   if (Array.isArray(data)) return data;
   return data?.items ?? [];
 }
-async function pageOf<T>(path: string, params: Record<string, unknown> = {}): Promise<PageResult<T>> {
-  const page = Number(params.page ?? 1);
-  const pageSize = Number(params.pageSize ?? 100);
-  const data: any = await merGet<any>(path, { params: { ...params, page, pageSize } });
+function pageResult<T>(data: any, page = 1, pageSize = 100): PageResult<T> {
   if (Array.isArray(data)) return { items: data, total: data.length, page, pageSize, totalPages: 1 };
   const items: T[] = data?.items ?? [];
   const total = data?.total ?? items.length;
@@ -113,8 +109,8 @@ export interface SeasonalEvent {
 
 export const getOwnerOverview = (orgId: string) =>
   merGet<OwnerOverview>(`${base(orgId)}/owner/overview`);
-export const listGrowthActions = (orgId: string, status?: GrowthActionStatus) =>
-  pageOf<GrowthAction>(`${base(orgId)}/actions`, status ? { status } : {});
+export const listGrowthActions = async (orgId: string, status?: GrowthActionStatus) =>
+  pageResult<GrowthAction>(await merGet<any>(`${base(orgId)}/actions`, { params: { ...(status ? { status } : {}), page: 1, pageSize: 100 } }));
 export const approveGrowthAction = (orgId: string, actionId: string) =>
   merPost<GrowthAction>(`${base(orgId)}/actions/${actionId}/approve`, {});
 export const rejectGrowthAction = (orgId: string, actionId: string, note?: string) =>
@@ -127,12 +123,12 @@ export const simulatePricing = (orgId: string, body: {
   sku: string; currentPrice: number; costPrice: number;
   candidatePrice?: number; discountPercent?: number; monthlyVolume?: number;
 }) => merPost<PricingSimulation>(`${base(orgId)}/pricing/simulate`, body);
-export const listAiModels = (orgId: string) => listOf<AiModelRegistration>(`${base(orgId)}/models`);
+export const listAiModels = async (orgId: string) => listResult<AiModelRegistration>(await merGet<any>(`${base(orgId)}/models`));
 export const registerAiModel = (orgId: string, body: {
   key: string; displayName: string; capability: string;
   costPer1kInputTokens: number; costPer1kOutputTokens: number;
 }) => merPost<AiModelRegistration>(`${base(orgId)}/models`, body);
-export const listPrompts = (orgId: string) => listOf<PromptTemplate>(`${base(orgId)}/prompts`);
+export const listPrompts = async (orgId: string) => listResult<PromptTemplate>(await merGet<any>(`${base(orgId)}/prompts`));
 export const registerPrompt = (orgId: string, body: { key: string; template: string }) =>
   merPost<PromptTemplate>(`${base(orgId)}/prompts`, body);
 export const getUsageSummary = (orgId: string) =>
@@ -140,12 +136,12 @@ export const getUsageSummary = (orgId: string) =>
 export const getAiPolicy = (orgId: string) => merGet<TenantAiPolicy>(`${base(orgId)}/policy`);
 export const updateAiPolicy = (orgId: string, body: Partial<TenantAiPolicy>) =>
   merPut<TenantAiPolicy>(`${base(orgId)}/policy`, body);
-export const listAiIncidents = (orgId: string) =>
-  pageOf<AiIncident>(`${base(orgId)}/incidents`);
+export const listAiIncidents = async (orgId: string) =>
+  pageResult<AiIncident>(await merGet<any>(`${base(orgId)}/incidents`, { params: { page: 1, pageSize: 100 } }));
 export const reportAiIncident = (orgId: string, detail: string) =>
   merPost<AiIncident>(`${base(orgId)}/incidents`, { detail });
-export const listSeasonalEvents = (orgId: string) =>
-  listOf<SeasonalEvent>(`${base(orgId)}/seasonal-events`);
+export const listSeasonalEvents = async (orgId: string) =>
+  listResult<SeasonalEvent>(await merGet<any>(`${base(orgId)}/seasonal-events`));
 export const createSeasonalEvent = (orgId: string, body: {
   name: string; startDate: string; endDate: string; upliftFactor: number;
 }) => merPost<SeasonalEvent>(`${base(orgId)}/seasonal-events`, body);
@@ -153,5 +149,5 @@ export const deleteSeasonalEvent = (orgId: string, eventId: string) =>
   merDelete<unknown>(`${base(orgId)}/seasonal-events/${eventId}`);
 export const submitGrowthCommand = (orgId: string, text: string) =>
   merPost<any>(`${base(orgId)}/commands`, { text });
-export const listInboxMessages = (orgId: string) =>
-  pageOf<any>(`${base(orgId)}/inbox/messages`);
+export const listInboxMessages = async (orgId: string) =>
+  pageResult<any>(await merGet<any>(`${base(orgId)}/inbox/messages`, { params: { page: 1, pageSize: 100 } }));

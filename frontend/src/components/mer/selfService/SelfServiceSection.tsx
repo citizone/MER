@@ -49,7 +49,7 @@ import {
   type SelfServiceOrder,
   type SelfServiceOrderTracking,
   type SelfServiceWarrantyItem,
-  type ServiceBookingLink,
+  type SelfServiceBooking,
 } from "@/lib/mer/selfService";
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -582,7 +582,7 @@ const WarrantyView = ({ userId: initialUserId }: { userId: string }) => {
 const BookingsView = ({ userId: initialUserId }: { userId: string }) => {
   const orgId = useOrgId(selfServiceOrgId);
   const { userId, setUserId } = useUserId(initialUserId);
-  const [page, setPage] = useState<PageResult<ServiceBookingLink> | null>(null);
+  const [page, setPage] = useState<PageResult<SelfServiceBooking> | null>(null);
   const [pageNum, setPageNum] = useState(1);
   const [form, setForm] = useState({ serviceId: "", employeeId: "", startsAt: "" });
   const [error, setError] = useState<string | null>(null);

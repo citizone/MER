@@ -43,6 +43,7 @@ import {
   cancelOrder,
   completeOrder,
   createOrder,
+  getOrder,
   listBoms,
   listOrders,
   manufacturingOrgId,
@@ -763,7 +764,7 @@ const OrdersView = () => {
         onClose={() => setQcOpen(false)}
         onSubmit={async values => {
           if (!selected) return;
-          const updated = await recordQc(orgId, selected.id, {
+          await recordQc(orgId, selected.id, {
             criteria: str(values.criteria)
               .split("\n")
               .map(l => l.trim())
@@ -779,7 +780,7 @@ const OrdersView = () => {
               }),
             checkedBy: str(values.checkedBy) || undefined,
           });
-          setSelected(updated);
+          setSelected(await getOrder(orgId, selected.id));
           notifySuccess("Đã ghi nhận kết quả kiểm tra chất lượng.");
           await load();
         }}

@@ -210,15 +210,11 @@ const base = (orgId: string) => `/orgs/${orgId}/ai`;
 
 export const aiOrgId = (): string => getDefaultOrgId();
 
-async function pageOf<T>(
-  path: string,
-  params: Record<string, unknown> = {}
-): Promise<PageResult<T>> {
-  const page = Number(params.page ?? 1);
-  const pageSize = Number(params.pageSize ?? 20);
-  const data: any = await merGet<any>(path, {
-    params: { ...params, page, pageSize },
-  });
+function pageResult<T>(
+  data: any,
+  page: number,
+  pageSize: number
+): PageResult<T> {
   if (Array.isArray(data)) {
     return { items: data, total: data.length, page, pageSize, totalPages: 1 };
   }
@@ -329,11 +325,10 @@ export async function listAiAuditLog(
   page = 1,
   pageSize = 20
 ): Promise<PageResult<AiQueryLog>> {
-    return pageOf<AiQueryLog>(`${base(orgId)}/audit-log`, {
-    ...filter,
-    page,
-    pageSize,
+    const data: any = await merGet<any>(`${base(orgId)}/audit-log`, {
+    params: { ...filter, page, pageSize },
   });
+  return pageResult<AiQueryLog>(data, page, pageSize);
 }
 
 export async function approveDraft(orgId: string, draftId: string) {

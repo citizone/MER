@@ -1788,7 +1788,7 @@ const PayrollView = ({ refData }: { refData: ReferenceData }) => {
                     hidden: r.status !== "draft",
                     onClick: () =>
                       void act(
-                        () => includeCommissions(orgId, r.id),
+                        async () => (await includeCommissions(orgId, r.id)).run,
                         t(
                           "Đã gộp hoa hồng vào kỳ lương.",
                           "Commission included in payroll."

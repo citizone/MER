@@ -117,15 +117,7 @@ const base = (orgId: string) => `/orgs/${orgId}/delivery`;
 
 export const deliveryOrgId = (): string => getDefaultOrgId();
 
-async function pageOf<T>(
-  path: string,
-  params: Record<string, unknown> = {}
-): Promise<PageResult<T>> {
-  const page = Number(params.page ?? 1);
-  const pageSize = Number(params.pageSize ?? 20);
-  const data: any = await merGet<any>(path, {
-    params: { ...params, page, pageSize },
-  });
+function pageResult<T>(data: any, page: number, pageSize: number): PageResult<T> {
   if (Array.isArray(data)) {
     return { items: data, total: data.length, page, pageSize, totalPages: 1 };
   }
@@ -142,11 +134,7 @@ async function pageOf<T>(
   };
 }
 
-async function arrayOf<T>(
-  path: string,
-  params: Record<string, unknown> = {}
-): Promise<T[]> {
-  const data: any = await merGet<any>(path, { params });
+function arrayResult<T>(data: any): T[] {
   return Array.isArray(data) ? data : (data?.items ?? []);
 }
 
@@ -172,11 +160,12 @@ export async function listDeliveries(
   page = 1,
   pageSize = 20
 ): Promise<PageResult<Delivery>> {
-    return pageOf<Delivery>(`${base(orgId)}/deliveries`, {
+    const data: any = await merGet<any>(`${base(orgId)}/deliveries`, { params: {
     ...filter,
     page,
     pageSize,
-  });
+  } });
+    return pageResult<Delivery>(data, page, pageSize);
 }
 
 export async function getDelivery(
@@ -258,11 +247,12 @@ export async function listRemittances(
   page = 1,
   pageSize = 20
 ): Promise<PageResult<CodRemittance>> {
-    return pageOf<CodRemittance>(`${base(orgId)}/cod/remittances`, {
+    const data: any = await merGet<any>(`${base(orgId)}/cod/remittances`, { params: {
     ...filter,
     page,
     pageSize,
-  });
+  } });
+    return pageResult<CodRemittance>(data, page, pageSize);
 }
 
 // ── Fee tables (settings, GAP-10) ──────────────────────────────────────────
@@ -282,7 +272,8 @@ export async function listFeeTables(
   orgId: string,
   zone?: string
 ): Promise<DeliveryFeeTable[]> {
-    return arrayOf<DeliveryFeeTable>(`${base(orgId)}/fee-tables`, { zone });
+    const data: any = await merGet<any>(`${base(orgId)}/fee-tables`, { params: { zone } });
+    return arrayResult<DeliveryFeeTable>(data);
 }
 
 export async function getFeeTable(
@@ -337,7 +328,8 @@ export async function listSlaWindows(
   orgId: string,
   zone?: string
 ): Promise<DeliverySlaWindow[]> {
-    return arrayOf<DeliverySlaWindow>(`${base(orgId)}/sla-windows`, { zone });
+    const data: any = await merGet<any>(`${base(orgId)}/sla-windows`, { params: { zone } });
+    return arrayResult<DeliverySlaWindow>(data);
 }
 
 export async function getSlaWindow(

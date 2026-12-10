@@ -254,15 +254,7 @@ const base = (orgId: string) => `/orgs/${orgId}/hrm`;
 
 export const hrmOrgId = (): string => getDefaultOrgId();
 
-async function pageOf<T>(
-  path: string,
-  params: Record<string, unknown> = {}
-): Promise<PageResult<T>> {
-  const page = Number(params.page ?? 1);
-  const pageSize = Number(params.pageSize ?? 20);
-  const data: any = await merGet<any>(path, {
-    params: { ...params, page, pageSize },
-  });
+function toPage<T>(data: any, page: number, pageSize: number): PageResult<T> {
   if (Array.isArray(data)) {
     return { items: data, total: data.length, page, pageSize, totalPages: 1 };
   }
@@ -279,8 +271,7 @@ async function pageOf<T>(
   };
 }
 
-async function listOf<T>(path: string, params: Record<string, unknown> = {}): Promise<T[]> {
-  const data: any = await merGet<any>(path, { params });
+function toList<T>(data: any): T[] {
   return Array.isArray(data) ? data : (data?.items ?? []);
 }
 
@@ -293,7 +284,8 @@ export interface DepartmentBody {
 }
 
 export async function listDepartments(orgId: string): Promise<Department[]> {
-    return listOf<Department>(`${base(orgId)}/departments`);
+    const data: any = await merGet<any>(`${base(orgId)}/departments`);
+  return toList<Department>(data);
 }
 
 export async function createDepartment(
@@ -321,7 +313,8 @@ export async function listPositions(
   orgId: string,
   filter: { departmentId?: string } = {}
 ): Promise<Position[]> {
-    return listOf<Position>(`${base(orgId)}/positions`, filter);
+    const data: any = await merGet<any>(`${base(orgId)}/positions`, { params: filter });
+  return toList<Position>(data);
 }
 
 export async function createPosition(
@@ -349,7 +342,10 @@ export async function listEmployees(
   page = 1,
   pageSize = 20
 ): Promise<PageResult<Employee>> {
-    return pageOf<Employee>(`${base(orgId)}/employees`, { ...filter, page, pageSize });
+  const data: any = await merGet<any>(`${base(orgId)}/employees`, {
+    params: { ...filter, page, pageSize },
+  });
+  return toPage<Employee>(data, page, pageSize);
 }
 
 export async function getEmployee(
@@ -400,7 +396,8 @@ export async function listContracts(
   orgId: string,
   filter: { employeeId?: string } = {}
 ): Promise<EmploymentContract[]> {
-    return listOf<EmploymentContract>(`${base(orgId)}/contracts`, filter);
+    const data: any = await merGet<any>(`${base(orgId)}/contracts`, { params: filter });
+  return toList<EmploymentContract>(data);
 }
 
 export async function createContract(
@@ -422,7 +419,8 @@ export async function listAttendance(
   orgId: string,
   filter: { employeeId?: string; from?: string; to?: string } = {}
 ): Promise<AttendanceRecord[]> {
-    return listOf<AttendanceRecord>(`${base(orgId)}/attendance`, filter);
+    const data: any = await merGet<any>(`${base(orgId)}/attendance`, { params: filter });
+  return toList<AttendanceRecord>(data);
 }
 
 export async function checkIn(
@@ -455,11 +453,10 @@ export async function listLeaveRequests(
   page = 1,
   pageSize = 20
 ): Promise<PageResult<LeaveRequest>> {
-    return pageOf<LeaveRequest>(`${base(orgId)}/leave-requests`, {
-    ...filter,
-    page,
-    pageSize,
+  const data: any = await merGet<any>(`${base(orgId)}/leave-requests`, {
+    params: { ...filter, page, pageSize },
   });
+  return toPage<LeaveRequest>(data, page, pageSize);
 }
 
 export async function createLeaveRequest(
@@ -481,7 +478,8 @@ export async function decideLeaveRequest(
 
 // ── Payroll runs + payslips ────────────────────────────────────────────────
 export async function listPayrollRuns(orgId: string): Promise<PayrollRun[]> {
-    return listOf<PayrollRun>(`${base(orgId)}/payroll-runs`);
+    const data: any = await merGet<any>(`${base(orgId)}/payroll-runs`);
+  return toList<PayrollRun>(data);
 }
 
 export async function getPayrollRun(
@@ -495,7 +493,10 @@ export async function listPayslips(
   orgId: string,
   runId: string
 ): Promise<Payslip[]> {
-    return listOf<Payslip>(`${base(orgId)}/payroll-runs/${runId}/payslips`);
+  const data: any = await merGet<any>(
+    `${base(orgId)}/payroll-runs/${runId}/payslips`
+  );
+  return toList<Payslip>(data);
 }
 
 export async function createPayrollRun(
@@ -505,20 +506,35 @@ export async function createPayrollRun(
     return merPost<PayrollRun>(`${base(orgId)}/payroll-runs`, body);
 }
 
-async function runAction(
+export async function postPayrollRun(
   orgId: string,
-  runId: string,
-  action: "post" | "pay" | "include-commissions"
+  runId: string
 ): Promise<PayrollRun> {
-    return merPost<PayrollRun>(`${base(orgId)}/payroll-runs/${runId}/${action}`, {});
+  return merPost<PayrollRun>(`${base(orgId)}/payroll-runs/${runId}/post`, {});
 }
 
-export const postPayrollRun = (orgId: string, runId: string) =>
-  runAction(orgId, runId, "post");
-export const payPayrollRun = (orgId: string, runId: string) =>
-  runAction(orgId, runId, "pay");
-export const includeCommissions = (orgId: string, runId: string) =>
-  runAction(orgId, runId, "include-commissions");
+export async function payPayrollRun(
+  orgId: string,
+  runId: string
+): Promise<PayrollRun> {
+  return merPost<PayrollRun>(`${base(orgId)}/payroll-runs/${runId}/pay`, {});
+}
+
+export interface IncludeCommissionsResult {
+  run: PayrollRun;
+  includedAccrualIds: string[];
+  totalCommission: number;
+}
+
+export async function includeCommissions(
+  orgId: string,
+  runId: string
+): Promise<IncludeCommissionsResult> {
+  return merPost<IncludeCommissionsResult>(
+    `${base(orgId)}/payroll-runs/${runId}/include-commissions`,
+    {}
+  );
+}
 
 // ── Store org config (GAP-20, configuration) ───────────────────────────────
 export async function getStoreOrgConfig(orgId: string): Promise<StoreOrgConfig> {
@@ -545,7 +561,8 @@ export async function listJobPostings(
   orgId: string,
   filter: { status?: "open" | "closed"; departmentId?: string } = {}
 ): Promise<JobPosting[]> {
-    return listOf<JobPosting>(`${base(orgId)}/job-postings`, filter);
+    const data: any = await merGet<any>(`${base(orgId)}/job-postings`, { params: filter });
+  return toList<JobPosting>(data);
 }
 
 export async function createJobPosting(
@@ -576,7 +593,10 @@ export async function listCandidates(
   page = 1,
   pageSize = 20
 ): Promise<PageResult<Candidate>> {
-    return pageOf<Candidate>(`${base(orgId)}/candidates`, { ...filter, page, pageSize });
+  const data: any = await merGet<any>(`${base(orgId)}/candidates`, {
+    params: { ...filter, page, pageSize },
+  });
+  return toPage<Candidate>(data, page, pageSize);
 }
 
 export async function getCandidate(
@@ -613,6 +633,209 @@ export async function convertCandidateToEmployee(
 ): Promise<Employee> {
     return merPost<Employee>(
     `${base(orgId)}/candidates/${candidateId}/convert-to-employee`,
+    body
+  );
+}
+
+// ── Detail getters, payslip explanation, payroll flow ─────────────────────
+export async function getDepartment(
+  orgId: string,
+  departmentId: string
+): Promise<Department> {
+  return merGet<Department>(`${base(orgId)}/departments/${departmentId}`);
+}
+
+export async function getPosition(
+  orgId: string,
+  positionId: string
+): Promise<Position> {
+  return merGet<Position>(`${base(orgId)}/positions/${positionId}`);
+}
+
+export async function getContract(
+  orgId: string,
+  contractId: string
+): Promise<EmploymentContract> {
+  return merGet<EmploymentContract>(`${base(orgId)}/contracts/${contractId}`);
+}
+
+export async function getLeaveRequest(
+  orgId: string,
+  leaveId: string
+): Promise<LeaveRequest> {
+  return merGet<LeaveRequest>(`${base(orgId)}/leave-requests/${leaveId}`);
+}
+
+export async function getJobPosting(
+  orgId: string,
+  postingId: string
+): Promise<JobPosting> {
+  return merGet<JobPosting>(`${base(orgId)}/job-postings/${postingId}`);
+}
+
+export interface PayslipExplanationLine {
+  component: string;
+  label: string;
+  current: number;
+  previous?: number;
+  delta?: number;
+}
+
+export interface PayslipExplanation {
+  period: string;
+  previousPeriod?: string;
+  payslip: Payslip;
+  differences: PayslipExplanationLine[];
+  reasons: string[];
+}
+
+export async function getPayslipExplanation(
+  orgId: string,
+  runId: string,
+  employeeId: string
+): Promise<PayslipExplanation> {
+  return merGet<PayslipExplanation>(
+    `${base(orgId)}/payroll-runs/${runId}/payslips/${employeeId}/explanation`
+  );
+}
+
+export interface PayrollFlow {
+  runId: string;
+  period: string;
+  status: PayrollRunStatus;
+  employeeCount: number;
+  grossTotal: number;
+  netPayableToEmployees: number;
+  personalIncomeTaxPayable: number;
+  insurancePayable: number;
+  employerCostTotal: number;
+  accounting: {
+    journalEntryId?: string;
+    posted: boolean;
+    accounts: string;
+  };
+  nextStep: "post" | "pay" | "done";
+}
+
+export async function getPayrollFlow(
+  orgId: string,
+  runId: string
+): Promise<PayrollFlow> {
+  return merGet<PayrollFlow>(`${base(orgId)}/payroll-runs/${runId}/flow`);
+}
+
+// ── Attendance sites, QR/GPS/face punch, shift days (HRM-UP26) ─────────────
+export interface AttendanceSite {
+  id: string;
+  tenantId: string;
+  name: string;
+  latitude: number;
+  longitude: number;
+  radiusMeters: number;
+  createdAt: number;
+}
+
+export async function registerAttendanceSite(
+  orgId: string,
+  body: {
+    name: string;
+    latitude: number;
+    longitude: number;
+    radiusMeters?: number;
+  }
+): Promise<AttendanceSite> {
+  return merPost<AttendanceSite>(`${base(orgId)}/attendance/sites`, body);
+}
+
+export async function listAttendanceSites(
+  orgId: string
+): Promise<AttendanceSite[]> {
+  const data: any = await merGet<any>(`${base(orgId)}/attendance/sites`);
+  return toList<AttendanceSite>(data);
+}
+
+export async function getAttendanceSiteQr(
+  orgId: string,
+  siteId: string
+): Promise<{ siteId: string; token: string; expiresAt: number }> {
+  return merGet<{ siteId: string; token: string; expiresAt: number }>(
+    `${base(orgId)}/attendance/sites/${siteId}/qr-token`
+  );
+}
+
+export type AttendancePunchMethod = "qr" | "gps" | "face";
+
+export interface AttendancePunch {
+  method: AttendancePunchMethod;
+  direction: "check-in" | "check-out";
+  status: "recorded" | "awaiting-verification";
+  siteId?: string;
+  record?: AttendanceRecord;
+  punchId?: string;
+  note?: string;
+}
+
+export interface FacePunch {
+  id: string;
+  tenantId: string;
+  employeeId: string;
+  date: string;
+  direction: "check-in" | "check-out";
+  status: "awaiting-verification" | "verified" | "rejected";
+  providerRef?: string;
+  createdAt: number;
+}
+
+export async function attendancePunch(
+  orgId: string,
+  body: {
+    employeeId: string;
+    date: string;
+    method: AttendancePunchMethod;
+    direction: "check-in" | "check-out";
+    at?: number;
+    siteId?: string;
+    qrToken?: string;
+    latitude?: number;
+    longitude?: number;
+  }
+): Promise<AttendancePunch> {
+  return merPost<AttendancePunch>(`${base(orgId)}/attendance/punch`, body);
+}
+
+export async function submitFaceResult(
+  orgId: string,
+  punchId: string,
+  body: { verified: boolean; providerRef?: string }
+): Promise<{ punch: FacePunch; record: AttendanceRecord | null }> {
+  return merPost<{ punch: FacePunch; record: AttendanceRecord | null }>(
+    `${base(orgId)}/attendance/face-punches/${punchId}/provider-result`,
+    body
+  );
+}
+
+export interface ShiftDaySegment {
+  start: string;
+  end: string;
+}
+
+export interface ShiftDayComputation {
+  segmentCount: number;
+  isSplitShift: boolean;
+  workedMinutes: number;
+  breakGapMinutes: number;
+  standardMinutes: number;
+  overtimeMinutes: number;
+  overtimeHours: number;
+  nightMinutes: number;
+}
+
+export async function computeShiftDay(
+  orgId: string,
+  body: { segments: ShiftDaySegment[]; standardMinutes?: number }
+): Promise<ShiftDayComputation> {
+  return merPost<ShiftDayComputation>(
+    `${base(orgId)}/attendance/shift-day`,
     body
   );
 }

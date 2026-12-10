@@ -139,40 +139,16 @@ export const platformCoreSections: Record<string, PlatformSectionConfig> = {
       { key: "rolloutPercent", header: "Tỷ lệ triển khai (%)" },
     ],
     rowKey: row => String(row.key),
-    create: {
-      label: "Thêm cờ tính năng",
-      path: "/flags",
-      fields: [
-        slugField("key", "Khoá"),
-        text("description", "Mô tả", { required: true }),
-        { name: "defaultEnabled", label: "Mặc định bật", type: "checkbox", col: 6 },
-        {
-          name: "rolloutPercent",
-          label: "Tỷ lệ triển khai (%)",
-          type: "number",
-          min: 0,
-          max: 100,
-          col: 6,
-        },
-      ],
-      success: "Đã tạo cờ tính năng.",
-    },
+    // Flag definitions/rollout are platform-scope; a tenant only sets
+    // its own override, so the edit form is exactly that toggle.
     edit: {
       path: row => `/flags/${row.key}`,
       method: "PUT",
       fields: [
-        text("description", "Mô tả"),
-        { name: "defaultEnabled", label: "Mặc định bật", type: "checkbox", col: 6 },
-        {
-          name: "rolloutPercent",
-          label: "Tỷ lệ triển khai (%)",
-          type: "number",
-          min: 0,
-          max: 100,
-          col: 6,
-        },
+        { name: "enabled", label: "Bật cho tổ chức này", type: "checkbox", col: 6 },
       ],
-      success: "Đã cập nhật cờ tính năng.",
+      body: values => ({ enabledForTenant: values.enabled === true }),
+      success: "Đã cập nhật cờ tính năng cho tổ chức.",
     },
   },
   history: {

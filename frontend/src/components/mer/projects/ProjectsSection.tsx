@@ -529,7 +529,7 @@ const TasksView = () => {
                       const stopped = await stopTaskTimer(orgId, timer.id);
                       setTimer(null);
                       notifySuccess(L(lang,
-                        `Đã dừng bấm giờ${stopped.minutes ? ` (${fmtHours(stopped.minutes)})` : ""} và ghi giờ công.`,
+                        `Đã dừng bấm giờ${stopped.timer.minutes ? ` (${fmtHours(stopped.timer.minutes)})` : ""} và ghi giờ công.`,
                         "Timer stopped and time logged."));
                       void openDetail(selected);
                     } catch (e) { notifyError(e); }

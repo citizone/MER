@@ -113,15 +113,7 @@ const base = (orgId: string) => `/orgs/${orgId}/fnb`;
 
 export const fnbOrgId = (): string => getDefaultOrgId();
 
-async function pageOf<T>(
-  path: string,
-  params: Record<string, unknown> = {}
-): Promise<PageResult<T>> {
-  const page = Number(params.page ?? 1);
-  const pageSize = Number(params.pageSize ?? 20);
-  const data: any = await merGet<any>(path, {
-    params: { ...params, page, pageSize },
-  });
+function pageResult<T>(data: any, page: number, pageSize: number): PageResult<T> {
   if (Array.isArray(data)) {
     return { items: data, total: data.length, page, pageSize, totalPages: 1 };
   }
@@ -145,7 +137,8 @@ export async function listAreas(
   page = 1,
   pageSize = 20
 ): Promise<PageResult<DiningArea>> {
-    return pageOf<DiningArea>(`${base(orgId)}/areas`, { page, pageSize });
+    const data: any = await merGet<any>(`${base(orgId)}/areas`, { params: { page, pageSize } });
+    return pageResult<DiningArea>(data, page, pageSize);
 }
 
 export async function createArea(orgId: string, name: string): Promise<DiningArea> {
@@ -159,7 +152,8 @@ export async function listTables(
   page = 1,
   pageSize = 20
 ): Promise<PageResult<DiningTable>> {
-    return pageOf<DiningTable>(`${base(orgId)}/tables`, { ...filter, page, pageSize });
+    const data: any = await merGet<any>(`${base(orgId)}/tables`, { params: { ...filter, page, pageSize } });
+    return pageResult<DiningTable>(data, page, pageSize);
 }
 
 export async function createTable(
@@ -179,7 +173,8 @@ export async function listRecipes(
   page = 1,
   pageSize = 20
 ): Promise<PageResult<Recipe>> {
-    return pageOf<Recipe>(`${base(orgId)}/recipes`, { page, pageSize });
+    const data: any = await merGet<any>(`${base(orgId)}/recipes`, { params: { page, pageSize } });
+    return pageResult<Recipe>(data, page, pageSize);
 }
 
 export async function upsertRecipe(
@@ -197,7 +192,8 @@ export async function listOrders(
   page = 1,
   pageSize = 20
 ): Promise<PageResult<FnbOrder>> {
-    return pageOf<FnbOrder>(`${base(orgId)}/orders`, { ...filter, page, pageSize });
+    const data: any = await merGet<any>(`${base(orgId)}/orders`, { params: { ...filter, page, pageSize } });
+    return pageResult<FnbOrder>(data, page, pageSize);
 }
 
 export async function openOrder(orgId: string, body: OpenOrderBody): Promise<FnbOrder> {
@@ -211,7 +207,8 @@ export async function listTickets(
   page = 1,
   pageSize = 20
 ): Promise<PageResult<KitchenTicket>> {
-    return pageOf<KitchenTicket>(`${base(orgId)}/tickets`, { ...filter, page, pageSize });
+    const data: any = await merGet<any>(`${base(orgId)}/tickets`, { params: { ...filter, page, pageSize } });
+    return pageResult<KitchenTicket>(data, page, pageSize);
 }
 
 async function ticketAction(

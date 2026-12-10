@@ -189,15 +189,12 @@ const base = (orgId: string) => `/orgs/${orgId}/bi`;
 
 export const biOrgId = (): string => getDefaultOrgId();
 
-async function pageOf<T>(
-  path: string,
+function toPage<T>(
+  data: any,
   params: Record<string, unknown> = {}
-): Promise<PageResult<T>> {
+): PageResult<T> {
   const page = Number(params.page ?? 1);
   const pageSize = Number(params.pageSize ?? 20);
-  const data: any = await merGet<any>(path, {
-    params: { ...params, page, pageSize },
-  });
   if (Array.isArray(data)) {
     return { items: data, total: data.length, page, pageSize, totalPages: 1 };
   }
@@ -221,7 +218,11 @@ export async function listBudgets(
   pageSize = 20,
   q = ""
 ): Promise<PageResult<BudgetWithLines>> {
-  return pageOf<BudgetWithLines>(`${base(orgId)}/budgets`, {
+  return toPage<BudgetWithLines>(await merGet<any>(`${base(orgId)}/budgets`, { params: {
+    page,
+    pageSize,
+    ...(q.trim() ? { q: q.trim() } : {}),
+  } }), {
     page,
     pageSize,
     ...(q.trim() ? { q: q.trim() } : {}),
@@ -279,7 +280,11 @@ export async function listScenarios(
   pageSize = 20,
   q = ""
 ): Promise<PageResult<Scenario>> {
-  return pageOf<Scenario>(`${base(orgId)}/scenarios`, {
+  return toPage<Scenario>(await merGet<any>(`${base(orgId)}/scenarios`, { params: {
+    page,
+    pageSize,
+    ...(q.trim() ? { q: q.trim() } : {}),
+  } }), {
     page,
     pageSize,
     ...(q.trim() ? { q: q.trim() } : {}),
@@ -332,7 +337,11 @@ export async function listKpis(
   pageSize = 20,
   q = ""
 ): Promise<PageResult<KpiDefinition>> {
-  return pageOf<KpiDefinition>(`${base(orgId)}/kpis`, {
+  return toPage<KpiDefinition>(await merGet<any>(`${base(orgId)}/kpis`, { params: {
+    page,
+    pageSize,
+    ...(q.trim() ? { q: q.trim() } : {}),
+  } }), {
     page,
     pageSize,
     ...(q.trim() ? { q: q.trim() } : {}),
@@ -378,7 +387,11 @@ export async function listWidgets(
   page = 1,
   pageSize = 20
 ): Promise<PageResult<DashboardWidget>> {
-  return pageOf<DashboardWidget>(`${base(orgId)}/widgets`, {
+  return toPage<DashboardWidget>(await merGet<any>(`${base(orgId)}/widgets`, { params: {
+    ...filter,
+    page,
+    pageSize,
+  } }), {
     ...filter,
     page,
     pageSize,
@@ -444,4 +457,35 @@ export async function runThreeScenarioForecast(
     `${base(orgId)}/forecasts/three-scenarios`,
     body
   );
+}
+
+export interface OrgUnitVariance {
+  budgetId: string;
+  [key: string]: unknown;
+}
+
+export async function getOrgUnitVariance(
+  orgId: string,
+  budgetId: string,
+  alertThresholdPct?: number
+): Promise<OrgUnitVariance> {
+  return merGet<OrgUnitVariance>(
+    `${base(orgId)}/budgets/${budgetId}/org-unit-variance`,
+    { params: alertThresholdPct === undefined ? {} : { alertThresholdPct } }
+  );
+}
+
+export interface KpiConfidence {
+  key: string;
+  [key: string]: unknown;
+}
+
+export async function getKpiConfidence(
+  orgId: string,
+  key: string,
+  period?: string
+): Promise<KpiConfidence> {
+  return merGet<KpiConfidence>(`${base(orgId)}/kpis/${key}/confidence`, {
+    params: period ? { period } : {},
+  });
 }

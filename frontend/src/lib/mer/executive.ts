@@ -90,15 +90,12 @@ const base = (orgId: string) => `/orgs/${orgId}/executive`;
 
 export const executiveOrgId = (): string => getDefaultOrgId();
 
-async function pageOf<T>(
-  path: string,
+function toPage<T>(
+  data: any,
   params: Record<string, unknown> = {}
-): Promise<PageResult<T>> {
+): PageResult<T> {
   const page = Number(params.page ?? 1);
   const pageSize = Number(params.pageSize ?? 20);
-  const data: any = await merGet<any>(path, {
-    params: { ...params, page, pageSize },
-  });
   if (Array.isArray(data)) {
     return { items: data, total: data.length, page, pageSize, totalPages: 1 };
   }
@@ -124,7 +121,7 @@ export async function listWorkspaces(
   page = 1,
   pageSize = 20
 ): Promise<PageResult<WorkspaceConfig>> {
-    return pageOf<WorkspaceConfig>(`${base(orgId)}/workspaces`, { page, pageSize });
+    return toPage<WorkspaceConfig>(await merGet<any>(`${base(orgId)}/workspaces`, { params: { page, pageSize } }), { page, pageSize });
 }
 
 export async function getWorkspace(
@@ -187,4 +184,33 @@ export async function listActionItems(
     params: filter,
   });
   return Array.isArray(data) ? data : (data?.items ?? []);
+}
+
+export interface ExecutiveDigest {
+  [key: string]: unknown;
+}
+
+export async function getDigest(
+  orgId: string,
+  cycleId?: string
+): Promise<ExecutiveDigest> {
+  return merGet<ExecutiveDigest>(`${base(orgId)}/digest`, {
+    params: cycleId ? { cycleId } : {},
+  });
+}
+
+export async function askMetrics(
+  orgId: string,
+  body: { question: string; cycleId?: string }
+): Promise<Record<string, unknown>> {
+  return merPost<Record<string, unknown>>(`${base(orgId)}/ask`, body);
+}
+
+export async function listPrioritizedInbox(
+  orgId: string,
+  filter: { actorId?: string; role?: string } = {}
+): Promise<Record<string, unknown>> {
+  return merGet<Record<string, unknown>>(`${base(orgId)}/prioritized-inbox`, {
+    params: filter,
+  });
 }

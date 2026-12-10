@@ -122,15 +122,11 @@ const base = (orgId: string) => `/orgs/${orgId}/automation`;
 
 export const automationOrgId = (): string => getDefaultOrgId();
 
-async function pageOf<T>(
-  path: string,
-  params: Record<string, unknown> = {}
-): Promise<PageResult<T>> {
-  const page = Number(params.page ?? 1);
-  const pageSize = Number(params.pageSize ?? 20);
-  const data: any = await merGet<any>(path, {
-    params: { ...params, page, pageSize },
-  });
+function pageResult<T>(
+  data: any,
+  page: number,
+  pageSize: number
+): PageResult<T> {
   if (Array.isArray(data)) {
     return { items: data, total: data.length, page, pageSize, totalPages: 1 };
   }
@@ -158,7 +154,8 @@ export async function listApiKeys(
   page = 1,
   pageSize = 20
 ): Promise<PageResult<ApiKey>> {
-    return pageOf<ApiKey>(`${base(orgId)}/api-keys`, { page, pageSize });
+    const data: any = await merGet<any>(`${base(orgId)}/api-keys`, { params: { page, pageSize } });
+  return pageResult<ApiKey>(data, page, pageSize);
 }
 
 export async function createApiKey(
@@ -190,10 +187,8 @@ export async function listWebhooks(
   page = 1,
   pageSize = 20
 ): Promise<PageResult<WebhookSubscription>> {
-    return pageOf<WebhookSubscription>(`${base(orgId)}/webhooks`, {
-    page,
-    pageSize,
-  });
+    const data: any = await merGet<any>(`${base(orgId)}/webhooks`, { params: { page, pageSize } });
+  return pageResult<WebhookSubscription>(data, page, pageSize);
 }
 
 export async function getWebhook(
@@ -226,10 +221,8 @@ export async function listWebhookDeliveries(
   page = 1,
   pageSize = 20
 ): Promise<PageResult<WebhookDelivery>> {
-    return pageOf<WebhookDelivery>(`${base(orgId)}/webhook-deliveries`, {
-    page,
-    pageSize,
-  });
+    const data: any = await merGet<any>(`${base(orgId)}/webhook-deliveries`, { params: { page, pageSize } });
+  return pageResult<WebhookDelivery>(data, page, pageSize);
 }
 
 // ── Rules & executions ─────────────────────────────────────────────────────
@@ -238,7 +231,8 @@ export async function listRules(
   page = 1,
   pageSize = 20
 ): Promise<PageResult<AutomationRule>> {
-    return pageOf<AutomationRule>(`${base(orgId)}/rules`, { page, pageSize });
+    const data: any = await merGet<any>(`${base(orgId)}/rules`, { params: { page, pageSize } });
+  return pageResult<AutomationRule>(data, page, pageSize);
 }
 
 export async function getRule(
@@ -276,7 +270,8 @@ export async function listExecutions(
   page = 1,
   pageSize = 20
 ): Promise<PageResult<RuleExecution>> {
-    return pageOf<RuleExecution>(`${base(orgId)}/executions`, { page, pageSize });
+    const data: any = await merGet<any>(`${base(orgId)}/executions`, { params: { page, pageSize } });
+  return pageResult<RuleExecution>(data, page, pageSize);
 }
 
 export async function handleEvent(

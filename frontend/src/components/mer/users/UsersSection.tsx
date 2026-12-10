@@ -1058,7 +1058,7 @@ const AuthView = () => {
     try {
       const r = await verifyCredentials(orgId, form);
       setResult(
-        r.verified
+        r.credentialsVerified
           ? `Thông tin đăng nhập hợp lệ${r.mfaRequired ? " — tài khoản yêu cầu thêm bước MFA" : ""}.`
           : "Thông tin đăng nhập KHÔNG hợp lệ (USR-09: phản hồi đồng nhất, khoá tạm sau nhiều lần sai)."
       );

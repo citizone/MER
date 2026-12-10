@@ -185,14 +185,11 @@ const base = (orgId: string) => `/orgs/${orgId}/marketing`;
 export const marketingOrgId = (): string => getDefaultOrgId();
 
 async function pageOf<T>(
-  path: string,
-  params: Record<string, unknown> = {}
+  request: Promise<any>,
+  page = 1,
+  pageSize = 20
 ): Promise<PageResult<T>> {
-  const page = Number(params.page ?? 1);
-  const pageSize = Number(params.pageSize ?? 20);
-  const data: any = await merGet<any>(path, {
-    params: { ...params, page, pageSize },
-  });
+  const data: any = await request;
   if (Array.isArray(data)) {
     return { items: data, total: data.length, page, pageSize, totalPages: 1 };
   }
@@ -228,11 +225,11 @@ export async function listCampaigns(
   page = 1,
   pageSize = 20
 ): Promise<PageResult<PromoCampaign>> {
-    return pageOf<PromoCampaign>(`${base(orgId)}/campaigns`, {
+    return pageOf<PromoCampaign>(merGet<any>(`${base(orgId)}/campaigns`, { params: {
     ...filter,
     page,
     pageSize,
-  });
+  } }), page, pageSize);
 }
 
 export async function getCampaign(
@@ -278,17 +275,31 @@ export async function getCampaignBudgetLog(
   page = 1,
   pageSize = 20
 ): Promise<PageResult<PromotionUsage>> {
-    return pageOf<PromotionUsage>(`${base(orgId)}/campaigns/${campaignId}/budget-log`, {
+  const data: any = await merGet<any>(
+    `${base(orgId)}/campaigns/${campaignId}/budget-log`
+  );
+  const usages: PromotionUsage[] = Array.isArray(data)
+    ? data
+    : (data?.usages ?? data?.items ?? []);
+  const start = (page - 1) * pageSize;
+  return {
+    items: usages.slice(start, start + pageSize),
+    total: usages.length,
     page,
     pageSize,
-  });
+    totalPages: usages.length > 0 ? Math.ceil(usages.length / pageSize) : 0,
+  };
 }
 
 export async function recordUsage(
   orgId: string,
   body: { orderReference: string; usages: { campaignId: string; amount: number }[] }
 ): Promise<PromotionUsage[]> {
-    return merPost<PromotionUsage[]>(`${base(orgId)}/campaigns/record-usage`, body);
+    const data: any = await merPost<any>(
+    `${base(orgId)}/campaigns/record-usage`,
+    body
+  );
+  return Array.isArray(data) ? data : (data?.usages ?? []);
 }
 
 // ── Evaluate (promotion preview, shared with POS/B2B) ─────────────────────
@@ -330,7 +341,7 @@ export async function listVouchers(
   page = 1,
   pageSize = 20
 ): Promise<PageResult<Voucher>> {
-    return pageOf<Voucher>(`${base(orgId)}/vouchers`, { ...filter, page, pageSize });
+    return pageOf<Voucher>(merGet<any>(`${base(orgId)}/vouchers`, { params: { ...filter, page, pageSize } }), page, pageSize);
 }
 
 export async function createVoucher(
@@ -360,11 +371,11 @@ export async function listRedemptions(
   page = 1,
   pageSize = 20
 ): Promise<PageResult<VoucherRedemption>> {
-    return pageOf<VoucherRedemption>(`${base(orgId)}/redemptions`, {
+    return pageOf<VoucherRedemption>(merGet<any>(`${base(orgId)}/redemptions`, { params: {
     ...filter,
     page,
     pageSize,
-  });
+  } }), page, pageSize);
 }
 
 // ── Flash sales ────────────────────────────────────────────────────────────
@@ -374,11 +385,11 @@ export async function listFlashItems(
   page = 1,
   pageSize = 20
 ): Promise<PageResult<FlashSaleItem>> {
-    return pageOf<FlashSaleItem>(`${base(orgId)}/flash-sales`, {
+    return pageOf<FlashSaleItem>(merGet<any>(`${base(orgId)}/flash-sales`, { params: {
     campaignId: campaignId || undefined,
     page,
     pageSize,
-  });
+  } }), page, pageSize);
 }
 
 export async function createFlashItem(
@@ -420,7 +431,7 @@ export async function listCarts(
   page = 1,
   pageSize = 20
 ): Promise<PageResult<CartSession>> {
-    return pageOf<CartSession>(`${base(orgId)}/carts`, { ...filter, page, pageSize });
+    return pageOf<CartSession>(merGet<any>(`${base(orgId)}/carts`, { params: { ...filter, page, pageSize } }), page, pageSize);
 }
 
 export async function recordCartActivity(
@@ -436,11 +447,24 @@ export async function recordCartActivity(
     return merPost<CartSession>(`${base(orgId)}/carts/activity`, body);
 }
 
+export interface CartReminder {
+  id: string;
+  tenantId: string;
+  cartId: string;
+  customerId?: string;
+  channel: string;
+  sentAt: number;
+}
+
 export async function runCartReminders(
   orgId: string,
   body: { at?: number; idleMs?: number; maxReminders?: number; minIntervalMs?: number } = {}
-): Promise<CartSession[]> {
-    return merPost<CartSession[]>(`${base(orgId)}/carts/run-reminders`, body);
+): Promise<CartReminder[]> {
+  const data: any = await merPost<any>(
+    `${base(orgId)}/carts/run-reminders`,
+    body
+  );
+  return Array.isArray(data) ? data : (data?.sent ?? []);
 }
 
 // ── Journeys / outbound messages / personal offers (automation) ───────────
@@ -495,13 +519,13 @@ export interface PersonalOffer {
   createdAt: number;
 }
 
-async function listOf<T>(path: string): Promise<T[]> {
-  const data: any = await merGet<any>(path);
+async function listOf<T>(request: Promise<any>): Promise<T[]> {
+  const data: any = await request;
   return Array.isArray(data) ? data : (data?.items ?? []);
 }
 
 export const listJourneys = (orgId: string) =>
-  listOf<Journey>(`${base(orgId)}/journeys`);
+  listOf<Journey>(merGet<any>(`${base(orgId)}/journeys`));
 export const createJourney = (
   orgId: string,
   body: { name: string; trigger: JourneyTrigger; steps: JourneyStep[] }
@@ -512,7 +536,7 @@ export const runDueJourneys = (orgId: string) =>
     {}
   );
 export const listOutboundMessages = (orgId: string) =>
-  listOf<OutboundMessage>(`${base(orgId)}/messages`);
+  listOf<OutboundMessage>(merGet<any>(`${base(orgId)}/messages`));
 export const dispatchMessage = (
   orgId: string,
   body: {
@@ -528,7 +552,7 @@ export const dispatchMessage = (
     body
   );
 export const listPersonalOffers = (orgId: string) =>
-  listOf<PersonalOffer>(`${base(orgId)}/personal-offers`);
+  listOf<PersonalOffer>(merGet<any>(`${base(orgId)}/personal-offers`));
 export const createPersonalOffer = (
   orgId: string,
   body: {
@@ -541,5 +565,43 @@ export const createPersonalOffer = (
 ) =>
   merPost<{ offer: PersonalOffer; voucher: Voucher }>(
     `${base(orgId)}/personal-offers`,
+    body
+  );
+
+// ── Backend routes previously without a frontend function ─────────────────
+export async function getVoucher(
+  orgId: string,
+  voucherId: string
+): Promise<Voucher> {
+  return merGet<Voucher>(`${base(orgId)}/vouchers/${voucherId}`);
+}
+
+export async function getFlashItem(
+  orgId: string,
+  itemId: string
+): Promise<FlashSaleItem> {
+  return merGet<FlashSaleItem>(`${base(orgId)}/flash-sales/${itemId}`);
+}
+
+export const triggerJourney = (
+  orgId: string,
+  body: {
+    trigger: JourneyTrigger;
+    customerId: string;
+    consents?: Partial<Record<MessageChannel, boolean>>;
+  }
+) =>
+  merPost<{ trigger: JourneyTrigger; customerId: string; enrolled: number }>(
+    `${base(orgId)}/journeys/trigger`,
+    body
+  );
+
+export const recordOfferRevenue = (
+  orgId: string,
+  offerId: string,
+  body: { orderRevenue: number; discountGranted?: number }
+) =>
+  merPost<PersonalOffer>(
+    `${base(orgId)}/personal-offers/${offerId}/revenue`,
     body
   );

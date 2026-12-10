@@ -180,7 +180,7 @@ export async function login(input: {
   if (!account) {
     throw invalidCredentials();
   }
-  if (verification.mfaEnabled) {
+  if (verification.mfaEnabled || verification.mfaRequired) {
     return {
       mfaRequired: true,
       orgId,

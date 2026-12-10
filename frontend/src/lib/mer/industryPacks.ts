@@ -72,15 +72,7 @@ const base = (orgId: string) => `/orgs/${orgId}/industry-packs`;
 
 export const industryPacksOrgId = (): string => getDefaultOrgId();
 
-async function pageOf<T>(
-  path: string,
-  params: Record<string, unknown> = {}
-): Promise<PageResult<T>> {
-  const page = Number(params.page ?? 1);
-  const pageSize = Number(params.pageSize ?? 20);
-  const data: any = await merGet<any>(path, {
-    params: { ...params, page, pageSize },
-  });
+function pageResult<T>(data: any, page: number, pageSize: number): PageResult<T> {
   if (Array.isArray(data)) {
     return { items: data, total: data.length, page, pageSize, totalPages: 1 };
   }
@@ -100,7 +92,7 @@ async function pageOf<T>(
 
 // ── Pack catalogue ─────────────────────────────────────────────────────────
 export async function listPacks(orgId: string): Promise<IndustryPack[]> {
-    const data: any = await merGet<any>(base(orgId));
+    const data: any = await merGet<any>(`${base(orgId)}`);
   return Array.isArray(data) ? data : (data?.items ?? []);
 }
 
@@ -136,7 +128,8 @@ export async function listApplications(
   page = 1,
   pageSize = 20
 ): Promise<PageResult<PackApplication>> {
-    return pageOf<PackApplication>(`${base(orgId)}/applications`, { page, pageSize });
+    const data: any = await merGet<any>(`${base(orgId)}/applications`, { params: { page, pageSize } });
+    return pageResult<PackApplication>(data, page, pageSize);
 }
 
 // ── Starter kit / templates / import preview / features (UP26) ─────────────

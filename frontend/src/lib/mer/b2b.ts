@@ -113,14 +113,11 @@ const base = (orgId: string) => `/orgs/${orgId}/b2b`;
 export const b2bOrgId = (): string => getDefaultOrgId();
 
 async function pageOf<T>(
-  path: string,
-  params: Record<string, unknown> = {}
+  request: Promise<any>,
+  page = 1,
+  pageSize = 20
 ): Promise<PageResult<T>> {
-  const page = Number(params.page ?? 1);
-  const pageSize = Number(params.pageSize ?? 20);
-  const data: any = await merGet<any>(path, {
-    params: { ...params, page, pageSize },
-  });
+  const data: any = await request;
   if (Array.isArray(data)) {
     return { items: data, total: data.length, page, pageSize, totalPages: 1 };
   }
@@ -145,11 +142,11 @@ export async function listPriceList(
   page = 1,
   pageSize = 20
 ): Promise<PageResult<B2bPriceListEntry>> {
-    return pageOf<B2bPriceListEntry>(`${base(orgId)}/price-list`, {
+    return pageOf<B2bPriceListEntry>(merGet<any>(`${base(orgId)}/price-list`, { params: {
     ...filter,
     page,
     pageSize,
-  });
+  } }), page, pageSize);
 }
 
 export async function setPriceListEntry(
@@ -174,7 +171,7 @@ export async function listQuotations(
   page = 1,
   pageSize = 20
 ): Promise<PageResult<Quotation>> {
-    return pageOf<Quotation>(`${base(orgId)}/quotations`, { ...filter, page, pageSize });
+    return pageOf<Quotation>(merGet<any>(`${base(orgId)}/quotations`, { params: { ...filter, page, pageSize } }), page, pageSize);
 }
 
 export async function getQuotation(
@@ -218,7 +215,7 @@ export async function listOrders(
   page = 1,
   pageSize = 20
 ): Promise<PageResult<B2bOrder>> {
-    return pageOf<B2bOrder>(`${base(orgId)}/orders`, { ...filter, page, pageSize });
+    return pageOf<B2bOrder>(merGet<any>(`${base(orgId)}/orders`, { params: { ...filter, page, pageSize } }), page, pageSize);
 }
 
 export async function getOrder(orgId: string, orderId: string): Promise<B2bOrder> {
@@ -249,7 +246,7 @@ export async function listInvoices(
   page = 1,
   pageSize = 20
 ): Promise<PageResult<B2bInvoice>> {
-    return pageOf<B2bInvoice>(`${base(orgId)}/invoices`, { ...filter, page, pageSize });
+    return pageOf<B2bInvoice>(merGet<any>(`${base(orgId)}/invoices`, { params: { ...filter, page, pageSize } }), page, pageSize);
 }
 
 export async function getInvoice(
@@ -363,9 +360,9 @@ export async function listDealerOrders(
   page = 1,
   pageSize = 20
 ): Promise<PageResult<B2bOrder>> {
-  return pageOf<B2bOrder>(`${base(orgId)}/dealer/orders`, {
+  return pageOf<B2bOrder>(merGet<any>(`${base(orgId)}/dealer/orders`, { params: {
     customerId,
     page,
     pageSize,
-  });
+  } }), page, pageSize);
 }

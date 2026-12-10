@@ -146,15 +146,12 @@ const base = (orgId: string) => `/orgs/${orgId}/integrations`;
 
 export const integrationsOrgId = (): string => getDefaultOrgId();
 
-async function pageOf<T>(
-  path: string,
+function toPage<T>(
+  data: any,
   params: Record<string, unknown> = {}
-): Promise<PageResult<T>> {
+): PageResult<T> {
   const page = Number(params.page ?? 1);
   const pageSize = Number(params.pageSize ?? 20);
-  const data: any = await merGet<any>(path, {
-    params: { ...params, page, pageSize },
-  });
   if (Array.isArray(data)) {
     return { items: data, total: data.length, page, pageSize, totalPages: 1 };
   }
@@ -179,7 +176,11 @@ export async function listProviders(
   page = 1,
   pageSize = 20
 ): Promise<PageResult<ProviderConfig>> {
-    return pageOf<ProviderConfig>(`${base(orgId)}/providers`, {
+    return toPage<ProviderConfig>(await merGet<any>(`${base(orgId)}/providers`, { params: {
+    ...filter,
+    page,
+    pageSize,
+  } }), {
     ...filter,
     page,
     pageSize,
@@ -217,7 +218,11 @@ export async function listPayments(
   page = 1,
   pageSize = 20
 ): Promise<PageResult<PaymentTransaction>> {
-    return pageOf<PaymentTransaction>(`${base(orgId)}/payments`, {
+    return toPage<PaymentTransaction>(await merGet<any>(`${base(orgId)}/payments`, { params: {
+    ...filter,
+    page,
+    pageSize,
+  } }), {
     ...filter,
     page,
     pageSize,
@@ -280,7 +285,7 @@ export async function listEInvoices(
   page = 1,
   pageSize = 20
 ): Promise<PageResult<EInvoice>> {
-    return pageOf<EInvoice>(`${base(orgId)}/einvoices`, { ...filter, page, pageSize });
+    return toPage<EInvoice>(await merGet<any>(`${base(orgId)}/einvoices`, { params: { ...filter, page, pageSize } }), { ...filter, page, pageSize });
 }
 
 export async function getEInvoiceByNumber(
@@ -288,7 +293,7 @@ export async function getEInvoiceByNumber(
   invoiceNumber: string
 ): Promise<EInvoice> {
     return merGet<EInvoice>(
-    `${base(orgId)}/einvoices/by-number/${encodeURIComponent(invoiceNumber)}`
+    `${base(orgId)}/einvoices/by-number/${invoiceNumber}`
   );
 }
 
@@ -305,7 +310,7 @@ export async function draftEInvoice(
     series?: string;
   }
 ): Promise<EInvoice> {
-    return merPost<EInvoice>(base(orgId) + "/einvoices", body);
+    return merPost<EInvoice>(`${base(orgId)}/einvoices`, body);
 }
 
 
@@ -336,7 +341,7 @@ export async function listRegisters(
   page = 1,
   pageSize = 20
 ): Promise<PageResult<CashRegister>> {
-    return pageOf<CashRegister>(`${base(orgId)}/cash-registers`, { page, pageSize });
+    return toPage<CashRegister>(await merGet<any>(`${base(orgId)}/cash-registers`, { params: { page, pageSize } }), { page, pageSize });
 }
 
 export async function createRegister(
@@ -360,10 +365,7 @@ export async function listBatches(
   page = 1,
   pageSize = 20
 ): Promise<PageResult<CashRegisterBatch>> {
-    return pageOf<CashRegisterBatch>(
-    `${base(orgId)}/cash-registers/${registerId}/transmission-batches`,
-    { page, pageSize }
-  );
+    return toPage<CashRegisterBatch>(await merGet<any>(`${base(orgId)}/cash-registers/${registerId}/transmission-batches`, { params: { page, pageSize } }), { page, pageSize });
 }
 
 export async function createBatch(
@@ -395,4 +397,35 @@ export interface IntegrationHealth {
 }
 export async function integrationHealth(orgId: string): Promise<IntegrationHealth> {
   return merGet<IntegrationHealth>(`${base(orgId)}/health`);
+}
+
+export async function getPayment(
+  orgId: string,
+  paymentId: string
+): Promise<PaymentTransaction> {
+  return merGet<PaymentTransaction>(`${base(orgId)}/payments/${paymentId}`);
+}
+
+export async function getEInvoice(
+  orgId: string,
+  invoiceId: string
+): Promise<EInvoice> {
+  return merGet<EInvoice>(`${base(orgId)}/einvoices/${invoiceId}`);
+}
+
+export async function getRegister(
+  orgId: string,
+  registerId: string
+): Promise<CashRegister> {
+  return merGet<CashRegister>(`${base(orgId)}/cash-registers/${registerId}`);
+}
+
+export async function getBatch(
+  orgId: string,
+  registerId: string,
+  batchId: string
+): Promise<CashRegisterBatch> {
+  return merGet<CashRegisterBatch>(
+    `${base(orgId)}/cash-registers/${registerId}/transmission-batches/${batchId}`
+  );
 }

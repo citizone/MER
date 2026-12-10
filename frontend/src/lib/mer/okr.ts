@@ -131,22 +131,22 @@ export interface ScorecardEntry {
 export interface CycleScorecard {
   cycleId: string;
   progress: number;
-  entries: ScorecardEntry[];
+  objectives: ScorecardEntry[];
+}
+
+export interface ObjectiveView {
+  objective: OkrObjective;
+  progress: number;
+  keyResults: (KeyResult & { progress: number })[];
+  children: { objectiveId: string; allocationTarget?: number }[];
+  allocation: { target?: number; allocated: number; remaining?: number };
 }
 
 const base = (orgId: string) => `/orgs/${orgId}/okr`;
 
 export const okrOrgId = (): string => getDefaultOrgId();
 
-async function pageOf<T>(
-  path: string,
-  params: Record<string, unknown> = {}
-): Promise<PageResult<T>> {
-  const page = Number(params.page ?? 1);
-  const pageSize = Number(params.pageSize ?? 20);
-  const data: any = await merGet<any>(path, {
-    params: { ...params, page, pageSize },
-  });
+function toPage<T>(data: any, page: number, pageSize: number): PageResult<T> {
   if (Array.isArray(data)) {
     return { items: data, total: data.length, page, pageSize, totalPages: 1 };
   }
@@ -172,18 +172,17 @@ export async function listObjectives(
   page = 1,
   pageSize = 20
 ): Promise<PageResult<OkrObjective>> {
-    return pageOf<OkrObjective>(`${base(orgId)}/objectives`, {
-    ...filter,
-    page,
-    pageSize,
+  const data: any = await merGet<any>(`${base(orgId)}/objectives`, {
+    params: { ...filter, page, pageSize },
   });
+  return toPage<OkrObjective>(data, page, pageSize);
 }
 
 export async function getObjective(
   orgId: string,
   objectiveId: string
-): Promise<OkrObjective> {
-    return merGet<OkrObjective>(`${base(orgId)}/objectives/${objectiveId}`);
+): Promise<ObjectiveView> {
+    return merGet<ObjectiveView>(`${base(orgId)}/objectives/${objectiveId}`);
 }
 
 export async function createObjective(
@@ -293,7 +292,10 @@ export async function listDecisions(
   page = 1,
   pageSize = 20
 ): Promise<PageResult<DecisionRecord>> {
-    return pageOf<DecisionRecord>(`${base(orgId)}/decisions`, { page, pageSize });
+  const data: any = await merGet<any>(`${base(orgId)}/decisions`, {
+    params: { page, pageSize },
+  });
+  return toPage<DecisionRecord>(data, page, pageSize);
 }
 
 export async function createDecision(
@@ -303,13 +305,118 @@ export async function createDecision(
     return merPost<DecisionRecord>(`${base(orgId)}/decisions`, body);
 }
 
+export type DecisionReviewAction = "continue" | "adjust" | "stop";
+
+export interface ReviewDecisionResult {
+  decision: DecisionRecord;
+  followUp?: DecisionRecord;
+}
+
 export async function reviewDecision(
   orgId: string,
   decisionId: string,
-  body: { status: DecisionStatus; outcome?: DecisionOutcome; note?: string }
-): Promise<DecisionRecord> {
-    return merPost<DecisionRecord>(
+  body: {
+    status: DecisionStatus;
+    outcome: DecisionOutcome;
+    nextReviewCycle?: string;
+  }
+): Promise<ReviewDecisionResult> {
+  const action: DecisionReviewAction =
+    body.status === "adjusted"
+      ? "adjust"
+      : body.status === "stopped"
+        ? "stop"
+        : "continue";
+  return merPost<ReviewDecisionResult>(
     `${base(orgId)}/decisions/${decisionId}/review`,
+    {
+      outcome: body.outcome,
+      action,
+      nextReviewCycle: body.nextReviewCycle,
+    }
+  );
+}
+
+// ── KPI sync, scenario simulation, verification board ─────────────────────
+export interface KpiSyncResult {
+  syncedAt: number;
+  updated: {
+    keyResultId: string;
+    metricKey: string;
+    value: number;
+    progress: number;
+    checkInId: string;
+  }[];
+  unmatched: string[];
+}
+
+export async function syncKpis(
+  orgId: string,
+  body: {
+    metrics: { metricKey: string; value: number }[];
+    confidence?: number;
+  }
+): Promise<KpiSyncResult> {
+  return merPost<KpiSyncResult>(`${base(orgId)}/kpi-sync`, body);
+}
+
+export interface ScenarioSimulation {
+  base: { revenue: number; cost: number; profit: number };
+  scenarios: {
+    name: string;
+    revenue: number;
+    cost: number;
+    profit: number;
+    marginPct: number;
+    profitDeltaVsBase: number;
+  }[];
+}
+
+export async function simulateScenarios(
+  orgId: string,
+  body: {
+    baseRevenue: number;
+    baseCost: number;
+    scenarios: {
+      name: string;
+      revenueChangePct: number;
+      costChangePct: number;
+    }[];
+  }
+): Promise<ScenarioSimulation> {
+  return merPost<ScenarioSimulation>(
+    `${base(orgId)}/scenarios/simulate`,
     body
+  );
+}
+
+export interface DecisionVerificationBoard {
+  generatedAt: number;
+  total: number;
+  awaitingVerification: number;
+  rows: {
+    decisionId: string;
+    title: string;
+    status: DecisionStatus;
+    outcome?: DecisionOutcome;
+    reviewCycle: string;
+    ownerId: string;
+    needsVerification: boolean;
+    targetSnapshot?: number;
+    currentValue?: number;
+    target?: number;
+    progress?: number;
+    followUpDecisionId?: string;
+    reviewedAt?: number;
+  }[];
+}
+
+export async function getDecisionVerificationBoard(
+  orgId: string,
+  cycleId?: string
+): Promise<DecisionVerificationBoard> {
+  return merGet<DecisionVerificationBoard>(
+    `${base(orgId)}/decisions/verification-board`,
+    { params: { cycleId } }
   );
 }

@@ -63,15 +63,7 @@ const base = (orgId: string) => `/orgs/${orgId}/audit-logs`;
 
 export const auditOrgId = (): string => getDefaultOrgId();
 
-async function pageOf<T>(
-  path: string,
-  params: Record<string, unknown> = {}
-): Promise<PageResult<T>> {
-  const page = Number(params.page ?? 1);
-  const pageSize = Number(params.pageSize ?? 20);
-  const data: any = await merGet<any>(path, {
-    params: { ...params, page, pageSize },
-  });
+function toPage<T>(data: any, page: number, pageSize: number): PageResult<T> {
   if (Array.isArray(data)) {
     return { items: data, total: data.length, page, pageSize, totalPages: 1 };
   }
@@ -100,7 +92,7 @@ export async function queryAuditLogs(
   page = 1,
   pageSize = 20
 ): Promise<PageResult<AuditEvent>> {
-    return pageOf<AuditEvent>(base(orgId), { ...filter, page, pageSize });
+    return toPage<AuditEvent>(await merGet<any>(`${base(orgId)}`, { params: { ...filter, page, pageSize } }), page, pageSize);
 }
 
 export async function getAuditEvent(
@@ -115,7 +107,7 @@ export async function listAuditAlerts(
   page = 1,
   pageSize = 20
 ): Promise<PageResult<AuditAlert>> {
-    return pageOf<AuditAlert>(`${base(orgId)}/alerts`, { page, pageSize });
+    return toPage<AuditAlert>(await merGet<any>(`${base(orgId)}/alerts`, { params: { page, pageSize } }), page, pageSize);
 }
 
 export async function getUserTimeline(
@@ -124,8 +116,8 @@ export async function getUserTimeline(
   page = 1,
   pageSize = 20
 ): Promise<PageResult<AuditEvent>> {
-    return pageOf<AuditEvent>(`${base(orgId)}/timeline/${userId}`, {
+    return toPage<AuditEvent>(await merGet<any>(`${base(orgId)}/timeline/${userId}`, { params: {
     page,
     pageSize,
-  });
+  } }), page, pageSize);
 }

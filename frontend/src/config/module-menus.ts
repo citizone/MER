@@ -6,7 +6,7 @@
 // RESOURCE_KIND / MENU_ALLOWLIST tables and re-run it.
 //
 // One top-level menu per backend module (55 modules,
-// 1298 routes, 409 declared sections). Each
+// 1306 routes, 410 declared sections). Each
 // section maps to a route under /modules/<slug>/<segment> and lists the
 // exact ARCH-03 endpoints the screen consumes; kind: functions |
 // settings | configuration | logs. Only sections with inMenu: true
@@ -1659,7 +1659,7 @@ export const MODULE_MENUS: ModuleMenu[] = [
     "icon": "ri-layout-grid-line",
     "group": "inventory",
     "apiBase": "/orgs/:orgId/warehouse",
-    "routeCount": 23,
+    "routeCount": 27,
     "submenus": [
       {
         "id": "pick-tasks",
@@ -1769,6 +1769,16 @@ export const MODULE_MENUS: ModuleMenu[] = [
             "method": "GET",
             "path": "/orgs/:orgId/warehouse/zones/:zoneId",
             "permission": "advanced-warehouse.read"
+          },
+          {
+            "method": "PATCH",
+            "path": "/orgs/:orgId/warehouse/zones/:zoneId",
+            "permission": "advanced-warehouse.manage"
+          },
+          {
+            "method": "DELETE",
+            "path": "/orgs/:orgId/warehouse/zones/:zoneId",
+            "permission": "advanced-warehouse.manage"
           }
         ]
       },
@@ -1793,6 +1803,16 @@ export const MODULE_MENUS: ModuleMenu[] = [
             "method": "GET",
             "path": "/orgs/:orgId/warehouse/bins/:binId",
             "permission": "advanced-warehouse.read"
+          },
+          {
+            "method": "PATCH",
+            "path": "/orgs/:orgId/warehouse/bins/:binId",
+            "permission": "advanced-warehouse.manage"
+          },
+          {
+            "method": "DELETE",
+            "path": "/orgs/:orgId/warehouse/bins/:binId",
+            "permission": "advanced-warehouse.manage"
           }
         ]
       },
@@ -1865,7 +1885,7 @@ export const MODULE_MENUS: ModuleMenu[] = [
     "icon": "ri-shopping-cart-2-line",
     "group": "inventory",
     "apiBase": "/orgs/:orgId/purchasing",
-    "routeCount": 23,
+    "routeCount": 26,
     "submenus": [
       {
         "id": "orders",
@@ -1903,6 +1923,16 @@ export const MODULE_MENUS: ModuleMenu[] = [
             "method": "POST",
             "path": "/orgs/:orgId/purchasing/orders/:orderId/receipts",
             "permission": "purchasing.manage"
+          },
+          {
+            "method": "PATCH",
+            "path": "/orgs/:orgId/purchasing/orders/:orderId",
+            "permission": "purchasing.manage"
+          },
+          {
+            "method": "DELETE",
+            "path": "/orgs/:orgId/purchasing/orders/:orderId",
+            "permission": "purchasing.manage"
           }
         ]
       },
@@ -1930,6 +1960,11 @@ export const MODULE_MENUS: ModuleMenu[] = [
           },
           {
             "method": "PATCH",
+            "path": "/orgs/:orgId/purchasing/suppliers/:supplierId",
+            "permission": "purchasing.manage"
+          },
+          {
+            "method": "DELETE",
             "path": "/orgs/:orgId/purchasing/suppliers/:supplierId",
             "permission": "purchasing.manage"
           }
@@ -8871,7 +8906,7 @@ export const MODULE_MENUS: ModuleMenu[] = [
     "icon": "ri-cpu-line",
     "group": "website",
     "apiBase": "/orgs/:orgId/platform-core",
-    "routeCount": 18,
+    "routeCount": 19,
     "submenus": [
       {
         "id": "modules",
@@ -8922,11 +8957,6 @@ export const MODULE_MENUS: ModuleMenu[] = [
             "method": "GET",
             "path": "/orgs/:orgId/platform-core/flags",
             "permission": "platform-core.read"
-          },
-          {
-            "method": "POST",
-            "path": "/orgs/:orgId/platform-core/flags",
-            "permission": "platform-core.manage"
           },
           {
             "method": "PUT",
@@ -9032,6 +9062,25 @@ export const MODULE_MENUS: ModuleMenu[] = [
             "method": "PUT",
             "path": "/orgs/:orgId/platform-core/config/:slug",
             "permission": "platform-core.manage"
+          }
+        ]
+      },
+      {
+        "id": "root",
+        "label": "Tổng quan",
+        "kind": "functions",
+        "path": "/modules/platform-core/root",
+        "inMenu": false,
+        "endpoints": [
+          {
+            "method": "POST",
+            "path": "/platform/feature-flags",
+            "permission": "platform.feature-flags.manage"
+          },
+          {
+            "method": "PUT",
+            "path": "/platform/feature-flags/:key",
+            "permission": "platform.feature-flags.manage"
           }
         ]
       }
@@ -9503,7 +9552,7 @@ export const MODULE_MENUS: ModuleMenu[] = [
           {
             "method": "GET",
             "path": "/orgs/:orgId/branding",
-            "permission": "platform.branding.read"
+            "permission": "platform-admin.branding.read"
           }
         ]
       },
@@ -9517,17 +9566,17 @@ export const MODULE_MENUS: ModuleMenu[] = [
           {
             "method": "POST",
             "path": "/orgs/:orgId/support-sessions/:sessionId/consent",
-            "permission": "platform.support.consent"
+            "permission": "platform-admin.support.consent"
           },
           {
             "method": "POST",
             "path": "/orgs/:orgId/support-sessions/:sessionId/decline",
-            "permission": "platform.support.consent"
+            "permission": "platform-admin.support.consent"
           },
           {
             "method": "POST",
             "path": "/orgs/:orgId/support-sessions/:sessionId/revoke",
-            "permission": "platform.support.consent"
+            "permission": "platform-admin.support.consent"
           }
         ]
       }

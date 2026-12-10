@@ -226,15 +226,12 @@ const base = (orgId: string) => `/orgs/${orgId}/finance`;
 
 export const finOrgId = (): string => getDefaultOrgId();
 
-async function pageOf<T>(
-  path: string,
+function toPage<T>(
+  data: any,
   params: Record<string, unknown> = {}
-): Promise<PageResult<T>> {
+): PageResult<T> {
   const page = Number(params.page ?? 1);
   const pageSize = Number(params.pageSize ?? 20);
-  const data: any = await merGet<any>(path, {
-    params: { ...params, page, pageSize },
-  });
   if (Array.isArray(data)) {
     return { items: data, total: data.length, page, pageSize, totalPages: 1 };
   }
@@ -251,8 +248,7 @@ async function pageOf<T>(
   };
 }
 
-async function arrayOf<T>(path: string): Promise<T[]> {
-  const data: any = await merGet<any>(path);
+function toArray<T>(data: any): T[] {
   return Array.isArray(data) ? data : (data?.items ?? []);
 }
 
@@ -273,7 +269,11 @@ export async function listReceivables(
   page = 1,
   pageSize = 20
 ): Promise<PageResult<FinanceDocument>> {
-  return pageOf<FinanceDocument>(`${base(orgId)}/receivables`, {
+  return toPage<FinanceDocument>(await merGet<any>(`${base(orgId)}/receivables`, { params: {
+    ...filter,
+    page,
+    pageSize,
+  } }), {
     ...filter,
     page,
     pageSize,
@@ -293,7 +293,11 @@ export async function listPayables(
   page = 1,
   pageSize = 20
 ): Promise<PageResult<FinanceDocument>> {
-  return pageOf<FinanceDocument>(`${base(orgId)}/payables`, {
+  return toPage<FinanceDocument>(await merGet<any>(`${base(orgId)}/payables`, { params: {
+    ...filter,
+    page,
+    pageSize,
+  } }), {
     ...filter,
     page,
     pageSize,
@@ -337,7 +341,11 @@ export async function listPayments(
   page = 1,
   pageSize = 20
 ): Promise<PageResult<FinancePayment>> {
-  return pageOf<FinancePayment>(`${base(orgId)}/payments`, {
+  return toPage<FinancePayment>(await merGet<any>(`${base(orgId)}/payments`, { params: {
+    ...filter,
+    page,
+    pageSize,
+  } }), {
     ...filter,
     page,
     pageSize,
@@ -417,7 +425,11 @@ export async function listStatementLines(
   page = 1,
   pageSize = 20
 ): Promise<PageResult<BankStatementLine>> {
-  return pageOf<BankStatementLine>(`${base(orgId)}/bank-reconciliation/lines`, {
+  return toPage<BankStatementLine>(await merGet<any>(`${base(orgId)}/bank-reconciliation/lines`, { params: {
+    ...filter,
+    page,
+    pageSize,
+  } }), {
     ...filter,
     page,
     pageSize,
@@ -479,7 +491,11 @@ export async function listInstallmentContracts(
   page = 1,
   pageSize = 20
 ): Promise<PageResult<InstallmentContract>> {
-  return pageOf<InstallmentContract>(`${base(orgId)}/installments`, {
+  return toPage<InstallmentContract>(await merGet<any>(`${base(orgId)}/installments`, { params: {
+    ...filter,
+    page,
+    pageSize,
+  } }), {
     ...filter,
     page,
     pageSize,
@@ -559,7 +575,11 @@ export async function listReminderLog(
   page = 1,
   pageSize = 20
 ): Promise<PageResult<DebtReminderLog>> {
-  return pageOf<DebtReminderLog>(`${base(orgId)}/debt-reminders/log`, {
+  return toPage<DebtReminderLog>(await merGet<any>(`${base(orgId)}/debt-reminders/log`, { params: {
+    ...filter,
+    page,
+    pageSize,
+  } }), {
     ...filter,
     page,
     pageSize,
@@ -577,7 +597,7 @@ export async function createAgencyPartner(
 export async function listAgencyPartners(
   orgId: string
 ): Promise<AgencyPartner[]> {
-  return arrayOf<AgencyPartner>(`${base(orgId)}/agency-partners`);
+  return toArray<AgencyPartner>(await merGet<any>(`${base(orgId)}/agency-partners`));
 }
 
 export async function getAgencyPartner(
@@ -621,7 +641,11 @@ export async function listAgencyCollections(
   page = 1,
   pageSize = 20
 ): Promise<PageResult<AgencyCollection>> {
-  return pageOf<AgencyCollection>(`${base(orgId)}/agency-collections`, {
+  return toPage<AgencyCollection>(await merGet<any>(`${base(orgId)}/agency-collections`, { params: {
+    ...filter,
+    page,
+    pageSize,
+  } }), {
     ...filter,
     page,
     pageSize,

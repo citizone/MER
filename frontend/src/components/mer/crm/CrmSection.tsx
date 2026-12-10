@@ -1066,9 +1066,9 @@ function WinbackSection() {
     setError(null);
     setNotice(null);
     try {
-      const sent = await runWinbackCampaign(orgId, campaign.id);
+      const result = await runWinbackCampaign(orgId, campaign.id);
       setNotice(
-        `Đã chạy chiến dịch "${campaign.name}": gửi ${sent.length} lượt tiếp cận mới.`
+        `Đã chạy chiến dịch "${campaign.name}": gửi ${result.sent} lượt tiếp cận mới.`
       );
       setOutreachCampaign(campaign.id);
       setOutPage(1);
