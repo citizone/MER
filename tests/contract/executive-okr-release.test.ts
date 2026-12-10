@@ -555,7 +555,7 @@ test("USR-09 verify-credentials: success, constant-shape failure, lockout and au
 	assert.equal(ok.account.email, "buyer@example.com");
 	assert.equal(ok.mfaRequired, false);
 
-	// Owner accounts must still pass the TOTP challenge afterwards.
+	// Owner accounts may skip MFA enrolment by default.
 	const invited = s.accounts.inviteStaff(T, {
 		email: "owner@example.com",
 		displayName: "Owner",
@@ -566,7 +566,7 @@ test("USR-09 verify-credentials: success, constant-shape failure, lockout and au
 		email: "owner@example.com",
 		password: "Own3r!Passw0rd",
 	});
-	assert.equal(ownerOk.mfaRequired, true);
+	assert.equal(ownerOk.mfaRequired, false);
 	assert.equal(ownerOk.mfaEnabled, false);
 
 	// Wrong password and unknown email are indistinguishable.

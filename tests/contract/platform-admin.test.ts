@@ -70,14 +70,14 @@ test("CORE-01: provisioning creates the tenant, seeds branding, and the owner ca
 	assert.equal(result.initialCredentials.email, "owner@abc.example");
 	assert.ok(result.initialCredentials.password.length >= 10);
 	// The generated credentials work through the USR-09 sign-in check,
-	// and the first owner carries the owner role (MFA still required).
+	// and the first owner carries the owner role (MFA enrolment optional).
 	const verified = s.accounts.verifyCredentials(result.tenant.id, {
 		email: "owner@abc.example",
 		password: result.initialCredentials.password,
 	});
 	assert.equal(verified.credentialsVerified, true);
 	assert.deepEqual(verified.roles, ["owner"]);
-	assert.equal(verified.mfaRequired, true);
+	assert.equal(verified.mfaRequired, false);
 	// Seeded default branding/settings are readable from both sides.
 	const branding = s.platform.getBranding(ADMIN, result.tenant.id);
 	assert.equal(branding.appName, "Cua hang ABC");

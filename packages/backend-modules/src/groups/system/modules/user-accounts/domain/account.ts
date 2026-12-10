@@ -34,11 +34,36 @@ export const ROLE_PERMISSIONS: Record<RoleName, readonly string[]> = {
 	customer: [],
 };
 
-/** Roles that must complete MFA enrolment before a session is issued (USR-05). */
+/** Roles eligible for mandatory MFA enrolment (USR-05). */
 export const MFA_REQUIRED_ROLES: readonly RoleName[] = ["owner", "admin"];
 
 export function roleRequiresMfa(role: RoleName): boolean {
 	return MFA_REQUIRED_ROLES.includes(role);
+}
+
+/**
+ * MFA enrolment is OPTIONAL by default: an owner/admin who has not
+ * enrolled yet may skip the enrolment step and sign in with just
+ * email + password (they can enrol later from account settings).
+ * Set MER_MFA_ENROLLMENT_REQUIRED=true on the server to restore the
+ * old behaviour where enrolment blocks the first session. Accounts
+ * that HAVE enrolled always face the TOTP challenge either way —
+ * this switch only governs the not-yet-enrolled enrolment step.
+ */
+export function mfaEnrollmentEnforced(): boolean {
+	return process.env.MER_MFA_ENROLLMENT_REQUIRED === "true";
+}
+
+/** True only when enrolment must block sign-in for this account. */
+export function mfaEnrollmentPending(account: {
+	roles: readonly RoleName[];
+	mfa: { enabled: boolean };
+}): boolean {
+	return (
+		mfaEnrollmentEnforced() &&
+		account.roles.some(roleRequiresMfa) &&
+		!account.mfa.enabled
+	);
 }
 
 export function permissionsForRoles(roles: readonly RoleName[]): string[] {
@@ -293,7 +318,7 @@ export function toAccountView(account: UserAccount): AccountView {
 			? [...account.activeJobRoles]
 			: undefined,
 		permissions: [...account.permissions],
-		mfaRequired: account.mfaRequired,
+		mfaRequired: mfaEnrollmentPending(account),
 		mfaEnabled: account.mfa.enabled,
 		profile: copyProfile(account.profile),
 		emailVerifiedAt: account.emailVerifiedAt,

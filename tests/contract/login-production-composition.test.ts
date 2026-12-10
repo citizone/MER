@@ -375,7 +375,7 @@ test("login: wrong password is 401 INVALID_CREDENTIALS, not a 500", async () => 
 	assert.equal(res.headers["x-request-id"], body.error?.requestId);
 });
 
-test("login: the bootstrap owner reaches the MFA branch", async () => {
+test("login: the bootstrap owner skips MFA enrolment by default", async () => {
 	const res = await callHttp(port, {
 		method: "POST",
 		path: loginPath(),
@@ -394,9 +394,9 @@ test("login: the bootstrap owner reaches the MFA branch", async () => {
 		};
 	};
 	assert.equal(body.data?.credentialsVerified, true);
-	// Owner role forces MFA and enrolment has not happened yet:
-	// this is the branch the admin console continues from.
-	assert.equal(body.data?.mfaRequired, true);
+	// Enrolment is optional by default: the unenrolled owner goes
+	// straight to opening a session, no TOTP step in between.
+	assert.equal(body.data?.mfaRequired, false);
 	assert.equal(body.data?.mfaEnabled, false);
 	assert.equal(body.data?.account?.email, ADMIN_EMAIL);
 });

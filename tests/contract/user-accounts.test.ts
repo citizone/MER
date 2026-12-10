@@ -149,7 +149,9 @@ test("merging a duplicate keeps the primary identity and unions roles", () => {
 	assert.equal(closedDuplicate.mergedIntoId, primaryId);
 });
 
-test("owner/admin roles require MFA before sessions; TOTP and recovery codes verify correctly", () => {
+test("MER_MFA_ENROLLMENT_REQUIRED=true: owner/admin must enrol MFA before sessions; TOTP and recovery codes verify correctly", () => {
+	process.env.MER_MFA_ENROLLMENT_REQUIRED = "true";
+	try {
 	const { service } = makeService();
 	const accountId = activeStaff(service);
 	const assigned = service.assignRole(
@@ -202,6 +204,26 @@ test("owner/admin roles require MFA before sessions; TOTP and recovery codes ver
 		service.verifyMfaChallenge(TENANT_A, accountId, recovery),
 		false,
 		"recovery codes are single-use",
+	);
+	} finally {
+		delete process.env.MER_MFA_ENROLLMENT_REQUIRED;
+	}
+});
+
+test("default: unenrolled owner/admin may skip MFA enrolment and open a session", () => {
+	delete process.env.MER_MFA_ENROLLMENT_REQUIRED;
+	const { service } = makeService();
+	const accountId = activeStaff(service);
+	const assigned = service.assignRole(
+		TENANT_A,
+		accountId,
+		"admin",
+		"owner-1",
+	);
+	assert.equal(assigned.mfaRequired, false);
+	assert.equal(assigned.mfaEnabled, false);
+	assert.ok(
+		service.createSession(TENANT_A, accountId, { deviceLabel: "x" }).id,
 	);
 });
 

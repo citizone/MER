@@ -100,7 +100,7 @@ test("bootstrap: creates the first org and owner; the env password signs in (USR
 	});
 	assert.equal(verified.credentialsVerified, true);
 	assert.deepEqual(verified.roles, ["owner"]);
-	assert.equal(verified.mfaRequired, true);
+	assert.equal(verified.mfaRequired, false);
 	// Output carries the org id and the admin email — never a password.
 	const output = s.logLines.join("\n");
 	assert.ok(output.includes(tenant.id));

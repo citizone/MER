@@ -145,22 +145,21 @@ test("auth bridge: login chain issues a guard-accepted API token; logout revokes
 	const { db, accounts, guard } = makeStack();
 	const accountId = makeOwner(accounts);
 
-	// Credentials verify, but the owner role must enrol MFA first.
+	// Credentials verify; MFA enrolment is optional by default, so the
+	// unenrolled owner is not forced into the enrolment step.
 	const first = accounts.verifyCredentials(TENANT, {
 		email: "owner@mer.example",
 		password: PASSWORD,
 	});
 	assert.equal(first.credentialsVerified, true);
-	assert.equal(first.mfaRequired, true);
+	assert.equal(first.mfaRequired, false);
 	assert.equal(first.mfaEnabled, false);
 
-	// The sync issuance gate refuses while enrolment is pending.
-	await assert.rejects(
-		accounts.openSession(TENANT, accountId, { deviceLabel: "web" }),
-		(error: unknown) =>
-			error instanceof Error &&
-			(error as { code?: string }).code === "MFA_REQUIRED",
-	);
+	// Skipping enrolment still opens a session (enrol later instead).
+	const skipped = await accounts.openSession(TENANT, accountId, {
+		deviceLabel: "web",
+	});
+	assert.ok(skipped.apiToken);
 
 	// Enrol + confirm TOTP, then verify credentials again.
 	const { secret } = accounts.enrollMfa(TENANT, accountId);
@@ -189,8 +188,11 @@ test("auth bridge: login chain issues a guard-accepted API token; logout revokes
 		deviceLabel: "web",
 	});
 	assert.match(session.apiToken, /^[0-9a-f]{64}$/);
-	assert.equal(db.rows.size, 1);
-	const [row] = [...db.rows.values()];
+	// Two bridged rows: the skipped-enrolment session plus this one.
+	assert.equal(db.rows.size, 2);
+	const row = [...db.rows.values()].find(
+		(candidate) => candidate.token_hash === session.apiTokenHash,
+	);
 	assert.equal(row?.tenant_id, TENANT);
 	assert.ok(row?.permissions.includes("user-accounts.read"));
 	assert.ok(session.apiTokenHash !== undefined);
@@ -236,9 +238,10 @@ test("auth bridge: login chain issues a guard-accepted API token; logout revokes
 		isUnauthorized,
 	);
 
-	// Logout deletes the bridged row; the same token is now rejected.
+	// Logout deletes this session's bridged row (the earlier
+	// skipped-enrolment session remains); the token is now rejected.
 	await accounts.closeSession(TENANT, accountId, session.id);
-	assert.equal(db.rows.size, 0);
+	assert.equal(db.rows.size, 1);
 	await assert.rejects(
 		guard.canActivate(
 			makeContext(readHandler, { authorization: bearer, orgId: TENANT }),

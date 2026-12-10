@@ -15,6 +15,7 @@ import {
 	copyProfile,
 	emptyProfile,
 	isJobRoleName,
+	mfaEnrollmentPending,
 	permissionsForAccount,
 	permissionsForJobRoles,
 	roleRequiresMfa,
@@ -222,8 +223,7 @@ export class UserAccountsService {
 			account.jobRoles ?? [],
 			account.activeJobRoles,
 		);
-		account.mfaRequired =
-			account.roles.some(roleRequiresMfa) && !account.mfa.enabled;
+		account.mfaRequired = mfaEnrollmentPending(account);
 	}
 
 	private createAccount(input: {
@@ -621,12 +621,12 @@ export class UserAccountsService {
 		account.updatedAt = now;
 		this.store.saveAccount(account);
 		this.emit(account.id, "user-account.login_succeeded", account, {
-			mfaRequired: account.mfaRequired,
+			mfaRequired: mfaEnrollmentPending(account),
 		});
 		return {
 			account: toAccountView(account),
 			credentialsVerified: true,
-			mfaRequired: account.mfaRequired,
+			mfaRequired: mfaEnrollmentPending(account),
 			mfaEnabled: account.mfa.enabled,
 			roles: [...account.roles],
 			jobRoles: [...(account.jobRoles ?? [])],
@@ -1038,7 +1038,9 @@ export class UserAccountsService {
 		return false;
 	}
 
-	/** USR-06: open a session for an active account; MFA-required roles must be enrolled. */
+	/** USR-06: open a session for an active account. Enrolment only
+	 * blocks this when MER_MFA_ENROLLMENT_REQUIRED=true; by default an
+	 * unenrolled owner/admin may skip enrolment and sign in. */
 	createSession(
 		tenantId: string,
 		accountId: string,
@@ -1051,7 +1053,7 @@ export class UserAccountsService {
 				"Only active accounts can open sessions",
 				403,
 			);
-		if (account.mfaRequired) {
+		if (mfaEnrollmentPending(account)) {
 			throw new ApiError(
 				"MFA_REQUIRED",
 				"This role requires MFA enrolment before a session can be issued",
