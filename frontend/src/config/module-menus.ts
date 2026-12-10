@@ -276,7 +276,7 @@ export const MODULE_MENUS: ModuleMenu[] = [
     "submenus": [
       {
         "id": "trace-package",
-        "label": "trace-package",
+        "label": "Gói truy vết",
         "kind": "functions",
         "path": "/modules/audit-activity/trace-package",
         "endpoints": [
@@ -619,7 +619,7 @@ export const MODULE_MENUS: ModuleMenu[] = [
       },
       {
         "id": "job-roles",
-        "label": "job-roles",
+        "label": "Vai trò công việc",
         "kind": "functions",
         "path": "/modules/user-accounts/job-roles",
         "endpoints": [
@@ -655,7 +655,7 @@ export const MODULE_MENUS: ModuleMenu[] = [
       },
       {
         "id": "role-templates",
-        "label": "role-templates",
+        "label": "Mẫu vai trò",
         "kind": "functions",
         "path": "/modules/user-accounts/role-templates",
         "endpoints": [
@@ -668,7 +668,7 @@ export const MODULE_MENUS: ModuleMenu[] = [
       },
       {
         "id": "permissions",
-        "label": "permissions",
+        "label": "Quyền",
         "kind": "functions",
         "path": "/modules/user-accounts/permissions",
         "endpoints": [
@@ -870,7 +870,7 @@ export const MODULE_MENUS: ModuleMenu[] = [
       },
       {
         "id": "bulk-metadata",
-        "label": "bulk-metadata",
+        "label": "Metadata hàng loạt",
         "kind": "functions",
         "path": "/modules/product-seo/bulk-metadata",
         "endpoints": [
@@ -883,7 +883,7 @@ export const MODULE_MENUS: ModuleMenu[] = [
       },
       {
         "id": "traffic-alerts",
-        "label": "traffic-alerts",
+        "label": "Cảnh báo lưu lượng",
         "kind": "functions",
         "path": "/modules/product-seo/traffic-alerts",
         "endpoints": [
@@ -896,7 +896,7 @@ export const MODULE_MENUS: ModuleMenu[] = [
       },
       {
         "id": "feed-auto-fix",
-        "label": "feed-auto-fix",
+        "label": "Tự sửa feed",
         "kind": "functions",
         "path": "/modules/product-seo/feed-auto-fix",
         "endpoints": [
@@ -1120,7 +1120,7 @@ export const MODULE_MENUS: ModuleMenu[] = [
       },
       {
         "id": "replenishment-suggestions",
-        "label": "replenishment-suggestions",
+        "label": "Gợi ý bổ sung hàng",
         "kind": "functions",
         "path": "/modules/catalog-inventory/replenishment-suggestions",
         "endpoints": [
@@ -1418,7 +1418,7 @@ export const MODULE_MENUS: ModuleMenu[] = [
       },
       {
         "id": "chains",
-        "label": "chains",
+        "label": "Chuỗi",
         "kind": "functions",
         "path": "/modules/customer-crm/chains",
         "endpoints": [
@@ -1587,7 +1587,7 @@ export const MODULE_MENUS: ModuleMenu[] = [
       },
       {
         "id": "portal-summary",
-        "label": "portal-summary",
+        "label": "Tổng quan cổng nhà cung cấp",
         "kind": "functions",
         "path": "/modules/customer-self-service/portal-summary",
         "endpoints": [
@@ -1600,7 +1600,7 @@ export const MODULE_MENUS: ModuleMenu[] = [
       },
       {
         "id": "reorders",
-        "label": "reorders",
+        "label": "Đặt hàng lại",
         "kind": "functions",
         "path": "/modules/customer-self-service/reorders",
         "endpoints": [
@@ -1618,7 +1618,7 @@ export const MODULE_MENUS: ModuleMenu[] = [
       },
       {
         "id": "wallet",
-        "label": "wallet",
+        "label": "Ví",
         "kind": "functions",
         "path": "/modules/customer-self-service/wallet",
         "endpoints": [
@@ -1721,7 +1721,7 @@ export const MODULE_MENUS: ModuleMenu[] = [
       },
       {
         "id": "digests",
-        "label": "digests",
+        "label": "Bản tổng hợp",
         "kind": "functions",
         "path": "/modules/reporting-alerts/digests",
         "endpoints": [
@@ -1739,7 +1739,7 @@ export const MODULE_MENUS: ModuleMenu[] = [
       },
       {
         "id": "alert-tasks",
-        "label": "alert-tasks",
+        "label": "Việc cảnh báo",
         "kind": "functions",
         "path": "/modules/reporting-alerts/alert-tasks",
         "endpoints": [
@@ -1757,7 +1757,7 @@ export const MODULE_MENUS: ModuleMenu[] = [
       },
       {
         "id": "revenue",
-        "label": "revenue",
+        "label": "Doanh thu",
         "kind": "functions",
         "path": "/modules/reporting-alerts/revenue",
         "endpoints": [
@@ -2212,7 +2212,7 @@ export const MODULE_MENUS: ModuleMenu[] = [
       },
       {
         "id": "build-orders",
-        "label": "build-orders",
+        "label": "Đơn lắp ráp",
         "kind": "functions",
         "path": "/modules/pos-sales/build-orders",
         "endpoints": [
@@ -2317,7 +2317,7 @@ export const MODULE_MENUS: ModuleMenu[] = [
       },
       {
         "id": "health-check",
-        "label": "health-check",
+        "label": "Kiểm tra sức khoẻ",
         "kind": "functions",
         "path": "/modules/accounting/health-check",
         "endpoints": [
@@ -2463,7 +2463,7 @@ export const MODULE_MENUS: ModuleMenu[] = [
       },
       {
         "id": "quotes",
-        "label": "quotes",
+        "label": "Báo giá",
         "kind": "functions",
         "path": "/modules/purchasing/quotes",
         "endpoints": [
@@ -2486,7 +2486,7 @@ export const MODULE_MENUS: ModuleMenu[] = [
       },
       {
         "id": "price-alerts",
-        "label": "price-alerts",
+        "label": "Cảnh báo giá",
         "kind": "functions",
         "path": "/modules/purchasing/price-alerts",
         "endpoints": [
@@ -2660,7 +2660,7 @@ export const MODULE_MENUS: ModuleMenu[] = [
       },
       {
         "id": "payment-schedule",
-        "label": "payment-schedule",
+        "label": "Lịch thanh toán",
         "kind": "functions",
         "path": "/modules/supplier-portal/payment-schedule",
         "endpoints": [
@@ -2819,7 +2819,7 @@ export const MODULE_MENUS: ModuleMenu[] = [
       },
       {
         "id": "pick-waves",
-        "label": "pick-waves",
+        "label": "Đợt lấy hàng (pick wave)",
         "kind": "functions",
         "path": "/modules/advanced-warehouse/pick-waves",
         "endpoints": [
@@ -2837,7 +2837,7 @@ export const MODULE_MENUS: ModuleMenu[] = [
       },
       {
         "id": "fefo-promotions",
-        "label": "fefo-promotions",
+        "label": "Khuyến mãi FEFO",
         "kind": "functions",
         "path": "/modules/advanced-warehouse/fefo-promotions",
         "endpoints": [
@@ -2850,7 +2850,7 @@ export const MODULE_MENUS: ModuleMenu[] = [
       },
       {
         "id": "cycle-counts",
-        "label": "cycle-counts",
+        "label": "Kiểm kê luân phiên",
         "kind": "functions",
         "path": "/modules/advanced-warehouse/cycle-counts",
         "endpoints": [
@@ -3149,7 +3149,7 @@ export const MODULE_MENUS: ModuleMenu[] = [
       },
       {
         "id": "cashflow-forecast",
-        "label": "cashflow-forecast",
+        "label": "Dự báo dòng tiền",
         "kind": "functions",
         "path": "/modules/finance-receivables/cashflow-forecast",
         "endpoints": [
@@ -3162,7 +3162,7 @@ export const MODULE_MENUS: ModuleMenu[] = [
       },
       {
         "id": "omnichannel",
-        "label": "omnichannel",
+        "label": "Đa kênh",
         "kind": "functions",
         "path": "/modules/finance-receivables/omnichannel",
         "endpoints": [
@@ -3482,7 +3482,7 @@ export const MODULE_MENUS: ModuleMenu[] = [
       },
       {
         "id": "dealer",
-        "label": "dealer",
+        "label": "Đại lý",
         "kind": "functions",
         "path": "/modules/b2b-sales/dealer",
         "endpoints": [
@@ -3988,7 +3988,7 @@ export const MODULE_MENUS: ModuleMenu[] = [
       },
       {
         "id": "kpi",
-        "label": "kpi",
+        "label": "KPI",
         "kind": "functions",
         "path": "/modules/performance/kpi",
         "endpoints": [
@@ -4019,7 +4019,7 @@ export const MODULE_MENUS: ModuleMenu[] = [
       },
       {
         "id": "quick-assessments",
-        "label": "quick-assessments",
+        "label": "Đánh giá nhanh",
         "kind": "functions",
         "path": "/modules/performance/quick-assessments",
         "endpoints": [
@@ -4037,7 +4037,7 @@ export const MODULE_MENUS: ModuleMenu[] = [
       },
       {
         "id": "improvement-plans",
-        "label": "improvement-plans",
+        "label": "Kế hoạch cải tiến",
         "kind": "functions",
         "path": "/modules/performance/improvement-plans",
         "endpoints": [
@@ -4242,7 +4242,7 @@ export const MODULE_MENUS: ModuleMenu[] = [
       },
       {
         "id": "templates",
-        "label": "templates",
+        "label": "Mẫu",
         "kind": "functions",
         "path": "/modules/projects-tasks/templates",
         "endpoints": [
@@ -4270,7 +4270,7 @@ export const MODULE_MENUS: ModuleMenu[] = [
       },
       {
         "id": "timers",
-        "label": "timers",
+        "label": "Bộ hẹn giờ",
         "kind": "functions",
         "path": "/modules/projects-tasks/timers",
         "endpoints": [
@@ -4374,7 +4374,7 @@ export const MODULE_MENUS: ModuleMenu[] = [
       },
       {
         "id": "approval-inbox",
-        "label": "approval-inbox",
+        "label": "Hộp thư phê duyệt",
         "kind": "functions",
         "path": "/modules/documents-approvals/approval-inbox",
         "endpoints": [
@@ -4387,7 +4387,7 @@ export const MODULE_MENUS: ModuleMenu[] = [
       },
       {
         "id": "signing-batches",
-        "label": "signing-batches",
+        "label": "Đợt ký số",
         "kind": "functions",
         "path": "/modules/documents-approvals/signing-batches",
         "endpoints": [
@@ -4410,7 +4410,7 @@ export const MODULE_MENUS: ModuleMenu[] = [
       },
       {
         "id": "ocr-jobs",
-        "label": "ocr-jobs",
+        "label": "Tác vụ OCR",
         "kind": "functions",
         "path": "/modules/documents-approvals/ocr-jobs",
         "endpoints": [
@@ -4520,7 +4520,7 @@ export const MODULE_MENUS: ModuleMenu[] = [
       },
       {
         "id": "consolidated-realtime",
-        "label": "consolidated-realtime",
+        "label": "Hợp nhất thời gian thực",
         "kind": "functions",
         "path": "/modules/multi-company/consolidated-realtime",
         "endpoints": [
@@ -4533,7 +4533,7 @@ export const MODULE_MENUS: ModuleMenu[] = [
       },
       {
         "id": "intercompany-matching",
-        "label": "intercompany-matching",
+        "label": "Đối chiếu liên công ty",
         "kind": "functions",
         "path": "/modules/multi-company/intercompany-matching",
         "endpoints": [
@@ -4546,7 +4546,7 @@ export const MODULE_MENUS: ModuleMenu[] = [
       },
       {
         "id": "accountant-grants",
-        "label": "accountant-grants",
+        "label": "Cấp quyền kế toán",
         "kind": "functions",
         "path": "/modules/multi-company/accountant-grants",
         "endpoints": [
@@ -4569,7 +4569,7 @@ export const MODULE_MENUS: ModuleMenu[] = [
       },
       {
         "id": "accountant-portfolio",
-        "label": "accountant-portfolio",
+        "label": "Danh mục kế toán phụ trách",
         "kind": "functions",
         "path": "/modules/multi-company/accountant-portfolio",
         "endpoints": [
@@ -4640,7 +4640,7 @@ export const MODULE_MENUS: ModuleMenu[] = [
       },
       {
         "id": "fnb",
-        "label": "fnb",
+        "label": "F&B",
         "kind": "functions",
         "path": "/modules/services-booking/fnb",
         "endpoints": [
@@ -4658,7 +4658,7 @@ export const MODULE_MENUS: ModuleMenu[] = [
       },
       {
         "id": "booking-links",
-        "label": "booking-links",
+        "label": "Liên kết đặt lịch",
         "kind": "functions",
         "path": "/modules/services-booking/booking-links",
         "endpoints": [
@@ -4676,7 +4676,7 @@ export const MODULE_MENUS: ModuleMenu[] = [
       },
       {
         "id": "treatment-cards",
-        "label": "treatment-cards",
+        "label": "Thẻ liệu trình",
         "kind": "functions",
         "path": "/modules/services-booking/treatment-cards",
         "endpoints": [
@@ -4699,7 +4699,7 @@ export const MODULE_MENUS: ModuleMenu[] = [
       },
       {
         "id": "commissions",
-        "label": "commissions",
+        "label": "Hoa hồng",
         "kind": "functions",
         "path": "/modules/services-booking/commissions",
         "endpoints": [
@@ -4964,7 +4964,7 @@ export const MODULE_MENUS: ModuleMenu[] = [
       },
       {
         "id": "bom-explosion",
-        "label": "bom-explosion",
+        "label": "Phân rã định mức (BOM)",
         "kind": "functions",
         "path": "/modules/manufacturing-quality/bom-explosion",
         "endpoints": [
@@ -4977,7 +4977,7 @@ export const MODULE_MENUS: ModuleMenu[] = [
       },
       {
         "id": "production-plan",
-        "label": "production-plan",
+        "label": "Kế hoạch sản xuất",
         "kind": "functions",
         "path": "/modules/manufacturing-quality/production-plan",
         "endpoints": [
@@ -4990,7 +4990,7 @@ export const MODULE_MENUS: ModuleMenu[] = [
       },
       {
         "id": "lot-traces",
-        "label": "lot-traces",
+        "label": "Truy vết lô",
         "kind": "functions",
         "path": "/modules/manufacturing-quality/lot-traces",
         "endpoints": [
@@ -5168,7 +5168,7 @@ export const MODULE_MENUS: ModuleMenu[] = [
       },
       {
         "id": "idle",
-        "label": "idle",
+        "label": "Thời gian chờ",
         "kind": "functions",
         "path": "/modules/assets-maintenance/idle",
         "endpoints": [
@@ -5181,7 +5181,7 @@ export const MODULE_MENUS: ModuleMenu[] = [
       },
       {
         "id": "depreciation-journal-proposals",
-        "label": "depreciation-journal-proposals",
+        "label": "Đề xuất bút toán khấu hao",
         "kind": "functions",
         "path": "/modules/assets-maintenance/depreciation-journal-proposals",
         "endpoints": [
@@ -5280,7 +5280,7 @@ export const MODULE_MENUS: ModuleMenu[] = [
       },
       {
         "id": "failure-alerts",
-        "label": "failure-alerts",
+        "label": "Cảnh báo hỏng hóc",
         "kind": "functions",
         "path": "/modules/delivery-cod/failure-alerts",
         "endpoints": [
@@ -5481,7 +5481,7 @@ export const MODULE_MENUS: ModuleMenu[] = [
       },
       {
         "id": "carrier-comparison",
-        "label": "carrier-comparison",
+        "label": "So sánh hãng vận chuyển",
         "kind": "functions",
         "path": "/modules/logistics-fulfilment/carrier-comparison",
         "endpoints": [
@@ -5494,7 +5494,7 @@ export const MODULE_MENUS: ModuleMenu[] = [
       },
       {
         "id": "late-risk",
-        "label": "late-risk",
+        "label": "Rủi ro giao trễ",
         "kind": "functions",
         "path": "/modules/logistics-fulfilment/late-risk",
         "endpoints": [
@@ -5507,7 +5507,7 @@ export const MODULE_MENUS: ModuleMenu[] = [
       },
       {
         "id": "customer-notices",
-        "label": "customer-notices",
+        "label": "Thông báo khách hàng",
         "kind": "functions",
         "path": "/modules/logistics-fulfilment/customer-notices",
         "endpoints": [
@@ -5823,7 +5823,7 @@ export const MODULE_MENUS: ModuleMenu[] = [
       },
       {
         "id": "journeys",
-        "label": "journeys",
+        "label": "Hành trình khách hàng",
         "kind": "functions",
         "path": "/modules/marketing-automation/journeys",
         "endpoints": [
@@ -5851,7 +5851,7 @@ export const MODULE_MENUS: ModuleMenu[] = [
       },
       {
         "id": "messages",
-        "label": "messages",
+        "label": "Tin nhắn",
         "kind": "functions",
         "path": "/modules/marketing-automation/messages",
         "endpoints": [
@@ -5869,7 +5869,7 @@ export const MODULE_MENUS: ModuleMenu[] = [
       },
       {
         "id": "personal-offers",
-        "label": "personal-offers",
+        "label": "Ưu đãi cá nhân hoá",
         "kind": "functions",
         "path": "/modules/marketing-automation/personal-offers",
         "endpoints": [
@@ -6068,7 +6068,7 @@ export const MODULE_MENUS: ModuleMenu[] = [
       },
       {
         "id": "integrations",
-        "label": "integrations",
+        "label": "Tích hợp",
         "kind": "functions",
         "path": "/modules/support-warranty/integrations",
         "endpoints": [
@@ -6081,7 +6081,7 @@ export const MODULE_MENUS: ModuleMenu[] = [
       },
       {
         "id": "reply-suggestions",
-        "label": "reply-suggestions",
+        "label": "Gợi ý trả lời",
         "kind": "functions",
         "path": "/modules/support-warranty/reply-suggestions",
         "endpoints": [
@@ -6094,7 +6094,7 @@ export const MODULE_MENUS: ModuleMenu[] = [
       },
       {
         "id": "sla-alerts",
-        "label": "sla-alerts",
+        "label": "Cảnh báo SLA",
         "kind": "functions",
         "path": "/modules/support-warranty/sla-alerts",
         "endpoints": [
@@ -6107,7 +6107,7 @@ export const MODULE_MENUS: ModuleMenu[] = [
       },
       {
         "id": "surveys",
-        "label": "surveys",
+        "label": "Khảo sát",
         "kind": "functions",
         "path": "/modules/support-warranty/surveys",
         "endpoints": [
@@ -6404,7 +6404,7 @@ export const MODULE_MENUS: ModuleMenu[] = [
       },
       {
         "id": "variants",
-        "label": "variants",
+        "label": "Biến thể",
         "kind": "functions",
         "path": "/modules/product-pim/variants",
         "endpoints": [
@@ -6635,7 +6635,7 @@ export const MODULE_MENUS: ModuleMenu[] = [
       },
       {
         "id": "starter-kit",
-        "label": "starter-kit",
+        "label": "Bộ khởi đầu",
         "kind": "functions",
         "path": "/modules/industry-packs/starter-kit",
         "endpoints": [
@@ -6648,7 +6648,7 @@ export const MODULE_MENUS: ModuleMenu[] = [
       },
       {
         "id": "templates",
-        "label": "templates",
+        "label": "Mẫu",
         "kind": "functions",
         "path": "/modules/industry-packs/templates",
         "endpoints": [
@@ -6661,7 +6661,7 @@ export const MODULE_MENUS: ModuleMenu[] = [
       },
       {
         "id": "import-preview",
-        "label": "import-preview",
+        "label": "Xem trước nhập dữ liệu",
         "kind": "functions",
         "path": "/modules/industry-packs/import-preview",
         "endpoints": [
@@ -6679,7 +6679,7 @@ export const MODULE_MENUS: ModuleMenu[] = [
       },
       {
         "id": "upgrade-suggestions",
-        "label": "upgrade-suggestions",
+        "label": "Gợi ý nâng cấp",
         "kind": "functions",
         "path": "/modules/industry-packs/upgrade-suggestions",
         "endpoints": [
@@ -6692,7 +6692,7 @@ export const MODULE_MENUS: ModuleMenu[] = [
       },
       {
         "id": "features",
-        "label": "features",
+        "label": "Tính năng",
         "kind": "functions",
         "path": "/modules/industry-packs/features",
         "endpoints": [
@@ -6746,7 +6746,7 @@ export const MODULE_MENUS: ModuleMenu[] = [
     "submenus": [
       {
         "id": "templates",
-        "label": "templates",
+        "label": "Mẫu",
         "kind": "functions",
         "path": "/modules/automation-api/templates",
         "endpoints": [
@@ -6769,7 +6769,7 @@ export const MODULE_MENUS: ModuleMenu[] = [
       },
       {
         "id": "partner-events",
-        "label": "partner-events",
+        "label": "Sự kiện đối tác",
         "kind": "functions",
         "path": "/modules/automation-api/partner-events",
         "endpoints": [
@@ -6782,7 +6782,7 @@ export const MODULE_MENUS: ModuleMenu[] = [
       },
       {
         "id": "partner-subscriptions",
-        "label": "partner-subscriptions",
+        "label": "Đăng ký đối tác",
         "kind": "functions",
         "path": "/modules/automation-api/partner-subscriptions",
         "endpoints": [
@@ -7515,7 +7515,7 @@ export const MODULE_MENUS: ModuleMenu[] = [
       },
       {
         "id": "kpi-sync",
-        "label": "kpi-sync",
+        "label": "Đồng bộ KPI",
         "kind": "functions",
         "path": "/modules/strategy-okr/kpi-sync",
         "endpoints": [
@@ -7664,7 +7664,7 @@ export const MODULE_MENUS: ModuleMenu[] = [
       },
       {
         "id": "digest",
-        "label": "digest",
+        "label": "Tổng hợp",
         "kind": "functions",
         "path": "/modules/executive-workspace/digest",
         "endpoints": [
@@ -7690,7 +7690,7 @@ export const MODULE_MENUS: ModuleMenu[] = [
       },
       {
         "id": "prioritized-inbox",
-        "label": "prioritized-inbox",
+        "label": "Hộp thư ưu tiên",
         "kind": "functions",
         "path": "/modules/executive-workspace/prioritized-inbox",
         "endpoints": [
@@ -7927,7 +7927,7 @@ export const MODULE_MENUS: ModuleMenu[] = [
       },
       {
         "id": "support-sessions",
-        "label": "support-sessions",
+        "label": "Phiên hỗ trợ",
         "kind": "functions",
         "path": "/modules/platform-admin/support-sessions",
         "endpoints": [
@@ -8218,7 +8218,7 @@ export const MODULE_MENUS: ModuleMenu[] = [
       },
       {
         "id": "health",
-        "label": "health",
+        "label": "Sức khoẻ hệ thống",
         "kind": "functions",
         "path": "/modules/platform-seo/health",
         "endpoints": [
@@ -8251,7 +8251,7 @@ export const MODULE_MENUS: ModuleMenu[] = [
       },
       {
         "id": "pages",
-        "label": "pages",
+        "label": "Trang",
         "kind": "functions",
         "path": "/modules/platform-seo/pages",
         "endpoints": [
@@ -9093,8 +9093,8 @@ export const MODULE_MENUS: ModuleMenu[] = [
   },
   {
     "slug": "platform-core",
-    "title": "platform-core",
-    "icon": "ri-apps-2-line",
+    "title": "Lõi nền tảng",
+    "icon": "ri-cpu-line",
     "group": "system",
     "apiBase": "/orgs/:orgId/platform-core",
     "routeCount": 18,
@@ -9124,7 +9124,7 @@ export const MODULE_MENUS: ModuleMenu[] = [
       },
       {
         "id": "resolve",
-        "label": "resolve",
+        "label": "Phân giải",
         "kind": "functions",
         "path": "/modules/platform-core/resolve",
         "endpoints": [
@@ -9137,7 +9137,7 @@ export const MODULE_MENUS: ModuleMenu[] = [
       },
       {
         "id": "site-modules",
-        "label": "site-modules",
+        "label": "Module của website",
         "kind": "functions",
         "path": "/modules/platform-core/site-modules",
         "endpoints": [
@@ -9150,7 +9150,7 @@ export const MODULE_MENUS: ModuleMenu[] = [
       },
       {
         "id": "history",
-        "label": "history",
+        "label": "Lịch sử",
         "kind": "functions",
         "path": "/modules/platform-core/history",
         "endpoints": [
@@ -9163,7 +9163,7 @@ export const MODULE_MENUS: ModuleMenu[] = [
       },
       {
         "id": "enable",
-        "label": "enable",
+        "label": "Bật module",
         "kind": "functions",
         "path": "/modules/platform-core/enable",
         "endpoints": [
@@ -9176,7 +9176,7 @@ export const MODULE_MENUS: ModuleMenu[] = [
       },
       {
         "id": "lifecycle",
-        "label": "lifecycle",
+        "label": "Vòng đời",
         "kind": "functions",
         "path": "/modules/platform-core/lifecycle",
         "endpoints": [
@@ -9209,7 +9209,7 @@ export const MODULE_MENUS: ModuleMenu[] = [
       },
       {
         "id": "config",
-        "label": "config",
+        "label": "Cấu hình",
         "kind": "functions",
         "path": "/modules/platform-core/config",
         "endpoints": [
@@ -9227,7 +9227,7 @@ export const MODULE_MENUS: ModuleMenu[] = [
       },
       {
         "id": "flags",
-        "label": "flags",
+        "label": "Cờ tính năng",
         "kind": "functions",
         "path": "/modules/platform-core/flags",
         "endpoints": [
@@ -9257,15 +9257,15 @@ export const MODULE_MENUS: ModuleMenu[] = [
   },
   {
     "slug": "site-builder",
-    "title": "site-builder",
-    "icon": "ri-apps-2-line",
+    "title": "Dựng website",
+    "icon": "ri-layout-masonry-line",
     "group": "system",
     "apiBase": "/orgs/:orgId/site-builder",
     "routeCount": 10,
     "submenus": [
       {
         "id": "sites",
-        "label": "sites",
+        "label": "Website",
         "kind": "functions",
         "path": "/modules/site-builder/sites",
         "endpoints": [
@@ -9333,15 +9333,15 @@ export const MODULE_MENUS: ModuleMenu[] = [
   },
   {
     "slug": "content-cms",
-    "title": "content-cms",
-    "icon": "ri-apps-2-line",
+    "title": "Quản trị nội dung (CMS)",
+    "icon": "ri-article-line",
     "group": "system",
     "apiBase": "/orgs/:orgId/content-cms",
     "routeCount": 8,
     "submenus": [
       {
         "id": "types",
-        "label": "types",
+        "label": "Loại nội dung",
         "kind": "functions",
         "path": "/modules/content-cms/types",
         "endpoints": [
@@ -9364,7 +9364,7 @@ export const MODULE_MENUS: ModuleMenu[] = [
       },
       {
         "id": "entries",
-        "label": "entries",
+        "label": "Mục nội dung",
         "kind": "functions",
         "path": "/modules/content-cms/entries",
         "endpoints": [
@@ -9399,15 +9399,15 @@ export const MODULE_MENUS: ModuleMenu[] = [
   },
   {
     "slug": "headless-api",
-    "title": "headless-api",
-    "icon": "ri-apps-2-line",
+    "title": "API Headless",
+    "icon": "ri-code-s-slash-line",
     "group": "system",
     "apiBase": "/orgs/:orgId/headless-api",
     "routeCount": 6,
     "submenus": [
       {
         "id": "keys",
-        "label": "keys",
+        "label": "Khoá API",
         "kind": "functions",
         "path": "/modules/headless-api/keys",
         "endpoints": [
@@ -9455,15 +9455,15 @@ export const MODULE_MENUS: ModuleMenu[] = [
   },
   {
     "slug": "website-packs",
-    "title": "website-packs",
-    "icon": "ri-apps-2-line",
+    "title": "Gói website",
+    "icon": "ri-window-line",
     "group": "system",
     "apiBase": "/orgs/:orgId/website-packs",
     "routeCount": 3,
     "submenus": [
       {
         "id": "blueprints",
-        "label": "blueprints",
+        "label": "Bản thiết kế",
         "kind": "functions",
         "path": "/modules/website-packs/blueprints",
         "endpoints": [
@@ -9481,7 +9481,7 @@ export const MODULE_MENUS: ModuleMenu[] = [
       },
       {
         "id": "provision",
-        "label": "provision",
+        "label": "Cấp phát",
         "kind": "functions",
         "path": "/modules/website-packs/provision",
         "endpoints": [
@@ -9496,15 +9496,15 @@ export const MODULE_MENUS: ModuleMenu[] = [
   },
   {
     "slug": "customization-engine",
-    "title": "customization-engine",
-    "icon": "ri-apps-2-line",
+    "title": "Động cơ tuỳ biến",
+    "icon": "ri-tools-line",
     "group": "system",
     "apiBase": "/orgs/:orgId/customization-engine",
     "routeCount": 23,
     "submenus": [
       {
         "id": "fields",
-        "label": "fields",
+        "label": "Trường dữ liệu",
         "kind": "functions",
         "path": "/modules/customization-engine/fields",
         "endpoints": [
@@ -9527,7 +9527,7 @@ export const MODULE_MENUS: ModuleMenu[] = [
       },
       {
         "id": "values",
-        "label": "values",
+        "label": "Giá trị",
         "kind": "functions",
         "path": "/modules/customization-engine/values",
         "endpoints": [
@@ -9545,7 +9545,7 @@ export const MODULE_MENUS: ModuleMenu[] = [
       },
       {
         "id": "admin-schema",
-        "label": "admin-schema",
+        "label": "Lược đồ quản trị (admin schema)",
         "kind": "functions",
         "path": "/modules/customization-engine/admin-schema",
         "endpoints": [
@@ -9558,7 +9558,7 @@ export const MODULE_MENUS: ModuleMenu[] = [
       },
       {
         "id": "export",
-        "label": "export",
+        "label": "Xuất dữ liệu",
         "kind": "functions",
         "path": "/modules/customization-engine/export",
         "endpoints": [
@@ -9571,7 +9571,7 @@ export const MODULE_MENUS: ModuleMenu[] = [
       },
       {
         "id": "merge-defaults",
-        "label": "merge-defaults",
+        "label": "Gộp cấu hình mặc định",
         "kind": "functions",
         "path": "/modules/customization-engine/merge-defaults",
         "endpoints": [
@@ -9584,7 +9584,7 @@ export const MODULE_MENUS: ModuleMenu[] = [
       },
       {
         "id": "objects",
-        "label": "objects",
+        "label": "Đối tượng dữ liệu",
         "kind": "functions",
         "path": "/modules/customization-engine/objects",
         "endpoints": [
@@ -9660,7 +9660,7 @@ export const MODULE_MENUS: ModuleMenu[] = [
       },
       {
         "id": "import",
-        "label": "import",
+        "label": "Nhập dữ liệu",
         "kind": "functions",
         "path": "/modules/customization-engine/import",
         "endpoints": [
@@ -9673,7 +9673,7 @@ export const MODULE_MENUS: ModuleMenu[] = [
       },
       {
         "id": "versions",
-        "label": "versions",
+        "label": "Phiên bản",
         "kind": "functions",
         "path": "/modules/customization-engine/versions",
         "endpoints": [
@@ -9686,7 +9686,7 @@ export const MODULE_MENUS: ModuleMenu[] = [
       },
       {
         "id": "rollback",
-        "label": "rollback",
+        "label": "Quay lui phiên bản",
         "kind": "functions",
         "path": "/modules/customization-engine/rollback",
         "endpoints": [
@@ -9701,15 +9701,15 @@ export const MODULE_MENUS: ModuleMenu[] = [
   },
   {
     "slug": "site-operations",
-    "title": "site-operations",
-    "icon": "ri-apps-2-line",
+    "title": "Vận hành website",
+    "icon": "ri-server-line",
     "group": "system",
     "apiBase": "/orgs/:orgId/site-operations",
     "routeCount": 11,
     "submenus": [
       {
         "id": "provision",
-        "label": "provision",
+        "label": "Cấp phát",
         "kind": "functions",
         "path": "/modules/site-operations/provision",
         "endpoints": [
@@ -9760,7 +9760,7 @@ export const MODULE_MENUS: ModuleMenu[] = [
       },
       {
         "id": "upgrade-waves",
-        "label": "upgrade-waves",
+        "label": "Đợt nâng cấp",
         "kind": "functions",
         "path": "/modules/site-operations/upgrade-waves",
         "endpoints": [
@@ -9790,8 +9790,8 @@ export const MODULE_MENUS: ModuleMenu[] = [
   },
   {
     "slug": "media-publishing",
-    "title": "media-publishing",
-    "icon": "ri-apps-2-line",
+    "title": "Xuất bản tin tức",
+    "icon": "ri-newspaper-line",
     "group": "system",
     "apiBase": "/orgs/:orgId/media-publishing",
     "routeCount": 19,
@@ -9826,7 +9826,7 @@ export const MODULE_MENUS: ModuleMenu[] = [
       },
       {
         "id": "breaking",
-        "label": "breaking",
+        "label": "Thay đổi phá vỡ tương thích",
         "kind": "functions",
         "path": "/modules/media-publishing/breaking",
         "endpoints": [
@@ -9849,7 +9849,7 @@ export const MODULE_MENUS: ModuleMenu[] = [
       },
       {
         "id": "homepage",
-        "label": "homepage",
+        "label": "Trang chủ",
         "kind": "functions",
         "path": "/modules/media-publishing/homepage",
         "endpoints": [
@@ -9915,7 +9915,7 @@ export const MODULE_MENUS: ModuleMenu[] = [
       },
       {
         "id": "blueprint",
-        "label": "blueprint",
+        "label": "Bản thiết kế (blueprint)",
         "kind": "functions",
         "path": "/modules/media-publishing/blueprint",
         "endpoints": [
@@ -9935,15 +9935,15 @@ export const MODULE_MENUS: ModuleMenu[] = [
   },
   {
     "slug": "real-estate",
-    "title": "real-estate",
-    "icon": "ri-apps-2-line",
+    "title": "Bất động sản",
+    "icon": "ri-building-line",
     "group": "system",
     "apiBase": "/orgs/:orgId/real-estate",
     "routeCount": 23,
     "submenus": [
       {
         "id": "blueprint",
-        "label": "blueprint",
+        "label": "Bản thiết kế (blueprint)",
         "kind": "functions",
         "path": "/modules/real-estate/blueprint",
         "endpoints": [
@@ -9979,7 +9979,7 @@ export const MODULE_MENUS: ModuleMenu[] = [
       },
       {
         "id": "properties",
-        "label": "properties",
+        "label": "Bất động sản",
         "kind": "functions",
         "path": "/modules/real-estate/properties",
         "endpoints": [
@@ -10002,7 +10002,7 @@ export const MODULE_MENUS: ModuleMenu[] = [
       },
       {
         "id": "listings",
-        "label": "listings",
+        "label": "Tin đăng",
         "kind": "functions",
         "path": "/modules/real-estate/listings",
         "endpoints": [
@@ -10065,7 +10065,7 @@ export const MODULE_MENUS: ModuleMenu[] = [
       },
       {
         "id": "leads",
-        "label": "leads",
+        "label": "Khách quan tâm",
         "kind": "functions",
         "path": "/modules/real-estate/leads",
         "endpoints": [
@@ -10100,8 +10100,8 @@ export const MODULE_MENUS: ModuleMenu[] = [
   },
   {
     "slug": "classifieds",
-    "title": "classifieds",
-    "icon": "ri-apps-2-line",
+    "title": "Đăng tin rao vặt",
+    "icon": "ri-advertisement-line",
     "group": "system",
     "apiBase": "/orgs/:orgId/classifieds",
     "routeCount": 18,
@@ -10131,7 +10131,7 @@ export const MODULE_MENUS: ModuleMenu[] = [
       },
       {
         "id": "listings",
-        "label": "listings",
+        "label": "Tin đăng",
         "kind": "functions",
         "path": "/modules/classifieds/listings",
         "endpoints": [
@@ -10207,7 +10207,7 @@ export const MODULE_MENUS: ModuleMenu[] = [
       },
       {
         "id": "posters",
-        "label": "posters",
+        "label": "Người đăng tin",
         "kind": "functions",
         "path": "/modules/classifieds/posters",
         "endpoints": [
@@ -10232,8 +10232,8 @@ export const MODULE_MENUS: ModuleMenu[] = [
   },
   {
     "slug": "extension-sdk",
-    "title": "extension-sdk",
-    "icon": "ri-apps-2-line",
+    "title": "SDK mở rộng",
+    "icon": "ri-puzzle-2-line",
     "group": "system",
     "apiBase": "/orgs/:orgId/extension-sdk",
     "routeCount": 10,
@@ -10253,7 +10253,7 @@ export const MODULE_MENUS: ModuleMenu[] = [
       },
       {
         "id": "hooks",
-        "label": "hooks",
+        "label": "Hook mở rộng",
         "kind": "functions",
         "path": "/modules/extension-sdk/hooks",
         "endpoints": [
@@ -10266,7 +10266,7 @@ export const MODULE_MENUS: ModuleMenu[] = [
       },
       {
         "id": "plugins",
-        "label": "plugins",
+        "label": "Plugin",
         "kind": "functions",
         "path": "/modules/extension-sdk/plugins",
         "endpoints": [
@@ -10304,7 +10304,7 @@ export const MODULE_MENUS: ModuleMenu[] = [
       },
       {
         "id": "installed",
-        "label": "installed",
+        "label": "Đã cài đặt",
         "kind": "functions",
         "path": "/modules/extension-sdk/installed",
         "endpoints": [
@@ -10317,7 +10317,7 @@ export const MODULE_MENUS: ModuleMenu[] = [
       },
       {
         "id": "admin-extensions",
-        "label": "admin-extensions",
+        "label": "Điểm mở rộng quản trị",
         "kind": "functions",
         "path": "/modules/extension-sdk/admin-extensions",
         "endpoints": [

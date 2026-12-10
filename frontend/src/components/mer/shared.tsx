@@ -2,7 +2,7 @@
 
 import React, { useState } from "react";
 import { Alert, Button, ButtonGroup } from "reactstrap";
-import type { PageResult } from "@/lib/mer/api";
+import { userFacingErrorText, type PageResult } from "@/lib/mer/api";
 
 // ─────────────────────────────────────────────────────────────────────────────
 // Shared building blocks for the module screen waves (Phase 2+), in the
@@ -52,7 +52,7 @@ export function errText(
   e: unknown,
   fallback: string = "Đã xảy ra lỗi, vui lòng thử lại."
 ): string {
-  return (e as any)?.message || fallback;
+  return userFacingErrorText(e, fallback);
 }
 
 export function Pager<T>({

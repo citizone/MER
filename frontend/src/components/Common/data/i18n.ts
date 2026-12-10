@@ -2,48 +2,28 @@ import i18n from "i18next";
 import detector from "i18next-browser-languagedetector";
 import { initReactI18next } from "react-i18next";
 
-import translationGr from "@common/locales/gr.json";
-import translationIT from "@common/locales/it.json";
-import translationRS from "@common/locales/ru.json";
-import translationSP from "@common/locales/sp.json";
+import translationVI from "@common/locales/vi.json";
 import translationENG from "@common/locales/en.json";
-import translationCN from "@common/locales/ch.json";
-import translationFR from "@common/locales/fr.json";
-import translationAR from "@common/locales/ar.json";
 
-// the translations
+// MER admin ships exactly two languages: Vietnamese (default) and
+// English. All other template locales were removed; a stored
+// I18N_LANGUAGE from an older build migrates to Vietnamese.
 const resources = {
-  gr: {
-    translation: translationGr,
-  },
-  it: {
-    translation: translationIT,
-  },
-  rs: {
-    translation: translationRS,
-  },
-  sp: {
-    translation: translationSP,
+  vi: {
+    translation: translationVI,
   },
   en: {
     translation: translationENG,
   },
-  cn: {
-    translation: translationCN,
-  },
-  fr: {
-    translation: translationFR,
-  },
-  ar: {
-    translation: translationAR,
-  },
 };
 
+export const SUPPORTED_LANGUAGES = ["vi", "en"] as const;
+
 // Determine initial language setting only in browser
-let language = "en";
+let language = "vi";
 if (typeof window !== "undefined") {
   const storedLang = localStorage.getItem("I18N_LANGUAGE");
-  if (storedLang) {
+  if (storedLang === "vi" || storedLang === "en") {
     language = storedLang;
   } else {
     localStorage.setItem("I18N_LANGUAGE", language);
@@ -55,7 +35,7 @@ i18n
   .init({
     resources,
     lng: language,
-    fallbackLng: "en", // use en if detected lng is not available
+    fallbackLng: "vi",
 
     keySeparator: false, // we do not use keys in form messages.welcome
 

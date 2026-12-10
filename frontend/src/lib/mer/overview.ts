@@ -1,3 +1,4 @@
+import { userFacingErrorText } from "./api";
 import { getDefaultOrgId } from "./auth";
 import {
   getOverview,
@@ -42,7 +43,7 @@ export async function loadOverview(orgId: string): Promise<OverviewData> {
     try {
       return await run();
     } catch (e: any) {
-      errors.push(`${label}: ${e?.message || "không tải được"}`);
+      errors.push(`${label}: ${userFacingErrorText(e, "không tải được")}`);
       return null;
     }
   };

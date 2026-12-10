@@ -47,6 +47,46 @@ export class MerApiError extends Error implements MerApiErrorShape {
   }
 }
 
+/**
+ * User-facing Vietnamese text for an API failure. Backend messages are
+ * English (e.g. Nest's bare "Forbidden"); the admin must never render
+ * them raw. Known statuses/codes map to Vietnamese, messages already
+ * in Vietnamese pass through, anything else falls back.
+ */
+export function userFacingErrorText(
+  e: unknown,
+  fallback: string = "Đã xảy ra lỗi, vui lòng thử lại."
+): string {
+  const err = e as { status?: number; code?: string; message?: string } | null;
+  const status = err?.status;
+  const code = err?.code ?? "";
+  const message = err?.message ?? "";
+  if (status === 403 || code === "FORBIDDEN" || message === "Forbidden") {
+    return "Bạn chưa có quyền truy cập dữ liệu này.";
+  }
+  if (status === 401 || message === "Unauthorized") {
+    return "Phiên đăng nhập đã hết hạn, vui lòng đăng nhập lại.";
+  }
+  if (status === 404 || message === "Not Found") {
+    return "Không tìm thấy dữ liệu yêu cầu.";
+  }
+  if (status === 409 || message === "Conflict") {
+    return "Dữ liệu đã thay đổi hoặc bị trùng, vui lòng tải lại trang.";
+  }
+  if (status === 429) {
+    return "Bạn thao tác quá nhanh, vui lòng chờ một lát rồi thử lại.";
+  }
+  if (status !== undefined && status >= 500) {
+    return "Máy chủ gặp sự cố, vui lòng thử lại sau.";
+  }
+  // Messages already written in Vietnamese (frontend-raised errors)
+  // pass through; raw English backend text never reaches the screen.
+  if (message && /[àáâãèéêìíòóôõùúýăđơưạảấầẩẫậắằẳẵặẹẻẽếềểễệỉịọỏốồổỗộớờởỡợụủứừửữựỳỵỷỹ]/i.test(message)) {
+    return message;
+  }
+  return fallback;
+}
+
 export interface PageResult<T> {
   items: T[];
   total: number;

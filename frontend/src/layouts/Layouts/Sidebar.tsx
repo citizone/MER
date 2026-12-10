@@ -1,15 +1,13 @@
 "use client";
-import React, { useEffect } from "react";
+import React, { useEffect, useState } from "react";
 import Link from "next/link";
 import SimpleBar from "simplebar-react";
-import Image from "next/image";
 
 //import logo — MER brand assets (FE-01): store badge + wordmark SVGs
 const logoSm = "/images/mer-badge.svg";
 const logoDark = "/images/mer-logo-dark.svg";
 const logoLight = "/images/mer-logo-light.svg";
 
-const avatar1 = "/images/users/avatar-1.jpg";
 
 //Import Components
 import VerticalLayout from "./VerticalLayouts";
@@ -21,8 +19,27 @@ import {
   UncontrolledDropdown,
 } from "reactstrap";
 import HorizontalLayout from "./HorizontalLayout";
+import { getStoredSession } from "@/lib/mer/api";
 
 const Sidebar = ({ layoutType }: any) => {
+  // Real signed-in user from the stored MER session (no template demo
+  // profile). Falls back to a neutral label before hydration.
+  const [sessionUser, setSessionUser] = useState<{
+    displayName?: string;
+    email?: string;
+  } | null>(null);
+  useEffect(() => {
+    const session = getStoredSession();
+    if (session) {
+      setSessionUser({
+        displayName: session.displayName,
+        email: session.email,
+      });
+    }
+  }, []);
+  const userName = sessionUser?.displayName || sessionUser?.email || "Người dùng MER";
+  const userInitial = userName.trim().charAt(0).toUpperCase() || "M";
+
   useEffect(() => {
     const verticalOverlay = document.getElementsByClassName("vertical-overlay");
     if (verticalOverlay?.[0]) {
@@ -94,64 +111,44 @@ const Sidebar = ({ layoutType }: any) => {
             id="page-header-user-dropdown"
           >
             <span className="d-flex align-items-center gap-2">
-              <Image
-                className="rounded header-profile-user"
-                src={avatar1}
-                alt="Header Avatar"
-                width={40}
-                height={40}
-              />
+              <span
+                className="rounded header-profile-user d-inline-flex align-items-center justify-content-center bg-primary-subtle text-primary fw-semibold"
+                style={{ width: 40, height: 40 }}
+                aria-hidden="true"
+              >
+                {userInitial}
+              </span>
               <span className="text-start">
                 <span className="d-block fw-medium sidebar-user-name-text">
-                  Anna Adame
+                  {userName}
                 </span>
                 <span className="d-block fs-14 sidebar-user-name-sub-text">
                   <i className="ri ri-circle-fill fs-10 text-success align-baseline"></i>{" "}
-                  <span className="align-middle">Online</span>
+                  <span className="align-middle">
+                    {sessionUser?.email || "Đang hoạt động"}
+                  </span>
                 </span>
               </span>
             </span>
           </DropdownToggle>
           <DropdownMenu className="dropdown-menu-end">
-            <h6 className="dropdown-header">Welcome Anna!</h6>
-            <a className="dropdown-item" href="/profile">
+            <h6 className="dropdown-header">Xin chào {userName}!</h6>
+            <a className="dropdown-item" href="/dashboard">
+              <i className="mdi mdi-view-dashboard-outline text-muted fs-16 align-middle me-1"></i>{" "}
+              <span className="align-middle">Tổng quan</span>
+            </a>
+            <a
+              className="dropdown-item"
+              href="/modules/user-accounts/user-accounts"
+            >
               <i className="mdi mdi-account-circle text-muted fs-16 align-middle me-1"></i>{" "}
-              <span className="align-middle">Profile</span>
-            </a>
-            <a className="dropdown-item" href="/apps-chat">
-              <i className="mdi mdi-message-text-outline text-muted fs-16 align-middle me-1"></i>{" "}
-              <span className="align-middle">Messages</span>
-            </a>
-            <a className="dropdown-item" href="/apps-tasks-kanban">
-              <i className="mdi mdi-calendar-check-outline text-muted fs-16 align-middle me-1"></i>{" "}
-              <span className="align-middle">Taskboard</span>
-            </a>
-            <a className="dropdown-item" href="/pages-faqs">
-              <i className="mdi mdi-lifebuoy text-muted fs-16 align-middle me-1"></i>{" "}
-              <span className="align-middle">Help</span>
+              <span className="align-middle">Tài khoản người dùng</span>
             </a>
             <div className="dropdown-divider"></div>
-            <a className="dropdown-item" href="/pages-profile">
-              <i className="mdi mdi-wallet text-muted fs-16 align-middle me-1"></i>{" "}
-              <span className="align-middle">
-                Balance : <b>$5971.67</b>
-              </span>
-            </a>
-            <a className="dropdown-item" href="/pages-profile-settings">
-              <span className="badge bg-success-subtle text-success mt-1 float-end">
-                New
-              </span>
-              <i className="mdi mdi-cog-outline text-muted fs-16 align-middle me-1"></i>{" "}
-              <span className="align-middle">Settings</span>
-            </a>
-            <a className="dropdown-item" href="/auth-lockscreen-basic">
-              <i className="mdi mdi-lock text-muted fs-16 align-middle me-1"></i>{" "}
-              <span className="align-middle">Lock screen</span>
-            </a>
-            <a className="dropdown-item" href="/auth-logout-basic">
+            <a className="dropdown-item" href="/login">
               <i className="mdi mdi-logout text-muted fs-16 align-middle me-1"></i>{" "}
               <span className="align-middle" data-key="t-logout">
-                Logout
+                Đăng xuất
               </span>
             </a>
           </DropdownMenu>

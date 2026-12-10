@@ -15,12 +15,19 @@ import Image from "next/image";
 
 const LanguageDropdown = () => {
   // Declare a new state variable, which we'll call "menu"
-  const [selectedLang, setSelectedLang] = useState("");
+  const [selectedLang, setSelectedLang] = useState("vi");
 
   useEffect(() => {
     if (typeof window !== "undefined") {
-      const currentLanguage: any = localStorage.getItem("I18N_LANGUAGE");
-      setSelectedLang(currentLanguage);
+      const currentLanguage = localStorage.getItem("I18N_LANGUAGE");
+      // Only Vietnamese and English ship; migrate anything stored by
+      // an older build to Vietnamese.
+      if (currentLanguage === "vi" || currentLanguage === "en") {
+        setSelectedLang(currentLanguage);
+      } else {
+        localStorage.setItem("I18N_LANGUAGE", "vi");
+        setSelectedLang("vi");
+      }
     }
   }, []);
 
