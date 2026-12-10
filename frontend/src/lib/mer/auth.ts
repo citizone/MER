@@ -48,6 +48,11 @@ export interface MerSession {
   // The bridged API token: the template's legacy helpers read `.token`,
   // and the API client sends it as the Bearer credential.
   token: string;
+  // Effective permissions at sign-in, when known. Used to render
+  // permission-aware guidance (e.g. onboarding steps that need an
+  // administrator) instead of dead links; the API guard remains the
+  // authority. Absent for sessions persisted before this field.
+  permissions?: string[];
 }
 
 export type LoginResult =
@@ -96,7 +101,12 @@ const invalidMfaCode = () =>
 
 async function openSession(
   orgId: string,
-  account: { id: string; email: string; displayName?: string }
+  account: {
+    id: string;
+    email: string;
+    displayName?: string;
+    permissions?: string[];
+  }
 ): Promise<MerSession> {
   const created: any = await merApi
     .post(`${accountsBase(orgId)}/${account.id}/sessions`, {
@@ -111,8 +121,25 @@ async function openSession(
     email: account.email,
     displayName: account.displayName || account.email,
     token: created.apiToken,
+    permissions: account.permissions,
   };
   persistSession(session);
+  if (!session.permissions) {
+    // MFA paths reach here without the account view; read the
+    // effective permission set once so permission-aware screens can
+    // render correctly. Best effort: the API guard still decides.
+    try {
+      const effective: any = await merApi
+        .get(`${accountsBase(orgId)}/${account.id}/effective-permissions`)
+        .then(r => r.data);
+      if (Array.isArray(effective?.permissions)) {
+        session.permissions = effective.permissions;
+        persistSession(session);
+      }
+    } catch {
+      // Leave permissions unknown; screens fall back to trying.
+    }
+  }
   return session;
 }
 

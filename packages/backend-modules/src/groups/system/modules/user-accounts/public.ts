@@ -44,3 +44,18 @@ export type {
 	UserAccount,
 } from "./domain/account";
 export { USER_ACCOUNTS_PERMISSION } from "./presentation/http/permission";
+export {
+	InMemoryOnboardingProgressStore,
+	OnboardingProgressService,
+} from "./application/onboarding-progress.service";
+export type {
+	OnboardingProgressStore,
+	SaveOnboardingProgressInput,
+} from "./application/onboarding-progress.service";
+export {
+	ONBOARDING_FLOW_IDS,
+	ONBOARDING_STEP_CODES,
+	isOnboardingFlowId,
+	isOnboardingStepCode,
+} from "./domain/onboarding";
+export type { OnboardingFlowId, OnboardingProgress } from "./domain/onboarding";

@@ -629,6 +629,24 @@ export const ROUTE_INVENTORY: Record<string, RouteEntry[]> = {
             "user-accounts.read",
             "phase-2",
         ),
+        route(
+            "GET",
+            "/orgs/:orgId/onboarding/progress",
+            "user-accounts.onboarding.read",
+            "phase-2",
+        ),
+        route(
+            "PUT",
+            "/orgs/:orgId/onboarding/progress/:flowId",
+            "user-accounts.onboarding.write",
+            "phase-2",
+        ),
+        route(
+            "DELETE",
+            "/orgs/:orgId/onboarding/progress/:flowId",
+            "user-accounts.onboarding.write",
+            "phase-2",
+        ),
     ],
     "product-seo": [
         route(

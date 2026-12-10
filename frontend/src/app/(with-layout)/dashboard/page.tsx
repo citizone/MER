@@ -6,6 +6,7 @@ import { Alert, Badge, Card, CardBody, Col, Row, Spinner } from "reactstrap";
 import BreadCrumb from "@/components/Common/BreadCrumb";
 import { MENU_GROUP_LABELS, MODULE_MENUS } from "@/config/module-menus";
 import { USE_MOCK, loadOverview, overviewOrgId, type OverviewData } from "@/lib/mer/overview";
+import OnboardingChecklist from "@/components/mer/onboarding/OnboardingChecklist";
 
 // MER admin home (frontend Phase 6 — FE-05): a real overview dashboard
 // on top of the module hub. The widgets aggregate cross-module summary
@@ -65,6 +66,7 @@ export default function DashboardPage() {
           không phải số liệu thật.
         </Alert>
       )}
+      <OnboardingChecklist />
       {loading && (
         <div className="d-flex align-items-center gap-2 text-muted mb-3">
           <Spinner size="sm" /> Đang tải số liệu tổng quan…

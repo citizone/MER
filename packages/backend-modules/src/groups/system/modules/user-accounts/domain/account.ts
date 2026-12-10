@@ -15,14 +15,22 @@ export const ROLE_PERMISSIONS: Record<RoleName, readonly string[]> = {
 	owner: [
 		"user-accounts.manage",
 		"user-accounts.read",
+		"user-accounts.onboarding.read",
+		"user-accounts.onboarding.write",
 		"audit-activity.read",
 	],
 	admin: [
 		"user-accounts.manage",
 		"user-accounts.read",
+		"user-accounts.onboarding.read",
+		"user-accounts.onboarding.write",
 		"audit-activity.read",
 	],
-	staff: ["user-accounts.read"],
+	staff: [
+		"user-accounts.read",
+		"user-accounts.onboarding.read",
+		"user-accounts.onboarding.write",
+	],
 	customer: [],
 };
 

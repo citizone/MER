@@ -33,13 +33,17 @@ function makeStack() {
 	return { audit, outbox, inventory, purchasing };
 }
 
-function makeOrder(stack: ReturnType<typeof makeStack>, quantity = 100) {
+function makeOrder(
+	stack: ReturnType<typeof makeStack>,
+	quantity = 100,
+	suffix = "",
+) {
 	const warehouse = stack.inventory.createWarehouse(TENANT_A, {
-		code: "MAIN",
+		code: `MAIN${suffix}`,
 		name: "Main",
 	});
 	const supplier = stack.purchasing.createSupplier(TENANT_A, {
-		code: "SUP-1",
+		code: `SUP-1${suffix}`,
 		name: "Supplier One",
 		paymentTermDays: 30,
 	});
@@ -153,7 +157,7 @@ test("a received order cannot be cancelled; an untouched draft can", () => {
 		() => stack.purchasing.cancelPurchaseOrder(TENANT_A, order.id),
 		"INVALID_ORDER_STATUS",
 	);
-	const draft = makeOrder(stack, 1).order;
+	const draft = makeOrder(stack, 1, "-2").order;
 	assert.equal(
 		stack.purchasing.cancelPurchaseOrder(TENANT_A, draft.id).status,
 		"cancelled",

@@ -364,7 +364,10 @@ export class ReportingAlertsService {
 				409,
 			);
 		}
-		const to = input.to ?? Date.now();
+		// Windows are [from, to): the default end is now + 1ms so an
+		// order recorded in the same millisecond as the run is inside
+		// the window instead of falling on the excluded boundary.
+		const to = input.to ?? Date.now() + 1;
 		const from = input.from ?? to - definition.windowDays * DAY_MS;
 		if (!(from < to)) {
 			throw new ApiError("INVALID_WINDOW", "from must be before to", 400);
@@ -461,7 +464,7 @@ export class ReportingAlertsService {
 			input.windowDays === undefined
 				? 30
 				: assertWindowDays(input.windowDays, "windowDays");
-		const to = Date.now();
+		const to = Date.now() + 1; // [from, to): include this millisecond
 		const from = to - windowDays * DAY_MS;
 		const metrics: MetricKey[] = input.metric
 			? [input.metric]
@@ -861,7 +864,7 @@ export class ReportingAlertsService {
 		let triggered = 0;
 		for (const rule of this.store.listRules(tenantId)) {
 			if (!rule.active) continue;
-			const to = now;
+			const to = now + 1; // [from, to): include this millisecond
 			const from = to - rule.windowDays * DAY_MS;
 			const current = this.computeMetric(tenantId, rule, from, to);
 			this.snapshot(tenantId, rule, from, to, current.value);

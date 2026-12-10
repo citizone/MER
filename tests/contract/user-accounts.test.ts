@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
+import { ApiError } from "../../packages/backend-platform/src/api-standard";
 import { AuditStore } from "../../packages/backend-platform/src/audit/audit-store";
 import { InMemoryAccountStore } from "../../packages/backend-modules/src/groups/system/modules/user-accounts/application/account-store";
 import { UserAccountsService } from "../../packages/backend-modules/src/groups/system/modules/user-accounts/application/user-accounts.service";
@@ -9,6 +10,11 @@ const TENANT_A = "11111111-1111-4111-8111-111111111111";
 const TENANT_B = "22222222-2222-4222-8222-222222222222";
 const PASSWORD = "Str0ng!Passw0rd";
 const PASSWORD_2 = "An0ther!Secret9";
+
+/** Matches an ApiError by its stable machine-readable code. */
+function hasCode(code: string) {
+	return (error: unknown) => error instanceof ApiError && error.code === code;
+}
 
 function makeService() {
 	const store = new InMemoryAccountStore();
@@ -39,7 +45,7 @@ test("staff lifecycle: invite -> accept -> active -> suspend revokes sessions ->
 	assert.equal(account.status, "invited");
 	assert.throws(
 		() => service.acceptInvite(TENANT_A, "deadbeef".repeat(8), PASSWORD),
-		/INVITE_INVALID/,
+		hasCode("INVITE_INVALID"),
 	);
 	const accepted = service.acceptInvite(TENANT_A, inviteToken, PASSWORD);
 	assert.equal(accepted.status, "active");
@@ -59,7 +65,7 @@ test("staff lifecycle: invite -> accept -> active -> suspend revokes sessions ->
 	);
 	assert.throws(
 		() => service.createSession(TENANT_A, account.id, { deviceLabel: "x" }),
-		/ACCOUNT_NOT_ACTIVE/,
+		hasCode("ACCOUNT_NOT_ACTIVE"),
 	);
 
 	assert.equal(
@@ -77,7 +83,7 @@ test("customer registration requires email verification and a policy-compliant p
 				displayName: "Khach",
 				password: "password123",
 			}),
-		/PASSWORD_POLICY_VIOLATION/,
+		hasCode("PASSWORD_POLICY_VIOLATION"),
 	);
 	const { account, verificationToken } = service.registerCustomer(TENANT_A, {
 		email: "khach@mer.example",
@@ -88,7 +94,7 @@ test("customer registration requires email verification and a policy-compliant p
 	assert.equal(account.kind, "customer");
 	assert.throws(
 		() => service.verifyEmail(TENANT_A, "deadbeef".repeat(8)),
-		/VERIFICATION_INVALID/,
+		hasCode("VERIFICATION_INVALID"),
 	);
 	const verified = service.verifyEmail(TENANT_A, verificationToken);
 	assert.equal(verified.status, "active");
@@ -100,7 +106,7 @@ test("customer registration requires email verification and a policy-compliant p
 				displayName: "Dup",
 				password: PASSWORD,
 			}),
-		/ACCOUNT_EMAIL_TAKEN/,
+		hasCode("ACCOUNT_EMAIL_TAKEN"),
 	);
 });
 
@@ -110,11 +116,11 @@ test("password changes enforce the last-5 reuse history", () => {
 	service.changePassword(TENANT_A, accountId, PASSWORD_2);
 	assert.throws(
 		() => service.changePassword(TENANT_A, accountId, PASSWORD),
-		/PASSWORD_REUSED/,
+		hasCode("PASSWORD_REUSED"),
 	);
 	assert.throws(
 		() => service.changePassword(TENANT_A, accountId, PASSWORD_2),
-		/PASSWORD_REUSED/,
+		hasCode("PASSWORD_REUSED"),
 	);
 });
 
@@ -155,7 +161,7 @@ test("owner/admin roles require MFA before sessions; TOTP and recovery codes ver
 	assert.equal(assigned.mfaRequired, true);
 	assert.throws(
 		() => service.createSession(TENANT_A, accountId, { deviceLabel: "x" }),
-		/MFA_REQUIRED/,
+		hasCode("MFA_REQUIRED"),
 	);
 
 	const { secret } = service.enrollMfa(TENANT_A, accountId);

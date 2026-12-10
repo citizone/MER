@@ -1113,6 +1113,7 @@ export class UserAccountsService {
 		const account = this.requireAccount(tenantId, accountId);
 		const issued = await this.apiSessions.issue({
 			tenantId: account.tenantId,
+			accountId: account.id,
 			permissions: permissionsForAccount(
 				account.roles,
 				account.jobRoles ?? [],

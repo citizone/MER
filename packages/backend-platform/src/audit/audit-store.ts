@@ -72,7 +72,24 @@ export function verifyAuditChain(events: readonly AuditEvent[]): boolean {
 	let prevHash = AUDIT_GENESIS_HASH;
 	for (const event of events) {
 		if (event.prevHash !== prevHash) return false;
-		if (computeHash(event, event.prevHash) !== event.hash) return false;
+		// Recompute over exactly the core fields append() hashed —
+		// id, prevHash, hash and tier are not part of the core, and
+		// tier legitimately changes when retention marks an event cold.
+		const core: HashCore = {
+			tenantId: event.tenantId,
+			actorId: event.actorId,
+			action: event.action,
+			objectType: event.objectType,
+			objectId: event.objectId,
+			requestId: event.requestId,
+			correlationId: event.correlationId,
+			timestamp: event.timestamp,
+			before: event.before,
+			after: event.after,
+			changes: event.changes,
+			metadata: event.metadata,
+		};
+		if (computeHash(core, event.prevHash) !== event.hash) return false;
 		prevHash = event.hash;
 	}
 	return true;

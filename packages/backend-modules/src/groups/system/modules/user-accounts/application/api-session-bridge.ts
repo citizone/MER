@@ -28,8 +28,10 @@ function hashToken(token: string): string {
 /**
  * Auth session bridge: mirrors a user-accounts session into the
  * Postgres `api_sessions` table the API session guard trusts.
- * Tenant and effective permissions are frozen on the row at
- * issuance, which is exactly what the guard checks; revoking the
+ * Tenant, account id and effective permissions are frozen on the
+ * row at issuance, which is exactly what the guard checks (the
+ * account id becomes the trusted x-actor-id for per-user surfaces
+ * such as onboarding progress); revoking the
  * in-memory session deletes the row, so logout, suspension and
  * account closure take effect on the very next API call.
  */
@@ -41,16 +43,18 @@ export class ApiSessionBridge {
 
 	async issue(input: {
 		tenantId: string;
+		accountId: string;
 		permissions: readonly string[];
 	}): Promise<IssuedApiSession> {
 		const token = randomBytes(32).toString("hex");
 		const tokenHash = hashToken(token);
 		const expiresAt = new Date(this.now() + API_SESSION_TTL_MS);
 		await this.db.query(
-			"INSERT INTO api_sessions (token_hash, tenant_id, permissions, expires_at) VALUES ($1, $2, $3, $4)",
+			"INSERT INTO api_sessions (token_hash, tenant_id, account_id, permissions, expires_at) VALUES ($1, $2, $3, $4, $5)",
 			[
 				tokenHash,
 				input.tenantId.toLowerCase(),
+				input.accountId.toLowerCase(),
 				[...input.permissions],
 				expiresAt,
 			],

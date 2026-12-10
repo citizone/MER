@@ -101,6 +101,7 @@ const nestCommon = apiRequire("@nestjs/common") as {
 interface ApiSessionRow {
 	token_hash: string;
 	tenant_id: string;
+	account_id: string;
 	permissions: string[];
 	expires_at: Date;
 }
@@ -111,15 +112,12 @@ class FakeApiSessionDatabase {
 
 	async query(sql: string, params: unknown[] = []): Promise<unknown> {
 		if (sql.startsWith("INSERT INTO api_sessions")) {
-			const [tokenHash, tenantId, permissions, expiresAt] = params as [
-				string,
-				string,
-				string[],
-				Date,
-			];
+			const [tokenHash, tenantId, accountId, permissions, expiresAt] =
+				params as [string, string, string, string[], Date];
 			this.rows.set(tokenHash, {
 				token_hash: tokenHash,
 				tenant_id: tenantId,
+				account_id: accountId,
 				permissions: [...permissions],
 				expires_at: expiresAt,
 			});
@@ -129,11 +127,19 @@ class FakeApiSessionDatabase {
 			this.rows.delete(params[0] as string);
 			return [];
 		}
-		if (sql.startsWith("SELECT tenant_id, permissions FROM api_sessions")) {
+		if (
+			sql.startsWith(
+				"SELECT tenant_id, account_id, permissions FROM api_sessions",
+			)
+		) {
 			const row = this.rows.get(params[0] as string);
 			if (!row || row.expires_at.getTime() <= Date.now()) return [];
 			return [
-				{ tenant_id: row.tenant_id, permissions: [...row.permissions] },
+				{
+					tenant_id: row.tenant_id,
+					account_id: row.account_id,
+					permissions: [...row.permissions],
+				},
 			];
 		}
 		throw new Error(`Unexpected SQL: ${sql}`);

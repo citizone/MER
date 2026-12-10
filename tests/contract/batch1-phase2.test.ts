@@ -170,19 +170,22 @@ test("phase-2 batch 1: checkout spends loyalty points and applies the CRM tier b
 		installmentContractId: "installment-contract-1",
 	});
 
-	// Tier benefit: 1% of 200,000 = 2,000. Points: 10,000 points at
-	// 1 point = 1 VND. Both discounts reduce the VAT base.
-	assert.equal(order.tierApplied, "silver");
-	assert.equal(order.tierDiscount, 2_000);
+	// The 50,000-point grant above also lifts the points tier to
+	// platinum (>= 20,000 points), so the effective tier at checkout
+	// is platinum, not the silver spend tier: 3% of 200,000 = 6,000.
+	// Points: 10,000 points at 1 point = 1 VND. Both discounts
+	// reduce the VAT base.
+	assert.equal(order.tierApplied, "platinum");
+	assert.equal(order.tierDiscount, 6_000);
 	assert.equal(order.pointsSpent, 10_000);
 	assert.equal(order.pointsDiscount, 10_000);
-	assert.equal(order.discountTotal, 12_000);
-	assert.equal(order.subtotal, 188_000);
-	assert.equal(order.vatAmount, 18_800);
-	assert.equal(order.total, 206_800);
+	assert.equal(order.discountTotal, 16_000);
+	assert.equal(order.subtotal, 184_000);
+	assert.equal(order.vatAmount, 18_400);
+	assert.equal(order.total, 202_400);
 	assert.equal(order.installmentContractId, "installment-contract-1");
 
-	// CRM ledger: 50,300 - 10,000 spent + 20 earned on the 206,800 sale.
+	// CRM ledger: 50,300 - 10,000 spent + 20 earned on the 202,400 sale.
 	assert.equal(s.crm.getPointsBalance(TENANT, customer.id).spendable, 40_320);
 	assert.equal(s.crm.getCustomer(TENANT, customer.id).loyaltyPoints, 40_320);
 
@@ -193,7 +196,7 @@ test("phase-2 batch 1: checkout spends loyalty points and applies the CRM tier b
 	assert.equal(display.lines.length, 1);
 	assert.equal(display.pointsSpent, 10_000);
 	assert.equal(display.pointsDiscount, 10_000);
-	assert.equal(display.tierDiscount, 2_000);
+	assert.equal(display.tierDiscount, 6_000);
 	assert.equal(display.total, order.total);
 });
 

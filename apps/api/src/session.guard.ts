@@ -42,9 +42,12 @@ export class SessionGuard implements CanActivate {
 		if (this.reflector.get<boolean>(PUBLIC_ROUTE, ctx.getHandler()))
 			return true;
 		const req = ctx.switchToHttp().getRequest<{
-			headers: { authorization?: string };
+			headers: { authorization?: string; "x-actor-id"?: string };
 			params: { orgId?: string };
 		}>();
+		// Never trust a client-supplied actor identity: it is only
+		// set below, from the authenticated session row.
+		delete req.headers["x-actor-id"];
 		const token = /^Bearer ([A-Za-z0-9_-]{32,256})$/.exec(
 			req.headers.authorization ?? "",
 		)?.[1];
@@ -55,13 +58,18 @@ export class SessionGuard implements CanActivate {
 		);
 		if (!permission) throw new ForbiddenException();
 		const rows = await this.db.query<
-			{ tenant_id: string; permissions: string[] }[]
+			{
+				tenant_id: string;
+				account_id: string | null;
+				permissions: string[];
+			}[]
 		>(
-			"SELECT tenant_id, permissions FROM api_sessions WHERE token_hash = $1 AND expires_at > now()",
+			"SELECT tenant_id, account_id, permissions FROM api_sessions WHERE token_hash = $1 AND expires_at > now()",
 			[createHash("sha256").update(token).digest("hex")],
 		);
 		const session = rows[0];
 		if (!session) throw new UnauthorizedException();
+		if (session.account_id) req.headers["x-actor-id"] = session.account_id;
 		if (permission.startsWith("platform.")) {
 			// Platform-scoped routes (CORE-01) have no orgId in the
 			// path: only a platform session — the reserved `platform`

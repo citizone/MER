@@ -7,7 +7,12 @@ import type { AccountMailer } from "./application/account-mail";
 import { ApiSessionBridge } from "./application/api-session-bridge";
 import type { ApiSessionDatabase } from "./application/api-session-bridge";
 import { UserAccountsService } from "./application/user-accounts.service";
+import {
+	InMemoryOnboardingProgressStore,
+	OnboardingProgressService,
+} from "./application/onboarding-progress.service";
 import { UserAccountsController } from "./presentation/http/user-accounts.controller";
+import { OnboardingController } from "./presentation/http/onboarding.controller";
 
 /**
  * Imports AuditActivityModule so lifecycle events are emitted into the
@@ -25,11 +30,23 @@ import { UserAccountsController } from "./presentation/http/user-accounts.contro
  */
 @Module({
 	imports: [AuditActivityModule],
-	controllers: [UserAccountsController],
+	controllers: [UserAccountsController, OnboardingController],
 	providers: [
 		{
 			provide: InMemoryAccountStore,
 			useFactory: () => new InMemoryAccountStore(),
+		},
+		{
+			provide: InMemoryOnboardingProgressStore,
+			useFactory: () => new InMemoryOnboardingProgressStore(),
+		},
+		{
+			provide: OnboardingProgressService,
+			inject: [InMemoryOnboardingProgressStore, AuditStore],
+			useFactory: (
+				store: InMemoryOnboardingProgressStore,
+				audit: AuditStore,
+			) => new OnboardingProgressService(store, audit),
 		},
 		{
 			provide: ApiSessionBridge,
@@ -66,6 +83,8 @@ import { UserAccountsController } from "./presentation/http/user-accounts.contro
 	],
 	exports: [
 		UserAccountsService,
+		OnboardingProgressService,
+		InMemoryOnboardingProgressStore,
 		InMemoryAccountStore,
 		ApiSessionBridge,
 		MockAccountMailer,

@@ -289,7 +289,7 @@ export const MODULE_MENUS: ModuleMenu[] = [
     "icon": "ri-user-settings-line",
     "group": "system",
     "apiBase": "/orgs/:orgId/user-accounts",
-    "routeCount": 28,
+    "routeCount": 34,
     "submenus": [
       {
         "id": "user-accounts",
@@ -492,6 +492,29 @@ export const MODULE_MENUS: ModuleMenu[] = [
             "method": "GET",
             "path": "/orgs/:orgId/user-accounts/roles",
             "permission": "user-accounts.read"
+          }
+        ]
+      },
+      {
+        "id": "onboarding",
+        "label": "Hướng dẫn thiết lập",
+        "kind": "functions",
+        "path": "/modules/user-accounts/onboarding",
+        "endpoints": [
+          {
+            "method": "GET",
+            "path": "/orgs/:orgId/onboarding/progress",
+            "permission": "user-accounts.onboarding.read"
+          },
+          {
+            "method": "PUT",
+            "path": "/orgs/:orgId/onboarding/progress/:flowId",
+            "permission": "user-accounts.onboarding.write"
+          },
+          {
+            "method": "DELETE",
+            "path": "/orgs/:orgId/onboarding/progress/:flowId",
+            "permission": "user-accounts.onboarding.write"
           }
         ]
       }

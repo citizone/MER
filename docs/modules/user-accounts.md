@@ -22,6 +22,16 @@ events are emitted into the platform audit trail (modules-audit-activity).
 - `presentation/http/user-accounts.controller.ts` —
   `orgs/:orgId/user-accounts` endpoints; writes require
   `user-accounts.manage`, session listing requires `user-accounts.read`.
+- `domain/onboarding.ts` + `application/onboarding-progress.service.ts` +
+  `presentation/http/onboarding.controller.ts` — onboarding progress
+  (UX-07-T2): `GET/PUT/DELETE /orgs/:orgId/onboarding/progress[/:flowId]`
+  storing only `{flowId, currentStepCode, draftRef, updatedAt}` per
+  (org, user, flow); step completion is derived from the owning modules,
+  never stored. Permissions `user-accounts.onboarding.read/write`
+  (owner/admin/staff). The actor comes from the authenticated API
+  session (`api_sessions.account_id`, migration 007) — a client-supplied
+  `x-actor-id` is stripped by the session guard. The progress store is
+  in-memory behind `OnboardingProgressStore`, like the account store.
 
 ## Notion mapping (USR-01..USR-08)
 

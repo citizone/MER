@@ -51,11 +51,15 @@ test("the platform modules are classified as group G, tier core", () => {
 			.map((entry) => entry.slug)
 			.sort(),
 		[
+			"ai-copilot",
 			"architecture-operations",
 			"audit-activity",
 			"automation-api",
+			"growth-ai",
 			"industry-packs",
 			"multi-company",
+			"platform-admin",
+			"platform-seo",
 			"user-accounts",
 		],
 	);
@@ -89,11 +93,15 @@ test("every catalog module declares the folder GROUP_FOLDERS assigns to it (ARCH
 			.map((entry) => entry.slug)
 			.sort(),
 		[
+			"ai-copilot",
 			"architecture-operations",
 			"audit-activity",
 			"automation-api",
+			"growth-ai",
 			"industry-packs",
 			"multi-company",
+			"platform-admin",
+			"platform-seo",
 			"user-accounts",
 		],
 	);
@@ -108,7 +116,13 @@ test("every catalog module declares the folder GROUP_FOLDERS assigns to it (ARCH
 		listModulesByFolder("supply")
 			.map((entry) => entry.slug)
 			.sort(),
-		["advanced-warehouse", "catalog-inventory", "purchasing"],
+		[
+			"advanced-warehouse",
+			"catalog-inventory",
+			"logistics-fulfilment",
+			"purchasing",
+			"supplier-portal",
+		],
 	);
 	assert.deepEqual(
 		listModulesByFolder("sales")
@@ -117,8 +131,10 @@ test("every catalog module declares the folder GROUP_FOLDERS assigns to it (ARCH
 		[
 			"b2b-sales",
 			"customer-crm",
+			"customer-self-service",
 			"marketing-automation",
 			"pos-sales",
+			"social-live-commerce",
 			"trade-in",
 		],
 	);
@@ -140,7 +156,16 @@ test("every catalog module declares the folder GROUP_FOLDERS assigns to it (ARCH
 		listModulesByFolder("operations")
 			.map((entry) => entry.slug)
 			.sort(),
-		["documents-approvals", "projects-tasks", "support-warranty"],
+		[
+			"bi-budgeting",
+			"documents-approvals",
+			"executive-workspace",
+			"projects-tasks",
+			"release-progress",
+			"reporting-alerts",
+			"strategy-okr",
+			"support-warranty",
+		],
 	);
 	// Batch-4 populated the industry folder with the five verticals.
 	assert.deepEqual(

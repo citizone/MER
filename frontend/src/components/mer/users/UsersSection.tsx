@@ -15,6 +15,7 @@ import {
   Table,
 } from "reactstrap";
 import BreadCrumb from "@/components/Common/BreadCrumb";
+import OnboardingChecklist from "@/components/mer/onboarding/OnboardingChecklist";
 import {
   ErrorNotice,
   MockNotice,
@@ -994,6 +995,7 @@ const UsersSection = ({ section }: { section: string }) => {
     auth: "Xác thực & phiên",
     "job-roles": "Vai trò công việc",
     roles: "Vai trò & quyền",
+    onboarding: "Hướng dẫn thiết lập",
   };
   return (
     <div className="page-content">
@@ -1010,6 +1012,7 @@ const UsersSection = ({ section }: { section: string }) => {
         {section === "auth" && <AuthView />}
         {section === "job-roles" && <RolesView kind="job-roles" />}
         {section === "roles" && <RolesView kind="roles" />}
+        {section === "onboarding" && <OnboardingChecklist alwaysShow />}
       </div>
     </div>
   );
