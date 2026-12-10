@@ -16,7 +16,8 @@
         "format": "prettier --write .",
         "db:reset": "node --import tsx database/reset.ts",
         "db:seed": "node --import tsx database/seed.ts",
-        "db:seed:local": "node --env-file=.env.local --import tsx database/seed.ts"
+        "db:seed:local": "node --env-file=.env.local --import tsx database/seed.ts",
+        "mfa:reset": "node --import tsx database/mfa-reset.ts"
     },
     "devDependencies": {
         "typescript": "5.9.3",

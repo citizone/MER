@@ -49,6 +49,9 @@ x-prod-env: &prod-env
   BOOTSTRAP_ADMIN_EMAIL: ${BOOTSTRAP_ADMIN_EMAIL:-}
   BOOTSTRAP_ADMIN_PASSWORD: ${BOOTSTRAP_ADMIN_PASSWORD:-}
   BOOTSTRAP_PACKAGE_TIER: ${BOOTSTRAP_PACKAGE_TIER:-}
+  # MFA TOTP secret encryption key (docs/runbooks/mfa-recovery.md):
+  # production enrolment refuses without it.
+  MER_MFA_SECRET_KEY: ${MER_MFA_SECRET_KEY:-}
 
 services:
   db:

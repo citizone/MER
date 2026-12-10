@@ -179,8 +179,16 @@ export interface PasswordCredential {
 
 export interface AccountMfa {
 	enabled: boolean;
-	/** SHA-256 of the TOTP secret; the secret itself never lands on the record. */
+	/** SHA-256 of the TOTP secret. */
 	secretHash?: string;
+	/**
+	 * AES-256-GCM ciphertext of the TOTP secret (domain/totp.ts),
+	 * persisted with the account so enrolment survives API restarts.
+	 * Absent on accounts enrolled before this field existed — their
+	 * secret is lost and MFA must be operator-reset (docs/runbooks/
+	 * mfa-recovery.md). Never exposed in AccountView.
+	 */
+	secretCiphertext?: string;
 	/** SHA-256 hashes of one-time recovery codes; codes are shown once. */
 	recoveryCodeHashes: string[];
 	enrolledAt?: number;

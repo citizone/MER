@@ -37,6 +37,15 @@ export class InMemoryAccountStore {
 		return undefined;
 	}
 
+	/** All non-closed accounts with this email, any tenant (operator MFA reset). */
+	findAccountsByEmail(email: string): UserAccount[] {
+		const normalizedEmail = email.trim().toLowerCase();
+		return [...this.accounts.values()].filter(
+			(account) =>
+				account.email === normalizedEmail && account.status !== "closed",
+		);
+	}
+
 	findAccountByInviteTokenHash(
 		tenantId: string,
 		tokenHash: string,
