@@ -1,6 +1,22 @@
 <!doctype html>
 <html lang="en">
 <head>
+<!-- Google tag (gtag.js) G-SS0HEQPR5S: only on mercms.shop and its subdomains. Keep in sync with apps/web/app/layout.tsx and frontend/src/app/layout.tsx. -->
+<script>
+(function () {
+  var host = window.location.hostname;
+  if (host !== "mercms.shop" && !host.endsWith(".mercms.shop")) return;
+  var script = document.createElement("script");
+  script.async = true;
+  script.src = "https://www.googletagmanager.com/gtag/js?id=G-SS0HEQPR5S";
+  document.head.appendChild(script);
+  window.dataLayer = window.dataLayer || [];
+  function gtag() { window.dataLayer.push(arguments); }
+  window.gtag = gtag;
+  gtag("js", new Date());
+  gtag("config", "G-SS0HEQPR5S");
+})();
+</script>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>MER ERP — Integration Guide</title>
