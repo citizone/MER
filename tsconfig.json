@@ -10,6 +10,9 @@
         "apps/worker/**/*.ts",
         "packages/backend*/**/*.ts",
         "database/**/*.ts",
-        "tests/contract/**/*.ts"
+        "tests/contract/**/*.ts",
+        "tests/backend/**/*.ts",
+        "tests/frontend-api/**/*.ts",
+        "tests/support/**/*.ts"
     ]
 }
