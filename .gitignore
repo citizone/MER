@@ -20,3 +20,7 @@ infra/certbot/*.ini
 
 # Graphify generated knowledge graph (~23 MB graph.json; rebuild with graphify update .)
 graphify-out/
+
+# SHA đã deploy thành công trên máy này (scripts/manage.sh ghi sau khi
+# build + up + health đạt) — trạng thái từng máy, không commit.
+.mer-deployed-revision

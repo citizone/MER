@@ -8,6 +8,11 @@ import test from "node:test";
  * ~470 MB backend / ~2.7 GB frontend node_modules on every rebuild),
  * the backend target must not pay for tsc + the web Next build, and
  * manage.sh must map changed files to only the affected services.
+ * It also guards deployed-revision tracking: `update` must compare the
+ * .mer-deployed-revision marker with HEAD instead of skipping the
+ * build whenever the pull fetched no new commits (code pulled outside
+ * manage.sh left production running old containers while update
+ * falsely reported "up to date").
  */
 test("docker: runtime stages extend build/deps instead of copying the tree", () => {
 	const backend = readFileSync("infra/docker/Dockerfile", "utf8");
@@ -38,4 +43,27 @@ test("docker: manage.sh maps changes to only the affected services", () => {
 			"apps/web/*|packages/ui/*|packages/api-client/*|packages/i18n/*",
 		),
 	);
+});
+
+test("docker: manage.sh tracks deployed revision instead of trusting the pull", () => {
+	const manage = readFileSync("scripts/manage.sh", "utf8");
+	// Marker lives in the project root and is never committed.
+	assert.ok(manage.includes('DEPLOYED_REVISION_FILE="$PROJECT_DIR/.mer-deployed-revision"'));
+	assert.ok(readFileSync(".gitignore", "utf8").includes(".mer-deployed-revision"));
+	// The build is skipped only when the marker proves containers run HEAD.
+	assert.ok(manage.includes('if [[ "$deployed" == "$head" ]]'));
+	// Regression: skipping solely because this pull fetched nothing is gone.
+	assert.ok(!manage.includes("elif (( PULL_CHANGED == 0 ))"));
+	// A stale-but-valid marker rebuilds exactly the undeployed diff.
+	assert.ok(manage.includes('files="$(git diff --name-only "$deployed" "$head")"'));
+	assert.ok(manage.includes('git merge-base --is-ancestor "$deployed" "$head"'));
+	// Marker is written after successful deploy and full update only:
+	// exactly two call sites, and targeted `update <service>` returns
+	// before any marker write.
+	assert.equal(manage.split("\n    write_deployed_revision\n").length - 1, 2);
+	const targeted = manage.slice(
+		manage.indexOf('if [[ -n "$target" ]]'),
+		manage.indexOf('local head deployed files svcs'),
+	);
+	assert.ok(!targeted.includes("write_deployed_revision"));
 });

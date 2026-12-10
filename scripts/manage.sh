@@ -5,7 +5,9 @@
 # Bản nâng cấp "thông minh & an toàn hơn" của mẫu manage.sh (WECONS):
 #   * status  : một bảng tổng quan — container/health, git, hạn SSL, disk, .env
 #   * deploy  : preflight -> kéo code AN TOÀN -> build -> kiểm tra sức khoẻ 2 lớp
-#   * update  : chỉ build lại dịch vụ ứng với phần code vừa thay đổi
+#   * update  : chỉ build lại dịch vụ ứng với phần code chưa deploy
+#               (so marker .mer-deployed-revision với HEAD, không chỉ
+#               dựa vào việc lần pull này có commit mới hay không)
 #   * ssl     : bọc infra/scripts/*; gia hạn xong nạp lại CẢ MER nginx lẫn
 #               nginx của panel (panel đọc cert trực tiếp từ volume)
 #   * backup  : pg_dump ra NGOÀI repo + xoay vòng; restore luôn sao lưu trước
@@ -56,6 +58,14 @@ UPLOADS_DIR_DEFAULT="/www/wwwroot/mer-uploads"
 PANEL_NGINX_BIN="/www/server/nginx/sbin/nginx"
 PANEL_NGINX_CONF="/www/server/nginx/conf/nginx.conf"
 LE_VOLUME="mer-cms_mer-letsencrypt"
+
+# Marker ghi SHA git đã deploy THÀNH CÔNG (build + up + health đạt) lên
+# máy này. cmd_update so marker với HEAD để quyết định bỏ qua build hay
+# không: code có thể đã được kéo ngoài manage.sh (git pull tay, lần
+# update trước bị ngắt giữa chừng...) khiến HEAD mới hơn container đang
+# chạy dù lần pull này không có commit mới. File này là trạng thái của
+# từng máy, không commit vào git (đã có trong .gitignore).
+DEPLOYED_REVISION_FILE="$PROJECT_DIR/.mer-deployed-revision"
 
 CORE_SERVICES=(db migrate api web worker frontend nginx certbot)
 BUILDABLE_SERVICES=(api worker web frontend)   # có build: trong compose
@@ -234,6 +244,36 @@ safe_pull() {
     ok "Đã kéo code: ${PULL_OLD:0:8} -> ${PULL_NEW:0:8} ($(printf '%s\n' "$PULL_FILES" | grep -c . || true) file thay đổi)"
 }
 
+# deployed_revision: in SHA đầy đủ trong marker nếu marker tồn tại và
+# trỏ tới một commit có thật trong repo; ngược lại in rỗng (thiếu marker,
+# nội dung hỏng, hoặc SHA không còn trong lịch sử). Không tự sửa marker.
+deployed_revision() {
+    local rev=""
+    [[ -f "$DEPLOYED_REVISION_FILE" ]] || { printf ''; return 0; }
+    rev="$(head -n 1 "$DEPLOYED_REVISION_FILE" 2>/dev/null | tr -d '[:space:]')"
+    [[ "$rev" =~ ^[0-9a-fA-F]{7,64}$ ]] || { printf ''; return 0; }
+    git rev-parse --verify --quiet "${rev}^{commit}" 2>/dev/null || printf ''
+}
+
+# write_deployed_revision: ghi HEAD hiện tại vào marker. CHỈ gọi sau khi
+# build + up + kiểm tra sức khoẻ đã đạt toàn bộ — marker là bằng chứng
+# "container đang chạy đúng bản code này", ghi sớm sẽ làm lần update sau
+# bỏ qua build oan. Ghi qua file tạm + mv để không để lại marker cụt nếu
+# bị ngắt giữa chừng. Ghi thất bại chỉ cảnh báo: deploy đã xong, lần
+# update sau sẽ build lại một lần cho chắc.
+write_deployed_revision() {
+    local head tmp
+    head="$(git rev-parse HEAD 2>/dev/null || true)"
+    [[ -n "$head" ]] || { warn "Không đọc được HEAD để ghi marker deploy — lần update sau sẽ build lại để đồng bộ."; return 0; }
+    tmp="${DEPLOYED_REVISION_FILE}.tmp.$$"
+    if printf '%s\n' "$head" > "$tmp" && mv -f "$tmp" "$DEPLOYED_REVISION_FILE"; then
+        ok "Đã ghi marker deploy: container đang chạy bản ${head:0:8}."
+    else
+        rm -f "$tmp"
+        warn "Không ghi được marker deploy ($DEPLOYED_REVISION_FILE) — lần update sau sẽ build lại để đồng bộ."
+    fi
+}
+
 # Ánh xạ file thay đổi -> dịch vụ cần build/tạo lại.
 # In ra danh sách dịch vụ, mỗi dòng 1 tên, đã khử trùng lặp.
 services_for_changes() {
@@ -308,6 +348,14 @@ cmd_status() {
         read -r ahead behind <<< "$(git rev-list --left-right --count "HEAD...origin/$DEPLOY_BRANCH" 2>/dev/null || echo '0 0')"
     fi
     info "  Nhánh: $branch @ $head (so với origin/$DEPLOY_BRANCH theo lần fetch gần nhất: ahead $ahead, behind $behind)"
+    local deployed; deployed="$(deployed_revision)"
+    if [[ -z "$deployed" ]]; then
+        warn "  Marker deploy: chưa có/không hợp lệ — lần update tới sẽ build lại để đồng bộ container với code."
+    elif [[ "$deployed" == "$(git rev-parse HEAD 2>/dev/null || true)" ]]; then
+        ok "  Marker deploy: container đang chạy đúng bản code hiện tại (${deployed:0:8})."
+    else
+        warn "  Marker deploy: container đang chạy bản ${deployed:0:8}, code trên đĩa đã khác — chạy update để đồng bộ."
+    fi
     if git_dirty_tracked; then
         warn "  Cây thư mục có thay đổi chưa commit — deploy/update sẽ dừng ở preflight."
     else
@@ -508,6 +556,7 @@ cmd_deploy() {
     dc up -d || die "Up stack thất bại."
     wait_healthy 240 || true
     cmd_health || die "Deploy xong nhưng kiểm tra sức khoẻ THẤT BẠI (xem quy trách nhiệm ở trên)."
+    write_deployed_revision
     ok "DEPLOY HOÀN TẤT."
 }
 
@@ -520,29 +569,68 @@ cmd_update() {
         validate_service "$target" || die "Dịch vụ không hợp lệ: $target (hợp lệ: ${CORE_SERVICES[*]} docs pgadmin)"
         info ">> Cập nhật riêng dịch vụ: $target"
         apply_services "$target"
-    elif (( PULL_CHANGED == 0 )); then
-        info "Không có commit mới — bỏ qua build. Vẫn kiểm tra sức khoẻ:"
+        wait_healthy 240 || true
+        cmd_health || die "Update xong nhưng kiểm tra sức khoẻ THẤT BẠI (xem quy trách nhiệm ở trên)."
+        # Cập nhật riêng 1 dịch vụ KHÔNG ghi marker deploy toàn hệ thống:
+        # các dịch vụ còn lại có thể vẫn đang chạy bản code cũ hơn HEAD.
+        info "Cập nhật riêng dịch vụ $target xong — không ghi marker deploy toàn hệ thống."
+        ok "UPDATE HOÀN TẤT."
+        return 0
+    fi
+
+    # Quyết định bỏ qua build dựa trên marker bản đã deploy, KHÔNG chỉ
+    # dựa vào việc lần pull này có commit mới hay không: code có thể đã
+    # được kéo ngoài manage.sh (git pull tay, lần update trước bị ngắt
+    # sau khi pull...) khiến HEAD trên đĩa mới hơn container đang chạy.
+    local head deployed files svcs
+    head="$(git rev-parse HEAD)"
+    deployed="$(deployed_revision)"
+    if [[ "$deployed" == "$head" ]]; then
+        info "Container đã chạy đúng bản code hiện tại (${head:0:8}, theo marker deploy) — bỏ qua build. Vẫn kiểm tra sức khoẻ:"
         cmd_health || die "Kiểm tra sức khoẻ thất bại."
         ok "Đã ở bản mới nhất."
         return 0
-    else
-        local svcs
-        svcs="$(services_for_changes "$PULL_FILES")"
+    fi
+
+    if [[ -n "$deployed" ]] && git merge-base --is-ancestor "$deployed" "$head"; then
+        # Biết chính xác container đang ở bản nào: chỉ build phần chênh
+        # lệch marker..HEAD (gồm cả commit vừa pull lẫn commit đã kéo từ
+        # trước mà chưa deploy).
+        files="$(git diff --name-only "$deployed" "$head")"
+        if (( PULL_CHANGED == 0 )); then
+            warn "Code trên đĩa đã ở bản ${head:0:8} nhưng bản đã deploy mới là ${deployed:0:8} (code có thể đã được kéo ngoài manage.sh, hoặc lần update trước chưa chạy tới bước build) — build phần chênh lệch thay vì bỏ qua."
+        else
+            info ">> Bản đã deploy: ${deployed:0:8} -> bản code hiện tại: ${head:0:8}."
+        fi
+        svcs="$(services_for_changes "$files")"
         if [[ "$svcs" == *__ALL__* ]]; then
             info ">> Compose thay đổi -> build + up toàn bộ stack."
             dc build || die "Build toàn cục thất bại."
             dc run --rm migrate || die "Migrate thất bại."
             dc up -d || die "Up stack thất bại."
         elif [[ -z "$svcs" ]]; then
-            info ">> Commit mới chỉ chạm docs/scripts/cấu hình không thuộc container nào — không cần build lại."
+            info ">> Phần code chưa deploy chỉ chạm docs/scripts/cấu hình không thuộc container nào — không cần build lại."
             dc up -d >/dev/null 2>&1 || true   # hội tụ trạng thái compose nếu có lệch
         else
-            info ">> Dịch vụ bị ảnh hưởng bởi thay đổi code: $(printf '%s' "$svcs" | paste -sd' ' -)"
+            info ">> Dịch vụ bị ảnh hưởng bởi phần code chưa deploy: $(printf '%s' "$svcs" | paste -sd' ' -)"
             apply_services "$svcs"
         fi
+    else
+        # Marker thiếu/hỏng/không phải tổ tiên của HEAD: không chứng minh
+        # được container đang chạy bản code nào. Build lại toàn bộ dịch
+        # vụ có image MỘT lần để đồng bộ, rồi ghi marker — các lần update
+        # sau sẽ lại đi đường tắt theo marker.
+        warn "Không chứng minh được container đang chạy đúng bản code hiện tại (${head:0:8}): marker deploy ${DEPLOYED_REVISION_FILE##*/} thiếu, hỏng, hoặc không thuộc lịch sử của HEAD."
+        info ">> Build lại toàn bộ dịch vụ có image một lần để đồng bộ container với code..."
+        dc build || die "Build toàn cục thất bại."
+        info ">> Chạy migrate (one-shot)..."
+        dc run --rm migrate || die "Migrate thất bại."
+        info ">> Up toàn bộ stack..."
+        dc up -d || die "Up stack thất bại."
     fi
     wait_healthy 240 || true
     cmd_health || die "Update xong nhưng kiểm tra sức khoẻ THẤT BẠI (xem quy trách nhiệm ở trên)."
+    write_deployed_revision
     ok "UPDATE HOÀN TẤT."
 }
 
