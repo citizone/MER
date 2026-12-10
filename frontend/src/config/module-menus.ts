@@ -5,7 +5,7 @@
 // MODULE_META / RESOURCE_LABELS / RESOURCE_KIND tables and re-run it.
 //
 // One top-level menu per backend module (55 modules,
-// 1277 routes). Each submenu maps to a route under
+// 1292 routes). Each submenu maps to a route under
 // /modules/<slug>/<segment> and lists the exact ARCH-03 endpoints the
 // screen consumes. kind: functions | settings | configuration | logs.
 // ─────────────────────────────────────────────────────────────────────────────
@@ -9500,7 +9500,7 @@ export const MODULE_MENUS: ModuleMenu[] = [
     "icon": "ri-apps-2-line",
     "group": "system",
     "apiBase": "/orgs/:orgId/customization-engine",
-    "routeCount": 8,
+    "routeCount": 23,
     "submenus": [
       {
         "id": "fields",
@@ -9578,6 +9578,121 @@ export const MODULE_MENUS: ModuleMenu[] = [
           {
             "method": "POST",
             "path": "/orgs/:orgId/customization-engine/merge-defaults",
+            "permission": "customization-engine.manage"
+          }
+        ]
+      },
+      {
+        "id": "objects",
+        "label": "objects",
+        "kind": "functions",
+        "path": "/modules/customization-engine/objects",
+        "endpoints": [
+          {
+            "method": "POST",
+            "path": "/orgs/:orgId/customization-engine/objects",
+            "permission": "customization-engine.manage"
+          },
+          {
+            "method": "GET",
+            "path": "/orgs/:orgId/customization-engine/objects",
+            "permission": "customization-engine.read"
+          },
+          {
+            "method": "GET",
+            "path": "/orgs/:orgId/customization-engine/objects/:objectCode",
+            "permission": "customization-engine.read"
+          },
+          {
+            "method": "GET",
+            "path": "/orgs/:orgId/customization-engine/objects/:objectCode/admin-schema",
+            "permission": "customization-engine.read"
+          },
+          {
+            "method": "POST",
+            "path": "/orgs/:orgId/customization-engine/objects/:objectCode/records",
+            "permission": "customization-engine.manage"
+          },
+          {
+            "method": "GET",
+            "path": "/orgs/:orgId/customization-engine/objects/:objectCode/records",
+            "permission": "customization-engine.read"
+          },
+          {
+            "method": "GET",
+            "path": "/orgs/:orgId/customization-engine/objects/:objectCode/records/:recordId",
+            "permission": "customization-engine.read"
+          },
+          {
+            "method": "PATCH",
+            "path": "/orgs/:orgId/customization-engine/objects/:objectCode/records/:recordId",
+            "permission": "customization-engine.manage"
+          },
+          {
+            "method": "DELETE",
+            "path": "/orgs/:orgId/customization-engine/objects/:objectCode/records/:recordId",
+            "permission": "customization-engine.manage"
+          }
+        ]
+      },
+      {
+        "id": "rules",
+        "label": "Luật tự động hoá",
+        "kind": "functions",
+        "path": "/modules/customization-engine/rules",
+        "endpoints": [
+          {
+            "method": "POST",
+            "path": "/orgs/:orgId/customization-engine/rules",
+            "permission": "customization-engine.manage"
+          },
+          {
+            "method": "GET",
+            "path": "/orgs/:orgId/customization-engine/rules",
+            "permission": "customization-engine.read"
+          },
+          {
+            "method": "DELETE",
+            "path": "/orgs/:orgId/customization-engine/rules/:ruleId",
+            "permission": "customization-engine.manage"
+          }
+        ]
+      },
+      {
+        "id": "import",
+        "label": "import",
+        "kind": "functions",
+        "path": "/modules/customization-engine/import",
+        "endpoints": [
+          {
+            "method": "POST",
+            "path": "/orgs/:orgId/customization-engine/import",
+            "permission": "customization-engine.manage"
+          }
+        ]
+      },
+      {
+        "id": "versions",
+        "label": "versions",
+        "kind": "functions",
+        "path": "/modules/customization-engine/versions",
+        "endpoints": [
+          {
+            "method": "GET",
+            "path": "/orgs/:orgId/customization-engine/versions",
+            "permission": "customization-engine.read"
+          }
+        ]
+      },
+      {
+        "id": "rollback",
+        "label": "rollback",
+        "kind": "functions",
+        "path": "/modules/customization-engine/rollback",
+        "endpoints": [
+          {
+            "method": "POST",
+            "path": "/orgs/:orgId/customization-engine/rollback",
             "permission": "customization-engine.manage"
           }
         ]

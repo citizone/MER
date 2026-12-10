@@ -3,6 +3,8 @@ import {
 	ApiError,
 	FieldValidator,
 	assertNonEmptyString,
+	paginate,
+	parsePageQuery,
 } from "@mer/backend-platform";
 import type { AuditStore } from "@mer/backend-platform";
 import {
@@ -10,11 +12,26 @@ import {
 	FIELD_KEY_PATTERN,
 	OBJECT_TYPE_PATTERN,
 	RESERVED_FIELD_KEYS,
+	RULE_OPERATORS,
+	RULE_TRIGGERS,
 	type CustomFieldDefinition,
 	type CustomFieldType,
+	type CustomObjectDefinition,
+	type CustomObjectField,
+	type CustomObjectRecord,
+	type CustomRuleDefinition,
 	type CustomValuesRecord,
 	type CustomizationSnapshot,
+	type RuleAction,
+	type RuleCondition,
+	type RuleOperator,
+	type RuleTrigger,
 } from "../domain/customization-engine";
+import {
+	evaluateFormula,
+	parseFormula,
+	type ParsedFormula,
+} from "../domain/formula";
 import type {
 	CustomizationEngineStore,
 	TenantCustomizationState,
@@ -38,9 +55,32 @@ export interface CreateCustomFieldInput {
 	required?: unknown;
 	options?: unknown;
 	defaultValue?: unknown;
+	formula?: unknown;
+	defaultFormula?: unknown;
+	section?: unknown;
 	showInList?: unknown;
 	showInForm?: unknown;
 	order?: unknown;
+}
+
+export interface DefineObjectInput {
+	code?: unknown;
+	name?: unknown;
+	description?: unknown;
+	titleField?: unknown;
+	statusField?: unknown;
+	statuses?: unknown;
+	transitions?: unknown;
+	fields?: unknown;
+}
+
+export interface DefineRuleInput {
+	objectCode?: unknown;
+	name?: unknown;
+	trigger?: unknown;
+	conditions?: unknown;
+	actions?: unknown;
+	enabled?: unknown;
 }
 
 export interface MergeDefaultsReport {
@@ -97,6 +137,7 @@ function valueTypeError(
 		case "richtext":
 			return typeof value === "string" ? null : "phải là chuỗi văn bản";
 		case "number":
+		case "computed":
 			return typeof value === "number" && Number.isFinite(value)
 				? null
 				: "phải là số";
@@ -126,6 +167,9 @@ interface ParsedField {
 	required: boolean;
 	options?: string[];
 	defaultValue?: unknown;
+	formula?: string;
+	defaultFormula?: string;
+	section?: string;
 	showInList: boolean;
 	showInForm: boolean;
 	order: number;
@@ -165,7 +209,8 @@ export class CustomizationEngineService {
 		const state = this.store.getState(tenant);
 		if (
 			state.fields.some(
-				(f) => f.objectType === parsed.objectType && f.key === parsed.key,
+				(f) =>
+					f.objectType === parsed.objectType && f.key === parsed.key,
 			)
 		) {
 			throw new ApiError(
@@ -202,10 +247,7 @@ export class CustomizationEngineService {
 		return field;
 	}
 
-	listFields(
-		tenantId: string,
-		objectType?: string,
-	): CustomFieldDefinition[] {
+	listFields(tenantId: string, objectType?: string): CustomFieldDefinition[] {
 		const tenant = assertNonEmptyString(tenantId, "orgId").toLowerCase();
 		if (objectType !== undefined && !OBJECT_TYPE_PATTERN.test(objectType)) {
 			const validator = new FieldValidator();
@@ -256,7 +298,8 @@ export class CustomizationEngineService {
 		const orphanedObjectIds = state.values
 			.filter(
 				(r) =>
-					r.objectType === deleted.objectType && deleted.key in r.values,
+					r.objectType === deleted.objectType &&
+					deleted.key in r.values,
 			)
 			.map((r) => r.objectId);
 		this.bumpVersion(
@@ -334,6 +377,15 @@ export class CustomizationEngineService {
 				);
 				continue;
 			}
+			if (definition.type === "computed") {
+				erroredKeys.add(key);
+				validator.add(
+					key,
+					"COMPUTED_READONLY",
+					`${definition.label} là trường tính toán, không nhập trực tiếp`,
+				);
+				continue;
+			}
 			if (value === null || value === undefined) {
 				delete merged[key];
 				continue;
@@ -341,7 +393,11 @@ export class CustomizationEngineService {
 			const error = valueTypeError(definition, value);
 			if (error) {
 				erroredKeys.add(key);
-				validator.add(key, "INVALID_VALUE", `${definition.label} ${error}`);
+				validator.add(
+					key,
+					"INVALID_VALUE",
+					`${definition.label} ${error}`,
+				);
 			} else {
 				merged[key] = value;
 			}
@@ -399,10 +455,15 @@ export class CustomizationEngineService {
 		const definedKeys = new Set(definitions.map((f) => f.key));
 		const values: Record<string, unknown> = { ...stored };
 		for (const definition of definitions) {
-			if (!(definition.key in values) && definition.defaultValue !== undefined) {
+			if (definition.type === "computed") delete values[definition.key];
+			if (
+				!(definition.key in values) &&
+				definition.defaultValue !== undefined
+			) {
 				values[definition.key] = definition.defaultValue;
 			}
 		}
+		this.applyFormulas(definitions, values);
 		return {
 			objectType,
 			objectId,
@@ -471,6 +532,8 @@ export class CustomizationEngineService {
 			fields: state.fields,
 			values: state.values,
 			history: state.history,
+			objects: state.objects,
+			rules: state.rules,
 		};
 	}
 
@@ -495,7 +558,10 @@ export class CustomizationEngineService {
 				`snapshot thuộc tenant ${snapshot.tenantId}, không phải ${tenant}`,
 			);
 		}
-		if (typeof snapshot.version === "number" && state.version < snapshot.version) {
+		if (
+			typeof snapshot.version === "number" &&
+			state.version < snapshot.version
+		) {
 			differences.push(
 				`version cấu hình giảm từ ${snapshot.version} xuống ${state.version}`,
 			);
@@ -544,7 +610,8 @@ export class CustomizationEngineService {
 		for (const record of snapshot.values ?? []) {
 			const current = state.values.find(
 				(r) =>
-					r.objectType === record.objectType && r.objectId === record.objectId,
+					r.objectType === record.objectType &&
+					r.objectId === record.objectId,
 			);
 			if (!current) {
 				differences.push(
@@ -553,11 +620,33 @@ export class CustomizationEngineService {
 				continue;
 			}
 			for (const [key, value] of Object.entries(record.values ?? {})) {
-				if (JSON.stringify(current.values[key] ?? null) !== JSON.stringify(value ?? null)) {
+				if (
+					JSON.stringify(current.values[key] ?? null) !==
+					JSON.stringify(value ?? null)
+				) {
 					differences.push(
 						`giá trị ${record.objectType}:${record.objectId}.${key} đã thay đổi hoặc bị mất`,
 					);
 				}
+			}
+		}
+		for (const object of snapshot.objects ?? []) {
+			const current = state.objects.find((o) => o.code === object.code);
+			if (!current) {
+				differences.push(`thiếu đối tượng tùy biến ${object.code}`);
+			} else if (
+				JSON.stringify(current.fields) !== JSON.stringify(object.fields)
+			) {
+				differences.push(
+					`định nghĩa đối tượng ${object.code} đã thay đổi`,
+				);
+			}
+		}
+		for (const rule of snapshot.rules ?? []) {
+			if (!state.rules.some((r) => r.id === rule.id)) {
+				differences.push(
+					`thiếu quy tắc ${rule.id} trên ${rule.objectCode}`,
+				);
 			}
 		}
 		return { intact: differences.length === 0, differences };
@@ -624,7 +713,10 @@ export class CustomizationEngineService {
 					createdAt: now,
 					updatedAt: now,
 				});
-				report.added.push({ objectType: field.objectType, key: field.key });
+				report.added.push({
+					objectType: field.objectType,
+					key: field.key,
+				});
 			} else if (existing.type !== field.type) {
 				report.conflicts.push({
 					objectType: field.objectType,
@@ -633,7 +725,10 @@ export class CustomizationEngineService {
 					customerType: existing.type,
 				});
 			} else {
-				report.kept.push({ objectType: field.objectType, key: field.key });
+				report.kept.push({
+					objectType: field.objectType,
+					key: field.key,
+				});
 			}
 		}
 		if (report.added.length > 0) {
@@ -655,12 +750,1410 @@ export class CustomizationEngineService {
 		return report;
 	}
 
+	// ── Custom objects (CUST-02) ────────────────────────────────────
+
+	/**
+	 * Defines a whole tenant business object by configuration. From
+	 * this moment the generic record API serves full CRUD for it —
+	 * no new module, no deploy, core untouched.
+	 */
+	defineObject(
+		tenantId: string,
+		input: DefineObjectInput,
+		options: CallOptions = {},
+	): CustomObjectDefinition {
+		const tenant = assertNonEmptyString(tenantId, "orgId").toLowerCase();
+		const validator = new FieldValidator();
+		const parsed = this.parseObjectDefinition(input ?? {}, validator, "");
+		validator.throwIfInvalid();
+		const state = this.store.getState(tenant);
+		if (state.objects.some((o) => o.code === parsed.code)) {
+			throw new ApiError(
+				"CUSTOM_OBJECT_EXISTS",
+				`Đối tượng tùy biến ${parsed.code} đã tồn tại`,
+				409,
+				{ code: parsed.code },
+			);
+		}
+		const now = Date.now();
+		const object: CustomObjectDefinition = {
+			id: randomUUID(),
+			tenantId: tenant,
+			...parsed,
+			createdBy: options.actorId,
+			createdAt: now,
+			updatedAt: now,
+		};
+		state.objects.push(object);
+		this.bumpVersion(
+			state,
+			options,
+			"object-defined",
+			`Định nghĩa đối tượng ${object.code} (${object.fields.length} trường)`,
+		);
+		this.store.saveState(tenant, state);
+		this.audit(tenant, options, "customization.object-defined", object.id, {
+			code: object.code,
+			fieldCount: object.fields.length,
+			version: state.version,
+		});
+		return object;
+	}
+
+	listObjects(tenantId: string): CustomObjectDefinition[] {
+		const tenant = assertNonEmptyString(tenantId, "orgId").toLowerCase();
+		return this.store
+			.getState(tenant)
+			.objects.sort((a, b) => a.code.localeCompare(b.code));
+	}
+
+	getObject(tenantId: string, code: string): CustomObjectDefinition {
+		const tenant = assertNonEmptyString(tenantId, "orgId").toLowerCase();
+		const object = this.store
+			.getState(tenant)
+			.objects.find((o) => o.code === code);
+		if (!object) {
+			throw new ApiError(
+				"CUSTOM_OBJECT_NOT_FOUND",
+				`Đối tượng tùy biến ${code} không tồn tại`,
+				404,
+				{ code },
+			);
+		}
+		return object;
+	}
+
+	/**
+	 * Admin rendering schema for a custom object (CUST-03): form,
+	 * list columns, detail sections and workflow actions, so the
+	 * admin builds every screen from configuration alone.
+	 */
+	getObjectAdminSchema(tenantId: string, code: string) {
+		const object = this.getObject(tenantId, code);
+		const fields = [...object.fields].sort(
+			(a, b) => a.order - b.order || a.key.localeCompare(b.key),
+		);
+		const describe = (f: CustomObjectField) => ({
+			key: f.key,
+			label: f.label,
+			type: f.type,
+			required: f.required,
+			...(f.options ? { options: f.options } : {}),
+			...(f.defaultValue !== undefined
+				? { defaultValue: f.defaultValue }
+				: {}),
+			...(f.formula ? { formula: f.formula, readOnly: true } : {}),
+			...(f.section ? { section: f.section } : {}),
+			order: f.order,
+		});
+		const sections = new Map<string, ReturnType<typeof describe>[]>();
+		for (const field of fields) {
+			const section = field.section ?? "Thông tin chung";
+			sections.set(section, [
+				...(sections.get(section) ?? []),
+				describe(field),
+			]);
+		}
+		return {
+			objectCode: object.code,
+			name: object.name,
+			titleField: object.titleField ?? null,
+			statusField: object.statusField,
+			statuses: object.statuses,
+			transitions: object.transitions ?? null,
+			formFields: fields.filter((f) => f.showInForm).map(describe),
+			listColumns: fields.filter((f) => f.showInList).map(describe),
+			detailSections: [...sections.entries()].map(
+				([label, sectionFields]) => ({
+					key: label,
+					label,
+					fields: sectionFields,
+				}),
+			),
+			statusActions: object.statuses.map((status) => ({
+				from: status,
+				to:
+					object.transitions?.[status] ??
+					object.statuses.filter((s) => s !== status),
+			})),
+		};
+	}
+
+	// ── Generic records (CUST-02) ───────────────────────────────────
+
+	createRecord(
+		tenantId: string,
+		objectCode: string,
+		input: unknown,
+		options: CallOptions = {},
+	) {
+		const tenant = assertNonEmptyString(tenantId, "orgId").toLowerCase();
+		const state = this.store.getState(tenant);
+		const object = this.requireObject(state, objectCode);
+		const { values, status } = this.splitRecordInput(object, input);
+		const candidate: Record<string, unknown> = { ...values };
+		this.applyDefaults(object, candidate);
+		const ruleRequired = this.runRules(
+			state,
+			object,
+			"beforeCreate",
+			candidate,
+		);
+		this.validateRecordValues(object, candidate, ruleRequired);
+		const resolvedStatus = this.resolveInitialStatus(object, status);
+		const now = Date.now();
+		const record: CustomObjectRecord = {
+			id: randomUUID(),
+			tenantId: tenant,
+			objectCode: object.code,
+			values: this.storedValues(object, candidate),
+			...(resolvedStatus ? { status: resolvedStatus } : {}),
+			createdBy: options.actorId,
+			updatedBy: options.actorId,
+			createdAt: now,
+			updatedAt: now,
+		};
+		state.records.push(record);
+		this.runRules(state, object, "afterCreate", record.values);
+		record.values = this.storedValues(object, record.values);
+		this.store.saveState(tenant, state);
+		this.audit(tenant, options, "customization.record-created", record.id, {
+			objectCode: object.code,
+			status: record.status,
+		});
+		return this.presentRecord(object, record);
+	}
+
+	listRecords(
+		tenantId: string,
+		objectCode: string,
+		query: Record<string, unknown> = {},
+	) {
+		const tenant = assertNonEmptyString(tenantId, "orgId").toLowerCase();
+		const state = this.store.getState(tenant);
+		const object = this.requireObject(state, objectCode);
+		const validator = new FieldValidator();
+		const knownKeys = new Set([
+			...object.fields.map((f) => f.key),
+			object.statusField,
+			"page",
+			"pageSize",
+		]);
+		for (const key of Object.keys(query)) {
+			if (!knownKeys.has(key)) {
+				validator.add(
+					key,
+					"UNKNOWN_FIELD",
+					`Không lọc được theo trường ${key} của ${object.code}`,
+				);
+			}
+		}
+		validator.throwIfInvalid();
+		const filters = Object.entries(query).filter(
+			([key]) => key !== "page" && key !== "pageSize",
+		);
+		const matched = state.records
+			.filter((r) => r.objectCode === object.code)
+			.map((r) => this.presentRecord(object, r))
+			.filter((presented) =>
+				filters.every(([key, expected]) => {
+					const actual =
+						key === object.statusField
+							? presented.status
+							: presented.values[key];
+					return this.filterMatches(actual, expected);
+				}),
+			)
+			.sort(
+				(a, b) => b.createdAt - a.createdAt || b.id.localeCompare(a.id),
+			);
+		const page = parsePageQuery(query);
+		const start = (page.page - 1) * page.pageSize;
+		return paginate(
+			matched.slice(start, start + page.pageSize),
+			matched.length,
+			page,
+		);
+	}
+
+	getRecord(tenantId: string, objectCode: string, recordId: string) {
+		const tenant = assertNonEmptyString(tenantId, "orgId").toLowerCase();
+		const state = this.store.getState(tenant);
+		const object = this.requireObject(state, objectCode);
+		return this.presentRecord(
+			object,
+			this.requireRecord(state, object, recordId),
+		);
+	}
+
+	updateRecord(
+		tenantId: string,
+		objectCode: string,
+		recordId: string,
+		input: unknown,
+		options: CallOptions = {},
+	) {
+		const tenant = assertNonEmptyString(tenantId, "orgId").toLowerCase();
+		const state = this.store.getState(tenant);
+		const object = this.requireObject(state, objectCode);
+		const record = this.requireRecord(state, object, recordId);
+		const { values, status } = this.splitRecordInput(object, input);
+		const candidate: Record<string, unknown> = { ...record.values };
+		for (const [key, value] of Object.entries(values)) {
+			if (value === null || value === undefined) delete candidate[key];
+			else candidate[key] = value;
+		}
+		const ruleRequired = this.runRules(
+			state,
+			object,
+			"beforeUpdate",
+			candidate,
+		);
+		this.validateRecordValues(object, candidate, ruleRequired);
+		const nextStatus = this.resolveTransition(
+			object,
+			record.status,
+			status,
+		);
+		record.values = this.storedValues(object, candidate);
+		if (nextStatus) record.status = nextStatus;
+		record.updatedAt = Date.now();
+		record.updatedBy = options.actorId;
+		this.runRules(state, object, "afterUpdate", record.values);
+		record.values = this.storedValues(object, record.values);
+		this.store.saveState(tenant, state);
+		this.audit(tenant, options, "customization.record-updated", record.id, {
+			objectCode: object.code,
+			status: record.status,
+		});
+		return this.presentRecord(object, record);
+	}
+
+	deleteRecord(
+		tenantId: string,
+		objectCode: string,
+		recordId: string,
+		options: CallOptions = {},
+	) {
+		const tenant = assertNonEmptyString(tenantId, "orgId").toLowerCase();
+		const state = this.store.getState(tenant);
+		const object = this.requireObject(state, objectCode);
+		const index = state.records.findIndex(
+			(r) => r.objectCode === object.code && r.id === recordId,
+		);
+		if (index < 0) {
+			throw new ApiError(
+				"CUSTOM_RECORD_NOT_FOUND",
+				"Bản ghi không tồn tại",
+				404,
+				{ objectCode, recordId },
+			);
+		}
+		const [deleted] = state.records.splice(index, 1);
+		this.store.saveState(tenant, state);
+		this.audit(tenant, options, "customization.record-deleted", recordId, {
+			objectCode: object.code,
+		});
+		return { deleted: this.presentRecord(object, deleted!) };
+	}
+
+	// ── Condition rules (CUST-04) ───────────────────────────────────
+
+	defineRule(
+		tenantId: string,
+		input: DefineRuleInput,
+		options: CallOptions = {},
+	): CustomRuleDefinition {
+		const tenant = assertNonEmptyString(tenantId, "orgId").toLowerCase();
+		const state = this.store.getState(tenant);
+		const validator = new FieldValidator();
+		const parsed = this.parseRuleDefinition(
+			input ?? {},
+			state,
+			validator,
+			"",
+		);
+		validator.throwIfInvalid();
+		const now = Date.now();
+		const rule: CustomRuleDefinition = {
+			id: randomUUID(),
+			tenantId: tenant,
+			...parsed,
+			createdBy: options.actorId,
+			createdAt: now,
+			updatedAt: now,
+		};
+		state.rules.push(rule);
+		this.bumpVersion(
+			state,
+			options,
+			"rule-defined",
+			`Thêm quy tắc ${rule.trigger} cho ${rule.objectCode}`,
+		);
+		this.store.saveState(tenant, state);
+		this.audit(tenant, options, "customization.rule-defined", rule.id, {
+			objectCode: rule.objectCode,
+			trigger: rule.trigger,
+			version: state.version,
+		});
+		return rule;
+	}
+
+	listRules(tenantId: string, objectCode?: string): CustomRuleDefinition[] {
+		const tenant = assertNonEmptyString(tenantId, "orgId").toLowerCase();
+		return this.store
+			.getState(tenant)
+			.rules.filter((r) => !objectCode || r.objectCode === objectCode)
+			.sort((a, b) => a.createdAt - b.createdAt);
+	}
+
+	deleteRule(
+		tenantId: string,
+		ruleId: string,
+		options: CallOptions = {},
+	): { deleted: CustomRuleDefinition; version: number } {
+		const tenant = assertNonEmptyString(tenantId, "orgId").toLowerCase();
+		const state = this.store.getState(tenant);
+		const index = state.rules.findIndex((r) => r.id === ruleId);
+		if (index < 0) {
+			throw new ApiError(
+				"CUSTOM_RULE_NOT_FOUND",
+				"Quy tắc không tồn tại",
+				404,
+				{
+					ruleId,
+				},
+			);
+		}
+		const [deleted] = state.rules.splice(index, 1);
+		this.bumpVersion(
+			state,
+			options,
+			"rule-deleted",
+			`Xoá quy tắc ${deleted!.trigger} của ${deleted!.objectCode}`,
+		);
+		this.store.saveState(tenant, state);
+		this.audit(tenant, options, "customization.rule-deleted", ruleId, {
+			objectCode: deleted!.objectCode,
+			version: state.version,
+		});
+		return { deleted: deleted!, version: state.version };
+	}
+
+	// ── Import / versions / rollback (CUST-06) ──────────────────────
+
+	/**
+	 * Imports a customization configuration (fields + objects +
+	 * rules). Everything is validated first; on any error nothing is
+	 * applied. Mode "merge" (default) adds/replaces by key/code/id,
+	 * mode "replace" swaps the whole configuration. Records and
+	 * values are data and are never imported or deleted here.
+	 */
+	importCustomizations(
+		tenantId: string,
+		input: unknown,
+		options: CallOptions & { mode?: unknown } = {},
+	) {
+		const tenant = assertNonEmptyString(tenantId, "orgId").toLowerCase();
+		const validator = new FieldValidator();
+		if (!isRecord(input)) {
+			validator.add(
+				"config",
+				"INVALID_TYPE",
+				"cấu hình nhập phải là object",
+			);
+			validator.throwIfInvalid();
+		}
+		const config = input as Record<string, unknown>;
+		const mode = options.mode ?? config.mode ?? "merge";
+		if (mode !== "merge" && mode !== "replace") {
+			validator.add(
+				"mode",
+				"INVALID_ENUM",
+				"mode phải là merge hoặc replace",
+			);
+		}
+		const state = this.store.getState(tenant);
+
+		const rawFields = config.fields ?? [];
+		if (!Array.isArray(rawFields)) {
+			validator.add("fields", "INVALID_TYPE", "fields phải là mảng");
+		}
+		const parsedFields = (Array.isArray(rawFields) ? rawFields : []).map(
+			(item, index) =>
+				this.parseFieldDefinition(
+					isRecord(item) ? item : {},
+					validator,
+					`fields[${index}].`,
+				),
+		);
+		const fieldKeys = new Set<string>();
+		parsedFields.forEach((field, index) => {
+			const id = `${field.objectType}.${field.key}`;
+			if (fieldKeys.has(id)) {
+				validator.add(
+					`fields[${index}].key`,
+					"DUPLICATE_KEY",
+					`Trường ${id} trùng trong cấu hình nhập`,
+				);
+			}
+			fieldKeys.add(id);
+		});
+
+		const rawObjects = config.objects ?? [];
+		if (!Array.isArray(rawObjects)) {
+			validator.add("objects", "INVALID_TYPE", "objects phải là mảng");
+		}
+		const parsedObjects = (Array.isArray(rawObjects) ? rawObjects : []).map(
+			(item, index) =>
+				this.parseObjectDefinition(
+					isRecord(item) ? item : {},
+					validator,
+					`objects[${index}].`,
+				),
+		);
+		const objectCodes = new Set<string>();
+		parsedObjects.forEach((object, index) => {
+			if (objectCodes.has(object.code)) {
+				validator.add(
+					`objects[${index}].code`,
+					"DUPLICATE_KEY",
+					`Đối tượng ${object.code} trùng trong cấu hình nhập`,
+				);
+			}
+			objectCodes.add(object.code);
+		});
+
+		// Rules validate against the object set that will exist after import.
+		const effectiveObjects =
+			mode === "replace"
+				? parsedObjects
+				: [
+						...state.objects.filter(
+							(o) => !objectCodes.has(o.code),
+						),
+						...parsedObjects,
+					];
+		const probeState: TenantCustomizationState = {
+			...state,
+			objects: effectiveObjects.map((o) => ({
+				id: "probe",
+				tenantId: tenant,
+				createdAt: 0,
+				updatedAt: 0,
+				...o,
+			})),
+		};
+		const rawRules = config.rules ?? [];
+		if (!Array.isArray(rawRules)) {
+			validator.add("rules", "INVALID_TYPE", "rules phải là mảng");
+		}
+		const parsedRules = (Array.isArray(rawRules) ? rawRules : []).map(
+			(item, index) =>
+				this.parseRuleDefinition(
+					isRecord(item) ? item : {},
+					probeState,
+					validator,
+					`rules[${index}].`,
+				),
+		);
+		validator.throwIfInvalid();
+
+		const now = Date.now();
+		if (mode === "replace") {
+			state.fields = [];
+			state.objects = [];
+			state.rules = [];
+		}
+		for (const field of parsedFields) {
+			const existing = state.fields.find(
+				(f) => f.objectType === field.objectType && f.key === field.key,
+			);
+			if (existing) {
+				Object.assign(existing, field, { updatedAt: now });
+			} else {
+				state.fields.push({
+					id: randomUUID(),
+					tenantId: tenant,
+					...field,
+					source: "custom",
+					createdAt: now,
+					updatedAt: now,
+				});
+			}
+		}
+		for (const object of parsedObjects) {
+			const existing = state.objects.find((o) => o.code === object.code);
+			if (existing) {
+				Object.assign(existing, object, { updatedAt: now });
+			} else {
+				state.objects.push({
+					id: randomUUID(),
+					tenantId: tenant,
+					...object,
+					createdAt: now,
+					updatedAt: now,
+				});
+			}
+		}
+		const rawRuleList = Array.isArray(rawRules) ? rawRules : [];
+		parsedRules.forEach((rule, index) => {
+			const rawId = isRecord(rawRuleList[index])
+				? (rawRuleList[index] as Record<string, unknown>).id
+				: undefined;
+			const existing =
+				typeof rawId === "string"
+					? state.rules.find((r) => r.id === rawId)
+					: undefined;
+			if (existing) {
+				Object.assign(existing, rule, { updatedAt: now });
+			} else {
+				state.rules.push({
+					id:
+						typeof rawId === "string" && rawId
+							? rawId
+							: randomUUID(),
+					tenantId: tenant,
+					...rule,
+					createdAt: now,
+					updatedAt: now,
+				});
+			}
+		});
+		this.bumpVersion(
+			state,
+			options,
+			"config-imported",
+			`Nhập cấu hình (${mode}): ${parsedFields.length} trường, ${parsedObjects.length} đối tượng, ${parsedRules.length} quy tắc`,
+		);
+		this.store.saveState(tenant, state);
+		this.audit(tenant, options, "customization.config-imported", tenant, {
+			mode,
+			fields: parsedFields.length,
+			objects: parsedObjects.length,
+			rules: parsedRules.length,
+			version: state.version,
+		});
+		return {
+			mode,
+			version: state.version,
+			imported: {
+				fields: parsedFields.length,
+				objects: parsedObjects.length,
+				rules: parsedRules.length,
+			},
+		};
+	}
+
+	listVersions(tenantId: string) {
+		const tenant = assertNonEmptyString(tenantId, "orgId").toLowerCase();
+		const state = this.store.getState(tenant);
+		return {
+			version: state.version,
+			history: state.history,
+			snapshots: state.configSnapshots.map((snapshot) => ({
+				version: snapshot.version,
+				at: snapshot.at,
+				actorId: snapshot.actorId,
+				summary: snapshot.summary,
+				fieldCount: snapshot.fields.length,
+				objectCount: snapshot.objects.length,
+				ruleCount: snapshot.rules.length,
+			})),
+		};
+	}
+
+	/**
+	 * Rolls configuration back to a stored snapshot version. Data
+	 * (values/records) is kept; definitions that disappear leave
+	 * orphan values, exactly like deleting a field definition.
+	 */
+	rollbackConfig(
+		tenantId: string,
+		version: unknown,
+		options: CallOptions = {},
+	) {
+		const tenant = assertNonEmptyString(tenantId, "orgId").toLowerCase();
+		const validator = new FieldValidator();
+		if (
+			typeof version !== "number" ||
+			!Number.isInteger(version) ||
+			version < 0
+		) {
+			validator.add(
+				"version",
+				"INVALID_TYPE",
+				"version phải là số nguyên không âm",
+			);
+		}
+		validator.throwIfInvalid();
+		const state = this.store.getState(tenant);
+		const snapshot = state.configSnapshots.find(
+			(s) => s.version === version,
+		);
+		if (!snapshot) {
+			throw new ApiError(
+				"CONFIG_VERSION_NOT_FOUND",
+				`Không có snapshot cấu hình phiên bản ${version}`,
+				404,
+				{
+					version,
+					available: state.configSnapshots.map((s) => s.version),
+				},
+			);
+		}
+		state.fields = JSON.parse(
+			JSON.stringify(snapshot.fields),
+		) as CustomFieldDefinition[];
+		state.objects = JSON.parse(
+			JSON.stringify(snapshot.objects),
+		) as CustomObjectDefinition[];
+		state.rules = JSON.parse(
+			JSON.stringify(snapshot.rules),
+		) as CustomRuleDefinition[];
+		this.bumpVersion(
+			state,
+			options,
+			"config-rollback",
+			`Hoàn tác cấu hình về phiên bản ${version}`,
+		);
+		this.store.saveState(tenant, state);
+		this.audit(tenant, options, "customization.config-rollback", tenant, {
+			rolledBackTo: version,
+			version: state.version,
+		});
+		return { rolledBackTo: version, version: state.version };
+	}
+
+	// ── Rapid Custom internals ──────────────────────────────────────
+
+	private requireObject(
+		state: TenantCustomizationState,
+		code: string,
+	): CustomObjectDefinition {
+		const object = state.objects.find((o) => o.code === code);
+		if (!object) {
+			throw new ApiError(
+				"CUSTOM_OBJECT_NOT_FOUND",
+				`Đối tượng tùy biến ${code} không tồn tại`,
+				404,
+				{ code },
+			);
+		}
+		return object;
+	}
+
+	private requireRecord(
+		state: TenantCustomizationState,
+		object: CustomObjectDefinition,
+		recordId: string,
+	): CustomObjectRecord {
+		const record = state.records.find(
+			(r) => r.objectCode === object.code && r.id === recordId,
+		);
+		if (!record) {
+			throw new ApiError(
+				"CUSTOM_RECORD_NOT_FOUND",
+				"Bản ghi không tồn tại",
+				404,
+				{ objectCode: object.code, recordId },
+			);
+		}
+		return record;
+	}
+
+	private parseObjectDefinition(
+		input: DefineObjectInput,
+		validator: FieldValidator,
+		prefix: string,
+	): Omit<
+		CustomObjectDefinition,
+		"id" | "tenantId" | "createdBy" | "createdAt" | "updatedAt"
+	> {
+		const code = typeof input.code === "string" ? input.code.trim() : "";
+		if (!OBJECT_TYPE_PATTERN.test(code)) {
+			validator.add(
+				`${prefix}code`,
+				"INVALID_SLUG",
+				"code phải là slug chữ thường, số và dấu gạch ngang (ví dụ: phieu-bao-hanh)",
+			);
+		}
+		const name = typeof input.name === "string" ? input.name.trim() : "";
+		if (!name)
+			validator.add(`${prefix}name`, "REQUIRED", "name là bắt buộc");
+		let description: string | undefined;
+		if (input.description !== undefined) {
+			if (typeof input.description !== "string") {
+				validator.add(
+					`${prefix}description`,
+					"INVALID_TYPE",
+					"description phải là chuỗi",
+				);
+			} else {
+				description = input.description;
+			}
+		}
+		const statusField =
+			typeof input.statusField === "string" && input.statusField.trim()
+				? input.statusField.trim()
+				: "status";
+		if (!FIELD_KEY_PATTERN.test(statusField)) {
+			validator.add(
+				`${prefix}statusField`,
+				"INVALID_SLUG",
+				"statusField phải là slug trường hợp lệ",
+			);
+		}
+		let statuses: string[] = [];
+		if (input.statuses !== undefined) {
+			if (
+				!Array.isArray(input.statuses) ||
+				input.statuses.some(
+					(s) => typeof s !== "string" || !FIELD_KEY_PATTERN.test(s),
+				)
+			) {
+				validator.add(
+					`${prefix}statuses`,
+					"INVALID_VALUE",
+					"statuses phải là mảng slug trạng thái (ví dụ: moi, dang-xu-ly, hoan-thanh)",
+				);
+			} else if (new Set(input.statuses).size !== input.statuses.length) {
+				validator.add(
+					`${prefix}statuses`,
+					"DUPLICATE_OPTION",
+					"statuses không được trùng nhau",
+				);
+			} else {
+				statuses = [...(input.statuses as string[])];
+			}
+		}
+		let transitions: Record<string, string[]> | undefined;
+		if (input.transitions !== undefined) {
+			if (!isRecord(input.transitions)) {
+				validator.add(
+					`${prefix}transitions`,
+					"INVALID_TYPE",
+					"transitions phải là object {trangThai: [trangThaiDich]}",
+				);
+			} else {
+				transitions = {};
+				for (const [from, targets] of Object.entries(
+					input.transitions,
+				)) {
+					if (!statuses.includes(from)) {
+						validator.add(
+							`${prefix}transitions.${from}`,
+							"UNKNOWN_STATUS",
+							`Trạng thái ${from} không nằm trong statuses`,
+						);
+					}
+					if (
+						!Array.isArray(targets) ||
+						targets.some(
+							(t) =>
+								typeof t !== "string" || !statuses.includes(t),
+						)
+					) {
+						validator.add(
+							`${prefix}transitions.${from}`,
+							"UNKNOWN_STATUS",
+							`Đích chuyển từ ${from} phải nằm trong statuses`,
+						);
+					} else {
+						transitions[from] = [...(targets as string[])];
+					}
+				}
+			}
+		}
+
+		const rawFields = input.fields ?? [];
+		if (!Array.isArray(rawFields) || rawFields.length === 0) {
+			validator.add(
+				`${prefix}fields`,
+				"REQUIRED",
+				"fields là bắt buộc và không rỗng",
+			);
+		}
+		const reserved = [
+			"id",
+			"tenantId",
+			"createdAt",
+			"updatedAt",
+			statusField,
+		];
+		const parsedFields = (Array.isArray(rawFields) ? rawFields : []).map(
+			(item, index) => {
+				const parsed = this.parseFieldDefinition(
+					{
+						...(isRecord(item) ? item : {}),
+						objectType: code || "object",
+					},
+					validator,
+					`${prefix}fields[${index}].`,
+					reserved,
+				);
+				const { objectType: _ignored, ...field } = parsed;
+				return field as CustomObjectField;
+			},
+		);
+		const seenKeys = new Set<string>();
+		parsedFields.forEach((field, index) => {
+			if (seenKeys.has(field.key)) {
+				validator.add(
+					`${prefix}fields[${index}].key`,
+					"DUPLICATE_KEY",
+					`Trường ${field.key} bị khai báo trùng`,
+				);
+			}
+			seenKeys.add(field.key);
+		});
+		// Formula references must point at numeric/computed fields of
+		// this object, never at themselves, and never in a cycle.
+		const byKey = new Map(parsedFields.map((f) => [f.key, f]));
+		parsedFields.forEach((field, index) => {
+			for (const source of [field.formula, field.defaultFormula]) {
+				if (!source) continue;
+				let references: string[] = [];
+				try {
+					references = parseFormula(source).references;
+				} catch {
+					continue; // syntax error already reported
+				}
+				for (const reference of references) {
+					const target = byKey.get(reference);
+					if (!target) {
+						validator.add(
+							`${prefix}fields[${index}].${field.formula === source ? "formula" : "defaultFormula"}`,
+							"UNKNOWN_FIELD",
+							`Công thức tham chiếu trường ${reference} không tồn tại trên đối tượng`,
+						);
+					} else if (
+						target.type !== "number" &&
+						target.type !== "computed"
+					) {
+						validator.add(
+							`${prefix}fields[${index}].formula`,
+							"INVALID_FORMULA",
+							`Công thức chỉ tính trên trường số, ${reference} là ${target.type}`,
+						);
+					} else if (reference === field.key) {
+						validator.add(
+							`${prefix}fields[${index}].formula`,
+							"INVALID_FORMULA",
+							"Công thức không được tham chiếu chính trường của nó",
+						);
+					}
+				}
+			}
+		});
+		const visiting = new Set<string>();
+		const visited = new Set<string>();
+		const visit = (key: string): boolean => {
+			if (visited.has(key)) return false;
+			if (visiting.has(key)) return true;
+			visiting.add(key);
+			const field = byKey.get(key);
+			if (field?.formula) {
+				try {
+					for (const reference of parseFormula(field.formula)
+						.references) {
+						if (visit(reference)) return true;
+					}
+				} catch {
+					/* reported above */
+				}
+			}
+			visiting.delete(key);
+			visited.add(key);
+			return false;
+		};
+		for (const field of parsedFields) {
+			if (field.type === "computed" && visit(field.key)) {
+				validator.add(
+					`${prefix}fields`,
+					"INVALID_FORMULA",
+					`Công thức trường ${field.key} tạo vòng lặp tham chiếu`,
+				);
+				break;
+			}
+		}
+
+		let titleField: string | undefined;
+		if (input.titleField !== undefined) {
+			if (
+				typeof input.titleField !== "string" ||
+				!byKey.has(input.titleField)
+			) {
+				validator.add(
+					`${prefix}titleField`,
+					"UNKNOWN_FIELD",
+					"titleField phải là một trường của đối tượng",
+				);
+			} else {
+				titleField = input.titleField;
+			}
+		}
+
+		return {
+			code,
+			name,
+			...(description !== undefined ? { description } : {}),
+			...(titleField ? { titleField } : {}),
+			statusField,
+			statuses,
+			...(transitions ? { transitions } : {}),
+			fields: parsedFields,
+		};
+	}
+
+	private parseRuleDefinition(
+		input: DefineRuleInput,
+		state: TenantCustomizationState,
+		validator: FieldValidator,
+		prefix: string,
+	): Omit<
+		CustomRuleDefinition,
+		"id" | "tenantId" | "createdBy" | "createdAt" | "updatedAt"
+	> {
+		const objectCode =
+			typeof input.objectCode === "string" ? input.objectCode.trim() : "";
+		const object = state.objects.find((o) => o.code === objectCode);
+		if (!object) {
+			validator.add(
+				`${prefix}objectCode`,
+				"UNKNOWN_OBJECT",
+				`Đối tượng ${objectCode || "(trống)"} chưa được định nghĩa`,
+			);
+		}
+		const trigger = input.trigger as RuleTrigger;
+		if (!RULE_TRIGGERS.includes(trigger)) {
+			validator.add(
+				`${prefix}trigger`,
+				"INVALID_ENUM",
+				`trigger phải là một trong: ${RULE_TRIGGERS.join(", ")}`,
+			);
+		}
+		const fieldKeys = new Set(object?.fields.map((f) => f.key) ?? []);
+		const isKnownField = (key: unknown): key is string =>
+			typeof key === "string" &&
+			(fieldKeys.has(key) ||
+				(object !== undefined && key === object.statusField));
+
+		const rawConditions = input.conditions ?? [];
+		if (!Array.isArray(rawConditions)) {
+			validator.add(
+				`${prefix}conditions`,
+				"INVALID_TYPE",
+				"conditions phải là mảng",
+			);
+		}
+		const conditions: RuleCondition[] = (
+			Array.isArray(rawConditions) ? rawConditions : []
+		).map((item, index) => {
+			const condition = isRecord(item) ? item : {};
+			if (!isKnownField(condition.field)) {
+				validator.add(
+					`${prefix}conditions[${index}].field`,
+					"UNKNOWN_FIELD",
+					`Điều kiện tham chiếu trường ${String(condition.field)} không tồn tại`,
+				);
+			}
+			const operator = condition.operator as RuleOperator;
+			if (!RULE_OPERATORS.includes(operator)) {
+				validator.add(
+					`${prefix}conditions[${index}].operator`,
+					"INVALID_ENUM",
+					`operator phải là một trong: ${RULE_OPERATORS.join(", ")}`,
+				);
+			}
+			if (
+				operator !== "empty" &&
+				operator !== "notEmpty" &&
+				condition.value === undefined
+			) {
+				validator.add(
+					`${prefix}conditions[${index}].value`,
+					"REQUIRED",
+					"value là bắt buộc cho toán tử này",
+				);
+			}
+			return {
+				field:
+					typeof condition.field === "string" ? condition.field : "",
+				operator,
+				...(condition.value !== undefined
+					? { value: condition.value }
+					: {}),
+			};
+		});
+
+		const rawActions = input.actions ?? [];
+		if (!Array.isArray(rawActions) || rawActions.length === 0) {
+			validator.add(
+				`${prefix}actions`,
+				"REQUIRED",
+				"actions là bắt buộc và không rỗng",
+			);
+		}
+		const actions: RuleAction[] = (
+			Array.isArray(rawActions) ? rawActions : []
+		).map((item, index) => {
+			const action = isRecord(item) ? item : {};
+			const type = action.type as RuleAction["type"];
+			if (!["setField", "block", "requireField"].includes(type)) {
+				validator.add(
+					`${prefix}actions[${index}].type`,
+					"INVALID_ENUM",
+					"type phải là setField, block hoặc requireField",
+				);
+			}
+			if (type === "setField" || type === "requireField") {
+				if (
+					!isKnownField(action.field) ||
+					action.field === object?.statusField
+				) {
+					validator.add(
+						`${prefix}actions[${index}].field`,
+						"UNKNOWN_FIELD",
+						`Hành động tham chiếu trường ${String(action.field)} không hợp lệ`,
+					);
+				}
+				const target = object?.fields.find(
+					(f) => f.key === action.field,
+				);
+				if (target?.type === "computed") {
+					validator.add(
+						`${prefix}actions[${index}].field`,
+						"COMPUTED_READONLY",
+						"Không gán/bắt buộc trường tính toán bằng quy tắc",
+					);
+				}
+			}
+			if (type === "setField" && action.value === undefined) {
+				validator.add(
+					`${prefix}actions[${index}].value`,
+					"REQUIRED",
+					"value là bắt buộc cho setField",
+				);
+			}
+			if (
+				(type === "block" || type === "requireField") &&
+				(trigger === "afterCreate" || trigger === "afterUpdate")
+			) {
+				validator.add(
+					`${prefix}actions[${index}].type`,
+					"NOT_ALLOWED",
+					"block/requireField chỉ dùng ở trigger beforeCreate/beforeUpdate",
+				);
+			}
+			return {
+				type,
+				...(typeof action.field === "string"
+					? { field: action.field }
+					: {}),
+				...(action.value !== undefined ? { value: action.value } : {}),
+				...(typeof action.message === "string"
+					? { message: action.message }
+					: {}),
+			};
+		});
+
+		const enabled = input.enabled ?? true;
+		if (typeof enabled !== "boolean") {
+			validator.add(
+				`${prefix}enabled`,
+				"INVALID_TYPE",
+				"enabled phải là true/false",
+			);
+		}
+		return {
+			objectCode,
+			...(typeof input.name === "string" && input.name.trim()
+				? { name: input.name.trim() }
+				: {}),
+			trigger,
+			conditions,
+			actions,
+			enabled: enabled !== false,
+		};
+	}
+
+	private splitRecordInput(
+		object: CustomObjectDefinition,
+		input: unknown,
+	): { values: Record<string, unknown>; status?: unknown } {
+		const validator = new FieldValidator();
+		if (!isRecord(input)) {
+			validator.add(
+				"values",
+				"INVALID_TYPE",
+				"dữ liệu bản ghi phải là object",
+			);
+			validator.throwIfInvalid();
+		}
+		const body = input as Record<string, unknown>;
+		const { actorId: _actor, values: nested, ...rest } = body;
+		const values: Record<string, unknown> = isRecord(nested)
+			? { ...nested }
+			: { ...rest };
+		let status: unknown;
+		if (object.statusField in values) {
+			status = values[object.statusField];
+			delete values[object.statusField];
+		}
+		if (body.status !== undefined) {
+			status = body.status;
+			if (object.statusField !== "status") delete values.status;
+		}
+		return { values, status };
+	}
+
+	private applyDefaults(
+		object: CustomObjectDefinition,
+		candidate: Record<string, unknown>,
+	): void {
+		for (const field of object.fields) {
+			if (
+				field.type !== "computed" &&
+				!(field.key in candidate) &&
+				field.defaultValue !== undefined
+			) {
+				candidate[field.key] = field.defaultValue;
+			}
+		}
+		this.applyFormulas(object.fields, candidate);
+	}
+
+	/** Values as stored: computed fields are derived, never persisted. */
+	private storedValues(
+		object: CustomObjectDefinition,
+		candidate: Record<string, unknown>,
+	): Record<string, unknown> {
+		const computedKeys = new Set(
+			object.fields
+				.filter((f) => f.type === "computed")
+				.map((f) => f.key),
+		);
+		return Object.fromEntries(
+			Object.entries(candidate).filter(([key]) => !computedKeys.has(key)),
+		);
+	}
+
+	private validateRecordValues(
+		object: CustomObjectDefinition,
+		candidate: Record<string, unknown>,
+		ruleRequired: Set<string>,
+	): void {
+		const validator = new FieldValidator();
+		const byKey = new Map(object.fields.map((f) => [f.key, f]));
+		const errored = new Set<string>();
+		for (const [key, value] of Object.entries(candidate)) {
+			const field = byKey.get(key);
+			if (!field) {
+				validator.add(
+					key,
+					"UNKNOWN_FIELD",
+					`Trường ${key} chưa được định nghĩa cho ${object.code}`,
+				);
+				continue;
+			}
+			if (field.type === "computed") continue; // derived, checked by formula
+			if (value === null || value === undefined) continue;
+			const error = valueTypeError(field, value);
+			if (error) {
+				errored.add(key);
+				validator.add(key, "INVALID_VALUE", `${field.label} ${error}`);
+			}
+		}
+		for (const field of object.fields) {
+			if (field.type === "computed" || errored.has(field.key)) continue;
+			const required = field.required || ruleRequired.has(field.key);
+			if (
+				required &&
+				(candidate[field.key] === undefined ||
+					candidate[field.key] === null ||
+					candidate[field.key] === "") &&
+				field.defaultValue === undefined &&
+				!field.defaultFormula
+			) {
+				validator.add(
+					field.key,
+					"REQUIRED",
+					`${field.label} là bắt buộc`,
+				);
+			}
+		}
+		validator.throwIfInvalid();
+	}
+
+	private resolveInitialStatus(
+		object: CustomObjectDefinition,
+		status: unknown,
+	): string | undefined {
+		if (object.statuses.length === 0) {
+			if (status !== undefined) {
+				const validator = new FieldValidator();
+				validator.add(
+					object.statusField,
+					"NOT_ALLOWED",
+					`Đối tượng ${object.code} không có quy trình trạng thái`,
+				);
+				validator.throwIfInvalid();
+			}
+			return undefined;
+		}
+		if (status === undefined) return object.statuses[0];
+		if (typeof status !== "string" || !object.statuses.includes(status)) {
+			const validator = new FieldValidator();
+			validator.add(
+				object.statusField,
+				"INVALID_ENUM",
+				`${object.statusField} phải là một trong: ${object.statuses.join(", ")}`,
+			);
+			validator.throwIfInvalid();
+		}
+		return status as string;
+	}
+
+	private resolveTransition(
+		object: CustomObjectDefinition,
+		current: string | undefined,
+		status: unknown,
+	): string | undefined {
+		if (status === undefined) return undefined;
+		const next = this.resolveInitialStatus(object, status);
+		if (!next || next === current) return next;
+		const allowed = object.transitions?.[current ?? ""];
+		if (allowed && !allowed.includes(next)) {
+			throw new ApiError(
+				"INVALID_TRANSITION",
+				`Không chuyển trạng thái từ ${current} sang ${next}`,
+				409,
+				{ from: current, to: next, allowed },
+			);
+		}
+		return next;
+	}
+
+	/**
+	 * Runs enabled rules for a trigger against the candidate values.
+	 * setField mutates the candidate, block aborts with the rule's
+	 * reason, requireField returns extra required keys for validation.
+	 */
+	private runRules(
+		state: TenantCustomizationState,
+		object: CustomObjectDefinition,
+		trigger: RuleTrigger,
+		candidate: Record<string, unknown>,
+	): Set<string> {
+		const ruleRequired = new Set<string>();
+		this.applyFormulas(object.fields, candidate);
+		for (const rule of state.rules) {
+			if (
+				!rule.enabled ||
+				rule.objectCode !== object.code ||
+				rule.trigger !== trigger
+			) {
+				continue;
+			}
+			const matched = rule.conditions.every((condition) =>
+				this.conditionMatches(candidate[condition.field], condition),
+			);
+			if (!matched) continue;
+			for (const action of rule.actions) {
+				if (action.type === "block") {
+					throw new ApiError(
+						"RULE_BLOCKED",
+						action.message ??
+							`Quy tắc ${rule.name ?? rule.id} chặn thao tác này`,
+						422,
+						{ ruleId: rule.id, objectCode: object.code, trigger },
+					);
+				}
+				if (action.type === "setField" && action.field) {
+					candidate[action.field] = action.value;
+				}
+				if (action.type === "requireField" && action.field) {
+					ruleRequired.add(action.field);
+				}
+			}
+			this.applyFormulas(object.fields, candidate);
+		}
+		return ruleRequired;
+	}
+
+	private conditionMatches(
+		actual: unknown,
+		condition: RuleCondition,
+	): boolean {
+		const expected = condition.value;
+		switch (condition.operator) {
+			case "empty":
+				return actual === undefined || actual === null || actual === "";
+			case "notEmpty":
+				return actual !== undefined && actual !== null && actual !== "";
+			case "eq":
+				return actual === expected;
+			case "neq":
+				return actual !== expected;
+			case "contains":
+				return (
+					typeof actual === "string" &&
+					typeof expected === "string" &&
+					actual.toLowerCase().includes(expected.toLowerCase())
+				);
+			case "gt":
+			case "gte":
+			case "lt":
+			case "lte": {
+				if (typeof actual !== "number" || typeof expected !== "number")
+					return false;
+				if (condition.operator === "gt") return actual > expected;
+				if (condition.operator === "gte") return actual >= expected;
+				if (condition.operator === "lt") return actual < expected;
+				return actual <= expected;
+			}
+		}
+	}
+
+	private filterMatches(actual: unknown, expected: unknown): boolean {
+		if (actual === undefined || actual === null) return false;
+		if (typeof actual === "number") return actual === Number(expected);
+		if (typeof actual === "boolean")
+			return String(actual) === String(expected);
+		return String(actual) === String(expected);
+	}
+
+	private presentRecord(
+		object: CustomObjectDefinition,
+		record: CustomObjectRecord,
+	) {
+		const values: Record<string, unknown> = { ...record.values };
+		this.applyDefaults(object, values);
+		return {
+			id: record.id,
+			objectCode: record.objectCode,
+			values,
+			...(record.status !== undefined
+				? { status: record.status, [object.statusField]: record.status }
+				: {}),
+			title: object.titleField
+				? ((values[object.titleField] as string | undefined) ?? null)
+				: null,
+			createdBy: record.createdBy ?? null,
+			updatedBy: record.updatedBy ?? null,
+			createdAt: record.createdAt,
+			updatedAt: record.updatedAt,
+		};
+	}
+
 	// ── Internals ───────────────────────────────────────────────────
 
 	private parseFieldDefinition(
 		input: CreateCustomFieldInput,
 		validator: FieldValidator,
 		prefix: string,
+		reservedKeys: readonly string[] = RESERVED_FIELD_KEYS,
 	): ParsedField {
 		const objectType =
 			typeof input.objectType === "string" ? input.objectType.trim() : "";
@@ -673,7 +2166,7 @@ export class CustomizationEngineService {
 		}
 		const key = typeof input.key === "string" ? input.key.trim() : "";
 		if (
-			RESERVED_FIELD_KEYS.some(
+			reservedKeys.some(
 				(reserved) => reserved.toLowerCase() === key.toLowerCase(),
 			)
 		) {
@@ -690,7 +2183,8 @@ export class CustomizationEngineService {
 			);
 		}
 		const label = typeof input.label === "string" ? input.label.trim() : "";
-		if (!label) validator.add(`${prefix}label`, "REQUIRED", "label là bắt buộc");
+		if (!label)
+			validator.add(`${prefix}label`, "REQUIRED", "label là bắt buộc");
 
 		const type = input.type as CustomFieldType;
 		if (!CUSTOM_FIELD_TYPES.includes(type)) {
@@ -760,6 +2254,7 @@ export class CustomizationEngineService {
 
 		if (
 			input.defaultValue !== undefined &&
+			type !== "computed" &&
 			CUSTOM_FIELD_TYPES.includes(type) &&
 			(type !== "select" || options)
 		) {
@@ -773,6 +2268,71 @@ export class CustomizationEngineService {
 			}
 		}
 
+		let formula: string | undefined;
+		if (type === "computed") {
+			try {
+				formula = parseFormula(input.formula).source;
+			} catch (error) {
+				validator.add(
+					`${prefix}formula`,
+					"INVALID_FORMULA",
+					`formula không hợp lệ: ${(error as Error).message}`,
+				);
+			}
+			if (input.defaultValue !== undefined) {
+				validator.add(
+					`${prefix}defaultValue`,
+					"NOT_ALLOWED",
+					"trường computed không có defaultValue, giá trị do formula tính",
+				);
+			}
+			if (required === true) {
+				validator.add(
+					`${prefix}required`,
+					"NOT_ALLOWED",
+					"trường computed không đặt required, giá trị do formula tính",
+				);
+			}
+		} else if (input.formula !== undefined) {
+			validator.add(
+				`${prefix}formula`,
+				"NOT_ALLOWED",
+				"formula chỉ dùng cho trường computed",
+			);
+		}
+		let defaultFormula: string | undefined;
+		if (input.defaultFormula !== undefined) {
+			if (type !== "number") {
+				validator.add(
+					`${prefix}defaultFormula`,
+					"NOT_ALLOWED",
+					"defaultFormula chỉ dùng cho trường number",
+				);
+			} else {
+				try {
+					defaultFormula = parseFormula(input.defaultFormula).source;
+				} catch (error) {
+					validator.add(
+						`${prefix}defaultFormula`,
+						"INVALID_FORMULA",
+						`defaultFormula không hợp lệ: ${(error as Error).message}`,
+					);
+				}
+			}
+		}
+		let section: string | undefined;
+		if (input.section !== undefined) {
+			if (typeof input.section !== "string" || !input.section.trim()) {
+				validator.add(
+					`${prefix}section`,
+					"INVALID_TYPE",
+					"section phải là chuỗi không rỗng",
+				);
+			} else {
+				section = input.section.trim();
+			}
+		}
+
 		return {
 			objectType,
 			key,
@@ -783,9 +2343,13 @@ export class CustomizationEngineService {
 			...(input.defaultValue !== undefined
 				? { defaultValue: input.defaultValue }
 				: {}),
+			...(formula ? { formula } : {}),
+			...(defaultFormula ? { defaultFormula } : {}),
+			...(section ? { section } : {}),
 			showInList: showInList === true,
 			showInForm: showInForm !== false,
-			order: typeof order === "number" && Number.isFinite(order) ? order : 0,
+			order:
+				typeof order === "number" && Number.isFinite(order) ? order : 0,
 		};
 	}
 
@@ -796,13 +2360,74 @@ export class CustomizationEngineService {
 		summary: string,
 	): void {
 		state.version += 1;
+		const at = Date.now();
 		state.history.push({
 			version: state.version,
 			action,
 			actorId: options.actorId ?? "system",
-			at: Date.now(),
+			at,
 			summary,
 		});
+		// Configuration snapshot of this version for rollback (CUST-06).
+		// Records/values are data, not configuration, and stay untouched.
+		state.configSnapshots.push({
+			version: state.version,
+			at,
+			actorId: options.actorId ?? "system",
+			summary,
+			fields: JSON.parse(
+				JSON.stringify(state.fields),
+			) as CustomFieldDefinition[],
+			objects: JSON.parse(
+				JSON.stringify(state.objects),
+			) as CustomObjectDefinition[],
+			rules: JSON.parse(
+				JSON.stringify(state.rules),
+			) as CustomRuleDefinition[],
+		});
+		if (state.configSnapshots.length > 50) {
+			state.configSnapshots.splice(0, state.configSnapshots.length - 50);
+		}
+	}
+
+	/**
+	 * Fills formula defaults and computed fields in place, iterating
+	 * so computed fields can build on other computed fields. A
+	 * formula whose inputs are missing leaves the field empty.
+	 */
+	private applyFormulas(
+		definitions: readonly {
+			key: string;
+			type: CustomFieldType;
+			formula?: string;
+			defaultFormula?: string;
+		}[],
+		values: Record<string, unknown>,
+	): void {
+		for (let pass = 0; pass < definitions.length + 1; pass += 1) {
+			let changed = false;
+			for (const definition of definitions) {
+				const source =
+					definition.type === "computed"
+						? definition.formula
+						: definition.key in values
+							? undefined
+							: definition.defaultFormula;
+				if (!source) continue;
+				let parsed: ParsedFormula;
+				try {
+					parsed = parseFormula(source);
+				} catch {
+					continue;
+				}
+				const result = evaluateFormula(parsed, values);
+				if (result !== null && values[definition.key] !== result) {
+					values[definition.key] = result;
+					changed = true;
+				}
+			}
+			if (!changed) break;
+		}
 	}
 
 	private audit(

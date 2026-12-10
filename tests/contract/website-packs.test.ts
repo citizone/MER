@@ -47,9 +47,33 @@ test("PACK-02/03: built-in blueprints are valid and every module slug exists in 
 	const { packs, platformCore } = makeStack();
 	const catalogSlugs = new Set(MODULE_CATALOG.map((entry) => entry.slug));
 	const registrySlugs = new Set(platformCore.listManifests().map((m) => m.slug));
+	// Original packs plus the 20-package market blueprint library.
 	assert.deepEqual(
 		packs.listBlueprints().map((b) => b.code),
-		["ecommerce", "news"],
+		[
+			"automotive",
+			"b2b-wholesale",
+			"clinic",
+			"corporate",
+			"cosmetics-store",
+			"directory",
+			"ecommerce",
+			"education",
+			"events",
+			"fashion-store",
+			"hotel-travel",
+			"interior-construction",
+			"jobs",
+			"landing-page",
+			"marketplace",
+			"membership",
+			"news",
+			"nonprofit",
+			"portfolio",
+			"restaurant",
+			"saas",
+			"spa-booking",
+		],
 	);
 	for (const blueprint of BUILT_IN_BLUEPRINTS) {
 		for (const slug of blueprint.modules) {

@@ -15,6 +15,7 @@ import type { ContentCmsService } from "../../content-cms/application/content-cm
 import type { PlatformCoreService } from "../../platform-core/application/platform-core.service";
 import { DEFAULT_THEME, type Site, type ThemeTokens } from "../../site-builder/domain/site-builder";
 import type { SiteBuilderService } from "../../site-builder/application/site-builder.service";
+import { BLUEPRINT_LIBRARY } from "../domain/blueprint-library";
 import {
 	BUILT_IN_BLUEPRINTS,
 	type BlueprintContentType,
@@ -134,6 +135,11 @@ export class WebsitePacksService {
 
 	constructor(private readonly deps: WebsitePacksServiceDeps = {}) {
 		for (const blueprint of BUILT_IN_BLUEPRINTS) {
+			this.registerBlueprint(blueprint);
+		}
+		// Market package library (corporate, restaurant, clinic…):
+		// every package is validated exactly like a custom blueprint.
+		for (const blueprint of BLUEPRINT_LIBRARY) {
 			this.registerBlueprint(blueprint);
 		}
 		for (const blueprint of deps.blueprints ?? []) {

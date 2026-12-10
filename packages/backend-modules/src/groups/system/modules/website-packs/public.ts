@@ -20,4 +20,5 @@ export type {
 	BlueprintSampleEntry,
 	WebsiteBlueprint,
 } from "./domain/website-packs";
+export { BLUEPRINT_LIBRARY } from "./domain/blueprint-library";
 export { WEBSITE_PACKS_PERMISSION } from "./presentation/http/permission";

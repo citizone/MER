@@ -7,6 +7,8 @@ import { RealEstateService } from "../../packages/backend-modules/src/groups/sys
 import { REAL_ESTATE_BLUEPRINT } from "../../packages/backend-modules/src/groups/system/modules/real-estate/domain/real-estate";
 import { WebsitePacksService } from "../../packages/backend-modules/src/groups/system/modules/website-packs/application/website-packs.service";
 import { BUILT_IN_BLUEPRINTS } from "../../packages/backend-modules/src/groups/system/modules/website-packs/domain/website-packs";
+import { BLUEPRINT_LIBRARY } from "../../packages/backend-modules/src/groups/system/modules/website-packs/domain/blueprint-library";
+import { MODULE_CATALOG } from "../../packages/backend-modules/src/module-catalog";
 
 const TENANT = "11111111-1111-4111-8111-111111111111";
 const OTHER = "22222222-2222-4222-8222-222222222222";
@@ -472,12 +474,7 @@ test("RE-07: blueprint shape and registration into WebsitePacksService", () => {
 	assert.ok(REAL_ESTATE_BLUEPRINT.menu.length > 0);
 	assert.ok(REAL_ESTATE_BLUEPRINT.sampleEntries.length > 0);
 
-	const manifestSlugs = [
-		...new Set([
-			...BUILT_IN_BLUEPRINTS.flatMap((b) => b.modules),
-			...REAL_ESTATE_BLUEPRINT.modules,
-		]),
-	];
+	const manifestSlugs = MODULE_CATALOG.map((entry) => entry.slug);
 	const packs = new WebsitePacksService({ manifestSlugs });
 	const service = new RealEstateService(new InMemoryRealEstateStore(), {
 		websitePacks: packs,
@@ -489,7 +486,11 @@ test("RE-07: blueprint shape and registration into WebsitePacksService", () => {
 	);
 	assert.deepEqual(
 		packs.listBlueprints().map((b) => b.code),
-		["ecommerce", "news", "real-estate"],
+		[
+			...BUILT_IN_BLUEPRINTS.map((b) => b.code),
+			...BLUEPRINT_LIBRARY.map((b) => b.code),
+			"real-estate",
+		].sort(),
 	);
 
 	// Second registration is skipped, not an error.

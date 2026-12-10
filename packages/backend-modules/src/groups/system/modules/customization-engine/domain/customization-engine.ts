@@ -1,5 +1,8 @@
 /**
- * Customization Engine domain (CUST-01 + CUST-07).
+ * Customization Engine domain (CUST-01..07) — the Rapid Custom
+ * Engine: custom fields on standard objects, whole custom objects
+ * with generic REST records, condition rules, computed fields and
+ * versioned configuration, all per tenant and without forking.
  *
  * The "customize without forking" layer of the MER Platform
  * Framework: a tenant (customer site) adds its own fields on top of
@@ -17,7 +20,8 @@ export type CustomFieldType =
 	| "boolean"
 	| "date"
 	| "select"
-	| "media";
+	| "media"
+	| "computed";
 
 export const CUSTOM_FIELD_TYPES: readonly CustomFieldType[] = [
 	"text",
@@ -27,6 +31,7 @@ export const CUSTOM_FIELD_TYPES: readonly CustomFieldType[] = [
 	"date",
 	"select",
 	"media",
+	"computed",
 ];
 
 /**
@@ -59,6 +64,12 @@ export interface CustomFieldDefinition {
 	/** Allowed values; mandatory and non-empty for select fields. */
 	options?: string[];
 	defaultValue?: unknown;
+	/** Arithmetic formula; mandatory for computed fields (CUST-05). */
+	formula?: string;
+	/** Formula producing the default for a number field (CUST-05). */
+	defaultFormula?: string;
+	/** Detail-screen section grouping in admin (CUST-03). */
+	section?: string;
 	/** Admin list column visibility (default false). */
 	showInList: boolean;
 	/** Admin form visibility (default true). */
@@ -93,7 +104,7 @@ export interface CustomizationHistoryEntry {
 	summary: string;
 }
 
-/** Full snapshot of a tenant's customizations (CUST-07 export). */
+/** Full snapshot of a tenant's customizations (CUST-06/07 export). */
 export interface CustomizationSnapshot {
 	tenantId: string;
 	version: number;
@@ -101,6 +112,138 @@ export interface CustomizationSnapshot {
 	fields: CustomFieldDefinition[];
 	values: CustomValuesRecord[];
 	history: CustomizationHistoryEntry[];
+	/** Custom object definitions (CUST-02); absent in old snapshots. */
+	objects?: CustomObjectDefinition[];
+	/** Condition rules (CUST-04); absent in old snapshots. */
+	rules?: CustomRuleDefinition[];
+}
+
+/** One field of a custom object definition (CUST-02). */
+export interface CustomObjectField {
+	key: string;
+	label: string;
+	type: CustomFieldType;
+	required: boolean;
+	options?: string[];
+	defaultValue?: unknown;
+	formula?: string;
+	defaultFormula?: string;
+	section?: string;
+	showInList: boolean;
+	showInForm: boolean;
+	order: number;
+}
+
+/**
+ * A tenant-defined business object (CUST-02): defined purely by
+ * configuration, served by the generic record REST API — no new
+ * module, no deploy. Statuses/transitions model its workflow.
+ */
+export interface CustomObjectDefinition {
+	id: string;
+	tenantId: string;
+	/** Slug code, unique within the tenant. */
+	code: string;
+	name: string;
+	description?: string;
+	/** Field used as the record title in admin lists. */
+	titleField?: string;
+	/** Record status key; "status" unless renamed. */
+	statusField: string;
+	/** Workflow statuses; empty means the object has no workflow. */
+	statuses: string[];
+	/** Allowed transitions per status; absent = any change allowed. */
+	transitions?: Record<string, string[]>;
+	fields: CustomObjectField[];
+	createdBy?: string;
+	createdAt: number;
+	updatedAt: number;
+}
+
+/** One record of a custom object (CUST-02). */
+export interface CustomObjectRecord {
+	id: string;
+	tenantId: string;
+	objectCode: string;
+	values: Record<string, unknown>;
+	status?: string;
+	createdBy?: string;
+	updatedBy?: string;
+	createdAt: number;
+	updatedAt: number;
+}
+
+export type RuleTrigger =
+	"beforeCreate" | "afterCreate" | "beforeUpdate" | "afterUpdate";
+
+export const RULE_TRIGGERS: readonly RuleTrigger[] = [
+	"beforeCreate",
+	"afterCreate",
+	"beforeUpdate",
+	"afterUpdate",
+];
+
+export type RuleOperator =
+	| "eq"
+	| "neq"
+	| "gt"
+	| "gte"
+	| "lt"
+	| "lte"
+	| "contains"
+	| "empty"
+	| "notEmpty";
+
+export const RULE_OPERATORS: readonly RuleOperator[] = [
+	"eq",
+	"neq",
+	"gt",
+	"gte",
+	"lt",
+	"lte",
+	"contains",
+	"empty",
+	"notEmpty",
+];
+
+export interface RuleCondition {
+	field: string;
+	operator: RuleOperator;
+	value?: unknown;
+}
+
+export interface RuleAction {
+	type: "setField" | "block" | "requireField";
+	field?: string;
+	value?: unknown;
+	message?: string;
+}
+
+/** Condition -> action rule on a custom object (CUST-04). */
+export interface CustomRuleDefinition {
+	id: string;
+	tenantId: string;
+	objectCode: string;
+	name?: string;
+	trigger: RuleTrigger;
+	/** All conditions must hold (AND); empty = always run. */
+	conditions: RuleCondition[];
+	actions: RuleAction[];
+	enabled: boolean;
+	createdBy?: string;
+	createdAt: number;
+	updatedAt: number;
+}
+
+/** Stored configuration snapshot for version rollback (CUST-06). */
+export interface ConfigVersionSnapshot {
+	version: number;
+	at: number;
+	actorId: string;
+	summary: string;
+	fields: CustomFieldDefinition[];
+	objects: CustomObjectDefinition[];
+	rules: CustomRuleDefinition[];
 }
 
 export const OBJECT_TYPE_PATTERN = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
