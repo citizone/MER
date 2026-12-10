@@ -5,16 +5,20 @@ import Link from "next/link";
 import { Badge, Card, CardBody, Col, Row } from "reactstrap";
 import BreadCrumb from "@/components/Common/BreadCrumb";
 import { kindLabel } from "@/components/mer/ModulePlaceholder";
+import { ModuleDashboard } from "@/components/mer/shared/dashboard";
 import {
   menuSubmenus,
   type MenuKind,
   type ModuleMenu,
 } from "@/config/module-menus";
 
-// Module landing page: the module's curated business functions grouped
-// by kind (functions / settings / configuration / logs), straight from
-// src/config/module-menus.ts. Non-menu sections (docs/onboarding/
-// auth-flow/technical) stay reachable by direct URL only.
+// Module landing page: the per-module dashboard (KPI cards, status
+// donut, trend, action queue, recent activity — real API data via
+// components/mer/shared/dashboard) above the module's curated business
+// functions grouped by kind (functions / settings / configuration /
+// logs), straight from src/config/module-menus.ts. Non-menu sections
+// (docs/onboarding/auth-flow/technical) stay reachable by direct URL
+// only.
 const KIND_ORDER: MenuKind[] = ["functions", "settings", "configuration", "logs"];
 
 export default function ModuleOverview({ module }: { module: ModuleMenu }) {
@@ -33,6 +37,7 @@ export default function ModuleOverview({ module }: { module: ModuleMenu }) {
           </Card>
         </Col>
       </Row>
+      <ModuleDashboard module={module} />
       {KIND_ORDER.map(kind => {
         const subs = menuSubmenus(module).filter(s => s.kind === kind);
         if (subs.length === 0) return null;

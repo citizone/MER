@@ -63,3 +63,28 @@ hàng của MER tham chiếu hàng hóa theo SKU.
    cửa hàng).
 4. Đối chiếu kết quả với `GAP-ANALYSIS.md`: các luồng chưa chạy được
    chính là các gap cần bổ sung task.
+
+
+## Rich seed generated dataset
+
+The dashboard rich seed is **not** stored as JSON in this directory.
+It is generated deterministically by
+`apps/api/src/seed/generator.ts` and seeded through domain services
+by `apps/api/src/seed/seed-demo-data.ts` when
+`MER_SEED_PROFILE=small|large` is used (CLI default: `small`).
+
+- `small`: 80 products / 181 variants, 160 customers, 280 orders,
+  4 companies and 4 warehouses.
+- `large`: 380 products / 837 variants, 1,150 customers, 2,400
+  orders, 7 companies and 8 warehouses.
+- Both profiles use the same 82-category taxonomy and 50 factual
+  brand identifiers, with original generated product names,
+  descriptions, customers and transactions. No copied retailer
+  text, reviews or hotlinked images are used.
+- The legacy JSON files above remain the small hand-authored demo
+  dataset and reference taxonomy; they are seeded first, then the
+  rich generated dataset is added on top.
+
+See `docs/runbooks/database-seed.md` for profile commands,
+idempotency keys, report output, inventory/finance reconciliation
+and service seams.

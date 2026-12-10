@@ -4453,6 +4453,7 @@ export const ROUTE_INVENTORY: Record<string, RouteEntry[]> = {
         route("GET", "/orgs/:orgId/executive/digest", "executive.read", "UP26"),
         route("POST", "/orgs/:orgId/executive/ask", "executive.read", "UP26"),
         route("GET", "/orgs/:orgId/executive/prioritized-inbox", "executive.read", "UP26"),
+        route("GET", "/orgs/:orgId/executive/ceo-dashboard", "executive.read", "sprint-2"),
     ],
     "release-progress": [
         route("GET", "/orgs/:orgId/release/gate-templates", "release.read", "phase-2"),

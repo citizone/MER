@@ -3,12 +3,15 @@ import { readFileSync } from "node:fs";
 import test from "node:test";
 
 /**
- * Sprint-2 dashboard contract: the admin home leads with KPI + chart +
- * business widgets, the onboarding checklist sits below them
- * (collapsible, dismissible, auto-hidden when complete), and no UUID,
- * onboarding step code, permission name or technical source string is
- * rendered in dashboard components. The sidebar default is the
- * professional Velzon dark navy, not the brand-brown primary.
+ * Dashboard contract: the admin home is the CEO dashboard (KPI cards,
+ * revenue composition, revenue/orders time series, channel/store mix,
+ * cost structure, order summary, action queue, ratio strip — real API
+ * data only), the retained work-queue and open-alerts widgets sit
+ * below it, and the onboarding checklist below them (collapsible,
+ * dismissible, auto-hidden when complete). No UUID, onboarding step
+ * code, permission name or technical source string is rendered in
+ * dashboard components. The sidebar default is the professional
+ * Velzon dark navy, not the brand-brown primary.
  */
 
 const read = (path: string): string => readFileSync(path, "utf8");
@@ -20,6 +23,9 @@ const DASHBOARD_COMPONENTS = [
 	"frontend/src/components/mer/onboarding/OnboardingChecklist.tsx",
 	"frontend/src/components/mer/executive/WorkQueueWidget.tsx",
 	"frontend/src/components/mer/dashboard/RevenueOrdersChart.tsx",
+	"frontend/src/components/mer/ceo/CeoDashboard.tsx",
+	"frontend/src/components/mer/ceo/charts.tsx",
+	"frontend/src/components/mer/ceo/format.ts",
 ];
 
 const UUID_LITERAL =
@@ -48,29 +54,46 @@ test("dashboard components render no UUIDs or step codes", () => {
 	}
 });
 
-test("dashboard leads with KPI + chart + business, onboarding below", () => {
+test("dashboard leads with CEO dashboard, retained widgets below", () => {
 	const src = read(DASHBOARD_PAGE);
 	const pageStart = src.indexOf("export default function DashboardPage");
 	assert.ok(pageStart > 0);
 	const page = src.slice(pageStart);
-	const kpi = page.indexOf("Doanh thu (30 ngày)");
-	const chart = page.indexOf("Doanh thu & đơn hàng");
-	const recent = page.indexOf("Đơn hàng gần đây");
+	const ceo = page.indexOf("<CeoDashboard />");
+	const workQueue = page.indexOf("<WorkQueueWidget />");
+	const alerts = page.indexOf("<OpenAlertsWidget />");
 	const onboarding = page.indexOf("<OnboardingPlacement />");
-	const moduleHub = page.indexOf("MENU_GROUP_ORDER.map");
-	assert.ok(kpi >= 0 && chart > kpi, "KPI row leads, chart follows");
-	assert.ok(recent > chart, "business widgets follow the chart");
+	assert.ok(ceo >= 0, "CEO dashboard leads the admin home");
+	assert.ok(workQueue > ceo, "work queue retained below CEO dashboard");
+	assert.ok(alerts > workQueue, "open alerts retained below work queue");
 	assert.ok(
-		onboarding > recent,
+		onboarding > alerts,
 		"onboarding checklist is below the business widgets",
-	);
-	assert.ok(
-		moduleHub > onboarding,
-		"onboarding sits above the module hub, not at the top",
 	);
 	assert.ok(
 		!page.includes("<OnboardingChecklist"),
 		"checklist only renders through the placement wrapper",
+	);
+	// CEO sections all present, wired to the executive CEO endpoint.
+	const ceoSrc = read("frontend/src/components/mer/ceo/CeoDashboard.tsx");
+	for (const section of [
+		"Bảng điều hành CEO",
+		"Cơ cấu doanh thu",
+		"Doanh thu & đơn hàng theo ngày",
+		"Doanh thu theo kênh",
+		"Doanh thu theo cửa hàng",
+		"Cơ cấu chi phí",
+		"Tổng kết đơn hàng",
+		"Việc cần xử lý ngay",
+	]) {
+		assert.ok(ceoSrc.includes(section), `CEO dashboard has ${section}`);
+	}
+	const ceoApi = read("frontend/src/components/mer/ceo/api.ts");
+	const ceoLib = read("frontend/src/lib/mer/ceoDashboard.ts");
+	assert.ok(
+		ceoApi.includes("@/lib/mer/ceoDashboard") &&
+			ceoLib.includes("/executive/ceo-dashboard"),
+		"CEO dashboard reads the executive CEO endpoint",
 	);
 });
 
@@ -86,11 +109,6 @@ test("onboarding placement is collapsible, dismissible, auto-hides", () => {
 		"completion is checked so the wrapper auto-hides",
 	);
 	assert.ok(src.includes("if (complete !== false) return null"));
-	// Chart is wired to the read-only reporting time-series, not a
-	// client-side fold over a capped order list.
-	const overview = read("frontend/src/lib/mer/overview.ts");
-	assert.ok(overview.includes("getSalesTimeSeries"));
-	assert.ok(src.includes("data?.series"));
 });
 
 test("sidebar default is professional Velzon dark, not brand brown", () => {

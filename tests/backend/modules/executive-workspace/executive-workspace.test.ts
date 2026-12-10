@@ -17,7 +17,7 @@ const req = (method: string, path: string, body?: unknown, token = owner.token) 
 
 test("route matrix + executive dashboard never Forbidden for owner (regression)", async () => {
   const routes = await runRouteMatrix(api, "executive-workspace", { owner, staff, otherTenantOwner: other });
-  assert.equal(routes.length, 12);
+  assert.equal(routes.length, 13);
   for (const path of ["/overview", "/briefing", "/digest", "/approvals", "/action-items", "/prioritized-inbox", "/workspaces"]) {
     assert.equal((await req("GET", path)).status, 200, path);
   }

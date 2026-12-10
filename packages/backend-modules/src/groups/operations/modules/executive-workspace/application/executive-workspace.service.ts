@@ -13,6 +13,12 @@ import type {
 	ExecutiveOverview,
 	WorkspaceConfig,
 } from "../domain/executive-workspace";
+import type {
+	CeoDashboard,
+	CeoDashboardQuery,
+} from "../domain/ceo-dashboard";
+import { buildCeoDashboard } from "./ceo-dashboard";
+import type { CeoDashboardDeps } from "./ceo-dashboard";
 import type { ExecutiveWorkspaceStore } from "./executive-workspace-store";
 
 export interface ExecutiveWorkspaceServiceDeps {
@@ -25,6 +31,8 @@ export interface ExecutiveWorkspaceServiceDeps {
 	documents?: DocumentsApprovalsService;
 	/** Cycle scorecard via strategy-okr. */
 	okr?: StrategyOkrService;
+	/** Order sources for the CEO dashboard aggregate (pos/omni/b2b). */
+	ceoDashboard?: CeoDashboardDeps;
 }
 
 export interface CallOptions {
@@ -184,6 +192,23 @@ export class ExecutiveWorkspaceService {
 	}
 
 	// ── Overview (WS-03) ───────────────────────────────────────────────
+
+	/**
+	 * CEO dashboard aggregate over ALL of the tenant's POS,
+	 * omnichannel and B2B orders in range (formulas in
+	 * domain/ceo-dashboard.ts). Missing order sources read as empty,
+	 * so an empty tenant yields zeros, never a 500.
+	 */
+	getCeoDashboard(
+		tenantId: string,
+		query: CeoDashboardQuery,
+	): CeoDashboard {
+		return buildCeoDashboard(
+			this.deps.ceoDashboard ?? {},
+			normalizeTenant(tenantId),
+			query,
+		);
+	}
 
 	/**
 	 * One aggregated read for the executive cockpit. Every figure

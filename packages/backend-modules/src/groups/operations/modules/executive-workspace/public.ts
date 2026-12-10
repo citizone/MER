@@ -14,3 +14,7 @@ export type {
 	WorkspaceConfig,
 } from "./domain/executive-workspace";
 export { EXECUTIVE_WORKSPACE_PERMISSION } from "./presentation/http/permission";
+export type {
+	CeoDashboard,
+	CeoDashboardQuery,
+} from "./domain/ceo-dashboard";

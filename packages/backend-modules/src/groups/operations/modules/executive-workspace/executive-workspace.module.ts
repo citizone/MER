@@ -9,6 +9,14 @@ import { ReportingAlertsModule } from "../reporting-alerts/reporting-alerts.modu
 import { ReportingAlertsService } from "../reporting-alerts/application/reporting-alerts.service";
 import { StrategyOkrModule } from "../strategy-okr/strategy-okr.module";
 import { StrategyOkrService } from "../strategy-okr/application/strategy-okr.service";
+import { OmnichannelModule } from "../../../ecommerce/modules/omnichannel/omnichannel.module";
+import { OmnichannelService } from "../../../ecommerce/modules/omnichannel/application/omnichannel.service";
+import { B2bSalesModule } from "../../../sales/modules/b2b-sales/b2b-sales.module";
+import { B2bSalesService } from "../../../sales/modules/b2b-sales/application/b2b-sales.service";
+import { PosSalesModule } from "../../../sales/modules/pos-sales/pos-sales.module";
+import { PosSalesService } from "../../../sales/modules/pos-sales/application/pos-sales.service";
+import { CatalogInventoryModule } from "../../../supply/modules/catalog-inventory/catalog-inventory.module";
+import { CatalogInventoryService } from "../../../supply/modules/catalog-inventory/application/catalog-inventory.service";
 import { InMemoryExecutiveWorkspaceStore } from "./application/executive-workspace-store";
 import { ExecutiveWorkspaceService } from "./application/executive-workspace.service";
 import { ExecutiveWorkspaceController } from "./presentation/http/executive-workspace.controller";
@@ -19,7 +27,9 @@ import { ExecutiveWorkspaceController } from "./presentation/http/executive-work
  * (metrics + alerts), finance-receivables (aging),
  * documents-approvals (approval workflows) and strategy-okr (cycle
  * scorecard) — plus the audit module for the shared AuditStore. It
- * stores only the role workspace registry.
+ * stores only the role workspace registry. The CEO dashboard
+ * aggregate additionally reads POS, omnichannel and B2B orders (and
+ * warehouse names) live from their owning modules.
  */
 @Module({
 	imports: [
@@ -28,6 +38,10 @@ import { ExecutiveWorkspaceController } from "./presentation/http/executive-work
 		FinanceReceivablesModule,
 		DocumentsApprovalsModule,
 		StrategyOkrModule,
+		PosSalesModule,
+		OmnichannelModule,
+		B2bSalesModule,
+		CatalogInventoryModule,
 	],
 	controllers: [ExecutiveWorkspaceController],
 	providers: [
@@ -48,6 +62,10 @@ import { ExecutiveWorkspaceController } from "./presentation/http/executive-work
 				FinanceReceivablesService,
 				DocumentsApprovalsService,
 				StrategyOkrService,
+				PosSalesService,
+				OmnichannelService,
+				B2bSalesService,
+				CatalogInventoryService,
 			],
 			useFactory: (
 				store: InMemoryExecutiveWorkspaceStore,
@@ -56,6 +74,10 @@ import { ExecutiveWorkspaceController } from "./presentation/http/executive-work
 				finance: FinanceReceivablesService,
 				documents: DocumentsApprovalsService,
 				okr: StrategyOkrService,
+				posSales: PosSalesService,
+				omnichannel: OmnichannelService,
+				b2bSales: B2bSalesService,
+				inventory: CatalogInventoryService,
 			) =>
 				new ExecutiveWorkspaceService(store, {
 					audit,
@@ -63,6 +85,7 @@ import { ExecutiveWorkspaceController } from "./presentation/http/executive-work
 					finance,
 					documents,
 					okr,
+					ceoDashboard: { posSales, omnichannel, b2bSales, inventory },
 				}),
 		},
 	],

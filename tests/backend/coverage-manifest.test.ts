@@ -53,10 +53,16 @@ test("manifest: every frontend API call resolves to a backend route", () => {
 	const routes = listBackendRoutes();
 	const calls = listFrontendCalls();
 	assert.ok(calls.length > 500, `expected >500 frontend calls, got ${calls.length}`);
-	// GenericSectionView is config-driven: its single variable call takes
-	// paths from module-menus endpoints, validated separately below.
+	// GenericSectionView and the per-module ModuleDashboard are
+	// config-driven: their variable calls take paths from module-menus
+	// endpoints (dashboard sources curated in moduleDashboardConfig.ts),
+	// validated separately below and in
+	// tests/contract/module-dashboards.test.ts.
 	const unresolved = calls.filter(
-		(c) => !c.path && !c.file.endsWith("GenericSectionView.tsx"),
+		(c) =>
+			!c.path &&
+			!c.file.endsWith("GenericSectionView.tsx") &&
+			!c.file.endsWith("shared/dashboard/ModuleDashboard.tsx"),
 	);
 	assert.deepEqual(
 		unresolved.map((c) => `${c.method} ${c.raw} (${c.file})`),

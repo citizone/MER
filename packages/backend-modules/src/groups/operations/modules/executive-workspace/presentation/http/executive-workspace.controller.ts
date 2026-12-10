@@ -96,6 +96,25 @@ export class ExecutiveWorkspaceController {
 
 	// ── Overview & briefing (WS-03) ────────────────────────────────────
 
+	@Get("ceo-dashboard")
+	@SetMetadata(EXECUTIVE_WORKSPACE_PERMISSION, "executive.read")
+	async getCeoDashboard(
+		@Param("orgId", new ParseUUIDPipe()) orgId: string,
+		@Query("from") from: string,
+		@Query("to") to: string,
+		@Query("channel") channel?: string,
+		@Query("branchId") branchId?: string,
+	) {
+		return {
+			data: this.executive.getCeoDashboard(orgId, {
+				from,
+				to,
+				channel,
+				branchId,
+			}),
+		};
+	}
+
 	@Get("overview")
 	@SetMetadata(EXECUTIVE_WORKSPACE_PERMISSION, "executive.read")
 	async getOverview(

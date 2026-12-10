@@ -34,4 +34,23 @@ describe("executive-workspace frontend-api", { concurrency: false }, () => {
     const inbox = await lib.listPrioritizedInbox(tenant); assert.ok(Array.isArray(inbox.items));
     await assert.rejects(lib.askMetrics(tenant, { question: "" }), (e: any) => e.status === 400);
   });
+
+  test("ceo dashboard client reads aggregate and surfaces 400", async () => {
+    const spec: string = "../../../../frontend/src/lib/mer/ceoDashboard.js";
+    const dash = await import(spec);
+    const data = await dash.getCeoDashboard(tenant, { from: "2026-12-01", to: "2026-12-07" });
+    assert.deepEqual(data.range, { from: "2026-12-01", to: "2026-12-07" });
+    assert.deepEqual(data.previousRange, { from: "2026-11-24", to: "2026-11-30" });
+    assert.equal(data.kpis.grossRevenue, 0);
+    assert.equal(data.kpis.netRevenue, 0);
+    assert.deepEqual(data.byChannel, []);
+    assert.equal(data.timeSeries.length, 7);
+    const filtered = await dash.getCeoDashboard(tenant, {
+      from: "2026-12-01", to: "2026-12-07", channel: "pos", branchId: "wh-1",
+    });
+    assert.equal(filtered.kpis.totalOrders, 0);
+    await assert.rejects(
+      dash.getCeoDashboard(tenant, { from: "2026-12-07", to: "2026-12-01" }),
+      (e: any) => e.status === 400);
+  });
 });
