@@ -56,6 +56,7 @@ export const loginUser = (user: any, router: any) => async (dispatch: any) => {
           orgId: result.orgId,
           accountId: result.accountId,
           email: result.email,
+          loginProof: result.loginProof,
         })
       );
       return;
@@ -85,6 +86,7 @@ export const verifyMfa =
         accountId: mfa.accountId,
         email: mfa.email,
         code,
+        loginProof: mfa.loginProof,
       });
       dispatch(loginSuccess(session));
       router.push("/dashboard");

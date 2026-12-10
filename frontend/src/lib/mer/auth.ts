@@ -59,6 +59,7 @@ export type LoginResult =
       orgId: string;
       accountId: string;
       email: string;
+      loginProof: string;
     }
   | { mfaRequired: false; session: MerSession };
 
@@ -101,12 +102,14 @@ async function openSession(
     email: string;
     displayName?: string;
     permissions?: string[];
-  }
+  },
+  loginProof: string
 ): Promise<MerSession> {
   const created: any = await merApi
     .post(`${accountsBase(orgId)}/${account.id}/sessions`, {
       deviceLabel: "MER Admin (web)",
       trustedDevice: false,
+      loginProof,
     })
     .then(r => r.data);
   const session: MerSession = {
@@ -183,9 +186,10 @@ export async function login(input: {
       orgId,
       accountId: account.id,
       email: account.email,
+      loginProof: verification.loginProof,
     };
   }
-  const session = await openSession(orgId, account);
+  const session = await openSession(orgId, account, verification.loginProof);
   return { mfaRequired: false, session };
 }
 
@@ -194,6 +198,7 @@ export async function verifyMfaAndOpenSession(input: {
   accountId: string;
   email: string;
   code: string;
+  loginProof: string;
 }): Promise<MerSession> {
   const result: any = await merApi
     .post(`${accountsBase(input.orgId)}/${input.accountId}/mfa/challenge`, {
@@ -205,11 +210,15 @@ export async function verifyMfaAndOpenSession(input: {
   if (!verified) {
     throw invalidMfaCode();
   }
-  const session = await openSession(input.orgId, {
-    id: input.accountId,
-    email: input.email,
-    displayName: input.email,
-  });
+  const session = await openSession(
+    input.orgId,
+    {
+      id: input.accountId,
+      email: input.email,
+      displayName: input.email,
+    },
+    input.loginProof
+  );
   return session;
 }
 

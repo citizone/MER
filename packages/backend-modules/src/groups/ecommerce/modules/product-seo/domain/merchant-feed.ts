@@ -25,16 +25,27 @@ export interface MerchantItemProblem {
 /** Required-attribute validation for one feed item (SEO-08). */
 export function validateMerchantItem(product: PublishedProduct): string[] {
 	const errors: string[] = [];
+	if (!product.sku?.trim()) errors.push("id (sku) is required");
+	else if (product.sku.trim().length > 50)
+		errors.push("id (sku) exceeds 50 characters");
 	if (!product.name.trim()) errors.push("title is required");
+	else if (product.name.trim().length > 150)
+		errors.push("title exceeds 150 characters");
+	if (
+		(product.description ?? product.seoDescription ?? "").trim().length > 5000
+	)
+		errors.push("description exceeds 5000 characters");
+	if (!(product.availability in MERCHANT_AVAILABILITY))
+		errors.push("availability is not a Merchant availability value");
 	if (!(product.description ?? product.seoDescription)?.trim())
 		errors.push("description is required");
 	if (!product.slug.trim()) errors.push("link is required (missing slug)");
 	if (product.images.length === 0 || !product.images[0]?.url)
 		errors.push("image_link is required");
-	if (!(product.price.amount > 0))
-		errors.push("price must be greater than 0");
-	if (!product.price.currency.trim())
-		errors.push("price currency is required");
+	if (!Number.isFinite(product.price.amount) || !(product.price.amount > 0))
+		errors.push("price must be a finite number greater than 0");
+	if (!/^[A-Z]{3}$/.test(product.price.currency?.trim() ?? ""))
+		errors.push("price currency must be an ISO 4217 code");
 	if (!product.brand?.trim()) errors.push("brand is required");
 	if (!product.gtin?.trim() && !product.mpn?.trim())
 		errors.push("gtin or mpn is required");
@@ -56,10 +67,14 @@ export function generateGoogleMerchantFeed(
 	const problems: MerchantItemProblem[] = [];
 	const includedProductIds: string[] = [];
 	const items: string[] = [];
+	const seenIds = new Set<string>();
 
 	for (const product of products) {
 		if (product.status !== "published") continue;
 		const errors = validateMerchantItem(product);
+		if (errors.length === 0 && seenIds.has(product.sku.trim())) {
+			errors.push("duplicate id (sku) in feed");
+		}
 		if (errors.length > 0) {
 			problems.push({
 				productId: product.id,
@@ -68,6 +83,7 @@ export function generateGoogleMerchantFeed(
 			});
 			continue;
 		}
+		seenIds.add(product.sku.trim());
 		includedProductIds.push(product.id);
 		const link = joinUrl(input.baseUrl, `/products/${product.slug}`);
 		const parts = [

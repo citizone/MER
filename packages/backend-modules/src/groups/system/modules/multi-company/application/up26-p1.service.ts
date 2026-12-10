@@ -47,6 +47,7 @@ export class MultiCompanyUp26Service {
 			input.orgIds && input.orgIds.length > 0 ? input.orgIds : [tenantId];
 		const report = this.companies.consolidate(orgIds, {
 			period: input.period,
+			callerTenantId: tenantId,
 		});
 		const matching = this.matchIntercompany(tenantId);
 		const perCompany = registry.items.map((company) => {

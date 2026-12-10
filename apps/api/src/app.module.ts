@@ -1,6 +1,6 @@
 import { HealthController } from "./health.controller";
 import { Global, Module } from "@nestjs/common";
-import { APP_FILTER, APP_GUARD } from "@nestjs/core";
+import { APP_FILTER, APP_GUARD, APP_INTERCEPTOR } from "@nestjs/core";
 import {
 	AccountingModule,
 	AdvancedWarehouseModule,
@@ -60,6 +60,7 @@ import {
 } from "@mer/backend-modules";
 import { DATABASE, createDatabase } from "@mer/backend-platform";
 import { ApiErrorFilter } from "./api-error.filter";
+import { ActorIdentityInterceptor } from "./actor-identity.interceptor";
 import { FirstRunBootstrapService } from "./bootstrap/first-run-bootstrap.service";
 import { SessionGuard } from "./session.guard";
 
@@ -135,6 +136,7 @@ class DatabaseModule {}
 	providers: [
 		{ provide: APP_GUARD, useClass: SessionGuard },
 		{ provide: APP_FILTER, useClass: ApiErrorFilter },
+		{ provide: APP_INTERCEPTOR, useClass: ActorIdentityInterceptor },
 		FirstRunBootstrapService,
 	],
 })

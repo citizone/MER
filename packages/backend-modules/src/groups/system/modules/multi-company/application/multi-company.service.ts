@@ -368,8 +368,27 @@ export class MultiCompanyService {
 	 */
 	consolidate(
 		orgIds: string[],
-		filter: { period?: string } = {},
+		filter: { period?: string; callerTenantId?: string } = {},
 	): ConsolidationReport {
+		// HTTP callers may only consolidate their own books. There is
+		// no group-membership registry yet, so accepting arbitrary
+		// orgIds would let any tenant read another tenant's trial
+		// balance. Trusted in-process callers omit callerTenantId.
+		if (filter.callerTenantId !== undefined) {
+			const caller = normalizeTenant(filter.callerTenantId);
+			const foreign = (Array.isArray(orgIds) ? orgIds : []).filter(
+				(orgId) =>
+					typeof orgId !== "string" ||
+					normalizeTenant(orgId) !== caller,
+			);
+			if (foreign.length > 0) {
+				throw new ApiError(
+					"CONSOLIDATION_ORG_FORBIDDEN",
+					"A tenant may only consolidate its own books",
+					403,
+				);
+			}
+		}
 		if (!Array.isArray(orgIds) || orgIds.length === 0) {
 			throw new ApiError(
 				"CONSOLIDATION_ORGS_REQUIRED",

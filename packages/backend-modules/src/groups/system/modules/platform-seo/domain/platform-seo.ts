@@ -320,13 +320,20 @@ export function normalizeDomain(value: string): string {
     .replace(/\/$/, "");
 }
 
-/** Public paths always start with "/" and never carry a query string. */
+/**
+ * Public paths always start with "/" and never carry a query string.
+ * Hardened against open-redirect / injection payloads: protocol-
+ * relative "//evil.com", backslash "/\\evil.com", fragments,
+ * dot-segments, whitespace/control characters and HTML metachars
+ * are all rejected, so a stored path can never leave the origin.
+ */
 export function isValidPublicPath(value: unknown): value is string {
   return (
     typeof value === "string" &&
-    value.startsWith("/") &&
-    !value.includes(" ") &&
-    !value.includes("?")
+    value.length <= 2048 &&
+    /^\/(?![/\\])/.test(value) &&
+    !/[\s\\#<>"'`\u0000-\u001F\u007F]/.test(value) &&
+    !value.split("/").some((segment) => segment === "." || segment === "..")
   );
 }
 

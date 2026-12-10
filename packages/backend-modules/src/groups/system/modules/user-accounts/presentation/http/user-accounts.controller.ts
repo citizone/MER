@@ -419,10 +419,18 @@ export class UserAccountsController {
 	async createSession(
 		@Param("orgId", new ParseUUIDPipe()) orgId: string,
 		@Param("accountId", new ParseUUIDPipe()) accountId: string,
-		@Body() body: { deviceLabel: string; trustedDevice?: boolean },
+		@Body()
+		body: {
+			deviceLabel: string;
+			trustedDevice?: boolean;
+			loginProof?: string;
+		},
 	) {
 		return {
-			data: await this.accounts.openSession(orgId, accountId, body),
+			data: await this.accounts.openSession(orgId, accountId, {
+				...(body ?? {}),
+				requireLoginProof: true,
+			}),
 		};
 	}
 
@@ -462,7 +470,6 @@ export class UserAccountsController {
 
 	@Post(":accountId/mfa/enroll")
 	@SetMetadata(USER_ACCOUNTS_PERMISSION, "user-accounts.manage")
-	@SetMetadata(PUBLIC_ROUTE, true)
 	async enrollMfa(
 		@Param("orgId", new ParseUUIDPipe()) orgId: string,
 		@Param("accountId", new ParseUUIDPipe()) accountId: string,
@@ -472,7 +479,6 @@ export class UserAccountsController {
 
 	@Post(":accountId/mfa/verify")
 	@SetMetadata(USER_ACCOUNTS_PERMISSION, "user-accounts.manage")
-	@SetMetadata(PUBLIC_ROUTE, true)
 	async verifyMfa(
 		@Param("orgId", new ParseUUIDPipe()) orgId: string,
 		@Param("accountId", new ParseUUIDPipe()) accountId: string,
@@ -482,7 +488,7 @@ export class UserAccountsController {
 			data: this.accounts.verifyMfaEnrollment(
 				orgId,
 				accountId,
-				body.code,
+				body?.code,
 			),
 		};
 	}
@@ -500,20 +506,10 @@ export class UserAccountsController {
 				verified: this.accounts.verifyMfaChallenge(
 					orgId,
 					accountId,
-					body.code,
+					body?.code,
 				),
 			},
 		};
-	}
-
-	@Post(":accountId/mfa/disable")
-	@SetMetadata(USER_ACCOUNTS_PERMISSION, "user-accounts.manage")
-	async disableMfa(
-		@Param("orgId", new ParseUUIDPipe()) orgId: string,
-		@Param("accountId", new ParseUUIDPipe()) accountId: string,
-		@Body() body: { code: string },
-	) {
-		return { data: this.accounts.disableMfa(orgId, accountId, body.code) };
 	}
 
 	// ── CORE/USR-UP26 ─────────────────────────────────────────────────

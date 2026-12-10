@@ -1168,6 +1168,21 @@ export class CustomerCrmService {
 		}
 		const existing = this.store.findChainConfig(chainId)
 		if (existing && existing.ownerTenantId !== caller) {
+			// A listed member calling configureChain consents to join;
+			// it cannot change the owner's configuration.
+			if (existing.memberTenantIds.includes(caller)) {
+				const approved = new Set(
+					existing.approvedMemberTenantIds ?? [existing.ownerTenantId],
+				)
+				approved.add(caller)
+				const consented: ChainConfig = {
+					...existing,
+					approvedMemberTenantIds: [...approved],
+					updatedAt: Date.now(),
+				}
+				this.store.saveChainConfig(consented)
+				return consented
+			}
 			throw new ApiError(
 				"CHAIN_OWNED_BY_OTHER",
 				"This chain is configured by another member store",
@@ -1179,6 +1194,14 @@ export class CustomerCrmService {
 			chainId,
 			ownerTenantId: existing?.ownerTenantId ?? caller,
 			memberTenantIds: members,
+			approvedMemberTenantIds: [
+				...new Set([
+					caller,
+					...(existing?.approvedMemberTenantIds ?? []).filter((id) =>
+						members.includes(id),
+					),
+				]),
+			],
 			pointsToVnd,
 			enabled: input.enabled ?? existing?.enabled ?? true,
 			createdAt: existing?.createdAt ?? now,
@@ -1233,7 +1256,7 @@ export class CustomerCrmService {
 		const chain = this.requireChainMember(tenantId, chainId)
 		const customer = this.resolveCustomer(tenantId, customerId)
 		const key = this.chainCustomerKey(customer)
-		const stores = chain.memberTenantIds.map((memberTenantId) => {
+		const stores = this.approvedChainMembers(chain).map((memberTenantId) => {
 			const counterpart = this.findCustomerByChainKey(memberTenantId, key)
 			if (!counterpart) {
 				return { tenantId: memberTenantId, balance: 0, spendable: 0 }
@@ -1285,7 +1308,7 @@ export class CustomerCrmService {
 		const from = this.resolveCustomer(tenantId, input.customerId)
 		const key = this.chainCustomerKey(from)
 		const toTenantId = input.toTenantId.trim().toLowerCase()
-		if (!chain.memberTenantIds.includes(toTenantId)) {
+		if (!this.approvedChainMembers(chain).includes(toTenantId)) {
 			throw new ApiError(
 				"CHAIN_NOT_MEMBER",
 				"The target store is not a member of this chain",
@@ -1473,7 +1496,7 @@ export class CustomerCrmService {
 				spendable: number
 				earliestExpiry: number
 			}[] = []
-			for (const memberTenantId of chain.memberTenantIds) {
+			for (const memberTenantId of this.approvedChainMembers(chain)) {
 				if (memberTenantId === customer.tenantId) continue
 				const counterpart = this.findCustomerByChainKey(
 					memberTenantId,
@@ -1759,11 +1782,31 @@ export class CustomerCrmService {
 		return config
 	}
 
+	/** Members that consented to pool points (owner always counts). */
+	private approvedChainMembers(chain: ChainConfig): string[] {
+		const approved = new Set(
+			chain.approvedMemberTenantIds ?? [chain.ownerTenantId],
+		)
+		approved.add(chain.ownerTenantId)
+		return chain.memberTenantIds.filter((id) => approved.has(id))
+	}
+
 	private requireChainEnabled(
 		tenantId: string,
 		chainId: string,
 	): ChainConfig {
 		const config = this.requireChainMember(tenantId, chainId)
+		if (
+			!this.approvedChainMembers(config).includes(
+				tenantId.trim().toLowerCase(),
+			)
+		) {
+			throw new ApiError(
+				"CHAIN_MEMBERSHIP_NOT_APPROVED",
+				"This store has not approved chain membership yet",
+				403,
+			)
+		}
 		if (!config.enabled) {
 			throw new ApiError(
 				"CHAIN_DISABLED",

@@ -457,6 +457,13 @@ test("GAP-17: points earned in one store redeem in another, settle between store
 		memberTenantIds: [TENANT, STORE_B],
 		pointsToVnd: 1,
 	});
+	// Security: an invited store must approve membership itself before
+	// its balance is visible or spendable across the chain.
+	s.crm.configureChain(STORE_B, {
+		chainId: "chain-1",
+		memberTenantIds: [TENANT, STORE_B],
+		pointsToVnd: 1,
+	});
 	const customerA = s.crm.createCustomer(TENANT, {
 		type: "individual",
 		name: "Chain Customer",

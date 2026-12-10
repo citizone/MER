@@ -351,12 +351,13 @@ export class PlatformCoreController {
 	@Post("flags")
 	@SetMetadata(PLATFORM_CORE_PERMISSION, "platform-core.manage")
 	async createFlag(
-		@Param("orgId", new ParseUUIDPipe()) _orgId: string,
+		@Param("orgId", new ParseUUIDPipe()) orgId: string,
 		@Body() body: FlagBody,
 	) {
 		return {
 			data: this.core.createFlag(body as never, {
 				actorId: body?.actorId,
+				callerTenantId: orgId,
 			}),
 		};
 	}
@@ -364,13 +365,14 @@ export class PlatformCoreController {
 	@Put("flags/:key")
 	@SetMetadata(PLATFORM_CORE_PERMISSION, "platform-core.manage")
 	async updateFlag(
-		@Param("orgId", new ParseUUIDPipe()) _orgId: string,
+		@Param("orgId", new ParseUUIDPipe()) orgId: string,
 		@Param("key") key: string,
 		@Body() body: FlagBody,
 	) {
 		return {
 			data: this.core.updateFlag(key, body as never, {
 				actorId: body?.actorId,
+				callerTenantId: orgId,
 			}),
 		};
 	}

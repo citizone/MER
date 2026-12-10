@@ -151,8 +151,96 @@ export class ProductSeoService {
 	) {}
 
 	registerStorefront(config: StorefrontConfig): StorefrontConfig {
-		this.storefronts.set(config.slug, config);
-		return config;
+		const invalid = (field: string, message: string) =>
+			new ApiError("VALIDATION_FAILED", message, 400, {
+				fields: [{ field, code: "INVALID_VALUE", message }],
+			});
+		if (!config || typeof config !== "object" || Array.isArray(config)) {
+			throw invalid("storefront", "Storefront config is required");
+		}
+		const slug = typeof config.slug === "string" ? config.slug.trim() : "";
+		if (!/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(slug) || slug.length > 63) {
+			throw invalid("slug", "Storefront slug must be a lowercase slug");
+		}
+		const tenantId =
+			typeof config.tenantId === "string"
+				? config.tenantId.trim().toLowerCase()
+				: "";
+		if (!tenantId) throw invalid("tenantId", "tenantId is required");
+		const existing = this.storefronts.get(slug);
+		if (existing && existing.tenantId !== tenantId) {
+			// Public storefront slugs are global: another tenant must
+			// never be able to rebind one and hijack its public URLs.
+			throw new ApiError(
+				"STOREFRONT_SLUG_TAKEN",
+				"Storefront slug is already registered by another tenant",
+				409,
+				{ slug },
+			);
+		}
+		const origin = (value: unknown, field: string, allowPath = false): string => {
+			if (typeof value !== "string") {
+				throw invalid(field, `${field} must be an absolute http(s) origin`);
+			}
+			let url: URL;
+			try {
+				url = new URL(value);
+			} catch {
+				throw invalid(field, `${field} must be an absolute http(s) origin`);
+			}
+			if (
+				(url.protocol !== "https:" && url.protocol !== "http:") ||
+				url.username ||
+				url.password ||
+				url.search ||
+				url.hash ||
+				(!allowPath && url.pathname !== "/" && url.pathname !== "")
+			) {
+				throw invalid(
+					field,
+					`${field} must be an http(s) origin without credentials, path, query or fragment`,
+				);
+			}
+			return allowPath ? url.href.replace(/\/+$/, "") : url.origin;
+		};
+		const localePattern = /^[a-z]{2,3}(?:-[A-Za-z]{2,4})?$/;
+		const locales = Array.isArray(config.locales)
+			? [...new Set(config.locales)]
+			: [];
+		if (
+			locales.length === 0 ||
+			locales.some(
+				(locale) => typeof locale !== "string" || !localePattern.test(locale),
+			)
+		) {
+			throw invalid("locales", "locales must be valid locale codes");
+		}
+		const defaultLocale =
+			typeof config.defaultLocale === "string"
+				? config.defaultLocale
+				: locales[0];
+		if (!locales.includes(defaultLocale)) {
+			throw invalid(
+				"defaultLocale",
+				"defaultLocale must be one of locales",
+			);
+		}
+		const normalized: StorefrontConfig = {
+			slug,
+			tenantId,
+			name:
+				typeof config.name === "string" && config.name.trim()
+					? config.name.trim().slice(0, 200)
+					: slug,
+			baseUrl: origin(config.baseUrl, "baseUrl"),
+			...(config.publicApiUrl !== undefined
+				? { publicApiUrl: origin(config.publicApiUrl, "publicApiUrl", true) }
+				: {}),
+			defaultLocale,
+			locales,
+		};
+		this.storefronts.set(slug, normalized);
+		return normalized;
 	}
 
 	getStorefront(slug: string): StorefrontConfig | undefined {
@@ -218,6 +306,11 @@ export class ProductSeoService {
 		);
 		if (unique === product.slug) return product;
 		const oldSlug = product.slug;
+		// Renaming back to a historical slug: it becomes live again,
+		// so drop its old redirect first instead of reporting a loop.
+		if (this.redirects.resolveFinal(tenantId, unique) === oldSlug) {
+			this.redirects.remove(tenantId, unique);
+		}
 		this.redirects.register(tenantId, oldSlug, unique);
 		product.slug = unique;
 		product.updatedAt = this.now();

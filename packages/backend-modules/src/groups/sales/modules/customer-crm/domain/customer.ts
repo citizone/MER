@@ -361,6 +361,13 @@ export interface ChainConfig {
 	ownerTenantId: string
 	/** Tenant scopes (stores) whose points pool together. */
 	memberTenantIds: string[]
+	/**
+	 * Members that have consented to pool points. Listing another
+	 * tenant in memberTenantIds is only an invitation: its balances
+	 * are invisible and unspendable until that tenant approves by
+	 * calling configureChain itself.
+	 */
+	approvedMemberTenantIds?: string[]
 	/** VND value of one point for inter-store settlement. */
 	pointsToVnd: number
 	enabled: boolean

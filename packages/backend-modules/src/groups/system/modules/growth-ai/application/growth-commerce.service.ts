@@ -1526,8 +1526,17 @@ export class GrowthCommerceService {
 			tenantId: tenantKey(tenantId),
 			period: input.period,
 			revenue: assertMoney(input.revenue, "revenue"),
-			grossMarginPct: input.grossMarginPct,
-			inventoryTurnover: input.inventoryTurnover,
+			// Finite-range asserts: one tenant submitting Infinity or
+			// a string must not poison the shared cohort aggregate.
+			grossMarginPct: assertNumber(input.grossMarginPct, "grossMarginPct", {
+				min: -1000,
+				max: 1000,
+			}),
+			inventoryTurnover: assertNumber(
+				input.inventoryTurnover,
+				"inventoryTurnover",
+				{ min: 0, max: 100000 },
+			),
 			createdAt: Date.now(),
 		});
 		return { stored: true };

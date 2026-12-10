@@ -131,7 +131,7 @@ export function buildCorsOptions(env: CorsEnv): MerCorsOptions {
 			"x-correlation-id",
 			"x-tenant-id",
 		],
-		exposedHeaders: ["x-request-id", "x-correlation-id"],
+		exposedHeaders: ["x-request-id", "x-correlation-id", "retry-after"],
 		maxAge: 600,
 	};
 }

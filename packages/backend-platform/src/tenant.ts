@@ -26,13 +26,26 @@ export function createTenantContext(input: {
 	userId?: string;
 	permissions?: readonly string[];
 }): TenantContext {
-	const tenantId = input.tenantId.trim().toLowerCase();
+	const raw = typeof input?.tenantId === "string" ? input.tenantId : "";
+	const tenantId = raw.trim().toLowerCase();
 	if (!TENANT_ID_PATTERN.test(tenantId))
 		throw new RangeError("Invalid tenant id");
 	return {
 		tenantId,
-		userId: input.userId,
-		permissions: input.permissions ?? [],
+		userId:
+			typeof input.userId === "string" && input.userId.length <= 128
+				? input.userId
+				: undefined,
+		permissions: Array.isArray(input.permissions)
+			? input.permissions
+					.filter(
+						(p): p is string =>
+							typeof p === "string" &&
+							p.length > 0 &&
+							p.length <= 128,
+					)
+					.slice(0, 500)
+			: [],
 	};
 }
 
@@ -40,15 +53,20 @@ export function assertSameTenant(
 	context: TenantContext,
 	tenantId: string,
 ): void {
-	if (context.tenantId !== tenantId.trim().toLowerCase())
-		throw new TenantScopeError();
+	const other =
+		typeof tenantId === "string" ? tenantId.trim().toLowerCase() : "";
+	if (!context || context.tenantId !== other) throw new TenantScopeError();
 }
 
 export function hasPermission(
 	context: TenantContext,
 	permission: string,
 ): boolean {
-	return context.permissions.includes(permission);
+	return (
+		Array.isArray(context?.permissions) &&
+		typeof permission === "string" &&
+		context.permissions.includes(permission)
+	);
 }
 
 export function assertPermission(
@@ -69,7 +87,8 @@ export function scopeToTenant<T extends { tenantId: string }>(
 	context: TenantContext,
 	rows: readonly T[],
 ): T[] {
-	return rows.filter((row) => row.tenantId === context.tenantId);
+	if (!Array.isArray(rows) || !context) return [];
+	return rows.filter((row) => row?.tenantId === context.tenantId);
 }
 
 /** Returns the row only when it belongs to the current tenant, else throws. */
@@ -106,10 +125,15 @@ export class TenantStatusRegistry {
 	private readonly statuses = new Map<string, TenantStatus>();
 
 	setStatus(tenantId: string, status: TenantStatus): void {
-		this.statuses.set(tenantId.trim().toLowerCase(), status);
+		if (typeof tenantId !== "string") return;
+		const key = tenantId.trim().toLowerCase();
+		if (!TENANT_ID_PATTERN.test(key)) return;
+		if (status !== "active" && status !== "suspended") return;
+		this.statuses.set(key, status);
 	}
 
 	getStatus(tenantId: string): TenantStatus | undefined {
+		if (typeof tenantId !== "string") return undefined;
 		return this.statuses.get(tenantId.trim().toLowerCase());
 	}
 

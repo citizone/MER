@@ -79,6 +79,11 @@ export class RedirectRegistry {
 		return { from, to: finalTo };
 	}
 
+	/** Drops a redirect source (its slug becomes live again). */
+	remove(tenantId: string, from: string): boolean {
+		return this.byTenant.get(tenantId)?.delete(from) ?? false;
+	}
+
 	/** Single-hop resolution: the stored target is always the final one. */
 	resolve(tenantId: string, from: string): string | undefined {
 		return this.byTenant.get(tenantId)?.get(from);

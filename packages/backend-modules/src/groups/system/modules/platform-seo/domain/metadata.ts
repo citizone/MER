@@ -141,9 +141,8 @@ export function clampDescription(
   if (!description) return undefined;
   const trimmed = description.trim();
   if (trimmed === "") return undefined;
-  return trimmed.length <= DESCRIPTION_LIMIT
-    ? trimmed
-    : `${trimmed.slice(0, DESCRIPTION_LIMIT - 1)}…`;
+  if (trimmed.length <= DESCRIPTION_LIMIT) return trimmed;
+  return `${[...trimmed].slice(0, DESCRIPTION_LIMIT - 1).join("")}…`;
 }
 
 export function joinPublicUrl(base: string, path: string): string {

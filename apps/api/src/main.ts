@@ -8,8 +8,30 @@ import {
 } from "@mer/backend-platform";
 import { AppModule } from "./app.module";
 import { buildCorsOptions } from "./cors-options";
+import {
+	createJsonBodyMiddleware,
+	createRateLimitMiddleware,
+	createRequestContextMiddleware,
+	resolveHttpHardeningConfig,
+} from "./http-hardening";
 async function bootstrap() {
-	const app = await NestFactory.create(AppModule);
+	// bodyParser off: the bounded JSON middleware below owns body
+	// parsing so malformed/oversized payloads answer the standard
+	// error envelope instead of Express' default HTML/stack.
+	const app = await NestFactory.create(AppModule, { bodyParser: false });
+	const hardening = resolveHttpHardeningConfig();
+	const expressApp = app.getHttpAdapter().getInstance() as {
+		disable(setting: string): void;
+		set(setting: string, value: unknown): void;
+	};
+	expressApp.disable("x-powered-by");
+	if (hardening.trustProxy) expressApp.set("trust proxy", true);
+	// Order matters: request id + security headers first (every
+	// response carries them, errors included), then the public/auth
+	// rate limit, then bounded JSON parsing ahead of routing.
+	app.use(createRequestContextMiddleware(hardening));
+	app.use(createRateLimitMiddleware(hardening));
+	app.use(createJsonBodyMiddleware(hardening));
 	app.setGlobalPrefix("api");
 	// CORS (ARCH-20): env-driven allowlist — apex + admin subdomain by
 	// default, tenant custom domains only when the operator adds them.

@@ -22,6 +22,10 @@ export const SITEMAP_MAX_URLS = 50_000;
 
 export function escapeXml(value: string): string {
   return value
+    .replace(
+      /[^\u0009\u000A\u000D\u0020-\uD7FF\uE000-\uFFFD\u{10000}-\u{10FFFF}]/gu,
+      "",
+    )
     .replace(/&/g, "&amp;")
     .replace(/</g, "&lt;")
     .replace(/>/g, "&gt;")
@@ -75,10 +79,14 @@ export function generateSitemapIndex(input: {
       start += max, part += 1
     ) {
       const slice = entries.slice(start, start + max);
+      // Two modules can register the same type; file names must
+      // stay unique inside one index or a provider is shadowed.
+      const baseName =
+        sorted.filter((p) => p.type === provider.type).length > 1
+          ? `sitemap-${provider.module}-${provider.type}`
+          : `sitemap-${provider.type}`;
       const name =
-        part === 1
-          ? `sitemap-${provider.type}.xml`
-          : `sitemap-${provider.type}-${part}.xml`;
+        part === 1 ? `${baseName}.xml` : `${baseName}-${part}.xml`;
       const lines = [
         '<?xml version="1.0" encoding="UTF-8"?>',
         '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:image="http://www.google.com/schemas/sitemap-image/1.1">',
@@ -87,7 +95,12 @@ export function generateSitemapIndex(input: {
         const parts = [
           `<url><loc>${escapeXml(joinPublicUrl(base, entry.path))}</loc>`,
         ];
-        if (entry.lastmod !== undefined)
+        if (
+          entry.lastmod !== undefined &&
+          Number.isFinite(entry.lastmod) &&
+          entry.lastmod > 0 &&
+          entry.lastmod <= 253402300799999
+        )
           parts.push(
             `<lastmod>${new Date(entry.lastmod).toISOString()}</lastmod>`,
           );

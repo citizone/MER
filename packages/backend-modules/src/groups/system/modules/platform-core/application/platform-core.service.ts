@@ -122,6 +122,13 @@ const FLAG_KEY_PATTERN = /^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$/;
 
 export interface CallOptions {
 	actorId?: string;
+	/**
+	 * Tenant on whose behalf an HTTP caller acts. When set (and not
+	 * the platform scope), global resources such as feature flags
+	 * can only be touched for that tenant itself. Absent = trusted
+	 * in-process/platform caller.
+	 */
+	callerTenantId?: string;
 	correlationId?: string;
 	reason?: string;
 	emitSideEffects?: boolean;
@@ -1090,6 +1097,7 @@ export class PlatformCoreService {
 		input: FeatureFlagInput,
 		options: CallOptions = {},
 	): FeatureFlag {
+		this.assertFlagCallerScope(options, input?.tenantOverrides, true);
 		const parsed = this.parseFlagInput(input);
 		if (this.store.getFlag(parsed.key)) {
 			throw new ApiError(
@@ -1112,6 +1120,13 @@ export class PlatformCoreService {
 		options: CallOptions = {},
 	): FeatureFlag {
 		const existing = this.getFlag(key);
+		this.assertFlagCallerScope(
+			options,
+			patch?.tenantOverrides,
+			patch?.description !== undefined ||
+				patch?.defaultEnabled !== undefined ||
+				patch?.rolloutPercent !== undefined,
+		);
 		const v = new FieldValidator();
 		const next: FeatureFlag = { ...existing };
 		if (patch?.description !== undefined) {
@@ -1204,13 +1219,45 @@ export class PlatformCoreService {
 		return flag;
 	}
 
+	private assertFlagCallerScope(
+		options: CallOptions,
+		tenantOverrides: Record<string, boolean | null> | undefined,
+		touchesGlobalFields: boolean,
+	): void {
+		const caller = options.callerTenantId?.trim().toLowerCase();
+		if (!caller || caller === PLATFORM_TENANT_ID) return;
+		if (touchesGlobalFields) {
+			throw new ApiError(
+				"FEATURE_FLAG_PLATFORM_ONLY",
+				"Feature flag definition and rollout are platform-scope; a tenant may only set its own override",
+				403,
+			);
+		}
+		for (const tenant of Object.keys(tenantOverrides ?? {})) {
+			if (tenant.trim().toLowerCase() !== caller) {
+				throw new ApiError(
+					"FEATURE_FLAG_OVERRIDE_FORBIDDEN",
+					"A tenant may only override a feature flag for itself",
+					403,
+				);
+			}
+		}
+	}
+
 	/** Flags, annotated with the evaluation for one tenant when given. */
 	listFlags(tenantId?: string): FeatureFlagState[] {
 		return this.store
 			.listFlags()
 			.sort((a, b) => a.key.localeCompare(b.key))
-			.map((flag) => {
-				if (tenantId === undefined) return flag;
+			.map((rawFlag) => {
+				if (tenantId === undefined) return rawFlag;
+				const tenant = tenantId.trim().toLowerCase();
+				const own = rawFlag.tenantOverrides[tenant];
+				// Never leak other tenants' override membership.
+				const flag: FeatureFlag = {
+					...rawFlag,
+					tenantOverrides: own === undefined ? {} : { [tenant]: own },
+				};
 				const evaluation = this.evaluateFlag(tenantId, flag.key);
 				return {
 					...flag,

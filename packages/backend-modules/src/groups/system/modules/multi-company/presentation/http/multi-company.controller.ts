@@ -198,8 +198,9 @@ export class MultiCompanyController {
 		@Body() body: { orgIds: string[]; period?: string },
 	) {
 		return {
-			data: this.companies.consolidate(body.orgIds, {
-				period: body.period,
+			data: this.companies.consolidate(body?.orgIds, {
+				period: body?.period,
+				callerTenantId: orgId,
 			}),
 		};
 	}

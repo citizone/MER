@@ -5,7 +5,10 @@ import {
 	Inject,
 	NotFoundException,
 	Param,
+	SetMetadata,
 } from "@nestjs/common";
+import { PUBLIC_ROUTE } from "@mer/backend-platform";
+import { PRODUCT_SEO_PERMISSION } from "./permission";
 import { ProductSeoService } from "../../application/product-seo.service";
 
 /**
@@ -23,6 +26,8 @@ export class PublicSeoController {
 	) {}
 
 	@Get("products/:slug")
+	@SetMetadata(PRODUCT_SEO_PERMISSION, "public")
+	@SetMetadata(PUBLIC_ROUTE, true)
 	async product(
 		@Param("storefront") storefront: string,
 		@Param("slug") slug: string,
@@ -35,6 +40,8 @@ export class PublicSeoController {
 	}
 
 	@Get("categories/:slug")
+	@SetMetadata(PRODUCT_SEO_PERMISSION, "public")
+	@SetMetadata(PUBLIC_ROUTE, true)
 	async category(
 		@Param("storefront") storefront: string,
 		@Param("slug") slug: string,
@@ -45,6 +52,8 @@ export class PublicSeoController {
 	}
 
 	@Get("tags/:slug")
+	@SetMetadata(PRODUCT_SEO_PERMISSION, "public")
+	@SetMetadata(PUBLIC_ROUTE, true)
 	async tag(
 		@Param("storefront") storefront: string,
 		@Param("slug") slug: string,
@@ -55,6 +64,8 @@ export class PublicSeoController {
 	}
 
 	@Get("brands/:slug")
+	@SetMetadata(PRODUCT_SEO_PERMISSION, "public")
+	@SetMetadata(PUBLIC_ROUTE, true)
 	async brand(
 		@Param("storefront") storefront: string,
 		@Param("slug") slug: string,
@@ -65,6 +76,8 @@ export class PublicSeoController {
 	}
 
 	@Get("trade-in")
+	@SetMetadata(PRODUCT_SEO_PERMISSION, "public")
+	@SetMetadata(PUBLIC_ROUTE, true)
 	async tradeIn(@Param("storefront") storefront: string) {
 		const page = this.seo.getPublicTradeInPage(storefront);
 		if (!page) throw new NotFoundException();
@@ -72,12 +85,16 @@ export class PublicSeoController {
 	}
 
 	@Get("sitemap.xml")
+	@SetMetadata(PRODUCT_SEO_PERMISSION, "public")
+	@SetMetadata(PUBLIC_ROUTE, true)
 	@Header("Content-Type", "application/xml; charset=utf-8")
 	async sitemapIndex(@Param("storefront") storefront: string) {
 		return this.seo.getSitemaps(storefront).indexXml;
 	}
 
 	@Get("sitemaps/:fileName")
+	@SetMetadata(PRODUCT_SEO_PERMISSION, "public")
+	@SetMetadata(PUBLIC_ROUTE, true)
 	@Header("Content-Type", "application/xml; charset=utf-8")
 	async sitemapFile(
 		@Param("storefront") storefront: string,
@@ -91,12 +108,16 @@ export class PublicSeoController {
 	}
 
 	@Get("robots.txt")
+	@SetMetadata(PRODUCT_SEO_PERMISSION, "public")
+	@SetMetadata(PUBLIC_ROUTE, true)
 	@Header("Content-Type", "text/plain; charset=utf-8")
 	async robots(@Param("storefront") storefront: string) {
 		return this.seo.getRobotsTxt(storefront);
 	}
 
 	@Get("feeds/google-merchant.xml")
+	@SetMetadata(PRODUCT_SEO_PERMISSION, "public")
+	@SetMetadata(PUBLIC_ROUTE, true)
 	@Header("Content-Type", "application/xml; charset=utf-8")
 	async merchantFeed(@Param("storefront") storefront: string) {
 		return this.seo.getMerchantFeed(storefront).xml;

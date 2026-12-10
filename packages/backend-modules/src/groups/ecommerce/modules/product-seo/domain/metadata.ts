@@ -89,9 +89,10 @@ export function clampSeoDescription(
 ): string | undefined {
 	if (!description) return undefined;
 	const trimmed = description.trim();
-	return trimmed.length <= DESCRIPTION_LIMIT
-		? trimmed
-		: `${trimmed.slice(0, DESCRIPTION_LIMIT - 1)}…`;
+	if (trimmed.length <= DESCRIPTION_LIMIT) return trimmed;
+	// Slice by code points so an emoji at the boundary is never
+	// cut into a lone surrogate.
+	return `${[...trimmed].slice(0, DESCRIPTION_LIMIT - 1).join("")}…`;
 }
 
 export interface BuildPageMetadataInput {

@@ -300,7 +300,13 @@ export class PlatformSeoService {
       verificationStatus: found?.verificationStatus ?? "pending",
       extraDisallow: stringArray(
         (input as DomainInput).extraDisallow ?? found?.extraDisallow,
-      ),
+      ).map((path) => {
+        // robots.txt lines are emitted verbatim: an entry with a
+        // newline would inject arbitrary directives.
+        if (!isValidPublicPath(path))
+          throw validation(`extraDisallow entry "${path}" is not a valid public path`);
+        return path;
+      }),
     };
     const gsc = optionalString(
       (input as DomainInput).gscProperty ?? found?.gscProperty,
@@ -420,6 +426,19 @@ export class PlatformSeoService {
     return primary.domain;
   }
 
+  /**
+   * Domain for canonical/sitemap/schema output: a domain registered
+   * for this tenant, or a platform-architecture host (mercms.shop
+   * family, whose canonical policy is fixed). Foreign hosts are
+   * rejected so callers cannot mint canonicals to arbitrary sites.
+   */
+  private seoDomain(tenantId: string, domain?: string): string {
+    if (!domain) return this.primaryDomain(tenantId);
+    const host = normalizeDomain(domain);
+    if (platformHostPolicy(host)) return host;
+    return this.domainConfig(tenantId, host).domain;
+  }
+
   domainConfig(tenantId: string, domain?: string): SeoDomainConfig {
     const settings = this.requireSettings(tenantId);
     const host = domain
@@ -491,9 +510,9 @@ export class PlatformSeoService {
     if (!isSeoPageType(input.pageType))
       throw validation(`pageType must be one of ${SEO_PAGE_TYPES.join(", ")}`);
     const path = assertPath(input.path);
-    const domain = input.domain
-      ? normalizeDomain(input.domain)
-      : this.primaryDomain(tenantId);
+    // Canonical/OG/hreflang may only point at a domain registered
+    // for this tenant — never at a caller-supplied foreign host.
+    const domain = this.seoDomain(tenantId, input.domain);
     let entity: EntitySeoData | undefined;
     if (input.entityType && input.entityId) {
       entity =
@@ -999,9 +1018,7 @@ export class PlatformSeoService {
   }
 
   sitemapIndex(tenantId: string, domain?: string): GeneratedSitemapIndex {
-    const host = domain
-      ? normalizeDomain(domain)
-      : this.primaryDomain(tenantId);
+    const host = this.seoDomain(tenantId, domain);
     return generateSitemapIndex({
       domain: host,
       providers: this.store.listProviders(tenantId),
@@ -1089,9 +1106,7 @@ export class PlatformSeoService {
     validation: JsonLdValidationResult;
   } {
     const settings = this.requireSettings(tenantId);
-    const domain = input.domain
-      ? normalizeDomain(input.domain)
-      : this.primaryDomain(tenantId);
+    const domain = this.seoDomain(tenantId, input.domain);
     const entityType = input.entityType;
     let jsonLd: JsonLdObject;
     if (entityType === "organization") {

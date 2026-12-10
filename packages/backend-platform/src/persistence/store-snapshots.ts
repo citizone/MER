@@ -50,7 +50,24 @@ function isPlainObject(value: object): boolean {
 	return proto === Object.prototype || proto === null;
 }
 
-function encode(value: unknown, seen: Set<object>): Encoded | typeof SKIP {
+const MAX_SNAPSHOT_DEPTH = 64;
+const DANGEROUS_KEYS = new Set(["__proto__", "constructor", "prototype"]);
+
+function setOwn(target: Record<string, unknown>, key: string, value: unknown) {
+	Object.defineProperty(target, key, {
+		value,
+		enumerable: true,
+		writable: true,
+		configurable: true,
+	});
+}
+
+function encode(
+	value: unknown,
+	seen: Set<object>,
+	depth = 0,
+): Encoded | typeof SKIP {
+	if (depth > MAX_SNAPSHOT_DEPTH) return SKIP;
 	if (value === undefined) return { [TAG]: "undefined" };
 	if (value === null) return null;
 	const kind = typeof value;
@@ -74,8 +91,8 @@ function encode(value: unknown, seen: Set<object>): Encoded | typeof SKIP {
 		if (obj instanceof Map) {
 			const entries: unknown[] = [];
 			for (const [k, v] of obj.entries()) {
-				const ek = encode(k, seen);
-				const ev = encode(v, seen);
+				const ek = encode(k, seen, depth + 1);
+				const ev = encode(v, seen, depth + 1);
 				if (ek === SKIP || ev === SKIP) return SKIP;
 				entries.push([ek, ev]);
 			}
@@ -84,7 +101,7 @@ function encode(value: unknown, seen: Set<object>): Encoded | typeof SKIP {
 		if (obj instanceof Set) {
 			const values: unknown[] = [];
 			for (const v of obj.values()) {
-				const ev = encode(v, seen);
+				const ev = encode(v, seen, depth + 1);
 				if (ev === SKIP) return SKIP;
 				values.push(ev);
 			}
@@ -93,7 +110,7 @@ function encode(value: unknown, seen: Set<object>): Encoded | typeof SKIP {
 		if (Array.isArray(obj)) {
 			const items: unknown[] = [];
 			for (const item of obj) {
-				const ei = encode(item, seen);
+				const ei = encode(item, seen, depth + 1);
 				if (ei === SKIP) return SKIP;
 				items.push(ei);
 			}
@@ -102,7 +119,7 @@ function encode(value: unknown, seen: Set<object>): Encoded | typeof SKIP {
 		if (isPlainObject(obj)) {
 			const props: Record<string, unknown> = {};
 			for (const [k, v] of Object.entries(obj)) {
-				const ev = encode(v, seen);
+				const ev = encode(v, seen, depth + 1);
 				if (ev === SKIP) return SKIP;
 				props[k] = ev;
 			}
@@ -117,9 +134,11 @@ function encode(value: unknown, seen: Set<object>): Encoded | typeof SKIP {
 	}
 }
 
-function decode(value: Encoded): unknown {
+function decode(value: Encoded, depth = 0): unknown {
+	if (depth > MAX_SNAPSHOT_DEPTH) return undefined;
 	if (value === null || typeof value !== "object") return value;
-	if (Array.isArray(value)) return value.map(decode);
+	if (Array.isArray(value))
+		return value.slice(0, 100_000).map((item) => decode(item, depth + 1));
 	const record = value as Record<string, unknown>;
 	const tag = record[TAG];
 	if (tag === "undefined") return undefined;
@@ -127,35 +146,43 @@ function decode(value: Encoded): unknown {
 	if (tag === "bigint") return BigInt(record.value as string);
 	if (tag === "date") return new Date(record.value as string);
 	if (tag === "map") {
+		const entries = Array.isArray(record.entries) ? record.entries : [];
 		return new Map(
-			(record.entries as [unknown, unknown][]).map(([k, v]) => [
-				decode(k),
-				decode(v),
-			]),
+			entries
+				.filter(
+					(e): e is [unknown, unknown] =>
+						Array.isArray(e) && e.length === 2,
+				)
+				.map(([k, v]) => [decode(k, depth + 1), decode(v, depth + 1)]),
 		);
 	}
 	if (tag === "set") {
-		return new Set((record.values as unknown[]).map(decode));
+		const values = Array.isArray(record.values) ? record.values : [];
+		return new Set(values.map((v) => decode(v, depth + 1)));
 	}
-	if (tag === "object") {
-		const props = record.props as Record<string, unknown>;
-		const out: Record<string, unknown> = {};
-		for (const [k, v] of Object.entries(props)) out[k] = decode(v);
-		return out;
-	}
+	const source =
+		tag === "object" &&
+		record.props !== null &&
+		typeof record.props === "object" &&
+		!Array.isArray(record.props)
+			? (record.props as Record<string, unknown>)
+			: record;
 	const out: Record<string, unknown> = {};
-	for (const [k, v] of Object.entries(record)) out[k] = decode(v);
+	for (const [k, v] of Object.entries(source)) {
+		// Tampered snapshots must not pollute Object.prototype on restore.
+		if (DANGEROUS_KEYS.has(k)) continue;
+		setOwn(out, k, decode(v, depth + 1));
+	}
 	return out;
 }
 
 /** Serialize a store instance's own data fields into a JSON-safe document. */
-export function serializeStoreState(
-	instance: object,
-): Record<string, unknown> {
+export function serializeStoreState(instance: object): Record<string, unknown> {
 	const state: Record<string, unknown> = {};
 	for (const [key, value] of Object.entries(instance)) {
+		if (DANGEROUS_KEYS.has(key)) continue;
 		const encoded = encode(value, new Set());
-		if (encoded !== SKIP) state[key] = encoded;
+		if (encoded !== SKIP) setOwn(state, key, encoded);
 	}
 	return state;
 }
@@ -169,8 +196,11 @@ export function restoreStoreState(
 	instance: object,
 	state: Record<string, unknown>,
 ): void {
+	if (!instance || typeof instance !== "object") return;
+	if (!state || typeof state !== "object" || Array.isArray(state)) return;
 	const target = instance as Record<string, unknown>;
 	for (const [key, value] of Object.entries(state)) {
+		if (DANGEROUS_KEYS.has(key)) continue;
 		target[key] = decode(value);
 	}
 }
@@ -199,6 +229,14 @@ export function registerPersistentStore<T extends object>(
 	name: string,
 	instance: T,
 ): T {
+	if (
+		typeof name !== "string" ||
+		!/^[A-Za-z0-9][A-Za-z0-9:._-]{0,127}$/.test(name) ||
+		!instance ||
+		typeof instance !== "object"
+	) {
+		throw new Error("persistent store name/instance is invalid");
+	}
 	const existing = registry.get(name);
 	if (existing && existing.instance !== instance) {
 		throw new Error(
@@ -275,9 +313,7 @@ export async function initializePersistentStores(
  * flush. Returns how many stores were written. Safe to call
  * concurrently; overlapping calls share one pass.
  */
-export function flushPersistentStores(
-	db: SnapshotDatabase,
-): Promise<number> {
+export function flushPersistentStores(db: SnapshotDatabase): Promise<number> {
 	if (flushInFlight) return flushInFlight;
 	flushInFlight = (async () => {
 		let written = 0;

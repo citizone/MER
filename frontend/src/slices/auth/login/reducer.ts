@@ -14,6 +14,7 @@ export const initialState = {
     orgId: string;
     accountId: string;
     email: string;
+    loginProof: string;
   },
 };
 
@@ -23,7 +24,7 @@ const loginSlice = createSlice({
   reducers: {
     apiError(state, action) {
       state.error = action.payload.data;
-      state.loading = false;
+      state.loading = true;
       state.isUserLogout = false;
       state.errorMsg = true;
     },

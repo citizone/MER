@@ -1,57 +1,247 @@
-import { ArgumentsHost, Catch, ExceptionFilter } from "@nestjs/common";
 import {
-	ApiError,
-	REQUEST_ID_HEADER,
-	resolveRequestId,
-} from "@mer/backend-platform";
+	ArgumentsHost,
+	Catch,
+	ExceptionFilter,
+	HttpException,
+} from "@nestjs/common";
+import { ApiError, REQUEST_ID_HEADER } from "@mer/backend-platform";
+import {
+	HardeningRequest,
+	HardeningResponse,
+	applySecurityHeaders,
+	requestIdOf,
+} from "./http-hardening";
 
 /**
- * ARCH-03 error mapping for the HTTP composition.
+ * ARCH-03 error mapping for the HTTP composition — catches EVERY
+ * exception so no failure path can leak Nest's default body, a
+ * stack trace or internal detail to the client:
  *
- * Domain services signal every expected failure — invalid
- * credentials, account lockouts, business-rule violations — by
- * throwing an ApiError carrying a stable code and the HTTP status
- * to answer with. This filter is the translation layer: registered
- * as APP_FILTER in AppModule (next to the APP_GUARD session
- * guard), it answers an ApiError with its declared status and the
- * standard error envelope, echoing the request id in the header
- * the CORS policy exposes.
+ *   ApiError        domain failure with a stable code/status:
+ *                   answered as declared (login 401s included —
+ *                   without this, Nest answered them as HTTP 500,
+ *                   the 2026-12-09 production login outage).
+ *   RangeError      domain input-validation failure: 400.
+ *   HttpException   guard 401/403, validation pipe 400, router
+ *                   404/405, …: same status, standard envelope,
+ *                   generic message (validation messages are kept
+ *                   as sanitized details, they describe the
+ *                   caller's own input).
+ *   body-parser     malformed JSON 400 / oversized body 413
+ *   style errors    (defense in depth; the bounded JSON middleware
+ *                   normally answers these before routing).
+ *   anything else   500 INTERNAL_ERROR with a generic message; the
+ *                   real error is logged server-side with the
+ *                   request id so it can be traced without being
+ *                   disclosed.
  *
- * Without it, Nest's default exception handler treats ApiError as
- * an unknown error and answers HTTP 500 — which is exactly what
- * production did with the USR-09 401 from verify-credentials
- * (login outage, 2026-12-09). HttpExceptions (the guard's 401/403,
- * the validation pipe's 400) are not ApiErrors and keep Nest's
- * standard handling.
+ * Every error response carries the request id and the security
+ * headers, whether or not the hardening middleware ran first.
  */
-@Catch(ApiError, RangeError)
+
+const STATUS_CODES: Record<number, string> = {
+	400: "VALIDATION_FAILED",
+	401: "UNAUTHORIZED",
+	403: "FORBIDDEN",
+	404: "NOT_FOUND",
+	405: "METHOD_NOT_ALLOWED",
+	409: "CONFLICT",
+	413: "PAYLOAD_TOO_LARGE",
+	415: "UNSUPPORTED_MEDIA_TYPE",
+	422: "UNPROCESSABLE_ENTITY",
+	429: "RATE_LIMITED",
+};
+
+const STATUS_MESSAGES: Record<number, string> = {
+	400: "Dữ liệu yêu cầu không hợp lệ",
+	401: "Chưa đăng nhập hoặc phiên đã hết hạn",
+	403: "Không có quyền truy cập",
+	404: "Không tìm thấy tài nguyên",
+	405: "Phương thức HTTP không được hỗ trợ",
+	409: "Yêu cầu xung đột với trạng thái hiện tại",
+	413: "Nội dung yêu cầu vượt quá giới hạn cho phép",
+	415: "Content-Type không được hỗ trợ",
+	422: "Dữ liệu không thể xử lý",
+	429: "Quá nhiều yêu cầu, vui lòng thử lại sau",
+};
+
+interface MappedError {
+	status: number;
+	code: string;
+	message: string;
+	details?: unknown;
+	retryAfterSeconds?: number;
+	allow?: string;
+	logError?: unknown;
+}
+
+function sanitizeMessages(value: unknown): string[] | undefined {
+	const list = Array.isArray(value) ? value : [value];
+	const messages = list
+		.filter((item): item is string => typeof item === "string")
+		.map((item) => item.slice(0, 300))
+		.slice(0, 50);
+	return messages.length > 0 ? messages : undefined;
+}
+
+function mapHttpException(exception: HttpException): MappedError {
+	const rawStatus = exception.getStatus();
+	const status =
+		Number.isInteger(rawStatus) && rawStatus >= 400 && rawStatus <= 599
+			? rawStatus
+			: 500;
+	if (status >= 500) {
+		return {
+			status,
+			code: "INTERNAL_ERROR",
+			message: "Đã xảy ra lỗi hệ thống, vui lòng thử lại sau",
+			logError: exception,
+		};
+	}
+	const response = exception.getResponse();
+	const rawMessage =
+		typeof response === "string"
+			? response
+			: (response as { message?: unknown } | null)?.message;
+	// Validation-pipe style failures describe the caller's own
+	// input, so their messages are safe and useful as details.
+	// Everything else (router "Cannot GET …", guard defaults) is
+	// replaced by the generic per-status message.
+	const details =
+		status === 400 || status === 422
+			? (() => {
+					const messages = sanitizeMessages(rawMessage);
+					return messages ? { messages } : undefined;
+				})()
+			: undefined;
+	return {
+		status,
+		code: STATUS_CODES[status] ?? "HTTP_ERROR",
+		message: STATUS_MESSAGES[status] ?? "Yêu cầu không thể xử lý",
+		details,
+	};
+}
+
+function mapUnknown(exception: unknown): MappedError {
+	if (exception instanceof ApiError) {
+		const status =
+			Number.isInteger(exception.status) &&
+			exception.status >= 400 &&
+			exception.status <= 599
+				? exception.status
+				: 500;
+		if (status >= 500) {
+			return {
+				status,
+				code: "INTERNAL_ERROR",
+				message: "Đã xảy ra lỗi hệ thống, vui lòng thử lại sau",
+				logError: exception,
+			};
+		}
+		const details = exception.details as
+			{ retryAfterSeconds?: unknown; allow?: unknown } | undefined;
+		return {
+			status,
+			code: exception.code,
+			message: exception.message,
+			details: exception.details,
+			retryAfterSeconds:
+				typeof details?.retryAfterSeconds === "number"
+					? details.retryAfterSeconds
+					: undefined,
+			allow:
+				typeof details?.allow === "string" ? details.allow : undefined,
+		};
+	}
+	if (exception instanceof RangeError) {
+		// Domain RangeErrors are input-validation failures (invalid
+		// SKU, missing SEO title, bad tenant id...).
+		return {
+			status: 400,
+			code: "VALIDATION_FAILED",
+			message: exception.message,
+			details: {
+				fields: [
+					{
+						field: "input",
+						code: "INVALID",
+						message: exception.message,
+					},
+				],
+			},
+		};
+	}
+	if (exception instanceof HttpException) {
+		return mapHttpException(exception);
+	}
+	// body-parser / raw-body style errors carry a `type` discriminator.
+	const type = (exception as { type?: unknown } | null)?.type;
+	if (type === "entity.too.large") {
+		return {
+			status: 413,
+			code: "PAYLOAD_TOO_LARGE",
+			message: STATUS_MESSAGES[413] as string,
+		};
+	}
+	if (
+		type === "entity.parse.failed" ||
+		type === "entity.verify.failed" ||
+		exception instanceof SyntaxError
+	) {
+		return {
+			status: 400,
+			code: "INVALID_JSON",
+			message: "Nội dung JSON không hợp lệ",
+		};
+	}
+	return {
+		status: 500,
+		code: "INTERNAL_ERROR",
+		message: "Đã xảy ra lỗi hệ thống, vui lòng thử lại sau",
+		logError: exception,
+	};
+}
+
+@Catch()
 export class ApiErrorFilter implements ExceptionFilter {
-	catch(exception: ApiError | RangeError, host: ArgumentsHost): void {
-		// Domain RangeErrors are input-validation failures (invalid SKU,
-		// missing SEO title, bad tenant id...): answer 400 with the
-		// standard envelope instead of Nest's default 500.
-		const apiError =
-			exception instanceof ApiError
-				? exception
-				: new ApiError("VALIDATION_FAILED", exception.message, 400, {
-						fields: [
-							{
-								field: "input",
-								code: "INVALID",
-								message: exception.message,
-							},
-						],
-					});
+	catch(exception: unknown, host: ArgumentsHost): void {
 		const http = host.switchToHttp();
-		const request = http.getRequest<{
-			headers: Record<string, string | string[] | undefined>;
-		}>();
-		const response = http.getResponse<{
-			setHeader(name: string, value: string): void;
-			status(code: number): { json(body: unknown): void };
-		}>();
-		const requestId = resolveRequestId(request.headers[REQUEST_ID_HEADER]);
+		const request = http.getRequest<HardeningRequest>();
+		const response = http.getResponse<
+			HardeningResponse & { end?: () => void }
+		>();
+		const requestId = requestIdOf(request);
+		const mapped = mapUnknown(exception);
+		if (mapped.logError !== undefined) {
+			// Server-side only: full error + request id for tracing.
+			// The client receives the generic envelope below.
+			console.error(
+				`[api] unhandled error requestId=${requestId} method=${request.method ?? "?"} url=${request.originalUrl ?? request.url ?? "?"}`,
+				mapped.logError,
+			);
+		}
+		if (response.headersSent) {
+			response.end?.();
+			return;
+		}
+		applySecurityHeaders(request, response);
 		response.setHeader(REQUEST_ID_HEADER, requestId);
-		response.status(apiError.status).json(apiError.toEnvelope(requestId));
+		if (mapped.retryAfterSeconds !== undefined) {
+			response.setHeader(
+				"retry-after",
+				String(Math.max(1, Math.ceil(mapped.retryAfterSeconds))),
+			);
+		}
+		if (mapped.allow) response.setHeader("allow", mapped.allow);
+		response
+			.status(mapped.status)
+			.json(
+				new ApiError(
+					mapped.code,
+					mapped.message,
+					mapped.status,
+					mapped.details,
+				).toEnvelope(requestId),
+			);
 	}
 }

@@ -40,9 +40,6 @@ import {
 	verifyPassword,
 } from "../domain/password-policy";
 import {
-	MfaSecretKeyError,
-	decryptTotpSecret,
-	encryptTotpSecret,
 	generateRecoveryCodes,
 	generateTotpSecret,
 	hashRecoveryCode,
@@ -73,6 +70,14 @@ export interface CredentialVerification {
 	roles: RoleName[];
 	jobRoles: JobRoleName[];
 	effectivePermissions: string[];
+	/**
+	 * One-time proof that credentials were just verified for this
+	 * account (5-minute TTL, single use). The public session-issuance
+	 * route requires it, so knowing orgId+accountId alone can never
+	 * mint a session token.
+	 */
+	loginProof: string;
+	loginProofExpiresAt: number;
 }
 
 /**
@@ -116,12 +121,23 @@ function normalizeEmail(email: string): string {
  * Account lifecycle use cases (USR-02..USR-08). Every mutation emits an
  * audit event through the platform AuditStore contract, so account history
  * lands in the same append-only trail the audit-activity module queries.
- * Passwords, invite/verification tokens and recovery codes are only
- * ever stored as hashes on the account record; the TOTP secret is
- * stored AES-256-GCM encrypted (domain/totp.ts) so enrolment
- * survives restarts.
+ * Passwords, invite/verification tokens, TOTP secrets and recovery codes
+ * are only ever stored as hashes on the account record.
  */
 export class UserAccountsService {
+	/**
+	 * TOTP secrets, keyed by account id. This in-memory vault stands in for
+	 * KMS-encrypted storage: the account record itself persists only the
+	 * SHA-256 hash of the secret (see AccountMfa.secretHash).
+	 */
+	private readonly totpSecretVault = new Map<string, string>();
+
+	/** Pending one-time login proofs, keyed by token hash. */
+	private readonly loginProofs = new Map<
+		string,
+		{ tenantId: string; accountId: string; expiresAt: number }
+	>();
+
 	/**
 	 * Throwaway credential used to keep verification timing uniform
 	 * when the account does not exist or has no password (USR-09):
@@ -552,11 +568,11 @@ export class UserAccountsService {
 	): CredentialVerification {
 		const account = this.store.findAccountByEmail(
 			tenantId,
-			normalizeEmail(input.email ?? ""),
+			normalizeEmail(typeof input?.email === "string" ? input.email : ""),
 		);
 		const now = this.now();
 		const passwordMatches =
-			typeof input.password === "string" &&
+			typeof input?.password === "string" &&
 			input.password.length > 0 &&
 			verifyPassword(
 				input.password,
@@ -619,9 +635,18 @@ export class UserAccountsService {
 		this.emit(account.id, "user-account.login_succeeded", account, {
 			mfaRequired: false,
 		});
+		const proof = createOneTimeToken();
+		const loginProofExpiresAt = now + 5 * 60 * 1000;
+		this.loginProofs.set(proof.tokenHash, {
+			tenantId: account.tenantId,
+			accountId: account.id,
+			expiresAt: loginProofExpiresAt,
+		});
 		return {
 			account: toAccountView(account),
 			credentialsVerified: true,
+			loginProof: proof.token,
+			loginProofExpiresAt,
 			mfaRequired: false,
 			mfaEnabled: account.mfa.enabled,
 			roles: [...account.roles],
@@ -871,6 +896,7 @@ export class UserAccountsService {
 			account.mfa = { enabled: false, recoveryCodeHashes: [] };
 			account.mfaRequired = false;
 			account.anonymizedAt = this.now();
+			this.totpSecretVault.delete(account.id);
 		}
 		account.updatedAt = this.now();
 		this.store.saveAccount(account);
@@ -970,20 +996,18 @@ export class UserAccountsService {
 		accountId: string,
 	): { secret: string; otpauthUrl: string } {
 		const account = this.requireAccount(tenantId, accountId);
-		const secret = generateTotpSecret();
-		let secretCiphertext: string;
-		try {
-			secretCiphertext = encryptTotpSecret(secret, account.id);
-		} catch (error) {
-			if (error instanceof MfaSecretKeyError) {
-				throw new ApiError("MFA_SECRET_KEY_NOT_CONFIGURED", error.message, 500);
-			}
-			throw error;
+		if (account.mfa.enabled) {
+			throw new ApiError(
+				"MFA_ALREADY_ENABLED",
+				"MFA is already enabled; disable it before re-enrolling",
+				409,
+			);
 		}
+		const secret = generateTotpSecret();
+		this.totpSecretVault.set(account.id, secret);
 		account.mfa = {
 			enabled: false,
 			secretHash: hashTotpSecret(secret),
-			secretCiphertext,
 			recoveryCodeHashes: [],
 		};
 		account.updatedAt = this.now();
@@ -1000,7 +1024,7 @@ export class UserAccountsService {
 		code: string,
 	): { recoveryCodes: string[] } {
 		const account = this.requireAccount(tenantId, accountId);
-		const secret = decryptTotpSecret(account.mfa.secretCiphertext, account.id);
+		const secret = this.totpSecretVault.get(account.id);
 		if (!secret || !verifyTotp(secret, code, this.now())) {
 			throw new ApiError(
 				"MFA_CODE_INVALID",
@@ -1027,7 +1051,7 @@ export class UserAccountsService {
 	): boolean {
 		const account = this.requireAccount(tenantId, accountId);
 		if (!account.mfa.enabled) return false;
-		const secret = decryptTotpSecret(account.mfa.secretCiphertext, account.id);
+		const secret = this.totpSecretVault.get(account.id);
 		if (secret && verifyTotp(secret, code, this.now())) return true;
 		const recoveryHash = hashRecoveryCode(code);
 		const index = account.mfa.recoveryCodeHashes.indexOf(recoveryHash);
@@ -1040,99 +1064,6 @@ export class UserAccountsService {
 			return true;
 		}
 		return false;
-	}
-
-	/**
-	 * USR-05: disable MFA after proving possession (TOTP or a one-time
-	 * recovery code). Clears secret + recovery codes; the user may
-	 * re-enrol later. Idempotent when MFA is already off.
-	 */
-	disableMfa(tenantId: string, accountId: string, code: string): AccountView {
-		const account = this.requireAccount(tenantId, accountId);
-		if (!account.mfa.enabled) {
-			// Never activated (or already off): clearing a pending
-			// enrolment needs no code — MFA was never protecting sign-in.
-			if (account.mfa.secretCiphertext || account.mfa.secretHash) {
-				account.mfa = { enabled: false, recoveryCodeHashes: [] };
-				account.updatedAt = this.now();
-				this.store.saveAccount(account);
-				this.emit(account.id, "user-account.mfa_disabled", account);
-			}
-			return toAccountView(account);
-		}
-		if (!this.verifyMfaChallenge(tenantId, accountId, code)) {
-			throw new ApiError(
-				"MFA_CODE_INVALID",
-				"The TOTP or recovery code does not match",
-				400,
-			);
-		}
-		account.mfa = { enabled: false, recoveryCodeHashes: [] };
-		account.mfaRequired = false;
-		account.updatedAt = this.now();
-		this.store.saveAccount(account);
-		this.emit(account.id, "user-account.mfa_disabled", account);
-		return toAccountView(account);
-	}
-
-	/**
-	 * Operator recovery (docs/runbooks/mfa-recovery.md): disable MFA
-	 * for the account with this email without a code — for accounts
-	 * enrolled before the secret was persisted, whose TOTP can never
-	 * verify again. Server-side only (pnpm mfa:reset); never exposed
-	 * over HTTP. Idempotent: already-off accounts report changed=false.
-	 * Ambiguous emails (same email in several tenants) refuse unless
-	 * tenantId narrows it down.
-	 */
-	resetMfaByEmail(
-		email: string,
-		options: { tenantId?: string; actorId?: string } = {},
-	): { accountId: string; tenantId: string; email: string; changed: boolean } {
-		const normalized = normalizeEmail(email);
-		let matches = this.store.findAccountsByEmail(normalized);
-		if (options.tenantId) {
-			const tenantId = options.tenantId.toLowerCase();
-			matches = matches.filter((account) => account.tenantId === tenantId);
-		}
-		if (matches.length === 0) {
-			throw new ApiError(
-				"NOT_FOUND",
-				`No active account with email ${normalized}`,
-				404,
-			);
-		}
-		if (matches.length > 1) {
-			throw new ApiError(
-				"MFA_RESET_AMBIGUOUS",
-				`Email ${normalized} exists in ${matches.length} tenants (${matches
-					.map((account) => account.tenantId)
-					.join(", ")}); set MER_MFA_RESET_ORG_ID to choose one`,
-				409,
-			);
-		}
-		const account = matches[0]!;
-		const changed =
-			account.mfa.enabled ||
-			account.mfa.secretCiphertext !== undefined ||
-			account.mfa.secretHash !== undefined ||
-			account.mfa.recoveryCodeHashes.length > 0;
-		if (changed) {
-			account.mfa = { enabled: false, recoveryCodeHashes: [] };
-			account.mfaRequired = false;
-			account.updatedAt = this.now();
-			this.store.saveAccount(account);
-			this.emit(
-				options.actorId ?? "operator:mfa-reset",
-				"user-account.mfa_reset",
-				account,
-			);
-		}
-		return {
-			accountId: account.id,
-			tenantId: account.tenantId,
-			email: account.email,
-			changed,
-		};
 	}
 
 	/** USR-06: open a session for an active account. MFA enrolment is
@@ -1154,7 +1085,10 @@ export class UserAccountsService {
 			id: randomUUID(),
 			tenantId: account.tenantId,
 			accountId: account.id,
-			deviceLabel: input.deviceLabel,
+			deviceLabel:
+				typeof input?.deviceLabel === "string" && input.deviceLabel.trim()
+					? input.deviceLabel.trim().slice(0, 120)
+					: "unknown device",
 			trustedDevice: input.trustedDevice === true,
 			createdAt: timestamp,
 			lastSeenAt: timestamp,
@@ -1216,8 +1150,32 @@ export class UserAccountsService {
 	async openSession(
 		tenantId: string,
 		accountId: string,
-		input: { deviceLabel: string; trustedDevice?: boolean },
+		input: {
+			deviceLabel: string;
+			trustedDevice?: boolean;
+			loginProof?: string;
+			requireLoginProof?: boolean;
+		},
 	): Promise<IssuedSession> {
+		if (input?.requireLoginProof) {
+			const proof =
+				typeof input.loginProof === "string" && input.loginProof
+					? this.loginProofs.get(hashToken(input.loginProof))
+					: undefined;
+			if (
+				!proof ||
+				proof.tenantId !== tenantId.toLowerCase() ||
+				proof.accountId !== accountId ||
+				proof.expiresAt <= this.now()
+			) {
+				throw new ApiError(
+					"LOGIN_PROOF_INVALID",
+					"Session issuance requires a fresh credential verification",
+					401,
+				);
+			}
+			this.loginProofs.delete(hashToken(input.loginProof as string));
+		}
 		const session = this.createSession(tenantId, accountId, input);
 		if (!this.apiSessions)
 			return { ...session, apiToken: "", apiTokenExpiresAt: 0 };
