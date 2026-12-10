@@ -102,3 +102,19 @@ docker compose -f compose.yaml -f compose.prod.yaml up -d --build frontend
 - Vai trò owner bắt buộc enrol MFA (TOTP) trước khi hệ thống cấp
   phiên làm việc (USR-05/USR-06) — đây là hành vi theo thiết kế của
   user-accounts, không phải lỗi của bootstrap.
+
+## Reset database về trống rồi tạo lại admin
+
+Khi cần làm lại từ đầu (môi trường dev/pilot): `pnpm db:reset` xoá
+schema `public`, tạo lại và chạy toàn bộ migration, để lại database
+trống. Đây là thao tác phá huỷ dữ liệu nên script từ chối chạy nếu
+thiếu xác nhận tường minh:
+
+```bash
+DATABASE_URL=<url> MER_RESET_CONFIRM=reset-mer-database pnpm db:reset
+# production còn cần thêm: NODE_ENV=production MER_RESET_ALLOW_PRODUCTION=yes
+```
+
+Sau reset, khởi động API với ba biến `BOOTSTRAP_*` như trên để tạo tổ
+chức và tài khoản admin đầu tiên. Không có tài khoản/mật khẩu mặc định
+nào trong code.

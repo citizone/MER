@@ -50,6 +50,7 @@ const MODULE_META = {
   "industry-packs": { title: "Gói ngành", icon: "ri-stack-line", group: "system" },
   "automation-api": { title: "Tự động hoá & API", icon: "ri-robot-line", group: "system" },
   "ai-copilot": { title: "AI Copilot", icon: "ri-sparkling-2-line", group: "system" },
+  "growth-ai": { title: "Growth AI — Tăng trưởng", icon: "ri-line-chart-line", group: "system" },
   catalog: { title: "Danh mục sản phẩm", icon: "ri-archive-line", group: "ecommerce" },
   "product-pim": { title: "PIM — Thuộc tính & nội dung", icon: "ri-database-2-line", group: "ecommerce" },
   "product-seo": { title: "SEO sản phẩm", icon: "ri-search-eye-line", group: "ecommerce" },
@@ -337,6 +338,26 @@ const RESOURCE_LABELS = {
   traces: "Truy vết (traces)",
   "audit-logs": "Nhật ký audit",
   timeline: "Dòng thời gian",
+  onboarding: "Hướng dẫn thiết lập",
+  models: "Mô hình AI",
+  prompts: "Prompt AI",
+  usage: "Mức dùng AI",
+  incidents: "Sự cố AI",
+  actions: "Hàng đợi hành động AI",
+  commands: "Lệnh ngôn ngữ tự nhiên",
+  "seasonal-events": "Sự kiện mùa vụ",
+  inbox: "Hộp thư AI đa kênh",
+  cdp: "CDP & phân khúc",
+  pricing: "Định giá thông minh",
+  offline: "Đồng bộ offline POS",
+  transfers: "Điều chuyển hàng",
+  delivery: "Tuyến giao hàng",
+  reconciliation: "Đối soát ngân hàng",
+  tax: "Kiểm tra thuế",
+  partners: "Đối tác & ứng dụng",
+  benchmarks: "So sánh ngành (benchmark)",
+  owner: "Tổng quan chủ shop",
+  social: "Bán hàng mạng xã hội",
 };
 
 // Resource segment -> kind overrides, per module where the generic
@@ -456,7 +477,7 @@ const start = src.indexOf("ROUTE_INVENTORY");
 if (start < 0) throw new Error("ROUTE_INVENTORY not found");
 const body = src.slice(start);
 
-const headers = [...body.matchAll(/^\s{4}"?([a-z0-9-]+)"?:\s*\[/gm)].map(
+const headers = [...body.matchAll(/(?:^|\],)\s{4}"?([a-z0-9-]+)"?:\s*\[/gm)].map(
   m => ({ slug: m[1], at: m.index })
 );
 const inventory = {};
@@ -480,9 +501,11 @@ const modules = Object.keys(inventory).map(slug => {
   for (const r of routes) {
     const parts = r.path.split("/").filter(Boolean);
     const segment = r.path.startsWith("/orgs/:orgId/")
-      ? parts[3] && !parts[3].startsWith(":")
-        ? parts[3]
-        : parts[2]
+      ? parts[2] !== base
+        ? parts[2]
+        : parts[3] && !parts[3].startsWith(":")
+          ? parts[3]
+          : parts[2]
       : "root";
     if (!groups.has(segment)) groups.set(segment, []);
     groups.get(segment).push(r);

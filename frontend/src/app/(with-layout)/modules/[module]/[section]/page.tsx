@@ -42,6 +42,8 @@ import SelfServiceSection from "@/components/mer/selfService/SelfServiceSection"
 import TradeInSection from "@/components/mer/tradeIn/TradeInSection";
 import PlatformAdminSection from "@/components/mer/platformAdmin/PlatformAdminSection";
 import PlatformSeoSection from "@/components/mer/platformSeo/PlatformSeoSection";
+import OperationsSection from "@/components/mer/operations/OperationsSection";
+import GrowthAiSection from "@/components/mer/growthAi/GrowthAiSection";
 import ModulePlaceholder from "@/components/mer/ModulePlaceholder";
 import { findSubmenu } from "@/config/module-menus";
 
@@ -187,6 +189,12 @@ export default async function ModuleSectionPage({
   }
   if (slug === "platform-seo") {
     return <PlatformSeoSection section={section} />;
+  }
+  if (slug === "architecture-operations") {
+    return <OperationsSection section={section} />;
+  }
+  if (slug === "growth-ai") {
+    return <GrowthAiSection section={section} />;
   }
   return (
     <ModulePlaceholder module={found.module} submenu={found.submenu} />

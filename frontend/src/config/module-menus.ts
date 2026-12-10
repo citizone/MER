@@ -4,8 +4,8 @@
 // DO NOT EDIT BY HAND. To change a label or a kind, edit the generator's
 // MODULE_META / RESOURCE_LABELS / RESOURCE_KIND tables and re-run it.
 //
-// One top-level menu per backend module (43 modules,
-// 837 routes). Each submenu maps to a route under
+// One top-level menu per backend module (44 modules,
+// 913 routes). Each submenu maps to a route under
 // /modules/<slug>/<segment> and lists the exact ARCH-03 endpoints the
 // screen consumes. kind: functions | settings | configuration | logs.
 // ─────────────────────────────────────────────────────────────────────────────
@@ -184,11 +184,16 @@ export const MODULE_MENUS: ModuleMenu[] = [
     "routeCount": 4,
     "submenus": [
       {
-        "id": "modules",
-        "label": "Danh mục module",
-        "kind": "configuration",
-        "path": "/modules/architecture-operations/modules",
+        "id": "operations",
+        "label": "Tổng quan vận hành",
+        "kind": "functions",
+        "path": "/modules/architecture-operations/operations",
         "endpoints": [
+          {
+            "method": "GET",
+            "path": "/orgs/:orgId/operations/metrics",
+            "permission": "architecture-operations.read"
+          },
           {
             "method": "GET",
             "path": "/orgs/:orgId/operations/modules",
@@ -211,19 +216,6 @@ export const MODULE_MENUS: ModuleMenu[] = [
             "method": "GET",
             "path": "/orgs/:orgId/traces/:correlationId",
             "permission": "architecture-operations.trace.read"
-          }
-        ]
-      },
-      {
-        "id": "metrics",
-        "label": "Chỉ số (metrics)",
-        "kind": "logs",
-        "path": "/modules/architecture-operations/metrics",
-        "endpoints": [
-          {
-            "method": "GET",
-            "path": "/orgs/:orgId/operations/metrics",
-            "permission": "architecture-operations.read"
           }
         ]
       }
@@ -466,6 +458,21 @@ export const MODULE_MENUS: ModuleMenu[] = [
             "method": "POST",
             "path": "/orgs/:orgId/user-accounts/auth/verify-credentials",
             "permission": "user-accounts.manage"
+          },
+          {
+            "method": "POST",
+            "path": "/orgs/:orgId/user-accounts/auth/register",
+            "permission": "user-accounts.manage"
+          },
+          {
+            "method": "POST",
+            "path": "/orgs/:orgId/user-accounts/auth/forgot-password",
+            "permission": "user-accounts.manage"
+          },
+          {
+            "method": "POST",
+            "path": "/orgs/:orgId/user-accounts/auth/reset-password",
+            "permission": "user-accounts.manage"
           }
         ]
       },
@@ -478,19 +485,6 @@ export const MODULE_MENUS: ModuleMenu[] = [
           {
             "method": "GET",
             "path": "/orgs/:orgId/user-accounts/job-roles",
-            "permission": "user-accounts.read"
-          }
-        ]
-      },
-      {
-        "id": "roles",
-        "label": "Vai trò & quyền",
-        "kind": "configuration",
-        "path": "/modules/user-accounts/roles",
-        "endpoints": [
-          {
-            "method": "GET",
-            "path": "/orgs/:orgId/user-accounts/roles",
             "permission": "user-accounts.read"
           }
         ]
@@ -515,6 +509,19 @@ export const MODULE_MENUS: ModuleMenu[] = [
             "method": "DELETE",
             "path": "/orgs/:orgId/onboarding/progress/:flowId",
             "permission": "user-accounts.onboarding.write"
+          }
+        ]
+      },
+      {
+        "id": "roles",
+        "label": "Vai trò & quyền",
+        "kind": "configuration",
+        "path": "/modules/user-accounts/roles",
+        "endpoints": [
+          {
+            "method": "GET",
+            "path": "/orgs/:orgId/user-accounts/roles",
+            "permission": "user-accounts.read"
           }
         ]
       }
@@ -804,7 +811,7 @@ export const MODULE_MENUS: ModuleMenu[] = [
       },
       {
         "id": "transfers",
-        "label": "Chuyển kho",
+        "label": "Điều chuyển hàng",
         "kind": "functions",
         "path": "/modules/catalog-inventory/transfers",
         "endpoints": [
@@ -6705,6 +6712,550 @@ export const MODULE_MENUS: ModuleMenu[] = [
             "method": "GET",
             "path": "/orgs/:orgId/seo/gbp/export",
             "permission": "platform-seo.read"
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "slug": "growth-ai",
+    "title": "Growth AI — Tăng trưởng",
+    "icon": "ri-line-chart-line",
+    "group": "system",
+    "apiBase": "/orgs/:orgId/growth-ai",
+    "routeCount": 70,
+    "submenus": [
+      {
+        "id": "models",
+        "label": "Mô hình AI",
+        "kind": "functions",
+        "path": "/modules/growth-ai/models",
+        "endpoints": [
+          {
+            "method": "POST",
+            "path": "/orgs/:orgId/growth-ai/models",
+            "permission": "growth-ai.manage"
+          },
+          {
+            "method": "GET",
+            "path": "/orgs/:orgId/growth-ai/models",
+            "permission": "growth-ai.read"
+          }
+        ]
+      },
+      {
+        "id": "prompts",
+        "label": "Prompt AI",
+        "kind": "functions",
+        "path": "/modules/growth-ai/prompts",
+        "endpoints": [
+          {
+            "method": "POST",
+            "path": "/orgs/:orgId/growth-ai/prompts",
+            "permission": "growth-ai.manage"
+          },
+          {
+            "method": "GET",
+            "path": "/orgs/:orgId/growth-ai/prompts",
+            "permission": "growth-ai.read"
+          }
+        ]
+      },
+      {
+        "id": "usage",
+        "label": "Mức dùng AI",
+        "kind": "functions",
+        "path": "/modules/growth-ai/usage",
+        "endpoints": [
+          {
+            "method": "POST",
+            "path": "/orgs/:orgId/growth-ai/usage",
+            "permission": "growth-ai.manage"
+          },
+          {
+            "method": "GET",
+            "path": "/orgs/:orgId/growth-ai/usage/summary",
+            "permission": "growth-ai.read"
+          }
+        ]
+      },
+      {
+        "id": "policy",
+        "label": "Chính sách bảo hành",
+        "kind": "functions",
+        "path": "/modules/growth-ai/policy",
+        "endpoints": [
+          {
+            "method": "GET",
+            "path": "/orgs/:orgId/growth-ai/policy",
+            "permission": "growth-ai.read"
+          },
+          {
+            "method": "PUT",
+            "path": "/orgs/:orgId/growth-ai/policy",
+            "permission": "growth-ai.manage"
+          }
+        ]
+      },
+      {
+        "id": "incidents",
+        "label": "Sự cố AI",
+        "kind": "functions",
+        "path": "/modules/growth-ai/incidents",
+        "endpoints": [
+          {
+            "method": "POST",
+            "path": "/orgs/:orgId/growth-ai/incidents",
+            "permission": "growth-ai.manage"
+          },
+          {
+            "method": "GET",
+            "path": "/orgs/:orgId/growth-ai/incidents",
+            "permission": "growth-ai.read"
+          }
+        ]
+      },
+      {
+        "id": "actions",
+        "label": "Hàng đợi hành động AI",
+        "kind": "functions",
+        "path": "/modules/growth-ai/actions",
+        "endpoints": [
+          {
+            "method": "POST",
+            "path": "/orgs/:orgId/growth-ai/actions",
+            "permission": "growth-ai.manage"
+          },
+          {
+            "method": "GET",
+            "path": "/orgs/:orgId/growth-ai/actions",
+            "permission": "growth-ai.read"
+          },
+          {
+            "method": "GET",
+            "path": "/orgs/:orgId/growth-ai/actions/:actionId",
+            "permission": "growth-ai.read"
+          },
+          {
+            "method": "POST",
+            "path": "/orgs/:orgId/growth-ai/actions/:actionId/approve",
+            "permission": "growth-ai.approve"
+          },
+          {
+            "method": "POST",
+            "path": "/orgs/:orgId/growth-ai/actions/:actionId/reject",
+            "permission": "growth-ai.approve"
+          }
+        ]
+      },
+      {
+        "id": "commands",
+        "label": "Lệnh ngôn ngữ tự nhiên",
+        "kind": "functions",
+        "path": "/modules/growth-ai/commands",
+        "endpoints": [
+          {
+            "method": "POST",
+            "path": "/orgs/:orgId/growth-ai/commands",
+            "permission": "growth-ai.manage"
+          }
+        ]
+      },
+      {
+        "id": "seasonal-events",
+        "label": "Sự kiện mùa vụ",
+        "kind": "functions",
+        "path": "/modules/growth-ai/seasonal-events",
+        "endpoints": [
+          {
+            "method": "GET",
+            "path": "/orgs/:orgId/growth-ai/seasonal-events",
+            "permission": "growth-ai.read"
+          },
+          {
+            "method": "POST",
+            "path": "/orgs/:orgId/growth-ai/seasonal-events",
+            "permission": "growth-ai.manage"
+          },
+          {
+            "method": "DELETE",
+            "path": "/orgs/:orgId/growth-ai/seasonal-events/:eventId",
+            "permission": "growth-ai.manage"
+          }
+        ]
+      },
+      {
+        "id": "forecasts",
+        "label": "Dự báo",
+        "kind": "functions",
+        "path": "/modules/growth-ai/forecasts",
+        "endpoints": [
+          {
+            "method": "POST",
+            "path": "/orgs/:orgId/growth-ai/forecasts/run",
+            "permission": "growth-ai.manage"
+          },
+          {
+            "method": "GET",
+            "path": "/orgs/:orgId/growth-ai/forecasts/:runId",
+            "permission": "growth-ai.read"
+          },
+          {
+            "method": "POST",
+            "path": "/orgs/:orgId/growth-ai/forecasts/:runId/reorder-proposals",
+            "permission": "growth-ai.manage"
+          }
+        ]
+      },
+      {
+        "id": "inbox",
+        "label": "Hộp thư AI đa kênh",
+        "kind": "functions",
+        "path": "/modules/growth-ai/inbox",
+        "endpoints": [
+          {
+            "method": "POST",
+            "path": "/orgs/:orgId/growth-ai/inbox/messages",
+            "permission": "growth-ai.manage"
+          },
+          {
+            "method": "GET",
+            "path": "/orgs/:orgId/growth-ai/inbox/messages",
+            "permission": "growth-ai.read"
+          },
+          {
+            "method": "GET",
+            "path": "/orgs/:orgId/growth-ai/inbox/stats",
+            "permission": "growth-ai.read"
+          }
+        ]
+      },
+      {
+        "id": "cdp",
+        "label": "CDP & phân khúc",
+        "kind": "functions",
+        "path": "/modules/growth-ai/cdp",
+        "endpoints": [
+          {
+            "method": "POST",
+            "path": "/orgs/:orgId/growth-ai/cdp/refresh",
+            "permission": "growth-ai.manage"
+          },
+          {
+            "method": "GET",
+            "path": "/orgs/:orgId/growth-ai/cdp/customers",
+            "permission": "growth-ai.read"
+          },
+          {
+            "method": "GET",
+            "path": "/orgs/:orgId/growth-ai/cdp/segments",
+            "permission": "growth-ai.read"
+          }
+        ]
+      },
+      {
+        "id": "documents",
+        "label": "Chứng từ",
+        "kind": "functions",
+        "path": "/modules/growth-ai/documents",
+        "endpoints": [
+          {
+            "method": "POST",
+            "path": "/orgs/:orgId/growth-ai/documents/intake",
+            "permission": "growth-ai.manage"
+          },
+          {
+            "method": "GET",
+            "path": "/orgs/:orgId/growth-ai/documents/drafts",
+            "permission": "growth-ai.read"
+          },
+          {
+            "method": "GET",
+            "path": "/orgs/:orgId/growth-ai/documents/drafts/:draftId",
+            "permission": "growth-ai.read"
+          }
+        ]
+      },
+      {
+        "id": "pricing",
+        "label": "Định giá thông minh",
+        "kind": "functions",
+        "path": "/modules/growth-ai/pricing",
+        "endpoints": [
+          {
+            "method": "POST",
+            "path": "/orgs/:orgId/growth-ai/pricing/simulate",
+            "permission": "growth-ai.manage"
+          },
+          {
+            "method": "POST",
+            "path": "/orgs/:orgId/growth-ai/pricing/recommendations",
+            "permission": "growth-ai.manage"
+          }
+        ]
+      },
+      {
+        "id": "offline",
+        "label": "Đồng bộ offline POS",
+        "kind": "functions",
+        "path": "/modules/growth-ai/offline",
+        "endpoints": [
+          {
+            "method": "POST",
+            "path": "/orgs/:orgId/growth-ai/offline/batches",
+            "permission": "growth-ai.manage"
+          },
+          {
+            "method": "GET",
+            "path": "/orgs/:orgId/growth-ai/offline/batches",
+            "permission": "growth-ai.read"
+          },
+          {
+            "method": "GET",
+            "path": "/orgs/:orgId/growth-ai/offline/conflicts",
+            "permission": "growth-ai.read"
+          },
+          {
+            "method": "POST",
+            "path": "/orgs/:orgId/growth-ai/offline/conflicts/:conflictId/resolve",
+            "permission": "growth-ai.approve"
+          }
+        ]
+      },
+      {
+        "id": "transfers",
+        "label": "Điều chuyển hàng",
+        "kind": "functions",
+        "path": "/modules/growth-ai/transfers",
+        "endpoints": [
+          {
+            "method": "POST",
+            "path": "/orgs/:orgId/growth-ai/transfers/recommendations",
+            "permission": "growth-ai.manage"
+          }
+        ]
+      },
+      {
+        "id": "delivery",
+        "label": "Tuyến giao hàng",
+        "kind": "functions",
+        "path": "/modules/growth-ai/delivery",
+        "endpoints": [
+          {
+            "method": "POST",
+            "path": "/orgs/:orgId/growth-ai/delivery/route-plan",
+            "permission": "growth-ai.manage"
+          }
+        ]
+      },
+      {
+        "id": "reconciliation",
+        "label": "Đối soát ngân hàng",
+        "kind": "functions",
+        "path": "/modules/growth-ai/reconciliation",
+        "endpoints": [
+          {
+            "method": "POST",
+            "path": "/orgs/:orgId/growth-ai/reconciliation/run",
+            "permission": "growth-ai.manage"
+          },
+          {
+            "method": "GET",
+            "path": "/orgs/:orgId/growth-ai/reconciliation/runs",
+            "permission": "growth-ai.read"
+          }
+        ]
+      },
+      {
+        "id": "tax",
+        "label": "Kiểm tra thuế",
+        "kind": "functions",
+        "path": "/modules/growth-ai/tax",
+        "endpoints": [
+          {
+            "method": "POST",
+            "path": "/orgs/:orgId/growth-ai/tax/checks",
+            "permission": "growth-ai.manage"
+          },
+          {
+            "method": "GET",
+            "path": "/orgs/:orgId/growth-ai/tax/alerts",
+            "permission": "growth-ai.read"
+          }
+        ]
+      },
+      {
+        "id": "partners",
+        "label": "Đối tác & ứng dụng",
+        "kind": "functions",
+        "path": "/modules/growth-ai/partners",
+        "endpoints": [
+          {
+            "method": "POST",
+            "path": "/orgs/:orgId/growth-ai/partners/apps",
+            "permission": "growth-ai.manage"
+          },
+          {
+            "method": "GET",
+            "path": "/orgs/:orgId/growth-ai/partners/apps",
+            "permission": "growth-ai.read"
+          },
+          {
+            "method": "POST",
+            "path": "/orgs/:orgId/growth-ai/partners/apps/:appId/review",
+            "permission": "growth-ai.approve"
+          },
+          {
+            "method": "POST",
+            "path": "/orgs/:orgId/growth-ai/partners/apps/:appId/keys",
+            "permission": "growth-ai.manage"
+          },
+          {
+            "method": "POST",
+            "path": "/orgs/:orgId/growth-ai/partners/apps/:appId/revoke",
+            "permission": "growth-ai.approve"
+          },
+          {
+            "method": "POST",
+            "path": "/orgs/:orgId/growth-ai/partners/access-check",
+            "permission": "growth-ai.read"
+          },
+          {
+            "method": "GET",
+            "path": "/orgs/:orgId/growth-ai/partners/access-log",
+            "permission": "growth-ai.read"
+          }
+        ]
+      },
+      {
+        "id": "benchmarks",
+        "label": "So sánh ngành (benchmark)",
+        "kind": "functions",
+        "path": "/modules/growth-ai/benchmarks",
+        "endpoints": [
+          {
+            "method": "POST",
+            "path": "/orgs/:orgId/growth-ai/benchmarks/opt-in",
+            "permission": "growth-ai.manage"
+          },
+          {
+            "method": "DELETE",
+            "path": "/orgs/:orgId/growth-ai/benchmarks/opt-in",
+            "permission": "growth-ai.manage"
+          },
+          {
+            "method": "POST",
+            "path": "/orgs/:orgId/growth-ai/benchmarks/snapshots",
+            "permission": "growth-ai.manage"
+          },
+          {
+            "method": "GET",
+            "path": "/orgs/:orgId/growth-ai/benchmarks/report",
+            "permission": "growth-ai.read"
+          }
+        ]
+      },
+      {
+        "id": "owner",
+        "label": "Tổng quan chủ shop",
+        "kind": "functions",
+        "path": "/modules/growth-ai/owner",
+        "endpoints": [
+          {
+            "method": "GET",
+            "path": "/orgs/:orgId/growth-ai/owner/overview",
+            "permission": "growth-ai.read"
+          },
+          {
+            "method": "POST",
+            "path": "/orgs/:orgId/growth-ai/owner/alert-rules",
+            "permission": "growth-ai.manage"
+          },
+          {
+            "method": "GET",
+            "path": "/orgs/:orgId/growth-ai/owner/alert-rules",
+            "permission": "growth-ai.read"
+          },
+          {
+            "method": "DELETE",
+            "path": "/orgs/:orgId/growth-ai/owner/alert-rules/:ruleId",
+            "permission": "growth-ai.manage"
+          },
+          {
+            "method": "POST",
+            "path": "/orgs/:orgId/growth-ai/owner/alerts/evaluate",
+            "permission": "growth-ai.manage"
+          },
+          {
+            "method": "GET",
+            "path": "/orgs/:orgId/growth-ai/owner/alerts",
+            "permission": "growth-ai.read"
+          }
+        ]
+      },
+      {
+        "id": "social",
+        "label": "Bán hàng mạng xã hội",
+        "kind": "functions",
+        "path": "/modules/growth-ai/social",
+        "endpoints": [
+          {
+            "method": "POST",
+            "path": "/orgs/:orgId/growth-ai/social/listings",
+            "permission": "growth-ai.manage"
+          },
+          {
+            "method": "POST",
+            "path": "/orgs/:orgId/growth-ai/social/listings/:listingId/variants",
+            "permission": "growth-ai.manage"
+          },
+          {
+            "method": "POST",
+            "path": "/orgs/:orgId/growth-ai/social/variants/:variantId/approve",
+            "permission": "growth-ai.approve"
+          },
+          {
+            "method": "POST",
+            "path": "/orgs/:orgId/growth-ai/social/variants/:variantId/publish",
+            "permission": "growth-ai.manage"
+          },
+          {
+            "method": "POST",
+            "path": "/orgs/:orgId/growth-ai/social/attributions",
+            "permission": "growth-ai.manage"
+          },
+          {
+            "method": "GET",
+            "path": "/orgs/:orgId/growth-ai/social/performance",
+            "permission": "growth-ai.read"
+          }
+        ]
+      },
+      {
+        "id": "payments",
+        "label": "Thanh toán",
+        "kind": "functions",
+        "path": "/modules/growth-ai/payments",
+        "endpoints": [
+          {
+            "method": "POST",
+            "path": "/orgs/:orgId/growth-ai/payments/qr",
+            "permission": "growth-ai.manage"
+          },
+          {
+            "method": "POST",
+            "path": "/orgs/:orgId/growth-ai/payments/installments/quote",
+            "permission": "growth-ai.read"
+          },
+          {
+            "method": "POST",
+            "path": "/orgs/:orgId/growth-ai/payments/reconcile",
+            "permission": "growth-ai.manage"
+          },
+          {
+            "method": "GET",
+            "path": "/orgs/:orgId/growth-ai/payments",
+            "permission": "growth-ai.read"
           }
         ]
       }
