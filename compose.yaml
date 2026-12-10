@@ -21,11 +21,12 @@ x-logging: &default-logging
     max-file: "3"
 
 x-app: &app
-  # One shared image tag for migrate/api/worker/web: without it Compose
-  # builds and exports the same Dockerfile once per service (the runtime
-  # layer carries the full workspace), which dominated rebuild time.
+  # One shared backend image for migrate/api/worker (target runtime-api:
+  # deps + sources, no compile step). The web storefront overrides this
+  # with its own image/target below so backend-only changes skip the
+  # tsc + Next build and web-only changes skip the backend entirely.
   image: mer-cms-app:latest
-  build: { context: ., dockerfile: infra/docker/Dockerfile }
+  build: { context: ., dockerfile: infra/docker/Dockerfile, target: runtime-api }
   environment:
     NODE_ENV: ${NODE_ENV:-development}
     # CORS (ARCH-20): apps/api derives its browser allowlist from
@@ -115,6 +116,8 @@ services:
 
   web:
     <<: *app
+    image: mer-cms-web:latest
+    build: { context: ., dockerfile: infra/docker/Dockerfile, target: runtime-web }
     container_name: mer-cms-web
     environment:
       NODE_ENV: ${NODE_ENV:-development}

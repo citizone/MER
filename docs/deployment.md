@@ -375,3 +375,29 @@ bash manage.sh update
 Build đầu tiên sau đợt này vẫn lạnh (layer mới); từ lần thứ hai trở đi
 mới thấy rõ tốc độ. Tránh `docker builder prune` định kỳ vì xoá chính
 cache làm rebuild nhanh.
+
+Đợt tối ưu 2 (10/12/2026, rebuild vẫn lâu sau đợt 1 — đo lại tại chỗ):
+bước biên dịch không phải phần nặng nhất; phần nặng là **copy toàn bộ
+cây thư mục sang image runtime** ở cuối mỗi Dockerfile. Frontend
+`node_modules` ≈ 2,7 GB, backend ≈ 470 MB, và layer copy đó bị vô hiệu
+bởi bất kỳ thay đổi source nào nên mỗi lần rebuild lại export lại toàn
+bộ. Nay:
+
+- **Runtime không copy nữa.** Stage runtime kế thừa thẳng stage
+  `deps`/`build` (chỉ `mkdir` + `chown` thư mục `.next/cache` cho user
+  `node`), bỏ layer copy ~2,7 GB (frontend) / ~470 MB (backend).
+- **Tách target backend/web** trong `infra/docker/Dockerfile`:
+  `runtime-api` (migrate/api/worker — `tsx` chạy thẳng source, không
+  biên dịch) và `runtime-web` (tsc + Next build của storefront).
+  Thay đổi chỉ ở backend không còn trả chi phí tsc (~30 s lạnh) +
+  Next build web (~28 s), và ngược lại.
+- **tsc tăng dần.** `.tsbuildinfo` nằm trong BuildKit cache mount;
+  typecheck lặp lại ~4 s thay vì ~30 s.
+- **`manage.sh update` ánh xạ hẹp hơn:** `apps/web`, `packages/ui`,
+  `packages/api-client`, `packages/i18n` chỉ build `web`;
+  `database/` + `seed-data/` (trước đây bị sót, không build/migrate)
+  nay build `api`/`worker` và chạy migrate.
+
+Lưu ý: lần `update` đầu tiên sau đợt này vẫn phải build cả hai image
+mới (compose đổi → build toàn bộ) và cache tsc/Next còn lạnh; tốc độ
+thật thấy từ lần update thứ hai. Đừng `docker builder prune` định kỳ.

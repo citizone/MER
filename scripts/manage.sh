@@ -242,8 +242,16 @@ services_for_changes() {
         [[ -z "$f" ]] && continue
         case "$f" in
             frontend/*) echo frontend ;;
-            apps/*|packages/*|infra/docker/*|package.json|pnpm-lock.yaml|pnpm-workspace.yaml|tsconfig.json|tsconfig.*.json)
+            # Storefront-only inputs: rebuild web, leave the backend alone.
+            apps/web/*|packages/ui/*|packages/api-client/*|packages/i18n/*)
+                echo web ;;
+            # Shared build inputs: both images.
+            infra/docker/*|package.json|pnpm-lock.yaml|pnpm-workspace.yaml|tsconfig.json|tsconfig.*.json)
                 echo api; echo worker; echo web ;;
+            # Backend inputs (incl. migrations/seed, which ship in the
+            # api image): no tsc/Next build needed for these.
+            apps/*|packages/*|database/*|seed-data/*)
+                echo api; echo worker ;;
             infra/nginx/*) echo nginx ;;
             infra/docs-site/*) echo docs ;;
             infra/postgres/*) echo db ;;

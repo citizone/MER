@@ -5,7 +5,9 @@
 # behaviour are the template's, unchanged.
 #
 # Multi-stage: deps (npm ci from this directory's package-lock.json)
-#   -> build (next build) -> runtime (next start, non-root, port 3000).
+#   -> build (next build) -> runtime (the build stage itself: copying
+#   the whole tree into a fresh image re-exported ~2.7 GB of
+#   node_modules as a new layer on every rebuild).
 #
 # NEXT_PUBLIC_* values are inlined into the client bundle at BUILD time,
 # so they are build args, not runtime env: rebuild the image to change
@@ -40,13 +42,13 @@ COPY . .
 # changes then recompile incrementally instead of cold-building).
 RUN --mount=type=cache,target=/app/.next/cache npm run build
 
-FROM node:22.22.0-bookworm-slim AS runtime
-WORKDIR /app
+FROM build AS runtime
 ENV NODE_ENV=production \
-    NEXT_TELEMETRY_DISABLED=1 \
     PORT=3000 \
     HEALTHCHECK_URL=http://127.0.0.1:3000/login
-COPY --from=build --chown=node:node /app ./
+# next start writes its runtime cache here; the rest stays root-owned
+# and read-only for the node user.
+RUN mkdir -p .next/cache && chown node:node .next/cache
 # Never run as root.
 USER node
 EXPOSE 3000

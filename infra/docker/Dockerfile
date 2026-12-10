@@ -1,16 +1,24 @@
 # syntax=docker/dockerfile:1
-# MER monorepo image (ARCH-11) — one image, four roles (migrate/api/worker/web).
-# The role is chosen by the compose `command:`; this Dockerfile only builds.
+# MER monorepo images (ARCH-11) — two targets sharing the deps layers:
+#   runtime-api  migrate/api/worker (tsx runs the TS sources directly, so
+#                no compile step is needed to ship a backend change)
+#   runtime-web  the @mer/web storefront (tsc gate + Next build)
+# Splitting the targets means a backend-only change no longer pays for
+# the tsc typecheck + web Next build, and vice versa.
 #
 # Stages: base -> deps (pnpm store fetched from the lockfile only, cacheable;
 #         install runs on workspace manifests BEFORE sources are copied, so
 #         source-only changes do not re-run it — see docs/deployment.md §12)
-#         -> build (typecheck + web build) -> runtime (fresh slim image).
+#         -> build (typecheck + web build, web target only).
+#
+# The runtime targets extend deps/build directly instead of COPYing the
+# whole tree into a fresh image: that copy re-exported the full
+# node_modules (~470 MB) as a new layer on EVERY rebuild.
 #
 # NOTE (production runtime): the api/worker entry points still execute the
 # TypeScript sources through `tsx` (see root package.json scripts dev:api /
-# dev:worker) and the web app is served by `next start`, so the runtime image
-# intentionally ships the full workspace (sources + node_modules + .next).
+# dev:worker) and the web app is served by `next start`, so the images
+# intentionally ship the full workspace (sources + node_modules + .next).
 # Do NOT prune devDependencies until the entry points are compiled to plain
 # JS; see docs/runbooks/deployment-docker-ssl.md, section "Known limits".
 
@@ -48,19 +56,33 @@ COPY . .
 
 FROM deps AS build
 ENV NEXT_TELEMETRY_DISABLED=1
+# Incremental tsc: the .tsbuildinfo lives in a BuildKit cache mount, so a
+# repeat typecheck re-checks only what changed (~4 s vs ~30 s cold here).
+RUN --mount=type=cache,target=/root/.cache/mer-tsc \
+    ./node_modules/.bin/tsc -p tsconfig.json --incremental \
+      --tsBuildInfoFile /root/.cache/mer-tsc/tsconfig.tsbuildinfo
 # Cache mount keeps the @mer/web Next build cache across rebuilds, so a
 # source-only change recompiles only what changed instead of cold-building.
-RUN --mount=type=cache,target=/srv/apps/web/.next/cache pnpm build
+RUN --mount=type=cache,target=/srv/apps/web/.next/cache \
+    pnpm --filter @mer/web build
 
-FROM node:22.22.0-bookworm-slim AS runtime
-WORKDIR /srv
+# Backend runtime: deps + sources, no compile step, no whole-tree copy.
+FROM deps AS runtime-api
 ENV NODE_ENV=production
-RUN --mount=type=cache,target=/root/.npm \
-    npm install -g pnpm@10.28.2
-COPY --from=build --chown=node:node /srv ./
 # Never run as root (ARCH-11).
 USER node
-# Default probe targets the API; compose overrides HEALTHCHECK_URL for web.
 HEALTHCHECK --interval=30s --timeout=5s --start-period=40s --retries=3 \
   CMD node -e "fetch(process.env.HEALTHCHECK_URL || 'http://127.0.0.1:3001/api/v1/health').then(r => { if (!r.ok) process.exit(1); }).catch(() => process.exit(1))"
 CMD ["pnpm", "dev:api"]
+
+# Storefront runtime: the build stage itself (sources + node_modules +
+# .next), again with no whole-tree copy layer.
+FROM build AS runtime-web
+ENV NODE_ENV=production
+# next start writes its runtime cache here; the rest stays root-owned
+# and read-only for the node user.
+RUN mkdir -p apps/web/.next/cache && chown node:node apps/web/.next/cache
+USER node
+HEALTHCHECK --interval=30s --timeout=5s --start-period=40s --retries=3 \
+  CMD node -e "fetch(process.env.HEALTHCHECK_URL || 'http://127.0.0.1:3000/').then(r => { if (!r.ok) process.exit(1); }).catch(() => process.exit(1))"
+CMD ["pnpm", "--filter", "@mer/web", "start"]
