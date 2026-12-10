@@ -80,6 +80,53 @@ function assertPositiveMinutes(value: unknown): number {
 
 const DATE_PATTERN = /^\d{4}-\d{2}-\d{2}$/;
 
+function assertEnumValue<T extends string>(
+	value: unknown,
+	field: string,
+	allowed: readonly T[],
+): T {
+	if (typeof value !== "string" || !allowed.includes(value as T)) {
+		throw new ApiError(
+			"INVALID_ENUM",
+			`${field} must be one of: ${allowed.join(", ")}`,
+			400,
+		);
+	}
+	return value as T;
+}
+
+function assertOptionalText(
+	value: unknown,
+	field: string,
+): string | undefined {
+	if (value === undefined || value === null || value === "") return undefined;
+	return assertNonEmptyString(value as string, field);
+}
+
+function assertOptionalEpoch(
+	value: unknown,
+	field: string,
+): number | undefined {
+	if (value === undefined || value === null) return undefined;
+	if (typeof value !== "number" || !Number.isFinite(value) || value < 0) {
+		throw new ApiError(
+			"INVALID_TIMESTAMP",
+			`${field} must be a non-negative epoch-ms number`,
+			400,
+		);
+	}
+	return value;
+}
+
+function isCalendarDate(value: unknown): value is string {
+	if (typeof value !== "string" || !DATE_PATTERN.test(value)) return false;
+	const parsed = new Date(`${value}T00:00:00Z`);
+	return (
+		!Number.isNaN(parsed.getTime()) &&
+		parsed.toISOString().slice(0, 10) === value
+	);
+}
+
 /** PRJ-UP26: assumed size of an unestimated open task, in minutes. */
 const DEFAULT_TASK_MINUTES = 60;
 const DAY_MS = 86_400_000;
@@ -116,7 +163,16 @@ export class ProjectsTasksService {
 		},
 		options: CallOptions = {},
 	): Project {
-		const code = assertNonEmptyString(input.code, "code").toUpperCase();
+		const code = assertNonEmptyString(input?.code, "code").toUpperCase();
+		const startsAt = assertOptionalEpoch(input.startsAt, "startsAt");
+		const endsAt = assertOptionalEpoch(input.endsAt, "endsAt");
+		if (startsAt !== undefined && endsAt !== undefined && endsAt < startsAt) {
+			throw new ApiError(
+				"INVALID_PROJECT_RANGE",
+				"endsAt must not precede startsAt",
+				400,
+			);
+		}
 		if (this.store.findProjectByCode(tenantId, code)) {
 			throw new ApiError(
 				"PROJECT_CODE_TAKEN",
@@ -130,7 +186,7 @@ export class ProjectsTasksService {
 			tenantId: normalizeTenant(tenantId),
 			code,
 			name: assertNonEmptyString(input.name, "name"),
-			description: input.description,
+			description: assertOptionalText(input.description, "description"),
 			status: "planned",
 			budget: assertMoney(input.budget, "budget"),
 			contractValue:
@@ -141,9 +197,9 @@ export class ProjectsTasksService {
 				input.hourlyRate !== undefined
 					? assertMoney(input.hourlyRate, "hourlyRate")
 					: undefined,
-			managerId: input.managerId,
-			startsAt: input.startsAt,
-			endsAt: input.endsAt,
+			managerId: assertOptionalText(input.managerId, "managerId"),
+			startsAt,
+			endsAt,
 			createdBy: options.actorId,
 			createdAt: now,
 			updatedAt: now,
@@ -175,6 +231,14 @@ export class ProjectsTasksService {
 		filter: { status?: ProjectStatus; search?: string } = {},
 		pageInput?: { page?: unknown; pageSize?: unknown },
 	): PaginatedResult<Project> {
+		if (filter.status !== undefined) {
+			assertEnumValue(filter.status, "status", [
+				"planned",
+				"active",
+				"completed",
+				"cancelled",
+			]);
+		}
 		const query = parsePageQuery(pageInput ?? {});
 		const search = filter.search?.trim().toLowerCase();
 		const matched = this.store
@@ -227,7 +291,10 @@ export class ProjectsTasksService {
 				patch.name !== undefined
 					? assertNonEmptyString(patch.name, "name")
 					: project.name,
-			description: patch.description ?? project.description,
+			description:
+				patch.description !== undefined
+					? assertOptionalText(patch.description, "description")
+					: project.description,
 			budget:
 				patch.budget !== undefined
 					? assertMoney(patch.budget, "budget")
@@ -240,7 +307,22 @@ export class ProjectsTasksService {
 				patch.hourlyRate !== undefined
 					? assertMoney(patch.hourlyRate, "hourlyRate")
 					: project.hourlyRate,
-			status: patch.status ?? project.status,
+			status:
+				patch.status === undefined
+					? project.status
+					: patch.status === "completed"
+						? (() => {
+								throw new ApiError(
+									"PROJECT_COMPLETE_VIA_ENDPOINT",
+									"Complete a project through the complete endpoint so open tasks are checked",
+									409,
+								);
+							})()
+						: assertEnumValue(patch.status, "status", [
+								"planned",
+								"active",
+								"cancelled",
+							]),
 			updatedAt: Date.now(),
 		};
 		this.store.updateProject(updated);
@@ -334,8 +416,8 @@ export class ProjectsTasksService {
 			id: randomUUID(),
 			tenantId: normalizeTenant(tenantId),
 			projectId: project.id,
-			name: assertNonEmptyString(input.name, "name"),
-			dueDate: input.dueDate,
+			name: assertNonEmptyString(input?.name, "name"),
+			dueDate: assertOptionalEpoch(input.dueDate, "dueDate"),
 			status: "open",
 			createdAt: now,
 			updatedAt: now,
@@ -360,12 +442,22 @@ export class ProjectsTasksService {
 		return this.store
 			.listMilestones(tenantId)
 			.filter((milestone) => milestone.projectId === projectId)
-			.sort((a, b) => a.createdAt - b.createdAt);
+			.map((milestone, index) => ({ milestone, index }))
+			.sort(
+				(a, b) =>
+					b.milestone.createdAt - a.milestone.createdAt ||
+					b.index - a.index,
+			)
+			.map(({ milestone }) => milestone);
 	}
 
-	completeMilestone(tenantId: string, milestoneId: string): Milestone {
+	completeMilestone(
+		tenantId: string,
+		projectId: string,
+		milestoneId: string,
+	): Milestone {
 		const milestone = this.store.findMilestone(tenantId, milestoneId);
-		if (!milestone)
+		if (!milestone || milestone.projectId !== projectId)
 			throw new ApiError(
 				"MILESTONE_NOT_FOUND",
 				"Milestone not found",
@@ -418,7 +510,13 @@ export class ProjectsTasksService {
 				);
 			}
 		}
-		const assigneeType: AssigneeType = input.assigneeType ?? "employee";
+		const assigneeType: AssigneeType =
+			input.assigneeType === undefined
+				? "employee"
+				: assertEnumValue(input.assigneeType, "assigneeType", [
+						"employee",
+						"user",
+					]);
 		if (input.assigneeId && assigneeType === "employee")
 			this.assertEmployee(tenantId, input.assigneeId);
 		const now = Date.now();
@@ -428,13 +526,24 @@ export class ProjectsTasksService {
 			projectId: project.id,
 			milestoneId: input.milestoneId,
 			title: assertNonEmptyString(input.title, "title"),
-			description: input.description,
-			assigneeId: input.assigneeId,
+			description: assertOptionalText(input.description, "description"),
+			assigneeId: assertOptionalText(input.assigneeId, "assigneeId"),
 			assigneeType,
 			status: "todo",
-			priority: input.priority ?? "medium",
-			dueDate: input.dueDate,
-			estimatedMinutes: input.estimatedMinutes,
+			priority:
+				input.priority === undefined
+					? "medium"
+					: assertEnumValue(input.priority, "priority", [
+							"low",
+							"medium",
+							"high",
+							"urgent",
+						]),
+			dueDate: assertOptionalEpoch(input.dueDate, "dueDate"),
+			estimatedMinutes:
+				input.estimatedMinutes === undefined
+					? undefined
+					: assertPositiveMinutes(input.estimatedMinutes),
 			createdAt: now,
 			updatedAt: now,
 		};
@@ -470,6 +579,13 @@ export class ProjectsTasksService {
 		} = {},
 		pageInput?: { page?: unknown; pageSize?: unknown },
 	): PaginatedResult<ProjectTask> {
+		if (filter.status !== undefined) {
+			assertEnumValue(filter.status, "status", [
+				"todo",
+				"in-progress",
+				"done",
+			]);
+		}
 		const query = parsePageQuery(pageInput ?? {});
 		const matched = this.store
 			.listTasks(tenantId)
@@ -520,7 +636,13 @@ export class ProjectsTasksService {
 				409,
 			);
 		}
-		const assigneeType = patch.assigneeType ?? task.assigneeType;
+		const assigneeType =
+			patch.assigneeType === undefined
+				? task.assigneeType
+				: assertEnumValue(patch.assigneeType, "assigneeType", [
+						"employee",
+						"user",
+					]);
 		const assigneeId = patch.assigneeId ?? task.assigneeId;
 		if (assigneeId && assigneeType === "employee")
 			this.assertEmployee(tenantId, assigneeId);
@@ -530,11 +652,25 @@ export class ProjectsTasksService {
 				patch.title !== undefined
 					? assertNonEmptyString(patch.title, "title")
 					: task.title,
-			description: patch.description ?? task.description,
+			description:
+				patch.description !== undefined
+					? assertOptionalText(patch.description, "description")
+					: task.description,
 			assigneeId,
 			assigneeType,
-			priority: patch.priority ?? task.priority,
-			dueDate: patch.dueDate ?? task.dueDate,
+			priority:
+				patch.priority === undefined
+					? task.priority
+					: assertEnumValue(patch.priority, "priority", [
+							"low",
+							"medium",
+							"high",
+							"urgent",
+						]),
+			dueDate:
+				patch.dueDate !== undefined
+					? assertOptionalEpoch(patch.dueDate, "dueDate")
+					: task.dueDate,
 			updatedAt: Date.now(),
 		};
 		this.store.updateTask(updated);
@@ -552,6 +688,7 @@ export class ProjectsTasksService {
 		status: TaskStatus,
 		options: CallOptions = {},
 	): ProjectTask {
+		assertEnumValue(status, "status", ["todo", "in-progress", "done"]);
 		const task = this.getTask(tenantId, taskId);
 		if (task.status === "done") {
 			throw new ApiError(
@@ -631,11 +768,17 @@ export class ProjectsTasksService {
 				409,
 			);
 		}
-		const workerType: AssigneeType = input.workerType ?? "employee";
-		if (workerType === "employee")
-			this.assertEmployee(tenantId, input.workerId);
+		const workerId = assertNonEmptyString(input?.workerId, "workerId");
+		const workerType: AssigneeType =
+			input.workerType === undefined
+				? "employee"
+				: assertEnumValue(input.workerType, "workerType", [
+						"employee",
+						"user",
+					]);
+		if (workerType === "employee") this.assertEmployee(tenantId, workerId);
 		const minutes = assertPositiveMinutes(input.minutes);
-		if (!DATE_PATTERN.test(input.date)) {
+		if (!isCalendarDate(input.date)) {
 			throw new ApiError(
 				"INVALID_DATE",
 				"date must be formatted YYYY-MM-DD",
@@ -657,11 +800,11 @@ export class ProjectsTasksService {
 			tenantId: normalizeTenant(tenantId),
 			taskId: task.id,
 			projectId: task.projectId,
-			workerId: input.workerId,
+			workerId,
 			workerType,
 			minutes,
 			date: input.date,
-			note: input.note,
+			note: assertOptionalText(input.note, "note"),
 			hourlyRate,
 			cost: costOfLog(minutes, hourlyRate),
 			createdAt: Date.now(),
@@ -698,7 +841,12 @@ export class ProjectsTasksService {
 					return false;
 				return true;
 			})
-			.sort((a, b) => a.createdAt - b.createdAt);
+			.map((log, index) => ({ log, index }))
+			.sort(
+				(a, b) =>
+					b.log.createdAt - a.log.createdAt || b.index - a.index,
+			)
+			.map(({ log }) => log);
 	}
 
 	/** Progress report: task completion, logged time and cost vs budget. */
@@ -782,7 +930,11 @@ export class ProjectsTasksService {
 						integer: true,
 					});
 			});
-		const milestones = input?.milestones ?? [];
+		const milestones = Array.isArray(input?.milestones)
+			? input.milestones
+			: [];
+		if (input?.milestones !== undefined && !Array.isArray(input.milestones))
+			validator.add("milestones", "INVALID", "milestones phải là mảng");
 		milestones.forEach((milestone, index) => {
 			validator.check(() => {
 				assertString(milestone?.name, `milestones[${index}].name`);
@@ -794,8 +946,8 @@ export class ProjectsTasksService {
 					);
 			});
 		});
-		const tasks = input?.tasks ?? [];
-		if (!Array.isArray(tasks) || tasks.length === 0)
+		const tasks = Array.isArray(input?.tasks) ? input.tasks : [];
+		if (!Array.isArray(input?.tasks) || tasks.length === 0)
 			validator.add(
 				"tasks",
 				"REQUIRED",
@@ -853,7 +1005,7 @@ export class ProjectsTasksService {
 			code,
 			name,
 			workType,
-			description: input.description,
+			description: assertOptionalText(input.description, "description"),
 			defaultBudget: input.defaultBudget,
 			hourlyRate: input.hourlyRate,
 			milestones: milestones.map((m) => ({ ...m })),
@@ -896,7 +1048,13 @@ export class ProjectsTasksService {
 					template.workType.toLowerCase() ===
 						filter.workType.trim().toLowerCase(),
 			)
-			.sort((a, b) => a.code.localeCompare(b.code));
+			.map((template, index) => ({ template, index }))
+			.sort(
+				(a, b) =>
+					b.template.createdAt - a.template.createdAt ||
+					b.index - a.index,
+			)
+			.map(({ template }) => template);
 	}
 
 	/**
@@ -927,7 +1085,20 @@ export class ProjectsTasksService {
 		assignments: TaskAssignment[];
 	} {
 		const template = this.getProjectTemplate(tenantId, templateId);
-		const startsAt = input.startsAt ?? Date.now();
+		const startsAt =
+			assertOptionalEpoch(input?.startsAt, "startsAt") ?? Date.now();
+		if (input.candidates !== undefined) {
+			if (!Array.isArray(input.candidates)) {
+				throw new ApiError(
+					"VALIDATION_FAILED",
+					"candidates phải là mảng",
+					400,
+				);
+			}
+			// Validate before creating anything: a bad candidate must not
+			// leave a half-instantiated project behind.
+			this.validateCandidates(tenantId, input.candidates);
+		}
 		const project = this.createProject(
 			tenantId,
 			{
@@ -1036,6 +1207,17 @@ export class ProjectsTasksService {
 					],
 				},
 			);
+		if (
+			input.taskIds !== undefined &&
+			(!Array.isArray(input.taskIds) ||
+				input.taskIds.some((id) => typeof id !== "string"))
+		) {
+			throw new ApiError(
+				"VALIDATION_FAILED",
+				"taskIds phải là mảng chuỗi",
+				400,
+			);
+		}
 		const open = this.store
 			.listTasks(tenantId)
 			.filter(
@@ -1071,12 +1253,13 @@ export class ProjectsTasksService {
 		};
 	}
 
-	private assignTasksByLoad(
+	private validateCandidates(
 		tenantId: string,
-		tasks: ProjectTask[],
 		candidates: AssignmentCandidate[],
-		requiredSkills: Map<string, string | undefined>,
-	): TaskAssignment[] {
+	): (AssignmentCandidate & {
+		assigneeId: string;
+		assigneeType: AssigneeType;
+	})[] {
 		const validator = new FieldValidator();
 		const pool = candidates.map((candidate, index) => {
 			let assigneeId = "";
@@ -1098,6 +1281,19 @@ export class ProjectsTasksService {
 						`candidates[${index}].capacityMinutes`,
 						{ min: 1, integer: true },
 					);
+				if (
+					candidate?.skills !== undefined &&
+					(!Array.isArray(candidate.skills) ||
+						candidate.skills.some(
+							(skill) => typeof skill !== "string",
+						))
+				) {
+					validator.add(
+						`candidates[${index}].skills`,
+						"INVALID",
+						"skills phải là mảng chuỗi",
+					);
+				}
 			});
 			return { ...candidate, assigneeId, assigneeType };
 		});
@@ -1106,6 +1302,16 @@ export class ProjectsTasksService {
 			if (candidate.assigneeType === "employee")
 				this.assertEmployee(tenantId, candidate.assigneeId);
 		}
+		return pool;
+	}
+
+	private assignTasksByLoad(
+		tenantId: string,
+		tasks: ProjectTask[],
+		candidates: AssignmentCandidate[],
+		requiredSkills: Map<string, string | undefined>,
+	): TaskAssignment[] {
+		const pool = this.validateCandidates(tenantId, candidates);
 		const loggedByTask = new Map<string, number>();
 		for (const log of this.store.listTimeLogs(tenantId))
 			loggedByTask.set(
@@ -1503,7 +1709,7 @@ export class ProjectsTasksService {
 			workerType,
 			status: "running",
 			startedAt: input.startedAt ?? now,
-			note: input.note,
+			note: assertOptionalText(input.note, "note"),
 			hourlyRate: input.hourlyRate,
 			createdAt: now,
 			updatedAt: now,
@@ -1524,6 +1730,7 @@ export class ProjectsTasksService {
 	}
 
 	getActiveTimer(tenantId: string, workerId: string): TaskTimer | null {
+		assertNonEmptyString(workerId, "workerId");
 		return (
 			this.store
 				.listTimers(tenantId)
@@ -1555,7 +1762,9 @@ export class ProjectsTasksService {
 				.find((log) => log.id === timer.timeLogId);
 			if (timeLog) return { timer, timeLog };
 		}
-		const stoppedAt = input.stoppedAt ?? Date.now();
+		const stoppedAt =
+			assertOptionalEpoch(input?.stoppedAt, "stoppedAt") ?? Date.now();
+		const stopNote = assertOptionalText(input?.note, "note");
 		if (stoppedAt <= timer.startedAt)
 			throw new ApiError(
 				"INVALID_TIMER_SPAN",
@@ -1576,7 +1785,7 @@ export class ProjectsTasksService {
 				minutes,
 				date: new Date(stoppedAt).toISOString().slice(0, 10),
 				hourlyRate: timer.hourlyRate,
-				note: input.note ?? timer.note,
+				note: stopNote ?? timer.note,
 			},
 			options,
 		);
@@ -1616,7 +1825,7 @@ export class ProjectsTasksService {
 		input: { asOf?: number } = {},
 	): ProjectProfitability {
 		const project = this.getProject(tenantId, projectId);
-		const asOf = input.asOf ?? Date.now();
+		const asOf = assertOptionalEpoch(input.asOf, "asOf") ?? Date.now();
 		const report = this.getProjectReport(tenantId, projectId);
 		const logs = this.store
 			.listTimeLogs(tenantId)

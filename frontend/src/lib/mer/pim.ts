@@ -245,14 +245,12 @@ const base = (orgId: string) => `/orgs/${orgId}/pim`;
 export const pimOrgId = (): string => getDefaultOrgId();
 
 async function pageOf<T>(
-  path: string,
+  dataPromise: Promise<any>,
   params: Record<string, unknown> = {}
 ): Promise<PageResult<T>> {
   const page = Number(params.page ?? 1);
   const pageSize = Number(params.pageSize ?? 20);
-  const data: any = await merGet<any>(path, {
-    params: { ...params, page, pageSize },
-  });
+  const data: any = await dataPromise;
   if (Array.isArray(data)) {
     return { items: data, total: data.length, page, pageSize, totalPages: 1 };
   }
@@ -286,7 +284,7 @@ export async function listAttributeSets(
   page = 1,
   pageSize = 20
 ): Promise<PageResult<AttributeSet>> {
-    return pageOf<AttributeSet>(`${base(orgId)}/attribute-sets`, { page, pageSize });
+    return pageOf<AttributeSet>(merGet<any>(`${base(orgId)}/attribute-sets`, { params: { page, pageSize } }), { page, pageSize });
 }
 
 export async function getAttributeSet(
@@ -326,7 +324,11 @@ export async function listProfiles(
   page = 1,
   pageSize = 20
 ): Promise<PageResult<ProductProfile>> {
-    return pageOf<ProductProfile>(`${base(orgId)}/profiles`, {
+    return pageOf<ProductProfile>(merGet<any>(`${base(orgId)}/profiles`, { params: {
+    ...filter,
+    page,
+    pageSize,
+  } }), {
     ...filter,
     page,
     pageSize,
@@ -441,7 +443,11 @@ export async function listChannelSkuMappings(
   page = 1,
   pageSize = 20
 ): Promise<PageResult<ChannelSkuMapping>> {
-    return pageOf<ChannelSkuMapping>(`${base(orgId)}/channel-sku-mappings`, {
+    return pageOf<ChannelSkuMapping>(merGet<any>(`${base(orgId)}/channel-sku-mappings`, { params: {
+    ...filter,
+    page,
+    pageSize,
+  } }), {
     ...filter,
     page,
     pageSize,
@@ -470,7 +476,7 @@ export async function listPriceLists(
   page = 1,
   pageSize = 20
 ): Promise<PageResult<PriceList>> {
-    return pageOf<PriceList>(`${base(orgId)}/price-lists`, { page, pageSize });
+    return pageOf<PriceList>(merGet<any>(`${base(orgId)}/price-lists`, { params: { page, pageSize } }), { page, pageSize });
 }
 
 export async function getPriceList(
@@ -581,7 +587,7 @@ export async function listPublishBatches(
   page = 1,
   pageSize = 20
 ): Promise<PageResult<PublishBatch>> {
-    return pageOf<PublishBatch>(`${base(orgId)}/publish-batches`, { page, pageSize });
+    return pageOf<PublishBatch>(merGet<any>(`${base(orgId)}/publish-batches`, { params: { page, pageSize } }), { page, pageSize });
 }
 
 export async function getPublishBatch(
@@ -595,7 +601,8 @@ export async function publishBatch(
   orgId: string,
   batchId: string
 ): Promise<PublishBatch> {
-    return merPost<PublishBatch>(`${base(orgId)}/publish-batches/${batchId}/publish`, {});
+  const data: any = await merPost<any>(`${base(orgId)}/publish-batches/${batchId}/publish`, {});
+  return (data?.batch ?? data) as PublishBatch;
 }
 
 export async function resendPublishBatch(
@@ -603,7 +610,8 @@ export async function resendPublishBatch(
   batchId: string,
   productIds?: string[]
 ): Promise<PublishBatch> {
-    return merPost<PublishBatch>(`${base(orgId)}/publish-batches/${batchId}/resend`, {
+  const data: any = await merPost<any>(`${base(orgId)}/publish-batches/${batchId}/resend`, {
     productIds,
   });
+  return (data?.batch ?? data) as PublishBatch;
 }

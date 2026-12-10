@@ -32,6 +32,8 @@ interface ProductRow {
 	base_unit: string | null
 	unit_conversions: UnitConversion[] | string | null
 	combo_spec: ComboSpec | string | null
+	created_at: string | Date | null
+	updated_at: string | Date | null
 }
 
 interface VariantRow {
@@ -47,6 +49,8 @@ interface VariantRow {
 	grading: "A" | "B" | "C" | "D" | null
 	warranty_months: number | string | null
 	barcode: string | null
+	created_at: string | Date | null
+	updated_at: string | Date | null
 }
 
 /** jsonb comes back parsed from pg, but tolerate a raw string too. */
@@ -142,6 +146,8 @@ function toRecord(row: ProductRow): ProductRecord {
 		baseUnit: row.base_unit ?? undefined,
 		unitConversions: parseJsonArray<UnitConversion>(row.unit_conversions),
 		comboSpec: parseComboSpec(row.combo_spec),
+		createdAt: row.created_at ? new Date(row.created_at).getTime() : undefined,
+		updatedAt: row.updated_at ? new Date(row.updated_at).getTime() : undefined,
 	}
 }
 
@@ -165,13 +171,15 @@ function toVariant(row: VariantRow): ProductVariant {
 				? undefined
 				: Number(row.warranty_months),
 		barcode: row.barcode ?? undefined,
+		createdAt: row.created_at ? new Date(row.created_at).getTime() : undefined,
+		updatedAt: row.updated_at ? new Date(row.updated_at).getTime() : undefined,
 	}
 }
 
 const PRODUCT_COLUMNS =
-	"id, tenant_id, sku, name, status, brand_id, brand_name, category_id, attribute_values, condition, grading, warranty_months, product_type, build_spec, barcode, base_unit, unit_conversions, combo_spec"
+	"id, tenant_id, sku, name, status, brand_id, brand_name, category_id, attribute_values, condition, grading, warranty_months, product_type, build_spec, barcode, base_unit, unit_conversions, combo_spec, created_at, updated_at"
 const VARIANT_COLUMNS =
-	"id, tenant_id, product_id, sku, attributes, price, compare_at_price, status, condition, grading, warranty_months, barcode"
+	"id, tenant_id, product_id, sku, attributes, price, compare_at_price, status, condition, grading, warranty_months, barcode, created_at, updated_at"
 
 /**
  * PostgreSQL implementation of ProductRepository over catalog_products
@@ -209,7 +217,7 @@ export function productRepository(
 			)
 			const offset = (query.page - 1) * query.pageSize
 			const rows = await db.query<ProductRow[]>(
-				`SELECT ${PRODUCT_COLUMNS} FROM catalog_products WHERE ${where} ORDER BY sku LIMIT $${params.length + 1} OFFSET $${params.length + 2}`,
+				`SELECT ${PRODUCT_COLUMNS} FROM catalog_products WHERE ${where} ORDER BY created_at DESC, id DESC LIMIT $${params.length + 1} OFFSET $${params.length + 2}`,
 				[...params, query.pageSize, offset],
 			)
 			return paginate(
@@ -266,7 +274,7 @@ export function productRepository(
 
 		async update(record) {
 			const rows = await db.query<ProductRow[]>(
-				`UPDATE catalog_products SET sku = $3, name = $4, status = $5, brand_id = $6, brand_name = $7, category_id = $8, attribute_values = $9, condition = $10, grading = $11, warranty_months = $12, product_type = $13, build_spec = $14, barcode = $15, base_unit = $16, unit_conversions = $17, combo_spec = $18 WHERE tenant_id = $1 AND id = $2 RETURNING ${PRODUCT_COLUMNS}`,
+				`UPDATE catalog_products SET sku = $3, name = $4, status = $5, brand_id = $6, brand_name = $7, category_id = $8, attribute_values = $9, condition = $10, grading = $11, warranty_months = $12, product_type = $13, build_spec = $14, barcode = $15, base_unit = $16, unit_conversions = $17, combo_spec = $18, updated_at = now() WHERE tenant_id = $1 AND id = $2 RETURNING ${PRODUCT_COLUMNS}`,
 				[
 					record.tenantId,
 					record.id,
@@ -296,7 +304,7 @@ export function productRepository(
 
 		async listVariants(tenantId, productId) {
 			const rows = await db.query<VariantRow[]>(
-				`SELECT ${VARIANT_COLUMNS} FROM catalog_product_variants WHERE tenant_id = $1 AND product_id = $2 ORDER BY sku`,
+				`SELECT ${VARIANT_COLUMNS} FROM catalog_product_variants WHERE tenant_id = $1 AND product_id = $2 ORDER BY created_at DESC, id DESC`,
 				[tenantId, productId],
 			)
 			return rows.map(toVariant)
@@ -341,7 +349,7 @@ export function productRepository(
 
 		async updateVariant(record) {
 			const rows = await db.query<VariantRow[]>(
-				`UPDATE catalog_product_variants SET sku = $3, attributes = $4, price = $5, compare_at_price = $6, status = $7, condition = $8, grading = $9, warranty_months = $10, barcode = $11 WHERE tenant_id = $1 AND id = $2 RETURNING ${VARIANT_COLUMNS}`,
+				`UPDATE catalog_product_variants SET sku = $3, attributes = $4, price = $5, compare_at_price = $6, status = $7, condition = $8, grading = $9, warranty_months = $10, barcode = $11, updated_at = now() WHERE tenant_id = $1 AND id = $2 RETURNING ${VARIANT_COLUMNS}`,
 				[
 					record.tenantId,
 					record.id,

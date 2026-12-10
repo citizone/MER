@@ -111,15 +111,7 @@ const base = (orgId: string) => `/orgs/${orgId}/projects`;
 
 export const prjOrgId = (): string => getDefaultOrgId();
 
-async function pageOf<T>(
-  path: string,
-  params: Record<string, unknown> = {}
-): Promise<PageResult<T>> {
-  const page = Number(params.page ?? 1);
-  const pageSize = Number(params.pageSize ?? 20);
-  const data: any = await merGet<any>(path, {
-    params: { ...params, page, pageSize },
-  });
+function toPage<T>(data: any, page: number, pageSize: number): PageResult<T> {
   if (Array.isArray(data)) {
     return { items: data, total: data.length, page, pageSize, totalPages: 1 };
   }
@@ -136,8 +128,7 @@ async function pageOf<T>(
   };
 }
 
-async function listOf<T>(path: string, params: Record<string, unknown> = {}): Promise<T[]> {
-  const data: any = await merGet<any>(path, { params });
+function toList<T>(data: any): T[] {
   return Array.isArray(data) ? data : (data?.items ?? []);
 }
 
@@ -160,7 +151,10 @@ export async function listProjects(
   page = 1,
   pageSize = 20
 ): Promise<PageResult<Project>> {
-    return pageOf<Project>(base(orgId), { ...filter, page, pageSize });
+  const data: any = await merGet<any>(`${base(orgId)}`, {
+    params: { ...filter, page, pageSize },
+  });
+  return toPage<Project>(data, page, pageSize);
 }
 
 export async function getProject(
@@ -174,7 +168,7 @@ export async function createProject(
   orgId: string,
   body: ProjectBody
 ): Promise<Project> {
-    return merPost<Project>(base(orgId), body);
+    return merPost<Project>(`${base(orgId)}`, body);
 }
 
 export async function updateProject(
@@ -203,7 +197,10 @@ export async function listMilestones(
   orgId: string,
   projectId: string
 ): Promise<Milestone[]> {
-    return listOf<Milestone>(`${base(orgId)}/${projectId}/milestones`);
+  const data: any = await merGet<any>(
+    `${base(orgId)}/${projectId}/milestones`
+  );
+  return toList<Milestone>(data);
 }
 
 export async function createMilestone(
@@ -243,7 +240,10 @@ export async function listTasks(
   page = 1,
   pageSize = 20
 ): Promise<PageResult<ProjectTask>> {
-    return pageOf<ProjectTask>(`${base(orgId)}/tasks`, { ...filter, page, pageSize });
+  const data: any = await merGet<any>(`${base(orgId)}/tasks`, {
+    params: { ...filter, page, pageSize },
+  });
+  return toPage<ProjectTask>(data, page, pageSize);
 }
 
 export async function getTask(orgId: string, taskId: string): Promise<ProjectTask> {
@@ -279,7 +279,10 @@ export async function listTimeLogs(
   orgId: string,
   taskId: string
 ): Promise<TimeLog[]> {
-    return listOf<TimeLog>(`${base(orgId)}/tasks/${taskId}/time-logs`);
+  const data: any = await merGet<any>(
+    `${base(orgId)}/tasks/${taskId}/time-logs`
+  );
+  return toList<TimeLog>(data);
 }
 
 export async function logTime(
@@ -308,7 +311,8 @@ export interface ProjectTemplate {
   updatedAt: number;
 }
 export async function listProjectTemplates(orgId: string): Promise<ProjectTemplate[]> {
-  return listOf<ProjectTemplate>(`${base(orgId)}/templates`);
+  const data: any = await merGet<any>(`${base(orgId)}/templates`);
+  return toList<ProjectTemplate>(data);
 }
 export async function createProjectTemplate(
   orgId: string,
@@ -324,8 +328,20 @@ export async function createProjectTemplate(
 export async function instantiateProjectTemplate(
   orgId: string,
   templateId: string,
-  body: { code: string; name: string; budget?: number; contractValue?: number }
-): Promise<{ project: Project; milestones: Milestone[]; tasks: ProjectTask[] }> {
+  body: {
+    code: string;
+    name: string;
+    budget?: number;
+    contractValue?: number;
+    startsAt?: number;
+    candidates?: AssignmentCandidate[];
+  }
+): Promise<{
+  project: Project;
+  milestones: Milestone[];
+  tasks: ProjectTask[];
+  assignments: TaskAssignment[];
+}> {
   return merPost(`${base(orgId)}/templates/${templateId}/instantiate`, body);
 }
 export type MilestoneRisk = "done" | "on-track" | "at-risk" | "late" | "no-due-date";
@@ -384,13 +400,74 @@ export interface TaskTimer {
 export async function startTaskTimer(
   orgId: string,
   taskId: string,
-  body: { workerId: string; workerType?: AssigneeType; note?: string }
+  body: {
+    workerId: string;
+    workerType?: AssigneeType;
+    note?: string;
+    startedAt?: number;
+    hourlyRate?: number;
+  }
 ): Promise<TaskTimer> {
   return merPost<TaskTimer>(`${base(orgId)}/tasks/${taskId}/timer/start`, body);
 }
+export interface StopTaskTimerResult {
+  timer: TaskTimer;
+  timeLog: TimeLog;
+}
+
 export async function stopTaskTimer(
   orgId: string,
-  timerId: string
-): Promise<TaskTimer> {
-  return merPost<TaskTimer>(`${base(orgId)}/timers/${timerId}/stop`, {});
+  timerId: string,
+  body: { stoppedAt?: number; note?: string } = {}
+): Promise<StopTaskTimerResult> {
+  return merPost<StopTaskTimerResult>(
+    `${base(orgId)}/timers/${timerId}/stop`,
+    body
+  );
+}
+
+// ── Template detail, auto-assign, active timer ─────────────────────────────
+export interface AssignmentCandidate {
+  assigneeId: string;
+  assigneeType?: AssigneeType;
+  skills?: string[];
+  capacityMinutes?: number;
+}
+
+export interface TaskAssignment {
+  taskId: string;
+  title: string;
+  assigneeId?: string;
+  assigneeType?: AssigneeType;
+  loadMinutesBefore?: number;
+  loadMinutesAfter?: number;
+  overCapacity?: boolean;
+  reason: string;
+}
+
+export async function getProjectTemplate(
+  orgId: string,
+  templateId: string
+): Promise<ProjectTemplate> {
+  return merGet<ProjectTemplate>(`${base(orgId)}/templates/${templateId}`);
+}
+
+export async function autoAssignProjectTasks(
+  orgId: string,
+  projectId: string,
+  body: { candidates: AssignmentCandidate[]; taskIds?: string[] }
+): Promise<{ assignments: TaskAssignment[]; tasks: ProjectTask[] }> {
+  return merPost<{ assignments: TaskAssignment[]; tasks: ProjectTask[] }>(
+    `${base(orgId)}/${projectId}/auto-assign`,
+    body
+  );
+}
+
+export async function getActiveTimer(
+  orgId: string,
+  workerId: string
+): Promise<TaskTimer | null> {
+  return merGet<TaskTimer | null>(`${base(orgId)}/timers/active`, {
+    params: { workerId },
+  });
 }

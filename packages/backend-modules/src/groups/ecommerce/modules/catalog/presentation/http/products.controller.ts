@@ -8,6 +8,7 @@ import {
 	ParseUUIDPipe,
 	Patch,
 	Post,
+	Put,
 	Query,
 	SetMetadata,
 } from "@nestjs/common"
@@ -285,6 +286,38 @@ export class ProductsController {
 		@Body() body: UpdateProductBody,
 	) {
 		return { data: await this.products.update(orgId, productId, body) }
+	}
+
+	/** Replace the configurable-build spec (admin build editor). */
+	@Put(":productId/build-spec")
+	@SetMetadata(PRODUCT_LIST_PERMISSION, "catalog.product.manage")
+	async setBuildSpec(
+		@Param("orgId", new ParseUUIDPipe()) orgId: string,
+		@Param("productId", new ParseUUIDPipe()) productId: string,
+		@Body() body: BuildSpec,
+	) {
+		return {
+			data: await this.products.update(orgId, productId, {
+				productType: "configurable-build",
+				buildSpec: body ?? ({} as BuildSpec),
+			}),
+		}
+	}
+
+	/** Replace the combo spec; version increments server-side. */
+	@Put(":productId/combo-spec")
+	@SetMetadata(PRODUCT_LIST_PERMISSION, "catalog.product.manage")
+	async setComboSpec(
+		@Param("orgId", new ParseUUIDPipe()) orgId: string,
+		@Param("productId", new ParseUUIDPipe()) productId: string,
+		@Body() body: ComboSpec,
+	) {
+		return {
+			data: await this.products.update(orgId, productId, {
+				productType: "combo",
+				comboSpec: body ?? ({} as ComboSpec),
+			}),
+		}
 	}
 
 	/** Soft delete: closes the product; the record (and its history) stays. */

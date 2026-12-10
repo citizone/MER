@@ -198,7 +198,7 @@ export class IntegrationsInvoicingService {
 				(provider) =>
 					filter.kind === undefined || provider.kind === filter.kind,
 			)
-			.sort((a, b) => a.createdAt - b.createdAt);
+			.sort((a, b) => b.createdAt - a.createdAt);
 		const start = (query.page - 1) * query.pageSize;
 		return paginate(
 			matched.slice(start, start + query.pageSize),
@@ -338,7 +338,7 @@ export class IntegrationsInvoicingService {
 					return false;
 				return true;
 			})
-			.sort((a, b) => a.createdAt - b.createdAt);
+			.sort((a, b) => b.createdAt - a.createdAt);
 		const start = (query.page - 1) * query.pageSize;
 		return paginate(
 			matched.slice(start, start + query.pageSize),
@@ -503,6 +503,29 @@ export class IntegrationsInvoicingService {
 		lines: ProviderStatementLine[],
 	): ReconciliationReport {
 		const providerKey = assertNonEmptyString(provider, "provider");
+		if (!Array.isArray(lines)) {
+			throw new ApiError(
+				"INVALID_STATEMENT",
+				"lines phải là một mảng các dòng sao kê",
+				400,
+			);
+		}
+		for (const line of lines) {
+			if (
+				!line ||
+				typeof line !== "object" ||
+				Array.isArray(line) ||
+				typeof line.providerReference !== "string" ||
+				line.providerReference.trim().length === 0 ||
+				!Number.isFinite(line.amount)
+			) {
+				throw new ApiError(
+					"INVALID_STATEMENT_LINE",
+					"Mỗi dòng sao kê cần providerReference và amount hợp lệ",
+					400,
+				);
+			}
+		}
 		const system = this.store
 			.listTransactions(tenantId)
 			.filter((transaction) => transaction.provider === providerKey);
@@ -643,7 +666,7 @@ export class IntegrationsInvoicingService {
 					return false;
 				return true;
 			})
-			.sort((a, b) => a.createdAt - b.createdAt);
+			.sort((a, b) => b.createdAt - a.createdAt);
 		const start = (query.page - 1) * query.pageSize;
 		return paginate(
 			matched.slice(start, start + query.pageSize),
@@ -886,7 +909,7 @@ export class IntegrationsInvoicingService {
 					filter.status === undefined ||
 					register.status === filter.status,
 			)
-			.sort((a, b) => a.createdAt - b.createdAt);
+			.sort((a, b) => b.createdAt - a.createdAt);
 	}
 
 	getCashRegister(tenantId: string, registerId: string): CashRegister {

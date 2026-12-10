@@ -218,15 +218,12 @@ const base = (orgId: string) => `/orgs/${orgId}/reporting`;
 
 export const reportingOrgId = (): string => getDefaultOrgId();
 
-async function pageOf<T>(
-  path: string,
+function toPage<T>(
+  data: any,
   params: Record<string, unknown> = {}
-): Promise<PageResult<T>> {
+): PageResult<T> {
   const page = Number(params.page ?? 1);
   const pageSize = Number(params.pageSize ?? 20);
-  const data: any = await merGet<any>(path, {
-    params: { ...params, page, pageSize },
-  });
   if (Array.isArray(data)) {
     return { items: data, total: data.length, page, pageSize, totalPages: 1 };
   }
@@ -250,7 +247,11 @@ export async function listDefinitions(
   pageSize = 20,
   q = ""
 ): Promise<PageResult<ReportDefinition>> {
-  return pageOf<ReportDefinition>(`${base(orgId)}/definitions`, {
+  return toPage<ReportDefinition>(await merGet<any>(`${base(orgId)}/definitions`, { params: {
+    page,
+    pageSize,
+    ...(q.trim() ? { q: q.trim() } : {}),
+  } }), {
     page,
     pageSize,
     ...(q.trim() ? { q: q.trim() } : {}),
@@ -304,7 +305,7 @@ export async function listRuns(
   page = 1,
   pageSize = 20
 ): Promise<PageResult<ReportRun>> {
-    return pageOf<ReportRun>(`${base(orgId)}/runs`, { page, pageSize });
+    return toPage<ReportRun>(await merGet<any>(`${base(orgId)}/runs`, { params: { page, pageSize } }), { page, pageSize });
 }
 
 export async function getRun(orgId: string, runId: string): Promise<ReportRun> {
@@ -353,7 +354,11 @@ export async function listSchedules(
   pageSize = 20,
   q = ""
 ): Promise<PageResult<ScheduledReport>> {
-  return pageOf<ScheduledReport>(`${base(orgId)}/schedules`, {
+  return toPage<ScheduledReport>(await merGet<any>(`${base(orgId)}/schedules`, { params: {
+    page,
+    pageSize,
+    ...(q.trim() ? { q: q.trim() } : {}),
+  } }), {
     page,
     pageSize,
     ...(q.trim() ? { q: q.trim() } : {}),
@@ -395,7 +400,11 @@ export async function listAlertRules(
   pageSize = 20,
   q = ""
 ): Promise<PageResult<AlertRule>> {
-  return pageOf<AlertRule>(`${base(orgId)}/alert-rules`, {
+  return toPage<AlertRule>(await merGet<any>(`${base(orgId)}/alert-rules`, { params: {
+    page,
+    pageSize,
+    ...(q.trim() ? { q: q.trim() } : {}),
+  } }), {
     page,
     pageSize,
     ...(q.trim() ? { q: q.trim() } : {}),
@@ -436,7 +445,11 @@ export async function listAlertInstances(
   page = 1,
   pageSize = 20
 ): Promise<PageResult<AlertInstance>> {
-    return pageOf<AlertInstance>(`${base(orgId)}/alerts/instances`, {
+    return toPage<AlertInstance>(await merGet<any>(`${base(orgId)}/alerts/instances`, { params: {
+    ...filter,
+    page,
+    pageSize,
+  } }), {
     ...filter,
     page,
     pageSize,
@@ -477,7 +490,10 @@ export async function listPurchaseSuggestions(
   page = 1,
   pageSize = 20
 ): Promise<PageResult<PurchaseSuggestion>> {
-    return pageOf<PurchaseSuggestion>(`${base(orgId)}/purchase-suggestions`, {
+    return toPage<PurchaseSuggestion>(await merGet<any>(`${base(orgId)}/purchase-suggestions`, { params: {
+    page,
+    pageSize,
+  } }), {
     page,
     pageSize,
   });
@@ -494,7 +510,11 @@ export async function suggestionFeedback(
 ): Promise<PurchaseSuggestion> {
     return merPost<PurchaseSuggestion>(
     `${base(orgId)}/purchase-suggestions/${suggestionId}/feedback`,
-    body
+    {
+      decision: body.status,
+      note: body.note,
+      actualOrderedQuantity: body.actualOrderedQuantity,
+    }
   );
 }
 

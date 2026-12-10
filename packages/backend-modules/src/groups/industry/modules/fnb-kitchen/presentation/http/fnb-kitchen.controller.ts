@@ -6,6 +6,7 @@ import {
 	Param,
 	ParseUUIDPipe,
 	Post,
+	Put,
 	Query,
 	SetMetadata,
 } from "@nestjs/common";
@@ -129,6 +130,23 @@ export class FnbKitchenController {
 		};
 	}
 
+	@Put("recipes")
+	@SetMetadata(FNB_KITCHEN_PERMISSION, "fnb-kitchen.manage")
+	async putRecipe(
+		@Param("orgId", new ParseUUIDPipe()) orgId: string,
+		@Body()
+		body: {
+			dishSku: string;
+			station?: string;
+			ingredients: RecipeIngredient[];
+			actorId?: string;
+		},
+	) {
+		return {
+			data: this.fnb.upsertRecipe(orgId, body, { actorId: body.actorId }),
+		};
+	}
+
 	@Get("recipes")
 	@SetMetadata(FNB_KITCHEN_PERMISSION, "fnb-kitchen.read")
 	async listRecipes(@Param("orgId", new ParseUUIDPipe()) orgId: string) {
@@ -152,6 +170,30 @@ export class FnbKitchenController {
 	) {
 		return {
 			data: this.fnb.openOrder(orgId, body, { actorId: body.actorId }),
+		};
+	}
+
+	@Get("orders")
+	@SetMetadata(FNB_KITCHEN_PERMISSION, "fnb-kitchen.read")
+	async listOrders(
+		@Param("orgId", new ParseUUIDPipe()) orgId: string,
+		@Query("tableId") tableId?: string,
+		@Query("status") status?: string,
+		@Query("page") page?: string,
+		@Query("pageSize") pageSize?: string,
+	) {
+		return {
+			data: this.fnb.listOrders(
+				orgId,
+				{
+					tableId,
+					status:
+						status === "open" || status === "closed"
+							? status
+							: undefined,
+				},
+				{ page, pageSize },
+			),
 		};
 	}
 
@@ -265,5 +307,4 @@ export class FnbKitchenController {
 			}),
 		};
 	}
-
 }

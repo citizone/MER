@@ -90,15 +90,7 @@ const base = (orgId: string) => `/orgs/${orgId}/release`;
 
 export const releaseOrgId = (): string => getDefaultOrgId();
 
-async function pageOf<T>(
-  path: string,
-  params: Record<string, unknown> = {}
-): Promise<PageResult<T>> {
-  const page = Number(params.page ?? 1);
-  const pageSize = Number(params.pageSize ?? 20);
-  const data: any = await merGet<any>(path, {
-    params: { ...params, page, pageSize },
-  });
+function toPage<T>(data: any, page: number, pageSize: number): PageResult<T> {
   if (Array.isArray(data)) {
     return { items: data, total: data.length, page, pageSize, totalPages: 1 };
   }
@@ -129,7 +121,7 @@ export async function listReleases(
   page = 1,
   pageSize = 20
 ): Promise<PageResult<Release>> {
-    return pageOf<Release>(`${base(orgId)}/releases`, { page, pageSize });
+    return toPage<Release>(await merGet<any>(`${base(orgId)}/releases`, { params: { page, pageSize } }), page, pageSize);
 }
 
 export async function getRelease(
@@ -141,7 +133,7 @@ export async function getRelease(
 
 export async function createRelease(
   orgId: string,
-  body: { version: string; title: string; targetDate?: number }
+  body: { version: string; title: string; targetDate?: number; withStandardGates?: boolean }
 ): Promise<Release> {
     return merPost<Release>(`${base(orgId)}/releases`, body);
 }
@@ -185,7 +177,13 @@ export async function signOffGate(
 ): Promise<ReleaseGate> {
     return merPost<ReleaseGate>(
     `${base(orgId)}/releases/${releaseId}/gates/${gateId}/sign-off`,
-    body
+    {
+      decision: body.status,
+      evidenceRef: body.evidenceRef,
+      deviationNote: body.deviationNote,
+      expectedSnapshot: body.expected,
+      actualSnapshot: body.actual,
+    }
   );
 }
 

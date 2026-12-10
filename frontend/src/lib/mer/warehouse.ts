@@ -110,14 +110,12 @@ const base = (orgId: string) => `/orgs/${orgId}/warehouse`;
 export const wmsOrgId = (): string => getDefaultOrgId();
 
 async function pageOf<T>(
-  path: string,
+  dataPromise: Promise<any>,
   params: Record<string, unknown> = {}
 ): Promise<PageResult<T>> {
   const page = Number(params.page ?? 1);
   const pageSize = Number(params.pageSize ?? 20);
-  const data: any = await merGet<any>(path, {
-    params: { ...params, page, pageSize },
-  });
+  const data: any = await dataPromise;
   if (Array.isArray(data)) {
     return { items: data, total: data.length, page, pageSize, totalPages: 1 };
   }
@@ -134,11 +132,8 @@ async function pageOf<T>(
   };
 }
 
-async function arrayOf<T>(
-  path: string,
-  params: Record<string, unknown> = {}
-): Promise<T[]> {
-  const data: any = await merGet<any>(path, { params });
+async function arrayOf<T>(dataPromise: Promise<any>): Promise<T[]> {
+  const data: any = await dataPromise;
   return Array.isArray(data) ? data : (data?.items ?? []);
 }
 
@@ -147,7 +142,7 @@ export async function listZones(
   orgId: string,
   warehouseId?: string
 ): Promise<WarehouseZone[]> {
-  return arrayOf<WarehouseZone>(`${base(orgId)}/zones`, { warehouseId });
+  return arrayOf<WarehouseZone>(merGet<any>(`${base(orgId)}/zones`, { params: { warehouseId } }));
 }
 
 export async function getZone(
@@ -183,7 +178,7 @@ export async function listBins(
   orgId: string,
   filter: { warehouseId?: string; zoneId?: string } = {}
 ): Promise<StorageBin[]> {
-  return arrayOf<StorageBin>(`${base(orgId)}/bins`, filter);
+  return arrayOf<StorageBin>(merGet<any>(`${base(orgId)}/bins`, { params: filter }));
 }
 
 export async function getBin(
@@ -222,7 +217,11 @@ export async function listAssignments(
   page = 1,
   pageSize = 20
 ): Promise<PageResult<BinAssignment>> {
-  return pageOf<BinAssignment>(`${base(orgId)}/assignments`, {
+  return pageOf<BinAssignment>(merGet<any>(`${base(orgId)}/assignments`, { params: {
+    ...filter,
+    page,
+    pageSize,
+  } }), {
     ...filter,
     page,
     pageSize,
@@ -242,7 +241,11 @@ export async function listPutawaySuggestions(
   page = 1,
   pageSize = 20
 ): Promise<PageResult<PutawaySuggestion>> {
-  return pageOf<PutawaySuggestion>(`${base(orgId)}/putaway-suggestions`, {
+  return pageOf<PutawaySuggestion>(merGet<any>(`${base(orgId)}/putaway-suggestions`, { params: {
+    ...filter,
+    page,
+    pageSize,
+  } }), {
     ...filter,
     page,
     pageSize,
@@ -272,7 +275,11 @@ export async function listPickTasks(
   page = 1,
   pageSize = 20
 ): Promise<PageResult<PickTask>> {
-  return pageOf<PickTask>(`${base(orgId)}/pick-tasks`, {
+  return pageOf<PickTask>(merGet<any>(`${base(orgId)}/pick-tasks`, { params: {
+    ...filter,
+    page,
+    pageSize,
+  } }), {
     ...filter,
     page,
     pageSize,
@@ -314,7 +321,11 @@ export async function listCountSessions(
   page = 1,
   pageSize = 20
 ): Promise<PageResult<CountSession>> {
-  return pageOf<CountSession>(`${base(orgId)}/count-sessions`, {
+  return pageOf<CountSession>(merGet<any>(`${base(orgId)}/count-sessions`, { params: {
+    ...filter,
+    page,
+    pageSize,
+  } }), {
     ...filter,
     page,
     pageSize,

@@ -113,6 +113,44 @@ function assertDate(value: unknown, field: string): string {
 	return date;
 }
 
+function assertEnumValue<T extends string>(
+	value: unknown,
+	field: string,
+	allowed: readonly T[],
+): T {
+	if (typeof value !== "string" || !allowed.includes(value as T)) {
+		throw new ApiError(
+			"INVALID_ENUM",
+			`${field} must be one of: ${allowed.join(", ")}`,
+			400,
+		);
+	}
+	return value as T;
+}
+
+function assertOptionalEpoch(
+	value: unknown,
+	field: string,
+): number | undefined {
+	if (value === undefined || value === null) return undefined;
+	if (typeof value !== "number" || !Number.isFinite(value) || value < 0) {
+		throw new ApiError(
+			"INVALID_TIMESTAMP",
+			`${field} must be a non-negative epoch-ms number`,
+			400,
+		);
+	}
+	return value;
+}
+
+function assertOptionalText(
+	value: unknown,
+	field: string,
+): string | undefined {
+	if (value === undefined || value === null || value === "") return undefined;
+	return assertNonEmptyString(value as string, field);
+}
+
 const emptyTotals = (): PayrollTotals => ({
 	employeeCount: 0,
 	grossTotal: 0,
@@ -211,7 +249,7 @@ export class HrmPayrollService {
 		input: { model: StoreOrgModel },
 		options: CallOptions = {},
 	): StoreOrgConfig {
-		if (!STORE_ORG_MODELS.includes(input.model)) {
+		if (!input || !STORE_ORG_MODELS.includes(input.model)) {
 			throw new ApiError(
 				"INVALID_STORE_ORG_MODEL",
 				"model must be specialist or all-in-one",
@@ -303,7 +341,23 @@ export class HrmPayrollService {
 		patch: { name?: string; parentId?: string },
 	): Department {
 		const department = this.getDepartment(tenantId, departmentId);
-		if (patch.parentId) this.getDepartment(tenantId, patch.parentId);
+		if (patch.parentId) {
+			this.getDepartment(tenantId, patch.parentId);
+			// A department can never become its own ancestor.
+			let cursor: string | undefined = patch.parentId;
+			const seen = new Set<string>();
+			while (cursor && !seen.has(cursor)) {
+				if (cursor === departmentId) {
+					throw new ApiError(
+						"DEPARTMENT_PARENT_CYCLE",
+						"A department cannot be its own ancestor",
+						400,
+					);
+				}
+				seen.add(cursor);
+				cursor = this.store.findDepartment(tenantId, cursor)?.parentId;
+			}
+		}
 		const updated: Department = {
 			...department,
 			name:
@@ -423,11 +477,11 @@ export class HrmPayrollService {
 			fullName: assertNonEmptyString(input.fullName, "fullName"),
 			email,
 			phone,
-			userId: input.userId,
+			userId: assertOptionalText(input.userId, "userId"),
 			departmentId: input.departmentId,
 			positionId: input.positionId,
 			status: "active",
-			hiredAt: input.hiredAt ?? now,
+			hiredAt: assertOptionalEpoch(input.hiredAt, "hiredAt") ?? now,
 			createdAt: now,
 			updatedAt: now,
 		};
@@ -476,6 +530,9 @@ export class HrmPayrollService {
 		} = {},
 		pageInput?: { page?: unknown; pageSize?: unknown },
 	): PaginatedResult<Employee> {
+		if (filter.status !== undefined) {
+			assertEnumValue(filter.status, "status", ["active", "terminated"]);
+		}
 		const query = parsePageQuery(pageInput ?? {});
 		const search = filter.search?.trim().toLowerCase();
 		const matched = this.store
@@ -540,10 +597,19 @@ export class HrmPayrollService {
 				patch.phone !== undefined
 					? assertOptionalPhoneVN(patch.phone)
 					: employee.phone,
-			userId: patch.userId ?? employee.userId,
+			userId:
+				patch.userId !== undefined
+					? assertOptionalText(patch.userId, "userId")
+					: employee.userId,
 			departmentId: patch.departmentId ?? employee.departmentId,
 			positionId: patch.positionId ?? employee.positionId,
-			status: patch.status ?? employee.status,
+			status:
+				patch.status !== undefined
+					? assertEnumValue(patch.status, "status", [
+							"active",
+							"terminated",
+						])
+					: employee.status,
 			updatedAt: Date.now(),
 		};
 		this.store.updateEmployee(updated);
@@ -583,12 +649,27 @@ export class HrmPayrollService {
 				},
 			);
 		}
+		const type = assertEnumValue(input.type, "type", [
+			"indefinite",
+			"fixed-term",
+			"probation",
+			"seasonal",
+		]);
+		const startDate = assertOptionalEpoch(input.startDate, "startDate");
+		const endDate = assertOptionalEpoch(input.endDate, "endDate");
+		if (startDate !== undefined && endDate !== undefined && endDate < startDate) {
+			throw new ApiError(
+				"INVALID_CONTRACT_RANGE",
+				"endDate must not precede startDate",
+				400,
+			);
+		}
 		const now = Date.now();
 		const contract: EmploymentContract = {
 			id: randomUUID(),
 			tenantId: normalizeTenant(tenantId),
 			employeeId: employee.id,
-			type: input.type,
+			type,
 			baseSalary: assertMoney(input.baseSalary, "baseSalary"),
 			allowances:
 				input.allowances !== undefined
@@ -601,8 +682,8 @@ export class HrmPayrollService {
 							"overtimeRatePerHour",
 						)
 					: undefined,
-			startDate: input.startDate ?? now,
-			endDate: input.endDate,
+			startDate: startDate ?? now,
+			endDate,
 			status: "active",
 			createdAt: now,
 			updatedAt: now,
@@ -723,7 +804,7 @@ export class HrmPayrollService {
 		};
 		const updated: AttendanceRecord = {
 			...record,
-			checkInAt: input.at ?? now,
+			checkInAt: assertOptionalEpoch(input.at, "at") ?? now,
 			updatedAt: now,
 		};
 		if (existing) this.store.updateAttendance(updated);
@@ -755,7 +836,7 @@ export class HrmPayrollService {
 				{ date },
 			);
 		}
-		const at = input.at ?? Date.now();
+		const at = assertOptionalEpoch(input.at, "at") ?? Date.now();
 		if (at < existing.checkInAt) {
 			throw new ApiError(
 				"INVALID_CHECKOUT_TIME",
@@ -777,6 +858,8 @@ export class HrmPayrollService {
 		tenantId: string,
 		filter: { employeeId?: string; from?: string; to?: string } = {},
 	): AttendanceRecord[] {
+		if (filter.from !== undefined) assertDate(filter.from, "from");
+		if (filter.to !== undefined) assertDate(filter.to, "to");
 		return this.store
 			.listAttendance(tenantId)
 			.filter((record) => {
@@ -817,6 +900,15 @@ export class HrmPayrollService {
 		options: CallOptions = {},
 	): LeaveRequest {
 		const employee = this.getEmployee(tenantId, input.employeeId);
+		const type = assertEnumValue(input.type, "type", [
+			"annual",
+			"sick",
+			"unpaid",
+			"other",
+		]);
+		if (input.paid !== undefined && typeof input.paid !== "boolean") {
+			throw new ApiError("INVALID_PAID", "paid must be a boolean", 400);
+		}
 		const startDate = assertDate(input.startDate, "startDate");
 		const endDate = assertDate(input.endDate, "endDate");
 		const days = inclusiveDays(startDate, endDate);
@@ -832,12 +924,12 @@ export class HrmPayrollService {
 			id: randomUUID(),
 			tenantId: normalizeTenant(tenantId),
 			employeeId: employee.id,
-			type: input.type,
-			paid: input.paid ?? input.type !== "unpaid",
+			type,
+			paid: input.paid ?? type !== "unpaid",
 			startDate,
 			endDate,
 			days,
-			reason: input.reason,
+			reason: assertOptionalText(input.reason, "reason"),
 			status: "draft",
 			createdAt: now,
 			updatedAt: now,
@@ -875,6 +967,10 @@ export class HrmPayrollService {
 		input: { decision: "approved" | "rejected" },
 		options: CallOptions = {},
 	): LeaveRequest {
+		const decision = assertEnumValue(input?.decision, "decision", [
+			"approved",
+			"rejected",
+		]);
 		const request = this.getLeaveRequest(tenantId, leaveId);
 		if (request.status !== "draft") {
 			throw new ApiError(
@@ -885,7 +981,7 @@ export class HrmPayrollService {
 		}
 		const updated: LeaveRequest = {
 			...request,
-			status: input.decision,
+			status: decision,
 			decidedBy: options.actorId,
 			decidedAt: Date.now(),
 			updatedAt: Date.now(),
@@ -894,7 +990,7 @@ export class HrmPayrollService {
 		this.audit(
 			options,
 			updated.tenantId,
-			`hrm.leave-${input.decision}`,
+			`hrm.leave-${decision}`,
 			"leave-request",
 			updated.id,
 			{
@@ -910,6 +1006,14 @@ export class HrmPayrollService {
 		filter: { employeeId?: string; status?: LeaveRequest["status"] } = {},
 		pageInput?: { page?: unknown; pageSize?: unknown },
 	): PaginatedResult<LeaveRequest> {
+		if (filter.status !== undefined) {
+			assertEnumValue(filter.status, "status", [
+				"draft",
+				"approved",
+				"rejected",
+				"cancelled",
+			]);
+		}
 		const query = parsePageQuery(pageInput ?? {});
 		const matched = this.store
 			.listLeaveRequests(tenantId)
@@ -1018,6 +1122,38 @@ export class HrmPayrollService {
 				"workingDays must be a positive integer",
 				400,
 			);
+		}
+		if (input.adjustments !== undefined && !Array.isArray(input.adjustments)) {
+			throw new ApiError(
+				"INVALID_ADJUSTMENTS",
+				"adjustments must be an array",
+				400,
+			);
+		}
+		for (const entry of input.adjustments ?? []) {
+			if (!entry || typeof entry !== "object") {
+				throw new ApiError(
+					"INVALID_ADJUSTMENTS",
+					"Each adjustment must be an object",
+					400,
+				);
+			}
+			assertNonEmptyString(entry.employeeId, "adjustments[].employeeId");
+			if (
+				entry.overtimeHours !== undefined &&
+				(typeof entry.overtimeHours !== "number" ||
+					!Number.isFinite(entry.overtimeHours) ||
+					entry.overtimeHours < 0)
+			) {
+				throw new ApiError(
+					"INVALID_ADJUSTMENTS",
+					"overtimeHours must be a non-negative number",
+					400,
+				);
+			}
+			if (entry.otherDeductions !== undefined) {
+				assertMoney(entry.otherDeductions, "otherDeductions");
+			}
 		}
 		const adjustments = new Map(
 			(input.adjustments ?? []).map((entry) => [entry.employeeId, entry]),
@@ -1569,6 +1705,9 @@ export class HrmPayrollService {
 		tenantId: string,
 		filter: { status?: "open" | "closed"; departmentId?: string } = {},
 	): JobPosting[] {
+		if (filter.status !== undefined) {
+			assertEnumValue(filter.status, "status", ["open", "closed"]);
+		}
 		return this.store
 			.listJobPostings(tenantId)
 			.filter((posting) => {
@@ -1615,7 +1754,10 @@ export class HrmPayrollService {
 					? current.title
 					: assertNonEmptyString(input.title, "title"),
 			openings: input.openings ?? current.openings,
-			status: input.status ?? current.status,
+			status:
+				input.status !== undefined
+					? assertEnumValue(input.status, "status", ["open", "closed"])
+					: current.status,
 			updatedAt: Date.now(),
 		};
 		this.store.updateJobPosting(updated);
@@ -1654,8 +1796,8 @@ export class HrmPayrollService {
 			tenantId: normalizeTenant(tenantId),
 			postingId: posting.id,
 			fullName: assertNonEmptyString(input.fullName, "fullName"),
-			email: input.email,
-			phone: input.phone,
+			email: assertOptionalEmail(input.email),
+			phone: assertOptionalPhoneVN(input.phone),
 			stage: "applied",
 			stageHistory: [
 				{ stage: "applied", at: now, actorId: options.actorId },
@@ -1694,6 +1836,9 @@ export class HrmPayrollService {
 		filter: { postingId?: string; stage?: CandidateStage } = {},
 		pageInput?: { page?: unknown; pageSize?: unknown },
 	): PaginatedResult<Candidate> {
+		if (filter.stage !== undefined) {
+			assertEnumValue(filter.stage, "stage", CANDIDATE_STAGES);
+		}
 		const query = parsePageQuery(pageInput ?? {});
 		const matched = this.store
 			.listCandidates(tenantId)
@@ -1774,7 +1919,7 @@ export class HrmPayrollService {
 					stage: input.stage,
 					at: now,
 					actorId: options.actorId,
-					note: input.note,
+					note: assertOptionalText(input.note, "note"),
 				},
 			],
 			updatedAt: now,

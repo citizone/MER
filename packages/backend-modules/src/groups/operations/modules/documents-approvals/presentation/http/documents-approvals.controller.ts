@@ -149,7 +149,7 @@ export class DocumentsApprovalsController {
 	) {
 		return {
 			data: this.documents.createDocument(orgId, body, {
-				actorId: body.actorId,
+				actorId: body?.actorId,
 			}),
 		};
 	}
@@ -210,10 +210,10 @@ export class DocumentsApprovalsController {
 			data: this.documents.decide(
 				orgId,
 				workflowId,
-				{ decision: body.decision, note: body.note },
+				{ decision: body?.decision, note: body?.note },
 				{
 					actorId: requireSessionActor(actorHeader),
-					correlationId: body.correlationId,
+					correlationId: body?.correlationId,
 				},
 			),
 		};
@@ -238,7 +238,7 @@ export class DocumentsApprovalsController {
 	) {
 		return {
 			data: this.documents.addVersion(orgId, documentId, body, {
-				actorId: body.actorId,
+				actorId: body?.actorId,
 			}),
 		};
 	}
@@ -279,8 +279,8 @@ export class DocumentsApprovalsController {
 			data: this.documents.startApproval(
 				orgId,
 				documentId,
-				{ steps: body.steps },
-				{ actorId: body.actorId },
+				{ steps: body?.steps },
+				{ actorId: body?.actorId },
 			),
 		};
 	}

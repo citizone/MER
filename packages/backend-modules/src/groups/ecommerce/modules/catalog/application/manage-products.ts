@@ -482,7 +482,15 @@ export class ManageProducts {
 				400,
 			)
 		}
+		const existing = this.skuRules.get(
+			this.skuRuleKey(tenantId, rule.categoryId),
+		)
+		const now = Date.now()
 		const stored: SkuGenerationRule = {
+			id: existing?.id ?? randomUUID(),
+			tenantId: tenantId.trim().toLowerCase(),
+			createdAt: existing?.createdAt ?? now,
+			updatedAt: now,
 			prefix,
 			sequenceWidth,
 			separator: rule.separator ?? "",

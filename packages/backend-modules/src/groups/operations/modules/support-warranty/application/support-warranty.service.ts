@@ -161,7 +161,7 @@ export class SupportWarrantyService {
 		const query = parsePageQuery(pageInput ?? {});
 		const matched = this.store
 			.listCenters(tenantId)
-			.sort((a, b) => a.createdAt - b.createdAt);
+			.sort((a, b) => b.createdAt - a.createdAt);
 		const start = (query.page - 1) * query.pageSize;
 		return paginate(
 			matched.slice(start, start + query.pageSize),
@@ -397,7 +397,7 @@ export class SupportWarrantyService {
 					return false;
 				return true;
 			})
-			.sort((a, b) => a.soldAt - b.soldAt);
+			.sort((a, b) => b.soldAt - a.soldAt);
 		const start = (query.page - 1) * query.pageSize;
 		return paginate(
 			matched.slice(start, start + query.pageSize),
@@ -508,7 +508,7 @@ export class SupportWarrantyService {
 					filter.serialId === undefined ||
 					pack.serialId === filter.serialId,
 			)
-			.sort((a, b) => a.soldAt - b.soldAt);
+			.sort((a, b) => b.soldAt - a.soldAt);
 		const start = (query.page - 1) * query.pageSize;
 		return paginate(
 			matched.slice(start, start + query.pageSize),
@@ -530,13 +530,19 @@ export class SupportWarrantyService {
 		},
 		options: CallOptions = {},
 	): WarrantyClaim {
-		const record = this.store.findSerialByValue(tenantId, input.serial);
+		const serial = normalizeSerial(input?.serial);
+		const issue = assertNonEmptyString(input?.issue, "issue");
+		const issueTypes: IssueType[] = ["manufacturer-defect", "accidental", "wear", "other"];
+		if (input.issueType !== undefined && !issueTypes.includes(input.issueType)) {
+			throw new ApiError("VALIDATION_FAILED", `issueType must be one of: ${issueTypes.join(", ")}`, 400);
+		}
+		const record = this.store.findSerialByValue(tenantId, serial);
 		if (!record) {
 			throw new ApiError(
 				"SERIAL_NOT_FOUND",
 				"Serial is not registered for this tenant",
 				404,
-				{ serial: input.serial },
+				{ serial },
 			);
 		}
 		if (record.status !== "active") {
@@ -561,7 +567,7 @@ export class SupportWarrantyService {
 			serialId: record.id,
 			customerId: record.customerId,
 			centerId: input.centerId,
-			issue: assertNonEmptyString(input.issue, "issue"),
+			issue,
 			issueType: input.issueType ?? "other",
 			status: "reported",
 			inWarranty: reportedAt <= record.warrantyExpiresAt,
@@ -634,7 +640,7 @@ export class SupportWarrantyService {
 					return false;
 				return true;
 			})
-			.sort((a, b) => a.reportedAt - b.reportedAt);
+			.sort((a, b) => b.reportedAt - a.reportedAt);
 		const start = (query.page - 1) * query.pageSize;
 		return paginate(
 			matched.slice(start, start + query.pageSize),
@@ -1152,6 +1158,8 @@ export class SupportWarrantyService {
 		input: { score: number; comment?: string }): SatisfactionSurvey {
 		const survey = this.store.findSurvey(tenantId, surveyId);
 		if (!survey) throw new ApiError("SURVEY_NOT_FOUND", "Survey not found", 404);
+		// A submitted survey is immutable; re-submitting is idempotent.
+		if (survey.status === "submitted") return survey;
 		const score = assertValidNumber(input.score, "score", { min: 1, max: 5, integer: true });
 		const updated: SatisfactionSurvey = { ...survey, status: "submitted", score,
 			comment: input.comment?.trim() || undefined, submittedAt: Date.now() };

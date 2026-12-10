@@ -82,31 +82,46 @@ export interface JobRolePermissions {
 }
 
 export interface EffectivePermissions {
+  accountId: string;
+  roles: RoleName[];
+  jobRoles: JobRoleName[];
+  activeJobRoles?: JobRoleName[];
   permissions: string[];
-  heldPermissions?: string[];
-  [key: string]: unknown;
+  allHeldPermissions: string[];
 }
 
 export interface VerifyCredentialsResult {
-  verified: boolean;
-  mfaRequired?: boolean;
-  accountId?: string;
-  [key: string]: unknown;
+  account: AccountView;
+  credentialsVerified: true;
+  mfaRequired: boolean;
+  mfaEnabled: boolean;
+  roles: RoleName[];
+  jobRoles: JobRoleName[];
+  effectivePermissions: string[];
+  loginProof: string;
+  loginProofExpiresAt: number;
+}
+
+export interface InviteStaffResult {
+  account: AccountView;
+  inviteToken: string;
+}
+
+export interface RegisterCustomerResult {
+  account: AccountView;
+  verificationToken: string;
+}
+
+export interface IssuedAccountSession extends AccountSession {
+  apiToken: string;
+  apiTokenExpiresAt: number;
 }
 
 const base = (orgId: string) => `/orgs/${orgId}/user-accounts`;
 
 export const usersOrgId = (): string => getDefaultOrgId();
 
-async function pageOf<T>(
-  path: string,
-  params: Record<string, unknown> = {}
-): Promise<PageResult<T>> {
-  const page = Number(params.page ?? 1);
-  const pageSize = Number(params.pageSize ?? 20);
-  const data: any = await merGet<any>(path, {
-    params: { ...params, page, pageSize },
-  });
+function toPage<T>(data: any, page: number, pageSize: number): PageResult<T> {
   if (Array.isArray(data)) {
     return { items: data, total: data.length, page, pageSize, totalPages: 1 };
   }
@@ -123,20 +138,14 @@ async function pageOf<T>(
   };
 }
 
-const ACC1 = "ua111111-1111-4111-8111-111111111111";
-const ACC2 = "ua222222-2222-4222-8222-222222222222";
-const ACC3 = "ua333333-3333-4333-8333-333333333333";
-const SES1 = "us111111-1111-4111-8111-111111111111";
-const T0 = 1733500000000;
-
 // ── Accounts ───────────────────────────────────────────────────────────────
 export async function listAccounts(
   orgId: string,
-  filter: { kind?: AccountKind; status?: AccountStatus } = {},
+  filter: { kind?: AccountKind; status?: AccountStatus; q?: string } = {},
   page = 1,
   pageSize = 20
 ): Promise<PageResult<AccountView>> {
-    return pageOf<AccountView>(base(orgId), { ...filter, page, pageSize });
+    return toPage<AccountView>(await merGet<any>(`${base(orgId)}`, { params: { ...filter, page, pageSize } }), page, pageSize);
 }
 
 export async function getAccount(
@@ -242,15 +251,15 @@ export async function getEffectivePermissions(
 export async function inviteStaff(
   orgId: string,
   body: { email: string; displayName: string; role?: RoleName }
-): Promise<AccountView> {
-    return merPost<AccountView>(`${base(orgId)}/invite`, body);
+): Promise<InviteStaffResult> {
+    return merPost<InviteStaffResult>(`${base(orgId)}/invite`, body);
 }
 
 export async function registerCustomer(
   orgId: string,
   body: { email: string; displayName: string; password: string }
-): Promise<AccountView> {
-    return merPost<AccountView>(`${base(orgId)}/register`, body);
+): Promise<RegisterCustomerResult> {
+    return merPost<RegisterCustomerResult>(`${base(orgId)}/register`, body);
 }
 
 export async function acceptInvite(
@@ -310,9 +319,9 @@ export async function listSessions(
 export async function createSession(
   orgId: string,
   accountId: string,
-  body: { deviceLabel: string; trustedDevice?: boolean }
-): Promise<AccountSession> {
-    return merPost<AccountSession>(`${base(orgId)}/${accountId}/sessions`, body);
+  body: { deviceLabel: string; trustedDevice?: boolean; loginProof?: string }
+): Promise<IssuedAccountSession> {
+    return merPost<IssuedAccountSession>(`${base(orgId)}/${accountId}/sessions`, body);
 }
 
 export async function revokeSession(
@@ -349,8 +358,8 @@ export async function trustDevice(
 export async function enrollMfa(
   orgId: string,
   accountId: string
-): Promise<Record<string, unknown>> {
-    return merPost<Record<string, unknown>>(
+): Promise<{ secret: string; otpauthUrl: string }> {
+    return merPost<{ secret: string; otpauthUrl: string }>(
     `${base(orgId)}/${accountId}/mfa/enroll`,
     {}
   );
@@ -360,8 +369,8 @@ export async function verifyMfa(
   orgId: string,
   accountId: string,
   code: string
-): Promise<Record<string, unknown>> {
-    return merPost<Record<string, unknown>>(
+): Promise<{ recoveryCodes: string[] }> {
+    return merPost<{ recoveryCodes: string[] }>(
     `${base(orgId)}/${accountId}/mfa/verify`,
     { code }
   );
@@ -371,8 +380,8 @@ export async function challengeMfa(
   orgId: string,
   accountId: string,
   code: string
-): Promise<Record<string, unknown>> {
-    return merPost<Record<string, unknown>>(
+): Promise<{ verified: boolean }> {
+    return merPost<{ verified: boolean }>(
     `${base(orgId)}/${accountId}/mfa/challenge`,
     { code }
   );
@@ -410,7 +419,19 @@ export interface PermissionSimulation {
   roles: RoleName[];
   jobRoles: JobRoleName[];
   permissions: string[];
-  checks: { permission: string; allowed: boolean; reasons: string[] }[];
+  dataScope: {
+    branchIds: string[];
+    channelIds: string[];
+    recordIds: string[];
+  };
+  checks: {
+    permission: string;
+    branchId?: string;
+    channelId?: string;
+    recordId?: string;
+    allowed: boolean;
+    reasons: string[];
+  }[];
 }
 
 /** Preview the effective permissions a role combination resolves to. */
@@ -419,7 +440,18 @@ export async function simulatePermissions(
   input: {
     roles?: RoleName[];
     jobRoles?: JobRoleName[];
-    checks?: { permission: string }[];
+    templateId?: string;
+    dataScope?: {
+      branchIds?: string[];
+      channelIds?: string[];
+      recordIds?: string[];
+    };
+    checks?: {
+      permission: string;
+      branchId?: string;
+      channelId?: string;
+      recordId?: string;
+    }[];
   }
 ): Promise<PermissionSimulation> {
   return merPost<PermissionSimulation>(

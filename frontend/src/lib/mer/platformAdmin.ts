@@ -77,15 +77,7 @@ export interface UpdateBrandingBody {
 
 export const platformOrgId = (): string => getDefaultOrgId();
 
-async function pageOf<T>(
-  path: string,
-  params: Record<string, unknown> = {}
-): Promise<PageResult<T>> {
-  const page = Number(params.page ?? 1);
-  const pageSize = Number(params.pageSize ?? 20);
-  const data: any = await merGet<any>(path, {
-    params: { ...params, page, pageSize },
-  });
+function toPage<T>(data: any, page: number, pageSize: number): PageResult<T> {
   if (Array.isArray(data)) {
     return { items: data, total: data.length, page, pageSize, totalPages: 1 };
   }
@@ -112,7 +104,7 @@ export async function listTenants(
   page = 1,
   pageSize = 20
 ): Promise<PageResult<PlatformTenant>> {
-    return pageOf<PlatformTenant>(`/platform/tenants`, { ...filter, page, pageSize });
+    return toPage<PlatformTenant>(await merGet<any>(`/platform/tenants`, { params: { ...filter, page, pageSize } }), page, pageSize);
 }
 
 export async function getTenant(tenantId: string): Promise<PlatformTenant> {
@@ -122,9 +114,20 @@ export async function getTenant(tenantId: string): Promise<PlatformTenant> {
 export async function provisionTenant(
   body: ProvisionTenantBody
 ): Promise<PlatformTenant> {
-    return merPost<PlatformTenant>(`/platform/tenants`, body, {
-    idempotencyKey: body.requestKey,
-  });
+  const result: any = await merPost<any>(
+    `/platform/tenants`,
+    {
+      slug: body.slug,
+      name: body.name,
+      packageTier: body.packageTier,
+      ownerEmail: body.ownerEmail,
+      ownerName: body.ownerDisplayName || body.name,
+      requestKey: body.requestKey,
+    },
+    { idempotencyKey: body.requestKey }
+  );
+  // Backend returns { tenant, adminAccount, initialCredentials, replayed }.
+  return (result?.tenant ?? result) as PlatformTenant;
 }
 
 export async function setTenantSuspended(

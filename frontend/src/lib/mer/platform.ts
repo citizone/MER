@@ -7,11 +7,17 @@ import { merDelete, merGet, merPatch, merPost, merPut } from "./api";
 // classifieds. Every call is org-scoped and talks to the real backend;
 // list endpoints answer either a bare array or a paginated envelope, so
 // rows are normalised here once for the platform screens.
+//
+// Endpoints are declared explicitly, one resolvable path template per
+// backend route (see PLATFORM_ENDPOINTS below). The generic helpers the
+// config-driven PlatformCrudView uses dispatch through that table and
+// refuse any module/method/path that is not declared, instead of
+// concatenating an arbitrary caller-supplied path into the URL.
 // ─────────────────────────────────────────────────────────────────────────────
 
 export type PlatformRow = Record<string, unknown>;
 
-/** Normalise array / {items} / {rows} / {slots} / single-object lists. */
+/** Normalise array / {items} / {rows} / {slots} / {snapshots} / single-object lists. */
 export function platformRows(data: unknown): PlatformRow[] {
   if (Array.isArray(data)) {
     return data.map(row =>
@@ -22,7 +28,7 @@ export function platformRows(data: unknown): PlatformRow[] {
   }
   if (data && typeof data === "object") {
     const record = data as PlatformRow;
-    for (const key of ["items", "rows", "slots", "data"]) {
+    for (const key of ["items", "rows", "slots", "snapshots", "data"]) {
       if (Array.isArray(record[key])) return platformRows(record[key]);
     }
     return [record];
@@ -30,15 +36,202 @@ export function platformRows(data: unknown): PlatformRow[] {
   return [];
 }
 
-const base = (orgId: string, moduleSlug: string) =>
-  `/orgs/${orgId}/${moduleSlug}`;
+type PlatformMethod = "GET" | "POST" | "PATCH" | "PUT" | "DELETE";
+
+interface PlatformEndpoint {
+  module: string;
+  method: PlatformMethod;
+  /** Path below /orgs/:orgId/<module>, ":a"/":b" mark captured segments. */
+  pattern: string;
+  call: (
+    orgId: string,
+    params: string[],
+    body: Record<string, unknown>,
+    query: string
+  ) => Promise<unknown>;
+}
+
+const enc = (value: string | undefined): string =>
+  encodeURIComponent(value ?? "");
+
+const PLATFORM_ENDPOINTS: PlatformEndpoint[] = [
+  // platform-core
+  { module: "platform-core", method: "GET", pattern: "/modules", call: (orgId, _params, _body, query) => merGet(`/orgs/${orgId}/platform-core/modules${query}`) },
+  { module: "platform-core", method: "GET", pattern: "/modules/:a", call: (orgId, params, _body, query) => { const a = enc(params[0]); return merGet(`/orgs/${orgId}/platform-core/modules/${a}${query}`); } },
+  { module: "platform-core", method: "POST", pattern: "/resolve", call: (orgId, params, body) => merPost(`/orgs/${orgId}/platform-core/resolve`, body) },
+  { module: "platform-core", method: "GET", pattern: "/site-modules", call: (orgId, _params, _body, query) => merGet(`/orgs/${orgId}/platform-core/site-modules${query}`) },
+  { module: "platform-core", method: "GET", pattern: "/history", call: (orgId, _params, _body, query) => merGet(`/orgs/${orgId}/platform-core/history${query}`) },
+  { module: "platform-core", method: "POST", pattern: "/enable", call: (orgId, params, body) => merPost(`/orgs/${orgId}/platform-core/enable`, body) },
+  { module: "platform-core", method: "POST", pattern: "/modules/:a/disable", call: (orgId, params, body) => { const a = enc(params[0]); return merPost(`/orgs/${orgId}/platform-core/modules/${a}/disable`, body); } },
+  { module: "platform-core", method: "GET", pattern: "/lifecycle", call: (orgId, _params, _body, query) => merGet(`/orgs/${orgId}/platform-core/lifecycle${query}`) },
+  { module: "platform-core", method: "POST", pattern: "/lifecycle/install", call: (orgId, params, body) => merPost(`/orgs/${orgId}/platform-core/lifecycle/install`, body) },
+  { module: "platform-core", method: "POST", pattern: "/lifecycle/upgrade", call: (orgId, params, body) => merPost(`/orgs/${orgId}/platform-core/lifecycle/upgrade`, body) },
+  { module: "platform-core", method: "POST", pattern: "/lifecycle/uninstall", call: (orgId, params, body) => merPost(`/orgs/${orgId}/platform-core/lifecycle/uninstall`, body) },
+  { module: "platform-core", method: "POST", pattern: "/lifecycle/rollback", call: (orgId, params, body) => merPost(`/orgs/${orgId}/platform-core/lifecycle/rollback`, body) },
+  { module: "platform-core", method: "GET", pattern: "/config/:a", call: (orgId, params, _body, query) => { const a = enc(params[0]); return merGet(`/orgs/${orgId}/platform-core/config/${a}${query}`); } },
+  { module: "platform-core", method: "PUT", pattern: "/config/:a", call: (orgId, params, body) => { const a = enc(params[0]); return merPut(`/orgs/${orgId}/platform-core/config/${a}`, body); } },
+  { module: "platform-core", method: "GET", pattern: "/flags", call: (orgId, _params, _body, query) => merGet(`/orgs/${orgId}/platform-core/flags${query}`) },
+  { module: "platform-core", method: "PUT", pattern: "/flags/:a", call: (orgId, params, body) => { const a = enc(params[0]); return merPut(`/orgs/${orgId}/platform-core/flags/${a}`, body); } },
+  { module: "platform-core", method: "GET", pattern: "/flags/:a/evaluate", call: (orgId, params, _body, query) => { const a = enc(params[0]); return merGet(`/orgs/${orgId}/platform-core/flags/${a}/evaluate${query}`); } },
+  // site-builder
+  { module: "site-builder", method: "GET", pattern: "/sites", call: (orgId, _params, _body, query) => merGet(`/orgs/${orgId}/site-builder/sites${query}`) },
+  { module: "site-builder", method: "POST", pattern: "/sites", call: (orgId, params, body) => merPost(`/orgs/${orgId}/site-builder/sites`, body) },
+  { module: "site-builder", method: "GET", pattern: "/sites/:a", call: (orgId, params, _body, query) => { const a = enc(params[0]); return merGet(`/orgs/${orgId}/site-builder/sites/${a}${query}`); } },
+  { module: "site-builder", method: "PATCH", pattern: "/sites/:a", call: (orgId, params, body) => { const a = enc(params[0]); return merPatch(`/orgs/${orgId}/site-builder/sites/${a}`, body); } },
+  { module: "site-builder", method: "POST", pattern: "/sites/:a/publish", call: (orgId, params, body) => { const a = enc(params[0]); return merPost(`/orgs/${orgId}/site-builder/sites/${a}/publish`, body); } },
+  { module: "site-builder", method: "POST", pattern: "/sites/:a/suspend", call: (orgId, params, body) => { const a = enc(params[0]); return merPost(`/orgs/${orgId}/site-builder/sites/${a}/suspend`, body); } },
+  { module: "site-builder", method: "GET", pattern: "/sites/:a/theme", call: (orgId, params, _body, query) => { const a = enc(params[0]); return merGet(`/orgs/${orgId}/site-builder/sites/${a}/theme${query}`); } },
+  { module: "site-builder", method: "PUT", pattern: "/sites/:a/theme", call: (orgId, params, body) => { const a = enc(params[0]); return merPut(`/orgs/${orgId}/site-builder/sites/${a}/theme`, body); } },
+  { module: "site-builder", method: "GET", pattern: "/sites/:a/figma-handover", call: (orgId, params, _body, query) => { const a = enc(params[0]); return merGet(`/orgs/${orgId}/site-builder/sites/${a}/figma-handover${query}`); } },
+  // content-cms
+  { module: "content-cms", method: "POST", pattern: "/types", call: (orgId, params, body) => merPost(`/orgs/${orgId}/content-cms/types`, body) },
+  { module: "content-cms", method: "GET", pattern: "/types", call: (orgId, _params, _body, query) => merGet(`/orgs/${orgId}/content-cms/types${query}`) },
+  { module: "content-cms", method: "GET", pattern: "/types/:a", call: (orgId, params, _body, query) => { const a = enc(params[0]); return merGet(`/orgs/${orgId}/content-cms/types/${a}${query}`); } },
+  { module: "content-cms", method: "POST", pattern: "/entries", call: (orgId, params, body) => merPost(`/orgs/${orgId}/content-cms/entries`, body) },
+  { module: "content-cms", method: "GET", pattern: "/entries", call: (orgId, _params, _body, query) => merGet(`/orgs/${orgId}/content-cms/entries${query}`) },
+  { module: "content-cms", method: "GET", pattern: "/entries/:a", call: (orgId, params, _body, query) => { const a = enc(params[0]); return merGet(`/orgs/${orgId}/content-cms/entries/${a}${query}`); } },
+  { module: "content-cms", method: "PATCH", pattern: "/entries/:a", call: (orgId, params, body) => { const a = enc(params[0]); return merPatch(`/orgs/${orgId}/content-cms/entries/${a}`, body); } },
+  { module: "content-cms", method: "POST", pattern: "/entries/:a/transition", call: (orgId, params, body) => { const a = enc(params[0]); return merPost(`/orgs/${orgId}/content-cms/entries/${a}/transition`, body); } },
+  // website-packs
+  { module: "website-packs", method: "GET", pattern: "/blueprints", call: (orgId, _params, _body, query) => merGet(`/orgs/${orgId}/website-packs/blueprints${query}`) },
+  { module: "website-packs", method: "GET", pattern: "/blueprints/:a", call: (orgId, params, _body, query) => { const a = enc(params[0]); return merGet(`/orgs/${orgId}/website-packs/blueprints/${a}${query}`); } },
+  { module: "website-packs", method: "POST", pattern: "/provision", call: (orgId, params, body) => merPost(`/orgs/${orgId}/website-packs/provision`, body) },
+  // customization-engine
+  { module: "customization-engine", method: "POST", pattern: "/fields", call: (orgId, params, body) => merPost(`/orgs/${orgId}/customization-engine/fields`, body) },
+  { module: "customization-engine", method: "GET", pattern: "/fields", call: (orgId, _params, _body, query) => merGet(`/orgs/${orgId}/customization-engine/fields${query}`) },
+  { module: "customization-engine", method: "DELETE", pattern: "/fields/:a", call: (orgId, params) => { const a = enc(params[0]); return merDelete(`/orgs/${orgId}/customization-engine/fields/${a}`); } },
+  { module: "customization-engine", method: "PUT", pattern: "/values/:a/:b", call: (orgId, params, body) => { const a = enc(params[0]); const b = enc(params[1]); return merPut(`/orgs/${orgId}/customization-engine/values/${a}/${b}`, body); } },
+  { module: "customization-engine", method: "GET", pattern: "/values/:a/:b", call: (orgId, params, _body, query) => { const a = enc(params[0]); const b = enc(params[1]); return merGet(`/orgs/${orgId}/customization-engine/values/${a}/${b}${query}`); } },
+  { module: "customization-engine", method: "GET", pattern: "/admin-schema/:a", call: (orgId, params, _body, query) => { const a = enc(params[0]); return merGet(`/orgs/${orgId}/customization-engine/admin-schema/${a}${query}`); } },
+  { module: "customization-engine", method: "GET", pattern: "/export", call: (orgId, _params, _body, query) => merGet(`/orgs/${orgId}/customization-engine/export${query}`) },
+  { module: "customization-engine", method: "POST", pattern: "/merge-defaults", call: (orgId, params, body) => merPost(`/orgs/${orgId}/customization-engine/merge-defaults`, body) },
+  { module: "customization-engine", method: "POST", pattern: "/objects", call: (orgId, params, body) => merPost(`/orgs/${orgId}/customization-engine/objects`, body) },
+  { module: "customization-engine", method: "GET", pattern: "/objects", call: (orgId, _params, _body, query) => merGet(`/orgs/${orgId}/customization-engine/objects${query}`) },
+  { module: "customization-engine", method: "GET", pattern: "/objects/:a", call: (orgId, params, _body, query) => { const a = enc(params[0]); return merGet(`/orgs/${orgId}/customization-engine/objects/${a}${query}`); } },
+  { module: "customization-engine", method: "GET", pattern: "/objects/:a/admin-schema", call: (orgId, params, _body, query) => { const a = enc(params[0]); return merGet(`/orgs/${orgId}/customization-engine/objects/${a}/admin-schema${query}`); } },
+  { module: "customization-engine", method: "POST", pattern: "/objects/:a/records", call: (orgId, params, body) => { const a = enc(params[0]); return merPost(`/orgs/${orgId}/customization-engine/objects/${a}/records`, body); } },
+  { module: "customization-engine", method: "GET", pattern: "/objects/:a/records", call: (orgId, params, _body, query) => { const a = enc(params[0]); return merGet(`/orgs/${orgId}/customization-engine/objects/${a}/records${query}`); } },
+  { module: "customization-engine", method: "GET", pattern: "/objects/:a/records/:b", call: (orgId, params, _body, query) => { const a = enc(params[0]); const b = enc(params[1]); return merGet(`/orgs/${orgId}/customization-engine/objects/${a}/records/${b}${query}`); } },
+  { module: "customization-engine", method: "PATCH", pattern: "/objects/:a/records/:b", call: (orgId, params, body) => { const a = enc(params[0]); const b = enc(params[1]); return merPatch(`/orgs/${orgId}/customization-engine/objects/${a}/records/${b}`, body); } },
+  { module: "customization-engine", method: "DELETE", pattern: "/objects/:a/records/:b", call: (orgId, params) => { const a = enc(params[0]); const b = enc(params[1]); return merDelete(`/orgs/${orgId}/customization-engine/objects/${a}/records/${b}`); } },
+  { module: "customization-engine", method: "POST", pattern: "/rules", call: (orgId, params, body) => merPost(`/orgs/${orgId}/customization-engine/rules`, body) },
+  { module: "customization-engine", method: "GET", pattern: "/rules", call: (orgId, _params, _body, query) => merGet(`/orgs/${orgId}/customization-engine/rules${query}`) },
+  { module: "customization-engine", method: "DELETE", pattern: "/rules/:a", call: (orgId, params) => { const a = enc(params[0]); return merDelete(`/orgs/${orgId}/customization-engine/rules/${a}`); } },
+  { module: "customization-engine", method: "POST", pattern: "/import", call: (orgId, params, body) => merPost(`/orgs/${orgId}/customization-engine/import`, body) },
+  { module: "customization-engine", method: "GET", pattern: "/versions", call: (orgId, _params, _body, query) => merGet(`/orgs/${orgId}/customization-engine/versions${query}`) },
+  { module: "customization-engine", method: "POST", pattern: "/rollback", call: (orgId, params, body) => merPost(`/orgs/${orgId}/customization-engine/rollback`, body) },
+  // headless-api
+  { module: "headless-api", method: "POST", pattern: "/keys", call: (orgId, params, body) => merPost(`/orgs/${orgId}/headless-api/keys`, body) },
+  { module: "headless-api", method: "GET", pattern: "/keys", call: (orgId, _params, _body, query) => merGet(`/orgs/${orgId}/headless-api/keys${query}`) },
+  { module: "headless-api", method: "POST", pattern: "/keys/:a/revoke", call: (orgId, params, body) => { const a = enc(params[0]); return merPost(`/orgs/${orgId}/headless-api/keys/${a}/revoke`, body); } },
+  // extension-sdk
+  { module: "extension-sdk", method: "GET", pattern: "/policy", call: (orgId, _params, _body, query) => merGet(`/orgs/${orgId}/extension-sdk/policy${query}`) },
+  { module: "extension-sdk", method: "GET", pattern: "/hooks", call: (orgId, _params, _body, query) => merGet(`/orgs/${orgId}/extension-sdk/hooks${query}`) },
+  { module: "extension-sdk", method: "POST", pattern: "/plugins", call: (orgId, params, body) => merPost(`/orgs/${orgId}/extension-sdk/plugins`, body) },
+  { module: "extension-sdk", method: "GET", pattern: "/plugins", call: (orgId, _params, _body, query) => merGet(`/orgs/${orgId}/extension-sdk/plugins${query}`) },
+  { module: "extension-sdk", method: "POST", pattern: "/plugins/:a/install", call: (orgId, params, body) => { const a = enc(params[0]); return merPost(`/orgs/${orgId}/extension-sdk/plugins/${a}/install`, body); } },
+  { module: "extension-sdk", method: "POST", pattern: "/plugins/:a/uninstall", call: (orgId, params, body) => { const a = enc(params[0]); return merPost(`/orgs/${orgId}/extension-sdk/plugins/${a}/uninstall`, body); } },
+  { module: "extension-sdk", method: "POST", pattern: "/plugins/:a/disable", call: (orgId, params, body) => { const a = enc(params[0]); return merPost(`/orgs/${orgId}/extension-sdk/plugins/${a}/disable`, body); } },
+  { module: "extension-sdk", method: "POST", pattern: "/plugins/:a/enable", call: (orgId, params, body) => { const a = enc(params[0]); return merPost(`/orgs/${orgId}/extension-sdk/plugins/${a}/enable`, body); } },
+  { module: "extension-sdk", method: "GET", pattern: "/installed", call: (orgId, _params, _body, query) => merGet(`/orgs/${orgId}/extension-sdk/installed${query}`) },
+  { module: "extension-sdk", method: "GET", pattern: "/admin-extensions", call: (orgId, _params, _body, query) => merGet(`/orgs/${orgId}/extension-sdk/admin-extensions${query}`) },
+  // site-operations
+  { module: "site-operations", method: "POST", pattern: "/provision", call: (orgId, params, body) => merPost(`/orgs/${orgId}/site-operations/provision`, body) },
+  { module: "site-operations", method: "GET", pattern: "/operations", call: (orgId, _params, _body, query) => merGet(`/orgs/${orgId}/site-operations/operations${query}`) },
+  { module: "site-operations", method: "GET", pattern: "/operations/:a", call: (orgId, params, _body, query) => { const a = enc(params[0]); return merGet(`/orgs/${orgId}/site-operations/operations/${a}${query}`); } },
+  { module: "site-operations", method: "POST", pattern: "/operations/:a/checklist/:b/complete", call: (orgId, params, body) => { const a = enc(params[0]); const b = enc(params[1]); return merPost(`/orgs/${orgId}/site-operations/operations/${a}/checklist/${b}/complete`, body); } },
+  { module: "site-operations", method: "POST", pattern: "/operations/:a/go-live", call: (orgId, params, body) => { const a = enc(params[0]); return merPost(`/orgs/${orgId}/site-operations/operations/${a}/go-live`, body); } },
+  { module: "site-operations", method: "POST", pattern: "/operations/:a/suspend", call: (orgId, params, body) => { const a = enc(params[0]); return merPost(`/orgs/${orgId}/site-operations/operations/${a}/suspend`, body); } },
+  { module: "site-operations", method: "POST", pattern: "/operations/:a/resume", call: (orgId, params, body) => { const a = enc(params[0]); return merPost(`/orgs/${orgId}/site-operations/operations/${a}/resume`, body); } },
+  { module: "site-operations", method: "POST", pattern: "/upgrade-waves", call: (orgId, params, body) => merPost(`/orgs/${orgId}/site-operations/upgrade-waves`, body) },
+  { module: "site-operations", method: "GET", pattern: "/upgrade-waves", call: (orgId, _params, _body, query) => merGet(`/orgs/${orgId}/site-operations/upgrade-waves${query}`) },
+  { module: "site-operations", method: "GET", pattern: "/upgrade-waves/:a", call: (orgId, params, _body, query) => { const a = enc(params[0]); return merGet(`/orgs/${orgId}/site-operations/upgrade-waves/${a}${query}`); } },
+  { module: "site-operations", method: "POST", pattern: "/upgrade-waves/:a/run", call: (orgId, params, body) => { const a = enc(params[0]); return merPost(`/orgs/${orgId}/site-operations/upgrade-waves/${a}/run`, body); } },
+  // media-publishing
+  { module: "media-publishing", method: "GET", pattern: "/homepage", call: (orgId, _params, _body, query) => merGet(`/orgs/${orgId}/media-publishing/homepage${query}`) },
+  { module: "media-publishing", method: "POST", pattern: "/homepage/slots/:a/items", call: (orgId, params, body) => { const a = enc(params[0]); return merPost(`/orgs/${orgId}/media-publishing/homepage/slots/${a}/items`, body); } },
+  { module: "media-publishing", method: "GET", pattern: "/categories", call: (orgId, _params, _body, query) => merGet(`/orgs/${orgId}/media-publishing/categories${query}`) },
+  { module: "media-publishing", method: "POST", pattern: "/categories", call: (orgId, params, body) => merPost(`/orgs/${orgId}/media-publishing/categories`, body) },
+  { module: "media-publishing", method: "GET", pattern: "/categories/:a", call: (orgId, params, _body, query) => { const a = enc(params[0]); return merGet(`/orgs/${orgId}/media-publishing/categories/${a}${query}`); } },
+  { module: "media-publishing", method: "PUT", pattern: "/homepage/slots/:a", call: (orgId, params, body) => { const a = enc(params[0]); return merPut(`/orgs/${orgId}/media-publishing/homepage/slots/${a}`, body); } },
+  { module: "media-publishing", method: "PATCH", pattern: "/categories/:a", call: (orgId, params, body) => { const a = enc(params[0]); return merPatch(`/orgs/${orgId}/media-publishing/categories/${a}`, body); } },
+  { module: "media-publishing", method: "GET", pattern: "/breaking", call: (orgId, _params, _body, query) => merGet(`/orgs/${orgId}/media-publishing/breaking${query}`) },
+  { module: "media-publishing", method: "POST", pattern: "/breaking", call: (orgId, params, body) => merPost(`/orgs/${orgId}/media-publishing/breaking`, body) },
+  { module: "media-publishing", method: "DELETE", pattern: "/breaking/:a", call: (orgId, params) => { const a = enc(params[0]); return merDelete(`/orgs/${orgId}/media-publishing/breaking/${a}`); } },
+  { module: "media-publishing", method: "GET", pattern: "/assignments", call: (orgId, _params, _body, query) => merGet(`/orgs/${orgId}/media-publishing/assignments${query}`) },
+  { module: "media-publishing", method: "POST", pattern: "/assignments", call: (orgId, params, body) => merPost(`/orgs/${orgId}/media-publishing/assignments`, body) },
+  { module: "media-publishing", method: "POST", pattern: "/assignments/publish-due", call: (orgId, params, body) => merPost(`/orgs/${orgId}/media-publishing/assignments/publish-due`, body) },
+  { module: "media-publishing", method: "POST", pattern: "/assignments/:a/transition", call: (orgId, params, body) => { const a = enc(params[0]); return merPost(`/orgs/${orgId}/media-publishing/assignments/${a}/transition`, body); } },
+  // real-estate
+  { module: "real-estate", method: "GET", pattern: "/listings/search", call: (orgId, _params, _body, query) => merGet(`/orgs/${orgId}/real-estate/listings/search${query}`) },
+  { module: "real-estate", method: "GET", pattern: "/listings", call: (orgId, _params, _body, query) => merGet(`/orgs/${orgId}/real-estate/listings${query}`) },
+  { module: "real-estate", method: "POST", pattern: "/listings", call: (orgId, params, body) => merPost(`/orgs/${orgId}/real-estate/listings`, body) },
+  { module: "real-estate", method: "POST", pattern: "/listings/:a/submit", call: (orgId, params, body) => { const a = enc(params[0]); return merPost(`/orgs/${orgId}/real-estate/listings/${a}/submit`, body); } },
+  { module: "real-estate", method: "POST", pattern: "/listings/:a/approve", call: (orgId, params, body) => { const a = enc(params[0]); return merPost(`/orgs/${orgId}/real-estate/listings/${a}/approve`, body); } },
+  { module: "real-estate", method: "POST", pattern: "/listings/:a/reject", call: (orgId, params, body) => { const a = enc(params[0]); return merPost(`/orgs/${orgId}/real-estate/listings/${a}/reject`, body); } },
+  { module: "real-estate", method: "POST", pattern: "/listings/:a/hide", call: (orgId, params, body) => { const a = enc(params[0]); return merPost(`/orgs/${orgId}/real-estate/listings/${a}/hide`, body); } },
+  { module: "real-estate", method: "POST", pattern: "/listings/:a/unhide", call: (orgId, params, body) => { const a = enc(params[0]); return merPost(`/orgs/${orgId}/real-estate/listings/${a}/unhide`, body); } },
+  { module: "real-estate", method: "POST", pattern: "/listings/:a/renew", call: (orgId, params, body) => { const a = enc(params[0]); return merPost(`/orgs/${orgId}/real-estate/listings/${a}/renew`, body); } },
+  { module: "real-estate", method: "POST", pattern: "/listings/:a/featured", call: (orgId, params, body) => { const a = enc(params[0]); return merPost(`/orgs/${orgId}/real-estate/listings/${a}/featured`, body); } },
+  { module: "real-estate", method: "GET", pattern: "/properties", call: (orgId, _params, _body, query) => merGet(`/orgs/${orgId}/real-estate/properties${query}`) },
+  { module: "real-estate", method: "POST", pattern: "/properties", call: (orgId, params, body) => merPost(`/orgs/${orgId}/real-estate/properties`, body) },
+  { module: "real-estate", method: "GET", pattern: "/projects", call: (orgId, _params, _body, query) => merGet(`/orgs/${orgId}/real-estate/projects${query}`) },
+  { module: "real-estate", method: "POST", pattern: "/projects", call: (orgId, params, body) => merPost(`/orgs/${orgId}/real-estate/projects`, body) },
+  { module: "real-estate", method: "GET", pattern: "/leads", call: (orgId, _params, _body, query) => merGet(`/orgs/${orgId}/real-estate/leads${query}`) },
+  { module: "real-estate", method: "POST", pattern: "/leads", call: (orgId, params, body) => merPost(`/orgs/${orgId}/real-estate/leads`, body) },
+  { module: "real-estate", method: "PATCH", pattern: "/leads/:a", call: (orgId, params, body) => { const a = enc(params[0]); return merPatch(`/orgs/${orgId}/real-estate/leads/${a}`, body); } },
+  { module: "real-estate", method: "POST", pattern: "/leads/:a/transition", call: (orgId, params, body) => { const a = enc(params[0]); return merPost(`/orgs/${orgId}/real-estate/leads/${a}/transition`, body); } },
+  // classifieds
+  { module: "classifieds", method: "GET", pattern: "/listings", call: (orgId, _params, _body, query) => merGet(`/orgs/${orgId}/classifieds/listings${query}`) },
+  { module: "classifieds", method: "POST", pattern: "/listings", call: (orgId, params, body) => merPost(`/orgs/${orgId}/classifieds/listings`, body) },
+  { module: "classifieds", method: "POST", pattern: "/listings/:a/approve", call: (orgId, params, body) => { const a = enc(params[0]); return merPost(`/orgs/${orgId}/classifieds/listings/${a}/approve`, body); } },
+  { module: "classifieds", method: "POST", pattern: "/listings/:a/reject", call: (orgId, params, body) => { const a = enc(params[0]); return merPost(`/orgs/${orgId}/classifieds/listings/${a}/reject`, body); } },
+  { module: "classifieds", method: "POST", pattern: "/listings/:a/renew", call: (orgId, params, body) => { const a = enc(params[0]); return merPost(`/orgs/${orgId}/classifieds/listings/${a}/renew`, body); } },
+  { module: "classifieds", method: "POST", pattern: "/listings/:a/refresh", call: (orgId, params, body) => { const a = enc(params[0]); return merPost(`/orgs/${orgId}/classifieds/listings/${a}/refresh`, body); } },
+  { module: "classifieds", method: "POST", pattern: "/listings/:a/hide", call: (orgId, params, body) => { const a = enc(params[0]); return merPost(`/orgs/${orgId}/classifieds/listings/${a}/hide`, body); } },
+  { module: "classifieds", method: "POST", pattern: "/listings/:a/show", call: (orgId, params, body) => { const a = enc(params[0]); return merPost(`/orgs/${orgId}/classifieds/listings/${a}/show`, body); } },
+  { module: "classifieds", method: "GET", pattern: "/categories", call: (orgId, _params, _body, query) => merGet(`/orgs/${orgId}/classifieds/categories${query}`) },
+  { module: "classifieds", method: "POST", pattern: "/categories", call: (orgId, params, body) => merPost(`/orgs/${orgId}/classifieds/categories`, body) },
+  { module: "classifieds", method: "GET", pattern: "/reports", call: (orgId, _params, _body, query) => merGet(`/orgs/${orgId}/classifieds/reports${query}`) },
+  { module: "classifieds", method: "POST", pattern: "/reports", call: (orgId, params, body) => merPost(`/orgs/${orgId}/classifieds/reports`, body) },
+  { module: "classifieds", method: "POST", pattern: "/reports/:a/resolve", call: (orgId, params, body) => { const a = enc(params[0]); return merPost(`/orgs/${orgId}/classifieds/reports/${a}/resolve`, body); } },
+  { module: "classifieds", method: "POST", pattern: "/posters/:a/block", call: (orgId, params, body) => { const a = enc(params[0]); return merPost(`/orgs/${orgId}/classifieds/posters/${a}/block`, body); } },
+  { module: "classifieds", method: "POST", pattern: "/posters/:a/unblock", call: (orgId, params, body) => { const a = enc(params[0]); return merPost(`/orgs/${orgId}/classifieds/posters/${a}/unblock`, body); } },
+];
+
+function dispatch<T>(
+  method: PlatformMethod,
+  orgId: string,
+  moduleSlug: string,
+  path: string,
+  body: Record<string, unknown> = {}
+): Promise<T> {
+  const [pathname, queryString] = path.split("?", 2);
+  const query = queryString ? `?${queryString}` : "";
+  const segments = (pathname ?? "").split("/").filter(Boolean);
+  for (const endpoint of PLATFORM_ENDPOINTS) {
+    if (endpoint.module !== moduleSlug || endpoint.method !== method) continue;
+    const pattern = endpoint.pattern.split("/").filter(Boolean);
+    if (pattern.length !== segments.length) continue;
+    const params: string[] = [];
+    let matches = true;
+    for (let i = 0; i < pattern.length; i += 1) {
+      if (pattern[i]!.startsWith(":")) params.push(segments[i]!);
+      else if (pattern[i] !== segments[i]) { matches = false; break; }
+    }
+    if (matches) return endpoint.call(orgId, params, body, query) as Promise<T>;
+  }
+  throw new Error(
+    `Đường dẫn nền tảng chưa được khai báo: ${method} ${moduleSlug}${path}`
+  );
+}
 
 export async function platformList(
   orgId: string,
   moduleSlug: string,
   path: string
 ): Promise<PlatformRow[]> {
-  return platformRows(await merGet<unknown>(`${base(orgId, moduleSlug)}${path}`));
+  return platformRows(await dispatch("GET", orgId, moduleSlug, path));
 }
 
 export async function platformCreate<T = unknown>(
@@ -47,7 +240,7 @@ export async function platformCreate<T = unknown>(
   path: string,
   body: Record<string, unknown>
 ): Promise<T> {
-  return merPost<T>(`${base(orgId, moduleSlug)}${path}`, body);
+  return dispatch<T>("POST", orgId, moduleSlug, path, body);
 }
 
 export async function platformUpdate<T = unknown>(
@@ -57,8 +250,7 @@ export async function platformUpdate<T = unknown>(
   body: Record<string, unknown>,
   method: "PATCH" | "PUT" = "PATCH"
 ): Promise<T> {
-  const url = `${base(orgId, moduleSlug)}${path}`;
-  return method === "PUT" ? merPut<T>(url, body) : merPatch<T>(url, body);
+  return dispatch<T>(method, orgId, moduleSlug, path, body);
 }
 
 export async function platformAction<T = unknown>(
@@ -67,7 +259,7 @@ export async function platformAction<T = unknown>(
   path: string,
   body: Record<string, unknown> = {}
 ): Promise<T> {
-  return merPost<T>(`${base(orgId, moduleSlug)}${path}`, body);
+  return dispatch<T>("POST", orgId, moduleSlug, path, body);
 }
 
 export async function platformDelete(
@@ -75,7 +267,7 @@ export async function platformDelete(
   moduleSlug: string,
   path: string
 ): Promise<void> {
-  await merDelete(`${base(orgId, moduleSlug)}${path}`);
+  await dispatch("DELETE", orgId, moduleSlug, path);
 }
 
 /** Vietnamese labels for the status values the platform modules emit. */

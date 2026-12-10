@@ -128,6 +128,17 @@ export class AssetsMaintenanceService {
 				400,
 			);
 		}
+		if (
+			typeof input.purchasedAt !== "number" ||
+			!Number.isFinite(input.purchasedAt) ||
+			input.purchasedAt <= 0
+		) {
+			throw new ApiError(
+				"VALIDATION_FAILED",
+				"purchasedAt must be a positive epoch-millisecond timestamp",
+				400,
+			);
+		}
 		const depreciationMonths = assertPositiveInt(
 			input.depreciationMonths,
 			"depreciationMonths",
@@ -186,7 +197,7 @@ export class AssetsMaintenanceService {
 					return false;
 				return true;
 			})
-			.sort((a, b) => a.code.localeCompare(b.code));
+			.sort((a, b) => b.createdAt - a.createdAt);
 		const start = (query.page - 1) * query.pageSize;
 		return paginate(
 			matched.slice(start, start + query.pageSize),
@@ -512,7 +523,7 @@ export class AssetsMaintenanceService {
 					return false;
 				return true;
 			})
-			.sort((a, b) => a.createdAt - b.createdAt);
+			.sort((a, b) => b.createdAt - a.createdAt);
 		const start = (query.page - 1) * query.pageSize;
 		return paginate(
 			matched.slice(start, start + query.pageSize),

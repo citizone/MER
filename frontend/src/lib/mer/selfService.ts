@@ -81,13 +81,22 @@ export interface ReturnRequest {
   createdAt: number;
 }
 
-export interface ServiceBookingLink {
+export interface SelfServiceBooking {
   id: string;
   tenantId: string;
-  customerId: string;
-  accountId: string;
-  bookingId: string;
+  number: string;
+  serviceId: string;
+  employeeId: string;
+  customerId?: string;
+  resourceId?: string;
+  startsAt: number;
+  endsAt: number;
+  status: string;
+  price: number;
+  vatRate: number;
+  notes?: string;
   createdAt: number;
+  updatedAt: number;
 }
 
 export interface SelfServiceLoyalty {
@@ -114,15 +123,7 @@ const base = (orgId: string) => `/orgs/${orgId}/self-service`;
 
 export const selfServiceOrgId = (): string => getDefaultOrgId();
 
-async function pageOf<T>(
-  path: string,
-  params: Record<string, unknown> = {}
-): Promise<PageResult<T>> {
-  const page = Number(params.page ?? 1);
-  const pageSize = Number(params.pageSize ?? 20);
-  const data: any = await merGet<any>(path, {
-    params: { ...params, page, pageSize },
-  });
+function toPage<T>(data: any, page: number, pageSize: number): PageResult<T> {
   if (Array.isArray(data)) {
     return { items: data, total: data.length, page, pageSize, totalPages: 1 };
   }
@@ -139,18 +140,16 @@ async function pageOf<T>(
   };
 }
 
-const CSA1 = "cs111111-1111-4111-8111-111111111111";
-const USER1 = "ua333333-3333-4333-8333-333333333333";
-const CUST1 = "cu111111-1111-4111-8111-111111111111";
-const T0 = 1733500000000;
-
 // ── Accounts ───────────────────────────────────────────────────────────────
 export async function listSelfServiceAccounts(
   orgId: string,
   page = 1,
   pageSize = 20
 ): Promise<PageResult<CustomerAccount>> {
-    return pageOf<CustomerAccount>(`${base(orgId)}/accounts`, { page, pageSize });
+  const data: any = await merGet<any>(`${base(orgId)}/accounts`, {
+    params: { page, pageSize },
+  });
+  return toPage<CustomerAccount>(data, page, pageSize);
 }
 
 export async function createSelfServiceAccount(
@@ -187,11 +186,10 @@ export async function listCustomerOrders(
   page = 1,
   pageSize = 20
 ): Promise<PageResult<SelfServiceOrder>> {
-    return pageOf<SelfServiceOrder>(`${base(orgId)}/orders`, {
-    userId,
-    page,
-    pageSize,
+  const data: any = await merGet<any>(`${base(orgId)}/orders`, {
+    params: { userId, page, pageSize },
   });
+  return toPage<SelfServiceOrder>(data, page, pageSize);
 }
 
 export async function getCustomerOrder(
@@ -223,11 +221,10 @@ export async function listCustomerReturns(
   page = 1,
   pageSize = 20
 ): Promise<PageResult<ReturnRequest>> {
-    return pageOf<ReturnRequest>(`${base(orgId)}/returns`, {
-    userId,
-    page,
-    pageSize,
+  const data: any = await merGet<any>(`${base(orgId)}/returns`, {
+    params: { userId, page, pageSize },
   });
+  return toPage<ReturnRequest>(data, page, pageSize);
 }
 
 export async function createReturnRequest(
@@ -267,12 +264,11 @@ export async function listCustomerBookings(
   userId: string,
   page = 1,
   pageSize = 20
-): Promise<PageResult<ServiceBookingLink>> {
-    return pageOf<ServiceBookingLink>(`${base(orgId)}/bookings`, {
-    userId,
-    page,
-    pageSize,
+): Promise<PageResult<SelfServiceBooking>> {
+  const data: any = await merGet<any>(`${base(orgId)}/bookings`, {
+    params: { userId, page, pageSize },
   });
+  return toPage<SelfServiceBooking>(data, page, pageSize);
 }
 
 export async function createCustomerBooking(
@@ -285,6 +281,152 @@ export async function createCustomerBooking(
     resourceId?: string;
     notes?: string;
   }
-): Promise<ServiceBookingLink> {
-    return merPost<ServiceBookingLink>(`${base(orgId)}/bookings`, body);
+): Promise<SelfServiceBooking> {
+    return merPost<SelfServiceBooking>(`${base(orgId)}/bookings`, body);
+}
+
+// ── Portal summary, reorder, benefit wallet (CSS-UP26) ─────────────────────
+export interface PortalSummary {
+  customerId: string;
+  displayName?: string;
+  loyalty: SelfServiceLoyalty;
+  recentOrders: SelfServiceOrder[];
+  totalOrders: number;
+  warranty: {
+    total: number;
+    inWarranty: number;
+    items: SelfServiceWarrantyItem[];
+  };
+  upcomingBookings: SelfServiceBooking[];
+  recentReturns: ReturnRequest[];
+  wallet: BenefitWallet;
+}
+
+export async function getPortalSummary(
+  orgId: string,
+  userId: string
+): Promise<PortalSummary> {
+  return merGet<PortalSummary>(`${base(orgId)}/portal-summary`, {
+    params: { userId },
+  });
+}
+
+export interface ReorderDraft {
+  id: string;
+  tenantId: string;
+  customerId: string;
+  source: SelfServiceOrderSource;
+  sourceOrderId: string;
+  lines: SelfServiceOrderLine[];
+  estimatedTotal: number;
+  status: "draft" | "confirmed" | "cancelled";
+  createdAt: number;
+  confirmedAt?: number;
+}
+
+export async function createReorder(
+  orgId: string,
+  userId: string,
+  source: SelfServiceOrderSource,
+  orderId: string
+): Promise<ReorderDraft> {
+  return merPost<ReorderDraft>(
+    `${base(orgId)}/orders/${source}/${orderId}/reorder`,
+    { userId }
+  );
+}
+
+export async function listReorders(
+  orgId: string,
+  userId: string
+): Promise<ReorderDraft[]> {
+  return merGet<ReorderDraft[]>(`${base(orgId)}/reorders`, {
+    params: { userId },
+  });
+}
+
+export async function confirmReorder(
+  orgId: string,
+  userId: string,
+  reorderId: string
+): Promise<ReorderDraft> {
+  return merPost<ReorderDraft>(
+    `${base(orgId)}/reorders/${reorderId}/confirm`,
+    { userId }
+  );
+}
+
+export type BenefitKind = "prepaid" | "voucher" | "treatment";
+
+export interface BenefitBalance {
+  id: string;
+  tenantId: string;
+  customerId: string;
+  kind: BenefitKind;
+  label: string;
+  balanceAmount?: number;
+  sessionsTotal?: number;
+  sessionsUsed?: number;
+  sessionsRemaining?: number;
+  expiresAt?: number;
+  status: "active" | "exhausted" | "expired";
+  createdAt: number;
+  updatedAt: number;
+}
+
+export interface BenefitWallet {
+  items: BenefitBalance[];
+  totalPrepaidBalance: number;
+  treatmentSessionsRemaining: number;
+}
+
+export interface CustomerWallet extends BenefitWallet {
+  customerId: string;
+  loyalty: SelfServiceLoyalty;
+}
+
+export async function getCustomerWallet(
+  orgId: string,
+  userId: string
+): Promise<CustomerWallet> {
+  return merGet<CustomerWallet>(`${base(orgId)}/wallet`, {
+    params: { userId },
+  });
+}
+
+export async function issueBenefit(
+  orgId: string,
+  body: {
+    customerId: string;
+    kind: BenefitKind;
+    label: string;
+    balanceAmount?: number;
+    sessionsTotal?: number;
+    expiresAt?: number;
+  }
+): Promise<BenefitBalance> {
+  return merPost<BenefitBalance>(`${base(orgId)}/wallet/balances`, body);
+}
+
+export interface BenefitUse {
+  id: string;
+  tenantId: string;
+  balanceId: string;
+  customerId: string;
+  amount?: number;
+  sessions?: number;
+  idempotencyKey: string;
+  createdAt: number;
+}
+
+export async function useBenefit(
+  orgId: string,
+  userId: string,
+  balanceId: string,
+  body: { amount?: number; sessions?: number; idempotencyKey: string }
+): Promise<{ balance: BenefitBalance; use: BenefitUse }> {
+  return merPost<{ balance: BenefitBalance; use: BenefitUse }>(
+    `${base(orgId)}/wallet/balances/${balanceId}/use`,
+    { userId, ...body }
+  );
 }

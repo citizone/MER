@@ -200,14 +200,11 @@ export const posOrgId = (): string => getDefaultOrgId();
 // ({ items, page, pageSize, total, totalPages }); normalize defensively
 // the same way src/lib/mer/inventory.ts does.
 async function pageOf<T>(
-  path: string,
-  params: Record<string, unknown> = {}
+  request: Promise<any>,
+  page = 1,
+  pageSize = 20
 ): Promise<PageResult<T>> {
-  const page = Number(params.page ?? 1);
-  const pageSize = Number(params.pageSize ?? 20);
-  const data: any = await merGet<any>(path, {
-    params: { ...params, page, pageSize },
-  });
+  const data: any = await request;
   if (Array.isArray(data)) {
     return { items: data, total: data.length, page, pageSize, totalPages: 1 };
   }
@@ -231,7 +228,7 @@ export async function listShifts(
   page = 1,
   pageSize = 20
 ): Promise<PageResult<Shift>> {
-  return pageOf<Shift>(`${base(orgId)}/shifts`, { ...filter, page, pageSize });
+  return pageOf<Shift>(merGet<any>(`${base(orgId)}/shifts`, { params: { ...filter, page, pageSize } }), page, pageSize);
 }
 
 export async function openShift(
@@ -261,11 +258,11 @@ export async function listOrders(
   page = 1,
   pageSize = 20
 ): Promise<PageResult<PosOrder>> {
-  return pageOf<PosOrder>(`${base(orgId)}/orders`, {
+  return pageOf<PosOrder>(merGet<any>(`${base(orgId)}/orders`, { params: {
     ...filter,
     page,
     pageSize,
-  });
+  } }), page, pageSize);
 }
 
 export async function getOrder(
@@ -321,7 +318,7 @@ export async function getUpsellSuggestions(
     `${base(orgId)}/products/${productId}/upsell-suggestions`,
     { params: filter }
   );
-  return Array.isArray(data) ? data : (data?.items ?? []);
+  return Array.isArray(data) ? data : (data?.suggestions ?? data?.items ?? []);
 }
 
 export interface ComboAvailability {
@@ -337,10 +334,11 @@ export async function getComboAvailability(
   productId: string,
   warehouseId: string
 ): Promise<ComboAvailability> {
-  return merGet<ComboAvailability>(
+  const data: any = await merGet<any>(
     `${base(orgId)}/products/${productId}/combo-availability`,
     { params: { warehouseId } }
   );
+  return { ...data, available: data?.available ?? data?.combosAvailable ?? 0 };
 }
 
 // ── Buy-backs ──────────────────────────────────────────────────────────────
@@ -350,11 +348,11 @@ export async function listBuyBacks(
   page = 1,
   pageSize = 20
 ): Promise<PageResult<PosBuyBack>> {
-  return pageOf<PosBuyBack>(`${base(orgId)}/buy-backs`, {
+  return pageOf<PosBuyBack>(merGet<any>(`${base(orgId)}/buy-backs`, { params: {
     ...filter,
     page,
     pageSize,
-  });
+  } }), page, pageSize);
 }
 
 export async function createBuyBack(
@@ -383,11 +381,11 @@ export async function listBuildOrders(
   page = 1,
   pageSize = 20
 ): Promise<PageResult<PosBuildOrder>> {
-  return pageOf<PosBuildOrder>(`${base(orgId)}/build-orders`, {
+  return pageOf<PosBuildOrder>(merGet<any>(`${base(orgId)}/build-orders`, { params: {
     ...filter,
     page,
     pageSize,
-  });
+  } }), page, pageSize);
 }
 
 export async function getBuildOrder(

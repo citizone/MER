@@ -1,7 +1,9 @@
 import { randomUUID } from "node:crypto";
 import {
 	ApiError,
+	assertEnum,
 	assertNonEmptyString,
+	assertString,
 	createCorrelationId,
 	paginate,
 	parsePageQuery,
@@ -71,15 +73,17 @@ export class DocumentsApprovalsService {
 		},
 		options: CallOptions = {},
 	): DocumentRecord {
+		const content = assertString(input?.content, "content", {
+			maxLength: 1_000_000,
+		});
 		const now = Date.now();
 		const document: DocumentRecord = {
 			id: randomUUID(),
 			tenantId: normalizeTenant(tenantId),
-			title: assertNonEmptyString(input.title, "title"),
-			documentType: assertNonEmptyString(
-				input.documentType,
-				"documentType",
-			),
+			title: assertString(input?.title, "title", { maxLength: 300 }),
+			documentType: assertString(input?.documentType, "documentType", {
+				maxLength: 100,
+			}),
 			sourceType: input.sourceType,
 			sourceId: input.sourceId,
 			currentVersion: 1,
@@ -94,8 +98,8 @@ export class DocumentsApprovalsService {
 			tenantId: document.tenantId,
 			documentId: document.id,
 			version: 1,
-			content: input.content,
-			contentHash: hashContent(input.content),
+			content,
+			contentHash: hashContent(content),
 			storageRef: input.storageRef,
 			createdBy: options.actorId,
 			createdAt: now,
@@ -183,13 +187,16 @@ export class DocumentsApprovalsService {
 				409,
 			);
 		}
+		const content = assertString(input?.content, "content", {
+			maxLength: 1_000_000,
+		});
 		const version: DocumentVersion = {
 			id: randomUUID(),
 			tenantId: document.tenantId,
 			documentId: document.id,
 			version: document.currentVersion + 1,
-			content: input.content,
-			contentHash: hashContent(input.content),
+			content,
+			contentHash: hashContent(content),
 			storageRef: input.storageRef,
 			createdBy: options.actorId,
 			createdAt: Date.now(),
@@ -260,7 +267,7 @@ export class DocumentsApprovalsService {
 				409,
 			);
 		}
-		if (!Array.isArray(input.steps) || input.steps.length === 0) {
+		if (!Array.isArray(input?.steps) || input.steps.length === 0) {
 			throw new ApiError(
 				"APPROVAL_STEPS_REQUIRED",
 				"An approval workflow needs at least one step",
@@ -271,6 +278,9 @@ export class DocumentsApprovalsService {
 			if (
 				!step ||
 				typeof step !== "object" ||
+				(step.approverId !== undefined &&
+					typeof step.approverId !== "string") ||
+				(step.role !== undefined && typeof step.role !== "string") ||
 				(!step.approverId && !step.role)
 			) {
 				throw new ApiError(
@@ -353,6 +363,10 @@ export class DocumentsApprovalsService {
 		input: { decision: "approved" | "rejected"; note?: string },
 		options: CallOptions = {},
 	): ApprovalWorkflow {
+		assertEnum(input?.decision, "decision", [
+			"approved",
+			"rejected",
+		] as const);
 		const workflow = this.getWorkflow(tenantId, workflowId);
 		if (workflow.status !== "in-progress") {
 			throw new ApiError(

@@ -90,6 +90,29 @@ function assertWeight(value: unknown, field: string): number {
 	return value;
 }
 
+function assertEnumValue<T extends string>(
+	value: unknown,
+	field: string,
+	allowed: readonly T[],
+): T {
+	if (typeof value !== "string" || !allowed.includes(value as T)) {
+		throw new ApiError(
+			"INVALID_ENUM",
+			`${field} must be one of: ${allowed.join(", ")}`,
+			400,
+		);
+	}
+	return value as T;
+}
+
+function assertOptionalText(
+	value: unknown,
+	field: string,
+): string | undefined {
+	if (value === undefined || value === null || value === "") return undefined;
+	return assertNonEmptyString(value as string, field);
+}
+
 function assertNumber(value: unknown, field: string): number {
 	if (typeof value !== "number" || !Number.isFinite(value)) {
 		throw new ApiError(
@@ -136,7 +159,7 @@ export class StrategyOkrService {
 		options: CallOptions = {},
 	): OkrObjective {
 		const tenant = normalizeTenant(tenantId);
-		const cycleId = assertNonEmptyString(input.cycleId, "cycleId");
+		const cycleId = assertNonEmptyString(input?.cycleId, "cycleId");
 		let parent: OkrObjective | undefined;
 		if (input.parentObjectiveId) {
 			parent = this.requireObjective(tenant, input.parentObjectiveId);
@@ -154,10 +177,10 @@ export class StrategyOkrService {
 			tenantId: tenant,
 			cycleId,
 			title: assertNonEmptyString(input.title, "title"),
-			description: input.description,
+			description: assertOptionalText(input.description, "description"),
 			ownerId: assertNonEmptyString(input.ownerId, "ownerId"),
 			parentObjectiveId: parent?.id,
-			unit: input.unit,
+			unit: assertOptionalText(input.unit, "unit"),
 			direction:
 				input.direction === undefined
 					? "increase"
@@ -167,7 +190,14 @@ export class StrategyOkrService {
 				input.allocationTarget === undefined
 					? undefined
 					: assertNumber(input.allocationTarget, "allocationTarget"),
-			status: input.status ?? "active",
+			status:
+				input.status === undefined
+					? "active"
+					: assertEnumValue(input.status, "status", [
+							"draft",
+							"active",
+							"closed",
+						]),
 			createdAt: now,
 			updatedAt: now,
 		};
@@ -226,10 +256,14 @@ export class StrategyOkrService {
 		if (patch.title !== undefined)
 			updated.title = assertNonEmptyString(patch.title, "title");
 		if (patch.description !== undefined)
-			updated.description = patch.description;
+			updated.description = assertOptionalText(
+				patch.description,
+				"description",
+			);
 		if (patch.ownerId !== undefined)
 			updated.ownerId = assertNonEmptyString(patch.ownerId, "ownerId");
-		if (patch.unit !== undefined) updated.unit = patch.unit;
+		if (patch.unit !== undefined)
+			updated.unit = assertOptionalText(patch.unit, "unit");
 		if (patch.direction !== undefined)
 			updated.direction = assertDirection(patch.direction, "direction");
 		if (patch.weight !== undefined)
@@ -239,7 +273,12 @@ export class StrategyOkrService {
 				patch.allocationTarget,
 				"allocationTarget",
 			);
-		if (patch.status !== undefined) updated.status = patch.status;
+		if (patch.status !== undefined)
+			updated.status = assertEnumValue(patch.status, "status", [
+				"draft",
+				"active",
+				"closed",
+			]);
 		if (patch.parentObjectiveId !== undefined) {
 			if (patch.parentObjectiveId === null) {
 				updated.parentObjectiveId = undefined;
@@ -338,7 +377,7 @@ export class StrategyOkrService {
 			tenantId: tenant,
 			objectiveId: objective.id,
 			title: assertNonEmptyString(input.title, "title"),
-			metricKey: input.metricKey,
+			metricKey: assertOptionalText(input.metricKey, "metricKey"),
 			unit: assertNonEmptyString(input.unit, "unit"),
 			direction:
 				input.direction === undefined
@@ -428,7 +467,10 @@ export class StrategyOkrService {
 			);
 		if (patch.target !== undefined && patch.target !== keyResult.target) {
 			const target = assertNumber(patch.target, "target");
-			const reason = patch.targetChangeReason?.trim();
+			const reason =
+				typeof patch.targetChangeReason === "string"
+					? patch.targetChangeReason.trim()
+					: undefined;
 			if (!reason) {
 				throw new ApiError(
 					"TARGET_CHANGE_REASON_REQUIRED",
@@ -468,9 +510,9 @@ export class StrategyOkrService {
 	): OkrCheckIn {
 		const tenant = normalizeTenant(tenantId);
 		const keyResult = this.requireKeyResult(tenant, keyResultId);
-		const value = assertNumber(input.value, "value");
+		const value = assertNumber(input?.value, "value");
 		if (
-			typeof input.confidence !== "number" ||
+			typeof input?.confidence !== "number" ||
 			!Number.isFinite(input.confidence) ||
 			input.confidence < 0 ||
 			input.confidence > 1
@@ -487,8 +529,8 @@ export class StrategyOkrService {
 			keyResultId: keyResult.id,
 			value,
 			confidence: input.confidence,
-			note: input.note,
-			blocker: input.blocker,
+			note: assertOptionalText(input.note, "note"),
+			blocker: assertOptionalText(input.blocker, "blocker"),
 			targetAtTime: keyResult.target,
 			recordedBy: options.actorId,
 			createdAt: Date.now(),
@@ -533,7 +575,15 @@ export class StrategyOkrService {
 			normalizeTenant(tenantId),
 			keyResultId,
 		);
-		return this.store.listCheckIns(tenantId, keyResult.id);
+		return this.store
+			.listCheckIns(tenantId, keyResult.id)
+			.map((checkIn, index) => ({ checkIn, index }))
+			.sort(
+				(a, b) =>
+					b.checkIn.createdAt - a.checkIn.createdAt ||
+					b.index - a.index,
+			)
+			.map(({ checkIn }) => checkIn);
 	}
 
 	// ── Scorecard (STR-03) ─────────────────────────────────────────────
@@ -543,11 +593,23 @@ export class StrategyOkrService {
 		const objectives = this.store
 			.listObjectives(tenant)
 			.filter((objective) => objective.cycleId === cycleId)
-			.sort((a, b) => a.createdAt - b.createdAt);
+			.map((objective, index) => ({ objective, index }))
+			.sort(
+				(a, b) =>
+					b.objective.createdAt - a.objective.createdAt ||
+					b.index - a.index,
+			)
+			.map(({ objective }) => objective);
 		const entries = objectives.map((objective) => {
 			const keyResults = this.store
 				.listKeyResults(tenant, objective.id)
-				.sort((a, b) => a.createdAt - b.createdAt)
+				.map((keyResult, index) => ({ keyResult, index }))
+				.sort(
+					(a, b) =>
+						b.keyResult.createdAt - a.keyResult.createdAt ||
+						b.index - a.index,
+				)
+				.map(({ keyResult }) => keyResult)
 				.map((keyResult) => {
 					const checkIns = this.store.listCheckIns(
 						tenant,
@@ -605,10 +667,24 @@ export class StrategyOkrService {
 			objectiveId: objective.id,
 			title: assertNonEmptyString(input.title, "title"),
 			ownerId: assertNonEmptyString(input.ownerId, "ownerId"),
-			status: input.status ?? "planned",
-			linkedProjectId: input.linkedProjectId,
-			linkedTaskId: input.linkedTaskId,
-			linkedCampaignId: input.linkedCampaignId,
+			status:
+				input.status === undefined
+					? "planned"
+					: assertEnumValue(input.status, "status", [
+							"planned",
+							"in-progress",
+							"done",
+							"dropped",
+						]),
+			linkedProjectId: assertOptionalText(
+				input.linkedProjectId,
+				"linkedProjectId",
+			),
+			linkedTaskId: assertOptionalText(input.linkedTaskId, "linkedTaskId"),
+			linkedCampaignId: assertOptionalText(
+				input.linkedCampaignId,
+				"linkedCampaignId",
+			),
 			createdAt: now,
 			updatedAt: now,
 		};
@@ -650,10 +726,15 @@ export class StrategyOkrService {
 		options: CallOptions = {},
 	): DecisionRecord {
 		const tenant = normalizeTenant(tenantId);
-		const title = assertNonEmptyString(input.title, "title");
-		const ownerId = input.ownerId?.trim();
-		const reviewCycle = input.reviewCycle?.trim();
-		if (!input.keyResultId && !input.kpiMetric?.trim()) {
+		const title = assertNonEmptyString(input?.title, "title");
+		const ownerId =
+			typeof input.ownerId === "string" ? input.ownerId.trim() : undefined;
+		const reviewCycle =
+			typeof input.reviewCycle === "string"
+				? input.reviewCycle.trim()
+				: undefined;
+		const kpiMetric = assertOptionalText(input.kpiMetric, "kpiMetric");
+		if (!input.keyResultId && !kpiMetric) {
 			throw new ApiError(
 				"DECISION_MEASURE_REQUIRED",
 				"A decision needs a keyResultId or a kpiMetric to be tracked against",
@@ -686,11 +767,14 @@ export class StrategyOkrService {
 			id: randomUUID(),
 			tenantId: tenant,
 			title,
-			keyResultId: input.keyResultId,
-			kpiMetric: input.kpiMetric,
+			keyResultId: assertOptionalText(input.keyResultId, "keyResultId"),
+			kpiMetric,
 			targetSnapshot,
-			hypothesis: input.hypothesis,
-			evidenceSource: input.evidenceSource,
+			hypothesis: assertOptionalText(input.hypothesis, "hypothesis"),
+			evidenceSource: assertOptionalText(
+				input.evidenceSource,
+				"evidenceSource",
+			),
 			ownerId,
 			reviewCycle,
 			status: "open",
@@ -710,6 +794,14 @@ export class StrategyOkrService {
 		tenantId: string,
 		filter: { status?: DecisionStatus; keyResultId?: string } = {},
 	): DecisionRecord[] {
+		if (filter.status !== undefined) {
+			assertEnumValue(filter.status, "status", [
+				"open",
+				"continued",
+				"adjusted",
+				"stopped",
+			]);
+		}
 		return this.store
 			.listDecisions(tenantId)
 			.filter(
@@ -750,17 +842,29 @@ export class StrategyOkrService {
 				409,
 			);
 		}
-		if (input.outcome !== "achieved" && input.outcome !== "missed") {
+		if (input?.outcome !== "achieved" && input?.outcome !== "missed") {
 			throw new ApiError(
 				"INVALID_OUTCOME",
 				'outcome must be "achieved" or "missed"',
 				400,
 			);
 		}
+		const action =
+			input.action === undefined
+				? "continue"
+				: assertEnumValue(input.action, "action", [
+						"continue",
+						"adjust",
+						"stop",
+					]);
+		const nextReviewCycle = assertOptionalText(
+			input.nextReviewCycle,
+			"nextReviewCycle",
+		);
 		const status: DecisionStatus =
-			input.action === "stop"
+			action === "stop"
 				? "stopped"
-				: input.action === "adjust"
+				: action === "adjust"
 					? "adjusted"
 					: "continued";
 		const now = Date.now();
@@ -783,7 +887,7 @@ export class StrategyOkrService {
 				hypothesis: decision.hypothesis,
 				evidenceSource: decision.evidenceSource,
 				ownerId: decision.ownerId,
-				reviewCycle: input.nextReviewCycle ?? decision.reviewCycle,
+				reviewCycle: nextReviewCycle ?? decision.reviewCycle,
 				status: "open",
 				previousDecisionId: decision.id,
 				createdAt: now,
@@ -809,7 +913,13 @@ export class StrategyOkrService {
 	): ObjectiveView {
 		const keyResults = this.store
 			.listKeyResults(tenantId, objective.id)
-			.sort((a, b) => a.createdAt - b.createdAt)
+			.map((keyResult, index) => ({ keyResult, index }))
+			.sort(
+				(a, b) =>
+					b.keyResult.createdAt - a.keyResult.createdAt ||
+					b.index - a.index,
+			)
+			.map(({ keyResult }) => keyResult)
 			.map((keyResult) => ({
 				...keyResult,
 				progress: keyResultProgress(keyResult),
@@ -882,8 +992,8 @@ export class StrategyOkrService {
 			: assertValidNumber(input.confidence, "confidence", { min: 0, max: 1 });
 		const updated = []; const unmatched: string[] = [];
 		for (const metric of input.metrics) {
-			const key = assertNonEmptyString(metric.metricKey, "metricKey");
-			const value = assertValidNumber(metric.value, `metrics.${key}`);
+			const key = assertNonEmptyString(metric?.metricKey, "metricKey");
+			const value = assertValidNumber(metric?.value, `metrics.${key}`);
 			const krs = this.store.listKeyResults(tenant).filter((kr) => kr.metricKey === key);
 			if (!krs.length) { unmatched.push(key); continue; }
 			for (const kr of krs) {
@@ -907,10 +1017,10 @@ export class StrategyOkrService {
 			throw new ApiError("VALIDATION_FAILED", "scenarios phải là mảng không rỗng", 400);
 		const round = (n: number) => Math.round(n);
 		const scenarios = input.scenarios.map((sc) => {
-			const revenue = round(baseRevenue * (1 + assertValidNumber(sc.revenueChangePct, "revenueChangePct", { min: -100 }) / 100));
-			const cost = round(baseCost * (1 + assertValidNumber(sc.costChangePct, "costChangePct", { min: -100 }) / 100));
+			const revenue = round(baseRevenue * (1 + assertValidNumber(sc?.revenueChangePct, "revenueChangePct", { min: -100 }) / 100));
+			const cost = round(baseCost * (1 + assertValidNumber(sc?.costChangePct, "costChangePct", { min: -100 }) / 100));
 			const profit = revenue - cost;
-			return { name: assertNonEmptyString(sc.name, "name"), revenue, cost, profit,
+			return { name: assertNonEmptyString(sc?.name, "name"), revenue, cost, profit,
 				marginPct: revenue > 0 ? Math.round((profit / revenue) * 10000) / 100 : 0,
 				profitDeltaVsBase: profit - (baseRevenue - baseCost) };
 		});
@@ -923,6 +1033,9 @@ export class StrategyOkrService {
 		const tenant = normalizeTenant(tenantId);
 		const rows = this.store.listDecisions(tenant)
 			.filter((d) => !input.cycleId || d.reviewCycle === input.cycleId)
+			.map((d, index) => ({ d, index }))
+			.sort((a, b) => b.d.createdAt - a.d.createdAt || b.index - a.index)
+			.map(({ d }) => d)
 			.map((d) => {
 				const kr = d.keyResultId ? this.store.findKeyResult(tenant, d.keyResultId) : undefined;
 				return { decisionId: d.id, title: d.title, status: d.status, outcome: d.outcome,

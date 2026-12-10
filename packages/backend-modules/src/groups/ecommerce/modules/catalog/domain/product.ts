@@ -193,6 +193,8 @@ export interface ProductRecord {
 	unitConversions?: UnitConversion[]
 	/** PIM-02: the fixed bundle definition of a `combo` product. */
 	comboSpec?: ComboSpec
+	createdAt?: number
+	updatedAt?: number
 }
 
 /**
@@ -216,6 +218,8 @@ export interface ProductVariant {
 	warrantyMonths?: number
 	/** PIM-01: the variant's own scannable barcode (see ProductRecord). */
 	barcode?: string
+	createdAt?: number
+	updatedAt?: number
 }
 
 // ── GAP-15: faceted search (Phase-2 Batch 9) ────────────────────────
@@ -320,6 +324,11 @@ export interface FacetedSearchResult {
  * by construction — and a caller-supplied SKU stays allowed.
  */
 export interface SkuGenerationRule {
+	/** Server-assigned identity (admin list key). */
+	id?: string
+	tenantId?: string
+	createdAt?: number
+	updatedAt?: number
 	/** Uppercase prefix, e.g. "DT" for phones. */
 	prefix: string
 	/** Zero-padded width of the numeric sequence (default 6). */

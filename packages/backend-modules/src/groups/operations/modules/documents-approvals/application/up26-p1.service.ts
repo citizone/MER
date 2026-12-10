@@ -99,11 +99,11 @@ export class DocumentsUp26Service {
 		workflowId: string,
 		input: { decision: string; note?: string; actorId: string },
 	) {
-		const decision = assertEnum(input.decision, "decision", [
+		const decision = assertEnum(input?.decision, "decision", [
 			"approved",
 			"rejected",
 		] as const);
-		const actorId = assertString(input.actorId, "actorId");
+		const actorId = assertString(input?.actorId, "actorId");
 		return this.documents.decide(
 			tenantId,
 			workflowId,
@@ -120,7 +120,7 @@ export class DocumentsUp26Service {
 		tenantId: string,
 		input: { documentIds: unknown; provider?: string; actorId?: string },
 	) {
-		if (!Array.isArray(input.documentIds) || input.documentIds.length === 0)
+		if (!Array.isArray(input?.documentIds) || input.documentIds.length === 0)
 			throw new ApiError(
 				"SIGNING_DOCUMENTS_REQUIRED",
 				"Cần ít nhất một chứng từ để ký hàng loạt",
@@ -151,7 +151,10 @@ export class DocumentsUp26Service {
 		const batch: SigningBatch = {
 			id: randomUUID(),
 			tenantId,
-			provider: input.provider?.trim() || "unconfigured",
+			provider:
+				typeof input.provider === "string" && input.provider.trim()
+					? input.provider.trim()
+					: "unconfigured",
 			status: "awaiting-provider",
 			items,
 			createdBy: input.actorId,
@@ -192,14 +195,14 @@ export class DocumentsUp26Service {
 				"Lô ký số đã kết thúc",
 				409,
 			);
-		if (input.results !== undefined && !Array.isArray(input.results)) {
+		if (input?.results !== undefined && !Array.isArray(input.results)) {
 			throw new ApiError(
 				"SIGNING_RESULTS_INVALID",
 				"Kết quả ký số phải là một danh sách",
 				400,
 			);
 		}
-		for (const result of input.results ?? []) {
+		for (const result of input?.results ?? []) {
 			if (!result || typeof result !== "object") continue;
 			const item = batch.items.find(
 				(entry) => entry.documentId === result.documentId,
@@ -226,8 +229,8 @@ export class DocumentsUp26Service {
 		const job: OcrJob = {
 			id: randomUUID(),
 			tenantId,
-			documentType: assertString(input.documentType, "documentType"),
-			imageRef: assertString(input.imageRef, "imageRef"),
+			documentType: assertString(input?.documentType, "documentType"),
+			imageRef: assertString(input?.imageRef, "imageRef"),
 			status: "awaiting-provider",
 			createdAt: Date.now(),
 		};
@@ -260,10 +263,10 @@ export class DocumentsUp26Service {
 				"Yêu cầu OCR đã kết thúc",
 				409,
 			);
-		job.status = input.failed ? "failed" : "completed";
-		job.extractedFields = input.failed
+		job.status = input?.failed ? "failed" : "completed";
+		job.extractedFields = input?.failed
 			? undefined
-			: (input.extractedFields ?? {});
+			: (input?.extractedFields ?? {});
 		job.completedAt = Date.now();
 		this.store.up26Update(tenantId, "ocr-jobs", job);
 		return job;

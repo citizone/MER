@@ -165,7 +165,7 @@ export class ServicesBookingService {
 					filter.active === undefined ||
 					offering.active === filter.active,
 			)
-			.sort((a, b) => a.createdAt - b.createdAt);
+			.sort((a, b) => b.createdAt - a.createdAt);
 		const start = (query.page - 1) * query.pageSize;
 		return paginate(
 			matched.slice(start, start + query.pageSize),

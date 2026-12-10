@@ -6,6 +6,7 @@ import {
 	Param,
 	ParseUUIDPipe,
 	Post,
+	Put,
 	Query,
 	SetMetadata,
 } from "@nestjs/common";
@@ -109,6 +110,21 @@ export class ManufacturingQualityController {
 	) {
 		return {
 			data: this.mrp.createBom(orgId, body, { actorId: body.actorId }),
+		};
+	}
+
+	@Put("boms")
+	@SetMetadata(
+		MANUFACTURING_QUALITY_PERMISSION,
+		"manufacturing-quality.manage",
+	)
+	async upsertBom(
+		@Param("orgId", new ParseUUIDPipe()) orgId: string,
+		@Body()
+		body: { productSku: string; lines: BomLine[]; actorId?: string },
+	) {
+		return {
+			data: this.mrp.upsertBom(orgId, body, { actorId: body.actorId }),
 		};
 	}
 

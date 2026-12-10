@@ -67,7 +67,7 @@ export class InMemoryProductRepository implements ProductRepository {
 					record.sku.toLowerCase().includes(search) ||
 					record.name.toLowerCase().includes(search),
 			)
-			.sort((a, b) => (a.sku < b.sku ? -1 : 1))
+			.sort((a, b) => (b.createdAt ?? 0) - (a.createdAt ?? 0))
 		const start = (query.page - 1) * query.pageSize
 		return paginate(
 			matched.slice(start, start + query.pageSize),
@@ -96,11 +96,15 @@ export class InMemoryProductRepository implements ProductRepository {
 	}
 
 	async create(record: ProductRecord): Promise<ProductRecord> {
+		const now = Date.now()
+		record.createdAt = record.createdAt ?? now
+		record.updatedAt = now
 		this.byId.set(record.id, cloneRecord(record))
 		return record
 	}
 
 	async update(record: ProductRecord): Promise<ProductRecord> {
+		record.updatedAt = Date.now()
 		this.byId.set(record.id, cloneRecord(record))
 		return record
 	}
@@ -115,7 +119,7 @@ export class InMemoryProductRepository implements ProductRepository {
 					variant.tenantId === tenantId &&
 					variant.productId === productId,
 			)
-			.sort((a, b) => (a.sku < b.sku ? -1 : 1))
+			.sort((a, b) => (b.createdAt ?? 0) - (a.createdAt ?? 0))
 			.map(cloneVariant)
 	}
 
@@ -141,11 +145,15 @@ export class InMemoryProductRepository implements ProductRepository {
 	}
 
 	async createVariant(record: ProductVariant): Promise<ProductVariant> {
+		const now = Date.now()
+		record.createdAt = record.createdAt ?? now
+		record.updatedAt = now
 		this.variantsById.set(record.id, cloneVariant(record))
 		return cloneVariant(record)
 	}
 
 	async updateVariant(record: ProductVariant): Promise<ProductVariant> {
+		record.updatedAt = Date.now()
 		this.variantsById.set(record.id, cloneVariant(record))
 		return cloneVariant(record)
 	}

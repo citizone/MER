@@ -160,6 +160,7 @@ export interface RedirectRule {
 }
 
 export interface PathDecision {
+  path: string;
   action: "serve" | "redirect" | "gone" | "not-found";
   statusCode: 200 | 301 | 410 | 404;
   location?: string;
@@ -241,9 +242,11 @@ export interface CwvMeasurement {
 }
 
 export interface CwvBreach {
-  measurement: CwvMeasurement;
-  breaches: string[];
-  [key: string]: unknown;
+  measurementId: string;
+  path: string;
+  pageType: string;
+  detail: string;
+  measuredAt: number;
 }
 
 export interface LinkGraph {
@@ -354,6 +357,7 @@ export interface SitelinkCandidateReport {
 }
 
 export interface SitelinksReadinessReport {
+  domain: string;
   score: number;
   candidates: SitelinkCandidateReport[];
   summary: {
@@ -512,15 +516,7 @@ const base = (orgId: string) => `/orgs/${orgId}/seo`;
 
 export const platformSeoOrgId = (): string => getDefaultOrgId();
 
-async function pageOf<T>(
-  path: string,
-  params: Record<string, unknown> = {}
-): Promise<PageResult<T>> {
-  const page = Number(params.page ?? 1);
-  const pageSize = Number(params.pageSize ?? 20);
-  const data: any = await merGet<any>(path, {
-    params: { ...params, page, pageSize },
-  });
+function toPage<T>(data: any, page: number, pageSize: number): PageResult<T> {
   if (Array.isArray(data)) {
     return { items: data, total: data.length, page, pageSize, totalPages: 1 };
   }
@@ -537,46 +533,83 @@ async function pageOf<T>(
   };
 }
 
-async function listOf<T>(path: string, params: Record<string, unknown> = {}): Promise<T[]> {
-  const data: any = await merGet<any>(path, { params });
+function toList<T>(data: any): T[] {
   return Array.isArray(data) ? data : (data?.items ?? []);
 }
-
-const T0 = 1733500000000;
 
 // ── Settings & domains ─────────────────────────────────────────────────────
 export async function getSeoSettings(orgId: string): Promise<SeoSettings> {
     return merGet<SeoSettings>(`${base(orgId)}/settings`);
 }
 
+export interface SeoDomainInput {
+  domain: string;
+  isPrimary?: boolean;
+  defaultLocale?: string;
+  locales?: string[];
+  gscProperty?: string;
+  ga4PropertyId?: string;
+  extraDisallow?: string[];
+}
+
+export interface UpdateSeoSettingsInput {
+  siteName?: string;
+  titleSeparator?: string;
+  defaultLocale?: string;
+  locales?: string[];
+  domains?: SeoDomainInput[];
+  defaultOgImageUrl?: string;
+  twitterHandle?: string;
+  gateThresholds?: Partial<SeoGateThresholds>;
+}
+
 export async function updateSeoSettings(
   orgId: string,
-  body: Partial<SeoSettings>
+  body: UpdateSeoSettingsInput
 ): Promise<SeoSettings> {
     return merPut<SeoSettings>(`${base(orgId)}/settings`, body);
 }
 
 export async function addSeoDomain(
   orgId: string,
-  body: { domain: string; primary?: boolean }
-): Promise<SeoSettings> {
-    return merPost<SeoSettings>(`${base(orgId)}/settings/domains`, body);
+  body: SeoDomainInput & { primary?: boolean }
+): Promise<SeoDomainConfig> {
+  const { primary, ...rest } = body;
+    return merPost<SeoDomainConfig>(`${base(orgId)}/settings/domains`, {
+    ...rest,
+    isPrimary: body.isPrimary ?? primary,
+  });
 }
 
+/**
+ * Ownership is proven by the DNS TXT record itself; no token is
+ * presented. The optional third argument is accepted for call-site
+ * compatibility and deliberately not sent.
+ */
 export async function verifySeoDomain(
   orgId: string,
   domain: string,
-  presentedToken: string
-): Promise<SeoSettings> {
-    return merPost<SeoSettings>(
-    `${base(orgId)}/settings/domains/${encodeURIComponent(domain)}/verify`,
-    { presentedToken }
+  _presentedToken?: string
+): Promise<SeoDomainConfig> {
+    return merPost<SeoDomainConfig>(
+    `${base(orgId)}/settings/domains/${domain}/verify`,
+    {}
+  );
+}
+
+export async function reissueSeoDomainVerificationToken(
+  orgId: string,
+  domain: string
+): Promise<SeoDomainConfig> {
+    return merPost<SeoDomainConfig>(
+    `${base(orgId)}/settings/domains/${domain}/verification-token`,
+    {}
   );
 }
 
 // ── Metadata ───────────────────────────────────────────────────────────────
 export async function listMetadataTemplates(orgId: string): Promise<MetadataTemplate[]> {
-    return listOf<MetadataTemplate>(`${base(orgId)}/metadata/templates`);
+    return toList<MetadataTemplate>(await merGet<any>(`${base(orgId)}/metadata/templates`));
 }
 
 export async function upsertMetadataTemplate(
@@ -589,7 +622,15 @@ export async function upsertMetadataTemplate(
 
 export async function resolveMetadata(
   orgId: string,
-  body: { pageType: SeoPageType; path: string; domain?: string; locale?: string; entityId?: string }
+  body: {
+    pageType: SeoPageType;
+    path: string;
+    domain?: string;
+    locale?: string;
+    entityType?: string;
+    entityId?: string;
+    vars?: Record<string, string>;
+  }
 ): Promise<ResolvedMetadata> {
     return merPost<ResolvedMetadata>(`${base(orgId)}/metadata/resolve`, body);
 }
@@ -610,9 +651,10 @@ export async function evaluateRendering(
 export async function listEntities(
   orgId: string,
   page = 1,
-  pageSize = 20
+  pageSize = 20,
+  filter: { module?: string; q?: string } = {}
 ): Promise<PageResult<EntitySeoData>> {
-    return pageOf<EntitySeoData>(`${base(orgId)}/entities`, { page, pageSize });
+    return toPage<EntitySeoData>(await merGet<any>(`${base(orgId)}/entities`, { params: { ...filter, page, pageSize } }), page, pageSize);
 }
 
 export async function registerEntity(
@@ -625,16 +667,29 @@ export async function registerEntity(
 export async function listSlugs(
   orgId: string,
   page = 1,
-  pageSize = 20
+  pageSize = 20,
+  filter: { q?: string; status?: "active" | "gone" } = {}
 ): Promise<PageResult<SlugRecord>> {
-    return pageOf<SlugRecord>(`${base(orgId)}/slugs`, { page, pageSize });
+    return toPage<SlugRecord>(await merGet<any>(`${base(orgId)}/slugs`, { params: { ...filter, page, pageSize } }), page, pageSize);
 }
 
 export async function registerSlug(
   orgId: string,
-  body: { path: string; entityType: string; entityId: string; module: string }
+  body: {
+    path?: string;
+    slug?: string;
+    entityType: string;
+    entityId: string;
+    module: string;
+  }
 ): Promise<SlugRecord> {
-    return merPost<SlugRecord>(`${base(orgId)}/slugs`, body);
+  const slug = (body.slug ?? body.path ?? "").replace(/^\/+/, "");
+    return merPost<SlugRecord>(`${base(orgId)}/slugs`, {
+    slug,
+    entityType: body.entityType,
+    entityId: body.entityId,
+    module: body.module,
+  });
 }
 
 export async function markSlugGone(orgId: string, path: string): Promise<SlugRecord> {
@@ -644,9 +699,10 @@ export async function markSlugGone(orgId: string, path: string): Promise<SlugRec
 export async function listRedirects(
   orgId: string,
   page = 1,
-  pageSize = 20
+  pageSize = 20,
+  filter: { q?: string } = {}
 ): Promise<PageResult<RedirectRule>> {
-    return pageOf<RedirectRule>(`${base(orgId)}/redirects`, { page, pageSize });
+    return toPage<RedirectRule>(await merGet<any>(`${base(orgId)}/redirects`, { params: { ...filter, page, pageSize } }), page, pageSize);
 }
 
 export async function createRedirect(
@@ -673,7 +729,8 @@ export async function resolvePath(orgId: string, path: string): Promise<PathDeci
 
 // ── Sitemaps ───────────────────────────────────────────────────────────────
 export async function listSitemapProviders(orgId: string): Promise<SitemapProviderRegistration[]> {
-    return listOf<SitemapProviderRegistration>(`${base(orgId)}/sitemaps/providers`);
+  const data: any = await merGet<any>(`${base(orgId)}/sitemaps/providers`);
+  return Array.isArray(data) ? data : (data?.providers ?? []);
 }
 
 export async function registerSitemapProvider(
@@ -692,15 +749,19 @@ export async function getSitemapIndex(
   });
 }
 
-export async function getRobots(orgId: string, domain?: string): Promise<{ robots: string } | string> {
-    return merGet<any>(`${base(orgId)}/sitemaps/robots`, {
+export async function getRobots(
+  orgId: string,
+  domain?: string
+): Promise<{ robots: string }> {
+  const data: any = await merGet<any>(`${base(orgId)}/sitemaps/robots`, {
     params: domain ? { domain } : {},
   });
+  return { robots: typeof data === "string" ? data : (data?.body ?? data?.robots ?? "") };
 }
 
 // ── Schema / JSON-LD ───────────────────────────────────────────────────────
 export async function listSchemaRegistry(orgId: string): Promise<JsonLdTemplate[]> {
-    return listOf<JsonLdTemplate>(`${base(orgId)}/schema/registry`);
+    return toList<JsonLdTemplate>(await merGet<any>(`${base(orgId)}/schema/registry`));
 }
 
 export async function registerSchemaTemplate(
@@ -738,7 +799,7 @@ export async function updateLocalBusiness(
 
 // ── Core Web Vitals ────────────────────────────────────────────────────────
 export async function listCwvBudgets(orgId: string): Promise<CwvBudget[]> {
-    return listOf<CwvBudget>(`${base(orgId)}/cwv/budgets`);
+    return toList<CwvBudget>(await merGet<any>(`${base(orgId)}/cwv/budgets`));
 }
 
 export async function updateCwvBudget(
@@ -757,7 +818,8 @@ export async function recordCwvMeasurement(
 }
 
 export async function listCwvBreaches(orgId: string): Promise<CwvBreach[]> {
-    return listOf<CwvBreach>(`${base(orgId)}/cwv/breaches`);
+  const data: any = await merGet<any>(`${base(orgId)}/cwv/breaches`);
+  return Array.isArray(data) ? data : (data?.breaches ?? []);
 }
 
 // ── Internal linking ───────────────────────────────────────────────────────
@@ -770,26 +832,39 @@ export async function getLinkSuggestions(
   targetPath: string,
   limit = 5
 ): Promise<LinkSuggestion[]> {
-    return listOf<LinkSuggestion>(`${base(orgId)}/links/suggestions`, {
+  const data: any = await merGet<any>(`${base(orgId)}/links/suggestions`, { params: {
     targetPath,
     limit,
-  });
+  } });
+  return Array.isArray(data) ? data : (data?.suggestions ?? []);
 }
 
 // ── Indexation ─────────────────────────────────────────────────────────────
 export async function listIndexUrls(
   orgId: string,
   page = 1,
-  pageSize = 20
+  pageSize = 20,
+  filter: { q?: string; status?: UrlIndexRecord["indexStatus"] } = {}
 ): Promise<PageResult<UrlIndexRecord>> {
-    return pageOf<UrlIndexRecord>(`${base(orgId)}/indexation/urls`, { page, pageSize });
+    return toPage<UrlIndexRecord>(await merGet<any>(`${base(orgId)}/indexation/urls`, { params: { ...filter, page, pageSize } }), page, pageSize);
 }
 
 export async function registerIndexUrl(
   orgId: string,
   body: { path: string; module?: string }
-): Promise<UrlIndexRecord> {
-    return merPost<UrlIndexRecord>(`${base(orgId)}/indexation/urls`, body);
+): Promise<{ registered: number }> {
+    return merPost<{ registered: number }>(`${base(orgId)}/indexation/urls`, {
+    urls: [body],
+  });
+}
+
+export async function registerIndexUrls(
+  orgId: string,
+  urls: { path: string; module?: string }[]
+): Promise<{ registered: number }> {
+    return merPost<{ registered: number }>(`${base(orgId)}/indexation/urls`, {
+    urls,
+  });
 }
 
 export async function runIndexationCrawl(orgId: string): Promise<Record<string, unknown>> {
@@ -801,20 +876,37 @@ export async function getSearchConsoleStatus(orgId: string): Promise<SearchConso
     return merGet<SearchConsoleStatus>(`${base(orgId)}/search-console/status`);
 }
 
+function defaultSyncWindow(body: { fromDate?: string; toDate?: string }) {
+  const to = body.toDate ?? new Date().toISOString().slice(0, 10);
+  const from =
+    body.fromDate ??
+    new Date(Date.parse(`${to}T00:00:00Z`) - 27 * 86_400_000)
+      .toISOString()
+      .slice(0, 10);
+  return { fromDate: from, toDate: to };
+}
+
 export async function syncSearchConsole(
   orgId: string,
-  body: { domain: string }
-): Promise<Record<string, unknown>> {
-    return merPost<Record<string, unknown>>(`${base(orgId)}/search-console/sync`, body);
+  body: { domain: string; fromDate?: string; toDate?: string }
+): Promise<{ synced: number; domain: string }> {
+    return merPost<{ synced: number; domain: string }>(
+    `${base(orgId)}/search-console/sync`,
+    { domain: body.domain, ...defaultSyncWindow(body) }
+  );
 }
 
 export async function listSearchMetrics(
   orgId: string,
-  domain?: string
+  domain?: string,
+  page = 1,
+  pageSize = 200
 ): Promise<SearchMetricRecord[]> {
-    return listOf<SearchMetricRecord>(`${base(orgId)}/search-console/metrics`, {
+    return toList<SearchMetricRecord>(await merGet<any>(`${base(orgId)}/search-console/metrics`, { params: {
     ...(domain ? { domain } : {}),
-  });
+    page,
+    pageSize,
+  } }));
 }
 
 // ── Audits & gate ──────────────────────────────────────────────────────────
@@ -827,7 +919,7 @@ export async function listSeoAudits(
   page = 1,
   pageSize = 20
 ): Promise<PageResult<SeoAuditRun>> {
-    return pageOf<SeoAuditRun>(`${base(orgId)}/audits`, { page, pageSize });
+    return toPage<SeoAuditRun>(await merGet<any>(`${base(orgId)}/audits`, { params: { page, pageSize } }), page, pageSize);
 }
 
 export async function getSeoAudit(orgId: string, auditId: string): Promise<SeoAuditRun> {
@@ -868,9 +960,10 @@ export async function validateSearchbox(orgId: string): Promise<Record<string, u
 export async function listBranches(
   orgId: string,
   page = 1,
-  pageSize = 20
+  pageSize = 20,
+  filter: { q?: string } = {}
 ): Promise<PageResult<BranchProfile>> {
-    return pageOf<BranchProfile>(`${base(orgId)}/branches`, { page, pageSize });
+    return toPage<BranchProfile>(await merGet<any>(`${base(orgId)}/branches`, { params: { ...filter, page, pageSize } }), page, pageSize);
 }
 
 export async function getBranch(orgId: string, branchId: string): Promise<BranchProfile> {
@@ -898,8 +991,23 @@ export async function syncBranchGbp(
     return merPost<GbpSyncRecord>(`${base(orgId)}/branches/${branchId}/gbp/sync`, {});
 }
 
+export interface BranchGbpStatus {
+  record: GbpSyncRecord;
+  profileHash: string;
+  drifted: boolean;
+  reviewResponseDue: boolean;
+}
+
+export async function getBranchGbpStatus(
+  orgId: string,
+  branchId: string
+): Promise<BranchGbpStatus> {
+    return merGet<BranchGbpStatus>(`${base(orgId)}/branches/${branchId}/gbp`);
+}
+
 export async function getBranchGbp(orgId: string, branchId: string): Promise<GbpSyncRecord> {
-    return merGet<GbpSyncRecord>(`${base(orgId)}/branches/${branchId}/gbp`);
+  const data: any = await merGet<any>(`${base(orgId)}/branches/${branchId}/gbp`);
+  return data?.record ?? data;
 }
 
 export async function markGbpReviewHandled(
@@ -921,19 +1029,42 @@ export async function exportGbp(orgId: string): Promise<Record<string, unknown>>
 }
 
 // ── Batch 14: regions ──────────────────────────────────────────────────────
+export interface RegionPageResult {
+  page: RegionPage;
+  branches?: (BranchProfile & { gbp: GbpSyncRecord | null })[];
+  wordCount: number;
+  duplicateThreshold: number;
+  warnings: {
+    kind: "near-duplicate";
+    regionCode: string;
+    similarity: number;
+    threshold: number;
+  }[];
+}
+
 export async function listRegions(orgId: string): Promise<RegionPage[]> {
-    return listOf<RegionPage>(`${base(orgId)}/regions`);
+  const data: any = await merGet<any>(`${base(orgId)}/regions`);
+  const rows = Array.isArray(data) ? data : (data?.items ?? []);
+  return rows.map((row: any) => row?.page ?? row);
 }
 
 export async function getRegion(orgId: string, regionCode: string): Promise<RegionPage> {
-    return merGet<RegionPage>(`${base(orgId)}/regions/${regionCode}`);
+  const data: any = await merGet<any>(`${base(orgId)}/regions/${regionCode}`);
+  return data?.page ?? data;
 }
 
 export async function createRegion(
   orgId: string,
-  body: Partial<RegionPage> & { regionCode: string; name: string; path: string }
+  body: Partial<RegionPage> & {
+    regionCode: string;
+    name: string;
+    path: string;
+    title: string;
+    description: string;
+  }
 ): Promise<RegionPage> {
-    return merPost<RegionPage>(`${base(orgId)}/regions`, body);
+  const data: any = await merPost<any>(`${base(orgId)}/regions`, body);
+  return data?.page ?? data;
 }
 
 export async function selectRegion(
@@ -952,7 +1083,7 @@ export async function getRegionSelection(
 
 // ── Batch 14: clusters & SERP ──────────────────────────────────────────────
 export async function listClusters(orgId: string): Promise<TopicCluster[]> {
-    return listOf<TopicCluster>(`${base(orgId)}/clusters`);
+    return toList<TopicCluster>(await merGet<any>(`${base(orgId)}/clusters`));
 }
 
 export async function createCluster(
@@ -962,15 +1093,27 @@ export async function createCluster(
     return merPost<TopicCluster>(`${base(orgId)}/clusters`, body);
 }
 
+export interface ClusterEvaluation {
+  cluster: TopicCluster;
+  conflicts: ClusterConflict[];
+  suggestions: LinkSuggestion[];
+}
+
 export async function evaluateCluster(
   orgId: string,
   clusterId: string
-): Promise<{ conflicts: ClusterConflict[] } | ClusterConflict[]> {
-    return merGet<any>(`${base(orgId)}/clusters/${clusterId}/evaluate`);
+): Promise<ClusterEvaluation> {
+    return merGet<ClusterEvaluation>(`${base(orgId)}/clusters/${clusterId}/evaluate`);
 }
 
-export async function syncSerp(orgId: string, body: { domain: string }): Promise<Record<string, unknown>> {
-    return merPost<Record<string, unknown>>(`${base(orgId)}/search-console/serp/sync`, body);
+export async function syncSerp(
+  orgId: string,
+  body: { domain?: string; fromDate?: string; toDate?: string }
+): Promise<Record<string, unknown>> {
+    return merPost<Record<string, unknown>>(
+    `${base(orgId)}/search-console/serp/sync`,
+    { domain: body.domain, ...defaultSyncWindow(body) }
+  );
 }
 
 export async function listSerpRecords(
@@ -979,11 +1122,11 @@ export async function listSerpRecords(
   page = 1,
   pageSize = 20
 ): Promise<PageResult<SerpFeatureRecord>> {
-    return pageOf<SerpFeatureRecord>(`${base(orgId)}/search-console/serp`, {
+    return toPage<SerpFeatureRecord>(await merGet<any>(`${base(orgId)}/search-console/serp`, { params: {
     ...filter,
     page,
     pageSize,
-  });
+  } }), page, pageSize);
 }
 
 export async function getSerpTrends(orgId: string, domain?: string): Promise<SerpTrends> {
@@ -995,8 +1138,99 @@ export async function getSerpTrends(orgId: string, domain?: string): Promise<Ser
 export async function evaluateSerpAlerts(
   orgId: string,
   splitDate: string
-): Promise<{ alerts: SerpFeatureAlert[] } | SerpFeatureAlert[]> {
+): Promise<{ splitDate: string; alerts: SerpFeatureAlert[] }> {
     return merPost<any>(`${base(orgId)}/search-console/serp/alerts/evaluate`, {
     splitDate,
   });
+}
+
+
+// ── Search health (PSEO-UP26) ──────────────────────────────────────────────
+export interface SeoPageHealth {
+  path: string;
+  entityType: string;
+  entityId: string;
+  module: string;
+  pageType: string;
+  indexable: boolean;
+  score: number;
+  grade: "good" | "needs-work" | "poor";
+  issues: Record<string, unknown>[];
+}
+
+export interface SeoHealthReport {
+  generatedAt: number;
+  siteScore: number;
+  pageCount: number;
+  gradeCounts: { good: number; needsWork: number; poor: number };
+  pages: SeoPageHealth[];
+  fixQueue: Record<string, unknown>[];
+}
+
+export async function getSeoPageHealth(
+  orgId: string,
+  fixLimit?: number
+): Promise<SeoHealthReport> {
+    return merGet<SeoHealthReport>(`${base(orgId)}/health/pages`, {
+    params: fixLimit === undefined ? {} : { fixLimit },
+  });
+}
+
+export interface SearchSnapshotRow {
+  path: string;
+  query?: string;
+  position?: number | null;
+  indexed: boolean;
+  impressions?: number;
+  clicks?: number;
+}
+
+export async function importSearchSnapshot(
+  orgId: string,
+  body: {
+    source: string;
+    capturedAt?: number;
+    rankDropThreshold?: number;
+    rows: SearchSnapshotRow[];
+  }
+): Promise<Record<string, unknown>> {
+    return merPost<Record<string, unknown>>(
+    `${base(orgId)}/health/snapshots/import`,
+    body
+  );
+}
+
+export async function listSearchSnapshots(
+  orgId: string,
+  page = 1,
+  pageSize = 20,
+  filter: { path?: string } = {}
+): Promise<PageResult<Record<string, unknown>>> {
+    return toPage<Record<string, unknown>>(await merGet<any>(`${base(orgId)}/health/snapshots`, { params: { ...filter, page, pageSize } }), page, pageSize);
+}
+
+export async function listSearchHealthAlerts(
+  orgId: string,
+  page = 1,
+  pageSize = 20,
+  filter: { status?: string; type?: string } = {}
+): Promise<PageResult<Record<string, unknown>>> {
+    return toPage<Record<string, unknown>>(await merGet<any>(`${base(orgId)}/health/alerts`, { params: { ...filter, page, pageSize } }), page, pageSize);
+}
+
+export async function acknowledgeSearchHealthAlert(
+  orgId: string,
+  alertId: string
+): Promise<Record<string, unknown>> {
+    return merPost<Record<string, unknown>>(
+    `${base(orgId)}/health/alerts/${alertId}/acknowledge`,
+    {}
+  );
+}
+
+export async function provisionSeoPage(
+  orgId: string,
+  body: Record<string, unknown>
+): Promise<Record<string, unknown>> {
+    return merPost<Record<string, unknown>>(`${base(orgId)}/pages/provision`, body);
 }

@@ -153,14 +153,12 @@ const base = (orgId: string) => `/orgs/${orgId}/supplier-portal`;
 export const supplierPortalOrgId = (): string => getDefaultOrgId();
 
 async function pageOf<T>(
-  path: string,
+  dataPromise: Promise<any>,
   params: Record<string, unknown> = {}
 ): Promise<PageResult<T>> {
   const page = Number(params.page ?? 1);
   const pageSize = Number(params.pageSize ?? 20);
-  const data: any = await merGet<any>(path, {
-    params: { ...params, page, pageSize },
-  });
+  const data: any = await dataPromise;
   if (Array.isArray(data)) {
     return { items: data, total: data.length, page, pageSize, totalPages: 1 };
   }
@@ -187,7 +185,11 @@ export async function listAccounts(
   page = 1,
   pageSize = 20
 ): Promise<PageResult<SupplierAccount>> {
-    return pageOf<SupplierAccount>(`${base(orgId)}/accounts`, {
+    return pageOf<SupplierAccount>(merGet<any>(`${base(orgId)}/accounts`, { params: {
+    ...filter,
+    page,
+    pageSize,
+  } }), {
     ...filter,
     page,
     pageSize,
@@ -224,7 +226,12 @@ export async function listOwnPurchaseOrders(
   page = 1,
   pageSize = 20
 ): Promise<PageResult<PurchaseOrder>> {
-    return pageOf<PurchaseOrder>(`${base(orgId)}/purchase-orders`, {
+    return pageOf<PurchaseOrder>(merGet<any>(`${base(orgId)}/purchase-orders`, { params: {
+    userId,
+    ...filter,
+    page,
+    pageSize,
+  } }), {
     userId,
     ...filter,
     page,
@@ -256,7 +263,12 @@ export async function listOwnConfirmations(
   page = 1,
   pageSize = 20
 ): Promise<PageResult<PoConfirmation>> {
-    return pageOf<PoConfirmation>(`${base(orgId)}/confirmations`, {
+    return pageOf<PoConfirmation>(merGet<any>(`${base(orgId)}/confirmations`, { params: {
+    userId,
+    ...filter,
+    page,
+    pageSize,
+  } }), {
     userId,
     ...filter,
     page,
@@ -285,7 +297,12 @@ export async function listOwnAsns(
   page = 1,
   pageSize = 20
 ): Promise<PageResult<AsnNotice>> {
-    return pageOf<AsnNotice>(`${base(orgId)}/asn`, {
+    return pageOf<AsnNotice>(merGet<any>(`${base(orgId)}/asn`, { params: {
+    userId,
+    ...filter,
+    page,
+    pageSize,
+  } }), {
     userId,
     ...filter,
     page,
@@ -305,7 +322,11 @@ export async function listDocuments(
   page = 1,
   pageSize = 20
 ): Promise<PageResult<SupplierDocument>> {
-    return pageOf<SupplierDocument>(`${base(orgId)}/documents`, {
+    return pageOf<SupplierDocument>(merGet<any>(`${base(orgId)}/documents`, { params: {
+    ...filter,
+    page,
+    pageSize,
+  } }), {
     ...filter,
     page,
     pageSize,
@@ -353,7 +374,11 @@ export async function listOwnNotifications(
   page = 1,
   pageSize = 20
 ): Promise<PageResult<SupplierNotification>> {
-    return pageOf<SupplierNotification>(`${base(orgId)}/notifications`, {
+    return pageOf<SupplierNotification>(merGet<any>(`${base(orgId)}/notifications`, { params: {
+    userId,
+    page,
+    pageSize,
+  } }), {
     userId,
     page,
     pageSize,

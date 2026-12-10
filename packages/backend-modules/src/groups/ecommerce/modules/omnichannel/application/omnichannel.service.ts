@@ -229,7 +229,7 @@ export class OmnichannelService {
 			id: randomUUID(),
 			tenantId: tenantId.trim().toLowerCase(),
 			type: input.type,
-			name: assertNonEmptyString(input.name, "name"),
+			name: assertNonEmptyString(input.name, "name", { maxLength: 255 }),
 			warehouseId: input.warehouseId,
 			stockBuffer,
 			active: true,
@@ -325,7 +325,7 @@ export class OmnichannelService {
 			...channel,
 			name:
 				patch.name !== undefined
-					? assertNonEmptyString(patch.name, "name")
+					? assertNonEmptyString(patch.name, "name", { maxLength: 255 })
 					: channel.name,
 			warehouseId: patch.warehouseId ?? channel.warehouseId,
 			stockBuffer: patch.stockBuffer ?? channel.stockBuffer,
@@ -404,6 +404,9 @@ export class OmnichannelService {
 			);
 		}
 		const lines: ImportedOrderLine[] = input.lines.map((line) => {
+			if (!line || typeof line !== "object") {
+				throw new ApiError("INVALID_LINE", "Each order line must be an object", 400);
+			}
 			if (!Number.isInteger(line.quantity) || line.quantity <= 0) {
 				throw new ApiError(
 					"INVALID_QUANTITY",

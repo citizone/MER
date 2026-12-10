@@ -153,15 +153,7 @@ const base = (orgId: string) => `/orgs/${orgId}/support`;
 
 export const supportOrgId = (): string => getDefaultOrgId();
 
-async function pageOf<T>(
-  path: string,
-  params: Record<string, unknown> = {}
-): Promise<PageResult<T>> {
-  const page = Number(params.page ?? 1);
-  const pageSize = Number(params.pageSize ?? 20);
-  const data: any = await merGet<any>(path, {
-    params: { ...params, page, pageSize },
-  });
+function pageResult<T>(data: any, page: number, pageSize: number): PageResult<T> {
   if (Array.isArray(data)) {
     return { items: data, total: data.length, page, pageSize, totalPages: 1 };
   }
@@ -185,7 +177,8 @@ export async function listCenters(
   page = 1,
   pageSize = 20
 ): Promise<PageResult<WarrantyCenter>> {
-    return pageOf<WarrantyCenter>(`${base(orgId)}/centers`, { page, pageSize });
+    const data: any = await merGet<any>(`${base(orgId)}/centers`, { params: { page, pageSize } });
+    return pageResult<WarrantyCenter>(data, page, pageSize);
 }
 
 export async function createCenter(
@@ -214,7 +207,8 @@ export async function listSerials(
   page = 1,
   pageSize = 20
 ): Promise<PageResult<SerialRecord>> {
-    return pageOf<SerialRecord>(`${base(orgId)}/serials`, { ...filter, page, pageSize });
+    const data: any = await merGet<any>(`${base(orgId)}/serials`, { params: { ...filter, page, pageSize } });
+    return pageResult<SerialRecord>(data, page, pageSize);
 }
 
 
@@ -251,8 +245,9 @@ export async function lookupSerial(
   serial: string,
   at?: number
 ): Promise<WarrantyLookup> {
+    const encodedSerial = encodeURIComponent(serial);
     return merGet<WarrantyLookup>(
-    `${base(orgId)}/lookup/${encodeURIComponent(serial)}`,
+    `${base(orgId)}/lookup/${encodedSerial}`,
     { params: at ? { at } : {} }
   );
 }
@@ -264,11 +259,12 @@ export async function listPacks(
   page = 1,
   pageSize = 20
 ): Promise<PageResult<ExtendedWarrantyPack>> {
-    return pageOf<ExtendedWarrantyPack>(`${base(orgId)}/packs`, {
+    const data: any = await merGet<any>(`${base(orgId)}/packs`, { params: {
     ...filter,
     page,
     pageSize,
-  });
+  } });
+    return pageResult<ExtendedWarrantyPack>(data, page, pageSize);
 }
 
 export async function sellExtendedWarranty(
@@ -304,7 +300,8 @@ export async function listClaims(
   page = 1,
   pageSize = 20
 ): Promise<PageResult<WarrantyClaim>> {
-    return pageOf<WarrantyClaim>(`${base(orgId)}/claims`, { ...filter, page, pageSize });
+    const data: any = await merGet<any>(`${base(orgId)}/claims`, { params: { ...filter, page, pageSize } });
+    return pageResult<WarrantyClaim>(data, page, pageSize);
 }
 
 export async function createClaim(
@@ -371,7 +368,8 @@ export async function listTickets(
   page = 1,
   pageSize = 20
 ): Promise<PageResult<SupportTicket>> {
-    return pageOf<SupportTicket>(`${base(orgId)}/tickets`, { ...filter, page, pageSize });
+    const data: any = await merGet<any>(`${base(orgId)}/tickets`, { params: { ...filter, page, pageSize } });
+    return pageResult<SupportTicket>(data, page, pageSize);
 }
 
 export async function createTicketFromConversation(

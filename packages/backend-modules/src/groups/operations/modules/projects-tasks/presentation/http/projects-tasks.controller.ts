@@ -77,7 +77,7 @@ export class ProjectsTasksController {
 	) {
 		return {
 			data: this.projects.createProject(orgId, body, {
-				actorId: body.actorId,
+				actorId: body?.actorId,
 			}),
 		};
 	}
@@ -138,8 +138,8 @@ export class ProjectsTasksController {
 	) {
 		return {
 			data: this.projects.setTaskStatus(orgId, taskId, body.status, {
-				actorId: body.actorId,
-				correlationId: body.correlationId,
+				actorId: body?.actorId,
+				correlationId: body?.correlationId,
 			}),
 		};
 	}
@@ -153,7 +153,7 @@ export class ProjectsTasksController {
 	) {
 		return {
 			data: this.projects.logTime(orgId, taskId, body, {
-				actorId: body.actorId,
+				actorId: body?.actorId,
 			}),
 		};
 	}
@@ -189,7 +189,7 @@ export class ProjectsTasksController {
 	) {
 		return {
 			data: this.projects.createProjectTemplate(orgId, body, {
-				actorId: body.actorId,
+				actorId: body?.actorId,
 			}),
 		};
 	}
@@ -238,7 +238,7 @@ export class ProjectsTasksController {
 				templateId,
 				body,
 				{
-					actorId: body.actorId,
+					actorId: body?.actorId,
 				},
 			),
 		};
@@ -261,7 +261,7 @@ export class ProjectsTasksController {
 	) {
 		return {
 			data: this.projects.startTaskTimer(orgId, taskId, body, {
-				actorId: body.actorId,
+				actorId: body?.actorId,
 			}),
 		};
 	}
@@ -303,7 +303,7 @@ export class ProjectsTasksController {
 	) {
 		return {
 			data: this.projects.autoAssignProjectTasks(orgId, projectId, body, {
-				actorId: body.actorId,
+				actorId: body?.actorId,
 			}),
 		};
 	}
@@ -398,7 +398,7 @@ export class ProjectsTasksController {
 	) {
 		return {
 			data: this.projects.createMilestone(orgId, projectId, body, {
-				actorId: body.actorId,
+				actorId: body?.actorId,
 			}),
 		};
 	}
@@ -419,7 +419,7 @@ export class ProjectsTasksController {
 		@Param("projectId", new ParseUUIDPipe()) projectId: string,
 		@Param("milestoneId", new ParseUUIDPipe()) milestoneId: string,
 	) {
-		return { data: this.projects.completeMilestone(orgId, milestoneId) };
+		return { data: this.projects.completeMilestone(orgId, projectId, milestoneId) };
 	}
 
 	@Post(":projectId/tasks")
@@ -431,7 +431,7 @@ export class ProjectsTasksController {
 	) {
 		return {
 			data: this.projects.createTask(orgId, projectId, body, {
-				actorId: body.actorId,
+				actorId: body?.actorId,
 			}),
 		};
 	}

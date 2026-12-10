@@ -60,7 +60,7 @@ export class StrategyOkrController {
 	) {
 		return {
 			data: this.okr.createObjective(orgId, body, {
-				actorId: body.actorId,
+				actorId: body?.actorId,
 			}),
 		};
 	}
@@ -109,7 +109,7 @@ export class StrategyOkrController {
 	) {
 		return {
 			data: this.okr.updateObjective(orgId, objectiveId, body, {
-				actorId: body.actorId,
+				actorId: body?.actorId,
 			}),
 		};
 	}
@@ -145,7 +145,7 @@ export class StrategyOkrController {
 	) {
 		return {
 			data: this.okr.createKeyResult(orgId, objectiveId, body, {
-				actorId: body.actorId,
+				actorId: body?.actorId,
 			}),
 		};
 	}
@@ -176,7 +176,7 @@ export class StrategyOkrController {
 	) {
 		return {
 			data: this.okr.updateKeyResult(orgId, keyResultId, body, {
-				actorId: body.actorId,
+				actorId: body?.actorId,
 			}),
 		};
 	}
@@ -196,7 +196,7 @@ export class StrategyOkrController {
 	) {
 		return {
 			data: this.okr.recordCheckIn(orgId, keyResultId, body, {
-				actorId: body.actorId,
+				actorId: body?.actorId,
 			}),
 		};
 	}
@@ -240,7 +240,7 @@ export class StrategyOkrController {
 	) {
 		return {
 			data: this.okr.createInitiative(orgId, objectiveId, body, {
-				actorId: body.actorId,
+				actorId: body?.actorId,
 			}),
 		};
 	}
@@ -273,7 +273,7 @@ export class StrategyOkrController {
 	) {
 		return {
 			data: this.okr.createDecision(orgId, body, {
-				actorId: body.actorId,
+				actorId: body?.actorId,
 			}),
 		};
 	}
@@ -302,7 +302,7 @@ export class StrategyOkrController {
 	) {
 		return {
 			data: this.okr.reviewDecision(orgId, decisionId, body, {
-				actorId: body.actorId,
+				actorId: body?.actorId,
 			}),
 		};
 	}
@@ -311,7 +311,7 @@ export class StrategyOkrController {
 	@SetMetadata(STRATEGY_OKR_PERMISSION, "okr.act")
 	async kpiSync(@Param("orgId", new ParseUUIDPipe()) orgId: string,
 		@Body() body: { metrics: { metricKey: string; value: number }[]; confidence?: number } & ActorBody) {
-		return { data: this.okr.syncKeyResultsFromKpis(orgId, body, { actorId: body.actorId }) };
+		return { data: this.okr.syncKeyResultsFromKpis(orgId, body, { actorId: body?.actorId }) };
 	}
 
 	@Post("scenarios/simulate")

@@ -1,10 +1,12 @@
 import {
 	Body,
 	Controller,
+	Delete,
 	Get,
 	Inject,
 	Param,
 	ParseUUIDPipe,
+	Patch,
 	Post,
 	Put,
 	Query,
@@ -12,7 +14,12 @@ import {
 } from "@nestjs/common";
 import { ApiError } from "@mer/backend-platform";
 import { ProductSeoService } from "../../application/product-seo.service";
-import type { StorefrontConfig } from "../../application/product-seo.service";
+import type {
+	CategoryInput,
+	PublishProductInput,
+	StorefrontConfig,
+	TagInput,
+} from "../../application/product-seo.service";
 import {
 	PRODUCT_SEO_MANAGE,
 	PRODUCT_SEO_PERMISSION,
@@ -33,6 +40,25 @@ export class AdminSeoController {
 	constructor(
 		@Inject(ProductSeoService) private readonly seo: ProductSeoService,
 	) {}
+
+	/** Admin publish form: create/re-publish a storefront projection. */
+	@Post("products/publish")
+	@SetMetadata(PRODUCT_SEO_PERMISSION, PRODUCT_SEO_MANAGE)
+	async publishNew(
+		@Param("orgId", new ParseUUIDPipe()) orgId: string,
+		@Body() body: PublishProductInput,
+	) {
+		return { data: this.seo.createPublishedProduct(orgId, body) };
+	}
+
+	@Get("products/:productId")
+	@SetMetadata(PRODUCT_SEO_PERMISSION, PRODUCT_SEO_READ)
+	async getProduct(
+		@Param("orgId", new ParseUUIDPipe()) orgId: string,
+		@Param("productId") productId: string,
+	) {
+		return { data: this.seo.getPublishedProduct(orgId, productId) };
+	}
 
 	@Post("products/:productId/publish")
 	@SetMetadata(PRODUCT_SEO_PERMISSION, PRODUCT_SEO_MANAGE)
@@ -60,7 +86,7 @@ export class AdminSeoController {
 		@Body() body: { slug: string },
 	) {
 		return {
-			data: this.seo.renameProductSlug(orgId, productId, body.slug),
+			data: this.seo.renameProductSlug(orgId, productId, body?.slug),
 		};
 	}
 
@@ -100,6 +126,79 @@ export class AdminSeoController {
 	async listTags(@Param("orgId", new ParseUUIDPipe()) orgId: string) {
 		return { data: this.seo.listTagsOverview(orgId) };
 	}
+	@Post("categories")
+	@SetMetadata(PRODUCT_SEO_PERMISSION, PRODUCT_SEO_MANAGE)
+	async createCategory(
+		@Param("orgId", new ParseUUIDPipe()) orgId: string,
+		@Body() body: CategoryInput,
+	) {
+		return { data: this.seo.createCategory(orgId, body) };
+	}
+
+	@Patch("categories/:categoryId")
+	@SetMetadata(PRODUCT_SEO_PERMISSION, PRODUCT_SEO_MANAGE)
+	async updateCategory(
+		@Param("orgId", new ParseUUIDPipe()) orgId: string,
+		@Param("categoryId") categoryId: string,
+		@Body() body: CategoryInput,
+	) {
+		return { data: this.seo.updateCategory(orgId, categoryId, body) };
+	}
+
+	@Delete("categories/:categoryId")
+	@SetMetadata(PRODUCT_SEO_PERMISSION, PRODUCT_SEO_MANAGE)
+	async deleteCategory(
+		@Param("orgId", new ParseUUIDPipe()) orgId: string,
+		@Param("categoryId") categoryId: string,
+	) {
+		this.seo.deleteCategory(orgId, categoryId);
+		return { data: { deleted: true } };
+	}
+
+	@Post("tags")
+	@SetMetadata(PRODUCT_SEO_PERMISSION, PRODUCT_SEO_MANAGE)
+	async createTag(
+		@Param("orgId", new ParseUUIDPipe()) orgId: string,
+		@Body() body: TagInput,
+	) {
+		return { data: this.seo.createTag(orgId, body) };
+	}
+
+	@Get("tags/:tagId")
+	@SetMetadata(PRODUCT_SEO_PERMISSION, PRODUCT_SEO_READ)
+	async getTag(
+		@Param("orgId", new ParseUUIDPipe()) orgId: string,
+		@Param("tagId") tagId: string,
+	) {
+		return { data: this.seo.getTagOverview(orgId, tagId) };
+	}
+
+	@Patch("tags/:tagId")
+	@SetMetadata(PRODUCT_SEO_PERMISSION, PRODUCT_SEO_MANAGE)
+	async updateTag(
+		@Param("orgId", new ParseUUIDPipe()) orgId: string,
+		@Param("tagId") tagId: string,
+		@Body() body: TagInput,
+	) {
+		return { data: this.seo.updateTag(orgId, tagId, body) };
+	}
+
+	@Delete("tags/:tagId")
+	@SetMetadata(PRODUCT_SEO_PERMISSION, PRODUCT_SEO_MANAGE)
+	async deleteTag(
+		@Param("orgId", new ParseUUIDPipe()) orgId: string,
+		@Param("tagId") tagId: string,
+	) {
+		this.seo.deleteTag(orgId, tagId);
+		return { data: { deleted: true } };
+	}
+
+	@Get("storefronts")
+	@SetMetadata(PRODUCT_SEO_PERMISSION, PRODUCT_SEO_READ)
+	async listStorefronts(@Param("orgId", new ParseUUIDPipe()) orgId: string) {
+		return { data: this.seo.listStorefronts(orgId) };
+	}
+
 	@Post("storefronts")
 	@SetMetadata(PRODUCT_SEO_PERMISSION, PRODUCT_SEO_MANAGE)
 	async registerStorefront(

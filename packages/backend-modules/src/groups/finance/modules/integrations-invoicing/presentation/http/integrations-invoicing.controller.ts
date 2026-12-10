@@ -32,10 +32,7 @@ export class IntegrationsInvoicingController {
 	) {}
 
 	@Post("providers")
-	@SetMetadata(
-		INTEGRATIONS_INVOICING_PERMISSION,
-		"integrations-invoicing.manage",
-	)
+	@SetMetadata(INTEGRATIONS_INVOICING_PERMISSION, "integrations-invoicing.manage")
 	async createProvider(
 		@Param("orgId", new ParseUUIDPipe()) orgId: string,
 		@Body()
@@ -55,10 +52,7 @@ export class IntegrationsInvoicingController {
 	}
 
 	@Get("providers")
-	@SetMetadata(
-		INTEGRATIONS_INVOICING_PERMISSION,
-		"integrations-invoicing.read",
-	)
+	@SetMetadata(INTEGRATIONS_INVOICING_PERMISSION, "integrations-invoicing.read")
 	async listProviders(
 		@Param("orgId", new ParseUUIDPipe()) orgId: string,
 		@Query("kind") kind?: ProviderKind,
@@ -75,10 +69,7 @@ export class IntegrationsInvoicingController {
 	}
 
 	@Patch("providers/:providerId")
-	@SetMetadata(
-		INTEGRATIONS_INVOICING_PERMISSION,
-		"integrations-invoicing.manage",
-	)
+	@SetMetadata(INTEGRATIONS_INVOICING_PERMISSION, "integrations-invoicing.manage")
 	async updateProvider(
 		@Param("orgId", new ParseUUIDPipe()) orgId: string,
 		@Param("providerId", new ParseUUIDPipe()) providerId: string,
@@ -98,10 +89,7 @@ export class IntegrationsInvoicingController {
 	}
 
 	@Post("payments")
-	@SetMetadata(
-		INTEGRATIONS_INVOICING_PERMISSION,
-		"integrations-invoicing.manage",
-	)
+	@SetMetadata(INTEGRATIONS_INVOICING_PERMISSION, "integrations-invoicing.manage")
 	async createPayment(
 		@Param("orgId", new ParseUUIDPipe()) orgId: string,
 		@Body()
@@ -123,10 +111,7 @@ export class IntegrationsInvoicingController {
 	}
 
 	@Get("payments")
-	@SetMetadata(
-		INTEGRATIONS_INVOICING_PERMISSION,
-		"integrations-invoicing.read",
-	)
+	@SetMetadata(INTEGRATIONS_INVOICING_PERMISSION, "integrations-invoicing.read")
 	async listPayments(
 		@Param("orgId", new ParseUUIDPipe()) orgId: string,
 		@Query("provider") provider?: string,
@@ -155,10 +140,7 @@ export class IntegrationsInvoicingController {
 	}
 
 	@Get("payments/:transactionId")
-	@SetMetadata(
-		INTEGRATIONS_INVOICING_PERMISSION,
-		"integrations-invoicing.read",
-	)
+	@SetMetadata(INTEGRATIONS_INVOICING_PERMISSION, "integrations-invoicing.read")
 	async getPayment(
 		@Param("orgId", new ParseUUIDPipe()) orgId: string,
 		@Param("transactionId", new ParseUUIDPipe()) transactionId: string,
@@ -167,10 +149,7 @@ export class IntegrationsInvoicingController {
 	}
 
 	@Post("payments/:transactionId/succeed")
-	@SetMetadata(
-		INTEGRATIONS_INVOICING_PERMISSION,
-		"integrations-invoicing.manage",
-	)
+	@SetMetadata(INTEGRATIONS_INVOICING_PERMISSION, "integrations-invoicing.manage")
 	async markPaymentSucceeded(
 		@Param("orgId", new ParseUUIDPipe()) orgId: string,
 		@Param("transactionId", new ParseUUIDPipe()) transactionId: string,
@@ -184,10 +163,7 @@ export class IntegrationsInvoicingController {
 	}
 
 	@Post("payments/:transactionId/fail")
-	@SetMetadata(
-		INTEGRATIONS_INVOICING_PERMISSION,
-		"integrations-invoicing.manage",
-	)
+	@SetMetadata(INTEGRATIONS_INVOICING_PERMISSION, "integrations-invoicing.manage")
 	async markPaymentFailed(
 		@Param("orgId", new ParseUUIDPipe()) orgId: string,
 		@Param("transactionId", new ParseUUIDPipe()) transactionId: string,
@@ -206,10 +182,7 @@ export class IntegrationsInvoicingController {
 	}
 
 	@Post("payments/:transactionId/refund")
-	@SetMetadata(
-		INTEGRATIONS_INVOICING_PERMISSION,
-		"integrations-invoicing.manage",
-	)
+	@SetMetadata(INTEGRATIONS_INVOICING_PERMISSION, "integrations-invoicing.manage")
 	async refundPayment(
 		@Param("orgId", new ParseUUIDPipe()) orgId: string,
 		@Param("transactionId", new ParseUUIDPipe()) transactionId: string,
@@ -223,10 +196,7 @@ export class IntegrationsInvoicingController {
 	}
 
 	@Post("payments/reconcile")
-	@SetMetadata(
-		INTEGRATIONS_INVOICING_PERMISSION,
-		"integrations-invoicing.read",
-	)
+	@SetMetadata(INTEGRATIONS_INVOICING_PERMISSION, "integrations-invoicing.read")
 	async reconcileProvider(
 		@Param("orgId", new ParseUUIDPipe()) orgId: string,
 		@Body() body: { provider: string; lines: ProviderStatementLine[] },
@@ -241,10 +211,7 @@ export class IntegrationsInvoicingController {
 	}
 
 	@Post("einvoices")
-	@SetMetadata(
-		INTEGRATIONS_INVOICING_PERMISSION,
-		"integrations-invoicing.manage",
-	)
+	@SetMetadata(INTEGRATIONS_INVOICING_PERMISSION, "integrations-invoicing.manage")
 	async createEInvoiceDraft(
 		@Param("orgId", new ParseUUIDPipe()) orgId: string,
 		@Body()
@@ -268,10 +235,7 @@ export class IntegrationsInvoicingController {
 	}
 
 	@Get("einvoices")
-	@SetMetadata(
-		INTEGRATIONS_INVOICING_PERMISSION,
-		"integrations-invoicing.read",
-	)
+	@SetMetadata(INTEGRATIONS_INVOICING_PERMISSION, "integrations-invoicing.read")
 	async listEInvoices(
 		@Param("orgId", new ParseUUIDPipe()) orgId: string,
 		@Query("status") status?: string,
@@ -298,10 +262,7 @@ export class IntegrationsInvoicingController {
 	}
 
 	@Get("einvoices/by-number/:number")
-	@SetMetadata(
-		INTEGRATIONS_INVOICING_PERMISSION,
-		"integrations-invoicing.read",
-	)
+	@SetMetadata(INTEGRATIONS_INVOICING_PERMISSION, "integrations-invoicing.read")
 	async getEInvoiceByNumber(
 		@Param("orgId", new ParseUUIDPipe()) orgId: string,
 		@Param("number") number: string,
@@ -310,10 +271,7 @@ export class IntegrationsInvoicingController {
 	}
 
 	@Get("einvoices/:einvoiceId")
-	@SetMetadata(
-		INTEGRATIONS_INVOICING_PERMISSION,
-		"integrations-invoicing.read",
-	)
+	@SetMetadata(INTEGRATIONS_INVOICING_PERMISSION, "integrations-invoicing.read")
 	async getEInvoice(
 		@Param("orgId", new ParseUUIDPipe()) orgId: string,
 		@Param("einvoiceId", new ParseUUIDPipe()) einvoiceId: string,
@@ -322,10 +280,7 @@ export class IntegrationsInvoicingController {
 	}
 
 	@Post("einvoices/:einvoiceId/issue")
-	@SetMetadata(
-		INTEGRATIONS_INVOICING_PERMISSION,
-		"integrations-invoicing.manage",
-	)
+	@SetMetadata(INTEGRATIONS_INVOICING_PERMISSION, "integrations-invoicing.manage")
 	async issueEInvoice(
 		@Param("orgId", new ParseUUIDPipe()) orgId: string,
 		@Param("einvoiceId", new ParseUUIDPipe()) einvoiceId: string,
@@ -339,10 +294,7 @@ export class IntegrationsInvoicingController {
 	}
 
 	@Post("einvoices/:einvoiceId/cancel")
-	@SetMetadata(
-		INTEGRATIONS_INVOICING_PERMISSION,
-		"integrations-invoicing.manage",
-	)
+	@SetMetadata(INTEGRATIONS_INVOICING_PERMISSION, "integrations-invoicing.manage")
 	async cancelEInvoice(
 		@Param("orgId", new ParseUUIDPipe()) orgId: string,
 		@Param("einvoiceId", new ParseUUIDPipe()) einvoiceId: string,
@@ -356,10 +308,7 @@ export class IntegrationsInvoicingController {
 	}
 
 	@Post("einvoices/:einvoiceId/replace")
-	@SetMetadata(
-		INTEGRATIONS_INVOICING_PERMISSION,
-		"integrations-invoicing.manage",
-	)
+	@SetMetadata(INTEGRATIONS_INVOICING_PERMISSION, "integrations-invoicing.manage")
 	async replaceEInvoice(
 		@Param("orgId", new ParseUUIDPipe()) orgId: string,
 		@Param("einvoiceId", new ParseUUIDPipe()) einvoiceId: string,
@@ -375,10 +324,7 @@ export class IntegrationsInvoicingController {
 	// ── EINV-CASHREG-01: cash registers (Phase-2 Batch 10) ──────────
 
 	@Post("cash-registers")
-	@SetMetadata(
-		INTEGRATIONS_INVOICING_PERMISSION,
-		"integrations-invoicing.manage",
-	)
+	@SetMetadata(INTEGRATIONS_INVOICING_PERMISSION, "integrations-invoicing.manage")
 	async createCashRegister(
 		@Param("orgId", new ParseUUIDPipe()) orgId: string,
 		@Body()
@@ -401,10 +347,7 @@ export class IntegrationsInvoicingController {
 	}
 
 	@Get("cash-registers")
-	@SetMetadata(
-		INTEGRATIONS_INVOICING_PERMISSION,
-		"integrations-invoicing.read",
-	)
+	@SetMetadata(INTEGRATIONS_INVOICING_PERMISSION, "integrations-invoicing.read")
 	async listCashRegisters(
 		@Param("orgId", new ParseUUIDPipe()) orgId: string,
 		@Query("status") status?: string,
@@ -420,10 +363,7 @@ export class IntegrationsInvoicingController {
 	}
 
 	@Get("cash-registers/:registerId")
-	@SetMetadata(
-		INTEGRATIONS_INVOICING_PERMISSION,
-		"integrations-invoicing.read",
-	)
+	@SetMetadata(INTEGRATIONS_INVOICING_PERMISSION, "integrations-invoicing.read")
 	async getCashRegister(
 		@Param("orgId", new ParseUUIDPipe()) orgId: string,
 		@Param("registerId", new ParseUUIDPipe()) registerId: string,
@@ -432,10 +372,7 @@ export class IntegrationsInvoicingController {
 	}
 
 	@Patch("cash-registers/:registerId")
-	@SetMetadata(
-		INTEGRATIONS_INVOICING_PERMISSION,
-		"integrations-invoicing.manage",
-	)
+	@SetMetadata(INTEGRATIONS_INVOICING_PERMISSION, "integrations-invoicing.manage")
 	async updateCashRegister(
 		@Param("orgId", new ParseUUIDPipe()) orgId: string,
 		@Param("registerId", new ParseUUIDPipe()) registerId: string,
@@ -463,10 +400,7 @@ export class IntegrationsInvoicingController {
 	}
 
 	@Post("cash-registers/:registerId/transmission-batches")
-	@SetMetadata(
-		INTEGRATIONS_INVOICING_PERMISSION,
-		"integrations-invoicing.manage",
-	)
+	@SetMetadata(INTEGRATIONS_INVOICING_PERMISSION, "integrations-invoicing.manage")
 	async createCashRegisterBatch(
 		@Param("orgId", new ParseUUIDPipe()) orgId: string,
 		@Param("registerId", new ParseUUIDPipe()) registerId: string,
@@ -492,10 +426,7 @@ export class IntegrationsInvoicingController {
 	}
 
 	@Get("cash-registers/:registerId/transmission-batches")
-	@SetMetadata(
-		INTEGRATIONS_INVOICING_PERMISSION,
-		"integrations-invoicing.read",
-	)
+	@SetMetadata(INTEGRATIONS_INVOICING_PERMISSION, "integrations-invoicing.read")
 	async listCashRegisterBatches(
 		@Param("orgId", new ParseUUIDPipe()) orgId: string,
 		@Param("registerId", new ParseUUIDPipe()) registerId: string,
@@ -506,10 +437,7 @@ export class IntegrationsInvoicingController {
 	}
 
 	@Get("cash-registers/:registerId/transmission-batches/:batchId")
-	@SetMetadata(
-		INTEGRATIONS_INVOICING_PERMISSION,
-		"integrations-invoicing.read",
-	)
+	@SetMetadata(INTEGRATIONS_INVOICING_PERMISSION, "integrations-invoicing.read")
 	async getCashRegisterBatch(
 		@Param("orgId", new ParseUUIDPipe()) orgId: string,
 		@Param("registerId", new ParseUUIDPipe()) registerId: string,
@@ -526,10 +454,7 @@ export class IntegrationsInvoicingController {
 
 	/** INT-UP26: per-provider/register integration health summary. */
 	@Get("health")
-	@SetMetadata(
-		INTEGRATIONS_INVOICING_PERMISSION,
-		"integrations-invoicing.read",
-	)
+	@SetMetadata(INTEGRATIONS_INVOICING_PERMISSION, "integrations-invoicing.read")
 	async integrationHealth(
 		@Param("orgId", new ParseUUIDPipe()) orgId: string,
 	) {
@@ -537,10 +462,7 @@ export class IntegrationsInvoicingController {
 	}
 
 	@Post("cash-registers/:registerId/transmission-batches/:batchId/retry")
-	@SetMetadata(
-		INTEGRATIONS_INVOICING_PERMISSION,
-		"integrations-invoicing.manage",
-	)
+	@SetMetadata(INTEGRATIONS_INVOICING_PERMISSION, "integrations-invoicing.manage")
 	async retryCashRegisterBatch(
 		@Param("orgId", new ParseUUIDPipe()) orgId: string,
 		@Param("registerId", new ParseUUIDPipe()) registerId: string,

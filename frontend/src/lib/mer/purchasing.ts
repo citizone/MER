@@ -112,14 +112,12 @@ const base = (orgId: string) => `/orgs/${orgId}/purchasing`;
 export const purOrgId = (): string => getDefaultOrgId();
 
 async function pageOf<T>(
-  path: string,
+  dataPromise: Promise<any>,
   params: Record<string, unknown> = {}
 ): Promise<PageResult<T>> {
   const page = Number(params.page ?? 1);
   const pageSize = Number(params.pageSize ?? 20);
-  const data: any = await merGet<any>(path, {
-    params: { ...params, page, pageSize },
-  });
+  const data: any = await dataPromise;
   if (Array.isArray(data)) {
     return { items: data, total: data.length, page, pageSize, totalPages: 1 };
   }
@@ -156,7 +154,11 @@ export async function listSuppliers(
   page = 1,
   pageSize = 20
 ): Promise<PageResult<Supplier>> {
-  return pageOf<Supplier>(`${base(orgId)}/suppliers`, {
+  return pageOf<Supplier>(merGet<any>(`${base(orgId)}/suppliers`, { params: {
+    ...filter,
+    page,
+    pageSize,
+  } }), {
     ...filter,
     page,
     pageSize,
@@ -212,7 +214,11 @@ export async function listOrders(
   page = 1,
   pageSize = 20
 ): Promise<PageResult<PurchaseOrder>> {
-  return pageOf<PurchaseOrder>(`${base(orgId)}/orders`, {
+  return pageOf<PurchaseOrder>(merGet<any>(`${base(orgId)}/orders`, { params: {
+    ...filter,
+    page,
+    pageSize,
+  } }), {
     ...filter,
     page,
     pageSize,
@@ -271,9 +277,10 @@ export async function receiveGoods(
   orderId: string,
   lines: { sku: string; quantity: number }[]
 ): Promise<GoodsReceipt> {
-  return merPost<GoodsReceipt>(`${base(orgId)}/orders/${orderId}/receipts`, {
+  const data: any = await merPost<any>(`${base(orgId)}/orders/${orderId}/receipts`, {
     lines,
   });
+  return (data?.receipt ?? data) as GoodsReceipt;
 }
 
 export async function listReceipts(
@@ -282,7 +289,11 @@ export async function listReceipts(
   page = 1,
   pageSize = 20
 ): Promise<PageResult<GoodsReceipt>> {
-  return pageOf<GoodsReceipt>(`${base(orgId)}/receipts`, {
+  return pageOf<GoodsReceipt>(merGet<any>(`${base(orgId)}/receipts`, { params: {
+    ...filter,
+    page,
+    pageSize,
+  } }), {
     ...filter,
     page,
     pageSize,
@@ -303,7 +314,11 @@ export async function listDraftReceipts(
   page = 1,
   pageSize = 20
 ): Promise<PageResult<DraftGoodsReceipt>> {
-  return pageOf<DraftGoodsReceipt>(`${base(orgId)}/draft-receipts`, {
+  return pageOf<DraftGoodsReceipt>(merGet<any>(`${base(orgId)}/draft-receipts`, { params: {
+    ...filter,
+    page,
+    pageSize,
+  } }), {
     ...filter,
     page,
     pageSize,

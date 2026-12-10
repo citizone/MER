@@ -9,6 +9,9 @@ export interface Tag {
 	tenantId: string;
 	slug: string;
 	name: string;
+	description?: string;
+	seoTitle?: string;
+	seoDescription?: string;
 	createdAt: number;
 	updatedAt: number;
 }
@@ -25,6 +28,7 @@ export interface TagStore {
 	getById(tenantId: string, id: string): Tag | undefined;
 	getBySlug(tenantId: string, slug: string): Tag | undefined;
 	listByTenant(tenantId: string): Tag[];
+	delete(tenantId: string, id: string): boolean;
 }
 
 export class InMemoryTagStore implements TagStore {
@@ -51,5 +55,11 @@ export class InMemoryTagStore implements TagStore {
 		return [...this.byId.values()].filter(
 			(tag) => tag.tenantId === tenantId,
 		);
+	}
+
+	delete(tenantId: string, id: string): boolean {
+		const tag = this.byId.get(id);
+		if (!tag || tag.tenantId !== tenantId) return false;
+		return this.byId.delete(id);
 	}
 }

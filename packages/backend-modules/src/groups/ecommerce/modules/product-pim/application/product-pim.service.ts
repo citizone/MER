@@ -181,7 +181,7 @@ export class ProductPimService {
 		const query = parsePageQuery(pageInput ?? {});
 		const matched = this.store
 			.listAttributeSets(tenantId)
-			.sort((a, b) => a.createdAt - b.createdAt);
+			.sort((a, b) => b.createdAt - a.createdAt);
 		const start = (query.page - 1) * query.pageSize;
 		return paginate(
 			matched.slice(start, start + query.pageSize),
@@ -380,7 +380,7 @@ export class ProductPimService {
 					filter.status === undefined ||
 					profile.status === filter.status,
 			)
-			.sort((a, b) => a.createdAt - b.createdAt);
+			.sort((a, b) => b.createdAt - a.createdAt);
 		const start = (query.page - 1) * query.pageSize;
 		return paginate(
 			matched.slice(start, start + query.pageSize),
@@ -825,7 +825,7 @@ export class ProductPimService {
 					(filter.productId === undefined ||
 						mapping.productId === filter.productId),
 			)
-			.sort((a, b) => a.createdAt - b.createdAt);
+			.sort((a, b) => b.createdAt - a.createdAt);
 		const start = (query.page - 1) * query.pageSize;
 		return paginate(
 			matched.slice(start, start + query.pageSize),
@@ -932,7 +932,7 @@ export class ProductPimService {
 		const query = parsePageQuery(pageInput ?? {});
 		const matched = this.store
 			.listPriceLists(tenantId)
-			.sort((a, b) => a.createdAt - b.createdAt)
+			.sort((a, b) => b.createdAt - a.createdAt)
 			.map((list) => ({ ...list, status: this.priceListStatus(list) }));
 		const start = (query.page - 1) * query.pageSize;
 		return paginate(
@@ -2267,6 +2267,15 @@ export class ProductPimService {
 				);
 			}
 			keys.add(definition.key);
+			if (
+				!["text", "number", "boolean", "select"].includes(definition.type)
+			) {
+				throw new ApiError(
+					"INVALID_ATTRIBUTE_SET",
+					`Attribute ${definition.key} has unknown type: ${String(definition.type)}`,
+					400,
+				);
+			}
 			if (
 				definition.type === "select" &&
 				(!definition.options || definition.options.length === 0)

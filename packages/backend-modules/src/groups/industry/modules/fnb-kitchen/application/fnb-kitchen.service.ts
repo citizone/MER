@@ -471,6 +471,24 @@ export class FnbKitchenService {
 		return order;
 	}
 
+	listOrders(
+		tenantId: string,
+		filter: { tableId?: string; status?: FnbOrder["status"] } = {},
+		pageInput?: { page?: unknown; pageSize?: unknown },
+	): PaginatedResult<FnbOrder> {
+		const query = parsePageQuery(pageInput ?? {});
+		const matched = this.store
+			.listOrders(tenantId)
+			.filter(
+				(order) =>
+					(filter.tableId === undefined || order.tableId === filter.tableId) &&
+					(filter.status === undefined || order.status === filter.status),
+			)
+			.sort((a, b) => b.createdAt - a.createdAt);
+		const start = (query.page - 1) * query.pageSize;
+		return paginate(matched.slice(start, start + query.pageSize), matched.length, query);
+	}
+
 	// ── Kitchen tickets ─────────────────────────────────────────────────
 
 	listTickets(
@@ -509,7 +527,7 @@ export class FnbKitchenService {
 					return false;
 				return true;
 			})
-			.sort((a, b) => a.createdAt - b.createdAt);
+			.sort((a, b) => b.createdAt - a.createdAt);
 		const start = (query.page - 1) * query.pageSize;
 		return paginate(
 			matched.slice(start, start + query.pageSize),

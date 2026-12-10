@@ -469,6 +469,9 @@ export class ReportingAlertsService {
 			windowDays?: number;
 		} = {},
 	): MetricSnapshot[] {
+		if (input.metric !== undefined && !isMetricKey(input.metric)) {
+			throw new ApiError("INVALID_METRIC", "metric không hợp lệ", 400);
+		}
 		const windowDays =
 			input.windowDays === undefined
 				? 30

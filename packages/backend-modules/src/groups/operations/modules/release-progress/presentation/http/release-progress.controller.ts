@@ -55,7 +55,7 @@ export class ReleaseProgressController {
 	) {
 		return {
 			data: this.release.createRelease(orgId, body, {
-				actorId: body.actorId,
+				actorId: body?.actorId,
 			}),
 		};
 	}
@@ -89,7 +89,7 @@ export class ReleaseProgressController {
 	) {
 		return {
 			data: this.release.updateRelease(orgId, releaseId, body, {
-				actorId: body.actorId,
+				actorId: body?.actorId,
 			}),
 		};
 	}
@@ -108,7 +108,7 @@ export class ReleaseProgressController {
 	) {
 		return {
 			data: this.release.addGate(orgId, releaseId, body, {
-				actorId: body.actorId,
+				actorId: body?.actorId,
 			}),
 		};
 	}
@@ -139,7 +139,7 @@ export class ReleaseProgressController {
 	) {
 		return {
 			data: this.release.signOffGate(orgId, releaseId, gateId, body, {
-				actorId: body.actorId,
+				actorId: body?.actorId,
 			}),
 		};
 	}
@@ -187,7 +187,7 @@ export class ReleaseProgressController {
 	) {
 		return {
 			data: this.release.addReleaseChange(orgId, releaseId, body, {
-				actorId: body.actorId,
+				actorId: body?.actorId,
 			}),
 		};
 	}
@@ -235,7 +235,7 @@ export class ReleaseProgressController {
 	) {
 		return {
 			data: this.release.startCanary(orgId, releaseId, body, {
-				actorId: body.actorId,
+				actorId: body?.actorId,
 			}),
 		};
 	}

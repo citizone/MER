@@ -126,7 +126,7 @@ export class ExecutiveWorkspaceService {
 				(workspace) =>
 					filter.role === undefined || workspace.role === filter.role,
 			)
-			.sort((a, b) => a.createdAt - b.createdAt);
+			.sort((a, b) => b.createdAt - a.createdAt);
 	}
 
 	getWorkspace(tenantId: string, workspaceId: string): WorkspaceConfig {

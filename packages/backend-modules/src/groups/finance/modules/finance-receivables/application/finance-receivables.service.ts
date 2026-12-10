@@ -809,6 +809,9 @@ export class FinanceReceivablesService {
 
 	/** Open-balance aging over both subledgers at a point in time. */
 	getAging(tenantId: string, input: { asOf?: number } = {}): AgingReport {
+		if (input.asOf !== undefined && !Number.isFinite(input.asOf)) {
+			throw new ApiError("INVALID_AS_OF", "asOf phải là số hợp lệ", 400);
+		}
 		const asOf = input.asOf ?? Date.now();
 		const empty = (): Record<AgingBucket, number> & { total: number } => ({
 			current: 0,
@@ -1247,6 +1250,22 @@ export class FinanceReceivablesService {
 				400,
 			);
 		}
+		for (const line of lines) {
+			if (!line || typeof line !== "object" || Array.isArray(line)) {
+				throw new ApiError(
+					"INVALID_STATEMENT_LINE",
+					"Mỗi dòng sao kê phải là một đối tượng hợp lệ",
+					400,
+				);
+			}
+			if (!Number.isFinite(line.date)) {
+				throw new ApiError(
+					"INVALID_STATEMENT_LINE",
+					"Ngày dòng sao kê phải là số hợp lệ",
+					400,
+				);
+			}
+		}
 		return lines.map((line) => {
 			if (!Number.isInteger(line.amount) || line.amount === 0) {
 				throw new ApiError(
@@ -1565,7 +1584,8 @@ export class FinanceReceivablesService {
 				)
 					return false;
 				return true;
-			});
+			})
+			.sort((a, b) => b.createdAt - a.createdAt);
 		const start = (query.page - 1) * query.pageSize;
 		return paginate(
 			matched.slice(start, start + query.pageSize),

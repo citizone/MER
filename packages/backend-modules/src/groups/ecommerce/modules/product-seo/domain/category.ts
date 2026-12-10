@@ -9,6 +9,8 @@ export interface Category {
 	slug: string;
 	name: string;
 	description?: string;
+	seoTitle?: string;
+	seoDescription?: string;
 	createdAt: number;
 	updatedAt: number;
 }
@@ -18,6 +20,7 @@ export interface CategoryStore {
 	getById(tenantId: string, id: string): Category | undefined;
 	getBySlug(tenantId: string, slug: string): Category | undefined;
 	listByTenant(tenantId: string): Category[];
+	delete(tenantId: string, id: string): boolean;
 }
 
 export class InMemoryCategoryStore implements CategoryStore {
@@ -47,6 +50,12 @@ export class InMemoryCategoryStore implements CategoryStore {
 		return [...this.byId.values()].filter(
 			(category) => category.tenantId === tenantId,
 		);
+	}
+
+	delete(tenantId: string, id: string): boolean {
+		const category = this.byId.get(id);
+		if (!category || category.tenantId !== tenantId) return false;
+		return this.byId.delete(id);
 	}
 }
 

@@ -95,14 +95,11 @@ const base = (orgId: string) => `/orgs/${orgId}/trade-in`;
 export const tradeInOrgId = (): string => getDefaultOrgId();
 
 async function pageOf<T>(
-  path: string,
-  params: Record<string, unknown> = {}
+  request: Promise<any>,
+  page = 1,
+  pageSize = 20
 ): Promise<PageResult<T>> {
-  const page = Number(params.page ?? 1);
-  const pageSize = Number(params.pageSize ?? 20);
-  const data: any = await merGet<any>(path, {
-    params: { ...params, page, pageSize },
-  });
+  const data: any = await request;
   if (Array.isArray(data)) {
     return { items: data, total: data.length, page, pageSize, totalPages: 1 };
   }
@@ -155,11 +152,11 @@ export async function listValuations(
   page = 1,
   pageSize = 20
 ): Promise<PageResult<TradeInValuation>> {
-    return pageOf<TradeInValuation>(`${base(orgId)}/valuations`, {
+    return pageOf<TradeInValuation>(merGet<any>(`${base(orgId)}/valuations`, { params: {
     ...filter,
     page,
     pageSize,
-  });
+  } }), page, pageSize);
 }
 
 export async function getValuation(

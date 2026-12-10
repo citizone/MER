@@ -37,7 +37,7 @@ export type MessageDirection = "inbound" | "outbound";
 export type MessageSenderType = "customer" | "agent" | "chatbot" | "system";
 export type AssignmentMode = "round-robin" | "team" | "shift" | "manual";
 export type DraftOrderStatus =
-  "draft" | "handed-off" | "needs-info" | "cancelled";
+  "draft" | "handed-off" | "needs-info" | "cancelled" | "confirmed";
 export type CareTriggerStatus =
   "order-created" | "shipping" | "delivered" | "failed";
 export type LiveSessionStatus = "scheduled" | "live" | "ended";
@@ -209,14 +209,11 @@ const base = (orgId: string) => `/orgs/${orgId}/social`;
 export const socialOrgId = (): string => getDefaultOrgId();
 
 async function pageOf<T>(
-  path: string,
-  params: Record<string, unknown> = {}
+  request: Promise<any>,
+  page = 1,
+  pageSize = 20
 ): Promise<PageResult<T>> {
-  const page = Number(params.page ?? 1);
-  const pageSize = Number(params.pageSize ?? 20);
-  const data: any = await merGet<any>(path, {
-    params: { ...params, page, pageSize },
-  });
+  const data: any = await request;
   if (Array.isArray(data)) {
     return { items: data, total: data.length, page, pageSize, totalPages: 1 };
   }
@@ -283,11 +280,11 @@ export async function listConversations(
   page = 1,
   pageSize = 20
 ): Promise<PageResult<Conversation>> {
-    return pageOf<Conversation>(`${base(orgId)}/conversations`, {
+    return pageOf<Conversation>(merGet<any>(`${base(orgId)}/conversations`, { params: {
     ...filter,
     page,
     pageSize,
-  });
+  } }), page, pageSize);
 }
 
 export async function getConversation(
@@ -494,6 +491,20 @@ export async function deleteChatbotFlow(orgId: string, flowId: string) {
 export async function deleteLiveSession(orgId: string, sessionId: string) {
   return merDelete<LiveSession>(`${base(orgId)}/live-sessions/${sessionId}`);
 }
-export async function confirmDraftOrder(orgId: string, draftOrderId: string) {
-  return merPost<DraftOrder>(`${base(orgId)}/draft-orders/${draftOrderId}/confirm`, {});
+export async function confirmDraftOrder(
+  orgId: string,
+  draftOrderId: string,
+  body: {
+    // Omnichannel channel the confirmed order is imported into.
+    channelId: string;
+    assigneeId?: string;
+    customerId?: string;
+    customerName?: string;
+    unitPrices?: Record<string, number>;
+  }
+) {
+  return merPost<DraftOrder>(
+    `${base(orgId)}/draft-orders/${draftOrderId}/confirm`,
+    body
+  );
 }

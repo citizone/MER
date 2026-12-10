@@ -589,10 +589,7 @@ export class HrmPayrollController {
 	) {
 		return {
 			data: this.hrm.listJobPostings(orgId, {
-				status:
-					status === "open" || status === "closed"
-						? status
-						: undefined,
+				status: status as "open" | "closed" | undefined,
 				departmentId,
 			}),
 		};

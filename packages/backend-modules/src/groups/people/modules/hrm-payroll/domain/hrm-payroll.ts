@@ -447,8 +447,12 @@ export function inclusiveDays(startDate: string, endDate: string): number {
 const DATE_PATTERN = /^\d{4}-\d{2}-\d{2}$/;
 
 export function isDateString(value: string): boolean {
+	if (typeof value !== "string" || !DATE_PATTERN.test(value)) return false;
+	const parsed = new Date(`${value}T00:00:00Z`);
+	// Date.parse rolls impossible dates over (2026-02-30 -> 2026-03-02);
+	// a round-trip comparison rejects them as the invalid dates they are.
 	return (
-		DATE_PATTERN.test(value) &&
-		!Number.isNaN(Date.parse(`${value}T00:00:00Z`))
+		!Number.isNaN(parsed.getTime()) &&
+		parsed.toISOString().slice(0, 10) === value
 	);
 }

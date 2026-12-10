@@ -1,3 +1,4 @@
+import { randomUUID } from "node:crypto";
 import { ApiError, assertNumber, paginate, parsePageQuery } from "@mer/backend-platform";
 import type { PaginatedResult } from "@mer/backend-platform";
 import {
@@ -132,6 +133,41 @@ export interface TagOverview {
 	tag: Tag;
 	publishedProductCount: number;
 	indexable: boolean;
+}
+
+export interface PublishProductInput {
+	catalogProductId: string;
+	slug: string;
+	name: string;
+	description?: string;
+	seoTitle?: string;
+	seoDescription?: string;
+	images?: { url: string; alt: string }[];
+	brand?: string;
+	gtin?: string;
+	mpn?: string;
+	sku: string;
+	price: { amount: number; currency: string };
+	availability?: PublishedProduct["availability"];
+	categoryIds?: string[];
+	tagIds?: string[];
+}
+
+export interface CategoryInput {
+	slug?: string;
+	name?: string;
+	parentId?: string;
+	description?: string;
+	seoTitle?: string;
+	seoDescription?: string;
+}
+
+export interface TagInput {
+	slug?: string;
+	name?: string;
+	description?: string;
+	seoTitle?: string;
+	seoDescription?: string;
 }
 
 export type PublicProductLookup =
@@ -269,6 +305,348 @@ export class ProductSeoService {
 
 	// ----- Admin use cases -------------------------------------------------
 
+
+	/** Admin: every storefront bound to this tenant, slug order. */
+	listStorefronts(tenantId: string): StorefrontConfig[] {
+		return [...this.storefronts.values()]
+			.filter((storefront) => storefront.tenantId === tenantId)
+			.sort((a, b) => (a.slug < b.slug ? -1 : 1));
+	}
+
+	getPublishedProduct(tenantId: string, productId: string): PublishedProduct {
+		return this.requireProduct(tenantId, productId);
+	}
+
+	/**
+	 * Admin publish form: create (or re-publish) the storefront
+	 * projection of a catalog product. Re-publishing the same
+	 * catalogProductId updates the existing record in place instead of
+	 * minting a duplicate; a slug owned by a different product is a
+	 * conflict, never silently reassigned.
+	 */
+	createPublishedProduct(
+		tenantId: string,
+		input: PublishProductInput,
+	): PublishedProduct {
+		const body = (input ?? {}) as PublishProductInput;
+		const catalogProductId = this.requireText(
+			body.catalogProductId,
+			"catalogProductId",
+			200,
+		);
+		const name = this.requireText(body.name, "name", 300);
+		const sku = this.requireText(body.sku, "sku", 64);
+		const slug = slugifyVietnamese(
+			typeof body.slug === "string" ? body.slug : "",
+		);
+		if (!slug) {
+			throw new ApiError(
+				"INVALID_SLUG",
+				"Slug must contain at least one letter or digit",
+				400,
+			);
+		}
+		const price = body.price as { amount?: unknown; currency?: unknown } | undefined;
+		if (
+			!price ||
+			typeof price !== "object" ||
+			typeof price.amount !== "number" ||
+			!Number.isFinite(price.amount) ||
+			price.amount < 0
+		) {
+			throw new ApiError(
+				"VALIDATION_FAILED",
+				"price.amount must be a non-negative number",
+				400,
+			);
+		}
+		const currency = this.requireText(price.currency, "price.currency", 8);
+		const availability = body.availability ?? "in_stock";
+		if (
+			!["in_stock", "out_of_stock", "preorder", "backorder"].includes(
+				availability,
+			)
+		) {
+			throw new ApiError(
+				"VALIDATION_FAILED",
+				"availability is not a known value",
+				400,
+			);
+		}
+		const images = this.optionalImages(body.images);
+		const existing = this.products
+			.listByTenant(tenantId)
+			.find((product) => product.catalogProductId === catalogProductId);
+		const slugOwner = this.products.getBySlug(tenantId, slug);
+		if (slugOwner && slugOwner.id !== existing?.id) {
+			throw new ApiError(
+				"SLUG_TAKEN",
+				`Slug ${slug} is already used by another product`,
+				409,
+			);
+		}
+		const now = this.now();
+		const product: PublishedProduct = {
+			id: existing?.id ?? randomUUID(),
+			tenantId,
+			catalogProductId,
+			status: "published",
+			slug,
+			name,
+			description: this.optionalText(body.description, "description", 10000),
+			seoTitle: this.optionalText(body.seoTitle, "seoTitle", 300),
+			seoDescription: this.optionalText(
+				body.seoDescription,
+				"seoDescription",
+				1000,
+			),
+			localized: existing?.localized,
+			images,
+			brand: this.optionalText(body.brand, "brand", 200),
+			gtin: this.optionalText(body.gtin, "gtin", 64),
+			mpn: this.optionalText(body.mpn, "mpn", 64),
+			sku,
+			price: { amount: price.amount, currency },
+			availability,
+			categoryIds: this.optionalIdList(body.categoryIds, "categoryIds"),
+			tagIds: this.optionalIdList(body.tagIds, "tagIds"),
+			rating: existing?.rating,
+			createdAt: existing?.createdAt ?? now,
+			updatedAt: now,
+		};
+		if (existing && existing.slug !== slug) {
+			this.redirects.register(tenantId, existing.slug, slug);
+		}
+		return this.products.upsert(product);
+	}
+
+	createCategory(tenantId: string, input: CategoryInput): Category {
+		const body = (input ?? {}) as CategoryInput;
+		const slug = this.requireSlug(body.slug);
+		if (this.categories.getBySlug(tenantId, slug)) {
+			throw new ApiError(
+				"SLUG_TAKEN",
+				`Category slug ${slug} already exists`,
+				409,
+			);
+		}
+		const parentId = this.optionalText(body.parentId, "parentId", 200);
+		if (parentId && !this.categories.getById(tenantId, parentId)) {
+			throw new ApiError("NOT_FOUND", "Parent category not found", 404);
+		}
+		const now = this.now();
+		return this.categories.upsert({
+			id: randomUUID(),
+			tenantId,
+			parentId,
+			slug,
+			name: this.requireText(body.name, "name", 300),
+			description: this.optionalText(body.description, "description", 10000),
+			seoTitle: this.optionalText(body.seoTitle, "seoTitle", 300),
+			seoDescription: this.optionalText(
+				body.seoDescription,
+				"seoDescription",
+				1000,
+			),
+			createdAt: now,
+			updatedAt: now,
+		});
+	}
+
+	updateCategory(
+		tenantId: string,
+		categoryId: string,
+		input: CategoryInput,
+	): Category {
+		const category = this.categories.getById(tenantId, categoryId);
+		if (!category) throw new ApiError("NOT_FOUND", "Category not found", 404);
+		const body = (input ?? {}) as CategoryInput;
+		if (body.slug !== undefined) {
+			const slug = this.requireSlug(body.slug);
+			const owner = this.categories.getBySlug(tenantId, slug);
+			if (owner && owner.id !== category.id) {
+				throw new ApiError(
+					"SLUG_TAKEN",
+					`Category slug ${slug} already exists`,
+					409,
+				);
+			}
+			category.slug = slug;
+		}
+		if (body.name !== undefined)
+			category.name = this.requireText(body.name, "name", 300);
+		if (body.parentId !== undefined) {
+			const parentId = this.optionalText(body.parentId, "parentId", 200);
+			if (parentId) {
+				if (!this.categories.getById(tenantId, parentId)) {
+					throw new ApiError("NOT_FOUND", "Parent category not found", 404);
+				}
+				// Reject cycles: the new parent may not be this category
+				// or one of its descendants.
+				if (collectCategorySubtreeIds(this.categories.listByTenant(tenantId), category.id).has(parentId)) {
+					throw new ApiError(
+						"VALIDATION_FAILED",
+						"parentId would create a category cycle",
+						400,
+					);
+				}
+			}
+			category.parentId = parentId;
+		}
+		if (body.description !== undefined)
+			category.description = this.optionalText(body.description, "description", 10000);
+		if (body.seoTitle !== undefined)
+			category.seoTitle = this.optionalText(body.seoTitle, "seoTitle", 300);
+		if (body.seoDescription !== undefined)
+			category.seoDescription = this.optionalText(body.seoDescription, "seoDescription", 1000);
+		category.updatedAt = this.now();
+		return this.categories.upsert(category);
+	}
+
+	deleteCategory(tenantId: string, categoryId: string): void {
+		const category = this.categories.getById(tenantId, categoryId);
+		if (!category) throw new ApiError("NOT_FOUND", "Category not found", 404);
+		const hasChildren = this.categories
+			.listByTenant(tenantId)
+			.some((entry) => entry.parentId === categoryId);
+		if (hasChildren) {
+			throw new ApiError(
+				"CATEGORY_HAS_CHILDREN",
+				"Category still has child categories",
+				409,
+			);
+		}
+		this.categories.delete(tenantId, categoryId);
+	}
+
+	createTag(tenantId: string, input: TagInput): Tag {
+		const body = (input ?? {}) as TagInput;
+		const slug = this.requireSlug(body.slug);
+		if (this.tags.getBySlug(tenantId, slug)) {
+			throw new ApiError("SLUG_TAKEN", `Tag slug ${slug} already exists`, 409);
+		}
+		const now = this.now();
+		return this.tags.upsert({
+			id: randomUUID(),
+			tenantId,
+			slug,
+			name: this.requireText(body.name, "name", 300),
+			description: this.optionalText(body.description, "description", 10000),
+			seoTitle: this.optionalText(body.seoTitle, "seoTitle", 300),
+			seoDescription: this.optionalText(body.seoDescription, "seoDescription", 1000),
+			createdAt: now,
+			updatedAt: now,
+		});
+	}
+
+	updateTag(tenantId: string, tagId: string, input: TagInput): Tag {
+		const tag = this.tags.getById(tenantId, tagId);
+		if (!tag) throw new ApiError("NOT_FOUND", "Tag not found", 404);
+		const body = (input ?? {}) as TagInput;
+		if (body.slug !== undefined) {
+			const slug = this.requireSlug(body.slug);
+			const owner = this.tags.getBySlug(tenantId, slug);
+			if (owner && owner.id !== tag.id) {
+				throw new ApiError("SLUG_TAKEN", `Tag slug ${slug} already exists`, 409);
+			}
+			tag.slug = slug;
+		}
+		if (body.name !== undefined) tag.name = this.requireText(body.name, "name", 300);
+		if (body.description !== undefined)
+			tag.description = this.optionalText(body.description, "description", 10000);
+		if (body.seoTitle !== undefined)
+			tag.seoTitle = this.optionalText(body.seoTitle, "seoTitle", 300);
+		if (body.seoDescription !== undefined)
+			tag.seoDescription = this.optionalText(body.seoDescription, "seoDescription", 1000);
+		tag.updatedAt = this.now();
+		return this.tags.upsert(tag);
+	}
+
+	deleteTag(tenantId: string, tagId: string): void {
+		if (!this.tags.getById(tenantId, tagId)) {
+			throw new ApiError("NOT_FOUND", "Tag not found", 404);
+		}
+		this.tags.delete(tenantId, tagId);
+	}
+
+	getTagOverview(tenantId: string, tagId: string): TagOverview {
+		const overview = this.listTagsOverview(tenantId).find(
+			(entry) => entry.tag.id === tagId,
+		);
+		if (!overview) throw new ApiError("NOT_FOUND", "Tag not found", 404);
+		return overview;
+	}
+
+	private requireText(value: unknown, field: string, maxLength: number): string {
+		if (typeof value !== "string" || value.trim().length === 0) {
+			throw new ApiError("VALIDATION_FAILED", `${field} is required`, 400);
+		}
+		const trimmed = value.trim();
+		if (trimmed.length > maxLength) {
+			throw new ApiError(
+				"VALIDATION_FAILED",
+				`${field} must be at most ${maxLength} characters`,
+				400,
+			);
+		}
+		return trimmed;
+	}
+
+	private optionalText(
+		value: unknown,
+		field: string,
+		maxLength: number,
+	): string | undefined {
+		if (value === undefined || value === null || value === "") return undefined;
+		return this.requireText(value, field, maxLength);
+	}
+
+	private requireSlug(value: unknown): string {
+		const slug = slugifyVietnamese(typeof value === "string" ? value : "");
+		if (!slug) {
+			throw new ApiError(
+				"INVALID_SLUG",
+				"Slug must contain at least one letter or digit",
+				400,
+			);
+		}
+		return slug;
+	}
+
+	private optionalIdList(value: unknown, field: string): string[] {
+		if (value === undefined) return [];
+		if (
+			!Array.isArray(value) ||
+			value.some((entry) => typeof entry !== "string" || entry.trim() === "")
+		) {
+			throw new ApiError(
+				"VALIDATION_FAILED",
+				`${field} must be an array of non-empty strings`,
+				400,
+			);
+		}
+		return [...new Set(value.map((entry) => entry.trim()))];
+	}
+
+	private optionalImages(
+		value: unknown,
+	): { url: string; alt: string }[] {
+		if (value === undefined) return [];
+		if (!Array.isArray(value)) {
+			throw new ApiError("VALIDATION_FAILED", "images must be an array", 400);
+		}
+		return value.map((image) => {
+			const entry = (image ?? {}) as { url?: unknown; alt?: unknown };
+			return {
+				url: this.requireText(entry.url, "images.url", 2048),
+				alt:
+					entry.alt === undefined
+						? ""
+						: this.optionalText(entry.alt, "images.alt", 500) ?? "",
+			};
+		});
+	}
+
 	publishProduct(tenantId: string, productId: string): PublishedProduct {
 		const product = this.requireProduct(tenantId, productId);
 		product.status = "published";
@@ -294,7 +672,9 @@ export class ProductSeoService {
 		requestedSlug: string,
 	): PublishedProduct {
 		const product = this.requireProduct(tenantId, productId);
-		const base = slugifyVietnamese(requestedSlug);
+		const base = slugifyVietnamese(
+			typeof requestedSlug === "string" ? requestedSlug : "",
+		);
 		if (!base)
 			throw new ApiError(
 				"INVALID_SLUG",
@@ -997,7 +1377,12 @@ export class ProductSeoService {
 			});
 		return generateSitemaps({
 			siteBaseUrl: storefront.baseUrl,
-			sitemapBaseUrl: storefront.publicApiUrl ?? storefront.baseUrl,
+			// Child files are served at /public/:slug/sitemaps/:fileName;
+			// the index must point there, not at the site root.
+			sitemapBaseUrl: joinUrl(
+				storefront.publicApiUrl ?? storefront.baseUrl,
+				`/public/${storefront.slug}/sitemaps`,
+			),
 			products,
 			categories: this.categories.listByTenant(storefront.tenantId),
 			tags: this.tags.listByTenant(storefront.tenantId),

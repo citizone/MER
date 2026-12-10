@@ -80,15 +80,7 @@ const base = (orgId: string) => `/orgs/${orgId}/services`;
 
 export const servicesOrgId = (): string => getDefaultOrgId();
 
-async function pageOf<T>(
-  path: string,
-  params: Record<string, unknown> = {}
-): Promise<PageResult<T>> {
-  const page = Number(params.page ?? 1);
-  const pageSize = Number(params.pageSize ?? 20);
-  const data: any = await merGet<any>(path, {
-    params: { ...params, page, pageSize },
-  });
+function pageResult<T>(data: any, page: number, pageSize: number): PageResult<T> {
   if (Array.isArray(data)) {
     return { items: data, total: data.length, page, pageSize, totalPages: 1 };
   }
@@ -120,11 +112,12 @@ export async function listOfferings(
   page = 1,
   pageSize = 20
 ): Promise<PageResult<ServiceOffering>> {
-    return pageOf<ServiceOffering>(`${base(orgId)}/offerings`, {
+    const data: any = await merGet<any>(`${base(orgId)}/offerings`, { params: {
     ...filter,
     page,
     pageSize,
-  });
+  } });
+    return pageResult<ServiceOffering>(data, page, pageSize);
 }
 
 export async function getOffering(
@@ -173,7 +166,8 @@ export async function listBookings(
   page = 1,
   pageSize = 20
 ): Promise<PageResult<Booking>> {
-    return pageOf<Booking>(`${base(orgId)}/bookings`, { ...filter, page, pageSize });
+    const data: any = await merGet<any>(`${base(orgId)}/bookings`, { params: { ...filter, page, pageSize } });
+    return pageResult<Booking>(data, page, pageSize);
 }
 
 export async function getBooking(orgId: string, bookingId: string): Promise<Booking> {
@@ -220,11 +214,12 @@ export async function listReminders(
   page = 1,
   pageSize = 20
 ): Promise<PageResult<BookingReminder>> {
-    return pageOf<BookingReminder>(`${base(orgId)}/reminders`, {
+    const data: any = await merGet<any>(`${base(orgId)}/reminders`, { params: {
     ...filter,
     page,
     pageSize,
-  });
+  } });
+    return pageResult<BookingReminder>(data, page, pageSize);
 }
 
 export async function dispatchReminders(

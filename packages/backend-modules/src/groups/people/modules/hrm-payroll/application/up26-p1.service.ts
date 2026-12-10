@@ -5,6 +5,7 @@ import {
 	assertNumber,
 	assertString,
 } from "@mer/backend-platform";
+import { isDateString } from "../domain/hrm-payroll";
 import type { HrmPayrollService } from "./hrm-payroll.service";
 import type { Up26Store } from "../../../../system/modules/industry-packs/application/up26-p1.service";
 
@@ -32,6 +33,7 @@ interface FacePunch {
 	id: string;
 	tenantId: string;
 	employeeId: string;
+	direction: "check-in" | "check-out";
 	date: string;
 	at: number;
 	status: "awaiting-verification" | "verified" | "rejected";
@@ -59,17 +61,17 @@ export class HrmUp26Service {
 		const site: AttendanceSite = {
 			id: randomUUID(),
 			tenantId,
-			name: assertString(input.name, "name"),
-			latitude: assertNumber(input.latitude, "latitude", {
+			name: assertString(input?.name, "name"),
+			latitude: assertNumber(input?.latitude, "latitude", {
 				min: -90,
 				max: 90,
 			}),
-			longitude: assertNumber(input.longitude, "longitude", {
+			longitude: assertNumber(input?.longitude, "longitude", {
 				min: -180,
 				max: 180,
 			}),
 			radiusMeters: assertNumber(
-				input.radiusMeters ?? 200,
+				input?.radiusMeters ?? 200,
 				"radiusMeters",
 				{
 					min: 10,
@@ -84,7 +86,9 @@ export class HrmUp26Service {
 	}
 
 	listSites(tenantId: string) {
-		return this.sites(tenantId).map(publicSite);
+		return this.sites(tenantId)
+			.sort((a, b) => b.createdAt - a.createdAt)
+			.map(publicSite);
 	}
 
 	/** Rotating QR token for the site's current 5-minute window. */
@@ -128,13 +132,24 @@ export class HrmUp26Service {
 			"gps",
 			"face",
 		] as const);
-		const at = input.at ?? Date.now();
+		const at =
+			input.at === undefined
+				? Date.now()
+				: assertNumber(input.at, "at", { min: 0 });
+		if (typeof input.date !== "string" || !isDateString(input.date)) {
+			throw new ApiError(
+				"INVALID_DATE",
+				"date must be a valid YYYY-MM-DD calendar date",
+				400,
+			);
+		}
 		if (method === "face") {
 			const punch: FacePunch = {
 				id: randomUUID(),
 				tenantId,
 				employeeId: employee.id,
-				date: assertString(input.date, "date"),
+				direction,
+				date: input.date,
 				at,
 				status: "awaiting-verification",
 				createdAt: Date.now(),
@@ -219,22 +234,48 @@ export class HrmUp26Service {
 				"Không tìm thấy lượt chấm công",
 				404,
 			);
+		if (typeof input?.verified !== "boolean") {
+			throw new ApiError(
+				"INVALID_VERIFIED",
+				"verified must be a boolean",
+				400,
+			);
+		}
+		if (
+			input.providerRef !== undefined &&
+			typeof input.providerRef !== "string"
+		) {
+			throw new ApiError(
+				"INVALID_PROVIDER_REF",
+				"providerRef must be a string",
+				400,
+			);
+		}
 		if (punch.status !== "awaiting-verification")
 			throw new ApiError(
 				"FACE_PUNCH_FINISHED",
 				"Lượt chấm công đã xử lý",
 				409,
 			);
+		// Record the real attendance first: if it conflicts (already
+		// checked in), the punch must stay awaiting-verification rather
+		// than being consumed by a failed callback.
+		const record = input.verified
+			? punch.direction === "check-out"
+				? this.hrm.checkOut(tenantId, {
+						employeeId: punch.employeeId,
+						date: punch.date,
+						at: punch.at,
+					})
+				: this.hrm.checkIn(tenantId, {
+						employeeId: punch.employeeId,
+						date: punch.date,
+						at: punch.at,
+					})
+			: undefined;
 		punch.status = input.verified ? "verified" : "rejected";
 		punch.providerRef = input.providerRef;
 		this.store.up26Update(tenantId, "face-punches", punch);
-		const record = input.verified
-			? this.hrm.checkIn(tenantId, {
-					employeeId: punch.employeeId,
-					date: punch.date,
-					at: punch.at,
-				})
-			: undefined;
 		return { punch, record };
 	}
 
@@ -246,7 +287,7 @@ export class HrmUp26Service {
 		segments: { start: string; end: string }[];
 		standardMinutes?: number;
 	}) {
-		if (!Array.isArray(input.segments) || input.segments.length === 0)
+		if (!Array.isArray(input?.segments) || input.segments.length === 0)
 			throw new ApiError(
 				"SHIFT_SEGMENTS_REQUIRED",
 				"Cần ít nhất một đoạn ca",
@@ -262,10 +303,19 @@ export class HrmUp26Service {
 			},
 		);
 		const parsed = input.segments
-			.map((segment) => ({
-				start: parseClock(segment.start, "segments[].start"),
-				end: parseClock(segment.end, "segments[].end"),
-			}))
+			.map((segment) => {
+				if (!segment || typeof segment !== "object") {
+					throw new ApiError(
+						"SHIFT_SEGMENT_INVALID",
+						"Each segment must be { start, end }",
+						400,
+					);
+				}
+				return {
+					start: parseClock(segment.start, "segments[].start"),
+					end: parseClock(segment.end, "segments[].end"),
+				};
+			})
 			.sort((a, b) => a.start - b.start);
 		let worked = 0;
 		let night = 0;

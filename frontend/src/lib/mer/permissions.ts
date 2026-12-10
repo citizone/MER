@@ -1,5 +1,5 @@
 import { getStoredSession } from "./api";
-import type { ModuleMenu } from "@/config/module-menus";
+import type { ModuleMenu } from "../../config/module-menus";
 
 // ─────────────────────────────────────────────────────────────────────────────
 // Permission-aware rendering (UX-UP26 — tách vai trò).

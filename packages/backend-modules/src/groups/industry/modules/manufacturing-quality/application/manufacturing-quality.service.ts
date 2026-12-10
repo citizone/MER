@@ -114,6 +114,34 @@ export class ManufacturingQualityService {
 		return bom;
 	}
 
+	/** Idempotent upsert by product SKU (PUT semantics for the admin). */
+	upsertBom(
+		tenantId: string,
+		input: { productSku: string; lines: BomLine[] },
+		options: CallOptions = {},
+	): Bom {
+		const productSku = normalizeSku(input.productSku, "productSku");
+		const lines = this.normalizeLines(input.lines);
+		const existing = this.store.findBomByProduct(tenantId, productSku);
+		if (!existing)
+			return this.createBom(tenantId, { productSku, lines }, options);
+		const updated: Bom = {
+			...existing,
+			lines,
+			active: true,
+			updatedAt: Date.now(),
+		};
+		this.store.updateBom(updated);
+		this.audit(
+			tenantId,
+			options,
+			"manufacturing-quality.bom-upserted",
+			updated.id,
+			{ productSku, lineCount: lines.length },
+		);
+		return updated;
+	}
+
 	listBoms(tenantId: string): Bom[] {
 		return this.store
 			.listBoms(tenantId)
@@ -191,7 +219,7 @@ export class ManufacturingQualityService {
 					filter.status === undefined ||
 					order.status === filter.status,
 			)
-			.sort((a, b) => a.createdAt - b.createdAt);
+			.sort((a, b) => b.createdAt - a.createdAt);
 		const start = (query.page - 1) * query.pageSize;
 		return paginate(
 			matched.slice(start, start + query.pageSize),

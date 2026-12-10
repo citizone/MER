@@ -203,14 +203,12 @@ const API_BASE =
   process.env.NEXT_PUBLIC_MER_API_URL || "http://localhost:3001/api/v1";
 
 async function pageOf<T>(
-  path: string,
+  dataPromise: Promise<any>,
   params: Record<string, unknown> = {}
 ): Promise<PageResult<T>> {
   const page = Number(params.page ?? 1);
   const pageSize = Number(params.pageSize ?? 20);
-  const data: any = await merGet<any>(path, {
-    params: { ...params, page, pageSize },
-  });
+  const data: any = await dataPromise;
   if (Array.isArray(data)) {
     return { items: data, total: data.length, page, pageSize, totalPages: 1 };
   }
@@ -241,7 +239,11 @@ export async function listPublishedProducts(
   page = 1,
   pageSize = 20
 ): Promise<PageResult<PublishedProduct>> {
-    return pageOf<PublishedProduct>(`${adminBase(orgId)}/products`, {
+    return pageOf<PublishedProduct>(merGet<any>(`${adminBase(orgId)}/products`, { params: {
+    ...filter,
+    page,
+    pageSize,
+  } }), {
     ...filter,
     page,
     pageSize,
@@ -345,7 +347,21 @@ export async function listTags(
   page = 1,
   pageSize = 20
 ): Promise<PageResult<SeoTag>> {
-    return pageOf<SeoTag>(`${adminBase(orgId)}/tags`, { page, pageSize });
+  // Backend returns tag overviews ({ tag, publishedProductCount,
+  // indexable }); the list screen works with the tag records.
+  const data: any = await merGet<any>(`${adminBase(orgId)}/tags`, {
+    params: { page, pageSize },
+  });
+  const overviews: TagOverview[] = Array.isArray(data) ? data : (data?.items ?? []);
+  const tags = overviews.map(entry => entry.tag ?? (entry as unknown as SeoTag));
+  const start = (page - 1) * pageSize;
+  return {
+    items: tags.slice(start, start + pageSize),
+    total: tags.length,
+    page,
+    pageSize,
+    totalPages: tags.length > 0 ? Math.ceil(tags.length / pageSize) : 0,
+  };
 }
 
 export async function getTagOverview(orgId: string, tagId: string): Promise<TagOverview> {

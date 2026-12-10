@@ -77,12 +77,31 @@ export class ReleaseProgressService {
 		options: CallOptions = {},
 	): Release {
 		const tenant = normalizeTenant(tenantId);
+		const version = assertString(input?.version, "version", {
+			maxLength: 64,
+		});
+		if (
+			this.store
+				.listReleases(tenant)
+				.some((entry) => entry.version === version)
+		)
+			throw new ApiError(
+				"RELEASE_VERSION_TAKEN",
+				`Release version already exists: ${version}`,
+				409,
+			);
+		if (
+			input?.targetDate !== undefined &&
+			(typeof input.targetDate !== "number" ||
+				!Number.isFinite(input.targetDate))
+		)
+			throw new ApiError("VALIDATION_FAILED", "targetDate must be epoch ms", 400);
 		const now = Date.now();
 		const release: Release = {
 			id: randomUUID(),
 			tenantId: tenant,
-			version: assertNonEmptyString(input.version, "version"),
-			title: assertNonEmptyString(input.title, "title"),
+			version,
+			title: assertString(input?.title, "title", { maxLength: 300 }),
 			status: "planning",
 			targetDate: input.targetDate,
 			createdAt: now,
@@ -123,7 +142,7 @@ export class ReleaseProgressService {
 					filter.status === undefined ||
 					release.status === filter.status,
 			)
-			.sort((a, b) => a.createdAt - b.createdAt);
+			.sort((a, b) => b.createdAt - a.createdAt);
 	}
 
 	getRelease(tenantId: string, releaseId: string): Release {
@@ -142,6 +161,20 @@ export class ReleaseProgressService {
 	): Release {
 		const tenant = normalizeTenant(tenantId);
 		const release = this.requireRelease(tenant, releaseId);
+		patch = patch ?? {};
+		if (patch.status !== undefined)
+			assertEnum(patch.status, "status", [
+				"planning",
+				"in-gates",
+				"released",
+				"postponed",
+			] as const);
+		if (
+			patch.targetDate !== undefined &&
+			(typeof patch.targetDate !== "number" ||
+				!Number.isFinite(patch.targetDate))
+		)
+			throw new ApiError("VALIDATION_FAILED", "targetDate must be epoch ms", 400);
 		const updated: Release = { ...release };
 		if (patch.title !== undefined)
 			updated.title = assertNonEmptyString(patch.title, "title");
@@ -193,9 +226,9 @@ export class ReleaseProgressService {
 			id: randomUUID(),
 			tenantId: tenant,
 			releaseId: release.id,
-			gateKey: assertNonEmptyString(input.gateKey, "gateKey"),
-			title: assertNonEmptyString(input.title, "title"),
-			required: input.required ?? true,
+			gateKey: assertString(input?.gateKey, "gateKey", { maxLength: 100 }),
+			title: assertString(input?.title, "title", { maxLength: 300 }),
+			required: input?.required ?? true,
 			status: "pending",
 			deviations: [],
 			createdAt: now,
@@ -247,12 +280,13 @@ export class ReleaseProgressService {
 	): ReleaseGate {
 		const tenant = normalizeTenant(tenantId);
 		const release = this.requireRelease(tenant, releaseId);
+		input = input ?? ({} as typeof input);
 		const gate = this.store.findGate(tenant, release.id, gateId);
 		if (!gate) {
 			throw new ApiError("RELEASE_GATE_NOT_FOUND", "Gate not found", 404);
 		}
 		if (
-			input.decision !== "passed" &&
+			input?.decision !== "passed" &&
 			input.decision !== "failed" &&
 			input.decision !== "waived"
 		) {
@@ -262,7 +296,7 @@ export class ReleaseProgressService {
 				400,
 			);
 		}
-		if (input.decision === "waived" && !input.deviationNote?.trim()) {
+		if (input.decision === "waived" && !(typeof input.deviationNote === "string" && input.deviationNote.trim())) {
 			throw new ApiError(
 				"GATE_WAIVER_REASON_REQUIRED",
 				"Waiving a gate requires the reason in deviationNote",
@@ -433,21 +467,24 @@ export class ReleaseProgressService {
 			id: randomUUID(),
 			tenantId: tenant,
 			releaseId: release.id,
-			moduleKey: assertString(input.moduleKey, "moduleKey", {
+			moduleKey: assertString(input?.moduleKey, "moduleKey", {
 				maxLength: 100,
 			}).toLowerCase(),
 			kind:
-				input.kind === undefined
+				input?.kind === undefined
 					? "feature"
-					: assertEnum(input.kind, "kind", [
+					: assertEnum(input?.kind, "kind", [
 							"feature",
 							"fix",
 							"improvement",
 							"breaking",
 						] as const),
-			title: assertString(input.title, "title", { maxLength: 300 }),
-			description: input.description?.trim() || undefined,
-			customerVisible: input.customerVisible ?? true,
+			title: assertString(input?.title, "title", { maxLength: 300 }),
+			description:
+				typeof input?.description === "string"
+					? input.description.trim() || undefined
+					: undefined,
+			customerVisible: input?.customerVisible ?? true,
 			createdAt: Date.now(),
 		};
 		this.store.insertChange(change);
@@ -567,14 +604,14 @@ export class ReleaseProgressService {
 		const tenant = normalizeTenant(tenantId);
 		const release = this.requireRelease(tenant, releaseId);
 		const targetTenantId = assertString(
-			input.targetTenantId,
+			input?.targetTenantId,
 			"targetTenantId",
 			{ maxLength: 200 },
 		).toLowerCase();
 		const percent =
-			input.percent === undefined
+			input?.percent === undefined
 				? 100
-				: assertNumber(input.percent, "percent", {
+				: assertNumber(input?.percent, "percent", {
 						min: 1,
 						max: 100,
 						integer: true,
@@ -610,7 +647,9 @@ export class ReleaseProgressService {
 			);
 		}
 		const previousVersion =
-			input.previousVersion?.trim() ||
+			(typeof input?.previousVersion === "string"
+				? input.previousVersion.trim()
+				: "") ||
 			this.store
 				.listReleases(tenant)
 				.filter(
@@ -680,7 +719,10 @@ export class ReleaseProgressService {
 			status: "rolled-back",
 			endedAt: Date.now(),
 			endedBy: options.actorId ?? "system",
-			rollbackReason: input.reason?.trim() || undefined,
+			rollbackReason:
+				typeof input?.reason === "string"
+					? input.reason.trim() || undefined
+					: undefined,
 		};
 		this.store.updateCanary(rolledBack);
 		this.audit(tenant, options, "release.canary-rolled-back", canary.id, {
