@@ -1,0 +1,847 @@
+import {
+	ApiError,
+	FieldValidator,
+	assertNonEmptyString,
+} from "@mer/backend-platform";
+import type { AuditStore } from "@mer/backend-platform";
+import {
+	CONTENT_FIELD_TYPES,
+	FIELD_KEY_PATTERN,
+	SLUG_PATTERN,
+	type ContentFieldDefinition,
+	type ContentFieldType,
+} from "../../content-cms/domain/content-cms";
+import type { ContentCmsService } from "../../content-cms/application/content-cms.service";
+import type { PlatformCoreService } from "../../platform-core/application/platform-core.service";
+import { DEFAULT_THEME, type Site, type ThemeTokens } from "../../site-builder/domain/site-builder";
+import type { SiteBuilderService } from "../../site-builder/application/site-builder.service";
+import {
+	BUILT_IN_BLUEPRINTS,
+	type BlueprintContentType,
+	type BlueprintMenuItem,
+	type BlueprintRole,
+	type BlueprintSampleEntry,
+	type WebsiteBlueprint,
+} from "../domain/website-packs";
+
+export interface WebsitePacksServiceDeps {
+	audit?: AuditStore;
+	/** PlatformCoreService: manifest registry + per-site enablement. */
+	platformCore?: PlatformCoreService;
+	/** Fallback known module slugs when no registry is injected (tests). */
+	manifestSlugs?: readonly string[];
+	/** SiteBuilderService used by provision to create the site. */
+	sites?: SiteBuilderService;
+	/** ContentCmsService used by provision for types + sample entries. */
+	cms?: ContentCmsService;
+	/** Extra blueprints registered (and validated) at construction. */
+	blueprints?: readonly WebsiteBlueprint[];
+}
+
+export interface CallOptions {
+	actorId?: string;
+	correlationId?: string;
+	emitSideEffects?: boolean;
+}
+
+export interface ProvisionInput {
+	blueprintCode?: unknown;
+	siteCode?: unknown;
+	siteName?: unknown;
+	domains?: unknown;
+	primaryDomain?: unknown;
+	locale?: unknown;
+	timezone?: unknown;
+	branding?: unknown;
+	/** Defaults to true; false skips sample entries. */
+	withSampleData?: unknown;
+}
+
+export interface ProvisionEntryRef {
+	typeCode: string;
+	slug: string;
+	id?: string;
+}
+
+/** PACK-06: what one-touch provisioning actually did, step by step. */
+export interface ProvisionReport {
+	site: Site;
+	blueprint: { code: string; version: string };
+	/** Blueprint modules enabled for the tenant after provisioning. */
+	enabledModules: string[];
+	createdContentTypes: string[];
+	/** Already present in the tenant, left untouched. */
+	skippedContentTypes: string[];
+	createdEntries: ProvisionEntryRef[];
+	/** Sample slug already present, left untouched. */
+	skippedEntries: ProvisionEntryRef[];
+}
+
+const CODE_PATTERN = /^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$/;
+const SEMVER_PATTERN = /^\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?$/;
+const HEX_PATTERN = /^#(?:[0-9a-fA-F]{3}|[0-9a-fA-F]{6})$/;
+const PERMISSION_PATTERN = /^[a-z0-9]+(?:-[a-z0-9]+)*(?:\.[a-z0-9]+(?:-[a-z0-9]+)*)+$/;
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+	return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+
+function isValidDateValue(value: string): boolean {
+	const dateOnly = /^(\d{4})-(\d{2})-(\d{2})$/.exec(value);
+	if (dateOnly) {
+		const y = Number(dateOnly[1]);
+		const m = Number(dateOnly[2]);
+		const d = Number(dateOnly[3]);
+		const date = new Date(Date.UTC(y, m - 1, d));
+		return (
+			date.getUTCFullYear() === y &&
+			date.getUTCMonth() === m - 1 &&
+			date.getUTCDate() === d
+		);
+	}
+	return /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}/.test(value) && !Number.isNaN(Date.parse(value));
+}
+
+function isValidMediaUrl(value: string): boolean {
+	try {
+		const url = new URL(value);
+		return url.protocol === "http:" || url.protocol === "https:";
+	} catch {
+		return false;
+	}
+}
+
+/**
+ * Website Packs service (PACK-01/02/03/06).
+ *
+ * Holds the blueprint registry (built-in news + ecommerce, plus custom
+ * blueprints registered through registerBlueprint) and provisions a
+ * customer site in one touch: create the site with the blueprint's
+ * module set and theme, enable those modules for the tenant, create
+ * the CMS content types and seed sample entries. Existing content
+ * types / sample slugs are skipped and reported, never overwritten;
+ * a failure mid-provisioning rethrows the original error annotated
+ * with the step that failed, so nothing is silently swallowed.
+ *
+ * Blueprint validation reports EVERY field error together
+ * (VALIDATION_FAILED with details.fields), matching the repo standard:
+ * module slugs must exist in the platform-core registry (or the
+ * fallback slug list), content-type fields follow the CMS schema
+ * rules, and sample entries must match a declared content type.
+ */
+export class WebsitePacksService {
+	private readonly blueprints = new Map<string, WebsiteBlueprint>();
+
+	constructor(private readonly deps: WebsitePacksServiceDeps = {}) {
+		for (const blueprint of BUILT_IN_BLUEPRINTS) {
+			this.registerBlueprint(blueprint);
+		}
+		for (const blueprint of deps.blueprints ?? []) {
+			this.registerBlueprint(blueprint);
+		}
+	}
+
+	// ── Blueprint registry (PACK-01) ───────────────────────────────
+
+	listBlueprints(): WebsiteBlueprint[] {
+		return [...this.blueprints.values()]
+			.sort((a, b) => a.code.localeCompare(b.code))
+			.map((blueprint) => structuredClone(blueprint));
+	}
+
+	getBlueprint(code: string): WebsiteBlueprint {
+		const blueprint = this.blueprints.get(
+			assertNonEmptyString(code, "code").trim(),
+		);
+		if (!blueprint) {
+			throw new ApiError(
+				"BLUEPRINT_NOT_FOUND",
+				`Blueprint ${code} không tồn tại`,
+				404,
+				{ code },
+			);
+		}
+		return structuredClone(blueprint);
+	}
+
+	/**
+	 * Registers a custom blueprint after full validation. Invalid
+	 * blueprints are refused with every field error at once; a code
+	 * that is already registered is a 409, never a silent overwrite.
+	 */
+	registerBlueprint(input: unknown): WebsiteBlueprint {
+		const blueprint = this.validateBlueprint(input);
+		if (this.blueprints.has(blueprint.code)) {
+			throw new ApiError(
+				"BLUEPRINT_EXISTS",
+				`Blueprint ${blueprint.code} đã có trong registry`,
+				409,
+				{ code: blueprint.code },
+			);
+		}
+		this.blueprints.set(blueprint.code, blueprint);
+		return structuredClone(blueprint);
+	}
+
+	// ── One-touch provisioning (PACK-06) ───────────────────────────
+
+	provision(
+		tenantId: string,
+		input: ProvisionInput,
+		options: CallOptions = {},
+	): ProvisionReport {
+		const tenant = assertNonEmptyString(tenantId, "orgId").toLowerCase();
+		const v = new FieldValidator();
+		const blueprintCode =
+			typeof input?.blueprintCode === "string" ? input.blueprintCode.trim() : "";
+		if (!blueprintCode) v.add("blueprintCode", "REQUIRED", "blueprintCode là bắt buộc");
+		const siteCode = typeof input?.siteCode === "string" ? input.siteCode.trim() : "";
+		if (!CODE_PATTERN.test(siteCode)) {
+			v.add("siteCode", "INVALID_SLUG", "siteCode phải là slug bắt đầu bằng chữ thường (ví dụ: tin-tuc-abc)");
+		}
+		const siteName = typeof input?.siteName === "string" ? input.siteName.trim() : "";
+		if (!siteName) v.add("siteName", "REQUIRED", "siteName là bắt buộc");
+		if (
+			!Array.isArray(input?.domains) ||
+			input.domains.length === 0 ||
+			input.domains.some((d) => typeof d !== "string" || !d.trim())
+		) {
+			v.add("domains", "REQUIRED", "domains phải là mảng hostname không rỗng");
+		}
+		if (input?.primaryDomain !== undefined && typeof input.primaryDomain !== "string") {
+			v.add("primaryDomain", "INVALID_TYPE", "primaryDomain phải là chuỗi hostname");
+		}
+		if (input?.locale !== undefined && typeof input.locale !== "string") {
+			v.add("locale", "INVALID_TYPE", "locale phải là chuỗi (ví dụ: vi-VN)");
+		}
+		if (input?.timezone !== undefined && typeof input.timezone !== "string") {
+			v.add("timezone", "INVALID_TYPE", "timezone phải là chuỗi IANA (ví dụ: Asia/Saigon)");
+		}
+		if (input?.branding !== undefined && !isRecord(input.branding)) {
+			v.add("branding", "INVALID_TYPE", "branding phải là object {appName, logoUrl}");
+		}
+		if (input?.withSampleData !== undefined && typeof input.withSampleData !== "boolean") {
+			v.add("withSampleData", "INVALID_TYPE", "withSampleData phải là true hoặc false");
+		}
+		v.throwIfInvalid();
+
+		const blueprint = this.getBlueprint(blueprintCode);
+		const { sites, cms, platformCore } = this.deps;
+		if (!sites || !cms || !platformCore) {
+			throw new ApiError(
+				"WEBSITE_PACKS_NOT_WIRED",
+				"Website packs chưa được nối với site-builder/content-cms/platform-core",
+				503,
+				{ blueprintCode },
+			);
+		}
+		const withSampleData = input.withSampleData !== false;
+		const locale = typeof input.locale === "string" ? input.locale : undefined;
+
+		// Step 1: create the site carrying the blueprint modules + theme.
+		const site = this.step("create-site", blueprint, () =>
+			sites.createSite(
+				tenant,
+				{
+					code: siteCode,
+					name: siteName,
+					domains: input.domains,
+					primaryDomain: input.primaryDomain,
+					locale: input.locale,
+					timezone: input.timezone,
+					branding: input.branding,
+					modules: blueprint.modules,
+					theme: blueprint.theme,
+				},
+				options,
+			),
+		);
+
+		// Step 2: enable the blueprint modules (dependency closure) for
+		// the tenant; idempotent for modules already on.
+		const enablement = this.step("enable-modules", blueprint, () =>
+			platformCore.enableModules(tenant, blueprint.modules, options),
+		);
+		const enabledModules = enablement.modules
+			.filter((state) => state.enabled && blueprint.modules.includes(state.slug))
+			.map((state) => state.slug);
+
+		// Step 3: CMS content types; existing ones are skipped, not
+		// overwritten, so re-provisioning another site stays safe.
+		const createdContentTypes: string[] = [];
+		const skippedContentTypes: string[] = [];
+		for (const type of blueprint.contentTypes) {
+			try {
+				cms.createContentType(
+					tenant,
+					{ code: type.code, name: type.name, fields: type.fields },
+					options,
+				);
+				createdContentTypes.push(type.code);
+			} catch (error) {
+				if (error instanceof ApiError && error.code === "CONTENT_TYPE_EXISTS") {
+					skippedContentTypes.push(type.code);
+					continue;
+				}
+				throw this.annotateStep(error, "create-content-types", blueprint, site.id);
+			}
+		}
+
+		// Step 4: sample entries (seed data through the real CMS
+		// service); duplicate slugs are skipped and reported.
+		const createdEntries: ProvisionEntryRef[] = [];
+		const skippedEntries: ProvisionEntryRef[] = [];
+		if (withSampleData) {
+			for (const sample of blueprint.sampleEntries) {
+				try {
+					const entry = cms.createEntry(
+						tenant,
+						{
+							typeCode: sample.typeCode,
+							slug: sample.slug,
+							title: sample.title,
+							locale: sample.locale ?? locale,
+							fields: sample.fields,
+						},
+						options,
+					);
+					createdEntries.push({
+						typeCode: sample.typeCode,
+						slug: sample.slug,
+						id: entry.id,
+					});
+				} catch (error) {
+					if (error instanceof ApiError && error.code === "ENTRY_SLUG_EXISTS") {
+						skippedEntries.push({ typeCode: sample.typeCode, slug: sample.slug });
+						continue;
+					}
+					throw this.annotateStep(error, "seed-sample-entries", blueprint, site.id);
+				}
+			}
+		}
+
+		const report: ProvisionReport = {
+			site,
+			blueprint: { code: blueprint.code, version: blueprint.version },
+			enabledModules,
+			createdContentTypes,
+			skippedContentTypes,
+			createdEntries,
+			skippedEntries,
+		};
+		if (options.emitSideEffects !== false) {
+			this.deps.audit?.append({
+				tenantId: tenant,
+				actorId: options.actorId ?? "system",
+				action: "website-packs.provisioned",
+				objectType: "website-packs",
+				objectId: site.id,
+				correlationId: options.correlationId,
+				after: {
+					blueprintCode: blueprint.code,
+					blueprintVersion: blueprint.version,
+					siteCode: site.code,
+					enabledModules,
+					createdContentTypes,
+					skippedContentTypes,
+					createdEntryCount: createdEntries.length,
+					skippedEntryCount: skippedEntries.length,
+				},
+			});
+		}
+		return report;
+	}
+
+	// ── Blueprint validation (PACK-01) ─────────────────────────────
+
+	private knownModuleSlugs(): Set<string> | null {
+		if (this.deps.platformCore) {
+			return new Set(this.deps.platformCore.listManifests().map((m) => m.slug));
+		}
+		if (this.deps.manifestSlugs) return new Set(this.deps.manifestSlugs);
+		return null;
+	}
+
+	private validateBlueprint(input: unknown): WebsiteBlueprint {
+		const v = new FieldValidator();
+		if (!isRecord(input)) {
+			v.add("blueprint", "INVALID_TYPE", "blueprint phải là object");
+			v.throwIfInvalid();
+		}
+		const raw = input as Record<string, unknown>;
+
+		const code = typeof raw.code === "string" ? raw.code.trim() : "";
+		if (!CODE_PATTERN.test(code)) {
+			v.add("code", "INVALID_SLUG", "code phải là slug bắt đầu bằng chữ thường (ví dụ: news)");
+		}
+		const name = typeof raw.name === "string" ? raw.name.trim() : "";
+		if (!name) v.add("name", "REQUIRED", "name là bắt buộc");
+		const version = typeof raw.version === "string" ? raw.version.trim() : "";
+		if (!SEMVER_PATTERN.test(version)) {
+			v.add("version", "INVALID_SEMVER", "version phải là semver (ví dụ: 1.0.0)");
+		}
+		const description =
+			typeof raw.description === "string" ? raw.description.trim() : "";
+		if (!description) v.add("description", "REQUIRED", "description là bắt buộc");
+
+		const modules = this.validateModules(raw.modules, v);
+		const contentTypes = this.validateContentTypes(raw.contentTypes, v);
+		const theme = this.validateTheme(raw.theme, v);
+		const sampleEntries = this.validateSampleEntries(raw.sampleEntries, contentTypes, v);
+		const roles = this.validateRoles(raw.roles, v);
+		const menu = this.validateMenu(raw.menu, v);
+		v.throwIfInvalid();
+
+		return {
+			code,
+			name,
+			version,
+			description,
+			modules,
+			contentTypes,
+			theme,
+			sampleEntries,
+			roles,
+			menu,
+		};
+	}
+
+	private validateModules(raw: unknown, v: FieldValidator): string[] {
+		if (!Array.isArray(raw) || raw.length === 0) {
+			v.add("modules", "REQUIRED", "modules phải là mảng slug module không rỗng");
+			return [];
+		}
+		const known = this.knownModuleSlugs();
+		const modules: string[] = [];
+		const seen = new Set<string>();
+		raw.forEach((entry, index) => {
+			const slug = typeof entry === "string" ? entry.trim() : "";
+			if (!CODE_PATTERN.test(slug)) {
+				v.add(`modules[${index}]`, "INVALID_SLUG", `modules[${index}] phải là slug module`);
+				return;
+			}
+			if (seen.has(slug)) {
+				v.add(`modules[${index}]`, "DUPLICATE_MODULE", `Module ${slug} bị khai báo trùng`);
+				return;
+			}
+			seen.add(slug);
+			if (known && !known.has(slug)) {
+				v.add(
+					`modules[${index}]`,
+					"UNKNOWN_MODULE",
+					`Module ${slug} không tồn tại trong registry của MER`,
+				);
+				return;
+			}
+			modules.push(slug);
+		});
+		return modules;
+	}
+
+	private validateContentTypes(
+		raw: unknown,
+		v: FieldValidator,
+	): BlueprintContentType[] {
+		if (raw === undefined) return [];
+		if (!Array.isArray(raw)) {
+			v.add("contentTypes", "INVALID_TYPE", "contentTypes phải là mảng định nghĩa loại nội dung");
+			return [];
+		}
+		const types: BlueprintContentType[] = [];
+		const seenCodes = new Set<string>();
+		raw.forEach((entry, index) => {
+			const at = `contentTypes[${index}]`;
+			if (!isRecord(entry)) {
+				v.add(at, "INVALID_TYPE", `${at} phải là object {code, name, fields}`);
+				return;
+			}
+			const code = typeof entry.code === "string" ? entry.code.trim() : "";
+			if (!SLUG_PATTERN.test(code)) {
+				v.add(`${at}.code`, "INVALID_SLUG", `${at}.code phải là slug (ví dụ: bai-viet)`);
+			} else if (seenCodes.has(code)) {
+				v.add(`${at}.code`, "DUPLICATE_CODE", `Loại nội dung ${code} bị khai báo trùng`);
+			}
+			seenCodes.add(code);
+			const name = typeof entry.name === "string" ? entry.name.trim() : "";
+			if (!name) v.add(`${at}.name`, "REQUIRED", `${at}.name là bắt buộc`);
+			const fields = this.validateFieldDefinitions(entry.fields, `${at}.fields`, v);
+			types.push({ code, name, fields });
+		});
+		return types;
+	}
+
+	/** Mirrors the CMS field-definition rules (CMS-01). */
+	private validateFieldDefinitions(
+		raw: unknown,
+		at: string,
+		v: FieldValidator,
+	): ContentFieldDefinition[] {
+		if (raw === undefined) return [];
+		if (!Array.isArray(raw)) {
+			v.add(at, "INVALID_TYPE", `${at} phải là mảng định nghĩa trường`);
+			return [];
+		}
+		const definitions: ContentFieldDefinition[] = [];
+		const seenKeys = new Set<string>();
+		raw.forEach((entry, index) => {
+			const fieldAt = `${at}[${index}]`;
+			if (!isRecord(entry)) {
+				v.add(fieldAt, "INVALID_TYPE", `${fieldAt} phải là object định nghĩa trường`);
+				return;
+			}
+			const key = typeof entry.key === "string" ? entry.key.trim() : "";
+			if (!FIELD_KEY_PATTERN.test(key)) {
+				v.add(`${fieldAt}.key`, "INVALID_SLUG", `${fieldAt}.key phải là slug bắt đầu bằng chữ thường (ví dụ: tieu-de-phu)`);
+			} else if (seenKeys.has(key)) {
+				v.add(`${fieldAt}.key`, "DUPLICATE_KEY", `Trường ${key} bị khai báo trùng`);
+			}
+			seenKeys.add(key);
+			const label = typeof entry.label === "string" ? entry.label.trim() : "";
+			if (!label) v.add(`${fieldAt}.label`, "REQUIRED", `${fieldAt}.label là bắt buộc`);
+			const type = entry.type as ContentFieldType;
+			if (!CONTENT_FIELD_TYPES.includes(type)) {
+				v.add(
+					`${fieldAt}.type`,
+					"INVALID_ENUM",
+					`${fieldAt}.type phải là một trong: ${CONTENT_FIELD_TYPES.join(", ")}`,
+				);
+			}
+			if (entry.required !== undefined && typeof entry.required !== "boolean") {
+				v.add(`${fieldAt}.required`, "INVALID_TYPE", `${fieldAt}.required phải là true hoặc false`);
+			}
+			let options: string[] | undefined;
+			if (type === "select") {
+				const rawOptions = entry.options;
+				if (
+					!Array.isArray(rawOptions) ||
+					rawOptions.length === 0 ||
+					rawOptions.some((o) => typeof o !== "string" || !o.trim())
+				) {
+					v.add(
+						`${fieldAt}.options`,
+						"REQUIRED",
+						`${fieldAt}.options là bắt buộc với trường select và phải là mảng chuỗi không rỗng`,
+					);
+				} else {
+					options = rawOptions.map((o) => (o as string).trim());
+					if (new Set(options).size !== options.length) {
+						v.add(`${fieldAt}.options`, "DUPLICATE_OPTION", `${fieldAt}.options có giá trị trùng`);
+					}
+				}
+			}
+			definitions.push({
+				key,
+				label,
+				type,
+				required: entry.required === true,
+				...(options ? { options } : {}),
+			});
+		});
+		return definitions;
+	}
+
+	private validateTheme(raw: unknown, v: FieldValidator): ThemeTokens {
+		const theme = structuredClone(DEFAULT_THEME);
+		if (raw === undefined) return theme;
+		if (!isRecord(raw)) {
+			v.add("theme", "INVALID_TYPE", "theme phải là object token giao diện");
+			return theme;
+		}
+		if (raw.colors !== undefined) {
+			if (!isRecord(raw.colors)) {
+				v.add("theme.colors", "INVALID_TYPE", "theme.colors phải là object");
+			} else {
+				for (const key of ["primary", "accent", "background", "text"] as const) {
+					const entry = raw.colors[key];
+					if (entry === undefined) continue;
+					if (typeof entry !== "string" || !HEX_PATTERN.test(entry.trim())) {
+						v.add(
+							`theme.colors.${key}`,
+							"INVALID_HEX",
+							`theme.colors.${key} phải là màu hex (ví dụ: #405189)`,
+						);
+					} else {
+						theme.colors[key] = entry.trim().toLowerCase();
+					}
+				}
+			}
+		}
+		if (raw.fontFamily !== undefined) {
+			if (typeof raw.fontFamily !== "string" || !raw.fontFamily.trim()) {
+				v.add("theme.fontFamily", "REQUIRED", "theme.fontFamily phải là chuỗi không rỗng");
+			} else {
+				theme.fontFamily = raw.fontFamily.trim();
+			}
+		}
+		const numeric = (
+			key: "fontSizeBase" | "radius" | "spacingUnit",
+			min: number,
+			max: number,
+		) => {
+			const entry = raw[key];
+			if (entry === undefined) return;
+			if (
+				typeof entry !== "number" ||
+				!Number.isFinite(entry) ||
+				entry < min ||
+				entry > max
+			) {
+				v.add(
+					`theme.${key}`,
+					"OUT_OF_RANGE",
+					`theme.${key} phải là số từ ${min} đến ${max}`,
+				);
+			} else {
+				theme[key] = entry;
+			}
+		};
+		numeric("fontSizeBase", 12, 24);
+		numeric("radius", 0, 64);
+		numeric("spacingUnit", 2, 16);
+		return theme;
+	}
+
+	private validateSampleEntries(
+		raw: unknown,
+		contentTypes: BlueprintContentType[],
+		v: FieldValidator,
+	): BlueprintSampleEntry[] {
+		if (raw === undefined) return [];
+		if (!Array.isArray(raw)) {
+			v.add("sampleEntries", "INVALID_TYPE", "sampleEntries phải là mảng bài mẫu");
+			return [];
+		}
+		const byCode = new Map(contentTypes.map((type) => [type.code, type]));
+		const entries: BlueprintSampleEntry[] = [];
+		const seen = new Set<string>();
+		raw.forEach((entry, index) => {
+			const at = `sampleEntries[${index}]`;
+			if (!isRecord(entry)) {
+				v.add(at, "INVALID_TYPE", `${at} phải là object {typeCode, slug, title, fields}`);
+				return;
+			}
+			const typeCode = typeof entry.typeCode === "string" ? entry.typeCode.trim() : "";
+			const type = byCode.get(typeCode);
+			if (!type) {
+				v.add(
+					`${at}.typeCode`,
+					"UNKNOWN_CONTENT_TYPE",
+					`${at}.typeCode phải khớp một contentType khai báo trong blueprint`,
+				);
+			}
+			const slug = typeof entry.slug === "string" ? entry.slug.trim() : "";
+			if (!SLUG_PATTERN.test(slug)) {
+				v.add(`${at}.slug`, "INVALID_SLUG", `${at}.slug phải là slug (ví dụ: bai-viet-mau)`);
+			}
+			const locale =
+				typeof entry.locale === "string" && entry.locale.trim()
+					? entry.locale.trim()
+					: undefined;
+			if (entry.locale !== undefined && !locale) {
+				v.add(`${at}.locale`, "INVALID_TYPE", `${at}.locale phải là chuỗi (ví dụ: vi)`);
+			}
+			const identity = `${typeCode}/${slug}/${locale ?? ""}`;
+			if (seen.has(identity)) {
+				v.add(`${at}.slug`, "DUPLICATE_SLUG", `Bài mẫu ${typeCode}/${slug} bị khai báo trùng`);
+			}
+			seen.add(identity);
+			const title = typeof entry.title === "string" ? entry.title.trim() : "";
+			if (!title) v.add(`${at}.title`, "REQUIRED", `${at}.title là bắt buộc`);
+			const fields = isRecord(entry.fields) ? { ...entry.fields } : {};
+			if (entry.fields !== undefined && !isRecord(entry.fields)) {
+				v.add(`${at}.fields`, "INVALID_TYPE", `${at}.fields phải là object`);
+			}
+			if (type) this.validateSampleFields(type, fields, `${at}.fields`, v);
+			entries.push({
+				typeCode,
+				slug,
+				title,
+				...(locale ? { locale } : {}),
+				fields,
+			});
+		});
+		return entries;
+	}
+
+	/** Mirrors CMS entry-value validation against the declared schema. */
+	private validateSampleFields(
+		type: BlueprintContentType,
+		values: Record<string, unknown>,
+		at: string,
+		v: FieldValidator,
+	): void {
+		const known = new Set(type.fields.map((field) => field.key));
+		for (const key of Object.keys(values)) {
+			if (!known.has(key)) {
+				v.add(
+					`${at}.${key}`,
+					"UNKNOWN_FIELD",
+					`Trường ${key} không có trong schema của loại ${type.code}`,
+				);
+			}
+		}
+		for (const field of type.fields) {
+			const value = values[field.key];
+			const fieldAt = `${at}.${field.key}`;
+			const missing =
+				value === undefined ||
+				value === null ||
+				(typeof value === "string" && value.trim() === "");
+			if (missing) {
+				if (field.required) {
+					v.add(fieldAt, "REQUIRED", `${field.label} là bắt buộc trong bài mẫu`);
+				}
+				continue;
+			}
+			switch (field.type) {
+				case "text":
+				case "richtext":
+					if (typeof value !== "string") {
+						v.add(fieldAt, "INVALID_TYPE", `${field.label} phải là chuỗi văn bản`);
+					}
+					break;
+				case "number":
+					if (typeof value !== "number" || !Number.isFinite(value)) {
+						v.add(fieldAt, "INVALID_TYPE", `${field.label} phải là số`);
+					}
+					break;
+				case "boolean":
+					if (typeof value !== "boolean") {
+						v.add(fieldAt, "INVALID_TYPE", `${field.label} phải là true hoặc false`);
+					}
+					break;
+				case "date":
+					if (typeof value !== "string" || !isValidDateValue(value.trim())) {
+						v.add(fieldAt, "INVALID_DATE", `${field.label} phải là ngày hợp lệ (YYYY-MM-DD)`);
+					}
+					break;
+				case "select":
+					if (typeof value !== "string" || !(field.options ?? []).includes(value)) {
+						v.add(
+							fieldAt,
+							"INVALID_OPTION",
+							`${field.label} phải là một trong: ${(field.options ?? []).join(", ")}`,
+						);
+					}
+					break;
+				case "media":
+					if (typeof value !== "string" || !isValidMediaUrl(value.trim())) {
+						v.add(fieldAt, "INVALID_URL", `${field.label} phải là URL http/https của tệp media`);
+					}
+					break;
+			}
+		}
+	}
+
+	private validateRoles(raw: unknown, v: FieldValidator): BlueprintRole[] {
+		if (raw === undefined) return [];
+		if (!Array.isArray(raw)) {
+			v.add("roles", "INVALID_TYPE", "roles phải là mảng vai trò mẫu");
+			return [];
+		}
+		const roles: BlueprintRole[] = [];
+		const seen = new Set<string>();
+		raw.forEach((entry, index) => {
+			const at = `roles[${index}]`;
+			if (!isRecord(entry)) {
+				v.add(at, "INVALID_TYPE", `${at} phải là object {code, name, permissions}`);
+				return;
+			}
+			const code = typeof entry.code === "string" ? entry.code.trim() : "";
+			if (!CODE_PATTERN.test(code)) {
+				v.add(`${at}.code`, "INVALID_SLUG", `${at}.code phải là slug (ví dụ: bien-tap)`);
+			} else if (seen.has(code)) {
+				v.add(`${at}.code`, "DUPLICATE_CODE", `Vai trò ${code} bị khai báo trùng`);
+			}
+			seen.add(code);
+			const name = typeof entry.name === "string" ? entry.name.trim() : "";
+			if (!name) v.add(`${at}.name`, "REQUIRED", `${at}.name là bắt buộc`);
+			const permissions: string[] = [];
+			if (!Array.isArray(entry.permissions) || entry.permissions.length === 0) {
+				v.add(`${at}.permissions`, "REQUIRED", `${at}.permissions phải là mảng quyền không rỗng`);
+			} else {
+				entry.permissions.forEach((permission, pIndex) => {
+					if (typeof permission !== "string" || !PERMISSION_PATTERN.test(permission.trim())) {
+						v.add(
+							`${at}.permissions[${pIndex}]`,
+							"INVALID_PERMISSION",
+							`${at}.permissions[${pIndex}] phải dạng module.hanh-dong (ví dụ: content-cms.read)`,
+						);
+					} else {
+						permissions.push(permission.trim());
+					}
+				});
+			}
+			roles.push({ code, name, permissions });
+		});
+		return roles;
+	}
+
+	private validateMenu(raw: unknown, v: FieldValidator): BlueprintMenuItem[] {
+		if (raw === undefined) return [];
+		if (!Array.isArray(raw)) {
+			v.add("menu", "INVALID_TYPE", "menu phải là mảng mục menu mẫu");
+			return [];
+		}
+		const menu: BlueprintMenuItem[] = [];
+		raw.forEach((entry, index) => {
+			const at = `menu[${index}]`;
+			if (!isRecord(entry)) {
+				v.add(at, "INVALID_TYPE", `${at} phải là object {label, path}`);
+				return;
+			}
+			const label = typeof entry.label === "string" ? entry.label.trim() : "";
+			if (!label) v.add(`${at}.label`, "REQUIRED", `${at}.label là bắt buộc`);
+			const path = typeof entry.path === "string" ? entry.path.trim() : "";
+			if (!path.startsWith("/")) {
+				v.add(`${at}.path`, "INVALID_PATH", `${at}.path phải bắt đầu bằng /`);
+			}
+			menu.push({ label, path });
+		});
+		return menu;
+	}
+
+	// ── Provision step error annotation ────────────────────────────
+
+	private step<T>(
+		step: string,
+		blueprint: WebsiteBlueprint,
+		run: () => T,
+	): T {
+		try {
+			return run();
+		} catch (error) {
+			throw this.annotateStep(error, step, blueprint);
+		}
+	}
+
+	/**
+	 * Rethrows the original error (same code/status/field details) with
+	 * the failing provision step named in details — never swallowed.
+	 */
+	private annotateStep(
+		error: unknown,
+		step: string,
+		blueprint: WebsiteBlueprint,
+		siteId?: string,
+	): unknown {
+		if (error instanceof ApiError) {
+			const details = isRecord(error.details) ? error.details : {};
+			(error as { details: unknown }).details = {
+				...details,
+				step,
+				blueprintCode: blueprint.code,
+				...(siteId ? { siteId } : {}),
+			};
+			return error;
+		}
+		return new ApiError(
+			"PROVISION_STEP_FAILED",
+			`Dựng site từ blueprint ${blueprint.code} lỗi ở bước ${step}: ${
+				error instanceof Error ? error.message : String(error)
+			}`,
+			500,
+			{ step, blueprintCode: blueprint.code, ...(siteId ? { siteId } : {}) },
+		);
+	}
+}

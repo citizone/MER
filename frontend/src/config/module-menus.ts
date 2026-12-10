@@ -4,8 +4,8 @@
 // DO NOT EDIT BY HAND. To change a label or a kind, edit the generator's
 // MODULE_META / RESOURCE_LABELS / RESOURCE_KIND tables and re-run it.
 //
-// One top-level menu per backend module (48 modules,
-// 1174 routes). Each submenu maps to a route under
+// One top-level menu per backend module (49 modules,
+// 1177 routes). Each submenu maps to a route under
 // /modules/<slug>/<segment> and lists the exact ARCH-03 endpoints the
 // screen consumes. kind: functions | settings | configuration | logs.
 // ─────────────────────────────────────────────────────────────────────────────
@@ -9369,6 +9369,47 @@ export const MODULE_MENUS: ModuleMenu[] = [
             "method": "GET",
             "path": "/public/sites/:siteId/theme",
             "permission": "public"
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "slug": "website-packs",
+    "title": "website-packs",
+    "icon": "ri-apps-2-line",
+    "group": "system",
+    "apiBase": "/orgs/:orgId/website-packs",
+    "routeCount": 3,
+    "submenus": [
+      {
+        "id": "blueprints",
+        "label": "blueprints",
+        "kind": "functions",
+        "path": "/modules/website-packs/blueprints",
+        "endpoints": [
+          {
+            "method": "GET",
+            "path": "/orgs/:orgId/website-packs/blueprints",
+            "permission": "website-packs.read"
+          },
+          {
+            "method": "GET",
+            "path": "/orgs/:orgId/website-packs/blueprints/:code",
+            "permission": "website-packs.read"
+          }
+        ]
+      },
+      {
+        "id": "provision",
+        "label": "provision",
+        "kind": "functions",
+        "path": "/modules/website-packs/provision",
+        "endpoints": [
+          {
+            "method": "POST",
+            "path": "/orgs/:orgId/website-packs/provision",
+            "permission": "website-packs.manage"
           }
         ]
       }

@@ -57,3 +57,6 @@ export { HeadlessApiModule } from "./modules/headless-api/headless-api.module";
 export { HEADLESS_API_PERMISSION } from "./modules/headless-api/presentation/http/permission";
 export { HeadlessApiService } from "./modules/headless-api/application/headless-api.service";
 export { InMemoryHeadlessApiStore } from "./modules/headless-api/application/headless-api-store";
+export { WebsitePacksModule } from "./modules/website-packs/website-packs.module";
+export { WEBSITE_PACKS_PERMISSION } from "./modules/website-packs/presentation/http/permission";
+export { WebsitePacksService } from "./modules/website-packs/application/website-packs.service";

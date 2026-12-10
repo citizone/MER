@@ -31,6 +31,7 @@ import {
     SiteBuilderModule,
     ContentCmsModule,
     HeadlessApiModule,
+    WebsitePacksModule,
     PlatformSeoModule,
     ProductPimModule,
     ProductSeoModule,
@@ -89,6 +90,7 @@ test("group folders match the catalog classification", () => {
             "platform-seo",
             "site-builder",
             "user-accounts",
+            "website-packs",
         ],
     )
     assert.deepEqual(
@@ -236,6 +238,7 @@ test("group barrels export the module classes of their group", () => {
     assert.equal(systemGroup.SiteBuilderModule, SiteBuilderModule)
     assert.equal(systemGroup.ContentCmsModule, ContentCmsModule)
     assert.equal(systemGroup.HeadlessApiModule, HeadlessApiModule)
+    assert.equal(systemGroup.WebsitePacksModule, WebsitePacksModule)
     // Phase-2 Batch 13: platform-seo is exported by the system barrel.
     assert.equal(systemGroup.PlatformSeoModule, PlatformSeoModule)
     // Phase-2 Batch 16: growth-ai is exported by the system barrel.
@@ -4641,6 +4644,11 @@ export const ROUTE_INVENTORY: Record<string, RouteEntry[]> = {
         route("GET", "/public/sites/:siteId/content/:typeCode", "public", "PLAT"),
         route("GET", "/public/sites/:siteId/content/:typeCode/:slug", "public", "PLAT"),
         route("GET", "/public/sites/:siteId/theme", "public", "PLAT"),
+    ],
+    "website-packs": [
+        route("GET", "/orgs/:orgId/website-packs/blueprints", "website-packs.read", "PLAT"),
+        route("GET", "/orgs/:orgId/website-packs/blueprints/:code", "website-packs.read", "PLAT"),
+        route("POST", "/orgs/:orgId/website-packs/provision", "website-packs.manage", "PLAT"),
     ],
 }
 test("route inventory covers every catalog module with the ARCH-18 minimum surface", () => {
