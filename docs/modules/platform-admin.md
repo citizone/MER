@@ -106,3 +106,19 @@ is what a PostgreSQL implementation must honour. The tenant status
 registry is process-wide platform state for the same reason the
 session guard resolves sessions from shared infrastructure; a
 database-backed registry is the production path and changes no API.
+
+## Login E2E evidence (PADM-NC02)
+
+`scripts/e2e-login.mjs` proves the sign-in chain against a running
+API (health → verify-credentials → MFA challenge when enabled →
+session creation → authenticated read → revocation) and prints
+PASS/FAIL lines safe to attach as evidence; credentials come only
+from environment variables and are never printed. Closing
+PADM-NC02 still requires one run against production with a
+dedicated E2E account by the operator — no production credential
+is available to automation. Live smoke on 10/12/2026
+(`scripts/smoke-test.sh https://mercms.shop`): storefront, API
+health (`/api/v1/health`), admin login page, uploads mount and www
+redirect all PASS; the TLS expiry check could not run from the
+sandboxed egress-proxy environment and must be confirmed from an
+operator machine.

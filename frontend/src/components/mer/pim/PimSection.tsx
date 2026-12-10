@@ -98,7 +98,7 @@ const AttributeSetsView = () => {
     setLoading(true);
     setError(null);
     try {
-      setSets(await listAttributeSets(orgId));
+      setSets((await listAttributeSets(orgId, 1, 100)).items);
     } catch (e) {
       setError(errText(e, "Không tải được bộ thuộc tính."));
     } finally {

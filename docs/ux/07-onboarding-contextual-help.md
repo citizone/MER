@@ -164,12 +164,10 @@ Bằng chứng chạy thật trên nhánh develop (Node 24.22.1, pnpm 10.28.2):
   assert mã lỗi user-accounts, và cửa sổ báo cáo loại trừ đơn ghi cùng
   mili-giây).
 - `pnpm build` (tsc + `@mer/web`) — **pass**.
-- Frontend admin (`frontend/`): `npm run type-check` còn 10 lỗi có từ
-  trước ở file không thuộc đợt này (omnichannel/pim/slices), không lỗi
-  nào ở file onboarding; `npm run build` **chưa qua** vì repo thiếu file
-  font `materialdesignicons-webfont.*`/`boxicons.eot` mà
-  `assets/scss/themes.scss` tham chiếu — lỗi có từ trước, ngoài phạm vi
-  cụm thẻ onboarding, cần bổ sung asset hoặc đổi nguồn font.
+- Frontend admin (`frontend/`): `npm run type-check` **pass** và
+  `npm run build` **pass** (10/12/2026, đợt tiếp theo: bổ sung font icon
+  qua package `@mdi/font`/`boxicons`/`remixicon`/`line-awesome`, bỏ
+  `@font-face` HKGrotesk thiếu file, sửa 10 lỗi type có từ trước).
 - Chưa chạy: kiểm thử bàn phím/E2E trình duyệt cho checklist và nghiệm
   thu trên môi trường thật (pilot) — thuộc cổng Review/QA của người phụ
   trách.
@@ -184,4 +182,4 @@ Bằng chứng chạy thật trên nhánh develop (Node 24.22.1, pnpm 10.28.2):
 | UX-07-T2 | Đạt phần code | Lưu/tiếp tục tiến độ qua API idempotent; kho tiến độ in-memory sau interface (mục 0) |
 | UX-NC02 | Đạt phần code | Luồng chính setup/import/sale trên dashboard + trang Hướng dẫn thiết lập |
 | UX-NC03 | Đạt phần code | Ngoại lệ mục 4 + ca kiểm thử idempotent/cách ly/audit; chưa chạy ca mất kết nối trên trình duyệt thật |
-| UX-NC04 | Đạt phần code | Contract tests + bằng chứng mục 5; frontend build còn chặn bởi asset font thiếu từ trước |
+| UX-NC04 | Đạt phần code | Contract tests + bằng chứng mục 5, gồm frontend type-check/build pass |

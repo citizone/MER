@@ -44,7 +44,7 @@ code="$(status_of "$BASE_URL/")"
 
 # 2. API health — try the conventional health paths in order
 health_code="000"
-for path in "/health" "/api/health" "/v1/health"; do
+for path in "/api/v1/health" "/health" "/api/health" "/v1/health"; do
   health_code="$(status_of "$API_URL$path")"
   [ "$health_code" = "200" ] && break
 done
@@ -64,7 +64,7 @@ esac
 
 # 5. TLS certificate validity + expiry window (openssl s_client)
 host="$(echo "$BASE_URL" | sed -E 's#^https?://##; s#/.*$##')"
-enddate="$(echo | openssl s_client -servername "$host" -connect "$host:443" 2>/dev/null \
+enddate="$(echo | timeout 15 openssl s_client -servername "$host" -connect "$host:443" 2>/dev/null \
   | openssl x509 -noout -enddate 2>/dev/null | cut -d= -f2)"
 if [ -n "$enddate" ]; then
   expiry_epoch="$(date -d "$enddate" +%s 2>/dev/null || echo 0)"

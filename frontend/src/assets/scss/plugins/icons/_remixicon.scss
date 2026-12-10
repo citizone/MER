@@ -10,16 +10,16 @@
 */
 @font-face {
   font-family: 'remixicon';
-  src: url('../../../fonts/remixicon.eot?t=1701175860820'); /* IE9*/
+  src: url('~remixicon/fonts/remixicon.eot?t=1701175860820'); /* IE9*/
   src:
-    url('../../../fonts/remixicon.eot?t=1701175860820#iefix')
+    url('~remixicon/fonts/remixicon.eot?t=1701175860820#iefix')
       format('embedded-opentype'),
-    /* IE6-IE8 */ url('../../../fonts/remixicon.woff2?t=1701175860820')
+    /* IE6-IE8 */ url('~remixicon/fonts/remixicon.woff2?t=1701175860820')
       format('woff2'),
-    url('../../../fonts/remixicon.woff?t=1701175860820') format('woff'),
-    url('../../../fonts/remixicon.ttf?t=1701175860820') format('truetype'),
+    url('~remixicon/fonts/remixicon.woff?t=1701175860820') format('woff'),
+    url('~remixicon/fonts/remixicon.ttf?t=1701175860820') format('truetype'),
     /* chrome, firefox, opera, Safari, Android, iOS 4.2+*/
-      url('../../../fonts/remixicon.svg?t=1701175860820#remixicon')
+      url('~remixicon/fonts/remixicon.svg?t=1701175860820#remixicon')
       format('svg'); /* iOS 4.1- */
   font-display: swap;
 }

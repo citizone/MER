@@ -34,6 +34,7 @@ import {
   listPreOrders,
   listPriceChangeLog,
   omniOrgId,
+  reservePreOrder,
   runPriceSync,
   setChannelPrice,
   setPriceSyncPolicy,
