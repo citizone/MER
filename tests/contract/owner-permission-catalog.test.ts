@@ -32,7 +32,14 @@ test("owner/admin catalog covers every declared tenant permission", () => {
 		for (const file of controllerSources(root)) {
 			const source = readFileSync(file, "utf8");
 			for (const match of source.matchAll(
-				/SetMetadata\(\s*[A-Z_]*PERMISSION\s*,\s*"([^"]+)"/g,
+				/SetMetadata\(\s*[A-Z0-9_]*PERMISSION\s*,\s*"([^"]+)"/g,
+			)) {
+				declared.add(match[1] ?? "");
+			}
+			// Custom decorators (platform-seo) declare the same
+			// metadata through Require*Permission("...").
+			for (const match of source.matchAll(
+				/Require[A-Za-z]*Permission\(\s*"([^"]+)"/g,
 			)) {
 				declared.add(match[1] ?? "");
 			}
@@ -69,6 +76,15 @@ test("owner and admin resolve the full catalog; staff/customer unchanged", () =>
 		"executive.read",
 		"executive.act",
 		"user-accounts.manage",
+		// Regression: B2B_SALES_PERMISSION (digit in the constant
+		// name) and platform-seo's Require*Permission decorator
+		// escaped the original scan, leaving the owner Forbidden
+		// on b2b-sales and every platform-seo route.
+		"b2b-sales.read",
+		"b2b-sales.manage",
+		"platform-seo.read",
+		"platform-seo.manage",
+		"architecture-operations.read",
 	]) {
 		assert.ok(owner.includes(permission), permission);
 	}

@@ -1,0 +1,184 @@
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import test from "node:test";
+
+/**
+ * Professional ERP sidebar: the menu is curated in the generator
+ * (MENU_ALLOWLIST in frontend/scripts/generate-module-menus.mjs), not a
+ * mirror of the API resource list. Docs/onboarding/guide/auth-flow and
+ * technical sections stay declared sections (routes reachable by direct
+ * URL) but must never appear in the sidebar.
+ */
+
+interface Section {
+	id: string;
+	label: string;
+	kind: string;
+	path: string;
+	inMenu: boolean;
+	endpoints: { method: string; path: string; permission: string }[];
+}
+
+interface ModuleMenu {
+	slug: string;
+	title: string;
+	group: string;
+	submenus: Section[];
+}
+
+const menusSource = readFileSync(
+	"frontend/src/config/module-menus.ts",
+	"utf8",
+);
+const menus = JSON.parse(
+	menusSource.match(
+		/export const MODULE_MENUS[^=]*= (\[[\s\S]*\]);\n\nexport const findModuleMenu/,
+	)?.[1] ?? "[]",
+) as ModuleMenu[];
+const groupLabels = JSON.parse(
+	menusSource.match(/MENU_GROUP_LABELS[^=]*= (\{[\s\S]*?\});/)?.[1] ?? "{}",
+) as Record<string, string>;
+const groupOrder = JSON.parse(
+	menusSource.match(/MENU_GROUP_ORDER[^=]*= (\[[\s\S]*?\]);/)?.[1] ?? "[]",
+) as string[];
+
+const menuItems = menus.flatMap((mod) =>
+	mod.submenus
+		.filter((sub) => sub.inMenu)
+		.map((sub) => ({ mod, sub })),
+);
+
+// Maintained denylist: section ids and labels that are never sidebar
+// material, however the API surface grows.
+const DENIED_ID =
+	/(^|-)(onboarding|guide|guides|docs|help|invite|accept-invite|verify-email|register|auth|starter-kit|import-preview)($|-)/;
+const DENIED_LABEL =
+	/hướng dẫn|chấp nhận lời mời|xác thực email|đăng ký tài khoản|mời người dùng|bộ khởi đầu/i;
+
+test("menu: no docs/guide/onboarding/auth-flow items in the sidebar", () => {
+	assert.ok(menuItems.length > 0);
+	assert.deepEqual(
+		menuItems
+			.filter(
+				({ sub }) =>
+					DENIED_ID.test(sub.id) || DENIED_LABEL.test(sub.label),
+			)
+			.map(({ mod, sub }) => `${mod.slug}/${sub.id} (${sub.label})`),
+		[],
+	);
+});
+
+test("menu: hidden auth/onboarding sections stay declared and reachable", () => {
+	const users = menus.find((mod) => mod.slug === "user-accounts");
+	assert.ok(users);
+	for (const id of [
+		"onboarding",
+		"invite",
+		"accept-invite",
+		"verify-email",
+		"register",
+		"auth",
+	]) {
+		const section: Section | undefined = users.submenus.find(
+			(sub) => sub.id === id,
+		);
+		assert.ok(section, `section ${id} must stay declared`);
+		assert.equal(section.inMenu, false, `${id} must not be in the menu`);
+		assert.equal(section.path, `/modules/user-accounts/${id}`);
+	}
+});
+
+test("menu: every menu link resolves to a declared section", () => {
+	const declared = new Set(
+		menus.flatMap((mod) =>
+			mod.submenus.map((sub) => `${mod.slug}/${sub.id}`),
+		),
+	);
+	const seenPaths = new Set<string>();
+	for (const { mod, sub } of menuItems) {
+		assert.equal(sub.path, `/modules/${mod.slug}/${sub.id}`);
+		assert.ok(
+			declared.has(`${mod.slug}/${sub.id}`),
+			`${sub.path} is not a declared section`,
+		);
+		assert.ok(sub.endpoints.length > 0, `${sub.path} has no endpoints`);
+		assert.ok(!seenPaths.has(sub.path), `duplicate menu link ${sub.path}`);
+		seenPaths.add(sub.path);
+	}
+});
+
+test("menu: labels and titles are Vietnamese names, not slugs", () => {
+	const slugLike = /^[a-z0-9]+(-[a-z0-9]+)+$/;
+	const singleWordSlug = /^[a-z]+$/;
+	for (const { mod, sub } of menuItems) {
+		assert.ok(
+			!slugLike.test(sub.label) && !singleWordSlug.test(sub.label),
+			`menu label "${sub.label}" (${mod.slug}/${sub.id}) is a slug`,
+		);
+		assert.ok(!slugLike.test(mod.title), `module title "${mod.title}"`);
+	}
+	for (const label of Object.values(groupLabels)) {
+		assert.ok(!slugLike.test(label), `group label "${label}" is a slug`);
+	}
+});
+
+test("menu: professional ERP groups, every module curated", () => {
+	assert.deepEqual(groupOrder, [
+		"sales",
+		"inventory",
+		"customers",
+		"finance",
+		"people",
+		"reports",
+		"operations",
+		"website",
+		"system",
+	]);
+	assert.deepEqual(
+		groupOrder.map((group) => groupLabels[group]),
+		[
+			"Bán hàng",
+			"Kho & sản phẩm",
+			"Khách hàng",
+			"Kế toán & tài chính",
+			"Nhân sự",
+			"Báo cáo",
+			"Vận hành",
+			"Website & Platform",
+			"Hệ thống",
+		],
+	);
+	// Modules are emitted in group order, each with at least one
+	// curated business function and a human-sized submenu.
+	const ranks = menus.map((mod) => groupOrder.indexOf(mod.group));
+	assert.ok(ranks.every((rank) => rank >= 0), "module in unknown group");
+	assert.deepEqual(ranks, [...ranks].sort((a, b) => a - b));
+	for (const mod of menus) {
+		const count = mod.submenus.filter((sub) => sub.inMenu).length;
+		assert.ok(count >= 1, `${mod.slug} has no sidebar items`);
+		assert.ok(count <= 8, `${mod.slug} submenu too large (${count})`);
+	}
+	const declared = menus.reduce((n, mod) => n + mod.submenus.length, 0);
+	assert.ok(
+		menuItems.length < declared,
+		"menu must be a curated subset of declared sections",
+	);
+	assert.ok(menuItems.length <= 220, `menu too large (${menuItems.length})`);
+});
+
+test("menu: curation lives in the generator and the sidebar consumes it", () => {
+	const generator = readFileSync(
+		"frontend/scripts/generate-module-menus.mjs",
+		"utf8",
+	);
+	assert.ok(generator.includes("MENU_ALLOWLIST"));
+	assert.ok(generator.includes("MENU_DENYLIST"));
+	assert.ok(generator.includes("inMenu"));
+	const sidebar = readFileSync(
+		"frontend/src/layouts/Layouts/LayoutMenuData.tsx",
+		"utf8",
+	);
+	assert.ok(sidebar.includes("menuSubmenus"));
+	assert.ok(sidebar.includes("MENU_GROUP_ORDER"));
+	assert.ok(sidebar.includes('"Tổng quan"'));
+});

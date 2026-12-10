@@ -1,0 +1,295 @@
+"use client";
+
+import React from "react";
+import {
+  Button,
+  Card,
+  CardBody,
+  DropdownItem,
+  DropdownMenu,
+  DropdownToggle,
+  Input,
+  Pagination,
+  PaginationItem,
+  PaginationLink,
+  Spinner,
+  Table,
+  UncontrolledDropdown,
+} from "reactstrap";
+
+// ─────────────────────────────────────────────────────────────────────────────
+// WS-D shared CRUD building blocks, following the Velzon template_admin
+// list screens (apps-ecommerce-products / apps-crm-contacts): a card with
+// a search box + primary "add" button in the header, a hover table with
+// soft status badges and a per-row action dropdown (btn-soft-secondary),
+// and Velzon pagination in the footer. Server-driven: the caller owns
+// fetching, search text and page state; this component only renders.
+// ─────────────────────────────────────────────────────────────────────────────
+
+export interface CrudColumn<T> {
+  key: string;
+  header: React.ReactNode;
+  render: (row: T) => React.ReactNode;
+  className?: string;
+  headerClassName?: string;
+}
+
+export interface CrudDataTableProps<T> {
+  title?: string;
+  columns: CrudColumn<T>[];
+  rows: T[];
+  rowKey: (row: T) => string;
+  loading?: boolean;
+  /** Total records across all pages (defaults to rows.length). */
+  total?: number;
+  page?: number;
+  pageSize?: number;
+  onPageChange?: (page: number) => void;
+  searchValue?: string;
+  onSearchChange?: (value: string) => void;
+  searchPlaceholder?: string;
+  onAdd?: () => void;
+  addLabel?: string;
+  /** Extra toolbar controls (filters) rendered before the add button. */
+  toolbar?: React.ReactNode;
+  emptyTitle?: string;
+  emptyHint?: string;
+  onRowClick?: (row: T) => void;
+  selectedKey?: string | null;
+}
+
+function pageWindow(page: number, totalPages: number): number[] {
+  const pages: number[] = [];
+  const start = Math.max(1, Math.min(page - 2, totalPages - 4));
+  for (let p = start; p <= Math.min(totalPages, start + 4); p++) pages.push(p);
+  return pages;
+}
+
+export function CrudDataTable<T>({
+  title,
+  columns,
+  rows,
+  rowKey,
+  loading = false,
+  total,
+  page = 1,
+  pageSize = 20,
+  onPageChange,
+  searchValue,
+  onSearchChange,
+  searchPlaceholder = "Tìm kiếm…",
+  onAdd,
+  addLabel = "Thêm mới",
+  toolbar,
+  emptyTitle = "Chưa có dữ liệu",
+  emptyHint,
+  onRowClick,
+  selectedKey,
+}: CrudDataTableProps<T>) {
+  const totalRecords = total ?? rows.length;
+  const totalPages = Math.max(1, Math.ceil(totalRecords / pageSize));
+  const from = totalRecords === 0 ? 0 : (page - 1) * pageSize + 1;
+  const to = Math.min(totalRecords, (page - 1) * pageSize + rows.length);
+
+  return (
+    <Card>
+      <CardBody>
+        <div className="d-flex align-items-center gap-2 mb-3 flex-wrap">
+          {title && <h5 className="card-title mb-0 flex-grow-1">{title}</h5>}
+          {!title && <div className="flex-grow-1" />}
+          {onSearchChange && (
+            <div className="search-box" style={{ width: 260 }}>
+              <Input
+                type="text"
+                className="form-control search"
+                placeholder={searchPlaceholder}
+                value={searchValue ?? ""}
+                onChange={e => onSearchChange(e.target.value)}
+              />
+              <i className="ri-search-line search-icon"></i>
+            </div>
+          )}
+          {toolbar}
+          {onAdd && (
+            <Button color="primary" onClick={onAdd}>
+              <i className="ri-add-line align-bottom me-1"></i>
+              {addLabel}
+            </Button>
+          )}
+        </div>
+
+        <div className="table-responsive">
+          <Table className="align-middle table-nowrap mb-0" hover>
+            <thead className="table-light text-muted">
+              <tr>
+                {columns.map(col => (
+                  <th key={col.key} className={col.headerClassName}>
+                    {col.header}
+                  </th>
+                ))}
+              </tr>
+            </thead>
+            <tbody>
+              {loading && rows.length === 0 && (
+                <tr>
+                  <td colSpan={columns.length} className="text-center py-4">
+                    <Spinner size="sm" className="me-2" />
+                    <span className="text-muted">Đang tải dữ liệu…</span>
+                  </td>
+                </tr>
+              )}
+              {!loading && rows.length === 0 && (
+                <tr>
+                  <td colSpan={columns.length} className="text-center py-5">
+                    <i className="ri-inbox-line display-6 text-muted d-block mb-2"></i>
+                    <div className="fw-medium">{emptyTitle}</div>
+                    {emptyHint && (
+                      <div className="text-muted fs-13 mt-1">{emptyHint}</div>
+                    )}
+                    {onAdd && (
+                      <Button
+                        color="primary"
+                        size="sm"
+                        className="mt-3"
+                        onClick={onAdd}
+                      >
+                        <i className="ri-add-line align-bottom me-1"></i>
+                        {addLabel}
+                      </Button>
+                    )}
+                  </td>
+                </tr>
+              )}
+              {rows.map(row => {
+                const key = rowKey(row);
+                return (
+                  <tr
+                    key={key}
+                    onClick={onRowClick ? () => onRowClick(row) : undefined}
+                    style={onRowClick ? { cursor: "pointer" } : undefined}
+                    className={selectedKey === key ? "table-active" : ""}
+                  >
+                    {columns.map(col => (
+                      <td key={col.key} className={col.className}>
+                        {col.render(row)}
+                      </td>
+                    ))}
+                  </tr>
+                );
+              })}
+            </tbody>
+          </Table>
+        </div>
+
+        {totalRecords > 0 && (
+          <div className="d-flex align-items-center justify-content-between mt-3 flex-wrap gap-2">
+            <span className="text-muted fs-13">
+              Hiển thị {from}–{to} / {totalRecords} bản ghi
+            </span>
+            {onPageChange && totalPages > 1 && (
+              <Pagination className="pagination-separated pagination-sm mb-0">
+                <PaginationItem disabled={page <= 1}>
+                  <PaginationLink
+                    previous
+                    href="#"
+                    onClick={e => {
+                      e.preventDefault();
+                      if (page > 1) onPageChange(page - 1);
+                    }}
+                  />
+                </PaginationItem>
+                {pageWindow(page, totalPages).map(p => (
+                  <PaginationItem key={p} active={p === page}>
+                    <PaginationLink
+                      href="#"
+                      onClick={e => {
+                        e.preventDefault();
+                        onPageChange(p);
+                      }}
+                    >
+                      {p}
+                    </PaginationLink>
+                  </PaginationItem>
+                ))}
+                <PaginationItem disabled={page >= totalPages}>
+                  <PaginationLink
+                    next
+                    href="#"
+                    onClick={e => {
+                      e.preventDefault();
+                      if (page < totalPages) onPageChange(page + 1);
+                    }}
+                  />
+                </PaginationItem>
+              </Pagination>
+            )}
+          </div>
+        )}
+      </CardBody>
+    </Card>
+  );
+}
+
+// ── Row actions dropdown (Velzon btn-soft-secondary + ri-more-2-fill) ──────
+
+export interface CrudRowAction {
+  label: string;
+  /** Remix icon class, e.g. "ri-pencil-fill". */
+  icon?: string;
+  color?: "danger" | "warning" | "success";
+  disabled?: boolean;
+  hidden?: boolean;
+  onClick: () => void;
+}
+
+export function CrudRowActions({ actions }: { actions: CrudRowAction[] }) {
+  const visible = actions.filter(a => !a.hidden);
+  if (visible.length === 0) return null;
+  return (
+    <UncontrolledDropdown direction="down" onClick={e => e.stopPropagation()}>
+      <DropdownToggle
+        tag="button"
+        className="btn btn-soft-secondary btn-sm"
+        aria-label="Thao tác"
+      >
+        <i className="ri-more-2-fill"></i>
+      </DropdownToggle>
+      <DropdownMenu className="dropdown-menu-end">
+        {visible.map(action => (
+          <DropdownItem
+            key={action.label}
+            disabled={action.disabled}
+            className={action.color ? `text-${action.color}` : undefined}
+            onClick={action.onClick}
+          >
+            {action.icon && (
+              <i className={`${action.icon} align-bottom me-2 text-muted`}></i>
+            )}
+            {action.label}
+          </DropdownItem>
+        ))}
+      </DropdownMenu>
+    </UncontrolledDropdown>
+  );
+}
+
+// ── Soft status badge (Velzon bg-*-subtle pattern) ─────────────────────────
+
+export type CrudBadgeColor =
+  "success" | "danger" | "warning" | "info" | "primary" | "secondary" | "dark";
+
+export function StatusBadge({
+  color,
+  children,
+}: {
+  color: CrudBadgeColor;
+  children: React.ReactNode;
+}) {
+  return (
+    <span
+      className={`badge bg-${color}-subtle text-${color} text-uppercase fs-11`}
+    >
+      {children}
+    </span>
+  );
+}

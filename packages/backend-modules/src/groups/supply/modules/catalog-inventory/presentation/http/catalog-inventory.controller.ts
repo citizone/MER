@@ -5,6 +5,7 @@ import {
 	Get,
 	Inject,
 	Param,
+	Patch,
 	ParseUUIDPipe,
 	Post,
 	Put,
@@ -66,6 +67,30 @@ export class CatalogInventoryController {
 		@Param("warehouseId", new ParseUUIDPipe()) warehouseId: string,
 	) {
 		return { data: this.inventory.getWarehouse(orgId, warehouseId) };
+	}
+
+	@Patch("warehouses/:warehouseId")
+	@SetMetadata(CATALOG_INVENTORY_PERMISSION, "catalog-inventory.manage")
+	async updateWarehouse(
+		@Param("orgId", new ParseUUIDPipe()) orgId: string,
+		@Param("warehouseId", new ParseUUIDPipe()) warehouseId: string,
+		@Body() body: { name?: string; active?: boolean; actorId?: string },
+	) {
+		return {
+			data: this.inventory.updateWarehouse(orgId, warehouseId, body),
+		};
+	}
+
+	/** Soft delete: deactivates; refused while stock remains (409). */
+	@Delete("warehouses/:warehouseId")
+	@SetMetadata(CATALOG_INVENTORY_PERMISSION, "catalog-inventory.manage")
+	async deleteWarehouse(
+		@Param("orgId", new ParseUUIDPipe()) orgId: string,
+		@Param("warehouseId", new ParseUUIDPipe()) warehouseId: string,
+	) {
+		return {
+			data: this.inventory.deleteWarehouse(orgId, warehouseId),
+		};
 	}
 
 	@Get("balances")

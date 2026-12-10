@@ -17,6 +17,20 @@ import {
 } from "reactstrap";
 import BreadCrumb from "@/components/Common/BreadCrumb";
 import {
+  CrudDataTable,
+  CrudRowActions,
+  StatusBadge,
+} from "@/components/mer/shared/CrudDataTable";
+import {
+  CrudFormModal,
+  type CrudField,
+} from "@/components/mer/shared/CrudFormModal";
+import { DeleteConfirmModal } from "@/components/mer/shared/DeleteConfirmModal";
+import {
+  CrudToastContainer,
+  notifySuccess,
+} from "@/components/mer/shared/CrudToast";
+import {
   ErrorNotice,
   Pager,
   SuccessNotice,
@@ -31,6 +45,8 @@ import {
   catalogOrgId,
   convertQuantity,
   createProduct,
+  deleteProduct,
+  deleteVariant,
   createSkuRule,
   createVariant,
   getComboAvailability,
@@ -40,6 +56,8 @@ import {
   listVariants,
   searchProducts,
   setComboSpec,
+  updateProduct,
+  updateVariant,
   type BuildEvaluation,
   type ComboAvailability,
   type FacetedSearchResult,
@@ -57,6 +75,71 @@ import {
 // search workbench and the attribute-facet overview.
 // ─────────────────────────────────────────────────────────────────────────────
 
+// WS-D: product/variant form definitions for the shared CRUD modal.
+const PRODUCT_FIELDS: CrudField[] = [
+  { name: "sku", label: "SKU", required: true, col: 4 },
+  { name: "name", label: "Tên sản phẩm", required: true, col: 8 },
+  { name: "brandName", label: "Thương hiệu", col: 4 },
+  { name: "categoryId", label: "Danh mục (mã)", col: 4 },
+  { name: "barcode", label: "Barcode", col: 4 },
+  { name: "baseUnit", label: "Đơn vị gốc", col: 4 },
+  {
+    name: "warrantyMonths",
+    label: "Bảo hành (tháng)",
+    type: "number",
+    min: 0,
+    max: 120,
+    col: 4,
+  },
+  {
+    name: "condition",
+    label: "Tình trạng",
+    type: "select",
+    col: 4,
+    options: [
+      { value: "new", label: "Mới" },
+      { value: "used", label: "Đã qua sử dụng" },
+    ],
+  },
+  {
+    name: "productType",
+    label: "Loại sản phẩm",
+    type: "select",
+    col: 6,
+    options: [
+      { value: "standard", label: "Tiêu chuẩn" },
+      { value: "configurable-build", label: "Lắp ráp (build)" },
+      { value: "combo", label: "Combo" },
+      { value: "digital-service", label: "Dịch vụ số" },
+    ],
+  },
+];
+
+const VARIANT_FIELDS: CrudField[] = [
+  { name: "sku", label: "SKU biến thể", required: true, col: 6 },
+  {
+    name: "price",
+    label: "Giá (VNĐ)",
+    type: "number",
+    required: true,
+    min: 0,
+    col: 6,
+  },
+  {
+    name: "compareAtPrice",
+    label: "Giá so sánh (VNĐ)",
+    type: "number",
+    min: 0,
+    col: 6,
+  },
+  { name: "barcode", label: "Barcode", col: 6 },
+  {
+    name: "attributes",
+    label: "Thuộc tính (key=value, cách nhau dấu phẩy)",
+    placeholder: "storage=256GB, color=Đen",
+  },
+];
+
 const ProductsView = () => {
   const orgId = useOrgId(catalogOrgId);
   const [q, setQ] = useState("");
@@ -67,22 +150,14 @@ const ProductsView = () => {
   const [busy, setBusy] = useState(false);
   const [selected, setSelected] = useState<ProductRecord | null>(null);
   const [variants, setVariants] = useState<PageResult<ProductVariant> | null>(null);
-  const [form, setForm] = useState({
-    sku: "",
-    name: "",
-    brandName: "",
-    categoryId: "",
-    barcode: "",
-    baseUnit: "cái",
-    warrantyMonths: "12",
-    condition: "new",
-  });
-  const [variantForm, setVariantForm] = useState({
-    sku: "",
-    price: "",
-    barcode: "",
-    attributes: "",
-  });
+  const [editing, setEditing] = useState<ProductRecord | null>(null);
+  const [formOpen, setFormOpen] = useState(false);
+  const [deleting, setDeleting] = useState<ProductRecord | null>(null);
+  const [editingVariant, setEditingVariant] =
+    useState<ProductVariant | null>(null);
+  const [variantFormOpen, setVariantFormOpen] = useState(false);
+  const [deletingVariant, setDeletingVariant] =
+    useState<ProductVariant | null>(null);
   const [convertForm, setConvertForm] = useState({ quantity: "1", fromUnit: "", toUnit: "" });
   const [convertResult, setConvertResult] = useState<string | null>(null);
   const [buildForm, setBuildForm] = useState({ selections: "cpu:CPU-I5-13400F" });
@@ -124,7 +199,7 @@ const ProductsView = () => {
     setSuccess(null);
     try {
       await fn();
-      setSuccess(message);
+      notifySuccess(message);
       await load();
       if (selected) {
         const fresh = await listProducts(orgId!, { q: selected.sku }, 1, 5);
@@ -140,213 +215,130 @@ const ProductsView = () => {
 
   return (
     <React.Fragment>
+      <CrudToastContainer />
       {error && <ErrorNotice error={error} />}
       {success && <SuccessNotice message={success} />}
-      <Row>
-        <Col xl={selected ? 6 : 8}>
-          <Card>
-            <CardBody>
-              <div className="d-flex align-items-center gap-2 mb-3">
-                <h5 className="card-title mb-0 flex-grow-1">Dữ liệu gốc sản phẩm (master data)</h5>
-                <Input
-                  bsSize="sm"
-                  style={{ width: 220 }}
-                  placeholder="Tìm theo tên / SKU"
-                  value={q}
-                  onChange={e => {
-                    setQ(e.target.value);
-                    setPageNum(1);
-                  }}
-                />
-              </div>
-              {!page ? (
-                <Spinner size="sm" />
-              ) : (
-                <React.Fragment>
-                  <div className="table-responsive">
-                    <Table className="align-middle mb-0" hover>
-                      <thead>
-                        <tr>
-                          <th>SKU</th>
-                          <th>Sản phẩm</th>
-                          <th>Loại</th>
-                          <th>Barcode</th>
-                          <th>Trạng thái</th>
-                        </tr>
-                      </thead>
-                      <tbody>
-                        {page.items.map(p => (
-                          <tr
-                            key={p.id}
-                            onClick={() => void openProduct(p)}
-                            style={{ cursor: "pointer" }}
-                            className={selected?.id === p.id ? "table-active" : ""}
-                          >
-                            <td className="fw-medium font-monospace fs-12">{p.sku}</td>
-                            <td>
-                              {p.name}
-                              <div className="text-muted fs-11">
-                                {p.brandName ?? ""}
-                                {p.categoryId && ` · ${p.categoryId}`}
-                                {p.condition === "used" &&
-                                  ` · hàng cũ${p.grading ? ` loại ${p.grading}` : ""}`}
-                              </div>
-                            </td>
-                            <td>
-                              <Badge color="light" className="text-dark">
-                                {p.productType === "configurable-build"
-                                  ? "Lắp ráp (build)"
-                                  : p.productType === "combo"
-                                    ? "Combo"
-                                    : p.productType === "digital-service"
-                                      ? "Dịch vụ số"
-                                      : "Tiêu chuẩn"}
-                              </Badge>
-                            </td>
-                            <td className="font-monospace fs-12">{p.barcode ?? "—"}</td>
-                            <td>
-                              <Badge color={p.status === "active" ? "success" : "dark"}>
-                                {p.status === "active" ? "Đang bán" : "Đã đóng"}
-                              </Badge>
-                            </td>
-                          </tr>
-                        ))}
-                        {page.items.length === 0 && (
-                          <tr>
-                            <td colSpan={5} className="text-muted">
-                              Chưa có sản phẩm nào.
-                            </td>
-                          </tr>
-                        )}
-                      </tbody>
-                    </Table>
-                  </div>
-                  <Pager page={page} onChange={setPageNum} />
-                </React.Fragment>
-              )}
-              <p className="text-muted fs-12 mt-3 mb-0">
-                Catalog là nguồn dữ liệu gốc: POS, kho, PIM và storefront đều
-                đọc từ đây. Quản lý tồn kho/sổ kho nằm ở module Kho
-                (catalog-inventory); hồ sơ PIM (giá kênh, nội dung) nằm ở
-                product-pim.
-              </p>
-            </CardBody>
-          </Card>
-          <Card>
-            <CardBody>
-              <h5 className="card-title mb-3">Tạo sản phẩm</h5>
-              <Row>
-                <Col md={4}>
-                  <FormGroup>
-                    <Label>SKU</Label>
-                    <Input
-                      value={form.sku}
-                      onChange={e => setForm({ ...form, sku: e.target.value })}
-                    />
-                  </FormGroup>
-                </Col>
-                <Col md={8}>
-                  <FormGroup>
-                    <Label>Tên sản phẩm</Label>
-                    <Input
-                      value={form.name}
-                      onChange={e => setForm({ ...form, name: e.target.value })}
-                    />
-                  </FormGroup>
-                </Col>
-              </Row>
-              <Row>
-                <Col md={4}>
-                  <FormGroup>
-                    <Label>Thương hiệu</Label>
-                    <Input
-                      value={form.brandName}
-                      onChange={e => setForm({ ...form, brandName: e.target.value })}
-                    />
-                  </FormGroup>
-                </Col>
-                <Col md={4}>
-                  <FormGroup>
-                    <Label>ID danh mục</Label>
-                    <Input
-                      value={form.categoryId}
-                      onChange={e => setForm({ ...form, categoryId: e.target.value })}
-                    />
-                  </FormGroup>
-                </Col>
-                <Col md={4}>
-                  <FormGroup>
-                    <Label>Barcode</Label>
-                    <Input
-                      value={form.barcode}
-                      onChange={e => setForm({ ...form, barcode: e.target.value })}
-                    />
-                  </FormGroup>
-                </Col>
-              </Row>
-              <Row>
-                <Col md={4}>
-                  <FormGroup>
-                    <Label>Đơn vị gốc</Label>
-                    <Input
-                      value={form.baseUnit}
-                      onChange={e => setForm({ ...form, baseUnit: e.target.value })}
-                    />
-                  </FormGroup>
-                </Col>
-                <Col md={4}>
-                  <FormGroup>
-                    <Label>Bảo hành (tháng)</Label>
-                    <Input
-                      type="number"
-                      value={form.warrantyMonths}
-                      onChange={e =>
-                        setForm({ ...form, warrantyMonths: e.target.value })
-                      }
-                    />
-                  </FormGroup>
-                </Col>
-                <Col md={4}>
-                  <FormGroup>
-                    <Label>Tình trạng</Label>
-                    <Input
-                      type="select"
-                      value={form.condition}
-                      onChange={e => setForm({ ...form, condition: e.target.value })}
-                    >
-                      <option value="new">Mới</option>
-                      <option value="used">Đã qua sử dụng</option>
-                    </Input>
-                  </FormGroup>
-                </Col>
-              </Row>
-              <Button
-                color="primary"
-                disabled={busy}
-                onClick={() =>
-                  void act(
-                    () =>
-                      createProduct(orgId!, {
-                        sku: form.sku,
-                        name: form.name,
-                        brandName: form.brandName || undefined,
-                        categoryId: form.categoryId || undefined,
-                        barcode: form.barcode || undefined,
-                        baseUnit: form.baseUnit || undefined,
-                        warrantyMonths: Number(form.warrantyMonths),
-                        condition: form.condition as ProductRecord["condition"],
-                      }),
-                    "Đã tạo sản phẩm trong catalog."
-                  )
-                }
-              >
-                Tạo sản phẩm
-              </Button>
-            </CardBody>
-          </Card>
-        </Col>
-        {selected && (
-          <Col xl={6}>
+      <CrudDataTable<ProductRecord>
+        title="Dữ liệu gốc sản phẩm (master data)"
+        rows={page?.items ?? []}
+        rowKey={p => p.id}
+        loading={!page}
+        total={page?.total ?? 0}
+        page={pageNum}
+        pageSize={20}
+        onPageChange={setPageNum}
+        searchValue={q}
+        onSearchChange={v => {
+          setQ(v);
+          setPageNum(1);
+        }}
+        searchPlaceholder="Tìm theo tên / SKU…"
+        onAdd={() => {
+          setEditing(null);
+          setFormOpen(true);
+        }}
+        addLabel="Thêm sản phẩm"
+        emptyTitle="Chưa có sản phẩm nào"
+        emptyHint="Thêm sản phẩm đầu tiên vào catalog để POS, kho và storefront cùng dùng."
+        selectedKey={selected?.id ?? null}
+        onRowClick={p => void openProduct(p)}
+        columns={[
+          {
+            key: "sku",
+            header: "SKU",
+            render: p => (
+              <span className="fw-medium font-monospace fs-12">{p.sku}</span>
+            ),
+          },
+          {
+            key: "name",
+            header: "Sản phẩm",
+            render: p => (
+              <React.Fragment>
+                <div className="fw-medium">{p.name}</div>
+                <div className="text-muted fs-12">
+                  {p.brandName ?? ""}
+                  {p.categoryId && ` · ${p.categoryId}`}
+                  {p.condition === "used" &&
+                    ` · hàng cũ${p.grading ? ` loại ${p.grading}` : ""}`}
+                </div>
+              </React.Fragment>
+            ),
+          },
+          {
+            key: "type",
+            header: "Loại",
+            render: p => (
+              <StatusBadge color="info">
+                {p.productType === "configurable-build"
+                  ? "Lắp ráp (build)"
+                  : p.productType === "combo"
+                    ? "Combo"
+                    : p.productType === "digital-service"
+                      ? "Dịch vụ số"
+                      : "Tiêu chuẩn"}
+              </StatusBadge>
+            ),
+          },
+          {
+            key: "barcode",
+            header: "Barcode",
+            render: p => (
+              <span className="font-monospace fs-12">{p.barcode ?? "—"}</span>
+            ),
+          },
+          {
+            key: "status",
+            header: "Trạng thái",
+            render: p => (
+              <StatusBadge color={p.status === "active" ? "success" : "dark"}>
+                {p.status === "active" ? "Đang bán" : "Đã đóng"}
+              </StatusBadge>
+            ),
+          },
+          {
+            key: "actions",
+            header: "Thao tác",
+            headerClassName: "text-end",
+            className: "text-end",
+            render: p => (
+              <CrudRowActions
+                actions={[
+                  {
+                    label: "Biến thể & công cụ",
+                    icon: "ri-eye-line",
+                    onClick: () => void openProduct(p),
+                  },
+                  {
+                    label: "Sửa",
+                    icon: "ri-pencil-fill",
+                    disabled: p.status !== "active",
+                    onClick: () => {
+                      setEditing(p);
+                      setFormOpen(true);
+                    },
+                  },
+                  {
+                    label: "Xóa (đóng sản phẩm)",
+                    icon: "ri-delete-bin-line",
+                    color: "danger",
+                    disabled: p.status !== "active",
+                    onClick: () => setDeleting(p),
+                  },
+                ]}
+              />
+            ),
+          },
+        ]}
+      />
+      <p className="text-muted fs-12 mb-3">
+        Catalog là nguồn dữ liệu gốc: POS, kho, PIM và storefront đều đọc từ
+        đây. Quản lý tồn kho/sổ kho nằm ở module Kho (catalog-inventory); hồ
+        sơ PIM (giá kênh, nội dung) nằm ở product-pim.
+      </p>
+      {selected && (
+        <Row>
+          <Col xl={12}>
             <Card>
               <CardBody>
                 <div className="d-flex align-items-center mb-3">
@@ -368,6 +360,8 @@ const ProductsView = () => {
                         <th>Thuộc tính</th>
                         <th>Giá</th>
                         <th>Barcode</th>
+                        <th>Trạng thái</th>
+                        <th className="text-end">Thao tác</th>
                       </tr>
                     </thead>
                     <tbody>
@@ -381,65 +375,49 @@ const ProductsView = () => {
                           </td>
                           <td>{fmtVnd(v.price)}</td>
                           <td className="font-monospace fs-11">{v.barcode ?? "—"}</td>
+                          <td>
+                            <StatusBadge
+                              color={v.status === "active" ? "success" : "dark"}
+                            >
+                              {v.status === "active" ? "Đang bán" : "Đã đóng"}
+                            </StatusBadge>
+                          </td>
+                          <td className="text-end">
+                            <CrudRowActions
+                              actions={[
+                                {
+                                  label: "Sửa",
+                                  icon: "ri-pencil-fill",
+                                  disabled: v.status !== "active",
+                                  onClick: () => {
+                                    setEditingVariant(v);
+                                    setVariantFormOpen(true);
+                                  },
+                                },
+                                {
+                                  label: "Xóa (đóng biến thể)",
+                                  icon: "ri-delete-bin-line",
+                                  color: "danger",
+                                  disabled: v.status !== "active",
+                                  onClick: () => setDeletingVariant(v),
+                                },
+                              ]}
+                            />
+                          </td>
                         </tr>
                       ))}
                     </tbody>
                   </Table>
                 )}
-                <Row>
-                  <Col md={6}>
-                    <FormGroup>
-                      <Label>SKU biến thể mới</Label>
-                      <Input
-                        value={variantForm.sku}
-                        onChange={e =>
-                          setVariantForm({ ...variantForm, sku: e.target.value })
-                        }
-                      />
-                    </FormGroup>
-                  </Col>
-                  <Col md={6}>
-                    <FormGroup>
-                      <Label>Giá (VNĐ)</Label>
-                      <Input
-                        type="number"
-                        value={variantForm.price}
-                        onChange={e =>
-                          setVariantForm({ ...variantForm, price: e.target.value })
-                        }
-                      />
-                    </FormGroup>
-                  </Col>
-                </Row>
-                <FormGroup>
-                  <Label>Thuộc tính (dạng key=value, cách nhau dấu phẩy)</Label>
-                  <Input
-                    value={variantForm.attributes}
-                    onChange={e =>
-                      setVariantForm({ ...variantForm, attributes: e.target.value })
-                    }
-                    placeholder="storage=256GB, color=Đen"
-                  />
-                </FormGroup>
                 <Button
                   size="sm"
                   color="primary"
-                  disabled={busy}
-                  onClick={() =>
-                    void act(async () => {
-                      const attributes: Record<string, string> = {};
-                      for (const pair of variantForm.attributes.split(",")) {
-                        const [k, v] = pair.split("=");
-                        if (k && v) attributes[k.trim()] = v.trim();
-                      }
-                      await createVariant(orgId!, selected.id, {
-                        sku: variantForm.sku,
-                        price: Number(variantForm.price),
-                        attributes,
-                      });
-                    }, "Đã thêm biến thể.")
-                  }
+                  onClick={() => {
+                    setEditingVariant(null);
+                    setVariantFormOpen(true);
+                  }}
                 >
+                  <i className="ri-add-line align-bottom me-1"></i>
                   Thêm biến thể
                 </Button>
                 <hr />
@@ -663,8 +641,149 @@ const ProductsView = () => {
               </CardBody>
             </Card>
           </Col>
-        )}
-      </Row>
+        </Row>
+      )}
+      <CrudFormModal
+        isOpen={formOpen}
+        title={editing ? `Sửa sản phẩm ${editing.sku}` : "Thêm sản phẩm mới"}
+        size="lg"
+        fields={PRODUCT_FIELDS}
+        initialValues={
+          editing
+            ? {
+                sku: editing.sku,
+                name: editing.name,
+                brandName: editing.brandName ?? "",
+                categoryId: editing.categoryId ?? "",
+                barcode: editing.barcode ?? "",
+                baseUnit: editing.baseUnit ?? "cái",
+                warrantyMonths: String(editing.warrantyMonths ?? 12),
+                condition: editing.condition ?? "new",
+                productType: editing.productType ?? "standard",
+              }
+            : {
+                sku: "",
+                name: "",
+                brandName: "",
+                categoryId: "",
+                barcode: "",
+                baseUnit: "cái",
+                warrantyMonths: "12",
+                condition: "new",
+                productType: "standard",
+              }
+        }
+        submitLabel={editing ? "Lưu thay đổi" : "Tạo sản phẩm"}
+        onClose={() => setFormOpen(false)}
+        onSubmit={async values => {
+          const body = {
+            sku: String(values.sku),
+            name: String(values.name),
+            brandName: String(values.brandName) || undefined,
+            categoryId: String(values.categoryId) || undefined,
+            barcode: String(values.barcode) || undefined,
+            baseUnit: String(values.baseUnit) || undefined,
+            warrantyMonths: Number(values.warrantyMonths),
+            condition: values.condition as ProductRecord["condition"],
+            productType: values.productType as ProductRecord["productType"],
+          };
+          if (editing) {
+            await updateProduct(orgId, editing.id, body);
+            notifySuccess("Đã cập nhật sản phẩm.");
+          } else {
+            await createProduct(orgId, body);
+            notifySuccess("Đã tạo sản phẩm trong catalog.");
+          }
+          await load();
+        }}
+      />
+      <DeleteConfirmModal
+        isOpen={deleting !== null}
+        title="Đóng sản phẩm?"
+        message={
+          deleting
+            ? `Sản phẩm ${deleting.sku} — ${deleting.name} sẽ bị đóng và không còn bán được nữa. Bản ghi và lịch sử vẫn được giữ.`
+            : ""
+        }
+        confirmLabel="Đóng sản phẩm"
+        onClose={() => setDeleting(null)}
+        onConfirm={async () => {
+          if (!deleting) return;
+          await deleteProduct(orgId, deleting.id);
+          notifySuccess("Đã đóng sản phẩm.");
+          if (selected?.id === deleting.id) setSelected(null);
+          await load();
+        }}
+      />
+      <CrudFormModal
+        isOpen={variantFormOpen}
+        title={
+          editingVariant
+            ? `Sửa biến thể ${editingVariant.sku}`
+            : "Thêm biến thể mới"
+        }
+        fields={VARIANT_FIELDS}
+        initialValues={
+          editingVariant
+            ? {
+                sku: editingVariant.sku,
+                price: String(editingVariant.price),
+                compareAtPrice:
+                  editingVariant.compareAtPrice !== undefined
+                    ? String(editingVariant.compareAtPrice)
+                    : "",
+                barcode: editingVariant.barcode ?? "",
+                attributes: Object.entries(editingVariant.attributes)
+                  .map(([k, v]) => `${k}=${v}`)
+                  .join(", "),
+              }
+            : { sku: "", price: "", compareAtPrice: "", barcode: "", attributes: "" }
+        }
+        submitLabel={editingVariant ? "Lưu thay đổi" : "Thêm biến thể"}
+        onClose={() => setVariantFormOpen(false)}
+        onSubmit={async values => {
+          if (!selected) return;
+          const attributes: Record<string, string> = {};
+          for (const pair of String(values.attributes).split(",")) {
+            const [k, v] = pair.split("=");
+            if (k && v) attributes[k.trim()] = v.trim();
+          }
+          const body = {
+            sku: String(values.sku),
+            price: Number(values.price),
+            compareAtPrice: String(values.compareAtPrice)
+              ? Number(values.compareAtPrice)
+              : undefined,
+            barcode: String(values.barcode) || undefined,
+            attributes,
+          };
+          if (editingVariant) {
+            await updateVariant(orgId, selected.id, editingVariant.id, body);
+            notifySuccess("Đã cập nhật biến thể.");
+          } else {
+            await createVariant(orgId, selected.id, body);
+            notifySuccess("Đã thêm biến thể.");
+          }
+          await openProduct(selected);
+        }}
+      />
+      <DeleteConfirmModal
+        isOpen={deletingVariant !== null}
+        title="Đóng biến thể?"
+        message={
+          deletingVariant
+            ? `Biến thể ${deletingVariant.sku} sẽ bị đóng và không còn bán được nữa. Bản ghi vẫn được giữ.`
+            : ""
+        }
+        confirmLabel="Đóng biến thể"
+        onClose={() => setDeletingVariant(null)}
+        onConfirm={async () => {
+          if (!selected || !deletingVariant) return;
+          await deleteVariant(orgId, selected.id, deletingVariant.id);
+          notifySuccess("Đã đóng biến thể.");
+          await openProduct(selected);
+        }}
+      />
     </React.Fragment>
   );
 };

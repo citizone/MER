@@ -1,4 +1,5 @@
 import {
+  merDelete,
   merGet,
   merPatch,
   merPost,
@@ -20,7 +21,7 @@ import { getDefaultOrgId } from "./auth";
 
 export type CustomerType = "individual" | "business";
 export type MembershipTier = "standard" | "silver" | "gold" | "platinum";
-export type CustomerStatus = "active" | "merged";
+export type CustomerStatus = "active" | "merged" | "archived";
 export type WinbackChannel = "sms" | "email" | "zalo" | "in-app";
 export type WinbackOutreachStatus = "sent" | "reactivated";
 export type ChainVoucherStatus = "active" | "redeemed";
@@ -486,6 +487,14 @@ export async function getVoucherWallet(
     { params: { chainId } }
   );
   return Array.isArray(data) ? data : (data?.vouchers ?? data?.items ?? []);
+}
+
+/** Soft delete: archives the customer; history stays for audit. */
+export async function deleteCustomer(
+  orgId: string,
+  customerId: string
+): Promise<Customer> {
+    return merDelete<Customer>(`${base(orgId)}/${customerId}`);
 }
 
 // Re-exported so screens can patch a customer through the same surface.

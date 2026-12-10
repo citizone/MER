@@ -18,10 +18,26 @@ import {
 } from "reactstrap";
 import BreadCrumb from "@/components/Common/BreadCrumb";
 import {
+  CrudDataTable,
+  CrudRowActions,
+  StatusBadge,
+} from "@/components/mer/shared/CrudDataTable";
+import {
+  CrudFormModal,
+  type CrudField,
+} from "@/components/mer/shared/CrudFormModal";
+import { DeleteConfirmModal } from "@/components/mer/shared/DeleteConfirmModal";
+import {
+  CrudToastContainer,
+  notifyError,
+  notifySuccess,
+} from "@/components/mer/shared/CrudToast";
+import {
   adjustStock,
   createLabelPrintJob,
   createLabelTemplate,
   createWarehouse,
+  deleteWarehouse,
   deleteExpiryThreshold,
   deleteLabelTemplate,
   getExpiryReport,
@@ -47,6 +63,7 @@ import {
   setThreshold,
   transferStock,
   updateLabelTemplate,
+  updateWarehouse,
   type BarcodeLabelTemplate,
   type BarcodeLookup,
   type ConditionStockReport,
@@ -101,122 +118,207 @@ function useWarehouses(orgId: string) {
 const warehouseName = (warehouses: Warehouse[], id: string) =>
   warehouses.find(w => w.id === id)?.name || id;
 
-// ── Warehouses (functions) ─────────────────────────────────────────────────
+// ── Warehouses (WS-D: full CRUD via shared Velzon components) ──────────────
+const WAREHOUSE_FIELDS: CrudField[] = [
+  {
+    name: "code",
+    label: "Mã kho",
+    required: true,
+    col: 6,
+    placeholder: "KHO-HCM-02",
+    helpText: "Mã kho không đổi được sau khi tạo.",
+  },
+  {
+    name: "name",
+    label: "Tên kho",
+    required: true,
+    col: 6,
+    placeholder: "Kho chi nhánh…",
+  },
+  {
+    name: "active",
+    label: "Đang hoạt động",
+    type: "checkbox",
+    helpText: "Kho ngừng hoạt động không nhận/xuất hàng được nữa.",
+  },
+];
+
 function WarehousesSection() {
   const orgId = useOrgId();
   const { warehouses, error, reload } = useWarehouses(orgId);
-  const [code, setCode] = useState("");
-  const [name, setName] = useState("");
-  const [saving, setSaving] = useState(false);
-  const [saveError, setSaveError] = useState<string | null>(null);
-  const [saved, setSaved] = useState(false);
+  const [search, setSearch] = useState("");
+  const [pageNum, setPageNum] = useState(1);
+  const [editing, setEditing] = useState<Warehouse | null>(null);
+  const [formOpen, setFormOpen] = useState(false);
+  const [deleting, setDeleting] = useState<Warehouse | null>(null);
+  const pageSize = 10;
 
-  const submit = async (e: React.FormEvent) => {
-    e.preventDefault();
-    setSaving(true);
-    setSaveError(null);
-    setSaved(false);
-    try {
-      await createWarehouse(orgId, { code, name });
-      setCode("");
-      setName("");
-      setSaved(true);
-      reload();
-    } catch (err: any) {
-      setSaveError(err?.message || "Không tạo được kho.");
-    } finally {
-      setSaving(false);
-    }
-  };
+  const filtered = warehouses.filter(w => {
+    const q = search.trim().toLowerCase();
+    return (
+      !q || w.code.toLowerCase().includes(q) || w.name.toLowerCase().includes(q)
+    );
+  });
+  const pageRows = filtered.slice((pageNum - 1) * pageSize, pageNum * pageSize);
 
   return (
     <React.Fragment>
+      <CrudToastContainer />
       <BreadCrumb title="Kho hàng" pageTitle="Tồn kho" />
       <ErrorNotice error={error} />
-      <Row>
-        <Col lg={8}>
-          <Card>
-            <CardBody>
-              <h5 className="card-title mb-3">Danh sách kho</h5>
-              <Table className="table-striped align-middle mb-0">
-                <thead>
-                  <tr>
-                    <th>Mã kho</th>
-                    <th>Tên kho</th>
-                    <th>Trạng thái</th>
-                    <th>Ngày tạo</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {warehouses.map(w => (
-                    <tr key={w.id}>
-                      <td>
-                        <code>{w.code}</code>
-                      </td>
-                      <td>{w.name}</td>
-                      <td>
-                        <Badge color={w.active ? "success" : "secondary"}>
-                          {w.active ? "Đang hoạt động" : "Ngừng"}
-                        </Badge>
-                      </td>
-                      <td>{fmtTime(w.createdAt)}</td>
-                    </tr>
-                  ))}
-                  {warehouses.length === 0 && (
-                    <tr>
-                      <td colSpan={4} className="text-center text-muted">
-                        Chưa có kho nào.
-                      </td>
-                    </tr>
-                  )}
-                </tbody>
-              </Table>
-            </CardBody>
-          </Card>
-        </Col>
-        <Col lg={4}>
-          <Card>
-            <CardBody>
-              <h5 className="card-title mb-3">Tạo kho mới</h5>
-              {saved && (
-                <Alert color="success" className="py-2">
-                  Đã tạo kho.
-                </Alert>
-              )}
-              <ErrorNotice error={saveError} />
-              <Form onSubmit={submit}>
-                <FormGroup>
-                  <Label for="wh-code">Mã kho</Label>
-                  <Input
-                    id="wh-code"
-                    value={code}
-                    onChange={e => setCode(e.target.value)}
-                    placeholder="KHO-HCM-02"
-                    required
-                  />
-                </FormGroup>
-                <FormGroup>
-                  <Label for="wh-name">Tên kho</Label>
-                  <Input
-                    id="wh-name"
-                    value={name}
-                    onChange={e => setName(e.target.value)}
-                    placeholder="Kho chi nhánh…"
-                    required
-                  />
-                </FormGroup>
-                <Button color="primary" type="submit" disabled={saving}>
-                  {saving ? <Spinner size="sm" /> : "Tạo kho"}
-                </Button>
-              </Form>
-              <p className="text-muted mt-3 mb-0 fs-13">
-                POST /orgs/:orgId/inventory/warehouses ·
-                quyền <code>catalog-inventory.manage</code>
-              </p>
-            </CardBody>
-          </Card>
-        </Col>
-      </Row>
+      <CrudDataTable<Warehouse>
+        title="Danh sách kho"
+        rows={pageRows}
+        rowKey={w => w.id}
+        total={filtered.length}
+        page={pageNum}
+        pageSize={pageSize}
+        onPageChange={setPageNum}
+        searchValue={search}
+        onSearchChange={v => {
+          setSearch(v);
+          setPageNum(1);
+        }}
+        searchPlaceholder="Tìm theo mã / tên kho…"
+        onAdd={() => {
+          setEditing(null);
+          setFormOpen(true);
+        }}
+        addLabel="Thêm kho"
+        emptyTitle="Chưa có kho nào"
+        emptyHint="Tạo kho đầu tiên để bắt đầu quản lý tồn kho."
+        columns={[
+          {
+            key: "code",
+            header: "Mã kho",
+            render: w => (
+              <span className="fw-medium font-monospace fs-12">{w.code}</span>
+            ),
+          },
+          { key: "name", header: "Tên kho", render: w => w.name },
+          {
+            key: "active",
+            header: "Trạng thái",
+            render: w => (
+              <StatusBadge color={w.active ? "success" : "secondary"}>
+                {w.active ? "Đang hoạt động" : "Ngừng"}
+              </StatusBadge>
+            ),
+          },
+          {
+            key: "createdAt",
+            header: "Ngày tạo",
+            render: w => fmtTime(w.createdAt),
+          },
+          {
+            key: "actions",
+            header: "Thao tác",
+            headerClassName: "text-end",
+            className: "text-end",
+            render: w => (
+              <CrudRowActions
+                actions={[
+                  {
+                    label: "Sửa",
+                    icon: "ri-pencil-fill",
+                    onClick: () => {
+                      setEditing(w);
+                      setFormOpen(true);
+                    },
+                  },
+                  {
+                    label: w.active ? "Ngừng hoạt động" : "Kích hoạt lại",
+                    icon: w.active
+                      ? "ri-pause-circle-line"
+                      : "ri-play-circle-line",
+                    hidden: false,
+                    onClick: () => {
+                      void (async () => {
+                        try {
+                          if (w.active) await deleteWarehouse(orgId, w.id);
+                          else
+                            await updateWarehouse(orgId, w.id, {
+                              active: true,
+                            });
+                          notifySuccess(
+                            w.active
+                              ? "Đã ngừng hoạt động kho."
+                              : "Đã kích hoạt lại kho."
+                          );
+                          reload();
+                        } catch (e) {
+                          notifyError(
+                            e,
+                            "Không đổi được trạng thái kho (kho còn tồn kho?)."
+                          );
+                        }
+                      })();
+                    },
+                  },
+                  {
+                    label: "Xóa",
+                    icon: "ri-delete-bin-line",
+                    color: "danger",
+                    hidden: !w.active,
+                    onClick: () => setDeleting(w),
+                  },
+                ]}
+              />
+            ),
+          },
+        ]}
+      />
+      <CrudFormModal
+        isOpen={formOpen}
+        title={editing ? `Sửa kho ${editing.code}` : "Thêm kho mới"}
+        fields={
+          editing
+            ? WAREHOUSE_FIELDS.map(f =>
+                f.name === "code" ? { ...f, disabled: true } : f
+              )
+            : WAREHOUSE_FIELDS.filter(f => f.name !== "active")
+        }
+        initialValues={
+          editing
+            ? { code: editing.code, name: editing.name, active: editing.active }
+            : { code: "", name: "", active: true }
+        }
+        submitLabel={editing ? "Lưu thay đổi" : "Tạo kho"}
+        onClose={() => setFormOpen(false)}
+        onSubmit={async values => {
+          if (editing) {
+            await updateWarehouse(orgId, editing.id, {
+              name: String(values.name),
+              active: values.active === true,
+            });
+            notifySuccess("Đã cập nhật kho.");
+          } else {
+            await createWarehouse(orgId, {
+              code: String(values.code),
+              name: String(values.name),
+            });
+            notifySuccess("Đã tạo kho.");
+          }
+          reload();
+        }}
+      />
+      <DeleteConfirmModal
+        isOpen={deleting !== null}
+        title="Ngừng hoạt động kho?"
+        message={
+          deleting
+            ? `Kho ${deleting.code} — ${deleting.name} sẽ ngừng hoạt động và không nhận/xuất hàng được nữa. Kho còn tồn kho sẽ bị hệ thống từ chối.`
+            : ""
+        }
+        confirmLabel="Ngừng hoạt động"
+        onClose={() => setDeleting(null)}
+        onConfirm={async () => {
+          if (!deleting) return;
+          await deleteWarehouse(orgId, deleting.id);
+          notifySuccess("Đã ngừng hoạt động kho.");
+          reload();
+        }}
+      />
     </React.Fragment>
   );
 }

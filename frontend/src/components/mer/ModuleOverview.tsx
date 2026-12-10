@@ -5,11 +5,16 @@ import Link from "next/link";
 import { Badge, Card, CardBody, Col, Row } from "reactstrap";
 import BreadCrumb from "@/components/Common/BreadCrumb";
 import { kindLabel } from "@/components/mer/ModulePlaceholder";
-import type { MenuKind, ModuleMenu } from "@/config/module-menus";
+import {
+  menuSubmenus,
+  type MenuKind,
+  type ModuleMenu,
+} from "@/config/module-menus";
 
-// Module landing page: the module's submenu map grouped by kind
-// (functions / settings / configuration / logs), straight from
-// src/config/module-menus.ts.
+// Module landing page: the module's curated business functions grouped
+// by kind (functions / settings / configuration / logs), straight from
+// src/config/module-menus.ts. Non-menu sections (docs/onboarding/
+// auth-flow/technical) stay reachable by direct URL only.
 const KIND_ORDER: MenuKind[] = ["functions", "settings", "configuration", "logs"];
 
 export default function ModuleOverview({ module }: { module: ModuleMenu }) {
@@ -22,17 +27,14 @@ export default function ModuleOverview({ module }: { module: ModuleMenu }) {
             <CardBody>
               <h4 className="mb-1">{module.title}</h4>
               <p className="text-muted mb-0">
-                API base <code>/api/v1{module.apiBase}</code> ·{" "}
-                {module.routeCount} routes · {module.submenus.length} mục
-                chức năng. Cấu trúc mục được sinh từ ROUTE_INVENTORY của
-                backend — mỗi mục tương ứng một nhóm endpoint thật.
+                {menuSubmenus(module).length} mục chức năng.
               </p>
             </CardBody>
           </Card>
         </Col>
       </Row>
       {KIND_ORDER.map(kind => {
-        const subs = module.submenus.filter(s => s.kind === kind);
+        const subs = menuSubmenus(module).filter(s => s.kind === kind);
         if (subs.length === 0) return null;
         return (
           <React.Fragment key={kind}>
@@ -45,15 +47,8 @@ export default function ModuleOverview({ module }: { module: ModuleMenu }) {
                       <h6 className="mb-1">
                         <Link href={sub.path}>{sub.label}</Link>
                       </h6>
-                      <p className="text-muted mb-0 fs-13">
-                        {sub.endpoints.length} endpoints ·{" "}
-                        {sub.endpoints
-                          .map(e => e.method)
-                          .filter((v, i, a) => a.indexOf(v) === i)
-                          .join(", ")}
-                      </p>
                       <Badge color="light" className="text-muted mt-2">
-                        {sub.path}
+                        {kindLabel(sub.kind)}
                       </Badge>
                     </CardBody>
                   </Card>

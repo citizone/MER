@@ -377,3 +377,53 @@ export async function challengeMfa(
     { code }
   );
 }
+
+/** Disable MFA (USR-05); an enabled enrolment requires a valid code. */
+export async function disableMfa(
+  orgId: string,
+  accountId: string,
+  code: string
+): Promise<AccountView> {
+  return merPost<AccountView>(`${base(orgId)}/${accountId}/mfa/disable`, {
+    code,
+  });
+}
+
+export interface RoleTemplate {
+  id: string;
+  industry: string;
+  name: string;
+  description: string;
+  roles: RoleName[];
+  jobRoles: JobRoleName[];
+  permissions: string[];
+}
+
+/** Industry role templates with their resolved permission sets. */
+export async function listRoleTemplates(
+  orgId: string
+): Promise<RoleTemplate[]> {
+  return merGet<RoleTemplate[]>(`${base(orgId)}/role-templates`);
+}
+
+export interface PermissionSimulation {
+  roles: RoleName[];
+  jobRoles: JobRoleName[];
+  permissions: string[];
+  checks: { permission: string; allowed: boolean; reasons: string[] }[];
+}
+
+/** Preview the effective permissions a role combination resolves to. */
+export async function simulatePermissions(
+  orgId: string,
+  input: {
+    roles?: RoleName[];
+    jobRoles?: JobRoleName[];
+    checks?: { permission: string }[];
+  }
+): Promise<PermissionSimulation> {
+  return merPost<PermissionSimulation>(
+    `${base(orgId)}/permissions/simulate`,
+    input
+  );
+}

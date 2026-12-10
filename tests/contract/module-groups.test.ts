@@ -322,6 +322,7 @@ interface RouteEntry {
         | "phase-2"
         | "UP26"
         | "PLAT"
+        | "WS-D"
 }
 
 const route = (
@@ -818,6 +819,18 @@ export const ROUTE_INVENTORY: Record<string, RouteEntry[]> = {
             "ARCH-22",
         ),
         route(
+            "PATCH",
+            "/orgs/:orgId/inventory/warehouses/:warehouseId",
+            "catalog-inventory.manage",
+            "WS-D",
+        ),
+        route(
+            "DELETE",
+            "/orgs/:orgId/inventory/warehouses/:warehouseId",
+            "catalog-inventory.manage",
+            "WS-D",
+        ),
+        route(
             "GET",
             "/orgs/:orgId/inventory/balances",
             "catalog-inventory.read",
@@ -993,6 +1006,7 @@ export const ROUTE_INVENTORY: Record<string, RouteEntry[]> = {
         route("GET", "/orgs/:orgId/customers/segments", "customer-crm.read"),
         route("POST", "/orgs/:orgId/customers/merge", "customer-crm.manage"),
         route("GET", "/orgs/:orgId/customers/:customerId", "customer-crm.read"),
+        route("DELETE", "/orgs/:orgId/customers/:customerId", "customer-crm.manage", "WS-D"),
         route(
             "PATCH",
             "/orgs/:orgId/customers/:customerId",

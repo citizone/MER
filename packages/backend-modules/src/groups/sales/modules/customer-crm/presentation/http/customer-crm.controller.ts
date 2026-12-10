@@ -1,6 +1,7 @@
 import {
 	Body,
 	Controller,
+	Delete,
 	Get,
 	Inject,
 	Param,
@@ -268,6 +269,16 @@ export class CustomerCrmController {
 				actorId: body.actorId,
 			}),
 		}
+	}
+
+	/** Soft delete: archives the customer; history stays for audit. */
+	@Delete(":customerId")
+	@SetMetadata(CUSTOMER_CRM_PERMISSION, "customer-crm.manage")
+	async remove(
+		@Param("orgId", new ParseUUIDPipe()) orgId: string,
+		@Param("customerId", new ParseUUIDPipe()) customerId: string,
+	) {
+		return { data: this.customers.deleteCustomer(orgId, customerId) }
 	}
 
 	// CRM-UP26: replace outreach consent for one customer.

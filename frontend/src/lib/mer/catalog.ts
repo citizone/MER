@@ -1,4 +1,5 @@
 import {
+  merDelete,
   merGet,
   merPatch,
   merPost,
@@ -321,6 +322,14 @@ export async function updateProduct(
     return merPatch<ProductRecord>(`${base(orgId)}/${productId}`, body);
 }
 
+/** Soft delete: closes the product; record and history stay. */
+export async function deleteProduct(
+  orgId: string,
+  productId: string
+): Promise<ProductRecord> {
+    return merDelete<ProductRecord>(`${base(orgId)}/${productId}`);
+}
+
 export async function setBuildSpec(
   orgId: string,
   productId: string,
@@ -395,6 +404,17 @@ export async function updateVariant(
     return merPatch<ProductVariant>(
     `${base(orgId)}/${productId}/variants/${variantId}`,
     body
+  );
+}
+
+/** Soft delete: closes the variant; the record stays. */
+export async function deleteVariant(
+  orgId: string,
+  productId: string,
+  variantId: string
+): Promise<ProductVariant> {
+    return merDelete<ProductVariant>(
+    `${base(orgId)}/${productId}/variants/${variantId}`
   );
 }
 

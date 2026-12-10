@@ -44,17 +44,17 @@ import PlatformAdminSection from "@/components/mer/platformAdmin/PlatformAdminSe
 import PlatformSeoSection from "@/components/mer/platformSeo/PlatformSeoSection";
 import OperationsSection from "@/components/mer/operations/OperationsSection";
 import GrowthAiSection from "@/components/mer/growthAi/GrowthAiSection";
-import ModulePlaceholder from "@/components/mer/ModulePlaceholder";
+import GenericSectionView from "@/components/mer/GenericSectionView";
+import { isSectionHandled } from "@/config/section-coverage";
 import { findSubmenu } from "@/config/module-menus";
 
 // One dynamic route serves every module submenu:
 //   /modules/<module-slug>/<submenu-id>
-// Modules with dedicated screens (reference: catalog-inventory; sales
-// core in Phase 2; finance + supply in Phase 3; PIM/HR/B2B in Phase 4;
-// industry + marketing/support + catalog/SEO in Phase 5; system,
-// reporting, admin + trade-in in Phase 6) render them here; every
-// other submenu renders the honest endpoint-map placeholder until its
-// frontend wave lands.
+// Modules with dedicated screens render them here. A declared submenu
+// the dedicated screen does not handle (section-coverage registry) —
+// or a module without a dedicated screen yet — renders
+// GenericSectionView with real API data instead of the blank page body
+// the dispatch chains used to produce.
 export default async function ModuleSectionPage({
   params,
 }: {
@@ -63,6 +63,11 @@ export default async function ModuleSectionPage({
   const { module: slug, section } = await params;
   const found = findSubmenu(slug, section);
   if (!found) notFound();
+  if (!isSectionHandled(slug, section)) {
+    return (
+      <GenericSectionView module={found.module} submenu={found.submenu} />
+    );
+  }
 
   if (slug === "catalog-inventory") {
     return <InventorySection section={section} />;
@@ -197,6 +202,6 @@ export default async function ModuleSectionPage({
     return <GrowthAiSection section={section} />;
   }
   return (
-    <ModulePlaceholder module={found.module} submenu={found.submenu} />
+    <GenericSectionView module={found.module} submenu={found.submenu} />
   );
 }

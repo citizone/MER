@@ -13,7 +13,8 @@ export type RoleName = "owner" | "admin" | "staff" | "customer";
 
 /**
  * Every tenant-scoped module permission declared by the module
- * controllers (`SetMetadata(*_PERMISSION, "...")`). The tenant
+ * controllers (`SetMetadata(*_PERMISSION, "...")` or a
+ * `Require*Permission("...")` decorator). The tenant
  * owner/admin hold the full catalog — without it the session guard
  * forbids them from their own modules (reporting, BI, executive…).
  * Platform-scope permissions (`platform.*`, platform-admin module)
@@ -41,6 +42,8 @@ export const TENANT_MODULE_PERMISSIONS: readonly string[] = [
 	"bi.manage",
 	"bi.read",
 	"bi.run",
+	"b2b-sales.manage",
+	"b2b-sales.read",
 	"catalog-inventory.manage",
 	"catalog-inventory.read",
 	"catalog.product.manage",
@@ -97,6 +100,8 @@ export const TENANT_MODULE_PERMISSIONS: readonly string[] = [
 	"performance.read",
 	"platform-core.manage",
 	"platform-core.read",
+	"platform-seo.manage",
+	"platform-seo.read",
 	"pos-sales.manage",
 	"pos-sales.read",
 	"product-pim.manage",

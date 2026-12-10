@@ -16,12 +16,27 @@ import {
   Table,
 } from "reactstrap";
 import BreadCrumb from "@/components/Common/BreadCrumb";
+import {
+  CrudDataTable,
+  CrudRowActions,
+  StatusBadge,
+} from "@/components/mer/shared/CrudDataTable";
+import {
+  CrudFormModal,
+  type CrudField,
+} from "@/components/mer/shared/CrudFormModal";
+import { DeleteConfirmModal } from "@/components/mer/shared/DeleteConfirmModal";
+import {
+  CrudToastContainer,
+  notifySuccess,
+} from "@/components/mer/shared/CrudToast";
 import type { PageResult } from "@/lib/mer/api";
 import {
   adjustPoints,
   assignSegment,
   configureChain,
   createCustomer,
+  deleteCustomer,
   createSegment,
   createWinbackCampaign,
   crmOrgId,
@@ -40,6 +55,7 @@ import {
   listWinbackOutreaches,
   mergeCustomers,
   runWinbackCampaign,
+  updateCustomer,
   type ChainConfig,
   type ChainSettlement,
   type ChainTransfer,
@@ -495,6 +511,34 @@ function CustomerDetail({ customerId }: { customerId: string }) {
 }
 
 // ── Customers (functions) ──────────────────────────────────────────────────
+// ── Customers (WS-D: full CRUD via shared Velzon components) ───────────────
+const CUSTOMER_FIELDS: CrudField[] = [
+  {
+    name: "type",
+    label: "Loại khách",
+    type: "select",
+    col: 6,
+    options: [
+      { value: "individual", label: "Cá nhân" },
+      { value: "business", label: "Doanh nghiệp" },
+    ],
+  },
+  { name: "name", label: "Tên khách hàng", required: true, col: 6 },
+  {
+    name: "phone",
+    label: "Điện thoại",
+    type: "tel",
+    col: 6,
+    placeholder: "0901 234 567",
+    pattern: /^[0-9+\s.()-]{8,15}$/,
+    patternMessage: "Số điện thoại chưa đúng định dạng.",
+  },
+  { name: "email", label: "Email", type: "email", col: 6 },
+  { name: "taxCode", label: "Mã số thuế", col: 6 },
+  { name: "birthDate", label: "Ngày sinh", type: "date", col: 6 },
+  { name: "address", label: "Địa chỉ", type: "textarea" },
+];
+
 function CustomersSection() {
   const orgId = useOrgId(crmOrgId);
   const [search, setSearch] = useState("");
@@ -505,12 +549,9 @@ function CustomersSection() {
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
   const [selectedId, setSelectedId] = useState<string | null>(null);
-  const [name, setName] = useState("");
-  const [phone, setPhone] = useState("");
-  const [email, setEmail] = useState("");
-  const [type, setType] = useState<"individual" | "business">("individual");
-  const [notice, setNotice] = useState<string | null>(null);
-  const [busy, setBusy] = useState(false);
+  const [editing, setEditing] = useState<Customer | null>(null);
+  const [formOpen, setFormOpen] = useState(false);
+  const [deleting, setDeleting] = useState<Customer | null>(null);
 
   useEffect(() => {
     listSegments(orgId).then(setSegments).catch(() => setSegments([]));
@@ -532,160 +573,218 @@ function CustomersSection() {
 
   useEffect(load, [load]);
 
-  const submitCreate = async (e: React.FormEvent) => {
-    e.preventDefault();
-    setBusy(true);
-    setError(null);
-    setNotice(null);
-    try {
-      await createCustomer(orgId, {
-        type,
-        name,
-        phone: phone || undefined,
-        email: email || undefined,
-      });
-      setNotice("Đã tạo khách hàng.");
-      setName("");
-      setPhone("");
-      setEmail("");
-      load();
-    } catch (err) {
-      setError(errText(err, "Không tạo được khách hàng."));
-    } finally {
-      setBusy(false);
-    }
-  };
-
-  const rows = result?.items ?? [];
-
   return (
     <React.Fragment>
+      <CrudToastContainer />
       <BreadCrumb title="Khách hàng" pageTitle={PAGE_TITLE} />
       <ErrorNotice error={error} />
-      <SuccessNotice message={notice} />
-      <Row>
-        <Col lg={8}>
-          <Card>
-            <CardBody>
-              <Row className="g-2 mb-3">
-                <Col md={5}>
-                  <Input
-                    value={search}
-                    onChange={e => { setSearch(e.target.value); setPage(1); }}
-                    placeholder="Tìm theo tên / số điện thoại…"
-                  />
-                </Col>
-                <Col md={4}>
-                  <Input
-                    type="select"
-                    value={segmentId}
-                    onChange={e => { setSegmentId(e.target.value); setPage(1); }}
-                  >
-                    <option value="">Mọi phân khúc</option>
-                    {segments.map(s => (
-                      <option key={s.id} value={s.id}>
-                        {s.name}
-                      </option>
-                    ))}
-                  </Input>
-                </Col>
-                <Col md={3}>
-                  <Button color="primary" onClick={load} disabled={loading}>
-                    {loading ? <Spinner size="sm" /> : "Tải lại"}
-                  </Button>
-                </Col>
-              </Row>
-              <Table className="table-striped align-middle mb-0">
-                <thead>
-                  <tr>
-                    <th>Tên</th>
-                    <th>Điện thoại</th>
-                    <th>Hạng hiệu lực</th>
-                    <th className="text-end">Điểm</th>
-                    <th className="text-end">Chi tiêu 2 năm</th>
-                    <th></th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {rows.map(c => (
-                    <tr key={c.id} className={c.id === selectedId ? "table-active" : ""}>
-                      <td>
-                        {c.name}
-                        {c.isWalkIn && (
-                          <Badge color="light" className="text-muted ms-2">
-                            Khách lẻ
-                          </Badge>
-                        )}
-                      </td>
-                      <td>{c.phone || "—"}</td>
-                      <td>
-                        <TierBadge tier={c.tier} />
-                      </td>
-                      <td className="text-end">{fmtNum(c.loyaltyPoints)}</td>
-                      <td className="text-end">
-                        {fmtVnd(c.spendCurrentYear + c.spendPreviousYear)}
-                      </td>
-                      <td className="text-end">
-                        <Button size="sm" color="light" onClick={() => setSelectedId(c.id)}>
-                          Chi tiết
-                        </Button>
-                      </td>
-                    </tr>
-                  ))}
-                  {rows.length === 0 && !loading && (
-                    <tr>
-                      <td colSpan={6} className="text-center text-muted">
-                        Không có khách hàng nào khớp bộ lọc.
-                      </td>
-                    </tr>
+      <CrudDataTable<Customer>
+        title="Danh sách khách hàng"
+        rows={result?.items ?? []}
+        rowKey={c => c.id}
+        loading={loading}
+        total={result?.total ?? 0}
+        page={page}
+        pageSize={20}
+        onPageChange={setPage}
+        searchValue={search}
+        onSearchChange={v => {
+          setSearch(v);
+          setPage(1);
+        }}
+        searchPlaceholder="Tìm theo tên / điện thoại / email…"
+        toolbar={
+          <Input
+            type="select"
+            style={{ width: 200 }}
+            value={segmentId}
+            onChange={e => {
+              setSegmentId(e.target.value);
+              setPage(1);
+            }}
+            aria-label="Lọc theo phân khúc"
+          >
+            <option value="">Mọi phân khúc</option>
+            {segments.map(seg => (
+              <option key={seg.id} value={seg.id}>
+                {seg.name}
+              </option>
+            ))}
+          </Input>
+        }
+        onAdd={() => {
+          setEditing(null);
+          setFormOpen(true);
+        }}
+        addLabel="Thêm khách hàng"
+        emptyTitle="Chưa có khách hàng nào"
+        emptyHint="Thêm khách hàng đầu tiên hoặc đổi bộ lọc tìm kiếm."
+        selectedKey={selectedId}
+        onRowClick={c => setSelectedId(c.id)}
+        columns={[
+          {
+            key: "name",
+            header: "Khách hàng",
+            render: c => (
+              <React.Fragment>
+                <div className="fw-medium">
+                  {c.name}
+                  {c.isWalkIn && (
+                    <Badge color="light" className="text-muted ms-2">
+                      Khách lẻ
+                    </Badge>
                   )}
-                </tbody>
-              </Table>
-              <Pager page={result} onChange={setPage} />
-            </CardBody>
-          </Card>
-        </Col>
-        <Col lg={4}>
-          <Card>
-            <CardBody>
-              <h5 className="card-title mb-3">Tạo khách hàng</h5>
-              <Form onSubmit={submitCreate}>
-                <FormGroup>
-                  <Label>Loại khách</Label>
-                  <Input
-                    type="select"
-                    value={type}
-                    onChange={e => setType(e.target.value as "individual" | "business")}
-                  >
-                    <option value="individual">Cá nhân</option>
-                    <option value="business">Doanh nghiệp</option>
-                  </Input>
-                </FormGroup>
-                <FormGroup>
-                  <Label>Tên</Label>
-                  <Input value={name} onChange={e => setName(e.target.value)} required />
-                </FormGroup>
-                <FormGroup>
-                  <Label>Điện thoại</Label>
-                  <Input value={phone} onChange={e => setPhone(e.target.value)} />
-                </FormGroup>
-                <FormGroup>
-                  <Label>Email</Label>
-                  <Input value={email} onChange={e => setEmail(e.target.value)} />
-                </FormGroup>
-                <Button color="primary" type="submit" disabled={busy}>
-                  {busy ? <Spinner size="sm" /> : "Tạo khách hàng"}
-                </Button>
-              </Form>
-              <p className="text-muted mt-3 mb-0 fs-13">
-                POST /orgs/:orgId/customers · quyền{" "}
-                <code>customer-crm.manage</code>
-              </p>
-            </CardBody>
-          </Card>
-        </Col>
-      </Row>
+                </div>
+                <div className="text-muted fs-12">
+                  {c.type === "business" ? "Doanh nghiệp" : "Cá nhân"}
+                  {c.email ? ` · ${c.email}` : ""}
+                </div>
+              </React.Fragment>
+            ),
+          },
+          { key: "phone", header: "Điện thoại", render: c => c.phone || "—" },
+          {
+            key: "tier",
+            header: "Hạng",
+            render: c => <TierBadge tier={c.tier} />,
+          },
+          {
+            key: "points",
+            header: "Điểm",
+            headerClassName: "text-end",
+            className: "text-end",
+            render: c => fmtNum(c.loyaltyPoints),
+          },
+          {
+            key: "spend",
+            header: "Chi tiêu 2 năm",
+            headerClassName: "text-end",
+            className: "text-end",
+            render: c => fmtVnd(c.spendCurrentYear + c.spendPreviousYear),
+          },
+          {
+            key: "status",
+            header: "Trạng thái",
+            render: c => (
+              <StatusBadge color={c.status === "active" ? "success" : "secondary"}>
+                {c.status === "active"
+                  ? "Đang hoạt động"
+                  : c.status === "merged"
+                    ? "Đã gộp"
+                    : "Đã lưu trữ"}
+              </StatusBadge>
+            ),
+          },
+          {
+            key: "actions",
+            header: "Thao tác",
+            headerClassName: "text-end",
+            className: "text-end",
+            render: c => (
+              <CrudRowActions
+                actions={[
+                  {
+                    label: "Chi tiết",
+                    icon: "ri-eye-line",
+                    onClick: () => setSelectedId(c.id),
+                  },
+                  {
+                    label: "Sửa",
+                    icon: "ri-pencil-fill",
+                    disabled: c.status !== "active",
+                    onClick: () => {
+                      setEditing(c);
+                      setFormOpen(true);
+                    },
+                  },
+                  {
+                    label: "Xóa",
+                    icon: "ri-delete-bin-line",
+                    color: "danger",
+                    disabled: c.isWalkIn || c.status !== "active",
+                    onClick: () => setDeleting(c),
+                  },
+                ]}
+              />
+            ),
+          },
+        ]}
+      />
       {selectedId && <CustomerDetail key={selectedId} customerId={selectedId} />}
+      <CrudFormModal
+        isOpen={formOpen}
+        title={editing ? "Sửa khách hàng" : "Thêm khách hàng mới"}
+        fields={
+          editing
+            ? CUSTOMER_FIELDS.map(f =>
+                f.name === "type"
+                  ? { ...f, disabled: true, helpText: "Loại khách không đổi được." }
+                  : f
+              )
+            : CUSTOMER_FIELDS
+        }
+        initialValues={
+          editing
+            ? {
+                type: editing.type,
+                name: editing.name,
+                phone: editing.phone ?? "",
+                email: editing.email ?? "",
+                taxCode: editing.taxCode ?? "",
+                birthDate: editing.birthDate ?? "",
+                address: editing.address ?? "",
+              }
+            : {
+                type: "individual",
+                name: "",
+                phone: "",
+                email: "",
+                taxCode: "",
+                birthDate: "",
+                address: "",
+              }
+        }
+        submitLabel={editing ? "Lưu thay đổi" : "Tạo khách hàng"}
+        onClose={() => setFormOpen(false)}
+        onSubmit={async values => {
+          const body = {
+            name: String(values.name),
+            phone: String(values.phone) || undefined,
+            email: String(values.email) || undefined,
+            taxCode: String(values.taxCode) || undefined,
+            birthDate: String(values.birthDate) || undefined,
+            address: String(values.address) || undefined,
+          };
+          if (editing) {
+            await updateCustomer(orgId, editing.id, body);
+            notifySuccess("Đã cập nhật khách hàng.");
+          } else {
+            await createCustomer(orgId, {
+              type: values.type === "business" ? "business" : "individual",
+              ...body,
+            });
+            notifySuccess("Đã tạo khách hàng.");
+          }
+          load();
+        }}
+      />
+      <DeleteConfirmModal
+        isOpen={deleting !== null}
+        title="Xóa khách hàng?"
+        message={
+          deleting
+            ? `Khách hàng ${deleting.name} sẽ bị lưu trữ và không còn xuất hiện trong danh sách. Lịch sử mua hàng và điểm thưởng vẫn được giữ để đối soát.`
+            : ""
+        }
+        onClose={() => setDeleting(null)}
+        onConfirm={async () => {
+          if (!deleting) return;
+          await deleteCustomer(orgId, deleting.id);
+          notifySuccess("Đã xóa khách hàng.");
+          if (selectedId === deleting.id) setSelectedId(null);
+          load();
+        }}
+      />
     </React.Fragment>
   );
 }

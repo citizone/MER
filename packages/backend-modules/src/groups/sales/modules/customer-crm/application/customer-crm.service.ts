@@ -311,6 +311,7 @@ export class CustomerCrmService {
 			tier?: MembershipTier
 			search?: string
 			includeMerged?: boolean
+			includeArchived?: boolean
 		} = {},
 		pageInput?: { page?: unknown; pageSize?: unknown },
 	): PaginatedResult<Customer> {
@@ -322,6 +323,11 @@ export class CustomerCrmService {
 				if (
 					filter.includeMerged !== true &&
 					customer.status === "merged"
+				)
+					return false
+				if (
+					filter.includeArchived !== true &&
+					customer.status === "archived"
 				)
 					return false
 				if (
@@ -366,6 +372,13 @@ export class CustomerCrmService {
 			throw new ApiError(
 				"CUSTOMER_MERGED",
 				"A merged customer can no longer be edited",
+				409,
+			)
+		}
+		if (customer.status === "archived") {
+			throw new ApiError(
+				"CUSTOMER_ARCHIVED",
+				"An archived customer can no longer be edited",
 				409,
 			)
 		}
@@ -418,6 +431,54 @@ export class CustomerCrmService {
 			})
 		}
 		return updated
+	}
+
+	/**
+	 * WS-D soft delete: archives the customer. The record, purchase
+	 * history and point lots stay for audit; the customer disappears
+	 * from default lists and can no longer be edited or merged.
+	 * Idempotent for an already-archived customer.
+	 */
+	deleteCustomer(
+		tenantId: string,
+		customerId: string,
+		options: CallOptions = {},
+	): Customer {
+		const customer = this.getCustomer(tenantId, customerId)
+		if (customer.status === "archived") return customer
+		if (customer.status === "merged") {
+			throw new ApiError(
+				"CUSTOMER_MERGED",
+				"A merged customer cannot be deleted separately",
+				409,
+			)
+		}
+		if (customer.isWalkIn) {
+			throw new ApiError(
+				"CUSTOMER_WALK_IN",
+				"The walk-in customer record cannot be deleted",
+				409,
+			)
+		}
+		const archived: Customer = {
+			...customer,
+			status: "archived",
+			updatedAt: Date.now(),
+		}
+		this.store.updateCustomer(archived)
+		if (options.emitSideEffects !== false) {
+			this.deps.audit?.append({
+				tenantId: archived.tenantId,
+				actorId: options.actorId ?? "system",
+				action: "crm.customer-archived",
+				objectType: "customer",
+				objectId: archived.id,
+				correlationId: options.correlationId,
+				before: { status: customer.status },
+				after: { status: archived.status },
+			})
+		}
+		return archived
 	}
 
 	/** CRM-UP26: replaces a customer's outreach consent. */
@@ -1875,7 +1936,10 @@ export class CustomerCrmService {
 		}
 		const primary = this.getCustomer(tenantId, input.primaryId)
 		const duplicate = this.getCustomer(tenantId, input.duplicateId)
-		if (primary.status === "merged" || duplicate.status === "merged") {
+		if (
+			primary.status !== "active" ||
+			duplicate.status !== "active"
+		) {
 			throw new ApiError(
 				"CUSTOMER_MERGED",
 				"One of the customers has already been merged",

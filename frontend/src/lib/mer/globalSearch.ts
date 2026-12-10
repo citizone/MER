@@ -1,4 +1,4 @@
-import { MODULE_MENUS } from "@/config/module-menus";
+import { MODULE_MENUS, menuSubmenus } from "@/config/module-menus";
 import { getDefaultOrgId } from "./auth";
 import { listCustomers } from "./crm";
 import { listProducts } from "./catalog";
@@ -7,8 +7,9 @@ import { filterModuleMenus, getSessionPermissions } from "./permissions";
 
 // ─────────────────────────────────────────────────────────────────────────────
 // Global search (FE-UP26) behind the template SearchOption box:
-// Vietnamese quick commands, admin screens from MODULE_MENUS (already
-// permission-filtered), and live customers / products / orders from
+// Vietnamese quick commands, curated admin screens from MODULE_MENUS
+// (inMenu business functions, already permission-filtered), and live
+// customers / products / orders from
 // the owning modules' existing list endpoints. Matching is
 // diacritic-insensitive so "khach hang" finds "Khách hàng". Entity
 // lookups are best-effort: a failing endpoint yields no group, never
@@ -71,7 +72,7 @@ export function searchScreens(term: string): SearchHit[] {
   const menus = filterModuleMenus(MODULE_MENUS, getSessionPermissions());
   const hits: SearchHit[] = [];
   for (const mod of menus) {
-    for (const sub of mod.submenus) {
+    for (const sub of menuSubmenus(mod)) {
       if (matches(q, sub.label, mod.title, sub.path)) {
         hits.push({
           label: sub.label,

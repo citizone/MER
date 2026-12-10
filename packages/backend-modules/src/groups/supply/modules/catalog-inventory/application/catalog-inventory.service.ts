@@ -192,6 +192,81 @@ export class CatalogInventoryService {
         return warehouse;
     }
 
+    /**
+     * WS-D: rename a warehouse and/or toggle its active flag. The code
+     * is immutable (stock history and labels reference it).
+     */
+    updateWarehouse(
+        tenantId: string,
+        warehouseId: string,
+        input: { name?: string; active?: boolean; actorId?: string },
+    ): Warehouse {
+        const warehouse = this.getWarehouse(tenantId, warehouseId);
+        if (warehouse.active && input.active === false) {
+            // Deactivating (via PATCH or DELETE) must never strand stock.
+            const skus = new Set(
+                this.store
+                    .listMovements(tenantId)
+                    .filter(
+                        (movement) => movement.warehouseId === warehouseId,
+                    )
+                    .map((movement) => movement.sku),
+            );
+            const stranded = [...skus]
+                .map((sku) => this.getBalance(tenantId, warehouseId, sku))
+                .filter(
+                    (balance) =>
+                        balance.onHand !== 0 || balance.reserved !== 0,
+                );
+            if (stranded.length > 0) {
+                throw new ApiError(
+                    "WAREHOUSE_HAS_STOCK",
+                    "Warehouse still holds stock and cannot be deactivated",
+                    409,
+                );
+            }
+        }
+        const updated: Warehouse = {
+            ...warehouse,
+            name:
+                input.name !== undefined
+                    ? assertNonEmptyString(input.name, "name")
+                    : warehouse.name,
+            active:
+                input.active !== undefined ? input.active : warehouse.active,
+            updatedAt: Date.now(),
+        };
+        this.store.updateWarehouse(updated);
+        this.deps.audit?.append({
+            tenantId: updated.tenantId,
+            actorId: input.actorId ?? "system",
+            action: "inventory.warehouse-updated",
+            objectType: "warehouse",
+            objectId: updated.id,
+            before: { name: warehouse.name, active: warehouse.active },
+            after: { name: updated.name, active: updated.active },
+        });
+        return updated;
+    }
+
+    /**
+     * WS-D soft delete: deactivates the warehouse. Refused while stock
+     * is still on hand or reserved there, so inventory never ends up
+     * stranded in a closed location. Idempotent when already inactive.
+     */
+    deleteWarehouse(
+        tenantId: string,
+        warehouseId: string,
+        input: { actorId?: string } = {},
+    ): Warehouse {
+        const warehouse = this.getWarehouse(tenantId, warehouseId);
+        if (!warehouse.active) return warehouse;
+        return this.updateWarehouse(tenantId, warehouseId, {
+            active: false,
+            actorId: input.actorId,
+        });
+    }
+
     // ── Balances ────────────────────────────────────────────────────────
 
     getBalance(
@@ -1273,7 +1348,14 @@ export class CatalogInventoryService {
         quantityDelta: number,
         reservedDelta: number,
     ): { movement: StockMovement; balance: StockBalance } {
-        this.getWarehouse(tenantId, input.warehouseId);
+        const warehouse = this.getWarehouse(tenantId, input.warehouseId);
+        if (!warehouse.active) {
+            throw new ApiError(
+                "WAREHOUSE_INACTIVE",
+                "Warehouse is deactivated and cannot move stock",
+                409,
+            );
+        }
         const movement: StockMovement = Object.freeze({
             id: randomUUID(),
             tenantId: tenantId.trim().toLowerCase(),

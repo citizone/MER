@@ -13,6 +13,7 @@ import type {
  */
 export interface InventoryStore {
 	insertWarehouse(warehouse: Warehouse): void;
+	updateWarehouse(warehouse: Warehouse): void;
 	listWarehouses(tenantId: string): Warehouse[];
 	findWarehouse(tenantId: string, warehouseId: string): Warehouse | undefined;
 	findWarehouseByCode(tenantId: string, code: string): Warehouse | undefined;
@@ -59,6 +60,12 @@ export class InMemoryInventoryStore implements InventoryStore {
 		const list = this.warehouses.get(key) ?? [];
 		list.push(warehouse);
 		this.warehouses.set(key, list);
+	}
+
+	updateWarehouse(warehouse: Warehouse): void {
+		const list = this.warehouses.get(tenantKey(warehouse.tenantId)) ?? [];
+		const index = list.findIndex((entry) => entry.id === warehouse.id);
+		if (index >= 0) list[index] = warehouse;
 	}
 
 	listWarehouses(tenantId: string): Warehouse[] {

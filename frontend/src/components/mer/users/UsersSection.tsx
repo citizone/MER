@@ -17,6 +17,19 @@ import {
 import BreadCrumb from "@/components/Common/BreadCrumb";
 import OnboardingChecklist from "@/components/mer/onboarding/OnboardingChecklist";
 import {
+  CrudDataTable,
+  CrudRowActions,
+  StatusBadge,
+} from "@/components/mer/shared/CrudDataTable";
+import {
+  CrudFormModal,
+} from "@/components/mer/shared/CrudFormModal";
+import { DeleteConfirmModal } from "@/components/mer/shared/DeleteConfirmModal";
+import {
+  CrudToastContainer,
+  notifySuccess,
+} from "@/components/mer/shared/CrudToast";
+import {
   ErrorNotice,
   Pager,
   SuccessNotice,
@@ -40,8 +53,10 @@ import {
   inviteStaff,
   listAccounts,
   listJobRoles,
+  listRoleTemplates,
   listRoles,
   listSessions,
+  simulatePermissions,
   mergeAccounts,
   registerCustomer,
   removeJobRole,
@@ -59,7 +74,9 @@ import {
   type AccountStatus,
   type AccountView,
   type JobRoleName,
+  type PermissionSimulation,
   type RoleName,
+  type RoleTemplate,
 } from "@/lib/mer/users";
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -111,6 +128,10 @@ const AccountsView = () => {
   const [newPassword, setNewPassword] = useState("");
   const [mfaCode, setMfaCode] = useState("");
   const [mfaEnrollInfo, setMfaEnrollInfo] = useState<string | null>(null);
+  const [inviteOpen, setInviteOpen] = useState(false);
+  const [editing, setEditing] = useState<AccountView | null>(null);
+  const [editOpen, setEditOpen] = useState(false);
+  const [deleting, setDeleting] = useState<AccountView | null>(null);
 
   const load = useCallback(async () => {
     if (!orgId) return;
@@ -158,7 +179,7 @@ const AccountsView = () => {
     setSuccess(null);
     try {
       await run();
-      setSuccess(label);
+      notifySuccess(label);
       await load();
       if (selected) await openDetail(selected);
     } catch (e) {
@@ -170,23 +191,31 @@ const AccountsView = () => {
 
   return (
     <React.Fragment>
+      <CrudToastContainer />
       <ErrorNotice error={error} />
       <SuccessNotice message={success} />
       <Row>
         <Col xl={selected ? 7 : 12}>
-          <Card>
-            <CardBody>
-              <div className="d-flex align-items-center gap-2 mb-3 flex-wrap">
-                <h5 className="card-title mb-0 flex-grow-1">Tài khoản người dùng</h5>
+          <CrudDataTable<AccountView>
+            title="Tài khoản người dùng"
+            rows={page?.items ?? []}
+            rowKey={a => a.id}
+            loading={!page}
+            total={page?.total ?? 0}
+            page={pageNum}
+            pageSize={20}
+            onPageChange={setPageNum}
+            toolbar={
+              <React.Fragment>
                 <Input
                   type="select"
-                  bsSize="sm"
                   style={{ width: 150 }}
                   value={kind}
                   onChange={e => {
                     setKind(e.target.value);
                     setPageNum(1);
                   }}
+                  aria-label="Lọc theo loại tài khoản"
                 >
                   <option value="">Mọi loại</option>
                   <option value="staff">Nhân viên</option>
@@ -194,13 +223,13 @@ const AccountsView = () => {
                 </Input>
                 <Input
                   type="select"
-                  bsSize="sm"
-                  style={{ width: 160 }}
+                  style={{ width: 170 }}
                   value={status}
                   onChange={e => {
                     setStatus(e.target.value);
                     setPageNum(1);
                   }}
+                  aria-label="Lọc theo trạng thái"
                 >
                   <option value="">Mọi trạng thái</option>
                   {Object.entries(STATUS_LABEL).map(([k, v]) => (
@@ -209,67 +238,126 @@ const AccountsView = () => {
                     </option>
                   ))}
                 </Input>
-              </div>
-              <Table hover responsive className="align-middle mb-0">
-                <thead>
-                  <tr>
-                    <th>Người dùng</th>
-                    <th>Loại</th>
-                    <th>Vai trò</th>
-                    <th>Trạng thái</th>
-                    <th>MFA</th>
-                    <th></th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {(page?.items ?? []).map(a => (
-                    <tr key={a.id}>
-                      <td>
-                        <div className="fw-medium">{a.displayName}</div>
-                        <div className="text-muted fs-12">{a.email}</div>
-                      </td>
-                      <td>{a.kind === "staff" ? "Nhân viên" : "Khách hàng"}</td>
-                      <td>
-                        {a.roles.map(r => (
-                          <Badge key={r} color="primary" className="me-1">
-                            {r}
-                          </Badge>
-                        ))}
-                        {a.jobRoles.map(r => (
-                          <Badge key={r} color="info" className="me-1">
-                            {r}
-                          </Badge>
-                        ))}
-                      </td>
-                      <td>
-                        <Badge color={STATUS_BADGE[a.status]}>
-                          {STATUS_LABEL[a.status]}
-                        </Badge>
-                      </td>
-                      <td>{a.mfaEnabled ? "Đã bật" : "—"}</td>
-                      <td>
-                        <Button
-                          size="sm"
-                          color="light"
-                          onClick={() => void openDetail(a)}
-                        >
-                          Chi tiết
-                        </Button>
-                      </td>
-                    </tr>
-                  ))}
-                  {(page?.items ?? []).length === 0 && (
-                    <tr>
-                      <td colSpan={6} className="text-center text-muted py-4">
-                        Chưa có tài khoản nào.
-                      </td>
-                    </tr>
-                  )}
-                </tbody>
-              </Table>
-              <Pager page={page} onChange={setPageNum} />
-            </CardBody>
-          </Card>
+              </React.Fragment>
+            }
+            onAdd={() => setInviteOpen(true)}
+            addLabel="Mời nhân viên"
+            emptyTitle="Chưa có tài khoản nào"
+            emptyHint="Mời nhân viên đầu tiên hoặc đổi bộ lọc."
+            selectedKey={selected?.id ?? null}
+            onRowClick={a => void openDetail(a)}
+            columns={[
+              {
+                key: "user",
+                header: "Người dùng",
+                render: a => (
+                  <React.Fragment>
+                    <div className="fw-medium">{a.displayName}</div>
+                    <div className="text-muted fs-12">{a.email}</div>
+                  </React.Fragment>
+                ),
+              },
+              {
+                key: "kind",
+                header: "Loại",
+                render: a => (a.kind === "staff" ? "Nhân viên" : "Khách hàng"),
+              },
+              {
+                key: "roles",
+                header: "Vai trò",
+                render: a => (
+                  <React.Fragment>
+                    {a.roles.map(r => (
+                      <Badge key={r} color="primary" className="me-1">
+                        {r}
+                      </Badge>
+                    ))}
+                    {a.jobRoles.map(r => (
+                      <Badge key={r} color="info" className="me-1">
+                        {r}
+                      </Badge>
+                    ))}
+                  </React.Fragment>
+                ),
+              },
+              {
+                key: "status",
+                header: "Trạng thái",
+                render: a => (
+                  <StatusBadge
+                    color={
+                      STATUS_BADGE[a.status] as
+                        | "success"
+                        | "danger"
+                        | "warning"
+                        | "dark"
+                    }
+                  >
+                    {STATUS_LABEL[a.status]}
+                  </StatusBadge>
+                ),
+              },
+              {
+                key: "mfa",
+                header: "MFA",
+                render: a => (a.mfaEnabled ? "Đã bật" : "—"),
+              },
+              {
+                key: "actions",
+                header: "Thao tác",
+                headerClassName: "text-end",
+                className: "text-end",
+                render: a => (
+                  <CrudRowActions
+                    actions={[
+                      {
+                        label: "Chi tiết",
+                        icon: "ri-eye-line",
+                        onClick: () => void openDetail(a),
+                      },
+                      {
+                        label: "Sửa",
+                        icon: "ri-pencil-fill",
+                        disabled: a.status === "closed",
+                        onClick: () => {
+                          setEditing(a);
+                          setEditOpen(true);
+                        },
+                      },
+                      {
+                        label:
+                          a.status === "suspended"
+                            ? "Kích hoạt lại"
+                            : "Tạm ngưng",
+                        icon:
+                          a.status === "suspended"
+                            ? "ri-play-circle-line"
+                            : "ri-pause-circle-line",
+                        hidden: a.status === "closed",
+                        onClick: () =>
+                          void act(
+                            a.status === "suspended"
+                              ? "Đã kích hoạt tài khoản."
+                              : "Đã tạm ngưng tài khoản.",
+                            () =>
+                              a.status === "suspended"
+                                ? activateAccount(orgId, a.id)
+                                : suspendAccount(orgId, a.id)
+                          ),
+                      },
+                      {
+                        label: "Đóng tài khoản",
+                        icon: "ri-delete-bin-line",
+                        color: "danger",
+                        hidden: a.status === "closed",
+                        onClick: () => setDeleting(a),
+                      },
+                    ]}
+                  />
+                ),
+              },
+            ]}
+          />
         </Col>
         {selected && (
           <Col xl={5}>
@@ -649,6 +737,101 @@ const AccountsView = () => {
           </Col>
         )}
       </Row>
+      <CrudFormModal
+        isOpen={inviteOpen}
+        title="Mời nhân viên mới"
+        fields={[
+          {
+            name: "displayName",
+            label: "Tên hiển thị",
+            required: true,
+            col: 6,
+          },
+          { name: "email", label: "Email", type: "email", required: true, col: 6 },
+          {
+            name: "role",
+            label: "Vai trò nền tảng",
+            type: "select",
+            col: 6,
+            options: [
+              { value: "staff", label: "Nhân viên (staff)" },
+              { value: "admin", label: "Quản trị (admin)" },
+              { value: "owner", label: "Chủ sở hữu (owner)" },
+            ],
+            helpText: "Nhân viên nhận lời mời và tự đặt mật khẩu.",
+          },
+        ]}
+        initialValues={{ displayName: "", email: "", role: "staff" }}
+        submitLabel="Gửi lời mời"
+        onClose={() => setInviteOpen(false)}
+        onSubmit={async values => {
+          await inviteStaff(orgId, {
+            email: String(values.email),
+            displayName: String(values.displayName),
+            role: values.role as RoleName,
+          });
+          notifySuccess("Đã gửi lời mời nhân viên.");
+          await load();
+        }}
+      />
+      <CrudFormModal
+        isOpen={editOpen}
+        title={editing ? `Sửa tài khoản ${editing.email}` : "Sửa tài khoản"}
+        fields={[
+          { name: "displayName", label: "Tên hiển thị", required: true },
+          {
+            name: "role",
+            label: "Vai trò nền tảng",
+            type: "select",
+            options: [
+              { value: "owner", label: "Chủ sở hữu (owner)" },
+              { value: "admin", label: "Quản trị (admin)" },
+              { value: "staff", label: "Nhân viên (staff)" },
+              { value: "customer", label: "Khách hàng (customer)" },
+            ],
+          },
+        ]}
+        initialValues={
+          editing
+            ? {
+                displayName: editing.displayName,
+                role: editing.roles[0] ?? "staff",
+              }
+            : { displayName: "", role: "staff" }
+        }
+        submitLabel="Lưu thay đổi"
+        onClose={() => setEditOpen(false)}
+        onSubmit={async values => {
+          if (!editing) return;
+          await updateProfile(orgId, editing.id, {
+            displayName: String(values.displayName),
+          });
+          if (values.role !== (editing.roles[0] ?? "staff")) {
+            await assignRole(orgId, editing.id, values.role as RoleName);
+          }
+          notifySuccess("Đã cập nhật tài khoản.");
+          await load();
+          if (selected?.id === editing.id) await openDetail(editing);
+        }}
+      />
+      <DeleteConfirmModal
+        isOpen={deleting !== null}
+        title="Đóng tài khoản?"
+        message={
+          deleting
+            ? `Tài khoản ${deleting.displayName} (${deleting.email}) sẽ bị đóng và không đăng nhập được nữa. Dữ liệu lịch sử vẫn được giữ.`
+            : ""
+        }
+        confirmLabel="Đóng tài khoản"
+        onClose={() => setDeleting(null)}
+        onConfirm={async () => {
+          if (!deleting) return;
+          await closeAccount(orgId, deleting.id);
+          notifySuccess("Đã đóng tài khoản.");
+          if (selected?.id === deleting.id) setSelected(null);
+          await load();
+        }}
+      />
     </React.Fragment>
   );
 };
@@ -978,6 +1161,189 @@ const RolesView = ({ kind }: { kind: "roles" | "job-roles" }) => {
   );
 };
 
+const RoleTemplatesView = () => {
+  const orgId = useOrgId(usersOrgId);
+  const [rows, setRows] = useState<RoleTemplate[]>([]);
+  const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (!orgId) return;
+    listRoleTemplates(orgId)
+      .then(setRows)
+      .catch(e => setError(errText(e, "Không tải được mẫu vai trò.")));
+  }, [orgId]);
+
+  return (
+    <React.Fragment>
+      <ErrorNotice error={error} />
+      <Card>
+        <CardBody>
+          <h5 className="card-title mb-3">Mẫu vai trò theo ngành</h5>
+          <Table hover responsive className="align-middle mb-0">
+            <thead>
+              <tr>
+                <th>Mẫu vai trò</th>
+                <th>Vai trò</th>
+                <th>Số quyền</th>
+                <th>Quyền</th>
+              </tr>
+            </thead>
+            <tbody>
+              {rows.map(r => (
+                <tr key={r.id}>
+                  <td>
+                    <div className="fw-medium">{r.name}</div>
+                    <div className="text-muted fs-13">{r.description}</div>
+                  </td>
+                  <td className="fs-13">
+                    {[...r.roles, ...r.jobRoles].join(" · ")}
+                  </td>
+                  <td>{r.permissions.length}</td>
+                  <td className="fs-13">{r.permissions.join(" · ")}</td>
+                </tr>
+              ))}
+            </tbody>
+          </Table>
+          {rows.length === 0 && !error ? (
+            <p className="text-muted mt-3 mb-0">Chưa có mẫu vai trò nào.</p>
+          ) : null}
+        </CardBody>
+      </Card>
+    </React.Fragment>
+  );
+};
+
+const PermissionsView = () => {
+  const orgId = useOrgId(usersOrgId);
+  const [role, setRole] = useState<RoleName>("owner");
+  const [jobRoles, setJobRoles] = useState<JobRoleName[]>([]);
+  const [check, setCheck] = useState("");
+  const [result, setResult] = useState<PermissionSimulation | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+
+  const toggleJobRole = (jobRole: JobRoleName) =>
+    setJobRoles(prev =>
+      prev.includes(jobRole)
+        ? prev.filter(r => r !== jobRole)
+        : [...prev, jobRole]
+    );
+
+  const submit = async () => {
+    if (!orgId) return;
+    setBusy(true);
+    setError(null);
+    try {
+      setResult(
+        await simulatePermissions(orgId, {
+          roles: [role],
+          jobRoles,
+          checks: check.trim() ? [{ permission: check.trim() }] : [],
+        })
+      );
+    } catch (e) {
+      setError(errText(e, "Không mô phỏng được quyền."));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  useEffect(() => {
+    void submit();
+    // Run once on mount so the page opens with the owner's real set.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [orgId]);
+
+  return (
+    <React.Fragment>
+      <ErrorNotice error={error} />
+      <Card>
+        <CardBody>
+          <h5 className="card-title mb-3">Mô phỏng quyền hiệu lực</h5>
+          <Row>
+            <Col md={3}>
+              <FormGroup>
+                <Label>Vai trò nền tảng</Label>
+                <Input
+                  type="select"
+                  value={role}
+                  onChange={e => setRole(e.target.value as RoleName)}
+                >
+                  <option value="owner">Chủ sở hữu (owner)</option>
+                  <option value="admin">Quản trị viên (admin)</option>
+                  <option value="staff">Nhân viên (staff)</option>
+                  <option value="customer">Khách hàng (customer)</option>
+                </Input>
+              </FormGroup>
+            </Col>
+            <Col md={5}>
+              <FormGroup>
+                <Label>Vai trò công việc</Label>
+                <div className="d-flex flex-wrap gap-3 pt-2">
+                  {JOB_ROLES.map(jobRole => (
+                    <Label key={jobRole} check className="mb-0">
+                      <Input
+                        type="checkbox"
+                        checked={jobRoles.includes(jobRole)}
+                        onChange={() => toggleJobRole(jobRole)}
+                      />{" "}
+                      {jobRole}
+                    </Label>
+                  ))}
+                </div>
+              </FormGroup>
+            </Col>
+            <Col md={2}>
+              <FormGroup>
+                <Label>Kiểm tra quyền</Label>
+                <Input
+                  value={check}
+                  onChange={e => setCheck(e.target.value)}
+                  placeholder="vd: reporting.read"
+                />
+              </FormGroup>
+            </Col>
+            <Col md={2} className="d-flex align-items-end">
+              <FormGroup className="w-100">
+                <Button
+                  color="primary"
+                  block
+                  disabled={busy}
+                  onClick={() => void submit()}
+                >
+                  {busy ? <Spinner size="sm" /> : "Mô phỏng"}
+                </Button>
+              </FormGroup>
+            </Col>
+          </Row>
+          {result ? (
+            <React.Fragment>
+              <p className="mb-2">
+                Tổng số quyền hiệu lực:{" "}
+                <Badge color="primary">{result.permissions.length}</Badge>
+                {result.checks.map(c => (
+                  <Badge
+                    key={c.permission}
+                    color={c.allowed ? "success" : "danger"}
+                    className="ms-2"
+                  >
+                    {c.permission}: {c.allowed ? "được phép" : "không có quyền"}
+                  </Badge>
+                ))}
+              </p>
+              <p className="text-muted fs-13 mb-0">
+                {result.permissions.length > 0
+                  ? result.permissions.join(" · ")
+                  : "Tổ hợp vai trò này không có quyền module nào."}
+              </p>
+            </React.Fragment>
+          ) : null}
+        </CardBody>
+      </Card>
+    </React.Fragment>
+  );
+};
+
 const UsersSection = ({ section }: { section: string }) => {
   const titles: Record<string, string> = {
     "user-accounts": "Tài khoản người dùng",
@@ -989,6 +1355,8 @@ const UsersSection = ({ section }: { section: string }) => {
     "job-roles": "Vai trò công việc",
     roles: "Vai trò & quyền",
     onboarding: "Hướng dẫn thiết lập",
+    "role-templates": "Mẫu vai trò",
+    permissions: "Quyền",
   };
   return (
     <div className="page-content">
@@ -1006,6 +1374,8 @@ const UsersSection = ({ section }: { section: string }) => {
         {section === "job-roles" && <RolesView kind="job-roles" />}
         {section === "roles" && <RolesView kind="roles" />}
         {section === "onboarding" && <OnboardingChecklist alwaysShow />}
+        {section === "role-templates" && <RoleTemplatesView />}
+        {section === "permissions" && <PermissionsView />}
       </div>
     </div>
   );

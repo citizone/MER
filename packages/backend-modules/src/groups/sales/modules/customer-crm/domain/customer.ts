@@ -95,7 +95,8 @@ export interface CustomerAudience {
 	verified: boolean
 }
 
-export type CustomerStatus = "active" | "merged"
+/** "archived" is the soft-delete state (WS-D): hidden from lists, history kept. */
+export type CustomerStatus = "active" | "merged" | "archived"
 
 /** CRM-UP26: outreach channels a customer can consent to. */
 export type ConsentChannel = "sms" | "email" | "zalo" | "in-app"

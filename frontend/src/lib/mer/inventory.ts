@@ -1,4 +1,11 @@
-import { merDelete, merGet, merPatch, merPost, merPut } from "./api";
+import {
+  merDelete,
+  merGet,
+  merPatch,
+  merPost,
+  merPut,
+  type PageResult,
+} from "./api";
 import { getDefaultOrgId } from "./auth";
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -96,6 +103,22 @@ export async function createWarehouse(
     return merPost<Warehouse>(`${base(orgId)}/warehouses`, body);
 }
 
+export async function updateWarehouse(
+  orgId: string,
+  warehouseId: string,
+  body: { name?: string; active?: boolean }
+): Promise<Warehouse> {
+    return merPatch<Warehouse>(`${base(orgId)}/warehouses/${warehouseId}`, body);
+}
+
+/** Soft delete: deactivates; backend refuses (409) while stock remains. */
+export async function deleteWarehouse(
+  orgId: string,
+  warehouseId: string
+): Promise<Warehouse> {
+    return merDelete<Warehouse>(`${base(orgId)}/warehouses/${warehouseId}`);
+}
+
 // ── Balances ───────────────────────────────────────────────────────────────
 export async function listBalances(
   orgId: string,
@@ -105,6 +128,37 @@ export async function listBalances(
     params: { ...filter, page: 1, pageSize: 100 },
   });
   return Array.isArray(data) ? data : (data?.items ?? []);
+}
+
+/**
+ * Paged balances with the total, for callers that must know whether they
+ * saw every balance (e.g. the dashboard low-stock widget: balances are
+ * sorted by SKU server-side, so one page can hide low-stock rows).
+ * Backend caps pageSize at 200 (parsePageQuery MAX_PAGE_SIZE).
+ */
+export async function listBalancesPage(
+  orgId: string,
+  filter: { warehouseId?: string; sku?: string } = {},
+  page = 1,
+  pageSize = 200
+): Promise<PageResult<StockBalance>> {
+  const data: any = await merGet<any>(`${base(orgId)}/balances`, {
+    params: { ...filter, page, pageSize },
+  });
+  if (Array.isArray(data)) {
+    return { items: data, total: data.length, page, pageSize, totalPages: 1 };
+  }
+  const items: StockBalance[] = data?.items ?? [];
+  const total = data?.total ?? items.length;
+  return {
+    items,
+    total,
+    page: data?.page ?? page,
+    pageSize: data?.pageSize ?? pageSize,
+    totalPages:
+      data?.totalPages ??
+      (total > 0 ? Math.ceil(total / (data?.pageSize ?? pageSize)) : 0),
+  };
 }
 
 export async function listBalancesByCondition(
