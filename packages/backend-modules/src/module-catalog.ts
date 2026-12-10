@@ -107,6 +107,9 @@ export const GROUP_FOLDERS: Readonly<Record<string, ModuleFolder>> = {
 	"website-packs": "system",
 	"customization-engine": "system",
 	"site-operations": "system",
+	"media-publishing": "system",
+	"real-estate": "system",
+	"classifieds": "system",
 };
 
 export interface ModuleClassification {
@@ -619,6 +622,33 @@ export const MODULE_CATALOG: readonly ModuleClassification[] = [
 		tier: "extended",
 		packageTiers: ALL_PACKAGE_TIERS,
 		dependencies: ["platform-core", "site-builder", "website-packs", "customization-engine"],
+		folder: "system",
+	},
+	{
+		slug: "media-publishing",
+		name: "Media Publishing",
+		group: "H",
+		tier: "industry",
+		packageTiers: ALL_PACKAGE_TIERS,
+		dependencies: ["platform-core", "site-builder", "content-cms", "headless-api", "website-packs"],
+		folder: "system",
+	},
+	{
+		slug: "real-estate",
+		name: "Real Estate",
+		group: "H",
+		tier: "industry",
+		packageTiers: ALL_PACKAGE_TIERS,
+		dependencies: ["platform-core", "site-builder", "content-cms", "headless-api", "website-packs"],
+		folder: "system",
+	},
+	{
+		slug: "classifieds",
+		name: "Classifieds",
+		group: "H",
+		tier: "industry",
+		packageTiers: ALL_PACKAGE_TIERS,
+		dependencies: ["platform-core", "site-builder", "content-cms", "headless-api", "website-packs"],
 		folder: "system",
 	},
 ];

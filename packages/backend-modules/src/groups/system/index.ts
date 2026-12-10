@@ -68,3 +68,15 @@ export { SiteOperationsModule } from "./modules/site-operations/site-operations.
 export { SITE_OPERATIONS_PERMISSION } from "./modules/site-operations/presentation/http/permission";
 export { SiteOperationsService } from "./modules/site-operations/application/site-operations.service";
 export { InMemorySiteOperationsStore } from "./modules/site-operations/application/site-operations-store";
+export { MediaPublishingModule } from "./modules/media-publishing/media-publishing.module";
+export { MEDIA_PUBLISHING_PERMISSION } from "./modules/media-publishing/presentation/http/permission";
+export { MediaPublishingService } from "./modules/media-publishing/application/media-publishing.service";
+export { InMemoryMediaPublishingStore } from "./modules/media-publishing/application/media-publishing-store";
+export { RealEstateModule } from "./modules/real-estate/real-estate.module";
+export { REAL_ESTATE_PERMISSION } from "./modules/real-estate/presentation/http/permission";
+export { RealEstateService } from "./modules/real-estate/application/real-estate.service";
+export { InMemoryRealEstateStore } from "./modules/real-estate/application/real-estate-store";
+export { ClassifiedsModule } from "./modules/classifieds/classifieds.module";
+export { CLASSIFIEDS_PERMISSION } from "./modules/classifieds/presentation/http/permission";
+export { ClassifiedsService } from "./modules/classifieds/application/classifieds.service";
+export { InMemoryClassifiedsStore } from "./modules/classifieds/application/classifieds-store";

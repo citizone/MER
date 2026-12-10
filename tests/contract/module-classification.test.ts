@@ -68,7 +68,7 @@ test("the platform modules are classified as group G, tier core", () => {
 		listModulesByGroup("H")
 			.map((entry) => entry.slug)
 			.sort(),
-		["content-cms", "customization-engine", "headless-api", "platform-core", "site-builder", "site-operations", "website-packs"],
+		["classifieds", "content-cms", "customization-engine", "headless-api", "media-publishing", "platform-core", "real-estate", "site-builder", "site-operations", "website-packs"],
 	);
 	assert.equal(getModuleClassification("platform-core")?.tier, "core");
 	assert.equal(
@@ -105,15 +105,18 @@ test("every catalog module declares the folder GROUP_FOLDERS assigns to it (ARCH
 			"architecture-operations",
 			"audit-activity",
 			"automation-api",
+			"classifieds",
 			"content-cms",
 			"customization-engine",
 			"growth-ai",
 			"headless-api",
 			"industry-packs",
+			"media-publishing",
 			"multi-company",
 			"platform-admin",
 			"platform-core",
 			"platform-seo",
+			"real-estate",
 			"site-builder",
 			"site-operations",
 			"user-accounts",

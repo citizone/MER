@@ -4,8 +4,8 @@
 // DO NOT EDIT BY HAND. To change a label or a kind, edit the generator's
 // MODULE_META / RESOURCE_LABELS / RESOURCE_KIND tables and re-run it.
 //
-// One top-level menu per backend module (51 modules,
-// 1196 routes). Each submenu maps to a route under
+// One top-level menu per backend module (54 modules,
+// 1256 routes). Each submenu maps to a route under
 // /modules/<slug>/<segment> and lists the exact ARCH-03 endpoints the
 // screen consumes. kind: functions | settings | configuration | logs.
 // ─────────────────────────────────────────────────────────────────────────────
@@ -9589,6 +9589,448 @@ export const MODULE_MENUS: ModuleMenu[] = [
             "method": "POST",
             "path": "/orgs/:orgId/site-operations/upgrade-waves/:id/run",
             "permission": "site-operations.manage"
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "slug": "media-publishing",
+    "title": "media-publishing",
+    "icon": "ri-apps-2-line",
+    "group": "system",
+    "apiBase": "/orgs/:orgId/media-publishing",
+    "routeCount": 19,
+    "submenus": [
+      {
+        "id": "categories",
+        "label": "Danh mục (SEO)",
+        "kind": "functions",
+        "path": "/modules/media-publishing/categories",
+        "endpoints": [
+          {
+            "method": "POST",
+            "path": "/orgs/:orgId/media-publishing/categories",
+            "permission": "media-publishing.manage"
+          },
+          {
+            "method": "GET",
+            "path": "/orgs/:orgId/media-publishing/categories",
+            "permission": "media-publishing.read"
+          },
+          {
+            "method": "GET",
+            "path": "/orgs/:orgId/media-publishing/categories/:code",
+            "permission": "media-publishing.read"
+          },
+          {
+            "method": "PATCH",
+            "path": "/orgs/:orgId/media-publishing/categories/:code",
+            "permission": "media-publishing.manage"
+          }
+        ]
+      },
+      {
+        "id": "breaking",
+        "label": "breaking",
+        "kind": "functions",
+        "path": "/modules/media-publishing/breaking",
+        "endpoints": [
+          {
+            "method": "POST",
+            "path": "/orgs/:orgId/media-publishing/breaking",
+            "permission": "media-publishing.manage"
+          },
+          {
+            "method": "GET",
+            "path": "/orgs/:orgId/media-publishing/breaking",
+            "permission": "media-publishing.read"
+          },
+          {
+            "method": "DELETE",
+            "path": "/orgs/:orgId/media-publishing/breaking/:articleRef",
+            "permission": "media-publishing.manage"
+          }
+        ]
+      },
+      {
+        "id": "homepage",
+        "label": "homepage",
+        "kind": "functions",
+        "path": "/modules/media-publishing/homepage",
+        "endpoints": [
+          {
+            "method": "GET",
+            "path": "/orgs/:orgId/media-publishing/homepage",
+            "permission": "media-publishing.read"
+          },
+          {
+            "method": "PUT",
+            "path": "/orgs/:orgId/media-publishing/homepage/slots/:slot",
+            "permission": "media-publishing.manage"
+          },
+          {
+            "method": "POST",
+            "path": "/orgs/:orgId/media-publishing/homepage/slots/:slot/items",
+            "permission": "media-publishing.manage"
+          },
+          {
+            "method": "DELETE",
+            "path": "/orgs/:orgId/media-publishing/homepage/slots/:slot/items/:articleRef",
+            "permission": "media-publishing.manage"
+          },
+          {
+            "method": "POST",
+            "path": "/orgs/:orgId/media-publishing/homepage/slots/:slot/move",
+            "permission": "media-publishing.manage"
+          }
+        ]
+      },
+      {
+        "id": "assignments",
+        "label": "Phân công",
+        "kind": "functions",
+        "path": "/modules/media-publishing/assignments",
+        "endpoints": [
+          {
+            "method": "POST",
+            "path": "/orgs/:orgId/media-publishing/assignments",
+            "permission": "media-publishing.manage"
+          },
+          {
+            "method": "GET",
+            "path": "/orgs/:orgId/media-publishing/assignments",
+            "permission": "media-publishing.read"
+          },
+          {
+            "method": "POST",
+            "path": "/orgs/:orgId/media-publishing/assignments/publish-due",
+            "permission": "media-publishing.manage"
+          },
+          {
+            "method": "GET",
+            "path": "/orgs/:orgId/media-publishing/assignments/:assignmentId",
+            "permission": "media-publishing.read"
+          },
+          {
+            "method": "POST",
+            "path": "/orgs/:orgId/media-publishing/assignments/:assignmentId/transition",
+            "permission": "media-publishing.manage"
+          }
+        ]
+      },
+      {
+        "id": "blueprint",
+        "label": "blueprint",
+        "kind": "functions",
+        "path": "/modules/media-publishing/blueprint",
+        "endpoints": [
+          {
+            "method": "GET",
+            "path": "/orgs/:orgId/media-publishing/blueprint",
+            "permission": "media-publishing.read"
+          },
+          {
+            "method": "POST",
+            "path": "/orgs/:orgId/media-publishing/blueprint/register",
+            "permission": "media-publishing.manage"
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "slug": "real-estate",
+    "title": "real-estate",
+    "icon": "ri-apps-2-line",
+    "group": "system",
+    "apiBase": "/orgs/:orgId/real-estate",
+    "routeCount": 23,
+    "submenus": [
+      {
+        "id": "blueprint",
+        "label": "blueprint",
+        "kind": "functions",
+        "path": "/modules/real-estate/blueprint",
+        "endpoints": [
+          {
+            "method": "GET",
+            "path": "/orgs/:orgId/real-estate/blueprint",
+            "permission": "real-estate.read"
+          }
+        ]
+      },
+      {
+        "id": "projects",
+        "label": "Dự án",
+        "kind": "functions",
+        "path": "/modules/real-estate/projects",
+        "endpoints": [
+          {
+            "method": "POST",
+            "path": "/orgs/:orgId/real-estate/projects",
+            "permission": "real-estate.manage"
+          },
+          {
+            "method": "GET",
+            "path": "/orgs/:orgId/real-estate/projects",
+            "permission": "real-estate.read"
+          },
+          {
+            "method": "GET",
+            "path": "/orgs/:orgId/real-estate/projects/:code",
+            "permission": "real-estate.read"
+          }
+        ]
+      },
+      {
+        "id": "properties",
+        "label": "properties",
+        "kind": "functions",
+        "path": "/modules/real-estate/properties",
+        "endpoints": [
+          {
+            "method": "POST",
+            "path": "/orgs/:orgId/real-estate/properties",
+            "permission": "real-estate.manage"
+          },
+          {
+            "method": "GET",
+            "path": "/orgs/:orgId/real-estate/properties",
+            "permission": "real-estate.read"
+          },
+          {
+            "method": "GET",
+            "path": "/orgs/:orgId/real-estate/properties/:code",
+            "permission": "real-estate.read"
+          }
+        ]
+      },
+      {
+        "id": "listings",
+        "label": "listings",
+        "kind": "functions",
+        "path": "/modules/real-estate/listings",
+        "endpoints": [
+          {
+            "method": "POST",
+            "path": "/orgs/:orgId/real-estate/listings",
+            "permission": "real-estate.manage"
+          },
+          {
+            "method": "GET",
+            "path": "/orgs/:orgId/real-estate/listings",
+            "permission": "real-estate.read"
+          },
+          {
+            "method": "GET",
+            "path": "/orgs/:orgId/real-estate/listings/search",
+            "permission": "real-estate.read"
+          },
+          {
+            "method": "GET",
+            "path": "/orgs/:orgId/real-estate/listings/:id",
+            "permission": "real-estate.read"
+          },
+          {
+            "method": "POST",
+            "path": "/orgs/:orgId/real-estate/listings/:id/submit",
+            "permission": "real-estate.manage"
+          },
+          {
+            "method": "POST",
+            "path": "/orgs/:orgId/real-estate/listings/:id/approve",
+            "permission": "real-estate.manage"
+          },
+          {
+            "method": "POST",
+            "path": "/orgs/:orgId/real-estate/listings/:id/reject",
+            "permission": "real-estate.manage"
+          },
+          {
+            "method": "POST",
+            "path": "/orgs/:orgId/real-estate/listings/:id/hide",
+            "permission": "real-estate.manage"
+          },
+          {
+            "method": "POST",
+            "path": "/orgs/:orgId/real-estate/listings/:id/unhide",
+            "permission": "real-estate.manage"
+          },
+          {
+            "method": "POST",
+            "path": "/orgs/:orgId/real-estate/listings/:id/renew",
+            "permission": "real-estate.manage"
+          },
+          {
+            "method": "POST",
+            "path": "/orgs/:orgId/real-estate/listings/:id/featured",
+            "permission": "real-estate.manage"
+          }
+        ]
+      },
+      {
+        "id": "leads",
+        "label": "leads",
+        "kind": "functions",
+        "path": "/modules/real-estate/leads",
+        "endpoints": [
+          {
+            "method": "POST",
+            "path": "/orgs/:orgId/real-estate/leads",
+            "permission": "real-estate.manage"
+          },
+          {
+            "method": "GET",
+            "path": "/orgs/:orgId/real-estate/leads",
+            "permission": "real-estate.read"
+          },
+          {
+            "method": "GET",
+            "path": "/orgs/:orgId/real-estate/leads/:id",
+            "permission": "real-estate.read"
+          },
+          {
+            "method": "POST",
+            "path": "/orgs/:orgId/real-estate/leads/:id/transition",
+            "permission": "real-estate.manage"
+          },
+          {
+            "method": "PATCH",
+            "path": "/orgs/:orgId/real-estate/leads/:id",
+            "permission": "real-estate.manage"
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "slug": "classifieds",
+    "title": "classifieds",
+    "icon": "ri-apps-2-line",
+    "group": "system",
+    "apiBase": "/orgs/:orgId/classifieds",
+    "routeCount": 18,
+    "submenus": [
+      {
+        "id": "categories",
+        "label": "Danh mục (SEO)",
+        "kind": "functions",
+        "path": "/modules/classifieds/categories",
+        "endpoints": [
+          {
+            "method": "POST",
+            "path": "/orgs/:orgId/classifieds/categories",
+            "permission": "classifieds.manage"
+          },
+          {
+            "method": "GET",
+            "path": "/orgs/:orgId/classifieds/categories",
+            "permission": "classifieds.read"
+          },
+          {
+            "method": "GET",
+            "path": "/orgs/:orgId/classifieds/categories/:code",
+            "permission": "classifieds.read"
+          }
+        ]
+      },
+      {
+        "id": "listings",
+        "label": "listings",
+        "kind": "functions",
+        "path": "/modules/classifieds/listings",
+        "endpoints": [
+          {
+            "method": "POST",
+            "path": "/orgs/:orgId/classifieds/listings",
+            "permission": "classifieds.manage"
+          },
+          {
+            "method": "GET",
+            "path": "/orgs/:orgId/classifieds/listings",
+            "permission": "classifieds.read"
+          },
+          {
+            "method": "GET",
+            "path": "/orgs/:orgId/classifieds/listings/:listingId",
+            "permission": "classifieds.read"
+          },
+          {
+            "method": "POST",
+            "path": "/orgs/:orgId/classifieds/listings/:listingId/approve",
+            "permission": "classifieds.manage"
+          },
+          {
+            "method": "POST",
+            "path": "/orgs/:orgId/classifieds/listings/:listingId/reject",
+            "permission": "classifieds.manage"
+          },
+          {
+            "method": "POST",
+            "path": "/orgs/:orgId/classifieds/listings/:listingId/renew",
+            "permission": "classifieds.manage"
+          },
+          {
+            "method": "POST",
+            "path": "/orgs/:orgId/classifieds/listings/:listingId/refresh",
+            "permission": "classifieds.manage"
+          },
+          {
+            "method": "POST",
+            "path": "/orgs/:orgId/classifieds/listings/:listingId/hide",
+            "permission": "classifieds.manage"
+          },
+          {
+            "method": "POST",
+            "path": "/orgs/:orgId/classifieds/listings/:listingId/show",
+            "permission": "classifieds.manage"
+          }
+        ]
+      },
+      {
+        "id": "reports",
+        "label": "Chạy báo cáo",
+        "kind": "functions",
+        "path": "/modules/classifieds/reports",
+        "endpoints": [
+          {
+            "method": "POST",
+            "path": "/orgs/:orgId/classifieds/reports",
+            "permission": "classifieds.manage"
+          },
+          {
+            "method": "GET",
+            "path": "/orgs/:orgId/classifieds/reports",
+            "permission": "classifieds.read"
+          },
+          {
+            "method": "POST",
+            "path": "/orgs/:orgId/classifieds/reports/:reportId/resolve",
+            "permission": "classifieds.manage"
+          }
+        ]
+      },
+      {
+        "id": "posters",
+        "label": "posters",
+        "kind": "functions",
+        "path": "/modules/classifieds/posters",
+        "endpoints": [
+          {
+            "method": "POST",
+            "path": "/orgs/:orgId/classifieds/posters/:posterId/block",
+            "permission": "classifieds.manage"
+          },
+          {
+            "method": "POST",
+            "path": "/orgs/:orgId/classifieds/posters/:posterId/unblock",
+            "permission": "classifieds.manage"
+          },
+          {
+            "method": "GET",
+            "path": "/orgs/:orgId/classifieds/posters/:posterId/block",
+            "permission": "classifieds.read"
           }
         ]
       }
