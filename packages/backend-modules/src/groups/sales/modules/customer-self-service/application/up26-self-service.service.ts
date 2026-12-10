@@ -225,6 +225,19 @@ export class Up26SelfServiceService {
 			] as const);
 		});
 		validator.throwIfInvalid();
+		this.selfService.assertCustomerExists(tenantId, customerId);
+		if (
+			input.expiresAt !== undefined &&
+			(typeof input.expiresAt !== "number" ||
+				!Number.isFinite(input.expiresAt) ||
+				input.expiresAt < 0)
+		) {
+			throw new ApiError(
+				"INVALID_EXPIRY",
+				"expiresAt must be a non-negative epoch-ms number",
+				400,
+			);
+		}
 		if (kind === "treatment") {
 			assertNumber(input.sessionsTotal, "sessionsTotal", {
 				integer: true,
@@ -275,6 +288,7 @@ export class Up26SelfServiceService {
 	private walletView(tenantId: string, customerId: string) {
 		const items = (this.balances.get(tenantKey(tenantId)) ?? [])
 			.filter((balance) => balance.customerId === customerId)
+			.sort((a, b) => b.createdAt - a.createdAt)
 			.map((balance) => ({
 				...this.refreshStatus(balance),
 				sessionsRemaining:
@@ -340,7 +354,19 @@ export class Up26SelfServiceService {
 				404,
 			);
 		}
-		if (existingUse) return { balance, use: existingUse };
+		if (existingUse) {
+			if (
+				existingUse.balanceId !== balanceId ||
+				existingUse.customerId !== account.customerId
+			) {
+				throw new ApiError(
+					"IDEMPOTENCY_KEY_REUSED",
+					"Idempotency key was already used for a different benefit",
+					409,
+				);
+			}
+			return { balance, use: existingUse };
+		}
 		this.refreshStatus(balance);
 		if (balance.status !== "active") {
 			throw new ApiError(

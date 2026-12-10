@@ -906,8 +906,17 @@ export class AiCopilotService {
 		input: { horizonDays?: number; windowDays?: number } = {},
 		options: CallOptions = {},
 	): ForecastRun {
-		const horizonDays = Math.min(90, Math.max(1, input.horizonDays ?? 7));
-		const windowDays = Math.min(90, Math.max(7, input.windowDays ?? 28));
+		// Out-of-range windows are a validation error, not silently clamped.
+		const validator = new FieldValidator();
+		const horizonDays = input.horizonDays ?? 7;
+		const windowDays = input.windowDays ?? 28;
+		if (!Number.isInteger(horizonDays) || horizonDays < 1 || horizonDays > 90) {
+			validator.add("horizonDays", "OUT_OF_RANGE", "horizonDays phải là số nguyên 1..90");
+		}
+		if (!Number.isInteger(windowDays) || windowDays < 7 || windowDays > 90) {
+			validator.add("windowDays", "OUT_OF_RANGE", "windowDays phải là số nguyên 7..90");
+		}
+		validator.throwIfInvalid();
 		const todayStart = startOfUtcDay(Date.now());
 		const history: ForecastDay[] = [];
 		const daily = this.dailyRevenue(tenantId);

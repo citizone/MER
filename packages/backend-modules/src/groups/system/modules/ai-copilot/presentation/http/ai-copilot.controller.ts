@@ -19,9 +19,10 @@ import type {
 import { AI_COPILOT_PERMISSION } from "./permission";
 
 interface ActorBody {
+	// actorId is overwritten from the session by ActorIdentityInterceptor.
+	// role/scopes are deliberately NOT accepted from the client: sensitive
+	// AI scopes (payroll/cost) cannot be self-granted via the request body.
 	actorId?: string;
-	role?: string;
-	scopes?: string[];
 }
 
 /**
@@ -48,10 +49,8 @@ export class AiCopilotController {
 		@Body() body: OcrDocumentPayload & ActorBody,
 	) {
 		return {
-			data: this.ai.extractDocument(orgId, body, {
-				actorId: body.actorId,
-				role: body.role,
-				scopes: body.scopes,
+			data: this.ai.extractDocument(orgId, (body ?? {}) as typeof body, {
+				actorId: body?.actorId,
 			}),
 		};
 	}
@@ -75,8 +74,6 @@ export class AiCopilotController {
 		return {
 			data: this.ai.createAccountingProposal(orgId, extractionId, {
 				actorId: body?.actorId,
-				role: body?.role,
-				scopes: body?.scopes,
 			}),
 		};
 	}
@@ -92,8 +89,6 @@ export class AiCopilotController {
 		return {
 			data: this.ai.approveProposal(orgId, proposalId, {
 				actorId: body?.actorId,
-				role: body?.role,
-				scopes: body?.scopes,
 				manualConfirmed: body?.manualConfirmed,
 			}),
 		};
@@ -109,8 +104,6 @@ export class AiCopilotController {
 		return {
 			data: this.ai.rejectProposal(orgId, proposalId, {
 				actorId: body?.actorId,
-				role: body?.role,
-				scopes: body?.scopes,
 				note: body?.note,
 			}),
 		};
@@ -129,11 +122,9 @@ export class AiCopilotController {
 			data: this.ai.ask(
 				orgId,
 				{
-					question: body.question,
-					role: body.role,
-					scopes: body.scopes,
+					question: body?.question,
 				},
-				{ actorId: body.actorId },
+				{ actorId: body?.actorId },
 			),
 		};
 	}
@@ -200,8 +191,8 @@ export class AiCopilotController {
 		return {
 			data: this.ai.createDraft(
 				orgId,
-				{ kind: body.kind, context: body.context },
-				{ actorId: body.actorId },
+				{ kind: body?.kind, context: body?.context },
+				{ actorId: body?.actorId },
 			),
 		};
 	}
@@ -225,8 +216,6 @@ export class AiCopilotController {
 		return {
 			data: this.ai.approveDraft(orgId, draftId, {
 				actorId: body?.actorId,
-				role: body?.role,
-				scopes: body?.scopes,
 			}),
 		};
 	}
@@ -242,7 +231,7 @@ export class AiCopilotController {
 			data: this.ai.summarizeConversation(
 				orgId,
 				{ messages: body?.messages },
-				{ actorId: body?.actorId, role: body?.role },
+				{ actorId: body?.actorId },
 			),
 		};
 	}

@@ -24,7 +24,5 @@ export type {
 	PublicApiKey,
 } from "./domain/headless-api";
 export { HEADLESS_API_PERMISSION } from "./presentation/http/permission";
-export {
-	HeadlessApiController,
-	HeadlessPublicController,
-} from "./presentation/http/headless-api.controller";
+export { HeadlessApiController } from "./presentation/http/headless-api.controller";
+export { HeadlessPublicController } from "./presentation/http/headless-public.controller";

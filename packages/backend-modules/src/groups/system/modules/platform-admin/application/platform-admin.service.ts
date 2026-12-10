@@ -278,7 +278,7 @@ export class PlatformAdminService {
 		options: CallOptions = {},
 	): ProvisionTenantResult {
 		assertPlatformPermission(actor, PLATFORM_PERMISSIONS.tenantsManage);
-		const requestKey = requireIdempotencyKey(input.requestKey);
+		const requestKey = requireIdempotencyKey(input?.requestKey);
 		const existing = this.store.findTenantByProvisioningKey(requestKey);
 		if (existing) {
 			return {
@@ -290,8 +290,8 @@ export class PlatformAdminService {
 				replayed: true,
 			};
 		}
-		const name = assertNonEmptyString(input.name, "name");
-		const slug = assertNonEmptyString(input.slug, "slug")
+		const name = assertString(input?.name, "name", { maxLength: 200 });
+		const slug = assertNonEmptyString(input?.slug, "slug")
 			.trim()
 			.toLowerCase();
 		if (!TENANT_SLUG_PATTERN.test(slug)) {
@@ -308,7 +308,7 @@ export class PlatformAdminService {
 				409,
 			);
 		}
-		const ownerEmail = assertNonEmptyString(input.ownerEmail, "ownerEmail");
+		const ownerEmail = assertNonEmptyString(input?.ownerEmail, "ownerEmail");
 		if (!ownerEmail.includes("@")) {
 			throw new ApiError(
 				"INVALID_OWNER_EMAIL",
@@ -316,8 +316,8 @@ export class PlatformAdminService {
 				400,
 			);
 		}
-		const ownerName = assertNonEmptyString(input.ownerName, "ownerName");
-		const packageTier = input.packageTier ?? "starter";
+		const ownerName = assertString(input?.ownerName, "ownerName", { maxLength: 200 });
+		const packageTier = input?.packageTier ?? "starter";
 		if (!ALL_PACKAGE_TIERS.includes(packageTier)) {
 			throw new ApiError(
 				"INVALID_PACKAGE_TIER",
@@ -325,7 +325,7 @@ export class PlatformAdminService {
 				400,
 			);
 		}
-		const timezone = input.timezone ?? DEFAULT_BRANDING.timezone;
+		const timezone = input?.timezone ?? DEFAULT_BRANDING.timezone;
 		if (!isValidTimezone(timezone)) {
 			throw new ApiError(
 				"INVALID_TIMEZONE",
@@ -333,7 +333,7 @@ export class PlatformAdminService {
 				400,
 			);
 		}
-		const locale = input.locale ?? DEFAULT_BRANDING.locale;
+		const locale = input?.locale ?? DEFAULT_BRANDING.locale;
 		if (!isValidLocale(locale)) {
 			throw new ApiError(
 				"INVALID_LOCALE",
@@ -341,7 +341,7 @@ export class PlatformAdminService {
 				400,
 			);
 		}
-		const tenantId = input.tenantId ?? randomUUID();
+		const tenantId = input?.tenantId ?? randomUUID();
 		if (!UUID_PATTERN.test(tenantId)) {
 			throw new ApiError(
 				"INVALID_TENANT_ID",
@@ -394,7 +394,7 @@ export class PlatformAdminService {
 			accentColor: DEFAULT_BRANDING.accentColor,
 			timezone,
 			locale,
-			industryTemplateId: input.industryTemplateId,
+			industryTemplateId: input?.industryTemplateId,
 			version: 1,
 			updatedAt: now,
 		});
@@ -447,7 +447,8 @@ export class PlatformAdminService {
 				(tenant) =>
 					filter.status === undefined ||
 					tenant.status === filter.status,
-			);
+			)
+			.sort((a, b) => b.createdAt - a.createdAt);
 		const start = (query.page - 1) * query.pageSize;
 		return paginate(
 			matched.slice(start, start + query.pageSize),
@@ -526,6 +527,7 @@ export class PlatformAdminService {
 	): TenantBranding {
 		assertPlatformPermission(actor, PLATFORM_PERMISSIONS.tenantsManage);
 		this.requireTenant(tenantId);
+		input = input ?? {};
 		const current = this.requireBranding(tenantId);
 		const next: TenantBranding = { ...current };
 		if (input.appName !== undefined) {
@@ -554,7 +556,7 @@ export class PlatformAdminService {
 			}
 		}
 		for (const field of ["primaryColor", "accentColor"] as const) {
-			const value = input[field];
+			const value = input?.[field];
 			if (value !== undefined) {
 				if (!isHexColor(value)) {
 					throw new ApiError(
@@ -673,7 +675,7 @@ export class PlatformAdminService {
 	): ProvisionFromTemplateResult {
 		assertPlatformPermission(actor, PLATFORM_PERMISSIONS.tenantsManage);
 		const startedAt = Date.now();
-		const templateId = assertString(input.templateId, "templateId", {
+		const templateId = assertString(input?.templateId, "templateId", {
 			maxLength: 64,
 		});
 		const template = findIndustryTemplate(templateId);
@@ -774,7 +776,7 @@ export class PlatformAdminService {
 		const validator = new FieldValidator();
 		let source = "";
 		validator.check(() => {
-			source = assertString(input.source, "source", { maxLength: 120 });
+			source = assertString(input?.source, "source", { maxLength: 120 });
 		});
 		const intFields = [
 			"activeUsers",
@@ -794,18 +796,18 @@ export class PlatformAdminService {
 				});
 			});
 		}
-		if (input.storageMb !== undefined) {
+		if (input?.storageMb !== undefined) {
 			validator.check(() => {
-				metrics.storageMb = assertNumber(input.storageMb, "storageMb", {
+				metrics.storageMb = assertNumber(input?.storageMb, "storageMb", {
 					min: 0,
 				});
 			});
 		}
 		const now = Date.now();
 		let capturedAt = now;
-		if (input.capturedAt !== undefined) {
+		if (input?.capturedAt !== undefined) {
 			validator.check(() => {
-				capturedAt = assertNumber(input.capturedAt, "capturedAt", {
+				capturedAt = assertNumber(input?.capturedAt, "capturedAt", {
 					min: 0,
 					integer: true,
 				});
@@ -818,10 +820,10 @@ export class PlatformAdminService {
 				);
 			}
 		}
-		if (input.lastActiveAt !== undefined) {
+		if (input?.lastActiveAt !== undefined) {
 			validator.check(() => {
 				metrics.lastActiveAt = assertNumber(
-					input.lastActiveAt,
+					input?.lastActiveAt,
 					"lastActiveAt",
 					{ min: 0, integer: true },
 				);
@@ -1074,21 +1076,21 @@ export class PlatformAdminService {
 		const validator = new FieldValidator();
 		let reason = "";
 		validator.check(() => {
-			reason = assertString(input.reason, "reason", {
+			reason = assertString(input?.reason, "reason", {
 				minLength: 3,
 				maxLength: 500,
 			});
 		});
-		if (input.scope !== undefined) {
+		if (input?.scope !== undefined) {
 			validator.check(() => {
-				assertEnum(input.scope, "scope", ["screen-view"] as const);
+				assertEnum(input?.scope, "scope", ["screen-view"] as const);
 			});
 		}
 		let expiresInMinutes = 60;
-		if (input.expiresInMinutes !== undefined) {
+		if (input?.expiresInMinutes !== undefined) {
 			validator.check(() => {
 				expiresInMinutes = assertNumber(
-					input.expiresInMinutes,
+					input?.expiresInMinutes,
 					"expiresInMinutes",
 					{ min: 1, max: 1440, integer: true },
 				);
@@ -1171,7 +1173,7 @@ export class PlatformAdminService {
 		options: CallOptions = {},
 	): SupportSession {
 		this.requireTenant(tenantId);
-		const grantedBy = assertString(input.grantedBy, "grantedBy", {
+		const grantedBy = assertString(input?.grantedBy, "grantedBy", {
 			maxLength: 200,
 		});
 		const session = this.expireSupportSessionIfNeeded(
@@ -1227,7 +1229,7 @@ export class PlatformAdminService {
 		options: CallOptions = {},
 	): SupportSession {
 		this.requireTenant(tenantId);
-		const declinedBy = assertString(input.declinedBy, "declinedBy", {
+		const declinedBy = assertString(input?.declinedBy, "declinedBy", {
 			maxLength: 200,
 		});
 		const session = this.expireSupportSessionIfNeeded(
@@ -1259,7 +1261,7 @@ export class PlatformAdminService {
 		options: CallOptions = {},
 	): SupportSession {
 		this.requireTenant(tenantId);
-		const revokedBy = assertString(input.revokedBy, "revokedBy", {
+		const revokedBy = assertString(input?.revokedBy, "revokedBy", {
 			maxLength: 200,
 		});
 		const session = this.expireSupportSessionIfNeeded(

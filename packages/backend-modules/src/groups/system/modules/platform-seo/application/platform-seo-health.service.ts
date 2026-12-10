@@ -123,6 +123,16 @@ const PAGE_TYPE_SCHEMA: Record<
   page: { schemaType: "WebPage", requiredFields: ["name", "url"] },
 };
 
+function validationError(message: string): ApiError {
+  return new ApiError("VALIDATION_FAILED", message, 422);
+}
+
+function assertRecord(value: unknown, field = "body"): Record<string, unknown> {
+  if (!value || typeof value !== "object" || Array.isArray(value))
+    throw validationError(`${field} must be an object`);
+  return value as Record<string, unknown>;
+}
+
 function conflict(message: string): ApiError {
   return new ApiError("CONFLICT", message, 409);
 }
@@ -327,7 +337,8 @@ export class PlatformSeoHealthService {
     capturedAt: number;
     alerts: SearchHealthAlert[];
   } {
-    const source = assertNonEmptyString(input.source, "source");
+    assertRecord(input);
+    const source = assertNonEmptyString(input.source, "source", { maxLength: 100 });
     const capturedAt = input.capturedAt ?? Date.now();
     const rankDropThreshold = input.rankDropThreshold ?? 5;
     const validator = new FieldValidator();
@@ -340,8 +351,8 @@ export class PlatformSeoHealthService {
         max: 100,
       }),
     );
-    if (!Array.isArray(input.rows) || input.rows.length === 0)
-      validator.add("rows", "REQUIRED", "rows là bắt buộc");
+    if (!Array.isArray(input.rows) || input.rows.length === 0 || input.rows.length > 10000)
+      validator.add("rows", "REQUIRED", "rows là bắt buộc và tối đa 10000 dòng");
     const rows = Array.isArray(input.rows) ? input.rows : [];
     rows.forEach((row, index) => {
       if (!row || !isValidPublicPath(row.path))
@@ -356,9 +367,17 @@ export class PlatformSeoHealthService {
           "REQUIRED",
           `rows[${index}].indexed là bắt buộc (true/false)`,
         );
+      if (
+        row?.query !== undefined &&
+        (typeof row.query !== "string" || row.query.trim().length > 500)
+      )
+        validator.add(`rows[${index}].query`, "INVALID", "query không hợp lệ");
       if (row?.position !== undefined && row.position !== null)
         validator.check(() =>
-          assertNumber(row.position, `rows[${index}].position`, { min: 1 }),
+          assertNumber(row.position, `rows[${index}].position`, {
+            min: 1,
+            max: 10000,
+          }),
         );
       if (row?.impressions !== undefined)
         validator.check(() =>
@@ -510,6 +529,13 @@ export class PlatformSeoHealthService {
       pageSize?: unknown;
     } = {},
   ): PaginatedResult<SearchHealthAlert> {
+    if (input.status !== undefined && !["open", "acknowledged"].includes(input.status))
+      throw validationError("status is invalid");
+    if (
+      input.type !== undefined &&
+      !["deindexed", "rank-lost", "rank-drop"].includes(input.type)
+    )
+      throw validationError("type is invalid");
     const query = parsePageQuery(input);
     const matched = this.store
       .listSearchHealthAlerts(tenantId)
@@ -573,6 +599,14 @@ export class PlatformSeoHealthService {
     tenantId: string,
     input: ProvisionPageInput,
   ): ProvisionPageResult {
+    assertRecord(input);
+    if (
+      input.sitemapType !== undefined &&
+      (typeof input.sitemapType !== "string" || input.sitemapType.trim().length > 100)
+    )
+      throw validationError("sitemapType must be a string up to 100 characters");
+    if (input.domain !== undefined && typeof input.domain !== "string")
+      throw validationError("domain must be a string");
     // Pre-validate the redirect so a conflict cannot half-provision.
     let existingRedirect: RedirectRule | undefined;
     if (input.previousPath !== undefined) {

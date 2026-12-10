@@ -4,6 +4,7 @@ import { AuditActivityModule } from "../audit-activity/audit-activity.module";
 import { InMemoryPlatformCoreStore } from "./application/platform-core-store";
 import { PlatformCoreService } from "./application/platform-core.service";
 import { PlatformCoreController } from "./presentation/http/platform-core.controller";
+import { PlatformFeatureFlagsController } from "./presentation/http/platform-feature-flags.controller";
 
 /**
  * MER Platform Core (PLAT): the framework kernel — module manifest
@@ -14,7 +15,7 @@ import { PlatformCoreController } from "./presentation/http/platform-core.contro
  */
 @Module({
 	imports: [AuditActivityModule],
-	controllers: [PlatformCoreController],
+	controllers: [PlatformCoreController, PlatformFeatureFlagsController],
 	providers: [
 		{
 			provide: InMemoryPlatformCoreStore,

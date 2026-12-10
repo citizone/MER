@@ -120,7 +120,15 @@ function assertPositiveQuantity(value: unknown, field = "quantity"): number {
 }
 
 function normalizeSku(value: unknown): string {
-    return assertNonEmptyString(value, "sku").toUpperCase();
+    const sku = assertNonEmptyString(value, "sku").trim().toUpperCase();
+    if (!/^[A-Z0-9_-]{1,64}$/.test(sku)) {
+        throw new ApiError(
+            "INVALID_SKU",
+            "sku must be 1-64 characters of letters, digits, dashes or underscores",
+            400,
+        );
+    }
+    return sku;
 }
 
 /**
@@ -178,7 +186,15 @@ export class CatalogInventoryService {
     }
 
     listWarehouses(tenantId: string): Warehouse[] {
-        return this.store.listWarehouses(tenantId);
+        return this.store
+            .listWarehouses(tenantId)
+            .map((warehouse, index) => ({ warehouse, index }))
+            .sort(
+                (a, b) =>
+                    b.warehouse.createdAt - a.warehouse.createdAt ||
+                    b.index - a.index,
+            )
+            .map(({ warehouse }) => warehouse);
     }
 
     getWarehouse(tenantId: string, warehouseId: string): Warehouse {

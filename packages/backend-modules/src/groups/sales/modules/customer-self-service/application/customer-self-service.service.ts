@@ -2,6 +2,7 @@ import { randomUUID } from "node:crypto";
 import {
 	ApiError,
 	assertNonEmptyString,
+	assertOptionalEmail,
 	createCorrelationId,
 	paginate,
 	parsePageQuery,
@@ -135,6 +136,11 @@ export class CustomerSelfServiceService {
 		options: CallOptions = {},
 	): CustomerAccount {
 		const userId = assertNonEmptyString(input.userId, "userId");
+		const displayName =
+			input.displayName === undefined || input.displayName === null
+				? undefined
+				: assertNonEmptyString(input.displayName, "displayName");
+		const email = assertOptionalEmail(input.email, "email");
 		// The customer must exist in CRM, its owning module (CSS-01:
 		// the self-service identity is unified with the CRM record).
 		const customer = this.deps.crm.getCustomer(tenantId, input.customerId);
@@ -153,8 +159,8 @@ export class CustomerSelfServiceService {
 			tenantId: normalizeTenant(tenantId),
 			userId,
 			customerId: customer.id,
-			displayName: input.displayName,
-			email: input.email,
+			displayName,
+			email,
 			notificationPreferences: {},
 			active: true,
 			createdAt: now,
@@ -164,8 +170,8 @@ export class CustomerSelfServiceService {
 			// Reactivating a deactivated account rebinds it to the
 			// customer named in this request (CSS-08 recovery path).
 			account.customerId = customer.id;
-			account.displayName = input.displayName ?? account.displayName;
-			account.email = input.email ?? account.email;
+			account.displayName = displayName ?? account.displayName;
+			account.email = email ?? account.email;
 			account.active = true;
 			account.updatedAt = now;
 			this.store.updateAccount(account);
@@ -186,6 +192,11 @@ export class CustomerSelfServiceService {
 		return account;
 	}
 
+	/** Wallet issuance must reference a real CRM customer (CSS-UP26). */
+	assertCustomerExists(tenantId: string, customerId: string): void {
+		this.deps.crm.getCustomer(tenantId, customerId);
+	}
+
 	listAccounts(
 		tenantId: string,
 		filter: { customerId?: string; active?: boolean } = {},
@@ -194,7 +205,8 @@ export class CustomerSelfServiceService {
 		const query = parsePageQuery(pageInput ?? {});
 		const matched = this.store
 			.listAccounts(tenantId)
-			.filter((account) => {
+			.map((account, index) => ({ account, index }))
+			.filter(({ account }) => {
 				if (
 					filter.customerId !== undefined &&
 					account.customerId !== filter.customerId
@@ -207,7 +219,12 @@ export class CustomerSelfServiceService {
 					return false;
 				return true;
 			})
-			.sort((a, b) => a.createdAt - b.createdAt);
+			.sort(
+				(a, b) =>
+					b.account.createdAt - a.account.createdAt ||
+					b.index - a.index,
+			)
+			.map(({ account }) => account);
 		const start = (query.page - 1) * query.pageSize;
 		return paginate(
 			matched.slice(start, start + query.pageSize),
@@ -263,6 +280,20 @@ export class CustomerSelfServiceService {
 		preferences: Partial<Record<NotificationTopic, NotificationChannel[]>>,
 	): CustomerAccount {
 		const account = this.resolveAccount(tenantId, userId);
+		if (
+			!preferences ||
+			typeof preferences !== "object" ||
+			Array.isArray(preferences)
+		) {
+			throw new ApiError(
+				"INVALID_NOTIFICATION_PREFERENCE",
+				"preferences must be an object keyed by topic",
+				400,
+			);
+		}
+		const normalized: Partial<
+			Record<NotificationTopic, NotificationChannel[]>
+		> = {};
 		for (const [topic, channels] of Object.entries(preferences)) {
 			if (!NOTIFICATION_TOPICS.includes(topic as NotificationTopic)) {
 				throw new ApiError(
@@ -272,7 +303,15 @@ export class CustomerSelfServiceService {
 					{ topic },
 				);
 			}
-			for (const channel of channels ?? []) {
+			if (!Array.isArray(channels)) {
+				throw new ApiError(
+					"INVALID_NOTIFICATION_PREFERENCE",
+					`Channels for topic ${topic} must be an array`,
+					400,
+					{ topic },
+				);
+			}
+			for (const channel of channels) {
 				if (!NOTIFICATION_CHANNELS.includes(channel)) {
 					throw new ApiError(
 						"INVALID_NOTIFICATION_PREFERENCE",
@@ -282,10 +321,11 @@ export class CustomerSelfServiceService {
 					);
 				}
 			}
+			normalized[topic as NotificationTopic] = [...new Set(channels)];
 		}
 		const updated: CustomerAccount = {
 			...account,
-			notificationPreferences: { ...preferences },
+			notificationPreferences: normalized,
 			updatedAt: Date.now(),
 		};
 		this.store.updateAccount(updated);
@@ -398,6 +438,7 @@ export class CustomerSelfServiceService {
 		pageInput?: { page?: unknown; pageSize?: unknown },
 	): PaginatedResult<SelfServiceOrder> {
 		const account = this.resolveAccount(tenantId, userId);
+		if (filter.source !== undefined) assertOrderSource(filter.source);
 		const query = parsePageQuery(pageInput ?? {});
 		const orders: SelfServiceOrder[] = [];
 		const wants = (source: SelfServiceOrderSource) =>
@@ -569,28 +610,62 @@ export class CustomerSelfServiceService {
 			input.orderId,
 		);
 		const reason = assertNonEmptyString(input.reason, "reason");
-		const lines: SelfServiceOrderLine[] = (input.lines ?? order.lines).map(
-			(line) => ({
-				sku: assertNonEmptyString(line.sku, "sku").toUpperCase(),
+		if (input.lines !== undefined && !Array.isArray(input.lines)) {
+			throw new ApiError(
+				"RETURN_LINE_INVALID",
+				"lines must be an array of { sku, quantity }",
+				400,
+			);
+		}
+		const requested =
+			input.lines ??
+			order.lines.map((line) => ({
+				sku: line.sku,
 				quantity: line.quantity,
-				unitPrice: line.unitPrice,
-				total: line.total,
-			}),
-		);
-		for (const line of lines) {
+			}));
+		if (requested.length === 0) {
+			throw new ApiError(
+				"RETURN_LINE_INVALID",
+				"At least one return line is required",
+				400,
+			);
+		}
+		const lines: SelfServiceOrderLine[] = requested.map((line) => {
+			if (!line || typeof line !== "object") {
+				throw new ApiError(
+					"RETURN_LINE_INVALID",
+					"Each return line must be an object",
+					400,
+				);
+			}
+			const sku = assertNonEmptyString(line.sku, "sku").toUpperCase();
+			const ordered = order.lines.filter((entry) => entry.sku === sku);
+			const orderedQuantity = ordered.reduce(
+				(sum, entry) => sum + entry.quantity,
+				0,
+			);
 			if (
 				!Number.isInteger(line.quantity) ||
 				line.quantity <= 0 ||
-				!order.lines.some((entry) => entry.sku === line.sku)
+				ordered.length === 0 ||
+				line.quantity > orderedQuantity
 			) {
 				throw new ApiError(
 					"RETURN_LINE_INVALID",
-					`Return line is not part of the order or has an invalid quantity: ${line.sku}`,
+					`Return line is not part of the order or has an invalid quantity: ${sku}`,
 					400,
-					{ sku: line.sku },
+					{ sku },
 				);
 			}
-		}
+			// Prices come from the order itself, never from the client.
+			const unitPrice = (ordered[0] as (typeof ordered)[number]).unitPrice;
+			return {
+				sku,
+				quantity: line.quantity,
+				unitPrice,
+				total: unitPrice * line.quantity,
+			};
+		});
 		const policy = this.deps.support.getPolicy(tenantId);
 		const windowDays = policy.exchangeWindowDays;
 		const windowEndsAt = order.createdAt + windowDays * DAY_MS;

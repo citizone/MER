@@ -126,15 +126,62 @@ function assertMoneyAmount(value: unknown, field: string): number {
 	return value;
 }
 
+function assertOptionalText(
+	value: unknown,
+	field: string,
+): string | undefined {
+	if (value === undefined || value === null || value === "") return undefined;
+	return assertNonEmptyString(value as string, field);
+}
+
+function assertOptionalEpoch(
+	value: unknown,
+	field: string,
+): number | undefined {
+	if (value === undefined || value === null) return undefined;
+	if (typeof value !== "number" || !Number.isFinite(value) || value < 0) {
+		throw new ApiError(
+			"INVALID_TIMESTAMP",
+			`${field} must be a non-negative epoch-ms number`,
+			400,
+		);
+	}
+	return value;
+}
+
 function assertGoalScores(
 	store: PerformanceStore,
 	tenantId: string,
 	cycleId: string,
+	employeeId: string,
 	scores: GoalScore[],
 ): GoalScore[] {
+	if (!Array.isArray(scores)) {
+		throw new ApiError(
+			"INVALID_GOAL_SCORES",
+			"goalScores must be an array of { goalId, score }",
+			400,
+		);
+	}
+	const seen = new Set<string>();
 	return scores.map((entry) => {
+		if (!entry || typeof entry !== "object") {
+			throw new ApiError(
+				"INVALID_GOAL_SCORES",
+				"Each goal score must be an object",
+				400,
+			);
+		}
+		if (seen.has(entry.goalId)) {
+			throw new ApiError(
+				"INVALID_GOAL_SCORES",
+				`Duplicate goal score for goal: ${entry.goalId}`,
+				400,
+			);
+		}
+		seen.add(entry.goalId);
 		const goal = store.findGoal(tenantId, entry.goalId);
-		if (!goal || goal.cycleId !== cycleId) {
+		if (!goal || goal.cycleId !== cycleId || goal.employeeId !== employeeId) {
 			throw new ApiError(
 				"GOAL_NOT_IN_CYCLE",
 				`Goal is not part of this cycle: ${entry.goalId}`,
@@ -241,15 +288,24 @@ export class PerformanceService {
 		},
 		options: CallOptions = {},
 	): ReviewCycle {
+		const startsAt = assertOptionalEpoch(input?.startsAt, "startsAt");
+		const endsAt = assertOptionalEpoch(input?.endsAt, "endsAt");
+		if (startsAt !== undefined && endsAt !== undefined && endsAt < startsAt) {
+			throw new ApiError(
+				"INVALID_CYCLE_RANGE",
+				"endsAt must not precede startsAt",
+				400,
+			);
+		}
 		const now = Date.now();
 		const cycle: ReviewCycle = {
 			id: randomUUID(),
 			tenantId: normalizeTenant(tenantId),
-			name: assertNonEmptyString(input.name, "name"),
-			period: assertNonEmptyString(input.period, "period"),
+			name: assertNonEmptyString(input?.name, "name"),
+			period: assertNonEmptyString(input?.period, "period"),
 			status: "draft",
-			startsAt: input.startsAt,
-			endsAt: input.endsAt,
+			startsAt,
+			endsAt,
 			createdAt: now,
 			updatedAt: now,
 		};
@@ -357,9 +413,9 @@ export class PerformanceService {
 			cycleId: cycle.id,
 			employeeId: input.employeeId,
 			title: assertNonEmptyString(input.title, "title"),
-			description: input.description,
+			description: assertOptionalText(input.description, "description"),
 			weight,
-			target: input.target,
+			target: assertOptionalText(input.target, "target"),
 			createdAt: now,
 			updatedAt: now,
 		};
@@ -451,7 +507,7 @@ export class PerformanceService {
 			tenantId: normalizeTenant(tenantId),
 			cycleId: cycle.id,
 			employeeId: input.employeeId,
-			reviewerId: input.reviewerId,
+			reviewerId: assertOptionalText(input.reviewerId, "reviewerId"),
 			status: "draft",
 			selfGoalScores: [],
 			managerGoalScores: [],
@@ -534,19 +590,23 @@ export class PerformanceService {
 		const updated: PerformanceReview = {
 			...review,
 			selfScore:
-				input.score !== undefined
+				input?.score !== undefined
 					? assertScore(input.score, "selfScore")
 					: review.selfScore,
 			selfGoalScores:
-				input.goalScores !== undefined
+				input?.goalScores !== undefined
 					? assertGoalScores(
 							this.store,
 							tenantId,
 							review.cycleId,
+							review.employeeId,
 							input.goalScores,
 						)
 					: review.selfGoalScores,
-			selfComment: input.comment ?? review.selfComment,
+			selfComment:
+				input?.comment !== undefined
+					? assertOptionalText(input.comment, "comment")
+					: review.selfComment,
 			status:
 				review.status === "draft" ? "self-submitted" : review.status,
 			updatedAt: Date.now(),
@@ -571,20 +631,27 @@ export class PerformanceService {
 		const updated: PerformanceReview = {
 			...review,
 			managerScore:
-				input.score !== undefined
+				input?.score !== undefined
 					? assertScore(input.score, "managerScore")
 					: review.managerScore,
 			managerGoalScores:
-				input.goalScores !== undefined
+				input?.goalScores !== undefined
 					? assertGoalScores(
 							this.store,
 							tenantId,
 							review.cycleId,
+							review.employeeId,
 							input.goalScores,
 						)
 					: review.managerGoalScores,
-			managerComment: input.comment ?? review.managerComment,
-			reviewerId: input.reviewerId ?? review.reviewerId,
+			managerComment:
+				input?.comment !== undefined
+					? assertOptionalText(input.comment, "comment")
+					: review.managerComment,
+			reviewerId:
+				input?.reviewerId !== undefined
+					? assertOptionalText(input.reviewerId, "reviewerId")
+					: review.reviewerId,
 			status: "manager-submitted",
 			updatedAt: Date.now(),
 		};
@@ -711,7 +778,7 @@ export class PerformanceService {
 			tenantId: normalizeTenant(tenantId),
 			name: assertNonEmptyString(input.name, "name"),
 			ratePercent: assertRatePercent(input.ratePercent),
-			categoryId: input.categoryId,
+			categoryId: assertOptionalText(input.categoryId, "categoryId"),
 			minOrderTotal:
 				input.minOrderTotal === undefined
 					? undefined
@@ -776,12 +843,23 @@ export class PerformanceService {
 			categoryId:
 				patch.categoryId === undefined
 					? rule.categoryId
-					: patch.categoryId,
+					: assertOptionalText(patch.categoryId, "categoryId"),
 			minOrderTotal:
 				patch.minOrderTotal === undefined
 					? rule.minOrderTotal
 					: assertMoneyAmount(patch.minOrderTotal, "minOrderTotal"),
-			active: patch.active === undefined ? rule.active : patch.active,
+			active:
+				patch.active === undefined
+					? rule.active
+					: typeof patch.active === "boolean"
+						? patch.active
+						: (() => {
+								throw new ApiError(
+									"INVALID_ACTIVE",
+									"active must be a boolean",
+									400,
+								);
+							})(),
 			updatedAt: Date.now(),
 		};
 		this.store.updateCommissionRule(updated);
@@ -914,6 +992,13 @@ export class PerformanceService {
 		} = {},
 		pageInput?: { page?: unknown; pageSize?: unknown },
 	): PaginatedResult<CommissionAccrual> {
+		if (filter.period !== undefined) assertPeriod(filter.period);
+		if (filter.status !== undefined) {
+			assertEnum(filter.status, "status", [
+				"accrued",
+				"included-in-payroll",
+			] as const);
+		}
 		const query = parsePageQuery(pageInput ?? {});
 		const matched = this.store
 			.listCommissionAccruals(tenantId)
@@ -994,6 +1079,7 @@ export class PerformanceService {
 		salespersonId: string,
 		period?: string,
 	): SalesKpi {
+		if (period !== undefined) assertPeriod(period);
 		this.assertEmployee(tenantId, salespersonId);
 		return this.computeSalesKpi(tenantId, salespersonId, period);
 	}
@@ -1406,10 +1492,10 @@ export class PerformanceService {
 			id: randomUUID(),
 			tenantId: normalizeTenant(tenantId),
 			employeeId: input.employeeId,
-			reviewerId: input.reviewerId,
+			reviewerId: assertOptionalText(input.reviewerId, "reviewerId"),
 			score,
-			strengths: input.strengths,
-			concerns: input.concerns,
+			strengths: assertOptionalText(input.strengths, "strengths"),
+			concerns: assertOptionalText(input.concerns, "concerns"),
 			createdAt: now,
 			updatedAt: now,
 		};
@@ -1476,7 +1562,8 @@ export class PerformanceService {
 			);
 		}
 		const actions: ImprovementPlan["actions"] = [];
-		for (const [index, action] of (input.actions ?? []).entries()) {
+		const rawActions = Array.isArray(input.actions) ? input.actions : [];
+		for (const [index, action] of rawActions.entries()) {
 			validator.check(() => {
 				actions.push({
 					id: randomUUID(),
@@ -1487,7 +1574,10 @@ export class PerformanceService {
 							maxLength: 300,
 						},
 					),
-					dueAt: action?.dueAt,
+					dueAt: assertOptionalEpoch(
+						action?.dueAt,
+						`actions[${index}].dueAt`,
+					),
 					status: "pending",
 				});
 			});
@@ -1504,8 +1594,10 @@ export class PerformanceService {
 			actions,
 			checkIns: [],
 			status: "active",
-			createdBy: input.createdBy ?? options.actorId,
-			dueAt: input.dueAt,
+			createdBy:
+				assertOptionalText(input.createdBy, "createdBy") ??
+				options.actorId,
+			dueAt: assertOptionalEpoch(input.dueAt, "dueAt"),
 			createdAt: now,
 			updatedAt: now,
 		};
@@ -1592,6 +1684,17 @@ export class PerformanceService {
 			);
 		});
 		validator.throwIfInvalid();
+		if (
+			input.completedActionIds !== undefined &&
+			(!Array.isArray(input.completedActionIds) ||
+				input.completedActionIds.some((id) => typeof id !== "string"))
+		) {
+			throw new ApiError(
+				"INVALID_COMPLETED_ACTIONS",
+				"completedActionIds must be an array of action id strings",
+				400,
+			);
+		}
 		const completedIds = input.completedActionIds ?? [];
 		const knownIds = new Set(plan.actions.map((action) => action.id));
 		const unknown = completedIds.filter((id) => !knownIds.has(id));
@@ -1614,7 +1717,7 @@ export class PerformanceService {
 				...plan.checkIns,
 				{
 					at: now,
-					by: input.by ?? options.actorId,
+					by: assertOptionalText(input.by, "by") ?? options.actorId,
 					note,
 					progressPercent,
 					completedActionIds: [...completedIds],

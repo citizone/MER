@@ -7,10 +7,8 @@ import { SiteBuilderModule } from "../site-builder/site-builder.module";
 import { SiteBuilderService } from "../site-builder/application/site-builder.service";
 import { InMemoryHeadlessApiStore } from "./application/headless-api-store";
 import { HeadlessApiService } from "./application/headless-api.service";
-import {
-	HeadlessApiController,
-	HeadlessPublicController,
-} from "./presentation/http/headless-api.controller";
+import { HeadlessApiController } from "./presentation/http/headless-api.controller";
+import { HeadlessPublicController } from "./presentation/http/headless-public.controller";
 
 /**
  * Headless Delivery API (HEAD): per-site API keys and the public

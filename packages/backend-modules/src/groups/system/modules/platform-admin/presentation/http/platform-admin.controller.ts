@@ -74,7 +74,7 @@ export class PlatformAdminController {
 				platformActor(actorId, permissions),
 				{
 					...body,
-					requestKey: body.requestKey ?? idempotencyKey ?? "",
+					requestKey: body?.requestKey ?? idempotencyKey ?? "",
 				},
 			),
 		};
@@ -108,7 +108,7 @@ export class PlatformAdminController {
 				platformActor(actorId, permissions),
 				{
 					...body,
-					requestKey: body.requestKey ?? idempotencyKey ?? "",
+					requestKey: body?.requestKey ?? idempotencyKey ?? "",
 				},
 			),
 		};

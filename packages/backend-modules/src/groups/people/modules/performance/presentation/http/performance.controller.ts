@@ -83,7 +83,7 @@ export class PerformanceController {
 	) {
 		return {
 			data: this.performance.createCycle(orgId, body, {
-				actorId: body.actorId,
+				actorId: body?.actorId,
 			}),
 		};
 	}
@@ -129,7 +129,7 @@ export class PerformanceController {
 	) {
 		return {
 			data: this.performance.addGoal(orgId, body, {
-				actorId: body.actorId,
+				actorId: body?.actorId,
 			}),
 		};
 	}
@@ -169,7 +169,7 @@ export class PerformanceController {
 	) {
 		return {
 			data: this.performance.createReview(orgId, body, {
-				actorId: body.actorId,
+				actorId: body?.actorId,
 			}),
 		};
 	}
@@ -210,7 +210,7 @@ export class PerformanceController {
 	) {
 		return {
 			data: this.performance.submitSelfAssessment(orgId, reviewId, body, {
-				actorId: body.actorId,
+				actorId: body?.actorId,
 			}),
 		};
 	}
@@ -224,7 +224,7 @@ export class PerformanceController {
 	) {
 		return {
 			data: this.performance.submitManagerReview(orgId, reviewId, body, {
-				actorId: body.actorId,
+				actorId: body?.actorId,
 			}),
 		};
 	}
@@ -263,7 +263,7 @@ export class PerformanceController {
 	) {
 		return {
 			data: this.performance.createCommissionRule(orgId, body, {
-				actorId: body.actorId,
+				actorId: body?.actorId,
 			}),
 		};
 	}
@@ -294,7 +294,7 @@ export class PerformanceController {
 	) {
 		return {
 			data: this.performance.updateCommissionRule(orgId, ruleId, body, {
-				actorId: body.actorId,
+				actorId: body?.actorId,
 			}),
 		};
 	}
@@ -394,7 +394,7 @@ export class PerformanceController {
 	) {
 		return {
 			data: this.performance.submitQuickAssessment(orgId, body, {
-				actorId: body.actorId,
+				actorId: body?.actorId,
 			}),
 		};
 	}
@@ -418,7 +418,7 @@ export class PerformanceController {
 	) {
 		return {
 			data: this.performance.createImprovementPlan(orgId, body, {
-				actorId: body.actorId,
+				actorId: body?.actorId,
 			}),
 		};
 	}
@@ -456,7 +456,7 @@ export class PerformanceController {
 	) {
 		return {
 			data: this.performance.addImprovementCheckIn(orgId, planId, body, {
-				actorId: body.actorId,
+				actorId: body?.actorId,
 			}),
 		};
 	}

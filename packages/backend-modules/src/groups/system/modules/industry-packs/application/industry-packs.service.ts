@@ -173,7 +173,7 @@ export class IndustryPacksService {
 		const query = parsePageQuery(pageInput ?? {});
 		const matched = this.store
 			.listApplications(tenantId)
-			.sort((a, b) => a.createdAt - b.createdAt);
+			.sort((a, b) => b.createdAt - a.createdAt);
 		const start = (query.page - 1) * query.pageSize;
 		return paginate(
 			matched.slice(start, start + query.pageSize),

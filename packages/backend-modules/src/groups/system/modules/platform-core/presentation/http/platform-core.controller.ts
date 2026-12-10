@@ -45,6 +45,8 @@ interface FlagBody {
 	defaultEnabled?: unknown;
 	rolloutPercent?: unknown;
 	tenantOverrides?: unknown;
+	/** Tenant convenience: set this org's own override (true/false/null). */
+	enabledForTenant?: unknown;
 	actorId?: string;
 }
 
@@ -348,20 +350,6 @@ export class PlatformCoreController {
 		return { data: this.core.listFlags(orgId) };
 	}
 
-	@Post("flags")
-	@SetMetadata(PLATFORM_CORE_PERMISSION, "platform-core.manage")
-	async createFlag(
-		@Param("orgId", new ParseUUIDPipe()) orgId: string,
-		@Body() body: FlagBody,
-	) {
-		return {
-			data: this.core.createFlag(body as never, {
-				actorId: body?.actorId,
-				callerTenantId: orgId,
-			}),
-		};
-	}
-
 	@Put("flags/:key")
 	@SetMetadata(PLATFORM_CORE_PERMISSION, "platform-core.manage")
 	async updateFlag(
@@ -369,11 +357,49 @@ export class PlatformCoreController {
 		@Param("key") key: string,
 		@Body() body: FlagBody,
 	) {
+		const { enabledForTenant, ...patch } = body ?? {};
+		if (
+			enabledForTenant !== undefined &&
+			enabledForTenant !== null &&
+			typeof enabledForTenant !== "boolean"
+		) {
+			throw new ApiError(
+				"VALIDATION_FAILED",
+				"enabledForTenant phải là true/false",
+				400,
+				{
+					fields: [
+						{
+							field: "enabledForTenant",
+							code: "INVALID_TYPE",
+							message: "enabledForTenant phải là true/false",
+						},
+					],
+				},
+			);
+		}
 		return {
-			data: this.core.updateFlag(key, body as never, {
-				actorId: body?.actorId,
-				callerTenantId: orgId,
-			}),
+			data: this.core.updateFlag(
+				key,
+				{
+					...patch,
+					...(enabledForTenant === undefined
+						? {}
+						: {
+								tenantOverrides: {
+									...((patch.tenantOverrides as Record<
+										string,
+										boolean | null
+									>) ?? {}),
+									[orgId]: enabledForTenant as boolean | null,
+								},
+							}),
+				} as never,
+				{
+					actorId: body?.actorId,
+					callerTenantId: orgId,
+				},
+			),
 		};
 	}
 

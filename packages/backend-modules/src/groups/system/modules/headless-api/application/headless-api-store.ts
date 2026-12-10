@@ -44,6 +44,6 @@ export class InMemoryHeadlessApiStore implements HeadlessApiStore {
 					tenantKey(record.tenantId) === tenant &&
 					(siteId === undefined || record.siteId === siteId),
 			)
-			.sort((a, b) => a.createdAt - b.createdAt);
+			.sort((a, b) => b.createdAt - a.createdAt || b.id.localeCompare(a.id));
 	}
 }

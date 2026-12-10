@@ -1,7 +1,9 @@
 import { randomUUID } from "node:crypto";
 import {
 	ApiError,
+	assertEnum,
 	assertNonEmptyString,
+	assertString,
 	paginate,
 	parsePageQuery,
 } from "@mer/backend-platform";
@@ -73,7 +75,7 @@ export class MultiCompanyService {
 		},
 		options: CallOptions = {},
 	): Company {
-		const code = assertNonEmptyString(input.code, "code").toUpperCase();
+		const code = assertString(input?.code, "code", { maxLength: 64 }).toUpperCase();
 		if (this.store.findCompanyByCode(tenantId, code)) {
 			throw new ApiError(
 				"COMPANY_CODE_TAKEN",
@@ -88,7 +90,7 @@ export class MultiCompanyService {
 			id: randomUUID(),
 			tenantId: normalizeTenant(tenantId),
 			code,
-			name: assertNonEmptyString(input.name, "name"),
+			name: assertString(input?.name, "name", { maxLength: 200 }),
 			taxCode: input.taxCode,
 			parentCompanyId: input.parentCompanyId,
 			status: "active",
@@ -139,7 +141,7 @@ export class MultiCompanyService {
 					return false;
 				return true;
 			})
-			.sort((a, b) => a.createdAt - b.createdAt);
+			.sort((a, b) => b.createdAt - a.createdAt);
 		const start = (query.page - 1) * query.pageSize;
 		return paginate(
 			matched.slice(start, start + query.pageSize),
@@ -159,6 +161,11 @@ export class MultiCompanyService {
 		},
 	): Company {
 		const company = this.getCompany(tenantId, companyId);
+		patch = patch ?? {};
+		if (patch.status !== undefined)
+			assertEnum(patch.status, "status", ["active", "inactive"] as const);
+		if (patch.taxCode !== undefined && typeof patch.taxCode !== "string")
+			throw new ApiError("VALIDATION_FAILED", "taxCode must be a string", 400);
 		if (patch.parentCompanyId) {
 			if (patch.parentCompanyId === company.id) {
 				throw new ApiError(
@@ -190,7 +197,7 @@ export class MultiCompanyService {
 		return this.store
 			.listCompanies(tenantId)
 			.filter((company) => company.parentCompanyId === companyId)
-			.sort((a, b) => a.createdAt - b.createdAt);
+			.sort((a, b) => b.createdAt - a.createdAt);
 	}
 
 	// ── Intercompany transactions ───────────────────────────────────────
@@ -213,6 +220,20 @@ export class MultiCompanyService {
 		},
 		options: CallOptions = {},
 	): IntercompanyTransaction {
+		input = input ?? ({} as typeof input);
+		assertEnum(input.type, "type", [
+			"sale",
+			"purchase",
+			"loan",
+			"service",
+			"dividend",
+			"other",
+		] as const);
+		if (
+			input.date !== undefined &&
+			(typeof input.date !== "number" || !Number.isFinite(input.date))
+		)
+			throw new ApiError("VALIDATION_FAILED", "date must be epoch ms", 400);
 		if (input.fromCompanyId === input.toCompanyId) {
 			throw new ApiError(
 				"INTERCOMPANY_SAME_COMPANY",
@@ -279,7 +300,7 @@ export class MultiCompanyService {
 		},
 		options: CallOptions = {},
 	): IntercompanyTransaction {
-		const chainId = assertNonEmptyString(input.chainId, "chainId");
+		const chainId = assertNonEmptyString(input?.chainId, "chainId");
 		if (!Number.isInteger(input.netPoints) || input.netPoints === 0) {
 			throw new ApiError(
 				"INVALID_POINTS",

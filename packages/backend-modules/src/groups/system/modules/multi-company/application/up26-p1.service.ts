@@ -156,12 +156,12 @@ export class MultiCompanyUp26Service {
 			actorId?: string;
 		},
 	) {
-		const accountantId = assertString(input.accountantId, "accountantId");
+		const accountantId = assertString(input?.accountantId, "accountantId");
 		const company = this.companies.getCompany(
 			tenantId,
-			assertString(input.companyId, "companyId"),
+			assertString(input?.companyId, "companyId"),
 		);
-		const role = assertEnum(input.role, "role", [
+		const role = assertEnum(input?.role, "role", [
 			"viewer",
 			"preparer",
 			"approver",

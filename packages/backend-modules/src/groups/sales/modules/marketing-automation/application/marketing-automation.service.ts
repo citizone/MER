@@ -55,7 +55,12 @@ export interface EvaluateContext {
 }
 
 function assertMoney(value: unknown, field: string): number {
-	if (typeof value !== "number" || !Number.isInteger(value) || value < 0) {
+	if (
+		typeof value !== "number" ||
+		!Number.isInteger(value) ||
+		value < 0 ||
+		value > 999_999_999_999
+	) {
 		throw new ApiError(
 			"INVALID_AMOUNT",
 			`${field} must be a non-negative integer amount (VND)`,
@@ -256,9 +261,8 @@ export class MarketingAutomationService {
 					return false;
 				return true;
 			})
-			.sort(
-				(a, b) => a.priority - b.priority || a.createdAt - b.createdAt,
-			);
+			.reverse() // same-ms rows: latest inserted first
+			.sort((a, b) => b.createdAt - a.createdAt);
 		const start = (query.page - 1) * query.pageSize;
 		return paginate(
 			matched.slice(start, start + query.pageSize),
@@ -576,7 +580,9 @@ export class MarketingAutomationService {
 		},
 		options: CallOptions = {},
 	): VoucherRedemption {
-		const voucher = this.store.findVoucherByCode(tenantId, input.code);
+		const code = assertNonEmptyString(input.code, "code");
+		assertNonEmptyString(input.orderReference, "orderReference");
+		const voucher = this.store.findVoucherByCode(tenantId, code);
 		if (!voucher) {
 			throw new ApiError("VOUCHER_NOT_FOUND", "Voucher not found", 404);
 		}
@@ -939,6 +945,9 @@ export class MarketingAutomationService {
 			);
 		}
 		for (const line of lines) {
+			if (!line || typeof line !== "object") {
+				throw new ApiError("INVALID_LINE", "Each basket line must be an object", 400);
+			}
 			assertNonEmptyString(line.sku, "sku");
 			assertPositiveInt(line.quantity, "quantity");
 			assertMoney(line.unitPrice, "unitPrice");
@@ -1268,6 +1277,9 @@ export class MarketingAutomationService {
 	}
 
 	private assertRule(rule: PromoRule): void {
+		if (!rule || typeof rule !== "object") {
+			throw new ApiError("INVALID_RULE", "Each promotion rule must be an object", 400);
+		}
 		switch (rule.kind) {
 			case "percent":
 				assertPercent(rule.percentOff, "percentOff");

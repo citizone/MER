@@ -106,7 +106,7 @@ export class AutomationApiService {
 		},
 		options: CallOptions = {},
 	): { apiKey: ApiKey; plainKey: string } {
-		const name = assertNonEmptyString(input.name, "name");
+		const name = assertNonEmptyString(input?.name, "name");
 		const plainKey = `${KEY_PREFIX}${randomBytes(24).toString("hex")}`;
 		const now = Date.now();
 		const apiKey: ApiKey = {
@@ -142,7 +142,7 @@ export class AutomationApiService {
 		const query = parsePageQuery(pageInput ?? {});
 		const matched = this.store
 			.listApiKeys(tenantId)
-			.sort((a, b) => a.createdAt - b.createdAt);
+			.sort((a, b) => b.createdAt - a.createdAt);
 		const start = (query.page - 1) * query.pageSize;
 		return paginate(
 			matched.slice(start, start + query.pageSize),
@@ -163,7 +163,9 @@ export class AutomationApiService {
 			throw new ApiError(
 				"API_KEY_INVALID",
 				"API key is unknown or revoked",
-				401,
+				// 403, not 401: the session is valid, the presented key is
+				// not — a 401 would make the admin client wipe its session.
+				403,
 			);
 		}
 		const updated: ApiKey = { ...key, lastUsedAt: Date.now() };
@@ -198,8 +200,21 @@ export class AutomationApiService {
 		input: { url: string; eventTypes: string[]; secret: string },
 		options: CallOptions = {},
 	): WebhookSubscription {
-		const url = assertNonEmptyString(input.url, "url");
-		if (!Array.isArray(input.eventTypes) || input.eventTypes.length === 0) {
+		const url = assertNonEmptyString(input?.url, "url");
+		let parsedUrl: URL;
+		try {
+			parsedUrl = new URL(url);
+		} catch {
+			throw new ApiError("WEBHOOK_URL_INVALID", "Webhook URL không hợp lệ", 400, {
+				fields: [{ field: "url", code: "INVALID_URL", message: "url phải là URL http/https" }],
+			});
+		}
+		if (parsedUrl.protocol !== "http:" && parsedUrl.protocol !== "https:") {
+			throw new ApiError("WEBHOOK_URL_INVALID", "Webhook URL phải dùng http/https", 400, {
+				fields: [{ field: "url", code: "INVALID_URL", message: "url phải là URL http/https" }],
+			});
+		}
+		if (!Array.isArray(input?.eventTypes) || input.eventTypes.length === 0) {
 			throw new ApiError(
 				"EVENT_TYPES_REQUIRED",
 				"A webhook needs at least one event type (or '*')",
@@ -216,7 +231,7 @@ export class AutomationApiService {
 				);
 			}
 		}
-		const secret = assertNonEmptyString(input.secret, "secret");
+		const secret = assertNonEmptyString(input?.secret, "secret");
 		const now = Date.now();
 		const subscription: WebhookSubscription = {
 			id: randomUUID(),
@@ -246,7 +261,7 @@ export class AutomationApiService {
 		const query = parsePageQuery(pageInput ?? {});
 		const matched = this.store
 			.listSubscriptions(tenantId)
-			.sort((a, b) => a.createdAt - b.createdAt);
+			.sort((a, b) => b.createdAt - a.createdAt);
 		const start = (query.page - 1) * query.pageSize;
 		return paginate(
 			matched.slice(start, start + query.pageSize),
@@ -320,7 +335,7 @@ export class AutomationApiService {
 					return false;
 				return true;
 			})
-			.sort((a, b) => a.createdAt - b.createdAt);
+			.sort((a, b) => b.createdAt - a.createdAt);
 		const start = (query.page - 1) * query.pageSize;
 		return paginate(
 			matched.slice(start, start + query.pageSize),
@@ -341,7 +356,7 @@ export class AutomationApiService {
 		},
 		options: CallOptions = {},
 	): AutomationRule {
-		const name = assertNonEmptyString(input.name, "name");
+		const name = assertNonEmptyString(input?.name, "name");
 		if (!isDomainEventType(input.triggerEventType)) {
 			throw new ApiError(
 				"UNKNOWN_EVENT_TYPE",
@@ -379,7 +394,7 @@ export class AutomationApiService {
 		const query = parsePageQuery(pageInput ?? {});
 		const matched = this.store
 			.listRules(tenantId)
-			.sort((a, b) => a.createdAt - b.createdAt);
+			.sort((a, b) => b.createdAt - a.createdAt);
 		const start = (query.page - 1) * query.pageSize;
 		return paginate(
 			matched.slice(start, start + query.pageSize),
@@ -429,7 +444,7 @@ export class AutomationApiService {
 					filter.ruleId === undefined ||
 					execution.ruleId === filter.ruleId,
 			)
-			.sort((a, b) => a.createdAt - b.createdAt);
+			.sort((a, b) => b.createdAt - a.createdAt);
 		const start = (query.page - 1) * query.pageSize;
 		return paginate(
 			matched.slice(start, start + query.pageSize),
@@ -451,6 +466,18 @@ export class AutomationApiService {
 		event: AutomationEventInput,
 		options: CallOptions = {},
 	): { deliveries: WebhookDelivery[]; executions: RuleExecution[] } {
+		// Boundary validation: an unnamed/unknown event must not fan out
+		// to wildcard subscriptions or pollute the delivery ledger.
+		assertNonEmptyString(event?.eventId, "eventId");
+		const type = assertNonEmptyString(event?.type, "type");
+		if (!isDomainEventType(type)) {
+			throw new ApiError("UNKNOWN_EVENT_TYPE", `Unknown domain event type: ${type}`, 400, { type });
+		}
+		if (!event.payload || typeof event.payload !== "object" || Array.isArray(event.payload)) {
+			throw new ApiError("VALIDATION_FAILED", "payload phải là object", 400, {
+				fields: [{ field: "payload", code: "INVALID_OBJECT", message: "payload phải là object" }],
+			});
+		}
 		const deliveries: WebhookDelivery[] = [];
 		for (const subscription of this.store.listSubscriptions(tenantId)) {
 			if (subscription.status !== "active") continue;

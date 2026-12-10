@@ -136,6 +136,97 @@ function stringArray(value: unknown): string[] {
     .filter((entry) => entry.length > 0);
 }
 
+function assertRecord(value: unknown, field = "body"): Record<string, unknown> {
+  if (!value || typeof value !== "object" || Array.isArray(value))
+    throw validation(`${field} must be an object`);
+  return value as Record<string, unknown>;
+}
+
+function strictStringArray(
+  value: unknown,
+  field: string,
+  maxItems = 500,
+  maxLength = 2048,
+): string[] {
+  if (value === undefined) return [];
+  if (
+    !Array.isArray(value) ||
+    value.length > maxItems ||
+    value.some(
+      (entry) =>
+        typeof entry !== "string" || entry.trim().length > maxLength,
+    )
+  )
+    throw validation(`${field} must be an array of strings`);
+  return value.map((entry) => entry.trim()).filter(Boolean);
+}
+
+function boundedOptional(
+  value: unknown,
+  field: string,
+  maxLength: number,
+): string | undefined {
+  if (value === undefined) return undefined;
+  if (typeof value !== "string" || value.trim().length > maxLength)
+    throw validation(`${field} must be a string up to ${maxLength} characters`);
+  return optionalString(value);
+}
+
+function stringRecord(
+  value: unknown,
+  field: string,
+): Record<string, string> {
+  if (value === undefined) return {};
+  const record = assertRecord(value, field);
+  const entries = Object.entries(record);
+  if (
+    entries.length > 100 ||
+    entries.some(
+      ([key, entry]) =>
+        key.length > 100 ||
+        typeof entry !== "string" ||
+        entry.length > 2048,
+    )
+  )
+    throw validation(`${field} must be an object of string values`);
+  return Object.fromEntries(entries) as Record<string, string>;
+}
+
+function unknownRecord(
+  value: unknown,
+  field: string,
+): Record<string, unknown> {
+  if (value === undefined) return {};
+  const record = assertRecord(value, field);
+  if (Object.keys(record).length > 100)
+    throw validation(`${field} has too many entries`);
+  return record;
+}
+
+function assertIsoDate(value: unknown, field: string): string {
+  const text = assertNonEmptyString(value, field);
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(text) || Number.isNaN(Date.parse(`${text}T00:00:00Z`)))
+    throw validation(`${field} must be an ISO date (yyyy-mm-dd)`);
+  return text;
+}
+
+function newestFirst<T extends { createdAt?: number; updatedAt?: number; registeredAt?: number; ranAt?: number }>(
+  items: T[],
+): T[] {
+  return [...items].sort(
+    (a, b) =>
+      (b.updatedAt ?? b.createdAt ?? b.registeredAt ?? b.ranAt ?? 0) -
+      (a.updatedAt ?? a.createdAt ?? a.registeredAt ?? a.ranAt ?? 0),
+  );
+}
+
+function matchesQuery(values: (string | undefined)[], q?: string): boolean {
+  const needle = q?.trim().toLowerCase();
+  if (!needle) return true;
+  if (needle.length > 200) throw validation("q must be at most 200 characters");
+  return values.some((value) => value?.toLowerCase().includes(needle));
+}
+
 function assertPath(value: unknown, field = "path"): string {
   if (!isValidPublicPath(value))
     throw validation(
@@ -357,6 +448,31 @@ export class PlatformSeoService {
       gateThresholds?: Partial<SeoGateThresholds>;
     },
   ): SeoSettings {
+    assertRecord(input);
+    if (input.locales !== undefined) strictStringArray(input.locales, "locales", 20, 20);
+    if (input.domains !== undefined) {
+      if (!Array.isArray(input.domains) || input.domains.length > 50)
+        throw validation("domains must be an array of at most 50 domains");
+      for (const domain of input.domains) assertRecord(domain, "domains[]");
+    }
+    if (input.gateThresholds !== undefined) {
+      const gate = assertRecord(input.gateThresholds, "gateThresholds");
+      for (const [key, value] of Object.entries(gate)) {
+        if (
+          !["minHealthScore", "maxCriticalFindings", "maxCwvBreaches"].includes(key) ||
+          typeof value !== "number" ||
+          !Number.isFinite(value) ||
+          value < 0 ||
+          value > 1000
+        )
+          throw validation(`gateThresholds.${key} is invalid`);
+      }
+      if (
+        typeof gate.minHealthScore === "number" &&
+        gate.minHealthScore > 100
+      )
+        throw validation("gateThresholds.minHealthScore must be at most 100");
+    }
     const existing = this.store.getSettings(tenantId);
     const base = existing
       ? this.migrateLegacyDomains(existing)
@@ -384,9 +500,9 @@ export class PlatformSeoService {
     );
     const settings: SeoSettings = {
       tenantId,
-      siteName: optionalString(input.siteName) ?? base.siteName,
+      siteName: boundedOptional(input.siteName, "siteName", 200) ?? base.siteName,
       titleSeparator:
-        optionalString(input.titleSeparator) ?? base.titleSeparator,
+        boundedOptional(input.titleSeparator, "titleSeparator", 10) ?? base.titleSeparator,
       defaultLocale,
       locales,
       domains,
@@ -394,11 +510,11 @@ export class PlatformSeoService {
       version: base.version + (existing ? 1 : 0),
       updatedAt: Date.now(),
     };
-    const ogImage = optionalString(input.defaultOgImageUrl);
+    const ogImage = boundedOptional(input.defaultOgImageUrl, "defaultOgImageUrl", 2048);
     if (ogImage !== undefined) settings.defaultOgImageUrl = ogImage;
     else if (base.defaultOgImageUrl)
       settings.defaultOgImageUrl = base.defaultOgImageUrl;
-    const handle = optionalString(input.twitterHandle);
+    const handle = boundedOptional(input.twitterHandle, "twitterHandle", 100);
     if (handle !== undefined) settings.twitterHandle = handle;
     else if (base.twitterHandle) settings.twitterHandle = base.twitterHandle;
     this.store.saveSettings(settings);
@@ -417,6 +533,13 @@ export class PlatformSeoService {
     defaultLocale: string,
     locales: string[],
   ): SeoDomainConfig {
+    assertRecord(input, "domain");
+    if (input.isPrimary !== undefined && typeof input.isPrimary !== "boolean")
+      throw validation("isPrimary must be a boolean");
+    if ((input as DomainInput).locales !== undefined)
+      strictStringArray((input as DomainInput).locales, "locales", 20, 20);
+    if ((input as DomainInput).defaultLocale !== undefined)
+      assertLocale((input as DomainInput).defaultLocale, "defaultLocale");
     const host = normalizeDomain(assertNonEmptyString(input.domain, "domain"));
     if (!isValidDomain(host))
       throw validation(`"${host}" is not a valid domain name`);
@@ -430,8 +553,11 @@ export class PlatformSeoService {
         defaultLocale,
       locales: (input as DomainInput).locales ?? found?.locales ?? locales,
       verificationStatus: found?.verificationStatus ?? "pending",
-      extraDisallow: stringArray(
+      extraDisallow: strictStringArray(
         (input as DomainInput).extraDisallow ?? found?.extraDisallow,
+        "extraDisallow",
+        100,
+        2048,
       ).map((path) => {
         // robots.txt lines are emitted verbatim: an entry with a
         // newline would inject arbitrary directives.
@@ -440,12 +566,16 @@ export class PlatformSeoService {
         return path;
       }),
     };
-    const gsc = optionalString(
+    const gsc = boundedOptional(
       (input as DomainInput).gscProperty ?? found?.gscProperty,
+      "gscProperty",
+      500,
     );
     if (gsc !== undefined) config.gscProperty = gsc;
-    const ga4 = optionalString(
+    const ga4 = boundedOptional(
       (input as DomainInput).ga4PropertyId ?? found?.ga4PropertyId,
+      "ga4PropertyId",
+      200,
     );
     if (ga4 !== undefined) config.ga4PropertyId = ga4;
     if (found?.verifiedAt !== undefined) config.verifiedAt = found.verifiedAt;
@@ -492,6 +622,7 @@ export class PlatformSeoService {
     tenantId: string,
     input: DomainInput,
   ): SeoDomainConfig {
+    assertRecord(input);
     const settings = this.requireSettings(tenantId);
     const host = normalizeDomain(assertNonEmptyString(input.domain, "domain"));
     if (!isValidDomain(host))
@@ -805,17 +936,23 @@ export class PlatformSeoService {
       robots?: MetadataTemplate["robots"];
     },
   ): MetadataTemplate {
+    assertRecord(input);
     if (!isSeoPageType(pageType))
       throw validation(`pageType must be one of ${SEO_PAGE_TYPES.join(", ")}`);
     const template: MetadataTemplate = {
       pageType,
-      titleTemplate: assertNonEmptyString(input.titleTemplate, "titleTemplate"),
+      titleTemplate: assertNonEmptyString(input.titleTemplate, "titleTemplate").slice(0, 500),
       descriptionTemplate: assertNonEmptyString(
         input.descriptionTemplate,
         "descriptionTemplate",
-      ),
-      ogType: optionalString(input.ogType) ?? "website",
-      robots: input.robots ?? "index,follow",
+      ).slice(0, 1000),
+      ogType: boundedOptional(input.ogType, "ogType", 50) ?? "website",
+      robots: (() => {
+        const robots = input.robots ?? "index,follow";
+        if (!["index,follow", "noindex,follow", "noindex,nofollow"].includes(robots))
+          throw validation("robots is invalid");
+        return robots;
+      })(),
     };
     this.store.saveTemplate(tenantId, template);
     this.recordAudit(actorId, tenantId, "platform-seo.template-updated", {
@@ -836,6 +973,11 @@ export class PlatformSeoService {
       vars?: Record<string, string>;
     },
   ): ResolvedMetadata {
+    assertRecord(input);
+    if (input.locale !== undefined) assertLocale(input.locale);
+    if (Boolean(input.entityType) !== Boolean(input.entityId))
+      throw validation("entityType and entityId must be provided together");
+    if (input.vars !== undefined) stringRecord(input.vars, "vars");
     const settings = this.requireSettings(tenantId);
     if (!isSeoPageType(input.pageType))
       throw validation(`pageType must be one of ${SEO_PAGE_TYPES.join(", ")}`);
@@ -950,6 +1092,7 @@ export class PlatformSeoService {
       vars?: Record<string, string>;
     },
   ): EntitySeoData {
+    assertRecord(input);
     if (!isSeoPageType(input.pageType))
       throw validation(`pageType must be one of ${SEO_PAGE_TYPES.join(", ")}`);
     const path = assertPath(input.path);
@@ -975,7 +1118,7 @@ export class PlatformSeoService {
       );
     const localePaths: Record<string, string> = {};
     for (const [locale, variantPath] of Object.entries(
-      input.localePaths ?? {},
+      stringRecord(input.localePaths, "localePaths"),
     )) {
       localePaths[assertLocale(locale)] = assertPath(
         variantPath,
@@ -986,30 +1129,45 @@ export class PlatformSeoService {
     const entity: EntitySeoData = {
       id: nextId("seo-entity"),
       tenantId,
-      module: assertNonEmptyString(input.module, "module"),
-      entityType: assertNonEmptyString(input.entityType, "entityType"),
-      entityId: assertNonEmptyString(input.entityId, "entityId"),
+      module: assertNonEmptyString(input.module, "module").slice(0, 100),
+      entityType: assertNonEmptyString(input.entityType, "entityType").slice(0, 100),
+      entityId: assertNonEmptyString(input.entityId, "entityId").slice(0, 200),
       pageType: input.pageType,
       path,
-      images: (input.images ?? []).map((image) => ({
-        url: assertNonEmptyString(image.url, "image.url"),
-        alt: image.alt,
-      })),
-      vars: input.vars ?? {},
-      schemaFields: input.schemaFields ?? {},
+      images: (() => {
+        if (input.images !== undefined && (!Array.isArray(input.images) || input.images.length > 100))
+          throw validation("images must be an array of at most 100 images");
+        return (input.images ?? []).map((image) => {
+          assertRecord(image, "images[]");
+          return {
+            url: assertNonEmptyString(image.url, "image.url").slice(0, 2048),
+            alt: boundedOptional(image.alt, "image.alt", 500),
+          };
+        });
+      })(),
+      vars: stringRecord(input.vars, "vars"),
+      schemaFields: unknownRecord(input.schemaFields, "schemaFields"),
       localePaths,
       linksTo: [
-        ...new Set((input.linksTo ?? []).map((p) => assertPath(p, "linksTo"))),
+        ...new Set(
+          strictStringArray(input.linksTo, "linksTo", 500, 2048).map((p) =>
+            assertPath(p, "linksTo"),
+          ),
+        ),
       ],
-      indexable: input.indexable ?? true,
+      indexable: (() => {
+        if (input.indexable !== undefined && typeof input.indexable !== "boolean")
+          throw validation("indexable must be a boolean");
+        return input.indexable ?? true;
+      })(),
       createdAt: now,
       updatedAt: now,
     };
-    const title = optionalString(input.title);
+    const title = boundedOptional(input.title, "title", 500);
     if (title !== undefined) entity.title = title;
-    const description = optionalString(input.description);
+    const description = boundedOptional(input.description, "description", 2000);
     if (description !== undefined) entity.description = description;
-    const imageUrl = optionalString(input.imageUrl);
+    const imageUrl = boundedOptional(input.imageUrl, "imageUrl", 2048);
     if (imageUrl !== undefined) entity.imageUrl = imageUrl;
     const stored = this.store.upsertEntity(entity);
     this.recordAudit(actorId, tenantId, "platform-seo.entity-registered", {
@@ -1022,13 +1180,18 @@ export class PlatformSeoService {
 
   listEntities(
     tenantId: string,
-    input: PageQueryInput & { module?: string },
+    input: PageQueryInput & { module?: string; q?: string },
   ): PaginatedResult<EntitySeoData> {
-    const all = this.store.listEntities(tenantId);
-    const filtered = input.module
-      ? all.filter((entity) => entity.module === input.module)
-      : all;
-    return pageOf(filtered, input);
+    const filtered = this.store
+      .listEntities(tenantId)
+      .filter((entity) => !input.module || entity.module === input.module)
+      .filter((entity) =>
+        matchesQuery(
+          [entity.path, entity.title, entity.entityType, entity.entityId, entity.module],
+          input.q,
+        ),
+      );
+    return pageOf(newestFirst(filtered), input);
   }
 
   // ---------------------------------------------------------------
@@ -1045,6 +1208,7 @@ export class PlatformSeoService {
       module: string;
     },
   ): SlugRecord {
+    assertRecord(input);
     const path = `/${assertSlugSegment(input.slug)}`;
     const redirect = this.store.findRedirectBySource(tenantId, path);
     if (redirect)
@@ -1075,9 +1239,9 @@ export class PlatformSeoService {
       id: existing?.id ?? nextId("seo-slug"),
       tenantId,
       path,
-      entityType: assertNonEmptyString(input.entityType, "entityType"),
-      entityId: assertNonEmptyString(input.entityId, "entityId"),
-      module: assertNonEmptyString(input.module, "module"),
+      entityType: assertNonEmptyString(input.entityType, "entityType").slice(0, 100),
+      entityId: assertNonEmptyString(input.entityId, "entityId").slice(0, 200),
+      module: assertNonEmptyString(input.module, "module").slice(0, 100),
       status: "active",
       createdAt: existing?.createdAt ?? now,
       updatedAt: now,
@@ -1110,9 +1274,17 @@ export class PlatformSeoService {
 
   listSlugs(
     tenantId: string,
-    input: PageQueryInput,
+    input: PageQueryInput & { q?: string; status?: string },
   ): PaginatedResult<SlugRecord> {
-    return pageOf(this.store.listSlugs(tenantId), input);
+    if (input.status !== undefined && !["active", "gone"].includes(input.status))
+      throw validation("status is invalid");
+    const filtered = this.store
+      .listSlugs(tenantId)
+      .filter((slug) => !input.status || slug.status === input.status)
+      .filter((slug) =>
+        matchesQuery([slug.path, slug.entityType, slug.entityId, slug.module], input.q),
+      );
+    return pageOf(newestFirst(filtered), input);
   }
 
   registerRedirect(
@@ -1125,6 +1297,7 @@ export class PlatformSeoService {
       module?: string;
     },
   ): RedirectRule {
+    assertRecord(input);
     const fromPath = assertPath(input.fromPath, "fromPath");
     const statusCode = input.statusCode ?? 301;
     if (statusCode !== 301 && statusCode !== 410)
@@ -1135,6 +1308,14 @@ export class PlatformSeoService {
     if (slug && slug.status === "active")
       throw conflict(
         `Path ${fromPath} is a live slug; retire the slug before redirecting it`,
+      );
+    if (
+      this.store
+        .listEntities(tenantId)
+        .some((entity) => entity.path === fromPath && entity.indexable)
+    )
+      throw conflict(
+        `Path ${fromPath} is a live SEO entity; retire the entity before redirecting it`,
       );
     if (this.store.findRedirectBySource(tenantId, fromPath))
       throw conflict(`A redirect from ${fromPath} already exists`);
@@ -1157,7 +1338,7 @@ export class PlatformSeoService {
       createdAt: now,
       updatedAt: now,
     };
-    const module = optionalString(input.module);
+    const module = boundedOptional(input.module, "module", 100);
     if (module !== undefined) rule.module = module;
     this.store.insertRedirect(rule);
     this.outbox.append({
@@ -1194,9 +1375,12 @@ export class PlatformSeoService {
 
   listRedirects(
     tenantId: string,
-    input: PageQueryInput,
+    input: PageQueryInput & { q?: string },
   ): PaginatedResult<RedirectRule> {
-    return pageOf(this.store.listRedirects(tenantId), input);
+    const filtered = this.store
+      .listRedirects(tenantId)
+      .filter((rule) => matchesQuery([rule.fromPath, rule.toPath, rule.module], input.q));
+    return pageOf(newestFirst(filtered), input);
   }
 
   resolvePath(
@@ -1210,6 +1394,12 @@ export class PlatformSeoService {
       slugStatus: slug?.status,
       redirects: this.store.listRedirects(tenantId),
     });
+    if (
+      decision.statusCode === 404 &&
+      this.store.listEntities(tenantId).some((entity) => entity.path === clean)
+    ) {
+      return { path: clean, action: "serve", statusCode: 200 };
+    }
     return {
       path: clean,
       action: decision.action,
@@ -1261,8 +1451,9 @@ export class PlatformSeoService {
     location?: string;
     prerender: boolean;
   } {
+    assertRecord(input);
     const decision = this.resolvePath(tenantId, input.path);
-    const ua = (input.userAgent ?? "").toLowerCase();
+    const ua = (typeof input?.userAgent === "string" ? input.userAgent : "").toLowerCase();
     const isBot =
       ua.includes("googlebot") ||
       ua.includes("bingbot") ||
@@ -1310,16 +1501,35 @@ export class PlatformSeoService {
       }[];
     },
   ): SitemapProviderRegistration {
+    assertRecord(input);
+    if (!Array.isArray(input.urls) || input.urls.length > 10000)
+      throw validation("urls must be an array of at most 10000 URLs");
     const provider: SitemapProviderRegistration = {
       id: nextId("seo-provider"),
       tenantId,
-      module: assertNonEmptyString(input.module, "module"),
-      type: assertNonEmptyString(input.type, "type").toLowerCase(),
-      urls: input.urls.map((url) => ({
-        path: assertPath(url.path),
-        lastmod: url.lastmod,
-        images: url.images,
-      })),
+      module: assertNonEmptyString(input.module, "module").slice(0, 100),
+      type: assertNonEmptyString(input.type, "type").toLowerCase().slice(0, 100),
+      urls: input.urls.map((url) => {
+        assertRecord(url, "urls[]");
+        if (
+          url.lastmod !== undefined &&
+          (typeof url.lastmod !== "number" || !Number.isFinite(url.lastmod) || url.lastmod < 0)
+        )
+          throw validation("urls[].lastmod must be a non-negative number");
+        if (url.images !== undefined && (!Array.isArray(url.images) || url.images.length > 100))
+          throw validation("urls[].images must be an array");
+        return {
+          path: assertPath(url.path),
+          lastmod: url.lastmod,
+          images: url.images?.map((image) => {
+            assertRecord(image, "urls[].images[]");
+            return {
+              url: assertNonEmptyString(image.url, "image.url").slice(0, 2048),
+              title: boundedOptional(image.title, "image.title", 500),
+            };
+          }),
+        };
+      }),
       registeredAt: Date.now(),
     };
     this.store.saveProvider(provider);
@@ -1340,7 +1550,7 @@ export class PlatformSeoService {
     providers: SitemapProviderRegistration[];
     totalUrls: number;
   } {
-    const providers = this.store.listProviders(tenantId);
+    const providers = newestFirst(this.store.listProviders(tenantId));
     return {
       providers,
       totalUrls: providers.reduce((sum, p) => sum + p.urls.length, 0),
@@ -1394,10 +1604,11 @@ export class PlatformSeoService {
       requiredFields: string[];
     },
   ): JsonLdTemplate {
+    assertRecord(input);
     const template: JsonLdTemplate = {
-      entityType: assertNonEmptyString(input.entityType, "entityType"),
-      schemaType: assertNonEmptyString(input.schemaType, "schemaType"),
-      requiredFields: stringArray(input.requiredFields),
+      entityType: assertNonEmptyString(input.entityType, "entityType").slice(0, 100),
+      schemaType: assertNonEmptyString(input.schemaType, "schemaType").slice(0, 100),
+      requiredFields: strictStringArray(input.requiredFields, "requiredFields", 100, 100),
     };
     if (template.requiredFields.length === 0)
       throw validation(
@@ -1429,6 +1640,8 @@ export class PlatformSeoService {
     entityType: string,
     jsonLd: JsonLdObject,
   ): JsonLdValidationResult & { entityType: string } {
+    assertNonEmptyString(entityType, "entityType");
+    assertRecord(jsonLd, "jsonLd");
     const template = this.schemaTemplateFor(tenantId, entityType);
     const result = validateJsonLd(template, jsonLd);
     return { entityType, ...result };
@@ -1442,6 +1655,9 @@ export class PlatformSeoService {
     jsonLd: JsonLdObject;
     validation: JsonLdValidationResult;
   } {
+    assertRecord(input);
+    assertNonEmptyString(input.entityType, "entityType");
+    assertNonEmptyString(input.entityId, "entityId");
     const settings = this.requireSettings(tenantId);
     const domain = this.seoDomain(tenantId, input.domain);
     const entityType = input.entityType;
@@ -1522,9 +1738,11 @@ export class PlatformSeoService {
       sameAs?: string[];
     },
   ): LocalBusinessConfig {
+    assertRecord(input);
+    assertRecord(input.address, "address");
     const config: LocalBusinessConfig = {
       tenantId,
-      name: assertNonEmptyString(input.name, "name"),
+      name: assertNonEmptyString(input.name, "name").slice(0, 200),
       address: {
         street: assertNonEmptyString(input.address?.street, "address.street"),
         locality: assertNonEmptyString(
@@ -1536,8 +1754,8 @@ export class PlatformSeoService {
           "address.country",
         ).toUpperCase(),
       },
-      openingHours: stringArray(input.openingHours),
-      sameAs: stringArray(input.sameAs),
+      openingHours: strictStringArray(input.openingHours, "openingHours", 100, 100),
+      sameAs: strictStringArray(input.sameAs, "sameAs", 100, 2048),
       updatedAt: Date.now(),
     };
     const branch = optionalString(input.branchEntityId);
@@ -1550,6 +1768,8 @@ export class PlatformSeoService {
       if (
         typeof input.geo.latitude !== "number" ||
         typeof input.geo.longitude !== "number" ||
+        !Number.isFinite(input.geo.latitude) ||
+        !Number.isFinite(input.geo.longitude) ||
         input.geo.latitude < -90 ||
         input.geo.latitude > 90 ||
         input.geo.longitude < -180 ||
@@ -1561,7 +1781,7 @@ export class PlatformSeoService {
         longitude: input.geo.longitude,
       };
     }
-    const phone = optionalString(input.phone);
+    const phone = boundedOptional(input.phone, "phone", 50);
     if (phone !== undefined) config.phone = phone;
     this.store.saveLocalBusiness(config);
     this.recordAudit(actorId, tenantId, "platform-seo.local-business-updated", {
@@ -1591,6 +1811,7 @@ export class PlatformSeoService {
     pageType: string,
     input: { lcpMs?: number; inpMs?: number; cls?: number },
   ): CwvBudget {
+    assertRecord(input);
     if (!isSeoPageType(pageType))
       throw validation(`pageType must be one of ${SEO_PAGE_TYPES.join(", ")}`);
     const current =
@@ -1621,6 +1842,7 @@ export class PlatformSeoService {
       measuredAt?: number;
     },
   ): CwvMeasurement & { breaches: string[]; status: "pass" | "breach" } {
+    assertRecord(input);
     if (!isSeoPageType(input.pageType))
       throw validation(`pageType must be one of ${SEO_PAGE_TYPES.join(", ")}`);
     const budget =
@@ -1635,7 +1857,12 @@ export class PlatformSeoService {
       lcpMs: positiveNumber(input.lcpMs, 0, "lcpMs"),
       inpMs: positiveNumber(input.inpMs, 0, "inpMs"),
       cls: positiveNumber(input.cls, 0, "cls"),
-      measuredAt: input.measuredAt ?? Date.now(),
+      measuredAt: (() => {
+        const measuredAt = input.measuredAt ?? Date.now();
+        if (!Number.isInteger(measuredAt) || measuredAt < 0 || measuredAt > Date.now() + 86_400_000)
+          throw validation("measuredAt must be a valid epoch timestamp");
+        return measuredAt;
+      })(),
     };
     const breaches = evaluateCwvMeasurement(budget, measurement);
     this.store.insertCwvMeasurement(measurement);
@@ -1692,6 +1919,11 @@ export class PlatformSeoService {
     targetPath: string,
     limit?: number,
   ): { targetPath: string; suggestions: LinkSuggestion[] } {
+    if (
+      limit !== undefined &&
+      (!Number.isInteger(limit) || limit < 1 || limit > 200)
+    )
+      throw validation("limit must be an integer between 1 and 200");
     const entities = this.store.listEntities(tenantId);
     const clean = assertPath(targetPath, "targetPath");
     if (!entities.some((entity) => entity.path === clean))
@@ -1720,8 +1952,11 @@ export class PlatformSeoService {
         .listUrlRecords(tenantId)
         .map((record) => [record.path, record] as const),
     );
+    if (!Array.isArray(input?.urls) || input.urls.length > 10000)
+      throw validation("urls must be an array of at most 10000 { path, module? } entries");
     let registered = 0;
     for (const entry of input.urls) {
+      assertRecord(entry, "urls[]");
       const path = assertPath(entry.path);
       const record: UrlIndexRecord = existingByPath.get(path) ?? {
         id: nextId("seo-url"),
@@ -1732,7 +1967,7 @@ export class PlatformSeoService {
         botHits: 0,
         issues: [],
       };
-      const module = optionalString(entry.module);
+      const module = boundedOptional(entry.module, "module", 100);
       if (module !== undefined) record.module = module;
       this.store.upsertUrlRecord(record);
       registered += 1;
@@ -1745,12 +1980,22 @@ export class PlatformSeoService {
 
   listUrlRecords(
     tenantId: string,
-    input: PageQueryInput & { indexStatus?: string },
+    input: PageQueryInput & { indexStatus?: string; q?: string },
   ): PaginatedResult<UrlIndexRecord> {
-    const all = this.store.listUrlRecords(tenantId);
-    const filtered = input.indexStatus
-      ? all.filter((record) => record.indexStatus === input.indexStatus)
-      : all;
+    if (
+      input.indexStatus !== undefined &&
+      !["unknown", "indexed", "not-indexed", "error"].includes(input.indexStatus)
+    )
+      throw validation("status is invalid");
+    const filtered = this.store
+      .listUrlRecords(tenantId)
+      .filter((record) => !input.indexStatus || record.indexStatus === input.indexStatus)
+      .filter((record) => matchesQuery([record.path, record.module], input.q))
+      .sort(
+        (a, b) =>
+          (b.lastCrawledAt ?? 0) - (a.lastCrawledAt ?? 0) ||
+          a.path.localeCompare(b.path),
+      );
     return pageOf(filtered, input);
   }
 
@@ -1867,6 +2112,10 @@ export class PlatformSeoService {
     tenantId: string,
     input: { domain: string; fromDate: string; toDate: string },
   ): { synced: number; domain: string } {
+    assertRecord(input);
+    const fromDate = assertIsoDate(input.fromDate, "fromDate");
+    const toDate = assertIsoDate(input.toDate, "toDate");
+    if (fromDate > toDate) throw validation("fromDate must be on or before toDate");
     const settings = this.requireSettings(tenantId);
     const host = normalizeDomain(input.domain);
     const domain = settings.domains.find((d) => d.domain === host);
@@ -1878,8 +2127,8 @@ export class PlatformSeoService {
     const rows = this.searchProvider.fetchDailyMetrics({
       property: domain.gscProperty ?? `https://${domain.domain}`,
       ga4PropertyId: domain.ga4PropertyId,
-      fromDate: assertNonEmptyString(input.fromDate, "fromDate"),
-      toDate: assertNonEmptyString(input.toDate, "toDate"),
+      fromDate,
+      toDate,
     });
     const records: SearchMetricRecord[] = rows.map((row) => ({
       tenantId,
@@ -1903,10 +2152,10 @@ export class PlatformSeoService {
     tenantId: string,
     input: PageQueryInput & { domain?: string },
   ): PaginatedResult<SearchMetricRecord> {
-    const all = this.store.listSearchMetrics(tenantId);
-    const filtered = input.domain
-      ? all.filter((record) => record.domain === input.domain)
-      : all;
+    const filtered = this.store
+      .listSearchMetrics(tenantId)
+      .filter((record) => !input.domain || record.domain === input.domain)
+      .sort((a, b) => b.date.localeCompare(a.date));
     return pageOf(filtered, input);
   }
 
@@ -2019,9 +2268,12 @@ export class PlatformSeoService {
 
   listAudits(
     tenantId: string,
-    input: PageQueryInput,
+    input: PageQueryInput & { q?: string },
   ): PaginatedResult<SeoAuditRun> {
-    return pageOf(this.store.listAuditRuns(tenantId), input);
+    const filtered = this.store
+      .listAuditRuns(tenantId)
+      .filter((run) => matchesQuery([run.id], input.q));
+    return pageOf(filtered, input);
   }
 
   getAudit(tenantId: string, auditId: string): SeoAuditRun {
@@ -2110,7 +2362,12 @@ function positiveNumber(
   field: string,
 ): number {
   if (value === undefined) return fallback;
-  if (typeof value !== "number" || !Number.isFinite(value) || value < 0)
+  if (
+    typeof value !== "number" ||
+    !Number.isFinite(value) ||
+    value < 0 ||
+    value > 600_000
+  )
     throw validation(`${field} must be a non-negative number`);
   return value;
 }

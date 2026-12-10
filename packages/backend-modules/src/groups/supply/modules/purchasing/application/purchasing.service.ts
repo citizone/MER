@@ -1,6 +1,7 @@
 import { randomUUID } from "node:crypto";
 import {
 	ApiError,
+	assertEmail,
 	assertNonEmptyString,
 	assertNumber,
 	createCorrelationId,
@@ -52,7 +53,15 @@ function normalizeTenant(tenantId: string): string {
 }
 
 function normalizeSku(value: unknown): string {
-	return assertNonEmptyString(value, "sku").toUpperCase();
+	const sku = assertNonEmptyString(value, "sku").trim().toUpperCase();
+	if (!/^[A-Z0-9_-]{1,64}$/.test(sku)) {
+		throw new ApiError(
+			"INVALID_SKU",
+			"sku may only contain letters, digits, '-' and '_'",
+			400,
+		);
+	}
+	return sku;
 }
 
 function assertPositiveQuantity(value: unknown, field = "quantity"): number {
@@ -178,7 +187,8 @@ export class PurchasingService {
 			name: assertNonEmptyString(input.name, "name"),
 			taxCode: input.taxCode,
 			contactName: input.contactName,
-			email: input.email,
+			email:
+				input.email === undefined ? undefined : assertEmail(input.email),
 			phone: input.phone,
 			address: input.address,
 			paymentTermDays,
@@ -282,7 +292,8 @@ export class PurchasingService {
 					: supplier.name,
 			taxCode: patch.taxCode ?? supplier.taxCode,
 			contactName: patch.contactName ?? supplier.contactName,
-			email: patch.email ?? supplier.email,
+			email:
+				patch.email === undefined ? supplier.email : assertEmail(patch.email),
 			phone: patch.phone ?? supplier.phone,
 			address: patch.address ?? supplier.address,
 			paymentTermDays: patch.paymentTermDays ?? supplier.paymentTermDays,
@@ -586,6 +597,7 @@ export class PurchasingService {
 					lineCount: updated.lines.length,
 				},
 			});
+			void this.deps.outbox?.dispatchPending();
 		}
 		return updated;
 	}
@@ -801,6 +813,7 @@ export class PurchasingService {
 					lines: receipt.lines,
 				},
 			});
+			void this.deps.outbox?.dispatchPending();
 		}
 		return { receipt, order: updated };
 	}

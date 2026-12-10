@@ -91,7 +91,7 @@ function normalizeConsent(
 	input: { channels: ConsentChannel[]; optedInAt?: number; source?: string } | undefined,
 ): CustomerConsent | undefined {
 	if (input === undefined) return undefined
-	if (!Array.isArray(input.channels)) {
+	if (!input || typeof input !== "object" || !Array.isArray(input.channels)) {
 		throw new ApiError(
 			"INVALID_CONSENT",
 			"consent.channels must be an array of sms, email, zalo, in-app",
@@ -110,12 +110,48 @@ function normalizeConsent(
 		}
 		if (!channels.includes(channel)) channels.push(channel)
 	}
+	if (
+		input.optedInAt !== undefined &&
+		(typeof input.optedInAt !== "number" ||
+			!Number.isFinite(input.optedInAt) ||
+			input.optedInAt < 0)
+	) {
+		throw new ApiError(
+			"INVALID_CONSENT",
+			"consent.optedInAt must be a non-negative epoch-ms number",
+			400,
+		)
+	}
 	return {
 		channels,
 		optedInAt:
 			channels.length === 0 ? undefined : (input.optedInAt ?? Date.now()),
-		source: input.source,
+		source: assertOptionalText(input.source, "consent.source"),
 	}
+}
+
+function assertOptionalText(value: unknown, field: string): string | undefined {
+	if (value === undefined || value === null || value === "") return undefined
+	return assertNonEmptyString(value as string, field)
+}
+
+function assertAudience(
+	value: CustomerAudience | undefined,
+): CustomerAudience | undefined {
+	if (value === undefined) return undefined
+	if (
+		!value ||
+		typeof value !== "object" ||
+		(value.kind !== "student" && value.kind !== "teacher") ||
+		typeof value.verified !== "boolean"
+	) {
+		throw new ApiError(
+			"INVALID_AUDIENCE",
+			"audience must be { kind: student|teacher, verified: boolean }",
+			400,
+		)
+	}
+	return { kind: value.kind, verified: value.verified }
 }
 
 export interface CallOptions {
@@ -205,16 +241,16 @@ export class CustomerCrmService {
 			name,
 			phone,
 			email,
-			taxCode: input.taxCode,
-			address: input.address,
+			taxCode: assertOptionalText(input.taxCode, "taxCode"),
+			address: assertOptionalText(input.address, "address"),
 			segmentIds: [],
 			loyaltyPoints: 0,
 			tier: "standard",
 			spendCurrentYear: 0,
 			spendPreviousYear: 0,
 			spendTier: "standard",
-			birthDate: input.birthDate,
-			audience: input.audience,
+			birthDate: assertOptionalText(input.birthDate, "birthDate"),
+			audience: assertAudience(input.audience),
 			consent,
 			status: "active",
 			isWalkIn: false,
@@ -319,7 +355,8 @@ export class CustomerCrmService {
 		const search = filter.search?.trim().toLowerCase()
 		const matched = this.store
 			.listCustomers(tenantId)
-			.filter((customer) => {
+			.map((customer, index) => ({ customer, index }))
+			.filter(({ customer }) => {
 				if (
 					filter.includeMerged !== true &&
 					customer.status === "merged"
@@ -344,7 +381,12 @@ export class CustomerCrmService {
 				}
 				return true
 			})
-			.sort((a, b) => a.createdAt - b.createdAt)
+			.sort(
+				(a, b) =>
+					b.customer.createdAt - a.customer.createdAt ||
+					b.index - a.index,
+			)
+			.map(({ customer }) => customer)
 		const start = (query.page - 1) * query.pageSize
 		return paginate(
 			matched.slice(start, start + query.pageSize),
@@ -403,10 +445,22 @@ export class CustomerCrmService {
 					: customer.name,
 			phone,
 			email,
-			taxCode: patch.taxCode ?? customer.taxCode,
-			address: patch.address ?? customer.address,
-			birthDate: patch.birthDate ?? customer.birthDate,
-			audience: patch.audience ?? customer.audience,
+			taxCode:
+				patch.taxCode !== undefined
+					? assertOptionalText(patch.taxCode, "taxCode")
+					: customer.taxCode,
+			address:
+				patch.address !== undefined
+					? assertOptionalText(patch.address, "address")
+					: customer.address,
+			birthDate:
+				patch.birthDate !== undefined
+					? assertOptionalText(patch.birthDate, "birthDate")
+					: customer.birthDate,
+			audience:
+				patch.audience !== undefined
+					? assertAudience(patch.audience)
+					: customer.audience,
 			updatedAt: Date.now(),
 		}
 		this.store.updateCustomer(updated)
@@ -522,6 +576,29 @@ export class CustomerCrmService {
 		options: { now?: number; minRiskScore?: number; limit?: number } = {},
 	): CustomerAtRisk[] {
 		const now = options.now ?? Date.now()
+		if (
+			options.minRiskScore !== undefined &&
+			(typeof options.minRiskScore !== "number" ||
+				!Number.isFinite(options.minRiskScore) ||
+				options.minRiskScore < 0 ||
+				options.minRiskScore > 100)
+		) {
+			throw new ApiError(
+				"INVALID_RISK_SCORE",
+				"minRiskScore must be a number between 0 and 100",
+				400,
+			)
+		}
+		if (
+			options.limit !== undefined &&
+			(!Number.isInteger(options.limit) || options.limit < 0)
+		) {
+			throw new ApiError(
+				"INVALID_LIMIT",
+				"limit must be a non-negative integer",
+				400,
+			)
+		}
 		const minRiskScore = options.minRiskScore ?? 50
 		const purchases = this.store.listPurchases(tenantId)
 		const rows: CustomerAtRisk[] = []
@@ -587,7 +664,7 @@ export class CustomerCrmService {
 			id: randomUUID(),
 			tenantId: tenantId.trim().toLowerCase(),
 			name: assertNonEmptyString(input.name, "name"),
-			description: input.description,
+			description: assertOptionalText(input.description, "description"),
 			createdAt: Date.now(),
 		}
 		this.store.insertSegment(segment)
@@ -595,7 +672,15 @@ export class CustomerCrmService {
 	}
 
 	listSegments(tenantId: string): CustomerSegment[] {
-		return this.store.listSegments(tenantId)
+		return this.store
+			.listSegments(tenantId)
+			.map((segment, index) => ({ segment, index }))
+			.sort(
+				(a, b) =>
+					b.segment.createdAt - a.segment.createdAt ||
+					b.index - a.index,
+			)
+			.map(({ segment }) => segment)
 	}
 
 	assignSegment(
@@ -874,6 +959,13 @@ export class CustomerCrmService {
 		year: number = new Date().getFullYear(),
 		options: CallOptions = {},
 	): BenefitClaim {
+		if (!Number.isInteger(year) || year < 1900 || year > 9999) {
+			throw new ApiError(
+				"INVALID_YEAR",
+				"year must be a four-digit calendar year",
+				400,
+			)
+		}
 		const customer = this.resolveCustomer(tenantId, customerId)
 		if (customer.birthDate === undefined) {
 			throw new ApiError(
@@ -1198,9 +1290,19 @@ export class CustomerCrmService {
 	): ChainConfig {
 		const chainId = assertNonEmptyString(input.chainId, "chainId").trim()
 		const caller = tenantId.trim().toLowerCase()
+		if (
+			!Array.isArray(input.memberTenantIds) ||
+			input.memberTenantIds.some((id) => typeof id !== "string")
+		) {
+			throw new ApiError(
+				"INVALID_CHAIN_MEMBERS",
+				"memberTenantIds must be an array of tenant id strings",
+				400,
+			)
+		}
 		const members = [
 			...new Set(
-				(input.memberTenantIds ?? [])
+				input.memberTenantIds
 					.map((id) => id.trim().toLowerCase())
 					.filter((id) => id.length > 0),
 			),
@@ -1264,7 +1366,18 @@ export class CustomerCrmService {
 				]),
 			],
 			pointsToVnd,
-			enabled: input.enabled ?? existing?.enabled ?? true,
+			enabled:
+				input.enabled === undefined
+					? (existing?.enabled ?? true)
+					: typeof input.enabled === "boolean"
+						? input.enabled
+						: (() => {
+								throw new ApiError(
+									"INVALID_CHAIN_ENABLED",
+									"enabled must be a boolean",
+									400,
+								)
+							})(),
 			createdAt: existing?.createdAt ?? now,
 			updatedAt: now,
 		}
@@ -1368,6 +1481,13 @@ export class CustomerCrmService {
 		const reference = assertNonEmptyString(input.reference, "reference")
 		const from = this.resolveCustomer(tenantId, input.customerId)
 		const key = this.chainCustomerKey(from)
+		if (typeof input.toTenantId !== "string" || !input.toTenantId.trim()) {
+			throw new ApiError(
+				"INVALID_CHAIN_TARGET",
+				"toTenantId is required",
+				400,
+			)
+		}
 		const toTenantId = input.toTenantId.trim().toLowerCase()
 		if (!this.approvedChainMembers(chain).includes(toTenantId)) {
 			throw new ApiError(
@@ -1829,6 +1949,13 @@ export class CustomerCrmService {
 
 	/** Loads a chain and proves the caller's tenant belongs to it. */
 	private requireChainMember(tenantId: string, chainId: string): ChainConfig {
+		if (typeof chainId !== "string" || !chainId.trim()) {
+			throw new ApiError(
+				"INVALID_CHAIN_ID",
+				"chainId is required",
+				400,
+			)
+		}
 		const config = this.store.findChainConfig(chainId.trim())
 		if (!config) {
 			throw new ApiError("CHAIN_NOT_FOUND", "Chain not found", 404)
@@ -2160,6 +2287,16 @@ export class CustomerCrmService {
 				400,
 			)
 		}
+		if (
+			input.channel !== undefined &&
+			!CONSENT_CHANNELS.includes(input.channel)
+		) {
+			throw new ApiError(
+				"INVALID_WINBACK_CHANNEL",
+				"channel must be one of sms, email, zalo, in-app",
+				400,
+			)
+		}
 		const now = Date.now()
 		const campaign: WinbackCampaign = {
 			id: randomUUID(),
@@ -2190,7 +2327,13 @@ export class CustomerCrmService {
 	listWinbackCampaigns(tenantId: string): WinbackCampaign[] {
 		return this.store
 			.listWinbackCampaigns(tenantId)
-			.sort((a, b) => a.createdAt - b.createdAt)
+			.map((campaign, index) => ({ campaign, index }))
+			.sort(
+				(a, b) =>
+					b.campaign.createdAt - a.campaign.createdAt ||
+					b.index - a.index,
+			)
+			.map(({ campaign }) => campaign)
 	}
 
 	getWinbackCampaign(tenantId: string, campaignId: string): WinbackCampaign {

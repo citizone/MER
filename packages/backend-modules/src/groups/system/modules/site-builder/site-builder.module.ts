@@ -5,10 +5,8 @@ import { PlatformCoreModule } from "../platform-core/platform-core.module";
 import { PlatformCoreService } from "../platform-core/application/platform-core.service";
 import { InMemorySiteBuilderStore } from "./application/site-builder-store";
 import { SiteBuilderService } from "./application/site-builder.service";
-import {
-	PublicSiteController,
-	SiteBuilderController,
-} from "./presentation/http/site-builder.controller";
+import { PublicSiteController } from "./presentation/http/public-site.controller";
+import { SiteBuilderController } from "./presentation/http/site-builder.controller";
 
 /**
  * Site & Theme Engine (SITE): many customer websites on one MER —

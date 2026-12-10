@@ -716,6 +716,7 @@ export class SupplierPortalService {
 					lines,
 				},
 			});
+			void this.deps.outbox?.dispatchPending();
 		}
 		return asn;
 	}
@@ -872,6 +873,13 @@ export class SupplierPortalService {
 		input: { status: "verified" | "rejected"; note?: string },
 		options: CallOptions = {},
 	): SupplierDocument {
+		if (input.status !== "verified" && input.status !== "rejected") {
+			throw new ApiError(
+				"INVALID_DOCUMENT_STATUS",
+				"Document status must be verified or rejected",
+				400,
+			);
+		}
 		const document = this.store.findDocument(tenantId, documentId);
 		if (!document)
 			throw new ApiError(

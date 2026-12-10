@@ -59,7 +59,12 @@ export interface CreateValuationInput {
 const DAY_MS = 86_400_000;
 
 function assertMoney(value: unknown, field: string): number {
-	if (typeof value !== "number" || !Number.isInteger(value) || value < 0) {
+	if (
+		typeof value !== "number" ||
+		!Number.isInteger(value) ||
+		value < 0 ||
+		value > 999_999_999_999
+	) {
 		throw new ApiError(
 			"INVALID_AMOUNT",
 			`${field} must be a non-negative integer amount (VND)`,
@@ -408,7 +413,9 @@ export class TradeInService {
 				)
 					return false;
 				return true;
-			});
+			})
+			.reverse() // same-ms rows: latest inserted first
+			.sort((a, b) => b.createdAt - a.createdAt);
 		const start = (query.page - 1) * query.pageSize;
 		return paginate(
 			matched.slice(start, start + query.pageSize),

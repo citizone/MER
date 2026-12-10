@@ -51,7 +51,15 @@ import { PurchasingPlanningController } from "./presentation/http/purchasing-pla
 				audit: AuditStore,
 				outbox: OutboxStore,
 				inventory: CatalogInventoryService,
-			) => new PurchasingService(store, { audit, outbox, inventory }),
+			) => {
+				const service = new PurchasingService(store, {
+					audit,
+					outbox,
+					inventory,
+				});
+				service.registerOutboxHandlers(outbox);
+				return service;
+			},
 		},
 		{
 			// PUR-UP26 planning shares the same store instance.
@@ -65,6 +73,7 @@ import { PurchasingPlanningController } from "./presentation/http/purchasing-pla
 		},
 	],
 	exports: [
+		OutboxStore,
 		PurchasingService,
 		PurchasingPlanningService,
 		InMemoryPurchasingStore,

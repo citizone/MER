@@ -57,8 +57,8 @@ export class GrowthCommerceController {
 		return {
 			data: this.commerce.intakeDocument(
 				orgId,
-				{ document: body.document, warehouseId: body.warehouseId },
-				{ actorId: body.actorId },
+				{ document: body?.document, warehouseId: body?.warehouseId },
+				{ actorId: body?.actorId },
 			),
 		};
 	}
@@ -102,8 +102,8 @@ export class GrowthCommerceController {
 		} & ActorBody,
 	) {
 		return {
-			data: this.commerce.simulatePricing(orgId, body, {
-				actorId: body.actorId,
+			data: this.commerce.simulatePricing(orgId, (body ?? {}) as typeof body, {
+				actorId: body?.actorId,
 			}),
 		};
 	}
@@ -123,8 +123,8 @@ export class GrowthCommerceController {
 		} & ActorBody,
 	) {
 		return {
-			data: this.commerce.recommendPricing(orgId, body, {
-				actorId: body.actorId,
+			data: this.commerce.recommendPricing(orgId, (body ?? {}) as typeof body, {
+				actorId: body?.actorId,
 			}),
 		};
 	}
@@ -144,8 +144,8 @@ export class GrowthCommerceController {
 		} & ActorBody,
 	) {
 		return {
-			data: this.commerce.autoPricingRecommendation(orgId, body, {
-				actorId: body.actorId,
+			data: this.commerce.autoPricingRecommendation(orgId, (body ?? {}) as typeof body, {
+				actorId: body?.actorId,
 			}),
 		};
 	}
@@ -163,8 +163,8 @@ export class GrowthCommerceController {
 		} & ActorBody,
 	) {
 		return {
-			data: this.commerce.syncOfflineBatch(orgId, body, {
-				actorId: body.actorId,
+			data: this.commerce.syncOfflineBatch(orgId, (body ?? {}) as typeof body, {
+				actorId: body?.actorId,
 			}),
 		};
 	}
@@ -201,9 +201,9 @@ export class GrowthCommerceController {
 			data: this.commerce.resolveOfflineConflict(
 				orgId,
 				conflictId,
-				body,
+				(body ?? {}) as typeof body,
 				{
-					actorId: body.actorId,
+					actorId: body?.actorId,
 				},
 			),
 		};
@@ -248,8 +248,8 @@ export class GrowthCommerceController {
 		} & ActorBody,
 	) {
 		return {
-			data: this.commerce.planRoute(orgId, body, {
-				actorId: body.actorId,
+			data: this.commerce.planRoute(orgId, (body ?? {}) as typeof body, {
+				actorId: body?.actorId,
 			}),
 		};
 	}
@@ -264,8 +264,8 @@ export class GrowthCommerceController {
 		body: { statementLines: BankStatementLineInput[] } & ActorBody,
 	) {
 		return {
-			data: this.commerce.runReconciliation(orgId, body, {
-				actorId: body.actorId,
+			data: this.commerce.runReconciliation(orgId, (body ?? {}) as typeof body, {
+				actorId: body?.actorId,
 			}),
 		};
 	}
@@ -293,8 +293,8 @@ export class GrowthCommerceController {
 		} & ActorBody,
 	) {
 		return {
-			data: this.commerce.checkTaxInvoice(orgId, body, {
-				actorId: body.actorId,
+			data: this.commerce.checkTaxInvoice(orgId, (body ?? {}) as typeof body, {
+				actorId: body?.actorId,
 			}),
 		};
 	}
@@ -320,8 +320,8 @@ export class GrowthCommerceController {
 		} & ActorBody,
 	) {
 		return {
-			data: this.commerce.registerPartnerApp(orgId, body, {
-				actorId: body.actorId,
+			data: this.commerce.registerPartnerApp(orgId, (body ?? {}) as typeof body, {
+				actorId: body?.actorId,
 			}),
 		};
 	}
@@ -340,8 +340,8 @@ export class GrowthCommerceController {
 		@Body() body: { decision: "approve" | "reject" } & ActorBody,
 	) {
 		return {
-			data: this.commerce.reviewPartnerApp(orgId, appId, body, {
-				actorId: body.actorId,
+			data: this.commerce.reviewPartnerApp(orgId, appId, (body ?? {}) as typeof body, {
+				actorId: body?.actorId,
 			}),
 		};
 	}
@@ -380,7 +380,7 @@ export class GrowthCommerceController {
 		@Param("orgId", new ParseUUIDPipe()) orgId: string,
 		@Body() body: { apiKey: string; scope: string },
 	) {
-		return { data: this.commerce.checkPartnerAccess(orgId, body) };
+		return { data: this.commerce.checkPartnerAccess(orgId, (body ?? {}) as typeof body) };
 	}
 
 	@Get("partners/access-log")
@@ -400,8 +400,8 @@ export class GrowthCommerceController {
 		@Body() body: { industry: string; sizeBand: string } & ActorBody,
 	) {
 		return {
-			data: this.commerce.optInBenchmark(orgId, body, {
-				actorId: body.actorId,
+			data: this.commerce.optInBenchmark(orgId, (body ?? {}) as typeof body, {
+				actorId: body?.actorId,
 			}),
 		};
 	}
@@ -424,7 +424,7 @@ export class GrowthCommerceController {
 			inventoryTurnover: number;
 		},
 	) {
-		return { data: this.commerce.submitBenchmarkSnapshot(orgId, body) };
+		return { data: this.commerce.submitBenchmarkSnapshot(orgId, (body ?? {}) as typeof body) };
 	}
 
 	@Get("benchmarks/report")
@@ -461,8 +461,8 @@ export class GrowthCommerceController {
 		} & ActorBody,
 	) {
 		return {
-			data: this.commerce.createOwnerAlertRule(orgId, body, {
-				actorId: body.actorId,
+			data: this.commerce.createOwnerAlertRule(orgId, (body ?? {}) as typeof body, {
+				actorId: body?.actorId,
 			}),
 		};
 	}
@@ -518,8 +518,8 @@ export class GrowthCommerceController {
 		} & ActorBody,
 	) {
 		return {
-			data: this.commerce.createSocialListing(orgId, body, {
-				actorId: body.actorId,
+			data: this.commerce.createSocialListing(orgId, (body ?? {}) as typeof body, {
+				actorId: body?.actorId,
 			}),
 		};
 	}
@@ -576,7 +576,7 @@ export class GrowthCommerceController {
 		@Body() body: { listingId: string; orderId: string; amount: number },
 	) {
 		return {
-			data: this.commerce.recordSocialAttribution(orgId, body),
+			data: this.commerce.recordSocialAttribution(orgId, (body ?? {}) as typeof body),
 		};
 	}
 
@@ -599,8 +599,8 @@ export class GrowthCommerceController {
 			Record<string, unknown>,
 	) {
 		return {
-			data: this.commerce.createPaymentQr(orgId, body, {
-				actorId: body.actorId,
+			data: this.commerce.createPaymentQr(orgId, (body ?? {}) as typeof body, {
+				actorId: body?.actorId,
 			}),
 		};
 	}
@@ -611,7 +611,7 @@ export class GrowthCommerceController {
 		@Param("orgId", new ParseUUIDPipe()) orgId: string,
 		@Body() body: { amount: number; months: number },
 	) {
-		return { data: this.commerce.quoteInstallment(orgId, body) };
+		return { data: this.commerce.quoteInstallment(orgId, (body ?? {}) as typeof body) };
 	}
 
 	@Post("payments/reconcile")
@@ -625,8 +625,8 @@ export class GrowthCommerceController {
 			Record<string, unknown>,
 	) {
 		return {
-			data: this.commerce.reconcilePayments(orgId, body, {
-				actorId: body.actorId,
+			data: this.commerce.reconcilePayments(orgId, (body ?? {}) as typeof body, {
+				actorId: body?.actorId,
 			}),
 		};
 	}

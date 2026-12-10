@@ -123,15 +123,21 @@ export class Up26AuditService {
 		input: {
 			objectType?: string;
 			objectId?: string;
-			actorId?: string;
+			/** Subject of the trace. Named distinctly from body.actorId,
+			 * which the identity interceptor stamps with the caller. */
+			subjectActorId?: string;
 			from?: number;
 			to?: number;
 		},
 	) {
-		if (!input?.objectId && !input?.actorId && input?.from === undefined) {
+		if (
+			!input?.objectId &&
+			!input?.subjectActorId &&
+			input?.from === undefined
+		) {
 			throw new ApiError(
 				"TRACE_SELECTOR_REQUIRED",
-				"Cần ít nhất một tiêu chí truy vết: objectId, actorId hoặc khoảng thời gian from/to",
+				"Cần ít nhất một tiêu chí truy vết: objectId, subjectActorId hoặc khoảng thời gian from/to",
 				400,
 			);
 		}
@@ -142,7 +148,13 @@ export class Up26AuditService {
 		) {
 			throw new ApiError("INVALID_WINDOW", "from phải trước to", 400);
 		}
-		const events = this.collect(tenantId, input).sort(
+		const events = this.collect(tenantId, {
+			objectType: input.objectType,
+			objectId: input.objectId,
+			actorId: input.subjectActorId,
+			from: input.from,
+			to: input.to,
+		}).sort(
 			(a, b) => a.timestamp - b.timestamp,
 		);
 		return {

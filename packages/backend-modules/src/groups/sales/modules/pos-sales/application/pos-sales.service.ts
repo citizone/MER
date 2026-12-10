@@ -78,8 +78,15 @@ export interface CallOptions {
 	emitSideEffects?: boolean;
 }
 
+const MAX_MONEY_VND = 999_999_999_999;
+
 function assertMoney(value: unknown, field: string): number {
-	if (typeof value !== "number" || !Number.isInteger(value) || value < 0) {
+	if (
+		typeof value !== "number" ||
+		!Number.isInteger(value) ||
+		value < 0 ||
+		value > MAX_MONEY_VND
+	) {
 		throw new ApiError(
 			"INVALID_AMOUNT",
 			`${field} must be a non-negative integer amount (VND)`,
@@ -183,6 +190,9 @@ export function computeOrderTotals(
 	let subtotal = 0;
 	let discountTotal = 0;
 	const computed = lines.map((line) => {
+		if (!line || typeof line !== "object") {
+			throw new ApiError("INVALID_LINE", "Each order line must be an object", 400);
+		}
 		if (!Number.isInteger(line.quantity) || line.quantity <= 0) {
 			throw new ApiError(
 				"INVALID_QUANTITY",
@@ -236,6 +246,7 @@ export class PosSalesService {
 		input: { cashierId: string; openingCash: number; employeeId?: string },
 		options: CallOptions = {},
 	): Shift {
+		const cashierId = assertNonEmptyString(input.cashierId, "cashierId");
 		const openingCash = assertMoney(input.openingCash, "openingCash");
 		// HR-SHIFT-01: a shift opened for an HRM employee must belong to
 		// someone allowed to work today (active + active contract + not
@@ -261,7 +272,7 @@ export class PosSalesService {
 			.listShifts(tenantId)
 			.find(
 				(shift) =>
-					shift.cashierId === input.cashierId &&
+					shift.cashierId === cashierId &&
 					shift.status === "open",
 			);
 		if (existing) {
@@ -277,7 +288,7 @@ export class PosSalesService {
 		const shift: Shift = {
 			id: randomUUID(),
 			tenantId: tenantId.trim().toLowerCase(),
-			cashierId: input.cashierId,
+			cashierId,
 			employeeId: input.employeeId,
 			status: "open",
 			openingCash,
@@ -287,7 +298,7 @@ export class PosSalesService {
 		if (options.emitSideEffects !== false) {
 			this.deps.audit?.append({
 				tenantId: shift.tenantId,
-				actorId: options.actorId ?? input.cashierId,
+				actorId: options.actorId ?? cashierId,
 				action: "pos.shift-opened",
 				objectType: "pos-shift",
 				objectId: shift.id,

@@ -1,5 +1,5 @@
-import { Body, Controller, Get, Param, Post, Put, Query } from "@nestjs/common";
-import type { PlatformSeoVisibilityService } from "../../application/platform-seo-visibility.service";
+import { Body, Controller, Get, Inject, Param, Post, Put, Query } from "@nestjs/common";
+import { PlatformSeoVisibilityService } from "../../application/platform-seo-visibility.service";
 import { RequirePlatformSeoPermission } from "./permission";
 
 interface ActorBody {
@@ -15,7 +15,7 @@ interface ActorBody {
  */
 @Controller("orgs/:orgId/seo")
 export class PlatformSeoVisibilityController {
-	constructor(private readonly service: PlatformSeoVisibilityService) {}
+	constructor(@Inject(PlatformSeoVisibilityService) private readonly service: PlatformSeoVisibilityService) {}
 
 	// -----------------------------------------------------------
 	// Sitelinks readiness + searchbox (PSEO-16/17)
@@ -24,13 +24,13 @@ export class PlatformSeoVisibilityController {
 	@Get("sitelinks/readiness")
 	@RequirePlatformSeoPermission("platform-seo.read")
 	sitelinksReadiness(@Param("orgId") orgId: string) {
-		return this.service.sitelinksReadiness(orgId);
+		return { data: this.service.sitelinksReadiness(orgId) };
 	}
 
 	@Get("searchbox/config")
 	@RequirePlatformSeoPermission("platform-seo.read")
 	getSearchboxConfig(@Param("orgId") orgId: string) {
-		return this.service.getSearchboxConfig(orgId);
+		return { data: this.service.getSearchboxConfig(orgId) };
 	}
 
 	@Put("searchbox/config")
@@ -45,19 +45,19 @@ export class PlatformSeoVisibilityController {
 			enabled?: boolean;
 		},
 	) {
-		return this.service.updateSearchboxConfig(body.actorId, orgId, body);
+		return { data: this.service.updateSearchboxConfig(body?.actorId, orgId, body ?? {}) };
 	}
 
 	@Get("searchbox/schema")
 	@RequirePlatformSeoPermission("platform-seo.read")
 	searchboxSchema(@Param("orgId") orgId: string) {
-		return this.service.searchboxSchema(orgId);
+		return { data: this.service.searchboxSchema(orgId) };
 	}
 
 	@Post("searchbox/validate")
 	@RequirePlatformSeoPermission("platform-seo.read")
 	validateSearchbox(@Param("orgId") orgId: string) {
-		return this.service.validateSearchbox(orgId);
+		return { data: this.service.validateSearchbox(orgId) };
 	}
 
 	// -----------------------------------------------------------
@@ -89,7 +89,7 @@ export class PlatformSeoVisibilityController {
 			status?: "active" | "inactive";
 		},
 	) {
-		return this.service.upsertBranch(body.actorId, orgId, body);
+		return { data: this.service.upsertBranch(body?.actorId, orgId, body ?? ({} as Parameters<PlatformSeoVisibilityService["upsertBranch"]>[2])) };
 	}
 
 	@Get("branches")
@@ -98,11 +98,13 @@ export class PlatformSeoVisibilityController {
 		@Param("orgId") orgId: string,
 		@Query("page") page?: string,
 		@Query("pageSize") pageSize?: string,
+		@Query("q") q?: string,
 	) {
-		return this.service.listBranches(orgId, {
+		return { data: this.service.listBranches(orgId, {
 			...(page ? { page: Number(page) } : {}),
 			...(pageSize ? { pageSize: Number(pageSize) } : {}),
-		});
+			...(q ? { q } : {}),
+		}) };
 	}
 
 	@Get("branches/:branchId")
@@ -111,7 +113,7 @@ export class PlatformSeoVisibilityController {
 		@Param("orgId") orgId: string,
 		@Param("branchId") branchId: string,
 	) {
-		return this.service.getBranch(orgId, branchId);
+		return { data: this.service.getBranch(orgId, branchId) };
 	}
 
 	@Get("branches/:branchId/schema")
@@ -120,7 +122,7 @@ export class PlatformSeoVisibilityController {
 		@Param("orgId") orgId: string,
 		@Param("branchId") branchId: string,
 	) {
-		return this.service.branchSchema(orgId, branchId);
+		return { data: this.service.branchSchema(orgId, branchId) };
 	}
 
 	@Post("branches/:branchId/gbp/sync")
@@ -130,7 +132,7 @@ export class PlatformSeoVisibilityController {
 		@Param("branchId") branchId: string,
 		@Body() body: ActorBody,
 	) {
-		return this.service.syncBranchToGbp(body?.actorId, orgId, branchId);
+		return { data: this.service.syncBranchToGbp(body?.actorId, orgId, branchId) };
 	}
 
 	@Get("branches/:branchId/gbp")
@@ -139,7 +141,7 @@ export class PlatformSeoVisibilityController {
 		@Param("orgId") orgId: string,
 		@Param("branchId") branchId: string,
 	) {
-		return this.service.getBranchGbp(orgId, branchId);
+		return { data: this.service.getBranchGbp(orgId, branchId) };
 	}
 
 	@Post("branches/:branchId/gbp/review-response")
@@ -149,23 +151,23 @@ export class PlatformSeoVisibilityController {
 		@Param("branchId") branchId: string,
 		@Body() body: ActorBody,
 	) {
-		return this.service.handleGbpReviewResponse(
+		return { data: this.service.handleGbpReviewResponse(
 			body?.actorId,
 			orgId,
 			branchId,
-		);
+		) };
 	}
 
 	@Get("gbp/consistency")
 	@RequirePlatformSeoPermission("platform-seo.read")
 	gbpConsistency(@Param("orgId") orgId: string) {
-		return this.service.gbpConsistency(orgId);
+		return { data: this.service.gbpConsistency(orgId) };
 	}
 
 	@Get("gbp/export")
 	@RequirePlatformSeoPermission("platform-seo.read")
 	gbpExport(@Param("orgId") orgId: string) {
-		return this.service.gbpExport(orgId);
+		return { data: this.service.gbpExport(orgId) };
 	}
 
 	// -----------------------------------------------------------
@@ -190,13 +192,13 @@ export class PlatformSeoVisibilityController {
 			status?: "active" | "inactive";
 		},
 	) {
-		return this.service.upsertRegionPage(body.actorId, orgId, body);
+		return { data: this.service.upsertRegionPage(body?.actorId, orgId, body ?? ({} as Parameters<PlatformSeoVisibilityService["upsertRegionPage"]>[2])) };
 	}
 
 	@Get("regions")
 	@RequirePlatformSeoPermission("platform-seo.read")
 	listRegionPages(@Param("orgId") orgId: string) {
-		return this.service.listRegionPages(orgId);
+		return { data: this.service.listRegionPages(orgId) };
 	}
 
 	@Get("regions/:regionCode")
@@ -205,7 +207,7 @@ export class PlatformSeoVisibilityController {
 		@Param("orgId") orgId: string,
 		@Param("regionCode") regionCode: string,
 	) {
-		return this.service.getRegionPage(orgId, regionCode);
+		return { data: this.service.getRegionPage(orgId, regionCode) };
 	}
 
 	@Post("regions/selection")
@@ -214,7 +216,7 @@ export class PlatformSeoVisibilityController {
 		@Param("orgId") orgId: string,
 		@Body() body: { visitorId: string; regionCode: string },
 	) {
-		return this.service.selectRegion(orgId, body);
+		return { data: this.service.selectRegion(orgId, body ?? ({} as { visitorId: string; regionCode: string })) };
 	}
 
 	@Get("regions/selection/:visitorId")
@@ -223,7 +225,7 @@ export class PlatformSeoVisibilityController {
 		@Param("orgId") orgId: string,
 		@Param("visitorId") visitorId: string,
 	) {
-		return this.service.getRegionSelection(orgId, visitorId);
+		return { data: this.service.getRegionSelection(orgId, visitorId) };
 	}
 
 	// -----------------------------------------------------------
@@ -245,13 +247,13 @@ export class PlatformSeoVisibilityController {
 			}[];
 		},
 	) {
-		return this.service.upsertCluster(body.actorId, orgId, body);
+		return { data: this.service.upsertCluster(body?.actorId, orgId, body ?? ({} as Parameters<PlatformSeoVisibilityService["upsertCluster"]>[2])) };
 	}
 
 	@Get("clusters")
 	@RequirePlatformSeoPermission("platform-seo.read")
 	listClusters(@Param("orgId") orgId: string) {
-		return this.service.listClusters(orgId);
+		return { data: this.service.listClusters(orgId) };
 	}
 
 	@Get("clusters/:clusterId/evaluate")
@@ -260,7 +262,7 @@ export class PlatformSeoVisibilityController {
 		@Param("orgId") orgId: string,
 		@Param("clusterId") clusterId: string,
 	) {
-		return this.service.evaluateCluster(orgId, clusterId);
+		return { data: this.service.evaluateCluster(orgId, clusterId) };
 	}
 
 	// -----------------------------------------------------------
@@ -278,7 +280,7 @@ export class PlatformSeoVisibilityController {
 			toDate: string;
 		},
 	) {
-		return this.service.syncSerpFeatures(body.actorId, orgId, body);
+		return { data: this.service.syncSerpFeatures(body?.actorId, orgId, body ?? ({} as { fromDate: string; toDate: string })) };
 	}
 
 	@Get("search-console/serp")
@@ -290,12 +292,12 @@ export class PlatformSeoVisibilityController {
 		@Query("page") page?: string,
 		@Query("pageSize") pageSize?: string,
 	) {
-		return this.service.listSerpFeatures(orgId, {
+		return { data: this.service.listSerpFeatures(orgId, {
 			...(domain ? { domain } : {}),
 			...(feature ? { feature } : {}),
 			...(page ? { page: Number(page) } : {}),
 			...(pageSize ? { pageSize: Number(pageSize) } : {}),
-		});
+		}) };
 	}
 
 	@Get("search-console/serp/trends")
@@ -304,9 +306,9 @@ export class PlatformSeoVisibilityController {
 		@Param("orgId") orgId: string,
 		@Query("domain") domain?: string,
 	) {
-		return this.service.serpTrends(orgId, {
+		return { data: this.service.serpTrends(orgId, {
 			...(domain ? { domain } : {}),
-		});
+		}) };
 	}
 
 	@Post("search-console/serp/alerts/evaluate")
@@ -315,6 +317,6 @@ export class PlatformSeoVisibilityController {
 		@Param("orgId") orgId: string,
 		@Body() body: ActorBody & { splitDate: string },
 	) {
-		return this.service.evaluateSerpAlerts(body.actorId, orgId, body);
+		return { data: this.service.evaluateSerpAlerts(body?.actorId, orgId, body ?? ({} as { splitDate: string })) };
 	}
 }

@@ -16,11 +16,11 @@ export const PLATFORM_PERMISSIONS = {
 	/** Provision, suspend, activate tenants; change branding. */
 	tenantsManage: "platform.tenants.manage",
 	/** Tenant-side read of the tenant's own branding (theming). */
-	brandingRead: "platform.branding.read",
+	brandingRead: "platform-admin.branding.read",
 	/** PADM-UP26: request/start/end a consented support session. */
 	supportManage: "platform.support.manage",
 	/** PADM-UP26: tenant-side grant/decline/revoke of support consent. */
-	supportConsent: "platform.support.consent",
+	supportConsent: "platform-admin.support.consent",
 } as const;
 
 export type PlatformTenantStatus = "active" | "suspended";

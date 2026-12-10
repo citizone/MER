@@ -1429,7 +1429,9 @@ export class GrowthCommerceService {
 		appId?: string;
 		reason?: string;
 	} & PartnerAccessLog {
-		const keyHash = createHash("sha256").update(input.apiKey).digest("hex");
+		const keyHash = createHash("sha256")
+			.update(typeof input?.apiKey === "string" ? input.apiKey : "")
+			.digest("hex");
 		const key = this.store.findPartnerKeyByHash(tenantId, keyHash);
 		let allowed = false;
 		let reason: string | undefined;
@@ -1439,7 +1441,7 @@ export class GrowthCommerceService {
 		else {
 			const app = this.store.findPartnerApp(tenantId, key.appId);
 			if (!app || app.status !== "active") reason = "app not active";
-			else if (!app.scopes.includes(input.scope))
+			else if (!app.scopes.includes(input?.scope))
 				reason = "scope not granted";
 			else allowed = true;
 		}
@@ -1519,7 +1521,7 @@ export class GrowthCommerceService {
 			throw new ApiError(
 				"BENCHMARK_NOT_OPTED_IN",
 				"Tenant has not opted into benchmarks; its data is never used (GRW-11)",
-				403,
+				409,
 			);
 		}
 		this.store.insertBenchmarkSnapshot({
@@ -1554,7 +1556,7 @@ export class GrowthCommerceService {
 			throw new ApiError(
 				"BENCHMARK_NOT_OPTED_IN",
 				"Tenant has not opted into benchmarks (GRW-11)",
-				403,
+				409,
 			);
 		}
 		const cohortTenantIds = new Set(

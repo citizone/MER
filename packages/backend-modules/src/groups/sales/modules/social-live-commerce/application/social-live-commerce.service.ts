@@ -251,7 +251,7 @@ export class SocialLiveCommerceService {
 			);
 		}
 		const externalId = assertNonEmptyString(input.externalId, "externalId");
-		const name = assertNonEmptyString(input.name, "name");
+		const name = assertNonEmptyString(input.name, "name", { maxLength: 255 });
 		if (
 			this.store.findChannelByExternal(
 				tenantId,
@@ -956,7 +956,7 @@ export class SocialLiveCommerceService {
 		},
 		options: CallOptions = {},
 	): ChatbotFlow {
-		const name = assertNonEmptyString(input.name, "name");
+		const name = assertNonEmptyString(input.name, "name", { maxLength: 255 });
 		this.assertBlocks(input.blocks);
 		const now = Date.now();
 		const flow: ChatbotFlow = {
@@ -1295,7 +1295,7 @@ export class SocialLiveCommerceService {
 		const campaign: CareCampaign = {
 			id: randomUUID(),
 			tenantId: tenantId.trim().toLowerCase(),
-			name: assertNonEmptyString(input.name, "name"),
+			name: assertNonEmptyString(input.name, "name", { maxLength: 255 }),
 			triggerStatus: input.triggerStatus,
 			template: assertNonEmptyString(input.template, "template"),
 			active: true,

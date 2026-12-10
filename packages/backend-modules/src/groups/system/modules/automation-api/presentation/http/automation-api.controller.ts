@@ -42,8 +42,8 @@ export class AutomationApiController {
 		},
 	) {
 		return {
-			data: this.automation.createApiKey(orgId, body, {
-				actorId: body.actorId,
+			data: this.automation.createApiKey(orgId, (body ?? {}) as typeof body, {
+				actorId: body?.actorId,
 			}),
 		};
 	}
@@ -66,7 +66,7 @@ export class AutomationApiController {
 		@Param("orgId", new ParseUUIDPipe()) orgId: string,
 		@Body() body: { apiKey: string },
 	) {
-		return { data: this.automation.verifyApiKey(orgId, body.apiKey) };
+		return { data: this.automation.verifyApiKey(orgId, body?.apiKey) };
 	}
 
 	@Post("api-keys/:keyId/revoke")
@@ -96,8 +96,8 @@ export class AutomationApiController {
 		},
 	) {
 		return {
-			data: this.automation.createSubscription(orgId, body, {
-				actorId: body.actorId,
+			data: this.automation.createSubscription(orgId, (body ?? {}) as typeof body, {
+				actorId: body?.actorId,
 			}),
 		};
 	}
@@ -176,8 +176,8 @@ export class AutomationApiController {
 		@Body() body: AutomationEventInput & { actorId?: string },
 	) {
 		return {
-			data: this.automation.handleEvent(orgId, body, {
-				actorId: body.actorId,
+			data: this.automation.handleEvent(orgId, (body ?? {}) as typeof body, {
+				actorId: body?.actorId,
 			}),
 		};
 	}
@@ -196,8 +196,8 @@ export class AutomationApiController {
 		},
 	) {
 		return {
-			data: this.automation.createRule(orgId, body, {
-				actorId: body.actorId,
+			data: this.automation.createRule(orgId, (body ?? {}) as typeof body, {
+				actorId: body?.actorId,
 			}),
 		};
 	}
@@ -315,7 +315,7 @@ export class AutomationApiController {
 		},
 	) {
 		return {
-			data: this.up26.createPartnerSubscription(orgId, body, {
+			data: this.up26.createPartnerSubscription(orgId, (body ?? {}) as typeof body, {
 				actorId: body?.actorId,
 			}),
 		};
@@ -335,6 +335,6 @@ export class AutomationApiController {
 		@Param("orgId", new ParseUUIDPipe()) orgId: string,
 		@Body() body: Parameters<Up26AutomationService["dryRun"]>[1],
 	) {
-		return { data: this.up26.dryRun(orgId, body) };
+		return { data: this.up26.dryRun(orgId, (body ?? {}) as typeof body) };
 	}
 }

@@ -1,6 +1,7 @@
 import {
 	Body,
 	Controller,
+	Headers,
 	Inject,
 	Param,
 	ParseUUIDPipe,
@@ -30,10 +31,15 @@ export class TenantSupportController {
 	async grantConsent(
 		@Param("orgId", new ParseUUIDPipe()) orgId: string,
 		@Param("sessionId", new ParseUUIDPipe()) sessionId: string,
-		@Body() body: { grantedBy: string; note?: string },
+		@Headers("x-actor-id") actorHeader: string | undefined,
+		@Body() body: { note?: string },
 	) {
+		// Consent attribution comes from the session, never the body.
 		return {
-			data: this.platform.grantSupportConsent(orgId, sessionId, body),
+			data: this.platform.grantSupportConsent(orgId, sessionId, {
+				grantedBy: actorHeader?.trim() ?? "",
+				note: body?.note,
+			}),
 		};
 	}
 
@@ -42,10 +48,15 @@ export class TenantSupportController {
 	async declineConsent(
 		@Param("orgId", new ParseUUIDPipe()) orgId: string,
 		@Param("sessionId", new ParseUUIDPipe()) sessionId: string,
-		@Body() body: { declinedBy: string; note?: string },
+		@Headers("x-actor-id") actorHeader: string | undefined,
+		@Body() body: { note?: string },
 	) {
+		// Consent attribution comes from the session, never the body.
 		return {
-			data: this.platform.declineSupportConsent(orgId, sessionId, body),
+			data: this.platform.declineSupportConsent(orgId, sessionId, {
+				declinedBy: actorHeader?.trim() ?? "",
+				note: body?.note,
+			}),
 		};
 	}
 
@@ -54,10 +65,15 @@ export class TenantSupportController {
 	async revokeConsent(
 		@Param("orgId", new ParseUUIDPipe()) orgId: string,
 		@Param("sessionId", new ParseUUIDPipe()) sessionId: string,
-		@Body() body: { revokedBy: string; note?: string },
+		@Headers("x-actor-id") actorHeader: string | undefined,
+		@Body() body: { note?: string },
 	) {
+		// Consent attribution comes from the session, never the body.
 		return {
-			data: this.platform.revokeSupportConsent(orgId, sessionId, body),
+			data: this.platform.revokeSupportConsent(orgId, sessionId, {
+				revokedBy: actorHeader?.trim() ?? "",
+				note: body?.note,
+			}),
 		};
 	}
 }

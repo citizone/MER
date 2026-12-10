@@ -80,6 +80,51 @@ function optionalString(value: unknown): string | undefined {
 		: undefined;
 }
 
+function assertRecord(value: unknown, field = "body"): Record<string, unknown> {
+	if (!value || typeof value !== "object" || Array.isArray(value))
+		throw validation(`${field} must be an object`);
+	return value as Record<string, unknown>;
+}
+
+function strictStringArray(
+	value: unknown,
+	field: string,
+	maxItems = 500,
+	maxLength = 2048,
+): string[] {
+	if (value === undefined) return [];
+	if (
+		!Array.isArray(value) ||
+		value.length > maxItems ||
+		value.some(
+			(entry) => typeof entry !== "string" || entry.trim().length > maxLength,
+		)
+	)
+		throw validation(`${field} must be an array of strings`);
+	return value.map((entry) => entry.trim()).filter(Boolean);
+}
+
+function boundedOptional(
+	value: unknown,
+	field: string,
+	maxLength: number,
+): string | undefined {
+	if (value === undefined) return undefined;
+	if (typeof value !== "string" || value.trim().length > maxLength)
+		throw validation(`${field} must be a string up to ${maxLength} characters`);
+	return optionalString(value);
+}
+
+function assertIsoDate(value: unknown, field: string): string {
+	const text = assertNonEmptyString(value, field);
+	if (
+		!/^\d{4}-\d{2}-\d{2}$/.test(text) ||
+		Number.isNaN(Date.parse(`${text}T00:00:00Z`))
+	)
+		throw validation(`${field} must be an ISO date (yyyy-mm-dd)`);
+	return text;
+}
+
 function assertPath(value: unknown, field = "path"): string {
 	if (!isValidPublicPath(value))
 		throw validation(
@@ -189,13 +234,18 @@ export class PlatformSeoVisibilityService {
 			enabled?: boolean;
 		},
 	): SearchActionConfig {
+		assertRecord(input);
+		if (input.enabled !== undefined && typeof input.enabled !== "boolean")
+			throw validation("enabled must be a boolean");
 		const current = this.getSearchboxConfig(tenantId);
 		const searchPath = input.searchPath
 			? assertPath(input.searchPath, "searchPath")
 			: current.searchPath;
 		const queryParam = input.queryParam
-			? assertNonEmptyString(input.queryParam, "queryParam")
+			? assertNonEmptyString(input.queryParam, "queryParam").slice(0, 50)
 			: current.queryParam;
+		if (!/^[A-Za-z][A-Za-z0-9_-]*$/.test(queryParam))
+			throw validation("queryParam is invalid");
 		const targetTemplate = input.targetTemplate
 			? assertNonEmptyString(input.targetTemplate, "targetTemplate")
 			: current.targetTemplate;
@@ -336,6 +386,34 @@ export class PlatformSeoVisibilityService {
 			status?: "active" | "inactive";
 		},
 	): BranchProfile {
+		assertRecord(input);
+		assertRecord(input.address, "address");
+		if (input.status !== undefined && !["active", "inactive"].includes(input.status))
+			throw validation("status is invalid");
+		if (input.geo !== undefined) {
+			assertRecord(input.geo, "geo");
+			if (
+				typeof input.geo.latitude !== "number" ||
+				typeof input.geo.longitude !== "number" ||
+				!Number.isFinite(input.geo.latitude) ||
+				!Number.isFinite(input.geo.longitude) ||
+				input.geo.latitude < -90 ||
+				input.geo.latitude > 90 ||
+				input.geo.longitude < -180 ||
+				input.geo.longitude > 180
+			)
+				throw validation("geo coordinates are invalid");
+		}
+		const openingHours =
+			input.openingHours === undefined
+				? undefined
+				: strictStringArray(input.openingHours, "openingHours", 100, 100);
+		const sameAs =
+			input.sameAs === undefined
+				? undefined
+				: strictStringArray(input.sameAs, "sameAs", 100, 2048);
+		const phone = boundedOptional(input.phone, "phone", 50);
+		const category = boundedOptional(input.category, "category", 200);
 		const branchEntityId = assertNonEmptyString(
 			input.branchEntityId,
 			"branchEntityId",
@@ -348,7 +426,7 @@ export class PlatformSeoVisibilityService {
 			id: existing?.id ?? `branch-${branchEntityId}`,
 			tenantId,
 			branchEntityId,
-			name: assertNonEmptyString(input.name, "name"),
+			name: assertNonEmptyString(input.name, "name").slice(0, 200),
 			address: {
 				street: assertNonEmptyString(
 					input.address?.street,
@@ -369,23 +447,23 @@ export class PlatformSeoVisibilityService {
 					? { postalCode: input.address.postalCode }
 					: {}),
 			},
-			openingHours: input.openingHours ?? existing?.openingHours ?? [],
-			sameAs: input.sameAs ?? existing?.sameAs ?? [],
+			openingHours: openingHours ?? existing?.openingHours ?? [],
+			sameAs: sameAs ?? existing?.sameAs ?? [],
 			path: assertPath(input.path),
-			regionCode: assertNonEmptyString(input.regionCode, "regionCode"),
+			regionCode: assertNonEmptyString(input.regionCode, "regionCode").slice(0, 100),
 			status: input.status ?? existing?.status ?? "active",
 			createdAt: existing?.createdAt ?? this.now(),
 			updatedAt: this.now(),
-			...(optionalString(input.category)
-				? { category: input.category }
+			...(category
+				? { category }
 				: existing?.category
 					? { category: existing.category }
 					: {}),
 			...((input.geo ?? existing?.geo)
 				? { geo: input.geo ?? existing?.geo }
 				: {}),
-			...(optionalString(input.phone)
-				? { phone: input.phone }
+			...(phone
+				? { phone }
 				: existing?.phone
 					? { phone: existing.phone }
 					: {}),
@@ -443,13 +521,22 @@ export class PlatformSeoVisibilityService {
 
 	listBranches(
 		tenantId: string,
-		query: { page?: number; pageSize?: number },
+		query: { page?: number; pageSize?: number; q?: string },
 	) {
-		return paginate(
-			this.store.listBranches(tenantId),
-			query.page,
-			query.pageSize,
-		);
+		const needle = query.q?.trim().toLowerCase();
+		if (needle && needle.length > 200)
+			throw validation("q must be at most 200 characters");
+		const filtered = this.store
+			.listBranches(tenantId)
+			.filter(
+				(branch) =>
+					!needle ||
+					[branch.name, branch.path, branch.regionCode, branch.category].some(
+						(value) => value?.toLowerCase().includes(needle),
+					),
+			)
+			.sort((a, b) => b.updatedAt - a.updatedAt);
+		return paginate(filtered, query.page, query.pageSize);
 	}
 
 	getBranch(tenantId: string, branchId: string): BranchProfile {
@@ -639,9 +726,29 @@ export class PlatformSeoVisibilityService {
 			status?: "active" | "inactive";
 		},
 	) {
-		const regionCode = assertNonEmptyString(input.regionCode, "regionCode");
+		assertRecord(input);
+		if (input.status !== undefined && !["active", "inactive"].includes(input.status))
+			throw validation("status is invalid");
+		if (
+			input.locale !== undefined &&
+			(typeof input.locale !== "string" ||
+				!/^[a-z]{2}(-[A-Z]{2})?$/.test(input.locale))
+		)
+			throw validation("locale is invalid");
+		const branchIdInputs = strictStringArray(input.branchIds, "branchIds", 500, 200);
+		const sectionInputs =
+			input.sections === undefined
+				? undefined
+				: strictStringArray(input.sections, "sections", 100, 10000);
+		const featuredPathInputs =
+			input.featuredPaths === undefined
+				? undefined
+				: strictStringArray(input.featuredPaths, "featuredPaths", 500, 2048).map(
+						(path) => assertPath(path, "featuredPaths"),
+					);
+		const regionCode = assertNonEmptyString(input.regionCode, "regionCode").slice(0, 100);
 		const settings = this.platformSeo.getSettings(tenantId);
-		const branches = (input.branchIds ?? []).map((branchId) => {
+		const branches = branchIdInputs.map((branchId) => {
 			const branch = this.store.findBranch(tenantId, branchId);
 			if (!branch)
 				throw validation(
@@ -650,20 +757,20 @@ export class PlatformSeoVisibilityService {
 			return branch;
 		});
 		const existing = this.store.findRegionPage(tenantId, regionCode);
-		const sections = input.sections ?? existing?.sections ?? [];
+		const sections = sectionInputs ?? existing?.sections ?? [];
 		const page: RegionPage = {
 			id: existing?.id ?? `region-${regionCode}`,
 			tenantId,
 			regionCode,
-			name: assertNonEmptyString(input.name, "name"),
+			name: assertNonEmptyString(input.name, "name").slice(0, 200),
 			path: assertPath(input.path),
 			locale: input.locale ?? existing?.locale ?? settings.defaultLocale,
-			title: assertNonEmptyString(input.title, "title"),
-			description: assertNonEmptyString(input.description, "description"),
+			title: assertNonEmptyString(input.title, "title").slice(0, 500),
+			description: assertNonEmptyString(input.description, "description").slice(0, 2000),
 			sections,
 			contentHash: regionContentHash(sections),
 			branchIds: branches.map((branch) => branch.id),
-			featuredPaths: input.featuredPaths ?? existing?.featuredPaths ?? [],
+			featuredPaths: featuredPathInputs ?? existing?.featuredPaths ?? [],
 			status: input.status ?? existing?.status ?? "active",
 			createdAt: existing?.createdAt ?? this.now(),
 			updatedAt: this.now(),
@@ -751,10 +858,12 @@ export class PlatformSeoVisibilityService {
 	}
 
 	listRegionPages(tenantId: string) {
-		return this.store.listRegionPages(tenantId).map((page) => ({
-			page,
-			...this.regionDiagnostics(tenantId, page),
-		}));
+		return [...this.store.listRegionPages(tenantId)]
+			.sort((a, b) => b.updatedAt - a.updatedAt)
+			.map((page) => ({
+				page,
+				...this.regionDiagnostics(tenantId, page),
+			}));
 	}
 
 	getRegionPage(tenantId: string, regionCode: string) {
@@ -779,8 +888,9 @@ export class PlatformSeoVisibilityService {
 		tenantId: string,
 		input: { visitorId: string; regionCode: string },
 	) {
-		const visitorId = assertNonEmptyString(input.visitorId, "visitorId");
-		const regionCode = assertNonEmptyString(input.regionCode, "regionCode");
+		assertRecord(input);
+		const visitorId = assertNonEmptyString(input.visitorId, "visitorId").slice(0, 200);
+		const regionCode = assertNonEmptyString(input.regionCode, "regionCode").slice(0, 100);
 		const page = this.store.findRegionPage(tenantId, regionCode);
 		if (!page || page.status !== "active")
 			throw notFound(`Region ${regionCode} was not found`);
@@ -814,19 +924,26 @@ export class PlatformSeoVisibilityService {
 			members: TopicClusterMember[];
 		},
 	): TopicCluster {
-		const name = assertNonEmptyString(input.name, "name");
+		assertRecord(input);
+		const name = assertNonEmptyString(input.name, "name").slice(0, 200);
 		const pillarPath = assertPath(input.pillarPath, "pillarPath");
-		if (!Array.isArray(input.members) || input.members.length === 0)
+		if (!Array.isArray(input.members) || input.members.length === 0 || input.members.length > 500)
 			throw validation("members must list at least the pillar page");
-		const members = input.members.map((member) => ({
-			path: assertPath(member.path, "members[].path"),
-			role: member.role,
-			intent: assertNonEmptyString(member.intent, "members[].intent"),
-		}));
+		const members = input.members.map((member) => {
+			assertRecord(member, "members[]");
+			if (!["pillar", "satellite"].includes(member.role))
+				throw validation("members[].role is invalid");
+			return {
+				path: assertPath(member.path, "members[].path"),
+				role: member.role,
+				intent: assertNonEmptyString(member.intent, "members[].intent").slice(0, 500),
+			};
+		});
 		const id = `cluster-${name
 			.toLowerCase()
 			.replace(/[^a-z0-9]+/g, "-")
 			.replace(/^-+|-+$/g, "")}`;
+		if (id === "cluster-") throw validation("name must contain letters or numbers");
 		const existing = this.store.findCluster(tenantId, id);
 		const cluster: TopicCluster = {
 			id,
@@ -846,7 +963,9 @@ export class PlatformSeoVisibilityService {
 	}
 
 	listClusters(tenantId: string) {
-		return this.store.listClusters(tenantId);
+		return [...this.store.listClusters(tenantId)].sort(
+			(a, b) => b.updatedAt - a.updatedAt,
+		);
 	}
 
 	/**
@@ -901,6 +1020,12 @@ export class PlatformSeoVisibilityService {
 		tenantId: string,
 		input: { domain?: string; fromDate: string; toDate: string },
 	) {
+		assertRecord(input);
+		const fromDate = assertIsoDate(input.fromDate, "fromDate");
+		const toDate = assertIsoDate(input.toDate, "toDate");
+		if (fromDate > toDate) throw validation("fromDate must be on or before toDate");
+		if (input.domain !== undefined && typeof input.domain !== "string")
+			throw validation("domain must be a string");
 		const domain = this.platformSeo.domainConfig(tenantId, input.domain);
 		const status = this.platformSeo
 			.searchConsoleStatus(tenantId)
@@ -916,8 +1041,8 @@ export class PlatformSeoVisibilityService {
 		const rows = this.serpProvider.fetchAppearance({
 			property: status.property,
 			domain: domain.domain,
-			fromDate: input.fromDate,
-			toDate: input.toDate,
+			fromDate,
+			toDate,
 			pages,
 		});
 		const correlationId = createCorrelationId();
@@ -957,8 +1082,8 @@ export class PlatformSeoVisibilityService {
 			provider: this.serpProvider.id,
 			mockData: this.serpProvider.id.startsWith("mock"),
 			records: records.length,
-			fromDate: input.fromDate,
-			toDate: input.toDate,
+			fromDate,
+			toDate,
 		};
 	}
 
@@ -985,6 +1110,12 @@ export class PlatformSeoVisibilityService {
 				(record) => record.feature === query.feature,
 			);
 		}
+		records = [...records].sort(
+			(a, b) =>
+				b.date.localeCompare(a.date) ||
+				a.page.localeCompare(b.page) ||
+				a.feature.localeCompare(b.feature),
+		);
 		return {
 			provider: this.serpProvider.id,
 			mockData: this.serpProvider.id.startsWith("mock"),
@@ -1047,7 +1178,8 @@ export class PlatformSeoVisibilityService {
 		tenantId: string,
 		input: { splitDate: string },
 	) {
-		const splitDate = assertNonEmptyString(input.splitDate, "splitDate");
+		assertRecord(input);
+		const splitDate = assertIsoDate(input.splitDate, "splitDate");
 		const entities = this.allEntities(tenantId);
 		const readiness = evaluateSitelinksReadiness({
 			entities,

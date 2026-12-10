@@ -168,6 +168,17 @@ export class PosCheckoutService {
 				};
 			}
 		}
+		if (
+			input.paymentMethod !== "cash" &&
+			input.paymentMethod !== "bank-transfer" &&
+			input.paymentMethod !== "card"
+		) {
+			throw new ApiError(
+				"INVALID_PAYMENT_METHOD",
+				"paymentMethod must be one of cash, bank-transfer, card",
+				400,
+			);
+		}
 		validatePaymentTenders(input.payments);
 		const correlationId = input.correlationId ?? createCorrelationId();
 		const vatRate = input.vatRate ?? 0.1;
@@ -189,8 +200,22 @@ export class PosCheckoutService {
 		// snapshot every later stock movement (issue now, return
 		// later) is derived from. A combo outside its effective
 		// window cannot be sold as a combo at all.
+		if (!Array.isArray(input.lines) || input.lines.length === 0) {
+			throw new ApiError(
+				"EMPTY_ORDER",
+				"An order needs at least one line",
+				400,
+			);
+		}
 		const expandedLines: OrderLineInput[] = [];
 		for (const line of input.lines) {
+			if (!line || typeof line !== "object" || typeof line.sku !== "string") {
+				throw new ApiError(
+					"INVALID_LINE",
+					"Each order line needs a sku",
+					400,
+				);
+			}
 			const combo =
 				this.deps.catalog &&
 				(line.lineType === undefined || line.lineType === "goods")

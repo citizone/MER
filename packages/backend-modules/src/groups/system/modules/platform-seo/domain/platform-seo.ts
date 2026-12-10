@@ -326,7 +326,7 @@ export function isValidDomain(value: unknown): value is string {
 }
 
 export function normalizeDomain(value: string): string {
-  return value
+  return (typeof value === "string" ? value : "")
     .trim()
     .toLowerCase()
     .replace(/^https?:\/\//, "")

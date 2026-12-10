@@ -58,8 +58,8 @@ export class GrowthAiController {
 		} & ActorBody,
 	) {
 		return {
-			data: this.growth.registerModel(orgId, body, {
-				actorId: body.actorId,
+			data: this.growth.registerModel(orgId, (body ?? {}) as typeof body, {
+				actorId: body?.actorId,
 			}),
 		};
 	}
@@ -82,8 +82,8 @@ export class GrowthAiController {
 		} & ActorBody,
 	) {
 		return {
-			data: this.growth.registerPrompt(orgId, body, {
-				actorId: body.actorId,
+			data: this.growth.registerPrompt(orgId, (body ?? {}) as typeof body, {
+				actorId: body?.actorId,
 			}),
 		};
 	}
@@ -106,7 +106,7 @@ export class GrowthAiController {
 			outputText: string;
 		} & ActorBody,
 	) {
-		this.growth.recordUsage(orgId, body, { actorId: body.actorId });
+		this.growth.recordUsage(orgId, (body ?? {}) as typeof body, { actorId: body?.actorId });
 		return { data: { recorded: true } };
 	}
 
@@ -138,8 +138,8 @@ export class GrowthAiController {
 		} & ActorBody,
 	) {
 		return {
-			data: this.growth.updatePolicy(orgId, body, {
-				actorId: body.actorId,
+			data: this.growth.updatePolicy(orgId, (body ?? {}) as typeof body, {
+				actorId: body?.actorId,
 			}),
 		};
 	}
@@ -156,10 +156,10 @@ export class GrowthAiController {
 				orgId,
 				{
 					kind: "operator-report",
-					actionId: body.actionId,
-					detail: body.detail,
+					actionId: body?.actionId,
+					detail: body?.detail,
 				},
-				{ actorId: body.actorId },
+				{ actorId: body?.actorId },
 			),
 		};
 	}
@@ -199,8 +199,8 @@ export class GrowthAiController {
 		} & ActorBody,
 	) {
 		return {
-			data: this.growth.createAction(orgId, body, {
-				actorId: body.actorId,
+			data: this.growth.createAction(orgId, (body ?? {}) as typeof body, {
+				actorId: body?.actorId,
 			}),
 		};
 	}
@@ -273,8 +273,8 @@ export class GrowthAiController {
 		return {
 			data: this.growth.submitCommand(
 				orgId,
-				{ text: body.text },
-				{ actorId: body.actorId },
+				{ text: body?.text },
+				{ actorId: body?.actorId },
 			),
 		};
 	}
@@ -302,8 +302,8 @@ export class GrowthAiController {
 		} & ActorBody,
 	) {
 		return {
-			data: this.growth.createSeasonalEvent(orgId, body, {
-				actorId: body.actorId,
+			data: this.growth.createSeasonalEvent(orgId, (body ?? {}) as typeof body, {
+				actorId: body?.actorId,
 			}),
 		};
 	}
@@ -376,8 +376,8 @@ export class GrowthAiController {
 		} & ActorBody,
 	) {
 		return {
-			data: this.growth.ingestInboxMessage(orgId, body, {
-				actorId: body.actorId,
+			data: this.growth.ingestInboxMessage(orgId, (body ?? {}) as typeof body, {
+				actorId: body?.actorId,
 			}),
 		};
 	}

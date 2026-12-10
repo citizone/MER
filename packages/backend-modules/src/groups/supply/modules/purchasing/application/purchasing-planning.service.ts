@@ -45,7 +45,15 @@ function normalizeTenant(tenantId: string): string {
 }
 
 function normalizeSku(value: unknown): string {
-	return assertNonEmptyString(value, "sku").toUpperCase();
+	const sku = assertNonEmptyString(value, "sku").trim().toUpperCase();
+	if (!/^[A-Z0-9_-]{1,64}$/.test(sku)) {
+		throw new ApiError(
+			"INVALID_SKU",
+			"sku may only contain letters, digits, '-' and '_'",
+			400,
+		);
+	}
+	return sku;
 }
 
 function round2(value: number): number {

@@ -1,4 +1,4 @@
-import { Body, Controller, Get, Param, Post, Query } from "@nestjs/common";
+import { Body, Controller, Get, Inject, Param, Post, Query } from "@nestjs/common";
 import { PlatformSeoHealthService } from "../../application/platform-seo-health.service";
 import type {
   ProvisionPageInput,
@@ -20,7 +20,7 @@ interface ActorBody {
  */
 @Controller("orgs/:orgId/seo")
 export class PlatformSeoHealthController {
-  constructor(private readonly health: PlatformSeoHealthService) {}
+  constructor(@Inject(PlatformSeoHealthService) private readonly health: PlatformSeoHealthService) {}
 
   @Get("health/pages")
   @RequirePlatformSeoPermission("platform-seo.read")
@@ -28,9 +28,9 @@ export class PlatformSeoHealthController {
     @Param("orgId") orgId: string,
     @Query("fixLimit") fixLimit?: string,
   ) {
-    return this.health.pageHealthReport(orgId, {
+    return { data: this.health.pageHealthReport(orgId, {
       fixLimit: fixLimit === undefined ? undefined : Number(fixLimit),
-    });
+    }) };
   }
 
   @Post("health/snapshots/import")
@@ -45,7 +45,7 @@ export class PlatformSeoHealthController {
       rows: SearchSnapshotRowInput[];
     },
   ) {
-    return this.health.importSearchSnapshot(body.actorId, orgId, body);
+    return { data: this.health.importSearchSnapshot(body?.actorId, orgId, body ?? ({} as { source: string; rows: SearchSnapshotRowInput[] })) };
   }
 
   @Get("health/snapshots")
@@ -54,11 +54,11 @@ export class PlatformSeoHealthController {
     @Param("orgId") orgId: string,
     @Query() query: Record<string, string | undefined>,
   ) {
-    return this.health.listSearchSnapshots(orgId, {
+    return { data: this.health.listSearchSnapshots(orgId, {
       path: query.path,
       page: query.page,
       pageSize: query.pageSize,
-    });
+    }) };
   }
 
   @Get("health/alerts")
@@ -67,12 +67,12 @@ export class PlatformSeoHealthController {
     @Param("orgId") orgId: string,
     @Query() query: Record<string, string | undefined>,
   ) {
-    return this.health.listSearchHealthAlerts(orgId, {
+    return { data: this.health.listSearchHealthAlerts(orgId, {
       status: query.status as SearchHealthAlert["status"] | undefined,
       type: query.type as SearchHealthAlert["type"] | undefined,
       page: query.page,
       pageSize: query.pageSize,
-    });
+    }) };
   }
 
   @Post("health/alerts/:alertId/acknowledge")
@@ -82,11 +82,11 @@ export class PlatformSeoHealthController {
     @Param("alertId") alertId: string,
     @Body() body: ActorBody,
   ) {
-    return this.health.acknowledgeSearchHealthAlert(
+    return { data: this.health.acknowledgeSearchHealthAlert(
       body?.actorId,
       orgId,
       alertId,
-    );
+    ) };
   }
 
   @Post("pages/provision")
@@ -95,6 +95,6 @@ export class PlatformSeoHealthController {
     @Param("orgId") orgId: string,
     @Body() body: ActorBody & ProvisionPageInput,
   ) {
-    return this.health.provisionPage(body.actorId, orgId, body);
+    return { data: this.health.provisionPage(body?.actorId, orgId, body ?? ({} as ProvisionPageInput)) };
   }
 }

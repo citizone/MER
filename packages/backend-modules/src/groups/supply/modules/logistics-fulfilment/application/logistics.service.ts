@@ -185,10 +185,19 @@ export class LogisticsService {
 		input: { code: string; name: string },
 		options: CallOptions = {},
 	): Carrier {
-		const code = assertNonEmptyString(input.code, "code")
+		const code = assertNonEmptyString(input.code, "code", { maxLength: 64 })
 			.trim()
 			.toLowerCase();
-		const name = assertNonEmptyString(input.name, "name");
+		if (!/^[a-z0-9][a-z0-9_-]*$/.test(code)) {
+			throw new ApiError(
+				"VALIDATION_FAILED",
+				"code must contain only letters, digits, '-' or '_'",
+				400,
+			);
+		}
+		const name = assertNonEmptyString(input.name, "name", {
+			maxLength: 255,
+		});
 		if (this.store.findCarrierByCode(tenantId, code)) {
 			throw new ApiError(
 				"CARRIER_CODE_TAKEN",
@@ -235,6 +244,13 @@ export class LogisticsService {
 		options: CallOptions = {},
 	): Carrier {
 		const carrier = this.getCarrier(tenantId, carrierId);
+		if (input.active !== undefined && typeof input.active !== "boolean") {
+			throw new ApiError(
+				"VALIDATION_FAILED",
+				"active must be a boolean",
+				400,
+			);
+		}
 		const updated: Carrier = {
 			...carrier,
 			name:
@@ -273,12 +289,26 @@ export class LogisticsService {
 		options: CallOptions = {},
 	): CarrierService {
 		this.getCarrier(tenantId, carrierId);
+		const code = assertNonEmptyString(input.code, "code")
+			.trim()
+			.toLowerCase();
+		if (
+			this.store
+				.listServices(tenantId, carrierId)
+				.some((existing) => existing.code === code)
+		) {
+			throw new ApiError(
+				"CARRIER_SERVICE_CODE_TAKEN",
+				`Carrier service code ${code} already exists for this carrier`,
+				409,
+			);
+		}
 		const now = Date.now();
 		const service: CarrierService = {
 			id: randomUUID(),
 			tenantId: tenantId.trim().toLowerCase(),
 			carrierId,
-			code: assertNonEmptyString(input.code, "code").trim().toLowerCase(),
+			code,
 			name: assertNonEmptyString(input.name, "name"),
 			estimatedTransitHours: assertPositiveNumber(
 				input.estimatedTransitHours,
@@ -563,6 +593,23 @@ export class LogisticsService {
 				404,
 			);
 		}
+		if (input.active !== undefined && typeof input.active !== "boolean") {
+			throw new ApiError(
+				"VALIDATION_FAILED",
+				"active must be a boolean",
+				400,
+			);
+		}
+		if (
+			input.priority !== undefined &&
+			(!Number.isInteger(input.priority) || input.priority < 0)
+		) {
+			throw new ApiError(
+				"VALIDATION_FAILED",
+				"priority must be a non-negative integer",
+				400,
+			);
+		}
 		const updated: WarehouseRoutingRule = {
 			...rule,
 			distanceKm:
@@ -674,7 +721,49 @@ export class LogisticsService {
 				404,
 			);
 		}
-		const lines = input.lines ?? [];
+		const distanceKm = assertPositiveNumber(
+			input.distanceKm ?? 0,
+			"distanceKm",
+		);
+		const weightGrams = assertPositiveNumber(
+			input.weightGrams ?? 0,
+			"weightGrams",
+		);
+		if (input.bulky !== undefined && typeof input.bulky !== "boolean") {
+			throw new ApiError(
+				"VALIDATION_FAILED",
+				"bulky must be a boolean",
+				400,
+			);
+		}
+		if (input.lines !== undefined && !Array.isArray(input.lines)) {
+			throw new ApiError(
+				"VALIDATION_FAILED",
+				"lines must be an array",
+				400,
+			);
+		}
+		const lines = (input.lines ?? []).map((line) => {
+			if (!line || typeof line !== "object") {
+				throw new ApiError(
+					"VALIDATION_FAILED",
+					"each line must be an object",
+					400,
+				);
+			}
+			const quantity = (line as ShipmentLine).quantity;
+			if (!Number.isInteger(quantity) || quantity <= 0) {
+				throw new ApiError(
+					"INVALID_QUANTITY",
+					"line quantity must be a positive integer",
+					400,
+				);
+			}
+			return {
+				sku: assertNonEmptyString((line as ShipmentLine).sku, "sku"),
+				quantity,
+			};
+		});
 		let warehouseId = input.warehouseId;
 		if (!warehouseId) {
 			warehouseId = this.chooseWarehouse(
@@ -690,8 +779,8 @@ export class LogisticsService {
 		if (shippingFee === undefined && input.carrierId) {
 			const { quotes } = this.quoteRates(tenantId, {
 				zone,
-				distanceKm: input.distanceKm ?? 0,
-				weightGrams: input.weightGrams ?? 0,
+				distanceKm,
+				weightGrams,
 				bulky: input.bulky,
 				carrierId: input.carrierId,
 			});
@@ -712,8 +801,8 @@ export class LogisticsService {
 			serviceId: input.serviceId,
 			warehouseId,
 			zone,
-			distanceKm: input.distanceKm ?? 0,
-			weightGrams: input.weightGrams ?? 0,
+			distanceKm,
+			weightGrams,
 			bulky: input.bulky ?? false,
 			lines,
 			address,
@@ -828,7 +917,7 @@ export class LogisticsService {
 					return false;
 				return true;
 			})
-			.sort((a, b) => a.createdAt - b.createdAt);
+			.sort((a, b) => b.createdAt - a.createdAt);
 		const start = (query.page - 1) * query.pageSize;
 		return paginate(
 			matched.slice(start, start + query.pageSize),
@@ -1249,7 +1338,7 @@ export class LogisticsService {
 					return false;
 				return true;
 			})
-			.sort((a, b) => a.createdAt - b.createdAt);
+			.sort((a, b) => b.createdAt - a.createdAt);
 		const start = (query.page - 1) * query.pageSize;
 		return paginate(
 			matched.slice(start, start + query.pageSize),

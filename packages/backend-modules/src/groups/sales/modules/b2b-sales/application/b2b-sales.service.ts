@@ -151,7 +151,7 @@ export class B2bSalesService {
 		},
 	): PriceListEntry {
 		const sku = normalizeSku(input.sku);
-		if (!Number.isInteger(input.unitPrice) || input.unitPrice < 0) {
+		if (!Number.isInteger(input.unitPrice) || input.unitPrice < 0 || input.unitPrice > 999_999_999_999) {
 			throw new ApiError(
 				"INVALID_AMOUNT",
 				"unitPrice must be a non-negative integer amount (VND)",
@@ -327,6 +327,9 @@ export class B2bSalesService {
 			);
 		}
 		const lines = input.lines.map((line) => {
+			if (!line || typeof line !== "object") {
+				throw new ApiError("INVALID_LINE", "Each quotation line must be an object", 400);
+			}
 			const sku = normalizeSku(line.sku);
 			if (!Number.isInteger(line.quantity) || line.quantity <= 0) {
 				throw new ApiError(
@@ -346,7 +349,7 @@ export class B2bSalesService {
 					{ sku },
 				);
 			}
-			if (!Number.isInteger(unitPrice) || unitPrice < 0) {
+			if (!Number.isInteger(unitPrice) || unitPrice < 0 || unitPrice > 999_999_999_999) {
 				throw new ApiError(
 					"INVALID_AMOUNT",
 					"unitPrice must be a non-negative integer amount (VND)",

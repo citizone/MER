@@ -160,7 +160,8 @@ export class SiteOperationsService {
 		const tenant = assertNonEmptyString(tenantId, "orgId").toLowerCase();
 		return this.store
 			.getState(tenant)
-			.operations.sort((a, b) => a.createdAt - b.createdAt);
+			.operations.slice()
+			.sort((a, b) => b.createdAt - a.createdAt || b.id.localeCompare(a.id));
 	}
 
 	getOperation(tenantId: string, operationId: string): SiteOperation {
@@ -391,7 +392,8 @@ export class SiteOperationsService {
 		const tenant = assertNonEmptyString(tenantId, "orgId").toLowerCase();
 		return this.store
 			.getState(tenant)
-			.upgradeWaves.sort((a, b) => a.createdAt - b.createdAt);
+			.upgradeWaves.slice()
+			.sort((a, b) => b.createdAt - a.createdAt || b.id.localeCompare(a.id));
 	}
 
 	getUpgradeWave(tenantId: string, waveId: string): UpgradeWave {

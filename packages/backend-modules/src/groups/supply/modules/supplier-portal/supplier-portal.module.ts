@@ -31,14 +31,9 @@ import { SupplierPortalController } from "./presentation/http/supplier-portal.co
 					new InMemorySupplierPortalStore(),
 				),
 		},
-		{
-			provide: OutboxStore,
-			useFactory: () =>
-				registerPersistentStore(
-					"supplier-portal:OutboxStore",
-					new OutboxStore(),
-				),
-		},
+		// OutboxStore comes from PurchasingModule (exported): portal and
+		// purchasing must share one instance or supplier.asn-created /
+		// pur.* events never cross between them.
 		{
 			provide: SupplierPortalService,
 			inject: [
@@ -54,13 +49,16 @@ import { SupplierPortalController } from "./presentation/http/supplier-portal.co
 				outbox: OutboxStore,
 				purchasing: PurchasingService,
 				finance: FinanceReceivablesService,
-			) =>
-				new SupplierPortalService(store, {
+			) => {
+				const service = new SupplierPortalService(store, {
 					audit,
 					outbox,
 					purchasing,
 					finance,
-				}),
+				});
+				service.registerOutboxHandlers(outbox);
+				return service;
+			},
 		},
 	],
 	exports: [SupplierPortalService, InMemorySupplierPortalStore],

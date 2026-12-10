@@ -562,7 +562,7 @@ export class MediaPublishingService {
 					(!query.authorId || assignment.authorId === query.authorId) &&
 					(!query.editorId || assignment.editorId === query.editorId),
 			)
-			.sort((a, b) => a.createdAt - b.createdAt || a.id.localeCompare(b.id));
+			.sort((a, b) => b.createdAt - a.createdAt || b.id.localeCompare(a.id));
 	}
 
 	getAssignment(tenantId: string, assignmentId: string): EditorialAssignment {

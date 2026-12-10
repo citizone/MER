@@ -148,7 +148,10 @@ function stringList(value: unknown, field: string): string[] {
 	if (value === undefined) return [];
 	if (
 		!Array.isArray(value) ||
-		value.some((entry) => typeof entry !== "string")
+		value.length > 500 ||
+		value.some(
+			(entry) => typeof entry !== "string" || entry.trim().length > 200,
+		)
 	) {
 		throw new ApiError(
 			"VALIDATION_FAILED",
@@ -289,6 +292,30 @@ export class Up26AccountsService {
 			roles = template.roles;
 			jobRoles = template.jobRoles;
 		}
+		if (!Array.isArray(roles) || !Array.isArray(jobRoles)) {
+			throw new ApiError(
+				"VALIDATION_FAILED",
+				"roles/jobRoles phải là mảng",
+				400,
+			);
+		}
+		for (const role of roles) {
+			if (!(["owner", "admin", "staff", "customer"] as string[]).includes(role)) {
+				throw new ApiError("INVALID_ROLE", `Vai trò không hợp lệ: ${role}`, 400);
+			}
+		}
+		if (input?.checks !== undefined && !Array.isArray(input.checks)) {
+			throw new ApiError("VALIDATION_FAILED", "checks phải là mảng", 400);
+		}
+		for (const check of input?.checks ?? []) {
+			if (!check || typeof check.permission !== "string" || !check.permission) {
+				throw new ApiError(
+					"VALIDATION_FAILED",
+					"checks[].permission là bắt buộc",
+					400,
+				);
+			}
+		}
 		for (const jobRole of jobRoles) {
 			if (!(JOB_ROLE_NAMES as readonly string[]).includes(jobRole)) {
 				throw new ApiError(
@@ -300,9 +327,9 @@ export class Up26AccountsService {
 		}
 		const permissions = permissionsForAccount(roles, jobRoles);
 		const scope = {
-			branchIds: input?.dataScope?.branchIds ?? [],
-			channelIds: input?.dataScope?.channelIds ?? [],
-			recordIds: input?.dataScope?.recordIds ?? [],
+			branchIds: stringList(input?.dataScope?.branchIds, "branchIds"),
+			channelIds: stringList(input?.dataScope?.channelIds, "channelIds"),
+			recordIds: stringList(input?.dataScope?.recordIds, "recordIds"),
 		};
 		const checks = (input?.checks ?? []).map((check) => {
 			const reasons: string[] = [];
@@ -427,7 +454,7 @@ export class Up26AccountsService {
 		return challenge;
 	}
 
-	verifyLoginOtp(
+	async verifyLoginOtp(
 		tenantId: string,
 		input: { email: string; code: string; deviceLabel: string },
 	) {
@@ -447,8 +474,10 @@ export class Up26AccountsService {
 		if (!account || account.status !== "active") {
 			throw new ApiError("OTP_INVALID", "Mã OTP không hợp lệ", 400);
 		}
-		this.consumeOtp(tenantId, account.id, "login", input.code);
-		const session = this.accounts.createSession(tenantId, account.id, {
+		this.consumeOtp(tenantId, account.id, "login", input?.code);
+		// Bridge into api_sessions: an OTP login must yield a token the
+		// session guard accepts, not only an in-memory session row.
+		const session = await this.accounts.openSession(tenantId, account.id, {
 			deviceLabel,
 		});
 		return {
@@ -470,7 +499,7 @@ export class Up26AccountsService {
 		return { accepted: true, expiresInSeconds: OTP_TTL_MS / 1000 };
 	}
 
-	confirmDeviceChange(
+	async confirmDeviceChange(
 		tenantId: string,
 		accountId: string,
 		input: { code: string },
@@ -482,8 +511,8 @@ export class Up26AccountsService {
 			"device-change",
 			input?.code,
 		);
-		const revoked = this.accounts.revokeAllSessions(tenantId, accountId);
-		const session = this.accounts.createSession(tenantId, accountId, {
+		const revoked = await this.accounts.closeAllSessions(tenantId, accountId);
+		const session = await this.accounts.openSession(tenantId, accountId, {
 			deviceLabel: challenge.newDeviceLabel ?? "Thiết bị mới",
 			trustedDevice: true,
 		});
@@ -538,14 +567,35 @@ export class Up26AccountsService {
 				400,
 			);
 		}
+		const credentialId = assertString(input.credentialId, "credentialId", {
+			maxLength: 512,
+		});
+		if (
+			this.passkeys.some(
+				(entry) =>
+					entry.tenantId === tenantKey(tenantId) &&
+					entry.accountId === accountId &&
+					entry.credentialId === credentialId,
+			)
+		) {
+			throw new ApiError(
+				"PASSKEY_CREDENTIAL_TAKEN",
+				"Passkey này đã được đăng ký",
+				409,
+			);
+		}
+		const label =
+			input.label === undefined
+				? "Passkey"
+				: assertString(input.label, "label", { maxLength: 120 });
+		// One challenge registers exactly one credential.
+		this.passkeyChallenges.splice(this.passkeyChallenges.indexOf(challenge), 1);
 		const credential: PasskeyCredential = {
 			id: randomUUID(),
 			tenantId: tenantKey(tenantId),
 			accountId,
-			credentialId: assertString(input.credentialId, "credentialId", {
-				maxLength: 512,
-			}),
-			label: input.label ?? "Passkey",
+			credentialId,
+			label,
 			transports: stringList(input.transports, "transports"),
 			// Attestation verification is the WebAuthn verifier seam.
 			status: "awaiting-verifier",

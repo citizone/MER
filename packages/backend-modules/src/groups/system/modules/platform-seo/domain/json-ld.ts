@@ -46,6 +46,11 @@ export const DEFAULT_SCHEMA_REGISTRY: readonly JsonLdTemplate[] = [
     requiredFields: ["itemListElement"],
   },
   {
+    entityType: "product",
+    schemaType: "Product",
+    requiredFields: ["name", "image", "offers"],
+  },
+  {
     entityType: "article",
     schemaType: "Article",
     requiredFields: ["headline", "image", "datePublished", "author"],

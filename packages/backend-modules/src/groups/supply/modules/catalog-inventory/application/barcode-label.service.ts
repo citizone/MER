@@ -140,7 +140,14 @@ export class BarcodeLabelService {
 	}
 
 	listTemplates(tenantId: string): BarcodeLabelTemplate[] {
-		return this.store.listTemplates(tenantId);
+		return this.store
+			.listTemplates(tenantId)
+			.map((template, index) => ({ template, index }))
+			.sort(
+				(a, b) =>
+					b.template.createdAt - a.template.createdAt || b.index - a.index,
+			)
+			.map(({ template }) => template);
 	}
 
 	getTemplate(tenantId: string, templateId: string): BarcodeLabelTemplate {

@@ -103,11 +103,21 @@ export class OnboardingProgressService {
 	): OnboardingProgress {
 		this.requireUser(userId);
 		const flow = this.requireFlow(flowId);
-		const currentStepCode = input?.currentStepCode?.trim() ?? "";
+		const currentStepCode =
+			typeof input?.currentStepCode === "string"
+				? input.currentStepCode.trim()
+				: "";
 		if (!isOnboardingStepCode(flow, currentStepCode)) {
 			throw new ApiError(
 				"ONBOARDING_STEP_INVALID",
 				`Step ${currentStepCode || "(empty)"} does not belong to onboarding flow ${flow}`,
+				400,
+			);
+		}
+		if (input?.draftRef !== undefined && typeof input.draftRef !== "string") {
+			throw new ApiError(
+				"ONBOARDING_DRAFT_REF_INVALID",
+				"draftRef must be a string",
 				400,
 			);
 		}
