@@ -56,3 +56,6 @@ next-env.d.ts
 /src/assets/fonts/
 /src/assets/images/
 /src/app/favicon.ico
+# Synced image subtrees (flags/clients/svg/... from template_admin);
+# tracked MER logos live at public/images/*.svg top level only.
+/public/images/*/**
