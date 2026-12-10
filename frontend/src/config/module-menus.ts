@@ -4,8 +4,8 @@
 // DO NOT EDIT BY HAND. To change a label or a kind, edit the generator's
 // MODULE_META / RESOURCE_LABELS / RESOURCE_KIND tables and re-run it.
 //
-// One top-level menu per backend module (44 modules,
-// 1143 routes). Each submenu maps to a route under
+// One top-level menu per backend module (45 modules,
+// 1150 routes). Each submenu maps to a route under
 // /modules/<slug>/<segment> and lists the exact ARCH-03 endpoints the
 // screen consumes. kind: functions | settings | configuration | logs.
 // ─────────────────────────────────────────────────────────────────────────────
@@ -9086,6 +9086,91 @@ export const MODULE_MENUS: ModuleMenu[] = [
             "method": "GET",
             "path": "/orgs/:orgId/growth-ai/payments",
             "permission": "growth-ai.read"
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "slug": "platform-core",
+    "title": "platform-core",
+    "icon": "ri-apps-2-line",
+    "group": "system",
+    "apiBase": "/orgs/:orgId/platform-core",
+    "routeCount": 7,
+    "submenus": [
+      {
+        "id": "modules",
+        "label": "Danh mục module",
+        "kind": "functions",
+        "path": "/modules/platform-core/modules",
+        "endpoints": [
+          {
+            "method": "GET",
+            "path": "/orgs/:orgId/platform-core/modules",
+            "permission": "platform-core.read"
+          },
+          {
+            "method": "GET",
+            "path": "/orgs/:orgId/platform-core/modules/:slug",
+            "permission": "platform-core.read"
+          },
+          {
+            "method": "POST",
+            "path": "/orgs/:orgId/platform-core/modules/:slug/disable",
+            "permission": "platform-core.manage"
+          }
+        ]
+      },
+      {
+        "id": "resolve",
+        "label": "resolve",
+        "kind": "functions",
+        "path": "/modules/platform-core/resolve",
+        "endpoints": [
+          {
+            "method": "POST",
+            "path": "/orgs/:orgId/platform-core/resolve",
+            "permission": "platform-core.read"
+          }
+        ]
+      },
+      {
+        "id": "site-modules",
+        "label": "site-modules",
+        "kind": "functions",
+        "path": "/modules/platform-core/site-modules",
+        "endpoints": [
+          {
+            "method": "GET",
+            "path": "/orgs/:orgId/platform-core/site-modules",
+            "permission": "platform-core.read"
+          }
+        ]
+      },
+      {
+        "id": "history",
+        "label": "history",
+        "kind": "functions",
+        "path": "/modules/platform-core/history",
+        "endpoints": [
+          {
+            "method": "GET",
+            "path": "/orgs/:orgId/platform-core/history",
+            "permission": "platform-core.read"
+          }
+        ]
+      },
+      {
+        "id": "enable",
+        "label": "enable",
+        "kind": "functions",
+        "path": "/modules/platform-core/enable",
+        "endpoints": [
+          {
+            "method": "POST",
+            "path": "/orgs/:orgId/platform-core/enable",
+            "permission": "platform-core.manage"
           }
         ]
       }

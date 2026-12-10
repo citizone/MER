@@ -27,6 +27,7 @@ import {
     OmnichannelModule,
     PerformanceModule,
     PlatformAdminModule,
+    PlatformCoreModule,
     PlatformSeoModule,
     ProductPimModule,
     ProductSeoModule,
@@ -79,6 +80,7 @@ test("group folders match the catalog classification", () => {
             "industry-packs",
             "multi-company",
             "platform-admin",
+            "platform-core",
             "platform-seo",
             "user-accounts",
         ],
@@ -224,6 +226,7 @@ test("group barrels export the module classes of their group", () => {
     assert.equal(systemGroup.AiCopilotModule, AiCopilotModule)
     // Phase-2 Batch 12: platform-admin is exported by the system barrel.
     assert.equal(systemGroup.PlatformAdminModule, PlatformAdminModule)
+    assert.equal(systemGroup.PlatformCoreModule, PlatformCoreModule)
     // Phase-2 Batch 13: platform-seo is exported by the system barrel.
     assert.equal(systemGroup.PlatformSeoModule, PlatformSeoModule)
     // Phase-2 Batch 16: growth-ai is exported by the system barrel.
@@ -288,6 +291,7 @@ interface RouteEntry {
         | "gap-1"
         | "phase-2"
         | "UP26"
+        | "PLAT"
 }
 
 const route = (
@@ -4590,8 +4594,16 @@ export const ROUTE_INVENTORY: Record<string, RouteEntry[]> = {
         route("POST", "/orgs/:orgId/growth-ai/cdp/customers/:customerId/winback-offer", "growth-ai.manage", "UP26"),
         route("POST", "/orgs/:orgId/growth-ai/pricing/auto", "growth-ai.manage", "UP26"),
     ],
+    "platform-core": [
+        route("GET", "/orgs/:orgId/platform-core/modules", "platform-core.read", "PLAT"),
+        route("GET", "/orgs/:orgId/platform-core/modules/:slug", "platform-core.read", "PLAT"),
+        route("POST", "/orgs/:orgId/platform-core/resolve", "platform-core.read", "PLAT"),
+        route("GET", "/orgs/:orgId/platform-core/site-modules", "platform-core.read", "PLAT"),
+        route("GET", "/orgs/:orgId/platform-core/history", "platform-core.read", "PLAT"),
+        route("POST", "/orgs/:orgId/platform-core/enable", "platform-core.manage", "PLAT"),
+        route("POST", "/orgs/:orgId/platform-core/modules/:slug/disable", "platform-core.manage", "PLAT"),
+    ],
 }
-
 test("route inventory covers every catalog module with the ARCH-18 minimum surface", () => {
     for (const entry of MODULE_CATALOG) {
         const routes = ROUTE_INVENTORY[entry.slug]

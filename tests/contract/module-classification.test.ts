@@ -10,7 +10,7 @@ import {
 	validateModuleCatalog,
 } from "../../packages/backend-modules/src/module-catalog";
 
-const VALID_GROUPS = ["A", "B", "C", "D", "E", "F", "G"];
+const VALID_GROUPS = ["A", "B", "C", "D", "E", "F", "G", "H"];
 const VALID_TIERS = ["core", "extended", "industry"];
 
 test("every catalog module declares a valid group, tier and package tiers", () => {
@@ -63,6 +63,12 @@ test("the platform modules are classified as group G, tier core", () => {
 			"user-accounts",
 		],
 	);
+	// PLAT: the framework kernel opens group H (Platform & Website).
+	assert.deepEqual(
+		listModulesByGroup("H").map((entry) => entry.slug),
+		["platform-core"],
+	);
+	assert.equal(getModuleClassification("platform-core")?.tier, "core");
 	assert.equal(
 		getModuleClassification("user-accounts")?.dependencies.includes(
 			"audit-activity",
@@ -101,6 +107,7 @@ test("every catalog module declares the folder GROUP_FOLDERS assigns to it (ARCH
 			"industry-packs",
 			"multi-company",
 			"platform-admin",
+			"platform-core",
 			"platform-seo",
 			"user-accounts",
 		],

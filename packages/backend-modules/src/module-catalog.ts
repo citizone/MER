@@ -2,7 +2,7 @@
  * Module classification & catalog taxonomy (CORE-11).
  *
  * Every backend module declares its classification here: the product
- * group (A–G), its tier (core / extended / industry), the package tiers
+ * group (A–H; H is Platform & Website, the MER Platform FW group), its tier (core / extended / industry), the package tiers
  * that include it, the other catalog modules it depends on, and the code
  * folder (ARCH-18) that physically contains it under
  * src/groups/<folder>/modules/<slug>. GROUP_FOLDERS below is the single
@@ -12,7 +12,7 @@
  * for a tenant when the tenant's package includes it and every declared
  * dependency is also enabled. See docs/module-classification.md.
  */
-export type ModuleGroup = "A" | "B" | "C" | "D" | "E" | "F" | "G";
+export type ModuleGroup = "A" | "B" | "C" | "D" | "E" | "F" | "G" | "H";
 
 export type ModuleTier = "core" | "extended" | "industry";
 
@@ -100,6 +100,7 @@ export const GROUP_FOLDERS: Readonly<Record<string, ModuleFolder>> = {
 	"platform-admin": "system",
 	"platform-seo": "system",
 	"growth-ai": "system",
+	"platform-core": "system",
 };
 
 export interface ModuleClassification {
@@ -551,6 +552,15 @@ export const MODULE_CATALOG: readonly ModuleClassification[] = [
 		dependencies: ["ai-copilot", "automation-api", "audit-activity"],
 		folder: "system",
 	},
+	{
+		slug: "platform-core",
+		name: "MER Platform Core",
+		group: "H",
+		tier: "core",
+		packageTiers: ALL_PACKAGE_TIERS,
+		dependencies: [],
+		folder: "system",
+	},
 ];
 
 export function getModuleClassification(
@@ -586,7 +596,16 @@ export function isModuleEnabledForPackage(
 	return entry !== undefined && entry.packageTiers.includes(packageTier);
 }
 
-const VALID_GROUPS: readonly string[] = ["A", "B", "C", "D", "E", "F", "G"];
+const VALID_GROUPS: readonly string[] = [
+	"A",
+	"B",
+	"C",
+	"D",
+	"E",
+	"F",
+	"G",
+	"H",
+];
 const VALID_TIERS: readonly string[] = ["core", "extended", "industry"];
 
 /**

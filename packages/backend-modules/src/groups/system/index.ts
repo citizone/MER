@@ -41,3 +41,7 @@ export { GROWTH_AI_PERMISSION } from "./modules/growth-ai/presentation/http/perm
 export { GrowthAiService } from "./modules/growth-ai/application/growth-ai.service";
 export { GrowthCommerceService } from "./modules/growth-ai/application/growth-commerce.service";
 export { InMemoryGrowthAiStore } from "./modules/growth-ai/application/growth-ai-store";
+export { PlatformCoreModule } from "./modules/platform-core/platform-core.module";
+export { PLATFORM_CORE_PERMISSION } from "./modules/platform-core/presentation/http/permission";
+export { PlatformCoreService } from "./modules/platform-core/application/platform-core.service";
+export { InMemoryPlatformCoreStore } from "./modules/platform-core/application/platform-core-store";
