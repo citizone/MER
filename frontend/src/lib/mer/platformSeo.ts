@@ -61,7 +61,8 @@ export interface SeoDomainConfig {
   locales: string[];
   gscProperty?: string;
   ga4PropertyId?: string;
-  verificationToken: string;
+  /** Chỉ xuất hiện một lần trong response đăng ký/cấp lại token; settings không trả lại. */
+  verificationToken?: string;
   verificationStatus: "pending" | "verified" | "failed";
   verifiedAt?: number;
   extraDisallow: string[];

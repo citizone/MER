@@ -1,3 +1,4 @@
+import { createHash, randomBytes, timingSafeEqual } from "node:crypto";
 import {
   ApiError,
   type AuditStore,
@@ -36,8 +37,9 @@ import {
   isValidDomain,
   isValidLocaleCode,
   isValidPublicPath,
+  DOMAIN_VERIFICATION_TOKEN_PREFIX,
+  DOMAIN_VERIFICATION_TOKEN_TTL_MS,
   normalizeDomain,
-  verificationTokenFor,
 } from "../domain/platform-seo";
 import {
   defaultTemplateFor,
@@ -46,10 +48,16 @@ import {
 } from "../domain/metadata";
 import { analyseRedirect, decidePath } from "../domain/redirects";
 import {
+  PLATFORM_HOST_POLICIES,
   effectiveHostPolicy,
+  isPlatformHost,
   platformHostPolicy,
   type HostIndexationPolicy,
 } from "../domain/host-policy";
+import {
+  defaultDnsTxtResolver,
+  type DnsTxtResolver,
+} from "./dns-txt-resolver";
 import {
   generateRobotsTxt,
   generateSitemapIndex,
@@ -189,6 +197,20 @@ export interface DomainInput {
  * never copied: modules register public projections (PSEO-NC02), and
  * product data comes through ProductSeoService's public surface.
  */
+export interface PlatformSeoServiceOptions {
+  /**
+   * DNS TXT resolver for domain-ownership verification. Defaults to
+   * real DNS (`node:dns/promises`); tests inject a fake.
+   */
+  dnsTxtResolver?: DnsTxtResolver;
+  /** DNS lookup budget per verification attempt (default 5s). */
+  dnsTimeoutMs?: number;
+  /** Verification token lifetime (default 7 days). */
+  verificationTokenTtlMs?: number;
+  /** Clock seam for token expiry tests. */
+  now?: () => number;
+}
+
 export class PlatformSeoService {
   constructor(
     private readonly store: PlatformSeoStore,
@@ -196,7 +218,12 @@ export class PlatformSeoService {
     private readonly outbox: OutboxStore,
     private readonly searchProvider: SearchProvider,
     private readonly productSeo?: ProductSeoService,
+    private readonly options: PlatformSeoServiceOptions = {},
   ) {}
+
+  private now(): number {
+    return this.options.now?.() ?? Date.now();
+  }
 
   // ---------------------------------------------------------------
   // Settings (PSEO-01)
@@ -212,7 +239,108 @@ export class PlatformSeoService {
       throw notFound(
         `SEO settings are not configured for tenant ${tenantId}; save settings first`,
       );
-    return settings;
+    return this.migrateLegacyDomains(settings);
+  }
+
+  /**
+   * Legacy records carried a deterministic plaintext verification
+   * token and could be marked verified without any DNS proof (the
+   * caller merely presented the token back). That proves nothing,
+   * so on first read such domains are downgraded to pending, the
+   * plaintext is dropped, and the operator must reissue a random
+   * token and publish it in DNS to verify for real.
+   */
+  private migrateLegacyDomains(settings: SeoSettings): SeoSettings {
+    const legacy = settings.domains.some(
+      (domain) =>
+        !platformHostPolicy(domain.domain) &&
+        domain.verificationTokenHash === undefined &&
+        (domain.verificationToken !== undefined ||
+          domain.verificationStatus === "verified"),
+    );
+    if (!legacy) return settings;
+    const migrated: SeoSettings = {
+      ...settings,
+      domains: settings.domains.map((domain) => {
+        if (
+          platformHostPolicy(domain.domain) ||
+          domain.verificationTokenHash !== undefined ||
+          (domain.verificationToken === undefined &&
+            domain.verificationStatus !== "verified")
+        ) {
+          const { verificationToken: _transient, ...stored } = domain;
+          return stored;
+        }
+        const {
+          verificationToken: _legacy,
+          verifiedAt: _verifiedAt,
+          ...rest
+        } = domain;
+        return { ...rest, verificationStatus: "pending" as const };
+      }),
+      updatedAt: this.now(),
+    };
+    this.store.saveSettings(migrated);
+    return migrated;
+  }
+
+  /**
+   * A customer domain belongs to exactly one tenant across the
+   * whole system: two tenants must never mint canonicals, sitemaps
+   * or robots.txt for the same host. Platform-architecture hosts
+   * (mercms.shop family) are system hosts, not tenant property, so
+   * they are exempt; unlisted mercms.shop subdomains may not be
+   * registered as tenant domains at all.
+   */
+  private assertDomainsGloballyUnique(
+    tenantId: string,
+    hosts: string[],
+  ): void {
+    const seen = new Set<string>();
+    for (const host of hosts) {
+      if (seen.has(host))
+        throw conflict(`Domain ${host} is already registered`);
+      seen.add(host);
+      if (isPlatformHost(host)) {
+        if (!PLATFORM_HOST_POLICIES.some((policy) => policy.host === host))
+          throw validation(
+            `"${host}" is a platform host and cannot be registered as a tenant domain`,
+          );
+        continue;
+      }
+      const owner = this.store
+        .listSettings()
+        .find(
+          (settings) =>
+            settings.tenantId !== tenantId &&
+            settings.domains.some(
+              (domain) => normalizeDomain(domain.domain) === host,
+            ),
+        );
+      if (owner)
+        throw conflict(
+          `Domain ${host} is already registered to another tenant`,
+        );
+    }
+  }
+
+  /** Issues a fresh random verification token; only its hash is kept. */
+  private issueVerificationToken(): {
+    token: string;
+    tokenHash: string;
+    expiresAt: number;
+  } {
+    const token =
+      DOMAIN_VERIFICATION_TOKEN_PREFIX +
+      randomBytes(32).toString("base64url");
+    return {
+      token,
+      tokenHash: createHash("sha256").update(token).digest("hex"),
+      expiresAt:
+        this.now() +
+        (this.options.verificationTokenTtlMs ??
+          DOMAIN_VERIFICATION_TOKEN_TTL_MS),
+    };
   }
 
   updateSettings(
@@ -230,7 +358,9 @@ export class PlatformSeoService {
     },
   ): SeoSettings {
     const existing = this.store.getSettings(tenantId);
-    const base = existing ?? defaultSettings(tenantId);
+    const base = existing
+      ? this.migrateLegacyDomains(existing)
+      : defaultSettings(tenantId);
     const locales =
       input.locales && input.locales.length > 0
         ? [...new Set(input.locales.map((l) => assertLocale(l)))]
@@ -247,6 +377,10 @@ export class PlatformSeoService {
         defaultLocale,
         locales,
       ),
+    );
+    this.assertDomainsGloballyUnique(
+      tenantId,
+      domains.map((domain) => domain.domain),
     );
     const settings: SeoSettings = {
       tenantId,
@@ -295,8 +429,6 @@ export class PlatformSeoService {
         found?.defaultLocale ??
         defaultLocale,
       locales: (input as DomainInput).locales ?? found?.locales ?? locales,
-      verificationToken:
-        found?.verificationToken ?? verificationTokenFor(tenantId, host),
       verificationStatus: found?.verificationStatus ?? "pending",
       extraDisallow: stringArray(
         (input as DomainInput).extraDisallow ?? found?.extraDisallow,
@@ -317,6 +449,30 @@ export class PlatformSeoService {
     );
     if (ga4 !== undefined) config.ga4PropertyId = ga4;
     if (found?.verifiedAt !== undefined) config.verifiedAt = found.verifiedAt;
+    if (found?.verificationLastAttemptAt !== undefined)
+      config.verificationLastAttemptAt = found.verificationLastAttemptAt;
+    if (found?.verificationFailureReason !== undefined)
+      config.verificationFailureReason = found.verificationFailureReason;
+    // Verification token lifecycle: an existing hash/expiry is kept
+    // as-is (reissue is explicit); a brand-new or legacy-migrated
+    // tenant domain gets a fresh random token whose plaintext rides
+    // along on this returned config exactly once — saveSettings
+    // strips it before storage. Platform hosts are system hosts and
+    // never need a tenant token.
+    if (platformHostPolicy(host)) {
+      config.verificationStatus = "verified";
+    } else if (found?.verificationTokenHash !== undefined) {
+      config.verificationTokenHash = found.verificationTokenHash;
+      if (found.verificationTokenExpiresAt !== undefined)
+        config.verificationTokenExpiresAt = found.verificationTokenExpiresAt;
+    } else if (config.verificationStatus !== "verified") {
+      const issued = this.issueVerificationToken();
+      config.verificationToken = issued.token;
+      config.verificationTokenHash = issued.tokenHash;
+      config.verificationTokenExpiresAt = issued.expiresAt;
+      config.verificationStatus = "pending";
+      delete config.verifiedAt;
+    }
     // Domain architecture (PSEO-23): every registered domain carries
     // its architecture role + indexation decision in the settings
     // model. For mercms.shop hosts the platform policy wins over the
@@ -342,6 +498,7 @@ export class PlatformSeoService {
       throw validation(`"${host}" is not a valid domain name`);
     if (settings.domains.some((d) => d.domain === host))
       throw conflict(`Domain ${host} is already registered`);
+    this.assertDomainsGloballyUnique(tenantId, [host]);
     const config = this.normalizeDomainConfig(
       tenantId,
       settings,
@@ -369,49 +526,198 @@ export class PlatformSeoService {
     return config;
   }
 
-  verifyDomain(
+  /**
+   * Verifies domain ownership by looking up the real DNS TXT
+   * records of the host and matching one against the issued token's
+   * hash. The caller no longer presents a token — presenting the
+   * token back proved nothing. DNS failures (NXDOMAIN, SERVFAIL,
+   * timeout) mean "not verified yet", never a 500: the attempt is
+   * recorded, audited, and answered with a validation error the
+   * operator can retry after fixing DNS. `presentedToken` is kept
+   * in the signature for call-site compatibility and ignored.
+   */
+  async verifyDomain(
     actorId: string | undefined,
     tenantId: string,
     domain: string,
-    presentedToken: string,
-  ): SeoDomainConfig {
+    _presentedToken?: string,
+  ): Promise<SeoDomainConfig> {
     const settings = this.requireSettings(tenantId);
     const host = normalizeDomain(domain);
     const config = settings.domains.find((d) => d.domain === host);
     if (!config) throw notFound(`Domain ${host} is not registered`);
-    const result = this.searchProvider.verifyOwnership({
-      domain: host,
-      presentedToken: assertNonEmptyString(presentedToken, "presentedToken"),
-      expectedToken: config.verificationToken,
-    });
-    if (!result.verified) {
+    if (platformHostPolicy(host)) {
+      // System host: ownership is the platform's, nothing to prove.
+      return { ...config, verificationStatus: "verified" };
+    }
+    if (config.verificationStatus === "verified") return config;
+    const now = this.now();
+    const fail = (reason: string, message: string): never => {
       this.store.saveSettings({
         ...settings,
         domains: settings.domains.map((d) =>
           d.domain === host
-            ? { ...d, verificationStatus: "failed" as const }
+            ? {
+                ...d,
+                verificationStatus: "failed" as const,
+                verificationLastAttemptAt: now,
+                verificationFailureReason: reason,
+              }
             : d,
         ),
-        updatedAt: Date.now(),
+        updatedAt: now,
       });
-      throw validation(
-        `Ownership verification failed for ${host}: the DNS TXT token does not match the generated token`,
+      this.recordAudit(
+        actorId,
+        tenantId,
+        "platform-seo.domain-verification-failed",
+        { domain: host, method: "dns-txt", reason },
+      );
+      throw validation(message);
+    };
+    if (
+      config.verificationTokenHash === undefined ||
+      config.verificationTokenExpiresAt === undefined ||
+      config.verificationTokenExpiresAt <= now
+    ) {
+      this.store.saveSettings({
+        ...settings,
+        domains: settings.domains.map((d) =>
+          d.domain === host
+            ? {
+                ...d,
+                verificationStatus: "failed" as const,
+                verificationLastAttemptAt: now,
+                verificationFailureReason: "token-expired",
+              }
+            : d,
+        ),
+        updatedAt: now,
+      });
+      this.recordAudit(
+        actorId,
+        tenantId,
+        "platform-seo.domain-verification-failed",
+        { domain: host, method: "dns-txt", reason: "token-expired" },
+      );
+      throw new ApiError(
+        "DOMAIN_VERIFICATION_EXPIRED",
+        `Verification token for ${host} has expired; reissue a token and publish it as a DNS TXT record`,
+        422,
+      );
+    }
+    let records: string[][] = [];
+    let dnsError: string | undefined;
+    try {
+      records = await this.lookupTxtRecords(host);
+    } catch (error) {
+      dnsError =
+        error instanceof Error && error.message === "dns-timeout"
+          ? "dns-timeout"
+          : "dns-lookup-failed";
+    }
+    if (dnsError !== undefined) {
+      fail(
+        dnsError,
+        `Ownership verification failed for ${host}: DNS TXT lookup did not succeed (${dnsError}); check the TXT record and retry`,
+      );
+    }
+    const expected = Buffer.from(config.verificationTokenHash, "hex");
+    const matched = records.some((record) => {
+      const candidate = (Array.isArray(record) ? record.join("") : record)
+        .trim()
+        .replace(/^"|"$/g, "");
+      const digest = createHash("sha256").update(candidate).digest();
+      return (
+        digest.length === expected.length &&
+        timingSafeEqual(digest, expected)
+      );
+    });
+    if (!matched) {
+      fail(
+        "txt-record-mismatch",
+        `Ownership verification failed for ${host}: no DNS TXT record matches the issued verification token`,
       );
     }
     const updated: SeoDomainConfig = {
       ...config,
       verificationStatus: "verified",
-      verifiedAt: Date.now(),
+      verifiedAt: now,
+      verificationLastAttemptAt: now,
     };
+    delete updated.verificationToken;
+    // The hash stays as the proof marker: a verified tenant domain
+    // without one is a legacy record that never proved ownership.
+    delete updated.verificationFailureReason;
     this.store.saveSettings({
       ...settings,
       domains: settings.domains.map((d) => (d.domain === host ? updated : d)),
-      updatedAt: Date.now(),
+      updatedAt: now,
     });
     this.recordAudit(actorId, tenantId, "platform-seo.domain-verified", {
       domain: host,
-      method: result.method,
+      method: "dns-txt",
     });
+    return updated;
+  }
+
+  /** DNS TXT lookup with a hard budget; rejects on timeout. */
+  private async lookupTxtRecords(host: string): Promise<string[][]> {
+    const resolver = this.options.dnsTxtResolver ?? defaultDnsTxtResolver;
+    const timeoutMs = this.options.dnsTimeoutMs ?? 5_000;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    try {
+      return await Promise.race([
+        resolver(host),
+        new Promise<never>((_resolve, reject) => {
+          timer = setTimeout(() => reject(new Error("dns-timeout")), timeoutMs);
+          timer.unref?.();
+        }),
+      ]);
+    } finally {
+      if (timer !== undefined) clearTimeout(timer);
+    }
+  }
+
+  /**
+   * Reissues the verification token: the previous token stops
+   * working immediately, the domain returns to pending, and the new
+   * plaintext token is returned exactly once for DNS publication.
+   */
+  reissueDomainVerificationToken(
+    actorId: string | undefined,
+    tenantId: string,
+    domain: string,
+  ): SeoDomainConfig {
+    const settings = this.requireSettings(tenantId);
+    const host = normalizeDomain(domain);
+    const config = settings.domains.find((d) => d.domain === host);
+    if (!config) throw notFound(`Domain ${host} is not registered`);
+    if (platformHostPolicy(host))
+      throw validation(
+        `${host} is a platform host and does not need a verification token`,
+      );
+    const issued = this.issueVerificationToken();
+    const updated: SeoDomainConfig = {
+      ...config,
+      verificationToken: issued.token,
+      verificationTokenHash: issued.tokenHash,
+      verificationTokenExpiresAt: issued.expiresAt,
+      verificationStatus: "pending",
+    };
+    delete updated.verifiedAt;
+    delete updated.verificationFailureReason;
+    this.store.saveSettings({
+      ...settings,
+      domains: settings.domains.map((d) => (d.domain === host ? updated : d)),
+      updatedAt: this.now(),
+    });
+    this.recordAudit(
+      actorId,
+      tenantId,
+      "platform-seo.domain-verification-token-reissued",
+      { domain: host, expiresAt: issued.expiresAt },
+    );
     return updated;
   }
 
@@ -427,16 +733,40 @@ export class PlatformSeoService {
   }
 
   /**
-   * Domain for canonical/sitemap/schema output: a domain registered
-   * for this tenant, or a platform-architecture host (mercms.shop
-   * family, whose canonical policy is fixed). Foreign hosts are
-   * rejected so callers cannot mint canonicals to arbitrary sites.
+   * Domain for canonical/sitemap/robots/schema output. Only two
+   * kinds of host may serve as the SEO host: a platform-architecture
+   * host (mercms.shop family, whose canonical policy is fixed), or
+   * a tenant domain whose ownership is verified via DNS TXT. An
+   * unverified tenant domain is refused outright — no fallback —
+   * so a tenant can never mint canonicals for a host it has not
+   * proven it controls.
    */
+  verifiedSeoDomain(tenantId: string, domain?: string): string {
+    if (domain) {
+      const host = normalizeDomain(domain);
+      if (platformHostPolicy(host)) return host;
+      const config = this.domainConfig(tenantId, host);
+      if (config.verificationStatus !== "verified")
+        throw new ApiError(
+          "DOMAIN_NOT_VERIFIED",
+          `Domain ${host} is not verified; publish the verification token as a DNS TXT record and verify it before using it for canonical, sitemap or robots output`,
+          403,
+        );
+      return config.domain;
+    }
+    const config = this.domainConfig(tenantId);
+    if (platformHostPolicy(config.domain)) return config.domain;
+    if (config.verificationStatus !== "verified")
+      throw new ApiError(
+        "DOMAIN_NOT_VERIFIED",
+        `Domain ${config.domain} is not verified; publish the verification token as a DNS TXT record and verify it before using it for canonical, sitemap or robots output`,
+        403,
+      );
+    return config.domain;
+  }
+
   private seoDomain(tenantId: string, domain?: string): string {
-    if (!domain) return this.primaryDomain(tenantId);
-    const host = normalizeDomain(domain);
-    if (platformHostPolicy(host)) return host;
-    return this.domainConfig(tenantId, host).domain;
+    return this.verifiedSeoDomain(tenantId, domain);
   }
 
   domainConfig(tenantId: string, domain?: string): SeoDomainConfig {
@@ -1026,7 +1356,14 @@ export class PlatformSeoService {
   }
 
   robotsTxt(tenantId: string, domain?: string): string {
-    const config = this.domainConfig(tenantId, domain);
+    if (domain && platformHostPolicy(normalizeDomain(domain))) {
+      const host = normalizeDomain(domain);
+      const settings = this.store.getSettings(tenantId);
+      const config = settings?.domains.find((d) => d.domain === host);
+      return generateRobotsTxt({ domain: host, domainConfig: config });
+    }
+    const host = this.verifiedSeoDomain(tenantId, domain);
+    const config = this.domainConfig(tenantId, host);
     return generateRobotsTxt({
       domain: config.domain,
       domainConfig: config,

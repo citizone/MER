@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import {
 	REQUEST_ID_HEADER,
 	createErrorEnvelope,
@@ -31,6 +32,10 @@ import {
  *                             clamped 1s..1h)
  *   API_TRUST_PROXY           "true" to trust X-Forwarded-For/Proto
  *                             (only behind our own reverse proxy)
+ *   API_RATE_LIMIT_SHARED_STORE
+ *                             "true"/"false" shared Postgres counter
+ *                             across instances (default: on when
+ *                             DATABASE_URL is set; migration 010)
  *   API_HSTS                  "true"/"false" force HSTS on/off;
  *                             default: production + https only
  */
@@ -43,6 +48,8 @@ export interface HttpHardeningConfig {
 	/** undefined = auto (production + https request). */
 	hsts: boolean | undefined;
 	production: boolean;
+	/** Count rate-limit windows in Postgres, shared by all instances. */
+	rateLimitSharedStore: boolean;
 }
 
 export interface HardeningEnv {
@@ -51,6 +58,8 @@ export interface HardeningEnv {
 	API_RATE_LIMIT_WINDOW_MS?: string;
 	API_TRUST_PROXY?: string;
 	API_HSTS?: string;
+	API_RATE_LIMIT_SHARED_STORE?: string;
+	DATABASE_URL?: string;
 	NODE_ENV?: string;
 }
 
@@ -109,6 +118,12 @@ export function resolveHttpHardeningConfig(
 		trustProxy: parseBoolean(env.API_TRUST_PROXY) ?? false,
 		hsts: parseBoolean(env.API_HSTS),
 		production: env.NODE_ENV === "production",
+		// Shared counting is the default whenever a database is
+		// configured (the API cannot boot without one anyway); an
+		// explicit false pins counting to this process.
+		rateLimitSharedStore:
+			parseBoolean(env.API_RATE_LIMIT_SHARED_STORE) ??
+			Boolean(env.DATABASE_URL?.trim()),
 	};
 }
 
@@ -292,6 +307,115 @@ export class FixedWindowRateLimiter {
 	}
 }
 
+/** Anything that can answer a rate-limit hit (sync or async). */
+export interface RateLimiterLike {
+	hit(key: string): number | null | Promise<number | null>;
+}
+
+/** Minimal query surface of the TypeORM DataSource (DATABASE). */
+export interface RateLimitDatabase {
+	query(sql: string, parameters?: unknown[]): Promise<unknown>;
+}
+
+export interface PostgresRateLimiterOptions {
+	now?: () => number;
+	/** In-process counter used while Postgres is unreachable. */
+	fallback?: FixedWindowRateLimiter;
+	logger?: Pick<Console, "warn">;
+}
+
+/**
+ * Shared fixed-window rate limiter backed by Postgres
+ * (migration 010, table mer_rate_limit_buckets), so every API
+ * instance counts against the same window instead of each process
+ * granting its own allowance. Windows are aligned to the epoch so
+ * all instances agree on window boundaries; the increment is one
+ * atomic upsert. Bucket keys are SHA-256 hashes — client IPs are
+ * never stored in plaintext and key length is bounded.
+ *
+ * Failure policy: if Postgres is unreachable the request is NOT
+ * blocked by counting infrastructure — counting falls back to the
+ * in-process limiter and a warning is logged (throttled to one per
+ * minute so an outage cannot flood the log). The limit therefore
+ * degrades to per-instance during a database outage instead of
+ * failing open entirely or taking the public surface down.
+ */
+export class PostgresRateLimiter implements RateLimiterLike {
+	private readonly now: () => number;
+	private readonly fallback: FixedWindowRateLimiter;
+	private readonly logger: Pick<Console, "warn">;
+	private lastCleanupAt = 0;
+	private lastWarnAt = 0;
+
+	constructor(
+		private readonly db: RateLimitDatabase,
+		private readonly max: number,
+		private readonly windowMs: number,
+		options: PostgresRateLimiterOptions = {},
+	) {
+		this.now = options.now ?? Date.now;
+		this.fallback =
+			options.fallback ??
+			new FixedWindowRateLimiter(max, windowMs, this.now);
+		this.logger = options.logger ?? console;
+	}
+
+	async hit(key: string): Promise<number | null> {
+		if (this.max <= 0) return null;
+		const now = this.now();
+		const windowStart = Math.floor(now / this.windowMs) * this.windowMs;
+		const resetAt = windowStart + this.windowMs;
+		const bucketKey = createHash("sha256").update(key).digest("hex");
+		let count: number;
+		try {
+			const rows = (await this.db.query(
+				`INSERT INTO mer_rate_limit_buckets
+					(bucket_key, window_start, hit_count, reset_at)
+				 VALUES ($1, to_timestamp($2 / 1000.0), 1, to_timestamp($3 / 1000.0))
+				 ON CONFLICT (bucket_key, window_start)
+				 DO UPDATE SET hit_count = mer_rate_limit_buckets.hit_count + 1
+				 RETURNING hit_count`,
+				[bucketKey, windowStart, resetAt],
+			)) as Array<{ hit_count: number | string }>;
+			count = Number(rows?.[0]?.hit_count);
+			if (!Number.isFinite(count)) {
+				throw new Error("rate-limit upsert returned no count");
+			}
+		} catch (error) {
+			this.warnFallback(error, now);
+			return this.fallback.hit(key);
+		}
+		this.cleanupExpired(now);
+		if (count <= this.max) return null;
+		return Math.max(1, Math.ceil((resetAt - now) / 1000));
+	}
+
+	/**
+	 * Opportunistic pruning of expired windows (at most once per
+	 * window per instance; concurrent deletes are harmless). Runs
+	 * off the request path and never affects the current decision.
+	 */
+	private cleanupExpired(now: number): void {
+		if (now - this.lastCleanupAt < this.windowMs) return;
+		this.lastCleanupAt = now;
+		void this.db
+			.query(
+				"DELETE FROM mer_rate_limit_buckets WHERE reset_at < to_timestamp($1 / 1000.0)",
+				[now - this.windowMs],
+			)
+			.catch((error: unknown) => this.warnFallback(error, now));
+	}
+
+	private warnFallback(error: unknown, now: number): void {
+		if (now - this.lastWarnAt < 60_000) return;
+		this.lastWarnAt = now;
+		this.logger.warn(
+			"rate limit: shared Postgres store unavailable, counting in-process until it recovers:",
+			error instanceof Error ? error.message : error,
+		);
+	}
+}
+
 const AUTH_SENSITIVE_SEGMENT =
 	/\/(auth|mfa|otp|register|accept-invite|verify-email|forgot-password|reset-password|change-password|device-change)(\/|$|\?)/;
 
@@ -318,7 +442,7 @@ export function clientIp(
 
 export function createRateLimitMiddleware(
 	config: HttpHardeningConfig = resolveHttpHardeningConfig(),
-	limiter: FixedWindowRateLimiter = new FixedWindowRateLimiter(
+	limiter: RateLimiterLike = new FixedWindowRateLimiter(
 		config.rateLimitMax,
 		config.rateLimitWindowMs,
 	),
@@ -336,21 +460,50 @@ export function createRateLimitMiddleware(
 			next();
 			return;
 		}
-		const retryAfter = limiter.hit(`${scope}:${clientIp(req, config)}`);
-		if (retryAfter === null) {
+		// The shared Postgres limiter answers asynchronously; the
+		// in-process one synchronously. Either way the decision is
+		// made before routing, and an unexpected limiter failure
+		// never blocks traffic — it logs and lets the request pass
+		// (the Postgres limiter already falls back internally, so
+		// reaching here means something unforeseen).
+		const decide = (retryAfter: number | null): void => {
+			if (retryAfter === null) {
+				next();
+				return;
+			}
+			res.setHeader("retry-after", String(retryAfter));
+			sendErrorEnvelope(
+				req,
+				res,
+				429,
+				"RATE_LIMITED",
+				"Quá nhiều yêu cầu, vui lòng thử lại sau",
+				{ retryAfterSeconds: retryAfter },
+				config,
+			);
+		};
+		let result: number | null | Promise<number | null>;
+		try {
+			result = limiter.hit(`${scope}:${clientIp(req, config)}`);
+		} catch (error) {
+			console.warn(
+				"rate limit: limiter failed, allowing request:",
+				error instanceof Error ? error.message : error,
+			);
 			next();
 			return;
 		}
-		res.setHeader("retry-after", String(retryAfter));
-		sendErrorEnvelope(
-			req,
-			res,
-			429,
-			"RATE_LIMITED",
-			"Quá nhiều yêu cầu, vui lòng thử lại sau",
-			{ retryAfterSeconds: retryAfter },
-			config,
-		);
+		if (result instanceof Promise) {
+			void result.then(decide).catch((error: unknown) => {
+				console.warn(
+					"rate limit: limiter failed, allowing request:",
+					error instanceof Error ? error.message : error,
+				);
+				next();
+			});
+			return;
+		}
+		decide(result);
 	};
 }
 

@@ -2,6 +2,7 @@ import {
 	Body,
 	Controller,
 	Get,
+	Headers,
 	Inject,
 	Param,
 	ParseUUIDPipe,
@@ -16,6 +17,7 @@ import type {
 	NormalSide,
 } from "../../domain/journal";
 import { ACCOUNTING_PERMISSION } from "./permission";
+import { requireSessionActor } from "../../../../../../shared/session-actor";
 
 /**
  * Accounting API (ACC): chart of accounts, journal, ledger, trial
@@ -82,6 +84,7 @@ export class AccountingController {
 	@SetMetadata(ACCOUNTING_PERMISSION, "accounting.manage")
 	async postEntry(
 		@Param("orgId", new ParseUUIDPipe()) orgId: string,
+		@Headers("x-actor-id") actorHeader: string | undefined,
 		@Body()
 		body: {
 			date?: number;
@@ -94,7 +97,7 @@ export class AccountingController {
 	) {
 		return {
 			data: this.accounting.postEntry(orgId, body, {
-				actorId: body.actorId,
+				actorId: requireSessionActor(actorHeader),
 			}),
 		};
 	}

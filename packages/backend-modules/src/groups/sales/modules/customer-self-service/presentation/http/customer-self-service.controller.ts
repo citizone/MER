@@ -2,6 +2,7 @@ import {
 	Body,
 	Controller,
 	Get,
+	Headers,
 	Inject,
 	Param,
 	ParseUUIDPipe,
@@ -18,6 +19,7 @@ import type {
 } from "../../domain/customer-self-service";
 import { Up26SelfServiceService } from "../../application/up26-self-service.service";
 import { CUSTOMER_SELF_SERVICE_PERMISSION } from "./permission";
+import { resolveSessionUserId } from "./session-identity";
 
 interface AccountBody {
 	userId: string;
@@ -59,9 +61,12 @@ interface BookingBody {
 /**
  * Customer self-service API (CSS): the tenant admin manages
  * self-service accounts; customers act through their linked account.
- * Every customer-facing handler carries the caller's user id and the
- * service scopes the call to that account's CRM customer — the
- * customer id itself is never accepted from the client (CSS-01).
+ * Customer-facing handlers resolve the caller from the trusted
+ * `x-actor-id` session header whenever present (see
+ * session-identity.ts) and the service scopes the call to that
+ * account's CRM customer — the customer id itself is never accepted
+ * from the client (CSS-01). Admin `manage` handlers keep body
+ * `userId`/`customerId` as the target account being administered.
  */
 @Controller({ path: "orgs/:orgId/self-service", version: "1" })
 export class CustomerSelfServiceController {
@@ -77,10 +82,11 @@ export class CustomerSelfServiceController {
 	async createAccount(
 		@Param("orgId", new ParseUUIDPipe()) orgId: string,
 		@Body() body: AccountBody,
+		@Headers("x-actor-id") actorId?: string,
 	) {
 		return {
 			data: this.selfService.createAccount(orgId, body, {
-				actorId: body.actorId,
+				actorId: actorId?.trim() || body.actorId,
 			}),
 		};
 	}
@@ -112,11 +118,12 @@ export class CustomerSelfServiceController {
 	async setNotificationPreferences(
 		@Param("orgId", new ParseUUIDPipe()) orgId: string,
 		@Body() body: NotificationPreferencesBody,
+		@Headers("x-actor-id") actorId?: string,
 	) {
 		return {
 			data: this.selfService.setNotificationPreferences(
 				orgId,
-				body.userId,
+				resolveSessionUserId(actorId, body?.userId),
 				body.preferences ?? {},
 			),
 		};
@@ -128,10 +135,11 @@ export class CustomerSelfServiceController {
 		@Param("orgId", new ParseUUIDPipe()) orgId: string,
 		@Param("accountId", new ParseUUIDPipe()) accountId: string,
 		@Body() body: { actorId?: string },
+		@Headers("x-actor-id") actorId?: string,
 	) {
 		return {
 			data: this.selfService.deactivateAccount(orgId, accountId, {
-				actorId: body?.actorId,
+				actorId: actorId?.trim() || body?.actorId,
 			}),
 		};
 	}
@@ -141,6 +149,7 @@ export class CustomerSelfServiceController {
 	async listOwnOrders(
 		@Param("orgId", new ParseUUIDPipe()) orgId: string,
 		@Query("userId") userId: string,
+		@Headers("x-actor-id") actorId?: string,
 		@Query("source") source?: string,
 		@Query("page") page?: string,
 		@Query("pageSize") pageSize?: string,
@@ -148,7 +157,7 @@ export class CustomerSelfServiceController {
 		return {
 			data: this.selfService.listOwnOrders(
 				orgId,
-				userId,
+				resolveSessionUserId(actorId, userId),
 				{ source: source as SelfServiceOrderSource | undefined },
 				{ page, pageSize },
 			),
@@ -162,11 +171,12 @@ export class CustomerSelfServiceController {
 		@Param("source") source: string,
 		@Param("orderId", new ParseUUIDPipe()) orderId: string,
 		@Query("userId") userId: string,
+		@Headers("x-actor-id") actorId?: string,
 	) {
 		return {
 			data: this.selfService.getOwnOrder(
 				orgId,
-				userId,
+				resolveSessionUserId(actorId, userId),
 				source as SelfServiceOrderSource,
 				orderId,
 			),
@@ -180,11 +190,12 @@ export class CustomerSelfServiceController {
 		@Param("source") source: string,
 		@Param("orderId", new ParseUUIDPipe()) orderId: string,
 		@Query("userId") userId: string,
+		@Headers("x-actor-id") actorId?: string,
 	) {
 		return {
 			data: this.selfService.getOwnOrderTracking(
 				orgId,
-				userId,
+				resolveSessionUserId(actorId, userId),
 				source as SelfServiceOrderSource,
 				orderId,
 			),
@@ -196,14 +207,15 @@ export class CustomerSelfServiceController {
 	async createReturnRequest(
 		@Param("orgId", new ParseUUIDPipe()) orgId: string,
 		@Body() body: ReturnBody,
+		@Headers("x-actor-id") actorId?: string,
 	) {
 		return {
 			data: this.selfService.createReturnRequest(
 				orgId,
-				body.userId,
+				resolveSessionUserId(actorId, body?.userId),
 				body,
 				{
-					actorId: body.actorId,
+					actorId: actorId?.trim() || body.actorId,
 				},
 			),
 		};
@@ -214,14 +226,19 @@ export class CustomerSelfServiceController {
 	async listOwnReturnRequests(
 		@Param("orgId", new ParseUUIDPipe()) orgId: string,
 		@Query("userId") userId: string,
+		@Headers("x-actor-id") actorId?: string,
 		@Query("page") page?: string,
 		@Query("pageSize") pageSize?: string,
 	) {
 		return {
-			data: this.selfService.listOwnReturnRequests(orgId, userId, {
-				page,
-				pageSize,
-			}),
+			data: this.selfService.listOwnReturnRequests(
+				orgId,
+				resolveSessionUserId(actorId, userId),
+				{
+					page,
+					pageSize,
+				},
+			),
 		};
 	}
 
@@ -230,8 +247,14 @@ export class CustomerSelfServiceController {
 	async getOwnLoyalty(
 		@Param("orgId", new ParseUUIDPipe()) orgId: string,
 		@Query("userId") userId: string,
+		@Headers("x-actor-id") actorId?: string,
 	) {
-		return { data: this.selfService.getOwnLoyalty(orgId, userId) };
+		return {
+			data: this.selfService.getOwnLoyalty(
+				orgId,
+				resolveSessionUserId(actorId, userId),
+			),
+		};
 	}
 
 	@Get("warranty")
@@ -239,9 +262,16 @@ export class CustomerSelfServiceController {
 	async getOwnWarranty(
 		@Param("orgId", new ParseUUIDPipe()) orgId: string,
 		@Query("userId") userId: string,
+		@Headers("x-actor-id") actorId?: string,
 		@Query("serial") serial?: string,
 	) {
-		return { data: this.selfService.getOwnWarranty(orgId, userId, serial) };
+		return {
+			data: this.selfService.getOwnWarranty(
+				orgId,
+				resolveSessionUserId(actorId, userId),
+				serial,
+			),
+		};
 	}
 
 	@Post("bookings")
@@ -249,11 +279,17 @@ export class CustomerSelfServiceController {
 	async createOwnBooking(
 		@Param("orgId", new ParseUUIDPipe()) orgId: string,
 		@Body() body: BookingBody,
+		@Headers("x-actor-id") actorId?: string,
 	) {
 		return {
-			data: this.selfService.createOwnBooking(orgId, body.userId, body, {
-				actorId: body.actorId,
-			}),
+			data: this.selfService.createOwnBooking(
+				orgId,
+				resolveSessionUserId(actorId, body?.userId),
+				body,
+				{
+					actorId: actorId?.trim() || body.actorId,
+				},
+			),
 		};
 	}
 
@@ -262,14 +298,19 @@ export class CustomerSelfServiceController {
 	async listOwnBookings(
 		@Param("orgId", new ParseUUIDPipe()) orgId: string,
 		@Query("userId") userId: string,
+		@Headers("x-actor-id") actorId?: string,
 		@Query("page") page?: string,
 		@Query("pageSize") pageSize?: string,
 	) {
 		return {
-			data: this.selfService.listOwnBookings(orgId, userId, {
-				page,
-				pageSize,
-			}),
+			data: this.selfService.listOwnBookings(
+				orgId,
+				resolveSessionUserId(actorId, userId),
+				{
+					page,
+					pageSize,
+				},
+			),
 		};
 	}
 
@@ -280,8 +321,14 @@ export class CustomerSelfServiceController {
 	async portalSummary(
 		@Param("orgId", new ParseUUIDPipe()) orgId: string,
 		@Query("userId") userId: string,
+		@Headers("x-actor-id") actorId?: string,
 	) {
-		return { data: this.up26.portalSummary(orgId, userId) };
+		return {
+			data: this.up26.portalSummary(
+				orgId,
+				resolveSessionUserId(actorId, userId),
+			),
+		};
 	}
 
 	@Post("orders/:source/:orderId/reorder")
@@ -291,11 +338,12 @@ export class CustomerSelfServiceController {
 		@Param("source") source: string,
 		@Param("orderId", new ParseUUIDPipe()) orderId: string,
 		@Body() body: { userId: string },
+		@Headers("x-actor-id") actorId?: string,
 	) {
 		return {
 			data: this.up26.createReorder(
 				orgId,
-				body.userId,
+				resolveSessionUserId(actorId, body?.userId),
 				source as SelfServiceOrderSource,
 				orderId,
 			),
@@ -307,8 +355,14 @@ export class CustomerSelfServiceController {
 	async listReorders(
 		@Param("orgId", new ParseUUIDPipe()) orgId: string,
 		@Query("userId") userId: string,
+		@Headers("x-actor-id") actorId?: string,
 	) {
-		return { data: this.up26.listReorders(orgId, userId) };
+		return {
+			data: this.up26.listReorders(
+				orgId,
+				resolveSessionUserId(actorId, userId),
+			),
+		};
 	}
 
 	@Post("reorders/:reorderId/confirm")
@@ -317,11 +371,17 @@ export class CustomerSelfServiceController {
 		@Param("orgId", new ParseUUIDPipe()) orgId: string,
 		@Param("reorderId", new ParseUUIDPipe()) reorderId: string,
 		@Body() body: { userId: string; actorId?: string },
+		@Headers("x-actor-id") actorId?: string,
 	) {
 		return {
-			data: this.up26.confirmReorder(orgId, body.userId, reorderId, {
-				actorId: body.actorId,
-			}),
+			data: this.up26.confirmReorder(
+				orgId,
+				resolveSessionUserId(actorId, body?.userId),
+				reorderId,
+				{
+					actorId: actorId?.trim() || body.actorId,
+				},
+			),
 		};
 	}
 
@@ -330,8 +390,14 @@ export class CustomerSelfServiceController {
 	async getWallet(
 		@Param("orgId", new ParseUUIDPipe()) orgId: string,
 		@Query("userId") userId: string,
+		@Headers("x-actor-id") actorId?: string,
 	) {
-		return { data: this.up26.getWallet(orgId, userId) };
+		return {
+			data: this.up26.getWallet(
+				orgId,
+				resolveSessionUserId(actorId, userId),
+			),
+		};
 	}
 
 	@Post("wallet/balances")
@@ -352,9 +418,15 @@ export class CustomerSelfServiceController {
 		body: Parameters<Up26SelfServiceService["useBenefit"]>[3] & {
 			userId: string;
 		},
+		@Headers("x-actor-id") actorId?: string,
 	) {
 		return {
-			data: this.up26.useBenefit(orgId, body.userId, balanceId, body),
+			data: this.up26.useBenefit(
+				orgId,
+				resolveSessionUserId(actorId, body?.userId),
+				balanceId,
+				body,
+			),
 		};
 	}
 }

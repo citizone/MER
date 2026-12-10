@@ -282,7 +282,7 @@ const SettingsView = () => {
                     <Badge color={d.verificationStatus === "verified" ? "success" : d.verificationStatus === "failed" ? "danger" : "warning"}>
                       {d.verificationStatus}
                     </Badge>
-                    <div className="text-muted fs-12">{d.verificationToken}</div>
+                    {d.verificationToken ? <div className="text-muted fs-12">TXT: {d.verificationToken} (chỉ hiện một lần, lưu lại ngay)</div> : d.verificationStatus !== "verified" ? <div className="text-muted fs-12">Thêm bản ghi TXT xác minh rồi bấm xác thực; mất token thì cấp lại.</div> : null}
                   </td>
                   <td className="fs-12">{d.extraDisallow.join(", ") || "—"}</td>
                 </tr>

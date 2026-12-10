@@ -2,6 +2,7 @@ import {
     Body,
     Controller,
     Get,
+    Headers,
     Inject,
     Param,
     ParseUUIDPipe,
@@ -19,6 +20,7 @@ import type {
     PaymentMethod,
 } from "../../domain/finance-receivables";
 import { FINANCE_RECEIVABLES_PERMISSION } from "./permission";
+import { requireSessionActor } from "../../../../../../shared/session-actor";
 
 interface CreateDocumentBody {
     sourceType: string;
@@ -140,11 +142,12 @@ export class FinanceReceivablesController {
     @SetMetadata(FINANCE_RECEIVABLES_PERMISSION, "finance-receivables.manage")
     async recordPayment(
         @Param("orgId", new ParseUUIDPipe()) orgId: string,
+        @Headers("x-actor-id") actorHeader: string | undefined,
         @Body() body: PaymentBody,
     ) {
         return {
             data: this.finance.recordPayment(orgId, body, {
-                actorId: body.actorId,
+                actorId: requireSessionActor(actorHeader),
             }),
         };
     }
@@ -402,11 +405,12 @@ export class FinanceReceivablesController {
     async approveInstallmentContract(
         @Param("orgId", new ParseUUIDPipe()) orgId: string,
         @Param("contractId", new ParseUUIDPipe()) contractId: string,
+        @Headers("x-actor-id") actorHeader: string | undefined,
         @Body() body: { actorId?: string },
     ) {
         return {
             data: this.finance.decideInstallmentContract(orgId, contractId, "approve", {
-                actorId: body?.actorId,
+                actorId: requireSessionActor(actorHeader),
             }),
         };
     }
@@ -416,11 +420,12 @@ export class FinanceReceivablesController {
     async rejectInstallmentContract(
         @Param("orgId", new ParseUUIDPipe()) orgId: string,
         @Param("contractId", new ParseUUIDPipe()) contractId: string,
+        @Headers("x-actor-id") actorHeader: string | undefined,
         @Body() body: { actorId?: string },
     ) {
         return {
             data: this.finance.decideInstallmentContract(orgId, contractId, "reject", {
-                actorId: body?.actorId,
+                actorId: requireSessionActor(actorHeader),
             }),
         };
     }

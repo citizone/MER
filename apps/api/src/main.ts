@@ -9,6 +9,8 @@ import {
 import { AppModule } from "./app.module";
 import { buildCorsOptions } from "./cors-options";
 import {
+	FixedWindowRateLimiter,
+	PostgresRateLimiter,
 	createJsonBodyMiddleware,
 	createRateLimitMiddleware,
 	createRequestContextMiddleware,
@@ -29,8 +31,28 @@ async function bootstrap() {
 	// Order matters: request id + security headers first (every
 	// response carries them, errors included), then the public/auth
 	// rate limit, then bounded JSON parsing ahead of routing.
+	// The database handle is resolved before middleware registration
+	// so the rate limiter can count in Postgres, shared across every
+	// API instance (migration 010). API_RATE_LIMIT_SHARED_STORE=false
+	// pins counting to this process; if Postgres is unreachable at
+	// request time the limiter falls back to in-process counting and
+	// logs a warning instead of blocking traffic.
+	const db = await app.get(DATABASE);
+	const rateLimiter = hardening.rateLimitSharedStore
+		? new PostgresRateLimiter(
+				db,
+				hardening.rateLimitMax,
+				hardening.rateLimitWindowMs,
+			)
+		: new FixedWindowRateLimiter(
+				hardening.rateLimitMax,
+				hardening.rateLimitWindowMs,
+			);
+	console.log(
+		`rate limit store: ${hardening.rateLimitSharedStore ? "postgres (shared)" : "in-process"}`,
+	);
 	app.use(createRequestContextMiddleware(hardening));
-	app.use(createRateLimitMiddleware(hardening));
+	app.use(createRateLimitMiddleware(hardening, rateLimiter));
 	app.use(createJsonBodyMiddleware(hardening));
 	app.setGlobalPrefix("api");
 	// CORS (ARCH-20): env-driven allowlist — apex + admin subdomain by
@@ -58,7 +80,6 @@ async function bootstrap() {
 	// debounced hash-diff loop (see backend-platform store-snapshots).
 	// This is what makes module data real and durable instead of
 	// process-memory only.
-	const db = await app.get(DATABASE);
 	const { registered, hydrated } = await initializePersistentStores(db);
 	console.log(
 		`store snapshots: ${hydrated}/${registered} stores hydrated from database`,

@@ -443,3 +443,176 @@ test("filter: HttpException 5xx is masked as INTERNAL_ERROR and logged", () => {
 		console.error = original;
 	}
 });
+
+// ── Shared Postgres rate-limit store (migration 010) ────────────────
+
+import { readFileSync } from "node:fs";
+import { PostgresRateLimiter } from "../../apps/api/src/http-hardening";
+
+/**
+ * In-memory stand-in for Postgres that honours the exact statements
+ * PostgresRateLimiter issues: the atomic upsert increments and
+ * returns hit_count; the prune deletes expired windows. Two limiter
+ * instances sharing one FakeDb simulate two API instances.
+ */
+class FakeRateLimitDb {
+	readonly buckets = new Map<string, { count: number; resetAt: number }>();
+	readonly statements: string[] = [];
+	failWith: Error | null = null;
+
+	async query(sql: string, parameters: unknown[] = []): Promise<unknown> {
+		this.statements.push(sql);
+		if (this.failWith) throw this.failWith;
+		if (sql.includes("INSERT INTO mer_rate_limit_buckets")) {
+			assert.match(sql, /ON CONFLICT \(bucket_key, window_start\)/);
+			assert.match(
+				sql,
+				/hit_count = mer_rate_limit_buckets\.hit_count \+ 1/,
+			);
+			assert.match(sql, /RETURNING hit_count/);
+			const [bucketKey, windowStart, resetAt] = parameters as [
+				string,
+				number,
+				number,
+			];
+			// Key is a SHA-256 hash — never a plaintext client IP.
+			assert.match(bucketKey, /^[0-9a-f]{64}$/);
+			const id = `${bucketKey}:${windowStart}`;
+			const bucket = this.buckets.get(id) ?? { count: 0, resetAt };
+			bucket.count += 1;
+			this.buckets.set(id, bucket);
+			// Postgres returns bigint as string through pg.
+			return [{ hit_count: String(bucket.count) }];
+		}
+		if (sql.includes("DELETE FROM mer_rate_limit_buckets")) {
+			const [before] = parameters as [number];
+			for (const [id, bucket] of this.buckets) {
+				if (bucket.resetAt < before) this.buckets.delete(id);
+			}
+			return [];
+		}
+		throw new Error(`unexpected SQL: ${sql}`);
+	}
+}
+
+test("shared rate limit: two instances count against one Postgres window", async () => {
+	const db = new FakeRateLimitDb();
+	let now = 1_700_000_000_000;
+	const instanceA = new PostgresRateLimiter(db, 3, 60_000, {
+		now: () => now,
+	});
+	const instanceB = new PostgresRateLimiter(db, 3, 60_000, {
+		now: () => now,
+	});
+	const key = "auth:203.0.113.9";
+	assert.equal(await instanceA.hit(key), null);
+	assert.equal(await instanceB.hit(key), null);
+	assert.equal(await instanceA.hit(key), null);
+	// Fourth hit across the fleet exceeds the shared allowance of 3.
+	const retryAfter = await instanceB.hit(key);
+	assert.ok(retryAfter !== null && retryAfter >= 1 && retryAfter <= 60);
+	// A different client has its own bucket.
+	assert.equal(await instanceA.hit("auth:198.51.100.2"), null);
+	// Next window resets the count.
+	now += 60_000;
+	assert.equal(await instanceB.hit(key), null);
+	// Expired windows are pruned opportunistically.
+	now += 120_000;
+	assert.equal(await instanceA.hit(key), null);
+	await new Promise((resolve) => setImmediate(resolve));
+	assert.ok(
+		db.statements.some((sql) =>
+			sql.includes("DELETE FROM mer_rate_limit_buckets"),
+		),
+	);
+	for (const bucket of db.buckets.values()) {
+		assert.ok(bucket.resetAt > now - 60_000);
+	}
+});
+
+test("shared rate limit: Postgres outage falls back in-process and warns, never blocks", async () => {
+	const db = new FakeRateLimitDb();
+	db.failWith = new Error("connect ECONNREFUSED db:5432");
+	const warnings: unknown[][] = [];
+	let now = 1_700_000_000_000;
+	const limiter = new PostgresRateLimiter(db, 2, 60_000, {
+		now: () => now,
+		logger: { warn: (...args: unknown[]) => warnings.push(args) },
+	});
+	const key = "public:203.0.113.9";
+	assert.equal(await limiter.hit(key), null);
+	assert.equal(await limiter.hit(key), null);
+	// Fallback still enforces the limit locally.
+	assert.ok((await limiter.hit(key)) !== null);
+	// The outage is not silent, but warnings are throttled.
+	assert.equal(warnings.length, 1);
+	assert.match(String(warnings[0]?.[0]), /shared Postgres store unavailable/);
+	now += 61_000;
+	assert.equal(await limiter.hit(key), null);
+	assert.equal(warnings.length, 2);
+	// Recovery: shared counting resumes without restart.
+	db.failWith = null;
+	assert.equal(await limiter.hit("public:198.51.100.7"), null);
+	assert.equal(db.buckets.size, 1);
+});
+
+test("shared rate limit: middleware answers 429 from the Postgres store", async () => {
+	const db = new FakeRateLimitDb();
+	const config = resolveHttpHardeningConfig({
+		API_RATE_LIMIT_MAX: "1",
+		API_RATE_LIMIT_WINDOW_MS: "60000",
+		DATABASE_URL: "postgres://example.invalid/mer",
+	});
+	assert.equal(config.rateLimitSharedStore, true);
+	assert.equal(
+		resolveHttpHardeningConfig({
+			DATABASE_URL: "postgres://example.invalid/mer",
+			API_RATE_LIMIT_SHARED_STORE: "false",
+		}).rateLimitSharedStore,
+		false,
+	);
+	assert.equal(resolveHttpHardeningConfig({}).rateLimitSharedStore, false);
+
+	const middleware = createRateLimitMiddleware(
+		config,
+		new PostgresRateLimiter(
+			db,
+			config.rateLimitMax,
+			config.rateLimitWindowMs,
+		),
+	);
+	const makeReq = () =>
+		mockRequest({
+			method: "POST",
+			url: "/api/v1/orgs/x/user-accounts/auth/verify-credentials",
+			ip: "203.0.113.9",
+		});
+	let passed = 0;
+	middleware(makeReq() as never, mockResponse() as never, () => passed++);
+	await new Promise((resolve) => setImmediate(resolve));
+	const blockedRes = mockResponse();
+	middleware(makeReq() as never, blockedRes as never, () => passed++);
+	await new Promise((resolve) => setImmediate(resolve));
+	assert.equal(passed, 1);
+	assert.equal(blockedRes.statusCode, 429);
+	assert.ok(Number(blockedRes.headers.get("retry-after")) >= 1);
+	assert.equal(
+		(blockedRes.body as { error: { code: string } }).error.code,
+		"RATE_LIMITED",
+	);
+});
+
+test("migration 010: idempotent table + primary key + reset_at index", () => {
+	const sql = readFileSync(
+		join(__dirname, "../../database/migrations/010-rate-limit.sql"),
+		"utf8",
+	);
+	assert.match(sql, /CREATE TABLE IF NOT EXISTS mer_rate_limit_buckets/);
+	assert.match(sql, /PRIMARY KEY \(bucket_key, window_start\)/);
+	assert.match(sql, /hit_count bigint NOT NULL/);
+	assert.match(
+		sql,
+		/CREATE INDEX IF NOT EXISTS mer_rate_limit_buckets_reset_at_idx/,
+	);
+	assert.match(sql, /ON mer_rate_limit_buckets \(reset_at\)/);
+});

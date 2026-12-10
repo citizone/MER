@@ -2,6 +2,7 @@ import {
 	Body,
 	Controller,
 	Get,
+	Headers,
 	Inject,
 	Param,
 	ParseUUIDPipe,
@@ -16,6 +17,7 @@ import type {
 	SupplierDocumentKind,
 } from "../../domain/supplier-portal";
 import { SUPPLIER_PORTAL_PERMISSION } from "./permission";
+import { resolveSessionUserId } from "./session-identity";
 
 interface AccountBody {
 	userId: string;
@@ -61,10 +63,13 @@ interface DocumentBody {
 
 /**
  * Supplier portal API (SUP): the tenant admin manages portal
- * accounts; supplier users act through their linked account. Every
- * supplier-facing handler carries the caller's user id and the
- * service scopes the call to that account's supplier — the supplier
- * id itself is never accepted from the client (SUP-01).
+ * accounts; supplier users act through their linked account.
+ * Supplier-facing handlers resolve the caller from the trusted
+ * `x-actor-id` session header whenever present (see
+ * session-identity.ts); the service derives the supplier from that
+ * user's linked account, so a client-sent supplierId can never widen
+ * the scope (SUP-01). Admin `manage` handlers keep body
+ * `userId`/`supplierId` as the target being administered.
  */
 @Controller({ path: "orgs/:orgId/supplier-portal", version: "1" })
 export class SupplierPortalController {
@@ -78,10 +83,11 @@ export class SupplierPortalController {
 	async createAccount(
 		@Param("orgId", new ParseUUIDPipe()) orgId: string,
 		@Body() body: AccountBody,
+		@Headers("x-actor-id") actorId?: string,
 	) {
 		return {
 			data: this.portal.createAccount(orgId, body, {
-				actorId: body.actorId,
+				actorId: actorId?.trim() || body.actorId,
 			}),
 		};
 	}
@@ -114,10 +120,11 @@ export class SupplierPortalController {
 		@Param("orgId", new ParseUUIDPipe()) orgId: string,
 		@Param("accountId", new ParseUUIDPipe()) accountId: string,
 		@Body() body: { actorId?: string },
+		@Headers("x-actor-id") actorId?: string,
 	) {
 		return {
 			data: this.portal.deactivateAccount(orgId, accountId, {
-				actorId: body?.actorId,
+				actorId: actorId?.trim() || body?.actorId,
 			}),
 		};
 	}
@@ -127,6 +134,7 @@ export class SupplierPortalController {
 	async listOwnPurchaseOrders(
 		@Param("orgId", new ParseUUIDPipe()) orgId: string,
 		@Query("userId") userId: string,
+		@Headers("x-actor-id") actorId?: string,
 		@Query("status") status?: string,
 		@Query("page") page?: string,
 		@Query("pageSize") pageSize?: string,
@@ -134,7 +142,7 @@ export class SupplierPortalController {
 		return {
 			data: this.portal.listOwnPurchaseOrders(
 				orgId,
-				userId,
+				resolveSessionUserId(actorId, userId),
 				{
 					status: status as
 						| "approved"
@@ -153,15 +161,16 @@ export class SupplierPortalController {
 		@Param("orgId", new ParseUUIDPipe()) orgId: string,
 		@Param("orderId", new ParseUUIDPipe()) orderId: string,
 		@Body() body: ConfirmBody,
+		@Headers("x-actor-id") actorId?: string,
 	) {
 		return {
 			data: this.portal.confirmPurchaseOrder(
 				orgId,
-				body.userId,
+				resolveSessionUserId(actorId, body?.userId),
 				orderId,
 				body,
 				{
-					actorId: body.actorId,
+					actorId: actorId?.trim() || body.actorId,
 				},
 			),
 		};
@@ -172,11 +181,17 @@ export class SupplierPortalController {
 	async createAsn(
 		@Param("orgId", new ParseUUIDPipe()) orgId: string,
 		@Body() body: AsnBody,
+		@Headers("x-actor-id") actorId?: string,
 	) {
 		return {
-			data: this.portal.createAsn(orgId, body.userId, body, {
-				actorId: body.actorId,
-			}),
+			data: this.portal.createAsn(
+				orgId,
+				resolveSessionUserId(actorId, body?.userId),
+				body,
+				{
+					actorId: actorId?.trim() || body.actorId,
+				},
+			),
 		};
 	}
 
@@ -185,6 +200,7 @@ export class SupplierPortalController {
 	async listOwnAsns(
 		@Param("orgId", new ParseUUIDPipe()) orgId: string,
 		@Query("userId") userId: string,
+		@Headers("x-actor-id") actorId?: string,
 		@Query("purchaseOrderId") purchaseOrderId?: string,
 		@Query("page") page?: string,
 		@Query("pageSize") pageSize?: string,
@@ -192,7 +208,7 @@ export class SupplierPortalController {
 		return {
 			data: this.portal.listOwnAsns(
 				orgId,
-				userId,
+				resolveSessionUserId(actorId, userId),
 				{ purchaseOrderId },
 				{ page, pageSize },
 			),
@@ -204,6 +220,7 @@ export class SupplierPortalController {
 	async listOwnConfirmations(
 		@Param("orgId", new ParseUUIDPipe()) orgId: string,
 		@Query("userId") userId: string,
+		@Headers("x-actor-id") actorId?: string,
 		@Query("purchaseOrderId") purchaseOrderId?: string,
 		@Query("page") page?: string,
 		@Query("pageSize") pageSize?: string,
@@ -211,7 +228,7 @@ export class SupplierPortalController {
 		return {
 			data: this.portal.listOwnConfirmations(
 				orgId,
-				userId,
+				resolveSessionUserId(actorId, userId),
 				{ purchaseOrderId },
 				{ page, pageSize },
 			),
@@ -223,11 +240,17 @@ export class SupplierPortalController {
 	async uploadDocument(
 		@Param("orgId", new ParseUUIDPipe()) orgId: string,
 		@Body() body: DocumentBody,
+		@Headers("x-actor-id") actorId?: string,
 	) {
 		return {
-			data: this.portal.uploadDocument(orgId, body.userId, body, {
-				actorId: body.actorId,
-			}),
+			data: this.portal.uploadDocument(
+				orgId,
+				resolveSessionUserId(actorId, body?.userId),
+				body,
+				{
+					actorId: actorId?.trim() || body.actorId,
+				},
+			),
 		};
 	}
 
@@ -236,6 +259,7 @@ export class SupplierPortalController {
 	async listDocuments(
 		@Param("orgId", new ParseUUIDPipe()) orgId: string,
 		@Query("userId") userId?: string,
+		@Headers("x-actor-id") actorId?: string,
 		@Query("supplierId") supplierId?: string,
 		@Query("purchaseOrderId") purchaseOrderId?: string,
 		@Query("status") status?: string,
@@ -245,7 +269,7 @@ export class SupplierPortalController {
 		return {
 			data: this.portal.listDocuments(
 				orgId,
-				{ userId, supplierId },
+				{ userId: resolveSessionUserId(actorId, userId), supplierId },
 				{ purchaseOrderId, status },
 				{ page, pageSize },
 			),
@@ -263,10 +287,11 @@ export class SupplierPortalController {
 			note?: string;
 			actorId?: string;
 		},
+		@Headers("x-actor-id") actorId?: string,
 	) {
 		return {
 			data: this.portal.updateDocumentStatus(orgId, documentId, body, {
-				actorId: body.actorId,
+				actorId: actorId?.trim() || body.actorId,
 			}),
 		};
 	}
@@ -276,8 +301,14 @@ export class SupplierPortalController {
 	async getOwnPayables(
 		@Param("orgId", new ParseUUIDPipe()) orgId: string,
 		@Query("userId") userId: string,
+		@Headers("x-actor-id") actorId?: string,
 	) {
-		return { data: this.portal.getOwnPayables(orgId, userId) };
+		return {
+			data: this.portal.getOwnPayables(
+				orgId,
+				resolveSessionUserId(actorId, userId),
+			),
+		};
 	}
 
 	@Get("notifications")
@@ -285,28 +316,49 @@ export class SupplierPortalController {
 	async listOwnNotifications(
 		@Param("orgId", new ParseUUIDPipe()) orgId: string,
 		@Query("userId") userId: string,
+		@Headers("x-actor-id") actorId?: string,
 		@Query("page") page?: string,
 		@Query("pageSize") pageSize?: string,
 	) {
 		return {
-			data: this.portal.listOwnNotifications(orgId, userId, {
-				page,
-				pageSize,
-			}),
+			data: this.portal.listOwnNotifications(
+				orgId,
+				resolveSessionUserId(actorId, userId),
+				{
+					page,
+					pageSize,
+				},
+			),
 		};
 	}
 
 	@Get("payment-schedule")
 	@SetMetadata(SUPPLIER_PORTAL_PERMISSION, "supplier.read")
-	async paymentSchedule(@Param("orgId", new ParseUUIDPipe()) orgId: string,
-		@Query("userId") userId: string) {
-		return { data: this.portal.getPaymentSchedule(orgId, userId) };
+	async paymentSchedule(
+		@Param("orgId", new ParseUUIDPipe()) orgId: string,
+		@Query("userId") userId: string,
+		@Headers("x-actor-id") actorId?: string,
+	) {
+		return {
+			data: this.portal.getPaymentSchedule(
+				orgId,
+				resolveSessionUserId(actorId, userId),
+			),
+		};
 	}
 
 	@Get("scorecard")
 	@SetMetadata(SUPPLIER_PORTAL_PERMISSION, "supplier.read")
-	async scorecard(@Param("orgId", new ParseUUIDPipe()) orgId: string,
-		@Query("userId") userId: string) {
-		return { data: this.portal.getSupplierScorecard(orgId, userId) };
+	async scorecard(
+		@Param("orgId", new ParseUUIDPipe()) orgId: string,
+		@Query("userId") userId: string,
+		@Headers("x-actor-id") actorId?: string,
+	) {
+		return {
+			data: this.portal.getSupplierScorecard(
+				orgId,
+				resolveSessionUserId(actorId, userId),
+			),
+		};
 	}
 }

@@ -1,5 +1,12 @@
 export { PlatformSeoModule } from "./platform-seo.module";
-export { PlatformSeoService } from "./application/platform-seo.service";
+export {
+	PlatformSeoService,
+	type PlatformSeoServiceOptions,
+} from "./application/platform-seo.service";
+export {
+	defaultDnsTxtResolver,
+	type DnsTxtResolver,
+} from "./application/dns-txt-resolver";
 export {
   InMemoryPlatformSeoStore,
   type PlatformSeoStore,

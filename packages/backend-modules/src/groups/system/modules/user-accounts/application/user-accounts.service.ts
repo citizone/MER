@@ -137,6 +137,19 @@ export class UserAccountsService {
 	>();
 
 	/**
+	 * Failed MFA challenge attempts per account. The challenge route
+	 * is public (pre-auth), so without a counter a caller who knows
+	 * an accountId could brute-force TOTP/recovery codes at the
+	 * IP rate limit. Five failures lock challenges for 15 minutes;
+	 * success clears the counter. In-memory per instance, like the
+	 * login proofs above.
+	 */
+	private readonly mfaFailures = new Map<
+		string,
+		{ count: number; lockedUntil: number }
+	>();
+
+	/**
 	 * Throwaway credential used to keep verification timing uniform
 	 * when the account does not exist or has no password (USR-09):
 	 * every attempt pays one scrypt verification, so response timing
@@ -1011,7 +1024,11 @@ export class UserAccountsService {
 			secretCiphertext = encryptTotpSecret(secret, account.id);
 		} catch (error) {
 			if (error instanceof MfaSecretKeyError) {
-				throw new ApiError("MFA_SECRET_KEY_NOT_CONFIGURED", error.message, 500);
+				throw new ApiError(
+					"MFA_SECRET_KEY_NOT_CONFIGURED",
+					error.message,
+					500,
+				);
 			}
 			throw error;
 		}
@@ -1035,7 +1052,10 @@ export class UserAccountsService {
 		code: string,
 	): { recoveryCodes: string[] } {
 		const account = this.requireAccount(tenantId, accountId);
-		const secret = decryptTotpSecret(account.mfa.secretCiphertext, account.id);
+		const secret = decryptTotpSecret(
+			account.mfa.secretCiphertext,
+			account.id,
+		);
 		if (!secret || !verifyTotp(secret, code, this.now())) {
 			throw new ApiError(
 				"MFA_CODE_INVALID",
@@ -1062,8 +1082,17 @@ export class UserAccountsService {
 	): boolean {
 		const account = this.requireAccount(tenantId, accountId);
 		if (!account.mfa.enabled) return false;
-		const secret = decryptTotpSecret(account.mfa.secretCiphertext, account.id);
-		if (secret && verifyTotp(secret, code, this.now())) return true;
+		const failureKey = `${account.tenantId}:${account.id}`;
+		const failures = this.mfaFailures.get(failureKey);
+		if (failures && failures.lockedUntil > this.now()) return false;
+		const secret = decryptTotpSecret(
+			account.mfa.secretCiphertext,
+			account.id,
+		);
+		if (secret && verifyTotp(secret, code, this.now())) {
+			this.mfaFailures.delete(failureKey);
+			return true;
+		}
 		const recoveryHash = hashRecoveryCode(code);
 		const index = account.mfa.recoveryCodeHashes.indexOf(recoveryHash);
 		if (index >= 0) {
@@ -1072,8 +1101,20 @@ export class UserAccountsService {
 			account.updatedAt = this.now();
 			this.store.saveAccount(account);
 			this.emit(account.id, "user-account.mfa_recovery_used", account);
+			this.mfaFailures.delete(failureKey);
 			return true;
 		}
+		const count = (failures?.count ?? 0) + 1;
+		if (this.mfaFailures.size > 10_000) {
+			for (const [key, entry] of this.mfaFailures) {
+				if (entry.lockedUntil <= this.now())
+					this.mfaFailures.delete(key);
+			}
+		}
+		this.mfaFailures.set(failureKey, {
+			count,
+			lockedUntil: count >= 5 ? this.now() + 15 * 60_000 : 0,
+		});
 		return false;
 	}
 
@@ -1122,12 +1163,19 @@ export class UserAccountsService {
 	resetMfaByEmail(
 		email: string,
 		options: { tenantId?: string; actorId?: string } = {},
-	): { accountId: string; tenantId: string; email: string; changed: boolean } {
+	): {
+		accountId: string;
+		tenantId: string;
+		email: string;
+		changed: boolean;
+	} {
 		const normalized = normalizeEmail(email);
 		let matches = this.store.findAccountsByEmail(normalized);
 		if (options.tenantId) {
 			const tenantId = options.tenantId.toLowerCase();
-			matches = matches.filter((account) => account.tenantId === tenantId);
+			matches = matches.filter(
+				(account) => account.tenantId === tenantId,
+			);
 		}
 		if (matches.length === 0) {
 			throw new ApiError(
@@ -1190,7 +1238,8 @@ export class UserAccountsService {
 			tenantId: account.tenantId,
 			accountId: account.id,
 			deviceLabel:
-				typeof input?.deviceLabel === "string" && input.deviceLabel.trim()
+				typeof input?.deviceLabel === "string" &&
+				input.deviceLabel.trim()
 					? input.deviceLabel.trim().slice(0, 120)
 					: "unknown device",
 			trustedDevice: input.trustedDevice === true,

@@ -2,6 +2,7 @@ import {
 	Body,
 	Controller,
 	Get,
+	Headers,
 	Inject,
 	Param,
 	ParseUUIDPipe,
@@ -12,6 +13,7 @@ import {
 } from "@nestjs/common";
 import { ExecutiveWorkspaceService } from "../../application/executive-workspace.service";
 import { EXECUTIVE_WORKSPACE_PERMISSION } from "./permission";
+import { requireSessionActor } from "../../../../../../shared/session-actor";
 
 interface ActorBody {
 	actorId?: string;
@@ -131,6 +133,7 @@ export class ExecutiveWorkspaceController {
 	async decideApproval(
 		@Param("orgId", new ParseUUIDPipe()) orgId: string,
 		@Param("workflowId", new ParseUUIDPipe()) workflowId: string,
+		@Headers("x-actor-id") actorHeader: string | undefined,
 		@Body()
 		body: {
 			decision: "approved" | "rejected";
@@ -139,7 +142,7 @@ export class ExecutiveWorkspaceController {
 	) {
 		return {
 			data: this.executive.decideApproval(orgId, workflowId, body, {
-				actorId: body.actorId,
+				actorId: requireSessionActor(actorHeader),
 			}),
 		};
 	}
@@ -160,22 +163,31 @@ export class ExecutiveWorkspaceController {
 
 	@Get("digest")
 	@SetMetadata(EXECUTIVE_WORKSPACE_PERMISSION, "executive.read")
-	async digest(@Param("orgId", new ParseUUIDPipe()) orgId: string,
-		@Query("cycleId") cycleId?: string) {
+	async digest(
+		@Param("orgId", new ParseUUIDPipe()) orgId: string,
+		@Query("cycleId") cycleId?: string,
+	) {
 		return { data: this.executive.getExecutiveDigest(orgId, { cycleId }) };
 	}
 
 	@Post("ask")
 	@SetMetadata(EXECUTIVE_WORKSPACE_PERMISSION, "executive.read")
-	async ask(@Param("orgId", new ParseUUIDPipe()) orgId: string,
-		@Body() body: { question: string; cycleId?: string }) {
+	async ask(
+		@Param("orgId", new ParseUUIDPipe()) orgId: string,
+		@Body() body: { question: string; cycleId?: string },
+	) {
 		return { data: this.executive.askMetrics(orgId, body) };
 	}
 
 	@Get("prioritized-inbox")
 	@SetMetadata(EXECUTIVE_WORKSPACE_PERMISSION, "executive.read")
-	async prioritizedInbox(@Param("orgId", new ParseUUIDPipe()) orgId: string,
-		@Query("actorId") actorId?: string, @Query("role") role?: string) {
-		return { data: this.executive.prioritizedInbox(orgId, { actorId, role }) };
+	async prioritizedInbox(
+		@Param("orgId", new ParseUUIDPipe()) orgId: string,
+		@Query("actorId") actorId?: string,
+		@Query("role") role?: string,
+	) {
+		return {
+			data: this.executive.prioritizedInbox(orgId, { actorId, role }),
+		};
 	}
 }

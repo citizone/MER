@@ -236,7 +236,7 @@ export class PlatformSeoVisibilityService {
 	/** The WebSite + SearchAction JSON-LD rendered for the storefront. */
 	searchboxSchema(tenantId: string) {
 		const config = this.getSearchboxConfig(tenantId);
-		const domain = this.platformSeo.primaryDomain(tenantId);
+		const domain = this.platformSeo.verifiedSeoDomain(tenantId);
 		const settings = this.platformSeo.getSettings(tenantId);
 		const jsonLd = buildSearchActionJsonLd({
 			siteName: settings.siteName,
@@ -461,7 +461,7 @@ export class PlatformSeoVisibilityService {
 	/** Per-branch LocalBusiness JSON-LD, registry-validated. */
 	branchSchema(tenantId: string, branchId: string) {
 		const branch = this.getBranch(tenantId, branchId);
-		const domain = this.platformSeo.primaryDomain(tenantId);
+		const domain = this.platformSeo.verifiedSeoDomain(tenantId);
 		const jsonLd = buildBranchJsonLd(branch, domain);
 		const validationResult = this.platformSeo.validateSchema(
 			tenantId,

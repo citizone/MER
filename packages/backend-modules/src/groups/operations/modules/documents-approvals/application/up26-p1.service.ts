@@ -192,7 +192,15 @@ export class DocumentsUp26Service {
 				"Lô ký số đã kết thúc",
 				409,
 			);
+		if (input.results !== undefined && !Array.isArray(input.results)) {
+			throw new ApiError(
+				"SIGNING_RESULTS_INVALID",
+				"Kết quả ký số phải là một danh sách",
+				400,
+			);
+		}
 		for (const result of input.results ?? []) {
+			if (!result || typeof result !== "object") continue;
 			const item = batch.items.find(
 				(entry) => entry.documentId === result.documentId,
 			);

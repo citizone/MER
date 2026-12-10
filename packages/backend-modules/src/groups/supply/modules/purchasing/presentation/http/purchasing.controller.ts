@@ -2,6 +2,7 @@ import {
 	Body,
 	Controller,
 	Get,
+	Headers,
 	Inject,
 	Param,
 	ParseUUIDPipe,
@@ -13,6 +14,7 @@ import {
 import { PurchasingService } from "../../application/purchasing.service";
 import type { PurchaseOrderStatus } from "../../domain/purchasing";
 import { PURCHASING_PERMISSION } from "./permission";
+import { requireSessionActor } from "../../../../../../shared/session-actor";
 
 interface SupplierBody {
 	code: string;
@@ -149,11 +151,12 @@ export class PurchasingController {
 	async approveOrder(
 		@Param("orgId", new ParseUUIDPipe()) orgId: string,
 		@Param("orderId", new ParseUUIDPipe()) orderId: string,
+		@Headers("x-actor-id") actorHeader: string | undefined,
 		@Body() body: { actorId?: string },
 	) {
 		return {
 			data: this.purchasing.approvePurchaseOrder(orgId, orderId, {
-				actorId: body?.actorId,
+				actorId: requireSessionActor(actorHeader),
 			}),
 		};
 	}

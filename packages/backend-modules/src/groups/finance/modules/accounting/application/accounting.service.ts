@@ -177,6 +177,13 @@ export class AccountingService {
 		let totalDebit = 0;
 		let totalCredit = 0;
 		const lines: JournalLine[] = input.lines.map((line) => {
+			if (!line || typeof line !== "object") {
+				throw new ApiError(
+					"JOURNAL_LINE_INVALID",
+					"Each journal line must be an object",
+					400,
+				);
+			}
 			const debit = assertAmount(line.debit, "debit");
 			const credit = assertAmount(line.credit, "credit");
 			if ((debit > 0 && credit > 0) || (debit === 0 && credit === 0)) {
@@ -432,7 +439,6 @@ export class AccountingService {
 			totalCredit: rows.reduce((sum, row) => sum + row.totalCredit, 0),
 		};
 	}
-
 
 	// ── Ledger health check (ACC-UP26) ────────────────────────────────
 

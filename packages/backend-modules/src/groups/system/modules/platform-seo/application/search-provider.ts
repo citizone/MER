@@ -6,17 +6,11 @@ import { stableHash } from "../domain/platform-seo";
  * deterministic mock below stands in for the real API client so the
  * whole foundation is testable offline; the pilot (PSEO-NC05) swaps
  * in the OAuth-backed client behind the same interface. Nothing in
- * the service knows which implementation is wired.
+ * the service knows which implementation is wired. Domain ownership
+ * is NOT part of this seam: it is proven by real DNS TXT lookup in
+ * PlatformSeoService.verifyDomain.
  */
 export interface SearchProvider {
-  /** Verifies a domain's ownership token (DNS TXT method). */
-  verifyOwnership(input: {
-    domain: string;
-    /** Token the caller presents as published in the domain's DNS. */
-    presentedToken: string;
-    /** Token the settings generated for this domain. */
-    expectedToken: string;
-  }): { verified: boolean; method: "dns-txt" };
   /** Daily Search Console + GA4 metrics for one property. */
   fetchDailyMetrics(input: {
     property: string;
@@ -47,26 +41,11 @@ function eachDate(fromDate: string, toDate: string): string[] {
 
 /**
  * Deterministic mock provider: the same property and date range
- * always yield the same metrics (hash-derived), verification accepts
- * exactly the token the settings generated for the domain, and crawl
- * hits are a stable function of the URL. It never touches the
- * network — staging and contract tests run fully offline.
+ * always yield the same metrics (hash-derived) and crawl hits are a
+ * stable function of the URL. It never touches the network —
+ * staging and contract tests run fully offline.
  */
 export class MockSearchProvider implements SearchProvider {
-  verifyOwnership(input: {
-    domain: string;
-    presentedToken: string;
-    expectedToken: string;
-  }): { verified: boolean; method: "dns-txt" } {
-    // The mock "DNS lookup" finds the TXT record only when the
-    // presented token is exactly the one settings generated.
-    return {
-      verified:
-        input.presentedToken.trim() === input.expectedToken &&
-        input.expectedToken.startsWith("mer-seo-site-verification="),
-      method: "dns-txt",
-    };
-  }
 
   fetchDailyMetrics(input: {
     property: string;

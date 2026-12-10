@@ -17,12 +17,17 @@ import {
 const ACTOR = "seo-operator-1";
 const TENANT = "org-1";
 
+const dnsTxt = new Map<string, string[][]>();
+
 function makeServices(serpProvider: SerpProvider = new MockSerpProvider()) {
+	dnsTxt.clear();
 	const platform = new PlatformSeoService(
 		new InMemoryPlatformSeoStore(),
 		new AuditStore(),
 		new OutboxStore(),
 		new MockSearchProvider(),
+		undefined,
+		{ dnsTxtResolver: async (hostname) => dnsTxt.get(hostname) ?? [] },
 	);
 	const outbox = new OutboxStore();
 	const visibility = new PlatformSeoVisibilityService(
@@ -43,18 +48,14 @@ function seedTenant(platform: PlatformSeoService, tenantId = TENANT) {
 		locales: ["vi"],
 		domains: [{ domain: "shop.example.com", isPrimary: true }],
 	});
+	dnsTxt.set("shop.example.com", [
+		[settings.domains[0]!.verificationToken!],
+	]);
 	return settings;
 }
 
-function verifyDomain(platform: PlatformSeoService, tenantId = TENANT) {
-	const settings = platform.getSettings(tenantId);
-	const domain = settings.domains[0]!;
-	platform.verifyDomain(
-		ACTOR,
-		tenantId,
-		domain.domain,
-		domain.verificationToken,
-	);
+async function verifyDomain(platform: PlatformSeoService, tenantId = TENANT) {
+	await platform.verifyDomain(ACTOR, tenantId, "shop.example.com");
 }
 
 function throwsCode(fn: () => unknown, code: string) {
@@ -161,9 +162,10 @@ test("sitelinks readiness: seeded site score matches hand-computed checks", () =
 	);
 });
 
-test("searchbox: JSON-LD validates against the registry and renders; bad template rejected", () => {
+test("searchbox: JSON-LD validates against the registry and renders; bad template rejected", async () => {
 	const { platform, visibility } = makeServices();
 	seedTenant(platform);
+	await verifyDomain(platform);
 	platform.registerSlug(ACTOR, TENANT, {
 		slug: "search",
 		entityType: "page",
@@ -230,9 +232,10 @@ const BRANCH_1 = {
 	regionCode: "hcm",
 };
 
-test("branches: GBP sync is per-branch and idempotent; drift is detected", () => {
+test("branches: GBP sync is per-branch and idempotent; drift is detected", async () => {
 	const { platform, visibility } = makeServices();
 	seedTenant(platform);
+	await verifyDomain(platform);
 	const branch1 = visibility.upsertBranch(ACTOR, TENANT, BRANCH_1);
 	const branch2 = visibility.upsertBranch(ACTOR, TENANT, {
 		...BRANCH_1,
@@ -390,7 +393,7 @@ test("clusters: duplicate intent inside a cluster is a cannibalization conflict"
 	);
 });
 
-test("serp: sync is refused for unverified domains and stores labelled mock rows for verified ones", () => {
+test("serp: sync is refused for unverified domains and stores labelled mock rows for verified ones", async () => {
 	const { platform, visibility } = makeServices();
 	seedTenant(platform);
 	registerPage(platform, {
@@ -407,7 +410,7 @@ test("serp: sync is refused for unverified domains and stores labelled mock rows
 			}),
 		"VALIDATION_FAILED",
 	);
-	verifyDomain(platform);
+	await verifyDomain(platform);
 	const synced = visibility.syncSerpFeatures(ACTOR, TENANT, {
 		fromDate: "2026-01-01",
 		toDate: "2026-01-03",
@@ -424,7 +427,7 @@ test("serp: sync is refused for unverified domains and stores labelled mock rows
 	assert.ok(trends.series.length > 0);
 });
 
-test("serp alerts: a feature lost between windows raises an outbox event", () => {
+test("serp alerts: a feature lost between windows raises an outbox event", async () => {
 	const stub: SerpProvider = {
 		id: "stub-serp",
 		fetchAppearance: () => [
@@ -452,7 +455,7 @@ test("serp alerts: a feature lost between windows raises an outbox event", () =>
 	};
 	const { platform, visibility, outbox } = makeServices(stub);
 	seedTenant(platform);
-	verifyDomain(platform);
+	await verifyDomain(platform);
 	registerPage(platform, {
 		path: "/",
 		pageType: "home",

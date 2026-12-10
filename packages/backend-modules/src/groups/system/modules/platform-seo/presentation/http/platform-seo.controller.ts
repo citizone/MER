@@ -57,18 +57,29 @@ export class PlatformSeoController {
     return this.seo.addDomain(body.actorId, orgId, body);
   }
 
+  // Ownership is proven by the DNS TXT record itself; the caller
+  // presents no token. Body may be empty (actorId only).
   @Post("settings/domains/:domain/verify")
   @RequirePlatformSeoPermission("platform-seo.manage")
   verifyDomain(
     @Param("orgId") orgId: string,
     @Param("domain") domain: string,
-    @Body() body: ActorBody & { presentedToken: string },
+    @Body() body?: ActorBody,
   ) {
-    return this.seo.verifyDomain(
-      body.actorId,
+    return this.seo.verifyDomain(body?.actorId, orgId, domain);
+  }
+
+  @Post("settings/domains/:domain/verification-token")
+  @RequirePlatformSeoPermission("platform-seo.manage")
+  reissueDomainVerificationToken(
+    @Param("orgId") orgId: string,
+    @Param("domain") domain: string,
+    @Body() body?: ActorBody,
+  ) {
+    return this.seo.reissueDomainVerificationToken(
+      body?.actorId,
       orgId,
       domain,
-      body.presentedToken,
     );
   }
 

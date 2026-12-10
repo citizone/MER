@@ -30,6 +30,8 @@ import type {
  */
 export interface PlatformSeoStore {
   getSettings(tenantId: string): SeoSettings | undefined;
+  /** Every tenant's settings; backs global domain uniqueness. */
+  listSettings(): SeoSettings[];
   saveSettings(settings: SeoSettings): void;
   getTemplate(
     tenantId: string,
@@ -110,8 +112,22 @@ export class InMemoryPlatformSeoStore implements PlatformSeoStore {
     return this.settings.get(tenantId);
   }
 
+  listSettings(): SeoSettings[] {
+    return [...this.settings.values()];
+  }
+
   saveSettings(settings: SeoSettings): void {
-    this.settings.set(settings.tenantId, settings);
+    // Defence in depth: the plaintext verification token is issued
+    // to the operator exactly once and must never reach storage,
+    // even if a caller saves a settings object that carries it.
+    this.settings.set(settings.tenantId, {
+      ...settings,
+      domains: settings.domains.map((domain) => {
+        if (domain.verificationToken === undefined) return domain;
+        const { verificationToken: _transient, ...stored } = domain;
+        return stored;
+      }),
+    });
   }
 
   getTemplate(

@@ -2,6 +2,7 @@ import {
 	Body,
 	Controller,
 	Get,
+	Headers,
 	Inject,
 	Param,
 	ParseUUIDPipe,
@@ -14,6 +15,7 @@ import { DocumentsUp26Service } from "../../application/up26-p1.service";
 import type { ApprovalStepInput } from "../../application/documents-approvals.service";
 import type { DocumentStatus } from "../../domain/documents-approvals";
 import { DOCUMENTS_APPROVALS_PERMISSION } from "./permission";
+import { requireSessionActor } from "../../../../../../shared/session-actor";
 
 interface DocumentBody {
 	title: string;
@@ -43,10 +45,19 @@ export class DocumentsApprovalsController {
 	@SetMetadata(DOCUMENTS_APPROVALS_PERMISSION, "documents-approvals.read")
 	async up26ApprovalInbox(
 		@Param("orgId", new ParseUUIDPipe()) orgId: string,
+		@Headers("x-actor-id") actorHeader: string | undefined,
 		@Query("approverId") approverId: string,
 		@Query("role") role?: string,
 	) {
-		return { data: this.up26.approvalInbox(orgId, approverId, role) };
+		// The stamped session identity wins over the query value so a
+		// reader cannot enumerate another approver's inbox.
+		return {
+			data: this.up26.approvalInbox(
+				orgId,
+				actorHeader?.trim() || approverId,
+				role,
+			),
+		};
 	}
 
 	@Post("approvals/:workflowId/decide-one-tap")
@@ -54,19 +65,31 @@ export class DocumentsApprovalsController {
 	async up26DecideOneTap(
 		@Param("orgId", new ParseUUIDPipe()) orgId: string,
 		@Param("workflowId") workflowId: string,
+		@Headers("x-actor-id") actorHeader: string | undefined,
 		@Body() body: { decision: string; note?: string; actorId: string },
 	) {
-		return { data: this.up26.decideOneTap(orgId, workflowId, body) };
+		return {
+			data: this.up26.decideOneTap(orgId, workflowId, {
+				...body,
+				actorId: requireSessionActor(actorHeader),
+			}),
+		};
 	}
 
 	@Post("signing-batches")
 	@SetMetadata(DOCUMENTS_APPROVALS_PERMISSION, "documents-approvals.manage")
 	async up26BulkSigning(
 		@Param("orgId", new ParseUUIDPipe()) orgId: string,
+		@Headers("x-actor-id") actorHeader: string | undefined,
 		@Body()
 		body: { documentIds: unknown; provider?: string; actorId?: string },
 	) {
-		return { data: this.up26.requestBulkSigning(orgId, body) };
+		return {
+			data: this.up26.requestBulkSigning(orgId, {
+				...body,
+				actorId: requireSessionActor(actorHeader),
+			}),
+		};
 	}
 
 	@Get("signing-batches")
@@ -174,6 +197,7 @@ export class DocumentsApprovalsController {
 	async decide(
 		@Param("orgId", new ParseUUIDPipe()) orgId: string,
 		@Param("workflowId", new ParseUUIDPipe()) workflowId: string,
+		@Headers("x-actor-id") actorHeader: string | undefined,
 		@Body()
 		body: {
 			decision: "approved" | "rejected";
@@ -187,7 +211,10 @@ export class DocumentsApprovalsController {
 				orgId,
 				workflowId,
 				{ decision: body.decision, note: body.note },
-				{ actorId: body.actorId, correlationId: body.correlationId },
+				{
+					actorId: requireSessionActor(actorHeader),
+					correlationId: body.correlationId,
+				},
 			),
 		};
 	}

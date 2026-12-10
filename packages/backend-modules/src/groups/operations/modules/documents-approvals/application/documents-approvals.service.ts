@@ -268,7 +268,11 @@ export class DocumentsApprovalsService {
 			);
 		}
 		const steps: ApprovalStep[] = input.steps.map((step, index) => {
-			if (!step.approverId && !step.role) {
+			if (
+				!step ||
+				typeof step !== "object" ||
+				(!step.approverId && !step.role)
+			) {
 				throw new ApiError(
 					"APPROVAL_STEP_APPROVER_REQUIRED",
 					"Every step needs an approverId or a role",

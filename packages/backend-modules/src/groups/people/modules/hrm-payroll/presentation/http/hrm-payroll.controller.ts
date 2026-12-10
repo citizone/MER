@@ -2,6 +2,7 @@ import {
 	Body,
 	Controller,
 	Get,
+	Headers,
 	Inject,
 	Param,
 	ParseUUIDPipe,
@@ -22,6 +23,7 @@ import type {
 	StoreOrgModel,
 } from "../../domain/hrm-payroll";
 import { HRM_PAYROLL_PERMISSION } from "./permission";
+import { requireSessionActor } from "../../../../../../shared/session-actor";
 
 interface DepartmentBody {
 	code: string;
@@ -449,6 +451,7 @@ export class HrmPayrollController {
 	async decideLeave(
 		@Param("orgId", new ParseUUIDPipe()) orgId: string,
 		@Param("leaveId", new ParseUUIDPipe()) leaveId: string,
+		@Headers("x-actor-id") actorHeader: string | undefined,
 		@Body() body: { decision: "approved" | "rejected"; actorId?: string },
 	) {
 		return {
@@ -456,7 +459,7 @@ export class HrmPayrollController {
 				orgId,
 				leaveId,
 				{ decision: body.decision },
-				{ actorId: body.actorId },
+				{ actorId: requireSessionActor(actorHeader) },
 			),
 		};
 	}
@@ -525,11 +528,12 @@ export class HrmPayrollController {
 	async postPayrollRun(
 		@Param("orgId", new ParseUUIDPipe()) orgId: string,
 		@Param("runId", new ParseUUIDPipe()) runId: string,
+		@Headers("x-actor-id") actorHeader: string | undefined,
 		@Body() body: { actorId?: string; correlationId?: string },
 	) {
 		return {
 			data: this.hrm.postPayrollRun(orgId, runId, {
-				actorId: body?.actorId,
+				actorId: requireSessionActor(actorHeader),
 				correlationId: body?.correlationId,
 			}),
 		};
@@ -540,11 +544,12 @@ export class HrmPayrollController {
 	async payPayrollRun(
 		@Param("orgId", new ParseUUIDPipe()) orgId: string,
 		@Param("runId", new ParseUUIDPipe()) runId: string,
+		@Headers("x-actor-id") actorHeader: string | undefined,
 		@Body() body: { actorId?: string; correlationId?: string },
 	) {
 		return {
 			data: this.hrm.payPayrollRun(orgId, runId, {
-				actorId: body?.actorId,
+				actorId: requireSessionActor(actorHeader),
 				correlationId: body?.correlationId,
 			}),
 		};

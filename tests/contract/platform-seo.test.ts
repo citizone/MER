@@ -9,13 +9,24 @@ import { MockSearchProvider } from "../../packages/backend-modules/src/groups/sy
 
 const ACTOR = "seo-operator-1";
 
+// Fake DNS TXT zone: seedTenant publishes the issued token here,
+// mirroring the operator adding the TXT record at their registrar.
+const dnsTxt = new Map<string, string[][]>();
+
 function makeService(): PlatformSeoService {
+  dnsTxt.clear();
   return new PlatformSeoService(
     new InMemoryPlatformSeoStore(),
     new AuditStore(),
     new OutboxStore(),
     new MockSearchProvider(),
+    undefined,
+    { dnsTxtResolver: async (hostname) => dnsTxt.get(hostname) ?? [] },
   );
+}
+
+async function verifySeeded(service: PlatformSeoService, tenantId: string) {
+  await service.verifyDomain(ACTOR, tenantId, "shop.example.com");
 }
 
 function throwsCode(fn: () => unknown, code: string) {
@@ -26,46 +37,49 @@ function throwsCode(fn: () => unknown, code: string) {
 }
 
 function seedTenant(service: PlatformSeoService, tenantId: string) {
-  return service.updateSettings(ACTOR, tenantId, {
+  const settings = service.updateSettings(ACTOR, tenantId, {
     siteName: "MER Shop",
     defaultLocale: "vi",
     locales: ["vi", "en"],
     domains: [{ domain: "shop.example.com", isPrimary: true }],
   });
+  dnsTxt.set("shop.example.com", [
+    [settings.domains[0]!.verificationToken!],
+  ]);
+  return settings;
 }
 
 const LONG_DESCRIPTION =
   "Day la bai viet huong dan chi tiet ve cach chon mua san pham phu hop voi nhu cau su dung hang ngay cua gia dinh Viet Nam hien dai ngay nay nhe ban";
 
-test("settings: domain verification accepts only the generated token", () => {
+test("settings: domain verification accepts only the generated token in DNS TXT", async () => {
   const service = makeService();
   const settings = seedTenant(service, "org-1");
   const domain = settings.domains[0];
   assert.ok(domain);
-  assert.ok(domain.verificationToken.startsWith("mer-seo-site-verification="));
+  assert.ok(domain.verificationToken?.startsWith("mer-seo-site-verification="));
   assert.equal(domain.verificationStatus, "pending");
-  throwsCode(
-    () =>
-      service.verifyDomain(
-        ACTOR,
-        "org-1",
-        "shop.example.com",
-        "mer-seo-site-verification=wrong",
-      ),
-    "VALIDATION_FAILED",
+  // Wrong TXT value in DNS: refused.
+  dnsTxt.set("shop.example.com", [["mer-seo-site-verification=wrong"]]);
+  await assert.rejects(
+    service.verifyDomain(ACTOR, "org-1", "shop.example.com"),
+    (error: unknown) =>
+      error instanceof ApiError && error.code === "VALIDATION_FAILED",
   );
-  const verified = service.verifyDomain(
+  // Issued token published in DNS: verified.
+  dnsTxt.set("shop.example.com", [[domain.verificationToken!]]);
+  const verified = await service.verifyDomain(
     ACTOR,
     "org-1",
     "shop.example.com",
-    domain.verificationToken,
   );
   assert.equal(verified.verificationStatus, "verified");
 });
 
-test("metadata: product resolves through the shared template; page type uses site vars", () => {
+test("metadata: product resolves through the shared template; page type uses site vars", async () => {
   const service = makeService();
   seedTenant(service, "org-1");
+  await verifySeeded(service, "org-1");
   service.registerEntity(ACTOR, "org-1", {
     entityType: "product",
     entityId: "p1",
@@ -171,9 +185,10 @@ test("redirects: loops and chains are rejected; a clean rule resolves 301", () =
   assert.equal(missing.statusCode, 404);
 });
 
-test("sitemap: the index aggregates two providers with correct counts and image entries", () => {
+test("sitemap: the index aggregates two providers with correct counts and image entries", async () => {
   const service = makeService();
   seedTenant(service, "org-1");
+  await verifySeeded(service, "org-1");
   service.registerSitemapProvider(ACTOR, "org-1", {
     module: "product-seo",
     type: "products",
@@ -215,9 +230,10 @@ test("sitemap: the index aggregates two providers with correct counts and image 
   assert.ok(robots.includes("Disallow: /api/"));
 });
 
-test("json-ld: validation catches a missing required field; render blocks invalid schema", () => {
+test("json-ld: validation catches a missing required field; render blocks invalid schema", async () => {
   const service = makeService();
   seedTenant(service, "org-1");
+  await verifySeeded(service, "org-1");
   const invalid = service.validateSchema("org-1", "article", {
     "@context": "https://schema.org",
     "@type": "Article",
@@ -254,9 +270,10 @@ test("json-ld: validation catches a missing required field; render blocks invali
   );
 });
 
-test("audit: seeded defects produce the documented health score; the gate flips with thresholds", () => {
+test("audit: seeded defects produce the documented health score; the gate flips with thresholds", async () => {
   const service = makeService();
   seedTenant(service, "org-audit");
+  await verifySeeded(service, "org-audit");
   // Article titles come only from {name}; healthy pages carry an
   // explicit title, the defective one resolves none.
   service.upsertTemplate(ACTOR, "org-audit", "article", {
@@ -341,7 +358,7 @@ test("audit: seeded defects produce the documented health score; the gate flips 
   assert.equal(gatePass.healthScore, 73);
 });
 
-test("search console: sync requires a verified domain and is deterministic", () => {
+test("search console: sync requires a verified domain and is deterministic", async () => {
   const service = makeService();
   const settings = seedTenant(service, "org-1");
   throwsCode(
@@ -353,12 +370,7 @@ test("search console: sync requires a verified domain and is deterministic", () 
       }),
     "VALIDATION_FAILED",
   );
-  service.verifyDomain(
-    ACTOR,
-    "org-1",
-    "shop.example.com",
-    settings.domains[0]!.verificationToken,
-  );
+  await service.verifyDomain(ACTOR, "org-1", "shop.example.com");
   const synced = service.syncSearchMetrics(ACTOR, "org-1", {
     domain: "shop.example.com",
     fromDate: "2026-12-01",

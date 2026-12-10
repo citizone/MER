@@ -604,6 +604,13 @@ export class FinanceReceivablesService {
 		const expectedDirection: FinanceDirection =
 			input.direction === "in" ? "receivable" : "payable";
 		const documents = input.allocations.map((allocation) => {
+			if (!allocation || typeof allocation !== "object") {
+				throw new ApiError(
+					"ALLOCATION_INVALID",
+					"Each allocation must be an object",
+					400,
+				);
+			}
 			const allocated = assertPositiveMoney(
 				allocation.amount,
 				"allocation.amount",
@@ -834,7 +841,6 @@ export class FinanceReceivablesService {
 		documents.sort((a, b) => a.dueDate - b.dueDate);
 		return { asOf, receivables, payables, documents };
 	}
-
 
 	// ── Cashflow forecast (FIN-UP26) ──────────────────────────────────
 

@@ -67,10 +67,23 @@ export interface SeoDomainConfig {
   gscProperty?: string;
   /** GA4 property id, e.g. "properties/123456789". */
   ga4PropertyId?: string;
-  /** DNS TXT token proving domain ownership (PSEO-01). */
-  verificationToken: string;
+  /**
+   * Plaintext DNS TXT token, present ONLY in the response that
+   * issues it (domain registration / token reissue) so the operator
+   * can publish it in DNS. It is never persisted: storage keeps
+   * `verificationTokenHash` only.
+   */
+  verificationToken?: string;
+  /** SHA-256 hex of the issued TXT token; the only persisted form. */
+  verificationTokenHash?: string;
+  /** Epoch ms after which the issued token can no longer verify. */
+  verificationTokenExpiresAt?: number;
   verificationStatus: "pending" | "verified" | "failed";
   verifiedAt?: number;
+  /** Epoch ms of the most recent DNS verification attempt. */
+  verificationLastAttemptAt?: number;
+  /** Why the most recent verification attempt failed, if it did. */
+  verificationFailureReason?: string;
   /** Extra robots.txt Disallow paths for this domain. */
   extraDisallow: string[];
   /**
@@ -360,7 +373,19 @@ export function stableHash(value: string): number {
   return hash;
 }
 
-/** Deterministic verification token for a tenant domain (PSEO-01). */
+/** Prefix of the DNS TXT value proving domain ownership. */
+export const DOMAIN_VERIFICATION_TOKEN_PREFIX =
+  "mer-seo-site-verification=";
+
+/** How long an issued verification token stays usable (7 days). */
+export const DOMAIN_VERIFICATION_TOKEN_TTL_MS = 7 * 24 * 60 * 60 * 1000;
+
+/**
+ * @deprecated Deterministic tokens are predictable from tenant +
+ * domain, so they prove nothing. Kept only so legacy imports keep
+ * compiling; verification now issues a random token per domain and
+ * stores only its hash (see PlatformSeoService).
+ */
 export function verificationTokenFor(tenantId: string, domain: string): string {
   const hex = stableHash(`${tenantId}:${domain}`).toString(16).padStart(8, "0");
   const hex2 = stableHash(`${domain}:${tenantId}:seo`)

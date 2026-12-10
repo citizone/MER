@@ -751,9 +751,11 @@ export class PlatformSeoHealthService {
     tenantId: string,
     domain?: string,
   ): string | undefined {
-    if (domain) return domain.trim().toLowerCase();
+    // JSON-LD URLs may only point at a verified tenant domain (or a
+    // platform host); an unverified/foreign domain yields no URL
+    // instead of minting structured data for someone else's host.
     try {
-      return this.platformSeo.primaryDomain(tenantId);
+      return this.platformSeo.verifiedSeoDomain(tenantId, domain);
     } catch {
       return undefined;
     }
