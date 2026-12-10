@@ -43,3 +43,16 @@ next-env.d.ts
 .idea
 .vscode
 
+
+# Binary assets synced from template_admin/ by
+# scripts/sync-template-assets.sh (template_admin is the source of
+# truth; these copies are build inputs on the host, not committed).
+/public/fonts/
+/public/images/**/*.png
+/public/images/**/*.jpg
+/public/images/**/*.jpeg
+/public/images/**/*.gif
+/public/images/**/*.ico
+/src/assets/fonts/
+/src/assets/images/
+/src/app/favicon.ico

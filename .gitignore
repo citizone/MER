@@ -24,3 +24,7 @@ graphify-out/
 # SHA đã deploy thành công trên máy này (scripts/manage.sh ghi sau khi
 # build + up + health đạt) — trạng thái từng máy, không commit.
 .mer-deployed-revision
+
+# Local agent/tooling state on a developer or VPS checkout.
+.agents/
+settings.json
