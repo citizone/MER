@@ -1,5 +1,7 @@
 import {
+  merDelete,
   merGet,
+  merPatch,
   merPost,
   merPut,
   type PageResult,
@@ -140,46 +142,77 @@ async function arrayOf<T>(
   return Array.isArray(data) ? data : (data?.items ?? []);
 }
 
-const WH = "11111111-1111-4111-8111-111111111111";
-
 // ── Zones & bins (configuration) ───────────────────────────────────────────
 export async function listZones(
   orgId: string,
   warehouseId?: string
 ): Promise<WarehouseZone[]> {
-    return arrayOf<WarehouseZone>(`${base(orgId)}/zones`, { warehouseId });
+  return arrayOf<WarehouseZone>(`${base(orgId)}/zones`, { warehouseId });
 }
 
 export async function getZone(
   orgId: string,
   zoneId: string
 ): Promise<WarehouseZone> {
-    return merGet<WarehouseZone>(`${base(orgId)}/zones/${zoneId}`);
+  return merGet<WarehouseZone>(`${base(orgId)}/zones/${zoneId}`);
 }
 
 export async function createZone(
   orgId: string,
   body: { warehouseId: string; code: string; name: string }
 ): Promise<WarehouseZone> {
-    return merPost<WarehouseZone>(`${base(orgId)}/zones`, body);
+  return merPost<WarehouseZone>(`${base(orgId)}/zones`, body);
+}
+
+export async function updateZone(
+  orgId: string,
+  zoneId: string,
+  body: { code?: string; name?: string }
+): Promise<WarehouseZone> {
+  return merPatch<WarehouseZone>(`${base(orgId)}/zones/${zoneId}`, body);
+}
+
+export async function deleteZone(
+  orgId: string,
+  zoneId: string
+): Promise<WarehouseZone> {
+  return merDelete<WarehouseZone>(`${base(orgId)}/zones/${zoneId}`);
 }
 
 export async function listBins(
   orgId: string,
   filter: { warehouseId?: string; zoneId?: string } = {}
 ): Promise<StorageBin[]> {
-    return arrayOf<StorageBin>(`${base(orgId)}/bins`, filter);
+  return arrayOf<StorageBin>(`${base(orgId)}/bins`, filter);
 }
 
-export async function getBin(orgId: string, binId: string): Promise<StorageBin> {
-    return merGet<StorageBin>(`${base(orgId)}/bins/${binId}`);
+export async function getBin(
+  orgId: string,
+  binId: string
+): Promise<StorageBin> {
+  return merGet<StorageBin>(`${base(orgId)}/bins/${binId}`);
 }
 
 export async function createBin(
   orgId: string,
   body: { zoneId: string; code: string }
 ): Promise<StorageBin> {
-    return merPost<StorageBin>(`${base(orgId)}/bins`, body);
+  return merPost<StorageBin>(`${base(orgId)}/bins`, body);
+}
+
+export async function updateBin(
+  orgId: string,
+  binId: string,
+  body: { code?: string; zoneId?: string }
+): Promise<StorageBin> {
+  return merPatch<StorageBin>(`${base(orgId)}/bins/${binId}`, body);
+}
+
+export async function deleteBin(
+  orgId: string,
+  binId: string
+): Promise<StorageBin> {
+  return merDelete<StorageBin>(`${base(orgId)}/bins/${binId}`);
 }
 
 // ── Assignments & putaway (functions) ──────────────────────────────────────
@@ -189,7 +222,7 @@ export async function listAssignments(
   page = 1,
   pageSize = 20
 ): Promise<PageResult<BinAssignment>> {
-    return pageOf<BinAssignment>(`${base(orgId)}/assignments`, {
+  return pageOf<BinAssignment>(`${base(orgId)}/assignments`, {
     ...filter,
     page,
     pageSize,
@@ -200,7 +233,7 @@ export async function assignBin(
   orgId: string,
   body: { binId: string; sku: string }
 ): Promise<BinAssignment> {
-    return merPut<BinAssignment>(`${base(orgId)}/assignments`, body);
+  return merPut<BinAssignment>(`${base(orgId)}/assignments`, body);
 }
 
 export async function listPutawaySuggestions(
@@ -209,7 +242,7 @@ export async function listPutawaySuggestions(
   page = 1,
   pageSize = 20
 ): Promise<PageResult<PutawaySuggestion>> {
-    return pageOf<PutawaySuggestion>(`${base(orgId)}/putaway-suggestions`, {
+  return pageOf<PutawaySuggestion>(`${base(orgId)}/putaway-suggestions`, {
     ...filter,
     page,
     pageSize,
@@ -226,7 +259,7 @@ export async function createPickTask(
     lines: { sku: string; quantity: number }[];
   }
 ): Promise<PickTask> {
-    return merPost<PickTask>(`${base(orgId)}/pick-tasks`, body);
+  return merPost<PickTask>(`${base(orgId)}/pick-tasks`, body);
 }
 
 export async function listPickTasks(
@@ -239,7 +272,7 @@ export async function listPickTasks(
   page = 1,
   pageSize = 20
 ): Promise<PageResult<PickTask>> {
-    return pageOf<PickTask>(`${base(orgId)}/pick-tasks`, {
+  return pageOf<PickTask>(`${base(orgId)}/pick-tasks`, {
     ...filter,
     page,
     pageSize,
@@ -250,7 +283,7 @@ export async function getPickTask(
   orgId: string,
   taskId: string
 ): Promise<PickTask> {
-    return merGet<PickTask>(`${base(orgId)}/pick-tasks/${taskId}`);
+  return merGet<PickTask>(`${base(orgId)}/pick-tasks/${taskId}`);
 }
 
 async function pickTaskAction(
@@ -258,7 +291,7 @@ async function pickTaskAction(
   taskId: string,
   action: "confirm" | "cancel"
 ): Promise<PickTask> {
-    return merPost<PickTask>(`${base(orgId)}/pick-tasks/${taskId}/${action}`, {});
+  return merPost<PickTask>(`${base(orgId)}/pick-tasks/${taskId}/${action}`, {});
 }
 
 export const confirmPickTask = (orgId: string, taskId: string) =>
@@ -272,7 +305,7 @@ export async function createCountSession(
   orgId: string,
   body: { warehouseId: string; skus?: string[] }
 ): Promise<CountSession> {
-    return merPost<CountSession>(`${base(orgId)}/count-sessions`, body);
+  return merPost<CountSession>(`${base(orgId)}/count-sessions`, body);
 }
 
 export async function listCountSessions(
@@ -281,7 +314,7 @@ export async function listCountSessions(
   page = 1,
   pageSize = 20
 ): Promise<PageResult<CountSession>> {
-    return pageOf<CountSession>(`${base(orgId)}/count-sessions`, {
+  return pageOf<CountSession>(`${base(orgId)}/count-sessions`, {
     ...filter,
     page,
     pageSize,
@@ -292,7 +325,7 @@ export async function getCountSession(
   orgId: string,
   sessionId: string
 ): Promise<CountSession> {
-    return merGet<CountSession>(`${base(orgId)}/count-sessions/${sessionId}`);
+  return merGet<CountSession>(`${base(orgId)}/count-sessions/${sessionId}`);
 }
 
 export async function recordCount(
@@ -300,7 +333,7 @@ export async function recordCount(
   sessionId: string,
   body: { sku: string; countedQuantity: number }
 ): Promise<CountSession> {
-    return merPost<CountSession>(
+  return merPost<CountSession>(
     `${base(orgId)}/count-sessions/${sessionId}/counts`,
     body
   );
@@ -310,7 +343,7 @@ export async function closeCountSession(
   orgId: string,
   sessionId: string
 ): Promise<CountSession> {
-    return merPost<CountSession>(
+  return merPost<CountSession>(
     `${base(orgId)}/count-sessions/${sessionId}/close`,
     {}
   );

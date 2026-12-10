@@ -1,0 +1,16 @@
+"use client";
+
+import React from "react";
+import PlatformCrudView from "./PlatformCrudView";
+import { platformCoreSections } from "./configs";
+
+// Lõi nền tảng (platform-core): dedicated Velzon screens (dashboard KPI + CRUD) over the real
+// backend surface, configured in ./configs.tsx.
+export default function PlatformCoreSection({ section }: { section: string }) {
+  if (section === "modules") return <PlatformCrudView config={platformCoreSections["modules"]} />;
+  if (section === "site-modules") return <PlatformCrudView config={platformCoreSections["site-modules"]} />;
+  if (section === "flags") return <PlatformCrudView config={platformCoreSections["flags"]} />;
+  if (section === "history") return <PlatformCrudView config={platformCoreSections["history"]} />;
+  if (section === "lifecycle") return <PlatformCrudView config={platformCoreSections["lifecycle"]} />;
+  return <PlatformCrudView config={platformCoreSections["modules"]} />;
+}

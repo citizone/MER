@@ -131,9 +131,9 @@ const LogsView = () => {
                         <Badge color="primary">{ev.action}</Badge>
                       </td>
                       <td className="fs-13">
-                        {ev.objectType} · {ev.objectId}
+                        {ev.objectType}
                       </td>
-                      <td className="fs-12">{ev.actorId}</td>
+                      <td className="fs-12">{ev.actorId ? "Người dùng hệ thống" : "Hệ thống"}</td>
                       <td>{ev.tier}</td>
                       <td>
                         <Button size="sm" color="light" onClick={() => void openDetail(ev)}>
@@ -162,9 +162,7 @@ const LogsView = () => {
                 <h5 className="card-title mb-3">Chi tiết sự kiện</h5>
                 <p className="fs-13 mb-2">
                   <strong>{selected.action}</strong> · {fmtTime(selected.timestamp)}
-                  {selected.correlationId && (
-                    <span className="text-muted"> · correlation {selected.correlationId}</span>
-                  )}
+                  
                 </p>
                 <h6>Thay đổi theo trường</h6>
                 {selected.changes.length === 0 ? (
@@ -237,9 +235,9 @@ const AlertsView = () => {
                     <Badge color="danger">{a.action}</Badge>
                   </td>
                   <td className="fs-13">
-                    {a.objectType} · {a.objectId}
+                    {a.objectType}
                   </td>
-                  <td className="fs-12">{a.actorId}</td>
+                  <td className="fs-12">{a.actorId ? "Người dùng hệ thống" : "Hệ thống"}</td>
                 </tr>
               ))}
               {(page?.items ?? []).length === 0 && (
@@ -315,7 +313,7 @@ const TimelineView = () => {
                     <Badge color="primary">{ev.action}</Badge>
                   </td>
                   <td className="fs-13">
-                    {ev.objectType} · {ev.objectId}
+                    {ev.objectType}
                   </td>
                 </tr>
               ))}

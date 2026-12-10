@@ -178,12 +178,6 @@ async function pageOf<T>(
   };
 }
 
-const SER1 = "ss111111-1111-4111-8111-111111111111";
-const CLM1 = "sc111111-1111-4111-8111-111111111111";
-const CTR1 = "sw111111-1111-4111-8111-111111111111";
-const CUST = "c1111111-1111-4111-8111-111111111111";
-const T0 = 1733500000000;
-const MONTH = 30 * 86400000;
 
 // ── Centers ────────────────────────────────────────────────────────────────
 export async function listCenters(
@@ -393,18 +387,57 @@ export async function createTicketFromConversation(
     return merPost<SupportTicket>(`${base(orgId)}/tickets/from-conversation`, body);
 }
 
-async function ticketAction(
-  orgId: string,
-  ticketId: string,
-  action: "start" | "resolve" | "close",
-  next: TicketStatus
-): Promise<SupportTicket> {
-    return merPost<SupportTicket>(`${base(orgId)}/tickets/${ticketId}/${action}`, {});
-}
 
-export const startTicket = (orgId: string, ticketId: string) =>
-  ticketAction(orgId, ticketId, "start", "in-progress");
-export const resolveTicket = (orgId: string, ticketId: string) =>
-  ticketAction(orgId, ticketId, "resolve", "resolved");
-export const closeTicket = (orgId: string, ticketId: string) =>
-  ticketAction(orgId, ticketId, "close", "closed");
+// NOTE: the backend exposes no ticket status-transition endpoint yet
+// (open → in-progress → resolved → closed); tickets are create/list only
+// here until that route lands. Do not invent client-side transitions.
+
+// ── SLA alerts / satisfaction surveys / reply suggestions (UP26) ───────────
+export interface SlaAlert {
+  number: string;
+  subject: string;
+  priority: TicketPriority;
+  status: TicketStatus;
+  slaDueAt: number;
+  overdue: boolean;
+  minutesRemaining: number;
+}
+export async function slaAlerts(
+  orgId: string,
+  withinHours = 4
+): Promise<{ overdue: number; alerts: SlaAlert[] }> {
+  return merGet(`${base(orgId)}/sla-alerts`, { params: { withinHours } });
+}
+export interface SurveySummary {
+  total: number;
+  submitted: number;
+  pending: number;
+  averageScore: number | null;
+}
+export async function surveySummary(orgId: string): Promise<SurveySummary> {
+  return merGet<SurveySummary>(`${base(orgId)}/surveys/summary`);
+}
+export async function createClaimSurvey(
+  orgId: string,
+  claimId: string
+): Promise<Record<string, unknown>> {
+  return merPost(`${base(orgId)}/claims/${claimId}/survey`, {});
+}
+export interface ReplySuggestion {
+  number: string;
+  issue: string;
+  diagnosis?: string;
+  suggestedReply: string;
+}
+export async function replySuggestions(
+  orgId: string,
+  issue: string
+): Promise<{ suggestions: ReplySuggestion[] }> {
+  return merPost(`${base(orgId)}/reply-suggestions`, { issue });
+}
+export async function lookupWarranty(
+  orgId: string,
+  body: { phone?: string; serial?: string }
+): Promise<{ matchedBy: string; results: WarrantyLookup[] }> {
+  return merPost(`${base(orgId)}/lookup`, body);
+}

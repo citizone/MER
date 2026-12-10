@@ -243,21 +243,18 @@ async function pageOf<T>(
   };
 }
 
-const DEF1 = "rd111111-1111-4111-8111-111111111111";
-const RUN1 = "rr111111-1111-4111-8111-111111111111";
-const SCH1 = "rs111111-1111-4111-8111-111111111111";
-const RUL1 = "ra111111-1111-4111-8111-111111111111";
-const INS1 = "ai111111-1111-4111-8111-111111111111";
-const SUG1 = "ps111111-1111-4111-8111-111111111111";
-const T0 = 1733500000000;
-
 // ── Definitions & runs ─────────────────────────────────────────────────────
 export async function listDefinitions(
   orgId: string,
   page = 1,
-  pageSize = 20
+  pageSize = 20,
+  q = ""
 ): Promise<PageResult<ReportDefinition>> {
-    return pageOf<ReportDefinition>(`${base(orgId)}/definitions`, { page, pageSize });
+  return pageOf<ReportDefinition>(`${base(orgId)}/definitions`, {
+    page,
+    pageSize,
+    ...(q.trim() ? { q: q.trim() } : {}),
+  });
 }
 
 export async function getDefinition(
@@ -315,17 +312,52 @@ export async function getRun(orgId: string, runId: string): Promise<ReportRun> {
 }
 
 export async function listMetrics(orgId: string): Promise<MetricSnapshot[]> {
-    const data: any = await merGet<any>(`${base(orgId)}/metrics`);
+  const data: any = await merGet<any>(`${base(orgId)}/metrics`);
   return Array.isArray(data) ? data : (data?.items ?? []);
+}
+
+export interface SalesTimeSeriesPoint {
+  /** UTC day key, yyyy-mm-dd. */
+  date: string;
+  revenue: number;
+  orders: number;
+}
+
+export interface SalesTimeSeries {
+  days: number;
+  from: number;
+  to: number;
+  points: SalesTimeSeriesPoint[];
+  totalRevenue: number;
+  totalOrders: number;
+}
+
+/**
+ * Read-only daily sales series (reporting metrics/time-series): one
+ * point per UTC day, oldest first, returned orders excluded. Writes
+ * nothing server-side, so dashboard loads can call it freely.
+ */
+export async function getSalesTimeSeries(
+  orgId: string,
+  days = 14
+): Promise<SalesTimeSeries> {
+  return merGet<SalesTimeSeries>(`${base(orgId)}/metrics/time-series`, {
+    params: { days },
+  });
 }
 
 // ── Schedules ──────────────────────────────────────────────────────────────
 export async function listSchedules(
   orgId: string,
   page = 1,
-  pageSize = 20
+  pageSize = 20,
+  q = ""
 ): Promise<PageResult<ScheduledReport>> {
-    return pageOf<ScheduledReport>(`${base(orgId)}/schedules`, { page, pageSize });
+  return pageOf<ScheduledReport>(`${base(orgId)}/schedules`, {
+    page,
+    pageSize,
+    ...(q.trim() ? { q: q.trim() } : {}),
+  });
 }
 
 export async function createSchedule(
@@ -360,9 +392,14 @@ export async function runDueSchedules(
 export async function listAlertRules(
   orgId: string,
   page = 1,
-  pageSize = 20
+  pageSize = 20,
+  q = ""
 ): Promise<PageResult<AlertRule>> {
-    return pageOf<AlertRule>(`${base(orgId)}/alert-rules`, { page, pageSize });
+  return pageOf<AlertRule>(`${base(orgId)}/alert-rules`, {
+    page,
+    pageSize,
+    ...(q.trim() ? { q: q.trim() } : {}),
+  });
 }
 
 export async function createAlertRule(
@@ -464,5 +501,113 @@ export async function suggestionFeedback(
 export async function getSuggestionQuality(
   orgId: string
 ): Promise<SuggestionQuality> {
-    return merGet<SuggestionQuality>(`${base(orgId)}/suggestion-quality`);
+  return merGet<SuggestionQuality>(`${base(orgId)}/suggestion-quality`);
+}
+
+// ── Digests, alert tasks, revenue root-cause ───────────────────────────────
+
+export interface ReportDigest {
+  id: string;
+  tenantId: string;
+  windowDays: number;
+  channel: ReportChannel;
+  recipients: string[];
+  deliveryStatus: "in-app-ready" | "queued";
+  subject: string;
+  body: string;
+  metrics: { metric: string; value: number }[];
+  openAlerts: number;
+  criticalAlerts: number;
+  createdAt: number;
+}
+
+export async function listDigests(orgId: string): Promise<ReportDigest[]> {
+  const data: any = await merGet<any>(`${base(orgId)}/digests`);
+  return Array.isArray(data) ? data : (data?.items ?? []);
+}
+
+export async function runDigest(
+  orgId: string,
+  body: { windowDays?: number; channel?: ReportChannel; recipients?: string[] } = {}
+): Promise<ReportDigest> {
+  return merPost<ReportDigest>(`${base(orgId)}/digests/run`, body);
+}
+
+export type AlertTaskStatus = "open" | "done" | "overdue";
+
+export interface AlertTask {
+  id: string;
+  tenantId: string;
+  alertInstanceId: string;
+  assigneeId: string;
+  dueAt: number;
+  status: AlertTaskStatus;
+  note?: string;
+  createdAt: number;
+  updatedAt: number;
+}
+
+export async function listAlertTasks(
+  orgId: string,
+  filter: { status?: AlertTaskStatus } = {}
+): Promise<AlertTask[]> {
+  const data: any = await merGet<any>(`${base(orgId)}/alert-tasks`, {
+    params: filter,
+  });
+  return Array.isArray(data) ? data : (data?.items ?? []);
+}
+
+export async function assignAlertTask(
+  orgId: string,
+  instanceId: string,
+  body: { assigneeId: string; dueAt: number; note?: string }
+): Promise<{ task: AlertTask; alert: AlertInstance }> {
+  return merPost<{ task: AlertTask; alert: AlertInstance }>(
+    `${base(orgId)}/alerts/instances/${instanceId}/assign`,
+    body
+  );
+}
+
+export async function completeAlertTask(
+  orgId: string,
+  taskId: string
+): Promise<AlertTask> {
+  return merPost<AlertTask>(`${base(orgId)}/alert-tasks/${taskId}/complete`, {});
+}
+
+export interface RevenueWindow {
+  from: number;
+  to: number;
+  revenue: number;
+  orders: number;
+  averageOrderValue: number;
+}
+
+export interface RevenueDimensionRow {
+  key: string;
+  current: number;
+  previous: number;
+  delta: number;
+  contributionPct: number;
+}
+
+export interface RevenueRootCause {
+  windowDays: number;
+  current: RevenueWindow;
+  previous: RevenueWindow;
+  delta: number;
+  deltaPct: number | null;
+  direction: "up" | "down" | "flat";
+  topDriver?: { dimension: string } & RevenueDimensionRow;
+  dimensions: { dimension: string; rows: RevenueDimensionRow[] }[];
+  generatedAt: number;
+}
+
+export async function getRevenueRootCause(
+  orgId: string,
+  windowDays = 7
+): Promise<RevenueRootCause> {
+  return merGet<RevenueRootCause>(`${base(orgId)}/revenue/root-cause`, {
+    params: { windowDays },
+  });
 }

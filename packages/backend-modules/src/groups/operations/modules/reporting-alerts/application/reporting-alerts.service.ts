@@ -26,6 +26,7 @@ import {
 	type ReportBreakdownRow,
 	type ReportDefinition,
 	type ReportRun,
+	type SalesTimeSeries,
 	type ScheduledReport,
 	type SuggestionQuality,
 } from "../domain/reporting-alerts";
@@ -93,6 +94,13 @@ function assertNonNegativeInt(value: unknown, field: string): number {
 		);
 	}
 	return value;
+}
+
+/** Case-insensitive substring match for admin auto-search (`q`). */
+function matchesQuery(query: string | undefined, ...fields: (string | undefined)[]): boolean {
+	if (query === undefined || query.trim() === "") return true;
+	const needle = query.trim().toLowerCase();
+	return fields.some((field) => field?.toLowerCase().includes(needle));
 }
 
 function assertRecipients(value: unknown): string[] {
@@ -238,7 +246,7 @@ export class ReportingAlertsService {
 
 	listDefinitions(
 		tenantId: string,
-		filter: { category?: string; dashboard?: boolean } = {},
+		filter: { category?: string; dashboard?: boolean; q?: string } = {},
 		pageInput?: { page?: unknown; pageSize?: unknown },
 	): PaginatedResult<ReportDefinition> {
 		const query = parsePageQuery(pageInput ?? {});
@@ -255,9 +263,10 @@ export class ReportingAlertsService {
 					entry.dashboard !== filter.dashboard
 				)
 					return false;
-				return true;
+				return matchesQuery(filter.q, entry.name, entry.code, entry.category);
 			})
-			.sort((a, b) => a.code.localeCompare(b.code));
+			// Admin lists are newest first (docs/admin-ui-principles.md).
+			.sort((a, b) => b.createdAt - a.createdAt || a.code.localeCompare(b.code));
 		const start = (query.page - 1) * query.pageSize;
 		return paginate(
 			matched.slice(start, start + query.pageSize),
@@ -492,6 +501,58 @@ export class ReportingAlertsService {
 		return snapshots;
 	}
 
+	/**
+	 * Read-only daily sales series for dashboard charts. Unlike a report
+	 * run or getMetrics this writes nothing (no run, snapshot, audit or
+	 * event), so a dashboard page load can call it freely. Days are UTC
+	 * calendar days — the same day keys the sales metrics fold over —
+	 * oldest first with real zeros for empty days; returned orders are
+	 * excluded, partially-returned count at their recorded total.
+	 */
+	getSalesTimeSeries(
+		tenantId: string,
+		input: { days?: number; at?: number } = {},
+	): SalesTimeSeries {
+		const days =
+			input.days === undefined ? 14 : assertWindowDays(input.days, "days");
+		if (days > 90) {
+			throw new ApiError(
+				"INVALID_WINDOW",
+				"days must be an integer number of days between 1 and 90",
+				400,
+			);
+		}
+		const at = input.at ?? Date.now();
+		const todayStart = Date.parse(`${dayKey(at)}T00:00:00.000Z`);
+		const from = todayStart - (days - 1) * DAY_MS;
+		const to = todayStart + DAY_MS;
+		const byDay = new Map<string, { revenue: number; orders: number }>();
+		for (let i = 0; i < days; i++) {
+			byDay.set(dayKey(from + i * DAY_MS), { revenue: 0, orders: 0 });
+		}
+		for (const order of this.collectOrders(tenantId)) {
+			if (order.status === "returned") continue;
+			if (order.createdAt < from || order.createdAt >= to) continue;
+			const point = byDay.get(dayKey(order.createdAt));
+			if (!point) continue;
+			point.revenue += order.total;
+			point.orders += 1;
+		}
+		const points = [...byDay.entries()].map(([date, point]) => ({
+			date,
+			revenue: point.revenue,
+			orders: point.orders,
+		}));
+		return {
+			days,
+			from,
+			to,
+			points,
+			totalRevenue: points.reduce((sum, point) => sum + point.revenue, 0),
+			totalOrders: points.reduce((sum, point) => sum + point.orders, 0),
+		};
+	}
+
 	// ── Schedules (DATA-10) ────────────────────────────────────────────
 
 	createSchedule(
@@ -544,10 +605,14 @@ export class ReportingAlertsService {
 		return schedule;
 	}
 
-	listSchedules(tenantId: string): ScheduledReport[] {
+	listSchedules(
+		tenantId: string,
+		filter: { q?: string } = {},
+	): ScheduledReport[] {
 		return this.store
 			.listSchedules(tenantId)
-			.sort((a, b) => a.nextRunAt - b.nextRunAt);
+			.filter((entry) => matchesQuery(filter.q, entry.name))
+			.sort((a, b) => b.createdAt - a.createdAt || a.name.localeCompare(b.name));
 	}
 
 	getSchedule(tenantId: string, scheduleId: string): ScheduledReport {
@@ -763,10 +828,11 @@ export class ReportingAlertsService {
 		return rule;
 	}
 
-	listRules(tenantId: string): AlertRule[] {
+	listRules(tenantId: string, filter: { q?: string } = {}): AlertRule[] {
 		return this.store
 			.listRules(tenantId)
-			.sort((a, b) => a.name.localeCompare(b.name));
+			.filter((entry) => matchesQuery(filter.q, entry.name))
+			.sort((a, b) => b.createdAt - a.createdAt || a.name.localeCompare(b.name));
 	}
 
 	getRule(tenantId: string, ruleId: string): AlertRule {
@@ -786,7 +852,14 @@ export class ReportingAlertsService {
 		ruleId: string,
 		input: Partial<{
 			name: string;
+			metric: MetricKey;
+			warehouseId?: string;
+			accountCode?: string;
+			windowDays: number;
+			mode: AlertRule["mode"];
+			operator: AlertOperator;
 			threshold: number;
+			baselineWindowDays?: number;
 			deviationPct: number;
 			severity: AlertRule["severity"];
 			channel: AlertRule["channel"];
@@ -797,14 +870,56 @@ export class ReportingAlertsService {
 		options: CallOptions = {},
 	): AlertRule {
 		const current = this.getRule(tenantId, ruleId);
+		const metric = input.metric ?? current.metric;
+		if (!isMetricKey(metric)) {
+			throw new ApiError(
+				"INVALID_METRIC",
+				`Unknown metric: ${String(metric)}`,
+				400,
+			);
+		}
+		const accountCode =
+			input.accountCode === undefined ? current.accountCode : input.accountCode;
+		if (metric === "ledger.balance" && !accountCode) {
+			throw new ApiError(
+				"METRIC_CONFIG_INVALID",
+				"ledger.balance requires an accountCode",
+				400,
+			);
+		}
+		const mode = input.mode ?? current.mode;
+		const deviationPct = input.deviationPct ?? current.deviationPct;
+		if (mode === "anomaly" && deviationPct === undefined) {
+			throw new ApiError(
+				"INVALID_RULE",
+				"anomaly rules require deviationPct",
+				400,
+			);
+		}
 		const updated: AlertRule = {
 			...current,
 			name:
 				input.name === undefined
 					? current.name
 					: assertNonEmptyString(input.name, "name"),
+			metric,
+			warehouseId:
+				input.warehouseId === undefined
+					? current.warehouseId
+					: input.warehouseId,
+			accountCode,
+			windowDays:
+				input.windowDays === undefined
+					? current.windowDays
+					: assertWindowDays(input.windowDays, "windowDays"),
+			mode,
+			operator: input.operator ?? current.operator,
 			threshold: input.threshold ?? current.threshold,
-			deviationPct: input.deviationPct ?? current.deviationPct,
+			baselineWindowDays:
+				input.baselineWindowDays === undefined
+					? current.baselineWindowDays
+					: input.baselineWindowDays,
+			deviationPct,
 			severity: input.severity ?? current.severity,
 			channel: input.channel ?? current.channel,
 			recipients:

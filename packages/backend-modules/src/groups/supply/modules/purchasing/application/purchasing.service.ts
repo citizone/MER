@@ -238,7 +238,7 @@ export class PurchasingService {
 				}
 				return true;
 			})
-			.sort((a, b) => a.createdAt - b.createdAt);
+			.sort((a, b) => b.createdAt - a.createdAt);
 		const start = (query.page - 1) * query.pageSize;
 		return paginate(
 			matched.slice(start, start + query.pageSize),
@@ -299,6 +299,23 @@ export class PurchasingService {
 		};
 		this.store.updateSupplier(updated);
 		return updated;
+	}
+
+	deleteSupplier(tenantId: string, supplierId: string): Supplier {
+		const supplier = this.getSupplier(tenantId, supplierId);
+		if (
+			this.store
+				.listOrders(tenantId)
+				.some((order) => order.supplierId === supplier.id)
+		) {
+			throw new ApiError(
+				"SUPPLIER_IN_USE",
+				"Supplier has purchase orders and cannot be deleted; deactivate it instead",
+				409,
+			);
+		}
+		this.store.deleteSupplier(tenantId, supplier.id);
+		return supplier;
 	}
 
 	// ── Purchase orders ─────────────────────────────────────────────────
@@ -426,6 +443,101 @@ export class PurchasingService {
 			matched.length,
 			query,
 		);
+	}
+
+	/** Draft-only edit: supplier/warehouse/lines/expected date/note, totals recomputed. */
+	updatePurchaseOrder(
+		tenantId: string,
+		orderId: string,
+		patch: {
+			supplierId?: string;
+			warehouseId?: string;
+			lines?: PurchaseOrderLineInput[];
+			expectedDate?: number;
+			note?: string;
+		},
+	): PurchaseOrder {
+		const order = this.getPurchaseOrder(tenantId, orderId);
+		if (order.status !== "draft") {
+			throw new ApiError(
+				"INVALID_ORDER_STATUS",
+				`Only a draft order can be edited (current: ${order.status})`,
+				409,
+			);
+		}
+		const supplier =
+			patch.supplierId === undefined
+				? undefined
+				: this.getSupplier(tenantId, patch.supplierId);
+		if (supplier && !supplier.active) {
+			throw new ApiError(
+				"SUPPLIER_INACTIVE",
+				"Supplier is inactive",
+				409,
+				{
+					supplierId: supplier.id,
+				},
+			);
+		}
+		if (patch.warehouseId !== undefined) {
+			this.deps.inventory.getWarehouse(tenantId, patch.warehouseId);
+		}
+		let lines = order.lines;
+		if (patch.lines !== undefined) {
+			if (!Array.isArray(patch.lines) || patch.lines.length === 0) {
+				throw new ApiError(
+					"EMPTY_ORDER",
+					"A purchase order needs at least one line",
+					400,
+				);
+			}
+			lines = patch.lines.map((line) => ({
+				sku: normalizeSku(line.sku),
+				quantity: assertPositiveQuantity(line.quantity),
+				unitCost: assertMoney(line.unitCost, "unitCost"),
+				vatRate: assertVatRate(line.vatRate ?? 0.1),
+				receivedQuantity: 0,
+			}));
+		}
+		let subtotal = 0;
+		let vatAmount = 0;
+		for (const line of lines) {
+			const priced = priceLine(
+				line.quantity,
+				line.unitCost,
+				line.vatRate,
+			);
+			subtotal += priced.subtotal;
+			vatAmount += priced.vatAmount;
+		}
+		const updated: PurchaseOrder = {
+			...order,
+			supplierId: supplier?.id ?? order.supplierId,
+			warehouseId: patch.warehouseId ?? order.warehouseId,
+			lines,
+			subtotal,
+			vatAmount,
+			total: subtotal + vatAmount,
+			expectedDate: patch.expectedDate ?? order.expectedDate,
+			note: patch.note ?? order.note,
+			updatedAt: Date.now(),
+		};
+		this.store.updateOrder(updated);
+		return updated;
+	}
+
+	/** Only draft/cancelled orders (nothing received, no commitment) can be deleted. */
+	deletePurchaseOrder(tenantId: string, orderId: string): PurchaseOrder {
+		const order = this.getPurchaseOrder(tenantId, orderId);
+		if (order.status !== "draft" && order.status !== "cancelled") {
+			throw new ApiError(
+				"INVALID_ORDER_STATUS",
+				`Only a draft or cancelled order can be deleted (current: ${order.status})`,
+				409,
+			);
+		}
+		this.store.deleteOrder(tenantId, order.id);
+		return order;
 	}
 
 	approvePurchaseOrder(

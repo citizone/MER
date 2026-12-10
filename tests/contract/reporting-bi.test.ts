@@ -506,3 +506,138 @@ test("sales KPI reconciles POS totals against the revenue ledger (BI-08-T2)", ()
 	assert.equal(s.bi.listWidgets(T, { role: "owner" }).length, 1);
 	assert.equal(s.bi.listWidgets(T, { role: "cashier" }).length, 0);
 });
+
+test("sales time-series is read-only, zero-filled and excludes returned orders (sprint-2)", () => {
+	const s = makeStack();
+	const T = tenant(11);
+	const warehouse = s.inventory.createWarehouse(T, {
+		code: "WH1",
+		name: "Main",
+	});
+	seedOrder(s, T, warehouse.id, [
+		{ sku: "SKU-A", quantity: 1, unitPrice: 1_000_000 },
+	]); // total 1,100,000
+	const returned = seedOrder(s, T, warehouse.id, [
+		{ sku: "SKU-B", quantity: 1, unitPrice: 500_000 },
+	]);
+	s.pos.recordReturn(T, {
+		orderId: returned.id,
+		lines: [{ sku: "SKU-B", quantity: 1 }],
+		refundSubtotal: 500_000,
+		vatRefund: 50_000,
+		reason: "khách trả hàng",
+		correlationId: "corr-return",
+	});
+	const auditBefore = s.audit.count(T);
+	const eventsBefore = s.outbox.list(T, {}).length;
+	const series = s.reporting.getSalesTimeSeries(T, { days: 14 });
+	assert.equal(series.points.length, 14);
+	assert.equal(series.totalRevenue, 1_100_000);
+	assert.equal(series.totalOrders, 1);
+	const today = series.points[series.points.length - 1]!;
+	assert.equal(today.date, new Date().toISOString().slice(0, 10));
+	assert.equal(today.revenue, 1_100_000);
+	assert.ok(
+		series.points.slice(0, -1).every((p) => p.revenue === 0 && p.orders === 0),
+		"empty days are real zeros",
+	);
+	// Reading the series writes nothing: no audit row, no event, no run.
+	assert.equal(s.audit.count(T), auditBefore);
+	assert.equal(s.outbox.list(T, {}).length, eventsBefore);
+	assert.equal(s.reporting.listRuns(T, {}, { page: 1, pageSize: 10 }).total, 0);
+	// Window validation is enforced.
+	assert.throws(() => s.reporting.getSalesTimeSeries(T, { days: 0 }));
+	assert.throws(() => s.reporting.getSalesTimeSeries(T, { days: 91 }));
+	assert.throws(() => s.reporting.getSalesTimeSeries(T, { days: 1.5 }));
+	// Tenant isolation.
+	assert.equal(s.reporting.getSalesTimeSeries(tenant(12), { days: 7 }).totalOrders, 0);
+});
+
+test("reporting/BI lists auto-search and sort newest first; rule/KPI/scenario full edit (sprint-2)", () => {
+	const s = makeStack();
+	const T = tenant(13);
+	const first = s.reporting.createDefinition(T, {
+		code: "RPT-A",
+		name: "Doanh thu ngày",
+		category: "sales",
+		metric: "sales.total",
+		windowDays: 7,
+	});
+	// Distinct createdAt milliseconds so newest-first is observable.
+	Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 3);
+	const second = s.reporting.createDefinition(T, {
+		code: "RPT-B",
+		name: "Tồn kho thấp",
+		category: "inventory",
+		metric: "inventory.lowStockCount",
+		windowDays: 1,
+	});
+	const defs = s.reporting.listDefinitions(T, {}, { page: 1, pageSize: 10 });
+	assert.deepEqual(
+		defs.items.map((d) => d.id),
+		[second.id, first.id],
+		"newest definition first",
+	);
+	assert.equal(
+		s.reporting.listDefinitions(T, { q: "doanh thu" }, { page: 1, pageSize: 10 }).total,
+		1,
+	);
+	assert.equal(
+		s.reporting.listDefinitions(T, { q: "RPT-B" }, { page: 1, pageSize: 10 }).items[0]!.id,
+		second.id,
+	);
+
+	const rule = s.reporting.createRule(T, {
+		name: "Tồn thấp",
+		metric: "inventory.lowStockCount",
+		operator: "gt",
+		threshold: 5,
+	});
+	const updatedRule = s.reporting.updateRule(T, rule.id, {
+		metric: "sales.orders",
+		operator: "lt",
+		threshold: 3,
+		windowDays: 7,
+		mode: "threshold",
+	});
+	assert.equal(updatedRule.metric, "sales.orders");
+	assert.equal(updatedRule.operator, "lt");
+	assert.equal(updatedRule.windowDays, 7);
+	assert.throws(() =>
+		s.reporting.updateRule(T, rule.id, { metric: "ledger.balance" }),
+	);
+	assert.equal(s.reporting.listRules(T, { q: "tồn" }).length, 1);
+	assert.equal(s.reporting.listRules(T, { q: "không có" }).length, 0);
+
+	const budget = s.bi.createBudget(T, { name: "Ngân sách 12", period: "2026-12" });
+	const scenario = s.bi.createScenario(T, {
+		budgetId: budget.id,
+		name: "Tăng trưởng",
+		revenueGrowthPct: 5,
+		costGrowthPct: 3,
+	});
+	const updatedScenario = s.bi.updateScenario(T, scenario.id, {
+		revenueGrowthPct: 12,
+	});
+	assert.equal(updatedScenario.revenueGrowthPct, 12);
+	assert.equal(updatedScenario.costGrowthPct, 3);
+	assert.equal(s.bi.listScenarios(T, { q: "tăng" }).length, 1);
+	assert.equal(s.bi.listBudgets(T, { q: "2026-12" }).length, 1);
+
+	s.bi.createKpi(T, {
+		key: "doanh-thu",
+		name: "Doanh thu tháng",
+		kind: "sales.total",
+		target: 100_000_000,
+	});
+	const updatedKpi = s.bi.updateKpi(T, "doanh-thu", {
+		name: "Doanh thu tháng (mới)",
+		target: 120_000_000,
+	});
+	assert.equal(updatedKpi.name, "Doanh thu tháng (mới)");
+	assert.equal(updatedKpi.target, 120_000_000);
+	assert.equal(updatedKpi.unit, "VND");
+	assert.throws(() => s.bi.updateKpi(T, "doanh-thu", { kind: "ledger.balance" }));
+	assert.equal(s.bi.listKpis(T, { q: "doanh" }).length, 1);
+	assert.equal(s.bi.listKpis(T, { q: "xyz" }).length, 0);
+});

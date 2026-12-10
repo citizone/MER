@@ -414,8 +414,8 @@ const ReleasesView = () => {
               </React.Fragment>
             )}
             <p className="text-muted fs-13 mt-3 mb-0">
-              Đo lường pilot sau phát hành (REL-05) được ghi ở màn hình Đo lường pilot của module này trong các đợt
-              trước; thẻ REL-05 chỉ đóng khi có số liệu pilot thật trên môi trường triển khai.
+              Đo lường pilot sau phát hành được ghi ở màn hình Đo lường pilot của module này trong các đợt
+              trước; hạng mục này chỉ đóng khi có số liệu pilot thật trên môi trường triển khai.
             </p>
           </CardBody>
         </Card>

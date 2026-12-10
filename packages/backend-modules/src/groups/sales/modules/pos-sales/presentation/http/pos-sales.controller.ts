@@ -123,13 +123,14 @@ export class PosSalesController {
 		@Param("orgId", new ParseUUIDPipe()) orgId: string,
 		@Query("cashierId") cashierId?: string,
 		@Query("status") status?: "open" | "closed",
+		@Query("search") search?: string,
 		@Query("page") page?: string,
 		@Query("pageSize") pageSize?: string,
 	) {
 		return {
 			data: this.pos.listShifts(
 				orgId,
-				{ cashierId, status },
+				{ cashierId, status, search },
 				{ page, pageSize },
 			),
 		};
@@ -178,13 +179,15 @@ export class PosSalesController {
 		@Param("orgId", new ParseUUIDPipe()) orgId: string,
 		@Query("shiftId") shiftId?: string,
 		@Query("customerId") customerId?: string,
+		@Query("status") status?: string,
+		@Query("search") search?: string,
 		@Query("page") page?: string,
 		@Query("pageSize") pageSize?: string,
 	) {
 		return {
 			data: this.pos.listOrders(
 				orgId,
-				{ shiftId, customerId },
+				{ shiftId, customerId, status, search },
 				{ page, pageSize },
 			),
 		};
@@ -323,13 +326,14 @@ export class PosSalesController {
 		@Param("orgId", new ParseUUIDPipe()) orgId: string,
 		@Query("customerId") customerId?: string,
 		@Query("orderId") orderId?: string,
+		@Query("search") search?: string,
 		@Query("page") page?: string,
 		@Query("pageSize") pageSize?: string,
 	) {
 		return {
 			data: this.pos.listBuyBacks(
 				orgId,
-				{ customerId, orderId },
+				{ customerId, orderId, search },
 				{ page, pageSize },
 			),
 		};
@@ -356,13 +360,14 @@ export class PosSalesController {
 		@Param("orgId", new ParseUUIDPipe()) orgId: string,
 		@Query("status") status?: "reserved" | "completed" | "cancelled",
 		@Query("customerId") customerId?: string,
+		@Query("search") search?: string,
 		@Query("page") page?: string,
 		@Query("pageSize") pageSize?: string,
 	) {
 		return {
 			data: this.pos.listBuildOrders(
 				orgId,
-				{ status, customerId },
+				{ status, customerId, search },
 				{ page, pageSize },
 			),
 		};

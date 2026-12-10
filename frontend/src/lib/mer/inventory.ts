@@ -93,14 +93,14 @@ export const inventoryOrgId = (): string => getDefaultOrgId();
 
 // ── Warehouses ─────────────────────────────────────────────────────────────
 export async function listWarehouses(orgId: string): Promise<Warehouse[]> {
-    return merGet<Warehouse[]>(`${base(orgId)}/warehouses`);
+  return merGet<Warehouse[]>(`${base(orgId)}/warehouses`);
 }
 
 export async function createWarehouse(
   orgId: string,
   body: { code: string; name: string }
 ): Promise<Warehouse> {
-    return merPost<Warehouse>(`${base(orgId)}/warehouses`, body);
+  return merPost<Warehouse>(`${base(orgId)}/warehouses`, body);
 }
 
 export async function updateWarehouse(
@@ -108,7 +108,7 @@ export async function updateWarehouse(
   warehouseId: string,
   body: { name?: string; active?: boolean }
 ): Promise<Warehouse> {
-    return merPatch<Warehouse>(`${base(orgId)}/warehouses/${warehouseId}`, body);
+  return merPatch<Warehouse>(`${base(orgId)}/warehouses/${warehouseId}`, body);
 }
 
 /** Soft delete: deactivates; backend refuses (409) while stock remains. */
@@ -116,7 +116,7 @@ export async function deleteWarehouse(
   orgId: string,
   warehouseId: string
 ): Promise<Warehouse> {
-    return merDelete<Warehouse>(`${base(orgId)}/warehouses/${warehouseId}`);
+  return merDelete<Warehouse>(`${base(orgId)}/warehouses/${warehouseId}`);
 }
 
 // ── Balances ───────────────────────────────────────────────────────────────
@@ -124,7 +124,7 @@ export async function listBalances(
   orgId: string,
   filter: { warehouseId?: string; sku?: string } = {}
 ): Promise<StockBalance[]> {
-    const data: any = await merGet<any>(`${base(orgId)}/balances`, {
+  const data: any = await merGet<any>(`${base(orgId)}/balances`, {
     params: { ...filter, page: 1, pageSize: 100 },
   });
   return Array.isArray(data) ? data : (data?.items ?? []);
@@ -165,7 +165,7 @@ export async function listBalancesByCondition(
   orgId: string,
   warehouseId?: string
 ): Promise<ConditionStockReport> {
-    return merGet<ConditionStockReport>(`${base(orgId)}/balances/by-condition`, {
+  return merGet<ConditionStockReport>(`${base(orgId)}/balances/by-condition`, {
     params: warehouseId ? { warehouseId } : {},
   });
 }
@@ -175,42 +175,80 @@ export async function listMovements(
   orgId: string,
   filter: { warehouseId?: string; sku?: string; referenceId?: string } = {}
 ): Promise<StockMovement[]> {
-    const data: any = await merGet<any>(`${base(orgId)}/movements`, {
+  const data: any = await merGet<any>(`${base(orgId)}/movements`, {
     params: { ...filter, page: 1, pageSize: 100 },
   });
   return Array.isArray(data) ? data : (data?.items ?? []);
 }
 
+/** Paged movements (newest first server-side) for list screens. */
+export async function listMovementsPage(
+  orgId: string,
+  filter: { warehouseId?: string; sku?: string; referenceId?: string } = {},
+  page = 1,
+  pageSize = 20
+): Promise<PageResult<StockMovement>> {
+  const data: any = await merGet<any>(`${base(orgId)}/movements`, {
+    params: { ...filter, page, pageSize },
+  });
+  if (Array.isArray(data)) {
+    const sorted = [...data].sort((a, b) => b.createdAt - a.createdAt);
+    return {
+      items: sorted.slice((page - 1) * pageSize, page * pageSize),
+      total: sorted.length,
+      page,
+      pageSize,
+      totalPages: Math.max(1, Math.ceil(sorted.length / pageSize)),
+    };
+  }
+  const items: StockMovement[] = data?.items ?? [];
+  const total = data?.total ?? items.length;
+  return {
+    items,
+    total,
+    page: data?.page ?? page,
+    pageSize: data?.pageSize ?? pageSize,
+    totalPages:
+      data?.totalPages ??
+      (total > 0 ? Math.ceil(total / (data?.pageSize ?? pageSize)) : 0),
+  };
+}
+
 // ── Stock-changing operations ──────────────────────────────────────────────
 
 export async function receiveStock(orgId: string, body: MovementBody) {
-    return merPost(`${base(orgId)}/receipts`, body);
+  return merPost(`${base(orgId)}/receipts`, body);
 }
 
 export async function issueStock(orgId: string, body: MovementBody) {
-    return merPost(`${base(orgId)}/issues`, body);
+  return merPost(`${base(orgId)}/issues`, body);
 }
 
 export async function adjustStock(
   orgId: string,
   body: MovementBody & { delta: number }
 ) {
-    return merPost(`${base(orgId)}/adjustments`, body);
+  return merPost(`${base(orgId)}/adjustments`, body);
 }
 
 export async function transferStock(
   orgId: string,
-  body: { fromWarehouseId: string; toWarehouseId: string; sku: string; quantity: number }
+  body: {
+    fromWarehouseId: string;
+    toWarehouseId: string;
+    sku: string;
+    quantity: number;
+  }
 ) {
-    return merPost(`${base(orgId)}/transfers`, body);
+  return merPost(`${base(orgId)}/transfers`, body);
 }
 
 export async function reserveStock(orgId: string, body: MovementBody) {
-    return merPost(`${base(orgId)}/reservations`, body);
+  return merPost(`${base(orgId)}/reservations`, body);
 }
 
 export async function releaseReservation(orgId: string, body: MovementBody) {
-    return merPost(`${base(orgId)}/reservations/release`, body);
+  return merPost(`${base(orgId)}/reservations/release`, body);
 }
 
 // ── INV-EXPIRY-01: stock lots & expiry (Batch 10) ─────────────────────────
@@ -282,7 +320,9 @@ export async function listLots(
   orgId: string,
   filter: { warehouseId?: string; sku?: string } = {}
 ): Promise<StockLot[]> {
-    const data: any = await merGet<any>(`${base(orgId)}/lots`, { params: filter });
+  const data: any = await merGet<any>(`${base(orgId)}/lots`, {
+    params: filter,
+  });
   return Array.isArray(data) ? data : (data?.items ?? []);
 }
 
@@ -290,13 +330,13 @@ export async function receiveLot(
   orgId: string,
   body: MovementBody & { lotCode: string; expiryDate: number }
 ): Promise<StockLot> {
-    return merPost<StockLot>(`${base(orgId)}/lots`, body);
+  return merPost<StockLot>(`${base(orgId)}/lots`, body);
 }
 
 export async function listExpiryThresholds(
   orgId: string
 ): Promise<ExpiryThresholdRule[]> {
-    const data: any = await merGet<any>(`${base(orgId)}/expiry-thresholds`);
+  const data: any = await merGet<any>(`${base(orgId)}/expiry-thresholds`);
   return Array.isArray(data) ? data : (data?.items ?? []);
 }
 
@@ -304,29 +344,33 @@ export async function setExpiryThreshold(
   orgId: string,
   body: { categoryId: string; warningDays: number }
 ): Promise<ExpiryThresholdRule> {
-    return merPost<ExpiryThresholdRule>(`${base(orgId)}/expiry-thresholds`, body);
+  return merPost<ExpiryThresholdRule>(`${base(orgId)}/expiry-thresholds`, body);
 }
 
 export async function deleteExpiryThreshold(orgId: string, categoryId: string) {
-    return merDelete(`${base(orgId)}/expiry-thresholds/${encodeURIComponent(categoryId)}`);
+  return merDelete(
+    `${base(orgId)}/expiry-thresholds/${encodeURIComponent(categoryId)}`
+  );
 }
 
 export async function getExpiryReport(
   orgId: string,
   filter: { warehouseId?: string; withinDays?: number } = {}
 ): Promise<ExpiryReport> {
-    return merGet<ExpiryReport>(`${base(orgId)}/expiry-report`, { params: filter });
+  return merGet<ExpiryReport>(`${base(orgId)}/expiry-report`, {
+    params: filter,
+  });
 }
 
 export async function getFefoSuggestion(
   orgId: string,
   params: { warehouseId: string; sku: string; quantity: number }
 ): Promise<FefoSuggestion> {
-    return merGet<FefoSuggestion>(`${base(orgId)}/fefo-suggestion`, { params });
+  return merGet<FefoSuggestion>(`${base(orgId)}/fefo-suggestion`, { params });
 }
 
 export async function runExpiryScan(orgId: string): Promise<ExpiryReport> {
-    return merPost<ExpiryReport>(`${base(orgId)}/expiry-scan`, {});
+  return merPost<ExpiryReport>(`${base(orgId)}/expiry-scan`, {});
 }
 
 // ── INV-BARCODE-01: label templates, print jobs, scan lookup (Batch 10) ──
@@ -379,8 +423,10 @@ export interface BarcodeLookup {
   name?: string;
 }
 
-export async function listLabelTemplates(orgId: string): Promise<BarcodeLabelTemplate[]> {
-    const data: any = await merGet<any>(`${base(orgId)}/label-templates`);
+export async function listLabelTemplates(
+  orgId: string
+): Promise<BarcodeLabelTemplate[]> {
+  const data: any = await merGet<any>(`${base(orgId)}/label-templates`);
   return Array.isArray(data) ? data : (data?.items ?? []);
 }
 
@@ -397,7 +443,7 @@ export async function createLabelTemplate(
     defaultCopies?: number;
   }
 ): Promise<BarcodeLabelTemplate> {
-    return merPost<BarcodeLabelTemplate>(`${base(orgId)}/label-templates`, body);
+  return merPost<BarcodeLabelTemplate>(`${base(orgId)}/label-templates`, body);
 }
 
 export async function updateLabelTemplate(
@@ -405,18 +451,21 @@ export async function updateLabelTemplate(
   templateId: string,
   body: Partial<BarcodeLabelTemplate>
 ): Promise<BarcodeLabelTemplate> {
-    return merPatch<BarcodeLabelTemplate>(`${base(orgId)}/label-templates/${templateId}`, body);
+  return merPatch<BarcodeLabelTemplate>(
+    `${base(orgId)}/label-templates/${templateId}`,
+    body
+  );
 }
 
 export async function deleteLabelTemplate(orgId: string, templateId: string) {
-    return merDelete(`${base(orgId)}/label-templates/${templateId}`);
+  return merDelete(`${base(orgId)}/label-templates/${templateId}`);
 }
 
 export async function listLabelPrintJobs(
   orgId: string,
   status?: LabelPrintJobStatus
 ): Promise<LabelPrintJob[]> {
-    const data: any = await merGet<any>(`${base(orgId)}/label-print-jobs`, {
+  const data: any = await merGet<any>(`${base(orgId)}/label-print-jobs`, {
     params: { ...(status ? { status } : {}), page: 1, pageSize: 100 },
   });
   return Array.isArray(data) ? data : (data?.items ?? []);
@@ -424,20 +473,32 @@ export async function listLabelPrintJobs(
 
 export async function createLabelPrintJob(
   orgId: string,
-  body: { templateId: string; goodsReceiptId?: string; items: { sku: string; copies?: number }[] }
+  body: {
+    templateId: string;
+    goodsReceiptId?: string;
+    items: { sku: string; copies?: number }[];
+  }
 ): Promise<LabelPrintJob> {
-    return merPost<LabelPrintJob>(`${base(orgId)}/label-print-jobs`, body);
+  return merPost<LabelPrintJob>(`${base(orgId)}/label-print-jobs`, body);
 }
 
 export async function markLabelPrintJobPrinted(
   orgId: string,
   jobId: string
 ): Promise<LabelPrintJob> {
-    return merPost<LabelPrintJob>(`${base(orgId)}/label-print-jobs/${jobId}/mark-printed`, {});
+  return merPost<LabelPrintJob>(
+    `${base(orgId)}/label-print-jobs/${jobId}/mark-printed`,
+    {}
+  );
 }
 
-export async function lookupBarcode(orgId: string, code: string): Promise<BarcodeLookup> {
-    return merGet<BarcodeLookup>(`${base(orgId)}/barcodes/${encodeURIComponent(code)}`);
+export async function lookupBarcode(
+  orgId: string,
+  code: string
+): Promise<BarcodeLookup> {
+  return merGet<BarcodeLookup>(
+    `${base(orgId)}/barcodes/${encodeURIComponent(code)}`
+  );
 }
 
 // ── Settings: low-stock thresholds ─────────────────────────────────────────
@@ -445,5 +506,5 @@ export async function setThreshold(
   orgId: string,
   body: { warehouseId: string; sku: string; threshold: number }
 ) {
-    return merPut(`${base(orgId)}/thresholds`, body);
+  return merPut(`${base(orgId)}/thresholds`, body);
 }

@@ -159,12 +159,65 @@ export class AdvancedWarehouseService {
 					filter.warehouseId === undefined ||
 					zone.warehouseId === filter.warehouseId,
 			)
-			.sort((a, b) => (a.code < b.code ? -1 : 1));
+			.sort((a, b) => b.createdAt - a.createdAt);
 	}
 
 	getZone(tenantId: string, zoneId: string): WarehouseZone {
 		const zone = this.store.findZone(tenantId, zoneId);
 		if (!zone) throw new ApiError("ZONE_NOT_FOUND", "Zone not found", 404);
+		return zone;
+	}
+
+	updateZone(
+		tenantId: string,
+		zoneId: string,
+		patch: { code?: string; name?: string },
+	): WarehouseZone {
+		const zone = this.getZone(tenantId, zoneId);
+		const code =
+			patch.code === undefined
+				? zone.code
+				: assertNonEmptyString(patch.code, "code").toUpperCase();
+		if (
+			this.store
+				.listZones(tenantId)
+				.some(
+					(other) =>
+						other.id !== zone.id &&
+						other.warehouseId === zone.warehouseId &&
+						other.code === code,
+				)
+		) {
+			throw new ApiError(
+				"ZONE_CODE_TAKEN",
+				`Zone code already exists in this warehouse: ${code}`,
+				409,
+			);
+		}
+		const updated: WarehouseZone = {
+			...zone,
+			code,
+			name:
+				patch.name === undefined
+					? zone.name
+					: assertNonEmptyString(patch.name, "name"),
+		};
+		this.store.updateZone(updated);
+		return updated;
+	}
+
+	deleteZone(tenantId: string, zoneId: string): WarehouseZone {
+		const zone = this.getZone(tenantId, zoneId);
+		if (
+			this.store.listBins(tenantId).some((bin) => bin.zoneId === zone.id)
+		) {
+			throw new ApiError(
+				"ZONE_IN_USE",
+				"Zone still has bins and cannot be deleted",
+				409,
+			);
+		}
+		this.store.deleteZone(tenantId, zone.id);
 		return zone;
 	}
 
@@ -213,12 +266,70 @@ export class AdvancedWarehouseService {
 					return false;
 				return true;
 			})
-			.sort((a, b) => (a.code < b.code ? -1 : 1));
+			.sort((a, b) => b.createdAt - a.createdAt);
 	}
 
 	getBin(tenantId: string, binId: string): StorageBin {
 		const bin = this.store.findBin(tenantId, binId);
 		if (!bin) throw new ApiError("BIN_NOT_FOUND", "Bin not found", 404);
+		return bin;
+	}
+
+	updateBin(
+		tenantId: string,
+		binId: string,
+		patch: { code?: string; zoneId?: string },
+	): StorageBin {
+		const bin = this.getBin(tenantId, binId);
+		const zone =
+			patch.zoneId === undefined
+				? undefined
+				: this.getZone(tenantId, patch.zoneId);
+		const zoneId = zone?.id ?? bin.zoneId;
+		const code =
+			patch.code === undefined
+				? bin.code
+				: assertNonEmptyString(patch.code, "code").toUpperCase();
+		if (
+			this.store
+				.listBins(tenantId)
+				.some(
+					(other) =>
+						other.id !== bin.id &&
+						other.zoneId === zoneId &&
+						other.code === code,
+				)
+		) {
+			throw new ApiError(
+				"BIN_CODE_TAKEN",
+				`Bin code already exists in this zone: ${code}`,
+				409,
+			);
+		}
+		const updated: StorageBin = {
+			...bin,
+			code,
+			zoneId,
+			warehouseId: zone?.warehouseId ?? bin.warehouseId,
+		};
+		this.store.updateBin(updated);
+		return updated;
+	}
+
+	deleteBin(tenantId: string, binId: string): StorageBin {
+		const bin = this.getBin(tenantId, binId);
+		if (
+			this.store
+				.listAssignments(tenantId)
+				.some((assignment) => assignment.binId === bin.id)
+		) {
+			throw new ApiError(
+				"BIN_IN_USE",
+				"Bin still has SKU assignments and cannot be deleted",
+				409,
+			);
+		}
+		this.store.deleteBin(tenantId, bin.id);
 		return bin;
 	}
 
@@ -825,47 +936,102 @@ export class AdvancedWarehouseService {
 	// ── WMS-UP26-P1 ────────────────────────────────────────────────────
 
 	/** Lấy hàng theo đợt: gộp pick task chờ, đường đi sắp theo mã vị trí. */
-	createPickWave(tenantId: string, input: { warehouseId: string; taskIds?: string[] }): PickWave {
+	createPickWave(
+		tenantId: string,
+		input: { warehouseId: string; taskIds?: string[] },
+	): PickWave {
 		this.deps.inventory.getWarehouse(tenantId, input.warehouseId);
-		const tasks = this.store.listPickTasks(tenantId).filter((t) =>
-			t.warehouseId === input.warehouseId && t.status === "pending" &&
-			(!input.taskIds || input.taskIds.includes(t.id)));
-		if (!tasks.length) throw new ApiError("NO_PENDING_PICK_TASKS", "Không có pick task đang chờ", 409);
-		const bins = new Map(this.store.listBins(tenantId).map((b) => [b.id, b]));
+		const tasks = this.store
+			.listPickTasks(tenantId)
+			.filter(
+				(t) =>
+					t.warehouseId === input.warehouseId &&
+					t.status === "pending" &&
+					(!input.taskIds || input.taskIds.includes(t.id)),
+			);
+		if (!tasks.length)
+			throw new ApiError(
+				"NO_PENDING_PICK_TASKS",
+				"Không có pick task đang chờ",
+				409,
+			);
+		const bins = new Map(
+			this.store.listBins(tenantId).map((b) => [b.id, b]),
+		);
 		const stops = new Map<string, PickWave["route"][number]>();
-		for (const task of tasks) for (const line of task.lines) {
-			const bin = line.binId ? bins.get(line.binId)
-				: this.findBinForSku(tenantId, input.warehouseId, line.sku);
-			const key = `${bin?.id ?? "-"}:${line.sku}`;
-			const stop = stops.get(key) ?? { seq: 0, binId: bin?.id, binCode: bin?.code,
-				sku: line.sku, quantity: 0, taskIds: [], picked: false };
-			stop.quantity += line.quantity;
-			if (!stop.taskIds.includes(task.id)) stop.taskIds.push(task.id);
-			stops.set(key, stop);
-		}
+		for (const task of tasks)
+			for (const line of task.lines) {
+				const bin = line.binId
+					? bins.get(line.binId)
+					: this.findBinForSku(tenantId, input.warehouseId, line.sku);
+				const key = `${bin?.id ?? "-"}:${line.sku}`;
+				const stop = stops.get(key) ?? {
+					seq: 0,
+					binId: bin?.id,
+					binCode: bin?.code,
+					sku: line.sku,
+					quantity: 0,
+					taskIds: [],
+					picked: false,
+				};
+				stop.quantity += line.quantity;
+				if (!stop.taskIds.includes(task.id)) stop.taskIds.push(task.id);
+				stops.set(key, stop);
+			}
 		const route = [...stops.values()]
-			.sort((a, b) => (a.binCode ?? "￿").localeCompare(b.binCode ?? "￿") || a.sku.localeCompare(b.sku))
+			.sort(
+				(a, b) =>
+					(a.binCode ?? "￿").localeCompare(b.binCode ?? "￿") ||
+					a.sku.localeCompare(b.sku),
+			)
 			.map((stop, i) => ({ ...stop, seq: i + 1 }));
-		const wave: PickWave = { id: randomUUID(), tenantId: tenantId.trim().toLowerCase(),
-			warehouseId: input.warehouseId, taskIds: tasks.map((t) => t.id),
-			route, status: "open", createdAt: Date.now() };
+		const wave: PickWave = {
+			id: randomUUID(),
+			tenantId: tenantId.trim().toLowerCase(),
+			warehouseId: input.warehouseId,
+			taskIds: tasks.map((t) => t.id),
+			route,
+			status: "open",
+			createdAt: Date.now(),
+		};
 		this.store.insertPickWave(wave);
 		return wave;
 	}
 
 	/** Quét mã (SKU hoặc mã vị trí) xác nhận từng điểm dừng; đủ thì chốt đợt. */
-	scanPickWave(tenantId: string, waveId: string, input: { scannedCode: string },
-		options: CallOptions = {}) {
+	scanPickWave(
+		tenantId: string,
+		waveId: string,
+		input: { scannedCode: string },
+		options: CallOptions = {},
+	) {
 		const wave = this.store.findPickWave(tenantId, waveId);
-		if (!wave) throw new ApiError("PICK_WAVE_NOT_FOUND", "Pick wave not found", 404);
+		if (!wave)
+			throw new ApiError(
+				"PICK_WAVE_NOT_FOUND",
+				"Pick wave not found",
+				404,
+			);
 		if (wave.status === "picked") return wave;
-		const code = assertNonEmptyString(input.scannedCode, "scannedCode").trim().toUpperCase();
-		const stop = wave.route.find((r) => !r.picked &&
-			(r.sku.toUpperCase() === code || r.binCode?.toUpperCase() === code));
-		if (!stop) throw new ApiError("SCAN_MISMATCH", `Mã quét ${code} không khớp điểm dừng nào còn lại`, 409);
+		const code = assertNonEmptyString(input.scannedCode, "scannedCode")
+			.trim()
+			.toUpperCase();
+		const stop = wave.route.find(
+			(r) =>
+				!r.picked &&
+				(r.sku.toUpperCase() === code ||
+					r.binCode?.toUpperCase() === code),
+		);
+		if (!stop)
+			throw new ApiError(
+				"SCAN_MISMATCH",
+				`Mã quét ${code} không khớp điểm dừng nào còn lại`,
+				409,
+			);
 		stop.picked = true;
 		if (wave.route.every((r) => r.picked)) {
-			for (const taskId of wave.taskIds) this.confirmPickTask(tenantId, taskId, options);
+			for (const taskId of wave.taskIds)
+				this.confirmPickTask(tenantId, taskId, options);
 			wave.status = "picked";
 		}
 		this.store.updatePickWave(wave);
@@ -873,23 +1039,46 @@ export class AdvancedWarehouseService {
 	}
 
 	/** Ưu tiên xuất lô sắp hết hạn (FEFO) + gợi ý % khuyến mại theo ngày còn lại. */
-	fefoPromotionSuggestions(tenantId: string,
-		input: { warehouseId: string; withinDays?: number; at?: number }) {
+	fefoPromotionSuggestions(
+		tenantId: string,
+		input: { warehouseId: string; withinDays?: number; at?: number },
+	) {
 		const at = input.at ?? Date.now();
-		const withinDays = input.withinDays === undefined ? 60
-			: assertValidNumber(input.withinDays, "withinDays", { min: 0 });
+		const withinDays =
+			input.withinDays === undefined
+				? 60
+				: assertValidNumber(input.withinDays, "withinDays", { min: 0 });
 		const DAY = 86_400_000;
-		const rows = this.deps.inventory.listLots(tenantId, { warehouseId: input.warehouseId })
-			.filter((lot) => lot.remainingQuantity > 0 && lot.expiryDate <= at + withinDays * DAY)
+		const rows = this.deps.inventory
+			.listLots(tenantId, { warehouseId: input.warehouseId })
+			.filter(
+				(lot) =>
+					lot.remainingQuantity > 0 &&
+					lot.expiryDate <= at + withinDays * DAY,
+			)
 			.map((lot) => {
 				const daysToExpiry = Math.floor((lot.expiryDate - at) / DAY);
-				return { lotId: lot.id, sku: lot.sku, lotCode: lot.lotCode,
-					expiryDate: lot.expiryDate, daysToExpiry,
+				return {
+					lotId: lot.id,
+					sku: lot.sku,
+					lotCode: lot.lotCode,
+					expiryDate: lot.expiryDate,
+					daysToExpiry,
 					remainingQuantity: lot.remainingQuantity,
 					expired: daysToExpiry < 0,
-					suggestedDiscountPct: daysToExpiry < 0 ? null
-						: daysToExpiry <= 7 ? 30 : daysToExpiry <= 30 ? 15 : 10,
-					action: daysToExpiry < 0 ? "quarantine-expired" : "promote-fefo" };
+					suggestedDiscountPct:
+						daysToExpiry < 0
+							? null
+							: daysToExpiry <= 7
+								? 30
+								: daysToExpiry <= 30
+									? 15
+									: 10,
+					action:
+						daysToExpiry < 0
+							? "quarantine-expired"
+							: "promote-fefo",
+				};
 			});
 		return { generatedAt: at, warehouseId: input.warehouseId, rows };
 	}
@@ -898,28 +1087,68 @@ export class AdvancedWarehouseService {
 	 * Kiểm kê luân phiên theo vị trí: chọn các bin lâu chưa kiểm nhất,
 	 * tạo phiên kiểm chỉ gồm SKU tại đó — không khoá bán hàng.
 	 */
-	createCycleCountByLocation(tenantId: string,
-		input: { warehouseId: string; binCount?: number }, options: CallOptions = {}) {
-		const bins = this.store.listBins(tenantId).filter((b) => b.warehouseId === input.warehouseId);
-		if (!bins.length) throw new ApiError("NO_BINS", "Kho chưa có vị trí (bin)", 409);
+	createCycleCountByLocation(
+		tenantId: string,
+		input: { warehouseId: string; binCount?: number },
+		options: CallOptions = {},
+	) {
+		const bins = this.store
+			.listBins(tenantId)
+			.filter((b) => b.warehouseId === input.warehouseId);
+		if (!bins.length)
+			throw new ApiError("NO_BINS", "Kho chưa có vị trí (bin)", 409);
 		const lastCounted = new Map<string, number>();
 		for (const session of this.store.listCountSessions(tenantId))
 			for (const line of session.lines)
-				if (line.binId) lastCounted.set(line.binId,
-					Math.max(lastCounted.get(line.binId) ?? 0, session.createdAt));
-		const binCount = input.binCount === undefined ? 5
-			: assertValidNumber(input.binCount, "binCount", { min: 1, integer: true });
+				if (line.binId)
+					lastCounted.set(
+						line.binId,
+						Math.max(
+							lastCounted.get(line.binId) ?? 0,
+							session.createdAt,
+						),
+					);
+		const binCount =
+			input.binCount === undefined
+				? 5
+				: assertValidNumber(input.binCount, "binCount", {
+						min: 1,
+						integer: true,
+					});
 		const chosen = [...bins]
-			.sort((a, b) => (lastCounted.get(a.id) ?? 0) - (lastCounted.get(b.id) ?? 0))
+			.sort(
+				(a, b) =>
+					(lastCounted.get(a.id) ?? 0) - (lastCounted.get(b.id) ?? 0),
+			)
 			.slice(0, binCount);
 		const chosenIds = new Set(chosen.map((b) => b.id));
-		const skus = [...new Set(this.store.listAssignments(tenantId)
-			.filter((a) => a.warehouseId === input.warehouseId && chosenIds.has(a.binId))
-			.map((a) => a.sku))];
-		if (!skus.length) throw new ApiError("NO_ASSIGNMENTS", "Các vị trí chọn chưa gán SKU", 409);
-		const session = this.createCountSession(tenantId,
-			{ warehouseId: input.warehouseId, skus }, options);
-		return { session, locations: chosen.map((b) => ({ binId: b.id, binCode: b.code })),
-			salesBlocked: false };
+		const skus = [
+			...new Set(
+				this.store
+					.listAssignments(tenantId)
+					.filter(
+						(a) =>
+							a.warehouseId === input.warehouseId &&
+							chosenIds.has(a.binId),
+					)
+					.map((a) => a.sku),
+			),
+		];
+		if (!skus.length)
+			throw new ApiError(
+				"NO_ASSIGNMENTS",
+				"Các vị trí chọn chưa gán SKU",
+				409,
+			);
+		const session = this.createCountSession(
+			tenantId,
+			{ warehouseId: input.warehouseId, skus },
+			options,
+		);
+		return {
+			session,
+			locations: chosen.map((b) => ({ binId: b.id, binCode: b.code })),
+			salesBlocked: false,
+		};
 	}
 }

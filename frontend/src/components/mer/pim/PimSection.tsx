@@ -409,9 +409,8 @@ const ProfilesView = () => {
                   <tr key={p.id}>
                     <td>
                       <Button color="link" className="p-0" onClick={() => void openDetail(p)}>
-                        {p.productId}
+                        {p.shortDescription ?? "Hồ sơ sản phẩm"}
                       </Button>
-                      <div className="text-muted fs-12">{p.shortDescription ?? ""}</div>
                     </td>
                     <td>{p.completeness}%</td>
                     <td>v{p.version}</td>
@@ -473,7 +472,7 @@ const ProfilesView = () => {
         <Card className="mt-3">
           <CardBody>
             <h5 className="card-title mb-3">
-              Chi tiết hồ sơ — {selected.productId} (v{selected.version})
+              Chi tiết hồ sơ sản phẩm (phiên bản {selected.version})
             </h5>
             <Row className="g-2 mb-3">
               <Col md={3}>
@@ -665,7 +664,6 @@ const ChannelSkuMappingsView = () => {
             <Table responsive hover className="align-middle mb-0">
               <thead>
                 <tr>
-                  <th>Sản phẩm</th>
                   <th>Kênh</th>
                   <th>SKU kênh</th>
                   <th>SKU ngoài</th>
@@ -675,7 +673,6 @@ const ChannelSkuMappingsView = () => {
               <tbody>
                 {(page?.items ?? []).map(m => (
                   <tr key={m.id}>
-                    <td>{m.productId}</td>
                     <td>{m.channel}</td>
                     <td>{m.channelSku}</td>
                     <td>{m.externalSku ?? "—"}</td>
@@ -1175,8 +1172,7 @@ const PublishBatchesView = () => {
           <h5 className="card-title mb-3">Xuất bản hàng loạt lên kênh</h5>
           <p className="text-muted fs-13">
             Chỉ hồ sơ đã duyệt mới xuất bản được; mỗi mục được kiểm tra theo luật của
-            kênh trước khi gửi. Việc gửi thực tế qua adapter của kênh (mock cho tới
-            khi tích hợp kênh thật ở đợt pilot).
+            kênh trước khi gửi lên kênh bán.
           </p>
           <FormGroup className="mb-3">
             <Label>Mục xuất bản (JSON: productId, sku, channel)</Label>
@@ -1271,7 +1267,6 @@ const PublishBatchesView = () => {
             <Table responsive className="align-middle mb-3">
               <thead>
                 <tr>
-                  <th>Sản phẩm</th>
                   <th>SKU</th>
                   <th>Kênh</th>
                   <th>Trạng thái</th>
@@ -1282,7 +1277,6 @@ const PublishBatchesView = () => {
               <tbody>
                 {selected.items.map((i, idx) => (
                   <tr key={idx}>
-                    <td>{i.productId}</td>
                     <td>{i.sku}</td>
                     <td>{i.channel}</td>
                     <td>

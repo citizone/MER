@@ -323,6 +323,7 @@ interface RouteEntry {
         | "UP26"
         | "PLAT"
         | "WS-D"
+    | "sprint-2"
 }
 
 const route = (
@@ -1207,6 +1208,7 @@ export const ROUTE_INVENTORY: Record<string, RouteEntry[]> = {
         route("GET", "/orgs/:orgId/reporting/runs", "reporting.read", "phase-2"),
         route("GET", "/orgs/:orgId/reporting/runs/:runId", "reporting.read", "phase-2"),
         route("GET", "/orgs/:orgId/reporting/metrics", "reporting.read", "phase-2"),
+        route("GET", "/orgs/:orgId/reporting/metrics/time-series", "reporting.read", "sprint-2"),
         route("POST", "/orgs/:orgId/reporting/schedules", "reporting.manage", "phase-2"),
         route("GET", "/orgs/:orgId/reporting/schedules", "reporting.read", "phase-2"),
         route("POST", "/orgs/:orgId/reporting/schedules/run-due", "reporting.run", "phase-2"),
@@ -1242,11 +1244,13 @@ export const ROUTE_INVENTORY: Record<string, RouteEntry[]> = {
         route("POST", "/orgs/:orgId/bi/scenarios", "bi.manage", "phase-2"),
         route("GET", "/orgs/:orgId/bi/scenarios", "bi.read", "phase-2"),
         route("GET", "/orgs/:orgId/bi/scenarios/:scenarioId", "bi.read", "phase-2"),
+        route("PATCH", "/orgs/:orgId/bi/scenarios/:scenarioId", "bi.manage", "sprint-2"),
         route("DELETE", "/orgs/:orgId/bi/scenarios/:scenarioId", "bi.manage", "phase-2"),
         route("POST", "/orgs/:orgId/bi/scenarios/:scenarioId/project", "bi.run", "phase-2"),
         route("POST", "/orgs/:orgId/bi/kpis", "bi.manage", "phase-2"),
         route("GET", "/orgs/:orgId/bi/kpis", "bi.read", "phase-2"),
         route("GET", "/orgs/:orgId/bi/kpis/:key/value", "bi.read", "phase-2"),
+        route("PATCH", "/orgs/:orgId/bi/kpis/:key", "bi.manage", "sprint-2"),
         route("DELETE", "/orgs/:orgId/bi/kpis/:key", "bi.manage", "phase-2"),
         route("POST", "/orgs/:orgId/bi/widgets", "bi.manage", "phase-2"),
         route("GET", "/orgs/:orgId/bi/widgets", "bi.read", "phase-2"),
@@ -1497,6 +1501,9 @@ export const ROUTE_INVENTORY: Record<string, RouteEntry[]> = {
         route("GET", "/orgs/:orgId/purchasing/invoices", "purchasing.read", "UP26"),
         route("GET", "/orgs/:orgId/purchasing/invoices/:invoiceId", "purchasing.read", "UP26"),
         route("POST", "/orgs/:orgId/purchasing/invoices/:invoiceId/match", "purchasing.manage", "UP26"),
+        route("DELETE", "/orgs/:orgId/purchasing/suppliers/:supplierId", "purchasing.manage", "WS-D"),
+        route("PATCH", "/orgs/:orgId/purchasing/orders/:orderId", "purchasing.manage", "WS-D"),
+        route("DELETE", "/orgs/:orgId/purchasing/orders/:orderId", "purchasing.manage", "WS-D"),
     ],
     "supplier-portal": [
         route("POST", "/orgs/:orgId/supplier-portal/accounts", "supplier.manage", "phase-2"),
@@ -1649,6 +1656,10 @@ export const ROUTE_INVENTORY: Record<string, RouteEntry[]> = {
         route("POST", "/orgs/:orgId/warehouse/pick-waves/:waveId/scan", "advanced-warehouse.manage", "UP26"),
         route("GET", "/orgs/:orgId/warehouse/fefo-promotions", "advanced-warehouse.read", "UP26"),
         route("POST", "/orgs/:orgId/warehouse/cycle-counts/by-location", "advanced-warehouse.manage", "UP26"),
+        route("PATCH", "/orgs/:orgId/warehouse/zones/:zoneId", "advanced-warehouse.manage", "WS-D"),
+        route("DELETE", "/orgs/:orgId/warehouse/zones/:zoneId", "advanced-warehouse.manage", "WS-D"),
+        route("PATCH", "/orgs/:orgId/warehouse/bins/:binId", "advanced-warehouse.manage", "WS-D"),
+        route("DELETE", "/orgs/:orgId/warehouse/bins/:binId", "advanced-warehouse.manage", "WS-D"),
     ],
     "finance-receivables": [
         route(

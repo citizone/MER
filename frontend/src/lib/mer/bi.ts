@@ -214,19 +214,18 @@ async function pageOf<T>(
   };
 }
 
-const BGT1 = "bg111111-1111-4111-8111-111111111111";
-const SCN1 = "sc111111-1111-4111-8111-111111111111";
-const KPI1 = "kp111111-1111-4111-8111-111111111111";
-const WDG1 = "wg111111-1111-4111-8111-111111111111";
-const T0 = 1733500000000;
-
 // ── Budgets ────────────────────────────────────────────────────────────────
 export async function listBudgets(
   orgId: string,
   page = 1,
-  pageSize = 20
-): Promise<PageResult<Budget>> {
-    return pageOf<Budget>(`${base(orgId)}/budgets`, { page, pageSize });
+  pageSize = 20,
+  q = ""
+): Promise<PageResult<BudgetWithLines>> {
+  return pageOf<BudgetWithLines>(`${base(orgId)}/budgets`, {
+    page,
+    pageSize,
+    ...(q.trim() ? { q: q.trim() } : {}),
+  });
 }
 
 export async function getBudget(
@@ -277,9 +276,22 @@ export async function getBudgetVariance(
 export async function listScenarios(
   orgId: string,
   page = 1,
-  pageSize = 20
+  pageSize = 20,
+  q = ""
 ): Promise<PageResult<Scenario>> {
-    return pageOf<Scenario>(`${base(orgId)}/scenarios`, { page, pageSize });
+  return pageOf<Scenario>(`${base(orgId)}/scenarios`, {
+    page,
+    pageSize,
+    ...(q.trim() ? { q: q.trim() } : {}),
+  });
+}
+
+export async function updateScenario(
+  orgId: string,
+  scenarioId: string,
+  body: Partial<Scenario>
+): Promise<Scenario> {
+  return merPatch<Scenario>(`${base(orgId)}/scenarios/${scenarioId}`, body);
 }
 
 export async function getScenario(
@@ -317,9 +329,22 @@ export async function projectScenario(
 export async function listKpis(
   orgId: string,
   page = 1,
-  pageSize = 20
+  pageSize = 20,
+  q = ""
 ): Promise<PageResult<KpiDefinition>> {
-    return pageOf<KpiDefinition>(`${base(orgId)}/kpis`, { page, pageSize });
+  return pageOf<KpiDefinition>(`${base(orgId)}/kpis`, {
+    page,
+    pageSize,
+    ...(q.trim() ? { q: q.trim() } : {}),
+  });
+}
+
+export async function updateKpi(
+  orgId: string,
+  key: string,
+  body: Partial<KpiDefinition>
+): Promise<KpiDefinition> {
+  return merPatch<KpiDefinition>(`${base(orgId)}/kpis/${key}`, body);
 }
 
 export async function createKpi(
@@ -349,11 +374,11 @@ export async function getKpiValue(
 // ── Dashboard widgets ──────────────────────────────────────────────────────
 export async function listWidgets(
   orgId: string,
-  filter: { role?: string } = {},
+  filter: { role?: string; q?: string } = {},
   page = 1,
   pageSize = 20
 ): Promise<PageResult<DashboardWidget>> {
-    return pageOf<DashboardWidget>(`${base(orgId)}/widgets`, {
+  return pageOf<DashboardWidget>(`${base(orgId)}/widgets`, {
     ...filter,
     page,
     pageSize,
@@ -380,4 +405,43 @@ export async function deleteWidget(
   widgetId: string
 ): Promise<{ deleted: boolean }> {
     return merDelete<{ deleted: boolean }>(`${base(orgId)}/widgets/${widgetId}`);
+}
+
+// ── Three-scenario forecast ────────────────────────────────────────────────
+
+export interface ForecastScenarioResult {
+  name: "pessimistic" | "base" | "optimistic";
+  assumptions: { revenueGrowthPct: number; costGrowthPct: number };
+  monthly: {
+    period: string;
+    revenue: number;
+    cost: number;
+    netCashFlow: number;
+    cumulativeCash: number;
+  }[];
+  totalRevenue: number;
+  totalCost: number;
+  endingCash: number;
+  minimumCash: number;
+}
+
+export interface ThreeScenarioForecast {
+  budgetId: string;
+  basePeriod: string;
+  baseRevenue: number;
+  baseCost: number;
+  openingCash: number;
+  months: number;
+  scenarios: ForecastScenarioResult[];
+  generatedAt: number;
+}
+
+export async function runThreeScenarioForecast(
+  orgId: string,
+  body: { budgetId: string; months?: number; openingCash?: number }
+): Promise<ThreeScenarioForecast> {
+  return merPost<ThreeScenarioForecast>(
+    `${base(orgId)}/forecasts/three-scenarios`,
+    body
+  );
 }

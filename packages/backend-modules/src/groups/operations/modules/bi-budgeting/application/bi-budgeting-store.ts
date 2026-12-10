@@ -23,10 +23,12 @@ export interface BiBudgetingStore {
 	listLines(tenantId: string, budgetId: string): BudgetLine[];
 	deleteLinesOfBudget(tenantId: string, budgetId: string): void;
 	insertScenario(scenario: Scenario): void;
+	updateScenario(scenario: Scenario): void;
 	listScenarios(tenantId: string): Scenario[];
 	findScenario(tenantId: string, scenarioId: string): Scenario | undefined;
 	deleteScenario(tenantId: string, scenarioId: string): void;
 	insertKpi(definition: KpiDefinition): void;
+	updateKpi(definition: KpiDefinition): void;
 	listKpis(tenantId: string): KpiDefinition[];
 	findKpi(tenantId: string, key: string): KpiDefinition | undefined;
 	deleteKpi(tenantId: string, key: string): void;
@@ -96,6 +98,10 @@ export class InMemoryBiBudgetingStore implements BiBudgetingStore {
 		this.scenarios.set(scenario.id, scenario);
 	}
 
+	updateScenario(scenario: Scenario): void {
+		this.scenarios.set(scenario.id, scenario);
+	}
+
 	listScenarios(tenantId: string): Scenario[] {
 		const key = tenantKey(tenantId);
 		return [...this.scenarios.values()].filter(
@@ -116,6 +122,10 @@ export class InMemoryBiBudgetingStore implements BiBudgetingStore {
 	}
 
 	insertKpi(definition: KpiDefinition): void {
+		this.kpis.set(definition.id, definition);
+	}
+
+	updateKpi(definition: KpiDefinition): void {
 		this.kpis.set(definition.id, definition);
 	}
 

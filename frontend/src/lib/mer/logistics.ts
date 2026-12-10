@@ -20,11 +20,10 @@ import { getDefaultOrgId } from "./auth";
 // edge. COD cash is reconciled per carrier against what the
 // delivered shipments say was collected.
 //
-// API shape notes (honest): carriers / routing-rules have GET list
-// endpoints, but rate tables, delivery promises and carrier services
-// are POST-only in the backend — there is no list endpoint to read
-// them back. Their settings screens therefore present the create
-// rows are verifiable through the rate-quote tester.
+// Note: rate tables, delivery promises and carrier services are
+// create-only in the backend (no list endpoint yet), so their screens
+// show rows created in the current session and verify pricing through
+// the rate-quote tester.
 //
 // ─────────────────────────────────────────────────────────────────────────────
 
@@ -297,13 +296,6 @@ export async function createCarrierService(
   );
 }
 
-/** No GET endpoint exists yet; honest empty state instead of invented data. */
-export async function listCreatedCarrierServices(
-  orgId: string
-): Promise<CarrierService[]> {
-  void orgId;
-    return [];
-}
 
 // ── Rate tables & promises (settings; POST-only in the backend) ──────────
 export async function createRateTable(
@@ -325,13 +317,6 @@ export async function createRateTable(
     return merPost<RateTable>(`${base(orgId)}/rate-tables`, body);
 }
 
-/** No GET endpoint exists yet; honest empty state instead of invented data. */
-export async function listCreatedRateTables(
-  orgId: string
-): Promise<RateTable[]> {
-  void orgId;
-    return [];
-}
 
 export async function createPromise(
   orgId: string,
@@ -340,13 +325,6 @@ export async function createPromise(
     return merPost<DeliveryPromise>(`${base(orgId)}/promises`, body);
 }
 
-/** No GET endpoint exists yet; honest empty state instead of invented data. */
-export async function listCreatedPromises(
-  orgId: string
-): Promise<DeliveryPromise[]> {
-  void orgId;
-    return [];
-}
 
 // ── Rate quotes (functions) ────────────────────────────────────────────────
 export async function quoteRates(

@@ -1,9 +1,4 @@
-import {
-  merGet,
-  merPatch,
-  merPost,
-  type PageResult,
-} from "./api";
+import { merGet, merPatch, merPost, type PageResult } from "./api";
 import { getDefaultOrgId } from "./auth";
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -182,11 +177,11 @@ async function pageOf<T>(
 // ── Channels (configuration) ───────────────────────────────────────────────
 export async function listChannels(
   orgId: string,
-  filter: { type?: ChannelType } = {},
+  filter: { type?: ChannelType; search?: string } = {},
   page = 1,
   pageSize = 20
 ): Promise<PageResult<SalesChannel>> {
-    return pageOf<SalesChannel>(`${base(orgId)}/channels`, {
+  return pageOf<SalesChannel>(`${base(orgId)}/channels`, {
     ...filter,
     page,
     pageSize,
@@ -197,7 +192,7 @@ export async function getChannel(
   orgId: string,
   channelId: string
 ): Promise<SalesChannel> {
-    return merGet<SalesChannel>(`${base(orgId)}/channels/${channelId}`);
+  return merGet<SalesChannel>(`${base(orgId)}/channels/${channelId}`);
 }
 
 export async function createChannel(
@@ -209,7 +204,7 @@ export async function createChannel(
     stockBuffer?: number;
   }
 ): Promise<SalesChannel> {
-    return merPost<SalesChannel>(`${base(orgId)}/channels`, body);
+  return merPost<SalesChannel>(`${base(orgId)}/channels`, body);
 }
 
 export async function updateChannel(
@@ -222,14 +217,14 @@ export async function updateChannel(
     active?: boolean;
   }
 ): Promise<SalesChannel> {
-    return merPatch<SalesChannel>(`${base(orgId)}/channels/${channelId}`, body);
+  return merPatch<SalesChannel>(`${base(orgId)}/channels/${channelId}`, body);
 }
 
 export async function getChannelAvailability(
   orgId: string,
   channelId: string
 ): Promise<ChannelAvailability[]> {
-    const data: any = await merGet<any>(
+  const data: any = await merGet<any>(
     `${base(orgId)}/channels/${channelId}/availability`
   );
   return Array.isArray(data) ? data : (data?.items ?? []);
@@ -238,11 +233,11 @@ export async function getChannelAvailability(
 // ── Channel orders ─────────────────────────────────────────────────────────
 export async function listChannelOrders(
   orgId: string,
-  filter: { channelId?: string; customerId?: string } = {},
+  filter: { channelId?: string; customerId?: string; search?: string } = {},
   page = 1,
   pageSize = 20
 ): Promise<PageResult<ImportedOrder>> {
-    return pageOf<ImportedOrder>(`${base(orgId)}/orders`, {
+  return pageOf<ImportedOrder>(`${base(orgId)}/orders`, {
     ...filter,
     page,
     pageSize,
@@ -253,17 +248,22 @@ export async function getChannelOrder(
   orgId: string,
   orderId: string
 ): Promise<ImportedOrder> {
-    return merGet<ImportedOrder>(`${base(orgId)}/orders/${orderId}`);
+  return merGet<ImportedOrder>(`${base(orgId)}/orders/${orderId}`);
 }
 
 // ── Pre-orders & click & collect ───────────────────────────────────────────
 export async function listPreOrders(
   orgId: string,
-  filter: { customerId?: string; channelId?: string; status?: PreOrderStatus } = {},
+  filter: {
+    customerId?: string;
+    channelId?: string;
+    status?: PreOrderStatus;
+    search?: string;
+  } = {},
   page = 1,
   pageSize = 20
 ): Promise<PageResult<PreOrder>> {
-    return pageOf<PreOrder>(`${base(orgId)}/pre-orders`, {
+  return pageOf<PreOrder>(`${base(orgId)}/pre-orders`, {
     ...filter,
     page,
     pageSize,
@@ -284,21 +284,27 @@ export async function createPreOrder(
     holdDays?: number;
   }
 ): Promise<PreOrder> {
-    return merPost<PreOrder>(`${base(orgId)}/pre-orders`, body);
+  return merPost<PreOrder>(`${base(orgId)}/pre-orders`, body);
 }
 
 export async function reservePreOrder(
   orgId: string,
   preOrderId: string
 ): Promise<PreOrder> {
-    return merPost<PreOrder>(`${base(orgId)}/pre-orders/${preOrderId}/reserve`, {});
+  return merPost<PreOrder>(
+    `${base(orgId)}/pre-orders/${preOrderId}/reserve`,
+    {}
+  );
 }
 
 export async function cancelPreOrder(
   orgId: string,
   preOrderId: string
 ): Promise<PreOrder> {
-    return merPost<PreOrder>(`${base(orgId)}/pre-orders/${preOrderId}/cancel`, {});
+  return merPost<PreOrder>(
+    `${base(orgId)}/pre-orders/${preOrderId}/cancel`,
+    {}
+  );
 }
 
 export async function confirmPickup(
@@ -306,7 +312,7 @@ export async function confirmPickup(
   preOrderId: string,
   pickupCode: string
 ): Promise<PreOrder> {
-    return merPost<PreOrder>(`${base(orgId)}/pre-orders/${preOrderId}/pickup`, {
+  return merPost<PreOrder>(`${base(orgId)}/pre-orders/${preOrderId}/pickup`, {
     pickupCode,
   });
 }
@@ -314,7 +320,10 @@ export async function confirmPickup(
 export async function expireOverduePreOrders(
   orgId: string
 ): Promise<PreOrder[]> {
-    const data: any = await merPost<any>(`${base(orgId)}/pre-orders/expire-overdue`, {});
+  const data: any = await merPost<any>(
+    `${base(orgId)}/pre-orders/expire-overdue`,
+    {}
+  );
   return Array.isArray(data) ? data : (data?.items ?? data?.expired ?? []);
 }
 
@@ -325,7 +334,7 @@ export async function listChannelPrices(
   page = 1,
   pageSize = 20
 ): Promise<PageResult<ChannelPrice>> {
-    return pageOf<ChannelPrice>(`${base(orgId)}/channels/${channelId}/prices`, {
+  return pageOf<ChannelPrice>(`${base(orgId)}/channels/${channelId}/prices`, {
     page,
     pageSize,
   });
@@ -336,27 +345,30 @@ export async function setChannelPrice(
   channelId: string,
   body: { sku: string; price: number }
 ): Promise<ChannelPrice> {
-    return merPost<ChannelPrice>(`${base(orgId)}/channels/${channelId}/prices`, body);
+  return merPost<ChannelPrice>(
+    `${base(orgId)}/channels/${channelId}/prices`,
+    body
+  );
 }
 
 export async function getPriceSyncPolicy(
   orgId: string
 ): Promise<PriceSyncPolicy> {
-    return merGet<PriceSyncPolicy>(`${base(orgId)}/price-sync/policy`);
+  return merGet<PriceSyncPolicy>(`${base(orgId)}/price-sync/policy`);
 }
 
 export async function setPriceSyncPolicy(
   orgId: string,
   policy: PriceSyncPolicy
 ): Promise<PriceSyncPolicy> {
-    return merPost<PriceSyncPolicy>(`${base(orgId)}/price-sync/policy`, policy);
+  return merPost<PriceSyncPolicy>(`${base(orgId)}/price-sync/policy`, policy);
 }
 
 export async function getPriceDrift(
   orgId: string,
   channelId?: string
 ): Promise<PriceDriftEntry[]> {
-    const data: any = await merGet<any>(`${base(orgId)}/price-sync/drift`, {
+  const data: any = await merGet<any>(`${base(orgId)}/price-sync/drift`, {
     params: channelId ? { channelId } : {},
   });
   return Array.isArray(data) ? data : (data?.entries ?? data?.items ?? []);
@@ -366,18 +378,109 @@ export async function runPriceSync(
   orgId: string,
   body: { channelId?: string; policy?: PriceSyncPolicy } = {}
 ): Promise<PriceSyncRun> {
-    return merPost<PriceSyncRun>(`${base(orgId)}/price-sync/run`, body);
+  return merPost<PriceSyncRun>(`${base(orgId)}/price-sync/run`, body);
 }
 
 export async function listPriceChangeLog(
   orgId: string,
-  filter: { channelId?: string; sku?: string } = {},
+  filter: { channelId?: string; sku?: string; search?: string } = {},
   page = 1,
   pageSize = 20
 ): Promise<PageResult<PriceChangeLogEntry>> {
-    return pageOf<PriceChangeLogEntry>(`${base(orgId)}/price-sync/change-log`, {
+  return pageOf<PriceChangeLogEntry>(`${base(orgId)}/price-sync/change-log`, {
     ...filter,
     page,
     pageSize,
+  });
+}
+
+// ── Admin mutations wired in sprint 2 (order import + fee statement
+// reconciliation). ─────────────────────────────────────────────────────
+export async function importChannelOrder(
+  orgId: string,
+  body: {
+    channelId: string;
+    externalOrderId: string;
+    customerId?: string;
+    customer?: { name: string; phone?: string; email?: string };
+    lines: {
+      sku: string;
+      quantity: number;
+      unitPrice: number;
+      vatRate?: number;
+    }[];
+  }
+): Promise<{ order: ImportedOrder; duplicated?: boolean }> {
+  const data: any = await merPost<any>(`${base(orgId)}/orders/import`, body);
+  return data?.order ? data : { order: data as ImportedOrder };
+}
+
+export type ChannelFeeStatus = "matched" | "discrepancy" | "unmatched";
+
+export interface ChannelFeeStatement {
+  id: string;
+  tenantId: string;
+  channelId: string;
+  externalOrderId: string;
+  orderId?: string;
+  orderTotal?: number;
+  feeAmount: number;
+  payoutAmount: number;
+  expectedPayout?: number;
+  discrepancyAmount?: number;
+  status: ChannelFeeStatus;
+  importedAt: number;
+}
+
+export interface ChannelFeeReport {
+  channelId?: string;
+  statementCount: number;
+  matchedCount: number;
+  discrepancyCount: number;
+  unmatchedCount: number;
+  totalFees: number;
+  totalPayout: number;
+  totalExpectedPayout: number;
+  totalDiscrepancy: number;
+  totalAbsoluteDiscrepancy: number;
+}
+
+export async function importFeeStatement(
+  orgId: string,
+  body: {
+    channelId: string;
+    rows: {
+      externalOrderId: string;
+      feeAmount: number;
+      payoutAmount: number;
+    }[];
+    toleranceAmount?: number;
+  }
+): Promise<{
+  imported: number;
+  duplicated: number;
+  matched: number;
+  discrepancy: number;
+  unmatched: number;
+}> {
+  return merPost(`${base(orgId)}/fee-statements/import`, body);
+}
+
+export async function listFeeStatements(
+  orgId: string,
+  filter: { channelId?: string; status?: ChannelFeeStatus } = {}
+): Promise<ChannelFeeStatement[]> {
+  const data: any = await merGet<any>(`${base(orgId)}/fee-statements`, {
+    params: filter,
+  });
+  return Array.isArray(data) ? data : (data?.items ?? []);
+}
+
+export async function getFeeReport(
+  orgId: string,
+  channelId?: string
+): Promise<ChannelFeeReport> {
+  return merGet<ChannelFeeReport>(`${base(orgId)}/fee-statements/report`, {
+    params: channelId ? { channelId } : {},
   });
 }

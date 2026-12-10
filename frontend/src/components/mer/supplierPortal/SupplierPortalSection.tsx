@@ -105,11 +105,11 @@ const PortalUserBar = ({
   setUserId: (value: string) => void;
 }) => (
   <FormGroup style={{ maxWidth: 420 }}>
-    <Label>Mã người dùng cổng NCC (userId của tài khoản portal)</Label>
+    <Label>Tài khoản cổng nhà cung cấp</Label>
     <Input
       value={userId}
       onChange={e => setUserId(e.target.value)}
-      placeholder="Ví dụ: u-portal-0001 — để trống sẽ không tải được dữ liệu"
+      placeholder="Nhập tài khoản cổng nhà cung cấp để xem dữ liệu"
     />
   </FormGroup>
 );
@@ -213,8 +213,6 @@ const AccountsView = () => {
                 <Table responsive hover className="align-middle mb-0">
                   <thead>
                     <tr>
-                      <th>Người dùng (userId)</th>
-                      <th>Nhà cung cấp</th>
                       <th>Tên hiển thị</th>
                       <th>Email</th>
                       <th>Trạng thái</th>
@@ -224,8 +222,6 @@ const AccountsView = () => {
                   <tbody>
                     {accounts.map(a => (
                       <tr key={a.id}>
-                        <td className="fw-medium">{a.userId}</td>
-                        <td>{a.supplierId}</td>
                         <td>{a.displayName ?? "—"}</td>
                         <td>{a.email ?? "—"}</td>
                         <td>
@@ -426,7 +422,6 @@ const PurchaseOrdersView = () => {
               <thead>
                 <tr>
                   <th>Số PO</th>
-                  <th>Kho nhận</th>
                   <th>Ngày dự kiến</th>
                   <th>Dòng hàng</th>
                   <th className="text-end">Tổng tiền</th>
@@ -441,7 +436,6 @@ const PurchaseOrdersView = () => {
                     style={{ cursor: "pointer" }}
                   >
                     <td className="fw-medium">{o.number}</td>
-                    <td>{o.warehouseId}</td>
                     <td>{fmtDate(o.expectedDate)}</td>
                     <td>
                       {o.lines
@@ -485,8 +479,8 @@ const PurchaseOrdersView = () => {
         <CardBody>
           <h5 className="card-title">Ghi xác nhận thay nhà cung cấp (hỗ trợ)</h5>
           <p className="text-muted">
-            Thao tác này đi qua đúng endpoint của portal với userId ở trên —
-            nhà cung cấp chỉ xác nhận được đơn của chính mình.
+            Nhà cung cấp chỉ xác nhận được đơn của chính mình; thao tác hỗ
+            trợ này ghi nhận thay cho nhà cung cấp đã chọn ở trên.
           </p>
           <Form onSubmit={confirm}>
             <Row>
@@ -633,7 +627,6 @@ const AsnView = () => {
                   <thead>
                     <tr>
                       <th>Số ASN</th>
-                      <th>Đơn mua</th>
                       <th>Số kiện</th>
                       <th>Dòng hàng</th>
                       <th>Dự kiến đến</th>
@@ -644,7 +637,6 @@ const AsnView = () => {
                     {asns.map(a => (
                       <tr key={a.id}>
                         <td className="fw-medium">{a.number}</td>
-                        <td>{a.purchaseOrderId}</td>
                         <td>{a.packageCount}</td>
                         <td>
                           {a.lines
@@ -897,8 +889,8 @@ const DocumentsView = () => {
                   <tr key={d.id}>
                     <td className="fw-medium">{d.fileName}</td>
                     <td>{d.kind}</td>
-                    <td>{d.supplierId}</td>
-                    <td>{d.purchaseOrderId ?? "—"}</td>
+                    <td>Nhà cung cấp</td>
+                    <td>{d.purchaseOrderId ? "Đơn mua hàng" : "—"}</td>
                     <td className="text-end">
                       {(d.sizeBytes / 1024).toFixed(1)} KB
                     </td>
@@ -1291,7 +1283,7 @@ const NotificationsView = () => {
           <p className="text-muted">
             Thông báo được tạo từ các sự kiện thật trên backbone: đơn mua được
             duyệt/phát hành, hàng đã nhận, chứng từ đổi trạng thái và thanh toán
-            đã thực hiện (SUP-06).
+            đã thực hiện.
           </p>
           <PortalUserBar userId={userId} setUserId={setUserId} />
           {loading ? (

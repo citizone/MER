@@ -219,3 +219,81 @@ export async function recordPointsSettlement(
     body
   );
 }
+
+// ── Realtime consolidation / matching / accountant grants (UP26) ───────────
+export interface ConsolidatedRealtime {
+  generatedAt: number;
+  period?: string;
+  companyCount: number;
+  consolidation: ConsolidationReport;
+  perCompany: {
+    companyId: string;
+    code: string;
+    name: string;
+    status: CompanyStatus;
+    intercompanyOut: number;
+    intercompanyIn: number;
+    netIntercompany: number;
+  }[];
+  eliminationCandidates: { amount: number; type: string; reference?: string }[];
+  eliminationTotal: number;
+  unmatchedCount: number;
+}
+export async function consolidatedRealtime(
+  orgId: string,
+  body: { orgIds?: string[]; period?: string } = {}
+): Promise<ConsolidatedRealtime> {
+  return merPost<ConsolidatedRealtime>(`${base(orgId)}/consolidated-realtime`, body);
+}
+export interface IntercompanyMatching {
+  matchedCount: number;
+  matched: { leftId: string; rightId: string; type: string; amount: number; reference?: string }[];
+  unmatchedCount: number;
+  unmatched: {
+    id: string; fromCompanyId: string; toCompanyId: string;
+    type: string; amount: number; date: number; reference?: string;
+  }[];
+}
+export async function intercompanyMatching(orgId: string): Promise<IntercompanyMatching> {
+  return merGet<IntercompanyMatching>(`${base(orgId)}/intercompany-matching`);
+}
+export type AccountantRole = "viewer" | "preparer" | "approver";
+export interface AccountantGrant {
+  id: string;
+  tenantId: string;
+  accountantId: string;
+  companyId: string;
+  role: AccountantRole;
+  status: "active" | "revoked";
+  grantedBy?: string;
+  createdAt: number;
+  revokedAt?: number;
+}
+export async function listAccountantGrants(orgId: string): Promise<AccountantGrant[]> {
+  const data: any = await merGet<any>(`${base(orgId)}/accountant-grants`);
+  return Array.isArray(data) ? data : (data?.items ?? []);
+}
+export async function grantAccountantAccess(
+  orgId: string,
+  body: { accountantId: string; companyId: string; role: AccountantRole }
+): Promise<AccountantGrant> {
+  return merPost<AccountantGrant>(`${base(orgId)}/accountant-grants`, body);
+}
+export async function revokeAccountantAccess(
+  orgId: string,
+  grantId: string
+): Promise<AccountantGrant> {
+  return merPost<AccountantGrant>(`${base(orgId)}/accountant-grants/${grantId}/revoke`, {});
+}
+export interface AccountantPortfolio {
+  accountantId: string;
+  companies: { companyId: string; code: string; name: string; role: AccountantRole; grantId: string }[];
+}
+export async function accountantPortfolio(
+  orgId: string,
+  accountantId: string
+): Promise<AccountantPortfolio> {
+  return merGet<AccountantPortfolio>(`${base(orgId)}/accountant-portfolio`, {
+    params: { accountantId },
+  });
+}

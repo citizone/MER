@@ -160,8 +160,8 @@ const WorkspacesView = () => {
               <tr>
                 <th>Tiêu đề</th>
                 <th>Vai trò</th>
-                <th>Widget</th>
-                <th>Route</th>
+                <th>Số widget</th>
+                <th>Số mục menu</th>
                 <th>Hành động</th>
                 <th></th>
               </tr>
@@ -171,7 +171,7 @@ const WorkspacesView = () => {
                 <tr key={w.id}>
                   <td className="fw-medium">{w.title}</td>
                   <td>{w.role}</td>
-                  <td className="fs-12">{w.widgetKeys.join(", ") || "—"}</td>
+                  <td className="fs-12">{w.widgetKeys.length} widget</td>
                   <td className="fs-12">{w.menuRoutes.length}</td>
                   <td className="fs-12">{w.actions.join(", ") || "—"}</td>
                   <td>
@@ -264,7 +264,7 @@ const OverviewView = () => {
             </span>
             {overview.okrProgress && (
               <span>
-                OKR chu kỳ {overview.okrProgress.cycleId}: <strong>{pct(overview.okrProgress.progress)}</strong>{" "}
+                Tiến độ OKR chu kỳ hiện tại: <strong>{pct(overview.okrProgress.progress)}</strong>{" "}
                 <span className="text-muted">(nguồn: {overview.okrProgress.source})</span>
               </span>
             )}
@@ -346,7 +346,7 @@ const BriefingView = () => {
               )}
               <p className="text-muted fs-12 mt-3 mb-0">
                 Tạo lúc {fmtTime(briefing.generatedAt)}
-                {briefing.cycleId ? ` · chu kỳ ${briefing.cycleId}` : ""} · các dòng tóm tắt được soạn từ số liệu
+                · các dòng tóm tắt được soạn từ số liệu
                 thật của các module sở hữu (không dùng mô hình AI bên ngoài).
               </p>
             </React.Fragment>
@@ -416,7 +416,7 @@ const ApprovalsView = () => {
                   <td>
                     {item.currentStep}/{item.stepCount}
                   </td>
-                  <td className="fs-13">{item.approverId ?? item.role ?? "—"}</td>
+                  <td className="fs-13">{item.role ?? "—"}</td>
                   <td className="text-nowrap">
                     <Button size="sm" color="success" outline onClick={() => void decide(item, "approved")}>
                       Duyệt
@@ -486,7 +486,7 @@ const ActionItemsView = () => {
                     <Badge color={item.kind === "approval" ? "info" : "warning"}>{item.kind}</Badge>
                   </td>
                   <td className="fs-13">
-                    {item.sourceType} · {item.sourceId}
+                    {item.sourceType}
                   </td>
                   <td>
                     {item.severity ? (
@@ -495,7 +495,7 @@ const ActionItemsView = () => {
                       "—"
                     )}
                   </td>
-                  <td className="fs-13">{item.assigneeId ?? "—"}</td>
+                  <td className="fs-13">{item.assigneeId ? "Đã phân công" : "Chưa phân công"}</td>
                   <td className="fs-13">{fmtTime(item.createdAt)}</td>
                 </tr>
               ))}

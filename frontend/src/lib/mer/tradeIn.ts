@@ -119,9 +119,6 @@ async function pageOf<T>(
   };
 }
 
-const VAL1 = "tv111111-1111-4111-8111-111111111111";
-const SUB1 = "ts111111-1111-4111-8111-111111111111";
-const T0 = 1733500000000;
 
 // ── Configuration: condition grades + subsidies ────────────────────────────
 export async function getTradeInConfig(orgId: string): Promise<TradeInConfig> {

@@ -40,7 +40,7 @@ const TracesView = () => {
     try {
       setPage(await listTraces(orgId, pageNum, 20));
     } catch (e) {
-      setError(errText(e, "Không tải được traces."));
+      setError(errText(e, "Không tải được dữ liệu truy vết."));
     }
   }, [orgId, pageNum]);
 
@@ -53,11 +53,11 @@ const TracesView = () => {
       <ErrorNotice error={error} />
       <Card>
         <CardBody>
-          <h5 className="card-title mb-3">Truy vết giao dịch (traces)</h5>
+          <h5 className="card-title mb-3">Truy vết giao dịch</h5>
           <Table hover responsive className="align-middle mb-0">
             <thead>
               <tr>
-                <th>Correlation ID</th>
+                <th>Giao dịch</th>
                 <th>Số bước</th>
                 <th>Tổng thời gian</th>
                 <th>Lỗi cuối</th>
@@ -67,7 +67,7 @@ const TracesView = () => {
               {(page?.items ?? []).map(trace => (
                 <tr key={trace.correlationId}>
                   <td className="fs-13">
-                    <code>{trace.correlationId}</code>
+                    {trace.steps[0]?.name ?? "Giao dịch hệ thống"}
                   </td>
                   <td>{trace.steps.length}</td>
                   <td>{fmtNum(trace.totalDurationMs)} ms</td>
@@ -85,7 +85,7 @@ const TracesView = () => {
               {(page?.items ?? []).length === 0 && (
                 <tr>
                   <td colSpan={4} className="text-muted">
-                    Chưa có trace nào cho tổ chức này.
+                    Chưa có giao dịch nào được truy vết cho tổ chức này.
                   </td>
                 </tr>
               )}
@@ -175,7 +175,7 @@ const OperationsView = () => {
                   {modules.map(module => (
                     <tr key={module.slug}>
                       <td className="fs-13">
-                        {module.name} <code>{module.slug}</code>
+                        {module.name}
                       </td>
                       <td>
                         <Badge color="primary">{module.group}</Badge>

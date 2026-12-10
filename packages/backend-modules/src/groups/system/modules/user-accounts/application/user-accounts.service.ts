@@ -1519,6 +1519,56 @@ export class UserAccountsService {
 		return toAccountView(this.requireAccount(tenantId, accountId));
 	}
 
+	/**
+	 * Staff self-service profile: the account is resolved from the
+	 * session-stamped actor id (the API guard overwrites x-actor-id
+	 * from the authenticated session), never from a client-supplied
+	 * account id, so a staff member can only ever read or update
+	 * their own profile. Sessions issued before account_id was
+	 * recorded have no actor and must sign in again.
+	 */
+	private requireOwnAccountId(actorId: string | undefined): string {
+		const actor = actorId?.trim();
+		if (!actor) {
+			throw new ApiError(
+				"SELF_PROFILE_ACTOR_REQUIRED",
+				"Phiên đăng nhập chưa gắn tài khoản, vui lòng đăng nhập lại",
+				401,
+			);
+		}
+		return actor;
+	}
+
+	getOwnProfile(tenantId: string, actorId: string | undefined): AccountView {
+		return this.getAccount(tenantId, this.requireOwnAccountId(actorId));
+	}
+
+	updateOwnProfile(
+		tenantId: string,
+		actorId: string | undefined,
+		patch: {
+			displayName?: string;
+			avatarUrl?: string;
+			locale?: string;
+			timezone?: string;
+			notificationPreferences?: Record<string, boolean>;
+		},
+	): AccountView {
+		const ownId = this.requireOwnAccountId(actorId);
+		if (
+			patch?.locale !== undefined &&
+			patch.locale !== "vi" &&
+			patch.locale !== "en"
+		) {
+			throw new ApiError(
+				"VALIDATION_ERROR",
+				"Ngôn ngữ chỉ hỗ trợ tiếng Việt (vi) và English (en)",
+				400,
+			);
+		}
+		return this.updateProfile(tenantId, ownId, patch ?? {}, ownId);
+	}
+
 	listAccounts(tenantId: string): AccountView[] {
 		return this.store.listAccountsByTenant(tenantId).map(toAccountView);
 	}

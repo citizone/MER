@@ -188,7 +188,7 @@ const SettingsView = () => {
       <SuccessNotice message={notice} />
       <Card>
         <CardBody>
-          <h5 className="card-title mb-3">Thiết lập SEO toàn site (PSEO-01)</h5>
+          <h5 className="card-title mb-3">Thiết lập SEO toàn site</h5>
           <Row>
             <Col md={3}>
               <FormGroup>
@@ -344,7 +344,7 @@ const MetadataView = () => {
       <SuccessNotice message={notice} />
       <Card>
         <CardBody>
-          <h5 className="card-title mb-3">Mẫu metadata theo loại trang (PSEO-02)</h5>
+          <h5 className="card-title mb-3">Mẫu metadata theo loại trang</h5>
           <Table hover responsive className="align-middle">
             <thead>
               <tr>
@@ -463,11 +463,11 @@ const RenderingView = () => {
       <ErrorNotice error={error} />
       <Card>
         <CardBody>
-          <h5 className="card-title mb-3">Quy tắc render / prerender (PSEO-03)</h5>
+          <h5 className="card-title mb-3">Quy tắc render / prerender</h5>
           <ul className="fs-13">
             {(rules?.rules ?? []).map(r => (
               <li key={r.key}>
-                <code>{r.key}</code> — {r.description}
+                {r.description}
               </li>
             ))}
           </ul>
@@ -526,7 +526,7 @@ const EntitiesView = () => {
       <SuccessNotice message={notice} />
       <Card>
         <CardBody>
-          <h5 className="card-title mb-3">Thực thể SEO đã đăng ký (PSEO-04)</h5>
+          <h5 className="card-title mb-3">Thực thể SEO đã đăng ký</h5>
           <Table hover responsive className="align-middle">
             <thead>
               <tr>
@@ -629,7 +629,7 @@ const SlugsView = () => {
       <SuccessNotice message={notice} />
       <Card>
         <CardBody>
-          <h5 className="card-title mb-3">Sổ đăng ký slug dùng chung (PSEO-05)</h5>
+          <h5 className="card-title mb-3">Sổ đăng ký slug dùng chung</h5>
           <Table hover responsive className="align-middle">
             <thead>
               <tr>
@@ -644,7 +644,7 @@ const SlugsView = () => {
               {(page?.items ?? []).map(s => (
                 <tr key={s.id}>
                   <td><code>{s.path}</code></td>
-                  <td className="fs-13">{s.entityType} · {s.entityId}</td>
+                  <td className="fs-13">{s.entityType}</td>
                   <td>{s.module}</td>
                   <td><Badge color={s.status === "active" ? "success" : "danger"}>{s.status}</Badge></td>
                   <td>
@@ -656,7 +656,7 @@ const SlugsView = () => {
                         onClick={() =>
                           void (async () => {
                             await markSlugGone(orgId, s.path);
-                            setNotice(`Đã đánh dấu ${s.path} là gone (HTTP 410).`);
+                            setNotice(`Đã đánh dấu ${s.path} là trang đã gỡ bỏ.`);
                             await load();
                           })()
                         }
@@ -725,7 +725,7 @@ const RedirectsView = () => {
       <SuccessNotice message={notice} />
       <Card>
         <CardBody>
-          <h5 className="card-title mb-3">Quy tắc chuyển hướng (PSEO-05)</h5>
+          <h5 className="card-title mb-3">Quy tắc chuyển hướng</h5>
           <Table hover responsive className="align-middle">
             <thead>
               <tr>
@@ -823,7 +823,7 @@ const SitemapsView = () => {
       <SuccessNotice message={notice} />
       <Card>
         <CardBody>
-          <h5 className="card-title mb-3">Sitemap tổng hợp (PSEO-06)</h5>
+          <h5 className="card-title mb-3">Sitemap tổng hợp</h5>
           <Table hover responsive className="align-middle">
             <thead>
               <tr>
@@ -920,7 +920,7 @@ const SchemaView = () => {
       <SuccessNotice message={notice} />
       <Card>
         <CardBody>
-          <h5 className="card-title mb-3">Đăng ký JSON-LD (PSEO-07)</h5>
+          <h5 className="card-title mb-3">Đăng ký JSON-LD</h5>
           <Table hover responsive className="align-middle">
             <thead>
               <tr>
@@ -1037,7 +1037,7 @@ const LocalView = () => {
       <SuccessNotice message={notice} />
       <Card>
         <CardBody>
-          <h5 className="card-title mb-3">Doanh nghiệp địa phương (PSEO-08)</h5>
+          <h5 className="card-title mb-3">Doanh nghiệp địa phương</h5>
           <Row>
             <Col md={4}>
               <FormGroup>
@@ -1120,7 +1120,7 @@ const CwvView = () => {
       <SuccessNotice message={notice} />
       <Card>
         <CardBody>
-          <h5 className="card-title mb-3">Ngân sách Core Web Vitals (PSEO-09)</h5>
+          <h5 className="card-title mb-3">Ngân sách Core Web Vitals</h5>
           <Table hover responsive className="align-middle">
             <thead>
               <tr>
@@ -1219,7 +1219,7 @@ const LinksView = () => {
       <ErrorNotice error={error} />
       <Card>
         <CardBody>
-          <h5 className="card-title mb-3">Đồ thị liên kết nội bộ (PSEO-10)</h5>
+          <h5 className="card-title mb-3">Đồ thị liên kết nội bộ</h5>
           <Table hover responsive className="align-middle">
             <thead>
               <tr>
@@ -1300,7 +1300,7 @@ const IndexationView = () => {
       <Card>
         <CardBody>
           <div className="d-flex justify-content-between align-items-center mb-3">
-            <h5 className="card-title mb-0">Theo dõi index (PSEO-11)</h5>
+            <h5 className="card-title mb-0">Theo dõi index</h5>
             <Button
               size="sm"
               color="primary"
@@ -1388,13 +1388,12 @@ const SearchConsoleView = () => {
       <ErrorNotice error={error} />
       <SuccessNotice message={notice} />
       <div className="alert alert-warning fs-13">
-        Dữ liệu Search Console / SERP đi qua provider seam — provider kèm theo là mock xác định
-        {trends ? ` (mockData: ${trends.mockData ? "có" : "không"}, provider ${trends.provider})` : ""}. Số liệu Google
-        thật thuộc pilot PSEO-NC05; không dùng số mock để ra quyết định kinh doanh.
+        Số liệu Search Console hiện chưa kết nối trực tiếp với Google nên
+        chỉ mang tính tham khảo; không dùng để ra quyết định kinh doanh.
       </div>
       <Card>
         <CardBody>
-          <h5 className="card-title mb-3">Trạng thái Search Console (PSEO-12)</h5>
+          <h5 className="card-title mb-3">Trạng thái Search Console</h5>
           <Table className="align-middle">
             <thead>
               <tr>
@@ -1489,7 +1488,7 @@ const SearchConsoleView = () => {
       </Card>
       <Card>
         <CardBody>
-          <h5 className="card-title mb-3">Tính năng SERP theo trang (PSEO-22)</h5>
+          <h5 className="card-title mb-3">Tính năng SERP theo trang</h5>
           <Table hover responsive className="align-middle mb-0">
             <thead>
               <tr>
@@ -1549,7 +1548,7 @@ const AuditsView = () => {
       <Card>
         <CardBody>
           <div className="d-flex justify-content-between align-items-center mb-3">
-            <h5 className="card-title mb-0">Audit SEO toàn site (PSEO-13)</h5>
+            <h5 className="card-title mb-0">Audit SEO toàn site</h5>
             <Button
               size="sm"
               color="primary"
@@ -1654,7 +1653,7 @@ const GateView = () => {
       <ErrorNotice error={error} />
       <Card>
         <CardBody>
-          <h5 className="card-title mb-3">Cổng SEO cho phát hành (PSEO-14)</h5>
+          <h5 className="card-title mb-3">Cổng SEO cho phát hành</h5>
           <div className="d-flex gap-2 flex-wrap mb-3">
             <Input value={releaseId} onChange={e => setReleaseId(e.target.value)} placeholder="releaseId (tuỳ chọn)" style={{ maxWidth: 280 }} />
             <Button
@@ -1679,7 +1678,6 @@ const GateView = () => {
                 <Badge color={gate.passed ? "success" : "danger"}>{gate.passed ? "ĐẠT — được phát hành" : "KHÔNG ĐẠT — chặn phát hành"}</Badge>{" "}
                 · điểm sức khoẻ {gate.healthScore ?? "—"} / ngưỡng {gate.thresholds.minHealthScore} · tối đa{" "}
                 {gate.thresholds.maxCriticalFindings} nghiêm trọng · tối đa {gate.thresholds.maxCwvBreaches} vi phạm CWV
-                {gate.auditId ? ` · audit ${gate.auditId}` : ""}
               </p>
               {gate.reasons.length > 0 && (
                 <ul className="fs-13 text-danger mb-0">
@@ -1710,7 +1708,7 @@ const SitelinksView = () => {
       <ErrorNotice error={error} />
       <Card>
         <CardBody>
-          <h5 className="card-title mb-3">Mức sẵn sàng sitelinks (PSEO-16)</h5>
+          <h5 className="card-title mb-3">Mức sẵn sàng sitelinks</h5>
           <div className="alert alert-info fs-13">
             Google tự chọn sitelinks từ cấu trúc site — không ai “gán” được sitelinks. MER chỉ tối đa hoá mức sẵn
             sàng: trang ứng viên phải indexable, tiêu đề duy nhất, độ sâu hợp lý và không mồ côi.
@@ -1783,7 +1781,7 @@ const SearchboxView = () => {
       <SuccessNotice message={notice} />
       <Card>
         <CardBody>
-          <h5 className="card-title mb-3">Hộp tìm kiếm sitelinks (SearchAction — PSEO-17)</h5>
+          <h5 className="card-title mb-3">Hộp tìm kiếm sitelinks</h5>
           <Row>
             <Col md={3}>
               <FormGroup>
@@ -1890,7 +1888,7 @@ const BranchesView = () => {
       <SuccessNotice message={notice} />
       <Card>
         <CardBody>
-          <h5 className="card-title mb-3">Hồ sơ chi nhánh (PSEO-18)</h5>
+          <h5 className="card-title mb-3">Hồ sơ chi nhánh</h5>
           <Table hover responsive className="align-middle">
             <thead>
               <tr>
@@ -1933,7 +1931,7 @@ const BranchesView = () => {
                         void (async () => {
                           const r = await syncBranchGbp(orgId, b.id);
                           setGbp(r);
-                          setNotice(`Đã đồng bộ GBP cho ${b.name} qua ${r.provider} (mock) — trạng thái ${r.status}.`);
+                          setNotice(`Đã đồng bộ GBP cho ${b.name} — trạng thái ${r.status}.`);
                         })()
                       }
                     >
@@ -2036,7 +2034,7 @@ const BranchesView = () => {
           {gbp && (
             <div className="mt-3">
               <p className="fs-13 mb-1">
-                GBP · provider {gbp.provider} · remote {gbp.remoteLocationId} · trạng thái {gbp.status} · đồng bộ{" "}
+                Google Business Profile · trạng thái {gbp.status} · đồng bộ{" "}
                 {fmtTime(gbp.lastSyncedAt)}
                 {gbp.reviewResponseHandledAt ? ` · đã xử lý phản hồi review ${fmtTime(gbp.reviewResponseHandledAt)}` : ""}
               </p>
@@ -2074,10 +2072,10 @@ const GbpView = () => {
       <SuccessNotice message={notice} />
       <Card>
         <CardBody>
-          <h5 className="card-title mb-3">Google Business Profile — nhất quán NAP (PSEO-19)</h5>
+          <h5 className="card-title mb-3">Google Business Profile — nhất quán thông tin doanh nghiệp</h5>
           <div className="alert alert-warning fs-13">
-            Đồng bộ GBP chạy qua GbpProvider seam — provider kèm theo là mock có dán nhãn; kết nối Google thật thuộc
-            pilot PSEO-NC05. Màn hình Chi nhánh thực hiện đồng bộ từng hồ sơ.
+            Đồng bộ Google Business Profile chưa kết nối trực tiếp với
+            Google. Màn hình Chi nhánh thực hiện đồng bộ từng hồ sơ.
           </div>
           {consistency !== null && consistency !== undefined && <Json value={consistency} />}
           <div className="mt-3">
@@ -2087,7 +2085,7 @@ const GbpView = () => {
               onClick={() =>
                 void (async () => {
                   setExported(await exportGbp(orgId));
-                  setNotice("Đã xuất dữ liệu GBP (định dạng provider).");
+                  setNotice("Đã xuất dữ liệu Google Business Profile.");
                 })()
               }
             >
@@ -2121,7 +2119,7 @@ const RegionsView = () => {
       <SuccessNotice message={notice} />
       <Card>
         <CardBody>
-          <h5 className="card-title mb-3">Trang khu vực / địa phương (PSEO-20)</h5>
+          <h5 className="card-title mb-3">Trang khu vực / địa phương</h5>
           <Table hover responsive className="align-middle">
             <thead>
               <tr>
@@ -2194,7 +2192,7 @@ const RegionsView = () => {
               onClick={() =>
                 void (async () => {
                   const s = await selectRegion(orgId, visitorForm);
-                  setSelection(`Khách ${s.visitorId} → khu vực ${s.regionCode} (cập nhật ${fmtTime(s.updatedAt)})`);
+                  setSelection(`Khách truy cập đang ở khu vực ${s.regionCode} (cập nhật ${fmtTime(s.updatedAt)})`);
                 })()
               }
             >
@@ -2207,7 +2205,7 @@ const RegionsView = () => {
               onClick={() =>
                 void (async () => {
                   const s = await getRegionSelection(orgId, visitorForm.visitorId);
-                  setSelection(`Khách ${s.visitorId} đang ở khu vực ${s.regionCode}`);
+                  setSelection(`Khách truy cập đang ở khu vực ${s.regionCode}`);
                 })()
               }
             >
@@ -2235,7 +2233,7 @@ const ClustersView = () => {
       <SuccessNotice message={notice} />
       <Card>
         <CardBody>
-          <h5 className="card-title mb-3">Cụm chủ đề (topic clusters — PSEO-21)</h5>
+          <h5 className="card-title mb-3">Cụm chủ đề</h5>
           <Table hover responsive className="align-middle">
             <thead>
               <tr>

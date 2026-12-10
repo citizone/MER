@@ -46,6 +46,13 @@ export interface CallOptions {
 /** Revenue account the sales KPI reconciles against (BI-08-T2). */
 const REVENUE_ACCOUNT = "511";
 
+/** Case-insensitive substring match for admin auto-search (`q`). */
+function matchesQuery(query: string | undefined, ...fields: (string | undefined)[]): boolean {
+	if (query === undefined || query.trim() === "") return true;
+	const needle = query.trim().toLowerCase();
+	return fields.some((field) => field?.toLowerCase().includes(needle));
+}
+
 function assertPeriod(value: unknown, field: string): string {
 	if (typeof value !== "string" || !/^\d{4}-(0[1-9]|1[0-2])$/.test(value)) {
 		throw new ApiError(
@@ -170,7 +177,7 @@ export class BiBudgetingService {
 
 	listBudgets(
 		tenantId: string,
-		filter: { period?: string; status?: Budget["status"] } = {},
+		filter: { period?: string; status?: Budget["status"]; q?: string } = {},
 	): BudgetWithLines[] {
 		return this.store
 			.listBudgets(tenantId)
@@ -185,11 +192,14 @@ export class BiBudgetingService {
 					entry.status !== filter.status
 				)
 					return false;
-				return true;
+				return matchesQuery(filter.q, entry.name, entry.period);
 			})
+			// Newest period first, then newest version/creation.
 			.sort(
 				(a, b) =>
-					b.period.localeCompare(a.period) || b.version - a.version,
+					b.period.localeCompare(a.period) ||
+					b.version - a.version ||
+					b.createdAt - a.createdAt,
 			)
 			.map((budget) => this.withLines(tenantId, budget));
 	}
@@ -451,16 +461,17 @@ export class BiBudgetingService {
 
 	listScenarios(
 		tenantId: string,
-		filter: { budgetId?: string } = {},
+		filter: { budgetId?: string; q?: string } = {},
 	): Scenario[] {
 		return this.store
 			.listScenarios(tenantId)
 			.filter(
 				(entry) =>
-					filter.budgetId === undefined ||
-					entry.budgetId === filter.budgetId,
+					(filter.budgetId === undefined ||
+						entry.budgetId === filter.budgetId) &&
+					matchesQuery(filter.q, entry.name),
 			)
-			.sort((a, b) => a.name.localeCompare(b.name));
+			.sort((a, b) => b.createdAt - a.createdAt || a.name.localeCompare(b.name));
 	}
 
 	getScenario(tenantId: string, scenarioId: string): Scenario {
@@ -469,6 +480,49 @@ export class BiBudgetingService {
 			throw new ApiError("SCENARIO_NOT_FOUND", "Scenario not found", 404);
 		}
 		return scenario;
+	}
+
+	updateScenario(
+		tenantId: string,
+		scenarioId: string,
+		input: Partial<{
+			name: string;
+			revenueGrowthPct: number;
+			costGrowthPct: number;
+			accountAdjustments: { accountCode: string; deltaPct: number }[];
+		}>,
+		options: CallOptions = {},
+	): Scenario {
+		const current = this.getScenario(tenantId, scenarioId);
+		const updated: Scenario = {
+			...current,
+			name:
+				input.name === undefined
+					? current.name
+					: assertNonEmptyString(input.name, "name"),
+			revenueGrowthPct:
+				input.revenueGrowthPct === undefined
+					? current.revenueGrowthPct
+					: assertGrowthPct(input.revenueGrowthPct, "revenueGrowthPct"),
+			costGrowthPct:
+				input.costGrowthPct === undefined
+					? current.costGrowthPct
+					: assertGrowthPct(input.costGrowthPct, "costGrowthPct"),
+			accountAdjustments:
+				input.accountAdjustments === undefined
+					? current.accountAdjustments
+					: input.accountAdjustments.map((adjustment) => ({
+							accountCode: assertNonEmptyString(
+								adjustment.accountCode,
+								"accountCode",
+							),
+							deltaPct: assertGrowthPct(adjustment.deltaPct, "deltaPct"),
+						})),
+			updatedAt: Date.now(),
+		};
+		this.store.updateScenario(updated);
+		this.audit(tenantId, options, "bi.scenario-updated", updated.id, {});
+		return updated;
 	}
 
 	deleteScenario(
@@ -620,10 +674,14 @@ export class BiBudgetingService {
 		return definition;
 	}
 
-	listKpis(tenantId: string): KpiDefinition[] {
+	listKpis(
+		tenantId: string,
+		filter: { q?: string } = {},
+	): KpiDefinition[] {
 		return this.store
 			.listKpis(tenantId)
-			.sort((a, b) => a.key.localeCompare(b.key));
+			.filter((entry) => matchesQuery(filter.q, entry.name, entry.key))
+			.sort((a, b) => b.createdAt - a.createdAt || a.key.localeCompare(b.key));
 	}
 
 	getKpi(tenantId: string, key: string): KpiDefinition {
@@ -636,6 +694,65 @@ export class BiBudgetingService {
 			);
 		}
 		return definition;
+	}
+
+	updateKpi(
+		tenantId: string,
+		key: string,
+		input: Partial<{
+			name: string;
+			kind: KpiDefinition["kind"];
+			accountCode?: string;
+			unit: "VND" | "count";
+			target?: number;
+		}>,
+		options: CallOptions = {},
+	): KpiDefinition {
+		const current = this.getKpi(tenantId, key);
+		const kind = input.kind ?? current.kind;
+		if (!isKpiKind(kind)) {
+			throw new ApiError(
+				"INVALID_KPI_KIND",
+				`Unknown KPI kind: ${String(kind)}`,
+				400,
+			);
+		}
+		const accountCode =
+			input.accountCode === undefined ? current.accountCode : input.accountCode;
+		if (kind === "ledger.balance" && !accountCode) {
+			throw new ApiError(
+				"KPI_CONFIG_INVALID",
+				"ledger.balance KPIs require an accountCode",
+				400,
+			);
+		}
+		const updated: KpiDefinition = {
+			...current,
+			name:
+				input.name === undefined
+					? current.name
+					: assertNonEmptyString(input.name, "name"),
+			kind,
+			accountCode,
+			unit:
+				input.unit ??
+				(kind === current.kind
+					? current.unit
+					: kind === "sales.orders" || kind === "inventory.lowStockCount"
+						? "count"
+						: "VND"),
+			target:
+				input.target === undefined
+					? current.target
+					: assertAmount(input.target, "target"),
+			updatedAt: Date.now(),
+		};
+		this.store.updateKpi(updated);
+		this.audit(tenantId, options, "bi.kpi-updated", updated.id, {
+			key: updated.key,
+			kind: updated.kind,
+		});
+		return updated;
 	}
 
 	deleteKpi(tenantId: string, key: string, options: CallOptions = {}): void {
@@ -884,15 +1001,17 @@ export class BiBudgetingService {
 
 	listWidgets(
 		tenantId: string,
-		filter: { role?: string } = {},
+		filter: { role?: string; q?: string } = {},
 	): DashboardWidget[] {
 		return this.store
 			.listWidgets(tenantId)
 			.filter(
 				(entry) =>
-					filter.role === undefined || entry.role === filter.role,
+					(filter.role === undefined || entry.role === filter.role) &&
+					matchesQuery(filter.q, entry.title, entry.role),
 			)
-			.sort((a, b) => a.position - b.position);
+			// Position is the dashboard layout order, kept ascending.
+			.sort((a, b) => a.position - b.position || b.createdAt - a.createdAt);
 	}
 
 	updateWidget(

@@ -16,9 +16,13 @@ import type {
  */
 export interface AdvancedWarehouseStore {
 	insertZone(zone: WarehouseZone): void;
+	updateZone(zone: WarehouseZone): void;
+	deleteZone(tenantId: string, zoneId: string): void;
 	listZones(tenantId: string): WarehouseZone[];
 	findZone(tenantId: string, zoneId: string): WarehouseZone | undefined;
 	insertBin(bin: StorageBin): void;
+	updateBin(bin: StorageBin): void;
+	deleteBin(tenantId: string, binId: string): void;
 	listBins(tenantId: string): StorageBin[];
 	findBin(tenantId: string, binId: string): StorageBin | undefined;
 	insertAssignment(assignment: BinAssignment): void;
@@ -76,12 +80,30 @@ export class InMemoryAdvancedWarehouseStore implements AdvancedWarehouseStore {
 		if (index >= 0) list[index] = row;
 	}
 
+	private remove<T extends { id: string }>(
+		map: Map<string, T[]>,
+		tenantId: string,
+		id: string,
+	): void {
+		const key = tenantKey(tenantId);
+		map.set(
+			key,
+			(map.get(key) ?? []).filter((entry) => entry.id !== id),
+		);
+	}
+
 	private all<T>(map: Map<string, T[]>, tenantId: string): T[] {
 		return [...(map.get(tenantKey(tenantId)) ?? [])];
 	}
 
 	insertZone(zone: WarehouseZone): void {
 		this.push(this.zones, zone.tenantId, zone);
+	}
+	updateZone(zone: WarehouseZone): void {
+		this.replace(this.zones, zone.tenantId, zone);
+	}
+	deleteZone(tenantId: string, zoneId: string): void {
+		this.remove(this.zones, tenantId, zoneId);
 	}
 	listZones(tenantId: string): WarehouseZone[] {
 		return this.all(this.zones, tenantId);
@@ -92,6 +114,12 @@ export class InMemoryAdvancedWarehouseStore implements AdvancedWarehouseStore {
 
 	insertBin(bin: StorageBin): void {
 		this.push(this.bins, bin.tenantId, bin);
+	}
+	updateBin(bin: StorageBin): void {
+		this.replace(this.bins, bin.tenantId, bin);
+	}
+	deleteBin(tenantId: string, binId: string): void {
+		this.remove(this.bins, tenantId, binId);
 	}
 	listBins(tenantId: string): StorageBin[] {
 		return this.all(this.bins, tenantId);
@@ -152,9 +180,15 @@ export class InMemoryAdvancedWarehouseStore implements AdvancedWarehouseStore {
 		return next;
 	}
 
-	insertPickWave(wave: PickWave): void { this.push(this.pickWaves, wave.tenantId, wave); }
-	updatePickWave(wave: PickWave): void { this.replace(this.pickWaves, wave.tenantId, wave); }
-	listPickWaves(tenantId: string): PickWave[] { return this.all(this.pickWaves, tenantId); }
+	insertPickWave(wave: PickWave): void {
+		this.push(this.pickWaves, wave.tenantId, wave);
+	}
+	updatePickWave(wave: PickWave): void {
+		this.replace(this.pickWaves, wave.tenantId, wave);
+	}
+	listPickWaves(tenantId: string): PickWave[] {
+		return this.all(this.pickWaves, tenantId);
+	}
 	findPickWave(tenantId: string, waveId: string): PickWave | undefined {
 		return this.listPickWaves(tenantId).find((w) => w.id === waveId);
 	}

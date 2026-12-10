@@ -115,11 +115,6 @@ async function pageOf<T>(
   };
 }
 
-const AST1 = "a1111111-1111-4111-8111-111111111111";
-const AST2 = "a2222222-2222-4222-8222-222222222222";
-const SCH1 = "s1111111-1111-4111-8111-111111111111";
-const TKT1 = "m1111111-1111-4111-8111-111111111111";
-const T0 = 1733500000000;
 
 // ── Assets ─────────────────────────────────────────────────────────────────
 export interface AssetBody {
@@ -232,8 +227,7 @@ export async function createTicket(
 async function ticketAction(
   orgId: string,
   ticketId: string,
-  action: "start" | "cancel",
-  next: MaintenanceTicketStatus
+  action: "start"
 ): Promise<MaintenanceTicket> {
     return merPost<MaintenanceTicket>(
     `${base(orgId)}/maintenance/${ticketId}/${action}`,
@@ -242,9 +236,7 @@ async function ticketAction(
 }
 
 export const startTicket = (orgId: string, ticketId: string) =>
-  ticketAction(orgId, ticketId, "start", "in-progress");
-export const cancelTicket = (orgId: string, ticketId: string) =>
-  ticketAction(orgId, ticketId, "cancel", "cancelled");
+  ticketAction(orgId, ticketId, "start");
 
 export async function completeTicket(
   orgId: string,
@@ -255,4 +247,79 @@ export async function completeTicket(
     `${base(orgId)}/maintenance/${ticketId}/complete`,
     { cost }
   );
+}
+
+// ── Reminders / idle / lifecycle / journal proposals / QR (UP26) ───────────
+export interface MaintenanceReminder {
+  assetCode: string;
+  assetName: string;
+  reason: "date" | "usage";
+  dueAt?: number;
+  daysUntilDue?: number;
+  severity: "due-soon" | "overdue";
+}
+export async function maintenanceReminders(
+  orgId: string,
+  withinDays = 30
+): Promise<MaintenanceReminder[]> {
+  const data: any = await merGet<any>(`${base(orgId)}/reminders`, {
+    params: { withinDays },
+  });
+  return Array.isArray(data) ? data : (data?.items ?? []);
+}
+export interface IdleAsset {
+  code: string;
+  name: string;
+  location?: string;
+  lastActivityAt: number;
+  idleForDays: number;
+  bookValue: number;
+}
+export async function idleAssets(orgId: string, idleDays = 90): Promise<IdleAsset[]> {
+  const data: any = await merGet<any>(`${base(orgId)}/idle`, { params: { idleDays } });
+  return Array.isArray(data) ? data : (data?.items ?? []);
+}
+export interface LifecycleCost {
+  code: string;
+  purchasePrice: number;
+  maintenanceCost: number;
+  completedTickets: number;
+  openTickets: number;
+  accumulatedDepreciation: number;
+  bookValue: number;
+  totalCostOfOwnership: number;
+  costPerMonth: number;
+}
+export async function lifecycleCost(
+  orgId: string,
+  assetId: string
+): Promise<LifecycleCost> {
+  return merGet<LifecycleCost>(`${base(orgId)}/${assetId}/lifecycle-cost`);
+}
+export interface DepreciationJournalProposal {
+  id: string;
+  assetCode: string;
+  period: string;
+  amount: number;
+  status: "proposed";
+  createdAt: number;
+}
+export async function listJournalProposals(
+  orgId: string
+): Promise<DepreciationJournalProposal[]> {
+  const data: any = await merGet<any>(`${base(orgId)}/depreciation-journal-proposals`);
+  return Array.isArray(data) ? data : (data?.items ?? []);
+}
+export async function createJournalProposal(
+  orgId: string,
+  assetId: string,
+  period: string
+): Promise<DepreciationJournalProposal> {
+  return merPost<DepreciationJournalProposal>(
+    `${base(orgId)}/${assetId}/depreciation-journal-proposal`,
+    { period }
+  );
+}
+export async function lookupAssetByQr(orgId: string, payload: string): Promise<Asset> {
+  return merGet<Asset>(`${base(orgId)}/lookup/qr`, { params: { payload } });
 }

@@ -171,12 +171,6 @@ async function pageOf<T>(
   };
 }
 
-const PRV1 = "ip111111-1111-4111-8111-111111111111";
-const PRV2 = "ip222222-2222-4222-8222-222222222222";
-const PAY1 = "it111111-1111-4111-8111-111111111111";
-const INV1 = "ii111111-1111-4111-8111-111111111111";
-const REG1 = "ir111111-1111-4111-8111-111111111111";
-const T0 = 1733500000000;
 
 // ── Providers (configuration) ──────────────────────────────────────────────
 export async function listProviders(
@@ -249,7 +243,7 @@ export async function settlePayment(
   orgId: string,
   paymentId: string
 ): Promise<PaymentTransaction> {
-    return merPost<PaymentTransaction>(`${base(orgId)}/payments/${paymentId}/settle`, {});
+    return merPost<PaymentTransaction>(`${base(orgId)}/payments/${paymentId}/succeed`, {});
 }
 
 export async function failPayment(
@@ -311,7 +305,7 @@ export async function draftEInvoice(
     series?: string;
   }
 ): Promise<EInvoice> {
-    return merPost<EInvoice>(`${base(orgId)}/einvoices/draft`, body);
+    return merPost<EInvoice>(base(orgId) + "/einvoices", body);
 }
 
 
@@ -367,7 +361,7 @@ export async function listBatches(
   pageSize = 20
 ): Promise<PageResult<CashRegisterBatch>> {
     return pageOf<CashRegisterBatch>(
-    `${base(orgId)}/cash-registers/${registerId}/batches`,
+    `${base(orgId)}/cash-registers/${registerId}/transmission-batches`,
     { page, pageSize }
   );
 }
@@ -378,17 +372,27 @@ export async function createBatch(
   body: { periodStart: string; periodEnd: string }
 ): Promise<CashRegisterBatch> {
     return merPost<CashRegisterBatch>(
-    `${base(orgId)}/cash-registers/${registerId}/batches`,
+    `${base(orgId)}/cash-registers/${registerId}/transmission-batches`,
     body
   );
 }
 
 export async function retryBatch(
   orgId: string,
+  registerId: string,
   batchId: string
 ): Promise<CashRegisterBatch> {
-    return merPost<CashRegisterBatch>(
-    `${base(orgId)}/cash-register-batches/${batchId}/retry`,
+  return merPost<CashRegisterBatch>(
+    `${base(orgId)}/cash-registers/${registerId}/transmission-batches/${batchId}/retry`,
     {}
   );
+}
+
+export interface IntegrationHealth {
+  status: string;
+  providers?: unknown;
+  [key: string]: unknown;
+}
+export async function integrationHealth(orgId: string): Promise<IntegrationHealth> {
+  return merGet<IntegrationHealth>(`${base(orgId)}/health`);
 }

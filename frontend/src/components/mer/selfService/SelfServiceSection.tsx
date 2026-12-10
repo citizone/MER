@@ -96,13 +96,13 @@ const AccountsView = ({ onPickUser }: { onPickUser: (userId: string) => void }) 
           <Row>
             <Col md={3}>
               <FormGroup>
-                <Label>User ID (tài khoản đăng nhập)</Label>
+                <Label>Tài khoản đăng nhập của khách</Label>
                 <Input value={form.userId} onChange={e => setForm({ ...form, userId: e.target.value })} />
               </FormGroup>
             </Col>
             <Col md={3}>
               <FormGroup>
-                <Label>Customer ID (CRM)</Label>
+                <Label>Hồ sơ khách hàng</Label>
                 <Input value={form.customerId} onChange={e => setForm({ ...form, customerId: e.target.value })} />
               </FormGroup>
             </Col>
@@ -154,8 +154,6 @@ const AccountsView = ({ onPickUser }: { onPickUser: (userId: string) => void }) 
             <thead>
               <tr>
                 <th>Khách</th>
-                <th>User ID</th>
-                <th>Customer ID</th>
                 <th>Tuỳ chọn thông báo</th>
                 <th>Đang bật</th>
                 <th></th>
@@ -168,8 +166,6 @@ const AccountsView = ({ onPickUser }: { onPickUser: (userId: string) => void }) 
                     {a.displayName ?? "—"}
                     <div className="text-muted fs-12">{a.email ?? ""}</div>
                   </td>
-                  <td className="fs-12">{a.userId}</td>
-                  <td className="fs-12">{a.customerId}</td>
                   <td className="fs-12">
                     {TOPICS.map(t => {
                       const channels = a.notificationPreferences[t];
@@ -255,7 +251,7 @@ const OrdersView = ({ userId: initialUserId }: { userId: string }) => {
         <CardBody>
           <div className="d-flex gap-2 align-items-end mb-3">
             <FormGroup className="mb-0 flex-grow-1">
-              <Label>User ID của khách</Label>
+              <Label>Tài khoản khách hàng</Label>
               <Input value={userId} onChange={e => { setUserId(e.target.value); setPageNum(1); }} placeholder="userId" />
             </FormGroup>
           </div>
@@ -312,7 +308,7 @@ const OrdersView = ({ userId: initialUserId }: { userId: string }) => {
           {tracking && (
             <div className="mt-3">
               <h6>
-                Hành trình đơn {tracking.orderId} — vận đơn {tracking.shipmentNumber ?? "—"} (
+                Hành trình đơn hàng — vận đơn {tracking.shipmentNumber ?? "—"} (
                 {tracking.shipmentStatus ?? "chưa có vận đơn"}) · mã theo dõi {tracking.trackingCode ?? "—"}
               </h6>
               <ul className="fs-13 mb-0">
@@ -363,7 +359,7 @@ const ReturnsView = ({ userId: initialUserId }: { userId: string }) => {
         <CardBody>
           <div className="d-flex gap-2 align-items-end mb-3 flex-wrap">
             <FormGroup className="mb-0 flex-grow-1">
-              <Label>User ID của khách</Label>
+              <Label>Tài khoản khách hàng</Label>
               <Input value={userId} onChange={e => { setUserId(e.target.value); setPageNum(1); }} />
             </FormGroup>
             <FormGroup className="mb-0">
@@ -425,7 +421,7 @@ const ReturnsView = ({ userId: initialUserId }: { userId: string }) => {
               {(page?.items ?? []).map(r => (
                 <tr key={r.id}>
                   <td className="fs-13">
-                    {r.source} · {r.orderId}
+                    Đơn {r.source}
                     <div className="text-muted fs-12">{r.lines.map(l => `${l.sku} ×${l.quantity}`).join(" · ")}</div>
                   </td>
                   <td className="fs-13">{r.reason}</td>
@@ -464,7 +460,7 @@ const LoyaltyView = ({ userId: initialUserId }: { userId: string }) => {
         <CardBody>
           <div className="d-flex gap-2 align-items-end mb-3">
             <FormGroup className="mb-0 flex-grow-1">
-              <Label>User ID của khách</Label>
+              <Label>Tài khoản khách hàng</Label>
               <Input value={userId} onChange={e => setUserId(e.target.value)} />
             </FormGroup>
             <Button
@@ -528,7 +524,7 @@ const WarrantyView = ({ userId: initialUserId }: { userId: string }) => {
         <CardBody>
           <div className="d-flex gap-2 align-items-end mb-3">
             <FormGroup className="mb-0 flex-grow-1">
-              <Label>User ID của khách</Label>
+              <Label>Tài khoản khách hàng</Label>
               <Input value={userId} onChange={e => setUserId(e.target.value)} />
             </FormGroup>
             <Button
@@ -614,7 +610,7 @@ const BookingsView = ({ userId: initialUserId }: { userId: string }) => {
         <CardBody>
           <div className="d-flex gap-2 align-items-end mb-3 flex-wrap">
             <FormGroup className="mb-0 flex-grow-1">
-              <Label>User ID của khách</Label>
+              <Label>Tài khoản khách hàng</Label>
               <Input value={userId} onChange={e => { setUserId(e.target.value); setPageNum(1); }} />
             </FormGroup>
             <FormGroup className="mb-0">
@@ -660,17 +656,13 @@ const BookingsView = ({ userId: initialUserId }: { userId: string }) => {
             <thead>
               <tr>
                 <th>Liên kết đặt lịch</th>
-                <th>Booking ID (module Dịch vụ)</th>
                 <th>Tạo lúc</th>
               </tr>
             </thead>
             <tbody>
               {(page?.items ?? []).map(b => (
                 <tr key={b.id}>
-                  <td className="fs-12">{b.id}</td>
-                  <td>
-                    <code>{b.bookingId}</code>
-                  </td>
+                  <td className="fs-13">Lịch hẹn dịch vụ</td>
                   <td className="fs-13">{fmtTime(b.createdAt)}</td>
                 </tr>
               ))}
@@ -723,7 +715,7 @@ const PreferencesView = () => {
         <CardBody>
           <h5 className="card-title mb-3">Tuỳ chọn thông báo của khách</h5>
           <FormGroup style={{ maxWidth: 420 }}>
-            <Label>Khách (User ID)</Label>
+            <Label>Khách hàng</Label>
             <Input
               type="select"
               value={selectedUser}
@@ -735,7 +727,7 @@ const PreferencesView = () => {
             >
               {accounts.map(a => (
                 <option key={a.id} value={a.userId}>
-                  {a.displayName ?? a.userId} ({a.userId})
+                  {a.displayName ?? a.email ?? "Khách hàng"}
                 </option>
               ))}
             </Input>

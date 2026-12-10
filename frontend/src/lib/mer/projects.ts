@@ -141,10 +141,6 @@ async function listOf<T>(path: string, params: Record<string, unknown> = {}): Pr
   return Array.isArray(data) ? data : (data?.items ?? []);
 }
 
-const PROJECT_ID = "d1111111-1111-4111-8111-111111111111";
-const MILESTONE_ID = "d2222222-2222-4222-8222-222222222222";
-const TASK_ID = "d3333333-3333-4333-8333-333333333333";
-const EMP_ID = "b3333333-3333-4333-8333-333333333333";
 
 // ── Projects (+ milestones + budget report) ────────────────────────────────
 export interface ProjectBody {
@@ -292,4 +288,109 @@ export async function logTime(
   body: TimeLogBody
 ): Promise<TimeLog> {
     return merPost<TimeLog>(`${base(orgId)}/tasks/${taskId}/time-logs`, body);
+}
+
+// ── Templates / forecast / profitability / timer (UP26) ────────────────────
+export interface ProjectTemplate {
+  id: string;
+  code: string;
+  name: string;
+  workType: string;
+  description?: string;
+  defaultBudget?: number;
+  hourlyRate?: number;
+  milestones: { name: string; dueOffsetDays?: number }[];
+  tasks: {
+    title: string; description?: string; priority?: TaskPriority;
+    estimatedMinutes?: number; dueOffsetDays?: number;
+  }[];
+  createdAt: number;
+  updatedAt: number;
+}
+export async function listProjectTemplates(orgId: string): Promise<ProjectTemplate[]> {
+  return listOf<ProjectTemplate>(`${base(orgId)}/templates`);
+}
+export async function createProjectTemplate(
+  orgId: string,
+  body: {
+    code: string; name: string; workType: string; description?: string;
+    defaultBudget?: number; hourlyRate?: number;
+    milestones?: { name: string; dueOffsetDays?: number }[];
+    tasks: { title: string; priority?: TaskPriority; estimatedMinutes?: number; dueOffsetDays?: number }[];
+  }
+): Promise<ProjectTemplate> {
+  return merPost<ProjectTemplate>(`${base(orgId)}/templates`, body);
+}
+export async function instantiateProjectTemplate(
+  orgId: string,
+  templateId: string,
+  body: { code: string; name: string; budget?: number; contractValue?: number }
+): Promise<{ project: Project; milestones: Milestone[]; tasks: ProjectTask[] }> {
+  return merPost(`${base(orgId)}/templates/${templateId}/instantiate`, body);
+}
+export type MilestoneRisk = "done" | "on-track" | "at-risk" | "late" | "no-due-date";
+export interface ProjectForecast {
+  code: string;
+  asOf: number;
+  risk: MilestoneRisk;
+  lateMilestoneCount: number;
+  atRiskMilestoneCount: number;
+  milestones: {
+    name: string; status: MilestoneStatus; dueDate?: number;
+    taskCount: number; completedTaskCount: number; overdueTaskCount: number;
+    remainingMinutes: number; forecastCompletionAt?: number;
+    delayDays: number; risk: MilestoneRisk;
+    recoveryActions: { description: string }[];
+  }[];
+}
+export async function getProjectForecast(
+  orgId: string,
+  projectId: string
+): Promise<ProjectForecast> {
+  return merGet<ProjectForecast>(`${base(orgId)}/${projectId}/forecast`);
+}
+export interface ProjectProfitability {
+  code: string;
+  revenue: number;
+  budget: number;
+  loggedMinutes: number;
+  laborCost: number;
+  runningTimerCount: number;
+  totalCost: number;
+  grossProfit: number;
+  marginPercent: number;
+  progressPercent: number;
+  forecastTotalCost: number;
+  forecastProfit: number;
+  health: "healthy" | "watch" | "loss-making";
+}
+export async function getProjectProfitability(
+  orgId: string,
+  projectId: string
+): Promise<ProjectProfitability> {
+  return merGet<ProjectProfitability>(`${base(orgId)}/${projectId}/profitability`);
+}
+export interface TaskTimer {
+  id: string;
+  taskId: string;
+  projectId: string;
+  status: "running" | "stopped";
+  startedAt: number;
+  stoppedAt?: number;
+  minutes?: number;
+  createdAt: number;
+  updatedAt: number;
+}
+export async function startTaskTimer(
+  orgId: string,
+  taskId: string,
+  body: { workerId: string; workerType?: AssigneeType; note?: string }
+): Promise<TaskTimer> {
+  return merPost<TaskTimer>(`${base(orgId)}/tasks/${taskId}/timer/start`, body);
+}
+export async function stopTaskTimer(
+  orgId: string,
+  timerId: string
+): Promise<TaskTimer> {
+  return merPost<TaskTimer>(`${base(orgId)}/timers/${timerId}/stop`, {});
 }

@@ -15,11 +15,13 @@ import type {
 export interface PurchasingStore {
 	insertSupplier(supplier: Supplier): void;
 	updateSupplier(supplier: Supplier): void;
+	deleteSupplier(tenantId: string, supplierId: string): void;
 	listSuppliers(tenantId: string): Supplier[];
 	findSupplier(tenantId: string, supplierId: string): Supplier | undefined;
 	findSupplierByCode(tenantId: string, code: string): Supplier | undefined;
 	insertOrder(order: PurchaseOrder): void;
 	updateOrder(order: PurchaseOrder): void;
+	deleteOrder(tenantId: string, orderId: string): void;
 	listOrders(tenantId: string): PurchaseOrder[];
 	findOrder(tenantId: string, orderId: string): PurchaseOrder | undefined;
 	insertReceipt(receipt: GoodsReceipt): void;
@@ -76,6 +78,14 @@ export class InMemoryPurchasingStore implements PurchasingStore {
 		if (index >= 0) list[index] = supplier;
 	}
 
+	deleteSupplier(tenantId: string, supplierId: string): void {
+		const key = tenantKey(tenantId);
+		this.suppliers.set(
+			key,
+			(this.suppliers.get(key) ?? []).filter((s) => s.id !== supplierId),
+		);
+	}
+
 	listSuppliers(tenantId: string): Supplier[] {
 		return [...(this.suppliers.get(tenantKey(tenantId)) ?? [])];
 	}
@@ -103,6 +113,14 @@ export class InMemoryPurchasingStore implements PurchasingStore {
 		const list = this.orders.get(tenantKey(order.tenantId)) ?? [];
 		const index = list.findIndex((entry) => entry.id === order.id);
 		if (index >= 0) list[index] = order;
+	}
+
+	deleteOrder(tenantId: string, orderId: string): void {
+		const key = tenantKey(tenantId);
+		this.orders.set(
+			key,
+			(this.orders.get(key) ?? []).filter((o) => o.id !== orderId),
+		);
 	}
 
 	listOrders(tenantId: string): PurchaseOrder[] {

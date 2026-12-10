@@ -18,11 +18,8 @@ import { getDefaultOrgId } from "./auth";
 // and the revenue in accounting; this module tracks the commercial
 // documents and mirrors their payment status from FIN events.
 //
-// NOTE on credit limits: b2b-sales exposes NO credit-limit endpoint
-// and no credit-limit field — credit exposure is governed by the
-// finance-receivables documents (Phase 3 screens) and CRM segments,
-// not by this module. The screens below therefore show exactly the
-// surface the API has; nothing is invented.
+// Credit terms + dealer self-ordering (UP26) are exposed below; dealer
+// prices always resolve from the price list, never from the client.
 //
 // ─────────────────────────────────────────────────────────────────────────────
 
@@ -140,16 +137,6 @@ async function pageOf<T>(
   };
 }
 
-const CUSTOMER_ID = "f1111111-1111-4111-8111-111111111111";
-const WH = "11111111-1111-4111-8111-111111111111";
-const QUOTE_ID = "f2222222-2222-4222-8222-222222222222";
-const ORDER_ID = "f3333333-3333-4333-8333-333333333333";
-
-const line = (sku: string, quantity: number, unitPrice: number, vatRate = 0.1): B2bLine => {
-  const subtotal = quantity * unitPrice;
-  const vatAmount = Math.round(subtotal * vatRate);
-  return { sku, quantity, unitPrice, vatRate, subtotal, vatAmount, total: subtotal + vatAmount };
-};
 
 // ── Segment price list (settings) ──────────────────────────────────────────
 export async function listPriceList(
@@ -270,4 +257,115 @@ export async function getInvoice(
   invoiceId: string
 ): Promise<B2bInvoice> {
     return merGet<B2bInvoice>(`${base(orgId)}/invoices/${invoiceId}`);
+}
+
+// ── Customer decision / signature request ──────────────────────────────────
+export async function recordCustomerDecision(
+  orgId: string,
+  quotationId: string,
+  body: {
+    decision: "approved" | "rejected";
+    decidedBy: string;
+    comment?: string;
+    requireSignature?: boolean;
+  }
+): Promise<Quotation> {
+  return merPost<Quotation>(
+    `${base(orgId)}/quotations/${quotationId}/customer-decision`,
+    body
+  );
+}
+export async function requestQuotationSignature(
+  orgId: string,
+  quotationId: string
+): Promise<Quotation> {
+  return merPost<Quotation>(
+    `${base(orgId)}/quotations/${quotationId}/signature-request`,
+    {}
+  );
+}
+
+// ── Credit terms ───────────────────────────────────────────────────────────
+export interface CustomerCreditTerms {
+  id: string;
+  tenantId: string;
+  customerId: string;
+  creditLimit: number;
+  paymentTermDays: number;
+  status: "active" | "suspended";
+  note?: string;
+  createdAt: number;
+  updatedAt: number;
+}
+export interface CustomerCreditSummary {
+  customerId: string;
+  terms: CustomerCreditTerms | null;
+  creditLimit: number | null;
+  invoiceOutstanding: number;
+  openOrderTotal: number;
+  exposure: number;
+  availableCredit: number | null;
+  overLimit: boolean;
+}
+export async function setCreditTerms(
+  orgId: string,
+  customerId: string,
+  body: {
+    creditLimit: number;
+    paymentTermDays?: number;
+    status?: "active" | "suspended";
+    note?: string;
+  }
+): Promise<CustomerCreditTerms> {
+  return merPost<CustomerCreditTerms>(
+    `${base(orgId)}/customers/${customerId}/credit-terms`,
+    body
+  );
+}
+export async function getCreditSummary(
+  orgId: string,
+  customerId: string
+): Promise<CustomerCreditSummary> {
+  return merGet<CustomerCreditSummary>(
+    `${base(orgId)}/customers/${customerId}/credit`
+  );
+}
+
+// ── Dealer portal ──────────────────────────────────────────────────────────
+export interface DealerCatalogEntry {
+  sku: string;
+  unitPrice: number;
+  priceSource: "customer" | "segment" | "default";
+}
+export async function getDealerCatalog(
+  orgId: string,
+  customerId: string
+): Promise<DealerCatalogEntry[]> {
+  const data: any = await merGet<any>(`${base(orgId)}/dealer/catalog`, {
+    params: { customerId },
+  });
+  return Array.isArray(data) ? data : (data?.items ?? []);
+}
+export async function createDealerOrder(
+  orgId: string,
+  body: {
+    customerId: string;
+    warehouseId: string;
+    lines: { sku: string; quantity: number; vatRate?: number }[];
+    clientOrderId?: string;
+  }
+): Promise<B2bOrder> {
+  return merPost<B2bOrder>(`${base(orgId)}/dealer/orders`, body);
+}
+export async function listDealerOrders(
+  orgId: string,
+  customerId: string,
+  page = 1,
+  pageSize = 20
+): Promise<PageResult<B2bOrder>> {
+  return pageOf<B2bOrder>(`${base(orgId)}/dealer/orders`, {
+    customerId,
+    page,
+    pageSize,
+  });
 }

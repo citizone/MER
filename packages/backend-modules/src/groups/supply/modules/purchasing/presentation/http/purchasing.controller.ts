@@ -1,6 +1,7 @@
 import {
 	Body,
 	Controller,
+	Delete,
 	Get,
 	Headers,
 	Inject,
@@ -106,6 +107,15 @@ export class PurchasingController {
 		};
 	}
 
+	@Delete("suppliers/:supplierId")
+	@SetMetadata(PURCHASING_PERMISSION, "purchasing.manage")
+	async deleteSupplier(
+		@Param("orgId", new ParseUUIDPipe()) orgId: string,
+		@Param("supplierId", new ParseUUIDPipe()) supplierId: string,
+	) {
+		return { data: this.purchasing.deleteSupplier(orgId, supplierId) };
+	}
+
 	@Post("orders")
 	@SetMetadata(PURCHASING_PERMISSION, "purchasing.manage")
 	async createOrder(
@@ -144,6 +154,31 @@ export class PurchasingController {
 		@Param("orderId", new ParseUUIDPipe()) orderId: string,
 	) {
 		return { data: this.purchasing.getPurchaseOrder(orgId, orderId) };
+	}
+
+	@Patch("orders/:orderId")
+	@SetMetadata(PURCHASING_PERMISSION, "purchasing.manage")
+	async updateOrder(
+		@Param("orgId", new ParseUUIDPipe()) orgId: string,
+		@Param("orderId", new ParseUUIDPipe()) orderId: string,
+		@Body() body: Partial<OrderBody>,
+	) {
+		return {
+			data: this.purchasing.updatePurchaseOrder(
+				orgId,
+				orderId,
+				body ?? {},
+			),
+		};
+	}
+
+	@Delete("orders/:orderId")
+	@SetMetadata(PURCHASING_PERMISSION, "purchasing.manage")
+	async deleteOrder(
+		@Param("orgId", new ParseUUIDPipe()) orgId: string,
+		@Param("orderId", new ParseUUIDPipe()) orderId: string,
+	) {
+		return { data: this.purchasing.deletePurchaseOrder(orgId, orderId) };
 	}
 
 	@Post("orders/:orderId/approve")

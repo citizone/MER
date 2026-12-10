@@ -142,6 +142,8 @@ export const TENANT_MODULE_PERMISSIONS: readonly string[] = [
 	"user-accounts.onboarding.read",
 	"user-accounts.onboarding.write",
 	"user-accounts.read",
+	"user-accounts.self.read",
+	"user-accounts.self.write",
 	"website-packs.manage",
 	"website-packs.read",
 ];
@@ -153,6 +155,8 @@ export const ROLE_PERMISSIONS: Record<RoleName, readonly string[]> = {
 		"user-accounts.read",
 		"user-accounts.onboarding.read",
 		"user-accounts.onboarding.write",
+		"user-accounts.self.read",
+		"user-accounts.self.write",
 	],
 	customer: [],
 };

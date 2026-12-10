@@ -58,6 +58,16 @@ export interface PosServiceDeps {
 
 const DAY_MS = 86_400_000;
 
+/** Admin auto-search: case-insensitive substring over the given fields. */
+function matchesSearch(
+	search: string | undefined,
+	fields: (string | undefined)[],
+): boolean {
+	const q = search?.trim().toLowerCase().slice(0, 100);
+	if (!q) return true;
+	return fields.some((f) => f?.toLowerCase().includes(q));
+}
+
 /** Mirrors the support-warranty default exchange window (days). */
 const DEFAULT_EXCHANGE_WINDOW_DAYS = 30;
 
@@ -142,7 +152,9 @@ export function validatePaymentTenders(
 
 /** POS-UP26: tenders of an order, synthesising legacy single-method rows. */
 export function orderTenders(order: PosOrder): PaymentTender[] {
-	return order.payments ?? [{ method: order.paymentMethod, amount: order.total }];
+	return (
+		order.payments ?? [{ method: order.paymentMethod, amount: order.total }]
+	);
 }
 
 /**
@@ -295,7 +307,11 @@ export class PosSalesService {
 
 	listShifts(
 		tenantId: string,
-		filter: { cashierId?: string; status?: "open" | "closed" } = {},
+		filter: {
+			cashierId?: string;
+			status?: "open" | "closed";
+			search?: string;
+		} = {},
 		pageInput?: { page?: unknown; pageSize?: unknown },
 	): PaginatedResult<Shift> {
 		const query = parsePageQuery(pageInput ?? {});
@@ -312,8 +328,13 @@ export class PosSalesService {
 					shift.status !== filter.status
 				)
 					return false;
-				return true;
+				return matchesSearch(filter.search, [
+					shift.id,
+					shift.cashierId,
+					shift.employeeId,
+				]);
 			})
+			.reverse() // same-ms rows: latest inserted first
 			.sort((a, b) => b.openedAt - a.openedAt);
 		const start = (query.page - 1) * query.pageSize;
 		return paginate(
@@ -373,7 +394,8 @@ export class PosSalesService {
 					index === tenders.length - 1
 						? remaining
 						: Math.round(
-								(record.refundTotal * tender.amount) / order.total,
+								(record.refundTotal * tender.amount) /
+									order.total,
 							);
 				const attributed = Math.max(0, Math.min(share, remaining));
 				rows.get(tender.method)!.refunds += attributed;
@@ -745,7 +767,12 @@ export class PosSalesService {
 
 	listOrders(
 		tenantId: string,
-		filter: { shiftId?: string; customerId?: string; status?: string } = {},
+		filter: {
+			shiftId?: string;
+			customerId?: string;
+			status?: string;
+			search?: string;
+		} = {},
 		pageInput?: { page?: unknown; pageSize?: unknown },
 	): PaginatedResult<PosOrder> {
 		const query = parsePageQuery(pageInput ?? {});
@@ -767,8 +794,14 @@ export class PosSalesService {
 					order.status !== filter.status
 				)
 					return false;
-				return true;
+				return matchesSearch(filter.search, [
+					order.id,
+					order.customerId,
+					order.shiftId,
+					...order.lines.flatMap((l) => [l.sku, l.name]),
+				]);
 			})
+			.reverse() // same-ms rows: latest inserted first
 			.sort((a, b) => b.createdAt - a.createdAt);
 		const start = (query.page - 1) * query.pageSize;
 		return paginate(
@@ -828,7 +861,8 @@ export class PosSalesService {
 		return this.store
 			.listReturns(tenantId)
 			.filter((record) => record.orderId === orderId)
-			.sort((a, b) => a.createdAt - b.createdAt);
+			.reverse() // same-ms rows: latest inserted first
+			.sort((a, b) => b.createdAt - a.createdAt);
 	}
 
 	/** Total returned quantity per SKU for one order. */
@@ -1030,7 +1064,8 @@ export class PosSalesService {
 		return this.store
 			.listExchanges(tenantId)
 			.filter((record) => record.orderId === orderId)
-			.sort((a, b) => a.createdAt - b.createdAt);
+			.reverse() // same-ms rows: latest inserted first
+			.sort((a, b) => b.createdAt - a.createdAt);
 	}
 
 	/** Total exchanged quantity per SKU for one order. */
@@ -1291,7 +1326,11 @@ export class PosSalesService {
 
 	listBuildOrders(
 		tenantId: string,
-		filter: { status?: BuildOrderStatus; customerId?: string } = {},
+		filter: {
+			status?: BuildOrderStatus;
+			customerId?: string;
+			search?: string;
+		} = {},
 		pageInput?: { page?: unknown; pageSize?: unknown },
 	): PaginatedResult<PosBuildOrder> {
 		const query = parsePageQuery(pageInput ?? {});
@@ -1308,8 +1347,15 @@ export class PosSalesService {
 					record.customerId !== filter.customerId
 				)
 					return false;
-				return true;
+				return matchesSearch(filter.search, [
+					record.id,
+					record.buildProductName,
+					record.buildProductSku,
+					record.customerId,
+					record.unitSerial,
+				]);
 			})
+			.reverse() // same-ms rows: latest inserted first
 			.sort((a, b) => b.createdAt - a.createdAt);
 		const start = (query.page - 1) * query.pageSize;
 		return paginate(
@@ -1396,7 +1442,7 @@ export class PosSalesService {
 
 	listBuyBacks(
 		tenantId: string,
-		filter: { customerId?: string; orderId?: string } = {},
+		filter: { customerId?: string; orderId?: string; search?: string } = {},
 		pageInput?: { page?: unknown; pageSize?: unknown },
 	): PaginatedResult<PosBuyBack> {
 		const query = parsePageQuery(pageInput ?? {});
@@ -1413,8 +1459,15 @@ export class PosSalesService {
 					record.orderId !== filter.orderId
 				)
 					return false;
-				return true;
+				return matchesSearch(filter.search, [
+					record.id,
+					record.sku,
+					record.customerId,
+					record.orderId,
+					record.warehouseId,
+				]);
 			})
+			.reverse() // same-ms rows: latest inserted first
 			.sort((a, b) => b.createdAt - a.createdAt);
 		const start = (query.page - 1) * query.pageSize;
 		return paginate(

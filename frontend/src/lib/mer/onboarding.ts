@@ -175,7 +175,7 @@ export const ONBOARDING_STEPS: OnboardingStepDefinition[] = [
     title: "Tạo đơn đầu tiên",
     description: "Hoàn tất ít nhất một đơn hàng POS.",
     guidance:
-      "Nếu đơn bị chặn vì chưa cấu hình thanh toán, quay lại bước SETUP-03 thay vì tạo lại đơn.",
+      "Nếu đơn bị chặn vì chưa cấu hình thanh toán, quay lại bước cấu hình thanh toán thay vì tạo lại đơn.",
     href: "/modules/pos-sales/orders",
     readPermission: "pos-sales.read",
     actionPermission: "pos-sales.manage",

@@ -6,10 +6,12 @@ import CountUp from "react-countup";
 import {
   Alert,
   Badge,
+  Button,
   Card,
   CardBody,
   CardHeader,
   Col,
+  Collapse,
   Row,
   Spinner,
 } from "reactstrap";
@@ -28,13 +30,18 @@ import {
   type WidgetResult,
 } from "@/lib/mer/overview";
 import {
-  buildDailySalesSeries,
   isMoneyMetric,
   lowStockRows,
   metricLabel,
   seriesWindowStart,
   topProducts,
+  type DailySalesPoint,
 } from "@/lib/mer/dashboardSeries";
+import { getStoredSession } from "@/lib/mer/api";
+import {
+  loadOnboardingChecklist,
+  onboardingOrgId,
+} from "@/lib/mer/onboarding";
 import OnboardingChecklist from "@/components/mer/onboarding/OnboardingChecklist";
 import WorkQueueWidget from "@/components/mer/executive/WorkQueueWidget";
 import RevenueOrdersChart from "@/components/mer/dashboard/RevenueOrdersChart";
@@ -46,9 +53,11 @@ import RevenueOrdersChart from "@/components/mer/dashboard/RevenueOrdersChart";
 // src/lib/mer/overview.ts. No figure is invented: every widget shows
 // its own loading / empty (with seed hint) / Vietnamese error state.
 // Revenue & orders KPIs are the reporting 30-day window totals; the
-// chart aggregates real POS orders per day (reporting has no read-only
-// time-series endpoint — see lib/mer/dashboardSeries.ts). Demo data
-// comes from the database seeder (pnpm db:seed), never fixtures.
+// chart is the reporting read-only daily sales time-series (real POS
+// orders, returned excluded). The page leads with KPI + chart +
+// business widgets; the onboarding checklist sits below them,
+// collapsible and dismissible, and hides itself once setup completes.
+// No UUIDs, step codes or technical source strings are shown.
 // The module hub at the bottom still comes from
 // src/config/module-menus.ts (generated from ROUTE_INVENTORY).
 
@@ -58,11 +67,9 @@ const fmtMetric = (metric: string, value: number): string =>
   isMoneyMetric(metric) ? fmtVnd(value) : fmtNum(value);
 const fmtTime = (ms: number): string =>
   new Date(ms).toLocaleString("vi-VN", { hour12: false });
-const shortId = (id: string): string =>
-  id.length > 13 ? `${id.slice(0, 8)}…${id.slice(-4)}` : id;
 
 const SEED_HINT =
-  "Nếu đây là môi trường demo, chạy pnpm db:seed để nạp dữ liệu mẫu vào cơ sở dữ liệu.";
+  "Số liệu sẽ xuất hiện tại đây khi cửa hàng bắt đầu ghi nhận bán hàng và tồn kho.";
 
 const ORDER_STATUS: Record<string, { label: string; color: string }> = {
   completed: { label: "Hoàn tất", color: "success" },
@@ -221,6 +228,117 @@ function StatCard({
   );
 }
 
+const ONBOARDING_DISMISS_KEY = "mer-onboarding-dismissed-at";
+const ONBOARDING_DISMISS_DAYS = 7;
+
+/**
+ * Onboarding checklist placement: below the business widgets,
+ * collapsible and dismissible (reappears after a week while setup is
+ * still incomplete), and auto-hidden once every flow is complete.
+ * Completion is pre-checked read-only so no empty shell renders; the
+ * checklist itself still owns progress sync.
+ */
+function OnboardingPlacement() {
+  const [complete, setComplete] = useState<boolean | null>(null);
+  const [open, setOpen] = useState(true);
+  const [dismissed, setDismissed] = useState(false);
+
+  useEffect(() => {
+    try {
+      const at = Number(localStorage.getItem(ONBOARDING_DISMISS_KEY) ?? 0);
+      if (at && Date.now() - at < ONBOARDING_DISMISS_DAYS * 86_400_000) {
+        setDismissed(true);
+      }
+    } catch {
+      // Storage unavailable: checklist simply stays visible.
+    }
+    let cancelled = false;
+    const permissions = getStoredSession()?.permissions as
+      string[] | undefined;
+    loadOnboardingChecklist(onboardingOrgId(), permissions)
+      .then(checklist => {
+        if (!cancelled) {
+          setComplete(checklist.flows.every(flow => flow.nextStep === null));
+        }
+      })
+      .catch(() => {
+        if (!cancelled) setComplete(false);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  if (complete !== false) return null;
+  if (dismissed) {
+    return (
+      <div className="mb-3">
+        <Button
+          color="link"
+          size="sm"
+          className="p-0 text-muted"
+          onClick={() => {
+            try {
+              localStorage.removeItem(ONBOARDING_DISMISS_KEY);
+            } catch {
+              // ignore
+            }
+            setDismissed(false);
+          }}
+        >
+          <i className="ri-list-check-2 me-1 align-middle"></i>
+          Hiện hướng dẫn thiết lập
+        </Button>
+      </div>
+    );
+  }
+  return (
+    <Card className="mb-3">
+      <CardHeader className="align-items-center d-flex py-2">
+        <h4 className="card-title mb-0 flex-grow-1 fs-15">
+          <i className="ri-list-check-2 me-2 align-middle"></i>
+          Hướng dẫn thiết lập cửa hàng
+        </h4>
+        <div className="flex-shrink-0 d-flex gap-1">
+          <Button
+            color="light"
+            size="sm"
+            aria-expanded={open}
+            onClick={() => setOpen(v => !v)}
+          >
+            <i
+              className={`${open ? "ri-arrow-up-s-line" : "ri-arrow-down-s-line"} align-middle`}
+            ></i>
+            {open ? "Thu gọn" : "Mở rộng"}
+          </Button>
+          <Button
+            color="light"
+            size="sm"
+            onClick={() => {
+              try {
+                localStorage.setItem(
+                  ONBOARDING_DISMISS_KEY,
+                  String(Date.now())
+                );
+              } catch {
+                // ignore
+              }
+              setDismissed(true);
+            }}
+          >
+            <i className="ri-close-line align-middle"></i> Ẩn
+          </Button>
+        </div>
+      </CardHeader>
+      <Collapse isOpen={open}>
+        <CardBody className="pb-0">
+          <OnboardingChecklist />
+        </CardBody>
+      </Collapse>
+    </Card>
+  );
+}
+
 export default function DashboardPage() {
   const [data, setData] = useState<DashboardData | null>(null);
   const [loading, setLoading] = useState(true);
@@ -242,15 +360,14 @@ export default function DashboardPage() {
   const overview = data?.overview.data ?? null;
   const overviewError = data?.overview.error ?? null;
 
-  const chartPoints = useMemo(
+  const chartPoints = useMemo<DailySalesPoint[]>(
     () =>
-      data?.orders.data
-        ? buildDailySalesSeries(
-            data.orders.data.window,
-            DASHBOARD_CHART_DAYS,
-            Date.now()
-          )
-        : [],
+      (data?.series.data?.points ?? []).map(point => ({
+        dateKey: point.date,
+        label: `${point.date.slice(8, 10)}/${point.date.slice(5, 7)}`,
+        revenue: point.revenue,
+        orders: point.orders,
+      })),
     [data]
   );
   const chartHasSales = chartPoints.some(p => p.orders > 0);
@@ -284,8 +401,6 @@ export default function DashboardPage() {
   return (
     <React.Fragment>
       <BreadCrumb title="Tổng quan" pageTitle="MER Admin" />
-      <OnboardingChecklist />
-      <WorkQueueWidget />
 
       <Row>
         <StatCard
@@ -294,7 +409,7 @@ export default function DashboardPage() {
           bgcolor="success"
           money
           value={overview?.revenue.value ?? null}
-          sub={overview ? `Nguồn: ${overview.revenue.source}` : undefined}
+          sub="Từ đơn hàng bán lẻ đã ghi nhận"
           linkHref="/modules/reporting-alerts/metrics"
           linkLabel="Xem chỉ số báo cáo"
           loading={loading}
@@ -305,7 +420,7 @@ export default function DashboardPage() {
           icon="bx bx-shopping-bag"
           bgcolor="info"
           value={overview?.orders.value ?? null}
-          sub={overview ? `Nguồn: ${overview.orders.source}` : undefined}
+          sub="Đơn đã trả toàn bộ không tính"
           linkHref="/modules/pos-sales/orders"
           linkLabel="Xem đơn hàng POS"
           loading={loading}
@@ -352,19 +467,19 @@ export default function DashboardPage() {
             linkHref="/modules/reporting-alerts/revenue"
             linkLabel="Phân tích doanh thu"
           >
-            {widgetBody(data?.orders, orders =>
+            {widgetBody(data?.series, series =>
               !chartHasSales ? (
                 <WidgetEmpty
-                  message={`Chưa có đơn hàng POS nào trong ${DASHBOARD_CHART_DAYS} ngày qua.`}
+                  message={`Chưa có đơn hàng nào trong ${DASHBOARD_CHART_DAYS} ngày qua.`}
                 />
               ) : (
                 <React.Fragment>
                   <RevenueOrdersChart points={chartPoints} />
                   <p className="text-muted fs-12 mb-0">
-                    Tổng hợp theo ngày từ đơn hàng POS thật (đơn đã trả toàn
-                    bộ không tính).{" "}
-                    {orders.truncated &&
-                      `Đã tải ${fmtNum(orders.window.length)}/${fmtNum(orders.total)} đơn gần nhất nên các ngày đầu kỳ có thể chưa đủ.`}
+                    Doanh thu {fmtVnd(series.totalRevenue)} ·{" "}
+                    {fmtNum(series.totalOrders)} đơn trong{" "}
+                    {DASHBOARD_CHART_DAYS} ngày qua (đơn đã trả toàn bộ
+                    không tính).
                   </p>
                 </React.Fragment>
               )
@@ -430,6 +545,8 @@ export default function DashboardPage() {
           </WidgetCard>
         </Col>
       </Row>
+
+      <WorkQueueWidget />
 
       <Row>
         <Col xl={6} className="mb-3">
@@ -500,7 +617,6 @@ export default function DashboardPage() {
                       <thead className="text-muted table-light">
                         <tr>
                           <th scope="col">SKU</th>
-                          <th scope="col">Kho</th>
                           <th scope="col" className="text-end">Khả dụng</th>
                           <th scope="col" className="text-end">Ngưỡng</th>
                           <th scope="col" className="text-end">Đang giữ</th>
@@ -510,9 +626,6 @@ export default function DashboardPage() {
                         {lowStock.map(row => (
                           <tr key={`${row.warehouseId}:${row.sku}`}>
                             <td className="fw-medium">{row.sku}</td>
-                            <td className="text-muted fs-12">
-                              {shortId(row.warehouseId)}
-                            </td>
                             <td className="text-end">
                               <Badge
                                 color="danger"
@@ -558,9 +671,8 @@ export default function DashboardPage() {
                   <table className="table table-borderless table-centered align-middle table-nowrap mb-0">
                     <thead className="text-muted table-light">
                       <tr>
-                        <th scope="col">Mã đơn</th>
                         <th scope="col">Thời gian</th>
-                        <th scope="col">Khách hàng</th>
+                        <th scope="col">Sản phẩm</th>
                         <th scope="col" className="text-end">Dòng hàng</th>
                         <th scope="col" className="text-end">Tổng tiền</th>
                         <th scope="col">Thanh toán</th>
@@ -580,12 +692,13 @@ export default function DashboardPage() {
                                 href="/modules/pos-sales/orders"
                                 className="fw-medium link-primary"
                               >
-                                {shortId(order.id)}
+                                {fmtTime(order.createdAt)}
                               </Link>
                             </td>
-                            <td>{fmtTime(order.createdAt)}</td>
                             <td className="text-muted fs-12">
-                              {shortId(order.customerId)}
+                              {order.lines[0]?.name ?? order.lines[0]?.sku ?? "—"}
+                              {order.lines.length > 1 &&
+                                ` +${order.lines.length - 1} dòng khác`}
                             </td>
                             <td className="text-end">
                               {fmtNum(order.lines.length)}
@@ -706,6 +819,8 @@ export default function DashboardPage() {
           </WidgetCard>
         </Col>
       </Row>
+
+      <OnboardingPlacement />
 
       {MENU_GROUP_ORDER.map(group => {
         const modules = MODULE_MENUS.filter(m => m.group === group);

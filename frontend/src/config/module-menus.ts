@@ -6,7 +6,7 @@
 // RESOURCE_KIND / MENU_ALLOWLIST tables and re-run it.
 //
 // One top-level menu per backend module (55 modules,
-// 1292 routes, 409 declared sections). Each
+// 1298 routes, 409 declared sections). Each
 // section maps to a route under /modules/<slug>/<segment> and lists the
 // exact ARCH-03 endpoints the screen consumes; kind: functions |
 // settings | configuration | logs. Only sections with inMenu: true
@@ -1293,7 +1293,7 @@ export const MODULE_MENUS: ModuleMenu[] = [
     "icon": "ri-inbox-archive-line",
     "group": "inventory",
     "apiBase": "/orgs/:orgId/inventory",
-    "routeCount": 35,
+    "routeCount": 37,
     "submenus": [
       {
         "id": "balances",
@@ -1396,6 +1396,16 @@ export const MODULE_MENUS: ModuleMenu[] = [
             "method": "GET",
             "path": "/orgs/:orgId/inventory/warehouses/:warehouseId",
             "permission": "catalog-inventory.read"
+          },
+          {
+            "method": "PATCH",
+            "path": "/orgs/:orgId/inventory/warehouses/:warehouseId",
+            "permission": "catalog-inventory.manage"
+          },
+          {
+            "method": "DELETE",
+            "path": "/orgs/:orgId/inventory/warehouses/:warehouseId",
+            "permission": "catalog-inventory.manage"
           }
         ]
       },
@@ -2958,7 +2968,7 @@ export const MODULE_MENUS: ModuleMenu[] = [
     "icon": "ri-team-line",
     "group": "customers",
     "apiBase": "/orgs/:orgId/customers",
-    "routeCount": 31,
+    "routeCount": 32,
     "submenus": [
       {
         "id": "customers",
@@ -2981,6 +2991,11 @@ export const MODULE_MENUS: ModuleMenu[] = [
             "method": "GET",
             "path": "/orgs/:orgId/customers/:customerId",
             "permission": "customer-crm.read"
+          },
+          {
+            "method": "DELETE",
+            "path": "/orgs/:orgId/customers/:customerId",
+            "permission": "customer-crm.manage"
           },
           {
             "method": "PATCH",
@@ -5146,7 +5161,7 @@ export const MODULE_MENUS: ModuleMenu[] = [
     "icon": "ri-bar-chart-2-line",
     "group": "reports",
     "apiBase": "/orgs/:orgId/reporting",
-    "routeCount": 32,
+    "routeCount": 33,
     "submenus": [
       {
         "id": "reports",
@@ -5259,6 +5274,11 @@ export const MODULE_MENUS: ModuleMenu[] = [
           {
             "method": "GET",
             "path": "/orgs/:orgId/reporting/metrics",
+            "permission": "reporting.read"
+          },
+          {
+            "method": "GET",
+            "path": "/orgs/:orgId/reporting/metrics/time-series",
             "permission": "reporting.read"
           }
         ]
@@ -5424,7 +5444,7 @@ export const MODULE_MENUS: ModuleMenu[] = [
     "icon": "ri-pie-chart-2-line",
     "group": "reports",
     "apiBase": "/orgs/:orgId/bi",
-    "routeCount": 23,
+    "routeCount": 25,
     "submenus": [
       {
         "id": "budgets",
@@ -5498,6 +5518,11 @@ export const MODULE_MENUS: ModuleMenu[] = [
             "permission": "bi.read"
           },
           {
+            "method": "PATCH",
+            "path": "/orgs/:orgId/bi/kpis/:key",
+            "permission": "bi.manage"
+          },
+          {
             "method": "DELETE",
             "path": "/orgs/:orgId/bi/kpis/:key",
             "permission": "bi.manage"
@@ -5530,6 +5555,11 @@ export const MODULE_MENUS: ModuleMenu[] = [
             "method": "GET",
             "path": "/orgs/:orgId/bi/scenarios/:scenarioId",
             "permission": "bi.read"
+          },
+          {
+            "method": "PATCH",
+            "path": "/orgs/:orgId/bi/scenarios/:scenarioId",
+            "permission": "bi.manage"
           },
           {
             "method": "DELETE",

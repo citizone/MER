@@ -31,6 +31,8 @@ export type {
 	ReportRun,
 	ScheduleDelivery,
 	ScheduleFrequency,
+	SalesTimeSeries,
+	SalesTimeSeriesPoint,
 	ScheduledReport,
 	SuggestionQuality,
 } from "./domain/reporting-alerts";

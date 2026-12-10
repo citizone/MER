@@ -11,10 +11,7 @@ import {
 	SetMetadata,
 } from "@nestjs/common";
 import { OmnichannelService } from "../../application/omnichannel.service";
-import type {
-	ChannelFeeStatus,
-	ChannelType,
-} from "../../domain/omnichannel";
+import type { ChannelFeeStatus, ChannelType } from "../../domain/omnichannel";
 import { OMNICHANNEL_PERMISSION } from "./permission";
 
 interface ChannelBody {
@@ -81,11 +78,16 @@ export class OmnichannelController {
 	async listChannels(
 		@Param("orgId", new ParseUUIDPipe()) orgId: string,
 		@Query("type") type?: ChannelType,
+		@Query("search") search?: string,
 		@Query("page") page?: string,
 		@Query("pageSize") pageSize?: string,
 	) {
 		return {
-			data: this.omni.listChannels(orgId, { type }, { page, pageSize }),
+			data: this.omni.listChannels(
+				orgId,
+				{ type, search },
+				{ page, pageSize },
+			),
 		};
 	}
 
@@ -140,13 +142,14 @@ export class OmnichannelController {
 		@Param("orgId", new ParseUUIDPipe()) orgId: string,
 		@Query("channelId") channelId?: string,
 		@Query("customerId") customerId?: string,
+		@Query("search") search?: string,
 		@Query("page") page?: string,
 		@Query("pageSize") pageSize?: string,
 	) {
 		return {
 			data: this.omni.listOrders(
 				orgId,
-				{ channelId, customerId },
+				{ channelId, customerId, search },
 				{ page, pageSize },
 			),
 		};
@@ -195,7 +198,10 @@ export class OmnichannelController {
 		@Query("status") status?: ChannelFeeStatus,
 	) {
 		return {
-			data: this.omni.listChannelFeeStatements(orgId, { channelId, status }),
+			data: this.omni.listChannelFeeStatements(orgId, {
+				channelId,
+				status,
+			}),
 		};
 	}
 
@@ -229,6 +235,7 @@ export class OmnichannelController {
 		@Query("customerId") customerId?: string,
 		@Query("channelId") channelId?: string,
 		@Query("status") status?: string,
+		@Query("search") search?: string,
 		@Query("page") page?: string,
 		@Query("pageSize") pageSize?: string,
 	) {
@@ -238,6 +245,7 @@ export class OmnichannelController {
 				{
 					customerId,
 					channelId,
+					search,
 					status: status as
 						| "pending"
 						| "reserved"
@@ -397,13 +405,14 @@ export class OmnichannelController {
 		@Param("orgId", new ParseUUIDPipe()) orgId: string,
 		@Query("channelId") channelId?: string,
 		@Query("sku") sku?: string,
+		@Query("search") search?: string,
 		@Query("page") page?: string,
 		@Query("pageSize") pageSize?: string,
 	) {
 		return {
 			data: this.omni.listPriceChangeLog(
 				orgId,
-				{ channelId, sku },
+				{ channelId, sku, search },
 				{ page, pageSize },
 			),
 		};

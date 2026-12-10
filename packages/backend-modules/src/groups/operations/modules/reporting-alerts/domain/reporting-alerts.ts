@@ -230,6 +230,34 @@ export interface MetricSnapshot {
 	computedAt: number;
 }
 
+/** One UTC calendar day of the read-only sales time series. */
+export interface SalesTimeSeriesPoint {
+	/** UTC day key, YYYY-MM-DD. */
+	date: string;
+	/** Revenue (integer VND), returned orders excluded. */
+	revenue: number;
+	/** Order count, returned orders excluded. */
+	orders: number;
+}
+
+/**
+ * Read-only daily sales series for dashboard charts: one point per UTC
+ * day (oldest first, empty days are real zeros), computed live from POS
+ * orders with the same returned-order rule as the sales.total /
+ * sales.orders metrics. Reading it writes nothing — no run, snapshot,
+ * audit row or event.
+ */
+export interface SalesTimeSeries {
+	days: number;
+	/** Window start (inclusive), epoch milliseconds (UTC midnight). */
+	from: number;
+	/** Window end (exclusive), epoch milliseconds. */
+	to: number;
+	points: SalesTimeSeriesPoint[];
+	totalRevenue: number;
+	totalOrders: number;
+}
+
 export type PurchaseSuggestionStatus = "open" | "accepted" | "rejected";
 
 /**

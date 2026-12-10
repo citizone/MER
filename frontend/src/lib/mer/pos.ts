@@ -32,6 +32,15 @@ export interface Shift {
   closedAt?: number;
   closingCash?: number;
   expectedCash?: number;
+  countedCash?: number;
+  cashVariance?: number;
+  paymentReconciliation?: {
+    method: PaymentMethod;
+    orderCount: number;
+    gross: number;
+    refunds: number;
+    net: number;
+  }[];
 }
 
 export interface OrderLine {
@@ -218,57 +227,66 @@ async function pageOf<T>(
 // ── Shifts ─────────────────────────────────────────────────────────────────
 export async function listShifts(
   orgId: string,
-  filter: { cashierId?: string; status?: ShiftStatus } = {},
+  filter: { cashierId?: string; status?: ShiftStatus; search?: string } = {},
   page = 1,
   pageSize = 20
 ): Promise<PageResult<Shift>> {
-    return pageOf<Shift>(`${base(orgId)}/shifts`, { ...filter, page, pageSize });
+  return pageOf<Shift>(`${base(orgId)}/shifts`, { ...filter, page, pageSize });
 }
 
 export async function openShift(
   orgId: string,
   body: { cashierId: string; openingCash: number; employeeId?: string }
 ): Promise<Shift> {
-    return merPost<Shift>(`${base(orgId)}/shifts`, body);
+  return merPost<Shift>(`${base(orgId)}/shifts`, body);
 }
 
 export async function closeShift(
   orgId: string,
   shiftId: string,
-  body: { closingCash?: number } = {}
+  body: { closingCash?: number; countedCash?: number } = {}
 ): Promise<Shift> {
-    return merPost<Shift>(`${base(orgId)}/shifts/${shiftId}/close`, body);
+  return merPost<Shift>(`${base(orgId)}/shifts/${shiftId}/close`, body);
 }
 
 // ── Orders (read-only in the admin) ────────────────────────────────────────
 export async function listOrders(
   orgId: string,
-  filter: { shiftId?: string; customerId?: string } = {},
+  filter: {
+    shiftId?: string;
+    customerId?: string;
+    status?: OrderStatus;
+    search?: string;
+  } = {},
   page = 1,
   pageSize = 20
 ): Promise<PageResult<PosOrder>> {
-    return pageOf<PosOrder>(`${base(orgId)}/orders`, { ...filter, page, pageSize });
+  return pageOf<PosOrder>(`${base(orgId)}/orders`, {
+    ...filter,
+    page,
+    pageSize,
+  });
 }
 
 export async function getOrder(
   orgId: string,
   orderId: string
 ): Promise<PosOrder> {
-    return merGet<PosOrder>(`${base(orgId)}/orders/${orderId}`);
+  return merGet<PosOrder>(`${base(orgId)}/orders/${orderId}`);
 }
 
 export async function getReceipt(
   orgId: string,
   orderId: string
 ): Promise<OrderReceipt> {
-    return merGet<OrderReceipt>(`${base(orgId)}/orders/${orderId}/receipt`);
+  return merGet<OrderReceipt>(`${base(orgId)}/orders/${orderId}/receipt`);
 }
 
 export async function getDisplayState(
   orgId: string,
   orderId: string
 ): Promise<OrderDisplayState> {
-    return merGet<OrderDisplayState>(
+  return merGet<OrderDisplayState>(
     `${base(orgId)}/orders/${orderId}/display-state`
   );
 }
@@ -277,7 +295,9 @@ export async function listOrderReturns(
   orgId: string,
   orderId: string
 ): Promise<PosReturn[]> {
-    const data: any = await merGet<any>(`${base(orgId)}/orders/${orderId}/returns`);
+  const data: any = await merGet<any>(
+    `${base(orgId)}/orders/${orderId}/returns`
+  );
   return Array.isArray(data) ? data : (data?.items ?? []);
 }
 
@@ -285,7 +305,7 @@ export async function listOrderExchanges(
   orgId: string,
   orderId: string
 ): Promise<PosExchange[]> {
-    const data: any = await merGet<any>(
+  const data: any = await merGet<any>(
     `${base(orgId)}/orders/${orderId}/exchanges`
   );
   return Array.isArray(data) ? data : (data?.items ?? []);
@@ -297,7 +317,7 @@ export async function getUpsellSuggestions(
   productId: string,
   filter: { warehouseId?: string; limit?: number } = {}
 ): Promise<UpsellSuggestion[]> {
-    const data: any = await merGet<any>(
+  const data: any = await merGet<any>(
     `${base(orgId)}/products/${productId}/upsell-suggestions`,
     { params: filter }
   );
@@ -317,7 +337,7 @@ export async function getComboAvailability(
   productId: string,
   warehouseId: string
 ): Promise<ComboAvailability> {
-    return merGet<ComboAvailability>(
+  return merGet<ComboAvailability>(
     `${base(orgId)}/products/${productId}/combo-availability`,
     { params: { warehouseId } }
   );
@@ -326,11 +346,11 @@ export async function getComboAvailability(
 // ── Buy-backs ──────────────────────────────────────────────────────────────
 export async function listBuyBacks(
   orgId: string,
-  filter: { customerId?: string; orderId?: string } = {},
+  filter: { customerId?: string; orderId?: string; search?: string } = {},
   page = 1,
   pageSize = 20
 ): Promise<PageResult<PosBuyBack>> {
-    return pageOf<PosBuyBack>(`${base(orgId)}/buy-backs`, {
+  return pageOf<PosBuyBack>(`${base(orgId)}/buy-backs`, {
     ...filter,
     page,
     pageSize,
@@ -349,17 +369,21 @@ export async function createBuyBack(
     tradeInValuationId?: string;
   }
 ): Promise<PosBuyBack> {
-    return merPost<PosBuyBack>(`${base(orgId)}/buy-backs`, body);
+  return merPost<PosBuyBack>(`${base(orgId)}/buy-backs`, body);
 }
 
 // ── Build orders (GAP-16) ──────────────────────────────────────────────────
 export async function listBuildOrders(
   orgId: string,
-  filter: { status?: BuildOrderStatus; customerId?: string } = {},
+  filter: {
+    status?: BuildOrderStatus;
+    customerId?: string;
+    search?: string;
+  } = {},
   page = 1,
   pageSize = 20
 ): Promise<PageResult<PosBuildOrder>> {
-    return pageOf<PosBuildOrder>(`${base(orgId)}/build-orders`, {
+  return pageOf<PosBuildOrder>(`${base(orgId)}/build-orders`, {
     ...filter,
     page,
     pageSize,
@@ -370,15 +394,102 @@ export async function getBuildOrder(
   orgId: string,
   buildOrderId: string
 ): Promise<PosBuildOrder> {
-    return merGet<PosBuildOrder>(`${base(orgId)}/build-orders/${buildOrderId}`);
+  return merGet<PosBuildOrder>(`${base(orgId)}/build-orders/${buildOrderId}`);
 }
 
 export async function cancelBuildOrder(
   orgId: string,
   buildOrderId: string
 ): Promise<PosBuildOrder> {
-    return merPost<PosBuildOrder>(
+  return merPost<PosBuildOrder>(
     `${base(orgId)}/build-orders/${buildOrderId}/cancel`,
     {}
   );
+}
+
+// ── Admin mutations wired in sprint 2 (checkout / return / exchange /
+// build-order lifecycle). All go through the same transactional
+// backend pipeline as the POS terminal. ────────────────────────────────
+export interface CheckoutLineInput {
+  sku: string;
+  name?: string;
+  quantity: number;
+  unitPrice: number;
+  discountAmount?: number;
+}
+
+export async function checkoutOrder(
+  orgId: string,
+  body: {
+    shiftId: string;
+    warehouseId: string;
+    customerId?: string;
+    lines: CheckoutLineInput[];
+    paymentMethod: PaymentMethod;
+    vatRate?: number;
+  }
+): Promise<PosOrder> {
+  const data: any = await merPost<any>(`${base(orgId)}/orders`, body);
+  return (data?.order ?? data) as PosOrder;
+}
+
+export async function getShift(orgId: string, shiftId: string): Promise<Shift> {
+  return merGet<Shift>(`${base(orgId)}/shifts/${shiftId}`);
+}
+
+export async function createReturn(
+  orgId: string,
+  orderId: string,
+  body: { lines: { sku: string; quantity: number }[]; reason: string }
+): Promise<PosReturn> {
+  const data: any = await merPost<any>(
+    `${base(orgId)}/orders/${orderId}/returns`,
+    body
+  );
+  return (data?.return ?? data?.record ?? data) as PosReturn;
+}
+
+export async function createExchange(
+  orgId: string,
+  orderId: string,
+  body: {
+    returnedLines: { sku: string; quantity: number }[];
+    newLines: CheckoutLineInput[];
+    reason: string;
+  }
+): Promise<PosExchange> {
+  return merPost<PosExchange>(
+    `${base(orgId)}/orders/${orderId}/exchanges`,
+    body
+  );
+}
+
+export async function createBuildOrder(
+  orgId: string,
+  body: {
+    buildProductId: string;
+    selections: { slotKey: string; sku: string }[];
+    warehouseId: string;
+    customerId?: string;
+    quantity?: number;
+  }
+): Promise<PosBuildOrder> {
+  return merPost<PosBuildOrder>(`${base(orgId)}/build-orders`, body);
+}
+
+export async function completeBuildOrder(
+  orgId: string,
+  buildOrderId: string,
+  body: {
+    shiftId: string;
+    paymentMethod: PaymentMethod;
+    vatRate?: number;
+    unitSerial?: string;
+  }
+): Promise<PosBuildOrder> {
+  const data: any = await merPost<any>(
+    `${base(orgId)}/build-orders/${buildOrderId}/complete`,
+    body
+  );
+  return (data?.buildOrder ?? data) as PosBuildOrder;
 }

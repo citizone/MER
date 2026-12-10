@@ -3,6 +3,7 @@ import {
 	Controller,
 	Delete,
 	Get,
+	Headers,
 	Inject,
 	Param,
 	ParseUUIDPipe,
@@ -221,6 +222,32 @@ export class UserAccountsController {
 	@SetMetadata(USER_ACCOUNTS_PERMISSION, "user-accounts.read")
 	async listJobRoles() {
 		return { data: this.accounts.listJobRolePermissions() };
+	}
+
+	// Staff self-service profile. Declared before ":accountId" so the
+	// literal "me" segment wins. Identity comes from x-actor-id, which
+	// the session guard stamps from the authenticated session and
+	// overwrites on every request — a client-supplied value never
+	// survives, so nobody can read or patch another account here.
+	@Get("me/profile")
+	@SetMetadata(USER_ACCOUNTS_PERMISSION, "user-accounts.self.read")
+	async getOwnProfile(
+		@Param("orgId", new ParseUUIDPipe()) orgId: string,
+		@Headers("x-actor-id") actorId: string | undefined,
+	) {
+		return { data: this.accounts.getOwnProfile(orgId, actorId) };
+	}
+
+	@Patch("me/profile")
+	@SetMetadata(USER_ACCOUNTS_PERMISSION, "user-accounts.self.write")
+	async updateOwnProfile(
+		@Param("orgId", new ParseUUIDPipe()) orgId: string,
+		@Headers("x-actor-id") actorId: string | undefined,
+		@Body() body: ProfileBody,
+	) {
+		return {
+			data: this.accounts.updateOwnProfile(orgId, actorId, body ?? {}),
+		};
 	}
 
 	@Get(":accountId")

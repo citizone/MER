@@ -301,7 +301,7 @@ const TenantsView = ({ onSelectTenant }: { onSelectTenant: (tenant: PlatformTena
           <p className="text-muted fs-13 mt-3 mb-0">
             Việc tạo tenant là idempotent theo khoá yêu cầu: gửi lại cùng một khoá sẽ trả về tenant gốc thay vì tạo
             trùng. Mật khẩu của chủ sở hữu không bao giờ hiển thị ở đây — chủ sở hữu đặt mật khẩu qua luồng tài khoản
-            người dùng (USR-09) và phải đổi ở lần đăng nhập đầu tiên.
+            người dùng và phải đổi ở lần đăng nhập đầu tiên.
           </p>
         </CardBody>
       </Card>
@@ -345,7 +345,6 @@ const TenantsView = ({ onSelectTenant }: { onSelectTenant: (tenant: PlatformTena
                   <td>{t.packageTier}</td>
                   <td className="fs-13">
                     {t.ownerEmail}
-                    <div className="text-muted fs-12">{t.ownerAccountId}</div>
                   </td>
                   <td>
                     <Badge color={STATUS_BADGE[t.status]}>{t.status}</Badge>
@@ -466,9 +465,10 @@ const BrandingView = ({ tenant }: { tenant: PlatformTenant | null }) => {
         <CardBody>
           <h5 className="card-title mb-3">Thương hiệu tổ chức đang đăng nhập (bản đọc phía tenant)</h5>
           <p className="text-muted fs-13">
-            Đây là đúng bản ghi mà khung quản trị đang áp dụng làm theme (tiêu đề trang, logo đầu trang, biến màu
-            --vz-primary / --vz-secondary) qua BrandingProvider từ GET /orgs/:orgId/branding. Route phía tenant là
-            chỉ-đọc theo thiết kế: thay đổi thương hiệu do nhà vận hành nền tảng thực hiện ở biểu mẫu phía trên.
+            Đây là thương hiệu mà khung quản trị đang áp dụng (tiêu đề trang,
+            logo đầu trang và màu chủ đạo). Phía tổ chức chỉ xem được; thay
+            đổi thương hiệu do nhà vận hành nền tảng thực hiện ở biểu mẫu
+            phía trên.
           </p>
           {ownBranding ? (
             <Table className="align-middle mb-0" style={{ maxWidth: 720 }}>

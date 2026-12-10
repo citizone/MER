@@ -126,10 +126,7 @@ export default function OnboardingChecklist({
                     >
                       <div className="d-flex align-items-start justify-content-between gap-2">
                         <div>
-                          <div className="fw-medium fs-13">
-                            {step.title}{" "}
-                            <span className="text-muted">({step.code})</span>
-                          </div>
+                          <div className="fw-medium fs-13">{step.title}</div>
                           <div className="text-muted fs-12">
                             {step.description}
                             {step.detail ? ` · ${step.detail}` : ""}
@@ -139,8 +136,7 @@ export default function OnboardingChecklist({
                           )}
                           {isNext && blocked && (
                             <div className="text-muted fs-12 mt-1">
-                              Bước này cần quản trị viên thực hiện — bạn chưa có
-                              quyền {step.actionPermission}.
+                              Bước này cần quản trị viên thực hiện.
                             </div>
                           )}
                           {isNext && !blocked && step.status !== "done" && (
@@ -160,11 +156,7 @@ export default function OnboardingChecklist({
               </ListGroup>
               {flow.savedProgress && flow.nextStep && (
                 <p className="text-muted fs-12 mt-2 mb-0">
-                  Đang tiếp tục từ bước {flow.savedProgress.currentStepCode}
-                  {flow.savedProgress.draftRef
-                    ? ` · bản nháp ${flow.savedProgress.draftRef}`
-                    : ""}
-                  .
+                  Đang tiếp tục từ bước: {flow.nextStep.title}.
                 </p>
               )}
             </Col>

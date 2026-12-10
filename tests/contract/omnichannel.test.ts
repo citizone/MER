@@ -217,3 +217,51 @@ test("OMNI-UP26: fee statement import matches, flags discrepancy/unmatched, is i
 	assert.equal(report.discrepancyCount, 1);
 	assert.equal(report.unmatchedCount, 1);
 });
+
+test("admin auto-search filters channels/orders/pre-orders; channels newest-first", () => {
+	const stack = makeStack();
+	const { warehouse, channel } = makeChannel(stack);
+	const second = stack.omni.createChannel(TENANT_A, {
+		type: "marketplace",
+		name: "Shopee Mall",
+		warehouseId: warehouse.id,
+	});
+	const channels = stack.omni.listChannels(TENANT_A, {});
+	assert.equal(channels.items[0]?.id, second.id);
+	assert.equal(
+		stack.omni.listChannels(TENANT_A, { search: "shopee" }).total,
+		1,
+	);
+	stack.omni.importOrder(TENANT_A, {
+		channelId: channel.id,
+		externalOrderId: "WEB-SEARCH-1",
+		lines: [{ sku: "SKU-TEE", quantity: 1, unitPrice: 90_000 }],
+	});
+	assert.equal(
+		stack.omni.listOrders(TENANT_A, { search: "web-search" }).total,
+		1,
+	);
+	assert.equal(
+		stack.omni.listOrders(TENANT_A, { search: "sku-tee" }).total,
+		1,
+	);
+	assert.equal(
+		stack.omni.listOrders(TENANT_B, { search: "web-search" }).total,
+		0,
+	);
+	const customer = stack.crm.createCustomer(TENANT_A, {
+		type: "individual",
+		name: "Khach Dat Truoc",
+	});
+	const pre = stack.omni.createPreOrder(TENANT_A, {
+		customerId: customer.id,
+		warehouseId: warehouse.id,
+		sku: "SKU-PRE-01",
+		quantity: 1,
+		unitPrice: 100_000,
+	});
+	assert.equal(
+		stack.omni.listPreOrders(TENANT_A, { search: "pre-01" }).items[0]?.id,
+		pre.id,
+	);
+});

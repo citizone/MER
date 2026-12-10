@@ -209,13 +209,6 @@ async function pageOf<T>(
   };
 }
 
-const CAMP1 = "mc111111-1111-4111-8111-111111111111";
-const CAMP2 = "mc222222-2222-4222-8222-222222222222";
-const VOU1 = "mv111111-1111-4111-8111-111111111111";
-const FLS1 = "mf111111-1111-4111-8111-111111111111";
-const CART1 = "mk111111-1111-4111-8111-111111111111";
-const T0 = 1733500000000;
-
 // ── Campaigns ──────────────────────────────────────────────────────────────
 export interface CampaignBody {
   name: string;
@@ -267,18 +260,17 @@ export async function updateCampaign(
 async function campaignAction(
   orgId: string,
   campaignId: string,
-  action: "activate" | "pause" | "end",
-  next: CampaignStatus
+  action: "activate" | "pause" | "end"
 ): Promise<PromoCampaign> {
     return merPost<PromoCampaign>(`${base(orgId)}/campaigns/${campaignId}/${action}`, {});
 }
 
 export const activateCampaign = (orgId: string, campaignId: string) =>
-  campaignAction(orgId, campaignId, "activate", "active");
+  campaignAction(orgId, campaignId, "activate");
 export const pauseCampaign = (orgId: string, campaignId: string) =>
-  campaignAction(orgId, campaignId, "pause", "paused");
+  campaignAction(orgId, campaignId, "pause");
 export const endCampaign = (orgId: string, campaignId: string) =>
-  campaignAction(orgId, campaignId, "end", "ended");
+  campaignAction(orgId, campaignId, "end");
 
 export async function getCampaignBudgetLog(
   orgId: string,
@@ -296,7 +288,7 @@ export async function recordUsage(
   orgId: string,
   body: { orderReference: string; usages: { campaignId: string; amount: number }[] }
 ): Promise<PromotionUsage[]> {
-    return merPost<PromotionUsage[]>(`${base(orgId)}/record-usage`, body);
+    return merPost<PromotionUsage[]>(`${base(orgId)}/campaigns/record-usage`, body);
 }
 
 // ── Evaluate (promotion preview, shared with POS/B2B) ─────────────────────
@@ -368,7 +360,7 @@ export async function listRedemptions(
   page = 1,
   pageSize = 20
 ): Promise<PageResult<VoucherRedemption>> {
-    return pageOf<VoucherRedemption>(`${base(orgId)}/voucher-redemptions`, {
+    return pageOf<VoucherRedemption>(`${base(orgId)}/redemptions`, {
     ...filter,
     page,
     pageSize,
@@ -382,7 +374,8 @@ export async function listFlashItems(
   page = 1,
   pageSize = 20
 ): Promise<PageResult<FlashSaleItem>> {
-    return pageOf<FlashSaleItem>(`${base(orgId)}/campaigns/${campaignId}/flash-items`, {
+    return pageOf<FlashSaleItem>(`${base(orgId)}/flash-sales`, {
+    campaignId: campaignId || undefined,
     page,
     pageSize,
   });
@@ -393,7 +386,7 @@ export async function createFlashItem(
   campaignId: string,
   body: { sku: string; campaignPrice: number; quota: number }
 ): Promise<FlashSaleItem> {
-    return merPost<FlashSaleItem>(`${base(orgId)}/campaigns/${campaignId}/flash-items`, body);
+    return merPost<FlashSaleItem>(`${base(orgId)}/flash-sales`, { campaignId, ...body });
 }
 
 export async function reserveFlashItem(
@@ -401,38 +394,24 @@ export async function reserveFlashItem(
   itemId: string,
   body: { quantity: number; orderReference: string }
 ): Promise<FlashReservation> {
-    return merPost<FlashReservation>(`${base(orgId)}/flash-items/${itemId}/reserve`, body);
-}
-
-export async function listReservations(
-  orgId: string,
-  filter: { itemId?: string; status?: FlashReservationStatus } = {},
-  page = 1,
-  pageSize = 20
-): Promise<PageResult<FlashReservation>> {
-    return pageOf<FlashReservation>(`${base(orgId)}/flash-reservations`, {
-    ...filter,
-    page,
-    pageSize,
-  });
+    return merPost<FlashReservation>(`${base(orgId)}/flash-sales/${itemId}/reserve`, body);
 }
 
 async function reservationAction(
   orgId: string,
   reservationId: string,
-  action: "confirm" | "release",
-  next: FlashReservationStatus
+  action: "confirm" | "release"
 ): Promise<FlashReservation> {
     return merPost<FlashReservation>(
-    `${base(orgId)}/flash-reservations/${reservationId}/${action}`,
+    `${base(orgId)}/flash-sales/reservations/${reservationId}/${action}`,
     {}
   );
 }
 
 export const confirmReservation = (orgId: string, reservationId: string) =>
-  reservationAction(orgId, reservationId, "confirm", "confirmed");
+  reservationAction(orgId, reservationId, "confirm");
 export const releaseReservation = (orgId: string, reservationId: string) =>
-  reservationAction(orgId, reservationId, "release", "released");
+  reservationAction(orgId, reservationId, "release");
 
 // ── Abandoned carts ────────────────────────────────────────────────────────
 export async function listCarts(
@@ -463,3 +442,104 @@ export async function runCartReminders(
 ): Promise<CartSession[]> {
     return merPost<CartSession[]>(`${base(orgId)}/carts/run-reminders`, body);
 }
+
+// ── Journeys / outbound messages / personal offers (automation) ───────────
+// Sending is a provider seam: queued messages stay
+// "awaiting-messaging-provider" until a messaging provider is connected.
+export type JourneyTrigger =
+  | "cart-abandoned"
+  | "first-purchase"
+  | "inactive-30d"
+  | "birthday"
+  | "order-delivered";
+export type MessageChannel = "sms" | "email" | "zalo" | "push";
+
+export interface JourneyStep {
+  delayHours: number;
+  channel: MessageChannel;
+  template: string;
+}
+export interface Journey {
+  id: string;
+  tenantId: string;
+  name: string;
+  trigger: JourneyTrigger;
+  steps: JourneyStep[];
+  status: "active" | "paused";
+  createdAt: number;
+}
+export interface OutboundMessage {
+  id: string;
+  tenantId: string;
+  customerId: string;
+  channel: MessageChannel;
+  content: string;
+  status:
+    | "awaiting-messaging-provider"
+    | "skipped-no-consent"
+    | "duplicate"
+    | "sent"
+    | "failed";
+  createdAt: number;
+}
+export interface PersonalOffer {
+  id: string;
+  tenantId: string;
+  customerId: string;
+  voucherCode: string;
+  baselineRevenue: number;
+  attributedRevenue: number;
+  discountGranted: number;
+  incrementalRevenue: number;
+  netIncremental: number;
+  createdAt: number;
+}
+
+async function listOf<T>(path: string): Promise<T[]> {
+  const data: any = await merGet<any>(path);
+  return Array.isArray(data) ? data : (data?.items ?? []);
+}
+
+export const listJourneys = (orgId: string) =>
+  listOf<Journey>(`${base(orgId)}/journeys`);
+export const createJourney = (
+  orgId: string,
+  body: { name: string; trigger: JourneyTrigger; steps: JourneyStep[] }
+) => merPost<Journey>(`${base(orgId)}/journeys`, body);
+export const runDueJourneys = (orgId: string) =>
+  merPost<{ processed: number; queued: number; skippedNoConsent: number }>(
+    `${base(orgId)}/journeys/run-due`,
+    {}
+  );
+export const listOutboundMessages = (orgId: string) =>
+  listOf<OutboundMessage>(`${base(orgId)}/messages`);
+export const dispatchMessage = (
+  orgId: string,
+  body: {
+    customerId: string;
+    channels: MessageChannel[];
+    content: string;
+    dedupeKey: string;
+    consents?: Partial<Record<MessageChannel, boolean>>;
+  }
+) =>
+  merPost<{ customerId: string; messages: OutboundMessage[] }>(
+    `${base(orgId)}/messages/dispatch`,
+    body
+  );
+export const listPersonalOffers = (orgId: string) =>
+  listOf<PersonalOffer>(`${base(orgId)}/personal-offers`);
+export const createPersonalOffer = (
+  orgId: string,
+  body: {
+    customerId: string;
+    percentOff: number;
+    maxDiscount?: number;
+    baselineRevenue?: number;
+    validDays?: number;
+  }
+) =>
+  merPost<{ offer: PersonalOffer; voucher: Voucher }>(
+    `${base(orgId)}/personal-offers`,
+    body
+  );

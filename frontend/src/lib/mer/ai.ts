@@ -182,7 +182,8 @@ export interface AnomalyAlert {
 export type DraftKind =
   | "product-description"
   | "debt-reminder"
-  | "customer-reply";
+  | "customer-reply"
+  | "sales-order";
 
 export interface DraftContent {
   id: string;
@@ -190,17 +191,18 @@ export interface DraftContent {
   kind: DraftKind;
   title: string;
   body: string;
-  status: "draft";
+  status: "draft" | "approved";
+  approvedOrderId?: string;
   context?: Record<string, unknown>;
   createdBy?: string;
   createdAt: number;
 }
 
 export interface AskResult {
+  question?: string;
   answer?: string;
-  scope?: AiScope;
-  blocked?: boolean;
-  detail?: string;
+  figures?: Record<string, number>;
+  sources?: { module: string; metric: string }[];
   [key: string]: unknown;
 }
 
@@ -232,10 +234,6 @@ async function pageOf<T>(
       (total > 0 ? Math.ceil(total / (data?.pageSize ?? pageSize)) : 0),
   };
 }
-
-const EXT1 = "ex111111-1111-4111-8111-111111111111";
-const PRO1 = "ap111111-1111-4111-8111-111111111111";
-const T0 = 1733500000000;
 
 // ── Documents & proposals ──────────────────────────────────────────────────
 export async function extractDocument(
@@ -336,4 +334,8 @@ export async function listAiAuditLog(
     page,
     pageSize,
   });
+}
+
+export async function approveDraft(orgId: string, draftId: string) {
+  return merPost<{ draft: DraftContent; alreadyApproved: boolean }>(`${base(orgId)}/drafts/${draftId}/approve`, {});
 }

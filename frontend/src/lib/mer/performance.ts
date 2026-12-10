@@ -160,9 +160,6 @@ async function listOf<T>(path: string, params: Record<string, unknown> = {}): Pr
   return Array.isArray(data) ? data : (data?.items ?? []);
 }
 
-const CYCLE_ID = "c1111111-1111-4111-8111-111111111111";
-const EMP_ID = "b3333333-3333-4333-8333-333333333333";
-const GOAL_ID = "c2222222-2222-4222-8222-222222222222";
 
 // ── Review cycles ──────────────────────────────────────────────────────────
 export interface CycleBody {

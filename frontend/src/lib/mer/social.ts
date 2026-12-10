@@ -487,3 +487,13 @@ export async function listCareLogs(orgId: string): Promise<CareMessageLog[]> {
     const data: any = await merGet<any>(`${base(orgId)}/care-campaigns/logs`);
   return Array.isArray(data) ? data : (data?.items ?? []);
 }
+
+export async function deleteChatbotFlow(orgId: string, flowId: string) {
+  return merDelete<ChatbotFlow>(`${base(orgId)}/chatbot-flows/${flowId}`);
+}
+export async function deleteLiveSession(orgId: string, sessionId: string) {
+  return merDelete<LiveSession>(`${base(orgId)}/live-sessions/${sessionId}`);
+}
+export async function confirmDraftOrder(orgId: string, draftOrderId: string) {
+  return merPost<DraftOrder>(`${base(orgId)}/draft-orders/${draftOrderId}/confirm`, {});
+}

@@ -506,11 +506,7 @@ const AuditView = () => {
                         <td className="font-monospace fs-12">{issue.code}</td>
                         <td>
                           {issue.entityType}
-                          {issue.entityId && (
-                            <div className="text-muted fs-11">
-                              {issue.entityId.slice(0, 8)}…
-                            </div>
-                          )}
+
                         </td>
                         <td>{issue.message}</td>
                       </tr>
@@ -1197,10 +1193,7 @@ const StorefrontsView = () => {
                 Tạo storefront
               </Button>
               <p className="text-muted fs-12 mt-3 mb-0">
-                Slug storefront là khoá của mọi URL công khai:{" "}
-                <span className="font-monospace">
-                  /public/&lt;slug&gt;/products/…
-                </span>
+                Mã cửa hàng là khoá của mọi địa chỉ công khai của cửa hàng.
               </p>
             </CardBody>
           </Card>
@@ -1870,11 +1863,9 @@ const PublicSurfaceView = () => {
     <React.Fragment>
       {error && <ErrorNotice error={error} />}
       <Alert color="info">
-        Đây là bề mặt <strong>công khai</strong> mà Google và khách hàng thực sự
-        nhận được — backend không có bản sao admin cho JSON-LD, sitemap hay
-        merchant feed, nên màn hình này gọi thẳng các endpoint{" "}
-        <span className="font-monospace">/public/:storefront/…</span> (không qua
-        envelope ARCH-03). Trạng thái hiển thị ở đây là trạng thái thật.
+        Đây là bề mặt <strong>công khai</strong> mà Google và khách hàng thực
+        sự nhận được (dữ liệu cấu trúc, sitemap và feed sản phẩm). Trạng
+        thái hiển thị ở đây là trạng thái thật của trang công khai.
       </Alert>
       <Card>
         <CardBody>

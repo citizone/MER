@@ -1,24 +1,53 @@
 "use client";
 
-import React, { useCallback, useEffect, useState } from "react";
+import React, { useCallback, useEffect, useMemo, useState } from "react";
 import {
-  Badge,
+  Alert,
   Button,
   Card,
   CardBody,
   Col,
-  Form,
+  FormFeedback,
   FormGroup,
   Input,
   Label,
+  Modal,
+  ModalBody,
+  ModalFooter,
+  ModalHeader,
   Row,
   Spinner,
   Table,
 } from "reactstrap";
+import ReactApexChart from "react-apexcharts";
+import { useTranslation } from "react-i18next";
 import BreadCrumb from "@/components/Common/BreadCrumb";
+import AccountingDashboard from "./AccountingDashboard";
+import {
+  CrudDataTable,
+  CrudRowActions,
+  StatusBadge,
+} from "@/components/mer/shared/CrudDataTable";
+import {
+  CrudFormModal,
+  type CrudField,
+} from "@/components/mer/shared/CrudFormModal";
+import {
+  CrudToastContainer,
+  notifySuccess,
+} from "@/components/mer/shared/CrudToast";
+import {
+  ErrorNotice,
+  errText,
+  fmtNum,
+  fmtTime,
+  fmtVnd,
+  useOrgId,
+} from "@/components/mer/shared";
 import {
   accOrgId,
   createAccount,
+  getAccount,
   getEntry,
   getLedger,
   getTrialBalance,
@@ -35,230 +64,352 @@ import {
   type NormalSide,
   type TrialBalance,
 } from "@/lib/mer/accounting";
-import {
-  ErrorNotice,
-  Pager,
-  SuccessNotice,
-  errText,
-  fmtTime,
-  fmtVnd,
-} from "@/components/mer/shared";
 
-const fmtDate = (ms?: number) =>
-  ms ? new Date(ms).toLocaleDateString("vi-VN") : "—";
+// Accounting admin (Velzon views via shared CRUD components):
+// dashboard KPI/ApexCharts on the journal screen, chart of accounts,
+// journal entries (list/detail/create), ledger, trial balance report,
+// period locking and input-invoice VAT check. Real REST data only;
+// posted entries are immutable in the backend, so there is no edit /
+// delete control to fake. No technical codes or identifiers in the UI.
 
-const toMs = (value: string): number | undefined => {
-  if (!value) return undefined;
-  const parsed = Date.parse(value);
-  return Number.isNaN(parsed) ? undefined : parsed;
+const PAGE_SIZE = 20;
+const FETCH_SIZE = 200;
+
+function useLang() {
+  const { i18n } = useTranslation();
+  const en = i18n.language?.startsWith("en");
+  return {
+    en,
+    L: (vi: string, enText: string) => (en ? enText : vi),
+    locale: en ? "en-US" : "vi-VN",
+  };
+}
+
+const fmtDate = (ms: number | undefined, locale: string) =>
+  ms ? new Date(ms).toLocaleDateString(locale) : "—";
+
+/** Block non-digit keystrokes immediately (inline validation). */
+const digitsOnly = (v: string) => v.replace(/[^\d]/g, "");
+const PERIOD_RE = /^\d{4}-(0[1-9]|1[0-2])$/;
+const cleanPeriod = (v: string) => v.replace(/[^\d-]/g, "").slice(0, 7);
+
+const TYPE_LABEL: Record<AccountType, [string, string]> = {
+  asset: ["Tài sản", "Assets"],
+  liability: ["Nợ phải trả", "Liabilities"],
+  equity: ["Vốn chủ sở hữu", "Equity"],
+  revenue: ["Doanh thu", "Revenue"],
+  expense: ["Chi phí", "Expenses"],
 };
+const ACCOUNT_TYPES = Object.keys(TYPE_LABEL) as AccountType[];
 
-const ACCOUNT_TYPES: AccountType[] = [
-  "asset",
-  "liability",
-  "equity",
-  "revenue",
-  "expense",
-];
+function usePaged<T>(
+  rows: T[],
+  search: string,
+  match: (row: T, q: string) => boolean
+) {
+  const [page, setPage] = useState(1);
+  useEffect(() => setPage(1), [search]);
+  const filtered = useMemo(() => {
+    const q = search.trim().toLowerCase();
+    return q ? rows.filter(r => match(r, q)) : rows;
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [rows, search]);
+  const pageRows = filtered.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE);
+  return { filtered, pageRows, page, setPage };
+}
 
-const TYPE_LABEL: Record<string, string> = {
-  asset: "Tài sản",
-  liability: "Nợ phải trả",
-  equity: "Vốn chủ sở hữu",
-  revenue: "Doanh thu",
-  expense: "Chi phí",
-};
-
-// ─────────────────────────────────────────────────────────────────────────────
-// Accounting — chart of accounts, journal entries, ledger, trial
-// balance, period locking and the input-invoice VAT check
-// (ACC-EINVOICE-01). Manual entries are the only write path here:
-// automatic postings arrive from the emitting modules over the
-// outbox backbone. The backend exposes no account update/delete and
-// no period list/unlock endpoints — the screens say so instead of
-// faking controls.
-// ─────────────────────────────────────────────────────────────────────────────
+// ── Chart of accounts ───────────────────────────────────────────────────────
 
 const AccountsView = () => {
-  const orgId = accOrgId();
+  const orgId = useOrgId(accOrgId);
+  const { en, L } = useLang();
   const [accounts, setAccounts] = useState<LedgerAccount[]>([]);
-  const [total, setTotal] = useState(0);
-  const [page, setPage] = useState(1);
-  const pageSize = 50;
-  const [loading, setLoading] = useState(false);
+  const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
-  const [notice, setNotice] = useState<string | null>(null);
-  const [code, setCode] = useState("");
-  const [name, setName] = useState("");
-  const [accountType, setAccountType] = useState<AccountType>("asset");
-  const [normalSide, setNormalSide] = useState<NormalSide>("debit");
+  const [search, setSearch] = useState("");
+  const [typeFilter, setTypeFilter] = useState("");
+  const [formOpen, setFormOpen] = useState(false);
+  const [detail, setDetail] = useState<LedgerAccount | null>(null);
+  const [detailLedger, setDetailLedger] = useState<LedgerView | null>(null);
 
   const load = useCallback(async () => {
     setLoading(true);
     setError(null);
     try {
-      const result = await listAccounts(orgId, page, pageSize);
-      setAccounts(result.items);
-      setTotal(result.total);
+      const r = await listAccounts(orgId, 1, FETCH_SIZE);
+      setAccounts(
+        [...r.items].sort((a, b) =>
+          a.code.localeCompare(b.code, "vi", { numeric: true })
+        )
+      );
     } catch (e) {
       setError(errText(e));
     } finally {
       setLoading(false);
     }
-  }, [orgId, page]);
+  }, [orgId]);
+  useEffect(() => void load(), [load]);
 
-  useEffect(() => {
-    void load();
-  }, [load]);
+  const visible = useMemo(
+    () => (typeFilter ? accounts.filter(a => a.type === typeFilter) : accounts),
+    [accounts, typeFilter]
+  );
+  const { filtered, pageRows, page, setPage } = usePaged(
+    visible,
+    search,
+    (a, q) =>
+      `${a.code} ${a.name} ${TYPE_LABEL[a.type][en ? 1 : 0]}`
+        .toLowerCase()
+        .includes(q)
+  );
 
-  const create = async (ev: React.FormEvent) => {
-    ev.preventDefault();
-    setError(null);
-    setNotice(null);
+  const openDetail = async (account: LedgerAccount) => {
+    setDetail(account);
+    setDetailLedger(null);
     try {
-      await createAccount(orgId, {
-        code,
-        name,
-        type: accountType,
-        normalSide,
-      });
-      setCode("");
-      setName("");
-      setNotice("Đã thêm tài khoản vào hệ thống tài khoản.");
-      await load();
+      const [fresh, ledger] = await Promise.all([
+        getAccount(orgId, account.code),
+        getLedger(orgId, account.code).catch(() => null),
+      ]);
+      setDetail(fresh);
+      setDetailLedger(ledger);
     } catch (e) {
       setError(errText(e));
     }
   };
 
+  const fields: CrudField[] = [
+    {
+      name: "code",
+      label: L("Mã tài khoản", "Account code"),
+      required: true,
+      col: 4,
+      placeholder: "1311",
+      pattern: /^\d{3,10}$/,
+      patternMessage: L(
+        "Mã tài khoản gồm 3–10 chữ số.",
+        "Account code must be 3–10 digits."
+      ),
+      validate: v =>
+        accounts.some(a => a.code === v)
+          ? L(
+              "Mã tài khoản này đã tồn tại.",
+              "This account code already exists."
+            )
+          : null,
+    },
+    {
+      name: "name",
+      label: L("Tên tài khoản", "Account name"),
+      required: true,
+      col: 8,
+    },
+    {
+      name: "type",
+      label: L("Loại tài khoản", "Account type"),
+      type: "select",
+      col: 6,
+      options: ACCOUNT_TYPES.map(t => ({
+        value: t,
+        label: TYPE_LABEL[t][en ? 1 : 0],
+      })),
+    },
+    {
+      name: "normalSide",
+      label: L("Bên số dư thường", "Normal balance side"),
+      type: "select",
+      col: 6,
+      options: [
+        { value: "debit", label: L("Nợ", "Debit") },
+        { value: "credit", label: L("Có", "Credit") },
+      ],
+    },
+  ];
+
   return (
     <React.Fragment>
       <ErrorNotice error={error} />
-      <SuccessNotice message={notice} />
-      <Row>
-        <Col xl={8}>
-          <Card>
-            <CardBody>
-              <h5 className="card-title">Hệ thống tài khoản</h5>
-              {loading ? (
-                <Spinner size="sm" />
-              ) : (
-                <Table responsive hover className="align-middle mb-0">
-                  <thead>
-                    <tr>
-                      <th>Mã TK</th>
-                      <th>Tên tài khoản</th>
-                      <th>Loại</th>
-                      <th>Bên số dư thường</th>
-                      <th>Nguồn</th>
-                      <th>Trạng thái</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {accounts.map(a => (
-                      <tr key={a.code}>
-                        <td className="fw-medium">{a.code}</td>
-                        <td>{a.name}</td>
-                        <td>{TYPE_LABEL[a.type] ?? a.type}</td>
-                        <td>{a.normalSide === "debit" ? "Nợ" : "Có"}</td>
-                        <td>
-                          <Badge color={a.system ? "primary" : "light"}>
-                            {a.system ? "Hệ thống" : "Tự thêm"}
-                          </Badge>
-                        </td>
-                        <td>
-                          <Badge color={a.active ? "success" : "secondary"}>
-                            {a.active ? "Đang dùng" : "Ngừng dùng"}
-                          </Badge>
-                        </td>
-                      </tr>
-                    ))}
-                    {accounts.length === 0 && (
-                      <tr>
-                        <td colSpan={6} className="text-muted">
-                          Chưa có tài khoản nào.
-                        </td>
-                      </tr>
-                    )}
-                  </tbody>
-                </Table>
-              )}
-              <Pager
-                page={{
-                  items: [],
-                  page: page,
-                  total: total,
-                  pageSize: pageSize,
-                  totalPages: Math.max(1, Math.ceil(total / pageSize)),
-                }}
-                onChange={setPage}
+      <CrudDataTable<LedgerAccount>
+        title={L("Hệ thống tài khoản", "Chart of accounts")}
+        rows={pageRows}
+        rowKey={a => a.code}
+        loading={loading}
+        total={filtered.length}
+        page={page}
+        pageSize={PAGE_SIZE}
+        onPageChange={setPage}
+        searchValue={search}
+        onSearchChange={setSearch}
+        searchPlaceholder={L(
+          "Tìm theo mã / tên tài khoản…",
+          "Search by code / name…"
+        )}
+        onAdd={() => setFormOpen(true)}
+        addLabel={L("Thêm tài khoản", "Add account")}
+        emptyTitle={L("Chưa có tài khoản nào", "No accounts yet")}
+        onRowClick={a => void openDetail(a)}
+        toolbar={
+          <Input
+            type="select"
+            bsSize="sm"
+            style={{ width: 190 }}
+            value={typeFilter}
+            onChange={e => setTypeFilter(e.target.value)}
+            aria-label={L("Lọc theo loại", "Filter by type")}
+          >
+            <option value="">{L("Tất cả loại", "All types")}</option>
+            {ACCOUNT_TYPES.map(t => (
+              <option key={t} value={t}>
+                {TYPE_LABEL[t][en ? 1 : 0]}
+              </option>
+            ))}
+          </Input>
+        }
+        columns={[
+          {
+            key: "code",
+            header: L("Mã TK", "Code"),
+            render: a => (
+              <span className="fw-medium font-monospace">{a.code}</span>
+            ),
+          },
+          {
+            key: "name",
+            header: L("Tên tài khoản", "Account name"),
+            render: a => a.name,
+          },
+          {
+            key: "type",
+            header: L("Loại", "Type"),
+            render: a => TYPE_LABEL[a.type]?.[en ? 1 : 0] ?? a.type,
+          },
+          {
+            key: "side",
+            header: L("Số dư thường", "Normal side"),
+            render: a =>
+              a.normalSide === "debit" ? L("Nợ", "Debit") : L("Có", "Credit"),
+          },
+          {
+            key: "source",
+            header: L("Nguồn", "Source"),
+            render: a => (
+              <StatusBadge color={a.system ? "primary" : "info"}>
+                {a.system ? L("Hệ thống", "System") : L("Tự thêm", "Custom")}
+              </StatusBadge>
+            ),
+          },
+          {
+            key: "status",
+            header: L("Trạng thái", "Status"),
+            render: a => (
+              <StatusBadge color={a.active ? "success" : "secondary"}>
+                {a.active
+                  ? L("Đang dùng", "Active")
+                  : L("Ngừng dùng", "Inactive")}
+              </StatusBadge>
+            ),
+          },
+          {
+            key: "actions",
+            header: "",
+            render: a => (
+              <CrudRowActions
+                actions={[
+                  {
+                    label: L("Xem chi tiết & sổ cái", "View detail & ledger"),
+                    icon: "ri-eye-fill",
+                    onClick: () => void openDetail(a),
+                  },
+                ]}
               />
-              <p className="text-muted mt-3 mb-0">
-                API kế toán hiện chưa có endpoint sửa/xoá tài khoản — tài khoản
-                tự thêm được quản trị qua API khi cần; danh mục mặc định tiếng
-                Việt được seed sẵn cho mỗi tenant.
-              </p>
-            </CardBody>
-          </Card>
-        </Col>
-        <Col xl={4}>
-          <Card>
-            <CardBody>
-              <h5 className="card-title">Thêm tài khoản</h5>
-              <Form onSubmit={create}>
-                <FormGroup>
-                  <Label>Mã tài khoản</Label>
-                  <Input
-                    required
-                    value={code}
-                    onChange={e => setCode(e.target.value)}
-                    placeholder="Ví dụ: 1311"
-                  />
-                </FormGroup>
-                <FormGroup>
-                  <Label>Tên tài khoản</Label>
-                  <Input
-                    required
-                    value={name}
-                    onChange={e => setName(e.target.value)}
-                  />
-                </FormGroup>
-                <FormGroup>
-                  <Label>Loại</Label>
-                  <Input
-                    type="select"
-                    value={accountType}
-                    onChange={e => setAccountType(e.target.value as AccountType)}
-                  >
-                    {ACCOUNT_TYPES.map(t => (
-                      <option key={t} value={t}>
-                        {TYPE_LABEL[t]}
-                      </option>
-                    ))}
-                  </Input>
-                </FormGroup>
-                <FormGroup>
-                  <Label>Bên số dư thường</Label>
-                  <Input
-                    type="select"
-                    value={normalSide}
-                    onChange={e => setNormalSide(e.target.value as NormalSide)}
-                  >
-                    <option value="debit">Nợ</option>
-                    <option value="credit">Có</option>
-                  </Input>
-                </FormGroup>
-                <Button color="primary" type="submit">
-                  Thêm tài khoản
-                </Button>
-              </Form>
-            </CardBody>
-          </Card>
-        </Col>
-      </Row>
+            ),
+          },
+        ]}
+      />
+      <CrudFormModal
+        isOpen={formOpen}
+        title={L("Thêm tài khoản", "Add account")}
+        fields={fields}
+        initialValues={{
+          code: "",
+          name: "",
+          type: "asset",
+          normalSide: "debit",
+        }}
+        submitLabel={L("Thêm tài khoản", "Add account")}
+        onClose={() => setFormOpen(false)}
+        onSubmit={async values => {
+          await createAccount(orgId, {
+            code: String(values.code),
+            name: String(values.name),
+            type: values.type as AccountType,
+            normalSide: values.normalSide as NormalSide,
+          });
+          notifySuccess(L("Đã thêm tài khoản.", "Account added."));
+          await load();
+        }}
+      />
+      <Modal isOpen={detail !== null} toggle={() => setDetail(null)} centered>
+        <ModalHeader toggle={() => setDetail(null)}>
+          {detail && `${detail.code} · ${detail.name}`}
+        </ModalHeader>
+        <ModalBody>
+          {detail && (
+            <Table className="mb-0" borderless size="sm">
+              <tbody>
+                <tr>
+                  <td className="text-muted">{L("Loại", "Type")}</td>
+                  <td>{TYPE_LABEL[detail.type][en ? 1 : 0]}</td>
+                </tr>
+                <tr>
+                  <td className="text-muted">
+                    {L("Số dư thường", "Normal side")}
+                  </td>
+                  <td>
+                    {detail.normalSide === "debit"
+                      ? L("Nợ", "Debit")
+                      : L("Có", "Credit")}
+                  </td>
+                </tr>
+                <tr>
+                  <td className="text-muted">
+                    {L("Tổng phát sinh Nợ", "Total debit")}
+                  </td>
+                  <td>
+                    {detailLedger ? fmtVnd(detailLedger.totalDebit) : "—"}
+                  </td>
+                </tr>
+                <tr>
+                  <td className="text-muted">
+                    {L("Tổng phát sinh Có", "Total credit")}
+                  </td>
+                  <td>
+                    {detailLedger ? fmtVnd(detailLedger.totalCredit) : "—"}
+                  </td>
+                </tr>
+                <tr>
+                  <td className="text-muted">
+                    {L("Số dư cuối", "Closing balance")}
+                  </td>
+                  <td className="fw-semibold">
+                    {detailLedger ? fmtVnd(detailLedger.closingBalance) : "—"}
+                  </td>
+                </tr>
+              </tbody>
+            </Table>
+          )}
+        </ModalBody>
+        <ModalFooter>
+          <Button color="light" onClick={() => setDetail(null)}>
+            {L("Đóng", "Close")}
+          </Button>
+        </ModalFooter>
+      </Modal>
     </React.Fragment>
   );
 };
+
+// ── Journal entries ─────────────────────────────────────────────────────────
 
 interface DraftLine {
   accountCode: string;
@@ -267,725 +418,944 @@ interface DraftLine {
 }
 
 const JournalEntriesView = () => {
-  const orgId = accOrgId();
+  const orgId = useOrgId(accOrgId);
+  const { L, locale } = useLang();
   const [entries, setEntries] = useState<JournalEntry[]>([]);
-  const [total, setTotal] = useState(0);
-  const [page, setPage] = useState(1);
-  const pageSize = 20;
-  const [periodFilter, setPeriodFilter] = useState("");
-  const [referenceFilter, setReferenceFilter] = useState("");
-  const [accountFilter, setAccountFilter] = useState("");
   const [accounts, setAccounts] = useState<LedgerAccount[]>([]);
-  const [selected, setSelected] = useState<JournalEntry | null>(null);
-  const [loading, setLoading] = useState(false);
+  const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
-  const [notice, setNotice] = useState<string | null>(null);
-
-  const [date, setDate] = useState("");
+  const [search, setSearch] = useState("");
+  const [periodFilter, setPeriodFilter] = useState("");
+  const [detail, setDetail] = useState<JournalEntry | null>(null);
+  const [createOpen, setCreateOpen] = useState(false);
   const [memo, setMemo] = useState("");
-  const [referenceType, setReferenceType] = useState("");
-  const [referenceId, setReferenceId] = useState("");
+  const [date, setDate] = useState(() => new Date().toISOString().slice(0, 10));
   const [lines, setLines] = useState<DraftLine[]>([
     { accountCode: "", debit: "", credit: "" },
     { accountCode: "", debit: "", credit: "" },
   ]);
+  const [saving, setSaving] = useState(false);
+  const [formError, setFormError] = useState<string | null>(null);
 
   const load = useCallback(async () => {
     setLoading(true);
     setError(null);
     try {
-      const result = await listEntries(
-        orgId,
-        {
-          period: periodFilter || undefined,
-          referenceId: referenceFilter || undefined,
-          accountCode: accountFilter || undefined,
-        },
-        page,
-        pageSize
+      const [r, acc] = await Promise.all([
+        listEntries(
+          orgId,
+          PERIOD_RE.test(periodFilter) ? { period: periodFilter } : {},
+          1,
+          FETCH_SIZE
+        ),
+        listAccounts(orgId, 1, FETCH_SIZE),
+      ]);
+      setEntries(
+        [...r.items].sort(
+          (a, b) => b.createdAt - a.createdAt || b.date - a.date
+        )
       );
-      setEntries(result.items);
-      setTotal(result.total);
+      setAccounts(acc.items.filter(a => a.active));
     } catch (e) {
       setError(errText(e));
     } finally {
       setLoading(false);
     }
-  }, [orgId, periodFilter, referenceFilter, accountFilter, page]);
+  }, [orgId, periodFilter]);
+  useEffect(() => void load(), [load]);
 
-  useEffect(() => {
-    void load();
-  }, [load]);
-
-  useEffect(() => {
-    listAccounts(orgId, 1, 200)
-      .then(r => setAccounts(r.items))
-      .catch(() => undefined);
-  }, [orgId]);
-
-  const openEntry = async (entry: JournalEntry) => {
-    setError(null);
-    try {
-      setSelected(await getEntry(orgId, entry.id));
-    } catch (e) {
-      setError(errText(e));
-    }
-  };
+  const accountName = useCallback(
+    (code: string) => accounts.find(a => a.code === code)?.name ?? "",
+    [accounts]
+  );
+  const { filtered, pageRows, page, setPage } = usePaged(
+    entries,
+    search,
+    (e, q) =>
+      `${e.memo} ${e.period} ${e.lines
+        .map(l => `${l.accountCode} ${accountName(l.accountCode)}`)
+        .join(" ")}`
+        .toLowerCase()
+        .includes(q)
+  );
 
   const totalDebit = lines.reduce((s, l) => s + (Number(l.debit) || 0), 0);
   const totalCredit = lines.reduce((s, l) => s + (Number(l.credit) || 0), 0);
+  const lineError = (l: DraftLine): string | null => {
+    if (!l.accountCode) return L("Chọn tài khoản.", "Choose an account.");
+    const d = Number(l.debit) || 0;
+    const c = Number(l.credit) || 0;
+    if (d > 0 && c > 0)
+      return L(
+        "Một dòng chỉ ghi Nợ hoặc Có.",
+        "A line is debit or credit, not both."
+      );
+    if (d === 0 && c === 0)
+      return L("Nhập số tiền Nợ hoặc Có.", "Enter a debit or credit amount.");
+    return null;
+  };
+  const formValid =
+    memo.trim() !== "" &&
+    lines.length >= 2 &&
+    lines.every(l => lineError(l) === null) &&
+    totalDebit > 0 &&
+    totalDebit === totalCredit;
 
-  const submit = async (ev: React.FormEvent) => {
-    ev.preventDefault();
-    setError(null);
-    setNotice(null);
+  const setLine = (idx: number, patch: Partial<DraftLine>) =>
+    setLines(prev => prev.map((l, i) => (i === idx ? { ...l, ...patch } : l)));
+
+  const submit = async () => {
+    if (!formValid) return;
+    setSaving(true);
+    setFormError(null);
     try {
       await postEntry(orgId, {
-        date: toMs(date),
-        memo,
-        referenceType: referenceType || undefined,
-        referenceId: referenceId || undefined,
-        lines: lines
-          .filter(l => l.accountCode)
-          .map(l => ({
-            accountCode: l.accountCode,
-            debit: Number(l.debit) || 0,
-            credit: Number(l.credit) || 0,
-          })),
+        date: Date.parse(date) || undefined,
+        memo: memo.trim(),
+        lines: lines.map(l => ({
+          accountCode: l.accountCode,
+          debit: Number(l.debit) || 0,
+          credit: Number(l.credit) || 0,
+        })),
       });
+      notifySuccess(
+        L("Đã ghi bút toán vào sổ nhật ký.", "Journal entry posted.")
+      );
+      setCreateOpen(false);
       setMemo("");
       setLines([
         { accountCode: "", debit: "", credit: "" },
         { accountCode: "", debit: "", credit: "" },
       ]);
-      setNotice("Đã ghi bút toán vào sổ nhật ký chung.");
       await load();
+    } catch (e) {
+      setFormError(errText(e));
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const openDetail = async (entry: JournalEntry) => {
+    setDetail(entry);
+    try {
+      setDetail(await getEntry(orgId, entry.id));
     } catch (e) {
       setError(errText(e));
     }
   };
 
-  const accountName = (code: string) =>
-    accounts.find(a => a.code === code)?.name ?? "";
-
   return (
     <React.Fragment>
       <ErrorNotice error={error} />
-      <SuccessNotice message={notice} />
-      <Card>
-        <CardBody>
-          <h5 className="card-title">Sổ nhật ký chung</h5>
-          <div className="d-flex flex-wrap gap-2 align-items-end mb-3">
-            <FormGroup className="mb-0">
-              <Label>Kỳ (YYYY-MM)</Label>
-              <Input
-                bsSize="sm"
-                value={periodFilter}
-                onChange={e => {
-                  setPeriodFilter(e.target.value);
-                  setPage(1);
-                }}
-                placeholder="2024-12"
+      <CrudDataTable<JournalEntry>
+        title={L("Sổ nhật ký chung", "General journal")}
+        rows={pageRows}
+        rowKey={e => e.id}
+        loading={loading}
+        total={filtered.length}
+        page={page}
+        pageSize={PAGE_SIZE}
+        onPageChange={setPage}
+        searchValue={search}
+        onSearchChange={setSearch}
+        searchPlaceholder={L(
+          "Tìm diễn giải / tài khoản / kỳ…",
+          "Search memo / account / period…"
+        )}
+        onAdd={() => setCreateOpen(true)}
+        addLabel={L("Ghi bút toán", "Post entry")}
+        emptyTitle={L("Chưa có bút toán nào", "No journal entries yet")}
+        emptyHint={L(
+          "Bút toán tự động từ bán hàng, mua hàng sẽ hiện tại đây; hoặc ghi bút toán thủ công.",
+          "Automatic postings from sales/purchasing appear here, or post a manual entry."
+        )}
+        onRowClick={e => void openDetail(e)}
+        toolbar={
+          <Input
+            bsSize="sm"
+            style={{ width: 150 }}
+            placeholder={L("Kỳ (YYYY-MM)", "Period (YYYY-MM)")}
+            value={periodFilter}
+            invalid={periodFilter !== "" && !PERIOD_RE.test(periodFilter)}
+            onChange={e => setPeriodFilter(cleanPeriod(e.target.value))}
+            aria-label={L("Lọc theo kỳ", "Filter by period")}
+          />
+        }
+        columns={[
+          {
+            key: "date",
+            header: L("Ngày ghi sổ", "Date"),
+            render: e => fmtDate(e.date, locale),
+          },
+          { key: "period", header: L("Kỳ", "Period"), render: e => e.period },
+          {
+            key: "memo",
+            header: L("Diễn giải", "Memo"),
+            render: e => <span className="fw-medium">{e.memo}</span>,
+          },
+          {
+            key: "accounts",
+            header: L("Tài khoản", "Accounts"),
+            render: e => (
+              <span className="text-muted fs-13">
+                {[...new Set(e.lines.map(l => l.accountCode))].join(", ")}
+              </span>
+            ),
+          },
+          {
+            key: "debit",
+            header: L("Tổng Nợ", "Debit"),
+            className: "text-end",
+            headerClassName: "text-end",
+            render: e => fmtVnd(e.totalDebit),
+          },
+          {
+            key: "credit",
+            header: L("Tổng Có", "Credit"),
+            className: "text-end",
+            headerClassName: "text-end",
+            render: e => fmtVnd(e.totalCredit),
+          },
+          {
+            key: "status",
+            header: L("Trạng thái", "Status"),
+            render: () => (
+              <StatusBadge color="success">
+                {L("Đã ghi sổ", "Posted")}
+              </StatusBadge>
+            ),
+          },
+          {
+            key: "actions",
+            header: "",
+            render: e => (
+              <CrudRowActions
+                actions={[
+                  {
+                    label: L("Xem chi tiết", "View detail"),
+                    icon: "ri-eye-fill",
+                    onClick: () => void openDetail(e),
+                  },
+                ]}
               />
-            </FormGroup>
-            <FormGroup className="mb-0">
-              <Label>Tài khoản</Label>
-              <Input
-                type="select"
-                bsSize="sm"
-                value={accountFilter}
-                onChange={e => {
-                  setAccountFilter(e.target.value);
-                  setPage(1);
-                }}
-              >
-                <option value="">Tất cả</option>
-                {accounts.map(a => (
-                  <option key={a.code} value={a.code}>
-                    {a.code} — {a.name}
-                  </option>
-                ))}
-              </Input>
-            </FormGroup>
-            <FormGroup className="mb-0">
-              <Label>Mã chứng từ tham chiếu</Label>
-              <Input
-                bsSize="sm"
-                value={referenceFilter}
-                onChange={e => {
-                  setReferenceFilter(e.target.value);
-                  setPage(1);
-                }}
-                placeholder="pos-0001…"
-              />
-            </FormGroup>
-          </div>
-          {loading ? (
-            <Spinner size="sm" />
-          ) : (
-            <Table responsive hover className="align-middle mb-0">
-              <thead>
+            ),
+          },
+        ]}
+      />
+
+      <Modal
+        isOpen={detail !== null}
+        toggle={() => setDetail(null)}
+        centered
+        size="lg"
+      >
+        <ModalHeader toggle={() => setDetail(null)}>{detail?.memo}</ModalHeader>
+        <ModalBody>
+          {detail && (
+            <React.Fragment>
+              <p className="text-muted mb-3">
+                {L("Ngày ghi sổ", "Date")}: {fmtDate(detail.date, locale)} ·{" "}
+                {L("Kỳ", "Period")}: {detail.period} ·{" "}
+                {L("Ghi lúc", "Posted at")}: {fmtTime(detail.createdAt)}
+              </p>
+              <div className="table-responsive">
+                <Table className="align-middle mb-0" hover>
+                  <thead className="table-light text-muted">
+                    <tr>
+                      <th>{L("Tài khoản", "Account")}</th>
+                      <th className="text-end">{L("Nợ", "Debit")}</th>
+                      <th className="text-end">{L("Có", "Credit")}</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {detail.lines.map((l, i) => (
+                      <tr key={i}>
+                        <td>
+                          <span className="font-monospace fw-medium">
+                            {l.accountCode}
+                          </span>{" "}
+                          {accountName(l.accountCode)}
+                        </td>
+                        <td className="text-end">
+                          {l.debit ? fmtVnd(l.debit) : "—"}
+                        </td>
+                        <td className="text-end">
+                          {l.credit ? fmtVnd(l.credit) : "—"}
+                        </td>
+                      </tr>
+                    ))}
+                    <tr className="fw-semibold">
+                      <td>{L("Tổng cộng", "Total")}</td>
+                      <td className="text-end">{fmtVnd(detail.totalDebit)}</td>
+                      <td className="text-end">{fmtVnd(detail.totalCredit)}</td>
+                    </tr>
+                  </tbody>
+                </Table>
+              </div>
+            </React.Fragment>
+          )}
+        </ModalBody>
+        <ModalFooter>
+          <Button color="light" onClick={() => setDetail(null)}>
+            {L("Đóng", "Close")}
+          </Button>
+        </ModalFooter>
+      </Modal>
+
+      <Modal
+        isOpen={createOpen}
+        toggle={() => setCreateOpen(false)}
+        centered
+        size="xl"
+      >
+        <ModalHeader toggle={() => setCreateOpen(false)}>
+          {L("Ghi bút toán thủ công", "Post manual journal entry")}
+        </ModalHeader>
+        <ModalBody>
+          {formError && (
+            <Alert color="danger" className="py-2">
+              {formError}
+            </Alert>
+          )}
+          <Row>
+            <Col md={8}>
+              <FormGroup className="mb-3">
+                <Label>
+                  {L("Diễn giải", "Memo")}{" "}
+                  <span className="text-danger">*</span>
+                </Label>
+                <Input
+                  value={memo}
+                  onChange={e => setMemo(e.target.value)}
+                  placeholder={L(
+                    "Ví dụ: Thu tiền khách hàng…",
+                    "E.g. Customer payment…"
+                  )}
+                />
+              </FormGroup>
+            </Col>
+            <Col md={4}>
+              <FormGroup className="mb-3">
+                <Label>{L("Ngày ghi sổ", "Date")}</Label>
+                <Input
+                  type="date"
+                  value={date}
+                  onChange={e => setDate(e.target.value)}
+                />
+              </FormGroup>
+            </Col>
+          </Row>
+          <div className="table-responsive">
+            <Table className="align-middle mb-2">
+              <thead className="table-light text-muted">
                 <tr>
-                  <th>Ngày</th>
-                  <th>Kỳ</th>
-                  <th>Diễn giải</th>
-                  <th>Tham chiếu</th>
-                  <th className="text-end">Tổng Nợ</th>
-                  <th className="text-end">Tổng Có</th>
-                  <th>Trạng thái</th>
+                  <th style={{ minWidth: 260 }}>{L("Tài khoản", "Account")}</th>
+                  <th>{L("Nợ (₫)", "Debit (₫)")}</th>
+                  <th>{L("Có (₫)", "Credit (₫)")}</th>
+                  <th></th>
                 </tr>
               </thead>
               <tbody>
-                {entries.map(entry => (
-                  <tr
-                    key={entry.id}
-                    onClick={() => void openEntry(entry)}
-                    style={{ cursor: "pointer" }}
-                  >
-                    <td>{fmtDate(entry.date)}</td>
-                    <td>{entry.period}</td>
-                    <td className="fw-medium">{entry.memo}</td>
-                    <td>
-                      {entry.referenceType
-                        ? `${entry.referenceType} · ${entry.referenceId ?? ""}`
-                        : "—"}
-                    </td>
-                    <td className="text-end">{fmtVnd(entry.totalDebit)}</td>
-                    <td className="text-end">{fmtVnd(entry.totalCredit)}</td>
-                    <td>
-                      <Badge color="success">Đã ghi sổ</Badge>
-                    </td>
-                  </tr>
-                ))}
-                {entries.length === 0 && (
-                  <tr>
-                    <td colSpan={7} className="text-muted">
-                      Chưa có bút toán nào khớp bộ lọc.
-                    </td>
-                  </tr>
-                )}
-              </tbody>
-            </Table>
-          )}
-          <Pager
-            page={{
-              items: [],
-              page: page,
-              total: total,
-              pageSize: pageSize,
-              totalPages: Math.max(1, Math.ceil(total / pageSize)),
-            }}
-            onChange={setPage}
-          />
-          {selected && (
-            <div className="border rounded p-3 mt-3">
-              <div className="d-flex justify-content-between align-items-center">
-                <h6 className="mb-0">
-                  Chi tiết bút toán — {selected.memo}
-                </h6>
-                <Button size="sm" onClick={() => setSelected(null)}>
-                  Đóng
-                </Button>
-              </div>
-              <p className="text-muted mb-1">
-                Ngày {fmtDate(selected.date)} · Kỳ {selected.period} · Ghi lúc{" "}
-                {fmtTime(selected.createdAt)}
-                {selected.correlationId
-                  ? ` · Correlation: ${selected.correlationId}`
-                  : ""}
-              </p>
-              <Table responsive className="align-middle mt-2 mb-0">
-                <thead>
-                  <tr>
-                    <th>Tài khoản</th>
-                    <th className="text-end">Nợ</th>
-                    <th className="text-end">Có</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {selected.lines.map((line, idx) => (
+                {lines.map((line, idx) => {
+                  const err = lineError(line);
+                  const touched = line.accountCode || line.debit || line.credit;
+                  return (
                     <tr key={idx}>
                       <td>
-                        {line.accountCode}
-                        {accountName(line.accountCode)
-                          ? ` — ${accountName(line.accountCode)}`
-                          : ""}
+                        <Input
+                          type="select"
+                          value={line.accountCode}
+                          invalid={!!touched && !line.accountCode}
+                          onChange={e =>
+                            setLine(idx, { accountCode: e.target.value })
+                          }
+                        >
+                          <option value="">
+                            {L("— Chọn tài khoản —", "— Choose account —")}
+                          </option>
+                          {accounts.map(a => (
+                            <option key={a.code} value={a.code}>
+                              {a.code} · {a.name}
+                            </option>
+                          ))}
+                        </Input>
+                        {!!touched && err && (
+                          <div className="text-danger fs-12 mt-1">{err}</div>
+                        )}
                       </td>
-                      <td className="text-end">{fmtVnd(line.debit)}</td>
-                      <td className="text-end">{fmtVnd(line.credit)}</td>
+                      <td>
+                        <Input
+                          inputMode="numeric"
+                          value={line.debit}
+                          placeholder="0"
+                          onChange={e =>
+                            setLine(idx, {
+                              debit: digitsOnly(e.target.value),
+                              credit: "",
+                            })
+                          }
+                        />
+                        {line.debit && (
+                          <div className="text-muted fs-12 mt-1">
+                            {fmtVnd(Number(line.debit))}
+                          </div>
+                        )}
+                      </td>
+                      <td>
+                        <Input
+                          inputMode="numeric"
+                          value={line.credit}
+                          placeholder="0"
+                          onChange={e =>
+                            setLine(idx, {
+                              credit: digitsOnly(e.target.value),
+                              debit: "",
+                            })
+                          }
+                        />
+                        {line.credit && (
+                          <div className="text-muted fs-12 mt-1">
+                            {fmtVnd(Number(line.credit))}
+                          </div>
+                        )}
+                      </td>
+                      <td>
+                        <Button
+                          color="light"
+                          size="sm"
+                          disabled={lines.length <= 2}
+                          onClick={() =>
+                            setLines(lines.filter((_, i) => i !== idx))
+                          }
+                          aria-label={L("Xoá dòng", "Remove line")}
+                        >
+                          <i className="ri-delete-bin-line"></i>
+                        </Button>
+                      </td>
                     </tr>
-                  ))}
-                </tbody>
-              </Table>
-            </div>
-          )}
-        </CardBody>
-      </Card>
-
-      <Card>
-        <CardBody>
-          <h5 className="card-title">Ghi bút toán thủ công</h5>
-          <p className="text-muted">
-            Bút toán tự động (doanh thu POS, giá vốn, thu chi…) được các module
-            phát sinh qua outbox — màn hình này chỉ dành cho bút toán thủ
-            công/điều chỉnh. Tổng Nợ phải bằng Tổng Có; kỳ đã khoá sẽ từ chối
-            ghi thêm.
-          </p>
-          <Form onSubmit={submit}>
-            <Row>
-              <Col md={3}>
-                <FormGroup>
-                  <Label>Ngày ghi (để trống = hôm nay)</Label>
-                  <Input
-                    type="date"
-                    value={date}
-                    onChange={e => setDate(e.target.value)}
-                  />
-                </FormGroup>
-              </Col>
-              <Col md={5}>
-                <FormGroup>
-                  <Label>Diễn giải</Label>
-                  <Input
-                    required
-                    value={memo}
-                    onChange={e => setMemo(e.target.value)}
-                  />
-                </FormGroup>
-              </Col>
-              <Col md={2}>
-                <FormGroup>
-                  <Label>Loại tham chiếu</Label>
-                  <Input
-                    value={referenceType}
-                    onChange={e => setReferenceType(e.target.value)}
-                    placeholder="manual…"
-                  />
-                </FormGroup>
-              </Col>
-              <Col md={2}>
-                <FormGroup>
-                  <Label>Mã tham chiếu</Label>
-                  <Input
-                    value={referenceId}
-                    onChange={e => setReferenceId(e.target.value)}
-                  />
-                </FormGroup>
-              </Col>
-            </Row>
-            {lines.map((line, idx) => (
-              <Row key={idx} className="align-items-end">
-                <Col md={6}>
-                  <FormGroup>
-                    <Label>Tài khoản {idx + 1}</Label>
-                    <Input
-                      type="select"
-                      value={line.accountCode}
-                      onChange={e => {
-                        const next = [...lines];
-                        next[idx] = { ...next[idx], accountCode: e.target.value };
-                        setLines(next);
-                      }}
-                    >
-                      <option value="">— Chọn tài khoản —</option>
-                      {accounts.map(a => (
-                        <option key={a.code} value={a.code}>
-                          {a.code} — {a.name}
-                        </option>
-                      ))}
-                    </Input>
-                  </FormGroup>
-                </Col>
-                <Col md={2}>
-                  <FormGroup>
-                    <Label>Nợ</Label>
-                    <Input
-                      type="number"
-                      min={0}
-                      value={line.debit}
-                      onChange={e => {
-                        const next = [...lines];
-                        next[idx] = { ...next[idx], debit: e.target.value };
-                        setLines(next);
-                      }}
-                    />
-                  </FormGroup>
-                </Col>
-                <Col md={2}>
-                  <FormGroup>
-                    <Label>Có</Label>
-                    <Input
-                      type="number"
-                      min={0}
-                      value={line.credit}
-                      onChange={e => {
-                        const next = [...lines];
-                        next[idx] = { ...next[idx], credit: e.target.value };
-                        setLines(next);
-                      }}
-                    />
-                  </FormGroup>
-                </Col>
-                <Col md={2}>
-                  <FormGroup>
-                    <Button
-                      size="sm"
-                      color="light"
-                      disabled={lines.length <= 2}
-                      onClick={() => setLines(lines.filter((_, i) => i !== idx))}
-                    >
-                      Xoá dòng
-                    </Button>
-                  </FormGroup>
-                </Col>
-              </Row>
-            ))}
-            <div className="d-flex flex-wrap gap-3 align-items-center">
-              <Button
-                size="sm"
-                color="light"
-                onClick={() =>
-                  setLines([...lines, { accountCode: "", debit: "", credit: "" }])
-                }
-              >
-                + Thêm dòng
-              </Button>
-              <span>
-                Tổng Nợ: <strong>{fmtVnd(totalDebit)}</strong> · Tổng Có:{" "}
-                <strong>{fmtVnd(totalCredit)}</strong>
-                {totalDebit !== totalCredit && (
-                  <span className="text-danger ms-2">
-                    Chưa cân — API sẽ từ chối.
-                  </span>
-                )}
-              </span>
-              <Button color="primary" type="submit" className="ms-auto">
-                Ghi sổ
-              </Button>
-            </div>
-          </Form>
-        </CardBody>
-      </Card>
+                  );
+                })}
+              </tbody>
+            </Table>
+          </div>
+          <Button
+            color="light"
+            size="sm"
+            onClick={() =>
+              setLines([...lines, { accountCode: "", debit: "", credit: "" }])
+            }
+          >
+            <i className="ri-add-line align-bottom me-1"></i>
+            {L("Thêm dòng", "Add line")}
+          </Button>
+          <Alert
+            color={
+              totalDebit > 0 && totalDebit === totalCredit
+                ? "success"
+                : "warning"
+            }
+            className="py-2 mt-3 mb-0"
+          >
+            {L("Tổng Nợ", "Total debit")}: <strong>{fmtVnd(totalDebit)}</strong>{" "}
+            · {L("Tổng Có", "Total credit")}:{" "}
+            <strong>{fmtVnd(totalCredit)}</strong>
+            {totalDebit !== totalCredit &&
+              ` · ${L("Chênh lệch", "Difference")}: ${fmtVnd(
+                Math.abs(totalDebit - totalCredit)
+              )}`}
+          </Alert>
+        </ModalBody>
+        <ModalFooter>
+          <Button
+            color="light"
+            onClick={() => setCreateOpen(false)}
+            disabled={saving}
+          >
+            {L("Hủy", "Cancel")}
+          </Button>
+          <Button
+            color="primary"
+            onClick={() => void submit()}
+            disabled={!formValid || saving}
+          >
+            {saving ? <Spinner size="sm" /> : L("Ghi sổ", "Post entry")}
+          </Button>
+        </ModalFooter>
+      </Modal>
     </React.Fragment>
   );
 };
 
+// ── Ledger ──────────────────────────────────────────────────────────────────
+
 const LedgerView_ = () => {
-  const orgId = accOrgId();
+  const orgId = useOrgId(accOrgId);
+  const { L, locale } = useLang();
   const [accounts, setAccounts] = useState<LedgerAccount[]>([]);
   const [accountCode, setAccountCode] = useState("");
   const [period, setPeriod] = useState("");
   const [ledger, setLedger] = useState<LedgerView | null>(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [search, setSearch] = useState("");
 
   useEffect(() => {
-    listAccounts(orgId, 1, 200)
-      .then(r => {
-        setAccounts(r.items);
-        if (r.items.length > 0) setAccountCode(r.items[0].code);
-      })
-      .catch(() => undefined);
+    listAccounts(orgId, 1, FETCH_SIZE)
+      .then(r => setAccounts(r.items))
+      .catch(e => setError(errText(e)));
   }, [orgId]);
 
-  const run = async () => {
+  const run = useCallback(async () => {
     if (!accountCode) return;
     setLoading(true);
     setError(null);
     try {
-      setLedger(await getLedger(orgId, accountCode, period || undefined));
+      setLedger(
+        await getLedger(
+          orgId,
+          accountCode,
+          PERIOD_RE.test(period) ? period : undefined
+        )
+      );
     } catch (e) {
       setError(errText(e));
     } finally {
       setLoading(false);
     }
-  };
+  }, [orgId, accountCode, period]);
+  useEffect(() => void run(), [run]);
+
+  const lines = useMemo(() => ledger?.lines ?? [], [ledger]);
+  const { filtered, pageRows, page, setPage } = usePaged(
+    lines,
+    search,
+    (l, q) => `${l.memo} ${l.period}`.toLowerCase().includes(q)
+  );
+
+  const chart = useMemo(
+    () => ({
+      options: {
+        chart: {
+          type: "area" as const,
+          toolbar: { show: false },
+          zoom: { enabled: false },
+        },
+        dataLabels: { enabled: false },
+        stroke: { curve: "smooth" as const, width: 2.5 },
+        fill: {
+          type: "gradient",
+          gradient: { opacityFrom: 0.35, opacityTo: 0.05 },
+        },
+        colors: ["#405189"],
+        xaxis: { categories: lines.map(l => fmtDate(l.date, locale)) },
+        yaxis: {
+          labels: {
+            formatter: (v: number) =>
+              Math.abs(v) >= 1_000_000
+                ? `${(v / 1_000_000).toLocaleString(locale)} tr`
+                : v.toLocaleString(locale),
+          },
+        },
+        grid: { strokeDashArray: 3 },
+        tooltip: { y: { formatter: (v: number) => fmtVnd(v) } },
+      },
+      series: [
+        {
+          name: L("Số dư luỹ kế", "Running balance"),
+          data: lines.map(l => l.balance),
+        },
+      ],
+    }),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [lines, locale]
+  );
 
   return (
     <React.Fragment>
       <ErrorNotice error={error} />
       <Card>
         <CardBody>
-          <h5 className="card-title">Sổ cái tài khoản</h5>
-          <div className="d-flex flex-wrap gap-2 align-items-end mb-3">
-            <FormGroup className="mb-0">
-              <Label>Tài khoản</Label>
+          <Row className="align-items-end g-3">
+            <Col md={6}>
+              <Label>{L("Tài khoản", "Account")}</Label>
               <Input
                 type="select"
                 value={accountCode}
                 onChange={e => setAccountCode(e.target.value)}
               >
+                <option value="">
+                  {L(
+                    "— Chọn tài khoản để xem sổ cái —",
+                    "— Choose an account —"
+                  )}
+                </option>
                 {accounts.map(a => (
                   <option key={a.code} value={a.code}>
-                    {a.code} — {a.name}
+                    {a.code} · {a.name}
                   </option>
                 ))}
               </Input>
-            </FormGroup>
-            <FormGroup className="mb-0">
-              <Label>Kỳ (YYYY-MM, để trống = tất cả)</Label>
+            </Col>
+            <Col md={3}>
+              <Label>{L("Kỳ (tuỳ chọn)", "Period (optional)")}</Label>
               <Input
+                placeholder="YYYY-MM"
                 value={period}
-                onChange={e => setPeriod(e.target.value)}
-                placeholder="2024-12"
+                invalid={period !== "" && !PERIOD_RE.test(period)}
+                onChange={e => setPeriod(cleanPeriod(e.target.value))}
               />
-            </FormGroup>
-            <Button color="primary" onClick={() => void run()}>
-              Xem sổ cái
-            </Button>
-          </div>
-          {loading && <Spinner size="sm" />}
-          {ledger && (
-            <React.Fragment>
-              <p className="mb-2">
-                <strong>
-                  {ledger.account.code} — {ledger.account.name}
-                </strong>{" "}
-                · Phát sinh Nợ {fmtVnd(ledger.totalDebit)} · Có{" "}
-                {fmtVnd(ledger.totalCredit)} · Số dư cuối{" "}
-                <strong>{fmtVnd(ledger.closingBalance)}</strong>
-              </p>
-              <Table responsive hover className="align-middle mb-0">
-                <thead>
-                  <tr>
-                    <th>Ngày</th>
-                    <th>Kỳ</th>
-                    <th>Diễn giải</th>
-                    <th className="text-end">Nợ</th>
-                    <th className="text-end">Có</th>
-                    <th className="text-end">Số dư</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {ledger.lines.map((line, idx) => (
-                    <tr key={idx}>
-                      <td>{fmtDate(line.date)}</td>
-                      <td>{line.period}</td>
-                      <td>{line.memo}</td>
-                      <td className="text-end">{fmtVnd(line.debit)}</td>
-                      <td className="text-end">{fmtVnd(line.credit)}</td>
-                      <td className="text-end">{fmtVnd(line.balance)}</td>
-                    </tr>
-                  ))}
-                  {ledger.lines.length === 0 && (
-                    <tr>
-                      <td colSpan={6} className="text-muted">
-                        Không có phát sinh trong kỳ đã chọn.
-                      </td>
-                    </tr>
+              {period !== "" && !PERIOD_RE.test(period) && (
+                <FormFeedback>
+                  {L(
+                    "Kỳ đúng định dạng YYYY-MM, ví dụ 2026-12.",
+                    "Use YYYY-MM, e.g. 2026-12."
                   )}
-                </tbody>
-              </Table>
-            </React.Fragment>
-          )}
+                </FormFeedback>
+              )}
+            </Col>
+            {ledger && (
+              <Col md={3} className="text-md-end">
+                <div className="text-muted fs-13">
+                  {L("Số dư cuối kỳ", "Closing balance")}
+                </div>
+                <h4 className="mb-0">{fmtVnd(ledger.closingBalance)}</h4>
+                <div className="text-muted fs-13">
+                  {L("Nợ", "Debit")} {fmtVnd(ledger.totalDebit)} ·{" "}
+                  {L("Có", "Credit")} {fmtVnd(ledger.totalCredit)}
+                </div>
+              </Col>
+            )}
+          </Row>
         </CardBody>
       </Card>
+      {loading && (
+        <div className="text-center py-3">
+          <Spinner size="sm" />
+        </div>
+      )}
+      {ledger && lines.length > 1 && (
+        <Card>
+          <CardBody>
+            <h5 className="card-title mb-3">
+              {L("Biến động số dư", "Balance movement")} · {ledger.account.code}{" "}
+              {ledger.account.name}
+            </h5>
+            <div dir="ltr">
+              <ReactApexChart
+                options={chart.options}
+                series={chart.series}
+                type="area"
+                height={260}
+                className="apex-charts"
+              />
+            </div>
+          </CardBody>
+        </Card>
+      )}
+      {ledger && (
+        <CrudDataTable
+          title={`${L("Sổ cái", "Ledger")} · ${ledger.account.code} ${ledger.account.name}`}
+          rows={pageRows}
+          rowKey={l => `${l.entryId}-${l.date}-${l.balance}`}
+          total={filtered.length}
+          page={page}
+          pageSize={PAGE_SIZE}
+          onPageChange={setPage}
+          searchValue={search}
+          onSearchChange={setSearch}
+          searchPlaceholder={L("Tìm diễn giải…", "Search memo…")}
+          emptyTitle={L(
+            "Tài khoản chưa có phát sinh",
+            "No activity on this account"
+          )}
+          columns={[
+            {
+              key: "date",
+              header: L("Ngày", "Date"),
+              render: l => fmtDate(l.date, locale),
+            },
+            { key: "period", header: L("Kỳ", "Period"), render: l => l.period },
+            {
+              key: "memo",
+              header: L("Diễn giải", "Memo"),
+              render: l => l.memo,
+            },
+            {
+              key: "debit",
+              header: L("Nợ", "Debit"),
+              className: "text-end",
+              headerClassName: "text-end",
+              render: l => (l.debit ? fmtVnd(l.debit) : "—"),
+            },
+            {
+              key: "credit",
+              header: L("Có", "Credit"),
+              className: "text-end",
+              headerClassName: "text-end",
+              render: l => (l.credit ? fmtVnd(l.credit) : "—"),
+            },
+            {
+              key: "balance",
+              header: L("Số dư", "Balance"),
+              className: "text-end fw-medium",
+              headerClassName: "text-end",
+              render: l => fmtVnd(l.balance),
+            },
+          ]}
+        />
+      )}
     </React.Fragment>
   );
 };
 
-const TrialBalanceView = () => {
-  const orgId = accOrgId();
-  const [period, setPeriod] = useState("");
-  const [view, setView] = useState<TrialBalance | null>(null);
-  const [loading, setLoading] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+// ── Trial balance report ────────────────────────────────────────────────────
 
-  const run = async () => {
+const TrialBalanceView = () => {
+  const orgId = useOrgId(accOrgId);
+  const { L, locale } = useLang();
+  const [period, setPeriod] = useState("");
+  const [trial, setTrial] = useState<TrialBalance | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+  const [search, setSearch] = useState("");
+
+  const load = useCallback(async () => {
     setLoading(true);
     setError(null);
     try {
-      setView(await getTrialBalance(orgId, period || undefined));
+      setTrial(
+        await getTrialBalance(
+          orgId,
+          PERIOD_RE.test(period) ? period : undefined
+        )
+      );
     } catch (e) {
       setError(errText(e));
     } finally {
       setLoading(false);
     }
-  };
+  }, [orgId, period]);
+  useEffect(() => void load(), [load]);
+
+  const rows = useMemo(
+    () =>
+      [...(trial?.rows ?? [])].sort(
+        (a, b) => b.totalDebit + b.totalCredit - (a.totalDebit + a.totalCredit)
+      ),
+    [trial]
+  );
+  const { filtered, pageRows, page, setPage } = usePaged(rows, search, (r, q) =>
+    `${r.accountCode} ${r.name}`.toLowerCase().includes(q)
+  );
+  const top = useMemo(() => rows.slice(0, 10), [rows]);
+  const balanced =
+    trial && Math.abs(trial.totalDebit - trial.totalCredit) < 0.5;
+
+  const chart = useMemo(
+    () => ({
+      options: {
+        chart: { type: "bar" as const, toolbar: { show: false } },
+        plotOptions: {
+          bar: { horizontal: true, barHeight: "55%", borderRadius: 4 },
+        },
+        dataLabels: { enabled: false },
+        colors: ["#405189", "#0ab39c"],
+        xaxis: {
+          categories: top.map(r => `${r.accountCode} ${r.name}`),
+          labels: {
+            formatter: (v: string) => {
+              const n = Number(v);
+              return Math.abs(n) >= 1_000_000
+                ? `${(n / 1_000_000).toLocaleString(locale)} tr`
+                : n.toLocaleString(locale);
+            },
+          },
+        },
+        legend: { position: "bottom" as const },
+        grid: { strokeDashArray: 3 },
+        tooltip: { y: { formatter: (v: number) => fmtVnd(v) } },
+      },
+      series: [
+        { name: L("Phát sinh Nợ", "Debit"), data: top.map(r => r.totalDebit) },
+        {
+          name: L("Phát sinh Có", "Credit"),
+          data: top.map(r => r.totalCredit),
+        },
+      ],
+    }),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [top, locale]
+  );
+
+  const kpiCard = (label: string, body: React.ReactNode) => (
+    <Card className="card-animate h-100 mb-0">
+      <CardBody>
+        <p className="text-uppercase fw-medium text-muted mb-2">{label}</p>
+        {body}
+      </CardBody>
+    </Card>
+  );
 
   return (
     <React.Fragment>
       <ErrorNotice error={error} />
-      <Card>
-        <CardBody>
-          <h5 className="card-title">Bảng cân đối phát sinh</h5>
-          <div className="d-flex flex-wrap gap-2 align-items-end mb-3">
-            <FormGroup className="mb-0">
-              <Label>Kỳ (YYYY-MM, để trống = tất cả)</Label>
-              <Input
-                value={period}
-                onChange={e => setPeriod(e.target.value)}
-                placeholder="2024-12"
-              />
-            </FormGroup>
-            <Button color="primary" onClick={() => void run()}>
-              Lập bảng cân đối
-            </Button>
-          </div>
-          {loading && <Spinner size="sm" />}
-          {view && (
+      <Row className="g-3 mb-3">
+        <Col xl={4} md={6}>
+          {kpiCard(
+            L("Tổng phát sinh Nợ", "Total debit"),
+            <h4 className="fs-22 fw-semibold ff-secondary mb-0">
+              {loading ? <Spinner size="sm" /> : fmtVnd(trial?.totalDebit)}
+            </h4>
+          )}
+        </Col>
+        <Col xl={4} md={6}>
+          {kpiCard(
+            L("Tổng phát sinh Có", "Total credit"),
+            <h4 className="fs-22 fw-semibold ff-secondary mb-0">
+              {loading ? <Spinner size="sm" /> : fmtVnd(trial?.totalCredit)}
+            </h4>
+          )}
+        </Col>
+        <Col xl={4} md={12}>
+          {kpiCard(
+            L("Đối chiếu cân bằng", "Balance check"),
             <React.Fragment>
-              <Table responsive hover className="align-middle">
-                <thead>
-                  <tr>
-                    <th>Mã TK</th>
-                    <th>Tên tài khoản</th>
-                    <th className="text-end">Tổng Nợ</th>
-                    <th className="text-end">Tổng Có</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {view.rows.map(row => (
-                    <tr key={row.accountCode}>
-                      <td className="fw-medium">{row.accountCode}</td>
-                      <td>{row.name}</td>
-                      <td className="text-end">{fmtVnd(row.totalDebit)}</td>
-                      <td className="text-end">{fmtVnd(row.totalCredit)}</td>
-                    </tr>
-                  ))}
-                </tbody>
-                <tfoot>
-                  <tr>
-                    <th colSpan={2}>Tổng cộng</th>
-                    <th className="text-end">{fmtVnd(view.totalDebit)}</th>
-                    <th className="text-end">{fmtVnd(view.totalCredit)}</th>
-                  </tr>
-                </tfoot>
-              </Table>
-              <p className="text-muted mb-0">
-                Bảng cân đối cân khi tổng Nợ bằng tổng Có trên toàn bộ bút toán
-                đã ghi sổ của kỳ.
-              </p>
+              {loading ? (
+                <Spinner size="sm" />
+              ) : balanced ? (
+                <StatusBadge color="success">
+                  {L("Sổ cân bằng", "Books balanced")}
+                </StatusBadge>
+              ) : (
+                <StatusBadge color="danger">
+                  {L("Lệch", "Out of balance")}{" "}
+                  {fmtVnd(
+                    Math.abs(
+                      (trial?.totalDebit ?? 0) - (trial?.totalCredit ?? 0)
+                    )
+                  )}
+                </StatusBadge>
+              )}
+              <div className="text-muted fs-13 mt-2">
+                {fmtNum(rows.length)}{" "}
+                {L("tài khoản có phát sinh", "accounts with activity")}
+              </div>
             </React.Fragment>
           )}
-        </CardBody>
-      </Card>
+        </Col>
+      </Row>
+      {top.length > 0 && (
+        <Card>
+          <CardBody>
+            <h5 className="card-title mb-3">
+              {L(
+                "Tài khoản phát sinh lớn nhất",
+                "Largest accounts by activity"
+              )}
+            </h5>
+            <div dir="ltr">
+              <ReactApexChart
+                options={chart.options}
+                series={chart.series}
+                type="bar"
+                height={320}
+                className="apex-charts"
+              />
+            </div>
+          </CardBody>
+        </Card>
+      )}
+      <CrudDataTable
+        title={L("Bảng cân đối số phát sinh", "Trial balance")}
+        rows={pageRows}
+        rowKey={r => r.accountCode}
+        loading={loading}
+        total={filtered.length}
+        page={page}
+        pageSize={PAGE_SIZE}
+        onPageChange={setPage}
+        searchValue={search}
+        onSearchChange={setSearch}
+        searchPlaceholder={L("Tìm mã / tên tài khoản…", "Search code / name…")}
+        emptyTitle={L(
+          "Chưa có phát sinh trong kỳ",
+          "No activity in this period"
+        )}
+        toolbar={
+          <Input
+            bsSize="sm"
+            style={{ width: 200 }}
+            placeholder={L("Kỳ (YYYY-MM, trống = tất cả)", "Period (YYYY-MM)")}
+            value={period}
+            invalid={period !== "" && !PERIOD_RE.test(period)}
+            onChange={e => setPeriod(cleanPeriod(e.target.value))}
+            aria-label={L("Kỳ báo cáo", "Report period")}
+          />
+        }
+        columns={[
+          {
+            key: "code",
+            header: L("Mã TK", "Code"),
+            render: r => (
+              <span className="fw-medium font-monospace">{r.accountCode}</span>
+            ),
+          },
+          {
+            key: "name",
+            header: L("Tên tài khoản", "Account name"),
+            render: r => r.name,
+          },
+          {
+            key: "debit",
+            header: L("Phát sinh Nợ", "Debit"),
+            className: "text-end",
+            headerClassName: "text-end",
+            render: r => fmtVnd(r.totalDebit),
+          },
+          {
+            key: "credit",
+            header: L("Phát sinh Có", "Credit"),
+            className: "text-end",
+            headerClassName: "text-end",
+            render: r => fmtVnd(r.totalCredit),
+          },
+          {
+            key: "net",
+            header: L("Số dư thuần", "Net balance"),
+            className: "text-end fw-medium",
+            headerClassName: "text-end",
+            render: r => fmtVnd(r.totalDebit - r.totalCredit),
+          },
+        ]}
+      />
     </React.Fragment>
   );
 };
 
+// ── Periods (settings) ──────────────────────────────────────────────────────
+
 const PeriodsView = () => {
-  const orgId = accOrgId();
+  const orgId = useOrgId(accOrgId);
+  const { L } = useLang();
   const [period, setPeriod] = useState("");
   const [locked, setLocked] = useState<string[]>([]);
-  const [error, setError] = useState<string | null>(null);
-  const [notice, setNotice] = useState<string | null>(null);
+  const [confirmOpen, setConfirmOpen] = useState(false);
   const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const valid = PERIOD_RE.test(period);
 
-  const lock = async (ev: React.FormEvent) => {
-    ev.preventDefault();
+  const lock = async () => {
     setBusy(true);
     setError(null);
-    setNotice(null);
     try {
-      const result = await lockPeriod(orgId, period);
-      setLocked(prev =>
-        prev.includes(result.period) ? prev : [...prev, result.period]
-      );
-      setNotice(
-        `Đã khoá kỳ ${result.period} — bút toán mới ghi vào kỳ này sẽ bị từ chối.`
-      );
+      await lockPeriod(orgId, period);
+      setLocked(prev => [period, ...prev.filter(p => p !== period)]);
+      notifySuccess(L(`Đã khoá kỳ ${period}.`, `Period ${period} locked.`));
+      setConfirmOpen(false);
       setPeriod("");
     } catch (e) {
       setError(errText(e));
-    } finally {
-      setBusy(false);
-    }
-  };
-
-  return (
-    <React.Fragment>
-      <ErrorNotice error={error} />
-      <SuccessNotice message={notice} />
-      <Row>
-        <Col xl={6}>
-          <Card>
-            <CardBody>
-              <h5 className="card-title">Khoá kỳ kế toán</h5>
-              <p className="text-muted">
-                Khoá kỳ chốt sổ: sau khi khoá, mọi bút toán ghi vào kỳ đó (kể cả
-                bút toán tự động từ các module khác) đều bị từ chối. API hiện
-                chưa có endpoint liệt kê kỳ đã khoá hay mở lại kỳ — danh sách
-                bên phải chỉ gồm các kỳ vừa khoá trong phiên làm việc này.
-              </p>
-              <Form onSubmit={lock}>
-                <FormGroup>
-                  <Label>Kỳ cần khoá (YYYY-MM)</Label>
-                  <Input
-                    required
-                    value={period}
-                    onChange={e => setPeriod(e.target.value)}
-                    placeholder="2024-12"
-                  />
-                </FormGroup>
-                <Button color="warning" type="submit" disabled={busy}>
-                  Khoá kỳ
-                </Button>
-              </Form>
-            </CardBody>
-          </Card>
-        </Col>
-        <Col xl={6}>
-          <Card>
-            <CardBody>
-              <h5 className="card-title">Kỳ đã khoá trong phiên này</h5>
-              {locked.length === 0 ? (
-                <p className="text-muted mb-0">
-                  Chưa khoá kỳ nào trong phiên làm việc này.
-                </p>
-              ) : (
-                <Table responsive className="align-middle mb-0">
-                  <thead>
-                    <tr>
-                      <th>Kỳ</th>
-                      <th>Trạng thái</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {locked.map(p => (
-                      <tr key={p}>
-                        <td className="fw-medium">{p}</td>
-                        <td>
-                          <Badge color="dark">Đã khoá</Badge>
-                        </td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </Table>
-              )}
-            </CardBody>
-          </Card>
-        </Col>
-      </Row>
-    </React.Fragment>
-  );
-};
-
-const InputInvoicesView = () => {
-  const orgId = accOrgId();
-  const [history, setHistory] = useState<InputInvoiceValidation[]>([]);
-  const [error, setError] = useState<string | null>(null);
-  const [busy, setBusy] = useState(false);
-
-  const [invoiceNumber, setInvoiceNumber] = useState("");
-  const [supplierTaxCode, setSupplierTaxCode] = useState("");
-  const [supplierName, setSupplierName] = useState("");
-  const [totalAmount, setTotalAmount] = useState("");
-
-  const validate = async (ev: React.FormEvent) => {
-    ev.preventDefault();
-    setBusy(true);
-    setError(null);
-    try {
-      const result = await validateInputInvoice(orgId, {
-        invoiceNumber,
-        supplierTaxCode,
-        supplierName: supplierName || undefined,
-        totalAmount: totalAmount ? Number(totalAmount) : undefined,
-      });
-      setHistory(prev => [result, ...prev]);
-    } catch (e) {
-      setError(errText(e));
+      setConfirmOpen(false);
     } finally {
       setBusy(false);
     }
@@ -998,116 +1368,289 @@ const InputInvoicesView = () => {
         <Col xl={5}>
           <Card>
             <CardBody>
-              <h5 className="card-title">Kiểm tra hoá đơn đầu vào (ACC-EINVOICE-01)</h5>
+              <h5 className="card-title">
+                {L("Khoá kỳ kế toán", "Lock accounting period")}
+              </h5>
               <p className="text-muted">
-                Kiểm tra điều kiện khấu trừ VAT trước khi ghi nhận: số hoá đơn
-                không được thiếu, mã số thuế nhà cung cấp phải đúng định dạng và
-                không nằm trong danh sách rủi ro, hoá đơn không được trùng với
-                hoá đơn đã ghi nhận. Endpoint chỉ kiểm tra — việc ghi nhận hoá
-                đơn vào sổ đi qua quy trình mua hàng/kế toán của tenant.
+                {L(
+                  "Kỳ đã khoá không ghi thêm bút toán được nữa. Hãy đối chiếu bảng cân đối phát sinh trước khi khoá.",
+                  "A locked period accepts no further postings. Reconcile the trial balance first."
+                )}
               </p>
-              <Form onSubmit={validate}>
-                <FormGroup>
-                  <Label>Số hoá đơn</Label>
-                  <Input
-                    required
-                    value={invoiceNumber}
-                    onChange={e => setInvoiceNumber(e.target.value)}
-                  />
-                </FormGroup>
-                <FormGroup>
-                  <Label>Mã số thuế nhà cung cấp</Label>
-                  <Input
-                    required
-                    value={supplierTaxCode}
-                    onChange={e => setSupplierTaxCode(e.target.value)}
-                    placeholder="0312345678 hoặc 0312345678-001"
-                  />
-                </FormGroup>
-                <FormGroup>
-                  <Label>Tên nhà cung cấp</Label>
-                  <Input
-                    value={supplierName}
-                    onChange={e => setSupplierName(e.target.value)}
-                  />
-                </FormGroup>
-                <FormGroup>
-                  <Label>Tổng tiền hoá đơn</Label>
-                  <Input
-                    type="number"
-                    min={0}
-                    value={totalAmount}
-                    onChange={e => setTotalAmount(e.target.value)}
-                  />
-                </FormGroup>
-                <Button color="primary" type="submit" disabled={busy}>
-                  Kiểm tra hoá đơn
-                </Button>
-              </Form>
+              <FormGroup className="mb-3">
+                <Label>{L("Kỳ kế toán", "Period")}</Label>
+                <Input
+                  placeholder="2026-12"
+                  value={period}
+                  invalid={period !== "" && !valid}
+                  onChange={e => setPeriod(cleanPeriod(e.target.value))}
+                />
+                {period !== "" && !valid && (
+                  <FormFeedback>
+                    {L(
+                      "Kỳ đúng định dạng YYYY-MM, ví dụ 2026-12.",
+                      "Use YYYY-MM, e.g. 2026-12."
+                    )}
+                  </FormFeedback>
+                )}
+              </FormGroup>
+              <Button
+                color="primary"
+                disabled={!valid}
+                onClick={() => setConfirmOpen(true)}
+              >
+                <i className="ri-lock-line align-bottom me-1"></i>
+                {L("Khoá kỳ", "Lock period")}
+              </Button>
             </CardBody>
           </Card>
         </Col>
         <Col xl={7}>
           <Card>
             <CardBody>
-              <h5 className="card-title">Kết quả kiểm tra trong phiên</h5>
-              {history.length === 0 ? (
-                <p className="text-muted mb-0">
-                  Chưa kiểm tra hoá đơn nào trong phiên này.
-                </p>
+              <h5 className="card-title">
+                {L(
+                  "Kỳ đã khoá trong phiên này",
+                  "Periods locked in this session"
+                )}
+              </h5>
+              {locked.length === 0 ? (
+                <div className="text-muted py-3">
+                  {L(
+                    "Chưa khoá kỳ nào trong phiên làm việc này.",
+                    "No period locked in this session yet."
+                  )}
+                </div>
               ) : (
-                <Table responsive className="align-middle mb-0">
-                  <thead>
-                    <tr>
-                      <th>Số hoá đơn</th>
-                      <th>MST nhà cung cấp</th>
-                      <th>Kết quả</th>
-                      <th>Vấn đề phát hiện</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {history.map((v, idx) => (
-                      <tr key={idx}>
-                        <td className="fw-medium">{v.invoiceNumber}</td>
-                        <td>{v.supplierTaxCode}</td>
-                        <td>
-                          <Badge color={v.valid ? "success" : "danger"}>
-                            {v.valid ? "Hợp lệ" : "Không hợp lệ"}
-                          </Badge>
-                        </td>
-                        <td>
-                          {v.issues.length === 0
-                            ? "—"
-                            : v.issues.map(i => i.message).join(" · ")}
-                        </td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </Table>
+                <div className="d-flex flex-wrap gap-2">
+                  {locked.map(p => (
+                    <StatusBadge key={p} color="dark">
+                      <i className="ri-lock-line me-1"></i>
+                      {p}
+                    </StatusBadge>
+                  ))}
+                </div>
               )}
             </CardBody>
           </Card>
         </Col>
       </Row>
+      <Modal isOpen={confirmOpen} toggle={() => setConfirmOpen(false)} centered>
+        <ModalHeader toggle={() => setConfirmOpen(false)}>
+          {L("Xác nhận khoá kỳ", "Confirm period lock")}
+        </ModalHeader>
+        <ModalBody>
+          {L(
+            `Khoá kỳ ${period}? Sau khi khoá, hệ thống từ chối mọi bút toán ghi vào kỳ này.`,
+            `Lock period ${period}? Postings into this period will be rejected afterwards.`
+          )}
+        </ModalBody>
+        <ModalFooter>
+          <Button
+            color="light"
+            onClick={() => setConfirmOpen(false)}
+            disabled={busy}
+          >
+            {L("Hủy", "Cancel")}
+          </Button>
+          <Button color="primary" onClick={() => void lock()} disabled={busy}>
+            {busy ? <Spinner size="sm" /> : L("Khoá kỳ", "Lock period")}
+          </Button>
+        </ModalFooter>
+      </Modal>
+    </React.Fragment>
+  );
+};
+
+// ── Input invoices ──────────────────────────────────────────────────────────
+
+const ISSUE_LABEL: Record<string, [string, string]> = {
+  "missing-invoice-number": ["Thiếu số hoá đơn", "Missing invoice number"],
+  "invalid-tax-code": ["Mã số thuế không hợp lệ", "Invalid tax code"],
+  "duplicate-invoice": [
+    "Hoá đơn đã ghi nhận trước đó",
+    "Invoice already recorded",
+  ],
+  "supplier-on-risk-list": [
+    "Nhà cung cấp thuộc danh sách rủi ro",
+    "Supplier on risk list",
+  ],
+};
+
+const InputInvoicesView = () => {
+  const orgId = useOrgId(accOrgId);
+  const { en, L } = useLang();
+  const [results, setResults] = useState<InputInvoiceValidation[]>([]);
+  const [error, setError] = useState<string | null>(null);
+  const [search, setSearch] = useState("");
+  const [formOpen, setFormOpen] = useState(false);
+  const { filtered, pageRows, page, setPage } = usePaged(
+    results,
+    search,
+    (r, q) =>
+      `${r.invoiceNumber} ${r.supplierTaxCode}`.toLowerCase().includes(q)
+  );
+
+  const fields: CrudField[] = [
+    {
+      name: "invoiceNumber",
+      label: L("Số hoá đơn", "Invoice number"),
+      required: true,
+      col: 6,
+    },
+    {
+      name: "supplierTaxCode",
+      label: L("Mã số thuế nhà cung cấp", "Supplier tax code"),
+      required: true,
+      col: 6,
+      placeholder: "0312345678",
+      pattern: /^\d{10}(-\d{3})?$/,
+      patternMessage: L(
+        "Mã số thuế gồm 10 chữ số (hoặc 10-3 cho chi nhánh).",
+        "Tax code is 10 digits (or 10-3 for a branch)."
+      ),
+    },
+    {
+      name: "supplierName",
+      label: L("Tên nhà cung cấp", "Supplier name"),
+      col: 6,
+    },
+    {
+      name: "totalAmount",
+      label: L("Tổng tiền (₫)", "Total amount (₫)"),
+      type: "number",
+      min: 0,
+      col: 6,
+    },
+  ];
+
+  return (
+    <React.Fragment>
+      <ErrorNotice error={error} />
+      <CrudDataTable<InputInvoiceValidation>
+        title={L("Kiểm tra hoá đơn đầu vào", "Input invoice check")}
+        rows={pageRows}
+        rowKey={r => `${r.supplierTaxCode}-${r.invoiceNumber}`}
+        total={filtered.length}
+        page={page}
+        pageSize={PAGE_SIZE}
+        onPageChange={setPage}
+        searchValue={search}
+        onSearchChange={setSearch}
+        searchPlaceholder={L(
+          "Tìm số hoá đơn / mã số thuế…",
+          "Search invoice / tax code…"
+        )}
+        onAdd={() => setFormOpen(true)}
+        addLabel={L("Kiểm tra hoá đơn", "Check invoice")}
+        emptyTitle={L("Chưa kiểm tra hoá đơn nào", "No invoices checked yet")}
+        emptyHint={L(
+          "Kiểm tra số hoá đơn, mã số thuế và trùng lặp trước khi ghi nhận chi phí.",
+          "Validate invoice number, tax code and duplicates before booking the expense."
+        )}
+        columns={[
+          {
+            key: "invoice",
+            header: L("Số hoá đơn", "Invoice number"),
+            render: r => <span className="fw-medium">{r.invoiceNumber}</span>,
+          },
+          {
+            key: "tax",
+            header: L("Mã số thuế NCC", "Supplier tax code"),
+            render: r => (
+              <span className="font-monospace">{r.supplierTaxCode}</span>
+            ),
+          },
+          {
+            key: "result",
+            header: L("Kết quả", "Result"),
+            render: r =>
+              r.valid ? (
+                <StatusBadge color="success">
+                  {L("Hợp lệ", "Valid")}
+                </StatusBadge>
+              ) : (
+                <StatusBadge color="danger">
+                  {L("Có vấn đề", "Issues found")}
+                </StatusBadge>
+              ),
+          },
+          {
+            key: "issues",
+            header: L("Chi tiết", "Details"),
+            render: r =>
+              r.issues.length === 0 ? (
+                <span className="text-muted">—</span>
+              ) : (
+                <span className="fs-13">
+                  {r.issues
+                    .map(i => ISSUE_LABEL[i.code]?.[en ? 1 : 0] ?? i.message)
+                    .join("; ")}
+                </span>
+              ),
+          },
+        ]}
+      />
+      <CrudFormModal
+        isOpen={formOpen}
+        title={L("Kiểm tra hoá đơn đầu vào", "Check input invoice")}
+        fields={fields}
+        initialValues={{
+          invoiceNumber: "",
+          supplierTaxCode: "",
+          supplierName: "",
+          totalAmount: "",
+        }}
+        submitLabel={L("Kiểm tra", "Check")}
+        onClose={() => setFormOpen(false)}
+        onSubmit={async values => {
+          const result = await validateInputInvoice(orgId, {
+            invoiceNumber: String(values.invoiceNumber),
+            supplierTaxCode: String(values.supplierTaxCode),
+            supplierName: String(values.supplierName) || undefined,
+            totalAmount: values.totalAmount
+              ? Number(values.totalAmount)
+              : undefined,
+          });
+          setResults(prev => [result, ...prev]);
+          notifySuccess(
+            result.valid
+              ? L("Hoá đơn hợp lệ.", "Invoice is valid.")
+              : L(
+                  "Hoá đơn có vấn đề cần xử lý.",
+                  "Invoice has issues to resolve."
+                )
+          );
+        }}
+      />
     </React.Fragment>
   );
 };
 
 const AccountingSection = ({ section }: { section: string }) => {
+  const orgId = useOrgId(accOrgId);
+  const { L } = useLang();
   return (
-    <React.Fragment>
-      <div className="page-content">
-        <div className="container-fluid">
-          <BreadCrumb title="Kế toán" pageTitle="Tài chính" />
-          {section === "accounts" && <AccountsView />}
-          {section === "journal-entries" && <JournalEntriesView />}
-          {section === "ledger" && <LedgerView_ />}
-          {section === "trial-balance" && <TrialBalanceView />}
-          {section === "periods" && <PeriodsView />}
-          {section === "input-invoices" && <InputInvoicesView />}
-        </div>
+    <div className="page-content">
+      <div className="container-fluid">
+        <BreadCrumb
+          title={L("Kế toán", "Accounting")}
+          pageTitle={L("Tài chính", "Finance")}
+        />
+        <CrudToastContainer />
+        {section === "journal-entries" && (
+          <React.Fragment>
+            <AccountingDashboard orgId={orgId} />
+            <JournalEntriesView />
+          </React.Fragment>
+        )}
+        {section === "accounts" && <AccountsView />}
+        {section === "ledger" && <LedgerView_ />}
+        {section === "trial-balance" && <TrialBalanceView />}
+        {section === "periods" && <PeriodsView />}
+        {section === "input-invoices" && <InputInvoicesView />}
       </div>
-    </React.Fragment>
+    </div>
   );
 };
 

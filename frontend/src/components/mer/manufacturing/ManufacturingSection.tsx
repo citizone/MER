@@ -1,31 +1,44 @@
 "use client";
 
-import React, { useCallback, useEffect, useState } from "react";
+import React, { useCallback, useEffect, useMemo, useState } from "react";
+import ReactApexChart from "react-apexcharts";
 import {
   Alert,
-  Badge,
   Button,
   Card,
   CardBody,
   Col,
-  FormGroup,
   Input,
-  Label,
+  Modal,
+  ModalBody,
+  ModalHeader,
   Row,
-  Spinner,
-  Table,
 } from "reactstrap";
 import BreadCrumb from "@/components/Common/BreadCrumb";
 import {
+  CrudDataTable,
+  CrudRowActions,
+  StatusBadge,
+  type CrudBadgeColor,
+} from "@/components/mer/shared/CrudDataTable";
+import {
+  CrudFormModal,
+  type CrudField,
+  type CrudFormValues,
+} from "@/components/mer/shared/CrudFormModal";
+import {
+  CrudToastContainer,
+  notifyError,
+  notifySuccess,
+} from "@/components/mer/shared/CrudToast";
+import {
   ErrorNotice,
-  Pager,
-  SuccessNotice,
   errText,
   fmtNum,
   fmtTime,
   useOrgId,
 } from "@/components/mer/shared";
-import type { PageResult } from "@/lib/mer/api";
+import { listWarehouses, type Warehouse } from "@/lib/mer/inventory";
 import {
   cancelOrder,
   completeOrder,
@@ -42,17 +55,174 @@ import {
   type ProductionOrder,
 } from "@/lib/mer/manufacturing";
 
-// ─────────────────────────────────────────────────────────────────────────────
-// manufacturing-quality admin screens (frontend Phase 5 — Industry,
-// FE-13). Submenus: orders / boms.
-// ─────────────────────────────────────────────────────────────────────────────
+// Sản xuất & chất lượng — giao diện Velzon: KPI + biểu đồ từ dữ liệu
+// thật, bảng dùng chung (tự tìm kiếm, mới → cũ, phân trang), popup
+// tạo/sửa ít trường, chi tiết lệnh kèm lịch sử kiểm tra chất lượng.
+const PAGE_SIZE = 10;
+const CODE_RE = /^[A-Za-z0-9][A-Za-z0-9._/-]*$/;
+const newest = <T extends { createdAt?: number; updatedAt?: number }>(
+  rows: T[]
+) =>
+  [...rows].sort(
+    (a, b) =>
+      (b.createdAt ?? b.updatedAt ?? 0) - (a.createdAt ?? a.updatedAt ?? 0)
+  );
+const matches = (q: string, ...values: (string | number | undefined)[]) =>
+  !q ||
+  values.some(v =>
+    String(v ?? "")
+      .toLowerCase()
+      .includes(q)
+  );
+const str = (v: string | boolean | undefined) => String(v ?? "").trim();
+const num = (v: string | boolean | undefined) => Number(str(v) || 0);
+const optNum = (v: string | boolean | undefined) =>
+  str(v) === "" ? undefined : Number(str(v));
 
-const ORDER_BADGE: Record<ProductionOrder["status"], string> = {
-  planned: "secondary",
-  "in-progress": "info",
-  completed: "success",
-  cancelled: "dark",
-};
+interface Kpi {
+  label: string;
+  value: React.ReactNode;
+  icon: string;
+  color: string;
+  hint?: string;
+}
+function KpiRow({ items }: { items: Kpi[] }) {
+  return (
+    <Row>
+      {items.map(k => (
+        <Col xl={3} md={6} key={k.label}>
+          <Card className="card-animate">
+            <CardBody>
+              <div className="d-flex align-items-center">
+                <div className="flex-grow-1 overflow-hidden">
+                  <p className="text-uppercase fw-medium text-muted text-truncate mb-0">
+                    {k.label}
+                  </p>
+                  <h4 className="fs-22 fw-semibold ff-secondary mb-0">
+                    {k.value}
+                  </h4>
+                  {k.hint && (
+                    <p className="text-muted fs-12 mb-0 mt-1">{k.hint}</p>
+                  )}
+                </div>
+                <div className="avatar-sm flex-shrink-0">
+                  <span
+                    className={`avatar-title rounded fs-3 bg-${k.color}-subtle`}
+                  >
+                    <i className={`text-${k.color} ${k.icon}`}></i>
+                  </span>
+                </div>
+              </div>
+            </CardBody>
+          </Card>
+        </Col>
+      ))}
+    </Row>
+  );
+}
+
+function StatusChart({
+  title,
+  data,
+}: {
+  title: string;
+  data: { label: string; value: number }[];
+}) {
+  const options: any = useMemo(
+    () => ({
+      chart: { type: "bar", height: 250, toolbar: { show: false } },
+      plotOptions: {
+        bar: { borderRadius: 4, columnWidth: "45%", distributed: true },
+      },
+      dataLabels: { enabled: false },
+      legend: { show: false },
+      xaxis: { categories: data.map(d => d.label) },
+      yaxis: { labels: { formatter: (v: number) => String(Math.round(v)) } },
+      grid: { strokeDashArray: 3 },
+      colors: [
+        "#405189",
+        "#299cdb",
+        "#0ab39c",
+        "#f7b84b",
+        "#f06548",
+        "#878a99",
+        "#6559cc",
+        "#e83e8c",
+      ],
+    }),
+    [data]
+  );
+  const empty = data.every(d => d.value === 0);
+  return (
+    <Card>
+      <CardBody>
+        <h5 className="card-title mb-3">{title}</h5>
+        {empty ? (
+          <p className="text-muted text-center py-5 mb-0">
+            Chưa có dữ liệu để vẽ biểu đồ.
+          </p>
+        ) : (
+          <div dir="ltr">
+            <ReactApexChart
+              options={options}
+              series={[{ name: "Số lượng", data: data.map(d => d.value) }]}
+              type="bar"
+              height={250}
+              className="apex-charts"
+            />
+          </div>
+        )}
+      </CardBody>
+    </Card>
+  );
+}
+
+function DetailModal({
+  title,
+  rows,
+  onClose,
+  children,
+}: {
+  title: string | null;
+  rows: [string, React.ReactNode][];
+  onClose: () => void;
+  children?: React.ReactNode;
+}) {
+  return (
+    <Modal isOpen={!!title} toggle={onClose} centered size="lg">
+      <ModalHeader toggle={onClose}>{title}</ModalHeader>
+      <ModalBody>
+        <Row>
+          {rows.map(([label, value]) => (
+            <Col md={6} key={label} className="mb-2">
+              <div className="text-muted fs-12 text-uppercase">{label}</div>
+              <div className="fw-medium">{value ?? "—"}</div>
+            </Col>
+          ))}
+        </Row>
+        {children}
+      </ModalBody>
+    </Modal>
+  );
+}
+
+function useSearchPage() {
+  const [search, setSearch] = useState("");
+  const [pageNum, setPageNum] = useState(1);
+  const onSearchChange = (v: string) => {
+    setSearch(v);
+    setPageNum(1);
+  };
+  return {
+    search,
+    pageNum,
+    setPageNum,
+    onSearchChange,
+    q: search.trim().toLowerCase(),
+  };
+}
+const pageSlice = <T,>(rows: T[], pageNum: number) =>
+  rows.slice((pageNum - 1) * PAGE_SIZE, pageNum * PAGE_SIZE);
 
 const ORDER_LABEL: Record<ProductionOrder["status"], string> = {
   planned: "Đã lên kế hoạch",
@@ -60,616 +230,809 @@ const ORDER_LABEL: Record<ProductionOrder["status"], string> = {
   completed: "Hoàn thành",
   cancelled: "Đã huỷ",
 };
-
-const QC_BADGE: Record<ProductionOrder["qcStatus"], string> = {
+const ORDER_COLOR: Record<ProductionOrder["status"], CrudBadgeColor> = {
+  planned: "secondary",
+  "in-progress": "info",
+  completed: "success",
+  cancelled: "dark",
+};
+const QC_LABEL: Record<ProductionOrder["qcStatus"], string> = {
+  pending: "Chưa kiểm tra",
+  passed: "Đạt chất lượng",
+  "quality-hold": "Đang giữ chất lượng",
+};
+const QC_COLOR: Record<ProductionOrder["qcStatus"], CrudBadgeColor> = {
   pending: "secondary",
   passed: "success",
   "quality-hold": "danger",
 };
 
-const QC_LABEL: Record<ProductionOrder["qcStatus"], string> = {
-  pending: "Chưa QC",
-  passed: "QC đạt",
-  "quality-hold": "Giữ chất lượng (hold)",
+function parseLines(text: string): { sku: string; quantity: number }[] | null {
+  const lines = text
+    .split("\n")
+    .map(l => l.trim())
+    .filter(Boolean)
+    .map(l => {
+      const [sku, quantity] = l.split(":");
+      return {
+        sku: (sku ?? "").trim(),
+        quantity: Number((quantity ?? "").trim()),
+      };
+    });
+  if (
+    lines.length === 0 ||
+    lines.some(l => !CODE_RE.test(l.sku) || !(l.quantity > 0))
+  )
+    return null;
+  return lines;
+}
+const linesField: CrudField = {
+  name: "lines",
+  label: "Dòng nguyên liệu",
+  type: "textarea",
+  required: true,
+  placeholder: "NGUYEN-LIEU-01:0.6",
+  helpText: "Mỗi dòng một nguyên liệu theo dạng Mã:số lượng cho 1 thành phẩm.",
+  validate: v =>
+    parseLines(v) ? null : "Mỗi dòng cần dạng Mã:số lượng lớn hơn 0.",
 };
 
 const OrdersView = () => {
   const orgId = useOrgId(manufacturingOrgId);
-  const [status, setStatus] = useState("");
-  const [page, setPage] = useState<PageResult<ProductionOrder> | null>(null);
-  const [pageNum, setPageNum] = useState(1);
+  const [orders, setOrders] = useState<ProductionOrder[]>([]);
+  const [total, setTotal] = useState(0);
   const [boms, setBoms] = useState<Bom[]>([]);
+  const [warehouses, setWarehouses] = useState<Warehouse[]>([]);
+  const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
-  const [success, setSuccess] = useState<string | null>(null);
-  const [busy, setBusy] = useState(false);
+  const [status, setStatus] = useState("");
+  const { search, pageNum, setPageNum, onSearchChange, q } = useSearchPage();
+  const [formOpen, setFormOpen] = useState(false);
   const [selected, setSelected] = useState<ProductionOrder | null>(null);
-  const [form, setForm] = useState({ bomId: "", warehouseId: "", plannedQuantity: "100" });
-  const [qcForm, setQcForm] = useState({
-    criteria: "Ngoại quan:pass\nTrọng lượng:pass",
-    checkedBy: "",
-  });
-  const [produced, setProduced] = useState("");
+  const [qcOpen, setQcOpen] = useState(false);
+  const [completeOpen, setCompleteOpen] = useState(false);
+  const [busy, setBusy] = useState(false);
 
   const load = useCallback(async () => {
-    if (!orgId) return;
-    setError(null);
+    setLoading(true);
     try {
-      const [orders, bomPage] = await Promise.all([
-        listOrders(
-          orgId,
-          { status: (status || undefined) as ProductionOrder["status"] | undefined },
-          pageNum,
-          20
-        ),
-        listBoms(orgId, {}, 1, 100),
+      const [orderPage, bomPage] = await Promise.all([
+        listOrders(orgId, {}, 1, 200),
+        listBoms(orgId, {}, 1, 200),
       ]);
-      setPage(orders);
-      setBoms(bomPage.items);
+      setOrders(newest(orderPage.items));
+      setTotal(orderPage.total);
+      setBoms(newest(bomPage.items));
+      setError(null);
     } catch (e) {
-      setError(errText(e));
+      setError(errText(e, "Không tải được lệnh sản xuất."));
+    } finally {
+      setLoading(false);
     }
-  }, [orgId, status, pageNum]);
-
+  }, [orgId]);
   useEffect(() => {
     void load();
-  }, [load]);
+    listWarehouses(orgId)
+      .then(setWarehouses)
+      .catch(() => setWarehouses([]));
+  }, [load, orgId]);
 
-  const act = async (fn: () => Promise<unknown>, message: string) => {
+  const act = async (fn: () => Promise<ProductionOrder>, message: string) => {
     setBusy(true);
-    setError(null);
-    setSuccess(null);
     try {
-      const result = (await fn()) as ProductionOrder | undefined;
-      if (result && typeof result === "object" && "id" in result) {
-        setSelected(result);
-      }
-      setSuccess(message);
+      setSelected(await fn());
+      notifySuccess(message);
       await load();
     } catch (e) {
-      setError(errText(e));
+      notifyError(e, "Không thực hiện được thao tác, vui lòng thử lại.");
     } finally {
       setBusy(false);
     }
   };
 
+  const warehouseName = (id: string) =>
+    warehouses.find(w => w.id === id)?.name ?? "Kho sản xuất";
+  const filtered = orders.filter(
+    o =>
+      (!status || o.status === status) &&
+      matches(
+        q,
+        o.number,
+        o.productSku,
+        ORDER_LABEL[o.status],
+        QC_LABEL[o.qcStatus]
+      )
+  );
+  const plannedQty = orders.reduce((s, o) => s + o.plannedQuantity, 0);
+  const producedQty = orders.reduce((s, o) => s + (o.producedQuantity ?? 0), 0);
+  const lossQty = orders.reduce((s, o) => s + (o.lossQuantity ?? 0), 0);
+
+  const fields: CrudField[] = [
+    {
+      name: "bomId",
+      label: "Định mức nguyên liệu",
+      type: "select",
+      required: true,
+      col: 6,
+      options: [
+        { value: "", label: "— Chọn sản phẩm —" },
+        ...boms
+          .filter(b => b.active)
+          .map(b => ({ value: b.id, label: b.productSku })),
+      ],
+      validate: v => (v ? null : "Vui lòng chọn định mức nguyên liệu."),
+    },
+    {
+      name: "warehouseId",
+      label: "Kho sản xuất",
+      type: "select",
+      required: true,
+      col: 6,
+      options: [
+        { value: "", label: "— Chọn kho —" },
+        ...warehouses
+          .filter(w => w.active)
+          .map(w => ({ value: w.id, label: `${w.code} · ${w.name}` })),
+      ],
+      helpText:
+        warehouses.length === 0
+          ? "Chưa có kho đang hoạt động để chọn."
+          : undefined,
+      validate: v => (v ? null : "Vui lòng chọn kho sản xuất."),
+    },
+    {
+      name: "plannedQuantity",
+      label: "Số lượng kế hoạch",
+      type: "number",
+      required: true,
+      col: 6,
+      min: 1,
+      step: "1",
+    },
+  ];
+
   return (
     <React.Fragment>
-      {error && <ErrorNotice error={error} />}
-      {success && <SuccessNotice message={success} />}
+      <ErrorNotice error={error} />
+      <KpiRow
+        items={[
+          {
+            label: "Tổng lệnh sản xuất",
+            value: fmtNum(total),
+            icon: "ri-factory-line",
+            color: "primary",
+          },
+          {
+            label: "Đang sản xuất",
+            value: fmtNum(
+              orders.filter(o => o.status === "in-progress").length
+            ),
+            icon: "ri-loader-4-line",
+            color: "info",
+          },
+          {
+            label: "Đang giữ chất lượng",
+            value: fmtNum(
+              orders.filter(o => o.qcStatus === "quality-hold").length
+            ),
+            icon: "ri-shield-check-line",
+            color: "danger",
+            hint: "Cần xử lý trước khi nhập kho bán",
+          },
+          {
+            label: "Thực tế / kế hoạch",
+            value: `${fmtNum(producedQty)} / ${fmtNum(plannedQty)}`,
+            icon: "ri-archive-line",
+            color: "success",
+            hint: lossQty > 0 ? `Hao hụt ${fmtNum(lossQty)}` : undefined,
+          },
+        ]}
+      />
       <Row>
-        <Col xl={selected ? 7 : 8}>
-          <Card>
-            <CardBody>
-              <div className="d-flex align-items-center gap-2 mb-3">
-                <h5 className="card-title mb-0 flex-grow-1">Lệnh sản xuất</h5>
-                <Input
-                  type="select"
-                  bsSize="sm"
-                  style={{ width: 180 }}
-                  value={status}
-                  onChange={e => {
-                    setStatus(e.target.value);
-                    setPageNum(1);
-                  }}
-                >
-                  <option value="">Mọi trạng thái</option>
-                  {Object.entries(ORDER_LABEL).map(([value, label]) => (
-                    <option key={value} value={value}>
-                      {label}
-                    </option>
-                  ))}
-                </Input>
-              </div>
-              {!page ? (
-                <Spinner size="sm" />
-              ) : (
-                <React.Fragment>
-                  <div className="table-responsive">
-                    <Table className="align-middle mb-0" hover>
-                      <thead>
-                        <tr>
-                          <th>Số lệnh</th>
-                          <th>Sản phẩm</th>
-                          <th>Kế hoạch</th>
-                          <th>Đã sản xuất</th>
-                          <th>Trạng thái</th>
-                          <th>QC</th>
-                        </tr>
-                      </thead>
-                      <tbody>
-                        {page.items.map(o => (
-                          <tr
-                            key={o.id}
-                            onClick={() => setSelected(o)}
-                            style={{ cursor: "pointer" }}
-                            className={selected?.id === o.id ? "table-active" : ""}
-                          >
-                            <td className="fw-medium">{o.number}</td>
-                            <td>{o.productSku}</td>
-                            <td>{fmtNum(o.plannedQuantity)}</td>
-                            <td>
-                              {o.producedQuantity !== undefined
-                                ? fmtNum(o.producedQuantity)
-                                : "—"}
-                              {o.lossQuantity !== undefined && o.lossQuantity > 0 && (
-                                <span className="text-danger">
-                                  {" "}
-                                  (hao hụt {fmtNum(o.lossQuantity)})
-                                </span>
-                              )}
-                            </td>
-                            <td>
-                              <Badge color={ORDER_BADGE[o.status]}>
-                                {ORDER_LABEL[o.status]}
-                              </Badge>
-                            </td>
-                            <td>
-                              <Badge color={QC_BADGE[o.qcStatus]}>
-                                {QC_LABEL[o.qcStatus]}
-                              </Badge>
-                            </td>
-                          </tr>
-                        ))}
-                        {page.items.length === 0 && (
-                          <tr>
-                            <td colSpan={6} className="text-muted">
-                              Chưa có lệnh sản xuất nào.
-                            </td>
-                          </tr>
-                        )}
-                      </tbody>
-                    </Table>
-                  </div>
-                  <Pager page={page} onChange={setPageNum} />
-                </React.Fragment>
-              )}
-              <p className="text-muted fs-12 mt-3 mb-0">
-                Bấm vào một lệnh để xem chi tiết QC và thao tác. Lệnh chỉ hoàn
-                thành được khi QC đạt (hoặc hold đã được xử lý chấp nhận).
-              </p>
-            </CardBody>
-          </Card>
-          <Card>
-            <CardBody>
-              <h5 className="card-title mb-3">Tạo lệnh sản xuất</h5>
-              <Row>
-                <Col md={5}>
-                  <FormGroup>
-                    <Label>Định mức (BOM)</Label>
-                    <Input
-                      type="select"
-                      value={form.bomId}
-                      onChange={e => setForm({ ...form, bomId: e.target.value })}
-                    >
-                      <option value="">— Chọn BOM —</option>
-                      {boms.map(b => (
-                        <option key={b.id} value={b.id}>
-                          {b.productSku}
-                        </option>
-                      ))}
-                    </Input>
-                  </FormGroup>
-                </Col>
-                <Col md={4}>
-                  <FormGroup>
-                    <Label>ID kho sản xuất</Label>
-                    <Input
-                      value={form.warehouseId}
-                      onChange={e =>
-                        setForm({ ...form, warehouseId: e.target.value })
-                      }
-                    />
-                  </FormGroup>
-                </Col>
-                <Col md={3}>
-                  <FormGroup>
-                    <Label>Số lượng kế hoạch</Label>
-                    <Input
-                      type="number"
-                      value={form.plannedQuantity}
-                      onChange={e =>
-                        setForm({ ...form, plannedQuantity: e.target.value })
-                      }
-                    />
-                  </FormGroup>
-                </Col>
-              </Row>
-              <Button
-                color="primary"
-                disabled={busy}
-                onClick={() =>
-                  void act(
-                    () =>
-                      createOrder(orgId!, {
-                        bomId: form.bomId,
-                        warehouseId: form.warehouseId,
-                        plannedQuantity: Number(form.plannedQuantity),
-                      }),
-                    "Đã tạo lệnh sản xuất."
-                  )
-                }
-              >
-                Tạo lệnh
-              </Button>
-            </CardBody>
-          </Card>
+        <Col xl={4}>
+          <StatusChart
+            title="Lệnh theo trạng thái"
+            data={(Object.keys(ORDER_LABEL) as ProductionOrder["status"][]).map(
+              s => ({
+                label: ORDER_LABEL[s],
+                value: orders.filter(o => o.status === s).length,
+              })
+            )}
+          />
         </Col>
-        {selected && (
-          <Col xl={5}>
-            <Card>
-              <CardBody>
-                <div className="d-flex align-items-center mb-3">
-                  <h5 className="card-title mb-0 flex-grow-1">
-                    {selected.number} — {selected.productSku}
-                  </h5>
-                  <Button size="sm" close onClick={() => setSelected(null)} />
-                </div>
-                <p className="mb-1">
-                  Trạng thái:{" "}
-                  <Badge color={ORDER_BADGE[selected.status]}>
-                    {ORDER_LABEL[selected.status]}
-                  </Badge>{" "}
-                  QC:{" "}
-                  <Badge color={QC_BADGE[selected.qcStatus]}>
-                    {QC_LABEL[selected.qcStatus]}
-                  </Badge>
-                </p>
-                <p className="text-muted fs-12">
-                  Kho: {selected.warehouseId.slice(0, 8)}… · Kế hoạch{" "}
-                  {fmtNum(selected.plannedQuantity)}
-                  {selected.startedAt && ` · Bắt đầu ${fmtTime(selected.startedAt)}`}
-                  {selected.completedAt &&
-                    ` · Hoàn thành ${fmtTime(selected.completedAt)}`}
-                </p>
-                <div className="d-flex flex-wrap gap-1 mb-3">
-                  {selected.status === "planned" && (
-                    <Button
-                      size="sm"
-                      color="info"
-                      disabled={busy}
-                      onClick={() =>
-                        void act(
-                          () => startOrder(orgId!, selected.id),
-                          "Đã bắt đầu sản xuất — nguyên liệu đã xuất theo BOM."
-                        )
-                      }
-                    >
-                      Bắt đầu sản xuất
-                    </Button>
-                  )}
-                  {selected.status !== "completed" &&
-                    selected.status !== "cancelled" && (
-                      <Button
-                        size="sm"
-                        color="danger"
-                        outline
-                        disabled={busy}
-                        onClick={() =>
-                          void act(
-                            () => cancelOrder(orgId!, selected.id),
-                            "Đã huỷ lệnh sản xuất."
-                          )
-                        }
-                      >
-                        Huỷ lệnh
-                      </Button>
-                    )}
-                </div>
-                <h6>Lịch sử QC</h6>
-                {selected.qcChecks.length === 0 && (
-                  <p className="text-muted fs-12">Chưa có lần kiểm tra nào.</p>
-                )}
-                {selected.qcChecks.map((check, i) => (
-                  <div key={i} className="border rounded p-2 mb-2">
-                    <Badge color={check.result === "pass" ? "success" : "danger"}>
-                      {check.result === "pass" ? "Đạt" : "Không đạt"}
-                    </Badge>{" "}
-                    <span className="text-muted fs-12">
-                      {fmtTime(check.checkedAt)}
-                      {check.checkedBy && ` · ${check.checkedBy}`}
-                    </span>
-                    <ul className="mb-0 mt-1 fs-13">
-                      {check.criteria.map((c, j) => (
-                        <li key={j}>
-                          {c.name}:{" "}
-                          <strong>{c.result === "pass" ? "Đạt" : "Không đạt"}</strong>
-                          {c.notes && ` — ${c.notes}`}
-                        </li>
-                      ))}
-                    </ul>
-                  </div>
-                ))}
-                {selected.status === "in-progress" && (
-                  <React.Fragment>
-                    <h6 className="mt-3">Ghi nhận QC</h6>
-                    <FormGroup>
-                      <Label>Tiêu chí (mỗi dòng: Tên:pass hoặc Tên:fail)</Label>
-                      <Input
-                        type="textarea"
-                        rows={3}
-                        value={qcForm.criteria}
-                        onChange={e =>
-                          setQcForm({ ...qcForm, criteria: e.target.value })
-                        }
-                      />
-                    </FormGroup>
-                    <FormGroup>
-                      <Label>Người kiểm tra</Label>
-                      <Input
-                        value={qcForm.checkedBy}
-                        onChange={e =>
-                          setQcForm({ ...qcForm, checkedBy: e.target.value })
-                        }
-                      />
-                    </FormGroup>
-                    <Button
-                      size="sm"
-                      color="primary"
-                      disabled={busy}
-                      onClick={() =>
-                        void act(
-                          () =>
-                            recordQc(orgId!, selected.id, {
-                              criteria: qcForm.criteria
-                                .split("\n")
-                                .map(l => l.trim())
-                                .filter(Boolean)
-                                .map(l => {
-                                  const [name, result] = l.split(":");
-                                  return {
-                                    name: (name ?? "").trim(),
-                                    result:
-                                      (result ?? "").trim() === "fail"
-                                        ? ("fail" as const)
-                                        : ("pass" as const),
-                                  };
-                                }),
-                              checkedBy: qcForm.checkedBy || undefined,
-                            }),
-                          "Đã ghi nhận kết quả QC."
-                        )
-                      }
-                    >
-                      Ghi nhận QC
-                    </Button>
-                  </React.Fragment>
-                )}
-                {selected.qcStatus === "quality-hold" && (
-                  <React.Fragment>
-                    <Alert color="danger" className="mt-3 py-2">
-                      Lệnh đang bị giữ chất lượng — sản phẩm chưa được nhập kho
-                      bán. Chọn hướng xử lý:
-                    </Alert>
-                    <div className="d-flex gap-1">
-                      {(
-                        [
-                          ["accept", "Chấp nhận (miễn QC)"],
-                          ["rework", "Làm lại (rework)"],
-                          ["scrap", "Huỷ bỏ (scrap)"],
-                        ] as [HoldDisposition, string][]
-                      ).map(([value, label]) => (
-                        <Button
-                          key={value}
-                          size="sm"
-                          color={value === "scrap" ? "danger" : "warning"}
-                          outline
-                          disabled={busy}
-                          onClick={() =>
-                            void act(
-                              () => resolveHold(orgId!, selected.id, value),
-                              `Đã xử lý hold: ${label}.`
-                            )
-                          }
-                        >
-                          {label}
-                        </Button>
-                      ))}
+        <Col xl={8}>
+          <CrudDataTable<ProductionOrder>
+            title="Lệnh sản xuất"
+            columns={[
+              {
+                key: "number",
+                header: "Số lệnh",
+                render: o => (
+                  <div>
+                    <div className="fw-medium">{o.number}</div>
+                    <div className="text-muted fs-12">
+                      {fmtTime(o.createdAt)}
                     </div>
-                  </React.Fragment>
-                )}
-                {selected.status === "in-progress" &&
-                  selected.qcStatus === "passed" && (
-                    <React.Fragment>
-                      <h6 className="mt-3">Hoàn thành lệnh</h6>
-                      <div className="d-flex gap-2">
-                        <Input
-                          type="number"
-                          placeholder="Số lượng thực tế sản xuất"
-                          value={produced}
-                          onChange={e => setProduced(e.target.value)}
-                        />
-                        <Button
-                          color="success"
-                          disabled={busy || !produced}
-                          onClick={() =>
-                            void act(
-                              () =>
-                                completeOrder(orgId!, selected.id, Number(produced)),
-                              "Đã hoàn thành lệnh — thành phẩm đã nhập kho."
-                            )
-                          }
-                        >
-                          Hoàn thành
-                        </Button>
-                      </div>
-                    </React.Fragment>
-                  )}
-              </CardBody>
-            </Card>
-          </Col>
-        )}
+                  </div>
+                ),
+              },
+              { key: "sku", header: "Sản phẩm", render: o => o.productSku },
+              {
+                key: "qty",
+                header: "Kế hoạch / thực tế",
+                render: o =>
+                  `${fmtNum(o.plannedQuantity)} / ${o.producedQuantity !== undefined ? fmtNum(o.producedQuantity) : "—"}`,
+              },
+              {
+                key: "status",
+                header: "Trạng thái",
+                render: o => (
+                  <StatusBadge color={ORDER_COLOR[o.status]}>
+                    {ORDER_LABEL[o.status]}
+                  </StatusBadge>
+                ),
+              },
+              {
+                key: "qc",
+                header: "Chất lượng",
+                render: o => (
+                  <StatusBadge color={QC_COLOR[o.qcStatus]}>
+                    {QC_LABEL[o.qcStatus]}
+                  </StatusBadge>
+                ),
+              },
+              {
+                key: "actions",
+                header: "",
+                render: o => (
+                  <CrudRowActions
+                    actions={[
+                      {
+                        label: "Xem chi tiết",
+                        icon: "ri-eye-line",
+                        onClick: () => setSelected(o),
+                      },
+                      {
+                        label: "Bắt đầu sản xuất",
+                        icon: "ri-play-line",
+                        hidden: o.status !== "planned",
+                        onClick: () =>
+                          void act(
+                            () => startOrder(orgId, o.id),
+                            "Đã bắt đầu sản xuất, nguyên liệu đã xuất theo định mức."
+                          ),
+                      },
+                      {
+                        label: "Huỷ lệnh",
+                        icon: "ri-close-circle-line",
+                        color: "danger",
+                        hidden:
+                          o.status === "completed" || o.status === "cancelled",
+                        onClick: () =>
+                          void act(
+                            () => cancelOrder(orgId, o.id),
+                            "Đã huỷ lệnh sản xuất."
+                          ),
+                      },
+                    ]}
+                  />
+                ),
+              },
+            ]}
+            rows={pageSlice(filtered, pageNum)}
+            rowKey={o => o.id}
+            loading={loading}
+            total={filtered.length}
+            page={pageNum}
+            pageSize={PAGE_SIZE}
+            onPageChange={setPageNum}
+            searchValue={search}
+            onSearchChange={onSearchChange}
+            searchPlaceholder="Tìm số lệnh, sản phẩm…"
+            onAdd={() => setFormOpen(true)}
+            addLabel="Tạo lệnh"
+            toolbar={
+              <Input
+                type="select"
+                bsSize="sm"
+                style={{ width: 190 }}
+                value={status}
+                onChange={e => {
+                  setStatus(e.target.value);
+                  setPageNum(1);
+                }}
+              >
+                <option value="">Mọi trạng thái</option>
+                {Object.entries(ORDER_LABEL).map(([value, label]) => (
+                  <option key={value} value={value}>
+                    {label}
+                  </option>
+                ))}
+              </Input>
+            }
+            emptyTitle="Chưa có lệnh sản xuất"
+            emptyHint="Tạo định mức nguyên liệu trước, rồi tạo lệnh sản xuất đầu tiên."
+            onRowClick={setSelected}
+            selectedKey={selected?.id}
+          />
+        </Col>
       </Row>
+
+      <CrudFormModal
+        isOpen={formOpen}
+        title="Tạo lệnh sản xuất"
+        fields={fields}
+        initialValues={{ bomId: "", warehouseId: "", plannedQuantity: "100" }}
+        submitLabel="Tạo lệnh"
+        onClose={() => setFormOpen(false)}
+        onSubmit={async (values: CrudFormValues) => {
+          const created = await createOrder(orgId, {
+            bomId: str(values.bomId),
+            warehouseId: str(values.warehouseId),
+            plannedQuantity: num(values.plannedQuantity),
+          });
+          notifySuccess(`Đã tạo lệnh ${created.number}.`);
+          setSelected(created);
+          await load();
+        }}
+      />
+
+      <DetailModal
+        title={selected ? `${selected.number} · ${selected.productSku}` : null}
+        onClose={() => setSelected(null)}
+        rows={
+          selected
+            ? [
+                [
+                  "Trạng thái",
+                  <StatusBadge color={ORDER_COLOR[selected.status]}>
+                    {ORDER_LABEL[selected.status]}
+                  </StatusBadge>,
+                ],
+                [
+                  "Chất lượng",
+                  <StatusBadge color={QC_COLOR[selected.qcStatus]}>
+                    {QC_LABEL[selected.qcStatus]}
+                  </StatusBadge>,
+                ],
+                ["Kho sản xuất", warehouseName(selected.warehouseId)],
+                ["Số lượng kế hoạch", fmtNum(selected.plannedQuantity)],
+                [
+                  "Đã sản xuất",
+                  selected.producedQuantity !== undefined
+                    ? fmtNum(selected.producedQuantity)
+                    : "—",
+                ],
+                [
+                  "Hao hụt",
+                  selected.lossQuantity !== undefined
+                    ? fmtNum(selected.lossQuantity)
+                    : "—",
+                ],
+                ["Bắt đầu", fmtTime(selected.startedAt)],
+                ["Hoàn thành", fmtTime(selected.completedAt)],
+              ]
+            : []
+        }
+      >
+        {selected && (
+          <React.Fragment>
+            <h6 className="mt-3">Lịch sử kiểm tra chất lượng</h6>
+            {selected.qcChecks.length === 0 && (
+              <p className="text-muted fs-13">Chưa có lần kiểm tra nào.</p>
+            )}
+            {[...selected.qcChecks].reverse().map((check, i) => (
+              <div key={i} className="border rounded p-2 mb-2">
+                <StatusBadge
+                  color={check.result === "pass" ? "success" : "danger"}
+                >
+                  {check.result === "pass" ? "Đạt" : "Không đạt"}
+                </StatusBadge>{" "}
+                <span className="text-muted fs-12">
+                  {fmtTime(check.checkedAt)}
+                  {check.checkedBy && ` · ${check.checkedBy}`}
+                </span>
+                <ul className="mb-0 mt-1 fs-13">
+                  {check.criteria.map((c, j) => (
+                    <li key={j}>
+                      {c.name}:{" "}
+                      <strong>
+                        {c.result === "pass" ? "Đạt" : "Không đạt"}
+                      </strong>
+                      {c.notes && ` — ${c.notes}`}
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            ))}
+            {selected.qcStatus === "quality-hold" && (
+              <Alert color="danger" className="py-2">
+                Lệnh đang bị giữ chất lượng, sản phẩm chưa được nhập kho bán.
+                Chọn hướng xử lý bên dưới.
+              </Alert>
+            )}
+            <div className="d-flex flex-wrap gap-2 mt-3">
+              {selected.status === "planned" && (
+                <Button
+                  color="info"
+                  disabled={busy}
+                  onClick={() =>
+                    void act(
+                      () => startOrder(orgId, selected.id),
+                      "Đã bắt đầu sản xuất."
+                    )
+                  }
+                >
+                  Bắt đầu sản xuất
+                </Button>
+              )}
+              {selected.status === "in-progress" && (
+                <Button
+                  color="primary"
+                  disabled={busy}
+                  onClick={() => setQcOpen(true)}
+                >
+                  Ghi nhận kiểm tra chất lượng
+                </Button>
+              )}
+              {selected.status === "in-progress" &&
+                selected.qcStatus === "passed" && (
+                  <Button
+                    color="success"
+                    disabled={busy}
+                    onClick={() => setCompleteOpen(true)}
+                  >
+                    Hoàn thành lệnh
+                  </Button>
+                )}
+              {selected.qcStatus === "quality-hold" &&
+                (
+                  [
+                    ["accept", "Chấp nhận"],
+                    ["rework", "Làm lại"],
+                    ["scrap", "Huỷ bỏ sản phẩm"],
+                  ] as [HoldDisposition, string][]
+                ).map(([value, label]) => (
+                  <Button
+                    key={value}
+                    color={value === "scrap" ? "danger" : "warning"}
+                    outline
+                    disabled={busy}
+                    onClick={() =>
+                      void act(
+                        () => resolveHold(orgId, selected.id, value),
+                        `Đã xử lý giữ chất lượng: ${label}.`
+                      )
+                    }
+                  >
+                    {label}
+                  </Button>
+                ))}
+              {selected.status !== "completed" &&
+                selected.status !== "cancelled" && (
+                  <Button
+                    color="danger"
+                    outline
+                    disabled={busy}
+                    onClick={() =>
+                      void act(
+                        () => cancelOrder(orgId, selected.id),
+                        "Đã huỷ lệnh sản xuất."
+                      )
+                    }
+                  >
+                    Huỷ lệnh
+                  </Button>
+                )}
+            </div>
+          </React.Fragment>
+        )}
+      </DetailModal>
+
+      <CrudFormModal
+        isOpen={qcOpen && !!selected}
+        title="Ghi nhận kiểm tra chất lượng"
+        fields={[
+          {
+            name: "criteria",
+            label: "Tiêu chí kiểm tra",
+            type: "textarea",
+            required: true,
+            placeholder: "Ngoại quan:đạt",
+            helpText:
+              "Mỗi dòng một tiêu chí theo dạng Tên:đạt hoặc Tên:không đạt.",
+            validate: v =>
+              v
+                .split("\n")
+                .filter(l => l.trim())
+                .every(l => /^.+:(đạt|không đạt)$/i.test(l.trim()))
+                ? null
+                : "Mỗi dòng cần dạng Tên:đạt hoặc Tên:không đạt.",
+          },
+          {
+            name: "checkedBy",
+            label: "Người kiểm tra",
+            placeholder: "Tên nhân viên kiểm tra",
+          },
+        ]}
+        initialValues={{
+          criteria: "Ngoại quan:đạt\nTrọng lượng:đạt",
+          checkedBy: "",
+        }}
+        submitLabel="Ghi nhận"
+        onClose={() => setQcOpen(false)}
+        onSubmit={async values => {
+          if (!selected) return;
+          const updated = await recordQc(orgId, selected.id, {
+            criteria: str(values.criteria)
+              .split("\n")
+              .map(l => l.trim())
+              .filter(Boolean)
+              .map(l => {
+                const [name, result] = l.split(":");
+                return {
+                  name: (name ?? "").trim(),
+                  result: /không/i.test(result ?? "")
+                    ? ("fail" as const)
+                    : ("pass" as const),
+                };
+              }),
+            checkedBy: str(values.checkedBy) || undefined,
+          });
+          setSelected(updated);
+          notifySuccess("Đã ghi nhận kết quả kiểm tra chất lượng.");
+          await load();
+        }}
+      />
+      <CrudFormModal
+        isOpen={completeOpen && !!selected}
+        title="Hoàn thành lệnh sản xuất"
+        fields={[
+          {
+            name: "producedQuantity",
+            label: "Số lượng thực tế sản xuất",
+            type: "number",
+            required: true,
+            min: 0,
+            step: "1",
+            helpText: selected
+              ? `Kế hoạch: ${fmtNum(selected.plannedQuantity)}`
+              : undefined,
+          },
+        ]}
+        initialValues={{
+          producedQuantity: selected ? String(selected.plannedQuantity) : "",
+        }}
+        submitLabel="Hoàn thành"
+        onClose={() => setCompleteOpen(false)}
+        onSubmit={async values => {
+          if (!selected) return;
+          const updated = await completeOrder(
+            orgId,
+            selected.id,
+            num(values.producedQuantity)
+          );
+          setSelected(updated);
+          notifySuccess("Đã hoàn thành lệnh, thành phẩm đã nhập kho.");
+          await load();
+        }}
+      />
     </React.Fragment>
   );
 };
 
 const BomsView = () => {
   const orgId = useOrgId(manufacturingOrgId);
-  const [page, setPage] = useState<PageResult<Bom> | null>(null);
-  const [pageNum, setPageNum] = useState(1);
+  const [boms, setBoms] = useState<Bom[]>([]);
+  const [total, setTotal] = useState(0);
+  const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
-  const [success, setSuccess] = useState<string | null>(null);
-  const [busy, setBusy] = useState(false);
-  const [form, setForm] = useState({ productSku: "", lines: "CA-THU-RAW:0.6" });
+  const { search, pageNum, setPageNum, onSearchChange, q } = useSearchPage();
+  const [editing, setEditing] = useState<Bom | null>(null);
+  const [formOpen, setFormOpen] = useState(false);
+  const [selected, setSelected] = useState<Bom | null>(null);
 
   const load = useCallback(async () => {
-    if (!orgId) return;
-    setError(null);
+    setLoading(true);
     try {
-      setPage(await listBoms(orgId, {}, pageNum, 20));
+      const page = await listBoms(orgId, {}, 1, 200);
+      setBoms(newest(page.items));
+      setTotal(page.total);
+      setError(null);
     } catch (e) {
-      setError(errText(e));
+      setError(errText(e, "Không tải được định mức nguyên liệu."));
+    } finally {
+      setLoading(false);
     }
-  }, [orgId, pageNum]);
-
+  }, [orgId]);
   useEffect(() => {
     void load();
   }, [load]);
 
-  const submit = async () => {
-    if (!orgId || !form.productSku) {
-      setError("Cần nhập SKU sản phẩm.");
-      return;
-    }
-    const lines = form.lines
-      .split("\n")
-      .map(l => l.trim())
-      .filter(Boolean)
-      .map(l => {
-        const [sku, quantity] = l.split(":");
-        return { sku: (sku ?? "").trim(), quantity: Number(quantity ?? 0) };
-      });
-    setBusy(true);
-    setError(null);
-    setSuccess(null);
-    try {
-      await upsertBom(orgId, form.productSku, lines);
-      setSuccess(`Đã lưu BOM cho ${form.productSku}.`);
-      await load();
-    } catch (e) {
-      setError(errText(e));
-    } finally {
-      setBusy(false);
-    }
-  };
+  const filtered = boms.filter(b =>
+    matches(q, b.productSku, b.lines.map(l => l.sku).join(" "))
+  );
 
   return (
     <React.Fragment>
-      {error && <ErrorNotice error={error} />}
-      {success && <SuccessNotice message={success} />}
-      <Row>
-        <Col xl={7}>
-          <Card>
-            <CardBody>
-              <h5 className="card-title mb-3">Định mức sản xuất (BOM)</h5>
-              {!page ? (
-                <Spinner size="sm" />
-              ) : (
-                <React.Fragment>
-                  <div className="table-responsive">
-                    <Table className="align-middle mb-0" hover>
-                      <thead>
-                        <tr>
-                          <th>Sản phẩm</th>
-                          <th>Nguyên liệu cho 1 thành phẩm</th>
-                          <th>Trạng thái</th>
-                          <th></th>
-                        </tr>
-                      </thead>
-                      <tbody>
-                        {page.items.map(b => (
-                          <tr key={b.id}>
-                            <td className="fw-medium">{b.productSku}</td>
-                            <td>
-                              {b.lines.map(l => `${l.sku} ×${l.quantity}`).join(", ")}
-                            </td>
-                            <td>
-                              <Badge color={b.active ? "success" : "secondary"}>
-                                {b.active ? "Đang dùng" : "Ngừng dùng"}
-                              </Badge>
-                            </td>
-                            <td>
-                              <Button
-                                size="sm"
-                                color="primary"
-                                outline
-                                onClick={() =>
-                                  setForm({
-                                    productSku: b.productSku,
-                                    lines: b.lines
-                                      .map(l => `${l.sku}:${l.quantity}`)
-                                      .join("\n"),
-                                  })
-                                }
-                              >
-                                Sửa
-                              </Button>
-                            </td>
-                          </tr>
-                        ))}
-                        {page.items.length === 0 && (
-                          <tr>
-                            <td colSpan={4} className="text-muted">
-                              Chưa có BOM nào.
-                            </td>
-                          </tr>
-                        )}
-                      </tbody>
-                    </Table>
-                  </div>
-                  <Pager page={page} onChange={setPageNum} />
-                </React.Fragment>
-              )}
-            </CardBody>
-          </Card>
-        </Col>
-        <Col xl={5}>
-          <Card>
-            <CardBody>
-              <h5 className="card-title mb-3">Tạo / cập nhật BOM</h5>
-              <FormGroup>
-                <Label>SKU sản phẩm</Label>
-                <Input
-                  value={form.productSku}
-                  onChange={e => setForm({ ...form, productSku: e.target.value })}
-                  placeholder="VD: CHA-CA-500G"
-                />
-              </FormGroup>
-              <FormGroup>
-                <Label>Dòng nguyên liệu (mỗi dòng: SKU:số lượng)</Label>
-                <Input
-                  type="textarea"
-                  rows={4}
-                  value={form.lines}
-                  onChange={e => setForm({ ...form, lines: e.target.value })}
-                />
-              </FormGroup>
-              <Button color="primary" disabled={busy} onClick={() => void submit()}>
-                Lưu BOM
-              </Button>
-              <p className="text-muted fs-12 mt-3 mb-0">
-                Mỗi sản phẩm có một BOM đang hiệu lực; lưu lại cùng SKU sẽ thay
-                thế định mức cũ (upsert).
-              </p>
-            </CardBody>
-          </Card>
-        </Col>
-      </Row>
+      <ErrorNotice error={error} />
+      <KpiRow
+        items={[
+          {
+            label: "Tổng định mức",
+            value: fmtNum(total),
+            icon: "ri-list-settings-line",
+            color: "primary",
+          },
+          {
+            label: "Đang dùng",
+            value: fmtNum(boms.filter(b => b.active).length),
+            icon: "ri-check-line",
+            color: "success",
+          },
+          {
+            label: "Dòng nguyên liệu",
+            value: fmtNum(boms.reduce((s, b) => s + b.lines.length, 0)),
+            icon: "ri-stack-line",
+            color: "info",
+          },
+          {
+            label: "Cập nhật gần nhất",
+            value: boms[0] ? fmtTime(boms[0].updatedAt) : "—",
+            icon: "ri-time-line",
+            color: "warning",
+          },
+        ]}
+      />
+      <CrudDataTable<Bom>
+        title="Định mức nguyên liệu"
+        columns={[
+          {
+            key: "sku",
+            header: "Sản phẩm",
+            render: b => <span className="fw-medium">{b.productSku}</span>,
+          },
+          {
+            key: "lines",
+            header: "Nguyên liệu cho 1 thành phẩm",
+            render: b =>
+              b.lines.map(l => `${l.sku} ×${fmtNum(l.quantity)}`).join(", "),
+          },
+          {
+            key: "active",
+            header: "Trạng thái",
+            render: b => (
+              <StatusBadge color={b.active ? "success" : "secondary"}>
+                {b.active ? "Đang dùng" : "Ngừng dùng"}
+              </StatusBadge>
+            ),
+          },
+          {
+            key: "updated",
+            header: "Cập nhật",
+            render: b => fmtTime(b.updatedAt),
+          },
+          {
+            key: "actions",
+            header: "",
+            render: b => (
+              <CrudRowActions
+                actions={[
+                  {
+                    label: "Xem chi tiết",
+                    icon: "ri-eye-line",
+                    onClick: () => setSelected(b),
+                  },
+                  {
+                    label: "Sửa định mức",
+                    icon: "ri-pencil-line",
+                    onClick: () => {
+                      setEditing(b);
+                      setFormOpen(true);
+                    },
+                  },
+                ]}
+              />
+            ),
+          },
+        ]}
+        rows={pageSlice(filtered, pageNum)}
+        rowKey={b => b.id}
+        loading={loading}
+        total={filtered.length}
+        page={pageNum}
+        pageSize={PAGE_SIZE}
+        onPageChange={setPageNum}
+        searchValue={search}
+        onSearchChange={onSearchChange}
+        searchPlaceholder="Tìm sản phẩm, nguyên liệu…"
+        onAdd={() => {
+          setEditing(null);
+          setFormOpen(true);
+        }}
+        addLabel="Thêm định mức"
+        emptyTitle="Chưa có định mức nguyên liệu"
+        emptyHint="Thêm định mức để tạo được lệnh sản xuất."
+        onRowClick={setSelected}
+      />
+      <CrudFormModal
+        isOpen={formOpen}
+        title={
+          editing
+            ? `Sửa định mức ${editing.productSku}`
+            : "Thêm định mức nguyên liệu"
+        }
+        fields={[
+          {
+            name: "productSku",
+            label: "Mã sản phẩm",
+            required: true,
+            placeholder: "CHA-CA-500G",
+            disabled: !!editing,
+            pattern: CODE_RE,
+            patternMessage: "Mã sản phẩm chỉ gồm chữ, số và dấu - _ . /",
+            helpText: editing
+              ? undefined
+              : "Mỗi sản phẩm có một định mức đang hiệu lực.",
+          },
+          linesField,
+        ]}
+        initialValues={{
+          productSku: editing?.productSku ?? "",
+          lines: editing
+            ? editing.lines.map(l => `${l.sku}:${l.quantity}`).join("\n")
+            : "",
+        }}
+        submitLabel="Lưu định mức"
+        onClose={() => setFormOpen(false)}
+        onSubmit={async values => {
+          const lines = parseLines(str(values.lines));
+          if (!lines) throw new Error("Dòng nguyên liệu chưa đúng định dạng.");
+          await upsertBom(orgId, str(values.productSku).toUpperCase(), lines);
+          notifySuccess("Đã lưu định mức nguyên liệu.");
+          await load();
+        }}
+      />
+      <DetailModal
+        title={selected ? `Định mức ${selected.productSku}` : null}
+        onClose={() => setSelected(null)}
+        rows={
+          selected
+            ? [
+                ["Sản phẩm", selected.productSku],
+                ["Trạng thái", selected.active ? "Đang dùng" : "Ngừng dùng"],
+                ["Cập nhật", fmtTime(selected.updatedAt)],
+                ["Số dòng nguyên liệu", fmtNum(selected.lines.length)],
+              ]
+            : []
+        }
+      >
+        {selected && (
+          <ul className="mt-2">
+            {selected.lines.map(l => (
+              <li key={l.sku}>
+                {l.sku} ×{fmtNum(l.quantity)} cho 1 thành phẩm
+              </li>
+            ))}
+          </ul>
+        )}
+      </DetailModal>
     </React.Fragment>
   );
 };
 
 const ManufacturingSection = ({ section }: { section: string }) => {
   const titles: Record<string, string> = {
-    orders: "Lệnh sản xuất & QC",
-    boms: "Định mức sản xuất (BOM)",
+    orders: "Lệnh sản xuất & chất lượng",
+    boms: "Định mức nguyên liệu",
   };
   return (
     <div className="page-content">
       <div className="container-fluid">
+        <CrudToastContainer />
         <BreadCrumb
           title={titles[section] ?? "Sản xuất & chất lượng"}
-          pageTitle="Ngành · Sản xuất & QC"
+          pageTitle="Sản xuất & chất lượng"
         />
         {section === "orders" && <OrdersView />}
         {section === "boms" && <BomsView />}

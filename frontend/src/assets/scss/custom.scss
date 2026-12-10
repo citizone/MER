@@ -55,3 +55,21 @@ html.mer-font-xlarge {
   font-size: 125%;
   --vz-font-base: 1.25rem;
 }
+
+// ─────────────────────────────────────────────────────────────────────────────
+// Sprint 2 — professional Velzon dark sidebar by default.
+// The layout default is already data-sidebar="dark" (slices/layouts
+// reducer), but the default theme paints the dark sidebar with
+// --vz-primary, which MER brand tokens set to coffee brown — clashing
+// with the template's periwinkle menu text designed for Velzon navy.
+// Restore the template's own dark-sidebar navy (#405189, the Velzon
+// primary the dark menu palette was designed for) for the default
+// theme only; brand primary stays brown everywhere else, and users
+// can still pick another sidebar style in the theme customizer.
+// ─────────────────────────────────────────────────────────────────────────────
+[data-theme="default"][data-sidebar="dark"] {
+  --vz-vertical-menu-bg: #405189;
+  --vz-vertical-menu-border: #405189;
+  --vz-twocolumn-menu-iconview-bg: #3a4878;
+  --vz-sidebar-user-name-sub-text: #aab6d3;
+}

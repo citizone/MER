@@ -2,10 +2,12 @@ import { userFacingErrorText, type PageResult } from "./api";
 import { getDefaultOrgId } from "./auth";
 import { getOverview, type ExecutiveOverview } from "./executive";
 import {
+  getSalesTimeSeries,
   listAlertInstances,
   listMetrics,
   type AlertInstance,
   type MetricSnapshot,
+  type SalesTimeSeries,
 } from "./reporting";
 import { getKpiValue, listKpis, type KpiValue } from "./bi";
 import { listOrders, type PosOrder } from "./pos";
@@ -24,11 +26,12 @@ import { seriesWindowStart } from "./dashboardSeries";
 //     30-day window totals);
 //   * reporting-alerts metric snapshots (30-day window) + open alerts;
 //   * bi-budgeting KPI values for the tenant's KPI dictionary;
-//   * pos-sales orders (newest first) — recent-orders table, and the
-//     14-day revenue/orders chart + top products aggregated client-side
-//     in dashboardSeries.ts because reporting has no read-only
-//     time-series endpoint (by-day breakdown exists only inside a
-//     report run, which writes state — see dashboardSeries.ts);
+//   * reporting read-only sales time-series (GET
+//     /reporting/metrics/time-series) — the 14-day revenue/orders
+//     chart, computed server-side from POS orders with the same
+//     returned-order rule as the sales metrics, writing nothing;
+//   * pos-sales orders (newest first) — recent-orders table and top
+//     products aggregated client-side in dashboardSeries.ts;
 //   * catalog-inventory balances for the low-stock list.
 // Every widget gets its own result so one failing source shows its own
 // Vietnamese error instead of blanking the page or faking a number.
@@ -64,6 +67,7 @@ export interface DashboardBalances {
 
 export interface DashboardData {
   overview: WidgetResult<ExecutiveOverview>;
+  series: WidgetResult<SalesTimeSeries>;
   metrics: WidgetResult<MetricSnapshot[]>;
   alerts: WidgetResult<PageResult<AlertInstance>>;
   kpis: WidgetResult<{ key: string; name: string; value: KpiValue }[]>;
@@ -148,10 +152,13 @@ async function loadKpis(
 }
 
 export async function loadDashboard(orgId: string): Promise<DashboardData> {
-  const [overview, metrics, alerts, kpis, orders, balances] =
+  const [overview, series, metrics, alerts, kpis, orders, balances] =
     await Promise.all([
       capture("Không tải được số liệu tổng quan điều hành.", () =>
         getOverview(orgId)
+      ),
+      capture("Không tải được biểu đồ doanh thu theo ngày.", () =>
+        getSalesTimeSeries(orgId, DASHBOARD_CHART_DAYS)
       ),
       capture("Không tải được chỉ số báo cáo.", () => listMetrics(orgId)),
       capture("Không tải được cảnh báo đang mở.", () =>
@@ -161,7 +168,7 @@ export async function loadDashboard(orgId: string): Promise<DashboardData> {
       capture("Không tải được đơn hàng POS.", () => loadOrders(orgId)),
       capture("Không tải được tồn kho.", () => loadBalances(orgId)),
     ]);
-  return { overview, metrics, alerts, kpis, orders, balances };
+  return { overview, series, metrics, alerts, kpis, orders, balances };
 }
 
 // ── Backwards-compatible aggregate (pre-rebuild shape) ──────────────────────

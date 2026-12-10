@@ -1,10 +1,12 @@
 import {
 	Body,
 	Controller,
+	Delete,
 	Get,
 	Inject,
 	Param,
 	ParseUUIDPipe,
+	Patch,
 	Post,
 	Put,
 	Query,
@@ -56,6 +58,25 @@ export class AdvancedWarehouseController {
 		return { data: this.warehouse.getZone(orgId, zoneId) };
 	}
 
+	@Patch("zones/:zoneId")
+	@SetMetadata(ADVANCED_WAREHOUSE_PERMISSION, "advanced-warehouse.manage")
+	async updateZone(
+		@Param("orgId", new ParseUUIDPipe()) orgId: string,
+		@Param("zoneId", new ParseUUIDPipe()) zoneId: string,
+		@Body() body: { code?: string; name?: string },
+	) {
+		return { data: this.warehouse.updateZone(orgId, zoneId, body ?? {}) };
+	}
+
+	@Delete("zones/:zoneId")
+	@SetMetadata(ADVANCED_WAREHOUSE_PERMISSION, "advanced-warehouse.manage")
+	async deleteZone(
+		@Param("orgId", new ParseUUIDPipe()) orgId: string,
+		@Param("zoneId", new ParseUUIDPipe()) zoneId: string,
+	) {
+		return { data: this.warehouse.deleteZone(orgId, zoneId) };
+	}
+
 	@Post("bins")
 	@SetMetadata(ADVANCED_WAREHOUSE_PERMISSION, "advanced-warehouse.manage")
 	async createBin(
@@ -84,6 +105,25 @@ export class AdvancedWarehouseController {
 		@Param("binId", new ParseUUIDPipe()) binId: string,
 	) {
 		return { data: this.warehouse.getBin(orgId, binId) };
+	}
+
+	@Patch("bins/:binId")
+	@SetMetadata(ADVANCED_WAREHOUSE_PERMISSION, "advanced-warehouse.manage")
+	async updateBin(
+		@Param("orgId", new ParseUUIDPipe()) orgId: string,
+		@Param("binId", new ParseUUIDPipe()) binId: string,
+		@Body() body: { code?: string; zoneId?: string },
+	) {
+		return { data: this.warehouse.updateBin(orgId, binId, body ?? {}) };
+	}
+
+	@Delete("bins/:binId")
+	@SetMetadata(ADVANCED_WAREHOUSE_PERMISSION, "advanced-warehouse.manage")
+	async deleteBin(
+		@Param("orgId", new ParseUUIDPipe()) orgId: string,
+		@Param("binId", new ParseUUIDPipe()) binId: string,
+	) {
+		return { data: this.warehouse.deleteBin(orgId, binId) };
 	}
 
 	@Put("assignments")
@@ -270,31 +310,53 @@ export class AdvancedWarehouseController {
 
 	@Post("pick-waves")
 	@SetMetadata(ADVANCED_WAREHOUSE_PERMISSION, "advanced-warehouse.manage")
-	async createPickWave(@Param("orgId", new ParseUUIDPipe()) orgId: string,
-		@Body() body: { warehouseId: string; taskIds?: string[] }) {
+	async createPickWave(
+		@Param("orgId", new ParseUUIDPipe()) orgId: string,
+		@Body() body: { warehouseId: string; taskIds?: string[] },
+	) {
 		return { data: this.warehouse.createPickWave(orgId, body) };
 	}
 
 	@Post("pick-waves/:waveId/scan")
 	@SetMetadata(ADVANCED_WAREHOUSE_PERMISSION, "advanced-warehouse.manage")
-	async scanPickWave(@Param("orgId", new ParseUUIDPipe()) orgId: string,
+	async scanPickWave(
+		@Param("orgId", new ParseUUIDPipe()) orgId: string,
 		@Param("waveId", new ParseUUIDPipe()) waveId: string,
-		@Body() body: { scannedCode: string; actorId?: string }) {
-		return { data: this.warehouse.scanPickWave(orgId, waveId, body, { actorId: body.actorId }) };
+		@Body() body: { scannedCode: string; actorId?: string },
+	) {
+		return {
+			data: this.warehouse.scanPickWave(orgId, waveId, body, {
+				actorId: body.actorId,
+			}),
+		};
 	}
 
 	@Get("fefo-promotions")
 	@SetMetadata(ADVANCED_WAREHOUSE_PERMISSION, "advanced-warehouse.read")
-	async fefoPromotions(@Param("orgId", new ParseUUIDPipe()) orgId: string,
-		@Query("warehouseId") warehouseId: string, @Query("withinDays") withinDays?: string) {
-		return { data: this.warehouse.fefoPromotionSuggestions(orgId,
-			{ warehouseId, withinDays: withinDays ? Number(withinDays) : undefined }) };
+	async fefoPromotions(
+		@Param("orgId", new ParseUUIDPipe()) orgId: string,
+		@Query("warehouseId") warehouseId: string,
+		@Query("withinDays") withinDays?: string,
+	) {
+		return {
+			data: this.warehouse.fefoPromotionSuggestions(orgId, {
+				warehouseId,
+				withinDays: withinDays ? Number(withinDays) : undefined,
+			}),
+		};
 	}
 
 	@Post("cycle-counts/by-location")
 	@SetMetadata(ADVANCED_WAREHOUSE_PERMISSION, "advanced-warehouse.manage")
-	async cycleCountByLocation(@Param("orgId", new ParseUUIDPipe()) orgId: string,
-		@Body() body: { warehouseId: string; binCount?: number; actorId?: string }) {
-		return { data: this.warehouse.createCycleCountByLocation(orgId, body, { actorId: body.actorId }) };
+	async cycleCountByLocation(
+		@Param("orgId", new ParseUUIDPipe()) orgId: string,
+		@Body()
+		body: { warehouseId: string; binCount?: number; actorId?: string },
+	) {
+		return {
+			data: this.warehouse.createCycleCountByLocation(orgId, body, {
+				actorId: body.actorId,
+			}),
+		};
 	}
 }

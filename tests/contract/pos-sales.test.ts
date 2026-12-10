@@ -241,7 +241,10 @@ test("POS-UP26: split tenders must sum to the total and close reconciles per met
 		{ method: "cash", amount: 60_000 },
 		{ method: "card", amount: 50_000 },
 	]);
-	assert.equal(pos.findOrderByClientOrderId(TENANT_A, "client-1")?.id, order.id);
+	assert.equal(
+		pos.findOrderByClientOrderId(TENANT_A, "client-1")?.id,
+		order.id,
+	);
 	throwsCode(
 		() =>
 			pos.recordCompletedOrder(TENANT_A, {
@@ -270,9 +273,12 @@ test("POS-UP26: split tenders must sum to the total and close reconciles per met
 test("POS-UP26: checkout replay with the same clientOrderId returns the original order without deducting stock again", async () => {
 	const audit = new AuditStore();
 	const outbox = new OutboxStore();
-	const inventory = new CatalogInventoryService(new InMemoryInventoryStore(), {
-		outbox,
-	});
+	const inventory = new CatalogInventoryService(
+		new InMemoryInventoryStore(),
+		{
+			outbox,
+		},
+	);
 	const accounting = new AccountingService(new InMemoryAccountingStore(), {
 		outbox,
 	});
@@ -319,4 +325,47 @@ test("POS-UP26: checkout replay with the same clientOrderId returns the original
 	assert.equal(pos.listOrders(TENANT_A).total, 1);
 	const balance = inventory.getBalance(TENANT_A, warehouse.id, "SKU-1");
 	assert.equal(balance.onHand, 3, "stock deducted exactly once");
+});
+
+test("admin auto-search filters orders/shifts/buy-backs newest-first", () => {
+	const pos = new PosSalesService(new InMemoryPosStore());
+	const shift = pos.openShift(TENANT_A, {
+		cashierId: "Lan-01",
+		openingCash: 0,
+	});
+	pos.openShift(TENANT_A, { cashierId: "Minh-02", openingCash: 0 });
+	const order = pos.recordCompletedOrder(TENANT_A, {
+		shiftId: shift.id,
+		customerId: "cust-9",
+		warehouseId: "wh-1",
+		lines: [
+			{
+				sku: "IP15-128",
+				name: "iPhone 15",
+				quantity: 1,
+				unitPrice: 100_000,
+			},
+		],
+		vatRate: 0.1,
+		paymentMethod: "cash",
+		correlationId: "corr-search",
+	});
+	assert.equal(pos.listOrders(TENANT_A, { search: "iphone" }).total, 1);
+	assert.equal(
+		pos.listOrders(TENANT_A, { search: "IP15" }).items[0]?.id,
+		order.id,
+	);
+	assert.equal(pos.listOrders(TENANT_A, { search: "khong-co" }).total, 0);
+	assert.equal(pos.listOrders(TENANT_A, { status: "completed" }).total, 1);
+	assert.equal(pos.listShifts(TENANT_A, { search: "lan" }).total, 1);
+	pos.createBuyBack(TENANT_A, {
+		warehouseId: "wh-1",
+		sku: "USED-IP13",
+		quantity: 1,
+		amount: 5_000_000,
+	});
+	assert.equal(pos.listBuyBacks(TENANT_A, { search: "used-ip" }).total, 1);
+	assert.equal(pos.listBuyBacks(TENANT_A, { search: "zzz" }).total, 0);
+	// Search never widens tenant scope.
+	assert.equal(pos.listOrders(TENANT_B, { search: "iphone" }).total, 0);
 });

@@ -1,1281 +1,701 @@
 "use client";
 
 import React, { useCallback, useEffect, useState } from "react";
-import {
-  Alert,
-  Badge,
-  Button,
-  Card,
-  CardBody,
-  Col,
-  FormGroup,
-  Input,
-  Label,
-  Row,
-  Spinner,
-  Table,
-} from "reactstrap";
+import { Alert, Button, Card, CardBody, Input } from "reactstrap";
 import BreadCrumb from "@/components/Common/BreadCrumb";
+import { CrudDataTable, CrudRowActions } from "@/components/mer/shared/CrudDataTable";
+import { CrudFormModal } from "@/components/mer/shared/CrudFormModal";
+import { CrudToastContainer, notifyError, notifySuccess } from "@/components/mer/shared/CrudToast";
+import { ErrorNotice, errText, fmtTime, fmtVnd } from "@/components/mer/shared";
 import {
-  ErrorNotice,
-  Pager,
-  SuccessNotice,
-  errText,
-  fmtTime,
-  fmtVnd,
-  useOrgId,
-} from "@/components/mer/shared";
-import type { PageResult } from "@/lib/mer/api";
-import {
-  cancelEInvoice,
-  createBatch,
-  createPayment,
-  createProvider,
-  createRegister,
-  draftEInvoice,
-  failPayment,
-  getEInvoiceByNumber,
-  integrationsOrgId,
-  issueEInvoice,
-  listBatches,
-  listEInvoices,
-  listPayments,
-  listProviders,
-  listRegisters,
-  reconcilePayments,
-  refundPayment,
-  replaceEInvoice,
-  retryBatch,
-  settlePayment,
-  updateProvider,
-  type CashRegister,
-  type CashRegisterBatch,
-  type EInvoice,
-  type PaymentTransaction,
-  type ProviderConfig,
-  type ReconciliationReport,
+  cancelEInvoice, createBatch, createPayment, createProvider, createRegister,
+  draftEInvoice, failPayment, getEInvoiceByNumber, integrationHealth,
+  integrationsOrgId, issueEInvoice, listBatches, listEInvoices, listPayments,
+  listProviders, listRegisters, reconcilePayments, refundPayment,
+  replaceEInvoice, retryBatch, settlePayment, updateProvider, updateRegister,
+  type CashRegister, type CashRegisterBatch, type EInvoice,
+  type PaymentTransaction, type ProviderConfig, type ReconciliationReport,
 } from "@/lib/mer/integrations";
+import {
+  CODE_RE, ConfirmModal, DetailModal, DetailRows, KpiDashboard, L, StatusPill,
+  TAX_CODE_RE, ValidatedInput, countBy, matchQuery, newestFirst, sumBy, useLang,
+  type ConfirmState, type Lang,
+} from "../documents/bizKit";
 
-// ─────────────────────────────────────────────────────────────────────────────
-// integrations-invoicing admin screens (frontend Phase 5 — completes
-// FE-09 with Phase 3's accounting + finance-receivables).
-// Submenus: payments / einvoices / cash-registers / providers.
-// ─────────────────────────────────────────────────────────────────────────────
+// Integrations & e-invoicing: payment lifecycle + statement reconciliation,
+// e-invoice draft/issue/cancel/replace, tax cash registers with
+// transmission batches, provider configuration and health summary.
+// Invoice/payment/register numbers are business codes; internal ids and
+// provider secrets are never shown.
 
-const PAYMENT_BADGE: Record<PaymentTransaction["status"], string> = {
-  pending: "secondary",
-  succeeded: "success",
-  failed: "danger",
-  refunded: "info",
+const PAY_STATUS = {
+  pending: { vi: "Chờ xử lý", en: "Pending", color: "warning" as const },
+  succeeded: { vi: "Thành công", en: "Succeeded", color: "success" as const },
+  failed: { vi: "Thất bại", en: "Failed", color: "danger" as const },
+  refunded: { vi: "Đã hoàn tiền", en: "Refunded", color: "info" as const },
+};
+const METHOD: Record<string, { vi: string; en: string }> = {
+  card: { vi: "Thẻ", en: "Card" }, qr: { vi: "Mã QR", en: "QR code" },
+  wallet: { vi: "Ví điện tử", en: "E-wallet" },
+  "bank-transfer": { vi: "Chuyển khoản", en: "Bank transfer" },
+};
+const EINVOICE_STATUS = {
+  draft: { vi: "Nháp", en: "Draft", color: "warning" as const },
+  issued: { vi: "Đã phát hành", en: "Issued", color: "success" as const },
+  cancelled: { vi: "Đã huỷ", en: "Cancelled", color: "danger" as const },
+  replaced: { vi: "Đã thay thế", en: "Replaced", color: "info" as const },
+};
+const SOURCE_TYPE: Record<string, { vi: string; en: string }> = {
+  "b2b-invoice": { vi: "Hoá đơn bán sỉ", en: "Wholesale invoice" },
+  "pos-order": { vi: "Đơn bán tại quầy", en: "POS order" },
+  "finance-document": { vi: "Chứng từ tài chính", en: "Finance document" },
+};
+const REGISTER_STATUS = {
+  active: { vi: "Đang hoạt động", en: "Active", color: "success" as const },
+  inactive: { vi: "Ngừng hoạt động", en: "Inactive", color: "secondary" as const },
+  transmitted: { vi: "Đã truyền thuế", en: "Transmitted", color: "success" as const },
+  failed: { vi: "Truyền thất bại", en: "Transmission failed", color: "danger" as const },
 };
 
-const PAYMENT_LABEL: Record<PaymentTransaction["status"], string> = {
-  pending: "Đang chờ",
-  succeeded: "Thành công",
-  failed: "Thất bại",
-  refunded: "Đã hoàn tiền",
-};
-
-const PaymentsView = () => {
-  const orgId = useOrgId(integrationsOrgId);
-  const [status, setStatus] = useState("");
-  const [page, setPage] = useState<PageResult<PaymentTransaction> | null>(null);
-  const [pageNum, setPageNum] = useState(1);
-  const [error, setError] = useState<string | null>(null);
-  const [success, setSuccess] = useState<string | null>(null);
-  const [busy, setBusy] = useState(false);
-  const [refunds, setRefunds] = useState<Record<string, string>>({});
-  const [form, setForm] = useState({
-    provider: "vnpay",
-    method: "qr",
-    amount: "",
-    providerReference: "",
-    referenceId: "",
-  });
-  const [recon, setRecon] = useState({ provider: "vnpay", lines: "" });
-  const [report, setReport] = useState<ReconciliationReport | null>(null);
-
-  const load = useCallback(async () => {
-    if (!orgId) return;
-    setError(null);
-    try {
-      setPage(
-        await listPayments(
-          orgId,
-          { status: (status || undefined) as PaymentTransaction["status"] | undefined },
-          pageNum,
-          20
-        )
-      );
-    } catch (e) {
-      setError(errText(e));
-    }
-  }, [orgId, status, pageNum]);
-
-  useEffect(() => {
-    void load();
-  }, [load]);
-
-  const act = async (fn: () => Promise<unknown>, message: string) => {
-    setBusy(true);
-    setError(null);
-    setSuccess(null);
-    try {
-      await fn();
-      setSuccess(message);
-      await load();
-    } catch (e) {
-      setError(errText(e));
-    } finally {
-      setBusy(false);
-    }
-  };
-
-  const runReconcile = async () => {
-    if (!orgId) return;
-    const lines = recon.lines
-      .split("\n")
-      .map(l => l.trim())
-      .filter(Boolean)
-      .map(l => {
-        const [providerReference, amount] = l.split(":");
-        return {
-          providerReference: (providerReference ?? "").trim(),
-          amount: Number(amount ?? 0),
-        };
-      });
-    setBusy(true);
-    setError(null);
-    try {
-      setReport(await reconcilePayments(orgId, { provider: recon.provider, lines }));
-    } catch (e) {
-      setError(errText(e));
-    } finally {
-      setBusy(false);
-    }
-  };
-
-  return (
-    <React.Fragment>
-      {error && <ErrorNotice error={error} />}
-      {success && <SuccessNotice message={success} />}
-      <Row>
-        <Col xl={7}>
-          <Card>
-            <CardBody>
-              <div className="d-flex align-items-center gap-2 mb-3">
-                <h5 className="card-title mb-0 flex-grow-1">Giao dịch thanh toán</h5>
-                <Input
-                  type="select"
-                  bsSize="sm"
-                  style={{ width: 160 }}
-                  value={status}
-                  onChange={e => {
-                    setStatus(e.target.value);
-                    setPageNum(1);
-                  }}
-                >
-                  <option value="">Mọi trạng thái</option>
-                  {Object.entries(PAYMENT_LABEL).map(([value, label]) => (
-                    <option key={value} value={value}>
-                      {label}
-                    </option>
-                  ))}
-                </Input>
-              </div>
-              {!page ? (
-                <Spinner size="sm" />
-              ) : (
-                <React.Fragment>
-                  <div className="table-responsive">
-                    <Table className="align-middle mb-0" hover>
-                      <thead>
-                        <tr>
-                          <th>Số GD</th>
-                          <th>Cổng / phương thức</th>
-                          <th>Số tiền</th>
-                          <th>Tham chiếu cổng</th>
-                          <th>Trạng thái</th>
-                          <th style={{ width: 280 }}>Thao tác</th>
-                        </tr>
-                      </thead>
-                      <tbody>
-                        {page.items.map(p => (
-                          <tr key={p.id}>
-                            <td className="fw-medium">{p.number}</td>
-                            <td>
-                              {p.provider} · {p.method}
-                              {p.referenceId && (
-                                <div className="text-muted fs-11">
-                                  {p.referenceType ?? "đơn"}: {p.referenceId}
-                                </div>
-                              )}
-                            </td>
-                            <td>
-                              {fmtVnd(p.amount)}
-                              {p.refundedAmount > 0 && (
-                                <div className="text-info fs-11">
-                                  Đã hoàn {fmtVnd(p.refundedAmount)}
-                                </div>
-                              )}
-                            </td>
-                            <td className="font-monospace fs-12">{p.providerReference}</td>
-                            <td>
-                              <Badge color={PAYMENT_BADGE[p.status]}>
-                                {PAYMENT_LABEL[p.status]}
-                              </Badge>
-                              {p.failureReason && (
-                                <div className="text-danger fs-11">{p.failureReason}</div>
-                              )}
-                            </td>
-                            <td>
-                              <div className="d-flex flex-wrap gap-1 align-items-center">
-                                {p.status === "pending" && (
-                                  <React.Fragment>
-                                    <Button
-                                      size="sm"
-                                      color="success"
-                                      outline
-                                      disabled={busy}
-                                      onClick={() =>
-                                        void act(
-                                          () => settlePayment(orgId!, p.id),
-                                          `Giao dịch ${p.number} đã quyết toán.`
-                                        )
-                                      }
-                                    >
-                                      Quyết toán
-                                    </Button>
-                                    <Button
-                                      size="sm"
-                                      color="danger"
-                                      outline
-                                      disabled={busy}
-                                      onClick={() =>
-                                        void act(
-                                          () =>
-                                            failPayment(
-                                              orgId!,
-                                              p.id,
-                                              "Cổng từ chối giao dịch"
-                                            ),
-                                          `Đã đánh dấu thất bại: ${p.number}.`
-                                        )
-                                      }
-                                    >
-                                      Báo lỗi
-                                    </Button>
-                                  </React.Fragment>
-                                )}
-                                {p.status === "succeeded" && (
-                                  <React.Fragment>
-                                    <Input
-                                      type="number"
-                                      bsSize="sm"
-                                      style={{ width: 120 }}
-                                      placeholder="Số tiền hoàn"
-                                      value={refunds[p.id] ?? ""}
-                                      onChange={e =>
-                                        setRefunds({ ...refunds, [p.id]: e.target.value })
-                                      }
-                                    />
-                                    <Button
-                                      size="sm"
-                                      color="info"
-                                      outline
-                                      disabled={busy}
-                                      onClick={() =>
-                                        void act(
-                                          () =>
-                                            refundPayment(
-                                              orgId!,
-                                              p.id,
-                                              Number(refunds[p.id] ?? 0)
-                                            ),
-                                          `Đã hoàn tiền cho giao dịch ${p.number}.`
-                                        )
-                                      }
-                                    >
-                                      Hoàn tiền
-                                    </Button>
-                                  </React.Fragment>
-                                )}
-                              </div>
-                            </td>
-                          </tr>
-                        ))}
-                        {page.items.length === 0 && (
-                          <tr>
-                            <td colSpan={6} className="text-muted">
-                              Chưa có giao dịch nào.
-                            </td>
-                          </tr>
-                        )}
-                      </tbody>
-                    </Table>
-                  </div>
-                  <Pager page={page} onChange={setPageNum} />
-                </React.Fragment>
-              )}
-            </CardBody>
-          </Card>
-        </Col>
-        <Col xl={5}>
-          <Card>
-            <CardBody>
-              <h5 className="card-title mb-3">Ghi giao dịch mới (từ cổng)</h5>
-              <Row>
-                <Col md={6}>
-                  <FormGroup>
-                    <Label>Cổng</Label>
-                    <Input
-                      value={form.provider}
-                      onChange={e => setForm({ ...form, provider: e.target.value })}
-                    />
-                  </FormGroup>
-                </Col>
-                <Col md={6}>
-                  <FormGroup>
-                    <Label>Phương thức</Label>
-                    <Input
-                      type="select"
-                      value={form.method}
-                      onChange={e => setForm({ ...form, method: e.target.value })}
-                    >
-                      <option value="card">Thẻ</option>
-                      <option value="qr">QR</option>
-                      <option value="wallet">Ví điện tử</option>
-                      <option value="bank-transfer">Chuyển khoản</option>
-                    </Input>
-                  </FormGroup>
-                </Col>
-              </Row>
-              <FormGroup>
-                <Label>Số tiền (VNĐ)</Label>
-                <Input
-                  type="number"
-                  value={form.amount}
-                  onChange={e => setForm({ ...form, amount: e.target.value })}
-                />
-              </FormGroup>
-              <FormGroup>
-                <Label>Mã tham chiếu của cổng</Label>
-                <Input
-                  value={form.providerReference}
-                  onChange={e =>
-                    setForm({ ...form, providerReference: e.target.value })
-                  }
-                />
-              </FormGroup>
-              <FormGroup>
-                <Label>Mã đơn liên quan (tuỳ chọn)</Label>
-                <Input
-                  value={form.referenceId}
-                  onChange={e => setForm({ ...form, referenceId: e.target.value })}
-                />
-              </FormGroup>
-              <Button
-                color="primary"
-                disabled={busy}
-                onClick={() =>
-                  void act(
-                    () =>
-                      createPayment(orgId!, {
-                        provider: form.provider,
-                        method: form.method as PaymentTransaction["method"],
-                        amount: Number(form.amount),
-                        providerReference: form.providerReference,
-                        referenceType: form.referenceId ? "pos-order" : undefined,
-                        referenceId: form.referenceId || undefined,
-                      }),
-                    "Đã ghi giao dịch (trạng thái đang chờ quyết toán)."
-                  )
-                }
-              >
-                Ghi giao dịch
-              </Button>
-            </CardBody>
-          </Card>
-          <Card>
-            <CardBody>
-              <h5 className="card-title mb-3">Đối soát sao kê cổng</h5>
-              <FormGroup>
-                <Label>Cổng</Label>
-                <Input
-                  value={recon.provider}
-                  onChange={e => setRecon({ ...recon, provider: e.target.value })}
-                />
-              </FormGroup>
-              <FormGroup>
-                <Label>Dòng sao kê (mỗi dòng: mã tham chiếu:số tiền)</Label>
-                <Input
-                  type="textarea"
-                  rows={4}
-                  value={recon.lines}
-                  onChange={e => setRecon({ ...recon, lines: e.target.value })}
-                  placeholder="VNP-1412009912:2590000"
-                />
-              </FormGroup>
-              <Button color="primary" disabled={busy} onClick={() => void runReconcile()}>
-                Đối soát
-              </Button>
-              {report && (
-                <div className="mt-3 fs-13">
-                  <p className="mb-1">
-                    Khớp: <strong>{report.matched}</strong> · Có ở sao kê, thiếu ở
-                    hệ thống: <strong>{report.missingInSystem.length}</strong> · Có
-                    ở hệ thống, thiếu ở sao kê:{" "}
-                    <strong>{report.missingAtProvider.length}</strong> · Lệch số
-                    tiền: <strong>{report.amountMismatches.length}</strong>
-                  </p>
-                  {report.amountMismatches.map(m => (
-                    <p key={m.providerReference} className="text-danger mb-1">
-                      {m.providerReference}: hệ thống {fmtVnd(m.systemAmount)} ≠
-                      cổng {fmtVnd(m.providerAmount)}
-                    </p>
-                  ))}
-                  <p className="text-muted fs-12 mb-0">
-                    Đối soát chỉ báo cáo chênh lệch — không tự ghi bút toán điều
-                    chỉnh; kế toán xử lý thủ công theo báo cáo này.
-                  </p>
-                </div>
-              )}
-            </CardBody>
-          </Card>
-        </Col>
-      </Row>
-    </React.Fragment>
-  );
-};
-
-const EINVOICE_BADGE: Record<EInvoice["status"], string> = {
-  draft: "secondary",
-  issued: "success",
-  cancelled: "dark",
-  replaced: "info",
-};
-
-const EINVOICE_LABEL: Record<EInvoice["status"], string> = {
-  draft: "Nháp",
-  issued: "Đã phát hành",
-  cancelled: "Đã huỷ",
-  replaced: "Đã bị thay thế",
-};
-
-const EInvoicesView = () => {
-  const orgId = useOrgId(integrationsOrgId);
-  const [status, setStatus] = useState("");
-  const [page, setPage] = useState<PageResult<EInvoice> | null>(null);
-  const [pageNum, setPageNum] = useState(1);
-  const [error, setError] = useState<string | null>(null);
-  const [success, setSuccess] = useState<string | null>(null);
-  const [busy, setBusy] = useState(false);
-  const [form, setForm] = useState({
-    sourceType: "pos-order",
-    sourceId: "",
-    buyerName: "",
-    buyerTaxCode: "",
-    subtotal: "",
-    vatAmount: "",
-  });
-  const [lookupNumber, setLookupNumber] = useState("");
-  const [lookedUp, setLookedUp] = useState<EInvoice | null>(null);
-
-  const load = useCallback(async () => {
-    if (!orgId) return;
-    setError(null);
-    try {
-      setPage(
-        await listEInvoices(
-          orgId,
-          { status: (status || undefined) as EInvoice["status"] | undefined },
-          pageNum,
-          20
-        )
-      );
-    } catch (e) {
-      setError(errText(e));
-    }
-  }, [orgId, status, pageNum]);
-
-  useEffect(() => {
-    void load();
-  }, [load]);
-
-  const act = async (fn: () => Promise<unknown>, message: string) => {
-    setBusy(true);
-    setError(null);
-    setSuccess(null);
-    try {
-      await fn();
-      setSuccess(message);
-      await load();
-    } catch (e) {
-      setError(errText(e));
-    } finally {
-      setBusy(false);
-    }
-  };
-
-  return (
-    <React.Fragment>
-      {error && <ErrorNotice error={error} />}
-      {success && <SuccessNotice message={success} />}
-      <Row>
-        <Col xl={7}>
-          <Card>
-            <CardBody>
-              <div className="d-flex align-items-center gap-2 mb-3">
-                <h5 className="card-title mb-0 flex-grow-1">Hoá đơn điện tử</h5>
-                <Input
-                  type="select"
-                  bsSize="sm"
-                  style={{ width: 160 }}
-                  value={status}
-                  onChange={e => {
-                    setStatus(e.target.value);
-                    setPageNum(1);
-                  }}
-                >
-                  <option value="">Mọi trạng thái</option>
-                  {Object.entries(EINVOICE_LABEL).map(([value, label]) => (
-                    <option key={value} value={value}>
-                      {label}
-                    </option>
-                  ))}
-                </Input>
-              </div>
-              {!page ? (
-                <Spinner size="sm" />
-              ) : (
-                <React.Fragment>
-                  <div className="table-responsive">
-                    <Table className="align-middle mb-0" hover>
-                      <thead>
-                        <tr>
-                          <th>Số hoá đơn</th>
-                          <th>Nguồn</th>
-                          <th>Người mua</th>
-                          <th>Tổng tiền</th>
-                          <th>Nhà cung cấp</th>
-                          <th>Trạng thái</th>
-                          <th style={{ width: 220 }}>Thao tác</th>
-                        </tr>
-                      </thead>
-                      <tbody>
-                        {page.items.map(inv => (
-                          <tr key={inv.id}>
-                            <td className="fw-medium">
-                              {inv.invoiceNumber ?? "(nháp)"}
-                              <div className="text-muted fs-11">
-                                Ký hiệu {inv.series}
-                              </div>
-                            </td>
-                            <td>
-                              {inv.sourceType}
-                              <div className="text-muted fs-11">{inv.sourceId}</div>
-                            </td>
-                            <td>
-                              {inv.buyerName ?? "—"}
-                              {inv.buyerTaxCode && (
-                                <div className="text-muted fs-11">
-                                  MST {inv.buyerTaxCode}
-                                </div>
-                              )}
-                            </td>
-                            <td>
-                              {fmtVnd(inv.total)}
-                              <div className="text-muted fs-11">
-                                trước thuế {fmtVnd(inv.subtotal)} + VAT{" "}
-                                {fmtVnd(inv.vatAmount)}
-                              </div>
-                            </td>
-                            <td>
-                              {inv.provider}
-                              {inv.providerInvoiceId && (
-                                <div className="text-muted fs-11">
-                                  {inv.providerInvoiceId}
-                                </div>
-                              )}
-                            </td>
-                            <td>
-                              <Badge color={EINVOICE_BADGE[inv.status]}>
-                                {EINVOICE_LABEL[inv.status]}
-                              </Badge>
-                              {inv.issuedAt && (
-                                <div className="text-muted fs-11">
-                                  {fmtTime(inv.issuedAt)}
-                                </div>
-                              )}
-                            </td>
-                            <td>
-                              <div className="d-flex flex-wrap gap-1">
-                                {inv.status === "draft" && (
-                                  <Button
-                                    size="sm"
-                                    color="success"
-                                    outline
-                                    disabled={busy}
-                                    onClick={() =>
-                                      void act(
-                                        () => issueEInvoice(orgId!, inv.id),
-                                        "Đã phát hành hoá đơn qua nhà cung cấp."
-                                      )
-                                    }
-                                  >
-                                    Phát hành
-                                  </Button>
-                                )}
-                                {inv.status === "issued" && (
-                                  <React.Fragment>
-                                    <Button
-                                      size="sm"
-                                      color="info"
-                                      outline
-                                      disabled={busy}
-                                      onClick={() =>
-                                        void act(
-                                          () => replaceEInvoice(orgId!, inv.id),
-                                          "Đã tạo hoá đơn thay thế (bản nháp) — phát hành bản mới để hoàn tất."
-                                        )
-                                      }
-                                    >
-                                      Thay thế
-                                    </Button>
-                                    <Button
-                                      size="sm"
-                                      color="danger"
-                                      outline
-                                      disabled={busy}
-                                      onClick={() =>
-                                        void act(
-                                          () => cancelEInvoice(orgId!, inv.id),
-                                          "Đã huỷ hoá đơn."
-                                        )
-                                      }
-                                    >
-                                      Huỷ
-                                    </Button>
-                                  </React.Fragment>
-                                )}
-                              </div>
-                            </td>
-                          </tr>
-                        ))}
-                        {page.items.length === 0 && (
-                          <tr>
-                            <td colSpan={7} className="text-muted">
-                              Chưa có hoá đơn điện tử nào.
-                            </td>
-                          </tr>
-                        )}
-                      </tbody>
-                    </Table>
-                  </div>
-                  <Pager page={page} onChange={setPageNum} />
-                </React.Fragment>
-              )}
-            </CardBody>
-          </Card>
-        </Col>
-        <Col xl={5}>
-          <Card>
-            <CardBody>
-              <h5 className="card-title mb-3">Lập nháp từ chứng từ bán</h5>
-              <FormGroup>
-                <Label>Loại nguồn</Label>
-                <Input
-                  type="select"
-                  value={form.sourceType}
-                  onChange={e => setForm({ ...form, sourceType: e.target.value })}
-                >
-                  <option value="pos-order">Đơn POS</option>
-                  <option value="b2b-invoice">Hoá đơn B2B</option>
-                  <option value="finance-document">Chứng từ tài chính</option>
-                </Input>
-              </FormGroup>
-              <FormGroup>
-                <Label>Mã chứng từ nguồn</Label>
-                <Input
-                  value={form.sourceId}
-                  onChange={e => setForm({ ...form, sourceId: e.target.value })}
-                />
-              </FormGroup>
-              <FormGroup>
-                <Label>Tên người mua</Label>
-                <Input
-                  value={form.buyerName}
-                  onChange={e => setForm({ ...form, buyerName: e.target.value })}
-                />
-              </FormGroup>
-              <FormGroup>
-                <Label>Mã số thuế người mua</Label>
-                <Input
-                  value={form.buyerTaxCode}
-                  onChange={e => setForm({ ...form, buyerTaxCode: e.target.value })}
-                />
-              </FormGroup>
-              <Row>
-                <Col md={6}>
-                  <FormGroup>
-                    <Label>Tiền trước thuế (trống = lấy từ nguồn)</Label>
-                    <Input
-                      type="number"
-                      value={form.subtotal}
-                      onChange={e => setForm({ ...form, subtotal: e.target.value })}
-                    />
-                  </FormGroup>
-                </Col>
-                <Col md={6}>
-                  <FormGroup>
-                    <Label>Tiền VAT</Label>
-                    <Input
-                      type="number"
-                      value={form.vatAmount}
-                      onChange={e => setForm({ ...form, vatAmount: e.target.value })}
-                    />
-                  </FormGroup>
-                </Col>
-              </Row>
-              <Button
-                color="primary"
-                disabled={busy}
-                onClick={() =>
-                  void act(
-                    () =>
-                      draftEInvoice(orgId!, {
-                        sourceType: form.sourceType as EInvoice["sourceType"],
-                        sourceId: form.sourceId,
-                        buyerName: form.buyerName || undefined,
-                        buyerTaxCode: form.buyerTaxCode || undefined,
-                        subtotal: form.subtotal ? Number(form.subtotal) : undefined,
-                        vatAmount: form.vatAmount ? Number(form.vatAmount) : undefined,
-                      }),
-                    "Đã lập nháp hoá đơn điện tử."
-                  )
-                }
-              >
-                Lập nháp
-              </Button>
-            </CardBody>
-          </Card>
-          <Card>
-            <CardBody>
-              <h5 className="card-title mb-3">Tra cứu theo số hoá đơn</h5>
-              <div className="d-flex gap-2">
-                <Input
-                  value={lookupNumber}
-                  onChange={e => setLookupNumber(e.target.value)}
-                  placeholder="VD: 0000123"
-                />
-                <Button
-                  color="primary"
-                  disabled={busy || !lookupNumber}
-                  onClick={async () => {
-                    setBusy(true);
-                    setError(null);
-                    try {
-                      setLookedUp(await getEInvoiceByNumber(orgId!, lookupNumber));
-                    } catch (e) {
-                      setError(errText(e));
-                      setLookedUp(null);
-                    } finally {
-                      setBusy(false);
-                    }
-                  }}
-                >
-                  Tra cứu
-                </Button>
-              </div>
-              {lookedUp && (
-                <p className="fs-13 mt-3 mb-0">
-                  Hoá đơn <strong>{lookedUp.invoiceNumber}</strong> (ký hiệu{" "}
-                  {lookedUp.series}) — {EINVOICE_LABEL[lookedUp.status]}, tổng{" "}
-                  {fmtVnd(lookedUp.total)}, nguồn {lookedUp.sourceType}{" "}
-                  {lookedUp.sourceId}.
-                </p>
-              )}
-            </CardBody>
-          </Card>
-        </Col>
-      </Row>
-    </React.Fragment>
-  );
-};
-
-const CashRegistersView = () => {
-  const orgId = useOrgId(integrationsOrgId);
+function useIntegrations(lang: Lang) {
+  const orgId = integrationsOrgId();
+  const [payments, setPayments] = useState<PaymentTransaction[]>([]);
+  const [einvoices, setEinvoices] = useState<EInvoice[]>([]);
   const [registers, setRegisters] = useState<CashRegister[]>([]);
-  const [registerId, setRegisterId] = useState("");
-  const [batches, setBatches] = useState<PageResult<CashRegisterBatch> | null>(null);
+  const [providers, setProviders] = useState<ProviderConfig[]>([]);
+  const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [success, setSuccess] = useState<string | null>(null);
-  const [busy, setBusy] = useState(false);
-  const [form, setForm] = useState({ code: "", name: "", warehouseId: "" });
-  const [period, setPeriod] = useState({ periodStart: "", periodEnd: "" });
-
   const load = useCallback(async () => {
-    if (!orgId) return;
-    setError(null);
+    setLoading(true); setError(null);
     try {
-      const regs = await listRegisters(orgId, 1, 100);
-      setRegisters(regs.items);
-      const activeId = registerId || regs.items[0]?.id || "";
-      if (activeId) {
-        setRegisterId(activeId);
-        setBatches(await listBatches(orgId, activeId, 1, 20));
-      }
+      const [pay, ein, reg, prov] = await Promise.all([
+        listPayments(orgId, {}, 1, 100), listEInvoices(orgId, {}, 1, 100),
+        listRegisters(orgId, 1, 100), listProviders(orgId, {}, 1, 100),
+      ]);
+      setPayments(newestFirst(pay.items));
+      setEinvoices(newestFirst(ein.items));
+      setRegisters(newestFirst(reg.items));
+      setProviders(newestFirst(prov.items));
     } catch (e) {
-      setError(errText(e));
-    }
-  }, [orgId, registerId]);
+      setError(errText(e, L(lang, "Không tải được dữ liệu tích hợp.", "Could not load integration data.")));
+    } finally { setLoading(false); }
+  }, [orgId, lang]);
+  useEffect(() => { void load(); }, [load]);
+  return { orgId, payments, einvoices, registers, providers, loading, error, load };
+}
+type IntegrationsData = ReturnType<typeof useIntegrations>;
 
-  useEffect(() => {
-    void load();
-  }, [load]);
+function Dashboard({ lang, data }: { lang: Lang; data: IntegrationsData }) {
+  const byStatus = countBy(data.einvoices, e => e.status);
+  return (
+    <KpiDashboard
+      kpis={[
+        { label: L(lang, "Giao dịch thanh toán", "Payment transactions"), value: data.payments.length, icon: "ri-bank-card-line", color: "primary" },
+        { label: L(lang, "Đã thu thành công", "Collected"),
+          value: fmtVnd(sumBy(data.payments.filter(p => p.status === "succeeded"), p => p.amount)),
+          icon: "ri-money-dollar-circle-line", color: "success" },
+        { label: L(lang, "Hoá đơn điện tử đã phát hành", "E-invoices issued"),
+          value: data.einvoices.filter(e => e.status === "issued").length, icon: "ri-bill-line", color: "info" },
+        { label: L(lang, "Máy tính tiền đang hoạt động", "Active cash registers"),
+          value: data.registers.filter(r => r.status === "active").length, icon: "ri-calculator-line", color: "warning" },
+      ]}
+      chartTitle={L(lang, "Hoá đơn điện tử theo trạng thái", "E-invoices by status")}
+      chart={Object.entries(EINVOICE_STATUS).map(([k, v]) => ({
+        label: L(lang, v.vi, v.en), value: byStatus.get(k) ?? 0,
+      }))}
+    />
+  );
+}
 
-  const act = async (fn: () => Promise<unknown>, message: string) => {
-    setBusy(true);
-    setError(null);
-    setSuccess(null);
-    try {
-      await fn();
-      setSuccess(message);
-      await load();
-    } catch (e) {
-      setError(errText(e));
-    } finally {
-      setBusy(false);
-    }
-  };
+// ── Payments ────────────────────────────────────────────────────────────────
+const PaymentsView = () => {
+  const lang = useLang();
+  const data = useIntegrations(lang);
+  const { orgId, payments, providers, loading, error, load } = data;
+  const [search, setSearch] = useState("");
+  const [status, setStatus] = useState("");
+  const [createOpen, setCreateOpen] = useState(false);
+  const [selected, setSelected] = useState<PaymentTransaction | null>(null);
+  const [confirm, setConfirm] = useState<ConfirmState | null>(null);
+  const [refundFor, setRefundFor] = useState<PaymentTransaction | null>(null);
+  const [reconcileOpen, setReconcileOpen] = useState(false);
+  const [report, setReport] = useState<ReconciliationReport | null>(null);
+  const filtered = payments.filter(p => (!status || p.status === status) &&
+    matchQuery(search, p.number, p.provider, p.providerReference));
+  const providerOptions = providers.filter(p => p.kind === "payment")
+    .map(p => ({ value: p.provider, label: p.displayName }));
 
   return (
     <React.Fragment>
-      {error && <ErrorNotice error={error} />}
-      {success && <SuccessNotice message={success} />}
-      <Row>
-        <Col xl={7}>
-          <Card>
-            <CardBody>
-              <div className="d-flex align-items-center gap-2 mb-3">
-                <h5 className="card-title mb-0 flex-grow-1">
-                  Máy tính tiền & lô truyền dữ liệu thuế
-                </h5>
-                <Input
-                  type="select"
-                  bsSize="sm"
-                  style={{ width: 260 }}
-                  value={registerId}
-                  onChange={e => setRegisterId(e.target.value)}
-                >
-                  {registers.map(r => (
-                    <option key={r.id} value={r.id}>
-                      {r.code} — {r.name}
-                    </option>
-                  ))}
-                </Input>
-              </div>
-              {registers.length === 0 ? (
-                <p className="text-muted">Chưa đăng ký máy tính tiền nào.</p>
-              ) : (
-                <React.Fragment>
-                  <p className="fs-13">
-                    {registers
-                      .filter(r => r.id === registerId)
-                      .map(r => (
-                        <span key={r.id}>
-                          Kho: {r.warehouseId.slice(0, 8)}… · Nhà cung cấp{" "}
-                          {r.provider} · Ký hiệu {r.series} ·{" "}
-                          <Badge color={r.status === "active" ? "success" : "secondary"}>
-                            {r.status === "active" ? "Đang hoạt động" : "Ngừng"}
-                          </Badge>
-                        </span>
-                      ))}
-                  </p>
-                  <h6>Lô dữ liệu đã truyền</h6>
-                  {!batches ? (
-                    <Spinner size="sm" />
-                  ) : batches.items.length === 0 ? (
-                    <p className="text-muted fs-13">Chưa có lô nào cho máy này.</p>
-                  ) : (
-                    <div className="table-responsive">
-                      <Table size="sm" className="align-middle mb-0">
-                        <thead>
-                          <tr>
-                            <th>Số lô</th>
-                            <th>Kỳ</th>
-                            <th>Số đơn</th>
-                            <th>Tổng tiền</th>
-                            <th>Trạng thái</th>
-                            <th></th>
-                          </tr>
-                        </thead>
-                        <tbody>
-                          {batches.items.map(b => (
-                            <tr key={b.id}>
-                              <td className="fw-medium">{b.number}</td>
-                              <td>
-                                {b.periodStart} → {b.periodEnd}
-                              </td>
-                              <td>{b.orderCount}</td>
-                              <td>{fmtVnd(b.total)}</td>
-                              <td>
-                                <Badge
-                                  color={b.status === "transmitted" ? "success" : "danger"}
-                                >
-                                  {b.status === "transmitted" ? "Đã truyền" : "Lỗi truyền"}
-                                </Badge>
-                                <div className="text-muted fs-11">
-                                  {b.attempts} lần thử
-                                  {b.providerReference && ` · ${b.providerReference}`}
-                                  {b.lastError && (
-                                    <span className="text-danger"> · {b.lastError}</span>
-                                  )}
-                                </div>
-                              </td>
-                              <td>
-                                {b.status === "failed" && (
-                                  <Button
-                                    size="sm"
-                                    color="warning"
-                                    outline
-                                    disabled={busy}
-                                    onClick={() =>
-                                      void act(
-                                        () => retryBatch(orgId!, b.id),
-                                        `Đã truyền lại lô ${b.number}.`
-                                      )
-                                    }
-                                  >
-                                    Truyền lại
-                                  </Button>
-                                )}
-                              </td>
-                            </tr>
-                          ))}
-                        </tbody>
-                      </Table>
-                    </div>
-                  )}
-                  <h6 className="mt-4">Tạo lô theo kỳ</h6>
-                  <div className="d-flex gap-2 align-items-end">
-                    <div>
-                      <Label>Từ ngày</Label>
-                      <Input
-                        type="date"
-                        value={period.periodStart}
-                        onChange={e =>
-                          setPeriod({ ...period, periodStart: e.target.value })
-                        }
-                      />
-                    </div>
-                    <div>
-                      <Label>Đến ngày</Label>
-                      <Input
-                        type="date"
-                        value={period.periodEnd}
-                        onChange={e => setPeriod({ ...period, periodEnd: e.target.value })}
-                      />
-                    </div>
-                    <Button
-                      color="primary"
-                      disabled={busy || !registerId}
-                      onClick={() =>
-                        void act(
-                          () => createBatch(orgId!, registerId, period),
-                          "Đã tạo và truyền lô dữ liệu của kỳ."
-                        )
-                      }
-                    >
-                      Tạo & truyền lô
-                    </Button>
-                  </div>
-                </React.Fragment>
-              )}
-            </CardBody>
-          </Card>
-        </Col>
-        <Col xl={5}>
-          <Card>
-            <CardBody>
-              <h5 className="card-title mb-3">Đăng ký máy tính tiền</h5>
-              <FormGroup>
-                <Label>Mã máy</Label>
-                <Input
-                  value={form.code}
-                  onChange={e => setForm({ ...form, code: e.target.value })}
-                  placeholder="VD: CR-02"
-                />
-              </FormGroup>
-              <FormGroup>
-                <Label>Tên máy</Label>
-                <Input
-                  value={form.name}
-                  onChange={e => setForm({ ...form, name: e.target.value })}
-                />
-              </FormGroup>
-              <FormGroup>
-                <Label>ID kho/điểm bán</Label>
-                <Input
-                  value={form.warehouseId}
-                  onChange={e => setForm({ ...form, warehouseId: e.target.value })}
-                />
-              </FormGroup>
-              <Button
-                color="primary"
-                disabled={busy}
-                onClick={() =>
-                  void act(
-                    () =>
-                      createRegister(orgId!, {
-                        code: form.code,
-                        name: form.name,
-                        warehouseId: form.warehouseId,
-                      }),
-                    "Đã đăng ký máy tính tiền."
-                  )
-                }
-              >
-                Đăng ký máy
-              </Button>
-              <p className="text-muted fs-12 mt-3 mb-0">
-                Mỗi lô tổng hợp toàn bộ hoá đơn bán lẻ của kỳ từ POS; truyền lỗi
-                được giữ lại với lý do và số lần thử để truyền lại, không mất dữ
-                liệu.
-              </p>
-            </CardBody>
-          </Card>
-        </Col>
-      </Row>
+      <CrudToastContainer /><ErrorNotice error={error} />
+      <Dashboard lang={lang} data={data} />
+      <CrudDataTable
+        title={L(lang, "Thanh toán", "Payments")} loading={loading} rows={filtered}
+        searchValue={search} onSearchChange={setSearch}
+        searchPlaceholder={L(lang, "Tìm số giao dịch, nhà cung cấp…", "Search transaction or provider…")}
+        onAdd={() => setCreateOpen(true)} addLabel={L(lang, "Ghi giao dịch", "Record payment")}
+        emptyTitle={L(lang, "Chưa có giao dịch thanh toán nào", "No payment transactions yet")}
+        onRowClick={setSelected} rowKey={p => p.id}
+        toolbar={
+          <React.Fragment>
+            <Input type="select" style={{ width: 180 }} value={status}
+              onChange={e => setStatus(e.target.value)}
+              aria-label={L(lang, "Lọc trạng thái", "Filter by status")}>
+              <option value="">{L(lang, "Mọi trạng thái", "All statuses")}</option>
+              {Object.entries(PAY_STATUS).map(([k, v]) => (
+                <option key={k} value={k}>{L(lang, v.vi, v.en)}</option>))}
+            </Input>
+            <Button color="light" onClick={() => setReconcileOpen(true)}>
+              {L(lang, "Đối soát sao kê", "Reconcile statement")}
+            </Button>
+          </React.Fragment>
+        }
+        columns={[
+          { key: "number", header: L(lang, "Số giao dịch", "Transaction no."), render: p => <span className="fw-medium">{p.number}</span> },
+          { key: "provider", header: L(lang, "Nhà cung cấp", "Provider"), render: p => p.provider },
+          { key: "method", header: L(lang, "Phương thức", "Method"), render: p => L(lang, METHOD[p.method]?.vi ?? p.method, METHOD[p.method]?.en ?? p.method) },
+          { key: "amount", header: L(lang, "Số tiền", "Amount"), render: p => fmtVnd(p.amount) },
+          { key: "created", header: L(lang, "Tạo lúc", "Created"), render: p => fmtTime(p.createdAt) },
+          { key: "status", header: L(lang, "Trạng thái", "Status"), render: p => <StatusPill status={p.status} map={PAY_STATUS} lang={lang} /> },
+          { key: "actions", header: "", render: p => (
+            <CrudRowActions actions={[
+              { label: L(lang, "Xác nhận thành công", "Mark succeeded"), icon: "ri-check-line",
+                hidden: p.status !== "pending",
+                onClick: () => setConfirm({
+                  title: L(lang, "Xác nhận thanh toán thành công?", "Confirm successful payment?"),
+                  message: `${p.number} · ${fmtVnd(p.amount)}`,
+                  confirmLabel: L(lang, "Thành công", "Succeeded"),
+                  onConfirm: async () => {
+                    await settlePayment(orgId, p.id);
+                    notifySuccess(L(lang, "Đã ghi nhận thanh toán thành công.", "Payment succeeded."));
+                    void load();
+                  },
+                }) },
+              { label: L(lang, "Đánh dấu thất bại", "Mark failed"), icon: "ri-close-line", color: "danger",
+                hidden: p.status !== "pending",
+                onClick: () => setConfirm({
+                  title: L(lang, "Đánh dấu giao dịch thất bại?", "Mark transaction failed?"),
+                  message: p.number, confirmLabel: L(lang, "Thất bại", "Failed"), color: "danger",
+                  onConfirm: async () => {
+                    await failPayment(orgId, p.id, L(lang, "Đánh dấu thủ công từ admin", "Marked manually in admin"));
+                    notifySuccess(L(lang, "Đã đánh dấu giao dịch thất bại.", "Transaction marked failed."));
+                    void load();
+                  },
+                }) },
+              { label: L(lang, "Hoàn tiền", "Refund"), icon: "ri-refund-line",
+                hidden: p.status !== "succeeded" && p.status !== "refunded",
+                onClick: () => setRefundFor(p) },
+            ]} />
+          ) },
+        ]}
+      />
+      {report && (
+        <Alert color="info">
+          {L(lang,
+            `Đối soát ${report.provider}: khớp ${report.matched} dòng, thiếu trong hệ thống ${report.missingInSystem.length}, thiếu phía nhà cung cấp ${report.missingAtProvider.length}, lệch số tiền ${report.amountMismatches.length}.`,
+            `Reconciliation ${report.provider}: ${report.matched} matched, ${report.missingInSystem.length} missing in system, ${report.missingAtProvider.length} missing at provider, ${report.amountMismatches.length} amount mismatches.`)}
+        </Alert>
+      )}
+      <CrudFormModal isOpen={createOpen} title={L(lang, "Ghi giao dịch thanh toán", "Record payment")}
+        submitLabel={L(lang, "Ghi giao dịch", "Record")} onClose={() => setCreateOpen(false)}
+        initialValues={{ provider: providerOptions[0]?.value ?? "", method: "qr",
+          amount: "", providerReference: "" }}
+        fields={[
+          { name: "provider", label: L(lang, "Nhà cung cấp thanh toán", "Payment provider"),
+            type: providerOptions.length ? "select" : "text", required: true, col: 6,
+            options: providerOptions },
+          { name: "method", label: L(lang, "Phương thức", "Method"), type: "select", required: true, col: 6,
+            options: Object.entries(METHOD).map(([k, v]) => ({ value: k, label: L(lang, v.vi, v.en) })) },
+          { name: "amount", label: L(lang, "Số tiền (₫)", "Amount (₫)"), type: "number", required: true, min: 1, col: 6 },
+          { name: "providerReference", label: L(lang, "Mã tham chiếu nhà cung cấp", "Provider reference"),
+            required: true, col: 6 },
+        ]}
+        onSubmit={async v => {
+          await createPayment(orgId, {
+            provider: String(v.provider),
+            method: String(v.method) as PaymentTransaction["method"],
+            amount: Number(v.amount),
+            providerReference: String(v.providerReference),
+          });
+          notifySuccess(L(lang, "Đã ghi giao dịch thanh toán.", "Payment recorded."));
+          void load();
+        }} />
+      <CrudFormModal isOpen={!!refundFor}
+        title={L(lang, "Hoàn tiền giao dịch", "Refund transaction")}
+        submitLabel={L(lang, "Hoàn tiền", "Refund")} onClose={() => setRefundFor(null)}
+        initialValues={{ amount: "" }}
+        fields={[
+          { name: "amount", label: L(lang, "Số tiền hoàn (₫)", "Refund amount (₫)"),
+            type: "number", required: true, min: 1,
+            max: refundFor ? refundFor.amount - refundFor.refundedAmount : undefined,
+            helpText: refundFor
+              ? L(lang, `Còn có thể hoàn ${fmtVnd(refundFor.amount - refundFor.refundedAmount)}.`,
+                  `${fmtVnd(refundFor.amount - refundFor.refundedAmount)} still refundable.`)
+              : undefined },
+        ]}
+        onSubmit={async v => {
+          if (!refundFor) return;
+          await refundPayment(orgId, refundFor.id, Number(v.amount));
+          notifySuccess(L(lang, "Đã hoàn tiền.", "Refund recorded."));
+          void load();
+        }} />
+      <CrudFormModal isOpen={reconcileOpen}
+        title={L(lang, "Đối soát sao kê nhà cung cấp", "Reconcile provider statement")}
+        submitLabel={L(lang, "Đối soát", "Reconcile")} onClose={() => setReconcileOpen(false)}
+        initialValues={{ provider: providerOptions[0]?.value ?? "", providerReference: "", amount: "" }}
+        fields={[
+          { name: "provider", label: L(lang, "Nhà cung cấp", "Provider"),
+            type: providerOptions.length ? "select" : "text", required: true, col: 6,
+            options: providerOptions },
+          { name: "providerReference", label: L(lang, "Mã tham chiếu trên sao kê", "Statement reference"),
+            required: true, col: 6 },
+          { name: "amount", label: L(lang, "Số tiền trên sao kê (₫)", "Statement amount (₫)"),
+            type: "number", required: true, min: 0, col: 6 },
+        ]}
+        onSubmit={async v => {
+          setReport(await reconcilePayments(orgId, {
+            provider: String(v.provider),
+            lines: [{ providerReference: String(v.providerReference), amount: Number(v.amount) }],
+          }));
+          notifySuccess(L(lang, "Đã đối soát sao kê.", "Statement reconciled."));
+        }} />
+      <DetailModal isOpen={!!selected}
+        title={selected ? `${L(lang, "Giao dịch", "Transaction")} ${selected.number}` : ""}
+        onClose={() => setSelected(null)}>
+        {selected && (
+          <DetailRows rows={[
+            [L(lang, "Nhà cung cấp", "Provider"), selected.provider],
+            [L(lang, "Phương thức", "Method"), L(lang, METHOD[selected.method]?.vi ?? selected.method, METHOD[selected.method]?.en ?? selected.method)],
+            [L(lang, "Số tiền", "Amount"), fmtVnd(selected.amount)],
+            [L(lang, "Đã hoàn", "Refunded"), fmtVnd(selected.refundedAmount)],
+            [L(lang, "Mã tham chiếu", "Reference"), selected.providerReference],
+            [L(lang, "Trạng thái", "Status"), <StatusPill key="s" status={selected.status} map={PAY_STATUS} lang={lang} />],
+            [L(lang, "Lý do thất bại", "Failure reason"), selected.failureReason ?? "—"],
+            [L(lang, "Quyết toán lúc", "Settled"), fmtTime(selected.settledAt)],
+          ]} />
+        )}
+      </DetailModal>
+      <ConfirmModal state={confirm} lang={lang} onClose={() => setConfirm(null)} />
     </React.Fragment>
   );
 };
 
-const ProvidersView = () => {
-  const orgId = useOrgId(integrationsOrgId);
-  const [page, setPage] = useState<PageResult<ProviderConfig> | null>(null);
-  const [pageNum, setPageNum] = useState(1);
-  const [error, setError] = useState<string | null>(null);
-  const [success, setSuccess] = useState<string | null>(null);
-  const [busy, setBusy] = useState(false);
-  const [form, setForm] = useState({
-    kind: "payment",
-    provider: "",
-    displayName: "",
-    settings: "{}",
-  });
+// ── E-invoices ──────────────────────────────────────────────────────────────
+const EInvoicesView = () => {
+  const lang = useLang();
+  const data = useIntegrations(lang);
+  const { orgId, einvoices, loading, error, load } = data;
+  const [search, setSearch] = useState("");
+  const [status, setStatus] = useState("");
+  const [createOpen, setCreateOpen] = useState(false);
+  const [selected, setSelected] = useState<EInvoice | null>(null);
+  const [confirm, setConfirm] = useState<ConfirmState | null>(null);
+  const [lookupNumber, setLookupNumber] = useState("");
+  const filtered = einvoices.filter(e => (!status || e.status === status) &&
+    matchQuery(search, e.invoiceNumber, e.series, e.buyerName, e.buyerTaxCode));
 
-  const load = useCallback(async () => {
-    if (!orgId) return;
-    setError(null);
-    try {
-      setPage(await listProviders(orgId, {}, pageNum, 20));
-    } catch (e) {
-      setError(errText(e));
-    }
-  }, [orgId, pageNum]);
-
-  useEffect(() => {
-    void load();
-  }, [load]);
-
-  const act = async (fn: () => Promise<unknown>, message: string) => {
-    setBusy(true);
-    setError(null);
-    setSuccess(null);
-    try {
-      await fn();
-      setSuccess(message);
-      await load();
-    } catch (e) {
-      setError(errText(e));
-    } finally {
-      setBusy(false);
-    }
-  };
+  const act = (e: EInvoice, title: string, label: string, color: string,
+    fn: () => Promise<unknown>, ok: string) =>
+    setConfirm({
+      title, message: e.invoiceNumber ?? `${e.series} · ${e.buyerName ?? ""}`,
+      confirmLabel: label, color,
+      onConfirm: async () => { await fn(); notifySuccess(ok); void load(); },
+    });
 
   return (
     <React.Fragment>
-      {error && <ErrorNotice error={error} />}
-      {success && <SuccessNotice message={success} />}
-      <Alert color="warning">
-        Màn hình này chỉ lưu <strong>thiết lập không nhạy cảm</strong> của nhà
-        cung cấp (mã điểm bán, ký hiệu hoá đơn…). Khoá API/mật khẩu thuộc kho
-        bí mật của nền tảng (platform secret store) — tuyệt đối không nhập vào
-        đây.
-      </Alert>
-      <Row>
-        <Col xl={7}>
-          <Card>
-            <CardBody>
-              <h5 className="card-title mb-3">Nhà cung cấp tích hợp</h5>
-              {!page ? (
-                <Spinner size="sm" />
-              ) : (
-                <React.Fragment>
-                  <div className="table-responsive">
-                    <Table className="align-middle mb-0" hover>
-                      <thead>
-                        <tr>
-                          <th>Loại</th>
-                          <th>Nhà cung cấp</th>
-                          <th>Tên hiển thị</th>
-                          <th>Thiết lập</th>
-                          <th>Trạng thái</th>
-                          <th></th>
-                        </tr>
-                      </thead>
-                      <tbody>
-                        {page.items.map(p => (
-                          <tr key={p.id}>
-                            <td>
-                              <Badge color={p.kind === "payment" ? "primary" : "info"}>
-                                {p.kind === "payment" ? "Thanh toán" : "Hoá đơn ĐT"}
-                              </Badge>
-                            </td>
-                            <td className="fw-medium">{p.provider}</td>
-                            <td>{p.displayName}</td>
-                            <td className="font-monospace fs-11">
-                              {Object.keys(p.settings).length > 0
-                                ? Object.entries(p.settings)
-                                    .map(([k, v]) => `${k}=${String(v)}`)
-                                    .join(", ")
-                                : "—"}
-                            </td>
-                            <td>
-                              <Badge color={p.active ? "success" : "secondary"}>
-                                {p.active ? "Đang bật" : "Đã tắt"}
-                              </Badge>
-                            </td>
-                            <td>
-                              <Button
-                                size="sm"
-                                color={p.active ? "warning" : "success"}
-                                outline
-                                disabled={busy}
-                                onClick={() =>
-                                  void act(
-                                    () =>
-                                      updateProvider(orgId!, p.id, {
-                                        active: !p.active,
-                                      }),
-                                    `Đã ${p.active ? "tắt" : "bật"} nhà cung cấp ${p.displayName}.`
-                                  )
-                                }
-                              >
-                                {p.active ? "Tắt" : "Bật"}
-                              </Button>
-                            </td>
-                          </tr>
-                        ))}
-                        {page.items.length === 0 && (
-                          <tr>
-                            <td colSpan={6} className="text-muted">
-                              Chưa cấu hình nhà cung cấp nào.
-                            </td>
-                          </tr>
-                        )}
-                      </tbody>
-                    </Table>
-                  </div>
-                  <Pager page={page} onChange={setPageNum} />
-                </React.Fragment>
-              )}
-            </CardBody>
-          </Card>
-        </Col>
-        <Col xl={5}>
-          <Card>
-            <CardBody>
-              <h5 className="card-title mb-3">Thêm nhà cung cấp</h5>
-              <FormGroup>
-                <Label>Loại tích hợp</Label>
-                <Input
-                  type="select"
-                  value={form.kind}
-                  onChange={e => setForm({ ...form, kind: e.target.value })}
-                >
-                  <option value="payment">Cổng thanh toán</option>
-                  <option value="einvoice">Hoá đơn điện tử</option>
-                </Input>
-              </FormGroup>
-              <FormGroup>
-                <Label>Mã nhà cung cấp</Label>
-                <Input
-                  value={form.provider}
-                  onChange={e => setForm({ ...form, provider: e.target.value })}
-                  placeholder="VD: vnpay, momo, misa-meinvoice"
-                />
-              </FormGroup>
-              <FormGroup>
-                <Label>Tên hiển thị</Label>
-                <Input
-                  value={form.displayName}
-                  onChange={e => setForm({ ...form, displayName: e.target.value })}
-                />
-              </FormGroup>
-              <FormGroup>
-                <Label>Thiết lập (JSON, không chứa bí mật)</Label>
-                <Input
-                  type="textarea"
-                  rows={3}
-                  value={form.settings}
-                  onChange={e => setForm({ ...form, settings: e.target.value })}
-                />
-              </FormGroup>
-              <Button
-                color="primary"
-                disabled={busy}
-                onClick={() => {
-                  let settings: Record<string, unknown> = {};
+      <CrudToastContainer /><ErrorNotice error={error} />
+      <Dashboard lang={lang} data={data} />
+      <Card><CardBody>
+        <h5 className="card-title mb-3">{L(lang, "Tra cứu hoá đơn theo số", "Look up e-invoice by number")}</h5>
+        <div className="d-flex gap-2 flex-wrap align-items-end">
+          <div style={{ minWidth: 260 }}>
+            <ValidatedInput label={L(lang, "Số hoá đơn", "Invoice number")}
+              value={lookupNumber} onChange={setLookupNumber} />
+          </div>
+          <Button color="primary" className="mb-3" disabled={!lookupNumber.trim()}
+            onClick={async () => {
+              try { setSelected(await getEInvoiceByNumber(orgId, lookupNumber.trim())); }
+              catch (e) { notifyError(e, L(lang, "Không tìm thấy hoá đơn với số này.", "No e-invoice with that number.")); }
+            }}>
+            {L(lang, "Tra cứu", "Look up")}
+          </Button>
+        </div>
+      </CardBody></Card>
+      <CrudDataTable
+        title={L(lang, "Hoá đơn điện tử", "E-invoices")} loading={loading} rows={filtered}
+        searchValue={search} onSearchChange={setSearch}
+        searchPlaceholder={L(lang, "Tìm số hoá đơn, người mua, mã số thuế…", "Search invoice number, buyer, tax code…")}
+        onAdd={() => setCreateOpen(true)} addLabel={L(lang, "Tạo hoá đơn nháp", "Draft e-invoice")}
+        emptyTitle={L(lang, "Chưa có hoá đơn điện tử nào", "No e-invoices yet")}
+        onRowClick={setSelected} rowKey={e => e.id}
+        toolbar={
+          <Input type="select" style={{ width: 190 }} value={status}
+            onChange={e => setStatus(e.target.value)}
+            aria-label={L(lang, "Lọc trạng thái", "Filter by status")}>
+            <option value="">{L(lang, "Mọi trạng thái", "All statuses")}</option>
+            {Object.entries(EINVOICE_STATUS).map(([k, v]) => (
+              <option key={k} value={k}>{L(lang, v.vi, v.en)}</option>))}
+          </Input>
+        }
+        columns={[
+          { key: "number", header: L(lang, "Số hoá đơn", "Invoice no."),
+            render: e => <span className="fw-medium">{e.invoiceNumber ?? L(lang, "Chưa cấp số", "Not numbered")}</span> },
+          { key: "series", header: L(lang, "Ký hiệu", "Series"), render: e => e.series },
+          { key: "buyer", header: L(lang, "Người mua", "Buyer"), render: e => e.buyerName ?? "—" },
+          { key: "total", header: L(lang, "Tổng tiền", "Total"), render: e => fmtVnd(e.total) },
+          { key: "created", header: L(lang, "Tạo lúc", "Created"), render: e => fmtTime(e.createdAt) },
+          { key: "status", header: L(lang, "Trạng thái", "Status"), render: e => <StatusPill status={e.status} map={EINVOICE_STATUS} lang={lang} /> },
+          { key: "actions", header: "", render: e => (
+            <CrudRowActions actions={[
+              { label: L(lang, "Phát hành", "Issue"), icon: "ri-send-plane-line",
+                hidden: e.status !== "draft",
+                onClick: () => act(e, L(lang, "Phát hành hoá đơn điện tử?", "Issue e-invoice?"),
+                  L(lang, "Phát hành", "Issue"), "primary",
+                  () => issueEInvoice(orgId, e.id),
+                  L(lang, "Đã phát hành hoá đơn điện tử.", "E-invoice issued.")) },
+              { label: L(lang, "Thay thế hoá đơn", "Replace invoice"), icon: "ri-refresh-line",
+                hidden: e.status !== "issued",
+                onClick: () => act(e, L(lang, "Thay thế hoá đơn này?", "Replace this invoice?"),
+                  L(lang, "Thay thế", "Replace"), "warning",
+                  () => replaceEInvoice(orgId, e.id),
+                  L(lang, "Đã tạo hoá đơn thay thế.", "Replacement invoice created.")) },
+              { label: L(lang, "Huỷ hoá đơn", "Cancel invoice"), icon: "ri-close-line", color: "danger",
+                hidden: e.status === "cancelled" || e.status === "replaced",
+                onClick: () => act(e, L(lang, "Huỷ hoá đơn điện tử?", "Cancel e-invoice?"),
+                  L(lang, "Huỷ hoá đơn", "Cancel invoice"), "danger",
+                  () => cancelEInvoice(orgId, e.id),
+                  L(lang, "Đã huỷ hoá đơn điện tử.", "E-invoice cancelled.")) },
+            ]} />
+          ) },
+        ]}
+      />
+      <CrudFormModal isOpen={createOpen} title={L(lang, "Tạo hoá đơn điện tử nháp", "Draft e-invoice")}
+        submitLabel={L(lang, "Tạo nháp", "Create draft")} onClose={() => setCreateOpen(false)}
+        initialValues={{ sourceType: "pos-order", sourceCode: "", buyerName: "",
+          buyerTaxCode: "", subtotal: "", vatAmount: "", series: "" }}
+        fields={[
+          { name: "sourceType", label: L(lang, "Nguồn hoá đơn", "Invoice source"), type: "select", required: true, col: 6,
+            options: Object.entries(SOURCE_TYPE).map(([k, v]) => ({ value: k, label: L(lang, v.vi, v.en) })) },
+          { name: "sourceCode", label: L(lang, "Mã chứng từ nguồn", "Source document code"), required: true, col: 6 },
+          { name: "buyerName", label: L(lang, "Tên người mua", "Buyer name"), col: 6 },
+          { name: "buyerTaxCode", label: L(lang, "Mã số thuế người mua", "Buyer tax code"), col: 6,
+            pattern: TAX_CODE_RE,
+            patternMessage: L(lang, "Mã số thuế gồm 10 số (hoặc 10 số-3 số).", "Tax code is 10 digits (or 10-3 digits).") },
+          { name: "subtotal", label: L(lang, "Tiền chưa thuế (₫)", "Subtotal (₫)"), type: "number", min: 0, col: 4 },
+          { name: "vatAmount", label: L(lang, "Thuế GTGT (₫)", "VAT (₫)"), type: "number", min: 0, col: 4 },
+          { name: "series", label: L(lang, "Ký hiệu hoá đơn", "Invoice series"), col: 4 },
+        ]}
+        onSubmit={async v => {
+          await draftEInvoice(orgId, {
+            sourceType: String(v.sourceType) as EInvoice["sourceType"],
+            sourceId: String(v.sourceCode),
+            buyerName: String(v.buyerName) || undefined,
+            buyerTaxCode: String(v.buyerTaxCode) || undefined,
+            subtotal: v.subtotal ? Number(v.subtotal) : undefined,
+            vatAmount: v.vatAmount ? Number(v.vatAmount) : undefined,
+            series: String(v.series) || undefined,
+          });
+          notifySuccess(L(lang, "Đã tạo hoá đơn nháp.", "E-invoice drafted."));
+          void load();
+        }} />
+      <DetailModal isOpen={!!selected}
+        title={selected?.invoiceNumber ?? L(lang, "Hoá đơn điện tử nháp", "Draft e-invoice")}
+        onClose={() => setSelected(null)}>
+        {selected && (
+          <DetailRows rows={[
+            [L(lang, "Ký hiệu", "Series"), selected.series],
+            [L(lang, "Nguồn", "Source"), L(lang, SOURCE_TYPE[selected.sourceType]?.vi ?? selected.sourceType, SOURCE_TYPE[selected.sourceType]?.en ?? selected.sourceType)],
+            [L(lang, "Người mua", "Buyer"), selected.buyerName ?? "—"],
+            [L(lang, "Mã số thuế người mua", "Buyer tax code"), selected.buyerTaxCode ?? "—"],
+            [L(lang, "Tiền chưa thuế", "Subtotal"), fmtVnd(selected.subtotal)],
+            [L(lang, "Thuế GTGT", "VAT"), fmtVnd(selected.vatAmount)],
+            [L(lang, "Tổng tiền", "Total"), fmtVnd(selected.total)],
+            [L(lang, "Nhà cung cấp", "Provider"), selected.provider],
+            [L(lang, "Trạng thái", "Status"), <StatusPill key="s" status={selected.status} map={EINVOICE_STATUS} lang={lang} />],
+            [L(lang, "Phát hành lúc", "Issued"), fmtTime(selected.issuedAt)],
+          ]} />
+        )}
+      </DetailModal>
+      <ConfirmModal state={confirm} lang={lang} onClose={() => setConfirm(null)} />
+    </React.Fragment>
+  );
+};
+
+// ── Cash registers ──────────────────────────────────────────────────────────
+const CashRegistersView = () => {
+  const lang = useLang();
+  const data = useIntegrations(lang);
+  const { orgId, registers, loading, error, load } = data;
+  const [search, setSearch] = useState("");
+  const [createOpen, setCreateOpen] = useState(false);
+  const [editing, setEditing] = useState<CashRegister | null>(null);
+  const [selected, setSelected] = useState<CashRegister | null>(null);
+  const [batches, setBatches] = useState<CashRegisterBatch[]>([]);
+  const [batchOpen, setBatchOpen] = useState(false);
+  const filtered = registers.filter(r => matchQuery(search, r.code, r.name, r.series));
+
+  const openDetail = async (r: CashRegister) => {
+    setSelected(r);
+    try {
+      const page = await listBatches(orgId, r.id, 1, 50);
+      setBatches(newestFirst(page.items));
+    } catch { setBatches([]); }
+  };
+  const fields = (isEdit: boolean) => [
+    { name: "code", label: L(lang, "Mã máy tính tiền", "Register code"), required: true, col: 4,
+      disabled: isEdit, pattern: CODE_RE,
+      patternMessage: L(lang, "Mã chỉ gồm chữ, số, dấu chấm/gạch.", "Code may contain letters, digits, dots and dashes.") },
+    { name: "name", label: L(lang, "Tên máy", "Register name"), required: true, col: 8 },
+    ...(isEdit ? [] : [{ name: "warehouseCode", label: L(lang, "Mã kho / cửa hàng", "Warehouse / store code"),
+      required: true, col: 6 }]),
+    { name: "series", label: L(lang, "Ký hiệu hoá đơn", "Invoice series"), col: 6 },
+    ...(isEdit ? [{ name: "status", label: L(lang, "Trạng thái", "Status"),
+      type: "select" as const, col: 6,
+      options: [
+        { value: "active", label: L(lang, "Đang hoạt động", "Active") },
+        { value: "inactive", label: L(lang, "Ngừng hoạt động", "Inactive") },
+      ] }] : []),
+  ];
+
+  return (
+    <React.Fragment>
+      <CrudToastContainer /><ErrorNotice error={error} />
+      <Dashboard lang={lang} data={data} />
+      <CrudDataTable
+        title={L(lang, "Máy tính tiền (kết nối thuế)", "Cash registers (tax-connected)")}
+        loading={loading} rows={filtered} searchValue={search} onSearchChange={setSearch}
+        searchPlaceholder={L(lang, "Tìm mã, tên máy…", "Search register code or name…")}
+        onAdd={() => setCreateOpen(true)} addLabel={L(lang, "Thêm máy tính tiền", "Add register")}
+        emptyTitle={L(lang, "Chưa có máy tính tiền nào", "No cash registers yet")}
+        onRowClick={r => void openDetail(r)} rowKey={r => r.id}
+        columns={[
+          { key: "code", header: L(lang, "Mã máy", "Code"), render: r => <span className="fw-medium">{r.code}</span> },
+          { key: "name", header: L(lang, "Tên máy", "Name"), render: r => r.name },
+          { key: "series", header: L(lang, "Ký hiệu", "Series"), render: r => r.series },
+          { key: "provider", header: L(lang, "Nhà cung cấp", "Provider"), render: r => r.provider },
+          { key: "status", header: L(lang, "Trạng thái", "Status"), render: r => <StatusPill status={r.status} map={REGISTER_STATUS} lang={lang} /> },
+          { key: "actions", header: "", render: r => (
+            <CrudRowActions actions={[
+              { label: L(lang, "Xem đợt truyền thuế", "View transmission batches"), icon: "ri-eye-fill",
+                onClick: () => void openDetail(r) },
+              { label: L(lang, "Sửa", "Edit"), icon: "ri-pencil-fill", onClick: () => setEditing(r) },
+            ]} />
+          ) },
+        ]}
+      />
+      <CrudFormModal isOpen={createOpen} title={L(lang, "Thêm máy tính tiền", "Add cash register")}
+        submitLabel={L(lang, "Thêm máy", "Add register")} onClose={() => setCreateOpen(false)}
+        initialValues={{ code: "", name: "", warehouseCode: "", series: "" }}
+        fields={fields(false)}
+        onSubmit={async v => {
+          await createRegister(orgId, {
+            code: String(v.code), name: String(v.name),
+            warehouseId: String(v.warehouseCode),
+            series: String(v.series) || undefined,
+          });
+          notifySuccess(L(lang, "Đã thêm máy tính tiền.", "Cash register added."));
+          void load();
+        }} />
+      <CrudFormModal isOpen={!!editing} title={L(lang, "Sửa máy tính tiền", "Edit cash register")}
+        submitLabel={L(lang, "Lưu thay đổi", "Save changes")} onClose={() => setEditing(null)}
+        initialValues={{ code: editing?.code ?? "", name: editing?.name ?? "",
+          series: editing?.series ?? "", status: editing?.status ?? "active" }}
+        fields={fields(true)}
+        onSubmit={async v => {
+          if (!editing) return;
+          await updateRegister(orgId, editing.id, {
+            name: String(v.name), series: String(v.series) || undefined,
+            status: String(v.status) as CashRegister["status"],
+          });
+          notifySuccess(L(lang, "Đã cập nhật máy tính tiền.", "Cash register updated."));
+          void load();
+        }} />
+      <DetailModal isOpen={!!selected}
+        title={selected ? `${selected.code} · ${selected.name}` : ""}
+        onClose={() => setSelected(null)} size="lg"
+        footer={
+          <Button color="primary" onClick={() => setBatchOpen(true)}>
+            {L(lang, "Tạo đợt truyền thuế", "New transmission batch")}
+          </Button>
+        }>
+        {selected && (
+          <CrudDataTable
+            title={L(lang, "Đợt truyền dữ liệu thuế", "Tax transmission batches")}
+            rows={batches} rowKey={b => b.id}
+            emptyTitle={L(lang, "Chưa có đợt truyền nào", "No transmission batches yet")}
+            columns={[
+              { key: "number", header: L(lang, "Số đợt", "Batch no."), render: b => <span className="fw-medium">{b.number}</span> },
+              { key: "period", header: L(lang, "Kỳ dữ liệu", "Period"), render: b => `${b.periodStart} → ${b.periodEnd}` },
+              { key: "orders", header: L(lang, "Số đơn", "Orders"), render: b => b.orderCount },
+              { key: "total", header: L(lang, "Tổng tiền", "Total"), render: b => fmtVnd(b.total) },
+              { key: "attempts", header: L(lang, "Số lần truyền", "Attempts"), render: b => b.attempts },
+              { key: "status", header: L(lang, "Trạng thái", "Status"), render: b => <StatusPill status={b.status} map={REGISTER_STATUS} lang={lang} /> },
+              { key: "actions", header: "", render: b => (
+                <CrudRowActions actions={[
+                  { label: L(lang, "Truyền lại", "Retry transmission"), icon: "ri-refresh-line",
+                    hidden: b.status !== "failed",
+                    onClick: async () => {
+                      try {
+                        await retryBatch(orgId, selected.id, b.id);
+                        notifySuccess(L(lang, "Đã truyền lại đợt dữ liệu thuế.", "Batch retransmitted."));
+                        void openDetail(selected);
+                      } catch (e) { notifyError(e); }
+                    } },
+                ]} />
+              ) },
+            ]}
+          />
+        )}
+      </DetailModal>
+      <CrudFormModal isOpen={batchOpen}
+        title={L(lang, "Tạo đợt truyền thuế", "New transmission batch")}
+        submitLabel={L(lang, "Tạo đợt truyền", "Create batch")}
+        onClose={() => setBatchOpen(false)}
+        initialValues={{ periodStart: "", periodEnd: "" }}
+        fields={[
+          { name: "periodStart", label: L(lang, "Từ ngày", "From date"), type: "date", required: true, col: 6 },
+          { name: "periodEnd", label: L(lang, "Đến ngày", "To date"), type: "date", required: true, col: 6,
+            validate: (v, values) => v && values.periodStart && v < String(values.periodStart)
+              ? L(lang, "Ngày kết thúc phải sau ngày bắt đầu.", "End date must be after start date.") : null },
+        ]}
+        onSubmit={async v => {
+          if (!selected) return;
+          await createBatch(orgId, selected.id, {
+            periodStart: String(v.periodStart), periodEnd: String(v.periodEnd),
+          });
+          notifySuccess(L(lang, "Đã tạo đợt truyền thuế.", "Transmission batch created."));
+          void openDetail(selected);
+        }} />
+    </React.Fragment>
+  );
+};
+
+// ── Providers + health ──────────────────────────────────────────────────────
+const ProvidersView = () => {
+  const lang = useLang();
+  const data = useIntegrations(lang);
+  const { orgId, providers, loading, error, load } = data;
+  const [search, setSearch] = useState("");
+  const [kind, setKind] = useState("");
+  const [createOpen, setCreateOpen] = useState(false);
+  const [editing, setEditing] = useState<ProviderConfig | null>(null);
+  const [health, setHealth] = useState<string | null>(null);
+  const filtered = providers.filter(p => (!kind || p.kind === kind) &&
+    matchQuery(search, p.displayName, p.provider));
+  const kindLabel = (k: string) =>
+    k === "payment" ? L(lang, "Thanh toán", "Payment") : L(lang, "Hoá đơn điện tử", "E-invoicing");
+
+  useEffect(() => {
+    integrationHealth(orgId)
+      .then(h => {
+        const rows = (h as { providers?: unknown[] }).providers;
+        setHealth(Array.isArray(rows)
+          ? L(lang, `${rows.length} nhà cung cấp được theo dõi sức khỏe kết nối.`,
+              `${rows.length} providers under connection-health monitoring.`)
+          : null);
+      })
+      .catch(() => setHealth(null));
+  }, [orgId, lang]);
+
+  return (
+    <React.Fragment>
+      <CrudToastContainer /><ErrorNotice error={error} />
+      <Dashboard lang={lang} data={data} />
+      {health && <Alert color="info">{health}</Alert>}
+      <CrudDataTable
+        title={L(lang, "Nhà cung cấp tích hợp", "Integration providers")}
+        loading={loading} rows={filtered} searchValue={search} onSearchChange={setSearch}
+        searchPlaceholder={L(lang, "Tìm nhà cung cấp…", "Search providers…")}
+        onAdd={() => setCreateOpen(true)} addLabel={L(lang, "Thêm nhà cung cấp", "Add provider")}
+        emptyTitle={L(lang, "Chưa cấu hình nhà cung cấp nào", "No providers configured yet")}
+        emptyHint={L(lang, "Khóa bí mật của nhà cung cấp được lưu ở kho bí mật của nền tảng, không nhập tại đây.",
+          "Provider secrets live in the platform secret store, never entered here.")}
+        rowKey={p => p.id}
+        toolbar={
+          <Input type="select" style={{ width: 200 }} value={kind}
+            onChange={e => setKind(e.target.value)}
+            aria-label={L(lang, "Lọc loại nhà cung cấp", "Filter by kind")}>
+            <option value="">{L(lang, "Mọi loại", "All kinds")}</option>
+            <option value="payment">{L(lang, "Thanh toán", "Payment")}</option>
+            <option value="einvoice">{L(lang, "Hoá đơn điện tử", "E-invoicing")}</option>
+          </Input>
+        }
+        columns={[
+          { key: "name", header: L(lang, "Tên hiển thị", "Display name"), render: p => <span className="fw-medium">{p.displayName}</span> },
+          { key: "provider", header: L(lang, "Nhà cung cấp", "Provider"), render: p => p.provider },
+          { key: "kind", header: L(lang, "Loại", "Kind"), render: p => kindLabel(p.kind) },
+          { key: "active", header: L(lang, "Trạng thái", "Status"),
+            render: p => <StatusPill status={p.active ? "active" : "inactive"} map={REGISTER_STATUS} lang={lang} /> },
+          { key: "updated", header: L(lang, "Cập nhật", "Updated"), render: p => fmtTime(p.updatedAt) },
+          { key: "actions", header: "", render: p => (
+            <CrudRowActions actions={[
+              { label: L(lang, "Sửa cấu hình", "Edit configuration"), icon: "ri-pencil-fill",
+                onClick: () => setEditing(p) },
+              { label: p.active ? L(lang, "Tạm ngưng", "Deactivate") : L(lang, "Kích hoạt", "Activate"),
+                icon: "ri-forbid-line", color: p.active ? "warning" : "success",
+                onClick: async () => {
                   try {
-                    settings = JSON.parse(form.settings) as Record<string, unknown>;
-                  } catch {
-                    setError("Thiết lập phải là JSON hợp lệ.");
-                    return;
-                  }
-                  void act(
-                    () =>
-                      createProvider(orgId!, {
-                        kind: form.kind as ProviderConfig["kind"],
-                        provider: form.provider,
-                        displayName: form.displayName,
-                        settings,
-                      }),
-                    "Đã thêm nhà cung cấp."
-                  );
-                }}
-              >
-                Thêm nhà cung cấp
-              </Button>
-            </CardBody>
-          </Card>
-        </Col>
-      </Row>
+                    await updateProvider(orgId, p.id, { active: !p.active });
+                    notifySuccess(L(lang, "Đã cập nhật trạng thái nhà cung cấp.", "Provider status updated."));
+                    void load();
+                  } catch (e) { notifyError(e); }
+                } },
+            ]} />
+          ) },
+        ]}
+      />
+      <CrudFormModal isOpen={createOpen} title={L(lang, "Thêm nhà cung cấp tích hợp", "Add integration provider")}
+        submitLabel={L(lang, "Thêm nhà cung cấp", "Add provider")}
+        onClose={() => setCreateOpen(false)}
+        initialValues={{ kind: "payment", provider: "", displayName: "" }}
+        fields={[
+          { name: "kind", label: L(lang, "Loại tích hợp", "Integration kind"), type: "select", required: true, col: 6,
+            options: [
+              { value: "payment", label: L(lang, "Thanh toán", "Payment") },
+              { value: "einvoice", label: L(lang, "Hoá đơn điện tử", "E-invoicing") },
+            ] },
+          { name: "provider", label: L(lang, "Tên nhà cung cấp", "Provider name"), required: true, col: 6 },
+          { name: "displayName", label: L(lang, "Tên hiển thị", "Display name"), required: true },
+        ]}
+        onSubmit={async v => {
+          await createProvider(orgId, {
+            kind: String(v.kind) as ProviderConfig["kind"],
+            provider: String(v.provider), displayName: String(v.displayName),
+          });
+          notifySuccess(L(lang, "Đã thêm nhà cung cấp.", "Provider added."));
+          void load();
+        }} />
+      <CrudFormModal isOpen={!!editing} title={L(lang, "Sửa nhà cung cấp", "Edit provider")}
+        submitLabel={L(lang, "Lưu thay đổi", "Save changes")} onClose={() => setEditing(null)}
+        initialValues={{ displayName: editing?.displayName ?? "", active: editing?.active ?? true }}
+        fields={[
+          { name: "displayName", label: L(lang, "Tên hiển thị", "Display name"), required: true },
+          { name: "active", label: L(lang, "Đang hoạt động", "Active"), type: "checkbox" },
+        ]}
+        onSubmit={async v => {
+          if (!editing) return;
+          await updateProvider(orgId, editing.id, {
+            displayName: String(v.displayName), active: v.active === true,
+          });
+          notifySuccess(L(lang, "Đã cập nhật nhà cung cấp.", "Provider updated."));
+          void load();
+        }} />
     </React.Fragment>
   );
 };
 
 const IntegrationsSection = ({ section }: { section: string }) => {
-  const titles: Record<string, string> = {
-    payments: "Cổng thanh toán & đối soát",
-    einvoices: "Hoá đơn điện tử",
-    "cash-registers": "Máy tính tiền (kết nối thuế)",
-    providers: "Nhà cung cấp tích hợp",
-  };
+  const lang = useLang();
   return (
-    <div className="page-content">
-      <div className="container-fluid">
-        <BreadCrumb
-          title={titles[section] ?? "Tích hợp & hoá đơn"}
-          pageTitle="Tài chính · Tích hợp & hoá đơn"
-        />
-        {section === "payments" && <PaymentsView />}
-        {section === "einvoices" && <EInvoicesView />}
-        {section === "cash-registers" && <CashRegistersView />}
-        {section === "providers" && <ProvidersView />}
-      </div>
-    </div>
+    <div className="page-content"><div className="container-fluid">
+      <BreadCrumb title={L(lang, "Tích hợp & hoá đơn điện tử", "Integrations & e-invoicing")}
+        pageTitle={L(lang, "Kế toán & tài chính", "Accounting & finance")} />
+      {section === "payments" && <PaymentsView />}
+      {section === "einvoices" && <EInvoicesView />}
+      {section === "cash-registers" && <CashRegistersView />}
+      {section === "providers" && <ProvidersView />}
+    </div></div>
   );
 };
 

@@ -284,11 +284,6 @@ async function listOf<T>(path: string, params: Record<string, unknown> = {}): Pr
   return Array.isArray(data) ? data : (data?.items ?? []);
 }
 
-const DEPT_ID = "b1111111-1111-4111-8111-111111111111";
-const POS_ID = "b2222222-2222-4222-8222-222222222222";
-const EMP_ID = "b3333333-3333-4333-8333-333333333333";
-const EMP2_ID = "b4444444-4444-4444-8444-444444444444";
-const POSTING_ID = "b7777777-7777-4777-8777-777777777777";
 
 // ── Departments + positions (configuration) ────────────────────────────────
 export interface DepartmentBody {

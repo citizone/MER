@@ -294,7 +294,7 @@ export class HrmPayrollService {
 	listDepartments(tenantId: string): Department[] {
 		return this.store
 			.listDepartments(tenantId)
-			.sort((a, b) => a.createdAt - b.createdAt);
+			.sort((a, b) => b.createdAt - a.createdAt);
 	}
 
 	updateDepartment(
@@ -375,7 +375,7 @@ export class HrmPayrollService {
 					filter.departmentId === undefined ||
 					position.departmentId === filter.departmentId,
 			)
-			.sort((a, b) => a.createdAt - b.createdAt);
+			.sort((a, b) => b.createdAt - a.createdAt);
 	}
 
 	// ── Employees ───────────────────────────────────────────────────────
@@ -498,7 +498,7 @@ export class HrmPayrollService {
 				}
 				return true;
 			})
-			.sort((a, b) => a.createdAt - b.createdAt);
+			.sort((a, b) => b.createdAt - a.createdAt);
 		const start = (query.page - 1) * query.pageSize;
 		return paginate(
 			matched.slice(start, start + query.pageSize),
@@ -530,8 +530,16 @@ export class HrmPayrollService {
 				patch.fullName !== undefined
 					? assertNonEmptyString(patch.fullName, "fullName")
 					: employee.fullName,
-			email: patch.email ?? employee.email,
-			phone: patch.phone ?? employee.phone,
+			// Same validation as create: an edit must not smuggle in a
+			// malformed email/phone the create path would reject.
+			email:
+				patch.email !== undefined
+					? assertOptionalEmail(patch.email)
+					: employee.email,
+			phone:
+				patch.phone !== undefined
+					? assertOptionalPhoneVN(patch.phone)
+					: employee.phone,
 			userId: patch.userId ?? employee.userId,
 			departmentId: patch.departmentId ?? employee.departmentId,
 			positionId: patch.positionId ?? employee.positionId,
@@ -783,12 +791,14 @@ export class HrmPayrollService {
 					return false;
 				return true;
 			})
+			// Newest first (admin list convention): latest date, then
+			// latest record within the day.
 			.sort((a, b) =>
 				a.date < b.date
-					? -1
+					? 1
 					: a.date > b.date
-						? 1
-						: a.createdAt - b.createdAt,
+						? -1
+						: b.createdAt - a.createdAt,
 			);
 	}
 
@@ -1574,7 +1584,7 @@ export class HrmPayrollService {
 					return false;
 				return true;
 			})
-			.sort((a, b) => a.createdAt - b.createdAt);
+			.sort((a, b) => b.createdAt - a.createdAt);
 	}
 
 	updateJobPosting(
@@ -1700,7 +1710,7 @@ export class HrmPayrollService {
 					return false;
 				return true;
 			})
-			.sort((a, b) => a.createdAt - b.createdAt);
+			.sort((a, b) => b.createdAt - a.createdAt);
 		const start = (query.page - 1) * query.pageSize;
 		return paginate(
 			matched.slice(start, start + query.pageSize),

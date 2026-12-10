@@ -17,6 +17,8 @@ import {
   Table,
 } from "reactstrap";
 import BreadCrumb from "@/components/Common/BreadCrumb";
+import InventoryDashboard from "./InventoryDashboard";
+import { userFacingErrorText } from "@/lib/mer/api";
 import {
   CrudDataTable,
   CrudRowActions,
@@ -51,6 +53,7 @@ import {
   listLabelTemplates,
   listLots,
   listMovements,
+  listMovementsPage,
   listWarehouses,
   lookupBarcode,
   markLabelPrintJobPrinted,
@@ -93,7 +96,6 @@ function useOrgId() {
   return orgId;
 }
 
-
 function ErrorNotice({ error }: { error: string | null }) {
   if (!error) return null;
   return (
@@ -109,14 +111,22 @@ function useWarehouses(orgId: string) {
   const reload = useCallback(() => {
     listWarehouses(orgId)
       .then(setWarehouses)
-      .catch(e => setError(e?.message || "Không tải được danh sách kho."));
+      .catch(e => setError(errText(e, "Không tải được danh sách kho.")));
   }, [orgId]);
   useEffect(reload, [reload]);
   return { warehouses, error, reload };
 }
 
-const warehouseName = (warehouses: Warehouse[], id: string) =>
-  warehouses.find(w => w.id === id)?.name || id;
+const warehouseName = (warehouses: Warehouse[], id: string) => {
+  const w = warehouses.find(x => x.id === id);
+  return w ? `${w.code} — ${w.name}` : "—";
+};
+
+const errText = (e: unknown, fallback: string): string =>
+  userFacingErrorText(e, fallback);
+
+const UUID_RE =
+  /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 // ── Warehouses (WS-D: full CRUD via shared Velzon components) ──────────────
 const WAREHOUSE_FIELDS: CrudField[] = [
@@ -328,123 +338,147 @@ function BalancesSection() {
   const orgId = useOrgId();
   const { warehouses } = useWarehouses(orgId);
   const [warehouseId, setWarehouseId] = useState("");
-  const [sku, setSku] = useState("");
+  const [search, setSearch] = useState("");
+  const [debouncedSearch, setDebouncedSearch] = useState("");
+  const [page, setPage] = useState(1);
+  const pageSize = 10;
   const [rows, setRows] = useState<StockBalance[]>([]);
   const [condition, setCondition] = useState<ConditionStockReport | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
 
+  // Auto-search by SKU (debounced); the server matches exact SKU, so
+  // partial text filters the loaded rows client-side as well.
+  useEffect(() => {
+    const id = setTimeout(() => setDebouncedSearch(search.trim()), 300);
+    return () => clearTimeout(id);
+  }, [search]);
+
   const load = useCallback(() => {
     setLoading(true);
     setError(null);
     Promise.all([
-      listBalances(orgId, {
-        warehouseId: warehouseId || undefined,
-        sku: sku || undefined,
-      }),
+      listBalances(orgId, { warehouseId: warehouseId || undefined }),
       listBalancesByCondition(orgId, warehouseId || undefined),
     ])
       .then(([b, c]) => {
         setRows(b);
         setCondition(c);
       })
-      .catch(e => setError(e?.message || "Không tải được số dư tồn."))
+      .catch(e => setError(errText(e, "Không tải được số dư tồn.")))
       .finally(() => setLoading(false));
-  }, [orgId, warehouseId, sku]);
+  }, [orgId, warehouseId]);
 
   useEffect(load, [load]);
+
+  const filtered = rows
+    .filter(b => {
+      const q = debouncedSearch.toLowerCase();
+      return !q || b.sku.toLowerCase().includes(q);
+    })
+    .sort((a, b) => a.available - b.available);
+  const pageRows = filtered.slice((page - 1) * pageSize, page * pageSize);
 
   return (
     <React.Fragment>
       <BreadCrumb title="Số dư tồn kho" pageTitle="Tồn kho" />
       <ErrorNotice error={error} />
-      <Card>
-        <CardBody>
-          <Row className="g-2 mb-3">
-            <Col md={4}>
-              <Input
-                type="select"
-                value={warehouseId}
-                onChange={e => setWarehouseId(e.target.value)}
-              >
-                <option value="">Tất cả kho</option>
-                {warehouses.map(w => (
-                  <option key={w.id} value={w.id}>
-                    {w.name}
-                  </option>
-                ))}
-              </Input>
-            </Col>
-            <Col md={4}>
-              <Input
-                value={sku}
-                onChange={e => setSku(e.target.value)}
-                placeholder="Lọc theo SKU…"
-              />
-            </Col>
-            <Col md={2}>
-              <Button color="primary" onClick={load} disabled={loading}>
-                {loading ? <Spinner size="sm" /> : "Tải lại"}
-              </Button>
-            </Col>
-          </Row>
-          <Table className="table-striped align-middle mb-0">
-            <thead>
-              <tr>
-                <th>SKU</th>
-                <th>Kho</th>
-                <th className="text-end">Tồn thực</th>
-                <th className="text-end">Đã giữ chỗ</th>
-                <th className="text-end">Khả dụng</th>
-                <th className="text-end">Ngưỡng thấp</th>
-              </tr>
-            </thead>
-            <tbody>
-              {rows.map((b, i) => (
-                <tr key={`${b.warehouseId}-${b.sku}-${i}`}>
-                  <td>
-                    <code>{b.sku}</code>
-                  </td>
-                  <td>{warehouseName(warehouses, b.warehouseId)}</td>
-                  <td className="text-end">{b.onHand}</td>
-                  <td className="text-end">{b.reserved}</td>
-                  <td className="text-end">
-                    {b.lowStockThreshold !== undefined &&
-                    b.available <= b.lowStockThreshold ? (
-                      <span className="text-danger fw-semibold">
-                        {b.available}
-                      </span>
-                    ) : (
-                      b.available
-                    )}
-                  </td>
-                  <td className="text-end">{b.lowStockThreshold ?? "—"}</td>
-                </tr>
-              ))}
-              {rows.length === 0 && !loading && (
-                <tr>
-                  <td colSpan={6} className="text-center text-muted">
-                    Không có số dư nào khớp bộ lọc.
-                  </td>
-                </tr>
-              )}
-            </tbody>
-          </Table>
-        </CardBody>
-      </Card>
+      <CrudDataTable<StockBalance>
+        title="Số dư tồn kho (khả dụng thấp xếp trước)"
+        rows={pageRows}
+        rowKey={b => `${b.warehouseId}-${b.sku}`}
+        loading={loading}
+        total={filtered.length}
+        page={page}
+        pageSize={pageSize}
+        onPageChange={setPage}
+        searchValue={search}
+        onSearchChange={v => {
+          setSearch(v);
+          setPage(1);
+        }}
+        searchPlaceholder="Tìm theo SKU…"
+        emptyTitle="Không có số dư nào khớp bộ lọc"
+        toolbar={
+          <Input
+            type="select"
+            bsSize="sm"
+            style={{ width: 220 }}
+            value={warehouseId}
+            onChange={e => {
+              setWarehouseId(e.target.value);
+              setPage(1);
+            }}
+            aria-label="Lọc theo kho"
+          >
+            <option value="">Tất cả kho</option>
+            {warehouses.map(w => (
+              <option key={w.id} value={w.id}>
+                {w.code} — {w.name}
+              </option>
+            ))}
+          </Input>
+        }
+        columns={[
+          {
+            key: "sku",
+            header: "SKU",
+            render: b => <span className="fw-medium">{b.sku}</span>,
+          },
+          {
+            key: "warehouse",
+            header: "Kho",
+            render: b => warehouseName(warehouses, b.warehouseId),
+          },
+          {
+            key: "onHand",
+            header: "Tồn thực",
+            headerClassName: "text-end",
+            className: "text-end",
+            render: b => b.onHand.toLocaleString("vi-VN"),
+          },
+          {
+            key: "reserved",
+            header: "Đã giữ chỗ",
+            headerClassName: "text-end",
+            className: "text-end",
+            render: b => b.reserved.toLocaleString("vi-VN"),
+          },
+          {
+            key: "available",
+            header: "Khả dụng",
+            headerClassName: "text-end",
+            className: "text-end",
+            render: b =>
+              b.lowStockThreshold !== undefined &&
+              b.available <= b.lowStockThreshold ? (
+                <span className="text-danger fw-semibold">
+                  {b.available.toLocaleString("vi-VN")}
+                </span>
+              ) : (
+                b.available.toLocaleString("vi-VN")
+              ),
+          },
+          {
+            key: "threshold",
+            header: "Ngưỡng thấp",
+            headerClassName: "text-end",
+            className: "text-end",
+            render: b => b.lowStockThreshold ?? "—",
+          },
+        ]}
+      />
       {condition && (
         <Card>
           <CardBody>
-            <h5 className="card-title mb-2">
-              Tồn theo tình trạng hàng (GAP-13)
-            </h5>
+            <h5 className="card-title mb-2">Tồn theo tình trạng hàng</h5>
             <p className="text-muted mb-0">
-              Hàng mới: tồn {condition.totals.new.onHand} · khả dụng{" "}
-              {condition.totals.new.available}. Hàng đã qua sử dụng: tồn{" "}
-              {condition.totals.used.onHand} · khả dụng{" "}
-              {condition.totals.used.available}. Chi tiết{" "}
-              {condition.rows.length} dòng từ{" "}
-              <code>GET /inventory/balances/by-condition</code>.
+              Hàng mới: tồn{" "}
+              {condition.totals.new.onHand.toLocaleString("vi-VN")} · khả dụng{" "}
+              {condition.totals.new.available.toLocaleString("vi-VN")}. Hàng đã
+              qua sử dụng: tồn{" "}
+              {condition.totals.used.onHand.toLocaleString("vi-VN")} · khả dụng{" "}
+              {condition.totals.used.available.toLocaleString("vi-VN")}.
             </p>
           </CardBody>
         </Card>
@@ -465,148 +499,249 @@ const MOVEMENT_LABELS: Record<string, string> = {
   release: "Huỷ giữ chỗ",
 };
 
+const REFERENCE_LABELS: Record<string, string> = {
+  "pos-order": "Đơn bán hàng",
+  "purchase-order": "Đơn mua hàng",
+  "goods-receipt": "Phiếu nhập",
+  "count-session": "Phiên kiểm kê",
+  manual: "Thủ công",
+};
+
 function MovementsSection() {
   const orgId = useOrgId();
   const { warehouses } = useWarehouses(orgId);
   const [warehouseId, setWarehouseId] = useState("");
-  const [sku, setSku] = useState("");
+  const [search, setSearch] = useState("");
+  const [debouncedSearch, setDebouncedSearch] = useState("");
+  const [typeFilter, setTypeFilter] = useState("");
+  const [page, setPage] = useState(1);
+  const pageSize = 10;
   const [rows, setRows] = useState<StockMovement[]>([]);
+  const [total, setTotal] = useState(0);
+  const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
+  useEffect(() => {
+    const id = setTimeout(() => setDebouncedSearch(search.trim()), 300);
+    return () => clearTimeout(id);
+  }, [search]);
+
   const load = useCallback(() => {
+    setLoading(true);
     setError(null);
-    listMovements(orgId, {
-      warehouseId: warehouseId || undefined,
-      sku: sku || undefined,
-    })
-      .then(setRows)
-      .catch(e => setError(e?.message || "Không tải được biến động kho."));
-  }, [orgId, warehouseId, sku]);
+    listMovementsPage(
+      orgId,
+      {
+        warehouseId: warehouseId || undefined,
+        // Server matches exact SKU; partial text is filtered below.
+        sku:
+          debouncedSearch && !debouncedSearch.includes(" ")
+            ? debouncedSearch.toUpperCase()
+            : undefined,
+      },
+      1,
+      100
+    )
+      .then(result => {
+        setRows([...result.items].sort((a, b) => b.createdAt - a.createdAt));
+        setTotal(result.total);
+      })
+      .catch(e => setError(errText(e, "Không tải được biến động kho.")))
+      .finally(() => setLoading(false));
+  }, [orgId, warehouseId, debouncedSearch]);
 
   useEffect(load, [load]);
+
+  const filtered = rows.filter(m => {
+    if (typeFilter && m.type !== typeFilter) return false;
+    const q = debouncedSearch.toLowerCase();
+    return !q || m.sku.toLowerCase().includes(q);
+  });
+  const pageRows = filtered.slice((page - 1) * pageSize, page * pageSize);
 
   return (
     <React.Fragment>
       <BreadCrumb title="Biến động kho" pageTitle="Tồn kho" />
       <ErrorNotice error={error} />
-      <Card>
-        <CardBody>
-          <Row className="g-2 mb-3">
-            <Col md={4}>
-              <Input
-                type="select"
-                value={warehouseId}
-                onChange={e => setWarehouseId(e.target.value)}
-              >
-                <option value="">Tất cả kho</option>
-                {warehouses.map(w => (
-                  <option key={w.id} value={w.id}>
-                    {w.name}
-                  </option>
-                ))}
-              </Input>
-            </Col>
-            <Col md={4}>
-              <Input
-                value={sku}
-                onChange={e => setSku(e.target.value)}
-                placeholder="Lọc theo SKU…"
-              />
-            </Col>
-            <Col md={2}>
-              <Button color="primary" onClick={load}>
-                Tải lại
-              </Button>
-            </Col>
-          </Row>
-          <Table className="table-striped align-middle mb-0">
-            <thead>
-              <tr>
-                <th>Thời gian</th>
-                <th>Loại</th>
-                <th>SKU</th>
-                <th>Kho</th>
-                <th className="text-end">Δ tồn</th>
-                <th className="text-end">Δ giữ chỗ</th>
-                <th>Tham chiếu</th>
-              </tr>
-            </thead>
-            <tbody>
-              {rows.map(m => (
-                <tr key={m.id}>
-                  <td>{fmtTime(m.createdAt)}</td>
-                  <td>{MOVEMENT_LABELS[m.type] || m.type}</td>
-                  <td>
-                    <code>{m.sku}</code>
-                  </td>
-                  <td>{warehouseName(warehouses, m.warehouseId)}</td>
-                  <td className="text-end">{m.quantityDelta}</td>
-                  <td className="text-end">{m.reservedDelta}</td>
-                  <td>
-                    {m.referenceId ? (
-                      <span>
-                        {m.referenceType}: <code>{m.referenceId}</code>
-                      </span>
-                    ) : (
-                      "—"
-                    )}
-                  </td>
-                </tr>
+      <CrudDataTable<StockMovement>
+        title="Biến động kho (mới nhất trước)"
+        rows={pageRows}
+        rowKey={m => m.id}
+        loading={loading}
+        total={filtered.length}
+        page={page}
+        pageSize={pageSize}
+        onPageChange={setPage}
+        searchValue={search}
+        onSearchChange={v => {
+          setSearch(v);
+          setPage(1);
+        }}
+        searchPlaceholder="Tìm theo SKU…"
+        emptyTitle="Chưa có biến động nào khớp bộ lọc"
+        emptyHint="Mọi thay đổi tồn kho đều được ghi lại tại đây."
+        toolbar={
+          <React.Fragment>
+            <Input
+              type="select"
+              bsSize="sm"
+              style={{ width: 180 }}
+              value={typeFilter}
+              onChange={e => {
+                setTypeFilter(e.target.value);
+                setPage(1);
+              }}
+              aria-label="Lọc theo loại biến động"
+            >
+              <option value="">Tất cả loại</option>
+              {Object.entries(MOVEMENT_LABELS).map(([value, label]) => (
+                <option key={value} value={value}>
+                  {label}
+                </option>
               ))}
-              {rows.length === 0 && (
-                <tr>
-                  <td colSpan={7} className="text-center text-muted">
-                    Chưa có biến động nào. Sổ kho là append-only — mọi thay
-                    đổi tồn đều xuất hiện tại đây.
-                  </td>
-                </tr>
-              )}
-            </tbody>
-          </Table>
-          <p className="text-muted mt-3 mb-0 fs-13">
-            Nhật ký hệ thống đầy đủ (mọi module) nằm ở{" "}
-            <a href="/modules/audit-activity/audit-logs">
-              Nhật ký &amp; Audit
-            </a>
-            .
-          </p>
-        </CardBody>
-      </Card>
+            </Input>
+            <Input
+              type="select"
+              bsSize="sm"
+              style={{ width: 220 }}
+              value={warehouseId}
+              onChange={e => {
+                setWarehouseId(e.target.value);
+                setPage(1);
+              }}
+              aria-label="Lọc theo kho"
+            >
+              <option value="">Tất cả kho</option>
+              {warehouses.map(w => (
+                <option key={w.id} value={w.id}>
+                  {w.code} — {w.name}
+                </option>
+              ))}
+            </Input>
+          </React.Fragment>
+        }
+        columns={[
+          {
+            key: "time",
+            header: "Thời gian",
+            render: m => fmtTime(m.createdAt),
+          },
+          {
+            key: "type",
+            header: "Loại",
+            render: m => (
+              <StatusBadge
+                color={
+                  m.quantityDelta > 0
+                    ? "success"
+                    : m.quantityDelta < 0
+                      ? "danger"
+                      : "info"
+                }
+              >
+                {MOVEMENT_LABELS[m.type] || "Biến động"}
+              </StatusBadge>
+            ),
+          },
+          {
+            key: "sku",
+            header: "SKU",
+            render: m => <span className="fw-medium">{m.sku}</span>,
+          },
+          {
+            key: "warehouse",
+            header: "Kho",
+            render: m => warehouseName(warehouses, m.warehouseId),
+          },
+          {
+            key: "delta",
+            header: "Thay đổi tồn",
+            headerClassName: "text-end",
+            className: "text-end",
+            render: m => (
+              <span
+                className={
+                  m.quantityDelta > 0
+                    ? "text-success fw-medium"
+                    : m.quantityDelta < 0
+                      ? "text-danger fw-medium"
+                      : ""
+                }
+              >
+                {m.quantityDelta > 0 ? "+" : ""}
+                {m.quantityDelta.toLocaleString("vi-VN")}
+              </span>
+            ),
+          },
+          {
+            key: "reservedDelta",
+            header: "Thay đổi giữ chỗ",
+            headerClassName: "text-end",
+            className: "text-end",
+            render: m => m.reservedDelta.toLocaleString("vi-VN"),
+          },
+          {
+            key: "reference",
+            header: "Tham chiếu / lý do",
+            render: m => {
+              const ref =
+                m.referenceType &&
+                (REFERENCE_LABELS[m.referenceType] || "Chứng từ liên quan");
+              const code =
+                m.referenceId && !UUID_RE.test(m.referenceId)
+                  ? m.referenceId
+                  : null;
+              return [ref, code, m.reason].filter(Boolean).join(" · ") || "—";
+            },
+          },
+        ]}
+      />
+      {total > rows.length && (
+        <p className="text-muted fs-13">
+          Đang hiển thị {rows.length} biến động mới nhất trong tổng số {total} —
+          lọc theo kho hoặc SKU để thu hẹp.
+        </p>
+      )}
     </React.Fragment>
   );
 }
 
 // ── Stock actions (receipts / issues / adjustments / transfers / reservations)
-type ActionKind = "receipts" | "issues" | "adjustments" | "transfers" | "reservations";
+type ActionKind =
+  | "receipts"
+  | "issues"
+  | "adjustments"
+  | "transfers"
+  | "reservations";
 
 const ACTION_META: Record<
   ActionKind,
-  { title: string; endpoint: string; submitLabel: string }
+  { title: string; submitLabel: string; movementTypes: string[] }
 > = {
   receipts: {
     title: "Nhập kho",
-    endpoint: "POST /orgs/:orgId/inventory/receipts",
     submitLabel: "Ghi phiếu nhập",
+    movementTypes: ["receipt"],
   },
   issues: {
     title: "Xuất kho",
-    endpoint: "POST /orgs/:orgId/inventory/issues",
     submitLabel: "Ghi phiếu xuất",
+    movementTypes: ["issue"],
   },
   adjustments: {
     title: "Điều chỉnh tồn",
-    endpoint: "POST /orgs/:orgId/inventory/adjustments",
     submitLabel: "Ghi điều chỉnh",
+    movementTypes: ["adjustment"],
   },
   transfers: {
     title: "Chuyển kho",
-    endpoint: "POST /orgs/:orgId/inventory/transfers",
     submitLabel: "Chuyển kho",
+    movementTypes: ["transfer-out", "transfer-in"],
   },
   reservations: {
     title: "Giữ chỗ tồn kho",
-    endpoint: "POST /orgs/:orgId/inventory/reservations (+ /release)",
     submitLabel: "Giữ chỗ",
+    movementTypes: ["reserve", "release"],
   },
 };
 
@@ -623,13 +758,50 @@ function StockActionSection({ kind }: { kind: ActionKind }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [done, setDone] = useState<string | null>(null);
+  const [attempted, setAttempted] = useState(false);
+  const [history, setHistory] = useState<StockMovement[]>([]);
+
+  const loadHistory = useCallback(() => {
+    listMovements(orgId, {})
+      .then(rows =>
+        setHistory(
+          rows
+            .filter(m => meta.movementTypes.includes(m.type))
+            .sort((a, b) => b.createdAt - a.createdAt)
+            .slice(0, 10)
+        )
+      )
+      .catch(() => undefined);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [orgId, kind]);
+
+  useEffect(loadHistory, [loadHistory]);
 
   useEffect(() => {
     if (!warehouseId && warehouses.length > 0) setWarehouseId(warehouses[0].id);
-    if (!toWarehouseId && warehouses.length > 1) setToWarehouseId(warehouses[1].id);
+    if (!toWarehouseId && warehouses.length > 1)
+      setToWarehouseId(warehouses[1].id);
   }, [warehouses, warehouseId, toWarehouseId]);
 
   const run = async (mode: "main" | "release") => {
+    setAttempted(true);
+    if (!warehouseId || !sku.trim()) {
+      setError("Vui lòng chọn kho và nhập SKU.");
+      return;
+    }
+    if (kind === "adjustments") {
+      if (!Number(delta) || !reason.trim()) {
+        setError("Điều chỉnh cần chênh lệch khác 0 và lý do điều chỉnh.");
+        return;
+      }
+    } else if (Number(quantity) < 1) {
+      setError("Số lượng phải từ 1 trở lên.");
+      return;
+    }
+    if (kind === "transfers" && warehouseId === toWarehouseId) {
+      setError("Kho đến phải khác kho đi.");
+      return;
+    }
     setBusy(true);
     setError(null);
     setDone(null);
@@ -643,9 +815,19 @@ function StockActionSection({ kind }: { kind: ActionKind }) {
           quantity: qty,
         });
       } else if (kind === "receipts") {
-        await receiveStock(orgId, { warehouseId, sku, quantity: qty, reason: reason || undefined });
+        await receiveStock(orgId, {
+          warehouseId,
+          sku,
+          quantity: qty,
+          reason: reason || undefined,
+        });
       } else if (kind === "issues") {
-        await issueStock(orgId, { warehouseId, sku, quantity: qty, reason: reason || undefined });
+        await issueStock(orgId, {
+          warehouseId,
+          sku,
+          quantity: qty,
+          reason: reason || undefined,
+        });
       } else if (kind === "adjustments") {
         await adjustStock(orgId, {
           warehouseId,
@@ -655,13 +837,25 @@ function StockActionSection({ kind }: { kind: ActionKind }) {
           reason: reason || undefined,
         });
       } else if (kind === "reservations" && mode === "release") {
-        await releaseReservation(orgId, { warehouseId, sku, quantity: qty, reason: reason || undefined });
+        await releaseReservation(orgId, {
+          warehouseId,
+          sku,
+          quantity: qty,
+          reason: reason || undefined,
+        });
       } else {
-        await reserveStock(orgId, { warehouseId, sku, quantity: qty, reason: reason || undefined });
+        await reserveStock(orgId, {
+          warehouseId,
+          sku,
+          quantity: qty,
+          reason: reason || undefined,
+        });
       }
-      setDone("Đã ghi nhận. Kiểm tra kết quả ở mục Biến động kho.");
+      setDone("Đã ghi nhận vào sổ biến động kho.");
+      setAttempted(false);
+      loadHistory();
     } catch (e: any) {
-      setError(e?.message || "Thao tác thất bại.");
+      setError(errText(e, "Thao tác thất bại."));
     } finally {
       setBusy(false);
     }
@@ -726,32 +920,41 @@ function StockActionSection({ kind }: { kind: ActionKind }) {
                   <Label>SKU</Label>
                   <Input
                     value={sku}
+                    invalid={attempted && !sku.trim()}
                     onChange={e => setSku(e.target.value)}
                     placeholder="IP15-128-BLK"
                     required
                   />
                 </FormGroup>
               </Col>
-              <Col md={2}>
-                <FormGroup>
-                  <Label>Số lượng</Label>
-                  <Input
-                    type="number"
-                    min={0}
-                    value={quantity}
-                    onChange={e => setQuantity(e.target.value)}
-                    required
-                  />
-                </FormGroup>
-              </Col>
+              {kind !== "adjustments" && (
+                <Col md={2}>
+                  <FormGroup>
+                    <Label>Số lượng</Label>
+                    <Input
+                      type="number"
+                      min={1}
+                      invalid={attempted && Number(quantity) < 1}
+                      value={quantity}
+                      onChange={e =>
+                        setQuantity(e.target.value.replace(/[^0-9]/g, ""))
+                      }
+                      required
+                    />
+                  </FormGroup>
+                </Col>
+              )}
               {kind === "adjustments" && (
                 <Col md={2}>
                   <FormGroup>
-                    <Label>Delta (+/-)</Label>
+                    <Label>Chênh lệch (+/-)</Label>
                     <Input
                       type="number"
+                      invalid={attempted && !Number(delta)}
                       value={delta}
-                      onChange={e => setDelta(e.target.value)}
+                      onChange={e =>
+                        setDelta(e.target.value.replace(/[^0-9-]/g, ""))
+                      }
                       required
                     />
                   </FormGroup>
@@ -760,11 +963,18 @@ function StockActionSection({ kind }: { kind: ActionKind }) {
               {kind !== "transfers" && (
                 <Col md={6}>
                   <FormGroup>
-                    <Label>Lý do</Label>
+                    <Label>Lý do{kind === "adjustments" ? " *" : ""}</Label>
                     <Input
                       value={reason}
+                      invalid={
+                        attempted && kind === "adjustments" && !reason.trim()
+                      }
                       onChange={e => setReason(e.target.value)}
-                      placeholder="Không bắt buộc"
+                      placeholder={
+                        kind === "adjustments"
+                          ? "Kiểm kê chênh lệch, hư hỏng…"
+                          : "Không bắt buộc"
+                      }
                     />
                   </FormGroup>
                 </Col>
@@ -787,13 +997,67 @@ function StockActionSection({ kind }: { kind: ActionKind }) {
             </div>
           </Form>
           <p className="text-muted mt-3 mb-0 fs-13">
-            <code>{meta.endpoint}</code> · quyền{" "}
-            <code>catalog-inventory.manage</code>. Mọi thao tác ghi một dòng
-            vào sổ biến động kho (append-only).
+            Mọi thao tác đều ghi vào sổ biến động kho và không sửa/xoá được —
+            sai sót được sửa bằng một phiếu điều chỉnh mới.
           </p>
         </CardBody>
       </Card>
+      <StockHistoryCard
+        history={history}
+        warehouses={warehouses}
+        title={meta.title}
+      />
     </React.Fragment>
+  );
+}
+
+function StockHistoryCard({
+  history,
+  warehouses,
+  title,
+}: {
+  history: StockMovement[];
+  warehouses: Warehouse[];
+  title: string;
+}) {
+  return (
+    <Card>
+      <CardBody>
+        <h5 className="card-title mb-3">{title} gần đây</h5>
+        <Table hover responsive className="align-middle mb-0">
+          <thead>
+            <tr>
+              <th>Thời gian</th>
+              <th>SKU</th>
+              <th>Kho</th>
+              <th className="text-end">Thay đổi tồn</th>
+              <th>Lý do</th>
+            </tr>
+          </thead>
+          <tbody>
+            {history.map(m => (
+              <tr key={m.id}>
+                <td>{fmtTime(m.createdAt)}</td>
+                <td className="fw-medium">{m.sku}</td>
+                <td>{warehouseName(warehouses, m.warehouseId)}</td>
+                <td className="text-end">
+                  {m.quantityDelta > 0 ? "+" : ""}
+                  {m.quantityDelta.toLocaleString("vi-VN")}
+                </td>
+                <td>{m.reason ?? "—"}</td>
+              </tr>
+            ))}
+            {history.length === 0 && (
+              <tr>
+                <td colSpan={5} className="text-muted">
+                  Chưa có phiếu nào.
+                </td>
+              </tr>
+            )}
+          </tbody>
+        </Table>
+      </CardBody>
+    </Card>
   );
 }
 
@@ -825,7 +1089,7 @@ function ThresholdsSection() {
       });
       setDone(true);
     } catch (err: any) {
-      setError(err?.message || "Không lưu được ngưỡng.");
+      setError(errText(err, "Không lưu được ngưỡng."));
     } finally {
       setBusy(false);
     }
@@ -880,7 +1144,9 @@ function ThresholdsSection() {
                     type="number"
                     min={0}
                     value={threshold}
-                    onChange={e => setThresholdValue(e.target.value)}
+                    onChange={e =>
+                      setThresholdValue(e.target.value.replace(/[^0-9]/g, ""))
+                    }
                     required
                   />
                 </FormGroup>
@@ -895,9 +1161,8 @@ function ThresholdsSection() {
             </Row>
           </Form>
           <p className="text-muted mb-0 fs-13">
-            PUT /orgs/:orgId/inventory/thresholds. Khi khả dụng ≤ ngưỡng, số
-            dư được đánh dấu đỏ ở mục Số dư tồn kho và module Báo cáo &amp;
-            Cảnh báo dùng ngưỡng này cho luật cảnh báo tồn thấp.
+            Khi khả dụng ≤ ngưỡng, số dư được đánh dấu đỏ ở mục Số dư tồn kho và
+            được dùng cho cảnh báo tồn thấp.
           </p>
         </CardBody>
       </Card>
@@ -914,16 +1179,27 @@ function LotsSection() {
   const orgId = useOrgId();
   const [warehouses, setWarehouses] = useState<Warehouse[]>([]);
   const [lots, setLots] = useState<StockLot[]>([]);
-  const [form, setForm] = useState({ warehouseId: "", sku: "", quantity: "10", lotCode: "", expiryDate: "" });
+  const [form, setForm] = useState({
+    warehouseId: "",
+    sku: "",
+    quantity: "10",
+    lotCode: "",
+    expiryDate: "",
+  });
   const [error, setError] = useState<string | null>(null);
   const [success, setSuccess] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
 
   const load = useCallback(async () => {
     try {
-      setLots(await listLots(orgId, form.warehouseId ? { warehouseId: form.warehouseId } : {}));
+      setLots(
+        await listLots(
+          orgId,
+          form.warehouseId ? { warehouseId: form.warehouseId } : {}
+        )
+      );
     } catch (e: any) {
-      setError(e?.message ?? "Không tải được danh sách lô hàng.");
+      setError(errText(e, "Không tải được danh sách lô hàng."));
     }
   }, [orgId, form.warehouseId]);
 
@@ -960,12 +1236,14 @@ function LotsSection() {
                     sku: form.sku,
                     quantity: Number(form.quantity) || 0,
                     lotCode: form.lotCode,
-                    expiryDate: form.expiryDate ? new Date(form.expiryDate).getTime() : 0,
+                    expiryDate: form.expiryDate
+                      ? new Date(form.expiryDate).getTime()
+                      : 0,
                   });
                   setSuccess("Đã nhập lô hàng.");
                   await load();
                 } catch (err: any) {
-                  setError(err?.message ?? "Không nhập được lô hàng.");
+                  setError(errText(err, "Không nhập được lô hàng."));
                 } finally {
                   setBusy(false);
                 }
@@ -976,7 +1254,13 @@ function LotsSection() {
               <Col md={3}>
                 <FormGroup>
                   <Label>Kho</Label>
-                  <Input type="select" value={form.warehouseId} onChange={e => setForm({ ...form, warehouseId: e.target.value })}>
+                  <Input
+                    type="select"
+                    value={form.warehouseId}
+                    onChange={e =>
+                      setForm({ ...form, warehouseId: e.target.value })
+                    }
+                  >
                     {warehouses.map(w => (
                       <option key={w.id} value={w.id}>
                         {w.code} — {w.name}
@@ -988,25 +1272,48 @@ function LotsSection() {
               <Col md={2}>
                 <FormGroup>
                   <Label>SKU</Label>
-                  <Input value={form.sku} onChange={e => setForm({ ...form, sku: e.target.value })} required />
+                  <Input
+                    value={form.sku}
+                    onChange={e => setForm({ ...form, sku: e.target.value })}
+                    required
+                  />
                 </FormGroup>
               </Col>
               <Col md={2}>
                 <FormGroup>
                   <Label>Số lượng</Label>
-                  <Input type="number" value={form.quantity} onChange={e => setForm({ ...form, quantity: e.target.value })} />
+                  <Input
+                    type="number"
+                    value={form.quantity}
+                    onChange={e =>
+                      setForm({ ...form, quantity: e.target.value })
+                    }
+                  />
                 </FormGroup>
               </Col>
               <Col md={2}>
                 <FormGroup>
                   <Label>Mã lô</Label>
-                  <Input value={form.lotCode} onChange={e => setForm({ ...form, lotCode: e.target.value })} required />
+                  <Input
+                    value={form.lotCode}
+                    onChange={e =>
+                      setForm({ ...form, lotCode: e.target.value })
+                    }
+                    required
+                  />
                 </FormGroup>
               </Col>
               <Col md={2}>
                 <FormGroup>
                   <Label>Hạn dùng</Label>
-                  <Input type="date" value={form.expiryDate} onChange={e => setForm({ ...form, expiryDate: e.target.value })} required />
+                  <Input
+                    type="date"
+                    value={form.expiryDate}
+                    onChange={e =>
+                      setForm({ ...form, expiryDate: e.target.value })
+                    }
+                    required
+                  />
                 </FormGroup>
               </Col>
               <Col md={1} className="d-flex align-items-end pb-3">
@@ -1043,12 +1350,16 @@ function LotsSection() {
                       <code>{l.lotCode}</code>
                     </td>
                     <td>{l.sku}</td>
-                    <td className="fs-13">{new Date(l.expiryDate).toLocaleDateString("vi-VN")}</td>
+                    <td className="fs-13">
+                      {new Date(l.expiryDate).toLocaleDateString("vi-VN")}
+                    </td>
                     <td>{l.receivedQuantity}</td>
                     <td>{l.consumedQuantity}</td>
                     <td className="fw-medium">{remaining}</td>
                     <td>
-                      <Badge color={expired ? "danger" : "success"}>{expired ? "Đã hết hạn" : "Còn hạn"}</Badge>
+                      <Badge color={expired ? "danger" : "success"}>
+                        {expired ? "Đã hết hạn" : "Còn hạn"}
+                      </Badge>
                     </td>
                   </tr>
                 );
@@ -1072,7 +1383,7 @@ function ExpiryThresholdsSection() {
     try {
       setRules(await listExpiryThresholds(orgId));
     } catch (e: any) {
-      setError(e?.message ?? "Không tải được ngưỡng cảnh báo hạn dùng.");
+      setError(errText(e, "Không tải được ngưỡng cảnh báo hạn dùng."));
     }
   }, [orgId]);
 
@@ -1086,10 +1397,28 @@ function ExpiryThresholdsSection() {
       {success && <Alert color="success">{success}</Alert>}
       <Card>
         <CardBody>
-          <h5 className="card-title mb-3">Ngưỡng cảnh báo hạn dùng theo nhóm hàng</h5>
+          <h5 className="card-title mb-3">
+            Ngưỡng cảnh báo hạn dùng theo nhóm hàng
+          </h5>
           <div className="d-flex gap-2 mb-3 flex-wrap">
-            <Input style={{ maxWidth: 220 }} value={form.categoryId} onChange={e => setForm({ ...form, categoryId: e.target.value })} placeholder="categoryId (* = mặc định)" />
-            <Input style={{ maxWidth: 160 }} type="number" value={form.warningDays} onChange={e => setForm({ ...form, warningDays: e.target.value })} placeholder="Số ngày cảnh báo" />
+            <Input
+              style={{ maxWidth: 220 }}
+              value={form.categoryId}
+              onChange={e => setForm({ ...form, categoryId: e.target.value })}
+              placeholder="Mã nhóm hàng (* = mặc định)"
+            />
+            <Input
+              style={{ maxWidth: 160 }}
+              type="number"
+              value={form.warningDays}
+              onChange={e =>
+                setForm({
+                  ...form,
+                  warningDays: e.target.value.replace(/[^0-9]/g, ""),
+                })
+              }
+              placeholder="Số ngày cảnh báo"
+            />
             <Button
               color="primary"
               disabled={!form.categoryId}
@@ -1100,10 +1429,12 @@ function ExpiryThresholdsSection() {
                       categoryId: form.categoryId,
                       warningDays: Number(form.warningDays) || 0,
                     });
-                    setSuccess("Đã lưu ngưỡng — áp dụng ngay cho báo cáo và lần quét tiếp theo.");
+                    setSuccess(
+                      "Đã lưu ngưỡng — áp dụng ngay cho báo cáo và lần quét tiếp theo."
+                    );
                     await load();
                   } catch (e: any) {
-                    setError(e?.message ?? "Không lưu được ngưỡng.");
+                    setError(errText(e, "Không lưu được ngưỡng."));
                   }
                 })()
               }
@@ -1123,7 +1454,13 @@ function ExpiryThresholdsSection() {
             <tbody>
               {rules.map(r => (
                 <tr key={r.id}>
-                  <td>{r.categoryId === "*" ? "Mặc định toàn tenant (*)" : r.categoryId}</td>
+                  <td>
+                    {r.categoryId === "*"
+                      ? "Mặc định (mọi nhóm hàng)"
+                      : UUID_RE.test(r.categoryId)
+                        ? "Nhóm hàng"
+                        : r.categoryId}
+                  </td>
                   <td>{r.warningDays}</td>
                   <td className="fs-13">{fmtTime(r.updatedAt)}</td>
                   <td>
@@ -1137,7 +1474,7 @@ function ExpiryThresholdsSection() {
                             await deleteExpiryThreshold(orgId, r.categoryId);
                             await load();
                           } catch (e: any) {
-                            setError(e?.message ?? "Không xoá được ngưỡng.");
+                            setError(errText(e, "Không xoá được ngưỡng."));
                           }
                         })()
                       }
@@ -1164,9 +1501,11 @@ function ExpiryReportSection({ withScan }: { withScan?: boolean }) {
 
   const load = useCallback(async () => {
     try {
-      setReport(await getExpiryReport(orgId, { withinDays: Number(withinDays) || 30 }));
+      setReport(
+        await getExpiryReport(orgId, { withinDays: Number(withinDays) || 30 })
+      );
     } catch (e: any) {
-      setError(e?.message ?? "Không tải được báo cáo hạn dùng.");
+      setError(errText(e, "Không tải được báo cáo hạn dùng."));
     }
   }, [orgId, withinDays]);
 
@@ -1183,7 +1522,14 @@ function ExpiryReportSection({ withScan }: { withScan?: boolean }) {
             <h5 className="card-title mb-0 flex-grow-1">Báo cáo hạn dùng</h5>
             <FormGroup className="mb-0">
               <Label className="fs-12">Trong vòng (ngày)</Label>
-              <Input type="number" bsSize="sm" value={withinDays} onChange={e => setWithinDays(e.target.value)} />
+              <Input
+                type="number"
+                bsSize="sm"
+                value={withinDays}
+                onChange={e =>
+                  setWithinDays(e.target.value.replace(/[^0-9]/g, ""))
+                }
+              />
             </FormGroup>
             <Button size="sm" color="light" onClick={() => void load()}>
               Tải lại
@@ -1199,7 +1545,7 @@ function ExpiryReportSection({ withScan }: { withScan?: boolean }) {
                     try {
                       setReport(await runExpiryScan(orgId));
                     } catch (e: any) {
-                      setError(e?.message ?? "Không quét được hạn dùng.");
+                      setError(errText(e, "Không quét được hạn dùng."));
                     } finally {
                       setBusy(false);
                     }
@@ -1213,8 +1559,10 @@ function ExpiryReportSection({ withScan }: { withScan?: boolean }) {
           {report && (
             <React.Fragment>
               <p className="fs-13">
-                Đã hết hạn: <Badge color="danger">{report.counts.expired}</Badge> · Sắp hết hạn:{" "}
-                <Badge color="warning">{report.counts.expiring}</Badge> · tạo lúc {fmtTime(report.generatedAt)}
+                Đã hết hạn:{" "}
+                <Badge color="danger">{report.counts.expired}</Badge> · Sắp hết
+                hạn: <Badge color="warning">{report.counts.expiring}</Badge> ·
+                tạo lúc {fmtTime(report.generatedAt)}
               </p>
               <Table hover responsive className="align-middle mb-0">
                 <thead>
@@ -1234,11 +1582,25 @@ function ExpiryReportSection({ withScan }: { withScan?: boolean }) {
                         <code>{r.lotCode}</code>
                       </td>
                       <td>{r.sku}</td>
-                      <td className="fs-13">{new Date(r.expiryDate).toLocaleDateString("vi-VN")}</td>
-                      <td className={r.daysToExpiry < 0 ? "text-danger fw-bold" : ""}>{r.daysToExpiry}</td>
+                      <td className="fs-13">
+                        {new Date(r.expiryDate).toLocaleDateString("vi-VN")}
+                      </td>
+                      <td
+                        className={
+                          r.daysToExpiry < 0 ? "text-danger fw-bold" : ""
+                        }
+                      >
+                        {r.daysToExpiry}
+                      </td>
                       <td>{r.remainingQuantity}</td>
                       <td>
-                        <Badge color={r.bucket === "expired" ? "danger" : "warning"}>{r.bucket}</Badge>
+                        <Badge
+                          color={r.bucket === "expired" ? "danger" : "warning"}
+                        >
+                          {r.bucket === "expired"
+                            ? "Đã hết hạn"
+                            : "Sắp hết hạn"}
+                        </Badge>
                       </td>
                     </tr>
                   ))}
@@ -1248,8 +1610,8 @@ function ExpiryReportSection({ withScan }: { withScan?: boolean }) {
           )}
           {withScan && (
             <p className="text-muted fs-13 mt-3 mb-0">
-              Lần quét sẽ phát sự kiện cảnh báo qua outbox cho các lô hết hạn / sắp hết hạn để module Báo cáo &amp;
-              Cảnh báo và Nhật ký kiểm toán ghi nhận.
+              Lần quét sẽ ghi cảnh báo cho các lô hết hạn / sắp hết hạn để theo
+              dõi tại mục Báo cáo &amp; Cảnh báo.
             </p>
           )}
         </CardBody>
@@ -1261,7 +1623,11 @@ function ExpiryReportSection({ withScan }: { withScan?: boolean }) {
 function FefoSection() {
   const orgId = useOrgId();
   const [warehouses, setWarehouses] = useState<Warehouse[]>([]);
-  const [form, setForm] = useState({ warehouseId: "", sku: "", quantity: "10" });
+  const [form, setForm] = useState({
+    warehouseId: "",
+    sku: "",
+    quantity: "10",
+  });
   const [suggestion, setSuggestion] = useState<FefoSuggestion | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -1280,17 +1646,34 @@ function FefoSection() {
       {error && <Alert color="danger">{error}</Alert>}
       <Card>
         <CardBody>
-          <h5 className="card-title mb-3">Gợi ý xuất kho FEFO (hết hạn trước xuất trước)</h5>
+          <h5 className="card-title mb-3">
+            Gợi ý xuất kho FEFO (hết hạn trước xuất trước)
+          </h5>
           <div className="d-flex gap-2 mb-3 flex-wrap">
-            <Input type="select" style={{ maxWidth: 240 }} value={form.warehouseId} onChange={e => setForm({ ...form, warehouseId: e.target.value })}>
+            <Input
+              type="select"
+              style={{ maxWidth: 240 }}
+              value={form.warehouseId}
+              onChange={e => setForm({ ...form, warehouseId: e.target.value })}
+            >
               {warehouses.map(w => (
                 <option key={w.id} value={w.id}>
                   {w.code} — {w.name}
                 </option>
               ))}
             </Input>
-            <Input style={{ maxWidth: 200 }} value={form.sku} onChange={e => setForm({ ...form, sku: e.target.value })} placeholder="SKU" />
-            <Input style={{ maxWidth: 130 }} type="number" value={form.quantity} onChange={e => setForm({ ...form, quantity: e.target.value })} />
+            <Input
+              style={{ maxWidth: 200 }}
+              value={form.sku}
+              onChange={e => setForm({ ...form, sku: e.target.value })}
+              placeholder="SKU"
+            />
+            <Input
+              style={{ maxWidth: 130 }}
+              type="number"
+              value={form.quantity}
+              onChange={e => setForm({ ...form, quantity: e.target.value })}
+            />
             <Button
               color="primary"
               disabled={busy || !form.sku || !form.warehouseId}
@@ -1307,7 +1690,7 @@ function FefoSection() {
                       })
                     );
                   } catch (e: any) {
-                    setError(e?.message ?? "Không lấy được gợi ý FEFO.");
+                    setError(errText(e, "Không lấy được gợi ý FEFO."));
                   } finally {
                     setBusy(false);
                   }
@@ -1333,15 +1716,18 @@ function FefoSection() {
                       <td>
                         <code>{a.lotCode}</code>
                       </td>
-                      <td className="fs-13">{new Date(a.expiryDate).toLocaleDateString("vi-VN")}</td>
+                      <td className="fs-13">
+                        {new Date(a.expiryDate).toLocaleDateString("vi-VN")}
+                      </td>
                       <td className="fw-medium">{a.quantity}</td>
                     </tr>
                   ))}
                 </tbody>
               </Table>
               <p className="fs-13 mb-0">
-                Yêu cầu {suggestion.requested} · thiếu {suggestion.shortfall} · bỏ qua {suggestion.expiredSkipped}{" "}
-                đơn vị đã hết hạn (không bao giờ gợi ý cho đơn bán).
+                Yêu cầu {suggestion.requested} · thiếu {suggestion.shortfall} ·
+                bỏ qua {suggestion.expiredSkipped} đơn vị đã hết hạn (không bao
+                giờ gợi ý cho đơn bán).
               </p>
             </React.Fragment>
           )}
@@ -1371,7 +1757,7 @@ function LabelTemplatesSection() {
     try {
       setTemplates(await listLabelTemplates(orgId));
     } catch (e: any) {
-      setError(e?.message ?? "Không tải được mẫu tem.");
+      setError(errText(e, "Không tải được mẫu tem."));
     }
   }, [orgId]);
 
@@ -1390,22 +1776,43 @@ function LabelTemplatesSection() {
             <Col md={3}>
               <FormGroup>
                 <Label>Tên mẫu</Label>
-                <Input value={form.name} onChange={e => setForm({ ...form, name: e.target.value })} />
+                <Input
+                  value={form.name}
+                  onChange={e => setForm({ ...form, name: e.target.value })}
+                />
               </FormGroup>
             </Col>
             <Col md={2}>
               <FormGroup>
                 <Label>Rộng / cao (mm)</Label>
                 <div className="d-flex gap-1">
-                  <Input type="number" value={form.widthMm} onChange={e => setForm({ ...form, widthMm: e.target.value })} />
-                  <Input type="number" value={form.heightMm} onChange={e => setForm({ ...form, heightMm: e.target.value })} />
+                  <Input
+                    type="number"
+                    value={form.widthMm}
+                    onChange={e =>
+                      setForm({ ...form, widthMm: e.target.value })
+                    }
+                  />
+                  <Input
+                    type="number"
+                    value={form.heightMm}
+                    onChange={e =>
+                      setForm({ ...form, heightMm: e.target.value })
+                    }
+                  />
                 </div>
               </FormGroup>
             </Col>
             <Col md={2}>
               <FormGroup>
                 <Label>Số bản mặc định</Label>
-                <Input type="number" value={form.defaultCopies} onChange={e => setForm({ ...form, defaultCopies: e.target.value })} />
+                <Input
+                  type="number"
+                  value={form.defaultCopies}
+                  onChange={e =>
+                    setForm({ ...form, defaultCopies: e.target.value })
+                  }
+                />
               </FormGroup>
             </Col>
             <Col md={5}>
@@ -1421,7 +1828,13 @@ function LabelTemplatesSection() {
                     ] as const
                   ).map(([key, label]) => (
                     <FormGroup check key={key}>
-                      <Input type="checkbox" checked={form[key]} onChange={e => setForm({ ...form, [key]: e.target.checked })} />{" "}
+                      <Input
+                        type="checkbox"
+                        checked={form[key]}
+                        onChange={e =>
+                          setForm({ ...form, [key]: e.target.checked })
+                        }
+                      />{" "}
                       <Label check>{label}</Label>
                     </FormGroup>
                   ))}
@@ -1448,7 +1861,7 @@ function LabelTemplatesSection() {
                   setSuccess("Đã tạo mẫu tem.");
                   await load();
                 } catch (e: any) {
-                  setError(e?.message ?? "Không tạo được mẫu tem.");
+                  setError(errText(e, "Không tạo được mẫu tem."));
                 }
               })()
             }
@@ -1478,7 +1891,12 @@ function LabelTemplatesSection() {
                     {t.widthMm}×{t.heightMm}mm
                   </td>
                   <td className="fs-12">
-                    {[t.showName && "tên", t.showPrice && "giá", t.showSku && "SKU", t.showExpiry && "hạn dùng"]
+                    {[
+                      t.showName && "tên",
+                      t.showPrice && "giá",
+                      t.showSku && "SKU",
+                      t.showExpiry && "hạn dùng",
+                    ]
                       .filter(Boolean)
                       .join(" · ")}
                   </td>
@@ -1490,10 +1908,14 @@ function LabelTemplatesSection() {
                       onClick={() =>
                         void (async () => {
                           try {
-                            await updateLabelTemplate(orgId, t.id, { defaultCopies: t.defaultCopies + 1 });
+                            await updateLabelTemplate(orgId, t.id, {
+                              defaultCopies: t.defaultCopies + 1,
+                            });
                             await load();
                           } catch (e: any) {
-                            setError(e?.message ?? "Không cập nhật được mẫu tem.");
+                            setError(
+                              errText(e, "Không cập nhật được mẫu tem.")
+                            );
                           }
                         })()
                       }
@@ -1510,7 +1932,7 @@ function LabelTemplatesSection() {
                             await deleteLabelTemplate(orgId, t.id);
                             await load();
                           } catch (e: any) {
-                            setError(e?.message ?? "Không xoá được mẫu tem.");
+                            setError(errText(e, "Không xoá được mẫu tem."));
                           }
                         })()
                       }
@@ -1532,7 +1954,11 @@ function LabelPrintJobsSection() {
   const orgId = useOrgId();
   const [jobs, setJobs] = useState<LabelPrintJob[]>([]);
   const [templates, setTemplates] = useState<BarcodeLabelTemplate[]>([]);
-  const [form, setForm] = useState({ templateId: "", goodsReceiptId: "", items: "" });
+  const [form, setForm] = useState({
+    templateId: "",
+    goodsReceiptId: "",
+    items: "",
+  });
   const [selected, setSelected] = useState<LabelPrintJob | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [success, setSuccess] = useState<string | null>(null);
@@ -1544,7 +1970,7 @@ function LabelPrintJobsSection() {
       setTemplates(list);
       if (list[0]) setForm(f => ({ ...f, templateId: list[0].id }));
     } catch (e: any) {
-      setError(e?.message ?? "Không tải được lệnh in tem.");
+      setError(errText(e, "Không tải được lệnh in tem."));
     }
   }, [orgId]);
 
@@ -1563,7 +1989,13 @@ function LabelPrintJobsSection() {
             <Col md={3}>
               <FormGroup>
                 <Label>Mẫu tem</Label>
-                <Input type="select" value={form.templateId} onChange={e => setForm({ ...form, templateId: e.target.value })}>
+                <Input
+                  type="select"
+                  value={form.templateId}
+                  onChange={e =>
+                    setForm({ ...form, templateId: e.target.value })
+                  }
+                >
                   {templates.map(t => (
                     <option key={t.id} value={t.id}>
                       {t.name}
@@ -1575,13 +2007,25 @@ function LabelPrintJobsSection() {
             <Col md={3}>
               <FormGroup>
                 <Label>Phiếu nhập (tuỳ chọn)</Label>
-                <Input value={form.goodsReceiptId} onChange={e => setForm({ ...form, goodsReceiptId: e.target.value })} placeholder="GRN-…" />
+                <Input
+                  value={form.goodsReceiptId}
+                  onChange={e =>
+                    setForm({ ...form, goodsReceiptId: e.target.value })
+                  }
+                  placeholder="GRN-…"
+                />
               </FormGroup>
             </Col>
             <Col md={6}>
               <FormGroup>
                 <Label>Dòng in: mỗi dòng “SKU” hoặc “SKU×số bản”</Label>
-                <Input type="textarea" rows={3} value={form.items} onChange={e => setForm({ ...form, items: e.target.value })} placeholder={"IP15-128-BLK×50\nSS-S24-256-WHT×8"} />
+                <Input
+                  type="textarea"
+                  rows={3}
+                  value={form.items}
+                  onChange={e => setForm({ ...form, items: e.target.value })}
+                  placeholder={"IP15-128-BLK×50\nSS-S24-256-WHT×8"}
+                />
               </FormGroup>
             </Col>
           </Row>
@@ -1597,7 +2041,10 @@ function LabelPrintJobsSection() {
                     .filter(Boolean)
                     .map(line => {
                       const [sku, copies] = line.split("×").map(s => s.trim());
-                      return { sku, copies: copies ? Number(copies) : undefined };
+                      return {
+                        sku,
+                        copies: copies ? Number(copies) : undefined,
+                      };
                     });
                   const job = await createLabelPrintJob(orgId, {
                     templateId: form.templateId,
@@ -1605,10 +2052,12 @@ function LabelPrintJobsSection() {
                     items,
                   });
                   setSelected(job);
-                  setSuccess(`Đã tạo lệnh in ${job.number} — ${job.totalLabels} tem.`);
+                  setSuccess(
+                    `Đã tạo lệnh in ${job.number} — ${job.totalLabels} tem.`
+                  );
                   await load();
                 } catch (e: any) {
-                  setError(e?.message ?? "Không tạo được lệnh in.");
+                  setError(errText(e, "Không tạo được lệnh in."));
                 }
               })()
             }
@@ -1637,15 +2086,25 @@ function LabelPrintJobsSection() {
                   <td>
                     <code>{j.number}</code>
                   </td>
-                  <td className="fs-12">{j.items.map(i => `${i.sku} ×${i.copies}`).join(" · ")}</td>
+                  <td className="fs-12">
+                    {j.items.map(i => `${i.sku} ×${i.copies}`).join(" · ")}
+                  </td>
                   <td>{j.totalLabels}</td>
                   <td>
-                    <Badge color={j.status === "printed" ? "success" : "warning"}>{j.status}</Badge>
+                    <Badge
+                      color={j.status === "printed" ? "success" : "warning"}
+                    >
+                      {j.status === "printed" ? "Đã in" : "Chờ in"}
+                    </Badge>
                   </td>
                   <td className="fs-13">{fmtTime(j.createdAt)}</td>
                   <td className="text-nowrap">
-                    <Button size="sm" color="light" onClick={() => setSelected(j)}>
-                      Payload ZPL
+                    <Button
+                      size="sm"
+                      color="light"
+                      onClick={() => setSelected(j)}
+                    >
+                      Xem nội dung in
                     </Button>{" "}
                     {j.status === "queued" && (
                       <Button
@@ -1658,7 +2117,9 @@ function LabelPrintJobsSection() {
                               await markLabelPrintJobPrinted(orgId, j.id);
                               await load();
                             } catch (e: any) {
-                              setError(e?.message ?? "Không đánh dấu được đã in.");
+                              setError(
+                                errText(e, "Không đánh dấu được đã in.")
+                              );
                             }
                           })()
                         }
@@ -1673,13 +2134,16 @@ function LabelPrintJobsSection() {
           </Table>
           {selected && (
             <React.Fragment>
-              <h6 className="mt-3">Payload ZPL — {selected.number}</h6>
-              <pre className="fs-12 bg-light p-2 rounded" style={{ maxHeight: 200, overflow: "auto" }}>
+              <h6 className="mt-3">Nội dung in — {selected.number}</h6>
+              <pre
+                className="fs-12 bg-light p-2 rounded"
+                style={{ maxHeight: 200, overflow: "auto" }}
+              >
                 {selected.payload}
               </pre>
               <p className="text-muted fs-13 mb-0">
-                Payload được sinh xác định từ mẫu tem + dòng in; việc gửi tới máy in vật lý nằm ngoài phạm vi — lệnh
-                in + payload + trạng thái là đầu ra của module.
+                Gửi nội dung trên tới máy in tem để in; sau khi in xong, đánh
+                dấu lệnh là Đã in.
               </p>
             </React.Fragment>
           )}
@@ -1703,7 +2167,11 @@ function BarcodesSection() {
         <CardBody>
           <h5 className="card-title mb-3">Tra cứu mã vạch (quét để bán)</h5>
           <div className="d-flex gap-2 mb-3">
-            <Input value={code} onChange={e => setCode(e.target.value)} placeholder="Quét hoặc nhập mã EAN-13…" />
+            <Input
+              value={code}
+              onChange={e => setCode(e.target.value)}
+              placeholder="Quét hoặc nhập mã EAN-13…"
+            />
             <Button
               color="primary"
               disabled={busy || !code}
@@ -1715,7 +2183,7 @@ function BarcodesSection() {
                   try {
                     setResult(await lookupBarcode(orgId, code.trim()));
                   } catch (e: any) {
-                    setError(e?.message ?? "Không tra được mã vạch.");
+                    setError(errText(e, "Không tra được mã vạch."));
                   } finally {
                     setBusy(false);
                   }
@@ -1727,14 +2195,14 @@ function BarcodesSection() {
           </div>
           {result && (
             <p className="fs-13 mb-0">
-              Mã <code>{result.barcode}</code> → SKU <strong>{result.sku}</strong>
+              Mã <code>{result.barcode}</code> → SKU{" "}
+              <strong>{result.sku}</strong>
               {result.name ? ` · ${result.name}` : ""}
-              {result.productId ? ` · sản phẩm ${result.productId}` : ""}
             </p>
           )}
           <p className="text-muted fs-13 mt-3 mb-0">
-            Mỗi SKU sở hữu đúng một mã trong đăng ký của tenant — in lại tem luôn dùng lại mã cũ, không bao giờ sinh
-            mã trùng. Mã nội bộ có dạng EAN-13 với tiền tố “2” và số kiểm tra hợp lệ.
+            Mỗi SKU có một mã vạch duy nhất — in lại tem luôn dùng lại mã cũ,
+            không sinh mã trùng.
           </p>
         </CardBody>
       </Card>
@@ -1744,6 +2212,15 @@ function BarcodesSection() {
 
 // ── Dispatcher ─────────────────────────────────────────────────────────────
 export default function InventorySection({ section }: { section: string }) {
+  return (
+    <React.Fragment>
+      <InventoryDashboard />
+      {renderSection(section)}
+    </React.Fragment>
+  );
+}
+
+function renderSection(section: string) {
   switch (section) {
     case "warehouses":
       return <WarehousesSection />;

@@ -44,6 +44,17 @@ import PlatformAdminSection from "@/components/mer/platformAdmin/PlatformAdminSe
 import PlatformSeoSection from "@/components/mer/platformSeo/PlatformSeoSection";
 import OperationsSection from "@/components/mer/operations/OperationsSection";
 import GrowthAiSection from "@/components/mer/growthAi/GrowthAiSection";
+import PlatformCoreSection from "@/components/mer/platform/PlatformCoreSection";
+import SiteBuilderSection from "@/components/mer/platform/SiteBuilderSection";
+import ContentCmsSection from "@/components/mer/platform/ContentCmsSection";
+import WebsitePacksSection from "@/components/mer/platform/WebsitePacksSection";
+import CustomizationEngineSection from "@/components/mer/platform/CustomizationEngineSection";
+import HeadlessApiSection from "@/components/mer/platform/HeadlessApiSection";
+import ExtensionSdkSection from "@/components/mer/platform/ExtensionSdkSection";
+import SiteOperationsSection from "@/components/mer/platform/SiteOperationsSection";
+import MediaPublishingSection from "@/components/mer/platform/MediaPublishingSection";
+import RealEstateSection from "@/components/mer/platform/RealEstateSection";
+import ClassifiedsSection from "@/components/mer/platform/ClassifiedsSection";
 import GenericSectionView from "@/components/mer/GenericSectionView";
 import { isSectionHandled } from "@/config/section-coverage";
 import { findSubmenu } from "@/config/module-menus";
@@ -200,6 +211,39 @@ export default async function ModuleSectionPage({
   }
   if (slug === "growth-ai") {
     return <GrowthAiSection section={section} />;
+  }
+  if (slug === "platform-core") {
+    return <PlatformCoreSection section={section} />;
+  }
+  if (slug === "site-builder") {
+    return <SiteBuilderSection section={section} />;
+  }
+  if (slug === "content-cms") {
+    return <ContentCmsSection section={section} />;
+  }
+  if (slug === "website-packs") {
+    return <WebsitePacksSection section={section} />;
+  }
+  if (slug === "customization-engine") {
+    return <CustomizationEngineSection section={section} />;
+  }
+  if (slug === "headless-api") {
+    return <HeadlessApiSection section={section} />;
+  }
+  if (slug === "extension-sdk") {
+    return <ExtensionSdkSection section={section} />;
+  }
+  if (slug === "site-operations") {
+    return <SiteOperationsSection section={section} />;
+  }
+  if (slug === "media-publishing") {
+    return <MediaPublishingSection section={section} />;
+  }
+  if (slug === "real-estate") {
+    return <RealEstateSection section={section} />;
+  }
+  if (slug === "classifieds") {
+    return <ClassifiedsSection section={section} />;
   }
   return (
     <GenericSectionView module={found.module} submenu={found.submenu} />

@@ -409,7 +409,7 @@ export class PerformanceService {
 					return false;
 				return true;
 			})
-			.sort((a, b) => a.createdAt - b.createdAt);
+			.sort((a, b) => b.createdAt - a.createdAt);
 	}
 
 	// ── Reviews ─────────────────────────────────────────────────────────
@@ -735,7 +735,7 @@ export class PerformanceService {
 	listCommissionRules(tenantId: string): CommissionRule[] {
 		return this.store
 			.listCommissionRules(tenantId)
-			.sort((a, b) => a.createdAt - b.createdAt);
+			.sort((a, b) => b.createdAt - a.createdAt);
 	}
 
 	getCommissionRule(tenantId: string, ruleId: string): CommissionRule {
@@ -955,7 +955,7 @@ export class PerformanceService {
 				(accrual) =>
 					accrual.period === period && accrual.status === "accrued",
 			)
-			.sort((a, b) => a.createdAt - b.createdAt);
+			.sort((a, b) => b.createdAt - a.createdAt);
 	}
 
 	/**

@@ -126,8 +126,6 @@ async function listOf<T>(path: string, params: Record<string, unknown> = {}): Pr
   return Array.isArray(data) ? data : (data?.items ?? []);
 }
 
-const DOC_ID = "e1111111-1111-4111-8111-111111111111";
-const WF_ID = "e2222222-2222-4222-8222-222222222222";
 
 // ── Documents (+ versions + signatures) ────────────────────────────────────
 export interface DocumentBody {
@@ -220,4 +218,84 @@ export async function decideWorkflow(
   body: { decision: "approved" | "rejected"; note?: string }
 ): Promise<ApprovalWorkflow> {
     return merPost<ApprovalWorkflow>(`${base(orgId)}/approvals/${workflowId}/decide`, body);
+}
+
+// ── Approval inbox / bulk signing / OCR (UP26) ─────────────────────────────
+export interface ApprovalInboxItem {
+  workflowId: string;
+  documentId: string;
+  title: string;
+  documentType: string;
+  sourceType?: string;
+  sourceId?: string;
+  currentStep: number;
+  totalSteps: number;
+  waitingSince: number;
+  context: { amounts: number[]; maxAmount?: number; dates: string[]; excerpt: string };
+}
+export interface ApprovalInbox {
+  approverId: string;
+  pendingCount: number;
+  items: ApprovalInboxItem[];
+}
+/** Pending steps owned by the signed-in approver (session identity wins). */
+export async function getApprovalInbox(
+  orgId: string,
+  filter: { approverId?: string; role?: string } = {}
+): Promise<ApprovalInbox> {
+  return merGet<ApprovalInbox>(`${base(orgId)}/approval-inbox`, { params: filter });
+}
+export async function decideOneTap(
+  orgId: string,
+  workflowId: string,
+  body: { decision: "approved" | "rejected"; note?: string }
+): Promise<ApprovalWorkflow> {
+  return merPost<ApprovalWorkflow>(
+    `${base(orgId)}/approvals/${workflowId}/decide-one-tap`,
+    body
+  );
+}
+export interface SigningBatch {
+  id: string;
+  tenantId: string;
+  provider: string;
+  status: "awaiting-provider" | "completed" | "failed";
+  items: {
+    documentId: string;
+    contentHash: string;
+    version: number;
+    status: "awaiting-provider" | "signed" | "failed";
+    providerRef?: string;
+  }[];
+  createdBy?: string;
+  createdAt: number;
+  completedAt?: number;
+}
+export async function listSigningBatches(orgId: string): Promise<SigningBatch[]> {
+  return listOf<SigningBatch>(`${base(orgId)}/signing-batches`);
+}
+export async function requestBulkSigning(
+  orgId: string,
+  body: { documentIds: string[]; provider?: string }
+): Promise<SigningBatch> {
+  return merPost<SigningBatch>(`${base(orgId)}/signing-batches`, body);
+}
+export interface OcrJob {
+  id: string;
+  tenantId: string;
+  documentType: string;
+  imageRef: string;
+  status: "awaiting-provider" | "completed" | "failed";
+  extractedFields?: Record<string, unknown>;
+  createdAt: number;
+  completedAt?: number;
+}
+export async function listOcrJobs(orgId: string): Promise<OcrJob[]> {
+  return listOf<OcrJob>(`${base(orgId)}/ocr-jobs`);
+}
+export async function requestOcr(
+  orgId: string,
+  body: { documentType: string; imageRef: string }
+): Promise<OcrJob> {
+  return merPost<OcrJob>(`${base(orgId)}/ocr-jobs`, body);
 }

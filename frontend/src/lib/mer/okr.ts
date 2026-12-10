@@ -163,23 +163,7 @@ async function pageOf<T>(
   };
 }
 
-const OBJ1 = "ob111111-1111-4111-8111-111111111111";
-const KR1 = "kr111111-1111-4111-8111-111111111111";
-const DEC1 = "dc111111-1111-4111-8111-111111111111";
-const T0 = 1733500000000;
 
-const krProgress = (kr: KeyResult): number => {
-  const span =
-    kr.direction === "increase"
-      ? kr.target - kr.baseline
-      : kr.baseline - kr.target;
-  if (span <= 0) return kr.currentValue >= kr.target ? 1 : 0;
-  const raw =
-    kr.direction === "increase"
-      ? (kr.currentValue - kr.baseline) / span
-      : (kr.baseline - kr.currentValue) / span;
-  return Math.max(0, Math.min(1, Math.round(raw * 10000) / 10000));
-};
 
 // ── Objectives & key results ───────────────────────────────────────────────
 export async function listObjectives(

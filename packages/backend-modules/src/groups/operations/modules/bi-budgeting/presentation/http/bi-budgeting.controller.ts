@@ -65,8 +65,9 @@ export class BiBudgetingController {
 		@Param("orgId", new ParseUUIDPipe()) orgId: string,
 		@Query("period") period?: string,
 		@Query("status") status?: Budget["status"],
+		@Query("q") q?: string,
 	) {
-		return { data: this.bi.listBudgets(orgId, { period, status }) };
+		return { data: this.bi.listBudgets(orgId, { period, status, q }) };
 	}
 
 	@Get("budgets/:budgetId")
@@ -167,8 +168,9 @@ export class BiBudgetingController {
 	async listScenarios(
 		@Param("orgId", new ParseUUIDPipe()) orgId: string,
 		@Query("budgetId") budgetId?: string,
+		@Query("q") q?: string,
 	) {
-		return { data: this.bi.listScenarios(orgId, { budgetId }) };
+		return { data: this.bi.listScenarios(orgId, { budgetId, q }) };
 	}
 
 	@Get("scenarios/:scenarioId")
@@ -178,6 +180,27 @@ export class BiBudgetingController {
 		@Param("scenarioId", new ParseUUIDPipe()) scenarioId: string,
 	) {
 		return { data: this.bi.getScenario(orgId, scenarioId) };
+	}
+
+	@Patch("scenarios/:scenarioId")
+	@SetMetadata(BI_BUDGETING_PERMISSION, "bi.manage")
+	async updateScenario(
+		@Param("orgId", new ParseUUIDPipe()) orgId: string,
+		@Param("scenarioId", new ParseUUIDPipe()) scenarioId: string,
+		@Body()
+		body: Partial<{
+			name: string;
+			revenueGrowthPct: number;
+			costGrowthPct: number;
+			accountAdjustments: { accountCode: string; deltaPct: number }[];
+		}> &
+			ActorBody,
+	) {
+		return {
+			data: this.bi.updateScenario(orgId, scenarioId, body, {
+				actorId: body.actorId,
+			}),
+		};
 	}
 
 	@Delete("scenarios/:scenarioId")
@@ -228,8 +251,11 @@ export class BiBudgetingController {
 
 	@Get("kpis")
 	@SetMetadata(BI_BUDGETING_PERMISSION, "bi.read")
-	async listKpis(@Param("orgId", new ParseUUIDPipe()) orgId: string) {
-		return { data: this.bi.listKpis(orgId) };
+	async listKpis(
+		@Param("orgId", new ParseUUIDPipe()) orgId: string,
+		@Query("q") q?: string,
+	) {
+		return { data: this.bi.listKpis(orgId, { q }) };
 	}
 
 	@Get("kpis/:key/value")
@@ -240,6 +266,28 @@ export class BiBudgetingController {
 		@Query("period") period?: string,
 	) {
 		return { data: this.bi.getKpiValue(orgId, key, { period }) };
+	}
+
+	@Patch("kpis/:key")
+	@SetMetadata(BI_BUDGETING_PERMISSION, "bi.manage")
+	async updateKpi(
+		@Param("orgId", new ParseUUIDPipe()) orgId: string,
+		@Param("key") key: string,
+		@Body()
+		body: Partial<{
+			name: string;
+			kind: KpiDefinition["kind"];
+			accountCode?: string;
+			unit: "VND" | "count";
+			target?: number;
+		}> &
+			ActorBody,
+	) {
+		return {
+			data: this.bi.updateKpi(orgId, key, body, {
+				actorId: body.actorId,
+			}),
+		};
 	}
 
 	@Delete("kpis/:key")
@@ -280,8 +328,9 @@ export class BiBudgetingController {
 	async listWidgets(
 		@Param("orgId", new ParseUUIDPipe()) orgId: string,
 		@Query("role") role?: string,
+		@Query("q") q?: string,
 	) {
-		return { data: this.bi.listWidgets(orgId, { role }) };
+		return { data: this.bi.listWidgets(orgId, { role, q }) };
 	}
 
 	@Patch("widgets/:widgetId")

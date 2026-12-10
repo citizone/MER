@@ -1,9 +1,4 @@
-import {
-  merGet,
-  merPatch,
-  merPost,
-  type PageResult,
-} from "./api";
+import { merGet, merPatch, merPost, type PageResult } from "./api";
 import { getDefaultOrgId } from "./auth";
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -24,11 +19,7 @@ import { getDefaultOrgId } from "./auth";
 // ─────────────────────────────────────────────────────────────────────────────
 
 export type FinanceDirection = "receivable" | "payable";
-export type FinanceDocumentStatus =
-  | "open"
-  | "partially-paid"
-  | "paid"
-  | "void";
+export type FinanceDocumentStatus = "open" | "partially-paid" | "paid" | "void";
 
 export interface FinanceDocument {
   id: string;
@@ -265,9 +256,6 @@ async function arrayOf<T>(path: string): Promise<T[]> {
   return Array.isArray(data) ? data : (data?.items ?? []);
 }
 
-const CUST_A = "dddddddd-dddd-4ddd-8ddd-dddddddddddd";
-const SUP_A = "eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee";
-
 // ── Documents: receivables / payables (functions) ──────────────────────────
 export interface CreateDocumentBody {
   sourceType: string;
@@ -285,7 +273,7 @@ export async function listReceivables(
   page = 1,
   pageSize = 20
 ): Promise<PageResult<FinanceDocument>> {
-    return pageOf<FinanceDocument>(`${base(orgId)}/receivables`, {
+  return pageOf<FinanceDocument>(`${base(orgId)}/receivables`, {
     ...filter,
     page,
     pageSize,
@@ -296,7 +284,7 @@ export async function createReceivable(
   orgId: string,
   body: CreateDocumentBody
 ): Promise<FinanceDocument> {
-    return merPost<FinanceDocument>(`${base(orgId)}/receivables`, body);
+  return merPost<FinanceDocument>(`${base(orgId)}/receivables`, body);
 }
 
 export async function listPayables(
@@ -305,7 +293,7 @@ export async function listPayables(
   page = 1,
   pageSize = 20
 ): Promise<PageResult<FinanceDocument>> {
-    return pageOf<FinanceDocument>(`${base(orgId)}/payables`, {
+  return pageOf<FinanceDocument>(`${base(orgId)}/payables`, {
     ...filter,
     page,
     pageSize,
@@ -316,14 +304,14 @@ export async function createPayable(
   orgId: string,
   body: CreateDocumentBody
 ): Promise<FinanceDocument> {
-    return merPost<FinanceDocument>(`${base(orgId)}/payables`, body);
+  return merPost<FinanceDocument>(`${base(orgId)}/payables`, body);
 }
 
 export async function getDocument(
   orgId: string,
   documentId: string
 ): Promise<FinanceDocument> {
-    return merGet<FinanceDocument>(`${base(orgId)}/documents/${documentId}`);
+  return merGet<FinanceDocument>(`${base(orgId)}/documents/${documentId}`);
 }
 
 // ── Payments with allocation (functions) ───────────────────────────────────
@@ -340,7 +328,7 @@ export async function recordPayment(
   orgId: string,
   body: RecordPaymentBody
 ): Promise<FinancePayment> {
-    return merPost<FinancePayment>(`${base(orgId)}/payments`, body);
+  return merPost<FinancePayment>(`${base(orgId)}/payments`, body);
 }
 
 export async function listPayments(
@@ -349,7 +337,7 @@ export async function listPayments(
   page = 1,
   pageSize = 20
 ): Promise<PageResult<FinancePayment>> {
-    return pageOf<FinancePayment>(`${base(orgId)}/payments`, {
+  return pageOf<FinancePayment>(`${base(orgId)}/payments`, {
     ...filter,
     page,
     pageSize,
@@ -360,31 +348,52 @@ export async function getPayment(
   orgId: string,
   paymentId: string
 ): Promise<FinancePayment> {
-    return merGet<FinancePayment>(`${base(orgId)}/payments/${paymentId}`);
+  return merGet<FinancePayment>(`${base(orgId)}/payments/${paymentId}`);
 }
 
 // ── Aging (functions) ──────────────────────────────────────────────────────
 const BUCKETS: AgingBucket[] = ["current", "1-30", "31-60", "61-90", "90+"];
 
-function bucketFor(dueDate: number, asOf: number): AgingBucket {
-  const days = Math.floor((asOf - dueDate) / 86_400_000);
-  if (days <= 0) return "current";
-  if (days <= 30) return "1-30";
-  if (days <= 60) return "31-60";
-  if (days <= 90) return "61-90";
-  return "90+";
-}
-
 export async function getAging(
   orgId: string,
   asOf?: number
 ): Promise<AgingReport> {
-    return merGet<AgingReport>(`${base(orgId)}/aging`, {
+  return merGet<AgingReport>(`${base(orgId)}/aging`, {
     params: asOf ? { asOf } : {},
   });
 }
 
 export { BUCKETS as AGING_BUCKETS };
+
+// ── Cashflow forecast (weekly, from open documents) ────────────────────────
+export interface CashflowForecastWeek {
+  index: number;
+  periodStart: number;
+  periodEnd: number;
+  inflow: number;
+  outflow: number;
+  net: number;
+  cumulativeNet: number;
+  receivableCount: number;
+  payableCount: number;
+}
+
+export interface CashflowForecast {
+  generatedAt: number;
+  weeks: CashflowForecastWeek[];
+  totals: { inflow: number; outflow: number; net: number };
+  beyondHorizon: { inflow: number; outflow: number; documentCount: number };
+  firstNegativeWeek: number | null;
+}
+
+export async function getCashflowForecast(
+  orgId: string,
+  weeks = 8
+): Promise<CashflowForecast> {
+  return merGet<CashflowForecast>(`${base(orgId)}/cashflow-forecast`, {
+    params: { weeks },
+  });
+}
 
 // ── Bank reconciliation (functions) ────────────────────────────────────────
 export async function importStatementLines(
@@ -396,7 +405,7 @@ export async function importStatementLines(
     description?: string;
   }[]
 ): Promise<BankStatementLine[]> {
-    return merPost<BankStatementLine[]>(
+  return merPost<BankStatementLine[]>(
     `${base(orgId)}/bank-reconciliation/lines`,
     { lines }
   );
@@ -408,7 +417,7 @@ export async function listStatementLines(
   page = 1,
   pageSize = 20
 ): Promise<PageResult<BankStatementLine>> {
-    return pageOf<BankStatementLine>(`${base(orgId)}/bank-reconciliation/lines`, {
+  return pageOf<BankStatementLine>(`${base(orgId)}/bank-reconciliation/lines`, {
     ...filter,
     page,
     pageSize,
@@ -419,7 +428,7 @@ export async function getStatementLine(
   orgId: string,
   lineId: string
 ): Promise<BankStatementLine> {
-    return merGet<BankStatementLine>(
+  return merGet<BankStatementLine>(
     `${base(orgId)}/bank-reconciliation/lines/${lineId}`
   );
 }
@@ -427,7 +436,7 @@ export async function getStatementLine(
 export async function autoMatchStatement(
   orgId: string
 ): Promise<BankStatementLine[]> {
-    return merPost<BankStatementLine[]>(
+  return merPost<BankStatementLine[]>(
     `${base(orgId)}/bank-reconciliation/auto-match`,
     {}
   );
@@ -438,7 +447,7 @@ export async function matchStatementLine(
   lineId: string,
   paymentId: string
 ): Promise<BankStatementLine> {
-    return merPost<BankStatementLine>(
+  return merPost<BankStatementLine>(
     `${base(orgId)}/bank-reconciliation/lines/${lineId}/match`,
     { paymentId }
   );
@@ -461,7 +470,7 @@ export async function createInstallmentContract(
   orgId: string,
   body: CreateInstallmentBody
 ): Promise<InstallmentDetail> {
-    return merPost<InstallmentDetail>(`${base(orgId)}/installments`, body);
+  return merPost<InstallmentDetail>(`${base(orgId)}/installments`, body);
 }
 
 export async function listInstallmentContracts(
@@ -470,7 +479,7 @@ export async function listInstallmentContracts(
   page = 1,
   pageSize = 20
 ): Promise<PageResult<InstallmentContract>> {
-    return pageOf<InstallmentContract>(`${base(orgId)}/installments`, {
+  return pageOf<InstallmentContract>(`${base(orgId)}/installments`, {
     ...filter,
     page,
     pageSize,
@@ -481,7 +490,7 @@ export async function getInstallmentContract(
   orgId: string,
   contractId: string
 ): Promise<InstallmentDetail> {
-    return merGet<InstallmentDetail>(`${base(orgId)}/installments/${contractId}`);
+  return merGet<InstallmentDetail>(`${base(orgId)}/installments/${contractId}`);
 }
 
 async function decideInstallment(
@@ -489,16 +498,14 @@ async function decideInstallment(
   contractId: string,
   action: "approve" | "reject" | "cancel"
 ): Promise<InstallmentDetail> {
-    return merPost<InstallmentDetail>(
+  return merPost<InstallmentDetail>(
     `${base(orgId)}/installments/${contractId}/${action}`,
     {}
   );
 }
 
-export const approveInstallmentContract = (
-  orgId: string,
-  contractId: string
-) => decideInstallment(orgId, contractId, "approve");
+export const approveInstallmentContract = (orgId: string, contractId: string) =>
+  decideInstallment(orgId, contractId, "approve");
 
 export const rejectInstallmentContract = (orgId: string, contractId: string) =>
   decideInstallment(orgId, contractId, "reject");
@@ -510,14 +517,14 @@ export async function generateDueInstallments(
   orgId: string,
   asOf?: number
 ): Promise<unknown> {
-    return merPost(`${base(orgId)}/installments/generate-due`, { asOf });
+  return merPost(`${base(orgId)}/installments/generate-due`, { asOf });
 }
 
 export async function syncInstallmentStatuses(
   orgId: string,
   asOf?: number
 ): Promise<unknown> {
-    return merPost(`${base(orgId)}/installments/sync-statuses`, { asOf });
+  return merPost(`${base(orgId)}/installments/sync-statuses`, { asOf });
 }
 
 // ── Debt reminders (configuration, FIN-REMIND-01) ──────────────────────────
@@ -532,14 +539,14 @@ export async function upsertReminderRule(
     active?: boolean;
   }
 ): Promise<DebtReminderRule> {
-    return merPost<DebtReminderRule>(`${base(orgId)}/debt-reminders/rules`, body);
+  return merPost<DebtReminderRule>(`${base(orgId)}/debt-reminders/rules`, body);
 }
 
 export async function runDebtReminders(
   orgId: string,
   body: { asOf?: number; direction?: FinanceDirection } = {}
 ): Promise<unknown> {
-    return merPost(`${base(orgId)}/debt-reminders/run`, body);
+  return merPost(`${base(orgId)}/debt-reminders/run`, body);
 }
 
 export async function listReminderLog(
@@ -552,7 +559,7 @@ export async function listReminderLog(
   page = 1,
   pageSize = 20
 ): Promise<PageResult<DebtReminderLog>> {
-    return pageOf<DebtReminderLog>(`${base(orgId)}/debt-reminders/log`, {
+  return pageOf<DebtReminderLog>(`${base(orgId)}/debt-reminders/log`, {
     ...filter,
     page,
     pageSize,
@@ -564,20 +571,20 @@ export async function createAgencyPartner(
   orgId: string,
   body: { code: string; name: string; commissionPercent: number }
 ): Promise<AgencyPartner> {
-    return merPost<AgencyPartner>(`${base(orgId)}/agency-partners`, body);
+  return merPost<AgencyPartner>(`${base(orgId)}/agency-partners`, body);
 }
 
 export async function listAgencyPartners(
   orgId: string
 ): Promise<AgencyPartner[]> {
-    return arrayOf<AgencyPartner>(`${base(orgId)}/agency-partners`);
+  return arrayOf<AgencyPartner>(`${base(orgId)}/agency-partners`);
 }
 
 export async function getAgencyPartner(
   orgId: string,
   partnerId: string
 ): Promise<AgencyPartner> {
-    return merGet<AgencyPartner>(`${base(orgId)}/agency-partners/${partnerId}`);
+  return merGet<AgencyPartner>(`${base(orgId)}/agency-partners/${partnerId}`);
 }
 
 export async function updateAgencyPartner(
@@ -589,7 +596,7 @@ export async function updateAgencyPartner(
     status?: "active" | "inactive";
   }
 ): Promise<AgencyPartner> {
-    return merPatch<AgencyPartner>(
+  return merPatch<AgencyPartner>(
     `${base(orgId)}/agency-partners/${partnerId}`,
     body
   );
@@ -605,7 +612,7 @@ export async function recordAgencyCollection(
     method?: PaymentMethod;
   }
 ): Promise<AgencyCollection> {
-    return merPost<AgencyCollection>(`${base(orgId)}/agency-collections`, body);
+  return merPost<AgencyCollection>(`${base(orgId)}/agency-collections`, body);
 }
 
 export async function listAgencyCollections(
@@ -614,7 +621,7 @@ export async function listAgencyCollections(
   page = 1,
   pageSize = 20
 ): Promise<PageResult<AgencyCollection>> {
-    return pageOf<AgencyCollection>(`${base(orgId)}/agency-collections`, {
+  return pageOf<AgencyCollection>(`${base(orgId)}/agency-collections`, {
     ...filter,
     page,
     pageSize,
@@ -625,7 +632,7 @@ export async function runAgencySettlement(
   orgId: string,
   partnerId: string
 ): Promise<AgencySettlementRun> {
-    return merPost<AgencySettlementRun>(`${base(orgId)}/agency-settlements`, {
+  return merPost<AgencySettlementRun>(`${base(orgId)}/agency-settlements`, {
     partnerId,
   });
 }
@@ -634,7 +641,7 @@ export async function listAgencySettlementRuns(
   orgId: string,
   partnerId?: string
 ): Promise<AgencySettlementRun[]> {
-    const data: any = await merGet<any>(`${base(orgId)}/agency-settlements`, {
+  const data: any = await merGet<any>(`${base(orgId)}/agency-settlements`, {
     params: partnerId ? { partnerId } : {},
   });
   return Array.isArray(data) ? data : (data?.items ?? []);

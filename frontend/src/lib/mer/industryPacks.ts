@@ -97,7 +97,6 @@ async function pageOf<T>(
   };
 }
 
-const T0 = 1733500000000;
 
 // ── Pack catalogue ─────────────────────────────────────────────────────────
 export async function listPacks(orgId: string): Promise<IndustryPack[]> {
@@ -138,4 +137,73 @@ export async function listApplications(
   pageSize = 20
 ): Promise<PageResult<PackApplication>> {
     return pageOf<PackApplication>(`${base(orgId)}/applications`, { page, pageSize });
+}
+
+// ── Starter kit / templates / import preview / features (UP26) ─────────────
+export interface StarterKit {
+  packCode: string;
+  enabledModules: string[];
+  features: string[];
+  templates: { reports: string[]; documents: string[] };
+  steps: { title: string; estimatedMinutes: number; done: boolean }[];
+  totalEstimatedMinutes: number;
+}
+export async function starterKit(orgId: string, code: string): Promise<StarterKit> {
+  return merPost<StarterKit>(`${base(orgId)}/starter-kit/${code}`, {});
+}
+export async function packTemplates(
+  orgId: string,
+  code: string
+): Promise<{ reports: string[]; documents: string[] }> {
+  return merGet(`${base(orgId)}/templates/${code}`);
+}
+export interface ImportPreview {
+  id: string;
+  entity: string;
+  status: "previewed" | "committed";
+  totalRows: number;
+  validRows: Record<string, unknown>[];
+  errors: { row: number; field: string; message: string }[];
+  createdAt: number;
+}
+export async function previewImport(
+  orgId: string,
+  body: { source?: string; entity: string; rows: Record<string, unknown>[] }
+): Promise<ImportPreview> {
+  return merPost<ImportPreview>(`${base(orgId)}/import-preview`, body);
+}
+export async function commitImport(
+  orgId: string,
+  previewId: string
+): Promise<Record<string, unknown>> {
+  return merPost(`${base(orgId)}/import-preview/${previewId}/commit`, {});
+}
+export interface UpgradeSuggestions {
+  appliedPacks: string[];
+  usage: { ordersPerMonth: number; products: number; users: number; branches: number };
+  suggestions: { title: string; reason: string; threshold: number; current: number }[];
+}
+export async function upgradeSuggestions(
+  orgId: string,
+  usage: { ordersPerMonth?: number; products?: number; users?: number; branches?: number }
+): Promise<UpgradeSuggestions> {
+  return merPost<UpgradeSuggestions>(`${base(orgId)}/upgrade-suggestions`, usage);
+}
+export interface FeatureToggle {
+  id: string;
+  storeId: string;
+  packCode: string;
+  feature: string;
+  enabled: boolean;
+  updatedAt: number;
+}
+export async function listFeatures(orgId: string, storeId?: string): Promise<FeatureToggle[]> {
+  const data: any = await merGet<any>(`${base(orgId)}/features`, { params: { storeId } });
+  return Array.isArray(data) ? data : (data?.items ?? []);
+}
+export async function setFeature(
+  orgId: string,
+  body: { storeId: string; packCode: string; feature: string; enabled: boolean }
+): Promise<FeatureToggle> {
+  return merPost<FeatureToggle>(`${base(orgId)}/features`, body);
 }

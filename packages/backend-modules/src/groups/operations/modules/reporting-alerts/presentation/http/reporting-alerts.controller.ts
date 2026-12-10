@@ -73,6 +73,7 @@ export class ReportingAlertsController {
 		@Param("orgId", new ParseUUIDPipe()) orgId: string,
 		@Query("category") category?: string,
 		@Query("dashboard") dashboard?: string,
+		@Query("q") q?: string,
 		@Query("page") page?: string,
 		@Query("pageSize") pageSize?: string,
 	) {
@@ -81,6 +82,7 @@ export class ReportingAlertsController {
 				orgId,
 				{
 					category,
+					q,
 					dashboard:
 						dashboard === undefined
 							? undefined
@@ -203,6 +205,19 @@ export class ReportingAlertsController {
 		};
 	}
 
+	@Get("metrics/time-series")
+	@SetMetadata(REPORTING_ALERTS_PERMISSION, "reporting.read")
+	async getSalesTimeSeries(
+		@Param("orgId", new ParseUUIDPipe()) orgId: string,
+		@Query("days") days?: string,
+	) {
+		return {
+			data: this.reporting.getSalesTimeSeries(orgId, {
+				days: days === undefined ? undefined : Number(days),
+			}),
+		};
+	}
+
 	// ── Scheduled reports ──────────────────────────────────────────────
 
 	@Post("schedules")
@@ -228,8 +243,11 @@ export class ReportingAlertsController {
 
 	@Get("schedules")
 	@SetMetadata(REPORTING_ALERTS_PERMISSION, "reporting.read")
-	async listSchedules(@Param("orgId", new ParseUUIDPipe()) orgId: string) {
-		return { data: this.reporting.listSchedules(orgId) };
+	async listSchedules(
+		@Param("orgId", new ParseUUIDPipe()) orgId: string,
+		@Query("q") q?: string,
+	) {
+		return { data: this.reporting.listSchedules(orgId, { q }) };
 	}
 
 	@Post("schedules/run-due")
@@ -314,8 +332,11 @@ export class ReportingAlertsController {
 
 	@Get("alert-rules")
 	@SetMetadata(REPORTING_ALERTS_PERMISSION, "reporting.read")
-	async listRules(@Param("orgId", new ParseUUIDPipe()) orgId: string) {
-		return { data: this.reporting.listRules(orgId) };
+	async listRules(
+		@Param("orgId", new ParseUUIDPipe()) orgId: string,
+		@Query("q") q?: string,
+	) {
+		return { data: this.reporting.listRules(orgId, { q }) };
 	}
 
 	@Patch("alert-rules/:ruleId")
@@ -326,7 +347,14 @@ export class ReportingAlertsController {
 		@Body()
 		body: Partial<{
 			name: string;
+			metric: MetricKey;
+			warehouseId?: string;
+			accountCode?: string;
+			windowDays: number;
+			mode: AlertRule["mode"];
+			operator: AlertOperator;
 			threshold: number;
+			baselineWindowDays?: number;
 			deviationPct: number;
 			severity: AlertRule["severity"];
 			channel: AlertRule["channel"];

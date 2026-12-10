@@ -1,677 +1,632 @@
 "use client";
 
 import React, { useCallback, useEffect, useState } from "react";
-import {
-  Badge,
-  Button,
-  Card,
-  CardBody,
-  Col,
-  FormGroup,
-  Input,
-  Label,
-  Row,
-  Spinner,
-  Table,
-} from "reactstrap";
+import { Button, Card, CardBody, Input, Table } from "reactstrap";
 import BreadCrumb from "@/components/Common/BreadCrumb";
+import { CrudDataTable, CrudRowActions } from "@/components/mer/shared/CrudDataTable";
+import { CrudFormModal } from "@/components/mer/shared/CrudFormModal";
+import { CrudToastContainer, notifyError, notifySuccess } from "@/components/mer/shared/CrudToast";
+import { ErrorNotice, errText, fmtTime, fmtVnd } from "@/components/mer/shared";
 import {
-  acceptQuotation,
-  b2bOrgId,
-  createOrderFromQuotation,
-  createQuotation,
-  deliverOrder,
-  getQuotation,
-  issueInvoice,
-  listInvoices,
-  listOrders,
-  listPriceList,
-  listQuotations,
-  sendQuotation,
-  setPriceListEntry,
-  type B2bInvoice,
-  type B2bLine,
-  type B2bOrder,
-  type B2bPriceListEntry,
-  type Quotation,
+  acceptQuotation, b2bOrgId, createDealerOrder, createOrderFromQuotation,
+  createQuotation, deliverOrder, getCreditSummary, getDealerCatalog,
+  issueInvoice, listDealerOrders, listInvoices, listOrders, listPriceList,
+  listQuotations, recordCustomerDecision, requestQuotationSignature,
+  sendQuotation, setCreditTerms, setPriceListEntry,
+  type B2bInvoice, type B2bLine, type B2bOrder, type B2bPriceListEntry,
+  type CustomerCreditSummary, type DealerCatalogEntry, type Quotation,
 } from "@/lib/mer/b2b";
-import type { PageResult } from "@/lib/mer/api";
 import {
-  ErrorNotice,
-  Pager,
-  SuccessNotice,
-  errText,
-  fmtTime,
-  fmtVnd,
-} from "@/components/mer/shared";
+  CODE_RE, ConfirmModal, DetailModal, DetailRows, KpiDashboard, L, StatusPill,
+  ValidatedInput, countBy, matchQuery, newestFirst, sanitizeDigits, sumBy,
+  useLang, type ConfirmState, type Lang,
+} from "../documents/bizKit";
 
-const fmtDate = (ms?: number) =>
-  ms ? new Date(ms).toLocaleDateString("vi-VN") : "—";
+// B2B wholesale: quotation → order → delivery → invoice workflow, segment
+// price list, dealer self-ordering (prices resolved from the price list)
+// and customer credit terms. Business codes (quotation/order/invoice
+// numbers, SKU) are shown; internal ids never are.
 
-const QUOTE_STATUS: Record<string, { label: string; color: string }> = {
-  draft: { label: "Nháp", color: "warning" },
-  sent: { label: "Đã gửi khách", color: "info" },
-  accepted: { label: "Khách đã chấp nhận", color: "success" },
-  expired: { label: "Hết hạn", color: "secondary" },
+const QUOTE_STATUS = {
+  draft: { vi: "Nháp", en: "Draft", color: "warning" as const },
+  sent: { vi: "Đã gửi", en: "Sent", color: "info" as const },
+  accepted: { vi: "Đã chấp nhận", en: "Accepted", color: "success" as const },
+  expired: { vi: "Hết hạn", en: "Expired", color: "danger" as const },
+};
+const ORDER_STATUS = {
+  confirmed: { vi: "Đã xác nhận", en: "Confirmed", color: "info" as const },
+  delivered: { vi: "Đã giao", en: "Delivered", color: "primary" as const },
+  invoiced: { vi: "Đã xuất hoá đơn", en: "Invoiced", color: "warning" as const },
+  "partially-paid": { vi: "Thanh toán một phần", en: "Partially paid", color: "warning" as const },
+  paid: { vi: "Đã thanh toán", en: "Paid", color: "success" as const },
+  cancelled: { vi: "Đã huỷ", en: "Cancelled", color: "danger" as const },
+};
+const INVOICE_STATUS = {
+  issued: { vi: "Đã phát hành", en: "Issued", color: "warning" as const },
+  "partially-paid": { vi: "Thanh toán một phần", en: "Partially paid", color: "info" as const },
+  paid: { vi: "Đã thanh toán", en: "Paid", color: "success" as const },
 };
 
-const ORDER_STATUS: Record<string, { label: string; color: string }> = {
-  confirmed: { label: "Đã xác nhận", color: "info" },
-  delivered: { label: "Đã giao hàng", color: "primary" },
-  invoiced: { label: "Đã xuất hoá đơn", color: "warning" },
-  "partially-paid": { label: "Thanh toán một phần", color: "warning" },
-  paid: { label: "Đã thanh toán", color: "success" },
-  cancelled: { label: "Đã huỷ", color: "danger" },
-};
-
-const INVOICE_STATUS: Record<string, { label: string; color: string }> = {
-  issued: { label: "Đã phát hành", color: "info" },
-  "partially-paid": { label: "Thanh toán một phần", color: "warning" },
-  paid: { label: "Đã thanh toán", color: "success" },
-};
-
-const linesText = (lines: B2bLine[]) =>
-  lines.map(l => `${l.sku} × ${l.quantity} @ ${fmtVnd(l.unitPrice)}`).join("; ");
-
-// ── Segment price list (settings) ──────────────────────────────────────────
-const PriceListView = () => {
+function useB2b(lang: Lang) {
   const orgId = b2bOrgId();
-  const [page, setPage] = useState<PageResult<B2bPriceListEntry> | null>(null);
-  const [pageNo, setPageNo] = useState(1);
-  const [skuFilter, setSkuFilter] = useState("");
+  const [quotes, setQuotes] = useState<Quotation[]>([]);
+  const [orders, setOrders] = useState<B2bOrder[]>([]);
+  const [invoices, setInvoices] = useState<B2bInvoice[]>([]);
+  const [prices, setPrices] = useState<B2bPriceListEntry[]>([]);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [notice, setNotice] = useState<string | null>(null);
-  const [sku, setSku] = useState("");
-  const [segmentId, setSegmentId] = useState("");
-  const [unitPrice, setUnitPrice] = useState("");
-
   const load = useCallback(async () => {
-    setLoading(true);
-    setError(null);
+    setLoading(true); setError(null);
     try {
-      setPage(await listPriceList(orgId, skuFilter ? { sku: skuFilter } : {}, pageNo, 20));
+      const [q, o, i, p] = await Promise.all([
+        listQuotations(orgId, {}, 1, 100), listOrders(orgId, {}, 1, 100),
+        listInvoices(orgId, {}, 1, 100), listPriceList(orgId, {}, 1, 100),
+      ]);
+      setQuotes(newestFirst(q.items));
+      setOrders(newestFirst(o.items.map(x => ({ ...x, createdAt: x.createdAt }))));
+      setInvoices(newestFirst(i.items.map(x => ({ ...x, createdAt: x.issuedAt }))));
+      setPrices(newestFirst(p.items));
     } catch (e) {
-      setError(errText(e, "Không tải được bảng giá sỉ."));
-    } finally {
-      setLoading(false);
-    }
-  }, [orgId, skuFilter, pageNo]);
+      setError(errText(e, L(lang, "Không tải được dữ liệu bán sỉ.", "Could not load wholesale data.")));
+    } finally { setLoading(false); }
+  }, [orgId, lang]);
+  useEffect(() => { void load(); }, [load]);
+  return { orgId, quotes, orders, invoices, prices, loading, error, load };
+}
+type B2bData = ReturnType<typeof useB2b>;
 
-  useEffect(() => {
-    void load();
-  }, [load]);
-
-  const save = async () => {
-    setError(null);
-    setNotice(null);
-    try {
-      await setPriceListEntry(orgId, {
-        sku,
-        segmentId: segmentId || null,
-        unitPrice: Number(unitPrice) || 0,
-      });
-      setNotice("Đã lưu giá sỉ.");
-      void load();
-    } catch (e) {
-      setError(errText(e, "Không lưu được giá sỉ."));
-    }
-  };
-
+function Dashboard({ lang, data }: { lang: Lang; data: B2bData }) {
+  const byStatus = countBy(data.orders, o => o.status);
   return (
-    <React.Fragment>
-      <ErrorNotice error={error} />
-      <SuccessNotice message={notice} />
-      <Card>
-        <CardBody>
-          <h5 className="card-title mb-3">Bảng giá theo phân khúc khách hàng</h5>
-          <p className="text-muted fs-13">
-            Giá theo phân khúc (lấy từ phân khúc CRM của khách) ghi đè giá mặc định
-            (phân khúc trống) khi lập báo giá mà không nhập giá tay. Hạn mức tín dụng
-            và công nợ của khách B2B được quản ở module Tài chính & công nợ
-            (chứng từ phải thu), không nằm trong module B2B này.
-          </p>
-          <Row className="g-2 mb-3">
-            <Col md={3}>
-              <FormGroup className="mb-0">
-                <Label>SKU</Label>
-                <Input value={sku} onChange={e => setSku(e.target.value)} />
-              </FormGroup>
-            </Col>
-            <Col md={3}>
-              <FormGroup className="mb-0">
-                <Label>Phân khúc (ID — để trống = giá mặc định)</Label>
-                <Input value={segmentId} onChange={e => setSegmentId(e.target.value)} />
-              </FormGroup>
-            </Col>
-            <Col md={2}>
-              <FormGroup className="mb-0">
-                <Label>Đơn giá</Label>
-                <Input type="number" value={unitPrice} onChange={e => setUnitPrice(e.target.value)} />
-              </FormGroup>
-            </Col>
-            <Col md={2} className="d-flex align-items-end">
-              <Button color="primary" onClick={save} disabled={!sku || !unitPrice}>
-                Lưu giá
-              </Button>
-            </Col>
-            <Col md={2}>
-              <FormGroup className="mb-0">
-                <Label>Lọc theo SKU</Label>
-                <Input
-                  value={skuFilter}
-                  onChange={e => {
-                    setSkuFilter(e.target.value);
-                    setPageNo(1);
-                  }}
-                />
-              </FormGroup>
-            </Col>
-          </Row>
-          {loading ? (
-            <Spinner size="sm" />
-          ) : (
-            <Table responsive hover className="align-middle mb-0">
-              <thead>
-                <tr>
-                  <th>SKU</th>
-                  <th>Phân khúc</th>
-                  <th>Đơn giá</th>
-                  <th>Cập nhật</th>
-                </tr>
-              </thead>
-              <tbody>
-                {(page?.items ?? []).map(p => (
-                  <tr key={p.id}>
-                    <td>{p.sku}</td>
-                    <td>{p.segmentId ?? "Mặc định (mọi khách)"}</td>
-                    <td>{fmtVnd(p.unitPrice)}</td>
-                    <td>{fmtTime(p.updatedAt)}</td>
-                  </tr>
-                ))}
-                {(page?.items ?? []).length === 0 && (
-                  <tr>
-                    <td colSpan={4} className="text-muted">
-                      Chưa có dòng giá nào.
-                    </td>
-                  </tr>
-                )}
-              </tbody>
-            </Table>
-          )}
-          <Pager page={page} onChange={setPageNo} />
-        </CardBody>
-      </Card>
-    </React.Fragment>
+    <KpiDashboard
+      kpis={[
+        { label: L(lang, "Báo giá", "Quotations"), value: data.quotes.length, icon: "ri-file-list-line", color: "primary" },
+        { label: L(lang, "Đơn hàng", "Orders"), value: data.orders.length, icon: "ri-shopping-cart-line", color: "info" },
+        { label: L(lang, "Doanh thu đơn hàng", "Order revenue"), value: fmtVnd(sumBy(data.orders, o => o.total)), icon: "ri-money-dollar-circle-line", color: "success" },
+        { label: L(lang, "Hoá đơn chưa thanh toán đủ", "Invoices not fully paid"),
+          value: data.invoices.filter(i => i.status !== "paid").length, icon: "ri-bill-line", color: "warning" },
+      ]}
+      chartTitle={L(lang, "Đơn hàng theo trạng thái", "Orders by status")}
+      chart={Object.entries(ORDER_STATUS).map(([k, v]) => ({
+        label: L(lang, v.vi, v.en), value: byStatus.get(k) ?? 0,
+      }))}
+    />
   );
-};
+}
 
-// ── Quotations ─────────────────────────────────────────────────────────────
+function LinesTable({ lang, lines }: { lang: Lang; lines: B2bLine[] }) {
+  return (
+    <Table responsive className="align-middle mb-0">
+      <thead><tr>
+        <th>SKU</th><th>{L(lang, "Số lượng", "Qty")}</th>
+        <th className="text-end">{L(lang, "Đơn giá", "Unit price")}</th>
+        <th className="text-end">{L(lang, "Thành tiền", "Total")}</th>
+      </tr></thead>
+      <tbody>
+        {lines.map((l, i) => (
+          <tr key={i}><td>{l.sku}</td><td>{l.quantity}</td>
+            <td className="text-end">{fmtVnd(l.unitPrice)}</td>
+            <td className="text-end">{fmtVnd(l.total)}</td></tr>
+        ))}
+        {lines.length === 0 && (
+          <tr><td colSpan={4} className="text-muted">{L(lang, "Chưa có dòng hàng.", "No lines.")}</td></tr>)}
+      </tbody>
+    </Table>
+  );
+}
+
+// ── Quotations ──────────────────────────────────────────────────────────────
 const QuotationsView = () => {
-  const orgId = b2bOrgId();
-  const [page, setPage] = useState<PageResult<Quotation> | null>(null);
-  const [pageNo, setPageNo] = useState(1);
-  const [loading, setLoading] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-  const [notice, setNotice] = useState<string | null>(null);
-  const [customerId, setCustomerId] = useState("");
-  const [warehouseId, setWarehouseId] = useState("");
-  const [linesJson, setLinesJson] = useState(
-    '[{"sku":"IP15-128-BLK","quantity":50}]'
-  );
-  const [validityDays, setValidityDays] = useState("30");
+  const lang = useLang();
+  const data = useB2b(lang);
+  const { orgId, quotes, loading, error, load } = data;
+  const [search, setSearch] = useState("");
+  const [status, setStatus] = useState("");
+  const [createOpen, setCreateOpen] = useState(false);
   const [selected, setSelected] = useState<Quotation | null>(null);
+  const [confirm, setConfirm] = useState<ConfirmState | null>(null);
+  const filtered = quotes.filter(q => (!status || q.status === status) &&
+    matchQuery(search, q.number, ...q.lines.map(l => l.sku)));
 
-  const load = useCallback(async () => {
-    setLoading(true);
-    setError(null);
-    try {
-      setPage(await listQuotations(orgId, {}, pageNo, 20));
-    } catch (e) {
-      setError(errText(e, "Không tải được báo giá."));
-    } finally {
-      setLoading(false);
-    }
-  }, [orgId, pageNo]);
-
-  useEffect(() => {
-    void load();
-  }, [load]);
-
-  const create = async () => {
-    setError(null);
-    setNotice(null);
-    try {
-      const q = await createQuotation(orgId, {
-        customerId,
-        warehouseId,
-        lines: JSON.parse(linesJson || "[]"),
-        validityDays: Number(validityDays) || 30,
-      });
-      setNotice(`Đã tạo báo giá ${q.number} — tổng ${fmtVnd(q.total)}.`);
-      setSelected(q);
-      void load();
-    } catch (e) {
-      setError(errText(e, "Không tạo được báo giá (kiểm tra JSON dòng hàng / giá theo phân khúc)."));
-    }
-  };
-
-  const act = async (fn: () => Promise<Quotation>, ok: string) => {
-    setError(null);
-    setNotice(null);
-    try {
-      const q = await fn();
-      setSelected(q);
-      setNotice(ok);
-      void load();
-    } catch (e) {
-      setError(errText(e, "Thao tác báo giá thất bại."));
-    }
-  };
-
-  const toOrder = async (q: Quotation) => {
-    setError(null);
-    setNotice(null);
-    try {
-      const order = await createOrderFromQuotation(orgId, q.id);
-      setNotice(`Đã tạo đơn B2B ${order.number} từ báo giá ${q.number}.`);
-    } catch (e) {
-      setError(errText(e, "Không tạo được đơn từ báo giá (báo giá phải còn hạn và chưa hết hiệu lực)."));
-    }
-  };
-
-  const openQuote = async (id: string) => {
-    setError(null);
-    try {
-      setSelected(await getQuotation(orgId, id));
-    } catch (e) {
-      setError(errText(e, "Không tải được chi tiết báo giá."));
-    }
-  };
+  const act = (title: string, message: string, label: string, fn: () => Promise<unknown>, ok: string) =>
+    setConfirm({
+      title, message, confirmLabel: label,
+      onConfirm: async () => { await fn(); notifySuccess(ok); void load(); },
+    });
 
   return (
     <React.Fragment>
-      <ErrorNotice error={error} />
-      <SuccessNotice message={notice} />
-      <Card>
-        <CardBody>
-          <h5 className="card-title mb-3">Báo giá B2B</h5>
-          <Row className="g-2 mb-3">
-            <Col md={3}>
-              <FormGroup className="mb-0">
-                <Label>Khách hàng (ID)</Label>
-                <Input value={customerId} onChange={e => setCustomerId(e.target.value)} />
-              </FormGroup>
-            </Col>
-            <Col md={3}>
-              <FormGroup className="mb-0">
-                <Label>Kho xuất (ID)</Label>
-                <Input value={warehouseId} onChange={e => setWarehouseId(e.target.value)} />
-              </FormGroup>
-            </Col>
-            <Col md={2}>
-              <FormGroup className="mb-0">
-                <Label>Hiệu lực (ngày)</Label>
-                <Input type="number" value={validityDays} onChange={e => setValidityDays(e.target.value)} />
-              </FormGroup>
-            </Col>
-            <Col md={2} className="d-flex align-items-end">
-              <Button color="primary" onClick={create} disabled={!customerId || !warehouseId}>
-                Tạo báo giá
-              </Button>
-            </Col>
-          </Row>
-          <FormGroup className="mb-3">
-            <Label>Dòng hàng (JSON: sku, quantity, unitPrice?, vatRate? — bỏ trống unitPrice để lấy giá theo phân khúc)</Label>
-            <Input
-              type="textarea"
-              rows={2}
-              value={linesJson}
-              onChange={e => setLinesJson(e.target.value)}
-            />
-          </FormGroup>
-          {loading ? (
-            <Spinner size="sm" />
-          ) : (
-            <Table responsive hover className="align-middle mb-0">
-              <thead>
-                <tr>
-                  <th>Số báo giá</th>
-                  <th>Khách hàng</th>
-                  <th>Dòng hàng</th>
-                  <th>Tổng (gồm VAT)</th>
-                  <th>Hiệu lực đến</th>
-                  <th>Trạng thái</th>
-                  <th>Thao tác</th>
-                </tr>
-              </thead>
-              <tbody>
-                {(page?.items ?? []).map(q => (
-                  <tr key={q.id}>
-                    <td>
-                      <Button color="link" className="p-0" onClick={() => void openQuote(q.id)}>
-                        {q.number}
-                      </Button>
-                    </td>
-                    <td>{q.customerId}</td>
-                    <td className="fs-12">{linesText(q.lines)}</td>
-                    <td>{fmtVnd(q.total)}</td>
-                    <td>{fmtDate(q.validUntil)}</td>
-                    <td>
-                      <Badge color={QUOTE_STATUS[q.status]?.color ?? "secondary"}>
-                        {QUOTE_STATUS[q.status]?.label ?? q.status}
-                      </Badge>
-                    </td>
-                    <td className="text-nowrap">
-                      {q.status === "draft" && (
-                        <Button size="sm" color="info" className="me-1" onClick={() => void act(() => sendQuotation(orgId, q.id), "Đã gửi báo giá cho khách.")}>
-                          Gửi khách
-                        </Button>
-                      )}
-                      {q.status === "sent" && (
-                        <Button size="sm" color="success" className="me-1" onClick={() => void act(() => acceptQuotation(orgId, q.id), "Đã ghi nhận khách chấp nhận báo giá.")}>
-                          Khách chấp nhận
-                        </Button>
-                      )}
-                      {q.status === "accepted" && (
-                        <Button size="sm" color="primary" onClick={() => void toOrder(q)}>
-                          Tạo đơn B2B
-                        </Button>
-                      )}
-                    </td>
-                  </tr>
-                ))}
-                {(page?.items ?? []).length === 0 && (
-                  <tr>
-                    <td colSpan={7} className="text-muted">
-                      Chưa có báo giá nào.
-                    </td>
-                  </tr>
-                )}
-              </tbody>
-            </Table>
-          )}
-          <Pager page={page} onChange={setPageNo} />
-          {selected && (
-            <p className="text-muted fs-13 mt-3 mb-0">
-              Báo giá {selected.number}: tiền hàng {fmtVnd(selected.subtotal)} · VAT{" "}
-              {fmtVnd(selected.vatAmount)} · tổng {fmtVnd(selected.total)}
-              {selected.sentAt ? ` · đã gửi ${fmtTime(selected.sentAt)}` : ""}
-              {selected.acceptedAt ? ` · chấp nhận ${fmtTime(selected.acceptedAt)}` : ""}
-            </p>
-          )}
-        </CardBody>
-      </Card>
+      <CrudToastContainer /><ErrorNotice error={error} />
+      <Dashboard lang={lang} data={data} />
+      <CrudDataTable
+        title={L(lang, "Báo giá bán sỉ", "Wholesale quotations")} loading={loading}
+        rows={filtered} searchValue={search} onSearchChange={setSearch}
+        searchPlaceholder={L(lang, "Tìm số báo giá, SKU…", "Search quotation number, SKU…")}
+        onAdd={() => setCreateOpen(true)} addLabel={L(lang, "Tạo báo giá", "New quotation")}
+        emptyTitle={L(lang, "Chưa có báo giá nào", "No quotations yet")}
+        onRowClick={setSelected} rowKey={q => q.id}
+        toolbar={
+          <Input type="select" style={{ width: 180 }} value={status}
+            onChange={e => setStatus(e.target.value)}
+            aria-label={L(lang, "Lọc trạng thái", "Filter by status")}>
+            <option value="">{L(lang, "Mọi trạng thái", "All statuses")}</option>
+            {Object.entries(QUOTE_STATUS).map(([k, v]) => (
+              <option key={k} value={k}>{L(lang, v.vi, v.en)}</option>))}
+          </Input>
+        }
+        columns={[
+          { key: "number", header: L(lang, "Số báo giá", "Number"), render: q => <span className="fw-medium">{q.number}</span> },
+          { key: "lines", header: L(lang, "Dòng hàng", "Lines"), render: q => q.lines.length },
+          { key: "total", header: L(lang, "Tổng tiền", "Total"), render: q => fmtVnd(q.total) },
+          { key: "valid", header: L(lang, "Hiệu lực đến", "Valid until"), render: q => fmtTime(q.validUntil) },
+          { key: "created", header: L(lang, "Tạo lúc", "Created"), render: q => fmtTime(q.createdAt) },
+          { key: "status", header: L(lang, "Trạng thái", "Status"), render: q => <StatusPill status={q.status} map={QUOTE_STATUS} lang={lang} /> },
+          { key: "actions", header: "", render: q => (
+            <CrudRowActions actions={[
+              { label: L(lang, "Gửi báo giá", "Send quotation"), icon: "ri-send-plane-line",
+                hidden: q.status !== "draft",
+                onClick: () => act(L(lang, "Gửi báo giá?", "Send quotation?"), q.number,
+                  L(lang, "Gửi", "Send"), () => sendQuotation(orgId, q.id),
+                  L(lang, "Đã gửi báo giá.", "Quotation sent.")) },
+              { label: L(lang, "Khách chấp nhận", "Customer accepts"), icon: "ri-check-line",
+                hidden: q.status !== "sent",
+                onClick: () => act(L(lang, "Ghi nhận khách chấp nhận?", "Record acceptance?"), q.number,
+                  L(lang, "Chấp nhận", "Accept"), () => acceptQuotation(orgId, q.id),
+                  L(lang, "Đã ghi nhận chấp nhận.", "Acceptance recorded.")) },
+              { label: L(lang, "Tạo đơn hàng", "Create order"), icon: "ri-shopping-cart-line",
+                hidden: q.status !== "accepted",
+                onClick: () => act(L(lang, "Tạo đơn hàng từ báo giá?", "Create order from quotation?"), q.number,
+                  L(lang, "Tạo đơn", "Create order"), () => createOrderFromQuotation(orgId, q.id),
+                  L(lang, "Đã tạo đơn hàng.", "Order created.")) },
+              { label: L(lang, "Yêu cầu khách ký", "Request customer signature"), icon: "ri-pen-nib-line",
+                hidden: q.status === "expired",
+                onClick: () => act(L(lang, "Yêu cầu khách ký báo giá?", "Request signature?"), q.number,
+                  L(lang, "Gửi yêu cầu ký", "Request signature"),
+                  () => requestQuotationSignature(orgId, q.id),
+                  L(lang, "Đã gửi yêu cầu ký, đang chờ nhà cung cấp.", "Signature requested, awaiting provider.")) },
+            ]} />
+          ) },
+        ]}
+      />
+      <CrudFormModal isOpen={createOpen} title={L(lang, "Tạo báo giá", "New quotation")}
+        submitLabel={L(lang, "Tạo báo giá", "Create")} onClose={() => setCreateOpen(false)}
+        initialValues={{ customerId: "", warehouseId: "", sku: "", quantity: "1",
+          unitPrice: "", validityDays: "15" }}
+        fields={[
+          { name: "customerId", label: L(lang, "Mã khách hàng", "Customer code"), required: true, col: 6 },
+          { name: "warehouseId", label: L(lang, "Mã kho xuất", "Warehouse code"), required: true, col: 6 },
+          { name: "sku", label: "SKU", required: true, col: 6, pattern: CODE_RE,
+            patternMessage: L(lang, "SKU chỉ gồm chữ, số, dấu chấm/gạch.", "SKU may contain letters, digits, dots and dashes.") },
+          { name: "quantity", label: L(lang, "Số lượng", "Quantity"), type: "number", required: true, min: 1, col: 6 },
+          { name: "unitPrice", label: L(lang, "Đơn giá (₫, để trống lấy bảng giá)", "Unit price (₫, blank = price list)"),
+            type: "number", min: 0, col: 6 },
+          { name: "validityDays", label: L(lang, "Hiệu lực (ngày)", "Validity (days)"), type: "number", min: 1, max: 365, col: 6 },
+        ]}
+        onSubmit={async v => {
+          await createQuotation(orgId, {
+            customerId: String(v.customerId), warehouseId: String(v.warehouseId),
+            lines: [{ sku: String(v.sku), quantity: Number(v.quantity),
+              unitPrice: v.unitPrice ? Number(v.unitPrice) : undefined }],
+            validityDays: Number(v.validityDays) || undefined,
+          });
+          notifySuccess(L(lang, "Đã tạo báo giá.", "Quotation created.")); void load();
+        }} />
+      <DetailModal isOpen={!!selected}
+        title={selected ? `${L(lang, "Báo giá", "Quotation")} ${selected.number}` : ""}
+        onClose={() => setSelected(null)} size="lg">
+        {selected && (
+          <React.Fragment>
+            <DetailRows rows={[
+              [L(lang, "Trạng thái", "Status"), <StatusPill key="s" status={selected.status} map={QUOTE_STATUS} lang={lang} />],
+              [L(lang, "Tạm tính", "Subtotal"), fmtVnd(selected.subtotal)],
+              [L(lang, "Thuế GTGT", "VAT"), fmtVnd(selected.vatAmount)],
+              [L(lang, "Tổng tiền", "Total"), fmtVnd(selected.total)],
+              [L(lang, "Hiệu lực đến", "Valid until"), fmtTime(selected.validUntil)],
+            ]} />
+            <h6 className="mt-3">{L(lang, "Dòng hàng", "Lines")}</h6>
+            <LinesTable lang={lang} lines={selected.lines} />
+            {selected.status === "sent" && (
+              <div className="d-flex gap-2 mt-3">
+                <Button size="sm" color="success" onClick={async () => {
+                  try {
+                    await recordCustomerDecision(orgId, selected.id,
+                      { decision: "approved", decidedBy: "customer" });
+                    notifySuccess(L(lang, "Đã ghi nhận quyết định của khách.", "Customer decision recorded."));
+                    setSelected(null); void load();
+                  } catch (e) { notifyError(e); }
+                }}>{L(lang, "Khách đồng ý", "Customer approved")}</Button>
+                <Button size="sm" color="danger" outline onClick={async () => {
+                  try {
+                    await recordCustomerDecision(orgId, selected.id,
+                      { decision: "rejected", decidedBy: "customer" });
+                    notifySuccess(L(lang, "Đã ghi nhận quyết định của khách.", "Customer decision recorded."));
+                    setSelected(null); void load();
+                  } catch (e) { notifyError(e); }
+                }}>{L(lang, "Khách từ chối", "Customer rejected")}</Button>
+              </div>
+            )}
+          </React.Fragment>
+        )}
+      </DetailModal>
+      <ConfirmModal state={confirm} lang={lang} onClose={() => setConfirm(null)} />
     </React.Fragment>
   );
 };
 
-// ── Orders ─────────────────────────────────────────────────────────────────
+// ── Orders ──────────────────────────────────────────────────────────────────
 const OrdersView = () => {
-  const orgId = b2bOrgId();
-  const [page, setPage] = useState<PageResult<B2bOrder> | null>(null);
-  const [pageNo, setPageNo] = useState(1);
-  const [statusFilter, setStatusFilter] = useState("");
-  const [loading, setLoading] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-  const [notice, setNotice] = useState<string | null>(null);
-  const [dueDays, setDueDays] = useState<Record<string, string>>({});
-
-  const load = useCallback(async () => {
-    setLoading(true);
-    setError(null);
-    try {
-      setPage(
-        await listOrders(
-          orgId,
-          statusFilter ? { status: statusFilter as B2bOrder["status"] } : {},
-          pageNo,
-          20
-        )
-      );
-    } catch (e) {
-      setError(errText(e, "Không tải được đơn B2B."));
-    } finally {
-      setLoading(false);
-    }
-  }, [orgId, statusFilter, pageNo]);
-
-  useEffect(() => {
-    void load();
-  }, [load]);
-
-  const deliver = async (o: B2bOrder) => {
-    setError(null);
-    setNotice(null);
-    try {
-      await deliverOrder(orgId, o.id);
-      setNotice(`Đã giao đơn ${o.number} — tồn kho đã xuất qua sổ kho.`);
-      void load();
-    } catch (e) {
-      setError(errText(e, "Không giao được đơn (kiểm tra tồn kho)."));
-    }
-  };
-
-  const invoice = async (o: B2bOrder) => {
-    setError(null);
-    setNotice(null);
-    try {
-      const inv = await issueInvoice(orgId, o.id, Number(dueDays[o.id]) || 30);
-      setNotice(
-        `Đã xuất hoá đơn ${inv.number}, hạn thanh toán ${fmtDate(inv.dueDate)} — công nợ phải thu nằm ở module Tài chính & công nợ.`
-      );
-      void load();
-    } catch (e) {
-      setError(errText(e, "Không xuất được hoá đơn (đơn phải đã giao hàng)."));
-    }
-  };
-
+  const lang = useLang();
+  const data = useB2b(lang);
+  const { orgId, orders, loading, error, load } = data;
+  const [search, setSearch] = useState("");
+  const [status, setStatus] = useState("");
+  const [selected, setSelected] = useState<B2bOrder | null>(null);
+  const [confirm, setConfirm] = useState<ConfirmState | null>(null);
+  const filtered = orders.filter(o => (!status || o.status === status) &&
+    matchQuery(search, o.number, ...o.lines.map(l => l.sku)));
   return (
     <React.Fragment>
-      <ErrorNotice error={error} />
-      <SuccessNotice message={notice} />
-      <Card>
-        <CardBody>
-          <h5 className="card-title mb-3">Đơn hàng B2B</h5>
-          <FormGroup className="mb-3" style={{ maxWidth: 240 }}>
-            <Label>Lọc trạng thái</Label>
-            <Input
-              type="select"
-              value={statusFilter}
-              onChange={e => {
-                setStatusFilter(e.target.value);
-                setPageNo(1);
-              }}
-            >
-              <option value="">Tất cả</option>
-              {Object.entries(ORDER_STATUS).map(([k, v]) => (
-                <option key={k} value={k}>
-                  {v.label}
-                </option>
-              ))}
-            </Input>
-          </FormGroup>
-          {loading ? (
-            <Spinner size="sm" />
-          ) : (
-            <Table responsive hover className="align-middle mb-0">
-              <thead>
-                <tr>
-                  <th>Số đơn</th>
-                  <th>Khách hàng</th>
-                  <th>Dòng hàng</th>
-                  <th>Tổng</th>
-                  <th>Trạng thái</th>
-                  <th>Thao tác</th>
-                </tr>
-              </thead>
-              <tbody>
-                {(page?.items ?? []).map(o => (
-                  <tr key={o.id}>
-                    <td>{o.number}</td>
-                    <td>{o.customerId}</td>
-                    <td className="fs-12">{linesText(o.lines)}</td>
-                    <td>{fmtVnd(o.total)}</td>
-                    <td>
-                      <Badge color={ORDER_STATUS[o.status]?.color ?? "secondary"}>
-                        {ORDER_STATUS[o.status]?.label ?? o.status}
-                      </Badge>
-                    </td>
-                    <td className="text-nowrap">
-                      {o.status === "confirmed" && (
-                        <Button size="sm" color="primary" onClick={() => void deliver(o)}>
-                          Giao hàng
-                        </Button>
-                      )}
-                      {o.status === "delivered" && (
-                        <div className="d-flex gap-1">
-                          <Input
-                            bsSize="sm"
-                            type="number"
-                            placeholder="Hạn TT (ngày)"
-                            style={{ maxWidth: 110 }}
-                            value={dueDays[o.id] ?? "30"}
-                            onChange={e => setDueDays(p => ({ ...p, [o.id]: e.target.value }))}
-                          />
-                          <Button size="sm" color="warning" onClick={() => void invoice(o)}>
-                            Xuất hoá đơn
-                          </Button>
-                        </div>
-                      )}
-                    </td>
-                  </tr>
-                ))}
-                {(page?.items ?? []).length === 0 && (
-                  <tr>
-                    <td colSpan={6} className="text-muted">
-                      Chưa có đơn B2B nào.
-                    </td>
-                  </tr>
-                )}
-              </tbody>
-            </Table>
-          )}
-          <Pager page={page} onChange={setPageNo} />
-        </CardBody>
-      </Card>
+      <CrudToastContainer /><ErrorNotice error={error} />
+      <Dashboard lang={lang} data={data} />
+      <CrudDataTable
+        title={L(lang, "Đơn hàng bán sỉ", "Wholesale orders")} loading={loading}
+        rows={filtered} searchValue={search} onSearchChange={setSearch}
+        searchPlaceholder={L(lang, "Tìm số đơn, SKU…", "Search order number, SKU…")}
+        emptyTitle={L(lang, "Chưa có đơn hàng nào", "No orders yet")}
+        emptyHint={L(lang, "Đơn hàng được tạo từ báo giá đã chấp nhận hoặc cổng đại lý.",
+          "Orders come from accepted quotations or the dealer portal.")}
+        onRowClick={setSelected} rowKey={o => o.id}
+        toolbar={
+          <Input type="select" style={{ width: 190 }} value={status}
+            onChange={e => setStatus(e.target.value)}
+            aria-label={L(lang, "Lọc trạng thái", "Filter by status")}>
+            <option value="">{L(lang, "Mọi trạng thái", "All statuses")}</option>
+            {Object.entries(ORDER_STATUS).map(([k, v]) => (
+              <option key={k} value={k}>{L(lang, v.vi, v.en)}</option>))}
+          </Input>
+        }
+        columns={[
+          { key: "number", header: L(lang, "Số đơn", "Order no."), render: o => <span className="fw-medium">{o.number}</span> },
+          { key: "lines", header: L(lang, "Dòng hàng", "Lines"), render: o => o.lines.length },
+          { key: "total", header: L(lang, "Tổng tiền", "Total"), render: o => fmtVnd(o.total) },
+          { key: "created", header: L(lang, "Tạo lúc", "Created"), render: o => fmtTime(o.createdAt) },
+          { key: "status", header: L(lang, "Trạng thái", "Status"), render: o => <StatusPill status={o.status} map={ORDER_STATUS} lang={lang} /> },
+          { key: "actions", header: "", render: o => (
+            <CrudRowActions actions={[
+              { label: L(lang, "Giao hàng", "Deliver"), icon: "ri-truck-line",
+                hidden: o.status !== "confirmed",
+                onClick: () => setConfirm({
+                  title: L(lang, "Xác nhận giao hàng?", "Confirm delivery?"), message: o.number,
+                  confirmLabel: L(lang, "Đã giao", "Delivered"),
+                  onConfirm: async () => {
+                    await deliverOrder(orgId, o.id);
+                    notifySuccess(L(lang, "Đã giao hàng, tồn kho đã trừ.", "Delivered; stock deducted."));
+                    void load();
+                  },
+                }) },
+              { label: L(lang, "Xuất hoá đơn", "Issue invoice"), icon: "ri-bill-line",
+                hidden: o.status !== "delivered",
+                onClick: () => setConfirm({
+                  title: L(lang, "Xuất hoá đơn cho đơn này?", "Issue invoice for this order?"),
+                  message: o.number, confirmLabel: L(lang, "Xuất hoá đơn", "Issue invoice"),
+                  onConfirm: async () => {
+                    await issueInvoice(orgId, o.id);
+                    notifySuccess(L(lang, "Đã xuất hoá đơn.", "Invoice issued."));
+                    void load();
+                  },
+                }) },
+            ]} />
+          ) },
+        ]}
+      />
+      <DetailModal isOpen={!!selected}
+        title={selected ? `${L(lang, "Đơn hàng", "Order")} ${selected.number}` : ""}
+        onClose={() => setSelected(null)}>
+        {selected && (
+          <React.Fragment>
+            <DetailRows rows={[
+              [L(lang, "Trạng thái", "Status"), <StatusPill key="s" status={selected.status} map={ORDER_STATUS} lang={lang} />],
+              [L(lang, "Tạm tính", "Subtotal"), fmtVnd(selected.subtotal)],
+              [L(lang, "Thuế GTGT", "VAT"), fmtVnd(selected.vatAmount)],
+              [L(lang, "Tổng tiền", "Total"), fmtVnd(selected.total)],
+              [L(lang, "Giao lúc", "Delivered"), fmtTime(selected.deliveredAt)],
+            ]} />
+            <h6 className="mt-3">{L(lang, "Dòng hàng", "Lines")}</h6>
+            <LinesTable lang={lang} lines={selected.lines} />
+          </React.Fragment>
+        )}
+      </DetailModal>
+      <ConfirmModal state={confirm} lang={lang} onClose={() => setConfirm(null)} />
     </React.Fragment>
   );
 };
 
-// ── Invoices ───────────────────────────────────────────────────────────────
+// ── Invoices ────────────────────────────────────────────────────────────────
 const InvoicesView = () => {
-  const orgId = b2bOrgId();
-  const [page, setPage] = useState<PageResult<B2bInvoice> | null>(null);
-  const [pageNo, setPageNo] = useState(1);
-  const [customerFilter, setCustomerFilter] = useState("");
-  const [loading, setLoading] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  const lang = useLang();
+  const data = useB2b(lang);
+  const { invoices, orders, loading, error } = data;
+  const [search, setSearch] = useState("");
+  const [status, setStatus] = useState("");
+  const [selected, setSelected] = useState<B2bInvoice | null>(null);
+  const orderNumber = (id: string) => orders.find(o => o.id === id)?.number ?? "—";
+  const filtered = invoices.filter(i => (!status || i.status === status) &&
+    matchQuery(search, i.number, orderNumber(i.orderId)));
+  return (
+    <React.Fragment>
+      <CrudToastContainer /><ErrorNotice error={error} />
+      <Dashboard lang={lang} data={data} />
+      <CrudDataTable
+        title={L(lang, "Hoá đơn bán sỉ", "Wholesale invoices")} loading={loading}
+        rows={filtered} searchValue={search} onSearchChange={setSearch}
+        searchPlaceholder={L(lang, "Tìm số hoá đơn, số đơn…", "Search invoice or order number…")}
+        emptyTitle={L(lang, "Chưa có hoá đơn nào", "No invoices yet")}
+        onRowClick={setSelected} rowKey={i => i.id}
+        toolbar={
+          <Input type="select" style={{ width: 200 }} value={status}
+            onChange={e => setStatus(e.target.value)}
+            aria-label={L(lang, "Lọc trạng thái", "Filter by status")}>
+            <option value="">{L(lang, "Mọi trạng thái", "All statuses")}</option>
+            {Object.entries(INVOICE_STATUS).map(([k, v]) => (
+              <option key={k} value={k}>{L(lang, v.vi, v.en)}</option>))}
+          </Input>
+        }
+        columns={[
+          { key: "number", header: L(lang, "Số hoá đơn", "Invoice no."), render: i => <span className="fw-medium">{i.number}</span> },
+          { key: "order", header: L(lang, "Đơn hàng", "Order"), render: i => orderNumber(i.orderId) },
+          { key: "total", header: L(lang, "Tổng tiền", "Total"), render: i => fmtVnd(i.total) },
+          { key: "due", header: L(lang, "Hạn thanh toán", "Due date"), render: i => fmtTime(i.dueDate) },
+          { key: "status", header: L(lang, "Trạng thái", "Status"), render: i => <StatusPill status={i.status} map={INVOICE_STATUS} lang={lang} /> },
+        ]}
+      />
+      <DetailModal isOpen={!!selected}
+        title={selected ? `${L(lang, "Hoá đơn", "Invoice")} ${selected.number}` : ""}
+        onClose={() => setSelected(null)}>
+        {selected && (
+          <DetailRows rows={[
+            [L(lang, "Đơn hàng", "Order"), orderNumber(selected.orderId)],
+            [L(lang, "Trạng thái", "Status"), <StatusPill key="s" status={selected.status} map={INVOICE_STATUS} lang={lang} />],
+            [L(lang, "Tạm tính", "Subtotal"), fmtVnd(selected.subtotal)],
+            [L(lang, "Thuế GTGT", "VAT"), fmtVnd(selected.vatAmount)],
+            [L(lang, "Tổng tiền", "Total"), fmtVnd(selected.total)],
+            [L(lang, "Phát hành lúc", "Issued"), fmtTime(selected.issuedAt)],
+            [L(lang, "Hạn thanh toán", "Due date"), fmtTime(selected.dueDate)],
+          ]} />
+        )}
+      </DetailModal>
+    </React.Fragment>
+  );
+};
 
-  const load = useCallback(async () => {
-    setLoading(true);
-    setError(null);
-    try {
-      setPage(
-        await listInvoices(
-          orgId,
-          customerFilter ? { customerId: customerFilter } : {},
-          pageNo,
-          20
-        )
-      );
-    } catch (e) {
-      setError(errText(e, "Không tải được hoá đơn B2B."));
-    } finally {
-      setLoading(false);
-    }
-  }, [orgId, customerFilter, pageNo]);
-
-  useEffect(() => {
+// ── Price list ──────────────────────────────────────────────────────────────
+const PriceListView = () => {
+  const lang = useLang();
+  const data = useB2b(lang);
+  const { orgId, prices, loading, error, load } = data;
+  const [search, setSearch] = useState("");
+  const [editing, setEditing] = useState<B2bPriceListEntry | null>(null);
+  const [createOpen, setCreateOpen] = useState(false);
+  const filtered = prices.filter(p => matchQuery(search, p.sku));
+  const fields = [
+    { name: "sku", label: "SKU", required: true, col: 6, pattern: CODE_RE,
+      patternMessage: L(lang, "SKU chỉ gồm chữ, số, dấu chấm/gạch.", "SKU may contain letters, digits, dots and dashes.") },
+    { name: "unitPrice", label: L(lang, "Đơn giá sỉ (₫)", "Wholesale price (₫)"),
+      type: "number" as const, required: true, min: 0, col: 6 },
+    { name: "segmentId", label: L(lang, "Mã phân khúc khách (để trống = giá mặc định)",
+      "Customer segment code (blank = default price)"), col: 12 },
+  ];
+  const submit = async (v: Record<string, string | boolean>) => {
+    await setPriceListEntry(orgId, {
+      sku: String(v.sku), unitPrice: Number(v.unitPrice),
+      segmentId: String(v.segmentId) || null,
+    });
+    notifySuccess(L(lang, "Đã cập nhật bảng giá sỉ.", "Price list updated."));
     void load();
-  }, [load]);
+  };
+  return (
+    <React.Fragment>
+      <CrudToastContainer /><ErrorNotice error={error} />
+      <Dashboard lang={lang} data={data} />
+      <CrudDataTable
+        title={L(lang, "Bảng giá sỉ", "Wholesale price list")} loading={loading}
+        rows={filtered} searchValue={search} onSearchChange={setSearch}
+        searchPlaceholder={L(lang, "Tìm SKU…", "Search SKU…")}
+        onAdd={() => setCreateOpen(true)} addLabel={L(lang, "Thêm giá", "Add price")}
+        emptyTitle={L(lang, "Chưa có giá sỉ nào", "No wholesale prices yet")}
+        onRowClick={setEditing} rowKey={p => p.id}
+        columns={[
+          { key: "sku", header: "SKU", render: p => <span className="fw-medium">{p.sku}</span> },
+          { key: "price", header: L(lang, "Đơn giá sỉ", "Wholesale price"), render: p => fmtVnd(p.unitPrice) },
+          { key: "segment", header: L(lang, "Áp dụng cho", "Applies to"),
+            render: p => (p.segmentId ? L(lang, "Phân khúc riêng", "Specific segment") : L(lang, "Mặc định", "Default")) },
+          { key: "updated", header: L(lang, "Cập nhật", "Updated"), render: p => fmtTime(p.updatedAt) },
+          { key: "actions", header: "", render: p => (
+            <CrudRowActions actions={[
+              { label: L(lang, "Sửa giá", "Edit price"), icon: "ri-pencil-fill", onClick: () => setEditing(p) },
+            ]} />
+          ) },
+        ]}
+      />
+      <CrudFormModal isOpen={createOpen} title={L(lang, "Thêm giá sỉ", "Add wholesale price")}
+        submitLabel={L(lang, "Lưu giá", "Save price")} onClose={() => setCreateOpen(false)}
+        initialValues={{ sku: "", unitPrice: "", segmentId: "" }} fields={fields}
+        onSubmit={submit} />
+      <CrudFormModal isOpen={!!editing} title={L(lang, "Sửa giá sỉ", "Edit wholesale price")}
+        submitLabel={L(lang, "Lưu giá", "Save price")} onClose={() => setEditing(null)}
+        initialValues={{ sku: editing?.sku ?? "", unitPrice: String(editing?.unitPrice ?? ""),
+          segmentId: editing?.segmentId ?? "" }} fields={fields}
+        onSubmit={submit} />
+    </React.Fragment>
+  );
+};
+
+// ── Dealer portal + credit ──────────────────────────────────────────────────
+const DealerView = () => {
+  const lang = useLang();
+  const data = useB2b(lang);
+  const { orgId, error, load } = data;
+  const [customerCode, setCustomerCode] = useState("");
+  const [warehouseCode, setWarehouseCode] = useState("");
+  const [catalog, setCatalog] = useState<DealerCatalogEntry[]>([]);
+  const [dealerOrders, setDealerOrders] = useState<B2bOrder[]>([]);
+  const [credit, setCredit] = useState<CustomerCreditSummary | null>(null);
+  const [search, setSearch] = useState("");
+  const [qty, setQty] = useState<Record<string, string>>({});
+  const [termsOpen, setTermsOpen] = useState(false);
+
+  const lookup = async () => {
+    const code = customerCode.trim();
+    if (!code) return;
+    try {
+      const [cat, ord, cr] = await Promise.all([
+        getDealerCatalog(orgId, code),
+        listDealerOrders(orgId, code, 1, 50),
+        getCreditSummary(orgId, code),
+      ]);
+      setCatalog(cat);
+      setDealerOrders(newestFirst(ord.items));
+      setCredit(cr);
+    } catch (e) {
+      notifyError(e, L(lang, "Không tra cứu được đại lý.", "Could not look up the dealer."));
+    }
+  };
+  const filteredCatalog = catalog.filter(c => matchQuery(search, c.sku));
+  const sourceLabel = (s: string) =>
+    s === "customer" ? L(lang, "Giá riêng đại lý", "Dealer price")
+    : s === "segment" ? L(lang, "Giá phân khúc", "Segment price")
+    : L(lang, "Giá mặc định", "Default price");
 
   return (
     <React.Fragment>
-      <ErrorNotice error={error} />
-      <Card>
-        <CardBody>
-          <h5 className="card-title mb-3">Hoá đơn B2B & hạn thanh toán</h5>
-          <p className="text-muted fs-13">
-            Trạng thái thanh toán của hoá đơn được đồng bộ từ sự kiện thanh toán của
-            module Tài chính & công nợ — nơi chứng từ phải thu, hạn mức và nhắc nợ
-            thực tế được quản lý.
-          </p>
-          <FormGroup className="mb-3" style={{ maxWidth: 320 }}>
-            <Label>Lọc theo khách hàng (ID)</Label>
-            <Input
-              value={customerFilter}
-              onChange={e => {
-                setCustomerFilter(e.target.value);
-                setPageNo(1);
-              }}
-            />
-          </FormGroup>
-          {loading ? (
-            <Spinner size="sm" />
-          ) : (
-            <Table responsive hover className="align-middle mb-0">
-              <thead>
-                <tr>
-                  <th>Số hoá đơn</th>
-                  <th>Khách hàng</th>
-                  <th>Tiền hàng</th>
-                  <th>VAT</th>
-                  <th>Tổng</th>
-                  <th>Hạn thanh toán</th>
-                  <th>Trạng thái</th>
-                </tr>
-              </thead>
-              <tbody>
-                {(page?.items ?? []).map(i => (
-                  <tr key={i.id}>
-                    <td>{i.number}</td>
-                    <td>{i.customerId}</td>
-                    <td>{fmtVnd(i.subtotal)}</td>
-                    <td>{fmtVnd(i.vatAmount)}</td>
-                    <td>{fmtVnd(i.total)}</td>
-                    <td>{fmtDate(i.dueDate)}</td>
-                    <td>
-                      <Badge color={INVOICE_STATUS[i.status]?.color ?? "secondary"}>
-                        {INVOICE_STATUS[i.status]?.label ?? i.status}
-                      </Badge>
-                    </td>
-                  </tr>
-                ))}
-                {(page?.items ?? []).length === 0 && (
-                  <tr>
-                    <td colSpan={7} className="text-muted">
-                      Chưa có hoá đơn nào.
-                    </td>
-                  </tr>
-                )}
-              </tbody>
-            </Table>
-          )}
-          <Pager page={page} onChange={setPageNo} />
-        </CardBody>
-      </Card>
+      <CrudToastContainer /><ErrorNotice error={error} />
+      <Dashboard lang={lang} data={data} />
+      <Card><CardBody>
+        <h5 className="card-title mb-3">{L(lang, "Cổng đại lý", "Dealer portal")}</h5>
+        <div className="d-flex gap-2 flex-wrap align-items-end">
+          <div style={{ minWidth: 260 }}>
+            <ValidatedInput label={L(lang, "Mã khách hàng đại lý", "Dealer customer code")}
+              value={customerCode} onChange={setCustomerCode} required
+              validate={v => (v.trim() ? null : L(lang, "Vui lòng nhập mã khách hàng.", "Please enter the customer code."))} />
+          </div>
+          <div style={{ minWidth: 220 }}>
+            <ValidatedInput label={L(lang, "Mã kho xuất", "Warehouse code")}
+              value={warehouseCode} onChange={setWarehouseCode} />
+          </div>
+          <Button color="primary" className="mb-3" disabled={!customerCode.trim()}
+            onClick={() => void lookup()}>
+            {L(lang, "Tra cứu đại lý", "Look up dealer")}
+          </Button>
+          <Button color="light" className="mb-3" disabled={!customerCode.trim()}
+            onClick={() => setTermsOpen(true)}>
+            {L(lang, "Điều khoản tín dụng", "Credit terms")}
+          </Button>
+        </div>
+        {credit && (
+          <DetailRows rows={[
+            [L(lang, "Hạn mức tín dụng", "Credit limit"),
+              credit.creditLimit === null ? L(lang, "Chưa đặt hạn mức", "No limit set") : fmtVnd(credit.creditLimit)],
+            [L(lang, "Dư nợ hoá đơn", "Invoice outstanding"), fmtVnd(credit.invoiceOutstanding)],
+            [L(lang, "Đơn chưa xuất hoá đơn", "Uninvoiced orders"), fmtVnd(credit.openOrderTotal)],
+            [L(lang, "Tín dụng còn lại", "Available credit"),
+              credit.availableCredit === null ? "—" : fmtVnd(credit.availableCredit)],
+            [L(lang, "Vượt hạn mức", "Over limit"),
+              credit.overLimit ? L(lang, "Có — cần xử lý", "Yes — action needed") : L(lang, "Không", "No")],
+          ]} />
+        )}
+      </CardBody></Card>
+      <CrudDataTable
+        title={L(lang, "Danh mục giá đại lý", "Dealer catalog")}
+        rows={filteredCatalog} searchValue={search} onSearchChange={setSearch}
+        searchPlaceholder={L(lang, "Tìm SKU…", "Search SKU…")}
+        emptyTitle={L(lang, "Chưa có danh mục giá cho đại lý này", "No dealer catalog yet")}
+        emptyHint={L(lang, "Nhập mã khách hàng đại lý rồi tra cứu; giá lấy từ bảng giá sỉ.",
+          "Enter a dealer customer code and look up; prices come from the wholesale price list.")}
+        rowKey={c => c.sku}
+        columns={[
+          { key: "sku", header: "SKU", render: c => <span className="fw-medium">{c.sku}</span> },
+          { key: "price", header: L(lang, "Đơn giá", "Unit price"), render: c => fmtVnd(c.unitPrice) },
+          { key: "source", header: L(lang, "Nguồn giá", "Price source"), render: c => sourceLabel(c.priceSource) },
+          { key: "qty", header: L(lang, "Số lượng đặt", "Order qty"), render: c => (
+            <Input bsSize="sm" style={{ width: 90 }} inputMode="numeric"
+              value={qty[c.sku] ?? ""}
+              onChange={e => setQty({ ...qty, [c.sku]: sanitizeDigits(e.target.value) })} />
+          ) },
+          { key: "order", header: "", render: c => (
+            <Button size="sm" color="primary"
+              disabled={!warehouseCode.trim() || !(Number(qty[c.sku]) > 0)}
+              onClick={async () => {
+                try {
+                  await createDealerOrder(orgId, {
+                    customerId: customerCode.trim(), warehouseId: warehouseCode.trim(),
+                    lines: [{ sku: c.sku, quantity: Number(qty[c.sku]) }],
+                  });
+                  notifySuccess(L(lang, "Đã đặt hàng đại lý.", "Dealer order placed."));
+                  void lookup(); void load();
+                } catch (e) { notifyError(e); }
+              }}>
+              {L(lang, "Đặt hàng", "Order")}
+            </Button>
+          ) },
+        ]}
+      />
+      <CrudDataTable
+        title={L(lang, "Đơn hàng đại lý", "Dealer orders")}
+        rows={dealerOrders} rowKey={o => o.id}
+        emptyTitle={L(lang, "Đại lý chưa có đơn hàng", "No dealer orders yet")}
+        columns={[
+          { key: "number", header: L(lang, "Số đơn", "Order no."), render: o => <span className="fw-medium">{o.number}</span> },
+          { key: "total", header: L(lang, "Tổng tiền", "Total"), render: o => fmtVnd(o.total) },
+          { key: "created", header: L(lang, "Tạo lúc", "Created"), render: o => fmtTime(o.createdAt) },
+          { key: "status", header: L(lang, "Trạng thái", "Status"), render: o => <StatusPill status={o.status} map={ORDER_STATUS} lang={lang} /> },
+        ]}
+      />
+      <CrudFormModal isOpen={termsOpen}
+        title={L(lang, "Điều khoản tín dụng", "Credit terms")}
+        submitLabel={L(lang, "Lưu điều khoản", "Save terms")}
+        onClose={() => setTermsOpen(false)}
+        initialValues={{
+          creditLimit: String(credit?.terms?.creditLimit ?? ""),
+          paymentTermDays: String(credit?.terms?.paymentTermDays ?? 30),
+          status: credit?.terms?.status ?? "active", note: credit?.terms?.note ?? "",
+        }}
+        fields={[
+          { name: "creditLimit", label: L(lang, "Hạn mức tín dụng (₫)", "Credit limit (₫)"),
+            type: "number", required: true, min: 0, col: 6 },
+          { name: "paymentTermDays", label: L(lang, "Kỳ hạn thanh toán (ngày)", "Payment term (days)"),
+            type: "number", min: 0, max: 365, col: 6 },
+          { name: "status", label: L(lang, "Trạng thái tín dụng", "Credit status"), type: "select", col: 6,
+            options: [
+              { value: "active", label: L(lang, "Đang áp dụng", "Active") },
+              { value: "suspended", label: L(lang, "Tạm ngưng", "Suspended") },
+            ] },
+          { name: "note", label: L(lang, "Ghi chú", "Note"), col: 6 },
+        ]}
+        onSubmit={async v => {
+          await setCreditTerms(orgId, customerCode.trim(), {
+            creditLimit: Number(v.creditLimit),
+            paymentTermDays: Number(v.paymentTermDays),
+            status: String(v.status) as "active" | "suspended",
+            note: String(v.note) || undefined,
+          });
+          notifySuccess(L(lang, "Đã lưu điều khoản tín dụng.", "Credit terms saved."));
+          void lookup();
+        }} />
     </React.Fragment>
   );
 };
 
 const B2bSection = ({ section }: { section: string }) => {
+  const lang = useLang();
   return (
-    <React.Fragment>
-      <div className="page-content">
-        <div className="container-fluid">
-          <BreadCrumb title="Bán buôn B2B" pageTitle="Bán hàng" />
-          {section === "price-list" && <PriceListView />}
-          {section === "quotations" && <QuotationsView />}
-          {section === "orders" && <OrdersView />}
-          {section === "invoices" && <InvoicesView />}
-        </div>
-      </div>
-    </React.Fragment>
+    <div className="page-content"><div className="container-fluid">
+      <BreadCrumb title={L(lang, "Bán sỉ B2B", "B2B wholesale")}
+        pageTitle={L(lang, "Bán hàng", "Sales")} />
+      {section === "quotations" && <QuotationsView />}
+      {section === "orders" && <OrdersView />}
+      {section === "invoices" && <InvoicesView />}
+      {section === "price-list" && <PriceListView />}
+      {(section === "dealer" || section === "customers") && <DealerView />}
+    </div></div>
   );
 };
 

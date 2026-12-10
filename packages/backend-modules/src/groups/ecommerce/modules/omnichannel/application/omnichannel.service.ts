@@ -118,6 +118,16 @@ function assertFeeAmount(value: unknown, field: string): number {
 
 const DAY_MS = 86_400_000;
 
+/** Admin auto-search: case-insensitive substring over the given fields. */
+function matchesSearch(
+	search: string | undefined,
+	fields: (string | undefined)[],
+): boolean {
+	const q = search?.trim().toLowerCase().slice(0, 100);
+	if (!q) return true;
+	return fields.some((f) => f?.toLowerCase().includes(q));
+}
+
 /** GAP-08: how long a pre-order holds stock when the caller sets no deadline. */
 const DEFAULT_PREORDER_HOLD_DAYS = 3;
 
@@ -258,7 +268,7 @@ export class OmnichannelService {
 
 	listChannels(
 		tenantId: string,
-		filter: { type?: ChannelType; active?: boolean } = {},
+		filter: { type?: ChannelType; active?: boolean; search?: string } = {},
 		pageInput?: { page?: unknown; pageSize?: unknown },
 	): PaginatedResult<SalesChannel> {
 		const query = parsePageQuery(pageInput ?? {});
@@ -272,9 +282,14 @@ export class OmnichannelService {
 					channel.active !== filter.active
 				)
 					return false;
-				return true;
+				return matchesSearch(filter.search, [
+					channel.id,
+					channel.name,
+					channel.warehouseId,
+				]);
 			})
-			.sort((a, b) => a.createdAt - b.createdAt);
+			.reverse() // same-ms rows: latest inserted first
+			.sort((a, b) => b.createdAt - a.createdAt);
 		const start = (query.page - 1) * query.pageSize;
 		return paginate(
 			matched.slice(start, start + query.pageSize),
@@ -690,6 +705,7 @@ export class OmnichannelService {
 			customerId?: string;
 			channelId?: string;
 			status?: PreOrder["status"];
+			search?: string;
 		} = {},
 		pageInput?: { page?: unknown; pageSize?: unknown },
 	): PaginatedResult<PreOrder> {
@@ -712,8 +728,13 @@ export class OmnichannelService {
 					preOrder.status !== filter.status
 				)
 					return false;
-				return true;
+				return matchesSearch(filter.search, [
+					preOrder.id,
+					preOrder.sku,
+					preOrder.customerId,
+				]);
 			})
+			.reverse() // same-ms rows: latest inserted first
 			.sort((a, b) => b.createdAt - a.createdAt);
 		const start = (query.page - 1) * query.pageSize;
 		return paginate(
@@ -1049,7 +1070,11 @@ export class OmnichannelService {
 
 	listOrders(
 		tenantId: string,
-		filter: { channelId?: string; customerId?: string } = {},
+		filter: {
+			channelId?: string;
+			customerId?: string;
+			search?: string;
+		} = {},
 		pageInput?: { page?: unknown; pageSize?: unknown },
 	): PaginatedResult<ImportedOrder> {
 		const query = parsePageQuery(pageInput ?? {});
@@ -1066,8 +1091,14 @@ export class OmnichannelService {
 					order.customerId !== filter.customerId
 				)
 					return false;
-				return true;
+				return matchesSearch(filter.search, [
+					order.id,
+					order.externalOrderId,
+					order.customerId,
+					...order.lines.map((l) => l.sku),
+				]);
 			})
+			.reverse() // same-ms rows: latest inserted first
 			.sort((a, b) => b.createdAt - a.createdAt);
 		const start = (query.page - 1) * query.pageSize;
 		return paginate(
@@ -1218,6 +1249,7 @@ export class OmnichannelService {
 						s.channelId === filter.channelId) &&
 					(filter.status === undefined || s.status === filter.status),
 			)
+			.reverse() // same-ms rows: latest inserted first
 			.sort((a, b) => b.importedAt - a.importedAt);
 	}
 
@@ -1232,7 +1264,8 @@ export class OmnichannelService {
 		return {
 			channelId: filter.channelId,
 			statementCount: statements.length,
-			matchedCount: statements.filter((s) => s.status === "matched").length,
+			matchedCount: statements.filter((s) => s.status === "matched")
+				.length,
 			discrepancyCount: statements.filter(
 				(s) => s.status === "discrepancy",
 			).length,
@@ -1530,7 +1563,7 @@ export class OmnichannelService {
 
 	listPriceChangeLog(
 		tenantId: string,
-		filter: { channelId?: string; sku?: string } = {},
+		filter: { channelId?: string; sku?: string; search?: string } = {},
 		pageInput?: { page?: unknown; pageSize?: unknown },
 	): PaginatedResult<PriceChangeLogEntry> {
 		const query = parsePageQuery(pageInput ?? {});
@@ -1544,6 +1577,8 @@ export class OmnichannelService {
 			.filter(
 				(entry) => filter.sku === undefined || entry.sku === filter.sku,
 			)
+			.filter((entry) => matchesSearch(filter.search, [entry.sku]))
+			.reverse() // same-ms rows: latest inserted first
 			.sort((a, b) => b.createdAt - a.createdAt);
 		const start = (query.page - 1) * query.pageSize;
 		return paginate(

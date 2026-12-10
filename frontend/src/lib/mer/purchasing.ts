@@ -1,9 +1,4 @@
-import {
-  merGet,
-  merPatch,
-  merPost,
-  type PageResult,
-} from "./api";
+import { merDelete, merGet, merPatch, merPost, type PageResult } from "./api";
 import { getDefaultOrgId } from "./auth";
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -33,6 +28,7 @@ export interface Supplier {
   phone?: string;
   address?: string;
   paymentTermDays: number;
+  leadTimeDays?: number;
   active: boolean;
   createdAt: number;
   updatedAt: number;
@@ -140,8 +136,6 @@ async function pageOf<T>(
   };
 }
 
-const WH = "11111111-1111-4111-8111-111111111111";
-
 // ── Suppliers (configuration) ──────────────────────────────────────────────
 export interface SupplierBody {
   code: string;
@@ -152,6 +146,8 @@ export interface SupplierBody {
   phone?: string;
   address?: string;
   paymentTermDays?: number;
+  leadTimeDays?: number;
+  active?: boolean;
 }
 
 export async function listSuppliers(
@@ -160,7 +156,7 @@ export async function listSuppliers(
   page = 1,
   pageSize = 20
 ): Promise<PageResult<Supplier>> {
-    return pageOf<Supplier>(`${base(orgId)}/suppliers`, {
+  return pageOf<Supplier>(`${base(orgId)}/suppliers`, {
     ...filter,
     page,
     pageSize,
@@ -171,14 +167,14 @@ export async function getSupplier(
   orgId: string,
   supplierId: string
 ): Promise<Supplier> {
-    return merGet<Supplier>(`${base(orgId)}/suppliers/${supplierId}`);
+  return merGet<Supplier>(`${base(orgId)}/suppliers/${supplierId}`);
 }
 
 export async function createSupplier(
   orgId: string,
   body: SupplierBody
 ): Promise<Supplier> {
-    return merPost<Supplier>(`${base(orgId)}/suppliers`, body);
+  return merPost<Supplier>(`${base(orgId)}/suppliers`, body);
 }
 
 export async function updateSupplier(
@@ -186,14 +182,26 @@ export async function updateSupplier(
   supplierId: string,
   body: Partial<SupplierBody>
 ): Promise<Supplier> {
-    return merPatch<Supplier>(`${base(orgId)}/suppliers/${supplierId}`, body);
+  return merPatch<Supplier>(`${base(orgId)}/suppliers/${supplierId}`, body);
+}
+
+export async function deleteSupplier(
+  orgId: string,
+  supplierId: string
+): Promise<Supplier> {
+  return merDelete<Supplier>(`${base(orgId)}/suppliers/${supplierId}`);
 }
 
 // ── Purchase orders (functions) ────────────────────────────────────────────
 export interface CreateOrderBody {
   supplierId: string;
   warehouseId: string;
-  lines: { sku: string; quantity: number; unitCost: number; vatRate?: number }[];
+  lines: {
+    sku: string;
+    quantity: number;
+    unitCost: number;
+    vatRate?: number;
+  }[];
   expectedDate?: number;
   note?: string;
 }
@@ -204,7 +212,7 @@ export async function listOrders(
   page = 1,
   pageSize = 20
 ): Promise<PageResult<PurchaseOrder>> {
-    return pageOf<PurchaseOrder>(`${base(orgId)}/orders`, {
+  return pageOf<PurchaseOrder>(`${base(orgId)}/orders`, {
     ...filter,
     page,
     pageSize,
@@ -215,14 +223,29 @@ export async function getOrder(
   orgId: string,
   orderId: string
 ): Promise<PurchaseOrder> {
-    return merGet<PurchaseOrder>(`${base(orgId)}/orders/${orderId}`);
+  return merGet<PurchaseOrder>(`${base(orgId)}/orders/${orderId}`);
 }
 
 export async function createOrder(
   orgId: string,
   body: CreateOrderBody
 ): Promise<PurchaseOrder> {
-    return merPost<PurchaseOrder>(`${base(orgId)}/orders`, body);
+  return merPost<PurchaseOrder>(`${base(orgId)}/orders`, body);
+}
+
+export async function updateOrder(
+  orgId: string,
+  orderId: string,
+  body: Partial<CreateOrderBody>
+): Promise<PurchaseOrder> {
+  return merPatch<PurchaseOrder>(`${base(orgId)}/orders/${orderId}`, body);
+}
+
+export async function deleteOrder(
+  orgId: string,
+  orderId: string
+): Promise<PurchaseOrder> {
+  return merDelete<PurchaseOrder>(`${base(orgId)}/orders/${orderId}`);
 }
 
 async function orderAction(
@@ -230,7 +253,10 @@ async function orderAction(
   orderId: string,
   action: "approve" | "cancel"
 ): Promise<PurchaseOrder> {
-    return merPost<PurchaseOrder>(`${base(orgId)}/orders/${orderId}/${action}`, {});
+  return merPost<PurchaseOrder>(
+    `${base(orgId)}/orders/${orderId}/${action}`,
+    {}
+  );
 }
 
 export const approveOrder = (orgId: string, orderId: string) =>
@@ -245,7 +271,7 @@ export async function receiveGoods(
   orderId: string,
   lines: { sku: string; quantity: number }[]
 ): Promise<GoodsReceipt> {
-    return merPost<GoodsReceipt>(`${base(orgId)}/orders/${orderId}/receipts`, {
+  return merPost<GoodsReceipt>(`${base(orgId)}/orders/${orderId}/receipts`, {
     lines,
   });
 }
@@ -256,7 +282,7 @@ export async function listReceipts(
   page = 1,
   pageSize = 20
 ): Promise<PageResult<GoodsReceipt>> {
-    return pageOf<GoodsReceipt>(`${base(orgId)}/receipts`, {
+  return pageOf<GoodsReceipt>(`${base(orgId)}/receipts`, {
     ...filter,
     page,
     pageSize,
@@ -267,7 +293,7 @@ export async function getReceipt(
   orgId: string,
   receiptId: string
 ): Promise<GoodsReceipt> {
-    return merGet<GoodsReceipt>(`${base(orgId)}/receipts/${receiptId}`);
+  return merGet<GoodsReceipt>(`${base(orgId)}/receipts/${receiptId}`);
 }
 
 // ── Draft receipts from ASN (functions) ────────────────────────────────────
@@ -277,7 +303,7 @@ export async function listDraftReceipts(
   page = 1,
   pageSize = 20
 ): Promise<PageResult<DraftGoodsReceipt>> {
-    return pageOf<DraftGoodsReceipt>(`${base(orgId)}/draft-receipts`, {
+  return pageOf<DraftGoodsReceipt>(`${base(orgId)}/draft-receipts`, {
     ...filter,
     page,
     pageSize,

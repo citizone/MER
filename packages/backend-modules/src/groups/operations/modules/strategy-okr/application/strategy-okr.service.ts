@@ -193,7 +193,7 @@ export class StrategyOkrService {
 						objective.parentObjectiveId ===
 							filter.parentObjectiveId),
 			)
-			.sort((a, b) => a.createdAt - b.createdAt);
+			.sort((a, b) => b.createdAt - a.createdAt);
 	}
 
 	getObjective(tenantId: string, objectiveId: string): ObjectiveView {
@@ -377,7 +377,7 @@ export class StrategyOkrService {
 		);
 		return this.store
 			.listKeyResults(tenantId, objective.id)
-			.sort((a, b) => a.createdAt - b.createdAt);
+			.sort((a, b) => b.createdAt - a.createdAt);
 	}
 
 	getKeyResult(
@@ -626,7 +626,7 @@ export class StrategyOkrService {
 		);
 		return this.store
 			.listInitiatives(tenantId, objective.id)
-			.sort((a, b) => a.createdAt - b.createdAt);
+			.sort((a, b) => b.createdAt - a.createdAt);
 	}
 
 	// ── Decision log (STR-06, STR-06-T1/T2) ────────────────────────────
@@ -719,7 +719,7 @@ export class StrategyOkrService {
 					(filter.keyResultId === undefined ||
 						decision.keyResultId === filter.keyResultId),
 			)
-			.sort((a, b) => a.createdAt - b.createdAt);
+			.sort((a, b) => b.createdAt - a.createdAt);
 	}
 
 	/**

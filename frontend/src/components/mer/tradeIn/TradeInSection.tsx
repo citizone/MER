@@ -1,602 +1,347 @@
 "use client";
 
 import React, { useCallback, useEffect, useState } from "react";
-import {
-  Badge,
-  Button,
-  Card,
-  CardBody,
-  Col,
-  FormGroup,
-  Input,
-  Label,
-  Row,
-  Spinner,
-  Table,
-} from "reactstrap";
+import { Button, Card, CardBody, Input } from "reactstrap";
 import BreadCrumb from "@/components/Common/BreadCrumb";
+import { CrudDataTable, CrudRowActions } from "@/components/mer/shared/CrudDataTable";
+import { CrudFormModal } from "@/components/mer/shared/CrudFormModal";
+import { CrudToastContainer, notifyError, notifySuccess } from "@/components/mer/shared/CrudToast";
+import { ErrorNotice, errText, fmtTime, fmtVnd } from "@/components/mer/shared";
 import {
-  ErrorNotice,
-  Pager,
-  SuccessNotice,
-  errText,
-  fmtNum,
-  fmtTime,
-  fmtVnd,
-  useOrgId,
-} from "@/components/mer/shared";
-import type { PageResult } from "@/lib/mer/api";
-import {
-  acceptValuation,
-  collectValuation,
-  createSubsidy,
-  createValuation,
-  expireOverdueValuations,
-  getTradeInConfig,
-  listSubsidies,
-  listValuations,
-  tradeInOrgId,
-  updateTradeInConfig,
-  TRADE_IN_GRADES,
-  type TradeInConditionGrade,
-  type TradeInConfig,
-  type TradeInSubsidyRule,
-  type TradeInValuation,
-  type TradeInValuationStatus,
+  TRADE_IN_GRADES, acceptValuation, collectValuation, createSubsidy,
+  createValuation, expireOverdueValuations, getTradeInConfig, listSubsidies,
+  listValuations, tradeInOrgId, updateTradeInConfig,
+  type TradeInConfig, type TradeInSubsidyRule, type TradeInValuation,
 } from "@/lib/mer/tradeIn";
+import {
+  ConfirmModal, DetailModal, DetailRows, KpiDashboard, L, StatusPill,
+  countBy, matchQuery, newestFirst, sumBy, useLang,
+  type ConfirmState, type Lang,
+} from "../documents/bizKit";
 
-// ─────────────────────────────────────────────────────────────────────────────
-// trade-in screens (frontend Phase 6 — FEA-12, backend GAP-03).
-// Submenus (from the generated menu map): valuations /
-// condition-grades / subsidies.
-// - valuations: quote → accept against a sale → collect the used
-//   device within the window (buy-first-collect-later); collecting
-//   books the device into stock as a used unit through the
-//   inventory ledger under its used SKU.
-// - condition-grades: the grade factor table (A 0.85 / B 0.70 /
-//   C 0.50 / D 0.30 by default), the loyalty-tier bonus cap and the
-//   collection window — one config record, edited in place.
-// - subsidies: target-model subsidy rules (create + list; the
-//   backend exposes no update/delete for rules).
-// ─────────────────────────────────────────────────────────────────────────────
+// Trade-in: valuation workflow (quote → accept against a sale → collect
+// the device into used stock), condition-grade factors and target-model
+// subsidies. Device model / used SKU are business codes; internal ids
+// are never shown.
 
-const STATUS_BADGE: Record<TradeInValuationStatus, string> = {
-  quoted: "info",
-  accepted: "warning",
-  collected: "success",
-  expired: "secondary",
-  cancelled: "danger",
+const VAL_STATUS = {
+  quoted: { vi: "Đã báo giá", en: "Quoted", color: "info" as const },
+  accepted: { vi: "Đã chấp nhận", en: "Accepted", color: "primary" as const },
+  collected: { vi: "Đã thu máy", en: "Collected", color: "success" as const },
+  expired: { vi: "Hết hạn thu", en: "Expired", color: "danger" as const },
+  cancelled: { vi: "Đã huỷ", en: "Cancelled", color: "secondary" as const },
+};
+const GRADE_LABEL: Record<string, { vi: string; en: string }> = {
+  A: { vi: "A — như mới", en: "A — like new" },
+  B: { vi: "B — tốt", en: "B — good" },
+  C: { vi: "C — trung bình", en: "C — fair" },
+  D: { vi: "D — kém", en: "D — poor" },
 };
 
-const GRADE_LABEL: Record<TradeInConditionGrade, string> = {
-  A: "A — như mới",
-  B: "B — tốt",
-  C: "C — trung bình",
-  D: "D — kém",
-};
-
-const ValuationsView = () => {
-  const orgId = useOrgId(tradeInOrgId);
-  const [page, setPage] = useState<PageResult<TradeInValuation> | null>(null);
-  const [pageNum, setPageNum] = useState(1);
-  const [statusFilter, setStatusFilter] = useState("");
-  const [form, setForm] = useState({
-    customerId: "",
-    deviceModel: "",
-    deviceSerial: "",
-    conditionGrade: "B" as TradeInConditionGrade,
-    basePrice: "",
-    targetModel: "",
-    salePrice: "",
-    warehouseId: "",
-  });
-  const [acceptForm, setAcceptForm] = useState({ orderReference: "", salePrice: "" });
-  const [error, setError] = useState<string | null>(null);
-  const [success, setSuccess] = useState<string | null>(null);
-  const [busy, setBusy] = useState(false);
-
-  const load = useCallback(async () => {
-    if (!orgId) return;
-    try {
-      setPage(
-        await listValuations(
-          orgId,
-          statusFilter ? { status: statusFilter as TradeInValuationStatus } : {},
-          pageNum,
-          20
-        )
-      );
-    } catch (e) {
-      setError(errText(e, "Không tải được định giá thu cũ."));
-    }
-  }, [orgId, pageNum, statusFilter]);
-
-  useEffect(() => {
-    void load();
-  }, [load]);
-
-  const act = async (fn: () => Promise<TradeInValuation>, okMessage: string) => {
-    setError(null);
-    setSuccess(null);
-    try {
-      await fn();
-      setSuccess(okMessage);
-      await load();
-    } catch (e) {
-      setError(errText(e, "Thao tác thất bại."));
-    }
-  };
-
-  return (
-    <React.Fragment>
-      <ErrorNotice error={error} />
-      <SuccessNotice message={success} />
-      <Card>
-        <CardBody>
-          <h5 className="card-title mb-3">Định giá máy cũ mới</h5>
-          <Row>
-            <Col md={3}>
-              <FormGroup>
-                <Label>Model máy cũ</Label>
-                <Input value={form.deviceModel} onChange={e => setForm({ ...form, deviceModel: e.target.value })} placeholder="iPhone 12" />
-              </FormGroup>
-            </Col>
-            <Col md={2}>
-              <FormGroup>
-                <Label>Serial</Label>
-                <Input value={form.deviceSerial} onChange={e => setForm({ ...form, deviceSerial: e.target.value })} />
-              </FormGroup>
-            </Col>
-            <Col md={2}>
-              <FormGroup>
-                <Label>Tình trạng</Label>
-                <Input type="select" value={form.conditionGrade} onChange={e => setForm({ ...form, conditionGrade: e.target.value as TradeInConditionGrade })}>
-                  {TRADE_IN_GRADES.map(g => (
-                    <option key={g} value={g}>
-                      {GRADE_LABEL[g]}
-                    </option>
-                  ))}
-                </Input>
-              </FormGroup>
-            </Col>
-            <Col md={2}>
-              <FormGroup>
-                <Label>Giá gốc (đ)</Label>
-                <Input type="number" value={form.basePrice} onChange={e => setForm({ ...form, basePrice: e.target.value })} />
-              </FormGroup>
-            </Col>
-            <Col md={3}>
-              <FormGroup>
-                <Label>Khách hàng (customerId, tuỳ chọn)</Label>
-                <Input value={form.customerId} onChange={e => setForm({ ...form, customerId: e.target.value })} />
-              </FormGroup>
-            </Col>
-            <Col md={3}>
-              <FormGroup>
-                <Label>Model máy mới (để áp trợ giá)</Label>
-                <Input value={form.targetModel} onChange={e => setForm({ ...form, targetModel: e.target.value })} placeholder="Xiaomi 14" />
-              </FormGroup>
-            </Col>
-            <Col md={2}>
-              <FormGroup>
-                <Label>Giá bán máy mới (đ)</Label>
-                <Input type="number" value={form.salePrice} onChange={e => setForm({ ...form, salePrice: e.target.value })} />
-              </FormGroup>
-            </Col>
-            <Col md={3}>
-              <FormGroup>
-                <Label>Kho nhập máy cũ (warehouseId)</Label>
-                <Input value={form.warehouseId} onChange={e => setForm({ ...form, warehouseId: e.target.value })} />
-              </FormGroup>
-            </Col>
-          </Row>
-          <Button
-            color="primary"
-            disabled={busy || !form.deviceModel || !form.basePrice}
-            onClick={() =>
-              void (async () => {
-                setBusy(true);
-                setError(null);
-                setSuccess(null);
-                try {
-                  const v = await createValuation(orgId, {
-                    customerId: form.customerId || undefined,
-                    deviceModel: form.deviceModel,
-                    deviceSerial: form.deviceSerial || undefined,
-                    conditionGrade: form.conditionGrade,
-                    basePrice: Number(form.basePrice),
-                    targetModel: form.targetModel || undefined,
-                    salePrice: form.salePrice ? Number(form.salePrice) : undefined,
-                    warehouseId: form.warehouseId || undefined,
-                  });
-                  setSuccess(
-                    `Đã định giá ${v.deviceModel}: thu ${fmtVnd(v.tradeInValue)} (hệ số ${v.conditionFactor})` +
-                      (v.tierBonusAmount ? ` + thưởng hạng ${fmtVnd(v.tierBonusAmount)}` : "") +
-                      (v.subsidyAmount ? ` + trợ giá ${fmtVnd(v.subsidyAmount)}` : "") +
-                      ` = khấu trừ ${fmtVnd(v.totalDeduction)}.`
-                  );
-                  await load();
-                } catch (e) {
-                  setError(errText(e, "Không tạo được định giá."));
-                } finally {
-                  setBusy(false);
-                }
-              })()
-            }
-          >
-            {busy ? <Spinner size="sm" /> : "Định giá"}
-          </Button>{" "}
-          <Button
-            color="secondary"
-            outline
-            onClick={() =>
-              void (async () => {
-                setError(null);
-                try {
-                  const r = await expireOverdueValuations(orgId);
-                  setSuccess(`Đã quét hết hạn: ${JSON.stringify(r)}`);
-                  await load();
-                } catch (e) {
-                  setError(errText(e, "Không quét được định giá quá hạn."));
-                }
-              })()
-            }
-          >
-            Quét hết hạn thu máy
-          </Button>
-        </CardBody>
-      </Card>
-      <Card>
-        <CardBody>
-          <div className="d-flex justify-content-between align-items-center mb-3 flex-wrap gap-2">
-            <h5 className="card-title mb-0">Định giá thu cũ</h5>
-            <div className="d-flex gap-2 align-items-center">
-              <Input
-                value={acceptForm.orderReference}
-                onChange={e => setAcceptForm({ ...acceptForm, orderReference: e.target.value })}
-                placeholder="Mã đơn bán (khi chốt)"
-                style={{ maxWidth: 200 }}
-              />
-              <Input
-                type="number"
-                value={acceptForm.salePrice}
-                onChange={e => setAcceptForm({ ...acceptForm, salePrice: e.target.value })}
-                placeholder="Giá bán (khi chốt)"
-                style={{ maxWidth: 160 }}
-              />
-              <Input
-                type="select"
-                style={{ maxWidth: 180 }}
-                value={statusFilter}
-                onChange={e => {
-                  setStatusFilter(e.target.value);
-                  setPageNum(1);
-                }}
-              >
-                <option value="">Tất cả trạng thái</option>
-                {(Object.keys(STATUS_BADGE) as TradeInValuationStatus[]).map(s => (
-                  <option key={s} value={s}>
-                    {s}
-                  </option>
-                ))}
-              </Input>
-            </div>
-          </div>
-          <Table hover responsive className="align-middle mb-0">
-            <thead>
-              <tr>
-                <th>Máy cũ</th>
-                <th>Hạng</th>
-                <th className="text-end">Giá thu</th>
-                <th className="text-end">Thưởng hạng + trợ giá</th>
-                <th className="text-end">Khấu trừ / còn trả</th>
-                <th>Hạn thu máy</th>
-                <th>Trạng thái</th>
-                <th></th>
-              </tr>
-            </thead>
-            <tbody>
-              {(page?.items ?? []).map(v => (
-                <tr key={v.id}>
-                  <td>
-                    <span className="fw-medium">{v.deviceModel}</span>
-                    <div className="text-muted fs-12">
-                      {v.deviceSerial ?? "—"} · SKU cũ <code>{v.usedSkuCode}</code>
-                      {v.targetModel ? ` · lên đời ${v.targetModel}` : ""}
-                      {v.orderReference ? ` · đơn ${v.orderReference}` : ""}
-                    </div>
-                  </td>
-                  <td>
-                    <Badge color="secondary">{v.conditionGrade}</Badge>{" "}
-                    <span className="fs-12">×{v.conditionFactor}</span>
-                  </td>
-                  <td className="text-end">{fmtVnd(v.tradeInValue)}</td>
-                  <td className="text-end fs-13">
-                    {fmtVnd(v.tierBonusAmount)}
-                    {v.tier ? ` (${v.tier} +${v.tierBonusPercent}%)` : ""} + {fmtVnd(v.subsidyAmount)}
-                  </td>
-                  <td className="text-end">
-                    <span className="fw-medium">{fmtVnd(v.totalDeduction)}</span>
-                    {v.amountDue !== undefined && <div className="text-muted fs-12">còn trả {fmtVnd(v.amountDue)}</div>}
-                  </td>
-                  <td className="fs-13">{fmtTime(v.collectionDeadline)}</td>
-                  <td>
-                    <Badge color={STATUS_BADGE[v.status]}>{v.status}</Badge>
-                    {v.collectedMovementId && <div className="text-muted fs-12">phiếu nhập {v.collectedMovementId}</div>}
-                  </td>
-                  <td className="text-nowrap">
-                    {v.status === "quoted" && (
-                      <Button
-                        size="sm"
-                        color="primary"
-                        outline
-                        onClick={() =>
-                          void act(
-                            () =>
-                              acceptValuation(orgId, v.id, {
-                                orderReference: acceptForm.orderReference || undefined,
-                                salePrice: acceptForm.salePrice ? Number(acceptForm.salePrice) : undefined,
-                              }),
-                            `Đã chốt định giá cho đơn ${acceptForm.orderReference || v.orderReference || ""} — khách mang máy cũ tới trong hạn thu.`
-                          )
-                        }
-                      >
-                        Chốt với đơn bán
-                      </Button>
-                    )}{" "}
-                    {v.status === "accepted" && (
-                      <Button
-                        size="sm"
-                        color="success"
-                        outline
-                        onClick={() =>
-                          void act(
-                            () => collectValuation(orgId, v.id, { warehouseId: form.warehouseId || v.warehouseId }),
-                            "Đã thu máy cũ — máy đã nhập kho hàng cũ qua sổ kho (used SKU)."
-                          )
-                        }
-                      >
-                        Thu máy & nhập kho cũ
-                      </Button>
-                    )}
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </Table>
-          <Pager page={page} onChange={setPageNum} />
-          <p className="text-muted fs-13 mt-3 mb-0">
-            Luồng mua trước – thu máy sau: chốt định giá gắn với đơn bán, khách mang máy cũ tới trong cửa sổ thu
-            (mặc định 3 ngày); khi thu, máy được nhập kho dưới SKU hàng cũ qua sổ kho của module Tồn kho. Định giá
-            quá hạn được quét sang trạng thái expired.
-          </p>
-        </CardBody>
-      </Card>
-    </React.Fragment>
-  );
-};
-
-const ConditionGradesView = () => {
-  const orgId = useOrgId(tradeInOrgId);
-  const [config, setConfig] = useState<TradeInConfig | null>(null);
-  const [factors, setFactors] = useState<Record<TradeInConditionGrade, string>>({ A: "", B: "", C: "", D: "" });
-  const [cap, setCap] = useState("");
-  const [windowDays, setWindowDays] = useState("");
-  const [error, setError] = useState<string | null>(null);
-  const [success, setSuccess] = useState<string | null>(null);
-  const [busy, setBusy] = useState(false);
-
-  const apply = useCallback((c: TradeInConfig) => {
-    setConfig(c);
-    setFactors({
-      A: String(c.conditionFactors.A),
-      B: String(c.conditionFactors.B),
-      C: String(c.conditionFactors.C),
-      D: String(c.conditionFactors.D),
-    });
-    setCap(String(c.tierBonusCap));
-    setWindowDays(String(c.collectionWindowDays));
-  }, []);
-
-  useEffect(() => {
-    if (!orgId) return;
-    getTradeInConfig(orgId)
-      .then(apply)
-      .catch(e => setError(errText(e, "Không tải được cấu hình hạng tình trạng.")));
-  }, [orgId, apply]);
-
-  return (
-    <React.Fragment>
-      <ErrorNotice error={error} />
-      <SuccessNotice message={success} />
-      <Card>
-        <CardBody>
-          <h5 className="card-title mb-3">Hệ số hạng tình trạng & chính sách thu cũ</h5>
-          <Row>
-            {TRADE_IN_GRADES.map(g => (
-              <Col key={g} md={3}>
-                <FormGroup>
-                  <Label>{GRADE_LABEL[g]} — hệ số</Label>
-                  <Input
-                    type="number"
-                    step="0.01"
-                    min="0"
-                    max="1"
-                    value={factors[g]}
-                    onChange={e => setFactors({ ...factors, [g]: e.target.value })}
-                  />
-                </FormGroup>
-              </Col>
-            ))}
-            <Col md={4}>
-              <FormGroup>
-                <Label>Trần thưởng hạng khách (đ)</Label>
-                <Input type="number" value={cap} onChange={e => setCap(e.target.value)} />
-              </FormGroup>
-            </Col>
-            <Col md={4}>
-              <FormGroup>
-                <Label>Cửa sổ thu máy (ngày)</Label>
-                <Input type="number" value={windowDays} onChange={e => setWindowDays(e.target.value)} />
-              </FormGroup>
-            </Col>
-          </Row>
-          <Button
-            color="primary"
-            disabled={busy || !config}
-            onClick={() =>
-              void (async () => {
-                setBusy(true);
-                setError(null);
-                setSuccess(null);
-                try {
-                  const updated = await updateTradeInConfig(orgId, {
-                    conditionFactors: {
-                      A: Number(factors.A),
-                      B: Number(factors.B),
-                      C: Number(factors.C),
-                      D: Number(factors.D),
-                    },
-                    tierBonusCap: Number(cap),
-                    collectionWindowDays: Number(windowDays),
-                  });
-                  apply(updated);
-                  setSuccess("Đã lưu cấu hình thu cũ.");
-                } catch (e) {
-                  setError(errText(e, "Không lưu được cấu hình."));
-                } finally {
-                  setBusy(false);
-                }
-              })()
-            }
-          >
-            {busy ? <Spinner size="sm" /> : "Lưu cấu hình"}
-          </Button>
-          {config && (
-            <p className="text-muted fs-13 mt-3 mb-0">
-              Giá thu = giá gốc × hệ số hạng. Thưởng hạng: gold +3% / platinum +5% trên giá thu, trần{" "}
-              {fmtVnd(config.tierBonusCap)} mỗi định giá. Cập nhật lần cuối {fmtTime(config.updatedAt)} · các định
-              giá đã chốt giữ nguyên hệ số tại thời điểm định giá (hệ số được chụp vào từng định giá).
-            </p>
-          )}
-        </CardBody>
-      </Card>
-    </React.Fragment>
-  );
-};
-
-const SubsidiesView = () => {
-  const orgId = useOrgId(tradeInOrgId);
+function useTradeIn(lang: Lang) {
+  const orgId = tradeInOrgId();
+  const [vals, setVals] = useState<TradeInValuation[]>([]);
   const [subsidies, setSubsidies] = useState<TradeInSubsidyRule[]>([]);
-  const [form, setForm] = useState({ targetModelPattern: "", subsidyAmount: "" });
+  const [config, setConfig] = useState<TradeInConfig | null>(null);
+  const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [success, setSuccess] = useState<string | null>(null);
-  const [busy, setBusy] = useState(false);
-
   const load = useCallback(async () => {
-    if (!orgId) return;
+    setLoading(true); setError(null);
     try {
-      setSubsidies(await listSubsidies(orgId));
+      const [v, s, c] = await Promise.all([
+        listValuations(orgId, {}, 1, 100), listSubsidies(orgId), getTradeInConfig(orgId),
+      ]);
+      setVals(newestFirst(v.items));
+      setSubsidies(newestFirst(s));
+      setConfig(c);
     } catch (e) {
-      setError(errText(e, "Không tải được quy tắc trợ giá."));
-    }
-  }, [orgId]);
+      setError(errText(e, L(lang, "Không tải được dữ liệu thu cũ.", "Could not load trade-in data.")));
+    } finally { setLoading(false); }
+  }, [orgId, lang]);
+  useEffect(() => { void load(); }, [load]);
+  return { orgId, vals, subsidies, config, loading, error, load };
+}
+type TradeInData = ReturnType<typeof useTradeIn>;
 
-  useEffect(() => {
-    void load();
-  }, [load]);
+function Dashboard({ lang, data }: { lang: Lang; data: TradeInData }) {
+  const byStatus = countBy(data.vals, v => v.status);
+  return (
+    <KpiDashboard
+      kpis={[
+        { label: L(lang, "Lượt định giá", "Valuations"), value: data.vals.length, icon: "ri-smartphone-line", color: "primary" },
+        { label: L(lang, "Chờ thu máy", "Awaiting collection"),
+          value: data.vals.filter(v => v.status === "accepted").length, icon: "ri-time-line", color: "warning" },
+        { label: L(lang, "Đã thu máy", "Collected"),
+          value: data.vals.filter(v => v.status === "collected").length, icon: "ri-checkbox-circle-line", color: "success" },
+        { label: L(lang, "Tổng trợ giá đã áp", "Total deduction applied"),
+          value: fmtVnd(sumBy(data.vals, v => v.totalDeduction)), icon: "ri-money-dollar-circle-line", color: "info" },
+      ]}
+      chartTitle={L(lang, "Định giá theo trạng thái", "Valuations by status")}
+      chart={Object.entries(VAL_STATUS).map(([k, v]) => ({
+        label: L(lang, v.vi, v.en), value: byStatus.get(k) ?? 0,
+      }))}
+    />
+  );
+}
 
+// ── Valuations ──────────────────────────────────────────────────────────────
+const ValuationsView = () => {
+  const lang = useLang();
+  const data = useTradeIn(lang);
+  const { orgId, vals, loading, error, load } = data;
+  const [search, setSearch] = useState("");
+  const [status, setStatus] = useState("");
+  const [createOpen, setCreateOpen] = useState(false);
+  const [selected, setSelected] = useState<TradeInValuation | null>(null);
+  const [confirm, setConfirm] = useState<ConfirmState | null>(null);
+  const filtered = vals.filter(v => (!status || v.status === status) &&
+    matchQuery(search, v.deviceModel, v.deviceSerial, v.targetModel, v.usedSkuCode));
   return (
     <React.Fragment>
-      <ErrorNotice error={error} />
-      <SuccessNotice message={success} />
-      <Card>
-        <CardBody>
-          <h5 className="card-title mb-3">Quy tắc trợ giá theo model đích</h5>
-          <div className="d-flex gap-2 mb-3 flex-wrap">
-            <Input
-              value={form.targetModelPattern}
-              onChange={e => setForm({ ...form, targetModelPattern: e.target.value })}
-              placeholder="Mẫu model đích, VD: Xiaomi 14"
-              style={{ maxWidth: 320 }}
-            />
-            <Input
-              type="number"
-              value={form.subsidyAmount}
-              onChange={e => setForm({ ...form, subsidyAmount: e.target.value })}
-              placeholder="Số tiền trợ giá (đ)"
-              style={{ maxWidth: 220 }}
-            />
-            <Button
-              color="primary"
-              disabled={busy || !form.targetModelPattern || !form.subsidyAmount}
-              onClick={() =>
-                void (async () => {
-                  setBusy(true);
-                  setError(null);
-                  try {
-                    await createSubsidy(orgId, {
-                      targetModelPattern: form.targetModelPattern,
-                      subsidyAmount: Number(form.subsidyAmount),
-                    });
-                    setSuccess("Đã thêm quy tắc trợ giá.");
-                    setForm({ targetModelPattern: "", subsidyAmount: "" });
-                    await load();
-                  } catch (e) {
-                    setError(errText(e, "Không thêm được quy tắc trợ giá."));
-                  } finally {
-                    setBusy(false);
-                  }
-                })()
-              }
-            >
-              {busy ? <Spinner size="sm" /> : "Thêm quy tắc"}
+      <CrudToastContainer /><ErrorNotice error={error} />
+      <Dashboard lang={lang} data={data} />
+      <CrudDataTable
+        title={L(lang, "Định giá thu cũ", "Trade-in valuations")} loading={loading}
+        rows={filtered} searchValue={search} onSearchChange={setSearch}
+        searchPlaceholder={L(lang, "Tìm mẫu máy, serial, máy đích…", "Search device, serial, target model…")}
+        onAdd={() => setCreateOpen(true)} addLabel={L(lang, "Định giá máy cũ", "New valuation")}
+        emptyTitle={L(lang, "Chưa có lượt định giá nào", "No valuations yet")}
+        onRowClick={setSelected} rowKey={v => v.id}
+        toolbar={
+          <React.Fragment>
+            <Input type="select" style={{ width: 180 }} value={status}
+              onChange={e => setStatus(e.target.value)}
+              aria-label={L(lang, "Lọc trạng thái", "Filter by status")}>
+              <option value="">{L(lang, "Mọi trạng thái", "All statuses")}</option>
+              {Object.entries(VAL_STATUS).map(([k, v]) => (
+                <option key={k} value={k}>{L(lang, v.vi, v.en)}</option>))}
+            </Input>
+            <Button color="light" onClick={async () => {
+              try {
+                await expireOverdueValuations(orgId);
+                notifySuccess(L(lang, "Đã quét các lượt định giá quá hạn thu.", "Overdue valuations expired."));
+                void load();
+              } catch (e) { notifyError(e); }
+            }}>
+              {L(lang, "Quét quá hạn", "Expire overdue")}
             </Button>
-          </div>
-          <Table hover responsive className="align-middle mb-0">
-            <thead>
-              <tr>
-                <th>Mẫu model đích</th>
-                <th className="text-end">Trợ giá</th>
-                <th>Tạo lúc</th>
-              </tr>
-            </thead>
-            <tbody>
-              {subsidies.map(s => (
-                <tr key={s.id}>
-                  <td className="fw-medium">{s.targetModelPattern}</td>
-                  <td className="text-end">{fmtVnd(s.subsidyAmount)}</td>
-                  <td className="fs-13">{fmtTime(s.createdAt)}</td>
-                </tr>
-              ))}
-            </tbody>
-          </Table>
-          <p className="text-muted fs-13 mt-3 mb-0">
-            Khi model máy mới khách mua khớp mẫu của một quy tắc, số trợ giá được cộng vào tổng khấu trừ của định
-            giá. API hiện chỉ hỗ trợ tạo và liệt kê quy tắc (không sửa/xoá) — cần đổi trợ giá thì tạo quy tắc mới
-            với mẫu cụ thể hơn. Đang có: {fmtNum(subsidies.length)} quy tắc.
-          </p>
-        </CardBody>
-      </Card>
+          </React.Fragment>
+        }
+        columns={[
+          { key: "device", header: L(lang, "Máy cũ", "Old device"), render: v => <span className="fw-medium">{v.deviceModel}</span> },
+          { key: "grade", header: L(lang, "Tình trạng", "Condition"), render: v => L(lang, GRADE_LABEL[v.conditionGrade].vi, GRADE_LABEL[v.conditionGrade].en) },
+          { key: "value", header: L(lang, "Giá thu", "Trade-in value"), render: v => fmtVnd(v.tradeInValue) },
+          { key: "deduction", header: L(lang, "Tổng trừ", "Total deduction"), render: v => fmtVnd(v.totalDeduction) },
+          { key: "deadline", header: L(lang, "Hạn thu máy", "Collection deadline"), render: v => fmtTime(v.collectionDeadline) },
+          { key: "created", header: L(lang, "Tạo lúc", "Created"), render: v => fmtTime(v.createdAt) },
+          { key: "status", header: L(lang, "Trạng thái", "Status"), render: v => <StatusPill status={v.status} map={VAL_STATUS} lang={lang} /> },
+          { key: "actions", header: "", render: v => (
+            <CrudRowActions actions={[
+              { label: L(lang, "Chấp nhận thu cũ", "Accept trade-in"), icon: "ri-check-line",
+                hidden: v.status !== "quoted",
+                onClick: () => setConfirm({
+                  title: L(lang, "Chấp nhận thu cũ?", "Accept this trade-in?"),
+                  message: `${v.deviceModel} · ${fmtVnd(v.totalDeduction)}`,
+                  confirmLabel: L(lang, "Chấp nhận", "Accept"),
+                  onConfirm: async () => {
+                    await acceptValuation(orgId, v.id, {});
+                    notifySuccess(L(lang, "Đã chấp nhận, chờ khách mang máy đến thu.", "Accepted; awaiting device collection."));
+                    void load();
+                  },
+                }) },
+              { label: L(lang, "Đã thu máy", "Device collected"), icon: "ri-inbox-archive-line",
+                hidden: v.status !== "accepted",
+                onClick: () => setConfirm({
+                  title: L(lang, "Xác nhận đã thu máy?", "Confirm device collection?"),
+                  message: L(lang,
+                    `Máy ${v.deviceModel} sẽ nhập kho hàng cũ với mã ${v.usedSkuCode}.`,
+                    `${v.deviceModel} will enter used stock as ${v.usedSkuCode}.`),
+                  confirmLabel: L(lang, "Đã thu máy", "Collected"),
+                  onConfirm: async () => {
+                    await collectValuation(orgId, v.id, {});
+                    notifySuccess(L(lang, "Đã thu máy và nhập kho hàng cũ.", "Device collected into used stock."));
+                    void load();
+                  },
+                }) },
+            ]} />
+          ) },
+        ]}
+      />
+      <CrudFormModal isOpen={createOpen} title={L(lang, "Định giá máy cũ", "New trade-in valuation")}
+        submitLabel={L(lang, "Định giá", "Value device")} onClose={() => setCreateOpen(false)}
+        initialValues={{ deviceModel: "", deviceSerial: "", conditionGrade: "B",
+          basePrice: "", targetModel: "", salePrice: "", customerCode: "" }}
+        fields={[
+          { name: "deviceModel", label: L(lang, "Mẫu máy cũ", "Old device model"), required: true, col: 6 },
+          { name: "deviceSerial", label: L(lang, "Serial / IMEI máy cũ", "Old device serial / IMEI"), col: 6 },
+          { name: "conditionGrade", label: L(lang, "Cấp tình trạng", "Condition grade"), type: "select", required: true, col: 6,
+            options: TRADE_IN_GRADES.map(g => ({ value: g, label: L(lang, GRADE_LABEL[g].vi, GRADE_LABEL[g].en) })) },
+          { name: "basePrice", label: L(lang, "Giá gốc thu cũ (₫)", "Base trade-in price (₫)"),
+            type: "number", required: true, min: 0, col: 6 },
+          { name: "targetModel", label: L(lang, "Mẫu máy khách mua mới", "Target new model"), col: 6 },
+          { name: "salePrice", label: L(lang, "Giá máy mới (₫)", "New device price (₫)"), type: "number", min: 0, col: 6 },
+          { name: "customerCode", label: L(lang, "Mã khách hàng", "Customer code"), col: 6 },
+        ]}
+        onSubmit={async v => {
+          await createValuation(orgId, {
+            deviceModel: String(v.deviceModel),
+            deviceSerial: String(v.deviceSerial) || undefined,
+            conditionGrade: String(v.conditionGrade) as TradeInValuation["conditionGrade"],
+            basePrice: Number(v.basePrice),
+            targetModel: String(v.targetModel) || undefined,
+            salePrice: v.salePrice ? Number(v.salePrice) : undefined,
+            customerId: String(v.customerCode) || undefined,
+          });
+          notifySuccess(L(lang, "Đã định giá máy cũ.", "Device valued."));
+          void load();
+        }} />
+      <DetailModal isOpen={!!selected} title={selected?.deviceModel ?? ""}
+        onClose={() => setSelected(null)}>
+        {selected && (
+          <DetailRows rows={[
+            [L(lang, "Trạng thái", "Status"), <StatusPill key="s" status={selected.status} map={VAL_STATUS} lang={lang} />],
+            [L(lang, "Serial / IMEI", "Serial / IMEI"), selected.deviceSerial ?? "—"],
+            [L(lang, "Cấp tình trạng", "Condition grade"), L(lang, GRADE_LABEL[selected.conditionGrade].vi, GRADE_LABEL[selected.conditionGrade].en)],
+            [L(lang, "Giá gốc", "Base price"), fmtVnd(selected.basePrice)],
+            [L(lang, "Giá thu theo tình trạng", "Condition-adjusted value"), fmtVnd(selected.tradeInValue)],
+            [L(lang, "Thưởng hạng khách", "Loyalty tier bonus"), fmtVnd(selected.tierBonusAmount)],
+            [L(lang, "Trợ giá máy đích", "Target-model subsidy"), fmtVnd(selected.subsidyAmount)],
+            [L(lang, "Tổng được trừ", "Total deduction"), fmtVnd(selected.totalDeduction)],
+            [L(lang, "Máy mua mới", "Target model"), selected.targetModel ?? "—"],
+            [L(lang, "Số tiền khách còn phải trả", "Amount due"),
+              selected.amountDue === undefined ? "—" : fmtVnd(selected.amountDue)],
+            [L(lang, "Mã hàng cũ khi nhập kho", "Used-stock SKU"), selected.usedSkuCode],
+            [L(lang, "Hạn thu máy", "Collection deadline"), fmtTime(selected.collectionDeadline)],
+          ]} />
+        )}
+      </DetailModal>
+      <ConfirmModal state={confirm} lang={lang} onClose={() => setConfirm(null)} />
+    </React.Fragment>
+  );
+};
+
+// ── Condition grades (settings) ─────────────────────────────────────────────
+const ConditionGradesView = () => {
+  const lang = useLang();
+  const data = useTradeIn(lang);
+  const { orgId, config, error, load } = data;
+  const [editOpen, setEditOpen] = useState(false);
+  return (
+    <React.Fragment>
+      <CrudToastContainer /><ErrorNotice error={error} />
+      <Dashboard lang={lang} data={data} />
+      <Card><CardBody>
+        <h5 className="card-title mb-3">{L(lang, "Cấp tình trạng máy", "Device condition grades")}</h5>
+        <DetailRows rows={[
+          ...TRADE_IN_GRADES.map(g => [
+            L(lang, GRADE_LABEL[g].vi, GRADE_LABEL[g].en),
+            config ? `${Math.round(config.conditionFactors[g] * 100)}% ${L(lang, "giá gốc", "of base price")}` : "—",
+          ] as [string, React.ReactNode]),
+          [L(lang, "Trần thưởng hạng khách", "Loyalty bonus cap"),
+            config ? fmtVnd(config.tierBonusCap) : "—"],
+          [L(lang, "Thời hạn thu máy", "Collection window"),
+            config ? `${config.collectionWindowDays} ${L(lang, "ngày", "days")}` : "—"],
+        ]} />
+        <Button color="primary" className="mt-3" onClick={() => setEditOpen(true)}>
+          {L(lang, "Điều chỉnh hệ số", "Adjust factors")}
+        </Button>
+      </CardBody></Card>
+      <CrudFormModal isOpen={editOpen}
+        title={L(lang, "Điều chỉnh cấp tình trạng", "Adjust condition grades")}
+        submitLabel={L(lang, "Lưu cấu hình", "Save settings")}
+        onClose={() => setEditOpen(false)}
+        initialValues={{
+          factorA: String(Math.round((config?.conditionFactors.A ?? 1) * 100)),
+          factorB: String(Math.round((config?.conditionFactors.B ?? 0.8) * 100)),
+          factorC: String(Math.round((config?.conditionFactors.C ?? 0.6) * 100)),
+          factorD: String(Math.round((config?.conditionFactors.D ?? 0.4) * 100)),
+          tierBonusCap: String(config?.tierBonusCap ?? ""),
+          collectionWindowDays: String(config?.collectionWindowDays ?? 3),
+        }}
+        fields={[
+          ...TRADE_IN_GRADES.map(g => ({
+            name: `factor${g}`,
+            label: `${L(lang, GRADE_LABEL[g].vi, GRADE_LABEL[g].en)} (% ${L(lang, "giá gốc", "of base")})`,
+            type: "number" as const, required: true, min: 0, max: 100, col: 6,
+          })),
+          { name: "tierBonusCap", label: L(lang, "Trần thưởng hạng khách (₫)", "Loyalty bonus cap (₫)"),
+            type: "number", min: 0, col: 6 },
+          { name: "collectionWindowDays", label: L(lang, "Thời hạn thu máy (ngày)", "Collection window (days)"),
+            type: "number", min: 1, max: 30, col: 6 },
+        ]}
+        onSubmit={async v => {
+          await updateTradeInConfig(orgId, {
+            conditionFactors: {
+              A: Number(v.factorA) / 100, B: Number(v.factorB) / 100,
+              C: Number(v.factorC) / 100, D: Number(v.factorD) / 100,
+            },
+            tierBonusCap: v.tierBonusCap ? Number(v.tierBonusCap) : undefined,
+            collectionWindowDays: Number(v.collectionWindowDays) || undefined,
+          });
+          notifySuccess(L(lang, "Đã lưu cấu hình thu cũ.", "Trade-in settings saved."));
+          void load();
+        }} />
+    </React.Fragment>
+  );
+};
+
+// ── Subsidies ───────────────────────────────────────────────────────────────
+const SubsidiesView = () => {
+  const lang = useLang();
+  const data = useTradeIn(lang);
+  const { orgId, subsidies, loading, error, load } = data;
+  const [search, setSearch] = useState("");
+  const [createOpen, setCreateOpen] = useState(false);
+  const filtered = subsidies.filter(s => matchQuery(search, s.targetModelPattern));
+  return (
+    <React.Fragment>
+      <CrudToastContainer /><ErrorNotice error={error} />
+      <Dashboard lang={lang} data={data} />
+      <CrudDataTable
+        title={L(lang, "Trợ giá thu cũ", "Trade-in subsidies")} loading={loading}
+        rows={filtered} searchValue={search} onSearchChange={setSearch}
+        searchPlaceholder={L(lang, "Tìm mẫu máy đích…", "Search target model…")}
+        onAdd={() => setCreateOpen(true)} addLabel={L(lang, "Thêm trợ giá", "Add subsidy")}
+        emptyTitle={L(lang, "Chưa có chương trình trợ giá nào", "No subsidies yet")}
+        rowKey={s => s.id}
+        columns={[
+          { key: "pattern", header: L(lang, "Mẫu máy đích áp dụng", "Target model pattern"),
+            render: s => <span className="fw-medium">{s.targetModelPattern}</span> },
+          { key: "amount", header: L(lang, "Mức trợ giá", "Subsidy amount"), render: s => fmtVnd(s.subsidyAmount) },
+          { key: "created", header: L(lang, "Tạo lúc", "Created"), render: s => fmtTime(s.createdAt) },
+        ]}
+      />
+      <CrudFormModal isOpen={createOpen} title={L(lang, "Thêm trợ giá thu cũ", "Add trade-in subsidy")}
+        submitLabel={L(lang, "Thêm trợ giá", "Add subsidy")} onClose={() => setCreateOpen(false)}
+        initialValues={{ targetModelPattern: "", subsidyAmount: "" }}
+        fields={[
+          { name: "targetModelPattern", label: L(lang, "Mẫu máy đích (ví dụ: iPhone 16)", "Target model (e.g. iPhone 16)"),
+            required: true, col: 7 },
+          { name: "subsidyAmount", label: L(lang, "Mức trợ giá (₫)", "Subsidy amount (₫)"),
+            type: "number", required: true, min: 1, col: 5 },
+        ]}
+        onSubmit={async v => {
+          await createSubsidy(orgId, {
+            targetModelPattern: String(v.targetModelPattern),
+            subsidyAmount: Number(v.subsidyAmount),
+          });
+          notifySuccess(L(lang, "Đã thêm trợ giá.", "Subsidy added."));
+          void load();
+        }} />
     </React.Fragment>
   );
 };
 
 const TradeInSection = ({ section }: { section: string }) => {
-  const titles: Record<string, string> = {
-    valuations: "Định giá thu cũ",
-    "condition-grades": "Hạng tình trạng & chính sách",
-    subsidies: "Trợ giá lên đời",
-  };
+  const lang = useLang();
   return (
-    <div className="page-content">
-      <div className="container-fluid">
-        <BreadCrumb title={titles[section] ?? "Thu cũ đổi mới"} pageTitle="Bán hàng · Thu cũ" />
-        {section === "valuations" && <ValuationsView />}
-        {section === "condition-grades" && <ConditionGradesView />}
-        {section === "subsidies" && <SubsidiesView />}
-      </div>
-    </div>
+    <div className="page-content"><div className="container-fluid">
+      <BreadCrumb title={L(lang, "Thu cũ đổi mới", "Trade-in")}
+        pageTitle={L(lang, "Bán hàng", "Sales")} />
+      {section === "valuations" && <ValuationsView />}
+      {section === "condition-grades" && <ConditionGradesView />}
+      {section === "subsidies" && <SubsidiesView />}
+    </div></div>
   );
 };
 

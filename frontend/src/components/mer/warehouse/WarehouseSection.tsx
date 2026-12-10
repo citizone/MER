@@ -25,6 +25,8 @@ import {
   createCountSession,
   createPickTask,
   createZone,
+  deleteBin,
+  deleteZone,
   getCountSession,
   listAssignments,
   listBins,
@@ -33,6 +35,8 @@ import {
   listPutawaySuggestions,
   listZones,
   recordCount,
+  updateBin,
+  updateZone,
   wmsOrgId,
   type BinAssignment,
   type CountSession,
@@ -48,6 +52,63 @@ import {
   errText,
   fmtTime,
 } from "@/components/mer/shared";
+import {
+  CrudDataTable,
+  CrudRowActions,
+} from "@/components/mer/shared/CrudDataTable";
+import {
+  CrudFormModal,
+  type CrudField,
+} from "@/components/mer/shared/CrudFormModal";
+import { DeleteConfirmModal } from "@/components/mer/shared/DeleteConfirmModal";
+import {
+  CrudToastContainer,
+  notifySuccess,
+} from "@/components/mer/shared/CrudToast";
+import { useTranslation } from "react-i18next";
+import { listWarehouses, type Warehouse } from "@/lib/mer/inventory";
+import WarehouseDashboard from "./WarehouseDashboard";
+
+// vi (default) + en only: labels in the reworked screens follow the
+// admin language switch; older views below are still Vietnamese.
+function useT() {
+  const { i18n } = useTranslation();
+  const en = i18n.language?.startsWith("en");
+  return (vi: string, eng: string) => (en ? eng : vi);
+}
+
+function useWarehouseOptions(orgId: string): Warehouse[] {
+  const [warehouses, setWarehouses] = useState<Warehouse[]>([]);
+  useEffect(() => {
+    listWarehouses(orgId)
+      .then(setWarehouses)
+      .catch(() => undefined);
+  }, [orgId]);
+  return warehouses;
+}
+
+const warehouseLabel = (warehouses: Warehouse[], id: string): string => {
+  const w = warehouses.find(x => x.id === id);
+  return w ? `${w.code} — ${w.name}` : "—";
+};
+
+function useBinOptions(orgId: string): StorageBin[] {
+  const [bins, setBins] = useState<StorageBin[]>([]);
+  useEffect(() => {
+    listBins(orgId)
+      .then(setBins)
+      .catch(() => undefined);
+  }, [orgId]);
+  return bins;
+}
+
+const binLabel = (bins: StorageBin[], id?: string): string => {
+  if (!id) return "—";
+  const b = bins.find(x => x.id === id);
+  return b ? b.code : "—";
+};
+
+const CODE_PATTERN = /^[A-Za-z0-9][A-Za-z0-9-_]*$/;
 
 const PICK_STATUS: Record<string, string> = {
   pending: "Chờ lấy hàng",
@@ -61,27 +122,32 @@ const PICK_STATUS: Record<string, string> = {
 // putaway suggestions, picking tasks and cycle counts. WMS never
 // keeps its own stock numbers — the catalog-inventory ledger is the
 // single source of truth; this module only knows where goods live
-// and what work humans still have to do. The backend exposes no
-// zone/bin update or delete endpoints, so the configuration screens
-// are create + list only.
+// and what work humans still have to do. Zones/bins are full CRUD
+// (delete refuses while children/assignments exist); a dashboard
+// header aggregates the same live data above every submenu.
 // ─────────────────────────────────────────────────────────────────────────────
 
 const ZonesView = () => {
   const orgId = wmsOrgId();
+  const t = useT();
+  const warehouses = useWarehouseOptions(orgId);
   const [zones, setZones] = useState<WarehouseZone[]>([]);
   const [warehouseFilter, setWarehouseFilter] = useState("");
+  const [search, setSearch] = useState("");
+  const [page, setPage] = useState(1);
+  const pageSize = 10;
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [notice, setNotice] = useState<string | null>(null);
-  const [warehouseId, setWarehouseId] = useState("");
-  const [code, setCode] = useState("");
-  const [name, setName] = useState("");
+  const [editing, setEditing] = useState<WarehouseZone | null>(null);
+  const [formOpen, setFormOpen] = useState(false);
+  const [deleting, setDeleting] = useState<WarehouseZone | null>(null);
 
   const load = useCallback(async () => {
     setLoading(true);
     setError(null);
     try {
-      setZones(await listZones(orgId, warehouseFilter || undefined));
+      const rows = await listZones(orgId, warehouseFilter || undefined);
+      setZones([...rows].sort((a, b) => b.createdAt - a.createdAt));
     } catch (e) {
       setError(errText(e));
     } finally {
@@ -93,132 +159,243 @@ const ZonesView = () => {
     void load();
   }, [load]);
 
-  const create = async (ev: React.FormEvent) => {
-    ev.preventDefault();
-    setError(null);
-    setNotice(null);
-    try {
-      await createZone(orgId, { warehouseId, code, name });
-      setCode("");
-      setName("");
-      setNotice("Đã tạo khu vực kho.");
-      await load();
-    } catch (e) {
-      setError(errText(e));
-    }
-  };
+  const filtered = zones.filter(z => {
+    const q = search.trim().toLowerCase();
+    return (
+      !q ||
+      z.code.toLowerCase().includes(q) ||
+      z.name.toLowerCase().includes(q) ||
+      warehouseLabel(warehouses, z.warehouseId).toLowerCase().includes(q)
+    );
+  });
+  const pageRows = filtered.slice((page - 1) * pageSize, page * pageSize);
+
+  const fields: CrudField[] = [
+    {
+      name: "warehouseId",
+      label: t("Kho", "Warehouse"),
+      type: "select",
+      required: true,
+      col: 6,
+      disabled: !!editing,
+      options: [
+        { value: "", label: t("— Chọn kho —", "— Select warehouse —") },
+        ...warehouses.map(w => ({
+          value: w.id,
+          label: `${w.code} — ${w.name}`,
+        })),
+      ],
+      helpText: editing
+        ? t("Không đổi kho của khu vực đã tạo.", "Warehouse cannot be changed.")
+        : undefined,
+    },
+    {
+      name: "code",
+      label: t("Mã khu vực", "Zone code"),
+      required: true,
+      col: 6,
+      placeholder: "A / B / COLD",
+      pattern: CODE_PATTERN,
+      patternMessage: t(
+        "Mã chỉ gồm chữ, số, dấu gạch ngang/gạch dưới.",
+        "Code may contain letters, digits, dashes and underscores."
+      ),
+    },
+    {
+      name: "name",
+      label: t("Tên khu vực", "Zone name"),
+      required: true,
+      placeholder: t("Khu hàng lạnh…", "Cold storage…"),
+    },
+  ];
 
   return (
     <React.Fragment>
+      <CrudToastContainer />
       <ErrorNotice error={error} />
-      <SuccessNotice message={notice} />
-      <Row>
-        <Col xl={8}>
-          <Card>
-            <CardBody>
-              <div className="d-flex align-items-center justify-content-between mb-3">
-                <h5 className="card-title mb-0">Khu vực kho (zones)</h5>
-                <Input
-                  bsSize="sm"
-                  style={{ width: 240 }}
-                  value={warehouseFilter}
-                  onChange={e => setWarehouseFilter(e.target.value)}
-                  placeholder="Lọc theo mã kho…"
-                />
-              </div>
-              {loading ? (
-                <Spinner size="sm" />
-              ) : (
-                <Table responsive hover className="align-middle mb-0">
-                  <thead>
-                    <tr>
-                      <th>Mã khu</th>
-                      <th>Tên khu vực</th>
-                      <th>Kho</th>
-                      <th>Ngày tạo</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {zones.map(z => (
-                      <tr key={z.id}>
-                        <td className="fw-medium">{z.code}</td>
-                        <td>{z.name}</td>
-                        <td>{z.warehouseId}</td>
-                        <td>{fmtTime(z.createdAt)}</td>
-                      </tr>
-                    ))}
-                    {zones.length === 0 && (
-                      <tr>
-                        <td colSpan={4} className="text-muted">
-                          Chưa có khu vực nào.
-                        </td>
-                      </tr>
-                    )}
-                  </tbody>
-                </Table>
-              )}
-            </CardBody>
-          </Card>
-        </Col>
-        <Col xl={4}>
-          <Card>
-            <CardBody>
-              <h5 className="card-title">Tạo khu vực</h5>
-              <Form onSubmit={create}>
-                <FormGroup>
-                  <Label>Mã kho</Label>
-                  <Input
-                    required
-                    value={warehouseId}
-                    onChange={e => setWarehouseId(e.target.value)}
-                    placeholder="warehouse id…"
-                  />
-                </FormGroup>
-                <FormGroup>
-                  <Label>Mã khu vực</Label>
-                  <Input
-                    required
-                    value={code}
-                    onChange={e => setCode(e.target.value)}
-                    placeholder="A / B / COLD…"
-                  />
-                </FormGroup>
-                <FormGroup>
-                  <Label>Tên khu vực</Label>
-                  <Input
-                    required
-                    value={name}
-                    onChange={e => setName(e.target.value)}
-                  />
-                </FormGroup>
-                <Button color="primary" type="submit">
-                  Tạo khu vực
-                </Button>
-              </Form>
-            </CardBody>
-          </Card>
-        </Col>
-      </Row>
+      <CrudDataTable<WarehouseZone>
+        title={t("Khu vực kho (zones)", "Warehouse zones")}
+        rows={pageRows}
+        rowKey={z => z.id}
+        loading={loading}
+        total={filtered.length}
+        page={page}
+        pageSize={pageSize}
+        onPageChange={setPage}
+        searchValue={search}
+        onSearchChange={v => {
+          setSearch(v);
+          setPage(1);
+        }}
+        searchPlaceholder={t("Tìm theo mã / tên khu…", "Search code / name…")}
+        onAdd={() => {
+          setEditing(null);
+          setFormOpen(true);
+        }}
+        addLabel={t("Thêm khu vực", "Add zone")}
+        emptyTitle={t("Chưa có khu vực nào", "No zones yet")}
+        emptyHint={t(
+          "Tạo khu vực đầu tiên, rồi thêm ô kệ vào khu vực đó.",
+          "Create the first zone, then add bins to it."
+        )}
+        onRowClick={z => {
+          setEditing(z);
+          setFormOpen(true);
+        }}
+        toolbar={
+          <Input
+            type="select"
+            bsSize="sm"
+            style={{ width: 220 }}
+            value={warehouseFilter}
+            onChange={e => {
+              setWarehouseFilter(e.target.value);
+              setPage(1);
+            }}
+            aria-label={t("Lọc theo kho", "Filter by warehouse")}
+          >
+            <option value="">{t("Tất cả kho", "All warehouses")}</option>
+            {warehouses.map(w => (
+              <option key={w.id} value={w.id}>
+                {w.code} — {w.name}
+              </option>
+            ))}
+          </Input>
+        }
+        columns={[
+          {
+            key: "code",
+            header: t("Mã khu", "Code"),
+            render: z => <span className="fw-medium">{z.code}</span>,
+          },
+          {
+            key: "name",
+            header: t("Tên khu vực", "Name"),
+            render: z => z.name,
+          },
+          {
+            key: "warehouse",
+            header: t("Kho", "Warehouse"),
+            render: z => warehouseLabel(warehouses, z.warehouseId),
+          },
+          {
+            key: "createdAt",
+            header: t("Ngày tạo", "Created"),
+            render: z => fmtTime(z.createdAt),
+          },
+          {
+            key: "actions",
+            header: t("Thao tác", "Actions"),
+            headerClassName: "text-end",
+            className: "text-end",
+            render: z => (
+              <CrudRowActions
+                actions={[
+                  {
+                    label: t("Sửa", "Edit"),
+                    icon: "ri-pencil-fill",
+                    onClick: () => {
+                      setEditing(z);
+                      setFormOpen(true);
+                    },
+                  },
+                  {
+                    label: t("Xoá", "Delete"),
+                    icon: "ri-delete-bin-fill",
+                    color: "danger",
+                    onClick: () => setDeleting(z),
+                  },
+                ]}
+              />
+            ),
+          },
+        ]}
+      />
+      <CrudFormModal
+        isOpen={formOpen}
+        title={
+          editing
+            ? `${t("Sửa khu vực", "Edit zone")} ${editing.code}`
+            : t("Thêm khu vực kho", "Add warehouse zone")
+        }
+        fields={fields}
+        initialValues={
+          editing
+            ? {
+                warehouseId: editing.warehouseId,
+                code: editing.code,
+                name: editing.name,
+              }
+            : { warehouseId: warehouseFilter, code: "", name: "" }
+        }
+        onClose={() => setFormOpen(false)}
+        onSubmit={async values => {
+          if (editing) {
+            await updateZone(orgId, editing.id, {
+              code: String(values.code),
+              name: String(values.name),
+            });
+            notifySuccess(t("Đã cập nhật khu vực kho.", "Zone updated."));
+          } else {
+            await createZone(orgId, {
+              warehouseId: String(values.warehouseId),
+              code: String(values.code),
+              name: String(values.name),
+            });
+            notifySuccess(t("Đã tạo khu vực kho.", "Zone created."));
+          }
+          await load();
+        }}
+      />
+      <DeleteConfirmModal
+        isOpen={!!deleting}
+        title={t("Xoá khu vực kho?", "Delete warehouse zone?")}
+        message={
+          deleting
+            ? `${deleting.code} — ${deleting.name}. ${t(
+                "Khu vực còn ô kệ sẽ không xoá được.",
+                "Zones that still have bins cannot be deleted."
+              )}`
+            : ""
+        }
+        onClose={() => setDeleting(null)}
+        onConfirm={async () => {
+          if (!deleting) return;
+          await deleteZone(orgId, deleting.id);
+          notifySuccess(t("Đã xoá khu vực kho.", "Zone deleted."));
+          await load();
+        }}
+      />
     </React.Fragment>
   );
 };
 
 const BinsView = () => {
   const orgId = wmsOrgId();
+  const t = useT();
+  const warehouses = useWarehouseOptions(orgId);
   const [bins, setBins] = useState<StorageBin[]>([]);
   const [zones, setZones] = useState<WarehouseZone[]>([]);
   const [zoneFilter, setZoneFilter] = useState("");
+  const [search, setSearch] = useState("");
+  const [page, setPage] = useState(1);
+  const pageSize = 10;
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [notice, setNotice] = useState<string | null>(null);
-  const [zoneId, setZoneId] = useState("");
-  const [code, setCode] = useState("");
+  const [editing, setEditing] = useState<StorageBin | null>(null);
+  const [formOpen, setFormOpen] = useState(false);
+  const [deleting, setDeleting] = useState<StorageBin | null>(null);
 
   const load = useCallback(async () => {
     setLoading(true);
     setError(null);
     try {
-      setBins(await listBins(orgId, { zoneId: zoneFilter || undefined }));
+      const [binRows, zoneRows] = await Promise.all([
+        listBins(orgId, { zoneId: zoneFilter || undefined }),
+        listZones(orgId),
+      ]);
+      setBins([...binRows].sort((a, b) => b.createdAt - a.createdAt));
+      setZones(zoneRows);
     } catch (e) {
       setError(errText(e));
     } finally {
@@ -230,129 +407,209 @@ const BinsView = () => {
     void load();
   }, [load]);
 
-  useEffect(() => {
-    listZones(orgId).then(setZones).catch(() => undefined);
-  }, [orgId]);
-
-  const create = async (ev: React.FormEvent) => {
-    ev.preventDefault();
-    setError(null);
-    setNotice(null);
-    try {
-      await createBin(orgId, { zoneId, code });
-      setCode("");
-      setNotice("Đã tạo ô kệ.");
-      await load();
-    } catch (e) {
-      setError(errText(e));
-    }
+  const zoneLabel = (id: string) => {
+    const z = zones.find(x => x.id === id);
+    return z ? `${z.code} — ${z.name}` : "—";
   };
+  const filtered = bins.filter(b => {
+    const q = search.trim().toLowerCase();
+    return (
+      !q ||
+      b.code.toLowerCase().includes(q) ||
+      zoneLabel(b.zoneId).toLowerCase().includes(q)
+    );
+  });
+  const pageRows = filtered.slice((page - 1) * pageSize, page * pageSize);
+
+  const fields: CrudField[] = [
+    {
+      name: "zoneId",
+      label: t("Khu vực", "Zone"),
+      type: "select",
+      required: true,
+      col: 6,
+      options: [
+        { value: "", label: t("— Chọn khu vực —", "— Select zone —") },
+        ...zones.map(z => ({
+          value: z.id,
+          label: `${z.code} — ${z.name} (${warehouseLabel(warehouses, z.warehouseId)})`,
+        })),
+      ],
+    },
+    {
+      name: "code",
+      label: t("Mã ô kệ", "Bin code"),
+      required: true,
+      col: 6,
+      placeholder: "A-01-01",
+      pattern: CODE_PATTERN,
+      patternMessage: t(
+        "Mã chỉ gồm chữ, số, dấu gạch ngang/gạch dưới.",
+        "Code may contain letters, digits, dashes and underscores."
+      ),
+    },
+  ];
 
   return (
     <React.Fragment>
+      <CrudToastContainer />
       <ErrorNotice error={error} />
-      <SuccessNotice message={notice} />
-      <Row>
-        <Col xl={8}>
-          <Card>
-            <CardBody>
-              <div className="d-flex align-items-center justify-content-between mb-3">
-                <h5 className="card-title mb-0">Ô kệ (bins)</h5>
-                <Input
-                  type="select"
-                  bsSize="sm"
-                  style={{ width: 220 }}
-                  value={zoneFilter}
-                  onChange={e => setZoneFilter(e.target.value)}
-                >
-                  <option value="">Tất cả khu vực</option>
-                  {zones.map(z => (
-                    <option key={z.id} value={z.id}>
-                      {z.code} — {z.name}
-                    </option>
-                  ))}
-                </Input>
-              </div>
-              {loading ? (
-                <Spinner size="sm" />
-              ) : (
-                <Table responsive hover className="align-middle mb-0">
-                  <thead>
-                    <tr>
-                      <th>Mã ô kệ</th>
-                      <th>Khu vực</th>
-                      <th>Kho</th>
-                      <th>Ngày tạo</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {bins.map(b => (
-                      <tr key={b.id}>
-                        <td className="fw-medium">{b.code}</td>
-                        <td>
-                          {zones.find(z => z.id === b.zoneId)?.code ?? b.zoneId}
-                        </td>
-                        <td>{b.warehouseId}</td>
-                        <td>{fmtTime(b.createdAt)}</td>
-                      </tr>
-                    ))}
-                    {bins.length === 0 && (
-                      <tr>
-                        <td colSpan={4} className="text-muted">
-                          Chưa có ô kệ nào.
-                        </td>
-                      </tr>
-                    )}
-                  </tbody>
-                </Table>
-              )}
-            </CardBody>
-          </Card>
-        </Col>
-        <Col xl={4}>
-          <Card>
-            <CardBody>
-              <h5 className="card-title">Tạo ô kệ</h5>
-              <Form onSubmit={create}>
-                <FormGroup>
-                  <Label>Khu vực</Label>
-                  <Input
-                    type="select"
-                    required
-                    value={zoneId}
-                    onChange={e => setZoneId(e.target.value)}
-                  >
-                    <option value="">— Chọn khu vực —</option>
-                    {zones.map(z => (
-                      <option key={z.id} value={z.id}>
-                        {z.code} — {z.name}
-                      </option>
-                    ))}
-                  </Input>
-                </FormGroup>
-                <FormGroup>
-                  <Label>Mã ô kệ</Label>
-                  <Input
-                    required
-                    value={code}
-                    onChange={e => setCode(e.target.value)}
-                    placeholder="A-01-01…"
-                  />
-                </FormGroup>
-                <Button color="primary" type="submit">
-                  Tạo ô kệ
-                </Button>
-              </Form>
-            </CardBody>
-          </Card>
-        </Col>
-      </Row>
+      <CrudDataTable<StorageBin>
+        title={t("Ô kệ (bins)", "Storage bins")}
+        rows={pageRows}
+        rowKey={b => b.id}
+        loading={loading}
+        total={filtered.length}
+        page={page}
+        pageSize={pageSize}
+        onPageChange={setPage}
+        searchValue={search}
+        onSearchChange={v => {
+          setSearch(v);
+          setPage(1);
+        }}
+        searchPlaceholder={t("Tìm theo mã ô kệ / khu…", "Search bin / zone…")}
+        onAdd={() => {
+          setEditing(null);
+          setFormOpen(true);
+        }}
+        addLabel={t("Thêm ô kệ", "Add bin")}
+        emptyTitle={t("Chưa có ô kệ nào", "No bins yet")}
+        emptyHint={t(
+          "Thêm ô kệ vào một khu vực để gán vị trí cho SKU.",
+          "Add a bin to a zone to assign SKU locations."
+        )}
+        onRowClick={b => {
+          setEditing(b);
+          setFormOpen(true);
+        }}
+        toolbar={
+          <Input
+            type="select"
+            bsSize="sm"
+            style={{ width: 220 }}
+            value={zoneFilter}
+            onChange={e => {
+              setZoneFilter(e.target.value);
+              setPage(1);
+            }}
+            aria-label={t("Lọc theo khu vực", "Filter by zone")}
+          >
+            <option value="">{t("Tất cả khu vực", "All zones")}</option>
+            {zones.map(z => (
+              <option key={z.id} value={z.id}>
+                {z.code} — {z.name}
+              </option>
+            ))}
+          </Input>
+        }
+        columns={[
+          {
+            key: "code",
+            header: t("Mã ô kệ", "Bin code"),
+            render: b => <span className="fw-medium">{b.code}</span>,
+          },
+          {
+            key: "zone",
+            header: t("Khu vực", "Zone"),
+            render: b => zoneLabel(b.zoneId),
+          },
+          {
+            key: "warehouse",
+            header: t("Kho", "Warehouse"),
+            render: b => warehouseLabel(warehouses, b.warehouseId),
+          },
+          {
+            key: "createdAt",
+            header: t("Ngày tạo", "Created"),
+            render: b => fmtTime(b.createdAt),
+          },
+          {
+            key: "actions",
+            header: t("Thao tác", "Actions"),
+            headerClassName: "text-end",
+            className: "text-end",
+            render: b => (
+              <CrudRowActions
+                actions={[
+                  {
+                    label: t("Sửa", "Edit"),
+                    icon: "ri-pencil-fill",
+                    onClick: () => {
+                      setEditing(b);
+                      setFormOpen(true);
+                    },
+                  },
+                  {
+                    label: t("Xoá", "Delete"),
+                    icon: "ri-delete-bin-fill",
+                    color: "danger",
+                    onClick: () => setDeleting(b),
+                  },
+                ]}
+              />
+            ),
+          },
+        ]}
+      />
+      <CrudFormModal
+        isOpen={formOpen}
+        title={
+          editing
+            ? `${t("Sửa ô kệ", "Edit bin")} ${editing.code}`
+            : t("Thêm ô kệ", "Add storage bin")
+        }
+        fields={fields}
+        initialValues={
+          editing
+            ? { zoneId: editing.zoneId, code: editing.code }
+            : { zoneId: zoneFilter, code: "" }
+        }
+        onClose={() => setFormOpen(false)}
+        onSubmit={async values => {
+          if (editing) {
+            await updateBin(orgId, editing.id, {
+              zoneId: String(values.zoneId),
+              code: String(values.code),
+            });
+            notifySuccess(t("Đã cập nhật ô kệ.", "Bin updated."));
+          } else {
+            await createBin(orgId, {
+              zoneId: String(values.zoneId),
+              code: String(values.code),
+            });
+            notifySuccess(t("Đã tạo ô kệ.", "Bin created."));
+          }
+          await load();
+        }}
+      />
+      <DeleteConfirmModal
+        isOpen={!!deleting}
+        title={t("Xoá ô kệ?", "Delete storage bin?")}
+        message={
+          deleting
+            ? `${deleting.code} (${zoneLabel(deleting.zoneId)}). ${t(
+                "Ô kệ đang có SKU gán sẽ không xoá được.",
+                "Bins with assigned SKUs cannot be deleted."
+              )}`
+            : ""
+        }
+        onClose={() => setDeleting(null)}
+        onConfirm={async () => {
+          if (!deleting) return;
+          await deleteBin(orgId, deleting.id);
+          notifySuccess(t("Đã xoá ô kệ.", "Bin deleted."));
+          await load();
+        }}
+      />
     </React.Fragment>
   );
 };
 
 const AssignmentsView = () => {
   const orgId = wmsOrgId();
+  const warehouses = useWarehouseOptions(orgId);
+  const bins = useBinOptions(orgId);
   const [assignments, setAssignments] = useState<BinAssignment[]>([]);
   const [total, setTotal] = useState(0);
   const [page, setPage] = useState(1);
@@ -398,7 +655,7 @@ const AssignmentsView = () => {
     try {
       await assignBin(orgId, { binId, sku });
       setSku("");
-      setNotice(`Đã gán SKU vào ô kệ ${binId}.`);
+      setNotice(`Đã gán SKU vào ô kệ ${binLabel(bins, binId)}.`);
       await load();
     } catch (e) {
       setError(errText(e));
@@ -416,16 +673,23 @@ const AssignmentsView = () => {
               <h5 className="card-title">Gán SKU vào ô kệ</h5>
               <div className="d-flex flex-wrap gap-2 align-items-end mb-3">
                 <FormGroup className="mb-0">
-                  <Label>Mã kho</Label>
+                  <Label>Kho</Label>
                   <Input
+                    type="select"
                     bsSize="sm"
                     value={warehouseFilter}
                     onChange={e => {
                       setWarehouseFilter(e.target.value);
                       setPage(1);
                     }}
-                    placeholder="warehouse id…"
-                  />
+                  >
+                    <option value="">Tất cả kho</option>
+                    {warehouses.map(w => (
+                      <option key={w.id} value={w.id}>
+                        {w.code} — {w.name}
+                      </option>
+                    ))}
+                  </Input>
                 </FormGroup>
                 <FormGroup className="mb-0">
                   <Label>SKU</Label>
@@ -455,8 +719,8 @@ const AssignmentsView = () => {
                     {assignments.map(a => (
                       <tr key={a.id}>
                         <td className="fw-medium">{a.sku}</td>
-                        <td>{a.binId}</td>
-                        <td>{a.warehouseId}</td>
+                        <td>{binLabel(bins, a.binId)}</td>
+                        <td>{warehouseLabel(warehouses, a.warehouseId)}</td>
                         <td>{fmtTime(a.assignedAt)}</td>
                       </tr>
                     ))}
@@ -489,17 +753,24 @@ const AssignmentsView = () => {
               <h5 className="card-title">Gán vị trí mới</h5>
               <p className="text-muted">
                 Gán cho biết SKU này &quot;sống&quot; ở ô kệ nào để nhiệm vụ lấy
-                hàng chỉ đường đúng. Số lượng tồn vẫn do sổ catalog-inventory
-                quản lý.
+                hàng chỉ đường đúng. Số lượng tồn vẫn do sổ tồn kho quản lý.
               </p>
               <Form onSubmit={assign}>
                 <FormGroup>
-                  <Label>Mã ô kệ (bin id)</Label>
+                  <Label>Ô kệ</Label>
                   <Input
+                    type="select"
                     required
                     value={binId}
                     onChange={e => setBinId(e.target.value)}
-                  />
+                  >
+                    <option value="">— Chọn ô kệ —</option>
+                    {bins.map(b => (
+                      <option key={b.id} value={b.id}>
+                        {b.code} ({warehouseLabel(warehouses, b.warehouseId)})
+                      </option>
+                    ))}
+                  </Input>
                 </FormGroup>
                 <FormGroup>
                   <Label>SKU</Label>
@@ -523,6 +794,8 @@ const AssignmentsView = () => {
 
 const PutawayView = () => {
   const orgId = wmsOrgId();
+  const warehouses = useWarehouseOptions(orgId);
+  const bins = useBinOptions(orgId);
   const [suggestions, setSuggestions] = useState<PutawaySuggestion[]>([]);
   const [total, setTotal] = useState(0);
   const [page, setPage] = useState(1);
@@ -565,22 +838,29 @@ const PutawayView = () => {
         <CardBody>
           <h5 className="card-title">Gợi ý cất hàng (putaway)</h5>
           <p className="text-muted">
-            Gợi ý được backend sinh ra từ các phiếu nhập/xuất kho (movement)
-            gần đây: SKU đã có vị trí gán sẽ được gợi ý về đúng ô kệ đó. Nhân
-            viên kho xác nhận bằng thao tác Gán vị trí ở menu Phân bổ vị trí.
+            Gợi ý được sinh ra từ các phiếu nhập/xuất kho gần đây: SKU đã có vị
+            trí gán sẽ được gợi ý về đúng ô kệ đó. Nhân viên kho xác nhận bằng
+            thao tác Gán vị trí ở menu Phân bổ vị trí.
           </p>
           <div className="d-flex flex-wrap gap-2 align-items-end mb-3">
             <FormGroup className="mb-0">
-              <Label>Mã kho</Label>
+              <Label>Kho</Label>
               <Input
+                type="select"
                 bsSize="sm"
                 value={warehouseFilter}
                 onChange={e => {
                   setWarehouseFilter(e.target.value);
                   setPage(1);
                 }}
-                placeholder="warehouse id…"
-              />
+              >
+                <option value="">Tất cả kho</option>
+                {warehouses.map(w => (
+                  <option key={w.id} value={w.id}>
+                    {w.code} — {w.name}
+                  </option>
+                ))}
+              </Input>
             </FormGroup>
             <FormGroup className="mb-0">
               <Label>SKU</Label>
@@ -604,7 +884,7 @@ const PutawayView = () => {
                   <th>SKU</th>
                   <th className="text-end">Số lượng</th>
                   <th>Ô kệ gợi ý</th>
-                  <th>Phiếu movement</th>
+                  <th>Kho</th>
                 </tr>
               </thead>
               <tbody>
@@ -613,8 +893,12 @@ const PutawayView = () => {
                     <td>{fmtTime(s.createdAt)}</td>
                     <td className="fw-medium">{s.sku}</td>
                     <td className="text-end">{s.quantity}</td>
-                    <td>{s.suggestedBinId ?? "— (chưa có vị trí gán)"}</td>
-                    <td>{s.movementId}</td>
+                    <td>
+                      {s.suggestedBinId
+                        ? binLabel(bins, s.suggestedBinId)
+                        : "— (chưa có vị trí gán)"}
+                    </td>
+                    <td>{warehouseLabel(warehouses, s.warehouseId)}</td>
                   </tr>
                 ))}
                 {suggestions.length === 0 && (
@@ -645,6 +929,8 @@ const PutawayView = () => {
 
 const PickTasksView = () => {
   const orgId = wmsOrgId();
+  const warehouses = useWarehouseOptions(orgId);
+  const bins = useBinOptions(orgId);
   const [tasks, setTasks] = useState<PickTask[]>([]);
   const [total, setTotal] = useState(0);
   const [page, setPage] = useState(1);
@@ -699,7 +985,9 @@ const PickTasksView = () => {
         lines: [{ sku, quantity: Number(quantity) || 0 }],
       });
       setSku("");
-      setNotice("Đã tạo nhiệm vụ lấy hàng — ô kệ được điền từ vị trí gán của SKU.");
+      setNotice(
+        "Đã tạo nhiệm vụ lấy hàng — ô kệ được điền từ vị trí gán của SKU."
+      );
       await load();
     } catch (e) {
       setError(errText(e));
@@ -746,16 +1034,23 @@ const PickTasksView = () => {
               </Input>
             </FormGroup>
             <FormGroup className="mb-0">
-              <Label>Mã kho</Label>
+              <Label>Kho</Label>
               <Input
+                type="select"
                 bsSize="sm"
                 value={warehouseFilter}
                 onChange={e => {
                   setWarehouseFilter(e.target.value);
                   setPage(1);
                 }}
-                placeholder="warehouse id…"
-              />
+              >
+                <option value="">Tất cả kho</option>
+                {warehouses.map(w => (
+                  <option key={w.id} value={w.id}>
+                    {w.code} — {w.name}
+                  </option>
+                ))}
+              </Input>
             </FormGroup>
           </div>
           {loading ? (
@@ -776,13 +1071,17 @@ const PickTasksView = () => {
                   <tr key={task.id}>
                     <td>{fmtTime(task.createdAt)}</td>
                     <td>
-                      {task.referenceType} · {task.referenceId}
+                      {task.referenceType === "pos-order"
+                        ? "Đơn bán hàng"
+                        : task.referenceType === "omni-order"
+                          ? "Đơn đa kênh"
+                          : "Tham chiếu thủ công"}
                     </td>
                     <td>
                       {task.lines.map(l => (
                         <div key={l.sku}>
                           {l.sku} × {l.quantity}
-                          {l.binId ? ` @ ${l.binId}` : ""}
+                          {l.binId ? ` @ ${binLabel(bins, l.binId)}` : ""}
                         </div>
                       ))}
                     </td>
@@ -866,12 +1165,20 @@ const PickTasksView = () => {
             <Row>
               <Col md={3}>
                 <FormGroup>
-                  <Label>Mã kho</Label>
+                  <Label>Kho</Label>
                   <Input
+                    type="select"
                     required
                     value={warehouseId}
                     onChange={e => setWarehouseId(e.target.value)}
-                  />
+                  >
+                    <option value="">— Chọn kho —</option>
+                    {warehouses.map(w => (
+                      <option key={w.id} value={w.id}>
+                        {w.code} — {w.name}
+                      </option>
+                    ))}
+                  </Input>
                 </FormGroup>
               </Col>
               <Col md={3}>
@@ -908,9 +1215,11 @@ const PickTasksView = () => {
                   <Label>SL</Label>
                   <Input
                     type="number"
-                    min={0}
+                    min={1}
                     value={quantity}
-                    onChange={e => setQuantity(e.target.value)}
+                    onChange={e =>
+                      setQuantity(e.target.value.replace(/[^0-9]/g, ""))
+                    }
                   />
                 </FormGroup>
               </Col>
@@ -927,6 +1236,8 @@ const PickTasksView = () => {
 
 const CountSessionsView = () => {
   const orgId = wmsOrgId();
+  const warehouses = useWarehouseOptions(orgId);
+  const bins = useBinOptions(orgId);
   const [sessions, setSessions] = useState<CountSession[]>([]);
   const [total, setTotal] = useState(0);
   const [page, setPage] = useState(1);
@@ -948,7 +1259,9 @@ const CountSessionsView = () => {
       const result = await listCountSessions(
         orgId,
         {
-          status: (statusFilter || undefined) as CountSession["status"] | undefined,
+          status: (statusFilter || undefined) as
+            | CountSession["status"]
+            | undefined,
         },
         page,
         pageSize
@@ -1074,10 +1387,12 @@ const CountSessionsView = () => {
                         style={{ cursor: "pointer" }}
                       >
                         <td className="fw-medium">{s.number}</td>
-                        <td>{s.warehouseId}</td>
+                        <td>{warehouseLabel(warehouses, s.warehouseId)}</td>
                         <td>{s.lines.length}</td>
                         <td>
-                          <Badge color={s.status === "open" ? "info" : "success"}>
+                          <Badge
+                            color={s.status === "open" ? "info" : "success"}
+                          >
                             {s.status === "open" ? "Đang kiểm" : "Đã đóng"}
                           </Badge>
                         </td>
@@ -1127,7 +1442,7 @@ const CountSessionsView = () => {
                       {selected.lines.map(line => (
                         <tr key={line.sku}>
                           <td>{line.sku}</td>
-                          <td>{line.binId ?? "—"}</td>
+                          <td>{binLabel(bins, line.binId)}</td>
                           <td className="text-end">{line.expectedQuantity}</td>
                           <td>
                             <Input
@@ -1176,7 +1491,11 @@ const CountSessionsView = () => {
                     </tbody>
                   </Table>
                   {selected.status === "open" && (
-                    <Button color="success" size="sm" onClick={() => void close()}>
+                    <Button
+                      color="success"
+                      size="sm"
+                      onClick={() => void close()}
+                    >
                       Đóng phiên kiểm kê
                     </Button>
                   )}
@@ -1196,15 +1515,25 @@ const CountSessionsView = () => {
               <h5 className="card-title">Mở phiên kiểm kê</h5>
               <Form onSubmit={create}>
                 <FormGroup>
-                  <Label>Mã kho</Label>
+                  <Label>Kho</Label>
                   <Input
+                    type="select"
                     required
                     value={warehouseId}
                     onChange={e => setWarehouseId(e.target.value)}
-                  />
+                  >
+                    <option value="">— Chọn kho —</option>
+                    {warehouses.map(w => (
+                      <option key={w.id} value={w.id}>
+                        {w.code} — {w.name}
+                      </option>
+                    ))}
+                  </Input>
                 </FormGroup>
                 <FormGroup>
-                  <Label>Danh sách SKU cần kiểm (phân tách bằng dấu phẩy)</Label>
+                  <Label>
+                    Danh sách SKU cần kiểm (phân tách bằng dấu phẩy)
+                  </Label>
                   <Input
                     type="textarea"
                     rows={3}
@@ -1218,8 +1547,8 @@ const CountSessionsView = () => {
                 </Button>
               </Form>
               <p className="text-muted mt-3 mb-0">
-                Tồn hệ thống của từng SKU được chụp từ sổ catalog-inventory tại
-                thời điểm mở phiên; chênh lệch chỉ chốt khi đóng phiên.
+                Tồn hệ thống của từng SKU được chụp từ sổ tồn kho tại thời điểm
+                mở phiên; chênh lệch chỉ chốt khi đóng phiên.
               </p>
             </CardBody>
           </Card>
@@ -1235,6 +1564,7 @@ const WarehouseSection = ({ section }: { section: string }) => {
       <div className="page-content">
         <div className="container-fluid">
           <BreadCrumb title="Kho nâng cao" pageTitle="Chuỗi cung ứng" />
+          <WarehouseDashboard />
           {section === "zones" && <ZonesView />}
           {section === "bins" && <BinsView />}
           {section === "assignments" && <AssignmentsView />}
