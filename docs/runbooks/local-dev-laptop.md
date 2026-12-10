@@ -39,7 +39,12 @@ it never travels through chat):
 ```ini
 MER_DB_PORT=15432
 MER_DEV_DB_PASSWORD=<the generated value>
+MER_DB_ACCESS=1
 ```
+
+`MER_DB_ACCESS=1` in the server `.env` makes `manage.sh`
+deploy/update keep the db-access overlay, so recreating the db
+container never closes port 15432 for the laptop.
 
 ### A3. Restart db WITH the access overlay [server]
 
@@ -78,7 +83,7 @@ one.
 
 ## Part B — Laptop setup [laptop]
 
-### B1. Install nvm-windows, Node LTS, pnpm
+### B1. Install nvm-windows + Node 22 (the only prerequisite)
 
 1. Download `nvm-setup.exe` from the nvm-windows project releases
    (github.com/coreybutler/nvm-windows) and install it with the
@@ -92,14 +97,9 @@ nvm use 22
 node --version
 ```
 
-The last line must print a `v22.x` version. Then enable the exact
-pnpm the project pins:
-
-```bat
-corepack enable
-corepack prepare pnpm@10.28.2 --activate
-pnpm --version
-```
+The last line must print a `v22.x` version. That is all the laptop
+needs: pnpm is activated later by the setup script through
+Corepack, which ships with Node.
 
 ### B2. Clone the project
 
@@ -111,55 +111,28 @@ cd MER
 (If the repo already exists on the laptop: `cd MER` then
 `git pull`.)
 
-### B3. Create the laptop env file
+### B3. One-command setup
+
+From the repo root on the laptop (only Node/nvm from B1 is needed —
+no Docker, no PostgreSQL, no Git Bash):
 
 ```bat
-copy .env.local.example .env.local
+node scripts\setup-local.mjs
 ```
 
-Open `.env.local` in a text editor and replace the single value
+This creates `.env.local` and `frontend\.env.local` from the
+examples (never overwriting), syncs the `template_admin` binary
+assets into `frontend/`, activates the pinned pnpm via Corepack,
+installs root + frontend dependencies, and migrates `mer_dev`.
+
+The one manual step it will ask for: open `.env.local` and replace
 `CHANGE_ME` in `DATABASE_URL` with the `MER_DEV_DB_PASSWORD` value
 from the SERVER's `.env` (step A2 — copy it by hand over a channel
-you trust; it is not stored anywhere else). Change nothing else in
-the file. Then the frontend's own env file:
+you trust; it is not stored anywhere else, never paste it into
+chat). Then re-run:
 
 ```bat
-copy frontend\.env.local.example frontend\.env.local
-```
-
-(That one needs no editing.)
-
-### B4. Install dependencies
-
-From the repo root on the laptop:
-
-```bat
-pnpm install
-```
-
-Then the admin console, which is a separate npm project (once):
-
-```bat
-cd frontend
-npm install --legacy-peer-deps
-cd ..
-```
-
-And the template's binary assets (fonts/images the console needs),
-once, in **Git Bash** (installed with Git for Windows):
-
-```bash
-bash frontend/scripts/sync-template-assets.sh
-```
-
-### B5. Migrate the dev database
-
-Still at the repo root. This applies every migration to `mer_dev`
-on the VPS (the URL in `.env.local` decides where it lands — check
-the file one more time before running):
-
-```bat
-pnpm migrate:local
+node scripts\setup-local.mjs --skip-install
 ```
 
 There is deliberately no seed command: `mer_dev` starts with the
@@ -168,7 +141,7 @@ platform-admin API (see `docs/modules/platform-admin.md`); the
 JSON files under `seed-data/` are reference data for imports, not
 an automatic seed.
 
-### B6. Run everything
+### B4. Run everything
 
 ```bat
 pnpm dev
@@ -186,7 +159,7 @@ One terminal now runs all three apps with prefixed logs
 Open the health check first — it must answer `{"status":"ok"}`
 before the other two are worth opening.
 
-### B7. Stop
+### B5. Stop
 
 Press `Ctrl+C` once in the `pnpm dev` terminal. All three apps
 stop together (on Windows the orchestrator kills the process
@@ -205,7 +178,7 @@ stays there for next time.
 | `password authentication failed for user "mer_dev"` | Laptop password ≠ server `MER_DEV_DB_PASSWORD` | Re-copy the value (A2/B3); if in doubt, rotate it in the server `.env` and re-run A4 |
 | Admin console loads but data calls fail with CORS errors | API started without the laptop origins | `.env.local` must contain the `CORS_ALLOWED_ORIGINS` line from the example; restart `pnpm dev` |
 | `EADDRINUSE` on 13000/13001/13002 | Something else on the laptop uses the port | Find and stop it (`netstat -ano \| findstr :13001`), or stop the other project first |
-| Frontend install/build errors about missing fonts/images | Template assets not synced | Redo the Git Bash step in B4 |
+| Frontend install/build errors about missing fonts/images | Template assets not synced | Re-run `node scripts\setup-local.mjs --skip-install` (B3) |
 
 ## Safety recap (why this cannot hurt production)
 

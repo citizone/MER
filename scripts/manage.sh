@@ -23,7 +23,8 @@
 #   MER_BACKUP_DIR      thư mục sao lưu         (mặc định: /www/wwwroot/mer-backups)
 #   MER_BACKUP_KEEP     số bản sao lưu giữ lại  (mặc định: 7)
 #   MER_MIN_FREE_GB     disk trống tối thiểu    (mặc định: 5 GB)
-#   MER_DB_ACCESS=1     thêm overlay compose.db-access.yaml (db qua 15432)
+#   MER_DB_ACCESS=1     thêm overlay compose.db-access.yaml (db qua 15432;
+#                       đặt trong shell hoặc trong .env trên VPS)
 # ==============================================================================
 
 # Không dùng -e: script điều khiển phải tự quyết định lỗi nào là chí mạng,
@@ -122,7 +123,11 @@ PG_USER="$(env_get POSTGRES_USER)";    PG_USER="${PG_USER:-mer}"
 # 3. Docker Compose — luôn dùng đúng bộ file production của MER
 # --------------------------------------------------------------------------
 COMPOSE_FILES=(-f compose.yaml -f compose.prod.yaml)
-if [[ "${MER_DB_ACCESS:-0}" == "1" ]]; then
+# Overlay DB dev cho laptop (ARCH-28): bật bằng MER_DB_ACCESS=1 trong
+# shell HOẶC trong .env trên VPS — để deploy/update không vô tình đóng
+# cổng 15432 khi tạo lại container db. Tắt hẳn: MER_DB_ACCESS=0.
+DB_ACCESS="${MER_DB_ACCESS:-$(env_get MER_DB_ACCESS)}"
+if [[ "$DB_ACCESS" == "1" ]]; then
     COMPOSE_FILES+=(-f compose.db-access.yaml)
 fi
 # COMPOSE_BAKE builds independent services (backend image + frontend)

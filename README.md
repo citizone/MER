@@ -74,33 +74,41 @@ docker compose -f compose.yaml -f compose.dev.yaml up --build
 # web: http://localhost:13000 · api health: http://localhost:13001/api/v1/health
 ```
 
-## Option 2 — Run on localhost (no Docker)
+## Option 2 — Run on localhost, database on the VPS (no Docker on the laptop)
 
-For day-to-day development you can run everything directly on your
-machine; Docker is only needed if you want it to provide PostgreSQL.
-
-**Requirements:** Node **22.22.0** (see `.nvmrc`) and pnpm **10.28.2**
-(the `packageManager` pinned in `package.json`).
-
-```bash
-pnpm install
-cp .env.example .env    # DATABASE_URL points at localhost:5432 by default
-```
-
-Provide a PostgreSQL database in one of two ways:
-
-- a local PostgreSQL install matching `DATABASE_URL` in `.env`, or
-- just the database container from the dev stack, nothing else:
-  `docker compose -f compose.yaml -f compose.dev.yaml up db`
-
-Then, in separate terminals:
+Day-to-day development mode: the apps run directly on your laptop
+under Node, and the database is the isolated dev database `mer_dev`
+in Docker on the VPS (`db.mercms.shop:15432`, TLS). The laptop needs
+**only nvm + Node 22** (see `.nvmrc`) — no Docker, no PostgreSQL, no
+WAMP. pnpm is activated through Corepack, which ships with Node.
 
 ```bash
-pnpm migrate     # apply database migrations
-pnpm dev:api     # API on port 3001 (PORT env) — health: http://localhost:3001/api/v1/health
-pnpm dev:web     # Next.js web app on http://localhost:3000
-pnpm dev:worker  # background worker
+git clone -b develop https://github.com/citizone/MER.git
+cd MER
+nvm install 22 && nvm use 22     # Windows: nvm-windows, new terminal after
+node scripts/setup-local.mjs     # env files, template assets, deps, migrate
 ```
+
+The setup script creates `.env.local` / `frontend/.env.local` (never
+overwriting), syncs the `template_admin` binary assets, installs root
+and frontend dependencies, and migrates `mer_dev`. The one manual
+step: replace `CHANGE_ME` in `.env.local` with `MER_DEV_DB_PASSWORD`
+from the VPS `.env`, then re-run
+`node scripts/setup-local.mjs --skip-install`.
+
+Then one command runs everything (Ctrl+C stops all):
+
+```bash
+pnpm dev
+# storefront  http://localhost:13000
+# API health  http://localhost:13001/api/v1/health
+# admin       http://localhost:13002/
+```
+
+Laptop mode can never touch production data: the `mer_dev` role owns
+only the `mer_dev` database and is locked out of production by both
+privileges and `pg_hba.conf`. Full walkthrough (including the one-time
+VPS setup): [docs/runbooks/local-dev-laptop.md](docs/runbooks/local-dev-laptop.md).
 
 ## Everyday commands
 

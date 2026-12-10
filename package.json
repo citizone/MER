@@ -6,6 +6,7 @@
         "build": "tsc -p tsconfig.json && pnpm --filter @mer/web build",
         "test": "node --import tsx --test tests/contract/*.test.ts",
         "dev": "node scripts/dev-local.mjs",
+        "setup:local": "node scripts/setup-local.mjs",
         "dev:api": "node --import tsx apps/api/src/main.ts",
         "dev:worker": "node --import tsx apps/worker/src/main.ts",
         "dev:web": "pnpm --filter @mer/web dev",

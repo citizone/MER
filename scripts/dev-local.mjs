@@ -52,6 +52,30 @@ if (!fileEnv.DATABASE_URL && !process.env.DATABASE_URL) {
 	);
 	process.exit(1);
 }
+const databaseUrl = process.env.DATABASE_URL ?? fileEnv.DATABASE_URL;
+if (databaseUrl.includes("CHANGE_ME")) {
+	console.error(
+		"[dev] .env.local still contains CHANGE_ME.\n" +
+			"[dev] Replace it with MER_DEV_DB_PASSWORD from the VPS .env, then run:\n" +
+			"[dev]   node scripts/setup-local.mjs --skip-install",
+	);
+	process.exit(1);
+}
+try {
+	const parsed = new URL(databaseUrl);
+	// Safety rail: laptop mode must only ever touch the isolated dev
+	// database on the VPS, never the production database.
+	if (parsed.hostname.endsWith("mercms.shop") && parsed.pathname !== "/mer_dev") {
+		console.error(
+			`[dev] Refusing to start: DATABASE_URL points at "${parsed.pathname.slice(1)}" on ${parsed.hostname}, not the dev database "mer_dev".\n` +
+				"[dev] Laptop mode must never connect to the production database (see .env.local.example).",
+		);
+		process.exit(1);
+	}
+} catch {
+	console.error("[dev] DATABASE_URL in .env.local is not a valid URL — see .env.local.example.");
+	process.exit(1);
+}
 const baseEnv = { ...fileEnv, ...process.env };
 
 if (!existsSync(join(root, "frontend", "node_modules"))) {
