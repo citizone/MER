@@ -622,7 +622,7 @@ cmd_bootstrap() {
         info "  1) Ghi vào .env:  NEXT_PUBLIC_MER_ORG_ID=$org_id"
         info "  2) Build lại frontend (NEXT_PUBLIC_* được nhúng lúc build):"
         info "       $0 rebuild frontend"
-        info "  3) Mở https://admin.$DOMAIN/login và đăng nhập bằng BOOTSTRAP_ADMIN_EMAIL + mật khẩu đã đặt; lần đầu sẽ phải cài TOTP (MFA)."
+        info "  3) Mở https://admin.$DOMAIN/login và đăng nhập bằng BOOTSTRAP_ADMIN_EMAIL + mật khẩu đã đặt."
     else
         warn "Không tách được org id từ log — nếu log báo tổ chức đã tồn tại, bootstrap không chạy lại; xem docs/runbooks/first-run-bootstrap.md."
     fi

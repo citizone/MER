@@ -8,20 +8,18 @@ import { loginUser, verifyMfa } from "@slices/auth/login/thunk";
 import type { AppDispatch } from "@slices/store";
 
 // MER login (FE-04 + USR-09) on the Velzon cover form column: email +
-// password verified server-side; the form then switches to the TOTP
-// step — enrolment on the first login of an MFA role (secret / otpauth
-// URL shown once), a plain challenge on later logins. Markup, the
-// password visibility toggle (.auth-pass-inputgroup) and the title
-// block follow template_admin's auth views; the flow is unchanged.
+// password verified server-side; the form switches to a TOTP challenge
+// only for accounts that voluntarily enabled MFA — enrolment is never
+// forced at login. Markup, the password visibility toggle
+// (.auth-pass-inputgroup) and the title block follow template_admin's
+// auth views.
 const Login = () => {
   const dispatch = useDispatch<AppDispatch>();
   const router = useRouter();
   const loginState = useSelector(
     (state: any) => state.Login ?? state.login ?? {}
   );
-  const { error, errorMsg, mfaRequired, mfa } = loginState;
-  const enrolment =
-    mfaRequired && mfa?.enrolmentRequired ? mfa.enrolment : null;
+  const { error, errorMsg, mfaRequired } = loginState;
 
   const [formData, setFormData] = useState({
     email: "",
@@ -119,32 +117,6 @@ const Login = () => {
             </React.Fragment>
           ) : (
             <React.Fragment>
-              {enrolment ? (
-                <div className="mb-3">
-                  <Label className="form-label">
-                    Kích hoạt xác thực hai lớp (lần đầu)
-                  </Label>
-                  <div className="form-text mt-0 mb-2">
-                    Thêm khoá bí mật dưới đây vào ứng dụng xác thực (Google
-                    Authenticator, Microsoft Authenticator…) — hoặc mở đường dẫn
-                    otpauth — rồi nhập mã 6 số ứng dụng hiển thị. Khoá chỉ hiện
-                    lần này.
-                  </div>
-                  <Input
-                    type="text"
-                    readOnly
-                    value={enrolment.secret}
-                    className="mb-2"
-                    aria-label="Khoá bí mật TOTP"
-                  />
-                  <Input
-                    type="text"
-                    readOnly
-                    value={enrolment.otpauthUrl}
-                    aria-label="Đường dẫn otpauth"
-                  />
-                </div>
-              ) : null}
               <div className="mb-3">
                 <Label htmlFor="totp" className="form-label">
                   Mã xác thực (TOTP)
@@ -162,9 +134,8 @@ const Login = () => {
                   required
                 />
                 <div className="form-text">
-                  {enrolment
-                    ? "Nhập mã từ ứng dụng xác thực để hoàn tất kích hoạt và đăng nhập."
-                    : "Tài khoản của bạn bật xác thực hai lớp. Nhập mã TOTP — hoặc mã khôi phục — để hoàn tất đăng nhập."}
+                  Tài khoản của bạn bật xác thực hai lớp. Nhập mã TOTP —
+                  hoặc mã khôi phục — để hoàn tất đăng nhập.
                 </div>
               </div>
             </React.Fragment>

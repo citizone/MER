@@ -15,10 +15,8 @@ import {
 	copyProfile,
 	emptyProfile,
 	isJobRoleName,
-	mfaEnrollmentPending,
 	permissionsForAccount,
 	permissionsForJobRoles,
-	roleRequiresMfa,
 	toAccountView,
 } from "../domain/account";
 import type {
@@ -223,7 +221,7 @@ export class UserAccountsService {
 			account.jobRoles ?? [],
 			account.activeJobRoles,
 		);
-		account.mfaRequired = mfaEnrollmentPending(account);
+		account.mfaRequired = false;
 	}
 
 	private createAccount(input: {
@@ -621,12 +619,12 @@ export class UserAccountsService {
 		account.updatedAt = now;
 		this.store.saveAccount(account);
 		this.emit(account.id, "user-account.login_succeeded", account, {
-			mfaRequired: mfaEnrollmentPending(account),
+			mfaRequired: false,
 		});
 		return {
 			account: toAccountView(account),
 			credentialsVerified: true,
-			mfaRequired: mfaEnrollmentPending(account),
+			mfaRequired: false,
 			mfaEnabled: account.mfa.enabled,
 			roles: [...account.roles],
 			jobRoles: [...(account.jobRoles ?? [])],
@@ -640,14 +638,14 @@ export class UserAccountsService {
 
 	/**
 	 * CORE-10-T1 / WS-01: preview the exact permission set a role
-	 * resolves to (and whether it forces MFA) before an admin assigns
-	 * it — "check the real permissions before granting them".
+	 * resolves to before an admin assigns it — "check the real
+	 * permissions before granting them". No role forces MFA.
 	 */
 	listRolePermissions(): RolePermissionPreview[] {
 		return (Object.keys(ROLE_PERMISSIONS) as RoleName[]).map((role) => ({
 			role,
 			permissions: [...ROLE_PERMISSIONS[role]],
-			mfaRequired: roleRequiresMfa(role),
+			mfaRequired: false,
 		}));
 	}
 
@@ -1038,9 +1036,8 @@ export class UserAccountsService {
 		return false;
 	}
 
-	/** USR-06: open a session for an active account. Enrolment only
-	 * blocks this when MER_MFA_ENROLLMENT_REQUIRED=true; by default an
-	 * unenrolled owner/admin may skip enrolment and sign in. */
+	/** USR-06: open a session for an active account. MFA enrolment is
+	 * voluntary and never blocks session issuance. */
 	createSession(
 		tenantId: string,
 		accountId: string,
@@ -1053,13 +1050,6 @@ export class UserAccountsService {
 				"Only active accounts can open sessions",
 				403,
 			);
-		if (mfaEnrollmentPending(account)) {
-			throw new ApiError(
-				"MFA_REQUIRED",
-				"This role requires MFA enrolment before a session can be issued",
-				403,
-			);
-		}
 		const timestamp = this.now();
 		const session: AccountSession = {
 			id: randomUUID(),

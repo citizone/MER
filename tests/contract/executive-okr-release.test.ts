@@ -555,7 +555,7 @@ test("USR-09 verify-credentials: success, constant-shape failure, lockout and au
 	assert.equal(ok.account.email, "buyer@example.com");
 	assert.equal(ok.mfaRequired, false);
 
-	// Owner accounts may skip MFA enrolment by default.
+	// Owner accounts are never forced to enrol MFA.
 	const invited = s.accounts.inviteStaff(T, {
 		email: "owner@example.com",
 		displayName: "Owner",
@@ -616,12 +616,12 @@ test("USR-09 verify-credentials: success, constant-shape failure, lockout and au
 	assert.ok(actions.includes("user-account.login_succeeded"));
 	assert.ok(actions.includes("user-account.login_failed"));
 
-	// CORE-10-T1: the role preview shows the real permission set and
-	// the MFA obligation before any assignment happens.
+	// CORE-10-T1: the role preview shows the real permission set
+	// before any assignment happens; no role forces MFA.
 	const roles = s.accounts.listRolePermissions();
 	const owner = roles.find((entry) => entry.role === "owner");
 	assert.ok(owner?.permissions.includes("user-accounts.manage"));
-	assert.equal(owner?.mfaRequired, true);
+	assert.equal(owner?.mfaRequired, false);
 	const customerRole = roles.find((entry) => entry.role === "customer");
 	assert.deepEqual(customerRole?.permissions, []);
 });

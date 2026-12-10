@@ -2,9 +2,7 @@
 import { getFirebaseBackend } from "../../../helpers/firebase_helper";
 import {
   login as merLogin,
-  enrollMfa,
   verifyMfaAndOpenSession,
-  verifyMfaEnrollmentAndOpenSession,
   logout as merLogout,
 } from "../../../lib/mer/auth";
 
@@ -45,35 +43,19 @@ export const loginUser = (user: any, router: any) => async (dispatch: any) => {
     }
 
     // MER real API flow (FE-04 + USR-09): verify credentials server-side
-    // → MFA step (enrolment on first login, challenge afterwards) → open
-    // session (src/lib/mer/auth.ts).
+    // → TOTP challenge only if the account voluntarily enabled MFA →
+    // open session (src/lib/mer/auth.ts).
     const result = await merLogin({
       email: user.email,
       password: user.password,
       orgId: user.orgId,
     });
     if (result.mfaRequired) {
-      if (result.enrolmentRequired) {
-        // First login of an MFA role: fetch the enrolment material now
-        // so the MFA step can show the secret / otpauth URL immediately.
-        const enrolment = await enrollMfa(result.orgId, result.accountId);
-        dispatch(
-          mfaChallengeRequired({
-            orgId: result.orgId,
-            accountId: result.accountId,
-            email: result.email,
-            enrolmentRequired: true,
-            enrolment,
-          })
-        );
-        return;
-      }
       dispatch(
         mfaChallengeRequired({
           orgId: result.orgId,
           accountId: result.accountId,
           email: result.email,
-          enrolmentRequired: false,
         })
       );
       return;
@@ -86,8 +68,7 @@ export const loginUser = (user: any, router: any) => async (dispatch: any) => {
 };
 
 // Second login step (FE-04): submit the TOTP code, then open the
-// session. On a first-login enrolment the same code confirms the
-// enrolment instead of answering a challenge.
+// session. Only reached by accounts that voluntarily enabled MFA.
 export const verifyMfa =
   (code: string, router: any) => async (dispatch: any, getState: any) => {
     try {
@@ -99,19 +80,12 @@ export const verifyMfa =
         );
         return;
       }
-      const session = mfa.enrolmentRequired
-        ? await verifyMfaEnrollmentAndOpenSession({
-            orgId: mfa.orgId,
-            accountId: mfa.accountId,
-            email: mfa.email,
-            code,
-          })
-        : await verifyMfaAndOpenSession({
-            orgId: mfa.orgId,
-            accountId: mfa.accountId,
-            email: mfa.email,
-            code,
-          });
+      const session = await verifyMfaAndOpenSession({
+        orgId: mfa.orgId,
+        accountId: mfa.accountId,
+        email: mfa.email,
+        code,
+      });
       dispatch(loginSuccess(session));
       router.push("/dashboard");
     } catch (error) {

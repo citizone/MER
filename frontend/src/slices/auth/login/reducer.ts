@@ -6,17 +6,14 @@ export const initialState = {
   loading: false,
   isUserLogout: false,
   errorMsg: false, // for error
-  // MER (FE-04): set when the account requires a TOTP MFA step before the
-  // session can be opened. Carries { orgId, accountId, email } plus, for a
-  // first-login owner/admin, enrolmentRequired and the one-time enrolment
-  // material ({ secret, otpauthUrl }) fetched right after login.
+  // MER (FE-04): set when the account voluntarily enabled MFA and a TOTP
+  // challenge is due before the session can be opened.
+  // Carries { orgId, accountId, email }.
   mfaRequired: false,
   mfa: null as null | {
     orgId: string;
     accountId: string;
     email: string;
-    enrolmentRequired?: boolean;
-    enrolment?: { secret: string; otpauthUrl: string } | null;
   },
 };
 

@@ -246,7 +246,7 @@ const AccountsView = () => {
                           {STATUS_LABEL[a.status]}
                         </Badge>
                       </td>
-                      <td>{a.mfaEnabled ? "Đã bật" : a.mfaRequired ? "Bắt buộc" : "—"}</td>
+                      <td>{a.mfaEnabled ? "Đã bật" : "—"}</td>
                       <td>
                         <Button
                           size="sm"

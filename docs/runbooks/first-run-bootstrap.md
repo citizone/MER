@@ -93,9 +93,9 @@ docker compose -f compose.yaml -f compose.prod.yaml up -d --build frontend
 - Đổi mật khẩu admin về sau: dùng chức năng đổi mật khẩu trong admin
   (user-accounts); mật khẩu mới được persist vào database, không cần
   sửa `BOOTSTRAP_ADMIN_PASSWORD`.
-- Vai trò owner bắt buộc enrol MFA (TOTP) trước khi hệ thống cấp
-  phiên làm việc (USR-05/USR-06) — đây là hành vi theo thiết kế của
-  user-accounts, không phải lỗi của bootstrap.
+- MFA (TOTP) là tự nguyện: đăng nhập lần đầu chỉ cần email + mật
+  khẩu, không bị ép kích hoạt hai lớp. Muốn bật thì vào quản trị
+  người dùng (user-accounts) để enrol.
 
 ## Reset database về trống rồi tạo lại admin
 

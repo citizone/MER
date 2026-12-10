@@ -51,9 +51,9 @@ events are emitted into the platform audit trail (modules-audit-activity).
   scrypt-hashed credentials only.
 - **USR-05 — MFA (TOTP):** enrolment returns the secret once; the record
   stores only its SHA-256 hash. Verification accepts TOTP codes (±1 step
-  drift) or one-time recovery codes (consumed on use). Roles
-  `owner`/`admin` require MFA: sessions are refused with `MFA_REQUIRED`
-  until enrolment completes.
+  drift) or one-time recovery codes (consumed on use). Enrolment is
+  voluntary for every role and never blocks sign-in; only accounts
+  that enrolled face the TOTP challenge at login.
 - **USR-06 — Sessions & devices:** session registry per account,
   list/revoke one/revoke all, trusted-device flag.
 - **USR-07 — Role assignment:** roles resolve to platform permission

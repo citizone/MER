@@ -149,7 +149,9 @@ test("merging a duplicate keeps the primary identity and unions roles", () => {
 	assert.equal(closedDuplicate.mergedIntoId, primaryId);
 });
 
-test("MER_MFA_ENROLLMENT_REQUIRED=true: owner/admin must enrol MFA before sessions; TOTP and recovery codes verify correctly", () => {
+test("MFA enrolment is voluntary: no env or role can force it; TOTP and recovery codes verify correctly", () => {
+	// Regression: a leftover MER_MFA_ENROLLMENT_REQUIRED=true on the
+	// server must not bring back the forced first-login enrolment step.
 	process.env.MER_MFA_ENROLLMENT_REQUIRED = "true";
 	try {
 	const { service } = makeService();
@@ -160,10 +162,10 @@ test("MER_MFA_ENROLLMENT_REQUIRED=true: owner/admin must enrol MFA before sessio
 		"admin",
 		"owner-1",
 	);
-	assert.equal(assigned.mfaRequired, true);
-	assert.throws(
-		() => service.createSession(TENANT_A, accountId, { deviceLabel: "x" }),
-		hasCode("MFA_REQUIRED"),
+	assert.equal(assigned.mfaRequired, false);
+	assert.ok(
+		service.createSession(TENANT_A, accountId, { deviceLabel: "x" }).id,
+		"unenrolled admin opens a session with email + password only",
 	);
 
 	const { secret } = service.enrollMfa(TENANT_A, accountId);
@@ -210,8 +212,7 @@ test("MER_MFA_ENROLLMENT_REQUIRED=true: owner/admin must enrol MFA before sessio
 	}
 });
 
-test("default: unenrolled owner/admin may skip MFA enrolment and open a session", () => {
-	delete process.env.MER_MFA_ENROLLMENT_REQUIRED;
+test("unenrolled owner/admin signs in without any MFA step", () => {
 	const { service } = makeService();
 	const accountId = activeStaff(service);
 	const assigned = service.assignRole(

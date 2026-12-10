@@ -48,9 +48,6 @@ x-app: &app
     BOOTSTRAP_ADMIN_EMAIL: ${BOOTSTRAP_ADMIN_EMAIL:-}
     BOOTSTRAP_ADMIN_PASSWORD: ${BOOTSTRAP_ADMIN_PASSWORD:-}
     BOOTSTRAP_PACKAGE_TIER: ${BOOTSTRAP_PACKAGE_TIER:-}
-    # MFA enrolment optional by default (skip-able at first login);
-    # set MER_MFA_ENROLLMENT_REQUIRED=true in .env to force enrolment.
-    MER_MFA_ENROLLMENT_REQUIRED: ${MER_MFA_ENROLLMENT_REQUIRED:-false}
   depends_on:
     migrate: { condition: service_completed_successfully }
   logging: *default-logging

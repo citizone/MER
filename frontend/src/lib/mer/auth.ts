@@ -8,12 +8,9 @@ import { merApi, MerApiError } from "./api";
 //   base path   /orgs/:orgId/user-accounts            (API version 1)
 //   step 1      POST …/auth/verify-credentials        email + password
 //               → 401 uniform failure, 423 while locked; on success the
-//               account view plus the MFA state (enrolment pending /
-//               MFA enabled / no MFA)
-//   step 2a     enrolment pending (first login of an MFA role):
-//               POST …/:accountId/mfa/enroll          → { secret, otpauthUrl }
-//               POST …/:accountId/mfa/verify          body { code }
-//   step 2b     MFA enabled:
+//               account view plus whether MFA is enabled. Enrolment is
+//               voluntary and never blocks sign-in.
+//   step 2      MFA enabled (voluntarily enrolled earlier):
 //               POST …/:accountId/mfa/challenge       body { code }
 //               → { verified: boolean }
 //   step 3      POST …/:accountId/sessions            open the session
@@ -57,10 +54,8 @@ export interface MerSession {
 
 export type LoginResult =
   | {
+      // The account voluntarily enabled MFA: a TOTP challenge is due.
       mfaRequired: true;
-      // True when MFA enrolment is still pending (first login of an
-      // owner/admin): the MFA step must enrol before it can challenge.
-      enrolmentRequired: boolean;
       orgId: string;
       accountId: string;
       email: string;
@@ -182,20 +177,9 @@ export async function login(input: {
   if (!account) {
     throw invalidCredentials();
   }
-  if (verification.mfaRequired) {
-    // A role that requires MFA but has not enrolled yet.
-    return {
-      mfaRequired: true,
-      enrolmentRequired: true,
-      orgId,
-      accountId: account.id,
-      email: account.email,
-    };
-  }
   if (verification.mfaEnabled) {
     return {
       mfaRequired: true,
-      enrolmentRequired: false,
       orgId,
       accountId: account.id,
       email: account.email,
@@ -203,37 +187,6 @@ export async function login(input: {
   }
   const session = await openSession(orgId, account);
   return { mfaRequired: false, session };
-}
-
-export async function enrollMfa(
-  orgId: string,
-  accountId: string
-): Promise<{ secret: string; otpauthUrl: string }> {
-  return merApi
-    .post(`${accountsBase(orgId)}/${accountId}/mfa/enroll`, {})
-    .then(r => r.data);
-}
-
-export async function verifyMfaEnrollmentAndOpenSession(input: {
-  orgId: string;
-  accountId: string;
-  email: string;
-  code: string;
-}): Promise<MerSession> {
-  try {
-    await merApi
-      .post(`${accountsBase(input.orgId)}/${input.accountId}/mfa/verify`, {
-        code: input.code,
-      })
-      .then(r => r.data);
-  } catch {
-    throw invalidMfaCode();
-  }
-  return openSession(input.orgId, {
-    id: input.accountId,
-    email: input.email,
-    displayName: input.email,
-  });
 }
 
 export async function verifyMfaAndOpenSession(input: {
