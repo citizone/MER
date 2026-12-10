@@ -110,6 +110,7 @@ export const GROUP_FOLDERS: Readonly<Record<string, ModuleFolder>> = {
 	"media-publishing": "system",
 	"real-estate": "system",
 	"classifieds": "system",
+	"extension-sdk": "system",
 };
 
 export interface ModuleClassification {
@@ -649,6 +650,15 @@ export const MODULE_CATALOG: readonly ModuleClassification[] = [
 		tier: "industry",
 		packageTiers: ALL_PACKAGE_TIERS,
 		dependencies: ["platform-core", "site-builder", "content-cms", "headless-api", "website-packs"],
+		folder: "system",
+	},
+	{
+		slug: "extension-sdk",
+		name: "Extension SDK",
+		group: "H",
+		tier: "extended",
+		packageTiers: ALL_PACKAGE_TIERS,
+		dependencies: ["platform-core"],
 		folder: "system",
 	},
 ];

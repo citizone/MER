@@ -37,6 +37,7 @@ import {
     MediaPublishingModule,
     RealEstateModule,
     ClassifiedsModule,
+    ExtensionSdkModule,
     PlatformSeoModule,
     ProductPimModule,
     ProductSeoModule,
@@ -88,6 +89,7 @@ test("group folders match the catalog classification", () => {
             "classifieds",
             "content-cms",
             "customization-engine",
+            "extension-sdk",
             "growth-ai",
             "headless-api",
             "industry-packs",
@@ -254,6 +256,7 @@ test("group barrels export the module classes of their group", () => {
     assert.equal(systemGroup.MediaPublishingModule, MediaPublishingModule)
     assert.equal(systemGroup.RealEstateModule, RealEstateModule)
     assert.equal(systemGroup.ClassifiedsModule, ClassifiedsModule)
+    assert.equal(systemGroup.ExtensionSdkModule, ExtensionSdkModule)
     // Phase-2 Batch 13: platform-seo is exported by the system barrel.
     assert.equal(systemGroup.PlatformSeoModule, PlatformSeoModule)
     // Phase-2 Batch 16: growth-ai is exported by the system barrel.
@@ -4629,6 +4632,17 @@ export const ROUTE_INVENTORY: Record<string, RouteEntry[]> = {
         route("GET", "/orgs/:orgId/platform-core/history", "platform-core.read", "PLAT"),
         route("POST", "/orgs/:orgId/platform-core/enable", "platform-core.manage", "PLAT"),
         route("POST", "/orgs/:orgId/platform-core/modules/:slug/disable", "platform-core.manage", "PLAT"),
+        route("GET", "/orgs/:orgId/platform-core/lifecycle", "platform-core.read", "PLAT"),
+        route("POST", "/orgs/:orgId/platform-core/lifecycle/install", "platform-core.manage", "PLAT"),
+        route("POST", "/orgs/:orgId/platform-core/lifecycle/upgrade", "platform-core.manage", "PLAT"),
+        route("POST", "/orgs/:orgId/platform-core/lifecycle/uninstall", "platform-core.manage", "PLAT"),
+        route("POST", "/orgs/:orgId/platform-core/lifecycle/rollback", "platform-core.manage", "PLAT"),
+        route("GET", "/orgs/:orgId/platform-core/config/:slug", "platform-core.read", "PLAT"),
+        route("PUT", "/orgs/:orgId/platform-core/config/:slug", "platform-core.manage", "PLAT"),
+        route("GET", "/orgs/:orgId/platform-core/flags", "platform-core.read", "PLAT"),
+        route("POST", "/orgs/:orgId/platform-core/flags", "platform-core.manage", "PLAT"),
+        route("PUT", "/orgs/:orgId/platform-core/flags/:key", "platform-core.manage", "PLAT"),
+        route("GET", "/orgs/:orgId/platform-core/flags/:key/evaluate", "platform-core.read", "PLAT"),
     ],
     "site-builder": [
         route("GET", "/orgs/:orgId/site-builder/sites", "site-builder.read", "PLAT"),
@@ -4753,6 +4767,18 @@ export const ROUTE_INVENTORY: Record<string, RouteEntry[]> = {
         route("POST", "/orgs/:orgId/classifieds/posters/:posterId/block", "classifieds.manage", "PLAT"),
         route("POST", "/orgs/:orgId/classifieds/posters/:posterId/unblock", "classifieds.manage", "PLAT"),
         route("GET", "/orgs/:orgId/classifieds/posters/:posterId/block", "classifieds.read", "PLAT"),
+    ],
+    "extension-sdk": [
+        route("GET", "/orgs/:orgId/extension-sdk/policy", "extension-sdk.read", "PLAT"),
+        route("GET", "/orgs/:orgId/extension-sdk/hooks", "extension-sdk.read", "PLAT"),
+        route("POST", "/orgs/:orgId/extension-sdk/plugins", "extension-sdk.manage", "PLAT"),
+        route("GET", "/orgs/:orgId/extension-sdk/plugins", "extension-sdk.read", "PLAT"),
+        route("POST", "/orgs/:orgId/extension-sdk/plugins/:code/install", "extension-sdk.manage", "PLAT"),
+        route("POST", "/orgs/:orgId/extension-sdk/plugins/:code/uninstall", "extension-sdk.manage", "PLAT"),
+        route("POST", "/orgs/:orgId/extension-sdk/plugins/:code/disable", "extension-sdk.manage", "PLAT"),
+        route("POST", "/orgs/:orgId/extension-sdk/plugins/:code/enable", "extension-sdk.manage", "PLAT"),
+        route("GET", "/orgs/:orgId/extension-sdk/installed", "extension-sdk.read", "PLAT"),
+        route("GET", "/orgs/:orgId/extension-sdk/admin-extensions", "extension-sdk.read", "PLAT"),
     ],
 }
 test("route inventory covers every catalog module with the ARCH-18 minimum surface", () => {

@@ -80,3 +80,7 @@ export { ClassifiedsModule } from "./modules/classifieds/classifieds.module";
 export { CLASSIFIEDS_PERMISSION } from "./modules/classifieds/presentation/http/permission";
 export { ClassifiedsService } from "./modules/classifieds/application/classifieds.service";
 export { InMemoryClassifiedsStore } from "./modules/classifieds/application/classifieds-store";
+export { ExtensionSdkModule } from "./modules/extension-sdk/extension-sdk.module";
+export { EXTENSION_SDK_PERMISSION } from "./modules/extension-sdk/presentation/http/permission";
+export { ExtensionSdkService } from "./modules/extension-sdk/application/extension-sdk.service";
+export { InMemoryExtensionSdkStore } from "./modules/extension-sdk/application/extension-sdk-store";

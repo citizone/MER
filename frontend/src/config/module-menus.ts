@@ -4,8 +4,8 @@
 // DO NOT EDIT BY HAND. To change a label or a kind, edit the generator's
 // MODULE_META / RESOURCE_LABELS / RESOURCE_KIND tables and re-run it.
 //
-// One top-level menu per backend module (54 modules,
-// 1256 routes). Each submenu maps to a route under
+// One top-level menu per backend module (55 modules,
+// 1277 routes). Each submenu maps to a route under
 // /modules/<slug>/<segment> and lists the exact ARCH-03 endpoints the
 // screen consumes. kind: functions | settings | configuration | logs.
 // ─────────────────────────────────────────────────────────────────────────────
@@ -9097,7 +9097,7 @@ export const MODULE_MENUS: ModuleMenu[] = [
     "icon": "ri-apps-2-line",
     "group": "system",
     "apiBase": "/orgs/:orgId/platform-core",
-    "routeCount": 7,
+    "routeCount": 18,
     "submenus": [
       {
         "id": "modules",
@@ -9171,6 +9171,85 @@ export const MODULE_MENUS: ModuleMenu[] = [
             "method": "POST",
             "path": "/orgs/:orgId/platform-core/enable",
             "permission": "platform-core.manage"
+          }
+        ]
+      },
+      {
+        "id": "lifecycle",
+        "label": "lifecycle",
+        "kind": "functions",
+        "path": "/modules/platform-core/lifecycle",
+        "endpoints": [
+          {
+            "method": "GET",
+            "path": "/orgs/:orgId/platform-core/lifecycle",
+            "permission": "platform-core.read"
+          },
+          {
+            "method": "POST",
+            "path": "/orgs/:orgId/platform-core/lifecycle/install",
+            "permission": "platform-core.manage"
+          },
+          {
+            "method": "POST",
+            "path": "/orgs/:orgId/platform-core/lifecycle/upgrade",
+            "permission": "platform-core.manage"
+          },
+          {
+            "method": "POST",
+            "path": "/orgs/:orgId/platform-core/lifecycle/uninstall",
+            "permission": "platform-core.manage"
+          },
+          {
+            "method": "POST",
+            "path": "/orgs/:orgId/platform-core/lifecycle/rollback",
+            "permission": "platform-core.manage"
+          }
+        ]
+      },
+      {
+        "id": "config",
+        "label": "config",
+        "kind": "functions",
+        "path": "/modules/platform-core/config",
+        "endpoints": [
+          {
+            "method": "GET",
+            "path": "/orgs/:orgId/platform-core/config/:slug",
+            "permission": "platform-core.read"
+          },
+          {
+            "method": "PUT",
+            "path": "/orgs/:orgId/platform-core/config/:slug",
+            "permission": "platform-core.manage"
+          }
+        ]
+      },
+      {
+        "id": "flags",
+        "label": "flags",
+        "kind": "functions",
+        "path": "/modules/platform-core/flags",
+        "endpoints": [
+          {
+            "method": "GET",
+            "path": "/orgs/:orgId/platform-core/flags",
+            "permission": "platform-core.read"
+          },
+          {
+            "method": "POST",
+            "path": "/orgs/:orgId/platform-core/flags",
+            "permission": "platform-core.manage"
+          },
+          {
+            "method": "PUT",
+            "path": "/orgs/:orgId/platform-core/flags/:key",
+            "permission": "platform-core.manage"
+          },
+          {
+            "method": "GET",
+            "path": "/orgs/:orgId/platform-core/flags/:key/evaluate",
+            "permission": "platform-core.read"
           }
         ]
       }
@@ -10031,6 +10110,106 @@ export const MODULE_MENUS: ModuleMenu[] = [
             "method": "GET",
             "path": "/orgs/:orgId/classifieds/posters/:posterId/block",
             "permission": "classifieds.read"
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "slug": "extension-sdk",
+    "title": "extension-sdk",
+    "icon": "ri-apps-2-line",
+    "group": "system",
+    "apiBase": "/orgs/:orgId/extension-sdk",
+    "routeCount": 10,
+    "submenus": [
+      {
+        "id": "policy",
+        "label": "Chính sách bảo hành",
+        "kind": "functions",
+        "path": "/modules/extension-sdk/policy",
+        "endpoints": [
+          {
+            "method": "GET",
+            "path": "/orgs/:orgId/extension-sdk/policy",
+            "permission": "extension-sdk.read"
+          }
+        ]
+      },
+      {
+        "id": "hooks",
+        "label": "hooks",
+        "kind": "functions",
+        "path": "/modules/extension-sdk/hooks",
+        "endpoints": [
+          {
+            "method": "GET",
+            "path": "/orgs/:orgId/extension-sdk/hooks",
+            "permission": "extension-sdk.read"
+          }
+        ]
+      },
+      {
+        "id": "plugins",
+        "label": "plugins",
+        "kind": "functions",
+        "path": "/modules/extension-sdk/plugins",
+        "endpoints": [
+          {
+            "method": "POST",
+            "path": "/orgs/:orgId/extension-sdk/plugins",
+            "permission": "extension-sdk.manage"
+          },
+          {
+            "method": "GET",
+            "path": "/orgs/:orgId/extension-sdk/plugins",
+            "permission": "extension-sdk.read"
+          },
+          {
+            "method": "POST",
+            "path": "/orgs/:orgId/extension-sdk/plugins/:code/install",
+            "permission": "extension-sdk.manage"
+          },
+          {
+            "method": "POST",
+            "path": "/orgs/:orgId/extension-sdk/plugins/:code/uninstall",
+            "permission": "extension-sdk.manage"
+          },
+          {
+            "method": "POST",
+            "path": "/orgs/:orgId/extension-sdk/plugins/:code/disable",
+            "permission": "extension-sdk.manage"
+          },
+          {
+            "method": "POST",
+            "path": "/orgs/:orgId/extension-sdk/plugins/:code/enable",
+            "permission": "extension-sdk.manage"
+          }
+        ]
+      },
+      {
+        "id": "installed",
+        "label": "installed",
+        "kind": "functions",
+        "path": "/modules/extension-sdk/installed",
+        "endpoints": [
+          {
+            "method": "GET",
+            "path": "/orgs/:orgId/extension-sdk/installed",
+            "permission": "extension-sdk.read"
+          }
+        ]
+      },
+      {
+        "id": "admin-extensions",
+        "label": "admin-extensions",
+        "kind": "functions",
+        "path": "/modules/extension-sdk/admin-extensions",
+        "endpoints": [
+          {
+            "method": "GET",
+            "path": "/orgs/:orgId/extension-sdk/admin-extensions",
+            "permission": "extension-sdk.read"
           }
         ]
       }

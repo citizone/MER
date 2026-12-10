@@ -6,6 +6,8 @@ import {
 	Param,
 	ParseUUIDPipe,
 	Post,
+	Put,
+	Query,
 	SetMetadata,
 } from "@nestjs/common";
 import { ApiError } from "@mer/backend-platform";
@@ -21,6 +23,29 @@ interface ResolveBody {
 interface EnableBody extends ResolveBody {
 	actorId?: string;
 	reason?: string;
+}
+
+interface LifecycleBody {
+	slug?: unknown;
+	version?: unknown;
+	migrations?: unknown;
+	seeders?: unknown;
+	actorId?: string;
+	reason?: string;
+}
+
+interface ConfigBody {
+	values?: unknown;
+	actorId?: string;
+}
+
+interface FlagBody {
+	key?: unknown;
+	description?: unknown;
+	defaultEnabled?: unknown;
+	rolloutPercent?: unknown;
+	tenantOverrides?: unknown;
+	actorId?: string;
 }
 
 const PACKAGE_TIERS: readonly string[] = [
@@ -43,7 +68,8 @@ function parseModules(body: ResolveBody | undefined): string[] {
 					{
 						field: "modules",
 						code: "REQUIRED",
-						message: "modules là bắt buộc và phải là mảng không rỗng",
+						message:
+							"modules là bắt buộc và phải là mảng không rỗng",
 					},
 				],
 			},
@@ -71,7 +97,9 @@ function parseModules(body: ResolveBody | undefined): string[] {
 	return (raw as string[]).map((slug) => slug.trim());
 }
 
-function parsePackageTier(body: ResolveBody | undefined): PackageTier | undefined {
+function parsePackageTier(
+	body: ResolveBody | undefined,
+): PackageTier | undefined {
 	if (body?.packageTier === undefined) return undefined;
 	if (
 		typeof body.packageTier !== "string" ||
@@ -95,10 +123,49 @@ function parsePackageTier(body: ResolveBody | undefined): PackageTier | undefine
 	return body.packageTier as PackageTier;
 }
 
+function parseStepNames(
+	body: LifecycleBody | undefined,
+	field: "migrations" | "seeders",
+): string[] | undefined {
+	const raw = body?.[field];
+	if (raw === undefined) return undefined;
+	if (
+		!Array.isArray(raw) ||
+		raw.some((entry) => typeof entry !== "string" || !entry.trim())
+	) {
+		throw new ApiError(
+			"VALIDATION_FAILED",
+			`${field} phải là mảng tên bước không rỗng`,
+			400,
+			{
+				fields: [
+					{
+						field,
+						code: "INVALID_TYPE",
+						message: `${field} phải là mảng tên bước không rỗng`,
+					},
+				],
+			},
+		);
+	}
+	return (raw as string[]).map((name) => name.trim());
+}
+
+function lifecycleOptions(body: LifecycleBody | undefined) {
+	return {
+		version: typeof body?.version === "string" ? body.version : undefined,
+		migrations: parseStepNames(body, "migrations"),
+		seeders: parseStepNames(body, "seeders"),
+		actorId: body?.actorId,
+		reason: body?.reason,
+	};
+}
+
 /**
- * MER Platform Core API (PLAT-02..04): the module registry, dry-run
- * dependency resolution, and per-site enable/disable. Org-scoped:
- * the org is the site whose module set is being managed.
+ * MER Platform Core API (PLAT-02..07): the module registry, dry-run
+ * dependency resolution, per-site enable/disable, module lifecycle,
+ * config schema values and feature flags. Org-scoped: the org is the
+ * site whose module set is being managed.
  */
 @Controller({ path: "orgs/:orgId/platform-core", version: "1" })
 export class PlatformCoreController {
@@ -131,9 +198,7 @@ export class PlatformCoreController {
 
 	@Get("site-modules")
 	@SetMetadata(PLATFORM_CORE_PERMISSION, "platform-core.read")
-	async listSiteModules(
-		@Param("orgId", new ParseUUIDPipe()) orgId: string,
-	) {
+	async listSiteModules(@Param("orgId", new ParseUUIDPipe()) orgId: string) {
 		return { data: this.core.listSiteModules(orgId) };
 	}
 
@@ -171,5 +236,151 @@ export class PlatformCoreController {
 				reason: body?.reason,
 			}),
 		};
+	}
+
+	@Get("lifecycle")
+	@SetMetadata(PLATFORM_CORE_PERMISSION, "platform-core.read")
+	async listLifecycle(@Param("orgId", new ParseUUIDPipe()) orgId: string) {
+		return { data: this.core.listLifecycle(orgId) };
+	}
+
+	@Post("lifecycle/install")
+	@SetMetadata(PLATFORM_CORE_PERMISSION, "platform-core.manage")
+	async installModule(
+		@Param("orgId", new ParseUUIDPipe()) orgId: string,
+		@Body() body: LifecycleBody,
+	) {
+		return {
+			data: this.core.installModule(
+				orgId,
+				typeof body?.slug === "string" ? body.slug : "",
+				lifecycleOptions(body),
+			),
+		};
+	}
+
+	@Post("lifecycle/upgrade")
+	@SetMetadata(PLATFORM_CORE_PERMISSION, "platform-core.manage")
+	async upgradeModule(
+		@Param("orgId", new ParseUUIDPipe()) orgId: string,
+		@Body() body: LifecycleBody,
+	) {
+		return {
+			data: this.core.upgradeModule(
+				orgId,
+				typeof body?.slug === "string" ? body.slug : "",
+				lifecycleOptions(body),
+			),
+		};
+	}
+
+	@Post("lifecycle/uninstall")
+	@SetMetadata(PLATFORM_CORE_PERMISSION, "platform-core.manage")
+	async uninstallModule(
+		@Param("orgId", new ParseUUIDPipe()) orgId: string,
+		@Body() body: LifecycleBody,
+	) {
+		return {
+			data: this.core.uninstallModule(
+				orgId,
+				typeof body?.slug === "string" ? body.slug : "",
+				{ actorId: body?.actorId, reason: body?.reason },
+			),
+		};
+	}
+
+	@Post("lifecycle/rollback")
+	@SetMetadata(PLATFORM_CORE_PERMISSION, "platform-core.manage")
+	async rollbackModule(
+		@Param("orgId", new ParseUUIDPipe()) orgId: string,
+		@Body() body: LifecycleBody,
+	) {
+		return {
+			data: this.core.rollbackModule(
+				orgId,
+				typeof body?.slug === "string" ? body.slug : "",
+				{ actorId: body?.actorId, reason: body?.reason },
+			),
+		};
+	}
+
+	@Get("config/:slug")
+	@SetMetadata(PLATFORM_CORE_PERMISSION, "platform-core.read")
+	async getConfig(
+		@Param("orgId", new ParseUUIDPipe()) orgId: string,
+		@Param("slug") slug: string,
+		@Query("packageTier") packageTier?: string,
+	) {
+		return {
+			data: this.core.getConfig(
+				orgId,
+				slug,
+				parsePackageTier({ packageTier }),
+			),
+		};
+	}
+
+	@Put("config/:slug")
+	@SetMetadata(PLATFORM_CORE_PERMISSION, "platform-core.manage")
+	async setConfig(
+		@Param("orgId", new ParseUUIDPipe()) orgId: string,
+		@Param("slug") slug: string,
+		@Body() body: ConfigBody,
+	) {
+		return {
+			data: this.core.setConfig(
+				orgId,
+				slug,
+				(body?.values ??
+					Object.fromEntries(
+						Object.entries(body ?? {}).filter(
+							([key]) => key !== "actorId",
+						),
+					)) as Record<string, unknown>,
+				{ actorId: body?.actorId },
+			),
+		};
+	}
+
+	@Get("flags")
+	@SetMetadata(PLATFORM_CORE_PERMISSION, "platform-core.read")
+	async listFlags(@Param("orgId", new ParseUUIDPipe()) orgId: string) {
+		return { data: this.core.listFlags(orgId) };
+	}
+
+	@Post("flags")
+	@SetMetadata(PLATFORM_CORE_PERMISSION, "platform-core.manage")
+	async createFlag(
+		@Param("orgId", new ParseUUIDPipe()) _orgId: string,
+		@Body() body: FlagBody,
+	) {
+		return {
+			data: this.core.createFlag(body as never, {
+				actorId: body?.actorId,
+			}),
+		};
+	}
+
+	@Put("flags/:key")
+	@SetMetadata(PLATFORM_CORE_PERMISSION, "platform-core.manage")
+	async updateFlag(
+		@Param("orgId", new ParseUUIDPipe()) _orgId: string,
+		@Param("key") key: string,
+		@Body() body: FlagBody,
+	) {
+		return {
+			data: this.core.updateFlag(key, body as never, {
+				actorId: body?.actorId,
+			}),
+		};
+	}
+
+	@Get("flags/:key/evaluate")
+	@SetMetadata(PLATFORM_CORE_PERMISSION, "platform-core.read")
+	async evaluateFlag(
+		@Param("orgId", new ParseUUIDPipe()) orgId: string,
+		@Param("key") key: string,
+	) {
+		return { data: this.core.evaluateFlag(orgId, key) };
 	}
 }
