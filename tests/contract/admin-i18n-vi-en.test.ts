@@ -38,8 +38,8 @@ test("i18n: default language is Vietnamese, stored legacy codes migrate", () => 
 
 test("menus: no raw slug labels or module titles", () => {
 	const menus = readFileSync("frontend/src/config/module-menus.ts", "utf8");
-	const labels = [...menus.matchAll(/"label": "([^"]+)"/g)].map((m) => m[1]);
-	const titles = [...menus.matchAll(/"title": "([^"]+)"/g)].map((m) => m[1]);
+	const labels = [...menus.matchAll(/"label": "([^"]+)"/g)].map((m) => m[1] ?? "");
+	const titles = [...menus.matchAll(/"title": "([^"]+)"/g)].map((m) => m[1] ?? "");
 	assert.ok(labels.length > 0 && titles.length > 0);
 	const slugLike = /^[a-z0-9]+(-[a-z0-9]+)+$/;
 	assert.deepEqual(

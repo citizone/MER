@@ -512,6 +512,16 @@ export class UserAccountsController {
 		};
 	}
 
+	@Post(":accountId/mfa/disable")
+	@SetMetadata(USER_ACCOUNTS_PERMISSION, "user-accounts.manage")
+	async disableMfa(
+		@Param("orgId", new ParseUUIDPipe()) orgId: string,
+		@Param("accountId", new ParseUUIDPipe()) accountId: string,
+		@Body() body: { code: string },
+	) {
+		return { data: this.accounts.disableMfa(orgId, accountId, body?.code) };
+	}
+
 	// ── CORE/USR-UP26 ─────────────────────────────────────────────────
 
 	@Get("role-templates")
