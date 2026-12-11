@@ -1,6 +1,8 @@
 "use client";
 
 import React, { useCallback, useEffect, useMemo, useState } from "react";
+import { useTranslation } from "react-i18next";
+import type { TFunction } from "i18next";
 import {
   Button,
   Card,
@@ -81,7 +83,7 @@ import {
 } from "@/components/mer/shared/CrudToast";
 
 // ─────────────────────────────────────────────────────────────────────────────
-// POS — Bán hàng tại quầy (sprint 2 professionalization).
+// POS — point of sale (sprint 2 professionalization).
 // Velzon views via the shared CRUD components: per-module dashboard
 // (KPI cards + revenue/orders chart from real orders), list tables with
 // auto-search (debounced, server-side) newest-first, detail panels and
@@ -91,30 +93,18 @@ import {
 // mutations run through the same backend pipeline as the terminal.
 // ─────────────────────────────────────────────────────────────────────────────
 
-function useLang() {
-  const [lang] = useState(() =>
-    typeof window !== "undefined" &&
-    window.localStorage.getItem("I18N_LANGUAGE") === "en"
-      ? "en"
-      : "vi"
-  );
-  return useCallback(
-    (vi: string, en: string) => (lang === "en" ? en : vi),
-    [lang]
-  );
-}
-type L = ReturnType<typeof useLang>;
-
 function useDebounced(value: string, ms = 350): string {
   const [debounced, setDebounced] = useState(value);
   useEffect(() => {
-    const t = setTimeout(() => setDebounced(value.trim()), ms);
+    const t = setTimeout(
+      () => setDebounced(value.trim().replace(/\s+/g, " ")),
+      ms
+    );
     return () => clearTimeout(t);
   }, [value, ms]);
   return debounced;
 }
 
-const PAGE_TITLE = "POS — Bán hàng tại quầy";
 const shortId = (id?: string) => (id ? `${id.slice(0, 8)}…` : "—");
 
 // ── Velzon KPI card (dashboard pattern) ────────────────────────────────────
@@ -168,28 +158,23 @@ const sanitizeDecimal = (v: string) => {
 };
 
 function numError(
-  L: L,
+  t: TFunction,
   value: string,
   opts: { required?: boolean; min?: number; max?: number } = {}
 ): string | null {
-  if (value.trim() === "")
-    return opts.required
-      ? L("Vui lòng nhập giá trị.", "Value is required.")
-      : null;
+  if (value.trim().replace(/\s+/g, " ") === "")
+    return opts.required ? t("mer.pos.valueIsRequired") : null;
   const n = Number(value);
-  if (Number.isNaN(n)) return L("Phải là một số.", "Must be a number.");
+  if (Number.isNaN(n)) return t("mer.pos.mustBeANumber");
   if (opts.min !== undefined && n < opts.min)
-    return L(
-      `Không được nhỏ hơn ${opts.min}.`,
-      `Must be at least ${opts.min}.`
-    );
+    return t("mer.pos.mustBeAtLeast", { v1: opts.min });
   if (opts.max !== undefined && n > opts.max)
-    return L(`Không được lớn hơn ${opts.max}.`, `Must be at most ${opts.max}.`);
+    return t("mer.pos.mustBeAtMost", { v1: opts.max });
   return null;
 }
-const reqError = (L: L, value: string) =>
-  value.trim() === ""
-    ? L("Vui lòng nhập thông tin này.", "This field is required.")
+const reqError = (t: TFunction, value: string) =>
+  value.trim().replace(/\s+/g, " ") === ""
+    ? t("mer.pos.thisFieldIsRequired")
     : null;
 
 interface FieldProps {
@@ -297,7 +282,7 @@ function SelectField(
 
 /** Velzon form modal shell; the caller owns fields + live validation. */
 function LiveModal({
-  L,
+  t,
   isOpen,
   title,
   submitLabel,
@@ -308,7 +293,7 @@ function LiveModal({
   size = "lg",
   children,
 }: {
-  L: L;
+  t: TFunction;
   isOpen: boolean;
   title: string;
   submitLabel: string;
@@ -339,7 +324,7 @@ function LiveModal({
         </ModalBody>
         <ModalFooter>
           <Button color="light" onClick={onClose} disabled={busy}>
-            {L("Hủy", "Cancel")}
+            {t("mer.pos.cancel")}
           </Button>
           <Button color="primary" type="submit" disabled={busy || !canSubmit}>
             {busy ? <Spinner size="sm" /> : submitLabel}
@@ -352,44 +337,44 @@ function LiveModal({
 
 // ── Shared labels ───────────────────────────────────────────────────────────
 const orderStatus = (
-  L: L
+  t: TFunction
 ): Record<PosOrder["status"], { label: string; color: CrudBadgeColor }> => ({
-  completed: { label: L("Hoàn tất", "Completed"), color: "success" },
+  completed: { label: t("mer.pos.completed"), color: "success" },
   "partially-returned": {
-    label: L("Trả một phần", "Partially returned"),
+    label: t("mer.pos.partiallyReturned"),
     color: "warning",
   },
   returned: {
-    label: L("Đã trả toàn bộ", "Fully returned"),
+    label: t("mer.pos.fullyReturned"),
     color: "secondary",
   },
 });
-const paymentLabel = (L: L, method: string) =>
+const paymentLabel = (t: TFunction, method: string) =>
   method === "cash"
-    ? L("Tiền mặt", "Cash")
+    ? t("mer.pos.cash")
     : method === "bank-transfer"
-      ? L("Chuyển khoản", "Bank transfer")
+      ? t("mer.pos.bankTransfer")
       : method === "card"
-        ? L("Thẻ", "Card")
+        ? t("mer.pos.card")
         : method;
-const paymentOptions = (L: L) => [
-  { value: "cash", label: L("Tiền mặt", "Cash") },
-  { value: "bank-transfer", label: L("Chuyển khoản", "Bank transfer") },
-  { value: "card", label: L("Thẻ", "Card") },
+const paymentOptions = (t: TFunction) => [
+  { value: "cash", label: t("mer.pos.cash") },
+  { value: "bank-transfer", label: t("mer.pos.bankTransfer") },
+  { value: "card", label: t("mer.pos.card") },
 ];
 
-function OrderLinesTable({ L, order }: { L: L; order: PosOrder }) {
+function OrderLinesTable({ t, order }: { t: TFunction; order: PosOrder }) {
   return (
     <div className="table-responsive">
       <Table className="align-middle table-nowrap mb-0" hover>
         <thead className="table-light text-muted">
           <tr>
             <th>SKU</th>
-            <th>{L("Tên hàng", "Item")}</th>
-            <th className="text-end">{L("SL", "Qty")}</th>
-            <th className="text-end">{L("Đơn giá", "Unit price")}</th>
-            <th className="text-end">{L("Giảm", "Discount")}</th>
-            <th className="text-end">{L("Thành tiền", "Amount")}</th>
+            <th>{t("mer.pos.item")}</th>
+            <th className="text-end">{t("mer.pos.qty")}</th>
+            <th className="text-end">{t("mer.pos.unitPrice")}</th>
+            <th className="text-end">{t("mer.pos.discount")}</th>
+            <th className="text-end">{t("mer.pos.amount")}</th>
           </tr>
         </thead>
         <tbody>
@@ -403,8 +388,8 @@ function OrderLinesTable({ L, order }: { L: L; order: PosOrder }) {
                   <span className="ms-2">
                     <StatusBadge color="info">
                       {line.lineType === "agency-collection"
-                        ? L("Thu hộ", "Agency collection")
-                        : L("Dịch vụ số", "Digital service")}
+                        ? t("mer.pos.agencyCollection")
+                        : t("mer.pos.digitalService")}
                     </StatusBadge>
                   </span>
                 )}
@@ -425,11 +410,11 @@ function OrderLinesTable({ L, order }: { L: L; order: PosOrder }) {
 // ── Module dashboard (on the orders screen): KPI + daily chart from
 // the most recent 100 real orders, open shifts and pending builds. ────────
 function PosDashboard({
-  L,
+  t,
   orgId,
   refreshKey,
 }: {
-  L: L;
+  t: TFunction;
   orgId: string;
   refreshKey: number;
 }) {
@@ -507,7 +492,7 @@ function PosDashboard({
         },
         yaxis: [
           {
-            title: { text: L("Doanh thu (₫)", "Revenue (₫)") },
+            title: { text: t("mer.pos.revenue") },
             labels: {
               formatter: (v: number) =>
                 Math.abs(v) >= 1_000_000
@@ -517,7 +502,7 @@ function PosDashboard({
           },
           {
             opposite: true,
-            title: { text: L("Đơn hàng", "Orders") },
+            title: { text: t("mer.pos.orders") },
             labels: {
               formatter: (v: number) => Math.round(v).toLocaleString("vi-VN"),
             },
@@ -537,67 +522,63 @@ function PosDashboard({
             { formatter: (y: number) => (y === undefined ? y : fmtVnd(y)) },
             {
               formatter: (y: number) =>
-                y === undefined ? y : `${Math.round(y)} ${L("đơn", "orders")}`,
+                y === undefined
+                  ? y
+                  : `${Math.round(y)} ${t("mer.pos.orders2")}`,
             },
           ],
         },
       } as any,
       series: [
         {
-          name: L("Doanh thu", "Revenue"),
+          name: t("mer.pos.revenue2"),
           type: "bar",
           data: days.map(d => d.revenue),
         },
         {
-          name: L("Đơn hàng", "Orders"),
+          name: t("mer.pos.orders"),
           type: "line",
           data: days.map(d => d.orders),
         },
       ],
     };
-  }, [orders, L]);
+  }, [orders, t]);
 
   return (
     <React.Fragment>
       <Row>
         <Col xl={3} md={6}>
           <KpiCard
-            label={L("Tổng đơn POS", "Total POS orders")}
+            label={t("mer.pos.totalPosOrders")}
             value={fmtNum(totalOrders)}
-            sub={L("Toàn bộ thời gian", "All time")}
+            sub={t("mer.pos.allTime")}
             icon="ri-shopping-basket-2-line"
             color="primary"
           />
         </Col>
         <Col xl={3} md={6}>
           <KpiCard
-            label={L(
-              "Doanh thu (100 đơn gần nhất)",
-              "Revenue (latest 100 orders)"
-            )}
+            label={t("mer.pos.revenueLatest100Orders")}
             value={fmtVnd(revenue)}
-            sub={`${L("Trung bình", "Average")} ${fmtVnd(avg)}/${L("đơn", "order")}`}
+            sub={`${t("mer.pos.average")} ${fmtVnd(avg)}/${t("mer.pos.order")}`}
             icon="ri-money-dollar-circle-line"
             color="success"
           />
         </Col>
         <Col xl={3} md={6}>
           <KpiCard
-            label={L("Ca đang mở", "Open shifts")}
+            label={t("mer.pos.openShifts")}
             value={fmtNum(openShifts)}
-            sub={L("Thu ngân đang bán hàng", "Cashiers currently selling")}
+            sub={t("mer.pos.cashiersCurrentlySelling")}
             icon="ri-time-line"
             color="info"
           />
         </Col>
         <Col xl={3} md={6}>
           <KpiCard
-            label={L(
-              "Đơn lắp ráp đang giữ linh kiện",
-              "Build orders reserving parts"
-            )}
+            label={t("mer.pos.buildOrdersReservingParts")}
             value={fmtNum(reservedBuilds)}
-            sub={`${fmtNum(buyBacks)} ${L("phiếu mua lại đã ghi", "buy-backs recorded")}`}
+            sub={`${fmtNum(buyBacks)} ${t("mer.pos.buyBacksRecorded")}`}
             icon="ri-tools-line"
             color="warning"
           />
@@ -606,16 +587,10 @@ function PosDashboard({
       <Card>
         <CardBody>
           <h5 className="card-title mb-0">
-            {L(
-              "Doanh thu & đơn hàng 14 ngày gần nhất",
-              "Revenue & orders, last 14 days"
-            )}
+            {t("mer.pos.revenueOrdersLast14Days")}
           </h5>
           <p className="text-muted fs-12 mb-2">
-            {L(
-              "Tính từ 100 đơn gần nhất trong hệ thống.",
-              "Computed from the latest 100 orders in the system."
-            )}
+            {t("mer.pos.computedFromTheLatest100OrdersIn")}
           </p>
           <div dir="ltr">
             <ReactApexChart
@@ -647,12 +622,12 @@ const emptyLine = (): SaleLine => ({
 });
 
 function SaleLinesEditor({
-  L,
+  t,
   lines,
   setLines,
   submitted,
 }: {
-  L: L;
+  t: TFunction;
   lines: SaleLine[];
   setLines: (l: SaleLine[]) => void;
   submitted: boolean;
@@ -663,7 +638,7 @@ function SaleLinesEditor({
     <Col md={12}>
       <div className="d-flex align-items-center mb-2">
         <Label className="mb-0 flex-grow-1">
-          {L("Dòng hàng", "Items")} <span className="text-danger">*</span>
+          {t("mer.pos.items")} <span className="text-danger">*</span>
         </Label>
         <Button
           size="sm"
@@ -671,7 +646,7 @@ function SaleLinesEditor({
           onClick={() => setLines([...lines, emptyLine()])}
         >
           <i className="ri-add-line align-bottom me-1"></i>
-          {L("Thêm dòng", "Add item")}
+          {t("mer.pos.addItem")}
         </Button>
       </div>
       {lines.map((line, i) => {
@@ -686,45 +661,42 @@ function SaleLinesEditor({
               required
               value={line.sku}
               onChange={v => update(i, { sku: v })}
-              error={reqError(L, line.sku)}
+              error={reqError(t, line.sku)}
               showError={submitted}
             />
             <NumField
-              label={L("Số lượng", "Quantity")}
+              label={t("mer.pos.quantity")}
               col={2}
               required
               value={line.quantity}
               onChange={v => update(i, { quantity: v })}
-              error={numError(L, line.quantity, { required: true, min: 1 })}
+              error={numError(t, line.quantity, { required: true, min: 1 })}
               showError={submitted || line.quantity !== ""}
             />
             <NumField
-              label={L("Đơn giá (VND)", "Unit price (VND)")}
+              label={t("mer.pos.unitPriceVnd")}
               col={3}
               required
               value={line.unitPrice}
               onChange={v => update(i, { unitPrice: v })}
-              error={numError(L, line.unitPrice, { required: true, min: 0 })}
+              error={numError(t, line.unitPrice, { required: true, min: 0 })}
               showError={submitted}
             />
             <NumField
-              label={L("Giảm giá (VND)", "Discount (VND)")}
+              label={t("mer.pos.discountVnd")}
               col={2}
               value={line.discountAmount}
               onChange={v => update(i, { discountAmount: v })}
               error={
                 lineTotal < 0
-                  ? L(
-                      "Giảm giá vượt thành tiền.",
-                      "Discount exceeds line amount."
-                    )
-                  : numError(L, line.discountAmount, { min: 0 })
+                  ? t("mer.pos.discountExceedsLineAmount")
+                  : numError(t, line.discountAmount, { min: 0 })
               }
               showError={submitted || line.discountAmount !== ""}
             />
             <Col md={2}>
               <FormGroup className="mb-3">
-                <Label>{L("Thành tiền", "Amount")}</Label>
+                <Label>{t("mer.pos.amount")}</Label>
                 <div
                   className="d-flex align-items-center gap-2"
                   style={{ minHeight: 38 }}
@@ -737,7 +709,7 @@ function SaleLinesEditor({
                       size="sm"
                       color="light"
                       className="text-danger"
-                      aria-label={L("Xóa dòng", "Remove item")}
+                      aria-label={t("mer.pos.removeItem")}
                       onClick={() =>
                         setLines(lines.filter((_, idx) => idx !== i))
                       }
@@ -773,7 +745,7 @@ const toSaleLines = (lines: SaleLine[]) =>
   }));
 
 function OrdersSection() {
-  const L = useLang();
+  const { t } = useTranslation();
   const orgId = useOrgId(posOrgId);
   const [search, setSearch] = useState("");
   const debouncedSearch = useDebounced(search);
@@ -800,16 +772,9 @@ function OrdersSection() {
       20
     )
       .then(setResult)
-      .catch(e =>
-        setError(
-          errText(
-            e,
-            L("Không tải được danh sách đơn POS.", "Could not load POS orders.")
-          )
-        )
-      )
+      .catch(e => setError(errText(e, t("mer.pos.couldNotLoadPosOrders"))))
       .finally(() => setLoading(false));
-  }, [orgId, debouncedSearch, status, page, L]);
+  }, [orgId, debouncedSearch, status, page, t]);
   useEffect(load, [load]);
 
   const openDetail = useCallback(
@@ -829,15 +794,10 @@ function OrdersSection() {
           setDisplay(disp);
         })
         .catch(e =>
-          setDetailError(
-            errText(
-              e,
-              L("Không tải được chi tiết đơn.", "Could not load order detail.")
-            )
-          )
+          setDetailError(errText(e, t("mer.pos.couldNotLoadOrderDetail")))
         );
     },
-    [orgId, L]
+    [orgId, t]
   );
 
   // Checkout modal
@@ -866,7 +826,7 @@ function OrdersSection() {
   const checkoutValid =
     shiftId !== "" &&
     warehouseId.trim() !== "" &&
-    !numError(L, vatPercent, { required: true, min: 0, max: 100 }) &&
+    !numError(t, vatPercent, { required: true, min: 0, max: 100 }) &&
     saleLinesValid(lines);
   const submitCheckout = async () => {
     setSubmitted(true);
@@ -881,16 +841,13 @@ function OrdersSection() {
         paymentMethod: payment,
         vatRate: Number(vatPercent) / 100,
       });
-      notifySuccess(L("Đã tạo đơn bán tại quầy.", "POS order created."));
+      notifySuccess(t("mer.pos.posOrderCreated"));
       setCheckoutOpen(false);
       setRefreshKey(k => k + 1);
       load();
       if (order?.id) openDetail(order.id);
     } catch (e) {
-      notifyError(
-        e,
-        L("Không tạo được đơn bán.", "Could not create the order.")
-      );
+      notifyError(e, t("mer.pos.couldNotCreateTheOrder"));
     } finally {
       setBusy(false);
     }
@@ -948,21 +905,13 @@ function OrdersSection() {
         lines: pickedReturnLines(),
         reason: reason.trim(),
       });
-      notifySuccess(
-        L(
-          "Đã ghi phiếu trả hàng và hoàn tiền.",
-          "Return recorded and refunded."
-        )
-      );
+      notifySuccess(t("mer.pos.returnRecordedAndRefunded"));
       setReturnOpen(false);
       setRefreshKey(k => k + 1);
       load();
       openDetail(receipt.order.id);
     } catch (e) {
-      notifyError(
-        e,
-        L("Không ghi được phiếu trả hàng.", "Could not record the return.")
-      );
+      notifyError(e, t("mer.pos.couldNotRecordTheReturn"));
     } finally {
       setBusy(false);
     }
@@ -977,16 +926,13 @@ function OrdersSection() {
         newLines: toSaleLines(newLines),
         reason: reason.trim(),
       });
-      notifySuccess(L("Đã ghi phiếu đổi hàng.", "Exchange recorded."));
+      notifySuccess(t("mer.pos.exchangeRecorded"));
       setExchangeOpen(false);
       setRefreshKey(k => k + 1);
       load();
       openDetail(receipt.order.id);
     } catch (e) {
-      notifyError(
-        e,
-        L("Không ghi được phiếu đổi hàng.", "Could not record the exchange.")
-      );
+      notifyError(e, t("mer.pos.couldNotRecordTheExchange"));
     } finally {
       setBusy(false);
     }
@@ -998,26 +944,29 @@ function OrdersSection() {
     return (
       <NumField
         key={line.sku}
-        label={`${line.sku}${line.name ? ` — ${line.name}` : ""} (${L("còn trả được", "returnable")}: ${remaining})`}
+        label={`${line.sku}${line.name ? ` — ${line.name}` : ""} (${t("mer.pos.returnable")}: ${remaining})`}
         col={6}
         value={value}
         placeholder="0"
         onChange={v => setReturnQty(prev => ({ ...prev, [line.sku]: v }))}
-        error={numError(L, value, { min: 0, max: Math.max(0, remaining) })}
+        error={numError(t, value, { min: 0, max: Math.max(0, remaining) })}
         showError={actionSubmitted || value !== ""}
       />
     );
   });
 
-  const statuses = orderStatus(L);
+  const statuses = orderStatus(t);
   return (
     <React.Fragment>
       <CrudToastContainer />
-      <BreadCrumb title={L("Đơn hàng", "Orders")} pageTitle={PAGE_TITLE} />
-      <PosDashboard L={L} orgId={orgId} refreshKey={refreshKey} />
+      <BreadCrumb
+        title={t("mer.pos.orders")}
+        pageTitle={t("mer.pos.pageTitle")}
+      />
+      <PosDashboard t={t} orgId={orgId} refreshKey={refreshKey} />
       <ErrorNotice error={error} />
       <CrudDataTable<PosOrder>
-        title={L("Danh sách đơn hàng", "Order list")}
+        title={t("mer.pos.orderList")}
         rows={result?.items ?? []}
         rowKey={o => o.id}
         loading={loading}
@@ -1030,22 +979,19 @@ function OrdersSection() {
           setSearch(v);
           setPage(1);
         }}
-        searchPlaceholder={L(
-          "Tìm theo mã đơn, khách hàng, SKU…",
-          "Search order, customer, SKU…"
-        )}
+        searchPlaceholder={t("mer.pos.searchOrderCustomerSku")}
         toolbar={
           <Input
             type="select"
             style={{ width: 190 }}
             value={status}
-            aria-label={L("Lọc theo trạng thái", "Filter by status")}
+            aria-label={t("mer.pos.filterByStatus")}
             onChange={e => {
               setStatus(e.target.value as "" | PosOrder["status"]);
               setPage(1);
             }}
           >
-            <option value="">{L("Mọi trạng thái", "All statuses")}</option>
+            <option value="">{t("mer.pos.allStatuses")}</option>
             {Object.entries(statuses).map(([value, meta]) => (
               <option key={value} value={value}>
                 {meta.label}
@@ -1054,23 +1000,20 @@ function OrdersSection() {
           </Input>
         }
         onAdd={openCheckout}
-        addLabel={L("Tạo đơn bán", "New sale")}
-        emptyTitle={L("Chưa có đơn hàng nào", "No orders yet")}
-        emptyHint={L(
-          "Tạo đơn bán đầu tiên hoặc đổi từ khóa tìm kiếm.",
-          "Create the first sale or change the search."
-        )}
+        addLabel={t("mer.pos.newSale")}
+        emptyTitle={t("mer.pos.noOrdersYet")}
+        emptyHint={t("mer.pos.createTheFirstSaleOrChangeThe")}
         selectedKey={selectedId}
         onRowClick={o => openDetail(o.id)}
         columns={[
           {
             key: "time",
-            header: L("Thời gian", "Time"),
+            header: t("mer.pos.time"),
             render: o => fmtTime(o.createdAt),
           },
           {
             key: "id",
-            header: L("Mã đơn", "Order"),
+            header: t("mer.pos.order2"),
             render: o => (
               <span className="fw-medium font-monospace fs-12">
                 {shortId(o.id)}
@@ -1079,25 +1022,25 @@ function OrdersSection() {
           },
           {
             key: "customer",
-            header: L("Khách hàng", "Customer"),
+            header: t("mer.pos.customer"),
             render: o =>
               o.customerId
-                ? L("Khách hàng thân thiết", "Registered customer")
-                : L("Khách lẻ", "Walk-in"),
+                ? t("mer.pos.registeredCustomer")
+                : t("mer.pos.walkIn"),
           },
           {
             key: "items",
-            header: L("Hàng hóa", "Items"),
+            header: t("mer.pos.items2"),
             render: o => o.lines.map(l => `${l.sku} ×${l.quantity}`).join(", "),
           },
           {
             key: "payment",
-            header: L("Thanh toán", "Payment"),
-            render: o => paymentLabel(L, o.paymentMethod),
+            header: t("mer.pos.payment"),
+            render: o => paymentLabel(t, o.paymentMethod),
           },
           {
             key: "status",
-            header: L("Trạng thái", "Status"),
+            header: t("mer.pos.status"),
             render: o => (
               <StatusBadge color={statuses[o.status].color}>
                 {statuses[o.status].label}
@@ -1106,21 +1049,21 @@ function OrdersSection() {
           },
           {
             key: "total",
-            header: L("Tổng tiền", "Total"),
+            header: t("mer.pos.total"),
             headerClassName: "text-end",
             className: "text-end fw-medium",
             render: o => fmtVnd(o.total),
           },
           {
             key: "actions",
-            header: L("Thao tác", "Actions"),
+            header: t("mer.pos.actions"),
             headerClassName: "text-end",
             className: "text-end",
             render: o => (
               <CrudRowActions
                 actions={[
                   {
-                    label: L("Xem chi tiết", "View detail"),
+                    label: t("mer.pos.viewDetail"),
                     icon: "ri-eye-line",
                     onClick: () => openDetail(o.id),
                   },
@@ -1136,7 +1079,7 @@ function OrdersSection() {
           <CardBody>
             <div className="d-flex align-items-center flex-wrap gap-2 mb-3">
               <h5 className="card-title mb-0 flex-grow-1">
-                {L("Chi tiết đơn", "Order detail")}{" "}
+                {t("mer.pos.orderDetail")}{" "}
                 <span className="font-monospace fs-13">
                   {shortId(selectedId)}
                 </span>
@@ -1145,11 +1088,11 @@ function OrdersSection() {
                 <React.Fragment>
                   <Button size="sm" color="light" onClick={openReturn}>
                     <i className="ri-arrow-go-back-line align-bottom me-1"></i>
-                    {L("Trả hàng", "Return")}
+                    {t("mer.pos.return")}
                   </Button>
                   <Button size="sm" color="light" onClick={openExchange}>
                     <i className="ri-exchange-line align-bottom me-1"></i>
-                    {L("Đổi hàng", "Exchange")}
+                    {t("mer.pos.exchange")}
                   </Button>
                 </React.Fragment>
               )}
@@ -1159,19 +1102,16 @@ function OrdersSection() {
               <React.Fragment>
                 <Row className="mb-3">
                   {[
-                    [L("Tạm tính", "Subtotal"), fmtVnd(receipt.order.subtotal)],
+                    [t("mer.pos.subtotal"), fmtVnd(receipt.order.subtotal)],
                     [
-                      L("Giảm giá", "Discount"),
+                      t("mer.pos.discount2"),
                       fmtVnd(receipt.order.discountTotal),
                     ],
                     [
                       `VAT (${Math.round(receipt.order.vatRate * 100)}%)`,
                       fmtVnd(receipt.order.vatAmount),
                     ],
-                    [
-                      L("Tổng thanh toán", "Total paid"),
-                      fmtVnd(receipt.order.total),
-                    ],
+                    [t("mer.pos.totalPaid"), fmtVnd(receipt.order.total)],
                   ].map(([label, value]) => (
                     <Col md={3} key={label}>
                       <div className="text-muted fs-13">{label}</div>
@@ -1179,29 +1119,28 @@ function OrdersSection() {
                     </Col>
                   ))}
                 </Row>
-                <OrderLinesTable L={L} order={receipt.order} />
+                <OrderLinesTable t={t} order={receipt.order} />
                 <p className="text-muted mt-3 mb-0 fs-13">
-                  {L("Ca bán của thu ngân", "Cashier shift")}:{" "}
-                  {receipt.shift.cashierId} · {L("mở lúc", "opened")}{" "}
-                  {fmtTime(receipt.shift.openedAt)}
+                  {t("mer.pos.cashierShift")}: {receipt.shift.cashierId} ·{" "}
+                  {t("mer.pos.opened")} {fmtTime(receipt.shift.openedAt)}
                   {display &&
-                    ` · ${L("màn hình khách cập nhật lúc", "customer display updated")} ${fmtTime(display.updatedAt)}`}
+                    ` · ${t("mer.pos.customerDisplayUpdated")} ${fmtTime(display.updatedAt)}`}
                 </p>
               </React.Fragment>
             )}
             {returns.length > 0 && (
               <React.Fragment>
                 <h6 className="mt-4">
-                  {L("Phiếu trả hàng", "Returns")} ({returns.length})
+                  {t("mer.pos.returns")} ({returns.length})
                 </h6>
                 <div className="table-responsive">
                   <Table className="align-middle table-nowrap mb-0" hover>
                     <thead className="table-light text-muted">
                       <tr>
-                        <th>{L("Thời gian", "Time")}</th>
-                        <th>{L("Dòng trả", "Returned items")}</th>
-                        <th>{L("Lý do", "Reason")}</th>
-                        <th className="text-end">{L("Hoàn tiền", "Refund")}</th>
+                        <th>{t("mer.pos.time")}</th>
+                        <th>{t("mer.pos.returnedItems")}</th>
+                        <th>{t("mer.pos.reason")}</th>
+                        <th className="text-end">{t("mer.pos.refund")}</th>
                       </tr>
                     </thead>
                     <tbody>
@@ -1227,21 +1166,17 @@ function OrdersSection() {
             {exchanges.length > 0 && (
               <React.Fragment>
                 <h6 className="mt-4">
-                  {L("Phiếu đổi hàng", "Exchanges")} ({exchanges.length})
+                  {t("mer.pos.exchanges")} ({exchanges.length})
                 </h6>
                 <div className="table-responsive">
                   <Table className="align-middle table-nowrap mb-0" hover>
                     <thead className="table-light text-muted">
                       <tr>
-                        <th>{L("Thời gian", "Time")}</th>
-                        <th>
-                          {L("Hàng trả / hàng mới", "Returned / new items")}
-                        </th>
-                        <th>{L("Lý do", "Reason")}</th>
-                        <th className="text-end">
-                          {L("Chênh lệch", "Difference")}
-                        </th>
-                        <th>{L("Kết toán", "Settlement")}</th>
+                        <th>{t("mer.pos.time")}</th>
+                        <th>{t("mer.pos.returnedNewItems")}</th>
+                        <th>{t("mer.pos.reason")}</th>
+                        <th className="text-end">{t("mer.pos.difference")}</th>
+                        <th>{t("mer.pos.settlement")}</th>
                       </tr>
                     </thead>
                     <tbody>
@@ -1263,10 +1198,10 @@ function OrdersSection() {
                           </td>
                           <td>
                             {x.settlement === "customer-pays"
-                              ? L("Khách trả thêm", "Customer pays")
+                              ? t("mer.pos.customerPays")
                               : x.settlement === "refund-due"
-                                ? L("Hoàn khách", "Refund due")
-                                : L("Ngang giá", "Even")}
+                                ? t("mer.pos.refundDue")
+                                : t("mer.pos.even")}
                           </td>
                         </tr>
                       ))}
@@ -1280,10 +1215,10 @@ function OrdersSection() {
       )}
 
       <LiveModal
-        L={L}
+        t={t}
         isOpen={checkoutOpen}
-        title={L("Tạo đơn bán tại quầy", "New POS sale")}
-        submitLabel={L("Thanh toán & tạo đơn", "Charge & create order")}
+        title={t("mer.pos.newPosSale")}
+        submitLabel={t("mer.pos.chargeCreateOrder")}
         busy={busy}
         canSubmit={checkoutValid}
         onClose={() => setCheckoutOpen(false)}
@@ -1291,7 +1226,7 @@ function OrdersSection() {
         size="xl"
       >
         <SelectField
-          label={L("Ca bán hàng đang mở", "Open shift")}
+          label={t("mer.pos.openShift")}
           col={4}
           required
           value={shiftId}
@@ -1300,46 +1235,40 @@ function OrdersSection() {
             openShifts.length
               ? openShifts.map(s => ({
                   value: s.id,
-                  label: `${s.cashierId} · ${L("mở", "opened")} ${fmtTime(s.openedAt)}`,
+                  label: `${s.cashierId} · ${t("mer.pos.opened2")} ${fmtTime(s.openedAt)}`,
                 }))
               : [
                   {
                     value: "",
-                    label: L(
-                      "Chưa có ca nào đang mở — hãy mở ca trước",
-                      "No open shift — open one first"
-                    ),
+                    label: t("mer.pos.noOpenShiftOpenOneFirst"),
                   },
                 ]
           }
-          error={reqError(L, shiftId)}
+          error={reqError(t, shiftId)}
           showError={submitted}
         />
         <TextField
-          label={L("Mã kho xuất hàng", "Warehouse code")}
+          label={t("mer.pos.warehouseCode")}
           col={4}
           required
           value={warehouseId}
           onChange={setWarehouseId}
-          error={reqError(L, warehouseId)}
+          error={reqError(t, warehouseId)}
           showError={submitted}
         />
         <TextField
-          label={L("Mã khách hàng (tuỳ chọn)", "Customer code (optional)")}
+          label={t("mer.pos.customerCodeOptional")}
           col={4}
           value={customerId}
           onChange={setCustomerId}
-          help={L(
-            "Để trống nếu khách lẻ.",
-            "Leave empty for walk-in customers."
-          )}
+          help={t("mer.pos.leaveEmptyForWalkInCustomers")}
         />
         <SelectField
-          label={L("Phương thức thanh toán", "Payment method")}
+          label={t("mer.pos.paymentMethod")}
           col={4}
           value={payment}
           onChange={v => setPayment(v as PaymentMethod)}
-          options={paymentOptions(L)}
+          options={paymentOptions(t)}
         />
         <NumField
           label="VAT (%)"
@@ -1348,14 +1277,12 @@ function OrdersSection() {
           decimal
           value={vatPercent}
           onChange={setVatPercent}
-          error={numError(L, vatPercent, { required: true, min: 0, max: 100 })}
+          error={numError(t, vatPercent, { required: true, min: 0, max: 100 })}
           showError={submitted || vatPercent !== ""}
         />
         <Col md={4}>
           <FormGroup className="mb-3">
-            <Label>
-              {L("Tổng dự kiến (gồm VAT)", "Estimated total (incl. VAT)")}
-            </Label>
+            <Label>{t("mer.pos.estimatedTotalInclVat")}</Label>
             <div className="fw-semibold fs-16" style={{ minHeight: 38 }}>
               {fmtVnd(
                 Math.round(
@@ -1371,7 +1298,7 @@ function OrdersSection() {
           </FormGroup>
         </Col>
         <SaleLinesEditor
-          L={L}
+          t={t}
           lines={lines}
           setLines={setLines}
           submitted={submitted}
@@ -1379,10 +1306,10 @@ function OrdersSection() {
       </LiveModal>
 
       <LiveModal
-        L={L}
+        t={t}
         isOpen={returnOpen}
-        title={L("Trả hàng & hoàn tiền", "Return & refund")}
-        submitLabel={L("Ghi phiếu trả", "Record return")}
+        title={t("mer.pos.returnRefund")}
+        submitLabel={t("mer.pos.recordReturn")}
         busy={busy}
         canSubmit={returnValid}
         onClose={() => setReturnOpen(false)}
@@ -1390,20 +1317,20 @@ function OrdersSection() {
       >
         {returnQtyFields}
         <TextField
-          label={L("Lý do trả hàng", "Return reason")}
+          label={t("mer.pos.returnReason")}
           required
           value={reason}
           onChange={setReason}
-          error={reqError(L, reason)}
+          error={reqError(t, reason)}
           showError={actionSubmitted}
         />
       </LiveModal>
 
       <LiveModal
-        L={L}
+        t={t}
         isOpen={exchangeOpen}
-        title={L("Đổi hàng", "Exchange items")}
-        submitLabel={L("Ghi phiếu đổi", "Record exchange")}
+        title={t("mer.pos.exchangeItems")}
+        submitLabel={t("mer.pos.recordExchange")}
         busy={busy}
         canSubmit={returnValid && saleLinesValid(newLines)}
         onClose={() => setExchangeOpen(false)}
@@ -1412,17 +1339,17 @@ function OrdersSection() {
       >
         {returnQtyFields}
         <SaleLinesEditor
-          L={L}
+          t={t}
           lines={newLines}
           setLines={setNewLines}
           submitted={actionSubmitted}
         />
         <TextField
-          label={L("Lý do đổi hàng", "Exchange reason")}
+          label={t("mer.pos.exchangeReason")}
           required
           value={reason}
           onChange={setReason}
-          error={reqError(L, reason)}
+          error={reqError(t, reason)}
           showError={actionSubmitted}
         />
       </LiveModal>
@@ -1432,7 +1359,7 @@ function OrdersSection() {
 
 // ── Shifts ──────────────────────────────────────────────────────────────────
 function ShiftsSection() {
-  const L = useLang();
+  const { t } = useTranslation();
   const orgId = useOrgId(posOrgId);
   const [search, setSearch] = useState("");
   const debouncedSearch = useDebounced(search);
@@ -1454,27 +1381,15 @@ function ShiftsSection() {
       20
     )
       .then(setResult)
-      .catch(e =>
-        setError(
-          errText(
-            e,
-            L("Không tải được danh sách ca.", "Could not load shifts.")
-          )
-        )
-      )
+      .catch(e => setError(errText(e, t("mer.pos.couldNotLoadShifts"))))
       .finally(() => setLoading(false));
-  }, [orgId, debouncedSearch, status, page, L]);
+  }, [orgId, debouncedSearch, status, page, t]);
   useEffect(load, [load]);
 
   const openDetail = (id: string) =>
     getShift(orgId, id)
       .then(setSelected)
-      .catch(e =>
-        notifyError(
-          e,
-          L("Không tải được chi tiết ca.", "Could not load shift detail.")
-        )
-      );
+      .catch(e => notifyError(e, t("mer.pos.couldNotLoadShiftDetail")));
 
   // Open shift modal
   const [openModal, setOpenModal] = useState(false);
@@ -1484,7 +1399,7 @@ function ShiftsSection() {
   const [submitted, setSubmitted] = useState(false);
   const openValid =
     cashier.trim() !== "" &&
-    !numError(L, openingCash, { required: true, min: 0 });
+    !numError(t, openingCash, { required: true, min: 0 });
   const submitOpen = async () => {
     setSubmitted(true);
     if (!openValid) return;
@@ -1495,18 +1410,12 @@ function ShiftsSection() {
         openingCash: Number(openingCash),
         employeeId: employee.trim() || undefined,
       });
-      notifySuccess(L("Đã mở ca mới.", "Shift opened."));
+      notifySuccess(t("mer.pos.shiftOpened"));
       setOpenModal(false);
       setCashier("");
       load();
     } catch (e) {
-      notifyError(
-        e,
-        L(
-          "Không mở được ca. Kiểm tra thu ngân đã có ca đang mở hoặc điều kiện ca của nhân viên.",
-          "Could not open the shift. The cashier may already have an open shift."
-        )
-      );
+      notifyError(e, t("mer.pos.couldNotOpenTheShiftTheCashier"));
     } finally {
       setBusy(false);
     }
@@ -1523,18 +1432,13 @@ function ShiftsSection() {
         countedCash: countedCash === "" ? undefined : Number(countedCash),
         closingCash: countedCash === "" ? undefined : Number(countedCash),
       });
-      notifySuccess(
-        L(
-          "Đã đóng ca và đối soát tiền mặt.",
-          "Shift closed and cash reconciled."
-        )
-      );
+      notifySuccess(t("mer.pos.shiftClosedAndCashReconciled"));
       setClosing(null);
       setCountedCash("");
       setSelected(closed);
       load();
     } catch (e) {
-      notifyError(e, L("Không đóng được ca.", "Could not close the shift."));
+      notifyError(e, t("mer.pos.couldNotCloseTheShift"));
     } finally {
       setBusy(false);
     }
@@ -1546,11 +1450,14 @@ function ShiftsSection() {
   return (
     <React.Fragment>
       <CrudToastContainer />
-      <BreadCrumb title={L("Ca bán hàng", "Shifts")} pageTitle={PAGE_TITLE} />
+      <BreadCrumb
+        title={t("mer.pos.shifts")}
+        pageTitle={t("mer.pos.pageTitle")}
+      />
       <Row>
         <Col xl={4} md={6}>
           <KpiCard
-            label={L("Tổng số ca", "Total shifts")}
+            label={t("mer.pos.totalShifts")}
             value={fmtNum(result?.total ?? 0)}
             icon="ri-time-line"
             color="primary"
@@ -1558,7 +1465,7 @@ function ShiftsSection() {
         </Col>
         <Col xl={4} md={6}>
           <KpiCard
-            label={L("Ca đang mở (trang này)", "Open shifts (this page)")}
+            label={t("mer.pos.openShiftsThisPage")}
             value={fmtNum(openCount)}
             icon="ri-play-circle-line"
             color="success"
@@ -1566,7 +1473,7 @@ function ShiftsSection() {
         </Col>
         <Col xl={4} md={6}>
           <KpiCard
-            label={L("Tiền đầu ca (trang này)", "Opening cash (this page)")}
+            label={t("mer.pos.openingCashThisPage")}
             value={fmtVnd(
               (result?.items ?? []).reduce((s, x) => s + x.openingCash, 0)
             )}
@@ -1577,7 +1484,7 @@ function ShiftsSection() {
       </Row>
       <ErrorNotice error={error} />
       <CrudDataTable<Shift>
-        title={L("Danh sách ca bán hàng", "Shift list")}
+        title={t("mer.pos.shiftList")}
         rows={result?.items ?? []}
         rowKey={s => s.id}
         loading={loading}
@@ -1590,76 +1497,71 @@ function ShiftsSection() {
           setSearch(v);
           setPage(1);
         }}
-        searchPlaceholder={L("Tìm theo thu ngân…", "Search cashier…")}
+        searchPlaceholder={t("mer.pos.searchCashier")}
         toolbar={
           <Input
             type="select"
             style={{ width: 170 }}
             value={status}
-            aria-label={L("Lọc theo trạng thái", "Filter by status")}
+            aria-label={t("mer.pos.filterByStatus")}
             onChange={e => {
               setStatus(e.target.value as "" | ShiftStatus);
               setPage(1);
             }}
           >
-            <option value="">{L("Mọi trạng thái", "All statuses")}</option>
-            <option value="open">{L("Đang mở", "Open")}</option>
-            <option value="closed">{L("Đã đóng", "Closed")}</option>
+            <option value="">{t("mer.pos.allStatuses")}</option>
+            <option value="open">{t("mer.pos.open")}</option>
+            <option value="closed">{t("mer.pos.closed")}</option>
           </Input>
         }
         onAdd={() => {
           setSubmitted(false);
           setOpenModal(true);
         }}
-        addLabel={L("Mở ca mới", "Open shift")}
-        emptyTitle={L("Chưa có ca bán hàng nào", "No shifts yet")}
-        emptyHint={L(
-          "Mở ca đầu tiên để bắt đầu bán hàng tại quầy.",
-          "Open the first shift to start selling."
-        )}
+        addLabel={t("mer.pos.openShift2")}
+        emptyTitle={t("mer.pos.noShiftsYet")}
+        emptyHint={t("mer.pos.openTheFirstShiftToStartSelling")}
         selectedKey={selected?.id ?? null}
         onRowClick={s => openDetail(s.id)}
         columns={[
           {
             key: "cashier",
-            header: L("Thu ngân", "Cashier"),
+            header: t("mer.pos.cashier"),
             render: s => <span className="fw-medium">{s.cashierId}</span>,
           },
           {
             key: "opened",
-            header: L("Mở lúc", "Opened"),
+            header: t("mer.pos.opened3"),
             render: s => fmtTime(s.openedAt),
           },
           {
             key: "status",
-            header: L("Trạng thái", "Status"),
+            header: t("mer.pos.status"),
             render: s => (
               <StatusBadge
                 color={s.status === "open" ? "success" : "secondary"}
               >
-                {s.status === "open"
-                  ? L("Đang mở", "Open")
-                  : L("Đã đóng", "Closed")}
+                {s.status === "open" ? t("mer.pos.open") : t("mer.pos.closed")}
               </StatusBadge>
             ),
           },
           {
             key: "opening",
-            header: L("Tiền đầu ca", "Opening cash"),
+            header: t("mer.pos.openingCash"),
             headerClassName: "text-end",
             className: "text-end",
             render: s => fmtVnd(s.openingCash),
           },
           {
             key: "expected",
-            header: L("Tiền mặt dự kiến", "Expected cash"),
+            header: t("mer.pos.expectedCash"),
             headerClassName: "text-end",
             className: "text-end",
             render: s => fmtVnd(s.expectedCash),
           },
           {
             key: "variance",
-            header: L("Chênh lệch đếm tiền", "Count variance"),
+            header: t("mer.pos.countVariance"),
             headerClassName: "text-end",
             className: "text-end",
             render: s =>
@@ -1679,19 +1581,19 @@ function ShiftsSection() {
           },
           {
             key: "actions",
-            header: L("Thao tác", "Actions"),
+            header: t("mer.pos.actions"),
             headerClassName: "text-end",
             className: "text-end",
             render: s => (
               <CrudRowActions
                 actions={[
                   {
-                    label: L("Xem chi tiết", "View detail"),
+                    label: t("mer.pos.viewDetail"),
                     icon: "ri-eye-line",
                     onClick: () => openDetail(s.id),
                   },
                   {
-                    label: L("Đóng ca & đối soát", "Close & reconcile"),
+                    label: t("mer.pos.closeReconcile"),
                     icon: "ri-lock-line",
                     hidden: s.status !== "open",
                     onClick: () => setClosing(s),
@@ -1706,25 +1608,19 @@ function ShiftsSection() {
         <Card>
           <CardBody>
             <h5 className="card-title mb-3">
-              {L("Chi tiết ca của", "Shift detail for")} {selected.cashierId}
+              {t("mer.pos.shiftDetailFor")} {selected.cashierId}
             </h5>
             <Row className="mb-3">
               {[
-                [L("Mở lúc", "Opened"), fmtTime(selected.openedAt)],
-                [L("Đóng lúc", "Closed"), fmtTime(selected.closedAt)],
+                [t("mer.pos.opened3"), fmtTime(selected.openedAt)],
+                [t("mer.pos.closed2"), fmtTime(selected.closedAt)],
+                [t("mer.pos.openingCash"), fmtVnd(selected.openingCash)],
+                [t("mer.pos.expectedCash"), fmtVnd(selected.expectedCash)],
                 [
-                  L("Tiền đầu ca", "Opening cash"),
-                  fmtVnd(selected.openingCash),
-                ],
-                [
-                  L("Tiền mặt dự kiến", "Expected cash"),
-                  fmtVnd(selected.expectedCash),
-                ],
-                [
-                  L("Tiền thực đếm", "Counted cash"),
+                  t("mer.pos.countedCash"),
                   fmtVnd(selected.countedCash ?? selected.closingCash),
                 ],
-                [L("Chênh lệch", "Variance"), fmtVnd(selected.cashVariance)],
+                [t("mer.pos.variance"), fmtVnd(selected.cashVariance)],
               ].map(([label, value]) => (
                 <Col md={2} key={label}>
                   <div className="text-muted fs-13">{label}</div>
@@ -1738,17 +1634,17 @@ function ShiftsSection() {
                   <Table className="align-middle table-nowrap mb-0" hover>
                     <thead className="table-light text-muted">
                       <tr>
-                        <th>{L("Phương thức", "Method")}</th>
-                        <th className="text-end">{L("Số đơn", "Orders")}</th>
-                        <th className="text-end">{L("Thu", "Gross")}</th>
-                        <th className="text-end">{L("Hoàn trả", "Refunds")}</th>
-                        <th className="text-end">{L("Thực thu", "Net")}</th>
+                        <th>{t("mer.pos.method")}</th>
+                        <th className="text-end">{t("mer.pos.orders3")}</th>
+                        <th className="text-end">{t("mer.pos.gross")}</th>
+                        <th className="text-end">{t("mer.pos.refunds")}</th>
+                        <th className="text-end">{t("mer.pos.net")}</th>
                       </tr>
                     </thead>
                     <tbody>
                       {selected.paymentReconciliation.map(r => (
                         <tr key={r.method}>
-                          <td>{paymentLabel(L, r.method)}</td>
+                          <td>{paymentLabel(t, r.method)}</td>
                           <td className="text-end">{fmtNum(r.orderCount)}</td>
                           <td className="text-end">{fmtVnd(r.gross)}</td>
                           <td className="text-end">{fmtVnd(r.refunds)}</td>
@@ -1766,10 +1662,10 @@ function ShiftsSection() {
       )}
 
       <LiveModal
-        L={L}
+        t={t}
         isOpen={openModal}
-        title={L("Mở ca bán hàng", "Open shift")}
-        submitLabel={L("Mở ca", "Open shift")}
+        title={t("mer.pos.openShift3")}
+        submitLabel={t("mer.pos.openShift4")}
         busy={busy}
         canSubmit={openValid}
         onClose={() => setOpenModal(false)}
@@ -1777,65 +1673,56 @@ function ShiftsSection() {
         size="sm"
       >
         <TextField
-          label={L("Thu ngân", "Cashier")}
+          label={t("mer.pos.cashier")}
           required
           value={cashier}
           onChange={setCashier}
-          placeholder={L("Tên hoặc mã thu ngân", "Cashier name or code")}
-          error={reqError(L, cashier)}
+          placeholder={t("mer.pos.cashierNameOrCode")}
+          error={reqError(t, cashier)}
           showError={submitted}
         />
         <NumField
-          label={L("Tiền đầu ca (VND)", "Opening cash (VND)")}
+          label={t("mer.pos.openingCashVnd")}
           required
           value={openingCash}
           onChange={setOpeningCash}
-          error={numError(L, openingCash, { required: true, min: 0 })}
+          error={numError(t, openingCash, { required: true, min: 0 })}
           showError={submitted || openingCash !== ""}
           help={openingCash ? fmtVnd(Number(openingCash)) : undefined}
         />
         <TextField
-          label={L("Mã nhân viên (tuỳ chọn)", "Employee code (optional)")}
+          label={t("mer.pos.employeeCodeOptional")}
           value={employee}
           onChange={setEmployee}
-          help={L(
-            "Nếu nhập, hệ thống kiểm tra điều kiện ca làm việc của nhân viên.",
-            "When provided, shift eligibility is checked."
-          )}
+          help={t("mer.pos.whenProvidedShiftEligibilityIsChecked")}
         />
       </LiveModal>
 
       <LiveModal
-        L={L}
+        t={t}
         isOpen={!!closing}
-        title={L("Đóng ca & đối soát tiền mặt", "Close shift & reconcile cash")}
-        submitLabel={L("Đóng ca", "Close shift")}
+        title={t("mer.pos.closeShiftReconcileCash")}
+        submitLabel={t("mer.pos.closeShift")}
         busy={busy}
-        canSubmit={!numError(L, countedCash, { min: 0 })}
+        canSubmit={!numError(t, countedCash, { min: 0 })}
         onClose={() => setClosing(null)}
         onSubmit={submitClose}
         size="sm"
       >
         <Col md={12}>
           <p className="text-muted fs-13">
-            {L("Thu ngân", "Cashier")}:{" "}
+            {t("mer.pos.cashier")}:{" "}
             <span className="fw-medium text-body">{closing?.cashierId}</span> ·{" "}
-            {L("tiền đầu ca", "opening cash")} {fmtVnd(closing?.openingCash)}
+            {t("mer.pos.openingCash2")} {fmtVnd(closing?.openingCash)}
           </p>
         </Col>
         <NumField
-          label={L(
-            "Tiền mặt thực đếm khi đóng ca (VND)",
-            "Counted cash at close (VND)"
-          )}
+          label={t("mer.pos.countedCashAtCloseVnd")}
           value={countedCash}
           onChange={setCountedCash}
-          error={numError(L, countedCash, { min: 0 })}
+          error={numError(t, countedCash, { min: 0 })}
           showError={countedCash !== ""}
-          help={L(
-            "Để trống nếu chưa đếm; hệ thống vẫn tính tiền mặt dự kiến.",
-            "Optional; expected cash is still computed."
-          )}
+          help={t("mer.pos.optionalExpectedCashIsStillComputed")}
         />
       </LiveModal>
     </React.Fragment>
@@ -1844,7 +1731,7 @@ function ShiftsSection() {
 
 // ── Buy-backs ───────────────────────────────────────────────────────────────
 function BuyBacksSection() {
-  const L = useLang();
+  const { t } = useTranslation();
   const orgId = useOrgId(posOrgId);
   const [search, setSearch] = useState("");
   const debouncedSearch = useDebounced(search);
@@ -1866,23 +1753,16 @@ function BuyBacksSection() {
     setError(null);
     listBuyBacks(orgId, { search: debouncedSearch || undefined }, page, 20)
       .then(setResult)
-      .catch(e =>
-        setError(
-          errText(
-            e,
-            L("Không tải được danh sách mua lại.", "Could not load buy-backs.")
-          )
-        )
-      )
+      .catch(e => setError(errText(e, t("mer.pos.couldNotLoadBuyBacks"))))
       .finally(() => setLoading(false));
-  }, [orgId, debouncedSearch, page, L]);
+  }, [orgId, debouncedSearch, page, t]);
   useEffect(load, [load]);
 
   const valid =
     warehouse.trim() !== "" &&
     sku.trim() !== "" &&
-    !numError(L, quantity, { required: true, min: 1 }) &&
-    !numError(L, amount, { required: true, min: 0 });
+    !numError(t, quantity, { required: true, min: 1 }) &&
+    !numError(t, amount, { required: true, min: 0 });
   const submit = async () => {
     setSubmitted(true);
     if (!valid) return;
@@ -1895,21 +1775,13 @@ function BuyBacksSection() {
         amount: Number(amount),
         customerId: customer.trim() || undefined,
       });
-      notifySuccess(
-        L(
-          "Đã ghi phiếu mua lại; hàng đã nhập vào kho.",
-          "Buy-back recorded and received into stock."
-        )
-      );
+      notifySuccess(t("mer.pos.buyBackRecordedAndReceivedIntoStock"));
       setModal(false);
       setSku("");
       setAmount("");
       load();
     } catch (e) {
-      notifyError(
-        e,
-        L("Không ghi được phiếu mua lại.", "Could not record the buy-back.")
-      );
+      notifyError(e, t("mer.pos.couldNotRecordTheBuyBack"));
     } finally {
       setBusy(false);
     }
@@ -1920,13 +1792,13 @@ function BuyBacksSection() {
     <React.Fragment>
       <CrudToastContainer />
       <BreadCrumb
-        title={L("Mua lại / đổi trả tại quầy", "Buy-backs")}
-        pageTitle={PAGE_TITLE}
+        title={t("mer.pos.buyBacks")}
+        pageTitle={t("mer.pos.pageTitle")}
       />
       <Row>
         <Col xl={4} md={6}>
           <KpiCard
-            label={L("Tổng phiếu mua lại", "Total buy-backs")}
+            label={t("mer.pos.totalBuyBacks")}
             value={fmtNum(result?.total ?? 0)}
             icon="ri-arrow-go-back-line"
             color="primary"
@@ -1934,10 +1806,7 @@ function BuyBacksSection() {
         </Col>
         <Col xl={4} md={6}>
           <KpiCard
-            label={L(
-              "Số lượng thu lại (trang này)",
-              "Units bought back (this page)"
-            )}
+            label={t("mer.pos.unitsBoughtBackThisPage")}
             value={fmtNum(rows.reduce((s, r) => s + r.quantity, 0))}
             icon="ri-smartphone-line"
             color="info"
@@ -1945,10 +1814,7 @@ function BuyBacksSection() {
         </Col>
         <Col xl={4} md={6}>
           <KpiCard
-            label={L(
-              "Tiền trả khách (trang này)",
-              "Paid to customers (this page)"
-            )}
+            label={t("mer.pos.paidToCustomersThisPage")}
             value={fmtVnd(rows.reduce((s, r) => s + r.amount, 0))}
             icon="ri-money-dollar-circle-line"
             color="warning"
@@ -1957,7 +1823,7 @@ function BuyBacksSection() {
       </Row>
       <ErrorNotice error={error} />
       <CrudDataTable<PosBuyBack>
-        title={L("Phiếu mua lại", "Buy-back records")}
+        title={t("mer.pos.buyBackRecords")}
         rows={rows}
         rowKey={b => b.id}
         loading={loading}
@@ -1970,24 +1836,18 @@ function BuyBacksSection() {
           setSearch(v);
           setPage(1);
         }}
-        searchPlaceholder={L(
-          "Tìm theo SKU hàng thu lại…",
-          "Search bought-back SKU…"
-        )}
+        searchPlaceholder={t("mer.pos.searchBoughtBackSku")}
         onAdd={() => {
           setSubmitted(false);
           setModal(true);
         }}
-        addLabel={L("Ghi phiếu mua lại", "Record buy-back")}
-        emptyTitle={L("Chưa có phiếu mua lại nào", "No buy-backs yet")}
-        emptyHint={L(
-          "Ghi phiếu đầu tiên khi thu lại hàng của khách.",
-          "Record the first buy-back from a customer."
-        )}
+        addLabel={t("mer.pos.recordBuyBack")}
+        emptyTitle={t("mer.pos.noBuyBacksYet")}
+        emptyHint={t("mer.pos.recordTheFirstBuyBackFromA")}
         columns={[
           {
             key: "time",
-            header: L("Thời gian", "Time"),
+            header: t("mer.pos.time"),
             render: b => fmtTime(b.createdAt),
           },
           {
@@ -1999,22 +1859,22 @@ function BuyBacksSection() {
           },
           {
             key: "qty",
-            header: L("Số lượng", "Quantity"),
+            header: t("mer.pos.quantity"),
             headerClassName: "text-end",
             className: "text-end",
             render: b => fmtNum(b.quantity),
           },
           {
             key: "customer",
-            header: L("Khách hàng", "Customer"),
+            header: t("mer.pos.customer"),
             render: b =>
               b.customerId
-                ? L("Khách hàng thân thiết", "Registered customer")
-                : L("Khách lẻ", "Walk-in"),
+                ? t("mer.pos.registeredCustomer")
+                : t("mer.pos.walkIn"),
           },
           {
             key: "amount",
-            header: L("Số tiền trả khách", "Paid to customer"),
+            header: t("mer.pos.paidToCustomer"),
             headerClassName: "text-end",
             className: "text-end fw-medium",
             render: b => fmtVnd(b.amount),
@@ -2022,55 +1882,55 @@ function BuyBacksSection() {
         ]}
       />
       <LiveModal
-        L={L}
+        t={t}
         isOpen={modal}
-        title={L("Ghi phiếu mua lại", "Record buy-back")}
-        submitLabel={L("Ghi phiếu", "Record")}
+        title={t("mer.pos.recordBuyBack")}
+        submitLabel={t("mer.pos.record")}
         busy={busy}
         canSubmit={valid}
         onClose={() => setModal(false)}
         onSubmit={submit}
       >
         <TextField
-          label={L("Mã kho nhập hàng", "Receiving warehouse code")}
+          label={t("mer.pos.receivingWarehouseCode")}
           col={6}
           required
           value={warehouse}
           onChange={setWarehouse}
-          error={reqError(L, warehouse)}
+          error={reqError(t, warehouse)}
           showError={submitted}
         />
         <TextField
-          label={L("SKU hàng thu lại", "Bought-back SKU")}
+          label={t("mer.pos.boughtBackSku")}
           col={6}
           required
           value={sku}
           onChange={setSku}
           placeholder="USED-IP13-128-BLU"
-          error={reqError(L, sku)}
+          error={reqError(t, sku)}
           showError={submitted}
         />
         <NumField
-          label={L("Số lượng", "Quantity")}
+          label={t("mer.pos.quantity")}
           col={4}
           required
           value={quantity}
           onChange={setQuantity}
-          error={numError(L, quantity, { required: true, min: 1 })}
+          error={numError(t, quantity, { required: true, min: 1 })}
           showError={submitted || quantity !== ""}
         />
         <NumField
-          label={L("Số tiền trả khách (VND)", "Paid to customer (VND)")}
+          label={t("mer.pos.paidToCustomerVnd")}
           col={8}
           required
           value={amount}
           onChange={setAmount}
-          error={numError(L, amount, { required: true, min: 0 })}
+          error={numError(t, amount, { required: true, min: 0 })}
           showError={submitted}
           help={amount ? fmtVnd(Number(amount)) : undefined}
         />
         <TextField
-          label={L("Mã khách hàng (tuỳ chọn)", "Customer code (optional)")}
+          label={t("mer.pos.customerCodeOptional")}
           value={customer}
           onChange={setCustomer}
         />
@@ -2081,7 +1941,7 @@ function BuyBacksSection() {
 
 // ── Product tools: upsell suggestions + combo availability ─────────────────
 function ProductsSection() {
-  const L = useLang();
+  const { t } = useTranslation();
   const orgId = useOrgId(posOrgId);
   const [productId, setProductId] = useState("");
   const [warehouseId, setWarehouseId] = useState("");
@@ -2106,15 +1966,7 @@ function ProductsSection() {
         })
       );
     } catch (e) {
-      setError(
-        errText(
-          e,
-          L(
-            "Không lấy được gợi ý bán kèm.",
-            "Could not load cross-sell suggestions."
-          )
-        )
-      );
+      setError(errText(e, t("mer.pos.couldNotLoadCrossSellSuggestions")));
     } finally {
       setBusy(false);
     }
@@ -2129,12 +1981,7 @@ function ProductsSection() {
         await getComboAvailability(orgId, productId.trim(), warehouseId.trim())
       );
     } catch (e) {
-      setError(
-        errText(
-          e,
-          L("Không kiểm tra được tồn combo.", "Could not check combo stock.")
-        )
-      );
+      setError(errText(e, t("mer.pos.couldNotCheckComboStock")));
     } finally {
       setBusy(false);
     }
@@ -2143,36 +1990,33 @@ function ProductsSection() {
   return (
     <React.Fragment>
       <CrudToastContainer />
-      <BreadCrumb title={L("Sản phẩm", "Products")} pageTitle={PAGE_TITLE} />
+      <BreadCrumb
+        title={t("mer.pos.products")}
+        pageTitle={t("mer.pos.pageTitle")}
+      />
       <ErrorNotice error={error} />
       <Card>
         <CardBody>
           <h5 className="card-title mb-3">
-            {L("Tra cứu sản phẩm tại quầy", "Counter product lookup")}
+            {t("mer.pos.counterProductLookup")}
           </h5>
           <Row>
             <TextField
-              label={L("Mã sản phẩm", "Product code")}
+              label={t("mer.pos.productCode")}
               col={6}
               required
               value={productId}
               onChange={setProductId}
-              error={reqError(L, productId)}
+              error={reqError(t, productId)}
               showError={submitted}
-              help={L(
-                "Dùng cho cả gợi ý bán kèm và kiểm tra tồn combo.",
-                "Used for both cross-sell suggestions and combo stock."
-              )}
+              help={t("mer.pos.usedForBothCrossSellSuggestionsAnd")}
             />
             <TextField
-              label={L("Mã kho", "Warehouse code")}
+              label={t("mer.pos.warehouseCode2")}
               col={6}
               value={warehouseId}
               onChange={setWarehouseId}
-              help={L(
-                "Bắt buộc khi kiểm tra tồn combo; tuỳ chọn khi xem gợi ý.",
-                "Required for combo stock; optional for suggestions."
-              )}
+              help={t("mer.pos.requiredForComboStockOptionalForSuggestions")}
             />
           </Row>
           <div className="d-flex gap-2 flex-wrap">
@@ -2186,7 +2030,7 @@ function ProductsSection() {
               ) : (
                 <i className="ri-lightbulb-line align-bottom me-1"></i>
               )}
-              {L("Gợi ý bán kèm", "Cross-sell suggestions")}
+              {t("mer.pos.crossSellSuggestions")}
             </Button>
             <Button
               color="light"
@@ -2194,7 +2038,7 @@ function ProductsSection() {
               onClick={runCombo}
             >
               <i className="ri-archive-line align-bottom me-1"></i>
-              {L("Kiểm tra tồn combo", "Check combo stock")}
+              {t("mer.pos.checkComboStock")}
             </Button>
           </div>
         </CardBody>
@@ -2203,17 +2047,14 @@ function ProductsSection() {
         <Row>
           <Col xl={4} md={6}>
             <KpiCard
-              label={L(
-                "Combo còn bán được tại kho",
-                "Combos sellable at warehouse"
-              )}
+              label={t("mer.pos.combosSellableAtWarehouse")}
               value={fmtNum(combo.available)}
               sub={
                 combo.limitingComponents?.length
-                  ? `${L("Giới hạn bởi", "Limited by")}: ${combo.limitingComponents
+                  ? `${t("mer.pos.limitedBy")}: ${combo.limitingComponents
                       .map(
                         c =>
-                          `${c.sku} (${L("tồn", "stock")} ${c.available}, ${L("cần", "needs")} ${c.required}/combo)`
+                          `${c.sku} (${t("mer.pos.stock")} ${c.available}, ${t("mer.pos.needs")} ${c.required}/combo)`
                       )
                       .join(", ")}`
                   : undefined
@@ -2226,18 +2067,12 @@ function ProductsSection() {
       )}
       {suggestions && (
         <CrudDataTable<UpsellSuggestion>
-          title={L("Gợi ý bán kèm", "Cross-sell suggestions")}
+          title={t("mer.pos.crossSellSuggestions")}
           rows={suggestions}
           rowKey={s => s.productId}
           total={suggestions.length}
-          emptyTitle={L(
-            "Không có gợi ý cho sản phẩm này",
-            "No suggestions for this product"
-          )}
-          emptyHint={L(
-            "Thử một sản phẩm khác trong danh mục.",
-            "Try another catalog product."
-          )}
+          emptyTitle={t("mer.pos.noSuggestionsForThisProduct")}
+          emptyHint={t("mer.pos.tryAnotherCatalogProduct")}
           columns={[
             {
               key: "sku",
@@ -2248,28 +2083,25 @@ function ProductsSection() {
             },
             {
               key: "name",
-              header: L("Tên sản phẩm", "Product"),
+              header: t("mer.pos.product"),
               render: s => s.name,
             },
             {
               key: "reason",
-              header: L("Lý do gợi ý", "Reason"),
+              header: t("mer.pos.reason2"),
               render: s => (
                 <StatusBadge color="info">
                   {s.reason === "same-category"
-                    ? L("Cùng danh mục", "Same category")
+                    ? t("mer.pos.sameCategory")
                     : s.reason === "same-brand"
-                      ? L("Cùng thương hiệu", "Same brand")
-                      : L(
-                          "Cùng danh mục + thương hiệu",
-                          "Same category + brand"
-                        )}
+                      ? t("mer.pos.sameBrand")
+                      : t("mer.pos.sameCategoryBrand")}
                 </StatusBadge>
               ),
             },
             {
               key: "available",
-              header: L("Tồn khả dụng", "Available stock"),
+              header: t("mer.pos.availableStock"),
               headerClassName: "text-end",
               className: "text-end",
               render: s =>
@@ -2284,15 +2116,15 @@ function ProductsSection() {
 
 // ── Build orders ────────────────────────────────────────────────────────────
 const buildStatus = (
-  L: L
+  t: TFunction
 ): Record<BuildOrderStatus, { label: string; color: CrudBadgeColor }> => ({
-  reserved: { label: L("Đã giữ linh kiện", "Parts reserved"), color: "info" },
-  completed: { label: L("Đã hoàn thành", "Completed"), color: "success" },
-  cancelled: { label: L("Đã huỷ", "Cancelled"), color: "secondary" },
+  reserved: { label: t("mer.pos.partsReserved"), color: "info" },
+  completed: { label: t("mer.pos.completed2"), color: "success" },
+  cancelled: { label: t("mer.pos.cancelled"), color: "secondary" },
 });
 
 function BuildOrdersSection() {
-  const L = useLang();
+  const { t } = useTranslation();
   const orgId = useOrgId(posOrgId);
   const [search, setSearch] = useState("");
   const debouncedSearch = useDebounced(search);
@@ -2315,33 +2147,15 @@ function BuildOrdersSection() {
       20
     )
       .then(setResult)
-      .catch(e =>
-        setError(
-          errText(
-            e,
-            L(
-              "Không tải được danh sách đơn lắp ráp.",
-              "Could not load build orders."
-            )
-          )
-        )
-      )
+      .catch(e => setError(errText(e, t("mer.pos.couldNotLoadBuildOrders"))))
       .finally(() => setLoading(false));
-  }, [orgId, debouncedSearch, status, page, L]);
+  }, [orgId, debouncedSearch, status, page, t]);
   useEffect(load, [load]);
 
   const openDetail = (id: string) =>
     getBuildOrder(orgId, id)
       .then(setSelected)
-      .catch(e =>
-        notifyError(
-          e,
-          L(
-            "Không tải được chi tiết đơn lắp ráp.",
-            "Could not load build order detail."
-          )
-        )
-      );
+      .catch(e => notifyError(e, t("mer.pos.couldNotLoadBuildOrderDetail")));
 
   // Create modal
   const [createOpen, setCreateOpen] = useState(false);
@@ -2356,7 +2170,7 @@ function BuildOrdersSection() {
   const createValid =
     buildProduct.trim() !== "" &&
     warehouse.trim() !== "" &&
-    !numError(L, quantity, { required: true, min: 1 }) &&
+    !numError(t, quantity, { required: true, min: 1 }) &&
     selections.length > 0 &&
     selections.every(s => s.slotKey.trim() !== "" && s.sku.trim() !== "");
   const submitCreate = async () => {
@@ -2374,23 +2188,12 @@ function BuildOrdersSection() {
         customerId: customer.trim() || undefined,
         quantity: Number(quantity),
       });
-      notifySuccess(
-        L(
-          "Đã tạo đơn lắp ráp và giữ linh kiện.",
-          "Build order created and parts reserved."
-        )
-      );
+      notifySuccess(t("mer.pos.buildOrderCreatedAndPartsReserved"));
       setCreateOpen(false);
       setSelected(created);
       load();
     } catch (e) {
-      notifyError(
-        e,
-        L(
-          "Không tạo được đơn lắp ráp. Kiểm tra cấu hình lắp ráp và tồn linh kiện.",
-          "Could not create the build order. Check the build configuration and parts stock."
-        )
-      );
+      notifyError(e, t("mer.pos.couldNotCreateTheBuildOrderCheck"));
     } finally {
       setBusy(false);
     }
@@ -2420,41 +2223,30 @@ function BuildOrdersSection() {
         paymentMethod: payment,
         unitSerial: serial.trim() || undefined,
       });
-      notifySuccess(
-        L(
-          "Đã hoàn thành đơn lắp ráp và ghi đơn bán.",
-          "Build order completed and sale recorded."
-        )
-      );
+      notifySuccess(t("mer.pos.buildOrderCompletedAndSaleRecorded"));
       setCompleteOpen(false);
       if (done?.id) setSelected(done);
       load();
     } catch (e) {
-      notifyError(
-        e,
-        L(
-          "Không hoàn thành được đơn lắp ráp.",
-          "Could not complete the build order."
-        )
-      );
+      notifyError(e, t("mer.pos.couldNotCompleteTheBuildOrder"));
     } finally {
       setBusy(false);
     }
   };
 
-  const statuses = buildStatus(L);
+  const statuses = buildStatus(t);
   const rows = result?.items ?? [];
   return (
     <React.Fragment>
       <CrudToastContainer />
       <BreadCrumb
-        title={L("Đơn lắp ráp", "Build orders")}
-        pageTitle={PAGE_TITLE}
+        title={t("mer.pos.buildOrders")}
+        pageTitle={t("mer.pos.pageTitle")}
       />
       <Row>
         <Col xl={4} md={6}>
           <KpiCard
-            label={L("Tổng đơn lắp ráp", "Total build orders")}
+            label={t("mer.pos.totalBuildOrders")}
             value={fmtNum(result?.total ?? 0)}
             icon="ri-tools-line"
             color="primary"
@@ -2462,10 +2254,7 @@ function BuildOrdersSection() {
         </Col>
         <Col xl={4} md={6}>
           <KpiCard
-            label={L(
-              "Đang giữ linh kiện (trang này)",
-              "Reserving parts (this page)"
-            )}
+            label={t("mer.pos.reservingPartsThisPage")}
             value={fmtNum(rows.filter(r => r.status === "reserved").length)}
             icon="ri-archive-line"
             color="info"
@@ -2473,7 +2262,7 @@ function BuildOrdersSection() {
         </Col>
         <Col xl={4} md={6}>
           <KpiCard
-            label={L("Giá trị đơn (trang này)", "Order value (this page)")}
+            label={t("mer.pos.orderValueThisPage")}
             value={fmtVnd(rows.reduce((s, r) => s + r.totalPrice, 0))}
             icon="ri-money-dollar-circle-line"
             color="success"
@@ -2482,7 +2271,7 @@ function BuildOrdersSection() {
       </Row>
       <ErrorNotice error={error} />
       <CrudDataTable<PosBuildOrder>
-        title={L("Danh sách đơn lắp ráp", "Build order list")}
+        title={t("mer.pos.buildOrderList")}
         rows={rows}
         rowKey={b => b.id}
         loading={loading}
@@ -2495,22 +2284,19 @@ function BuildOrdersSection() {
           setSearch(v);
           setPage(1);
         }}
-        searchPlaceholder={L(
-          "Tìm theo tên máy, SKU, serial…",
-          "Search build name, SKU, serial…"
-        )}
+        searchPlaceholder={t("mer.pos.searchBuildNameSkuSerial")}
         toolbar={
           <Input
             type="select"
             style={{ width: 200 }}
             value={status}
-            aria-label={L("Lọc theo trạng thái", "Filter by status")}
+            aria-label={t("mer.pos.filterByStatus")}
             onChange={e => {
               setStatus(e.target.value as "" | BuildOrderStatus);
               setPage(1);
             }}
           >
-            <option value="">{L("Mọi trạng thái", "All statuses")}</option>
+            <option value="">{t("mer.pos.allStatuses")}</option>
             {Object.entries(statuses).map(([value, meta]) => (
               <option key={value} value={value}>
                 {meta.label}
@@ -2523,23 +2309,20 @@ function BuildOrdersSection() {
           setSelections([{ slotKey: "", sku: "" }]);
           setCreateOpen(true);
         }}
-        addLabel={L("Tạo đơn lắp ráp", "New build order")}
-        emptyTitle={L("Chưa có đơn lắp ráp nào", "No build orders yet")}
-        emptyHint={L(
-          "Tạo đơn đầu tiên để giữ linh kiện cho khách.",
-          "Create the first build order to reserve parts."
-        )}
+        addLabel={t("mer.pos.newBuildOrder")}
+        emptyTitle={t("mer.pos.noBuildOrdersYet")}
+        emptyHint={t("mer.pos.createTheFirstBuildOrderToReserve")}
         selectedKey={selected?.id ?? null}
         onRowClick={b => openDetail(b.id)}
         columns={[
           {
             key: "time",
-            header: L("Thời gian", "Time"),
+            header: t("mer.pos.time"),
             render: b => fmtTime(b.createdAt),
           },
           {
             key: "product",
-            header: L("Sản phẩm lắp ráp", "Build product"),
+            header: t("mer.pos.buildProduct"),
             render: b => (
               <React.Fragment>
                 <span className="fw-medium">{b.buildProductName}</span>{" "}
@@ -2554,7 +2337,7 @@ function BuildOrdersSection() {
           },
           {
             key: "status",
-            header: L("Trạng thái", "Status"),
+            header: t("mer.pos.status"),
             render: b => (
               <StatusBadge color={statuses[b.status].color}>
                 {statuses[b.status].label}
@@ -2563,40 +2346,40 @@ function BuildOrdersSection() {
           },
           {
             key: "parts",
-            header: L("Giá linh kiện", "Parts"),
+            header: t("mer.pos.parts"),
             headerClassName: "text-end",
             className: "text-end",
             render: b => fmtVnd(b.componentsTotal),
           },
           {
             key: "fee",
-            header: L("Phí lắp", "Assembly fee"),
+            header: t("mer.pos.assemblyFee"),
             headerClassName: "text-end",
             className: "text-end",
             render: b => fmtVnd(b.assemblyFee),
           },
           {
             key: "total",
-            header: L("Tổng", "Total"),
+            header: t("mer.pos.total2"),
             headerClassName: "text-end",
             className: "text-end fw-medium",
             render: b => fmtVnd(b.totalPrice),
           },
           {
             key: "actions",
-            header: L("Thao tác", "Actions"),
+            header: t("mer.pos.actions"),
             headerClassName: "text-end",
             className: "text-end",
             render: b => (
               <CrudRowActions
                 actions={[
                   {
-                    label: L("Xem chi tiết", "View detail"),
+                    label: t("mer.pos.viewDetail"),
                     icon: "ri-eye-line",
                     onClick: () => openDetail(b.id),
                   },
                   {
-                    label: L("Hoàn thành & bán", "Complete & sell"),
+                    label: t("mer.pos.completeSell"),
                     icon: "ri-check-line",
                     hidden: b.status !== "reserved",
                     onClick: () => {
@@ -2605,10 +2388,7 @@ function BuildOrdersSection() {
                     },
                   },
                   {
-                    label: L(
-                      "Huỷ & giải phóng giữ chỗ",
-                      "Cancel & release parts"
-                    ),
+                    label: t("mer.pos.cancelReleaseParts"),
                     icon: "ri-close-line",
                     color: "danger",
                     hidden: b.status !== "reserved",
@@ -2625,8 +2405,8 @@ function BuildOrdersSection() {
           <CardBody>
             <div className="d-flex align-items-center flex-wrap gap-2 mb-3">
               <h5 className="card-title mb-0 flex-grow-1">
-                {L("Linh kiện của", "Components of")}{" "}
-                {selected.buildProductName} ×{selected.quantity}
+                {t("mer.pos.componentsOf")} {selected.buildProductName} ×
+                {selected.quantity}
               </h5>
               {selected.status === "reserved" && (
                 <React.Fragment>
@@ -2637,7 +2417,7 @@ function BuildOrdersSection() {
                     onClick={openComplete}
                   >
                     <i className="ri-check-line align-bottom me-1"></i>
-                    {L("Hoàn thành & bán", "Complete & sell")}
+                    {t("mer.pos.completeSell")}
                   </Button>
                   <Button
                     size="sm"
@@ -2646,7 +2426,7 @@ function BuildOrdersSection() {
                     disabled={busy}
                     onClick={() => setCancelling(selected)}
                   >
-                    {L("Huỷ đơn", "Cancel order")}
+                    {t("mer.pos.cancelOrder")}
                   </Button>
                 </React.Fragment>
               )}
@@ -2655,13 +2435,11 @@ function BuildOrdersSection() {
               <Table className="align-middle table-nowrap mb-0" hover>
                 <thead className="table-light text-muted">
                   <tr>
-                    <th>{L("Vị trí lắp", "Slot")}</th>
+                    <th>{t("mer.pos.slot")}</th>
                     <th>SKU</th>
-                    <th className="text-end">{L("SL / máy", "Qty / unit")}</th>
-                    <th className="text-end">{L("Đơn giá", "Unit price")}</th>
-                    <th className="text-end">
-                      {L("Bảo hành (tháng)", "Warranty (months)")}
-                    </th>
+                    <th className="text-end">{t("mer.pos.qtyUnit")}</th>
+                    <th className="text-end">{t("mer.pos.unitPrice")}</th>
+                    <th className="text-end">{t("mer.pos.warrantyMonths")}</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -2684,7 +2462,7 @@ function BuildOrdersSection() {
             {(selected.unitSerial || selected.status === "completed") && (
               <p className="text-muted mt-3 mb-0 fs-13">
                 {selected.unitSerial &&
-                  `${L("Serial máy", "Unit serial")}: ${selected.unitSerial}`}
+                  `${t("mer.pos.unitSerial")}: ${selected.unitSerial}`}
               </p>
             )}
           </CardBody>
@@ -2692,44 +2470,44 @@ function BuildOrdersSection() {
       )}
 
       <LiveModal
-        L={L}
+        t={t}
         isOpen={createOpen}
-        title={L("Tạo đơn lắp ráp", "New build order")}
-        submitLabel={L("Tạo & giữ linh kiện", "Create & reserve parts")}
+        title={t("mer.pos.newBuildOrder")}
+        submitLabel={t("mer.pos.createReserveParts")}
         busy={busy}
         canSubmit={createValid}
         onClose={() => setCreateOpen(false)}
         onSubmit={submitCreate}
       >
         <TextField
-          label={L("Mã sản phẩm lắp ráp", "Build product code")}
+          label={t("mer.pos.buildProductCode")}
           col={6}
           required
           value={buildProduct}
           onChange={setBuildProduct}
-          error={reqError(L, buildProduct)}
+          error={reqError(t, buildProduct)}
           showError={submitted}
         />
         <TextField
-          label={L("Mã kho linh kiện", "Parts warehouse code")}
+          label={t("mer.pos.partsWarehouseCode")}
           col={6}
           required
           value={warehouse}
           onChange={setWarehouse}
-          error={reqError(L, warehouse)}
+          error={reqError(t, warehouse)}
           showError={submitted}
         />
         <NumField
-          label={L("Số máy", "Units")}
+          label={t("mer.pos.units")}
           col={4}
           required
           value={quantity}
           onChange={setQuantity}
-          error={numError(L, quantity, { required: true, min: 1 })}
+          error={numError(t, quantity, { required: true, min: 1 })}
           showError={submitted || quantity !== ""}
         />
         <TextField
-          label={L("Mã khách hàng (tuỳ chọn)", "Customer code (optional)")}
+          label={t("mer.pos.customerCodeOptional")}
           col={8}
           value={customer}
           onChange={setCustomer}
@@ -2737,7 +2515,7 @@ function BuildOrdersSection() {
         <Col md={12}>
           <div className="d-flex align-items-center mb-2">
             <Label className="mb-0 flex-grow-1">
-              {L("Linh kiện theo vị trí lắp", "Component per slot")}{" "}
+              {t("mer.pos.componentPerSlot")}{" "}
               <span className="text-danger">*</span>
             </Label>
             <Button
@@ -2748,17 +2526,17 @@ function BuildOrdersSection() {
               }
             >
               <i className="ri-add-line align-bottom me-1"></i>
-              {L("Thêm vị trí", "Add slot")}
+              {t("mer.pos.addSlot")}
             </Button>
           </div>
           {selections.map((sel, i) => (
             <Row key={i} className="g-2">
               <TextField
-                label={L("Vị trí lắp", "Slot")}
+                label={t("mer.pos.slot")}
                 col={5}
                 required
                 value={sel.slotKey}
-                placeholder={L("Ví dụ: CPU, RAM, SSD…", "e.g. CPU, RAM, SSD…")}
+                placeholder={t("mer.pos.eGCpuRamSsd")}
                 onChange={v =>
                   setSelections(
                     selections.map((s, idx) =>
@@ -2766,7 +2544,7 @@ function BuildOrdersSection() {
                     )
                   )
                 }
-                error={reqError(L, sel.slotKey)}
+                error={reqError(t, sel.slotKey)}
                 showError={submitted}
               />
               <TextField
@@ -2781,7 +2559,7 @@ function BuildOrdersSection() {
                     )
                   )
                 }
-                error={reqError(L, sel.sku)}
+                error={reqError(t, sel.sku)}
                 showError={submitted}
               />
               <Col md={2}>
@@ -2793,7 +2571,7 @@ function BuildOrdersSection() {
                         size="sm"
                         color="light"
                         className="text-danger"
-                        aria-label={L("Xóa vị trí", "Remove slot")}
+                        aria-label={t("mer.pos.removeSlot")}
                         onClick={() =>
                           setSelections(
                             selections.filter((_, idx) => idx !== i)
@@ -2812,10 +2590,10 @@ function BuildOrdersSection() {
       </LiveModal>
 
       <LiveModal
-        L={L}
+        t={t}
         isOpen={completeOpen}
-        title={L("Hoàn thành đơn lắp ráp", "Complete build order")}
-        submitLabel={L("Hoàn thành & ghi đơn bán", "Complete & record sale")}
+        title={t("mer.pos.completeBuildOrder")}
+        submitLabel={t("mer.pos.completeRecordSale")}
         busy={busy}
         canSubmit={shiftId !== ""}
         onClose={() => setCompleteOpen(false)}
@@ -2823,7 +2601,7 @@ function BuildOrdersSection() {
         size="sm"
       >
         <SelectField
-          label={L("Ca bán hàng đang mở", "Open shift")}
+          label={t("mer.pos.openShift")}
           required
           value={shiftId}
           onChange={setShiftId}
@@ -2831,60 +2609,48 @@ function BuildOrdersSection() {
             openShifts.length
               ? openShifts.map(s => ({
                   value: s.id,
-                  label: `${s.cashierId} · ${L("mở", "opened")} ${fmtTime(s.openedAt)}`,
+                  label: `${s.cashierId} · ${t("mer.pos.opened2")} ${fmtTime(s.openedAt)}`,
                 }))
               : [
                   {
                     value: "",
-                    label: L(
-                      "Chưa có ca nào đang mở — hãy mở ca trước",
-                      "No open shift — open one first"
-                    ),
+                    label: t("mer.pos.noOpenShiftOpenOneFirst"),
                   },
                 ]
           }
-          error={reqError(L, shiftId)}
+          error={reqError(t, shiftId)}
           showError
         />
         <SelectField
-          label={L("Phương thức thanh toán", "Payment method")}
+          label={t("mer.pos.paymentMethod")}
           value={payment}
           onChange={v => setPayment(v as PaymentMethod)}
-          options={paymentOptions(L)}
+          options={paymentOptions(t)}
         />
         <TextField
-          label={L("Serial máy (tuỳ chọn)", "Unit serial (optional)")}
+          label={t("mer.pos.unitSerialOptional")}
           value={serial}
           onChange={setSerial}
-          help={L(
-            "Để trống để hệ thống tự cấp serial.",
-            "Leave empty to auto-generate."
-          )}
+          help={t("mer.pos.leaveEmptyToAutoGenerate")}
         />
       </LiveModal>
 
       <DeleteConfirmModal
         isOpen={!!cancelling}
-        title={L("Huỷ đơn lắp ráp?", "Cancel build order?")}
+        title={t("mer.pos.cancelBuildOrder")}
         message={
           cancelling
-            ? L(
-                `Huỷ đơn ${cancelling.buildProductName} và giải phóng toàn bộ linh kiện đang giữ?`,
-                `Cancel ${cancelling.buildProductName} and release all reserved parts?`
-              )
+            ? t("mer.pos.cancelAndReleaseAllReservedParts", {
+                v1: cancelling.buildProductName,
+              })
             : ""
         }
-        confirmLabel={L("Huỷ đơn", "Cancel order")}
+        confirmLabel={t("mer.pos.cancelOrder")}
         onClose={() => setCancelling(null)}
         onConfirm={async () => {
           if (!cancelling) return;
           const updated = await cancelBuildOrder(orgId, cancelling.id);
-          notifySuccess(
-            L(
-              "Đã huỷ đơn lắp ráp; giữ chỗ linh kiện đã được giải phóng.",
-              "Build order cancelled; parts released."
-            )
-          );
+          notifySuccess(t("mer.pos.buildOrderCancelledPartsReleased"));
           setSelected(updated);
           load();
         }}

@@ -20,8 +20,10 @@ import { useTenantBranding } from "@/components/mer/branding/BrandingProvider";
 import { changeSidebarVisibility } from "@slices/thunks";
 import { useSelector, useDispatch } from "react-redux";
 import { createSelector } from "reselect";
+import { useTranslation } from "react-i18next";
 
 const Header = ({ onChangeLayoutMode, layoutModeType, headerClass }: any) => {
+  const { t } = useTranslation();
   const dispatch: any = useDispatch();
 
   const selectDashboardData = createSelector(
@@ -94,17 +96,30 @@ const Header = ({ onChangeLayoutMode, layoutModeType, headerClass }: any) => {
                     <span className="logo-sm">
                       {tenantBranding.logoUrl ? (
                         // eslint-disable-next-line @next/next/no-img-element
-                        <img src={tenantBranding.logoUrl} width={22} height={22} alt="" />
+                        <img
+                          src={tenantBranding.logoUrl}
+                          width={22}
+                          height={22}
+                          alt=""
+                        />
                       ) : (
-                        <span className="fw-bold">{tenantBranding.appName.slice(0, 2).toUpperCase()}</span>
+                        <span className="fw-bold">
+                          {tenantBranding.appName.slice(0, 2).toUpperCase()}
+                        </span>
                       )}
                     </span>
                     <span className="logo-lg">
                       {tenantBranding.logoUrl ? (
                         // eslint-disable-next-line @next/next/no-img-element
-                        <img src={tenantBranding.logoUrl} alt={tenantBranding.appName} style={{ height: 22 }} />
+                        <img
+                          src={tenantBranding.logoUrl}
+                          alt={tenantBranding.appName}
+                          style={{ height: 22 }}
+                        />
                       ) : (
-                        <span className="fw-bold fs-16">{tenantBranding.appName}</span>
+                        <span className="fw-bold fs-16">
+                          {tenantBranding.appName}
+                        </span>
                       )}
                     </span>
                   </Link>
@@ -173,8 +188,8 @@ const Header = ({ onChangeLayoutMode, layoutModeType, headerClass }: any) => {
                         <input
                           type="text"
                           className="form-control"
-                          placeholder="Search ..."
-                          aria-label="Recipient's username"
+                          placeholder={t("mer.shell.searchPlaceholder")}
+                          aria-label={t("mer.shell.searchAria")}
                         />
                         <button className="btn btn-primary" type="submit">
                           <i className="mdi mdi-magnify"></i>
@@ -187,8 +202,6 @@ const Header = ({ onChangeLayoutMode, layoutModeType, headerClass }: any) => {
 
               {/* LanguageDropdown */}
               <LanguageDropdown />
-
-
 
               {/* FullScreenDropdown */}
               <FullScreenDropdown />

@@ -47,27 +47,34 @@ import {
   fmtTime,
   fmtVnd,
 } from "@/components/mer/shared";
+import { useTranslation } from "react-i18next";
+import i18n from "@/components/Common/data/i18n";
+// Module-level labels/configs cannot call hooks; they resolve through the
+// same i18next instance (keySeparator: false). Components shadow this with
+// useTranslation() so they re-render on language change.
+const t = (key: string, options?: Record<string, unknown>): string =>
+  i18n.t(key, options as never) as unknown as string;
 
 const fmtDate = (ms?: number) =>
   ms ? new Date(ms).toLocaleDateString("vi-VN") : "—";
 
 const STATUS_LABEL: Record<string, string> = {
-  draft: "Nháp",
-  pending: "Chờ duyệt",
-  approved: "Đã duyệt",
-  partially_received: "Nhận một phần",
-  received: "Đã nhận đủ",
-  cancelled: "Đã huỷ",
-  uploaded: "Mới tải lên",
-  verified: "Đã xác minh",
-  rejected: "Bị từ chối",
-  announced: "Đã thông báo",
-  full: "Xác nhận đủ hàng",
-  partial: "Xác nhận một phần",
-  reschedule: "Xin dời lịch giao",
-  open: "Đang mở",
-  partial_doc: "Đã trả một phần",
-  paid: "Đã thanh toán",
+  draft: t("mer.supplierPortal.draft"),
+  pending: t("mer.supplierPortal.pendingReview"),
+  approved: t("mer.supplierPortal.approved"),
+  partially_received: t("mer.supplierPortal.partiallyReceived"),
+  received: t("mer.supplierPortal.fullyReceived"),
+  cancelled: t("mer.supplierPortal.cancelled"),
+  uploaded: t("mer.supplierPortal.newlyUploaded"),
+  verified: t("mer.supplierPortal.verified"),
+  rejected: t("mer.supplierPortal.rejected"),
+  announced: t("mer.supplierPortal.notified"),
+  full: t("mer.supplierPortal.confirmFullQuantity"),
+  partial: t("mer.supplierPortal.confirmPartialQuantity"),
+  reschedule: t("mer.supplierPortal.requestDeliveryReschedule"),
+  open: t("mer.supplierPortal.open"),
+  partial_doc: t("mer.supplierPortal.partiallyPaid"),
+  paid: t("mer.supplierPortal.paid"),
 };
 
 const statusColor = (status: string): string => {
@@ -105,16 +112,17 @@ const PortalUserBar = ({
   setUserId: (value: string) => void;
 }) => (
   <FormGroup style={{ maxWidth: 420 }}>
-    <Label>Tài khoản cổng nhà cung cấp</Label>
+    <Label>{t("mer.supplierPortal.supplierPortalAccounts")}</Label>
     <Input
       value={userId}
       onChange={e => setUserId(e.target.value)}
-      placeholder="Nhập tài khoản cổng nhà cung cấp để xem dữ liệu"
+      placeholder={t("mer.supplierPortal.enterASupplierPortalAccountToView")}
     />
   </FormGroup>
 );
 
 const AccountsView = () => {
+  const { t } = useTranslation();
   const orgId = supplierPortalOrgId();
   const [accounts, setAccounts] = useState<SupplierAccount[]>([]);
   const [total, setTotal] = useState(0);
@@ -166,7 +174,7 @@ const AccountsView = () => {
       });
       setUserId("");
       setNotice(
-        "Đã liên kết tài khoản portal — người dùng này từ nay chỉ thấy dữ liệu của đúng nhà cung cấp đã liên kết."
+        t("mer.supplierPortal.portalAccountLinkedThisUserWillNow")
       );
       await load();
     } catch (e) {
@@ -179,7 +187,7 @@ const AccountsView = () => {
     setNotice(null);
     try {
       await deactivateAccount(orgId, account.id);
-      setNotice("Đã vô hiệu hoá tài khoản portal.");
+      setNotice(t("mer.supplierPortal.portalAccountDisabled"));
       await load();
     } catch (e) {
       setError(errText(e));
@@ -195,7 +203,7 @@ const AccountsView = () => {
           <Card>
             <CardBody>
               <div className="d-flex align-items-center justify-content-between mb-3">
-                <h5 className="card-title mb-0">Tài khoản cổng nhà cung cấp</h5>
+                <h5 className="card-title mb-0">{t("mer.supplierPortal.supplierPortalAccounts")}</h5>
                 <Input
                   bsSize="sm"
                   style={{ width: 240 }}
@@ -204,7 +212,7 @@ const AccountsView = () => {
                     setSupplierFilter(e.target.value);
                     setPage(1);
                   }}
-                  placeholder="Lọc theo mã nhà cung cấp…"
+                  placeholder={t("mer.supplierPortal.filterBySupplierCode")}
                 />
               </div>
               {loading ? (
@@ -213,9 +221,9 @@ const AccountsView = () => {
                 <Table responsive hover className="align-middle mb-0">
                   <thead>
                     <tr>
-                      <th>Tên hiển thị</th>
+                      <th>{t("mer.supplierPortal.displayName")}</th>
                       <th>Email</th>
-                      <th>Trạng thái</th>
+                      <th>{t("mer.supplierPortal.status")}</th>
                       <th style={{ width: 120 }}></th>
                     </tr>
                   </thead>
@@ -226,7 +234,7 @@ const AccountsView = () => {
                         <td>{a.email ?? "—"}</td>
                         <td>
                           <Badge color={a.active ? "success" : "secondary"}>
-                            {a.active ? "Đang hoạt động" : "Đã vô hiệu"}
+                            {a.active ? t("mer.supplierPortal.active") : t("mer.supplierPortal.disabled")}
                           </Badge>
                         </td>
                         <td>
@@ -237,7 +245,8 @@ const AccountsView = () => {
                               outline
                               onClick={() => void deactivate(a)}
                             >
-                              Vô hiệu hoá
+                              
+                              {t("mer.supplierPortal.disable")}
                             </Button>
                           )}
                         </td>
@@ -246,7 +255,8 @@ const AccountsView = () => {
                     {accounts.length === 0 && (
                       <tr>
                         <td colSpan={6} className="text-muted">
-                          Chưa có tài khoản portal nào.
+                          
+                          {t("mer.supplierPortal.noPortalAccountsYet")}
                         </td>
                       </tr>
                     )}
@@ -269,16 +279,14 @@ const AccountsView = () => {
         <Col xl={4}>
           <Card>
             <CardBody>
-              <h5 className="card-title">Liên kết tài khoản portal</h5>
+              <h5 className="card-title">{t("mer.supplierPortal.linkPortalAccount")}</h5>
               <p className="text-muted">
-                Một tài khoản đăng nhập chỉ liên kết đúng một nhà cung cấp.
-                Việc liên kết quyết định toàn bộ dữ liệu người dùng được thấy
-                trên cổng — không có tham số nhà cung cấp nào được tin từ phía
-                client.
+                
+                {t("mer.supplierPortal.aSignInAccountLinksToExactly")}
               </p>
               <Form onSubmit={create}>
                 <FormGroup>
-                  <Label>Mã người dùng (userId)</Label>
+                  <Label>{t("mer.supplierPortal.userCodeUserid")}</Label>
                   <Input
                     required
                     value={userId}
@@ -286,7 +294,7 @@ const AccountsView = () => {
                   />
                 </FormGroup>
                 <FormGroup>
-                  <Label>Mã nhà cung cấp (supplierId của purchasing)</Label>
+                  <Label>{t("mer.supplierPortal.supplierCodePurchasingSupplierid")}</Label>
                   <Input
                     required
                     value={supplierId}
@@ -294,14 +302,14 @@ const AccountsView = () => {
                   />
                 </FormGroup>
                 <FormGroup>
-                  <Label>Tên hiển thị</Label>
+                  <Label>{t("mer.supplierPortal.displayName")}</Label>
                   <Input
                     value={displayName}
                     onChange={e => setDisplayName(e.target.value)}
                   />
                 </FormGroup>
                 <FormGroup>
-                  <Label>Email liên hệ</Label>
+                  <Label>{t("mer.supplierPortal.contactEmail")}</Label>
                   <Input
                     type="email"
                     value={email}
@@ -309,7 +317,8 @@ const AccountsView = () => {
                   />
                 </FormGroup>
                 <Button color="primary" type="submit">
-                  Liên kết tài khoản
+                  
+                  {t("mer.supplierPortal.linkAccount")}
                 </Button>
               </Form>
             </CardBody>
@@ -321,6 +330,7 @@ const AccountsView = () => {
 };
 
 const PurchaseOrdersView = () => {
+  const { t } = useTranslation();
   const orgId = supplierPortalOrgId();
   const [userId, setUserId] = useState("");
   const [orders, setOrders] = useState<PurchaseOrder[]>([]);
@@ -379,7 +389,7 @@ const PurchaseOrdersView = () => {
           : undefined,
         reason: reason || undefined,
       });
-      setNotice("Đã ghi xác nhận của nhà cung cấp cho đơn mua.");
+      setNotice(t("mer.supplierPortal.supplierConfirmationRecordedForThePurchaseOrder"));
       await load();
     } catch (e) {
       setError(errText(e));
@@ -392,11 +402,11 @@ const PurchaseOrdersView = () => {
       <SuccessNotice message={notice} />
       <Card>
         <CardBody>
-          <h5 className="card-title">Đơn mua của nhà cung cấp (góc nhìn portal)</h5>
+          <h5 className="card-title">{t("mer.supplierPortal.supplierPurchaseOrdersPortalView")}</h5>
           <PortalUserBar userId={userId} setUserId={setUserId} />
           <div className="d-flex flex-wrap gap-2 align-items-end mb-3">
             <FormGroup className="mb-0">
-              <Label>Trạng thái</Label>
+              <Label>{t("mer.supplierPortal.status")}</Label>
               <Input
                 type="select"
                 bsSize="sm"
@@ -406,7 +416,7 @@ const PurchaseOrdersView = () => {
                   setPage(1);
                 }}
               >
-                <option value="">Tất cả</option>
+                <option value="">{t("mer.supplierPortal.all")}</option>
                 {["draft", "pending", "approved", "partially_received", "received", "cancelled"].map(s => (
                   <option key={s} value={s}>
                     {STATUS_LABEL[s]}
@@ -421,11 +431,11 @@ const PurchaseOrdersView = () => {
             <Table responsive hover className="align-middle mb-0">
               <thead>
                 <tr>
-                  <th>Số PO</th>
-                  <th>Ngày dự kiến</th>
-                  <th>Dòng hàng</th>
-                  <th className="text-end">Tổng tiền</th>
-                  <th>Trạng thái</th>
+                  <th>{t("mer.supplierPortal.poNumber")}</th>
+                  <th>{t("mer.supplierPortal.expectedDate")}</th>
+                  <th>{t("mer.supplierPortal.lineItems")}</th>
+                  <th className="text-end">{t("mer.supplierPortal.totalAmount")}</th>
+                  <th>{t("mer.supplierPortal.status")}</th>
                 </tr>
               </thead>
               <tbody>
@@ -454,8 +464,8 @@ const PurchaseOrdersView = () => {
                   <tr>
                     <td colSpan={6} className="text-muted">
                       {userId
-                        ? "Nhà cung cấp này chưa có đơn mua nào khớp bộ lọc."
-                        : "Nhập userId của tài khoản portal để xem đơn của đúng nhà cung cấp đó."}
+                        ? t("mer.supplierPortal.thisSupplierHasNoPurchaseOrdersMatching")
+                        : t("mer.supplierPortal.enterThePortalAccountUseridToView")}
                     </td>
                   </tr>
                 )}
@@ -477,16 +487,16 @@ const PurchaseOrdersView = () => {
 
       <Card>
         <CardBody>
-          <h5 className="card-title">Ghi xác nhận thay nhà cung cấp (hỗ trợ)</h5>
+          <h5 className="card-title">{t("mer.supplierPortal.recordConfirmationOnBehalfOfTheSupplier")}</h5>
           <p className="text-muted">
-            Nhà cung cấp chỉ xác nhận được đơn của chính mình; thao tác hỗ
-            trợ này ghi nhận thay cho nhà cung cấp đã chọn ở trên.
+            
+            {t("mer.supplierPortal.suppliersCanOnlyConfirmTheirOwnOrders")}
           </p>
           <Form onSubmit={confirm}>
             <Row>
               <Col md={4}>
                 <FormGroup>
-                  <Label>Mã đơn mua (bấm vào một dòng ở bảng trên)</Label>
+                  <Label>{t("mer.supplierPortal.purchaseOrderCodeClickARowIn")}</Label>
                   <Input
                     required
                     value={confirmOrderId}
@@ -496,21 +506,21 @@ const PurchaseOrdersView = () => {
               </Col>
               <Col md={3}>
                 <FormGroup>
-                  <Label>Hình thức xác nhận</Label>
+                  <Label>{t("mer.supplierPortal.confirmationType")}</Label>
                   <Input
                     type="select"
                     value={mode}
                     onChange={e => setMode(e.target.value)}
                   >
-                    <option value="full">Đủ hàng, đúng hẹn</option>
-                    <option value="partial">Chỉ giao một phần</option>
-                    <option value="reschedule">Xin dời lịch giao</option>
+                    <option value="full">{t("mer.supplierPortal.fullQuantityOnTime")}</option>
+                    <option value="partial">{t("mer.supplierPortal.partialDeliveryOnly")}</option>
+                    <option value="reschedule">{t("mer.supplierPortal.requestDeliveryReschedule")}</option>
                   </Input>
                 </FormGroup>
               </Col>
               <Col md={2}>
                 <FormGroup>
-                  <Label>Ngày giao mới</Label>
+                  <Label>{t("mer.supplierPortal.newDeliveryDate")}</Label>
                   <Input
                     type="date"
                     value={newDate}
@@ -520,7 +530,7 @@ const PurchaseOrdersView = () => {
               </Col>
               <Col md={3}>
                 <FormGroup>
-                  <Label>Lý do</Label>
+                  <Label>{t("mer.supplierPortal.reason")}</Label>
                   <Input
                     value={reason}
                     onChange={e => setReason(e.target.value)}
@@ -529,7 +539,8 @@ const PurchaseOrdersView = () => {
               </Col>
             </Row>
             <Button color="primary" type="submit">
-              Ghi xác nhận
+              
+              {t("mer.supplierPortal.recordConfirmation")}
             </Button>
           </Form>
         </CardBody>
@@ -539,6 +550,7 @@ const PurchaseOrdersView = () => {
 };
 
 const AsnView = () => {
+  const { t } = useTranslation();
   const orgId = supplierPortalOrgId();
   const [userId, setUserId] = useState("");
   const [asns, setAsns] = useState<AsnNotice[]>([]);
@@ -602,7 +614,7 @@ const AsnView = () => {
         note: note || undefined,
       });
       setNotice(
-        "Đã gửi ASN — purchasing nhận được phiếu nhập nháp tương ứng để kho chuẩn bị đối chiếu."
+        t("mer.supplierPortal.asnSentPurchasingReceivedTheCorrespondingDraft")
       );
       await load();
     } catch (e) {
@@ -618,7 +630,7 @@ const AsnView = () => {
         <Col xl={8}>
           <Card>
             <CardBody>
-              <h5 className="card-title">Thông báo giao hàng trước (ASN)</h5>
+              <h5 className="card-title">{t("mer.supplierPortal.advanceShippingNoticesAsn")}</h5>
               <PortalUserBar userId={userId} setUserId={setUserId} />
               {loading ? (
                 <Spinner size="sm" />
@@ -626,11 +638,11 @@ const AsnView = () => {
                 <Table responsive hover className="align-middle mb-0">
                   <thead>
                     <tr>
-                      <th>Số ASN</th>
-                      <th>Số kiện</th>
-                      <th>Dòng hàng</th>
-                      <th>Dự kiến đến</th>
-                      <th>Trạng thái</th>
+                      <th>{t("mer.supplierPortal.asnNumber")}</th>
+                      <th>{t("mer.supplierPortal.packageCount")}</th>
+                      <th>{t("mer.supplierPortal.lineItems")}</th>
+                      <th>{t("mer.supplierPortal.expectedArrival")}</th>
+                      <th>{t("mer.supplierPortal.status")}</th>
                     </tr>
                   </thead>
                   <tbody>
@@ -640,7 +652,7 @@ const AsnView = () => {
                         <td>{a.packageCount}</td>
                         <td>
                           {a.lines
-                            .map(l => `${l.sku} × ${l.quantity}${l.lot ? ` (lô ${l.lot})` : ""}`)
+                            .map(l => `${l.sku} × ${l.quantity}${l.lot ? t("mer.supplierPortal.lotValue", { v0: l.lot }) : ""}`)
                             .join(", ")}
                         </td>
                         <td>{fmtDate(a.expectedArrivalDate)}</td>
@@ -655,8 +667,8 @@ const AsnView = () => {
                       <tr>
                         <td colSpan={6} className="text-muted">
                           {userId
-                            ? "Chưa có ASN nào."
-                            : "Nhập userId để xem ASN của nhà cung cấp."}
+                            ? t("mer.supplierPortal.noAsnsYet")
+                            : t("mer.supplierPortal.enterAUseridToViewTheSupplier")}
                         </td>
                       </tr>
                     )}
@@ -679,10 +691,10 @@ const AsnView = () => {
         <Col xl={4}>
           <Card>
             <CardBody>
-              <h5 className="card-title">Tạo ASN thay nhà cung cấp (hỗ trợ)</h5>
+              <h5 className="card-title">{t("mer.supplierPortal.createAsnOnBehalfOfTheSupplier")}</h5>
               <Form onSubmit={create}>
                 <FormGroup>
-                  <Label>Mã đơn mua</Label>
+                  <Label>{t("mer.supplierPortal.purchaseOrderCode")}</Label>
                   <Input
                     required
                     value={orderId}
@@ -690,7 +702,7 @@ const AsnView = () => {
                   />
                 </FormGroup>
                 <FormGroup>
-                  <Label>Số kiện hàng</Label>
+                  <Label>{t("mer.supplierPortal.packageCountce5c")}</Label>
                   <Input
                     type="number"
                     min={1}
@@ -711,7 +723,7 @@ const AsnView = () => {
                   </Col>
                   <Col md={5}>
                     <FormGroup>
-                      <Label>Số lượng</Label>
+                      <Label>{t("mer.supplierPortal.quantity")}</Label>
                       <Input
                         type="number"
                         min={0}
@@ -722,11 +734,11 @@ const AsnView = () => {
                   </Col>
                 </Row>
                 <FormGroup>
-                  <Label>Lô hàng</Label>
+                  <Label>{t("mer.supplierPortal.lot")}</Label>
                   <Input value={lot} onChange={e => setLot(e.target.value)} />
                 </FormGroup>
                 <FormGroup>
-                  <Label>Dự kiến đến kho</Label>
+                  <Label>{t("mer.supplierPortal.expectedWarehouseArrival")}</Label>
                   <Input
                     type="date"
                     value={arrival}
@@ -734,11 +746,12 @@ const AsnView = () => {
                   />
                 </FormGroup>
                 <FormGroup>
-                  <Label>Ghi chú</Label>
+                  <Label>{t("mer.supplierPortal.note")}</Label>
                   <Input value={note} onChange={e => setNote(e.target.value)} />
                 </FormGroup>
                 <Button color="primary" type="submit">
-                  Gửi ASN
+                  
+                  {t("mer.supplierPortal.sendAsn")}
                 </Button>
               </Form>
             </CardBody>
@@ -750,6 +763,7 @@ const AsnView = () => {
 };
 
 const DocumentsView = () => {
+  const { t } = useTranslation();
   const orgId = supplierPortalOrgId();
   const [userId, setUserId] = useState("");
   const [documents, setDocuments] = useState<SupplierDocument[]>([]);
@@ -808,7 +822,7 @@ const DocumentsView = () => {
         purchaseOrderId: docOrderId || undefined,
       });
       setFileName("");
-      setNotice("Đã ghi nhận chứng từ của nhà cung cấp (metadata).");
+      setNotice(t("mer.supplierPortal.supplierDocumentRecordedMetadata"));
       await load();
     } catch (e) {
       setError(errText(e));
@@ -828,8 +842,8 @@ const DocumentsView = () => {
       });
       setNotice(
         status === "verified"
-          ? "Đã xác minh chứng từ — nhà cung cấp nhận được thông báo."
-          : "Đã từ chối chứng từ — nhà cung cấp nhận được thông báo kèm lý do."
+          ? t("mer.supplierPortal.documentVerifiedTheSupplierWasNotified")
+          : t("mer.supplierPortal.documentRejectedTheSupplierWasNotifiedWith")
       );
       await load();
     } catch (e) {
@@ -843,16 +857,15 @@ const DocumentsView = () => {
       <SuccessNotice message={notice} />
       <Card>
         <CardBody>
-          <h5 className="card-title">Chứng từ nhà cung cấp</h5>
+          <h5 className="card-title">{t("mer.supplierPortal.supplierDocuments")}</h5>
           <p className="text-muted">
-            Portal lưu metadata chứng từ (tên file, loại, dung lượng); nội dung
-            file sống ở kho lưu trữ tài liệu của tenant. Phía tenant là bên duy
-            nhất đổi trạng thái xác minh.
+            
+            {t("mer.supplierPortal.thePortalStoresDocumentMetadataFileName")}
           </p>
           <div className="d-flex flex-wrap gap-3 align-items-end mb-3">
             <PortalUserBar userId={userId} setUserId={setUserId} />
             <FormGroup>
-              <Label>Trạng thái</Label>
+              <Label>{t("mer.supplierPortal.status")}</Label>
               <Input
                 type="select"
                 bsSize="sm"
@@ -862,10 +875,10 @@ const DocumentsView = () => {
                   setPage(1);
                 }}
               >
-                <option value="">Tất cả</option>
-                <option value="uploaded">Mới tải lên</option>
-                <option value="verified">Đã xác minh</option>
-                <option value="rejected">Bị từ chối</option>
+                <option value="">{t("mer.supplierPortal.all")}</option>
+                <option value="uploaded">{t("mer.supplierPortal.newlyUploaded")}</option>
+                <option value="verified">{t("mer.supplierPortal.verified")}</option>
+                <option value="rejected">{t("mer.supplierPortal.rejected")}</option>
               </Input>
             </FormGroup>
           </div>
@@ -875,13 +888,13 @@ const DocumentsView = () => {
             <Table responsive hover className="align-middle mb-0">
               <thead>
                 <tr>
-                  <th>Tên file</th>
-                  <th>Loại</th>
-                  <th>Nhà cung cấp</th>
-                  <th>Đơn mua</th>
-                  <th className="text-end">Dung lượng</th>
-                  <th>Trạng thái</th>
-                  <th style={{ width: 280 }}>Xác minh (phía tenant)</th>
+                  <th>{t("mer.supplierPortal.fileName")}</th>
+                  <th>{t("mer.supplierPortal.type")}</th>
+                  <th>{t("mer.supplierPortal.supplier")}</th>
+                  <th>{t("mer.supplierPortal.purchaseOrder")}</th>
+                  <th className="text-end">{t("mer.supplierPortal.size")}</th>
+                  <th>{t("mer.supplierPortal.status")}</th>
+                  <th style={{ width: 280 }}>{t("mer.supplierPortal.verifyTenantSide")}</th>
                 </tr>
               </thead>
               <tbody>
@@ -889,8 +902,8 @@ const DocumentsView = () => {
                   <tr key={d.id}>
                     <td className="fw-medium">{d.fileName}</td>
                     <td>{d.kind}</td>
-                    <td>Nhà cung cấp</td>
-                    <td>{d.purchaseOrderId ? "Đơn mua hàng" : "—"}</td>
+                    <td>{t("mer.supplierPortal.supplier")}</td>
+                    <td>{d.purchaseOrderId ? t("mer.supplierPortal.purchaseOrder02e8") : "—"}</td>
                     <td className="text-end">
                       {(d.sizeBytes / 1024).toFixed(1)} KB
                     </td>
@@ -907,7 +920,7 @@ const DocumentsView = () => {
                         <div className="d-flex gap-1">
                           <Input
                             bsSize="sm"
-                            placeholder="Ghi chú…"
+                            placeholder={t("mer.supplierPortal.note4b70")}
                             value={statusNote[d.id] ?? ""}
                             onChange={e =>
                               setStatusNote({
@@ -921,7 +934,8 @@ const DocumentsView = () => {
                             color="success"
                             onClick={() => void setStatus(d, "verified")}
                           >
-                            Đạt
+                            
+                            {t("mer.supplierPortal.passed")}
                           </Button>
                           <Button
                             size="sm"
@@ -929,7 +943,8 @@ const DocumentsView = () => {
                             outline
                             onClick={() => void setStatus(d, "rejected")}
                           >
-                            Từ chối
+                            
+                            {t("mer.supplierPortal.reject")}
                           </Button>
                         </div>
                       )}
@@ -939,7 +954,8 @@ const DocumentsView = () => {
                 {documents.length === 0 && (
                   <tr>
                     <td colSpan={7} className="text-muted">
-                      Chưa có chứng từ nào khớp bộ lọc.
+                      
+                      {t("mer.supplierPortal.noDocumentsMatchTheFilter")}
                     </td>
                   </tr>
                 )}
@@ -961,27 +977,27 @@ const DocumentsView = () => {
 
       <Card>
         <CardBody>
-          <h5 className="card-title">Ghi nhận chứng từ thay nhà cung cấp (hỗ trợ)</h5>
+          <h5 className="card-title">{t("mer.supplierPortal.recordADocumentOnBehalfOfThe")}</h5>
           <Form onSubmit={upload}>
             <Row>
               <Col md={2}>
                 <FormGroup>
-                  <Label>Loại chứng từ</Label>
+                  <Label>{t("mer.supplierPortal.documentType")}</Label>
                   <Input
                     type="select"
                     value={kind}
                     onChange={e => setKind(e.target.value)}
                   >
-                    <option value="invoice">Hoá đơn</option>
-                    <option value="delivery-note">Phiếu giao hàng</option>
-                    <option value="quality-certificate">Chứng nhận chất lượng</option>
-                    <option value="other">Khác</option>
+                    <option value="invoice">{t("mer.supplierPortal.invoice")}</option>
+                    <option value="delivery-note">{t("mer.supplierPortal.deliveryNote")}</option>
+                    <option value="quality-certificate">{t("mer.supplierPortal.qualityCertificate")}</option>
+                    <option value="other">{t("mer.supplierPortal.other")}</option>
                   </Input>
                 </FormGroup>
               </Col>
               <Col md={3}>
                 <FormGroup>
-                  <Label>Tên file</Label>
+                  <Label>{t("mer.supplierPortal.fileName")}</Label>
                   <Input
                     required
                     value={fileName}
@@ -991,7 +1007,7 @@ const DocumentsView = () => {
               </Col>
               <Col md={2}>
                 <FormGroup>
-                  <Label>Định dạng</Label>
+                  <Label>{t("mer.supplierPortal.format")}</Label>
                   <Input
                     value={contentType}
                     onChange={e => setContentType(e.target.value)}
@@ -1000,7 +1016,7 @@ const DocumentsView = () => {
               </Col>
               <Col md={2}>
                 <FormGroup>
-                  <Label>Dung lượng (bytes)</Label>
+                  <Label>{t("mer.supplierPortal.sizeBytes")}</Label>
                   <Input
                     type="number"
                     min={0}
@@ -1011,7 +1027,7 @@ const DocumentsView = () => {
               </Col>
               <Col md={3}>
                 <FormGroup>
-                  <Label>Mã đơn mua liên quan</Label>
+                  <Label>{t("mer.supplierPortal.relatedPurchaseOrderCode")}</Label>
                   <Input
                     value={docOrderId}
                     onChange={e => setDocOrderId(e.target.value)}
@@ -1020,7 +1036,8 @@ const DocumentsView = () => {
               </Col>
             </Row>
             <Button color="primary" type="submit">
-              Ghi nhận chứng từ
+              
+              {t("mer.supplierPortal.recordDocument")}
             </Button>
           </Form>
         </CardBody>
@@ -1030,6 +1047,7 @@ const DocumentsView = () => {
 };
 
 const PayablesView = () => {
+  const { t } = useTranslation();
   const orgId = supplierPortalOrgId();
   const [userId, setUserId] = useState("");
   const [statement, setStatement] = useState<PayableStatement | null>(null);
@@ -1054,15 +1072,16 @@ const PayablesView = () => {
       <ErrorNotice error={error} />
       <Card>
         <CardBody>
-          <h5 className="card-title">Sao kê công nợ của nhà cung cấp</h5>
+          <h5 className="card-title">{t("mer.supplierPortal.supplierPayableStatement")}</h5>
           <p className="text-muted">
-            Sao kê được đọc trực tiếp từ sổ phải trả của finance-receivables —
-            portal không giữ bản sao công nợ riêng.
+            
+            {t("mer.supplierPortal.theStatementIsReadDirectlyFromThe")}
           </p>
           <div className="d-flex flex-wrap gap-2 align-items-end mb-3">
             <PortalUserBar userId={userId} setUserId={setUserId} />
             <Button color="primary" className="mb-3" onClick={() => void run()}>
-              Xem sao kê
+              
+              {t("mer.supplierPortal.viewStatement")}
             </Button>
           </div>
           {loading && <Spinner size="sm" />}
@@ -1072,7 +1091,7 @@ const PayablesView = () => {
                 <Col md={4}>
                   <Card className="bg-warning text-white">
                     <CardBody>
-                      <p className="mb-1">Tổng còn phải trả NCC</p>
+                      <p className="mb-1">{t("mer.supplierPortal.totalStillPayableToSupplier")}</p>
                       <h5 className="mb-0">{fmtVnd(statement.totalOutstanding)}</h5>
                     </CardBody>
                   </Card>
@@ -1080,7 +1099,7 @@ const PayablesView = () => {
                 <Col md={4}>
                   <Card className="bg-light">
                     <CardBody>
-                      <p className="text-muted mb-1">Tổng đã thanh toán</p>
+                      <p className="text-muted mb-1">{t("mer.supplierPortal.totalPaid")}</p>
                       <h5 className="mb-0">{fmtVnd(statement.totalPaid)}</h5>
                     </CardBody>
                   </Card>
@@ -1089,14 +1108,14 @@ const PayablesView = () => {
               <Table responsive hover className="align-middle mb-0">
                 <thead>
                   <tr>
-                    <th>Chứng từ</th>
-                    <th>Nguồn</th>
-                    <th>Ngày phát sinh</th>
-                    <th>Hạn thanh toán</th>
-                    <th className="text-end">Tổng</th>
-                    <th className="text-end">Đã trả</th>
-                    <th className="text-end">Còn nợ</th>
-                    <th>Trạng thái</th>
+                    <th>{t("mer.supplierPortal.document")}</th>
+                    <th>{t("mer.supplierPortal.source")}</th>
+                    <th>{t("mer.supplierPortal.issuedDate")}</th>
+                    <th>{t("mer.supplierPortal.paymentDueDate")}</th>
+                    <th className="text-end">{t("mer.supplierPortal.total")}</th>
+                    <th className="text-end">{t("mer.supplierPortal.paidcd8b")}</th>
+                    <th className="text-end">{t("mer.supplierPortal.outstanding")}</th>
+                    <th>{t("mer.supplierPortal.status")}</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -1121,7 +1140,8 @@ const PayablesView = () => {
                   {statement.documents.length === 0 && (
                     <tr>
                       <td colSpan={8} className="text-muted">
-                        Nhà cung cấp này chưa có chứng từ phải trả nào.
+                        
+                        {t("mer.supplierPortal.thisSupplierHasNoPayableDocumentsYet")}
                       </td>
                     </tr>
                   )}
@@ -1136,6 +1156,7 @@ const PayablesView = () => {
 };
 
 const ConfirmationsView = () => {
+  const { t } = useTranslation();
   const orgId = supplierPortalOrgId();
   const [userId, setUserId] = useState("");
   const [confirmations, setConfirmations] = useState<PoConfirmation[]>([]);
@@ -1173,7 +1194,7 @@ const ConfirmationsView = () => {
       <ErrorNotice error={error} />
       <Card>
         <CardBody>
-          <h5 className="card-title">Nhật ký xác nhận đơn mua</h5>
+          <h5 className="card-title">{t("mer.supplierPortal.purchaseOrderConfirmationLog")}</h5>
           <PortalUserBar userId={userId} setUserId={setUserId} />
           {loading ? (
             <Spinner size="sm" />
@@ -1181,12 +1202,12 @@ const ConfirmationsView = () => {
             <Table responsive hover className="align-middle mb-0">
               <thead>
                 <tr>
-                  <th>Thời gian</th>
-                  <th>Đơn mua</th>
-                  <th>Hình thức</th>
-                  <th>Dòng xác nhận</th>
-                  <th>Ngày giao mới</th>
-                  <th>Lý do</th>
+                  <th>{t("mer.supplierPortal.time")}</th>
+                  <th>{t("mer.supplierPortal.purchaseOrder")}</th>
+                  <th>{t("mer.supplierPortal.listingType")}</th>
+                  <th>{t("mer.supplierPortal.confirmationLine")}</th>
+                  <th>{t("mer.supplierPortal.newDeliveryDate")}</th>
+                  <th>{t("mer.supplierPortal.reason")}</th>
                 </tr>
               </thead>
               <tbody>
@@ -1210,8 +1231,8 @@ const ConfirmationsView = () => {
                   <tr>
                     <td colSpan={6} className="text-muted">
                       {userId
-                        ? "Chưa có xác nhận nào."
-                        : "Nhập userId để xem nhật ký xác nhận."}
+                        ? t("mer.supplierPortal.noConfirmationsYet")
+                        : t("mer.supplierPortal.enterAUseridToViewTheConfirmation")}
                     </td>
                   </tr>
                 )}
@@ -1235,6 +1256,7 @@ const ConfirmationsView = () => {
 };
 
 const NotificationsView = () => {
+  const { t } = useTranslation();
   const orgId = supplierPortalOrgId();
   const [userId, setUserId] = useState("");
   const [notifications, setNotifications] = useState<SupplierNotification[]>([]);
@@ -1245,10 +1267,10 @@ const NotificationsView = () => {
   const [error, setError] = useState<string | null>(null);
 
   const KIND_LABEL: Record<string, string> = {
-    "order-issued": "Đơn mua phát hành",
-    "goods-received": "Đã nhận hàng",
-    "document-status": "Trạng thái chứng từ",
-    "payment-made": "Đã thanh toán",
+    "order-issued": t("mer.supplierPortal.purchaseOrderIssued"),
+    "goods-received": t("mer.supplierPortal.goodsReceived"),
+    "document-status": t("mer.supplierPortal.documentStatus"),
+    "payment-made": t("mer.supplierPortal.paid"),
   };
 
   const load = useCallback(async () => {
@@ -1279,11 +1301,10 @@ const NotificationsView = () => {
       <ErrorNotice error={error} />
       <Card>
         <CardBody>
-          <h5 className="card-title">Thông báo tới nhà cung cấp</h5>
+          <h5 className="card-title">{t("mer.supplierPortal.supplierNotifications")}</h5>
           <p className="text-muted">
-            Thông báo được tạo từ các sự kiện thật trên backbone: đơn mua được
-            duyệt/phát hành, hàng đã nhận, chứng từ đổi trạng thái và thanh toán
-            đã thực hiện.
+            
+            {t("mer.supplierPortal.notificationsAreCreatedFromRealBackboneEvents")}
           </p>
           <PortalUserBar userId={userId} setUserId={setUserId} />
           {loading ? (
@@ -1292,10 +1313,10 @@ const NotificationsView = () => {
             <Table responsive hover className="align-middle mb-0">
               <thead>
                 <tr>
-                  <th>Thời gian</th>
-                  <th>Loại</th>
-                  <th>Tham chiếu</th>
-                  <th>Nội dung</th>
+                  <th>{t("mer.supplierPortal.time")}</th>
+                  <th>{t("mer.supplierPortal.type")}</th>
+                  <th>{t("mer.supplierPortal.reference")}</th>
+                  <th>{t("mer.supplierPortal.content")}</th>
                 </tr>
               </thead>
               <tbody>
@@ -1315,8 +1336,8 @@ const NotificationsView = () => {
                   <tr>
                     <td colSpan={4} className="text-muted">
                       {userId
-                        ? "Chưa có thông báo nào."
-                        : "Nhập userId để xem thông báo của nhà cung cấp."}
+                        ? t("mer.supplierPortal.noNotificationsYet")
+                        : t("mer.supplierPortal.enterAUseridToViewTheSupplier42c2")}
                     </td>
                   </tr>
                 )}
@@ -1340,11 +1361,12 @@ const NotificationsView = () => {
 };
 
 const SupplierPortalSection = ({ section }: { section: string }) => {
+  const { t } = useTranslation();
   return (
     <React.Fragment>
       <div className="page-content">
         <div className="container-fluid">
-          <BreadCrumb title="Cổng nhà cung cấp (quản trị)" pageTitle="Chuỗi cung ứng" />
+          <BreadCrumb title={t("mer.supplierPortal.supplierPortalAdmin")} pageTitle={t("mer.supplierPortal.supplyChain")} />
           {section === "accounts" && <AccountsView />}
           {section === "purchase-orders" && <PurchaseOrdersView />}
           {section === "asn" && <AsnView />}

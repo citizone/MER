@@ -28,6 +28,7 @@ import {
   fmtTime,
 } from "@/components/mer/shared";
 import { getStoredSession } from "@/lib/mer/api";
+import { useTranslation } from "react-i18next";
 import {
   changePassword,
   disableMfa,
@@ -42,7 +43,7 @@ import {
 } from "@/lib/mer/users";
 
 // ─────────────────────────────────────────────────────────────────────────────
-// Hồ sơ cá nhân — Velzon profile view (template_admin
+// Personal profile — Velzon profile view (template_admin
 // src/app/(with-layout)/profile + pages/profile-settings) adapted to MER:
 // same profile-foreground / profile-wid-bg cover, avatar-lg header block
 // and animation-nav profile-nav tabs, but every value is the signed-in
@@ -52,25 +53,26 @@ import {
 // auth/verify-credentials) and voluntary MFA enrol/disable.
 // ─────────────────────────────────────────────────────────────────────────────
 
-const ROLE_LABEL: Record<string, string> = {
-  owner: "Chủ sở hữu",
-  admin: "Quản trị viên",
-  staff: "Nhân viên",
-  customer: "Khách hàng",
+const ROLE_LABEL_KEYS: Record<string, string> = {
+  owner: "mer.profile.role.owner",
+  admin: "mer.profile.role.admin",
+  staff: "mer.profile.role.staff",
+  customer: "mer.profile.role.customer",
 };
 
-const STATUS_LABEL: Record<string, string> = {
-  invited: "Đã mời",
-  active: "Đang hoạt động",
-  suspended: "Tạm ngưng",
-  closed: "Đã đóng",
+const STATUS_LABEL_KEYS: Record<string, string> = {
+  invited: "mer.profile.status.invited",
+  active: "mer.profile.status.active",
+  suspended: "mer.profile.status.suspended",
+  closed: "mer.profile.status.closed",
 };
 
 function initials(name: string): string {
   const parts = name.trim().split(/\s+/).filter(Boolean);
   if (parts.length === 0) return "M";
-  return (parts[0]![0]! + (parts.length > 1 ? parts[parts.length - 1]![0]! : ""))
-    .toUpperCase();
+  return (
+    parts[0]![0]! + (parts.length > 1 ? parts[parts.length - 1]![0]! : "")
+  ).toUpperCase();
 }
 
 export default function ProfileSection({
@@ -78,6 +80,7 @@ export default function ProfileSection({
 }: {
   initialTab?: string;
 }) {
+  const { t } = useTranslation();
   const [activeTab, setActiveTab] = useState(
     initialTab === "settings" ? "settings" : "overview"
   );
@@ -109,9 +112,7 @@ export default function ProfileSection({
       setLocale(data.profile?.locale ?? "vi");
       setTimezone(data.profile?.timezone ?? "Asia/Ho_Chi_Minh");
     } catch (e) {
-      setError(
-        errText(e, "Không tải được thông tin tài khoản, đang hiện dữ liệu phiên đăng nhập.")
-      );
+      setError(errText(e, t("mer.profile.loadFailed")));
     }
     try {
       setSessions(await listSessions(orgId, accountId));
@@ -125,7 +126,10 @@ export default function ProfileSection({
   }, [load]);
 
   const displayNameShown =
-    account?.displayName || session?.displayName || session?.email || "Người dùng MER";
+    account?.displayName ||
+    session?.displayName ||
+    session?.email ||
+    t("mer.shell.merUser");
   const email = account?.email || session?.email || "—";
   const roles = account?.roles ?? [];
   const permissions = account?.permissions ?? session?.permissions ?? [];
@@ -153,12 +157,12 @@ export default function ProfileSection({
         timezone: timezone.trim(),
       });
       setAccount(updated);
-    }, "Đã lưu thông tin hồ sơ.");
+    }, t("mer.profile.saved"));
 
   const submitPassword = () =>
     run(async () => {
       if (newPassword !== confirmPassword) {
-        throw new Error("Mật khẩu mới và phần xác nhận chưa khớp.");
+        throw new Error(t("mer.profile.passwordMismatch"));
       }
       // Verify the current password before using the manage endpoint.
       await verifyCredentials(orgId, { email, password: currentPassword });
@@ -166,14 +170,14 @@ export default function ProfileSection({
       setCurrentPassword("");
       setNewPassword("");
       setConfirmPassword("");
-    }, "Đã đổi mật khẩu. Hãy dùng mật khẩu mới cho lần đăng nhập tiếp theo.");
+    }, t("mer.profile.passwordChanged"));
 
   const startEnroll = () =>
     run(async () => {
       const result: any = await enrollMfa(orgId, accountId);
       setMfaSecret(result?.secret ?? null);
       setRecoveryCodes([]);
-    }, "Đã tạo khoá MFA. Nhập khoá vào ứng dụng xác thực rồi xác nhận bằng mã 6 số.");
+    }, t("mer.profile.mfaSecretCreated"));
 
   const confirmEnroll = () =>
     run(async () => {
@@ -184,14 +188,14 @@ export default function ProfileSection({
       setMfaSecret(null);
       setMfaCode("");
       await load();
-    }, "Đã bật xác thực hai lớp (MFA). Lưu mã khôi phục ở nơi an toàn.");
+    }, t("mer.profile.mfaEnabledMsg"));
 
   const submitDisableMfa = () =>
     run(async () => {
       await disableMfa(orgId, accountId, mfaCode.trim());
       setMfaCode("");
       await load();
-    }, "Đã tắt xác thực hai lớp (MFA).");
+    }, t("mer.profile.mfaDisabledMsg"));
 
   return (
     <div className="page-content">
@@ -231,8 +235,12 @@ export default function ProfileSection({
                 <h3 className="text-white mb-1">{displayNameShown}</h3>
                 <p className="text-white text-opacity-75">
                   {roles.length > 0
-                    ? roles.map(r => ROLE_LABEL[r] ?? r).join(" · ")
-                    : "Tài khoản MER"}
+                    ? roles
+                        .map(r =>
+                          ROLE_LABEL_KEYS[r] ? t(ROLE_LABEL_KEYS[r]) : r
+                        )
+                        .join(" · ")
+                    : t("mer.profile.merAccount")}
                 </p>
                 <div className="hstack text-white-50 gap-1">
                   <div className="me-2">
@@ -241,7 +249,10 @@ export default function ProfileSection({
                   </div>
                   <div>
                     <i className="ri-shield-check-line me-1 text-white text-opacity-75 fs-16 align-middle"></i>
-                    MFA: {mfaEnabled ? "đang bật" : "chưa bật"}
+                    MFA:{" "}
+                    {mfaEnabled
+                      ? t("mer.profile.mfaOnShort")
+                      : t("mer.profile.mfaOffShort")}
                   </div>
                 </div>
               </div>
@@ -251,7 +262,9 @@ export default function ProfileSection({
                 <Col lg={6} xs={4}>
                   <div className="p-2">
                     <h4 className="text-white mb-1">{permissions.length}</h4>
-                    <p className="fs-14 mb-0">Quyền hiệu lực</p>
+                    <p className="fs-14 mb-0">
+                      {t("mer.profile.effectivePermissions")}
+                    </p>
                   </div>
                 </Col>
                 <Col lg={6} xs={4}>
@@ -259,7 +272,9 @@ export default function ProfileSection({
                     <h4 className="text-white mb-1">
                       {sessions.filter(s => !s.revokedAt).length}
                     </h4>
-                    <p className="fs-14 mb-0">Phiên đang mở</p>
+                    <p className="fs-14 mb-0">
+                      {t("mer.profile.openSessions")}
+                    </p>
                   </div>
                 </Col>
               </Row>
@@ -288,7 +303,9 @@ export default function ProfileSection({
                     }}
                   >
                     <i className="ri-airplay-fill d-inline-block d-md-none"></i>{" "}
-                    <span className="d-none d-md-inline-block">Tổng quan</span>
+                    <span className="d-none d-md-inline-block">
+                      {t("mer.common.overview")}
+                    </span>
                   </NavLink>
                 </NavItem>
                 <NavItem className="fs-14">
@@ -302,7 +319,7 @@ export default function ProfileSection({
                   >
                     <i className="ri-settings-3-fill d-inline-block d-md-none"></i>{" "}
                     <span className="d-none d-md-inline-block">
-                      Cài đặt hồ sơ
+                      {t("mer.shell.profileSettings")}
                     </span>
                   </NavLink>
                 </NavItem>
@@ -314,24 +331,34 @@ export default function ProfileSection({
                   <Col lg={6}>
                     <Card>
                       <CardBody>
-                        <h5 className="card-title mb-3">Thông tin tài khoản</h5>
+                        <h5 className="card-title mb-3">
+                          {t("mer.profile.accountInfo")}
+                        </h5>
                         <Table className="table-borderless align-middle mb-0">
                           <tbody>
                             <tr>
-                              <th scope="row" style={{ width: 180 }}>Họ tên</th>
+                              <th scope="row" style={{ width: 180 }}>
+                                {t("mer.profile.fullName")}
+                              </th>
                               <td>{displayNameShown}</td>
                             </tr>
                             <tr>
-                              <th scope="row">Email</th>
+                              <th scope="row">{t("mer.common.email")}</th>
                               <td>{email}</td>
                             </tr>
                             <tr>
-                              <th scope="row">Vai trò</th>
+                              <th scope="row">{t("mer.profile.role")}</th>
                               <td>
                                 {roles.length > 0
                                   ? roles.map(r => (
-                                      <Badge key={r} color="primary" className="me-1">
-                                        {ROLE_LABEL[r] ?? r}
+                                      <Badge
+                                        key={r}
+                                        color="primary"
+                                        className="me-1"
+                                      >
+                                        {ROLE_LABEL_KEYS[r]
+                                          ? t(ROLE_LABEL_KEYS[r])
+                                          : r}
                                       </Badge>
                                     ))
                                   : "—"}
@@ -343,24 +370,30 @@ export default function ProfileSection({
                               </td>
                             </tr>
                             <tr>
-                              <th scope="row">Trạng thái</th>
+                              <th scope="row">{t("mer.profile.status")}</th>
                               <td>
                                 {account
-                                  ? (STATUS_LABEL[account.status] ?? account.status)
-                                  : "Đang hoạt động"}
+                                  ? STATUS_LABEL_KEYS[account.status]
+                                    ? t(STATUS_LABEL_KEYS[account.status])
+                                    : account.status
+                                  : t("mer.profile.status.active")}
                               </td>
                             </tr>
                             <tr>
-                              <th scope="row">Ngôn ngữ</th>
-                              <td>{locale === "en" ? "English" : "Tiếng Việt"}</td>
+                              <th scope="row">{t("mer.profile.language")}</th>
+                              <td>
+                                {locale === "en" ? "English" : "Tiếng Việt"}
+                              </td>
                             </tr>
                             <tr>
-                              <th scope="row">Múi giờ</th>
+                              <th scope="row">{t("mer.profile.timezone")}</th>
                               <td>{timezone}</td>
                             </tr>
                             <tr>
-                              <th scope="row">Ngày tạo</th>
-                              <td>{account ? fmtTime(account.createdAt) : "—"}</td>
+                              <th scope="row">{t("mer.profile.createdAt")}</th>
+                              <td>
+                                {account ? fmtTime(account.createdAt) : "—"}
+                              </td>
                             </tr>
                           </tbody>
                         </Table>
@@ -370,24 +403,34 @@ export default function ProfileSection({
                   <Col lg={6}>
                     <Card>
                       <CardBody>
-                        <h5 className="card-title mb-3">Phiên đăng nhập</h5>
+                        <h5 className="card-title mb-3">
+                          {t("mer.profile.loginSessions")}
+                        </h5>
                         {sessions.length > 0 ? (
                           <Table hover responsive className="align-middle mb-0">
                             <thead>
                               <tr>
-                                <th>Thiết bị</th>
-                                <th>Tạo lúc</th>
-                                <th>Trạng thái</th>
+                                <th>{t("mer.profile.device")}</th>
+                                <th>{t("mer.profile.createdAtTime")}</th>
+                                <th>{t("mer.profile.status")}</th>
                               </tr>
                             </thead>
                             <tbody>
                               {sessions.map(s => (
                                 <tr key={s.id}>
                                   <td className="fs-13">{s.deviceLabel}</td>
-                                  <td className="fs-13">{fmtTime(s.createdAt)}</td>
+                                  <td className="fs-13">
+                                    {fmtTime(s.createdAt)}
+                                  </td>
                                   <td>
-                                    <Badge color={s.revokedAt ? "secondary" : "success"}>
-                                      {s.revokedAt ? "Đã thu hồi" : "Đang mở"}
+                                    <Badge
+                                      color={
+                                        s.revokedAt ? "secondary" : "success"
+                                      }
+                                    >
+                                      {s.revokedAt
+                                        ? t("mer.profile.revoked")
+                                        : t("mer.profile.open")}
                                     </Badge>
                                   </td>
                                 </tr>
@@ -396,7 +439,7 @@ export default function ProfileSection({
                           </Table>
                         ) : (
                           <p className="text-muted mb-0">
-                            Không có dữ liệu phiên để hiển thị.
+                            {t("mer.profile.noSessionData")}
                           </p>
                         )}
                       </CardBody>
@@ -404,12 +447,14 @@ export default function ProfileSection({
                     <Card>
                       <CardBody>
                         <h5 className="card-title mb-3">
-                          Quyền hiệu lực ({permissions.length})
+                          {t("mer.profile.effectivePermissionsCount", {
+                            count: permissions.length,
+                          })}
                         </h5>
                         <p className="text-muted fs-13 mb-0">
                           {permissions.length > 0
                             ? permissions.join(" · ")
-                            : "Phiên hiện tại không ghi nhận quyền module nào."}
+                            : t("mer.profile.noPermissions")}
                         </p>
                       </CardBody>
                     </Card>
@@ -421,16 +466,18 @@ export default function ProfileSection({
                   <Col lg={6}>
                     <Card>
                       <CardBody>
-                        <h5 className="card-title mb-3">Thông tin hiển thị</h5>
+                        <h5 className="card-title mb-3">
+                          {t("mer.profile.displayInfo")}
+                        </h5>
                         <FormGroup>
-                          <Label>Họ tên hiển thị</Label>
+                          <Label>{t("mer.profile.displayName")}</Label>
                           <Input
                             value={displayName}
                             onChange={e => setDisplayName(e.target.value)}
                           />
                         </FormGroup>
                         <FormGroup>
-                          <Label>Ngôn ngữ</Label>
+                          <Label>{t("mer.profile.language")}</Label>
                           <Input
                             type="select"
                             value={locale}
@@ -441,7 +488,7 @@ export default function ProfileSection({
                           </Input>
                         </FormGroup>
                         <FormGroup>
-                          <Label>Múi giờ</Label>
+                          <Label>{t("mer.profile.timezone")}</Label>
                           <Input
                             value={timezone}
                             onChange={e => setTimezone(e.target.value)}
@@ -452,15 +499,21 @@ export default function ProfileSection({
                           disabled={busy || !displayName.trim()}
                           onClick={() => void saveProfile()}
                         >
-                          {busy ? <Spinner size="sm" /> : "Lưu thay đổi"}
+                          {busy ? (
+                            <Spinner size="sm" />
+                          ) : (
+                            t("mer.profile.saveChanges")
+                          )}
                         </Button>
                       </CardBody>
                     </Card>
                     <Card>
                       <CardBody>
-                        <h5 className="card-title mb-3">Đổi mật khẩu</h5>
+                        <h5 className="card-title mb-3">
+                          {t("mer.profile.changePassword")}
+                        </h5>
                         <FormGroup>
-                          <Label>Mật khẩu hiện tại</Label>
+                          <Label>{t("mer.profile.currentPassword")}</Label>
                           <Input
                             type="password"
                             value={currentPassword}
@@ -469,7 +522,7 @@ export default function ProfileSection({
                           />
                         </FormGroup>
                         <FormGroup>
-                          <Label>Mật khẩu mới</Label>
+                          <Label>{t("mer.profile.newPassword")}</Label>
                           <Input
                             type="password"
                             value={newPassword}
@@ -478,7 +531,7 @@ export default function ProfileSection({
                           />
                         </FormGroup>
                         <FormGroup>
-                          <Label>Nhập lại mật khẩu mới</Label>
+                          <Label>{t("mer.profile.confirmNewPassword")}</Label>
                           <Input
                             type="password"
                             value={confirmPassword}
@@ -489,11 +542,18 @@ export default function ProfileSection({
                         <Button
                           color="primary"
                           disabled={
-                            busy || !currentPassword || !newPassword || !confirmPassword
+                            busy ||
+                            !currentPassword ||
+                            !newPassword ||
+                            !confirmPassword
                           }
                           onClick={() => void submitPassword()}
                         >
-                          {busy ? <Spinner size="sm" /> : "Đổi mật khẩu"}
+                          {busy ? (
+                            <Spinner size="sm" />
+                          ) : (
+                            t("mer.profile.changePassword")
+                          )}
                         </Button>
                       </CardBody>
                     </Card>
@@ -502,15 +562,16 @@ export default function ProfileSection({
                     <Card>
                       <CardBody>
                         <h5 className="card-title mb-3">
-                          Xác thực hai lớp (MFA)
+                          {t("mer.profile.mfaTitle")}
                         </h5>
                         <p className="text-muted">
-                          Trạng thái:{" "}
+                          {t("mer.profile.mfaStatus")}{" "}
                           <Badge color={mfaEnabled ? "success" : "secondary"}>
-                            {mfaEnabled ? "Đang bật" : "Chưa bật"}
+                            {mfaEnabled
+                              ? t("mer.profile.mfaOn")
+                              : t("mer.profile.mfaOff")}
                           </Badge>{" "}
-                          MFA là tự nguyện; khi đã bật, đăng nhập sẽ yêu cầu mã
-                          từ ứng dụng xác thực.
+                          {t("mer.profile.mfaNote")}
                         </p>
                         {!mfaEnabled && !mfaSecret ? (
                           <Button
@@ -518,17 +579,21 @@ export default function ProfileSection({
                             disabled={busy}
                             onClick={() => void startEnroll()}
                           >
-                            {busy ? <Spinner size="sm" /> : "Bật MFA"}
+                            {busy ? (
+                              <Spinner size="sm" />
+                            ) : (
+                              t("mer.profile.enableMfa")
+                            )}
                           </Button>
                         ) : null}
                         {mfaSecret ? (
                           <React.Fragment>
                             <FormGroup>
-                              <Label>Khoá bí mật (nhập vào ứng dụng xác thực)</Label>
+                              <Label>{t("mer.profile.mfaSecretLabel")}</Label>
                               <Input value={mfaSecret} readOnly />
                             </FormGroup>
                             <FormGroup>
-                              <Label>Mã xác thực 6 số</Label>
+                              <Label>{t("mer.profile.mfaCodeLabel")}</Label>
                               <Input
                                 value={mfaCode}
                                 onChange={e => setMfaCode(e.target.value)}
@@ -541,16 +606,22 @@ export default function ProfileSection({
                               disabled={busy || !mfaCode.trim()}
                               onClick={() => void confirmEnroll()}
                             >
-                              {busy ? <Spinner size="sm" /> : "Xác nhận bật MFA"}
+                              {busy ? (
+                                <Spinner size="sm" />
+                              ) : (
+                                t("mer.profile.confirmEnableMfa")
+                              )}
                             </Button>
                           </React.Fragment>
                         ) : null}
                         {recoveryCodes.length > 0 ? (
                           <div className="mt-3">
-                            <Label>Mã khôi phục (chỉ hiện một lần)</Label>
+                            <Label>{t("mer.profile.recoveryCodes")}</Label>
                             <p className="fs-13 mb-0">
                               {recoveryCodes.map(code => (
-                                <code key={code} className="me-2">{code}</code>
+                                <code key={code} className="me-2">
+                                  {code}
+                                </code>
                               ))}
                             </p>
                           </div>
@@ -558,7 +629,9 @@ export default function ProfileSection({
                         {mfaEnabled ? (
                           <React.Fragment>
                             <FormGroup>
-                              <Label>Mã xác thực hoặc mã khôi phục để tắt MFA</Label>
+                              <Label>
+                                {t("mer.profile.mfaDisableCodeLabel")}
+                              </Label>
                               <Input
                                 value={mfaCode}
                                 onChange={e => setMfaCode(e.target.value)}
@@ -571,7 +644,11 @@ export default function ProfileSection({
                               disabled={busy || !mfaCode.trim()}
                               onClick={() => void submitDisableMfa()}
                             >
-                              {busy ? <Spinner size="sm" /> : "Tắt MFA"}
+                              {busy ? (
+                                <Spinner size="sm" />
+                              ) : (
+                                t("mer.profile.disableMfa")
+                              )}
                             </Button>
                           </React.Fragment>
                         ) : null}

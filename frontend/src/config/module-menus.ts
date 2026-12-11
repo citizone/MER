@@ -6,7 +6,7 @@
 // RESOURCE_KIND / MENU_ALLOWLIST tables and re-run it.
 //
 // One top-level menu per backend module (55 modules,
-// 1306 routes, 410 declared sections). Each
+// 1307 routes, 411 declared sections). Each
 // section maps to a route under /modules/<slug>/<segment> and lists the
 // exact ARCH-03 endpoints the screen consumes; kind: functions |
 // settings | configuration | logs. Only sections with inMenu: true
@@ -25,7 +25,9 @@ export interface MenuEndpoint {
 
 export interface ModuleSubmenu {
   id: string;
+  /** English label, retained as fallback data; render via t(labelKey). */
   label: string;
+  labelKey: string;
   kind: MenuKind;
   path: string;
   /** Curated into the sidebar menu (MENU_ALLOWLIST in the generator). */
@@ -35,7 +37,9 @@ export interface ModuleSubmenu {
 
 export interface ModuleMenu {
   slug: string;
+  /** English title, retained as fallback data; render via t(titleKey). */
   title: string;
+  titleKey: string;
   icon: string;
   group: string;
   apiBase: string;
@@ -43,16 +47,29 @@ export interface ModuleMenu {
   submenus: ModuleSubmenu[];
 }
 
+/** English group labels (fallback data); render via MENU_GROUP_LABEL_KEYS. */
 export const MENU_GROUP_LABELS: Record<string, string> = {
-  "sales": "Bán hàng",
-  "inventory": "Kho & sản phẩm",
-  "customers": "Khách hàng",
-  "finance": "Kế toán & tài chính",
-  "people": "Nhân sự",
-  "reports": "Báo cáo",
-  "operations": "Vận hành",
+  "sales": "Sales",
+  "inventory": "Inventory & Products",
+  "customers": "Customers",
+  "finance": "Accounting & Finance",
+  "people": "People",
+  "reports": "Reports",
+  "operations": "Operations",
   "website": "Website & Platform",
-  "system": "Hệ thống"
+  "system": "System"
+};
+
+export const MENU_GROUP_LABEL_KEYS: Record<string, string> = {
+  "sales": "mer.menu.group.sales",
+  "inventory": "mer.menu.group.inventory",
+  "customers": "mer.menu.group.customers",
+  "finance": "mer.menu.group.finance",
+  "people": "mer.menu.group.people",
+  "reports": "mer.menu.group.reports",
+  "operations": "mer.menu.group.operations",
+  "website": "mer.menu.group.website",
+  "system": "mer.menu.group.system"
 };
 
 export const MENU_GROUP_ORDER: string[] = [
@@ -74,7 +91,8 @@ export const menuSubmenus = (mod: ModuleMenu): ModuleSubmenu[] =>
 export const MODULE_MENUS: ModuleMenu[] = [
   {
     "slug": "pos-sales",
-    "title": "POS — Bán hàng tại quầy",
+    "title": "POS — Point of Sale",
+    "titleKey": "mer.menu.module.pos-sales",
     "icon": "ri-store-2-line",
     "group": "sales",
     "apiBase": "/orgs/:orgId/pos",
@@ -82,7 +100,8 @@ export const MODULE_MENUS: ModuleMenu[] = [
     "submenus": [
       {
         "id": "orders",
-        "label": "Đơn hàng",
+        "label": "Orders",
+        "labelKey": "mer.menu.section.pos-sales.orders",
         "kind": "functions",
         "path": "/modules/pos-sales/orders",
         "inMenu": true,
@@ -136,7 +155,8 @@ export const MODULE_MENUS: ModuleMenu[] = [
       },
       {
         "id": "shifts",
-        "label": "Ca bán hàng",
+        "label": "Sales shifts",
+        "labelKey": "mer.menu.section.pos-sales.shifts",
         "kind": "functions",
         "path": "/modules/pos-sales/shifts",
         "inMenu": true,
@@ -165,7 +185,8 @@ export const MODULE_MENUS: ModuleMenu[] = [
       },
       {
         "id": "buy-backs",
-        "label": "Mua lại / đổi trả tại quầy",
+        "label": "In-store buy-backs / returns",
+        "labelKey": "mer.menu.section.pos-sales.buy-backs",
         "kind": "functions",
         "path": "/modules/pos-sales/buy-backs",
         "inMenu": true,
@@ -184,7 +205,8 @@ export const MODULE_MENUS: ModuleMenu[] = [
       },
       {
         "id": "products",
-        "label": "Sản phẩm",
+        "label": "Products",
+        "labelKey": "mer.menu.section.pos-sales.products",
         "kind": "functions",
         "path": "/modules/pos-sales/products",
         "inMenu": false,
@@ -203,7 +225,8 @@ export const MODULE_MENUS: ModuleMenu[] = [
       },
       {
         "id": "build-orders",
-        "label": "Đơn lắp ráp",
+        "label": "Assembly orders",
+        "labelKey": "mer.menu.section.pos-sales.build-orders",
         "kind": "functions",
         "path": "/modules/pos-sales/build-orders",
         "inMenu": false,
@@ -239,7 +262,8 @@ export const MODULE_MENUS: ModuleMenu[] = [
   },
   {
     "slug": "omnichannel",
-    "title": "Omnichannel — Đa kênh",
+    "title": "Omnichannel",
+    "titleKey": "mer.menu.module.omnichannel",
     "icon": "ri-global-line",
     "group": "sales",
     "apiBase": "/orgs/:orgId/omnichannel",
@@ -247,7 +271,8 @@ export const MODULE_MENUS: ModuleMenu[] = [
     "submenus": [
       {
         "id": "orders",
-        "label": "Đơn hàng",
+        "label": "Orders",
+        "labelKey": "mer.menu.section.omnichannel.orders",
         "kind": "functions",
         "path": "/modules/omnichannel/orders",
         "inMenu": true,
@@ -271,7 +296,8 @@ export const MODULE_MENUS: ModuleMenu[] = [
       },
       {
         "id": "pre-orders",
-        "label": "Đơn đặt trước",
+        "label": "Pre-orders",
+        "labelKey": "mer.menu.section.omnichannel.pre-orders",
         "kind": "functions",
         "path": "/modules/omnichannel/pre-orders",
         "inMenu": true,
@@ -315,7 +341,8 @@ export const MODULE_MENUS: ModuleMenu[] = [
       },
       {
         "id": "channels",
-        "label": "Kênh bán",
+        "label": "Sales channels",
+        "labelKey": "mer.menu.section.omnichannel.channels",
         "kind": "configuration",
         "path": "/modules/omnichannel/channels",
         "inMenu": true,
@@ -359,7 +386,8 @@ export const MODULE_MENUS: ModuleMenu[] = [
       },
       {
         "id": "price-sync",
-        "label": "Đồng bộ giá đa kênh",
+        "label": "Omnichannel price sync",
+        "labelKey": "mer.menu.section.omnichannel.price-sync",
         "kind": "configuration",
         "path": "/modules/omnichannel/price-sync",
         "inMenu": false,
@@ -395,7 +423,8 @@ export const MODULE_MENUS: ModuleMenu[] = [
   },
   {
     "slug": "b2b-sales",
-    "title": "Bán sỉ B2B",
+    "title": "B2B wholesale",
+    "titleKey": "mer.menu.module.b2b-sales",
     "icon": "ri-briefcase-4-line",
     "group": "sales",
     "apiBase": "/orgs/:orgId/b2b",
@@ -403,7 +432,8 @@ export const MODULE_MENUS: ModuleMenu[] = [
     "submenus": [
       {
         "id": "quotations",
-        "label": "Báo giá",
+        "label": "Quotations",
+        "labelKey": "mer.menu.section.b2b-sales.quotations",
         "kind": "functions",
         "path": "/modules/b2b-sales/quotations",
         "inMenu": true,
@@ -452,7 +482,8 @@ export const MODULE_MENUS: ModuleMenu[] = [
       },
       {
         "id": "orders",
-        "label": "Đơn hàng",
+        "label": "Orders",
+        "labelKey": "mer.menu.section.b2b-sales.orders",
         "kind": "functions",
         "path": "/modules/b2b-sales/orders",
         "inMenu": true,
@@ -481,7 +512,8 @@ export const MODULE_MENUS: ModuleMenu[] = [
       },
       {
         "id": "invoices",
-        "label": "Hoá đơn",
+        "label": "Invoices",
+        "labelKey": "mer.menu.section.b2b-sales.invoices",
         "kind": "functions",
         "path": "/modules/b2b-sales/invoices",
         "inMenu": true,
@@ -500,7 +532,8 @@ export const MODULE_MENUS: ModuleMenu[] = [
       },
       {
         "id": "dealer",
-        "label": "Đại lý",
+        "label": "Agencies",
+        "labelKey": "mer.menu.section.b2b-sales.dealer",
         "kind": "functions",
         "path": "/modules/b2b-sales/dealer",
         "inMenu": true,
@@ -524,7 +557,8 @@ export const MODULE_MENUS: ModuleMenu[] = [
       },
       {
         "id": "price-list",
-        "label": "Bảng giá sỉ",
+        "label": "Wholesale price list",
+        "labelKey": "mer.menu.section.b2b-sales.price-list",
         "kind": "settings",
         "path": "/modules/b2b-sales/price-list",
         "inMenu": true,
@@ -543,7 +577,8 @@ export const MODULE_MENUS: ModuleMenu[] = [
       },
       {
         "id": "customers",
-        "label": "Khách hàng",
+        "label": "Customers",
+        "labelKey": "mer.menu.section.b2b-sales.customers",
         "kind": "functions",
         "path": "/modules/b2b-sales/customers",
         "inMenu": false,
@@ -565,6 +600,7 @@ export const MODULE_MENUS: ModuleMenu[] = [
   {
     "slug": "social-live-commerce",
     "title": "Social & Livestream",
+    "titleKey": "mer.menu.module.social-live-commerce",
     "icon": "ri-live-line",
     "group": "sales",
     "apiBase": "/orgs/:orgId/social",
@@ -572,7 +608,8 @@ export const MODULE_MENUS: ModuleMenu[] = [
     "submenus": [
       {
         "id": "conversations",
-        "label": "Hội thoại",
+        "label": "Conversations",
+        "labelKey": "mer.menu.section.social-live-commerce.conversations",
         "kind": "functions",
         "path": "/modules/social-live-commerce/conversations",
         "inMenu": true,
@@ -616,7 +653,8 @@ export const MODULE_MENUS: ModuleMenu[] = [
       },
       {
         "id": "live-sessions",
-        "label": "Phiên livestream",
+        "label": "Livestream sessions",
+        "labelKey": "mer.menu.section.social-live-commerce.live-sessions",
         "kind": "functions",
         "path": "/modules/social-live-commerce/live-sessions",
         "inMenu": true,
@@ -660,7 +698,8 @@ export const MODULE_MENUS: ModuleMenu[] = [
       },
       {
         "id": "channels",
-        "label": "Kênh bán",
+        "label": "Sales channels",
+        "labelKey": "mer.menu.section.social-live-commerce.channels",
         "kind": "configuration",
         "path": "/modules/social-live-commerce/channels",
         "inMenu": true,
@@ -694,7 +733,8 @@ export const MODULE_MENUS: ModuleMenu[] = [
       },
       {
         "id": "chatbot-flows",
-        "label": "Kịch bản chatbot",
+        "label": "Chatbot scenarios",
+        "labelKey": "mer.menu.section.social-live-commerce.chatbot-flows",
         "kind": "configuration",
         "path": "/modules/social-live-commerce/chatbot-flows",
         "inMenu": true,
@@ -728,7 +768,8 @@ export const MODULE_MENUS: ModuleMenu[] = [
       },
       {
         "id": "care-campaigns",
-        "label": "Chiến dịch chăm sóc",
+        "label": "Care campaigns",
+        "labelKey": "mer.menu.section.social-live-commerce.care-campaigns",
         "kind": "functions",
         "path": "/modules/social-live-commerce/care-campaigns",
         "inMenu": false,
@@ -753,6 +794,7 @@ export const MODULE_MENUS: ModuleMenu[] = [
       {
         "id": "webhooks",
         "label": "Webhooks",
+        "labelKey": "mer.menu.section.social-live-commerce.webhooks",
         "kind": "configuration",
         "path": "/modules/social-live-commerce/webhooks",
         "inMenu": false,
@@ -766,7 +808,8 @@ export const MODULE_MENUS: ModuleMenu[] = [
       },
       {
         "id": "assignments",
-        "label": "Phân công",
+        "label": "Assignments",
+        "labelKey": "mer.menu.section.social-live-commerce.assignments",
         "kind": "logs",
         "path": "/modules/social-live-commerce/assignments",
         "inMenu": false,
@@ -780,7 +823,8 @@ export const MODULE_MENUS: ModuleMenu[] = [
       },
       {
         "id": "draft-orders",
-        "label": "Đơn nháp từ chat",
+        "label": "Chat draft orders",
+        "labelKey": "mer.menu.section.social-live-commerce.draft-orders",
         "kind": "logs",
         "path": "/modules/social-live-commerce/draft-orders",
         "inMenu": false,
@@ -796,7 +840,8 @@ export const MODULE_MENUS: ModuleMenu[] = [
   },
   {
     "slug": "trade-in",
-    "title": "Thu cũ đổi mới",
+    "title": "Trade-in",
+    "titleKey": "mer.menu.module.trade-in",
     "icon": "ri-swap-box-line",
     "group": "sales",
     "apiBase": "/orgs/:orgId/trade-in",
@@ -804,7 +849,8 @@ export const MODULE_MENUS: ModuleMenu[] = [
     "submenus": [
       {
         "id": "valuations",
-        "label": "Định giá thu cũ",
+        "label": "Trade-in pricing",
+        "labelKey": "mer.menu.section.trade-in.valuations",
         "kind": "functions",
         "path": "/modules/trade-in/valuations",
         "inMenu": true,
@@ -843,7 +889,8 @@ export const MODULE_MENUS: ModuleMenu[] = [
       },
       {
         "id": "condition-grades",
-        "label": "Cấp tình trạng máy",
+        "label": "Machine status feed",
+        "labelKey": "mer.menu.section.trade-in.condition-grades",
         "kind": "settings",
         "path": "/modules/trade-in/condition-grades",
         "inMenu": true,
@@ -862,7 +909,8 @@ export const MODULE_MENUS: ModuleMenu[] = [
       },
       {
         "id": "subsidies",
-        "label": "Trợ giá thu cũ",
+        "label": "Trade-in subsidies",
+        "labelKey": "mer.menu.section.trade-in.subsidies",
         "kind": "settings",
         "path": "/modules/trade-in/subsidies",
         "inMenu": true,
@@ -881,7 +929,8 @@ export const MODULE_MENUS: ModuleMenu[] = [
       },
       {
         "id": "social",
-        "label": "Bán hàng mạng xã hội",
+        "label": "Social selling",
+        "labelKey": "mer.menu.section.trade-in.social",
         "kind": "functions",
         "path": "/modules/trade-in/social",
         "inMenu": false,
@@ -897,7 +946,8 @@ export const MODULE_MENUS: ModuleMenu[] = [
   },
   {
     "slug": "marketing-automation",
-    "title": "Marketing tự động",
+    "title": "Marketing automation",
+    "titleKey": "mer.menu.module.marketing-automation",
     "icon": "ri-megaphone-line",
     "group": "sales",
     "apiBase": "/orgs/:orgId/marketing",
@@ -905,7 +955,8 @@ export const MODULE_MENUS: ModuleMenu[] = [
     "submenus": [
       {
         "id": "campaigns",
-        "label": "Chiến dịch",
+        "label": "Campaigns",
+        "labelKey": "mer.menu.section.marketing-automation.campaigns",
         "kind": "functions",
         "path": "/modules/marketing-automation/campaigns",
         "inMenu": true,
@@ -959,7 +1010,8 @@ export const MODULE_MENUS: ModuleMenu[] = [
       },
       {
         "id": "vouchers",
-        "label": "Voucher",
+        "label": "Vouchers",
+        "labelKey": "mer.menu.section.marketing-automation.vouchers",
         "kind": "functions",
         "path": "/modules/marketing-automation/vouchers",
         "inMenu": true,
@@ -993,7 +1045,8 @@ export const MODULE_MENUS: ModuleMenu[] = [
       },
       {
         "id": "flash-sales",
-        "label": "Flash sale",
+        "label": "Flash sales",
+        "labelKey": "mer.menu.section.marketing-automation.flash-sales",
         "kind": "functions",
         "path": "/modules/marketing-automation/flash-sales",
         "inMenu": true,
@@ -1032,7 +1085,8 @@ export const MODULE_MENUS: ModuleMenu[] = [
       },
       {
         "id": "journeys",
-        "label": "Hành trình khách hàng",
+        "label": "Customer journeys",
+        "labelKey": "mer.menu.section.marketing-automation.journeys",
         "kind": "functions",
         "path": "/modules/marketing-automation/journeys",
         "inMenu": true,
@@ -1061,7 +1115,8 @@ export const MODULE_MENUS: ModuleMenu[] = [
       },
       {
         "id": "evaluate",
-        "label": "Đánh giá khuyến mãi",
+        "label": "Promotion reviews",
+        "labelKey": "mer.menu.section.marketing-automation.evaluate",
         "kind": "functions",
         "path": "/modules/marketing-automation/evaluate",
         "inMenu": false,
@@ -1075,7 +1130,8 @@ export const MODULE_MENUS: ModuleMenu[] = [
       },
       {
         "id": "carts",
-        "label": "Giỏ hàng bỏ quên",
+        "label": "Abandoned carts",
+        "labelKey": "mer.menu.section.marketing-automation.carts",
         "kind": "functions",
         "path": "/modules/marketing-automation/carts",
         "inMenu": false,
@@ -1099,7 +1155,8 @@ export const MODULE_MENUS: ModuleMenu[] = [
       },
       {
         "id": "messages",
-        "label": "Tin nhắn",
+        "label": "Messages",
+        "labelKey": "mer.menu.section.marketing-automation.messages",
         "kind": "functions",
         "path": "/modules/marketing-automation/messages",
         "inMenu": false,
@@ -1118,7 +1175,8 @@ export const MODULE_MENUS: ModuleMenu[] = [
       },
       {
         "id": "personal-offers",
-        "label": "Ưu đãi cá nhân hoá",
+        "label": "Personalised offers",
+        "labelKey": "mer.menu.section.marketing-automation.personal-offers",
         "kind": "functions",
         "path": "/modules/marketing-automation/personal-offers",
         "inMenu": false,
@@ -1142,7 +1200,8 @@ export const MODULE_MENUS: ModuleMenu[] = [
       },
       {
         "id": "redemptions",
-        "label": "Lượt dùng voucher",
+        "label": "Voucher redemptions",
+        "labelKey": "mer.menu.section.marketing-automation.redemptions",
         "kind": "logs",
         "path": "/modules/marketing-automation/redemptions",
         "inMenu": false,
@@ -1158,7 +1217,8 @@ export const MODULE_MENUS: ModuleMenu[] = [
   },
   {
     "slug": "catalog",
-    "title": "Danh mục sản phẩm",
+    "title": "Product catalogue",
+    "titleKey": "mer.menu.module.catalog",
     "icon": "ri-archive-line",
     "group": "inventory",
     "apiBase": "/orgs/:orgId/products",
@@ -1166,7 +1226,8 @@ export const MODULE_MENUS: ModuleMenu[] = [
     "submenus": [
       {
         "id": "products",
-        "label": "Sản phẩm",
+        "label": "Products",
+        "labelKey": "mer.menu.section.catalog.products",
         "kind": "functions",
         "path": "/modules/catalog/products",
         "inMenu": true,
@@ -1240,7 +1301,8 @@ export const MODULE_MENUS: ModuleMenu[] = [
       },
       {
         "id": "search",
-        "label": "Tìm kiếm nâng cao",
+        "label": "Advanced search",
+        "labelKey": "mer.menu.section.catalog.search",
         "kind": "functions",
         "path": "/modules/catalog/search",
         "inMenu": false,
@@ -1254,7 +1316,8 @@ export const MODULE_MENUS: ModuleMenu[] = [
       },
       {
         "id": "facets",
-        "label": "Bộ lọc thuộc tính (facets)",
+        "label": "Attribute facets",
+        "labelKey": "mer.menu.section.catalog.facets",
         "kind": "functions",
         "path": "/modules/catalog/facets",
         "inMenu": false,
@@ -1268,7 +1331,8 @@ export const MODULE_MENUS: ModuleMenu[] = [
       },
       {
         "id": "sku-rules",
-        "label": "Quy tắc sinh SKU",
+        "label": "SKU generation rules",
+        "labelKey": "mer.menu.section.catalog.sku-rules",
         "kind": "configuration",
         "path": "/modules/catalog/sku-rules",
         "inMenu": false,
@@ -1289,7 +1353,8 @@ export const MODULE_MENUS: ModuleMenu[] = [
   },
   {
     "slug": "catalog-inventory",
-    "title": "Tồn kho",
+    "title": "Inventory",
+    "titleKey": "mer.menu.module.catalog-inventory",
     "icon": "ri-inbox-archive-line",
     "group": "inventory",
     "apiBase": "/orgs/:orgId/inventory",
@@ -1297,7 +1362,8 @@ export const MODULE_MENUS: ModuleMenu[] = [
     "submenus": [
       {
         "id": "balances",
-        "label": "Số dư tồn kho",
+        "label": "Stock balances",
+        "labelKey": "mer.menu.section.catalog-inventory.balances",
         "kind": "functions",
         "path": "/modules/catalog-inventory/balances",
         "inMenu": true,
@@ -1321,7 +1387,8 @@ export const MODULE_MENUS: ModuleMenu[] = [
       },
       {
         "id": "receipts",
-        "label": "Phiếu nhập",
+        "label": "Goods receipts",
+        "labelKey": "mer.menu.section.catalog-inventory.receipts",
         "kind": "functions",
         "path": "/modules/catalog-inventory/receipts",
         "inMenu": true,
@@ -1335,7 +1402,8 @@ export const MODULE_MENUS: ModuleMenu[] = [
       },
       {
         "id": "issues",
-        "label": "Phiếu xuất",
+        "label": "Goods issues",
+        "labelKey": "mer.menu.section.catalog-inventory.issues",
         "kind": "functions",
         "path": "/modules/catalog-inventory/issues",
         "inMenu": true,
@@ -1349,7 +1417,8 @@ export const MODULE_MENUS: ModuleMenu[] = [
       },
       {
         "id": "transfers",
-        "label": "Điều chuyển hàng",
+        "label": "Stock transfers",
+        "labelKey": "mer.menu.section.catalog-inventory.transfers",
         "kind": "functions",
         "path": "/modules/catalog-inventory/transfers",
         "inMenu": true,
@@ -1363,7 +1432,8 @@ export const MODULE_MENUS: ModuleMenu[] = [
       },
       {
         "id": "adjustments",
-        "label": "Điều chỉnh tồn",
+        "label": "Stock adjustments",
+        "labelKey": "mer.menu.section.catalog-inventory.adjustments",
         "kind": "functions",
         "path": "/modules/catalog-inventory/adjustments",
         "inMenu": true,
@@ -1377,7 +1447,8 @@ export const MODULE_MENUS: ModuleMenu[] = [
       },
       {
         "id": "warehouses",
-        "label": "Kho hàng",
+        "label": "Warehouses",
+        "labelKey": "mer.menu.section.catalog-inventory.warehouses",
         "kind": "functions",
         "path": "/modules/catalog-inventory/warehouses",
         "inMenu": true,
@@ -1411,7 +1482,8 @@ export const MODULE_MENUS: ModuleMenu[] = [
       },
       {
         "id": "movements",
-        "label": "Biến động kho",
+        "label": "Stock movements",
+        "labelKey": "mer.menu.section.catalog-inventory.movements",
         "kind": "logs",
         "path": "/modules/catalog-inventory/movements",
         "inMenu": true,
@@ -1425,7 +1497,8 @@ export const MODULE_MENUS: ModuleMenu[] = [
       },
       {
         "id": "reservations",
-        "label": "Giữ chỗ tồn kho",
+        "label": "Stock reservations",
+        "labelKey": "mer.menu.section.catalog-inventory.reservations",
         "kind": "functions",
         "path": "/modules/catalog-inventory/reservations",
         "inMenu": false,
@@ -1444,7 +1517,8 @@ export const MODULE_MENUS: ModuleMenu[] = [
       },
       {
         "id": "lots",
-        "label": "Lô hàng & hạn dùng",
+        "label": "Batches & expiry",
+        "labelKey": "mer.menu.section.catalog-inventory.lots",
         "kind": "functions",
         "path": "/modules/catalog-inventory/lots",
         "inMenu": false,
@@ -1463,7 +1537,8 @@ export const MODULE_MENUS: ModuleMenu[] = [
       },
       {
         "id": "fefo-suggestion",
-        "label": "Gợi ý xuất FEFO",
+        "label": "FEFO issue suggestions",
+        "labelKey": "mer.menu.section.catalog-inventory.fefo-suggestion",
         "kind": "functions",
         "path": "/modules/catalog-inventory/fefo-suggestion",
         "inMenu": false,
@@ -1477,7 +1552,8 @@ export const MODULE_MENUS: ModuleMenu[] = [
       },
       {
         "id": "label-print-jobs",
-        "label": "Lệnh in tem",
+        "label": "Label print jobs",
+        "labelKey": "mer.menu.section.catalog-inventory.label-print-jobs",
         "kind": "functions",
         "path": "/modules/catalog-inventory/label-print-jobs",
         "inMenu": false,
@@ -1506,7 +1582,8 @@ export const MODULE_MENUS: ModuleMenu[] = [
       },
       {
         "id": "barcodes",
-        "label": "Tra cứu mã vạch",
+        "label": "Barcode lookup",
+        "labelKey": "mer.menu.section.catalog-inventory.barcodes",
         "kind": "functions",
         "path": "/modules/catalog-inventory/barcodes",
         "inMenu": false,
@@ -1520,7 +1597,8 @@ export const MODULE_MENUS: ModuleMenu[] = [
       },
       {
         "id": "replenishment-suggestions",
-        "label": "Gợi ý bổ sung hàng",
+        "label": "Replenishment suggestions",
+        "labelKey": "mer.menu.section.catalog-inventory.replenishment-suggestions",
         "kind": "functions",
         "path": "/modules/catalog-inventory/replenishment-suggestions",
         "inMenu": false,
@@ -1534,7 +1612,8 @@ export const MODULE_MENUS: ModuleMenu[] = [
       },
       {
         "id": "customers",
-        "label": "Khách hàng",
+        "label": "Customers",
+        "labelKey": "mer.menu.section.catalog-inventory.customers",
         "kind": "functions",
         "path": "/modules/catalog-inventory/customers",
         "inMenu": false,
@@ -1553,7 +1632,8 @@ export const MODULE_MENUS: ModuleMenu[] = [
       },
       {
         "id": "thresholds",
-        "label": "Ngưỡng tồn kho",
+        "label": "Stock thresholds",
+        "labelKey": "mer.menu.section.catalog-inventory.thresholds",
         "kind": "settings",
         "path": "/modules/catalog-inventory/thresholds",
         "inMenu": false,
@@ -1567,7 +1647,8 @@ export const MODULE_MENUS: ModuleMenu[] = [
       },
       {
         "id": "expiry-thresholds",
-        "label": "Ngưỡng cảnh báo hạn dùng",
+        "label": "Expiry alert thresholds",
+        "labelKey": "mer.menu.section.catalog-inventory.expiry-thresholds",
         "kind": "settings",
         "path": "/modules/catalog-inventory/expiry-thresholds",
         "inMenu": false,
@@ -1591,7 +1672,8 @@ export const MODULE_MENUS: ModuleMenu[] = [
       },
       {
         "id": "label-templates",
-        "label": "Mẫu tem mã vạch",
+        "label": "Barcode label templates",
+        "labelKey": "mer.menu.section.catalog-inventory.label-templates",
         "kind": "configuration",
         "path": "/modules/catalog-inventory/label-templates",
         "inMenu": false,
@@ -1625,7 +1707,8 @@ export const MODULE_MENUS: ModuleMenu[] = [
       },
       {
         "id": "expiry-report",
-        "label": "Báo cáo hạn dùng",
+        "label": "Expiry reports",
+        "labelKey": "mer.menu.section.catalog-inventory.expiry-report",
         "kind": "logs",
         "path": "/modules/catalog-inventory/expiry-report",
         "inMenu": false,
@@ -1639,7 +1722,8 @@ export const MODULE_MENUS: ModuleMenu[] = [
       },
       {
         "id": "expiry-scan",
-        "label": "Quét hạn dùng",
+        "label": "Expiry scans",
+        "labelKey": "mer.menu.section.catalog-inventory.expiry-scan",
         "kind": "logs",
         "path": "/modules/catalog-inventory/expiry-scan",
         "inMenu": false,
@@ -1655,7 +1739,8 @@ export const MODULE_MENUS: ModuleMenu[] = [
   },
   {
     "slug": "advanced-warehouse",
-    "title": "Kho vận (WMS)",
+    "title": "Warehouse (WMS)",
+    "titleKey": "mer.menu.module.advanced-warehouse",
     "icon": "ri-layout-grid-line",
     "group": "inventory",
     "apiBase": "/orgs/:orgId/warehouse",
@@ -1663,7 +1748,8 @@ export const MODULE_MENUS: ModuleMenu[] = [
     "submenus": [
       {
         "id": "pick-tasks",
-        "label": "Tác vụ lấy hàng",
+        "label": "Pick tasks",
+        "labelKey": "mer.menu.section.advanced-warehouse.pick-tasks",
         "kind": "functions",
         "path": "/modules/advanced-warehouse/pick-tasks",
         "inMenu": true,
@@ -1697,7 +1783,8 @@ export const MODULE_MENUS: ModuleMenu[] = [
       },
       {
         "id": "count-sessions",
-        "label": "Phiên kiểm kê",
+        "label": "Stock count sessions",
+        "labelKey": "mer.menu.section.advanced-warehouse.count-sessions",
         "kind": "functions",
         "path": "/modules/advanced-warehouse/count-sessions",
         "inMenu": true,
@@ -1731,7 +1818,8 @@ export const MODULE_MENUS: ModuleMenu[] = [
       },
       {
         "id": "assignments",
-        "label": "Phân công",
+        "label": "Assignments",
+        "labelKey": "mer.menu.section.advanced-warehouse.assignments",
         "kind": "functions",
         "path": "/modules/advanced-warehouse/assignments",
         "inMenu": true,
@@ -1750,7 +1838,8 @@ export const MODULE_MENUS: ModuleMenu[] = [
       },
       {
         "id": "zones",
-        "label": "Khu vực kho (zones)",
+        "label": "Warehouse zones",
+        "labelKey": "mer.menu.section.advanced-warehouse.zones",
         "kind": "configuration",
         "path": "/modules/advanced-warehouse/zones",
         "inMenu": true,
@@ -1784,7 +1873,8 @@ export const MODULE_MENUS: ModuleMenu[] = [
       },
       {
         "id": "bins",
-        "label": "Vị trí lưu trữ (bins)",
+        "label": "Storage bins",
+        "labelKey": "mer.menu.section.advanced-warehouse.bins",
         "kind": "configuration",
         "path": "/modules/advanced-warehouse/bins",
         "inMenu": true,
@@ -1818,7 +1908,8 @@ export const MODULE_MENUS: ModuleMenu[] = [
       },
       {
         "id": "putaway-suggestions",
-        "label": "Gợi ý cất hàng",
+        "label": "Putaway suggestions",
+        "labelKey": "mer.menu.section.advanced-warehouse.putaway-suggestions",
         "kind": "functions",
         "path": "/modules/advanced-warehouse/putaway-suggestions",
         "inMenu": false,
@@ -1832,7 +1923,8 @@ export const MODULE_MENUS: ModuleMenu[] = [
       },
       {
         "id": "pick-waves",
-        "label": "Đợt lấy hàng (pick wave)",
+        "label": "Pick waves",
+        "labelKey": "mer.menu.section.advanced-warehouse.pick-waves",
         "kind": "functions",
         "path": "/modules/advanced-warehouse/pick-waves",
         "inMenu": false,
@@ -1851,7 +1943,8 @@ export const MODULE_MENUS: ModuleMenu[] = [
       },
       {
         "id": "fefo-promotions",
-        "label": "Khuyến mãi FEFO",
+        "label": "FEFO promotions",
+        "labelKey": "mer.menu.section.advanced-warehouse.fefo-promotions",
         "kind": "functions",
         "path": "/modules/advanced-warehouse/fefo-promotions",
         "inMenu": false,
@@ -1865,7 +1958,8 @@ export const MODULE_MENUS: ModuleMenu[] = [
       },
       {
         "id": "cycle-counts",
-        "label": "Kiểm kê luân phiên",
+        "label": "Cycle counts",
+        "labelKey": "mer.menu.section.advanced-warehouse.cycle-counts",
         "kind": "functions",
         "path": "/modules/advanced-warehouse/cycle-counts",
         "inMenu": false,
@@ -1881,7 +1975,8 @@ export const MODULE_MENUS: ModuleMenu[] = [
   },
   {
     "slug": "purchasing",
-    "title": "Mua hàng",
+    "title": "Purchasing",
+    "titleKey": "mer.menu.module.purchasing",
     "icon": "ri-shopping-cart-2-line",
     "group": "inventory",
     "apiBase": "/orgs/:orgId/purchasing",
@@ -1889,7 +1984,8 @@ export const MODULE_MENUS: ModuleMenu[] = [
     "submenus": [
       {
         "id": "orders",
-        "label": "Đơn mua hàng",
+        "label": "Purchase orders",
+        "labelKey": "mer.menu.section.purchasing.orders",
         "kind": "functions",
         "path": "/modules/purchasing/orders",
         "inMenu": true,
@@ -1938,7 +2034,8 @@ export const MODULE_MENUS: ModuleMenu[] = [
       },
       {
         "id": "suppliers",
-        "label": "Nhà cung cấp",
+        "label": "Suppliers",
+        "labelKey": "mer.menu.section.purchasing.suppliers",
         "kind": "configuration",
         "path": "/modules/purchasing/suppliers",
         "inMenu": true,
@@ -1972,7 +2069,8 @@ export const MODULE_MENUS: ModuleMenu[] = [
       },
       {
         "id": "receipts",
-        "label": "Nhập hàng từ nhà cung cấp",
+        "label": "Supplier receipts",
+        "labelKey": "mer.menu.section.purchasing.receipts",
         "kind": "functions",
         "path": "/modules/purchasing/receipts",
         "inMenu": true,
@@ -1991,7 +2089,8 @@ export const MODULE_MENUS: ModuleMenu[] = [
       },
       {
         "id": "invoices",
-        "label": "Hoá đơn",
+        "label": "Invoices",
+        "labelKey": "mer.menu.section.purchasing.invoices",
         "kind": "functions",
         "path": "/modules/purchasing/invoices",
         "inMenu": true,
@@ -2020,7 +2119,8 @@ export const MODULE_MENUS: ModuleMenu[] = [
       },
       {
         "id": "draft-receipts",
-        "label": "Phiếu nhập nháp (từ ASN)",
+        "label": "Draft receipts (from ASN)",
+        "labelKey": "mer.menu.section.purchasing.draft-receipts",
         "kind": "functions",
         "path": "/modules/purchasing/draft-receipts",
         "inMenu": false,
@@ -2034,7 +2134,8 @@ export const MODULE_MENUS: ModuleMenu[] = [
       },
       {
         "id": "suggestions",
-        "label": "Gợi ý AI",
+        "label": "AI suggestions",
+        "labelKey": "mer.menu.section.purchasing.suggestions",
         "kind": "functions",
         "path": "/modules/purchasing/suggestions",
         "inMenu": false,
@@ -2053,7 +2154,8 @@ export const MODULE_MENUS: ModuleMenu[] = [
       },
       {
         "id": "quotes",
-        "label": "Báo giá",
+        "label": "Quotations",
+        "labelKey": "mer.menu.section.purchasing.quotes",
         "kind": "functions",
         "path": "/modules/purchasing/quotes",
         "inMenu": false,
@@ -2077,7 +2179,8 @@ export const MODULE_MENUS: ModuleMenu[] = [
       },
       {
         "id": "price-alerts",
-        "label": "Cảnh báo giá",
+        "label": "Price alerts",
+        "labelKey": "mer.menu.section.purchasing.price-alerts",
         "kind": "functions",
         "path": "/modules/purchasing/price-alerts",
         "inMenu": false,
@@ -2093,7 +2196,8 @@ export const MODULE_MENUS: ModuleMenu[] = [
   },
   {
     "slug": "supplier-portal",
-    "title": "Cổng nhà cung cấp",
+    "title": "Supplier portal",
+    "titleKey": "mer.menu.module.supplier-portal",
     "icon": "ri-truck-line",
     "group": "inventory",
     "apiBase": "/orgs/:orgId/supplier-portal",
@@ -2101,7 +2205,8 @@ export const MODULE_MENUS: ModuleMenu[] = [
     "submenus": [
       {
         "id": "purchase-orders",
-        "label": "Đơn mua hàng",
+        "label": "Purchase orders",
+        "labelKey": "mer.menu.section.supplier-portal.purchase-orders",
         "kind": "functions",
         "path": "/modules/supplier-portal/purchase-orders",
         "inMenu": true,
@@ -2120,7 +2225,8 @@ export const MODULE_MENUS: ModuleMenu[] = [
       },
       {
         "id": "asn",
-        "label": "Thông báo giao hàng (ASN)",
+        "label": "Advance shipping notices (ASN)",
+        "labelKey": "mer.menu.section.supplier-portal.asn",
         "kind": "functions",
         "path": "/modules/supplier-portal/asn",
         "inMenu": true,
@@ -2139,7 +2245,8 @@ export const MODULE_MENUS: ModuleMenu[] = [
       },
       {
         "id": "payables",
-        "label": "Công nợ phải trả",
+        "label": "Accounts payable",
+        "labelKey": "mer.menu.section.supplier-portal.payables",
         "kind": "functions",
         "path": "/modules/supplier-portal/payables",
         "inMenu": true,
@@ -2153,7 +2260,8 @@ export const MODULE_MENUS: ModuleMenu[] = [
       },
       {
         "id": "documents",
-        "label": "Chứng từ",
+        "label": "Documents",
+        "labelKey": "mer.menu.section.supplier-portal.documents",
         "kind": "functions",
         "path": "/modules/supplier-portal/documents",
         "inMenu": true,
@@ -2177,7 +2285,8 @@ export const MODULE_MENUS: ModuleMenu[] = [
       },
       {
         "id": "accounts",
-        "label": "Tài khoản",
+        "label": "Accounts",
+        "labelKey": "mer.menu.section.supplier-portal.accounts",
         "kind": "functions",
         "path": "/modules/supplier-portal/accounts",
         "inMenu": false,
@@ -2201,7 +2310,8 @@ export const MODULE_MENUS: ModuleMenu[] = [
       },
       {
         "id": "payment-schedule",
-        "label": "Lịch thanh toán",
+        "label": "Payment schedules",
+        "labelKey": "mer.menu.section.supplier-portal.payment-schedule",
         "kind": "functions",
         "path": "/modules/supplier-portal/payment-schedule",
         "inMenu": false,
@@ -2215,7 +2325,8 @@ export const MODULE_MENUS: ModuleMenu[] = [
       },
       {
         "id": "scorecard",
-        "label": "Bảng điểm mục tiêu",
+        "label": "Goal scorecards",
+        "labelKey": "mer.menu.section.supplier-portal.scorecard",
         "kind": "functions",
         "path": "/modules/supplier-portal/scorecard",
         "inMenu": false,
@@ -2229,7 +2340,8 @@ export const MODULE_MENUS: ModuleMenu[] = [
       },
       {
         "id": "confirmations",
-        "label": "Xác nhận đơn của NCC",
+        "label": "Supplier order confirmations",
+        "labelKey": "mer.menu.section.supplier-portal.confirmations",
         "kind": "logs",
         "path": "/modules/supplier-portal/confirmations",
         "inMenu": false,
@@ -2243,7 +2355,8 @@ export const MODULE_MENUS: ModuleMenu[] = [
       },
       {
         "id": "notifications",
-        "label": "Thông báo",
+        "label": "Notifications",
+        "labelKey": "mer.menu.section.supplier-portal.notifications",
         "kind": "logs",
         "path": "/modules/supplier-portal/notifications",
         "inMenu": false,
@@ -2259,7 +2372,8 @@ export const MODULE_MENUS: ModuleMenu[] = [
   },
   {
     "slug": "logistics-fulfilment",
-    "title": "Logistics & Giao vận",
+    "title": "Logistics & Fulfilment",
+    "titleKey": "mer.menu.module.logistics-fulfilment",
     "icon": "ri-route-line",
     "group": "inventory",
     "apiBase": "/orgs/:orgId/logistics",
@@ -2267,7 +2381,8 @@ export const MODULE_MENUS: ModuleMenu[] = [
     "submenus": [
       {
         "id": "shipments",
-        "label": "Lô hàng",
+        "label": "Batches",
+        "labelKey": "mer.menu.section.logistics-fulfilment.shipments",
         "kind": "functions",
         "path": "/modules/logistics-fulfilment/shipments",
         "inMenu": true,
@@ -2311,7 +2426,8 @@ export const MODULE_MENUS: ModuleMenu[] = [
       },
       {
         "id": "tracking",
-        "label": "Theo dõi hành trình",
+        "label": "Journey tracking",
+        "labelKey": "mer.menu.section.logistics-fulfilment.tracking",
         "kind": "logs",
         "path": "/modules/logistics-fulfilment/tracking",
         "inMenu": true,
@@ -2325,7 +2441,8 @@ export const MODULE_MENUS: ModuleMenu[] = [
       },
       {
         "id": "carriers",
-        "label": "Hãng vận chuyển",
+        "label": "Carriers",
+        "labelKey": "mer.menu.section.logistics-fulfilment.carriers",
         "kind": "configuration",
         "path": "/modules/logistics-fulfilment/carriers",
         "inMenu": true,
@@ -2364,7 +2481,8 @@ export const MODULE_MENUS: ModuleMenu[] = [
       },
       {
         "id": "cod-reconciliations",
-        "label": "Đối soát COD (logistics)",
+        "label": "COD reconciliation (logistics)",
+        "labelKey": "mer.menu.section.logistics-fulfilment.cod-reconciliations",
         "kind": "logs",
         "path": "/modules/logistics-fulfilment/cod-reconciliations",
         "inMenu": true,
@@ -2388,7 +2506,8 @@ export const MODULE_MENUS: ModuleMenu[] = [
       },
       {
         "id": "rate-quotes",
-        "label": "Báo phí vận chuyển",
+        "label": "Shipping quotes",
+        "labelKey": "mer.menu.section.logistics-fulfilment.rate-quotes",
         "kind": "functions",
         "path": "/modules/logistics-fulfilment/rate-quotes",
         "inMenu": false,
@@ -2402,7 +2521,8 @@ export const MODULE_MENUS: ModuleMenu[] = [
       },
       {
         "id": "label-batches",
-        "label": "In nhãn vận đơn",
+        "label": "Shipping label printing",
+        "labelKey": "mer.menu.section.logistics-fulfilment.label-batches",
         "kind": "functions",
         "path": "/modules/logistics-fulfilment/label-batches",
         "inMenu": false,
@@ -2421,7 +2541,8 @@ export const MODULE_MENUS: ModuleMenu[] = [
       },
       {
         "id": "carrier-comparison",
-        "label": "So sánh hãng vận chuyển",
+        "label": "Carrier comparison",
+        "labelKey": "mer.menu.section.logistics-fulfilment.carrier-comparison",
         "kind": "functions",
         "path": "/modules/logistics-fulfilment/carrier-comparison",
         "inMenu": false,
@@ -2435,7 +2556,8 @@ export const MODULE_MENUS: ModuleMenu[] = [
       },
       {
         "id": "late-risk",
-        "label": "Rủi ro giao trễ",
+        "label": "Late-delivery risks",
+        "labelKey": "mer.menu.section.logistics-fulfilment.late-risk",
         "kind": "functions",
         "path": "/modules/logistics-fulfilment/late-risk",
         "inMenu": false,
@@ -2449,7 +2571,8 @@ export const MODULE_MENUS: ModuleMenu[] = [
       },
       {
         "id": "customer-notices",
-        "label": "Thông báo khách hàng",
+        "label": "Customer notifications",
+        "labelKey": "mer.menu.section.logistics-fulfilment.customer-notices",
         "kind": "functions",
         "path": "/modules/logistics-fulfilment/customer-notices",
         "inMenu": false,
@@ -2468,7 +2591,8 @@ export const MODULE_MENUS: ModuleMenu[] = [
       },
       {
         "id": "rate-tables",
-        "label": "Bảng giá cước",
+        "label": "Rate cards",
+        "labelKey": "mer.menu.section.logistics-fulfilment.rate-tables",
         "kind": "settings",
         "path": "/modules/logistics-fulfilment/rate-tables",
         "inMenu": false,
@@ -2482,7 +2606,8 @@ export const MODULE_MENUS: ModuleMenu[] = [
       },
       {
         "id": "promises",
-        "label": "Cam kết giao hàng",
+        "label": "Delivery promises",
+        "labelKey": "mer.menu.section.logistics-fulfilment.promises",
         "kind": "settings",
         "path": "/modules/logistics-fulfilment/promises",
         "inMenu": false,
@@ -2496,7 +2621,8 @@ export const MODULE_MENUS: ModuleMenu[] = [
       },
       {
         "id": "routing-rules",
-        "label": "Luật chọn kho xuất",
+        "label": "Warehouse allocation rules",
+        "labelKey": "mer.menu.section.logistics-fulfilment.routing-rules",
         "kind": "configuration",
         "path": "/modules/logistics-fulfilment/routing-rules",
         "inMenu": false,
@@ -2527,7 +2653,8 @@ export const MODULE_MENUS: ModuleMenu[] = [
   },
   {
     "slug": "delivery-cod",
-    "title": "Giao hàng & COD",
+    "title": "Delivery & COD",
+    "titleKey": "mer.menu.module.delivery-cod",
     "icon": "ri-e-bike-2-line",
     "group": "inventory",
     "apiBase": "/orgs/:orgId/delivery",
@@ -2535,7 +2662,8 @@ export const MODULE_MENUS: ModuleMenu[] = [
     "submenus": [
       {
         "id": "deliveries",
-        "label": "Vận đơn",
+        "label": "Waybills",
+        "labelKey": "mer.menu.section.delivery-cod.deliveries",
         "kind": "functions",
         "path": "/modules/delivery-cod/deliveries",
         "inMenu": true,
@@ -2589,7 +2717,8 @@ export const MODULE_MENUS: ModuleMenu[] = [
       },
       {
         "id": "cod",
-        "label": "Đối soát COD",
+        "label": "COD reconciliation",
+        "labelKey": "mer.menu.section.delivery-cod.cod",
         "kind": "logs",
         "path": "/modules/delivery-cod/cod",
         "inMenu": true,
@@ -2628,7 +2757,8 @@ export const MODULE_MENUS: ModuleMenu[] = [
       },
       {
         "id": "fee-tables",
-        "label": "Bảng phí vận chuyển",
+        "label": "Shipping rate tables",
+        "labelKey": "mer.menu.section.delivery-cod.fee-tables",
         "kind": "settings",
         "path": "/modules/delivery-cod/fee-tables",
         "inMenu": true,
@@ -2662,7 +2792,8 @@ export const MODULE_MENUS: ModuleMenu[] = [
       },
       {
         "id": "failure-alerts",
-        "label": "Cảnh báo hỏng hóc",
+        "label": "Breakdown alerts",
+        "labelKey": "mer.menu.section.delivery-cod.failure-alerts",
         "kind": "functions",
         "path": "/modules/delivery-cod/failure-alerts",
         "inMenu": false,
@@ -2676,7 +2807,8 @@ export const MODULE_MENUS: ModuleMenu[] = [
       },
       {
         "id": "sla-windows",
-        "label": "Khung SLA giao hàng",
+        "label": "Delivery SLA frames",
+        "labelKey": "mer.menu.section.delivery-cod.sla-windows",
         "kind": "settings",
         "path": "/modules/delivery-cod/sla-windows",
         "inMenu": false,
@@ -2712,7 +2844,8 @@ export const MODULE_MENUS: ModuleMenu[] = [
   },
   {
     "slug": "product-pim",
-    "title": "PIM — Thuộc tính & nội dung",
+    "title": "PIM — Attributes & Content",
+    "titleKey": "mer.menu.module.product-pim",
     "icon": "ri-database-2-line",
     "group": "inventory",
     "apiBase": "/orgs/:orgId/pim",
@@ -2720,7 +2853,8 @@ export const MODULE_MENUS: ModuleMenu[] = [
     "submenus": [
       {
         "id": "profiles",
-        "label": "Hồ sơ sản phẩm đa kênh",
+        "label": "Omnichannel product profiles",
+        "labelKey": "mer.menu.section.product-pim.profiles",
         "kind": "configuration",
         "path": "/modules/product-pim/profiles",
         "inMenu": true,
@@ -2799,7 +2933,8 @@ export const MODULE_MENUS: ModuleMenu[] = [
       },
       {
         "id": "variants",
-        "label": "Biến thể",
+        "label": "Variants",
+        "labelKey": "mer.menu.section.product-pim.variants",
         "kind": "functions",
         "path": "/modules/product-pim/variants",
         "inMenu": true,
@@ -2838,7 +2973,8 @@ export const MODULE_MENUS: ModuleMenu[] = [
       },
       {
         "id": "attribute-sets",
-        "label": "Bộ thuộc tính",
+        "label": "Attribute sets",
+        "labelKey": "mer.menu.section.product-pim.attribute-sets",
         "kind": "configuration",
         "path": "/modules/product-pim/attribute-sets",
         "inMenu": true,
@@ -2867,7 +3003,8 @@ export const MODULE_MENUS: ModuleMenu[] = [
       },
       {
         "id": "price-lists",
-        "label": "Bảng giá (PIM)",
+        "label": "Price lists (PIM)",
+        "labelKey": "mer.menu.section.product-pim.price-lists",
         "kind": "functions",
         "path": "/modules/product-pim/price-lists",
         "inMenu": true,
@@ -2901,7 +3038,8 @@ export const MODULE_MENUS: ModuleMenu[] = [
       },
       {
         "id": "price-resolution",
-        "label": "Tra cứu giá hiệu lực",
+        "label": "Effective price lookup",
+        "labelKey": "mer.menu.section.product-pim.price-resolution",
         "kind": "functions",
         "path": "/modules/product-pim/price-resolution",
         "inMenu": false,
@@ -2915,7 +3053,8 @@ export const MODULE_MENUS: ModuleMenu[] = [
       },
       {
         "id": "publish-batches",
-        "label": "Xuất bản hàng loạt",
+        "label": "Bulk publishing",
+        "labelKey": "mer.menu.section.product-pim.publish-batches",
         "kind": "functions",
         "path": "/modules/product-pim/publish-batches",
         "inMenu": false,
@@ -2954,7 +3093,8 @@ export const MODULE_MENUS: ModuleMenu[] = [
       },
       {
         "id": "channel-sku-mappings",
-        "label": "Ánh xạ SKU theo kênh",
+        "label": "Channel SKU mappings",
+        "labelKey": "mer.menu.section.product-pim.channel-sku-mappings",
         "kind": "configuration",
         "path": "/modules/product-pim/channel-sku-mappings",
         "inMenu": false,
@@ -2973,7 +3113,8 @@ export const MODULE_MENUS: ModuleMenu[] = [
       },
       {
         "id": "channel-rule-sets",
-        "label": "Luật xuất bản theo kênh",
+        "label": "Channel publishing rules",
+        "labelKey": "mer.menu.section.product-pim.channel-rule-sets",
         "kind": "configuration",
         "path": "/modules/product-pim/channel-rule-sets",
         "inMenu": false,
@@ -2999,7 +3140,8 @@ export const MODULE_MENUS: ModuleMenu[] = [
   },
   {
     "slug": "customer-crm",
-    "title": "CRM — Khách hàng",
+    "title": "CRM — Customers",
+    "titleKey": "mer.menu.module.customer-crm",
     "icon": "ri-team-line",
     "group": "customers",
     "apiBase": "/orgs/:orgId/customers",
@@ -3007,7 +3149,8 @@ export const MODULE_MENUS: ModuleMenu[] = [
     "submenus": [
       {
         "id": "customers",
-        "label": "Khách hàng",
+        "label": "Customers",
+        "labelKey": "mer.menu.section.customer-crm.customers",
         "kind": "functions",
         "path": "/modules/customer-crm/customers",
         "inMenu": true,
@@ -3121,7 +3264,8 @@ export const MODULE_MENUS: ModuleMenu[] = [
       },
       {
         "id": "segments",
-        "label": "Phân khúc khách hàng",
+        "label": "Customer segments",
+        "labelKey": "mer.menu.section.customer-crm.segments",
         "kind": "configuration",
         "path": "/modules/customer-crm/segments",
         "inMenu": true,
@@ -3140,7 +3284,8 @@ export const MODULE_MENUS: ModuleMenu[] = [
       },
       {
         "id": "winback-campaigns",
-        "label": "Chiến dịch winback",
+        "label": "Winback campaigns",
+        "labelKey": "mer.menu.section.customer-crm.winback-campaigns",
         "kind": "functions",
         "path": "/modules/customer-crm/winback-campaigns",
         "inMenu": true,
@@ -3169,7 +3314,8 @@ export const MODULE_MENUS: ModuleMenu[] = [
       },
       {
         "id": "merge",
-        "label": "Gộp khách hàng trùng",
+        "label": "Merge duplicate customers",
+        "labelKey": "mer.menu.section.customer-crm.merge",
         "kind": "functions",
         "path": "/modules/customer-crm/merge",
         "inMenu": false,
@@ -3183,7 +3329,8 @@ export const MODULE_MENUS: ModuleMenu[] = [
       },
       {
         "id": "chains",
-        "label": "Chuỗi",
+        "label": "Chains",
+        "labelKey": "mer.menu.section.customer-crm.chains",
         "kind": "functions",
         "path": "/modules/customer-crm/chains",
         "inMenu": false,
@@ -3214,7 +3361,8 @@ export const MODULE_MENUS: ModuleMenu[] = [
   },
   {
     "slug": "customer-self-service",
-    "title": "Cổng khách hàng",
+    "title": "Customer portal",
+    "titleKey": "mer.menu.module.customer-self-service",
     "icon": "ri-customer-service-2-line",
     "group": "customers",
     "apiBase": "/orgs/:orgId/self-service",
@@ -3222,7 +3370,8 @@ export const MODULE_MENUS: ModuleMenu[] = [
     "submenus": [
       {
         "id": "orders",
-        "label": "Đơn hàng của khách",
+        "label": "Customer orders",
+        "labelKey": "mer.menu.section.customer-self-service.orders",
         "kind": "functions",
         "path": "/modules/customer-self-service/orders",
         "inMenu": true,
@@ -3251,7 +3400,8 @@ export const MODULE_MENUS: ModuleMenu[] = [
       },
       {
         "id": "returns",
-        "label": "Đổi / trả của khách",
+        "label": "Customer returns",
+        "labelKey": "mer.menu.section.customer-self-service.returns",
         "kind": "functions",
         "path": "/modules/customer-self-service/returns",
         "inMenu": true,
@@ -3270,7 +3420,8 @@ export const MODULE_MENUS: ModuleMenu[] = [
       },
       {
         "id": "loyalty",
-        "label": "Điểm thưởng & hạng",
+        "label": "Loyalty points & tiers",
+        "labelKey": "mer.menu.section.customer-self-service.loyalty",
         "kind": "functions",
         "path": "/modules/customer-self-service/loyalty",
         "inMenu": true,
@@ -3284,7 +3435,8 @@ export const MODULE_MENUS: ModuleMenu[] = [
       },
       {
         "id": "accounts",
-        "label": "Tài khoản",
+        "label": "Accounts",
+        "labelKey": "mer.menu.section.customer-self-service.accounts",
         "kind": "functions",
         "path": "/modules/customer-self-service/accounts",
         "inMenu": false,
@@ -3308,7 +3460,8 @@ export const MODULE_MENUS: ModuleMenu[] = [
       },
       {
         "id": "warranty",
-        "label": "Bảo hành",
+        "label": "Warranty",
+        "labelKey": "mer.menu.section.customer-self-service.warranty",
         "kind": "functions",
         "path": "/modules/customer-self-service/warranty",
         "inMenu": false,
@@ -3322,7 +3475,8 @@ export const MODULE_MENUS: ModuleMenu[] = [
       },
       {
         "id": "bookings",
-        "label": "Đặt lịch của khách",
+        "label": "Customer bookings",
+        "labelKey": "mer.menu.section.customer-self-service.bookings",
         "kind": "functions",
         "path": "/modules/customer-self-service/bookings",
         "inMenu": false,
@@ -3341,7 +3495,8 @@ export const MODULE_MENUS: ModuleMenu[] = [
       },
       {
         "id": "portal-summary",
-        "label": "Tổng quan cổng khách hàng",
+        "label": "Customer portal overview",
+        "labelKey": "mer.menu.section.customer-self-service.portal-summary",
         "kind": "functions",
         "path": "/modules/customer-self-service/portal-summary",
         "inMenu": false,
@@ -3355,7 +3510,8 @@ export const MODULE_MENUS: ModuleMenu[] = [
       },
       {
         "id": "reorders",
-        "label": "Đặt hàng lại",
+        "label": "Reorders",
+        "labelKey": "mer.menu.section.customer-self-service.reorders",
         "kind": "functions",
         "path": "/modules/customer-self-service/reorders",
         "inMenu": false,
@@ -3374,7 +3530,8 @@ export const MODULE_MENUS: ModuleMenu[] = [
       },
       {
         "id": "wallet",
-        "label": "Ví",
+        "label": "Wallets",
+        "labelKey": "mer.menu.section.customer-self-service.wallet",
         "kind": "functions",
         "path": "/modules/customer-self-service/wallet",
         "inMenu": false,
@@ -3398,7 +3555,8 @@ export const MODULE_MENUS: ModuleMenu[] = [
       },
       {
         "id": "notification-preferences",
-        "label": "Tuỳ chọn thông báo",
+        "label": "Notification preferences",
+        "labelKey": "mer.menu.section.customer-self-service.notification-preferences",
         "kind": "settings",
         "path": "/modules/customer-self-service/notification-preferences",
         "inMenu": false,
@@ -3414,7 +3572,8 @@ export const MODULE_MENUS: ModuleMenu[] = [
   },
   {
     "slug": "support-warranty",
-    "title": "Hỗ trợ & Bảo hành",
+    "title": "Support & Warranty",
+    "titleKey": "mer.menu.module.support-warranty",
     "icon": "ri-shield-check-line",
     "group": "customers",
     "apiBase": "/orgs/:orgId/support",
@@ -3422,7 +3581,8 @@ export const MODULE_MENUS: ModuleMenu[] = [
     "submenus": [
       {
         "id": "claims",
-        "label": "Yêu cầu bảo hành",
+        "label": "Warranty claims",
+        "labelKey": "mer.menu.section.support-warranty.claims",
         "kind": "functions",
         "path": "/modules/support-warranty/claims",
         "inMenu": true,
@@ -3476,7 +3636,8 @@ export const MODULE_MENUS: ModuleMenu[] = [
       },
       {
         "id": "tickets",
-        "label": "Phiếu hỗ trợ",
+        "label": "Support tickets",
+        "labelKey": "mer.menu.section.support-warranty.tickets",
         "kind": "functions",
         "path": "/modules/support-warranty/tickets",
         "inMenu": true,
@@ -3496,6 +3657,7 @@ export const MODULE_MENUS: ModuleMenu[] = [
       {
         "id": "serials",
         "label": "Serial / IMEI",
+        "labelKey": "mer.menu.section.support-warranty.serials",
         "kind": "functions",
         "path": "/modules/support-warranty/serials",
         "inMenu": true,
@@ -3529,7 +3691,8 @@ export const MODULE_MENUS: ModuleMenu[] = [
       },
       {
         "id": "centers",
-        "label": "Trung tâm bảo hành",
+        "label": "Warranty centres",
+        "labelKey": "mer.menu.section.support-warranty.centers",
         "kind": "functions",
         "path": "/modules/support-warranty/centers",
         "inMenu": true,
@@ -3548,7 +3711,8 @@ export const MODULE_MENUS: ModuleMenu[] = [
       },
       {
         "id": "policy",
-        "label": "Chính sách bảo hành",
+        "label": "Warranty policies",
+        "labelKey": "mer.menu.section.support-warranty.policy",
         "kind": "settings",
         "path": "/modules/support-warranty/policy",
         "inMenu": true,
@@ -3567,7 +3731,8 @@ export const MODULE_MENUS: ModuleMenu[] = [
       },
       {
         "id": "lookup",
-        "label": "Tra cứu bảo hành",
+        "label": "Warranty lookup",
+        "labelKey": "mer.menu.section.support-warranty.lookup",
         "kind": "functions",
         "path": "/modules/support-warranty/lookup",
         "inMenu": false,
@@ -3586,7 +3751,8 @@ export const MODULE_MENUS: ModuleMenu[] = [
       },
       {
         "id": "packs",
-        "label": "Gói bảo hành mở rộng",
+        "label": "Extended warranty plans",
+        "labelKey": "mer.menu.section.support-warranty.packs",
         "kind": "functions",
         "path": "/modules/support-warranty/packs",
         "inMenu": false,
@@ -3600,7 +3766,8 @@ export const MODULE_MENUS: ModuleMenu[] = [
       },
       {
         "id": "integrations",
-        "label": "Tích hợp",
+        "label": "Integrations",
+        "labelKey": "mer.menu.section.support-warranty.integrations",
         "kind": "functions",
         "path": "/modules/support-warranty/integrations",
         "inMenu": false,
@@ -3614,7 +3781,8 @@ export const MODULE_MENUS: ModuleMenu[] = [
       },
       {
         "id": "reply-suggestions",
-        "label": "Gợi ý trả lời",
+        "label": "Reply suggestions",
+        "labelKey": "mer.menu.section.support-warranty.reply-suggestions",
         "kind": "functions",
         "path": "/modules/support-warranty/reply-suggestions",
         "inMenu": false,
@@ -3628,7 +3796,8 @@ export const MODULE_MENUS: ModuleMenu[] = [
       },
       {
         "id": "sla-alerts",
-        "label": "Cảnh báo SLA",
+        "label": "SLA alerts",
+        "labelKey": "mer.menu.section.support-warranty.sla-alerts",
         "kind": "functions",
         "path": "/modules/support-warranty/sla-alerts",
         "inMenu": false,
@@ -3642,7 +3811,8 @@ export const MODULE_MENUS: ModuleMenu[] = [
       },
       {
         "id": "surveys",
-        "label": "Khảo sát",
+        "label": "Surveys",
+        "labelKey": "mer.menu.section.support-warranty.surveys",
         "kind": "functions",
         "path": "/modules/support-warranty/surveys",
         "inMenu": false,
@@ -3663,7 +3833,8 @@ export const MODULE_MENUS: ModuleMenu[] = [
   },
   {
     "slug": "accounting",
-    "title": "Kế toán",
+    "title": "Accounting",
+    "titleKey": "mer.menu.module.accounting",
     "icon": "ri-book-2-line",
     "group": "finance",
     "apiBase": "/orgs/:orgId/accounting",
@@ -3671,7 +3842,8 @@ export const MODULE_MENUS: ModuleMenu[] = [
     "submenus": [
       {
         "id": "journal-entries",
-        "label": "Bút toán",
+        "label": "Journal entries",
+        "labelKey": "mer.menu.section.accounting.journal-entries",
         "kind": "functions",
         "path": "/modules/accounting/journal-entries",
         "inMenu": true,
@@ -3695,7 +3867,8 @@ export const MODULE_MENUS: ModuleMenu[] = [
       },
       {
         "id": "ledger",
-        "label": "Sổ cái",
+        "label": "General ledger",
+        "labelKey": "mer.menu.section.accounting.ledger",
         "kind": "functions",
         "path": "/modules/accounting/ledger",
         "inMenu": true,
@@ -3709,7 +3882,8 @@ export const MODULE_MENUS: ModuleMenu[] = [
       },
       {
         "id": "trial-balance",
-        "label": "Bảng cân đối số phát sinh",
+        "label": "Trial balance",
+        "labelKey": "mer.menu.section.accounting.trial-balance",
         "kind": "functions",
         "path": "/modules/accounting/trial-balance",
         "inMenu": true,
@@ -3723,7 +3897,8 @@ export const MODULE_MENUS: ModuleMenu[] = [
       },
       {
         "id": "input-invoices",
-        "label": "Hoá đơn đầu vào",
+        "label": "Input invoices",
+        "labelKey": "mer.menu.section.accounting.input-invoices",
         "kind": "functions",
         "path": "/modules/accounting/input-invoices",
         "inMenu": true,
@@ -3737,7 +3912,8 @@ export const MODULE_MENUS: ModuleMenu[] = [
       },
       {
         "id": "accounts",
-        "label": "Hệ thống tài khoản",
+        "label": "Chart of accounts",
+        "labelKey": "mer.menu.section.accounting.accounts",
         "kind": "configuration",
         "path": "/modules/accounting/accounts",
         "inMenu": true,
@@ -3761,7 +3937,8 @@ export const MODULE_MENUS: ModuleMenu[] = [
       },
       {
         "id": "periods",
-        "label": "Kỳ kế toán",
+        "label": "Accounting periods",
+        "labelKey": "mer.menu.section.accounting.periods",
         "kind": "settings",
         "path": "/modules/accounting/periods",
         "inMenu": true,
@@ -3775,7 +3952,8 @@ export const MODULE_MENUS: ModuleMenu[] = [
       },
       {
         "id": "health-check",
-        "label": "Kiểm tra sức khoẻ",
+        "label": "Health checks",
+        "labelKey": "mer.menu.section.accounting.health-check",
         "kind": "functions",
         "path": "/modules/accounting/health-check",
         "inMenu": false,
@@ -3791,7 +3969,8 @@ export const MODULE_MENUS: ModuleMenu[] = [
   },
   {
     "slug": "finance-receivables",
-    "title": "Công nợ & Tài chính",
+    "title": "Receivables & Finance",
+    "titleKey": "mer.menu.module.finance-receivables",
     "icon": "ri-money-dollar-circle-line",
     "group": "finance",
     "apiBase": "/orgs/:orgId/finance",
@@ -3799,7 +3978,8 @@ export const MODULE_MENUS: ModuleMenu[] = [
     "submenus": [
       {
         "id": "receivables",
-        "label": "Công nợ phải thu",
+        "label": "Accounts receivable",
+        "labelKey": "mer.menu.section.finance-receivables.receivables",
         "kind": "functions",
         "path": "/modules/finance-receivables/receivables",
         "inMenu": true,
@@ -3818,7 +3998,8 @@ export const MODULE_MENUS: ModuleMenu[] = [
       },
       {
         "id": "payables",
-        "label": "Công nợ phải trả",
+        "label": "Accounts payable",
+        "labelKey": "mer.menu.section.finance-receivables.payables",
         "kind": "functions",
         "path": "/modules/finance-receivables/payables",
         "inMenu": true,
@@ -3837,7 +4018,8 @@ export const MODULE_MENUS: ModuleMenu[] = [
       },
       {
         "id": "payments",
-        "label": "Thanh toán",
+        "label": "Payments",
+        "labelKey": "mer.menu.section.finance-receivables.payments",
         "kind": "functions",
         "path": "/modules/finance-receivables/payments",
         "inMenu": true,
@@ -3861,7 +4043,8 @@ export const MODULE_MENUS: ModuleMenu[] = [
       },
       {
         "id": "aging",
-        "label": "Tuổi nợ",
+        "label": "Debt ageing",
+        "labelKey": "mer.menu.section.finance-receivables.aging",
         "kind": "functions",
         "path": "/modules/finance-receivables/aging",
         "inMenu": true,
@@ -3875,7 +4058,8 @@ export const MODULE_MENUS: ModuleMenu[] = [
       },
       {
         "id": "bank-reconciliation",
-        "label": "Đối chiếu ngân hàng",
+        "label": "Bank reconciliation",
+        "labelKey": "mer.menu.section.finance-receivables.bank-reconciliation",
         "kind": "functions",
         "path": "/modules/finance-receivables/bank-reconciliation",
         "inMenu": true,
@@ -3909,7 +4093,8 @@ export const MODULE_MENUS: ModuleMenu[] = [
       },
       {
         "id": "installments",
-        "label": "Trả góp",
+        "label": "Instalments",
+        "labelKey": "mer.menu.section.finance-receivables.installments",
         "kind": "functions",
         "path": "/modules/finance-receivables/installments",
         "inMenu": true,
@@ -3958,7 +4143,8 @@ export const MODULE_MENUS: ModuleMenu[] = [
       },
       {
         "id": "cashflow-forecast",
-        "label": "Dự báo dòng tiền",
+        "label": "Cash-flow forecast",
+        "labelKey": "mer.menu.section.finance-receivables.cashflow-forecast",
         "kind": "functions",
         "path": "/modules/finance-receivables/cashflow-forecast",
         "inMenu": true,
@@ -3972,7 +4158,8 @@ export const MODULE_MENUS: ModuleMenu[] = [
       },
       {
         "id": "documents",
-        "label": "Chứng từ",
+        "label": "Documents",
+        "labelKey": "mer.menu.section.finance-receivables.documents",
         "kind": "functions",
         "path": "/modules/finance-receivables/documents",
         "inMenu": false,
@@ -3986,7 +4173,8 @@ export const MODULE_MENUS: ModuleMenu[] = [
       },
       {
         "id": "agency-partners",
-        "label": "Đối tác thu hộ",
+        "label": "Agency collection partners",
+        "labelKey": "mer.menu.section.finance-receivables.agency-partners",
         "kind": "functions",
         "path": "/modules/finance-receivables/agency-partners",
         "inMenu": false,
@@ -4015,7 +4203,8 @@ export const MODULE_MENUS: ModuleMenu[] = [
       },
       {
         "id": "agency-collections",
-        "label": "Thu hộ đại lý",
+        "label": "Agency collections",
+        "labelKey": "mer.menu.section.finance-receivables.agency-collections",
         "kind": "functions",
         "path": "/modules/finance-receivables/agency-collections",
         "inMenu": false,
@@ -4034,7 +4223,8 @@ export const MODULE_MENUS: ModuleMenu[] = [
       },
       {
         "id": "agency-settlements",
-        "label": "Quyết toán thu hộ",
+        "label": "Agency collection settlements",
+        "labelKey": "mer.menu.section.finance-receivables.agency-settlements",
         "kind": "functions",
         "path": "/modules/finance-receivables/agency-settlements",
         "inMenu": false,
@@ -4053,7 +4243,8 @@ export const MODULE_MENUS: ModuleMenu[] = [
       },
       {
         "id": "omnichannel",
-        "label": "Đa kênh",
+        "label": "Omnichannel",
+        "labelKey": "mer.menu.section.finance-receivables.omnichannel",
         "kind": "functions",
         "path": "/modules/finance-receivables/omnichannel",
         "inMenu": false,
@@ -4077,7 +4268,8 @@ export const MODULE_MENUS: ModuleMenu[] = [
       },
       {
         "id": "debt-reminders",
-        "label": "Nhắc nợ tự động",
+        "label": "Automated debt reminders",
+        "labelKey": "mer.menu.section.finance-receivables.debt-reminders",
         "kind": "configuration",
         "path": "/modules/finance-receivables/debt-reminders",
         "inMenu": false,
@@ -4103,7 +4295,8 @@ export const MODULE_MENUS: ModuleMenu[] = [
   },
   {
     "slug": "integrations-invoicing",
-    "title": "Tích hợp & Hoá đơn điện tử",
+    "title": "Integrations & E-invoicing",
+    "titleKey": "mer.menu.module.integrations-invoicing",
     "icon": "ri-links-line",
     "group": "finance",
     "apiBase": "/orgs/:orgId/integrations",
@@ -4111,7 +4304,8 @@ export const MODULE_MENUS: ModuleMenu[] = [
     "submenus": [
       {
         "id": "einvoices",
-        "label": "Hoá đơn điện tử",
+        "label": "E-invoices",
+        "labelKey": "mer.menu.section.integrations-invoicing.einvoices",
         "kind": "functions",
         "path": "/modules/integrations-invoicing/einvoices",
         "inMenu": true,
@@ -4155,7 +4349,8 @@ export const MODULE_MENUS: ModuleMenu[] = [
       },
       {
         "id": "payments",
-        "label": "Thanh toán",
+        "label": "Payments",
+        "labelKey": "mer.menu.section.integrations-invoicing.payments",
         "kind": "functions",
         "path": "/modules/integrations-invoicing/payments",
         "inMenu": true,
@@ -4199,7 +4394,8 @@ export const MODULE_MENUS: ModuleMenu[] = [
       },
       {
         "id": "cash-registers",
-        "label": "Máy tính tiền (kết nối thuế)",
+        "label": "POS terminals (tax connection)",
+        "labelKey": "mer.menu.section.integrations-invoicing.cash-registers",
         "kind": "functions",
         "path": "/modules/integrations-invoicing/cash-registers",
         "inMenu": true,
@@ -4248,7 +4444,8 @@ export const MODULE_MENUS: ModuleMenu[] = [
       },
       {
         "id": "providers",
-        "label": "Nhà cung cấp tích hợp",
+        "label": "Integration providers",
+        "labelKey": "mer.menu.section.integrations-invoicing.providers",
         "kind": "configuration",
         "path": "/modules/integrations-invoicing/providers",
         "inMenu": true,
@@ -4274,7 +4471,8 @@ export const MODULE_MENUS: ModuleMenu[] = [
   },
   {
     "slug": "multi-company",
-    "title": "Đa công ty",
+    "title": "Multi-company",
+    "titleKey": "mer.menu.module.multi-company",
     "icon": "ri-building-4-line",
     "group": "finance",
     "apiBase": "/orgs/:orgId/companies",
@@ -4282,7 +4480,8 @@ export const MODULE_MENUS: ModuleMenu[] = [
     "submenus": [
       {
         "id": "companies",
-        "label": "Công ty",
+        "label": "Companies",
+        "labelKey": "mer.menu.section.multi-company.companies",
         "kind": "functions",
         "path": "/modules/multi-company/companies",
         "inMenu": true,
@@ -4316,7 +4515,8 @@ export const MODULE_MENUS: ModuleMenu[] = [
       },
       {
         "id": "intercompany-transactions",
-        "label": "Giao dịch liên công ty",
+        "label": "Intercompany transactions",
+        "labelKey": "mer.menu.section.multi-company.intercompany-transactions",
         "kind": "functions",
         "path": "/modules/multi-company/intercompany-transactions",
         "inMenu": true,
@@ -4335,7 +4535,8 @@ export const MODULE_MENUS: ModuleMenu[] = [
       },
       {
         "id": "consolidation",
-        "label": "Hợp nhất báo cáo",
+        "label": "Consolidated reports",
+        "labelKey": "mer.menu.section.multi-company.consolidation",
         "kind": "functions",
         "path": "/modules/multi-company/consolidation",
         "inMenu": true,
@@ -4349,7 +4550,8 @@ export const MODULE_MENUS: ModuleMenu[] = [
       },
       {
         "id": "points-settlements",
-        "label": "Quyết toán điểm chuỗi",
+        "label": "Chain points settlements",
+        "labelKey": "mer.menu.section.multi-company.points-settlements",
         "kind": "functions",
         "path": "/modules/multi-company/points-settlements",
         "inMenu": false,
@@ -4363,7 +4565,8 @@ export const MODULE_MENUS: ModuleMenu[] = [
       },
       {
         "id": "consolidated-realtime",
-        "label": "Hợp nhất thời gian thực",
+        "label": "Real-time consolidation",
+        "labelKey": "mer.menu.section.multi-company.consolidated-realtime",
         "kind": "functions",
         "path": "/modules/multi-company/consolidated-realtime",
         "inMenu": false,
@@ -4377,7 +4580,8 @@ export const MODULE_MENUS: ModuleMenu[] = [
       },
       {
         "id": "intercompany-matching",
-        "label": "Đối chiếu liên công ty",
+        "label": "Intercompany reconciliation",
+        "labelKey": "mer.menu.section.multi-company.intercompany-matching",
         "kind": "functions",
         "path": "/modules/multi-company/intercompany-matching",
         "inMenu": false,
@@ -4391,7 +4595,8 @@ export const MODULE_MENUS: ModuleMenu[] = [
       },
       {
         "id": "accountant-grants",
-        "label": "Cấp quyền kế toán",
+        "label": "Accounting access grants",
+        "labelKey": "mer.menu.section.multi-company.accountant-grants",
         "kind": "functions",
         "path": "/modules/multi-company/accountant-grants",
         "inMenu": false,
@@ -4415,7 +4620,8 @@ export const MODULE_MENUS: ModuleMenu[] = [
       },
       {
         "id": "accountant-portfolio",
-        "label": "Danh mục kế toán phụ trách",
+        "label": "Assigned accounting catalogue",
+        "labelKey": "mer.menu.section.multi-company.accountant-portfolio",
         "kind": "functions",
         "path": "/modules/multi-company/accountant-portfolio",
         "inMenu": false,
@@ -4431,7 +4637,8 @@ export const MODULE_MENUS: ModuleMenu[] = [
   },
   {
     "slug": "hrm-payroll",
-    "title": "Nhân sự & Lương",
+    "title": "HR & Payroll",
+    "titleKey": "mer.menu.module.hrm-payroll",
     "icon": "ri-user-star-line",
     "group": "people",
     "apiBase": "/orgs/:orgId/hrm",
@@ -4439,7 +4646,8 @@ export const MODULE_MENUS: ModuleMenu[] = [
     "submenus": [
       {
         "id": "employees",
-        "label": "Nhân viên",
+        "label": "Employees",
+        "labelKey": "mer.menu.section.hrm-payroll.employees",
         "kind": "functions",
         "path": "/modules/hrm-payroll/employees",
         "inMenu": true,
@@ -4473,7 +4681,8 @@ export const MODULE_MENUS: ModuleMenu[] = [
       },
       {
         "id": "contracts",
-        "label": "Hợp đồng lao động",
+        "label": "Employment contracts",
+        "labelKey": "mer.menu.section.hrm-payroll.contracts",
         "kind": "functions",
         "path": "/modules/hrm-payroll/contracts",
         "inMenu": true,
@@ -4502,7 +4711,8 @@ export const MODULE_MENUS: ModuleMenu[] = [
       },
       {
         "id": "attendance",
-        "label": "Chấm công",
+        "label": "Attendance",
+        "labelKey": "mer.menu.section.hrm-payroll.attendance",
         "kind": "functions",
         "path": "/modules/hrm-payroll/attendance",
         "inMenu": true,
@@ -4556,7 +4766,8 @@ export const MODULE_MENUS: ModuleMenu[] = [
       },
       {
         "id": "leave-requests",
-        "label": "Đơn nghỉ phép",
+        "label": "Leave requests",
+        "labelKey": "mer.menu.section.hrm-payroll.leave-requests",
         "kind": "functions",
         "path": "/modules/hrm-payroll/leave-requests",
         "inMenu": true,
@@ -4585,7 +4796,8 @@ export const MODULE_MENUS: ModuleMenu[] = [
       },
       {
         "id": "payroll-runs",
-        "label": "Kỳ lương",
+        "label": "Payroll runs",
+        "labelKey": "mer.menu.section.hrm-payroll.payroll-runs",
         "kind": "functions",
         "path": "/modules/hrm-payroll/payroll-runs",
         "inMenu": true,
@@ -4639,7 +4851,8 @@ export const MODULE_MENUS: ModuleMenu[] = [
       },
       {
         "id": "job-postings",
-        "label": "Tin tuyển dụng",
+        "label": "Job postings",
+        "labelKey": "mer.menu.section.hrm-payroll.job-postings",
         "kind": "functions",
         "path": "/modules/hrm-payroll/job-postings",
         "inMenu": true,
@@ -4668,7 +4881,8 @@ export const MODULE_MENUS: ModuleMenu[] = [
       },
       {
         "id": "candidates",
-        "label": "Ứng viên",
+        "label": "Candidates",
+        "labelKey": "mer.menu.section.hrm-payroll.candidates",
         "kind": "functions",
         "path": "/modules/hrm-payroll/candidates",
         "inMenu": true,
@@ -4702,7 +4916,8 @@ export const MODULE_MENUS: ModuleMenu[] = [
       },
       {
         "id": "departments",
-        "label": "Phòng ban",
+        "label": "Departments",
+        "labelKey": "mer.menu.section.hrm-payroll.departments",
         "kind": "configuration",
         "path": "/modules/hrm-payroll/departments",
         "inMenu": true,
@@ -4731,7 +4946,8 @@ export const MODULE_MENUS: ModuleMenu[] = [
       },
       {
         "id": "positions",
-        "label": "Chức danh",
+        "label": "Job titles",
+        "labelKey": "mer.menu.section.hrm-payroll.positions",
         "kind": "configuration",
         "path": "/modules/hrm-payroll/positions",
         "inMenu": false,
@@ -4755,7 +4971,8 @@ export const MODULE_MENUS: ModuleMenu[] = [
       },
       {
         "id": "store-org-config",
-        "label": "Cấu hình tổ chức cửa hàng",
+        "label": "Store organisation setup",
+        "labelKey": "mer.menu.section.hrm-payroll.store-org-config",
         "kind": "configuration",
         "path": "/modules/hrm-payroll/store-org-config",
         "inMenu": false,
@@ -4776,7 +4993,8 @@ export const MODULE_MENUS: ModuleMenu[] = [
   },
   {
     "slug": "performance",
-    "title": "Hiệu suất & Hoa hồng",
+    "title": "Performance & Commission",
+    "titleKey": "mer.menu.module.performance",
     "icon": "ri-line-chart-line",
     "group": "people",
     "apiBase": "/orgs/:orgId/performance",
@@ -4784,7 +5002,8 @@ export const MODULE_MENUS: ModuleMenu[] = [
     "submenus": [
       {
         "id": "cycles",
-        "label": "Chu kỳ đánh giá",
+        "label": "Review cycles",
+        "labelKey": "mer.menu.section.performance.cycles",
         "kind": "functions",
         "path": "/modules/performance/cycles",
         "inMenu": true,
@@ -4818,7 +5037,8 @@ export const MODULE_MENUS: ModuleMenu[] = [
       },
       {
         "id": "reviews",
-        "label": "Đánh giá hiệu suất",
+        "label": "Performance reviews",
+        "labelKey": "mer.menu.section.performance.reviews",
         "kind": "functions",
         "path": "/modules/performance/reviews",
         "inMenu": true,
@@ -4857,7 +5077,8 @@ export const MODULE_MENUS: ModuleMenu[] = [
       },
       {
         "id": "goals",
-        "label": "Mục tiêu cá nhân",
+        "label": "Personal goals",
+        "labelKey": "mer.menu.section.performance.goals",
         "kind": "functions",
         "path": "/modules/performance/goals",
         "inMenu": true,
@@ -4881,7 +5102,8 @@ export const MODULE_MENUS: ModuleMenu[] = [
       },
       {
         "id": "commission-accruals",
-        "label": "Hoa hồng phát sinh",
+        "label": "Commission accruals",
+        "labelKey": "mer.menu.section.performance.commission-accruals",
         "kind": "logs",
         "path": "/modules/performance/commission-accruals",
         "inMenu": true,
@@ -4895,7 +5117,8 @@ export const MODULE_MENUS: ModuleMenu[] = [
       },
       {
         "id": "commission-rules",
-        "label": "Luật hoa hồng",
+        "label": "Commission rules",
+        "labelKey": "mer.menu.section.performance.commission-rules",
         "kind": "settings",
         "path": "/modules/performance/commission-rules",
         "inMenu": true,
@@ -4929,7 +5152,8 @@ export const MODULE_MENUS: ModuleMenu[] = [
       },
       {
         "id": "employees",
-        "label": "Nhân viên",
+        "label": "Employees",
+        "labelKey": "mer.menu.section.performance.employees",
         "kind": "functions",
         "path": "/modules/performance/employees",
         "inMenu": false,
@@ -4943,7 +5167,8 @@ export const MODULE_MENUS: ModuleMenu[] = [
       },
       {
         "id": "salespeople",
-        "label": "KPI nhân viên bán hàng",
+        "label": "Sales staff KPIs",
+        "labelKey": "mer.menu.section.performance.salespeople",
         "kind": "functions",
         "path": "/modules/performance/salespeople",
         "inMenu": false,
@@ -4957,7 +5182,8 @@ export const MODULE_MENUS: ModuleMenu[] = [
       },
       {
         "id": "kpi",
-        "label": "KPI",
+        "label": "KPIs",
+        "labelKey": "mer.menu.section.performance.kpi",
         "kind": "functions",
         "path": "/modules/performance/kpi",
         "inMenu": false,
@@ -4976,7 +5202,8 @@ export const MODULE_MENUS: ModuleMenu[] = [
       },
       {
         "id": "alerts",
-        "label": "Cảnh báo",
+        "label": "Alerts",
+        "labelKey": "mer.menu.section.performance.alerts",
         "kind": "functions",
         "path": "/modules/performance/alerts",
         "inMenu": false,
@@ -4990,7 +5217,8 @@ export const MODULE_MENUS: ModuleMenu[] = [
       },
       {
         "id": "quick-assessments",
-        "label": "Đánh giá nhanh",
+        "label": "Quick reviews",
+        "labelKey": "mer.menu.section.performance.quick-assessments",
         "kind": "functions",
         "path": "/modules/performance/quick-assessments",
         "inMenu": false,
@@ -5009,7 +5237,8 @@ export const MODULE_MENUS: ModuleMenu[] = [
       },
       {
         "id": "improvement-plans",
-        "label": "Kế hoạch cải tiến",
+        "label": "Improvement plans",
+        "labelKey": "mer.menu.section.performance.improvement-plans",
         "kind": "functions",
         "path": "/modules/performance/improvement-plans",
         "inMenu": false,
@@ -5050,15 +5279,17 @@ export const MODULE_MENUS: ModuleMenu[] = [
   },
   {
     "slug": "executive-workspace",
-    "title": "Không gian điều hành",
+    "title": "Executive workspace",
+    "titleKey": "mer.menu.module.executive-workspace",
     "icon": "ri-dashboard-3-line",
     "group": "reports",
     "apiBase": "/orgs/:orgId/executive",
-    "routeCount": 12,
+    "routeCount": 13,
     "submenus": [
       {
         "id": "overview",
-        "label": "Tổng quan điều hành",
+        "label": "Executive overview",
+        "labelKey": "mer.menu.section.executive-workspace.overview",
         "kind": "functions",
         "path": "/modules/executive-workspace/overview",
         "inMenu": true,
@@ -5072,7 +5303,8 @@ export const MODULE_MENUS: ModuleMenu[] = [
       },
       {
         "id": "action-items",
-        "label": "Việc cần xử lý",
+        "label": "Action items",
+        "labelKey": "mer.menu.section.executive-workspace.action-items",
         "kind": "functions",
         "path": "/modules/executive-workspace/action-items",
         "inMenu": true,
@@ -5086,7 +5318,8 @@ export const MODULE_MENUS: ModuleMenu[] = [
       },
       {
         "id": "approvals",
-        "label": "Phê duyệt",
+        "label": "Approvals",
+        "labelKey": "mer.menu.section.executive-workspace.approvals",
         "kind": "functions",
         "path": "/modules/executive-workspace/approvals",
         "inMenu": true,
@@ -5105,7 +5338,8 @@ export const MODULE_MENUS: ModuleMenu[] = [
       },
       {
         "id": "briefing",
-        "label": "Bản tin điều hành",
+        "label": "Executive briefings",
+        "labelKey": "mer.menu.section.executive-workspace.briefing",
         "kind": "functions",
         "path": "/modules/executive-workspace/briefing",
         "inMenu": true,
@@ -5119,7 +5353,8 @@ export const MODULE_MENUS: ModuleMenu[] = [
       },
       {
         "id": "workspaces",
-        "label": "Không gian theo vai trò",
+        "label": "Role workspaces",
+        "labelKey": "mer.menu.section.executive-workspace.workspaces",
         "kind": "functions",
         "path": "/modules/executive-workspace/workspaces",
         "inMenu": false,
@@ -5148,7 +5383,8 @@ export const MODULE_MENUS: ModuleMenu[] = [
       },
       {
         "id": "digest",
-        "label": "Tổng hợp",
+        "label": "Summary",
+        "labelKey": "mer.menu.section.executive-workspace.digest",
         "kind": "functions",
         "path": "/modules/executive-workspace/digest",
         "inMenu": false,
@@ -5162,7 +5398,8 @@ export const MODULE_MENUS: ModuleMenu[] = [
       },
       {
         "id": "ask",
-        "label": "Hỏi đáp số liệu",
+        "label": "Data Q&A",
+        "labelKey": "mer.menu.section.executive-workspace.ask",
         "kind": "functions",
         "path": "/modules/executive-workspace/ask",
         "inMenu": false,
@@ -5176,7 +5413,8 @@ export const MODULE_MENUS: ModuleMenu[] = [
       },
       {
         "id": "prioritized-inbox",
-        "label": "Hộp thư ưu tiên",
+        "label": "Priority inbox",
+        "labelKey": "mer.menu.section.executive-workspace.prioritized-inbox",
         "kind": "functions",
         "path": "/modules/executive-workspace/prioritized-inbox",
         "inMenu": false,
@@ -5187,12 +5425,28 @@ export const MODULE_MENUS: ModuleMenu[] = [
             "permission": "executive.read"
           }
         ]
+      },
+      {
+        "id": "ceo-dashboard",
+        "label": "CEO dashboard",
+        "labelKey": "mer.menu.section.executive-workspace.ceo-dashboard",
+        "kind": "functions",
+        "path": "/modules/executive-workspace/ceo-dashboard",
+        "inMenu": false,
+        "endpoints": [
+          {
+            "method": "GET",
+            "path": "/orgs/:orgId/executive/ceo-dashboard",
+            "permission": "executive.read"
+          }
+        ]
       }
     ]
   },
   {
     "slug": "reporting-alerts",
-    "title": "Báo cáo & Cảnh báo",
+    "title": "Reports & Alerts",
+    "titleKey": "mer.menu.module.reporting-alerts",
     "icon": "ri-bar-chart-2-line",
     "group": "reports",
     "apiBase": "/orgs/:orgId/reporting",
@@ -5200,7 +5454,8 @@ export const MODULE_MENUS: ModuleMenu[] = [
     "submenus": [
       {
         "id": "reports",
-        "label": "Chạy báo cáo",
+        "label": "Run reports",
+        "labelKey": "mer.menu.section.reporting-alerts.reports",
         "kind": "functions",
         "path": "/modules/reporting-alerts/reports",
         "inMenu": true,
@@ -5214,7 +5469,8 @@ export const MODULE_MENUS: ModuleMenu[] = [
       },
       {
         "id": "revenue",
-        "label": "Doanh thu",
+        "label": "Revenue",
+        "labelKey": "mer.menu.section.reporting-alerts.revenue",
         "kind": "functions",
         "path": "/modules/reporting-alerts/revenue",
         "inMenu": true,
@@ -5228,7 +5484,8 @@ export const MODULE_MENUS: ModuleMenu[] = [
       },
       {
         "id": "alerts",
-        "label": "Cảnh báo",
+        "label": "Alerts",
+        "labelKey": "mer.menu.section.reporting-alerts.alerts",
         "kind": "logs",
         "path": "/modules/reporting-alerts/alerts",
         "inMenu": true,
@@ -5267,7 +5524,8 @@ export const MODULE_MENUS: ModuleMenu[] = [
       },
       {
         "id": "schedules",
-        "label": "Lịch báo cáo tự động",
+        "label": "Automated report schedules",
+        "labelKey": "mer.menu.section.reporting-alerts.schedules",
         "kind": "configuration",
         "path": "/modules/reporting-alerts/schedules",
         "inMenu": true,
@@ -5301,7 +5559,8 @@ export const MODULE_MENUS: ModuleMenu[] = [
       },
       {
         "id": "metrics",
-        "label": "Chỉ số (metrics)",
+        "label": "Metrics",
+        "labelKey": "mer.menu.section.reporting-alerts.metrics",
         "kind": "functions",
         "path": "/modules/reporting-alerts/metrics",
         "inMenu": false,
@@ -5320,7 +5579,8 @@ export const MODULE_MENUS: ModuleMenu[] = [
       },
       {
         "id": "purchase-suggestions",
-        "label": "Gợi ý nhập hàng",
+        "label": "Purchase suggestions",
+        "labelKey": "mer.menu.section.reporting-alerts.purchase-suggestions",
         "kind": "functions",
         "path": "/modules/reporting-alerts/purchase-suggestions",
         "inMenu": false,
@@ -5339,7 +5599,8 @@ export const MODULE_MENUS: ModuleMenu[] = [
       },
       {
         "id": "suggestion-quality",
-        "label": "Chất lượng gợi ý",
+        "label": "Suggestion quality",
+        "labelKey": "mer.menu.section.reporting-alerts.suggestion-quality",
         "kind": "functions",
         "path": "/modules/reporting-alerts/suggestion-quality",
         "inMenu": false,
@@ -5353,7 +5614,8 @@ export const MODULE_MENUS: ModuleMenu[] = [
       },
       {
         "id": "digests",
-        "label": "Bản tổng hợp",
+        "label": "Rollups",
+        "labelKey": "mer.menu.section.reporting-alerts.digests",
         "kind": "functions",
         "path": "/modules/reporting-alerts/digests",
         "inMenu": false,
@@ -5372,7 +5634,8 @@ export const MODULE_MENUS: ModuleMenu[] = [
       },
       {
         "id": "alert-tasks",
-        "label": "Việc cảnh báo",
+        "label": "Alert tasks",
+        "labelKey": "mer.menu.section.reporting-alerts.alert-tasks",
         "kind": "functions",
         "path": "/modules/reporting-alerts/alert-tasks",
         "inMenu": false,
@@ -5391,7 +5654,8 @@ export const MODULE_MENUS: ModuleMenu[] = [
       },
       {
         "id": "definitions",
-        "label": "Định nghĩa báo cáo",
+        "label": "Report definitions",
+        "labelKey": "mer.menu.section.reporting-alerts.definitions",
         "kind": "configuration",
         "path": "/modules/reporting-alerts/definitions",
         "inMenu": false,
@@ -5425,7 +5689,8 @@ export const MODULE_MENUS: ModuleMenu[] = [
       },
       {
         "id": "alert-rules",
-        "label": "Luật cảnh báo",
+        "label": "Alert rules",
+        "labelKey": "mer.menu.section.reporting-alerts.alert-rules",
         "kind": "configuration",
         "path": "/modules/reporting-alerts/alert-rules",
         "inMenu": false,
@@ -5454,7 +5719,8 @@ export const MODULE_MENUS: ModuleMenu[] = [
       },
       {
         "id": "runs",
-        "label": "Lịch sử chạy báo cáo",
+        "label": "Report run history",
+        "labelKey": "mer.menu.section.reporting-alerts.runs",
         "kind": "logs",
         "path": "/modules/reporting-alerts/runs",
         "inMenu": false,
@@ -5475,7 +5741,8 @@ export const MODULE_MENUS: ModuleMenu[] = [
   },
   {
     "slug": "bi-budgeting",
-    "title": "BI & Ngân sách",
+    "title": "BI & Budgeting",
+    "titleKey": "mer.menu.module.bi-budgeting",
     "icon": "ri-pie-chart-2-line",
     "group": "reports",
     "apiBase": "/orgs/:orgId/bi",
@@ -5483,7 +5750,8 @@ export const MODULE_MENUS: ModuleMenu[] = [
     "submenus": [
       {
         "id": "budgets",
-        "label": "Ngân sách",
+        "label": "Budgets",
+        "labelKey": "mer.menu.section.bi-budgeting.budgets",
         "kind": "functions",
         "path": "/modules/bi-budgeting/budgets",
         "inMenu": true,
@@ -5532,7 +5800,8 @@ export const MODULE_MENUS: ModuleMenu[] = [
       },
       {
         "id": "kpis",
-        "label": "KPI",
+        "label": "KPIs",
+        "labelKey": "mer.menu.section.bi-budgeting.kpis",
         "kind": "configuration",
         "path": "/modules/bi-budgeting/kpis",
         "inMenu": true,
@@ -5571,7 +5840,8 @@ export const MODULE_MENUS: ModuleMenu[] = [
       },
       {
         "id": "scenarios",
-        "label": "Kịch bản dự phóng",
+        "label": "Forecast scenarios",
+        "labelKey": "mer.menu.section.bi-budgeting.scenarios",
         "kind": "functions",
         "path": "/modules/bi-budgeting/scenarios",
         "inMenu": true,
@@ -5610,7 +5880,8 @@ export const MODULE_MENUS: ModuleMenu[] = [
       },
       {
         "id": "forecasts",
-        "label": "Dự báo",
+        "label": "Forecasts",
+        "labelKey": "mer.menu.section.bi-budgeting.forecasts",
         "kind": "functions",
         "path": "/modules/bi-budgeting/forecasts",
         "inMenu": false,
@@ -5624,7 +5895,8 @@ export const MODULE_MENUS: ModuleMenu[] = [
       },
       {
         "id": "widgets",
-        "label": "Widget dashboard",
+        "label": "Dashboard widgets",
+        "labelKey": "mer.menu.section.bi-budgeting.widgets",
         "kind": "configuration",
         "path": "/modules/bi-budgeting/widgets",
         "inMenu": false,
@@ -5655,7 +5927,8 @@ export const MODULE_MENUS: ModuleMenu[] = [
   },
   {
     "slug": "strategy-okr",
-    "title": "Chiến lược & OKR",
+    "title": "Strategy & OKR",
+    "titleKey": "mer.menu.module.strategy-okr",
     "icon": "ri-focus-3-line",
     "group": "reports",
     "apiBase": "/orgs/:orgId/okr",
@@ -5663,7 +5936,8 @@ export const MODULE_MENUS: ModuleMenu[] = [
     "submenus": [
       {
         "id": "objectives",
-        "label": "Mục tiêu (Objectives)",
+        "label": "Objectives",
+        "labelKey": "mer.menu.section.strategy-okr.objectives",
         "kind": "functions",
         "path": "/modules/strategy-okr/objectives",
         "inMenu": true,
@@ -5717,7 +5991,8 @@ export const MODULE_MENUS: ModuleMenu[] = [
       },
       {
         "id": "key-results",
-        "label": "Kết quả then chốt (KR)",
+        "label": "Key results (KR)",
+        "labelKey": "mer.menu.section.strategy-okr.key-results",
         "kind": "functions",
         "path": "/modules/strategy-okr/key-results",
         "inMenu": true,
@@ -5741,7 +6016,8 @@ export const MODULE_MENUS: ModuleMenu[] = [
       },
       {
         "id": "cycles",
-        "label": "Chu kỳ đánh giá",
+        "label": "Review cycles",
+        "labelKey": "mer.menu.section.strategy-okr.cycles",
         "kind": "functions",
         "path": "/modules/strategy-okr/cycles",
         "inMenu": true,
@@ -5755,7 +6031,8 @@ export const MODULE_MENUS: ModuleMenu[] = [
       },
       {
         "id": "kpi-sync",
-        "label": "Đồng bộ KPI",
+        "label": "KPI sync",
+        "labelKey": "mer.menu.section.strategy-okr.kpi-sync",
         "kind": "functions",
         "path": "/modules/strategy-okr/kpi-sync",
         "inMenu": false,
@@ -5769,7 +6046,8 @@ export const MODULE_MENUS: ModuleMenu[] = [
       },
       {
         "id": "scenarios",
-        "label": "Kịch bản dự phóng",
+        "label": "Forecast scenarios",
+        "labelKey": "mer.menu.section.strategy-okr.scenarios",
         "kind": "functions",
         "path": "/modules/strategy-okr/scenarios",
         "inMenu": false,
@@ -5783,7 +6061,8 @@ export const MODULE_MENUS: ModuleMenu[] = [
       },
       {
         "id": "decisions",
-        "label": "Nhật ký quyết định",
+        "label": "Decision log",
+        "labelKey": "mer.menu.section.strategy-okr.decisions",
         "kind": "logs",
         "path": "/modules/strategy-okr/decisions",
         "inMenu": false,
@@ -5814,7 +6093,8 @@ export const MODULE_MENUS: ModuleMenu[] = [
   },
   {
     "slug": "projects-tasks",
-    "title": "Dự án & Công việc",
+    "title": "Projects & Tasks",
+    "titleKey": "mer.menu.module.projects-tasks",
     "icon": "ri-task-line",
     "group": "operations",
     "apiBase": "/orgs/:orgId/projects",
@@ -5822,7 +6102,8 @@ export const MODULE_MENUS: ModuleMenu[] = [
     "submenus": [
       {
         "id": "projects",
-        "label": "Dự án",
+        "label": "Projects",
+        "labelKey": "mer.menu.section.projects-tasks.projects",
         "kind": "functions",
         "path": "/modules/projects-tasks/projects",
         "inMenu": true,
@@ -5896,7 +6177,8 @@ export const MODULE_MENUS: ModuleMenu[] = [
       },
       {
         "id": "tasks",
-        "label": "Công việc",
+        "label": "Tasks",
+        "labelKey": "mer.menu.section.projects-tasks.tasks",
         "kind": "functions",
         "path": "/modules/projects-tasks/tasks",
         "inMenu": true,
@@ -5935,7 +6217,8 @@ export const MODULE_MENUS: ModuleMenu[] = [
       },
       {
         "id": "templates",
-        "label": "Mẫu",
+        "label": "Templates",
+        "labelKey": "mer.menu.section.projects-tasks.templates",
         "kind": "functions",
         "path": "/modules/projects-tasks/templates",
         "inMenu": false,
@@ -5964,7 +6247,8 @@ export const MODULE_MENUS: ModuleMenu[] = [
       },
       {
         "id": "timers",
-        "label": "Bộ hẹn giờ",
+        "label": "Timers",
+        "labelKey": "mer.menu.section.projects-tasks.timers",
         "kind": "functions",
         "path": "/modules/projects-tasks/timers",
         "inMenu": false,
@@ -5985,7 +6269,8 @@ export const MODULE_MENUS: ModuleMenu[] = [
   },
   {
     "slug": "documents-approvals",
-    "title": "Tài liệu & Phê duyệt",
+    "title": "Documents & Approvals",
+    "titleKey": "mer.menu.module.documents-approvals",
     "icon": "ri-file-check-line",
     "group": "operations",
     "apiBase": "/orgs/:orgId/documents",
@@ -5993,7 +6278,8 @@ export const MODULE_MENUS: ModuleMenu[] = [
     "submenus": [
       {
         "id": "documents",
-        "label": "Tài liệu",
+        "label": "Documents",
+        "labelKey": "mer.menu.section.documents-approvals.documents",
         "kind": "functions",
         "path": "/modules/documents-approvals/documents",
         "inMenu": true,
@@ -6042,7 +6328,8 @@ export const MODULE_MENUS: ModuleMenu[] = [
       },
       {
         "id": "approvals",
-        "label": "Phê duyệt",
+        "label": "Approvals",
+        "labelKey": "mer.menu.section.documents-approvals.approvals",
         "kind": "functions",
         "path": "/modules/documents-approvals/approvals",
         "inMenu": true,
@@ -6071,7 +6358,8 @@ export const MODULE_MENUS: ModuleMenu[] = [
       },
       {
         "id": "approval-inbox",
-        "label": "Hộp thư phê duyệt",
+        "label": "Approval inbox",
+        "labelKey": "mer.menu.section.documents-approvals.approval-inbox",
         "kind": "functions",
         "path": "/modules/documents-approvals/approval-inbox",
         "inMenu": true,
@@ -6085,7 +6373,8 @@ export const MODULE_MENUS: ModuleMenu[] = [
       },
       {
         "id": "signing-batches",
-        "label": "Đợt ký số",
+        "label": "Digital signing batches",
+        "labelKey": "mer.menu.section.documents-approvals.signing-batches",
         "kind": "functions",
         "path": "/modules/documents-approvals/signing-batches",
         "inMenu": true,
@@ -6109,7 +6398,8 @@ export const MODULE_MENUS: ModuleMenu[] = [
       },
       {
         "id": "ocr-jobs",
-        "label": "Tác vụ OCR",
+        "label": "OCR tasks",
+        "labelKey": "mer.menu.section.documents-approvals.ocr-jobs",
         "kind": "functions",
         "path": "/modules/documents-approvals/ocr-jobs",
         "inMenu": false,
@@ -6135,7 +6425,8 @@ export const MODULE_MENUS: ModuleMenu[] = [
   },
   {
     "slug": "services-booking",
-    "title": "Dịch vụ & Đặt lịch",
+    "title": "Services & Booking",
+    "titleKey": "mer.menu.module.services-booking",
     "icon": "ri-calendar-check-line",
     "group": "operations",
     "apiBase": "/orgs/:orgId/services",
@@ -6143,7 +6434,8 @@ export const MODULE_MENUS: ModuleMenu[] = [
     "submenus": [
       {
         "id": "bookings",
-        "label": "Lịch hẹn dịch vụ",
+        "label": "Service appointments",
+        "labelKey": "mer.menu.section.services-booking.bookings",
         "kind": "functions",
         "path": "/modules/services-booking/bookings",
         "inMenu": true,
@@ -6192,7 +6484,8 @@ export const MODULE_MENUS: ModuleMenu[] = [
       },
       {
         "id": "offerings",
-        "label": "Dịch vụ cung cấp",
+        "label": "Services offered",
+        "labelKey": "mer.menu.section.services-booking.offerings",
         "kind": "configuration",
         "path": "/modules/services-booking/offerings",
         "inMenu": true,
@@ -6221,7 +6514,8 @@ export const MODULE_MENUS: ModuleMenu[] = [
       },
       {
         "id": "treatment-cards",
-        "label": "Thẻ liệu trình",
+        "label": "Treatment cards",
+        "labelKey": "mer.menu.section.services-booking.treatment-cards",
         "kind": "functions",
         "path": "/modules/services-booking/treatment-cards",
         "inMenu": true,
@@ -6246,6 +6540,7 @@ export const MODULE_MENUS: ModuleMenu[] = [
       {
         "id": "fnb",
         "label": "F&B",
+        "labelKey": "mer.menu.section.services-booking.fnb",
         "kind": "functions",
         "path": "/modules/services-booking/fnb",
         "inMenu": false,
@@ -6264,7 +6559,8 @@ export const MODULE_MENUS: ModuleMenu[] = [
       },
       {
         "id": "booking-links",
-        "label": "Liên kết đặt lịch",
+        "label": "Booking links",
+        "labelKey": "mer.menu.section.services-booking.booking-links",
         "kind": "functions",
         "path": "/modules/services-booking/booking-links",
         "inMenu": false,
@@ -6283,7 +6579,8 @@ export const MODULE_MENUS: ModuleMenu[] = [
       },
       {
         "id": "commissions",
-        "label": "Hoa hồng",
+        "label": "Commission",
+        "labelKey": "mer.menu.section.services-booking.commissions",
         "kind": "functions",
         "path": "/modules/services-booking/commissions",
         "inMenu": false,
@@ -6297,7 +6594,8 @@ export const MODULE_MENUS: ModuleMenu[] = [
       },
       {
         "id": "reviews",
-        "label": "Đánh giá dịch vụ",
+        "label": "Service reviews",
+        "labelKey": "mer.menu.section.services-booking.reviews",
         "kind": "functions",
         "path": "/modules/services-booking/reviews",
         "inMenu": false,
@@ -6311,7 +6609,8 @@ export const MODULE_MENUS: ModuleMenu[] = [
       },
       {
         "id": "reminders",
-        "label": "Nhắc lịch",
+        "label": "Reminders",
+        "labelKey": "mer.menu.section.services-booking.reminders",
         "kind": "configuration",
         "path": "/modules/services-booking/reminders",
         "inMenu": false,
@@ -6332,7 +6631,8 @@ export const MODULE_MENUS: ModuleMenu[] = [
   },
   {
     "slug": "fnb-kitchen",
-    "title": "F&B & Bếp",
+    "title": "F&B & Kitchen",
+    "titleKey": "mer.menu.module.fnb-kitchen",
     "icon": "ri-restaurant-2-line",
     "group": "operations",
     "apiBase": "/orgs/:orgId/fnb",
@@ -6340,7 +6640,8 @@ export const MODULE_MENUS: ModuleMenu[] = [
     "submenus": [
       {
         "id": "orders",
-        "label": "Đơn tại bàn",
+        "label": "Table orders",
+        "labelKey": "mer.menu.section.fnb-kitchen.orders",
         "kind": "functions",
         "path": "/modules/fnb-kitchen/orders",
         "inMenu": true,
@@ -6359,7 +6660,8 @@ export const MODULE_MENUS: ModuleMenu[] = [
       },
       {
         "id": "tickets",
-        "label": "Phiếu bếp",
+        "label": "Kitchen tickets",
+        "labelKey": "mer.menu.section.fnb-kitchen.tickets",
         "kind": "functions",
         "path": "/modules/fnb-kitchen/tickets",
         "inMenu": true,
@@ -6393,7 +6695,8 @@ export const MODULE_MENUS: ModuleMenu[] = [
       },
       {
         "id": "tables",
-        "label": "Bàn",
+        "label": "Tables",
+        "labelKey": "mer.menu.section.fnb-kitchen.tables",
         "kind": "configuration",
         "path": "/modules/fnb-kitchen/tables",
         "inMenu": true,
@@ -6422,7 +6725,8 @@ export const MODULE_MENUS: ModuleMenu[] = [
       },
       {
         "id": "recipes",
-        "label": "Công thức / định lượng",
+        "label": "Recipes / BOM",
+        "labelKey": "mer.menu.section.fnb-kitchen.recipes",
         "kind": "settings",
         "path": "/modules/fnb-kitchen/recipes",
         "inMenu": true,
@@ -6446,7 +6750,8 @@ export const MODULE_MENUS: ModuleMenu[] = [
       },
       {
         "id": "areas",
-        "label": "Khu vực phục vụ",
+        "label": "Service areas",
+        "labelKey": "mer.menu.section.fnb-kitchen.areas",
         "kind": "configuration",
         "path": "/modules/fnb-kitchen/areas",
         "inMenu": false,
@@ -6467,7 +6772,8 @@ export const MODULE_MENUS: ModuleMenu[] = [
   },
   {
     "slug": "manufacturing-quality",
-    "title": "Sản xuất & Chất lượng",
+    "title": "Manufacturing & Quality",
+    "titleKey": "mer.menu.module.manufacturing-quality",
     "icon": "ri-factory-line",
     "group": "operations",
     "apiBase": "/orgs/:orgId/manufacturing",
@@ -6475,7 +6781,8 @@ export const MODULE_MENUS: ModuleMenu[] = [
     "submenus": [
       {
         "id": "orders",
-        "label": "Lệnh sản xuất",
+        "label": "Production orders",
+        "labelKey": "mer.menu.section.manufacturing-quality.orders",
         "kind": "functions",
         "path": "/modules/manufacturing-quality/orders",
         "inMenu": true,
@@ -6529,7 +6836,8 @@ export const MODULE_MENUS: ModuleMenu[] = [
       },
       {
         "id": "production-plan",
-        "label": "Kế hoạch sản xuất",
+        "label": "Production plans",
+        "labelKey": "mer.menu.section.manufacturing-quality.production-plan",
         "kind": "functions",
         "path": "/modules/manufacturing-quality/production-plan",
         "inMenu": true,
@@ -6543,7 +6851,8 @@ export const MODULE_MENUS: ModuleMenu[] = [
       },
       {
         "id": "boms",
-        "label": "Định mức nguyên liệu (BOM)",
+        "label": "Ingredient BOM",
+        "labelKey": "mer.menu.section.manufacturing-quality.boms",
         "kind": "settings",
         "path": "/modules/manufacturing-quality/boms",
         "inMenu": true,
@@ -6567,7 +6876,8 @@ export const MODULE_MENUS: ModuleMenu[] = [
       },
       {
         "id": "lot-traces",
-        "label": "Truy vết lô",
+        "label": "Batch traceability",
+        "labelKey": "mer.menu.section.manufacturing-quality.lot-traces",
         "kind": "functions",
         "path": "/modules/manufacturing-quality/lot-traces",
         "inMenu": true,
@@ -6591,7 +6901,8 @@ export const MODULE_MENUS: ModuleMenu[] = [
       },
       {
         "id": "bom-explosion",
-        "label": "Phân rã định mức (BOM)",
+        "label": "BOM breakdown",
+        "labelKey": "mer.menu.section.manufacturing-quality.bom-explosion",
         "kind": "functions",
         "path": "/modules/manufacturing-quality/bom-explosion",
         "inMenu": false,
@@ -6607,7 +6918,8 @@ export const MODULE_MENUS: ModuleMenu[] = [
   },
   {
     "slug": "assets-maintenance",
-    "title": "Tài sản & Bảo trì",
+    "title": "Assets & Maintenance",
+    "titleKey": "mer.menu.module.assets-maintenance",
     "icon": "ri-tools-line",
     "group": "operations",
     "apiBase": "/orgs/:orgId/assets",
@@ -6615,7 +6927,8 @@ export const MODULE_MENUS: ModuleMenu[] = [
     "submenus": [
       {
         "id": "assets",
-        "label": "Tài sản",
+        "label": "Assets",
+        "labelKey": "mer.menu.section.assets-maintenance.assets",
         "kind": "functions",
         "path": "/modules/assets-maintenance/assets",
         "inMenu": true,
@@ -6679,7 +6992,8 @@ export const MODULE_MENUS: ModuleMenu[] = [
       },
       {
         "id": "maintenance",
-        "label": "Bảo trì",
+        "label": "Maintenance",
+        "labelKey": "mer.menu.section.assets-maintenance.maintenance",
         "kind": "functions",
         "path": "/modules/assets-maintenance/maintenance",
         "inMenu": true,
@@ -6713,7 +7027,8 @@ export const MODULE_MENUS: ModuleMenu[] = [
       },
       {
         "id": "schedules",
-        "label": "Lịch bảo trì",
+        "label": "Maintenance schedules",
+        "labelKey": "mer.menu.section.assets-maintenance.schedules",
         "kind": "configuration",
         "path": "/modules/assets-maintenance/schedules",
         "inMenu": true,
@@ -6737,7 +7052,8 @@ export const MODULE_MENUS: ModuleMenu[] = [
       },
       {
         "id": "lookup",
-        "label": "Tra cứu tài sản",
+        "label": "Asset lookup",
+        "labelKey": "mer.menu.section.assets-maintenance.lookup",
         "kind": "functions",
         "path": "/modules/assets-maintenance/lookup",
         "inMenu": false,
@@ -6751,7 +7067,8 @@ export const MODULE_MENUS: ModuleMenu[] = [
       },
       {
         "id": "reminders",
-        "label": "Nhắc lịch",
+        "label": "Reminders",
+        "labelKey": "mer.menu.section.assets-maintenance.reminders",
         "kind": "functions",
         "path": "/modules/assets-maintenance/reminders",
         "inMenu": false,
@@ -6765,7 +7082,8 @@ export const MODULE_MENUS: ModuleMenu[] = [
       },
       {
         "id": "idle",
-        "label": "Thời gian chờ",
+        "label": "Wait times",
+        "labelKey": "mer.menu.section.assets-maintenance.idle",
         "kind": "functions",
         "path": "/modules/assets-maintenance/idle",
         "inMenu": false,
@@ -6779,7 +7097,8 @@ export const MODULE_MENUS: ModuleMenu[] = [
       },
       {
         "id": "depreciation-journal-proposals",
-        "label": "Đề xuất bút toán khấu hao",
+        "label": "Depreciation journal proposals",
+        "labelKey": "mer.menu.section.assets-maintenance.depreciation-journal-proposals",
         "kind": "functions",
         "path": "/modules/assets-maintenance/depreciation-journal-proposals",
         "inMenu": false,
@@ -6795,7 +7114,8 @@ export const MODULE_MENUS: ModuleMenu[] = [
   },
   {
     "slug": "site-builder",
-    "title": "Dựng website",
+    "title": "Site builder",
+    "titleKey": "mer.menu.module.site-builder",
     "icon": "ri-layout-masonry-line",
     "group": "website",
     "apiBase": "/orgs/:orgId/site-builder",
@@ -6803,7 +7123,8 @@ export const MODULE_MENUS: ModuleMenu[] = [
     "submenus": [
       {
         "id": "sites",
-        "label": "Website",
+        "label": "Websites",
+        "labelKey": "mer.menu.section.site-builder.sites",
         "kind": "functions",
         "path": "/modules/site-builder/sites",
         "inMenu": true,
@@ -6857,7 +7178,8 @@ export const MODULE_MENUS: ModuleMenu[] = [
       },
       {
         "id": "root",
-        "label": "Tổng quan",
+        "label": "Overview",
+        "labelKey": "mer.menu.section.site-builder.root",
         "kind": "functions",
         "path": "/modules/site-builder/root",
         "inMenu": false,
@@ -6873,7 +7195,8 @@ export const MODULE_MENUS: ModuleMenu[] = [
   },
   {
     "slug": "content-cms",
-    "title": "Quản trị nội dung (CMS)",
+    "title": "Content management (CMS)",
+    "titleKey": "mer.menu.module.content-cms",
     "icon": "ri-article-line",
     "group": "website",
     "apiBase": "/orgs/:orgId/content-cms",
@@ -6881,7 +7204,8 @@ export const MODULE_MENUS: ModuleMenu[] = [
     "submenus": [
       {
         "id": "types",
-        "label": "Loại nội dung",
+        "label": "Content types",
+        "labelKey": "mer.menu.section.content-cms.types",
         "kind": "functions",
         "path": "/modules/content-cms/types",
         "inMenu": true,
@@ -6905,7 +7229,8 @@ export const MODULE_MENUS: ModuleMenu[] = [
       },
       {
         "id": "entries",
-        "label": "Mục nội dung",
+        "label": "Content entries",
+        "labelKey": "mer.menu.section.content-cms.entries",
         "kind": "functions",
         "path": "/modules/content-cms/entries",
         "inMenu": true,
@@ -6941,7 +7266,8 @@ export const MODULE_MENUS: ModuleMenu[] = [
   },
   {
     "slug": "website-packs",
-    "title": "Gói website",
+    "title": "Website packs",
+    "titleKey": "mer.menu.module.website-packs",
     "icon": "ri-window-line",
     "group": "website",
     "apiBase": "/orgs/:orgId/website-packs",
@@ -6949,7 +7275,8 @@ export const MODULE_MENUS: ModuleMenu[] = [
     "submenus": [
       {
         "id": "blueprints",
-        "label": "Thư viện gói website",
+        "label": "Website pack library",
+        "labelKey": "mer.menu.section.website-packs.blueprints",
         "kind": "functions",
         "path": "/modules/website-packs/blueprints",
         "inMenu": true,
@@ -6968,7 +7295,8 @@ export const MODULE_MENUS: ModuleMenu[] = [
       },
       {
         "id": "provision",
-        "label": "Cấp phát",
+        "label": "Provisioning",
+        "labelKey": "mer.menu.section.website-packs.provision",
         "kind": "functions",
         "path": "/modules/website-packs/provision",
         "inMenu": false,
@@ -6984,7 +7312,8 @@ export const MODULE_MENUS: ModuleMenu[] = [
   },
   {
     "slug": "media-publishing",
-    "title": "Xuất bản tin tức",
+    "title": "News publishing",
+    "titleKey": "mer.menu.module.media-publishing",
     "icon": "ri-newspaper-line",
     "group": "website",
     "apiBase": "/orgs/:orgId/media-publishing",
@@ -6992,7 +7321,8 @@ export const MODULE_MENUS: ModuleMenu[] = [
     "submenus": [
       {
         "id": "homepage",
-        "label": "Trang chủ",
+        "label": "Home",
+        "labelKey": "mer.menu.section.media-publishing.homepage",
         "kind": "functions",
         "path": "/modules/media-publishing/homepage",
         "inMenu": true,
@@ -7026,7 +7356,8 @@ export const MODULE_MENUS: ModuleMenu[] = [
       },
       {
         "id": "categories",
-        "label": "Chuyên mục tin tức",
+        "label": "News categories",
+        "labelKey": "mer.menu.section.media-publishing.categories",
         "kind": "functions",
         "path": "/modules/media-publishing/categories",
         "inMenu": true,
@@ -7055,7 +7386,8 @@ export const MODULE_MENUS: ModuleMenu[] = [
       },
       {
         "id": "breaking",
-        "label": "Tin nóng",
+        "label": "Breaking news",
+        "labelKey": "mer.menu.section.media-publishing.breaking",
         "kind": "functions",
         "path": "/modules/media-publishing/breaking",
         "inMenu": true,
@@ -7079,7 +7411,8 @@ export const MODULE_MENUS: ModuleMenu[] = [
       },
       {
         "id": "assignments",
-        "label": "Phân công",
+        "label": "Assignments",
+        "labelKey": "mer.menu.section.media-publishing.assignments",
         "kind": "functions",
         "path": "/modules/media-publishing/assignments",
         "inMenu": true,
@@ -7113,7 +7446,8 @@ export const MODULE_MENUS: ModuleMenu[] = [
       },
       {
         "id": "blueprint",
-        "label": "Bản thiết kế (blueprint)",
+        "label": "Blueprints",
+        "labelKey": "mer.menu.section.media-publishing.blueprint",
         "kind": "functions",
         "path": "/modules/media-publishing/blueprint",
         "inMenu": false,
@@ -7134,7 +7468,8 @@ export const MODULE_MENUS: ModuleMenu[] = [
   },
   {
     "slug": "real-estate",
-    "title": "Bất động sản",
+    "title": "Real estate",
+    "titleKey": "mer.menu.module.real-estate",
     "icon": "ri-building-line",
     "group": "website",
     "apiBase": "/orgs/:orgId/real-estate",
@@ -7142,7 +7477,8 @@ export const MODULE_MENUS: ModuleMenu[] = [
     "submenus": [
       {
         "id": "listings",
-        "label": "Tin đăng",
+        "label": "Listings",
+        "labelKey": "mer.menu.section.real-estate.listings",
         "kind": "functions",
         "path": "/modules/real-estate/listings",
         "inMenu": true,
@@ -7206,7 +7542,8 @@ export const MODULE_MENUS: ModuleMenu[] = [
       },
       {
         "id": "properties",
-        "label": "Bất động sản",
+        "label": "Real estate",
+        "labelKey": "mer.menu.section.real-estate.properties",
         "kind": "functions",
         "path": "/modules/real-estate/properties",
         "inMenu": true,
@@ -7230,7 +7567,8 @@ export const MODULE_MENUS: ModuleMenu[] = [
       },
       {
         "id": "projects",
-        "label": "Dự án bất động sản",
+        "label": "Real-estate projects",
+        "labelKey": "mer.menu.section.real-estate.projects",
         "kind": "functions",
         "path": "/modules/real-estate/projects",
         "inMenu": true,
@@ -7254,7 +7592,8 @@ export const MODULE_MENUS: ModuleMenu[] = [
       },
       {
         "id": "leads",
-        "label": "Khách quan tâm",
+        "label": "Interested customers",
+        "labelKey": "mer.menu.section.real-estate.leads",
         "kind": "functions",
         "path": "/modules/real-estate/leads",
         "inMenu": true,
@@ -7288,7 +7627,8 @@ export const MODULE_MENUS: ModuleMenu[] = [
       },
       {
         "id": "blueprint",
-        "label": "Bản thiết kế (blueprint)",
+        "label": "Blueprints",
+        "labelKey": "mer.menu.section.real-estate.blueprint",
         "kind": "functions",
         "path": "/modules/real-estate/blueprint",
         "inMenu": false,
@@ -7304,7 +7644,8 @@ export const MODULE_MENUS: ModuleMenu[] = [
   },
   {
     "slug": "classifieds",
-    "title": "Đăng tin rao vặt",
+    "title": "Classifieds",
+    "titleKey": "mer.menu.module.classifieds",
     "icon": "ri-advertisement-line",
     "group": "website",
     "apiBase": "/orgs/:orgId/classifieds",
@@ -7312,7 +7653,8 @@ export const MODULE_MENUS: ModuleMenu[] = [
     "submenus": [
       {
         "id": "listings",
-        "label": "Tin đăng",
+        "label": "Listings",
+        "labelKey": "mer.menu.section.classifieds.listings",
         "kind": "functions",
         "path": "/modules/classifieds/listings",
         "inMenu": true,
@@ -7366,7 +7708,8 @@ export const MODULE_MENUS: ModuleMenu[] = [
       },
       {
         "id": "categories",
-        "label": "Danh mục rao vặt",
+        "label": "Classified categories",
+        "labelKey": "mer.menu.section.classifieds.categories",
         "kind": "functions",
         "path": "/modules/classifieds/categories",
         "inMenu": true,
@@ -7390,7 +7733,8 @@ export const MODULE_MENUS: ModuleMenu[] = [
       },
       {
         "id": "posters",
-        "label": "Người đăng tin",
+        "label": "Posters",
+        "labelKey": "mer.menu.section.classifieds.posters",
         "kind": "functions",
         "path": "/modules/classifieds/posters",
         "inMenu": true,
@@ -7414,7 +7758,8 @@ export const MODULE_MENUS: ModuleMenu[] = [
       },
       {
         "id": "reports",
-        "label": "Báo cáo vi phạm",
+        "label": "Violation reports",
+        "labelKey": "mer.menu.section.classifieds.reports",
         "kind": "functions",
         "path": "/modules/classifieds/reports",
         "inMenu": true,
@@ -7440,7 +7785,8 @@ export const MODULE_MENUS: ModuleMenu[] = [
   },
   {
     "slug": "product-seo",
-    "title": "SEO sản phẩm",
+    "title": "Product SEO",
+    "titleKey": "mer.menu.module.product-seo",
     "icon": "ri-search-eye-line",
     "group": "website",
     "apiBase": "/orgs/:orgId/product-seo",
@@ -7448,7 +7794,8 @@ export const MODULE_MENUS: ModuleMenu[] = [
     "submenus": [
       {
         "id": "root",
-        "label": "Tổng quan SEO sản phẩm",
+        "label": "Product SEO overview",
+        "labelKey": "mer.menu.section.product-seo.root",
         "kind": "functions",
         "path": "/modules/product-seo/root",
         "inMenu": true,
@@ -7502,7 +7849,8 @@ export const MODULE_MENUS: ModuleMenu[] = [
       },
       {
         "id": "products",
-        "label": "Sản phẩm",
+        "label": "Products",
+        "labelKey": "mer.menu.section.product-seo.products",
         "kind": "functions",
         "path": "/modules/product-seo/products",
         "inMenu": true,
@@ -7531,7 +7879,8 @@ export const MODULE_MENUS: ModuleMenu[] = [
       },
       {
         "id": "categories",
-        "label": "SEO danh mục",
+        "label": "Category SEO",
+        "labelKey": "mer.menu.section.product-seo.categories",
         "kind": "functions",
         "path": "/modules/product-seo/categories",
         "inMenu": true,
@@ -7550,7 +7899,8 @@ export const MODULE_MENUS: ModuleMenu[] = [
       },
       {
         "id": "tags",
-        "label": "Thẻ (tags)",
+        "label": "Tags",
+        "labelKey": "mer.menu.section.product-seo.tags",
         "kind": "functions",
         "path": "/modules/product-seo/tags",
         "inMenu": false,
@@ -7565,6 +7915,7 @@ export const MODULE_MENUS: ModuleMenu[] = [
       {
         "id": "storefronts",
         "label": "Storefront",
+        "labelKey": "mer.menu.section.product-seo.storefronts",
         "kind": "functions",
         "path": "/modules/product-seo/storefronts",
         "inMenu": false,
@@ -7583,7 +7934,8 @@ export const MODULE_MENUS: ModuleMenu[] = [
       },
       {
         "id": "brands",
-        "label": "Trang thương hiệu (SEO)",
+        "label": "Brand pages (SEO)",
+        "labelKey": "mer.menu.section.product-seo.brands",
         "kind": "functions",
         "path": "/modules/product-seo/brands",
         "inMenu": false,
@@ -7602,7 +7954,8 @@ export const MODULE_MENUS: ModuleMenu[] = [
       },
       {
         "id": "trade-in",
-        "label": "Trang thu cũ (SEO)",
+        "label": "Trade-in pages (SEO)",
+        "labelKey": "mer.menu.section.product-seo.trade-in",
         "kind": "functions",
         "path": "/modules/product-seo/trade-in",
         "inMenu": false,
@@ -7621,7 +7974,8 @@ export const MODULE_MENUS: ModuleMenu[] = [
       },
       {
         "id": "bulk-metadata",
-        "label": "Metadata hàng loạt",
+        "label": "Bulk metadata",
+        "labelKey": "mer.menu.section.product-seo.bulk-metadata",
         "kind": "functions",
         "path": "/modules/product-seo/bulk-metadata",
         "inMenu": false,
@@ -7635,7 +7989,8 @@ export const MODULE_MENUS: ModuleMenu[] = [
       },
       {
         "id": "traffic-alerts",
-        "label": "Cảnh báo lưu lượng",
+        "label": "Traffic alerts",
+        "labelKey": "mer.menu.section.product-seo.traffic-alerts",
         "kind": "functions",
         "path": "/modules/product-seo/traffic-alerts",
         "inMenu": false,
@@ -7649,7 +8004,8 @@ export const MODULE_MENUS: ModuleMenu[] = [
       },
       {
         "id": "feed-auto-fix",
-        "label": "Tự sửa feed",
+        "label": "Feed self-repair",
+        "labelKey": "mer.menu.section.product-seo.feed-auto-fix",
         "kind": "functions",
         "path": "/modules/product-seo/feed-auto-fix",
         "inMenu": false,
@@ -7663,7 +8019,8 @@ export const MODULE_MENUS: ModuleMenu[] = [
       },
       {
         "id": "audit",
-        "label": "Kiểm tra SEO",
+        "label": "SEO checks",
+        "labelKey": "mer.menu.section.product-seo.audit",
         "kind": "logs",
         "path": "/modules/product-seo/audit",
         "inMenu": false,
@@ -7679,7 +8036,8 @@ export const MODULE_MENUS: ModuleMenu[] = [
   },
   {
     "slug": "platform-seo",
-    "title": "SEO nền tảng & Google",
+    "title": "Platform SEO & Google",
+    "titleKey": "mer.menu.module.platform-seo",
     "icon": "ri-search-eye-line",
     "group": "website",
     "apiBase": "/orgs/:orgId/seo",
@@ -7687,7 +8045,8 @@ export const MODULE_MENUS: ModuleMenu[] = [
     "submenus": [
       {
         "id": "settings",
-        "label": "Cài đặt SEO",
+        "label": "SEO settings",
+        "labelKey": "mer.menu.section.platform-seo.settings",
         "kind": "configuration",
         "path": "/modules/platform-seo/settings",
         "inMenu": true,
@@ -7716,7 +8075,8 @@ export const MODULE_MENUS: ModuleMenu[] = [
       },
       {
         "id": "branches",
-        "label": "Chi nhánh & Local Pack",
+        "label": "Branches & Local Pack",
+        "labelKey": "mer.menu.section.platform-seo.branches",
         "kind": "functions",
         "path": "/modules/platform-seo/branches",
         "inMenu": true,
@@ -7760,7 +8120,8 @@ export const MODULE_MENUS: ModuleMenu[] = [
       },
       {
         "id": "redirects",
-        "label": "Chuyển hướng (redirect)",
+        "label": "Redirects",
+        "labelKey": "mer.menu.section.platform-seo.redirects",
         "kind": "functions",
         "path": "/modules/platform-seo/redirects",
         "inMenu": true,
@@ -7789,7 +8150,8 @@ export const MODULE_MENUS: ModuleMenu[] = [
       },
       {
         "id": "sitemaps",
-        "label": "Sitemap tổng hợp",
+        "label": "Sitemap index",
+        "labelKey": "mer.menu.section.platform-seo.sitemaps",
         "kind": "functions",
         "path": "/modules/platform-seo/sitemaps",
         "inMenu": true,
@@ -7819,6 +8181,7 @@ export const MODULE_MENUS: ModuleMenu[] = [
       {
         "id": "search-console",
         "label": "Google Search Console",
+        "labelKey": "mer.menu.section.platform-seo.search-console",
         "kind": "logs",
         "path": "/modules/platform-seo/search-console",
         "inMenu": true,
@@ -7862,7 +8225,8 @@ export const MODULE_MENUS: ModuleMenu[] = [
       },
       {
         "id": "audits",
-        "label": "Kiểm toán SEO",
+        "label": "SEO audits",
+        "labelKey": "mer.menu.section.platform-seo.audits",
         "kind": "logs",
         "path": "/modules/platform-seo/audits",
         "inMenu": true,
@@ -7886,7 +8250,8 @@ export const MODULE_MENUS: ModuleMenu[] = [
       },
       {
         "id": "rendering",
-        "label": "SSR / prerender & trạng thái HTTP",
+        "label": "SSR / prerender & HTTP status",
+        "labelKey": "mer.menu.section.platform-seo.rendering",
         "kind": "functions",
         "path": "/modules/platform-seo/rendering",
         "inMenu": false,
@@ -7905,7 +8270,8 @@ export const MODULE_MENUS: ModuleMenu[] = [
       },
       {
         "id": "slugs",
-        "label": "Slug dùng chung",
+        "label": "Shared slugs",
+        "labelKey": "mer.menu.section.platform-seo.slugs",
         "kind": "functions",
         "path": "/modules/platform-seo/slugs",
         "inMenu": false,
@@ -7929,7 +8295,8 @@ export const MODULE_MENUS: ModuleMenu[] = [
       },
       {
         "id": "local",
-        "label": "SEO địa phương",
+        "label": "Local SEO",
+        "labelKey": "mer.menu.section.platform-seo.local",
         "kind": "functions",
         "path": "/modules/platform-seo/local",
         "inMenu": false,
@@ -7948,7 +8315,8 @@ export const MODULE_MENUS: ModuleMenu[] = [
       },
       {
         "id": "links",
-        "label": "Liên kết nội bộ",
+        "label": "Internal links",
+        "labelKey": "mer.menu.section.platform-seo.links",
         "kind": "functions",
         "path": "/modules/platform-seo/links",
         "inMenu": false,
@@ -7967,7 +8335,8 @@ export const MODULE_MENUS: ModuleMenu[] = [
       },
       {
         "id": "sitelinks",
-        "label": "Sẵn sàng Sitelinks",
+        "label": "Sitelinks readiness",
+        "labelKey": "mer.menu.section.platform-seo.sitelinks",
         "kind": "functions",
         "path": "/modules/platform-seo/sitelinks",
         "inMenu": false,
@@ -7981,7 +8350,8 @@ export const MODULE_MENUS: ModuleMenu[] = [
       },
       {
         "id": "regions",
-        "label": "Vùng địa lý",
+        "label": "Regions",
+        "labelKey": "mer.menu.section.platform-seo.regions",
         "kind": "functions",
         "path": "/modules/platform-seo/regions",
         "inMenu": false,
@@ -8015,7 +8385,8 @@ export const MODULE_MENUS: ModuleMenu[] = [
       },
       {
         "id": "clusters",
-        "label": "Cụm nội dung",
+        "label": "Content clusters",
+        "labelKey": "mer.menu.section.platform-seo.clusters",
         "kind": "functions",
         "path": "/modules/platform-seo/clusters",
         "inMenu": false,
@@ -8039,7 +8410,8 @@ export const MODULE_MENUS: ModuleMenu[] = [
       },
       {
         "id": "health",
-        "label": "Sức khoẻ hệ thống",
+        "label": "System health",
+        "labelKey": "mer.menu.section.platform-seo.health",
         "kind": "functions",
         "path": "/modules/platform-seo/health",
         "inMenu": false,
@@ -8073,7 +8445,8 @@ export const MODULE_MENUS: ModuleMenu[] = [
       },
       {
         "id": "pages",
-        "label": "Trang",
+        "label": "Pages",
+        "labelKey": "mer.menu.section.platform-seo.pages",
         "kind": "functions",
         "path": "/modules/platform-seo/pages",
         "inMenu": false,
@@ -8087,7 +8460,8 @@ export const MODULE_MENUS: ModuleMenu[] = [
       },
       {
         "id": "gate",
-        "label": "Cổng kiểm tra SEO",
+        "label": "SEO check gateway",
+        "labelKey": "mer.menu.section.platform-seo.gate",
         "kind": "settings",
         "path": "/modules/platform-seo/gate",
         "inMenu": false,
@@ -8101,7 +8475,8 @@ export const MODULE_MENUS: ModuleMenu[] = [
       },
       {
         "id": "metadata",
-        "label": "Metadata dùng chung",
+        "label": "Shared metadata",
+        "labelKey": "mer.menu.section.platform-seo.metadata",
         "kind": "configuration",
         "path": "/modules/platform-seo/metadata",
         "inMenu": false,
@@ -8125,7 +8500,8 @@ export const MODULE_MENUS: ModuleMenu[] = [
       },
       {
         "id": "entities",
-        "label": "Thực thể & dữ liệu cấu trúc",
+        "label": "Entities & structured data",
+        "labelKey": "mer.menu.section.platform-seo.entities",
         "kind": "configuration",
         "path": "/modules/platform-seo/entities",
         "inMenu": false,
@@ -8145,6 +8521,7 @@ export const MODULE_MENUS: ModuleMenu[] = [
       {
         "id": "schema",
         "label": "Schema / JSON-LD",
+        "labelKey": "mer.menu.section.platform-seo.schema",
         "kind": "configuration",
         "path": "/modules/platform-seo/schema",
         "inMenu": false,
@@ -8173,7 +8550,8 @@ export const MODULE_MENUS: ModuleMenu[] = [
       },
       {
         "id": "searchbox",
-        "label": "Searchbox sitelink",
+        "label": "Sitelinks searchbox",
+        "labelKey": "mer.menu.section.platform-seo.searchbox",
         "kind": "configuration",
         "path": "/modules/platform-seo/searchbox",
         "inMenu": false,
@@ -8203,6 +8581,7 @@ export const MODULE_MENUS: ModuleMenu[] = [
       {
         "id": "cwv",
         "label": "Core Web Vitals",
+        "labelKey": "mer.menu.section.platform-seo.cwv",
         "kind": "logs",
         "path": "/modules/platform-seo/cwv",
         "inMenu": false,
@@ -8231,7 +8610,8 @@ export const MODULE_MENUS: ModuleMenu[] = [
       },
       {
         "id": "indexation",
-        "label": "Theo dõi index",
+        "label": "Index tracking",
+        "labelKey": "mer.menu.section.platform-seo.indexation",
         "kind": "logs",
         "path": "/modules/platform-seo/indexation",
         "inMenu": false,
@@ -8256,6 +8636,7 @@ export const MODULE_MENUS: ModuleMenu[] = [
       {
         "id": "gbp",
         "label": "Google Business Profile",
+        "labelKey": "mer.menu.section.platform-seo.gbp",
         "kind": "logs",
         "path": "/modules/platform-seo/gbp",
         "inMenu": false,
@@ -8276,7 +8657,8 @@ export const MODULE_MENUS: ModuleMenu[] = [
   },
   {
     "slug": "industry-packs",
-    "title": "Gói ngành",
+    "title": "Industry packs",
+    "titleKey": "mer.menu.module.industry-packs",
     "icon": "ri-stack-line",
     "group": "website",
     "apiBase": "/orgs/:orgId/industry-packs",
@@ -8284,7 +8666,8 @@ export const MODULE_MENUS: ModuleMenu[] = [
     "submenus": [
       {
         "id": "industry-packs",
-        "label": "Danh mục gói ngành",
+        "label": "Industry pack catalogue",
+        "labelKey": "mer.menu.section.industry-packs.industry-packs",
         "kind": "functions",
         "path": "/modules/industry-packs/industry-packs",
         "inMenu": true,
@@ -8308,7 +8691,8 @@ export const MODULE_MENUS: ModuleMenu[] = [
       },
       {
         "id": "compare",
-        "label": "So sánh gói ngành",
+        "label": "Compare industry packs",
+        "labelKey": "mer.menu.section.industry-packs.compare",
         "kind": "functions",
         "path": "/modules/industry-packs/compare",
         "inMenu": false,
@@ -8322,7 +8706,8 @@ export const MODULE_MENUS: ModuleMenu[] = [
       },
       {
         "id": "starter-kit",
-        "label": "Bộ khởi đầu",
+        "label": "Starter kits",
+        "labelKey": "mer.menu.section.industry-packs.starter-kit",
         "kind": "functions",
         "path": "/modules/industry-packs/starter-kit",
         "inMenu": false,
@@ -8336,7 +8721,8 @@ export const MODULE_MENUS: ModuleMenu[] = [
       },
       {
         "id": "templates",
-        "label": "Mẫu",
+        "label": "Templates",
+        "labelKey": "mer.menu.section.industry-packs.templates",
         "kind": "functions",
         "path": "/modules/industry-packs/templates",
         "inMenu": false,
@@ -8350,7 +8736,8 @@ export const MODULE_MENUS: ModuleMenu[] = [
       },
       {
         "id": "import-preview",
-        "label": "Xem trước nhập dữ liệu",
+        "label": "Import preview",
+        "labelKey": "mer.menu.section.industry-packs.import-preview",
         "kind": "functions",
         "path": "/modules/industry-packs/import-preview",
         "inMenu": false,
@@ -8369,7 +8756,8 @@ export const MODULE_MENUS: ModuleMenu[] = [
       },
       {
         "id": "upgrade-suggestions",
-        "label": "Gợi ý nâng cấp",
+        "label": "Upgrade suggestions",
+        "labelKey": "mer.menu.section.industry-packs.upgrade-suggestions",
         "kind": "functions",
         "path": "/modules/industry-packs/upgrade-suggestions",
         "inMenu": false,
@@ -8383,7 +8771,8 @@ export const MODULE_MENUS: ModuleMenu[] = [
       },
       {
         "id": "features",
-        "label": "Tính năng",
+        "label": "Features",
+        "labelKey": "mer.menu.section.industry-packs.features",
         "kind": "functions",
         "path": "/modules/industry-packs/features",
         "inMenu": false,
@@ -8402,7 +8791,8 @@ export const MODULE_MENUS: ModuleMenu[] = [
       },
       {
         "id": "configuration",
-        "label": "Cấu hình gói ngành",
+        "label": "Industry pack configuration",
+        "labelKey": "mer.menu.section.industry-packs.configuration",
         "kind": "configuration",
         "path": "/modules/industry-packs/configuration",
         "inMenu": false,
@@ -8416,7 +8806,8 @@ export const MODULE_MENUS: ModuleMenu[] = [
       },
       {
         "id": "applications",
-        "label": "Ứng dụng gói ngành",
+        "label": "Apply industry pack",
+        "labelKey": "mer.menu.section.industry-packs.applications",
         "kind": "logs",
         "path": "/modules/industry-packs/applications",
         "inMenu": false,
@@ -8432,7 +8823,8 @@ export const MODULE_MENUS: ModuleMenu[] = [
   },
   {
     "slug": "customization-engine",
-    "title": "Động cơ tuỳ biến",
+    "title": "Customisation engine",
+    "titleKey": "mer.menu.module.customization-engine",
     "icon": "ri-tools-line",
     "group": "website",
     "apiBase": "/orgs/:orgId/customization-engine",
@@ -8440,7 +8832,8 @@ export const MODULE_MENUS: ModuleMenu[] = [
     "submenus": [
       {
         "id": "objects",
-        "label": "Đối tượng tuỳ biến",
+        "label": "Custom objects",
+        "labelKey": "mer.menu.section.customization-engine.objects",
         "kind": "functions",
         "path": "/modules/customization-engine/objects",
         "inMenu": true,
@@ -8494,7 +8887,8 @@ export const MODULE_MENUS: ModuleMenu[] = [
       },
       {
         "id": "fields",
-        "label": "Trường tuỳ biến",
+        "label": "Custom fields",
+        "labelKey": "mer.menu.section.customization-engine.fields",
         "kind": "functions",
         "path": "/modules/customization-engine/fields",
         "inMenu": true,
@@ -8518,7 +8912,8 @@ export const MODULE_MENUS: ModuleMenu[] = [
       },
       {
         "id": "rules",
-        "label": "Quy tắc tuỳ biến",
+        "label": "Custom rules",
+        "labelKey": "mer.menu.section.customization-engine.rules",
         "kind": "functions",
         "path": "/modules/customization-engine/rules",
         "inMenu": true,
@@ -8542,7 +8937,8 @@ export const MODULE_MENUS: ModuleMenu[] = [
       },
       {
         "id": "values",
-        "label": "Giá trị",
+        "label": "Values",
+        "labelKey": "mer.menu.section.customization-engine.values",
         "kind": "functions",
         "path": "/modules/customization-engine/values",
         "inMenu": false,
@@ -8561,7 +8957,8 @@ export const MODULE_MENUS: ModuleMenu[] = [
       },
       {
         "id": "admin-schema",
-        "label": "Lược đồ quản trị (admin schema)",
+        "label": "Admin schema",
+        "labelKey": "mer.menu.section.customization-engine.admin-schema",
         "kind": "functions",
         "path": "/modules/customization-engine/admin-schema",
         "inMenu": false,
@@ -8575,7 +8972,8 @@ export const MODULE_MENUS: ModuleMenu[] = [
       },
       {
         "id": "export",
-        "label": "Xuất dữ liệu",
+        "label": "Data export",
+        "labelKey": "mer.menu.section.customization-engine.export",
         "kind": "functions",
         "path": "/modules/customization-engine/export",
         "inMenu": false,
@@ -8589,7 +8987,8 @@ export const MODULE_MENUS: ModuleMenu[] = [
       },
       {
         "id": "merge-defaults",
-        "label": "Gộp cấu hình mặc định",
+        "label": "Merge default configuration",
+        "labelKey": "mer.menu.section.customization-engine.merge-defaults",
         "kind": "functions",
         "path": "/modules/customization-engine/merge-defaults",
         "inMenu": false,
@@ -8603,7 +9002,8 @@ export const MODULE_MENUS: ModuleMenu[] = [
       },
       {
         "id": "import",
-        "label": "Nhập dữ liệu",
+        "label": "Data import",
+        "labelKey": "mer.menu.section.customization-engine.import",
         "kind": "functions",
         "path": "/modules/customization-engine/import",
         "inMenu": false,
@@ -8617,7 +9017,8 @@ export const MODULE_MENUS: ModuleMenu[] = [
       },
       {
         "id": "versions",
-        "label": "Phiên bản",
+        "label": "Versions",
+        "labelKey": "mer.menu.section.customization-engine.versions",
         "kind": "functions",
         "path": "/modules/customization-engine/versions",
         "inMenu": false,
@@ -8631,7 +9032,8 @@ export const MODULE_MENUS: ModuleMenu[] = [
       },
       {
         "id": "rollback",
-        "label": "Quay lui phiên bản",
+        "label": "Version rollback",
+        "labelKey": "mer.menu.section.customization-engine.rollback",
         "kind": "functions",
         "path": "/modules/customization-engine/rollback",
         "inMenu": false,
@@ -8647,7 +9049,8 @@ export const MODULE_MENUS: ModuleMenu[] = [
   },
   {
     "slug": "headless-api",
-    "title": "API Headless",
+    "title": "Headless API",
+    "titleKey": "mer.menu.module.headless-api",
     "icon": "ri-code-s-slash-line",
     "group": "website",
     "apiBase": "/orgs/:orgId/headless-api",
@@ -8655,7 +9058,8 @@ export const MODULE_MENUS: ModuleMenu[] = [
     "submenus": [
       {
         "id": "keys",
-        "label": "Khoá API website",
+        "label": "Website API keys",
+        "labelKey": "mer.menu.section.headless-api.keys",
         "kind": "functions",
         "path": "/modules/headless-api/keys",
         "inMenu": true,
@@ -8679,7 +9083,8 @@ export const MODULE_MENUS: ModuleMenu[] = [
       },
       {
         "id": "root",
-        "label": "Tổng quan",
+        "label": "Overview",
+        "labelKey": "mer.menu.section.headless-api.root",
         "kind": "functions",
         "path": "/modules/headless-api/root",
         "inMenu": false,
@@ -8705,7 +9110,8 @@ export const MODULE_MENUS: ModuleMenu[] = [
   },
   {
     "slug": "extension-sdk",
-    "title": "SDK mở rộng",
+    "title": "Extension SDK",
+    "titleKey": "mer.menu.module.extension-sdk",
     "icon": "ri-puzzle-2-line",
     "group": "website",
     "apiBase": "/orgs/:orgId/extension-sdk",
@@ -8713,7 +9119,8 @@ export const MODULE_MENUS: ModuleMenu[] = [
     "submenus": [
       {
         "id": "plugins",
-        "label": "Plugin",
+        "label": "Plugins",
+        "labelKey": "mer.menu.section.extension-sdk.plugins",
         "kind": "functions",
         "path": "/modules/extension-sdk/plugins",
         "inMenu": true,
@@ -8752,7 +9159,8 @@ export const MODULE_MENUS: ModuleMenu[] = [
       },
       {
         "id": "policy",
-        "label": "Chính sách phiên bản API",
+        "label": "API versioning policy",
+        "labelKey": "mer.menu.section.extension-sdk.policy",
         "kind": "functions",
         "path": "/modules/extension-sdk/policy",
         "inMenu": false,
@@ -8766,7 +9174,8 @@ export const MODULE_MENUS: ModuleMenu[] = [
       },
       {
         "id": "hooks",
-        "label": "Hook mở rộng",
+        "label": "Extension hooks",
+        "labelKey": "mer.menu.section.extension-sdk.hooks",
         "kind": "functions",
         "path": "/modules/extension-sdk/hooks",
         "inMenu": false,
@@ -8780,7 +9189,8 @@ export const MODULE_MENUS: ModuleMenu[] = [
       },
       {
         "id": "installed",
-        "label": "Đã cài đặt",
+        "label": "Installed",
+        "labelKey": "mer.menu.section.extension-sdk.installed",
         "kind": "functions",
         "path": "/modules/extension-sdk/installed",
         "inMenu": false,
@@ -8794,7 +9204,8 @@ export const MODULE_MENUS: ModuleMenu[] = [
       },
       {
         "id": "admin-extensions",
-        "label": "Điểm mở rộng quản trị",
+        "label": "Admin extension points",
+        "labelKey": "mer.menu.section.extension-sdk.admin-extensions",
         "kind": "functions",
         "path": "/modules/extension-sdk/admin-extensions",
         "inMenu": false,
@@ -8810,7 +9221,8 @@ export const MODULE_MENUS: ModuleMenu[] = [
   },
   {
     "slug": "site-operations",
-    "title": "Vận hành website",
+    "title": "Site operations",
+    "titleKey": "mer.menu.module.site-operations",
     "icon": "ri-server-line",
     "group": "website",
     "apiBase": "/orgs/:orgId/site-operations",
@@ -8818,7 +9230,8 @@ export const MODULE_MENUS: ModuleMenu[] = [
     "submenus": [
       {
         "id": "operations",
-        "label": "Website đang vận hành",
+        "label": "Live websites",
+        "labelKey": "mer.menu.section.site-operations.operations",
         "kind": "functions",
         "path": "/modules/site-operations/operations",
         "inMenu": true,
@@ -8857,7 +9270,8 @@ export const MODULE_MENUS: ModuleMenu[] = [
       },
       {
         "id": "upgrade-waves",
-        "label": "Đợt nâng cấp",
+        "label": "Upgrade waves",
+        "labelKey": "mer.menu.section.site-operations.upgrade-waves",
         "kind": "functions",
         "path": "/modules/site-operations/upgrade-waves",
         "inMenu": true,
@@ -8886,7 +9300,8 @@ export const MODULE_MENUS: ModuleMenu[] = [
       },
       {
         "id": "provision",
-        "label": "Cấp phát",
+        "label": "Provisioning",
+        "labelKey": "mer.menu.section.site-operations.provision",
         "kind": "functions",
         "path": "/modules/site-operations/provision",
         "inMenu": false,
@@ -8902,7 +9317,8 @@ export const MODULE_MENUS: ModuleMenu[] = [
   },
   {
     "slug": "platform-core",
-    "title": "Lõi nền tảng",
+    "title": "Platform core",
+    "titleKey": "mer.menu.module.platform-core",
     "icon": "ri-cpu-line",
     "group": "website",
     "apiBase": "/orgs/:orgId/platform-core",
@@ -8910,7 +9326,8 @@ export const MODULE_MENUS: ModuleMenu[] = [
     "submenus": [
       {
         "id": "modules",
-        "label": "Module nền tảng",
+        "label": "Platform modules",
+        "labelKey": "mer.menu.section.platform-core.modules",
         "kind": "functions",
         "path": "/modules/platform-core/modules",
         "inMenu": true,
@@ -8934,7 +9351,8 @@ export const MODULE_MENUS: ModuleMenu[] = [
       },
       {
         "id": "site-modules",
-        "label": "Module của website",
+        "label": "Site modules",
+        "labelKey": "mer.menu.section.platform-core.site-modules",
         "kind": "functions",
         "path": "/modules/platform-core/site-modules",
         "inMenu": true,
@@ -8948,7 +9366,8 @@ export const MODULE_MENUS: ModuleMenu[] = [
       },
       {
         "id": "flags",
-        "label": "Cờ tính năng",
+        "label": "Feature flags",
+        "labelKey": "mer.menu.section.platform-core.flags",
         "kind": "functions",
         "path": "/modules/platform-core/flags",
         "inMenu": true,
@@ -8972,7 +9391,8 @@ export const MODULE_MENUS: ModuleMenu[] = [
       },
       {
         "id": "resolve",
-        "label": "Phân giải",
+        "label": "Resolution",
+        "labelKey": "mer.menu.section.platform-core.resolve",
         "kind": "functions",
         "path": "/modules/platform-core/resolve",
         "inMenu": false,
@@ -8986,7 +9406,8 @@ export const MODULE_MENUS: ModuleMenu[] = [
       },
       {
         "id": "history",
-        "label": "Lịch sử",
+        "label": "History",
+        "labelKey": "mer.menu.section.platform-core.history",
         "kind": "functions",
         "path": "/modules/platform-core/history",
         "inMenu": false,
@@ -9000,7 +9421,8 @@ export const MODULE_MENUS: ModuleMenu[] = [
       },
       {
         "id": "enable",
-        "label": "Bật module",
+        "label": "Enable modules",
+        "labelKey": "mer.menu.section.platform-core.enable",
         "kind": "functions",
         "path": "/modules/platform-core/enable",
         "inMenu": false,
@@ -9014,7 +9436,8 @@ export const MODULE_MENUS: ModuleMenu[] = [
       },
       {
         "id": "lifecycle",
-        "label": "Vòng đời",
+        "label": "Lifecycle",
+        "labelKey": "mer.menu.section.platform-core.lifecycle",
         "kind": "functions",
         "path": "/modules/platform-core/lifecycle",
         "inMenu": false,
@@ -9048,7 +9471,8 @@ export const MODULE_MENUS: ModuleMenu[] = [
       },
       {
         "id": "config",
-        "label": "Cấu hình",
+        "label": "Configuration",
+        "labelKey": "mer.menu.section.platform-core.config",
         "kind": "functions",
         "path": "/modules/platform-core/config",
         "inMenu": false,
@@ -9067,7 +9491,8 @@ export const MODULE_MENUS: ModuleMenu[] = [
       },
       {
         "id": "root",
-        "label": "Tổng quan",
+        "label": "Overview",
+        "labelKey": "mer.menu.section.platform-core.root",
         "kind": "functions",
         "path": "/modules/platform-core/root",
         "inMenu": false,
@@ -9088,7 +9513,8 @@ export const MODULE_MENUS: ModuleMenu[] = [
   },
   {
     "slug": "user-accounts",
-    "title": "Người dùng & phân quyền",
+    "title": "Users & Permissions",
+    "titleKey": "mer.menu.module.user-accounts",
     "icon": "ri-user-settings-line",
     "group": "system",
     "apiBase": "/orgs/:orgId/user-accounts",
@@ -9096,7 +9522,8 @@ export const MODULE_MENUS: ModuleMenu[] = [
     "submenus": [
       {
         "id": "user-accounts",
-        "label": "Tài khoản người dùng",
+        "label": "User accounts",
+        "labelKey": "mer.menu.section.user-accounts.user-accounts",
         "kind": "functions",
         "path": "/modules/user-accounts/user-accounts",
         "inMenu": true,
@@ -9260,7 +9687,8 @@ export const MODULE_MENUS: ModuleMenu[] = [
       },
       {
         "id": "roles",
-        "label": "Vai trò & quyền",
+        "label": "Roles & permissions",
+        "labelKey": "mer.menu.section.user-accounts.roles",
         "kind": "configuration",
         "path": "/modules/user-accounts/roles",
         "inMenu": true,
@@ -9274,7 +9702,8 @@ export const MODULE_MENUS: ModuleMenu[] = [
       },
       {
         "id": "invite",
-        "label": "Mời người dùng",
+        "label": "Invite users",
+        "labelKey": "mer.menu.section.user-accounts.invite",
         "kind": "functions",
         "path": "/modules/user-accounts/invite",
         "inMenu": false,
@@ -9288,7 +9717,8 @@ export const MODULE_MENUS: ModuleMenu[] = [
       },
       {
         "id": "register",
-        "label": "Đăng ký tài khoản",
+        "label": "Register account",
+        "labelKey": "mer.menu.section.user-accounts.register",
         "kind": "functions",
         "path": "/modules/user-accounts/register",
         "inMenu": false,
@@ -9302,7 +9732,8 @@ export const MODULE_MENUS: ModuleMenu[] = [
       },
       {
         "id": "accept-invite",
-        "label": "Chấp nhận lời mời",
+        "label": "Accept invite",
+        "labelKey": "mer.menu.section.user-accounts.accept-invite",
         "kind": "functions",
         "path": "/modules/user-accounts/accept-invite",
         "inMenu": false,
@@ -9316,7 +9747,8 @@ export const MODULE_MENUS: ModuleMenu[] = [
       },
       {
         "id": "verify-email",
-        "label": "Xác thực email",
+        "label": "Email verification",
+        "labelKey": "mer.menu.section.user-accounts.verify-email",
         "kind": "functions",
         "path": "/modules/user-accounts/verify-email",
         "inMenu": false,
@@ -9330,7 +9762,8 @@ export const MODULE_MENUS: ModuleMenu[] = [
       },
       {
         "id": "auth",
-        "label": "Xác thực & phiên",
+        "label": "Authentication & sessions",
+        "labelKey": "mer.menu.section.user-accounts.auth",
         "kind": "functions",
         "path": "/modules/user-accounts/auth",
         "inMenu": false,
@@ -9369,7 +9802,8 @@ export const MODULE_MENUS: ModuleMenu[] = [
       },
       {
         "id": "job-roles",
-        "label": "Vai trò công việc",
+        "label": "Job roles",
+        "labelKey": "mer.menu.section.user-accounts.job-roles",
         "kind": "functions",
         "path": "/modules/user-accounts/job-roles",
         "inMenu": false,
@@ -9383,7 +9817,8 @@ export const MODULE_MENUS: ModuleMenu[] = [
       },
       {
         "id": "onboarding",
-        "label": "Hướng dẫn thiết lập",
+        "label": "Setup guide",
+        "labelKey": "mer.menu.section.user-accounts.onboarding",
         "kind": "functions",
         "path": "/modules/user-accounts/onboarding",
         "inMenu": false,
@@ -9407,7 +9842,8 @@ export const MODULE_MENUS: ModuleMenu[] = [
       },
       {
         "id": "role-templates",
-        "label": "Mẫu vai trò",
+        "label": "Role templates",
+        "labelKey": "mer.menu.section.user-accounts.role-templates",
         "kind": "functions",
         "path": "/modules/user-accounts/role-templates",
         "inMenu": false,
@@ -9421,7 +9857,8 @@ export const MODULE_MENUS: ModuleMenu[] = [
       },
       {
         "id": "permissions",
-        "label": "Quyền",
+        "label": "Permissions",
+        "labelKey": "mer.menu.section.user-accounts.permissions",
         "kind": "functions",
         "path": "/modules/user-accounts/permissions",
         "inMenu": false,
@@ -9437,7 +9874,8 @@ export const MODULE_MENUS: ModuleMenu[] = [
   },
   {
     "slug": "platform-admin",
-    "title": "Quản trị nền tảng",
+    "title": "Platform admin",
+    "titleKey": "mer.menu.module.platform-admin",
     "icon": "ri-settings-3-line",
     "group": "system",
     "apiBase": "/orgs/:orgId/branding",
@@ -9445,7 +9883,8 @@ export const MODULE_MENUS: ModuleMenu[] = [
     "submenus": [
       {
         "id": "root",
-        "label": "Tổng quan nền tảng",
+        "label": "Platform overview",
+        "labelKey": "mer.menu.section.platform-admin.root",
         "kind": "functions",
         "path": "/modules/platform-admin/root",
         "inMenu": true,
@@ -9544,7 +9983,8 @@ export const MODULE_MENUS: ModuleMenu[] = [
       },
       {
         "id": "branding",
-        "label": "Nhận diện thương hiệu",
+        "label": "Branding",
+        "labelKey": "mer.menu.section.platform-admin.branding",
         "kind": "configuration",
         "path": "/modules/platform-admin/branding",
         "inMenu": true,
@@ -9558,7 +9998,8 @@ export const MODULE_MENUS: ModuleMenu[] = [
       },
       {
         "id": "support-sessions",
-        "label": "Phiên hỗ trợ",
+        "label": "Support sessions",
+        "labelKey": "mer.menu.section.platform-admin.support-sessions",
         "kind": "functions",
         "path": "/modules/platform-admin/support-sessions",
         "inMenu": true,
@@ -9584,7 +10025,8 @@ export const MODULE_MENUS: ModuleMenu[] = [
   },
   {
     "slug": "automation-api",
-    "title": "Tự động hoá & API",
+    "title": "Automation & API",
+    "titleKey": "mer.menu.module.automation-api",
     "icon": "ri-robot-line",
     "group": "system",
     "apiBase": "/orgs/:orgId/automation",
@@ -9592,7 +10034,8 @@ export const MODULE_MENUS: ModuleMenu[] = [
     "submenus": [
       {
         "id": "rules",
-        "label": "Luật tự động hoá",
+        "label": "Automation rules",
+        "labelKey": "mer.menu.section.automation-api.rules",
         "kind": "configuration",
         "path": "/modules/automation-api/rules",
         "inMenu": true,
@@ -9632,6 +10075,7 @@ export const MODULE_MENUS: ModuleMenu[] = [
       {
         "id": "api-keys",
         "label": "API keys",
+        "labelKey": "mer.menu.section.automation-api.api-keys",
         "kind": "configuration",
         "path": "/modules/automation-api/api-keys",
         "inMenu": true,
@@ -9661,6 +10105,7 @@ export const MODULE_MENUS: ModuleMenu[] = [
       {
         "id": "webhooks",
         "label": "Webhooks",
+        "labelKey": "mer.menu.section.automation-api.webhooks",
         "kind": "configuration",
         "path": "/modules/automation-api/webhooks",
         "inMenu": true,
@@ -9694,7 +10139,8 @@ export const MODULE_MENUS: ModuleMenu[] = [
       },
       {
         "id": "executions",
-        "label": "Lịch sử tự động hoá",
+        "label": "Automation history",
+        "labelKey": "mer.menu.section.automation-api.executions",
         "kind": "logs",
         "path": "/modules/automation-api/executions",
         "inMenu": true,
@@ -9708,7 +10154,8 @@ export const MODULE_MENUS: ModuleMenu[] = [
       },
       {
         "id": "templates",
-        "label": "Mẫu",
+        "label": "Templates",
+        "labelKey": "mer.menu.section.automation-api.templates",
         "kind": "functions",
         "path": "/modules/automation-api/templates",
         "inMenu": false,
@@ -9732,7 +10179,8 @@ export const MODULE_MENUS: ModuleMenu[] = [
       },
       {
         "id": "partner-events",
-        "label": "Sự kiện đối tác",
+        "label": "Partner events",
+        "labelKey": "mer.menu.section.automation-api.partner-events",
         "kind": "functions",
         "path": "/modules/automation-api/partner-events",
         "inMenu": false,
@@ -9746,7 +10194,8 @@ export const MODULE_MENUS: ModuleMenu[] = [
       },
       {
         "id": "partner-subscriptions",
-        "label": "Đăng ký đối tác",
+        "label": "Partner registration",
+        "labelKey": "mer.menu.section.automation-api.partner-subscriptions",
         "kind": "functions",
         "path": "/modules/automation-api/partner-subscriptions",
         "inMenu": false,
@@ -9765,7 +10214,8 @@ export const MODULE_MENUS: ModuleMenu[] = [
       },
       {
         "id": "webhook-deliveries",
-        "label": "Lượt gửi webhook",
+        "label": "Webhook deliveries",
+        "labelKey": "mer.menu.section.automation-api.webhook-deliveries",
         "kind": "logs",
         "path": "/modules/automation-api/webhook-deliveries",
         "inMenu": false,
@@ -9779,7 +10229,8 @@ export const MODULE_MENUS: ModuleMenu[] = [
       },
       {
         "id": "events",
-        "label": "Sự kiện",
+        "label": "Events",
+        "labelKey": "mer.menu.section.automation-api.events",
         "kind": "logs",
         "path": "/modules/automation-api/events",
         "inMenu": false,
@@ -9796,6 +10247,7 @@ export const MODULE_MENUS: ModuleMenu[] = [
   {
     "slug": "ai-copilot",
     "title": "AI Copilot",
+    "titleKey": "mer.menu.module.ai-copilot",
     "icon": "ri-sparkling-2-line",
     "group": "system",
     "apiBase": "/orgs/:orgId/ai",
@@ -9803,7 +10255,8 @@ export const MODULE_MENUS: ModuleMenu[] = [
     "submenus": [
       {
         "id": "ask",
-        "label": "Hỏi đáp số liệu",
+        "label": "Data Q&A",
+        "labelKey": "mer.menu.section.ai-copilot.ask",
         "kind": "functions",
         "path": "/modules/ai-copilot/ask",
         "inMenu": true,
@@ -9817,7 +10270,8 @@ export const MODULE_MENUS: ModuleMenu[] = [
       },
       {
         "id": "forecasts",
-        "label": "Dự báo",
+        "label": "Forecasts",
+        "labelKey": "mer.menu.section.ai-copilot.forecasts",
         "kind": "functions",
         "path": "/modules/ai-copilot/forecasts",
         "inMenu": true,
@@ -9836,7 +10290,8 @@ export const MODULE_MENUS: ModuleMenu[] = [
       },
       {
         "id": "suggestions",
-        "label": "Gợi ý AI",
+        "label": "AI suggestions",
+        "labelKey": "mer.menu.section.ai-copilot.suggestions",
         "kind": "functions",
         "path": "/modules/ai-copilot/suggestions",
         "inMenu": true,
@@ -9850,7 +10305,8 @@ export const MODULE_MENUS: ModuleMenu[] = [
       },
       {
         "id": "documents",
-        "label": "Chứng từ",
+        "label": "Documents",
+        "labelKey": "mer.menu.section.ai-copilot.documents",
         "kind": "functions",
         "path": "/modules/ai-copilot/documents",
         "inMenu": false,
@@ -9874,7 +10330,8 @@ export const MODULE_MENUS: ModuleMenu[] = [
       },
       {
         "id": "accounting-proposals",
-        "label": "Đề xuất hạch toán",
+        "label": "Posting proposals",
+        "labelKey": "mer.menu.section.ai-copilot.accounting-proposals",
         "kind": "functions",
         "path": "/modules/ai-copilot/accounting-proposals",
         "inMenu": false,
@@ -9893,7 +10350,8 @@ export const MODULE_MENUS: ModuleMenu[] = [
       },
       {
         "id": "drafts",
-        "label": "Bản nháp AI",
+        "label": "AI drafts",
+        "labelKey": "mer.menu.section.ai-copilot.drafts",
         "kind": "functions",
         "path": "/modules/ai-copilot/drafts",
         "inMenu": false,
@@ -9917,7 +10375,8 @@ export const MODULE_MENUS: ModuleMenu[] = [
       },
       {
         "id": "conversations",
-        "label": "Hội thoại",
+        "label": "Conversations",
+        "labelKey": "mer.menu.section.ai-copilot.conversations",
         "kind": "functions",
         "path": "/modules/ai-copilot/conversations",
         "inMenu": false,
@@ -9931,7 +10390,8 @@ export const MODULE_MENUS: ModuleMenu[] = [
       },
       {
         "id": "anomalies",
-        "label": "Bất thường",
+        "label": "Anomalies",
+        "labelKey": "mer.menu.section.ai-copilot.anomalies",
         "kind": "logs",
         "path": "/modules/ai-copilot/anomalies",
         "inMenu": false,
@@ -9945,7 +10405,8 @@ export const MODULE_MENUS: ModuleMenu[] = [
       },
       {
         "id": "audit-log",
-        "label": "Nhật ký AI",
+        "label": "AI logs",
+        "labelKey": "mer.menu.section.ai-copilot.audit-log",
         "kind": "logs",
         "path": "/modules/ai-copilot/audit-log",
         "inMenu": false,
@@ -9961,7 +10422,8 @@ export const MODULE_MENUS: ModuleMenu[] = [
   },
   {
     "slug": "growth-ai",
-    "title": "Growth AI — Tăng trưởng",
+    "title": "Growth AI — Growth",
+    "titleKey": "mer.menu.module.growth-ai",
     "icon": "ri-line-chart-line",
     "group": "system",
     "apiBase": "/orgs/:orgId/growth-ai",
@@ -9969,7 +10431,8 @@ export const MODULE_MENUS: ModuleMenu[] = [
     "submenus": [
       {
         "id": "owner",
-        "label": "Tổng quan tăng trưởng",
+        "label": "Growth overview",
+        "labelKey": "mer.menu.section.growth-ai.owner",
         "kind": "functions",
         "path": "/modules/growth-ai/owner",
         "inMenu": true,
@@ -10008,7 +10471,8 @@ export const MODULE_MENUS: ModuleMenu[] = [
       },
       {
         "id": "forecasts",
-        "label": "Dự báo",
+        "label": "Forecasts",
+        "labelKey": "mer.menu.section.growth-ai.forecasts",
         "kind": "functions",
         "path": "/modules/growth-ai/forecasts",
         "inMenu": true,
@@ -10032,7 +10496,8 @@ export const MODULE_MENUS: ModuleMenu[] = [
       },
       {
         "id": "pricing",
-        "label": "Định giá thông minh",
+        "label": "Smart pricing",
+        "labelKey": "mer.menu.section.growth-ai.pricing",
         "kind": "functions",
         "path": "/modules/growth-ai/pricing",
         "inMenu": true,
@@ -10056,7 +10521,8 @@ export const MODULE_MENUS: ModuleMenu[] = [
       },
       {
         "id": "models",
-        "label": "Mô hình AI",
+        "label": "AI models",
+        "labelKey": "mer.menu.section.growth-ai.models",
         "kind": "functions",
         "path": "/modules/growth-ai/models",
         "inMenu": false,
@@ -10075,7 +10541,8 @@ export const MODULE_MENUS: ModuleMenu[] = [
       },
       {
         "id": "prompts",
-        "label": "Prompt AI",
+        "label": "AI prompts",
+        "labelKey": "mer.menu.section.growth-ai.prompts",
         "kind": "functions",
         "path": "/modules/growth-ai/prompts",
         "inMenu": false,
@@ -10094,7 +10561,8 @@ export const MODULE_MENUS: ModuleMenu[] = [
       },
       {
         "id": "usage",
-        "label": "Mức dùng AI",
+        "label": "AI usage",
+        "labelKey": "mer.menu.section.growth-ai.usage",
         "kind": "functions",
         "path": "/modules/growth-ai/usage",
         "inMenu": false,
@@ -10113,7 +10581,8 @@ export const MODULE_MENUS: ModuleMenu[] = [
       },
       {
         "id": "policy",
-        "label": "Chính sách AI",
+        "label": "AI policy",
+        "labelKey": "mer.menu.section.growth-ai.policy",
         "kind": "functions",
         "path": "/modules/growth-ai/policy",
         "inMenu": false,
@@ -10132,7 +10601,8 @@ export const MODULE_MENUS: ModuleMenu[] = [
       },
       {
         "id": "incidents",
-        "label": "Sự cố AI",
+        "label": "AI incidents",
+        "labelKey": "mer.menu.section.growth-ai.incidents",
         "kind": "functions",
         "path": "/modules/growth-ai/incidents",
         "inMenu": false,
@@ -10151,7 +10621,8 @@ export const MODULE_MENUS: ModuleMenu[] = [
       },
       {
         "id": "actions",
-        "label": "Hàng đợi hành động AI",
+        "label": "AI action queue",
+        "labelKey": "mer.menu.section.growth-ai.actions",
         "kind": "functions",
         "path": "/modules/growth-ai/actions",
         "inMenu": false,
@@ -10185,7 +10656,8 @@ export const MODULE_MENUS: ModuleMenu[] = [
       },
       {
         "id": "commands",
-        "label": "Lệnh ngôn ngữ tự nhiên",
+        "label": "Natural-language commands",
+        "labelKey": "mer.menu.section.growth-ai.commands",
         "kind": "functions",
         "path": "/modules/growth-ai/commands",
         "inMenu": false,
@@ -10199,7 +10671,8 @@ export const MODULE_MENUS: ModuleMenu[] = [
       },
       {
         "id": "seasonal-events",
-        "label": "Sự kiện mùa vụ",
+        "label": "Seasonal events",
+        "labelKey": "mer.menu.section.growth-ai.seasonal-events",
         "kind": "functions",
         "path": "/modules/growth-ai/seasonal-events",
         "inMenu": false,
@@ -10223,7 +10696,8 @@ export const MODULE_MENUS: ModuleMenu[] = [
       },
       {
         "id": "inbox",
-        "label": "Hộp thư AI đa kênh",
+        "label": "Omnichannel AI inbox",
+        "labelKey": "mer.menu.section.growth-ai.inbox",
         "kind": "functions",
         "path": "/modules/growth-ai/inbox",
         "inMenu": false,
@@ -10247,7 +10721,8 @@ export const MODULE_MENUS: ModuleMenu[] = [
       },
       {
         "id": "cdp",
-        "label": "CDP & phân khúc",
+        "label": "CDP & segments",
+        "labelKey": "mer.menu.section.growth-ai.cdp",
         "kind": "functions",
         "path": "/modules/growth-ai/cdp",
         "inMenu": false,
@@ -10276,7 +10751,8 @@ export const MODULE_MENUS: ModuleMenu[] = [
       },
       {
         "id": "documents",
-        "label": "Chứng từ",
+        "label": "Documents",
+        "labelKey": "mer.menu.section.growth-ai.documents",
         "kind": "functions",
         "path": "/modules/growth-ai/documents",
         "inMenu": false,
@@ -10300,7 +10776,8 @@ export const MODULE_MENUS: ModuleMenu[] = [
       },
       {
         "id": "offline",
-        "label": "Đồng bộ offline POS",
+        "label": "POS offline sync",
+        "labelKey": "mer.menu.section.growth-ai.offline",
         "kind": "functions",
         "path": "/modules/growth-ai/offline",
         "inMenu": false,
@@ -10329,7 +10806,8 @@ export const MODULE_MENUS: ModuleMenu[] = [
       },
       {
         "id": "transfers",
-        "label": "Điều chuyển hàng",
+        "label": "Stock transfers",
+        "labelKey": "mer.menu.section.growth-ai.transfers",
         "kind": "functions",
         "path": "/modules/growth-ai/transfers",
         "inMenu": false,
@@ -10343,7 +10821,8 @@ export const MODULE_MENUS: ModuleMenu[] = [
       },
       {
         "id": "delivery",
-        "label": "Tuyến giao hàng",
+        "label": "Delivery routes",
+        "labelKey": "mer.menu.section.growth-ai.delivery",
         "kind": "functions",
         "path": "/modules/growth-ai/delivery",
         "inMenu": false,
@@ -10357,7 +10836,8 @@ export const MODULE_MENUS: ModuleMenu[] = [
       },
       {
         "id": "reconciliation",
-        "label": "Đối soát ngân hàng",
+        "label": "Bank reconciliation",
+        "labelKey": "mer.menu.section.growth-ai.reconciliation",
         "kind": "functions",
         "path": "/modules/growth-ai/reconciliation",
         "inMenu": false,
@@ -10376,7 +10856,8 @@ export const MODULE_MENUS: ModuleMenu[] = [
       },
       {
         "id": "tax",
-        "label": "Kiểm tra thuế",
+        "label": "Tax checks",
+        "labelKey": "mer.menu.section.growth-ai.tax",
         "kind": "functions",
         "path": "/modules/growth-ai/tax",
         "inMenu": false,
@@ -10395,7 +10876,8 @@ export const MODULE_MENUS: ModuleMenu[] = [
       },
       {
         "id": "partners",
-        "label": "Đối tác & ứng dụng",
+        "label": "Partners & apps",
+        "labelKey": "mer.menu.section.growth-ai.partners",
         "kind": "functions",
         "path": "/modules/growth-ai/partners",
         "inMenu": false,
@@ -10439,7 +10921,8 @@ export const MODULE_MENUS: ModuleMenu[] = [
       },
       {
         "id": "benchmarks",
-        "label": "So sánh ngành (benchmark)",
+        "label": "Industry benchmarks",
+        "labelKey": "mer.menu.section.growth-ai.benchmarks",
         "kind": "functions",
         "path": "/modules/growth-ai/benchmarks",
         "inMenu": false,
@@ -10468,7 +10951,8 @@ export const MODULE_MENUS: ModuleMenu[] = [
       },
       {
         "id": "social",
-        "label": "Bán hàng mạng xã hội",
+        "label": "Social selling",
+        "labelKey": "mer.menu.section.growth-ai.social",
         "kind": "functions",
         "path": "/modules/growth-ai/social",
         "inMenu": false,
@@ -10507,7 +10991,8 @@ export const MODULE_MENUS: ModuleMenu[] = [
       },
       {
         "id": "payments",
-        "label": "Thanh toán",
+        "label": "Payments",
+        "labelKey": "mer.menu.section.growth-ai.payments",
         "kind": "functions",
         "path": "/modules/growth-ai/payments",
         "inMenu": false,
@@ -10538,7 +11023,8 @@ export const MODULE_MENUS: ModuleMenu[] = [
   },
   {
     "slug": "audit-activity",
-    "title": "Nhật ký & Audit",
+    "title": "Logs & Audit",
+    "titleKey": "mer.menu.module.audit-activity",
     "icon": "ri-file-list-3-line",
     "group": "system",
     "apiBase": "/orgs/:orgId/audit-logs",
@@ -10546,7 +11032,8 @@ export const MODULE_MENUS: ModuleMenu[] = [
     "submenus": [
       {
         "id": "audit-logs",
-        "label": "Nhật ký audit",
+        "label": "Audit log",
+        "labelKey": "mer.menu.section.audit-activity.audit-logs",
         "kind": "logs",
         "path": "/modules/audit-activity/audit-logs",
         "inMenu": true,
@@ -10565,7 +11052,8 @@ export const MODULE_MENUS: ModuleMenu[] = [
       },
       {
         "id": "alerts",
-        "label": "Cảnh báo",
+        "label": "Alerts",
+        "labelKey": "mer.menu.section.audit-activity.alerts",
         "kind": "logs",
         "path": "/modules/audit-activity/alerts",
         "inMenu": true,
@@ -10584,7 +11072,8 @@ export const MODULE_MENUS: ModuleMenu[] = [
       },
       {
         "id": "trace-package",
-        "label": "Gói truy vết",
+        "label": "Trace packages",
+        "labelKey": "mer.menu.section.audit-activity.trace-package",
         "kind": "functions",
         "path": "/modules/audit-activity/trace-package",
         "inMenu": false,
@@ -10598,7 +11087,8 @@ export const MODULE_MENUS: ModuleMenu[] = [
       },
       {
         "id": "anomalies",
-        "label": "Bất thường",
+        "label": "Anomalies",
+        "labelKey": "mer.menu.section.audit-activity.anomalies",
         "kind": "functions",
         "path": "/modules/audit-activity/anomalies",
         "inMenu": false,
@@ -10617,7 +11107,8 @@ export const MODULE_MENUS: ModuleMenu[] = [
       },
       {
         "id": "timeline",
-        "label": "Dòng thời gian",
+        "label": "Timeline",
+        "labelKey": "mer.menu.section.audit-activity.timeline",
         "kind": "logs",
         "path": "/modules/audit-activity/timeline",
         "inMenu": false,
@@ -10633,7 +11124,8 @@ export const MODULE_MENUS: ModuleMenu[] = [
   },
   {
     "slug": "architecture-operations",
-    "title": "Vận hành kiến trúc",
+    "title": "Architecture operations",
+    "titleKey": "mer.menu.module.architecture-operations",
     "icon": "ri-server-line",
     "group": "system",
     "apiBase": "/orgs/:orgId/traces",
@@ -10641,7 +11133,8 @@ export const MODULE_MENUS: ModuleMenu[] = [
     "submenus": [
       {
         "id": "operations",
-        "label": "Tổng quan vận hành",
+        "label": "Operations overview",
+        "labelKey": "mer.menu.section.architecture-operations.operations",
         "kind": "functions",
         "path": "/modules/architecture-operations/operations",
         "inMenu": true,
@@ -10705,7 +11198,8 @@ export const MODULE_MENUS: ModuleMenu[] = [
       },
       {
         "id": "traces",
-        "label": "Truy vết (traces)",
+        "label": "Traces",
+        "labelKey": "mer.menu.section.architecture-operations.traces",
         "kind": "logs",
         "path": "/modules/architecture-operations/traces",
         "inMenu": false,
@@ -10726,7 +11220,8 @@ export const MODULE_MENUS: ModuleMenu[] = [
   },
   {
     "slug": "release-progress",
-    "title": "Tiến độ phát hành",
+    "title": "Release progress",
+    "titleKey": "mer.menu.module.release-progress",
     "icon": "ri-rocket-2-line",
     "group": "system",
     "apiBase": "/orgs/:orgId/release",
@@ -10734,7 +11229,8 @@ export const MODULE_MENUS: ModuleMenu[] = [
     "submenus": [
       {
         "id": "releases",
-        "label": "Đợt phát hành",
+        "label": "Releases",
+        "labelKey": "mer.menu.section.release-progress.releases",
         "kind": "functions",
         "path": "/modules/release-progress/releases",
         "inMenu": true,
@@ -10828,7 +11324,8 @@ export const MODULE_MENUS: ModuleMenu[] = [
       },
       {
         "id": "gate-templates",
-        "label": "Mẫu cổng phát hành",
+        "label": "Release gate templates",
+        "labelKey": "mer.menu.section.release-progress.gate-templates",
         "kind": "configuration",
         "path": "/modules/release-progress/gate-templates",
         "inMenu": false,

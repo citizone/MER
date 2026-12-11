@@ -73,6 +73,13 @@ import {
   type TagOverview,
   type TradeInLandingConfig,
 } from "@/lib/mer/productSeo";
+import { useTranslation } from "react-i18next";
+import i18n from "@/components/Common/data/i18n";
+// Module-level labels/configs cannot call hooks; they resolve through the
+// same i18next instance (keySeparator: false). Components shadow this with
+// useTranslation() so they re-render on language change.
+const t = (key: string, options?: Record<string, unknown>): string =>
+  i18n.t(key, options as never) as unknown as string;
 
 // ─────────────────────────────────────────────────────────────────────────────
 // product-seo admin screens (frontend Phase 5 — completes FE-06).
@@ -87,6 +94,7 @@ import {
 // ─────────────────────────────────────────────────────────────────────────────
 
 const ProductsView = () => {
+  const { t } = useTranslation();
   const orgId = useOrgId(productSeoOrgId);
   const [status, setStatus] = useState("");
   const [page, setPage] = useState<PageResult<PublishedProduct> | null>(null);
@@ -153,7 +161,8 @@ const ProductsView = () => {
             <CardBody>
               <div className="d-flex align-items-center gap-2 mb-3">
                 <h5 className="card-title mb-0 flex-grow-1">
-                  Sản phẩm trên storefront (SEO)
+                  
+                  {t("mer.productSeo.storefrontProductsSeo")}
                 </h5>
                 <Input
                   type="select"
@@ -165,9 +174,9 @@ const ProductsView = () => {
                     setPageNum(1);
                   }}
                 >
-                  <option value="">Mọi trạng thái</option>
-                  <option value="published">Đã xuất bản</option>
-                  <option value="draft">Nháp</option>
+                  <option value="">{t("mer.productSeo.allStatuses")}</option>
+                  <option value="published">{t("mer.productSeo.published")}</option>
+                  <option value="draft">{t("mer.productSeo.draft")}</option>
                 </Input>
               </div>
               {!page ? (
@@ -178,12 +187,12 @@ const ProductsView = () => {
                     <Table className="align-middle mb-0" hover>
                       <thead>
                         <tr>
-                          <th>Sản phẩm</th>
+                          <th>{t("mer.productSeo.product")}</th>
                           <th>Slug (URL)</th>
-                          <th>Giá / tồn</th>
+                          <th>{t("mer.productSeo.priceStock")}</th>
                           <th>SEO</th>
-                          <th>Trạng thái</th>
-                          <th style={{ width: 210 }}>Thao tác</th>
+                          <th>{t("mer.productSeo.status")}</th>
+                          <th style={{ width: 210 }}>{t("mer.productSeo.action")}</th>
                         </tr>
                       </thead>
                       <tbody>
@@ -227,11 +236,12 @@ const ProductsView = () => {
                                           p.id,
                                           slugEdits[p.id] ?? p.slug
                                         ),
-                                      `Đã đổi slug — URL cũ được 301 redirect sang URL mới.`
+                                      t("mer.productSeo.slugChangedTheOldUrl301Redirects")
                                     )
                                   }
                                 >
-                                  Lưu
+                                  
+                                  {t("mer.productSeo.save")}
                                 </Button>
                               </div>
                             </td>
@@ -241,14 +251,14 @@ const ProductsView = () => {
                             </td>
                             <td className="fs-12">
                               {p.seoTitle ? (
-                                <span title={p.seoTitle}>Có title riêng</span>
+                                <span title={p.seoTitle}>{t("mer.productSeo.hasItsOwnTitle")}</span>
                               ) : (
-                                <span className="text-warning">Thiếu SEO title</span>
+                                <span className="text-warning">{t("mer.productSeo.missingSeoTitle")}</span>
                               )}
                               <div className="text-muted fs-11">
-                                {p.images.length} ảnh
+                                {p.images.length}  {t("mer.productSeo.images")}
                                 {p.images.length > 0 && !p.images[0].alt
-                                  ? " · thiếu alt"
+                                  ? t("mer.productSeo.missingAlt")
                                   : ""}
                               </div>
                             </td>
@@ -256,7 +266,7 @@ const ProductsView = () => {
                               <Badge
                                 color={p.status === "published" ? "success" : "secondary"}
                               >
-                                {p.status === "published" ? "Đã xuất bản" : "Nháp"}
+                                {p.status === "published" ? t("mer.productSeo.published") : t("mer.productSeo.draft")}
                               </Badge>
                             </td>
                             <td>
@@ -269,16 +279,17 @@ const ProductsView = () => {
                                   onClick={() =>
                                     void act(
                                       () => unpublishProduct(orgId!, p.id),
-                                      `Đã gỡ xuất bản ${p.name} (về nháp).`
+                                      t("mer.productSeo.unpublishedValueBackToDraft", { v0: p.name })
                                     )
                                   }
                                 >
-                                  Gỡ xuất bản
+                                  
+                                  {t("mer.productSeo.unpublish")}
                                 </Button>
                               ) : (
                                 <span className="text-muted fs-12">
-                                  Xuất bản qua form bên phải khi tạo mới, hoặc API
-                                  publish với dữ liệu đầy đủ.
+                                  
+                                  {t("mer.productSeo.publishViaTheFormOnTheRight")}
                                 </span>
                               )}
                             </td>
@@ -287,7 +298,8 @@ const ProductsView = () => {
                         {page.items.length === 0 && (
                           <tr>
                             <td colSpan={6} className="text-muted">
-                              Chưa có sản phẩm storefront nào.
+                              
+                              {t("mer.productSeo.noStorefrontProductsYet")}
                             </td>
                           </tr>
                         )}
@@ -298,10 +310,8 @@ const ProductsView = () => {
                 </React.Fragment>
               )}
               <p className="text-muted fs-12 mt-3 mb-0">
-                Đổi slug: backend tự ghi redirect 301 từ slug cũ và kiểm tra
-                trùng lặp — slug đã dùng sẽ bị từ chối. JSON-LD (Product +
-                Breadcrumb), sitemap và merchant feed được sinh từ chính dữ
-                liệu này; xem bản thật ở mục &quot;Storefront công khai&quot;.
+                
+                {t("mer.productSeo.changingASlugTheBackendAutomaticallyRecords")}
               </p>
             </CardBody>
           </Card>
@@ -309,16 +319,16 @@ const ProductsView = () => {
         <Col xl={4}>
           <Card>
             <CardBody>
-              <h5 className="card-title mb-3">Xuất bản sản phẩm từ catalog</h5>
+              <h5 className="card-title mb-3">{t("mer.productSeo.publishAProductFromTheCatalog")}</h5>
               <FormGroup>
-                <Label>ID sản phẩm catalog</Label>
+                <Label>{t("mer.productSeo.catalogProductId")}</Label>
                 <Input
                   value={form.catalogProductId}
                   onChange={e => setForm({ ...form, catalogProductId: e.target.value })}
                 />
               </FormGroup>
               <FormGroup>
-                <Label>Tên hiển thị</Label>
+                <Label>{t("mer.productSeo.displayName")}</Label>
                 <Input
                   value={form.name}
                   onChange={e => setForm({ ...form, name: e.target.value })}
@@ -344,7 +354,7 @@ const ProductsView = () => {
                 </Col>
                 <Col md={6}>
                   <FormGroup>
-                    <Label>Giá (VNĐ)</Label>
+                    <Label>{t("mer.productSeo.priceVnd")}</Label>
                     <Input
                       type="number"
                       value={form.price}
@@ -372,7 +382,7 @@ const ProductsView = () => {
               <Row>
                 <Col md={6}>
                   <FormGroup>
-                    <Label>Thương hiệu</Label>
+                    <Label>{t("mer.productSeo.branding")}</Label>
                     <Input
                       value={form.brand}
                       onChange={e => setForm({ ...form, brand: e.target.value })}
@@ -406,11 +416,12 @@ const ProductsView = () => {
                         brand: form.brand || undefined,
                         gtin: form.gtin || undefined,
                       }),
-                    "Đã xuất bản sản phẩm lên storefront."
+                    t("mer.productSeo.productPublishedToTheStorefront")
                   )
                 }
               >
-                Xuất bản
+                
+                {t("mer.productSeo.publish")}
               </Button>
             </CardBody>
           </Card>
@@ -421,6 +432,7 @@ const ProductsView = () => {
 };
 
 const AuditView = () => {
+  const { t } = useTranslation();
   const orgId = useOrgId(productSeoOrgId);
   const [report, setReport] = useState<SeoAuditReport | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -449,9 +461,10 @@ const AuditView = () => {
       <Card>
         <CardBody>
           <div className="d-flex align-items-center gap-2 mb-3">
-            <h5 className="card-title mb-0 flex-grow-1">Kiểm tra SEO (audit)</h5>
+            <h5 className="card-title mb-0 flex-grow-1">{t("mer.productSeo.seoCheckAudit")}</h5>
             <Button size="sm" color="primary" disabled={busy} onClick={() => void load()}>
-              Chạy lại audit
+              
+              {t("mer.productSeo.reRunAudit")}
             </Button>
           </div>
           {!report ? (
@@ -463,25 +476,27 @@ const AuditView = () => {
                   <div className="border rounded p-3 text-center">
                     <div className="fs-3 fw-bold">{report.score}/100</div>
                     <div className="text-muted fs-12">
-                      Điểm SEO · kiểm tra lúc {fmtTime(report.checkedAt)}
+                      
+                      {t("mer.productSeo.seoScoreCheckedAt")} {fmtTime(report.checkedAt)}
                     </div>
                   </div>
                 </Col>
                 <Col md={9}>
                   <p className="fs-13 mb-1">
-                    Lỗi (error):{" "}
+                    
+                    {t("mer.productSeo.errors")}{" "}
                     <strong>
                       {report.issues.filter(i => i.severity === "error").length}
                     </strong>{" "}
-                    · Cảnh báo (warning):{" "}
+                    
+                    {t("mer.productSeo.warnings")}{" "}
                     <strong>
                       {report.issues.filter(i => i.severity === "warning").length}
                     </strong>
                   </p>
                   <p className="text-muted fs-12 mb-0">
-                    Audit quét toàn bộ sản phẩm/danh mục/tag đã xuất bản: thiếu
-                    SEO title/description, ảnh không alt, slug trùng, tag chưa đủ
-                    ngưỡng index… Khắc phục ở các mục Sản phẩm / Danh mục / Tags.
+                    
+                    {t("mer.productSeo.theAuditScansAllPublishedProductsCategories")}
                   </p>
                 </Col>
               </Row>
@@ -489,10 +504,10 @@ const AuditView = () => {
                 <Table className="align-middle mb-0" hover>
                   <thead>
                     <tr>
-                      <th>Mức độ</th>
-                      <th>Mã vấn đề</th>
-                      <th>Đối tượng</th>
-                      <th>Nội dung</th>
+                      <th>{t("mer.productSeo.severity")}</th>
+                      <th>{t("mer.productSeo.issueCode")}</th>
+                      <th>{t("mer.productSeo.object")}</th>
+                      <th>{t("mer.productSeo.content")}</th>
                     </tr>
                   </thead>
                   <tbody>
@@ -500,7 +515,7 @@ const AuditView = () => {
                       <tr key={i}>
                         <td>
                           <Badge color={issue.severity === "error" ? "danger" : "warning"}>
-                            {issue.severity === "error" ? "Lỗi" : "Cảnh báo"}
+                            {issue.severity === "error" ? t("mer.productSeo.error") : t("mer.productSeo.warning")}
                           </Badge>
                         </td>
                         <td className="font-monospace fs-12">{issue.code}</td>
@@ -514,7 +529,8 @@ const AuditView = () => {
                     {report.issues.length === 0 && (
                       <tr>
                         <td colSpan={4} className="text-success">
-                          Không có vấn đề SEO nào — mọi thực thể đã đạt chuẩn.
+                          
+                          {t("mer.productSeo.noSeoIssuesEveryEntityMeetsThe")}
                         </td>
                       </tr>
                     )}
@@ -560,7 +576,8 @@ const TreeRows = ({
                 disabled={busy}
                 onClick={() => onEdit(node)}
               >
-                Sửa
+                
+                {t("mer.productSeo.edit")}
               </Button>
               <Button
                 size="sm"
@@ -569,7 +586,8 @@ const TreeRows = ({
                 disabled={busy}
                 onClick={() => onDelete(node)}
               >
-                Xoá
+                
+                {t("mer.productSeo.delete")}
               </Button>
             </div>
           </td>
@@ -587,6 +605,7 @@ const TreeRows = ({
 );
 
 const CategoriesView = () => {
+  const { t } = useTranslation();
   const orgId = useOrgId(productSeoOrgId);
   const [tree, setTree] = useState<CategoryTreeNode[] | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -629,7 +648,7 @@ const CategoriesView = () => {
           name: form.name,
           description: form.description || undefined,
         });
-        setSuccess("Đã cập nhật danh mục.");
+        setSuccess(t("mer.productSeo.categoryUpdated"));
       } else {
         await createCategory(orgId, {
           slug: form.slug,
@@ -637,7 +656,7 @@ const CategoriesView = () => {
           parentId: form.parentId || undefined,
           description: form.description || undefined,
         });
-        setSuccess("Đã tạo danh mục.");
+        setSuccess(t("mer.productSeo.categoryCreated"));
       }
       setEditingId(null);
       setForm({ slug: "", name: "", parentId: "", description: "" });
@@ -657,7 +676,7 @@ const CategoriesView = () => {
         <Col xl={7}>
           <Card>
             <CardBody>
-              <h5 className="card-title mb-3">Cây danh mục storefront</h5>
+              <h5 className="card-title mb-3">{t("mer.productSeo.storefrontCategoryTree")}</h5>
               {!tree ? (
                 <Spinner size="sm" />
               ) : (
@@ -665,9 +684,9 @@ const CategoriesView = () => {
                   <Table className="align-middle mb-0" hover>
                     <thead>
                       <tr>
-                        <th>Danh mục</th>
+                        <th>{t("mer.productSeo.category")}</th>
                         <th>Slug</th>
-                        <th>Mô tả</th>
+                        <th>{t("mer.productSeo.description")}</th>
                         <th style={{ width: 130 }}></th>
                       </tr>
                     </thead>
@@ -691,7 +710,7 @@ const CategoriesView = () => {
                             setError(null);
                             try {
                               await deleteCategory(orgId!, node.category.id);
-                              setSuccess(`Đã xoá danh mục ${node.category.name}.`);
+                              setSuccess(t("mer.productSeo.deletedCategoryValue", { v0: node.category.name }));
                               await load();
                             } catch (e) {
                               setError(errText(e));
@@ -704,7 +723,8 @@ const CategoriesView = () => {
                       {tree.length === 0 && (
                         <tr>
                           <td colSpan={4} className="text-muted">
-                            Chưa có danh mục nào.
+                            
+                            {t("mer.productSeo.noCategoriesYet")}
                           </td>
                         </tr>
                       )}
@@ -713,8 +733,8 @@ const CategoriesView = () => {
                 </div>
               )}
               <p className="text-muted fs-12 mt-3 mb-0">
-                Danh mục ở đây là cây SEO của storefront (slug riêng cho URL
-                công khai), khác với danh mục vận hành trong catalog.
+                
+                {t("mer.productSeo.categoriesHereAreTheStorefrontSeoTree")}
               </p>
             </CardBody>
           </Card>
@@ -723,10 +743,10 @@ const CategoriesView = () => {
           <Card>
             <CardBody>
               <h5 className="card-title mb-3">
-                {editingId ? "Sửa danh mục" : "Tạo danh mục"}
+                {editingId ? t("mer.productSeo.editCategory") : t("mer.productSeo.createCategory")}
               </h5>
               <FormGroup>
-                <Label>Tên danh mục</Label>
+                <Label>{t("mer.productSeo.categoryName")}</Label>
                 <Input
                   value={form.name}
                   onChange={e => setForm({ ...form, name: e.target.value })}
@@ -742,13 +762,13 @@ const CategoriesView = () => {
               </FormGroup>
               {!editingId && (
                 <FormGroup>
-                  <Label>Danh mục cha</Label>
+                  <Label>{t("mer.productSeo.parentCategory")}</Label>
                   <Input
                     type="select"
                     value={form.parentId}
                     onChange={e => setForm({ ...form, parentId: e.target.value })}
                   >
-                    <option value="">— Danh mục gốc —</option>
+                    <option value="">{t("mer.productSeo.rootCategory")}</option>
                     {flat.map(c => (
                       <option key={c.id} value={c.id}>
                         {c.name}
@@ -758,7 +778,7 @@ const CategoriesView = () => {
                 </FormGroup>
               )}
               <FormGroup>
-                <Label>Mô tả</Label>
+                <Label>{t("mer.productSeo.description")}</Label>
                 <Input
                   type="textarea"
                   rows={2}
@@ -768,7 +788,7 @@ const CategoriesView = () => {
               </FormGroup>
               <div className="d-flex gap-1">
                 <Button color="primary" disabled={busy} onClick={() => void submit()}>
-                  {editingId ? "Lưu thay đổi" : "Tạo danh mục"}
+                  {editingId ? t("mer.productSeo.saveChanges") : t("mer.productSeo.createCategory")}
                 </Button>
                 {editingId && (
                   <Button
@@ -779,7 +799,8 @@ const CategoriesView = () => {
                       setForm({ slug: "", name: "", parentId: "", description: "" });
                     }}
                   >
-                    Huỷ sửa
+                    
+                    {t("mer.productSeo.cancelEditing")}
                   </Button>
                 )}
               </div>
@@ -792,6 +813,7 @@ const CategoriesView = () => {
 };
 
 const TagsView = () => {
+  const { t } = useTranslation();
   const orgId = useOrgId(productSeoOrgId);
   const [page, setPage] = useState<PageResult<SeoTag> | null>(null);
   const [pageNum, setPageNum] = useState(1);
@@ -850,14 +872,14 @@ const TagsView = () => {
                         <tr>
                           <th>Tag</th>
                           <th>Slug</th>
-                          <th style={{ width: 220 }}>Thao tác</th>
+                          <th style={{ width: 220 }}>{t("mer.productSeo.action")}</th>
                         </tr>
                       </thead>
                       <tbody>
-                        {page.items.map(t => (
-                          <tr key={t.id}>
-                            <td className="fw-medium">{t.name}</td>
-                            <td className="font-monospace fs-12">{t.slug}</td>
+                        {page.items.map(entry => (
+                          <tr key={entry.id}>
+                            <td className="fw-medium">{entry.name}</td>
+                            <td className="font-monospace fs-12">{entry.slug}</td>
                             <td>
                               <div className="d-flex gap-1">
                                 <Button
@@ -868,7 +890,7 @@ const TagsView = () => {
                                   onClick={async () => {
                                     setBusy(true);
                                     try {
-                                      setOverview(await getTagOverview(orgId!, t.id));
+                                      setOverview(await getTagOverview(orgId!, entry.id));
                                     } catch (e) {
                                       setError(errText(e));
                                     } finally {
@@ -876,7 +898,8 @@ const TagsView = () => {
                                     }
                                   }}
                                 >
-                                  Tổng quan
+                                  
+                                  {t("mer.productSeo.overview")}
                                 </Button>
                                 <Button
                                   size="sm"
@@ -884,15 +907,16 @@ const TagsView = () => {
                                   outline
                                   disabled={busy}
                                   onClick={() => {
-                                    setEditingId(t.id);
+                                    setEditingId(entry.id);
                                     setForm({
-                                      slug: t.slug,
-                                      name: t.name,
-                                      description: t.description ?? "",
+                                      slug: entry.slug,
+                                      name: entry.name,
+                                      description: entry.description ?? "",
                                     });
                                   }}
                                 >
-                                  Sửa
+                                  
+                                  {t("mer.productSeo.edit")}
                                 </Button>
                                 <Button
                                   size="sm"
@@ -901,12 +925,13 @@ const TagsView = () => {
                                   disabled={busy}
                                   onClick={() =>
                                     void act(
-                                      () => deleteTag(orgId!, t.id),
-                                      `Đã xoá tag ${t.name}.`
+                                      () => deleteTag(orgId!, entry.id),
+                                      t("mer.productSeo.deletedTagValue", { v0: entry.name })
                                     )
                                   }
                                 >
-                                  Xoá
+                                  
+                                  {t("mer.productSeo.delete")}
                                 </Button>
                               </div>
                             </td>
@@ -915,7 +940,8 @@ const TagsView = () => {
                         {page.items.length === 0 && (
                           <tr>
                             <td colSpan={3} className="text-muted">
-                              Chưa có tag nào.
+                              
+                              {t("mer.productSeo.noTagsYet")}
                             </td>
                           </tr>
                         )}
@@ -928,10 +954,10 @@ const TagsView = () => {
               {overview && (
                 <Alert color={overview.indexable ? "success" : "warning"} className="mt-3 py-2">
                   Tag <strong>{overview.tag.name}</strong>:{" "}
-                  {overview.publishedProductCount} sản phẩm đã xuất bản —{" "}
+                  {overview.publishedProductCount}  {t("mer.productSeo.publishedProducts")}{" "}
                   {overview.indexable
-                    ? "đủ ngưỡng index (≥ 3 sản phẩm), trang tag được index."
-                    : "chưa đủ ngưỡng index (cần ≥ 3 sản phẩm) — trang tag đang noindex để tránh nội dung mỏng."}
+                    ? t("mer.productSeo.meetsTheIndexThreshold3ProductsThe")
+                    : t("mer.productSeo.belowTheIndexThresholdNeeds3Products")}
                 </Alert>
               )}
             </CardBody>
@@ -940,9 +966,9 @@ const TagsView = () => {
         <Col xl={5}>
           <Card>
             <CardBody>
-              <h5 className="card-title mb-3">{editingId ? "Sửa tag" : "Tạo tag"}</h5>
+              <h5 className="card-title mb-3">{editingId ? t("mer.productSeo.editTag") : t("mer.productSeo.createTag")}</h5>
               <FormGroup>
-                <Label>Tên tag</Label>
+                <Label>{t("mer.productSeo.tagName")}</Label>
                 <Input
                   value={form.name}
                   onChange={e => setForm({ ...form, name: e.target.value })}
@@ -957,7 +983,7 @@ const TagsView = () => {
                 />
               </FormGroup>
               <FormGroup>
-                <Label>Mô tả</Label>
+                <Label>{t("mer.productSeo.description")}</Label>
                 <Input
                   type="textarea"
                   rows={2}
@@ -982,11 +1008,11 @@ const TagsView = () => {
                               name: form.name,
                               description: form.description || undefined,
                             }).then(() => undefined),
-                      editingId ? "Đã cập nhật tag." : "Đã tạo tag."
+                      editingId ? t("mer.productSeo.tagUpdated") : t("mer.productSeo.tagCreated")
                     )
                   }
                 >
-                  {editingId ? "Lưu thay đổi" : "Tạo tag"}
+                  {editingId ? t("mer.productSeo.saveChanges") : t("mer.productSeo.createTag")}
                 </Button>
                 {editingId && (
                   <Button
@@ -997,7 +1023,8 @@ const TagsView = () => {
                       setForm({ slug: "", name: "", description: "" });
                     }}
                   >
-                    Huỷ sửa
+                    
+                    {t("mer.productSeo.cancelEditing")}
                   </Button>
                 )}
               </div>
@@ -1010,6 +1037,7 @@ const TagsView = () => {
 };
 
 const StorefrontsView = () => {
+  const { t } = useTranslation();
   const orgId = useOrgId(productSeoOrgId);
   const [storefronts, setStorefronts] = useState<StorefrontConfig[] | null>(null);
   const [detail, setDetail] = useState<StorefrontConfig | null>(null);
@@ -1046,7 +1074,7 @@ const StorefrontsView = () => {
         <Col xl={7}>
           <Card>
             <CardBody>
-              <h5 className="card-title mb-3">Storefront đã cấu hình</h5>
+              <h5 className="card-title mb-3">{t("mer.productSeo.configuredStorefronts")}</h5>
               {!storefronts ? (
                 <Spinner size="sm" />
               ) : (
@@ -1055,9 +1083,9 @@ const StorefrontsView = () => {
                     <thead>
                       <tr>
                         <th>Slug</th>
-                        <th>Tên</th>
+                        <th>{t("mer.productSeo.name")}</th>
                         <th>Base URL</th>
-                        <th>Ngôn ngữ</th>
+                        <th>{t("mer.productSeo.language")}</th>
                         <th></th>
                       </tr>
                     </thead>
@@ -1068,7 +1096,7 @@ const StorefrontsView = () => {
                           <td>{s.name}</td>
                           <td className="fs-12">{s.baseUrl}</td>
                           <td>
-                            {s.defaultLocale} (mặc định) · {s.locales.join(", ")}
+                            {s.defaultLocale}  {t("mer.productSeo.default")} {s.locales.join(", ")}
                           </td>
                           <td>
                             <Button
@@ -1087,7 +1115,8 @@ const StorefrontsView = () => {
                                 }
                               }}
                             >
-                              Chi tiết
+                              
+                              {t("mer.productSeo.details")}
                             </Button>
                           </td>
                         </tr>
@@ -1095,7 +1124,8 @@ const StorefrontsView = () => {
                       {storefronts.length === 0 && (
                         <tr>
                           <td colSpan={5} className="text-muted">
-                            Chưa có storefront nào.
+                            
+                            {t("mer.productSeo.noStorefrontsYet")}
                           </td>
                         </tr>
                       )}
@@ -1107,9 +1137,9 @@ const StorefrontsView = () => {
                 <div className="border rounded p-3 mt-3 fs-13">
                   <strong>{detail.name}</strong> — {detail.baseUrl}
                   <div className="text-muted">
-                    API công khai: {detail.publicApiUrl ?? "(dùng chung base URL)"} ·
-                    Ngôn ngữ mặc định {detail.defaultLocale} · Hỗ trợ{" "}
-                    {detail.locales.join(", ")} (hreflang sinh theo danh sách này)
+                    
+                    {t("mer.productSeo.publicApi")} {detail.publicApiUrl ?? t("mer.productSeo.sharedBaseUrl")}  {t("mer.productSeo.defaultLanguage")} {detail.defaultLocale}  {t("mer.productSeo.supported")}{" "}
+                    {detail.locales.join(", ")}  {t("mer.productSeo.hreflangIsGeneratedFromThisList")}
                   </div>
                 </div>
               )}
@@ -1119,7 +1149,7 @@ const StorefrontsView = () => {
         <Col xl={5}>
           <Card>
             <CardBody>
-              <h5 className="card-title mb-3">Tạo storefront</h5>
+              <h5 className="card-title mb-3">{t("mer.productSeo.createStorefront")}</h5>
               <FormGroup>
                 <Label>Slug storefront</Label>
                 <Input
@@ -1129,7 +1159,7 @@ const StorefrontsView = () => {
                 />
               </FormGroup>
               <FormGroup>
-                <Label>Tên hiển thị</Label>
+                <Label>{t("mer.productSeo.displayName")}</Label>
                 <Input
                   value={form.name}
                   onChange={e => setForm({ ...form, name: e.target.value })}
@@ -1146,7 +1176,7 @@ const StorefrontsView = () => {
               <Row>
                 <Col md={6}>
                   <FormGroup>
-                    <Label>Ngôn ngữ mặc định</Label>
+                    <Label>{t("mer.productSeo.defaultLanguageafac")}</Label>
                     <Input
                       value={form.defaultLocale}
                       onChange={e => setForm({ ...form, defaultLocale: e.target.value })}
@@ -1155,7 +1185,7 @@ const StorefrontsView = () => {
                 </Col>
                 <Col md={6}>
                   <FormGroup>
-                    <Label>Ngôn ngữ hỗ trợ (dấu phẩy)</Label>
+                    <Label>{t("mer.productSeo.supportedLanguagesCommaSeparated")}</Label>
                     <Input
                       value={form.locales}
                       onChange={e => setForm({ ...form, locales: e.target.value })}
@@ -1181,7 +1211,7 @@ const StorefrontsView = () => {
                         .map(l => l.trim())
                         .filter(Boolean),
                     });
-                    setSuccess("Đã tạo storefront.");
+                    setSuccess(t("mer.productSeo.storefrontCreated"));
                     await load();
                   } catch (e) {
                     setError(errText(e));
@@ -1190,10 +1220,12 @@ const StorefrontsView = () => {
                   }
                 }}
               >
-                Tạo storefront
+                
+                {t("mer.productSeo.createStorefront")}
               </Button>
               <p className="text-muted fs-12 mt-3 mb-0">
-                Mã cửa hàng là khoá của mọi địa chỉ công khai của cửa hàng.
+                
+                {t("mer.productSeo.theStoreCodeIsTheKeyOf")}
               </p>
             </CardBody>
           </Card>
@@ -1206,15 +1238,15 @@ const StorefrontsView = () => {
 const RawBlock = ({ response }: { response: PublicResponse }) => (
   <React.Fragment>
     <p className="fs-12 text-muted mb-1">
-      HTTP {response.status} · {response.contentType || "không rõ content-type"} ·{" "}
-      {response.text.length} ký tự
+      HTTP {response.status} · {response.contentType || t("mer.productSeo.unknownContentType")} ·{" "}
+      {response.text.length}  {t("mer.productSeo.characters")}
     </p>
     <pre
       className="bg-light p-2 fs-11"
       style={{ maxHeight: 320, overflow: "auto", whiteSpace: "pre-wrap" }}
     >
       {response.text.slice(0, 4000)}
-      {response.text.length > 4000 ? "\n… (đã cắt bớt)" : ""}
+      {response.text.length > 4000 ? t("mer.productSeo.truncated") : ""}
     </pre>
   </React.Fragment>
 );
@@ -1261,6 +1293,7 @@ const MetadataBlock = ({
 
 
 const BrandsView = () => {
+  const { t } = useTranslation();
   const orgId = useOrgId(productSeoOrgId);
   const [brands, setBrands] = useState<BrandLanding[] | null>(null);
   const [warnings, setWarnings] = useState<string[]>([]);
@@ -1312,7 +1345,7 @@ const BrandsView = () => {
       {success && <SuccessNotice message={success} />}
       {warnings.length > 0 && (
         <Alert color="warning" className="py-2">
-          <strong>Cảnh báo từ backend:</strong>
+          <strong>{t("mer.productSeo.backendWarnings")}</strong>
           <ul className="mb-0 mt-1">
             {warnings.map((w, i) => (
               <li key={i}>{w}</li>
@@ -1324,7 +1357,7 @@ const BrandsView = () => {
         <Col xl={7}>
           <Card>
             <CardBody>
-              <h5 className="card-title mb-3">Trang thương hiệu (landing)</h5>
+              <h5 className="card-title mb-3">{t("mer.productSeo.brandPagesLanding")}</h5>
               {!brands ? (
                 <Spinner size="sm" />
               ) : (
@@ -1332,10 +1365,10 @@ const BrandsView = () => {
                   <Table className="align-middle mb-0" hover>
                     <thead>
                       <tr>
-                        <th>Thương hiệu</th>
+                        <th>{t("mer.productSeo.branding")}</th>
                         <th>Slug</th>
                         <th>SEO title</th>
-                        <th>Trạng thái</th>
+                        <th>{t("mer.productSeo.status")}</th>
                         <th style={{ width: 90 }}></th>
                       </tr>
                     </thead>
@@ -1345,15 +1378,15 @@ const BrandsView = () => {
                           <td>
                             <span className="fw-medium">{b.brand}</span>
                             <div className="text-muted fs-11">
-                              {b.featuredProductIds.length} sản phẩm nổi bật ·
-                              cập nhật {fmtTime(b.updatedAt)}
+                              {b.featuredProductIds.length}  {t("mer.productSeo.featuredProductsUpdated")} {fmtTime(b.updatedAt)}
                             </div>
                           </td>
                           <td className="font-monospace fs-12">{b.slug}</td>
                           <td className="fs-12">
                             {b.seoTitle ?? (
                               <span className="text-muted">
-                                (mặc định: {b.brand} chính hãng)
+                                
+                                {t("mer.productSeo.default55f9")} {b.brand}  {t("mer.productSeo.genuine")}
                               </span>
                             )}
                           </td>
@@ -1361,7 +1394,7 @@ const BrandsView = () => {
                             <Badge
                               color={b.status === "published" ? "success" : "secondary"}
                             >
-                              {b.status === "published" ? "Đã xuất bản" : "Nháp"}
+                              {b.status === "published" ? t("mer.productSeo.published") : t("mer.productSeo.draft")}
                             </Badge>
                           </td>
                           <td>
@@ -1372,7 +1405,8 @@ const BrandsView = () => {
                               disabled={busy}
                               onClick={() => edit(b)}
                             >
-                              Sửa
+                              
+                              {t("mer.productSeo.edit")}
                             </Button>
                           </td>
                         </tr>
@@ -1380,7 +1414,8 @@ const BrandsView = () => {
                       {brands.length === 0 && (
                         <tr>
                           <td colSpan={5} className="text-muted">
-                            Chưa có trang thương hiệu nào.
+                            
+                            {t("mer.productSeo.noBrandPagesYet")}
                           </td>
                         </tr>
                       )}
@@ -1389,12 +1424,9 @@ const BrandsView = () => {
                 </div>
               )}
               <p className="text-muted fs-12 mt-3 mb-0">
-                Trang thương hiệu sống tại{" "}
-                <span className="font-monospace">/brands/&lt;slug&gt;</span> với
-                mẫu title riêng («Brand chính hãng») để không tranh canonical
-                với trang danh mục. Backend cảnh báo khi title trùng trang danh
-                mục hoặc khi chưa có sản phẩm đã xuất bản nào của hãng. Xem bản
-                công khai ở mục "Storefront công khai" (loại trang: Thương hiệu).
+                
+                {t("mer.productSeo.brandPagesLiveAt")}{" "}
+                <span className="font-monospace">/brands/&lt;slug&gt;</span>  {t("mer.productSeo.withTheirOwnTitleTemplateGenuineBrand")}
               </p>
             </CardBody>
           </Card>
@@ -1402,9 +1434,9 @@ const BrandsView = () => {
         <Col xl={5}>
           <Card>
             <CardBody>
-              <h5 className="card-title mb-3">Tạo / cập nhật trang thương hiệu</h5>
+              <h5 className="card-title mb-3">{t("mer.productSeo.createUpdateBrandPage")}</h5>
               <FormGroup>
-                <Label>Tên thương hiệu (khớp trường brand của sản phẩm)</Label>
+                <Label>{t("mer.productSeo.brandNameMatchesTheProductBrandField")}</Label>
                 <Input
                   value={form.brand}
                   onChange={e => setForm({ ...form, brand: e.target.value })}
@@ -1412,7 +1444,7 @@ const BrandsView = () => {
                 />
               </FormGroup>
               <FormGroup>
-                <Label>Slug (để trống = tự suy từ tên hãng)</Label>
+                <Label>{t("mer.productSeo.slugEmptyDerivedFromTheBrandName")}</Label>
                 <Input
                   value={form.slug}
                   onChange={e => setForm({ ...form, slug: e.target.value })}
@@ -1427,7 +1459,7 @@ const BrandsView = () => {
                 />
               </FormGroup>
               <FormGroup>
-                <Label>Giới thiệu hãng</Label>
+                <Label>{t("mer.productSeo.brandIntroduction")}</Label>
                 <Input
                   type="textarea"
                   rows={3}
@@ -1452,15 +1484,15 @@ const BrandsView = () => {
                 />
               </FormGroup>
               <FormGroup>
-                <Label>ID sản phẩm nổi bật (cách nhau dấu phẩy)</Label>
+                <Label>{t("mer.productSeo.featuredProductIdsCommaSeparated")}</Label>
                 <Input
                   value={form.featured}
                   onChange={e => setForm({ ...form, featured: e.target.value })}
-                  placeholder="ID các sản phẩm đã xuất bản"
+                  placeholder={t("mer.productSeo.idsOfPublishedProducts")}
                 />
               </FormGroup>
               <FormGroup>
-                <Label>Trạng thái</Label>
+                <Label>{t("mer.productSeo.status")}</Label>
                 <Input
                   type="select"
                   value={form.status}
@@ -1471,8 +1503,8 @@ const BrandsView = () => {
                     })
                   }
                 >
-                  <option value="draft">Nháp</option>
-                  <option value="published">Đã xuất bản</option>
+                  <option value="draft">{t("mer.productSeo.draft")}</option>
+                  <option value="published">{t("mer.productSeo.published")}</option>
                 </Input>
               </FormGroup>
               <Button
@@ -1499,7 +1531,7 @@ const BrandsView = () => {
                     });
                     setWarnings(res.warnings);
                     setSuccess(
-                      `Đã lưu trang thương hiệu ${res.landing.brand} (/${res.landing.slug}).`
+                      t("mer.productSeo.brandPageSavedValueValue", { v0: res.landing.brand, v1: res.landing.slug })
                     );
                     await load();
                   } catch (e) {
@@ -1509,7 +1541,8 @@ const BrandsView = () => {
                   }
                 }}
               >
-                Lưu trang thương hiệu
+                
+                {t("mer.productSeo.saveBrandPage")}
               </Button>
             </CardBody>
           </Card>
@@ -1520,6 +1553,7 @@ const BrandsView = () => {
 };
 
 const TradeInView = () => {
+  const { t } = useTranslation();
   const orgId = useOrgId(productSeoOrgId);
   const [loaded, setLoaded] = useState(false);
   const [configured, setConfigured] = useState(false);
@@ -1583,23 +1617,23 @@ const TradeInView = () => {
           <Col xl={7}>
             <Card>
               <CardBody>
-                <h5 className="card-title mb-3">Trang thu cũ đổi mới (landing)</h5>
+                <h5 className="card-title mb-3">{t("mer.productSeo.tradeInPageLanding")}</h5>
                 {!configured && (
                   <Alert color="warning" className="py-2">
-                    Tenant chưa cấu hình trang thu cũ — trang công khai{" "}
-                    <span className="font-monospace">/trade-in</span> đang trả
-                    404. Điền form và lưu để tạo cấu hình.
+                    
+                    {t("mer.productSeo.theTenantHasNotConfiguredATrade")}{" "}
+                    <span className="font-monospace">/trade-in</span>  {t("mer.productSeo.returns404FillInTheFormAnd")}
                   </Alert>
                 )}
                 <FormGroup>
-                  <Label>Tiêu đề trang</Label>
+                  <Label>{t("mer.productSeo.pageTitle")}</Label>
                   <Input
                     value={form.title}
                     onChange={e => setForm({ ...form, title: e.target.value })}
                   />
                 </FormGroup>
                 <FormGroup>
-                  <Label>Mô tả (meta description)</Label>
+                  <Label>{t("mer.productSeo.descriptionMetaDescription")}</Label>
                   <Input
                     type="textarea"
                     rows={2}
@@ -1608,7 +1642,7 @@ const TradeInView = () => {
                   />
                 </FormGroup>
                 <FormGroup>
-                  <Label>Giới thiệu dịch vụ</Label>
+                  <Label>{t("mer.productSeo.serviceIntroduction")}</Label>
                   <Input
                     type="textarea"
                     rows={3}
@@ -1619,7 +1653,7 @@ const TradeInView = () => {
                 <Row>
                   <Col md={6}>
                     <FormGroup>
-                      <Label>Đường dẫn CTA (luồng thu cũ)</Label>
+                      <Label>{t("mer.productSeo.ctaPathTradeInFlow")}</Label>
                       <Input
                         value={form.ctaPath}
                         onChange={e => setForm({ ...form, ctaPath: e.target.value })}
@@ -1628,7 +1662,7 @@ const TradeInView = () => {
                   </Col>
                   <Col md={6}>
                     <FormGroup>
-                      <Label>Đường dẫn danh mục máy cũ</Label>
+                      <Label>{t("mer.productSeo.usedDeviceCategoryPath")}</Label>
                       <Input
                         value={form.usedCategoryPath}
                         onChange={e =>
@@ -1640,7 +1674,7 @@ const TradeInView = () => {
                   </Col>
                 </Row>
                 <FormGroup>
-                  <Label>Trạng thái</Label>
+                  <Label>{t("mer.productSeo.status")}</Label>
                   <Input
                     type="select"
                     value={form.status}
@@ -1651,8 +1685,8 @@ const TradeInView = () => {
                       })
                     }
                   >
-                    <option value="draft">Nháp</option>
-                    <option value="published">Đã xuất bản</option>
+                    <option value="draft">{t("mer.productSeo.draft")}</option>
+                    <option value="published">{t("mer.productSeo.published")}</option>
                   </Input>
                 </FormGroup>
                 <Button
@@ -1678,7 +1712,7 @@ const TradeInView = () => {
                           })),
                         status: form.status,
                       });
-                      setSuccess("Đã lưu cấu hình trang thu cũ.");
+                      setSuccess(t("mer.productSeo.tradeInPageConfigurationSaved"));
                       await load();
                     } catch (e) {
                       setError(errText(e));
@@ -1687,13 +1721,12 @@ const TradeInView = () => {
                     }
                   }}
                 >
-                  Lưu cấu hình
+                  
+                  {t("mer.productSeo.saveConfiguration")}
                 </Button>
                 <p className="text-muted fs-12 mt-3 mb-0">
-                  Hệ số thu theo tình trạng do module thu cũ công bố (A 85% · B
-                  70% · C 50% · D 30% của giá tham chiếu) — bảng giá công khai
-                  sinh từ chính các dòng giá này, xem ở mục "Storefront công
-                  khai" (loại trang: Thu cũ).
+                  
+                  {t("mer.productSeo.tradeInRatesByConditionArePublished")}
                 </p>
               </CardBody>
             </Card>
@@ -1701,14 +1734,14 @@ const TradeInView = () => {
           <Col xl={5}>
             <Card>
               <CardBody>
-                <h5 className="card-title mb-3">Bảng giá tham chiếu</h5>
+                <h5 className="card-title mb-3">{t("mer.productSeo.referencePriceTable")}</h5>
                 <div className="table-responsive">
                   <Table className="align-middle mb-0">
                     <thead>
                       <tr>
-                        <th>Dòng máy</th>
-                        <th>Giá tham chiếu</th>
-                        <th>Tiền tệ</th>
+                        <th>{t("mer.productSeo.deviceModel")}</th>
+                        <th>{t("mer.productSeo.referencePrice")}</th>
+                        <th>{t("mer.productSeo.currency")}</th>
                         <th></th>
                       </tr>
                     </thead>
@@ -1765,7 +1798,8 @@ const TradeInView = () => {
                               outline
                               onClick={() => setRows(rows.filter((_, j) => j !== i))}
                             >
-                              Xoá
+                              
+                              {t("mer.productSeo.delete")}
                             </Button>
                           </td>
                         </tr>
@@ -1785,12 +1819,12 @@ const TradeInView = () => {
                     ])
                   }
                 >
-                  Thêm dòng máy
+                  
+                  {t("mer.productSeo.addDeviceModel")}
                 </Button>
                 {rows.some(r => Number(r.referencePrice) > 0) && (
                   <div className="mt-3 fs-12">
-                    <strong>Xem trước giá thu theo hạng</strong> (tính tại trình
-                    duyệt từ hệ số A {TRADE_IN_GRADE_FACTORS.A} · B{" "}
+                    <strong>{t("mer.productSeo.previewTradeInPricesByGrade")}</strong>  {t("mer.productSeo.calculatedInTheBrowserFromRateA")} {TRADE_IN_GRADE_FACTORS.A} · B{" "}
                     {TRADE_IN_GRADE_FACTORS.B} · C {TRADE_IN_GRADE_FACTORS.C} · D{" "}
                     {TRADE_IN_GRADE_FACTORS.D}):
                     <ul className="mb-0 mt-1">
@@ -1820,6 +1854,7 @@ const TradeInView = () => {
 };
 
 const PublicSurfaceView = () => {
+  const { t } = useTranslation();
   const [storefront, setStorefront] = useState("cua-hang-chinh");
   const [slug, setSlug] = useState("dien-thoai-xiaomi-14");
   const [kind, setKind] = useState<
@@ -1863,13 +1898,12 @@ const PublicSurfaceView = () => {
     <React.Fragment>
       {error && <ErrorNotice error={error} />}
       <Alert color="info">
-        Đây là bề mặt <strong>công khai</strong> mà Google và khách hàng thực
-        sự nhận được (dữ liệu cấu trúc, sitemap và feed sản phẩm). Trạng
-        thái hiển thị ở đây là trạng thái thật của trang công khai.
+        
+        {t("mer.productSeo.thisIsThe")} <strong>{t("mer.productSeo.public")}</strong>  {t("mer.productSeo.surfaceThatGoogleAndCustomersActuallyReceive")}
       </Alert>
       <Card>
         <CardBody>
-          <h5 className="card-title mb-3">Kiểm tra trang công khai (metadata + JSON-LD)</h5>
+          <h5 className="card-title mb-3">{t("mer.productSeo.checkPublicPageMetadataJsonLd")}</h5>
           <Row className="align-items-end">
             <Col md={3}>
               <FormGroup>
@@ -1882,17 +1916,17 @@ const PublicSurfaceView = () => {
             </Col>
             <Col md={3}>
               <FormGroup>
-                <Label>Loại trang</Label>
+                <Label>{t("mer.productSeo.pageType")}</Label>
                 <Input
                   type="select"
                   value={kind}
                   onChange={e => setKind(e.target.value as typeof kind)}
                 >
-                  <option value="product">Sản phẩm</option>
-                  <option value="category">Danh mục</option>
+                  <option value="product">{t("mer.productSeo.product")}</option>
+                  <option value="category">{t("mer.productSeo.category")}</option>
                   <option value="tag">Tag</option>
-                  <option value="brand">Thương hiệu</option>
-                  <option value="tradein">Thu cũ (không cần slug)</option>
+                  <option value="brand">{t("mer.productSeo.branding")}</option>
+                  <option value="tradein">{t("mer.productSeo.tradeInNoSlugNeeded")}</option>
                 </Input>
               </FormGroup>
             </Col>
@@ -1941,7 +1975,8 @@ const PublicSurfaceView = () => {
                   })
                 }
               >
-                Kiểm tra
+                
+                {t("mer.productSeo.validate")}
               </Button>
             </Col>
           </Row>
@@ -1949,9 +1984,11 @@ const PublicSurfaceView = () => {
             <React.Fragment>
               {pageResult.redirect ? (
                 <Alert color="warning" className="py-2">
-                  Slug này trả về redirect {pageResult.redirect.status} →{" "}
+                  
+                  {t("mer.productSeo.thisSlugReturnsARedirect")} {pageResult.redirect.status} →{" "}
                   <span className="font-monospace">{pageResult.redirect.to}</span>{" "}
-                  (slug cũ đã được đổi tên — redirect 301 đang hoạt động đúng).
+                  
+                  {t("mer.productSeo.theOldSlugWasRenamedThe301")}
                 </Alert>
               ) : pageResult.page ? (
                 <React.Fragment>
@@ -1961,7 +1998,8 @@ const PublicSurfaceView = () => {
                       <React.Fragment>
                         <h6 className="mt-3">
                           JSON-LD ({(pageResult.page as PublicProductPage).jsonLd.length}{" "}
-                          khối)
+                          
+                          {t("mer.productSeo.blocks")}
                         </h6>
                         <pre
                           className="bg-light p-2 fs-11"
@@ -1978,8 +2016,7 @@ const PublicSurfaceView = () => {
                 </React.Fragment>
               ) : (
                 <Alert color="danger" className="py-2">
-                  HTTP {pageResult.status} — không lấy được trang (slug không tồn
-                  tại hoặc chưa xuất bản).
+                  HTTP {pageResult.status}  {t("mer.productSeo.couldNotFetchThePageSlugDoes")}
                 </Alert>
               )}
             </React.Fragment>
@@ -1989,14 +2026,15 @@ const PublicSurfaceView = () => {
               <React.Fragment>
                 <MetadataBlock page={brandPage} />
                 <p className="fs-13 mt-2 mb-1">
-                  Trang thương hiệu <strong>{brandPage.landing.brand}</strong>:{" "}
-                  {brandPage.products.length} sản phẩm đã xuất bản ·{" "}
-                  {brandPage.featuredProducts.length} sản phẩm nổi bật ·{" "}
-                  {brandPage.relatedCategories.length} danh mục liên quan.
+                  
+                  {t("mer.productSeo.brandPage")} <strong>{brandPage.landing.brand}</strong>:{" "}
+                  {brandPage.products.length}  {t("mer.productSeo.publishedProducts8204")}{" "}
+                  {brandPage.featuredProducts.length}  {t("mer.productSeo.featuredProducts")}{" "}
+                  {brandPage.relatedCategories.length}  {t("mer.productSeo.relatedCategories")}
                 </p>
                 {brandPage.jsonLd?.length > 0 && (
                   <React.Fragment>
-                    <h6 className="mt-3">JSON-LD ({brandPage.jsonLd.length} khối)</h6>
+                    <h6 className="mt-3">JSON-LD ({brandPage.jsonLd.length}  {t("mer.productSeo.blocks")}</h6>
                     <pre
                       className="bg-light p-2 fs-11"
                       style={{ maxHeight: 300, overflow: "auto" }}
@@ -2008,8 +2046,7 @@ const PublicSurfaceView = () => {
               </React.Fragment>
             ) : brandStatus !== null ? (
               <Alert color="danger" className="py-2">
-                HTTP {brandStatus} — không lấy được trang thương hiệu (slug
-                không tồn tại hoặc trang đang ở trạng thái nháp).
+                HTTP {brandStatus}  {t("mer.productSeo.couldNotFetchTheBrandPageSlug")}
               </Alert>
             ) : null)}
           {kind === "tradein" &&
@@ -2020,14 +2057,14 @@ const PublicSurfaceView = () => {
                   CTA:{" "}
                   <span className="font-monospace">{tradeInPage.cta.url}</span>
                   {tradeInPage.usedCategoryUrl &&
-                    ` · Danh mục máy cũ: ${tradeInPage.usedCategoryUrl}`}
+                    t("mer.productSeo.usedDeviceCategoryValue", { v0: tradeInPage.usedCategoryUrl })}
                 </p>
                 <div className="table-responsive mt-2">
                   <Table className="align-middle mb-0" hover size="sm">
                     <thead>
                       <tr>
-                        <th>Dòng máy</th>
-                        <th>Giá tham chiếu</th>
+                        <th>{t("mer.productSeo.deviceModel")}</th>
+                        <th>{t("mer.productSeo.referencePrice")}</th>
                         <th>A</th>
                         <th>B</th>
                         <th>C</th>
@@ -2048,7 +2085,8 @@ const PublicSurfaceView = () => {
                       {tradeInPage.priceTable.length === 0 && (
                         <tr>
                           <td colSpan={6} className="text-muted">
-                            Chưa có dòng giá nào trong cấu hình.
+                            
+                            {t("mer.productSeo.noPriceRowsInTheConfigurationYet")}
                           </td>
                         </tr>
                       )}
@@ -2058,7 +2096,7 @@ const PublicSurfaceView = () => {
                 {tradeInPage.jsonLd?.length > 0 && (
                   <React.Fragment>
                     <h6 className="mt-3">
-                      JSON-LD ({tradeInPage.jsonLd.length} khối)
+                      JSON-LD ({tradeInPage.jsonLd.length}  {t("mer.productSeo.blocks")}
                     </h6>
                     <pre
                       className="bg-light p-2 fs-11"
@@ -2071,8 +2109,7 @@ const PublicSurfaceView = () => {
               </React.Fragment>
             ) : tradeInStatus !== null ? (
               <Alert color="danger" className="py-2">
-                HTTP {tradeInStatus} — trang thu cũ chưa được cấu hình hoặc
-                đang ở trạng thái nháp.
+                HTTP {tradeInStatus}  {t("mer.productSeo.theTradeInPageIsNotConfigured")}
               </Alert>
             ) : null)}
         </CardBody>
@@ -2091,13 +2128,14 @@ const PublicSurfaceView = () => {
                     void run(async () => setSitemap(await fetchSitemapIndex(storefront)))
                   }
                 >
-                  Tải sitemap index
+                  
+                  {t("mer.productSeo.loadSitemapIndex")}
                 </Button>
               </div>
               {sitemap && <RawBlock response={sitemap} />}
               <div className="d-flex gap-2 mt-2">
                 <Input
-                  placeholder="Tên file con, vd: sitemap-products-1.xml"
+                  placeholder={t("mer.productSeo.childFileNameEGSitemapProducts")}
                   value={sitemapFile}
                   onChange={e => setSitemapFile(e.target.value)}
                 />
@@ -2111,7 +2149,8 @@ const PublicSurfaceView = () => {
                     )
                   }
                 >
-                  Tải file
+                  
+                  {t("mer.productSeo.loadFile")}
                 </Button>
               </div>
               {sitemapFileRes && (
@@ -2133,7 +2172,8 @@ const PublicSurfaceView = () => {
                     void run(async () => setRobots(await fetchRobots(storefront)))
                   }
                 >
-                  Tải robots.txt
+                  
+                  {t("mer.productSeo.loadRobotsTxt")}
                 </Button>
               </div>
               {robots && <RawBlock response={robots} />}
@@ -2155,15 +2195,16 @@ const PublicSurfaceView = () => {
                     void run(async () => setFeed(await fetchMerchantFeed(storefront)))
                   }
                 >
-                  Tải feed
+                  
+                  {t("mer.productSeo.loadFeed")}
                 </Button>
               </div>
               {feed && (
                 <React.Fragment>
                   <Alert color={feed.status === 200 ? "success" : "danger"} className="py-2">
-                    HTTP {feed.status} — feed chứa <strong>{feedItemCount}</strong>{" "}
-                    sản phẩm (&lt;item&gt;). Sản phẩm thiếu GTIN/giá/tồn sẽ bị
-                    backend loại khỏi feed và ghi vào báo cáo feed nội bộ.
+                    HTTP {feed.status}  {t("mer.productSeo.feedContains")} <strong>{feedItemCount}</strong>{" "}
+                    
+                    {t("mer.productSeo.productsItemProductsMissingGtinPriceStock")}
                   </Alert>
                   <RawBlock response={feed} />
                 </React.Fragment>
@@ -2177,22 +2218,23 @@ const PublicSurfaceView = () => {
 };
 
 const ProductSeoSection = ({ section }: { section: string }) => {
+  const { t } = useTranslation();
   const titles: Record<string, string> = {
-    products: "Sản phẩm storefront & slug",
-    audit: "Kiểm tra SEO (audit)",
-    categories: "Danh mục storefront",
+    products: t("mer.productSeo.storefrontProductsSlugs"),
+    audit: t("mer.productSeo.seoCheckAudit"),
+    categories: t("mer.productSeo.storefrontCategories"),
     tags: "Tags storefront",
-    storefronts: "Cấu hình storefront",
-    brands: "Trang thương hiệu (landing)",
-    "trade-in": "Trang thu cũ đổi mới (landing)",
-    root: "Storefront công khai (sitemap, feed, JSON-LD)",
+    storefronts: t("mer.productSeo.storefrontConfiguration"),
+    brands: t("mer.productSeo.brandPagesLanding"),
+    "trade-in": t("mer.productSeo.tradeInPageLanding"),
+    root: t("mer.productSeo.publicStorefrontSitemapFeedJsonLd"),
   };
   return (
     <div className="page-content">
       <div className="container-fluid">
         <BreadCrumb
-          title={titles[section] ?? "SEO sản phẩm"}
-          pageTitle="Thương mại · Product SEO"
+          title={titles[section] ?? t("mer.productSeo.productSeo")}
+          pageTitle={t("mer.productSeo.commerceProductSeo")}
         />
         {section === "products" && <ProductsView />}
         {section === "audit" && <AuditView />}

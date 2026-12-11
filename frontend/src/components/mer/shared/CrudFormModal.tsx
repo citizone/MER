@@ -18,12 +18,14 @@ import {
   Spinner,
 } from "reactstrap";
 import { userFacingErrorText } from "@/lib/mer/api";
+import i18n from "i18next";
+import { useTranslation } from "react-i18next";
 
 // ─────────────────────────────────────────────────────────────────────────────
 // WS-D shared create/edit modal, following the Velzon template_admin form
 // modals (apps-crm-contacts / apps-ecommerce-products): labelled fields in
 // a grid, inline validation feedback under each field, and a footer with
-// Hủy / Lưu. Client validation runs before submit; server errors are
+// Cancel / Save. Client validation runs before submit; server errors are
 // shown localized (never raw backend English) and the modal stays open.
 // ─────────────────────────────────────────────────────────────────────────────
 
@@ -54,7 +56,7 @@ export interface CrudField {
   disabled?: boolean;
   pattern?: RegExp;
   patternMessage?: string;
-  /** Extra validation; return a Vietnamese message or null when valid. */
+  /** Extra validation; return a localised message or null when valid. */
   validate?: (value: string, values: CrudFormValues) => string | null;
 }
 
@@ -82,22 +84,34 @@ function validateField(
   const value = typeof raw === "string" ? raw.trim() : "";
   if (field.type === "checkbox") return null;
   if (field.required && value === "") {
-    return `Vui lòng nhập ${field.label.toLowerCase()}.`;
+    return i18n.t("mer.shared.validation.required", {
+      field: field.label.toLowerCase(),
+    });
   }
   if (value !== "") {
     if (field.type === "email" && !EMAIL_RE.test(value)) {
-      return "Địa chỉ email chưa đúng định dạng.";
+      return i18n.t("mer.shared.validation.email");
     }
     if (field.type === "number") {
       const num = Number(value);
-      if (Number.isNaN(num)) return `${field.label} phải là một số.`;
+      if (Number.isNaN(num))
+        return i18n.t("mer.shared.validation.number", { field: field.label });
       if (field.min !== undefined && num < field.min)
-        return `${field.label} không được nhỏ hơn ${field.min}.`;
+        return i18n.t("mer.shared.validation.min", {
+          field: field.label,
+          min: field.min,
+        });
       if (field.max !== undefined && num > field.max)
-        return `${field.label} không được lớn hơn ${field.max}.`;
+        return i18n.t("mer.shared.validation.max", {
+          field: field.label,
+          max: field.max,
+        });
     }
     if (field.pattern && !field.pattern.test(value)) {
-      return field.patternMessage ?? `${field.label} chưa đúng định dạng.`;
+      return (
+        field.patternMessage ??
+        i18n.t("mer.shared.validation.pattern", { field: field.label })
+      );
     }
   }
   return field.validate ? field.validate(value, values) : null;
@@ -108,11 +122,12 @@ export function CrudFormModal({
   title,
   fields,
   initialValues,
-  submitLabel = "Lưu",
+  submitLabel,
   size,
   onClose,
   onSubmit,
 }: CrudFormModalProps) {
+  const { t } = useTranslation();
   const [values, setValues] = useState<CrudFormValues>(initialValues);
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [serverError, setServerError] = useState<string | null>(null);
@@ -160,9 +175,7 @@ export function CrudFormModal({
       await onSubmit(trimmed);
       onClose();
     } catch (err) {
-      setServerError(
-        userFacingErrorText(err, "Không lưu được dữ liệu, vui lòng thử lại.")
-      );
+      setServerError(userFacingErrorText(err, t("mer.shared.saveFailed")));
     } finally {
       setBusy(false);
     }
@@ -286,10 +299,14 @@ export function CrudFormModal({
         </ModalBody>
         <ModalFooter>
           <Button color="light" onClick={onClose} disabled={busy}>
-            Hủy
+            {t("mer.common.cancel")}
           </Button>
           <Button color="primary" type="submit" disabled={busy}>
-            {busy ? <Spinner size="sm" /> : submitLabel}
+            {busy ? (
+              <Spinner size="sm" />
+            ) : (
+              (submitLabel ?? t("mer.common.save"))
+            )}
           </Button>
         </ModalFooter>
       </Form>

@@ -51,6 +51,13 @@ import {
   type SelfServiceWarrantyItem,
   type SelfServiceBooking,
 } from "@/lib/mer/selfService";
+import { useTranslation } from "react-i18next";
+import i18n from "@/components/Common/data/i18n";
+// Module-level labels/configs cannot call hooks; they resolve through the
+// same i18next instance (keySeparator: false). Components shadow this with
+// useTranslation() so they re-render on language change.
+const t = (key: string, options?: Record<string, unknown>): string =>
+  i18n.t(key, options as never) as unknown as string;
 
 // ─────────────────────────────────────────────────────────────────────────────
 // customer-self-service admin oversight screens (frontend Phase 6).
@@ -65,6 +72,7 @@ const TOPICS: NotificationTopic[] = ["order", "promotion", "warranty", "loyalty"
 const CHANNELS: NotificationChannel[] = ["push", "sms", "email", "zalo"];
 
 const AccountsView = ({ onPickUser }: { onPickUser: (userId: string) => void }) => {
+  const { t } = useTranslation();
   const orgId = useOrgId(selfServiceOrgId);
   const [page, setPage] = useState<PageResult<CustomerAccount> | null>(null);
   const [pageNum, setPageNum] = useState(1);
@@ -78,7 +86,7 @@ const AccountsView = ({ onPickUser }: { onPickUser: (userId: string) => void }) 
     try {
       setPage(await listSelfServiceAccounts(orgId, pageNum, 20));
     } catch (e) {
-      setError(errText(e, "Không tải được tài khoản tự phục vụ."));
+      setError(errText(e, t("mer.selfService.couldNotLoadSelfServiceAccounts")));
     }
   }, [orgId, pageNum]);
 
@@ -92,23 +100,23 @@ const AccountsView = ({ onPickUser }: { onPickUser: (userId: string) => void }) 
       <SuccessNotice message={success} />
       <Card>
         <CardBody>
-          <h5 className="card-title mb-3">Liên kết tài khoản khách (CSS-01)</h5>
+          <h5 className="card-title mb-3">{t("mer.selfService.linkCustomerAccountCss01")}</h5>
           <Row>
             <Col md={3}>
               <FormGroup>
-                <Label>Tài khoản đăng nhập của khách</Label>
+                <Label>{t("mer.selfService.customerSignInAccount")}</Label>
                 <Input value={form.userId} onChange={e => setForm({ ...form, userId: e.target.value })} />
               </FormGroup>
             </Col>
             <Col md={3}>
               <FormGroup>
-                <Label>Hồ sơ khách hàng</Label>
+                <Label>{t("mer.selfService.customerProfile")}</Label>
                 <Input value={form.customerId} onChange={e => setForm({ ...form, customerId: e.target.value })} />
               </FormGroup>
             </Col>
             <Col md={3}>
               <FormGroup>
-                <Label>Tên hiển thị</Label>
+                <Label>{t("mer.selfService.displayName")}</Label>
                 <Input value={form.displayName} onChange={e => setForm({ ...form, displayName: e.target.value })} />
               </FormGroup>
             </Col>
@@ -133,29 +141,29 @@ const AccountsView = ({ onPickUser }: { onPickUser: (userId: string) => void }) 
                     displayName: form.displayName || undefined,
                     email: form.email || undefined,
                   });
-                  setSuccess("Đã liên kết tài khoản tự phục vụ.");
+                  setSuccess(t("mer.selfService.selfServiceAccountLinked"));
                   await load();
                 } catch (e) {
-                  setError(errText(e, "Không liên kết được tài khoản."));
+                  setError(errText(e, t("mer.selfService.couldNotLinkTheAccount")));
                 } finally {
                   setBusy(false);
                 }
               })()
             }
           >
-            {busy ? <Spinner size="sm" /> : "Liên kết tài khoản"}
+            {busy ? <Spinner size="sm" /> : t("mer.selfService.linkAccount")}
           </Button>
         </CardBody>
       </Card>
       <Card>
         <CardBody>
-          <h5 className="card-title mb-3">Tài khoản tự phục vụ</h5>
+          <h5 className="card-title mb-3">{t("mer.selfService.selfServiceAccounts")}</h5>
           <Table hover responsive className="align-middle mb-0">
             <thead>
               <tr>
-                <th>Khách</th>
-                <th>Tuỳ chọn thông báo</th>
-                <th>Đang bật</th>
+                <th>{t("mer.selfService.customer")}</th>
+                <th>{t("mer.selfService.notificationPreferences")}</th>
+                <th>{t("mer.selfService.enabled")}</th>
                 <th></th>
               </tr>
             </thead>
@@ -167,21 +175,22 @@ const AccountsView = ({ onPickUser }: { onPickUser: (userId: string) => void }) 
                     <div className="text-muted fs-12">{a.email ?? ""}</div>
                   </td>
                   <td className="fs-12">
-                    {TOPICS.map(t => {
-                      const channels = a.notificationPreferences[t];
+                    {TOPICS.map(entry => {
+                      const channels = a.notificationPreferences[entry];
                       return (
-                        <div key={t}>
-                          {t}: {channels && channels.length > 0 ? channels.join(", ") : "mặc định"}
+                        <div key={entry}>
+                          {entry}: {channels && channels.length > 0 ? channels.join(", ") : t("mer.selfService.default")}
                         </div>
                       );
                     })}
                   </td>
                   <td>
-                    <Badge color={a.active ? "success" : "secondary"}>{a.active ? "Bật" : "Tắt"}</Badge>
+                    <Badge color={a.active ? "success" : "secondary"}>{a.active ? t("mer.selfService.on") : t("mer.selfService.off")}</Badge>
                   </td>
                   <td className="text-nowrap">
                     <Button size="sm" color="primary" outline onClick={() => onPickUser(a.userId)}>
-                      Xem dữ liệu khách
+                      
+                      {t("mer.selfService.viewCustomerData")}
                     </Button>{" "}
                     {a.active && (
                       <Button
@@ -192,15 +201,16 @@ const AccountsView = ({ onPickUser }: { onPickUser: (userId: string) => void }) 
                           void (async () => {
                             try {
                               await deactivateSelfServiceAccount(orgId, a.id);
-                              setSuccess("Đã vô hiệu hoá tài khoản tự phục vụ.");
+                              setSuccess(t("mer.selfService.selfServiceAccountDisabled"));
                               await load();
                             } catch (e) {
-                              setError(errText(e, "Không vô hiệu hoá được tài khoản."));
+                              setError(errText(e, t("mer.selfService.couldNotDisableTheAccount")));
                             }
                           })()
                         }
                       >
-                        Vô hiệu hoá
+                        
+                        {t("mer.selfService.disable")}
                       </Button>
                     )}
                   </td>
@@ -224,6 +234,7 @@ const useUserId = (initial: string) => {
 };
 
 const OrdersView = ({ userId: initialUserId }: { userId: string }) => {
+  const { t } = useTranslation();
   const orgId = useOrgId(selfServiceOrgId);
   const { userId, setUserId } = useUserId(initialUserId);
   const [page, setPage] = useState<PageResult<SelfServiceOrder> | null>(null);
@@ -236,7 +247,7 @@ const OrdersView = ({ userId: initialUserId }: { userId: string }) => {
     try {
       setPage(await listCustomerOrders(orgId, userId, pageNum, 20));
     } catch (e) {
-      setError(errText(e, "Không tải được đơn hàng của khách."));
+      setError(errText(e, t("mer.selfService.couldNotLoadTheCustomerSOrders")));
     }
   }, [orgId, userId, pageNum]);
 
@@ -251,20 +262,20 @@ const OrdersView = ({ userId: initialUserId }: { userId: string }) => {
         <CardBody>
           <div className="d-flex gap-2 align-items-end mb-3">
             <FormGroup className="mb-0 flex-grow-1">
-              <Label>Tài khoản khách hàng</Label>
+              <Label>{t("mer.selfService.customerAccount")}</Label>
               <Input value={userId} onChange={e => { setUserId(e.target.value); setPageNum(1); }} placeholder="userId" />
             </FormGroup>
           </div>
-          <h5 className="card-title mb-3">Đơn hàng của khách (mọi nguồn: POS · đa kênh · B2B)</h5>
+          <h5 className="card-title mb-3">{t("mer.selfService.customerOrdersAllSourcesPosOmnichannelB2b")}</h5>
           <Table hover responsive className="align-middle mb-0">
             <thead>
               <tr>
-                <th>Đơn</th>
-                <th>Nguồn</th>
-                <th>Trạng thái</th>
-                <th>Dòng</th>
-                <th className="text-end">Tổng</th>
-                <th>Tạo lúc</th>
+                <th>{t("mer.selfService.order")}</th>
+                <th>{t("mer.selfService.source")}</th>
+                <th>{t("mer.selfService.status")}</th>
+                <th>{t("mer.selfService.lines")}</th>
+                <th className="text-end">{t("mer.selfService.total")}</th>
+                <th>{t("mer.selfService.createdAt")}</th>
                 <th></th>
               </tr>
             </thead>
@@ -292,12 +303,13 @@ const OrdersView = ({ userId: initialUserId }: { userId: string }) => {
                           try {
                             setTracking(await getOrderTracking(orgId, userId, o.source, o.id));
                           } catch (e) {
-                            setError(errText(e, "Không tải được hành trình đơn."));
+                            setError(errText(e, t("mer.selfService.couldNotLoadTheOrderJourney")));
                           }
                         })()
                       }
                     >
-                      Hành trình
+                      
+                      {t("mer.selfService.journey")}
                     </Button>
                   </td>
                 </tr>
@@ -308,8 +320,9 @@ const OrdersView = ({ userId: initialUserId }: { userId: string }) => {
           {tracking && (
             <div className="mt-3">
               <h6>
-                Hành trình đơn hàng — vận đơn {tracking.shipmentNumber ?? "—"} (
-                {tracking.shipmentStatus ?? "chưa có vận đơn"}) · mã theo dõi {tracking.trackingCode ?? "—"}
+                
+                {t("mer.selfService.orderJourneyShipment")} {tracking.shipmentNumber ?? "—"} (
+                {tracking.shipmentStatus ?? t("mer.selfService.noShipmentYet")}{t("mer.selfService.trackingCode")} {tracking.trackingCode ?? "—"}
               </h6>
               <ul className="fs-13 mb-0">
                 {tracking.events.map((ev, i) => (
@@ -318,7 +331,7 @@ const OrdersView = ({ userId: initialUserId }: { userId: string }) => {
                     {ev.note ? ` · ${ev.note}` : ""}
                   </li>
                 ))}
-                {tracking.events.length === 0 && <li>Chưa có sự kiện vận chuyển.</li>}
+                {tracking.events.length === 0 && <li>{t("mer.selfService.noShippingEventsYet")}</li>}
               </ul>
             </div>
           )}
@@ -329,6 +342,7 @@ const OrdersView = ({ userId: initialUserId }: { userId: string }) => {
 };
 
 const ReturnsView = ({ userId: initialUserId }: { userId: string }) => {
+  const { t } = useTranslation();
   const orgId = useOrgId(selfServiceOrgId);
   const { userId, setUserId } = useUserId(initialUserId);
   const [page, setPage] = useState<PageResult<ReturnRequest> | null>(null);
@@ -343,7 +357,7 @@ const ReturnsView = ({ userId: initialUserId }: { userId: string }) => {
     try {
       setPage(await listCustomerReturns(orgId, userId, pageNum, 20));
     } catch (e) {
-      setError(errText(e, "Không tải được yêu cầu trả hàng."));
+      setError(errText(e, t("mer.selfService.couldNotLoadReturnRequests")));
     }
   }, [orgId, userId, pageNum]);
 
@@ -359,11 +373,11 @@ const ReturnsView = ({ userId: initialUserId }: { userId: string }) => {
         <CardBody>
           <div className="d-flex gap-2 align-items-end mb-3 flex-wrap">
             <FormGroup className="mb-0 flex-grow-1">
-              <Label>Tài khoản khách hàng</Label>
+              <Label>{t("mer.selfService.customerAccount")}</Label>
               <Input value={userId} onChange={e => { setUserId(e.target.value); setPageNum(1); }} />
             </FormGroup>
             <FormGroup className="mb-0">
-              <Label>Nguồn đơn</Label>
+              <Label>{t("mer.selfService.orderSource")}</Label>
               <Input type="select" value={form.source} onChange={e => setForm({ ...form, source: e.target.value })}>
                 {["pos", "omnichannel", "b2b"].map(s => (
                   <option key={s} value={s}>
@@ -377,7 +391,7 @@ const ReturnsView = ({ userId: initialUserId }: { userId: string }) => {
               <Input value={form.orderId} onChange={e => setForm({ ...form, orderId: e.target.value })} />
             </FormGroup>
             <FormGroup className="mb-0 flex-grow-1">
-              <Label>Lý do trả</Label>
+              <Label>{t("mer.selfService.returnReason")}</Label>
               <Input value={form.reason} onChange={e => setForm({ ...form, reason: e.target.value })} />
             </FormGroup>
             <Button
@@ -394,34 +408,35 @@ const ReturnsView = ({ userId: initialUserId }: { userId: string }) => {
                       orderId: form.orderId,
                       reason: form.reason,
                     });
-                    setSuccess("Đã tạo yêu cầu trả hàng trong cửa sổ chính sách.");
+                    setSuccess(t("mer.selfService.returnRequestCreatedWithinThePolicyWindow"));
                     await load();
                   } catch (e) {
-                    setError(errText(e, "Không tạo được yêu cầu trả (kiểm tra cửa sổ chính sách đổi/trả)."));
+                    setError(errText(e, t("mer.selfService.couldNotCreateTheReturnRequestCheck")));
                   } finally {
                     setBusy(false);
                   }
                 })()
               }
             >
-              {busy ? <Spinner size="sm" /> : "Tạo yêu cầu trả"}
+              {busy ? <Spinner size="sm" /> : t("mer.selfService.createReturnRequest")}
             </Button>
           </div>
           <Table hover responsive className="align-middle mb-0">
             <thead>
               <tr>
-                <th>Đơn</th>
-                <th>Lý do</th>
-                <th>Trạng thái</th>
-                <th>Cửa sổ chính sách</th>
-                <th>Tạo lúc</th>
+                <th>{t("mer.selfService.order")}</th>
+                <th>{t("mer.selfService.reason")}</th>
+                <th>{t("mer.selfService.status")}</th>
+                <th>{t("mer.selfService.policyWindow")}</th>
+                <th>{t("mer.selfService.createdAt")}</th>
               </tr>
             </thead>
             <tbody>
               {(page?.items ?? []).map(r => (
                 <tr key={r.id}>
                   <td className="fs-13">
-                    Đơn {r.source}
+                    
+                    {t("mer.selfService.order")} {r.source}
                     <div className="text-muted fs-12">{r.lines.map(l => `${l.sku} ×${l.quantity}`).join(" · ")}</div>
                   </td>
                   <td className="fs-13">{r.reason}</td>
@@ -429,7 +444,7 @@ const ReturnsView = ({ userId: initialUserId }: { userId: string }) => {
                     <Badge color={r.status === "requested" ? "info" : "secondary"}>{r.status}</Badge>
                   </td>
                   <td className="fs-13">
-                    {r.policyWindowDays} ngày · hết {fmtTime(r.policyWindowEndsAt)}
+                    {r.policyWindowDays}  {t("mer.selfService.daysExpires")} {fmtTime(r.policyWindowEndsAt)}
                   </td>
                   <td className="fs-13">{fmtTime(r.createdAt)}</td>
                 </tr>
@@ -438,8 +453,8 @@ const ReturnsView = ({ userId: initialUserId }: { userId: string }) => {
           </Table>
           <Pager page={page} onChange={setPageNum} />
           <p className="text-muted fs-13 mt-3 mb-0">
-            Việc xử lý hoàn tiền / nhập lại kho thuộc module Bán hàng &amp; Hỗ trợ — cổng tự phục vụ chỉ ghi nhận yêu
-            cầu trong cửa sổ chính sách còn hiệu lực.
+            
+            {t("mer.selfService.refundRestockingHandlingBelongsToTheSales")}
           </p>
         </CardBody>
       </Card>
@@ -448,6 +463,7 @@ const ReturnsView = ({ userId: initialUserId }: { userId: string }) => {
 };
 
 const LoyaltyView = ({ userId: initialUserId }: { userId: string }) => {
+  const { t } = useTranslation();
   const orgId = useOrgId(selfServiceOrgId);
   const { userId, setUserId } = useUserId(initialUserId);
   const [loyalty, setLoyalty] = useState<SelfServiceLoyalty | null>(null);
@@ -460,7 +476,7 @@ const LoyaltyView = ({ userId: initialUserId }: { userId: string }) => {
         <CardBody>
           <div className="d-flex gap-2 align-items-end mb-3">
             <FormGroup className="mb-0 flex-grow-1">
-              <Label>Tài khoản khách hàng</Label>
+              <Label>{t("mer.selfService.customerAccount")}</Label>
               <Input value={userId} onChange={e => setUserId(e.target.value)} />
             </FormGroup>
             <Button
@@ -471,23 +487,24 @@ const LoyaltyView = ({ userId: initialUserId }: { userId: string }) => {
                   try {
                     setLoyalty(await getCustomerLoyalty(orgId, userId));
                   } catch (e) {
-                    setError(errText(e, "Không tải được điểm thưởng."));
+                    setError(errText(e, t("mer.selfService.couldNotLoadRewardPoints")));
                   }
                 })()
               }
             >
-              Xem điểm & hạng
+              
+              {t("mer.selfService.viewPointsTier")}
             </Button>
           </div>
           {loyalty && (
             <Row>
               {[
-                ["Số dư điểm", fmtNum(loyalty.pointsBalance)],
-                ["Điểm dùng được", fmtNum(loyalty.pointsSpendable)],
-                ["Quy đổi", `1 điểm = ${fmtNum(loyalty.pointsToVnd)} đ`],
-                ["Hạng theo điểm", loyalty.pointsTier],
-                ["Hạng theo chi tiêu", loyalty.spendTier],
-                ["Hạng hiệu lực", loyalty.effectiveTier],
+                [t("mer.selfService.pointsBalance"), fmtNum(loyalty.pointsBalance)],
+                [t("mer.selfService.usablePoints"), fmtNum(loyalty.pointsSpendable)],
+                [t("mer.selfService.conversion"), t("mer.selfService.n1PointValueVnd", { v0: fmtNum(loyalty.pointsToVnd) })],
+                [t("mer.selfService.tierByPoints"), loyalty.pointsTier],
+                [t("mer.selfService.tierBySpending"), loyalty.spendTier],
+                [t("mer.selfService.effectiveTier"), loyalty.effectiveTier],
               ].map(([label, value]) => (
                 <Col key={label} md={4} xl={2} className="mb-3">
                   <p className="text-muted fs-13 mb-1">{label}</p>
@@ -496,11 +513,13 @@ const LoyaltyView = ({ userId: initialUserId }: { userId: string }) => {
               ))}
               <Col md={12}>
                 <p className="text-muted fs-13 mb-0">
-                  Ưu đãi theo nhóm hàng:{" "}
+                  
+                  {t("mer.selfService.offersByProductGroup")}{" "}
                   {Object.entries(loyalty.discountPercentByCategory)
                     .map(([cat, pctValue]) => `${cat}: ${pctValue}%`)
                     .join(" · ") || "—"}
-                  . Hạng hiệu lực = hạng cao hơn trong hai cách tính (điểm / chi tiêu) theo quy tắc CRM.
+                  
+                  {t("mer.selfService.theEffectiveTierIsTheHigherOf")}
                 </p>
               </Col>
             </Row>
@@ -512,6 +531,7 @@ const LoyaltyView = ({ userId: initialUserId }: { userId: string }) => {
 };
 
 const WarrantyView = ({ userId: initialUserId }: { userId: string }) => {
+  const { t } = useTranslation();
   const orgId = useOrgId(selfServiceOrgId);
   const { userId, setUserId } = useUserId(initialUserId);
   const [items, setItems] = useState<SelfServiceWarrantyItem[]>([]);
@@ -524,7 +544,7 @@ const WarrantyView = ({ userId: initialUserId }: { userId: string }) => {
         <CardBody>
           <div className="d-flex gap-2 align-items-end mb-3">
             <FormGroup className="mb-0 flex-grow-1">
-              <Label>Tài khoản khách hàng</Label>
+              <Label>{t("mer.selfService.customerAccount")}</Label>
               <Input value={userId} onChange={e => setUserId(e.target.value)} />
             </FormGroup>
             <Button
@@ -535,12 +555,13 @@ const WarrantyView = ({ userId: initialUserId }: { userId: string }) => {
                   try {
                     setItems(await listCustomerWarranty(orgId, userId));
                   } catch (e) {
-                    setError(errText(e, "Không tải được bảo hành."));
+                    setError(errText(e, t("mer.selfService.couldNotLoadWarranties")));
                   }
                 })()
               }
             >
-              Xem bảo hành
+              
+              {t("mer.selfService.viewWarranties")}
             </Button>
           </div>
           <Table hover responsive className="align-middle mb-0">
@@ -548,9 +569,9 @@ const WarrantyView = ({ userId: initialUserId }: { userId: string }) => {
               <tr>
                 <th>Serial</th>
                 <th>SKU</th>
-                <th>Phạm vi</th>
-                <th>Hết hạn</th>
-                <th>Yêu cầu đã mở</th>
+                <th>{t("mer.selfService.scope")}</th>
+                <th>{t("mer.selfService.expires")}</th>
+                <th>{t("mer.selfService.openRequests")}</th>
               </tr>
             </thead>
             <tbody>
@@ -580,6 +601,7 @@ const WarrantyView = ({ userId: initialUserId }: { userId: string }) => {
 };
 
 const BookingsView = ({ userId: initialUserId }: { userId: string }) => {
+  const { t } = useTranslation();
   const orgId = useOrgId(selfServiceOrgId);
   const { userId, setUserId } = useUserId(initialUserId);
   const [page, setPage] = useState<PageResult<SelfServiceBooking> | null>(null);
@@ -594,7 +616,7 @@ const BookingsView = ({ userId: initialUserId }: { userId: string }) => {
     try {
       setPage(await listCustomerBookings(orgId, userId, pageNum, 20));
     } catch (e) {
-      setError(errText(e, "Không tải được lịch hẹn."));
+      setError(errText(e, t("mer.selfService.couldNotLoadAppointments")));
     }
   }, [orgId, userId, pageNum]);
 
@@ -610,19 +632,19 @@ const BookingsView = ({ userId: initialUserId }: { userId: string }) => {
         <CardBody>
           <div className="d-flex gap-2 align-items-end mb-3 flex-wrap">
             <FormGroup className="mb-0 flex-grow-1">
-              <Label>Tài khoản khách hàng</Label>
+              <Label>{t("mer.selfService.customerAccount")}</Label>
               <Input value={userId} onChange={e => { setUserId(e.target.value); setPageNum(1); }} />
             </FormGroup>
             <FormGroup className="mb-0">
-              <Label>Dịch vụ (id)</Label>
+              <Label>{t("mer.selfService.serviceId")}</Label>
               <Input value={form.serviceId} onChange={e => setForm({ ...form, serviceId: e.target.value })} />
             </FormGroup>
             <FormGroup className="mb-0">
-              <Label>Nhân viên (id)</Label>
+              <Label>{t("mer.selfService.staffId")}</Label>
               <Input value={form.employeeId} onChange={e => setForm({ ...form, employeeId: e.target.value })} />
             </FormGroup>
             <FormGroup className="mb-0">
-              <Label>Thời gian bắt đầu</Label>
+              <Label>{t("mer.selfService.startTime")}</Label>
               <Input type="datetime-local" value={form.startsAt} onChange={e => setForm({ ...form, startsAt: e.target.value })} />
             </FormGroup>
             <Button
@@ -639,30 +661,30 @@ const BookingsView = ({ userId: initialUserId }: { userId: string }) => {
                       employeeId: form.employeeId,
                       startsAt: new Date(form.startsAt).getTime(),
                     });
-                    setSuccess("Đã đặt lịch — lịch thật nằm ở module Dịch vụ & Đặt lịch, cổng này giữ liên kết tới khách.");
+                    setSuccess(t("mer.selfService.appointmentBookedTheRealScheduleLivesIn"));
                     await load();
                   } catch (e) {
-                    setError(errText(e, "Không đặt được lịch."));
+                    setError(errText(e, t("mer.selfService.couldNotBookTheAppointment")));
                   } finally {
                     setBusy(false);
                   }
                 })()
               }
             >
-              {busy ? <Spinner size="sm" /> : "Đặt lịch"}
+              {busy ? <Spinner size="sm" /> : t("mer.selfService.bookAppointment")}
             </Button>
           </div>
           <Table hover responsive className="align-middle mb-0">
             <thead>
               <tr>
-                <th>Liên kết đặt lịch</th>
-                <th>Tạo lúc</th>
+                <th>{t("mer.selfService.bookingLink")}</th>
+                <th>{t("mer.selfService.createdAt")}</th>
               </tr>
             </thead>
             <tbody>
               {(page?.items ?? []).map(b => (
                 <tr key={b.id}>
-                  <td className="fs-13">Lịch hẹn dịch vụ</td>
+                  <td className="fs-13">{t("mer.selfService.serviceAppointments")}</td>
                   <td className="fs-13">{fmtTime(b.createdAt)}</td>
                 </tr>
               ))}
@@ -676,6 +698,7 @@ const BookingsView = ({ userId: initialUserId }: { userId: string }) => {
 };
 
 const PreferencesView = () => {
+  const { t } = useTranslation();
   const orgId = useOrgId(selfServiceOrgId);
   const [accounts, setAccounts] = useState<CustomerAccount[]>([]);
   const [selectedUser, setSelectedUser] = useState("");
@@ -694,7 +717,7 @@ const PreferencesView = () => {
           setDraft(p.items[0].notificationPreferences);
         }
       })
-      .catch(e => setError(errText(e, "Không tải được tài khoản.")));
+      .catch(e => setError(errText(e, t("mer.selfService.couldNotLoadTheAccount"))));
   }, [orgId]);
 
   const toggle = (topic: NotificationTopic, channel: NotificationChannel) => {
@@ -713,9 +736,9 @@ const PreferencesView = () => {
       <SuccessNotice message={success} />
       <Card>
         <CardBody>
-          <h5 className="card-title mb-3">Tuỳ chọn thông báo của khách</h5>
+          <h5 className="card-title mb-3">{t("mer.selfService.customerNotificationPreferences")}</h5>
           <FormGroup style={{ maxWidth: 420 }}>
-            <Label>Khách hàng</Label>
+            <Label>{t("mer.selfService.customerfb92")}</Label>
             <Input
               type="select"
               value={selectedUser}
@@ -727,7 +750,7 @@ const PreferencesView = () => {
             >
               {accounts.map(a => (
                 <option key={a.id} value={a.userId}>
-                  {a.displayName ?? a.email ?? "Khách hàng"}
+                  {a.displayName ?? a.email ?? t("mer.selfService.customerfb92")}
                 </option>
               ))}
             </Input>
@@ -735,7 +758,7 @@ const PreferencesView = () => {
           <Table className="align-middle mb-3" style={{ maxWidth: 640 }}>
             <thead>
               <tr>
-                <th>Chủ đề</th>
+                <th>{t("mer.selfService.topic")}</th>
                 {CHANNELS.map(c => (
                   <th key={c}>{c}</th>
                 ))}
@@ -750,7 +773,7 @@ const PreferencesView = () => {
                     return (
                       <td key={channel}>
                         <Button size="sm" color={on ? "success" : "secondary"} outline={!on} onClick={() => toggle(topic, channel)}>
-                          {on ? "Bật" : "Tắt"}
+                          {on ? t("mer.selfService.on") : t("mer.selfService.off")}
                         </Button>
                       </td>
                     );
@@ -768,20 +791,20 @@ const PreferencesView = () => {
                 setError(null);
                 try {
                   await updateNotificationPreferences(orgId, { userId: selectedUser, preferences: draft });
-                  setSuccess("Đã lưu tuỳ chọn thông báo.");
+                  setSuccess(t("mer.selfService.notificationPreferencesSaved"));
                 } catch (e) {
-                  setError(errText(e, "Không lưu được tuỳ chọn."));
+                  setError(errText(e, t("mer.selfService.couldNotSaveThePreferences")));
                 } finally {
                   setBusy(false);
                 }
               })()
             }
           >
-            {busy ? <Spinner size="sm" /> : "Lưu tuỳ chọn"}
+            {busy ? <Spinner size="sm" /> : t("mer.selfService.savePreferences")}
           </Button>
           <p className="text-muted fs-13 mt-3 mb-0">
-            Khách tự quản lý các tuỳ chọn này trong cổng tự phục vụ; màn hình này để đội vận hành kiểm tra và hỗ trợ
-            khi khách yêu cầu.
+            
+            {t("mer.selfService.customersManageThesePreferencesThemselvesInThe")}
           </p>
         </CardBody>
       </Card>
@@ -790,6 +813,7 @@ const PreferencesView = () => {
 };
 
 const SelfServiceSection = ({ section }: { section: string }) => {
+  const { t } = useTranslation();
   const [pickedUser, setPickedUser] = useState("");
   const [active, setActive] = useState(section);
 
@@ -798,18 +822,18 @@ const SelfServiceSection = ({ section }: { section: string }) => {
   }, [section]);
 
   const titles: Record<string, string> = {
-    accounts: "Tài khoản tự phục vụ",
-    orders: "Đơn hàng của khách",
-    returns: "Yêu cầu trả hàng",
-    loyalty: "Điểm & hạng khách hàng",
-    warranty: "Bảo hành của khách",
-    bookings: "Lịch hẹn của khách",
-    "notification-preferences": "Tuỳ chọn thông báo",
+    accounts: t("mer.selfService.selfServiceAccounts"),
+    orders: t("mer.selfService.customerOrders"),
+    returns: t("mer.selfService.returnRequests"),
+    loyalty: t("mer.selfService.customerPointsTier"),
+    warranty: t("mer.selfService.customerWarranties"),
+    bookings: t("mer.selfService.customerAppointments"),
+    "notification-preferences": t("mer.selfService.notificationPreferences"),
   };
   return (
     <div className="page-content">
       <div className="container-fluid">
-        <BreadCrumb title={titles[active] ?? "Khách tự phục vụ"} pageTitle="Bán hàng · Tự phục vụ" />
+        <BreadCrumb title={titles[active] ?? t("mer.selfService.customerSelfService")} pageTitle={t("mer.selfService.salesSelfService")} />
         {active === "accounts" && (
           <AccountsView
             onPickUser={userId => {

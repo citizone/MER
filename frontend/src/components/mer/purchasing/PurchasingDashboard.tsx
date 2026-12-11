@@ -76,16 +76,15 @@ function Kpi({
 }
 
 export default function PurchasingDashboard() {
-  const { i18n } = useTranslation();
+  const { t, i18n } = useTranslation();
   const en = i18n.language?.startsWith("en");
-  const t = (vi: string, eng: string) => (en ? eng : vi);
   const statusLabel = (s: PurchaseOrderStatus) =>
     ({
-      draft: t("Nháp", "Draft"),
-      approved: t("Đã duyệt", "Approved"),
-      "partially-received": t("Nhận một phần", "Partially received"),
-      received: t("Đã nhận đủ", "Received"),
-      cancelled: t("Đã huỷ", "Cancelled"),
+      draft: t("mer.purchasing.draft"),
+      approved: t("mer.purchasing.approved"),
+      "partially-received": t("mer.purchasing.partiallyReceived"),
+      received: t("mer.purchasing.received"),
+      cancelled: t("mer.purchasing.cancelled"),
     })[s];
   const [data, setData] = useState<DashData | null>(null);
   const [failed, setFailed] = useState(false);
@@ -161,7 +160,7 @@ export default function PurchasingDashboard() {
           categories: data?.topSuppliers.map(s => s.label) ?? [],
           labels: {
             formatter: (v: string) =>
-              `${(Number(v) / 1_000_000).toLocaleString(en ? "en-US" : "vi-VN")} tr`,
+              t("mer.purchasing.millionsShort", { v0: (Number(v) / 1_000_000).toLocaleString(en ? "en-US" : "vi-VN") }),
           },
         },
         colors: ["#405189"],
@@ -175,7 +174,7 @@ export default function PurchasingDashboard() {
       },
       series: [
         {
-          name: t("Giá trị PO", "PO value"),
+          name: t("mer.purchasing.poValue"),
           data: data?.topSuppliers.map(s => s.value) ?? [],
         },
       ],
@@ -192,35 +191,35 @@ export default function PurchasingDashboard() {
         <Kpi
           icon="ri-truck-line"
           color="primary"
-          label={t("Nhà cung cấp", "Suppliers")}
+          label={t("mer.purchasing.suppliers")}
           value={data ? String(data.suppliers) : "…"}
           hint={
             data
-              ? `${data.activeSuppliers} ${t("đang giao dịch", "active")}`
+              ? `${data.activeSuppliers} ${t("mer.purchasing.active")}`
               : undefined
           }
         />
         <Kpi
           icon="ri-file-list-3-line"
           color="warning"
-          label={t("PO chờ duyệt (nháp)", "Draft POs awaiting approval")}
+          label={t("mer.purchasing.draftPosAwaitingApproval")}
           value={data ? String(data.draftOrders) : "…"}
         />
         <Kpi
           icon="ri-inbox-archive-line"
           color="info"
-          label={t("PO chờ nhận hàng", "POs awaiting receipt")}
+          label={t("mer.purchasing.posAwaitingReceipt")}
           value={data ? String(data.awaitingReceipt) : "…"}
           hint={
             data
-              ? `${data.receipts} ${t("phiếu nhập đã ghi", "receipts recorded")}`
+              ? `${data.receipts} ${t("mer.purchasing.receiptsRecorded")}`
               : undefined
           }
         />
         <Kpi
           icon="ri-money-dollar-circle-line"
           color="success"
-          label={t("Giá trị mua hàng", "Purchase value")}
+          label={t("mer.purchasing.purchaseValue")}
           value={
             data
               ? `${data.orderValue.toLocaleString(en ? "en-US" : "vi-VN")} ₫`
@@ -228,11 +227,8 @@ export default function PurchasingDashboard() {
           }
           hint={
             data?.capped
-              ? t(
-                  "100 đơn mới nhất, trừ đơn huỷ",
-                  "Latest 100 orders, excl. cancelled"
-                )
-              : t("Trừ đơn đã huỷ", "Excl. cancelled orders")
+              ? t("mer.purchasing.latest100OrdersExclCancelled")
+              : t("mer.purchasing.exclCancelledOrders")
           }
         />
       </Row>
@@ -241,13 +237,13 @@ export default function PurchasingDashboard() {
           <Card className="h-100 mb-0">
             <CardBody>
               <h5 className="card-title mb-3">
-                {t("Giá trị PO theo nhà cung cấp", "PO value by supplier")}
+                {t("mer.purchasing.poValueBySupplier")}
               </h5>
               {!data ? (
                 <Spinner size="sm" />
               ) : data.topSuppliers.length === 0 ? (
                 <p className="text-muted mb-0">
-                  {t("Chưa có đơn mua hàng nào.", "No purchase orders yet.")}
+                  {t("mer.purchasing.noPurchaseOrdersYet")}
                 </p>
               ) : (
                 <ReactApexChart
@@ -264,13 +260,13 @@ export default function PurchasingDashboard() {
           <Card className="h-100 mb-0">
             <CardBody>
               <h5 className="card-title mb-3">
-                {t("Đơn mua theo trạng thái", "Purchase orders by status")}
+                {t("mer.purchasing.purchaseOrdersByStatus")}
               </h5>
               {!data ? (
                 <Spinner size="sm" />
               ) : donutTotal === 0 ? (
                 <p className="text-muted mb-0">
-                  {t("Chưa có đơn mua hàng nào.", "No purchase orders yet.")}
+                  {t("mer.purchasing.noPurchaseOrdersYet")}
                 </p>
               ) : (
                 <ReactApexChart

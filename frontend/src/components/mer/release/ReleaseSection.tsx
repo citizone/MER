@@ -41,6 +41,13 @@ import {
   type ReleaseNotes,
   type ReleaseProgress,
 } from "@/lib/mer/release";
+import { useTranslation } from "react-i18next";
+import i18n from "@/components/Common/data/i18n";
+// Module-level labels/configs cannot call hooks; they resolve through the
+// same i18next instance (keySeparator: false). Components shadow this with
+// useTranslation() so they re-render on language change.
+const t = (key: string, options?: Record<string, unknown>): string =>
+  i18n.t(key, options as never) as unknown as string;
 
 // ─────────────────────────────────────────────────────────────────────────────
 // release-progress admin screens (frontend Phase 6 — FE-15).
@@ -63,6 +70,7 @@ const STATUS_BADGE: Record<string, string> = {
 };
 
 const ReleasesView = () => {
+  const { t } = useTranslation();
   const orgId = useOrgId(releaseOrgId);
   const [page, setPage] = useState<PageResult<Release> | null>(null);
   const [pageNum, setPageNum] = useState(1);
@@ -83,7 +91,7 @@ const ReleasesView = () => {
       setPage(await listReleases(orgId, pageNum, 20));
       setTemplates(await listGateTemplates(orgId));
     } catch (e) {
-      setError(errText(e, "Không tải được danh sách phát hành."));
+      setError(errText(e, t("mer.release.couldNotLoadTheReleaseList")));
     }
   }, [orgId, pageNum]);
 
@@ -99,7 +107,7 @@ const ReleasesView = () => {
       setProgress(await getProgress(orgId, release.id));
       setNotes(await getReleaseNotes(orgId, release.id));
     } catch (e) {
-      setError(errText(e, "Không mở được chi tiết phát hành."));
+      setError(errText(e, t("mer.release.couldNotOpenReleaseDetails")));
     }
   };
 
@@ -111,10 +119,10 @@ const ReleasesView = () => {
         status,
         evidenceRef: gateForm.evidenceRef || undefined,
       });
-      setSuccess(`Đã ký cổng ${gate.gateKey}: ${status}.`);
+      setSuccess(t("mer.release.gateSignedValueValue", { v0: gate.gateKey, v1: status }));
       await open(selected);
     } catch (e) {
-      setError(errText(e, "Không ký được cổng."));
+      setError(errText(e, t("mer.release.couldNotSignTheGate")));
     }
   };
 
@@ -124,23 +132,23 @@ const ReleasesView = () => {
       <SuccessNotice message={success} />
       <Card>
         <CardBody>
-          <h5 className="card-title mb-3">Tạo bản phát hành</h5>
+          <h5 className="card-title mb-3">{t("mer.release.createRelease")}</h5>
           <Row>
             <Col md={2}>
               <FormGroup>
-                <Label>Phiên bản</Label>
+                <Label>{t("mer.release.version")}</Label>
                 <Input value={form.version} onChange={e => setForm({ ...form, version: e.target.value })} placeholder="v1.4.0" />
               </FormGroup>
             </Col>
             <Col md={6}>
               <FormGroup>
-                <Label>Tiêu đề</Label>
+                <Label>{t("mer.release.title")}</Label>
                 <Input value={form.title} onChange={e => setForm({ ...form, title: e.target.value })} />
               </FormGroup>
             </Col>
             <Col md={2}>
               <FormGroup>
-                <Label>Ngày mục tiêu</Label>
+                <Label>{t("mer.release.targetDate")}</Label>
                 <Input type="date" value={form.targetDate} onChange={e => setForm({ ...form, targetDate: e.target.value })} />
               </FormGroup>
             </Col>
@@ -158,17 +166,17 @@ const ReleasesView = () => {
                         title: form.title,
                         targetDate: form.targetDate ? new Date(form.targetDate).getTime() : undefined,
                       });
-                      setSuccess("Đã tạo bản phát hành (trạng thái planning).");
+                      setSuccess(t("mer.release.releaseCreatedPlanningStatus"));
                       await load();
                     } catch (e) {
-                      setError(errText(e, "Không tạo được bản phát hành."));
+                      setError(errText(e, t("mer.release.couldNotCreateTheRelease")));
                     } finally {
                       setBusy(false);
                     }
                   })()
                 }
               >
-                {busy ? <Spinner size="sm" /> : "Tạo bản phát hành"}
+                {busy ? <Spinner size="sm" /> : t("mer.release.createRelease")}
               </Button>
             </Col>
           </Row>
@@ -176,14 +184,14 @@ const ReleasesView = () => {
       </Card>
       <Card>
         <CardBody>
-          <h5 className="card-title mb-3">Bản phát hành</h5>
+          <h5 className="card-title mb-3">{t("mer.release.releases")}</h5>
           <Table hover responsive className="align-middle mb-0">
             <thead>
               <tr>
-                <th>Phiên bản</th>
-                <th>Tiêu đề</th>
-                <th>Trạng thái</th>
-                <th>Ngày mục tiêu</th>
+                <th>{t("mer.release.version")}</th>
+                <th>{t("mer.release.title")}</th>
+                <th>{t("mer.release.status")}</th>
+                <th>{t("mer.release.targetDate")}</th>
                 <th></th>
               </tr>
             </thead>
@@ -200,7 +208,8 @@ const ReleasesView = () => {
                   <td className="fs-13">{r.targetDate ? fmtTime(r.targetDate) : "—"}</td>
                   <td className="text-nowrap">
                     <Button size="sm" color="primary" outline onClick={() => void open(r)}>
-                      Cổng chất lượng
+                      
+                      {t("mer.release.qualityGates")}
                     </Button>{" "}
                     {r.status === "planning" && (
                       <Button
@@ -212,12 +221,13 @@ const ReleasesView = () => {
                               await updateRelease(orgId, r.id, { status: "in-gates" });
                               await load();
                             } catch (e) {
-                              setError(errText(e, "Không chuyển trạng thái được."));
+                              setError(errText(e, t("mer.release.couldNotTransitionTheStatus")));
                             }
                           })()
                         }
                       >
-                        Vào kiểm cổng
+                        
+                        {t("mer.release.enterGateChecking")}
                       </Button>
                     )}{" "}
                     {r.status === "in-gates" && (
@@ -231,12 +241,13 @@ const ReleasesView = () => {
                               await updateRelease(orgId, r.id, { status: "postponed" });
                               await load();
                             } catch (e) {
-                              setError(errText(e, "Không hoãn được bản phát hành."));
+                              setError(errText(e, t("mer.release.couldNotPostponeTheRelease")));
                             }
                           })()
                         }
                       >
-                        Hoãn
+                        
+                        {t("mer.release.postpone")}
                       </Button>
                     )}
                   </td>
@@ -252,10 +263,11 @@ const ReleasesView = () => {
           <CardBody>
             <div className="d-flex justify-content-between align-items-start mb-3">
               <h5 className="card-title mb-0">
-                {selected.version} — cổng chất lượng
+                {selected.version}  {t("mer.release.qualityGatesb21e")}
               </h5>
               <Button size="sm" color="light" onClick={() => setSelected(null)}>
-                Đóng
+                
+                {t("mer.release.close")}
               </Button>
             </div>
             {progress && (
@@ -264,13 +276,13 @@ const ReleasesView = () => {
                   <div className="progress-bar bg-success" style={{ width: `${progress.progressPct}%` }} />
                 </div>
                 <span className="fs-13">
-                  {progress.progressPct}% · đạt {progress.passed} · miễn trừ {progress.waived} · lỗi{" "}
-                  {progress.failed} · chờ {progress.pending}
+                  {progress.progressPct}{t("mer.release.passed")} {progress.passed}  {t("mer.release.waived")} {progress.waived}  {t("mer.release.failed")}{" "}
+                  {progress.failed}  {t("mer.release.pending")} {progress.pending}
                 </span>
                 <Badge color={progress.readyToRelease ? "success" : "secondary"}>
                   {progress.readyToRelease
-                    ? `Sẵn sàng phát hành (${progress.requiredPassed}/${progress.requiredTotal} cổng bắt buộc)`
-                    : `Chưa sẵn sàng (${progress.requiredPassed}/${progress.requiredTotal} cổng bắt buộc)`}
+                    ? t("mer.release.readyToReleaseValueValueRequiredGates", { v0: progress.requiredPassed, v1: progress.requiredTotal })
+                    : t("mer.release.notReadyValueValueRequiredGates", { v0: progress.requiredPassed, v1: progress.requiredTotal })}
                 </Badge>
                 {progress.readyToRelease && selected.status !== "released" && (
                   <Button
@@ -280,16 +292,17 @@ const ReleasesView = () => {
                       void (async () => {
                         try {
                           await updateRelease(orgId, selected.id, { status: "released" });
-                          setSuccess("Đã đánh dấu phát hành.");
+                          setSuccess(t("mer.release.markedAsReleased"));
                           await load();
                           setSelected(null);
                         } catch (e) {
-                          setError(errText(e, "Không đánh dấu phát hành được."));
+                          setError(errText(e, t("mer.release.couldNotMarkAsReleased")));
                         }
                       })()
                     }
                   >
-                    Đánh dấu đã phát hành
+                    
+                    {t("mer.release.markAsReleased")}
                   </Button>
                 )}
               </div>
@@ -301,10 +314,10 @@ const ReleasesView = () => {
                 value={gateForm.templateKey}
                 onChange={e => setGateForm({ ...gateForm, templateKey: e.target.value })}
               >
-                <option value="">— Thêm cổng từ mẫu —</option>
-                {templates.map(t => (
-                  <option key={t.gateKey} value={t.gateKey}>
-                    {t.gateKey} — {t.title} ({t.card}){t.required ? " · bắt buộc" : ""}
+                <option value="">{t("mer.release.addAGateFromATemplate")}</option>
+                {templates.map(entry => (
+                  <option key={entry.gateKey} value={entry.gateKey}>
+                    {entry.gateKey} — {entry.title} ({entry.card}){entry.required ? t("mer.release.required") : ""}
                   </option>
                 ))}
               </Input>
@@ -321,19 +334,20 @@ const ReleasesView = () => {
                         title: tpl.title,
                         required: tpl.required,
                       });
-                      setSuccess("Đã thêm cổng từ mẫu.");
+                      setSuccess(t("mer.release.gateAddedFromTemplate"));
                       await open(selected);
                     } catch (e) {
-                      setError(errText(e, "Không thêm được cổng."));
+                      setError(errText(e, t("mer.release.couldNotAddTheGate")));
                     }
                   })()
                 }
               >
-                Thêm cổng
+                
+                {t("mer.release.addGate")}
               </Button>
               <Input
                 style={{ maxWidth: 320 }}
-                placeholder="Bằng chứng khi ký (PR / link / ghi chú)"
+                placeholder={t("mer.release.evidenceWhenSigningPrLinkNote")}
                 value={gateForm.evidenceRef}
                 onChange={e => setGateForm({ ...gateForm, evidenceRef: e.target.value })}
               />
@@ -341,11 +355,11 @@ const ReleasesView = () => {
             <Table hover responsive className="align-middle mb-0">
               <thead>
                 <tr>
-                  <th>Cổng</th>
-                  <th>Bắt buộc</th>
-                  <th>Trạng thái</th>
-                  <th>Lệch</th>
-                  <th>Ký bởi / lúc</th>
+                  <th>{t("mer.release.gate")}</th>
+                  <th>{t("mer.release.required370d")}</th>
+                  <th>{t("mer.release.status")}</th>
+                  <th>{t("mer.release.variance")}</th>
+                  <th>{t("mer.release.signedByAt")}</th>
                   <th></th>
                 </tr>
               </thead>
@@ -356,10 +370,10 @@ const ReleasesView = () => {
                       {g.title}
                       <div className="text-muted fs-12">
                         <code>{g.gateKey}</code>
-                        {g.evidenceRef ? ` · bằng chứng: ${g.evidenceRef}` : ""}
+                        {g.evidenceRef ? t("mer.release.evidenceValue", { v0: g.evidenceRef }) : ""}
                       </div>
                     </td>
-                    <td>{g.required ? "Có" : "Không"}</td>
+                    <td>{g.required ? t("mer.release.yes") : t("mer.release.no")}</td>
                     <td>
                       <Badge color={STATUS_BADGE[g.status]}>{g.status}</Badge>
                     </td>
@@ -368,7 +382,7 @@ const ReleasesView = () => {
                         ? "—"
                         : g.deviations.map((d, i) => (
                             <div key={i}>
-                              {d.field}: kỳ vọng {d.expected} · thực tế {d.actual}
+                              {d.field}{t("mer.release.expected")} {d.expected}  {t("mer.release.actual")} {d.actual}
                             </div>
                           ))}
                       {g.deviationNote && <div className="text-muted">{g.deviationNote}</div>}
@@ -381,17 +395,20 @@ const ReleasesView = () => {
                       {g.status === "pending" || g.status === "failed" ? (
                         <React.Fragment>
                           <Button size="sm" color="success" outline onClick={() => void signOff(g, "passed")}>
-                            Đạt
+                            
+                            {t("mer.release.passedfa12")}
                           </Button>{" "}
                           <Button size="sm" color="danger" outline onClick={() => void signOff(g, "failed")}>
-                            Không đạt
+                            
+                            {t("mer.release.failedddb9")}
                           </Button>{" "}
                           <Button size="sm" color="warning" outline onClick={() => void signOff(g, "waived")}>
-                            Miễn trừ
+                            
+                            {t("mer.release.waived3281")}
                           </Button>
                         </React.Fragment>
                       ) : (
-                        <span className="text-muted fs-12">Đã ký</span>
+                        <span className="text-muted fs-12">{t("mer.release.signed")}</span>
                       )}
                     </td>
                   </tr>
@@ -400,22 +417,23 @@ const ReleasesView = () => {
             </Table>
             {notes && (
               <React.Fragment>
-                <h6 className="mt-3">Ghi chú phát hành</h6>
+                <h6 className="mt-3">{t("mer.release.releaseNotes")}</h6>
                 <ul className="fs-13 mb-0">
                   {(notes.lines ?? []).map((line, i) => (
                     <li key={i}>{line}</li>
                   ))}
                   {(notes.gates ?? []).map(g => (
                     <li key={g.gateKey}>
-                      Cổng {g.title}: {g.status}
+                      
+                      {t("mer.release.gate")} {g.title}: {g.status}
                     </li>
                   ))}
                 </ul>
               </React.Fragment>
             )}
             <p className="text-muted fs-13 mt-3 mb-0">
-              Đo lường pilot sau phát hành được ghi ở màn hình Đo lường pilot của module này trong các đợt
-              trước; hạng mục này chỉ đóng khi có số liệu pilot thật trên môi trường triển khai.
+              
+              {t("mer.release.postReleasePilotMeasurementWasRecordedOn")}
             </p>
           </CardBody>
         </Card>
@@ -425,6 +443,7 @@ const ReleasesView = () => {
 };
 
 const GateTemplatesView = () => {
+  const { t } = useTranslation();
   const orgId = useOrgId(releaseOrgId);
   const [templates, setTemplates] = useState<GateTemplate[]>([]);
   const [error, setError] = useState<string | null>(null);
@@ -433,7 +452,7 @@ const GateTemplatesView = () => {
     if (!orgId) return;
     listGateTemplates(orgId)
       .then(setTemplates)
-      .catch(e => setError(errText(e, "Không tải được mẫu cổng.")));
+      .catch(e => setError(errText(e, t("mer.release.couldNotLoadGateTemplates"))));
   }, [orgId]);
 
   return (
@@ -441,34 +460,34 @@ const GateTemplatesView = () => {
       <ErrorNotice error={error} />
       <Card>
         <CardBody>
-          <h5 className="card-title mb-3">Mẫu cổng phát hành</h5>
+          <h5 className="card-title mb-3">{t("mer.release.releaseGateTemplates")}</h5>
           <Table hover responsive className="align-middle mb-0">
             <thead>
               <tr>
-                <th>Khoá cổng</th>
-                <th>Tên cổng</th>
-                <th>Thẻ nguồn</th>
-                <th>Bắt buộc</th>
+                <th>{t("mer.release.gateKey")}</th>
+                <th>{t("mer.release.gateName")}</th>
+                <th>{t("mer.release.sourceCard")}</th>
+                <th>{t("mer.release.required370d")}</th>
               </tr>
             </thead>
             <tbody>
-              {templates.map(t => (
-                <tr key={t.gateKey}>
+              {templates.map(entry => (
+                <tr key={entry.gateKey}>
                   <td>
-                    <code>{t.gateKey}</code>
+                    <code>{entry.gateKey}</code>
                   </td>
-                  <td className="fw-medium">{t.title}</td>
-                  <td>{t.card}</td>
+                  <td className="fw-medium">{entry.title}</td>
+                  <td>{entry.card}</td>
                   <td>
-                    <Badge color={t.required ? "danger" : "secondary"}>{t.required ? "Bắt buộc" : "Tuỳ chọn"}</Badge>
+                    <Badge color={entry.required ? "danger" : "secondary"}>{entry.required ? t("mer.release.required370d") : t("mer.release.optional")}</Badge>
                   </td>
                 </tr>
               ))}
             </tbody>
           </Table>
           <p className="text-muted fs-13 mt-3 mb-0">
-            Mẫu cổng là danh mục cố định của module (mỗi mẫu gắn với một thẻ nghiệm thu của dự án — build/test, cổng SEO,
-            kiểm chứng nghiệp vụ…). Khi tạo bản phát hành, các cổng được thêm từ các mẫu này và ký kèm bằng chứng.
+            
+            {t("mer.release.gateTemplatesAreTheModuleSFixed")}
           </p>
         </CardBody>
       </Card>
@@ -477,14 +496,15 @@ const GateTemplatesView = () => {
 };
 
 const ReleaseSection = ({ section }: { section: string }) => {
+  const { t } = useTranslation();
   const titles: Record<string, string> = {
-    releases: "Bản phát hành & cổng chất lượng",
-    "gate-templates": "Mẫu cổng phát hành",
+    releases: t("mer.release.releasesQualityGates"),
+    "gate-templates": t("mer.release.releaseGateTemplates"),
   };
   return (
     <div className="page-content">
       <div className="container-fluid">
-        <BreadCrumb title={titles[section] ?? "Tiến độ phát hành"} pageTitle="Điều hành · Phát hành" />
+        <BreadCrumb title={titles[section] ?? t("mer.release.releaseProgress")} pageTitle={t("mer.release.operationsRelease")} />
         {section === "releases" && <ReleasesView />}
         {section === "gate-templates" && <GateTemplatesView />}
       </div>

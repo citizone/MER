@@ -1,5 +1,8 @@
 "use client";
 
+import { useTranslation } from "react-i18next";
+import type { TFunction } from "i18next";
+import { matchesSearch } from "@/lib/mer/text";
 import React, { useCallback, useEffect, useState } from "react";
 import { Badge, Button, Input, Progress, Table } from "reactstrap";
 import BreadCrumb from "@/components/Common/BreadCrumb";
@@ -18,9 +21,9 @@ import {
   type TimeLog,
 } from "@/lib/mer/projects";
 import {
-  CODE_RE, ConfirmModal, DetailModal, DetailRows, KpiDashboard, L, StatusPill,
-  ValidatedInput, countBy, matchQuery, newestFirst, sumBy, useLang,
-  type ConfirmState, type Lang,
+  CODE_RE, ConfirmModal, DetailModal, DetailRows, KpiDashboard, StatusPill,
+  ValidatedInput, countBy, newestFirst, sumBy,
+  type ConfirmState,
 } from "../documents/bizKit";
 
 // Projects & tasks: project CRUD with budget report / forecast /
@@ -30,37 +33,43 @@ import {
 // rendered back as raw ids.
 
 const PROJECT_STATUS = {
-  planned: { vi: "Đã lên kế hoạch", en: "Planned", color: "secondary" as const },
-  active: { vi: "Đang triển khai", en: "Active", color: "primary" as const },
-  completed: { vi: "Đã hoàn thành", en: "Completed", color: "success" as const },
-  cancelled: { vi: "Đã huỷ", en: "Cancelled", color: "danger" as const },
+  planned: { labelKey: "mer.projects.planned", color: "secondary" as const },
+  active: { labelKey: "mer.projects.active", color: "primary" as const },
+  completed: { labelKey: "mer.projects.completed", color: "success" as const },
+  cancelled: { labelKey: "mer.projects.cancelled", color: "danger" as const },
 };
 const TASK_STATUS = {
-  todo: { vi: "Chưa làm", en: "To do", color: "secondary" as const },
-  "in-progress": { vi: "Đang làm", en: "In progress", color: "info" as const },
-  done: { vi: "Đã xong", en: "Done", color: "success" as const },
-  open: { vi: "Đang mở", en: "Open", color: "warning" as const },
+  todo: { labelKey: "mer.projects.toDo", color: "secondary" as const },
+  "in-progress": { labelKey: "mer.projects.inProgress", color: "info" as const },
+  done: { labelKey: "mer.projects.done", color: "success" as const },
+  open: { labelKey: "mer.projects.open", color: "warning" as const },
 };
-const PRIORITY: Record<string, { vi: string; en: string; color: "secondary" | "info" | "warning" | "danger" }> = {
-  low: { vi: "Thấp", en: "Low", color: "secondary" },
-  medium: { vi: "Trung bình", en: "Medium", color: "info" },
-  high: { vi: "Cao", en: "High", color: "warning" },
-  urgent: { vi: "Khẩn cấp", en: "Urgent", color: "danger" },
+const PRIORITY: Record<string, { labelKey: string; color: "secondary" | "info" | "warning" | "danger" }> = {
+  low: { labelKey: "mer.projects.low", color: "secondary" },
+  medium: { labelKey: "mer.projects.medium", color: "info" },
+  high: { labelKey: "mer.projects.high", color: "warning" },
+  urgent: { labelKey: "mer.projects.urgent", color: "danger" },
 };
-const RISK: Record<string, { vi: string; en: string; color: "success" | "info" | "warning" | "danger" | "secondary" }> = {
-  done: { vi: "Đã xong", en: "Done", color: "success" },
-  "on-track": { vi: "Đúng tiến độ", en: "On track", color: "info" },
-  "at-risk": { vi: "Có nguy cơ trễ", en: "At risk", color: "warning" },
-  late: { vi: "Đã trễ", en: "Late", color: "danger" },
-  "no-due-date": { vi: "Chưa có hạn", en: "No due date", color: "secondary" },
-  healthy: { vi: "Lành mạnh", en: "Healthy", color: "success" },
-  watch: { vi: "Cần theo dõi", en: "Watch", color: "warning" },
-  "loss-making": { vi: "Đang lỗ", en: "Loss-making", color: "danger" },
+const RISK: Record<string, { labelKey: string; color: "success" | "info" | "warning" | "danger" | "secondary" }> = {
+  done: { labelKey: "mer.projects.done", color: "success" },
+  "on-track": { labelKey: "mer.projects.onTrack", color: "info" },
+  "at-risk": { labelKey: "mer.projects.atRisk", color: "warning" },
+  late: { labelKey: "mer.projects.late", color: "danger" },
+  "no-due-date": { labelKey: "mer.projects.noDueDate", color: "secondary" },
+  healthy: { labelKey: "mer.projects.healthy", color: "success" },
+  watch: { labelKey: "mer.projects.watch", color: "warning" },
+  "loss-making": { labelKey: "mer.projects.lossMaking", color: "danger" },
 };
-const fmtHours = (minutes: number) =>
-  `${Math.floor(minutes / 60)}h${minutes % 60 ? ` ${minutes % 60}p` : ""}`;
+const fmtHours = (minutes: number, t: TFunction) =>
+  minutes % 60
+    ? t("mer.projects.hoursMinutes", {
+        v0: Math.floor(minutes / 60),
+        v1: minutes % 60,
+      })
+    : t("mer.projects.hoursOnly", { v0: Math.floor(minutes / 60) });
 
-function useProjects(lang: Lang) {
+function useProjects() {
+  const { t } = useTranslation();
   const orgId = prjOrgId();
   const [projects, setProjects] = useState<Project[]>([]);
   const [tasks, setTasks] = useState<ProjectTask[]>([]);
@@ -75,9 +84,9 @@ function useProjects(lang: Lang) {
       setProjects(newestFirst(ps.items));
       setTasks(newestFirst(ts.items));
     } catch (e) {
-      setError(errText(e, L(lang, "Không tải được dự án.", "Could not load projects.")));
+      setError(errText(e, t("mer.projects.couldNotLoadProjects")));
     } finally { setLoading(false); }
-  }, [orgId, lang]);
+  }, [orgId]);
   useEffect(() => { void load(); }, [load]);
   const projectName = useCallback(
     (id: string) => {
@@ -88,24 +97,24 @@ function useProjects(lang: Lang) {
 }
 type ProjectsData = ReturnType<typeof useProjects>;
 
-function Dashboard({ lang, data }: { lang: Lang; data: ProjectsData }) {
+function Dashboard({ data }: { data: ProjectsData }) {
+  const { t } = useTranslation();
   const byStatus = countBy(data.tasks, t => t.status);
   const overdue = data.tasks.filter(
     t => t.status !== "done" && t.dueDate && t.dueDate < Date.now()).length;
   return (
     <KpiDashboard
       kpis={[
-        { label: L(lang, "Dự án", "Projects"), value: data.projects.length, icon: "ri-folder-line", color: "primary" },
-        { label: L(lang, "Đang triển khai", "Active"),
+        { label: t("mer.projects.projects"), value: data.projects.length, icon: "ri-folder-line", color: "primary" },
+        { label: t("mer.projects.active"),
           value: data.projects.filter(p => p.status === "active").length, icon: "ri-play-circle-line", color: "info" },
-        { label: L(lang, "Công việc quá hạn", "Overdue tasks"), value: overdue, icon: "ri-alarm-warning-line", color: "danger" },
-        { label: L(lang, "Tổng ngân sách", "Total budget"),
+        { label: t("mer.projects.overdueTasks"), value: overdue, icon: "ri-alarm-warning-line", color: "danger" },
+        { label: t("mer.projects.totalBudget"),
           value: fmtVnd(sumBy(data.projects, p => p.budget)), icon: "ri-money-dollar-circle-line", color: "success" },
       ]}
-      chartTitle={L(lang, "Công việc theo trạng thái", "Tasks by status")}
+      chartTitle={t("mer.projects.tasksByStatus")}
       chart={["todo", "in-progress", "done"].map(k => ({
-        label: L(lang, TASK_STATUS[k as keyof typeof TASK_STATUS].vi,
-          TASK_STATUS[k as keyof typeof TASK_STATUS].en),
+        label: t(TASK_STATUS[k as keyof typeof TASK_STATUS].labelKey),
         value: byStatus.get(k) ?? 0,
       }))}
     />
@@ -114,8 +123,8 @@ function Dashboard({ lang, data }: { lang: Lang; data: ProjectsData }) {
 
 // ── Projects ────────────────────────────────────────────────────────────────
 const ProjectsView = () => {
-  const lang = useLang();
-  const data = useProjects(lang);
+  const { t } = useTranslation();
+  const data = useProjects();
   const { orgId, projects, tasks, loading, error, load } = data;
   const [search, setSearch] = useState("");
   const [status, setStatus] = useState("");
@@ -130,7 +139,7 @@ const ProjectsView = () => {
   const [taskTitle, setTaskTitle] = useState("");
   const [confirm, setConfirm] = useState<ConfirmState | null>(null);
   const filtered = projects.filter(p => (!status || p.status === status) &&
-    matchQuery(search, p.code, p.name, p.description));
+    matchesSearch(search, p.code, p.name, p.description));
 
   const openDetail = async (p: Project) => {
     setSelected(p);
@@ -141,26 +150,26 @@ const ProjectsView = () => {
         getProjectForecast(orgId, p.id), getProjectProfitability(orgId, p.id),
       ]);
       setMilestones(newestFirst(ms)); setReport(rep); setForecast(fc); setProfit(pf);
-    } catch (e) { notifyError(e, L(lang, "Không tải được chi tiết dự án.", "Could not load project detail.")); }
+    } catch (e) { notifyError(e, t("mer.projects.couldNotLoadProjectDetail")); }
   };
 
   const fields = (isEdit: boolean) => [
-    { name: "code", label: L(lang, "Mã dự án", "Project code"), required: true, col: 4,
+    { name: "code", label: t("mer.projects.projectCode"), required: true, col: 4,
       disabled: isEdit, pattern: CODE_RE,
-      patternMessage: L(lang, "Mã chỉ gồm chữ, số, dấu chấm/gạch.", "Code may contain letters, digits, dots and dashes.") },
-    { name: "name", label: L(lang, "Tên dự án", "Project name"), required: true, col: 8 },
-    { name: "description", label: L(lang, "Mô tả", "Description"), type: "textarea" as const },
-    { name: "budget", label: L(lang, "Ngân sách (₫)", "Budget (₫)"), type: "number" as const, required: true, min: 0, col: 6 },
-    { name: "hourlyRate", label: L(lang, "Đơn giá giờ công (₫)", "Hourly rate (₫)"), type: "number" as const, min: 0, col: 6 },
-    { name: "startsAt", label: L(lang, "Ngày bắt đầu", "Start date"), type: "date" as const, col: 6 },
-    { name: "endsAt", label: L(lang, "Ngày kết thúc dự kiến", "Planned end date"), type: "date" as const, col: 6,
+      patternMessage: t("mer.projects.codeMayContainLettersDigitsDotsAnd") },
+    { name: "name", label: t("mer.projects.projectName"), required: true, col: 8 },
+    { name: "description", label: t("mer.projects.description"), type: "textarea" as const },
+    { name: "budget", label: t("mer.projects.budget"), type: "number" as const, required: true, min: 0, col: 6 },
+    { name: "hourlyRate", label: t("mer.projects.hourlyRate"), type: "number" as const, min: 0, col: 6 },
+    { name: "startsAt", label: t("mer.projects.startDate"), type: "date" as const, col: 6 },
+    { name: "endsAt", label: t("mer.projects.plannedEndDate"), type: "date" as const, col: 6,
       validate: (v: string, values: Record<string, string | boolean>) =>
         v && values.startsAt && v < String(values.startsAt)
-          ? L(lang, "Ngày kết thúc phải sau ngày bắt đầu.", "End date must be after start date.") : null },
-    ...(isEdit ? [{ name: "status", label: L(lang, "Trạng thái", "Status"),
+          ? t("mer.projects.endDateMustBeAfterStartDate") : null },
+    ...(isEdit ? [{ name: "status", label: t("mer.projects.status"),
       type: "select" as const, col: 6,
       options: Object.entries(PROJECT_STATUS).map(([k, v]) => ({
-        value: k, label: L(lang, v.vi, v.en),
+        value: k, label: t(v.labelKey),
       })) }] : []),
   ];
   const toBody = (v: Record<string, string | boolean>) => ({
@@ -175,46 +184,44 @@ const ProjectsView = () => {
   return (
     <React.Fragment>
       <CrudToastContainer /><ErrorNotice error={error} />
-      <Dashboard lang={lang} data={data} />
+      <Dashboard data={data} />
       <CrudDataTable
-        title={L(lang, "Dự án", "Projects")} loading={loading} rows={filtered}
+        title={t("mer.projects.projects")} loading={loading} rows={filtered}
         searchValue={search} onSearchChange={setSearch}
-        searchPlaceholder={L(lang, "Tìm mã, tên dự án…", "Search project code or name…")}
-        onAdd={() => setCreateOpen(true)} addLabel={L(lang, "Thêm dự án", "Add project")}
-        emptyTitle={L(lang, "Chưa có dự án nào", "No projects yet")}
+        searchPlaceholder={t("mer.projects.searchProjectCodeOrName")}
+        onAdd={() => setCreateOpen(true)} addLabel={t("mer.projects.addProject")}
+        emptyTitle={t("mer.projects.noProjectsYet")}
         onRowClick={p => void openDetail(p)} rowKey={p => p.id}
         toolbar={
           <Input type="select" style={{ width: 200 }} value={status}
             onChange={e => setStatus(e.target.value)}
-            aria-label={L(lang, "Lọc trạng thái", "Filter by status")}>
-            <option value="">{L(lang, "Mọi trạng thái", "All statuses")}</option>
+            aria-label={t("mer.projects.filterByStatus")}>
+            <option value="">{t("mer.projects.allStatuses")}</option>
             {Object.entries(PROJECT_STATUS).map(([k, v]) => (
-              <option key={k} value={k}>{L(lang, v.vi, v.en)}</option>))}
+              <option key={k} value={k}>{t(v.labelKey)}</option>))}
           </Input>
         }
         columns={[
-          { key: "code", header: L(lang, "Mã dự án", "Code"), render: p => <span className="fw-medium">{p.code}</span> },
-          { key: "name", header: L(lang, "Tên dự án", "Project"), render: p => p.name },
-          { key: "tasks", header: L(lang, "Công việc", "Tasks"),
+          { key: "code", header: t("mer.projects.code"), render: p => <span className="fw-medium">{p.code}</span> },
+          { key: "name", header: t("mer.projects.project"), render: p => p.name },
+          { key: "tasks", header: t("mer.projects.tasks"),
             render: p => tasks.filter(t => t.projectId === p.id).length },
-          { key: "budget", header: L(lang, "Ngân sách", "Budget"), render: p => fmtVnd(p.budget) },
-          { key: "created", header: L(lang, "Tạo lúc", "Created"), render: p => fmtTime(p.createdAt) },
-          { key: "status", header: L(lang, "Trạng thái", "Status"), render: p => <StatusPill status={p.status} map={PROJECT_STATUS} lang={lang} /> },
+          { key: "budget", header: t("mer.projects.budget2"), render: p => fmtVnd(p.budget) },
+          { key: "created", header: t("mer.projects.created"), render: p => fmtTime(p.createdAt) },
+          { key: "status", header: t("mer.projects.status"), render: p => <StatusPill status={p.status} map={PROJECT_STATUS} /> },
           { key: "actions", header: "", render: p => (
             <CrudRowActions actions={[
-              { label: L(lang, "Xem chi tiết", "View detail"), icon: "ri-eye-fill", onClick: () => void openDetail(p) },
-              { label: L(lang, "Sửa", "Edit"), icon: "ri-pencil-fill", onClick: () => setEditing(p) },
-              { label: L(lang, "Hoàn thành dự án", "Complete project"), icon: "ri-checkbox-circle-line",
+              { label: t("mer.projects.viewDetail"), icon: "ri-eye-fill", onClick: () => void openDetail(p) },
+              { label: t("mer.projects.edit"), icon: "ri-pencil-fill", onClick: () => setEditing(p) },
+              { label: t("mer.projects.completeProject"), icon: "ri-checkbox-circle-line",
                 hidden: p.status === "completed" || p.status === "cancelled",
                 onClick: () => setConfirm({
-                  title: L(lang, "Hoàn thành dự án?", "Complete project?"),
-                  message: L(lang,
-                    `Dự án ${p.code} chỉ hoàn thành khi mọi công việc đã xong.`,
-                    `Project ${p.code} completes only when every task is done.`),
-                  confirmLabel: L(lang, "Hoàn thành", "Complete"),
+                  title: t("mer.projects.completeProject2"),
+                  message: t("mer.projects.projectCompletesOnlyWhenEveryTaskIs", { v0: p.code }),
+                  confirmLabel: t("mer.projects.complete"),
                   onConfirm: async () => {
                     await completeProject(orgId, p.id);
-                    notifySuccess(L(lang, "Đã hoàn thành dự án.", "Project completed."));
+                    notifySuccess(t("mer.projects.projectCompleted"));
                     void load();
                   },
                 }) },
@@ -222,16 +229,16 @@ const ProjectsView = () => {
           ) },
         ]}
       />
-      <CrudFormModal isOpen={createOpen} title={L(lang, "Thêm dự án", "Add project")}
-        submitLabel={L(lang, "Thêm dự án", "Add project")} onClose={() => setCreateOpen(false)}
+      <CrudFormModal isOpen={createOpen} title={t("mer.projects.addProject")}
+        submitLabel={t("mer.projects.addProject")} onClose={() => setCreateOpen(false)}
         initialValues={{ code: "", name: "", description: "", budget: "", hourlyRate: "", startsAt: "", endsAt: "" }}
         fields={fields(false)}
         onSubmit={async v => {
           await createProject(orgId, toBody(v));
-          notifySuccess(L(lang, "Đã thêm dự án.", "Project added.")); void load();
+          notifySuccess(t("mer.projects.projectAdded")); void load();
         }} />
-      <CrudFormModal isOpen={!!editing} title={L(lang, "Sửa dự án", "Edit project")}
-        submitLabel={L(lang, "Lưu thay đổi", "Save changes")} onClose={() => setEditing(null)}
+      <CrudFormModal isOpen={!!editing} title={t("mer.projects.editProject")}
+        submitLabel={t("mer.projects.saveChanges")} onClose={() => setEditing(null)}
         initialValues={{
           code: editing?.code ?? "", name: editing?.name ?? "",
           description: editing?.description ?? "", budget: String(editing?.budget ?? ""),
@@ -246,7 +253,7 @@ const ProjectsView = () => {
           await updateProject(orgId, editing.id, {
             ...toBody(v), status: String(v.status) as Project["status"],
           });
-          notifySuccess(L(lang, "Đã cập nhật dự án.", "Project updated.")); void load();
+          notifySuccess(t("mer.projects.projectUpdated")); void load();
         }} />
       <DetailModal isOpen={!!selected}
         title={selected ? `${selected.code} · ${selected.name}` : ""}
@@ -254,67 +261,67 @@ const ProjectsView = () => {
         {selected && (
           <React.Fragment>
             <DetailRows rows={[
-              [L(lang, "Trạng thái", "Status"), <StatusPill key="s" status={selected.status} map={PROJECT_STATUS} lang={lang} />],
-              [L(lang, "Ngân sách", "Budget"), fmtVnd(selected.budget)],
+              [t("mer.projects.status"), <StatusPill key="s" status={selected.status} map={PROJECT_STATUS} />],
+              [t("mer.projects.budget2"), fmtVnd(selected.budget)],
               ...(report ? [
-                [L(lang, "Tiến độ công việc", "Task progress"),
+                [t("mer.projects.taskProgress"),
                   `${report.completedTaskCount}/${report.taskCount} (${Math.round(report.progressPercent)}%)`],
-                [L(lang, "Giờ công đã ghi", "Logged time"), fmtHours(report.totalLoggedMinutes)],
-                [L(lang, "Chi phí nhân công", "Labour cost"), fmtVnd(report.totalCost)],
-                [L(lang, "Ngân sách còn lại", "Remaining budget"), fmtVnd(report.remainingBudget)],
+                [t("mer.projects.loggedTime"), fmtHours(report.totalLoggedMinutes, t)],
+                [t("mer.projects.labourCost"), fmtVnd(report.totalCost)],
+                [t("mer.projects.remainingBudget"), fmtVnd(report.remainingBudget)],
               ] as [string, React.ReactNode][] : []),
               ...(profit ? [
-                [L(lang, "Lợi nhuận gộp", "Gross profit"),
+                [t("mer.projects.grossProfit"),
                   `${fmtVnd(profit.grossProfit)} (${Math.round(profit.marginPercent)}%)`],
-                [L(lang, "Sức khỏe dự án", "Project health"),
-                  <StatusPill key="h" status={profit.health} map={RISK} lang={lang} />],
+                [t("mer.projects.projectHealth"),
+                  <StatusPill key="h" status={profit.health} map={RISK} />],
               ] as [string, React.ReactNode][] : []),
               ...(forecast ? [
-                [L(lang, "Rủi ro tiến độ", "Schedule risk"),
-                  <StatusPill key="r" status={forecast.risk} map={RISK} lang={lang} />],
+                [t("mer.projects.scheduleRisk"),
+                  <StatusPill key="r" status={forecast.risk} map={RISK} />],
               ] as [string, React.ReactNode][] : []),
             ]} />
             {report && (
               <div className="mt-2">
                 <div className="d-flex justify-content-between fs-12 text-muted">
-                  <span>{L(lang, "Ngân sách đã dùng", "Budget used")}</span>
+                  <span>{t("mer.projects.budgetUsed")}</span>
                   <span>{Math.round(report.budgetUsedPercent)}%</span>
                 </div>
                 <Progress value={Math.min(100, report.budgetUsedPercent)}
                   color={report.budgetUsedPercent > 100 ? "danger" : "primary"} />
               </div>
             )}
-            <h6 className="mt-3">{L(lang, "Mốc dự án", "Milestones")}</h6>
+            <h6 className="mt-3">{t("mer.projects.milestones")}</h6>
             <Table responsive className="align-middle">
               <thead><tr>
-                <th>{L(lang, "Mốc", "Milestone")}</th>
-                <th>{L(lang, "Hạn", "Due")}</th>
-                <th>{L(lang, "Trạng thái", "Status")}</th>
+                <th>{t("mer.projects.milestone")}</th>
+                <th>{t("mer.projects.due")}</th>
+                <th>{t("mer.projects.status")}</th>
                 <th></th>
               </tr></thead>
               <tbody>
                 {milestones.map(m => (
                   <tr key={m.id}><td>{m.name}</td><td>{fmtTime(m.dueDate)}</td>
-                    <td><StatusPill status={m.status} map={TASK_STATUS} lang={lang} /></td>
+                    <td><StatusPill status={m.status} map={TASK_STATUS} /></td>
                     <td>{m.status !== "done" && (
                       <Button size="sm" color="light" onClick={async () => {
                         try {
                           await completeMilestone(orgId, selected.id, m.id);
-                          notifySuccess(L(lang, "Đã hoàn thành mốc dự án.", "Milestone completed."));
+                          notifySuccess(t("mer.projects.milestoneCompleted"));
                           void openDetail(selected);
                         } catch (e) { notifyError(e); }
-                      }}>{L(lang, "Hoàn thành", "Complete")}</Button>
+                      }}>{t("mer.projects.complete")}</Button>
                     )}</td></tr>
                 ))}
                 {milestones.length === 0 && (
                   <tr><td colSpan={4} className="text-muted">
-                    {L(lang, "Chưa có mốc dự án nào.", "No milestones yet.")}
+                    {t("mer.projects.noMilestonesYet")}
                   </td></tr>)}
               </tbody>
             </Table>
             <div className="d-flex gap-2 flex-wrap align-items-end">
               <div style={{ minWidth: 240 }}>
-                <ValidatedInput label={L(lang, "Tên mốc mới", "New milestone")}
+                <ValidatedInput label={t("mer.projects.newMilestone")}
                   value={milestoneName} onChange={setMilestoneName} />
               </div>
               <Button color="light" className="mb-3" disabled={!milestoneName.trim()}
@@ -322,12 +329,12 @@ const ProjectsView = () => {
                   try {
                     await createMilestone(orgId, selected.id, { name: milestoneName.trim() });
                     setMilestoneName("");
-                    notifySuccess(L(lang, "Đã thêm mốc dự án.", "Milestone added."));
+                    notifySuccess(t("mer.projects.milestoneAdded"));
                     void openDetail(selected);
                   } catch (e) { notifyError(e); }
-                }}>{L(lang, "Thêm mốc", "Add milestone")}</Button>
+                }}>{t("mer.projects.addMilestone")}</Button>
               <div style={{ minWidth: 240 }}>
-                <ValidatedInput label={L(lang, "Công việc mới", "New task")}
+                <ValidatedInput label={t("mer.projects.newTask")}
                   value={taskTitle} onChange={setTaskTitle} />
               </div>
               <Button color="primary" className="mb-3" disabled={!taskTitle.trim()}
@@ -335,25 +342,25 @@ const ProjectsView = () => {
                   try {
                     await createTask(orgId, selected.id, { title: taskTitle.trim() });
                     setTaskTitle("");
-                    notifySuccess(L(lang, "Đã thêm công việc.", "Task added."));
+                    notifySuccess(t("mer.projects.taskAdded"));
                     void load();
                   } catch (e) { notifyError(e); }
-                }}>{L(lang, "Thêm công việc", "Add task")}</Button>
+                }}>{t("mer.projects.addTask")}</Button>
             </div>
             {forecast && forecast.milestones.length > 0 && (
               <React.Fragment>
-                <h6 className="mt-2">{L(lang, "Dự báo theo mốc", "Milestone forecast")}</h6>
+                <h6 className="mt-2">{t("mer.projects.milestoneForecast")}</h6>
                 <Table responsive className="align-middle mb-0">
                   <thead><tr>
-                    <th>{L(lang, "Mốc", "Milestone")}</th>
-                    <th>{L(lang, "Rủi ro", "Risk")}</th>
-                    <th>{L(lang, "Dự kiến xong", "Forecast finish")}</th>
-                    <th>{L(lang, "Gợi ý khắc phục", "Recovery suggestion")}</th>
+                    <th>{t("mer.projects.milestone")}</th>
+                    <th>{t("mer.projects.risk")}</th>
+                    <th>{t("mer.projects.forecastFinish")}</th>
+                    <th>{t("mer.projects.recoverySuggestion")}</th>
                   </tr></thead>
                   <tbody>
                     {forecast.milestones.map((m, i) => (
                       <tr key={i}><td>{m.name}</td>
-                        <td><StatusPill status={m.risk} map={RISK} lang={lang} /></td>
+                        <td><StatusPill status={m.risk} map={RISK} /></td>
                         <td>{fmtTime(m.forecastCompletionAt)}</td>
                         <td className="fs-12">{m.recoveryActions[0]?.description ?? "—"}</td></tr>
                     ))}
@@ -364,15 +371,15 @@ const ProjectsView = () => {
           </React.Fragment>
         )}
       </DetailModal>
-      <ConfirmModal state={confirm} lang={lang} onClose={() => setConfirm(null)} />
+      <ConfirmModal state={confirm} onClose={() => setConfirm(null)} />
     </React.Fragment>
   );
 };
 
 // ── Tasks ───────────────────────────────────────────────────────────────────
 const TasksView = () => {
-  const lang = useLang();
-  const data = useProjects(lang);
+  const { t } = useTranslation();
+  const data = useProjects();
   const { orgId, projects, tasks, loading, error, load, projectName } = data;
   const [search, setSearch] = useState("");
   const [status, setStatus] = useState("");
@@ -382,17 +389,17 @@ const TasksView = () => {
   const [timer, setTimer] = useState<TaskTimer | null>(null);
   const [workerCode, setWorkerCode] = useState("");
   const filtered = tasks.filter(t => (!status || t.status === status) &&
-    matchQuery(search, t.title, t.description, projectName(t.projectId)));
+    matchesSearch(search, t.title, t.description, projectName(t.projectId)));
 
   const openDetail = async (t: ProjectTask) => {
     setSelected(t); setTimer(null);
     try { setLogs(newestFirst(await listTimeLogs(orgId, t.id))); }
     catch { setLogs([]); }
   };
-  const changeStatus = async (t: ProjectTask, next: ProjectTask["status"]) => {
+  const changeStatus = async (tRow: ProjectTask, next: ProjectTask["status"]) => {
     try {
-      await setTaskStatus(orgId, t.id, next);
-      notifySuccess(L(lang, "Đã cập nhật trạng thái công việc.", "Task status updated."));
+      await setTaskStatus(orgId, tRow.id, next);
+      notifySuccess(t("mer.projects.taskStatusUpdated"));
       void load();
     } catch (e) { notifyError(e); }
   };
@@ -400,65 +407,64 @@ const TasksView = () => {
   return (
     <React.Fragment>
       <CrudToastContainer /><ErrorNotice error={error} />
-      <Dashboard lang={lang} data={data} />
+      <Dashboard data={data} />
       <CrudDataTable
-        title={L(lang, "Công việc", "Tasks")} loading={loading} rows={filtered}
+        title={t("mer.projects.tasks")} loading={loading} rows={filtered}
         searchValue={search} onSearchChange={setSearch}
-        searchPlaceholder={L(lang, "Tìm công việc, dự án…", "Search tasks or projects…")}
-        onAdd={() => setCreateOpen(true)} addLabel={L(lang, "Thêm công việc", "Add task")}
-        emptyTitle={L(lang, "Chưa có công việc nào", "No tasks yet")}
+        searchPlaceholder={t("mer.projects.searchTasksOrProjects")}
+        onAdd={() => setCreateOpen(true)} addLabel={t("mer.projects.addTask")}
+        emptyTitle={t("mer.projects.noTasksYet")}
         onRowClick={t => void openDetail(t)} rowKey={t => t.id}
         toolbar={
           <Input type="select" style={{ width: 180 }} value={status}
             onChange={e => setStatus(e.target.value)}
-            aria-label={L(lang, "Lọc trạng thái", "Filter by status")}>
-            <option value="">{L(lang, "Mọi trạng thái", "All statuses")}</option>
+            aria-label={t("mer.projects.filterByStatus")}>
+            <option value="">{t("mer.projects.allStatuses")}</option>
             {["todo", "in-progress", "done"].map(k => (
               <option key={k} value={k}>
-                {L(lang, TASK_STATUS[k as keyof typeof TASK_STATUS].vi,
-                  TASK_STATUS[k as keyof typeof TASK_STATUS].en)}
+                {t(TASK_STATUS[k as keyof typeof TASK_STATUS].labelKey)}
               </option>))}
           </Input>
         }
         columns={[
-          { key: "title", header: L(lang, "Công việc", "Task"), render: t => <span className="fw-medium">{t.title}</span> },
-          { key: "project", header: L(lang, "Dự án", "Project"), render: t => projectName(t.projectId) },
-          { key: "priority", header: L(lang, "Ưu tiên", "Priority"),
-            render: t => <Badge color={PRIORITY[t.priority].color}>
-              {L(lang, PRIORITY[t.priority].vi, PRIORITY[t.priority].en)}</Badge> },
-          { key: "due", header: L(lang, "Hạn", "Due"), render: t => fmtTime(t.dueDate) },
-          { key: "created", header: L(lang, "Tạo lúc", "Created"), render: t => fmtTime(t.createdAt) },
-          { key: "status", header: L(lang, "Trạng thái", "Status"), render: t => <StatusPill status={t.status} map={TASK_STATUS} lang={lang} /> },
-          { key: "actions", header: "", render: t => (
+          { key: "title", header: t("mer.projects.task"), render: t => <span className="fw-medium">{t.title}</span> },
+          { key: "project", header: t("mer.projects.project2"), render: t => projectName(t.projectId) },
+          { key: "priority", header: t("mer.projects.priority"),
+            render: tRow => <Badge color={PRIORITY[tRow.priority].color}>
+              {t(PRIORITY[tRow.priority].labelKey)}</Badge> },
+          { key: "due", header: t("mer.projects.due"), render: t => fmtTime(t.dueDate) },
+          { key: "created", header: t("mer.projects.created"), render: t => fmtTime(t.createdAt) },
+          { key: "status", header: t("mer.projects.status"), render: t => <StatusPill status={t.status} map={TASK_STATUS} /> },
+          { key: "actions", header: "", render: tRow => (
             <CrudRowActions actions={[
-              { label: L(lang, "Bắt đầu làm", "Start"), icon: "ri-play-line",
-                hidden: t.status !== "todo", onClick: () => void changeStatus(t, "in-progress") },
-              { label: L(lang, "Đánh dấu xong", "Mark done"), icon: "ri-check-line",
-                hidden: t.status === "done", onClick: () => void changeStatus(t, "done") },
-              { label: L(lang, "Mở lại", "Reopen"), icon: "ri-restart-line",
-                hidden: t.status !== "done", onClick: () => void changeStatus(t, "todo") },
+              { label: t("mer.projects.start"), icon: "ri-play-line",
+                hidden: tRow.status !== "todo", onClick: () => void changeStatus(tRow, "in-progress") },
+              { label: t("mer.projects.markDone"), icon: "ri-check-line",
+                hidden: tRow.status === "done", onClick: () => void changeStatus(tRow, "done") },
+              { label: t("mer.projects.reopen"), icon: "ri-restart-line",
+                hidden: tRow.status !== "done", onClick: () => void changeStatus(tRow, "todo") },
             ]} />
           ) },
         ]}
       />
-      <CrudFormModal isOpen={createOpen} title={L(lang, "Thêm công việc", "Add task")}
-        submitLabel={L(lang, "Thêm công việc", "Add task")} onClose={() => setCreateOpen(false)}
+      <CrudFormModal isOpen={createOpen} title={t("mer.projects.addTask")}
+        submitLabel={t("mer.projects.addTask")} onClose={() => setCreateOpen(false)}
         initialValues={{ projectId: projects[0]?.id ?? "", title: "", description: "",
           priority: "medium", dueDate: "", estimatedMinutes: "", assigneeCode: "" }}
         fields={[
-          { name: "projectId", label: L(lang, "Dự án", "Project"), type: "select", required: true,
+          { name: "projectId", label: t("mer.projects.project2"), type: "select", required: true,
             options: projects.map(p => ({ value: p.id, label: `${p.code} · ${p.name}` })),
-            validate: v => (v ? null : L(lang, "Hãy tạo dự án trước.", "Create a project first.")) },
-          { name: "title", label: L(lang, "Tên công việc", "Task title"), required: true },
-          { name: "description", label: L(lang, "Mô tả", "Description"), type: "textarea" },
-          { name: "priority", label: L(lang, "Ưu tiên", "Priority"), type: "select", col: 6,
+            validate: v => (v ? null : t("mer.projects.createAProjectFirst")) },
+          { name: "title", label: t("mer.projects.taskTitle"), required: true },
+          { name: "description", label: t("mer.projects.description"), type: "textarea" },
+          { name: "priority", label: t("mer.projects.priority"), type: "select", col: 6,
             options: Object.entries(PRIORITY).map(([k, v]) => ({
-              value: k, label: L(lang, v.vi, v.en),
+              value: k, label: t(v.labelKey),
             })) },
-          { name: "dueDate", label: L(lang, "Hạn hoàn thành", "Due date"), type: "date", col: 6 },
-          { name: "estimatedMinutes", label: L(lang, "Ước lượng (phút)", "Estimate (minutes)"),
+          { name: "dueDate", label: t("mer.projects.dueDate"), type: "date", col: 6 },
+          { name: "estimatedMinutes", label: t("mer.projects.estimateMinutes"),
             type: "number", min: 0, col: 6 },
-          { name: "assigneeCode", label: L(lang, "Mã nhân viên phụ trách", "Assignee staff code"), col: 6 },
+          { name: "assigneeCode", label: t("mer.projects.assigneeStaffCode"), col: 6 },
         ]}
         onSubmit={async v => {
           await createTask(orgId, String(v.projectId), {
@@ -469,46 +475,46 @@ const TasksView = () => {
             estimatedMinutes: v.estimatedMinutes ? Number(v.estimatedMinutes) : undefined,
             assigneeId: String(v.assigneeCode) || undefined,
           });
-          notifySuccess(L(lang, "Đã thêm công việc.", "Task added.")); void load();
+          notifySuccess(t("mer.projects.taskAdded")); void load();
         }} />
       <DetailModal isOpen={!!selected} title={selected?.title ?? ""}
         onClose={() => setSelected(null)} size="lg">
         {selected && (
           <React.Fragment>
             <DetailRows rows={[
-              [L(lang, "Dự án", "Project"), projectName(selected.projectId)],
-              [L(lang, "Trạng thái", "Status"), <StatusPill key="s" status={selected.status} map={TASK_STATUS} lang={lang} />],
-              [L(lang, "Ưu tiên", "Priority"), L(lang, PRIORITY[selected.priority].vi, PRIORITY[selected.priority].en)],
-              [L(lang, "Hạn", "Due"), fmtTime(selected.dueDate)],
-              [L(lang, "Ước lượng", "Estimate"),
-                selected.estimatedMinutes ? fmtHours(selected.estimatedMinutes) : "—"],
-              [L(lang, "Mô tả", "Description"), selected.description ?? "—"],
+              [t("mer.projects.project2"), projectName(selected.projectId)],
+              [t("mer.projects.status"), <StatusPill key="s" status={selected.status} map={TASK_STATUS} />],
+              [t("mer.projects.priority"), t(PRIORITY[selected.priority].labelKey)],
+              [t("mer.projects.due"), fmtTime(selected.dueDate)],
+              [t("mer.projects.estimate"),
+                selected.estimatedMinutes ? fmtHours(selected.estimatedMinutes, t) : "—"],
+              [t("mer.projects.description"), selected.description ?? "—"],
             ]} />
-            <h6 className="mt-3">{L(lang, "Giờ công đã ghi", "Time logs")}</h6>
+            <h6 className="mt-3">{t("mer.projects.timeLogs")}</h6>
             <Table responsive className="align-middle">
               <thead><tr>
-                <th>{L(lang, "Ngày", "Date")}</th>
-                <th>{L(lang, "Thời lượng", "Duration")}</th>
-                <th className="text-end">{L(lang, "Chi phí", "Cost")}</th>
-                <th>{L(lang, "Ghi chú", "Note")}</th>
+                <th>{t("mer.projects.date")}</th>
+                <th>{t("mer.projects.duration")}</th>
+                <th className="text-end">{t("mer.projects.cost")}</th>
+                <th>{t("mer.projects.note")}</th>
               </tr></thead>
               <tbody>
                 {logs.map(l => (
-                  <tr key={l.id}><td>{l.date}</td><td>{fmtHours(l.minutes)}</td>
+                  <tr key={l.id}><td>{l.date}</td><td>{fmtHours(l.minutes, t)}</td>
                     <td className="text-end">{fmtVnd(l.cost)}</td><td>{l.note ?? "—"}</td></tr>
                 ))}
                 {logs.length === 0 && (
                   <tr><td colSpan={4} className="text-muted">
-                    {L(lang, "Chưa ghi giờ công nào.", "No time logged yet.")}
+                    {t("mer.projects.noTimeLoggedYet")}
                   </td></tr>)}
               </tbody>
             </Table>
             <div className="d-flex gap-2 flex-wrap align-items-end">
               <div style={{ minWidth: 220 }}>
-                <ValidatedInput label={L(lang, "Mã nhân viên thực hiện", "Worker staff code")}
+                <ValidatedInput label={t("mer.projects.workerStaffCode")}
                   value={workerCode} onChange={setWorkerCode} required
                   validate={v => (v.trim() ? null
-                    : L(lang, "Vui lòng nhập mã nhân viên.", "Please enter the staff code."))} />
+                    : t("mer.projects.pleaseEnterTheStaffCode"))} />
               </div>
               {!timer ? (
                 <Button color="primary" className="mb-3"
@@ -517,10 +523,10 @@ const TasksView = () => {
                     try {
                       setTimer(await startTaskTimer(orgId, selected.id,
                         { workerId: workerCode.trim() }));
-                      notifySuccess(L(lang, "Đã bắt đầu bấm giờ.", "Timer started."));
+                      notifySuccess(t("mer.projects.timerStarted"));
                     } catch (e) { notifyError(e); }
                   }}>
-                  <i className="ri-play-line me-1"></i>{L(lang, "Bấm giờ", "Start timer")}
+                  <i className="ri-play-line me-1"></i>{t("mer.projects.startTimer")}
                 </Button>
               ) : (
                 <Button color="danger" className="mb-3"
@@ -528,13 +534,11 @@ const TasksView = () => {
                     try {
                       const stopped = await stopTaskTimer(orgId, timer.id);
                       setTimer(null);
-                      notifySuccess(L(lang,
-                        `Đã dừng bấm giờ${stopped.timer.minutes ? ` (${fmtHours(stopped.timer.minutes)})` : ""} và ghi giờ công.`,
-                        "Timer stopped and time logged."));
+                      notifySuccess(t("mer.projects.timerStoppedAndTimeLogged", { v0: stopped.timer.minutes ? ` (${fmtHours(stopped.timer.minutes, t)})` : "" }));
                       void openDetail(selected);
                     } catch (e) { notifyError(e); }
                   }}>
-                  <i className="ri-stop-line me-1"></i>{L(lang, "Dừng & ghi giờ", "Stop & log time")}
+                  <i className="ri-stop-line me-1"></i>{t("mer.projects.stopLogTime")}
                 </Button>
               )}
               <Button color="light" className="mb-3"
@@ -545,11 +549,11 @@ const TasksView = () => {
                       workerId: workerCode.trim(), minutes: 60,
                       date: new Date().toISOString().slice(0, 10),
                     });
-                    notifySuccess(L(lang, "Đã ghi 1 giờ công.", "Logged 1 hour."));
+                    notifySuccess(t("mer.projects.logged1Hour"));
                     void openDetail(selected);
                   } catch (e) { notifyError(e); }
                 }}>
-                {L(lang, "Ghi nhanh 1 giờ", "Log 1 hour")}
+                {t("mer.projects.log1Hour")}
               </Button>
             </div>
           </React.Fragment>
@@ -561,8 +565,8 @@ const TasksView = () => {
 
 // ── Templates ───────────────────────────────────────────────────────────────
 const TemplatesView = () => {
-  const lang = useLang();
-  const data = useProjects(lang);
+  const { t } = useTranslation();
+  const data = useProjects();
   const { orgId, error, load } = data;
   const [templates, setTemplates] = useState<ProjectTemplate[]>([]);
   const [search, setSearch] = useState("");
@@ -570,49 +574,49 @@ const TemplatesView = () => {
   const [instantiating, setInstantiating] = useState<ProjectTemplate | null>(null);
   const loadTemplates = useCallback(async () => {
     try { setTemplates(newestFirst(await listProjectTemplates(orgId))); }
-    catch (e) { notifyError(e, L(lang, "Không tải được mẫu dự án.", "Could not load project templates.")); }
-  }, [orgId, lang]);
+    catch (e) { notifyError(e, t("mer.projects.couldNotLoadProjectTemplates")); }
+  }, [orgId]);
   useEffect(() => { void loadTemplates(); }, [loadTemplates]);
-  const filtered = templates.filter(t => matchQuery(search, t.code, t.name, t.workType));
+  const filtered = templates.filter(t => matchesSearch(search, t.code, t.name, t.workType));
   return (
     <React.Fragment>
       <CrudToastContainer /><ErrorNotice error={error} />
-      <Dashboard lang={lang} data={data} />
+      <Dashboard data={data} />
       <CrudDataTable
-        title={L(lang, "Mẫu dự án", "Project templates")} rows={filtered}
+        title={t("mer.projects.projectTemplates")} rows={filtered}
         searchValue={search} onSearchChange={setSearch}
-        searchPlaceholder={L(lang, "Tìm mẫu dự án…", "Search templates…")}
-        onAdd={() => setCreateOpen(true)} addLabel={L(lang, "Thêm mẫu", "Add template")}
-        emptyTitle={L(lang, "Chưa có mẫu dự án nào", "No project templates yet")}
+        searchPlaceholder={t("mer.projects.searchTemplates")}
+        onAdd={() => setCreateOpen(true)} addLabel={t("mer.projects.addTemplate")}
+        emptyTitle={t("mer.projects.noProjectTemplatesYet")}
         rowKey={t => t.id}
         columns={[
-          { key: "code", header: L(lang, "Mã mẫu", "Template code"), render: t => <span className="fw-medium">{t.code}</span> },
-          { key: "name", header: L(lang, "Tên mẫu", "Template"), render: t => t.name },
-          { key: "workType", header: L(lang, "Loại công việc", "Work type"), render: t => t.workType },
-          { key: "tasks", header: L(lang, "Công việc mẫu", "Template tasks"), render: t => t.tasks.length },
-          { key: "budget", header: L(lang, "Ngân sách mặc định", "Default budget"),
+          { key: "code", header: t("mer.projects.templateCode"), render: t => <span className="fw-medium">{t.code}</span> },
+          { key: "name", header: t("mer.projects.template"), render: t => t.name },
+          { key: "workType", header: t("mer.projects.workType"), render: t => t.workType },
+          { key: "tasks", header: t("mer.projects.templateTasks"), render: t => t.tasks.length },
+          { key: "budget", header: t("mer.projects.defaultBudget"),
             render: t => (t.defaultBudget ? fmtVnd(t.defaultBudget) : "—") },
-          { key: "actions", header: "", render: t => (
+          { key: "actions", header: "", render: tRow => (
             <CrudRowActions actions={[
-              { label: L(lang, "Tạo dự án từ mẫu", "Create project from template"),
-                icon: "ri-folder-add-line", onClick: () => setInstantiating(t) },
+              { label: t("mer.projects.createProjectFromTemplate"),
+                icon: "ri-folder-add-line", onClick: () => setInstantiating(tRow) },
             ]} />
           ) },
         ]}
       />
-      <CrudFormModal isOpen={createOpen} title={L(lang, "Thêm mẫu dự án", "Add project template")}
-        submitLabel={L(lang, "Thêm mẫu", "Add template")} onClose={() => setCreateOpen(false)}
+      <CrudFormModal isOpen={createOpen} title={t("mer.projects.addProjectTemplate")}
+        submitLabel={t("mer.projects.addTemplate")} onClose={() => setCreateOpen(false)}
         initialValues={{ code: "", name: "", workType: "", defaultBudget: "",
           milestoneName: "", taskTitle: "" }}
         fields={[
-          { name: "code", label: L(lang, "Mã mẫu", "Template code"), required: true, col: 4, pattern: CODE_RE,
-            patternMessage: L(lang, "Mã chỉ gồm chữ, số, dấu chấm/gạch.", "Code may contain letters, digits, dots and dashes.") },
-          { name: "name", label: L(lang, "Tên mẫu", "Template name"), required: true, col: 8 },
-          { name: "workType", label: L(lang, "Loại công việc", "Work type"), required: true, col: 6 },
-          { name: "defaultBudget", label: L(lang, "Ngân sách mặc định (₫)", "Default budget (₫)"),
+          { name: "code", label: t("mer.projects.templateCode"), required: true, col: 4, pattern: CODE_RE,
+            patternMessage: t("mer.projects.codeMayContainLettersDigitsDotsAnd") },
+          { name: "name", label: t("mer.projects.templateName"), required: true, col: 8 },
+          { name: "workType", label: t("mer.projects.workType"), required: true, col: 6 },
+          { name: "defaultBudget", label: t("mer.projects.defaultBudget2"),
             type: "number", min: 0, col: 6 },
-          { name: "milestoneName", label: L(lang, "Mốc đầu tiên", "First milestone"), col: 6 },
-          { name: "taskTitle", label: L(lang, "Công việc đầu tiên", "First task"), required: true, col: 6 },
+          { name: "milestoneName", label: t("mer.projects.firstMilestone"), col: 6 },
+          { name: "taskTitle", label: t("mer.projects.firstTask"), required: true, col: 6 },
         ]}
         onSubmit={async v => {
           await createProjectTemplate(orgId, {
@@ -621,19 +625,19 @@ const TemplatesView = () => {
             milestones: v.milestoneName ? [{ name: String(v.milestoneName) }] : [],
             tasks: [{ title: String(v.taskTitle) }],
           });
-          notifySuccess(L(lang, "Đã thêm mẫu dự án.", "Template added."));
+          notifySuccess(t("mer.projects.templateAdded"));
           void loadTemplates();
         }} />
       <CrudFormModal isOpen={!!instantiating}
-        title={L(lang, "Tạo dự án từ mẫu", "Create project from template")}
-        submitLabel={L(lang, "Tạo dự án", "Create project")}
+        title={t("mer.projects.createProjectFromTemplate")}
+        submitLabel={t("mer.projects.createProject")}
         onClose={() => setInstantiating(null)}
         initialValues={{ code: "", name: instantiating?.name ?? "", budget: "" }}
         fields={[
-          { name: "code", label: L(lang, "Mã dự án mới", "New project code"), required: true, col: 4, pattern: CODE_RE,
-            patternMessage: L(lang, "Mã chỉ gồm chữ, số, dấu chấm/gạch.", "Code may contain letters, digits, dots and dashes.") },
-          { name: "name", label: L(lang, "Tên dự án", "Project name"), required: true, col: 8 },
-          { name: "budget", label: L(lang, "Ngân sách (₫)", "Budget (₫)"), type: "number", min: 0, col: 6 },
+          { name: "code", label: t("mer.projects.newProjectCode"), required: true, col: 4, pattern: CODE_RE,
+            patternMessage: t("mer.projects.codeMayContainLettersDigitsDotsAnd") },
+          { name: "name", label: t("mer.projects.projectName"), required: true, col: 8 },
+          { name: "budget", label: t("mer.projects.budget"), type: "number", min: 0, col: 6 },
         ]}
         onSubmit={async v => {
           if (!instantiating) return;
@@ -641,7 +645,7 @@ const TemplatesView = () => {
             code: String(v.code), name: String(v.name),
             budget: v.budget ? Number(v.budget) : undefined,
           });
-          notifySuccess(L(lang, "Đã tạo dự án từ mẫu.", "Project created from template."));
+          notifySuccess(t("mer.projects.projectCreatedFromTemplate"));
           void load();
         }} />
     </React.Fragment>
@@ -649,11 +653,11 @@ const TemplatesView = () => {
 };
 
 const ProjectsSection = ({ section }: { section: string }) => {
-  const lang = useLang();
+  const { t } = useTranslation();
   return (
     <div className="page-content"><div className="container-fluid">
-      <BreadCrumb title={L(lang, "Dự án & công việc", "Projects & tasks")}
-        pageTitle={L(lang, "Vận hành", "Operations")} />
+      <BreadCrumb title={t("mer.projects.projectsTasks")}
+        pageTitle={t("mer.projects.operations")} />
       {section === "projects" && <ProjectsView />}
       {(section === "tasks" || section === "timers") && <TasksView />}
       {section === "templates" && <TemplatesView />}

@@ -34,11 +34,8 @@ export function notifySuccess(message: string) {
   toast.success(message);
 }
 
-/** Accepts an API error (localized) or a ready Vietnamese message. */
-export function notifyError(
-  error: unknown,
-  fallback: string = "Đã xảy ra lỗi, vui lòng thử lại."
-) {
+/** Accepts an API error (localised) or a ready localised message. */
+export function notifyError(error: unknown, fallback?: string) {
   toast.error(
     typeof error === "string" ? error : userFacingErrorText(error, fallback)
   );

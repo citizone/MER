@@ -65,9 +65,8 @@ function Kpi({
 }
 
 export default function WarehouseDashboard() {
-  const { i18n } = useTranslation();
+  const { t, i18n } = useTranslation();
   const en = i18n.language?.startsWith("en");
-  const t = (vi: string, eng: string) => (en ? eng : vi);
   const [data, setData] = useState<DashData | null>(null);
   const [failed, setFailed] = useState(false);
 
@@ -109,15 +108,15 @@ export default function WarehouseDashboard() {
           .slice(0, 8),
         pickByStatus: [
           {
-            label: t("Chờ lấy hàng", "Pending"),
+            label: t("mer.warehouse.pending"),
             value: ok<{ total: number }>(3)?.total ?? 0,
           },
           {
-            label: t("Đã lấy hàng", "Picked"),
+            label: t("mer.warehouse.picked"),
             value: ok<{ total: number }>(4)?.total ?? 0,
           },
           {
-            label: t("Đã huỷ", "Cancelled"),
+            label: t("mer.warehouse.cancelled"),
             value: ok<{ total: number }>(5)?.total ?? 0,
           },
         ],
@@ -144,7 +143,7 @@ export default function WarehouseDashboard() {
       },
       series: [
         {
-          name: t("Ô kệ", "Bins"),
+          name: t("mer.warehouse.bins"),
           data: data?.binsPerZone.map(z => z.value) ?? [],
         },
       ],
@@ -161,28 +160,28 @@ export default function WarehouseDashboard() {
         <Kpi
           icon="ri-layout-grid-line"
           color="primary"
-          label={t("Khu vực kho", "Warehouse zones")}
+          label={t("mer.warehouse.warehouseZones")}
           value={data ? String(data.zones) : "…"}
         />
         <Kpi
           icon="ri-archive-line"
           color="info"
-          label={t("Ô kệ lưu trữ", "Storage bins")}
+          label={t("mer.warehouse.storageBins")}
           value={data ? String(data.bins) : "…"}
         />
         <Kpi
           icon="ri-map-pin-line"
           color="success"
-          label={t("SKU đã gán vị trí", "Assigned SKUs")}
+          label={t("mer.warehouse.assignedSkus")}
           value={data ? String(data.assignments) : "…"}
         />
         <Kpi
           icon="ri-hand-heart-line"
           color="warning"
-          label={t("Tác vụ chờ lấy hàng", "Pending pick tasks")}
+          label={t("mer.warehouse.pendingPickTasks")}
           value={
             data
-              ? `${data.pendingPicks} · ${data.openCounts} ${t("phiên kiểm kê mở", "open counts")}`
+              ? `${data.pendingPicks} · ${data.openCounts} ${t("mer.warehouse.openCounts")}`
               : "…"
           }
         />
@@ -192,16 +191,13 @@ export default function WarehouseDashboard() {
           <Card className="h-100 mb-0">
             <CardBody>
               <h5 className="card-title mb-3">
-                {t("Ô kệ theo khu vực", "Bins by zone")}
+                {t("mer.warehouse.binsByZone")}
               </h5>
               {!data ? (
                 <Spinner size="sm" />
               ) : data.binsPerZone.length === 0 ? (
                 <p className="text-muted mb-0">
-                  {t(
-                    "Chưa có ô kệ nào — tạo khu vực và ô kệ để xem phân bố.",
-                    "No bins yet — create zones and bins to see the layout."
-                  )}
+                  {t("mer.warehouse.noBinsYetCreateZonesAndBins")}
                 </p>
               ) : (
                 <ReactApexChart
@@ -218,13 +214,13 @@ export default function WarehouseDashboard() {
           <Card className="h-100 mb-0">
             <CardBody>
               <h5 className="card-title mb-3">
-                {t("Tác vụ lấy hàng theo trạng thái", "Pick tasks by status")}
+                {t("mer.warehouse.pickTasksByStatus")}
               </h5>
               {!data ? (
                 <Spinner size="sm" />
               ) : donutTotal === 0 ? (
                 <p className="text-muted mb-0">
-                  {t("Chưa có tác vụ lấy hàng nào.", "No pick tasks yet.")}
+                  {t("mer.warehouse.noPickTasksYet")}
                 </p>
               ) : (
                 <ReactApexChart

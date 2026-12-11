@@ -3,11 +3,12 @@
 import React, { useEffect, useState } from "react";
 import { Alert, Button, Modal, ModalBody, Spinner } from "reactstrap";
 import { userFacingErrorText } from "@/lib/mer/api";
+import { useTranslation } from "react-i18next";
 
 // ─────────────────────────────────────────────────────────────────────────────
 // WS-D delete confirmation, mirroring template_admin's
 // components/Common/DeleteModal (centered, ri-delete-bin-line, danger
-// confirm) with Vietnamese copy, a busy state and localized server
+// confirm) with localised copy, a busy state and localized server
 // errors (the modal stays open when the delete is refused, e.g. a
 // warehouse that still holds stock).
 // ─────────────────────────────────────────────────────────────────────────────
@@ -25,12 +26,13 @@ export interface DeleteConfirmModalProps {
 
 export function DeleteConfirmModal({
   isOpen,
-  title = "Xóa bản ghi?",
+  title,
   message,
-  confirmLabel = "Xóa",
+  confirmLabel,
   onClose,
   onConfirm,
 }: DeleteConfirmModalProps) {
+  const { t } = useTranslation();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -48,9 +50,7 @@ export function DeleteConfirmModal({
       await onConfirm();
       onClose();
     } catch (err) {
-      setError(
-        userFacingErrorText(err, "Không xóa được bản ghi, vui lòng thử lại.")
-      );
+      setError(userFacingErrorText(err, t("mer.shared.deleteFailed")));
     } finally {
       setBusy(false);
     }
@@ -62,7 +62,7 @@ export function DeleteConfirmModal({
         <div className="mt-2 text-center">
           <i className="ri-delete-bin-line display-5 text-danger"></i>
           <div className="mt-4 pt-2 fs-15 mx-4 mx-sm-5">
-            <h4>{title}</h4>
+            <h4>{title ?? t("mer.shared.deleteRecordTitle")}</h4>
             <p className="text-muted mx-4 mb-0">{message}</p>
           </div>
         </div>
@@ -78,7 +78,7 @@ export function DeleteConfirmModal({
             onClick={onClose}
             disabled={busy}
           >
-            Hủy
+            {t("mer.common.cancel")}
           </Button>
           <Button
             color="danger"
@@ -86,7 +86,11 @@ export function DeleteConfirmModal({
             onClick={() => void handleConfirm()}
             disabled={busy}
           >
-            {busy ? <Spinner size="sm" /> : confirmLabel}
+            {busy ? (
+              <Spinner size="sm" />
+            ) : (
+              (confirmLabel ?? t("mer.common.delete"))
+            )}
           </Button>
         </div>
       </ModalBody>

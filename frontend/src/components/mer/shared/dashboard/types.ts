@@ -22,8 +22,10 @@ export type DashboardRow = Record<string, unknown>;
 export interface DashboardSource {
   /** Submenu id in module-menus (also the section route segment). */
   sectionId: string;
-  /** Business label shown in the UI (from the curated menu label). */
+  /** English fallback label (from the curated menu label). */
   label: string;
+  /** i18n key for the label; render via t(labelKey). */
+  labelKey?: string;
   /** Admin route of the section list screen. */
   href: string;
   /** API path template; `:orgId` is substituted at fetch time. */
@@ -112,89 +114,100 @@ const MONEY_FIELDS = [
 ];
 
 /**
- * Generic status → Vietnamese/English label. Unknown statuses are
- * humanised (snake/kebab → words) rather than shown as raw codes.
+ * Generic status labels: English fallback data here, Vietnamese in
+ * vi.json under mer.status.<status>. Unknown statuses are humanised
+ * (snake/kebab → words) rather than shown as raw codes.
  */
-const STATUS_LABELS: Record<string, [string, string]> = {
-  active: ["Đang hoạt động", "Active"],
-  inactive: ["Ngừng hoạt động", "Inactive"],
-  enabled: ["Đang bật", "Enabled"],
-  disabled: ["Đang tắt", "Disabled"],
-  draft: ["Nháp", "Draft"],
-  pending: ["Chờ xử lý", "Pending"],
-  pending_approval: ["Chờ phê duyệt", "Pending approval"],
-  in_review: ["Đang duyệt", "In review"],
-  approved: ["Đã duyệt", "Approved"],
-  rejected: ["Bị từ chối", "Rejected"],
-  published: ["Đã xuất bản", "Published"],
-  archived: ["Đã lưu trữ", "Archived"],
-  completed: ["Hoàn thành", "Completed"],
-  complete: ["Hoàn thành", "Completed"],
-  done: ["Hoàn thành", "Done"],
-  open: ["Đang mở", "Open"],
-  closed: ["Đã đóng", "Closed"],
-  cancelled: ["Đã huỷ", "Cancelled"],
-  canceled: ["Đã huỷ", "Cancelled"],
-  failed: ["Thất bại", "Failed"],
-  error: ["Lỗi", "Error"],
-  success: ["Thành công", "Success"],
-  succeeded: ["Thành công", "Succeeded"],
-  running: ["Đang chạy", "Running"],
-  in_progress: ["Đang xử lý", "In progress"],
-  processing: ["Đang xử lý", "Processing"],
-  confirmed: ["Đã xác nhận", "Confirmed"],
-  paid: ["Đã thanh toán", "Paid"],
-  unpaid: ["Chưa thanh toán", "Unpaid"],
-  overdue: ["Quá hạn", "Overdue"],
-  delivered: ["Đã giao", "Delivered"],
-  shipped: ["Đã gửi hàng", "Shipped"],
-  returned: ["Đã trả hàng", "Returned"],
-  expired: ["Hết hạn", "Expired"],
-  suspended: ["Đang tạm ngưng", "Suspended"],
-  live: ["Đang phát trực tiếp", "Live"],
-  scheduled: ["Đã lên lịch", "Scheduled"],
-  new: ["Mới", "New"],
-  assigned: ["Đã phân công", "Assigned"],
-  resolved: ["Đã xử lý", "Resolved"],
-  escalated: ["Đã leo thang", "Escalated"],
-  verified: ["Đã xác thực", "Verified"],
-  unverified: ["Chưa xác thực", "Unverified"],
-  healthy: ["Ổn định", "Healthy"],
-  warning: ["Cảnh báo", "Warning"],
-  critical: ["Nghiêm trọng", "Critical"],
-  invited: ["Đã mời", "Invited"],
-  locked: ["Đã khoá", "Locked"],
-  available: ["Sẵn sàng", "Available"],
-  reserved: ["Đã giữ chỗ", "Reserved"],
-  booked: ["Đã đặt lịch", "Booked"],
-  checked_in: ["Đã nhận phòng/bàn", "Checked in"],
-  posted: ["Đã ghi sổ", "Posted"],
-  void: ["Đã huỷ bỏ", "Void"],
-  issued: ["Đã phát hành", "Issued"],
-  sent: ["Đã gửi", "Sent"],
-  received: ["Đã nhận", "Received"],
-  accepted: ["Đã chấp nhận", "Accepted"],
-  declined: ["Đã từ chối", "Declined"],
-  on_track: ["Đúng tiến độ", "On track"],
-  at_risk: ["Có rủi ro", "At risk"],
-  off_track: ["Chệch tiến độ", "Off track"],
-  installed: ["Đã cài đặt", "Installed"],
-  provisioned: ["Đã cấp phát", "Provisioned"],
-  provisioning: ["Đang cấp phát", "Provisioning"],
-  upgraded: ["Đã nâng cấp", "Upgraded"],
-  conflict: ["Xung đột", "Conflict"],
-  reported: ["Đã báo cáo", "Reported"],
-  flagged: ["Đã gắn cờ", "Flagged"],
-  blocked: ["Đã chặn", "Blocked"],
-  queued: ["Đang chờ hàng đợi", "Queued"],
-  paused: ["Tạm dừng", "Paused"],
-  partial: ["Một phần", "Partial"],
-  partially_paid: ["Thanh toán một phần", "Partially paid"],
+const STATUS_LABELS_EN: Record<string, string> = {
+  active: "Active",
+  inactive: "Inactive",
+  enabled: "Enabled",
+  disabled: "Disabled",
+  draft: "Draft",
+  pending: "Pending",
+  pending_approval: "Pending approval",
+  in_review: "In review",
+  approved: "Approved",
+  rejected: "Rejected",
+  published: "Published",
+  archived: "Archived",
+  completed: "Completed",
+  complete: "Completed",
+  done: "Done",
+  open: "Open",
+  closed: "Closed",
+  cancelled: "Cancelled",
+  canceled: "Cancelled",
+  failed: "Failed",
+  error: "Error",
+  success: "Success",
+  succeeded: "Succeeded",
+  running: "Running",
+  in_progress: "In progress",
+  processing: "Processing",
+  confirmed: "Confirmed",
+  paid: "Paid",
+  unpaid: "Unpaid",
+  overdue: "Overdue",
+  delivered: "Delivered",
+  shipped: "Shipped",
+  returned: "Returned",
+  expired: "Expired",
+  suspended: "Suspended",
+  live: "Live",
+  scheduled: "Scheduled",
+  new: "New",
+  assigned: "Assigned",
+  resolved: "Resolved",
+  escalated: "Escalated",
+  verified: "Verified",
+  unverified: "Unverified",
+  healthy: "Healthy",
+  warning: "Warning",
+  critical: "Critical",
+  invited: "Invited",
+  locked: "Locked",
+  available: "Available",
+  reserved: "Reserved",
+  booked: "Booked",
+  checked_in: "Checked in",
+  posted: "Posted",
+  void: "Void",
+  issued: "Issued",
+  sent: "Sent",
+  received: "Received",
+  accepted: "Accepted",
+  declined: "Declined",
+  on_track: "On track",
+  at_risk: "At risk",
+  off_track: "Off track",
+  installed: "Installed",
+  provisioned: "Provisioned",
+  provisioning: "Provisioning",
+  upgraded: "Upgraded",
+  conflict: "Conflict",
+  reported: "Reported",
+  flagged: "Flagged",
+  blocked: "Blocked",
+  queued: "Queued",
+  paused: "Paused",
+  partial: "Partial",
+  partially_paid: "Partially paid",
 };
 
-export function statusLabel(status: string, en: boolean): string {
-  const known = STATUS_LABELS[status.toLowerCase()];
-  if (known) return en ? known[1] : known[0];
+/** Translator shape used by the aggregation helpers (react-i18next t). */
+export type DashboardTranslate = (
+  key: string,
+  options?: { defaultValue?: string }
+) => string;
+
+export function statusLabelKey(status: string): string {
+  return `mer.status.${status.toLowerCase()}`;
+}
+
+export function statusLabel(status: string, t: DashboardTranslate): string {
+  const known = STATUS_LABELS_EN[status.toLowerCase()];
+  if (known) return t(statusLabelKey(status), { defaultValue: known });
   const words = status.replace(/[_-]+/g, " ").trim();
   return words ? words.charAt(0).toUpperCase() + words.slice(1) : status;
 }
@@ -257,7 +270,10 @@ export function rowTitle(row: DashboardRow): string | null {
 }
 
 /** Status breakdown of the fetched rows, largest first (max 8 slices). */
-export function statusSlices(rows: DashboardRow[], en: boolean): StatusSlice[] {
+export function statusSlices(
+  rows: DashboardRow[],
+  t: DashboardTranslate
+): StatusSlice[] {
   const counts = new Map<string, number>();
   for (const row of rows) {
     const status = rowStatus(row);
@@ -266,7 +282,7 @@ export function statusSlices(rows: DashboardRow[], en: boolean): StatusSlice[] {
   return [...counts.entries()]
     .map(([status, count]) => ({
       status,
-      label: statusLabel(status, en),
+      label: statusLabel(status, t),
       count,
     }))
     .sort((a, b) => b.count - a.count)
@@ -281,7 +297,7 @@ export function statusSlices(rows: DashboardRow[], en: boolean): StatusSlice[] {
 export function dailyTrend(
   rows: DashboardRow[],
   days: number,
-  en: boolean
+  locale: string
 ): TrendPoint[] | null {
   const buckets: TrendPoint[] = [];
   const today = new Date();
@@ -289,7 +305,7 @@ export function dailyTrend(
   for (let i = days - 1; i >= 0; i--) {
     const day = new Date(today.getTime() - i * 86_400_000);
     buckets.push({
-      label: day.toLocaleDateString(en ? "en-GB" : "vi-VN", {
+      label: day.toLocaleDateString(locale, {
         day: "2-digit",
         month: "2-digit",
       }),
@@ -331,7 +347,7 @@ export function moneySum(rows: DashboardRow[]): number | null {
 /** Newest-first recent items across sources (dated rows first). */
 export function recentItems(
   results: SourceResult[],
-  en: boolean,
+  t: DashboardTranslate,
   limit = 8
 ): RecentItem[] {
   const items: RecentItem[] = [];
@@ -343,7 +359,7 @@ export function recentItems(
       items.push({
         title,
         status,
-        statusLabel: status ? statusLabel(status, en) : null,
+        statusLabel: status ? statusLabel(status, t) : null,
         at: rowTime(row),
         sourceLabel: result.source.label,
         href: result.source.href,
@@ -356,7 +372,7 @@ export function recentItems(
 /** Action queue: attention-status counts per source (fetched page). */
 export function actionQueue(
   results: SourceResult[],
-  en: boolean,
+  t: DashboardTranslate,
   extraAttention: readonly string[] = []
 ): ActionItem[] {
   const attention = new Set([
@@ -374,7 +390,7 @@ export function actionQueue(
     }
     for (const [status, count] of byStatus) {
       items.push({
-        label: `${result.source.label} — ${statusLabel(status, en)}`,
+        label: `${result.source.label} — ${statusLabel(status, t)}`,
         count,
         href: result.source.href,
         tone:

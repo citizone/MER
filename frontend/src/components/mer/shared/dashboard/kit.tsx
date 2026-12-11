@@ -13,6 +13,12 @@ import Link from "next/link";
 import { Badge, Card, CardBody, Col, Progress, Row, Spinner } from "reactstrap";
 import ReactApexChart from "react-apexcharts";
 import { DASHBOARD_COLORS, type ActionItem, type RecentItem } from "./types";
+import { useTranslation } from "react-i18next";
+
+const useNumberLocale = (): string => {
+  const { i18n } = useTranslation();
+  return i18n.language?.startsWith("en") ? "en-US" : "vi-VN";
+};
 
 function useDarkTheme(): boolean {
   const [dark, setDark] = useState(false);
@@ -89,6 +95,7 @@ export function KpiStatCard({
   sparkline?: number[];
   href?: string;
 }) {
+  const locale = useNumberLocale();
   const dark = useDarkTheme();
   const spark = useMemo(() => {
     if (!sparkline || sparkline.length < 2) return null;
@@ -130,7 +137,7 @@ export function KpiStatCard({
                         : "ri-arrow-down-line"
                     }`}
                   ></i>{" "}
-                  {Math.abs(delta.percent).toLocaleString("vi-VN", {
+                  {Math.abs(delta.percent).toLocaleString(locale, {
                     maximumFractionDigits: 1,
                   })}
                   %
@@ -197,6 +204,7 @@ export function ChartCard({
   height?: number;
   emptyText: string;
 }) {
+  const locale = useNumberLocale();
   const dark = useDarkTheme();
   const hasData = series.some(s => s.data.some(v => v > 0));
 
@@ -232,7 +240,7 @@ export function ChartCard({
                   formatter: (w: any) =>
                     (w.globals.seriesTotals as number[])
                       .reduce((a: number, b: number) => a + b, 0)
-                      .toLocaleString("vi-VN"),
+                      .toLocaleString(locale),
                 },
               },
             },
@@ -252,11 +260,11 @@ export function ChartCard({
       },
       yaxis: {
         labels: {
-          formatter: (v: number) => Math.round(v).toLocaleString("vi-VN"),
+          formatter: (v: number) => Math.round(v).toLocaleString(locale),
         },
       },
     };
-  }, [kind, categories, height, dark, title]);
+  }, [kind, categories, height, dark, title, locale]);
 
   return (
     <Card className="h-100 mb-0">
@@ -291,6 +299,7 @@ export function ProgressList({
   items: { label: string; count: number; href?: string }[];
   emptyText: string;
 }) {
+  const locale = useNumberLocale();
   const total = items.reduce((sum, item) => sum + item.count, 0);
   return (
     <Card className="h-100 mb-0">
@@ -316,7 +325,7 @@ export function ProgressList({
                     label
                   )}
                   <span className="text-muted flex-shrink-0 ms-2">
-                    {item.count.toLocaleString("vi-VN")} · {share}%
+                    {item.count.toLocaleString(locale)} · {share}%
                   </span>
                 </div>
                 <Progress
@@ -413,6 +422,7 @@ export function ActionQueueCard({
   items: ActionItem[];
   emptyText: string;
 }) {
+  const locale = useNumberLocale();
   return (
     <Card className="h-100 mb-0">
       <CardBody>
@@ -434,7 +444,7 @@ export function ActionQueueCard({
                     {item.label}
                   </span>
                   <Badge color={item.tone} className="flex-shrink-0 ms-2">
-                    {item.count.toLocaleString("vi-VN")}
+                    {item.count.toLocaleString(locale)}
                   </Badge>
                 </Link>
               </li>

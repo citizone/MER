@@ -1,5 +1,7 @@
 "use client";
 
+import { useTranslation } from "react-i18next";
+import { matchesSearch, normalizeSearchText } from "@/lib/mer/text";
 import React, { useCallback, useEffect, useMemo, useState } from "react";
 import ReactApexChart from "react-apexcharts";
 import {
@@ -58,9 +60,9 @@ import {
   type ServiceOffering,
 } from "@/lib/mer/services";
 
-// Dịch vụ & đặt lịch — giao diện Velzon: KPI + biểu đồ lịch hẹn thật,
-// bảng dùng chung (tự tìm kiếm, mới → cũ), popup đặt lịch/sửa dịch vụ,
-// chi tiết lịch hẹn kèm thao tác xác nhận/hoàn thành/huỷ.
+// Services & booking — Velzon UI: KPIs + charts from real
+// appointments, shared table, booking/service popups,
+// appointment detail with confirm/complete/cancel actions.
 const PAGE_SIZE = 10;
 const CODE_RE = /^[A-Za-z0-9][A-Za-z0-9._/-]*$/;
 const newest = <T extends { createdAt?: number; updatedAt?: number }>(
@@ -69,13 +71,6 @@ const newest = <T extends { createdAt?: number; updatedAt?: number }>(
   [...rows].sort(
     (a, b) =>
       (b.createdAt ?? b.updatedAt ?? 0) - (a.createdAt ?? a.updatedAt ?? 0)
-  );
-const matches = (q: string, ...values: (string | number | undefined)[]) =>
-  !q ||
-  values.some(v =>
-    String(v ?? "")
-      .toLowerCase()
-      .includes(q)
   );
 const str = (v: string | boolean | undefined) => String(v ?? "").trim();
 const num = (v: string | boolean | undefined) => Number(str(v) || 0);
@@ -131,6 +126,7 @@ function StatusChart({
   title: string;
   data: { label: string; value: number }[];
 }) {
+  const { t } = useTranslation();
   const options: any = useMemo(
     () => ({
       chart: { type: "bar", height: 250, toolbar: { show: false } },
@@ -162,13 +158,12 @@ function StatusChart({
         <h5 className="card-title mb-3">{title}</h5>
         {empty ? (
           <p className="text-muted text-center py-5 mb-0">
-            Chưa có dữ liệu để vẽ biểu đồ.
-          </p>
+            {t("mer.services.noDataToChartYet")}{" "}</p>
         ) : (
           <div dir="ltr">
             <ReactApexChart
               options={options}
-              series={[{ name: "Số lượng", data: data.map(d => d.value) }]}
+              series={[{ name: t("mer.services.quantity"), data: data.map(d => d.value) }]}
               type="bar"
               height={250}
               className="apex-charts"
@@ -221,18 +216,18 @@ function useSearchPage() {
     pageNum,
     setPageNum,
     onSearchChange,
-    q: search.trim().toLowerCase(),
+    q: normalizeSearchText(search),
   };
 }
 const pageSlice = <T,>(rows: T[], pageNum: number) =>
   rows.slice((pageNum - 1) * PAGE_SIZE, pageNum * PAGE_SIZE);
 
 const BOOKING_LABEL: Record<BookingStatus, string> = {
-  booked: "Đã đặt",
-  confirmed: "Đã xác nhận",
-  done: "Hoàn thành",
-  cancelled: "Đã huỷ",
-  "no-show": "Không đến",
+  booked: "mer.services.booked",
+  confirmed: "mer.services.confirmed",
+  done: "mer.services.completed",
+  cancelled: "mer.services.cancelled",
+  "no-show": "mer.services.noShow",
 };
 const BOOKING_COLOR: Record<BookingStatus, CrudBadgeColor> = {
   booked: "secondary",
@@ -242,14 +237,14 @@ const BOOKING_COLOR: Record<BookingStatus, CrudBadgeColor> = {
   "no-show": "danger",
 };
 const REMINDER_LABEL: Record<BookingReminder["status"], string> = {
-  scheduled: "Đã lên lịch",
-  sent: "Đã gửi",
-  cancelled: "Đã huỷ",
+  scheduled: "mer.services.scheduled",
+  sent: "mer.services.sent",
+  cancelled: "mer.services.cancelled",
 };
 const CHANNEL_LABEL: Record<string, string> = {
-  zalo: "Zalo",
-  sms: "Tin nhắn SMS",
-  email: "Email",
+  zalo: "mer.services.zalo",
+  sms: "mer.services.smsMessage",
+  email: "mer.services.email",
 };
 const pad = (n: number) => String(n).padStart(2, "0");
 const dateInput = (ms: number) => {
@@ -262,6 +257,7 @@ const timeInput = (ms: number) => {
 };
 
 const BookingsView = () => {
+  const { t } = useTranslation();
   const orgId = useOrgId(servicesOrgId);
   const [bookings, setBookings] = useState<Booking[]>([]);
   const [total, setTotal] = useState(0);
@@ -288,7 +284,7 @@ const BookingsView = () => {
       setOfferings(newest(offeringPage.items));
       setError(null);
     } catch (e) {
-      setError(errText(e, "Không tải được lịch hẹn."));
+      setError(errText(e, t("mer.services.couldNotLoadAppointments")));
     } finally {
       setLoading(false);
     }
@@ -310,28 +306,28 @@ const BookingsView = () => {
       notifySuccess(message);
       await load();
     } catch (e) {
-      notifyError(e, "Không thực hiện được thao tác, vui lòng thử lại.");
+      notifyError(e, t("mer.services.couldNotPerformTheActionPleaseTry"));
     } finally {
       setBusy(false);
     }
   };
 
   const offeringName = (id: string) =>
-    offerings.find(o => o.id === id)?.name ?? "Dịch vụ";
+    offerings.find(o => o.id === id)?.name ?? t("mer.services.service");
   const employeeName = (id: string) =>
-    employees.find(e => e.id === id)?.fullName ?? "Nhân viên thực hiện";
+    employees.find(e => e.id === id)?.fullName ?? t("mer.services.staffMember");
   const customerName = (id?: string) =>
-    id ? (customers.find(c => c.id === id)?.name ?? "Khách hàng") : "Khách lẻ";
+    id ? (customers.find(c => c.id === id)?.name ?? t("mer.services.customer")) : t("mer.services.walkInCustomer");
   const filtered = bookings.filter(
     b =>
       (!status || b.status === status) &&
-      matches(
+      matchesSearch(
         q,
         b.number,
         offeringName(b.serviceId),
         employeeName(b.employeeId),
         customerName(b.customerId),
-        BOOKING_LABEL[b.status]
+        t(BOOKING_LABEL[b.status])
       )
   );
   const today = dateInput(Date.now());
@@ -353,45 +349,45 @@ const BookingsView = () => {
     options: [
       {
         value: "",
-        label: required ? `— Chọn ${label.toLowerCase()} —` : "— Không chọn —",
+        label: required ? t("mer.services.select", { v0: label.toLowerCase() }) : t("mer.services.none"),
       },
       ...people.map(p => ({ value: p.id, label: p.label })),
     ],
     helpText:
       people.length === 0
-        ? `Chưa có ${label.toLowerCase()} để chọn.`
+        ? t("mer.services.noAvailableToSelect", { v0: label.toLowerCase() })
         : undefined,
     validate: v =>
-      !required || v ? null : `Vui lòng chọn ${label.toLowerCase()}.`,
+      !required || v ? null : t("mer.services.pleaseSelect", { v0: label.toLowerCase() }),
   });
 
   const fields: CrudField[] = [
     {
       name: "serviceId",
-      label: "Dịch vụ",
+      label: t("mer.services.service"),
       type: "select",
       required: true,
       col: 6,
       options: [
-        { value: "", label: "— Chọn dịch vụ —" },
+        { value: "", label: t("mer.services.selectService") },
         ...offerings
           .filter(o => o.active)
           .map(o => ({
             value: o.id,
-            label: `${o.name} (${o.durationMinutes} phút · ${fmtVnd(o.price)})`,
+            label: t("mer.services.minutes", { v0: o.name, v1: o.durationMinutes, v2: fmtVnd(o.price) }),
           })),
       ],
-      validate: v => (v ? null : "Vui lòng chọn dịch vụ."),
+      validate: v => (v ? null : t("mer.services.pleaseSelectAService")),
     },
     personField(
       "employeeId",
-      "Nhân viên thực hiện",
+      t("mer.services.staffMember"),
       employees.map(e => ({ id: e.id, label: `${e.code} · ${e.fullName}` })),
       true
     ),
     personField(
       "customerId",
-      "Khách hàng",
+      t("mer.services.customer"),
       customers.map(c => ({
         id: c.id,
         label: c.phone ? `${c.name} · ${c.phone}` : c.name,
@@ -400,25 +396,25 @@ const BookingsView = () => {
     ),
     {
       name: "resourceId",
-      label: "Phòng / nguồn lực",
+      label: t("mer.services.roomResource"),
       col: 6,
-      placeholder: "Ví dụ: Phòng 2",
+      placeholder: t("mer.services.exampleRoom2"),
     },
-    { name: "date", label: "Ngày hẹn", type: "date", required: true, col: 6 },
+    { name: "date", label: t("mer.services.appointmentDate"), type: "date", required: true, col: 6 },
     {
       name: "time",
-      label: "Giờ bắt đầu",
+      label: t("mer.services.startTime"),
       required: true,
       col: 6,
       placeholder: "09:30",
       pattern: /^([01]\d|2[0-3]):[0-5]\d$/,
-      patternMessage: "Giờ cần dạng 24 giờ, ví dụ 09:30.",
+      patternMessage: t("mer.services.timeMustBe24HourFormatE"),
     },
-    { name: "notes", label: "Ghi chú", type: "textarea" },
-    { name: "withReminder", label: "Tạo nhắc lịch", type: "checkbox", col: 6 },
+    { name: "notes", label: t("mer.services.note"), type: "textarea" },
+    { name: "withReminder", label: t("mer.services.createReminder"), type: "checkbox", col: 6 },
     {
       name: "reminderOffsetMinutes",
-      label: "Nhắc trước (phút)",
+      label: t("mer.services.remindBeforeMinutes"),
       type: "number",
       col: 3,
       min: 0,
@@ -426,12 +422,12 @@ const BookingsView = () => {
     },
     {
       name: "reminderChannel",
-      label: "Kênh nhắc",
+      label: t("mer.services.reminderChannel"),
       type: "select",
       col: 3,
       options: Object.entries(CHANNEL_LABEL).map(([value, label]) => ({
         value,
-        label,
+        label: t(label),
       })),
     },
   ];
@@ -442,13 +438,13 @@ const BookingsView = () => {
       <KpiRow
         items={[
           {
-            label: "Tổng lịch hẹn",
+            label: t("mer.services.totalAppointments"),
             value: fmtNum(total),
             icon: "ri-calendar-check-line",
             color: "primary",
           },
           {
-            label: "Lịch hôm nay",
+            label: t("mer.services.todaySAppointments"),
             value: fmtNum(
               bookings.filter(b => dateInput(b.startsAt) === today).length
             ),
@@ -456,13 +452,13 @@ const BookingsView = () => {
             color: "info",
           },
           {
-            label: "Chờ xác nhận",
+            label: t("mer.services.awaitingConfirmation"),
             value: fmtNum(bookings.filter(b => b.status === "booked").length),
             icon: "ri-time-line",
             color: "warning",
           },
           {
-            label: "Doanh thu đã hoàn thành",
+            label: t("mer.services.completedRevenue"),
             value: fmtVnd(revenue),
             icon: "ri-money-dollar-circle-line",
             color: "success",
@@ -472,20 +468,20 @@ const BookingsView = () => {
       <Row>
         <Col xl={4}>
           <StatusChart
-            title="Lịch hẹn theo trạng thái"
+            title={t("mer.services.appointmentsByStatus")}
             data={(Object.keys(BOOKING_LABEL) as BookingStatus[]).map(s => ({
-              label: BOOKING_LABEL[s],
+              label: t(BOOKING_LABEL[s]),
               value: bookings.filter(b => b.status === s).length,
             }))}
           />
         </Col>
         <Col xl={8}>
           <CrudDataTable<Booking>
-            title="Lịch hẹn dịch vụ"
+            title={t("mer.services.serviceAppointments")}
             columns={[
               {
                 key: "number",
-                header: "Lịch hẹn",
+                header: t("mer.services.appointments"),
                 render: b => (
                   <div>
                     <div className="fw-medium">{b.number}</div>
@@ -497,33 +493,33 @@ const BookingsView = () => {
               },
               {
                 key: "customer",
-                header: "Khách hàng",
+                header: t("mer.services.customer"),
                 render: b => customerName(b.customerId),
               },
               {
                 key: "employee",
-                header: "Nhân viên",
+                header: t("mer.services.agent"),
                 render: b => employeeName(b.employeeId),
               },
               {
                 key: "time",
-                header: "Thời gian",
+                header: t("mer.services.time"),
                 render: b => (
                   <div>
                     <div>{fmtTime(b.startsAt)}</div>
                     <div className="text-muted fs-12">
-                      đến {timeInput(b.endsAt)}
+                      {t("mer.services.to")}{" "}{timeInput(b.endsAt)}
                     </div>
                   </div>
                 ),
               },
-              { key: "price", header: "Giá", render: b => fmtVnd(b.price) },
+              { key: "price", header: t("mer.services.price"), render: b => fmtVnd(b.price) },
               {
                 key: "status",
-                header: "Trạng thái",
+                header: t("mer.services.status"),
                 render: b => (
                   <StatusBadge color={BOOKING_COLOR[b.status]}>
-                    {BOOKING_LABEL[b.status]}
+                    {t(BOOKING_LABEL[b.status])}
                   </StatusBadge>
                 ),
               },
@@ -534,22 +530,22 @@ const BookingsView = () => {
                   <CrudRowActions
                     actions={[
                       {
-                        label: "Xem chi tiết",
+                        label: t("mer.services.viewDetails"),
                         icon: "ri-eye-line",
                         onClick: () => setSelected(b),
                       },
                       {
-                        label: "Xác nhận lịch",
+                        label: t("mer.services.confirmAppointment"),
                         icon: "ri-check-line",
                         hidden: b.status !== "booked",
                         onClick: () =>
                           void act(
                             () => confirmBooking(orgId, b.id),
-                            `Đã xác nhận lịch ${b.number}.`
+                            t("mer.services.confirmedAppointment", { v0: b.number })
                           ),
                       },
                       {
-                        label: "Hoàn thành",
+                        label: t("mer.services.completed"),
                         icon: "ri-checkbox-circle-line",
                         color: "success",
                         hidden:
@@ -557,11 +553,11 @@ const BookingsView = () => {
                         onClick: () =>
                           void act(
                             () => completeBooking(orgId, b.id, "cash"),
-                            `Đã hoàn thành lịch ${b.number}, phí dịch vụ đã ghi nhận doanh thu.`
+                            t("mer.services.completedAppointmentServiceFeeRecordedAsRevenue", { v0: b.number })
                           ),
                       },
                       {
-                        label: "Khách không đến",
+                        label: t("mer.services.customerNoShow"),
                         icon: "ri-user-unfollow-line",
                         color: "warning",
                         hidden:
@@ -569,11 +565,11 @@ const BookingsView = () => {
                         onClick: () =>
                           void act(
                             () => markBookingNoShow(orgId, b.id),
-                            `Đã đánh dấu khách không đến: ${b.number}.`
+                            t("mer.services.markedCustomerAsNoShow", { v0: b.number })
                           ),
                       },
                       {
-                        label: "Huỷ lịch",
+                        label: t("mer.services.cancelAppointment"),
                         icon: "ri-close-circle-line",
                         color: "danger",
                         hidden:
@@ -581,7 +577,7 @@ const BookingsView = () => {
                         onClick: () =>
                           void act(
                             () => cancelBooking(orgId, b.id),
-                            `Đã huỷ lịch ${b.number}.`
+                            t("mer.services.cancelledAppointment", { v0: b.number })
                           ),
                       },
                     ]}
@@ -598,9 +594,9 @@ const BookingsView = () => {
             onPageChange={setPageNum}
             searchValue={search}
             onSearchChange={onSearchChange}
-            searchPlaceholder="Tìm lịch, khách, nhân viên…"
+            searchPlaceholder={t("mer.services.searchAppointmentCustomerStaff")}
             onAdd={() => setFormOpen(true)}
-            addLabel="Đặt lịch mới"
+            addLabel={t("mer.services.newBooking")}
             toolbar={
               <Input
                 type="select"
@@ -612,16 +608,16 @@ const BookingsView = () => {
                   setPageNum(1);
                 }}
               >
-                <option value="">Mọi trạng thái</option>
+                <option value="">{t("mer.services.allStatuses")}</option>
                 {Object.entries(BOOKING_LABEL).map(([value, label]) => (
                   <option key={value} value={value}>
-                    {label}
+                    {t(label)}
                   </option>
                 ))}
               </Input>
             }
-            emptyTitle="Chưa có lịch hẹn"
-            emptyHint="Đặt lịch đầu tiên cho khách hàng."
+            emptyTitle={t("mer.services.noAppointmentsYet")}
+            emptyHint={t("mer.services.bookTheFirstAppointmentForACustomer")}
             onRowClick={setSelected}
             selectedKey={selected?.id}
           />
@@ -630,7 +626,7 @@ const BookingsView = () => {
 
       <CrudFormModal
         isOpen={formOpen}
-        title="Đặt lịch hẹn mới"
+        title={t("mer.services.newAppointmentBooking")}
         size="lg"
         fields={fields}
         initialValues={{
@@ -645,14 +641,14 @@ const BookingsView = () => {
           reminderOffsetMinutes: "120",
           reminderChannel: "zalo",
         }}
-        submitLabel="Tạo lịch hẹn"
+        submitLabel={t("mer.services.createAppointment")}
         onClose={() => setFormOpen(false)}
         onSubmit={async values => {
           const startsAt = new Date(
             `${str(values.date)}T${str(values.time)}:00`
           ).getTime();
           if (!Number.isFinite(startsAt))
-            throw new Error("Ngày giờ hẹn chưa hợp lệ.");
+            throw new Error(t("mer.services.appointmentDateTimeIsInvalid"));
           const created = await createBooking(orgId, {
             serviceId: str(values.serviceId),
             employeeId: str(values.employeeId),
@@ -669,36 +665,36 @@ const BookingsView = () => {
                 ? str(values.reminderChannel)
                 : undefined,
           });
-          notifySuccess(`Đã tạo lịch hẹn ${created.number}.`);
+          notifySuccess(t("mer.services.createdAppointment", { v0: created.number }));
           setSelected(created);
           await load();
         }}
       />
 
       <DetailModal
-        title={selected ? `Lịch hẹn ${selected.number}` : null}
+        title={selected ? t("mer.services.appointment", { v0: selected.number }) : null}
         onClose={() => setSelected(null)}
         rows={
           selected
             ? [
-                ["Dịch vụ", offeringName(selected.serviceId)],
+                [t("mer.services.service"), offeringName(selected.serviceId)],
                 [
-                  "Trạng thái",
+                  t("mer.services.status"),
                   <StatusBadge color={BOOKING_COLOR[selected.status]}>
-                    {BOOKING_LABEL[selected.status]}
+                    {t(BOOKING_LABEL[selected.status])}
                   </StatusBadge>,
                 ],
-                ["Khách hàng", customerName(selected.customerId)],
-                ["Nhân viên thực hiện", employeeName(selected.employeeId)],
-                ["Bắt đầu", fmtTime(selected.startsAt)],
-                ["Kết thúc", fmtTime(selected.endsAt)],
-                ["Giá dịch vụ", fmtVnd(selected.price)],
+                [t("mer.services.customer"), customerName(selected.customerId)],
+                [t("mer.services.staffMember"), employeeName(selected.employeeId)],
+                [t("mer.services.started"), fmtTime(selected.startsAt)],
+                [t("mer.services.end"), fmtTime(selected.endsAt)],
+                [t("mer.services.servicePrice"), fmtVnd(selected.price)],
                 [
-                  "Thuế giá trị gia tăng",
+                  t("mer.services.valueAddedTax"),
                   `${Math.round(selected.vatRate * 100)}%`,
                 ],
-                ["Phòng / nguồn lực", selected.resourceId ?? "—"],
-                ["Ghi chú", selected.notes ?? "—"],
+                [t("mer.services.roomResource"), selected.resourceId ?? "—"],
+                [t("mer.services.note"), selected.notes ?? "—"],
               ]
             : []
         }
@@ -713,12 +709,11 @@ const BookingsView = () => {
                   onClick={() =>
                     void act(
                       () => confirmBooking(orgId, selected.id),
-                      "Đã xác nhận lịch hẹn."
+                      t("mer.services.appointmentConfirmed")
                     )
                   }
                 >
-                  Xác nhận lịch
-                </Button>
+                  {t("mer.services.confirmAppointment")}{" "}</Button>
               )}
               <Button
                 color="success"
@@ -726,12 +721,11 @@ const BookingsView = () => {
                 onClick={() =>
                   void act(
                     () => completeBooking(orgId, selected.id, "cash"),
-                    "Đã hoàn thành lịch, phí dịch vụ đã ghi nhận doanh thu."
+                    t("mer.services.appointmentCompletedServiceFeeRecordedAsRevenue")
                   )
                 }
               >
-                Hoàn thành
-              </Button>
+                {t("mer.services.completed")}{" "}</Button>
               <Button
                 color="warning"
                 outline
@@ -739,12 +733,11 @@ const BookingsView = () => {
                 onClick={() =>
                   void act(
                     () => markBookingNoShow(orgId, selected.id),
-                    "Đã đánh dấu khách không đến."
+                    t("mer.services.customerMarkedAsNoShow")
                   )
                 }
               >
-                Khách không đến
-              </Button>
+                {t("mer.services.customerNoShow")}{" "}</Button>
               <Button
                 color="danger"
                 outline
@@ -752,12 +745,11 @@ const BookingsView = () => {
                 onClick={() =>
                   void act(
                     () => cancelBooking(orgId, selected.id),
-                    "Đã huỷ lịch hẹn."
+                    t("mer.services.appointmentCancelled")
                   )
                 }
               >
-                Huỷ lịch
-              </Button>
+                {t("mer.services.cancelAppointment")}{" "}</Button>
             </div>
           )}
       </DetailModal>
@@ -766,6 +758,7 @@ const BookingsView = () => {
 };
 
 const OfferingsView = () => {
+  const { t } = useTranslation();
   const orgId = useOrgId(servicesOrgId);
   const [offerings, setOfferings] = useState<ServiceOffering[]>([]);
   const [total, setTotal] = useState(0);
@@ -784,7 +777,7 @@ const OfferingsView = () => {
       setTotal(page.total);
       setError(null);
     } catch (e) {
-      setError(errText(e, "Không tải được danh mục dịch vụ."));
+      setError(errText(e, t("mer.services.couldNotLoadTheServiceCatalogue")));
     } finally {
       setLoading(false);
     }
@@ -793,16 +786,16 @@ const OfferingsView = () => {
     void load();
   }, [load]);
 
-  const filtered = offerings.filter(o => matches(q, o.name, o.price));
+  const filtered = offerings.filter(o => matchesSearch(q, o.name, o.price));
   const toggle = async (o: ServiceOffering) => {
     try {
       await updateOffering(orgId, o.id, { active: !o.active });
       notifySuccess(
-        `Đã ${o.active ? "ngừng bán" : "mở bán lại"} dịch vụ ${o.name}.`
+        t("mer.services.service2", { v0: o.active ? t("mer.services.stoppedSelling") : t("mer.services.resumedSelling"), v1: o.name })
       );
       await load();
     } catch (e) {
-      notifyError(e, "Không cập nhật được dịch vụ.");
+      notifyError(e, t("mer.services.couldNotUpdateTheService"));
     }
   };
 
@@ -812,25 +805,25 @@ const OfferingsView = () => {
       <KpiRow
         items={[
           {
-            label: "Tổng dịch vụ",
+            label: t("mer.services.totalServices"),
             value: fmtNum(total),
             icon: "ri-service-line",
             color: "primary",
           },
           {
-            label: "Đang bán",
+            label: t("mer.services.onSale"),
             value: fmtNum(offerings.filter(o => o.active).length),
             icon: "ri-check-line",
             color: "success",
           },
           {
-            label: "Ngừng bán",
+            label: t("mer.services.stoppedSelling2"),
             value: fmtNum(offerings.filter(o => !o.active).length),
             icon: "ri-pause-circle-line",
             color: "warning",
           },
           {
-            label: "Giá trung bình",
+            label: t("mer.services.averagePrice"),
             value: offerings.length
               ? fmtVnd(
                   Math.round(
@@ -845,36 +838,36 @@ const OfferingsView = () => {
         ]}
       />
       <CrudDataTable<ServiceOffering>
-        title="Danh mục dịch vụ"
+        title={t("mer.services.serviceCatalogue")}
         columns={[
           {
             key: "name",
-            header: "Tên dịch vụ",
+            header: t("mer.services.serviceName"),
             render: o => <span className="fw-medium">{o.name}</span>,
           },
           {
             key: "duration",
-            header: "Thời lượng",
-            render: o => `${fmtNum(o.durationMinutes)} phút`,
+            header: t("mer.services.duration"),
+            render: o => t("mer.services.minutes2", { v0: fmtNum(o.durationMinutes) }),
           },
-          { key: "price", header: "Giá", render: o => fmtVnd(o.price) },
+          { key: "price", header: t("mer.services.price"), render: o => fmtVnd(o.price) },
           {
             key: "vat",
-            header: "Thuế GTGT",
+            header: t("mer.services.vat"),
             render: o => `${Math.round(o.vatRate * 100)}%`,
           },
           {
             key: "active",
-            header: "Trạng thái",
+            header: t("mer.services.status"),
             render: o => (
               <StatusBadge color={o.active ? "success" : "secondary"}>
-                {o.active ? "Đang bán" : "Ngừng bán"}
+                {o.active ? t("mer.services.onSale") : t("mer.services.stoppedSelling2")}
               </StatusBadge>
             ),
           },
           {
             key: "updated",
-            header: "Cập nhật",
+            header: t("mer.services.updated"),
             render: o => fmtTime(o.updatedAt),
           },
           {
@@ -884,12 +877,12 @@ const OfferingsView = () => {
               <CrudRowActions
                 actions={[
                   {
-                    label: "Xem chi tiết",
+                    label: t("mer.services.viewDetails"),
                     icon: "ri-eye-line",
                     onClick: () => setSelected(o),
                   },
                   {
-                    label: "Sửa dịch vụ",
+                    label: t("mer.services.editService"),
                     icon: "ri-pencil-line",
                     onClick: () => {
                       setEditing(o);
@@ -897,7 +890,7 @@ const OfferingsView = () => {
                     },
                   },
                   {
-                    label: o.active ? "Ngừng bán" : "Mở bán lại",
+                    label: o.active ? t("mer.services.stoppedSelling2") : t("mer.services.resumeSelling"),
                     icon: o.active
                       ? "ri-pause-circle-line"
                       : "ri-play-circle-line",
@@ -918,30 +911,30 @@ const OfferingsView = () => {
         onPageChange={setPageNum}
         searchValue={search}
         onSearchChange={onSearchChange}
-        searchPlaceholder="Tìm tên dịch vụ…"
+        searchPlaceholder={t("mer.services.searchServiceName")}
         onAdd={() => {
           setEditing(null);
           setFormOpen(true);
         }}
-        addLabel="Thêm dịch vụ"
-        emptyTitle="Chưa có dịch vụ"
-        emptyHint="Thêm dịch vụ để khách hàng đặt lịch."
+        addLabel={t("mer.services.addService")}
+        emptyTitle={t("mer.services.noServicesYet")}
+        emptyHint={t("mer.services.addServicesForCustomersToBook")}
         onRowClick={setSelected}
       />
       <CrudFormModal
         isOpen={formOpen}
-        title={editing ? `Sửa dịch vụ ${editing.name}` : "Thêm dịch vụ"}
+        title={editing ? t("mer.services.editService2", { v0: editing.name }) : t("mer.services.addService")}
         fields={[
           {
             name: "name",
-            label: "Tên dịch vụ",
+            label: t("mer.services.serviceName"),
             required: true,
             col: 12,
-            placeholder: "Ví dụ: Chăm sóc da cơ bản",
+            placeholder: t("mer.services.exampleBasicSkinCare"),
           },
           {
             name: "durationMinutes",
-            label: "Thời lượng (phút)",
+            label: t("mer.services.durationMinutes"),
             type: "number",
             required: true,
             col: 4,
@@ -950,7 +943,7 @@ const OfferingsView = () => {
           },
           {
             name: "price",
-            label: "Giá (đồng)",
+            label: t("mer.services.priceVnd"),
             type: "number",
             required: true,
             col: 4,
@@ -959,7 +952,7 @@ const OfferingsView = () => {
           },
           {
             name: "vatPercent",
-            label: "Thuế GTGT (%)",
+            label: t("mer.services.vat2"),
             type: "number",
             required: true,
             col: 4,
@@ -968,7 +961,7 @@ const OfferingsView = () => {
             step: "1",
           },
           ...(editing
-            ? [{ name: "active", label: "Đang bán", type: "checkbox" as const }]
+            ? [{ name: "active", label: t("mer.services.onSale"), type: "checkbox" as const }]
             : []),
         ]}
         initialValues={{
@@ -978,7 +971,7 @@ const OfferingsView = () => {
           vatPercent: String(Math.round((editing?.vatRate ?? 0.1) * 100)),
           active: editing?.active ?? true,
         }}
-        submitLabel="Lưu dịch vụ"
+        submitLabel={t("mer.services.saveService")}
         onClose={() => setFormOpen(false)}
         onSubmit={async values => {
           const body = {
@@ -992,10 +985,10 @@ const OfferingsView = () => {
               ...body,
               active: values.active === true,
             });
-            notifySuccess("Đã cập nhật dịch vụ.");
+            notifySuccess(t("mer.services.serviceUpdated"));
           } else {
             await createOffering(orgId, body);
-            notifySuccess("Đã thêm dịch vụ.");
+            notifySuccess(t("mer.services.serviceAdded"));
           }
           await load();
         }}
@@ -1006,12 +999,12 @@ const OfferingsView = () => {
         rows={
           selected
             ? [
-                ["Tên dịch vụ", selected.name],
-                ["Trạng thái", selected.active ? "Đang bán" : "Ngừng bán"],
-                ["Thời lượng", `${fmtNum(selected.durationMinutes)} phút`],
-                ["Giá", fmtVnd(selected.price)],
-                ["Thuế GTGT", `${Math.round(selected.vatRate * 100)}%`],
-                ["Cập nhật", fmtTime(selected.updatedAt)],
+                [t("mer.services.serviceName"), selected.name],
+                [t("mer.services.status"), selected.active ? t("mer.services.onSale") : t("mer.services.stoppedSelling2")],
+                [t("mer.services.duration"), t("mer.services.minutes2", { v0: fmtNum(selected.durationMinutes) })],
+                [t("mer.services.price"), fmtVnd(selected.price)],
+                [t("mer.services.vat"), `${Math.round(selected.vatRate * 100)}%`],
+                [t("mer.services.updated"), fmtTime(selected.updatedAt)],
               ]
             : []
         }
@@ -1021,6 +1014,7 @@ const OfferingsView = () => {
 };
 
 const RemindersView = () => {
+  const { t } = useTranslation();
   const orgId = useOrgId(servicesOrgId);
   const [reminders, setReminders] = useState<BookingReminder[]>([]);
   const [bookings, setBookings] = useState<Booking[]>([]);
@@ -1043,7 +1037,7 @@ const RemindersView = () => {
       setBookings(bookingPage.items);
       setError(null);
     } catch (e) {
-      setError(errText(e, "Không tải được nhắc lịch."));
+      setError(errText(e, t("mer.services.couldNotLoadReminders")));
     } finally {
       setLoading(false);
     }
@@ -1053,15 +1047,15 @@ const RemindersView = () => {
   }, [load]);
 
   const bookingNumber = (id: string) =>
-    bookings.find(b => b.id === id)?.number ?? "Lịch hẹn";
+    bookings.find(b => b.id === id)?.number ?? t("mer.services.appointments");
   const filtered = reminders.filter(
     r =>
       (!status || r.status === status) &&
-      matches(
+      matchesSearch(
         q,
         bookingNumber(r.bookingId),
-        CHANNEL_LABEL[r.channel] ?? r.channel,
-        REMINDER_LABEL[r.status]
+        (CHANNEL_LABEL[r.channel] ? t(CHANNEL_LABEL[r.channel]) : r.channel),
+        t(REMINDER_LABEL[r.status])
       )
   );
 
@@ -1071,13 +1065,13 @@ const RemindersView = () => {
       <KpiRow
         items={[
           {
-            label: "Tổng nhắc lịch",
+            label: t("mer.services.totalReminders"),
             value: fmtNum(total),
             icon: "ri-notification-3-line",
             color: "primary",
           },
           {
-            label: "Đã lên lịch",
+            label: t("mer.services.scheduled"),
             value: fmtNum(
               reminders.filter(r => r.status === "scheduled").length
             ),
@@ -1085,13 +1079,13 @@ const RemindersView = () => {
             color: "info",
           },
           {
-            label: "Đã gửi",
+            label: t("mer.services.sent"),
             value: fmtNum(reminders.filter(r => r.status === "sent").length),
             icon: "ri-send-plane-line",
             color: "success",
           },
           {
-            label: "Đến hạn chưa gửi",
+            label: t("mer.services.dueNotSent"),
             value: fmtNum(
               reminders.filter(
                 r => r.status === "scheduled" && r.scheduledFor <= Date.now()
@@ -1103,28 +1097,28 @@ const RemindersView = () => {
         ]}
       />
       <CrudDataTable<BookingReminder>
-        title="Nhắc lịch hẹn"
+        title={t("mer.services.bookingReminders")}
         columns={[
           {
             key: "booking",
-            header: "Lịch hẹn",
+            header: t("mer.services.appointments"),
             render: r => (
               <span className="fw-medium">{bookingNumber(r.bookingId)}</span>
             ),
           },
           {
             key: "channel",
-            header: "Kênh",
-            render: r => CHANNEL_LABEL[r.channel] ?? r.channel,
+            header: t("mer.services.channel"),
+            render: r => (CHANNEL_LABEL[r.channel] ? t(CHANNEL_LABEL[r.channel]) : r.channel),
           },
           {
             key: "scheduled",
-            header: "Dự kiến gửi",
+            header: t("mer.services.scheduledToSend"),
             render: r => fmtTime(r.scheduledFor),
           },
           {
             key: "status",
-            header: "Trạng thái",
+            header: t("mer.services.status"),
             render: r => (
               <StatusBadge
                 color={
@@ -1135,11 +1129,11 @@ const RemindersView = () => {
                       : "info"
                 }
               >
-                {REMINDER_LABEL[r.status]}
+                {t(REMINDER_LABEL[r.status])}
               </StatusBadge>
             ),
           },
-          { key: "sent", header: "Đã gửi lúc", render: r => fmtTime(r.sentAt) },
+          { key: "sent", header: t("mer.services.sentAt"), render: r => fmtTime(r.sentAt) },
         ]}
         rows={pageSlice(filtered, pageNum)}
         rowKey={r => r.id}
@@ -1150,7 +1144,7 @@ const RemindersView = () => {
         onPageChange={setPageNum}
         searchValue={search}
         onSearchChange={onSearchChange}
-        searchPlaceholder="Tìm lịch hẹn, kênh gửi…"
+        searchPlaceholder={t("mer.services.searchAppointmentSendingChannel")}
         toolbar={
           <React.Fragment>
             <Input
@@ -1163,10 +1157,10 @@ const RemindersView = () => {
                 setPageNum(1);
               }}
             >
-              <option value="">Mọi trạng thái</option>
+              <option value="">{t("mer.services.allStatuses")}</option>
               {Object.entries(REMINDER_LABEL).map(([value, label]) => (
                 <option key={value} value={value}>
-                  {label}
+                  {t(label)}
                 </option>
               ))}
             </Input>
@@ -1177,40 +1171,40 @@ const RemindersView = () => {
                 setBusy(true);
                 try {
                   const sent = await dispatchReminders(orgId);
-                  notifySuccess(`Đã gửi ${sent.length} nhắc lịch đến hạn.`);
+                  notifySuccess(t("mer.services.sentDueReminders", { v0: sent.length }));
                   await load();
                 } catch (e) {
-                  notifyError(e, "Không gửi được nhắc lịch đến hạn.");
+                  notifyError(e, t("mer.services.couldNotSendDueReminders"));
                 } finally {
                   setBusy(false);
                 }
               }}
             >
               <i className="ri-send-plane-line align-bottom me-1"></i>
-              Gửi nhắc đến hạn
-            </Button>
+              {t("mer.services.sendDueReminders")}{" "}</Button>
           </React.Fragment>
         }
-        emptyTitle="Chưa có nhắc lịch"
-        emptyHint="Nhắc lịch được tạo khi đặt lịch hẹn có bật nhắc lịch."
+        emptyTitle={t("mer.services.noRemindersYet")}
+        emptyHint={t("mer.services.remindersAreCreatedWhenBookingAnAppointment")}
       />
     </React.Fragment>
   );
 };
 
 const ServicesSection = ({ section }: { section: string }) => {
+  const { t } = useTranslation();
   const titles: Record<string, string> = {
-    bookings: "Lịch hẹn dịch vụ",
-    offerings: "Danh mục dịch vụ",
-    reminders: "Nhắc lịch hẹn",
+    bookings: t("mer.services.serviceAppointments"),
+    offerings: t("mer.services.serviceCatalogue"),
+    reminders: t("mer.services.bookingReminders"),
   };
   return (
     <div className="page-content">
       <div className="container-fluid">
         <CrudToastContainer />
         <BreadCrumb
-          title={titles[section] ?? "Dịch vụ & đặt lịch"}
-          pageTitle="Dịch vụ & đặt lịch"
+          title={titles[section] ?? t("mer.services.servicesBooking")}
+          pageTitle={t("mer.services.servicesBooking")}
         />
         {section === "bookings" && <BookingsView />}
         {section === "offerings" && <OfferingsView />}

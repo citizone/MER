@@ -16,6 +16,7 @@ import {
   Table,
   UncontrolledDropdown,
 } from "reactstrap";
+import { useTranslation } from "react-i18next";
 
 // ─────────────────────────────────────────────────────────────────────────────
 // WS-D shared CRUD building blocks, following the Velzon template_admin
@@ -77,15 +78,16 @@ export function CrudDataTable<T>({
   onPageChange,
   searchValue,
   onSearchChange,
-  searchPlaceholder = "Tìm kiếm…",
+  searchPlaceholder,
   onAdd,
-  addLabel = "Thêm mới",
+  addLabel,
   toolbar,
-  emptyTitle = "Chưa có dữ liệu",
+  emptyTitle,
   emptyHint,
   onRowClick,
   selectedKey,
 }: CrudDataTableProps<T>) {
+  const { t } = useTranslation();
   const totalRecords = total ?? rows.length;
   const totalPages = Math.max(1, Math.ceil(totalRecords / pageSize));
   const from = totalRecords === 0 ? 0 : (page - 1) * pageSize + 1;
@@ -102,7 +104,9 @@ export function CrudDataTable<T>({
               <Input
                 type="text"
                 className="form-control search"
-                placeholder={searchPlaceholder}
+                placeholder={
+                  searchPlaceholder ?? t("mer.common.searchEllipsis")
+                }
                 value={searchValue ?? ""}
                 onChange={e => onSearchChange(e.target.value)}
               />
@@ -113,7 +117,7 @@ export function CrudDataTable<T>({
           {onAdd && (
             <Button color="primary" onClick={onAdd}>
               <i className="ri-add-line align-bottom me-1"></i>
-              {addLabel}
+              {addLabel ?? t("mer.common.addNew")}
             </Button>
           )}
         </div>
@@ -134,7 +138,9 @@ export function CrudDataTable<T>({
                 <tr>
                   <td colSpan={columns.length} className="text-center py-4">
                     <Spinner size="sm" className="me-2" />
-                    <span className="text-muted">Đang tải dữ liệu…</span>
+                    <span className="text-muted">
+                      {t("mer.common.loadingData")}
+                    </span>
                   </td>
                 </tr>
               )}
@@ -142,7 +148,9 @@ export function CrudDataTable<T>({
                 <tr>
                   <td colSpan={columns.length} className="text-center py-5">
                     <i className="ri-inbox-line display-6 text-muted d-block mb-2"></i>
-                    <div className="fw-medium">{emptyTitle}</div>
+                    <div className="fw-medium">
+                      {emptyTitle ?? t("mer.common.noData")}
+                    </div>
                     {emptyHint && (
                       <div className="text-muted fs-13 mt-1">{emptyHint}</div>
                     )}
@@ -154,7 +162,7 @@ export function CrudDataTable<T>({
                         onClick={onAdd}
                       >
                         <i className="ri-add-line align-bottom me-1"></i>
-                        {addLabel}
+                        {addLabel ?? t("mer.common.addNew")}
                       </Button>
                     )}
                   </td>
@@ -184,7 +192,11 @@ export function CrudDataTable<T>({
         {totalRecords > 0 && (
           <div className="d-flex align-items-center justify-content-between mt-3 flex-wrap gap-2">
             <span className="text-muted fs-13">
-              Hiển thị {from}–{to} / {totalRecords} bản ghi
+              {t("mer.common.showingRecords", {
+                from,
+                to,
+                total: totalRecords,
+              })}
             </span>
             {onPageChange && totalPages > 1 && (
               <Pagination className="pagination-separated pagination-sm mb-0">
@@ -243,6 +255,7 @@ export interface CrudRowAction {
 }
 
 export function CrudRowActions({ actions }: { actions: CrudRowAction[] }) {
+  const { t } = useTranslation();
   const visible = actions.filter(a => !a.hidden);
   if (visible.length === 0) return null;
   return (
@@ -250,7 +263,7 @@ export function CrudRowActions({ actions }: { actions: CrudRowAction[] }) {
       <DropdownToggle
         tag="button"
         className="btn btn-soft-secondary btn-sm"
-        aria-label="Thao tác"
+        aria-label={t("mer.common.actions")}
       >
         <i className="ri-more-2-fill"></i>
       </DropdownToggle>
@@ -276,7 +289,13 @@ export function CrudRowActions({ actions }: { actions: CrudRowAction[] }) {
 // ── Soft status badge (Velzon bg-*-subtle pattern) ─────────────────────────
 
 export type CrudBadgeColor =
-  "success" | "danger" | "warning" | "info" | "primary" | "secondary" | "dark";
+  | "success"
+  | "danger"
+  | "warning"
+  | "info"
+  | "primary"
+  | "secondary"
+  | "dark";
 
 export function StatusBadge({
   color,

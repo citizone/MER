@@ -1,5 +1,6 @@
 "use client";
 
+import { matchesSearch } from "@/lib/mer/text";
 import React, { useCallback, useEffect, useState } from "react";
 import {
   Badge,
@@ -63,12 +64,6 @@ import { useTranslation } from "react-i18next";
 import { listWarehouses, type Warehouse } from "@/lib/mer/inventory";
 import PurchasingDashboard from "./PurchasingDashboard";
 
-function useT() {
-  const { i18n } = useTranslation();
-  const en = i18n.language?.startsWith("en");
-  return (vi: string, eng: string) => (en ? eng : vi);
-}
-
 function useWarehouseOptions(orgId: string): Warehouse[] {
   const [warehouses, setWarehouses] = useState<Warehouse[]>([]);
   useEffect(() => {
@@ -107,11 +102,11 @@ const toMs = (value: string): number | undefined => {
 };
 
 const STATUS_LABEL: Record<string, string> = {
-  draft: "Nháp",
-  approved: "Đã duyệt",
-  "partially-received": "Nhận một phần",
-  received: "Đã nhận đủ",
-  cancelled: "Đã huỷ",
+  draft: "mer.purchasing.draft",
+  approved: "mer.purchasing.approved",
+  "partially-received": "mer.purchasing.partiallyReceived",
+  received: "mer.purchasing.received",
+  cancelled: "mer.purchasing.cancelled",
 };
 
 const statusColor = (status: string): string => {
@@ -140,7 +135,7 @@ const statusColor = (status: string): string => {
 
 const SuppliersView = () => {
   const orgId = purOrgId();
-  const t = useT();
+  const { t } = useTranslation();
   const [suppliers, setSuppliers] = useState<Supplier[]>([]);
   const [total, setTotal] = useState(0);
   const [page, setPage] = useState(1);
@@ -155,7 +150,7 @@ const SuppliersView = () => {
 
   // Auto-search: debounce typing, then query the server (newest first).
   useEffect(() => {
-    const id = setTimeout(() => setDebouncedSearch(search.trim()), 300);
+    const id = setTimeout(() => setDebouncedSearch(search.trim().replace(/\s+/g, " ")), 300);
     return () => clearTimeout(id);
   }, [search]);
 
@@ -185,57 +180,48 @@ const SuppliersView = () => {
   const fields: CrudField[] = [
     {
       name: "code",
-      label: t("Mã nhà cung cấp", "Supplier code"),
+      label: t("mer.purchasing.supplierCode"),
       required: true,
       col: 6,
       disabled: !!editing,
       placeholder: "NCC-001",
       pattern: /^[A-Za-z0-9][A-Za-z0-9-_]*$/,
-      patternMessage: t(
-        "Mã chỉ gồm chữ, số, dấu gạch ngang/gạch dưới.",
-        "Code may contain letters, digits, dashes and underscores."
-      ),
+      patternMessage: t("mer.purchasing.codeMayContainLettersDigitsDashesAnd"),
       helpText: editing
-        ? t("Mã không đổi được sau khi tạo.", "Code cannot be changed.")
+        ? t("mer.purchasing.codeCannotBeChanged")
         : undefined,
     },
     {
       name: "name",
-      label: t("Tên nhà cung cấp", "Supplier name"),
+      label: t("mer.purchasing.supplierName"),
       required: true,
       col: 6,
     },
     {
       name: "taxCode",
-      label: t("Mã số thuế", "Tax code"),
+      label: t("mer.purchasing.taxCode"),
       col: 6,
       pattern: /^[0-9-]*$/,
-      patternMessage: t(
-        "Mã số thuế chỉ gồm chữ số và dấu gạch ngang.",
-        "Tax code may contain digits and dashes only."
-      ),
+      patternMessage: t("mer.purchasing.taxCodeMayContainDigitsAndDashes"),
     },
     {
       name: "contactName",
-      label: t("Người liên hệ", "Contact person"),
+      label: t("mer.purchasing.contactPerson"),
       col: 6,
     },
     {
       name: "phone",
-      label: t("Điện thoại", "Phone"),
+      label: t("mer.purchasing.phone"),
       type: "tel",
       col: 6,
       pattern: /^[0-9+().\s-]*$/,
-      patternMessage: t(
-        "Số điện thoại chỉ gồm chữ số và ký tự + ( ) . -",
-        "Phone may contain digits and + ( ) . - only."
-      ),
+      patternMessage: t("mer.purchasing.phoneMayContainDigitsAndOnly"),
     },
     { name: "email", label: "Email", type: "email", col: 6 },
-    { name: "address", label: t("Địa chỉ", "Address"), col: 12 },
+    { name: "address", label: t("mer.purchasing.address"), col: 12 },
     {
       name: "paymentTermDays",
-      label: t("Hạn thanh toán (ngày)", "Payment term (days)"),
+      label: t("mer.purchasing.paymentTermDays"),
       type: "number",
       min: 0,
       max: 365,
@@ -243,7 +229,7 @@ const SuppliersView = () => {
     },
     {
       name: "leadTimeDays",
-      label: t("Thời gian giao hàng (ngày)", "Lead time (days)"),
+      label: t("mer.purchasing.leadTimeDays"),
       type: "number",
       min: 0,
       max: 365,
@@ -253,12 +239,9 @@ const SuppliersView = () => {
       ? [
           {
             name: "active",
-            label: t("Đang giao dịch", "Active"),
+            label: t("mer.purchasing.active2"),
             type: "checkbox" as const,
-            helpText: t(
-              "Ngừng giao dịch: không tạo đơn mua mới được nữa.",
-              "Inactive suppliers cannot receive new purchase orders."
-            ),
+            helpText: t("mer.purchasing.inactiveSuppliersCannotReceiveNewPurchaseOrders"),
           },
         ]
       : []),
@@ -269,7 +252,7 @@ const SuppliersView = () => {
       <CrudToastContainer />
       <ErrorNotice error={error} />
       <CrudDataTable<Supplier>
-        title={t("Nhà cung cấp", "Suppliers")}
+        title={t("mer.purchasing.suppliers")}
         rows={suppliers}
         rowKey={s => s.id}
         loading={loading}
@@ -282,20 +265,14 @@ const SuppliersView = () => {
           setSearch(v);
           setPage(1);
         }}
-        searchPlaceholder={t(
-          "Tìm theo mã / tên / MST…",
-          "Search code / name / tax code…"
-        )}
+        searchPlaceholder={t("mer.purchasing.searchCodeNameTaxCode")}
         onAdd={() => {
           setEditing(null);
           setFormOpen(true);
         }}
-        addLabel={t("Thêm nhà cung cấp", "Add supplier")}
-        emptyTitle={t("Chưa có nhà cung cấp nào", "No suppliers yet")}
-        emptyHint={t(
-          "Thêm nhà cung cấp đầu tiên để tạo đơn mua hàng.",
-          "Add the first supplier to create purchase orders."
-        )}
+        addLabel={t("mer.purchasing.addSupplier")}
+        emptyTitle={t("mer.purchasing.noSuppliersYet")}
+        emptyHint={t("mer.purchasing.addTheFirstSupplierToCreatePurchase")}
         onRowClick={s => {
           setEditing(s);
           setFormOpen(true);
@@ -303,52 +280,52 @@ const SuppliersView = () => {
         columns={[
           {
             key: "code",
-            header: t("Mã NCC", "Code"),
+            header: t("mer.purchasing.code"),
             render: s => <span className="fw-medium">{s.code}</span>,
           },
-          { key: "name", header: t("Tên", "Name"), render: s => s.name },
+          { key: "name", header: t("mer.purchasing.name"), render: s => s.name },
           {
             key: "taxCode",
-            header: t("Mã số thuế", "Tax code"),
+            header: t("mer.purchasing.taxCode"),
             render: s => s.taxCode ?? "—",
           },
           {
             key: "contact",
-            header: t("Liên hệ", "Contact"),
+            header: t("mer.purchasing.contact"),
             render: s =>
               [s.contactName, s.phone].filter(Boolean).join(" · ") || "—",
           },
           {
             key: "term",
-            header: t("Hạn thanh toán", "Payment term"),
-            render: s => `${s.paymentTermDays} ${t("ngày", "days")}`,
+            header: t("mer.purchasing.paymentTerm"),
+            render: s => `${s.paymentTermDays} ${t("mer.purchasing.days")}`,
           },
           {
             key: "active",
-            header: t("Trạng thái", "Status"),
+            header: t("mer.purchasing.status"),
             render: s => (
               <StatusBadge color={s.active ? "success" : "secondary"}>
                 {s.active
-                  ? t("Đang giao dịch", "Active")
-                  : t("Ngừng", "Inactive")}
+                  ? t("mer.purchasing.active2")
+                  : t("mer.purchasing.inactive")}
               </StatusBadge>
             ),
           },
           {
             key: "createdAt",
-            header: t("Ngày tạo", "Created"),
+            header: t("mer.purchasing.created"),
             render: s => fmtTime(s.createdAt),
           },
           {
             key: "actions",
-            header: t("Thao tác", "Actions"),
+            header: t("mer.purchasing.actions"),
             headerClassName: "text-end",
             className: "text-end",
             render: s => (
               <CrudRowActions
                 actions={[
                   {
-                    label: t("Sửa", "Edit"),
+                    label: t("mer.purchasing.edit"),
                     icon: "ri-pencil-fill",
                     onClick: () => {
                       setEditing(s);
@@ -356,7 +333,7 @@ const SuppliersView = () => {
                     },
                   },
                   {
-                    label: t("Xoá", "Delete"),
+                    label: t("mer.purchasing.delete"),
                     icon: "ri-delete-bin-fill",
                     color: "danger",
                     onClick: () => setDeleting(s),
@@ -371,8 +348,8 @@ const SuppliersView = () => {
         isOpen={formOpen}
         title={
           editing
-            ? `${t("Sửa nhà cung cấp", "Edit supplier")} ${editing.code}`
-            : t("Thêm nhà cung cấp", "Add supplier")
+            ? `${t("mer.purchasing.editSupplier")} ${editing.code}`
+            : t("mer.purchasing.addSupplier")
         }
         fields={fields}
         size="lg"
@@ -426,33 +403,30 @@ const SuppliersView = () => {
               ...body,
               active: values.active === true,
             });
-            notifySuccess(t("Đã cập nhật nhà cung cấp.", "Supplier updated."));
+            notifySuccess(t("mer.purchasing.supplierUpdated"));
           } else {
             await createSupplier(orgId, {
               ...body,
               code: String(values.code),
             });
-            notifySuccess(t("Đã thêm nhà cung cấp.", "Supplier added."));
+            notifySuccess(t("mer.purchasing.supplierAdded"));
           }
           await load();
         }}
       />
       <DeleteConfirmModal
         isOpen={!!deleting}
-        title={t("Xoá nhà cung cấp?", "Delete supplier?")}
+        title={t("mer.purchasing.deleteSupplier")}
         message={
           deleting
-            ? `${deleting.code} — ${deleting.name}. ${t(
-                "Nhà cung cấp đã có đơn mua sẽ không xoá được; hãy chuyển sang Ngừng giao dịch.",
-                "Suppliers with purchase orders cannot be deleted; deactivate instead."
-              )}`
+            ? `${deleting.code} — ${deleting.name}. ${t("mer.purchasing.suppliersWithPurchaseOrdersCannotBeDeleted")}`
             : ""
         }
         onClose={() => setDeleting(null)}
         onConfirm={async () => {
           if (!deleting) return;
           await deleteSupplier(orgId, deleting.id);
-          notifySuccess(t("Đã xoá nhà cung cấp.", "Supplier deleted."));
+          notifySuccess(t("mer.purchasing.supplierDeleted"));
           await load();
         }}
       />
@@ -468,6 +442,7 @@ interface DraftOrderLine {
 }
 
 const OrdersView = () => {
+  const { t } = useTranslation();
   const orgId = purOrgId();
   const warehouses = useWarehouseOptions(orgId);
   const [search, setSearch] = useState("");
@@ -556,7 +531,7 @@ const OrdersView = () => {
     );
     if (!supplierId || !warehouseId || validLines.length !== lines.length) {
       setError(
-        "Vui lòng chọn nhà cung cấp, kho nhận và điền đủ SKU, số lượng (≥ 1), đơn giá cho mọi dòng."
+        t("mer.purchasing.pleaseSelectASupplierAndReceivingWarehouse")
       );
       return;
     }
@@ -577,10 +552,10 @@ const OrdersView = () => {
         const updated = await updateOrder(orgId, editingOrder.id, body);
         setSelected(updated);
         setEditingOrder(null);
-        setNotice(`Đã cập nhật đơn mua ${updated.number}.`);
+        setNotice(t("mer.purchasing.purchaseOrderUpdated", { v0: updated.number }));
       } else {
         await createOrder(orgId, body);
-        setNotice("Đã tạo đơn mua hàng (nháp).");
+        setNotice(t("mer.purchasing.purchaseOrderCreatedDraft"));
       }
       setLines([{ sku: "", quantity: "1", unitCost: "", vatRate: "0.1" }]);
       setOrderNote("");
@@ -633,7 +608,7 @@ const OrdersView = () => {
     );
     if (over) {
       setError(
-        `Số lượng nhận của ${over.sku} vượt quá số còn lại (${over.quantity - over.receivedQuantity}).`
+        t("mer.purchasing.receivedQuantityForExceedsTheRemainingQuantity", { v0: over.sku, v1: over.quantity - over.receivedQuantity })
       );
       return;
     }
@@ -644,24 +619,23 @@ const OrdersView = () => {
       }))
       .filter(l => l.quantity > 0);
     if (receiveLines.length === 0) {
-      setError("Vui lòng nhập số lượng nhận cho ít nhất một dòng.");
+      setError(t("mer.purchasing.pleaseEnterAReceivedQuantityForAt"));
       return;
     }
     await act(
       () => receiveGoods(orgId, selected.id, receiveLines),
-      "Đã ghi phiếu nhập kho — tồn kho và công nợ nhà cung cấp đã được cập nhật."
+      t("mer.purchasing.goodsReceiptRecordedStockAndSupplierPayables")
     );
   };
 
   const filteredOrders = orders.filter(o => {
-    const q = search.trim().toLowerCase();
-    if (!q) return true;
     const supplier = suppliers.find(s => s.id === o.supplierId);
-    return (
-      o.number.toLowerCase().includes(q) ||
-      (supplier?.name.toLowerCase().includes(q) ?? false) ||
-      (supplier?.code.toLowerCase().includes(q) ?? false) ||
-      o.lines.some(l => l.sku.toLowerCase().includes(q))
+    return matchesSearch(
+      search,
+      o.number,
+      supplier?.name,
+      supplier?.code,
+      o.lines.map(l => l.sku)
     );
   });
   const pageOrders = filteredOrders.slice(
@@ -676,13 +650,13 @@ const OrdersView = () => {
       <SuccessNotice message={notice} />
       <Card>
         <CardBody>
-          <h5 className="card-title">Đơn mua hàng</h5>
+          <h5 className="card-title">{t("mer.purchasing.purchaseOrder")}</h5>
           <div className="d-flex flex-wrap gap-2 align-items-end mb-3">
             <div className="search-box" style={{ width: 260 }}>
               <Input
                 type="text"
                 className="form-control search"
-                placeholder="Tìm theo số đơn / NCC / SKU…"
+                placeholder={t("mer.purchasing.searchByOrderNumberSupplierSku")}
                 value={search}
                 onChange={e => {
                   setSearch(e.target.value);
@@ -692,7 +666,7 @@ const OrdersView = () => {
               <i className="ri-search-line search-icon"></i>
             </div>
             <FormGroup className="mb-0">
-              <Label>Trạng thái</Label>
+              <Label>{t("mer.purchasing.status")}</Label>
               <Input
                 type="select"
                 bsSize="sm"
@@ -702,16 +676,16 @@ const OrdersView = () => {
                   setPage(1);
                 }}
               >
-                <option value="">Tất cả</option>
+                <option value="">{t("mer.purchasing.all")}</option>
                 {Object.keys(STATUS_LABEL).map(s => (
                   <option key={s} value={s}>
-                    {STATUS_LABEL[s]}
+                    {t(STATUS_LABEL[s])}
                   </option>
                 ))}
               </Input>
             </FormGroup>
             <FormGroup className="mb-0">
-              <Label>Nhà cung cấp</Label>
+              <Label>{t("mer.purchasing.suppliers")}</Label>
               <Input
                 type="select"
                 bsSize="sm"
@@ -721,7 +695,7 @@ const OrdersView = () => {
                   setPage(1);
                 }}
               >
-                <option value="">Tất cả</option>
+                <option value="">{t("mer.purchasing.all")}</option>
                 {suppliers.map(s => (
                   <option key={s.id} value={s.id}>
                     {s.name}
@@ -736,12 +710,12 @@ const OrdersView = () => {
             <Table responsive hover className="align-middle mb-0">
               <thead>
                 <tr>
-                  <th>Số PO</th>
-                  <th>Nhà cung cấp</th>
-                  <th>Kho nhận</th>
-                  <th>Ngày dự kiến</th>
-                  <th className="text-end">Tổng tiền</th>
-                  <th>Trạng thái</th>
+                  <th>{t("mer.purchasing.poNumber")}</th>
+                  <th>{t("mer.purchasing.suppliers")}</th>
+                  <th>{t("mer.purchasing.receivingWarehouse")}</th>
+                  <th>{t("mer.purchasing.expectedDate")}</th>
+                  <th className="text-end">{t("mer.purchasing.total")}</th>
+                  <th>{t("mer.purchasing.status")}</th>
                 </tr>
               </thead>
               <tbody>
@@ -760,7 +734,7 @@ const OrdersView = () => {
                     <td className="text-end">{fmtVnd(o.total)}</td>
                     <td>
                       <Badge color={statusColor(o.status)}>
-                        {STATUS_LABEL[o.status] ?? o.status}
+                        {(STATUS_LABEL[o.status] ? t(STATUS_LABEL[o.status]) : o.status)}
                       </Badge>
                     </td>
                   </tr>
@@ -768,8 +742,7 @@ const OrdersView = () => {
                 {pageOrders.length === 0 && (
                   <tr>
                     <td colSpan={6} className="text-muted">
-                      Chưa có đơn mua hàng nào khớp bộ lọc.
-                    </td>
+                      {t("mer.purchasing.noPurchaseOrdersMatchTheFilter")}{" "}</td>
                   </tr>
                 )}
               </tbody>
@@ -790,15 +763,14 @@ const OrdersView = () => {
           />
           {total > orders.length && (
             <p className="text-muted fs-13 mt-2 mb-0">
-              Đang hiển thị {orders.length} đơn mới nhất trong tổng số {total}{" "}
-              đơn — dùng bộ lọc trạng thái/nhà cung cấp để thu hẹp.
-            </p>
+              {t("mer.purchasing.showing")}{" "}{orders.length} {" "}{t("mer.purchasing.latestOrdersOutOf")}{" "}{total}{" "}
+              {t("mer.purchasing.ordersUseTheStatusSupplierFilterTo")}{" "}</p>
           )}
           {selected && (
             <div className="border rounded p-3 mt-3">
               <div className="d-flex flex-wrap justify-content-between align-items-center">
                 <h6 className="mb-0">
-                  {selected.number} — Tổng {fmtVnd(selected.total)} (trước thuế{" "}
+                  {selected.number} {" "}{t("mer.purchasing.total2")}{" "}{fmtVnd(selected.total)} {" "}{t("mer.purchasing.beforeTax")}{" "}
                   {fmtVnd(selected.subtotal)}, VAT {fmtVnd(selected.vatAmount)})
                 </h6>
                 <div className="d-flex gap-1">
@@ -809,8 +781,7 @@ const OrdersView = () => {
                       outline
                       onClick={() => startEdit(selected)}
                     >
-                      Sửa đơn
-                    </Button>
+                      {t("mer.purchasing.editOrder")}{" "}</Button>
                   )}
                   {(selected.status === "draft" ||
                     selected.status === "cancelled") && (
@@ -820,8 +791,7 @@ const OrdersView = () => {
                       outline
                       onClick={() => setDeletingOrder(selected)}
                     >
-                      Xoá đơn
-                    </Button>
+                      {t("mer.purchasing.deleteOrder")}{" "}</Button>
                   )}
                   {selected.status === "draft" && (
                     <Button
@@ -830,12 +800,11 @@ const OrdersView = () => {
                       onClick={() =>
                         void act(
                           () => approveOrder(orgId, selected.id),
-                          "Đã duyệt đơn mua hàng."
+                          t("mer.purchasing.purchaseOrderApproved")
                         )
                       }
                     >
-                      Duyệt đơn
-                    </Button>
+                      {t("mer.purchasing.approve")}{" "}</Button>
                   )}
                   {selected.status !== "received" &&
                     selected.status !== "cancelled" && (
@@ -845,27 +814,25 @@ const OrdersView = () => {
                         onClick={() =>
                           void act(
                             () => cancelOrder(orgId, selected.id),
-                            "Đã huỷ đơn mua hàng."
+                            t("mer.purchasing.purchaseOrderCancelled")
                           )
                         }
                       >
-                        Huỷ đơn
-                      </Button>
+                        {t("mer.purchasing.cancelOrder")}{" "}</Button>
                     )}
                   <Button size="sm" onClick={() => setSelected(null)}>
-                    Đóng
-                  </Button>
+                    {t("mer.purchasing.close")}{" "}</Button>
                 </div>
               </div>
               <Table responsive size="sm" className="align-middle mt-2">
                 <thead>
                   <tr>
                     <th>SKU</th>
-                    <th className="text-end">Đặt</th>
-                    <th className="text-end">Đã nhận</th>
-                    <th className="text-end">Đơn giá</th>
+                    <th className="text-end">{t("mer.purchasing.ordered")}</th>
+                    <th className="text-end">{t("mer.purchasing.received2")}</th>
+                    <th className="text-end">{t("mer.purchasing.unitPrice")}</th>
                     <th className="text-end">VAT</th>
-                    <th style={{ width: 150 }}>Nhận đợt này</th>
+                    <th style={{ width: 150 }}>{t("mer.purchasing.receiveThisTime")}</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -903,8 +870,7 @@ const OrdersView = () => {
                   size="sm"
                   onClick={() => void receive()}
                 >
-                  Ghi phiếu nhập kho
-                </Button>
+                  {t("mer.purchasing.recordGoodsReceipt")}{" "}</Button>
               )}
             </div>
           )}
@@ -915,14 +881,14 @@ const OrdersView = () => {
         <CardBody>
           <h5 className="card-title">
             {editingOrder
-              ? `Sửa đơn mua ${editingOrder.number} (nháp)`
-              : "Tạo đơn mua hàng"}
+              ? t("mer.purchasing.editPurchaseOrderDraft", { v0: editingOrder.number })
+              : t("mer.purchasing.createPurchaseOrder")}
           </h5>
           <Form onSubmit={create}>
             <Row>
               <Col md={4}>
                 <FormGroup>
-                  <Label>Nhà cung cấp</Label>
+                  <Label>{t("mer.purchasing.suppliers")}</Label>
                   <Input
                     type="select"
                     required
@@ -930,7 +896,7 @@ const OrdersView = () => {
                     value={supplierId}
                     onChange={e => setSupplierId(e.target.value)}
                   >
-                    <option value="">— Chọn NCC —</option>
+                    <option value="">{t("mer.purchasing.selectSupplier")}</option>
                     {suppliers.map(s => (
                       <option key={s.id} value={s.id}>
                         {s.code} — {s.name}
@@ -941,7 +907,7 @@ const OrdersView = () => {
               </Col>
               <Col md={4}>
                 <FormGroup>
-                  <Label>Kho nhận</Label>
+                  <Label>{t("mer.purchasing.receivingWarehouse")}</Label>
                   <Input
                     type="select"
                     required
@@ -949,7 +915,7 @@ const OrdersView = () => {
                     value={warehouseId}
                     onChange={e => setWarehouseId(e.target.value)}
                   >
-                    <option value="">— Chọn kho —</option>
+                    <option value="">{t("mer.purchasing.selectWarehouse")}</option>
                     {warehouses.map(w => (
                       <option key={w.id} value={w.id}>
                         {w.code} — {w.name}
@@ -960,7 +926,7 @@ const OrdersView = () => {
               </Col>
               <Col md={4}>
                 <FormGroup>
-                  <Label>Ngày dự kiến nhận</Label>
+                  <Label>{t("mer.purchasing.expectedReceiptDate")}</Label>
                   <Input
                     type="date"
                     value={expectedDate}
@@ -977,7 +943,7 @@ const OrdersView = () => {
                     <Input
                       value={line.sku}
                       invalid={attempted && !line.sku.trim()}
-                      placeholder="Mã SKU"
+                      placeholder={t("mer.purchasing.skuCode")}
                       onChange={e => {
                         const next = [...lines];
                         next[idx] = { ...next[idx], sku: e.target.value };
@@ -988,7 +954,7 @@ const OrdersView = () => {
                 </Col>
                 <Col md={2}>
                   <FormGroup>
-                    <Label>Số lượng</Label>
+                    <Label>{t("mer.purchasing.quantity")}</Label>
                     <Input
                       type="number"
                       min={1}
@@ -1007,7 +973,7 @@ const OrdersView = () => {
                 </Col>
                 <Col md={2}>
                   <FormGroup>
-                    <Label>Đơn giá nhập</Label>
+                    <Label>{t("mer.purchasing.purchaseUnitPrice")}</Label>
                     <Input
                       type="number"
                       min={0}
@@ -1053,8 +1019,7 @@ const OrdersView = () => {
                         setLines(lines.filter((_, i) => i !== idx))
                       }
                     >
-                      Xoá dòng
-                    </Button>
+                      {t("mer.purchasing.deleteLine")}{" "}</Button>
                   </FormGroup>
                 </Col>
               </Row>
@@ -1070,11 +1035,10 @@ const OrdersView = () => {
                   ])
                 }
               >
-                + Thêm dòng
-              </Button>
+                {t("mer.purchasing.addLine")}{" "}</Button>
               <Input
                 className="w-auto"
-                placeholder="Ghi chú đơn…"
+                placeholder={t("mer.purchasing.orderNote")}
                 value={orderNote}
                 onChange={e => setOrderNote(e.target.value)}
               />
@@ -1092,15 +1056,14 @@ const OrdersView = () => {
                     setAttempted(false);
                   }}
                 >
-                  Huỷ sửa
-                </Button>
+                  {t("mer.purchasing.cancelEditing")}{" "}</Button>
               )}
               <Button
                 color="primary"
                 type="submit"
                 className={editingOrder ? "" : "ms-auto"}
               >
-                {editingOrder ? "Lưu đơn" : "Tạo đơn"}
+                {editingOrder ? t("mer.purchasing.saveOrder") : t("mer.purchasing.createOrder")}
               </Button>
             </div>
           </Form>
@@ -1108,17 +1071,17 @@ const OrdersView = () => {
       </Card>
       <DeleteConfirmModal
         isOpen={!!deletingOrder}
-        title="Xoá đơn mua hàng?"
+        title={t("mer.purchasing.deleteThisPurchaseOrder")}
         message={
           deletingOrder
-            ? `${deletingOrder.number} — ${fmtVnd(deletingOrder.total)}. Chỉ đơn nháp/đã huỷ mới xoá được.`
+            ? t("mer.purchasing.onlyDraftCancelledOrdersCanBeDeleted", { v0: deletingOrder.number, v1: fmtVnd(deletingOrder.total) })
             : ""
         }
         onClose={() => setDeletingOrder(null)}
         onConfirm={async () => {
           if (!deletingOrder) return;
           await deleteOrder(orgId, deletingOrder.id);
-          notifySuccess(`Đã xoá đơn mua ${deletingOrder.number}.`);
+          notifySuccess(t("mer.purchasing.deletedPurchaseOrder", { v0: deletingOrder.number }));
           setSelected(null);
           if (editingOrder?.id === deletingOrder.id) setEditingOrder(null);
           await load();
@@ -1129,6 +1092,7 @@ const OrdersView = () => {
 };
 
 const ReceiptsView = () => {
+  const { t } = useTranslation();
   const orgId = purOrgId();
   const warehouses = useWarehouseOptions(orgId);
   const orderOptions = useOrderOptions(orgId);
@@ -1169,13 +1133,13 @@ const ReceiptsView = () => {
       <ErrorNotice error={error} />
       <Card>
         <CardBody>
-          <h5 className="card-title">Phiếu nhập kho</h5>
+          <h5 className="card-title">{t("mer.purchasing.goodsReceipts")}</h5>
           <div className="d-flex flex-wrap gap-2 mb-3">
             <div className="search-box" style={{ width: 260 }}>
               <Input
                 type="text"
                 className="form-control search"
-                placeholder="Tìm theo số đơn / SKU…"
+                placeholder={t("mer.purchasing.searchByOrderNumberSku")}
                 value={search}
                 onChange={e => setSearch(e.target.value)}
               />
@@ -1190,9 +1154,9 @@ const ReceiptsView = () => {
                 setOrderFilter(e.target.value);
                 setPage(1);
               }}
-              aria-label="Lọc theo đơn mua"
+              aria-label={t("mer.purchasing.filterByPurchaseOrder")}
             >
-              <option value="">Tất cả đơn mua</option>
+              <option value="">{t("mer.purchasing.allPurchaseOrders")}</option>
               {orderOptions.map(o => (
                 <option key={o.id} value={o.id}>
                   {o.number}
@@ -1206,24 +1170,21 @@ const ReceiptsView = () => {
             <Table responsive hover className="align-middle mb-0">
               <thead>
                 <tr>
-                  <th>Thời gian nhận</th>
-                  <th>Đơn mua</th>
+                  <th>{t("mer.purchasing.receivedAt")}</th>
+                  <th>{t("mer.purchasing.purchaseOrder2")}</th>
                   <th>Kho</th>
-                  <th>Dòng hàng</th>
-                  <th className="text-end">Tổng phiếu</th>
+                  <th>{t("mer.purchasing.lines")}</th>
+                  <th className="text-end">{t("mer.purchasing.slipTotal")}</th>
                 </tr>
               </thead>
               <tbody>
                 {[...receipts]
                   .sort((a, b) => b.createdAt - a.createdAt)
                   .filter(r => {
-                    const q = search.trim().toLowerCase();
-                    return (
-                      !q ||
-                      orderLabel(orderOptions, r.purchaseOrderId)
-                        .toLowerCase()
-                        .includes(q) ||
-                      r.lines.some(l => l.sku.toLowerCase().includes(q))
+                    return matchesSearch(
+                      search,
+                      orderLabel(orderOptions, r.purchaseOrderId),
+                      r.lines.map(l => l.sku)
                     );
                   })
                   .map(r => (
@@ -1247,8 +1208,7 @@ const ReceiptsView = () => {
                 {receipts.length === 0 && (
                   <tr>
                     <td colSpan={5} className="text-muted">
-                      Chưa có phiếu nhập nào.
-                    </td>
+                      {t("mer.purchasing.noGoodsReceiptsYet")}{" "}</td>
                   </tr>
                 )}
               </tbody>
@@ -1271,6 +1231,7 @@ const ReceiptsView = () => {
 };
 
 const DraftReceiptsView = () => {
+  const { t } = useTranslation();
   const orgId = purOrgId();
   const warehouses = useWarehouseOptions(orgId);
   const orderOptions = useOrderOptions(orgId);
@@ -1312,20 +1273,15 @@ const DraftReceiptsView = () => {
       <Card>
         <CardBody>
           <h5 className="card-title">
-            Phiếu nhập nháp (từ báo giao của nhà cung cấp)
-          </h5>
+            {t("mer.purchasing.draftGoodsReceiptsFromSupplierDeliveryNotices")}{" "}</h5>
           <p className="text-muted">
-            Khi nhà cung cấp gửi báo giao hàng trên cổng nhà cung cấp, hệ thống
-            chuẩn bị sẵn phiếu nhập nháp để kho đối chiếu khi hàng đến. Phiếu
-            nháp không làm thay đổi tồn kho — số lượng thực nhận được xác nhận
-            tại màn hình Đơn mua hàng qua luồng nhập kho chính thức.
-          </p>
+            {t("mer.purchasing.whenASupplierSendsADeliveryNotice")}{" "}</p>
           <div className="d-flex flex-wrap gap-2 mb-3">
             <div className="search-box" style={{ width: 260 }}>
               <Input
                 type="text"
                 className="form-control search"
-                placeholder="Tìm theo số đơn / SKU…"
+                placeholder={t("mer.purchasing.searchByOrderNumberSku")}
                 value={search}
                 onChange={e => setSearch(e.target.value)}
               />
@@ -1340,9 +1296,9 @@ const DraftReceiptsView = () => {
                 setOrderFilter(e.target.value);
                 setPage(1);
               }}
-              aria-label="Lọc theo đơn mua"
+              aria-label={t("mer.purchasing.filterByPurchaseOrder")}
             >
-              <option value="">Tất cả đơn mua</option>
+              <option value="">{t("mer.purchasing.allPurchaseOrders")}</option>
               {orderOptions.map(o => (
                 <option key={o.id} value={o.id}>
                   {o.number}
@@ -1356,24 +1312,21 @@ const DraftReceiptsView = () => {
             <Table responsive hover className="align-middle mb-0">
               <thead>
                 <tr>
-                  <th>Thời gian tạo</th>
-                  <th>Đơn mua</th>
+                  <th>{t("mer.purchasing.createdAt")}</th>
+                  <th>{t("mer.purchasing.purchaseOrder2")}</th>
                   <th>Kho</th>
-                  <th>Dòng hàng (kèm lô / hạn dùng)</th>
-                  <th>Trạng thái</th>
+                  <th>{t("mer.purchasing.linesWithLotExpiryDate")}</th>
+                  <th>{t("mer.purchasing.status")}</th>
                 </tr>
               </thead>
               <tbody>
                 {[...drafts]
                   .sort((a, b) => b.createdAt - a.createdAt)
                   .filter(d => {
-                    const q = search.trim().toLowerCase();
-                    return (
-                      !q ||
-                      orderLabel(orderOptions, d.purchaseOrderId)
-                        .toLowerCase()
-                        .includes(q) ||
-                      d.lines.some(l => l.sku.toLowerCase().includes(q))
+                    return matchesSearch(
+                      search,
+                      orderLabel(orderOptions, d.purchaseOrderId),
+                      d.lines.map(l => l.sku)
                     );
                   })
                   .map(d => (
@@ -1387,20 +1340,19 @@ const DraftReceiptsView = () => {
                         {d.lines
                           .map(
                             l =>
-                              `${l.sku} × ${l.quantity}${l.lot ? ` (lô ${l.lot})` : ""}${l.expiryDate ? ` · HSD ${fmtDate(l.expiryDate)}` : ""}`
+                              `${l.sku} × ${l.quantity}${l.lot ? t("mer.purchasing.lot", { v0: l.lot }) : ""}${l.expiryDate ? t("mer.purchasing.expiryShort", { v0: fmtDate(l.expiryDate) }) : ""}`
                           )
                           .join(", ")}
                       </td>
                       <td>
-                        <Badge color="warning">Nháp</Badge>
+                        <Badge color="warning">{t("mer.purchasing.draft")}</Badge>
                       </td>
                     </tr>
                   ))}
                 {drafts.length === 0 && (
                   <tr>
                     <td colSpan={5} className="text-muted">
-                      Chưa có phiếu nhập nháp nào.
-                    </td>
+                      {t("mer.purchasing.noDraftGoodsReceiptsYet")}{" "}</td>
                   </tr>
                 )}
               </tbody>
@@ -1423,11 +1375,12 @@ const DraftReceiptsView = () => {
 };
 
 const PurchasingSection = ({ section }: { section: string }) => {
+  const { t } = useTranslation();
   return (
     <React.Fragment>
       <div className="page-content">
         <div className="container-fluid">
-          <BreadCrumb title="Mua hàng" pageTitle="Chuỗi cung ứng" />
+          <BreadCrumb title={t("mer.purchasing.purchasing")} pageTitle={t("mer.purchasing.supplyChain")} />
           <PurchasingDashboard />
           {section === "suppliers" && <SuppliersView />}
           {section === "orders" && <OrdersView />}

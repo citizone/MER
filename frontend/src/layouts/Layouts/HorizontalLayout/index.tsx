@@ -32,7 +32,7 @@ const HorizontalLayout = (props: any) => {
   });
   menuItems.push({
     id: "more",
-    label: "More",
+    label: props.t("mer.shell.more"),
     icon: "ri-briefcase-2-line",
     link: "/#",
     stateVariables: isMoreMenu,
@@ -135,7 +135,7 @@ const HorizontalLayout = (props: any) => {
                     data-bs-toggle="collapse"
                   >
                     <i className={item.icon}></i>{" "}
-                    <span data-key="t-apps">{props.t(item.label)}</span>
+                    <span data-key="t-apps">{item.label}</span>
                   </Link>
                   <Collapse
                     className={
@@ -198,7 +198,7 @@ const HorizontalLayout = (props: any) => {
                                       href={subItem.link ? subItem.link : "/#"}
                                       className="nav-link"
                                     >
-                                      {props.t(subItem.label)}
+                                      {subItem.label}
                                     </Link>
                                   </li>
                                 ) : (
@@ -211,7 +211,7 @@ const HorizontalLayout = (props: any) => {
                                       aria-expanded={subItem.stateVariables}
                                     >
                                       {" "}
-                                      {props.t(subItem.label)}
+                                      {subItem.label}
                                     </Link>
                                     <Collapse
                                       className="menu-dropdown"
@@ -237,9 +237,7 @@ const HorizontalLayout = (props: any) => {
                                                       }
                                                       className="nav-link"
                                                     >
-                                                      {props.t(
-                                                        subChildItem.label
-                                                      )}
+                                                      {subChildItem.label}
                                                     </Link>
                                                   </li>
                                                 ) : (
@@ -251,12 +249,12 @@ const HorizontalLayout = (props: any) => {
                                                       className="nav-link"
                                                       href="/#"
                                                       data-bs-toggle="collapse"
-                                                      aria-expanded={subChildItem.stateVariables}
+                                                      aria-expanded={
+                                                        subChildItem.stateVariables
+                                                      }
                                                     >
                                                       {" "}
-                                                      {props.t(
-                                                        subChildItem.label
-                                                      )}
+                                                      {subChildItem.label}
                                                     </Link>
                                                     <Collapse
                                                       className="menu-dropdown"
@@ -288,9 +286,9 @@ const HorizontalLayout = (props: any) => {
                                                                   }
                                                                   className="nav-link"
                                                                 >
-                                                                  {props.t(
+                                                                  {
                                                                     subSubChildItem.label
-                                                                  )}
+                                                                  }
                                                                 </Link>
                                                               </li>
                                                             )
@@ -319,14 +317,13 @@ const HorizontalLayout = (props: any) => {
                     className="nav-link menu-link"
                     href={item.link ? item.link : "/#"}
                   >
-                    <i className={item.icon}></i>{" "}
-                    <span>{props.t(item.label)}</span>
+                    <i className={item.icon}></i> <span>{item.label}</span>
                   </Link>
                 </li>
               )
             ) : (
               <li className="menu-title">
-                <span data-key="t-menu">{props.t(item.label)}</span>
+                <span data-key="t-menu">{item.label}</span>
               </li>
             )}
           </React.Fragment>

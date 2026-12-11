@@ -1,7 +1,9 @@
 "use client";
 import React, { useState } from "react";
+import { useTranslation } from "react-i18next";
 import {
   MENU_GROUP_LABELS,
+  MENU_GROUP_LABEL_KEYS,
   MENU_GROUP_ORDER,
   MODULE_MENUS,
   menuSubmenus,
@@ -13,9 +15,9 @@ import {
 
 // ─────────────────────────────────────────────────────────────────────────────
 // MER sidebar menu — professional ERP navigation, grouped as
-// Tổng quan / Bán hàng / Kho & sản phẩm / Khách hàng /
-// Kế toán & tài chính / Nhân sự / Báo cáo / Vận hành /
-// Website & Platform / Hệ thống (MENU_GROUP_ORDER).
+// Overview / Sales / Warehouse & products / Customers /
+// Accounting & finance / People / Reports / Operations /
+// Website & Platform / System (MENU_GROUP_ORDER).
 // The structure is DATA-DRIVEN: it renders the curated inMenu sections
 // of MODULE_MENUS (src/config/module-menus.ts, generated from the
 // backend ROUTE_INVENTORY by scripts/generate-module-menus.mjs, where
@@ -25,10 +27,12 @@ import {
 // Item shape matches the Velzon VerticalLayout consumer:
 // { label, isHeader } | { id, label, icon, link } |
 // { id, label, icon, link, stateVariables, click, subItems[] }.
-// Labels are Vietnamese; i18next renders unknown keys verbatim.
+// Labels render via t(labelKey/titleKey) with the English label as
+// fallback data; switching language re-renders the whole menu.
 // ─────────────────────────────────────────────────────────────────────────────
 
 const Navdata = () => {
+  const { t } = useTranslation();
   const [openMenus, setOpenMenus] = useState<Record<string, boolean>>({});
   const [iscurrentState, setIscurrentState] = useState("Dashboard");
 
@@ -55,12 +59,12 @@ const Navdata = () => {
 
   const menuItems: any[] = [
     {
-      label: "Tổng quan",
+      label: t("mer.shell.overview"),
       isHeader: true,
     },
     {
       id: "dashboard",
-      label: "Dashboard",
+      label: t("mer.shell.dashboard"),
       icon: "ri-dashboard-2-line",
       link: "/dashboard",
     },
@@ -70,10 +74,7 @@ const Navdata = () => {
   // permissions in MODULE_MENUS vs session.permissions). Unknown
   // permissions and owner/admin keep the full menu — see
   // lib/mer/permissions.ts for the safety rules.
-  const visibleMenus = filterModuleMenus(
-    MODULE_MENUS,
-    getSessionPermissions()
-  );
+  const visibleMenus = filterModuleMenus(MODULE_MENUS, getSessionPermissions());
 
   for (const group of MENU_GROUP_ORDER) {
     const modules = visibleMenus
@@ -81,18 +82,26 @@ const Navdata = () => {
       .map(mod => ({ mod, items: menuSubmenus(mod) }))
       .filter(({ items }) => items.length > 0);
     if (modules.length === 0) continue;
-    menuItems.push({ label: MENU_GROUP_LABELS[group] || group, isHeader: true });
+    menuItems.push({
+      label: t(MENU_GROUP_LABEL_KEYS[group] ?? group, {
+        defaultValue: MENU_GROUP_LABELS[group] || group,
+      }),
+      isHeader: true,
+    });
     for (const { mod, items } of modules) {
       menuItems.push({
         id: mod.slug,
-        label: mod.title,
+        label: t(mod.titleKey, { defaultValue: mod.title }),
         icon: mod.icon,
         link: "/#",
         stateVariables: !!openMenus[mod.slug],
-        click: groupClick(mod.slug, mod.title),
+        click: groupClick(
+          mod.slug,
+          t(mod.titleKey, { defaultValue: mod.title })
+        ),
         subItems: items.map(sub => ({
           id: `${mod.slug}-${sub.id}`,
-          label: sub.label,
+          label: t(sub.labelKey, { defaultValue: sub.label }),
           link: sub.path,
           parentId: mod.slug,
         })),

@@ -1,5 +1,6 @@
 "use client";
 
+import { matchesSearch } from "@/lib/mer/text";
 import React, { useCallback, useEffect, useState } from "react";
 import {
   Badge,
@@ -69,13 +70,6 @@ import { useTranslation } from "react-i18next";
 import { listWarehouses, type Warehouse } from "@/lib/mer/inventory";
 import WarehouseDashboard from "./WarehouseDashboard";
 
-// vi (default) + en only: labels in the reworked screens follow the
-// admin language switch; older views below are still Vietnamese.
-function useT() {
-  const { i18n } = useTranslation();
-  const en = i18n.language?.startsWith("en");
-  return (vi: string, eng: string) => (en ? eng : vi);
-}
 
 function useWarehouseOptions(orgId: string): Warehouse[] {
   const [warehouses, setWarehouses] = useState<Warehouse[]>([]);
@@ -111,9 +105,9 @@ const binLabel = (bins: StorageBin[], id?: string): string => {
 const CODE_PATTERN = /^[A-Za-z0-9][A-Za-z0-9-_]*$/;
 
 const PICK_STATUS: Record<string, string> = {
-  pending: "Chờ lấy hàng",
-  picked: "Đã lấy hàng",
-  cancelled: "Đã huỷ",
+  pending: "mer.warehouse.pending",
+  picked: "mer.warehouse.picked",
+  cancelled: "mer.warehouse.cancelled",
 };
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -129,7 +123,7 @@ const PICK_STATUS: Record<string, string> = {
 
 const ZonesView = () => {
   const orgId = wmsOrgId();
-  const t = useT();
+  const { t } = useTranslation();
   const warehouses = useWarehouseOptions(orgId);
   const [zones, setZones] = useState<WarehouseZone[]>([]);
   const [warehouseFilter, setWarehouseFilter] = useState("");
@@ -160,12 +154,11 @@ const ZonesView = () => {
   }, [load]);
 
   const filtered = zones.filter(z => {
-    const q = search.trim().toLowerCase();
-    return (
-      !q ||
-      z.code.toLowerCase().includes(q) ||
-      z.name.toLowerCase().includes(q) ||
-      warehouseLabel(warehouses, z.warehouseId).toLowerCase().includes(q)
+    return matchesSearch(
+      search,
+      z.code,
+      z.name,
+      warehouseLabel(warehouses, z.warehouseId)
     );
   });
   const pageRows = filtered.slice((page - 1) * pageSize, page * pageSize);
@@ -173,39 +166,36 @@ const ZonesView = () => {
   const fields: CrudField[] = [
     {
       name: "warehouseId",
-      label: t("Kho", "Warehouse"),
+      label: t("mer.warehouse.warehouse"),
       type: "select",
       required: true,
       col: 6,
       disabled: !!editing,
       options: [
-        { value: "", label: t("— Chọn kho —", "— Select warehouse —") },
+        { value: "", label: t("mer.warehouse.selectWarehouse") },
         ...warehouses.map(w => ({
           value: w.id,
           label: `${w.code} — ${w.name}`,
         })),
       ],
       helpText: editing
-        ? t("Không đổi kho của khu vực đã tạo.", "Warehouse cannot be changed.")
+        ? t("mer.warehouse.warehouseCannotBeChanged")
         : undefined,
     },
     {
       name: "code",
-      label: t("Mã khu vực", "Zone code"),
+      label: t("mer.warehouse.zoneCode"),
       required: true,
       col: 6,
       placeholder: "A / B / COLD",
       pattern: CODE_PATTERN,
-      patternMessage: t(
-        "Mã chỉ gồm chữ, số, dấu gạch ngang/gạch dưới.",
-        "Code may contain letters, digits, dashes and underscores."
-      ),
+      patternMessage: t("mer.warehouse.codeMayContainLettersDigitsDashesAnd"),
     },
     {
       name: "name",
-      label: t("Tên khu vực", "Zone name"),
+      label: t("mer.warehouse.zoneName"),
       required: true,
-      placeholder: t("Khu hàng lạnh…", "Cold storage…"),
+      placeholder: t("mer.warehouse.coldStorage"),
     },
   ];
 
@@ -214,7 +204,7 @@ const ZonesView = () => {
       <CrudToastContainer />
       <ErrorNotice error={error} />
       <CrudDataTable<WarehouseZone>
-        title={t("Khu vực kho (zones)", "Warehouse zones")}
+        title={t("mer.warehouse.warehouseZones2")}
         rows={pageRows}
         rowKey={z => z.id}
         loading={loading}
@@ -227,17 +217,14 @@ const ZonesView = () => {
           setSearch(v);
           setPage(1);
         }}
-        searchPlaceholder={t("Tìm theo mã / tên khu…", "Search code / name…")}
+        searchPlaceholder={t("mer.warehouse.searchCodeName")}
         onAdd={() => {
           setEditing(null);
           setFormOpen(true);
         }}
-        addLabel={t("Thêm khu vực", "Add zone")}
-        emptyTitle={t("Chưa có khu vực nào", "No zones yet")}
-        emptyHint={t(
-          "Tạo khu vực đầu tiên, rồi thêm ô kệ vào khu vực đó.",
-          "Create the first zone, then add bins to it."
-        )}
+        addLabel={t("mer.warehouse.addZone")}
+        emptyTitle={t("mer.warehouse.noZonesYet")}
+        emptyHint={t("mer.warehouse.createTheFirstZoneThenAddBins")}
         onRowClick={z => {
           setEditing(z);
           setFormOpen(true);
@@ -252,9 +239,9 @@ const ZonesView = () => {
               setWarehouseFilter(e.target.value);
               setPage(1);
             }}
-            aria-label={t("Lọc theo kho", "Filter by warehouse")}
+            aria-label={t("mer.warehouse.filterByWarehouse")}
           >
-            <option value="">{t("Tất cả kho", "All warehouses")}</option>
+            <option value="">{t("mer.warehouse.allWarehouses")}</option>
             {warehouses.map(w => (
               <option key={w.id} value={w.id}>
                 {w.code} — {w.name}
@@ -265,34 +252,34 @@ const ZonesView = () => {
         columns={[
           {
             key: "code",
-            header: t("Mã khu", "Code"),
+            header: t("mer.warehouse.code"),
             render: z => <span className="fw-medium">{z.code}</span>,
           },
           {
             key: "name",
-            header: t("Tên khu vực", "Name"),
+            header: t("mer.warehouse.name"),
             render: z => z.name,
           },
           {
             key: "warehouse",
-            header: t("Kho", "Warehouse"),
+            header: t("mer.warehouse.warehouse"),
             render: z => warehouseLabel(warehouses, z.warehouseId),
           },
           {
             key: "createdAt",
-            header: t("Ngày tạo", "Created"),
+            header: t("mer.warehouse.created"),
             render: z => fmtTime(z.createdAt),
           },
           {
             key: "actions",
-            header: t("Thao tác", "Actions"),
+            header: t("mer.warehouse.actions"),
             headerClassName: "text-end",
             className: "text-end",
             render: z => (
               <CrudRowActions
                 actions={[
                   {
-                    label: t("Sửa", "Edit"),
+                    label: t("mer.warehouse.edit"),
                     icon: "ri-pencil-fill",
                     onClick: () => {
                       setEditing(z);
@@ -300,7 +287,7 @@ const ZonesView = () => {
                     },
                   },
                   {
-                    label: t("Xoá", "Delete"),
+                    label: t("mer.warehouse.delete"),
                     icon: "ri-delete-bin-fill",
                     color: "danger",
                     onClick: () => setDeleting(z),
@@ -315,8 +302,8 @@ const ZonesView = () => {
         isOpen={formOpen}
         title={
           editing
-            ? `${t("Sửa khu vực", "Edit zone")} ${editing.code}`
-            : t("Thêm khu vực kho", "Add warehouse zone")
+            ? `${t("mer.warehouse.editZone")} ${editing.code}`
+            : t("mer.warehouse.addWarehouseZone")
         }
         fields={fields}
         initialValues={
@@ -335,34 +322,31 @@ const ZonesView = () => {
               code: String(values.code),
               name: String(values.name),
             });
-            notifySuccess(t("Đã cập nhật khu vực kho.", "Zone updated."));
+            notifySuccess(t("mer.warehouse.zoneUpdated"));
           } else {
             await createZone(orgId, {
               warehouseId: String(values.warehouseId),
               code: String(values.code),
               name: String(values.name),
             });
-            notifySuccess(t("Đã tạo khu vực kho.", "Zone created."));
+            notifySuccess(t("mer.warehouse.zoneCreated"));
           }
           await load();
         }}
       />
       <DeleteConfirmModal
         isOpen={!!deleting}
-        title={t("Xoá khu vực kho?", "Delete warehouse zone?")}
+        title={t("mer.warehouse.deleteWarehouseZone")}
         message={
           deleting
-            ? `${deleting.code} — ${deleting.name}. ${t(
-                "Khu vực còn ô kệ sẽ không xoá được.",
-                "Zones that still have bins cannot be deleted."
-              )}`
+            ? `${deleting.code} — ${deleting.name}. ${t("mer.warehouse.zonesThatStillHaveBinsCannotBe")}`
             : ""
         }
         onClose={() => setDeleting(null)}
         onConfirm={async () => {
           if (!deleting) return;
           await deleteZone(orgId, deleting.id);
-          notifySuccess(t("Đã xoá khu vực kho.", "Zone deleted."));
+          notifySuccess(t("mer.warehouse.zoneDeleted"));
           await load();
         }}
       />
@@ -372,7 +356,7 @@ const ZonesView = () => {
 
 const BinsView = () => {
   const orgId = wmsOrgId();
-  const t = useT();
+  const { t } = useTranslation();
   const warehouses = useWarehouseOptions(orgId);
   const [bins, setBins] = useState<StorageBin[]>([]);
   const [zones, setZones] = useState<WarehouseZone[]>([]);
@@ -412,24 +396,19 @@ const BinsView = () => {
     return z ? `${z.code} — ${z.name}` : "—";
   };
   const filtered = bins.filter(b => {
-    const q = search.trim().toLowerCase();
-    return (
-      !q ||
-      b.code.toLowerCase().includes(q) ||
-      zoneLabel(b.zoneId).toLowerCase().includes(q)
-    );
+    return matchesSearch(search, b.code, zoneLabel(b.zoneId));
   });
   const pageRows = filtered.slice((page - 1) * pageSize, page * pageSize);
 
   const fields: CrudField[] = [
     {
       name: "zoneId",
-      label: t("Khu vực", "Zone"),
+      label: t("mer.warehouse.zone"),
       type: "select",
       required: true,
       col: 6,
       options: [
-        { value: "", label: t("— Chọn khu vực —", "— Select zone —") },
+        { value: "", label: t("mer.warehouse.selectZone") },
         ...zones.map(z => ({
           value: z.id,
           label: `${z.code} — ${z.name} (${warehouseLabel(warehouses, z.warehouseId)})`,
@@ -438,15 +417,12 @@ const BinsView = () => {
     },
     {
       name: "code",
-      label: t("Mã ô kệ", "Bin code"),
+      label: t("mer.warehouse.binCode"),
       required: true,
       col: 6,
       placeholder: "A-01-01",
       pattern: CODE_PATTERN,
-      patternMessage: t(
-        "Mã chỉ gồm chữ, số, dấu gạch ngang/gạch dưới.",
-        "Code may contain letters, digits, dashes and underscores."
-      ),
+      patternMessage: t("mer.warehouse.codeMayContainLettersDigitsDashesAnd"),
     },
   ];
 
@@ -455,7 +431,7 @@ const BinsView = () => {
       <CrudToastContainer />
       <ErrorNotice error={error} />
       <CrudDataTable<StorageBin>
-        title={t("Ô kệ (bins)", "Storage bins")}
+        title={t("mer.warehouse.storageBins2")}
         rows={pageRows}
         rowKey={b => b.id}
         loading={loading}
@@ -468,17 +444,14 @@ const BinsView = () => {
           setSearch(v);
           setPage(1);
         }}
-        searchPlaceholder={t("Tìm theo mã ô kệ / khu…", "Search bin / zone…")}
+        searchPlaceholder={t("mer.warehouse.searchBinZone")}
         onAdd={() => {
           setEditing(null);
           setFormOpen(true);
         }}
-        addLabel={t("Thêm ô kệ", "Add bin")}
-        emptyTitle={t("Chưa có ô kệ nào", "No bins yet")}
-        emptyHint={t(
-          "Thêm ô kệ vào một khu vực để gán vị trí cho SKU.",
-          "Add a bin to a zone to assign SKU locations."
-        )}
+        addLabel={t("mer.warehouse.addBin")}
+        emptyTitle={t("mer.warehouse.noBinsYet")}
+        emptyHint={t("mer.warehouse.addABinToAZoneTo")}
         onRowClick={b => {
           setEditing(b);
           setFormOpen(true);
@@ -493,9 +466,9 @@ const BinsView = () => {
               setZoneFilter(e.target.value);
               setPage(1);
             }}
-            aria-label={t("Lọc theo khu vực", "Filter by zone")}
+            aria-label={t("mer.warehouse.filterByZone")}
           >
-            <option value="">{t("Tất cả khu vực", "All zones")}</option>
+            <option value="">{t("mer.warehouse.allZones")}</option>
             {zones.map(z => (
               <option key={z.id} value={z.id}>
                 {z.code} — {z.name}
@@ -506,34 +479,34 @@ const BinsView = () => {
         columns={[
           {
             key: "code",
-            header: t("Mã ô kệ", "Bin code"),
+            header: t("mer.warehouse.binCode"),
             render: b => <span className="fw-medium">{b.code}</span>,
           },
           {
             key: "zone",
-            header: t("Khu vực", "Zone"),
+            header: t("mer.warehouse.zone"),
             render: b => zoneLabel(b.zoneId),
           },
           {
             key: "warehouse",
-            header: t("Kho", "Warehouse"),
+            header: t("mer.warehouse.warehouse"),
             render: b => warehouseLabel(warehouses, b.warehouseId),
           },
           {
             key: "createdAt",
-            header: t("Ngày tạo", "Created"),
+            header: t("mer.warehouse.created"),
             render: b => fmtTime(b.createdAt),
           },
           {
             key: "actions",
-            header: t("Thao tác", "Actions"),
+            header: t("mer.warehouse.actions"),
             headerClassName: "text-end",
             className: "text-end",
             render: b => (
               <CrudRowActions
                 actions={[
                   {
-                    label: t("Sửa", "Edit"),
+                    label: t("mer.warehouse.edit"),
                     icon: "ri-pencil-fill",
                     onClick: () => {
                       setEditing(b);
@@ -541,7 +514,7 @@ const BinsView = () => {
                     },
                   },
                   {
-                    label: t("Xoá", "Delete"),
+                    label: t("mer.warehouse.delete"),
                     icon: "ri-delete-bin-fill",
                     color: "danger",
                     onClick: () => setDeleting(b),
@@ -556,8 +529,8 @@ const BinsView = () => {
         isOpen={formOpen}
         title={
           editing
-            ? `${t("Sửa ô kệ", "Edit bin")} ${editing.code}`
-            : t("Thêm ô kệ", "Add storage bin")
+            ? `${t("mer.warehouse.editBin")} ${editing.code}`
+            : t("mer.warehouse.addStorageBin")
         }
         fields={fields}
         initialValues={
@@ -572,33 +545,30 @@ const BinsView = () => {
               zoneId: String(values.zoneId),
               code: String(values.code),
             });
-            notifySuccess(t("Đã cập nhật ô kệ.", "Bin updated."));
+            notifySuccess(t("mer.warehouse.binUpdated"));
           } else {
             await createBin(orgId, {
               zoneId: String(values.zoneId),
               code: String(values.code),
             });
-            notifySuccess(t("Đã tạo ô kệ.", "Bin created."));
+            notifySuccess(t("mer.warehouse.binCreated"));
           }
           await load();
         }}
       />
       <DeleteConfirmModal
         isOpen={!!deleting}
-        title={t("Xoá ô kệ?", "Delete storage bin?")}
+        title={t("mer.warehouse.deleteStorageBin")}
         message={
           deleting
-            ? `${deleting.code} (${zoneLabel(deleting.zoneId)}). ${t(
-                "Ô kệ đang có SKU gán sẽ không xoá được.",
-                "Bins with assigned SKUs cannot be deleted."
-              )}`
+            ? `${deleting.code} (${zoneLabel(deleting.zoneId)}). ${t("mer.warehouse.binsWithAssignedSkusCannotBeDeleted")}`
             : ""
         }
         onClose={() => setDeleting(null)}
         onConfirm={async () => {
           if (!deleting) return;
           await deleteBin(orgId, deleting.id);
-          notifySuccess(t("Đã xoá ô kệ.", "Bin deleted."));
+          notifySuccess(t("mer.warehouse.binDeleted"));
           await load();
         }}
       />
@@ -607,6 +577,7 @@ const BinsView = () => {
 };
 
 const AssignmentsView = () => {
+  const { t } = useTranslation();
   const orgId = wmsOrgId();
   const warehouses = useWarehouseOptions(orgId);
   const bins = useBinOptions(orgId);
@@ -630,7 +601,7 @@ const AssignmentsView = () => {
         orgId,
         {
           warehouseId: warehouseFilter || undefined,
-          sku: skuFilter || undefined,
+          sku: skuFilter.trim().replace(/\s+/g, " ") || undefined,
         },
         page,
         pageSize
@@ -655,7 +626,7 @@ const AssignmentsView = () => {
     try {
       await assignBin(orgId, { binId, sku });
       setSku("");
-      setNotice(`Đã gán SKU vào ô kệ ${binLabel(bins, binId)}.`);
+      setNotice(t("mer.warehouse.assignedSkuToBin", { v0: binLabel(bins, binId) }));
       await load();
     } catch (e) {
       setError(errText(e));
@@ -670,7 +641,7 @@ const AssignmentsView = () => {
         <Col xl={8}>
           <Card>
             <CardBody>
-              <h5 className="card-title">Gán SKU vào ô kệ</h5>
+              <h5 className="card-title">{t("mer.warehouse.assignSkuToBin")}</h5>
               <div className="d-flex flex-wrap gap-2 align-items-end mb-3">
                 <FormGroup className="mb-0">
                   <Label>Kho</Label>
@@ -683,7 +654,7 @@ const AssignmentsView = () => {
                       setPage(1);
                     }}
                   >
-                    <option value="">Tất cả kho</option>
+                    <option value="">{t("mer.warehouse.allWarehouses")}</option>
                     {warehouses.map(w => (
                       <option key={w.id} value={w.id}>
                         {w.code} — {w.name}
@@ -710,9 +681,9 @@ const AssignmentsView = () => {
                   <thead>
                     <tr>
                       <th>SKU</th>
-                      <th>Ô kệ</th>
+                      <th>{t("mer.warehouse.bins")}</th>
                       <th>Kho</th>
-                      <th>Thời gian gán</th>
+                      <th>{t("mer.warehouse.assignedAt")}</th>
                     </tr>
                   </thead>
                   <tbody>
@@ -727,8 +698,7 @@ const AssignmentsView = () => {
                     {assignments.length === 0 && (
                       <tr>
                         <td colSpan={4} className="text-muted">
-                          Chưa có gán vị trí nào khớp bộ lọc.
-                        </td>
+                          {t("mer.warehouse.noLocationAssignmentsMatchTheFilter")}{" "}</td>
                       </tr>
                     )}
                   </tbody>
@@ -750,21 +720,19 @@ const AssignmentsView = () => {
         <Col xl={4}>
           <Card>
             <CardBody>
-              <h5 className="card-title">Gán vị trí mới</h5>
+              <h5 className="card-title">{t("mer.warehouse.newLocationAssignment")}</h5>
               <p className="text-muted">
-                Gán cho biết SKU này &quot;sống&quot; ở ô kệ nào để nhiệm vụ lấy
-                hàng chỉ đường đúng. Số lượng tồn vẫn do sổ tồn kho quản lý.
-              </p>
+                {t("mer.warehouse.anAssignmentTellsWhichBinThisSku")}{" "}</p>
               <Form onSubmit={assign}>
                 <FormGroup>
-                  <Label>Ô kệ</Label>
+                  <Label>{t("mer.warehouse.bins")}</Label>
                   <Input
                     type="select"
                     required
                     value={binId}
                     onChange={e => setBinId(e.target.value)}
                   >
-                    <option value="">— Chọn ô kệ —</option>
+                    <option value="">{t("mer.warehouse.selectBin")}</option>
                     {bins.map(b => (
                       <option key={b.id} value={b.id}>
                         {b.code} ({warehouseLabel(warehouses, b.warehouseId)})
@@ -781,8 +749,7 @@ const AssignmentsView = () => {
                   />
                 </FormGroup>
                 <Button color="primary" type="submit">
-                  Gán vị trí
-                </Button>
+                  {t("mer.warehouse.assignLocation")}{" "}</Button>
               </Form>
             </CardBody>
           </Card>
@@ -793,6 +760,7 @@ const AssignmentsView = () => {
 };
 
 const PutawayView = () => {
+  const { t } = useTranslation();
   const orgId = wmsOrgId();
   const warehouses = useWarehouseOptions(orgId);
   const bins = useBinOptions(orgId);
@@ -813,7 +781,7 @@ const PutawayView = () => {
         orgId,
         {
           warehouseId: warehouseFilter || undefined,
-          sku: skuFilter || undefined,
+          sku: skuFilter.trim().replace(/\s+/g, " ") || undefined,
         },
         page,
         pageSize
@@ -836,12 +804,9 @@ const PutawayView = () => {
       <ErrorNotice error={error} />
       <Card>
         <CardBody>
-          <h5 className="card-title">Gợi ý cất hàng (putaway)</h5>
+          <h5 className="card-title">{t("mer.warehouse.putawaySuggestions")}</h5>
           <p className="text-muted">
-            Gợi ý được sinh ra từ các phiếu nhập/xuất kho gần đây: SKU đã có vị
-            trí gán sẽ được gợi ý về đúng ô kệ đó. Nhân viên kho xác nhận bằng
-            thao tác Gán vị trí ở menu Phân bổ vị trí.
-          </p>
+            {t("mer.warehouse.suggestionsAreGeneratedFromRecentStockIn")}{" "}</p>
           <div className="d-flex flex-wrap gap-2 align-items-end mb-3">
             <FormGroup className="mb-0">
               <Label>Kho</Label>
@@ -854,7 +819,7 @@ const PutawayView = () => {
                   setPage(1);
                 }}
               >
-                <option value="">Tất cả kho</option>
+                <option value="">{t("mer.warehouse.allWarehouses")}</option>
                 {warehouses.map(w => (
                   <option key={w.id} value={w.id}>
                     {w.code} — {w.name}
@@ -880,10 +845,10 @@ const PutawayView = () => {
             <Table responsive hover className="align-middle mb-0">
               <thead>
                 <tr>
-                  <th>Thời gian</th>
+                  <th>{t("mer.warehouse.time")}</th>
                   <th>SKU</th>
-                  <th className="text-end">Số lượng</th>
-                  <th>Ô kệ gợi ý</th>
+                  <th className="text-end">{t("mer.warehouse.quantity")}</th>
+                  <th>{t("mer.warehouse.suggestedBin")}</th>
                   <th>Kho</th>
                 </tr>
               </thead>
@@ -896,7 +861,7 @@ const PutawayView = () => {
                     <td>
                       {s.suggestedBinId
                         ? binLabel(bins, s.suggestedBinId)
-                        : "— (chưa có vị trí gán)"}
+                        : t("mer.warehouse.noAssignedLocationYet")}
                     </td>
                     <td>{warehouseLabel(warehouses, s.warehouseId)}</td>
                   </tr>
@@ -904,8 +869,7 @@ const PutawayView = () => {
                 {suggestions.length === 0 && (
                   <tr>
                     <td colSpan={5} className="text-muted">
-                      Chưa có gợi ý cất hàng nào.
-                    </td>
+                      {t("mer.warehouse.noPutawaySuggestionsYet")}{" "}</td>
                   </tr>
                 )}
               </tbody>
@@ -928,6 +892,7 @@ const PutawayView = () => {
 };
 
 const PickTasksView = () => {
+  const { t } = useTranslation();
   const orgId = wmsOrgId();
   const warehouses = useWarehouseOptions(orgId);
   const bins = useBinOptions(orgId);
@@ -986,7 +951,7 @@ const PickTasksView = () => {
       });
       setSku("");
       setNotice(
-        "Đã tạo nhiệm vụ lấy hàng — ô kệ được điền từ vị trí gán của SKU."
+        t("mer.warehouse.pickingTaskCreatedBinsWereFilledFrom")
       );
       await load();
     } catch (e) {
@@ -1012,10 +977,10 @@ const PickTasksView = () => {
       <SuccessNotice message={notice} />
       <Card>
         <CardBody>
-          <h5 className="card-title">Nhiệm vụ lấy hàng (picking)</h5>
+          <h5 className="card-title">{t("mer.warehouse.pickingTasks")}</h5>
           <div className="d-flex flex-wrap gap-2 align-items-end mb-3">
             <FormGroup className="mb-0">
-              <Label>Trạng thái</Label>
+              <Label>{t("mer.warehouse.status")}</Label>
               <Input
                 type="select"
                 bsSize="sm"
@@ -1025,10 +990,10 @@ const PickTasksView = () => {
                   setPage(1);
                 }}
               >
-                <option value="">Tất cả</option>
+                <option value="">{t("mer.warehouse.all")}</option>
                 {Object.keys(PICK_STATUS).map(s => (
                   <option key={s} value={s}>
-                    {PICK_STATUS[s]}
+                    {t(PICK_STATUS[s])}
                   </option>
                 ))}
               </Input>
@@ -1044,7 +1009,7 @@ const PickTasksView = () => {
                   setPage(1);
                 }}
               >
-                <option value="">Tất cả kho</option>
+                <option value="">{t("mer.warehouse.allWarehouses")}</option>
                 {warehouses.map(w => (
                   <option key={w.id} value={w.id}>
                     {w.code} — {w.name}
@@ -1059,11 +1024,11 @@ const PickTasksView = () => {
             <Table responsive hover className="align-middle mb-0">
               <thead>
                 <tr>
-                  <th>Thời gian tạo</th>
-                  <th>Tham chiếu</th>
-                  <th>Dòng hàng</th>
-                  <th>Trạng thái</th>
-                  <th style={{ width: 200 }}>Thao tác</th>
+                  <th>{t("mer.warehouse.createdAt")}</th>
+                  <th>{t("mer.warehouse.reference")}</th>
+                  <th>{t("mer.warehouse.lines")}</th>
+                  <th>{t("mer.warehouse.status")}</th>
+                  <th style={{ width: 200 }}>{t("mer.warehouse.actions")}</th>
                 </tr>
               </thead>
               <tbody>
@@ -1072,10 +1037,10 @@ const PickTasksView = () => {
                     <td>{fmtTime(task.createdAt)}</td>
                     <td>
                       {task.referenceType === "pos-order"
-                        ? "Đơn bán hàng"
+                        ? t("mer.warehouse.salesOrder")
                         : task.referenceType === "omni-order"
-                          ? "Đơn đa kênh"
-                          : "Tham chiếu thủ công"}
+                          ? t("mer.warehouse.omnichannelOrder")
+                          : t("mer.warehouse.manualReference")}
                     </td>
                     <td>
                       {task.lines.map(l => (
@@ -1095,7 +1060,7 @@ const PickTasksView = () => {
                               : "warning"
                         }
                       >
-                        {PICK_STATUS[task.status] ?? task.status}
+                        {(PICK_STATUS[task.status] ? t(PICK_STATUS[task.status]) : task.status)}
                       </Badge>
                     </td>
                     <td>
@@ -1107,29 +1072,27 @@ const PickTasksView = () => {
                             onClick={() =>
                               void act(
                                 () => confirmPickTask(orgId, task.id),
-                                "Đã xác nhận lấy hàng xong."
+                                t("mer.warehouse.pickingConfirmedComplete")
                               )
                             }
                           >
-                            Xác nhận đã lấy
-                          </Button>
+                            {t("mer.warehouse.confirmPicked")}{" "}</Button>
                           <Button
                             size="sm"
                             color="light"
                             onClick={() =>
                               void act(
                                 () => cancelPickTask(orgId, task.id),
-                                "Đã huỷ nhiệm vụ lấy hàng."
+                                t("mer.warehouse.pickingTaskCancelled")
                               )
                             }
                           >
-                            Huỷ
-                          </Button>
+                            {t("mer.warehouse.cancel")}{" "}</Button>
                         </div>
                       )}
                       {task.pickedAt && (
                         <span className="text-muted">
-                          Lấy lúc {fmtTime(task.pickedAt)}
+                          {t("mer.warehouse.pickedAt")}{" "}{fmtTime(task.pickedAt)}
                         </span>
                       )}
                     </td>
@@ -1138,8 +1101,7 @@ const PickTasksView = () => {
                 {tasks.length === 0 && (
                   <tr>
                     <td colSpan={5} className="text-muted">
-                      Chưa có nhiệm vụ lấy hàng nào.
-                    </td>
+                      {t("mer.warehouse.noPickingTasksYet")}{" "}</td>
                   </tr>
                 )}
               </tbody>
@@ -1160,7 +1122,7 @@ const PickTasksView = () => {
 
       <Card>
         <CardBody>
-          <h5 className="card-title">Tạo nhiệm vụ lấy hàng thủ công</h5>
+          <h5 className="card-title">{t("mer.warehouse.createManualPickingTask")}</h5>
           <Form onSubmit={create}>
             <Row>
               <Col md={3}>
@@ -1172,7 +1134,7 @@ const PickTasksView = () => {
                     value={warehouseId}
                     onChange={e => setWarehouseId(e.target.value)}
                   >
-                    <option value="">— Chọn kho —</option>
+                    <option value="">{t("mer.warehouse.selectWarehouse")}</option>
                     {warehouses.map(w => (
                       <option key={w.id} value={w.id}>
                         {w.code} — {w.name}
@@ -1183,7 +1145,7 @@ const PickTasksView = () => {
               </Col>
               <Col md={3}>
                 <FormGroup>
-                  <Label>Loại tham chiếu</Label>
+                  <Label>{t("mer.warehouse.referenceType")}</Label>
                   <Input
                     value={referenceType}
                     onChange={e => setReferenceType(e.target.value)}
@@ -1192,7 +1154,7 @@ const PickTasksView = () => {
               </Col>
               <Col md={3}>
                 <FormGroup>
-                  <Label>Mã đơn tham chiếu</Label>
+                  <Label>{t("mer.warehouse.referenceOrderCode")}</Label>
                   <Input
                     required
                     value={referenceId}
@@ -1212,7 +1174,7 @@ const PickTasksView = () => {
               </Col>
               <Col md={1}>
                 <FormGroup>
-                  <Label>SL</Label>
+                  <Label>{t("mer.warehouse.quantityShort")}</Label>
                   <Input
                     type="number"
                     min={1}
@@ -1225,8 +1187,7 @@ const PickTasksView = () => {
               </Col>
             </Row>
             <Button color="primary" type="submit">
-              Tạo nhiệm vụ
-            </Button>
+              {t("mer.warehouse.createTask")}{" "}</Button>
           </Form>
         </CardBody>
       </Card>
@@ -1235,6 +1196,7 @@ const PickTasksView = () => {
 };
 
 const CountSessionsView = () => {
+  const { t } = useTranslation();
   const orgId = wmsOrgId();
   const warehouses = useWarehouseOptions(orgId);
   const bins = useBinOptions(orgId);
@@ -1293,7 +1255,7 @@ const CountSessionsView = () => {
       });
       setSelected(session);
       setCountQty({});
-      setNotice("Đã mở phiên kiểm kê — nhập số đếm thực tế theo từng SKU.");
+      setNotice(t("mer.warehouse.countSessionOpenedEnterTheActualCounted"));
       await load();
     } catch (e) {
       setError(errText(e));
@@ -1310,7 +1272,7 @@ const CountSessionsView = () => {
         countedQuantity: Number(countQty[sku] ?? 0) || 0,
       });
       setSelected(updated);
-      setNotice(`Đã ghi số đếm cho ${sku}.`);
+      setNotice(t("mer.warehouse.recordedTheCountFor", { v0: sku }));
       await load();
     } catch (e) {
       setError(errText(e));
@@ -1324,7 +1286,7 @@ const CountSessionsView = () => {
     try {
       const updated = await closeCountSession(orgId, selected.id);
       setSelected(updated);
-      setNotice("Đã đóng phiên kiểm kê.");
+      setNotice(t("mer.warehouse.countSessionClosed"));
       await load();
     } catch (e) {
       setError(errText(e));
@@ -1350,7 +1312,7 @@ const CountSessionsView = () => {
           <Card>
             <CardBody>
               <div className="d-flex align-items-center justify-content-between mb-3">
-                <h5 className="card-title mb-0">Phiên kiểm kê</h5>
+                <h5 className="card-title mb-0">{t("mer.warehouse.stockCountSession")}</h5>
                 <Input
                   type="select"
                   bsSize="sm"
@@ -1361,9 +1323,9 @@ const CountSessionsView = () => {
                     setPage(1);
                   }}
                 >
-                  <option value="">Tất cả</option>
-                  <option value="open">Đang kiểm</option>
-                  <option value="closed">Đã đóng</option>
+                  <option value="">{t("mer.warehouse.all")}</option>
+                  <option value="open">{t("mer.warehouse.counting")}</option>
+                  <option value="closed">{t("mer.warehouse.closed")}</option>
                 </Input>
               </div>
               {loading ? (
@@ -1372,11 +1334,11 @@ const CountSessionsView = () => {
                 <Table responsive hover className="align-middle mb-0">
                   <thead>
                     <tr>
-                      <th>Số phiên</th>
+                      <th>{t("mer.warehouse.sessionNumber")}</th>
                       <th>Kho</th>
-                      <th>Số dòng</th>
-                      <th>Trạng thái</th>
-                      <th>Thời gian tạo</th>
+                      <th>{t("mer.warehouse.lines2")}</th>
+                      <th>{t("mer.warehouse.status")}</th>
+                      <th>{t("mer.warehouse.createdAt")}</th>
                     </tr>
                   </thead>
                   <tbody>
@@ -1393,7 +1355,7 @@ const CountSessionsView = () => {
                           <Badge
                             color={s.status === "open" ? "info" : "success"}
                           >
-                            {s.status === "open" ? "Đang kiểm" : "Đã đóng"}
+                            {s.status === "open" ? t("mer.warehouse.counting") : t("mer.warehouse.closed")}
                           </Badge>
                         </td>
                         <td>{fmtTime(s.createdAt)}</td>
@@ -1402,8 +1364,7 @@ const CountSessionsView = () => {
                     {sessions.length === 0 && (
                       <tr>
                         <td colSpan={5} className="text-muted">
-                          Chưa có phiên kiểm kê nào.
-                        </td>
+                          {t("mer.warehouse.noCountSessionsYet")}{" "}</td>
                       </tr>
                     )}
                   </tbody>
@@ -1422,19 +1383,18 @@ const CountSessionsView = () => {
               {selected && (
                 <div className="border rounded p-3 mt-3">
                   <div className="d-flex justify-content-between align-items-center">
-                    <h6 className="mb-0">Phiên {selected.number}</h6>
+                    <h6 className="mb-0">{t("mer.warehouse.sessions")}{" "}{selected.number}</h6>
                     <Button size="sm" onClick={() => setSelected(null)}>
-                      Đóng
-                    </Button>
+                      {t("mer.warehouse.close")}{" "}</Button>
                   </div>
                   <Table responsive size="sm" className="align-middle mt-2">
                     <thead>
                       <tr>
                         <th>SKU</th>
-                        <th>Ô kệ</th>
-                        <th className="text-end">Tồn hệ thống</th>
-                        <th style={{ width: 170 }}>Đếm thực tế</th>
-                        <th className="text-end">Chênh lệch</th>
+                        <th>{t("mer.warehouse.bins")}</th>
+                        <th className="text-end">{t("mer.warehouse.systemStock")}</th>
+                        <th style={{ width: 170 }}>{t("mer.warehouse.actualCount")}</th>
+                        <th className="text-end">{t("mer.warehouse.difference")}</th>
                         <th style={{ width: 90 }}></th>
                       </tr>
                     </thead>
@@ -1484,8 +1444,7 @@ const CountSessionsView = () => {
                       {selected.lines.length === 0 && (
                         <tr>
                           <td colSpan={6} className="text-muted">
-                            Phiên này chưa có dòng kiểm kê nào.
-                          </td>
+                            {t("mer.warehouse.thisSessionHasNoCountLinesYet")}{" "}</td>
                         </tr>
                       )}
                     </tbody>
@@ -1496,12 +1455,11 @@ const CountSessionsView = () => {
                       size="sm"
                       onClick={() => void close()}
                     >
-                      Đóng phiên kiểm kê
-                    </Button>
+                      {t("mer.warehouse.closeCountSession")}{" "}</Button>
                   )}
                   {selected.closedAt && (
                     <p className="text-muted mt-2 mb-0">
-                      Đã đóng lúc {fmtTime(selected.closedAt)}
+                      {t("mer.warehouse.closedAt")}{" "}{fmtTime(selected.closedAt)}
                     </p>
                   )}
                 </div>
@@ -1512,7 +1470,7 @@ const CountSessionsView = () => {
         <Col xl={5}>
           <Card>
             <CardBody>
-              <h5 className="card-title">Mở phiên kiểm kê</h5>
+              <h5 className="card-title">{t("mer.warehouse.openCountSession")}</h5>
               <Form onSubmit={create}>
                 <FormGroup>
                   <Label>Kho</Label>
@@ -1522,7 +1480,7 @@ const CountSessionsView = () => {
                     value={warehouseId}
                     onChange={e => setWarehouseId(e.target.value)}
                   >
-                    <option value="">— Chọn kho —</option>
+                    <option value="">{t("mer.warehouse.selectWarehouse")}</option>
                     {warehouses.map(w => (
                       <option key={w.id} value={w.id}>
                         {w.code} — {w.name}
@@ -1532,8 +1490,7 @@ const CountSessionsView = () => {
                 </FormGroup>
                 <FormGroup>
                   <Label>
-                    Danh sách SKU cần kiểm (phân tách bằng dấu phẩy)
-                  </Label>
+                    {t("mer.warehouse.skusToCountCommaSeparated")}{" "}</Label>
                   <Input
                     type="textarea"
                     rows={3}
@@ -1543,13 +1500,10 @@ const CountSessionsView = () => {
                   />
                 </FormGroup>
                 <Button color="primary" type="submit">
-                  Mở phiên
-                </Button>
+                  {t("mer.warehouse.openSession")}{" "}</Button>
               </Form>
               <p className="text-muted mt-3 mb-0">
-                Tồn hệ thống của từng SKU được chụp từ sổ tồn kho tại thời điểm
-                mở phiên; chênh lệch chỉ chốt khi đóng phiên.
-              </p>
+                {t("mer.warehouse.systemStockPerSkuIsSnapshottedFrom")}{" "}</p>
             </CardBody>
           </Card>
         </Col>
@@ -1559,11 +1513,12 @@ const CountSessionsView = () => {
 };
 
 const WarehouseSection = ({ section }: { section: string }) => {
+  const { t } = useTranslation();
   return (
     <React.Fragment>
       <div className="page-content">
         <div className="container-fluid">
-          <BreadCrumb title="Kho nâng cao" pageTitle="Chuỗi cung ứng" />
+          <BreadCrumb title={t("mer.warehouse.advancedWarehouse")} pageTitle={t("mer.warehouse.supplyChain")} />
           <WarehouseDashboard />
           {section === "zones" && <ZonesView />}
           {section === "bins" && <BinsView />}

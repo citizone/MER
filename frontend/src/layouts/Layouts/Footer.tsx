@@ -1,7 +1,9 @@
 import React from "react";
 import { Col, Container, Row } from "reactstrap";
+import { useTranslation } from "react-i18next";
 
 const Footer = () => {
+  const { t } = useTranslation();
   return (
     <React.Fragment>
       <footer className="footer">
@@ -10,7 +12,7 @@ const Footer = () => {
             <Col sm={6}>{new Date().getFullYear()} © MER ERP.</Col>
             <Col sm={6}>
               <div className="text-sm-end d-none d-sm-block">
-                MER Platform — Quản trị doanh nghiệp
+                {t("mer.shell.footerTagline")}
               </div>
             </Col>
           </Row>

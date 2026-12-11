@@ -11,7 +11,7 @@
 //   source progress list · action queue · recent items (newest first).
 // Breakdowns cover the fetched page (100 rows); when the server total is
 // larger the card subtitle says so. A source that fails (e.g. no
-// permission) shows a Vietnamese notice for that source only — the rest
+// permission) shows a localised notice for that source only — the rest
 // of the dashboard still renders. No numbers are invented: modules or
 // rows without status/date fields simply omit that widget.
 // ─────────────────────────────────────────────────────────────────────────────
@@ -70,6 +70,7 @@ export function resolveSources(module: ModuleMenu): DashboardSource[] {
     sources.push({
       sectionId,
       label: submenu.label,
+      labelKey: submenu.labelKey,
       href: submenu.path,
       path: endpoint.path,
       icon: module.icon,
@@ -79,11 +80,19 @@ export function resolveSources(module: ModuleMenu): DashboardSource[] {
 }
 
 export default function ModuleDashboard({ module }: { module: ModuleMenu }) {
-  const { i18n } = useTranslation();
+  const { t, i18n } = useTranslation();
   const en = i18n.language?.startsWith("en") ?? false;
-  const t = useCallback((vi: string, eng: string) => (en ? eng : vi), [en]);
   const orgId = useOrgId(getDefaultOrgId);
-  const sources = useMemo(() => resolveSources(module), [module]);
+  const sources = useMemo(
+    () =>
+      resolveSources(module).map(source => ({
+        ...source,
+        label: source.labelKey
+          ? t(source.labelKey, { defaultValue: source.label })
+          : source.label,
+      })),
+    [module, t]
+  );
   const [results, setResults] = useState<SourceResult[] | null>(null);
   const [loading, setLoading] = useState(false);
 
@@ -126,12 +135,7 @@ export default function ModuleDashboard({ module }: { module: ModuleMenu }) {
                 : null;
         }
         if (items === null) {
-          throw new Error(
-            t(
-              "Mục này chưa có dữ liệu danh sách để thống kê.",
-              "This section has no list data to summarise yet."
-            )
-          );
+          throw new Error(t("mer.moduleDashboard.noListData"));
         }
         const rows = items.filter(
           (row): row is DashboardRow =>
@@ -157,10 +161,7 @@ export default function ModuleDashboard({ module }: { module: ModuleMenu }) {
               capped: false,
               error: errText(
                 outcome.reason,
-                t(
-                  "Không tải được dữ liệu của mục này.",
-                  "Could not load data for this section."
-                )
+                t("mer.moduleDashboard.loadFailed")
               ),
             }
       )
@@ -177,30 +178,26 @@ export default function ModuleDashboard({ module }: { module: ModuleMenu }) {
   const ok = (results ?? []).filter(r => !r.error);
   const failed = (results ?? []).filter(r => r.error);
   const primary = ok[0];
-  const slices = primary ? statusSlices(primary.rows, en) : [];
-  const trend = primary ? dailyTrend(primary.rows, TREND_DAYS, en) : null;
+  const slices = primary ? statusSlices(primary.rows, t) : [];
+  const trend = primary
+    ? dailyTrend(primary.rows, TREND_DAYS, en ? "en-GB" : "vi-VN")
+    : null;
   const money = primary ? moneySum(primary.rows) : null;
   const queue = actionQueue(
     ok,
-    en,
+    t,
     MODULE_DASHBOARDS[module.slug]?.attention ?? []
   );
-  const recent = recentItems(ok, en);
+  const recent = recentItems(ok, t);
   const cappedNote = (result?: SourceResult) =>
     result?.capped
-      ? t(
-          `Trên ${PAGE_SIZE} bản ghi mới nhất`,
-          `Across the ${PAGE_SIZE} most recent records`
-        )
+      ? t("mer.moduleDashboard.cappedNote", { count: PAGE_SIZE })
       : undefined;
 
   return (
     <ModuleDashboardShell
-      title={t("Tổng quan", "Overview")}
-      subtitle={t(
-        "Số liệu thật của tổ chức đang đăng nhập.",
-        "Live figures for the signed-in organisation."
-      )}
+      title={t("mer.common.overview")}
+      subtitle={t("mer.moduleDashboard.subtitle")}
       actions={
         <Button
           color="light"
@@ -209,7 +206,7 @@ export default function ModuleDashboard({ module }: { module: ModuleMenu }) {
           onClick={() => void load()}
         >
           <i className="ri-refresh-line align-bottom me-1"></i>
-          {t("Tải lại", "Refresh")}
+          {t("mer.common.reload")}
         </Button>
       }
     >
@@ -230,10 +227,7 @@ export default function ModuleDashboard({ module }: { module: ModuleMenu }) {
             <Row className="g-3 mb-3">
               <Col lg={12}>
                 <EmptyState
-                  text={t(
-                    "Chưa tải được dữ liệu tổng quan của module này.",
-                    "Overview data for this module could not be loaded yet."
-                  )}
+                  text={t("mer.moduleDashboard.overviewLoadFailed")}
                 />
               </Col>
             </Row>
@@ -251,14 +245,11 @@ export default function ModuleDashboard({ module }: { module: ModuleMenu }) {
                       )}
                       hint={
                         i === 0 && money !== null
-                          ? `${t("Tổng giá trị", "Total value")}: ${Math.round(
+                          ? `${t("mer.moduleDashboard.totalValue")}: ${Math.round(
                               money
                             ).toLocaleString(en ? "en-GB" : "vi-VN")} ₫${
                               result.capped
-                                ? ` (${t(
-                                    `${PAGE_SIZE} bản ghi mới nhất`,
-                                    `${PAGE_SIZE} most recent`
-                                  )})`
+                                ? ` (${t("mer.moduleDashboard.mostRecent", { count: PAGE_SIZE })})`
                                 : ""
                             }`
                           : cappedNote(result)
@@ -276,10 +267,9 @@ export default function ModuleDashboard({ module }: { module: ModuleMenu }) {
               <Row className="g-3 mb-3">
                 <Col xl={4} lg={6}>
                   <ChartCard
-                    title={`${primary.source.label} — ${t(
-                      "theo trạng thái",
-                      "by status"
-                    )}`}
+                    title={t("mer.moduleDashboard.byStatus", {
+                      label: primary.source.label,
+                    })}
                     subtitle={cappedNote(primary)}
                     kind="donut"
                     categories={slices.map(s => s.label)}
@@ -289,65 +279,53 @@ export default function ModuleDashboard({ module }: { module: ModuleMenu }) {
                         data: slices.map(s => s.count),
                       },
                     ]}
-                    emptyText={t(
-                      "Chưa có dữ liệu trạng thái để thống kê.",
-                      "No status data to summarise yet."
-                    )}
+                    emptyText={t("mer.moduleDashboard.noStatusData")}
                   />
                 </Col>
                 <Col xl={5} lg={6}>
                   <ChartCard
-                    title={`${primary.source.label} — ${t(
-                      `${TREND_DAYS} ngày gần nhất`,
-                      `last ${TREND_DAYS} days`
-                    )}`}
+                    title={t("mer.moduleDashboard.lastDays", {
+                      label: primary.source.label,
+                      days: TREND_DAYS,
+                    })}
                     subtitle={cappedNote(primary)}
                     kind="area"
                     categories={trend?.map(p => p.label) ?? []}
                     series={[
                       {
-                        name: t("Bản ghi mới", "New records"),
+                        name: t("mer.moduleDashboard.newRecords"),
                         data: trend?.map(p => p.count) ?? [],
                       },
                     ]}
-                    emptyText={t(
-                      "Chưa đủ dữ liệu theo ngày để vẽ xu hướng.",
-                      "Not enough dated records to chart a trend yet."
-                    )}
+                    emptyText={t("mer.moduleDashboard.noTrendData")}
                   />
                 </Col>
                 <Col xl={3} lg={12}>
                   <ProgressList
-                    title={t("Quy mô theo mục", "Volume by section")}
+                    title={t("mer.moduleDashboard.volumeBySection")}
                     items={ok.map(result => ({
                       label: result.source.label,
                       count: result.total,
                       href: result.source.href,
                     }))}
-                    emptyText={t("Chưa có dữ liệu.", "No data yet.")}
+                    emptyText={t("mer.moduleDashboard.noDataYet")}
                   />
                 </Col>
               </Row>
               <Row className="g-3 mb-3">
                 <Col xl={5} lg={6}>
                   <ActionQueueCard
-                    title={t("Cần xử lý", "Needs attention")}
+                    title={t("mer.moduleDashboard.needsAttention")}
                     items={queue}
-                    emptyText={t(
-                      "Không có mục nào đang chờ xử lý.",
-                      "Nothing is waiting for attention."
-                    )}
+                    emptyText={t("mer.moduleDashboard.nothingWaiting")}
                   />
                 </Col>
                 <Col xl={7} lg={6}>
                   <ActivityFeed
-                    title={t("Hoạt động gần đây", "Recent activity")}
+                    title={t("mer.moduleDashboard.recentActivity")}
                     items={recent}
                     en={en}
-                    emptyText={t(
-                      "Chưa có hoạt động nào được ghi nhận.",
-                      "No activity recorded yet."
-                    )}
+                    emptyText={t("mer.moduleDashboard.noActivity")}
                   />
                 </Col>
               </Row>

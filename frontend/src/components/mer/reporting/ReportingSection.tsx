@@ -17,7 +17,8 @@ import {
   Table,
 } from "reactstrap";
 import BreadCrumb from "@/components/Common/BreadCrumb";
-import i18n from "@/components/Common/data/i18n";
+import { matchesSearch, normalizeSearchText } from "@/lib/mer/text";
+import { useTranslation } from "react-i18next";
 import {
   ErrorNotice,
   errText,
@@ -106,28 +107,6 @@ import {
 // suggestion-quality.
 // ─────────────────────────────────────────────────────────────────────────────
 
-type Lang = "vi" | "en";
-type L = (vi: string, en: string) => string;
-
-function useLang(): Lang {
-  const [lang, setLang] = useState<Lang>(
-    i18n.language?.startsWith("en") ? "en" : "vi"
-  );
-  useEffect(() => {
-    const handler = (next: string) =>
-      setLang(next.startsWith("en") ? "en" : "vi");
-    i18n.on("languageChanged", handler);
-    return () => {
-      i18n.off("languageChanged", handler);
-    };
-  }, []);
-  return lang;
-}
-
-const makeL =
-  (lang: Lang): L =>
-  (vi, en) =>
-    lang === "en" ? en : vi;
 
 function useDebounced(value: string, ms = 300): string {
   const [debounced, setDebounced] = useState(value);
@@ -140,42 +119,42 @@ function useDebounced(value: string, ms = 300): string {
 
 const PAGE_SIZE = 20;
 
-const METRIC_LABELS: Record<string, [string, string]> = {
-  "sales.total": ["Doanh thu", "Revenue"],
-  "sales.orders": ["Số đơn hàng", "Orders"],
-  "sales.vat": ["Thuế GTGT đầu ra", "Output VAT"],
-  "inventory.availableUnits": ["Tồn khả dụng (đơn vị)", "Available stock (units)"],
-  "inventory.lowStockCount": ["SKU dưới ngưỡng tồn", "SKUs below stock threshold"],
-  "ledger.balance": ["Số dư sổ cái", "Ledger balance"],
-  "purchasing.openOrders": ["Đơn mua đang mở", "Open purchase orders"],
-  "purchasing.openValue": ["Giá trị đơn mua đang mở", "Open purchase value"],
+const METRIC_LABELS: Record<string, string> = {
+  "sales.total": "mer.reporting.revenue",
+  "sales.orders": "mer.reporting.orders2",
+  "sales.vat": "mer.reporting.outputVAT",
+  "inventory.availableUnits": "mer.reporting.availableStockUnits",
+  "inventory.lowStockCount": "mer.reporting.skusBelowStockThreshold",
+  "ledger.balance": "mer.reporting.ledgerBalance",
+  "purchasing.openOrders": "mer.reporting.openPurchaseOrders",
+  "purchasing.openValue": "mer.reporting.openPurchaseValue",
 };
 
-const CATEGORY_LABELS: Record<string, [string, string]> = {
-  sales: ["Bán hàng", "Sales"],
-  inventory: ["Tồn kho", "Inventory"],
-  finance: ["Tài chính", "Finance"],
-  purchasing: ["Mua hàng", "Purchasing"],
+const CATEGORY_LABELS: Record<string, string> = {
+  sales: "mer.reporting.sales",
+  inventory: "mer.reporting.inventory",
+  finance: "mer.reporting.finance",
+  purchasing: "mer.reporting.purchasing",
 };
 
-const SEVERITY: Record<string, { color: "info" | "warning" | "danger"; label: [string, string] }> = {
-  info: { color: "info", label: ["Thông tin", "Info"] },
-  warning: { color: "warning", label: ["Cảnh báo", "Warning"] },
-  critical: { color: "danger", label: ["Nghiêm trọng", "Critical"] },
+const SEVERITY: Record<string, { color: "info" | "warning" | "danger"; label: string }> = {
+  info: { color: "info", label: "mer.reporting.info" },
+  warning: { color: "warning", label: "mer.reporting.warning" },
+  critical: { color: "danger", label: "mer.reporting.critical3" },
 };
 
-const ALERT_STATUS: Record<string, { color: "danger" | "info" | "warning" | "success"; label: [string, string] }> = {
-  open: { color: "danger", label: ["Đang mở", "Open"] },
-  acknowledged: { color: "info", label: ["Đã tiếp nhận", "Acknowledged"] },
-  escalated: { color: "warning", label: ["Đã leo thang", "Escalated"] },
-  resolved: { color: "success", label: ["Đã xử lý", "Resolved"] },
+const ALERT_STATUS: Record<string, { color: "danger" | "info" | "warning" | "success"; label: string }> = {
+  open: { color: "danger", label: "mer.reporting.open" },
+  acknowledged: { color: "info", label: "mer.reporting.acknowledged" },
+  escalated: { color: "warning", label: "mer.reporting.escalated" },
+  resolved: { color: "success", label: "mer.reporting.resolved" },
 };
 
-const CHANNEL_LABELS: Record<string, [string, string]> = {
-  "in-app": ["Trong ứng dụng", "In-app"],
-  email: ["Email", "Email"],
-  sms: ["SMS", "SMS"],
-  zalo: ["Zalo", "Zalo"],
+const CHANNEL_LABELS: Record<string, string> = {
+  "in-app": "mer.reporting.inApp",
+  email: "mer.reporting.email",
+  sms: "mer.reporting.sms",
+  zalo: "mer.reporting.zalo",
 };
 
 const OPERATOR_LABELS: Record<string, string> = {
@@ -195,18 +174,18 @@ const fmtMetric = (metric: string, value: number): string =>
   isMoney(metric) ? fmtVnd(value) : fmtNum(value);
 
 function useLabels() {
-  const lang = useLang();
-  const t = makeL(lang);
+  const { t, i18n } = useTranslation();
+  const lang = i18n.language?.startsWith("en") ? "en" : "vi";
   const metricLabel = (metric: string): string => {
     const pair = METRIC_LABELS[metric];
-    return pair ? t(pair[0], pair[1]) : t("Chỉ số khác", "Other metric");
+    return pair ? t(pair) : t("mer.reporting.otherMetric");
   };
   const pairLabel = (
-    map: Record<string, [string, string]>,
+    map: Record<string, string>,
     key: string
   ): string => {
     const pair = map[key];
-    return pair ? t(pair[0], pair[1]) : key;
+    return pair ? t(pair) : key;
   };
   return { lang, t, metricLabel, pairLabel };
 }
@@ -214,15 +193,15 @@ function useLabels() {
 const metricOptions = (metricLabel: (m: string) => string) =>
   METRIC_KEYS.map(m => ({ value: m, label: metricLabel(m) }));
 
-const channelOptions = (t: L) =>
+const channelOptions = (t: (key: string, options?: Record<string, string | number>) => string) =>
   (Object.keys(CHANNEL_LABELS) as ReportChannel[]).map(c => ({
     value: c,
-    label: t(CHANNEL_LABELS[c]![0], CHANNEL_LABELS[c]![1]),
+    label: t(CHANNEL_LABELS[c]!),
   }));
 
-const recipientsField = (t: L): CrudField => ({
+const recipientsField = (t: (key: string, options?: Record<string, string | number>) => string): CrudField => ({
   name: "recipients",
-  label: t("Người nhận (cách nhau bằng dấu phẩy)", "Recipients (comma-separated)"),
+  label: t("mer.reporting.recipientsCommaSeparated"),
   col: 12,
   validate: (value, values) => {
     if (!value) return null;
@@ -230,10 +209,7 @@ const recipientsField = (t: L): CrudField => ({
     if (values.channel === "email") {
       const bad = parts.find(p => !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(p));
       if (bad)
-        return t(
-          `Địa chỉ email chưa đúng định dạng: ${bad}`,
-          `Invalid email address: ${bad}`
-        );
+        return t("mer.reporting.invalidEmailAddress", { v0: bad });
     }
     return null;
   },
@@ -261,7 +237,7 @@ function MetricCards({ metrics }: { metrics: MetricSnapshot[] }) {
                 {fmtMetric(m.metric, m.value)}
               </h4>
               <p className="text-muted fs-12 mb-0">
-                {t("30 ngày gần nhất · tính lúc", "Last 30 days · computed")}{" "}
+                {t("mer.reporting.last30DaysComputed")}{" "}
                 {fmtTime(m.computedAt)}
               </p>
             </CardBody>
@@ -295,7 +271,7 @@ function SalesChartCard() {
         setTotal({ revenue: series.totalRevenue, orders: series.totalOrders });
       })
       .catch(e =>
-        setError(errText(e, t("Không tải được biểu đồ doanh thu.", "Could not load the revenue chart.")))
+        setError(errText(e, t("mer.reporting.couldNotLoadTheRevenueChart")))
       )
       .finally(() => setLoading(false));
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -305,13 +281,13 @@ function SalesChartCard() {
     <Card className="mb-3">
       <CardHeader className="align-items-center d-flex">
         <h4 className="card-title mb-0 flex-grow-1">
-          {t("Doanh thu & đơn hàng 14 ngày qua", "Revenue & orders, last 14 days")}
+          {t("mer.reporting.revenueOrdersLast14Days")}
         </h4>
       </CardHeader>
       <CardBody>
         {loading ? (
           <div className="d-flex align-items-center gap-2 text-muted py-4">
-            <Spinner size="sm" /> {t("Đang tải số liệu…", "Loading…")}
+            <Spinner size="sm" /> {t("mer.reporting.loading")}
           </div>
         ) : error ? (
           <Alert color="danger" className="py-2 mb-0">{error}</Alert>
@@ -319,15 +295,15 @@ function SalesChartCard() {
           <div className="text-center text-muted py-4">
             <i className="ri-inbox-line fs-24 d-block mb-2"></i>
             <p className="mb-0">
-              {t("Chưa có đơn hàng nào trong 14 ngày qua.", "No orders in the last 14 days.")}
+              {t("mer.reporting.noOrdersInTheLast14Days")}
             </p>
           </div>
         ) : (
           <React.Fragment>
             <RevenueOrdersChart points={points} />
             <p className="text-muted fs-12 mb-0">
-              {t("Doanh thu", "Revenue")} {fmtVnd(total.revenue)} ·{" "}
-              {fmtNum(total.orders)} {t("đơn (đơn đã trả toàn bộ không tính).", "orders (fully returned orders excluded).")}
+              {t("mer.reporting.revenue")} {fmtVnd(total.revenue)} ·{" "}
+              {fmtNum(total.orders)} {t("mer.reporting.ordersFullyReturnedOrdersExcluded")}
             </p>
           </React.Fragment>
         )}
@@ -357,7 +333,7 @@ function DefinitionsView({ onRun }: { onRun?: (d: ReportDefinition) => void }) {
       setPage(await listDefinitions(orgId, pageNum, PAGE_SIZE, q));
       setError(null);
     } catch (e) {
-      setError(errText(e, t("Không tải được định nghĩa báo cáo.", "Could not load report definitions.")));
+      setError(errText(e, t("mer.reporting.couldNotLoadReportDefinitions")));
     } finally {
       setLoading(false);
     }
@@ -371,21 +347,18 @@ function DefinitionsView({ onRun }: { onRun?: (d: ReportDefinition) => void }) {
   const fields: CrudField[] = [
     {
       name: "code",
-      label: t("Mã báo cáo", "Report code"),
+      label: t("mer.reporting.reportCode"),
       required: true,
       col: 4,
       disabled: editing !== "new",
       pattern: /^[A-Za-z0-9][A-Za-z0-9-]*$/,
-      patternMessage: t(
-        "Mã chỉ gồm chữ, số và dấu gạch ngang.",
-        "Code may only contain letters, digits and hyphens."
-      ),
+      patternMessage: t("mer.reporting.codeMayOnlyContainLettersDigitsAndHyphens"),
       placeholder: "RPT-DOANH-THU",
     },
-    { name: "name", label: t("Tên báo cáo", "Report name"), required: true, col: 8 },
+    { name: "name", label: t("mer.reporting.reportName"), required: true, col: 8 },
     {
       name: "category",
-      label: t("Nhóm", "Category"),
+      label: t("mer.reporting.category"),
       type: "select",
       col: 4,
       options: Object.keys(CATEGORY_LABELS).map(c => ({
@@ -395,7 +368,7 @@ function DefinitionsView({ onRun }: { onRun?: (d: ReportDefinition) => void }) {
     },
     {
       name: "metric",
-      label: t("Chỉ số", "Metric"),
+      label: t("mer.reporting.metric"),
       type: "select",
       col: 4,
       disabled: editing !== "new",
@@ -403,7 +376,7 @@ function DefinitionsView({ onRun }: { onRun?: (d: ReportDefinition) => void }) {
     },
     {
       name: "windowDays",
-      label: t("Cửa sổ mặc định (ngày)", "Default window (days)"),
+      label: t("mer.reporting.defaultWindowDays"),
       type: "number",
       col: 4,
       required: true,
@@ -412,16 +385,16 @@ function DefinitionsView({ onRun }: { onRun?: (d: ReportDefinition) => void }) {
     },
     {
       name: "accountCode",
-      label: t("Tài khoản sổ cái (khi chỉ số là số dư sổ cái)", "Ledger account (for ledger balance)"),
+      label: t("mer.reporting.ledgerAccountForLedgerBalance"),
       col: 6,
       validate: (value, values) =>
         values.metric === "ledger.balance" && !value
-          ? t("Chỉ số số dư sổ cái cần mã tài khoản.", "Ledger balance requires an account code.")
+          ? t("mer.reporting.ledgerBalanceRequiresAnAccountCode")
           : null,
     },
     {
       name: "dashboard",
-      label: t("Ghim lên bảng điều khiển", "Pin to dashboard"),
+      label: t("mer.reporting.pinToDashboard"),
       type: "checkbox",
       col: 6,
     },
@@ -429,7 +402,7 @@ function DefinitionsView({ onRun }: { onRun?: (d: ReportDefinition) => void }) {
       ? [
           {
             name: "active",
-            label: t("Đang bật", "Active"),
+            label: t("mer.reporting.active"),
             type: "checkbox" as const,
             col: 6,
           },
@@ -451,13 +424,13 @@ function DefinitionsView({ onRun }: { onRun?: (d: ReportDefinition) => void }) {
         code: String(values.code),
         metric: String(values.metric) as MetricKey,
       });
-      notifySuccess(t("Đã tạo định nghĩa báo cáo.", "Report definition created."));
+      notifySuccess(t("mer.reporting.reportDefinitionCreated"));
     } else if (editing) {
       await updateDefinition(orgId, editing.id, {
         ...body,
         active: values.active === true,
       });
-      notifySuccess(t("Đã cập nhật định nghĩa báo cáo.", "Report definition updated."));
+      notifySuccess(t("mer.reporting.reportDefinitionUpdated"));
     }
     await load();
   };
@@ -466,7 +439,7 @@ function DefinitionsView({ onRun }: { onRun?: (d: ReportDefinition) => void }) {
     <React.Fragment>
       <ErrorNotice error={error} />
       <CrudDataTable
-        title={t("Định nghĩa báo cáo", "Report definitions")}
+        title={t("mer.reporting.reportDefinitions")}
         rows={page?.items ?? []}
         rowKey={d => d.id}
         loading={loading}
@@ -479,18 +452,15 @@ function DefinitionsView({ onRun }: { onRun?: (d: ReportDefinition) => void }) {
           setSearch(v);
           setPageNum(1);
         }}
-        searchPlaceholder={t("Tìm theo tên / mã báo cáo…", "Search by name / code…")}
+        searchPlaceholder={t("mer.reporting.searchByNameCode")}
         onAdd={() => setEditing("new")}
-        addLabel={t("Thêm báo cáo", "Add report")}
-        emptyTitle={t("Chưa có định nghĩa báo cáo", "No report definitions yet")}
-        emptyHint={t(
-          "Tạo định nghĩa đầu tiên để chạy báo cáo và ghim chỉ số lên bảng điều khiển.",
-          "Create the first definition to run reports and pin metrics."
-        )}
+        addLabel={t("mer.reporting.addReport")}
+        emptyTitle={t("mer.reporting.noReportDefinitionsYet")}
+        emptyHint={t("mer.reporting.createTheFirstDefinitionToRunReportsAnd")}
         columns={[
           {
             key: "name",
-            header: t("Báo cáo", "Report"),
+            header: t("mer.reporting.report"),
             render: d => (
               <div>
                 <div className="fw-medium">{d.name}</div>
@@ -500,28 +470,28 @@ function DefinitionsView({ onRun }: { onRun?: (d: ReportDefinition) => void }) {
               </div>
             ),
           },
-          { key: "metric", header: t("Chỉ số", "Metric"), render: d => metricLabel(d.metric) },
+          { key: "metric", header: t("mer.reporting.metric"), render: d => metricLabel(d.metric) },
           {
             key: "window",
-            header: t("Cửa sổ", "Window"),
-            render: d => `${fmtNum(d.windowDays)} ${t("ngày", "days")}`,
+            header: t("mer.reporting.window"),
+            render: d => `${fmtNum(d.windowDays)} ${t("mer.reporting.days")}`,
           },
           {
             key: "dashboard",
-            header: t("Ghim", "Pinned"),
+            header: t("mer.reporting.pinned"),
             render: d =>
               d.dashboard ? (
-                <StatusBadge color="primary">{t("Có", "Yes")}</StatusBadge>
+                <StatusBadge color="primary">{t("mer.reporting.yes")}</StatusBadge>
               ) : (
                 <span className="text-muted">—</span>
               ),
           },
           {
             key: "active",
-            header: t("Trạng thái", "Status"),
+            header: t("mer.reporting.status"),
             render: d => (
               <StatusBadge color={d.active ? "success" : "secondary"}>
-                {d.active ? t("Đang bật", "Active") : t("Đã tắt", "Off")}
+                {d.active ? t("mer.reporting.active") : t("mer.reporting.off")}
               </StatusBadge>
             ),
           },
@@ -532,11 +502,11 @@ function DefinitionsView({ onRun }: { onRun?: (d: ReportDefinition) => void }) {
               <CrudRowActions
                 actions={[
                   ...(onRun
-                    ? [{ label: t("Chạy báo cáo", "Run report"), icon: "ri-play-line", onClick: () => onRun(d) }]
+                    ? [{ label: t("mer.reporting.runReport"), icon: "ri-play-line", onClick: () => onRun(d) }]
                     : []),
-                  { label: t("Chỉnh sửa", "Edit"), icon: "ri-pencil-fill", onClick: () => setEditing(d) },
+                  { label: t("mer.reporting.edit"), icon: "ri-pencil-fill", onClick: () => setEditing(d) },
                   {
-                    label: d.active ? t("Tắt", "Turn off") : t("Bật", "Turn on"),
+                    label: d.active ? t("mer.reporting.turnOff") : t("mer.reporting.turnOn"),
                     icon: "ri-toggle-line",
                     onClick: () =>
                       void (async () => {
@@ -544,11 +514,11 @@ function DefinitionsView({ onRun }: { onRun?: (d: ReportDefinition) => void }) {
                           await updateDefinition(orgId, d.id, { active: !d.active });
                           await load();
                         } catch (e) {
-                          notifyError(e, t("Không cập nhật được định nghĩa.", "Could not update the definition."));
+                          notifyError(e, t("mer.reporting.couldNotUpdateTheDefinition"));
                         }
                       })(),
                   },
-                  { label: t("Xoá", "Delete"), icon: "ri-delete-bin-fill", color: "danger" as const, onClick: () => setDeleting(d) },
+                  { label: t("mer.reporting.delete"), icon: "ri-delete-bin-fill", color: "danger" as const, onClick: () => setDeleting(d) },
                 ]}
               />
             ),
@@ -559,8 +529,8 @@ function DefinitionsView({ onRun }: { onRun?: (d: ReportDefinition) => void }) {
         isOpen={editing !== null}
         title={
           editing === "new"
-            ? t("Thêm định nghĩa báo cáo", "Add report definition")
-            : t("Chỉnh sửa định nghĩa báo cáo", "Edit report definition")
+            ? t("mer.reporting.addReportDefinition")
+            : t("mer.reporting.editReportDefinition")
         }
         fields={fields}
         initialValues={
@@ -591,21 +561,18 @@ function DefinitionsView({ onRun }: { onRun?: (d: ReportDefinition) => void }) {
       />
       <DeleteConfirmModal
         isOpen={deleting !== null}
-        title={t("Xoá định nghĩa báo cáo?", "Delete report definition?")}
+        title={t("mer.reporting.deleteReportDefinition")}
         message={
           deleting
-            ? t(
-                `Định nghĩa “${deleting.name}” sẽ bị xoá. Lịch sử chạy đã có vẫn được giữ.`,
-                `“${deleting.name}” will be deleted. Past runs are kept.`
-              )
+            ? t("mer.reporting.willBeDeletedPastRunsAreKept", { v0: deleting.name })
             : ""
         }
-        confirmLabel={t("Xoá", "Delete")}
+        confirmLabel={t("mer.reporting.delete")}
         onClose={() => setDeleting(null)}
         onConfirm={async () => {
           if (!deleting) return;
           await deleteDefinition(orgId, deleting.id);
-          notifySuccess(t("Đã xoá định nghĩa báo cáo.", "Report definition deleted."));
+          notifySuccess(t("mer.reporting.reportDefinitionDeleted"));
           await load();
         }}
       />
@@ -630,7 +597,7 @@ function ReportsView() {
       setDefinitions(p.items.filter(d => d.active));
       if (p.items[0]) setSelectedId(prev => prev || p.items[0]!.id);
     } catch (e) {
-      setError(errText(e, t("Không tải được định nghĩa báo cáo.", "Could not load report definitions.")));
+      setError(errText(e, t("mer.reporting.couldNotLoadReportDefinitions")));
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [orgId]);
@@ -648,7 +615,7 @@ function ReportsView() {
     try {
       setLastRun(await runReport(orgId, definitionId));
     } catch (e) {
-      setError(errText(e, t("Không chạy được báo cáo.", "Could not run the report.")));
+      setError(errText(e, t("mer.reporting.couldNotRunTheReport")));
     } finally {
       setBusy(false);
     }
@@ -672,10 +639,10 @@ function ReportsView() {
       <SalesChartCard />
       <Card className="mb-3">
         <CardBody>
-          <h5 className="card-title mb-3">{t("Chạy báo cáo", "Run a report")}</h5>
+          <h5 className="card-title mb-3">{t("mer.reporting.runAReport")}</h5>
           <div className="d-flex gap-2 align-items-end flex-wrap">
             <FormGroup className="mb-0 flex-grow-1">
-              <Label>{t("Báo cáo", "Report")}</Label>
+              <Label>{t("mer.reporting.report")}</Label>
               <Input
                 type="select"
                 value={selectedId}
@@ -683,7 +650,7 @@ function ReportsView() {
               >
                 {definitions.length === 0 && (
                   <option value="">
-                    {t("Chưa có báo cáo đang bật", "No active reports")}
+                    {t("mer.reporting.noActiveReports")}
                   </option>
                 )}
                 {definitions.map(d => (
@@ -698,7 +665,7 @@ function ReportsView() {
               disabled={busy || !selectedId}
               onClick={() => void run(selectedId)}
             >
-              {busy ? <Spinner size="sm" /> : t("Chạy báo cáo", "Run report")}
+              {busy ? <Spinner size="sm" /> : t("mer.reporting.runReport")}
             </Button>
           </div>
           {lastRun && (
@@ -708,22 +675,22 @@ function ReportsView() {
                   <h4 className="mb-1">{fmtMetric(lastRun.metric, lastRun.value)}</h4>
                   <p className="text-muted fs-13 mb-0">
                     {metricLabel(lastRun.metric)} · {fmtTime(lastRun.from)} →{" "}
-                    {fmtTime(lastRun.to)} · {t("từ", "from")}{" "}
+                    {fmtTime(lastRun.to)} · {t("mer.reporting.from")}{" "}
                     {fmtNum(lastRun.sourceRefs.length)}{" "}
-                    {t("chứng từ nguồn", "source documents")}
+                    {t("mer.reporting.sourceDocuments")}
                   </p>
                 </div>
                 <Button color="light" size="sm" onClick={downloadCsv}>
                   <i className="ri-download-2-line me-1 align-middle"></i>
-                  {t("Tải CSV", "Download CSV")}
+                  {t("mer.reporting.downloadCSV")}
                 </Button>
               </div>
               <div className="table-responsive mt-3">
                 <Table hover className="align-middle mb-0" style={{ maxWidth: 560 }}>
                   <thead className="table-light text-muted">
                     <tr>
-                      <th>{t("Ngày / lát cắt", "Day / slice")}</th>
-                      <th className="text-end">{t("Giá trị", "Value")}</th>
+                      <th>{t("mer.reporting.daySlice")}</th>
+                      <th className="text-end">{t("mer.reporting.value")}</th>
                     </tr>
                   </thead>
                   <tbody>
@@ -738,7 +705,7 @@ function ReportsView() {
                     {lastRun.breakdown.length === 0 && (
                       <tr>
                         <td colSpan={2} className="text-center text-muted py-3">
-                          {t("Không có dữ liệu trong kỳ.", "No data in this period.")}
+                          {t("mer.reporting.noDataInThisPeriod")}
                         </td>
                       </tr>
                     )}
@@ -770,7 +737,7 @@ function MetricsView() {
     if (!orgId) return;
     listMetrics(orgId)
       .then(setMetrics)
-      .catch(e => setError(errText(e, t("Không tải được chỉ số.", "Could not load metrics."))))
+      .catch(e => setError(errText(e, t("mer.reporting.couldNotLoadMetrics"))))
       .finally(() => setLoading(false));
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [orgId]);
@@ -783,25 +750,25 @@ function MetricsView() {
       <Card>
         <CardBody>
           <h5 className="card-title mb-3">
-            {t("Chỉ số 30 ngày gần nhất", "Metrics, last 30 days")}
+            {t("mer.reporting.metricsLast30Days")}
           </h5>
           {loading ? (
             <div className="d-flex align-items-center gap-2 text-muted py-3">
-              <Spinner size="sm" /> {t("Đang tải số liệu…", "Loading…")}
+              <Spinner size="sm" /> {t("mer.reporting.loading")}
             </div>
           ) : metrics.length === 0 ? (
             <p className="text-muted mb-0">
-              {t("Chưa có chỉ số nào.", "No metrics yet.")}
+              {t("mer.reporting.noMetricsYet")}
             </p>
           ) : (
             <div className="table-responsive">
               <Table hover className="align-middle mb-0">
                 <thead className="table-light text-muted">
                   <tr>
-                    <th>{t("Chỉ số", "Metric")}</th>
-                    <th className="text-end">{t("Giá trị", "Value")}</th>
-                    <th>{t("Kỳ", "Period")}</th>
-                    <th>{t("Tính lúc", "Computed at")}</th>
+                    <th>{t("mer.reporting.metric")}</th>
+                    <th className="text-end">{t("mer.reporting.value")}</th>
+                    <th>{t("mer.reporting.period")}</th>
+                    <th>{t("mer.reporting.computedAt")}</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -827,18 +794,18 @@ function MetricsView() {
 
 // ── Revenue root-cause ──────────────────────────────────────────────────────
 
-const DIMENSION_LABELS: Record<string, [string, string]> = {
-  warehouse: ["Theo kho", "By warehouse"],
-  paymentMethod: ["Theo phương thức thanh toán", "By payment method"],
-  salesperson: ["Theo nhân viên bán hàng", "By salesperson"],
-  sku: ["Theo sản phẩm (SKU)", "By product (SKU)"],
+const DIMENSION_LABELS: Record<string, string> = {
+  warehouse: "mer.reporting.byWarehouse",
+  paymentMethod: "mer.reporting.byPaymentMethod",
+  salesperson: "mer.reporting.bySalesperson",
+  sku: "mer.reporting.byProductSKU",
 };
 
-const PAYMENT_LABELS: Record<string, [string, string]> = {
-  cash: ["Tiền mặt", "Cash"],
-  "bank-transfer": ["Chuyển khoản", "Bank transfer"],
-  card: ["Thẻ", "Card"],
-  unassigned: ["Chưa gán", "Unassigned"],
+const PAYMENT_LABELS: Record<string, string> = {
+  cash: "mer.reporting.cash",
+  "bank-transfer": "mer.reporting.bankTransfer",
+  card: "mer.reporting.card",
+  unassigned: "mer.reporting.unassigned",
 };
 
 function RevenueView() {
@@ -856,7 +823,7 @@ function RevenueView() {
       setData(await getRevenueRootCause(orgId, windowDays));
       setError(null);
     } catch (e) {
-      setError(errText(e, t("Không tải được phân tích doanh thu.", "Could not load revenue analysis.")));
+      setError(errText(e, t("mer.reporting.couldNotLoadRevenueAnalysis")));
     } finally {
       setLoading(false);
     }
@@ -872,8 +839,8 @@ function RevenueView() {
     if (dimension === "warehouse" || dimension === "salesperson") {
       // Source payloads carry ids only; never show raw UUIDs.
       return key === "unassigned"
-        ? t("Chưa gán", "Unassigned")
-        : t("Một kho / nhân viên", "One warehouse / salesperson");
+        ? t("mer.reporting.unassigned")
+        : t("mer.reporting.oneWarehouseSalesperson");
     }
     return key;
   };
@@ -883,7 +850,7 @@ function RevenueView() {
       <ErrorNotice error={error} />
       <div className="d-flex align-items-center gap-2 mb-3 flex-wrap">
         <span className="text-muted fs-13">
-          {t("So sánh kỳ hiện tại với kỳ trước:", "Compare current vs previous period:")}
+          {t("mer.reporting.compareCurrentVsPreviousPeriod")}
         </span>
         {[7, 14, 30].map(days => (
           <Button
@@ -892,34 +859,34 @@ function RevenueView() {
             color={windowDays === days ? "primary" : "light"}
             onClick={() => setWindowDays(days)}
           >
-            {days} {t("ngày", "days")}
+            {days} {t("mer.reporting.days")}
           </Button>
         ))}
       </div>
       {loading ? (
         <div className="d-flex align-items-center gap-2 text-muted py-4">
-          <Spinner size="sm" /> {t("Đang tải số liệu…", "Loading…")}
+          <Spinner size="sm" /> {t("mer.reporting.loading")}
         </div>
       ) : data ? (
         <React.Fragment>
           <Row>
             {[
               {
-                label: t(`Doanh thu ${data.windowDays} ngày qua`, `Revenue, last ${data.windowDays} days`),
+                label: t("mer.reporting.revenueLastDays", { v0: data.windowDays }),
                 value: fmtVnd(data.current.revenue),
-                sub: `${fmtNum(data.current.orders)} ${t("đơn", "orders")} · ${t("trung bình", "avg")} ${fmtVnd(data.current.averageOrderValue)}/${t("đơn", "order")}`,
+                sub: `${fmtNum(data.current.orders)} ${t("mer.reporting.orders")} · ${t("mer.reporting.avg")} ${fmtVnd(data.current.averageOrderValue)}/${t("mer.reporting.order")}`,
               },
               {
-                label: t("Kỳ trước", "Previous period"),
+                label: t("mer.reporting.previousPeriod"),
                 value: fmtVnd(data.previous.revenue),
-                sub: `${fmtNum(data.previous.orders)} ${t("đơn", "orders")} · ${t("trung bình", "avg")} ${fmtVnd(data.previous.averageOrderValue)}/${t("đơn", "order")}`,
+                sub: `${fmtNum(data.previous.orders)} ${t("mer.reporting.orders")} · ${t("mer.reporting.avg")} ${fmtVnd(data.previous.averageOrderValue)}/${t("mer.reporting.order")}`,
               },
               {
-                label: t("Thay đổi", "Change"),
+                label: t("mer.reporting.change"),
                 value: `${data.delta >= 0 ? "+" : ""}${fmtVnd(data.delta)}`,
                 sub:
                   data.deltaPct === null
-                    ? t("Kỳ trước chưa có doanh thu", "No revenue in previous period")
+                    ? t("mer.reporting.noRevenueInPreviousPeriod")
                     : `${data.deltaPct >= 0 ? "▲" : "▼"} ${Math.abs(data.deltaPct)}%`,
               },
             ].map(card => (
@@ -946,18 +913,18 @@ function RevenueView() {
                 </h5>
                 {dim.rows.length === 0 ? (
                   <p className="text-muted mb-0">
-                    {t("Không có dữ liệu trong hai kỳ.", "No data in either period.")}
+                    {t("mer.reporting.noDataInEitherPeriod")}
                   </p>
                 ) : (
                   <div className="table-responsive">
                     <Table hover className="align-middle mb-0">
                       <thead className="table-light text-muted">
                         <tr>
-                          <th>{t("Lát cắt", "Slice")}</th>
-                          <th className="text-end">{t("Kỳ này", "Current")}</th>
-                          <th className="text-end">{t("Kỳ trước", "Previous")}</th>
-                          <th className="text-end">{t("Thay đổi", "Change")}</th>
-                          <th className="text-end">{t("Đóng góp", "Contribution")}</th>
+                          <th>{t("mer.reporting.slice")}</th>
+                          <th className="text-end">{t("mer.reporting.current")}</th>
+                          <th className="text-end">{t("mer.reporting.previous")}</th>
+                          <th className="text-end">{t("mer.reporting.change")}</th>
+                          <th className="text-end">{t("mer.reporting.contribution")}</th>
                         </tr>
                       </thead>
                       <tbody>
@@ -1014,7 +981,7 @@ function SchedulesView() {
       setRows(p.items);
       setError(null);
     } catch (e) {
-      setError(errText(e, t("Không tải được lịch báo cáo.", "Could not load schedules.")));
+      setError(errText(e, t("mer.reporting.couldNotLoadSchedules")));
     } finally {
       setLoading(false);
     }
@@ -1031,38 +998,38 @@ function SchedulesView() {
   }, [load, orgId]);
 
   const definitionName = (id: string): string =>
-    definitions.find(d => d.id === id)?.name ?? t("Báo cáo", "Report");
+    definitions.find(d => d.id === id)?.name ?? t("mer.reporting.report");
 
   const fields: CrudField[] = [
     {
       name: "definitionId",
-      label: t("Báo cáo", "Report"),
+      label: t("mer.reporting.report"),
       type: "select",
       required: true,
       col: 6,
       disabled: editing !== "new",
       options: definitions.map(d => ({ value: d.id, label: d.name })),
     },
-    { name: "name", label: t("Tên lịch", "Schedule name"), required: true, col: 6 },
+    { name: "name", label: t("mer.reporting.scheduleName"), required: true, col: 6 },
     {
       name: "frequency",
-      label: t("Tần suất", "Frequency"),
+      label: t("mer.reporting.frequency"),
       type: "select",
       col: 4,
       options: [
-        { value: "daily", label: t("Hằng ngày", "Daily") },
-        { value: "weekly", label: t("Hằng tuần", "Weekly") },
+        { value: "daily", label: t("mer.reporting.daily") },
+        { value: "weekly", label: t("mer.reporting.weekly") },
       ],
     },
     {
       name: "channel",
-      label: t("Kênh gửi", "Channel"),
+      label: t("mer.reporting.channel"),
       type: "select",
       col: 4,
       options: channelOptions(t),
     },
     ...(editing !== "new"
-      ? [{ name: "active", label: t("Đang bật", "Active"), type: "checkbox" as const, col: 4 }]
+      ? [{ name: "active", label: t("mer.reporting.active"), type: "checkbox" as const, col: 4 }]
       : []),
     recipientsField(t),
   ];
@@ -1079,13 +1046,13 @@ function SchedulesView() {
         ...body,
         definitionId: String(values.definitionId),
       });
-      notifySuccess(t("Đã tạo lịch gửi báo cáo.", "Schedule created."));
+      notifySuccess(t("mer.reporting.scheduleCreated"));
     } else if (editing) {
       await updateSchedule(orgId, editing.id, {
         ...body,
         active: values.active === true,
       });
-      notifySuccess(t("Đã cập nhật lịch báo cáo.", "Schedule updated."));
+      notifySuccess(t("mer.reporting.scheduleUpdated"));
     }
     await load();
   };
@@ -1099,7 +1066,7 @@ function SchedulesView() {
     <React.Fragment>
       <ErrorNotice error={error} />
       <CrudDataTable
-        title={t("Lịch báo cáo tự động", "Scheduled reports")}
+        title={t("mer.reporting.scheduledReports")}
         rows={pageRows}
         rowKey={s => s.id}
         loading={loading}
@@ -1112,9 +1079,9 @@ function SchedulesView() {
           setSearch(v);
           setPageNum(1);
         }}
-        searchPlaceholder={t("Tìm theo tên lịch…", "Search by schedule name…")}
+        searchPlaceholder={t("mer.reporting.searchByScheduleName")}
         onAdd={() => setEditing("new")}
-        addLabel={t("Thêm lịch", "Add schedule")}
+        addLabel={t("mer.reporting.addSchedule")}
         toolbar={
           <Button
             color="light"
@@ -1124,24 +1091,24 @@ function SchedulesView() {
                 setBusy(true);
                 try {
                   await runDueSchedules(orgId);
-                  notifySuccess(t("Đã chạy các lịch tới hạn.", "Due schedules processed."));
+                  notifySuccess(t("mer.reporting.dueSchedulesProcessed"));
                   await load();
                 } catch (e) {
-                  notifyError(e, t("Không chạy được lịch tới hạn.", "Could not process due schedules."));
+                  notifyError(e, t("mer.reporting.couldNotProcessDueSchedules"));
                 } finally {
                   setBusy(false);
                 }
               })()
             }
           >
-            {busy ? <Spinner size="sm" /> : t("Chạy lịch tới hạn", "Run due now")}
+            {busy ? <Spinner size="sm" /> : t("mer.reporting.runDueNow")}
           </Button>
         }
-        emptyTitle={t("Chưa có lịch báo cáo", "No schedules yet")}
+        emptyTitle={t("mer.reporting.noSchedulesYet")}
         columns={[
           {
             key: "name",
-            header: t("Lịch", "Schedule"),
+            header: t("mer.reporting.schedule"),
             render: s => (
               <div>
                 <div className="fw-medium">{s.name}</div>
@@ -1151,31 +1118,31 @@ function SchedulesView() {
           },
           {
             key: "frequency",
-            header: t("Tần suất", "Frequency"),
+            header: t("mer.reporting.frequency"),
             render: s =>
-              s.frequency === "daily" ? t("Hằng ngày", "Daily") : t("Hằng tuần", "Weekly"),
+              s.frequency === "daily" ? t("mer.reporting.daily") : t("mer.reporting.weekly"),
           },
           {
             key: "channel",
-            header: t("Kênh", "Channel"),
+            header: t("mer.reporting.channel2"),
             render: s => t(CHANNEL_LABELS[s.channel]?.[0] ?? s.channel, CHANNEL_LABELS[s.channel]?.[1] ?? s.channel),
           },
           {
             key: "next",
-            header: t("Lần chạy tới", "Next run"),
+            header: t("mer.reporting.nextRun"),
             render: s => <span className="fs-13">{fmtTime(s.nextRunAt)}</span>,
           },
           {
             key: "deliveries",
-            header: t("Lượt gửi", "Deliveries"),
+            header: t("mer.reporting.deliveries"),
             render: s => fmtNum(s.deliveryLog.length),
           },
           {
             key: "active",
-            header: t("Trạng thái", "Status"),
+            header: t("mer.reporting.status"),
             render: s => (
               <StatusBadge color={s.active ? "success" : "secondary"}>
-                {s.active ? t("Đang bật", "Active") : t("Đã tắt", "Off")}
+                {s.active ? t("mer.reporting.active") : t("mer.reporting.off")}
               </StatusBadge>
             ),
           },
@@ -1185,9 +1152,9 @@ function SchedulesView() {
             render: s => (
               <CrudRowActions
                 actions={[
-                  { label: t("Chỉnh sửa", "Edit"), icon: "ri-pencil-fill", onClick: () => setEditing(s) },
+                  { label: t("mer.reporting.edit"), icon: "ri-pencil-fill", onClick: () => setEditing(s) },
                   {
-                    label: s.active ? t("Tắt", "Turn off") : t("Bật", "Turn on"),
+                    label: s.active ? t("mer.reporting.turnOff") : t("mer.reporting.turnOn"),
                     icon: "ri-toggle-line",
                     onClick: () =>
                       void (async () => {
@@ -1195,11 +1162,11 @@ function SchedulesView() {
                           await updateSchedule(orgId, s.id, { active: !s.active });
                           await load();
                         } catch (e) {
-                          notifyError(e, t("Không cập nhật được lịch.", "Could not update the schedule."));
+                          notifyError(e, t("mer.reporting.couldNotUpdateTheSchedule"));
                         }
                       })(),
                   },
-                  { label: t("Xoá", "Delete"), icon: "ri-delete-bin-fill", color: "danger" as const, onClick: () => setDeleting(s) },
+                  { label: t("mer.reporting.delete"), icon: "ri-delete-bin-fill", color: "danger" as const, onClick: () => setDeleting(s) },
                 ]}
               />
             ),
@@ -1210,8 +1177,8 @@ function SchedulesView() {
         isOpen={editing !== null}
         title={
           editing === "new"
-            ? t("Thêm lịch báo cáo", "Add schedule")
-            : t("Chỉnh sửa lịch báo cáo", "Edit schedule")
+            ? t("mer.reporting.addSchedule2")
+            : t("mer.reporting.editSchedule")
         }
         fields={fields}
         initialValues={
@@ -1238,18 +1205,18 @@ function SchedulesView() {
       />
       <DeleteConfirmModal
         isOpen={deleting !== null}
-        title={t("Xoá lịch báo cáo?", "Delete schedule?")}
+        title={t("mer.reporting.deleteSchedule")}
         message={
           deleting
-            ? t(`Lịch “${deleting.name}” sẽ ngừng gửi báo cáo.`, `“${deleting.name}” will stop sending reports.`)
+            ? t("mer.reporting.willStopSendingReports", { v0: deleting.name })
             : ""
         }
-        confirmLabel={t("Xoá", "Delete")}
+        confirmLabel={t("mer.reporting.delete")}
         onClose={() => setDeleting(null)}
         onConfirm={async () => {
           if (!deleting) return;
           await deleteSchedule(orgId, deleting.id);
-          notifySuccess(t("Đã xoá lịch báo cáo.", "Schedule deleted."));
+          notifySuccess(t("mer.reporting.scheduleDeleted"));
           await load();
         }}
       />
@@ -1279,7 +1246,7 @@ function AlertRulesView() {
       setRows(p.items);
       setError(null);
     } catch (e) {
-      setError(errText(e, t("Không tải được luật cảnh báo.", "Could not load alert rules.")));
+      setError(errText(e, t("mer.reporting.couldNotLoadAlertRules")));
     } finally {
       setLoading(false);
     }
@@ -1291,60 +1258,60 @@ function AlertRulesView() {
   }, [load]);
 
   const fields: CrudField[] = [
-    { name: "name", label: t("Tên luật", "Rule name"), required: true, col: 6 },
+    { name: "name", label: t("mer.reporting.ruleName"), required: true, col: 6 },
     {
       name: "metric",
-      label: t("Chỉ số", "Metric"),
+      label: t("mer.reporting.metric"),
       type: "select",
       col: 6,
       options: metricOptions(metricLabel),
     },
     {
       name: "mode",
-      label: t("Chế độ", "Mode"),
+      label: t("mer.reporting.mode"),
       type: "select",
       col: 4,
       options: [
-        { value: "threshold", label: t("Theo ngưỡng", "Threshold") },
-        { value: "anomaly", label: t("Bất thường so với nền", "Anomaly vs baseline") },
+        { value: "threshold", label: t("mer.reporting.threshold") },
+        { value: "anomaly", label: t("mer.reporting.anomalyVsBaseline") },
       ],
     },
     {
       name: "operator",
-      label: t("Điều kiện", "Condition"),
+      label: t("mer.reporting.condition"),
       type: "select",
       col: 4,
       options: [
-        { value: "gt", label: t("Lớn hơn (>)", "Greater than (>)") },
-        { value: "gte", label: t("Lớn hơn hoặc bằng (≥)", "At least (≥)") },
-        { value: "lt", label: t("Nhỏ hơn (<)", "Less than (<)") },
-        { value: "lte", label: t("Nhỏ hơn hoặc bằng (≤)", "At most (≤)") },
+        { value: "gt", label: t("mer.reporting.greaterThan") },
+        { value: "gte", label: t("mer.reporting.atLeast") },
+        { value: "lt", label: t("mer.reporting.lessThan") },
+        { value: "lte", label: t("mer.reporting.atMost") },
       ],
     },
     {
       name: "threshold",
-      label: t("Ngưỡng", "Threshold"),
+      label: t("mer.reporting.threshold2"),
       type: "number",
       col: 4,
       validate: (value, values) =>
         values.mode === "threshold" && value === ""
-          ? t("Luật theo ngưỡng cần giá trị ngưỡng.", "Threshold rules need a threshold value.")
+          ? t("mer.reporting.thresholdRulesNeedAThresholdValue")
           : null,
     },
     {
       name: "deviationPct",
-      label: t("Độ lệch bất thường (%)", "Anomaly deviation (%)"),
+      label: t("mer.reporting.anomalyDeviation"),
       type: "number",
       col: 4,
       min: 0,
       validate: (value, values) =>
         values.mode === "anomaly" && value === ""
-          ? t("Luật bất thường cần độ lệch (%).", "Anomaly rules need a deviation (%).")
+          ? t("mer.reporting.anomalyRulesNeedADeviation")
           : null,
     },
     {
       name: "windowDays",
-      label: t("Cửa sổ đánh giá (ngày)", "Evaluation window (days)"),
+      label: t("mer.reporting.evaluationWindowDays"),
       type: "number",
       col: 4,
       required: true,
@@ -1353,45 +1320,42 @@ function AlertRulesView() {
     },
     {
       name: "accountCode",
-      label: t("Tài khoản sổ cái (khi chỉ số là số dư sổ cái)", "Ledger account (for ledger balance)"),
+      label: t("mer.reporting.ledgerAccountForLedgerBalance"),
       col: 4,
       validate: (value, values) =>
         values.metric === "ledger.balance" && !value
-          ? t("Chỉ số số dư sổ cái cần mã tài khoản.", "Ledger balance requires an account code.")
+          ? t("mer.reporting.ledgerBalanceRequiresAnAccountCode")
           : null,
     },
     {
       name: "severity",
-      label: t("Mức độ", "Severity"),
+      label: t("mer.reporting.severity"),
       type: "select",
       col: 4,
       options: Object.entries(SEVERITY).map(([value, s]) => ({
         value,
-        label: t(s.label[0], s.label[1]),
+        label: t(s.label),
       })),
     },
     {
       name: "channel",
-      label: t("Kênh gửi", "Channel"),
+      label: t("mer.reporting.channel"),
       type: "select",
       col: 4,
       options: channelOptions(t),
     },
     {
       name: "cooldownMinutes",
-      label: t("Hồi chiêu (phút)", "Cooldown (minutes)"),
+      label: t("mer.reporting.cooldownMinutes"),
       type: "number",
       col: 4,
       required: true,
       min: 0,
-      helpText: t(
-        "Trong thời gian hồi chiêu, vi phạm lặp lại được gộp vào cùng một cảnh báo.",
-        "Repeat breaches inside the cooldown fold into one alert."
-      ),
+      helpText: t("mer.reporting.repeatBreachesInsideTheCooldownFoldIntoOne"),
     },
     recipientsField(t),
     ...(editing !== "new"
-      ? [{ name: "active", label: t("Đang bật", "Active"), type: "checkbox" as const, col: 6 }]
+      ? [{ name: "active", label: t("mer.reporting.active"), type: "checkbox" as const, col: 6 }]
       : []),
   ];
 
@@ -1413,13 +1377,13 @@ function AlertRulesView() {
     };
     if (editing === "new") {
       await createAlertRule(orgId, body);
-      notifySuccess(t("Đã tạo luật cảnh báo.", "Alert rule created."));
+      notifySuccess(t("mer.reporting.alertRuleCreated"));
     } else if (editing) {
       await updateAlertRule(orgId, editing.id, {
         ...body,
         active: values.active === true,
       });
-      notifySuccess(t("Đã cập nhật luật cảnh báo.", "Alert rule updated."));
+      notifySuccess(t("mer.reporting.alertRuleUpdated"));
     }
     await load();
   };
@@ -1433,7 +1397,7 @@ function AlertRulesView() {
     <React.Fragment>
       <ErrorNotice error={error} />
       <CrudDataTable
-        title={t("Luật cảnh báo", "Alert rules")}
+        title={t("mer.reporting.alertRules")}
         rows={pageRows}
         rowKey={r => r.id}
         loading={loading}
@@ -1446,35 +1410,29 @@ function AlertRulesView() {
           setSearch(v);
           setPageNum(1);
         }}
-        searchPlaceholder={t("Tìm theo tên luật…", "Search by rule name…")}
+        searchPlaceholder={t("mer.reporting.searchByRuleName")}
         onAdd={() => setEditing("new")}
-        addLabel={t("Thêm luật", "Add rule")}
-        emptyTitle={t("Chưa có luật cảnh báo", "No alert rules yet")}
-        emptyHint={t(
-          "Tạo luật để hệ thống tự cảnh báo khi chỉ số vượt ngưỡng.",
-          "Create a rule to get alerted when a metric crosses its threshold."
-        )}
+        addLabel={t("mer.reporting.addRule")}
+        emptyTitle={t("mer.reporting.noAlertRulesYet")}
+        emptyHint={t("mer.reporting.createARuleToGetAlertedWhenA")}
         columns={[
-          { key: "name", header: t("Luật", "Rule"), render: r => <span className="fw-medium">{r.name}</span> },
-          { key: "metric", header: t("Chỉ số", "Metric"), render: r => metricLabel(r.metric) },
+          { key: "name", header: t("mer.reporting.rule"), render: r => <span className="fw-medium">{r.name}</span> },
+          { key: "metric", header: t("mer.reporting.metric"), render: r => metricLabel(r.metric) },
           {
             key: "condition",
-            header: t("Điều kiện", "Condition"),
+            header: t("mer.reporting.condition"),
             render: r =>
               r.mode === "anomaly"
-                ? t(
-                    `Bất thường ≥ ${r.deviationPct ?? "—"}%`,
-                    `Anomaly ≥ ${r.deviationPct ?? "—"}%`
-                  )
+                ? t("mer.reporting.anomaly", { v0: r.deviationPct ?? "—" })
                 : `${OPERATOR_LABELS[r.operator] ?? r.operator} ${fmtMetric(r.metric, r.threshold)}`,
           },
           {
             key: "severity",
-            header: t("Mức độ", "Severity"),
+            header: t("mer.reporting.severity"),
             render: r => {
               const sev = SEVERITY[r.severity];
               return sev ? (
-                <StatusBadge color={sev.color}>{t(sev.label[0], sev.label[1])}</StatusBadge>
+                <StatusBadge color={sev.color}>{t(sev.label)}</StatusBadge>
               ) : (
                 r.severity
               );
@@ -1482,10 +1440,10 @@ function AlertRulesView() {
           },
           {
             key: "active",
-            header: t("Trạng thái", "Status"),
+            header: t("mer.reporting.status"),
             render: r => (
               <StatusBadge color={r.active ? "success" : "secondary"}>
-                {r.active ? t("Đang bật", "Active") : t("Đã tắt", "Off")}
+                {r.active ? t("mer.reporting.active") : t("mer.reporting.off")}
               </StatusBadge>
             ),
           },
@@ -1495,9 +1453,9 @@ function AlertRulesView() {
             render: r => (
               <CrudRowActions
                 actions={[
-                  { label: t("Chỉnh sửa", "Edit"), icon: "ri-pencil-fill", onClick: () => setEditing(r) },
+                  { label: t("mer.reporting.edit"), icon: "ri-pencil-fill", onClick: () => setEditing(r) },
                   {
-                    label: r.active ? t("Tắt", "Turn off") : t("Bật", "Turn on"),
+                    label: r.active ? t("mer.reporting.turnOff") : t("mer.reporting.turnOn"),
                     icon: "ri-toggle-line",
                     onClick: () =>
                       void (async () => {
@@ -1505,11 +1463,11 @@ function AlertRulesView() {
                           await updateAlertRule(orgId, r.id, { active: !r.active });
                           await load();
                         } catch (e) {
-                          notifyError(e, t("Không cập nhật được luật.", "Could not update the rule."));
+                          notifyError(e, t("mer.reporting.couldNotUpdateTheRule"));
                         }
                       })(),
                   },
-                  { label: t("Xoá", "Delete"), icon: "ri-delete-bin-fill", color: "danger" as const, onClick: () => setDeleting(r) },
+                  { label: t("mer.reporting.delete"), icon: "ri-delete-bin-fill", color: "danger" as const, onClick: () => setDeleting(r) },
                 ]}
               />
             ),
@@ -1520,8 +1478,8 @@ function AlertRulesView() {
         isOpen={editing !== null}
         title={
           editing === "new"
-            ? t("Thêm luật cảnh báo", "Add alert rule")
-            : t("Chỉnh sửa luật cảnh báo", "Edit alert rule")
+            ? t("mer.reporting.addAlertRule")
+            : t("mer.reporting.editAlertRule")
         }
         fields={fields}
         size="lg"
@@ -1566,18 +1524,18 @@ function AlertRulesView() {
       />
       <DeleteConfirmModal
         isOpen={deleting !== null}
-        title={t("Xoá luật cảnh báo?", "Delete alert rule?")}
+        title={t("mer.reporting.deleteAlertRule")}
         message={
           deleting
-            ? t(`Luật “${deleting.name}” sẽ ngừng đánh giá.`, `“${deleting.name}” will stop evaluating.`)
+            ? t("mer.reporting.willStopEvaluating", { v0: deleting.name })
             : ""
         }
-        confirmLabel={t("Xoá", "Delete")}
+        confirmLabel={t("mer.reporting.delete")}
         onClose={() => setDeleting(null)}
         onConfirm={async () => {
           if (!deleting) return;
           await deleteAlertRule(orgId, deleting.id);
-          notifySuccess(t("Đã xoá luật cảnh báo.", "Alert rule deleted."));
+          notifySuccess(t("mer.reporting.alertRuleDeleted"));
           await load();
         }}
       />
@@ -1594,7 +1552,7 @@ function AlertsView() {
   const [pageNum, setPageNum] = useState(1);
   const [statusFilter, setStatusFilter] = useState("");
   const [search, setSearch] = useState("");
-  const q = useDebounced(search).trim().toLowerCase();
+  const q = normalizeSearchText(useDebounced(search));
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -1616,7 +1574,7 @@ function AlertsView() {
       );
       setError(null);
     } catch (e) {
-      setError(errText(e, t("Không tải được cảnh báo.", "Could not load alerts.")));
+      setError(errText(e, t("mer.reporting.couldNotLoadAlerts")));
     } finally {
       setLoading(false);
     }
@@ -1634,7 +1592,7 @@ function AlertsView() {
       notifySuccess(label);
       await load();
     } catch (e) {
-      notifyError(e, t("Thao tác thất bại.", "Action failed."));
+      notifyError(e, t("mer.reporting.actionFailed"));
     } finally {
       setBusy(false);
     }
@@ -1643,7 +1601,7 @@ function AlertsView() {
   const filtered = useMemo(() => {
     const items = page?.items ?? [];
     if (!q) return items;
-    return items.filter(i => metricLabel(i.metric).toLowerCase().includes(q));
+    return items.filter(i => matchesSearch(metricLabel(i.metric), q));
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [page, q]);
   const rows = filtered.slice((pageNum - 1) * PAGE_SIZE, pageNum * PAGE_SIZE);
@@ -1652,7 +1610,7 @@ function AlertsView() {
     <React.Fragment>
       <ErrorNotice error={error} />
       <CrudDataTable
-        title={t("Cảnh báo", "Alerts")}
+        title={t("mer.reporting.alerts")}
         rows={rows}
         rowKey={i => i.id}
         loading={loading}
@@ -1665,7 +1623,7 @@ function AlertsView() {
           setSearch(v);
           setPageNum(1);
         }}
-        searchPlaceholder={t("Tìm theo chỉ số…", "Search by metric…")}
+        searchPlaceholder={t("mer.reporting.searchByMetric")}
         toolbar={
           <React.Fragment>
             <Input
@@ -1678,10 +1636,10 @@ function AlertsView() {
                 setPageNum(1);
               }}
             >
-              <option value="">{t("Mọi trạng thái", "All statuses")}</option>
+              <option value="">{t("mer.reporting.allStatuses")}</option>
               {Object.entries(ALERT_STATUS).map(([value, s]) => (
                 <option key={value} value={value}>
-                  {t(s.label[0], s.label[1])}
+                  {t(s.label)}
                 </option>
               ))}
             </Input>
@@ -1691,30 +1649,30 @@ function AlertsView() {
               disabled={busy}
               onClick={() =>
                 void act(
-                  t("Đã đánh giá lại toàn bộ luật cảnh báo.", "All alert rules re-evaluated."),
+                  t("mer.reporting.allAlertRulesReEvaluated"),
                   () => evaluateAlerts(orgId)
                 )
               }
             >
-              {t("Đánh giá ngay", "Evaluate now")}
+              {t("mer.reporting.evaluateNow")}
             </Button>
           </React.Fragment>
         }
-        emptyTitle={t("Không có cảnh báo nào", "No alerts")}
+        emptyTitle={t("mer.reporting.noAlerts")}
         columns={[
-          { key: "metric", header: t("Chỉ số", "Metric"), render: i => metricLabel(i.metric) },
+          { key: "metric", header: t("mer.reporting.metric"), render: i => metricLabel(i.metric) },
           {
             key: "value",
-            header: t("Giá trị / ngưỡng", "Value / limit"),
+            header: t("mer.reporting.valueLimit"),
             render: i => `${fmtMetric(i.metric, i.value)} / ${fmtMetric(i.metric, i.limit)}`,
           },
           {
             key: "severity",
-            header: t("Mức độ", "Severity"),
+            header: t("mer.reporting.severity"),
             render: i => {
               const sev = SEVERITY[i.severity];
               return sev ? (
-                <StatusBadge color={sev.color}>{t(sev.label[0], sev.label[1])}</StatusBadge>
+                <StatusBadge color={sev.color}>{t(sev.label)}</StatusBadge>
               ) : (
                 i.severity
               );
@@ -1722,20 +1680,20 @@ function AlertsView() {
           },
           {
             key: "status",
-            header: t("Trạng thái", "Status"),
+            header: t("mer.reporting.status"),
             render: i => {
               const st = ALERT_STATUS[i.status];
               return (
                 <span>
                   {st ? (
-                    <StatusBadge color={st.color}>{t(st.label[0], st.label[1])}</StatusBadge>
+                    <StatusBadge color={st.color}>{t(st.label)}</StatusBadge>
                   ) : (
                     i.status
                   )}
                   {i.reopenedCount > 0 && (
                     <span className="text-muted fs-12">
                       {" "}
-                      · {t("mở lại", "reopened")} {fmtNum(i.reopenedCount)}
+                      · {t("mer.reporting.reopened")} {fmtNum(i.reopenedCount)}
                     </span>
                   )}
                 </span>
@@ -1744,12 +1702,12 @@ function AlertsView() {
           },
           {
             key: "count",
-            header: t("Số lần", "Occurrences"),
+            header: t("mer.reporting.occurrences"),
             render: i => fmtNum(i.occurrenceCount),
           },
           {
             key: "last",
-            header: t("Lần cuối", "Last seen"),
+            header: t("mer.reporting.lastSeen"),
             render: i => <span className="fs-13">{fmtTime(i.lastSeenAt)}</span>,
           },
           {
@@ -1760,36 +1718,36 @@ function AlertsView() {
                 <CrudRowActions
                   actions={[
                     {
-                      label: t("Tiếp nhận", "Acknowledge"),
+                      label: t("mer.reporting.acknowledge"),
                       icon: "ri-check-line",
                       disabled: busy,
                       onClick: () =>
-                        void act(t("Đã tiếp nhận cảnh báo.", "Alert acknowledged."), () =>
+                        void act(t("mer.reporting.alertAcknowledged"), () =>
                           acknowledgeAlert(orgId, i.id)
                         ),
                     },
                     {
-                      label: t("Giao việc", "Assign task"),
+                      label: t("mer.reporting.assignTask"),
                       icon: "ri-user-add-line",
                       disabled: busy,
                       onClick: () => setAssigning(i),
                     },
                     {
-                      label: t("Leo thang", "Escalate"),
+                      label: t("mer.reporting.escalate"),
                       icon: "ri-arrow-up-circle-line",
                       disabled: busy,
                       onClick: () =>
-                        void act(t("Đã leo thang cảnh báo.", "Alert escalated."), () =>
+                        void act(t("mer.reporting.alertEscalated"), () =>
                           escalateAlert(orgId, i.id)
                         ),
                     },
                     {
-                      label: t("Xử lý xong", "Resolve"),
+                      label: t("mer.reporting.resolve"),
                       icon: "ri-checkbox-circle-line",
                       color: "success" as const,
                       disabled: busy,
                       onClick: () =>
-                        void act(t("Đã xử lý xong cảnh báo.", "Alert resolved."), () =>
+                        void act(t("mer.reporting.alertResolved"), () =>
                           resolveAlert(orgId, i.id)
                         ),
                     },
@@ -1800,36 +1758,33 @@ function AlertsView() {
         ]}
       />
       <p className="text-muted fs-13 mt-2">
-        {t(
-          "Cảnh báo được gộp theo luật và đối tượng: vi phạm lặp lại cộng dồn vào cùng một cảnh báo thay vì tạo thẻ mới.",
-          "Alerts are grouped by rule and subject: repeat breaches fold into one alert instead of creating new cards."
-        )}
+        {t("mer.reporting.alertsAreGroupedByRuleAndSubjectRepeat")}
       </p>
       <CrudFormModal
         isOpen={assigning !== null}
-        title={t("Giao việc xử lý cảnh báo", "Assign alert task")}
+        title={t("mer.reporting.assignAlertTask")}
         fields={[
           {
             name: "assignee",
-            label: t("Người phụ trách (tên hoặc email)", "Assignee (name or email)"),
+            label: t("mer.reporting.assigneeNameOrEmail"),
             required: true,
             col: 12,
           },
           {
             name: "dueDate",
-            label: t("Hạn xử lý", "Due date"),
+            label: t("mer.reporting.dueDate"),
             type: "date",
             required: true,
             col: 6,
             validate: value =>
               value && new Date(value).getTime() < Date.now() - 86_400_000
-                ? t("Hạn xử lý không được ở quá khứ.", "Due date cannot be in the past.")
+                ? t("mer.reporting.dueDateCannotBeInThePast")
                 : null,
           },
-          { name: "note", label: t("Ghi chú", "Note"), type: "textarea", col: 12 },
+          { name: "note", label: t("mer.reporting.note"), type: "textarea", col: 12 },
         ]}
         initialValues={{ assignee: "", dueDate: "", note: "" }}
-        submitLabel={t("Giao việc", "Assign")}
+        submitLabel={t("mer.reporting.assign")}
         onClose={() => setAssigning(null)}
         onSubmit={async values => {
           if (!assigning) return;
@@ -1838,7 +1793,7 @@ function AlertsView() {
             dueAt: new Date(String(values.dueDate)).getTime(),
             note: String(values.note || "") || undefined,
           });
-          notifySuccess(t("Đã giao việc xử lý cảnh báo.", "Alert task assigned."));
+          notifySuccess(t("mer.reporting.alertTaskAssigned"));
           await load();
         }}
       />
@@ -1852,7 +1807,7 @@ function AlertTasksView() {
   const [rows, setRows] = useState<AlertTask[]>([]);
   const [statusFilter, setStatusFilter] = useState("");
   const [search, setSearch] = useState("");
-  const q = useDebounced(search).trim().toLowerCase();
+  const q = normalizeSearchText(useDebounced(search));
   const [pageNum, setPageNum] = useState(1);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -1869,7 +1824,7 @@ function AlertTasksView() {
       );
       setError(null);
     } catch (e) {
-      setError(errText(e, t("Không tải được việc cảnh báo.", "Could not load alert tasks.")));
+      setError(errText(e, t("mer.reporting.couldNotLoadAlertTasks")));
     } finally {
       setLoading(false);
     }
@@ -1885,25 +1840,25 @@ function AlertTasksView() {
       q
         ? rows.filter(
             r =>
-              r.assigneeId.toLowerCase().includes(q) ||
-              (r.note ?? "").toLowerCase().includes(q)
+              matchesSearch(r.assigneeId, q) ||
+              matchesSearch(r.note ?? "", q)
           )
         : rows,
     [rows, q]
   );
   const pageRows = filtered.slice((pageNum - 1) * PAGE_SIZE, pageNum * PAGE_SIZE);
 
-  const STATUS: Record<string, { color: "warning" | "success" | "danger"; label: [string, string] }> = {
-    open: { color: "warning", label: ["Đang xử lý", "Open"] },
-    done: { color: "success", label: ["Đã xong", "Done"] },
-    overdue: { color: "danger", label: ["Quá hạn", "Overdue"] },
+  const STATUS: Record<string, { color: "warning" | "success" | "danger"; label: string }> = {
+    open: { color: "warning", label: "mer.reporting.open2" },
+    done: { color: "success", label: "mer.reporting.done" },
+    overdue: { color: "danger", label: "mer.reporting.overdue" },
   };
 
   return (
     <React.Fragment>
       <ErrorNotice error={error} />
       <CrudDataTable
-        title={t("Việc cảnh báo", "Alert tasks")}
+        title={t("mer.reporting.alertTasks")}
         rows={pageRows}
         rowKey={r => r.id}
         loading={loading}
@@ -1916,7 +1871,7 @@ function AlertTasksView() {
           setSearch(v);
           setPageNum(1);
         }}
-        searchPlaceholder={t("Tìm theo người phụ trách / ghi chú…", "Search assignee / note…")}
+        searchPlaceholder={t("mer.reporting.searchAssigneeNote")}
         toolbar={
           <Input
             type="select"
@@ -1928,30 +1883,27 @@ function AlertTasksView() {
               setPageNum(1);
             }}
           >
-            <option value="">{t("Mọi trạng thái", "All statuses")}</option>
+            <option value="">{t("mer.reporting.allStatuses")}</option>
             {Object.entries(STATUS).map(([value, s]) => (
               <option key={value} value={value}>
-                {t(s.label[0], s.label[1])}
+                {t(s.label)}
               </option>
             ))}
           </Input>
         }
-        emptyTitle={t("Chưa có việc cảnh báo", "No alert tasks")}
-        emptyHint={t(
-          "Giao việc từ màn hình Cảnh báo để theo dõi người xử lý và hạn hoàn thành.",
-          "Assign tasks from the Alerts screen to track owners and due dates."
-        )}
+        emptyTitle={t("mer.reporting.noAlertTasks")}
+        emptyHint={t("mer.reporting.assignTasksFromTheAlertsScreenToTrack")}
         columns={[
-          { key: "assignee", header: t("Người phụ trách", "Assignee"), render: r => <span className="fw-medium">{r.assigneeId}</span> },
-          { key: "note", header: t("Ghi chú", "Note"), render: r => r.note ?? "—" },
-          { key: "due", header: t("Hạn xử lý", "Due"), render: r => <span className="fs-13">{fmtTime(r.dueAt)}</span> },
+          { key: "assignee", header: t("mer.reporting.assignee"), render: r => <span className="fw-medium">{r.assigneeId}</span> },
+          { key: "note", header: t("mer.reporting.note"), render: r => r.note ?? "—" },
+          { key: "due", header: t("mer.reporting.due"), render: r => <span className="fs-13">{fmtTime(r.dueAt)}</span> },
           {
             key: "status",
-            header: t("Trạng thái", "Status"),
+            header: t("mer.reporting.status"),
             render: r => {
               const st = STATUS[r.status];
               return st ? (
-                <StatusBadge color={st.color}>{t(st.label[0], st.label[1])}</StatusBadge>
+                <StatusBadge color={st.color}>{t(st.label)}</StatusBadge>
               ) : (
                 r.status
               );
@@ -1965,7 +1917,7 @@ function AlertTasksView() {
                 <CrudRowActions
                   actions={[
                     {
-                      label: t("Hoàn thành", "Complete"),
+                      label: t("mer.reporting.complete"),
                       icon: "ri-checkbox-circle-line",
                       color: "success" as const,
                       disabled: busy,
@@ -1974,10 +1926,10 @@ function AlertTasksView() {
                           setBusy(true);
                           try {
                             await completeAlertTask(orgId, r.id);
-                            notifySuccess(t("Đã hoàn thành việc cảnh báo.", "Alert task completed."));
+                            notifySuccess(t("mer.reporting.alertTaskCompleted"));
                             await load();
                           } catch (e) {
-                            notifyError(e, t("Không hoàn thành được việc.", "Could not complete the task."));
+                            notifyError(e, t("mer.reporting.couldNotCompleteTheTask"));
                           } finally {
                             setBusy(false);
                           }
@@ -1998,7 +1950,7 @@ function DigestsView() {
   const { t, metricLabel } = useLabels();
   const [rows, setRows] = useState<ReportDigest[]>([]);
   const [search, setSearch] = useState("");
-  const q = useDebounced(search).trim().toLowerCase();
+  const q = normalizeSearchText(useDebounced(search));
   const [pageNum, setPageNum] = useState(1);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -2012,7 +1964,7 @@ function DigestsView() {
       setRows(await listDigests(orgId));
       setError(null);
     } catch (e) {
-      setError(errText(e, t("Không tải được bản tổng hợp.", "Could not load digests.")));
+      setError(errText(e, t("mer.reporting.couldNotLoadDigests")));
     } finally {
       setLoading(false);
     }
@@ -2025,7 +1977,7 @@ function DigestsView() {
 
   const filtered = useMemo(
     () =>
-      q ? rows.filter(r => r.subject.toLowerCase().includes(q)) : rows,
+      q ? rows.filter(r => matchesSearch(r.subject, q)) : rows,
     [rows, q]
   );
   const pageRows = filtered.slice((pageNum - 1) * PAGE_SIZE, pageNum * PAGE_SIZE);
@@ -2034,7 +1986,7 @@ function DigestsView() {
     <React.Fragment>
       <ErrorNotice error={error} />
       <CrudDataTable
-        title={t("Bản tổng hợp", "Digests")}
+        title={t("mer.reporting.digests")}
         rows={pageRows}
         rowKey={r => r.id}
         loading={loading}
@@ -2047,47 +1999,47 @@ function DigestsView() {
           setSearch(v);
           setPageNum(1);
         }}
-        searchPlaceholder={t("Tìm theo tiêu đề…", "Search by subject…")}
+        searchPlaceholder={t("mer.reporting.searchBySubject")}
         onAdd={() => setCreating(true)}
-        addLabel={t("Tạo bản tổng hợp", "Create digest")}
-        emptyTitle={t("Chưa có bản tổng hợp", "No digests yet")}
+        addLabel={t("mer.reporting.createDigest")}
+        emptyTitle={t("mer.reporting.noDigestsYet")}
         columns={[
-          { key: "subject", header: t("Tiêu đề", "Subject"), render: r => <span className="fw-medium">{r.subject}</span> },
+          { key: "subject", header: t("mer.reporting.subject"), render: r => <span className="fw-medium">{r.subject}</span> },
           {
             key: "window",
-            header: t("Cửa sổ", "Window"),
-            render: r => `${fmtNum(r.windowDays)} ${t("ngày", "days")}`,
+            header: t("mer.reporting.window"),
+            render: r => `${fmtNum(r.windowDays)} ${t("mer.reporting.days")}`,
           },
           {
             key: "alerts",
-            header: t("Cảnh báo mở", "Open alerts"),
+            header: t("mer.reporting.openAlerts"),
             render: r =>
-              `${fmtNum(r.openAlerts)} (${fmtNum(r.criticalAlerts)} ${t("nghiêm trọng", "critical")})`,
+              `${fmtNum(r.openAlerts)} (${fmtNum(r.criticalAlerts)} ${t("mer.reporting.critical")})`,
           },
           {
             key: "channel",
-            header: t("Kênh", "Channel"),
+            header: t("mer.reporting.channel2"),
             render: r => t(CHANNEL_LABELS[r.channel]?.[0] ?? r.channel, CHANNEL_LABELS[r.channel]?.[1] ?? r.channel),
           },
           {
             key: "delivery",
-            header: t("Giao", "Delivery"),
+            header: t("mer.reporting.delivery"),
             render: r => (
               <StatusBadge color={r.deliveryStatus === "in-app-ready" ? "success" : "warning"}>
                 {r.deliveryStatus === "in-app-ready"
-                  ? t("Sẵn sàng trong ứng dụng", "Ready in-app")
-                  : t("Đang chờ gửi", "Queued")}
+                  ? t("mer.reporting.readyInApp")
+                  : t("mer.reporting.queued")}
               </StatusBadge>
             ),
           },
-          { key: "created", header: t("Tạo lúc", "Created"), render: r => <span className="fs-13">{fmtTime(r.createdAt)}</span> },
+          { key: "created", header: t("mer.reporting.created"), render: r => <span className="fs-13">{fmtTime(r.createdAt)}</span> },
           {
             key: "actions",
             header: "",
             render: r => (
               <CrudRowActions
                 actions={[
-                  { label: t("Xem nội dung", "View"), icon: "ri-eye-line", onClick: () => setViewing(r) },
+                  { label: t("mer.reporting.view"), icon: "ri-eye-line", onClick: () => setViewing(r) },
                 ]}
               />
             ),
@@ -2100,7 +2052,7 @@ function DigestsView() {
             <div className="d-flex justify-content-between align-items-start mb-2">
               <h5 className="card-title mb-0">{viewing.subject}</h5>
               <Button size="sm" color="light" onClick={() => setViewing(null)}>
-                {t("Đóng", "Close")}
+                {t("mer.reporting.close")}
               </Button>
             </div>
             <Row>
@@ -2112,19 +2064,19 @@ function DigestsView() {
               ))}
             </Row>
             <p className="text-muted fs-13 mb-0">
-              {t("Cảnh báo đang mở:", "Open alerts:")} {fmtNum(viewing.openAlerts)} ·{" "}
-              {t("nghiêm trọng:", "critical:")} {fmtNum(viewing.criticalAlerts)}
+              {t("mer.reporting.openAlerts2")} {fmtNum(viewing.openAlerts)} ·{" "}
+              {t("mer.reporting.critical2")} {fmtNum(viewing.criticalAlerts)}
             </p>
           </CardBody>
         </Card>
       )}
       <CrudFormModal
         isOpen={creating}
-        title={t("Tạo bản tổng hợp", "Create digest")}
+        title={t("mer.reporting.createDigest")}
         fields={[
           {
             name: "windowDays",
-            label: t("Cửa sổ (ngày)", "Window (days)"),
+            label: t("mer.reporting.windowDays"),
             type: "number",
             required: true,
             min: 1,
@@ -2133,7 +2085,7 @@ function DigestsView() {
           },
           {
             name: "channel",
-            label: t("Kênh gửi", "Channel"),
+            label: t("mer.reporting.channel"),
             type: "select",
             col: 6,
             options: channelOptions(t),
@@ -2141,7 +2093,7 @@ function DigestsView() {
           recipientsField(t),
         ]}
         initialValues={{ windowDays: "1", channel: "in-app", recipients: "" }}
-        submitLabel={t("Tạo", "Create")}
+        submitLabel={t("mer.reporting.create")}
         onClose={() => setCreating(false)}
         onSubmit={async values => {
           await runDigest(orgId, {
@@ -2149,7 +2101,7 @@ function DigestsView() {
             channel: String(values.channel) as ReportChannel,
             recipients: splitRecipients(values.recipients ?? ""),
           });
-          notifySuccess(t("Đã tạo bản tổng hợp.", "Digest created."));
+          notifySuccess(t("mer.reporting.digestCreated"));
           await load();
         }}
       />
@@ -2163,7 +2115,7 @@ function RunsView() {
   const [page, setPage] = useState<PageResult<ReportRun> | null>(null);
   const [pageNum, setPageNum] = useState(1);
   const [search, setSearch] = useState("");
-  const q = useDebounced(search).trim().toLowerCase();
+  const q = normalizeSearchText(useDebounced(search));
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -2175,7 +2127,7 @@ function RunsView() {
         setPage(p);
         setError(null);
       })
-      .catch(e => setError(errText(e, t("Không tải được lịch sử chạy.", "Could not load run history."))))
+      .catch(e => setError(errText(e, t("mer.reporting.couldNotLoadRunHistory"))))
       .finally(() => setLoading(false));
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [orgId]);
@@ -2183,7 +2135,7 @@ function RunsView() {
   const filtered = useMemo(() => {
     const items = page?.items ?? [];
     return q
-      ? items.filter(r => metricLabel(r.metric).toLowerCase().includes(q))
+      ? items.filter(r => matchesSearch(metricLabel(r.metric), q))
       : items;
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [page, q]);
@@ -2193,7 +2145,7 @@ function RunsView() {
     <React.Fragment>
       <ErrorNotice error={error} />
       <CrudDataTable
-        title={t("Lịch sử chạy báo cáo", "Report run history")}
+        title={t("mer.reporting.reportRunHistory")}
         rows={rows}
         rowKey={r => r.id}
         loading={loading}
@@ -2206,14 +2158,14 @@ function RunsView() {
           setSearch(v);
           setPageNum(1);
         }}
-        searchPlaceholder={t("Tìm theo chỉ số…", "Search by metric…")}
-        emptyTitle={t("Chưa có lần chạy báo cáo nào", "No report runs yet")}
+        searchPlaceholder={t("mer.reporting.searchByMetric")}
+        emptyTitle={t("mer.reporting.noReportRunsYet")}
         columns={[
-          { key: "time", header: t("Thời gian chạy", "Run at"), render: r => <span className="fs-13">{fmtTime(r.createdAt)}</span> },
-          { key: "metric", header: t("Chỉ số", "Metric"), render: r => metricLabel(r.metric) },
+          { key: "time", header: t("mer.reporting.runAt"), render: r => <span className="fs-13">{fmtTime(r.createdAt)}</span> },
+          { key: "metric", header: t("mer.reporting.metric"), render: r => metricLabel(r.metric) },
           {
             key: "range",
-            header: t("Khoảng dữ liệu", "Data range"),
+            header: t("mer.reporting.dataRange"),
             render: r => (
               <span className="fs-13">
                 {fmtTime(r.from)} → {fmtTime(r.to)}
@@ -2222,14 +2174,14 @@ function RunsView() {
           },
           {
             key: "value",
-            header: t("Giá trị", "Value"),
+            header: t("mer.reporting.value"),
             headerClassName: "text-end",
             className: "text-end fw-medium",
             render: r => fmtMetric(r.metric, r.value),
           },
           {
             key: "sources",
-            header: t("Chứng từ nguồn", "Source documents"),
+            header: t("mer.reporting.sourceDocuments2"),
             render: r => fmtNum(r.sourceRefs.length),
           },
         ]}
@@ -2246,7 +2198,7 @@ function SuggestionsView() {
   const [page, setPage] = useState<PageResult<PurchaseSuggestion> | null>(null);
   const [pageNum, setPageNum] = useState(1);
   const [search, setSearch] = useState("");
-  const q = useDebounced(search).trim().toLowerCase();
+  const q = normalizeSearchText(useDebounced(search));
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -2258,7 +2210,7 @@ function SuggestionsView() {
       setPage(await listPurchaseSuggestions(orgId, 1, 200));
       setError(null);
     } catch (e) {
-      setError(errText(e, t("Không tải được gợi ý nhập hàng.", "Could not load purchase suggestions.")));
+      setError(errText(e, t("mer.reporting.couldNotLoadPurchaseSuggestions")));
     } finally {
       setLoading(false);
     }
@@ -2275,12 +2227,12 @@ function SuggestionsView() {
       await suggestionFeedback(orgId, s.id, { status });
       notifySuccess(
         status === "accepted"
-          ? t("Đã chấp nhận gợi ý.", "Suggestion accepted.")
-          : t("Đã từ chối gợi ý.", "Suggestion rejected.")
+          ? t("mer.reporting.suggestionAccepted")
+          : t("mer.reporting.suggestionRejected")
       );
       await load();
     } catch (e) {
-      notifyError(e, t("Không ghi nhận được phản hồi.", "Could not record feedback."));
+      notifyError(e, t("mer.reporting.couldNotRecordFeedback"));
     } finally {
       setBusy(false);
     }
@@ -2288,21 +2240,21 @@ function SuggestionsView() {
 
   const filtered = useMemo(() => {
     const items = page?.items ?? [];
-    return q ? items.filter(s => s.sku.toLowerCase().includes(q)) : items;
+    return q ? items.filter(s => matchesSearch(s.sku, q)) : items;
   }, [page, q]);
   const rows = filtered.slice((pageNum - 1) * PAGE_SIZE, pageNum * PAGE_SIZE);
 
-  const STATUS: Record<string, { color: "info" | "success" | "secondary"; label: [string, string] }> = {
-    open: { color: "info", label: ["Đang mở", "Open"] },
-    accepted: { color: "success", label: ["Đã chấp nhận", "Accepted"] },
-    rejected: { color: "secondary", label: ["Đã từ chối", "Rejected"] },
+  const STATUS: Record<string, { color: "info" | "success" | "secondary"; label: string }> = {
+    open: { color: "info", label: "mer.reporting.open" },
+    accepted: { color: "success", label: "mer.reporting.accepted" },
+    rejected: { color: "secondary", label: "mer.reporting.rejected" },
   };
 
   return (
     <React.Fragment>
       <ErrorNotice error={error} />
       <CrudDataTable
-        title={t("Gợi ý nhập hàng", "Purchase suggestions")}
+        title={t("mer.reporting.purchaseSuggestions")}
         rows={rows}
         rowKey={s => s.id}
         loading={loading}
@@ -2315,8 +2267,8 @@ function SuggestionsView() {
           setSearch(v);
           setPageNum(1);
         }}
-        searchPlaceholder={t("Tìm theo SKU…", "Search by SKU…")}
-        emptyTitle={t("Chưa có gợi ý nhập hàng", "No purchase suggestions")}
+        searchPlaceholder={t("mer.reporting.searchBySKU")}
+        emptyTitle={t("mer.reporting.noPurchaseSuggestions")}
         columns={[
           {
             key: "sku",
@@ -2330,28 +2282,28 @@ function SuggestionsView() {
           },
           {
             key: "demand",
-            header: t("Nhu cầu", "Demand"),
-            render: s => `${fmtNum(s.demandUnits)} / ${fmtNum(s.windowDays)} ${t("ngày", "days")}`,
+            header: t("mer.reporting.demand"),
+            render: s => `${fmtNum(s.demandUnits)} / ${fmtNum(s.windowDays)} ${t("mer.reporting.days")}`,
           },
-          { key: "onHand", header: t("Tồn", "On hand"), render: s => fmtNum(s.onHand) },
+          { key: "onHand", header: t("mer.reporting.onHand"), render: s => fmtNum(s.onHand) },
           {
             key: "transit",
-            header: t("Đang về (đúng hạn / trễ)", "In transit (on time / late)"),
+            header: t("mer.reporting.inTransitOnTimeLate"),
             render: s => `${fmtNum(s.inTransitOnTime)} / ${fmtNum(s.inTransitLate)}`,
           },
-          { key: "safety", header: t("Tồn an toàn", "Safety stock"), render: s => fmtNum(s.safetyStock) },
+          { key: "safety", header: t("mer.reporting.safetyStock"), render: s => fmtNum(s.safetyStock) },
           {
             key: "suggested",
-            header: t("Gợi ý nhập", "Suggested"),
+            header: t("mer.reporting.suggested"),
             render: s => <span className="fw-bold">{fmtNum(s.suggestedQuantity)}</span>,
           },
           {
             key: "status",
-            header: t("Trạng thái", "Status"),
+            header: t("mer.reporting.status"),
             render: s => {
               const st = STATUS[s.status];
               return st ? (
-                <StatusBadge color={st.color}>{t(st.label[0], st.label[1])}</StatusBadge>
+                <StatusBadge color={st.color}>{t(st.label)}</StatusBadge>
               ) : (
                 s.status
               );
@@ -2365,14 +2317,14 @@ function SuggestionsView() {
                 <CrudRowActions
                   actions={[
                     {
-                      label: t("Chấp nhận", "Accept"),
+                      label: t("mer.reporting.accept"),
                       icon: "ri-check-line",
                       color: "success" as const,
                       disabled: busy,
                       onClick: () => void decide(s, "accepted"),
                     },
                     {
-                      label: t("Từ chối", "Reject"),
+                      label: t("mer.reporting.reject"),
                       icon: "ri-close-line",
                       disabled: busy,
                       onClick: () => void decide(s, "rejected"),
@@ -2398,22 +2350,22 @@ function QualityView() {
     if (!orgId) return;
     getSuggestionQuality(orgId)
       .then(setQuality)
-      .catch(e => setError(errText(e, t("Không tải được chất lượng gợi ý.", "Could not load suggestion quality."))))
+      .catch(e => setError(errText(e, t("mer.reporting.couldNotLoadSuggestionQuality"))))
       .finally(() => setLoading(false));
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [orgId]);
 
   const cards: [string, string][] = quality
     ? [
-        [t("Tổng gợi ý", "Total suggestions"), fmtNum(quality.total)],
-        [t("Đang mở", "Open"), fmtNum(quality.open)],
-        [t("Đã chấp nhận", "Accepted"), fmtNum(quality.accepted)],
-        [t("Đã từ chối", "Rejected"), fmtNum(quality.rejected)],
+        [t("mer.reporting.totalSuggestions"), fmtNum(quality.total)],
+        [t("mer.reporting.open"), fmtNum(quality.open)],
+        [t("mer.reporting.accepted"), fmtNum(quality.accepted)],
+        [t("mer.reporting.rejected"), fmtNum(quality.rejected)],
         [
-          t("Tỷ lệ chấp nhận", "Acceptance rate"),
+          t("mer.reporting.acceptanceRate"),
           `${Math.round(quality.acceptanceRate * 1000) / 10}%`,
         ],
-        [t("Độ lệch trung bình", "Mean deviation"), `${quality.meanDeviationPct}%`],
+        [t("mer.reporting.meanDeviation"), `${quality.meanDeviationPct}%`],
       ]
     : [];
 
@@ -2422,7 +2374,7 @@ function QualityView() {
       <ErrorNotice error={error} />
       {loading ? (
         <div className="d-flex align-items-center gap-2 text-muted py-4">
-          <Spinner size="sm" /> {t("Đang tải số liệu…", "Loading…")}
+          <Spinner size="sm" /> {t("mer.reporting.loading")}
         </div>
       ) : (
         <React.Fragment>
@@ -2443,10 +2395,7 @@ function QualityView() {
             ))}
           </Row>
           <p className="text-muted fs-13">
-            {t(
-              "Độ lệch đo chênh lệch giữa số thực đặt và số gợi ý trên các gợi ý đã có quyết định, dùng để hiệu chỉnh thuật toán gợi ý.",
-              "Deviation measures actual ordered vs suggested quantity on decided suggestions, used to tune the suggestion algorithm."
-            )}
+            {t("mer.reporting.deviationMeasuresActualOrderedVsSuggestedQuantityOn")}
           </p>
         </React.Fragment>
       )}
@@ -2457,25 +2406,25 @@ function QualityView() {
 const ReportingSection = ({ section }: { section: string }) => {
   const { t } = useLabels();
   const titles: Record<string, string> = {
-    reports: t("Báo cáo", "Reports"),
-    revenue: t("Doanh thu", "Revenue"),
-    metrics: t("Chỉ số", "Metrics"),
-    "purchase-suggestions": t("Gợi ý nhập hàng", "Purchase suggestions"),
-    "suggestion-quality": t("Chất lượng gợi ý", "Suggestion quality"),
-    definitions: t("Định nghĩa báo cáo", "Report definitions"),
-    schedules: t("Lịch báo cáo tự động", "Scheduled reports"),
-    "alert-rules": t("Luật cảnh báo", "Alert rules"),
-    "alert-tasks": t("Việc cảnh báo", "Alert tasks"),
-    digests: t("Bản tổng hợp", "Digests"),
-    runs: t("Lịch sử chạy báo cáo", "Report run history"),
-    alerts: t("Cảnh báo", "Alerts"),
+    reports: t("mer.reporting.reports"),
+    revenue: t("mer.reporting.revenue"),
+    metrics: t("mer.reporting.metrics"),
+    "purchase-suggestions": t("mer.reporting.purchaseSuggestions"),
+    "suggestion-quality": t("mer.reporting.suggestionQuality"),
+    definitions: t("mer.reporting.reportDefinitions"),
+    schedules: t("mer.reporting.scheduledReports"),
+    "alert-rules": t("mer.reporting.alertRules"),
+    "alert-tasks": t("mer.reporting.alertTasks"),
+    digests: t("mer.reporting.digests"),
+    runs: t("mer.reporting.reportRunHistory"),
+    alerts: t("mer.reporting.alerts"),
   };
   return (
     <div className="page-content">
       <div className="container-fluid">
         <BreadCrumb
-          title={titles[section] ?? t("Báo cáo & Cảnh báo", "Reporting & Alerts")}
-          pageTitle={t("Báo cáo & Cảnh báo", "Reporting & Alerts")}
+          title={titles[section] ?? t("mer.reporting.reportingAlerts")}
+          pageTitle={t("mer.reporting.reportingAlerts")}
         />
         <CrudToastContainer />
         {section === "reports" && <ReportsView />}
@@ -2492,7 +2441,7 @@ const ReportingSection = ({ section }: { section: string }) => {
         {section === "alerts" && <AlertsView />}
         {!titles[section] && (
           <Alert color="warning">
-            {t("Mục này chưa có màn hình.", "This section has no screen yet.")}
+            {t("mer.reporting.thisSectionHasNoScreenYet")}
           </Alert>
         )}
       </div>
