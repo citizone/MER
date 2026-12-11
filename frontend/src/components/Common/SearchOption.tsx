@@ -2,6 +2,7 @@ import React, { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Input } from "reactstrap";
+import { useTranslation } from "react-i18next";
 
 //SimpleBar
 import SimpleBar from "simplebar-react";
@@ -24,6 +25,7 @@ import {
 // ─────────────────────────────────────────────────────────────────────────────
 
 const SearchOption = () => {
+  const { t, i18n } = useTranslation();
   const router = useRouter();
   const [searchTerm, setSearchTerm] = useState("");
   const [open, setOpen] = useState(false);
@@ -69,12 +71,22 @@ const SearchOption = () => {
   const groups = useMemo<SearchGroup[]>(() => {
     const result: SearchGroup[] = [];
     const commands = searchQuickCommands(searchTerm);
-    if (commands.length > 0) result.push({ title: "Lệnh nhanh", hits: commands });
+    if (commands.length > 0)
+      result.push({
+        title: "Quick commands",
+        titleKey: "mer.search.quickCommands",
+        hits: commands,
+      });
     const screens = searchScreens(searchTerm);
-    if (screens.length > 0) result.push({ title: "Màn hình", hits: screens });
+    if (screens.length > 0)
+      result.push({
+        title: "Screens",
+        titleKey: "mer.search.screens",
+        hits: screens,
+      });
     result.push(...entityGroups);
     return result;
-  }, [searchTerm, entityGroups]);
+  }, [searchTerm, entityGroups, i18n.language]);
 
   const firstHit: SearchHit | undefined = groups[0]?.hits[0];
 
@@ -100,7 +112,7 @@ const SearchOption = () => {
           <Input
             type="text"
             className="form-control"
-            placeholder="Tìm kiếm… (Ctrl+K)"
+            placeholder={t("mer.search.placeholder")}
             id="search-options"
             innerRef={inputRef}
             value={searchTerm}
@@ -119,7 +131,7 @@ const SearchOption = () => {
               className="mdi mdi-close-circle search-widget-icon search-widget-icon-close"
               id="search-close-options"
               role="button"
-              aria-label="Xóa tìm kiếm"
+              aria-label={t("mer.search.clear")}
               onMouseDown={e => {
                 e.preventDefault();
                 setSearchTerm("");
@@ -135,15 +147,16 @@ const SearchOption = () => {
           <SimpleBar style={{ height: "320px" }}>
             {groups.length === 0 && (
               <div className="dropdown-item bg-transparent text-wrap text-muted">
-                Không tìm thấy kết quả cho “{searchTerm}”. Thử “tạo đơn”,
-                “mở kho” hoặc “khách hàng”.
+                {t("mer.search.noResults", { term: searchTerm })}
               </div>
             )}
             {groups.map(group => (
-              <React.Fragment key={group.title}>
+              <React.Fragment key={group.titleKey ?? group.title}>
                 <div className="dropdown-header mt-2">
                   <h6 className="text-overflow text-muted mb-1 text-uppercase">
-                    {group.title}
+                    {group.titleKey
+                      ? t(group.titleKey, { defaultValue: group.title })
+                      : group.title}
                   </h6>
                 </div>
                 {group.hits.map((hit, index) => (
@@ -158,10 +171,21 @@ const SearchOption = () => {
                         hit.icon + " align-middle fs-xl text-muted me-2"
                       }
                     ></i>
-                    <span>{hit.label}</span>
+                    <span>
+                      {hit.labelKey
+                        ? t(hit.labelKey, {
+                            defaultValue: hit.label,
+                            ...hit.labelParams,
+                          })
+                        : hit.label}
+                    </span>
                     {hit.sublabel && (
                       <span className="text-muted fs-12 ms-2">
-                        {hit.sublabel}
+                        {hit.sublabelKey
+                          ? t(hit.sublabelKey, {
+                              defaultValue: hit.sublabel,
+                            })
+                          : hit.sublabel}
                       </span>
                     )}
                   </Link>

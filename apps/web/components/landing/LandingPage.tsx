@@ -25,12 +25,25 @@
 import React, { useState, useEffect } from "react";
 import Image from "next/image";
 import Link from "next/link";
+import { landingText, type LandingKey, type LandingLanguage } from "./locales";
 
 const ADMIN_URL = "https://admin.mercms.shop";
 const DOCS_URL = "https://docs.mercms.shop";
 const CONTACT_EMAIL = "phuc.pham.dev@gmail.com";
 
 const LandingPage = () => {
+  // Vietnamese by default; English only when the visitor previously
+  // chose it in the admin language switcher (same storage key).
+  const [language, setLanguage] = useState<LandingLanguage>("vi");
+  useEffect(() => {
+    if (window.localStorage.getItem("I18N_LANGUAGE") === "en") {
+      setLanguage("en");
+    }
+  }, []);
+  const t = (key: LandingKey, values?: Record<string, unknown>): string =>
+    landingText[language][key].replace(/\{\{(\w+)\}\}/g, (_, name: string) =>
+      String(values?.[name] ?? "")
+    );
   const [isNavbarShrunk, setIsNavbarShrunk] = useState(false);
   const [isNavOpen, setIsNavOpen] = useState(false);
   const [activeAccordion, setActiveAccordion] = useState("genques-collapseOne");
@@ -68,10 +81,10 @@ const LandingPage = () => {
   const handleContactSubmit = (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     const subject = encodeURIComponent(
-      form.subject || "Liên hệ từ website MER"
+      form.subject || t("mer.landing.contactFromTheMerWebsite")
     );
     const body = encodeURIComponent(
-      `Họ tên: ${form.name}\nEmail: ${form.email}\n\n${form.comments}`
+      t("mer.landing.fullNameValueEmailValueValue", { v0: form.name, v1: form.email, v2: form.comments })
     );
     window.location.href = `mailto:${CONTACT_EMAIL}?subject=${subject}&body=${body}`;
     setNoticeSent(true);
@@ -98,7 +111,7 @@ const LandingPage = () => {
             {/* eslint-disable-next-line @next/next/no-img-element */}
             <img
               src="/images/mer-logo-dark.svg"
-              alt="MER — Quản trị bán hàng, tất cả trong một"
+              alt={t("mer.landing.merSalesManagementAllInOne")}
               height="38"
             />
           </Link>
@@ -107,7 +120,7 @@ const LandingPage = () => {
             type="button"
             aria-controls="navbarSupportedContent"
             aria-expanded={isNavOpen}
-            aria-label="Mở menu"
+            aria-label={t("mer.landing.openMenu")}
             onClick={() => setIsNavOpen((open) => !open)}
           >
             <i className="ri-menu-line"></i>
@@ -120,32 +133,38 @@ const LandingPage = () => {
             <ul className="navbar-nav mx-auto mt-2 mt-lg-0" id="navbar-example">
               <li className="nav-item">
                 <Link href="#hero" className="nav-link active">
-                  Trang chủ
+                  
+                  {t("mer.landing.home")}
                 </Link>
               </li>
               <li className="nav-item">
                 <Link href="#services" className="nav-link">
-                  Tính năng
+                  
+                  {t("mer.landing.feature")}
                 </Link>
               </li>
               <li className="nav-item">
                 <Link href="#features" className="nav-link">
-                  Nổi bật
+                  
+                  {t("mer.landing.highlights")}
                 </Link>
               </li>
               <li className="nav-item">
                 <Link href="#process" className="nav-link">
-                  Lộ trình
+                  
+                  {t("mer.landing.roadmap")}
                 </Link>
               </li>
               <li className="nav-item">
                 <Link href="#faqs" className="nav-link">
-                  Câu hỏi
+                  
+                  {t("mer.landing.questions")}
                 </Link>
               </li>
               <li className="nav-item">
                 <Link href="#contact" className="nav-link">
-                  Liên hệ
+                  
+                  {t("mer.landing.contact")}
                 </Link>
               </li>
             </ul>
@@ -155,10 +174,12 @@ const LandingPage = () => {
                 href={`${ADMIN_URL}/login`}
                 className="btn btn-link fw-medium text-decoration-none text-body"
               >
-                Đăng nhập
+                
+                {t("mer.landing.signIn")}
               </a>
               <Link href="#contact" className="btn btn-primary">
-                Nhận thông báo
+                
+                {t("mer.landing.getNotified")}
               </Link>
             </div>
           </div>
@@ -180,27 +201,27 @@ const LandingPage = () => {
             <div className="col-lg-8 col-sm-10">
               <div className="text-center mt-lg-5 pt-5">
                 <span className="badge rounded-pill bg-light text-primary fs-12 fw-medium mb-3 px-3 py-2">
-                  <i className="ri-tools-line align-middle me-1"></i> Dự án
-                  đang được xây dựng
+                  <i className="ri-tools-line align-middle me-1"></i>  {t("mer.landing.projectUnderConstruction")}
                 </span>
                 <h1 className="display-6 fw-semibold mb-3 lh-base">
-                  Quản trị bán hàng —{" "}
-                  <span className="text-success">tất cả trong một </span>
+                  
+                  {t("mer.landing.salesManagement")}{" "}
+                  <span className="text-success">{t("mer.landing.allInOne")} </span>
                 </h1>
                 <p className="lead text-muted lh-base">
-                  MER là hệ thống quản trị bán hàng hợp nhất cho cửa hàng bán
-                  lẻ Việt Nam: bán hàng, kho, khách hàng, đa kênh và kế toán
-                  trên cùng một nền tảng. Hệ thống đang được hoàn thiện và sẽ
-                  sớm ra mắt.
+                  
+                  {t("mer.landing.merIsAUnifiedSalesManagementSystem")}
                 </p>
 
                 <div className="d-flex gap-2 justify-content-center mt-4">
                   <Link href="#services" className="btn btn-primary">
-                    Khám phá tính năng{" "}
+                    
+                    {t("mer.landing.exploreFeatures")}{" "}
                     <i className="ri-arrow-right-line align-middle ms-1"></i>
                   </Link>
                   <Link href="#contact" className="btn btn-danger">
-                    Nhận thông báo ra mắt{" "}
+                    
+                    {t("mer.landing.getLaunchNotifications")}{" "}
                     <i className="ri-mail-line align-middle ms-1"></i>
                   </Link>
                 </div>
@@ -237,11 +258,13 @@ const LandingPage = () => {
                             className="me-2"
                           />
                           <span className="fw-semibold fs-16">
-                            MER — Hệ thống quản trị
+                            
+                            {t("mer.landing.merManagementSystem")}
                           </span>
                         </div>
                         <span className="badge bg-light text-success">
-                          Đang xây dựng
+                          
+                          {t("mer.landing.underConstruction")}
                         </span>
                       </div>
 
@@ -256,9 +279,10 @@ const LandingPage = () => {
                               </div>
                             </div>
                             <div>
-                              <h6 className="fs-14 mb-0">POS &amp; bán hàng</h6>
+                              <h6 className="fs-14 mb-0">{t("mer.landing.posSales")}</h6>
                               <p className="text-muted fs-12 mb-0">
-                                Tại quầy &amp; online
+                                
+                                {t("mer.landing.inStoreOnline")}
                               </p>
                             </div>
                           </div>
@@ -273,9 +297,10 @@ const LandingPage = () => {
                               </div>
                             </div>
                             <div>
-                              <h6 className="fs-14 mb-0">Kho &amp; sản phẩm</h6>
+                              <h6 className="fs-14 mb-0">{t("mer.landing.inventoryProducts")}</h6>
                               <p className="text-muted fs-12 mb-0">
-                                Tồn kho theo thời gian thực
+                                
+                                {t("mer.landing.realTimeStock")}
                               </p>
                             </div>
                           </div>
@@ -290,9 +315,10 @@ const LandingPage = () => {
                               </div>
                             </div>
                             <div>
-                              <h6 className="fs-14 mb-0">Khách hàng CRM</h6>
+                              <h6 className="fs-14 mb-0">{t("mer.landing.customerCrm")}</h6>
                               <p className="text-muted fs-12 mb-0">
-                                Điểm thưởng &amp; hạng thành viên
+                                
+                                {t("mer.landing.rewardPointsMemberTiers")}
                               </p>
                             </div>
                           </div>
@@ -307,9 +333,10 @@ const LandingPage = () => {
                               </div>
                             </div>
                             <div>
-                              <h6 className="fs-14 mb-0">Đa kênh</h6>
+                              <h6 className="fs-14 mb-0">{t("mer.landing.omnichannel")}</h6>
                               <p className="text-muted fs-12 mb-0">
-                                Cửa hàng, Facebook, sàn TMĐT
+                                
+                                {t("mer.landing.storeFacebookMarketplaces")}
                               </p>
                             </div>
                           </div>
@@ -324,9 +351,10 @@ const LandingPage = () => {
                               </div>
                             </div>
                             <div>
-                              <h6 className="fs-14 mb-0">Kế toán &amp; công nợ</h6>
+                              <h6 className="fs-14 mb-0">{t("mer.landing.accountingPayables")}</h6>
                               <p className="text-muted fs-12 mb-0">
-                                Thu chi &amp; đối soát rõ ràng
+                                
+                                {t("mer.landing.clearCashFlowReconciliation")}
                               </p>
                             </div>
                           </div>
@@ -341,9 +369,10 @@ const LandingPage = () => {
                               </div>
                             </div>
                             <div>
-                              <h6 className="fs-14 mb-0">Báo cáo &amp; AI</h6>
+                              <h6 className="fs-14 mb-0">{t("mer.landing.reportsAi")}</h6>
                               <p className="text-muted fs-12 mb-0">
-                                Lãi thật theo từng đơn
+                                
+                                {t("mer.landing.realProfitPerOrder")}
                               </p>
                             </div>
                           </div>
@@ -355,19 +384,22 @@ const LandingPage = () => {
                         <div className="d-flex align-items-center">
                           <i className="ri-check-fill text-success fs-18 me-2"></i>
                           <span className="fs-14">
-                            Backend &amp; API REST — đã hoàn thành
+                            
+                            {t("mer.landing.backendRestApiCompleted")}
                           </span>
                         </div>
                         <div className="d-flex align-items-center">
                           <i className="ri-check-fill text-success fs-18 me-2"></i>
                           <span className="fs-14">
-                            Giao diện quản trị — đã hoàn thành
+                            
+                            {t("mer.landing.adminInterfaceCompleted")}
                           </span>
                         </div>
                         <div className="d-flex align-items-center">
                           <i className="ri-time-line text-warning fs-18 me-2"></i>
                           <span className="fs-14">
-                            Đang kiểm thử &amp; hoàn thiện để ra mắt
+                            
+                            {t("mer.landing.testingFinishingForLaunch")}
                           </span>
                         </div>
                       </div>
@@ -403,12 +435,12 @@ const LandingPage = () => {
             <div className="col-lg-8">
               <div className="text-center mb-5">
                 <h1 className="mb-3 ff-secondary fw-semibold lh-base">
-                  Một hệ thống cho toàn bộ vận hành bán hàng
+                  
+                  {t("mer.landing.oneSystemForAllSalesOperations")}
                 </h1>
                 <p className="text-muted">
-                  Từ quầy bán hàng đến kho, từ khách hàng đến sổ sách — MER hợp
-                  nhất mọi khâu trên một nền tảng duy nhất, để chủ shop nhìn
-                  thấy lãi thật theo từng đơn, từng kênh.
+                  
+                  {t("mer.landing.fromTheSalesCounterToTheWarehouse")}
                 </p>
               </div>
             </div>
@@ -427,10 +459,10 @@ const LandingPage = () => {
                   </div>
                 </div>
                 <div className="flex-grow-1">
-                  <h5 className="fs-18">Bán hàng &amp; POS</h5>
+                  <h5 className="fs-18">{t("mer.landing.salesPos")}</h5>
                   <p className="text-muted my-3 ff-secondary">
-                    Thanh toán nhanh tại quầy, in hoá đơn, áp khuyến mãi và
-                    tích điểm ngay trong một màn hình.
+                    
+                    {t("mer.landing.fastCheckoutAtTheCounterInvoicePrinting")}
                   </p>
                 </div>
               </div>
@@ -446,10 +478,10 @@ const LandingPage = () => {
                   </div>
                 </div>
                 <div className="flex-grow-1">
-                  <h5 className="fs-18">Kho &amp; sản phẩm</h5>
+                  <h5 className="fs-18">{t("mer.landing.inventoryProducts")}</h5>
                   <p className="text-muted my-3 ff-secondary">
-                    Quản lý tồn kho, mã vạch, hạn dùng và nhiều chi nhánh —
-                    cảnh báo kịp thời khi sắp hết hàng.
+                    
+                    {t("mer.landing.manageStockBarcodesExpiryDatesAndMultiple")}
                   </p>
                 </div>
               </div>
@@ -465,10 +497,10 @@ const LandingPage = () => {
                   </div>
                 </div>
                 <div className="flex-grow-1">
-                  <h5 className="fs-18">Khách hàng &amp; CRM</h5>
+                  <h5 className="fs-18">{t("mer.landing.customersCrm")}</h5>
                   <p className="text-muted my-3 ff-secondary">
-                    Hồ sơ khách hàng, điểm thưởng, hạng thành viên và chăm sóc
-                    để khách quay lại mua tiếp.
+                    
+                    {t("mer.landing.customerProfilesRewardPointsMemberTiersAnd")}
                   </p>
                 </div>
               </div>
@@ -484,10 +516,10 @@ const LandingPage = () => {
                   </div>
                 </div>
                 <div className="flex-grow-1">
-                  <h5 className="fs-18">Đa kênh &amp; sàn TMĐT</h5>
+                  <h5 className="fs-18">{t("mer.landing.omnichannelMarketplaces")}</h5>
                   <p className="text-muted my-3 ff-secondary">
-                    Đồng bộ đơn hàng từ cửa hàng, Facebook, Zalo và các sàn
-                    thương mại điện tử về một nơi xử lý.
+                    
+                    {t("mer.landing.syncOrdersFromTheStoreFacebookZalo")}
                   </p>
                 </div>
               </div>
@@ -503,10 +535,10 @@ const LandingPage = () => {
                   </div>
                 </div>
                 <div className="flex-grow-1">
-                  <h5 className="fs-18">Kế toán &amp; công nợ</h5>
+                  <h5 className="fs-18">{t("mer.landing.accountingPayables")}</h5>
                   <p className="text-muted my-3 ff-secondary">
-                    Thu chi, công nợ nhà cung cấp — khách hàng và đối soát dòng
-                    tiền rõ ràng mỗi ngày.
+                    
+                    {t("mer.landing.cashInOutSupplierCustomerPayablesAnd")}
                   </p>
                 </div>
               </div>
@@ -522,10 +554,10 @@ const LandingPage = () => {
                   </div>
                 </div>
                 <div className="flex-grow-1">
-                  <h5 className="fs-18">Báo cáo &amp; AI</h5>
+                  <h5 className="fs-18">{t("mer.landing.reportsAi")}</h5>
                   <p className="text-muted my-3 ff-secondary">
-                    Doanh thu, lãi lỗ theo từng đơn và kênh bán; gợi ý nhập
-                    hàng thông minh từ dữ liệu thật của cửa hàng.
+                    
+                    {t("mer.landing.revenueAndProfitLossPerOrderAnd")}
                   </p>
                 </div>
               </div>
@@ -546,7 +578,7 @@ const LandingPage = () => {
               <div>
                 <Image
                   src="/images/landing/features/img-1.png"
-                  alt="MER — tất cả trong một"
+                  alt={t("mer.landing.merAllInOne")}
                   height="300"
                   width="500"
                 />
@@ -560,31 +592,31 @@ const LandingPage = () => {
                   </div>
                 </div>
                 <h3 className="mb-3 fs-20">
-                  Tất cả trong một — không chắp vá nhiều phần mềm
+                  
+                  {t("mer.landing.allInOneNoPatchworkOfMany")}
                 </h3>
                 <p className="mb-4 ff-secondary fs-16">
-                  Dữ liệu bán hàng, kho và khách hàng liên thông theo thời
-                  gian thực giữa các module, nên con số bạn nhìn thấy luôn là
-                  con số thật của cửa hàng — không nhập lại, không lệch số.
+                  
+                  {t("mer.landing.salesInventoryAndCustomerDataFlowIn")}
                 </p>
 
                 <div className="row pt-3">
                   <div className="col-3">
                     <div className="text-center">
                       <h4>40+</h4>
-                      <p>Module nghiệp vụ</p>
+                      <p>{t("mer.landing.businessModules")}</p>
                     </div>
                   </div>
                   <div className="col-3">
                     <div className="text-center">
                       <h4>800+</h4>
-                      <p>Đầu API REST</p>
+                      <p>{t("mer.landing.restApiEndpoints")}</p>
                     </div>
                   </div>
                   <div className="col-4">
                     <div className="text-center">
                       <h4>01</h4>
-                      <p>Nền tảng hợp nhất</p>
+                      <p>{t("mer.landing.unifiedPlatform")}</p>
                     </div>
                   </div>
                 </div>
@@ -606,7 +638,8 @@ const LandingPage = () => {
             <div className="col-sm">
               <div>
                 <h4 className="text-white mb-0 fw-semibold">
-                  Cửa hàng của bạn xứng đáng một hệ thống hợp nhất
+                  
+                  {t("mer.landing.yourStoreDeservesAUnifiedSystem")}
                 </h4>
               </div>
             </div>
@@ -614,8 +647,7 @@ const LandingPage = () => {
             <div className="col-sm-auto">
               <div>
                 <Link href="#contact" className="btn bg-gradient btn-danger">
-                  <i className="ri-mail-line align-middle me-1"></i> Nhận
-                  thông báo ra mắt
+                  <i className="ri-mail-line align-middle me-1"></i>  {t("mer.landing.getLaunchNotifications")}
                 </Link>
               </div>
             </div>
@@ -633,12 +665,11 @@ const LandingPage = () => {
           <div className="row align-items-center gy-4">
             <div className="col-lg-6 order-2 order-lg-1">
               <div className="text-muted">
-                <h5 className="fs-12 text-uppercase text-success">Quy mô</h5>
-                <h4 className="mb-3">Từ một cửa hàng nhỏ đến cả chuỗi</h4>
+                <h5 className="fs-12 text-uppercase text-success">{t("mer.landing.scale")}</h5>
+                <h4 className="mb-3">{t("mer.landing.fromASmallStoreToAWhole")}</h4>
                 <p className="mb-4 ff-secondary">
-                  MER lớn lên cùng cửa hàng của bạn: bắt đầu với một điểm bán,
-                  mở thêm chi nhánh hay kênh online mà không phải thay phần
-                  mềm khác.
+                  
+                  {t("mer.landing.merGrowsWithYourStoreStartWith")}
                 </p>
 
                 <div className="row">
@@ -653,7 +684,7 @@ const LandingPage = () => {
                           </div>
                         </div>
                         <div className="flex-grow-1">
-                          <h5 className="fs-14 mb-0">Bán lẻ &amp; POS</h5>
+                          <h5 className="fs-14 mb-0">{t("mer.landing.retailPos")}</h5>
                         </div>
                       </div>
                       <div className="d-flex align-items-center">
@@ -665,7 +696,7 @@ const LandingPage = () => {
                           </div>
                         </div>
                         <div className="flex-grow-1">
-                          <h5 className="fs-14 mb-0">Chuỗi &amp; nhượng quyền</h5>
+                          <h5 className="fs-14 mb-0">{t("mer.landing.chainsFranchising")}</h5>
                         </div>
                       </div>
                       <div className="d-flex align-items-center">
@@ -677,7 +708,7 @@ const LandingPage = () => {
                           </div>
                         </div>
                         <div className="flex-grow-1">
-                          <h5 className="fs-14 mb-0">Đa kênh online</h5>
+                          <h5 className="fs-14 mb-0">{t("mer.landing.onlineOmnichannel")}</h5>
                         </div>
                       </div>
                     </div>
@@ -693,7 +724,7 @@ const LandingPage = () => {
                           </div>
                         </div>
                         <div className="flex-grow-1">
-                          <h5 className="fs-14 mb-0">F&amp;B &amp; dịch vụ</h5>
+                          <h5 className="fs-14 mb-0">{t("mer.landing.fBServices")}</h5>
                         </div>
                       </div>
                       <div className="d-flex align-items-center">
@@ -705,7 +736,7 @@ const LandingPage = () => {
                           </div>
                         </div>
                         <div className="flex-grow-1">
-                          <h5 className="fs-14 mb-0">Sản xuất &amp; kho vận</h5>
+                          <h5 className="fs-14 mb-0">{t("mer.landing.manufacturingWarehousing")}</h5>
                         </div>
                       </div>
                       <div className="d-flex align-items-center">
@@ -717,7 +748,7 @@ const LandingPage = () => {
                           </div>
                         </div>
                         <div className="flex-grow-1">
-                          <h5 className="fs-14 mb-0">B2B &amp; đại lý</h5>
+                          <h5 className="fs-14 mb-0">{t("mer.landing.b2bDealers")}</h5>
                         </div>
                       </div>
                     </div>
@@ -726,7 +757,8 @@ const LandingPage = () => {
 
                 <div className="mt-4">
                   <Link href="#services" className="btn btn-primary">
-                    Xem tính năng{" "}
+                    
+                    {t("mer.landing.viewFeatures")}{" "}
                     <i className="ri-arrow-right-line align-middle ms-1"></i>
                   </Link>
                 </div>
@@ -736,7 +768,7 @@ const LandingPage = () => {
               <div>
                 <Image
                   src="/images/landing/features/img-2.png"
-                  alt="MER — từ một cửa hàng đến cả chuỗi"
+                  alt={t("mer.landing.merFromOneStoreToAWhole")}
                   height="300"
                   width="500"
                 />
@@ -750,7 +782,7 @@ const LandingPage = () => {
               <div>
                 <Image
                   src="/images/landing/features/img-3.png"
-                  alt="MER — lớn lên không phải đổi phần mềm"
+                  alt={t("mer.landing.merGrowWithoutChangingSoftware")}
                   height="300"
                   width="500"
                 />
@@ -758,12 +790,11 @@ const LandingPage = () => {
             </div>
             <div className="col-lg-6">
               <div className="text-muted ps-lg-5">
-                <h5 className="fs-12 text-uppercase text-success">Nền tảng</h5>
-                <h4 className="mb-3">Lớn lên không phải đổi phần mềm</h4>
+                <h5 className="fs-12 text-uppercase text-success">{t("mer.landing.platform")}</h5>
+                <h4 className="mb-3">{t("mer.landing.growWithoutChangingSoftware")}</h4>
                 <p className="mb-4">
-                  Một nguồn dữ liệu duy nhất cho mọi module, phân quyền rõ
-                  theo vai trò và chi nhánh, dữ liệu được sao lưu an toàn mỗi
-                  ngày.
+                  
+                  {t("mer.landing.aSingleDataSourceForEveryModule")}
                 </p>
 
                 <div className="vstack gap-2">
@@ -777,7 +808,8 @@ const LandingPage = () => {
                     </div>
                     <div className="flex-grow-1">
                       <p className="mb-0">
-                        Dữ liệu hợp nhất, không nhập lại nhiều lần
+                        
+                        {t("mer.landing.unifiedDataNoRepeatedEntry")}
                       </p>
                     </div>
                   </div>
@@ -790,7 +822,7 @@ const LandingPage = () => {
                       </div>
                     </div>
                     <div className="flex-grow-1">
-                      <p className="mb-0">Phân quyền theo vai trò &amp; chi nhánh</p>
+                      <p className="mb-0">{t("mer.landing.permissionsByRoleBranch")}</p>
                     </div>
                   </div>
                   <div className="d-flex align-items-center">
@@ -803,7 +835,8 @@ const LandingPage = () => {
                     </div>
                     <div className="flex-grow-1">
                       <p className="mb-0">
-                        Sao lưu tự động, dữ liệu không thất lạc
+                        
+                        {t("mer.landing.automaticBackupsNoLostData")}
                       </p>
                     </div>
                   </div>
@@ -816,7 +849,7 @@ const LandingPage = () => {
                       </div>
                     </div>
                     <div className="flex-grow-1">
-                      <p className="mb-0">Cập nhật tính năng liên tục</p>
+                      <p className="mb-0">{t("mer.landing.continuousFeatureUpdates")}</p>
                     </div>
                   </div>
                 </div>
@@ -836,10 +869,10 @@ const LandingPage = () => {
           <div className="row justify-content-center">
             <div className="col-lg-8">
               <div className="text-center mb-5">
-                <h3 className="mb-3 fw-semibold">Lộ trình ra mắt</h3>
+                <h3 className="mb-3 fw-semibold">{t("mer.landing.launchRoadmap")}</h3>
                 <p className="text-muted mb-4 ff-secondary">
-                  MER đang ở giai đoạn hoàn thiện cuối trước khi mở cho các
-                  cửa hàng đầu tiên.
+                  
+                  {t("mer.landing.merIsInTheFinalFinishingStage")}
                 </p>
               </div>
             </div>
@@ -863,10 +896,10 @@ const LandingPage = () => {
                   </div>
                 </div>
 
-                <h5>Đang xây dựng</h5>
+                <h5>{t("mer.landing.underConstruction")}</h5>
                 <p className="text-muted ff-secondary">
-                  Hoàn thiện các module bán hàng, kho, CRM, kế toán và cổng
-                  quản trị.
+                  
+                  {t("mer.landing.completingTheSalesInventoryCrmAccountingModules")}
                 </p>
               </div>
             </div>
@@ -887,10 +920,10 @@ const LandingPage = () => {
                   </div>
                 </div>
 
-                <h5>Kiểm thử &amp; đóng gói</h5>
+                <h5>{t("mer.landing.testingPackaging")}</h5>
                 <p className="text-muted ff-secondary">
-                  Chạy thử với dữ liệu thật, kiểm tra bảo mật và tối ưu tốc độ
-                  vận hành.
+                  
+                  {t("mer.landing.trialRunsWithRealDataSecurityChecks")}
                 </p>
               </div>
             </div>
@@ -903,10 +936,10 @@ const LandingPage = () => {
                   </div>
                 </div>
 
-                <h5>Ra mắt chính thức</h5>
+                <h5>{t("mer.landing.officialLaunch")}</h5>
                 <p className="text-muted ff-secondary">
-                  Mở đăng ký cho các cửa hàng đầu tiên cùng chương trình hỗ
-                  trợ tận nơi.
+                  
+                  {t("mer.landing.openRegistrationForTheFirstStoresWith")}
                 </p>
               </div>
             </div>
@@ -924,10 +957,10 @@ const LandingPage = () => {
           <div className="row justify-content-center">
             <div className="col-lg-8">
               <div className="text-center mb-5">
-                <h3 className="mb-3 fw-semibold">Câu hỏi thường gặp</h3>
+                <h3 className="mb-3 fw-semibold">{t("mer.landing.frequentlyAskedQuestions")}</h3>
                 <p className="text-muted mb-4 ff-secondary">
-                  Nếu chưa tìm thấy câu trả lời, bạn luôn có thể liên hệ hoặc
-                  gửi email cho chúng tôi. Đội ngũ MER sẽ phản hồi sớm nhất!
+                  
+                  {t("mer.landing.ifYouCannotFindTheAnswerYou")}
                 </p>
 
                 <div className="hstack gap-2 justify-content-center">
@@ -936,14 +969,16 @@ const LandingPage = () => {
                     className="btn btn-primary btn-label rounded-pill"
                   >
                     <i className="ri-mail-line label-icon align-middle rounded-pill fs-16 me-2"></i>{" "}
-                    Gửi email cho chúng tôi
+                    
+                    {t("mer.landing.emailUs")}
                   </a>
                   <Link
                     href="#contact"
                     className="btn btn-danger btn-label rounded-pill"
                   >
                     <i className="ri-notification-3-line label-icon align-middle rounded-pill fs-16 me-2"></i>{" "}
-                    Nhận thông báo
+                    
+                    {t("mer.landing.getNotified")}
                   </Link>
                 </div>
               </div>
@@ -958,7 +993,7 @@ const LandingPage = () => {
                   <i className="ri-question-line fs-24 align-middle text-success me-1"></i>
                 </div>
                 <div className="flex-grow-1">
-                  <h5 className="mb-0 fw-semibold">Về MER &amp; đợt ra mắt</h5>
+                  <h5 className="mb-0 fw-semibold">{t("mer.landing.aboutMerTheLaunch")}</h5>
                 </div>
               </div>
               <div
@@ -978,7 +1013,8 @@ const LandingPage = () => {
                         handleAccordionClick("genques-collapseOne")
                       }
                     >
-                      MER là gì?
+                      
+                      {t("mer.landing.whatIsMer")}
                     </button>
                   </h2>
                   <div
@@ -990,10 +1026,8 @@ const LandingPage = () => {
                     data-bs-parent="#genques-accordion"
                   >
                     <div className="accordion-body ff-secondary">
-                      MER là hệ thống quản trị bán hàng tất cả trong một cho
-                      cửa hàng bán lẻ Việt Nam: bán hàng (POS), kho, khách
-                      hàng (CRM), bán đa kênh, kế toán và báo cáo — chạy trên
-                      cùng một nền tảng thay vì nhiều phần mềm rời rạc.
+                      
+                      {t("mer.landing.merIsAnAllInOneSales")}
                     </div>
                   </div>
                 </div>
@@ -1010,7 +1044,8 @@ const LandingPage = () => {
                         handleAccordionClick("genques-collapseTwo")
                       }
                     >
-                      Khi nào MER ra mắt?
+                      
+                      {t("mer.landing.whenDoesMerLaunch")}
                     </button>
                   </h2>
                   <div
@@ -1022,9 +1057,8 @@ const LandingPage = () => {
                     data-bs-parent="#genques-accordion"
                   >
                     <div className="accordion-body ff-secondary">
-                      Hệ thống đang ở giai đoạn hoàn thiện và kiểm thử cuối.
-                      Bạn để lại email ở mục Liên hệ — chúng tôi sẽ thông báo
-                      ngay khi mở đăng ký cho các cửa hàng đầu tiên.
+                      
+                      {t("mer.landing.theSystemIsInTheFinalFinishing")}
                     </div>
                   </div>
                 </div>
@@ -1041,7 +1075,8 @@ const LandingPage = () => {
                         handleAccordionClick("genques-collapseThree")
                       }
                     >
-                      MER phù hợp với mô hình nào?
+                      
+                      {t("mer.landing.whichBusinessModelsIsMerFor")}
                     </button>
                   </h2>
                   <div
@@ -1053,9 +1088,8 @@ const LandingPage = () => {
                     data-bs-parent="#genques-accordion"
                   >
                     <div className="accordion-body ff-secondary">
-                      Từ cửa hàng đơn lẻ, chuỗi nhiều chi nhánh đến bán đa
-                      kênh online, F&amp;B, dịch vụ và sản xuất nhỏ — MER có
-                      sẵn gói module theo từng ngành.
+                      
+                      {t("mer.landing.fromSingleStoresAndMultiBranchChains")}
                     </div>
                   </div>
                 </div>
@@ -1072,7 +1106,8 @@ const LandingPage = () => {
                         handleAccordionClick("genques-collapseFour")
                       }
                     >
-                      Tôi muốn dùng thử sớm thì làm thế nào?
+                      
+                      {t("mer.landing.howCanITryItEarly")}
                     </button>
                   </h2>
                   <div
@@ -1084,9 +1119,8 @@ const LandingPage = () => {
                     data-bs-parent="#genques-accordion"
                   >
                     <div className="accordion-body ff-secondary">
-                      Gửi email về {CONTACT_EMAIL} kèm thông tin cửa hàng của
-                      bạn. Đội ngũ MER sẽ liên hệ để sắp xếp buổi demo và
-                      dùng thử sớm.
+                      
+                      {t("mer.landing.sendAnEmailTo")} {CONTACT_EMAIL}  {t("mer.landing.withYourStoreInformationTheMerTeam")}
                     </div>
                   </div>
                 </div>
@@ -1105,10 +1139,10 @@ const LandingPage = () => {
           <div className="row justify-content-center">
             <div className="col-lg-8">
               <div className="text-center mb-5">
-                <h3 className="mb-3 fw-semibold">Liên hệ với đội ngũ MER</h3>
+                <h3 className="mb-3 fw-semibold">{t("mer.landing.contactTheMerTeam")}</h3>
                 <p className="text-muted mb-4 ff-secondary">
-                  Để lại thông tin để nhận thông báo ngay khi MER ra mắt, hoặc
-                  trao đổi về nhu cầu quản trị của cửa hàng bạn.
+                  
+                  {t("mer.landing.leaveYourDetailsToBeNotifiedAs")}
                 </p>
               </div>
             </div>
@@ -1126,7 +1160,8 @@ const LandingPage = () => {
                 </div>
                 <div className="mt-4">
                   <h5 className="fs-13 text-muted text-uppercase">
-                    Trang quản trị:
+                    
+                    {t("mer.landing.adminPortal")}
                   </h5>
                   <div className="ff-secondary fw-semibold">
                     <a href={ADMIN_URL} target="_blank" rel="noreferrer">
@@ -1136,7 +1171,8 @@ const LandingPage = () => {
                 </div>
                 <div className="mt-4">
                   <h5 className="fs-13 text-muted text-uppercase">
-                    Tài liệu:
+                    
+                    {t("mer.landing.documentation")}
                   </h5>
                   <div className="ff-secondary fw-semibold">
                     <a href={DOCS_URL} target="_blank" rel="noreferrer">
@@ -1154,14 +1190,15 @@ const LandingPage = () => {
                     <div className="col-lg-6">
                       <div className="mb-4">
                         <label htmlFor="name" className="form-label fs-13">
-                          Họ tên
+                          
+                          {t("mer.landing.fullName")}
                         </label>
                         <input
                           name="name"
                           id="name"
                           type="text"
                           className="form-control bg-light border-light"
-                          placeholder="Họ tên của bạn*"
+                          placeholder={t("mer.landing.yourFullName")}
                           value={form.name}
                           onChange={updateForm("name")}
                           required
@@ -1178,7 +1215,7 @@ const LandingPage = () => {
                           id="email"
                           type="email"
                           className="form-control bg-light border-light"
-                          placeholder="Email của bạn*"
+                          placeholder={t("mer.landing.yourEmail")}
                           value={form.email}
                           onChange={updateForm("email")}
                           required
@@ -1190,14 +1227,15 @@ const LandingPage = () => {
                     <div className="col-lg-12">
                       <div className="mb-4">
                         <label htmlFor="subject" className="form-label fs-13">
-                          Tiêu đề
+                          
+                          {t("mer.landing.title")}
                         </label>
                         <input
                           type="text"
                           className="form-control bg-light border-light"
                           id="subject"
                           name="subject"
-                          placeholder="Tiêu đề.."
+                          placeholder={t("mer.landing.subject")}
                           value={form.subject}
                           onChange={updateForm("subject")}
                         />
@@ -1208,14 +1246,15 @@ const LandingPage = () => {
                     <div className="col-lg-12">
                       <div className="mb-3">
                         <label htmlFor="comments" className="form-label fs-13">
-                          Nội dung
+                          
+                          {t("mer.landing.content")}
                         </label>
                         <textarea
                           name="comments"
                           id="comments"
                           rows={3}
                           className="form-control bg-light border-light"
-                          placeholder="Nội dung tin nhắn..."
+                          placeholder={t("mer.landing.messageContent")}
                           value={form.comments}
                           onChange={updateForm("comments")}
                         ></textarea>
@@ -1229,15 +1268,15 @@ const LandingPage = () => {
                         id="submit"
                         className="submitBnt btn btn-primary"
                       >
-                        Gửi tin nhắn
+                        
+                        {t("mer.landing.sendMessage")}
                       </button>
                     </div>
                   </div>
                   {noticeSent && (
                     <div className="alert alert-success mt-3" role="alert">
-                      Ứng dụng email của bạn đang được mở để gửi thư cho đội
-                      ngũ MER. Tính năng gửi trực tiếp trên website sẽ có khi
-                      hệ thống ra mắt.
+                      
+                      {t("mer.landing.yourEmailAppIsBeingOpenedTo")}
                     </div>
                   )}
                 </form>
@@ -1260,16 +1299,15 @@ const LandingPage = () => {
                   {/* eslint-disable-next-line @next/next/no-img-element */}
                   <img
                     src="/images/mer-logo-light.svg"
-                    alt="MER — Quản trị bán hàng, tất cả trong một"
+                    alt={t("mer.landing.merSalesManagementAllInOne")}
                     height="38"
                   />
                 </div>
                 <div className="mt-4 fs-13">
-                  <p>Quản trị bán hàng — tất cả trong một</p>
+                  <p>{t("mer.landing.salesManagementAllInOne")}</p>
                   <p className="ff-secondary">
-                    Hệ thống quản trị hợp nhất cho cửa hàng bán lẻ Việt Nam:
-                    bán hàng, kho, khách hàng, đa kênh và kế toán trên cùng một
-                    nền tảng.
+                    
+                    {t("mer.landing.aUnifiedManagementSystemForVietnameseRetail")}
                   </p>
                 </div>
               </div>
@@ -1278,36 +1316,38 @@ const LandingPage = () => {
             <div className="col-lg-7 ms-lg-auto">
               <div className="row">
                 <div className="col-sm-4 mt-4">
-                  <h5 className="text-white mb-0">Tính năng</h5>
+                  <h5 className="text-white mb-0">{t("mer.landing.feature")}</h5>
                   <div className="text-muted mt-3">
                     <ul className="list-unstyled ff-secondary footer-list">
                       <li>
-                        <Link href="#services">Bán hàng &amp; POS</Link>
+                        <Link href="#services">{t("mer.landing.salesPos")}</Link>
                       </li>
                       <li>
-                        <Link href="#services">Kho &amp; sản phẩm</Link>
+                        <Link href="#services">{t("mer.landing.inventoryProducts")}</Link>
                       </li>
                       <li>
-                        <Link href="#services">Khách hàng &amp; CRM</Link>
+                        <Link href="#services">{t("mer.landing.customersCrm")}</Link>
                       </li>
                       <li>
-                        <Link href="#services">Đa kênh &amp; sàn TMĐT</Link>
+                        <Link href="#services">{t("mer.landing.omnichannelMarketplaces")}</Link>
                       </li>
                     </ul>
                   </div>
                 </div>
                 <div className="col-sm-4 mt-4">
-                  <h5 className="text-white mb-0">Hệ thống</h5>
+                  <h5 className="text-white mb-0">{t("mer.landing.system")}</h5>
                   <div className="text-muted mt-3">
                     <ul className="list-unstyled ff-secondary footer-list">
                       <li>
                         <a href={ADMIN_URL} target="_blank" rel="noreferrer">
-                          Trang quản trị
+                          
+                          {t("mer.landing.adminPortalf95d")}
                         </a>
                       </li>
                       <li>
                         <a href={DOCS_URL} target="_blank" rel="noreferrer">
-                          Tài liệu
+                          
+                          {t("mer.landing.documentationec70")}
                         </a>
                       </li>
                       <li>
@@ -1323,14 +1363,14 @@ const LandingPage = () => {
                   </div>
                 </div>
                 <div className="col-sm-4 mt-4">
-                  <h5 className="text-white mb-0">Hỗ trợ</h5>
+                  <h5 className="text-white mb-0">{t("mer.landing.support")}</h5>
                   <div className="text-muted mt-3">
                     <ul className="list-unstyled ff-secondary footer-list">
                       <li>
-                        <Link href="#faqs">Câu hỏi thường gặp</Link>
+                        <Link href="#faqs">{t("mer.landing.frequentlyAskedQuestions")}</Link>
                       </li>
                       <li>
-                        <Link href="#contact">Liên hệ</Link>
+                        <Link href="#contact">{t("mer.landing.contact")}</Link>
                       </li>
                     </ul>
                   </div>
@@ -1343,8 +1383,7 @@ const LandingPage = () => {
             <div className="col-sm-6">
               <div>
                 <p className="copy-rights mb-0">
-                  {new Date().getFullYear()} © MER — Quản trị bán hàng, tất cả
-                  trong một
+                  {new Date().getFullYear()}  {t("mer.landing.merSalesManagementAllInOnea772")}
                 </p>
               </div>
             </div>
@@ -1363,14 +1402,14 @@ const LandingPage = () => {
                     </a>
                   </li>
                   <li className="list-inline-item">
-                    <a href={ADMIN_URL} className="avatar-xs d-block" aria-label="Trang quản trị">
+                    <a href={ADMIN_URL} className="avatar-xs d-block" aria-label={t("mer.landing.adminPortalf95d")}>
                       <div className="avatar-title rounded-circle">
                         <i className="ri-admin-line"></i>
                       </div>
                     </a>
                   </li>
                   <li className="list-inline-item">
-                    <a href={DOCS_URL} className="avatar-xs d-block" aria-label="Tài liệu">
+                    <a href={DOCS_URL} className="avatar-xs d-block" aria-label={t("mer.landing.documentationec70")}>
                       <div className="avatar-title rounded-circle">
                         <i className="ri-book-open-line"></i>
                       </div>

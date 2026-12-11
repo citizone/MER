@@ -26,11 +26,17 @@
 //     Classification comes from RESOURCE_KIND below (curated per module
 //     from the endpoint semantics) with a heuristic fallback;
 //   * every submenu records the exact endpoints it consumes so a screen
-//     builder never has to guess the API.
+//     builder never has to guess the API;
+//   * labels/titles are i18n keys (labelKey/titleKey, mer.menu.*) with
+//     the English label retained as fallback data (label/title); the
+//     Vietnamese source tables below + LABEL_EN are synced into
+//     frontend/src/components/Common/locales/{en,vi}.json on each run,
+//     so the sidebar/search render via t(labelKey) in vi or en.
 //
 // The MODULE_META / RESOURCE_KIND / MENU_ALLOWLIST tables are the only
-// hand-maintained parts; labels are Vietnamese, matching the admin UI
-// language (vi + en only).
+// hand-maintained parts; source labels are Vietnamese with their
+// English equivalents in LABEL_EN (admin UI languages: vi + en only).
+// A new Vietnamese label without a LABEL_EN entry fails the run.
 // ─────────────────────────────────────────────────────────────────────────────
 
 import { readFileSync, writeFileSync } from "node:fs";
@@ -151,6 +157,7 @@ const MODULE_ORDER = [
 // Resource segment -> Vietnamese label (fallback: the raw segment).
 const RESOURCE_LABELS = {
   root: "Tổng quan",
+  "ceo-dashboard": "Bảng điều hành CEO",
   products: "Sản phẩm",
   warehouses: "Kho hàng",
   balances: "Số dư tồn kho",
@@ -749,6 +756,476 @@ function kindFor(slug, segment) {
   return "functions";
 }
 
+// Vietnamese menu label/title -> English (fallback data + en.json).
+const LABEL_EN = {
+  "AI Copilot": "AI Copilot",
+  "API Headless": "Headless API",
+  "API keys": "API keys",
+  "BI & Ngân sách": "BI & Budgeting",
+  "Biến thể": "Variants",
+  "Biến động kho": "Stock movements",
+  "Bàn": "Tables",
+  "Bán hàng": "Sales",
+  "Bảng điều hành CEO": "CEO dashboard",
+  "Bán hàng mạng xã hội": "Social selling",
+  "Bán sỉ B2B": "B2B wholesale",
+  "Báo cáo": "Reports",
+  "Báo cáo & Cảnh báo": "Reports & Alerts",
+  "Báo cáo hạn dùng": "Expiry reports",
+  "Báo cáo vi phạm": "Violation reports",
+  "Báo giá": "Quotations",
+  "Báo phí vận chuyển": "Shipping quotes",
+  "Bút toán": "Journal entries",
+  "Bản nháp AI": "AI drafts",
+  "Bản thiết kế": "Blueprints",
+  "Bản thiết kế (blueprint)": "Blueprints",
+  "Bản tin điều hành": "Executive briefings",
+  "Bản tổng hợp": "Rollups",
+  "Bảng cân đối số phát sinh": "Trial balance",
+  "Bảng giá (PIM)": "Price lists (PIM)",
+  "Bảng giá cước": "Rate cards",
+  "Bảng giá sỉ": "Wholesale price list",
+  "Bảng phí vận chuyển": "Shipping rate tables",
+  "Bảng điểm mục tiêu": "Goal scorecards",
+  "Bảo hành": "Warranty",
+  "Bảo trì": "Maintenance",
+  "Bất thường": "Anomalies",
+  "Bất động sản": "Real estate",
+  "Bật module": "Enable modules",
+  "Bộ hẹn giờ": "Timers",
+  "Bộ khởi đầu": "Starter kits",
+  "Bộ lọc thuộc tính (facets)": "Attribute facets",
+  "Bộ thuộc tính": "Attribute sets",
+  "CDP & phân khúc": "CDP & segments",
+  "CRM — Khách hàng": "CRM — Customers",
+  "Ca bán hàng": "Sales shifts",
+  "Cam kết giao hàng": "Delivery promises",
+  "Checklist kiểm chứng": "Verification checklists",
+  "Chi nhánh & Local Pack": "Branches & Local Pack",
+  "Chiến dịch": "Campaigns",
+  "Chiến dịch chăm sóc": "Care campaigns",
+  "Chiến dịch winback": "Winback campaigns",
+  "Chiến lược & OKR": "Strategy & OKR",
+  "Chu kỳ đánh giá": "Review cycles",
+  "Chuyên mục tin tức": "News categories",
+  "Chuyển hướng (redirect)": "Redirects",
+  "Chuyển kho": "Stock transfers",
+  "Chuỗi": "Chains",
+  "Chính sách AI": "AI policy",
+  "Chính sách bảo hành": "Warranty policies",
+  "Chính sách phiên bản API": "API versioning policy",
+  "Chạy báo cáo": "Run reports",
+  "Chấm công": "Attendance",
+  "Chấp nhận lời mời": "Accept invite",
+  "Chất lượng gợi ý": "Suggestion quality",
+  "Chỉ số (metrics)": "Metrics",
+  "Chức danh": "Job titles",
+  "Chứng từ": "Documents",
+  "Core Web Vitals": "Core Web Vitals",
+  "Cài đặt": "Settings",
+  "Cài đặt SEO": "SEO settings",
+  "Công nợ & Tài chính": "Receivables & Finance",
+  "Công nợ phải thu": "Accounts receivable",
+  "Công nợ phải trả": "Accounts payable",
+  "Công thức / định lượng": "Recipes / BOM",
+  "Công ty": "Companies",
+  "Công việc": "Tasks",
+  "Căn chỉnh mục tiêu": "Goal alignment",
+  "Cảnh báo": "Alerts",
+  "Cảnh báo SLA": "SLA alerts",
+  "Cảnh báo giá": "Price alerts",
+  "Cảnh báo hỏng hóc": "Breakdown alerts",
+  "Cảnh báo lưu lượng": "Traffic alerts",
+  "Cấp phát": "Provisioning",
+  "Cấp quyền kế toán": "Accounting access grants",
+  "Cấp tình trạng máy": "Machine status feed",
+  "Cấu hình": "Configuration",
+  "Cấu hình gói ngành": "Industry pack configuration",
+  "Cấu hình tổ chức cửa hàng": "Store organisation setup",
+  "Cổng khách hàng": "Customer portal",
+  "Cổng kiểm tra SEO": "SEO check gateway",
+  "Cổng nhà cung cấp": "Supplier portal",
+  "Cờ tính năng": "Feature flags",
+  "Cụm nội dung": "Content clusters",
+  "Danh mục (SEO)": "Categories (SEO)",
+  "Danh mục gói ngành": "Industry pack catalogue",
+  "Danh mục kế toán phụ trách": "Assigned accounting catalogue",
+  "Danh mục module": "Module catalogue",
+  "Danh mục rao vặt": "Classified categories",
+  "Danh mục sản phẩm": "Product catalogue",
+  "Dashboard so sánh kỳ": "Period comparison dashboard",
+  "Doanh thu": "Revenue",
+  "Dòng thời gian": "Timeline",
+  "Dịch vụ & Đặt lịch": "Services & Booking",
+  "Dịch vụ cung cấp": "Services offered",
+  "Dự báo": "Forecasts",
+  "Dự báo dòng tiền": "Cash-flow forecast",
+  "Dự án": "Projects",
+  "Dự án & Công việc": "Projects & Tasks",
+  "Dự án bất động sản": "Real-estate projects",
+  "Dựng website": "Site builder",
+  "F&B": "F&B",
+  "F&B & Bếp": "F&B & Kitchen",
+  "Flash sale": "Flash sales",
+  "Giao dịch liên công ty": "Intercompany transactions",
+  "Giao hàng & COD": "Delivery & COD",
+  "Giá trị": "Values",
+  "Giá trị KPI": "KPI values",
+  "Giỏ hàng bỏ quên": "Abandoned carts",
+  "Giữ chỗ tồn kho": "Stock reservations",
+  "Google Business Profile": "Google Business Profile",
+  "Google Search Console": "Google Search Console",
+  "Growth AI — Tăng trưởng": "Growth AI — Growth",
+  "Gói bảo hành mở rộng": "Extended warranty plans",
+  "Gói ngành": "Industry packs",
+  "Gói truy vết": "Trace packages",
+  "Gói website": "Website packs",
+  "Gộp cấu hình mặc định": "Merge default configuration",
+  "Gộp khách hàng trùng": "Merge duplicate customers",
+  "Gợi ý AI": "AI suggestions",
+  "Gợi ý bổ sung hàng": "Replenishment suggestions",
+  "Gợi ý cất hàng": "Putaway suggestions",
+  "Gợi ý nhập hàng": "Purchase suggestions",
+  "Gợi ý nâng cấp": "Upgrade suggestions",
+  "Gợi ý trả lời": "Reply suggestions",
+  "Gợi ý xuất FEFO": "FEFO issue suggestions",
+  "Hiệu suất & Hoa hồng": "Performance & Commission",
+  "Hoa hồng": "Commission",
+  "Hoa hồng phát sinh": "Commission accruals",
+  "Hook mở rộng": "Extension hooks",
+  "Hoá đơn": "Invoices",
+  "Hoá đơn điện tử": "E-invoices",
+  "Hoá đơn đầu vào": "Input invoices",
+  "Hàng đợi hành động AI": "AI action queue",
+  "Hành trình khách hàng": "Customer journeys",
+  "Hãng vận chuyển": "Carriers",
+  "Hướng dẫn thiết lập": "Setup guide",
+  "Hệ thống": "System",
+  "Hệ thống tài khoản": "Chart of accounts",
+  "Hỏi đáp số liệu": "Data Q&A",
+  "Hồ sơ sản phẩm đa kênh": "Omnichannel product profiles",
+  "Hỗ trợ & Bảo hành": "Support & Warranty",
+  "Hội thoại": "Conversations",
+  "Hộp thư AI đa kênh": "Omnichannel AI inbox",
+  "Hộp thư phê duyệt": "Approval inbox",
+  "Hộp thư ưu tiên": "Priority inbox",
+  "Hợp nhất báo cáo": "Consolidated reports",
+  "Hợp nhất thời gian thực": "Real-time consolidation",
+  "Hợp đồng lao động": "Employment contracts",
+  "In nhãn vận đơn": "Shipping label printing",
+  "KPI": "KPIs",
+  "KPI nhân viên bán hàng": "Sales staff KPIs",
+  "Kho & sản phẩm": "Inventory & Products",
+  "Kho hàng": "Warehouses",
+  "Kho vận (WMS)": "Warehouse (WMS)",
+  "Khoá API": "API keys",
+  "Khoá API website": "Website API keys",
+  "Khu vực kho (zones)": "Warehouse zones",
+  "Khu vực phục vụ": "Service areas",
+  "Khung SLA giao hàng": "Delivery SLA frames",
+  "Khuyến mãi FEFO": "FEFO promotions",
+  "Khách hàng": "Customers",
+  "Khách quan tâm": "Interested customers",
+  "Không gian theo vai trò": "Role workspaces",
+  "Không gian điều hành": "Executive workspace",
+  "Khảo sát": "Surveys",
+  "Kiểm kê luân phiên": "Cycle counts",
+  "Kiểm toán SEO": "SEO audits",
+  "Kiểm tra SEO": "SEO checks",
+  "Kiểm tra sức khoẻ": "Health checks",
+  "Kiểm tra thuế": "Tax checks",
+  "Kênh bán": "Sales channels",
+  "Kế hoạch cải tiến": "Improvement plans",
+  "Kế hoạch sản xuất": "Production plans",
+  "Kế toán": "Accounting",
+  "Kế toán & tài chính": "Accounting & Finance",
+  "Kết quả then chốt (KR)": "Key results (KR)",
+  "Kịch bản chatbot": "Chatbot scenarios",
+  "Kịch bản dự phóng": "Forecast scenarios",
+  "Kỳ kế toán": "Accounting periods",
+  "Kỳ lương": "Payroll runs",
+  "Liên kết nội bộ": "Internal links",
+  "Liên kết đặt lịch": "Booking links",
+  "Logistics & Giao vận": "Logistics & Fulfilment",
+  "Loại nội dung": "Content types",
+  "Luật chọn kho xuất": "Warehouse allocation rules",
+  "Luật cảnh báo": "Alert rules",
+  "Luật hoa hồng": "Commission rules",
+  "Luật tự động hoá": "Automation rules",
+  "Luật xuất bản theo kênh": "Channel publishing rules",
+  "Lô hàng": "Batches",
+  "Lô hàng & hạn dùng": "Batches & expiry",
+  "Lõi nền tảng": "Platform core",
+  "Lược đồ quản trị (admin schema)": "Admin schema",
+  "Lượt dùng voucher": "Voucher redemptions",
+  "Lượt gửi webhook": "Webhook deliveries",
+  "Lượt thực thi": "Executions",
+  "Lệnh in tem": "Label print jobs",
+  "Lệnh ngôn ngữ tự nhiên": "Natural-language commands",
+  "Lệnh sản xuất": "Production orders",
+  "Lịch báo cáo tự động": "Automated report schedules",
+  "Lịch bảo trì": "Maintenance schedules",
+  "Lịch hẹn dịch vụ": "Service appointments",
+  "Lịch sử": "History",
+  "Lịch sử chạy báo cáo": "Report run history",
+  "Lịch sử tự động hoá": "Automation history",
+  "Lịch thanh toán": "Payment schedules",
+  "Marketing tự động": "Marketing automation",
+  "Metadata dùng chung": "Shared metadata",
+  "Metadata hàng loạt": "Bulk metadata",
+  "Module của website": "Site modules",
+  "Module nền tảng": "Platform modules",
+  "Mua hàng": "Purchasing",
+  "Mua lại / đổi trả tại quầy": "In-store buy-backs / returns",
+  "Máy tính tiền (kết nối thuế)": "POS terminals (tax connection)",
+  "Mô hình AI": "AI models",
+  "Mẫu": "Templates",
+  "Mẫu cổng phát hành": "Release gate templates",
+  "Mẫu tem mã vạch": "Barcode label templates",
+  "Mẫu vai trò": "Role templates",
+  "Mời người dùng": "Invite users",
+  "Mục nội dung": "Content entries",
+  "Mục tiêu (Objectives)": "Objectives",
+  "Mục tiêu cá nhân": "Personal goals",
+  "Mức dùng AI": "AI usage",
+  "Ngân sách": "Budgets",
+  "Ngân sách vs thực tế": "Budget vs actual",
+  "Người dùng & phân quyền": "Users & Permissions",
+  "Người đăng tin": "Posters",
+  "Ngưỡng cảnh báo hạn dùng": "Expiry alert thresholds",
+  "Ngưỡng tồn kho": "Stock thresholds",
+  "Nhà cung cấp": "Suppliers",
+  "Nhà cung cấp tích hợp": "Integration providers",
+  "Nhân sự": "People",
+  "Nhân sự & Lương": "HR & Payroll",
+  "Nhân viên": "Employees",
+  "Nhận diện thương hiệu": "Branding",
+  "Nhập dữ liệu": "Data import",
+  "Nhập hàng từ nhà cung cấp": "Supplier receipts",
+  "Nhật ký & Audit": "Logs & Audit",
+  "Nhật ký AI": "AI logs",
+  "Nhật ký audit": "Audit log",
+  "Nhật ký quyết định": "Decision log",
+  "Nhắc lịch": "Reminders",
+  "Nhắc nợ tự động": "Automated debt reminders",
+  "Omnichannel — Đa kênh": "Omnichannel",
+  "PIM — Thuộc tính & nội dung": "PIM — Attributes & Content",
+  "POS — Bán hàng tại quầy": "POS — Point of Sale",
+  "Phiên bản": "Versions",
+  "Phiên hỗ trợ": "Support sessions",
+  "Phiên kiểm kê": "Stock count sessions",
+  "Phiên livestream": "Livestream sessions",
+  "Phiếu bếp": "Kitchen tickets",
+  "Phiếu hỗ trợ": "Support tickets",
+  "Phiếu hỗ trợ / bếp": "Support / kitchen tickets",
+  "Phiếu nhập": "Goods receipts",
+  "Phiếu nhập nháp (từ ASN)": "Draft receipts (from ASN)",
+  "Phiếu xuất": "Goods issues",
+  "Phân công": "Assignments",
+  "Phân giải": "Resolution",
+  "Phân khúc khách hàng": "Customer segments",
+  "Phân rã định mức (BOM)": "BOM breakdown",
+  "Phê duyệt": "Approvals",
+  "Phòng ban": "Departments",
+  "Plugin": "Plugins",
+  "Prompt AI": "AI prompts",
+  "Quay lui phiên bản": "Version rollback",
+  "Quy tắc sinh SKU": "SKU generation rules",
+  "Quy tắc tuỳ biến": "Custom rules",
+  "Quyết toán thu hộ": "Agency collection settlements",
+  "Quyết toán điểm chuỗi": "Chain points settlements",
+  "Quyền": "Permissions",
+  "Quét hạn dùng": "Expiry scans",
+  "Quản trị nền tảng": "Platform admin",
+  "Quản trị nội dung (CMS)": "Content management (CMS)",
+  "Rủi ro giao trễ": "Late-delivery risks",
+  "SDK mở rộng": "Extension SDK",
+  "SEO danh mục": "Category SEO",
+  "SEO nền tảng & Google": "Platform SEO & Google",
+  "SEO sản phẩm": "Product SEO",
+  "SEO địa phương": "Local SEO",
+  "SSR / prerender & trạng thái HTTP": "SSR / prerender & HTTP status",
+  "Schema / JSON-LD": "Schema / JSON-LD",
+  "Searchbox sitelink": "Sitelinks searchbox",
+  "Serial / IMEI": "Serial / IMEI",
+  "Sitemap tổng hợp": "Sitemap index",
+  "Slug dùng chung": "Shared slugs",
+  "So sánh gói ngành": "Compare industry packs",
+  "So sánh hãng vận chuyển": "Carrier comparison",
+  "So sánh ngành (benchmark)": "Industry benchmarks",
+  "Social & Livestream": "Social & Livestream",
+  "Storefront": "Storefront",
+  "Sản phẩm": "Products",
+  "Sản xuất & Chất lượng": "Manufacturing & Quality",
+  "Sẵn sàng Sitelinks": "Sitelinks readiness",
+  "Số dư tồn kho": "Stock balances",
+  "Sổ cái": "General ledger",
+  "Sức khoẻ hệ thống": "System health",
+  "Sự cố AI": "AI incidents",
+  "Sự kiện": "Events",
+  "Sự kiện mùa vụ": "Seasonal events",
+  "Sự kiện đối tác": "Partner events",
+  "Tenant (tổ chức thuê)": "Tenants",
+  "Thanh toán": "Payments",
+  "Thay đổi phá vỡ tương thích": "Breaking changes",
+  "Theo dõi hành trình": "Journey tracking",
+  "Theo dõi index": "Index tracking",
+  "Thu cũ đổi mới": "Trade-in",
+  "Thu hộ đại lý": "Agency collections",
+  "Thông báo": "Notifications",
+  "Thông báo giao hàng (ASN)": "Advance shipping notices (ASN)",
+  "Thông báo khách hàng": "Customer notifications",
+  "Thư viện gói website": "Website pack library",
+  "Thương hiệu của tổ chức tôi": "My organisation's brand",
+  "Thẻ (tags)": "Tags",
+  "Thẻ liệu trình": "Treatment cards",
+  "Thời gian chờ": "Wait times",
+  "Thực thể & dữ liệu cấu trúc": "Entities & structured data",
+  "Tin nhắn": "Messages",
+  "Tin nóng": "Breaking news",
+  "Tin tuyển dụng": "Job postings",
+  "Tin đăng": "Listings",
+  "Tiến độ phát hành": "Release progress",
+  "Tra cứu bảo hành": "Warranty lookup",
+  "Tra cứu giá hiệu lực": "Effective price lookup",
+  "Tra cứu mã vạch": "Barcode lookup",
+  "Tra cứu tài sản": "Asset lookup",
+  "Trang": "Pages",
+  "Trang chủ": "Home",
+  "Trang thu cũ (SEO)": "Trade-in pages (SEO)",
+  "Trang thương hiệu (SEO)": "Brand pages (SEO)",
+  "Trung tâm bảo hành": "Warranty centres",
+  "Truy vết (traces)": "Traces",
+  "Truy vết lô": "Batch traceability",
+  "Trường dữ liệu": "Fields",
+  "Trường tuỳ biến": "Custom fields",
+  "Trả góp": "Instalments",
+  "Trợ giá thu cũ": "Trade-in subsidies",
+  "Trợ lý AI": "AI assistant",
+  "Tuyến giao hàng": "Delivery routes",
+  "Tuổi nợ": "Debt ageing",
+  "Tuỳ chọn thông báo": "Notification preferences",
+  "Tài khoản": "Accounts",
+  "Tài khoản người dùng": "User accounts",
+  "Tài liệu": "Documents",
+  "Tài liệu & Phê duyệt": "Documents & Approvals",
+  "Tài sản": "Assets",
+  "Tài sản & Bảo trì": "Assets & Maintenance",
+  "Tác vụ OCR": "OCR tasks",
+  "Tác vụ lấy hàng": "Pick tasks",
+  "Tìm kiếm nâng cao": "Advanced search",
+  "Tích hợp": "Integrations",
+  "Tích hợp & Hoá đơn điện tử": "Integrations & E-invoicing",
+  "Tính năng": "Features",
+  "Tồn kho": "Inventory",
+  "Tổng hợp": "Summary",
+  "Tổng hợp (rollup)": "Rollups",
+  "Tổng hợp chu kỳ": "Cycle summaries",
+  "Tổng quan": "Overview",
+  "Tổng quan SEO sản phẩm": "Product SEO overview",
+  "Tổng quan chủ shop": "Shop owner overview",
+  "Tổng quan cổng khách hàng": "Customer portal overview",
+  "Tổng quan cổng nhà cung cấp": "Supplier portal overview",
+  "Tổng quan nền tảng": "Platform overview",
+  "Tổng quan tăng trưởng": "Growth overview",
+  "Tổng quan vận hành": "Operations overview",
+  "Tổng quan điều hành": "Executive overview",
+  "Tự sửa feed": "Feed self-repair",
+  "Tự động hoá & API": "Automation & API",
+  "Vai trò & quyền": "Roles & permissions",
+  "Vai trò công việc": "Job roles",
+  "Việc cảnh báo": "Alert tasks",
+  "Việc cần xử lý": "Action items",
+  "Voucher": "Vouchers",
+  "Ví": "Wallets",
+  "Vòng đời": "Lifecycle",
+  "Vùng địa lý": "Regions",
+  "Vận hành": "Operations",
+  "Vận hành kiến trúc": "Architecture operations",
+  "Vận hành website": "Site operations",
+  "Vận đơn": "Waybills",
+  "Vị trí lưu trữ (bins)": "Storage bins",
+  "Webhook vào": "Inbound webhooks",
+  "Webhooks": "Webhooks",
+  "Website": "Websites",
+  "Website & Platform": "Website & Platform",
+  "Website đang vận hành": "Live websites",
+  "Widget dashboard": "Dashboard widgets",
+  "Xem trước nhập dữ liệu": "Import preview",
+  "Xuất bản hàng loạt": "Bulk publishing",
+  "Xuất bản tin tức": "News publishing",
+  "Xuất dữ liệu": "Data export",
+  "Xác nhận đơn của NCC": "Supplier order confirmations",
+  "Xác thực & phiên": "Authentication & sessions",
+  "Xác thực email": "Email verification",
+  "Yêu cầu bảo hành": "Warranty claims",
+  "Ánh xạ SKU theo kênh": "Channel SKU mappings",
+  "Đa công ty": "Multi-company",
+  "Đa kênh": "Omnichannel",
+  "Điều chuyển hàng": "Stock transfers",
+  "Điều chỉnh tồn": "Stock adjustments",
+  "Điểm mở rộng quản trị": "Admin extension points",
+  "Điểm thưởng & hạng": "Loyalty points & tiers",
+  "Đo lường pilot": "Pilot measurement",
+  "Đánh giá dịch vụ": "Service reviews",
+  "Đánh giá hiệu suất": "Performance reviews",
+  "Đánh giá khuyến mãi": "Promotion reviews",
+  "Đánh giá nhanh": "Quick reviews",
+  "Đã cài đặt": "Installed",
+  "Đăng ký tài khoản": "Register account",
+  "Đăng ký đối tác": "Partner registration",
+  "Đăng tin rao vặt": "Classifieds",
+  "Đơn hàng": "Orders",
+  "Đơn hàng của khách": "Customer orders",
+  "Đơn lắp ráp": "Assembly orders",
+  "Đơn mua hàng": "Purchase orders",
+  "Đơn nghỉ phép": "Leave requests",
+  "Đơn nháp từ chat": "Chat draft orders",
+  "Đơn tại bàn": "Table orders",
+  "Đơn đặt trước": "Pre-orders",
+  "Đại lý": "Agencies",
+  "Đặt hàng lại": "Reorders",
+  "Đặt lịch của khách": "Customer bookings",
+  "Đề xuất bút toán khấu hao": "Depreciation journal proposals",
+  "Đề xuất hạch toán": "Posting proposals",
+  "Định giá thu cũ": "Trade-in pricing",
+  "Định giá thông minh": "Smart pricing",
+  "Định mức nguyên liệu (BOM)": "Ingredient BOM",
+  "Định nghĩa KPI": "KPI definitions",
+  "Định nghĩa báo cáo": "Report definitions",
+  "Đối chiếu liên công ty": "Intercompany reconciliation",
+  "Đối chiếu ngân hàng": "Bank reconciliation",
+  "Đối soát COD": "COD reconciliation",
+  "Đối soát COD (logistics)": "COD reconciliation (logistics)",
+  "Đối soát ngân hàng": "Bank reconciliation",
+  "Đối tác & ứng dụng": "Partners & apps",
+  "Đối tác thu hộ": "Agency collection partners",
+  "Đối tượng dữ liệu": "Data objects",
+  "Đối tượng tuỳ biến": "Custom objects",
+  "Đồng bộ KPI": "KPI sync",
+  "Đồng bộ giá đa kênh": "Omnichannel price sync",
+  "Đồng bộ offline POS": "POS offline sync",
+  "Đổi / trả của khách": "Customer returns",
+  "Đổi / trả hàng": "Returns",
+  "Động cơ tuỳ biến": "Customisation engine",
+  "Đợt ký số": "Digital signing batches",
+  "Đợt lấy hàng (pick wave)": "Pick waves",
+  "Đợt nâng cấp": "Upgrade waves",
+  "Đợt phát hành": "Releases",
+  "Ưu đãi cá nhân hoá": "Personalised offers",
+  "Ứng dụng gói ngành": "Apply industry pack",
+  "Ứng viên": "Candidates"
+};
+
+// Locale entries collected while building modules, synced into the
+// two locale files after module-menus.ts is written.
+const menuLocaleEntries = [];
+function enLabel(vi) {
+  const en = LABEL_EN[vi];
+  if (!en) throw new Error(`Menu label "${vi}" has no LABEL_EN English entry`);
+  return en;
+}
+
 // ── Parse ROUTE_INVENTORY out of the contract test file ─────────────────────
 const src = readFileSync(inventoryPath, "utf8");
 const start = src.indexOf("ROUTE_INVENTORY");
@@ -804,14 +1281,22 @@ const modules = Object.keys(inventory).map(slug => {
       throw new Error(`MENU_ALLOWLIST["${slug}"] lists unknown section "${id}" (not in ROUTE_INVENTORY)`);
     }
   }
-  const submenus = [...groups.entries()].map(([segment, rs]) => ({
+  const submenus = [...groups.entries()].map(([segment, rs]) => {
+    const labelVi =
+      MENU_LABEL_OVERRIDES[`${slug}:${segment}`] || RESOURCE_LABELS[segment] || segment;
+    const labelKey = `mer.menu.section.${slug}.${segment}`;
+    const label = LABEL_EN[labelVi] || labelVi;
+    menuLocaleEntries.push({ key: labelKey, en: label, vi: labelVi });
+    return {
     id: segment,
-    label: MENU_LABEL_OVERRIDES[`${slug}:${segment}`] || RESOURCE_LABELS[segment] || segment,
+    label,
+    labelKey,
     kind: kindFor(slug, segment),
     path: `/modules/${slug}/${segment}`,
     inMenu: menuOrder.has(segment),
     endpoints: rs.map(r => ({ method: r.method, path: r.path, permission: r.permission })),
-  }));
+    };
+  });
   // Sidebar items first, in curated allowlist order; hidden sections
   // after them by kind (stable sort keeps inventory order within a kind).
   const kindOrder = { functions: 0, settings: 1, configuration: 2, logs: 3 };
@@ -820,9 +1305,13 @@ const modules = Object.keys(inventory).map(slug => {
     if (a.inMenu !== b.inMenu) return a.inMenu ? -1 : 1;
     return kindOrder[a.kind] - kindOrder[b.kind];
   });
+  const titleKey = `mer.menu.module.${slug}`;
+  const title = LABEL_EN[meta.title] || meta.title;
+  menuLocaleEntries.push({ key: titleKey, en: title, vi: meta.title });
   return {
     slug,
-    title: meta.title,
+    title,
+    titleKey,
     icon: meta.icon,
     group: meta.group,
     apiBase: base ? `/orgs/:orgId/${base}` : "",
@@ -855,6 +1344,20 @@ const totalMenuItems = modules.reduce(
   0
 );
 
+const GROUP_LABELS_EN = Object.fromEntries(
+  Object.entries(GROUP_LABELS).map(([group, vi]) => [group, enLabel(vi)])
+);
+const GROUP_LABEL_KEYS = Object.fromEntries(
+  GROUP_ORDER.map(group => [group, `mer.menu.group.${group}`])
+);
+for (const group of GROUP_ORDER) {
+  menuLocaleEntries.push({
+    key: GROUP_LABEL_KEYS[group],
+    en: GROUP_LABELS_EN[group],
+    vi: GROUP_LABELS[group],
+  });
+}
+
 const out = `// ─────────────────────────────────────────────────────────────────────────────
 // MODULE MENUS — generated by frontend/scripts/generate-module-menus.mjs
 // from ROUTE_INVENTORY in tests/contract/module-groups.test.ts.
@@ -882,7 +1385,9 @@ export interface MenuEndpoint {
 
 export interface ModuleSubmenu {
   id: string;
+  /** English label, retained as fallback data; render via t(labelKey). */
   label: string;
+  labelKey: string;
   kind: MenuKind;
   path: string;
   /** Curated into the sidebar menu (MENU_ALLOWLIST in the generator). */
@@ -892,7 +1397,9 @@ export interface ModuleSubmenu {
 
 export interface ModuleMenu {
   slug: string;
+  /** English title, retained as fallback data; render via t(titleKey). */
   title: string;
+  titleKey: string;
   icon: string;
   group: string;
   apiBase: string;
@@ -900,7 +1407,10 @@ export interface ModuleMenu {
   submenus: ModuleSubmenu[];
 }
 
-export const MENU_GROUP_LABELS: Record<string, string> = ${JSON.stringify(GROUP_LABELS, null, 2)};
+/** English group labels (fallback data); render via MENU_GROUP_LABEL_KEYS. */
+export const MENU_GROUP_LABELS: Record<string, string> = ${JSON.stringify(GROUP_LABELS_EN, null, 2)};
+
+export const MENU_GROUP_LABEL_KEYS: Record<string, string> = ${JSON.stringify(GROUP_LABEL_KEYS, null, 2)};
 
 export const MENU_GROUP_ORDER: string[] = ${JSON.stringify(GROUP_ORDER, null, 2)};
 
@@ -924,6 +1434,26 @@ export const findSubmenu = (
 `;
 
 writeFileSync(outPath, out);
+
+// Sync mer.menu.* keys into the only two locale files (en = English
+// source/fallback, vi = Vietnamese source tables above). Other keys
+// (template + mer.* feature keys from other work) are preserved.
+for (const [lang, field] of [["en", "en"], ["vi", "vi"]]) {
+  const localePath = resolve(
+    here,
+    `../src/components/Common/locales/${lang}.json`
+  );
+  const locale = JSON.parse(readFileSync(localePath, "utf8"));
+  for (const key of Object.keys(locale)) {
+    if (key.startsWith("mer.menu.")) delete locale[key];
+  }
+  for (const entry of [...menuLocaleEntries].sort((a, b) =>
+    a.key.localeCompare(b.key)
+  )) {
+    locale[entry.key] = entry[field];
+  }
+  writeFileSync(localePath, JSON.stringify(locale, null, 2) + "\n");
+}
 console.log(
   `Wrote ${outPath}: ${modules.length} modules, ${totalRoutes} routes, ${totalSections} sections, ${totalMenuItems} sidebar menu items.`
 );

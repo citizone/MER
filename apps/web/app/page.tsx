@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { buildSeoMetadata } from "@mer/ui";
 import LandingPage from "../components/landing/LandingPage";
+import { landingText } from "../components/landing/locales";
 
 /**
  * Apex home (https://mercms.shop/) — public landing page extracted from the
@@ -13,9 +14,9 @@ import LandingPage from "../components/landing/LandingPage";
  * the "storefront" surface (index,follow + canonical + Open Graph).
  */
 const seo = buildSeoMetadata({
-    title: "MER — Quản trị bán hàng, tất cả trong một",
+    title: landingText.vi["mer.landing.merSalesManagementAllInOne"],
     description:
-        "MER — hệ thống quản trị bán hàng tất cả trong một cho bán lẻ Việt Nam: POS, kho, CRM, đa kênh, kế toán. Đang xây dựng, sắp ra mắt.",
+        landingText.vi["mer.landing.merAnAllInOneSalesManagement"],
     canonicalUrl: "https://mercms.shop/",
     surface: "storefront",
     locale: "vi_VN",

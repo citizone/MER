@@ -9,12 +9,13 @@ import {
 import { get } from "lodash";
 
 //i18n
-import i18n from "@common/data/i18n";
+import i18n, { changeLanguage } from "@common/data/i18n";
+import { useTranslation } from "react-i18next";
 import languages from "@common/data/languages";
 import Image from "next/image";
 
 const LanguageDropdown = () => {
-  // Declare a new state variable, which we'll call "menu"
+  const { t } = useTranslation();
   const [selectedLang, setSelectedLang] = useState("vi");
 
   useEffect(() => {
@@ -31,12 +32,19 @@ const LanguageDropdown = () => {
     }
   }, []);
 
+  useEffect(() => {
+    const onChanged = (lng: string) =>
+      setSelectedLang(lng.startsWith("en") ? "en" : "vi");
+    i18n.on("languageChanged", onChanged);
+    return () => {
+      i18n.off("languageChanged", onChanged);
+    };
+  }, []);
+
   const changeLanguageAction = (lang: any) => {
-    //set language as i18n
-    i18n.changeLanguage(lang);
-    if (typeof window !== "undefined") {
-      localStorage.setItem("I18N_LANGUAGE", lang);
-    }
+    // Persisted + <html lang> synced by the i18n languageChanged
+    // listener; every useTranslation screen re-renders.
+    changeLanguage(lang === "en" ? "en" : "vi");
     setSelectedLang(lang);
   };
 
@@ -50,11 +58,13 @@ const LanguageDropdown = () => {
         <DropdownToggle
           className="btn btn-icon btn-topbar btn-ghost-secondary rounded-circle"
           tag="button"
+          aria-label={t("mer.shell.language")}
+          title={t("mer.shell.language")}
         >
           {get(languages, `${selectedLang}.flag`) && (
             <Image
               src={get(languages, `${selectedLang}.flag`)}
-              alt="Header Language"
+              alt={get(languages, `${selectedLang}.label`)}
               height={20}
               width={20}
               className="rounded"
@@ -73,7 +83,7 @@ const LanguageDropdown = () => {
               {get(languages, `${key}.flag`) && (
                 <Image
                   src={get(languages, `${key}.flag`)}
-                  alt="Skote"
+                  alt={get(languages, `${key}.label`)}
                   className="me-2 rounded"
                   height={20}
                   width={20}

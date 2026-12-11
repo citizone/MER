@@ -1,8 +1,8 @@
 import React from "react";
 import ProfileSection from "@/components/mer/profile/ProfileSection";
 
-// Hồ sơ cá nhân của tài khoản đang đăng nhập: /profile
-// (tab cài đặt: /profile?tab=settings).
+// Personal profile of the signed-in account: /profile
+// (settings tab: /profile?tab=settings).
 export default async function ProfilePage({
   searchParams,
 }: {

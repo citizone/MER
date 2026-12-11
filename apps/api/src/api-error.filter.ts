@@ -53,16 +53,16 @@ const STATUS_CODES: Record<number, string> = {
 };
 
 const STATUS_MESSAGES: Record<number, string> = {
-	400: "Dữ liệu yêu cầu không hợp lệ",
-	401: "Chưa đăng nhập hoặc phiên đã hết hạn",
-	403: "Không có quyền truy cập",
-	404: "Không tìm thấy tài nguyên",
-	405: "Phương thức HTTP không được hỗ trợ",
-	409: "Yêu cầu xung đột với trạng thái hiện tại",
-	413: "Nội dung yêu cầu vượt quá giới hạn cho phép",
-	415: "Content-Type không được hỗ trợ",
-	422: "Dữ liệu không thể xử lý",
-	429: "Quá nhiều yêu cầu, vui lòng thử lại sau",
+	400: "The request data is invalid",
+	401: "Not signed in or the session has expired",
+	403: "Access denied",
+	404: "Resource not found",
+	405: "The HTTP method is not supported",
+	409: "The request conflicts with the current state",
+	413: "The request body exceeds the allowed limit",
+	415: "The Content-Type is not supported",
+	422: "The data could not be processed",
+	429: "Too many requests; please try again later",
 };
 
 interface MappedError {
@@ -94,7 +94,7 @@ function mapHttpException(exception: HttpException): MappedError {
 		return {
 			status,
 			code: "INTERNAL_ERROR",
-			message: "Đã xảy ra lỗi hệ thống, vui lòng thử lại sau",
+			message: "An internal error occurred; please try again later",
 			logError: exception,
 		};
 	}
@@ -117,7 +117,7 @@ function mapHttpException(exception: HttpException): MappedError {
 	return {
 		status,
 		code: STATUS_CODES[status] ?? "HTTP_ERROR",
-		message: STATUS_MESSAGES[status] ?? "Yêu cầu không thể xử lý",
+		message: STATUS_MESSAGES[status] ?? "The request could not be processed",
 		details,
 	};
 }
@@ -134,7 +134,7 @@ function mapUnknown(exception: unknown): MappedError {
 			return {
 				status,
 				code: "INTERNAL_ERROR",
-				message: "Đã xảy ra lỗi hệ thống, vui lòng thử lại sau",
+				message: "An internal error occurred; please try again later",
 				logError: exception,
 			};
 		}
@@ -191,13 +191,13 @@ function mapUnknown(exception: unknown): MappedError {
 		return {
 			status: 400,
 			code: "INVALID_JSON",
-			message: "Nội dung JSON không hợp lệ",
+			message: "The JSON body is invalid",
 		};
 	}
 	return {
 		status: 500,
 		code: "INTERNAL_ERROR",
-		message: "Đã xảy ra lỗi hệ thống, vui lòng thử lại sau",
+		message: "An internal error occurred; please try again later",
 		logError: exception,
 	};
 }

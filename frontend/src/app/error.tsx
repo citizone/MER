@@ -2,6 +2,7 @@
 
 import React, { useEffect } from "react";
 import { Button, Card, CardBody, Col, Container, Row } from "reactstrap";
+import { useTranslation } from "react-i18next";
 
 // Route-level error surface. Before this file existed, any client
 // exception landed on Next.js's bare default error page ("Application
@@ -15,6 +16,7 @@ export default function Error({
   error: Error & { digest?: string };
   reset: () => void;
 }) {
+  const { t } = useTranslation();
   useEffect(() => {
     console.error(error);
   }, [error]);
@@ -34,20 +36,16 @@ export default function Error({
                     <i className="ri-error-warning-line"></i>
                   </div>
                 </div>
-                <h5 className="text-primary">Đã xảy ra lỗi</h5>
-                <p className="text-muted">
-                  Trang gặp sự cố trong lúc tải. Bạn có thể thử tải lại — nếu
-                  lỗi vẫn lặp lại, hãy gửi mã lỗi bên dưới cho bộ phận kỹ thuật
-                  để được hỗ trợ.
-                </p>
+                <h5 className="text-primary">{t("mer.errorPage.title")}</h5>
+                <p className="text-muted">{t("mer.errorPage.body")}</p>
                 {error.digest ? (
                   <p className="text-muted mb-4">
-                    Mã lỗi: <code>{error.digest}</code>
+                    {t("mer.errorPage.code")} <code>{error.digest}</code>
                   </p>
                 ) : null}
                 <Button color="primary" onClick={() => reset()}>
                   <i className="ri-refresh-line align-bottom me-1"></i>
-                  Tải lại trang
+                  {t("mer.errorPage.reload")}
                 </Button>
               </CardBody>
             </Card>

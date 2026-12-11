@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Script from "next/script";
 import type { ReactNode } from "react";
+import { landingText } from "../components/landing/locales";
 
 /**
  * Google tag (gtag.js), measurement ID G-SS0HEQPR5S. Loaded only on
@@ -38,11 +39,11 @@ const GOOGLE_TAG = `(function () {
  */
 export const metadata: Metadata = {
     title: {
-        default: "MER — Quản trị bán hàng, tất cả trong một",
+        default: landingText.vi["mer.landing.merSalesManagementAllInOne"],
         template: "%s | MER",
     },
     description:
-        "MER — hệ thống quản trị bán hàng tất cả trong một cho cửa hàng bán lẻ Việt Nam.",
+        landingText.vi["mer.landing.merAnAllInOneSalesManagementbda0"],
     icons: { icon: "/images/mer-badge.svg" },
 };
 

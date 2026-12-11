@@ -11,19 +11,21 @@ import {
   DropdownToggle,
 } from "reactstrap";
 import { getStoredSession } from "@/lib/mer/api";
+import { useTranslation } from "react-i18next";
 
 // Header profile menu: real signed-in session (display name + email)
 // and real MER routes only — the template demo links (messages,
 // taskboard, balance, lock screen…) pointed at pages that do not exist
 // in this admin and have been removed.
 const ProfileDropdown = () => {
-  const [userName, setUserName] = useState("Người dùng MER");
+  const { t } = useTranslation();
+  const [userName, setUserName] = useState("");
   const [userEmail, setUserEmail] = useState("");
 
   useEffect(() => {
     const session = getStoredSession();
     if (session) {
-      setUserName(session.displayName || session.email || "Người dùng MER");
+      setUserName(session.displayName || session.email || "");
       setUserEmail(session.email || "");
     }
   }, []);
@@ -35,7 +37,8 @@ const ProfileDropdown = () => {
     router.push("/login");
   };
 
-  const initials = userName
+  const displayName = userName || t("mer.shell.merUser");
+  const initials = displayName
     .trim()
     .split(/\s+/)
     .filter(Boolean)
@@ -59,7 +62,7 @@ const ProfileDropdown = () => {
             </span>
             <span className="text-start ms-xl-2">
               <span className="d-none d-xl-inline-block ms-1 fw-medium user-name-text">
-                {userName}
+                {displayName}
               </span>
               <span className="d-none d-xl-block ms-1 fs-12 text-muted user-name-sub-text">
                 {userEmail}
@@ -68,32 +71,35 @@ const ProfileDropdown = () => {
           </span>
         </DropdownToggle>
         <DropdownMenu className="dropdown-menu-end">
-          <h6 className="dropdown-header">Xin chào {userName}!</h6>
+          <h6 className="dropdown-header">
+            {t("mer.shell.greeting", { name: displayName })}
+          </h6>
           <DropdownItem className="p-0">
             <Link href="/profile" className="dropdown-item">
               <i className="mdi mdi-account-circle text-muted fs-16 align-middle me-1"></i>
-              <span className="align-middle">Hồ sơ cá nhân</span>
+              <span className="align-middle">{t("mer.shell.profile")}</span>
             </Link>
           </DropdownItem>
           <DropdownItem className="p-0">
             <Link href="/profile?tab=settings" className="dropdown-item">
               <i className="mdi mdi-cog-outline text-muted fs-16 align-middle me-1"></i>{" "}
-              <span className="align-middle">Cài đặt hồ sơ</span>
+              <span className="align-middle">
+                {t("mer.shell.profileSettings")}
+              </span>
             </Link>
           </DropdownItem>
           <DropdownItem className="p-0">
             <Link href="/dashboard" className="dropdown-item">
               <i className="mdi mdi-view-dashboard-outline text-muted fs-16 align-middle me-1"></i>{" "}
-              <span className="align-middle">Dashboard</span>
+              <span className="align-middle">{t("mer.shell.dashboard")}</span>
             </Link>
           </DropdownItem>
           <DropdownItem className="p-0">
-            <Link
-              href="/modules/user-accounts/roles"
-              className="dropdown-item"
-            >
+            <Link href="/modules/user-accounts/roles" className="dropdown-item">
               <i className="mdi mdi-shield-account-outline text-muted fs-16 align-middle me-1"></i>{" "}
-              <span className="align-middle">Vai trò &amp; quyền</span>
+              <span className="align-middle">
+                {t("mer.shell.rolesPermissions")}
+              </span>
             </Link>
           </DropdownItem>
           <div className="dropdown-divider"></div>
@@ -105,7 +111,7 @@ const ProfileDropdown = () => {
             >
               <i className="mdi mdi-logout text-muted fs-16 align-middle me-1" />{" "}
               <span className="align-middle" data-key="t-logout">
-                Đăng xuất
+                {t("mer.shell.logout")}
               </span>
             </button>
           </DropdownItem>

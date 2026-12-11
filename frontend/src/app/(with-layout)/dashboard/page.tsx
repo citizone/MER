@@ -13,20 +13,20 @@ import {
   Spinner,
 } from "reactstrap";
 import BreadCrumb from "@/components/Common/BreadCrumb";
+import i18n from "i18next";
+import { useTranslation } from "react-i18next";
 import CeoDashboard from "@/components/mer/ceo/CeoDashboard";
 import { ceoOrgId } from "@/components/mer/ceo/api";
 import { getStoredSession, userFacingErrorText } from "@/lib/mer/api";
-import { isMoneyMetric, metricLabel } from "@/lib/mer/dashboardSeries";
 import {
-  loadOnboardingChecklist,
-  onboardingOrgId,
-} from "@/lib/mer/onboarding";
+  isMoneyMetric,
+  metricLabel,
+  metricLabelKey,
+} from "@/lib/mer/dashboardSeries";
+import { loadOnboardingChecklist, onboardingOrgId } from "@/lib/mer/onboarding";
 import OnboardingChecklist from "@/components/mer/onboarding/OnboardingChecklist";
 import WorkQueueWidget from "@/components/mer/executive/WorkQueueWidget";
-import {
-  listAlertInstances,
-  type AlertInstance,
-} from "@/lib/mer/reporting";
+import { listAlertInstances, type AlertInstance } from "@/lib/mer/reporting";
 
 // MER admin home — CEO dashboard first (KPI cards, revenue
 // composition, revenue/orders time series, channel/store mix, cost
@@ -36,21 +36,25 @@ import {
 // (collapsible, dismissible, auto-hidden once setup completes).
 // No UUIDs, step codes or technical source strings are shown.
 
-const fmtVnd = (v: number) => `${Math.round(v).toLocaleString("vi-VN")} ₫`;
-const fmtNum = (v: number) => v.toLocaleString("vi-VN");
+const numberLocale = () =>
+  i18n.language?.startsWith("en") ? "en-US" : "vi-VN";
+const fmtVnd = (v: number) =>
+  `${Math.round(v).toLocaleString(numberLocale())} ₫`;
+const fmtNum = (v: number) => v.toLocaleString(numberLocale());
 const fmtMetric = (metric: string, value: number): string =>
   isMoneyMetric(metric) ? fmtVnd(value) : fmtNum(value);
 const fmtTime = (ms: number): string =>
-  new Date(ms).toLocaleString("vi-VN", { hour12: false });
+  new Date(ms).toLocaleString(numberLocale(), { hour12: false });
 
-const SEVERITY: Record<string, { label: string; color: string }> = {
-  info: { label: "Thông tin", color: "info" },
-  warning: { label: "Cảnh báo", color: "warning" },
-  critical: { label: "Nghiêm trọng", color: "danger" },
+const SEVERITY: Record<string, { labelKey: string; color: string }> = {
+  info: { labelKey: "mer.dashboard.severity.info", color: "info" },
+  warning: { labelKey: "mer.dashboard.severity.warning", color: "warning" },
+  critical: { labelKey: "mer.dashboard.severity.critical", color: "danger" },
 };
 
 /** Open reporting alerts, retained below the CEO dashboard. */
 function OpenAlertsWidget() {
+  const { t, i18n: i18nInstance } = useTranslation();
   const [alerts, setAlerts] = useState<AlertInstance[] | null>(null);
   const [total, setTotal] = useState(0);
   const [error, setError] = useState<string | null>(null);
@@ -65,26 +69,27 @@ function OpenAlertsWidget() {
       })
       .catch(e => {
         if (!cancelled) {
-          setError(
-            userFacingErrorText(e, "Không tải được cảnh báo đang mở.")
-          );
+          setError(userFacingErrorText(e, t("mer.dashboard.alertsLoadFailed")));
         }
       });
     return () => {
       cancelled = true;
     };
-  }, []);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [i18nInstance.language]);
 
   return (
     <Card className="mb-3">
       <CardHeader className="align-items-center d-flex">
-        <h4 className="card-title mb-0 flex-grow-1">Cảnh báo đang mở</h4>
+        <h4 className="card-title mb-0 flex-grow-1">
+          {t("mer.dashboard.openAlerts")}
+        </h4>
         <div className="flex-shrink-0">
           <Link
             href="/modules/reporting-alerts/alerts"
             className="btn btn-soft-primary btn-sm"
           >
-            Xem tất cả
+            {t("mer.common.viewAll")}
           </Link>
         </div>
       </CardHeader>
@@ -96,18 +101,18 @@ function OpenAlertsWidget() {
           </Alert>
         ) : alerts === null ? (
           <div className="d-flex align-items-center gap-2 text-muted py-3">
-            <Spinner size="sm" /> Đang tải cảnh báo…
+            <Spinner size="sm" /> {t("mer.dashboard.loadingAlerts")}
           </div>
         ) : alerts.length === 0 ? (
           <div className="text-center text-muted py-3">
             <i className="ri-checkbox-circle-line fs-24 d-block mb-2 text-success"></i>
-            <p className="mb-0">Không có cảnh báo nào đang mở.</p>
+            <p className="mb-0">{t("mer.dashboard.noOpenAlerts")}</p>
           </div>
         ) : (
           <React.Fragment>
             {alerts.map(alert => {
               const sev = SEVERITY[alert.severity] ?? {
-                label: alert.severity,
+                labelKey: "",
                 color: "secondary",
               };
               return (
@@ -119,21 +124,25 @@ function OpenAlertsWidget() {
                     color={sev.color}
                     className={`bg-${sev.color}-subtle text-${sev.color}`}
                   >
-                    {sev.label}
+                    {sev.labelKey ? t(sev.labelKey) : alert.severity}
                   </Badge>
                   <div className="flex-grow-1 overflow-hidden">
                     <p className="mb-0 fs-13 fw-medium text-truncate">
-                      {metricLabel(alert.metric)}:{" "}
-                      {fmtMetric(alert.metric, alert.value)}
+                      {t(metricLabelKey(alert.metric), {
+                        defaultValue: metricLabel(alert.metric),
+                      })}
+                      : {fmtMetric(alert.metric, alert.value)}
                       <span className="text-muted fw-normal">
                         {" "}
-                        (ngưỡng {fmtMetric(alert.metric, alert.limit)})
+                        {t("mer.dashboard.threshold", {
+                          value: fmtMetric(alert.metric, alert.limit),
+                        })}
                       </span>
                     </p>
                     <p className="mb-0 fs-12 text-muted">
                       {fmtTime(alert.lastSeenAt)}
                       {alert.occurrenceCount > 1 &&
-                        ` · ${fmtNum(alert.occurrenceCount)} lần`}
+                        ` · ${t("mer.dashboard.timesCount", { value: fmtNum(alert.occurrenceCount) })}`}
                     </p>
                   </div>
                 </div>
@@ -141,7 +150,9 @@ function OpenAlertsWidget() {
             })}
             {total > alerts.length && (
               <p className="text-muted fs-12 mt-2 mb-0">
-                Còn {fmtNum(total - alerts.length)} cảnh báo đang mở khác.
+                {t("mer.dashboard.moreOpenAlerts", {
+                  value: fmtNum(total - alerts.length),
+                })}
               </p>
             )}
           </React.Fragment>
@@ -162,6 +173,7 @@ const ONBOARDING_DISMISS_DAYS = 7;
  * checklist itself still owns progress sync.
  */
 function OnboardingPlacement() {
+  const { t } = useTranslation();
   const [complete, setComplete] = useState<boolean | null>(null);
   const [open, setOpen] = useState(true);
   const [dismissed, setDismissed] = useState(false);
@@ -176,8 +188,7 @@ function OnboardingPlacement() {
       // Storage unavailable: checklist simply stays visible.
     }
     let cancelled = false;
-    const permissions = getStoredSession()?.permissions as
-      string[] | undefined;
+    const permissions = getStoredSession()?.permissions as string[] | undefined;
     loadOnboardingChecklist(onboardingOrgId(), permissions)
       .then(checklist => {
         if (!cancelled) {
@@ -210,7 +221,7 @@ function OnboardingPlacement() {
           }}
         >
           <i className="ri-list-check-2 me-1 align-middle"></i>
-          Hiện hướng dẫn thiết lập
+          {t("mer.dashboard.showSetupGuide")}
         </Button>
       </div>
     );
@@ -220,7 +231,7 @@ function OnboardingPlacement() {
       <CardHeader className="align-items-center d-flex py-2">
         <h4 className="card-title mb-0 flex-grow-1 fs-15">
           <i className="ri-list-check-2 me-2 align-middle"></i>
-          Hướng dẫn thiết lập cửa hàng
+          {t("mer.dashboard.setupGuide")}
         </h4>
         <div className="flex-shrink-0 d-flex gap-1">
           <Button
@@ -232,7 +243,7 @@ function OnboardingPlacement() {
             <i
               className={`${open ? "ri-arrow-up-s-line" : "ri-arrow-down-s-line"} align-middle`}
             ></i>
-            {open ? "Thu gọn" : "Mở rộng"}
+            {open ? t("mer.dashboard.collapse") : t("mer.dashboard.expand")}
           </Button>
           <Button
             color="light"
@@ -249,7 +260,8 @@ function OnboardingPlacement() {
               setDismissed(true);
             }}
           >
-            <i className="ri-close-line align-middle"></i> Ẩn
+            <i className="ri-close-line align-middle"></i>{" "}
+            {t("mer.dashboard.hide")}
           </Button>
         </div>
       </CardHeader>
@@ -263,9 +275,10 @@ function OnboardingPlacement() {
 }
 
 export default function DashboardPage() {
+  const { t } = useTranslation();
   return (
     <React.Fragment>
-      <BreadCrumb title="Bảng điều hành CEO" pageTitle="MER Admin" />
+      <BreadCrumb title={t("mer.dashboard.title")} pageTitle="MER Admin" />
       <CeoDashboard />
       <WorkQueueWidget />
       <OpenAlertsWidget />

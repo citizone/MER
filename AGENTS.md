@@ -39,3 +39,9 @@ without grepping the whole tree.
   detail-page CRUD + settings, auto-search, newest-first, inline
   validation, no API details shown in admin, no docs in menus,
   vi+en only, real data only).
+- i18n: source code is standard English; user-facing text lives only in
+  `frontend/src/components/Common/locales/en.json` + `vi.json` (exactly
+  two languages, keys `mer.*`). Search/filter must normalize text
+  (trim, collapse whitespace, case-fold, strip Vietnamese diacritics)
+  via `normalizeSearchText`/`matchesSearch` so spacing/diacritics never
+  skew results. Guard: `tests/contract/i18n-guard.test.ts`.

@@ -1,12 +1,16 @@
+"use client";
+
 import React from "react";
 import Link from "next/link";
+import { useTranslation } from "react-i18next";
 import { Col, Container, Row } from "reactstrap";
 
-// Trang 404 — Velzon cover 404 view (template_admin
-// authinner/404/cover) adapted to MER branding and Vietnamese copy.
+// 404 page — Velzon cover 404 view (template_admin
+// authinner/404/cover) adapted to MER branding and localised copy.
 // Before this file existed, unknown routes (e.g. the old /profile
 // dropdown target) landed on Next.js's bare default 404.
 export default function NotFound() {
+  const { t } = useTranslation();
   return (
     <div className="auth-page-content">
       <div className="auth-page-wrapper py-5 d-flex justify-content-center align-items-center min-vh-100">
@@ -25,20 +29,16 @@ export default function NotFound() {
                   <h1 className="display-1 fw-semibold text-primary">404</h1>
                   <div className="mt-3">
                     <h3 className="text-uppercase">
-                      Không tìm thấy trang
+                      {t("mer.notFound.title")}
                     </h3>
-                    <p className="text-muted mb-4">
-                      Trang bạn đang tìm không tồn tại hoặc đã được chuyển
-                      đi. Kiểm tra lại đường dẫn, hoặc quay về Dashboard để
-                      tiếp tục công việc.
-                    </p>
+                    <p className="text-muted mb-4">{t("mer.notFound.body")}</p>
                     <Link href="/dashboard" className="btn btn-success">
                       <i className="mdi mdi-home me-1"></i>
-                      Về Dashboard
+                      {t("mer.notFound.toDashboard")}
                     </Link>
                     <Link href="/profile" className="btn btn-light ms-2">
                       <i className="mdi mdi-account-circle me-1"></i>
-                      Hồ sơ cá nhân
+                      {t("mer.shell.profile")}
                     </Link>
                   </div>
                 </div>

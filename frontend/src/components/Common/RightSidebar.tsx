@@ -56,8 +56,10 @@ const img02 = "/images/sidebar/img-2.jpg";
 const img03 = "/images/sidebar/img-3.jpg";
 const img04 = "/images/sidebar/img-4.jpg";
 import { createSelector } from "reselect";
+import { useTranslation } from "react-i18next";
 
 const RightSidebar = (props: any) => {
+  const { t } = useTranslation();
   const dispatch: any = useDispatch();
   const pathname = usePathname();
   const [show, setShow] = useState<boolean>(false);
@@ -157,7 +159,7 @@ const RightSidebar = (props: any) => {
     }
   }, [pathname]);
 
-  // UX-UP26 — cỡ chữ (Thường / Lớn / Rất lớn): toggles the template
+  // UX-UP26 — font size (Normal / Large / Extra large): toggles the template
   // root font-size classes defined in assets/scss/custom.scss and
   // persists the choice so it survives reloads.
   const [fontSize, setFontSize] = useState<string>("normal");
@@ -254,15 +256,15 @@ const RightSidebar = (props: any) => {
           <OffcanvasBody className="p-0">
             <SimpleBar className="h-100">
               <div className="p-4">
-                <h6 className="mb-0 fw-semibold text-uppercase">Cỡ chữ</h6>
+                <h6 className="mb-0 fw-semibold text-uppercase">{t("mer.common.fontSize")}</h6>
                 <p className="text-muted">
-                  Chữ lớn hơn cho dễ đọc trên mọi màn hình quản trị.
+                  {t("mer.common.fontSizeHint")}
                 </p>
                 <div className="btn-group radio mb-4" role="group">
                   {[
-                    { value: "normal", label: "Thường" },
-                    { value: "large", label: "Lớn" },
-                    { value: "xlarge", label: "Rất lớn" },
+                    { value: "normal", label: t("mer.common.fontNormal") },
+                    { value: "large", label: t("mer.common.fontLarge") },
+                    { value: "xlarge", label: t("mer.common.fontXLarge") },
                   ].map(option => (
                     <React.Fragment key={option.value}>
                       <input

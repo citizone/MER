@@ -251,7 +251,7 @@ export function createRequestContextMiddleware(
 				res,
 				405,
 				"METHOD_NOT_ALLOWED",
-				"Phương thức HTTP không được hỗ trợ",
+				"The HTTP method is not supported",
 				undefined,
 				config,
 			);
@@ -477,7 +477,7 @@ export function createRateLimitMiddleware(
 				res,
 				429,
 				"RATE_LIMITED",
-				"Quá nhiều yêu cầu, vui lòng thử lại sau",
+				"Too many requests; please try again later",
 				{ retryAfterSeconds: retryAfter },
 				config,
 			);
@@ -560,7 +560,7 @@ export function createJsonBodyMiddleware(
 				res,
 				415,
 				"UNSUPPORTED_MEDIA_TYPE",
-				"Content-Type phải là application/json",
+				"Content-Type must be application/json",
 				undefined,
 				config,
 			);
@@ -579,7 +579,7 @@ export function createJsonBodyMiddleware(
 				res,
 				413,
 				"PAYLOAD_TOO_LARGE",
-				"Nội dung yêu cầu vượt quá giới hạn cho phép",
+				"The request body exceeds the allowed limit",
 				{ limitBytes: config.bodyLimitBytes },
 				config,
 			);
@@ -615,7 +615,7 @@ export function createJsonBodyMiddleware(
 				fail(
 					413,
 					"PAYLOAD_TOO_LARGE",
-					"Nội dung yêu cầu vượt quá giới hạn cho phép",
+					"The request body exceeds the allowed limit",
 				);
 				return;
 			}
@@ -639,7 +639,7 @@ export function createJsonBodyMiddleware(
 					res,
 					400,
 					"INVALID_JSON",
-					"Nội dung JSON không hợp lệ",
+					"The JSON body is invalid",
 					undefined,
 					config,
 				);
@@ -651,7 +651,7 @@ export function createJsonBodyMiddleware(
 					res,
 					400,
 					"VALIDATION_FAILED",
-					"Nội dung JSON phải là object hoặc mảng",
+					"The JSON body must be an object or array",
 					undefined,
 					config,
 				);
@@ -661,7 +661,7 @@ export function createJsonBodyMiddleware(
 			next();
 		});
 		req.on("error", () => {
-			fail(400, "INVALID_JSON", "Không đọc được nội dung yêu cầu");
+			fail(400, "INVALID_JSON", "The request body could not be read");
 		});
 	};
 }

@@ -1,4 +1,7 @@
 import ClientProviders from "@/components/ClientProviders";
+import { cookies } from "next/headers";
+import enLocale from "@/components/Common/locales/en.json";
+import viLocale from "@/components/Common/locales/vi.json";
 import { Metadata } from "next";
 import Script from "next/script";
 import React from "react";
@@ -35,19 +38,29 @@ const GOOGLE_TAG = `(function () {
   gtag("config", "G-SS0HEQPR5S");
 })();`;
 
-export const metadata: Metadata = {
-  title: "MER Admin — Quản trị bán hàng, tất cả trong một",
-  description:
-    "MER ERP admin console: POS, kho, CRM, kế toán và báo cáo trong một hệ thống.",
-};
+// Metadata follows the persisted UI language (I18N_LANGUAGE cookie,
+// mirrored from localStorage by the i18n module); Vietnamese default.
+export async function generateMetadata(): Promise<Metadata> {
+  const lang = (await cookies()).get("I18N_LANGUAGE")?.value;
+  const locale = (lang === "en" ? enLocale : viLocale) as Record<
+    string,
+    string
+  >;
+  return {
+    title: locale["mer.app.title"],
+    description: locale["mer.app.description"],
+  };
+}
 
-export default function RootLayout({
+export default async function RootLayout({
   children,
 }: {
   children: React.ReactNode;
 }) {
+  const lang =
+    (await cookies()).get("I18N_LANGUAGE")?.value === "en" ? "en" : "vi";
   return (
-    <html lang="vi" translate="no" suppressHydrationWarning>
+    <html lang={lang} translate="no" suppressHydrationWarning>
       <head>
         <Script id="google-tag" strategy="beforeInteractive">
           {GOOGLE_TAG}
