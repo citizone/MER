@@ -578,3 +578,14 @@ textarea.input {
 @media (scripting: none) {
 	.reveal { opacity: 1; transform: none; }
 }
+
+.baTabs { display: flex; flex-wrap: wrap; gap: 10px; margin: 26px 0 18px; }
+.baTab { min-height: 48px; padding: 10px 22px; border: 0; border-radius: 999px; background: #efe0c4; color: #5a3418; font: inherit; font-weight: 800; cursor: pointer; }
+.baTab:hover { background: #f7ead2; }
+.baTabActive { background: linear-gradient(180deg,#f3d189,#d6a94f); color: #2a1706; box-shadow: 0 12px 28px rgba(122,74,33,.28); }
+.baCaption { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px 28px; margin-top: 18px; }
+.baCaption p { margin: 0; color: #5a3418; font-weight: 650; line-height: 1.6; }
+.baCaptionLinks { display: flex; flex-wrap: wrap; gap: 6px 24px; }
+.baCaptionLinks a { min-height: 44px; display: inline-flex; align-items: center; color: #7a4a21; font-weight: 850; text-decoration: none; }
+.baCaptionLinks a:hover { text-decoration: underline; }
+@media (max-width: 640px) { .baTag { font-size: 11px; padding: 6px 10px; top: 10px; } .baTagBefore { left: 10px; } .baTagAfter { right: 10px; } }

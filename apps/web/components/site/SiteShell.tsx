@@ -11,39 +11,18 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import styles from "../landing/landing.module.css";
 import site from "./site.module.css";
-import { LanguageProvider, useLanguage, type LandingKey } from "./language";
-import { CATEGORIES } from "./content";
-import { GUIDE_CATEGORIES } from "./guides";
+import { LanguageProvider, useLanguage } from "./language";
+import { CATEGORIES, PAIN_CATEGORIES } from "./content";
+import { PRODUCTS } from "./products";
+import { PROJECTS } from "./projects";
 import { POLICIES } from "./policies";
 import { BackToTop, CommandPalette, PaletteButton } from "./explorer";
-import { FACEBOOK_URL, MESSENGER_URL, ZALO_URL } from "./ui";
+import { MESSENGER_URL, ZALO_URL } from "./ui";
 import { ChatAssistant } from "./premium";
 
 export const ADMIN_URL = "https://admin.mercms.shop";
 export const DOCS_URL = "https://docs.mercms.shop";
 export const CONTACT_EMAIL = "phuc.pham.dev@gmail.com";
-
-const NAV: { href: string; key: LandingKey }[] = [
-	{ href: "/", key: "mer.landing.navHome" },
-	{ href: "/giai-phap", key: "mer.landing.navPacks" },
-	{ href: "/san-pham", key: "mer.landing.navProducts" },
-	{ href: "/du-an", key: "mer.landing.navProjects" },
-	{ href: "/bai-viet", key: "mer.landing.navArticles" },
-	{ href: "/bang-gia", key: "mer.landing.navPricing" },
-	{ href: "/lien-he", key: "mer.landing.navContact" },
-];
-
-const NAV_MORE: { href: string; key: LandingKey }[] = [
-	{ href: "/gioi-thieu", key: "mer.landing.navAbout" },
-	{ href: "/portfolio", key: "mer.landing.navPortfolio" },
-	{ href: "/vi-du", key: "mer.landing.navExamples" },
-	{ href: "/huong-dan", key: "mer.landing.navGuides" },
-	{ href: "/thu-vien-hinh-anh", key: "mer.landing.navGallery" },
-	{ href: "/uoc-tinh-chi-phi", key: "mer.landing.navEstimator" },
-	{ href: "/dat-lich-tu-van", key: "mer.landing.navBooking" },
-];
-
-const NAV_ALL = [...NAV, ...NAV_MORE];
 
 function MobileCta() {
 	const { t } = useLanguage();
@@ -56,12 +35,28 @@ function MobileCta() {
 	);
 }
 
+
+interface MenuLink { href: string; label: string; desc?: string }
+interface MenuColumn { heading: string; links: MenuLink[] }
+interface MenuItem {
+	id: string;
+	href: string;
+	label: string;
+	columns: MenuColumn[];
+	featured?: { href: string; image: string; title: string; desc: string; cta: string };
+}
+
+const RETAIL_SLUGS = ["ban-le-erp","thuong-mai-dien-tu","thoi-trang","tap-hoa-sieu-thi-mini","my-pham-lam-dep","nha-thuoc","dien-thoai-dien-may","vat-lieu-xay-dung","noi-that-gia-dung","me-va-be","sach-van-phong-pham"];
+const SERVICE_SLUGS = ["fnb-dich-vu","salon-spa","gara-o-to-xe-may"];
+const BUSINESS_SLUGS = ["nen-tang-tuy-bien","tin-tuc-noi-dung","bat-dong-san","dang-tin-rao-vat"];
+const FEATURED_PROJECT_SLUGS = ["mer-erp-platform","weconstruction","heart-of-darkness","wifiprovn"];
+
 function Header() {
-	const { language, chooseLanguage, t } = useLanguage();
+	const { language, chooseLanguage, t, pick } = useLanguage();
 	const pathname = usePathname();
 	const [isNavOpen, setIsNavOpen] = useState(false);
 	const [isInboxOpen, setIsInboxOpen] = useState(false);
-	const [isMoreOpen, setIsMoreOpen] = useState(false);
+	const [openMenu, setOpenMenu] = useState<string | null>(null);
 	const [isScrolled, setIsScrolled] = useState(false);
 	useEffect(() => {
 		const onScroll = () => setIsScrolled(window.scrollY > 24);
@@ -69,120 +64,198 @@ function Header() {
 		window.addEventListener("scroll", onScroll, { passive: true });
 		return () => window.removeEventListener("scroll", onScroll);
 	}, []);
+	useEffect(() => { setOpenMenu(null); setIsNavOpen(false); }, [pathname]);
 	const isActive = (href: string) =>
-		href === "/" ? pathname === "/" : pathname.startsWith(href);
+		href === "/" ? pathname === "/" : pathname.startsWith(href.split("?")[0] ?? href);
+
+	const industryLinks = (slugs: string[]): MenuLink[] =>
+		slugs.flatMap((slug) => {
+			const category = CATEGORIES.find((item) => item.slug === slug);
+			return category ? [{ href: `/giai-phap/${slug}`, label: pick(category.name) }] : [];
+		});
+	const groupLinks = (letters: string[]): MenuLink[] =>
+		letters.map((letter) => {
+			const inGroup = PRODUCTS.filter((product) =>
+				product.groupEn.toLowerCase().startsWith(`group ${letter} `));
+			const sample = inGroup[0];
+			return {
+				href: `/san-pham?nhom=${letter}`,
+				label: (language === "vi" ? sample?.groupVi : sample?.groupEn) ?? letter.toUpperCase(),
+				desc: t("mer.landing.menuModuleCount", { v0: inGroup.length }),
+			};
+		});
+	const featuredModules = [...PRODUCTS].sort((a, b) => b.routes - a.routes).slice(0, 4);
+	const featuredProjects = FEATURED_PROJECT_SLUGS.flatMap((slug) => {
+		const project = PROJECTS.find((item) => item.slug === slug);
+		return project ? [{ href: `/du-an/${slug}`, label: pick(project.name), desc: pick(project.type) }] : [];
+	});
+
+	const MENU: MenuItem[] = [
+		{
+			id: "solutions", href: "/giai-phap", label: t("mer.landing.navPacks"),
+			columns: [
+				{ heading: t("mer.landing.menuSolutionsRetail"), links: industryLinks(RETAIL_SLUGS) },
+				{ heading: t("mer.landing.menuSolutionsService"), links: industryLinks(SERVICE_SLUGS) },
+				{ heading: t("mer.landing.menuSolutionsBusiness"), links: industryLinks(BUSINESS_SLUGS) },
+			],
+			featured: { href: "/vi-du", image: "/images/mer-img-design-figma.svg", title: t("mer.landing.menuExamples"), desc: t("mer.landing.menuAllSolutions"), cta: t("mer.landing.menuExamples") },
+		},
+		{
+			id: "products", href: "/san-pham", label: t("mer.landing.navProducts"),
+			columns: [
+				{ heading: t("mer.landing.menuModuleGroups"), links: groupLinks(["a","b","c","d"]) },
+				{ heading: t("mer.landing.menuModuleGroups"), links: groupLinks(["e","f","g","h"]) },
+				{ heading: t("mer.landing.menuFeaturedModules"), links: featuredModules.map((product) => ({
+					href: `/san-pham/${product.slug}`,
+					label: language === "vi" ? product.nameVi : product.nameEn,
+				})) },
+			],
+			featured: { href: "/bang-gia", image: "/images/mer-img-erp-dashboard.svg", title: t("mer.landing.navPricing"), desc: t("mer.landing.menuPricingDesc"), cta: t("mer.landing.seePricing") },
+		},
+		{
+			id: "projects", href: "/du-an", label: t("mer.landing.navProjects"),
+			columns: [
+				{ heading: t("mer.landing.menuProjectTypes"), links: [
+					{ href: "/du-an?loai=website", label: t("mer.landing.menuProjectsWebsite") },
+					{ href: "/du-an?loai=app", label: t("mer.landing.menuProjectsApp") },
+					{ href: "/du-an?loai=figma", label: t("mer.landing.menuProjectsFigma") },
+					{ href: "/du-an", label: t("mer.landing.menuAllProjects") },
+				] },
+				{ heading: t("mer.landing.menuFeaturedProjects"), links: featuredProjects },
+			],
+			featured: { href: "/portfolio", image: "/images/mer-leader-main.svg", title: t("mer.landing.navPortfolio"), desc: t("mer.landing.menuPortfolioDesc"), cta: t("mer.landing.navPortfolio") },
+		},
+		{
+			id: "content", href: "/bai-viet", label: t("mer.landing.navContent"),
+			columns: [
+				{ heading: t("mer.landing.menuPainCategories"), links: PAIN_CATEGORIES.slice(0, 5).map((category) => ({
+					href: `/bai-viet/danh-muc/${category.slug}`, label: pick(category.name),
+				})) },
+				{ heading: t("mer.landing.menuPainCategories"), links: PAIN_CATEGORIES.slice(5).map((category) => ({
+					href: `/bai-viet/danh-muc/${category.slug}`, label: pick(category.name),
+				})) },
+				{ heading: t("mer.landing.navContent"), links: [
+					{ href: "/bai-viet", label: t("mer.landing.menuAllArticles") },
+					{ href: "/huong-dan", label: t("mer.landing.navGuides") },
+					{ href: "/thu-vien-hinh-anh", label: t("mer.landing.navGallery") },
+					{ href: "/tags", label: t("mer.landing.navTags") },
+				] },
+			],
+			featured: { href: "/bai-viet/danh-muc/chon-team-dev-tranh-bay-gia-re", image: "/images/mer-pain-cheap-trap.svg", title: t("mer.landing.menuPainCategories"), desc: t("mer.landing.menuPainCategories"), cta: t("mer.landing.menuAllArticles") },
+		},
+		{
+			id: "about", href: "/gioi-thieu", label: t("mer.landing.navAboutMer"),
+			columns: [
+				{ heading: t("mer.landing.navAboutMer"), links: [
+					{ href: "/gioi-thieu", label: t("mer.landing.navAbout"), desc: t("mer.landing.menuAboutDesc") },
+					{ href: "/portfolio", label: t("mer.landing.navPortfolio"), desc: t("mer.landing.menuPortfolioDesc") },
+					{ href: "/chinh-sach", label: t("mer.landing.footerPolicies") },
+				] },
+				{ heading: t("mer.landing.navContact"), links: [
+					{ href: "/dat-lich-tu-van", label: t("mer.landing.navBooking"), desc: t("mer.landing.menuBookingDesc") },
+					{ href: "/uoc-tinh-chi-phi", label: t("mer.landing.navEstimator"), desc: t("mer.landing.menuEstimatorDesc") },
+					{ href: "/lien-he", label: t("mer.landing.navContact") },
+					{ href: ADMIN_URL, label: t("mer.landing.navAdmin") },
+				] },
+			],
+			featured: { href: "/dat-lich-tu-van", image: "/images/mer-pain-saigon-consult.svg", title: t("mer.landing.navBooking"), desc: t("mer.landing.menuBookingDesc"), cta: t("mer.landing.navBooking") },
+		},
+	];
+
 	return (
 		<header className={`${styles.header} ${isScrolled ? styles.headerScrolled : ""}`}>
 			<div className={styles.headerInner}>
-				<Link
-					href="/"
-					className={styles.brand}
-					aria-label={t("mer.landing.brandTagline")}
-				>
+				<Link href="/" className={styles.brand} aria-label={t("mer.landing.brandTagline")}>
 					{/* eslint-disable-next-line @next/next/no-img-element */}
-					<img
-						src="/images/mer-logo-gold.svg"
-						alt={t("mer.landing.brandTagline")}
-						width={110}
-						height={48}
-						className={site.brandLogo}
-					/>
+					<img src="/images/mer-logo-gold.svg" alt={t("mer.landing.brandTagline")} width={110} height={48} className={site.brandLogo} />
 				</Link>
 				<nav
-					className={`${styles.nav} ${isNavOpen ? styles.navOpen : ""}`}
+					className={`${styles.nav} ${site.megaNav} ${isNavOpen ? styles.navOpen : ""}`}
 					aria-label={t("mer.landing.navPlatform")}
+					onKeyDown={(event) => { if (event.key === "Escape") setOpenMenu(null); }}
 				>
-					{NAV.map((item) => (
-						<Link
-							key={item.href}
-							href={item.href}
-							className={
-								isActive(item.href) ? site.navActive : ""
-							}
-							aria-current={
-								isActive(item.href) ? "page" : undefined
-							}
-							onClick={() => setIsNavOpen(false)}
-						>
-							{t(item.key)}
-						</Link>
-					))}
-					<span className={site.navMoreWrap}>
-						<button
-							type="button"
-							className={site.navMoreBtn}
-							aria-expanded={isMoreOpen}
-							aria-haspopup="menu"
-							onClick={() => setIsMoreOpen((open) => !open)}
-							onKeyDown={(event) => {
-								if (event.key === "Escape") setIsMoreOpen(false);
-							}}
-						>
-							{t("mer.landing.navMore")} ▾
-						</button>
-						{isMoreOpen ? (
-							<span className={site.navMoreMenu} role="menu">
-								{NAV_MORE.map((item) => (
-									<Link
-										key={item.href}
-										role="menuitem"
-										href={item.href}
-										aria-current={
-											isActive(item.href) ? "page" : undefined
-										}
-										onClick={() => setIsMoreOpen(false)}
-									>
-										{t(item.key)}
-									</Link>
-								))}
-								<a role="menuitem" href={ADMIN_URL} target="_blank" rel="noreferrer">
-									{t("mer.landing.navAdmin")}
-								</a>
-							</span>
-						) : null}
-					</span>
-					{NAV_MORE.map((item) => (
-						<Link
-							key={`mobile-${item.href}`}
-							href={item.href}
-							className={`${site.navMobileOnly} ${isActive(item.href) ? site.navActive : ""}`}
-							aria-current={isActive(item.href) ? "page" : undefined}
-							onClick={() => setIsNavOpen(false)}
-						>
-							{t(item.key)}
-						</Link>
-					))}
-					<a className={site.navMobileOnly} href={ADMIN_URL} target="_blank" rel="noreferrer">
-						{t("mer.landing.navAdmin")}
-					</a>
+					<ul className={site.megaList}>
+						<li className={site.megaItem}>
+							<Link href="/" className={isActive("/") ? site.navActive : ""} aria-current={pathname === "/" ? "page" : undefined}>
+								{t("mer.landing.navHome")}
+							</Link>
+						</li>
+						{MENU.map((item) => {
+							const open = openMenu === item.id;
+							return (
+								<li
+									key={item.id}
+									className={site.megaItem}
+									onMouseEnter={() => setOpenMenu(item.id)}
+									onMouseLeave={() => setOpenMenu((current) => (current === item.id ? null : current))}
+								>
+									<span className={site.megaTop}>
+										<Link
+											href={item.href}
+											className={isActive(item.href) ? site.navActive : ""}
+											aria-current={isActive(item.href) ? "page" : undefined}
+											onFocus={() => setOpenMenu(item.id)}
+										>
+											{item.label}
+										</Link>
+										<button
+											type="button"
+											className={`${site.megaChevron} ${open ? site.megaChevronOpen : ""}`}
+											aria-expanded={open}
+											aria-haspopup="true"
+											aria-label={t("mer.landing.menuOpenSubmenu", { v0: item.label })}
+											onClick={() => setOpenMenu(open ? null : item.id)}
+										>
+											▾
+										</button>
+									</span>
+									<div className={`${site.megaPanel} ${open ? site.megaPanelOpen : ""}`} role="group" aria-label={item.label}>
+										<div className={site.megaColumns}>
+											{item.columns.map((column, columnIndex) => (
+												<div key={`${item.id}-${columnIndex}`} className={site.megaColumn}>
+													<p className={site.megaHeading}>{column.heading}</p>
+													<ul>
+														{column.links.map((link) => (
+															<li key={link.href}>
+																<Link href={link.href} onClick={() => { setOpenMenu(null); setIsNavOpen(false); }}>
+																	<span>{link.label}</span>
+																	{link.desc ? <small>{link.desc}</small> : null}
+																</Link>
+															</li>
+														))}
+													</ul>
+												</div>
+											))}
+											{item.featured ? (
+												<Link href={item.featured.href} className={site.megaFeatured} onClick={() => { setOpenMenu(null); setIsNavOpen(false); }}>
+													{/* eslint-disable-next-line @next/next/no-img-element */}
+													<img src={item.featured.image} alt={item.featured.title} width={320} height={180} loading="lazy" />
+													<strong>{item.featured.title}</strong>
+													<span>{item.featured.desc}</span>
+													<em>{item.featured.cta} →</em>
+												</Link>
+											) : null}
+										</div>
+									</div>
+								</li>
+							);
+						})}
+						<li className={site.megaItem}>
+							<Link href="/bang-gia" className={isActive("/bang-gia") ? site.navActive : ""} aria-current={isActive("/bang-gia") ? "page" : undefined}>
+								{t("mer.landing.navPricing")}
+							</Link>
+						</li>
+						<li className={`${site.megaItem} ${site.megaMobileCta}`}>
+							<a href={ZALO_URL} target="_blank" rel="noopener noreferrer">{t("mer.landing.contactZalo")}</a>
+							<a href={MESSENGER_URL} target="_blank" rel="noopener noreferrer">{t("mer.landing.contactMessenger")}</a>
+						</li>
+					</ul>
 				</nav>
 				<div className={styles.headerActions}>
-				<PaletteButton />
-					<div
-						className={styles.langSwitch}
-						role="group"
-						aria-label={t("mer.landing.languageLabel")}
-					>
-						<button
-							type="button"
-							className={
-								language === "vi" ? styles.langActive : ""
-							}
-							aria-pressed={language === "vi"}
-							onClick={() => chooseLanguage("vi")}
-						>
-							VI
-						</button>
-						<button
-							type="button"
-							className={
-								language === "en" ? styles.langActive : ""
-							}
-							aria-pressed={language === "en"}
-							onClick={() => chooseLanguage("en")}
-						>
-							EN
-						</button>
+					<PaletteButton />
+					<div className={styles.langSwitch} role="group" aria-label={t("mer.landing.languageLabel")}>
+						<button type="button" className={language === "vi" ? styles.langActive : ""} aria-pressed={language === "vi"} onClick={() => chooseLanguage("vi")}>VI</button>
+						<button type="button" className={language === "en" ? styles.langActive : ""} aria-pressed={language === "en"} onClick={() => chooseLanguage("en")}>EN</button>
 					</div>
 					<div className={site.inboxMenuWrap}>
 						<button type="button" className={styles.btnGold} aria-expanded={isInboxOpen} aria-haspopup="menu" onClick={() => setIsInboxOpen((open) => !open)} onKeyDown={(event) => { if (event.key === "Escape") setIsInboxOpen(false); }}>
@@ -201,16 +274,10 @@ function Header() {
 						type="button"
 						className={styles.menuBtn}
 						aria-expanded={isNavOpen}
-						aria-label={t(
-							isNavOpen
-								? "mer.landing.closeMenu"
-								: "mer.landing.openMenu",
-						)}
+						aria-label={t(isNavOpen ? "mer.landing.closeMenu" : "mer.landing.openMenu")}
 						onClick={() => setIsNavOpen((open) => !open)}
 					>
-						<span />
-						<span />
-						<span />
+						<span /><span /><span />
 					</button>
 				</div>
 			</div>
@@ -219,95 +286,85 @@ function Header() {
 }
 
 function Footer() {
-	const { t, pick } = useLanguage();
+	const { t, pick, language } = useLanguage();
 	const year = new Date().getFullYear();
+	const groupName = (letter: string) => {
+		const sample = PRODUCTS.find((product) => product.groupEn.toLowerCase().startsWith(`group ${letter} `));
+		return language === "vi" ? sample?.groupVi : sample?.groupEn;
+	};
 	return (
 		<footer className={styles.footer}>
-			<div className={`${styles.container} ${styles.footerGrid}`}>
+			<div className={`${styles.container} ${site.footerGridNew}`}>
 				<div className={styles.footerBrand}>
 					{/* eslint-disable-next-line @next/next/no-img-element */}<img src="/images/mer-logo-gold.svg" alt={t("mer.landing.brandTagline")} width={110} height={48} className={site.brandLogo} />
 					<p>{t("mer.landing.footerAbout")}</p>
-				</div>
-				<nav aria-label={t("mer.landing.footerExplore")}>
-					<h3>{t("mer.landing.footerExplore")}</h3>
-					<ul>
-						{NAV_ALL.map((item) => (
-							<li key={item.href}>
-								<Link href={item.href}>{t(item.key)}</Link>
-							</li>
-						))}
-					</ul>
-				</nav>
-				<nav aria-label={t("mer.landing.footerSolutions")}>
-					<h3>{t("mer.landing.footerSolutions")}</h3>
-					<ul>
-						{CATEGORIES.slice(0, 10).map((category) => (
-							<li key={category.slug}>
-								<Link href={`/giai-phap/${category.slug}`}>
-									{pick(category.name)}
-								</Link>
-							</li>
-						))}
-					</ul>
-				</nav>
-				<nav aria-label={t("mer.landing.footerGuides")}>
-					<h3>{t("mer.landing.footerGuides")}</h3>
-					<ul>
-						{GUIDE_CATEGORIES.slice(0, 6).map((category) => (
-							<li key={category.slug}>
-								<Link
-									href={`/huong-dan/danh-muc/${category.slug}`}
-								>
-									{pick(category.name)}
-								</Link>
-							</li>
-						))}
-						<li>
-							<Link href="/tags">
-								{t("mer.landing.navTags")}
-							</Link>
-						</li>
-						<li>
-							<Link href="/da-luu">
-								{t("mer.landing.navSaved")}
-							</Link>
-						</li>
-					</ul>
-				</nav>
-				<nav aria-label={t("mer.landing.footerPolicies")}>
-					<h3>{t("mer.landing.footerPolicies")}</h3>
-					<ul>
-						{POLICIES.map((policy) => (
-							<li key={policy.slug}>
-								<Link href={`/chinh-sach/${policy.slug}`}>
-									{pick(policy.name)}
-								</Link>
-							</li>
-						))}
-					</ul>
-				</nav>
-				<div className={styles.footerContact}>
-					<h3>{t("mer.landing.footerContact")}</h3>
 					<p>{t("mer.landing.footerSaigon")}</p>
-					<p><a href={ZALO_URL} target="_blank" rel="noopener noreferrer">{t("mer.landing.contactZalo")}</a></p>
-					<p><a href={FACEBOOK_URL} target="_blank" rel="noopener noreferrer">{t("mer.landing.contactFacebook")}</a>{" · "}<a href={MESSENGER_URL} target="_blank" rel="noopener noreferrer">{t("mer.landing.contactMessenger")}</a></p>
-					<p>
-						{t("mer.landing.footerEmailLabel")}{" "}
-						<a href={`mailto:${CONTACT_EMAIL}`}>{CONTACT_EMAIL}</a>
-					</p>
-					<p>
-						{t("mer.landing.footerAdminLabel")}{" "}
-						<a href={ADMIN_URL} target="_blank" rel="noreferrer">
-							admin.mercms.shop
-						</a>
-					</p>
-					<p>
-						{t("mer.landing.footerDocsLabel")}{" "}
-						<a href={DOCS_URL} target="_blank" rel="noreferrer">
-							docs.mercms.shop
-						</a>
-					</p>
+					<p><a href={ZALO_URL} target="_blank" rel="noopener noreferrer">{t("mer.landing.contactZalo")}</a>{" · "}<a href={MESSENGER_URL} target="_blank" rel="noopener noreferrer">{t("mer.landing.contactMessenger")}</a></p>
+					<p>{t("mer.landing.footerEmailLabel")} <a href={`mailto:${CONTACT_EMAIL}`}>{CONTACT_EMAIL}</a></p>
 				</div>
+				<nav aria-label={t("mer.landing.navPacks")}>
+					<h3>{t("mer.landing.navPacks")}</h3>
+					<ul>
+						{CATEGORIES.slice(0, 8).map((category) => (
+							<li key={category.slug}><Link href={`/giai-phap/${category.slug}`}>{pick(category.name)}</Link></li>
+						))}
+						<li><Link href="/giai-phap">{t("mer.landing.menuAllSolutions")}</Link></li>
+						<li><Link href="/vi-du">{t("mer.landing.menuExamples")}</Link></li>
+					</ul>
+				</nav>
+				<nav aria-label={t("mer.landing.footerProducts")}>
+					<h3>{t("mer.landing.footerProducts")}</h3>
+					<ul>
+						{["a","b","c","d","e","f","g","h"].map((letter) => (
+							<li key={letter}><Link href={`/san-pham?nhom=${letter}`}>{groupName(letter)}</Link></li>
+						))}
+						<li><Link href="/san-pham">{t("mer.landing.menuAllModules")}</Link></li>
+						<li><Link href="/bang-gia">{t("mer.landing.navPricing")}</Link></li>
+						<li><Link href="/uoc-tinh-chi-phi">{t("mer.landing.navEstimator")}</Link></li>
+					</ul>
+				</nav>
+				<nav aria-label={t("mer.landing.footerProjects")}>
+					<h3>{t("mer.landing.footerProjects")}</h3>
+					<ul>
+						<li><Link href="/du-an?loai=website">{t("mer.landing.menuProjectsWebsite")}</Link></li>
+						<li><Link href="/du-an?loai=app">{t("mer.landing.menuProjectsApp")}</Link></li>
+						<li><Link href="/du-an?loai=figma">{t("mer.landing.menuProjectsFigma")}</Link></li>
+						{FEATURED_PROJECT_SLUGS.map((slug) => {
+							const project = PROJECTS.find((item) => item.slug === slug);
+							return project ? <li key={slug}><Link href={`/du-an/${slug}`}>{pick(project.name)}</Link></li> : null;
+						})}
+						<li><Link href="/du-an">{t("mer.landing.menuAllProjects")}</Link></li>
+						<li><Link href="/portfolio">{t("mer.landing.navPortfolio")}</Link></li>
+					</ul>
+				</nav>
+				<nav aria-label={t("mer.landing.footerContent")}>
+					<h3>{t("mer.landing.footerContent")}</h3>
+					<ul>
+						{PAIN_CATEGORIES.slice(0, 6).map((category) => (
+							<li key={category.slug}><Link href={`/bai-viet/danh-muc/${category.slug}`}>{pick(category.name)}</Link></li>
+						))}
+						<li><Link href="/bai-viet">{t("mer.landing.menuAllArticles")}</Link></li>
+						<li><Link href="/huong-dan">{t("mer.landing.navGuides")}</Link></li>
+						<li><Link href="/thu-vien-hinh-anh">{t("mer.landing.navGallery")}</Link></li>
+						<li><Link href="/tags">{t("mer.landing.navTags")}</Link></li>
+						<li><Link href="/da-luu">{t("mer.landing.navSaved")}</Link></li>
+					</ul>
+				</nav>
+				<nav aria-label={t("mer.landing.footerAboutMer")}>
+					<h3>{t("mer.landing.footerAboutMer")}</h3>
+					<ul>
+						<li><Link href="/gioi-thieu">{t("mer.landing.navAbout")}</Link></li>
+						<li><Link href="/portfolio">{t("mer.landing.navPortfolio")}</Link></li>
+						<li><Link href="/dat-lich-tu-van">{t("mer.landing.navBooking")}</Link></li>
+						<li><Link href="/lien-he">{t("mer.landing.navContact")}</Link></li>
+						{POLICIES.slice(0, 3).map((policy) => (
+							<li key={policy.slug}><Link href={`/chinh-sach/${policy.slug}`}>{pick(policy.name)}</Link></li>
+						))}
+						<li><Link href="/chinh-sach">{t("mer.landing.footerPolicies")}</Link></li>
+						<li><a href={ADMIN_URL} target="_blank" rel="noreferrer">{t("mer.landing.navAdmin")}</a></li>
+						<li><a href={DOCS_URL} target="_blank" rel="noreferrer">{t("mer.landing.navDocs")}</a></li>
+					</ul>
+				</nav>
 			</div>
 			<div className={`${styles.container} ${styles.footerBottom}`}>
 				<p>{t("mer.landing.footerRights", { v0: year })}</p>

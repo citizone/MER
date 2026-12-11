@@ -28,7 +28,7 @@ import {
 	type PricingPackage,
 } from "./pricing";
 
-const IMG_COST_SAVING = "/images/mer-pain-cost-saving.svg";
+const IMG_COST_SAVING = "/images/mer-hq-pricing.svg";
 const IMG_CHEAP_TRAP = "/images/mer-pain-cheap-trap.svg";
 const IMG_SAIGON_CONSULT = "/images/mer-pain-saigon-consult.svg";
 const IMG_ERP_DASHBOARD = "/images/mer-img-erp-dashboard.svg";

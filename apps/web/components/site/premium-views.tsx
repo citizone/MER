@@ -26,7 +26,7 @@ export function EstimatorView() {
 				title={t("mer.landing.estimatorTitle")}
 				lead={t("mer.landing.estimatorLead")}
 				visualSlug="nen-tang-tuy-bien"
-				visualSrc="/images/mer-pain-cost-saving.svg"
+				visualSrc="/images/mer-hq-estimator.svg"
 				visualAlt={t("mer.landing.estimatorSeoTitle")}
 				crumbs={[
 					{ href: "/", label: t("mer.landing.navHome") },
@@ -64,6 +64,8 @@ export function BookingView() {
 				title={t("mer.landing.bookingTitle")}
 				lead={t("mer.landing.bookingLead")}
 				visualSlug="portfolio"
+				visualSrc="/images/mer-hq-booking.svg"
+				visualAlt={t("mer.landing.bookingSeoTitle")}
 				crumbs={[
 					{ href: "/", label: t("mer.landing.navHome") },
 					{ label: t("mer.landing.navBooking") },

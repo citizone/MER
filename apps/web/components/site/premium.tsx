@@ -280,9 +280,17 @@ export function BentoCapabilities() {
 /* Before / after: Figma direction vs live website                     */
 /* ------------------------------------------------------------------ */
 
+const BEFORE_AFTER_PAIRS = [
+	{ slug: "wifiprovn", name: "WifiProVN" },
+	{ slug: "sofa-company", name: "SofaCompany" },
+	{ slug: "heart-of-darkness", name: "Heart of Darkness" },
+] as const;
+
 export function BeforeAfter() {
 	const { t } = useLanguage();
 	const [pos, setPos] = useState(50);
+	const [pairIndex, setPairIndex] = useState(0);
+	const pair = BEFORE_AFTER_PAIRS[pairIndex] ?? BEFORE_AFTER_PAIRS[0];
 	return (
 		<section className={`${styles.section} ${styles.sectionTint}`} id="before-after">
 			<div className={styles.container}>
@@ -291,24 +299,45 @@ export function BeforeAfter() {
 					<h2 className={styles.h2}>{t("mer.landing.beforeAfterTitle")}</h2>
 					<p className={styles.lead}>{t("mer.landing.beforeAfterLead")}</p>
 				</Reveal>
+				<div className={premium.baTabs} role="tablist" aria-label={t("mer.landing.beforeAfterKicker")}>
+					{BEFORE_AFTER_PAIRS.map((item, index) => (
+						<button
+							key={item.slug}
+							type="button"
+							role="tab"
+							aria-selected={index === pairIndex}
+							className={`${premium.baTab} ${index === pairIndex ? premium.baTabActive : ""}`}
+							onClick={() => { setPairIndex(index); setPos(50); }}
+						>
+							{item.name}
+						</button>
+					))}
+				</div>
 				<Reveal>
 					<div
 						className={premium.baWrap}
 						style={{ "--ba": `${pos}%` } as React.CSSProperties}
 					>
 						{/* eslint-disable-next-line @next/next/no-img-element */}
-						<img src="/images/mer-figma-9inn.svg" alt={t("mer.landing.beforeLabel")} />
+						<img
+							src={`/images/mer-ba-${pair.slug}-figma.svg`}
+							alt={`${t("mer.landing.beforeLabel")} — ${pair.name}`}
+							width={1200}
+							height={760}
+						/>
 						{/* eslint-disable-next-line @next/next/no-img-element */}
 						<img
 							className={premium.baAfter}
-							src="/images/mer-shot-wifiprovn.svg"
-							alt={t("mer.landing.afterLabel")}
+							src={`/images/mer-ba-${pair.slug}-live.svg`}
+							alt={`${t("mer.landing.afterLabel")} — ${pair.name}`}
+							width={1200}
+							height={760}
 						/>
 						<span className={`${premium.baTag} ${premium.baTagBefore}`}>
 							{t("mer.landing.beforeLabel")}
 						</span>
 						<span className={`${premium.baTag} ${premium.baTagAfter}`}>
-							{t("mer.landing.afterLabel")}
+							{t("mer.landing.afterLabel")} · {pair.name}
 						</span>
 						<span className={premium.baHandle} aria-hidden="true" />
 						<input
@@ -320,6 +349,18 @@ export function BeforeAfter() {
 							aria-label={t("mer.landing.beforeAfterAria")}
 							onChange={(event) => setPos(Number(event.target.value))}
 						/>
+					</div>
+					<div className={premium.baCaption}>
+						<p>{t("mer.landing.beforeAfterCaption", { v0: pair.name })}</p>
+						<div className={premium.baCaptionLinks}>
+							<Link href={`/du-an/${pair.slug}`}>
+								{t("mer.landing.beforeAfterViewProject", { v0: pair.name })} →
+							</Link>
+							<Link href={`/lien-he?du-an=${pair.slug}`}>
+								{t("mer.landing.beforeAfterSimilar")} →
+							</Link>
+							<Link href="/bang-gia">{t("mer.landing.seePricing")} →</Link>
+						</div>
 					</div>
 				</Reveal>
 			</div>

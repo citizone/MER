@@ -281,8 +281,11 @@ export const ALL_SITE_IMAGES: readonly SiteImage[] = [
 
 /* ---------------- Page-level visuals ---------------- */
 
-/** Home hero keeps the backend poster for brand recognition. */
-export const heroImage: SiteImage = imagePosterBackend;
+/** Home hero: the MER dev team at work (HQ editorial image). */
+export const heroImage: SiteImage = {
+	src: "/images/mer-hq-hero-team.svg",
+	altKey: "mer.landing.imgAltHeroTeam",
+};
 /** About page: team handing over the finished website to the client. */
 export const aboutImage: SiteImage = imageHandover;
 /** Contact page: same handover scene, meet-the-team feel. */

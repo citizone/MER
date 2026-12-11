@@ -62,3 +62,9 @@ textarea {
 		scroll-behavior: auto;
 	}
 }
+
+/* HQ imagery motion: gentle zoom inside cards, no layout shift */
+@media (prefers-reduced-motion: no-preference) {
+  a img { transition: transform .45s cubic-bezier(.22,.61,.36,1); }
+  a:hover img { transform: scale(1.035); }
+}

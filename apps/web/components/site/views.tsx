@@ -508,12 +508,15 @@ export function ProductsView() {
 	const [sort, setSort] = useState<SortMode>("name");
 	const [tier, setTier] = useState("");
 	const [tag, setTag] = useState("");
+	const [group, setGroup] = useState("");
 	const [view, setView] = useViewMode("san-pham", "grid");
 	useEffect(() => {
 		const category = queryParam("danh-muc");
 		if (categoryBySlug(category)) setCategorySlug(category);
 		setQuery(queryParam("q"));
 		setTag(queryParam("tag"));
+		const nhom = queryParam("nhom").toLowerCase();
+		if (/^[a-h]$/.test(nhom)) setGroup(nhom);
 	}, []);
 
 	const results = useMemo(() => {
@@ -526,6 +529,11 @@ export function ProductsView() {
 			)
 				return false;
 			if (tier && product.tier !== tier) return false;
+			if (
+				group &&
+				!product.groupEn.toLowerCase().startsWith(`group ${group} `)
+			)
+				return false;
 			if (tag && !tagsFor("product", product.slug).includes(tag))
 				return false;
 			const haystack = [
@@ -559,7 +567,7 @@ export function ProductsView() {
 			);
 		}
 		return sorted;
-	}, [query, categorySlug, sort, tier, tag, language]);
+	}, [query, categorySlug, sort, tier, tag, group, language]);
 	const { visible, hasMore, loadMore, shown, total } =
 		useLoadMore(results);
 	const suggestions: Suggestion[] = results.map((product) => ({
@@ -575,10 +583,18 @@ export function ProductsView() {
 		else url.searchParams.delete("danh-muc");
 		window.history.replaceState(null, "", url.toString());
 	};
+	const syncGroup = (letter: string) => {
+		setGroup(letter);
+		const url = new URL(window.location.href);
+		if (letter) url.searchParams.set("nhom", letter);
+		else url.searchParams.delete("nhom");
+		window.history.replaceState(null, "", url.toString());
+	};
 	const clearAll = () => {
 		setQuery("");
 		setTier("");
 		setTag("");
+		syncGroup("");
 		syncCategory("");
 	};
 
@@ -654,6 +670,27 @@ export function ProductsView() {
 								<option value="industry">
 									{t("mer.landing.tierIndustry")}
 								</option>
+							</select>
+						</label>
+						<label className={site.searchLabel}>
+							{t("mer.landing.filterGroup")}
+							<select
+								value={group}
+								onChange={(event) => syncGroup(event.target.value)}
+								aria-label={t("mer.landing.filterGroup")}
+								className={site.sortSelect}
+							>
+								<option value="">{t("mer.landing.groupAll")}</option>
+								{["a", "b", "c", "d", "e", "f", "g", "h"].map((letter) => {
+									const sample = PRODUCTS.find((product) =>
+										product.groupEn.toLowerCase().startsWith(`group ${letter} `),
+									);
+									return (
+										<option key={letter} value={letter}>
+											{language === "vi" ? sample?.groupVi : sample?.groupEn}
+										</option>
+									);
+								})}
 							</select>
 						</label>
 						<label className={site.searchLabel}>

@@ -76,6 +76,70 @@ const bookingLink: GalleryLink = {
 
 export const GALLERY_ITEMS: GalleryItem[] = [
 	{
+		id: "hq-hero-team",
+		src: "/images/mer-hq-hero-team.svg",
+		isNew: true,
+		topic: "dong-hanh",
+		title: { vi: "Team dev MER tại studio", en: "The MER dev team in studio" },
+		caption: {
+			vi: "Design, Frontend, Backend và QA cùng một team — nỗi lo bàn giao rời rạc được giải quyết bằng một đầu mối chịu trách nhiệm.",
+			en: "Design, Frontend, Backend and QA in one team — fragmented handover worries solved by a single accountable crew.",
+		},
+		alt: {
+			vi: "Team dev MER làm việc trong studio nâu vàng với dashboard ERP lớn phía sau",
+			en: "MER dev team working in an espresso-and-gold studio with a large ERP dashboard behind them",
+		},
+		links: [bookingLink, estimatorLink],
+	},
+	{
+		id: "hq-pricing",
+		src: "/images/mer-hq-pricing.svg",
+		isNew: true,
+		topic: "kiem-soat",
+		title: { vi: "Đầu tư đúng, không làm lại", en: "Invest right, never rebuild" },
+		caption: {
+			vi: "Báo giá rõ phạm vi ngay từ đầu giúp tránh bẫy giá rẻ rồi trả gấp nhiều lần để sửa và làm lại.",
+			en: "A clear-scope quote upfront avoids the cheap trap that costs multiples to fix and rebuild.",
+		},
+		alt: {
+			vi: "Chủ doanh nghiệp bắt tay Leader team dev MER bên laptop trong văn phòng ấm",
+			en: "Business owner shaking hands with the MER dev team leader beside a laptop in a warm office",
+		},
+		links: [{ label: { vi: "Bảng giá MER", en: "MER pricing" }, href: "/bang-gia" }, estimatorLink],
+	},
+	{
+		id: "hq-estimator",
+		src: "/images/mer-hq-estimator.svg",
+		isNew: true,
+		topic: "van-hanh",
+		title: { vi: "Ước tính rõ trước khi làm", en: "Clear estimates before building" },
+		caption: {
+			vi: "Chốt phạm vi, thời gian và khoảng ngân sách sơ bộ trước giúp doanh nghiệp chủ động kế hoạch, không đội chi phí bất ngờ.",
+			en: "Agreeing scope, timeline and a rough budget first keeps the business in control with no surprise overruns.",
+		},
+		alt: {
+			vi: "Khách hàng và tư vấn MER lập kế hoạch dự án với giấy ghi chú và laptop",
+			en: "Client and MER consultant planning project scope with sticky notes and a laptop",
+		},
+		links: [estimatorLink, bookingLink],
+	},
+	{
+		id: "hq-booking",
+		src: "/images/mer-hq-booking.svg",
+		isNew: true,
+		topic: "dong-hanh",
+		title: { vi: "Gặp trực tiếp tại Sài Gòn", en: "Meet in person in Saigon" },
+		caption: {
+			vi: "Trao đổi trực tiếp với Leader giúp hiểu đúng nỗi lo vận hành trước khi chọn giải pháp, thay vì báo giá qua loa.",
+			en: "Talking directly with the Leader surfaces the real operational pain before choosing a solution, instead of a rushed quote.",
+		},
+		alt: {
+			vi: "Leader team dev MER tư vấn trực tiếp cho chủ doanh nghiệp tại quán cà phê Sài Gòn",
+			en: "MER dev team leader consulting a business owner in person at a Saigon cafe",
+		},
+		links: [bookingLink],
+	},
+	{
 		id: "crm-care",
 		src: "/images/mer-pain-crm-care.svg",
 		isNew: true,

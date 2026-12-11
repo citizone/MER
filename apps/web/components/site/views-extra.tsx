@@ -8,7 +8,7 @@
  * load-more; detail pages carry TOC, reading progress, share/print,
  * favourites and recently-viewed recording.
  */
-import React, { useMemo, useState } from "react";
+import React, { useEffect, useMemo, useState } from "react";
 import Image from "next/image";
 import Link from "next/link";
 import styles from "../landing/landing.module.css";
@@ -971,6 +971,13 @@ export function ProjectsView() {
 	const [kind, setKind] = useState("");
 	const [sort, setSort] = useState<"year" | "name">("year");
 	const [view, setView] = useViewMode("du-an", "grid");
+	useEffect(() => {
+		const params = new URLSearchParams(window.location.search);
+		const loai = params.get("loai") ?? params.get("kind") ?? "";
+		if (["website", "app", "figma"].includes(loai)) setKind(loai);
+		const tagParam = params.get("tag");
+		if (tagParam) setTag(tagParam);
+	}, []);
 	const types = useMemo(
 		() => [...new Set(PROJECTS.map((project) => pick(project.type)))],
 		// eslint-disable-next-line react-hooks/exhaustive-deps
