@@ -23,6 +23,11 @@
 	--radius: 22px;
 	background: var(--paper);
 	color: var(--ink);
+	/* Fill the viewport even on short pages (e.g. 404) so the paper
+	   background and footer reach the bottom edge. */
+	min-height: 100dvh;
+	display: flex;
+	flex-direction: column;
 	font-family:
 		"Be Vietnam Pro",
 		system-ui,
@@ -41,6 +46,10 @@
 	max-width: 100%;
 	height: auto;
 	display: block;
+}
+.page > main {
+	flex: 1 0 auto;
+	width: 100%;
 }
 .page a {
 	color: inherit;
@@ -379,17 +388,6 @@
 }
 .heroPoster img {
 	width: 100%;
-}
-.heroPoster figcaption {
-	position: absolute;
-	left: 16px;
-	bottom: 16px;
-	background: rgba(22, 11, 4, 0.82);
-	color: var(--gold-3);
-	font-weight: 700;
-	font-size: 0.88rem;
-	padding: 8px 16px;
-	border-radius: 999px;
 }
 
 /* Floating pill action bar overlapping the hero lower edge */

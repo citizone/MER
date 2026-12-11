@@ -250,7 +250,6 @@ const LandingPage = () => {
 							priority
 							sizes="(max-width: 900px) 86vw, 420px"
 						/>
-						<figcaption>{t("mer.landing.heroBadge")}</figcaption>
 					</figure>
 				</div>
 				<form

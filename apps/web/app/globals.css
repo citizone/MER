@@ -1,0 +1,64 @@
+/*
+ * Global reset for the public MER Platform site (apps/web).
+ *
+ * The old Velzon Bootstrap landing stylesheet (which carried the
+ * reboot that zeroed the body margin) is no longer loaded, and the
+ * landing/site styles are scoped CSS modules, so without this file
+ * the browser default body margin (8px) and white canvas show as a
+ * white frame around every page. Keep this minimal: page-level
+ * styling stays in the CSS modules.
+ */
+
+*,
+*::before,
+*::after {
+	box-sizing: border-box;
+}
+
+html,
+body {
+	margin: 0;
+	padding: 0;
+}
+
+html {
+	/* Espresso, matching --espresso in landing.module.css, so
+	   overscroll never reveals a white canvas. */
+	background-color: #160b04;
+	scroll-behavior: smooth;
+}
+
+body {
+	background-color: #160b04;
+	font-family:
+		"Be Vietnam Pro",
+		system-ui,
+		-apple-system,
+		"Segoe UI",
+		sans-serif;
+	line-height: 1.65;
+	-webkit-font-smoothing: antialiased;
+	text-rendering: optimizeLegibility;
+}
+
+img,
+picture,
+video,
+canvas,
+svg {
+	display: block;
+	max-width: 100%;
+}
+
+button,
+input,
+select,
+textarea {
+	font: inherit;
+}
+
+@media (prefers-reduced-motion: reduce) {
+	html {
+		scroll-behavior: auto;
+	}
+}

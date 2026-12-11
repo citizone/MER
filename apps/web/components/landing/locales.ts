@@ -41,7 +41,6 @@ export const landingText = {
 		"mer.landing.heroPoint3": "Built to scale — sẵn sàng mở rộng",
 		"mer.landing.heroPosterAlt":
 			"Poster MER: backend chắc, website nhanh, đội ngũ thảo luận kiến trúc frontend, API gateway, backend và database",
-		"mer.landing.heroBadge": "Từ Figma đến ngày ra mắt",
 		"mer.landing.pillLabel": "Bạn cần website loại nào?",
 		"mer.landing.pillTypeLabel": "Loại website",
 		"mer.landing.pillNeedLabel": "Nhu cầu",
@@ -451,7 +450,6 @@ export const landingText = {
 		"mer.landing.heroPoint3": "Built to scale — ready to grow",
 		"mer.landing.heroPosterAlt":
 			"MER poster: strong backend, fast website, the team discussing frontend, API gateway, backend and database architecture",
-		"mer.landing.heroBadge": "From Figma to launch",
 		"mer.landing.pillLabel": "What kind of website do you need?",
 		"mer.landing.pillTypeLabel": "Website type",
 		"mer.landing.pillNeedLabel": "Your need",

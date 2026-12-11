@@ -3,6 +3,7 @@ import Script from "next/script";
 import type { ReactNode } from "react";
 import { landingText } from "../components/landing/locales";
 import SiteShell from "../components/site/SiteShell";
+import "./globals.css";
 
 /**
  * Google tag (gtag.js), measurement ID G-SS0HEQPR5S. Loaded only on
