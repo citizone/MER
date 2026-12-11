@@ -1,0 +1,746 @@
+"use client";
+
+/**
+ * Premium 2026-2027 layer for the MER Platform site: scroll reveal,
+ * count-up proof stats, project marquee, bento capabilities,
+ * before/after Figma slider, journey timeline, interactive cost
+ * estimator, consultation booking, package comparison and a
+ * grounded quick-answer chat assistant. All copy lives in the
+ * landing dictionary (vi/en); motion respects reduced-motion and
+ * content is present in static HTML for SEO.
+ */
+import React, {
+	useEffect,
+	useMemo,
+	useRef,
+	useState,
+	type ReactNode,
+} from "react";
+import Image from "next/image";
+import Link from "next/link";
+import styles from "../landing/landing.module.css";
+import premium from "./premium.module.css";
+import { normalizeSearchText, useLanguage, type LandingKey } from "./language";
+import { PROJECTS } from "./projects";
+import { MESSENGER_URL, ZALO_URL } from "./ui";
+import {
+	imageBackendServer,
+	imageDesignFigma,
+	imageErpDashboard,
+	imageMaintenance,
+	imageQaTesting,
+	imageTeamLeader,
+} from "./images";
+
+/* ------------------------------------------------------------------ */
+/* Motion primitives                                                   */
+/* ------------------------------------------------------------------ */
+
+export function Reveal({
+	children,
+	className,
+}: {
+	children: ReactNode;
+	className?: string | undefined;
+}) {
+	const ref = useRef<HTMLDivElement | null>(null);
+	const [visible, setVisible] = useState(false);
+	useEffect(() => {
+		const node = ref.current;
+		if (!node) return;
+		if (
+			window.matchMedia("(prefers-reduced-motion: reduce)").matches ||
+			!("IntersectionObserver" in window)
+		) {
+			setVisible(true);
+			return;
+		}
+		const observer = new IntersectionObserver(
+			(entries) => {
+				if (entries.some((entry) => entry.isIntersecting)) {
+					setVisible(true);
+					observer.disconnect();
+				}
+			},
+			{ threshold: 0.12 },
+		);
+		observer.observe(node);
+		const fallback = window.setTimeout(() => setVisible(true), 2600);
+		return () => {
+			observer.disconnect();
+			window.clearTimeout(fallback);
+		};
+	}, []);
+	return (
+		<div
+			ref={ref}
+			className={`${premium.reveal} ${visible ? premium.revealVisible : ""} ${className ?? ""}`}
+		>
+			{children}
+		</div>
+	);
+}
+
+export function CountUp({ value, suffix = "" }: { value: number; suffix?: string }) {
+	const ref = useRef<HTMLSpanElement | null>(null);
+	const [shown, setShown] = useState(value);
+	useEffect(() => {
+		const node = ref.current;
+		if (!node) return;
+		if (
+			window.matchMedia("(prefers-reduced-motion: reduce)").matches ||
+			!("IntersectionObserver" in window)
+		) {
+			setShown(value);
+			return;
+		}
+		let frame = 0;
+		const observer = new IntersectionObserver(
+			(entries) => {
+				if (!entries.some((entry) => entry.isIntersecting)) return;
+				observer.disconnect();
+				const start = performance.now();
+				const tick = (now: number) => {
+					const progress = Math.min(1, (now - start) / 1300);
+					setShown(Math.round(value * (1 - Math.pow(1 - progress, 3))));
+					if (progress < 1) frame = requestAnimationFrame(tick);
+				};
+				frame = requestAnimationFrame(tick);
+			},
+			{ threshold: 0.4 },
+		);
+		observer.observe(node);
+		return () => {
+			observer.disconnect();
+			cancelAnimationFrame(frame);
+		};
+	}, [value]);
+	return (
+		<span ref={ref}>
+			{shown.toLocaleString("vi-VN")}
+			{suffix}
+		</span>
+	);
+}
+
+/* ------------------------------------------------------------------ */
+/* Marquee of real project names + stack                               */
+/* ------------------------------------------------------------------ */
+
+const MARQUEE_EXTRA = [
+	"React",
+	"Next.js",
+	"Node.js",
+	"Laravel",
+	"Figma",
+	"PostgreSQL",
+	"REST API",
+	"Design · Dev · QA",
+];
+
+export function ProjectMarquee() {
+	const { t, pick } = useLanguage();
+	const items = [
+		...PROJECTS.slice(0, 18).map((project) => pick(project.name)),
+		...MARQUEE_EXTRA,
+	];
+	const row = (hidden: boolean) => (
+		<div
+			className={premium.marqueeTrack}
+			aria-hidden={hidden || undefined}
+			style={hidden ? { marginTop: -0 } : undefined}
+		>
+			{items.map((item, index) => (
+				<React.Fragment key={`${item}-${index}`}>
+					<span>{item}</span>
+					<i aria-hidden="true">✦</i>
+				</React.Fragment>
+			))}
+		</div>
+	);
+	return (
+		<div
+			className={premium.marqueeWrap}
+			role="marquee"
+			aria-label={t("mer.landing.premiumMarqueeLabel")}
+		>
+			<div style={{ display: "flex", gap: 44, width: "max-content" }}>
+				{row(false)}
+				{row(true)}
+			</div>
+		</div>
+	);
+}
+
+/* ------------------------------------------------------------------ */
+/* Bento capabilities + proof stats                                    */
+/* ------------------------------------------------------------------ */
+
+export function BentoCapabilities() {
+	const { t } = useLanguage();
+	const cards: {
+		title: LandingKey;
+		text: LandingKey;
+		image?: { src: string; altKey: LandingKey | undefined };
+		className: string | undefined;
+	}[] = [
+		{
+			title: "mer.landing.bento2Title",
+			text: "mer.landing.bento2Text",
+			image: imageErpDashboard,
+			className: `${premium.bentoCard} ${premium.bentoDark} ${premium.bentoWide} ${premium.bentoTall}`,
+		},
+		{
+			title: "mer.landing.bento1Title",
+			text: "mer.landing.bento1Text",
+			image: imageDesignFigma,
+			className: `${premium.bentoCard} ${premium.bentoWide}`,
+		},
+		{
+			title: "mer.landing.bento3Title",
+			text: "mer.landing.bento3Text",
+			className: premium.bentoCard,
+		},
+		{
+			title: "mer.landing.bento4Title",
+			text: "mer.landing.bento4Text",
+			className: premium.bentoCard,
+		},
+	];
+	return (
+		<section className={styles.section} id="capabilities">
+			<div className={styles.container}>
+				<Reveal>
+					<p className={styles.kickerDark}>{t("mer.landing.bentoKicker")}</p>
+					<h2 className={styles.h2}>{t("mer.landing.bentoTitle")}</h2>
+					<p className={styles.lead}>{t("mer.landing.bentoLead")}</p>
+				</Reveal>
+				<div className={premium.bento}>
+					{cards.map((card) => (
+						<Reveal key={card.title} className={card.className}>
+							<h3>{t(card.title)}</h3>
+							<p>{t(card.text)}</p>
+							{card.image ? (
+								<Image
+									className={premium.bentoImg}
+									src={card.image.src}
+									alt={card.image.altKey ? t(card.image.altKey) : ""}
+									width={800}
+									height={600}
+									sizes="(max-width: 900px) 92vw, 560px"
+								/>
+							) : null}
+						</Reveal>
+					))}
+					<Reveal className={`${premium.bentoCard} ${premium.bentoFull}`}>
+						<div className={premium.bentoStats}>
+							<div>
+								<b>
+									<CountUp value={35} suffix="+" />
+								</b>
+								<span>{t("mer.landing.bentoStatProjects")}</span>
+							</div>
+							<div>
+								<b>
+									<CountUp value={59} />
+								</b>
+								<span>{t("mer.landing.statModules")}</span>
+							</div>
+							<div>
+								<b>
+									<CountUp value={1371} />
+								</b>
+								<span>{t("mer.landing.statRoutes")}</span>
+							</div>
+							<div>
+								<b>
+									<CountUp value={18} />
+								</b>
+								<span>{t("mer.landing.bentoStatIndustries")}</span>
+							</div>
+							<div>
+								<b>
+									<CountUp value={6} suffix="+" />
+								</b>
+								<span>{t("mer.landing.bentoStatYears")}</span>
+							</div>
+							<div>
+								<b>VI/EN</b>
+								<span>{t("mer.landing.statLanguages")}</span>
+							</div>
+						</div>
+					</Reveal>
+				</div>
+			</div>
+		</section>
+	);
+}
+
+/* ------------------------------------------------------------------ */
+/* Before / after: Figma direction vs live website                     */
+/* ------------------------------------------------------------------ */
+
+export function BeforeAfter() {
+	const { t } = useLanguage();
+	const [pos, setPos] = useState(50);
+	return (
+		<section className={`${styles.section} ${styles.sectionTint}`} id="before-after">
+			<div className={styles.container}>
+				<Reveal>
+					<p className={styles.kickerDark}>{t("mer.landing.beforeAfterKicker")}</p>
+					<h2 className={styles.h2}>{t("mer.landing.beforeAfterTitle")}</h2>
+					<p className={styles.lead}>{t("mer.landing.beforeAfterLead")}</p>
+				</Reveal>
+				<Reveal>
+					<div
+						className={premium.baWrap}
+						style={{ "--ba": `${pos}%` } as React.CSSProperties}
+					>
+						{/* eslint-disable-next-line @next/next/no-img-element */}
+						<img src="/images/mer-figma-9inn.svg" alt={t("mer.landing.beforeLabel")} />
+						{/* eslint-disable-next-line @next/next/no-img-element */}
+						<img
+							className={premium.baAfter}
+							src="/images/mer-shot-wifiprovn.svg"
+							alt={t("mer.landing.afterLabel")}
+						/>
+						<span className={`${premium.baTag} ${premium.baTagBefore}`}>
+							{t("mer.landing.beforeLabel")}
+						</span>
+						<span className={`${premium.baTag} ${premium.baTagAfter}`}>
+							{t("mer.landing.afterLabel")}
+						</span>
+						<span className={premium.baHandle} aria-hidden="true" />
+						<input
+							className={premium.baRange}
+							type="range"
+							min={2}
+							max={98}
+							value={pos}
+							aria-label={t("mer.landing.beforeAfterAria")}
+							onChange={(event) => setPos(Number(event.target.value))}
+						/>
+					</div>
+				</Reveal>
+			</div>
+		</section>
+	);
+}
+
+/* ------------------------------------------------------------------ */
+/* Journey timeline                                                    */
+/* ------------------------------------------------------------------ */
+
+export function JourneyTimeline() {
+	const { t } = useLanguage();
+	const items: [LandingKey, LandingKey, LandingKey][] = [
+		["mer.landing.tl1Year", "mer.landing.tl1Title", "mer.landing.tl1Text"],
+		["mer.landing.tl2Year", "mer.landing.tl2Title", "mer.landing.tl2Text"],
+		["mer.landing.tl3Year", "mer.landing.tl3Title", "mer.landing.tl3Text"],
+		["mer.landing.tl4Year", "mer.landing.tl4Title", "mer.landing.tl4Text"],
+	];
+	return (
+		<section className={styles.section} id="journey">
+			<div className={styles.container}>
+				<Reveal>
+					<p className={styles.kickerDark}>{t("mer.landing.timelineKicker")}</p>
+					<h2 className={styles.h2}>{t("mer.landing.timelineTitle")}</h2>
+				</Reveal>
+				<div className={premium.timeline}>
+					{items.map(([year, title, text]) => (
+						<Reveal key={year} className={premium.tlItem}>
+							<span className={premium.tlYear}>{t(year)}</span>
+							<div>
+								<h3>{t(title)}</h3>
+								<p>{t(text)}</p>
+							</div>
+						</Reveal>
+					))}
+				</div>
+			</div>
+		</section>
+	);
+}
+
+/* ------------------------------------------------------------------ */
+/* Cost estimator                                                      */
+/* ------------------------------------------------------------------ */
+
+const EST_TYPES: { id: string; key: LandingKey; weeks: [number, number]; budget: [number, number] }[] = [
+	{ id: "web", key: "mer.landing.estTypeWeb", weeks: [2, 5], budget: [15, 45] },
+	{ id: "ecom", key: "mer.landing.estTypeEcom", weeks: [4, 10], budget: [35, 120] },
+	{ id: "erp", key: "mer.landing.estTypeErp", weeks: [8, 20], budget: [90, 350] },
+	{ id: "app", key: "mer.landing.estTypeApp", weeks: [8, 18], budget: [80, 300] },
+	{ id: "platform", key: "mer.landing.estTypePlatform", weeks: [12, 30], budget: [180, 700] },
+];
+const EST_SCALES: { id: string; key: LandingKey; factor: number }[] = [
+	{ id: "small", key: "mer.landing.estScaleSmall", factor: 1 },
+	{ id: "medium", key: "mer.landing.estScaleMedium", factor: 1.5 },
+	{ id: "large", key: "mer.landing.estScaleLarge", factor: 2.2 },
+];
+const EST_FEATURES: { id: string; key: LandingKey; weeks: number; budget: number }[] = [
+	{ id: "payment", key: "mer.landing.estFeatPayment", weeks: 1, budget: 12 },
+	{ id: "booking", key: "mer.landing.estFeatBooking", weeks: 1, budget: 10 },
+	{ id: "multilang", key: "mer.landing.estFeatMultiLang", weeks: 1, budget: 8 },
+	{ id: "admin", key: "mer.landing.estFeatAdmin", weeks: 3, budget: 45 },
+	{ id: "mobile", key: "mer.landing.estFeatMobileApp", weeks: 6, budget: 90 },
+	{ id: "seo", key: "mer.landing.estFeatSeo", weeks: 1, budget: 10 },
+];
+const EST_DESIGNS: { id: string; key: LandingKey; factor: number }[] = [
+	{ id: "template", key: "mer.landing.estDesignTemplate", factor: 1 },
+	{ id: "custom", key: "mer.landing.estDesignCustom", factor: 1.3 },
+	{ id: "premium", key: "mer.landing.estDesignPremium", factor: 1.6 },
+];
+
+export function Estimator() {
+	const { t } = useLanguage();
+	const [type, setType] = useState("ecom");
+	const [scale, setScale] = useState("medium");
+	const [design, setDesign] = useState("custom");
+	const [features, setFeatures] = useState<string[]>(["payment"]);
+	const result = useMemo(() => {
+		const base = EST_TYPES.find((item) => item.id === type) ?? EST_TYPES[0]!;
+		const scaleFactor = EST_SCALES.find((item) => item.id === scale)?.factor ?? 1;
+		const designFactor = EST_DESIGNS.find((item) => item.id === design)?.factor ?? 1;
+		const extra = EST_FEATURES.filter((item) => features.includes(item.id));
+		const extraWeeks = extra.reduce((sum, item) => sum + item.weeks, 0);
+		const extraBudget = extra.reduce((sum, item) => sum + item.budget, 0);
+		return {
+			weeks: [
+				Math.max(1, Math.round(base.weeks[0] * scaleFactor) + extraWeeks),
+				Math.round(base.weeks[1] * scaleFactor) + extraWeeks,
+			] as [number, number],
+			budget: [
+				Math.round((base.budget[0] * scaleFactor * designFactor + extraBudget) / 5) * 5,
+				Math.round((base.budget[1] * scaleFactor * designFactor + extraBudget) / 5) * 5,
+			] as [number, number],
+		};
+	}, [type, scale, design, features]);
+	const summary = [
+		t("mer.landing.estSummary"),
+		`${t("mer.landing.estType")}: ${t(EST_TYPES.find((i) => i.id === type)!.key)}`,
+		`${t("mer.landing.estScale")}: ${t(EST_SCALES.find((i) => i.id === scale)!.key)}`,
+		`${t("mer.landing.estDesign")}: ${t(EST_DESIGNS.find((i) => i.id === design)!.key)}`,
+		`${t("mer.landing.estFeatures")}: ${EST_FEATURES.filter((i) => features.includes(i.id)).map((i) => t(i.key)).join(", ") || "—"}`,
+		`${t("mer.landing.estResultTime")}: ${result.weeks[0]}–${result.weeks[1]} ${t("mer.landing.estWeeks")}`,
+		`${t("mer.landing.estResultBudget")}: ${result.budget[0]}–${result.budget[1]} ${t("mer.landing.estMillion")}`,
+	].join("\n");
+	const chip = (active: boolean) =>
+		`${premium.chip} ${active ? premium.chipActive : ""}`;
+	return (
+		<div className={premium.toolGrid}>
+			<div className={premium.panel}>
+				<span className={premium.fieldLabel}>{t("mer.landing.estType")}</span>
+				<div className={premium.chipRow} role="group" aria-label={t("mer.landing.estType")}>
+					{EST_TYPES.map((item) => (
+						<button key={item.id} type="button" aria-pressed={type === item.id} className={chip(type === item.id)} onClick={() => setType(item.id)}>
+							{t(item.key)}
+						</button>
+					))}
+				</div>
+				<span className={premium.fieldLabel}>{t("mer.landing.estScale")}</span>
+				<div className={premium.chipRow} role="group" aria-label={t("mer.landing.estScale")}>
+					{EST_SCALES.map((item) => (
+						<button key={item.id} type="button" aria-pressed={scale === item.id} className={chip(scale === item.id)} onClick={() => setScale(item.id)}>
+							{t(item.key)}
+						</button>
+					))}
+				</div>
+				<span className={premium.fieldLabel}>{t("mer.landing.estFeatures")}</span>
+				<div className={premium.chipRow} role="group" aria-label={t("mer.landing.estFeatures")}>
+					{EST_FEATURES.map((item) => {
+						const active = features.includes(item.id);
+						return (
+							<button
+								key={item.id}
+								type="button"
+								aria-pressed={active}
+								className={chip(active)}
+								onClick={() =>
+									setFeatures((prev) =>
+										active ? prev.filter((id) => id !== item.id) : [...prev, item.id],
+									)
+								}
+							>
+								{active ? "✓ " : ""}
+								{t(item.key)}
+							</button>
+						);
+					})}
+				</div>
+				<span className={premium.fieldLabel}>{t("mer.landing.estDesign")}</span>
+				<div className={premium.chipRow} role="group" aria-label={t("mer.landing.estDesign")}>
+					{EST_DESIGNS.map((item) => (
+						<button key={item.id} type="button" aria-pressed={design === item.id} className={chip(design === item.id)} onClick={() => setDesign(item.id)}>
+							{t(item.key)}
+						</button>
+					))}
+				</div>
+			</div>
+			<div className={`${premium.panel} ${premium.panelDark}`} aria-live="polite">
+				<p className={premium.resultLabel}>{t("mer.landing.estResultTime")}</p>
+				<p className={premium.resultBig}>
+					{result.weeks[0]}–{result.weeks[1]} {t("mer.landing.estWeeks")}
+				</p>
+				<p className={premium.resultLabel}>{t("mer.landing.estResultBudget")}</p>
+				<p className={premium.resultBig}>
+					{result.budget[0]}–{result.budget[1]} {t("mer.landing.estMillion")}
+				</p>
+				<p className={premium.resultNote}>{t("mer.landing.estNote")}</p>
+				<div className={premium.resultActions}>
+					<a
+						className={styles.btnGold}
+						href={`${ZALO_URL}?text=${encodeURIComponent(summary)}`}
+						target="_blank"
+						rel="noopener noreferrer"
+					>
+						{t("mer.landing.estSend")}
+					</a>
+					<Link className={styles.btnBrown} href="/dat-lich-tu-van">
+						{t("mer.landing.estBook")}
+					</Link>
+				</div>
+			</div>
+		</div>
+	);
+}
+
+/* ------------------------------------------------------------------ */
+/* Booking                                                             */
+/* ------------------------------------------------------------------ */
+
+const BOOK_TIMES = ["09:00", "10:30", "14:00", "15:30", "17:00", "19:30"];
+
+export function Booking() {
+	const { t } = useLanguage();
+	const [date, setDate] = useState("");
+	const [time, setTime] = useState(BOOK_TIMES[1]!);
+	const [channel, setChannel] = useState<LandingKey>("mer.landing.bookZalo");
+	const [name, setName] = useState("");
+	const [topic, setTopic] = useState("");
+	const summary = [
+		t("mer.landing.bookSummary"),
+		`${t("mer.landing.bookName")}: ${name || "—"}`,
+		`${t("mer.landing.bookDate")}: ${date || "—"} ${time}`,
+		`${t("mer.landing.bookChannel")}: ${t(channel)}`,
+		`${t("mer.landing.bookTopic")}: ${topic || "—"}`,
+	].join("\n");
+	const channels: LandingKey[] = [
+		"mer.landing.bookZalo",
+		"mer.landing.bookMessenger",
+		"mer.landing.bookSaigon",
+	];
+	return (
+		<div className={premium.toolGrid}>
+			<div className={premium.panel}>
+				<label className={premium.fieldLabel} htmlFor="book-name">
+					{t("mer.landing.bookName")}
+				</label>
+				<input id="book-name" className={premium.input} value={name} onChange={(e) => setName(e.target.value)} autoComplete="name" />
+				<label className={premium.fieldLabel} htmlFor="book-date">
+					{t("mer.landing.bookDate")}
+				</label>
+				<input id="book-date" type="date" className={premium.input} value={date} onChange={(e) => setDate(e.target.value)} />
+				<span className={premium.fieldLabel}>{t("mer.landing.bookTime")}</span>
+				<div className={premium.chipRow} role="group" aria-label={t("mer.landing.bookTime")}>
+					{BOOK_TIMES.map((slot) => (
+						<button key={slot} type="button" aria-pressed={time === slot} className={`${premium.chip} ${time === slot ? premium.chipActive : ""}`} onClick={() => setTime(slot)}>
+							{slot}
+						</button>
+					))}
+				</div>
+				<span className={premium.fieldLabel}>{t("mer.landing.bookChannel")}</span>
+				<div className={premium.chipRow} role="group" aria-label={t("mer.landing.bookChannel")}>
+					{channels.map((item) => (
+						<button key={item} type="button" aria-pressed={channel === item} className={`${premium.chip} ${channel === item ? premium.chipActive : ""}`} onClick={() => setChannel(item)}>
+							{t(item)}
+						</button>
+					))}
+				</div>
+				<label className={premium.fieldLabel} htmlFor="book-topic">
+					{t("mer.landing.bookTopic")}
+				</label>
+				<textarea id="book-topic" className={premium.input} value={topic} onChange={(e) => setTopic(e.target.value)} />
+			</div>
+			<div className={`${premium.panel} ${premium.panelDark}`} aria-live="polite">
+				<Image
+					className={premium.bentoImg}
+					src={imageTeamLeader.src}
+					alt={imageTeamLeader.altKey ? t(imageTeamLeader.altKey) : ""}
+					width={800}
+					height={600}
+					sizes="(max-width: 980px) 92vw, 420px"
+				/>
+				<p className={premium.resultNote} style={{ marginTop: 18 }}>
+					{t("mer.landing.bookNote")}
+				</p>
+				<div className={premium.resultActions}>
+					<a
+						className={styles.btnGold}
+						href={`${channel === "mer.landing.bookMessenger" ? MESSENGER_URL : ZALO_URL}?text=${encodeURIComponent(summary)}`}
+						target="_blank"
+						rel="noopener noreferrer"
+					>
+						{t("mer.landing.bookSubmit")}
+					</a>
+				</div>
+			</div>
+		</div>
+	);
+}
+
+/* ------------------------------------------------------------------ */
+/* Packages                                                            */
+/* ------------------------------------------------------------------ */
+
+export function Packages() {
+	const { t } = useLanguage();
+	const packages: { name: LandingKey; forKey: LandingKey; items: LandingKey; popular?: boolean }[] = [
+		{ name: "mer.landing.pkg1Name", forKey: "mer.landing.pkg1For", items: "mer.landing.pkg1Items" },
+		{ name: "mer.landing.pkg2Name", forKey: "mer.landing.pkg2For", items: "mer.landing.pkg2Items", popular: true },
+		{ name: "mer.landing.pkg3Name", forKey: "mer.landing.pkg3For", items: "mer.landing.pkg3Items" },
+	];
+	return (
+		<div className={premium.pkgGrid}>
+			{packages.map((pkg) => (
+				<Reveal
+					key={pkg.name}
+					className={`${premium.pkgCard} ${pkg.popular ? premium.pkgPopular : ""}`}
+				>
+					{pkg.popular ? (
+						<span className={premium.pkgBadge}>{t("mer.landing.pkgPopular")}</span>
+					) : null}
+					<h3>{t(pkg.name)}</h3>
+					<p>{t(pkg.forKey)}</p>
+					<ul>
+						{t(pkg.items)
+							.split("|")
+							.map((item) => (
+								<li key={item}>{item}</li>
+							))}
+					</ul>
+					<Link
+						className={styles.btnGold}
+						href={`/lien-he?goi=${encodeURIComponent(t(pkg.name))}`}
+					>
+						{t("mer.landing.pkgCta")}
+					</Link>
+				</Reveal>
+			))}
+		</div>
+	);
+}
+
+/* ------------------------------------------------------------------ */
+/* Quick-answer chat assistant grounded in site FAQ content            */
+/* ------------------------------------------------------------------ */
+
+const CHAT_KB: { keywords: string[]; answer: LandingKey }[] = [
+	{ keywords: ["bao lau", "thoi gian", "how long", "timeline"], answer: "mer.landing.faqHireA2" },
+	{ keywords: ["bao hanh", "bao tri", "maintenance", "warranty", "support"], answer: "mer.landing.faqHireA3" },
+	{ keywords: ["sai gon", "gap", "o dau", "where", "meet", "saigon"], answer: "mer.landing.faqHireA4" },
+	{ keywords: ["source", "ban giao", "handover", "code"], answer: "mer.landing.faqHireA5" },
+	{ keywords: ["gia", "chi phi", "bao gia", "cost", "price", "estimate"], answer: "mer.landing.estNote" },
+	{ keywords: ["wordpress"], answer: "mer.landing.heroPoint2" },
+	{ keywords: ["du an", "portfolio", "project", "da lam"], answer: "mer.landing.projectsStats" },
+];
+
+export function ChatAssistant() {
+	const { t } = useLanguage();
+	const [open, setOpen] = useState(false);
+	const [input, setInput] = useState("");
+	const [messages, setMessages] = useState<{ from: "bot" | "user"; text: string }[]>([]);
+	const bodyRef = useRef<HTMLDivElement | null>(null);
+	useEffect(() => {
+		bodyRef.current?.scrollTo({ top: bodyRef.current.scrollHeight });
+	}, [messages, open]);
+	const ask = (raw: string) => {
+		const question = raw.trim();
+		if (!question) return;
+		const needle = normalizeSearchText(question);
+		const hit = CHAT_KB.find((entry) =>
+			entry.keywords.some((keyword) => needle.includes(keyword)),
+		);
+		const answer = hit
+			? t(hit.answer, { v0: "35" })
+			: t("mer.landing.chatFallback");
+		setMessages((prev) => [
+			...prev,
+			{ from: "user", text: question },
+			{ from: "bot", text: answer },
+		]);
+		setInput("");
+	};
+	const suggestions: LandingKey[] = [
+		"mer.landing.chatSug1",
+		"mer.landing.chatSug2",
+		"mer.landing.chatSug3",
+		"mer.landing.chatSug4",
+	];
+	return (
+		<>
+			<button
+				type="button"
+				className={premium.chatFab}
+				aria-label={t(open ? "mer.landing.chatClose" : "mer.landing.chatOpen")}
+				aria-expanded={open}
+				onClick={() => setOpen((value) => !value)}
+			>
+				{open ? "✕" : "💬"}
+			</button>
+			{open ? (
+				<div className={premium.chatPanel} role="dialog" aria-label={t("mer.landing.chatTitle")}>
+					<div className={premium.chatHead}>
+						<span>{t("mer.landing.chatTitle")}</span>
+						<button type="button" aria-label={t("mer.landing.chatClose")} onClick={() => setOpen(false)}>
+							✕
+						</button>
+					</div>
+					<div className={premium.chatBody} ref={bodyRef} aria-live="polite">
+						<p className={`${premium.chatMsg} ${premium.chatBot}`}>{t("mer.landing.chatHello")}</p>
+						{messages.map((message, index) => (
+							<p
+								key={index}
+								className={`${premium.chatMsg} ${message.from === "bot" ? premium.chatBot : premium.chatUser}`}
+							>
+								{message.text}
+							</p>
+						))}
+					</div>
+					<div className={premium.chatSugs}>
+						{suggestions.map((key) => (
+							<button key={key} type="button" onClick={() => ask(t(key))}>
+								{t(key)}
+							</button>
+						))}
+					</div>
+					<form
+						className={premium.chatForm}
+						onSubmit={(event) => {
+							event.preventDefault();
+							ask(input);
+						}}
+					>
+						<input
+							value={input}
+							onChange={(event) => setInput(event.target.value)}
+							placeholder={t("mer.landing.chatPlaceholder")}
+							aria-label={t("mer.landing.chatPlaceholder")}
+						/>
+						<button type="submit">{t("mer.landing.chatSend")}</button>
+					</form>
+					<a className={premium.chatZalo} href={ZALO_URL} target="_blank" rel="noopener noreferrer">
+						{t("mer.landing.chatZalo")} · 093.878.8091
+					</a>
+				</div>
+			) : null}
+		</>
+	);
+}
+
+/* Re-exported visuals for pages that compose premium sections. */
+export const premiumVisuals = {
+	backend: imageBackendServer,
+	qa: imageQaTesting,
+	maintenance: imageMaintenance,
+};

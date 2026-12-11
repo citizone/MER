@@ -1,0 +1,14 @@
+import type { Metadata } from "next";
+import { EstimatorView } from "../../components/site/premium-views";
+import { pageMetadata } from "../../components/site/seo";
+import { landingText } from "../../components/landing/locales";
+
+export const metadata: Metadata = pageMetadata({
+	title: landingText.vi["mer.landing.estimatorSeoTitle"],
+	description: landingText.vi["mer.landing.estimatorSeoDesc"],
+	path: "/uoc-tinh-chi-phi",
+});
+
+export default function EstimatorPage() {
+	return <EstimatorView />;
+}

@@ -26,6 +26,15 @@ import { useLanguage } from "../site/language";
 import ContactForm, { type ContactPrefill } from "../site/ContactForm";
 import { ARTICLES as SITE_ARTICLES } from "../site/content";
 import { RecentlyViewed } from "../site/explorer";
+import {
+	BeforeAfter,
+	BentoCapabilities,
+	CountUp,
+	JourneyTimeline,
+	Packages,
+	ProjectMarquee,
+	Reveal,
+} from "../site/premium";
 import { PROJECTS } from "../site/projects";
 import { ContactChannels, LeaderChips, LeaderMessage, ProjectCard } from "../site/ui";
 import siteStyles from "../site/site.module.css";
@@ -231,13 +240,21 @@ const LandingPage = () => {
 							<li>{t("mer.landing.heroPoint2")}</li>
 							<li>{t("mer.landing.heroPoint3")}</li>
 						</ul>
+						<div className={styles.heroCtas}>
+							<Link href="/uoc-tinh-chi-phi" className={styles.btnGold}>
+								{t("mer.landing.heroCtaEstimate")}
+							</Link>
+							<Link href="/du-an" className={styles.btnBrown}>
+								{t("mer.landing.heroCtaProjects")}
+							</Link>
+						</div>
 						<dl className={styles.stats}>
 							<div>
-								<dt>59</dt>
+								<dt><CountUp value={59} /></dt>
 								<dd>{t("mer.landing.statModules")}</dd>
 							</div>
 							<div>
-								<dt>1.371</dt>
+								<dt><CountUp value={1371} /></dt>
 								<dd>{t("mer.landing.statRoutes")}</dd>
 							</div>
 							<div>
@@ -309,6 +326,10 @@ const LandingPage = () => {
 				</form>
 				<p className={styles.pillHint}>{t("mer.landing.pillHint")}</p>
 			</section>
+
+			<ProjectMarquee />
+
+			<BentoCapabilities />
 
 			{/* Intro: alternating image/text with numbered circles. */}
 			<section className={styles.section} id="platform">
@@ -414,6 +435,10 @@ const LandingPage = () => {
 					</div>
 				</div>
 			</section>
+
+			<BeforeAfter />
+
+			<JourneyTimeline />
 
 			{/* Industry pack cards: visual top, text below. */}
 			<section
@@ -614,6 +639,17 @@ const LandingPage = () => {
 							</article>
 						))}
 					</div>
+				</div>
+			</section>
+
+			<section className={styles.section} id="packages">
+				<div className={styles.container}>
+					<Reveal>
+						<p className={styles.kickerDark}>{t("mer.landing.packagesKicker")}</p>
+						<h2 className={styles.h2}>{t("mer.landing.packagesTitle")}</h2>
+						<p className={styles.lead}>{t("mer.landing.packagesLead")}</p>
+					</Reveal>
+					<Packages />
 				</div>
 			</section>
 

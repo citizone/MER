@@ -24,6 +24,7 @@ import { ARTICLES, CATEGORIES, EXAMPLES } from "./content";
 import { GUIDES } from "./guides";
 import { POLICIES } from "./policies";
 import { PROJECTS } from "./projects";
+import { landingText } from "../landing/locales";
 import { MODULE_ARTICLES } from "./module-articles";
 import { PRODUCTS } from "./products";
 import { TAGS, tagBySlug, tagsFor, type TaggedKind } from "./tags";
@@ -1014,6 +1015,22 @@ function buildIndex(): PaletteItem[] {
 			kind: "article",
 			haystack: `${article.title.vi} ${article.title.en} ${article.description.vi}`,
 		});
+	items.push(
+		{
+			href: "/uoc-tinh-chi-phi",
+			titleVi: landingText.vi["mer.landing.estimatorSeoTitle"],
+			titleEn: landingText.en["mer.landing.estimatorSeoTitle"],
+			kind: "guide",
+			haystack: "uoc tinh chi phi bao gia ngan sach estimate cost price budget",
+		},
+		{
+			href: "/dat-lich-tu-van",
+			titleVi: landingText.vi["mer.landing.bookingSeoTitle"],
+			titleEn: landingText.en["mer.landing.bookingSeoTitle"],
+			kind: "guide",
+			haystack: "dat lich tu van hen gap sai gon booking consultation",
+		},
+	);
 	items.push({
 		href: "/portfolio",
 		titleVi: "PHAM PHUC DEV — Leader team dev MER",
@@ -1051,7 +1068,13 @@ export function CommandPalette() {
 	const inputRef = useRef<HTMLInputElement>(null);
 	const index = useMemo(buildIndex, []);
 	const results = useMemo(() => {
-		if (!query.trim()) return index.slice(0, 8);
+		if (!query.trim()) {
+			const hot = ["/uoc-tinh-chi-phi", "/dat-lich-tu-van", "/portfolio", "/du-an/wifiprovn", "/du-an/weconstruction"];
+			const picked = hot
+				.map((href) => index.find((item) => item.href === href))
+				.filter(Boolean) as PaletteItem[];
+			return [...picked, ...index.filter((item) => !hot.includes(item.href))].slice(0, 8);
+		}
 		const needle = normalizeSearchText(query);
 		const score = (item: PaletteItem) => {
 			const title = normalizeSearchText(

@@ -6,7 +6,7 @@
  * the dark multi-column footer. Styles reuse the landing CSS module
  * so the home page and inner pages share one visual language.
  */
-import React, { useState, type ReactNode } from "react";
+import React, { useEffect, useState, type ReactNode } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import styles from "../landing/landing.module.css";
@@ -17,6 +17,7 @@ import { GUIDE_CATEGORIES } from "./guides";
 import { POLICIES } from "./policies";
 import { BackToTop, CommandPalette, PaletteButton } from "./explorer";
 import { FACEBOOK_URL, MESSENGER_URL, ZALO_URL } from "./ui";
+import { ChatAssistant } from "./premium";
 
 export const ADMIN_URL = "https://admin.mercms.shop";
 export const DOCS_URL = "https://docs.mercms.shop";
@@ -32,6 +33,8 @@ const NAV: { href: string; key: LandingKey }[] = [
 	{ href: "/du-an", key: "mer.landing.navProjects" },
 	{ href: "/bai-viet", key: "mer.landing.navArticles" },
 	{ href: "/huong-dan", key: "mer.landing.navGuides" },
+	{ href: "/uoc-tinh-chi-phi", key: "mer.landing.navEstimator" },
+	{ href: "/dat-lich-tu-van", key: "mer.landing.navBooking" },
 	{ href: "/lien-he", key: "mer.landing.navContact" },
 ];
 
@@ -51,10 +54,17 @@ function Header() {
 	const pathname = usePathname();
 	const [isNavOpen, setIsNavOpen] = useState(false);
 	const [isInboxOpen, setIsInboxOpen] = useState(false);
+	const [isScrolled, setIsScrolled] = useState(false);
+	useEffect(() => {
+		const onScroll = () => setIsScrolled(window.scrollY > 24);
+		onScroll();
+		window.addEventListener("scroll", onScroll, { passive: true });
+		return () => window.removeEventListener("scroll", onScroll);
+	}, []);
 	const isActive = (href: string) =>
 		href === "/" ? pathname === "/" : pathname.startsWith(href);
 	return (
-		<header className={styles.header}>
+		<header className={`${styles.header} ${isScrolled ? styles.headerScrolled : ""}`}>
 			<div className={styles.headerInner}>
 				<Link
 					href="/"
@@ -263,6 +273,7 @@ export default function SiteShell({ children }: { children: ReactNode }) {
 				<Footer />
 				<CommandPalette />
 				<BackToTop />
+				<ChatAssistant />
 				<MobileCta />
 			</div>
 		</LanguageProvider>

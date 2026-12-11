@@ -43,6 +43,8 @@ export default function sitemap(): MetadataRoute.Sitemap {
 		...TAGS.map((item) => `/tags/${item.slug}`),
 		"/du-an",
 		...PROJECTS.map((item) => `/du-an/${item.slug}`),
+		"/uoc-tinh-chi-phi",
+		"/dat-lich-tu-van",
 		"/lien-he",
 	];
 	const lastModified = new Date("2026-12-11");
