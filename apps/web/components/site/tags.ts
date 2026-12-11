@@ -1,7 +1,7 @@
 // Hệ chủ đề (tags) song ngữ cho toàn site MER Platform.
 // Tag gắn cho module, ngành nghề, ví dụ, bài viết, hướng dẫn và chính
 // sách; dùng để lọc tại trang danh sách và sinh trang /tags/[slug].
-import type { Localized } from "./content";
+import { ARTICLES, type Localized } from "./content";
 
 export interface SiteTag {
 	slug: string;
@@ -47,6 +47,14 @@ export const TAGS: SiteTag[] = [
 	tag("fnb", "F&B", "F&B", "Nhà hàng, cafe, bếp và gọi món.", "Restaurants, cafés, kitchens and ordering."),
 	tag("my-pham", "Mỹ phẩm", "Beauty", "Làm đẹp, biến thể và khách thân thiết.", "Beauty, variants and loyal customers."),
 	tag("bao-mat-du-lieu", "Bảo mật dữ liệu", "Data security", "Bảo mật, sao lưu và quyền với dữ liệu.", "Security, backups and data rights."),
+	tag("noi-lo-khach-hang", "Nỗi lo khách hàng", "Customer pain points", "Khó khăn thật của doanh nghiệp và cách giải quyết dứt điểm.", "Real business pain points and how to solve them for good."),
+	tag("xu-huong-2026-2027", "Xu hướng 2026–2027", "2026–2027 trends", "Xu hướng CRM, ERP, AI và vận hành những năm tới.", "CRM, ERP, AI and operations trends for the coming years."),
+	tag("crm-erp", "CRM & ERP", "CRM & ERP", "Quản trị khách hàng và nguồn lực doanh nghiệp trên một lõi.", "Customer and enterprise resource management on one core."),
+	tag("quan-tri-noi-bo", "Quản trị nội bộ", "Internal management", "Phân quyền, phê duyệt, audit và điều hành nội bộ.", "Permissions, approvals, audit and internal operations."),
+	tag("kiem-soat-van-hanh", "Kiểm soát vận hành", "Operations control", "Dashboard, cảnh báo và kiểm soát mọi thứ theo thời gian thực.", "Dashboards, alerts and real-time control of everything."),
+	tag("hieu-suat-nhan-vien", "Hiệu suất nhân viên", "Staff performance", "KPI, OKR và đánh giá chất lượng bằng dữ liệu thật.", "KPIs, OKRs and quality reviews from real data."),
+	tag("tiet-kiem-chi-phi", "Tiết kiệm chi phí", "Cost saving", "Tổng chi phí sở hữu và hiệu quả đầu tư dài hạn.", "Total cost of ownership and long-term investment efficiency."),
+	tag("tranh-bay-gia-re", "Tránh bẫy giá rẻ", "Avoiding the cheap trap", "Chọn team dev và tránh hệ quả dài hạn của rẻ sai chỗ.", "Choosing a dev team and avoiding long-term cheap-trap fallout."),
 	tag("song-ngu", "Song ngữ", "Bilingual", "Tiếng Việt, English và tìm kiếm không dấu.", "Vietnamese, English and accent-free search."),
 ];
 
@@ -151,6 +159,29 @@ const ARTICLE_TAGS: Record<string, string[]> = {
 	"salon-dat-lich-goi-lieu-trinh": ["salon-spa", "dat-lich"],
 	"dien-may-bao-hanh-seri-tra-gop": ["dien-may", "bao-hanh-ho-tro"],
 };
+
+const PAIN_CATEGORY_TAGS: Record<string, string[]> = {
+	"giai-quyet-noi-lo-khach-hang": ["noi-lo-khach-hang", "khach-hang-crm"],
+	"xu-huong-2026-2027": ["xu-huong-2026-2027", "crm-erp"],
+	"crm-erp-doanh-nghiep": ["crm-erp", "khach-hang-crm", "bao-cao"],
+	"quan-tri-noi-bo-doanh-nghiep": ["quan-tri-noi-bo", "nhan-su-phan-quyen"],
+	"kiem-soat-van-hanh": ["kiem-soat-van-hanh", "bao-cao", "kho-ton-kho"],
+	"hieu-suat-nhan-vien": ["hieu-suat-nhan-vien", "nhan-su-phan-quyen"],
+	"tiet-kiem-chi-phi-hieu-qua": ["tiet-kiem-chi-phi", "ke-toan-cong-no"],
+	"chon-team-dev-tranh-bay-gia-re": ["tranh-bay-gia-re", "website-figma"],
+	"bao-mat-du-lieu-doanh-nghiep": ["bao-mat-du-lieu", "nhan-su-phan-quyen"],
+};
+
+for (const article of ARTICLES) {
+	if (!article.tagSlugs && !PAIN_CATEGORY_TAGS[article.categorySlug]) continue;
+	const known = new Set(TAGS.map((entry) => entry.slug));
+	ARTICLE_TAGS[article.slug] = [
+		...new Set([
+			...(PAIN_CATEGORY_TAGS[article.categorySlug] ?? []),
+			...(article.tagSlugs ?? []).filter((slug) => known.has(slug)),
+		]),
+	];
+}
 
 const GUIDE_CATEGORY_TAGS: Record<string, string[]> = {
 	"bat-dau": ["nen-tang-core", "song-ngu"],

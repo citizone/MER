@@ -25,18 +25,25 @@ export const CONTACT_EMAIL = "phuc.pham.dev@gmail.com";
 
 const NAV: { href: string; key: LandingKey }[] = [
 	{ href: "/", key: "mer.landing.navHome" },
-	{ href: "/gioi-thieu", key: "mer.landing.navAbout" },
-	{ href: "/portfolio", key: "mer.landing.navPortfolio" },
 	{ href: "/giai-phap", key: "mer.landing.navPacks" },
 	{ href: "/san-pham", key: "mer.landing.navProducts" },
-	{ href: "/vi-du", key: "mer.landing.navExamples" },
 	{ href: "/du-an", key: "mer.landing.navProjects" },
 	{ href: "/bai-viet", key: "mer.landing.navArticles" },
-	{ href: "/huong-dan", key: "mer.landing.navGuides" },
-	{ href: "/uoc-tinh-chi-phi", key: "mer.landing.navEstimator" },
-	{ href: "/dat-lich-tu-van", key: "mer.landing.navBooking" },
+	{ href: "/bang-gia", key: "mer.landing.navPricing" },
 	{ href: "/lien-he", key: "mer.landing.navContact" },
 ];
+
+const NAV_MORE: { href: string; key: LandingKey }[] = [
+	{ href: "/gioi-thieu", key: "mer.landing.navAbout" },
+	{ href: "/portfolio", key: "mer.landing.navPortfolio" },
+	{ href: "/vi-du", key: "mer.landing.navExamples" },
+	{ href: "/huong-dan", key: "mer.landing.navGuides" },
+	{ href: "/thu-vien-hinh-anh", key: "mer.landing.navGallery" },
+	{ href: "/uoc-tinh-chi-phi", key: "mer.landing.navEstimator" },
+	{ href: "/dat-lich-tu-van", key: "mer.landing.navBooking" },
+];
+
+const NAV_ALL = [...NAV, ...NAV_MORE];
 
 function MobileCta() {
 	const { t } = useLanguage();
@@ -54,6 +61,7 @@ function Header() {
 	const pathname = usePathname();
 	const [isNavOpen, setIsNavOpen] = useState(false);
 	const [isInboxOpen, setIsInboxOpen] = useState(false);
+	const [isMoreOpen, setIsMoreOpen] = useState(false);
 	const [isScrolled, setIsScrolled] = useState(false);
 	useEffect(() => {
 		const onScroll = () => setIsScrolled(window.scrollY > 24);
@@ -99,7 +107,52 @@ function Header() {
 							{t(item.key)}
 						</Link>
 					))}
-					<a href={ADMIN_URL} target="_blank" rel="noreferrer">
+					<span className={site.navMoreWrap}>
+						<button
+							type="button"
+							className={site.navMoreBtn}
+							aria-expanded={isMoreOpen}
+							aria-haspopup="menu"
+							onClick={() => setIsMoreOpen((open) => !open)}
+							onKeyDown={(event) => {
+								if (event.key === "Escape") setIsMoreOpen(false);
+							}}
+						>
+							{t("mer.landing.navMore")} ▾
+						</button>
+						{isMoreOpen ? (
+							<span className={site.navMoreMenu} role="menu">
+								{NAV_MORE.map((item) => (
+									<Link
+										key={item.href}
+										role="menuitem"
+										href={item.href}
+										aria-current={
+											isActive(item.href) ? "page" : undefined
+										}
+										onClick={() => setIsMoreOpen(false)}
+									>
+										{t(item.key)}
+									</Link>
+								))}
+								<a role="menuitem" href={ADMIN_URL} target="_blank" rel="noreferrer">
+									{t("mer.landing.navAdmin")}
+								</a>
+							</span>
+						) : null}
+					</span>
+					{NAV_MORE.map((item) => (
+						<Link
+							key={`mobile-${item.href}`}
+							href={item.href}
+							className={`${site.navMobileOnly} ${isActive(item.href) ? site.navActive : ""}`}
+							aria-current={isActive(item.href) ? "page" : undefined}
+							onClick={() => setIsNavOpen(false)}
+						>
+							{t(item.key)}
+						</Link>
+					))}
+					<a className={site.navMobileOnly} href={ADMIN_URL} target="_blank" rel="noreferrer">
 						{t("mer.landing.navAdmin")}
 					</a>
 				</nav>
@@ -178,7 +231,7 @@ function Footer() {
 				<nav aria-label={t("mer.landing.footerExplore")}>
 					<h3>{t("mer.landing.footerExplore")}</h3>
 					<ul>
-						{NAV.map((item) => (
+						{NAV_ALL.map((item) => (
 							<li key={item.href}>
 								<Link href={item.href}>{t(item.key)}</Link>
 							</li>
@@ -264,12 +317,22 @@ function Footer() {
 	);
 }
 
+function SkipLink() {
+	const { t } = useLanguage();
+	return (
+		<a href="#noi-dung-chinh" className={site.skipLink}>
+			{t("mer.landing.skipToContent")}
+		</a>
+	);
+}
+
 export default function SiteShell({ children }: { children: ReactNode }) {
 	return (
 		<LanguageProvider>
 			<div className={styles.page} id="top">
+				<SkipLink />
 				<Header />
-				<main>{children}</main>
+				<main id="noi-dung-chinh">{children}</main>
 				<Footer />
 				<CommandPalette />
 				<BackToTop />

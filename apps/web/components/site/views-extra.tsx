@@ -1185,7 +1185,11 @@ export function ProjectDetailView({ slug }: { slug: string }) {
 	});
 	if (!project) return <NotFoundView />;
 	const image = lookupImage(projectImage, project.slug);
-	const related = PROJECTS.filter((item) => item.slug !== slug).slice(0, 3);
+	const related = PROJECTS.filter(
+		(item) => item.slug !== slug && item.kind === project.kind,
+	)
+		.concat(PROJECTS.filter((item) => item.slug !== slug && item.kind !== project.kind))
+		.slice(0, 3);
 	return (
 		<>
 			<ReadingProgress />
@@ -1255,10 +1259,19 @@ export function ProjectDetailView({ slug }: { slug: string }) {
 			</PageHero>
 			<section className={styles.section}>
 				<div className={styles.container}>
+					<div className={site.projectHeroImg}>
+						<Image
+							src={image.src}
+							alt={t(image.altKey)}
+							width={1180}
+							height={590}
+							sizes="(max-width: 900px) 92vw, 1180px"
+						/>
+					</div>
 					<div className={site.articleLayout}>
 						<div className={site.articleBody}>
 							<h2 id="muc-1">{t("mer.landing.projectHighlights")}</h2>
-							<ul>
+							<ul className={site.highlightGrid}>
 								{project.highlights[language].map((item) => (
 									<li key={item}>{item}</li>
 								))}
@@ -1270,13 +1283,18 @@ export function ProjectDetailView({ slug }: { slug: string }) {
 								))}
 							</ul>
 							<h2 id="muc-3">{t("mer.landing.projectTech")}</h2>
-							<p>{project.tech.join(" · ")}</p>
+							<ul className={site.techChips}>
+								{project.tech.map((tech) => (
+									<li key={tech}>{tech}</li>
+								))}
+							</ul>
 							{project.body[language].map((paragraph, index) => (
 								<p key={index}>{paragraph}</p>
 							))}
 							<ShareButtons title={pick(project.name)} />
 						</div>
-						<Toc
+						<aside className={site.detailSidebar}>
+							<Toc
 							items={[
 								{
 									id: "muc-1",
@@ -1292,6 +1310,28 @@ export function ProjectDetailView({ slug }: { slug: string }) {
 								},
 							]}
 						/>
+							<div className={site.projectInfoCard}>
+								<h2>
+									{t("mer.landing.projectFacts")}
+								</h2>
+								<p>
+									<strong>{pick(project.type)}</strong>
+									{project.kind === "figma"
+										? ""
+										: ` · ${t("mer.landing.projectStarted", { v0: project.started ?? project.year })}`}
+								</p>
+								<p>{project.tech.join(" · ")}</p>
+								<Link
+									href={`/lien-he?du-an=${project.slug}`}
+									className={styles.btnGold}
+								>
+									{t("mer.landing.projectSimilar")}
+								</Link>
+								<Link href="/bang-gia" className={styles.btnBrown}>
+									{t("mer.landing.seePricing")}
+								</Link>
+							</div>
+						</aside>
 					</div>
 					<SectionHead
 						kicker={t("mer.landing.projectsKicker")}

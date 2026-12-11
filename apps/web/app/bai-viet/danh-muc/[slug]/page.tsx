@@ -21,6 +21,8 @@ export async function generateMetadata({
 		title: `${landingText.vi["mer.landing.seoArticlePrefix"]} ${category.name.vi} — MER Platform`,
 		description: category.description.vi,
 		path: `/bai-viet/danh-muc/${category.slug}`,
+		image: category.image,
+		imageAlt: category.imageAlt?.vi,
 	});
 }
 

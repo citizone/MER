@@ -6,6 +6,7 @@ import styles from "../landing/landing.module.css";
 import { useLanguage } from "./language";
 import { PageHero } from "./ui";
 import { Booking, Estimator, Packages, Reveal } from "./premium";
+import { ESTIMATOR_FAQ, EstimatorGuide } from "./estimator-guide";
 import { JsonLd, faqJsonLd } from "./jsonld";
 
 export function EstimatorView() {
@@ -13,16 +14,20 @@ export function EstimatorView() {
 	return (
 		<>
 			<JsonLd
-				data={faqJsonLd([
-					{ question: t("mer.landing.faqHireQ2"), answer: t("mer.landing.faqHireA2") },
-					{ question: t("mer.landing.chatSug4"), answer: t("mer.landing.estNote") },
-				])}
+				data={faqJsonLd(
+					ESTIMATOR_FAQ.map((item) => ({
+						question: item.question.vi,
+						answer: item.answer.vi,
+					})),
+				)}
 			/>
 			<PageHero
 				kicker={t("mer.landing.estimatorKicker")}
 				title={t("mer.landing.estimatorTitle")}
 				lead={t("mer.landing.estimatorLead")}
 				visualSlug="nen-tang-tuy-bien"
+				visualSrc="/images/mer-pain-cost-saving.svg"
+				visualAlt={t("mer.landing.estimatorSeoTitle")}
 				crumbs={[
 					{ href: "/", label: t("mer.landing.navHome") },
 					{ label: t("mer.landing.navEstimator") },
@@ -35,6 +40,7 @@ export function EstimatorView() {
 					</Reveal>
 				</div>
 			</section>
+			<EstimatorGuide />
 			<section className={`${styles.section} ${styles.sectionTint}`}>
 				<div className={styles.container}>
 					<Reveal>

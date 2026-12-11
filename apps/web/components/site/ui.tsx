@@ -134,6 +134,8 @@ export function PageHero({
 	lead,
 	crumbs,
 	visualSlug,
+	visualSrc,
+	visualAlt,
 	children,
 }: {
 	kicker: string;
@@ -141,6 +143,8 @@ export function PageHero({
 	lead: string;
 	crumbs: Crumb[];
 	visualSlug: string;
+	visualSrc?: string;
+	visualAlt?: string;
 	children?: React.ReactNode;
 }) {
 	const { t } = useLanguage();
@@ -158,8 +162,8 @@ export function PageHero({
 				</div>
 				<figure className={site.heroVisual}>
 					<Image
-						src={image.src}
-						alt={t(image.altKey)}
+						src={visualSrc ?? image.src}
+						alt={visualAlt ?? t(image.altKey)}
 						width={800}
 						height={600}
 						sizes="(max-width: 820px) 92vw, 460px"
@@ -314,8 +318,8 @@ export function ArticleCard({
 		<article className={site.card}>
 			<div className={site.cardVisual}>
 				<Image
-					src={image.src}
-					alt={t(image.altKey)}
+					src={article.image ?? image.src}
+					alt={article.imageAlt ? pick(article.imageAlt) : t(image.altKey)}
 					width={640}
 					height={360}
 					sizes="(max-width: 640px) 92vw, 380px"
@@ -530,6 +534,15 @@ export function CtaBand({
 				<p>{t(textKey)}</p>
 				<LeaderChips />
 				<ContactChannels formHref={href} />
+				<nav className={site.ctaNextLinks} aria-label={t("mer.landing.seePricing")}>
+					<Link href="/bang-gia">{t("mer.landing.seePricing")} →</Link>
+					<Link href="/uoc-tinh-chi-phi">
+						{t("mer.landing.heroCtaEstimate")} →
+					</Link>
+					<Link href="/dat-lich-tu-van">
+						{t("mer.landing.navBooking")} →
+					</Link>
+				</nav>
 			</div>
 		</section>
 	);

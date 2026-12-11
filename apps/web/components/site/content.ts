@@ -3,6 +3,12 @@
 
 export type Localized = { vi: string; en: string };
 
+import { PAIN_ARTICLES_1, PAIN_CATEGORIES_1 } from "./pain-articles-1";
+import { PAIN_ARTICLES_2, PAIN_CATEGORIES_2 } from "./pain-articles-2";
+import { PAIN_ARTICLES_3, PAIN_CATEGORIES_3 } from "./pain-articles-3";
+import { PAIN_ARTICLES_4 } from "./pain-articles-4";
+import type { PainArticle } from "./pain-types";
+
 export interface SiteCategory {
 	slug: string;
 	icon: string;
@@ -1379,9 +1385,11 @@ export interface ArticleCategory {
 	slug: string;
 	name: Localized;
 	description: Localized;
+	image?: string;
+	imageAlt?: Localized;
 }
 
-export const ARTICLE_CATEGORIES: ArticleCategory[] = [
+const BASE_ARTICLE_CATEGORIES: ArticleCategory[] = [
 	{
 		slug: "nen-tang",
 		name: { vi: "Nền tảng", en: "Platform" },
@@ -1445,9 +1453,15 @@ export interface SiteArticle {
 	date: string;
 	readingMinutes: number;
 	blocks: ArticleBlock[];
+	image?: string;
+	imageAlt?: Localized;
+	faq?: { question: Localized; answer: Localized }[];
+	moduleSlugs?: string[];
+	industrySlugs?: string[];
+	tagSlugs?: string[];
 }
 
-export const ARTICLES: SiteArticle[] = [
+const BASE_ARTICLES: SiteArticle[] = [
 	{
 		slug: "backend-chac-website-nhanh-nghia-la-gi",
 		categorySlug: "ky-thuat-backend",
@@ -2597,4 +2611,82 @@ export const ARTICLES: SiteArticle[] = [
 		],
 	},
 
+];
+
+/* ---------- Customer-pain articles (nỗi lo khách hàng) ---------- */
+
+export const PAIN_CATEGORIES = [
+	...PAIN_CATEGORIES_1,
+	...PAIN_CATEGORIES_2,
+	...PAIN_CATEGORIES_3,
+];
+
+export const PAIN_ARTICLES: PainArticle[] = [
+	...PAIN_ARTICLES_1,
+	...PAIN_ARTICLES_2,
+	...PAIN_ARTICLES_3,
+	...PAIN_ARTICLES_4,
+];
+
+function painToSiteArticle(article: PainArticle): SiteArticle {
+	const heading = (vi: string, en: string): ArticleBlock => ({
+		type: "heading",
+		text: { vi, en },
+	});
+	const paragraph = (text: Localized): ArticleBlock => ({
+		type: "paragraph",
+		text,
+	});
+	return {
+		slug: article.slug,
+		categorySlug: article.categorySlug,
+		title: article.title,
+		excerpt: article.excerpt,
+		date: article.date,
+		readingMinutes: article.readingMinutes,
+		image: article.image,
+		imageAlt: article.imageAlt,
+		faq: article.faq,
+		moduleSlugs: article.moduleSlugs,
+		industrySlugs: article.industrySlugs,
+		tagSlugs: article.tags,
+		blocks: [
+			heading("Nỗi lo thật của doanh nghiệp", "The real business pain"),
+			paragraph(article.pain),
+			heading("Nguyên nhân gốc rễ", "The root cause"),
+			paragraph(article.rootCause),
+			heading(
+				"Xu hướng xử lý dứt điểm, không chạy theo trào lưu",
+				"The lasting fix, not the passing trend",
+			),
+			paragraph(article.trend),
+			heading(
+				"Giải pháp trên MER Platform",
+				"The solution on MER Platform",
+			),
+			paragraph(article.solution),
+			heading(
+				"Lợi ích đo được bằng chỉ số bạn tự theo dõi",
+				"Benefits you can measure yourself",
+			),
+			{ type: "list", items: article.benefits },
+			heading(
+				"Bẫy giá rẻ và hệ quả dài hạn",
+				"The cheap trap and its long-term fallout",
+			),
+			paragraph(article.cheapTrap),
+			heading("Checklist hành động", "Action checklist"),
+			{ type: "list", items: article.checklist },
+		],
+	};
+}
+
+export const ARTICLE_CATEGORIES: ArticleCategory[] = [
+	...BASE_ARTICLE_CATEGORIES,
+	...PAIN_CATEGORIES,
+];
+
+export const ARTICLES: SiteArticle[] = [
+	...PAIN_ARTICLES.map(painToSiteArticle),
+	...BASE_ARTICLES,
 ];

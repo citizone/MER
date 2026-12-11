@@ -21,6 +21,8 @@ export async function generateMetadata({
 		description: article.excerpt.vi,
 		path: `/bai-viet/${article.slug}`,
 		type: "article",
+		image: article.image,
+		imageAlt: article.imageAlt?.vi,
 	});
 }
 

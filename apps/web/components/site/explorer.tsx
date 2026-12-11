@@ -1024,6 +1024,20 @@ function buildIndex(): PaletteItem[] {
 			haystack: "uoc tinh chi phi bao gia ngan sach estimate cost price budget",
 		},
 		{
+			href: "/bang-gia",
+			titleVi: landingText.vi["mer.landing.pricingPaletteTitle"],
+			titleEn: landingText.en["mer.landing.pricingPaletteTitle"],
+			kind: "guide",
+			haystack: "bang gia bao gia goi starter business platform erp chi phi pricing packages cost",
+		},
+		{
+			href: "/thu-vien-hinh-anh",
+			titleVi: landingText.vi["mer.landing.galleryPaletteTitle"],
+			titleEn: landingText.en["mer.landing.galleryPaletteTitle"],
+			kind: "guide",
+			haystack: "thu vien hinh anh gallery minh hoa crm erp dashboard image library",
+		},
+		{
 			href: "/dat-lich-tu-van",
 			titleVi: landingText.vi["mer.landing.bookingSeoTitle"],
 			titleEn: landingText.en["mer.landing.bookingSeoTitle"],
@@ -1069,7 +1083,7 @@ export function CommandPalette() {
 	const index = useMemo(buildIndex, []);
 	const results = useMemo(() => {
 		if (!query.trim()) {
-			const hot = ["/uoc-tinh-chi-phi", "/dat-lich-tu-van", "/portfolio", "/du-an/wifiprovn", "/du-an/weconstruction"];
+			const hot = ["/bang-gia", "/uoc-tinh-chi-phi", "/dat-lich-tu-van", "/portfolio", "/du-an/wifiprovn"];
 			const picked = hot
 				.map((href) => index.find((item) => item.href === href))
 				.filter(Boolean) as PaletteItem[];

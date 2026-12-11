@@ -1,0 +1,422 @@
+/*
+ * Image gallery (/thu-vien-hinh-anh). Palette variables come from the
+ * landing .page scope (espresso/wood/gold/cream). No decorative
+ * borders around artwork or cards — depth comes from shadow and
+ * background contrast only; the single functional border is the
+ * search input focus ring.
+ */
+
+.heroNote {
+	margin: 18px 0 0;
+	display: inline-flex;
+	align-items: center;
+	gap: 9px;
+	padding: 9px 16px;
+	border-radius: 999px;
+	background: rgba(247, 234, 210, 0.14);
+	color: var(--gold-3, #f3d894);
+	font-size: 0.92rem;
+	font-weight: 600;
+}
+
+.toolbar {
+	display: flex;
+	align-items: end;
+	justify-content: space-between;
+	gap: 18px;
+	flex-wrap: wrap;
+	margin-top: 34px;
+	padding: 20px;
+	background: #fffdf6;
+	border-radius: var(--radius);
+	box-shadow: 0 12px 32px rgba(90, 52, 24, 0.1);
+}
+
+.searchBox {
+	display: grid;
+	gap: 7px;
+	flex: 1 1 320px;
+	max-width: 560px;
+	font-size: 0.84rem;
+	font-weight: 700;
+	letter-spacing: 0.06em;
+	text-transform: uppercase;
+	color: var(--wood-2, #7a4a21);
+}
+
+.searchBox input {
+	font: inherit;
+	font-weight: 500;
+	letter-spacing: normal;
+	text-transform: none;
+	color: var(--ink);
+	padding: 12px 16px;
+	border: 1px solid rgba(90, 52, 24, 0.14);
+	border-radius: 14px;
+	background: #fdf3df;
+	width: 100%;
+	box-sizing: border-box;
+}
+
+.searchBox input:focus {
+	outline: 3px solid rgba(214, 169, 79, 0.55);
+	border-color: rgba(90, 52, 24, 0.14);
+}
+
+.resultLine {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: 14px;
+	flex-wrap: wrap;
+	margin: 18px 0 4px;
+	font-weight: 700;
+	color: var(--wood);
+}
+
+.clearBtn {
+	font: inherit;
+	font-weight: 700;
+	color: var(--wood-2, #7a4a21);
+	background: none;
+	border: 0;
+	cursor: pointer;
+	text-decoration: underline;
+	text-underline-offset: 4px;
+	padding: 4px;
+}
+
+/* Grid view — two columns on mobile per site convention. */
+.grid {
+	display: grid;
+	grid-template-columns: repeat(auto-fill, minmax(258px, 1fr));
+	gap: 22px;
+	margin-top: 24px;
+	padding: 0;
+	list-style: none;
+}
+
+.card {
+	display: flex;
+	flex-direction: column;
+	background: #fffdf6;
+	border-radius: var(--radius);
+	overflow: hidden;
+	box-shadow: 0 12px 32px rgba(90, 52, 24, 0.1);
+	transition:
+		transform 0.18s ease,
+		box-shadow 0.18s ease;
+}
+
+.card:hover {
+	transform: translateY(-4px);
+	box-shadow: 0 22px 46px rgba(90, 52, 24, 0.2);
+}
+
+.thumbBtn {
+	display: block;
+	width: 100%;
+	padding: 0;
+	border: 0;
+	background: linear-gradient(150deg, var(--wood-2, #7a4a21), var(--espresso-2, #2a1706));
+	cursor: zoom-in;
+	position: relative;
+}
+
+.thumbBtn img {
+	display: block;
+	width: 100%;
+	height: auto;
+	aspect-ratio: 4 / 3;
+	object-fit: cover;
+}
+
+.thumbBtn:focus-visible,
+.cardLinks a:focus-visible,
+.lightbox button:focus-visible,
+.lightboxLinks a:focus-visible {
+	outline: 3px solid rgba(214, 169, 79, 0.8);
+	outline-offset: 2px;
+}
+
+.newBadge {
+	position: absolute;
+	top: 12px;
+	left: 12px;
+	padding: 4px 11px;
+	border-radius: 999px;
+	background: linear-gradient(135deg, #f3d894, var(--gold));
+	color: #2a1706;
+	font-size: 0.78rem;
+	font-weight: 800;
+	letter-spacing: 0.04em;
+	text-transform: uppercase;
+	box-shadow: 0 8px 20px rgba(22, 11, 4, 0.35);
+}
+
+.cardBody {
+	display: flex;
+	flex-direction: column;
+	gap: 8px;
+	padding: 18px 20px 20px;
+	flex: 1;
+}
+
+.topicTag {
+	align-self: flex-start;
+	padding: 3px 11px;
+	border-radius: 999px;
+	background: #f6e3bb;
+	color: var(--wood-2, #7a4a21);
+	font-size: 0.8rem;
+	font-weight: 700;
+}
+
+.cardBody h3 {
+	margin: 0;
+	font-family: "Playfair Display", "Be Vietnam Pro", serif;
+	font-size: 1.22rem;
+	line-height: 1.28;
+	color: var(--espresso-2, #2a1706);
+}
+
+.cardBody p {
+	margin: 0;
+	color: var(--ink-soft);
+	font-size: 0.94rem;
+	line-height: 1.55;
+}
+
+.cardLinks {
+	margin-top: auto;
+	padding-top: 8px;
+	display: flex;
+	flex-wrap: wrap;
+	gap: 8px 16px;
+}
+
+.cardLinks a {
+	font-weight: 700;
+	font-size: 0.92rem;
+	color: var(--wood-2, #7a4a21);
+	text-decoration: none;
+}
+
+.cardLinks a:hover {
+	color: var(--wood);
+	text-decoration: underline;
+	text-underline-offset: 4px;
+}
+
+/* List view */
+.list {
+	display: grid;
+	gap: 18px;
+	margin-top: 24px;
+	padding: 0;
+	list-style: none;
+}
+
+.list .card {
+	flex-direction: row;
+}
+
+.list .thumbBtn {
+	flex: 0 0 300px;
+	max-width: 300px;
+}
+
+.list .thumbBtn img {
+	height: 100%;
+	aspect-ratio: auto;
+	min-height: 190px;
+}
+
+.emptyState {
+	margin-top: 26px;
+	padding: 36px 28px;
+	text-align: center;
+	background: #fdf0d8;
+	border-radius: var(--radius);
+	color: var(--ink-soft);
+}
+
+.creditNote {
+	margin: 30px 0 0;
+	text-align: center;
+	color: var(--ink-soft);
+	font-size: 0.94rem;
+}
+
+/* Lightbox */
+.lightboxBackdrop {
+	position: fixed;
+	inset: 0;
+	z-index: 90;
+	display: grid;
+	place-items: center;
+	padding: 20px;
+	background: rgba(16, 8, 2, 0.88);
+	backdrop-filter: blur(4px);
+}
+
+.lightbox {
+	position: relative;
+	width: min(920px, 100%);
+	max-height: calc(100dvh - 40px);
+	overflow: auto;
+	background: #fffdf6;
+	border-radius: var(--radius);
+	box-shadow: 0 32px 80px rgba(0, 0, 0, 0.55);
+}
+
+.lightbox figure {
+	margin: 0;
+}
+
+.lightbox img {
+	display: block;
+	width: 100%;
+	height: auto;
+	aspect-ratio: 4 / 3;
+	object-fit: cover;
+	background: var(--espresso, #160b04);
+}
+
+.lightboxBody {
+	padding: 20px 24px 24px;
+	display: grid;
+	gap: 8px;
+}
+
+.lightboxBody h2 {
+	margin: 0;
+	font-family: "Playfair Display", "Be Vietnam Pro", serif;
+	font-size: 1.5rem;
+	line-height: 1.25;
+	color: var(--espresso-2, #2a1706);
+}
+
+.lightboxBody p {
+	margin: 0;
+	color: var(--ink-soft);
+	line-height: 1.6;
+}
+
+.lightboxMeta {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: 14px;
+	flex-wrap: wrap;
+	font-weight: 700;
+	color: var(--wood);
+	font-size: 0.92rem;
+}
+
+.lightboxLinks {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 10px;
+	padding-top: 6px;
+}
+
+.lightboxLinks a {
+	padding: 9px 16px;
+	border-radius: 999px;
+	background: #f7ead2;
+	color: var(--wood);
+	font-weight: 700;
+	font-size: 0.92rem;
+	text-decoration: none;
+	transition:
+		background 0.18s ease,
+		transform 0.18s ease;
+}
+
+.lightboxLinks a:hover {
+	background: #f3d894;
+	transform: translateY(-1px);
+	color: var(--espresso-2, #2a1706);
+}
+
+.lightboxBtn {
+	position: absolute;
+	z-index: 2;
+	display: grid;
+	place-items: center;
+	width: 46px;
+	height: 46px;
+	border: 0;
+	border-radius: 999px;
+	background: rgba(22, 11, 4, 0.82);
+	color: #f3d894;
+	cursor: pointer;
+	box-shadow: 0 10px 24px rgba(0, 0, 0, 0.4);
+	transition:
+		background 0.18s ease,
+		transform 0.18s ease;
+}
+
+.lightboxBtn:hover {
+	background: rgba(58, 36, 16, 0.95);
+	transform: translateY(-1px);
+}
+
+.lightboxBtn svg {
+	width: 22px;
+	height: 22px;
+}
+
+.closeBtn {
+	top: 14px;
+	right: 14px;
+}
+
+.prevBtn {
+	top: 38%;
+	left: 14px;
+}
+
+.nextBtn {
+	top: 38%;
+	right: 14px;
+}
+
+@media (max-width: 720px) {
+	.grid {
+		grid-template-columns: repeat(2, minmax(0, 1fr));
+		gap: 14px;
+	}
+
+	.cardBody {
+		padding: 14px 14px 16px;
+	}
+
+	.cardBody h3 {
+		font-size: 1.02rem;
+	}
+
+	.cardBody p {
+		font-size: 0.86rem;
+	}
+
+	.list .card {
+		flex-direction: column;
+	}
+
+	.list .thumbBtn {
+		flex: none;
+		max-width: none;
+	}
+
+	.list .thumbBtn img {
+		aspect-ratio: 4 / 3;
+		min-height: 0;
+	}
+
+	.prevBtn,
+	.nextBtn {
+		top: 30%;
+	}
+}

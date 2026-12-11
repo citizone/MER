@@ -366,17 +366,46 @@ export function JourneyTimeline() {
 /* Cost estimator                                                      */
 /* ------------------------------------------------------------------ */
 
+/**
+ * Reference ranges anchored to the Vietnamese market in 2026
+ * (template sites a few million VND, mid-range 10-30M, bespoke
+ * design 40-100M+, custom e-commerce 80-120M, B2B/ERP 120M+ to
+ * billions, apps from ~25M) and positioned to be easy to close
+ * without destroying value: smallest narrow scope from VND 3M,
+ * enterprise ERP/platform reaching several billion at large scale.
+ */
 const EST_TYPES: { id: string; key: LandingKey; weeks: [number, number]; budget: [number, number] }[] = [
-	{ id: "web", key: "mer.landing.estTypeWeb", weeks: [2, 5], budget: [15, 45] },
-	{ id: "ecom", key: "mer.landing.estTypeEcom", weeks: [4, 10], budget: [35, 120] },
-	{ id: "erp", key: "mer.landing.estTypeErp", weeks: [8, 20], budget: [90, 350] },
-	{ id: "app", key: "mer.landing.estTypeApp", weeks: [8, 18], budget: [80, 300] },
-	{ id: "platform", key: "mer.landing.estTypePlatform", weeks: [12, 30], budget: [180, 700] },
+	{ id: "landing", key: "mer.landing.estTypeLanding", weeks: [1, 3], budget: [3, 12] },
+	{ id: "web", key: "mer.landing.estTypeWeb", weeks: [2, 6], budget: [12, 45] },
+	{ id: "ecom", key: "mer.landing.estTypeEcom", weeks: [4, 12], budget: [30, 100] },
+	{ id: "erp", key: "mer.landing.estTypeErp", weeks: [8, 24], budget: [80, 450] },
+	{ id: "app", key: "mer.landing.estTypeApp", weeks: [6, 20], budget: [35, 250] },
+	{ id: "platform", key: "mer.landing.estTypePlatform", weeks: [12, 36], budget: [150, 1200] },
 ];
+
+export function formatBudgetMillion(
+	value: number,
+	language: string,
+	millionLabel: string,
+	billionLabel: string,
+): string {
+	if (value >= 1000) {
+		const billions = value / 1000;
+		const text = billions
+			.toFixed(billions >= 10 ? 0 : 1)
+			.replace(".", language === "vi" ? "," : ".");
+		return language === "vi"
+			? `${text} ${billionLabel}`
+			: `${billionLabel.replace("billion", text + " billion")}`;
+	}
+	return language === "vi"
+		? `${value} ${millionLabel}`
+		: `${millionLabel.replace("million", value + " million")}`;
+}
 const EST_SCALES: { id: string; key: LandingKey; factor: number }[] = [
 	{ id: "small", key: "mer.landing.estScaleSmall", factor: 1 },
-	{ id: "medium", key: "mer.landing.estScaleMedium", factor: 1.5 },
-	{ id: "large", key: "mer.landing.estScaleLarge", factor: 2.2 },
+	{ id: "medium", key: "mer.landing.estScaleMedium", factor: 1.35 },
+	{ id: "large", key: "mer.landing.estScaleLarge", factor: 2 },
 ];
 const EST_FEATURES: { id: string; key: LandingKey; weeks: number; budget: number }[] = [
 	{ id: "payment", key: "mer.landing.estFeatPayment", weeks: 1, budget: 12 },
@@ -387,13 +416,19 @@ const EST_FEATURES: { id: string; key: LandingKey; weeks: number; budget: number
 	{ id: "seo", key: "mer.landing.estFeatSeo", weeks: 1, budget: 10 },
 ];
 const EST_DESIGNS: { id: string; key: LandingKey; factor: number }[] = [
-	{ id: "template", key: "mer.landing.estDesignTemplate", factor: 1 },
-	{ id: "custom", key: "mer.landing.estDesignCustom", factor: 1.3 },
-	{ id: "premium", key: "mer.landing.estDesignPremium", factor: 1.6 },
+	{ id: "template", key: "mer.landing.estDesignTemplate", factor: 0.85 },
+	{ id: "custom", key: "mer.landing.estDesignCustom", factor: 1 },
+	{ id: "premium", key: "mer.landing.estDesignPremium", factor: 1.25 },
 ];
 
+function roundBudget(value: number): number {
+	if (value < 20) return Math.max(3, Math.round(value));
+	if (value < 100) return Math.round(value / 5) * 5;
+	return Math.round(value / 10) * 10;
+}
+
 export function Estimator() {
-	const { t } = useLanguage();
+	const { t, language } = useLanguage();
 	const [type, setType] = useState("ecom");
 	const [scale, setScale] = useState("medium");
 	const [design, setDesign] = useState("custom");
@@ -423,7 +458,7 @@ export function Estimator() {
 		`${t("mer.landing.estDesign")}: ${t(EST_DESIGNS.find((i) => i.id === design)!.key)}`,
 		`${t("mer.landing.estFeatures")}: ${EST_FEATURES.filter((i) => features.includes(i.id)).map((i) => t(i.key)).join(", ") || "—"}`,
 		`${t("mer.landing.estResultTime")}: ${result.weeks[0]}–${result.weeks[1]} ${t("mer.landing.estWeeks")}`,
-		`${t("mer.landing.estResultBudget")}: ${result.budget[0]}–${result.budget[1]} ${t("mer.landing.estMillion")}`,
+		`${t("mer.landing.estResultBudget")}: ${formatBudgetMillion(result.budget[0], language, t("mer.landing.estMillion"), t("mer.landing.estBillion"))} – ${formatBudgetMillion(result.budget[1], language, t("mer.landing.estMillion"), t("mer.landing.estBillion"))} (${t("mer.landing.estNoteShort")})`,
 	].join("\n");
 	const chip = (active: boolean) =>
 		`${premium.chip} ${active ? premium.chipActive : ""}`;
@@ -484,7 +519,8 @@ export function Estimator() {
 				</p>
 				<p className={premium.resultLabel}>{t("mer.landing.estResultBudget")}</p>
 				<p className={premium.resultBig}>
-					{result.budget[0]}–{result.budget[1]} {t("mer.landing.estMillion")}
+					{formatBudgetMillion(result.budget[0], language, t("mer.landing.estMillion"), t("mer.landing.estBillion"))} –{" "}
+					{formatBudgetMillion(result.budget[1], language, t("mer.landing.estMillion"), t("mer.landing.estBillion"))}
 				</p>
 				<p className={premium.resultNote}>{t("mer.landing.estNote")}</p>
 				<div className={premium.resultActions}>
@@ -496,6 +532,9 @@ export function Estimator() {
 					>
 						{t("mer.landing.estSend")}
 					</a>
+					<Link className={styles.btnBrown} href="/bang-gia">
+						{t("mer.landing.seePricing")}
+					</Link>
 					<Link className={styles.btnBrown} href="/dat-lich-tu-van">
 						{t("mer.landing.estBook")}
 					</Link>
@@ -640,7 +679,8 @@ const CHAT_KB: { keywords: string[]; answer: LandingKey }[] = [
 	{ keywords: ["bao hanh", "bao tri", "maintenance", "warranty", "support"], answer: "mer.landing.faqHireA3" },
 	{ keywords: ["sai gon", "gap", "o dau", "where", "meet", "saigon"], answer: "mer.landing.faqHireA4" },
 	{ keywords: ["source", "ban giao", "handover", "code"], answer: "mer.landing.faqHireA5" },
-	{ keywords: ["gia", "chi phi", "bao gia", "cost", "price", "estimate"], answer: "mer.landing.estNote" },
+	{ keywords: ["gia", "chi phi", "bao gia", "bang gia", "goi", "cost", "price", "pricing", "estimate"], answer: "mer.landing.chatPricingA" },
+	{ keywords: ["crm", "erp", "noi lo", "kiem soat", "hieu suat", "nhan vien", "kho", "that thoat", "quan tri", "kpi", "pain", "staff performance"], answer: "mer.landing.chatPainA" },
 	{ keywords: ["wordpress"], answer: "mer.landing.heroPoint2" },
 	{ keywords: ["du an", "portfolio", "project", "da lam"], answer: "mer.landing.projectsStats" },
 ];

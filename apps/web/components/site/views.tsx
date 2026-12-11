@@ -41,6 +41,7 @@ import { PROJECTS } from "./projects";
 import {
 	JsonLd,
 	articleJsonLd,
+	faqJsonLd,
 	itemListJsonLd,
 	softwareJsonLd,
 } from "./jsonld";
@@ -1316,6 +1317,12 @@ export function ArticlesView({ categorySlug }: { categorySlug?: string }) {
 						: [{ label: t("mer.landing.navArticles") }]),
 				]}
 				visualSlug={categorySlug ?? "bai-viet"}
+				visualSrc={activeCategory?.image}
+				visualAlt={
+					activeCategory?.imageAlt
+						? pick(activeCategory.imageAlt)
+						: undefined
+				}
 			/>
 			<section className={styles.section}>
 				<div className={styles.container}>
@@ -1456,13 +1463,23 @@ export function ArticleDetailView({ slug }: { slug: string }) {
 		titleEn: article?.title.en ?? slug,
 	});
 	if (!article) return <NotFoundView />;
-	const tocItems = article.blocks
-		.map((block, index) =>
-			block.type === "heading"
-				? { id: `muc-${index}`, label: pick(block.text) }
-				: null,
-		)
-		.filter(Boolean) as { id: string; label: string }[];
+	const tocItems = [
+		...(article.blocks
+			.map((block, index) =>
+				block.type === "heading"
+					? { id: `muc-${index}`, label: pick(block.text) }
+					: null,
+			)
+			.filter(Boolean) as { id: string; label: string }[]),
+		...(article.faq?.length
+			? [
+					{
+						id: "faq",
+						label: t("mer.landing.faqTitle"),
+					},
+				]
+			: []),
+	];
 	const related = ARTICLES.filter(
 		(item) =>
 			item.slug !== article.slug &&
@@ -1489,9 +1506,19 @@ export function ArticleDetailView({ slug }: { slug: string }) {
 					description: article.excerpt.vi,
 					path: `/bai-viet/${article.slug}`,
 					datePublished: article.date,
-					image: lookupImage(articleImage, article.slug).src,
+					image: article.image ?? lookupImage(articleImage, article.slug).src,
 				})}
 			/>
+			{article.faq?.length ? (
+				<JsonLd
+					data={faqJsonLd(
+						article.faq.map((item) => ({
+							question: item.question.vi,
+							answer: item.answer.vi,
+						})),
+					)}
+				/>
+			) : null}
 			<ReadingProgress />
 			<PageHero
 				kicker={articleCategoryName(article.categorySlug, language)}
@@ -1513,6 +1540,8 @@ export function ArticleDetailView({ slug }: { slug: string }) {
 					{ label: pick(article.title) },
 				]}
 				visualSlug={article.slug}
+				visualSrc={article.image}
+				visualAlt={article.imageAlt ? pick(article.imageAlt) : undefined}
 			>
 				<p className={site.metaLine} style={{ marginTop: 18 }}>
 					<span>{date}</span>
@@ -1527,8 +1556,12 @@ export function ArticleDetailView({ slug }: { slug: string }) {
 				<div className={styles.container}>
 					<div className={site.articleHeroImg}>
 						<Image
-							src={inlineImage.src}
-							alt={t(inlineImage.altKey)}
+							src={article.image ?? inlineImage.src}
+							alt={
+								article.imageAlt
+									? pick(article.imageAlt)
+									: t(inlineImage.altKey)
+							}
 							width={1180}
 							height={590}
 							sizes="(max-width: 900px) 92vw, 1180px"
@@ -1542,7 +1575,7 @@ export function ArticleDetailView({ slug }: { slug: string }) {
 							if (block.type === "heading") {
 								return (
 									<React.Fragment key={index}>
-										<h2>{pick(block.text)}</h2>
+										<h2 id={`muc-${index}`}>{pick(block.text)}</h2>
 										</React.Fragment>
 								);
 							}
@@ -1570,6 +1603,63 @@ export function ArticleDetailView({ slug }: { slug: string }) {
 								</React.Fragment>
 							);
 						})}
+							{article.faq?.length ? (
+								<>
+									<h2 id="faq">
+										{t("mer.landing.faqTitle")}
+									</h2>
+									{article.faq.map((item) => (
+										<React.Fragment key={item.question.vi}>
+											<h3>{pick(item.question)}</h3>
+											<p>{pick(item.answer)}</p>
+										</React.Fragment>
+									))}
+								</>
+							) : null}
+							{article.moduleSlugs?.length ||
+							article.industrySlugs?.length ? (
+								<div className={site.relatedLinks}>
+									<h2>
+										{t("mer.landing.relatedModulesIndustries")}
+									</h2>
+									<ul>
+										{(article.moduleSlugs ?? []).map((moduleSlug) => {
+											const product = PRODUCTS.find(
+												(item) => item.slug === moduleSlug,
+											);
+											return product ? (
+												<li key={moduleSlug}>
+													<Link href={`/san-pham/${moduleSlug}`}>
+														{productName(product, language)} —{" "}
+														{t("mer.landing.viewModuleArticle")}
+													</Link>
+												</li>
+											) : null;
+										})}
+										{(article.industrySlugs ?? []).map((industrySlug) => {
+											const category = categoryBySlug(industrySlug);
+											return category ? (
+												<li key={industrySlug}>
+													<Link href={`/giai-phap/${industrySlug}`}>
+														{pick(category.name)} —{" "}
+														{t("mer.landing.industrySolution")}
+													</Link>
+												</li>
+											) : null;
+										})}
+										<li>
+											<Link href="/bang-gia">
+												{t("mer.landing.pricingLinkText")}
+												</Link>
+										</li>
+										<li>
+											<Link href="/uoc-tinh-chi-phi">
+												{t("mer.landing.estimateLinkText")}
+												</Link>
+										</li>
+									</ul>
+								</div>
+							) : null}
 							<ShareButtons title={pick(article.title)} />
 							<p>
 								<Link href="/bai-viet">
@@ -1622,6 +1712,7 @@ export function ContactView() {
 			example: queryParam("vi-du"),
 			category: queryParam("danh-muc"),
 			project: queryParam("du-an"),
+			pack: queryParam("goi"),
 		});
 	}, []);
 	const prefill = useMemo<ContactPrefill>(() => {
@@ -1666,6 +1757,13 @@ export function ContactView() {
 				message: t("mer.landing.prefillProjectMessage", {
 					v0: pick(project.name),
 				}),
+				focusName: true,
+			};
+		}
+		if (params.pack) {
+			return {
+				subject: t("mer.landing.prefillPackSubject", { v0: params.pack }),
+				message: t("mer.landing.prefillPackMessage", { v0: params.pack }),
 				focusName: true,
 			};
 		}
