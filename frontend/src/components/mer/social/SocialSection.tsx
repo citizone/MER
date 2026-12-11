@@ -1233,7 +1233,7 @@ function LiveSessionsSection() {
                 {t("mer.social.noRulesYetAddACommentSyntax")}
               </p>
             ) : (
-              <Table size="sm">
+              <Table responsive size="sm">
                 <thead>
                   <tr>
                     <th>{t("mer.social.commentSyntax")}</th>
@@ -1724,7 +1724,7 @@ function ChatbotFlowsSection() {
       >
         {detail && (
           <React.Fragment>
-            <Table size="sm">
+            <Table responsive size="sm">
               <thead>
                 <tr>
                   <th>{t("mer.social.keywords")}</th>
@@ -2071,7 +2071,7 @@ function DraftOrdersSection() {
                 },
               ]}
             />
-            <Table size="sm">
+            <Table responsive size="sm">
               <thead>
                 <tr>
                   <th>{t("mer.social.sku")}</th>

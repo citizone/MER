@@ -384,7 +384,7 @@ const ProductsView = () => {
                     {t("mer.catalog.noVariantsYet")}
                   </p>
                 ) : (
-                  <Table size="sm" className="align-middle">
+                  <Table responsive size="sm" className="align-middle">
                     <thead>
                       <tr>
                         <th>{t("mer.catalog.variantSku")}</th>

@@ -73,3 +73,33 @@ html.mer-font-xlarge {
   --vz-twocolumn-menu-iconview-bg: #3a4878;
   --vz-sidebar-user-name-sub-text: #aab6d3;
 }
+
+// ─────────────────────────────────────────────────────────────────────────────
+// Layout overflow guard (2026-12-11): Velzon rows use negative margins that
+// assume the .page-content > .container-fluid wrapper; a view missing it
+// (the CEO dashboard did) bleeds past the viewport and under the fixed
+// topbar. Clip horizontal bleed at the content column, keep embedded
+// media/code/tables inside their card, and let fixed-width search boxes
+// shrink on small screens instead of pushing the toolbar off-canvas.
+// ─────────────────────────────────────────────────────────────────────────────
+.main-content {
+  min-width: 0;
+  overflow-x: clip;
+}
+.page-content,
+.page-content .container-fluid {
+  min-width: 0;
+}
+.page-content img,
+.page-content pre {
+  max-width: 100%;
+}
+.page-content pre {
+  overflow-x: auto;
+}
+.page-content .table-responsive {
+  max-width: 100%;
+}
+.page-content .search-box {
+  max-width: 100%;
+}

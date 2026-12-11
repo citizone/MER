@@ -2060,7 +2060,7 @@ const PublicSurfaceView = () => {
                     t("mer.productSeo.usedDeviceCategoryValue", { v0: tradeInPage.usedCategoryUrl })}
                 </p>
                 <div className="table-responsive mt-2">
-                  <Table className="align-middle mb-0" hover size="sm">
+                  <Table responsive className="align-middle mb-0" hover size="sm">
                     <thead>
                       <tr>
                         <th>{t("mer.productSeo.deviceModel")}</th>

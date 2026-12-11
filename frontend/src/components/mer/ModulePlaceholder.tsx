@@ -89,7 +89,7 @@ export default function ModulePlaceholder({
                 </Link>
                 .
               </p>
-              <Table className="table-striped align-middle mb-0">
+              <Table responsive className="table-striped align-middle mb-0">
                 <thead>
                   <tr>
                     <th style={{ width: 90 }}>{t("mer.shared.method")}</th>

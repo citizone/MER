@@ -328,7 +328,7 @@ const EInvoicesView = () => {
       <Card><CardBody>
         <h5 className="card-title mb-3">{t("mer.integrations.lookUpEInvoiceByNumber")}</h5>
         <div className="d-flex gap-2 flex-wrap align-items-end">
-          <div style={{ minWidth: 260 }}>
+          <div style={{ minWidth: "min(260px, 100%)" }}>
             <ValidatedInput label={t("mer.integrations.invoiceNumber")}
               value={lookupNumber} onChange={setLookupNumber} />
           </div>

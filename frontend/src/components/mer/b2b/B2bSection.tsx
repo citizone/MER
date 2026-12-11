@@ -960,7 +960,7 @@ const DealerView = () => {
         <CardBody>
           <h5 className="card-title mb-3">{t("mer.b2b.dealerPortal")}</h5>
           <div className="d-flex gap-2 flex-wrap align-items-end">
-            <div style={{ minWidth: 260 }}>
+            <div style={{ minWidth: "min(260px, 100%)" }}>
               <ValidatedInput
                 label={t("mer.b2b.dealerCustomerCode")}
                 value={customerCode}

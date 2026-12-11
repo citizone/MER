@@ -480,7 +480,7 @@ const BrandingView = ({ tenant }: { tenant: PlatformTenant | null }) => {
             {t("mer.platformAdmin.thisIsTheBrandingTheAdminShell")}
           </p>
           {ownBranding ? (
-            <Table className="align-middle mb-0" style={{ maxWidth: 720 }}>
+            <Table responsive className="align-middle mb-0" style={{ maxWidth: 720 }}>
               <tbody>
                 <tr>
                   <th style={{ width: 220 }}>{t("mer.platformAdmin.applicationName")}</th>

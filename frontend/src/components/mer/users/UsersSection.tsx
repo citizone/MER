@@ -614,7 +614,7 @@ const AccountsView = () => {
                     : t("mer.users.notLoadedYetOrTheAccountHas")}
                 </p>
                 <h6>{t("mer.users.signInSessions")}{sessions.length})</h6>
-                <Table size="sm" className="align-middle">
+                <Table responsive size="sm" className="align-middle">
                   <tbody>
                     {sessions.map(s => (
                       <tr key={s.id}>

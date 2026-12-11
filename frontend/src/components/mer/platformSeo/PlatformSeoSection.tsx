@@ -1440,7 +1440,7 @@ const SearchConsoleView = () => {
       <Card>
         <CardBody>
           <h5 className="card-title mb-3">{t("mer.platformSeo.searchConsoleStatus")}</h5>
-          <Table className="align-middle">
+          <Table responsive className="align-middle">
             <thead>
               <tr>
                 <th>{t("mer.platformSeo.domain")}</th>
@@ -1662,7 +1662,7 @@ const AuditsView = () => {
           {selected && (
             <React.Fragment>
               <h6 className="mt-3">{t("mer.platformSeo.findingsAudit")} {fmtTime(selected.ranAt)}</h6>
-              <Table size="sm" className="align-middle mb-0">
+              <Table responsive size="sm" className="align-middle mb-0">
                 <thead>
                   <tr>
                     <th>{t("mer.platformSeo.severity")}</th>

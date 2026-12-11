@@ -345,7 +345,7 @@ const AccountsView = () => {
         </ModalHeader>
         <ModalBody>
           {detail && (
-            <Table className="mb-0" borderless size="sm">
+            <Table responsive className="mb-0" borderless size="sm">
               <tbody>
                 <tr>
                   <td className="text-muted">{t("mer.accounting.type")}</td>
@@ -728,7 +728,7 @@ const JournalEntriesView = () => {
             <Table className="align-middle mb-2">
               <thead className="table-light text-muted">
                 <tr>
-                  <th style={{ minWidth: 260 }}>{t("mer.accounting.account")}</th>
+                  <th style={{ minWidth: "min(260px, 100%)" }}>{t("mer.accounting.account")}</th>
                   <th>{t("mer.accounting.debit4")}</th>
                   <th>{t("mer.accounting.credit4")}</th>
                   <th></th>

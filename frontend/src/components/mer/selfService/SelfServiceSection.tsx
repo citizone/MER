@@ -755,7 +755,7 @@ const PreferencesView = () => {
               ))}
             </Input>
           </FormGroup>
-          <Table className="align-middle mb-3" style={{ maxWidth: 640 }}>
+          <Table responsive className="align-middle mb-3" style={{ maxWidth: 640 }}>
             <thead>
               <tr>
                 <th>{t("mer.selfService.topic")}</th>

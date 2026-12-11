@@ -376,7 +376,7 @@ function ProvidersView({
             <h5 className="card-title mb-0 flex-grow-1">
               {t("mer.payments.providersTitle")}
             </h5>
-            <div className="search-box" style={{ width: 260 }}>
+            <div className="search-box" style={{ width: "min(260px, 100%)" }}>
               <Input
                 type="text"
                 className="form-control search"

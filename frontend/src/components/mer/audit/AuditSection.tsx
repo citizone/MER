@@ -178,7 +178,7 @@ const LogsView = () => {
                 {selected.changes.length === 0 ? (
                   <p className="text-muted fs-13">{t("mer.audit.noFieldDiffSignalEvent")}</p>
                 ) : (
-                  <Table size="sm" className="align-middle">
+                  <Table responsive size="sm" className="align-middle">
                     <thead>
                       <tr>
                         <th>{t("mer.audit.field")}</th>

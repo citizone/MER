@@ -100,7 +100,7 @@ export function CrudDataTable<T>({
           {title && <h5 className="card-title mb-0 flex-grow-1">{title}</h5>}
           {!title && <div className="flex-grow-1" />}
           {onSearchChange && (
-            <div className="search-box" style={{ width: 260 }}>
+            <div className="search-box" style={{ width: "min(260px, 100%)" }}>
               <Input
                 type="text"
                 className="form-control search"

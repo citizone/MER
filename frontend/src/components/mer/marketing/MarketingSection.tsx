@@ -675,7 +675,7 @@ function CampaignsView() {
                 {t("mer.marketing.noBudgetUsageYet")}
               </p>
             ) : (
-              <Table size="sm">
+              <Table responsive size="sm">
                 <thead>
                   <tr>
                     <th>{t("mer.marketing.order")}</th>
@@ -881,7 +881,7 @@ function JourneysTab({
                 },
               ]}
             />
-            <Table size="sm">
+            <Table responsive size="sm">
               <thead>
                 <tr>
                   <th>{t("mer.marketing.delay")}</th>
@@ -1762,7 +1762,7 @@ function FlashSalesView() {
             <h5 className="card-title">
               {t("mer.marketing.reservationsFromThisSession")}
             </h5>
-            <Table size="sm">
+            <Table responsive size="sm">
               <thead>
                 <tr>
                   <th>{t("mer.marketing.order")}</th>
@@ -2104,7 +2104,7 @@ function EvaluateView() {
                       {t("mer.marketing.noPromotionAppliesToThisBasket")}
                     </Alert>
                   ) : (
-                    <Table size="sm">
+                    <Table responsive size="sm">
                       <thead>
                         <tr>
                           <th>{t("mer.marketing.campaign")}</th>
@@ -2356,7 +2356,7 @@ function CartsView() {
                 },
               ]}
             />
-            <Table size="sm">
+            <Table responsive size="sm">
               <thead>
                 <tr>
                   <th>{t("mer.marketing.sku")}</th>

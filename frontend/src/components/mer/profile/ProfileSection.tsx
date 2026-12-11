@@ -334,7 +334,7 @@ export default function ProfileSection({
                         <h5 className="card-title mb-3">
                           {t("mer.profile.accountInfo")}
                         </h5>
-                        <Table className="table-borderless align-middle mb-0">
+                        <Table responsive className="table-borderless align-middle mb-0">
                           <tbody>
                             <tr>
                               <th scope="row" style={{ width: 180 }}>

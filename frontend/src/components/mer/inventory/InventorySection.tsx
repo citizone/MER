@@ -1438,7 +1438,7 @@ function ExpiryThresholdsSection() {
             >
               {t("mer.inventory.saveThreshold")}{" "}</Button>
           </div>
-          <Table hover className="align-middle mb-0">
+          <Table responsive hover className="align-middle mb-0">
             <thead>
               <tr>
                 <th>{t("mer.inventory.productGroup")}</th>
@@ -1693,7 +1693,7 @@ function FefoSection() {
           </div>
           {suggestion && (
             <React.Fragment>
-              <Table hover className="align-middle mb-2">
+              <Table responsive hover className="align-middle mb-2">
                 <thead>
                   <tr>
                     <th>{t("mer.inventory.lotCode")}</th>

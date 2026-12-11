@@ -320,7 +320,7 @@ const ProjectsView = () => {
               </tbody>
             </Table>
             <div className="d-flex gap-2 flex-wrap align-items-end">
-              <div style={{ minWidth: 240 }}>
+              <div style={{ minWidth: "min(240px, 100%)" }}>
                 <ValidatedInput label={t("mer.projects.newMilestone")}
                   value={milestoneName} onChange={setMilestoneName} />
               </div>
@@ -333,7 +333,7 @@ const ProjectsView = () => {
                     void openDetail(selected);
                   } catch (e) { notifyError(e); }
                 }}>{t("mer.projects.addMilestone")}</Button>
-              <div style={{ minWidth: 240 }}>
+              <div style={{ minWidth: "min(240px, 100%)" }}>
                 <ValidatedInput label={t("mer.projects.newTask")}
                   value={taskTitle} onChange={setTaskTitle} />
               </div>

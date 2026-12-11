@@ -690,7 +690,7 @@ function ReportsView() {
                 </Button>
               </div>
               <div className="table-responsive mt-3">
-                <Table hover className="align-middle mb-0" style={{ maxWidth: 560 }}>
+                <Table responsive hover className="align-middle mb-0" style={{ maxWidth: 560 }}>
                   <thead className="table-light text-muted">
                     <tr>
                       <th>{t("mer.reporting.daySlice")}</th>

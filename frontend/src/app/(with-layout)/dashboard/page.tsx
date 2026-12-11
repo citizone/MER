@@ -277,12 +277,14 @@ function OnboardingPlacement() {
 export default function DashboardPage() {
   const { t } = useTranslation();
   return (
-    <React.Fragment>
-      <BreadCrumb title={t("mer.dashboard.title")} pageTitle="MER Admin" />
-      <CeoDashboard />
-      <WorkQueueWidget />
-      <OpenAlertsWidget />
-      <OnboardingPlacement />
-    </React.Fragment>
+    <div className="page-content">
+      <div className="container-fluid">
+        <BreadCrumb title={t("mer.dashboard.title")} pageTitle="MER Admin" />
+        <CeoDashboard />
+        <WorkQueueWidget />
+        <OpenAlertsWidget />
+        <OnboardingPlacement />
+      </div>
+    </div>
   );
 }

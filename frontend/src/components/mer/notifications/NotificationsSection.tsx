@@ -1357,7 +1357,7 @@ function ListView({
                   </div>
                 </div>
                 <p className="fs-13">{detail.body}</p>
-                <Table size="sm" className="align-middle">
+                <Table responsive size="sm" className="align-middle">
                   <tbody>
                     <tr>
                       <td className="text-muted">

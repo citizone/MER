@@ -188,7 +188,7 @@ function DocumentsView({ onPropose }: { onPropose: (e: AiDocumentExtraction) => 
           {doc.supplierTaxCode ? ` · ${t("mer.ai.taxCode")} ${doc.supplierTaxCode}` : ""}
           {" · "}{fmtTime(doc.createdAt)}
         </p>
-        <Table size="sm"><thead><tr>
+        <Table responsive size="sm"><thead><tr>
           <th>{t("mer.ai.description")}</th><th>{t("mer.ai.sku")}</th>
           <th>{t("mer.ai.quantity")}</th><th>{t("mer.ai.unitPrice")}</th>
           <th>{t("mer.ai.amount")}</th><th>{t("mer.ai.confidence")}</th></tr></thead>
@@ -275,7 +275,7 @@ function ProposalsView({ extraction }: { extraction: AiDocumentExtraction | null
               {t("mer.ai.approveBook")}</Button>
           </div>}
         </div>
-        <Table size="sm"><thead><tr>
+        <Table responsive size="sm"><thead><tr>
           <th>{t("mer.ai.account")}</th><th>{t("mer.ai.debit")}</th><th>{t("mer.ai.credit")}</th></tr></thead>
           <tbody>{p.lines.map((l, i) => (
             <tr key={i}><td>{l.accountCode}</td><td>{fmtVnd(l.debit)}</td><td>{fmtVnd(l.credit)}</td></tr>))}
@@ -438,7 +438,7 @@ function ForecastsView() {
       {run.stockRisks.length > 0 && (
         <Card><CardBody>
           <h5 className="card-title">{t("mer.ai.stockOutRisks")}</h5>
-          <Table size="sm"><thead><tr>
+          <Table responsive size="sm"><thead><tr>
             <th>{t("mer.ai.sku")}</th><th>{t("mer.ai.daysOfCover")}</th></tr></thead>
             <tbody>{run.stockRisks.map((r, i) => (
               <tr key={i}><td>{r.sku}</td><td>{fmtNum(Math.round(r.daysOfCover))}</td></tr>))}

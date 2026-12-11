@@ -219,7 +219,7 @@ function CustomerDetail({ customerId }: { customerId: string }) {
           <Card className="h-100">
             <CardBody>
               <h5 className="card-title mb-3">{customer.name}</h5>
-              <Table className="table-sm mb-0">
+              <Table responsive className="table-sm mb-0">
                 <tbody>
                   <tr>
                     <td className="text-muted">{t("mer.crm.type")}</td>
@@ -275,7 +275,7 @@ function CustomerDetail({ customerId }: { customerId: string }) {
                 {t("mer.crm.tierBenefitsGap05")}
               </h5>
               {benefits ? (
-                <Table className="table-sm mb-0">
+                <Table responsive className="table-sm mb-0">
                   <tbody>
                     <tr>
                       <td className="text-muted">
@@ -348,7 +348,7 @@ function CustomerDetail({ customerId }: { customerId: string }) {
                 {t("mer.crm.customerLifetimeValueClv")}
               </h5>
               {clv ? (
-                <Table className="table-sm mb-0">
+                <Table responsive className="table-sm mb-0">
                   <tbody>
                     <tr>
                       <td className="text-muted">CLV</td>
@@ -410,7 +410,7 @@ function CustomerDetail({ customerId }: { customerId: string }) {
           <Row>
             <Col lg={7}>
               <h6>{t("mer.crm.pointLots")}</h6>
-              <Table className="table-striped align-middle mb-0">
+              <Table responsive className="table-striped align-middle mb-0">
                 <thead>
                   <tr>
                     <th>{t("mer.crm.reference")}</th>
@@ -483,7 +483,7 @@ function CustomerDetail({ customerId }: { customerId: string }) {
             </Col>
           </Row>
           <h6 className="mt-4">{t("mer.crm.pointTransactions")}</h6>
-          <Table className="table-striped align-middle mb-0">
+          <Table responsive className="table-striped align-middle mb-0">
             <thead>
               <tr>
                 <th>{t("mer.crm.time")}</th>
@@ -523,7 +523,7 @@ function CustomerDetail({ customerId }: { customerId: string }) {
       <Card>
         <CardBody>
           <h5 className="card-title mb-3">{t("mer.crm.purchaseHistory")}</h5>
-          <Table className="table-striped align-middle mb-0">
+          <Table responsive className="table-striped align-middle mb-0">
             <thead>
               <tr>
                 <th>{t("mer.crm.time")}</th>
@@ -937,7 +937,7 @@ function SegmentsSection() {
           <Card>
             <CardBody>
               <h5 className="card-title mb-3">{t("mer.crm.segmentList")}</h5>
-              <Table className="table-striped align-middle mb-0">
+              <Table responsive className="table-striped align-middle mb-0">
                 <thead>
                   <tr>
                     <th>{t("mer.crm.name")}</th>
@@ -1202,7 +1202,7 @@ function WinbackSection() {
               <h5 className="card-title mb-3">
                 {t("mer.crm.winbackCampaign")}
               </h5>
-              <Table className="table-striped align-middle mb-0">
+              <Table responsive className="table-striped align-middle mb-0">
                 <thead>
                   <tr>
                     <th>{t("mer.crm.name")}</th>
@@ -1269,7 +1269,7 @@ function WinbackSection() {
                 <h5 className="card-title mb-3">
                   {t("mer.crm.campaignOutreach")}
                 </h5>
-                <Table className="table-striped align-middle mb-0">
+                <Table responsive className="table-striped align-middle mb-0">
                   <thead>
                     <tr>
                       <th>{t("mer.crm.sentAt")}</th>
@@ -1539,7 +1539,7 @@ function ChainsSection() {
             <h5 className="card-title mb-3">
               {t("mer.crm.crossStoreSettlement")}
             </h5>
-            <Table className="table-striped align-middle mb-0">
+            <Table responsive className="table-striped align-middle mb-0">
               <thead>
                 <tr>
                   <th>{t("mer.crm.storeTenant")}</th>
@@ -1580,7 +1580,7 @@ function ChainsSection() {
             <h5 className="card-title mb-3">
               {t("mer.crm.interStorePointTransferLedger")}
             </h5>
-            <Table className="table-striped align-middle mb-0">
+            <Table responsive className="table-striped align-middle mb-0">
               <thead>
                 <tr>
                   <th>{t("mer.crm.time")}</th>

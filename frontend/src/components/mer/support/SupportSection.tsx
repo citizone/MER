@@ -474,7 +474,7 @@ const SerialsView = () => {
       <Card><CardBody>
         <h5 className="card-title mb-3">{t("mer.support.warrantyLookup")}</h5>
         <div className="d-flex gap-2 flex-wrap align-items-end">
-          <div style={{ minWidth: 240 }}>
+          <div style={{ minWidth: "min(240px, 100%)" }}>
             <ValidatedInput label="Serial / IMEI" value={lookupSerial} onChange={setLookupSerial} />
           </div>
           <div style={{ minWidth: 220 }}>

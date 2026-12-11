@@ -286,14 +286,14 @@ const CompareView = () => {
       <Card><CardBody>
         <h5 className="card-title mb-3">{t("mer.industryPacks.compareIndustryPacks")}</h5>
         <div className="d-flex gap-2 flex-wrap align-items-end">
-          <div style={{ minWidth: 240 }}>
+          <div style={{ minWidth: "min(240px, 100%)" }}>
             <label className="form-label">{t("mer.industryPacks.firstPack")}</label>
             <Input type="select" value={a} onChange={e => setA(e.target.value)}>
               <option value="">{t("mer.industryPacks.chooseAPack")}</option>
               {options.map(o => <option key={o.value} value={o.value}>{o.label}</option>)}
             </Input>
           </div>
-          <div style={{ minWidth: 240 }}>
+          <div style={{ minWidth: "min(240px, 100%)" }}>
             <label className="form-label">{t("mer.industryPacks.secondPack")}</label>
             <Input type="select" value={b} onChange={e => setB(e.target.value)}>
               <option value="">{t("mer.industryPacks.chooseAPack")}</option>
@@ -570,7 +570,7 @@ const TemplatesView = () => {
       <Card><CardBody>
         <h5 className="card-title mb-3">{t("mer.industryPacks.industryReportDocumentTemplates")}</h5>
         <div className="d-flex gap-2 flex-wrap align-items-end">
-          <div style={{ minWidth: 260 }}>
+          <div style={{ minWidth: "min(260px, 100%)" }}>
             <label className="form-label">{t("mer.industryPacks.pack")}</label>
             <Input type="select" value={code} onChange={e => setCode(e.target.value)}>
               <option value="">{t("mer.industryPacks.chooseAPack")}</option>

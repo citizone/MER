@@ -336,7 +336,7 @@ const BriefingView = () => {
               {briefing.openAlerts.length > 0 && (
                 <React.Fragment>
                   <h6>{t("mer.executive.openAlerts")}</h6>
-                  <Table size="sm" className="align-middle mb-0">
+                  <Table responsive size="sm" className="align-middle mb-0">
                     <thead>
                       <tr>
                         <th>{t("mer.executive.metric")}</th>
