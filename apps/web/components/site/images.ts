@@ -407,17 +407,29 @@ export const articleInlineImage: Record<string, SiteImage> = {
 export interface GalleryImage extends SiteImage {
 	/** Landing dictionary key for the visible caption. */
 	captionKey: LandingKey;
+	/** Destination when the tile is clicked — every tile is a link. */
+	href: string;
+	/** Landing dictionary key for the hover CTA label. */
+	ctaKey: LandingKey;
 }
 
+/* 13 tiles; the home mosaic makes 3 of them tall, so the grid fills
+   exactly 16 cells (4 cols desktop, 2 cols tablet/mobile) with no
+   empty cell in the last row. */
 export const galleryImages: readonly GalleryImage[] = [
-	{ ...imageRetailPos, captionKey: "mer.landing.imgCapRetailPos" },
-	{ ...imageWarehouse, captionKey: "mer.landing.imgCapWarehouse" },
-	{ ...imageCosmetics, captionKey: "mer.landing.imgCapCosmetics" },
-	{ ...imageCafeFnb, captionKey: "mer.landing.imgCapCafeFnb" },
-	{ ...imageNewsroom, captionKey: "mer.landing.imgCapNewsroom" },
-	{ ...imageRealEstate, captionKey: "mer.landing.imgCapRealEstate" },
-	{ ...imageDesignFigma, captionKey: "mer.landing.imgCapDesignFigma" },
-	{ ...imageHandover, captionKey: "mer.landing.imgCapHandover" },
+	{ ...imageRetailPos, captionKey: "mer.landing.imgCapRetailPos", href: "/giai-phap/ban-le-erp", ctaKey: "mer.landing.imgCtaIndustry" },
+	{ ...imageWarehouse, captionKey: "mer.landing.imgCapWarehouse", href: "/giai-phap/tap-hoa-sieu-thi-mini", ctaKey: "mer.landing.imgCtaIndustry" },
+	{ ...imageCosmetics, captionKey: "mer.landing.imgCapCosmetics", href: "/giai-phap/my-pham-lam-dep", ctaKey: "mer.landing.imgCtaIndustry" },
+	{ ...imageCafeFnb, captionKey: "mer.landing.imgCapCafeFnb", href: "/giai-phap/fnb-dich-vu", ctaKey: "mer.landing.imgCtaIndustry" },
+	{ ...imageNewsroom, captionKey: "mer.landing.imgCapNewsroom", href: "/giai-phap/tin-tuc-noi-dung", ctaKey: "mer.landing.imgCtaIndustry" },
+	{ ...imageRealEstate, captionKey: "mer.landing.imgCapRealEstate", href: "/giai-phap/bat-dong-san", ctaKey: "mer.landing.imgCtaIndustry" },
+	{ ...imageDesignFigma, captionKey: "mer.landing.imgCapDesignFigma", href: "/du-an?loai=figma", ctaKey: "mer.landing.imgCtaProject" },
+	{ ...imageHandover, captionKey: "mer.landing.imgCapHandover", href: "/chinh-sach/bao-hanh-ho-tro", ctaKey: "mer.landing.imgCtaPolicy" },
+	{ ...imageEcommercePacking, captionKey: "mer.landing.imgCapEcommerce", href: "/giai-phap/thuong-mai-dien-tu", ctaKey: "mer.landing.imgCtaIndustry" },
+	{ ...imageFashionBoutique, captionKey: "mer.landing.imgCapFashion", href: "/giai-phap/thoi-trang", ctaKey: "mer.landing.imgCtaIndustry" },
+	{ ...imageMiniSupermarket, captionKey: "mer.landing.imgCapMiniMarket", href: "/giai-phap/tap-hoa-sieu-thi-mini", ctaKey: "mer.landing.imgCtaIndustry" },
+	{ ...imageQrPayment, captionKey: "mer.landing.imgCapQrPayment", href: "/san-pham?nhom=c", ctaKey: "mer.landing.imgCtaModule" },
+	{ ...imageErpDashboard, captionKey: "mer.landing.imgCapErpDashboard", href: "/san-pham", ctaKey: "mer.landing.imgCtaModule" },
 ];
 
 

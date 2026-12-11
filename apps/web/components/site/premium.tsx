@@ -182,18 +182,21 @@ export function BentoCapabilities() {
 		title: LandingKey;
 		text: LandingKey;
 		image?: { src: string; altKey: LandingKey | undefined };
+		href?: string;
 		className: string | undefined;
 	}[] = [
 		{
 			title: "mer.landing.bento2Title",
 			text: "mer.landing.bento2Text",
 			image: imageErpDashboard,
+			href: "/san-pham",
 			className: `${premium.bentoCard} ${premium.bentoDark} ${premium.bentoWide} ${premium.bentoTall}`,
 		},
 		{
 			title: "mer.landing.bento1Title",
 			text: "mer.landing.bento1Text",
 			image: imageDesignFigma,
+			href: "/du-an?loai=figma",
 			className: `${premium.bentoCard} ${premium.bentoWide}`,
 		},
 		{
@@ -221,6 +224,7 @@ export function BentoCapabilities() {
 							<h3>{t(card.title)}</h3>
 							<p>{t(card.text)}</p>
 							{card.image ? (
+								<Link href={card.href ?? "/thu-vien-hinh-anh"} className={styles.imgLink} aria-label={t(card.title)}>
 								<Image
 									className={premium.bentoImg}
 									src={card.image.src}
@@ -229,6 +233,7 @@ export function BentoCapabilities() {
 									height={600}
 									sizes="(max-width: 900px) 92vw, 560px"
 								/>
+							</Link>
 							) : null}
 						</Reveal>
 					))}
@@ -643,7 +648,8 @@ export function Booking() {
 				<textarea id="book-topic" className={premium.input} value={topic} onChange={(e) => setTopic(e.target.value)} />
 			</div>
 			<div className={`${premium.panel} ${premium.panelDark}`} aria-live="polite">
-				<Image
+				<Link href="/portfolio" className={styles.imgLink} aria-label={t("mer.landing.navPortfolio")}>
+<Image
 					className={premium.bentoImg}
 					src={imageTeamLeader.src}
 					alt={imageTeamLeader.altKey ? t(imageTeamLeader.altKey) : ""}
@@ -651,6 +657,7 @@ export function Booking() {
 					height={600}
 					sizes="(max-width: 980px) 92vw, 420px"
 				/>
+</Link>
 				<p className={premium.resultNote} style={{ marginTop: 18 }}>
 					{t("mer.landing.bookNote")}
 				</p>

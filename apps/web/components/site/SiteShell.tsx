@@ -46,9 +46,11 @@ interface MenuItem {
 	featured?: { href: string; image: string; title: string; desc: string; cta: string };
 }
 
-const RETAIL_SLUGS = ["ban-le-erp","thuong-mai-dien-tu","thoi-trang","tap-hoa-sieu-thi-mini","my-pham-lam-dep","nha-thuoc","dien-thoai-dien-may","vat-lieu-xay-dung","noi-that-gia-dung","me-va-be","sach-van-phong-pham"];
-const SERVICE_SLUGS = ["fnb-dich-vu","salon-spa","gara-o-to-xe-may"];
-const BUSINESS_SLUGS = ["nen-tang-tuy-bien","tin-tuc-noi-dung","bat-dong-san","dang-tin-rao-vat"];
+// 18 industries split 6/6/6 so the mega-menu columns stay balanced
+// (previously 11/3/4, which left a tall panel full of empty space).
+const RETAIL_SLUGS = ["ban-le-erp","thuong-mai-dien-tu","thoi-trang","tap-hoa-sieu-thi-mini","my-pham-lam-dep","nha-thuoc"];
+const SERVICE_SLUGS = ["dien-thoai-dien-may","vat-lieu-xay-dung","noi-that-gia-dung","me-va-be","sach-van-phong-pham","fnb-dich-vu"];
+const BUSINESS_SLUGS = ["salon-spa","gara-o-to-xe-may","nen-tang-tuy-bien","tin-tuc-noi-dung","bat-dong-san","dang-tin-rao-vat"];
 const FEATURED_PROJECT_SLUGS = ["mer-erp-platform","weconstruction","heart-of-darkness","wifiprovn"];
 
 function Header() {
@@ -209,8 +211,8 @@ function Header() {
 											▾
 										</button>
 									</span>
-									<div className={`${site.megaPanel} ${open ? site.megaPanelOpen : ""}`} role="group" aria-label={item.label}>
-										<div className={site.megaColumns}>
+									<div className={`${site.megaPanel} ${item.columns.length < 3 ? site.megaPanelNarrow : ""} ${open ? site.megaPanelOpen : ""}`} role="group" aria-label={item.label}>
+										<div className={`${site.megaColumns} ${item.columns.length < 3 ? site.megaColumns2 : ""}`}>
 											{item.columns.map((column, columnIndex) => (
 												<div key={`${item.id}-${columnIndex}`} className={site.megaColumn}>
 													<p className={site.megaHeading}>{column.heading}</p>
@@ -296,7 +298,7 @@ function Footer() {
 		<footer className={styles.footer}>
 			<div className={`${styles.container} ${site.footerGridNew}`}>
 				<div className={styles.footerBrand}>
-					{/* eslint-disable-next-line @next/next/no-img-element */}<img src="/images/mer-logo-gold.svg" alt={t("mer.landing.brandTagline")} width={110} height={48} className={site.brandLogo} />
+					<Link href="/" aria-label={t("mer.landing.navHome")}>{/* eslint-disable-next-line @next/next/no-img-element */}<img src="/images/mer-logo-gold.svg" alt={t("mer.landing.brandTagline")} width={110} height={48} className={site.brandLogo} /></Link>
 					<p>{t("mer.landing.footerAbout")}</p>
 					<p>{t("mer.landing.footerSaigon")}</p>
 					<p><a href={ZALO_URL} target="_blank" rel="noopener noreferrer">{t("mer.landing.contactZalo")}</a>{" · "}<a href={MESSENGER_URL} target="_blank" rel="noopener noreferrer">{t("mer.landing.contactMessenger")}</a></p>

@@ -161,6 +161,7 @@ export function PageHero({
 					{children}
 				</div>
 				<figure className={site.heroVisual}>
+<Link href="/thu-vien-hinh-anh" className={site.imgLink} aria-label={t("mer.landing.imgCtaGallery")}>
 					<Image
 						src={visualSrc ?? image.src}
 						alt={visualAlt ?? t(image.altKey)}
@@ -169,7 +170,8 @@ export function PageHero({
 						sizes="(max-width: 820px) 92vw, 460px"
 						priority
 					/>
-				</figure>
+				</Link>
+</figure>
 			</div>
 		</section>
 	);
@@ -210,13 +212,15 @@ export function CategoryCard({
 	return (
 		<article className={site.card}>
 			<div className={site.cardVisual}>
-				<Image
-					src={image.src}
-					alt={t(image.altKey)}
-					width={640}
-					height={360}
-					sizes="(max-width: 640px) 92vw, 380px"
-				/>
+				<Link href={`/giai-phap/${category.slug}`} className={site.cardVisualLink} aria-label={pick(category.name)}>
+					<Image
+						src={image.src}
+						alt={t(image.altKey)}
+						width={640}
+						height={360}
+						sizes="(max-width: 640px) 92vw, 380px"
+					/>
+				</Link>
 				<span className={site.cardIcon} aria-hidden="true">
 					<svg
 						viewBox="0 0 24 24"
@@ -257,13 +261,15 @@ export function ExampleCard({ example }: { example: SiteExample }) {
 	return (
 		<article className={site.card}>
 			<div className={site.cardVisual}>
-				<Image
-					src={image.src}
-					alt={t(image.altKey)}
-					width={640}
-					height={360}
-					sizes="(max-width: 640px) 92vw, 380px"
-				/>
+				<Link href={`/vi-du/${example.slug}`} className={site.cardVisualLink} aria-label={pick(example.name)}>
+					<Image
+						src={image.src}
+						alt={t(image.altKey)}
+						width={640}
+						height={360}
+						sizes="(max-width: 640px) 92vw, 380px"
+					/>
+				</Link>
 				<span className={site.cardFav}>
 					<FavoriteButton
 						item={{
@@ -317,13 +323,15 @@ export function ArticleCard({
 	return (
 		<article className={site.card}>
 			<div className={site.cardVisual}>
-				<Image
-					src={article.image ?? image.src}
-					alt={article.imageAlt ? pick(article.imageAlt) : t(image.altKey)}
-					width={640}
-					height={360}
-					sizes="(max-width: 640px) 92vw, 380px"
-				/>
+				<Link href={`/bai-viet/${article.slug}`} className={site.cardVisualLink} aria-label={pick(article.title)}>
+					<Image
+						src={article.image ?? image.src}
+						alt={article.imageAlt ? pick(article.imageAlt) : t(image.altKey)}
+						width={640}
+						height={360}
+						sizes="(max-width: 640px) 92vw, 380px"
+					/>
+				</Link>
 				<span className={site.cardFav}>
 					<FavoriteButton
 						item={{
@@ -554,13 +562,15 @@ export function ProjectCard({ project }: { project: SiteProject }) {
 	return (
 		<article className={site.card}>
 			<div className={site.cardVisual}>
-				<Image
-					src={image.src}
-					alt={t(image.altKey)}
-					width={640}
-					height={360}
-					sizes="(max-width: 640px) 92vw, 380px"
-				/>
+				<Link href={`/du-an/${project.slug}`} className={site.cardVisualLink} aria-label={pick(project.name)}>
+					<Image
+						src={image.src}
+						alt={t(image.altKey)}
+						width={640}
+						height={360}
+						sizes="(max-width: 640px) 92vw, 380px"
+					/>
+				</Link>
 				<span className={site.cardFav}>
 					<FavoriteButton
 						item={{

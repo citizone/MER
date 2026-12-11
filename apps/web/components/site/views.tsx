@@ -166,6 +166,7 @@ export function AboutView() {
 							className={`${site.storyRow} ${row.flip ? site.storyFlip : ""}`}
 						>
 							<figure>
+<Link href="/portfolio" className={site.imgLink} aria-label={row.title}>
 								<Image
 									src={row.img.src}
 									alt={t(row.img.altKey)}
@@ -173,7 +174,8 @@ export function AboutView() {
 									height={600}
 									sizes="(max-width: 820px) 92vw, 560px"
 								/>
-							</figure>
+							</Link>
+</figure>
 							<div>
 								<h2>{row.title}</h2>
 								<p>{row.text}</p>
@@ -403,6 +405,7 @@ export function CategoryDetailView({ slug }: { slug: string }) {
 						)}
 					</ul>
 					<div className={site.articleHeroImg}>
+<Link href="/thu-vien-hinh-anh" className={site.imgLink} aria-label={t("mer.landing.imgCtaGallery")}>
 						<Image
 							src={
 								lookupImage(categorySecondaryImage, category.slug)
@@ -416,7 +419,8 @@ export function CategoryDetailView({ slug }: { slug: string }) {
 							height={590}
 							sizes="(max-width: 900px) 92vw, 1180px"
 						/>
-					</div>
+					</Link>
+</div>
 				</div>
 			</section>
 			<section className={`${styles.section} ${styles.sectionTint}`}>
@@ -930,6 +934,7 @@ export function ProductDetailView({ slug }: { slug: string }) {
 						<div className={site.galleryStrip}>
 							{gallery.map((image) => (
 								<figure key={image.src}>
+<Link href="/thu-vien-hinh-anh" className={site.imgLink} aria-label={t("mer.landing.imgCtaGallery")}>
 									<Image
 										src={image.src}
 										alt={t(image.altKey)}
@@ -937,7 +942,8 @@ export function ProductDetailView({ slug }: { slug: string }) {
 										height={330}
 										sizes="(max-width: 640px) 46vw, 300px"
 									/>
-								</figure>
+								</Link>
+</figure>
 							))}
 						</div>
 						<SectionHead title={t("mer.landing.infoCategories")} />
@@ -1217,6 +1223,7 @@ export function ExampleDetailView({ slug }: { slug: string }) {
 							<p key={paragraph.slice(0, 40)}>{paragraph}</p>
 						))}
 						<div className={site.articleHeroImg}>
+<Link href="/thu-vien-hinh-anh" className={site.imgLink} aria-label={t("mer.landing.imgCtaGallery")}>
 							<Image
 								src={image.src}
 								alt={t(image.altKey)}
@@ -1224,7 +1231,8 @@ export function ExampleDetailView({ slug }: { slug: string }) {
 								height={550}
 								sizes="(max-width: 900px) 92vw, 760px"
 							/>
-						</div>
+						</Link>
+</div>
 						<h2>{t("mer.landing.exampleHighlights")}</h2>
 						<ul className={site.featureList}>
 							{example.highlights[language].map(
@@ -1592,6 +1600,7 @@ export function ArticleDetailView({ slug }: { slug: string }) {
 			<section className={styles.section}>
 				<div className={styles.container}>
 					<div className={site.articleHeroImg}>
+<Link href="/thu-vien-hinh-anh" className={site.imgLink} aria-label={t("mer.landing.imgCtaGallery")}>
 						<Image
 							src={article.image ?? inlineImage.src}
 							alt={
@@ -1603,7 +1612,8 @@ export function ArticleDetailView({ slug }: { slug: string }) {
 							height={590}
 							sizes="(max-width: 900px) 92vw, 1180px"
 						/>
-					</div>
+					</Link>
+</div>
 					<div className={site.articleLayout}>
 						<Toc items={tocItems} />
 						<article className={site.prose}>
@@ -1854,6 +1864,7 @@ export function ContactView() {
 					</div>
 					<div>
 						<figure className={styles.contactPhoto}>
+<Link href="/portfolio" className={styles.imgLink} aria-label={t("mer.landing.navPortfolio")}>
 							<Image
 								src={contactImage.src}
 								alt={t(contactImage.altKey)}
@@ -1864,7 +1875,8 @@ export function ContactView() {
 							<figcaption>
 								{t("mer.landing.footerSaigon")}
 							</figcaption>
-						</figure>
+						</Link>
+</figure>
 						<div className={site.contactInfoCard}>
 							<h3>{t("mer.landing.contactInfoTitle")}</h3>
 						<ContactChannels />

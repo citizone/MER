@@ -223,6 +223,7 @@ export function EstimatorGuide() {
 								</ul>
 							</div>
 							<figure className={site.heroVisual}>
+<Link href="/bang-gia" className={site.imgLink} aria-label={pick(section.alt)}>
 								<Image
 									src={section.image}
 									alt={pick(section.alt)}
@@ -230,7 +231,8 @@ export function EstimatorGuide() {
 									height={600}
 									sizes="(max-width: 900px) 92vw, 520px"
 								/>
-							</figure>
+							</Link>
+</figure>
 						</div>
 					</div>
 				</section>

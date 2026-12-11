@@ -101,6 +101,7 @@ export function PricingView() {
 						</div>
 					</div>
 					<figure className={pricing.heroVisual}>
+<Link href="/uoc-tinh-chi-phi" className={styles.imgLink} aria-label={pick(copy.heroImageAlt)}>
 						<Image
 							src={IMG_COST_SAVING}
 							alt={pick(copy.heroImageAlt)}
@@ -109,7 +110,8 @@ export function PricingView() {
 							sizes="(max-width: 920px) 92vw, 520px"
 							priority
 						/>
-					</figure>
+					</Link>
+</figure>
 				</div>
 			</section>
 
@@ -301,6 +303,7 @@ export function PricingView() {
 			<section className={styles.section}>
 				<div className={`${styles.container} ${pricing.splitGrid}`}>
 					<figure className={pricing.figure}>
+<Link href="/bai-viet/ngon-bo-re-lam-website-rui-ro-gi" className={styles.imgLink} aria-label={pick(copy.trapImageAlt)}>
 						<Image
 							src={IMG_CHEAP_TRAP}
 							alt={pick(copy.trapImageAlt)}
@@ -308,7 +311,8 @@ export function PricingView() {
 							height={600}
 							sizes="(max-width: 920px) 92vw, 500px"
 						/>
-					</figure>
+					</Link>
+</figure>
 					<div>
 						<Reveal>
 							<SectionHead
@@ -354,6 +358,7 @@ export function PricingView() {
 						</div>
 					</div>
 					<figure className={pricing.figure}>
+<Link href="/san-pham" className={styles.imgLink} aria-label={pick(copy.valueTitle)}>
 						<Image
 							src={IMG_ERP_DASHBOARD}
 							alt={pick(copy.valueTitle)}
@@ -361,7 +366,8 @@ export function PricingView() {
 							height={600}
 							sizes="(max-width: 920px) 92vw, 500px"
 						/>
-					</figure>
+					</Link>
+</figure>
 				</div>
 			</section>
 
@@ -486,6 +492,7 @@ export function PricingView() {
 						</div>
 					</div>
 					<figure className={pricing.figure}>
+<Link href="/huong-dan" className={styles.imgLink} aria-label={pick(copy.faqTitle)}>
 						<Image
 							src={IMG_QA_TESTING}
 							alt={pick(copy.faqTitle)}
@@ -493,7 +500,8 @@ export function PricingView() {
 							height={600}
 							sizes="(max-width: 920px) 92vw, 500px"
 						/>
-					</figure>
+					</Link>
+</figure>
 				</div>
 			</section>
 
@@ -530,6 +538,7 @@ export function PricingView() {
 								</div>
 							</div>
 							<figure className={pricing.finalFigure}>
+<Link href="/dat-lich-tu-van" className={styles.imgLink} aria-label={pick(copy.finalImageAlt)}>
 								<Image
 									src={IMG_SAIGON_CONSULT}
 									alt={pick(copy.finalImageAlt)}
@@ -537,7 +546,8 @@ export function PricingView() {
 									height={600}
 									sizes="(max-width: 920px) 92vw, 500px"
 								/>
-							</figure>
+							</Link>
+</figure>
 						</div>
 					</Reveal>
 				</div>

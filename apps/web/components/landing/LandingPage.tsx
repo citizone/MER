@@ -268,6 +268,7 @@ const LandingPage = () => {
 						</dl>
 					</div>
 					<figure className={styles.heroPoster}>
+<Link href="/du-an" className={styles.imgLink} aria-label={t("mer.landing.imgCtaProject")}>
 						<Image
 							src={heroImage.src}
 							alt={t("mer.landing.heroPosterAlt")}
@@ -276,7 +277,8 @@ const LandingPage = () => {
 							priority
 							sizes="(max-width: 900px) 86vw, 420px"
 						/>
-					</figure>
+					</Link>
+</figure>
 				</div>
 				<form
 					className={styles.pillBar}
@@ -338,6 +340,7 @@ const LandingPage = () => {
 				/>
 				<div className={`${styles.container} ${styles.introGrid}`}>
 					<figure className={styles.introPoster}>
+<Link href="/giai-phap" className={styles.imgLink} aria-label={t("mer.landing.menuAllSolutions")}>
 						<Image
 							src={processImage.src}
 							alt={t(processImage.altKey)}
@@ -345,7 +348,8 @@ const LandingPage = () => {
 							height={1125}
 							sizes="(max-width: 900px) 86vw, 400px"
 						/>
-					</figure>
+					</Link>
+</figure>
 					<div>
 						<p className={styles.kickerDark}>
 							{t("mer.landing.introKicker")}
@@ -414,25 +418,37 @@ const LandingPage = () => {
 					</p>
 					<div className={styles.mosaic}>
 						{galleryImages.map((item, index) => (
-							<figure
+							<Link
 								key={item.src}
-								className={
+								href={item.href}
+								className={`${styles.mosaicTile} ${
 									index === 1 || index === 4 || index === 7
 										? styles.mosaicTall
 										: ""
-								}
+								}`}
+								aria-label={`${t(item.captionKey)} — ${t(item.ctaKey)}`}
 							>
-								<Image
-									src={item.src}
-									alt={t(item.altKey)}
-									width={800}
-									height={600}
-									sizes="(max-width: 640px) 92vw, (max-width: 1024px) 46vw, 300px"
-								/>
-								<figcaption>{t(item.captionKey)}</figcaption>
-							</figure>
+								<figure>
+									<Image
+										src={item.src}
+										alt={t(item.altKey)}
+										width={800}
+										height={600}
+										sizes="(max-width: 640px) 46vw, (max-width: 1024px) 46vw, 300px"
+									/>
+									<figcaption>
+										<span>{t(item.captionKey)}</span>
+										<em>{t(item.ctaKey)} →</em>
+									</figcaption>
+								</figure>
+							</Link>
 						))}
 					</div>
+					<p className={styles.mosaicCta}>
+						<Link href="/thu-vien-hinh-anh" className={styles.btnGold}>
+							{t("mer.landing.imgCtaGallery")} →
+						</Link>
+					</p>
 				</div>
 			</section>
 
@@ -466,13 +482,15 @@ const LandingPage = () => {
 								}`}
 							>
 								<div className={styles.packVisual}>
-									<Image
+									<Link href={`/giai-phap/${PACK_CATEGORY[pack.id]}`} className={styles.imgLink} aria-label={t(pack.title)}>
+										<Image
 									src={lookupImage(categoryImage, PACK_CATEGORY[pack.id] ?? "").src}
 									alt={t(lookupImage(categoryImage, PACK_CATEGORY[pack.id] ?? "").altKey)}
 									width={640}
 									height={360}
 									sizes="(max-width: 640px) 92vw, 380px"
 								/>
+									</Link>
 									<span>{t(pack.tag)}</span>
 									{selectedPack === pack.id ? (
 										<em>{t("mer.landing.packSelected")}</em>
@@ -553,6 +571,7 @@ const LandingPage = () => {
 						{[imageTeamLeader, imageFigmaCode, imageQaTesting, imageMaintenance].map(
 							(image) => (
 								<figure key={image.src} className={siteStyles.heroVisual}>
+<Link href="/portfolio" className={siteStyles.imgLink} aria-label={t("mer.landing.navPortfolio")}>
 									<Image
 										src={image.src}
 										alt={t(image.altKey)}
@@ -560,7 +579,8 @@ const LandingPage = () => {
 										height={600}
 										sizes="(max-width: 640px) 92vw, 380px"
 									/>
-								</figure>
+								</Link>
+</figure>
 							),
 						)}
 					</div>
@@ -613,18 +633,20 @@ const LandingPage = () => {
 								key={article.slug}
 								className={styles.articleRow}
 							>
-								<Image
+								<Link href={`/bai-viet/${article.slug}`} className={styles.imgLink} aria-label={pick(article.title)}>
+<Image
 									src={lookupImage(articleImage, article.slug).src}
 									alt={t(lookupImage(articleImage, article.slug).altKey)}
 									width={640}
 									height={480}
 									sizes="(max-width: 640px) 92vw, 280px"
 										/>
+</Link>
 								<div>
 									<p className={styles.articleMeta}>
 										{article.date}
 									</p>
-									<h3>{pick(article.title)}</h3>
+									<h3><Link href={`/bai-viet/${article.slug}`}>{pick(article.title)}</Link></h3>
 									<p>{pick(article.excerpt)}</p>
 									<Link
 										href={`/bai-viet/${article.slug}`}
@@ -736,6 +758,7 @@ const LandingPage = () => {
 						<ContactForm key={prefillKey} prefill={prefill} />
 					</div>
 					<figure className={styles.contactPhoto}>
+<Link href="/portfolio" className={styles.imgLink} aria-label={t("mer.landing.navPortfolio")}>
 						<Image
 							src={contactImage.src}
 							alt={t(contactImage.altKey)}
@@ -744,7 +767,8 @@ const LandingPage = () => {
 							sizes="(max-width: 900px) 92vw, 460px"
 						/>
 						<figcaption>{t("mer.landing.footerSaigon")}</figcaption>
-					</figure>
+					</Link>
+</figure>
 				</div>
 			</section>
 		</>

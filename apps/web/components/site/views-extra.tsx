@@ -75,13 +75,15 @@ function GuideCard({ guide, query = "" }: { guide: Guide; query?: string }) {
 	return (
 		<article className={site.card}>
 			<div className={site.cardVisual}>
-				<Image
-					src={image.src}
-					alt={t(image.altKey)}
-					width={640}
-					height={360}
-					sizes="(max-width: 640px) 92vw, 380px"
-				/>
+				<Link href={`/huong-dan/${guide.slug}`} className={site.cardVisualLink} aria-label={pick(guide.title)}>
+					<Image
+						src={image.src}
+						alt={t(image.altKey)}
+						width={640}
+						height={360}
+						sizes="(max-width: 640px) 92vw, 380px"
+					/>
+				</Link>
 				<span className={site.cardFav}>
 					<FavoriteButton
 						item={{
@@ -471,13 +473,15 @@ export function PoliciesView() {
 							return (
 								<article key={policy.slug} className={site.card}>
 									<div className={site.cardVisual}>
-										<Image
+										<Link href={`/chinh-sach/${policy.slug}`} className={site.cardVisualLink} aria-label={pick(policy.name)}>
+											<Image
 											src={image.src}
 											alt={t(image.altKey)}
 											width={640}
 											height={360}
-											sizes="(max-width: 640px) 92vw, 380px"
-										/>
+												sizes="(max-width: 640px) 92vw, 380px"
+											/>
+										</Link>
 									</div>
 									<div className={site.cardBody}>
 										<h3>
@@ -1267,6 +1271,7 @@ export function ProjectDetailView({ slug }: { slug: string }) {
 			<section className={styles.section}>
 				<div className={styles.container}>
 					<div className={site.projectHeroImg}>
+<Link href="/thu-vien-hinh-anh" className={site.imgLink} aria-label={t("mer.landing.imgCtaGallery")}>
 						<Image
 							src={image.src}
 							alt={t(image.altKey)}
@@ -1274,7 +1279,8 @@ export function ProjectDetailView({ slug }: { slug: string }) {
 							height={590}
 							sizes="(max-width: 900px) 92vw, 1180px"
 						/>
-					</div>
+					</Link>
+</div>
 					<div className={site.articleLayout}>
 						<div className={site.articleBody}>
 							<h2 id="muc-1">{t("mer.landing.projectHighlights")}</h2>
@@ -1750,6 +1756,7 @@ export function PortfolioView() {
 				<div className={styles.container}>
 					<div className={site.portfolioGrid}>
 						<figure className={site.portfolioPhoto}>
+<Link href="/lien-he" className={site.imgLink} aria-label={t("mer.landing.leaderName")}>
 							<Image
 								src="/images/mer-leader-main.svg"
 								alt={t("mer.landing.leaderName")}
@@ -1758,7 +1765,8 @@ export function PortfolioView() {
 								sizes="(max-width: 820px) 92vw, 420px"
 								priority
 							/>
-						</figure>
+						</Link>
+</figure>
 						<div>
 							<LeaderMessage />
 							<SectionHead
@@ -1811,6 +1819,7 @@ export function PortfolioView() {
 						))}
 					</ol>
 					<figure className={site.portfolioLife}>
+<Link href="/thu-vien-hinh-anh" className={site.imgLink} aria-label={t("mer.landing.imgCtaGallery")}>
 						<Image
 							src="/images/mer-leader-life.svg"
 							alt={t("mer.landing.portfolioLifeCaption")}
@@ -1821,7 +1830,8 @@ export function PortfolioView() {
 						<figcaption>
 							{t("mer.landing.portfolioLifeCaption")}
 						</figcaption>
-					</figure>
+					</Link>
+</figure>
 					<SectionHead
 						kicker={t("mer.landing.portfolioFaq")}
 						title={t("mer.landing.portfolioFaq")}

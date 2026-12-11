@@ -185,6 +185,7 @@ export function GalleryView() {
 						<p className={gallery.heroNote}>{pick(UI.heroNote)}</p>
 					</div>
 					<figure className={site.heroVisual}>
+<Link href="/san-pham" className={site.imgLink} aria-label={pick(GALLERY_ITEMS[1]!.alt)}>
 						<Image
 							src="/images/mer-pain-erp-command.svg"
 							alt={pick(GALLERY_ITEMS[1]!.alt)}
@@ -193,7 +194,8 @@ export function GalleryView() {
 							sizes="(max-width: 820px) 92vw, 460px"
 							priority
 						/>
-					</figure>
+					</Link>
+</figure>
 				</div>
 			</section>
 
@@ -326,13 +328,15 @@ export function GalleryView() {
 							</svg>
 						</button>
 						<figure>
-							<Image
-								src={openItem.src}
+							<button type="button" className={gallery.lightboxImgBtn} onClick={() => step(1)} aria-label={pick(UI.next)}>
+								<Image
+									src={openItem.src}
 								alt={pick(openItem.alt)}
 								width={800}
 								height={600}
 								sizes="(max-width: 960px) 94vw, 920px"
-							/>
+								/>
+							</button>
 							<figcaption className={gallery.lightboxBody}>
 								<div className={gallery.lightboxMeta}>
 									<span className={gallery.topicTag}>{pick(galleryTopicLabel(openItem.topic))}</span>
