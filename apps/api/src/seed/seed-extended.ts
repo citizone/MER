@@ -2873,9 +2873,9 @@ export async function seedExtendedModules(
 			reporting.listDefinitions(org, {}, { page: 1, pageSize: 200 }),
 		);
 		const definitionSpecs = [
-			{ code: "SEED-EXT-SALES", name: "Seed mở rộng · Doanh thu", category: "sales", metric: "sales.total" as const },
-			{ code: "SEED-EXT-LOW-STOCK", name: "Seed mở rộng · Sắp hết hàng", category: "inventory", metric: "inventory.lowStockCount" as const },
-			{ code: "SEED-EXT-OPEN-PO", name: "Seed mở rộng · Đơn mua đang mở", category: "purchasing", metric: "purchasing.openOrders" as const },
+			{ code: "SEED-EXT-SALES", name: "Seed mở rộng · Doanh thu", nameKey: "mer.system.seeded.seedExtRevenue", category: "sales", metric: "sales.total" as const },
+			{ code: "SEED-EXT-LOW-STOCK", name: "Seed mở rộng · Sắp hết hàng", nameKey: "mer.system.seeded.seedExtLowStock", category: "inventory", metric: "inventory.lowStockCount" as const },
+			{ code: "SEED-EXT-OPEN-PO", name: "Seed mở rộng · Đơn mua đang mở", nameKey: "mer.system.seeded.seedExtOpenPurchaseOrders", category: "purchasing", metric: "purchasing.openOrders" as const },
 		];
 		let firstDefinitionId: string | undefined;
 		for (const spec of definitionSpecs) {
@@ -2902,6 +2902,7 @@ export async function seedExtendedModules(
 					reporting.createSchedule(org, {
 						definitionId: firstDefinitionId as string,
 						name: "Seed mở rộng · Báo cáo tuần",
+						nameKey: "mer.system.seeded.seedExtWeeklyReport",
 						frequency: "weekly",
 						channel: "email",
 						recipients: ["seed-ext-report@example.vn"],
@@ -2922,6 +2923,12 @@ export async function seedExtendedModules(
 					org,
 					{
 						name,
+						nameKey:
+							name === "Seed mở rộng · Cảnh báo tồn kho"
+								? "mer.system.seeded.seedExtStockAlert"
+								: name === "Seed mở rộng · Cảnh báo tồn kho 2"
+									? "mer.system.seeded.seedExtStockAlert2"
+									: "mer.system.seeded.seedExtStockAlert3",
 						metric: "inventory.lowStockCount",
 						windowDays: 30,
 						operator: "gte",
@@ -2961,15 +2968,16 @@ export async function seedExtendedModules(
 		const budget = ensure(find(budgets, (b) => b.name === "Seed mở rộng · Ngân sách năm"), () =>
 			bi.createBudget(org, {
 				name: "Seed mở rộng · Ngân sách năm",
+				nameKey: "mer.system.seeded.seedExtAnnualBudget",
 				period: s.period(0),
 				varianceThresholdPct: 10,
 			}),
 		);
 		const lines = bi.getBudget(org, budget.record.id).lines ?? [];
 		for (const line of [
-			{ accountCode: "511", category: "Doanh thu", amount: 12_000_000_000 },
-			{ accountCode: "632", category: "Giá vốn", amount: 8_000_000_000 },
-			{ accountCode: "642", category: "Chi phí quản lý", amount: 1_500_000_000 },
+			{ accountCode: "511", category: "Doanh thu", categoryKey: "mer.system.seeded.categoryRevenue", amount: 12_000_000_000 },
+			{ accountCode: "632", category: "Giá vốn", categoryKey: "mer.system.seeded.categoryCostOfGoods", amount: 8_000_000_000 },
+			{ accountCode: "642", category: "Chi phí quản lý", categoryKey: "mer.system.seeded.categoryManagementCosts", amount: 1_500_000_000 },
 		]) {
 			const has = lines.some((l) => l.accountCode === line.accountCode);
 			if (!has) bi.addBudgetLine(org, budget.record.id, line);
@@ -2980,8 +2988,8 @@ export async function seedExtendedModules(
 		s.done("bi-budgeting", "budgets", bi.getBudget(org, budget.record.id), budget.created);
 		const scenarios = bi.listScenarios(org, { budgetId: budget.record.id });
 		for (const spec of [
-			{ name: "Seed mở rộng · Kịch bản tăng trưởng", revenueGrowthPct: 20, costGrowthPct: 10 },
-			{ name: "Seed mở rộng · Kịch bản thận trọng", revenueGrowthPct: -5, costGrowthPct: 5 },
+			{ name: "Seed mở rộng · Kịch bản tăng trưởng", nameKey: "mer.system.seeded.seedExtGrowthScenario", revenueGrowthPct: 20, costGrowthPct: 10 },
+			{ name: "Seed mở rộng · Kịch bản thận trọng", nameKey: "mer.system.seeded.seedExtCautiousScenario", revenueGrowthPct: -5, costGrowthPct: 5 },
 		]) {
 			const scenario = ensure(find(scenarios, (x) => x.name === spec.name), () =>
 				bi.createScenario(org, { budgetId: budget.record.id, ...spec }),
@@ -2990,8 +2998,8 @@ export async function seedExtendedModules(
 		}
 		const kpis = bi.listKpis(org);
 		for (const kpi of [
-			{ key: "seed-ext-doanh-thu", name: "Seed mở rộng · Doanh thu", kind: "sales.total" as const, target: 1_000_000_000 },
-			{ key: "seed-ext-so-don", name: "Seed mở rộng · Số đơn", kind: "sales.orders" as const, target: 1000 },
+			{ key: "seed-ext-doanh-thu", name: "Seed mở rộng · Doanh thu", nameKey: "mer.system.seeded.seedExtRevenue", kind: "sales.total" as const, target: 1_000_000_000 },
+			{ key: "seed-ext-so-don", name: "Seed mở rộng · Số đơn", nameKey: "mer.system.seeded.seedExtOrderCount", kind: "sales.orders" as const, target: 1000 },
 		]) {
 			const record = ensure(find(kpis, (k) => k.key === kpi.key), () =>
 				bi.createKpi(org, kpi, { actorId: ACTOR }),
@@ -3006,6 +3014,7 @@ export async function seedExtendedModules(
 					role: "owner",
 					type: "kpi",
 					title: "Seed mở rộng · Widget doanh thu",
+					titleKey: "mer.system.seeded.seedExtRevenueWidget",
 					kpiKey: "seed-ext-doanh-thu",
 					position: 1,
 				}),

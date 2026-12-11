@@ -251,7 +251,7 @@ const RightSidebar = (props: any) => {
             className="d-flex align-items-center bg-primary bg-gradient p-3 offcanvas-header-dark"
             toggle={toggleLeftCanvas}
           >
-            <span className="m-0 me-2 text-white">Theme Customizer</span>
+            <span className="m-0 me-2 text-white">{t("mer.common.themeCustomizer")}</span>
           </OffcanvasHeader>
           <OffcanvasBody className="p-0">
             <SimpleBar className="h-100">
@@ -286,7 +286,7 @@ const RightSidebar = (props: any) => {
                   ))}
                 </div>
                 <h6 className="mb-0 fw-semibold text-uppercase">Layout</h6>
-                <p className="text-muted">Choose your layout</p>
+                <p className="text-muted">{t("mer.common.chooseYourLayout")}</p>
                 <div className="row gy-3">
                   <div className="col-4">
                     <div className="form-check card-radio">
@@ -404,7 +404,7 @@ const RightSidebar = (props: any) => {
                         </span>
                       </label>
                     </div>
-                    <h5 className="fs-13 text-center mt-2">Two Column</h5>
+                    <h5 className="fs-13 text-center mt-2">{t("Two Column")}</h5>
                   </div>
                   <div className="col-4">
                     <div className="form-check card-radio">
@@ -443,7 +443,7 @@ const RightSidebar = (props: any) => {
                         </span>
                       </label>
                     </div>
-                    <h5 className="fs-13 text-center mt-2">Semi Box</h5>
+                    <h5 className="fs-13 text-center mt-2">{t("mer.common.semiBox")}</h5>
                   </div>
                 </div>
                 {layoutType !== "horizontal" && layoutType !== "twocolumn" && (

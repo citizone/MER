@@ -78,6 +78,19 @@ if (!i18n.isInitialized) {
       localStorage.setItem(LANGUAGE_STORAGE_KEY, next);
       document.cookie = `${LANGUAGE_STORAGE_KEY}=${next}; path=/; max-age=31536000; samesite=lax`;
       document.documentElement.lang = next;
+      // The server-rendered <title> follows the persisted language at
+      // load; keep it in sync on an in-session switch too. Only the
+      // stock app title is rewritten — a tenant branding title
+      // (BrandingProvider) is language-neutral and stays untouched.
+      const titles = [translationVI, translationENG].map(
+        locale => (locale as Record<string, string>)["mer.app.title"]
+      );
+      if (titles.includes(document.title)) {
+        document.title =
+          (next === "en" ? translationENG : translationVI)[
+            "mer.app.title" as keyof typeof translationVI
+          ] ?? document.title;
+      }
     }
   });
   if (typeof window !== "undefined") {

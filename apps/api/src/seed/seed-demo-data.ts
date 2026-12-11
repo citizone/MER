@@ -700,10 +700,10 @@ async function seedIntoOrg(
 			.items.map((definition) => definition.code),
 	);
 	for (const definition of [
-		{ code: "SALES-TOTAL", name: "Doanh thu bán hàng", category: "sales", metric: "sales.total" as const },
-		{ code: "SALES-ORDERS", name: "Số đơn bán hàng", category: "sales", metric: "sales.orders" as const },
-		{ code: "INV-AVAILABLE", name: "Tồn kho khả dụng", category: "inventory", metric: "inventory.availableUnits" as const },
-		{ code: "INV-LOW-STOCK", name: "Mặt hàng sắp hết", category: "inventory", metric: "inventory.lowStockCount" as const },
+		{ code: "SALES-TOTAL", name: "Doanh thu bán hàng", nameKey: "mer.system.seeded.salesRevenueReport", category: "sales", metric: "sales.total" as const },
+		{ code: "SALES-ORDERS", name: "Số đơn bán hàng", nameKey: "mer.system.seeded.salesOrdersReport", category: "sales", metric: "sales.orders" as const },
+		{ code: "INV-AVAILABLE", name: "Tồn kho khả dụng", nameKey: "mer.system.seeded.availableInventoryReport", category: "inventory", metric: "inventory.availableUnits" as const },
+		{ code: "INV-LOW-STOCK", name: "Mặt hàng sắp hết", nameKey: "mer.system.seeded.lowStockReport", category: "inventory", metric: "inventory.lowStockCount" as const },
 	]) {
 		if (existingReports.has(definition.code)) {
 			tally(summary, "skipped", "reportDefinitions");
@@ -720,10 +720,10 @@ async function seedIntoOrg(
 		services.bi.listKpis(orgId).map((kpi) => kpi.key),
 	);
 	for (const kpi of [
-		{ key: "doanh-thu", name: "Doanh thu", kind: "sales.total" as const },
-		{ key: "so-don-hang", name: "Số đơn hàng", kind: "sales.orders" as const },
-		{ key: "mat-hang-sap-het", name: "Mặt hàng sắp hết", kind: "inventory.lowStockCount" as const },
-		{ key: "doanh-thu-511", name: "Doanh thu TK 511", kind: "ledger.balance" as const, accountCode: "511" },
+		{ key: "doanh-thu", name: "Doanh thu", nameKey: "mer.system.seeded.revenueKpi", kind: "sales.total" as const },
+		{ key: "so-don-hang", name: "Số đơn hàng", nameKey: "mer.system.seeded.orderCountKpi", kind: "sales.orders" as const },
+		{ key: "mat-hang-sap-het", name: "Mặt hàng sắp hết", nameKey: "mer.system.seeded.lowStockKpi", kind: "inventory.lowStockCount" as const },
+		{ key: "doanh-thu-511", name: "Doanh thu TK 511", nameKey: "mer.system.seeded.revenueAccount511Kpi", kind: "ledger.balance" as const, accountCode: "511" },
 	]) {
 		if (existingKpis.has(kpi.key)) {
 			tally(summary, "skipped", "kpiDefinitions");
@@ -744,6 +744,7 @@ async function seedIntoOrg(
 			orgId,
 			{
 				name: lowStockRuleName,
+				nameKey: "mer.system.seeded.lowStockAlertRule",
 				metric: "inventory.lowStockCount",
 				windowDays: 30,
 				operator: "gte",
