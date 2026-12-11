@@ -4,6 +4,7 @@ import React, { useEffect, useMemo, useState } from "react";
 import ReactApexChart from "react-apexcharts";
 import { fmtDateShort, fmtNum, fmtVndCompact, fmtVndFull } from "./format";
 import type { CeoComposition, CeoTimePoint } from "./types";
+import { useTranslation } from "react-i18next";
 
 // ApexCharts in the Velzon dashboard pattern (template_admin
 // DashboardEcommerce charts: hidden toolbar, dashed grid, centered
@@ -48,8 +49,13 @@ export function CompositionDonut({
 }: {
   composition: CeoComposition;
 }) {
+  const { t, i18n } = useTranslation();
   const mode = useChartTheme();
-  const labels = ["Doanh thu thuần", "Doanh thu bị hủy", "Hoàn tiền"];
+  const labels = [
+    t("mer.ceo.kpi.netRevenue"),
+    t("mer.ceo.chart.cancelledRevenue"),
+    t("mer.ceo.chart.refunds"),
+  ];
   const values = [
     composition.netRevenue,
     composition.cancelledRevenue,
@@ -73,7 +79,8 @@ export function CompositionDonut({
       },
       dataLabels: {
         enabled: true,
-        formatter: (pct: number) => `${pct.toFixed(1).replace(".", ",")}%`,
+        formatter: (pct: number) =>
+          `${pct.toFixed(1).replace(".", i18n.language?.startsWith("en") ? "." : ",")}%`,
         style: { fontSize: "11px" },
         dropShadow: { enabled: false },
       },
@@ -93,7 +100,7 @@ export function CompositionDonut({
               },
               total: {
                 show: true,
-                label: "Tổng doanh thu",
+                label: t("mer.ceo.chart.totalRevenue"),
                 color: foreColor(mode),
                 formatter: () => fmtVndCompact(total),
               },
@@ -109,7 +116,7 @@ export function CompositionDonut({
     }),
     // labels/values/total derive from composition; mode restyles only.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [composition, mode]
+    [composition, mode, i18n.language]
   );
 
   return (
@@ -126,6 +133,7 @@ export function CompositionDonut({
 }
 
 export function RevenueOrdersMixed({ points }: { points: CeoTimePoint[] }) {
+  const { t, i18n } = useTranslation();
   const mode = useChartTheme();
   const { options, series } = useMemo(() => {
     const opts: any = {
@@ -156,14 +164,14 @@ export function RevenueOrdersMixed({ points }: { points: CeoTimePoint[] }) {
       },
       yaxis: [
         {
-          title: { text: "Doanh thu gộp" },
+          title: { text: t("mer.ceo.kpi.grossRevenue") },
           labels: {
             formatter: (v: number) => fmtVndCompact(v).replace(" ₫", ""),
           },
         },
         {
           opposite: true,
-          title: { text: "Đơn hàng" },
+          title: { text: t("mer.dashboard.chart.orders") },
           labels: { formatter: (v: number) => fmtNum(v) },
         },
       ],
@@ -190,21 +198,27 @@ export function RevenueOrdersMixed({ points }: { points: CeoTimePoint[] }) {
           { formatter: (y: number) => (y === undefined ? y : fmtVndFull(y)) },
           {
             formatter: (y: number) =>
-              y === undefined ? y : `${fmtNum(y)} đơn`,
+              y === undefined
+                ? y
+                : t("mer.ceo.ordersUnit", { value: fmtNum(y) }),
           },
         ],
       },
     };
     const srs = [
       {
-        name: "Doanh thu gộp",
+        name: t("mer.ceo.kpi.grossRevenue"),
         type: "column",
         data: points.map(p => p.grossRevenue),
       },
-      { name: "Đơn hàng", type: "line", data: points.map(p => p.orders) },
+      {
+        name: t("mer.dashboard.chart.orders"),
+        type: "line",
+        data: points.map(p => p.orders),
+      },
     ];
     return { options: opts, series: srs };
-  }, [points, mode]);
+  }, [points, mode, i18n.language]);
 
   return (
     <div dir="ltr">

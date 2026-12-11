@@ -1,52 +1,67 @@
 // Presentation formatting for the CEO dashboard: compact VND
-// (Tỷ / Triệu), Vietnamese numbers, percent/delta text and local
-// date-range helpers. Pure functions over API numbers — no data here.
+// (bn / m in en, localized vi units), localised numbers, percent/delta
+// text and local date-range helpers. Pure functions over API numbers —
+// language follows the current i18next UI language (vi default).
 
-const trimZeros = (s: string): string =>
-  s.includes(",") ? s.replace(/0+$/, "").replace(/,$/, "") : s;
+import i18n from "i18next";
 
-const compact = (v: number, divisor: number, unit: string): string => {
-  const scaled = v / divisor;
-  const digits = Math.abs(scaled) >= 100 ? 0 : Math.abs(scaled) >= 10 ? 1 : 2;
-  return `${trimZeros(scaled.toFixed(digits).replace(".", ","))} ${unit}`;
+const isEn = (): boolean => i18n.language?.startsWith("en") ?? false;
+const numberLocale = (): string => (isEn() ? "en-US" : "vi-VN");
+
+const trimZeros = (s: string): string => {
+  const sep = isEn() ? "." : ",";
+  return s.includes(sep)
+    ? s.replace(/0+$/, "").replace(new RegExp(`\\${sep}$`), "")
+    : s;
 };
 
-/** 1_250_000_000 -> "1,25 Tỷ ₫"; 45_600_000 -> "45,6 Triệu ₫". */
+const localDecimal = (s: string): string => (isEn() ? s : s.replace(".", ","));
+
+const compact = (v: number, divisor: number, unitKey: string): string => {
+  const scaled = v / divisor;
+  const digits = Math.abs(scaled) >= 100 ? 0 : Math.abs(scaled) >= 10 ? 1 : 2;
+  const unit = i18n.isInitialized ? i18n.t(unitKey) : unitKey;
+  return `${trimZeros(localDecimal(scaled.toFixed(digits)))} ${unit}`;
+};
+
+/** 1_250_000_000 -> localized billion format. */
 export function fmtVndCompact(v: number): string {
   if (!Number.isFinite(v)) return "—";
   const abs = Math.abs(v);
-  if (abs >= 1_000_000_000) return `${compact(v, 1_000_000_000, "Tỷ")} ₫`;
-  if (abs >= 1_000_000) return `${compact(v, 1_000_000, "Triệu")} ₫`;
-  if (abs >= 1_000) return `${compact(v, 1_000, "Nghìn")} ₫`;
-  return `${Math.round(v).toLocaleString("vi-VN")} ₫`;
+  if (abs >= 1_000_000_000)
+    return `${compact(v, 1_000_000_000, "mer.ceo.unit.billion")} ₫`;
+  if (abs >= 1_000_000)
+    return `${compact(v, 1_000_000, "mer.ceo.unit.million")} ₫`;
+  if (abs >= 1_000) return `${compact(v, 1_000, "mer.ceo.unit.thousand")} ₫`;
+  return `${Math.round(v).toLocaleString(numberLocale())} ₫`;
 }
 
-/** Full VND for tooltips/titles: "1.250.000.000 ₫". */
+/** Full VND for tooltips/titles. */
 export const fmtVndFull = (v: number): string =>
-  Number.isFinite(v) ? `${Math.round(v).toLocaleString("vi-VN")} ₫` : "—";
+  Number.isFinite(v)
+    ? `${Math.round(v).toLocaleString(numberLocale())} ₫`
+    : "—";
 
 export const fmtNum = (v: number): string =>
-  Number.isFinite(v) ? Math.round(v).toLocaleString("vi-VN") : "—";
+  Number.isFinite(v) ? Math.round(v).toLocaleString(numberLocale()) : "—";
 
 /** Percent value (already in percent units) with one decimal. */
 export const fmtPct = (v: number): string =>
-  Number.isFinite(v)
-    ? `${trimZeros(v.toFixed(1).replace(".", ","))}%`
-    : "—";
+  Number.isFinite(v) ? `${trimZeros(localDecimal(v.toFixed(1)))}%` : "—";
 
 /** Signed delta percent vs previous range; null when there is no base. */
 export const fmtDeltaPct = (v: number | null | undefined): string | null =>
   v === null || v === undefined || !Number.isFinite(v)
     ? null
-    : `${v > 0 ? "+" : ""}${trimZeros(v.toFixed(1).replace(".", ","))}%`;
+    : `${v > 0 ? "+" : ""}${trimZeros(localDecimal(v.toFixed(1)))}%`;
 
 /** Signed percentage-point delta for rates. */
-export const fmtDeltaPoints = (
-  v: number | null | undefined
-): string | null =>
+export const fmtDeltaPoints = (v: number | null | undefined): string | null =>
   v === null || v === undefined || !Number.isFinite(v)
     ? null
-    : `${v > 0 ? "+" : ""}${trimZeros(v.toFixed(1).replace(".", ","))} điểm %`;
+    : `${v > 0 ? "+" : ""}${trimZeros(localDecimal(v.toFixed(1)))} ${
+        i18n.isInitialized ? i18n.t("mer.ceo.pointsUnit") : "pts"
+      }`;
 
 // Known sales-channel codes get their proper business names; unknown
 // values pass through unchanged (they are the tenant's own labels).
@@ -62,15 +77,22 @@ const CHANNEL_LABELS: Record<string, string> = {
   zalo: "Zalo",
   website: "Website",
   web: "Website",
-  pos: "Tại quầy (POS)",
-  store: "Cửa hàng",
-  offline: "Cửa hàng",
-  wholesale: "Bán sỉ",
   b2b: "B2B",
 };
 
-export const channelLabel = (channel: string): string =>
-  CHANNEL_LABELS[channel.trim().toLowerCase()] ?? channel;
+const CHANNEL_LABEL_KEYS: Record<string, string> = {
+  pos: "mer.ceo.channel.pos",
+  store: "mer.ceo.channel.store",
+  offline: "mer.ceo.channel.store",
+  wholesale: "mer.ceo.channel.wholesale",
+};
+
+export const channelLabel = (channel: string): string => {
+  const code = channel.trim().toLowerCase();
+  const key = CHANNEL_LABEL_KEYS[code];
+  if (key && i18n.isInitialized) return i18n.t(key);
+  return CHANNEL_LABELS[code] ?? channel;
+};
 
 /** Local YYYY-MM-DD (never UTC-shifted). */
 export function toDateKey(d: Date): string {

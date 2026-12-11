@@ -16,7 +16,7 @@ import {
   Table,
 } from "reactstrap";
 import BreadCrumb from "@/components/Common/BreadCrumb";
-import i18n from "@/components/Common/data/i18n";
+import { useTranslation } from "react-i18next";
 import {
   ErrorNotice,
   errText,
@@ -90,28 +90,6 @@ import {
 // kpis / widgets / forecasts.
 // ─────────────────────────────────────────────────────────────────────────────
 
-type Lang = "vi" | "en";
-type L = (vi: string, en: string) => string;
-
-function useLang(): Lang {
-  const [lang, setLang] = useState<Lang>(
-    i18n.language?.startsWith("en") ? "en" : "vi"
-  );
-  useEffect(() => {
-    const handler = (next: string) =>
-      setLang(next.startsWith("en") ? "en" : "vi");
-    i18n.on("languageChanged", handler);
-    return () => {
-      i18n.off("languageChanged", handler);
-    };
-  }, []);
-  return lang;
-}
-
-const makeL =
-  (lang: Lang): L =>
-  (vi, en) =>
-    lang === "en" ? en : vi;
 
 function useDebounced(value: string, ms = 300): string {
   const [debounced, setDebounced] = useState(value);
@@ -126,50 +104,50 @@ const PAGE_SIZE = 20;
 
 const BUDGET_STATUS: Record<
   string,
-  { color: "secondary" | "success" | "dark"; label: [string, string] }
+  { color: "secondary" | "success" | "dark"; label: string }
 > = {
-  draft: { color: "secondary", label: ["Bản nháp", "Draft"] },
-  active: { color: "success", label: ["Đang áp dụng", "Active"] },
-  closed: { color: "dark", label: ["Đã đóng", "Closed"] },
+  draft: { color: "secondary", label: "mer.bi.draft" },
+  active: { color: "success", label: "mer.bi.active" },
+  closed: { color: "dark", label: "mer.bi.closed" },
 };
 
-const KPI_KIND_LABELS: Record<string, [string, string]> = {
-  "ledger.balance": ["Số dư sổ cái", "Ledger balance"],
-  "sales.total": ["Doanh thu", "Revenue"],
-  "sales.orders": ["Số đơn hàng", "Orders"],
-  "inventory.lowStockCount": ["SKU dưới ngưỡng tồn", "SKUs below stock threshold"],
+const KPI_KIND_LABELS: Record<string, string> = {
+  "ledger.balance": "mer.bi.ledgerBalance",
+  "sales.total": "mer.bi.revenue",
+  "sales.orders": "mer.bi.orders",
+  "inventory.lowStockCount": "mer.bi.skusBelowStockThreshold",
 };
 
-const WIDGET_TYPE_LABELS: Record<string, [string, string]> = {
-  kpi: ["Thẻ KPI", "KPI card"],
-  chart: ["Biểu đồ", "Chart"],
-  table: ["Bảng", "Table"],
+const WIDGET_TYPE_LABELS: Record<string, string> = {
+  kpi: "mer.bi.kpiCard",
+  chart: "mer.bi.chart",
+  table: "mer.bi.table",
 };
 
-const ROLE_LABELS: Record<string, [string, string]> = {
-  owner: ["Chủ cửa hàng", "Owner"],
-  admin: ["Quản trị viên", "Admin"],
-  manager: ["Quản lý", "Manager"],
-  cashier: ["Thu ngân", "Cashier"],
-  accountant: ["Kế toán", "Accountant"],
+const ROLE_LABELS: Record<string, string> = {
+  owner: "mer.bi.owner",
+  admin: "mer.bi.admin",
+  manager: "mer.bi.manager",
+  cashier: "mer.bi.cashier",
+  accountant: "mer.bi.accountant",
 };
 
-const BASIS_LABELS: Record<string, [string, string]> = {
-  revenue: ["Doanh thu", "Revenue"],
-  cost: ["Chi phí", "Cost"],
-  adjustment: ["Điều chỉnh riêng", "Adjustment"],
-  flat: ["Giữ nguyên", "Flat"],
+const BASIS_LABELS: Record<string, string> = {
+  revenue: "mer.bi.revenue",
+  cost: "mer.bi.cost",
+  adjustment: "mer.bi.adjustment",
+  flat: "mer.bi.flat",
 };
 
 function useLabels() {
-  const lang = useLang();
-  const t = makeL(lang);
+  const { t, i18n } = useTranslation();
+  const lang = i18n.language?.startsWith("en") ? "en" : "vi";
   const pairLabel = (
-    map: Record<string, [string, string]>,
+    map: Record<string, string>,
     key: string
   ): string => {
     const pair = map[key];
-    return pair ? t(pair[0], pair[1]) : key;
+    return pair ? t(pair) : key;
   };
   return { lang, t, pairLabel };
 }
@@ -223,7 +201,7 @@ function BudgetsView() {
       setRows(p.items);
       setError(null);
     } catch (e) {
-      setError(errText(e, t("Không tải được ngân sách.", "Could not load budgets.")));
+      setError(errText(e, t("mer.bi.couldNotLoadBudgets")));
     } finally {
       setLoading(false);
     }
@@ -240,28 +218,25 @@ function BudgetsView() {
       setSelected(await getBudget(orgId, budget.id));
       setVariance(await getBudgetVariance(orgId, budget.id));
     } catch (e) {
-      setError(errText(e, t("Không mở được chi tiết ngân sách.", "Could not open budget detail.")));
+      setError(errText(e, t("mer.bi.couldNotOpenBudgetDetail")));
     }
   };
 
   const fields: CrudField[] = [
-    { name: "name", label: t("Tên ngân sách", "Budget name"), required: true, col: 6 },
+    { name: "name", label: t("mer.bi.budgetName"), required: true, col: 6 },
     {
       name: "period",
-      label: t("Kỳ (năm-tháng)", "Period (YYYY-MM)"),
+      label: t("mer.bi.periodYYYYMM"),
       required: true,
       col: 3,
       disabled: editing !== "new",
       pattern: /^\d{4}-(0[1-9]|1[0-2])$/,
-      patternMessage: t(
-        "Kỳ phải có dạng năm-tháng, ví dụ 2026-12.",
-        "Period must be YYYY-MM, e.g. 2026-12."
-      ),
+      patternMessage: t("mer.bi.periodMustBeYYYYMMEG2026"),
       placeholder: "2026-12",
     },
     {
       name: "varianceThresholdPct",
-      label: t("Ngưỡng lệch cảnh báo (%)", "Variance alert threshold (%)"),
+      label: t("mer.bi.varianceAlertThreshold"),
       type: "number",
       col: 3,
       required: true,
@@ -272,12 +247,12 @@ function BudgetsView() {
       ? [
           {
             name: "status",
-            label: t("Trạng thái", "Status"),
+            label: t("mer.bi.status"),
             type: "select" as const,
             col: 6,
             options: Object.entries(BUDGET_STATUS).map(([value, s]) => ({
               value,
-              label: t(s.label[0], s.label[1]),
+              label: t(s.label),
             })),
           },
         ]
@@ -291,14 +266,14 @@ function BudgetsView() {
         period: String(values.period),
         varianceThresholdPct: Number(values.varianceThresholdPct),
       });
-      notifySuccess(t("Đã tạo ngân sách (bản nháp).", "Budget created (draft)."));
+      notifySuccess(t("mer.bi.budgetCreatedDraft"));
     } else if (editing) {
       await updateBudget(orgId, editing.id, {
         name: String(values.name),
         status: String(values.status) as Budget["status"],
         varianceThresholdPct: Number(values.varianceThresholdPct),
       });
-      notifySuccess(t("Đã cập nhật ngân sách.", "Budget updated."));
+      notifySuccess(t("mer.bi.budgetUpdated"));
     }
     await load();
   };
@@ -314,20 +289,20 @@ function BudgetsView() {
       <StatCards
         cards={[
           {
-            label: t("Ngân sách", "Budgets"),
+            label: t("mer.bi.budgets"),
             value: fmtNum(rows.length),
-            sub: t("Mới nhất theo kỳ lên trước", "Newest period first"),
+            sub: t("mer.bi.newestPeriodFirst"),
           },
           {
-            label: t("Đang áp dụng", "Active"),
+            label: t("mer.bi.active"),
             value: fmtNum(rows.filter(b => b.status === "active").length),
           },
           {
-            label: t("Bản nháp", "Drafts"),
+            label: t("mer.bi.drafts"),
             value: fmtNum(rows.filter(b => b.status === "draft").length),
           },
           {
-            label: t("Tổng hạn mức", "Total planned"),
+            label: t("mer.bi.totalPlanned"),
             value: fmtVnd(
               rows.reduce(
                 (sum, b) => sum + b.lines.reduce((s, l) => s + l.amount, 0),
@@ -338,7 +313,7 @@ function BudgetsView() {
         ]}
       />
       <CrudDataTable
-        title={t("Ngân sách", "Budgets")}
+        title={t("mer.bi.budgets")}
         rows={pageRows}
         rowKey={b => b.id}
         loading={loading}
@@ -351,42 +326,39 @@ function BudgetsView() {
           setSearch(v);
           setPageNum(1);
         }}
-        searchPlaceholder={t("Tìm theo tên / kỳ ngân sách…", "Search by name / period…")}
+        searchPlaceholder={t("mer.bi.searchByNamePeriod")}
         onAdd={() => setEditing("new")}
-        addLabel={t("Thêm ngân sách", "Add budget")}
-        emptyTitle={t("Chưa có ngân sách", "No budgets yet")}
-        emptyHint={t(
-          "Tạo ngân sách theo kỳ để so sánh kế hoạch với thực tế từ sổ cái.",
-          "Create a period budget to compare plan vs ledger actuals."
-        )}
+        addLabel={t("mer.bi.addBudget")}
+        emptyTitle={t("mer.bi.noBudgetsYet")}
+        emptyHint={t("mer.bi.createAPeriodBudgetToComparePlanVs")}
         selectedKey={selected?.id ?? null}
         columns={[
-          { key: "name", header: t("Ngân sách", "Budget"), render: b => <span className="fw-medium">{b.name}</span> },
-          { key: "period", header: t("Kỳ", "Period"), render: b => b.period },
+          { key: "name", header: t("mer.bi.budget"), render: b => <span className="fw-medium">{b.name}</span> },
+          { key: "period", header: t("mer.bi.period"), render: b => b.period },
           {
             key: "version",
-            header: t("Phiên bản", "Version"),
-            render: b => `${t("Bản", "v")}${fmtNum(b.version)}`,
+            header: t("mer.bi.version"),
+            render: b => `${t("mer.bi.v")}${fmtNum(b.version)}`,
           },
           {
             key: "total",
-            header: t("Tổng hạn mức", "Planned total"),
+            header: t("mer.bi.plannedTotal"),
             headerClassName: "text-end",
             className: "text-end",
             render: b => fmtVnd(b.lines.reduce((s, l) => s + l.amount, 0)),
           },
           {
             key: "threshold",
-            header: t("Ngưỡng lệch", "Threshold"),
+            header: t("mer.bi.threshold"),
             render: b => `${fmtNum(b.varianceThresholdPct)}%`,
           },
           {
             key: "status",
-            header: t("Trạng thái", "Status"),
+            header: t("mer.bi.status"),
             render: b => {
               const st = BUDGET_STATUS[b.status];
               return st ? (
-                <StatusBadge color={st.color}>{t(st.label[0], st.label[1])}</StatusBadge>
+                <StatusBadge color={st.color}>{t(st.label)}</StatusBadge>
               ) : (
                 b.status
               );
@@ -399,30 +371,30 @@ function BudgetsView() {
               <CrudRowActions
                 actions={[
                   {
-                    label: t("Chi tiết & độ lệch", "Detail & variance"),
+                    label: t("mer.bi.detailVariance"),
                     icon: "ri-bar-chart-2-line",
                     onClick: () => void open(b),
                   },
-                  { label: t("Chỉnh sửa", "Edit"), icon: "ri-pencil-fill", onClick: () => setEditing(b) },
+                  { label: t("mer.bi.edit"), icon: "ri-pencil-fill", onClick: () => setEditing(b) },
                   ...(b.status === "draft"
                     ? [
                         {
-                          label: t("Kích hoạt", "Activate"),
+                          label: t("mer.bi.activate"),
                           icon: "ri-check-line",
                           onClick: () =>
                             void (async () => {
                               try {
                                 await updateBudget(orgId, b.id, { status: "active" });
-                                notifySuccess(t("Đã kích hoạt ngân sách.", "Budget activated."));
+                                notifySuccess(t("mer.bi.budgetActivated"));
                                 await load();
                               } catch (e) {
-                                notifyError(e, t("Không kích hoạt được ngân sách.", "Could not activate the budget."));
+                                notifyError(e, t("mer.bi.couldNotActivateTheBudget"));
                               }
                             })(),
                         },
                       ]
                     : []),
-                  { label: t("Xoá", "Delete"), icon: "ri-delete-bin-fill", color: "danger" as const, onClick: () => setDeleting(b) },
+                  { label: t("mer.bi.delete"), icon: "ri-delete-bin-fill", color: "danger" as const, onClick: () => setDeleting(b) },
                 ]}
               />
             ),
@@ -433,14 +405,14 @@ function BudgetsView() {
         <Card className="mt-3">
           <CardHeader className="align-items-center d-flex">
             <h4 className="card-title mb-0 flex-grow-1">
-              {selected.name} — {t("dòng ngân sách & độ lệch", "lines & variance")} (
+              {selected.name} — {t("mer.bi.linesVariance")} (
               {selected.period})
             </h4>
             <div className="flex-shrink-0 d-flex gap-1">
               {selected.status !== "closed" && (
                 <Button size="sm" color="primary" onClick={() => setAddingLine(true)}>
                   <i className="ri-add-line align-bottom me-1"></i>
-                  {t("Thêm dòng", "Add line")}
+                  {t("mer.bi.addLine")}
                 </Button>
               )}
               <Button
@@ -451,7 +423,7 @@ function BudgetsView() {
                   setVariance(null);
                 }}
               >
-                {t("Đóng", "Close")}
+                {t("mer.bi.close")}
               </Button>
             </div>
           </CardHeader>
@@ -459,20 +431,20 @@ function BudgetsView() {
             {variance && variance.lines.length > 0 && (
               <BudgetVarianceChart
                 variance={variance}
-                budgetLabel={t("Ngân sách", "Budget")}
-                actualLabel={t("Thực tế", "Actual")}
+                budgetLabel={t("mer.bi.budget")}
+                actualLabel={t("mer.bi.actual")}
               />
             )}
             <div className="table-responsive">
               <Table hover className="align-middle mb-0">
                 <thead className="table-light text-muted">
                   <tr>
-                    <th>{t("Tài khoản", "Account")}</th>
-                    <th>{t("Nhóm", "Category")}</th>
-                    <th className="text-end">{t("Ngân sách", "Budget")}</th>
-                    <th className="text-end">{t("Thực tế", "Actual")}</th>
-                    <th className="text-end">{t("Lệch", "Variance")}</th>
-                    <th>{t("Ngưỡng", "Threshold")}</th>
+                    <th>{t("mer.bi.account")}</th>
+                    <th>{t("mer.bi.category")}</th>
+                    <th className="text-end">{t("mer.bi.budget")}</th>
+                    <th className="text-end">{t("mer.bi.actual")}</th>
+                    <th className="text-end">{t("mer.bi.variance")}</th>
+                    <th>{t("mer.bi.threshold2")}</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -488,9 +460,9 @@ function BudgetsView() {
                       </td>
                       <td>
                         {l.breached ? (
-                          <StatusBadge color="danger">{t("Vượt ngưỡng", "Breached")}</StatusBadge>
+                          <StatusBadge color="danger">{t("mer.bi.breached")}</StatusBadge>
                         ) : (
-                          <StatusBadge color="success">{t("Trong ngưỡng", "Within")}</StatusBadge>
+                          <StatusBadge color="success">{t("mer.bi.within")}</StatusBadge>
                         )}
                       </td>
                     </tr>
@@ -509,10 +481,7 @@ function BudgetsView() {
                   {selected.lines.length === 0 && (
                     <tr>
                       <td colSpan={6} className="text-center text-muted py-4">
-                        {t(
-                          "Chưa có dòng ngân sách nào. Thêm dòng theo tài khoản để theo dõi độ lệch.",
-                          "No budget lines yet. Add lines by account to track variance."
-                        )}
+                        {t("mer.bi.noBudgetLinesYetAddLinesByAccount")}
                       </td>
                     </tr>
                   )}
@@ -521,14 +490,11 @@ function BudgetsView() {
             </div>
             {variance && (
               <p className="text-muted fs-13 mt-3 mb-0">
-                {t("Tổng ngân sách", "Total budget")} {fmtVnd(variance.totalBudget)} ·{" "}
-                {t("thực tế", "actual")} {fmtVnd(variance.totalActual)} ·{" "}
-                {t("lệch", "variance")} {fmtVnd(variance.totalVariance)} ·{" "}
-                {t("đánh giá lúc", "evaluated")} {fmtTime(variance.evaluatedAt)}.{" "}
-                {t(
-                  "Thực tế đọc trực tiếp từ sổ cái kế toán.",
-                  "Actuals are read live from the accounting ledger."
-                )}
+                {t("mer.bi.totalBudget")} {fmtVnd(variance.totalBudget)} ·{" "}
+                {t("mer.bi.actual2")} {fmtVnd(variance.totalActual)} ·{" "}
+                {t("mer.bi.variance2")} {fmtVnd(variance.totalVariance)} ·{" "}
+                {t("mer.bi.evaluated")} {fmtTime(variance.evaluatedAt)}.{" "}
+                {t("mer.bi.actualsAreReadLiveFromTheAccountingLedger")}
               </p>
             )}
           </CardBody>
@@ -538,8 +504,8 @@ function BudgetsView() {
         isOpen={editing !== null}
         title={
           editing === "new"
-            ? t("Thêm ngân sách", "Add budget")
-            : t("Chỉnh sửa ngân sách", "Edit budget")
+            ? t("mer.bi.addBudget")
+            : t("mer.bi.editBudget")
         }
         fields={fields}
         initialValues={
@@ -562,33 +528,30 @@ function BudgetsView() {
       />
       <CrudFormModal
         isOpen={addingLine}
-        title={t("Thêm dòng ngân sách", "Add budget line")}
+        title={t("mer.bi.addBudgetLine")}
         fields={[
           {
             name: "accountCode",
-            label: t("Mã tài khoản", "Account code"),
+            label: t("mer.bi.accountCode"),
             required: true,
             col: 4,
             pattern: /^[0-9][0-9A-Za-z.-]*$/,
-            patternMessage: t(
-              "Mã tài khoản bắt đầu bằng số, ví dụ 511 hoặc 642.",
-              "Account code starts with a digit, e.g. 511 or 642."
-            ),
+            patternMessage: t("mer.bi.accountCodeStartsWithADigitEG"),
             placeholder: "511",
           },
           {
             name: "amount",
-            label: t("Số tiền (đ)", "Amount (VND)"),
+            label: t("mer.bi.amountVND"),
             type: "number",
             required: true,
             min: 0,
             col: 4,
           },
-          { name: "category", label: t("Nhóm (tuỳ chọn)", "Category (optional)"), col: 4 },
-          { name: "note", label: t("Ghi chú", "Note"), type: "textarea", col: 12 },
+          { name: "category", label: t("mer.bi.categoryOptional"), col: 4 },
+          { name: "note", label: t("mer.bi.note"), type: "textarea", col: 12 },
         ]}
         initialValues={{ accountCode: "", amount: "", category: "", note: "" }}
-        submitLabel={t("Thêm dòng", "Add line")}
+        submitLabel={t("mer.bi.addLine")}
         onClose={() => setAddingLine(false)}
         onSubmit={async values => {
           if (!selected) return;
@@ -598,23 +561,20 @@ function BudgetsView() {
             category: String(values.category || "") || undefined,
             note: String(values.note || "") || undefined,
           });
-          notifySuccess(t("Đã thêm dòng ngân sách.", "Budget line added."));
+          notifySuccess(t("mer.bi.budgetLineAdded"));
           await open(selected);
           await load();
         }}
       />
       <DeleteConfirmModal
         isOpen={deleting !== null}
-        title={t("Xoá ngân sách?", "Delete budget?")}
+        title={t("mer.bi.deleteBudget")}
         message={
           deleting
-            ? t(
-                `Ngân sách “${deleting.name}” (${deleting.period}) và các dòng của nó sẽ bị xoá.`,
-                `“${deleting.name}” (${deleting.period}) and its lines will be deleted.`
-              )
+            ? t("mer.bi.andItsLinesWillBeDeleted", { v0: deleting.name, v1: deleting.period })
             : ""
         }
-        confirmLabel={t("Xoá", "Delete")}
+        confirmLabel={t("mer.bi.delete")}
         onClose={() => setDeleting(null)}
         onConfirm={async () => {
           if (!deleting) return;
@@ -623,7 +583,7 @@ function BudgetsView() {
             setSelected(null);
             setVariance(null);
           }
-          notifySuccess(t("Đã xoá ngân sách.", "Budget deleted."));
+          notifySuccess(t("mer.bi.budgetDeleted"));
           await load();
         }}
       />
@@ -655,7 +615,7 @@ function ScenariosView() {
       setRows(p.items);
       setError(null);
     } catch (e) {
-      setError(errText(e, t("Không tải được kịch bản.", "Could not load scenarios.")));
+      setError(errText(e, t("mer.bi.couldNotLoadScenarios")));
     } finally {
       setLoading(false);
     }
@@ -673,7 +633,7 @@ function ScenariosView() {
 
   const budgetName = (id: string): string => {
     const b = budgets.find(x => x.id === id);
-    return b ? `${b.name} (${b.period})` : t("Ngân sách gốc", "Base budget");
+    return b ? `${b.name} (${b.period})` : t("mer.bi.baseBudget");
   };
 
   const growthField = (name: string, label: string): CrudField => ({
@@ -689,7 +649,7 @@ function ScenariosView() {
   const fields: CrudField[] = [
     {
       name: "budgetId",
-      label: t("Ngân sách gốc", "Base budget"),
+      label: t("mer.bi.baseBudget"),
       type: "select",
       required: true,
       col: 6,
@@ -699,9 +659,9 @@ function ScenariosView() {
         label: `${b.name} (${b.period})`,
       })),
     },
-    { name: "name", label: t("Tên kịch bản", "Scenario name"), required: true, col: 6 },
-    growthField("revenueGrowthPct", t("Tăng trưởng doanh thu (%)", "Revenue growth (%)")),
-    growthField("costGrowthPct", t("Tăng trưởng chi phí (%)", "Cost growth (%)")),
+    { name: "name", label: t("mer.bi.scenarioName"), required: true, col: 6 },
+    growthField("revenueGrowthPct", t("mer.bi.revenueGrowth")),
+    growthField("costGrowthPct", t("mer.bi.costGrowth")),
   ];
 
   const submit = async (values: CrudFormValues) => {
@@ -716,10 +676,10 @@ function ScenariosView() {
         budgetId: String(values.budgetId),
         accountAdjustments: [],
       });
-      notifySuccess(t("Đã tạo kịch bản.", "Scenario created."));
+      notifySuccess(t("mer.bi.scenarioCreated"));
     } else if (editing) {
       await updateScenario(orgId, editing.id, body);
-      notifySuccess(t("Đã cập nhật kịch bản.", "Scenario updated."));
+      notifySuccess(t("mer.bi.scenarioUpdated"));
     }
     await load();
   };
@@ -733,7 +693,7 @@ function ScenariosView() {
     <React.Fragment>
       <ErrorNotice error={error} />
       <CrudDataTable
-        title={t("Kịch bản dự phóng", "What-if scenarios")}
+        title={t("mer.bi.whatIfScenarios")}
         rows={pageRows}
         rowKey={s => s.id}
         loading={loading}
@@ -746,18 +706,15 @@ function ScenariosView() {
           setSearch(v);
           setPageNum(1);
         }}
-        searchPlaceholder={t("Tìm theo tên kịch bản…", "Search by scenario name…")}
+        searchPlaceholder={t("mer.bi.searchByScenarioName")}
         onAdd={() => setEditing("new")}
-        addLabel={t("Thêm kịch bản", "Add scenario")}
-        emptyTitle={t("Chưa có kịch bản", "No scenarios yet")}
-        emptyHint={t(
-          "Tạo kịch bản từ một ngân sách gốc để dự phóng doanh thu và chi phí.",
-          "Create a scenario from a base budget to project revenue and costs."
-        )}
+        addLabel={t("mer.bi.addScenario")}
+        emptyTitle={t("mer.bi.noScenariosYet")}
+        emptyHint={t("mer.bi.createAScenarioFromABaseBudgetTo")}
         columns={[
           {
             key: "name",
-            header: t("Kịch bản", "Scenario"),
+            header: t("mer.bi.scenario"),
             render: s => (
               <div>
                 <div className="fw-medium">{s.name}</div>
@@ -767,17 +724,17 @@ function ScenariosView() {
           },
           {
             key: "revenue",
-            header: t("Doanh thu", "Revenue"),
+            header: t("mer.bi.revenue"),
             render: s => `${s.revenueGrowthPct >= 0 ? "+" : ""}${fmtNum(s.revenueGrowthPct)}%`,
           },
           {
             key: "cost",
-            header: t("Chi phí", "Cost"),
+            header: t("mer.bi.cost"),
             render: s => `${s.costGrowthPct >= 0 ? "+" : ""}${fmtNum(s.costGrowthPct)}%`,
           },
           {
             key: "adjustments",
-            header: t("Điều chỉnh tài khoản", "Account adjustments"),
+            header: t("mer.bi.accountAdjustments"),
             render: s => fmtNum(s.accountAdjustments.length),
           },
           {
@@ -787,19 +744,19 @@ function ScenariosView() {
               <CrudRowActions
                 actions={[
                   {
-                    label: t("Dự phóng", "Project"),
+                    label: t("mer.bi.project"),
                     icon: "ri-line-chart-line",
                     onClick: () =>
                       void (async () => {
                         try {
                           setProjection(await projectScenario(orgId, s.id));
                         } catch (e) {
-                          notifyError(e, t("Không dự phóng được kịch bản.", "Could not project the scenario."));
+                          notifyError(e, t("mer.bi.couldNotProjectTheScenario"));
                         }
                       })(),
                   },
-                  { label: t("Chỉnh sửa", "Edit"), icon: "ri-pencil-fill", onClick: () => setEditing(s) },
-                  { label: t("Xoá", "Delete"), icon: "ri-delete-bin-fill", color: "danger" as const, onClick: () => setDeleting(s) },
+                  { label: t("mer.bi.edit"), icon: "ri-pencil-fill", onClick: () => setEditing(s) },
+                  { label: t("mer.bi.delete"), icon: "ri-delete-bin-fill", color: "danger" as const, onClick: () => setDeleting(s) },
                 ]}
               />
             ),
@@ -810,11 +767,11 @@ function ScenariosView() {
         <Card className="mt-3">
           <CardHeader className="align-items-center d-flex">
             <h4 className="card-title mb-0 flex-grow-1">
-              {t("Kết quả dự phóng", "Projection")} — {t("kỳ", "period")}{" "}
+              {t("mer.bi.projection")} — {t("mer.bi.period2")}{" "}
               {projection.period}
             </h4>
             <Button size="sm" color="light" onClick={() => setProjection(null)}>
-              {t("Đóng", "Close")}
+              {t("mer.bi.close")}
             </Button>
           </CardHeader>
           <CardBody>
@@ -822,11 +779,11 @@ function ScenariosView() {
               <Table hover className="align-middle mb-2">
                 <thead className="table-light text-muted">
                   <tr>
-                    <th>{t("Tài khoản", "Account")}</th>
-                    <th>{t("Cơ sở", "Basis")}</th>
-                    <th className="text-end">{t("Gốc", "Base")}</th>
-                    <th className="text-end">{t("Dự phóng", "Projected")}</th>
-                    <th className="text-end">{t("% áp dụng", "Applied %")}</th>
+                    <th>{t("mer.bi.account")}</th>
+                    <th>{t("mer.bi.basis")}</th>
+                    <th className="text-end">{t("mer.bi.base")}</th>
+                    <th className="text-end">{t("mer.bi.projected")}</th>
+                    <th className="text-end">{t("mer.bi.applied")}</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -847,7 +804,7 @@ function ScenariosView() {
                   {projection.lines.length === 0 && (
                     <tr>
                       <td colSpan={5} className="text-center text-muted py-3">
-                        {t("Ngân sách gốc chưa có dòng nào.", "The base budget has no lines.")}
+                        {t("mer.bi.theBaseBudgetHasNoLines")}
                       </td>
                     </tr>
                   )}
@@ -855,8 +812,8 @@ function ScenariosView() {
               </Table>
             </div>
             <p className="fs-13 mb-0">
-              {t("Tổng gốc", "Base total")} {fmtVnd(projection.totalBase)} →{" "}
-              {t("dự phóng", "projected")} {fmtVnd(projection.totalProjected)}.
+              {t("mer.bi.baseTotal")} {fmtVnd(projection.totalBase)} →{" "}
+              {t("mer.bi.projected2")} {fmtVnd(projection.totalProjected)}.
             </p>
           </CardBody>
         </Card>
@@ -865,8 +822,8 @@ function ScenariosView() {
         isOpen={editing !== null}
         title={
           editing === "new"
-            ? t("Thêm kịch bản dự phóng", "Add scenario")
-            : t("Chỉnh sửa kịch bản", "Edit scenario")
+            ? t("mer.bi.addScenario2")
+            : t("mer.bi.editScenario")
         }
         fields={fields}
         initialValues={
@@ -889,18 +846,18 @@ function ScenariosView() {
       />
       <DeleteConfirmModal
         isOpen={deleting !== null}
-        title={t("Xoá kịch bản?", "Delete scenario?")}
+        title={t("mer.bi.deleteScenario")}
         message={
           deleting
-            ? t(`Kịch bản “${deleting.name}” sẽ bị xoá.`, `“${deleting.name}” will be deleted.`)
+            ? t("mer.bi.willBeDeleted", { v0: deleting.name })
             : ""
         }
-        confirmLabel={t("Xoá", "Delete")}
+        confirmLabel={t("mer.bi.delete")}
         onClose={() => setDeleting(null)}
         onConfirm={async () => {
           if (!deleting) return;
           await deleteScenario(orgId, deleting.id);
-          notifySuccess(t("Đã xoá kịch bản.", "Scenario deleted."));
+          notifySuccess(t("mer.bi.scenarioDeleted"));
           await load();
         }}
       />
@@ -942,7 +899,7 @@ function KpisView() {
       );
       setValues(loaded);
     } catch (e) {
-      setError(errText(e, t("Không tải được KPI.", "Could not load KPIs.")));
+      setError(errText(e, t("mer.bi.couldNotLoadKPIs")));
     } finally {
       setLoading(false);
     }
@@ -959,21 +916,18 @@ function KpisView() {
   const fields: CrudField[] = [
     {
       name: "key",
-      label: t("Mã KPI", "KPI code"),
+      label: t("mer.bi.kpiCode"),
       required: true,
       col: 4,
       disabled: editing !== "new",
       pattern: /^[a-z0-9][a-z0-9-]*$/,
-      patternMessage: t(
-        "Mã KPI chỉ gồm chữ thường, số và dấu gạch ngang.",
-        "KPI code is a lowercase slug (letters, digits, hyphens)."
-      ),
+      patternMessage: t("mer.bi.kpiCodeIsALowercaseSlugLettersDigits"),
       placeholder: "doanh-thu-thang",
     },
-    { name: "name", label: t("Tên KPI", "KPI name"), required: true, col: 8 },
+    { name: "name", label: t("mer.bi.kpiName"), required: true, col: 8 },
     {
       name: "kind",
-      label: t("Chỉ số nguồn", "Source metric"),
+      label: t("mer.bi.sourceMetric"),
       type: "select",
       col: 5,
       options: KPI_KINDS.map(k => ({
@@ -983,16 +937,16 @@ function KpisView() {
     },
     {
       name: "accountCode",
-      label: t("Tài khoản sổ cái (khi nguồn là số dư sổ cái)", "Ledger account (for ledger balance)"),
+      label: t("mer.bi.ledgerAccountForLedgerBalance"),
       col: 4,
       validate: (value, values) =>
         values.kind === "ledger.balance" && !value
-          ? t("KPI số dư sổ cái cần mã tài khoản.", "Ledger-balance KPIs require an account code.")
+          ? t("mer.bi.ledgerBalanceKPIsRequireAnAccountCode")
           : null,
     },
     {
       name: "target",
-      label: t("Mục tiêu kỳ", "Period target"),
+      label: t("mer.bi.periodTarget"),
       type: "number",
       col: 3,
       min: 0,
@@ -1012,10 +966,10 @@ function KpisView() {
     };
     if (editing === "new") {
       await createKpi(orgId, { ...body, key: String(values.key) });
-      notifySuccess(t("Đã tạo định nghĩa KPI.", "KPI definition created."));
+      notifySuccess(t("mer.bi.kpiDefinitionCreated"));
     } else if (editing) {
       await updateKpi(orgId, editing.key, body);
-      notifySuccess(t("Đã cập nhật định nghĩa KPI.", "KPI definition updated."));
+      notifySuccess(t("mer.bi.kpiDefinitionUpdated"));
     }
     await load();
   };
@@ -1043,12 +997,12 @@ function KpisView() {
                   </h4>
                   <p className="text-muted fs-12 mb-0">
                     {v
-                      ? `${t("Kỳ", "Period")} ${v.period}${
+                      ? `${t("mer.bi.period")} ${v.period}${
                           v.deltaPct !== null
-                            ? ` · ${v.deltaPct >= 0 ? "▲" : "▼"} ${Math.abs(v.deltaPct)}% ${t("so kỳ trước", "vs previous")}`
+                            ? ` · ${v.deltaPct >= 0 ? "▲" : "▼"} ${Math.abs(v.deltaPct)}% ${t("mer.bi.vsPrevious")}`
                             : ""
                         }`
-                      : t("Chưa tính được giá trị kỳ này.", "Value not computed yet.")}
+                      : t("mer.bi.valueNotComputedYet")}
                   </p>
                 </CardBody>
               </Card>
@@ -1057,7 +1011,7 @@ function KpisView() {
         })}
       </Row>
       <CrudDataTable
-        title={t("Từ điển KPI", "KPI dictionary")}
+        title={t("mer.bi.kpiDictionary")}
         rows={pageRows}
         rowKey={d => d.id}
         loading={loading}
@@ -1070,14 +1024,11 @@ function KpisView() {
           setSearch(v);
           setPageNum(1);
         }}
-        searchPlaceholder={t("Tìm theo tên / mã KPI…", "Search by KPI name / code…")}
+        searchPlaceholder={t("mer.bi.searchByKPINameCode")}
         onAdd={() => setEditing("new")}
-        addLabel={t("Thêm KPI", "Add KPI")}
-        emptyTitle={t("Chưa có KPI", "No KPIs yet")}
-        emptyHint={t(
-          "Định nghĩa KPI để theo dõi doanh thu, đơn hàng, tồn kho và số dư sổ cái theo kỳ.",
-          "Define KPIs to track revenue, orders, stock and ledger balance per period."
-        )}
+        addLabel={t("mer.bi.addKPI")}
+        emptyTitle={t("mer.bi.noKPIsYet")}
+        emptyHint={t("mer.bi.defineKPIsToTrackRevenueOrdersStockAnd")}
         columns={[
           {
             key: "name",
@@ -1087,14 +1038,14 @@ function KpisView() {
                 <div className="fw-medium">{d.name}</div>
                 <div className="text-muted fs-12">
                   {pairLabel(KPI_KIND_LABELS, d.kind)}
-                  {d.accountCode ? ` · ${t("TK", "Acct")} ${d.accountCode}` : ""}
+                  {d.accountCode ? ` · ${t("mer.bi.acct")} ${d.accountCode}` : ""}
                 </div>
               </div>
             ),
           },
           {
             key: "value",
-            header: t("Giá trị kỳ này", "Current value"),
+            header: t("mer.bi.currentValue"),
             headerClassName: "text-end",
             className: "text-end fw-medium",
             render: d => {
@@ -1104,7 +1055,7 @@ function KpisView() {
           },
           {
             key: "delta",
-            header: t("So kỳ trước", "Vs previous"),
+            header: t("mer.bi.vsPrevious2"),
             render: d => {
               const v = values[d.key];
               if (!v || v.deltaPct === null) return "—";
@@ -1117,14 +1068,14 @@ function KpisView() {
           },
           {
             key: "target",
-            header: t("Mục tiêu", "Target"),
+            header: t("mer.bi.target"),
             headerClassName: "text-end",
             className: "text-end",
             render: d => (d.target === undefined ? "—" : fmtKpi(d, d.target)),
           },
           {
             key: "quality",
-            header: t("Chất lượng dữ liệu", "Data quality"),
+            header: t("mer.bi.dataQuality"),
             render: d => {
               const v = values[d.key];
               if (!v) return "—";
@@ -1132,15 +1083,15 @@ function KpisView() {
               return (
                 <span>
                   <StatusBadge color={ok ? "success" : "warning"}>
-                    {t("Phủ", "Coverage")} {fmtNum(v.quality.coveragePct)}%
+                    {t("mer.bi.coverage")} {fmtNum(v.quality.coveragePct)}%
                   </StatusBadge>
                   {v.quality.reconciliation && (
                     <span className="text-muted fs-12">
                       {" "}
                       ·{" "}
                       {v.quality.reconciliation.reconciled
-                        ? t("đối chiếu khớp", "reconciled")
-                        : t("đối chiếu lệch", "not reconciled")}
+                        ? t("mer.bi.reconciled")
+                        : t("mer.bi.notReconciled")}
                     </span>
                   )}
                 </span>
@@ -1153,8 +1104,8 @@ function KpisView() {
             render: d => (
               <CrudRowActions
                 actions={[
-                  { label: t("Chỉnh sửa", "Edit"), icon: "ri-pencil-fill", onClick: () => setEditing(d) },
-                  { label: t("Xoá", "Delete"), icon: "ri-delete-bin-fill", color: "danger" as const, onClick: () => setDeleting(d) },
+                  { label: t("mer.bi.edit"), icon: "ri-pencil-fill", onClick: () => setEditing(d) },
+                  { label: t("mer.bi.delete"), icon: "ri-delete-bin-fill", color: "danger" as const, onClick: () => setDeleting(d) },
                 ]}
               />
             ),
@@ -1165,8 +1116,8 @@ function KpisView() {
         isOpen={editing !== null}
         title={
           editing === "new"
-            ? t("Thêm định nghĩa KPI", "Add KPI definition")
-            : t("Chỉnh sửa định nghĩa KPI", "Edit KPI definition")
+            ? t("mer.bi.addKPIDefinition")
+            : t("mer.bi.editKPIDefinition")
         }
         fields={fields}
         initialValues={
@@ -1185,18 +1136,18 @@ function KpisView() {
       />
       <DeleteConfirmModal
         isOpen={deleting !== null}
-        title={t("Xoá KPI?", "Delete KPI?")}
+        title={t("mer.bi.deleteKPI")}
         message={
           deleting
-            ? t(`KPI “${deleting.name}” sẽ bị xoá khỏi từ điển.`, `“${deleting.name}” will be removed from the dictionary.`)
+            ? t("mer.bi.willBeRemovedFromTheDictionary", { v0: deleting.name })
             : ""
         }
-        confirmLabel={t("Xoá", "Delete")}
+        confirmLabel={t("mer.bi.delete")}
         onClose={() => setDeleting(null)}
         onConfirm={async () => {
           if (!deleting) return;
           await deleteKpi(orgId, deleting.key);
-          notifySuccess(t("Đã xoá KPI.", "KPI deleted."));
+          notifySuccess(t("mer.bi.kpiDeleted"));
           await load();
         }}
       />
@@ -1223,11 +1174,11 @@ function WidgetsView() {
     if (!orgId) return;
     setLoading(true);
     try {
-      const p = await listWidgets(orgId, { q: q.trim() || undefined }, 1, 200);
+      const p = await listWidgets(orgId, { q: q.trim().replace(/\s+/g, " ") || undefined }, 1, 200);
       setRows(p.items);
       setError(null);
     } catch (e) {
-      setError(errText(e, t("Không tải được widget.", "Could not load widgets.")));
+      setError(errText(e, t("mer.bi.couldNotLoadWidgets")));
     } finally {
       setLoading(false);
     }
@@ -1247,42 +1198,42 @@ function WidgetsView() {
     kpis.find(k => k.key === key)?.name ?? "—";
 
   const fields: CrudField[] = [
-    { name: "title", label: t("Tiêu đề widget", "Widget title"), required: true, col: 6 },
+    { name: "title", label: t("mer.bi.widgetTitle"), required: true, col: 6 },
     {
       name: "role",
-      label: t("Vai trò xem", "Visible to role"),
+      label: t("mer.bi.visibleToRole"),
       type: "select",
       col: 3,
       disabled: editing !== "new",
       options: Object.entries(ROLE_LABELS).map(([value, pair]) => ({
         value,
-        label: t(pair[0], pair[1]),
+        label: t(pair),
       })),
     },
     {
       name: "type",
-      label: t("Loại widget", "Widget type"),
+      label: t("mer.bi.widgetType"),
       type: "select",
       col: 3,
       disabled: editing !== "new",
       options: Object.entries(WIDGET_TYPE_LABELS).map(([value, pair]) => ({
         value,
-        label: t(pair[0], pair[1]),
+        label: t(pair),
       })),
     },
     {
       name: "kpiKey",
-      label: t("KPI liên kết", "Linked KPI"),
+      label: t("mer.bi.linkedKPI"),
       type: "select",
       col: 6,
       options: [
-        { value: "", label: t("— Không liên kết —", "— None —") },
+        { value: "", label: t("mer.bi.none") },
         ...kpis.map(k => ({ value: k.key, label: k.name })),
       ],
     },
     {
       name: "position",
-      label: t("Vị trí hiển thị", "Display position"),
+      label: t("mer.bi.displayPosition"),
       type: "number",
       required: true,
       min: 0,
@@ -1299,14 +1250,14 @@ function WidgetsView() {
         kpiKey: String(values.kpiKey || "") || undefined,
         position: Number(values.position),
       });
-      notifySuccess(t("Đã thêm widget.", "Widget added."));
+      notifySuccess(t("mer.bi.widgetAdded"));
     } else if (editing) {
       await updateWidget(orgId, editing.id, {
         title: String(values.title),
         kpiKey: String(values.kpiKey || "") || undefined,
         position: Number(values.position),
       });
-      notifySuccess(t("Đã cập nhật widget.", "Widget updated."));
+      notifySuccess(t("mer.bi.widgetUpdated"));
     }
     await load();
   };
@@ -1320,7 +1271,7 @@ function WidgetsView() {
     <React.Fragment>
       <ErrorNotice error={error} />
       <CrudDataTable
-        title={t("Widget bảng điều khiển theo vai trò", "Dashboard widgets by role")}
+        title={t("mer.bi.dashboardWidgetsByRole")}
         rows={pageRows}
         rowKey={w => w.id}
         loading={loading}
@@ -1333,19 +1284,19 @@ function WidgetsView() {
           setSearch(v);
           setPageNum(1);
         }}
-        searchPlaceholder={t("Tìm theo tiêu đề / vai trò…", "Search by title / role…")}
+        searchPlaceholder={t("mer.bi.searchByTitleRole")}
         onAdd={() => setEditing("new")}
-        addLabel={t("Thêm widget", "Add widget")}
-        emptyTitle={t("Chưa có widget", "No widgets yet")}
+        addLabel={t("mer.bi.addWidget")}
+        emptyTitle={t("mer.bi.noWidgetsYet")}
         columns={[
           {
             key: "position",
-            header: t("Vị trí", "Position"),
+            header: t("mer.bi.position"),
             render: w => fmtNum(w.position),
           },
-          { key: "title", header: t("Tiêu đề", "Title"), render: w => <span className="fw-medium">{w.title}</span> },
-          { key: "role", header: t("Vai trò", "Role"), render: w => pairLabel(ROLE_LABELS, w.role) },
-          { key: "type", header: t("Loại", "Type"), render: w => pairLabel(WIDGET_TYPE_LABELS, w.type) },
+          { key: "title", header: t("mer.bi.title"), render: w => <span className="fw-medium">{w.title}</span> },
+          { key: "role", header: t("mer.bi.role"), render: w => pairLabel(ROLE_LABELS, w.role) },
+          { key: "type", header: t("mer.bi.type"), render: w => pairLabel(WIDGET_TYPE_LABELS, w.type) },
           { key: "kpi", header: "KPI", render: w => kpiName(w.kpiKey) },
           {
             key: "actions",
@@ -1353,9 +1304,9 @@ function WidgetsView() {
             render: w => (
               <CrudRowActions
                 actions={[
-                  { label: t("Chỉnh sửa", "Edit"), icon: "ri-pencil-fill", onClick: () => setEditing(w) },
+                  { label: t("mer.bi.edit"), icon: "ri-pencil-fill", onClick: () => setEditing(w) },
                   {
-                    label: t("Lên 1 vị trí", "Move up"),
+                    label: t("mer.bi.moveUp"),
                     icon: "ri-arrow-up-line",
                     disabled: w.position <= 0,
                     onClick: () =>
@@ -1366,12 +1317,12 @@ function WidgetsView() {
                           });
                           await load();
                         } catch (e) {
-                          notifyError(e, t("Không cập nhật được widget.", "Could not update the widget."));
+                          notifyError(e, t("mer.bi.couldNotUpdateTheWidget"));
                         }
                       })(),
                   },
                   {
-                    label: t("Xuống 1 vị trí", "Move down"),
+                    label: t("mer.bi.moveDown"),
                     icon: "ri-arrow-down-line",
                     onClick: () =>
                       void (async () => {
@@ -1381,11 +1332,11 @@ function WidgetsView() {
                           });
                           await load();
                         } catch (e) {
-                          notifyError(e, t("Không cập nhật được widget.", "Could not update the widget."));
+                          notifyError(e, t("mer.bi.couldNotUpdateTheWidget"));
                         }
                       })(),
                   },
-                  { label: t("Xoá", "Delete"), icon: "ri-delete-bin-fill", color: "danger" as const, onClick: () => setDeleting(w) },
+                  { label: t("mer.bi.delete"), icon: "ri-delete-bin-fill", color: "danger" as const, onClick: () => setDeleting(w) },
                 ]}
               />
             ),
@@ -1396,8 +1347,8 @@ function WidgetsView() {
         isOpen={editing !== null}
         title={
           editing === "new"
-            ? t("Thêm widget", "Add widget")
-            : t("Chỉnh sửa widget", "Edit widget")
+            ? t("mer.bi.addWidget")
+            : t("mer.bi.editWidget")
         }
         fields={fields}
         initialValues={
@@ -1416,18 +1367,18 @@ function WidgetsView() {
       />
       <DeleteConfirmModal
         isOpen={deleting !== null}
-        title={t("Xoá widget?", "Delete widget?")}
+        title={t("mer.bi.deleteWidget")}
         message={
           deleting
-            ? t(`Widget “${deleting.title}” sẽ bị gỡ khỏi bảng điều khiển.`, `“${deleting.title}” will be removed from the dashboard.`)
+            ? t("mer.bi.willBeRemovedFromTheDashboard", { v0: deleting.title })
             : ""
         }
-        confirmLabel={t("Xoá", "Delete")}
+        confirmLabel={t("mer.bi.delete")}
         onClose={() => setDeleting(null)}
         onConfirm={async () => {
           if (!deleting) return;
           await deleteWidget(orgId, deleting.id);
-          notifySuccess(t("Đã xoá widget.", "Widget deleted."));
+          notifySuccess(t("mer.bi.widgetDeleted"));
           await load();
         }}
       />
@@ -1458,15 +1409,15 @@ function ForecastsView() {
         if (p.items[0]) setBudgetId(prev => prev || p.items[0]!.id);
       })
       .catch(e =>
-        setError(errText(e, t("Không tải được ngân sách.", "Could not load budgets.")))
+        setError(errText(e, t("mer.bi.couldNotLoadBudgets")))
       );
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [orgId]);
 
   const scenarioLabels: Record<string, string> = {
-    pessimistic: t("Bi quan", "Pessimistic"),
-    base: t("Cơ sở", "Base"),
-    optimistic: t("Lạc quan", "Optimistic"),
+    pessimistic: t("mer.bi.pessimistic"),
+    base: t("mer.bi.base2"),
+    optimistic: t("mer.bi.optimistic"),
   };
 
   const run = async () => {
@@ -1482,7 +1433,7 @@ function ForecastsView() {
         })
       );
     } catch (e) {
-      setError(errText(e, t("Không chạy được dự báo.", "Could not run the forecast.")));
+      setError(errText(e, t("mer.bi.couldNotRunTheForecast")));
     } finally {
       setBusy(false);
     }
@@ -1494,19 +1445,19 @@ function ForecastsView() {
       <Card className="mb-3">
         <CardBody>
           <h5 className="card-title mb-3">
-            {t("Dự báo 3 kịch bản doanh thu & dòng tiền", "Three-scenario revenue & cash-flow forecast")}
+            {t("mer.bi.threeScenarioRevenueCashFlowForecast")}
           </h5>
           <Row>
             <Col md={5}>
               <FormGroup>
-                <Label>{t("Ngân sách gốc", "Base budget")}</Label>
+                <Label>{t("mer.bi.baseBudget")}</Label>
                 <Input
                   type="select"
                   value={budgetId}
                   onChange={e => setBudgetId(e.target.value)}
                 >
                   {budgets.length === 0 && (
-                    <option value="">{t("Chưa có ngân sách", "No budgets")}</option>
+                    <option value="">{t("mer.bi.noBudgets")}</option>
                   )}
                   {budgets.map(b => (
                     <option key={b.id} value={b.id}>
@@ -1518,7 +1469,7 @@ function ForecastsView() {
             </Col>
             <Col md={2}>
               <FormGroup>
-                <Label>{t("Số tháng dự báo", "Months")}</Label>
+                <Label>{t("mer.bi.months")}</Label>
                 <Input
                   type="number"
                   value={months}
@@ -1529,7 +1480,7 @@ function ForecastsView() {
                     const n = Number(v);
                     setMonthsError(
                       !Number.isInteger(n) || n < 1 || n > 24
-                        ? t("Số tháng phải từ 1 đến 24.", "Months must be 1–24.")
+                        ? t("mer.bi.monthsMustBe124")
                         : null
                     );
                   }}
@@ -1541,7 +1492,7 @@ function ForecastsView() {
             </Col>
             <Col md={3}>
               <FormGroup>
-                <Label>{t("Tiền mặt đầu kỳ (đ)", "Opening cash (VND)")}</Label>
+                <Label>{t("mer.bi.openingCashVND")}</Label>
                 <Input
                   type="number"
                   value={openingCash}
@@ -1551,7 +1502,7 @@ function ForecastsView() {
                     setOpeningCash(v);
                     setCashError(
                       v !== "" && Number.isNaN(Number(v))
-                        ? t("Tiền mặt đầu kỳ phải là một số.", "Opening cash must be a number.")
+                        ? t("mer.bi.openingCashMustBeANumber")
                         : null
                     );
                   }}
@@ -1567,15 +1518,12 @@ function ForecastsView() {
                 disabled={busy || !budgetId || !!monthsError || !!cashError}
                 onClick={() => void run()}
               >
-                {busy ? <Spinner size="sm" /> : t("Chạy dự báo", "Run forecast")}
+                {busy ? <Spinner size="sm" /> : t("mer.bi.runForecast")}
               </Button>
             </Col>
           </Row>
           <p className="text-muted fs-13 mb-0">
-            {t(
-              "Dự báo dựa trên dòng doanh thu và chi phí của ngân sách gốc; ba kịch bản bi quan, cơ sở và lạc quan dùng giả định tăng trưởng mặc định của hệ thống.",
-              "Forecast from the base budget's revenue and cost lines; pessimistic, base and optimistic scenarios use the system's default growth assumptions."
-            )}
+            {t("mer.bi.forecastFromTheBaseBudgetSRevenueAnd")}
           </p>
         </CardBody>
       </Card>
@@ -1584,30 +1532,30 @@ function ForecastsView() {
           <StatCards
             cards={[
               {
-                label: t("Doanh thu gốc / kỳ", "Base revenue / period"),
+                label: t("mer.bi.baseRevenuePeriod"),
                 value: fmtVnd(forecast.baseRevenue),
-                sub: `${t("Kỳ gốc", "Base period")} ${forecast.basePeriod}`,
+                sub: `${t("mer.bi.basePeriod")} ${forecast.basePeriod}`,
               },
               {
-                label: t("Chi phí gốc / kỳ", "Base cost / period"),
+                label: t("mer.bi.baseCostPeriod"),
                 value: fmtVnd(forecast.baseCost),
               },
               ...forecast.scenarios.slice(1, 2).map(s => ({
-                label: t("Tiền cuối kỳ (cơ sở)", "Ending cash (base)"),
+                label: t("mer.bi.endingCashBase"),
                 value: fmtVnd(s.endingCash),
-                sub: `${t("Thấp nhất", "Minimum")} ${fmtVnd(s.minimumCash)}`,
+                sub: `${t("mer.bi.minimum")} ${fmtVnd(s.minimumCash)}`,
               })),
               ...forecast.scenarios.slice(2, 3).map(s => ({
-                label: t("Tiền cuối kỳ (lạc quan)", "Ending cash (optimistic)"),
+                label: t("mer.bi.endingCashOptimistic"),
                 value: fmtVnd(s.endingCash),
-                sub: `${t("Thấp nhất", "Minimum")} ${fmtVnd(s.minimumCash)}`,
+                sub: `${t("mer.bi.minimum")} ${fmtVnd(s.minimumCash)}`,
               })),
             ]}
           />
           <Card className="mb-3">
             <CardHeader className="align-items-center d-flex">
               <h4 className="card-title mb-0 flex-grow-1">
-                {t("Tiền tích lũy theo kịch bản", "Cumulative cash by scenario")}
+                {t("mer.bi.cumulativeCashByScenario")}
               </h4>
             </CardHeader>
             <CardBody>
@@ -1620,12 +1568,12 @@ function ForecastsView() {
                 <Table hover className="align-middle mb-0">
                   <thead className="table-light text-muted">
                     <tr>
-                      <th>{t("Kịch bản", "Scenario")}</th>
-                      <th>{t("Giả định", "Assumptions")}</th>
-                      <th className="text-end">{t("Tổng doanh thu", "Total revenue")}</th>
-                      <th className="text-end">{t("Tổng chi phí", "Total cost")}</th>
-                      <th className="text-end">{t("Tiền cuối kỳ", "Ending cash")}</th>
-                      <th className="text-end">{t("Tiền thấp nhất", "Minimum cash")}</th>
+                      <th>{t("mer.bi.scenario")}</th>
+                      <th>{t("mer.bi.assumptions")}</th>
+                      <th className="text-end">{t("mer.bi.totalRevenue")}</th>
+                      <th className="text-end">{t("mer.bi.totalCost")}</th>
+                      <th className="text-end">{t("mer.bi.endingCash")}</th>
+                      <th className="text-end">{t("mer.bi.minimumCash")}</th>
                     </tr>
                   </thead>
                   <tbody>
@@ -1633,10 +1581,10 @@ function ForecastsView() {
                       <tr key={s.name}>
                         <td className="fw-medium">{scenarioLabels[s.name] ?? s.name}</td>
                         <td className="fs-13">
-                          {t("Doanh thu", "Revenue")}{" "}
+                          {t("mer.bi.revenue")}{" "}
                           {s.assumptions.revenueGrowthPct >= 0 ? "+" : ""}
                           {fmtNum(s.assumptions.revenueGrowthPct)}% ·{" "}
-                          {t("chi phí", "cost")}{" "}
+                          {t("mer.bi.cost2")}{" "}
                           {s.assumptions.costGrowthPct >= 0 ? "+" : ""}
                           {fmtNum(s.assumptions.costGrowthPct)}%
                         </td>
@@ -1660,18 +1608,18 @@ function ForecastsView() {
 const BiSection = ({ section }: { section: string }) => {
   const { t } = useLabels();
   const titles: Record<string, string> = {
-    budgets: t("Ngân sách & độ lệch", "Budgets & variance"),
-    scenarios: t("Kịch bản dự phóng", "What-if scenarios"),
+    budgets: t("mer.bi.budgetsVariance"),
+    scenarios: t("mer.bi.whatIfScenarios"),
     kpis: "KPI",
-    widgets: t("Widget bảng điều khiển", "Dashboard widgets"),
-    forecasts: t("Dự báo", "Forecasts"),
+    widgets: t("mer.bi.dashboardWidgets"),
+    forecasts: t("mer.bi.forecasts"),
   };
   return (
     <div className="page-content">
       <div className="container-fluid">
         <BreadCrumb
-          title={titles[section] ?? t("BI & Ngân sách", "BI & Budgeting")}
-          pageTitle={t("BI & Ngân sách", "BI & Budgeting")}
+          title={titles[section] ?? t("mer.bi.biBudgeting")}
+          pageTitle={t("mer.bi.biBudgeting")}
         />
         <CrudToastContainer />
         {section === "budgets" && <BudgetsView />}
@@ -1681,7 +1629,7 @@ const BiSection = ({ section }: { section: string }) => {
         {section === "forecasts" && <ForecastsView />}
         {!titles[section] && (
           <Alert color="warning">
-            {t("Mục này chưa có màn hình.", "This section has no screen yet.")}
+            {t("mer.bi.thisSectionHasNoScreenYet")}
           </Alert>
         )}
       </div>

@@ -35,6 +35,7 @@ import {
 } from "reactstrap";
 import { StatusBadge, type CrudBadgeColor } from "@/components/mer/shared/CrudDataTable";
 import { errText } from "@/components/mer/shared";
+import { matchesSearch } from "@/lib/mer/text";
 
 export type Lang = "vi" | "en";
 
@@ -44,7 +45,7 @@ export function useLang(): Lang {
   return i18n.language?.toLowerCase().startsWith("en") ? "en" : "vi";
 }
 
-/** Pick a label for the active language: L(lang, "Tài liệu", "Documents"). */
+/** Pick a label for the active language. */
 export const L = (lang: Lang, vi: string, en: string): string =>
   lang === "en" ? en : vi;
 
@@ -63,18 +64,7 @@ export function matchQuery(
   query: string,
   ...values: (string | number | undefined | null)[]
 ): boolean {
-  const q = query.trim().toLowerCase();
-  if (!q) return true;
-  const norm = (s: string) =>
-    s
-      .toLowerCase()
-      .normalize("NFD")
-      .replace(/[\u0300-\u036f]/g, "")
-      .replace(/đ/g, "d");
-  const nq = norm(q);
-  return values.some(
-    v => v !== undefined && v !== null && norm(String(v)).includes(nq)
-  );
+  return matchesSearch(query, ...values);
 }
 
 export function countBy<T>(rows: T[], key: (row: T) => string): Map<string, number> {
@@ -244,13 +234,14 @@ export interface ConfirmState {
 
 export function ConfirmModal({
   state,
-  lang,
   onClose,
 }: {
   state: ConfirmState | null;
-  lang: Lang;
+  /** @deprecated Labels now come from the locale files via t(). */
+  lang?: Lang;
   onClose: () => void;
 }) {
+  const { t } = useTranslation();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   if (!state) return null;
@@ -275,7 +266,7 @@ export function ConfirmModal({
       </ModalBody>
       <ModalFooter>
         <Button color="light" onClick={onClose} disabled={busy}>
-          {L(lang, "Hủy", "Cancel")}
+          {t("mer.documents.cancel")}
         </Button>
         <Button color={state.color ?? "primary"} onClick={() => void run()} disabled={busy}>
           {busy ? <Spinner size="sm" /> : state.confirmLabel}
@@ -285,20 +276,33 @@ export function ConfirmModal({
   );
 }
 
-// ── Status pill with vi/en label ────────────────────────────────────────────
+// ── Status pill with locale-file label ──────────────────────────────────────
+// Entries carry a labelKey into en.json/vi.json; legacy { vi, en } entries
+// from modules not yet migrated keep working.
 export function StatusPill({
   status,
   map,
   lang,
 }: {
   status: string;
-  map: Record<string, { vi: string; en: string; color: CrudBadgeColor }>;
-  lang: Lang;
+  map: Record<
+    string,
+    { labelKey?: string; vi?: string; en?: string; color: CrudBadgeColor }
+  >;
+  /** @deprecated Labels now come from the locale files via t(). */
+  lang?: Lang;
 }) {
+  const { t, i18n } = useTranslation();
   const entry = map[status];
+  const activeLang: Lang =
+    lang ?? (i18n.language?.toLowerCase().startsWith("en") ? "en" : "vi");
   return (
     <StatusBadge color={entry?.color ?? "secondary"}>
-      {entry ? L(lang, entry.vi, entry.en) : status}
+      {entry?.labelKey
+        ? t(entry.labelKey)
+        : entry
+          ? L(activeLang, entry.vi ?? status, entry.en ?? status)
+          : status}
     </StatusBadge>
   );
 }

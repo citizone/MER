@@ -1,5 +1,7 @@
 "use client";
 
+import { useTranslation } from "react-i18next";
+import { matchesSearch } from "@/lib/mer/text";
 import React, { useCallback, useEffect, useMemo, useState } from "react";
 import { Button, Col, Input, Row, Table } from "reactstrap";
 import BreadCrumb from "@/components/Common/BreadCrumb";
@@ -44,16 +46,12 @@ import {
   DetailModal,
   DetailRows,
   KpiDashboard,
-  L,
   StatusPill,
   ValidatedInput,
   countBy,
   displayCode,
-  matchQuery,
   newestFirst,
-  useLang,
   type ConfirmState,
-  type Lang,
 } from "./bizKit";
 
 // Documents & approvals: KPI dashboard from real lists, Velzon CRUD table
@@ -63,25 +61,26 @@ import {
 // "awaiting-provider" until a real callback — nothing is fabricated).
 
 const DOC_STATUS = {
-  draft: { vi: "Nháp", en: "Draft", color: "warning" as const },
-  "in-approval": { vi: "Đang duyệt", en: "In approval", color: "info" as const },
-  approved: { vi: "Đã duyệt", en: "Approved", color: "success" as const },
-  rejected: { vi: "Bị từ chối", en: "Rejected", color: "danger" as const },
+  draft: { labelKey: "mer.documents.draft", color: "warning" as const },
+  "in-approval": { labelKey: "mer.documents.inApproval", color: "info" as const },
+  approved: { labelKey: "mer.documents.approved", color: "success" as const },
+  rejected: { labelKey: "mer.documents.rejected", color: "danger" as const },
 };
 const WF_STATUS = {
-  "in-progress": { vi: "Đang chờ duyệt", en: "In progress", color: "info" as const },
-  approved: { vi: "Đã duyệt xong", en: "Approved", color: "success" as const },
-  rejected: { vi: "Đã bị từ chối", en: "Rejected", color: "danger" as const },
-  pending: { vi: "Chờ xử lý", en: "Pending", color: "warning" as const },
+  "in-progress": { labelKey: "mer.documents.inProgress", color: "info" as const },
+  approved: { labelKey: "mer.documents.approved3", color: "success" as const },
+  rejected: { labelKey: "mer.documents.rejected3", color: "danger" as const },
+  pending: { labelKey: "mer.documents.pending", color: "warning" as const },
 };
 const SEAM_STATUS = {
-  "awaiting-provider": { vi: "Chờ nhà cung cấp", en: "Awaiting provider", color: "warning" as const },
-  completed: { vi: "Hoàn tất", en: "Completed", color: "success" as const },
-  signed: { vi: "Đã ký", en: "Signed", color: "success" as const },
-  failed: { vi: "Thất bại", en: "Failed", color: "danger" as const },
+  "awaiting-provider": { labelKey: "mer.documents.awaitingProvider", color: "warning" as const },
+  completed: { labelKey: "mer.documents.completed", color: "success" as const },
+  signed: { labelKey: "mer.documents.signed2", color: "success" as const },
+  failed: { labelKey: "mer.documents.failed", color: "danger" as const },
 };
 
-function useDocs(lang: Lang) {
+function useDocs() {
+  const { t } = useTranslation();
   const orgId = docOrgId();
   const [docs, setDocs] = useState<DocumentRecord[]>([]);
   const [total, setTotal] = useState(0);
@@ -100,32 +99,33 @@ function useDocs(lang: Lang) {
       setTotal(page.total);
       setWorkflows(newestFirst(wfs));
     } catch (e) {
-      setError(errText(e, L(lang, "Không tải được tài liệu.", "Could not load documents.")));
+      setError(errText(e, t("mer.documents.couldNotLoadDocuments")));
     } finally {
       setLoading(false);
     }
-  }, [orgId, lang]);
+  }, [orgId]);
   useEffect(() => {
     void load();
   }, [load]);
   return { orgId, docs, total, workflows, loading, error, load };
 }
 
-function Dashboard({ lang, docs, total, workflows }: {
-  lang: Lang; docs: DocumentRecord[]; total: number; workflows: ApprovalWorkflow[];
+function Dashboard({ docs, total, workflows }: {
+  docs: DocumentRecord[]; total: number; workflows: ApprovalWorkflow[];
 }) {
+  const { t } = useTranslation();
   const byStatus = countBy(docs, d => d.status);
   return (
     <KpiDashboard
       kpis={[
-        { label: L(lang, "Tổng tài liệu", "Total documents"), value: total, icon: "ri-file-text-line", color: "primary" },
-        { label: L(lang, "Đang chờ duyệt", "Pending approval"), value: workflows.filter(w => w.status === "in-progress").length, icon: "ri-time-line", color: "warning" },
-        { label: L(lang, "Đã duyệt", "Approved"), value: byStatus.get("approved") ?? 0, icon: "ri-checkbox-circle-line", color: "success" },
-        { label: L(lang, "Bị từ chối", "Rejected"), value: byStatus.get("rejected") ?? 0, icon: "ri-close-circle-line", color: "danger" },
+        { label: t("mer.documents.totalDocuments"), value: total, icon: "ri-file-text-line", color: "primary" },
+        { label: t("mer.documents.pendingApproval"), value: workflows.filter(w => w.status === "in-progress").length, icon: "ri-time-line", color: "warning" },
+        { label: t("mer.documents.approved"), value: byStatus.get("approved") ?? 0, icon: "ri-checkbox-circle-line", color: "success" },
+        { label: t("mer.documents.rejected"), value: byStatus.get("rejected") ?? 0, icon: "ri-close-circle-line", color: "danger" },
       ]}
-      chartTitle={L(lang, "Tài liệu theo trạng thái", "Documents by status")}
+      chartTitle={t("mer.documents.documentsByStatus")}
       chart={Object.entries(DOC_STATUS).map(([k, v]) => ({
-        label: L(lang, v.vi, v.en),
+        label: t(v.labelKey),
         value: byStatus.get(k) ?? 0,
       }))}
     />
@@ -134,8 +134,8 @@ function Dashboard({ lang, docs, total, workflows }: {
 
 // ── Documents ───────────────────────────────────────────────────────────────
 const DocumentsView = () => {
-  const lang = useLang();
-  const { orgId, docs, total, workflows, loading, error, load } = useDocs(lang);
+  const { t } = useTranslation();
+  const { orgId, docs, total, workflows, loading, error, load } = useDocs();
   const [search, setSearch] = useState("");
   const [status, setStatus] = useState("");
   const [page, setPage] = useState(1);
@@ -153,7 +153,7 @@ const DocumentsView = () => {
       docs.filter(
         d =>
           (!status || d.status === status) &&
-          matchQuery(search, d.title, d.documentType, d.sourceType, d.sourceId)
+          matchesSearch(search, d.title, d.documentType, d.sourceType, d.sourceId)
       ),
     [docs, search, status]
   );
@@ -171,7 +171,7 @@ const DocumentsView = () => {
       setVersions(newestFirst(vs));
       setSignatures(newestFirst(ss.map(s => ({ ...s, createdAt: s.signedAt }))));
     } catch (e) {
-      notifyError(e, L(lang, "Không tải được chi tiết tài liệu.", "Could not load document detail."));
+      notifyError(e, t("mer.documents.couldNotLoadDocumentDetail"));
     }
   };
 
@@ -179,9 +179,9 @@ const DocumentsView = () => {
     <React.Fragment>
       <CrudToastContainer />
       <ErrorNotice error={error} />
-      <Dashboard lang={lang} docs={docs} total={total} workflows={workflows} />
+      <Dashboard docs={docs} total={total} workflows={workflows} />
       <CrudDataTable
-        title={L(lang, "Tài liệu", "Documents")}
+        title={t("mer.documents.documents")}
         loading={loading}
         rows={pageRows}
         total={filtered.length}
@@ -190,10 +190,10 @@ const DocumentsView = () => {
         onPageChange={setPage}
         searchValue={search}
         onSearchChange={v => { setSearch(v); setPage(1); }}
-        searchPlaceholder={L(lang, "Tìm tiêu đề, loại, nguồn…", "Search title, type, source…")}
+        searchPlaceholder={t("mer.documents.searchTitleTypeSource")}
         onAdd={() => setCreateOpen(true)}
-        addLabel={L(lang, "Thêm tài liệu", "Add document")}
-        emptyTitle={L(lang, "Chưa có tài liệu nào", "No documents yet")}
+        addLabel={t("mer.documents.addDocument")}
+        emptyTitle={t("mer.documents.noDocumentsYet")}
         onRowClick={d => void openDoc(d)}
         rowKey={d => d.id}
         toolbar={
@@ -202,26 +202,26 @@ const DocumentsView = () => {
             style={{ width: 180 }}
             value={status}
             onChange={e => { setStatus(e.target.value); setPage(1); }}
-            aria-label={L(lang, "Lọc trạng thái", "Filter by status")}
+            aria-label={t("mer.documents.filterByStatus")}
           >
-            <option value="">{L(lang, "Mọi trạng thái", "All statuses")}</option>
+            <option value="">{t("mer.documents.allStatuses")}</option>
             {Object.entries(DOC_STATUS).map(([k, v]) => (
-              <option key={k} value={k}>{L(lang, v.vi, v.en)}</option>
+              <option key={k} value={k}>{t(v.labelKey)}</option>
             ))}
           </Input>
         }
         columns={[
-          { key: "title", header: L(lang, "Tiêu đề", "Title"), render: d => <span className="fw-medium">{d.title}</span> },
-          { key: "type", header: L(lang, "Loại", "Type"), render: d => d.documentType },
-          { key: "source", header: L(lang, "Nguồn", "Source"), render: d => d.sourceType ?? "—" },
-          { key: "version", header: L(lang, "Phiên bản", "Version"), render: d => `v${d.currentVersion}` },
-          { key: "created", header: L(lang, "Tạo lúc", "Created"), render: d => fmtTime(d.createdAt) },
-          { key: "status", header: L(lang, "Trạng thái", "Status"), render: d => <StatusPill status={d.status} map={DOC_STATUS} lang={lang} /> },
+          { key: "title", header: t("mer.documents.title"), render: d => <span className="fw-medium">{d.title}</span> },
+          { key: "type", header: t("mer.documents.type"), render: d => d.documentType },
+          { key: "source", header: t("mer.documents.source"), render: d => d.sourceType ?? "—" },
+          { key: "version", header: t("mer.documents.version"), render: d => `v${d.currentVersion}` },
+          { key: "created", header: t("mer.documents.created"), render: d => fmtTime(d.createdAt) },
+          { key: "status", header: t("mer.documents.status"), render: d => <StatusPill status={d.status} map={DOC_STATUS} /> },
           {
             key: "actions", header: "",
             render: d => (
               <CrudRowActions actions={[
-                { label: L(lang, "Xem chi tiết", "View detail"), icon: "ri-eye-fill", onClick: () => void openDoc(d) },
+                { label: t("mer.documents.viewDetail"), icon: "ri-eye-fill", onClick: () => void openDoc(d) },
               ]} />
             ),
           },
@@ -230,16 +230,16 @@ const DocumentsView = () => {
 
       <CrudFormModal
         isOpen={createOpen}
-        title={L(lang, "Thêm tài liệu", "Add document")}
-        submitLabel={L(lang, "Tạo tài liệu", "Create document")}
+        title={t("mer.documents.addDocument")}
+        submitLabel={t("mer.documents.createDocument")}
         onClose={() => setCreateOpen(false)}
         initialValues={{ title: "", documentType: "contract", sourceType: "", sourceId: "", content: "" }}
         fields={[
-          { name: "title", label: L(lang, "Tiêu đề", "Title"), required: true, col: 8 },
-          { name: "documentType", label: L(lang, "Loại tài liệu", "Document type"), required: true, col: 4, placeholder: "contract / policy / quote" },
-          { name: "sourceType", label: L(lang, "Đối tượng nguồn (loại)", "Source type"), col: 6 },
-          { name: "sourceId", label: L(lang, "Đối tượng nguồn (mã)", "Source code"), col: 6 },
-          { name: "content", label: L(lang, "Nội dung phiên bản 1", "Version 1 content"), type: "textarea", required: true },
+          { name: "title", label: t("mer.documents.title"), required: true, col: 8 },
+          { name: "documentType", label: t("mer.documents.documentType"), required: true, col: 4, placeholder: "contract / policy / quote" },
+          { name: "sourceType", label: t("mer.documents.sourceType"), col: 6 },
+          { name: "sourceId", label: t("mer.documents.sourceCode"), col: 6 },
+          { name: "content", label: t("mer.documents.version1Content"), type: "textarea", required: true },
         ]}
         onSubmit={async v => {
           await createDocument(orgId, {
@@ -249,34 +249,34 @@ const DocumentsView = () => {
             sourceId: String(v.sourceId) || undefined,
             content: String(v.content),
           });
-          notifySuccess(L(lang, "Đã tạo tài liệu (phiên bản 1).", "Document created (version 1)."));
+          notifySuccess(t("mer.documents.documentCreatedVersion1"));
           void load();
         }}
       />
 
       <DetailModal
         isOpen={!!selected}
-        title={selected ? `${L(lang, "Chi tiết", "Detail")} — ${selected.title}` : ""}
+        title={selected ? `${t("mer.documents.detail")} — ${selected.title}` : ""}
         onClose={() => setSelected(null)}
         size="xl"
       >
         {selected && (
           <React.Fragment>
             <DetailRows rows={[
-              [L(lang, "Loại tài liệu", "Document type"), selected.documentType],
-              [L(lang, "Trạng thái", "Status"), <StatusPill key="s" status={selected.status} map={DOC_STATUS} lang={lang} />],
-              [L(lang, "Phiên bản hiện tại", "Current version"), `v${selected.currentVersion}`],
-              [L(lang, "Tạo lúc", "Created"), fmtTime(selected.createdAt)],
-              [L(lang, "Cập nhật", "Updated"), fmtTime(selected.updatedAt)],
+              [t("mer.documents.documentType"), selected.documentType],
+              [t("mer.documents.status"), <StatusPill key="s" status={selected.status} map={DOC_STATUS} />],
+              [t("mer.documents.currentVersion"), `v${selected.currentVersion}`],
+              [t("mer.documents.created"), fmtTime(selected.createdAt)],
+              [t("mer.documents.updated"), fmtTime(selected.updatedAt)],
             ]} />
             <Row className="mt-3">
               <Col md={7}>
-                <h6>{L(lang, "Phiên bản", "Versions")}</h6>
+                <h6>{t("mer.documents.versions")}</h6>
                 <Table responsive className="align-middle">
                   <thead><tr>
-                    <th>{L(lang, "Bản", "Ver.")}</th>
-                    <th>{L(lang, "Nội dung (rút gọn)", "Content (excerpt)")}</th>
-                    <th>{L(lang, "Tạo lúc", "Created")}</th>
+                    <th>{t("mer.documents.ver")}</th>
+                    <th>{t("mer.documents.contentExcerpt")}</th>
+                    <th>{t("mer.documents.created")}</th>
                   </tr></thead>
                   <tbody>
                     {versions.map(v => (
@@ -287,53 +287,52 @@ const DocumentsView = () => {
                       </tr>
                     ))}
                     {versions.length === 0 && (
-                      <tr><td colSpan={3} className="text-muted">{L(lang, "Chưa có phiên bản nào.", "No versions yet.")}</td></tr>
+                      <tr><td colSpan={3} className="text-muted">{t("mer.documents.noVersionsYet")}</td></tr>
                     )}
                   </tbody>
                 </Table>
                 <ValidatedInput
-                  label={L(lang, "Nội dung phiên bản mới", "New version content")}
+                  label={t("mer.documents.newVersionContent")}
                   type="textarea" rows={2} value={newContent} onChange={setNewContent}
-                  validate={v => (v.trim() ? null : L(lang, "Vui lòng nhập nội dung.", "Please enter content."))}
+                  validate={v => (v.trim() ? null : t("mer.documents.pleaseEnterContent"))}
                 />
                 <Button
                   color="primary" size="sm" disabled={!newContent.trim()}
                   onClick={async () => {
                     try {
                       const v = await addVersion(orgId, selected.id, { content: newContent });
-                      notifySuccess(L(lang, `Đã thêm phiên bản ${v.version}.`, `Version ${v.version} added.`));
+                      notifySuccess(t("mer.documents.versionAdded", { v0: v.version }));
                       setSelected({ ...selected, currentVersion: v.version });
                       void openDoc({ ...selected, currentVersion: v.version });
                       void load();
                     } catch (e) {
-                      notifyError(e, L(lang, "Không thêm được phiên bản mới.", "Could not add a new version."));
+                      notifyError(e, t("mer.documents.couldNotAddANewVersion"));
                     }
                   }}
                 >
-                  {L(lang, "Thêm phiên bản", "Add version")}
+                  {t("mer.documents.addVersion")}
                 </Button>
               </Col>
               <Col md={5}>
-                <h6>{L(lang, "Khởi tạo phê duyệt", "Start approval")}</h6>
+                <h6>{t("mer.documents.startApproval")}</h6>
                 <p className="text-muted fs-12">
-                  {L(lang, "Thêm từng bước duyệt theo thứ tự: theo vai trò hoặc người duyệt cụ thể.",
-                     "Add approval steps in order: by role or by a specific approver.")}
+                  {t("mer.documents.addApprovalStepsInOrderByRole")}
                 </p>
                 {steps.map((s, i) => (
                   <div key={i} className="d-flex align-items-center gap-2 mb-2">
                     <span className="badge bg-primary-subtle text-primary">{i + 1}</span>
-                    <span className="flex-grow-1">{s.role ?? displayCode(s.approverId, L(lang, "Người duyệt được chỉ định", "Assigned approver"))}</span>
+                    <span className="flex-grow-1">{s.role ?? displayCode(s.approverId, t("mer.documents.assignedApprover"))}</span>
                     <Button size="sm" color="light" onClick={() => setSteps(steps.filter((_, j) => j !== i))}>
                       <i className="ri-delete-bin-line"></i>
                     </Button>
                   </div>
                 ))}
                 <ValidatedInput
-                  label={L(lang, "Vai trò duyệt", "Approver role")}
+                  label={t("mer.documents.approverRole")}
                   value={stepRole} onChange={setStepRole} placeholder="truong-phong"
                 />
                 <ValidatedInput
-                  label={L(lang, "Hoặc mã người duyệt", "Or approver code")}
+                  label={t("mer.documents.orApproverCode")}
                   value={stepApprover} onChange={setStepApprover}
                 />
                 <div className="d-flex gap-2 mb-3">
@@ -344,41 +343,40 @@ const DocumentsView = () => {
                       setStepRole(""); setStepApprover("");
                     }}
                   >
-                    <i className="ri-add-line me-1"></i>{L(lang, "Thêm bước", "Add step")}
+                    <i className="ri-add-line me-1"></i>{t("mer.documents.addStep")}
                   </Button>
                   <Button
                     size="sm" color="info" disabled={selected.status !== "draft" || steps.length === 0}
                     onClick={async () => {
                       try {
                         await startApproval(orgId, selected.id, steps);
-                        notifySuccess(L(lang, "Đã khởi tạo luồng phê duyệt.", "Approval workflow started."));
+                        notifySuccess(t("mer.documents.approvalWorkflowStarted"));
                         setSelected(null);
                         void load();
                       } catch (e) {
-                        notifyError(e, L(lang, "Không khởi tạo được luồng duyệt.", "Could not start approval."));
+                        notifyError(e, t("mer.documents.couldNotStartApproval"));
                       }
                     }}
                   >
-                    {L(lang, "Bắt đầu duyệt", "Start approval")}
+                    {t("mer.documents.startApproval2")}
                   </Button>
                 </div>
-                <h6>{L(lang, "Hồ sơ ký điện tử (bản ghi)", "Electronic signature records")}</h6>
+                <h6>{t("mer.documents.electronicSignatureRecords")}</h6>
                 <p className="text-muted fs-12">
-                  {L(lang, "Bản ghi ký gồm người ký, thời gian và dấu vân nội dung của phiên bản đã duyệt.",
-                     "A signature record holds the signer, time and content fingerprint of the approved version.")}
+                  {t("mer.documents.aSignatureRecordHoldsTheSignerTime")}
                 </p>
                 <Table responsive className="align-middle mb-0">
                   <thead><tr>
-                    <th>{L(lang, "Người ký", "Signer")}</th>
-                    <th>{L(lang, "Bản", "Ver.")}</th>
-                    <th>{L(lang, "Ký lúc", "Signed")}</th>
+                    <th>{t("mer.documents.signer")}</th>
+                    <th>{t("mer.documents.ver")}</th>
+                    <th>{t("mer.documents.signed")}</th>
                   </tr></thead>
                   <tbody>
                     {signatures.map(s => (
-                      <tr key={s.id}><td>{displayCode(s.signerId, L(lang, "Người duyệt", "Approver"))}</td><td>v{s.version}</td><td>{fmtTime(s.signedAt)}</td></tr>
+                      <tr key={s.id}><td>{displayCode(s.signerId, t("mer.documents.approver"))}</td><td>v{s.version}</td><td>{fmtTime(s.signedAt)}</td></tr>
                     ))}
                     {signatures.length === 0 && (
-                      <tr><td colSpan={3} className="text-muted">{L(lang, "Chưa có bản ghi ký nào.", "No signature records yet.")}</td></tr>
+                      <tr><td colSpan={3} className="text-muted">{t("mer.documents.noSignatureRecordsYet")}</td></tr>
                     )}
                   </tbody>
                 </Table>
@@ -393,8 +391,8 @@ const DocumentsView = () => {
 
 // ── Approvals + inbox ───────────────────────────────────────────────────────
 const ApprovalsView = () => {
-  const lang = useLang();
-  const { orgId, docs, total, workflows, loading, error, load } = useDocs(lang);
+  const { t } = useTranslation();
+  const { orgId, docs, total, workflows, loading, error, load } = useDocs();
   const [search, setSearch] = useState("");
   const [inbox, setInbox] = useState<ApprovalInboxItem[]>([]);
   const [confirm, setConfirm] = useState<ConfirmState | null>(null);
@@ -409,28 +407,28 @@ const ApprovalsView = () => {
 
   const docTitle = (id: string) => docs.find(d => d.id === id)?.title ?? id;
   const filtered = workflows.filter(w =>
-    matchQuery(search, docTitle(w.documentId), w.status)
+    matchesSearch(search, docTitle(w.documentId), w.status)
   );
 
   const decide = (w: ApprovalWorkflow, decision: "approved" | "rejected") =>
     setConfirm({
       title: decision === "approved"
-        ? L(lang, "Duyệt bước này?", "Approve this step?")
-        : L(lang, "Từ chối luồng duyệt?", "Reject this workflow?"),
+        ? t("mer.documents.approveThisStep")
+        : t("mer.documents.rejectThisWorkflow"),
       message: (
         <React.Fragment>
-          <p>{docTitle(w.documentId)} — {L(lang, `bước ${w.currentStep}/${w.steps.length}`, `step ${w.currentStep}/${w.steps.length}`)}</p>
+          <p>{docTitle(w.documentId)} — {t("mer.documents.step", { v0: w.currentStep, v1: w.steps.length })}</p>
           <ValidatedInput
-            label={L(lang, "Ghi chú", "Note")} value={note} onChange={setNote}
+            label={t("mer.documents.note")} value={note} onChange={setNote}
           />
         </React.Fragment>
       ),
-      confirmLabel: decision === "approved" ? L(lang, "Duyệt", "Approve") : L(lang, "Từ chối", "Reject"),
+      confirmLabel: decision === "approved" ? t("mer.documents.approve") : t("mer.documents.reject"),
       color: decision === "approved" ? "success" : "danger",
       onConfirm: async () => {
         await decideWorkflow(orgId, w.id, { decision, note: note || undefined });
         setNote("");
-        notifySuccess(L(lang, "Đã xử lý bước duyệt.", "Approval step processed."));
+        notifySuccess(t("mer.documents.approvalStepProcessed"));
         void load();
       },
     });
@@ -439,17 +437,17 @@ const ApprovalsView = () => {
     <React.Fragment>
       <CrudToastContainer />
       <ErrorNotice error={error} />
-      <Dashboard lang={lang} docs={docs} total={total} workflows={workflows} />
+      <Dashboard docs={docs} total={total} workflows={workflows} />
       {inbox.length > 0 && (
         <CrudDataTable
-          title={L(lang, "Hộp thư phê duyệt của tôi", "My approval inbox")}
+          title={t("mer.documents.myApprovalInbox")}
           rows={inbox}
           rowKey={i => i.workflowId}
           columns={[
-            { key: "title", header: L(lang, "Tài liệu", "Document"), render: i => <span className="fw-medium">{i.title}</span> },
-            { key: "step", header: L(lang, "Bước", "Step"), render: i => `${i.currentStep}/${i.totalSteps}` },
-            { key: "amount", header: L(lang, "Số tiền liên quan", "Related amount"), render: i => (i.context.maxAmount ? fmtVnd(i.context.maxAmount) : "—") },
-            { key: "waiting", header: L(lang, "Chờ từ", "Waiting since"), render: i => fmtTime(i.waitingSince) },
+            { key: "title", header: t("mer.documents.document"), render: i => <span className="fw-medium">{i.title}</span> },
+            { key: "step", header: t("mer.documents.step2"), render: i => `${i.currentStep}/${i.totalSteps}` },
+            { key: "amount", header: t("mer.documents.relatedAmount"), render: i => (i.context.maxAmount ? fmtVnd(i.context.maxAmount) : "—") },
+            { key: "waiting", header: t("mer.documents.waitingSince"), render: i => fmtTime(i.waitingSince) },
             {
               key: "actions", header: "",
               render: i => (
@@ -457,17 +455,17 @@ const ApprovalsView = () => {
                   <Button size="sm" color="success" onClick={async () => {
                     try {
                       await decideOneTap(orgId, i.workflowId, { decision: "approved" });
-                      notifySuccess(L(lang, "Đã duyệt.", "Approved."));
+                      notifySuccess(t("mer.documents.approved2"));
                       void load();
                     } catch (e) { notifyError(e); }
-                  }}>{L(lang, "Duyệt nhanh", "One-tap approve")}</Button>
+                  }}>{t("mer.documents.oneTapApprove")}</Button>
                   <Button size="sm" color="danger" outline onClick={async () => {
                     try {
                       await decideOneTap(orgId, i.workflowId, { decision: "rejected" });
-                      notifySuccess(L(lang, "Đã từ chối.", "Rejected."));
+                      notifySuccess(t("mer.documents.rejected2"));
                       void load();
                     } catch (e) { notifyError(e); }
-                  }}>{L(lang, "Từ chối", "Reject")}</Button>
+                  }}>{t("mer.documents.reject")}</Button>
                 </div>
               ),
             },
@@ -475,29 +473,29 @@ const ApprovalsView = () => {
         />
       )}
       <CrudDataTable
-        title={L(lang, "Luồng phê duyệt", "Approval workflows")}
+        title={t("mer.documents.approvalWorkflows")}
         loading={loading}
         rows={filtered}
         searchValue={search}
         onSearchChange={setSearch}
-        searchPlaceholder={L(lang, "Tìm theo tài liệu…", "Search by document…")}
-        emptyTitle={L(lang, "Chưa có luồng phê duyệt nào", "No approval workflows yet")}
+        searchPlaceholder={t("mer.documents.searchByDocument")}
+        emptyTitle={t("mer.documents.noApprovalWorkflowsYet")}
         onRowClick={async w => {
           try { setSelected(await getWorkflow(orgId, w.id)); }
           catch (e) { notifyError(e); }
         }}
         rowKey={w => w.id}
         columns={[
-          { key: "doc", header: L(lang, "Tài liệu", "Document"), render: w => <span className="fw-medium">{docTitle(w.documentId)}</span> },
-          { key: "status", header: L(lang, "Trạng thái", "Status"), render: w => <StatusPill status={w.status} map={WF_STATUS} lang={lang} /> },
-          { key: "step", header: L(lang, "Bước hiện tại", "Current step"), render: w => (w.status === "in-progress" ? `${w.currentStep}/${w.steps.length}` : "—") },
-          { key: "created", header: L(lang, "Tạo lúc", "Created"), render: w => fmtTime(w.createdAt) },
+          { key: "doc", header: t("mer.documents.document"), render: w => <span className="fw-medium">{docTitle(w.documentId)}</span> },
+          { key: "status", header: t("mer.documents.status"), render: w => <StatusPill status={w.status} map={WF_STATUS} /> },
+          { key: "step", header: t("mer.documents.currentStep"), render: w => (w.status === "in-progress" ? `${w.currentStep}/${w.steps.length}` : "—") },
+          { key: "created", header: t("mer.documents.created"), render: w => fmtTime(w.createdAt) },
           {
             key: "actions", header: "",
             render: w => (
               <CrudRowActions actions={[
-                { label: L(lang, "Duyệt bước này", "Approve step"), icon: "ri-check-line", hidden: w.status !== "in-progress", onClick: () => decide(w, "approved") },
-                { label: L(lang, "Từ chối", "Reject"), icon: "ri-close-line", color: "danger", hidden: w.status !== "in-progress", onClick: () => decide(w, "rejected") },
+                { label: t("mer.documents.approveStep"), icon: "ri-check-line", hidden: w.status !== "in-progress", onClick: () => decide(w, "approved") },
+                { label: t("mer.documents.reject"), icon: "ri-close-line", color: "danger", hidden: w.status !== "in-progress", onClick: () => decide(w, "rejected") },
               ]} />
             ),
           },
@@ -511,18 +509,18 @@ const ApprovalsView = () => {
         {selected && (
           <Table responsive className="align-middle mb-0">
             <thead><tr>
-              <th>{L(lang, "Bước", "Step")}</th>
-              <th>{L(lang, "Người / vai trò duyệt", "Approver / role")}</th>
-              <th>{L(lang, "Trạng thái", "Status")}</th>
-              <th>{L(lang, "Quyết định lúc", "Decided")}</th>
-              <th>{L(lang, "Ghi chú", "Note")}</th>
+              <th>{t("mer.documents.step2")}</th>
+              <th>{t("mer.documents.approverRole2")}</th>
+              <th>{t("mer.documents.status")}</th>
+              <th>{t("mer.documents.decided")}</th>
+              <th>{t("mer.documents.note")}</th>
             </tr></thead>
             <tbody>
               {selected.steps.map(s => (
                 <tr key={s.stepOrder}>
                   <td>{s.stepOrder}</td>
-                  <td>{s.role ?? displayCode(s.approverId, L(lang, "Người duyệt được chỉ định", "Assigned approver"))}</td>
-                  <td><StatusPill status={s.status} map={WF_STATUS} lang={lang} /></td>
+                  <td>{s.role ?? displayCode(s.approverId, t("mer.documents.assignedApprover"))}</td>
+                  <td><StatusPill status={s.status} map={WF_STATUS} /></td>
                   <td>{fmtTime(s.decidedAt)}</td>
                   <td>{s.note ?? "—"}</td>
                 </tr>
@@ -531,94 +529,94 @@ const ApprovalsView = () => {
           </Table>
         )}
       </DetailModal>
-      <ConfirmModal state={confirm} lang={lang} onClose={() => setConfirm(null)} />
+      <ConfirmModal state={confirm} onClose={() => setConfirm(null)} />
     </React.Fragment>
   );
 };
 
 // ── Signing batches ─────────────────────────────────────────────────────────
 const SigningBatchesView = () => {
-  const lang = useLang();
-  const { orgId, docs, total, workflows, error, load } = useDocs(lang);
+  const { t } = useTranslation();
+  const { orgId, docs, total, workflows, error, load } = useDocs();
   const [batches, setBatches] = useState<SigningBatch[]>([]);
   const [search, setSearch] = useState("");
   const [createOpen, setCreateOpen] = useState(false);
   const [selected, setSelected] = useState<SigningBatch | null>(null);
   const loadBatches = useCallback(async () => {
     try { setBatches(newestFirst(await listSigningBatches(orgId))); }
-    catch (e) { notifyError(e, L(lang, "Không tải được đợt ký số.", "Could not load signing batches.")); }
-  }, [orgId, lang]);
+    catch (e) { notifyError(e, t("mer.documents.couldNotLoadSigningBatches")); }
+  }, [orgId]);
   useEffect(() => { void loadBatches(); }, [loadBatches]);
 
   const approved = docs.filter(d => d.status === "approved");
-  const filtered = batches.filter(b => matchQuery(search, b.provider, b.status));
+  const filtered = batches.filter(b => matchesSearch(search, b.provider, b.status));
 
   return (
     <React.Fragment>
       <CrudToastContainer />
       <ErrorNotice error={error} />
-      <Dashboard lang={lang} docs={docs} total={total} workflows={workflows} />
+      <Dashboard docs={docs} total={total} workflows={workflows} />
       <CrudDataTable
-        title={L(lang, "Đợt ký số", "Signing batches")}
+        title={t("mer.documents.signingBatches")}
         rows={filtered}
         searchValue={search}
         onSearchChange={setSearch}
-        searchPlaceholder={L(lang, "Tìm nhà cung cấp, trạng thái…", "Search provider, status…")}
+        searchPlaceholder={t("mer.documents.searchProviderStatus")}
         onAdd={() => setCreateOpen(true)}
-        addLabel={L(lang, "Tạo đợt ký", "New signing batch")}
-        emptyTitle={L(lang, "Chưa có đợt ký số nào", "No signing batches yet")}
-        emptyHint={L(lang, "Chỉ tài liệu đã duyệt mới đưa vào đợt ký được.", "Only approved documents can be queued for signing.")}
+        addLabel={t("mer.documents.newSigningBatch")}
+        emptyTitle={t("mer.documents.noSigningBatchesYet")}
+        emptyHint={t("mer.documents.onlyApprovedDocumentsCanBeQueuedFor")}
         onRowClick={setSelected}
         rowKey={b => b.id}
         columns={[
-          { key: "provider", header: L(lang, "Nhà cung cấp", "Provider"), render: b => b.provider },
-          { key: "items", header: L(lang, "Số tài liệu", "Documents"), render: b => b.items.length },
-          { key: "status", header: L(lang, "Trạng thái", "Status"), render: b => <StatusPill status={b.status} map={SEAM_STATUS} lang={lang} /> },
-          { key: "created", header: L(lang, "Tạo lúc", "Created"), render: b => fmtTime(b.createdAt) },
+          { key: "provider", header: t("mer.documents.provider"), render: b => b.provider },
+          { key: "items", header: t("mer.documents.documents2"), render: b => b.items.length },
+          { key: "status", header: t("mer.documents.status"), render: b => <StatusPill status={b.status} map={SEAM_STATUS} /> },
+          { key: "created", header: t("mer.documents.created"), render: b => fmtTime(b.createdAt) },
         ]}
       />
       <CrudFormModal
         isOpen={createOpen}
-        title={L(lang, "Tạo đợt ký số", "New signing batch")}
-        submitLabel={L(lang, "Gửi ký", "Queue for signing")}
+        title={t("mer.documents.newSigningBatch2")}
+        submitLabel={t("mer.documents.queueForSigning")}
         onClose={() => setCreateOpen(false)}
         initialValues={{ documentId: approved[0]?.id ?? "", provider: "" }}
         fields={[
           {
-            name: "documentId", label: L(lang, "Tài liệu đã duyệt", "Approved document"),
+            name: "documentId", label: t("mer.documents.approvedDocument"),
             type: "select", required: true,
             options: approved.map(d => ({ value: d.id, label: d.title })),
-            validate: v => (v ? null : L(lang, "Chưa có tài liệu đã duyệt để ký.", "No approved document available to sign.")),
+            validate: v => (v ? null : t("mer.documents.noApprovedDocumentAvailableToSign")),
           },
-          { name: "provider", label: L(lang, "Nhà cung cấp ký số", "Signing provider") },
+          { name: "provider", label: t("mer.documents.signingProvider") },
         ]}
         onSubmit={async v => {
           await requestBulkSigning(orgId, {
             documentIds: [String(v.documentId)],
             provider: String(v.provider) || undefined,
           });
-          notifySuccess(L(lang, "Đã gửi đợt ký, đang chờ nhà cung cấp.", "Signing batch queued, awaiting provider."));
+          notifySuccess(t("mer.documents.signingBatchQueuedAwaitingProvider"));
           void loadBatches(); void load();
         }}
       />
       <DetailModal
         isOpen={!!selected}
-        title={L(lang, "Chi tiết đợt ký", "Signing batch detail")}
+        title={t("mer.documents.signingBatchDetail")}
         onClose={() => setSelected(null)}
       >
         {selected && (
           <Table responsive className="align-middle mb-0">
             <thead><tr>
-              <th>{L(lang, "Tài liệu", "Document")}</th>
-              <th>{L(lang, "Phiên bản", "Version")}</th>
-              <th>{L(lang, "Trạng thái", "Status")}</th>
+              <th>{t("mer.documents.document")}</th>
+              <th>{t("mer.documents.version")}</th>
+              <th>{t("mer.documents.status")}</th>
             </tr></thead>
             <tbody>
               {selected.items.map(i => (
                 <tr key={i.documentId}>
                   <td>{docs.find(d => d.id === i.documentId)?.title ?? i.documentId}</td>
                   <td>v{i.version}</td>
-                  <td><StatusPill status={i.status} map={SEAM_STATUS} lang={lang} /></td>
+                  <td><StatusPill status={i.status} map={SEAM_STATUS} /></td>
                 </tr>
               ))}
             </tbody>
@@ -631,55 +629,55 @@ const SigningBatchesView = () => {
 
 // ── OCR jobs ────────────────────────────────────────────────────────────────
 const OcrJobsView = () => {
-  const lang = useLang();
-  const { orgId, docs, total, workflows, error } = useDocs(lang);
+  const { t } = useTranslation();
+  const { orgId, docs, total, workflows, error } = useDocs();
   const [jobs, setJobs] = useState<OcrJob[]>([]);
   const [search, setSearch] = useState("");
   const [createOpen, setCreateOpen] = useState(false);
   const loadJobs = useCallback(async () => {
     try { setJobs(newestFirst(await listOcrJobs(orgId))); }
-    catch (e) { notifyError(e, L(lang, "Không tải được tác vụ OCR.", "Could not load OCR jobs.")); }
-  }, [orgId, lang]);
+    catch (e) { notifyError(e, t("mer.documents.couldNotLoadOcrJobs")); }
+  }, [orgId]);
   useEffect(() => { void loadJobs(); }, [loadJobs]);
-  const filtered = jobs.filter(j => matchQuery(search, j.documentType, j.imageRef, j.status));
+  const filtered = jobs.filter(j => matchesSearch(search, j.documentType, j.imageRef, j.status));
   return (
     <React.Fragment>
       <CrudToastContainer />
       <ErrorNotice error={error} />
-      <Dashboard lang={lang} docs={docs} total={total} workflows={workflows} />
+      <Dashboard docs={docs} total={total} workflows={workflows} />
       <CrudDataTable
-        title={L(lang, "Tác vụ OCR", "OCR jobs")}
+        title={t("mer.documents.ocrJobs")}
         rows={filtered}
         searchValue={search}
         onSearchChange={setSearch}
-        searchPlaceholder={L(lang, "Tìm loại tài liệu, ảnh…", "Search document type, image…")}
+        searchPlaceholder={t("mer.documents.searchDocumentTypeImage")}
         onAdd={() => setCreateOpen(true)}
-        addLabel={L(lang, "Gửi OCR", "Request OCR")}
-        emptyTitle={L(lang, "Chưa có tác vụ OCR nào", "No OCR jobs yet")}
+        addLabel={t("mer.documents.requestOcr")}
+        emptyTitle={t("mer.documents.noOcrJobsYet")}
         rowKey={j => j.id}
         columns={[
-          { key: "type", header: L(lang, "Loại tài liệu", "Document type"), render: j => j.documentType },
-          { key: "image", header: L(lang, "Ảnh tài liệu", "Document image"), render: j => j.imageRef },
-          { key: "status", header: L(lang, "Trạng thái", "Status"), render: j => <StatusPill status={j.status} map={SEAM_STATUS} lang={lang} /> },
-          { key: "created", header: L(lang, "Tạo lúc", "Created"), render: j => fmtTime(j.createdAt) },
+          { key: "type", header: t("mer.documents.documentType"), render: j => j.documentType },
+          { key: "image", header: t("mer.documents.documentImage"), render: j => j.imageRef },
+          { key: "status", header: t("mer.documents.status"), render: j => <StatusPill status={j.status} map={SEAM_STATUS} /> },
+          { key: "created", header: t("mer.documents.created"), render: j => fmtTime(j.createdAt) },
         ]}
       />
       <CrudFormModal
         isOpen={createOpen}
-        title={L(lang, "Gửi OCR tài liệu", "Request document OCR")}
-        submitLabel={L(lang, "Gửi OCR", "Request OCR")}
+        title={t("mer.documents.requestDocumentOcr")}
+        submitLabel={t("mer.documents.requestOcr")}
         onClose={() => setCreateOpen(false)}
         initialValues={{ documentType: "invoice", imageRef: "" }}
         fields={[
-          { name: "documentType", label: L(lang, "Loại tài liệu", "Document type"), required: true, col: 6 },
-          { name: "imageRef", label: L(lang, "Tham chiếu ảnh", "Image reference"), required: true, col: 6 },
+          { name: "documentType", label: t("mer.documents.documentType"), required: true, col: 6 },
+          { name: "imageRef", label: t("mer.documents.imageReference"), required: true, col: 6 },
         ]}
         onSubmit={async v => {
           await requestOcr(orgId, {
             documentType: String(v.documentType),
             imageRef: String(v.imageRef),
           });
-          notifySuccess(L(lang, "Đã gửi OCR, đang chờ nhà cung cấp.", "OCR queued, awaiting provider."));
+          notifySuccess(t("mer.documents.ocrQueuedAwaitingProvider"));
           void loadJobs();
         }}
       />
@@ -688,13 +686,13 @@ const OcrJobsView = () => {
 };
 
 const DocumentsSection = ({ section }: { section: string }) => {
-  const lang = useLang();
+  const { t } = useTranslation();
   return (
     <div className="page-content">
       <div className="container-fluid">
         <BreadCrumb
-          title={L(lang, "Tài liệu & phê duyệt", "Documents & approvals")}
-          pageTitle={L(lang, "Vận hành", "Operations")}
+          title={t("mer.documents.documentsApprovals")}
+          pageTitle={t("mer.documents.operations")}
         />
         {section === "documents" && <DocumentsView />}
         {(section === "approvals" || section === "approval-inbox") && <ApprovalsView />}

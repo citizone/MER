@@ -49,9 +49,16 @@ import {
   type WebhookDelivery,
   type WebhookSubscription,
 } from "@/lib/mer/automation";
+import { useTranslation } from "react-i18next";
+import i18n from "@/components/Common/data/i18n";
+// Module-level labels/configs cannot call hooks; they resolve through the
+// same i18next instance (keySeparator: false). Components shadow this with
+// useTranslation() so they re-render on language change.
+const t = (key: string, options?: Record<string, unknown>): string =>
+  i18n.t(key, options as never) as unknown as string;
 
 // ─────────────────────────────────────────────────────────────────────────────
-// automation-api admin screens (frontend Phase 6 — FE-15, hệ thống).
+// automation-api admin screens (frontend Phase 6 — FE-15, system).
 // Submenus: api-keys / webhooks / rules / webhook-deliveries /
 // events / executions. Boundaries stated in the UI: only the key
 // hash is stored (the plain key shows once), and webhook delivery
@@ -60,6 +67,7 @@ import {
 // ─────────────────────────────────────────────────────────────────────────────
 
 const ApiKeysView = () => {
+  const { t } = useTranslation();
   const orgId = useOrgId(automationOrgId);
   const [page, setPage] = useState<PageResult<ApiKey> | null>(null);
   const [pageNum, setPageNum] = useState(1);
@@ -76,7 +84,7 @@ const ApiKeysView = () => {
     try {
       setPage(await listApiKeys(orgId, pageNum, 20));
     } catch (e) {
-      setError(errText(e, "Không tải được danh sách API key."));
+      setError(errText(e, t("mer.automation.couldNotLoadTheApiKeyList")));
     }
   }, [orgId, pageNum]);
 
@@ -95,10 +103,10 @@ const ApiKeysView = () => {
         rateLimitPerMinute: Number(form.rateLimitPerMinute) || 60,
       });
       setPlainKey(created.plainKey ?? created.apiKey ?? null);
-      setSuccess("Đã tạo API key. Khoá thuần chỉ hiển thị một lần — hãy lưu ngay.");
+      setSuccess(t("mer.automation.apiKeyCreatedThePlainKeyIs"));
       await load();
     } catch (e) {
-      setError(errText(e, "Không tạo được API key."));
+      setError(errText(e, t("mer.automation.couldNotCreateTheApiKey")));
     } finally {
       setBusy(false);
     }
@@ -111,36 +119,36 @@ const ApiKeysView = () => {
       {plainKey && (
         <Card className="border border-warning">
           <CardBody>
-            <h6 className="mb-2">Khoá thuần (chỉ hiển thị một lần)</h6>
+            <h6 className="mb-2">{t("mer.automation.plainKeyShownOnlyOnce")}</h6>
             <code className="text-break">{plainKey}</code>
           </CardBody>
         </Card>
       )}
       <Card>
         <CardBody>
-          <h5 className="card-title mb-3">Tạo API key</h5>
+          <h5 className="card-title mb-3">{t("mer.automation.createApiKey")}</h5>
           <Row>
             <Col md={4}>
               <FormGroup>
-                <Label>Tên key</Label>
+                <Label>{t("mer.automation.keyName")}</Label>
                 <Input value={form.name} onChange={e => setForm({ ...form, name: e.target.value })} />
               </FormGroup>
             </Col>
             <Col md={5}>
               <FormGroup>
-                <Label>Scopes (cách nhau dấu phẩy)</Label>
+                <Label>{t("mer.automation.scopesCommaSeparated")}</Label>
                 <Input value={form.scopes} onChange={e => setForm({ ...form, scopes: e.target.value })} placeholder="pos-sales.read, catalog-inventory.read" />
               </FormGroup>
             </Col>
             <Col md={3}>
               <FormGroup>
-                <Label>Giới hạn (lượt/phút)</Label>
+                <Label>{t("mer.automation.limitCallsMinute")}</Label>
                 <Input type="number" value={form.rateLimitPerMinute} onChange={e => setForm({ ...form, rateLimitPerMinute: e.target.value })} />
               </FormGroup>
             </Col>
           </Row>
           <Button color="primary" disabled={busy || !form.name} onClick={() => void create()}>
-            {busy ? <Spinner size="sm" /> : "Tạo key"}
+            {busy ? <Spinner size="sm" /> : t("mer.automation.createKey")}
           </Button>
         </CardBody>
       </Card>
@@ -150,12 +158,12 @@ const ApiKeysView = () => {
           <Table hover responsive className="align-middle mb-0">
             <thead>
               <tr>
-                <th>Tên</th>
+                <th>{t("mer.automation.name")}</th>
                 <th>Prefix</th>
                 <th>Scopes</th>
-                <th>Giới hạn</th>
-                <th>Trạng thái</th>
-                <th>Dùng lần cuối</th>
+                <th>{t("mer.automation.limit")}</th>
+                <th>{t("mer.automation.status")}</th>
+                <th>{t("mer.automation.lastUsed")}</th>
                 <th></th>
               </tr>
             </thead>
@@ -167,10 +175,10 @@ const ApiKeysView = () => {
                     <code>{k.prefix}</code>
                   </td>
                   <td className="fs-12">{k.scopes.join(" · ")}</td>
-                  <td>{k.rateLimitPerMinute}/phút</td>
+                  <td>{k.rateLimitPerMinute}{t("mer.automation.minute")}</td>
                   <td>
                     <Badge color={k.status === "active" ? "success" : "dark"}>
-                      {k.status === "active" ? "Đang dùng" : "Đã thu hồi"}
+                      {k.status === "active" ? t("mer.automation.inUse") : t("mer.automation.revoked")}
                     </Badge>
                   </td>
                   <td className="fs-13">{fmtTime(k.lastUsedAt)}</td>
@@ -184,15 +192,16 @@ const ApiKeysView = () => {
                           void (async () => {
                             try {
                               await revokeApiKey(orgId, k.id);
-                              setSuccess("Đã thu hồi API key.");
+                              setSuccess(t("mer.automation.apiKeyRevoked"));
                               await load();
                             } catch (e) {
-                              setError(errText(e, "Không thu hồi được key."));
+                              setError(errText(e, t("mer.automation.couldNotRevokeTheKey")));
                             }
                           })()
                         }
                       >
-                        Thu hồi
+                        
+                        {t("mer.automation.revoke")}
                       </Button>
                     )}
                   </td>
@@ -202,7 +211,7 @@ const ApiKeysView = () => {
           </Table>
           <Pager page={page} onChange={setPageNum} />
           <hr />
-          <h6>Kiểm tra một khoá</h6>
+          <h6>{t("mer.automation.checkAKey")}</h6>
           <div className="d-flex gap-2">
             <Input value={verifyValue} onChange={e => setVerifyValue(e.target.value)} placeholder="mer_live_…" />
             <Button
@@ -214,12 +223,13 @@ const ApiKeysView = () => {
                     const r = await verifyApiKey(orgId, verifyValue);
                     setVerifyResult(JSON.stringify(r));
                   } catch (e) {
-                    setError(errText(e, "Không kiểm tra được khoá."));
+                    setError(errText(e, t("mer.automation.couldNotCheckTheKey")));
                   }
                 })()
               }
             >
-              Kiểm tra
+              
+              {t("mer.automation.validate")}
             </Button>
           </div>
           {verifyResult && <p className="fs-13 mt-2 mb-0">{verifyResult}</p>}
@@ -230,6 +240,7 @@ const ApiKeysView = () => {
 };
 
 const WebhooksView = () => {
+  const { t } = useTranslation();
   const orgId = useOrgId(automationOrgId);
   const [page, setPage] = useState<PageResult<WebhookSubscription> | null>(null);
   const [pageNum, setPageNum] = useState(1);
@@ -244,7 +255,7 @@ const WebhooksView = () => {
     try {
       setPage(await listWebhooks(orgId, pageNum, 20));
     } catch (e) {
-      setError(errText(e, "Không tải được danh sách webhook."));
+      setError(errText(e, t("mer.automation.couldNotLoadTheWebhookList")));
     }
   }, [orgId, pageNum]);
 
@@ -262,11 +273,11 @@ const WebhooksView = () => {
         eventTypes: form.eventTypes.split(",").map(s => s.trim()).filter(Boolean),
         secret: form.secret,
       });
-      setSuccess("Đã tạo webhook. Bí mật ký chỉ lưu dạng băm SHA-256.");
+      setSuccess(t("mer.automation.webhookCreatedTheSigningSecretIsStored"));
       setForm({ url: "", eventTypes: "", secret: "" });
       await load();
     } catch (e) {
-      setError(errText(e, "Không tạo được webhook."));
+      setError(errText(e, t("mer.automation.couldNotCreateTheWebhook")));
     } finally {
       setBusy(false);
     }
@@ -278,29 +289,29 @@ const WebhooksView = () => {
       <SuccessNotice message={success} />
       <Card>
         <CardBody>
-          <h5 className="card-title mb-3">Đăng ký webhook</h5>
+          <h5 className="card-title mb-3">{t("mer.automation.registerWebhook")}</h5>
           <Row>
             <Col md={5}>
               <FormGroup>
-                <Label>URL nhận</Label>
+                <Label>{t("mer.automation.receivingUrl")}</Label>
                 <Input value={form.url} onChange={e => setForm({ ...form, url: e.target.value })} placeholder="https://…" />
               </FormGroup>
             </Col>
             <Col md={4}>
               <FormGroup>
-                <Label>Loại sự kiện (dấu phẩy; * = tất cả)</Label>
+                <Label>{t("mer.automation.eventTypesCommaSeparatedAll")}</Label>
                 <Input value={form.eventTypes} onChange={e => setForm({ ...form, eventTypes: e.target.value })} />
               </FormGroup>
             </Col>
             <Col md={3}>
               <FormGroup>
-                <Label>Bí mật ký</Label>
+                <Label>{t("mer.automation.signingSecret")}</Label>
                 <Input type="password" value={form.secret} onChange={e => setForm({ ...form, secret: e.target.value })} />
               </FormGroup>
             </Col>
           </Row>
           <Button color="primary" disabled={busy || !form.url || !form.eventTypes || !form.secret} onClick={() => void create()}>
-            {busy ? <Spinner size="sm" /> : "Tạo webhook"}
+            {busy ? <Spinner size="sm" /> : t("mer.automation.createWebhook")}
           </Button>
         </CardBody>
       </Card>
@@ -311,8 +322,8 @@ const WebhooksView = () => {
             <thead>
               <tr>
                 <th>URL</th>
-                <th>Sự kiện</th>
-                <th>Trạng thái</th>
+                <th>{t("mer.automation.events")}</th>
+                <th>{t("mer.automation.status")}</th>
                 <th></th>
               </tr>
             </thead>
@@ -323,7 +334,7 @@ const WebhooksView = () => {
                   <td className="fs-12">{w.eventTypes.join(" · ")}</td>
                   <td>
                     <Badge color={w.status === "active" ? "success" : "warning"}>
-                      {w.status === "active" ? "Đang bật" : "Tạm dừng"}
+                      {w.status === "active" ? t("mer.automation.enabled") : t("mer.automation.paused")}
                     </Badge>
                   </td>
                   <td className="text-nowrap">
@@ -332,11 +343,12 @@ const WebhooksView = () => {
                       color="light"
                       onClick={() =>
                         void getWebhook(orgId, w.id).then(setSelected).catch(e =>
-                          setError(errText(e, "Không tải được webhook."))
+                          setError(errText(e, t("mer.automation.couldNotLoadTheWebhook")))
                         )
                       }
                     >
-                      Chi tiết
+                      
+                      {t("mer.automation.details")}
                     </Button>{" "}
                     <Button
                       size="sm"
@@ -347,12 +359,12 @@ const WebhooksView = () => {
                             await setWebhookPaused(orgId, w.id, w.status === "active");
                             await load();
                           } catch (e) {
-                            setError(errText(e, "Không đổi được trạng thái."));
+                            setError(errText(e, t("mer.automation.couldNotChangeTheStatus")));
                           }
                         })()
                       }
                     >
-                      {w.status === "active" ? "Tạm dừng" : "Bật lại"}
+                      {w.status === "active" ? t("mer.automation.paused") : t("mer.automation.reEnable")}
                     </Button>
                   </td>
                 </tr>
@@ -362,7 +374,8 @@ const WebhooksView = () => {
           <Pager page={page} onChange={setPageNum} />
           {selected && (
             <p className="fs-13 mt-3 mb-0">
-              Đang chọn: <strong>{selected.url}</strong> · băm bí mật {selected.secretHash} · tạo {fmtTime(selected.createdAt)}
+              
+              {t("mer.automation.selected")} <strong>{selected.url}</strong>  {t("mer.automation.secretHash")} {selected.secretHash}  {t("mer.automation.created")} {fmtTime(selected.createdAt)}
             </p>
           )}
         </CardBody>
@@ -372,6 +385,7 @@ const WebhooksView = () => {
 };
 
 const RulesView = () => {
+  const { t } = useTranslation();
   const orgId = useOrgId(automationOrgId);
   const [page, setPage] = useState<PageResult<AutomationRule> | null>(null);
   const [pageNum, setPageNum] = useState(1);
@@ -394,7 +408,7 @@ const RulesView = () => {
     try {
       setPage(await listRules(orgId, pageNum, 20));
     } catch (e) {
-      setError(errText(e, "Không tải được danh sách luật."));
+      setError(errText(e, t("mer.automation.couldNotLoadTheRuleList")));
     }
   }, [orgId, pageNum]);
 
@@ -417,10 +431,10 @@ const RulesView = () => {
         },
         action: { type: form.actionType, message: form.message || undefined },
       });
-      setSuccess("Đã tạo luật tự động hoá.");
+      setSuccess(t("mer.automation.automationRuleCreated"));
       await load();
     } catch (e) {
-      setError(errText(e, "Không tạo được luật."));
+      setError(errText(e, t("mer.automation.couldNotCreateTheRule")));
     } finally {
       setBusy(false);
     }
@@ -432,29 +446,29 @@ const RulesView = () => {
       <SuccessNotice message={success} />
       <Card>
         <CardBody>
-          <h5 className="card-title mb-3">Tạo luật tự động hoá</h5>
+          <h5 className="card-title mb-3">{t("mer.automation.createAutomationRule")}</h5>
           <Row>
             <Col md={3}>
               <FormGroup>
-                <Label>Tên luật</Label>
+                <Label>{t("mer.automation.ruleName")}</Label>
                 <Input value={form.name} onChange={e => setForm({ ...form, name: e.target.value })} />
               </FormGroup>
             </Col>
             <Col md={3}>
               <FormGroup>
-                <Label>Sự kiện kích hoạt</Label>
+                <Label>{t("mer.automation.triggerEvent")}</Label>
                 <Input value={form.triggerEventType} onChange={e => setForm({ ...form, triggerEventType: e.target.value })} />
               </FormGroup>
             </Col>
             <Col md={2}>
               <FormGroup>
-                <Label>Trường điều kiện</Label>
+                <Label>{t("mer.automation.conditionField")}</Label>
                 <Input value={form.field} onChange={e => setForm({ ...form, field: e.target.value })} />
               </FormGroup>
             </Col>
             <Col md={2}>
               <FormGroup>
-                <Label>Toán tử</Label>
+                <Label>{t("mer.automation.operator")}</Label>
                 <Input type="select" value={form.operator} onChange={e => setForm({ ...form, operator: e.target.value as RuleConditionOperator })}>
                   {["eq", "neq", "gt", "gte", "lt", "lte", "contains"].map(op => (
                     <option key={op} value={op}>
@@ -466,7 +480,7 @@ const RulesView = () => {
             </Col>
             <Col md={2}>
               <FormGroup>
-                <Label>Giá trị</Label>
+                <Label>{t("mer.automation.value")}</Label>
                 <Input value={form.value} onChange={e => setForm({ ...form, value: e.target.value })} />
               </FormGroup>
             </Col>
@@ -474,37 +488,37 @@ const RulesView = () => {
           <Row>
             <Col md={3}>
               <FormGroup>
-                <Label>Hành động</Label>
+                <Label>{t("mer.automation.action")}</Label>
                 <Input type="select" value={form.actionType} onChange={e => setForm({ ...form, actionType: e.target.value as RuleActionType })}>
-                  <option value="notification">Tạo thông báo</option>
-                  <option value="create-task">Tạo việc (dự án)</option>
-                  <option value="action-log">Ghi nhật ký hành động</option>
+                  <option value="notification">{t("mer.automation.createNotification")}</option>
+                  <option value="create-task">{t("mer.automation.createTaskProject")}</option>
+                  <option value="action-log">{t("mer.automation.logAction")}</option>
                 </Input>
               </FormGroup>
             </Col>
             <Col md={9}>
               <FormGroup>
-                <Label>Mẫu thông điệp / tiêu đề việc</Label>
+                <Label>{t("mer.automation.messageTemplateTaskTitle")}</Label>
                 <Input value={form.message} onChange={e => setForm({ ...form, message: e.target.value })} />
               </FormGroup>
             </Col>
           </Row>
           <Button color="primary" disabled={busy || !form.name} onClick={() => void create()}>
-            {busy ? <Spinner size="sm" /> : "Tạo luật"}
+            {busy ? <Spinner size="sm" /> : t("mer.automation.createRule")}
           </Button>
         </CardBody>
       </Card>
       <Card>
         <CardBody>
-          <h5 className="card-title mb-3">Luật tự động hoá</h5>
+          <h5 className="card-title mb-3">{t("mer.automation.automationRules")}</h5>
           <Table hover responsive className="align-middle mb-0">
             <thead>
               <tr>
-                <th>Tên</th>
-                <th>Kích hoạt</th>
-                <th>Điều kiện</th>
-                <th>Hành động</th>
-                <th>Trạng thái</th>
+                <th>{t("mer.automation.name")}</th>
+                <th>{t("mer.automation.activate")}</th>
+                <th>{t("mer.automation.condition")}</th>
+                <th>{t("mer.automation.action")}</th>
+                <th>{t("mer.automation.status")}</th>
                 <th></th>
               </tr>
             </thead>
@@ -521,7 +535,7 @@ const RulesView = () => {
                   <td>{r.action.type}</td>
                   <td>
                     <Badge color={r.status === "active" ? "success" : "warning"}>
-                      {r.status === "active" ? "Đang bật" : "Tạm dừng"}
+                      {r.status === "active" ? t("mer.automation.enabled") : t("mer.automation.paused")}
                     </Badge>
                   </td>
                   <td className="text-nowrap">
@@ -530,11 +544,12 @@ const RulesView = () => {
                       color="light"
                       onClick={() =>
                         void getRule(orgId, r.id).then(setSelected).catch(e =>
-                          setError(errText(e, "Không tải được luật."))
+                          setError(errText(e, t("mer.automation.couldNotLoadTheRule")))
                         )
                       }
                     >
-                      Chi tiết
+                      
+                      {t("mer.automation.details")}
                     </Button>{" "}
                     <Button
                       size="sm"
@@ -545,12 +560,12 @@ const RulesView = () => {
                             await setRulePaused(orgId, r.id, r.status === "active");
                             await load();
                           } catch (e) {
-                            setError(errText(e, "Không đổi được trạng thái."));
+                            setError(errText(e, t("mer.automation.couldNotChangeTheStatus")));
                           }
                         })()
                       }
                     >
-                      {r.status === "active" ? "Tạm dừng" : "Bật lại"}
+                      {r.status === "active" ? t("mer.automation.paused") : t("mer.automation.reEnable")}
                     </Button>
                   </td>
                 </tr>
@@ -560,7 +575,8 @@ const RulesView = () => {
           <Pager page={page} onChange={setPageNum} />
           {selected && (
             <p className="fs-13 mt-3 mb-0">
-              Đang chọn: <strong>{selected.name}</strong> — một luật không bao giờ chạy hai lần cho cùng một sự kiện.
+              
+              {t("mer.automation.selected")} <strong>{selected.name}</strong>  {t("mer.automation.aRuleNeverRunsTwiceForThe")}
             </p>
           )}
         </CardBody>
@@ -570,6 +586,7 @@ const RulesView = () => {
 };
 
 const DeliveriesView = () => {
+  const { t } = useTranslation();
   const orgId = useOrgId(automationOrgId);
   const [page, setPage] = useState<PageResult<WebhookDelivery> | null>(null);
   const [pageNum, setPageNum] = useState(1);
@@ -579,7 +596,7 @@ const DeliveriesView = () => {
     if (!orgId) return;
     listWebhookDeliveries(orgId, pageNum, 20)
       .then(setPage)
-      .catch(e => setError(errText(e, "Không tải được lượt gửi webhook.")));
+      .catch(e => setError(errText(e, t("mer.automation.couldNotLoadWebhookDeliveries"))));
   }, [orgId, pageNum]);
 
   return (
@@ -587,15 +604,15 @@ const DeliveriesView = () => {
       <ErrorNotice error={error} />
       <Card>
         <CardBody>
-          <h5 className="card-title mb-3">Lượt gửi webhook</h5>
+          <h5 className="card-title mb-3">{t("mer.automation.webhookDeliveries")}</h5>
           <Table hover responsive className="align-middle mb-0">
             <thead>
               <tr>
-                <th>Thời gian</th>
-                <th>Sự kiện</th>
-                <th>Kết quả</th>
-                <th>Số lần thử</th>
-                <th>Mã HTTP (mô phỏng)</th>
+                <th>{t("mer.automation.time")}</th>
+                <th>{t("mer.automation.events")}</th>
+                <th>{t("mer.automation.result")}</th>
+                <th>{t("mer.automation.attempts")}</th>
+                <th>{t("mer.automation.httpCodeSimulated")}</th>
               </tr>
             </thead>
             <tbody>
@@ -605,7 +622,7 @@ const DeliveriesView = () => {
                   <td className="fs-12">{d.eventType}</td>
                   <td>
                     <Badge color={d.status === "succeeded" ? "success" : "danger"}>
-                      {d.status === "succeeded" ? "Thành công" : "Thất bại"}
+                      {d.status === "succeeded" ? t("mer.automation.succeeded") : t("mer.automation.failed")}
                     </Badge>
                     {d.error && <div className="fs-12 text-danger">{d.error}</div>}
                   </td>
@@ -617,8 +634,8 @@ const DeliveriesView = () => {
           </Table>
           <Pager page={page} onChange={setPageNum} />
           <p className="text-muted fs-13 mt-3 mb-0">
-            Việc gửi webhook hiện là bản ghi mô phỏng (module không thực hiện HTTP ra ngoài thật) — sổ lượt gửi này là
-            hợp đồng mà một dispatcher thật sẽ điền vào.
+            
+            {t("mer.automation.webhookDeliveryIsCurrentlyASimulatedRecord")}
           </p>
         </CardBody>
       </Card>
@@ -627,6 +644,7 @@ const DeliveriesView = () => {
 };
 
 const EventsView = () => {
+  const { t } = useTranslation();
   const orgId = useOrgId(automationOrgId);
   const [type, setType] = useState("pos.order.completed");
   const [payload, setPayload] = useState('{\n  "total": 52000000\n}');
@@ -641,9 +659,9 @@ const EventsView = () => {
     try {
       const parsed = JSON.parse(payload);
       const r = await handleEvent(orgId, { type, payload: parsed });
-      setResult(`Đã xử lý sự kiện: ${JSON.stringify(r)}`);
+      setResult(t("mer.automation.eventProcessedValue", { v0: JSON.stringify(r) }));
     } catch (e) {
-      setError(errText(e, "Không xử lý được sự kiện (kiểm tra JSON payload)."));
+      setError(errText(e, t("mer.automation.couldNotProcessTheEventCheckThe")));
     } finally {
       setBusy(false);
     }
@@ -655,9 +673,9 @@ const EventsView = () => {
       <SuccessNotice message={result} />
       <Card>
         <CardBody>
-          <h5 className="card-title mb-3">Đưa sự kiện vào bộ máy tự động hoá</h5>
+          <h5 className="card-title mb-3">{t("mer.automation.feedAnEventIntoTheAutomationEngine")}</h5>
           <FormGroup>
-            <Label>Loại sự kiện</Label>
+            <Label>{t("mer.automation.eventType")}</Label>
             <Input value={type} onChange={e => setType(e.target.value)} />
           </FormGroup>
           <FormGroup>
@@ -665,10 +683,11 @@ const EventsView = () => {
             <Input type="textarea" rows={6} value={payload} onChange={e => setPayload(e.target.value)} />
           </FormGroup>
           <Button color="primary" disabled={busy || !type} onClick={() => void submit()}>
-            {busy ? <Spinner size="sm" /> : "Xử lý sự kiện"}
+            {busy ? <Spinner size="sm" /> : t("mer.automation.processEvent")}
           </Button>
           <p className="text-muted fs-13 mt-3 mb-0">
-            Sự kiện khớp sẽ chạy các luật đang bật và phát sinh lượt gửi webhook (mô phỏng) — xem kết quả ở mục Lượt thực thi.
+            
+            {t("mer.automation.matchingEventsRunTheEnabledRulesAnd")}
           </p>
         </CardBody>
       </Card>
@@ -677,6 +696,7 @@ const EventsView = () => {
 };
 
 const ExecutionsView = () => {
+  const { t } = useTranslation();
   const orgId = useOrgId(automationOrgId);
   const [page, setPage] = useState<PageResult<RuleExecution> | null>(null);
   const [pageNum, setPageNum] = useState(1);
@@ -686,7 +706,7 @@ const ExecutionsView = () => {
     if (!orgId) return;
     listExecutions(orgId, pageNum, 20)
       .then(setPage)
-      .catch(e => setError(errText(e, "Không tải được lượt thực thi.")));
+      .catch(e => setError(errText(e, t("mer.automation.couldNotLoadExecutions"))));
   }, [orgId, pageNum]);
 
   return (
@@ -694,15 +714,15 @@ const ExecutionsView = () => {
       <ErrorNotice error={error} />
       <Card>
         <CardBody>
-          <h5 className="card-title mb-3">Lượt thực thi luật</h5>
+          <h5 className="card-title mb-3">{t("mer.automation.ruleExecutions")}</h5>
           <Table hover responsive className="align-middle mb-0">
             <thead>
               <tr>
-                <th>Thời gian</th>
-                <th>Sự kiện</th>
-                <th>Hành động</th>
-                <th>Kết quả</th>
-                <th>Chi tiết</th>
+                <th>{t("mer.automation.time")}</th>
+                <th>{t("mer.automation.events")}</th>
+                <th>{t("mer.automation.action")}</th>
+                <th>{t("mer.automation.result")}</th>
+                <th>{t("mer.automation.details")}</th>
               </tr>
             </thead>
             <tbody>
@@ -737,20 +757,21 @@ const ExecutionsView = () => {
 };
 
 const AutomationSection = ({ section }: { section: string }) => {
+  const { t } = useTranslation();
   const titles: Record<string, string> = {
     "api-keys": "API keys",
     webhooks: "Webhooks",
-    rules: "Luật tự động hoá",
-    "webhook-deliveries": "Lượt gửi webhook",
-    events: "Sự kiện",
-    executions: "Lượt thực thi",
+    rules: t("mer.automation.automationRules"),
+    "webhook-deliveries": t("mer.automation.webhookDeliveries"),
+    events: t("mer.automation.events"),
+    executions: t("mer.automation.executions"),
   };
   return (
     <div className="page-content">
       <div className="container-fluid">
         <BreadCrumb
-          title={titles[section] ?? "Tự động hoá & API"}
-          pageTitle="Hệ thống · Tự động hoá"
+          title={titles[section] ?? t("mer.automation.automationApi")}
+          pageTitle={t("mer.automation.systemAutomation")}
         />
         {section === "api-keys" && <ApiKeysView />}
         {section === "webhooks" && <WebhooksView />}

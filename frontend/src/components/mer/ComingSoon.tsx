@@ -2,17 +2,13 @@
 
 import React from "react";
 import { Card, CardBody, Col, Row } from "reactstrap";
+import { useTranslation } from "react-i18next";
 
 // Shared placeholder screen for MER areas whose detailed screens are
 // scheduled in FE-05..FE-15 (FE-02). Every sidebar entry that is not built
 // yet routes to a /mer/<section> page rendering this component.
-const ComingSoon = ({
-  title,
-  section,
-}: {
-  title: string;
-  section: string;
-}) => {
+const ComingSoon = ({ title, section }: { title: string; section: string }) => {
+  const { t } = useTranslation();
   return (
     <React.Fragment>
       <Row>
@@ -27,16 +23,10 @@ const ComingSoon = ({
                 height={72}
                 className="mb-3"
               />
-              <h4 className="mb-2">{title}</h4>
-              <p className="text-muted mb-1">
-                Màn hình đang được phát triển.
-              </p>
+              <h4 className="mb-2">{title.startsWith("mer.") ? t(title) : title}</h4>
+              <p className="text-muted mb-1">{t("mer.shared.comingSoon")}</p>
               <p className="text-muted mb-0">
-                API tương ứng đã sẵn sàng tại{" "}
-                <code>
-                  /api/v1 — khu vực “{section}” sẽ được kết nối trong các thẻ
-                  FEA của module Frontend Admin.
-                </code>
+                {t("mer.shared.comingSoonDetail", { section })}
               </p>
             </CardBody>
           </Card>

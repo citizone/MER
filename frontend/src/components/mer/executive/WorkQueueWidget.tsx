@@ -3,6 +3,7 @@
 import React, { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { Badge, Button, Card, CardBody, Spinner } from "reactstrap";
+import { useTranslation } from "react-i18next";
 import { errText, fmtTime } from "@/components/mer/shared";
 import {
   decideApproval,
@@ -47,14 +48,15 @@ const SEVERITY_RANK: Record<string, number> = {
 
 function toQueue(
   approvals: ApprovalInboxItem[],
-  actionItems: ActionItem[]
+  actionItems: ActionItem[],
+  t: (key: string, options?: Record<string, string | number>) => string
 ): QueueItem[] {
   const items: QueueItem[] = approvals.map(a => ({
     key: `approval:${a.workflowId}`,
     title: a.documentTitle,
-    sublabel: `Phê duyệt · bước ${a.currentStep}/${a.stepCount}`,
+    sublabel: t("mer.executive.approvalStep", { v0: a.currentStep, v1: a.stepCount }),
     href: a.deeplink || "/modules/executive-workspace/approvals",
-    badge: "Chờ duyệt",
+    badge: t("mer.executive.pendingApproval"),
     badgeColor: "warning",
     rank: 1,
     createdAt: 0,
@@ -70,7 +72,7 @@ function toQueue(
       title: item.title,
       sublabel: item.createdAt ? fmtTime(item.createdAt) : undefined,
       href: item.deeplink || "/modules/executive-workspace/action-items",
-      badge: item.kind === "approval" ? "Chờ duyệt" : "Cảnh báo",
+      badge: item.kind === "approval" ? t("mer.executive.pendingApproval") : t("mer.executive.alert"),
       badgeColor:
         item.severity === "critical"
           ? "danger"
@@ -88,6 +90,7 @@ function toQueue(
 }
 
 export default function WorkQueueWidget() {
+  const { t } = useTranslation();
   const [visible] = useState(() =>
     canAccessAny(
       ["executive.read", "executive.act"],
@@ -106,7 +109,7 @@ export default function WorkQueueWidget() {
       listActionItems(orgId),
     ]);
     if (approvals.status === "rejected" && actionItems.status === "rejected") {
-      setError(errText(approvals.reason, "Không tải được hàng đợi việc."));
+      setError(errText(approvals.reason, t("mer.executive.couldNotLoadWorkQueue")));
       setItems([]);
       return;
     }
@@ -114,10 +117,11 @@ export default function WorkQueueWidget() {
     setItems(
       toQueue(
         approvals.status === "fulfilled" ? approvals.value : [],
-        actionItems.status === "fulfilled" ? actionItems.value : []
+        actionItems.status === "fulfilled" ? actionItems.value : [],
+        t
       )
     );
-  }, [visible, orgId]);
+  }, [visible, orgId, t]);
 
   useEffect(() => {
     load();
@@ -132,7 +136,7 @@ export default function WorkQueueWidget() {
       await decideApproval(orgId, item.workflowId, { decision });
       setItems(prev => (prev ?? []).filter(i => i.key !== item.key));
     } catch (e) {
-      setError(errText(e, "Không xử lý được phê duyệt này."));
+      setError(errText(e, t("mer.executive.couldNotProcessApproval")));
     } finally {
       setBusyKey(null);
     }
@@ -142,24 +146,23 @@ export default function WorkQueueWidget() {
     <Card className="mb-3">
       <CardBody>
         <div className="d-flex align-items-center justify-content-between mb-3">
-          <h5 className="card-title mb-0">Hàng đợi việc của tôi</h5>
+          <h5 className="card-title mb-0">{t("mer.executive.myWorkQueue")}</h5>
           <Link
             href="/modules/executive-workspace/action-items"
             className="btn btn-sm btn-light"
           >
-            Xem tất cả
+            {t("mer.executive.viewAll")}
           </Link>
         </div>
         {items === null && !error && (
           <div className="d-flex align-items-center gap-2 text-muted fs-13">
-            <Spinner size="sm" /> Đang tải việc cần xử lý…
+            <Spinner size="sm" /> {t("mer.executive.loadingWork")}
           </div>
         )}
         {error && <p className="text-danger fs-13 mb-2">{error}</p>}
         {items !== null && items.length === 0 && !error && (
           <p className="text-muted fs-13 mb-0">
-            Không có việc nào đang chờ. Mọi phê duyệt và cảnh báo đã được xử
-            lý.
+            {t("mer.executive.noPendingWork")}
           </p>
         )}
         {(items ?? []).map(item => (
@@ -187,7 +190,7 @@ export default function WorkQueueWidget() {
                   disabled={busyKey === item.key}
                   onClick={() => decide(item, "approved")}
                 >
-                  Duyệt
+                  {t("mer.executive.approve")}
                 </Button>
                 <Button
                   size="sm"
@@ -196,7 +199,7 @@ export default function WorkQueueWidget() {
                   disabled={busyKey === item.key}
                   onClick={() => decide(item, "rejected")}
                 >
-                  Từ chối
+                  {t("mer.executive.reject")}
                 </Button>
               </div>
             )}

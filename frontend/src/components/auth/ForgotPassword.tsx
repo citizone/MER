@@ -3,7 +3,8 @@ import React, { useState } from "react";
 import Link from "next/link";
 import { Alert, Button, Form, Input, Label } from "reactstrap";
 import { requestPasswordReset } from "@/lib/mer/auth";
-import { MerApiError } from "@/lib/mer/api";
+import { userFacingErrorText } from "@/lib/mer/api";
+import { useTranslation } from "react-i18next";
 
 // MER forgot password on the Velzon cover pass-reset view
 // (template_admin authinner/pass-reset/cover): title block, mail-send
@@ -13,6 +14,7 @@ import { MerApiError } from "@/lib/mer/api";
 // below is deliberately the same in both cases — it never confirms
 // that an account was found.
 const ForgotPassword = () => {
+  const { t } = useTranslation();
   const [email, setEmail] = useState("");
   const [submitting, setSubmitting] = useState(false);
   const [submitted, setSubmitted] = useState(false);
@@ -28,11 +30,7 @@ const ForgotPassword = () => {
     } catch (err) {
       // A uniform 2xx is expected for every well-formed request; only
       // infrastructure/config failures surface here.
-      setError(
-        err instanceof MerApiError
-          ? err.message
-          : "Không gửi được yêu cầu. Vui lòng thử lại sau."
-      );
+      setError(userFacingErrorText(err, t("mer.auth.forgotSendFailed")));
     } finally {
       setSubmitting(false);
     }
@@ -41,8 +39,8 @@ const ForgotPassword = () => {
   return (
     <React.Fragment>
       <div>
-        <h5 className="text-primary">Quên mật khẩu?</h5>
-        <p className="text-muted">Đặt lại mật khẩu với MER</p>
+        <h5 className="text-primary">{t("mer.auth.forgotTitle")}</h5>
+        <p className="text-muted">{t("mer.auth.forgotSubtitle")}</p>
       </div>
 
       <div className="mt-2 text-center">
@@ -53,13 +51,11 @@ const ForgotPassword = () => {
         {submitted ? (
           <React.Fragment>
             <Alert color="success" className="py-2">
-              Nếu email <strong>{email}</strong> có tài khoản đang hoạt động,
-              liên kết đặt lại mật khẩu đã được gửi tới hộp thư của bạn. Liên
-              kết có hiệu lực trong 60 phút — vui lòng kiểm tra cả thư mục spam.
+              {t("mer.auth.forgotSent", { email })}
             </Alert>
             <div className="mt-4">
               <Link href="/login" className="btn btn-primary w-100">
-                Quay lại đăng nhập
+                {t("mer.auth.backToLogin")}
               </Link>
             </div>
           </React.Fragment>
@@ -69,8 +65,7 @@ const ForgotPassword = () => {
               className="border-0 alert-warning text-center mb-2 mx-2"
               role="alert"
             >
-              Nhập email của bạn và hướng dẫn đặt lại mật khẩu sẽ được gửi tới
-              bạn!
+              {t("mer.auth.forgotHint")}
             </Alert>
             {error ? (
               <Alert color="danger" className="py-2">
@@ -81,14 +76,14 @@ const ForgotPassword = () => {
               <Form onSubmit={handleSubmit}>
                 <div className="mb-4">
                   <Label className="form-label" htmlFor="email">
-                    Email
+                    {t("mer.common.email")}
                   </Label>
                   <Input
                     type="email"
                     className="form-control"
                     id="email"
                     name="email"
-                    placeholder="Nhập địa chỉ email"
+                    placeholder={t("mer.common.enterEmail")}
                     value={email}
                     onChange={e => setEmail(e.target.value)}
                     required
@@ -102,7 +97,9 @@ const ForgotPassword = () => {
                     type="submit"
                     disabled={submitting}
                   >
-                    {submitting ? "Đang gửi…" : "Gửi liên kết đặt lại mật khẩu"}
+                    {submitting
+                      ? t("mer.auth.sending")
+                      : t("mer.auth.sendResetLink")}
                   </Button>
                 </div>
               </Form>
@@ -112,12 +109,12 @@ const ForgotPassword = () => {
 
         <div className="mt-5 text-center">
           <p className="mb-0">
-            Khoan, tôi nhớ mật khẩu rồi...{" "}
+            {t("mer.auth.rememberedPassword")}{" "}
             <Link
               href="/login"
               className="fw-semibold text-primary text-decoration-underline"
             >
-              Đăng nhập
+              {t("mer.common.login")}
             </Link>
           </p>
         </div>

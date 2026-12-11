@@ -6,6 +6,7 @@ import Link from "next/link";
 import { Alert, Button, Form, Input, Label } from "reactstrap";
 import { loginUser, verifyMfa } from "@slices/auth/login/thunk";
 import type { AppDispatch } from "@slices/store";
+import { useTranslation } from "react-i18next";
 
 // MER login (FE-04 + USR-09) on the Velzon cover form column: email +
 // password verified server-side; the form switches to a TOTP challenge
@@ -14,6 +15,7 @@ import type { AppDispatch } from "@slices/store";
 // (.auth-pass-inputgroup) and the title block follow template_admin's
 // auth views.
 const Login = () => {
+  const { t } = useTranslation();
   const dispatch = useDispatch<AppDispatch>();
   const router = useRouter();
   const loginState = useSelector(
@@ -48,21 +50,19 @@ const Login = () => {
     <React.Fragment>
       <div>
         <h5 className="text-primary">
-          {mfaRequired ? "Xác thực hai lớp" : "Chào mừng bạn trở lại !"}
+          {mfaRequired ? t("mer.auth.mfaTitle") : t("mer.auth.welcomeBack")}
         </h5>
         <p className="text-muted">
           {mfaRequired
-            ? "Hoàn tất bước xác thực để tiếp tục vào MER."
-            : "Đăng nhập để tiếp tục vào MER."}
+            ? t("mer.auth.mfaSubtitle")
+            : t("mer.auth.loginSubtitle")}
         </p>
       </div>
 
       <div className="mt-4">
         {errorMsg && error ? (
           <Alert color="danger" className="py-2">
-            {typeof error === "string"
-              ? error
-              : "Đăng nhập thất bại. Kiểm tra lại thông tin."}
+            {typeof error === "string" ? error : t("mer.auth.loginFailed")}
           </Alert>
         ) : null}
 
@@ -71,7 +71,7 @@ const Login = () => {
             <React.Fragment>
               <div className="mb-3">
                 <Label htmlFor="email" className="form-label">
-                  Email
+                  {t("mer.common.email")}
                 </Label>
                 <Input
                   type="email"
@@ -80,18 +80,18 @@ const Login = () => {
                   name="email"
                   value={formData.email}
                   onChange={handleChange}
-                  placeholder="Nhập địa chỉ email"
+                  placeholder={t("mer.common.enterEmail")}
                   required
                 />
               </div>
               <div className="mb-3">
                 <div className="float-end">
                   <Link href="/forgot-password" className="text-muted">
-                    Quên mật khẩu?
+                    {t("mer.auth.forgotPasswordLink")}
                   </Link>
                 </div>
                 <Label htmlFor="password-input" className="form-label">
-                  Mật khẩu
+                  {t("mer.common.password")}
                 </Label>
                 <div className="position-relative auth-pass-inputgroup mb-3">
                   <Input
@@ -101,14 +101,18 @@ const Login = () => {
                     name="password"
                     value={formData.password}
                     onChange={handleChange}
-                    placeholder="Nhập mật khẩu"
+                    placeholder={t("mer.common.enterPassword")}
                     required
                   />
                   <button
                     className="btn btn-link position-absolute end-0 top-0 text-decoration-none text-muted password-addon"
                     type="button"
                     onClick={() => setPasswordShow(!passwordShow)}
-                    aria-label={passwordShow ? "Ẩn mật khẩu" : "Hiện mật khẩu"}
+                    aria-label={
+                      passwordShow
+                        ? t("mer.common.hidePassword")
+                        : t("mer.common.showPassword")
+                    }
                   >
                     <i className="ri-eye-fill align-middle"></i>
                   </button>
@@ -119,7 +123,7 @@ const Login = () => {
             <React.Fragment>
               <div className="mb-3">
                 <Label htmlFor="totp" className="form-label">
-                  Mã xác thực (TOTP)
+                  {t("mer.auth.totpLabel")}
                 </Label>
                 <Input
                   type="text"
@@ -130,19 +134,18 @@ const Login = () => {
                   maxLength={12}
                   value={code}
                   onChange={e => setCode(e.target.value)}
-                  placeholder="Nhập mã 6 số từ ứng dụng xác thực"
+                  placeholder={t("mer.auth.totpPlaceholder")}
                   required
                 />
-                <div className="form-text">
-                  Tài khoản của bạn bật xác thực hai lớp. Nhập mã TOTP —
-                  hoặc mã khôi phục — để hoàn tất đăng nhập.
-                </div>
+                <div className="form-text">{t("mer.auth.totpHint")}</div>
               </div>
             </React.Fragment>
           )}
           <div className="mt-4">
             <Button color="primary" className="w-100" type="submit">
-              {mfaRequired ? "Xác thực & đăng nhập" : "Đăng nhập"}
+              {mfaRequired
+                ? t("mer.auth.verifyAndLogin")
+                : t("mer.common.login")}
             </Button>
           </div>
         </Form>
@@ -150,12 +153,12 @@ const Login = () => {
         {!mfaRequired ? (
           <div className="mt-5 text-center">
             <p className="mb-0">
-              Chưa có tài khoản ?{" "}
+              {t("mer.auth.noAccount")}{" "}
               <Link
                 href="/register"
                 className="fw-semibold text-primary text-decoration-underline"
               >
-                Đăng ký
+                {t("mer.common.register")}
               </Link>
             </p>
           </div>

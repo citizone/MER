@@ -1,6 +1,8 @@
 "use client";
 
 import React, { useCallback, useEffect, useState } from "react";
+import { useTranslation } from "react-i18next";
+import type { TFunction } from "i18next";
 import {
   Alert,
   Badge,
@@ -76,16 +78,16 @@ import {
 // ─────────────────────────────────────────────────────────────────────────────
 
 // WS-D: product/variant form definitions for the shared CRUD modal.
-const PRODUCT_FIELDS: CrudField[] = [
+const productFields = (t: TFunction): CrudField[] => [
   { name: "sku", label: "SKU", required: true, col: 4 },
-  { name: "name", label: "Tên sản phẩm", required: true, col: 8 },
-  { name: "brandName", label: "Thương hiệu", col: 4 },
-  { name: "categoryId", label: "Danh mục (mã)", col: 4 },
+  { name: "name", label: t("mer.catalog.productName"), required: true, col: 8 },
+  { name: "brandName", label: t("mer.catalog.brand"), col: 4 },
+  { name: "categoryId", label: t("mer.catalog.categoryCode"), col: 4 },
   { name: "barcode", label: "Barcode", col: 4 },
-  { name: "baseUnit", label: "Đơn vị gốc", col: 4 },
+  { name: "baseUnit", label: t("mer.catalog.baseUnit"), col: 4 },
   {
     name: "warrantyMonths",
-    label: "Bảo hành (tháng)",
+    label: t("mer.catalog.warrantyMonths"),
     type: "number",
     min: 0,
     max: 120,
@@ -93,33 +95,36 @@ const PRODUCT_FIELDS: CrudField[] = [
   },
   {
     name: "condition",
-    label: "Tình trạng",
+    label: t("mer.catalog.condition"),
     type: "select",
     col: 4,
     options: [
-      { value: "new", label: "Mới" },
-      { value: "used", label: "Đã qua sử dụng" },
+      { value: "new", label: t("mer.catalog.new") },
+      { value: "used", label: t("mer.catalog.used") },
     ],
   },
   {
     name: "productType",
-    label: "Loại sản phẩm",
+    label: t("mer.catalog.productType"),
     type: "select",
     col: 6,
     options: [
-      { value: "standard", label: "Tiêu chuẩn" },
-      { value: "configurable-build", label: "Lắp ráp (build)" },
+      { value: "standard", label: t("mer.catalog.standard") },
+      {
+        value: "configurable-build",
+        label: t("mer.catalog.configurableBuild"),
+      },
       { value: "combo", label: "Combo" },
-      { value: "digital-service", label: "Dịch vụ số" },
+      { value: "digital-service", label: t("mer.catalog.digitalService") },
     ],
   },
 ];
 
-const VARIANT_FIELDS: CrudField[] = [
-  { name: "sku", label: "SKU biến thể", required: true, col: 6 },
+const variantFields = (t: TFunction): CrudField[] => [
+  { name: "sku", label: t("mer.catalog.variantSku"), required: true, col: 6 },
   {
     name: "price",
-    label: "Giá (VNĐ)",
+    label: t("mer.catalog.priceVnd"),
     type: "number",
     required: true,
     min: 0,
@@ -127,7 +132,7 @@ const VARIANT_FIELDS: CrudField[] = [
   },
   {
     name: "compareAtPrice",
-    label: "Giá so sánh (VNĐ)",
+    label: t("mer.catalog.compareAtPriceVnd"),
     type: "number",
     min: 0,
     col: 6,
@@ -135,12 +140,13 @@ const VARIANT_FIELDS: CrudField[] = [
   { name: "barcode", label: "Barcode", col: 6 },
   {
     name: "attributes",
-    label: "Thuộc tính (key=value, cách nhau dấu phẩy)",
-    placeholder: "storage=256GB, color=Đen",
+    label: t("mer.catalog.attributesKeyValueCommaSeparated"),
+    placeholder: t("mer.catalog.storage256gbColorBlack"),
   },
 ];
 
 const ProductsView = () => {
+  const { t } = useTranslation();
   const orgId = useOrgId(catalogOrgId);
   const [q, setQ] = useState("");
   const [page, setPage] = useState<PageResult<ProductRecord> | null>(null);
@@ -149,27 +155,47 @@ const ProductsView = () => {
   const [success, setSuccess] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [selected, setSelected] = useState<ProductRecord | null>(null);
-  const [variants, setVariants] = useState<PageResult<ProductVariant> | null>(null);
+  const [variants, setVariants] = useState<PageResult<ProductVariant> | null>(
+    null
+  );
   const [editing, setEditing] = useState<ProductRecord | null>(null);
   const [formOpen, setFormOpen] = useState(false);
   const [deleting, setDeleting] = useState<ProductRecord | null>(null);
-  const [editingVariant, setEditingVariant] =
-    useState<ProductVariant | null>(null);
+  const [editingVariant, setEditingVariant] = useState<ProductVariant | null>(
+    null
+  );
   const [variantFormOpen, setVariantFormOpen] = useState(false);
-  const [deletingVariant, setDeletingVariant] =
-    useState<ProductVariant | null>(null);
-  const [convertForm, setConvertForm] = useState({ quantity: "1", fromUnit: "", toUnit: "" });
+  const [deletingVariant, setDeletingVariant] = useState<ProductVariant | null>(
+    null
+  );
+  const [convertForm, setConvertForm] = useState({
+    quantity: "1",
+    fromUnit: "",
+    toUnit: "",
+  });
   const [convertResult, setConvertResult] = useState<string | null>(null);
-  const [buildForm, setBuildForm] = useState({ selections: "cpu:CPU-I5-13400F" });
+  const [buildForm, setBuildForm] = useState({
+    selections: "cpu:CPU-I5-13400F",
+  });
   const [buildResult, setBuildResult] = useState<BuildEvaluation | null>(null);
-  const [comboForm, setComboForm] = useState({ components: "DT-XIAOMI-14:1", price: "" });
+  const [comboForm, setComboForm] = useState({
+    components: "DT-XIAOMI-14:1",
+    price: "",
+  });
   const [comboAvail, setComboAvail] = useState<ComboAvailability | null>(null);
 
   const load = useCallback(async () => {
     if (!orgId) return;
     setError(null);
     try {
-      setPage(await listProducts(orgId, { q: q || undefined }, pageNum, 20));
+      setPage(
+        await listProducts(
+          orgId,
+          { q: q.trim().replace(/\s+/g, " ") || undefined },
+          pageNum,
+          20
+        )
+      );
     } catch (e) {
       setError(errText(e));
     }
@@ -219,7 +245,7 @@ const ProductsView = () => {
       {error && <ErrorNotice error={error} />}
       {success && <SuccessNotice message={success} />}
       <CrudDataTable<ProductRecord>
-        title="Dữ liệu gốc sản phẩm (master data)"
+        title={t("mer.catalog.productMasterData")}
         rows={page?.items ?? []}
         rowKey={p => p.id}
         loading={!page}
@@ -232,14 +258,14 @@ const ProductsView = () => {
           setQ(v);
           setPageNum(1);
         }}
-        searchPlaceholder="Tìm theo tên / SKU…"
+        searchPlaceholder={t("mer.catalog.searchByNameSku")}
         onAdd={() => {
           setEditing(null);
           setFormOpen(true);
         }}
-        addLabel="Thêm sản phẩm"
-        emptyTitle="Chưa có sản phẩm nào"
-        emptyHint="Thêm sản phẩm đầu tiên vào catalog để POS, kho và storefront cùng dùng."
+        addLabel={t("mer.catalog.addProduct")}
+        emptyTitle={t("mer.catalog.noProductsYet")}
+        emptyHint={t("mer.catalog.addTheFirstProductToTheCatalog")}
         selectedKey={selected?.id ?? null}
         onRowClick={p => void openProduct(p)}
         columns={[
@@ -252,7 +278,7 @@ const ProductsView = () => {
           },
           {
             key: "name",
-            header: "Sản phẩm",
+            header: t("mer.catalog.product"),
             render: p => (
               <React.Fragment>
                 <div className="fw-medium">{p.name}</div>
@@ -260,23 +286,26 @@ const ProductsView = () => {
                   {p.brandName ?? ""}
                   {p.categoryId && ` · ${p.categoryId}`}
                   {p.condition === "used" &&
-                    ` · hàng cũ${p.grading ? ` loại ${p.grading}` : ""}`}
+                    t("mer.catalog.usedGoods") +
+                      (p.grading
+                        ? t("mer.catalog.gradeSuffix", { v1: p.grading })
+                        : "")}
                 </div>
               </React.Fragment>
             ),
           },
           {
             key: "type",
-            header: "Loại",
+            header: t("mer.catalog.type"),
             render: p => (
               <StatusBadge color="info">
                 {p.productType === "configurable-build"
-                  ? "Lắp ráp (build)"
+                  ? t("mer.catalog.configurableBuild")
                   : p.productType === "combo"
                     ? "Combo"
                     : p.productType === "digital-service"
-                      ? "Dịch vụ số"
-                      : "Tiêu chuẩn"}
+                      ? t("mer.catalog.digitalService")
+                      : t("mer.catalog.standard")}
               </StatusBadge>
             ),
           },
@@ -289,28 +318,30 @@ const ProductsView = () => {
           },
           {
             key: "status",
-            header: "Trạng thái",
+            header: t("mer.catalog.status"),
             render: p => (
               <StatusBadge color={p.status === "active" ? "success" : "dark"}>
-                {p.status === "active" ? "Đang bán" : "Đã đóng"}
+                {p.status === "active"
+                  ? t("mer.catalog.active")
+                  : t("mer.catalog.closed")}
               </StatusBadge>
             ),
           },
           {
             key: "actions",
-            header: "Thao tác",
+            header: t("mer.catalog.actions"),
             headerClassName: "text-end",
             className: "text-end",
             render: p => (
               <CrudRowActions
                 actions={[
                   {
-                    label: "Biến thể & công cụ",
+                    label: t("mer.catalog.variantsTools"),
                     icon: "ri-eye-line",
                     onClick: () => void openProduct(p),
                   },
                   {
-                    label: "Sửa",
+                    label: t("mer.catalog.edit"),
                     icon: "ri-pencil-fill",
                     disabled: p.status !== "active",
                     onClick: () => {
@@ -319,7 +350,7 @@ const ProductsView = () => {
                     },
                   },
                   {
-                    label: "Xóa (đóng sản phẩm)",
+                    label: t("mer.catalog.deleteCloseProduct"),
                     icon: "ri-delete-bin-line",
                     color: "danger",
                     disabled: p.status !== "active",
@@ -332,9 +363,7 @@ const ProductsView = () => {
         ]}
       />
       <p className="text-muted fs-12 mb-3">
-        Catalog là nguồn dữ liệu gốc: POS, kho, PIM và storefront đều đọc từ
-        đây. Quản lý tồn kho/sổ kho nằm ở module Kho (catalog-inventory); hồ
-        sơ PIM (giá kênh, nội dung) nằm ở product-pim.
+        {t("mer.catalog.theCatalogIsTheMasterDataSource")}
       </p>
       {selected && (
         <Row>
@@ -343,25 +372,27 @@ const ProductsView = () => {
               <CardBody>
                 <div className="d-flex align-items-center mb-3">
                   <h5 className="card-title mb-0 flex-grow-1">
-                    {selected.sku} — biến thể & công cụ
+                    {selected.sku} {t("mer.catalog.variantsTools2")}
                   </h5>
                   <Button size="sm" close onClick={() => setSelected(null)} />
                 </div>
-                <h6>Biến thể (variants)</h6>
+                <h6>{t("mer.catalog.variants")}</h6>
                 {!variants ? (
                   <Spinner size="sm" />
                 ) : variants.items.length === 0 ? (
-                  <p className="text-muted fs-13">Chưa có biến thể nào.</p>
+                  <p className="text-muted fs-13">
+                    {t("mer.catalog.noVariantsYet")}
+                  </p>
                 ) : (
                   <Table size="sm" className="align-middle">
                     <thead>
                       <tr>
-                        <th>SKU biến thể</th>
-                        <th>Thuộc tính</th>
-                        <th>Giá</th>
+                        <th>{t("mer.catalog.variantSku")}</th>
+                        <th>{t("mer.catalog.attributes")}</th>
+                        <th>{t("mer.catalog.price")}</th>
                         <th>Barcode</th>
-                        <th>Trạng thái</th>
-                        <th className="text-end">Thao tác</th>
+                        <th>{t("mer.catalog.status")}</th>
+                        <th className="text-end">{t("mer.catalog.actions")}</th>
                       </tr>
                     </thead>
                     <tbody>
@@ -374,19 +405,23 @@ const ProductsView = () => {
                               .join(", ") || "—"}
                           </td>
                           <td>{fmtVnd(v.price)}</td>
-                          <td className="font-monospace fs-11">{v.barcode ?? "—"}</td>
+                          <td className="font-monospace fs-11">
+                            {v.barcode ?? "—"}
+                          </td>
                           <td>
                             <StatusBadge
                               color={v.status === "active" ? "success" : "dark"}
                             >
-                              {v.status === "active" ? "Đang bán" : "Đã đóng"}
+                              {v.status === "active"
+                                ? t("mer.catalog.active")
+                                : t("mer.catalog.closed")}
                             </StatusBadge>
                           </td>
                           <td className="text-end">
                             <CrudRowActions
                               actions={[
                                 {
-                                  label: "Sửa",
+                                  label: t("mer.catalog.edit"),
                                   icon: "ri-pencil-fill",
                                   disabled: v.status !== "active",
                                   onClick: () => {
@@ -395,7 +430,7 @@ const ProductsView = () => {
                                   },
                                 },
                                 {
-                                  label: "Xóa (đóng biến thể)",
+                                  label: t("mer.catalog.deleteCloseVariant"),
                                   icon: "ri-delete-bin-line",
                                   color: "danger",
                                   disabled: v.status !== "active",
@@ -418,16 +453,22 @@ const ProductsView = () => {
                   }}
                 >
                   <i className="ri-add-line align-bottom me-1"></i>
-                  Thêm biến thể
+
+                  {t("mer.catalog.addVariant")}
                 </Button>
                 <hr />
-                <h6>Quy đổi đơn vị</h6>
+                <h6>{t("mer.catalog.unitConversion")}</h6>
                 <p className="text-muted fs-12">
-                  Đơn vị gốc: {selected.baseUnit ?? "—"}
+                  {t("mer.catalog.baseUnit2")} {selected.baseUnit ?? "—"}
                   {selected.unitConversions.length > 0 &&
-                    ` · Quy đổi: ${selected.unitConversions
-                      .map(u => `1 ${u.unit} = ${u.factor} ${selected.baseUnit ?? ""}`)
-                      .join(", ")}`}
+                    t("mer.catalog.conversionsList", {
+                      v1: selected.unitConversions
+                        .map(
+                          u =>
+                            `1 ${u.unit} = ${u.factor} ${selected.baseUnit ?? ""}`
+                        )
+                        .join(", "),
+                    })}
                 </p>
                 <div className="d-flex gap-2 align-items-end mb-2">
                   <Input
@@ -435,14 +476,20 @@ const ProductsView = () => {
                     style={{ width: 100 }}
                     value={convertForm.quantity}
                     onChange={e =>
-                      setConvertForm({ ...convertForm, quantity: e.target.value })
+                      setConvertForm({
+                        ...convertForm,
+                        quantity: e.target.value,
+                      })
                     }
                   />
                   <Input
-                    placeholder="Từ đơn vị"
+                    placeholder={t("mer.catalog.fromUnit")}
                     value={convertForm.fromUnit}
                     onChange={e =>
-                      setConvertForm({ ...convertForm, fromUnit: e.target.value })
+                      setConvertForm({
+                        ...convertForm,
+                        fromUnit: e.target.value,
+                      })
                     }
                   />
                   <Button
@@ -458,7 +505,15 @@ const ProductsView = () => {
                           fromUnit: convertForm.fromUnit || undefined,
                         });
                         setConvertResult(
-                          `${r.quantity} ${r.fromUnit} = ${r.baseQuantity} ${r.toUnit} (theo đơn vị gốc${r.exact ? ", chẵn" : ", có lẻ"})`
+                          t("mer.catalog.conversionResult", {
+                            v1: r.quantity,
+                            v2: r.fromUnit,
+                            v3: r.baseQuantity,
+                            v4: r.toUnit,
+                            v5: r.exact
+                              ? t("mer.catalog.exactSuffix")
+                              : t("mer.catalog.remainderSuffix"),
+                          })
                         );
                       } catch (e) {
                         setError(errText(e));
@@ -467,7 +522,7 @@ const ProductsView = () => {
                       }
                     }}
                   >
-                    Quy đổi
+                    {t("mer.catalog.convert")}
                   </Button>
                 </div>
                 {convertResult && (
@@ -475,94 +530,112 @@ const ProductsView = () => {
                     {convertResult}
                   </Alert>
                 )}
-                {selected.productType === "configurable-build" && selected.buildSpec && (
-                  <React.Fragment>
-                    <hr />
-                    <h6>Báo giá lắp ráp (build quote)</h6>
-                    <p className="text-muted fs-12">
-                      Phí lắp ráp {fmtVnd(selected.buildSpec.assemblyFee)} · Khe:{" "}
-                      {selected.buildSpec.slots
-                        .map(s => `${s.key} (${s.componentSkus.join("/")})`)
-                        .join(", ")}
-                    </p>
-                    <FormGroup>
-                      <Label>Lựa chọn (mỗi dòng: khe:SKU linh kiện)</Label>
-                      <Input
-                        type="textarea"
-                        rows={3}
-                        value={buildForm.selections}
-                        onChange={e => setBuildForm({ selections: e.target.value })}
-                      />
-                    </FormGroup>
-                    <Button
-                      size="sm"
-                      color="primary"
-                      disabled={busy}
-                      onClick={async () => {
-                        setBusy(true);
-                        setError(null);
-                        try {
-                          setBuildResult(
-                            await buildQuote(
-                              orgId!,
-                              selected.id,
-                              buildForm.selections
-                                .split("\n")
-                                .map(l => l.trim())
-                                .filter(Boolean)
-                                .map(l => {
-                                  const [slotKey, sku] = l.split(":");
-                                  return {
-                                    slotKey: (slotKey ?? "").trim(),
-                                    sku: (sku ?? "").trim(),
-                                  };
-                                })
-                            )
-                          );
-                        } catch (e) {
-                          setError(errText(e));
-                        } finally {
-                          setBusy(false);
-                        }
-                      }}
-                    >
-                      Kiểm tra tương thích & báo giá
-                    </Button>
-                    {buildResult && (
-                      <div className="mt-2 fs-13">
-                        {buildResult.valid ? (
-                          <Alert color="success" className="py-2">
-                            Cấu hình hợp lệ — linh kiện {fmtVnd(buildResult.componentsTotal)}{" "}
-                            + phí lắp {fmtVnd(buildResult.assemblyFee)} ={" "}
-                            <strong>{fmtVnd(buildResult.totalPrice)}</strong>
-                          </Alert>
-                        ) : (
-                          <Alert color="danger" className="py-2">
-                            Không hợp lệ:{" "}
-                            {buildResult.violations.map(v => v.message).join("; ")}
-                          </Alert>
-                        )}
-                      </div>
-                    )}
-                  </React.Fragment>
-                )}
+                {selected.productType === "configurable-build" &&
+                  selected.buildSpec && (
+                    <React.Fragment>
+                      <hr />
+                      <h6>{t("mer.catalog.buildQuote")}</h6>
+                      <p className="text-muted fs-12">
+                        {t("mer.catalog.assemblyFee")}{" "}
+                        {fmtVnd(selected.buildSpec.assemblyFee)}{" "}
+                        {t("mer.catalog.slotsLabel")}{" "}
+                        {selected.buildSpec.slots
+                          .map(s => `${s.key} (${s.componentSkus.join("/")})`)
+                          .join(", ")}
+                      </p>
+                      <FormGroup>
+                        <Label>
+                          {t(
+                            "mer.catalog.selectionsOnePerLineSlotComponentSku"
+                          )}
+                        </Label>
+                        <Input
+                          type="textarea"
+                          rows={3}
+                          value={buildForm.selections}
+                          onChange={e =>
+                            setBuildForm({ selections: e.target.value })
+                          }
+                        />
+                      </FormGroup>
+                      <Button
+                        size="sm"
+                        color="primary"
+                        disabled={busy}
+                        onClick={async () => {
+                          setBusy(true);
+                          setError(null);
+                          try {
+                            setBuildResult(
+                              await buildQuote(
+                                orgId!,
+                                selected.id,
+                                buildForm.selections
+                                  .split("\n")
+                                  .map(l => l.trim())
+                                  .filter(Boolean)
+                                  .map(l => {
+                                    const [slotKey, sku] = l.split(":");
+                                    return {
+                                      slotKey: (slotKey ?? "").trim(),
+                                      sku: (sku ?? "").trim(),
+                                    };
+                                  })
+                              )
+                            );
+                          } catch (e) {
+                            setError(errText(e));
+                          } finally {
+                            setBusy(false);
+                          }
+                        }}
+                      >
+                        {t("mer.catalog.checkCompatibilityQuote")}
+                      </Button>
+                      {buildResult && (
+                        <div className="mt-2 fs-13">
+                          {buildResult.valid ? (
+                            <Alert color="success" className="py-2">
+                              {t("mer.catalog.validConfiguration", {
+                                v1: fmtVnd(buildResult.componentsTotal),
+                                v2: fmtVnd(buildResult.assemblyFee),
+                              })}{" "}
+                              <strong>{fmtVnd(buildResult.totalPrice)}</strong>
+                            </Alert>
+                          ) : (
+                            <Alert color="danger" className="py-2">
+                              {t("mer.catalog.invalid")}{" "}
+                              {buildResult.violations
+                                .map(v => v.message)
+                                .join("; ")}
+                            </Alert>
+                          )}
+                        </div>
+                      )}
+                    </React.Fragment>
+                  )}
                 {selected.productType === "combo" && (
                   <React.Fragment>
                     <hr />
                     <h6>Combo</h6>
                     <FormGroup>
-                      <Label>Thành phần (mỗi dòng: SKU:số lượng)</Label>
+                      <Label>
+                        {t("mer.catalog.componentsOnePerLineSkuQuantity")}
+                      </Label>
                       <Input
                         type="textarea"
                         rows={2}
                         value={comboForm.components}
                         onChange={e =>
-                          setComboForm({ ...comboForm, components: e.target.value })
+                          setComboForm({
+                            ...comboForm,
+                            components: e.target.value,
+                          })
                         }
                       />
                     </FormGroup>
                     <FormGroup>
-                      <Label>Giá combo (VNĐ)</Label>
+                      <Label>{t("mer.catalog.comboPriceVnd")}</Label>
                       <Input
                         type="number"
                         value={comboForm.price}
@@ -593,11 +666,11 @@ const ProductsView = () => {
                                   }),
                                 price: Number(comboForm.price),
                               }),
-                            "Đã lưu cấu hình combo (phiên bản mới)."
+                            t("mer.catalog.comboConfigurationSavedNewVersion")
                           )
                         }
                       >
-                        Lưu combo
+                        {t("mer.catalog.saveCombo")}
                       </Button>
                       <Button
                         size="sm"
@@ -617,26 +690,27 @@ const ProductsView = () => {
                           }
                         }}
                       >
-                        Kiểm tra khả năng bán
+                        {t("mer.catalog.checkAvailability")}
                       </Button>
                     </div>
                     {comboAvail && (
                       <p className="fs-13 mt-2 mb-0">
-                        Bán được tối đa <strong>{fmtNum(comboAvail.combosAvailable)}</strong>{" "}
-                        combo (giá {fmtVnd(comboAvail.price)}, phiên bản{" "}
-                        {comboAvail.version})
+                        {t("mer.catalog.maxCombosAvailable", {
+                          v1: fmtNum(comboAvail.combosAvailable),
+                          v2: fmtVnd(comboAvail.price),
+                          v3: comboAvail.version,
+                        })}
                         {comboAvail.limitingSkus.length > 0 &&
-                          ` — giới hạn bởi: ${comboAvail.limitingSkus.join(", ")}`}
+                          t("mer.catalog.limitedBy", {
+                            v1: comboAvail.limitingSkus.join(", "),
+                          })}
                       </p>
                     )}
                   </React.Fragment>
                 )}
                 <hr />
                 <p className="text-muted fs-12 mb-0">
-                  Cấu hình khe linh kiện (slots) và quy tắc tương thích cho sản
-                  phẩm lắp ráp được khai báo qua API build-spec của catalog
-                  (PUT /products/:id/build-spec) — màn hình này hiển thị và báo
-                  giá thử theo cấu hình đã khai.
+                  {t("mer.catalog.componentSlotsAndCompatibilityRulesForBuild")}
                 </p>
               </CardBody>
             </Card>
@@ -645,9 +719,13 @@ const ProductsView = () => {
       )}
       <CrudFormModal
         isOpen={formOpen}
-        title={editing ? `Sửa sản phẩm ${editing.sku}` : "Thêm sản phẩm mới"}
+        title={
+          editing
+            ? t("mer.catalog.editProductSku", { v1: editing.sku })
+            : t("mer.catalog.addNewProduct")
+        }
         size="lg"
-        fields={PRODUCT_FIELDS}
+        fields={productFields(t)}
         initialValues={
           editing
             ? {
@@ -673,7 +751,11 @@ const ProductsView = () => {
                 productType: "standard",
               }
         }
-        submitLabel={editing ? "Lưu thay đổi" : "Tạo sản phẩm"}
+        submitLabel={
+          editing
+            ? t("mer.catalog.saveChanges")
+            : t("mer.catalog.createProduct")
+        }
         onClose={() => setFormOpen(false)}
         onSubmit={async values => {
           const body = {
@@ -689,28 +771,31 @@ const ProductsView = () => {
           };
           if (editing) {
             await updateProduct(orgId, editing.id, body);
-            notifySuccess("Đã cập nhật sản phẩm.");
+            notifySuccess(t("mer.catalog.productUpdated"));
           } else {
             await createProduct(orgId, body);
-            notifySuccess("Đã tạo sản phẩm trong catalog.");
+            notifySuccess(t("mer.catalog.productCreatedInCatalog"));
           }
           await load();
         }}
       />
       <DeleteConfirmModal
         isOpen={deleting !== null}
-        title="Đóng sản phẩm?"
+        title={t("mer.catalog.closeProduct")}
         message={
           deleting
-            ? `Sản phẩm ${deleting.sku} — ${deleting.name} sẽ bị đóng và không còn bán được nữa. Bản ghi và lịch sử vẫn được giữ.`
+            ? t("mer.catalog.closeProductMessage", {
+                v1: deleting.sku,
+                v2: deleting.name,
+              })
             : ""
         }
-        confirmLabel="Đóng sản phẩm"
+        confirmLabel={t("mer.catalog.closeProduct2")}
         onClose={() => setDeleting(null)}
         onConfirm={async () => {
           if (!deleting) return;
           await deleteProduct(orgId, deleting.id);
-          notifySuccess("Đã đóng sản phẩm.");
+          notifySuccess(t("mer.catalog.productClosed"));
           if (selected?.id === deleting.id) setSelected(null);
           await load();
         }}
@@ -719,10 +804,10 @@ const ProductsView = () => {
         isOpen={variantFormOpen}
         title={
           editingVariant
-            ? `Sửa biến thể ${editingVariant.sku}`
-            : "Thêm biến thể mới"
+            ? t("mer.catalog.editVariantSku", { v1: editingVariant.sku })
+            : t("mer.catalog.addNewVariant")
         }
-        fields={VARIANT_FIELDS}
+        fields={variantFields(t)}
         initialValues={
           editingVariant
             ? {
@@ -737,9 +822,19 @@ const ProductsView = () => {
                   .map(([k, v]) => `${k}=${v}`)
                   .join(", "),
               }
-            : { sku: "", price: "", compareAtPrice: "", barcode: "", attributes: "" }
+            : {
+                sku: "",
+                price: "",
+                compareAtPrice: "",
+                barcode: "",
+                attributes: "",
+              }
         }
-        submitLabel={editingVariant ? "Lưu thay đổi" : "Thêm biến thể"}
+        submitLabel={
+          editingVariant
+            ? t("mer.catalog.saveChanges")
+            : t("mer.catalog.addVariant")
+        }
         onClose={() => setVariantFormOpen(false)}
         onSubmit={async values => {
           if (!selected) return;
@@ -759,28 +854,28 @@ const ProductsView = () => {
           };
           if (editingVariant) {
             await updateVariant(orgId, selected.id, editingVariant.id, body);
-            notifySuccess("Đã cập nhật biến thể.");
+            notifySuccess(t("mer.catalog.variantUpdated"));
           } else {
             await createVariant(orgId, selected.id, body);
-            notifySuccess("Đã thêm biến thể.");
+            notifySuccess(t("mer.catalog.variantAdded"));
           }
           await openProduct(selected);
         }}
       />
       <DeleteConfirmModal
         isOpen={deletingVariant !== null}
-        title="Đóng biến thể?"
+        title={t("mer.catalog.closeVariant")}
         message={
           deletingVariant
-            ? `Biến thể ${deletingVariant.sku} sẽ bị đóng và không còn bán được nữa. Bản ghi vẫn được giữ.`
+            ? t("mer.catalog.closeVariantMessage", { v1: deletingVariant.sku })
             : ""
         }
-        confirmLabel="Đóng biến thể"
+        confirmLabel={t("mer.catalog.closeVariant2")}
         onClose={() => setDeletingVariant(null)}
         onConfirm={async () => {
           if (!selected || !deletingVariant) return;
           await deleteVariant(orgId, selected.id, deletingVariant.id);
-          notifySuccess("Đã đóng biến thể.");
+          notifySuccess(t("mer.catalog.variantClosed"));
           await openProduct(selected);
         }}
       />
@@ -808,70 +903,77 @@ const emptySearch: SearchState = {
   brands: "",
 };
 
-const SearchResults = ({ result }: { result: FacetedSearchResult }) => (
-  <React.Fragment>
-    <p className="fs-13">
-      Tìm thấy <strong>{fmtNum(result.total)}</strong> biến thể khớp.
-    </p>
-    <div className="table-responsive">
-      <Table size="sm" className="align-middle mb-0">
-        <thead>
-          <tr>
-            <th>SKU</th>
-            <th>Sản phẩm</th>
-            <th>Giá</th>
-            <th>Tình trạng</th>
-            <th>Tồn khả dụng</th>
-          </tr>
-        </thead>
-        <tbody>
-          {result.items.map(item => (
-            <tr key={item.variantId}>
-              <td className="font-monospace fs-11">{item.sku}</td>
-              <td>
-                {item.name}
-                <div className="text-muted fs-11">
-                  {item.brandName ?? ""}
-                  {Object.entries(item.attributes).length > 0 &&
-                    ` · ${Object.entries(item.attributes)
-                      .map(([k, v]) => `${k}: ${v}`)
-                      .join(", ")}`}
-                </div>
-              </td>
-              <td>
-                {fmtVnd(item.price)}
-                {item.compareAtPrice !== undefined && (
-                  <div className="text-muted fs-11 text-decoration-line-through">
-                    {fmtVnd(item.compareAtPrice)}
-                  </div>
-                )}
-              </td>
-              <td>
-                {item.condition === "used"
-                  ? `Cũ${item.grading ? ` (loại ${item.grading})` : ""}`
-                  : "Mới"}
-              </td>
-              <td>
-                {item.availableQuantity === null
-                  ? "Không theo dõi"
-                  : fmtNum(item.availableQuantity)}
-              </td>
-            </tr>
-          ))}
-          {result.items.length === 0 && (
+const SearchResults = ({ result }: { result: FacetedSearchResult }) => {
+  const { t } = useTranslation();
+  return (
+    <React.Fragment>
+      <p className="fs-13">
+        {t("mer.catalog.foundVariants", { v1: fmtNum(result.total) })}
+      </p>
+      <div className="table-responsive">
+        <Table size="sm" className="align-middle mb-0">
+          <thead>
             <tr>
-              <td colSpan={5} className="text-muted">
-                Không có kết quả phù hợp.
-              </td>
+              <th>SKU</th>
+              <th>{t("mer.catalog.product")}</th>
+              <th>{t("mer.catalog.price")}</th>
+              <th>{t("mer.catalog.condition")}</th>
+              <th>{t("mer.catalog.availableStock")}</th>
             </tr>
-          )}
-        </tbody>
-      </Table>
-    </div>
-  </React.Fragment>
-);
+          </thead>
+          <tbody>
+            {result.items.map(item => (
+              <tr key={item.variantId}>
+                <td className="font-monospace fs-11">{item.sku}</td>
+                <td>
+                  {item.name}
+                  <div className="text-muted fs-11">
+                    {item.brandName ?? ""}
+                    {Object.entries(item.attributes).length > 0 &&
+                      ` · ${Object.entries(item.attributes)
+                        .map(([k, v]) => `${k}: ${v}`)
+                        .join(", ")}`}
+                  </div>
+                </td>
+                <td>
+                  {fmtVnd(item.price)}
+                  {item.compareAtPrice !== undefined && (
+                    <div className="text-muted fs-11 text-decoration-line-through">
+                      {fmtVnd(item.compareAtPrice)}
+                    </div>
+                  )}
+                </td>
+                <td>
+                  {item.condition === "used"
+                    ? t("mer.catalog.usedCondition") +
+                      (item.grading
+                        ? t("mer.catalog.gradeParen", { v1: item.grading })
+                        : "")
+                    : t("mer.catalog.new")}
+                </td>
+                <td>
+                  {item.availableQuantity === null
+                    ? t("mer.catalog.notTracked")
+                    : fmtNum(item.availableQuantity)}
+                </td>
+              </tr>
+            ))}
+            {result.items.length === 0 && (
+              <tr>
+                <td colSpan={5} className="text-muted">
+                  {t("mer.catalog.noMatchingResults")}
+                </td>
+              </tr>
+            )}
+          </tbody>
+        </Table>
+      </div>
+    </React.Fragment>
+  );
+};
 
 const SearchView = () => {
+  const { t } = useTranslation();
   const orgId = useOrgId(catalogOrgId);
   const [form, setForm] = useState<SearchState>(emptySearch);
   const [result, setResult] = useState<FacetedSearchResult | null>(null);
@@ -885,10 +987,11 @@ const SearchView = () => {
     try {
       setResult(
         await searchProducts(orgId, {
-          q: form.q || undefined,
+          q: form.q.trim().replace(/\s+/g, " ") || undefined,
           priceMin: form.priceMin ? Number(form.priceMin) : undefined,
           priceMax: form.priceMax ? Number(form.priceMax) : undefined,
-          condition: (form.condition || undefined) as ProductRecord["condition"],
+          condition: (form.condition ||
+            undefined) as ProductRecord["condition"],
           inStock: form.inStock || undefined,
           sort: (form.sort || undefined) as
             | "price-asc"
@@ -897,7 +1000,10 @@ const SearchView = () => {
             | "name-desc"
             | undefined,
           brands: form.brands
-            ? form.brands.split(",").map(s => s.trim()).filter(Boolean)
+            ? form.brands
+                .split(",")
+                .map(s => s.trim().replace(/\s+/g, " "))
+                .filter(Boolean)
             : undefined,
           page: 1,
           pageSize: 50,
@@ -917,9 +1023,11 @@ const SearchView = () => {
         <Col xl={4}>
           <Card>
             <CardBody>
-              <h5 className="card-title mb-3">Bộ lọc tìm kiếm</h5>
+              <h5 className="card-title mb-3">
+                {t("mer.catalog.searchFilters")}
+              </h5>
               <FormGroup>
-                <Label>Từ khoá</Label>
+                <Label>{t("mer.catalog.keyword")}</Label>
                 <Input
                   value={form.q}
                   onChange={e => setForm({ ...form, q: e.target.value })}
@@ -928,72 +1036,87 @@ const SearchView = () => {
               <Row>
                 <Col md={6}>
                   <FormGroup>
-                    <Label>Giá từ</Label>
+                    <Label>{t("mer.catalog.priceFrom")}</Label>
                     <Input
                       type="number"
                       value={form.priceMin}
-                      onChange={e => setForm({ ...form, priceMin: e.target.value })}
+                      onChange={e =>
+                        setForm({ ...form, priceMin: e.target.value })
+                      }
                     />
                   </FormGroup>
                 </Col>
                 <Col md={6}>
                   <FormGroup>
-                    <Label>Giá đến</Label>
+                    <Label>{t("mer.catalog.priceTo")}</Label>
                     <Input
                       type="number"
                       value={form.priceMax}
-                      onChange={e => setForm({ ...form, priceMax: e.target.value })}
+                      onChange={e =>
+                        setForm({ ...form, priceMax: e.target.value })
+                      }
                     />
                   </FormGroup>
                 </Col>
               </Row>
               <FormGroup>
-                <Label>Thương hiệu (cách nhau dấu phẩy)</Label>
+                <Label>{t("mer.catalog.brandsCommaSeparated")}</Label>
                 <Input
                   value={form.brands}
                   onChange={e => setForm({ ...form, brands: e.target.value })}
                 />
               </FormGroup>
               <FormGroup>
-                <Label>Tình trạng</Label>
+                <Label>{t("mer.catalog.condition")}</Label>
                 <Input
                   type="select"
                   value={form.condition}
-                  onChange={e => setForm({ ...form, condition: e.target.value })}
+                  onChange={e =>
+                    setForm({ ...form, condition: e.target.value })
+                  }
                 >
-                  <option value="">Tất cả</option>
-                  <option value="new">Mới</option>
-                  <option value="used">Đã qua sử dụng</option>
+                  <option value="">{t("mer.catalog.all")}</option>
+                  <option value="new">{t("mer.catalog.new")}</option>
+                  <option value="used">{t("mer.catalog.used")}</option>
                 </Input>
               </FormGroup>
               <FormGroup>
-                <Label>Sắp xếp</Label>
+                <Label>{t("mer.catalog.sort")}</Label>
                 <Input
                   type="select"
                   value={form.sort}
                   onChange={e => setForm({ ...form, sort: e.target.value })}
                 >
-                  <option value="">Mặc định</option>
-                  <option value="price-asc">Giá tăng dần</option>
-                  <option value="price-desc">Giá giảm dần</option>
-                  <option value="name-asc">Tên A → Z</option>
-                  <option value="name-desc">Tên Z → A</option>
+                  <option value="">{t("mer.catalog.default")}</option>
+                  <option value="price-asc">
+                    {t("mer.catalog.priceAscending")}
+                  </option>
+                  <option value="price-desc">
+                    {t("mer.catalog.priceDescending")}
+                  </option>
+                  <option value="name-asc">{t("mer.catalog.nameAZ")}</option>
+                  <option value="name-desc">{t("mer.catalog.nameZA")}</option>
                 </Input>
               </FormGroup>
               <FormGroup check className="mb-3">
                 <Input
                   type="checkbox"
                   checked={form.inStock}
-                  onChange={e => setForm({ ...form, inStock: e.target.checked })}
+                  onChange={e =>
+                    setForm({ ...form, inStock: e.target.checked })
+                  }
                 />{" "}
-                <Label check>Chỉ còn hàng</Label>
+                <Label check>{t("mer.catalog.inStockOnly")}</Label>
               </FormGroup>
-              <Button color="primary" disabled={busy} onClick={() => void run()}>
-                Tìm kiếm
+              <Button
+                color="primary"
+                disabled={busy}
+                onClick={() => void run()}
+              >
+                {t("mer.catalog.search")}
               </Button>
               <p className="text-muted fs-12 mt-3 mb-0">
-                Đây là cùng engine tìm kiếm mà storefront và POS dùng — kết quả
-                là theo biến thể, kèm số tồn khả dụng theo thời gian thực.
+                {t("mer.catalog.thisIsTheSameSearchEngineThe")}
               </p>
             </CardBody>
           </Card>
@@ -1002,7 +1125,7 @@ const SearchView = () => {
           {result && (
             <Card>
               <CardBody>
-                <h5 className="card-title mb-3">Kết quả</h5>
+                <h5 className="card-title mb-3">{t("mer.catalog.results")}</h5>
                 <SearchResults result={result} />
               </CardBody>
             </Card>
@@ -1014,6 +1137,7 @@ const SearchView = () => {
 };
 
 const FacetsView = () => {
+  const { t } = useTranslation();
   const orgId = useOrgId(catalogOrgId);
   const [q, setQ] = useState("");
   const [result, setResult] = useState<FacetedSearchResult | null>(null);
@@ -1025,7 +1149,13 @@ const FacetsView = () => {
     setBusy(true);
     setError(null);
     try {
-      setResult(await getFacets(orgId, { q: q || undefined, page: 1, pageSize: 1 }));
+      setResult(
+        await getFacets(orgId, {
+          q: q.trim().replace(/\s+/g, " ") || undefined,
+          page: 1,
+          pageSize: 1,
+        })
+      );
     } catch (e) {
       setError(errText(e));
     } finally {
@@ -1049,23 +1179,22 @@ const FacetsView = () => {
       {error && <ErrorNotice error={error} />}
       <Card>
         <CardBody>
-          <h5 className="card-title mb-3">Tổng quan bộ lọc (facets)</h5>
+          <h5 className="card-title mb-3">{t("mer.catalog.facetsOverview")}</h5>
           <div className="d-flex gap-2 mb-3" style={{ maxWidth: 480 }}>
             <Input
-              placeholder="Thu hẹp theo từ khoá (tuỳ chọn)"
+              placeholder={t("mer.catalog.narrowByKeywordOptional")}
               value={q}
               onChange={e => setQ(e.target.value)}
             />
             <Button color="primary" disabled={busy} onClick={() => void run()}>
-              Tải facets
+              {t("mer.catalog.loadFacets")}
             </Button>
           </div>
           {!result ? (
             <Spinner size="sm" />
           ) : result.facets.length === 0 ? (
             <p className="text-muted mb-0">
-              Chưa có facet nào — facets hình thành từ thương hiệu, danh mục và
-              thuộc tính của sản phẩm đang bán.
+              {t("mer.catalog.noFacetsYetFacetsAreFormedFrom")}
             </p>
           ) : (
             <Row>
@@ -1074,7 +1203,11 @@ const FacetsView = () => {
                   <h6 className="text-capitalize">{facet.key}</h6>
                   <div className="d-flex flex-wrap gap-1">
                     {facet.values.map(v => (
-                      <Badge key={v.value} color="light" className="text-dark fs-12">
+                      <Badge
+                        key={v.value}
+                        color="light"
+                        className="text-dark fs-12"
+                      >
                         {v.value} · {fmtNum(v.count)}
                       </Badge>
                     ))}
@@ -1084,10 +1217,7 @@ const FacetsView = () => {
             </Row>
           )}
           <p className="text-muted fs-12 mt-2 mb-0">
-            Facets là nguồn cho bộ lọc ở storefront/POS: mỗi giá trị kèm số
-            lượng biến thể khớp. Lọc thuộc tính tự do dùng tham số{" "}
-            <span className="font-monospace">attr.&lt;key&gt;</span> ở API tìm
-            kiếm.
+            {t("mer.catalog.facetsNote", { v1: "attr.<key>" })}
           </p>
         </CardBody>
       </Card>
@@ -1096,6 +1226,7 @@ const FacetsView = () => {
 };
 
 const SkuRulesView = () => {
+  const { t } = useTranslation();
   const orgId = useOrgId(catalogOrgId);
   const [page, setPage] = useState<PageResult<SkuGenerationRule> | null>(null);
   const [pageNum, setPageNum] = useState(1);
@@ -1140,7 +1271,9 @@ const SkuRulesView = () => {
         <Col xl={7}>
           <Card>
             <CardBody>
-              <h5 className="card-title mb-3">Quy tắc sinh SKU theo danh mục</h5>
+              <h5 className="card-title mb-3">
+                {t("mer.catalog.skuGenerationRulesByCategory")}
+              </h5>
               {!page ? (
                 <Spinner size="sm" />
               ) : (
@@ -1149,27 +1282,33 @@ const SkuRulesView = () => {
                     <Table className="align-middle mb-0" hover>
                       <thead>
                         <tr>
-                          <th>Tiền tố</th>
-                          <th>Danh mục</th>
-                          <th>Độ dài dãy số</th>
-                          <th>Dấu phân cách</th>
-                          <th>Ví dụ</th>
+                          <th>{t("mer.catalog.prefix")}</th>
+                          <th>{t("mer.catalog.category")}</th>
+                          <th>{t("mer.catalog.sequenceLength")}</th>
+                          <th>{t("mer.catalog.separator")}</th>
+                          <th>{t("mer.catalog.example")}</th>
                         </tr>
                       </thead>
                       <tbody>
                         {page.items.map(r => (
                           <tr key={r.id}>
-                            <td className="fw-medium font-monospace">{r.prefix}</td>
-                            <td>{r.categoryId ?? "Mọi danh mục"}</td>
+                            <td className="fw-medium font-monospace">
+                              {r.prefix}
+                            </td>
+                            <td>
+                              {r.categoryId ?? t("mer.catalog.allCategories")}
+                            </td>
                             <td>{r.sequenceWidth ?? 5}</td>
-                            <td className="font-monospace">{r.separator ?? "-"}</td>
+                            <td className="font-monospace">
+                              {r.separator ?? "-"}
+                            </td>
                             <td className="font-monospace">{example(r)}</td>
                           </tr>
                         ))}
                         {page.items.length === 0 && (
                           <tr>
                             <td colSpan={5} className="text-muted">
-                              Chưa có quy tắc nào.
+                              {t("mer.catalog.noRulesYet")}
                             </td>
                           </tr>
                         )}
@@ -1185,9 +1324,9 @@ const SkuRulesView = () => {
         <Col xl={5}>
           <Card>
             <CardBody>
-              <h5 className="card-title mb-3">Thêm quy tắc</h5>
+              <h5 className="card-title mb-3">{t("mer.catalog.addRule")}</h5>
               <FormGroup>
-                <Label>Tiền tố SKU</Label>
+                <Label>{t("mer.catalog.skuPrefix")}</Label>
                 <Input
                   value={form.prefix}
                   onChange={e => setForm({ ...form, prefix: e.target.value })}
@@ -1195,16 +1334,18 @@ const SkuRulesView = () => {
                 />
               </FormGroup>
               <FormGroup>
-                <Label>ID danh mục áp dụng (trống = mọi danh mục)</Label>
+                <Label>{t("mer.catalog.categoryIdEmptyAllCategories")}</Label>
                 <Input
                   value={form.categoryId}
-                  onChange={e => setForm({ ...form, categoryId: e.target.value })}
+                  onChange={e =>
+                    setForm({ ...form, categoryId: e.target.value })
+                  }
                 />
               </FormGroup>
               <Row>
                 <Col md={6}>
                   <FormGroup>
-                    <Label>Độ dài dãy số</Label>
+                    <Label>{t("mer.catalog.sequenceLength")}</Label>
                     <Input
                       type="number"
                       value={form.sequenceWidth}
@@ -1216,10 +1357,12 @@ const SkuRulesView = () => {
                 </Col>
                 <Col md={6}>
                   <FormGroup>
-                    <Label>Dấu phân cách</Label>
+                    <Label>{t("mer.catalog.separator")}</Label>
                     <Input
                       value={form.separator}
-                      onChange={e => setForm({ ...form, separator: e.target.value })}
+                      onChange={e =>
+                        setForm({ ...form, separator: e.target.value })
+                      }
                     />
                   </FormGroup>
                 </Col>
@@ -1238,7 +1381,7 @@ const SkuRulesView = () => {
                       separator: form.separator || undefined,
                       categoryId: form.categoryId || undefined,
                     });
-                    setSuccess("Đã thêm quy tắc sinh SKU.");
+                    setSuccess(t("mer.catalog.skuGenerationRuleAdded"));
                     await load();
                   } catch (e) {
                     setError(errText(e));
@@ -1247,11 +1390,10 @@ const SkuRulesView = () => {
                   }
                 }}
               >
-                Thêm quy tắc
+                {t("mer.catalog.addRule")}
               </Button>
               <p className="text-muted fs-12 mt-3 mb-0">
-                Quy tắc áp dụng khi tạo sản phẩm/biến thể không nhập SKU thủ
-                công; SKU đã phát hành không đổi khi sửa quy tắc.
+                {t("mer.catalog.rulesApplyWhenAProductVariantIs")}
               </p>
             </CardBody>
           </Card>
@@ -1262,18 +1404,19 @@ const SkuRulesView = () => {
 };
 
 const CatalogSection = ({ section }: { section: string }) => {
+  const { t } = useTranslation();
   const titles: Record<string, string> = {
-    products: "Sản phẩm & biến thể (master data)",
-    search: "Tìm kiếm nâng cao",
-    facets: "Bộ lọc thuộc tính (facets)",
-    "sku-rules": "Quy tắc sinh SKU",
+    products: t("mer.catalog.productsVariantsMasterData"),
+    search: t("mer.catalog.advancedSearch"),
+    facets: t("mer.catalog.attributeFacets"),
+    "sku-rules": t("mer.catalog.skuGenerationRules"),
   };
   return (
     <div className="page-content">
       <div className="container-fluid">
         <BreadCrumb
-          title={titles[section] ?? "Danh mục sản phẩm"}
-          pageTitle="Thương mại · Catalog"
+          title={titles[section] ?? t("mer.catalog.productCatalog")}
+          pageTitle={t("mer.catalog.commerceCatalog")}
         />
         {section === "products" && <ProductsView />}
         {section === "search" && <SearchView />}

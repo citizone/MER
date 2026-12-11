@@ -18,12 +18,12 @@ import { StatusBadge } from "@/components/mer/shared/CrudDataTable";
 // from real finance APIs: aging report for outstanding/overdue
 // receivables & payables, weekly cashflow forecast for inflow/outflow.
 
-const BUCKET_LABEL: Record<string, [string, string]> = {
-  current: ["Chưa đến hạn", "Current"],
-  "1-30": ["Quá hạn 1–30 ngày", "1–30 days overdue"],
-  "31-60": ["Quá hạn 31–60 ngày", "31–60 days overdue"],
-  "61-90": ["Quá hạn 61–90 ngày", "61–90 days overdue"],
-  "90+": ["Quá hạn trên 90 ngày", "Over 90 days overdue"],
+const BUCKET_LABEL: Record<string, string> = {
+  current: "mer.finance.current",
+  "1-30": "mer.finance.130DaysOverdue",
+  "31-60": "mer.finance.3160DaysOverdue",
+  "61-90": "mer.finance.6190DaysOverdue",
+  "90+": "mer.finance.over90DaysOverdue",
 };
 
 function Kpi({
@@ -72,9 +72,8 @@ function Kpi({
 }
 
 export default function FinanceDashboard({ orgId }: { orgId: string }) {
-  const { i18n } = useTranslation();
+  const { t, i18n } = useTranslation();
   const en = i18n.language?.startsWith("en");
-  const L = (vi: string, enText: string) => (en ? enText : vi);
   const locale = en ? "en-US" : "vi-VN";
   const [aging, setAging] = useState<AgingReport | null>(null);
   const [forecast, setForecast] = useState<CashflowForecast | null>(null);
@@ -118,7 +117,7 @@ export default function FinanceDashboard({ orgId }: { orgId: string }) {
     labels: {
       formatter: (v: number) =>
         Math.abs(v) >= 1_000_000
-          ? `${(v / 1_000_000).toLocaleString(locale)} ${en ? "M" : "tr"}`
+          ? `${(v / 1_000_000).toLocaleString(locale)} ${t("mer.finance.millionSuffix")}`
           : v.toLocaleString(locale),
     },
   };
@@ -131,7 +130,7 @@ export default function FinanceDashboard({ orgId }: { orgId: string }) {
         dataLabels: { enabled: false },
         colors: ["#0ab39c", "#f06548"],
         xaxis: {
-          categories: AGING_BUCKETS.map(b => BUCKET_LABEL[b][en ? 1 : 0]),
+          categories: AGING_BUCKETS.map(b => t(BUCKET_LABEL[b])),
         },
         yaxis: moneyAxis,
         legend: {
@@ -143,11 +142,11 @@ export default function FinanceDashboard({ orgId }: { orgId: string }) {
       },
       series: [
         {
-          name: L("Phải thu", "Receivables"),
+          name: t("mer.finance.receivables"),
           data: AGING_BUCKETS.map(b => aging?.receivables[b] ?? 0),
         },
         {
-          name: L("Phải trả", "Payables"),
+          name: t("mer.finance.payables"),
           data: AGING_BUCKETS.map(b => aging?.payables[b] ?? 0),
         },
       ],
@@ -182,11 +181,11 @@ export default function FinanceDashboard({ orgId }: { orgId: string }) {
       },
       series: [
         {
-          name: L("Thu dự kiến", "Expected inflow"),
+          name: t("mer.finance.expectedInflow"),
           data: (forecast?.weeks ?? []).map(w => w.inflow),
         },
         {
-          name: L("Chi dự kiến", "Expected outflow"),
+          name: t("mer.finance.expectedOutflow"),
           data: (forecast?.weeks ?? []).map(w => w.outflow),
         },
       ],
@@ -207,48 +206,48 @@ export default function FinanceDashboard({ orgId }: { orgId: string }) {
       <ErrorNotice error={error} />
       <Row className="g-3 mb-3">
         <Kpi
-          label={L("Phải thu còn nợ", "Receivables outstanding")}
+          label={t("mer.finance.receivablesOutstanding")}
           value={fmtVnd(aging?.receivables.total)}
           icon="ri-hand-coin-line"
           loading={loading}
           hint={
             arOverdue > 0 ? (
               <StatusBadge color="danger">
-                {L("Quá hạn", "Overdue")} {fmtVnd(arOverdue)}
+                {t("mer.finance.overdue")} {fmtVnd(arOverdue)}
               </StatusBadge>
             ) : (
-              L("Không có khoản quá hạn", "Nothing overdue")
+              t("mer.finance.nothingOverdue")
             )
           }
         />
         <Kpi
-          label={L("Phải trả còn nợ", "Payables outstanding")}
+          label={t("mer.finance.payablesOutstanding")}
           value={fmtVnd(aging?.payables.total)}
           icon="ri-wallet-3-line"
           loading={loading}
           hint={
             apOverdue > 0 ? (
               <StatusBadge color="danger">
-                {L("Quá hạn", "Overdue")} {fmtVnd(apOverdue)}
+                {t("mer.finance.overdue")} {fmtVnd(apOverdue)}
               </StatusBadge>
             ) : (
-              L("Không có khoản quá hạn", "Nothing overdue")
+              t("mer.finance.nothingOverdue")
             )
           }
         />
         <Kpi
-          label={L("Vị thế công nợ ròng", "Net position")}
+          label={t("mer.finance.netPosition")}
           value={fmtVnd(net)}
           icon="ri-scales-3-line"
           loading={loading}
           hint={
             net >= 0
-              ? L("Phải thu lớn hơn phải trả", "Receivables exceed payables")
-              : L("Phải trả lớn hơn phải thu", "Payables exceed receivables")
+              ? t("mer.finance.receivablesExceedPayables")
+              : t("mer.finance.payablesExceedReceivables")
           }
         />
         <Kpi
-          label={L("Dòng tiền ròng 8 tuần tới", "Net cashflow, next 8 weeks")}
+          label={t("mer.finance.netCashflowNext8Weeks")}
           value={fmtVnd(forecast?.totals.net)}
           icon="ri-line-chart-line"
           loading={loading}
@@ -256,11 +255,11 @@ export default function FinanceDashboard({ orgId }: { orgId: string }) {
             forecast?.firstNegativeWeek !== null &&
             forecast?.firstNegativeWeek !== undefined ? (
               <StatusBadge color="warning">
-                {L("Tuần âm dòng tiền đầu tiên", "First negative week")}:{" "}
+                {t("mer.finance.firstNegativeWeek")}:{" "}
                 {forecast.firstNegativeWeek + 1}
               </StatusBadge>
             ) : (
-              L("Không có tuần âm dòng tiền", "No negative week")
+              t("mer.finance.noNegativeWeek")
             )
           }
         />
@@ -270,10 +269,7 @@ export default function FinanceDashboard({ orgId }: { orgId: string }) {
           <Card className="h-100 mb-0">
             <CardBody>
               <h5 className="card-title mb-3">
-                {L(
-                  "Tuổi nợ phải thu / phải trả",
-                  "Aging: receivables vs payables"
-                )}
+                {t("mer.finance.agingReceivablesVsPayables")}
               </h5>
               {loading ? (
                 <div className="text-center py-4">
@@ -283,10 +279,7 @@ export default function FinanceDashboard({ orgId }: { orgId: string }) {
                 (aging.receivables.total === 0 &&
                   aging.payables.total === 0) ? (
                 emptyChart(
-                  L(
-                    "Chưa có công nợ mở nào để vẽ biểu đồ.",
-                    "No open balances to chart."
-                  )
+                  t("mer.finance.noOpenBalancesToChart")
                 )
               ) : (
                 <div dir="ltr">
@@ -306,7 +299,7 @@ export default function FinanceDashboard({ orgId }: { orgId: string }) {
           <Card className="h-100 mb-0">
             <CardBody>
               <h5 className="card-title mb-3">
-                {L("Dự báo dòng tiền theo tuần", "Weekly cashflow forecast")}
+                {t("mer.finance.weeklyCashflowForecast")}
               </h5>
               {loading ? (
                 <div className="text-center py-4">
@@ -315,10 +308,7 @@ export default function FinanceDashboard({ orgId }: { orgId: string }) {
               ) : !forecast ||
                 forecast.weeks.every(w => w.inflow === 0 && w.outflow === 0) ? (
                 emptyChart(
-                  L(
-                    "Chưa có chứng từ đến hạn trong 8 tuần tới.",
-                    "Nothing due in the next 8 weeks."
-                  )
+                  t("mer.finance.nothingDueInTheNext8Weeks")
                 )
               ) : (
                 <div dir="ltr">

@@ -31,15 +31,23 @@ import {
   type AuditAlert,
   type AuditEvent,
 } from "@/lib/mer/audit";
+import { useTranslation } from "react-i18next";
+import i18n from "@/components/Common/data/i18n";
+// Module-level labels/configs cannot call hooks; they resolve through the
+// same i18next instance (keySeparator: false). Components shadow this with
+// useTranslation() so they re-render on language change.
+const t = (key: string, options?: Record<string, unknown>): string =>
+  i18n.t(key, options as never) as unknown as string;
 
 // ─────────────────────────────────────────────────────────────────────────────
-// audit-activity admin screens (frontend Phase 6 — FE-15, hệ thống).
+// audit-activity admin screens (frontend Phase 6 — FE-15, system).
 // Submenus: audit-logs / alerts / timeline. Read-only by design: the
 // audit store is append-only and hash-chained (AUD-01/AUD-05); the
 // detail view shows the field-level diff and the chain hashes.
 // ─────────────────────────────────────────────────────────────────────────────
 
 const LogsView = () => {
+  const { t } = useTranslation();
   const orgId = useOrgId(auditOrgId);
   const [filter, setFilter] = useState({ actorId: "", action: "", objectType: "", objectId: "" });
   const [page, setPage] = useState<PageResult<AuditEvent> | null>(null);
@@ -64,7 +72,7 @@ const LogsView = () => {
       );
       setPage(result);
     } catch (e) {
-      setError(errText(e, "Không tải được nhật ký audit."));
+      setError(errText(e, t("mer.audit.couldNotLoadTheAuditLog")));
     }
   }, [orgId, filter, pageNum]);
 
@@ -76,7 +84,7 @@ const LogsView = () => {
     try {
       setSelected(await getAuditEvent(orgId, event.id));
     } catch (e) {
-      setError(errText(e, "Không tải được chi tiết sự kiện."));
+      setError(errText(e, t("mer.audit.couldNotLoadEventDetails")));
     }
   };
 
@@ -87,14 +95,14 @@ const LogsView = () => {
         <Col xl={selected ? 7 : 12}>
           <Card>
             <CardBody>
-              <h5 className="card-title mb-3">Nhật ký audit</h5>
+              <h5 className="card-title mb-3">{t("mer.audit.auditLog")}</h5>
               <Row className="mb-3">
                 {(
                   [
-                    ["actorId", "Người thực hiện (ID)"],
-                    ["action", "Hành động"],
-                    ["objectType", "Loại đối tượng"],
-                    ["objectId", "ID đối tượng"],
+                    ["actorId", t("mer.audit.actorId")],
+                    ["action", t("mer.audit.action")],
+                    ["objectType", t("mer.audit.objectType")],
+                    ["objectId", t("mer.audit.objectId")],
                   ] as const
                 ).map(([key, label]) => (
                   <Col md={3} key={key}>
@@ -115,11 +123,11 @@ const LogsView = () => {
               <Table hover responsive className="align-middle mb-0">
                 <thead>
                   <tr>
-                    <th>Thời gian</th>
-                    <th>Hành động</th>
-                    <th>Đối tượng</th>
-                    <th>Người thực hiện</th>
-                    <th>Tầng</th>
+                    <th>{t("mer.audit.time")}</th>
+                    <th>{t("mer.audit.action")}</th>
+                    <th>{t("mer.audit.object")}</th>
+                    <th>{t("mer.audit.performedBy")}</th>
+                    <th>{t("mer.audit.layer")}</th>
                     <th></th>
                   </tr>
                 </thead>
@@ -133,11 +141,12 @@ const LogsView = () => {
                       <td className="fs-13">
                         {ev.objectType}
                       </td>
-                      <td className="fs-12">{ev.actorId ? "Người dùng hệ thống" : "Hệ thống"}</td>
+                      <td className="fs-12">{ev.actorId ? t("mer.audit.systemUser") : t("mer.audit.system")}</td>
                       <td>{ev.tier}</td>
                       <td>
                         <Button size="sm" color="light" onClick={() => void openDetail(ev)}>
-                          Chi tiết
+                          
+                          {t("mer.audit.details")}
                         </Button>
                       </td>
                     </tr>
@@ -145,7 +154,8 @@ const LogsView = () => {
                   {(page?.items ?? []).length === 0 && (
                     <tr>
                       <td colSpan={6} className="text-center text-muted py-4">
-                        Không có sự kiện nào khớp bộ lọc.
+                        
+                        {t("mer.audit.noEventsMatchTheFilter")}
                       </td>
                     </tr>
                   )}
@@ -159,21 +169,21 @@ const LogsView = () => {
           <Col xl={5}>
             <Card>
               <CardBody>
-                <h5 className="card-title mb-3">Chi tiết sự kiện</h5>
+                <h5 className="card-title mb-3">{t("mer.audit.eventDetails")}</h5>
                 <p className="fs-13 mb-2">
                   <strong>{selected.action}</strong> · {fmtTime(selected.timestamp)}
                   
                 </p>
-                <h6>Thay đổi theo trường</h6>
+                <h6>{t("mer.audit.fieldChanges")}</h6>
                 {selected.changes.length === 0 ? (
-                  <p className="text-muted fs-13">Không có diff trường (sự kiện dạng tín hiệu).</p>
+                  <p className="text-muted fs-13">{t("mer.audit.noFieldDiffSignalEvent")}</p>
                 ) : (
                   <Table size="sm" className="align-middle">
                     <thead>
                       <tr>
-                        <th>Trường</th>
-                        <th>Từ</th>
-                        <th>Thành</th>
+                        <th>{t("mer.audit.field")}</th>
+                        <th>{t("mer.audit.from")}</th>
+                        <th>{t("mer.audit.to")}</th>
                       </tr>
                     </thead>
                     <tbody>
@@ -187,7 +197,7 @@ const LogsView = () => {
                     </tbody>
                   </Table>
                 )}
-                <h6 className="mt-3">Chuỗi băm (AUD-05)</h6>
+                <h6 className="mt-3">{t("mer.audit.hashChainAud05")}</h6>
                 <p className="fs-12 text-break mb-1">prev: {selected.prevHash}</p>
                 <p className="fs-12 text-break mb-0">hash: {selected.hash}</p>
               </CardBody>
@@ -200,6 +210,7 @@ const LogsView = () => {
 };
 
 const AlertsView = () => {
+  const { t } = useTranslation();
   const orgId = useOrgId(auditOrgId);
   const [page, setPage] = useState<PageResult<AuditAlert> | null>(null);
   const [pageNum, setPageNum] = useState(1);
@@ -209,7 +220,7 @@ const AlertsView = () => {
     if (!orgId) return;
     listAuditAlerts(orgId, pageNum, 20)
       .then(setPage)
-      .catch(e => setError(errText(e, "Không tải được cảnh báo audit.")));
+      .catch(e => setError(errText(e, t("mer.audit.couldNotLoadAuditAlerts"))));
   }, [orgId, pageNum]);
 
   return (
@@ -217,14 +228,14 @@ const AlertsView = () => {
       <ErrorNotice error={error} />
       <Card>
         <CardBody>
-          <h5 className="card-title mb-3">Cảnh báo hành động nhạy cảm (AUD-07)</h5>
+          <h5 className="card-title mb-3">{t("mer.audit.sensitiveActionAlertsAud07")}</h5>
           <Table hover responsive className="align-middle mb-0">
             <thead>
               <tr>
-                <th>Thời gian</th>
-                <th>Hành động</th>
-                <th>Đối tượng</th>
-                <th>Người thực hiện</th>
+                <th>{t("mer.audit.time")}</th>
+                <th>{t("mer.audit.action")}</th>
+                <th>{t("mer.audit.object")}</th>
+                <th>{t("mer.audit.performedBy")}</th>
               </tr>
             </thead>
             <tbody>
@@ -237,13 +248,14 @@ const AlertsView = () => {
                   <td className="fs-13">
                     {a.objectType}
                   </td>
-                  <td className="fs-12">{a.actorId ? "Người dùng hệ thống" : "Hệ thống"}</td>
+                  <td className="fs-12">{a.actorId ? t("mer.audit.systemUser") : t("mer.audit.system")}</td>
                 </tr>
               ))}
               {(page?.items ?? []).length === 0 && (
                 <tr>
                   <td colSpan={4} className="text-center text-muted py-4">
-                    Chưa có cảnh báo nào.
+                    
+                    {t("mer.audit.noAlertsYet")}
                   </td>
                 </tr>
               )}
@@ -251,7 +263,8 @@ const AlertsView = () => {
           </Table>
           <Pager page={page} onChange={setPageNum} />
           <p className="text-muted fs-13 mt-3 mb-0">
-            Cảnh báo phát sinh từ các hành động nhạy cảm: xuất dữ liệu, thay đổi quyền, xoá bản ghi, đăng nhập thất bại.
+            
+            {t("mer.audit.alertsAriseFromSensitiveActionsDataExport")}
           </p>
         </CardBody>
       </Card>
@@ -260,6 +273,7 @@ const AlertsView = () => {
 };
 
 const TimelineView = () => {
+  const { t } = useTranslation();
   const orgId = useOrgId(auditOrgId);
   const [userId, setUserId] = useState("");
   const [page, setPage] = useState<PageResult<AuditEvent> | null>(null);
@@ -275,7 +289,7 @@ const TimelineView = () => {
       setPage(await getUserTimeline(orgId, userId, p, 20));
       setPageNum(p);
     } catch (e) {
-      setError(errText(e, "Không tải được dòng thời gian."));
+      setError(errText(e, t("mer.audit.couldNotLoadTheTimeline")));
     } finally {
       setBusy(false);
     }
@@ -286,23 +300,24 @@ const TimelineView = () => {
       <ErrorNotice error={error} />
       <Card>
         <CardBody>
-          <h5 className="card-title mb-3">Dòng thời gian theo người dùng (AUD-04)</h5>
+          <h5 className="card-title mb-3">{t("mer.audit.timelineByUserAud04")}</h5>
           <div className="d-flex gap-2 mb-3">
             <Input
-              placeholder="ID người dùng (account id)"
+              placeholder={t("mer.audit.userIdAccountId")}
               value={userId}
               onChange={e => setUserId(e.target.value)}
             />
             <Button color="primary" disabled={busy || !userId} onClick={() => void load(1)}>
-              Tra cứu
+              
+              {t("mer.audit.lookUp")}
             </Button>
           </div>
           <Table hover responsive className="align-middle mb-0">
             <thead>
               <tr>
-                <th>Thời gian</th>
-                <th>Hành động</th>
-                <th>Đối tượng</th>
+                <th>{t("mer.audit.time")}</th>
+                <th>{t("mer.audit.action")}</th>
+                <th>{t("mer.audit.object")}</th>
               </tr>
             </thead>
             <tbody>
@@ -327,17 +342,18 @@ const TimelineView = () => {
 };
 
 const AuditSection = ({ section }: { section: string }) => {
+  const { t } = useTranslation();
   const titles: Record<string, string> = {
-    "audit-logs": "Nhật ký audit",
-    alerts: "Cảnh báo nhạy cảm",
-    timeline: "Dòng thời gian người dùng",
+    "audit-logs": t("mer.audit.auditLog"),
+    alerts: t("mer.audit.sensitiveAlerts"),
+    timeline: t("mer.audit.userTimeline"),
   };
   return (
     <div className="page-content">
       <div className="container-fluid">
         <BreadCrumb
-          title={titles[section] ?? "Nhật ký & Audit"}
-          pageTitle="Hệ thống · Audit"
+          title={titles[section] ?? t("mer.audit.logAudit")}
+          pageTitle={t("mer.audit.systemAudit")}
         />
         {section === "audit-logs" && <LogsView />}
         {section === "alerts" && <AlertsView />}

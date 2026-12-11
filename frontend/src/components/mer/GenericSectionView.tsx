@@ -1,10 +1,21 @@
 "use client";
 
 import React, { useCallback, useEffect, useState } from "react";
-import { Badge, Button, Card, CardBody, Col, Row, Spinner, Table } from "reactstrap";
+import {
+  Badge,
+  Button,
+  Card,
+  CardBody,
+  Col,
+  Row,
+  Spinner,
+  Table,
+} from "reactstrap";
 import BreadCrumb from "@/components/Common/BreadCrumb";
 import { ErrorNotice, errText, useOrgId } from "@/components/mer/shared";
-import { kindLabel } from "@/components/mer/ModulePlaceholder";
+import { kindLabelKey } from "@/components/mer/ModulePlaceholder";
+import i18n from "i18next";
+import { useTranslation } from "react-i18next";
 import type { ModuleMenu, ModuleSubmenu } from "@/config/module-menus";
 import { merGet } from "@/lib/mer/api";
 import { getDefaultOrgId } from "@/lib/mer/auth";
@@ -39,8 +50,12 @@ function readableEndpoint(submenu: ModuleSubmenu) {
 
 function cellText(value: unknown): string {
   if (value === null || value === undefined) return "—";
-  if (typeof value === "boolean") return value ? "Có" : "Không";
-  if (typeof value === "number") return value.toLocaleString("vi-VN");
+  if (typeof value === "boolean")
+    return i18n.t(value ? "mer.common.yes" : "mer.common.no");
+  if (typeof value === "number")
+    return value.toLocaleString(
+      i18n.language?.startsWith("en") ? "en-US" : "vi-VN"
+    );
   if (typeof value === "string") return value;
   const json = JSON.stringify(value);
   return json.length > 120 ? `${json.slice(0, 117)}…` : json;
@@ -51,7 +66,7 @@ function rowsOf(data: unknown): Record<string, unknown>[] | null {
     return data.map(row =>
       row && typeof row === "object"
         ? (row as Record<string, unknown>)
-        : { "Giá trị": row }
+        : { [i18n.t("mer.common.value")]: row }
     );
   }
   if (data && typeof data === "object") {
@@ -69,6 +84,9 @@ export default function GenericSectionView({
   module: ModuleMenu;
   submenu: ModuleSubmenu;
 }) {
+  const { t } = useTranslation();
+  const moduleTitle = t(module.titleKey, { defaultValue: module.title });
+  const submenuLabel = t(submenu.labelKey, { defaultValue: submenu.label });
   const orgId = useOrgId(getDefaultOrgId);
   const endpoint = readableEndpoint(submenu);
   const [rows, setRows] = useState<Record<string, unknown>[] | null>(null);
@@ -83,11 +101,11 @@ export default function GenericSectionView({
       const path = endpoint.path.replace(":orgId", orgId);
       setRows(rowsOf(await merGet<unknown>(path)));
     } catch (e) {
-      setError(errText(e, "Không tải được dữ liệu của mục này."));
+      setError(errText(e, t("mer.shared.genericLoadFailed")));
     } finally {
       setLoading(false);
     }
-  }, [orgId, endpoint]);
+  }, [orgId, endpoint, t]);
 
   useEffect(() => {
     void load();
@@ -100,7 +118,7 @@ export default function GenericSectionView({
   return (
     <div className="page-content">
       <div className="container-fluid">
-        <BreadCrumb title={submenu.label} pageTitle={module.title} />
+        <BreadCrumb title={submenuLabel} pageTitle={moduleTitle} />
         <ErrorNotice error={error} />
         <Row>
           <Col lg={12}>
@@ -108,14 +126,14 @@ export default function GenericSectionView({
               <CardBody>
                 <div className="d-flex align-items-center justify-content-between mb-3">
                   <h5 className="card-title mb-0">
-                    {module.title} — {submenu.label}
+                    {moduleTitle} — {submenuLabel}
                   </h5>
-                  <Badge color="info">{kindLabel(submenu.kind)}</Badge>
+                  <Badge color="info">{t(kindLabelKey(submenu.kind))}</Badge>
                 </div>
                 {endpoint ? (
                   <React.Fragment>
                     <p className="text-muted fs-13">
-                      Dữ liệu của tổ chức đang đăng nhập.
+                      {t("mer.shared.genericOrgData")}
                     </p>
                     {loading ? (
                       <div className="text-center py-4">
@@ -144,14 +162,13 @@ export default function GenericSectionView({
                       </Table>
                     ) : (
                       <p className="text-muted mb-0">
-                        Chưa có dữ liệu nào trong mục này.
+                        {t("mer.shared.genericEmpty")}
                       </p>
                     )}
                   </React.Fragment>
                 ) : (
                   <p className="text-muted mb-0">
-                    Mục này cần dữ liệu đầu vào từ các mục liên quan;
-                    kết quả xuất hiện ở các mục danh sách tương ứng.
+                    {t("mer.shared.genericNeedsInput")}
                   </p>
                 )}
                 <div className="d-flex justify-content-end mt-3">
@@ -162,7 +179,7 @@ export default function GenericSectionView({
                     onClick={() => void load()}
                   >
                     <i className="ri-refresh-line align-bottom me-1"></i>
-                    Tải lại
+                    {t("mer.common.reload")}
                   </Button>
                 </div>
               </CardBody>

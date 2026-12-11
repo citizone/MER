@@ -4,7 +4,8 @@ import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Alert, Button, Form, Input, Label } from "reactstrap";
 import { confirmPasswordReset } from "@/lib/mer/auth";
-import { MerApiError } from "@/lib/mer/api";
+import { MerApiError, userFacingErrorText } from "@/lib/mer/api";
+import { useTranslation } from "react-i18next";
 
 // MER reset password: the second half of the forgot-password flow,
 // in the same Velzon cover form column (title block, password
@@ -14,6 +15,7 @@ import { MerApiError } from "@/lib/mer/api";
 // existing session of the account, so the user signs in again with
 // the new password.
 const ResetPassword = () => {
+  const { t } = useTranslation();
   const router = useRouter();
   const searchParams = useSearchParams();
   const token = searchParams.get("token") ?? "";
@@ -44,7 +46,7 @@ const ResetPassword = () => {
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (formData.password !== formData.confirmPassword) {
-      setErrorLines(["Mật khẩu nhập lại không khớp."]);
+      setErrorLines([t("mer.auth.passwordMismatch")]);
       return;
     }
     setErrorLines([]);
@@ -55,26 +57,24 @@ const ResetPassword = () => {
     } catch (error) {
       if (error instanceof MerApiError) {
         if (error.code === "PASSWORD_RESET_INVALID") {
-          setErrorLines([
-            "Liên kết đặt lại mật khẩu đã hết hạn hoặc đã được sử dụng. Vui lòng yêu cầu liên kết mới.",
-          ]);
+          setErrorLines([t("mer.auth.resetInvalidLink")]);
         } else if (error.code === "PASSWORD_REUSED") {
-          setErrorLines([
-            "Mật khẩu mới không được trùng với mật khẩu hiện tại hoặc 5 mật khẩu gần nhất.",
-          ]);
+          setErrorLines([t("mer.auth.passwordReused")]);
         } else if (
           error.code === "PASSWORD_POLICY_VIOLATION" &&
           Array.isArray(error.details)
         ) {
           setErrorLines([
-            "Mật khẩu chưa đạt yêu cầu:",
+            t("mer.auth.passwordPolicy"),
             ...(error.details as string[]),
           ]);
         } else {
-          setErrorLines([error.message]);
+          setErrorLines([
+            userFacingErrorText(error, t("mer.auth.resetFailed")),
+          ]);
         }
       } else {
-        setErrorLines(["Đặt lại mật khẩu thất bại. Vui lòng thử lại sau."]);
+        setErrorLines([t("mer.auth.resetFailed")]);
       }
     } finally {
       setSubmitting(false);
@@ -87,48 +87,41 @@ const ResetPassword = () => {
   ).length;
   // USR-04: at least 10 characters and at least 3 of the 4 classes.
   const rules = [
-    { ok: password.length >= 10, label: "Ít nhất 10 ký tự" },
-    { ok: /[a-z]/.test(password), label: "Có chữ thường (a-z)" },
-    { ok: /[A-Z]/.test(password), label: "Có chữ hoa (A-Z)" },
-    { ok: /[0-9]/.test(password), label: "Có chữ số (0-9)" },
-    { ok: /[^A-Za-z0-9]/.test(password), label: "Có ký hiệu (ví dụ !@#)" },
-    {
-      ok: classCount >= 3,
-      label: "Trộn ít nhất 3 trong 4 nhóm ký tự trên",
-    },
+    { ok: password.length >= 10, label: t("mer.auth.ruleMinLength") },
+    { ok: /[a-z]/.test(password), label: t("mer.auth.ruleLower") },
+    { ok: /[A-Z]/.test(password), label: t("mer.auth.ruleUpper") },
+    { ok: /[0-9]/.test(password), label: t("mer.auth.ruleDigit") },
+    { ok: /[^A-Za-z0-9]/.test(password), label: t("mer.auth.ruleSymbol") },
+    { ok: classCount >= 3, label: t("mer.auth.ruleMix") },
   ];
 
   return (
     <React.Fragment>
       <div>
-        <h5 className="text-primary">Đặt lại mật khẩu</h5>
-        <p className="text-muted">
-          Tạo mật khẩu mới cho tài khoản MER của bạn.
-        </p>
+        <h5 className="text-primary">{t("mer.auth.resetTitle")}</h5>
+        <p className="text-muted">{t("mer.auth.resetSubtitle")}</p>
       </div>
 
       <div className="mt-4">
         {done ? (
           <React.Fragment>
             <Alert color="success" className="py-2">
-              Đặt lại mật khẩu thành công! Mọi phiên đăng nhập cũ đã bị đăng
-              xuất. Đang chuyển tới trang đăng nhập…
+              {t("mer.auth.resetSuccess")}
             </Alert>
             <div className="mt-4">
               <Link href="/login" className="btn btn-primary w-100">
-                Đi tới đăng nhập
+                {t("mer.auth.goToLogin")}
               </Link>
             </div>
           </React.Fragment>
         ) : !token ? (
           <React.Fragment>
             <Alert color="danger" className="py-2">
-              Liên kết đặt lại mật khẩu không hợp lệ — thiếu mã token. Vui lòng
-              mở đúng liên kết trong email, hoặc yêu cầu liên kết mới.
+              {t("mer.auth.resetMissingToken")}
             </Alert>
             <div className="mt-4">
               <Link href="/forgot-password" className="btn btn-primary w-100">
-                Yêu cầu liên kết mới
+                {t("mer.auth.requestNewLink")}
               </Link>
             </div>
           </React.Fragment>
@@ -145,7 +138,7 @@ const ResetPassword = () => {
             <Form onSubmit={handleSubmit}>
               <div className="mb-3">
                 <Label htmlFor="password-input" className="form-label">
-                  Mật khẩu mới
+                  {t("mer.auth.newPassword")}
                 </Label>
                 <div className="position-relative auth-pass-inputgroup mb-3">
                   <Input
@@ -155,14 +148,18 @@ const ResetPassword = () => {
                     name="password"
                     value={formData.password}
                     onChange={handleChange}
-                    placeholder="Nhập mật khẩu mới"
+                    placeholder={t("mer.auth.enterNewPassword")}
                     required
                   />
                   <button
                     className="btn btn-link position-absolute end-0 top-0 text-decoration-none text-muted password-addon"
                     type="button"
                     onClick={() => setPasswordShow(!passwordShow)}
-                    aria-label={passwordShow ? "Ẩn mật khẩu" : "Hiện mật khẩu"}
+                    aria-label={
+                      passwordShow
+                        ? t("mer.common.hidePassword")
+                        : t("mer.common.showPassword")
+                    }
                   >
                     <i className="ri-eye-fill align-middle"></i>
                   </button>
@@ -182,7 +179,7 @@ const ResetPassword = () => {
               </div>
               <div className="mb-3">
                 <Label htmlFor="confirm-password-input" className="form-label">
-                  Nhập lại mật khẩu mới
+                  {t("mer.auth.confirmNewPassword")}
                 </Label>
                 <Input
                   type="password"
@@ -191,7 +188,7 @@ const ResetPassword = () => {
                   name="confirmPassword"
                   value={formData.confirmPassword}
                   onChange={handleChange}
-                  placeholder="Nhập lại mật khẩu mới"
+                  placeholder={t("mer.auth.confirmNewPassword")}
                   required
                 />
               </div>
@@ -203,7 +200,9 @@ const ResetPassword = () => {
                   type="submit"
                   disabled={submitting}
                 >
-                  {submitting ? "Đang đặt lại…" : "Đặt lại mật khẩu"}
+                  {submitting
+                    ? t("mer.auth.resetting")
+                    : t("mer.auth.resetTitle")}
                 </Button>
               </div>
             </Form>
@@ -212,12 +211,12 @@ const ResetPassword = () => {
 
         <div className="mt-5 text-center">
           <p className="mb-0">
-            Đã nhớ lại mật khẩu ?{" "}
+            {t("mer.auth.rememberedAgain")}{" "}
             <Link
               href="/login"
               className="fw-semibold text-primary text-decoration-underline"
             >
-              Đăng nhập
+              {t("mer.common.login")}
             </Link>
           </p>
         </div>

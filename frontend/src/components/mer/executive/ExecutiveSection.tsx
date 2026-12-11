@@ -14,6 +14,7 @@ import {
   Spinner,
   Table,
 } from "reactstrap";
+import { useTranslation } from "react-i18next";
 import BreadCrumb from "@/components/Common/BreadCrumb";
 import {
   ErrorNotice,
@@ -58,9 +59,16 @@ const SEVERITY_BADGE: Record<string, string> = {
   critical: "danger",
 };
 
+const SEVERITY_LABEL: Record<string, string> = {
+  info: "mer.executive.severityInfo",
+  warning: "mer.executive.severityWarning",
+  critical: "mer.executive.severityCritical",
+};
+
 const pct = (v: number): string => `${Math.round(v * 1000) / 10}%`;
 
 const WorkspacesView = () => {
+  const { t } = useTranslation();
   const orgId = useOrgId(executiveOrgId);
   const [page, setPage] = useState<PageResult<WorkspaceConfig> | null>(null);
   const [pageNum, setPageNum] = useState(1);
@@ -74,7 +82,7 @@ const WorkspacesView = () => {
     try {
       setPage(await listWorkspaces(orgId, pageNum, 20));
     } catch (e) {
-      setError(errText(e, "Không tải được không gian làm việc."));
+      setError(errText(e, t("mer.executive.couldNotLoadWorkspaces")));
     }
   }, [orgId, pageNum]);
 
@@ -90,35 +98,35 @@ const WorkspacesView = () => {
       <SuccessNotice message={success} />
       <Card>
         <CardBody>
-          <h5 className="card-title mb-3">Tạo không gian theo vai trò</h5>
+          <h5 className="card-title mb-3">{t("mer.executive.createRoleWorkspace")}</h5>
           <Row>
             <Col md={2}>
               <FormGroup>
-                <Label>Vai trò</Label>
+                <Label>{t("mer.executive.role")}</Label>
                 <Input value={form.role} onChange={e => setForm({ ...form, role: e.target.value })} placeholder="owner / manager…" />
               </FormGroup>
             </Col>
             <Col md={3}>
               <FormGroup>
-                <Label>Tiêu đề</Label>
+                <Label>{t("mer.executive.title")}</Label>
                 <Input value={form.title} onChange={e => setForm({ ...form, title: e.target.value })} />
               </FormGroup>
             </Col>
             <Col md={3}>
               <FormGroup>
-                <Label>Widget (khoá, cách nhau dấu phẩy)</Label>
+                <Label>{t("mer.executive.widgetsCommaSeparated")}</Label>
                 <Input value={form.widgetKeys} onChange={e => setForm({ ...form, widgetKeys: e.target.value })} />
               </FormGroup>
             </Col>
             <Col md={2}>
               <FormGroup>
-                <Label>Route menu</Label>
+                <Label>{t("mer.executive.menuRoutes")}</Label>
                 <Input value={form.menuRoutes} onChange={e => setForm({ ...form, menuRoutes: e.target.value })} />
               </FormGroup>
             </Col>
             <Col md={2}>
               <FormGroup>
-                <Label>Hành động</Label>
+                <Label>{t("mer.executive.actions")}</Label>
                 <Input value={form.actions} onChange={e => setForm({ ...form, actions: e.target.value })} />
               </FormGroup>
             </Col>
@@ -138,31 +146,31 @@ const WorkspacesView = () => {
                     menuRoutes: split(form.menuRoutes),
                     actions: split(form.actions),
                   });
-                  setSuccess("Đã tạo không gian làm việc.");
+                  setSuccess(t("mer.executive.workspaceCreated"));
                   await load();
                 } catch (e) {
-                  setError(errText(e, "Không tạo được không gian."));
+                  setError(errText(e, t("mer.executive.couldNotCreateWorkspace")));
                 } finally {
                   setBusy(false);
                 }
               })()
             }
           >
-            {busy ? <Spinner size="sm" /> : "Tạo không gian"}
+            {busy ? <Spinner size="sm" /> : t("mer.executive.createWorkspace")}
           </Button>
         </CardBody>
       </Card>
       <Card>
         <CardBody>
-          <h5 className="card-title mb-3">Không gian theo vai trò</h5>
+          <h5 className="card-title mb-3">{t("mer.executive.roleWorkspaces")}</h5>
           <Table hover responsive className="align-middle mb-0">
             <thead>
               <tr>
-                <th>Tiêu đề</th>
-                <th>Vai trò</th>
-                <th>Số widget</th>
-                <th>Số mục menu</th>
-                <th>Hành động</th>
+                <th>{t("mer.executive.title")}</th>
+                <th>{t("mer.executive.role")}</th>
+                <th>{t("mer.executive.widgetCount")}</th>
+                <th>{t("mer.executive.menuItemCount")}</th>
+                <th>{t("mer.executive.actions")}</th>
                 <th></th>
               </tr>
             </thead>
@@ -184,12 +192,12 @@ const WorkspacesView = () => {
                             await updateWorkspace(orgId, w.id, { title: `${w.title} ` });
                             await load();
                           } catch (e) {
-                            setError(errText(e, "Không cập nhật được không gian."));
+                            setError(errText(e, t("mer.executive.couldNotUpdateWorkspace")));
                           }
                         })()
                       }
                     >
-                      Chạm cập nhật
+                      {t("mer.executive.touchUpdate")}
                     </Button>
                   </td>
                 </tr>
@@ -204,6 +212,7 @@ const WorkspacesView = () => {
 };
 
 const OverviewView = () => {
+  const { t } = useTranslation();
   const orgId = useOrgId(executiveOrgId);
   const [overview, setOverview] = useState<ExecutiveOverview | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -212,29 +221,29 @@ const OverviewView = () => {
     if (!orgId) return;
     getOverview(orgId)
       .then(setOverview)
-      .catch(e => setError(errText(e, "Không tải được tổng quan điều hành.")));
+      .catch(e => setError(errText(e, t("mer.executive.couldNotLoadOverview"))));
   }, [orgId]);
 
   if (!overview) {
     return (
       <React.Fragment>
         <ErrorNotice error={error} />
-        <p className="text-muted">Đang tải tổng quan…</p>
+        <p className="text-muted">{t("mer.executive.loadingOverview")}</p>
       </React.Fragment>
     );
   }
 
   const cards: { label: string; value: string; source: string }[] = [
-    { label: "Doanh thu", value: fmtVnd(overview.revenue.value), source: overview.revenue.source },
-    { label: "Đơn hàng", value: fmtNum(overview.orders.value), source: overview.orders.source },
+    { label: t("mer.executive.revenue"), value: fmtVnd(overview.revenue.value), source: overview.revenue.source },
+    { label: t("mer.executive.orders"), value: fmtNum(overview.orders.value), source: overview.orders.source },
     {
-      label: "Công nợ phải thu",
-      value: `${fmtVnd(overview.receivables.total)} (quá hạn ${fmtVnd(overview.receivables.overdue)})`,
+      label: t("mer.executive.receivables"),
+      value: t("mer.executive.overdueAmount", { v0: fmtVnd(overview.receivables.total), v1: fmtVnd(overview.receivables.overdue) }),
       source: overview.receivables.source,
     },
     {
-      label: "Tồn kho cần chú ý",
-      value: `${fmtNum(overview.inventoryAlerts.lowStockCount)} SKU dưới ngưỡng · ${fmtNum(overview.inventoryAlerts.openAlertInstances)} cảnh báo mở`,
+      label: t("mer.executive.inventoryNeedingAttention"),
+      value: t("mer.executive.inventoryAlertSummary", { v0: fmtNum(overview.inventoryAlerts.lowStockCount), v1: fmtNum(overview.inventoryAlerts.openAlertInstances) }),
       source: overview.inventoryAlerts.source,
     },
   ];
@@ -249,7 +258,7 @@ const OverviewView = () => {
               <CardBody>
                 <p className="text-muted fs-13 mb-1">{c.label}</p>
                 <h5 className="mb-1">{c.value}</h5>
-                <p className="text-muted fs-12 mb-0">Nguồn: {c.source}</p>
+                <p className="text-muted fs-12 mb-0">{t("mer.executive.source", { v0: c.source })}</p>
               </CardBody>
             </Card>
           </Col>
@@ -257,18 +266,18 @@ const OverviewView = () => {
       </Row>
       <Card>
         <CardBody>
-          <h5 className="card-title mb-3">Tiến độ & phê duyệt</h5>
+          <h5 className="card-title mb-3">{t("mer.executive.progressAndApprovals")}</h5>
           <div className="d-flex gap-4 flex-wrap fs-13">
             <span>
-              Việc chờ duyệt: <strong>{fmtNum(overview.pendingApprovals)}</strong>
+              {t("mer.executive.pendingApprovals")} <strong>{fmtNum(overview.pendingApprovals)}</strong>
             </span>
             {overview.okrProgress && (
               <span>
-                Tiến độ OKR chu kỳ hiện tại: <strong>{pct(overview.okrProgress.progress)}</strong>{" "}
-                <span className="text-muted">(nguồn: {overview.okrProgress.source})</span>
+                {t("mer.executive.currentOkrProgress")} <strong>{pct(overview.okrProgress.progress)}</strong>{" "}
+                <span className="text-muted">{t("mer.executive.sourceInline", { v0: overview.okrProgress.source })}</span>
               </span>
             )}
-            <span className="text-muted">Tổng hợp lúc {fmtTime(overview.asOf)}</span>
+            <span className="text-muted">{t("mer.executive.compiledAt", { v0: fmtTime(overview.asOf) })}</span>
           </div>
         </CardBody>
       </Card>
@@ -277,6 +286,7 @@ const OverviewView = () => {
 };
 
 const BriefingView = () => {
+  const { t } = useTranslation();
   const orgId = useOrgId(executiveOrgId);
   const [briefing, setBriefing] = useState<ExecutiveBriefing | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -289,7 +299,7 @@ const BriefingView = () => {
     try {
       setBriefing(await getBriefing(orgId));
     } catch (e) {
-      setError(errText(e, "Không tạo được bản tóm tắt điều hành."));
+      setError(errText(e, t("mer.executive.couldNotCreateBriefing")));
     } finally {
       setBusy(false);
     }
@@ -305,9 +315,9 @@ const BriefingView = () => {
       <Card>
         <CardBody>
           <div className="d-flex justify-content-between align-items-center mb-3">
-            <h5 className="card-title mb-0">Tóm tắt điều hành</h5>
+            <h5 className="card-title mb-0">{t("mer.executive.executiveBriefing")}</h5>
             <Button size="sm" color="primary" disabled={busy} onClick={() => void load()}>
-              {busy ? <Spinner size="sm" /> : "Tạo lại"}
+              {busy ? <Spinner size="sm" /> : t("mer.executive.regenerate")}
             </Button>
           </div>
           {briefing && (
@@ -319,13 +329,13 @@ const BriefingView = () => {
               </ul>
               {briefing.openAlerts.length > 0 && (
                 <React.Fragment>
-                  <h6>Cảnh báo đang mở</h6>
+                  <h6>{t("mer.executive.openAlerts")}</h6>
                   <Table size="sm" className="align-middle mb-0">
                     <thead>
                       <tr>
-                        <th>Chỉ số</th>
-                        <th>Giá trị / ngưỡng</th>
-                        <th>Mức độ</th>
+                        <th>{t("mer.executive.metric")}</th>
+                        <th>{t("mer.executive.valueThreshold")}</th>
+                        <th>{t("mer.executive.severity")}</th>
                       </tr>
                     </thead>
                     <tbody>
@@ -336,7 +346,7 @@ const BriefingView = () => {
                             {fmtNum(a.value)} / {fmtNum(a.limit)}
                           </td>
                           <td>
-                            <Badge color={SEVERITY_BADGE[a.severity] ?? "secondary"}>{a.severity}</Badge>
+                            <Badge color={SEVERITY_BADGE[a.severity] ?? "secondary"}>{SEVERITY_LABEL[a.severity] ? t(SEVERITY_LABEL[a.severity]) : a.severity}</Badge>
                           </td>
                         </tr>
                       ))}
@@ -345,9 +355,7 @@ const BriefingView = () => {
                 </React.Fragment>
               )}
               <p className="text-muted fs-12 mt-3 mb-0">
-                Tạo lúc {fmtTime(briefing.generatedAt)}
-                · các dòng tóm tắt được soạn từ số liệu
-                thật của các module sở hữu (không dùng mô hình AI bên ngoài).
+                {t("mer.executive.briefingFootnote", { v0: fmtTime(briefing.generatedAt) })}
               </p>
             </React.Fragment>
           )}
@@ -358,6 +366,7 @@ const BriefingView = () => {
 };
 
 const ApprovalsView = () => {
+  const { t } = useTranslation();
   const orgId = useOrgId(executiveOrgId);
   const [items, setItems] = useState<ApprovalInboxItem[]>([]);
   const [error, setError] = useState<string | null>(null);
@@ -368,7 +377,7 @@ const ApprovalsView = () => {
     try {
       setItems(await listApprovals(orgId));
     } catch (e) {
-      setError(errText(e, "Không tải được hộp duyệt."));
+      setError(errText(e, t("mer.executive.couldNotLoadApprovalInbox")));
     }
   }, [orgId]);
 
@@ -381,10 +390,10 @@ const ApprovalsView = () => {
     setSuccess(null);
     try {
       await decideApproval(orgId, item.workflowId, { decision });
-      setSuccess(`Đã ${decision === "approved" ? "duyệt" : "từ chối"}: ${item.documentTitle}.`);
+      setSuccess(decision === "approved" ? t("mer.executive.approvedDocument", { v0: item.documentTitle }) : t("mer.executive.rejectedDocument", { v0: item.documentTitle }));
       await load();
     } catch (e) {
-      setError(errText(e, "Không quyết định được — việc duyệt thật thuộc module Chứng từ & Phê duyệt."));
+      setError(errText(e, t("mer.executive.couldNotDecideApproval")));
     }
   };
 
@@ -394,14 +403,14 @@ const ApprovalsView = () => {
       <SuccessNotice message={success} />
       <Card>
         <CardBody>
-          <h5 className="card-title mb-3">Hộp phê duyệt điều hành</h5>
+          <h5 className="card-title mb-3">{t("mer.executive.executiveApprovalInbox")}</h5>
           <Table hover responsive className="align-middle mb-0">
             <thead>
               <tr>
-                <th>Chứng từ</th>
-                <th>Loại</th>
-                <th>Bước</th>
-                <th>Người duyệt / vai trò</th>
+                <th>{t("mer.executive.document")}</th>
+                <th>{t("mer.executive.type")}</th>
+                <th>{t("mer.executive.step")}</th>
+                <th>{t("mer.executive.approverRole")}</th>
                 <th></th>
               </tr>
             </thead>
@@ -419,10 +428,10 @@ const ApprovalsView = () => {
                   <td className="fs-13">{item.role ?? "—"}</td>
                   <td className="text-nowrap">
                     <Button size="sm" color="success" outline onClick={() => void decide(item, "approved")}>
-                      Duyệt
+                      {t("mer.executive.approve")}
                     </Button>{" "}
                     <Button size="sm" color="danger" outline onClick={() => void decide(item, "rejected")}>
-                      Từ chối
+                      {t("mer.executive.reject")}
                     </Button>
                   </td>
                 </tr>
@@ -430,15 +439,14 @@ const ApprovalsView = () => {
               {items.length === 0 && (
                 <tr>
                   <td colSpan={5} className="text-center text-muted py-4">
-                    Không có việc chờ duyệt.
+                    {t("mer.executive.noPendingApprovals")}
                   </td>
                 </tr>
               )}
             </tbody>
           </Table>
           <p className="text-muted fs-13 mt-3 mb-0">
-            Hộp duyệt tổng hợp các luồng phê duyệt của module Chứng từ &amp; Phê duyệt; quyết định được chuyển tiếp về
-            đúng luồng gốc.
+            {t("mer.executive.approvalInboxNote")}
           </p>
         </CardBody>
       </Card>
@@ -447,6 +455,7 @@ const ApprovalsView = () => {
 };
 
 const ActionItemsView = () => {
+  const { t } = useTranslation();
   const orgId = useOrgId(executiveOrgId);
   const [items, setItems] = useState<ActionItem[]>([]);
   const [error, setError] = useState<string | null>(null);
@@ -455,7 +464,7 @@ const ActionItemsView = () => {
     if (!orgId) return;
     listActionItems(orgId)
       .then(setItems)
-      .catch(e => setError(errText(e, "Không tải được việc cần xử lý.")));
+      .catch(e => setError(errText(e, t("mer.executive.couldNotLoadActionItems"))));
   }, [orgId]);
 
   return (
@@ -463,16 +472,16 @@ const ActionItemsView = () => {
       <ErrorNotice error={error} />
       <Card>
         <CardBody>
-          <h5 className="card-title mb-3">Việc cần xử lý</h5>
+          <h5 className="card-title mb-3">{t("mer.executive.actionItems")}</h5>
           <Table hover responsive className="align-middle mb-0">
             <thead>
               <tr>
-                <th>Việc</th>
-                <th>Loại</th>
-                <th>Nguồn</th>
-                <th>Mức độ</th>
-                <th>Người phụ trách</th>
-                <th>Tạo lúc</th>
+                <th>{t("mer.executive.item")}</th>
+                <th>{t("mer.executive.type")}</th>
+                <th>{t("mer.executive.sourceColumn")}</th>
+                <th>{t("mer.executive.severity")}</th>
+                <th>{t("mer.executive.assignee")}</th>
+                <th>{t("mer.executive.createdAt")}</th>
               </tr>
             </thead>
             <tbody>
@@ -483,26 +492,26 @@ const ActionItemsView = () => {
                     <div className="text-muted fs-12">{item.deeplink}</div>
                   </td>
                   <td>
-                    <Badge color={item.kind === "approval" ? "info" : "warning"}>{item.kind}</Badge>
+                    <Badge color={item.kind === "approval" ? "info" : "warning"}>{item.kind === "approval" ? t("mer.executive.kindApproval") : t("mer.executive.kindAlert")}</Badge>
                   </td>
                   <td className="fs-13">
                     {item.sourceType}
                   </td>
                   <td>
                     {item.severity ? (
-                      <Badge color={SEVERITY_BADGE[item.severity] ?? "secondary"}>{item.severity}</Badge>
+                      <Badge color={SEVERITY_BADGE[item.severity] ?? "secondary"}>{SEVERITY_LABEL[item.severity] ? t(SEVERITY_LABEL[item.severity]) : item.severity}</Badge>
                     ) : (
                       "—"
                     )}
                   </td>
-                  <td className="fs-13">{item.assigneeId ? "Đã phân công" : "Chưa phân công"}</td>
+                  <td className="fs-13">{item.assigneeId ? t("mer.executive.assigned") : t("mer.executive.unassigned")}</td>
                   <td className="fs-13">{fmtTime(item.createdAt)}</td>
                 </tr>
               ))}
               {items.length === 0 && (
                 <tr>
                   <td colSpan={6} className="text-center text-muted py-4">
-                    Không có việc cần xử lý.
+                    {t("mer.executive.noActionItems")}
                   </td>
                 </tr>
               )}
@@ -515,17 +524,18 @@ const ActionItemsView = () => {
 };
 
 const ExecutiveSection = ({ section }: { section: string }) => {
+  const { t } = useTranslation();
   const titles: Record<string, string> = {
-    workspaces: "Không gian theo vai trò",
-    overview: "Tổng quan điều hành",
-    briefing: "Tóm tắt điều hành",
-    approvals: "Hộp phê duyệt",
-    "action-items": "Việc cần xử lý",
+    workspaces: t("mer.executive.roleWorkspaces"),
+    overview: t("mer.executive.executiveOverview"),
+    briefing: t("mer.executive.executiveBriefing"),
+    approvals: t("mer.executive.approvalInbox"),
+    "action-items": t("mer.executive.actionItems"),
   };
   return (
     <div className="page-content">
       <div className="container-fluid">
-        <BreadCrumb title={titles[section] ?? "Không gian điều hành"} pageTitle="Điều hành" />
+        <BreadCrumb title={titles[section] ?? t("mer.executive.executiveWorkspace")} pageTitle={t("mer.executive.executive")} />
         {section === "workspaces" && <WorkspacesView />}
         {section === "overview" && <OverviewView />}
         {section === "briefing" && <BriefingView />}

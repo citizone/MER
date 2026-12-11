@@ -1,5 +1,8 @@
 "use client";
 
+import { useTranslation } from "react-i18next";
+import type { TFunction } from "i18next";
+import { matchesSearch } from "@/lib/mer/text";
 import React, { useCallback, useEffect, useState } from "react";
 import { Alert, Button, Card, CardBody, Input, Table } from "reactstrap";
 import BreadCrumb from "@/components/Common/BreadCrumb";
@@ -18,9 +21,9 @@ import {
   type IntercompanyTransaction,
 } from "@/lib/mer/companies";
 import {
-  CODE_RE, ConfirmModal, DetailModal, DetailRows, KpiDashboard, L, StatusPill,
-  TAX_CODE_RE, countBy, displayCode, matchQuery, newestFirst, sumBy, useLang,
-  type ConfirmState, type Lang,
+  CODE_RE, ConfirmModal, DetailModal, DetailRows, KpiDashboard, StatusPill,
+  TAX_CODE_RE, countBy, displayCode, newestFirst, sumBy,
+  type ConfirmState,
 } from "../documents/bizKit";
 
 // Multi-company: registry CRUD (tax-code inline validation), intercompany
@@ -29,22 +32,23 @@ import {
 // is a plain sum of trial balances — the screen says so, per backend doc.
 
 const COMPANY_STATUS = {
-  active: { vi: "Đang hoạt động", en: "Active", color: "success" as const },
-  inactive: { vi: "Ngừng hoạt động", en: "Inactive", color: "secondary" as const },
-  revoked: { vi: "Đã thu hồi", en: "Revoked", color: "danger" as const },
+  active: { labelKey: "mer.companies.active", color: "success" as const },
+  inactive: { labelKey: "mer.companies.inactive", color: "secondary" as const },
+  revoked: { labelKey: "mer.companies.revoked", color: "danger" as const },
 };
-const TX_TYPE: Record<string, { vi: string; en: string }> = {
-  sale: { vi: "Bán hàng", en: "Sale" }, purchase: { vi: "Mua hàng", en: "Purchase" },
-  loan: { vi: "Cho vay", en: "Loan" }, service: { vi: "Dịch vụ", en: "Service" },
-  dividend: { vi: "Cổ tức", en: "Dividend" }, other: { vi: "Khác", en: "Other" },
+const TX_TYPE: Record<string, { labelKey: string }> = {
+  sale: { labelKey: "mer.companies.sale" }, purchase: { labelKey: "mer.companies.purchase" },
+  loan: { labelKey: "mer.companies.loan" }, service: { labelKey: "mer.companies.service" },
+  dividend: { labelKey: "mer.companies.dividend" }, other: { labelKey: "mer.companies.other" },
 };
-const ROLE_LABEL: Record<string, { vi: string; en: string }> = {
-  viewer: { vi: "Chỉ xem", en: "Viewer" },
-  preparer: { vi: "Lập chứng từ", en: "Preparer" },
-  approver: { vi: "Phê duyệt", en: "Approver" },
+const ROLE_LABEL: Record<string, { labelKey: string }> = {
+  viewer: { labelKey: "mer.companies.viewer" },
+  preparer: { labelKey: "mer.companies.preparer" },
+  approver: { labelKey: "mer.companies.approver" },
 };
 
-function useCompanies(lang: Lang) {
+function useCompanies() {
+  const { t } = useTranslation();
   const orgId = companiesOrgId();
   const [companies, setCompanies] = useState<Company[]>([]);
   const [txs, setTxs] = useState<IntercompanyTransaction[]>([]);
@@ -60,48 +64,49 @@ function useCompanies(lang: Lang) {
       setCompanies(newestFirst(cs.items));
       setTxs(newestFirst(ts.items));
     } catch (e) {
-      setError(errText(e, L(lang, "Không tải được danh sách công ty.", "Could not load companies.")));
+      setError(errText(e, t("mer.companies.couldNotLoadCompanies")));
     } finally { setLoading(false); }
-  }, [orgId, lang]);
+  }, [orgId]);
   useEffect(() => { void load(); }, [load]);
   const nameOf = useCallback(
     (id: string) => companies.find(c => c.id === id)?.name ?? id, [companies]);
   return { orgId, companies, txs, loading, error, load, nameOf };
 }
 
-function Dashboard({ lang, companies, txs }: {
-  lang: Lang; companies: Company[]; txs: IntercompanyTransaction[];
+function Dashboard({ companies, txs }: {
+  companies: Company[]; txs: IntercompanyTransaction[];
 }) {
+  const { t } = useTranslation();
   const byType = countBy(txs, t => t.type);
   return (
     <KpiDashboard
       kpis={[
-        { label: L(lang, "Tổng công ty", "Total companies"), value: companies.length, icon: "ri-building-line", color: "primary" },
-        { label: L(lang, "Đang hoạt động", "Active"), value: companies.filter(c => c.status === "active").length, icon: "ri-checkbox-circle-line", color: "success" },
-        { label: L(lang, "Giao dịch liên công ty", "Intercompany transactions"), value: txs.length, icon: "ri-exchange-line", color: "info" },
-        { label: L(lang, "Tổng giá trị giao dịch", "Total transaction value"), value: fmtVnd(sumBy(txs, t => t.amount)), icon: "ri-money-dollar-circle-line", color: "warning" },
+        { label: t("mer.companies.totalCompanies"), value: companies.length, icon: "ri-building-line", color: "primary" },
+        { label: t("mer.companies.active"), value: companies.filter(c => c.status === "active").length, icon: "ri-checkbox-circle-line", color: "success" },
+        { label: t("mer.companies.intercompanyTransactions"), value: txs.length, icon: "ri-exchange-line", color: "info" },
+        { label: t("mer.companies.totalTransactionValue"), value: fmtVnd(sumBy(txs, t => t.amount)), icon: "ri-money-dollar-circle-line", color: "warning" },
       ]}
-      chartTitle={L(lang, "Giao dịch liên công ty theo loại", "Intercompany transactions by type")}
+      chartTitle={t("mer.companies.intercompanyTransactionsByType")}
       chart={Object.entries(TX_TYPE).map(([k, v]) => ({
-        label: L(lang, v.vi, v.en), value: byType.get(k) ?? 0,
+        label: t(v.labelKey), value: byType.get(k) ?? 0,
       }))}
     />
   );
 }
 
-const companyOptions = (companies: Company[], lang: Lang, includeNone = false) => [
-  ...(includeNone ? [{ value: "", label: L(lang, "— Không có công ty mẹ —", "— No parent company —") }] : []),
+const companyOptions = (companies: Company[], t: TFunction, includeNone = false) => [
+  ...(includeNone ? [{ value: "", label: t("mer.companies.noParentCompany") }] : []),
   ...companies.map(c => ({ value: c.id, label: `${c.code} · ${c.name}` })),
 ];
-const taxField = (lang: Lang) => ({
-  name: "taxCode", label: L(lang, "Mã số thuế", "Tax code"), col: 6, pattern: TAX_CODE_RE,
-  patternMessage: L(lang, "Mã số thuế gồm 10 số (hoặc 10 số-3 số).", "Tax code is 10 digits (or 10-3 digits)."),
+const taxField = (t: TFunction) => ({
+  name: "taxCode", label: t("mer.companies.taxCode"), col: 6, pattern: TAX_CODE_RE,
+  patternMessage: t("mer.companies.taxCodeIs10DigitsOr10"),
 });
 
 // ── Companies ───────────────────────────────────────────────────────────────
 const CompaniesView = () => {
-  const lang = useLang();
-  const { orgId, companies, txs, loading, error, load, nameOf } = useCompanies(lang);
+  const { t } = useTranslation();
+  const { orgId, companies, txs, loading, error, load, nameOf } = useCompanies();
   const [search, setSearch] = useState("");
   const [status, setStatus] = useState("");
   const [editing, setEditing] = useState<Company | null>(null);
@@ -110,68 +115,68 @@ const CompaniesView = () => {
   const [subsidiaries, setSubsidiaries] = useState<Company[]>([]);
   const [confirm, setConfirm] = useState<ConfirmState | null>(null);
   const filtered = companies.filter(
-    c => (!status || c.status === status) && matchQuery(search, c.code, c.name, c.taxCode));
+    c => (!status || c.status === status) && matchesSearch(search, c.code, c.name, c.taxCode));
   const openDetail = async (c: Company) => {
     setSelected(c);
     try { setSubsidiaries(newestFirst(await listSubsidiaries(orgId, c.id))); }
     catch { setSubsidiaries([]); }
   };
   const fields = (isEdit: boolean) => [
-    { name: "code", label: L(lang, "Mã công ty", "Company code"), required: true, col: 4,
+    { name: "code", label: t("mer.companies.companyCode"), required: true, col: 4,
       disabled: isEdit, pattern: CODE_RE,
-      patternMessage: L(lang, "Mã chỉ gồm chữ, số, dấu chấm/gạch.", "Code may contain letters, digits, dots and dashes.") },
-    { name: "name", label: L(lang, "Tên công ty", "Company name"), required: true, col: 8 },
-    taxField(lang),
-    { name: "parentCompanyId", label: L(lang, "Công ty mẹ", "Parent company"),
+      patternMessage: t("mer.companies.codeMayContainLettersDigitsDotsAnd") },
+    { name: "name", label: t("mer.companies.companyName"), required: true, col: 8 },
+    taxField(t),
+    { name: "parentCompanyId", label: t("mer.companies.parentCompany"),
       type: "select" as const, col: 6,
-      options: companyOptions(companies.filter(c => c.id !== editing?.id), lang, true) },
-    ...(isEdit ? [{ name: "status", label: L(lang, "Trạng thái", "Status"),
+      options: companyOptions(companies.filter(c => c.id !== editing?.id), t, true) },
+    ...(isEdit ? [{ name: "status", label: t("mer.companies.status"),
       type: "select" as const, col: 6,
       options: [
-        { value: "active", label: L(lang, "Đang hoạt động", "Active") },
-        { value: "inactive", label: L(lang, "Ngừng hoạt động", "Inactive") },
+        { value: "active", label: t("mer.companies.active") },
+        { value: "inactive", label: t("mer.companies.inactive") },
       ] }] : []),
   ];
   return (
     <React.Fragment>
       <CrudToastContainer /><ErrorNotice error={error} />
-      <Dashboard lang={lang} companies={companies} txs={txs} />
+      <Dashboard companies={companies} txs={txs} />
       <CrudDataTable
-        title={L(lang, "Công ty", "Companies")} loading={loading} rows={filtered}
+        title={t("mer.companies.companies")} loading={loading} rows={filtered}
         searchValue={search} onSearchChange={setSearch}
-        searchPlaceholder={L(lang, "Tìm mã, tên, mã số thuế…", "Search code, name, tax code…")}
-        onAdd={() => setCreateOpen(true)} addLabel={L(lang, "Thêm công ty", "Add company")}
-        emptyTitle={L(lang, "Chưa có công ty nào", "No companies yet")}
+        searchPlaceholder={t("mer.companies.searchCodeNameTaxCode")}
+        onAdd={() => setCreateOpen(true)} addLabel={t("mer.companies.addCompany")}
+        emptyTitle={t("mer.companies.noCompaniesYet")}
         onRowClick={c => void openDetail(c)} rowKey={c => c.id}
         toolbar={
           <Input type="select" style={{ width: 190 }} value={status}
             onChange={e => setStatus(e.target.value)}
-            aria-label={L(lang, "Lọc trạng thái", "Filter by status")}>
-            <option value="">{L(lang, "Mọi trạng thái", "All statuses")}</option>
-            <option value="active">{L(lang, "Đang hoạt động", "Active")}</option>
-            <option value="inactive">{L(lang, "Ngừng hoạt động", "Inactive")}</option>
+            aria-label={t("mer.companies.filterByStatus")}>
+            <option value="">{t("mer.companies.allStatuses")}</option>
+            <option value="active">{t("mer.companies.active")}</option>
+            <option value="inactive">{t("mer.companies.inactive")}</option>
           </Input>
         }
         columns={[
-          { key: "code", header: L(lang, "Mã", "Code"), render: c => <span className="fw-medium">{c.code}</span> },
-          { key: "name", header: L(lang, "Tên công ty", "Company name"), render: c => c.name },
-          { key: "tax", header: L(lang, "Mã số thuế", "Tax code"), render: c => c.taxCode ?? "—" },
-          { key: "parent", header: L(lang, "Công ty mẹ", "Parent"), render: c => (c.parentCompanyId ? nameOf(c.parentCompanyId) : "—") },
-          { key: "created", header: L(lang, "Tạo lúc", "Created"), render: c => fmtTime(c.createdAt) },
-          { key: "status", header: L(lang, "Trạng thái", "Status"), render: c => <StatusPill status={c.status} map={COMPANY_STATUS} lang={lang} /> },
+          { key: "code", header: t("mer.companies.code"), render: c => <span className="fw-medium">{c.code}</span> },
+          { key: "name", header: t("mer.companies.companyName"), render: c => c.name },
+          { key: "tax", header: t("mer.companies.taxCode"), render: c => c.taxCode ?? "—" },
+          { key: "parent", header: t("mer.companies.parent"), render: c => (c.parentCompanyId ? nameOf(c.parentCompanyId) : "—") },
+          { key: "created", header: t("mer.companies.created"), render: c => fmtTime(c.createdAt) },
+          { key: "status", header: t("mer.companies.status"), render: c => <StatusPill status={c.status} map={COMPANY_STATUS} /> },
           { key: "actions", header: "", render: c => (
             <CrudRowActions actions={[
-              { label: L(lang, "Xem chi tiết", "View detail"), icon: "ri-eye-fill", onClick: () => void openDetail(c) },
-              { label: L(lang, "Sửa", "Edit"), icon: "ri-pencil-fill", onClick: () => setEditing(c) },
-              { label: c.status === "active" ? L(lang, "Ngừng hoạt động", "Deactivate") : L(lang, "Kích hoạt lại", "Reactivate"),
+              { label: t("mer.companies.viewDetail"), icon: "ri-eye-fill", onClick: () => void openDetail(c) },
+              { label: t("mer.companies.edit"), icon: "ri-pencil-fill", onClick: () => setEditing(c) },
+              { label: c.status === "active" ? t("mer.companies.deactivate") : t("mer.companies.reactivate"),
                 icon: "ri-forbid-line", color: c.status === "active" ? "warning" : "success",
                 onClick: () => setConfirm({
-                  title: c.status === "active" ? L(lang, "Ngừng hoạt động công ty?", "Deactivate company?") : L(lang, "Kích hoạt lại công ty?", "Reactivate company?"),
-                  message: c.name, confirmLabel: L(lang, "Xác nhận", "Confirm"),
+                  title: c.status === "active" ? t("mer.companies.deactivateCompany") : t("mer.companies.reactivateCompany"),
+                  message: c.name, confirmLabel: t("mer.companies.confirm"),
                   color: c.status === "active" ? "warning" : "success",
                   onConfirm: async () => {
                     await updateCompany(orgId, c.id, { status: c.status === "active" ? "inactive" : "active" });
-                    notifySuccess(L(lang, "Đã cập nhật trạng thái công ty.", "Company status updated."));
+                    notifySuccess(t("mer.companies.companyStatusUpdated"));
                     void load();
                   },
                 }) },
@@ -179,8 +184,8 @@ const CompaniesView = () => {
           ) },
         ]}
       />
-      <CrudFormModal isOpen={createOpen} title={L(lang, "Thêm công ty", "Add company")}
-        submitLabel={L(lang, "Thêm công ty", "Add company")} onClose={() => setCreateOpen(false)}
+      <CrudFormModal isOpen={createOpen} title={t("mer.companies.addCompany")}
+        submitLabel={t("mer.companies.addCompany")} onClose={() => setCreateOpen(false)}
         initialValues={{ code: "", name: "", taxCode: "", parentCompanyId: "" }}
         fields={fields(false)}
         onSubmit={async v => {
@@ -189,10 +194,10 @@ const CompaniesView = () => {
             taxCode: String(v.taxCode) || undefined,
             parentCompanyId: String(v.parentCompanyId) || undefined,
           });
-          notifySuccess(L(lang, "Đã thêm công ty.", "Company added.")); void load();
+          notifySuccess(t("mer.companies.companyAdded")); void load();
         }} />
-      <CrudFormModal isOpen={!!editing} title={L(lang, "Sửa công ty", "Edit company")}
-        submitLabel={L(lang, "Lưu thay đổi", "Save changes")} onClose={() => setEditing(null)}
+      <CrudFormModal isOpen={!!editing} title={t("mer.companies.editCompany")}
+        submitLabel={t("mer.companies.saveChanges")} onClose={() => setEditing(null)}
         initialValues={{ code: editing?.code ?? "", name: editing?.name ?? "",
           taxCode: editing?.taxCode ?? "", parentCompanyId: editing?.parentCompanyId ?? "",
           status: editing?.status ?? "active" }}
@@ -204,7 +209,7 @@ const CompaniesView = () => {
             parentCompanyId: String(v.parentCompanyId) || undefined,
             status: String(v.status) as Company["status"],
           });
-          notifySuccess(L(lang, "Đã cập nhật công ty.", "Company updated.")); void load();
+          notifySuccess(t("mer.companies.companyUpdated")); void load();
         }} />
       <DetailModal isOpen={!!selected}
         title={selected ? `${selected.code} · ${selected.name}` : ""}
@@ -212,88 +217,88 @@ const CompaniesView = () => {
         {selected && (
           <React.Fragment>
             <DetailRows rows={[
-              [L(lang, "Mã số thuế", "Tax code"), selected.taxCode ?? "—"],
-              [L(lang, "Công ty mẹ", "Parent company"), selected.parentCompanyId ? nameOf(selected.parentCompanyId) : "—"],
-              [L(lang, "Trạng thái", "Status"), <StatusPill key="s" status={selected.status} map={COMPANY_STATUS} lang={lang} />],
-              [L(lang, "Tạo lúc", "Created"), fmtTime(selected.createdAt)],
+              [t("mer.companies.taxCode"), selected.taxCode ?? "—"],
+              [t("mer.companies.parentCompany"), selected.parentCompanyId ? nameOf(selected.parentCompanyId) : "—"],
+              [t("mer.companies.status"), <StatusPill key="s" status={selected.status} map={COMPANY_STATUS} />],
+              [t("mer.companies.created"), fmtTime(selected.createdAt)],
             ]} />
-            <h6 className="mt-3">{L(lang, "Công ty con trực tiếp", "Direct subsidiaries")}</h6>
+            <h6 className="mt-3">{t("mer.companies.directSubsidiaries")}</h6>
             {subsidiaries.length === 0
-              ? <p className="text-muted mb-0">{L(lang, "Chưa có công ty con.", "No subsidiaries yet.")}</p>
+              ? <p className="text-muted mb-0">{t("mer.companies.noSubsidiariesYet")}</p>
               : (
                 <Table responsive className="align-middle mb-0">
-                  <thead><tr><th>{L(lang, "Mã", "Code")}</th><th>{L(lang, "Tên", "Name")}</th>
-                    <th>{L(lang, "Trạng thái", "Status")}</th></tr></thead>
+                  <thead><tr><th>{t("mer.companies.code")}</th><th>{t("mer.companies.name")}</th>
+                    <th>{t("mer.companies.status")}</th></tr></thead>
                   <tbody>{subsidiaries.map(s => (
                     <tr key={s.id}><td>{s.code}</td><td>{s.name}</td>
-                      <td><StatusPill status={s.status} map={COMPANY_STATUS} lang={lang} /></td></tr>
+                      <td><StatusPill status={s.status} map={COMPANY_STATUS} /></td></tr>
                   ))}</tbody>
                 </Table>
               )}
           </React.Fragment>
         )}
       </DetailModal>
-      <ConfirmModal state={confirm} lang={lang} onClose={() => setConfirm(null)} />
+      <ConfirmModal state={confirm} onClose={() => setConfirm(null)} />
     </React.Fragment>
   );
 };
 
 // ── Intercompany transactions ───────────────────────────────────────────────
 const IntercompanyView = () => {
-  const lang = useLang();
-  const { orgId, companies, txs, loading, error, load, nameOf } = useCompanies(lang);
+  const { t } = useTranslation();
+  const { orgId, companies, txs, loading, error, load, nameOf } = useCompanies();
   const [search, setSearch] = useState("");
   const [type, setType] = useState("");
   const [createOpen, setCreateOpen] = useState(false);
   const [selected, setSelected] = useState<IntercompanyTransaction | null>(null);
   const filtered = txs.filter(t => (!type || t.type === type) &&
-    matchQuery(search, nameOf(t.fromCompanyId), nameOf(t.toCompanyId), t.reference, t.note));
-  const typeLabel = (t: string) => L(lang, TX_TYPE[t]?.vi ?? t, TX_TYPE[t]?.en ?? t);
+    matchesSearch(search, nameOf(t.fromCompanyId), nameOf(t.toCompanyId), t.reference, t.note));
+  const typeLabel = (type: string) => (TX_TYPE[type] ? t(TX_TYPE[type].labelKey) : type);
   return (
     <React.Fragment>
       <CrudToastContainer /><ErrorNotice error={error} />
-      <Dashboard lang={lang} companies={companies} txs={txs} />
+      <Dashboard companies={companies} txs={txs} />
       <CrudDataTable
-        title={L(lang, "Giao dịch liên công ty", "Intercompany transactions")}
+        title={t("mer.companies.intercompanyTransactions")}
         loading={loading} rows={filtered} searchValue={search} onSearchChange={setSearch}
-        searchPlaceholder={L(lang, "Tìm công ty, tham chiếu…", "Search company, reference…")}
-        onAdd={() => setCreateOpen(true)} addLabel={L(lang, "Ghi giao dịch", "Record transaction")}
-        emptyTitle={L(lang, "Chưa có giao dịch nào", "No transactions yet")}
+        searchPlaceholder={t("mer.companies.searchCompanyReference")}
+        onAdd={() => setCreateOpen(true)} addLabel={t("mer.companies.recordTransaction")}
+        emptyTitle={t("mer.companies.noTransactionsYet")}
         onRowClick={setSelected} rowKey={t => t.id}
         toolbar={
           <Input type="select" style={{ width: 170 }} value={type}
             onChange={e => setType(e.target.value)}
-            aria-label={L(lang, "Lọc loại giao dịch", "Filter by type")}>
-            <option value="">{L(lang, "Mọi loại", "All types")}</option>
+            aria-label={t("mer.companies.filterByType")}>
+            <option value="">{t("mer.companies.allTypes")}</option>
             {Object.entries(TX_TYPE).map(([k, v]) => (
-              <option key={k} value={k}>{L(lang, v.vi, v.en)}</option>))}
+              <option key={k} value={k}>{t(v.labelKey)}</option>))}
           </Input>
         }
         columns={[
-          { key: "from", header: L(lang, "Từ công ty", "From"), render: t => nameOf(t.fromCompanyId) },
-          { key: "to", header: L(lang, "Đến công ty", "To"), render: t => nameOf(t.toCompanyId) },
-          { key: "type", header: L(lang, "Loại", "Type"), render: t => typeLabel(t.type) },
-          { key: "amount", header: L(lang, "Số tiền", "Amount"), render: t => fmtVnd(t.amount) },
-          { key: "date", header: L(lang, "Ngày", "Date"), render: t => fmtTime(t.date) },
-          { key: "ref", header: L(lang, "Tham chiếu", "Reference"), render: t => t.reference ?? "—" },
+          { key: "from", header: t("mer.companies.from"), render: t => nameOf(t.fromCompanyId) },
+          { key: "to", header: t("mer.companies.to"), render: t => nameOf(t.toCompanyId) },
+          { key: "type", header: t("mer.companies.type"), render: t => typeLabel(t.type) },
+          { key: "amount", header: t("mer.companies.amount"), render: t => fmtVnd(t.amount) },
+          { key: "date", header: t("mer.companies.date"), render: t => fmtTime(t.date) },
+          { key: "ref", header: t("mer.companies.reference"), render: t => t.reference ?? "—" },
         ]}
       />
       <CrudFormModal isOpen={createOpen}
-        title={L(lang, "Ghi giao dịch liên công ty", "Record intercompany transaction")}
-        submitLabel={L(lang, "Ghi giao dịch", "Record")} onClose={() => setCreateOpen(false)}
+        title={t("mer.companies.recordIntercompanyTransaction")}
+        submitLabel={t("mer.companies.record")} onClose={() => setCreateOpen(false)}
         initialValues={{ fromCompanyId: companies[0]?.id ?? "", toCompanyId: companies[1]?.id ?? "",
           type: "sale", amount: "", reference: "", note: "" }}
         fields={[
-          { name: "fromCompanyId", label: L(lang, "Từ công ty", "From company"), type: "select", required: true, col: 6, options: companyOptions(companies, lang) },
-          { name: "toCompanyId", label: L(lang, "Đến công ty", "To company"), type: "select", required: true, col: 6,
-            options: companyOptions(companies, lang),
+          { name: "fromCompanyId", label: t("mer.companies.fromCompany"), type: "select", required: true, col: 6, options: companyOptions(companies, t) },
+          { name: "toCompanyId", label: t("mer.companies.toCompany"), type: "select", required: true, col: 6,
+            options: companyOptions(companies, t),
             validate: (v, values) => v && v === values.fromCompanyId
-              ? L(lang, "Hai công ty phải khác nhau.", "The two companies must differ.") : null },
-          { name: "type", label: L(lang, "Loại giao dịch", "Type"), type: "select", required: true, col: 6,
-            options: Object.entries(TX_TYPE).map(([k, v]) => ({ value: k, label: L(lang, v.vi, v.en) })) },
-          { name: "amount", label: L(lang, "Số tiền (₫)", "Amount (₫)"), type: "number", required: true, min: 1, col: 6 },
-          { name: "reference", label: L(lang, "Tham chiếu", "Reference"), col: 6 },
-          { name: "note", label: L(lang, "Ghi chú", "Note"), col: 6 },
+              ? t("mer.companies.theTwoCompaniesMustDiffer") : null },
+          { name: "type", label: t("mer.companies.type2"), type: "select", required: true, col: 6,
+            options: Object.entries(TX_TYPE).map(([k, v]) => ({ value: k, label: t(v.labelKey) })) },
+          { name: "amount", label: t("mer.companies.amount2"), type: "number", required: true, min: 1, col: 6 },
+          { name: "reference", label: t("mer.companies.reference"), col: 6 },
+          { name: "note", label: t("mer.companies.note"), col: 6 },
         ]}
         onSubmit={async v => {
           await recordIntercompanyTransaction(orgId, {
@@ -303,21 +308,21 @@ const IntercompanyView = () => {
             reference: String(v.reference) || undefined,
             note: String(v.note) || undefined,
           });
-          notifySuccess(L(lang, "Đã ghi giao dịch liên công ty.", "Transaction recorded."));
+          notifySuccess(t("mer.companies.transactionRecorded"));
           void load();
         }} />
-      <DetailModal isOpen={!!selected} title={L(lang, "Chi tiết giao dịch", "Transaction detail")}
+      <DetailModal isOpen={!!selected} title={t("mer.companies.transactionDetail")}
         onClose={() => setSelected(null)}>
         {selected && (
           <DetailRows rows={[
-            [L(lang, "Từ công ty", "From"), nameOf(selected.fromCompanyId)],
-            [L(lang, "Đến công ty", "To"), nameOf(selected.toCompanyId)],
-            [L(lang, "Loại", "Type"), typeLabel(selected.type)],
-            [L(lang, "Số tiền", "Amount"), fmtVnd(selected.amount)],
-            [L(lang, "Ngày", "Date"), fmtTime(selected.date)],
-            [L(lang, "Tham chiếu", "Reference"), selected.reference ?? "—"],
-            [L(lang, "Ghi chú", "Note"), selected.note ?? "—"],
-            [L(lang, "Ghi chú đối ứng", "Mirror note"), selected.mirrorNote],
+            [t("mer.companies.from"), nameOf(selected.fromCompanyId)],
+            [t("mer.companies.to"), nameOf(selected.toCompanyId)],
+            [t("mer.companies.type"), typeLabel(selected.type)],
+            [t("mer.companies.amount"), fmtVnd(selected.amount)],
+            [t("mer.companies.date"), fmtTime(selected.date)],
+            [t("mer.companies.reference"), selected.reference ?? "—"],
+            [t("mer.companies.note"), selected.note ?? "—"],
+            [t("mer.companies.mirrorNote"), selected.mirrorNote],
           ]} />
         )}
       </DetailModal>
@@ -327,8 +332,8 @@ const IntercompanyView = () => {
 
 // ── Consolidation (+ realtime + matching) ───────────────────────────────────
 const ConsolidationView = () => {
-  const lang = useLang();
-  const { orgId, companies, txs, error, nameOf } = useCompanies(lang);
+  const { t } = useTranslation();
+  const { orgId, companies, txs, error, nameOf } = useCompanies();
   const [period, setPeriod] = useState("");
   const [report, setReport] = useState<ConsolidationReport | null>(null);
   const [realtime, setRealtime] = useState<ConsolidatedRealtime | null>(null);
@@ -344,50 +349,48 @@ const ConsolidationView = () => {
         intercompanyMatching(orgId),
       ]);
       setReport(rep); setRealtime(rt); setMatching(match);
-      notifySuccess(L(lang, "Đã hợp nhất báo cáo.", "Consolidation generated."));
+      notifySuccess(t("mer.companies.consolidationGenerated"));
     } catch (e) {
-      notifyError(e, L(lang, "Không hợp nhất được báo cáo.", "Could not consolidate."));
+      notifyError(e, t("mer.companies.couldNotConsolidate"));
     } finally { setBusy(false); }
   };
   return (
     <React.Fragment>
       <CrudToastContainer /><ErrorNotice error={error} />
-      <Dashboard lang={lang} companies={companies} txs={txs} />
+      <Dashboard companies={companies} txs={txs} />
       <Card><CardBody>
-        <h5 className="card-title mb-2">{L(lang, "Hợp nhất báo cáo", "Consolidated report")}</h5>
+        <h5 className="card-title mb-2">{t("mer.companies.consolidatedReport")}</h5>
         <Alert color="info" className="py-2">
-          {L(lang,
-            "Báo cáo hợp nhất là tổng cộng bảng cân đối của các đơn vị; chưa loại trừ giao dịch nội bộ và chưa tính lợi ích cổ đông thiểu số.",
-            "The consolidated report is a plain sum of entity trial balances; intercompany eliminations and minority interests are not applied.")}
+          {t("mer.companies.theConsolidatedReportIsAPlainSum")}
         </Alert>
         <div className="d-flex gap-2 align-items-end flex-wrap">
           <div style={{ width: 220 }}>
-            <label className="form-label">{L(lang, "Kỳ báo cáo (YYYY-MM)", "Period (YYYY-MM)")}</label>
+            <label className="form-label">{t("mer.companies.periodYyyyMm")}</label>
             <Input value={period} placeholder="2026-12" invalid={periodInvalid}
               onChange={e => setPeriod(e.target.value.replace(/[^0-9-]/g, ""))} />
             {periodInvalid && (
               <div className="invalid-feedback d-block">
-                {L(lang, "Kỳ phải theo dạng YYYY-MM.", "Period must be YYYY-MM.")}
+                {t("mer.companies.periodMustBeYyyyMm")}
               </div>)}
           </div>
           <Button color="primary" disabled={busy || periodInvalid} onClick={() => void run()}>
-            {L(lang, "Hợp nhất ngay", "Consolidate now")}
+            {t("mer.companies.consolidateNow")}
           </Button>
         </div>
         {report && (
           <React.Fragment>
             <p className="text-muted fs-13 mt-3">
-              {L(lang, "Tạo lúc", "Generated")} {fmtTime(report.generatedAt)} ·{" "}
-              {report.balanced ? L(lang, "Cân đối", "Balanced") : L(lang, "Chưa cân đối", "Not balanced")} ·{" "}
-              {L(lang, "Tổng nợ", "Total debit")} {fmtVnd(report.totalDebit)} ·{" "}
-              {L(lang, "Tổng có", "Total credit")} {fmtVnd(report.totalCredit)}
+              {t("mer.companies.generated")} {fmtTime(report.generatedAt)} ·{" "}
+              {report.balanced ? t("mer.companies.balanced") : t("mer.companies.notBalanced")} ·{" "}
+              {t("mer.companies.totalDebit")} {fmtVnd(report.totalDebit)} ·{" "}
+              {t("mer.companies.totalCredit")} {fmtVnd(report.totalCredit)}
             </p>
             <Table responsive hover className="align-middle">
               <thead><tr>
-                <th>{L(lang, "Tài khoản", "Account")}</th>
-                <th>{L(lang, "Tên tài khoản", "Account name")}</th>
-                <th className="text-end">{L(lang, "Nợ", "Debit")}</th>
-                <th className="text-end">{L(lang, "Có", "Credit")}</th>
+                <th>{t("mer.companies.account")}</th>
+                <th>{t("mer.companies.accountName")}</th>
+                <th className="text-end">{t("mer.companies.debit")}</th>
+                <th className="text-end">{t("mer.companies.credit")}</th>
               </tr></thead>
               <tbody>
                 {report.rows.map(r => (
@@ -397,7 +400,7 @@ const ConsolidationView = () => {
                 ))}
                 {report.rows.length === 0 && (
                   <tr><td colSpan={4} className="text-muted">
-                    {L(lang, "Chưa có số liệu cân đối trong kỳ.", "No trial-balance data for this period.")}
+                    {t("mer.companies.noTrialBalanceDataForThisPeriod")}
                   </td></tr>)}
               </tbody>
             </Table>
@@ -406,34 +409,34 @@ const ConsolidationView = () => {
       </CardBody></Card>
       {realtime && (
         <CrudDataTable
-          title={L(lang, "Dòng tiền liên công ty theo đơn vị (thời gian thực)", "Intercompany flow by entity (realtime)")}
+          title={t("mer.companies.intercompanyFlowByEntityRealtime")}
           rows={realtime.perCompany} rowKey={r => r.companyId}
-          emptyTitle={L(lang, "Chưa có đơn vị nào", "No entities yet")}
+          emptyTitle={t("mer.companies.noEntitiesYet")}
           columns={[
-            { key: "company", header: L(lang, "Công ty", "Company"), render: r => `${r.code} · ${r.name}` },
-            { key: "in", header: L(lang, "Nhận vào", "Incoming"), render: r => fmtVnd(r.intercompanyIn) },
-            { key: "out", header: L(lang, "Chi ra", "Outgoing"), render: r => fmtVnd(r.intercompanyOut) },
-            { key: "net", header: L(lang, "Ròng", "Net"), render: r => fmtVnd(r.netIntercompany) },
+            { key: "company", header: t("mer.companies.company"), render: r => `${r.code} · ${r.name}` },
+            { key: "in", header: t("mer.companies.incoming"), render: r => fmtVnd(r.intercompanyIn) },
+            { key: "out", header: t("mer.companies.outgoing"), render: r => fmtVnd(r.intercompanyOut) },
+            { key: "net", header: t("mer.companies.net"), render: r => fmtVnd(r.netIntercompany) },
           ]} />
       )}
       {matching && (
         <Card><CardBody>
-          <h5 className="card-title mb-2">{L(lang, "Đối chiếu giao dịch hai chiều", "Two-sided matching")}</h5>
+          <h5 className="card-title mb-2">{t("mer.companies.twoSidedMatching")}</h5>
           <p className="mb-2">
-            {L(lang, `Đã khớp ${matching.matchedCount} cặp`, `${matching.matchedCount} pairs matched`)} ·{" "}
-            {L(lang, `chưa khớp ${matching.unmatchedCount} giao dịch`, `${matching.unmatchedCount} unmatched`)}
-            {realtime && <> · {L(lang, "Ứng viên loại trừ", "Elimination candidates")}: {fmtVnd(realtime.eliminationTotal)}</>}
+            {t("mer.companies.pairsMatched", { v0: matching.matchedCount })} ·{" "}
+            {t("mer.companies.unmatched", { v0: matching.unmatchedCount })}
+            {realtime && <> · {t("mer.companies.eliminationCandidates")}: {fmtVnd(realtime.eliminationTotal)}</>}
           </p>
           {matching.unmatched.length > 0 && (
             <Table responsive className="align-middle mb-0">
               <thead><tr>
-                <th>{L(lang, "Từ", "From")}</th><th>{L(lang, "Đến", "To")}</th>
-                <th>{L(lang, "Loại", "Type")}</th><th>{L(lang, "Số tiền", "Amount")}</th>
-                <th>{L(lang, "Ngày", "Date")}</th>
+                <th>{t("mer.companies.from2")}</th><th>{t("mer.companies.to2")}</th>
+                <th>{t("mer.companies.type")}</th><th>{t("mer.companies.amount")}</th>
+                <th>{t("mer.companies.date")}</th>
               </tr></thead>
               <tbody>{matching.unmatched.map(u => (
                 <tr key={u.id}><td>{nameOf(u.fromCompanyId)}</td><td>{nameOf(u.toCompanyId)}</td>
-                  <td>{L(lang, TX_TYPE[u.type]?.vi ?? u.type, TX_TYPE[u.type]?.en ?? u.type)}</td>
+                  <td>{(TX_TYPE[u.type] ? t(TX_TYPE[u.type].labelKey) : u.type)}</td>
                   <td>{fmtVnd(u.amount)}</td><td>{fmtTime(u.date)}</td></tr>
               ))}</tbody>
             </Table>
@@ -446,40 +449,38 @@ const ConsolidationView = () => {
 
 // ── Chain points settlement ─────────────────────────────────────────────────
 const PointsSettlementsView = () => {
-  const lang = useLang();
-  const { orgId, companies, txs, error, load } = useCompanies(lang);
+  const { t } = useTranslation();
+  const { orgId, companies, txs, error, load } = useCompanies();
   const [createOpen, setCreateOpen] = useState(false);
   return (
     <React.Fragment>
       <CrudToastContainer /><ErrorNotice error={error} />
-      <Dashboard lang={lang} companies={companies} txs={txs} />
+      <Dashboard companies={companies} txs={txs} />
       <Card><CardBody>
-        <h5 className="card-title mb-2">{L(lang, "Quyết toán điểm chuỗi", "Chain points settlement")}</h5>
+        <h5 className="card-title mb-2">{t("mer.companies.chainPointsSettlement")}</h5>
         <p className="text-muted">
-          {L(lang,
-            "Quyết toán điểm tích lũy giữa các công ty trong chuỗi; kết quả được ghi thành giao dịch liên công ty.",
-            "Settle loyalty points between chain companies; the result is recorded as an intercompany transaction.")}
+          {t("mer.companies.settleLoyaltyPointsBetweenChainCompaniesThe")}
         </p>
         <Button color="primary" onClick={() => setCreateOpen(true)}>
-          <i className="ri-add-line me-1"></i>{L(lang, "Quyết toán điểm", "Settle points")}
+          <i className="ri-add-line me-1"></i>{t("mer.companies.settlePoints")}
         </Button>
       </CardBody></Card>
       <CrudFormModal isOpen={createOpen}
-        title={L(lang, "Quyết toán điểm chuỗi", "Chain points settlement")}
-        submitLabel={L(lang, "Quyết toán", "Settle")} onClose={() => setCreateOpen(false)}
+        title={t("mer.companies.chainPointsSettlement")}
+        submitLabel={t("mer.companies.settle")} onClose={() => setCreateOpen(false)}
         initialValues={{ chainId: "", fromCompanyId: companies[0]?.id ?? "",
           toCompanyId: companies[1]?.id ?? "", netPoints: "", pointsToVnd: "1", reference: "" }}
         fields={[
-          { name: "chainId", label: L(lang, "Mã chuỗi", "Chain code"), required: true, col: 6, pattern: CODE_RE,
-            patternMessage: L(lang, "Mã chỉ gồm chữ, số, dấu chấm/gạch.", "Code may contain letters, digits, dots and dashes.") },
-          { name: "reference", label: L(lang, "Tham chiếu", "Reference"), col: 6 },
-          { name: "fromCompanyId", label: L(lang, "Từ công ty", "From company"), type: "select", required: true, col: 6, options: companyOptions(companies, lang) },
-          { name: "toCompanyId", label: L(lang, "Đến công ty", "To company"), type: "select", required: true, col: 6,
-            options: companyOptions(companies, lang),
+          { name: "chainId", label: t("mer.companies.chainCode"), required: true, col: 6, pattern: CODE_RE,
+            patternMessage: t("mer.companies.codeMayContainLettersDigitsDotsAnd") },
+          { name: "reference", label: t("mer.companies.reference"), col: 6 },
+          { name: "fromCompanyId", label: t("mer.companies.fromCompany"), type: "select", required: true, col: 6, options: companyOptions(companies, t) },
+          { name: "toCompanyId", label: t("mer.companies.toCompany"), type: "select", required: true, col: 6,
+            options: companyOptions(companies, t),
             validate: (v, values) => v && v === values.fromCompanyId
-              ? L(lang, "Hai công ty phải khác nhau.", "The two companies must differ.") : null },
-          { name: "netPoints", label: L(lang, "Điểm ròng", "Net points"), type: "number", required: true, min: 1, col: 6 },
-          { name: "pointsToVnd", label: L(lang, "Giá trị 1 điểm (₫)", "Value per point (₫)"), type: "number", required: true, min: 1, col: 6 },
+              ? t("mer.companies.theTwoCompaniesMustDiffer") : null },
+          { name: "netPoints", label: t("mer.companies.netPoints"), type: "number", required: true, min: 1, col: 6 },
+          { name: "pointsToVnd", label: t("mer.companies.valuePerPoint"), type: "number", required: true, min: 1, col: 6 },
         ]}
         onSubmit={async v => {
           await recordPointsSettlement(orgId, {
@@ -488,7 +489,7 @@ const PointsSettlementsView = () => {
             pointsToVnd: Number(v.pointsToVnd),
             reference: String(v.reference) || undefined,
           });
-          notifySuccess(L(lang, "Đã quyết toán điểm chuỗi.", "Points settled."));
+          notifySuccess(t("mer.companies.pointsSettled"));
           void load();
         }} />
     </React.Fragment>
@@ -497,8 +498,8 @@ const PointsSettlementsView = () => {
 
 // ── Accountant grants / portfolio ───────────────────────────────────────────
 const AccountantGrantsView = () => {
-  const lang = useLang();
-  const { orgId, companies, txs, error, nameOf } = useCompanies(lang);
+  const { t } = useTranslation();
+  const { orgId, companies, txs, error, nameOf } = useCompanies();
   const [grants, setGrants] = useState<AccountantGrant[]>([]);
   const [search, setSearch] = useState("");
   const [createOpen, setCreateOpen] = useState(false);
@@ -507,40 +508,40 @@ const AccountantGrantsView = () => {
   const [portfolio, setPortfolio] = useState<{ code: string; name: string; role: string }[]>([]);
   const loadGrants = useCallback(async () => {
     try { setGrants(newestFirst(await listAccountantGrants(orgId))); }
-    catch (e) { notifyError(e, L(lang, "Không tải được quyền kế toán.", "Could not load accountant grants.")); }
-  }, [orgId, lang]);
+    catch (e) { notifyError(e, t("mer.companies.couldNotLoadAccountantGrants")); }
+  }, [orgId]);
   useEffect(() => { void loadGrants(); }, [loadGrants]);
   const filtered = grants.filter(g =>
-    matchQuery(search, g.accountantId, nameOf(g.companyId), g.role, g.status));
-  const roleLabel = (r: string) => L(lang, ROLE_LABEL[r]?.vi ?? r, ROLE_LABEL[r]?.en ?? r);
+    matchesSearch(search, g.accountantId, nameOf(g.companyId), g.role, g.status));
+  const roleLabel = (r: string) => (ROLE_LABEL[r] ? t(ROLE_LABEL[r].labelKey) : r);
   return (
     <React.Fragment>
       <CrudToastContainer /><ErrorNotice error={error} />
-      <Dashboard lang={lang} companies={companies} txs={txs} />
+      <Dashboard companies={companies} txs={txs} />
       <CrudDataTable
-        title={L(lang, "Cấp quyền kế toán thuê ngoài", "Outsourced accountant access")}
+        title={t("mer.companies.outsourcedAccountantAccess")}
         rows={filtered} searchValue={search} onSearchChange={setSearch}
-        searchPlaceholder={L(lang, "Tìm kế toán, công ty…", "Search accountant, company…")}
-        onAdd={() => setCreateOpen(true)} addLabel={L(lang, "Cấp quyền", "Grant access")}
-        emptyTitle={L(lang, "Chưa cấp quyền cho kế toán nào", "No accountant grants yet")}
+        searchPlaceholder={t("mer.companies.searchAccountantCompany")}
+        onAdd={() => setCreateOpen(true)} addLabel={t("mer.companies.grantAccess")}
+        emptyTitle={t("mer.companies.noAccountantGrantsYet")}
         rowKey={g => g.id}
         columns={[
-          { key: "accountant", header: L(lang, "Kế toán", "Accountant"), render: g => displayCode(g.accountantId, L(lang, "Kế toán thuê ngoài", "Outsourced accountant")) },
-          { key: "company", header: L(lang, "Công ty", "Company"), render: g => nameOf(g.companyId) },
-          { key: "role", header: L(lang, "Vai trò", "Role"), render: g => roleLabel(g.role) },
-          { key: "status", header: L(lang, "Trạng thái", "Status"), render: g => <StatusPill status={g.status} map={COMPANY_STATUS} lang={lang} /> },
-          { key: "created", header: L(lang, "Cấp lúc", "Granted"), render: g => fmtTime(g.createdAt) },
+          { key: "accountant", header: t("mer.companies.accountant"), render: g => displayCode(g.accountantId, t("mer.companies.outsourcedAccountant")) },
+          { key: "company", header: t("mer.companies.company"), render: g => nameOf(g.companyId) },
+          { key: "role", header: t("mer.companies.role"), render: g => roleLabel(g.role) },
+          { key: "status", header: t("mer.companies.status"), render: g => <StatusPill status={g.status} map={COMPANY_STATUS} /> },
+          { key: "created", header: t("mer.companies.granted"), render: g => fmtTime(g.createdAt) },
           { key: "actions", header: "", render: g => (
             <CrudRowActions actions={[
-              { label: L(lang, "Thu hồi quyền", "Revoke access"), icon: "ri-forbid-line", color: "danger",
+              { label: t("mer.companies.revokeAccess"), icon: "ri-forbid-line", color: "danger",
                 hidden: g.status !== "active",
                 onClick: () => setConfirm({
-                  title: L(lang, "Thu hồi quyền kế toán?", "Revoke accountant access?"),
-                  message: `${displayCode(g.accountantId, L(lang, "Kế toán thuê ngoài", "Outsourced accountant"))} · ${nameOf(g.companyId)}`,
-                  confirmLabel: L(lang, "Thu hồi", "Revoke"), color: "danger",
+                  title: t("mer.companies.revokeAccountantAccess"),
+                  message: `${displayCode(g.accountantId, t("mer.companies.outsourcedAccountant"))} · ${nameOf(g.companyId)}`,
+                  confirmLabel: t("mer.companies.revoke"), color: "danger",
                   onConfirm: async () => {
                     await revokeAccountantAccess(orgId, g.id);
-                    notifySuccess(L(lang, "Đã thu hồi quyền.", "Access revoked."));
+                    notifySuccess(t("mer.companies.accessRevoked"));
                     void loadGrants();
                   },
                 }) },
@@ -549,25 +550,25 @@ const AccountantGrantsView = () => {
         ]}
       />
       <Card><CardBody>
-        <h5 className="card-title mb-3">{L(lang, "Danh mục công ty của kế toán", "Accountant portfolio")}</h5>
+        <h5 className="card-title mb-3">{t("mer.companies.accountantPortfolio")}</h5>
         <div className="d-flex gap-2 flex-wrap">
           <Input style={{ maxWidth: 320 }} value={portfolioId}
-            placeholder={L(lang, "Mã kế toán", "Accountant code")}
+            placeholder={t("mer.companies.accountantCode")}
             onChange={e => setPortfolioId(e.target.value)} />
           <Button color="primary" disabled={!portfolioId.trim()}
             onClick={async () => {
               try {
-                const p = await accountantPortfolio(orgId, portfolioId.trim());
+                const p = await accountantPortfolio(orgId, portfolioId.trim().replace(/\s+/g, " "));
                 setPortfolio(p.companies);
               } catch (e) { notifyError(e); }
             }}>
-            {L(lang, "Tra cứu", "Look up")}
+            {t("mer.companies.lookUp")}
           </Button>
         </div>
         {portfolio.length > 0 && (
           <Table responsive className="align-middle mt-3 mb-0">
-            <thead><tr><th>{L(lang, "Mã", "Code")}</th><th>{L(lang, "Công ty", "Company")}</th>
-              <th>{L(lang, "Vai trò", "Role")}</th></tr></thead>
+            <thead><tr><th>{t("mer.companies.code")}</th><th>{t("mer.companies.company")}</th>
+              <th>{t("mer.companies.role")}</th></tr></thead>
             <tbody>{portfolio.map(c => (
               <tr key={c.code}><td>{c.code}</td><td>{c.name}</td><td>{roleLabel(c.role)}</td></tr>
             ))}</tbody>
@@ -575,34 +576,34 @@ const AccountantGrantsView = () => {
         )}
       </CardBody></Card>
       <CrudFormModal isOpen={createOpen}
-        title={L(lang, "Cấp quyền kế toán", "Grant accountant access")}
-        submitLabel={L(lang, "Cấp quyền", "Grant")} onClose={() => setCreateOpen(false)}
+        title={t("mer.companies.grantAccountantAccess")}
+        submitLabel={t("mer.companies.grant")} onClose={() => setCreateOpen(false)}
         initialValues={{ accountantId: "", companyId: companies[0]?.id ?? "", role: "viewer" }}
         fields={[
-          { name: "accountantId", label: L(lang, "Mã kế toán", "Accountant code"), required: true, col: 6 },
-          { name: "companyId", label: L(lang, "Công ty", "Company"), type: "select", required: true, col: 6, options: companyOptions(companies, lang) },
-          { name: "role", label: L(lang, "Vai trò", "Role"), type: "select", required: true, col: 6,
-            options: Object.entries(ROLE_LABEL).map(([k, v]) => ({ value: k, label: L(lang, v.vi, v.en) })) },
+          { name: "accountantId", label: t("mer.companies.accountantCode"), required: true, col: 6 },
+          { name: "companyId", label: t("mer.companies.company"), type: "select", required: true, col: 6, options: companyOptions(companies, t) },
+          { name: "role", label: t("mer.companies.role"), type: "select", required: true, col: 6,
+            options: Object.entries(ROLE_LABEL).map(([k, v]) => ({ value: k, label: t(v.labelKey) })) },
         ]}
         onSubmit={async v => {
           await grantAccountantAccess(orgId, {
             accountantId: String(v.accountantId), companyId: String(v.companyId),
             role: String(v.role) as AccountantGrant["role"],
           });
-          notifySuccess(L(lang, "Đã cấp quyền kế toán.", "Accountant access granted."));
+          notifySuccess(t("mer.companies.accountantAccessGranted"));
           void loadGrants();
         }} />
-      <ConfirmModal state={confirm} lang={lang} onClose={() => setConfirm(null)} />
+      <ConfirmModal state={confirm} onClose={() => setConfirm(null)} />
     </React.Fragment>
   );
 };
 
 const CompaniesSection = ({ section }: { section: string }) => {
-  const lang = useLang();
+  const { t } = useTranslation();
   return (
     <div className="page-content"><div className="container-fluid">
-      <BreadCrumb title={L(lang, "Đa công ty", "Multi-company")}
-        pageTitle={L(lang, "Hệ thống", "System")} />
+      <BreadCrumb title={t("mer.companies.multiCompany")}
+        pageTitle={t("mer.companies.system")} />
       {section === "companies" && <CompaniesView />}
       {section === "intercompany-transactions" && <IntercompanyView />}
       {(section === "consolidation" || section === "consolidated-realtime" ||

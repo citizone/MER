@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useEffect, useState } from "react";
+import { useTranslation } from "react-i18next";
 import Link from "next/link";
 import {
   Card,
@@ -21,23 +22,24 @@ import {
 // copy are MER's.
 const quotes = [
   {
-    text: "Quản trị bán hàng — tất cả trong một: bán hàng, kho, công nợ và báo cáo trên cùng một hệ thống.",
+    textKey: "mer.auth.quote1.text",
     author: "MER",
-    role: "Nền tảng quản trị bán hàng",
+    roleKey: "mer.auth.quote1.role",
   },
   {
-    text: "Mỗi module một menu lớn — đúng nghiệp vụ của cửa hàng, dữ liệu liên thông theo thời gian thực.",
+    textKey: "mer.auth.quote2.text",
     author: "MER",
-    role: "Thiết kế theo module nghiệp vụ",
+    roleKey: "mer.auth.quote2.role",
   },
   {
-    text: "Phân quyền theo vai trò và xác thực hai lớp cho tài khoản quản trị — an toàn ngay từ lần đăng nhập đầu tiên.",
+    textKey: "mer.auth.quote3.text",
     author: "MER",
-    role: "Bảo mật là mặc định",
+    roleKey: "mer.auth.quote3.role",
   },
 ];
 
 const AuthCover = ({ children }: { children: React.ReactNode }) => {
+  const { t } = useTranslation();
   const [activeIndex, setActiveIndex] = useState(0);
   const [animating, setAnimating] = useState(false);
 
@@ -62,12 +64,12 @@ const AuthCover = ({ children }: { children: React.ReactNode }) => {
       key={idx}
     >
       <p className="text-white-50 fs-15 fst-italic">
-        &ldquo; {item.text} &rdquo;
+        &ldquo; {t(item.textKey)} &rdquo;
       </p>
       <div className="d-flex align-items-center">
         <div className="flex-grow-1 ms-0">
           <h6 className="text-white mb-0">{item.author}</h6>
-          <p className="text-white-50 mb-0 fs-13">{item.role}</p>
+          <p className="text-white-50 mb-0 fs-13">{t(item.roleKey)}</p>
         </div>
       </div>
     </CarouselItem>

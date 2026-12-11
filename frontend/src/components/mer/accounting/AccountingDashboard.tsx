@@ -21,12 +21,12 @@ import { StatusBadge } from "@/components/mer/shared/CrudDataTable";
 // figures — empty/error states are shown as-is.
 
 const TYPE_ORDER = ["asset", "liability", "equity", "revenue", "expense"];
-const TYPE_LABEL: Record<string, [string, string]> = {
-  asset: ["Tài sản", "Assets"],
-  liability: ["Nợ phải trả", "Liabilities"],
-  equity: ["Vốn chủ sở hữu", "Equity"],
-  revenue: ["Doanh thu", "Revenue"],
-  expense: ["Chi phí", "Expenses"],
+const TYPE_LABEL: Record<string, string> = {
+  asset: "mer.accounting.assets",
+  liability: "mer.accounting.liabilities",
+  equity: "mer.accounting.equity",
+  revenue: "mer.accounting.revenue",
+  expense: "mer.accounting.expenses",
 };
 
 function Kpi({
@@ -75,9 +75,9 @@ function Kpi({
 }
 
 export default function AccountingDashboard({ orgId }: { orgId: string }) {
-  const { i18n } = useTranslation();
+  const { t, i18n } = useTranslation();
   const en = i18n.language?.startsWith("en");
-  const L = (vi: string, enText: string) => (en ? enText : vi);
+  const locale = en ? "en-US" : "vi-VN";
   const [trial, setTrial] = useState<TrialBalance | null>(null);
   const [accounts, setAccounts] = useState<LedgerAccount[]>([]);
   const [entryTotal, setEntryTotal] = useState<number | null>(null);
@@ -137,15 +137,15 @@ export default function AccountingDashboard({ orgId }: { orgId: string }) {
         stroke: { show: true, width: 2, colors: ["transparent"] },
         xaxis: {
           categories: byType.map(
-            r => TYPE_LABEL[r.type]?.[en ? 1 : 0] ?? r.type
+            r => TYPE_LABEL[r.type] ? t(TYPE_LABEL[r.type]) : r.type
           ),
         },
         yaxis: {
           labels: {
             formatter: (v: number) =>
               Math.abs(v) >= 1_000_000
-                ? `${(v / 1_000_000).toLocaleString(en ? "en-US" : "vi-VN")} ${en ? "M" : "tr"}`
-                : v.toLocaleString(en ? "en-US" : "vi-VN"),
+                ? `${(v / 1_000_000).toLocaleString(locale)} ${t("mer.accounting.millionSuffix")}`
+                : v.toLocaleString(locale),
           },
         },
         colors: ["#405189", "#0ab39c"],
@@ -157,8 +157,8 @@ export default function AccountingDashboard({ orgId }: { orgId: string }) {
         tooltip: { y: { formatter: (v: number) => fmtVnd(v) } },
       },
       series: [
-        { name: L("Phát sinh Nợ", "Debit"), data: byType.map(r => r.debit) },
-        { name: L("Phát sinh Có", "Credit"), data: byType.map(r => r.credit) },
+        { name: t("mer.accounting.debit"), data: byType.map(r => r.debit) },
+        { name: t("mer.accounting.credit"), data: byType.map(r => r.credit) },
       ],
     }),
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -170,13 +170,13 @@ export default function AccountingDashboard({ orgId }: { orgId: string }) {
       <ErrorNotice error={error} />
       <Row className="g-3 mb-3">
         <Kpi
-          label={L("Tổng phát sinh Nợ", "Total debit")}
+          label={t("mer.accounting.totalDebit")}
           value={fmtVnd(trial?.totalDebit)}
           icon="ri-arrow-down-circle-line"
           loading={loading}
         />
         <Kpi
-          label={L("Tổng phát sinh Có", "Total credit")}
+          label={t("mer.accounting.totalCredit")}
           value={fmtVnd(trial?.totalCredit)}
           icon="ri-arrow-up-circle-line"
           loading={loading}
@@ -184,11 +184,11 @@ export default function AccountingDashboard({ orgId }: { orgId: string }) {
             trial ? (
               balanced ? (
                 <StatusBadge color="success">
-                  {L("Sổ cân bằng", "Books balanced")}
+                  {t("mer.accounting.booksBalanced")}
                 </StatusBadge>
               ) : (
                 <StatusBadge color="danger">
-                  {L("Lệch", "Out of balance")}{" "}
+                  {t("mer.accounting.outOfBalance")}{" "}
                   {fmtVnd(Math.abs(trial.totalDebit - trial.totalCredit))}
                 </StatusBadge>
               )
@@ -196,13 +196,13 @@ export default function AccountingDashboard({ orgId }: { orgId: string }) {
           }
         />
         <Kpi
-          label={L("Bút toán đã ghi sổ", "Posted entries")}
+          label={t("mer.accounting.postedEntries")}
           value={entryTotal === null ? "—" : fmtNum(entryTotal)}
           icon="ri-book-2-line"
           loading={loading}
         />
         <Kpi
-          label={L("Tài khoản đang dùng", "Active accounts")}
+          label={t("mer.accounting.activeAccounts")}
           value={
             loading
               ? "—"
@@ -215,10 +215,7 @@ export default function AccountingDashboard({ orgId }: { orgId: string }) {
       <Card>
         <CardBody>
           <h5 className="card-title mb-3">
-            {L(
-              "Phát sinh Nợ / Có theo loại tài khoản",
-              "Debit / credit by account type"
-            )}
+            {t("mer.accounting.debitCreditByAccountType")}
           </h5>
           {loading ? (
             <div className="text-center py-4">
@@ -227,10 +224,7 @@ export default function AccountingDashboard({ orgId }: { orgId: string }) {
           ) : byType.length === 0 ? (
             <div className="text-center py-4 text-muted">
               <i className="ri-bar-chart-line display-6 d-block mb-2"></i>
-              {L(
-                "Chưa có phát sinh kế toán nào để vẽ biểu đồ.",
-                "No accounting activity yet to chart."
-              )}
+              {t("mer.accounting.noAccountingActivityYetToChart")}
             </div>
           ) : (
             <div dir="ltr">

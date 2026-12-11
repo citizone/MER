@@ -2,6 +2,8 @@
 
 import React, { useMemo } from "react";
 import ReactApexChart from "react-apexcharts";
+import { useTranslation } from "react-i18next";
+import i18n from "@/components/Common/data/i18n";
 import type { BudgetVariance, ThreeScenarioForecast } from "@/lib/mer/bi";
 
 // Velzon ApexCharts patterns (template_admin charts): grouped bars for
@@ -10,11 +12,14 @@ import type { BudgetVariance, ThreeScenarioForecast } from "@/lib/mer/bi";
 // matches the Velzon variables used on the dashboard (#405189 navy,
 // #0ab39c success, #f7b84b warning, #f06548 danger).
 
-const fmtVnd = (v: number) => `${Math.round(v).toLocaleString("vi-VN")} ₫`;
+const fmtLocale = (): string =>
+  i18n.language?.startsWith("en") ? "en-US" : "vi-VN";
+const fmtVnd = (v: number) =>
+  `${Math.round(v).toLocaleString(fmtLocale())} ₫`;
 const fmtAxis = (v: number) =>
   Math.abs(v) >= 1_000_000
-    ? `${(v / 1_000_000).toLocaleString("vi-VN")} tr`
-    : v.toLocaleString("vi-VN");
+    ? `${(v / 1_000_000).toLocaleString(fmtLocale())} ${i18n.t("mer.bi.millionSuffix")}`
+    : v.toLocaleString(fmtLocale());
 
 export function BudgetVarianceChart({
   variance,
@@ -25,6 +30,7 @@ export function BudgetVarianceChart({
   budgetLabel: string;
   actualLabel: string;
 }) {
+  useTranslation();
   const { options, series } = useMemo(() => {
     const lines = variance.lines.slice(0, 12);
     return {
@@ -71,6 +77,7 @@ export function ForecastChart({
   forecast: ThreeScenarioForecast;
   labels: Record<string, string>;
 }) {
+  useTranslation();
   const { options, series } = useMemo(() => {
     const categories =
       forecast.scenarios[0]?.monthly.map(m => m.period) ?? [];

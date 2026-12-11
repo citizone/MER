@@ -3,6 +3,8 @@
 import React, { useMemo } from "react";
 import ReactApexChart from "react-apexcharts";
 import type { DailySalesPoint } from "@/lib/mer/dashboardSeries";
+import i18n from "i18next";
+import { useTranslation } from "react-i18next";
 
 // Velzon ecommerce Revenue chart pattern (template_admin
 // DashboardEcommerce/DashboardEcommerceCharts.tsx RevenueCharts):
@@ -11,13 +13,17 @@ import type { DailySalesPoint } from "@/lib/mer/dashboardSeries";
 // lib/mer/dashboardSeries.ts — this component only renders them.
 // Palette matches the Velzon SCSS variables already in the frontend
 // ($indigo #405189 primary, $green #0ab39c success).
-const fmtVnd = (v: number) => `${Math.round(v).toLocaleString("vi-VN")} ₫`;
+const numberLocale = () =>
+  i18n.language?.startsWith("en") ? "en-US" : "vi-VN";
+const fmtVnd = (v: number) =>
+  `${Math.round(v).toLocaleString(numberLocale())} ₫`;
 
 export default function RevenueOrdersChart({
   points,
 }: {
   points: DailySalesPoint[];
 }) {
+  const { t, i18n: i18nInstance } = useTranslation();
   const { options, series } = useMemo(() => {
     const opts: any = {
       chart: {
@@ -37,18 +43,23 @@ export default function RevenueOrdersChart({
       },
       yaxis: [
         {
-          title: { text: "Doanh thu (₫)" },
+          title: { text: t("mer.dashboard.chart.revenueVnd") },
           labels: {
             formatter: (v: number) =>
               Math.abs(v) >= 1_000_000
-                ? `${(v / 1_000_000).toLocaleString("vi-VN")} tr`
-                : v.toLocaleString("vi-VN"),
+                ? t("mer.dashboard.chart.millionShort", {
+                    value: (v / 1_000_000).toLocaleString(numberLocale()),
+                  })
+                : v.toLocaleString(numberLocale()),
           },
         },
         {
           opposite: true,
-          title: { text: "Đơn hàng" },
-          labels: { formatter: (v: number) => Math.round(v).toLocaleString("vi-VN") },
+          title: { text: t("mer.dashboard.chart.orders") },
+          labels: {
+            formatter: (v: number) =>
+              Math.round(v).toLocaleString(numberLocale()),
+          },
         },
       ],
       grid: {
@@ -72,17 +83,29 @@ export default function RevenueOrdersChart({
           { formatter: (y: number) => (y === undefined ? y : fmtVnd(y)) },
           {
             formatter: (y: number) =>
-              y === undefined ? y : `${Math.round(y).toLocaleString("vi-VN")} đơn`,
+              y === undefined
+                ? y
+                : t("mer.dashboard.chart.ordersCount", {
+                    value: Math.round(y).toLocaleString(numberLocale()),
+                  }),
           },
         ],
       },
     };
     const srs = [
-      { name: "Doanh thu", type: "bar", data: points.map(p => p.revenue) },
-      { name: "Đơn hàng", type: "line", data: points.map(p => p.orders) },
+      {
+        name: t("mer.dashboard.chart.revenue"),
+        type: "bar",
+        data: points.map(p => p.revenue),
+      },
+      {
+        name: t("mer.dashboard.chart.orders"),
+        type: "line",
+        data: points.map(p => p.orders),
+      },
     ];
     return { options: opts, series: srs };
-  }, [points]);
+  }, [points, i18nInstance.language]);
 
   return (
     <div dir="ltr">

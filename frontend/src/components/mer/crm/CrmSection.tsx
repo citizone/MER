@@ -1,6 +1,8 @@
 "use client";
 
 import React, { useCallback, useEffect, useState } from "react";
+import { useTranslation } from "react-i18next";
+import type { TFunction } from "i18next";
 import {
   Badge,
   Button,
@@ -90,14 +92,12 @@ import {
 // purchase history and CLV (CRM-CLV-01) in one place.
 // ─────────────────────────────────────────────────────────────────────────────
 
-const PAGE_TITLE = "CRM — Khách hàng";
-
-const TIER_LABELS: Record<MembershipTier, string> = {
-  standard: "Thường",
-  silver: "Bạc",
-  gold: "Vàng",
-  platinum: "Bạch kim",
-};
+const tierLabels = (t: TFunction): Record<MembershipTier, string> => ({
+  standard: t("mer.crm.standard"),
+  silver: t("mer.crm.silver"),
+  gold: t("mer.crm.gold"),
+  platinum: t("mer.crm.platinum"),
+});
 
 const TIER_COLORS: Record<MembershipTier, string> = {
   standard: "secondary",
@@ -107,18 +107,20 @@ const TIER_COLORS: Record<MembershipTier, string> = {
 };
 
 function TierBadge({ tier }: { tier: MembershipTier }) {
-  return <Badge color={TIER_COLORS[tier]}>{TIER_LABELS[tier]}</Badge>;
+  const { t } = useTranslation();
+  return <Badge color={TIER_COLORS[tier]}>{tierLabels(t)[tier]}</Badge>;
 }
 
-const TX_LABELS: Record<string, string> = {
-  earn: "Tích điểm",
-  spend: "Tiêu điểm",
-  expire: "Hết hạn",
-  adjust: "Điều chỉnh",
-};
+const txLabels = (t: TFunction): Record<string, string> => ({
+  earn: t("mer.crm.earn"),
+  spend: t("mer.crm.spend"),
+  expire: t("mer.crm.expire"),
+  adjust: t("mer.crm.adjust"),
+});
 
 // ── Customer detail (loaded when a row is selected) ────────────────────────
 function CustomerDetail({ customerId }: { customerId: string }) {
+  const { t } = useTranslation();
   const orgId = useOrgId(crmOrgId);
   const [customer, setCustomer] = useState<Customer | null>(null);
   const [benefits, setBenefits] = useState<CustomerBenefits | null>(null);
@@ -128,7 +130,9 @@ function CustomerDetail({ customerId }: { customerId: string }) {
   const [txPage, setTxPage] = useState(1);
   const [txs, setTxs] = useState<PageResult<PointTransaction> | null>(null);
   const [purPage, setPurPage] = useState(1);
-  const [purchases, setPurchases] = useState<PageResult<PurchaseRecord> | null>(null);
+  const [purchases, setPurchases] = useState<PageResult<PurchaseRecord> | null>(
+    null
+  );
   const [adjPoints, setAdjPoints] = useState("");
   const [adjRef, setAdjRef] = useState("");
   const [adjReason, setAdjReason] = useState("");
@@ -149,7 +153,9 @@ function CustomerDetail({ customerId }: { customerId: string }) {
         setClv(v);
         setPoints(p);
       })
-      .catch(e => setError(errText(e, "Không tải được chi tiết khách hàng.")));
+      .catch(e =>
+        setError(errText(e, t("mer.crm.couldNotLoadCustomerDetails")))
+      );
   }, [orgId, customerId]);
 
   useEffect(loadCore, [loadCore]);
@@ -177,7 +183,7 @@ function CustomerDetail({ customerId }: { customerId: string }) {
         reference: adjRef,
         reason: adjReason || undefined,
       });
-      setNotice("Đã ghi điều chỉnh điểm vào sổ (GAP-06).");
+      setNotice(t("mer.crm.pointAdjustmentRecordedInTheLedgerGap"));
       setAdjPoints("");
       setAdjRef("");
       setAdjReason("");
@@ -185,7 +191,7 @@ function CustomerDetail({ customerId }: { customerId: string }) {
       setTxPage(1);
       listPointTransactions(orgId, customerId, 1, 10).then(setTxs);
     } catch (err) {
-      setError(errText(err, "Không điều chỉnh được điểm."));
+      setError(errText(err, t("mer.crm.couldNotAdjustPoints")));
     } finally {
       setBusy(false);
     }
@@ -196,7 +202,9 @@ function CustomerDetail({ customerId }: { customerId: string }) {
       <Card>
         <CardBody>
           <ErrorNotice error={error} />
-          <span className="text-muted">Đang tải chi tiết khách hàng…</span>
+          <span className="text-muted">
+            {t("mer.crm.loadingCustomerDetails")}
+          </span>
         </CardBody>
       </Card>
     );
@@ -214,11 +222,15 @@ function CustomerDetail({ customerId }: { customerId: string }) {
               <Table className="table-sm mb-0">
                 <tbody>
                   <tr>
-                    <td className="text-muted">Loại</td>
-                    <td>{customer.type === "business" ? "Doanh nghiệp" : "Cá nhân"}</td>
+                    <td className="text-muted">{t("mer.crm.type")}</td>
+                    <td>
+                      {customer.type === "business"
+                        ? t("mer.crm.business")
+                        : t("mer.crm.individual")}
+                    </td>
                   </tr>
                   <tr>
-                    <td className="text-muted">Điện thoại</td>
+                    <td className="text-muted">{t("mer.crm.phone")}</td>
                     <td>{customer.phone || "—"}</td>
                   </tr>
                   <tr>
@@ -226,22 +238,28 @@ function CustomerDetail({ customerId }: { customerId: string }) {
                     <td>{customer.email || "—"}</td>
                   </tr>
                   <tr>
-                    <td className="text-muted">Mã số thuế</td>
+                    <td className="text-muted">{t("mer.crm.taxCode")}</td>
                     <td>{customer.taxCode || "—"}</td>
                   </tr>
                   <tr>
-                    <td className="text-muted">Địa chỉ</td>
+                    <td className="text-muted">{t("mer.crm.address")}</td>
                     <td>{customer.address || "—"}</td>
                   </tr>
                   <tr>
-                    <td className="text-muted">Ngày sinh</td>
+                    <td className="text-muted">{t("mer.crm.dateOfBirth")}</td>
                     <td>{customer.birthDate || "—"}</td>
                   </tr>
                   <tr>
-                    <td className="text-muted">Trạng thái</td>
+                    <td className="text-muted">{t("mer.crm.status")}</td>
                     <td>
-                      <Badge color={customer.status === "active" ? "success" : "secondary"}>
-                        {customer.status === "active" ? "Đang hoạt động" : "Đã gộp"}
+                      <Badge
+                        color={
+                          customer.status === "active" ? "success" : "secondary"
+                        }
+                      >
+                        {customer.status === "active"
+                          ? t("mer.crm.active")
+                          : t("mer.crm.merged")}
                       </Badge>
                     </td>
                   </tr>
@@ -253,38 +271,50 @@ function CustomerDetail({ customerId }: { customerId: string }) {
         <Col lg={4}>
           <Card className="h-100">
             <CardBody>
-              <h5 className="card-title mb-3">Hạng &amp; quyền lợi (GAP-05)</h5>
+              <h5 className="card-title mb-3">
+                {t("mer.crm.tierBenefitsGap05")}
+              </h5>
               {benefits ? (
                 <Table className="table-sm mb-0">
                   <tbody>
                     <tr>
-                      <td className="text-muted">Hạng theo điểm</td>
+                      <td className="text-muted">
+                        {t("mer.crm.tierByPoints")}
+                      </td>
                       <td>
                         <TierBadge tier={benefits.pointsTier} />
                       </td>
                     </tr>
                     <tr>
-                      <td className="text-muted">Hạng theo chi tiêu</td>
+                      <td className="text-muted">{t("mer.crm.tierBySpend")}</td>
                       <td>
                         <TierBadge tier={benefits.spendTier} />
                       </td>
                     </tr>
                     <tr>
-                      <td className="text-muted">Hạng hiệu lực</td>
+                      <td className="text-muted">
+                        {t("mer.crm.effectiveTier")}
+                      </td>
                       <td>
                         <TierBadge tier={benefits.effectiveTier} />
                       </td>
                     </tr>
                     <tr>
-                      <td className="text-muted">Chi tiêu năm nay</td>
+                      <td className="text-muted">
+                        {t("mer.crm.spendThisYear")}
+                      </td>
                       <td>{fmtVnd(benefits.spendCurrentYear)}</td>
                     </tr>
                     <tr>
-                      <td className="text-muted">Chi tiêu năm trước</td>
+                      <td className="text-muted">
+                        {t("mer.crm.spendLastYear")}
+                      </td>
                       <td>{fmtVnd(benefits.spendPreviousYear)}</td>
                     </tr>
                     <tr>
-                      <td className="text-muted">Giảm giá theo danh mục</td>
+                      <td className="text-muted">
+                        {t("mer.crm.categoryDiscount")}
+                      </td>
                       <td>
                         {Object.entries(benefits.discountPercentByCategory)
                           .map(([cat, pct]) => `${cat}: ${pct}%`)
@@ -292,13 +322,15 @@ function CustomerDetail({ customerId }: { customerId: string }) {
                       </td>
                     </tr>
                     <tr>
-                      <td className="text-muted">Voucher sinh nhật</td>
+                      <td className="text-muted">
+                        {t("mer.crm.birthdayVoucher")}
+                      </td>
                       <td>
                         {benefits.birthdayVoucherEligible
                           ? benefits.birthdayVoucherClaimedThisYear
-                            ? "Đã nhận năm nay"
-                            : "Đủ điều kiện"
-                          : "Chưa đủ điều kiện"}
+                            ? t("mer.crm.receivedThisYear")
+                            : t("mer.crm.eligible")
+                          : t("mer.crm.notEligible")}
                       </td>
                     </tr>
                   </tbody>
@@ -312,7 +344,9 @@ function CustomerDetail({ customerId }: { customerId: string }) {
         <Col lg={4}>
           <Card className="h-100">
             <CardBody>
-              <h5 className="card-title mb-3">Giá trị vòng đời (CLV)</h5>
+              <h5 className="card-title mb-3">
+                {t("mer.crm.customerLifetimeValueClv")}
+              </h5>
               {clv ? (
                 <Table className="table-sm mb-0">
                   <tbody>
@@ -321,25 +355,33 @@ function CustomerDetail({ customerId }: { customerId: string }) {
                       <td className="fw-semibold">{fmtVnd(clv.clv)}</td>
                     </tr>
                     <tr>
-                      <td className="text-muted">Đã chi (ròng)</td>
+                      <td className="text-muted">{t("mer.crm.netSpent")}</td>
                       <td>{fmtVnd(clv.historicalValue)}</td>
                     </tr>
                     <tr>
-                      <td className="text-muted">Số đơn / đơn trả</td>
+                      <td className="text-muted">
+                        {t("mer.crm.ordersReturns")}
+                      </td>
                       <td>
                         {clv.orderCount} / {clv.returnCount}
                       </td>
                     </tr>
                     <tr>
-                      <td className="text-muted">Giá trị đơn TB</td>
+                      <td className="text-muted">
+                        {t("mer.crm.avgOrderValue")}
+                      </td>
                       <td>{fmtVnd(clv.averageOrderValue)}</td>
                     </tr>
                     <tr>
-                      <td className="text-muted">Dự phóng 12 tháng</td>
+                      <td className="text-muted">
+                        {t("mer.crm.n12MonthProjection")}
+                      </td>
                       <td>{fmtVnd(clv.projectedNext12MonthsValue)}</td>
                     </tr>
                     <tr>
-                      <td className="text-muted">Hệ số giữ chân</td>
+                      <td className="text-muted">
+                        {t("mer.crm.retentionFactor")}
+                      </td>
                       <td>{clv.retentionFactor}</td>
                     </tr>
                   </tbody>
@@ -354,24 +396,27 @@ function CustomerDetail({ customerId }: { customerId: string }) {
 
       <Card>
         <CardBody>
-          <h5 className="card-title mb-3">Sổ điểm thưởng (GAP-06)</h5>
+          <h5 className="card-title mb-3">{t("mer.crm.pointsLedgerGap06")}</h5>
           {points && (
             <p className="mb-3">
-              Số dư <strong>{fmtNum(points.balance)}</strong> điểm · khả dụng{" "}
-              <strong>{fmtNum(points.spendable)}</strong> · chờ hết hạn{" "}
-              {fmtNum(points.expiredPending)} · 1 điểm = {points.pointsToVnd} ₫
+              {t("mer.crm.pointsBalance", {
+                v1: fmtNum(points.balance),
+                v2: fmtNum(points.spendable),
+                v3: fmtNum(points.expiredPending),
+                v4: points.pointsToVnd,
+              })}
             </p>
           )}
           <Row>
             <Col lg={7}>
-              <h6>Các lô điểm</h6>
+              <h6>{t("mer.crm.pointLots")}</h6>
               <Table className="table-striped align-middle mb-0">
                 <thead>
                   <tr>
-                    <th>Tham chiếu</th>
-                    <th className="text-end">Được tặng</th>
-                    <th className="text-end">Còn lại</th>
-                    <th>Hết hạn</th>
+                    <th>{t("mer.crm.reference")}</th>
+                    <th className="text-end">{t("mer.crm.granted")}</th>
+                    <th className="text-end">{t("mer.crm.remaining")}</th>
+                    <th>{t("mer.crm.expire")}</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -381,14 +426,16 @@ function CustomerDetail({ customerId }: { customerId: string }) {
                         <code>{lot.reference}</code>
                       </td>
                       <td className="text-end">{fmtNum(lot.pointsGranted)}</td>
-                      <td className="text-end">{fmtNum(lot.pointsRemaining)}</td>
+                      <td className="text-end">
+                        {fmtNum(lot.pointsRemaining)}
+                      </td>
                       <td>{fmtTime(lot.expiresAt)}</td>
                     </tr>
                   ))}
                   {(points?.lots ?? []).length === 0 && (
                     <tr>
                       <td colSpan={4} className="text-center text-muted">
-                        Chưa có lô điểm nào.
+                        {t("mer.crm.noPointLotsYet")}
                       </td>
                     </tr>
                   )}
@@ -396,12 +443,12 @@ function CustomerDetail({ customerId }: { customerId: string }) {
               </Table>
             </Col>
             <Col lg={5}>
-              <h6>Điều chỉnh điểm thủ công</h6>
+              <h6>{t("mer.crm.manualPointAdjustment")}</h6>
               <Form onSubmit={submitAdjust}>
                 <Row>
                   <Col md={4}>
                     <FormGroup>
-                      <Label>Số điểm (+/-)</Label>
+                      <Label>{t("mer.crm.points")}</Label>
                       <Input
                         type="number"
                         value={adjPoints}
@@ -412,7 +459,7 @@ function CustomerDetail({ customerId }: { customerId: string }) {
                   </Col>
                   <Col md={8}>
                     <FormGroup>
-                      <Label>Tham chiếu (idempotency)</Label>
+                      <Label>{t("mer.crm.referenceIdempotency")}</Label>
                       <Input
                         value={adjRef}
                         onChange={e => setAdjRef(e.target.value)}
@@ -423,35 +470,37 @@ function CustomerDetail({ customerId }: { customerId: string }) {
                   </Col>
                 </Row>
                 <FormGroup>
-                  <Label>Lý do</Label>
+                  <Label>{t("mer.crm.reason")}</Label>
                   <Input
                     value={adjReason}
                     onChange={e => setAdjReason(e.target.value)}
                   />
                 </FormGroup>
                 <Button color="primary" type="submit" disabled={busy} size="sm">
-                  {busy ? <Spinner size="sm" /> : "Ghi điều chỉnh"}
+                  {busy ? <Spinner size="sm" /> : t("mer.crm.recordAdjustment")}
                 </Button>
               </Form>
             </Col>
           </Row>
-          <h6 className="mt-4">Giao dịch điểm</h6>
+          <h6 className="mt-4">{t("mer.crm.pointTransactions")}</h6>
           <Table className="table-striped align-middle mb-0">
             <thead>
               <tr>
-                <th>Thời gian</th>
-                <th>Loại</th>
-                <th className="text-end">Điểm</th>
-                <th>Tham chiếu</th>
-                <th>Lý do</th>
+                <th>{t("mer.crm.time")}</th>
+                <th>{t("mer.crm.type")}</th>
+                <th className="text-end">{t("mer.crm.points2")}</th>
+                <th>{t("mer.crm.reference")}</th>
+                <th>{t("mer.crm.reason")}</th>
               </tr>
             </thead>
             <tbody>
               {(txs?.items ?? []).map(tx => (
                 <tr key={tx.id}>
                   <td>{fmtTime(tx.createdAt)}</td>
-                  <td>{TX_LABELS[tx.type] || tx.type}</td>
-                  <td className="text-end">{tx.points > 0 ? `+${tx.points}` : tx.points}</td>
+                  <td>{txLabels(t)[tx.type] || tx.type}</td>
+                  <td className="text-end">
+                    {tx.points > 0 ? `+${tx.points}` : tx.points}
+                  </td>
                   <td>
                     <code>{tx.reference}</code>
                   </td>
@@ -461,7 +510,7 @@ function CustomerDetail({ customerId }: { customerId: string }) {
               {(txs?.items ?? []).length === 0 && (
                 <tr>
                   <td colSpan={5} className="text-center text-muted">
-                    Chưa có giao dịch điểm.
+                    {t("mer.crm.noPointTransactionsYet")}
                   </td>
                 </tr>
               )}
@@ -473,14 +522,14 @@ function CustomerDetail({ customerId }: { customerId: string }) {
 
       <Card>
         <CardBody>
-          <h5 className="card-title mb-3">Lịch sử mua hàng</h5>
+          <h5 className="card-title mb-3">{t("mer.crm.purchaseHistory")}</h5>
           <Table className="table-striped align-middle mb-0">
             <thead>
               <tr>
-                <th>Thời gian</th>
-                <th>Đơn hàng</th>
-                <th className="text-end">Tổng tiền</th>
-                <th className="text-end">Điểm cộng</th>
+                <th>{t("mer.crm.time")}</th>
+                <th>{t("mer.crm.order")}</th>
+                <th className="text-end">{t("mer.crm.total")}</th>
+                <th className="text-end">{t("mer.crm.pointsEarned")}</th>
               </tr>
             </thead>
             <tbody>
@@ -497,7 +546,7 @@ function CustomerDetail({ customerId }: { customerId: string }) {
               {(purchases?.items ?? []).length === 0 && (
                 <tr>
                   <td colSpan={4} className="text-center text-muted">
-                    Chưa có lịch sử mua hàng.
+                    {t("mer.crm.noPurchaseHistoryYet")}
                   </td>
                 </tr>
               )}
@@ -512,34 +561,35 @@ function CustomerDetail({ customerId }: { customerId: string }) {
 
 // ── Customers (functions) ──────────────────────────────────────────────────
 // ── Customers (WS-D: full CRUD via shared Velzon components) ───────────────
-const CUSTOMER_FIELDS: CrudField[] = [
+const customerFields = (t: TFunction): CrudField[] => [
   {
     name: "type",
-    label: "Loại khách",
+    label: t("mer.crm.customerType"),
     type: "select",
     col: 6,
     options: [
-      { value: "individual", label: "Cá nhân" },
-      { value: "business", label: "Doanh nghiệp" },
+      { value: "individual", label: t("mer.crm.individual") },
+      { value: "business", label: t("mer.crm.business") },
     ],
   },
-  { name: "name", label: "Tên khách hàng", required: true, col: 6 },
+  { name: "name", label: t("mer.crm.customerName"), required: true, col: 6 },
   {
     name: "phone",
-    label: "Điện thoại",
+    label: t("mer.crm.phone"),
     type: "tel",
     col: 6,
     placeholder: "0901 234 567",
     pattern: /^[0-9+\s.()-]{8,15}$/,
-    patternMessage: "Số điện thoại chưa đúng định dạng.",
+    patternMessage: t("mer.crm.phoneNumberFormatIsInvalid"),
   },
   { name: "email", label: "Email", type: "email", col: 6 },
-  { name: "taxCode", label: "Mã số thuế", col: 6 },
-  { name: "birthDate", label: "Ngày sinh", type: "date", col: 6 },
-  { name: "address", label: "Địa chỉ", type: "textarea" },
+  { name: "taxCode", label: t("mer.crm.taxCode"), col: 6 },
+  { name: "birthDate", label: t("mer.crm.dateOfBirth"), type: "date", col: 6 },
+  { name: "address", label: t("mer.crm.address"), type: "textarea" },
 ];
 
 function CustomersSection() {
+  const { t } = useTranslation();
   const orgId = useOrgId(crmOrgId);
   const [search, setSearch] = useState("");
   const [segmentId, setSegmentId] = useState("");
@@ -554,7 +604,9 @@ function CustomersSection() {
   const [deleting, setDeleting] = useState<Customer | null>(null);
 
   useEffect(() => {
-    listSegments(orgId).then(setSegments).catch(() => setSegments([]));
+    listSegments(orgId)
+      .then(setSegments)
+      .catch(() => setSegments([]));
   }, [orgId]);
 
   const load = useCallback(() => {
@@ -562,12 +614,17 @@ function CustomersSection() {
     setError(null);
     listCustomers(
       orgId,
-      { search: search || undefined, segmentId: segmentId || undefined },
+      {
+        search: search.trim().replace(/\s+/g, " ") || undefined,
+        segmentId: segmentId || undefined,
+      },
       page,
       20
     )
       .then(setResult)
-      .catch(e => setError(errText(e, "Không tải được danh sách khách hàng.")))
+      .catch(e =>
+        setError(errText(e, t("mer.crm.couldNotLoadTheCustomerList")))
+      )
       .finally(() => setLoading(false));
   }, [orgId, search, segmentId, page]);
 
@@ -576,10 +633,13 @@ function CustomersSection() {
   return (
     <React.Fragment>
       <CrudToastContainer />
-      <BreadCrumb title="Khách hàng" pageTitle={PAGE_TITLE} />
+      <BreadCrumb
+        title={t("mer.crm.customers")}
+        pageTitle={t("mer.crm.crmCustomers")}
+      />
       <ErrorNotice error={error} />
       <CrudDataTable<Customer>
-        title="Danh sách khách hàng"
+        title={t("mer.crm.customerList")}
         rows={result?.items ?? []}
         rowKey={c => c.id}
         loading={loading}
@@ -592,7 +652,7 @@ function CustomersSection() {
           setSearch(v);
           setPage(1);
         }}
-        searchPlaceholder="Tìm theo tên / điện thoại / email…"
+        searchPlaceholder={t("mer.crm.searchByNamePhoneEmail")}
         toolbar={
           <Input
             type="select"
@@ -602,9 +662,9 @@ function CustomersSection() {
               setSegmentId(e.target.value);
               setPage(1);
             }}
-            aria-label="Lọc theo phân khúc"
+            aria-label={t("mer.crm.filterBySegment")}
           >
-            <option value="">Mọi phân khúc</option>
+            <option value="">{t("mer.crm.allSegments")}</option>
             {segments.map(seg => (
               <option key={seg.id} value={seg.id}>
                 {seg.name}
@@ -616,80 +676,88 @@ function CustomersSection() {
           setEditing(null);
           setFormOpen(true);
         }}
-        addLabel="Thêm khách hàng"
-        emptyTitle="Chưa có khách hàng nào"
-        emptyHint="Thêm khách hàng đầu tiên hoặc đổi bộ lọc tìm kiếm."
+        addLabel={t("mer.crm.addCustomer")}
+        emptyTitle={t("mer.crm.noCustomersYet")}
+        emptyHint={t("mer.crm.addTheFirstCustomerOrChangeThe")}
         selectedKey={selectedId}
         onRowClick={c => setSelectedId(c.id)}
         columns={[
           {
             key: "name",
-            header: "Khách hàng",
+            header: t("mer.crm.customers"),
             render: c => (
               <React.Fragment>
                 <div className="fw-medium">
                   {c.name}
                   {c.isWalkIn && (
                     <Badge color="light" className="text-muted ms-2">
-                      Khách lẻ
+                      {t("mer.crm.retailCustomers")}
                     </Badge>
                   )}
                 </div>
                 <div className="text-muted fs-12">
-                  {c.type === "business" ? "Doanh nghiệp" : "Cá nhân"}
+                  {c.type === "business"
+                    ? t("mer.crm.business")
+                    : t("mer.crm.individual")}
                   {c.email ? ` · ${c.email}` : ""}
                 </div>
               </React.Fragment>
             ),
           },
-          { key: "phone", header: "Điện thoại", render: c => c.phone || "—" },
+          {
+            key: "phone",
+            header: t("mer.crm.phone"),
+            render: c => c.phone || "—",
+          },
           {
             key: "tier",
-            header: "Hạng",
+            header: t("mer.crm.tier"),
             render: c => <TierBadge tier={c.tier} />,
           },
           {
             key: "points",
-            header: "Điểm",
+            header: t("mer.crm.points2"),
             headerClassName: "text-end",
             className: "text-end",
             render: c => fmtNum(c.loyaltyPoints),
           },
           {
             key: "spend",
-            header: "Chi tiêu 2 năm",
+            header: t("mer.crm.n2YearSpend"),
             headerClassName: "text-end",
             className: "text-end",
             render: c => fmtVnd(c.spendCurrentYear + c.spendPreviousYear),
           },
           {
             key: "status",
-            header: "Trạng thái",
+            header: t("mer.crm.status"),
             render: c => (
-              <StatusBadge color={c.status === "active" ? "success" : "secondary"}>
+              <StatusBadge
+                color={c.status === "active" ? "success" : "secondary"}
+              >
                 {c.status === "active"
-                  ? "Đang hoạt động"
+                  ? t("mer.crm.active")
                   : c.status === "merged"
-                    ? "Đã gộp"
-                    : "Đã lưu trữ"}
+                    ? t("mer.crm.merged")
+                    : t("mer.crm.archived")}
               </StatusBadge>
             ),
           },
           {
             key: "actions",
-            header: "Thao tác",
+            header: t("mer.crm.actions"),
             headerClassName: "text-end",
             className: "text-end",
             render: c => (
               <CrudRowActions
                 actions={[
                   {
-                    label: "Chi tiết",
+                    label: t("mer.crm.details"),
                     icon: "ri-eye-line",
                     onClick: () => setSelectedId(c.id),
                   },
                   {
-                    label: "Sửa",
+                    label: t("mer.crm.edit"),
                     icon: "ri-pencil-fill",
                     disabled: c.status !== "active",
                     onClick: () => {
@@ -698,7 +766,7 @@ function CustomersSection() {
                     },
                   },
                   {
-                    label: "Xóa",
+                    label: t("mer.crm.delete"),
                     icon: "ri-delete-bin-line",
                     color: "danger",
                     disabled: c.isWalkIn || c.status !== "active",
@@ -710,18 +778,26 @@ function CustomersSection() {
           },
         ]}
       />
-      {selectedId && <CustomerDetail key={selectedId} customerId={selectedId} />}
+      {selectedId && (
+        <CustomerDetail key={selectedId} customerId={selectedId} />
+      )}
       <CrudFormModal
         isOpen={formOpen}
-        title={editing ? "Sửa khách hàng" : "Thêm khách hàng mới"}
+        title={
+          editing ? t("mer.crm.editCustomer") : t("mer.crm.addNewCustomer")
+        }
         fields={
           editing
-            ? CUSTOMER_FIELDS.map(f =>
+            ? customerFields(t).map(f =>
                 f.name === "type"
-                  ? { ...f, disabled: true, helpText: "Loại khách không đổi được." }
+                  ? {
+                      ...f,
+                      disabled: true,
+                      helpText: t("mer.crm.customerTypeCannotBeChanged"),
+                    }
                   : f
               )
-            : CUSTOMER_FIELDS
+            : customerFields(t)
         }
         initialValues={
           editing
@@ -744,7 +820,9 @@ function CustomersSection() {
                 address: "",
               }
         }
-        submitLabel={editing ? "Lưu thay đổi" : "Tạo khách hàng"}
+        submitLabel={
+          editing ? t("mer.crm.saveChanges") : t("mer.crm.createCustomer")
+        }
         onClose={() => setFormOpen(false)}
         onSubmit={async values => {
           const body = {
@@ -757,30 +835,30 @@ function CustomersSection() {
           };
           if (editing) {
             await updateCustomer(orgId, editing.id, body);
-            notifySuccess("Đã cập nhật khách hàng.");
+            notifySuccess(t("mer.crm.customerUpdated"));
           } else {
             await createCustomer(orgId, {
               type: values.type === "business" ? "business" : "individual",
               ...body,
             });
-            notifySuccess("Đã tạo khách hàng.");
+            notifySuccess(t("mer.crm.customerCreated"));
           }
           load();
         }}
       />
       <DeleteConfirmModal
         isOpen={deleting !== null}
-        title="Xóa khách hàng?"
+        title={t("mer.crm.deleteCustomer")}
         message={
           deleting
-            ? `Khách hàng ${deleting.name} sẽ bị lưu trữ và không còn xuất hiện trong danh sách. Lịch sử mua hàng và điểm thưởng vẫn được giữ để đối soát.`
+            ? t("mer.crm.deleteCustomerMessage", { v1: deleting.name })
             : ""
         }
         onClose={() => setDeleting(null)}
         onConfirm={async () => {
           if (!deleting) return;
           await deleteCustomer(orgId, deleting.id);
-          notifySuccess("Đã xóa khách hàng.");
+          notifySuccess(t("mer.crm.customerDeleted"));
           if (selectedId === deleting.id) setSelectedId(null);
           load();
         }}
@@ -791,6 +869,7 @@ function CustomersSection() {
 
 // ── Segments (configuration) ───────────────────────────────────────────────
 function SegmentsSection() {
+  const { t } = useTranslation();
   const orgId = useOrgId(crmOrgId);
   const [segments, setSegments] = useState<CustomerSegment[]>([]);
   const [error, setError] = useState<string | null>(null);
@@ -804,7 +883,7 @@ function SegmentsSection() {
   const load = useCallback(() => {
     listSegments(orgId)
       .then(setSegments)
-      .catch(e => setError(errText(e, "Không tải được phân khúc.")));
+      .catch(e => setError(errText(e, t("mer.crm.couldNotLoadSegments"))));
   }, [orgId]);
 
   useEffect(load, [load]);
@@ -815,13 +894,16 @@ function SegmentsSection() {
     setError(null);
     setNotice(null);
     try {
-      await createSegment(orgId, { name, description: description || undefined });
-      setNotice("Đã tạo phân khúc.");
+      await createSegment(orgId, {
+        name,
+        description: description || undefined,
+      });
+      setNotice(t("mer.crm.segmentCreated"));
       setName("");
       setDescription("");
       load();
     } catch (err) {
-      setError(errText(err, "Không tạo được phân khúc."));
+      setError(errText(err, t("mer.crm.couldNotCreateSegment")));
     } finally {
       setBusy(false);
     }
@@ -834,9 +916,9 @@ function SegmentsSection() {
     setNotice(null);
     try {
       await assignSegment(orgId, assignCustomerId, assignSegmentId);
-      setNotice("Đã gán khách hàng vào phân khúc.");
+      setNotice(t("mer.crm.customerAssignedToSegment"));
     } catch (err) {
-      setError(errText(err, "Không gán được phân khúc."));
+      setError(errText(err, t("mer.crm.couldNotAssignSegment")));
     } finally {
       setBusy(false);
     }
@@ -844,20 +926,23 @@ function SegmentsSection() {
 
   return (
     <React.Fragment>
-      <BreadCrumb title="Phân khúc khách hàng" pageTitle={PAGE_TITLE} />
+      <BreadCrumb
+        title={t("mer.crm.customerSegments")}
+        pageTitle={t("mer.crm.crmCustomers")}
+      />
       <ErrorNotice error={error} />
       <SuccessNotice message={notice} />
       <Row>
         <Col lg={6}>
           <Card>
             <CardBody>
-              <h5 className="card-title mb-3">Danh sách phân khúc</h5>
+              <h5 className="card-title mb-3">{t("mer.crm.segmentList")}</h5>
               <Table className="table-striped align-middle mb-0">
                 <thead>
                   <tr>
-                    <th>Tên</th>
-                    <th>Mô tả</th>
-                    <th>Ngày tạo</th>
+                    <th>{t("mer.crm.name")}</th>
+                    <th>{t("mer.crm.description")}</th>
+                    <th>{t("mer.crm.created")}</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -871,7 +956,7 @@ function SegmentsSection() {
                   {segments.length === 0 && (
                     <tr>
                       <td colSpan={3} className="text-center text-muted">
-                        Chưa có phân khúc nào.
+                        {t("mer.crm.noSegmentsYet")}
                       </td>
                     </tr>
                   )}
@@ -883,39 +968,52 @@ function SegmentsSection() {
         <Col lg={6}>
           <Card>
             <CardBody>
-              <h5 className="card-title mb-3">Tạo phân khúc</h5>
+              <h5 className="card-title mb-3">{t("mer.crm.createSegment")}</h5>
               <Form onSubmit={submitCreate}>
                 <FormGroup>
-                  <Label>Tên phân khúc</Label>
-                  <Input value={name} onChange={e => setName(e.target.value)} required />
+                  <Label>{t("mer.crm.segmentName")}</Label>
+                  <Input
+                    value={name}
+                    onChange={e => setName(e.target.value)}
+                    required
+                  />
                 </FormGroup>
                 <FormGroup>
-                  <Label>Mô tả</Label>
-                  <Input value={description} onChange={e => setDescription(e.target.value)} />
+                  <Label>{t("mer.crm.description")}</Label>
+                  <Input
+                    value={description}
+                    onChange={e => setDescription(e.target.value)}
+                  />
                 </FormGroup>
                 <Button color="primary" type="submit" disabled={busy}>
-                  {busy ? <Spinner size="sm" /> : "Tạo phân khúc"}
+                  {busy ? <Spinner size="sm" /> : t("mer.crm.createSegment")}
                 </Button>
               </Form>
             </CardBody>
           </Card>
           <Card>
             <CardBody>
-              <h5 className="card-title mb-3">Gán khách vào phân khúc</h5>
+              <h5 className="card-title mb-3">
+                {t("mer.crm.assignCustomerToSegment")}
+              </h5>
               <Form onSubmit={submitAssign}>
                 <FormGroup>
-                  <Label>Mã khách hàng (customerId)</Label>
-                  <Input value={assignCustomerId} onChange={e => setAssignCustomerId(e.target.value)} required />
+                  <Label>{t("mer.crm.customerIdCustomerid")}</Label>
+                  <Input
+                    value={assignCustomerId}
+                    onChange={e => setAssignCustomerId(e.target.value)}
+                    required
+                  />
                 </FormGroup>
                 <FormGroup>
-                  <Label>Phân khúc</Label>
+                  <Label>{t("mer.crm.segment")}</Label>
                   <Input
                     type="select"
                     value={assignSegmentId}
                     onChange={e => setAssignSegmentId(e.target.value)}
                     required
                   >
-                    <option value="">— Chọn phân khúc —</option>
+                    <option value="">{t("mer.crm.selectSegment")}</option>
                     {segments.map(s => (
                       <option key={s.id} value={s.id}>
                         {s.name}
@@ -924,7 +1022,7 @@ function SegmentsSection() {
                   </Input>
                 </FormGroup>
                 <Button color="primary" type="submit" disabled={busy}>
-                  {busy ? <Spinner size="sm" /> : "Gán phân khúc"}
+                  {busy ? <Spinner size="sm" /> : t("mer.crm.assignSegment")}
                 </Button>
               </Form>
             </CardBody>
@@ -937,6 +1035,7 @@ function SegmentsSection() {
 
 // ── Merge (functions) ──────────────────────────────────────────────────────
 function MergeSection() {
+  const { t } = useTranslation();
   const orgId = useOrgId(crmOrgId);
   const [primaryId, setPrimaryId] = useState("");
   const [duplicateId, setDuplicateId] = useState("");
@@ -951,12 +1050,10 @@ function MergeSection() {
     setNotice(null);
     try {
       await mergeCustomers(orgId, { primaryId, duplicateId });
-      setNotice(
-        "Đã gộp: hồ sơ trùng chuyển sang trạng thái merged, điểm và lịch sử mua dồn về hồ sơ chính."
-      );
+      setNotice(t("mer.crm.mergedTheDuplicateProfileIsNowMerged"));
       setDuplicateId("");
     } catch (err) {
-      setError(errText(err, "Không gộp được khách hàng."));
+      setError(errText(err, t("mer.crm.couldNotMergeCustomers")));
     } finally {
       setBusy(false);
     }
@@ -964,43 +1061,50 @@ function MergeSection() {
 
   return (
     <React.Fragment>
-      <BreadCrumb title="Gộp khách hàng trùng" pageTitle={PAGE_TITLE} />
+      <BreadCrumb
+        title={t("mer.crm.mergeDuplicateCustomers")}
+        pageTitle={t("mer.crm.crmCustomers")}
+      />
       <ErrorNotice error={error} />
       <SuccessNotice message={notice} />
       <Card>
         <CardBody>
           <p className="text-muted">
-            Gộp hai hồ sơ trùng (CRM-01) về một hồ sơ chính: điểm thưởng,
-            lịch sử mua và phân khúc của hồ sơ trùng được dồn sang hồ sơ
-            chính; hồ sơ trùng giữ lại với trạng thái <em>merged</em> để
-            truy vết. Thao tác không xoá dữ liệu.
+            {t("mer.crm.mergeExplanation", { v1: "merged" })}
           </p>
           <Form onSubmit={submit}>
             <Row>
               <Col md={5}>
                 <FormGroup>
-                  <Label>Hồ sơ chính (primaryId)</Label>
-                  <Input value={primaryId} onChange={e => setPrimaryId(e.target.value)} required />
+                  <Label>{t("mer.crm.primaryProfilePrimaryid")}</Label>
+                  <Input
+                    value={primaryId}
+                    onChange={e => setPrimaryId(e.target.value)}
+                    required
+                  />
                 </FormGroup>
               </Col>
               <Col md={5}>
                 <FormGroup>
-                  <Label>Hồ sơ trùng (duplicateId)</Label>
-                  <Input value={duplicateId} onChange={e => setDuplicateId(e.target.value)} required />
+                  <Label>{t("mer.crm.duplicateProfileDuplicateid")}</Label>
+                  <Input
+                    value={duplicateId}
+                    onChange={e => setDuplicateId(e.target.value)}
+                    required
+                  />
                 </FormGroup>
               </Col>
               <Col md={2} className="d-flex align-items-end">
                 <FormGroup className="w-100">
                   <Button color="warning" type="submit" disabled={busy} block>
-                    {busy ? <Spinner size="sm" /> : "Gộp hồ sơ"}
+                    {busy ? <Spinner size="sm" /> : t("mer.crm.mergeProfiles")}
                   </Button>
                 </FormGroup>
               </Col>
             </Row>
           </Form>
           <p className="text-muted mb-0 fs-13">
-            POST /orgs/:orgId/customers/merge · quyền{" "}
-            <code>customer-crm.manage</code>
+            {t("mer.crm.mergePermissionNote", { v1: "customer-crm.manage" })}
           </p>
         </CardBody>
       </Card>
@@ -1010,6 +1114,7 @@ function MergeSection() {
 
 // ── Winback campaigns (functions, CRM-WINBACK-01) ──────────────────────────
 function WinbackSection() {
+  const { t } = useTranslation();
   const orgId = useOrgId(crmOrgId);
   const [campaigns, setCampaigns] = useState<WinbackCampaign[]>([]);
   const [error, setError] = useState<string | null>(null);
@@ -1021,12 +1126,15 @@ function WinbackSection() {
   const [busy, setBusy] = useState(false);
   const [outreachCampaign, setOutreachCampaign] = useState<string | null>(null);
   const [outPage, setOutPage] = useState(1);
-  const [outreaches, setOutreaches] = useState<PageResult<WinbackOutreach> | null>(null);
+  const [outreaches, setOutreaches] =
+    useState<PageResult<WinbackOutreach> | null>(null);
 
   const load = useCallback(() => {
     listWinbackCampaigns(orgId)
       .then(setCampaigns)
-      .catch(e => setError(errText(e, "Không tải được chiến dịch winback.")));
+      .catch(e =>
+        setError(errText(e, t("mer.crm.couldNotLoadWinbackCampaigns")))
+      );
   }, [orgId]);
 
   useEffect(load, [load]);
@@ -1050,12 +1158,12 @@ function WinbackSection() {
         channel,
         messageTemplate: template,
       });
-      setNotice("Đã tạo chiến dịch winback.");
+      setNotice(t("mer.crm.winbackCampaignCreated"));
       setName("");
       setTemplate("");
       load();
     } catch (err) {
-      setError(errText(err, "Không tạo được chiến dịch."));
+      setError(errText(err, t("mer.crm.couldNotCreateCampaign")));
     } finally {
       setBusy(false);
     }
@@ -1068,12 +1176,12 @@ function WinbackSection() {
     try {
       const result = await runWinbackCampaign(orgId, campaign.id);
       setNotice(
-        `Đã chạy chiến dịch "${campaign.name}": gửi ${result.sent} lượt tiếp cận mới.`
+        t("mer.crm.campaignRunResult", { v1: campaign.name, v2: result.sent })
       );
       setOutreachCampaign(campaign.id);
       setOutPage(1);
     } catch (err) {
-      setError(errText(err, "Không chạy được chiến dịch."));
+      setError(errText(err, t("mer.crm.couldNotRunCampaign")));
     } finally {
       setBusy(false);
     }
@@ -1081,21 +1189,28 @@ function WinbackSection() {
 
   return (
     <React.Fragment>
-      <BreadCrumb title="Chiến dịch winback" pageTitle={PAGE_TITLE} />
+      <BreadCrumb
+        title={t("mer.crm.winbackCampaigns")}
+        pageTitle={t("mer.crm.crmCustomers")}
+      />
       <ErrorNotice error={error} />
       <SuccessNotice message={notice} />
       <Row>
         <Col lg={8}>
           <Card>
             <CardBody>
-              <h5 className="card-title mb-3">Chiến dịch kéo khách quay lại</h5>
+              <h5 className="card-title mb-3">
+                {t("mer.crm.winbackCampaign")}
+              </h5>
               <Table className="table-striped align-middle mb-0">
                 <thead>
                   <tr>
-                    <th>Tên</th>
-                    <th className="text-end">Ngưỡng im lặng (ngày)</th>
-                    <th>Kênh</th>
-                    <th>Trạng thái</th>
+                    <th>{t("mer.crm.name")}</th>
+                    <th className="text-end">
+                      {t("mer.crm.silenceThresholdDays")}
+                    </th>
+                    <th>{t("mer.crm.channel")}</th>
+                    <th>{t("mer.crm.status")}</th>
                     <th></th>
                   </tr>
                 </thead>
@@ -1107,16 +1222,28 @@ function WinbackSection() {
                       <td>{c.channel}</td>
                       <td>
                         <Badge color={c.active ? "success" : "secondary"}>
-                          {c.active ? "Đang bật" : "Tắt"}
+                          {c.active ? t("mer.crm.on") : t("mer.crm.off")}
                         </Badge>
                       </td>
                       <td className="text-end">
                         <div className="d-flex gap-2 justify-content-end">
-                          <Button size="sm" color="light" onClick={() => { setOutreachCampaign(c.id); setOutPage(1); }}>
-                            Lượt gửi
+                          <Button
+                            size="sm"
+                            color="light"
+                            onClick={() => {
+                              setOutreachCampaign(c.id);
+                              setOutPage(1);
+                            }}
+                          >
+                            {t("mer.crm.sends")}
                           </Button>
-                          <Button size="sm" color="primary" disabled={busy} onClick={() => run(c)}>
-                            Chạy ngay
+                          <Button
+                            size="sm"
+                            color="primary"
+                            disabled={busy}
+                            onClick={() => run(c)}
+                          >
+                            {t("mer.crm.runNow")}
                           </Button>
                         </div>
                       </td>
@@ -1125,30 +1252,32 @@ function WinbackSection() {
                   {campaigns.length === 0 && (
                     <tr>
                       <td colSpan={5} className="text-center text-muted">
-                        Chưa có chiến dịch nào.
+                        {t("mer.crm.noCampaignsYet")}
                       </td>
                     </tr>
                   )}
                 </tbody>
               </Table>
               <p className="text-muted mt-3 mb-0 fs-13">
-                Mỗi khách chỉ được tiếp cận một lần cho tới khi mua lại;
-                khách mua trong 7 ngày gần nhất không bao giờ bị nhắm tới
-                (sàn cứng của backend).
+                {t("mer.crm.eachCustomerIsContactedOnlyOnceUntil")}
               </p>
             </CardBody>
           </Card>
           {outreachCampaign && (
             <Card>
               <CardBody>
-                <h5 className="card-title mb-3">Lượt tiếp cận của chiến dịch</h5>
+                <h5 className="card-title mb-3">
+                  {t("mer.crm.campaignOutreach")}
+                </h5>
                 <Table className="table-striped align-middle mb-0">
                   <thead>
                     <tr>
-                      <th>Gửi lúc</th>
-                      <th>Khách hàng</th>
-                      <th className="text-end">Ngày chưa mua</th>
-                      <th>Trạng thái</th>
+                      <th>{t("mer.crm.sentAt")}</th>
+                      <th>{t("mer.crm.customers")}</th>
+                      <th className="text-end">
+                        {t("mer.crm.daysSincePurchase")}
+                      </th>
+                      <th>{t("mer.crm.status")}</th>
                     </tr>
                   </thead>
                   <tbody>
@@ -1160,8 +1289,14 @@ function WinbackSection() {
                         </td>
                         <td className="text-end">{o.daysSinceLastPurchase}</td>
                         <td>
-                          <Badge color={o.status === "reactivated" ? "success" : "info"}>
-                            {o.status === "reactivated" ? "Đã quay lại mua" : "Đã gửi"}
+                          <Badge
+                            color={
+                              o.status === "reactivated" ? "success" : "info"
+                            }
+                          >
+                            {o.status === "reactivated"
+                              ? t("mer.crm.returnedToBuy")
+                              : t("mer.crm.sent")}
                           </Badge>
                         </td>
                       </tr>
@@ -1169,7 +1304,7 @@ function WinbackSection() {
                     {(outreaches?.items ?? []).length === 0 && (
                       <tr>
                         <td colSpan={4} className="text-center text-muted">
-                          Chưa có lượt tiếp cận nào.
+                          {t("mer.crm.noOutreachYet")}
                         </td>
                       </tr>
                     )}
@@ -1183,14 +1318,20 @@ function WinbackSection() {
         <Col lg={4}>
           <Card>
             <CardBody>
-              <h5 className="card-title mb-3">Tạo chiến dịch</h5>
+              <h5 className="card-title mb-3">{t("mer.crm.createCampaign")}</h5>
               <Form onSubmit={submitCreate}>
                 <FormGroup>
-                  <Label>Tên chiến dịch</Label>
-                  <Input value={name} onChange={e => setName(e.target.value)} required />
+                  <Label>{t("mer.crm.campaignName")}</Label>
+                  <Input
+                    value={name}
+                    onChange={e => setName(e.target.value)}
+                    required
+                  />
                 </FormGroup>
                 <FormGroup>
-                  <Label>Số ngày không mua thì nhắm tới</Label>
+                  <Label>
+                    {t("mer.crm.daysWithoutPurchaseBeforeTargeting")}
+                  </Label>
                   <Input
                     type="number"
                     min={8}
@@ -1200,7 +1341,7 @@ function WinbackSection() {
                   />
                 </FormGroup>
                 <FormGroup>
-                  <Label>Kênh gửi</Label>
+                  <Label>{t("mer.crm.sendChannel")}</Label>
                   <Input
                     type="select"
                     value={channel}
@@ -1209,12 +1350,15 @@ function WinbackSection() {
                     <option value="sms">SMS</option>
                     <option value="email">Email</option>
                     <option value="zalo">Zalo</option>
-                    <option value="in-app">Trong ứng dụng</option>
+                    <option value="in-app">{t("mer.crm.inApp")}</option>
                   </Input>
                 </FormGroup>
                 <FormGroup>
                   <Label>
-                    Mẫu tin nhắn ({"{name}"}, {"{days}"} được thay tự động)
+                    {t("mer.crm.messageTemplateLabel", {
+                      v1: "{name}",
+                      v2: "{days}",
+                    })}
                   </Label>
                   <Input
                     type="textarea"
@@ -1225,7 +1369,7 @@ function WinbackSection() {
                   />
                 </FormGroup>
                 <Button color="primary" type="submit" disabled={busy}>
-                  {busy ? <Spinner size="sm" /> : "Tạo chiến dịch"}
+                  {busy ? <Spinner size="sm" /> : t("mer.crm.createCampaign")}
                 </Button>
               </Form>
             </CardBody>
@@ -1238,13 +1382,16 @@ function WinbackSection() {
 
 // ── Chains (functions, GAP-17) ─────────────────────────────────────────────
 function ChainsSection() {
+  const { t } = useTranslation();
   const orgId = useOrgId(crmOrgId);
   const [chainId, setChainId] = useState("");
   const [members, setMembers] = useState("");
   const [pointsToVnd, setPointsToVnd] = useState("1");
   const [config, setConfig] = useState<ChainConfig | null>(null);
   const [settlement, setSettlement] = useState<ChainSettlement | null>(null);
-  const [transfers, setTransfers] = useState<PageResult<ChainTransfer> | null>(null);
+  const [transfers, setTransfers] = useState<PageResult<ChainTransfer> | null>(
+    null
+  );
   const [page, setPage] = useState(1);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
@@ -1264,7 +1411,7 @@ function ChainsSection() {
         setTransfers(t);
       })
       .catch(e =>
-        setError(errText(e, "Không tìm thấy chuỗi hoặc tổ chức chưa thuộc chuỗi này."))
+        setError(errText(e, t("mer.crm.chainNotFoundOrTheOrganisationIs")))
       );
   }, [orgId, chainId, page]);
 
@@ -1281,16 +1428,19 @@ function ChainsSection() {
     try {
       const saved = await configureChain(orgId, {
         chainId,
-        memberTenantIds: members.split(",").map(s => s.trim()).filter(Boolean),
+        memberTenantIds: members
+          .split(",")
+          .map(s => s.trim())
+          .filter(Boolean),
         pointsToVnd: Number(pointsToVnd),
         enabled: true,
       });
       setConfig(saved);
-      setNotice("Đã lưu cấu hình chuỗi.");
+      setNotice(t("mer.crm.chainConfigurationSaved"));
       setPage(1);
       lookup();
     } catch (err) {
-      setError(errText(err, "Không lưu được cấu hình chuỗi."));
+      setError(errText(err, t("mer.crm.couldNotSaveChainConfiguration")));
     } finally {
       setBusy(false);
     }
@@ -1298,40 +1448,70 @@ function ChainsSection() {
 
   return (
     <React.Fragment>
-      <BreadCrumb title="Chuỗi cửa hàng (điểm liên thông)" pageTitle={PAGE_TITLE} />
+      <BreadCrumb
+        title={t("mer.crm.storeChainSharedPoints")}
+        pageTitle={t("mer.crm.crmCustomers")}
+      />
       <ErrorNotice error={error} />
       <SuccessNotice message={notice} />
       <Card>
         <CardBody>
-          <h5 className="card-title mb-3">Cấu hình / tra cứu chuỗi (GAP-17)</h5>
+          <h5 className="card-title mb-3">
+            {t("mer.crm.chainConfigurationLookupGap17")}
+          </h5>
           <Form onSubmit={submitConfigure}>
             <Row>
               <Col md={3}>
                 <FormGroup>
-                  <Label>Mã chuỗi (chainId)</Label>
-                  <Input value={chainId} onChange={e => setChainId(e.target.value)} placeholder="MER-CHAIN" required />
+                  <Label>{t("mer.crm.chainIdChainid")}</Label>
+                  <Input
+                    value={chainId}
+                    onChange={e => setChainId(e.target.value)}
+                    placeholder="MER-CHAIN"
+                    required
+                  />
                 </FormGroup>
               </Col>
               <Col md={5}>
                 <FormGroup>
-                  <Label>Các tenant thành viên (cách nhau dấu phẩy)</Label>
-                  <Input value={members} onChange={e => setMembers(e.target.value)} placeholder="tenant-hcm, tenant-hn" />
+                  <Label>{t("mer.crm.memberTenantsCommaSeparated")}</Label>
+                  <Input
+                    value={members}
+                    onChange={e => setMembers(e.target.value)}
+                    placeholder="tenant-hcm, tenant-hn"
+                  />
                 </FormGroup>
               </Col>
               <Col md={2}>
                 <FormGroup>
-                  <Label>1 điểm = ? VND quyết toán</Label>
-                  <Input type="number" min={0} value={pointsToVnd} onChange={e => setPointsToVnd(e.target.value)} />
+                  <Label>{t("mer.crm.n1PointVndSettlement")}</Label>
+                  <Input
+                    type="number"
+                    min={0}
+                    value={pointsToVnd}
+                    onChange={e => setPointsToVnd(e.target.value)}
+                  />
                 </FormGroup>
               </Col>
               <Col md={2} className="d-flex align-items-end gap-2">
                 <FormGroup className="w-100">
                   <div className="d-flex gap-2">
-                    <Button color="light" type="button" onClick={() => { setPage(1); lookup(); }}>
-                      Tra cứu
+                    <Button
+                      color="light"
+                      type="button"
+                      onClick={() => {
+                        setPage(1);
+                        lookup();
+                      }}
+                    >
+                      {t("mer.crm.lookUp")}
                     </Button>
                     <Button color="primary" type="submit" disabled={busy}>
-                      {busy ? <Spinner size="sm" /> : "Lưu cấu hình"}
+                      {busy ? (
+                        <Spinner size="sm" />
+                      ) : (
+                        t("mer.crm.saveConfiguration")
+                      )}
                     </Button>
                   </div>
                 </FormGroup>
@@ -1340,11 +1520,15 @@ function ChainsSection() {
           </Form>
           {config && (
             <p className="text-muted mb-0 fs-13">
-              Chuỗi <code>{config.chainId}</code> · chủ chuỗi{" "}
-              <code>{config.ownerTenantId}</code> · thành viên:{" "}
-              {config.memberTenantIds.join(", ")} ·{" "}
-              {config.enabled ? "đang bật" : "đang tắt"} · 1 điểm ={" "}
-              {config.pointsToVnd} ₫ khi quyết toán.
+              {t("mer.crm.chainSummary", {
+                v1: config.chainId,
+                v2: config.ownerTenantId,
+                v3: config.memberTenantIds.join(", "),
+                v4: config.enabled
+                  ? t("mer.crm.enabled")
+                  : t("mer.crm.disabled"),
+                v5: config.pointsToVnd,
+              })}
             </p>
           )}
         </CardBody>
@@ -1352,17 +1536,19 @@ function ChainsSection() {
       {settlement && (
         <Card>
           <CardBody>
-            <h5 className="card-title mb-3">Quyết toán liên cửa hàng</h5>
+            <h5 className="card-title mb-3">
+              {t("mer.crm.crossStoreSettlement")}
+            </h5>
             <Table className="table-striped align-middle mb-0">
               <thead>
                 <tr>
-                  <th>Cửa hàng (tenant)</th>
-                  <th className="text-end">Điểm vào</th>
-                  <th className="text-end">Điểm ra</th>
-                  <th className="text-end">Ròng (điểm)</th>
-                  <th className="text-end">Voucher phát hành</th>
-                  <th className="text-end">Voucher đã dùng</th>
-                  <th className="text-end">Quyết toán ròng</th>
+                  <th>{t("mer.crm.storeTenant")}</th>
+                  <th className="text-end">{t("mer.crm.pointsIn")}</th>
+                  <th className="text-end">{t("mer.crm.pointsOut")}</th>
+                  <th className="text-end">{t("mer.crm.netPoints")}</th>
+                  <th className="text-end">{t("mer.crm.vouchersIssued")}</th>
+                  <th className="text-end">{t("mer.crm.vouchersRedeemed")}</th>
+                  <th className="text-end">{t("mer.crm.netSettlement")}</th>
                 </tr>
               </thead>
               <tbody>
@@ -1374,8 +1560,12 @@ function ChainsSection() {
                     <td className="text-end">{fmtNum(s.pointsIn)}</td>
                     <td className="text-end">{fmtNum(s.pointsOut)}</td>
                     <td className="text-end">{fmtNum(s.netPoints)}</td>
-                    <td className="text-end">{fmtVnd(s.vouchersIssuedValue)}</td>
-                    <td className="text-end">{fmtVnd(s.vouchersRedeemedValue)}</td>
+                    <td className="text-end">
+                      {fmtVnd(s.vouchersIssuedValue)}
+                    </td>
+                    <td className="text-end">
+                      {fmtVnd(s.vouchersRedeemedValue)}
+                    </td>
                     <td className="text-end">{fmtVnd(s.netSettlementVnd)}</td>
                   </tr>
                 ))}
@@ -1387,16 +1577,18 @@ function ChainsSection() {
       {transfers && (
         <Card>
           <CardBody>
-            <h5 className="card-title mb-3">Sổ chuyển điểm giữa các cửa hàng</h5>
+            <h5 className="card-title mb-3">
+              {t("mer.crm.interStorePointTransferLedger")}
+            </h5>
             <Table className="table-striped align-middle mb-0">
               <thead>
                 <tr>
-                  <th>Thời gian</th>
-                  <th>Từ tenant</th>
-                  <th>Đến tenant</th>
-                  <th>Khách (khóa SĐT)</th>
-                  <th className="text-end">Điểm</th>
-                  <th>Tham chiếu</th>
+                  <th>{t("mer.crm.time")}</th>
+                  <th>{t("mer.crm.fromTenant")}</th>
+                  <th>{t("mer.crm.toTenant")}</th>
+                  <th>{t("mer.crm.customerPhoneKey")}</th>
+                  <th className="text-end">{t("mer.crm.points2")}</th>
+                  <th>{t("mer.crm.reference")}</th>
                 </tr>
               </thead>
               <tbody>
@@ -1421,7 +1613,7 @@ function ChainsSection() {
                 {transfers.items.length === 0 && (
                   <tr>
                     <td colSpan={6} className="text-center text-muted">
-                      Chưa có lượt chuyển điểm nào.
+                      {t("mer.crm.noPointTransfersYet")}
                     </td>
                   </tr>
                 )}

@@ -3,7 +3,8 @@ import React, { useState } from "react";
 import Link from "next/link";
 import { Alert, Button, Form, Input, Label } from "reactstrap";
 import { registerAccount } from "@/lib/mer/auth";
-import { MerApiError } from "@/lib/mer/api";
+import { MerApiError, userFacingErrorText } from "@/lib/mer/api";
+import { useTranslation } from "react-i18next";
 
 // MER register on the Velzon cover form column: same shell and field
 // patterns as the template's sign-up view (password visibility toggle,
@@ -13,6 +14,7 @@ import { MerApiError } from "@/lib/mer/api";
 // — the new account cannot sign in until the organisation owner
 // activates it in the admin user list.
 const Register = () => {
+  const { t } = useTranslation();
   const [formData, setFormData] = useState({
     name: "",
     email: "",
@@ -34,7 +36,7 @@ const Register = () => {
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (formData.password !== formData.confirmPassword) {
-      setErrorLines(["Mật khẩu nhập lại không khớp."]);
+      setErrorLines([t("mer.auth.passwordMismatch")]);
       return;
     }
     setErrorLines([]);
@@ -49,22 +51,22 @@ const Register = () => {
     } catch (error) {
       if (error instanceof MerApiError) {
         if (error.code === "ACCOUNT_EMAIL_TAKEN") {
-          setErrorLines([
-            "Email này đã có tài khoản trong tổ chức. Nếu bạn đã đăng ký, hãy chờ chủ tổ chức kích hoạt hoặc dùng chức năng quên mật khẩu.",
-          ]);
+          setErrorLines([t("mer.auth.emailTaken")]);
         } else if (
           error.code === "PASSWORD_POLICY_VIOLATION" &&
           Array.isArray(error.details)
         ) {
           setErrorLines([
-            "Mật khẩu chưa đạt yêu cầu:",
+            t("mer.auth.passwordPolicy"),
             ...(error.details as string[]),
           ]);
         } else {
-          setErrorLines([error.message]);
+          setErrorLines([
+            userFacingErrorText(error, t("mer.auth.registerFailed")),
+          ]);
         }
       } else {
-        setErrorLines(["Đăng ký thất bại. Kiểm tra lại thông tin."]);
+        setErrorLines([t("mer.auth.registerFailed")]);
       }
     } finally {
       setSubmitting(false);
@@ -77,36 +79,28 @@ const Register = () => {
   ).length;
   // USR-04: at least 10 characters and at least 3 of the 4 classes.
   const rules = [
-    { ok: password.length >= 10, label: "Ít nhất 10 ký tự" },
-    { ok: /[a-z]/.test(password), label: "Có chữ thường (a-z)" },
-    { ok: /[A-Z]/.test(password), label: "Có chữ hoa (A-Z)" },
-    { ok: /[0-9]/.test(password), label: "Có chữ số (0-9)" },
-    { ok: /[^A-Za-z0-9]/.test(password), label: "Có ký hiệu (ví dụ !@#)" },
-    {
-      ok: classCount >= 3,
-      label: "Trộn ít nhất 3 trong 4 nhóm ký tự trên",
-    },
+    { ok: password.length >= 10, label: t("mer.auth.ruleMinLength") },
+    { ok: /[a-z]/.test(password), label: t("mer.auth.ruleLower") },
+    { ok: /[A-Z]/.test(password), label: t("mer.auth.ruleUpper") },
+    { ok: /[0-9]/.test(password), label: t("mer.auth.ruleDigit") },
+    { ok: /[^A-Za-z0-9]/.test(password), label: t("mer.auth.ruleSymbol") },
+    { ok: classCount >= 3, label: t("mer.auth.ruleMix") },
   ];
 
   if (registered) {
     return (
       <React.Fragment>
         <div>
-          <h5 className="text-primary">Đăng ký thành công</h5>
-          <p className="text-muted">
-            Tài khoản của bạn đã được tạo và đang chờ kích hoạt.
-          </p>
+          <h5 className="text-primary">{t("mer.auth.registerSuccessTitle")}</h5>
+          <p className="text-muted">{t("mer.auth.registerSuccessSubtitle")}</p>
         </div>
         <div className="mt-4">
           <Alert color="success" className="py-2">
-            Tài khoản <strong>{formData.email}</strong> đang ở trạng thái chờ
-            duyệt. Chủ tổ chức sẽ kích hoạt tài khoản trong mục quản lý người
-            dùng — sau khi được kích hoạt, bạn đăng nhập bằng email và mật khẩu
-            vừa đăng ký.
+            {t("mer.auth.registerSuccessBody", { email: formData.email })}
           </Alert>
           <div className="mt-4">
             <Link href="/login" className="btn btn-primary w-100">
-              Đi tới đăng nhập
+              {t("mer.auth.goToLogin")}
             </Link>
           </div>
         </div>
@@ -117,8 +111,8 @@ const Register = () => {
   return (
     <React.Fragment>
       <div>
-        <h5 className="text-primary">Đăng ký tài khoản</h5>
-        <p className="text-muted">Tạo tài khoản MER cho cửa hàng của bạn.</p>
+        <h5 className="text-primary">{t("mer.auth.registerTitle")}</h5>
+        <p className="text-muted">{t("mer.auth.registerSubtitle")}</p>
       </div>
 
       <div className="mt-4">
@@ -133,7 +127,7 @@ const Register = () => {
         <Form onSubmit={handleSubmit}>
           <div className="mb-3">
             <Label htmlFor="name" className="form-label">
-              Họ và tên
+              {t("mer.auth.fullName")}
             </Label>
             <Input
               type="text"
@@ -142,13 +136,13 @@ const Register = () => {
               name="name"
               value={formData.name}
               onChange={handleChange}
-              placeholder="Nhập họ và tên"
+              placeholder={t("mer.auth.enterFullName")}
               required
             />
           </div>
           <div className="mb-3">
             <Label htmlFor="email" className="form-label">
-              Email
+              {t("mer.common.email")}
             </Label>
             <Input
               type="email"
@@ -157,13 +151,13 @@ const Register = () => {
               name="email"
               value={formData.email}
               onChange={handleChange}
-              placeholder="Nhập địa chỉ email"
+              placeholder={t("mer.common.enterEmail")}
               required
             />
           </div>
           <div className="mb-3">
             <Label htmlFor="password-input" className="form-label">
-              Mật khẩu
+              {t("mer.common.password")}
             </Label>
             <div className="position-relative auth-pass-inputgroup mb-3">
               <Input
@@ -173,14 +167,18 @@ const Register = () => {
                 name="password"
                 value={formData.password}
                 onChange={handleChange}
-                placeholder="Nhập mật khẩu"
+                placeholder={t("mer.common.enterPassword")}
                 required
               />
               <button
                 className="btn btn-link position-absolute end-0 top-0 text-decoration-none text-muted password-addon"
                 type="button"
                 onClick={() => setPasswordShow(!passwordShow)}
-                aria-label={passwordShow ? "Ẩn mật khẩu" : "Hiện mật khẩu"}
+                aria-label={
+                  passwordShow
+                    ? t("mer.common.hidePassword")
+                    : t("mer.common.showPassword")
+                }
               >
                 <i className="ri-eye-fill align-middle"></i>
               </button>
@@ -197,7 +195,7 @@ const Register = () => {
           </div>
           <div className="mb-3">
             <Label htmlFor="confirm-password-input" className="form-label">
-              Nhập lại mật khẩu
+              {t("mer.auth.confirmPassword")}
             </Label>
             <Input
               type="password"
@@ -206,14 +204,13 @@ const Register = () => {
               name="confirmPassword"
               value={formData.confirmPassword}
               onChange={handleChange}
-              placeholder="Nhập lại mật khẩu"
+              placeholder={t("mer.auth.confirmPassword")}
               required
             />
           </div>
 
           <p className="mt-3 mb-0 fs-13 text-muted fst-italic">
-            Tài khoản đăng ký sẽ ở trạng thái chờ chủ tổ chức kích hoạt trước
-            khi đăng nhập được.
+            {t("mer.auth.registerPendingNote")}
           </p>
 
           <div className="mt-4">
@@ -223,19 +220,21 @@ const Register = () => {
               type="submit"
               disabled={submitting}
             >
-              {submitting ? "Đang đăng ký…" : "Đăng ký"}
+              {submitting
+                ? t("mer.auth.registering")
+                : t("mer.common.register")}
             </Button>
           </div>
         </Form>
 
         <div className="mt-5 text-center">
           <p className="mb-0">
-            Đã có tài khoản ?{" "}
+            {t("mer.auth.haveAccount")}{" "}
             <Link
               href="/login"
               className="fw-semibold text-primary text-decoration-underline"
             >
-              Đăng nhập
+              {t("mer.common.login")}
             </Link>
           </p>
         </div>

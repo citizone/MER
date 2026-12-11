@@ -1,6 +1,12 @@
 "use client";
 
-import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import React, {
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
 import Link from "next/link";
 import {
   Alert,
@@ -33,6 +39,7 @@ import {
   toDateKey,
 } from "./format";
 import type { CeoDashboardData } from "./types";
+import { useTranslation } from "react-i18next";
 
 // ─────────────────────────────────────────────────────────────────────────────
 // MER CEO dashboard (admin home) — dark CEO ecommerce multichannel
@@ -45,8 +52,7 @@ import type { CeoDashboardData } from "./types";
 // technical strings are rendered.
 // ─────────────────────────────────────────────────────────────────────────────
 
-const SEED_HINT =
-  "Số liệu sẽ xuất hiện khi cửa hàng ghi nhận đơn hàng trên các kênh bán. Dữ liệu mẫu được nạp vào hệ thống qua dữ liệu khởi tạo, không hiển thị số giả.";
+const SEED_HINT_KEY = "mer.ceo.seedHint";
 
 type Preset = 7 | 30 | 90 | "custom";
 
@@ -63,6 +69,7 @@ function SectionCard({
   linkLabel?: string;
   children: React.ReactNode;
 }) {
+  const { t } = useTranslation();
   return (
     <Card className="h-100 mb-0">
       <CardHeader className="align-items-center d-flex">
@@ -73,7 +80,7 @@ function SectionCard({
         {linkHref && (
           <div className="flex-shrink-0">
             <Link href={linkHref} className="btn btn-soft-primary btn-sm">
-              {linkLabel ?? "Xem tất cả"}
+              {linkLabel ?? t("mer.common.viewAll")}
             </Link>
           </div>
         )}
@@ -84,19 +91,21 @@ function SectionCard({
 }
 
 function EmptyState({ message }: { message: string }) {
+  const { t } = useTranslation();
   return (
     <div className="text-center text-muted py-4">
       <i className="ri-inbox-line fs-24 d-block mb-2"></i>
       <p className="mb-1">{message}</p>
-      <p className="fs-12 mb-0">{SEED_HINT}</p>
+      <p className="fs-12 mb-0">{t(SEED_HINT_KEY)}</p>
     </div>
   );
 }
 
 /** Velzon placeholder skeleton while the first load is in flight. */
 function DashboardSkeleton() {
+  const { t } = useTranslation();
   return (
-    <div aria-busy="true" aria-label="Đang tải số liệu điều hành">
+    <div aria-busy="true" aria-label={t("mer.ceo.loadingAria")}>
       <Row>
         {Array.from({ length: 8 }).map((_, i) => (
           <Col key={i} xl={3} md={6} className="mb-3">
@@ -106,7 +115,10 @@ function DashboardSkeleton() {
                   <span className="placeholder col-6"></span>
                 </p>
                 <p className="placeholder-glow mb-2">
-                  <span className="placeholder col-8" style={{ height: 26 }}></span>
+                  <span
+                    className="placeholder col-8"
+                    style={{ height: 26 }}
+                  ></span>
                 </p>
                 <p className="placeholder-glow mb-0">
                   <span className="placeholder col-5"></span>
@@ -121,7 +133,10 @@ function DashboardSkeleton() {
           <Card className="mb-0 h-100">
             <CardBody>
               <p className="placeholder-glow mb-0">
-                <span className="placeholder col-12" style={{ height: 260 }}></span>
+                <span
+                  className="placeholder col-12"
+                  style={{ height: 260 }}
+                ></span>
               </p>
             </CardBody>
           </Card>
@@ -130,7 +145,10 @@ function DashboardSkeleton() {
           <Card className="mb-0 h-100">
             <CardBody>
               <p className="placeholder-glow mb-0">
-                <span className="placeholder col-12" style={{ height: 260 }}></span>
+                <span
+                  className="placeholder col-12"
+                  style={{ height: 260 }}
+                ></span>
               </p>
             </CardBody>
           </Card>
@@ -211,6 +229,7 @@ function ProgressRows({
   rows: { label: string; revenue: number; orders: number; sharePct: number }[];
   emptyMessage: string;
 }) {
+  const { t } = useTranslation();
   if (rows.length === 0) return <EmptyState message={emptyMessage} />;
   const palette = [
     CEO_COLORS.blue,
@@ -227,15 +246,22 @@ function ProgressRows({
           <div className="d-flex justify-content-between align-items-center fs-13 mb-1">
             <span className="fw-medium text-truncate me-2">{row.label}</span>
             <span className="text-muted flex-shrink-0">
-              <span className="fw-medium text-body" title={fmtVndFull(row.revenue)}>
+              <span
+                className="fw-medium text-body"
+                title={fmtVndFull(row.revenue)}
+              >
                 {fmtVndCompact(row.revenue)}
               </span>{" "}
-              · {fmtNum(row.orders)} đơn · {fmtPct(row.sharePct)}
+              · {t("mer.ceo.ordersUnit", { value: fmtNum(row.orders) })} ·{" "}
+              {fmtPct(row.sharePct)}
             </span>
           </div>
           <Progress
             value={Math.min(Math.max(row.sharePct, 0), 100)}
-            style={{ height: 8, backgroundColor: `${palette[i % palette.length]}22` }}
+            style={{
+              height: 8,
+              backgroundColor: `${palette[i % palette.length]}22`,
+            }}
             barStyle={{ backgroundColor: palette[i % palette.length] }}
           />
         </div>
@@ -245,6 +271,7 @@ function ProgressRows({
 }
 
 export default function CeoDashboard() {
+  const { t, i18n } = useTranslation();
   const [preset, setPreset] = useState<Preset>(30);
   const [range, setRange] = useState(() => presetRange(30));
   const [channel, setChannel] = useState("");
@@ -258,11 +285,11 @@ export default function CeoDashboard() {
 
   const rangeError =
     !range.from || !range.to
-      ? "Vui lòng chọn đủ ngày bắt đầu và ngày kết thúc."
+      ? t("mer.ceo.rangeMissing")
       : range.from > range.to
-        ? "Ngày bắt đầu phải trước hoặc bằng ngày kết thúc."
+        ? t("mer.ceo.rangeOrder")
         : range.to > toDateKey(new Date())
-          ? "Ngày kết thúc không được ở tương lai."
+          ? t("mer.ceo.rangeFuture")
           : null;
 
   const load = useCallback(async () => {
@@ -281,23 +308,18 @@ export default function CeoDashboard() {
       setError(null);
     } catch (e) {
       if (requestSeq.current !== seq) return;
-      setError(
-        userFacingErrorText(
-          e,
-          "Không tải được số liệu điều hành, vui lòng thử lại."
-        )
-      );
+      setError(userFacingErrorText(e, t("mer.ceo.loadFailed")));
     } finally {
       if (requestSeq.current === seq) {
         setLoading(false);
         setRefreshing(false);
       }
     }
-  }, [range.from, range.to, channel, branchId, rangeError]);
+  }, [range.from, range.to, channel, branchId, rangeError, t]);
 
   useEffect(() => {
     void load();
-  }, [load, reloadTick]);
+  }, [load, reloadTick, i18n.language]);
 
   const applyPreset = (days: 7 | 30 | 90) => {
     setPreset(days);
@@ -307,10 +329,10 @@ export default function CeoDashboard() {
   const kpis = useMemo<KpiSpec[]>(() => {
     if (!data) return [];
     const k = data.kpis;
-    const prevSub = "so với kỳ trước";
+    const prevSub = t("mer.ceo.vsPrevious");
     return [
       {
-        label: "Doanh thu gộp",
+        label: t("mer.ceo.kpi.grossRevenue"),
         icon: "bx bx-dollar-circle",
         color: CEO_COLORS.blue,
         value: fmtVndCompact(k.grossRevenue),
@@ -319,7 +341,7 @@ export default function CeoDashboard() {
         sub: prevSub,
       },
       {
-        label: "Doanh thu thuần",
+        label: t("mer.ceo.kpi.netRevenue"),
         icon: "bx bx-wallet",
         color: CEO_COLORS.green,
         value: fmtVndCompact(k.netRevenue),
@@ -328,7 +350,7 @@ export default function CeoDashboard() {
         sub: prevSub,
       },
       {
-        label: "Lợi nhuận gộp",
+        label: t("mer.ceo.kpi.grossProfit"),
         icon: "bx bx-trending-up",
         color: CEO_COLORS.teal,
         value: fmtVndCompact(k.grossProfit),
@@ -337,7 +359,7 @@ export default function CeoDashboard() {
         sub: prevSub,
       },
       {
-        label: "Chi phí",
+        label: t("mer.ceo.kpi.expenses"),
         icon: "bx bx-receipt",
         color: CEO_COLORS.orange,
         value: fmtVndCompact(k.expenses),
@@ -347,44 +369,49 @@ export default function CeoDashboard() {
         sub: prevSub,
       },
       {
-        label: "Tổng đơn hàng",
+        label: t("mer.ceo.kpi.totalOrders"),
         icon: "bx bx-shopping-bag",
         color: CEO_COLORS.purple,
         value: fmtNum(k.totalOrders),
         delta: null,
-        sub: `Đơn thực tế ${fmtNum(k.actualOrders)} đơn`,
+        sub: t("mer.ceo.actualOrdersSub", { value: fmtNum(k.actualOrders) }),
       },
       {
-        label: "Đơn thực tế",
+        label: t("mer.ceo.kpi.actualOrders"),
         icon: "bx bx-check-shield",
         color: CEO_COLORS.green,
         value: fmtNum(k.actualOrders),
         delta: null,
         sub:
           k.totalOrders > 0
-            ? `${fmtPct((k.actualOrders / k.totalOrders) * 100)} tổng đơn`
-            : "Chưa có đơn trong kỳ",
+            ? t("mer.ceo.ofTotalOrders", {
+                pct: fmtPct((k.actualOrders / k.totalOrders) * 100),
+              })
+            : t("mer.ceo.noOrdersInPeriod"),
       },
       {
-        label: "Tỷ lệ hủy / hoàn",
+        label: t("mer.ceo.kpi.cancelRefundRate"),
         icon: "bx bx-undo",
         color: CEO_COLORS.red,
         value: fmtPct(k.cancelRefundRate),
         delta: fmtDeltaPoints(k.deltas.cancelRefundRatePoints),
         invertDelta: true,
-        sub: `${fmtNum(k.cancelledOrders)} hủy · ${fmtNum(k.returnedOrders)} hoàn`,
+        sub: t("mer.ceo.cancelledReturnedSub", {
+          cancelled: fmtNum(k.cancelledOrders),
+          returned: fmtNum(k.returnedOrders),
+        }),
       },
       {
-        label: "Giá trị đơn TB",
+        label: t("mer.ceo.kpi.aov"),
         icon: "bx bx-cart",
         color: CEO_COLORS.blue,
         value: fmtVndCompact(k.aov),
         title: fmtVndFull(k.aov),
         delta: null,
-        sub: "Giá trị trung bình mỗi đơn",
+        sub: t("mer.ceo.aovSub"),
       },
     ];
-  }, [data]);
+  }, [data, t]);
 
   const isEmpty =
     !!data && data.kpis.totalOrders === 0 && data.kpis.grossRevenue === 0;
@@ -392,11 +419,31 @@ export default function CeoDashboard() {
 
   const costRows = data
     ? [
-        { label: "Giá vốn hàng bán", value: data.costStructure.cogs, color: CEO_COLORS.blue },
-        { label: "Phí sàn", value: data.costStructure.platformFees, color: CEO_COLORS.orange },
-        { label: "Hoa hồng tiếp thị liên kết", value: data.costStructure.affiliateCommission, color: CEO_COLORS.purple },
-        { label: "Chi phí quảng cáo", value: data.costStructure.adsCost, color: CEO_COLORS.red },
-        { label: "Chi phí vận chuyển", value: data.costStructure.shippingCost, color: CEO_COLORS.teal },
+        {
+          label: t("mer.ceo.cost.cogs"),
+          value: data.costStructure.cogs,
+          color: CEO_COLORS.blue,
+        },
+        {
+          label: t("mer.ceo.cost.platformFees"),
+          value: data.costStructure.platformFees,
+          color: CEO_COLORS.orange,
+        },
+        {
+          label: t("mer.ceo.cost.affiliate"),
+          value: data.costStructure.affiliateCommission,
+          color: CEO_COLORS.purple,
+        },
+        {
+          label: t("mer.ceo.cost.ads"),
+          value: data.costStructure.adsCost,
+          color: CEO_COLORS.red,
+        },
+        {
+          label: t("mer.ceo.cost.shipping"),
+          value: data.costStructure.shippingCost,
+          color: CEO_COLORS.teal,
+        },
       ]
     : [];
   const costTotal = costRows.reduce((sum, r) => sum + Math.max(r.value, 0), 0);
@@ -405,66 +452,92 @@ export default function CeoDashboard() {
   const actionItems = data
     ? [
         {
-          label: "Doanh thu đơn bị hủy cần rà soát",
+          label: t("mer.ceo.action.cancelledRevenue"),
           value: fmtVndCompact(data.actionQueue.cancelledRevenue),
           title: fmtVndFull(data.actionQueue.cancelledRevenue),
           raw: data.actionQueue.cancelledRevenue,
           icon: "ri-close-circle-line",
           color: CEO_COLORS.red,
           href: "/modules/omnichannel/orders",
-          linkLabel: "Xem đơn đa kênh",
+          linkLabel: t("mer.ceo.action.viewOmnichannelOrders"),
         },
         {
-          label: "Đơn chưa đối soát",
-          value: `${fmtNum(data.actionQueue.unsettledOrders)} đơn`,
+          label: t("mer.ceo.action.unsettled"),
+          value: t("mer.ceo.ordersUnit", {
+            value: fmtNum(data.actionQueue.unsettledOrders),
+          }),
           title: undefined,
           raw: data.actionQueue.unsettledOrders,
           icon: "ri-scales-3-line",
           color: CEO_COLORS.orange,
           href: "/modules/finance-receivables/omnichannel",
-          linkLabel: "Đối soát đa kênh",
+          linkLabel: t("mer.ceo.action.reconcileOmnichannel"),
         },
         {
-          label: "SKU bán ra chưa có giá vốn",
+          label: t("mer.ceo.action.skuMissingCost"),
           value: `${fmtNum(data.actionQueue.skuMissingCost)} SKU`,
           title: undefined,
           raw: data.actionQueue.skuMissingCost,
           icon: "ri-price-tag-3-line",
           color: CEO_COLORS.purple,
           href: "/modules/catalog/products",
-          linkLabel: "Bổ sung giá vốn",
+          linkLabel: t("mer.ceo.action.addCost"),
         },
         {
-          label: "Hoàn tiền chờ xử lý",
+          label: t("mer.ceo.action.refundPending"),
           value: fmtVndCompact(data.actionQueue.refundAmount),
           title: fmtVndFull(data.actionQueue.refundAmount),
           raw: data.actionQueue.refundAmount,
           icon: "ri-refund-2-line",
           color: CEO_COLORS.blue,
           href: "/modules/finance-receivables/payments",
-          linkLabel: "Xử lý hoàn tiền",
+          linkLabel: t("mer.ceo.action.processRefunds"),
         },
         {
-          label: "Chi phí quảng cáo chưa gắn chiến dịch",
+          label: t("mer.ceo.action.adsUnassigned"),
           value: fmtVndCompact(data.actionQueue.adsUnassigned),
           title: fmtVndFull(data.actionQueue.adsUnassigned),
           raw: data.actionQueue.adsUnassigned,
           icon: "ri-advertisement-line",
           color: CEO_COLORS.teal,
           href: "/modules/marketing-automation/campaigns",
-          linkLabel: "Gắn chiến dịch",
+          linkLabel: t("mer.ceo.action.linkCampaign"),
         },
       ]
     : [];
 
   const ratioItems = data
     ? [
-        { label: "Lợi nhuận gộp / Doanh thu thuần", value: data.ratios.grossProfitOnNetPct, color: CEO_COLORS.green },
-        { label: "Chi phí / Doanh thu thuần", value: data.ratios.expensesOnNetPct, color: CEO_COLORS.orange },
-        { label: "Phí sàn / Doanh thu", value: data.ratios.platformFeePct, color: CEO_COLORS.purple },
-        { label: "Tỷ lệ hủy / hoàn", value: data.ratios.cancelRefundRate, color: CEO_COLORS.red },
-        { label: "Hoa hồng liên kết / Doanh thu", value: data.ratios.affiliatePct, color: CEO_COLORS.blue },
-        { label: "Giá vốn / Doanh thu", value: data.ratios.cogsPct, color: CEO_COLORS.teal },
+        {
+          label: t("mer.ceo.ratio.grossProfitOnNet"),
+          value: data.ratios.grossProfitOnNetPct,
+          color: CEO_COLORS.green,
+        },
+        {
+          label: t("mer.ceo.ratio.expensesOnNet"),
+          value: data.ratios.expensesOnNetPct,
+          color: CEO_COLORS.orange,
+        },
+        {
+          label: t("mer.ceo.ratio.platformFee"),
+          value: data.ratios.platformFeePct,
+          color: CEO_COLORS.purple,
+        },
+        {
+          label: t("mer.ceo.kpi.cancelRefundRate"),
+          value: data.ratios.cancelRefundRate,
+          color: CEO_COLORS.red,
+        },
+        {
+          label: t("mer.ceo.ratio.affiliate"),
+          value: data.ratios.affiliatePct,
+          color: CEO_COLORS.blue,
+        },
+        {
+          label: t("mer.ceo.ratio.cogs"),
+          value: data.ratios.cogsPct,
+          color: CEO_COLORS.teal,
+        },
       ]
     : [];
 
@@ -484,20 +557,25 @@ export default function CeoDashboard() {
             <Col xl={4} lg={12}>
               <h4 className="mb-1 text-white">
                 <i className="ri-dashboard-3-line me-2 align-middle"></i>
-                Bảng điều hành CEO
+                {t("mer.dashboard.title")}
               </h4>
               <p className="mb-0 fs-13" style={{ color: "#b9cbe8" }}>
-                Kinh doanh đa kênh · {fmtDateVN(range.from)} –{" "}
-                {fmtDateVN(range.to)}
+                {t("mer.ceo.subtitle", {
+                  from: fmtDateVN(range.from),
+                  to: fmtDateVN(range.to),
+                })}
                 {data?.previousRange.from &&
-                  ` · kỳ trước ${fmtDateVN(data.previousRange.from)} – ${fmtDateVN(data.previousRange.to)}`}
+                  t("mer.ceo.previousRange", {
+                    from: fmtDateVN(data.previousRange.from),
+                    to: fmtDateVN(data.previousRange.to),
+                  })}
               </p>
             </Col>
             <Col xl={8} lg={12}>
               <div className="d-flex flex-wrap gap-2 justify-content-xl-end align-items-end">
                 <div>
                   <Label className="fs-12 mb-1" style={{ color: "#b9cbe8" }}>
-                    Khoảng thời gian
+                    {t("mer.ceo.dateRange")}
                   </Label>
                   <div>
                     <ButtonGroup size="sm">
@@ -507,14 +585,14 @@ export default function CeoDashboard() {
                           color={preset === days ? "warning" : "light"}
                           onClick={() => applyPreset(days)}
                         >
-                          {days} ngày
+                          {t("mer.ceo.daysCount", { days })}
                         </Button>
                       ))}
                       <Button
                         color={preset === "custom" ? "warning" : "light"}
                         onClick={() => setPreset("custom")}
                       >
-                        Tùy chọn
+                        {t("mer.ceo.custom")}
                       </Button>
                     </ButtonGroup>
                   </div>
@@ -522,8 +600,11 @@ export default function CeoDashboard() {
                 {preset === "custom" && (
                   <React.Fragment>
                     <div>
-                      <Label className="fs-12 mb-1" style={{ color: "#b9cbe8" }}>
-                        Từ ngày
+                      <Label
+                        className="fs-12 mb-1"
+                        style={{ color: "#b9cbe8" }}
+                      >
+                        {t("mer.ceo.fromDate")}
                       </Label>
                       <Input
                         type="date"
@@ -537,8 +618,11 @@ export default function CeoDashboard() {
                       />
                     </div>
                     <div>
-                      <Label className="fs-12 mb-1" style={{ color: "#b9cbe8" }}>
-                        Đến ngày
+                      <Label
+                        className="fs-12 mb-1"
+                        style={{ color: "#b9cbe8" }}
+                      >
+                        {t("mer.ceo.toDate")}
                       </Label>
                       <Input
                         type="date"
@@ -555,7 +639,7 @@ export default function CeoDashboard() {
                 )}
                 <div>
                   <Label className="fs-12 mb-1" style={{ color: "#b9cbe8" }}>
-                    Kênh bán
+                    {t("mer.ceo.salesChannel")}
                   </Label>
                   <Input
                     type="select"
@@ -564,7 +648,7 @@ export default function CeoDashboard() {
                     onChange={e => setChannel(e.target.value)}
                     style={{ minWidth: 150 }}
                   >
-                    <option value="">Tất cả kênh</option>
+                    <option value="">{t("mer.ceo.allChannels")}</option>
                     {(data?.filters.channels ?? []).map(option => (
                       <option key={option.value} value={option.value}>
                         {option.label}
@@ -574,7 +658,7 @@ export default function CeoDashboard() {
                 </div>
                 <div>
                   <Label className="fs-12 mb-1" style={{ color: "#b9cbe8" }}>
-                    Chi nhánh / cửa hàng
+                    {t("mer.ceo.branchStore")}
                   </Label>
                   <Input
                     type="select"
@@ -583,7 +667,7 @@ export default function CeoDashboard() {
                     onChange={e => setBranchId(e.target.value)}
                     style={{ minWidth: 170 }}
                   >
-                    <option value="">Tất cả chi nhánh</option>
+                    <option value="">{t("mer.ceo.allBranches")}</option>
                     {(data?.filters.branches ?? []).map(option => (
                       <option key={option.value} value={option.value}>
                         {option.label}
@@ -602,11 +686,14 @@ export default function CeoDashboard() {
                   ) : (
                     <i className="ri-refresh-line me-1 align-middle"></i>
                   )}
-                  Làm mới
+                  {t("mer.common.refresh")}
                 </Button>
               </div>
               {preset === "custom" && rangeError && (
-                <p className="fs-12 mb-0 mt-2 text-end" style={{ color: "#ffb4a2" }}>
+                <p
+                  className="fs-12 mb-0 mt-2 text-end"
+                  style={{ color: "#ffb4a2" }}
+                >
                   <i className="ri-error-warning-line me-1 align-middle"></i>
                   {rangeError}
                 </p>
@@ -622,8 +709,12 @@ export default function CeoDashboard() {
         <Alert color="danger" className="d-flex align-items-center gap-2">
           <i className="ri-error-warning-line fs-18"></i>
           <span className="flex-grow-1">{error}</span>
-          <Button color="danger" size="sm" onClick={() => setReloadTick(t => t + 1)}>
-            Thử lại
+          <Button
+            color="danger"
+            size="sm"
+            onClick={() => setReloadTick(t => t + 1)}
+          >
+            {t("mer.common.retry")}
           </Button>
         </Alert>
       ) : data ? (
@@ -631,13 +722,13 @@ export default function CeoDashboard() {
           {error && (
             <Alert color="warning" className="py-2">
               <i className="ri-error-warning-line me-1 align-middle"></i>
-              {error} Đang hiển thị số liệu lần tải trước.
+              {error} {t("mer.ceo.showingPrevious")}
             </Alert>
           )}
           {isEmpty && (
             <Alert color="info" className="py-2">
               <i className="ri-information-line me-1 align-middle"></i>
-              Chưa có đơn hàng nào trong khoảng thời gian đã chọn. {SEED_HINT}
+              {t("mer.ceo.noOrdersSelectedRange")} {t(SEED_HINT_KEY)}
             </Alert>
           )}
 
@@ -651,12 +742,15 @@ export default function CeoDashboard() {
           {/* Composition donut + revenue/orders time series */}
           <Row>
             <Col xl={4} className="mb-3">
-              <SectionCard title="Cơ cấu doanh thu" icon="ri-pie-chart-2-line">
+              <SectionCard
+                title={t("mer.ceo.revenueComposition")}
+                icon="ri-pie-chart-2-line"
+              >
                 {data.composition.netRevenue +
                   data.composition.cancelledRevenue +
                   data.composition.refundAmount <=
                 0 ? (
-                  <EmptyState message="Chưa có doanh thu trong kỳ để phân tích cơ cấu." />
+                  <EmptyState message={t("mer.ceo.noRevenueComposition")} />
                 ) : (
                   <CompositionDonut composition={data.composition} />
                 )}
@@ -664,14 +758,16 @@ export default function CeoDashboard() {
             </Col>
             <Col xl={8} className="mb-3">
               <SectionCard
-                title="Doanh thu & đơn hàng theo ngày"
+                title={t("mer.ceo.revenueOrdersByDay")}
                 icon="ri-bar-chart-grouped-line"
                 linkHref="/modules/reporting-alerts/revenue"
-                linkLabel="Phân tích doanh thu"
+                linkLabel={t("mer.ceo.analyseRevenue")}
               >
                 {data.timeSeries.length === 0 ||
-                data.timeSeries.every(p => p.orders === 0 && p.grossRevenue === 0) ? (
-                  <EmptyState message="Chưa có doanh thu theo ngày trong kỳ đã chọn." />
+                data.timeSeries.every(
+                  p => p.orders === 0 && p.grossRevenue === 0
+                ) ? (
+                  <EmptyState message={t("mer.ceo.noDailyRevenue")} />
                 ) : (
                   <RevenueOrdersMixed points={data.timeSeries} />
                 )}
@@ -683,10 +779,10 @@ export default function CeoDashboard() {
           <Row>
             <Col xl={4} md={6} className="mb-3">
               <SectionCard
-                title="Doanh thu theo kênh"
+                title={t("mer.ceo.revenueByChannel")}
                 icon="ri-store-2-line"
                 linkHref="/modules/omnichannel/channels"
-                linkLabel="Quản lý kênh"
+                linkLabel={t("mer.ceo.manageChannels")}
               >
                 <ProgressRows
                   rows={data.byChannel.map(row => ({
@@ -695,12 +791,15 @@ export default function CeoDashboard() {
                     orders: row.orders,
                     sharePct: row.sharePct,
                   }))}
-                  emptyMessage="Chưa có doanh thu theo kênh trong kỳ."
+                  emptyMessage={t("mer.ceo.noChannelRevenue")}
                 />
               </SectionCard>
             </Col>
             <Col xl={4} md={6} className="mb-3">
-              <SectionCard title="Doanh thu theo cửa hàng" icon="ri-shop-line">
+              <SectionCard
+                title={t("mer.ceo.revenueByStore")}
+                icon="ri-shop-line"
+              >
                 <ProgressRows
                   rows={data.byStore.map(row => ({
                     label: row.store,
@@ -708,19 +807,19 @@ export default function CeoDashboard() {
                     orders: row.orders,
                     sharePct: row.sharePct,
                   }))}
-                  emptyMessage="Chưa có doanh thu theo cửa hàng trong kỳ."
+                  emptyMessage={t("mer.ceo.noStoreRevenue")}
                 />
               </SectionCard>
             </Col>
             <Col xl={4} className="mb-3">
               <SectionCard
-                title="Cơ cấu chi phí"
+                title={t("mer.ceo.costStructure")}
                 icon="ri-money-dollar-circle-line"
                 linkHref="/modules/accounting/ledger"
-                linkLabel="Sổ kế toán"
+                linkLabel={t("mer.ceo.accountingLedger")}
               >
                 {costTotal <= 0 ? (
-                  <EmptyState message="Chưa ghi nhận chi phí trong kỳ." />
+                  <EmptyState message={t("mer.ceo.noCosts")} />
                 ) : (
                   <div>
                     {costRows.map((row, i) => (
@@ -736,19 +835,30 @@ export default function CeoDashboard() {
                             >
                               {fmtVndCompact(row.value)}
                             </span>{" "}
-                            · {fmtPct((Math.max(row.value, 0) / costTotal) * 100)}
+                            ·{" "}
+                            {fmtPct((Math.max(row.value, 0) / costTotal) * 100)}
                           </span>
                         </div>
                         <Progress
-                          value={costMax > 0 ? (Math.max(row.value, 0) / costMax) * 100 : 0}
-                          style={{ height: 8, backgroundColor: `${row.color}22` }}
+                          value={
+                            costMax > 0
+                              ? (Math.max(row.value, 0) / costMax) * 100
+                              : 0
+                          }
+                          style={{
+                            height: 8,
+                            backgroundColor: `${row.color}22`,
+                          }}
                           barStyle={{ backgroundColor: row.color }}
                         />
                       </div>
                     ))}
                     <p className="text-muted fs-12 mt-3 mb-0">
-                      Tổng chi phí cơ cấu:{" "}
-                      <span className="fw-medium text-body" title={fmtVndFull(costTotal)}>
+                      {t("mer.ceo.costTotal")}{" "}
+                      <span
+                        className="fw-medium text-body"
+                        title={fmtVndFull(costTotal)}
+                      >
                         {fmtVndCompact(costTotal)}
                       </span>
                     </p>
@@ -762,20 +872,36 @@ export default function CeoDashboard() {
           <Row>
             <Col xl={4} md={6} className="mb-3">
               <SectionCard
-                title="Tổng kết đơn hàng"
+                title={t("mer.ceo.orderSummary")}
                 icon="ri-file-list-3-line"
                 linkHref="/modules/omnichannel/orders"
-                linkLabel="Xem đơn hàng"
+                linkLabel={t("mer.ceo.viewOrders")}
               >
                 {data.orderSummary.total === 0 ? (
-                  <EmptyState message="Chưa có đơn hàng nào trong kỳ." />
+                  <EmptyState message={t("mer.ceo.noOrdersPeriod")} />
                 ) : (
                   <div>
                     {[
-                      { label: "Tổng đơn", value: data.orderSummary.total, color: "primary" },
-                      { label: "Đơn thực tế", value: data.orderSummary.actual, color: "success" },
-                      { label: "Đơn bị hủy", value: data.orderSummary.cancelled, color: "danger" },
-                      { label: "Đơn hoàn / trả", value: data.orderSummary.returned, color: "warning" },
+                      {
+                        label: t("mer.ceo.summary.total"),
+                        value: data.orderSummary.total,
+                        color: "primary",
+                      },
+                      {
+                        label: t("mer.ceo.kpi.actualOrders"),
+                        value: data.orderSummary.actual,
+                        color: "success",
+                      },
+                      {
+                        label: t("mer.ceo.summary.cancelled"),
+                        value: data.orderSummary.cancelled,
+                        color: "danger",
+                      },
+                      {
+                        label: t("mer.ceo.summary.returned"),
+                        value: data.orderSummary.returned,
+                        color: "warning",
+                      },
                     ].map(row => (
                       <div
                         key={row.label}
@@ -783,16 +909,28 @@ export default function CeoDashboard() {
                       >
                         <span>{row.label}</span>
                         <span>
-                          <Badge color={row.color} className={`bg-${row.color}-subtle text-${row.color} me-2`}>
-                            {fmtPct((row.value / data.orderSummary.total) * 100)}
+                          <Badge
+                            color={row.color}
+                            className={`bg-${row.color}-subtle text-${row.color} me-2`}
+                          >
+                            {fmtPct(
+                              (row.value / data.orderSummary.total) * 100
+                            )}
                           </Badge>
-                          <span className="fw-semibold">{fmtNum(row.value)} đơn</span>
+                          <span className="fw-semibold">
+                            {t("mer.ceo.ordersUnit", {
+                              value: fmtNum(row.value),
+                            })}
+                          </span>
                         </span>
                       </div>
                     ))}
                     <div className="d-flex justify-content-between align-items-center py-2 fs-13">
-                      <span>Giá trị đơn trung bình</span>
-                      <span className="fw-semibold" title={fmtVndFull(data.orderSummary.aov)}>
+                      <span>{t("mer.ceo.avgOrderValue")}</span>
+                      <span
+                        className="fw-semibold"
+                        title={fmtVndFull(data.orderSummary.aov)}
+                      >
                         {fmtVndCompact(data.orderSummary.aov)}
                       </span>
                     </div>
@@ -801,14 +939,14 @@ export default function CeoDashboard() {
               </SectionCard>
             </Col>
             <Col xl={8} md={6} className="mb-3">
-              <SectionCard title="Việc cần xử lý ngay" icon="ri-alarm-warning-line">
+              <SectionCard
+                title={t("mer.ceo.actionQueue")}
+                icon="ri-alarm-warning-line"
+              >
                 {actionItems.every(item => item.raw <= 0) ? (
                   <div className="text-center text-muted py-4">
                     <i className="ri-checkbox-circle-line fs-24 d-block mb-2 text-success"></i>
-                    <p className="mb-0">
-                      Không có việc tồn đọng trong kỳ: đối soát, hoàn tiền và
-                      giá vốn đều đã xử lý.
-                    </p>
+                    <p className="mb-0">{t("mer.ceo.noBacklog")}</p>
                   </div>
                 ) : (
                   <div>
@@ -836,7 +974,7 @@ export default function CeoDashboard() {
                             className={`mb-0 fs-12 ${item.raw > 0 ? "text-danger" : "text-muted"}`}
                             title={item.title}
                           >
-                            {item.raw > 0 ? item.value : "Đã xử lý xong"}
+                            {item.raw > 0 ? item.value : t("mer.ceo.done")}
                           </p>
                         </div>
                         <Link
