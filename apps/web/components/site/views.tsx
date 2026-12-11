@@ -35,6 +35,7 @@ import {
 	SectionHead,
 	posterFor,
 	productName,
+	tierLabelKey,
 } from "./ui";
 import ContactForm, { type ContactPrefill } from "./ContactForm";
 import { CONTACT_EMAIL } from "./SiteShell";
@@ -48,7 +49,7 @@ const productsInCategory = (slug: string) =>
 const articleCategoryName = (slug: string, language: "vi" | "en") =>
 	ARTICLE_CATEGORIES.find((category) => category.slug === slug)?.name[
 		language
-	] ?? slug;
+	] ?? "";
 
 /* ---------------- About / story ---------------- */
 
@@ -619,7 +620,11 @@ export function ProductDetailView({ slug }: { slug: string }) {
 							</div>
 							<div>
 								<dt>{t("mer.landing.infoTier")}</dt>
-								<dd>{product.tier}</dd>
+								<dd>
+									<span className={site.tierBadge}>
+										{t(tierLabelKey(product.tier))}
+									</span>
+								</dd>
 							</div>
 							<div>
 								<dt>{t("mer.landing.infoRoutes")}</dt>

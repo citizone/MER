@@ -295,6 +295,18 @@ export function ArticleCard({
 	);
 }
 
+/** Bilingual label for the raw tier value stored in products.ts. */
+export function tierLabelKey(tier: string): LandingKey {
+	switch (tier) {
+		case "core":
+			return "mer.landing.tierCore";
+		case "industry":
+			return "mer.landing.tierIndustry";
+		default:
+			return "mer.landing.tierExtended";
+	}
+}
+
 export function productName(product: SiteProduct, language: "vi" | "en") {
 	return language === "vi" ? product.nameVi : product.nameEn;
 }
@@ -332,7 +344,9 @@ export function ProductRow({ product }: { product: SiteProduct }) {
 					<strong>
 						{language === "vi" ? product.groupVi : product.groupEn}
 					</strong>
-					<span>{product.tier}</span>
+					<span className={site.tierBadge}>
+						{t(tierLabelKey(product.tier))}
+					</span>
 				</p>
 				<h3>
 					<Link href={`/san-pham/${product.slug}`}>{name}</Link>

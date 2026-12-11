@@ -144,6 +144,19 @@ button.chip:hover {
 	color: var(--wood-2);
 }
 
+.tierBadge {
+	display: inline-flex;
+	align-items: center;
+	padding: 2px 10px;
+	border-radius: 999px;
+	border: 1px solid var(--gold);
+	background: #fdf3dd;
+	color: var(--wood-2);
+	font-size: 0.82rem;
+	font-weight: 700;
+	white-space: nowrap;
+}
+
 /* Category / example cards */
 .cardGrid {
 	display: grid;
