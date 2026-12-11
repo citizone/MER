@@ -283,6 +283,73 @@ function tally(
 	summary[bucket][key] = (summary[bucket][key] ?? 0) + 1;
 }
 
+/**
+ * Run a seeded stock-issuing order, topping up seed stock on demand.
+ *
+ * Re-running the seed against an org that already holds data (an
+ * earlier partial run, a smaller profile, real sales) can leave a
+ * seeded order missing while its opening stock was already consumed
+ * by other orders — checkout then dies with INSUFFICIENT_STOCK and
+ * the whole seed aborts (observed on production 2026-12-11:
+ * IPHONE17PROMAX-256G-BAC available 0). The order services dedupe
+ * first, so this only fires for an order that genuinely does not
+ * exist yet: receive exactly the deficit as a seed top-up movement
+ * and retry. Bounded so a genuinely broken dataset still fails.
+ */
+async function withSeedStockTopUp<T>(
+	services: SeedServices,
+	summary: SeedSummary,
+	orgId: string,
+	warehouseId: string,
+	referenceKey: string,
+	run: () => Promise<T> | T,
+): Promise<T> {
+	for (let attempt = 0; ; attempt += 1) {
+		try {
+			return await run();
+		} catch (error) {
+			const candidate = error as {
+				code?: unknown;
+				details?: {
+				sku?: unknown;
+				available?: unknown;
+				channelAvailable?: unknown;
+				requested?: unknown;
+				warehouseId?: unknown;
+			};
+			};
+			const sku = candidate.details?.sku;
+			const available =
+				candidate.details?.available ?? candidate.details?.channelAvailable;
+			const requested = candidate.details?.requested;
+			if (
+				(candidate.code !== "INSUFFICIENT_STOCK" &&
+					candidate.code !== "INSUFFICIENT_CHANNEL_STOCK") ||
+				typeof sku !== "string" ||
+				typeof available !== "number" ||
+				typeof requested !== "number" ||
+				requested <= available ||
+				attempt >= 20
+			) {
+				throw error;
+			}
+			services.inventory.receiveStock(orgId, {
+				warehouseId:
+					typeof candidate.details?.warehouseId === "string"
+						? candidate.details.warehouseId
+						: warehouseId,
+				sku,
+				quantity: requested - available,
+				referenceType: "seed-stock-topup",
+				referenceId: `seed:topup:${referenceKey}:${sku}:${attempt}`,
+				reason: "MER demo seed stock top-up for seeded order",
+				actorId: SEED_ACTOR,
+			});
+			tally(summary, "created", "stockTopUps");
+		}
+	}
+}
+
 export async function seedDemoData(
 	services: SeedServices,
 	data: SeedData,
@@ -617,28 +684,36 @@ async function seedIntoOrg(
 			tally(summary, "skipped", "posOrders");
 			continue;
 		}
-		const result = await services.checkout.checkout(orgId, {
-			shiftId: seedShiftId,
+		const result = await withSeedStockTopUp(
+			services,
+			summary,
+			orgId,
 			warehouseId,
-			customerId: order.customerId
-				? customerIdBySeedId.get(order.customerId)
-				: undefined,
-			lines: order.items.map((item) => ({
-				sku: item.sku,
-				quantity: item.qty,
-				unitPrice: item.unitPrice,
-			})),
-			paymentMethod:
-				order.payment.method === "cash"
-					? "cash"
-					: order.payment.method === "card"
-						? "card"
-						: "bank-transfer",
-			// Seed prices are VAT-inclusive shelf prices.
-			vatRate: 0,
-			clientOrderId: `seed:${order.id}`,
-			actorId: SEED_ACTOR,
-		});
+			`seed:${order.id}`,
+			() =>
+				services.checkout.checkout(orgId, {
+					shiftId: seedShiftId as string,
+					warehouseId,
+					customerId: order.customerId
+						? customerIdBySeedId.get(order.customerId)
+						: undefined,
+					lines: order.items.map((item) => ({
+						sku: item.sku,
+						quantity: item.qty,
+						unitPrice: item.unitPrice,
+					})),
+					paymentMethod:
+						order.payment.method === "cash"
+							? "cash"
+							: order.payment.method === "card"
+								? "card"
+								: "bank-transfer",
+					// Seed prices are VAT-inclusive shelf prices.
+					vatRate: 0,
+					clientOrderId: `seed:${order.id}`,
+					actorId: SEED_ACTOR,
+				}),
+		);
 		tally(
 			summary,
 			result.duplicated ? "skipped" : "created",
@@ -665,19 +740,30 @@ async function seedIntoOrg(
 			channelIdByType.set(channelType, channelId as string);
 			tally(summary, existing ? "skipped" : "created", "channels");
 		}
-		const result = services.omnichannel.importOrder(orgId, {
-			channelId,
-			externalOrderId: order.externalOrderId ?? `seed:${order.id}`,
-			customerId: order.customerId
-				? customerIdBySeedId.get(order.customerId)
-				: undefined,
-			lines: order.items.map((item) => ({
-				sku: item.sku,
-				quantity: item.qty,
-				unitPrice: item.unitPrice,
-				vatRate: 0,
-			})),
-		});
+		const importLegacyOrder = () =>
+			services.omnichannel.importOrder(orgId, {
+				channelId,
+				externalOrderId: order.externalOrderId ?? `seed:${order.id}`,
+				customerId: order.customerId
+					? customerIdBySeedId.get(order.customerId)
+					: undefined,
+				lines: order.items.map((item) => ({
+					sku: item.sku,
+					quantity: item.qty,
+					unitPrice: item.unitPrice,
+					vatRate: 0,
+				})),
+			});
+		const result = firstWarehouseId
+			? await withSeedStockTopUp(
+					services,
+					summary,
+					orgId,
+					firstWarehouseId,
+					order.externalOrderId ?? `seed:${order.id}`,
+					importLegacyOrder,
+				)
+			: importLegacyOrder();
 		tally(
 			summary,
 			result.duplicated ? "skipped" : "created",
@@ -1993,24 +2079,33 @@ let ordersSinceCheckpoint = 0;
 		const warehouseId = warehouseIdByCode.get(order.warehouseCode);
 		if (!customerId || !warehouseId) continue;
 		if (order.channel === "pos") {
-			const result = await services.checkout.checkout(orgId, {
-				shiftId: ensureShift(),
+			const result = await withSeedStockTopUp(
+				services,
+				summary,
+				orgId,
 				warehouseId,
-				customerId,
-				lines: order.lines.map((line) => ({
-					sku: line.sku,
-					quantity: line.quantity,
-					unitPrice: line.unitPrice,
-					discountAmount: line.discountAmount,
-				})),
-				paymentMethod:
-					order.paymentMethod === "cod" || order.paymentMethod === "credit"
-						? "cash"
-						: order.paymentMethod,
-				vatRate: 0,
-				clientOrderId: order.key,
-				actorId: SEED_ACTOR,
-			});
+				order.key,
+				() =>
+					services.checkout.checkout(orgId, {
+						shiftId: ensureShift(),
+						warehouseId,
+						customerId,
+						lines: order.lines.map((line) => ({
+							sku: line.sku,
+							quantity: line.quantity,
+							unitPrice: line.unitPrice,
+							discountAmount: line.discountAmount,
+						})),
+						paymentMethod:
+							order.paymentMethod === "cod" ||
+							order.paymentMethod === "credit"
+								? "cash"
+								: order.paymentMethod,
+						vatRate: 0,
+						clientOrderId: order.key,
+						actorId: SEED_ACTOR,
+					}),
+			);
 			stampSeedOrderEconomics(result.order as unknown as Record<string, unknown>, order);
 			tally(summary, result.duplicated ? "skipped" : "created", "richPosOrders");
 			if (order.returnLines.length > 0) {
@@ -2042,17 +2137,25 @@ let ordersSinceCheckpoint = 0;
 			if (order.status === "pending" || order.status === "cancelled") {
 				deferredPreOrders.push({ order, customerId, channelId });
 			} else {
-				const result = services.omnichannel.importOrder(orgId, {
-					channelId,
-					externalOrderId: order.key,
-					customerId,
-					lines: order.lines.map((line) => ({
-						sku: line.sku,
-						quantity: line.quantity,
-						unitPrice: line.unitPrice,
-						vatRate: 0,
-					})),
-				});
+				const result = await withSeedStockTopUp(
+					services,
+					summary,
+					orgId,
+					centralWarehouseId,
+					order.key,
+					() =>
+						services.omnichannel.importOrder(orgId, {
+							channelId,
+							externalOrderId: order.key,
+							customerId,
+							lines: order.lines.map((line) => ({
+								sku: line.sku,
+								quantity: line.quantity,
+								unitPrice: line.unitPrice,
+								vatRate: 0,
+							})),
+						}),
+				);
 				stampSeedOrderEconomics(
 					(result as { order?: unknown }).order as
 						| Record<string, unknown>
@@ -2126,10 +2229,17 @@ let ordersSinceCheckpoint = 0;
 						(order.status === "delivered" || order.status === "confirmed") &&
 						draft.status !== "confirmed"
 					) {
-						const confirmed = services.social.confirmDraftOrder(
+						const confirmed = await withSeedStockTopUp(
+							services,
+							summary,
 							orgId,
-							draft.id,
-							{ channelId: socialOmniChannelId, customerId },
+							centralWarehouseId,
+							order.key,
+							() =>
+								services.social!.confirmDraftOrder(orgId, draft.id, {
+									channelId: socialOmniChannelId,
+									customerId,
+								}),
 						);
 						tally(
 							summary,
@@ -2167,9 +2277,17 @@ let ordersSinceCheckpoint = 0;
 				(order.status === "delivered" || order.status === "invoiced") &&
 				record.status === "confirmed"
 			) {
-				record = services.b2b.deliverOrder(orgId, record.id, {
-					actorId: SEED_ACTOR,
-				});
+				record = await withSeedStockTopUp(
+					services,
+					summary,
+					orgId,
+					warehouseId,
+					order.key,
+					() =>
+						services.b2b!.deliverOrder(orgId, record.id, {
+							actorId: SEED_ACTOR,
+						}),
+				);
 				tally(summary, "created", "richB2bDeliveries");
 			}
 			if (order.status === "invoiced") {

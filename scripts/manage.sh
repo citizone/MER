@@ -827,11 +827,17 @@ cmd_restart() {
     if [[ -z "$svc" ]]; then dc restart; else
         validate_service "$svc" || die "Dịch vụ không hợp lệ: $svc"
         case "$svc" in
-            docs) dc_docs restart docs ;;
-            pgadmin) dc_admin restart pgadmin ;;
+            docs) dc_docs restart docs; return 0 ;;
+            pgadmin) dc_admin restart pgadmin; return 0 ;;
             *) dc restart "$svc" ;;
         esac
     fi
+    # `docker compose restart` returns as soon as the container process
+    # starts, but the API still has to hydrate its stores before it
+    # listens — a health check chained right after restart saw 502 and
+    # reported a healthy stack as broken (2026-12-11). Wait for the
+    # healthchecks so restart only returns once services answer.
+    wait_healthy 180 || true
 }
 
 cmd_stop() {

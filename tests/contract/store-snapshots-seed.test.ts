@@ -391,3 +391,37 @@ test("seeder: seeds demo org through domain services and is idempotent on re-run
 	assert.equal(balanceAfterSecond.onHand, balanceAfterFirst.onHand);
 	assert.equal(balanceAfterSecond.reserved, balanceAfterFirst.reserved);
 });
+
+test("seeder: tops up seed stock instead of aborting when opening stock was already consumed", async () => {
+	// Regression (production 2026-12-11): re-seeding an org whose
+	// opening stock had been consumed by earlier runs died with
+	// INSUFFICIENT_STOCK on the first seeded POS order. With zero
+	// opening balance the seeder must receive the deficit as a
+	// top-up movement and still create the seeded orders.
+	const services = makeSeedServices();
+	const depleted: SeedData = {
+		...SEED_DATA,
+		inventory: {
+			...SEED_DATA.inventory,
+			balances: [
+				{ sku: "IPHONE17-256G-DEN", warehouseId: "wh-hcm-q1", onHand: 0 },
+			],
+		},
+	};
+	const summary = await seedDemoData(services, depleted);
+	assert.equal(summary.created.posOrders, 1);
+	assert.equal(summary.created.omnichannelOrders, 1);
+	assert.ok((summary.created.stockTopUps ?? 0) >= 1);
+	const warehouse = services.inventory.listWarehouses(summary.orgId)[0];
+	assert.ok(warehouse);
+	const balance = services.inventory.getBalance(
+		summary.orgId,
+		warehouse.id,
+		"IPHONE17-256G-DEN",
+	);
+	assert.ok(balance.available >= 0);
+	// Re-run stays idempotent: orders dedupe, no further top-ups.
+	const second = await seedDemoData(services, depleted);
+	assert.equal(second.created.stockTopUps, undefined);
+	assert.equal(second.created.posOrders, undefined);
+});
