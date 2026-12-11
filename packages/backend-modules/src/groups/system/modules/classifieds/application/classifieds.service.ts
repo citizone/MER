@@ -6,6 +6,7 @@ import {
 	assertPhoneVN,
 	paginate,
 	parsePageQuery,
+	normalizeSearchText,
 } from "@mer/backend-platform";
 import type { AuditStore, PaginatedResult } from "@mer/backend-platform";
 import {
@@ -109,14 +110,7 @@ function isValidImageUrl(value: string): boolean {
  * "Bán iPhone 15!!" and "ban iphone 15" are the same listing.
  */
 export function normalizeListingTitle(title: string): string {
-	return title
-		.toLowerCase()
-		.replace(/đ/g, "d")
-		.normalize("NFD")
-		.replace(/[\u0300-\u036f]/g, "")
-		.replace(/[^a-z0-9]+/g, " ")
-		.trim()
-		.replace(/\s+/g, " ");
+	return normalizeSearchText(title);
 }
 
 /**
@@ -174,11 +168,11 @@ export class ClassifiedsService {
 			validator.add(
 				"code",
 				"INVALID_SLUG",
-				"code phải là slug chữ thường, số và dấu gạch ngang (ví dụ: xe-may)",
+				"code must be a slug of lowercase letters, digits and dashes (e.g. xe-may)",
 			);
 		}
 		const name = typeof input?.name === "string" ? input.name.trim() : "";
-		if (!name) validator.add("name", "REQUIRED", "name là bắt buộc");
+		if (!name) validator.add("name", "REQUIRED", "name is required");
 
 		let parentCode: string | undefined;
 		if (
@@ -194,19 +188,19 @@ export class ClassifiedsService {
 				validator.add(
 					"parentCode",
 					"INVALID_SLUG",
-					"parentCode phải là slug của danh mục cha",
+					"parentCode must be a slug of the parent category",
 				);
 			} else if (parentCode === code) {
 				validator.add(
 					"parentCode",
 					"INVALID_PARENT",
-					"Danh mục không thể là cha của chính nó",
+					"Category cannot be its own parent",
 				);
 			} else if (!this.store.getCategory(tenant, parentCode)) {
 				validator.add(
 					"parentCode",
 					"CATEGORY_NOT_FOUND",
-					`Danh mục cha ${parentCode} không tồn tại trong site này`,
+					`Parent category ${parentCode} does not exist in this site`,
 				);
 			}
 		}
@@ -220,7 +214,7 @@ export class ClassifiedsService {
 		if (this.store.getCategory(tenant, code)) {
 			throw new ApiError(
 				"CATEGORY_EXISTS",
-				`Danh mục ${code} đã tồn tại trong site này`,
+				`Category ${code} already exists in this site`,
 				409,
 				{ code },
 			);
@@ -263,7 +257,7 @@ export class ClassifiedsService {
 		if (!category) {
 			throw new ApiError(
 				"CATEGORY_NOT_FOUND",
-				`Danh mục ${code} không tồn tại trong site này`,
+				`Category ${code} does not exist in this site`,
 				404,
 				{ code },
 			);
@@ -280,7 +274,7 @@ export class ClassifiedsService {
 			validator.add(
 				"attributes",
 				"INVALID_TYPE",
-				"attributes phải là mảng định nghĩa thuộc tính",
+				"attributes must be an array of attribute definitions",
 			);
 			return [];
 		}
@@ -292,7 +286,7 @@ export class ClassifiedsService {
 				validator.add(
 					at,
 					"INVALID_TYPE",
-					`${at} phải là đối tượng định nghĩa thuộc tính`,
+					`${at} must be an attribute definition object`,
 				);
 				return;
 			}
@@ -301,13 +295,13 @@ export class ClassifiedsService {
 				validator.add(
 					`${at}.key`,
 					"INVALID_SLUG",
-					`${at}.key phải là slug bắt đầu bằng chữ thường (ví dụ: nam-san-xuat)`,
+					`${at}.key must be a slug starting with a lowercase letter (e.g. nam-san-xuat)`,
 				);
 			} else if (seenKeys.has(key)) {
 				validator.add(
 					`${at}.key`,
 					"DUPLICATE_KEY",
-					`Thuộc tính ${key} bị khai báo trùng`,
+					`Attribute ${key} is declared more than once`,
 				);
 			}
 			seenKeys.add(key);
@@ -318,7 +312,7 @@ export class ClassifiedsService {
 				validator.add(
 					`${at}.label`,
 					"REQUIRED",
-					`${at}.label là bắt buộc`,
+					`${at}.label is required`,
 				);
 			}
 
@@ -327,7 +321,7 @@ export class ClassifiedsService {
 				validator.add(
 					`${at}.type`,
 					"INVALID_ENUM",
-					`${at}.type phải là một trong: ${CATEGORY_ATTRIBUTE_TYPES.join(", ")}`,
+					`${at}.type must be one of: ${CATEGORY_ATTRIBUTE_TYPES.join(", ")}`,
 				);
 			}
 
@@ -338,7 +332,7 @@ export class ClassifiedsService {
 				validator.add(
 					`${at}.required`,
 					"INVALID_TYPE",
-					`${at}.required phải là true hoặc false`,
+					`${at}.required must be true or false`,
 				);
 			}
 
@@ -356,7 +350,7 @@ export class ClassifiedsService {
 					validator.add(
 						`${at}.options`,
 						"REQUIRED",
-						`${at}.options là bắt buộc với thuộc tính select và phải là mảng chuỗi không rỗng`,
+						`${at}.options is required for a select attribute and must be a non-empty array of strings`,
 					);
 				} else {
 					options = rawOptions.map((option) =>
@@ -366,7 +360,7 @@ export class ClassifiedsService {
 						validator.add(
 							`${at}.options`,
 							"DUPLICATE_OPTION",
-							`${at}.options có giá trị trùng`,
+							`${at}.options has duplicate values`,
 						);
 					}
 				}
@@ -374,7 +368,7 @@ export class ClassifiedsService {
 				validator.add(
 					`${at}.options`,
 					"INVALID_OPTIONS",
-					`${at}.options chỉ dùng cho thuộc tính select`,
+					`${at}.options is only used for select attributes`,
 				);
 			}
 
@@ -408,7 +402,7 @@ export class ClassifiedsService {
 			validator.add(
 				"categoryCode",
 				"REQUIRED",
-				"categoryCode là bắt buộc",
+				"categoryCode is required",
 			);
 		} else {
 			category = this.store.getCategory(tenant, categoryCode);
@@ -416,21 +410,21 @@ export class ClassifiedsService {
 				validator.add(
 					"categoryCode",
 					"CATEGORY_NOT_FOUND",
-					`Danh mục ${categoryCode} không tồn tại trong site này`,
+					`Category ${categoryCode} does not exist in this site`,
 				);
 			}
 		}
 
 		const title =
 			typeof input?.title === "string" ? input.title.trim() : "";
-		if (!title) validator.add("title", "REQUIRED", "title là bắt buộc");
+		if (!title) validator.add("title", "REQUIRED", "title is required");
 
 		const description =
 			typeof input?.description === "string"
 				? input.description.trim()
 				: "";
 		if (!description) {
-			validator.add("description", "REQUIRED", "description là bắt buộc");
+			validator.add("description", "REQUIRED", "description is required");
 		}
 
 		let priceVnd: number | undefined;
@@ -444,7 +438,7 @@ export class ClassifiedsService {
 				validator.add(
 					"priceVnd",
 					"INVALID_PRICE",
-					"priceVnd phải là số nguyên không âm (VNĐ)",
+					"priceVnd must be a non-negative integer (VND)",
 				);
 			} else {
 				priceVnd = input.priceVnd;
@@ -454,7 +448,7 @@ export class ClassifiedsService {
 		const province =
 			typeof input?.province === "string" ? input.province.trim() : "";
 		if (!province)
-			validator.add("province", "REQUIRED", "province là bắt buộc");
+			validator.add("province", "REQUIRED", "province is required");
 
 		const images: string[] = [];
 		if (input?.images !== undefined) {
@@ -462,7 +456,7 @@ export class ClassifiedsService {
 				validator.add(
 					"images",
 					"INVALID_TYPE",
-					"images phải là mảng URL ảnh",
+					"images must be an array URL image",
 				);
 			} else {
 				input.images.forEach((image, index) => {
@@ -473,7 +467,7 @@ export class ClassifiedsService {
 						validator.add(
 							`images[${index}]`,
 							"INVALID_URL",
-							`images[${index}] phải là URL http/https của ảnh`,
+							`images[${index}] must be an http/https image URL`,
 						);
 					} else {
 						images.push(image.trim());
@@ -485,7 +479,7 @@ export class ClassifiedsService {
 		const posterId =
 			typeof input?.posterId === "string" ? input.posterId.trim() : "";
 		if (!posterId)
-			validator.add("posterId", "REQUIRED", "posterId là bắt buộc");
+			validator.add("posterId", "REQUIRED", "posterId is required");
 
 		let posterPhone = "";
 		validator.check(() => {
@@ -508,7 +502,7 @@ export class ClassifiedsService {
 			validator.add(
 				"attributes",
 				"INVALID_TYPE",
-				"attributes phải là đối tượng",
+				"attributes must be an object",
 			);
 		}
 		validator.throwIfInvalid();
@@ -518,7 +512,7 @@ export class ClassifiedsService {
 		if (block?.blocked) {
 			throw new ApiError(
 				"POSTER_BLOCKED",
-				"Tài khoản người đăng đang bị khóa, không đăng tin được",
+				"The poster account is locked, cannot post listings",
 				403,
 				{ posterId, reason: block.reason },
 			);
@@ -541,7 +535,7 @@ export class ClassifiedsService {
 		if (duplicate) {
 			throw new ApiError(
 				"DUPLICATE_LISTING",
-				"Tin trùng nội dung với tin đã đăng trong 7 ngày qua",
+				"This listing duplicates a listing posted in the last 7 days",
 				409,
 				{ posterId, duplicateListingId: duplicate.id },
 			);
@@ -553,7 +547,7 @@ export class ClassifiedsService {
 		if (pendingCount >= MAX_PENDING_PER_POSTER) {
 			throw new ApiError(
 				"POSTER_PENDING_LIMIT",
-				`Người đăng đã có ${MAX_PENDING_PER_POSTER} tin chờ duyệt, hãy đợi duyệt xong mới đăng tiếp`,
+				`The poster already has ${MAX_PENDING_PER_POSTER} listings pending review; wait for review to finish before posting more`,
 				429,
 				{ posterId, pendingCount, limit: MAX_PENDING_PER_POSTER },
 			);
@@ -594,7 +588,7 @@ export class ClassifiedsService {
 		if (!listing) {
 			throw new ApiError(
 				"LISTING_NOT_FOUND",
-				`Tin ${listingId} không tồn tại trong site này`,
+				`Listing ${listingId} does not exist in this site`,
 				404,
 				{ listingId },
 			);
@@ -613,14 +607,14 @@ export class ClassifiedsService {
 		) {
 			throw new ApiError(
 				"VALIDATION_FAILED",
-				`status phải là một trong: ${LISTING_STATUSES.join(", ")}`,
+				`status must be one of: ${LISTING_STATUSES.join(", ")}`,
 				400,
 				{
 					fields: [
 						{
 							field: "status",
 							code: "INVALID_ENUM",
-							message: `status phải là một trong: ${LISTING_STATUSES.join(", ")}`,
+							message: `status must be one of: ${LISTING_STATUSES.join(", ")}`,
 						},
 					],
 				},
@@ -634,7 +628,9 @@ export class ClassifiedsService {
 					(!query.categoryCode ||
 						listing.categoryCode === query.categoryCode) &&
 					(!query.status || listing.status === query.status) &&
-					(!query.province || listing.province === query.province) &&
+					(!query.province ||
+						normalizeSearchText(listing.province) ===
+							normalizeSearchText(query.province)) &&
 					(!query.posterId || listing.posterId === query.posterId),
 			)
 			// Freshest first: refreshed listings bump to the top (CLS-03).
@@ -707,14 +703,14 @@ export class ClassifiedsService {
 		if (!reason) {
 			throw new ApiError(
 				"VALIDATION_FAILED",
-				"reason là bắt buộc khi từ chối tin",
+				"reason is required when rejecting a listing",
 				400,
 				{
 					fields: [
 						{
 							field: "reason",
 							code: "REQUIRED",
-							message: "reason là bắt buộc khi từ chối tin",
+							message: "reason is required when rejecting a listing",
 						},
 					],
 				},
@@ -749,7 +745,7 @@ export class ClassifiedsService {
 
 	// ── Lifecycle (CLS-03) ─────────────────────────────────────────
 
-	/** Gia hạn: +30 days from max(now, current expiry). */
+	/** Renewal: +30 days from max(now, current expiry). */
 	renewListing(
 		tenantId: string,
 		listingId: string,
@@ -764,7 +760,7 @@ export class ClassifiedsService {
 		) {
 			throw new ApiError(
 				"INVALID_TRANSITION",
-				`Tin đang ${listing.status} không gia hạn được; chỉ tin đã duyệt/ẩn/hết hạn mới gia hạn`,
+				`Listing is in status ${listing.status} cannot be renewed; only approved/hidden/expired listings can be renewed`,
 				409,
 				{ listingId: listing.id, from: listing.status, to: "renew" },
 			);
@@ -785,7 +781,7 @@ export class ClassifiedsService {
 		return updated;
 	}
 
-	/** Làm mới: bump refreshedAt, at most once per 24 hours. */
+	/** Refresh: bump refreshedAt, at most once per 24 hours. */
 	refreshListing(
 		tenantId: string,
 		listingId: string,
@@ -796,7 +792,7 @@ export class ClassifiedsService {
 		if (listing.status !== "approved") {
 			throw new ApiError(
 				"INVALID_TRANSITION",
-				`Tin đang ${listing.status} không làm mới được; chỉ tin đã duyệt mới làm mới`,
+				`Listing is in status ${listing.status} cannot be refreshed; only approved listings can be refreshed`,
 				409,
 				{ listingId: listing.id, from: listing.status, to: "refresh" },
 			);
@@ -807,7 +803,7 @@ export class ClassifiedsService {
 		if (now - lastRefresh < REFRESH_INTERVAL_MS) {
 			throw new ApiError(
 				"LISTING_REFRESH_TOO_SOON",
-				"Tin chỉ được làm mới 1 lần trong 24 giờ",
+				"Listing can only be refreshed once every 24 hours",
 				429,
 				{
 					listingId: listing.id,
@@ -896,12 +892,12 @@ export class ClassifiedsService {
 		const listingId =
 			typeof input?.listingId === "string" ? input.listingId.trim() : "";
 		if (!listingId) {
-			validator.add("listingId", "REQUIRED", "listingId là bắt buộc");
+			validator.add("listingId", "REQUIRED", "listingId is required");
 		} else if (!this.store.getListing(tenant, listingId)) {
 			validator.add(
 				"listingId",
 				"LISTING_NOT_FOUND",
-				`Tin ${listingId} không tồn tại trong site này`,
+				`Listing ${listingId} does not exist in this site`,
 			);
 		}
 		const reporterId =
@@ -909,11 +905,11 @@ export class ClassifiedsService {
 				? input.reporterId.trim()
 				: "";
 		if (!reporterId) {
-			validator.add("reporterId", "REQUIRED", "reporterId là bắt buộc");
+			validator.add("reporterId", "REQUIRED", "reporterId is required");
 		}
 		const reason =
 			typeof input?.reason === "string" ? input.reason.trim() : "";
-		if (!reason) validator.add("reason", "REQUIRED", "reason là bắt buộc");
+		if (!reason) validator.add("reason", "REQUIRED", "reason is required");
 		validator.throwIfInvalid();
 
 		const openDuplicate = this.store
@@ -927,7 +923,7 @@ export class ClassifiedsService {
 		if (openDuplicate) {
 			throw new ApiError(
 				"REPORT_EXISTS",
-				"Bạn đã báo cáo tin này và báo cáo đang chờ xử lý",
+				"You have already reported this listing and the report is pending",
 				409,
 				{ listingId, reporterId, reportId: openDuplicate.id },
 			);
@@ -964,14 +960,14 @@ export class ClassifiedsService {
 		) {
 			throw new ApiError(
 				"VALIDATION_FAILED",
-				`status phải là một trong: ${REPORT_STATUSES.join(", ")}`,
+				`status must be one of: ${REPORT_STATUSES.join(", ")}`,
 				400,
 				{
 					fields: [
 						{
 							field: "status",
 							code: "INVALID_ENUM",
-							message: `status phải là một trong: ${REPORT_STATUSES.join(", ")}`,
+							message: `status must be one of: ${REPORT_STATUSES.join(", ")}`,
 						},
 					],
 				},
@@ -1010,7 +1006,7 @@ export class ClassifiedsService {
 		if (!report) {
 			throw new ApiError(
 				"REPORT_NOT_FOUND",
-				`Báo cáo ${reportId} không tồn tại trong site này`,
+				`Report ${reportId} does not exist in this site`,
 				404,
 				{ reportId },
 			);
@@ -1019,14 +1015,14 @@ export class ClassifiedsService {
 		if (target !== "resolved" && target !== "dismissed") {
 			throw new ApiError(
 				"VALIDATION_FAILED",
-				"status phải là resolved hoặc dismissed",
+				"status must be resolved or dismissed",
 				400,
 				{
 					fields: [
 						{
 							field: "status",
 							code: "INVALID_ENUM",
-							message: "status phải là resolved hoặc dismissed",
+							message: "status must be resolved or dismissed",
 						},
 					],
 				},
@@ -1035,7 +1031,7 @@ export class ClassifiedsService {
 		if (report.status !== "open") {
 			throw new ApiError(
 				"INVALID_TRANSITION",
-				`Báo cáo đã ${report.status}, không xử lý lại được`,
+				`Report is already ${report.status}, cannot be processed again`,
 				409,
 				{ reportId: report.id, from: report.status, to: target },
 			);
@@ -1152,7 +1148,7 @@ export class ClassifiedsService {
 	private invalidTransition(listing: Listing, to: ListingStatus): ApiError {
 		return new ApiError(
 			"INVALID_TRANSITION",
-			`Không chuyển được tin từ ${listing.status} sang ${to}`,
+			`Cannot transition listing from ${listing.status} sang ${to}`,
 			409,
 			{ listingId: listing.id, from: listing.status, to },
 		);
@@ -1168,7 +1164,7 @@ export class ClassifiedsService {
 			validator.add(
 				"attributes",
 				"INVALID_TYPE",
-				"attributes phải là đối tượng",
+				"attributes must be an object",
 			);
 			return {};
 		}
@@ -1181,7 +1177,7 @@ export class ClassifiedsService {
 				validator.add(
 					`attributes.${key}`,
 					"UNKNOWN_ATTRIBUTE",
-					`Thuộc tính ${key} không có trong danh mục ${category.code}`,
+					`Attribute ${key} is not in category ${category.code}`,
 				);
 			}
 		}
@@ -1197,7 +1193,7 @@ export class ClassifiedsService {
 					validator.add(
 						at,
 						"REQUIRED",
-						`${attribute.label} là bắt buộc`,
+						`${attribute.label} is required`,
 					);
 				}
 				delete values[attribute.key];
@@ -1209,7 +1205,7 @@ export class ClassifiedsService {
 						validator.add(
 							at,
 							"INVALID_TYPE",
-							`${attribute.label} phải là chuỗi văn bản`,
+							`${attribute.label} must be a text string`,
 						);
 					}
 					break;
@@ -1218,7 +1214,7 @@ export class ClassifiedsService {
 						validator.add(
 							at,
 							"INVALID_TYPE",
-							`${attribute.label} phải là số`,
+							`${attribute.label} must be a number`,
 						);
 					}
 					break;
@@ -1227,7 +1223,7 @@ export class ClassifiedsService {
 						validator.add(
 							at,
 							"INVALID_TYPE",
-							`${attribute.label} phải là true hoặc false`,
+							`${attribute.label} must be true or false`,
 						);
 					}
 					break;
@@ -1239,7 +1235,7 @@ export class ClassifiedsService {
 						validator.add(
 							at,
 							"INVALID_OPTION",
-							`${attribute.label} phải là một trong: ${(attribute.options ?? []).join(", ")}`,
+							`${attribute.label} must be one of: ${(attribute.options ?? []).join(", ")}`,
 						);
 					}
 					break;

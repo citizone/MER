@@ -1,4 +1,5 @@
 import { createHash } from "node:crypto";
+import { matchesSearch } from "@mer/backend-platform/src/text-normalize";
 import type { InboxIntent } from "../domain/engagement";
 
 /**
@@ -103,14 +104,13 @@ export class DeterministicMockInboxAdapter implements InboxAiAdapter {
 	readonly name = "deterministic-mock-inbox";
 
 	classify(text: string): InboxClassification {
-		const lower = text.toLowerCase();
 		for (const entry of INTENT_KEYWORDS) {
-			const hit = entry.words.find((word) => lower.includes(word));
+			const hit = entry.words.find((word) => matchesSearch(word, text));
 			if (!hit) continue;
 			const sensitive =
 				entry.intent === "complaint" ||
 				(entry.intent === "price-ask" &&
-					(lower.includes("giảm") || lower.includes("discount")));
+					(matchesSearch("giảm", text) || matchesSearch("discount", text)));
 			return {
 				intent: entry.intent,
 				confidence: entry.confidence,
@@ -175,9 +175,9 @@ export class DeterministicMockNlAdapter implements NlCommandAdapter {
 	parse(text: string): ParsedCommand {
 		const lower = text.toLowerCase();
 		const isPurchase =
-			lower.includes("nhập") ||
-			lower.includes("đặt hàng") ||
-			lower.includes("mua thêm");
+			matchesSearch("nhập", text) ||
+			matchesSearch("đặt hàng", text) ||
+			matchesSearch("mua thêm", text);
 		if (!isPurchase) {
 			return { kind: "unknown", missing: ["intent"] };
 		}

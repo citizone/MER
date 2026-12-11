@@ -738,12 +738,12 @@ export class PlatformAdminService {
 			checklist: [
 				{
 					key: "tenant-created",
-					label: "Tạo gian hàng và tài khoản chủ",
+					label: "Create the store and owner account",
 					status: "done",
 				},
 				{
 					key: "branding-applied",
-					label: "Áp dụng nhận diện mẫu theo ngành",
+					label: "Apply sample branding by industry",
 					status: "done",
 				},
 				...template.setupChecklist.map((step) => ({
@@ -816,7 +816,7 @@ export class PlatformAdminService {
 				validator.add(
 					"capturedAt",
 					"IN_FUTURE",
-					"capturedAt không được ở tương lai",
+					"capturedAt must not be in the future",
 				);
 			}
 		}
@@ -836,7 +836,7 @@ export class PlatformAdminService {
 			validator.add(
 				"metrics",
 				"REQUIRED",
-				"Cần ít nhất một chỉ số sử dụng (activeUsers, orders30d, revenue30dVnd, products, storageMb, apiCalls30d)",
+				"At least one usage metric is required (activeUsers, orders30d, revenue30dVnd, products, storageMb, apiCalls30d)",
 			);
 		}
 		validator.throwIfInvalid();
@@ -923,7 +923,7 @@ export class PlatformAdminService {
 			signals.push({
 				code: "tenant-suspended",
 				severity: "critical",
-				message: "Gian hàng đang bị tạm khóa",
+				message: "The store is temporarily locked",
 			});
 		}
 		if (!branding) {
@@ -931,14 +931,14 @@ export class PlatformAdminService {
 			signals.push({
 				code: "branding-missing",
 				severity: "warning",
-				message: "Gian hàng chưa có bản ghi nhận diện (branding)",
+				message: "The store has no branding record",
 			});
 		}
 		if (!latestUsage) {
 			signals.push({
 				code: "no-usage-data",
 				severity: "info",
-				message: "Chưa có dữ liệu sử dụng từ bộ thu thập của nền tảng",
+				message: "No usage data from the platform collector yet",
 			});
 			return {
 				tenantId: tenant.id,
@@ -964,7 +964,7 @@ export class PlatformAdminService {
 			signals.push({
 				code: "usage-stale",
 				severity: "critical",
-				message: `Dữ liệu sử dụng đã cũ ${staleDays} ngày`,
+				message: `Usage data is stale by ${staleDays} days`,
 				metric: "capturedAt",
 				value: latestUsage.capturedAt,
 			});
@@ -973,7 +973,7 @@ export class PlatformAdminService {
 			signals.push({
 				code: "usage-stale",
 				severity: "warning",
-				message: `Dữ liệu sử dụng đã cũ ${staleDays} ngày`,
+				message: `Usage data is stale by ${staleDays} days`,
 				metric: "capturedAt",
 				value: latestUsage.capturedAt,
 			});
@@ -987,7 +987,7 @@ export class PlatformAdminService {
 				signals.push({
 					code: "tenant-inactive",
 					severity: "critical",
-					message: `Gian hàng không hoạt động ${inactiveDays} ngày`,
+					message: `The store has been inactive for ${inactiveDays} days`,
 					metric: "lastActiveAt",
 					value: latestUsage.lastActiveAt,
 				});
@@ -996,7 +996,7 @@ export class PlatformAdminService {
 				signals.push({
 					code: "tenant-inactive",
 					severity: "warning",
-					message: `Gian hàng không hoạt động ${inactiveDays} ngày`,
+					message: `The store has been inactive for ${inactiveDays} days`,
 					metric: "lastActiveAt",
 					value: latestUsage.lastActiveAt,
 				});
@@ -1018,7 +1018,7 @@ export class PlatformAdminService {
 				signals.push({
 					code: "usage-over-limit",
 					severity: "critical",
-					message: `${field} vượt giới hạn gói ${tenant.packageTier} (${value}/${limit})`,
+					message: `${field} exceeds the package limit for ${tenant.packageTier} (${value}/${limit})`,
 					metric: field,
 					value,
 					limit,
@@ -1029,7 +1029,7 @@ export class PlatformAdminService {
 				signals.push({
 					code: "usage-near-limit",
 					severity: "warning",
-					message: `${field} sắp chạm giới hạn gói ${tenant.packageTier} (${value}/${limit})`,
+					message: `${field} is close to the package limit for ${tenant.packageTier} (${value}/${limit})`,
 					metric: field,
 					value,
 					limit,
@@ -1111,7 +1111,7 @@ export class PlatformAdminService {
 				status: "awaiting-consent",
 				provider: null,
 				joinUrl: null,
-				note: "Chờ khách hàng đồng ý trước khi mở phiên xem màn hình",
+				note: "Waiting for customer consent before opening the screen-viewing session",
 			},
 			events: [
 				{
@@ -1196,7 +1196,7 @@ export class PlatformAdminService {
 				status: "provider-not-configured",
 				provider: null,
 				joinUrl: null,
-				note: "Khách đã đồng ý nhưng chưa có nhà cung cấp phiên xem màn hình thật được cấu hình (seam chờ đối tác)",
+				note: "The customer consented but no real screen-viewing provider is configured (partner seam)",
 			},
 			events: [
 				...session.events,
@@ -1328,7 +1328,7 @@ export class PlatformAdminService {
 					at: now,
 					actorId,
 					action: "support.start-attempted-provider-not-configured",
-					note: "Đã có đồng ý của khách; chờ nhà cung cấp phiên xem màn hình thật",
+					note: "Customer consent obtained; waiting for a real screen-viewing provider",
 				},
 			],
 			updatedAt: now,
@@ -1412,7 +1412,7 @@ export class PlatformAdminService {
 				status: "closed",
 				provider: null,
 				joinUrl: null,
-				note: "Yêu cầu hỗ trợ đã hết hạn chờ đồng ý",
+				note: "The support request expired while waiting for consent",
 			},
 			events: [
 				...session.events,
@@ -1453,7 +1453,7 @@ export class PlatformAdminService {
 				status: "closed",
 				provider: null,
 				joinUrl: null,
-				note: "Phiên hỗ trợ đã đóng",
+				note: "The support session is closed",
 			},
 			events: [
 				...session.events,

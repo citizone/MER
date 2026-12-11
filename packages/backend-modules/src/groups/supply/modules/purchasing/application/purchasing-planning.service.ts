@@ -359,7 +359,7 @@ export class PurchasingPlanningService {
 			});
 		const forecast = input.forecast ?? [];
 		if (!Array.isArray(forecast))
-			validator.add("forecast", "INVALID", "forecast phải là một danh sách");
+			validator.add("forecast", "INVALID", "forecast must be a list");
 		forecast.forEach((line, index) => {
 			validator.check(() =>
 				assertNumber(line?.dailyDemand, `forecast[${index}].dailyDemand`, {
@@ -370,7 +370,7 @@ export class PurchasingPlanningService {
 				validator.add(
 					`forecast[${index}].warehouseId`,
 					"REQUIRED",
-					`forecast[${index}].warehouseId là bắt buộc khi không có warehouseId chung`,
+					`forecast[${index}].warehouseId is required when does not have warehouseId chung`,
 				);
 			if (line?.leadTimeDays !== undefined)
 				validator.check(() =>

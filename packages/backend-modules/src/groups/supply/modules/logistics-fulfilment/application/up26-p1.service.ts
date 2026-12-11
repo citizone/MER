@@ -80,7 +80,7 @@ export class LogisticsUp26Service {
 		if (!Array.isArray(input.shipmentIds) || input.shipmentIds.length === 0)
 			throw new ApiError(
 				"SHIPMENTS_REQUIRED",
-				"Cần ít nhất một vận đơn để đẩy và in nhãn",
+				"Required: at least one shipment to push and print labels for",
 				400,
 			);
 		const shipmentIds = input.shipmentIds.map((id) =>
@@ -176,8 +176,8 @@ export class LogisticsUp26Service {
 					channel: input.channel?.trim() || "sms",
 					message:
 						risk.level === "late"
-							? `Đơn ${risk.number} giao chậm hơn dự kiến, shop đang kiểm tra với đơn vị vận chuyển và sẽ cập nhật sớm.`
-							: `Đơn ${risk.number} sắp đến hạn giao dự kiến, shop đang theo dõi sát tiến trình.`,
+							? `Order ${risk.number} giao chậm hơn dự kiến, shop đang kiểm tra với đơn vị vận chuyển và sẽ cập nhật sớm.`
+							: `Order ${risk.number} sắp đến hạn giao dự kiến, shop đang theo dõi sát tiến trình.`,
 					status: "awaiting-messaging-provider",
 					createdAt: Date.now(),
 				};
@@ -214,11 +214,11 @@ export class LogisticsUp26Service {
 		if (!notice)
 			throw new ApiError(
 				"NOTICE_NOT_FOUND",
-				"Không tìm thấy thông báo",
+				"Not found: notice",
 				404,
 			);
 		if (notice.status !== "awaiting-messaging-provider")
-			throw new ApiError("NOTICE_FINISHED", "Thông báo đã xử lý", 409);
+			throw new ApiError("NOTICE_FINISHED", "This notice has already been processed", 409);
 		notice.status = input.sent ? "sent" : "failed";
 		notice.sentAt = input.sent ? Date.now() : undefined;
 		this.store.up26Update(tenantId, "customer-notices", notice);

@@ -935,7 +935,7 @@ export class AdvancedWarehouseService {
 
 	// ── WMS-UP26-P1 ────────────────────────────────────────────────────
 
-	/** Lấy hàng theo đợt: gộp pick task chờ, đường đi sắp theo mã vị trí. */
+	/** Wave picking: group pending pick tasks, route sorted by location code. */
 	createPickWave(
 		tenantId: string,
 		input: { warehouseId: string; taskIds?: string[] },
@@ -952,7 +952,7 @@ export class AdvancedWarehouseService {
 		if (!tasks.length)
 			throw new ApiError(
 				"NO_PENDING_PICK_TASKS",
-				"Không có pick task đang chờ",
+				"There is no pending pick task",
 				409,
 			);
 		const bins = new Map(
@@ -998,7 +998,7 @@ export class AdvancedWarehouseService {
 		return wave;
 	}
 
-	/** Quét mã (SKU hoặc mã vị trí) xác nhận từng điểm dừng; đủ thì chốt đợt. */
+	/** Scan codes (SKU or location code) to confirm each stop; complete the wave when done. */
 	scanPickWave(
 		tenantId: string,
 		waveId: string,
@@ -1025,7 +1025,7 @@ export class AdvancedWarehouseService {
 		if (!stop)
 			throw new ApiError(
 				"SCAN_MISMATCH",
-				`Mã quét ${code} không khớp điểm dừng nào còn lại`,
+				`Scanned code ${code} does not match any remaining stop`,
 				409,
 			);
 		stop.picked = true;
@@ -1038,7 +1038,7 @@ export class AdvancedWarehouseService {
 		return wave;
 	}
 
-	/** Ưu tiên xuất lô sắp hết hạn (FEFO) + gợi ý % khuyến mại theo ngày còn lại. */
+	/** Prioritize soon-to-expire lots (FEFO) + suggest promotion % by days left. */
 	fefoPromotionSuggestions(
 		tenantId: string,
 		input: { warehouseId: string; withinDays?: number; at?: number },
@@ -1084,8 +1084,8 @@ export class AdvancedWarehouseService {
 	}
 
 	/**
-	 * Kiểm kê luân phiên theo vị trí: chọn các bin lâu chưa kiểm nhất,
-	 * tạo phiên kiểm chỉ gồm SKU tại đó — không khoá bán hàng.
+	 * Cycle counting by location: pick the bins not counted for longest,
+	 * create a count session with only the SKUs there — sales are not locked.
 	 */
 	createCycleCountByLocation(
 		tenantId: string,
@@ -1096,7 +1096,7 @@ export class AdvancedWarehouseService {
 			.listBins(tenantId)
 			.filter((b) => b.warehouseId === input.warehouseId);
 		if (!bins.length)
-			throw new ApiError("NO_BINS", "Kho chưa có vị trí (bin)", 409);
+			throw new ApiError("NO_BINS", "Warehouse has no bin locations", 409);
 		const lastCounted = new Map<string, number>();
 		for (const session of this.store.listCountSessions(tenantId))
 			for (const line of session.lines)
@@ -1137,7 +1137,7 @@ export class AdvancedWarehouseService {
 		if (!skus.length)
 			throw new ApiError(
 				"NO_ASSIGNMENTS",
-				"Các vị trí chọn chưa gán SKU",
+				"The selected locations have no SKU assigned",
 				409,
 			);
 		const session = this.createCountSession(

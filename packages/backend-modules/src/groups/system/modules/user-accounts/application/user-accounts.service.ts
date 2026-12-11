@@ -6,6 +6,7 @@ import {
 	assertString,
 	paginate,
 	parsePageQuery,
+	matchesSearch,
 } from "@mer/backend-platform";
 import type { AuditStore, PaginatedResult } from "@mer/backend-platform";
 import {
@@ -1489,8 +1490,7 @@ export class UserAccountsService {
 			throw new ApiError("VALIDATION_ERROR", "q must be a string", 400);
 		}
 		const query = parsePageQuery(pageInput ?? {});
-		const needle = filter?.q?.trim().toLowerCase() ?? "";
-		if (needle.length > 200) {
+		if ((filter?.q?.trim().length ?? 0) > 200) {
 			throw new ApiError(
 				"VALIDATION_ERROR",
 				"q must be at most 200 characters",
@@ -1511,9 +1511,7 @@ export class UserAccountsService {
 			)
 			.filter(
 				({ account }) =>
-					!needle ||
-					account.email.toLowerCase().includes(needle) ||
-					account.displayName.toLowerCase().includes(needle),
+					matchesSearch(filter?.q, account.email, account.displayName),
 			)
 			// Admin lists are newest-first; insertion order breaks
 			// same-millisecond ties deterministically.
@@ -1592,7 +1590,7 @@ export class UserAccountsService {
 				if (field === "locale" && value.trim() !== "vi" && value.trim() !== "en") {
 					throw new ApiError(
 						"VALIDATION_ERROR",
-						"Ngôn ngữ chỉ hỗ trợ tiếng Việt (vi) và English (en)",
+						"Only Vietnamese (vi) and English (en) are supported",
 						400,
 					);
 				}
@@ -1654,7 +1652,7 @@ export class UserAccountsService {
 		if (!actor) {
 			throw new ApiError(
 				"SELF_PROFILE_ACTOR_REQUIRED",
-				"Phiên đăng nhập chưa gắn tài khoản, vui lòng đăng nhập lại",
+				"The session is not bound to an account; please sign in again",
 				401,
 			);
 		}
@@ -1684,7 +1682,7 @@ export class UserAccountsService {
 		) {
 			throw new ApiError(
 				"VALIDATION_ERROR",
-				"Ngôn ngữ chỉ hỗ trợ tiếng Việt (vi) và English (en)",
+				"Only Vietnamese (vi) and English (en) are supported",
 				400,
 			);
 		}

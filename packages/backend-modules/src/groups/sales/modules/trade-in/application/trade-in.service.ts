@@ -5,6 +5,7 @@ import {
 	createCorrelationId,
 	paginate,
 	parsePageQuery,
+	matchesSearch,
 } from "@mer/backend-platform";
 import type { AuditStore, PaginatedResult } from "@mer/backend-platform";
 import { OutboxStore } from "@mer/backend-platform/src/events/outbox";
@@ -261,12 +262,9 @@ export class TradeInService {
 		tenantId: string,
 		targetModel: string,
 	): TradeInSubsidyRule | undefined {
-		const needle = targetModel.toLowerCase();
 		return this.store
 			.listSubsidyRules(tenantId)
-			.filter((rule) =>
-				needle.includes(rule.targetModelPattern.toLowerCase()),
-			)
+			.filter((rule) => matchesSearch(rule.targetModelPattern, targetModel))
 			.sort(
 				(a, b) =>
 					b.targetModelPattern.length - a.targetModelPattern.length,

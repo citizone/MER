@@ -136,7 +136,7 @@ export class HeadlessApiService {
 				validator.add(
 					"scopes",
 					"REQUIRED",
-					`scopes phải là mảng không rỗng, gồm các giá trị: ${HEADLESS_SCOPES.join(", ")}`,
+					`scopes must be a non-empty array, containing the values: ${HEADLESS_SCOPES.join(", ")}`,
 				);
 			} else {
 				const invalid = input.scopes.filter(
@@ -148,7 +148,7 @@ export class HeadlessApiService {
 					validator.add(
 						"scopes",
 						"INVALID_ENUM",
-						`scopes chỉ gồm: ${HEADLESS_SCOPES.join(", ")}`,
+						`scopes may only contain: ${HEADLESS_SCOPES.join(", ")}`,
 					);
 				} else {
 					scopes = [...new Set(input.scopes as HeadlessScope[])];
@@ -192,7 +192,7 @@ export class HeadlessApiService {
 		if (!record || record.tenantId !== tenant) {
 			throw new ApiError(
 				"API_KEY_NOT_FOUND",
-				"API key không tồn tại",
+				"API key does not exist",
 				404,
 				{ keyId },
 			);
@@ -241,7 +241,7 @@ export class HeadlessApiService {
 		if (item === null || item === undefined) {
 			throw new ApiError(
 				"CONTENT_NOT_FOUND",
-				`Không có nội dung đã xuất bản ${type}/${entrySlug}`,
+				`No published content exists for ${type}/${entrySlug}`,
 				404,
 				{ typeCode: type, slug: entrySlug },
 			);
@@ -258,7 +258,7 @@ export class HeadlessApiService {
 		if (!this.deps.sites) throw this.notWired("sites");
 		const site = this.deps.sites.getSite(record.tenantId, record.siteId);
 		if (site === null || site === undefined) {
-			throw new ApiError("SITE_NOT_FOUND", "Site không tồn tại", 404, {
+			throw new ApiError("SITE_NOT_FOUND", "Site does not exist", 404, {
 				siteId: record.siteId,
 			});
 		}
@@ -278,7 +278,7 @@ export class HeadlessApiService {
 		if (!rawKey || rawKey.trim().length === 0) {
 			throw new ApiError(
 				"API_KEY_REQUIRED",
-				"Thiếu header x-api-key",
+				"Missing header x-api-key",
 				401,
 			);
 		}
@@ -291,12 +291,12 @@ export class HeadlessApiService {
 				Buffer.from(presentedHash, "hex"),
 			)
 		) {
-			throw new ApiError("API_KEY_INVALID", "API key không hợp lệ", 401);
+			throw new ApiError("API_KEY_INVALID", "API key is invalid", 401);
 		}
 		if (record.revokedAt !== undefined) {
 			throw new ApiError(
 				"API_KEY_REVOKED",
-				"API key đã bị thu hồi",
+				"API key has been revoked",
 				401,
 				{ keyId: record.id },
 			);
@@ -304,7 +304,7 @@ export class HeadlessApiService {
 		if (record.siteId !== site) {
 			throw new ApiError(
 				"API_KEY_SITE_MISMATCH",
-				"API key không thuộc site này",
+				"API key does not belong to this site",
 				403,
 				{ keyId: record.id },
 			);
@@ -312,7 +312,7 @@ export class HeadlessApiService {
 		if (!record.scopes.includes(requiredScope)) {
 			throw new ApiError(
 				"API_KEY_SCOPE_DENIED",
-				`API key thiếu scope ${requiredScope}`,
+				`API key is missing scope ${requiredScope}`,
 				403,
 				{ keyId: record.id, requiredScope, scopes: record.scopes },
 			);
@@ -338,7 +338,7 @@ export class HeadlessApiService {
 			);
 			throw new ApiError(
 				"RATE_LIMITED",
-				`Vượt giới hạn ${record.rateLimitPerMinute} request/phút của API key`,
+				`Rate limit exceeded: ${record.rateLimitPerMinute} requests/minute for the API key`,
 				429,
 				{
 					keyId: record.id,
@@ -353,7 +353,7 @@ export class HeadlessApiService {
 	private notWired(port: string): ApiError {
 		return new ApiError(
 			"HEADLESS_NOT_WIRED",
-			`Headless API chưa được nối với module ${port}`,
+			`Headless API is not connected to module ${port}`,
 			503,
 			{ port },
 		);

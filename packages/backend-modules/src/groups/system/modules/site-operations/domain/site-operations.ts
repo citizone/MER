@@ -32,14 +32,14 @@ export interface HandoverChecklistItem {
  * labels are what the operator sees in admin.
  */
 export const HANDOVER_CHECKLIST: readonly { key: string; label: string }[] = [
-	{ key: "domain-tro-ve-he-thong", label: "Domain đã trỏ về hệ thống" },
-	{ key: "ssl", label: "SSL đã cấp và hoạt động" },
-	{ key: "tai-khoan-admin-khach", label: "Tài khoản admin khách đã bàn giao" },
-	{ key: "noi-dung-mau-da-ra-soat", label: "Nội dung mẫu đã rà soát/thay thế" },
-	{ key: "theme-theo-figma", label: "Theme/giao diện khớp Figma đã duyệt" },
-	{ key: "api-key-frontend", label: "API key frontend đã cấp cho site" },
-	{ key: "sao-luu-dau-tien", label: "Sao lưu đầu tiên đã chạy" },
-	{ key: "dao-tao-khach", label: "Đã đào tạo khách vận hành" },
+	{ key: "domain-tro-ve-he-thong", label: "Domain points to the system" },
+	{ key: "ssl", label: "SSL issued and active" },
+	{ key: "tai-khoan-admin-khach", label: "Customer admin account handed over" },
+	{ key: "noi-dung-mau-da-ra-soat", label: "Sample content reviewed/replaced" },
+	{ key: "theme-theo-figma", label: "Theme/interface matches the approved Figma" },
+	{ key: "api-key-frontend", label: "Frontend API key issued for the site" },
+	{ key: "sao-luu-dau-tien", label: "First backup has run" },
+	{ key: "dao-tao-khach", label: "Customer trained on operations" },
 ];
 
 export function freshChecklist(): HandoverChecklistItem[] {

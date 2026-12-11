@@ -205,13 +205,13 @@ export class AutomationApiService {
 		try {
 			parsedUrl = new URL(url);
 		} catch {
-			throw new ApiError("WEBHOOK_URL_INVALID", "Webhook URL không hợp lệ", 400, {
-				fields: [{ field: "url", code: "INVALID_URL", message: "url phải là URL http/https" }],
+			throw new ApiError("WEBHOOK_URL_INVALID", "Webhook URL is invalid", 400, {
+				fields: [{ field: "url", code: "INVALID_URL", message: "url must be an http/https URL" }],
 			});
 		}
 		if (parsedUrl.protocol !== "http:" && parsedUrl.protocol !== "https:") {
-			throw new ApiError("WEBHOOK_URL_INVALID", "Webhook URL phải dùng http/https", 400, {
-				fields: [{ field: "url", code: "INVALID_URL", message: "url phải là URL http/https" }],
+			throw new ApiError("WEBHOOK_URL_INVALID", "Webhook URL must use http/https", 400, {
+				fields: [{ field: "url", code: "INVALID_URL", message: "url must be an http/https URL" }],
 			});
 		}
 		if (!Array.isArray(input?.eventTypes) || input.eventTypes.length === 0) {
@@ -474,8 +474,8 @@ export class AutomationApiService {
 			throw new ApiError("UNKNOWN_EVENT_TYPE", `Unknown domain event type: ${type}`, 400, { type });
 		}
 		if (!event.payload || typeof event.payload !== "object" || Array.isArray(event.payload)) {
-			throw new ApiError("VALIDATION_FAILED", "payload phải là object", 400, {
-				fields: [{ field: "payload", code: "INVALID_OBJECT", message: "payload phải là object" }],
+			throw new ApiError("VALIDATION_FAILED", "payload must be an object", 400, {
+				fields: [{ field: "payload", code: "INVALID_OBJECT", message: "payload must be an object" }],
 			});
 		}
 		const deliveries: WebhookDelivery[] = [];

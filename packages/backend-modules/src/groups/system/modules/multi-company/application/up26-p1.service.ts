@@ -198,7 +198,7 @@ export class MultiCompanyUp26Service {
 		if (!grant)
 			throw new ApiError(
 				"GRANT_NOT_FOUND",
-				"Không tìm thấy quyền truy cập",
+				"Not found: access permission",
 				404,
 			);
 		grant.status = "revoked";

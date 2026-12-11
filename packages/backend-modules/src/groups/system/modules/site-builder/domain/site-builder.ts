@@ -118,11 +118,11 @@ export const FIGMA_COMPONENT_MAP = [
 
 /** Acceptance checklist for a Figma-built frontend (SITE-05). */
 export const FIGMA_ACCEPTANCE_CHECKLIST: readonly string[] = [
-	"Giao diện khớp Figma ở cả 3 breakpoint mobile/tablet/desktop",
-	"Màu, font, bo góc, khoảng cách lấy từ CSS variables --mer-* của theme, không hard-code",
-	"Logo và tên ứng dụng lấy từ branding của site",
-	"Dữ liệu hiển thị lấy từ API của MER (seed thật), không mock ở frontend",
-	"Trạng thái rỗng, đang tải và lỗi đều có giao diện",
-	"SEO cơ bản: title, meta description, slug và dữ liệu cấu trúc theo trang",
-	"Tốc độ: ảnh có kích thước phù hợp, không chặn hiển thị nội dung chính",
+	"The interface matches Figma at all 3 breakpoints: mobile/tablet/desktop",
+	"Colors, fonts, corner radius and spacing come from the theme --mer-* CSS variables, not hard-coded",
+	"Logo and app name come from the site branding",
+	"Displayed data comes from the MER API (real seed), no frontend mocks",
+	"Empty, loading and error states all have UI",
+	"Basic SEO: title, meta description, slug and structured data per page",
+	"Performance: images are properly sized and do not block main content rendering",
 ];

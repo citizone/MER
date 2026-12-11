@@ -7,6 +7,7 @@ import {
 	createCorrelationId,
 	paginate,
 	parsePageQuery,
+	matchesSearch,
 } from "@mer/backend-platform";
 import type { AuditStore, PaginatedResult } from "@mer/backend-platform";
 import { OutboxStore } from "@mer/backend-platform/src/events/outbox";
@@ -232,7 +233,6 @@ export class PurchasingService {
 		pageInput?: { page?: unknown; pageSize?: unknown },
 	): PaginatedResult<Supplier> {
 		const query = parsePageQuery(pageInput ?? {});
-		const search = filter.search?.trim().toLowerCase();
 		const matched = this.store
 			.listSuppliers(tenantId)
 			.filter((supplier) => {
@@ -241,11 +241,15 @@ export class PurchasingService {
 					supplier.active !== filter.active
 				)
 					return false;
-				if (search !== undefined && search.length > 0) {
-					const haystack =
-						`${supplier.code} ${supplier.name} ${supplier.taxCode ?? ""}`.toLowerCase();
-					if (!haystack.includes(search)) return false;
-				}
+				if (
+					!matchesSearch(
+						filter.search,
+						supplier.code,
+						supplier.name,
+						supplier.taxCode,
+					)
+				)
+					return false;
 				return true;
 			})
 			.sort((a, b) => b.createdAt - a.createdAt);

@@ -5,6 +5,7 @@ import {
 	createCorrelationId,
 	paginate,
 	parsePageQuery,
+	matchesSearch,
 } from "@mer/backend-platform";
 import type { AuditStore, PaginatedResult } from "@mer/backend-platform";
 import { OutboxStore } from "@mer/backend-platform/src/events/outbox";
@@ -1055,11 +1056,9 @@ export class SocialLiveCommerceService {
 		options: CallOptions = {},
 	): ChatbotEvaluation {
 		const flow = this.getChatbotFlow(tenantId, flowId);
-		const text = assertNonEmptyString(input.text, "text").toLowerCase();
+		const text = assertNonEmptyString(input.text, "text");
 		const block = flow.blocks.find((candidate) =>
-			candidate.keywords.some((keyword) =>
-				text.includes(keyword.trim().toLowerCase()),
-			),
+			candidate.keywords.some((keyword) => matchesSearch(keyword, text)),
 		);
 		const conversation = input.conversationId
 			? this.getConversation(tenantId, input.conversationId)
@@ -1413,13 +1412,11 @@ export class SocialLiveCommerceService {
 		sourceMessageId: string,
 		options: CallOptions,
 	): DraftOrder | undefined {
-		const text = rawText.toLowerCase();
 		const rule = this.store
 			.listCommentRules(tenantId, sessionId)
 			.find(
 				(candidate) =>
-					candidate.active &&
-					text.includes(candidate.pattern.trim().toLowerCase()),
+					candidate.active && matchesSearch(candidate.pattern, rawText),
 			);
 		if (!rule) return undefined;
 		return this.createDraftOrder(

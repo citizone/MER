@@ -53,48 +53,48 @@ export const INDUSTRY_ROLE_TEMPLATES: readonly IndustryRoleTemplate[] = [
 	{
 		id: "retail-store-manager",
 		industry: "retail",
-		name: "Quản lý cửa hàng bán lẻ",
-		description: "POS, tồn kho, khách hàng và nhân sự ca",
+		name: "Retail store manager",
+		description: "POS, inventory, customers and shift staff",
 		roles: ["staff"],
 		jobRoles: ["store-manager", "cashier"],
 	},
 	{
 		id: "retail-cashier",
 		industry: "retail",
-		name: "Thu ngân bán lẻ",
-		description: "Bán hàng tại quầy và tra cứu khách",
+		name: "Retail cashier",
+		description: "Counter sales and customer lookup",
 		roles: ["staff"],
 		jobRoles: ["cashier"],
 	},
 	{
 		id: "fnb-cashier",
 		industry: "fnb",
-		name: "Thu ngân F&B",
-		description: "Order tại quầy, thanh toán và khách quen",
+		name: "F&B cashier",
+		description: "Counter orders, payments and regular customers",
 		roles: ["staff"],
 		jobRoles: ["cashier", "salesperson"],
 	},
 	{
 		id: "spa-technician",
 		industry: "spa",
-		name: "Kỹ thuật viên spa",
-		description: "Lịch hẹn, bảo hành/liệu trình và tra cứu dịch vụ",
+		name: "Spa technician",
+		description: "Appointments, warranty/treatment packages and service lookup",
 		roles: ["staff"],
 		jobRoles: ["technician"],
 	},
 	{
 		id: "warehouse-keeper",
 		industry: "warehouse",
-		name: "Thủ kho",
-		description: "Tồn kho, nhập hàng và kiểm kê",
+		name: "Storekeeper",
+		description: "Inventory, goods receipt and stock counts",
 		roles: ["staff"],
 		jobRoles: ["warehouse"],
 	},
 	{
 		id: "accountant",
 		industry: "finance",
-		name: "Kế toán",
-		description: "Sổ sách, công nợ và đối soát",
+		name: "Accountant",
+		description: "Books, receivables/payables and reconciliation",
 		roles: ["staff"],
 		jobRoles: ["accountant"],
 	},
@@ -155,7 +155,7 @@ function stringList(value: unknown, field: string): string[] {
 	) {
 		throw new ApiError(
 			"VALIDATION_FAILED",
-			`${field} phải là mảng chuỗi`,
+			`${field} must be an array of strings`,
 			400,
 		);
 	}
@@ -244,7 +244,7 @@ export class Up26AccountsService {
 		if (!template) {
 			throw new ApiError(
 				"ROLE_TEMPLATE_NOT_FOUND",
-				"Không tìm thấy mẫu vai trò",
+				"Role template not found",
 				404,
 			);
 		}
@@ -285,7 +285,7 @@ export class Up26AccountsService {
 			if (!template) {
 				throw new ApiError(
 					"ROLE_TEMPLATE_NOT_FOUND",
-					"Không tìm thấy mẫu vai trò",
+					"Role template not found",
 					404,
 				);
 			}
@@ -295,23 +295,23 @@ export class Up26AccountsService {
 		if (!Array.isArray(roles) || !Array.isArray(jobRoles)) {
 			throw new ApiError(
 				"VALIDATION_FAILED",
-				"roles/jobRoles phải là mảng",
+				"roles/jobRoles must be an array",
 				400,
 			);
 		}
 		for (const role of roles) {
 			if (!(["owner", "admin", "staff", "customer"] as string[]).includes(role)) {
-				throw new ApiError("INVALID_ROLE", `Vai trò không hợp lệ: ${role}`, 400);
+				throw new ApiError("INVALID_ROLE", `Invalid role: ${role}`, 400);
 			}
 		}
 		if (input?.checks !== undefined && !Array.isArray(input.checks)) {
-			throw new ApiError("VALIDATION_FAILED", "checks phải là mảng", 400);
+			throw new ApiError("VALIDATION_FAILED", "checks must be an array", 400);
 		}
 		for (const check of input?.checks ?? []) {
 			if (!check || typeof check.permission !== "string" || !check.permission) {
 				throw new ApiError(
 					"VALIDATION_FAILED",
-					"checks[].permission là bắt buộc",
+					"checks[].permission is required",
 					400,
 				);
 			}
@@ -320,7 +320,7 @@ export class Up26AccountsService {
 			if (!(JOB_ROLE_NAMES as readonly string[]).includes(jobRole)) {
 				throw new ApiError(
 					"INVALID_JOB_ROLE",
-					`Vai trò không hợp lệ: ${jobRole}`,
+					`Invalid role: ${jobRole}`,
 					400,
 				);
 			}
@@ -334,7 +334,7 @@ export class Up26AccountsService {
 		const checks = (input?.checks ?? []).map((check) => {
 			const reasons: string[] = [];
 			if (!permissions.includes(check.permission)) {
-				reasons.push(`Thiếu quyền ${check.permission}`);
+				reasons.push(`Missing permissions ${check.permission}`);
 			}
 			if (
 				check.branchId &&
@@ -342,7 +342,7 @@ export class Up26AccountsService {
 				!scope.branchIds.includes(check.branchId)
 			) {
 				reasons.push(
-					`Chi nhánh ${check.branchId} ngoài phạm vi phụ trách`,
+					`Branch ${check.branchId} is outside the assigned scope`,
 				);
 			}
 			if (
@@ -350,7 +350,7 @@ export class Up26AccountsService {
 				scope.channelIds.length > 0 &&
 				!scope.channelIds.includes(check.channelId)
 			) {
-				reasons.push(`Kênh ${check.channelId} ngoài phạm vi phụ trách`);
+				reasons.push(`Channel ${check.channelId} is outside the assigned scope`);
 			}
 			if (
 				check.recordId &&
@@ -358,7 +358,7 @@ export class Up26AccountsService {
 				!scope.recordIds.includes(check.recordId)
 			) {
 				reasons.push(
-					`Bản ghi ${check.recordId} không thuộc dữ liệu phụ trách`,
+					`Record ${check.recordId} does not belong to the assigned data`,
 				);
 			}
 			return { ...check, allowed: reasons.length === 0, reasons };
@@ -440,7 +440,7 @@ export class Up26AccountsService {
 		) {
 			throw new ApiError(
 				"OTP_INVALID",
-				"Mã OTP không hợp lệ, đã hết hạn hoặc quá số lần thử",
+				"The OTP code is invalid, expired, or has exceeded the attempt limit",
 				400,
 			);
 		}
@@ -448,7 +448,7 @@ export class Up26AccountsService {
 		if (
 			challenge.codeHash !== hash(`${accountId}:${purpose}:${code ?? ""}`)
 		) {
-			throw new ApiError("OTP_INVALID", "Mã OTP không đúng", 400);
+			throw new ApiError("OTP_INVALID", "The OTP code is incorrect", 400);
 		}
 		challenge.consumedAt = Date.now();
 		return challenge;
@@ -472,7 +472,7 @@ export class Up26AccountsService {
 		validator.throwIfInvalid();
 		const account = this.store.findAccountByEmail(tenantId, email);
 		if (!account || account.status !== "active") {
-			throw new ApiError("OTP_INVALID", "Mã OTP không hợp lệ", 400);
+			throw new ApiError("OTP_INVALID", "OTP code is invalid", 400);
 		}
 		this.consumeOtp(tenantId, account.id, "login", input?.code);
 		// Bridge into api_sessions: an OTP login must yield a token the
@@ -513,7 +513,7 @@ export class Up26AccountsService {
 		);
 		const revoked = await this.accounts.closeAllSessions(tenantId, accountId);
 		const session = await this.accounts.openSession(tenantId, accountId, {
-			deviceLabel: challenge.newDeviceLabel ?? "Thiết bị mới",
+			deviceLabel: challenge.newDeviceLabel ?? "New device",
 			trustedDevice: true,
 		});
 		return { revokedSessions: revoked, session };
@@ -563,7 +563,7 @@ export class Up26AccountsService {
 		if (!challenge || challenge.expiresAt < Date.now()) {
 			throw new ApiError(
 				"PASSKEY_CHALLENGE_INVALID",
-				"Challenge passkey không hợp lệ hoặc đã hết hạn",
+				"The passkey challenge is invalid or has expired",
 				400,
 			);
 		}
@@ -580,7 +580,7 @@ export class Up26AccountsService {
 		) {
 			throw new ApiError(
 				"PASSKEY_CREDENTIAL_TAKEN",
-				"Passkey này đã được đăng ký",
+				"This passkey has already been registered",
 				409,
 			);
 		}

@@ -63,7 +63,7 @@ function parseModules(body: ResolveBody | undefined): string[] {
 	if (!Array.isArray(raw) || raw.length === 0) {
 		throw new ApiError(
 			"VALIDATION_FAILED",
-			"modules là bắt buộc và phải là mảng không rỗng",
+			"modules is required and must be a non-empty array",
 			400,
 			{
 				fields: [
@@ -71,7 +71,7 @@ function parseModules(body: ResolveBody | undefined): string[] {
 						field: "modules",
 						code: "REQUIRED",
 						message:
-							"modules là bắt buộc và phải là mảng không rỗng",
+							"modules is required and must be a non-empty array",
 					},
 				],
 			},
@@ -84,14 +84,14 @@ function parseModules(body: ResolveBody | undefined): string[] {
 					{
 						field: `modules[${index}]`,
 						code: "INVALID_TYPE",
-						message: `modules[${index}] phải là chuỗi mã module`,
+						message: `modules[${index}] must be a module code string`,
 					},
 				],
 	);
 	if (fields.length > 0) {
 		throw new ApiError(
 			"VALIDATION_FAILED",
-			"Dữ liệu nhập không hợp lệ",
+			"The input data is invalid",
 			400,
 			{ fields },
 		);
@@ -109,14 +109,14 @@ function parsePackageTier(
 	) {
 		throw new ApiError(
 			"VALIDATION_FAILED",
-			`packageTier phải là một trong: ${PACKAGE_TIERS.join(", ")}`,
+			`packageTier must be one of: ${PACKAGE_TIERS.join(", ")}`,
 			400,
 			{
 				fields: [
 					{
 						field: "packageTier",
 						code: "INVALID_ENUM",
-						message: `packageTier phải là một trong: ${PACKAGE_TIERS.join(", ")}`,
+						message: `packageTier must be one of: ${PACKAGE_TIERS.join(", ")}`,
 					},
 				],
 			},
@@ -137,14 +137,14 @@ function parseStepNames(
 	) {
 		throw new ApiError(
 			"VALIDATION_FAILED",
-			`${field} phải là mảng tên bước không rỗng`,
+			`${field} must be a non-empty array of step names`,
 			400,
 			{
 				fields: [
 					{
 						field,
 						code: "INVALID_TYPE",
-						message: `${field} phải là mảng tên bước không rỗng`,
+						message: `${field} must be a non-empty array of step names`,
 					},
 				],
 			},
@@ -365,14 +365,14 @@ export class PlatformCoreController {
 		) {
 			throw new ApiError(
 				"VALIDATION_FAILED",
-				"enabledForTenant phải là true/false",
+				"enabledForTenant must be true/false",
 				400,
 				{
 					fields: [
 						{
 							field: "enabledForTenant",
 							code: "INVALID_TYPE",
-							message: "enabledForTenant phải là true/false",
+							message: "enabledForTenant must be true/false",
 						},
 					],
 				},

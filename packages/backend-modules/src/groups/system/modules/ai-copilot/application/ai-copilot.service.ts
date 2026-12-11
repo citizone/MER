@@ -177,19 +177,19 @@ export function parseSalesOrderDraftContext(
 		validator.add(
 			"context.lines",
 			"REQUIRED",
-			"context.lines phải là mảng có ít nhất 1 dòng hàng",
+			"context.lines must be an array with at least 1 line item",
 		);
 	} else if (context.lines.length > 100) {
 		validator.add(
 			"context.lines",
 			"TOO_MANY",
-			"context.lines tối đa 100 dòng hàng",
+			"context.lines at most 100 line items",
 		);
 	} else {
 		context.lines.forEach((raw, index) => {
 			const field = `context.lines[${index}]`;
 			if (!raw || typeof raw !== "object" || Array.isArray(raw)) {
-				validator.add(field, "INVALID_LINE", `${field} phải là object`);
+				validator.add(field, "INVALID_LINE", `${field} must be an object`);
 				return;
 			}
 			const line = raw as Record<string, unknown>;
@@ -231,7 +231,7 @@ export function parseSalesOrderDraftContext(
 				validator.add(
 					`${field}.discountAmount`,
 					"TOO_LARGE",
-					`${field}.discountAmount không được vượt quá thành tiền của dòng`,
+					`${field}.discountAmount must not exceed the line amount`,
 				);
 			}
 			lines.push({
@@ -753,7 +753,7 @@ export class AiCopilotService {
 						b.available <= b.lowStockThreshold,
 				).length,
 			};
-			const answer = `Hiện có ${figures.skuCount} dòng tồn theo kho/SKU, tổng tồn khả dụng ${figures.totalAvailable} đơn vị, ${figures.lowStockCount} dòng đang ở hoặc dưới ngưỡng tồn thấp.`;
+			const answer = `There are ${figures.skuCount} stock lines by warehouse/SKU, total available stock ${figures.totalAvailable} units, ${figures.lowStockCount} lines at or below the low-stock threshold.`;
 			this.log(tenantId, "ask", scope, callOptions, { question });
 			return {
 				question,
@@ -766,7 +766,7 @@ export class AiCopilotService {
 		}
 		if (scope === "accounting") {
 			const answer =
-				"Số liệu công nợ phải thu do finance-receivables phụ trách; copilot chưa nối nguồn này nên không suy đoán con số. Hãy xem báo cáo tuổi nợ của module công nợ.";
+				"Receivables figures are owned by finance-receivables; the copilot is not connected to this source yet, so no figures are guessed. See the receivables aging report.";
 			this.log(tenantId, "ask", scope, callOptions, { question });
 			return {
 				question,
@@ -779,7 +779,7 @@ export class AiCopilotService {
 		}
 		if (scope === "payroll" || scope === "cost") {
 			const answer =
-				"Phạm vi đã được cấp quyền nhưng nguồn dữ liệu tương ứng chưa nối vào copilot trong triển khai này; không có con số nào được suy đoán.";
+				"The scope is granted but the corresponding data source is not connected to the copilot in this deployment; no figures are guessed.";
 			this.log(tenantId, "ask", scope, callOptions, { question });
 			return { question, answer, figures: {}, sources: [] };
 		}
@@ -795,7 +795,7 @@ export class AiCopilotService {
 			averageOrderValue:
 				orders.length === 0 ? 0 : Math.round(revenue / orders.length),
 		};
-		const answer = `Doanh thu ${periodDays} ngày gần nhất: ${revenue} VND từ ${orders.length} đơn POS (trung bình ${figures.averageOrderValue} VND/đơn).`;
+		const answer = `Doanh thu ${periodDays} last days: ${revenue} VND from ${orders.length} POS orders (average ${figures.averageOrderValue} VND/order).`;
 		this.log(tenantId, "ask", scope, callOptions, { question });
 		return {
 			question,
@@ -863,7 +863,7 @@ export class AiCopilotService {
 						1,
 						Math.min(deficit, Math.max(1, surplus)),
 					),
-					reason: `Kho ${balance.warehouseId} chỉ còn ${daysOfCover.toFixed(1)} ngày bán cho SKU ${balance.sku}, trong khi kho ${donor.warehouseId} dư trên 60 ngày bán — chuyển kho nhanh hơn đặt mua mới.`,
+					reason: `Kho ${balance.warehouseId} has only ${daysOfCover.toFixed(1)} days of stock for SKU ${balance.sku}, trong khi kho ${donor.warehouseId} has over 60 days of stock — transferring is faster than reordering.`,
 					key: `${today}:transfer:${balance.sku}:${balance.warehouseId}:${donor.warehouseId}`,
 				});
 			} else {
@@ -877,7 +877,7 @@ export class AiCopilotService {
 					daysOfCover,
 					leadTimeDays,
 					suggestedQuantity: deficit,
-					reason: `SKU ${balance.sku} tại kho ${balance.warehouseId} còn ${daysOfCover.toFixed(1)} ngày bán, thấp hơn thời gian giao ${leadTimeDays} ngày + 3 ngày an toàn.`,
+					reason: `SKU ${balance.sku} at warehouse ${balance.warehouseId} still has ${daysOfCover.toFixed(1)} days of stock, below the lead time of ${leadTimeDays} days + 3 safety days.`,
 					key: `${today}:purchase:${balance.sku}:${balance.warehouseId}:`,
 				});
 			}
@@ -911,10 +911,10 @@ export class AiCopilotService {
 		const horizonDays = input.horizonDays ?? 7;
 		const windowDays = input.windowDays ?? 28;
 		if (!Number.isInteger(horizonDays) || horizonDays < 1 || horizonDays > 90) {
-			validator.add("horizonDays", "OUT_OF_RANGE", "horizonDays phải là số nguyên 1..90");
+			validator.add("horizonDays", "OUT_OF_RANGE", "horizonDays must be an integer 1..90");
 		}
 		if (!Number.isInteger(windowDays) || windowDays < 7 || windowDays > 90) {
-			validator.add("windowDays", "OUT_OF_RANGE", "windowDays phải là số nguyên 7..90");
+			validator.add("windowDays", "OUT_OF_RANGE", "windowDays must be an integer 7..90");
 		}
 		validator.throwIfInvalid();
 		const todayStart = startOfUtcDay(Date.now());
@@ -1029,7 +1029,7 @@ export class AiCopilotService {
 					observedValue: observed,
 					baselineValue: Math.round(baseline),
 					deviationRatio: ratio,
-					detail: `Doanh thu ${yesterday} đạt ${observed} VND, chỉ bằng ${(ratio * 100).toFixed(0)}% mức trung bình 14 ngày trước đó (${Math.round(baseline)} VND).`,
+					detail: `Doanh thu ${yesterday} reached ${observed} VND, only ${(ratio * 100).toFixed(0)}% of the previous 14-day average (${Math.round(baseline)} VND).`,
 					key: `revenue-drop:revenue:${yesterday}`,
 				});
 			} else if (ratio >= 1.5) {
@@ -1039,7 +1039,7 @@ export class AiCopilotService {
 					observedValue: observed,
 					baselineValue: Math.round(baseline),
 					deviationRatio: ratio,
-					detail: `Doanh thu ${yesterday} đạt ${observed} VND, gấp ${ratio.toFixed(2)} lần mức trung bình 14 ngày trước đó (${Math.round(baseline)} VND).`,
+					detail: `Doanh thu ${yesterday} reached ${observed} VND, is ${ratio.toFixed(2)} times the previous 14-day average (${Math.round(baseline)} VND).`,
 					key: `revenue-spike:revenue:${yesterday}`,
 				});
 			}
@@ -1072,7 +1072,7 @@ export class AiCopilotService {
 					observedValue: 0,
 					baselineValue: Math.round((dailyBySku.get(sku) ?? 0) * 7),
 					deviationRatio: 0,
-					detail: `SKU ${sku} vẫn bán trong 7 ngày qua nhưng tồn khả dụng toàn hệ thống đã về 0.`,
+					detail: `SKU ${sku} still sold in the last 7 days but system-wide available stock is now 0.`,
 					key: `stock-out-risk:${sku}:${today}`,
 				});
 				continue;
@@ -1085,7 +1085,7 @@ export class AiCopilotService {
 					observedValue: available,
 					baselineValue: Math.round(dailySales * 90),
 					deviationRatio: available / (dailySales * 90),
-					detail: `SKU ${sku} tồn ${available} đơn vị, tương đương ${(available / dailySales).toFixed(0)} ngày bán — vượt ngưỡng 90 ngày.`,
+					detail: `SKU ${sku} has stock of ${available} units, equivalent to ${(available / dailySales).toFixed(0)} days of stock — exceeding the 90-day threshold.`,
 					key: `stock-overstock:${sku}:${today}`,
 				});
 			}
@@ -1120,14 +1120,14 @@ export class AiCopilotService {
 		) {
 			throw new ApiError(
 				"VALIDATION_FAILED",
-				"context phải là object",
+				"context must be an object",
 				400,
 				{
 					fields: [
 						{
 							field: "context",
 							code: "INVALID_OBJECT",
-							message: "context phải là object",
+							message: "context must be an object",
 						},
 					],
 				},
@@ -1147,7 +1147,7 @@ export class AiCopilotService {
 				0,
 			);
 			const total = subtotal + Math.round(subtotal * order.vatRate);
-			title = `Nháp đơn bán — ${order.customerName ?? order.customerId}`;
+			title = `Sales order draft — ${order.customerName ?? order.customerId}`;
 			body =
 				order.lines
 					.map(
@@ -1155,10 +1155,10 @@ export class AiCopilotService {
 							`${line.sku}${line.name ? ` (${line.name})` : ""} × ${line.quantity} @ ${line.unitPrice} VND`,
 					)
 					.join("; ") +
-				`. Tổng dự kiến ${total} VND (đã gồm VAT ${(order.vatRate * 100).toFixed(0)}%). Đơn chỉ được tạo khi người duyệt xác nhận.`;
+				`. Estimated total ${total} VND (including VAT ${(order.vatRate * 100).toFixed(0)}%). The order is only created when the approver confirms.`;
 		} else if (kind === "product-description") {
 			const name = String(
-				context.productName ?? context.name ?? "Sản phẩm",
+				context.productName ?? context.name ?? "Product",
 			);
 			const sku = String(context.sku ?? "");
 			const attributes = Object.entries(context)
@@ -1167,17 +1167,17 @@ export class AiCopilotService {
 				)
 				.map(([key, value]) => `${key}: ${String(value)}`)
 				.join("; ");
-			title = `Mô tả sản phẩm — ${name}`;
+			title = `Product description — ${name}`;
 			body = `${name}${sku ? ` (${sku})` : ""} — lựa chọn đáng tin cậy cho nhu cầu hằng ngày, chất lượng được kiểm tra trước khi giao.${attributes ? ` Thông tin thêm: ${attributes}.` : ""} Đặt hàng ngay để được tư vấn và giao nhanh.`;
 		} else if (kind === "debt-reminder") {
 			const customerName = String(context.customerName ?? "Quý khách");
 			const amount = assertMoney(context.amount ?? 0, "amount");
 			const dueDate = String(context.dueDate ?? "");
-			title = `Nhắc nợ — ${customerName}`;
+			title = `Payment reminder — ${customerName}`;
 			body = `Kính gửi ${customerName}, chúng tôi xin nhắc khoản công nợ ${amount} VND${dueDate ? ` đến hạn ngày ${dueDate}` : ""}. Quý khách vui lòng kiểm tra và sắp xếp thanh toán; nếu đã thanh toán, xin bỏ qua tin nhắn này. Xin cảm ơn.`;
 		} else {
 			const question = String(context.question ?? "");
-			title = "Trả lời khách — bản nháp";
+			title = "Customer reply — draft";
 			body = `Cảm ơn bạn đã liên hệ${question ? ` về "${question}"` : ""}. Chúng tôi đã ghi nhận và sẽ kiểm tra ngay; bạn vui lòng cho xin thêm mã đơn hàng (nếu có) để được hỗ trợ nhanh nhất.`;
 		}
 		const draft: DraftContent = {
@@ -1239,7 +1239,7 @@ export class AiCopilotService {
 		if (draft.kind !== "sales-order") {
 			throw new ApiError(
 				"AI_DRAFT_NOT_APPROVABLE",
-				`Nháp loại "${draft.kind}" không duyệt tạo đơn được; chỉ nháp "sales-order" mới duyệt được qua endpoint này`,
+				`Draft of type "${draft.kind}" cannot be approved to create an order; only "sales-order" drafts can be approved through this endpoint`,
 				422,
 				{ kind: draft.kind },
 			);
@@ -1323,13 +1323,13 @@ export class AiCopilotService {
 			validator.add(
 				"messages",
 				"REQUIRED",
-				"messages phải là mảng có ít nhất 1 tin nhắn",
+				"messages must be an array with at least 1 message",
 			);
 		} else if (input.messages.length > 200) {
 			validator.add(
 				"messages",
 				"TOO_MANY",
-				"messages tối đa 200 tin nhắn",
+				"messages at most 200 messages",
 			);
 		}
 		const messages: ConversationMessageInput[] = [];
@@ -1340,7 +1340,7 @@ export class AiCopilotService {
 					validator.add(
 						field,
 						"INVALID_MESSAGE",
-						`${field} phải là object có trường text`,
+						`${field} must be an object with a text field`,
 					);
 					return;
 				}
@@ -1357,7 +1357,7 @@ export class AiCopilotService {
 					validator.add(
 						`${field}.sender`,
 						"INVALID_SENDER",
-						`${field}.sender phải là chuỗi`,
+						`${field}.sender must be a string`,
 					);
 				}
 				if (
@@ -1369,7 +1369,7 @@ export class AiCopilotService {
 					validator.add(
 						`${field}.sentAt`,
 						"INVALID_NUMBER",
-						`${field}.sentAt phải là số epoch milliseconds không âm`,
+						`${field}.sentAt must be a number non-negative epoch milliseconds`,
 					);
 				}
 				messages.push({
@@ -1407,7 +1407,7 @@ export class AiCopilotService {
 		const nextActions: ConversationNextAction[] = commitments.map(
 			(commitment) => ({
 				title:
-					`Thực hiện cam kết${commitment.orderCode ? ` cho đơn ${commitment.orderCode}` : ""}` +
+					`Fulfil commitment${commitment.orderCode ? ` for order ${commitment.orderCode}` : ""}` +
 					`${commitment.amount !== undefined ? ` (${commitment.amount} VND)` : ""}: ${commitment.text}`,
 				dueDate: commitment.dueDate ?? isoDate(now + DAY_MS),
 				amount: commitment.amount,
@@ -1440,12 +1440,12 @@ export class AiCopilotService {
 			),
 		];
 		const summary =
-			`Hội thoại ${messages.length} tin nhắn` +
-			`${participants.length ? ` giữa ${participants.join(", ")}` : ""}: ` +
-			`${commitments.length} cam kết được trích xuất` +
-			`${amounts.length ? `, số tiền nhắc tới: ${amounts.join(", ")} VND` : ""}` +
-			`${orderCodes.length ? `, mã đơn: ${orderCodes.join(", ")}` : ""}` +
-			`${dueDates.length ? `, hạn gần nhất: ${dueDates[0]}` : ""}.`;
+			`Conversation ${messages.length} messages` +
+			`${participants.length ? ` between ${participants.join(", ")}` : ""}: ` +
+			`${commitments.length} commitments extracted` +
+			`${amounts.length ? `, amounts mentioned: ${amounts.join(", ")} VND` : ""}` +
+			`${orderCodes.length ? `, order codes: ${orderCodes.join(", ")}` : ""}` +
+			`${dueDates.length ? `, nearest due date: ${dueDates[0]}` : ""}.`;
 		this.log(tenantId, "conversation-summary", "sales", options, {
 			detail: `${messages.length} messages → ${commitments.length} commitment(s)`,
 		});

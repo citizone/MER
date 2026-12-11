@@ -4,6 +4,7 @@ import {
     FieldValidator,
     assertNonEmptyString,
     assertNumber,
+    matchesSearch,
     paginate,
     parsePageQuery,
 } from "@mer/backend-platform";
@@ -406,7 +407,7 @@ export class CatalogInventoryService {
 
     listBalances(
         tenantId: string,
-        filter: { warehouseId?: string; sku?: string } = {},
+        filter: { warehouseId?: string; sku?: string; search?: string } = {},
         pageInput?: { page?: unknown; pageSize?: unknown },
     ): PaginatedResult<StockBalance> {
         const query = parsePageQuery(pageInput ?? {});
@@ -421,6 +422,10 @@ export class CatalogInventoryService {
                 filter.sku !== undefined &&
                 movement.sku !== normalizeSku(filter.sku)
             )
+                continue;
+            // Free-text search over SKU/warehouse; the exact `sku`
+            // filter above keeps its exact normalized-SKU rule.
+            if (!matchesSearch(filter.search, movement.sku, movement.warehouseId))
                 continue;
             keys.set(`${movement.warehouseId}:${movement.sku}`, {
                 warehouseId: movement.warehouseId,
@@ -535,7 +540,7 @@ export class CatalogInventoryService {
                 validator.add(
                     "warehouseId",
                     "REQUIRED",
-                    "warehouseId là bắt buộc",
+                    "warehouseId is required",
                 );
             } else {
                 warehouseId = input.warehouseId.trim();
@@ -636,6 +641,7 @@ export class CatalogInventoryService {
             sku?: string;
             type?: StockMovementType;
             referenceId?: string;
+            search?: string;
         } = {},
         pageInput?: { page?: unknown; pageSize?: unknown },
     ): PaginatedResult<StockMovement> {
@@ -660,7 +666,12 @@ export class CatalogInventoryService {
                     movement.referenceId !== filter.referenceId
                 )
                     return false;
-                return true;
+                return matchesSearch(
+                    filter.search,
+                    movement.sku,
+                    movement.warehouseId,
+                    movement.referenceId,
+                );
             })
             .sort((a, b) => b.createdAt - a.createdAt);
         const start = (query.page - 1) * query.pageSize;
@@ -991,7 +1002,7 @@ export class CatalogInventoryService {
 
     listLots(
         tenantId: string,
-        filter: { warehouseId?: string; sku?: string } = {},
+        filter: { warehouseId?: string; sku?: string; search?: string } = {},
     ): (StockLot & { remainingQuantity: number })[] {
         return this.store
             .listLots(tenantId)
@@ -1006,7 +1017,7 @@ export class CatalogInventoryService {
                     lot.sku !== normalizeSku(filter.sku)
                 )
                     return false;
-                return true;
+                return matchesSearch(filter.search, lot.sku, lot.warehouseId, lot.id);
             })
             .sort((a, b) => a.expiryDate - b.expiryDate)
             .map((lot) => ({

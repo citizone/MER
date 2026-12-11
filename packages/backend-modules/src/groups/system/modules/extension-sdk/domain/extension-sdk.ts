@@ -102,7 +102,7 @@ export function checkApiCompatibility(
 			...base,
 			status: "incompatible",
 			compatible: false,
-			reason: `apiVersion "${raw}" không phải semver hợp lệ (ví dụ: ${policy.currentVersion})`,
+			reason: `apiVersion "${raw}" is not a valid semver (e.g. ${policy.currentVersion})`,
 		};
 	}
 	if (parsed.major !== current.major) {
@@ -110,7 +110,7 @@ export function checkApiCompatibility(
 			...base,
 			status: "incompatible",
 			compatible: false,
-			reason: `apiVersion ${raw} khác major với API công khai hiện tại ${policy.currentVersion}; extension phải nâng cấp lên major ${current.major} mới cài được`,
+			reason: `apiVersion ${raw} has a different major version than the current public API ${policy.currentVersion}; the extension must upgrade to major ${current.major} before it can be installed`,
 		};
 	}
 	if (compareSemver(parsed, minimum) < 0) {
@@ -118,7 +118,7 @@ export function checkApiCompatibility(
 			...base,
 			status: "incompatible",
 			compatible: false,
-			reason: `apiVersion ${raw} thấp hơn phiên bản tối thiểu ${policy.minExtensionApiVersion} còn được hỗ trợ`,
+			reason: `apiVersion ${raw} is lower than the minimum version ${policy.minExtensionApiVersion} still supported`,
 		};
 	}
 	if (parsed.minor > current.minor) {
@@ -126,7 +126,7 @@ export function checkApiCompatibility(
 			...base,
 			status: "incompatible",
 			compatible: false,
-			reason: `apiVersion ${raw} mới hơn API công khai hiện tại ${policy.currentVersion}; extension cần host mới hơn`,
+			reason: `apiVersion ${raw} is newer than the current public API ${policy.currentVersion}; the extension needs a newer host`,
 		};
 	}
 	const deprecated = policy.deprecatedVersions.find((entry) => {
@@ -143,7 +143,7 @@ export function checkApiCompatibility(
 			status: "deprecated",
 			compatible: true,
 			sunsetDate: deprecated.sunsetDate,
-			reason: `apiVersion ${raw} đã deprecated, vẫn chạy nhưng sẽ ngừng hỗ trợ sau ${deprecated.sunsetDate}; nên nâng lên ${policy.currentVersion}`,
+			reason: `apiVersion ${raw} is deprecated; it still runs but support ends after ${deprecated.sunsetDate}; upgrade to ${policy.currentVersion}`,
 		};
 	}
 	return {
@@ -152,8 +152,8 @@ export function checkApiCompatibility(
 		compatible: true,
 		reason:
 			parsed.minor < current.minor
-				? `apiVersion ${raw} cũ hơn ${policy.currentVersion} nhưng cùng major nên vẫn tương thích`
-				: `apiVersion ${raw} tương thích với API công khai ${policy.currentVersion}`,
+				? `apiVersion ${raw} is older than ${policy.currentVersion} but has the same major version, so it remains compatible`
+				: `apiVersion ${raw} is compatible with public API ${policy.currentVersion}`,
 	};
 }
 
@@ -175,52 +175,52 @@ export interface StandardHook {
 export const STANDARD_HOOKS: readonly StandardHook[] = [
 	{
 		name: "beforeCreate",
-		description: "Trước khi tạo đối tượng; handler có thể chặn tạo",
+		description: "Before an object is created; the handler can block creation",
 		blockable: true,
 	},
 	{
 		name: "afterCreate",
-		description: "Sau khi đối tượng đã được tạo",
+		description: "After an object has been created",
 		blockable: false,
 	},
 	{
 		name: "beforeUpdate",
-		description: "Trước khi cập nhật đối tượng; handler có thể chặn sửa",
+		description: "Before an object is updated; the handler can block the update",
 		blockable: true,
 	},
 	{
 		name: "afterUpdate",
-		description: "Sau khi đối tượng đã được cập nhật",
+		description: "After an object has been updated",
 		blockable: false,
 	},
 	{
 		name: "beforeDelete",
-		description: "Trước khi xoá đối tượng; handler có thể chặn xoá",
+		description: "Before an object is deleted; the handler can block deletion",
 		blockable: true,
 	},
 	{
 		name: "afterDelete",
-		description: "Sau khi đối tượng đã bị xoá",
+		description: "After an object has been deleted",
 		blockable: false,
 	},
 	{
 		name: "orderCreated",
-		description: "Đơn hàng mới được tạo",
+		description: "A new order was created",
 		blockable: false,
 	},
 	{
 		name: "orderPaid",
-		description: "Đơn hàng đã thanh toán",
+		description: "An order was paid",
 		blockable: false,
 	},
 	{
 		name: "entryPublished",
-		description: "Bài nội dung CMS được xuất bản",
+		description: "A CMS content entry was published",
 		blockable: false,
 	},
 	{
 		name: "siteProvisioned",
-		description: "Site khách được cấp phát từ blueprint",
+		description: "A customer site is provisioned from a blueprint",
 		blockable: false,
 	},
 ] as const;
@@ -326,24 +326,24 @@ export interface TenantAdminExtension extends AdminExtension {
  */
 export const SAMPLE_EXTENSION: PluginManifest = {
 	code: "sample-loyalty-badge",
-	name: "Huy hiệu khách thân thiết (mẫu)",
+	name: "Loyalty badge (sample)",
 	version: "1.0.0",
 	apiVersion: PUBLIC_API_POLICY.currentVersion,
 	description:
-		"Extension mẫu: gắn huy hiệu khách thân thiết khi có đơn mới và thêm widget lên dashboard admin.",
+		"Sample extension: attach a loyalty badge on new orders and add a widget to the admin dashboard.",
 	hooks: ["orderCreated", "afterCreate"],
 	adminExtensions: [
 		{
 			type: "menu",
 			key: "loyalty-badge",
-			label: "Khách thân thiết",
+			label: "Loyal customers",
 			path: "/admin/extensions/loyalty-badge",
 			order: 90,
 		},
 		{
 			type: "widget",
 			key: "loyalty-badge-summary",
-			label: "Tổng quan khách thân thiết",
+			label: "Loyal customer overview",
 			component: "template_admin/widgets/stat-card",
 			order: 10,
 		},

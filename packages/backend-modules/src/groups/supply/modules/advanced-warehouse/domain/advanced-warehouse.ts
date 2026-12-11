@@ -104,7 +104,7 @@ export interface CountSession {
 	closedAt?: number;
 }
 
-/** Đợt lấy hàng (wave) gộp nhiều pick task, route theo mã vị trí (WMS-UP26-P1). */
+/** Picking wave grouping many pick tasks, routed by location code (WMS-UP26-P1). */
 export interface PickWaveRouteStop {
 	seq: number; binId?: string; binCode?: string; sku: string;
 	quantity: number; taskIds: string[]; picked: boolean;

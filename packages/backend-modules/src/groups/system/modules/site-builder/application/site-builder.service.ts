@@ -144,7 +144,7 @@ export class SiteBuilderService {
 		) {
 			throw new ApiError(
 				"SITE_CODE_DUPLICATE",
-				`Mã site ${code} đã tồn tại trong tenant`,
+				`Site code ${code} already exists in this tenant`,
 				409,
 				{ code },
 			);
@@ -188,7 +188,7 @@ export class SiteBuilderService {
 		);
 		if (!site) {
 			// Tenant isolation: another tenant's site is simply absent.
-			throw new ApiError("SITE_NOT_FOUND", "Site không tồn tại", 404, {
+			throw new ApiError("SITE_NOT_FOUND", "Site does not exist", 404, {
 				siteId,
 			});
 		}
@@ -323,14 +323,14 @@ export class SiteBuilderService {
 			typeof domain === "string" ? normalizeDomain(domain) : "";
 		if (!HOSTNAME_PATTERN.test(normalized)) {
 			const v = new FieldValidator();
-			v.add("domain", "INVALID_HOSTNAME", "domain không đúng định dạng hostname");
+			v.add("domain", "INVALID_HOSTNAME", "domain has an invalid format hostname");
 			v.throwIfInvalid();
 		}
 		const site = this.store.findByDomain(normalized);
 		if (!site) {
 			throw new ApiError(
 				"SITE_DOMAIN_NOT_FOUND",
-				`Không có site nào cho domain ${normalized}`,
+				`No site exists for domain ${normalized}`,
 				404,
 				{ domain: normalized },
 			);
@@ -369,7 +369,7 @@ export class SiteBuilderService {
 			if (owner && owner.id !== exceptSiteId) {
 				throw new ApiError(
 					"SITE_DOMAIN_DUPLICATE",
-					`Domain ${domain} đã thuộc về một site khác trên hệ thống`,
+					`Domain ${domain} already belongs to another site in the system`,
 					409,
 					{ domain },
 				);
@@ -392,7 +392,7 @@ export class SiteBuilderService {
 			v.add(
 				"code",
 				"INVALID_SLUG",
-				"code phải là slug chữ thường, số và dấu gạch ngang",
+				"code must be a slug of lowercase letters, digits and dashes",
 			);
 			return undefined;
 		}
@@ -401,7 +401,7 @@ export class SiteBuilderService {
 
 	private parseName(value: unknown, v: FieldValidator): string | undefined {
 		if (typeof value !== "string" || value.trim().length === 0) {
-			v.add("name", "REQUIRED", "name là bắt buộc");
+			v.add("name", "REQUIRED", "name is required");
 			return undefined;
 		}
 		return value.trim();
@@ -409,7 +409,7 @@ export class SiteBuilderService {
 
 	private parseDomains(value: unknown, v: FieldValidator): string[] {
 		if (!Array.isArray(value) || value.length === 0) {
-			v.add("domains", "REQUIRED", "domains phải là mảng không rỗng");
+			v.add("domains", "REQUIRED", "domains must be a non-empty array");
 			return [];
 		}
 		const domains: string[] = [];
@@ -420,13 +420,13 @@ export class SiteBuilderService {
 				v.add(
 					`domains[${index}]`,
 					"INVALID_HOSTNAME",
-					`domains[${index}] không đúng định dạng hostname`,
+					`domains[${index}] has an invalid format hostname`,
 				);
 			} else if (domains.includes(domain)) {
 				v.add(
 					`domains[${index}]`,
 					"DUPLICATE",
-					`domains[${index}] trùng với domain đã khai báo`,
+					`domains[${index}] duplicates an already declared domain`,
 				);
 			} else {
 				domains.push(domain);
@@ -446,7 +446,7 @@ export class SiteBuilderService {
 			v.add(
 				"primaryDomain",
 				"INVALID_HOSTNAME",
-				"primaryDomain không đúng định dạng hostname",
+				"primaryDomain has an invalid format hostname",
 			);
 			return undefined;
 		}
@@ -454,7 +454,7 @@ export class SiteBuilderService {
 			v.add(
 				"primaryDomain",
 				"NOT_IN_DOMAINS",
-				"primaryDomain phải nằm trong domains",
+				"primaryDomain must be included in domains",
 			);
 			return undefined;
 		}
@@ -464,7 +464,7 @@ export class SiteBuilderService {
 	private parseLocale(value: unknown, v: FieldValidator): string {
 		if (value === undefined) return "vi-VN";
 		if (typeof value !== "string" || !LOCALE_PATTERN.test(value.trim())) {
-			v.add("locale", "INVALID_LOCALE", "locale không hợp lệ (ví dụ: vi-VN)");
+			v.add("locale", "INVALID_LOCALE", "locale is invalid (e.g. vi-VN)");
 			return "vi-VN";
 		}
 		return value.trim();
@@ -476,7 +476,7 @@ export class SiteBuilderService {
 			v.add(
 				"timezone",
 				"INVALID_TIMEZONE",
-				"timezone phải là múi giờ IANA (ví dụ: Asia/Saigon)",
+				"timezone must be an IANA timezone (e.g. Asia/Saigon)",
 			);
 			return "Asia/Saigon";
 		}
@@ -486,7 +486,7 @@ export class SiteBuilderService {
 	private parseBranding(value: unknown, v: FieldValidator): SiteBranding {
 		if (value === undefined) return {};
 		if (!isRecord(value)) {
-			v.add("branding", "INVALID_TYPE", "branding phải là object");
+			v.add("branding", "INVALID_TYPE", "branding must be an object");
 			return {};
 		}
 		const branding: SiteBranding = {};
@@ -494,7 +494,7 @@ export class SiteBuilderService {
 			const entry = value[key];
 			if (entry === undefined) continue;
 			if (typeof entry !== "string" || entry.trim().length === 0) {
-				v.add(`branding.${key}`, "INVALID_TYPE", `branding.${key} phải là chuỗi không rỗng`);
+				v.add(`branding.${key}`, "INVALID_TYPE", `branding.${key} must be a non-empty string`);
 			} else {
 				branding[key] = entry.trim();
 			}
@@ -505,19 +505,19 @@ export class SiteBuilderService {
 	private parseModules(value: unknown, v: FieldValidator): string[] {
 		if (value === undefined) return [];
 		if (!Array.isArray(value)) {
-			v.add("modules", "INVALID_TYPE", "modules phải là mảng mã module");
+			v.add("modules", "INVALID_TYPE", "modules must be an array of module codes");
 			return [];
 		}
 		const known = this.knownModuleSlugs();
 		const modules: string[] = [];
 		value.forEach((entry, index) => {
 			if (typeof entry !== "string" || entry.trim().length === 0) {
-				v.add(`modules[${index}]`, "INVALID_TYPE", `modules[${index}] phải là chuỗi mã module`);
+				v.add(`modules[${index}]`, "INVALID_TYPE", `modules[${index}] must be a module code string`);
 				return;
 			}
 			const slug = entry.trim();
 			if (known && !known.has(slug)) {
-				v.add(`modules[${index}]`, "UNKNOWN_MODULE", `Module ${slug} không có trong registry`);
+				v.add(`modules[${index}]`, "UNKNOWN_MODULE", `Module ${slug} is not in registry`);
 			} else if (!modules.includes(slug)) {
 				modules.push(slug);
 			}
@@ -531,13 +531,13 @@ export class SiteBuilderService {
 		v: FieldValidator,
 	): ThemeTokens {
 		if (!isRecord(input)) {
-			v.add("theme", "INVALID_TYPE", "theme phải là object");
+			v.add("theme", "INVALID_TYPE", "theme must be an object");
 			return base;
 		}
 		const theme = structuredClone(base);
 		if (input.colors !== undefined) {
 			if (!isRecord(input.colors)) {
-				v.add("theme.colors", "INVALID_TYPE", "theme.colors phải là object");
+				v.add("theme.colors", "INVALID_TYPE", "theme.colors must be an object");
 			} else {
 				for (const key of ["primary", "accent", "background", "text"] as const) {
 					const entry = input.colors[key];
@@ -546,7 +546,7 @@ export class SiteBuilderService {
 						v.add(
 							`theme.colors.${key}`,
 							"INVALID_HEX",
-							`theme.colors.${key} phải là màu hex (ví dụ: #405189)`,
+							`theme.colors.${key} must be a hex color (e.g. #405189)`,
 						);
 					} else {
 						theme.colors[key] = entry.trim().toLowerCase();
@@ -559,7 +559,7 @@ export class SiteBuilderService {
 				typeof input.fontFamily !== "string" ||
 				input.fontFamily.trim().length === 0
 			) {
-				v.add("theme.fontFamily", "REQUIRED", "theme.fontFamily phải là chuỗi không rỗng");
+				v.add("theme.fontFamily", "REQUIRED", "theme.fontFamily must be a non-empty string");
 			} else {
 				theme.fontFamily = input.fontFamily.trim();
 			}
@@ -580,7 +580,7 @@ export class SiteBuilderService {
 				v.add(
 					`theme.${key}`,
 					"OUT_OF_RANGE",
-					`theme.${key} phải là số từ ${min} đến ${max}`,
+					`theme.${key} must be a number from ${min} to ${max}`,
 				);
 			} else {
 				theme[key] = entry;

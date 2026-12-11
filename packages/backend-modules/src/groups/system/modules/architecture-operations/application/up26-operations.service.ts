@@ -128,14 +128,14 @@ export class Up26OperationsService {
 		) {
 			throw new ApiError(
 				"OFFLINE_BATCH_EMPTY",
-				"operations phải là mảng có ít nhất 1 thao tác",
+				"operations must be an array with at least 1 operation",
 				400,
 			);
 		}
 		if (input.operations.length > 500) {
 			throw new ApiError(
 				"OFFLINE_BATCH_TOO_LARGE",
-				"Mỗi đợt đồng bộ tối đa 500 thao tác",
+				"Each sync batch is limited to at most 500 operations",
 				400,
 			);
 		}
@@ -175,7 +175,7 @@ export class Up26OperationsService {
 				validator.add(
 					`operations[${index}].payload`,
 					"INVALID_PAYLOAD",
-					`operations[${index}].payload phải là object`,
+					`operations[${index}].payload must be an object`,
 				);
 			}
 			return { ...op, clientOpId, module: moduleName, operation };
@@ -281,7 +281,7 @@ export class Up26OperationsService {
 		if (!record) {
 			throw new ApiError(
 				"OFFLINE_OPERATION_NOT_FOUND",
-				"Không tìm thấy thao tác offline",
+				"Not found: offline operation",
 				404,
 			);
 		}
@@ -289,7 +289,7 @@ export class Up26OperationsService {
 			if (record.status === status) return record; // idempotent replay
 			throw new ApiError(
 				"OFFLINE_OPERATION_FINAL",
-				`Thao tác đã ở trạng thái cuối ${record.status}`,
+				`The operation is already in final status ${record.status}`,
 				409,
 			);
 		}
@@ -354,7 +354,7 @@ export class Up26OperationsService {
 					errorRatePct > limits.errorRatePct * 2
 						? "critical"
 						: "warning",
-				message: `Tỷ lệ lỗi ${errorRatePct}% vượt ngưỡng ${limits.errorRatePct}%`,
+				message: `Error rate ${errorRatePct}% exceeds the threshold ${limits.errorRatePct}%`,
 				value: errorRatePct,
 				threshold: limits.errorRatePct,
 			});
@@ -364,7 +364,7 @@ export class Up26OperationsService {
 			alerts.push({
 				code: "OFFLINE_BACKLOG_HIGH",
 				severity: "warning",
-				message: `Hàng đợi offline còn ${offline.accepted} thao tác chưa áp dụng`,
+				message: `The offline queue still has ${offline.accepted} operations not yet applied`,
 				value: offline.accepted,
 				threshold: limits.offlineBacklog,
 			});
@@ -374,7 +374,7 @@ export class Up26OperationsService {
 			alerts.push({
 				code: "OFFLINE_FAILED",
 				severity: "warning",
-				message: `${offline.failed} thao tác offline áp dụng thất bại`,
+				message: `${offline.failed} offline operations failed to apply`,
 				value: offline.failed,
 				threshold: limits.offlineFailed,
 			});
@@ -384,7 +384,7 @@ export class Up26OperationsService {
 			alerts.push({
 				code: "BACKUP_DRILL_OVERDUE",
 				severity: "critical",
-				message: `${overdueDrills} diễn tập khôi phục quá hạn chưa có bằng chứng`,
+				message: `${overdueDrills} overdue recovery drills has no evidence`,
 				value: overdueDrills,
 				threshold: 0,
 			});
@@ -533,7 +533,7 @@ export class Up26OperationsService {
 		if (typeof input?.checksumVerified !== "boolean") {
 			throw new ApiError(
 				"VALIDATION_FAILED",
-				"checksumVerified là bắt buộc (true/false)",
+				"checksumVerified is required (true/false)",
 				400,
 			);
 		}
@@ -542,7 +542,7 @@ export class Up26OperationsService {
 		if (!drill)
 			throw new ApiError(
 				"BACKUP_DRILL_NOT_FOUND",
-				"Không tìm thấy diễn tập",
+				"Not found: drill",
 				404,
 			);
 		if (drill.status !== "awaiting-evidence") return drill;

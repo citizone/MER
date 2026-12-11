@@ -200,7 +200,7 @@ export class PlatformCoreService {
 		if (problems.length > 0) {
 			throw new ApiError(
 				"MANIFEST_INVALID",
-				`Manifest ${manifest.slug} không hợp lệ: ${problems.join("; ")}`,
+				`Manifest ${manifest.slug} is invalid: ${problems.join("; ")}`,
 				400,
 				{ slug: manifest.slug, problems },
 			);
@@ -208,7 +208,7 @@ export class PlatformCoreService {
 		if (this.manifests.has(manifest.slug)) {
 			throw new ApiError(
 				"MANIFEST_DUPLICATE",
-				`Module ${manifest.slug} đã có trong registry`,
+				`Module ${manifest.slug} already exists in the registry`,
 				409,
 				{ slug: manifest.slug },
 			);
@@ -228,7 +228,7 @@ export class PlatformCoreService {
 		if (!manifest) {
 			throw new ApiError(
 				"MODULE_NOT_FOUND",
-				`Module ${slug} không có trong registry`,
+				`Module ${slug} is not in registry`,
 				404,
 				{ slug },
 			);
@@ -298,7 +298,7 @@ export class PlatformCoreService {
 		if (plan.problems.length > 0) {
 			throw new ApiError(
 				"MODULE_RESOLUTION_FAILED",
-				`Không bật được module: ${plan.problems
+				`Cannot enable module: ${plan.problems
 					.map((p) => p.message)
 					.join("; ")}`,
 				422,
@@ -340,7 +340,7 @@ export class PlatformCoreService {
 		if (manifest.core || isCoreModule(manifest.slug)) {
 			throw new ApiError(
 				"CORE_MODULE_LOCKED",
-				`Module CORE ${manifest.slug} luôn bật, không tắt được theo site`,
+				`Module CORE ${manifest.slug} is always enabled and cannot be disabled per site`,
 				409,
 				{ slug: manifest.slug },
 			);
@@ -356,7 +356,7 @@ export class PlatformCoreService {
 		if (dependents.length > 0) {
 			throw new ApiError(
 				"MODULE_HAS_DEPENDENTS",
-				`Không tắt được ${manifest.slug} vì đang được dùng bởi: ${dependents.join(", ")}`,
+				`Cannot disable ${manifest.slug} because it is used by: ${dependents.join(", ")}`,
 				409,
 				{ slug: manifest.slug, dependents },
 			);
@@ -416,7 +416,7 @@ export class PlatformCoreService {
 		if (existing && existing.status !== "uninstalled") {
 			throw new ApiError(
 				"MODULE_ALREADY_INSTALLED",
-				`Module ${manifest.slug} đã cài cho tenant ở phiên bản ${existing.version}`,
+				`Module ${manifest.slug} is already installed for the tenant at version ${existing.version}`,
 				409,
 				{ slug: manifest.slug, version: existing.version },
 			);
@@ -446,7 +446,7 @@ export class PlatformCoreService {
 		if (compareSemver(toVersion, existing.version ?? "0.0.0") <= 0) {
 			throw new ApiError(
 				"VERSION_NOT_NEWER",
-				`Không nâng cấp ${manifest.slug} từ ${existing.version} lên ${toVersion}: phiên bản đích phải mới hơn (hạ cấp dùng rollback)`,
+				`Cannot upgrade ${manifest.slug} from ${existing.version} to ${toVersion}: the target version must be newer (use rollback to downgrade)`,
 				409,
 				{
 					slug: manifest.slug,
@@ -476,7 +476,7 @@ export class PlatformCoreService {
 		if (manifest.core || isCoreModule(manifest.slug)) {
 			throw new ApiError(
 				"CORE_MODULE_LOCKED",
-				`Module CORE ${manifest.slug} luôn cài, không gỡ được theo site`,
+				`Module CORE ${manifest.slug} is always installed and cannot be removed per site`,
 				409,
 				{ slug: manifest.slug },
 			);
@@ -540,7 +540,7 @@ export class PlatformCoreService {
 		if (!previous) {
 			throw new ApiError(
 				"NO_PREVIOUS_VERSION",
-				`Module ${manifest.slug} chưa có phiên bản trước để hoàn tác`,
+				`Module ${manifest.slug} has no previous version to roll back to`,
 				409,
 				{ slug: manifest.slug, version: existing.version },
 			);
@@ -567,7 +567,7 @@ export class PlatformCoreService {
 		) {
 			throw new ApiError(
 				"MODULE_NOT_INSTALLED",
-				`Module ${slug} chưa cài cho tenant này`,
+				`Module ${slug} is not installed for this tenant`,
 				409,
 				{ slug },
 			);
@@ -583,14 +583,14 @@ export class PlatformCoreService {
 		if (!isValidSemver(version)) {
 			throw new ApiError(
 				"VALIDATION_FAILED",
-				`version phải là semver x.y.z: ${version}`,
+				`version must be a semver version x.y.z: ${version}`,
 				400,
 				{
 					fields: [
 						{
 							field: "version",
 							code: "INVALID_SEMVER",
-							message: `version phải là semver x.y.z: ${version}`,
+							message: `version must be a semver version x.y.z: ${version}`,
 						},
 					],
 				},
@@ -713,7 +713,7 @@ export class PlatformCoreService {
 		if (failure) {
 			throw new ApiError(
 				"LIFECYCLE_STEP_FAILED",
-				`Bước ${failure.step.kind} ${failure.step.name} của ${manifest.slug} thất bại: ${failure.error}`,
+				`Step ${failure.step.kind} ${failure.step.name} of ${manifest.slug} failed: ${failure.error}`,
 				422,
 				{
 					slug: manifest.slug,
@@ -767,7 +767,7 @@ export class PlatformCoreService {
 		const v = new FieldValidator();
 		const fields = Array.isArray(schema?.fields) ? schema.fields : null;
 		if (!fields) {
-			v.add("fields", "REQUIRED", "fields là bắt buộc và phải là mảng");
+			v.add("fields", "REQUIRED", "fields is required and must be an array");
 		}
 		const seen = new Set<string>();
 		for (const [index, field] of (fields ?? []).entries()) {
@@ -776,7 +776,7 @@ export class PlatformCoreService {
 				v.add(
 					at,
 					"INVALID_TYPE",
-					`${at} phải là đối tượng trường cấu hình`,
+					`${at} must be a config field object`,
 				);
 				continue;
 			}
@@ -787,14 +787,14 @@ export class PlatformCoreService {
 				v.add(
 					`${at}.key`,
 					"INVALID_KEY",
-					`${at}.key không hợp lệ: ${field.key}`,
+					`${at}.key is invalid: ${field.key}`,
 				);
 			} else {
 				if (seen.has(field.key)) {
 					v.add(
 						`${at}.key`,
 						"DUPLICATE_KEY",
-						`Trường cấu hình trùng: ${field.key}`,
+						`Duplicate config field: ${field.key}`,
 					);
 				}
 				seen.add(field.key);
@@ -805,18 +805,18 @@ export class PlatformCoreService {
 					v.add(
 						`${at}.key`,
 						"UNKNOWN_CONFIG_KEY",
-						`Module ${manifest.slug} không khai báo config key ${field.key} trong manifest`,
+						`Module ${manifest.slug} does not declare config key ${field.key} in the manifest`,
 					);
 				}
 			}
 			if (typeof field.label !== "string" || !field.label.trim()) {
-				v.add(`${at}.label`, "REQUIRED", `${at}.label là bắt buộc`);
+				v.add(`${at}.label`, "REQUIRED", `${at}.label is required`);
 			}
 			if (!CONFIG_FIELD_TYPES.includes(field.type)) {
 				v.add(
 					`${at}.type`,
 					"INVALID_ENUM",
-					`${at}.type phải là một trong: ${CONFIG_FIELD_TYPES.join(", ")}`,
+					`${at}.type must be one of: ${CONFIG_FIELD_TYPES.join(", ")}`,
 				);
 				continue;
 			}
@@ -831,14 +831,14 @@ export class PlatformCoreService {
 					v.add(
 						`${at}.options`,
 						"INVALID_OPTIONS",
-						`${at}.options phải là mảng chuỗi không rỗng, không trùng cho trường select`,
+						`${at}.options must be a non-empty array of unique strings for a select field`,
 					);
 				}
 			} else if (field.options !== undefined) {
 				v.add(
 					`${at}.options`,
 					"OPTIONS_NOT_ALLOWED",
-					`${at}.options chỉ dùng cho trường select`,
+					`${at}.options is only used for select fields`,
 				);
 			}
 			if (field.defaultValue !== undefined) {
@@ -856,7 +856,7 @@ export class PlatformCoreService {
 					v.add(
 						`${at}.packageDefaults.${tier}`,
 						"INVALID_PACKAGE_TIER",
-						`Gói không hợp lệ: ${tier} (chỉ ${PACKAGE_TIERS.join(", ")})`,
+						`Invalid package: ${tier} (only ${PACKAGE_TIERS.join(", ")})`,
 					);
 				} else if (value !== undefined) {
 					this.checkConfigValue(
@@ -883,7 +883,7 @@ export class PlatformCoreService {
 		if (!schema) {
 			throw new ApiError(
 				"CONFIG_SCHEMA_NOT_FOUND",
-				`Module ${moduleSlug} chưa đăng ký config schema`,
+				`Module ${moduleSlug} has not registered a config schema`,
 				404,
 				{ slug: moduleSlug },
 			);
@@ -907,14 +907,14 @@ export class PlatformCoreService {
 		if (!values || typeof values !== "object" || Array.isArray(values)) {
 			throw new ApiError(
 				"VALIDATION_FAILED",
-				"values là bắt buộc và phải là đối tượng",
+				"values is required and must be an object",
 				400,
 				{
 					fields: [
 						{
 							field: "values",
 							code: "REQUIRED",
-							message: "values là bắt buộc và phải là đối tượng",
+							message: "values is required and must be an object",
 						},
 					],
 				},
@@ -931,7 +931,7 @@ export class PlatformCoreService {
 				v.add(
 					key,
 					"UNKNOWN_CONFIG_KEY",
-					`Module ${moduleSlug} không có trường cấu hình ${key}`,
+					`Module ${moduleSlug} has no config field ${key}`,
 				);
 				continue;
 			}
@@ -955,7 +955,7 @@ export class PlatformCoreService {
 				v.add(
 					field.key,
 					"REQUIRED",
-					`Trường cấu hình ${field.key} là bắt buộc`,
+					`Config field ${field.key} is required`,
 				);
 			}
 		}
@@ -996,14 +996,14 @@ export class PlatformCoreService {
 		if (packageTier !== undefined && !PACKAGE_TIERS.includes(packageTier)) {
 			throw new ApiError(
 				"VALIDATION_FAILED",
-				`packageTier phải là một trong: ${PACKAGE_TIERS.join(", ")}`,
+				`packageTier must be one of: ${PACKAGE_TIERS.join(", ")}`,
 				400,
 				{
 					fields: [
 						{
 							field: "packageTier",
 							code: "INVALID_ENUM",
-							message: `packageTier phải là một trong: ${PACKAGE_TIERS.join(", ")}`,
+							message: `packageTier must be one of: ${PACKAGE_TIERS.join(", ")}`,
 						},
 					],
 				},
@@ -1069,22 +1069,22 @@ export class PlatformCoreService {
 			case "text":
 				return typeof value === "string"
 					? true
-					: fail("INVALID_TYPE", `${at} phải là chuỗi`);
+					: fail("INVALID_TYPE", `${at} must be a string`);
 			case "number":
 				return typeof value === "number" && Number.isFinite(value)
 					? true
-					: fail("INVALID_TYPE", `${at} phải là số`);
+					: fail("INVALID_TYPE", `${at} must be a number`);
 			case "boolean":
 				return typeof value === "boolean"
 					? true
-					: fail("INVALID_TYPE", `${at} phải là true/false`);
+					: fail("INVALID_TYPE", `${at} must be true/false`);
 			case "select":
 				return typeof value === "string" &&
 					(field.options ?? []).includes(value)
 					? true
 					: fail(
 							"INVALID_OPTION",
-							`${at} phải là một trong: ${(field.options ?? []).join(", ")}`,
+							`${at} must be one of: ${(field.options ?? []).join(", ")}`,
 						);
 		}
 	}
@@ -1102,7 +1102,7 @@ export class PlatformCoreService {
 		if (this.store.getFlag(parsed.key)) {
 			throw new ApiError(
 				"FEATURE_FLAG_EXISTS",
-				`Feature flag ${parsed.key} đã tồn tại`,
+				`Feature flag ${parsed.key} already exists`,
 				409,
 				{ key: parsed.key },
 			);
@@ -1134,7 +1134,7 @@ export class PlatformCoreService {
 				typeof patch.description !== "string" ||
 				!patch.description.trim()
 			) {
-				v.add("description", "REQUIRED", "description là bắt buộc");
+				v.add("description", "REQUIRED", "description is required");
 			} else {
 				next.description = patch.description.trim();
 			}
@@ -1144,7 +1144,7 @@ export class PlatformCoreService {
 				v.add(
 					"defaultEnabled",
 					"INVALID_TYPE",
-					"defaultEnabled phải là true/false",
+					"defaultEnabled must be true/false",
 				);
 			} else {
 				next.defaultEnabled = patch.defaultEnabled;
@@ -1155,7 +1155,7 @@ export class PlatformCoreService {
 				v.add(
 					"rolloutPercent",
 					"OUT_OF_RANGE",
-					"rolloutPercent phải là số nguyên 0-100",
+					"rolloutPercent must be an integer 0-100",
 				);
 			} else {
 				next.rolloutPercent = patch.rolloutPercent;
@@ -1170,7 +1170,7 @@ export class PlatformCoreService {
 				v.add(
 					"tenantOverrides",
 					"INVALID_TYPE",
-					"tenantOverrides phải là đối tượng tenant -> true/false",
+					"tenantOverrides must be an object tenant -> true/false",
 				);
 			} else {
 				const overrides = { ...next.tenantOverrides };
@@ -1182,7 +1182,7 @@ export class PlatformCoreService {
 						v.add(
 							"tenantOverrides",
 							"INVALID_KEY",
-							"tenant override không được rỗng",
+							"tenant override must not be empty",
 						);
 					} else if (value === null) {
 						delete overrides[tenantKey];
@@ -1190,7 +1190,7 @@ export class PlatformCoreService {
 						v.add(
 							`tenantOverrides.${tenant}`,
 							"INVALID_TYPE",
-							`tenantOverrides.${tenant} phải là true/false`,
+							`tenantOverrides.${tenant} must be true/false`,
 						);
 					} else {
 						overrides[tenantKey] = value;
@@ -1211,7 +1211,7 @@ export class PlatformCoreService {
 		if (!flag) {
 			throw new ApiError(
 				"FEATURE_FLAG_NOT_FOUND",
-				`Feature flag ${key} không tồn tại`,
+				`Feature flag ${key} does not exist`,
 				404,
 				{ key },
 			);
@@ -1328,21 +1328,21 @@ export class PlatformCoreService {
 		const v = new FieldValidator();
 		const key = typeof input?.key === "string" ? input.key.trim() : "";
 		if (!FLAG_KEY_PATTERN.test(key)) {
-			v.add("key", "INVALID_KEY", `key phải là slug: ${input?.key}`);
+			v.add("key", "INVALID_KEY", `key must be a slug: ${input?.key}`);
 		}
 		const description =
 			typeof input?.description === "string"
 				? input.description.trim()
 				: "";
 		if (!description)
-			v.add("description", "REQUIRED", "description là bắt buộc");
+			v.add("description", "REQUIRED", "description is required");
 		let defaultEnabled = false;
 		if (input?.defaultEnabled !== undefined) {
 			if (typeof input.defaultEnabled !== "boolean") {
 				v.add(
 					"defaultEnabled",
 					"INVALID_TYPE",
-					"defaultEnabled phải là true/false",
+					"defaultEnabled must be true/false",
 				);
 			} else {
 				defaultEnabled = input.defaultEnabled;
@@ -1354,7 +1354,7 @@ export class PlatformCoreService {
 				v.add(
 					"rolloutPercent",
 					"OUT_OF_RANGE",
-					"rolloutPercent phải là số nguyên 0-100",
+					"rolloutPercent must be an integer 0-100",
 				);
 			} else {
 				rolloutPercent = input.rolloutPercent;
@@ -1370,7 +1370,7 @@ export class PlatformCoreService {
 				v.add(
 					"tenantOverrides",
 					"INVALID_TYPE",
-					"tenantOverrides phải là đối tượng tenant -> true/false",
+					"tenantOverrides must be an object tenant -> true/false",
 				);
 			} else {
 				for (const [tenant, value] of Object.entries(
@@ -1381,7 +1381,7 @@ export class PlatformCoreService {
 						v.add(
 							`tenantOverrides.${tenant}`,
 							"INVALID_TYPE",
-							`tenantOverrides.${tenant} phải là true/false`,
+							`tenantOverrides.${tenant} must be true/false`,
 						);
 					} else {
 						tenantOverrides[tenantKey] = value;

@@ -58,10 +58,10 @@ function tokenize(source: string): Token[] {
 		}
 		if (char === "{") {
 			const end = source.indexOf("}", i + 1);
-			if (end < 0) throw new Error("thiếu dấu } đóng tham chiếu trường");
+			if (end < 0) throw new Error("missing closing } for field reference");
 			const key = source.slice(i + 1, end).trim();
 			if (!/^[a-z][a-z0-9]*(?:[-_][a-z0-9]+)*$/.test(key)) {
-				throw new Error(`tham chiếu trường {${key}} không hợp lệ`);
+				throw new Error(`field reference {${key}} is invalid`);
 			}
 			tokens.push({ type: "ref", value: key });
 			i = end + 1;
@@ -79,7 +79,7 @@ function tokenize(source: string): Token[] {
 			}
 			const raw = source.slice(i, j);
 			if (dots > 1 || !Number.isFinite(Number(raw))) {
-				throw new Error(`số "${raw}" không hợp lệ`);
+				throw new Error(`number "${raw}" is invalid`);
 			}
 			tokens.push({ type: "number", value: raw });
 			i = j;
@@ -92,7 +92,7 @@ function tokenize(source: string): Token[] {
 			i = j;
 			continue;
 		}
-		throw new Error(`ký tự "${char}" không được phép trong công thức`);
+		throw new Error(`character "${char}" is not allowed in a formula`);
 	}
 	return tokens;
 }
@@ -100,14 +100,14 @@ function tokenize(source: string): Token[] {
 /** Parses a formula or throws Error with a Vietnamese reason. */
 export function parseFormula(source: unknown): ParsedFormula {
 	if (typeof source !== "string" || !source.trim()) {
-		throw new Error("công thức là bắt buộc");
+		throw new Error("formula is required");
 	}
 	const trimmed = source.trim();
 	if (trimmed.length > MAX_FORMULA_LENGTH) {
-		throw new Error(`công thức dài quá ${MAX_FORMULA_LENGTH} ký tự`);
+		throw new Error(`formula is longer than ${MAX_FORMULA_LENGTH} character`);
 	}
 	const tokens = tokenize(trimmed);
-	if (tokens.length === 0) throw new Error("công thức rỗng");
+	if (tokens.length === 0) throw new Error("formula is empty");
 	let position = 0;
 	const references: string[] = [];
 
@@ -137,7 +137,7 @@ export function parseFormula(source: unknown): ParsedFormula {
 	}
 	function parseFactor(): FormulaNode {
 		const token = peek();
-		if (!token) throw new Error("công thức kết thúc bất ngờ");
+		if (!token) throw new Error("formula ended unexpectedly");
 		if (token.type === "operator" && token.value === "-") {
 			position += 1;
 			return { kind: "negate", operand: parseFactor() };
@@ -159,18 +159,18 @@ export function parseFormula(source: unknown): ParsedFormula {
 			position += 1;
 			const inner = parseExpression();
 			if (peek()?.type !== "close")
-				throw new Error("thiếu dấu ) đóng ngoặc");
+				throw new Error("missing closing parenthesis )");
 			position += 1;
 			return inner;
 		}
 		throw new Error(
-			`"${token.value}" không hợp lệ ở vị trí này trong công thức`,
+			`"${token.value}" is invalid at this position in the formula`,
 		);
 	}
 
 	const ast = parseExpression();
 	if (position !== tokens.length) {
-		throw new Error(`phần thừa "${tokens[position]!.value}" sau công thức`);
+		throw new Error(`unexpected trailing part "${tokens[position]!.value}" after the formula`);
 	}
 	return { source: trimmed, ast, references };
 }

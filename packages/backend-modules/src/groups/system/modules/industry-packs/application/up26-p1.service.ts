@@ -106,19 +106,19 @@ export class IndustryPacksUp26Service {
 		const steps = [
 			{
 				code: "apply-pack",
-				title: `Áp gói ngành ${pack.name}`,
+				title: `Apply industry package ${pack.name}`,
 				estimatedMinutes: 2,
 				done: true,
 			},
 			{
 				code: "import-data",
-				title: "Chuyển dữ liệu Excel/phần mềm cũ (xem trước lỗi)",
+				title: "Migrate Excel/legacy software data (preview errors)",
 				estimatedMinutes: 6,
 				done: imports.some((entry) => entry.status === "committed"),
 			},
 			{
 				code: "enable-features",
-				title: "Bật tính năng riêng ngành cho gian hàng",
+				title: "Enable industry-specific features for the store",
 				estimatedMinutes: 3,
 				done:
 					this.store.up26List<FeatureToggle>(
@@ -128,7 +128,7 @@ export class IndustryPacksUp26Service {
 			},
 			{
 				code: "first-sale",
-				title: "Bán thử đơn đầu tiên và in chứng từ mẫu ngành",
+				title: "Sell a trial first order and print sample industry documents",
 				estimatedMinutes: 4,
 				done: false,
 			},
@@ -170,14 +170,14 @@ export class IndustryPacksUp26Service {
 		if (!Array.isArray(input.rows) || input.rows.length === 0) {
 			throw new ApiError(
 				"IMPORT_ROWS_REQUIRED",
-				"rows phải là mảng có ít nhất một dòng dữ liệu",
+				"rows must be an array with at least one data row",
 				400,
 			);
 		}
 		if (input.rows.length > 5000) {
 			throw new ApiError(
 				"IMPORT_TOO_LARGE",
-				"Mỗi đợt xem trước tối đa 5000 dòng",
+				"Each preview batch is limited to 5000 rows",
 				400,
 			);
 		}
@@ -191,20 +191,20 @@ export class IndustryPacksUp26Service {
 				rowErrors.push({ row: index + 1, field, message });
 			if (entity === "product" || entity === "inventory") {
 				const sku = typeof row.sku === "string" ? row.sku.trim() : "";
-				if (!sku) fail("sku", "Thiếu mã SKU");
+				if (!sku) fail("sku", "Missing SKU code");
 				else if (seenSku.has(sku.toLowerCase()))
-					fail("sku", `SKU ${sku} trùng trong file`);
+					fail("sku", `SKU ${sku} is duplicated in the file`);
 				else seenSku.add(sku.toLowerCase());
 			}
 			if (entity === "product") {
 				if (typeof row.name !== "string" || !row.name.trim())
-					fail("name", "Thiếu tên sản phẩm");
+					fail("name", "Missing product name");
 				if (
 					typeof row.price !== "number" ||
 					!Number.isFinite(row.price) ||
 					row.price < 0
 				)
-					fail("price", "Giá phải là số không âm");
+					fail("price", "price must be a non-negative number");
 			}
 			if (entity === "inventory") {
 				if (
@@ -212,23 +212,23 @@ export class IndustryPacksUp26Service {
 					!Number.isInteger(row.quantity) ||
 					row.quantity < 0
 				)
-					fail("quantity", "Số lượng tồn phải là số nguyên không âm");
+					fail("quantity", "stock quantity must be a non-negative integer");
 			}
 			if (entity === "customer") {
 				if (typeof row.name !== "string" || !row.name.trim())
-					fail("name", "Thiếu tên khách hàng");
+					fail("name", "Missing customer name");
 				try {
 					assertOptionalPhoneVN(row.phone, "phone");
 				} catch {
-					fail("phone", "Số điện thoại không hợp lệ");
+					fail("phone", "Invalid phone number");
 				}
 				try {
 					assertOptionalEmail(row.email, "email");
 				} catch {
-					fail("email", "Email không hợp lệ");
+					fail("email", "Invalid email");
 				}
 				if (!row.phone && !row.email)
-					fail("phone", "Khách hàng cần số điện thoại hoặc email");
+					fail("phone", "The customer needs a phone number or an email");
 			}
 			if (rowErrors.length > 0) errors.push(...rowErrors);
 			else validRows.push(row);
@@ -265,19 +265,19 @@ export class IndustryPacksUp26Service {
 		if (!preview)
 			throw new ApiError(
 				"IMPORT_PREVIEW_NOT_FOUND",
-				"Không tìm thấy bản xem trước",
+				"Preview not found",
 				404,
 			);
 		if (preview.status === "committed")
 			throw new ApiError(
 				"IMPORT_ALREADY_COMMITTED",
-				"Bản xem trước đã được chốt",
+				"The preview has already been committed",
 				409,
 			);
 		if (preview.validRows.length === 0)
 			throw new ApiError(
 				"IMPORT_NO_VALID_ROWS",
-				"Không có dòng hợp lệ để chuyển dữ liệu",
+				"There are no valid rows to migrate",
 				400,
 			);
 		preview.status = "committed";
@@ -290,7 +290,7 @@ export class IndustryPacksUp26Service {
 			acceptedRows: preview.validRows.length,
 			rejectedRows: preview.totalRows - preview.validRows.length,
 			nextStep:
-				"Dữ liệu hợp lệ đã sẵn sàng cho bộ nhập của module sở hữu (catalog/CRM/kho)",
+				"Valid data is ready for the owning module importer (catalog/CRM/inventory)",
 		};
 	}
 
@@ -344,31 +344,31 @@ export class IndustryPacksUp26Service {
 		};
 		add(
 			"omnichannel",
-			"Bật bán đa kênh",
+			"Enable multichannel selling",
 			orders,
 			1000,
-			"Đơn/tháng đã vượt ngưỡng bán một kênh",
+			"Orders/month already exceed the single-channel selling threshold",
 		);
 		add(
 			"advanced-warehouse",
-			"Nâng cấp kho nâng cao",
+			"Upgrade to advanced warehouse",
 			products,
 			5000,
-			"Danh mục lớn cần vị trí kho và kiểm kê theo khu",
+			"Large categories need warehouse locations and zone-based stock counts",
 		);
 		add(
 			"hrm-payroll",
-			"Bật nhân sự & lương",
+			"Enable HR & payroll",
 			users,
 			10,
-			"Đội ngũ từ 10 người nên chấm công/tính lương tự động",
+			"Teams of 10+ people should automate attendance/payroll",
 		);
 		add(
 			"multi-company",
-			"Quản lý đa chi nhánh/pháp nhân",
+			"Manage multiple branches/legal entities",
 			branches,
 			2,
-			"Từ 2 chi nhánh cần báo cáo hợp nhất và phân quyền từng đơn vị",
+			"From 2 branches, consolidated reporting and per-unit permissions are needed",
 		);
 		return {
 			tenantId,
@@ -395,14 +395,14 @@ export class IndustryPacksUp26Service {
 		if (!(FEATURES[pack.code] ?? []).includes(feature))
 			throw new ApiError(
 				"FEATURE_NOT_IN_PACK",
-				`Tính năng ${feature} không thuộc gói ${pack.code}`,
+				`Feature ${feature} is not included in the package ${pack.code}`,
 				400,
 				{ available: FEATURES[pack.code] ?? [] },
 			);
 		if (typeof input.enabled !== "boolean")
 			throw new ApiError(
 				"FEATURE_ENABLED_INVALID",
-				"enabled phải là boolean",
+				"enabled must be a boolean",
 				400,
 			);
 		const existing = this.store

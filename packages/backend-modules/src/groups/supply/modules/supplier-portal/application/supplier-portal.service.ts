@@ -976,8 +976,8 @@ export class SupplierPortalService {
 		);
 	}
 
-	// ── SUPP-UP26-P1: lịch thanh toán minh bạch + chấm điểm NCC ───────
-	// (Xác nhận đơn, báo giao ASN, đính hóa đơn đã có ở SUP-02/03/04.)
+	// ── SUPP-UP26-P1: transparent payment schedule + supplier scoring ──
+	// (Order confirmation, ASN delivery notice, invoice attachment already in SUP-02/03/04.)
 
 	getPaymentSchedule(tenantId: string, userId: string, input: { at?: number } = {}) {
 		const at = input.at ?? Date.now();
@@ -998,7 +998,7 @@ export class SupplierPortalService {
 			lines: open };
 	}
 
-	/** Chấm điểm NCC theo đúng hạn giao, xác nhận đúng đơn và chất lượng chứng từ. */
+	/** Score suppliers by on-time delivery, correct order confirmation and document quality. */
 	getSupplierScorecard(tenantId: string, userId: string) {
 		const account = this.resolveAccount(tenantId, userId);
 		const supplierId = account.supplierId;

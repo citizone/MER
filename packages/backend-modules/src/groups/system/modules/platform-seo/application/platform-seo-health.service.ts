@@ -352,26 +352,26 @@ export class PlatformSeoHealthService {
       }),
     );
     if (!Array.isArray(input.rows) || input.rows.length === 0 || input.rows.length > 10000)
-      validator.add("rows", "REQUIRED", "rows là bắt buộc và tối đa 10000 dòng");
+      validator.add("rows", "REQUIRED", "rows is required and limited to 10000 rows");
     const rows = Array.isArray(input.rows) ? input.rows : [];
     rows.forEach((row, index) => {
       if (!row || !isValidPublicPath(row.path))
         validator.add(
           `rows[${index}].path`,
           "INVALID_PATH",
-          `rows[${index}].path phải là đường dẫn công khai bắt đầu bằng "/"`,
+          `rows[${index}].path must be a public path starting with "/"`,
         );
       if (typeof row?.indexed !== "boolean")
         validator.add(
           `rows[${index}].indexed`,
           "REQUIRED",
-          `rows[${index}].indexed là bắt buộc (true/false)`,
+          `rows[${index}].indexed is required (true/false)`,
         );
       if (
         row?.query !== undefined &&
         (typeof row.query !== "string" || row.query.trim().length > 500)
       )
-        validator.add(`rows[${index}].query`, "INVALID", "query không hợp lệ");
+        validator.add(`rows[${index}].query`, "INVALID", "query is invalid");
       if (row?.position !== undefined && row.position !== null)
         validator.check(() =>
           assertNumber(row.position, `rows[${index}].position`, {

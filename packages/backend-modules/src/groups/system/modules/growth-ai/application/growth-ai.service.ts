@@ -1109,7 +1109,7 @@ export class GrowthAiService {
 				{
 					kind: "purchase-order.create",
 					source: "forecast",
-					title: `Nhập ${sku.suggestedOrderQuantity} × ${sku.sku} cho kho ${sku.warehouseId}`,
+					title: `Import ${sku.suggestedOrderQuantity} × ${sku.sku} cho kho ${sku.warehouseId}`,
 					explanation: sku.explanation.join("; "),
 					payload: {
 						supplierId: sku.supplierId,
@@ -1182,8 +1182,8 @@ export class GrowthAiService {
 		if (parsed.kind === "unknown" || parsed.missing.length > 0) {
 			const question =
 				parsed.kind === "unknown"
-					? "Mình chưa hiểu lệnh này. Hiện mình thực thi được lệnh nhập hàng, ví dụ: “nhập 50 SKU-001 từ nhà cung cấp ABC”. Bạn mô tả rõ hơn giúp mình nhé?"
-					: `Lệnh còn thiếu thông tin: ${parsed.missing.join(", ")}. Bạn bổ sung giúp mình để mình soạn hành động chính xác nhé?`;
+					? "I did not understand this command. I can currently execute purchase commands, e.g. “nhập 50 SKU-001 from supplier ABC”. Please describe it in more detail."
+					: `The command is missing information: ${parsed.missing.join(", ")}. Please add it so I can prepare the exact action.`;
 			this.audit(tenantId, options, "growth.command-clarified", "", {
 				text,
 				missing: parsed.missing,
@@ -1202,7 +1202,7 @@ export class GrowthAiService {
 		if (!purchase.supplierId || purchase.lastUnitCost === undefined) {
 			return {
 				status: "clarification-needed",
-				question: `Chưa có lịch sử nhập cho ${parsed.sku} nên mình chưa biết nhà cung cấp và giá nhập. Bạn cho mình nhà cung cấp của mặt hàng này nhé?`,
+				question: `No purchase history for ${parsed.sku} so the supplier and purchase price are unknown. Please provide the supplier for this item.`,
 				missing: ["supplier"],
 			};
 		}
@@ -1210,7 +1210,7 @@ export class GrowthAiService {
 		if (!warehouseId) {
 			return {
 				status: "clarification-needed",
-				question: `Chưa xác định được kho nhập cho ${parsed.sku}. Bạn cho mình mã kho nhé?`,
+				question: `The receiving warehouse for ${parsed.sku}. could not be determined. Please provide the warehouse code.`,
 				missing: ["warehouse"],
 			};
 		}
@@ -1219,8 +1219,8 @@ export class GrowthAiService {
 			{
 				kind: "purchase-order.create",
 				source: "command",
-				title: `Nhập ${parsed.quantity} × ${parsed.sku} (lệnh: “${text}”)`,
-				explanation: `Soạn từ lệnh ngôn ngữ tự nhiên qua seam ${this.nlParser.name}; nhà cung cấp + giá nhập lấy từ lịch sử mua hàng gần nhất của ${parsed.sku}.`,
+				title: `Import ${parsed.quantity} × ${parsed.sku} (command: “${text}”)`,
+				explanation: `Prepared from a natural-language command via seam ${this.nlParser.name}; supplier + purchase price taken from the latest purchase history of ${parsed.sku}.`,
 				payload: {
 					supplierId: purchase.supplierId,
 					warehouseId,
@@ -1311,10 +1311,10 @@ export class GrowthAiService {
 				{
 					kind: "inbox.reply",
 					source: "inbox",
-					title: `Trả lời tin nhắn ${input.channel} (${classification.intent})`,
+					title: `Reply to message ${input.channel} (${classification.intent})`,
 					explanation: classification.sensitive
-						? "Tin nhắn nhạy cảm (khiếu nại/giá): bắt buộc người duyệt theo GRW-03."
-						: `Ý định ${classification.intent}, độ tin cậy ${classification.confidence}.`,
+						? "Sensitive message (complaint/price): human approval is required per GRW-03."
+						: `Intent ${classification.intent}, confidence ${classification.confidence}.`,
 					payload: { messageId: message.id, reply: draftReply },
 					confidence: classification.confidence,
 				},
@@ -1482,9 +1482,9 @@ export class GrowthAiService {
 				segment,
 				nextBestAction: this.nextBestActionFor(segment),
 				explanation: [
-					`Lần mua gần nhất: ${recencyDays === null ? "chưa từng mua" : `${recencyDays} ngày trước`}`,
-					`${frequency} đơn trong ${windowDays} ngày, tổng ${monetary} VND`,
-					`Rủi ro rời bỏ ${churnRisk} theo mô hình RFM (recency 65% + frequency 35%)`,
+					`Last purchase: ${recencyDays === null ? "never purchased" : `${recencyDays} days ago`}`,
+					`${frequency} orders in ${windowDays} days, total ${monetary} VND`,
+					`Churn risk ${churnRisk} per the RFM model (recency 65% + frequency 35%)`,
 				],
 				computedAt: now,
 			};
@@ -1644,7 +1644,7 @@ export class GrowthAiService {
 		if (!insight) {
 			throw new ApiError(
 				"CUSTOMER_INSIGHT_NOT_FOUND",
-				`Không tìm thấy khách hàng ${customerId} trong CDP; hãy kiểm tra mã khách hoặc chạy cdp/refresh`,
+				`Not found: customer ${customerId} in the CDP; check the customer code or run cdp/refresh`,
 				404,
 				{ customerId },
 			);
@@ -1686,9 +1686,9 @@ export class GrowthAiService {
 				`Rất mong được phục vụ bạn trở lại!`,
 			expiresAt,
 			explanation: [
-				`Phân khúc ${insight.segment}, rủi ro rời bỏ ${risk}, CLV ước tính ${insight.clvEstimate} VND`,
-				`Mức giảm ${discountPercent}% theo bậc rủi ro/CLV, trần giảm ${maxDiscountAmount} VND (2% CLV, kẹp 50.000–500.000)`,
-				"Ưu đãi chỉ là bản nháp trong hàng chờ duyệt; chưa gửi cho khách.",
+				`Segment ${insight.segment}, churn risk ${risk}, estimated CLV ${insight.clvEstimate} VND`,
+				`Discount of ${discountPercent}% per risk/CLV tier, capped at ${maxDiscountAmount} VND (2% CLV, clamped to 50.000–500.000)`,
+				"The offer is only a draft in the approval queue; it has not been sent to the customer.",
 			],
 		};
 		const action = this.createAction(
@@ -1696,7 +1696,7 @@ export class GrowthAiService {
 			{
 				kind: "customer.winback-offer",
 				source: "cdp",
-				title: `Ưu đãi giữ chân khách ${customerId}: giảm ${discountPercent}%`,
+				title: `Customer retention offer ${customerId}: discount ${discountPercent}%`,
 				explanation: offer.explanation.join("; "),
 				payload: { ...offer },
 				confidence: Number(
@@ -2004,18 +2004,18 @@ export class GrowthAiService {
 				),
 			);
 			const explanation = [
-				`Tốc độ bán nền ${baseline.toFixed(2)} sp/ngày trong ${windowDays} ngày qua`,
-				`Tồn khả dụng ${balance.available}, đủ bán ${daysOfCover === null ? "—" : `${daysOfCover} ngày`}`,
-				`Lead time nhà cung cấp ${purchase.leadTimeDays} ngày`,
+				`Baseline sales rate ${baseline.toFixed(2)} sp/days trong ${windowDays} days qua`,
+				`Available stock ${balance.available}, enough for ${daysOfCover === null ? "—" : `${daysOfCover} days`}`,
+				`Supplier lead time ${purchase.leadTimeDays} days`,
 			];
 			if (appliedEvents.size > 0) {
 				explanation.push(
-					`Sự kiện mùa vụ trong kỳ dự báo: ${[...appliedEvents].join(", ")}`,
+					`Seasonal events in the forecast period: ${[...appliedEvents].join(", ")}`,
 				);
 			}
 			if (suggestedOrderQuantity > 0) {
 				explanation.push(
-					`Đề xuất nhập ${suggestedOrderQuantity} để đủ bán ${horizonDays} ngày + 1 lead time`,
+					`Suggested import of ${suggestedOrderQuantity} to cover ${horizonDays} days + 1 lead time`,
 				);
 			}
 			forecasts.push({

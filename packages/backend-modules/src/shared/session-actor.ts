@@ -20,7 +20,7 @@ export function requireSessionActor(actorHeader: string | undefined): string {
 	if (!actor) {
 		throw new ApiError(
 			"ACTOR_REQUIRED",
-			"Hành động này yêu cầu phiên đăng nhập gắn tài khoản; vui lòng đăng nhập lại",
+			"This action requires an account-bound session; please sign in again",
 			401,
 		);
 	}

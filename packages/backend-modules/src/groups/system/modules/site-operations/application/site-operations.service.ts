@@ -105,7 +105,7 @@ export class SiteOperationsService {
 		let customerName: string | undefined;
 		if (input?.customerName !== undefined) {
 			if (typeof input.customerName !== "string" || !input.customerName.trim()) {
-				v.add("customerName", "INVALID_TYPE", "customerName phải là chuỗi không rỗng");
+				v.add("customerName", "INVALID_TYPE", "customerName must be a non-empty string");
 			} else {
 				customerName = input.customerName.trim();
 			}
@@ -113,7 +113,7 @@ export class SiteOperationsService {
 		let contactEmail: string | undefined;
 		if (input?.contactEmail !== undefined) {
 			if (!isValidEmail(input.contactEmail)) {
-				v.add("contactEmail", "INVALID_EMAIL", "contactEmail phải là email hợp lệ");
+				v.add("contactEmail", "INVALID_EMAIL", "contactEmail must be a valid email");
 			} else {
 				contactEmail = (input.contactEmail as string).trim().toLowerCase();
 			}
@@ -122,7 +122,7 @@ export class SiteOperationsService {
 		if (!this.deps.packs) {
 			throw new ApiError(
 				"SITE_OPERATIONS_NOT_WIRED",
-				"WebsitePacksService chưa được nối dây cho site-operations",
+				"WebsitePacksService is not wired for site-operations",
 				503,
 			);
 		}
@@ -179,7 +179,7 @@ export class SiteOperationsService {
 		const tenant = assertNonEmptyString(tenantId, "orgId").toLowerCase();
 		const v = new FieldValidator();
 		if (note !== undefined && typeof note !== "string") {
-			v.add("note", "INVALID_TYPE", "note phải là chuỗi");
+			v.add("note", "INVALID_TYPE", "note must be a string");
 		}
 		v.throwIfInvalid();
 		const state = this.store.getState(tenant);
@@ -188,7 +188,7 @@ export class SiteOperationsService {
 		if (!item) {
 			throw new ApiError(
 				"CHECKLIST_ITEM_NOT_FOUND",
-				`Mục checklist ${key} không tồn tại`,
+				`Checklist item ${key} does not exist`,
 				404,
 				{ key, knownKeys: operation.checklist.map((entry) => entry.key) },
 			);
@@ -231,7 +231,7 @@ export class SiteOperationsService {
 		if (missing.length > 0) {
 			throw new ApiError(
 				"HANDOVER_INCOMPLETE",
-				`Chưa thể go-live, còn thiếu checklist: ${missing.join(", ")}`,
+				`Cannot go live yet; incomplete checklist items: ${missing.join(", ")}`,
 				409,
 				{ missing },
 			);
@@ -280,7 +280,7 @@ export class SiteOperationsService {
 		if (operation.status !== "suspended") {
 			throw new ApiError(
 				"OPERATION_NOT_SUSPENDED",
-				`Site vận hành đang ở trạng thái ${operation.status}, không cần resume`,
+				`The site operation is in status ${operation.status}, does not need to be resumed`,
 				409,
 				{ status: operation.status },
 			);
@@ -307,25 +307,25 @@ export class SiteOperationsService {
 		const tenant = assertNonEmptyString(tenantId, "orgId").toLowerCase();
 		const v = new FieldValidator();
 		const name = typeof input?.name === "string" ? input.name.trim() : "";
-		if (!name) v.add("name", "REQUIRED", "name là bắt buộc");
+		if (!name) v.add("name", "REQUIRED", "name is required");
 		const targetVersion =
 			typeof input?.targetVersion === "string" ? input.targetVersion.trim() : "";
 		if (!SEMVER_PATTERN.test(targetVersion)) {
 			v.add(
 				"targetVersion",
 				"INVALID_VERSION",
-				"targetVersion phải là semver (ví dụ: 2.1.0)",
+				"targetVersion must be a semver version (e.g. 2.1.0)",
 			);
 		}
 		const siteIds: string[] = [];
 		if (!Array.isArray(input?.siteIds) || input.siteIds.length === 0) {
-			v.add("siteIds", "REQUIRED", "siteIds phải là mảng không rỗng");
+			v.add("siteIds", "REQUIRED", "siteIds must be a non-empty array");
 		} else {
 			input.siteIds.forEach((siteId, index) => {
 				if (typeof siteId !== "string" || !siteId.trim()) {
-					v.add(`siteIds[${index}]`, "INVALID_TYPE", "siteId phải là chuỗi không rỗng");
+					v.add(`siteIds[${index}]`, "INVALID_TYPE", "siteId must be a non-empty string");
 				} else if (siteIds.includes(siteId.trim())) {
-					v.add(`siteIds[${index}]`, "DUPLICATE", `siteId ${siteId} bị khai báo trùng`);
+					v.add(`siteIds[${index}]`, "DUPLICATE", `siteId ${siteId} is declared more than once`);
 				} else {
 					siteIds.push(siteId.trim());
 				}
@@ -334,7 +334,7 @@ export class SiteOperationsService {
 		let coreDefaults: unknown[] = [];
 		if (input?.coreDefaults !== undefined) {
 			if (!Array.isArray(input.coreDefaults)) {
-				v.add("coreDefaults", "INVALID_TYPE", "coreDefaults phải là mảng định nghĩa trường");
+				v.add("coreDefaults", "INVALID_TYPE", "coreDefaults must be an array of field definitions");
 			} else {
 				coreDefaults = input.coreDefaults;
 			}
@@ -342,14 +342,14 @@ export class SiteOperationsService {
 		const siteDefaults: Record<string, unknown[]> = {};
 		if (input?.siteDefaults !== undefined) {
 			if (!isRecord(input.siteDefaults)) {
-				v.add("siteDefaults", "INVALID_TYPE", "siteDefaults phải là object theo siteId");
+				v.add("siteDefaults", "INVALID_TYPE", "siteDefaults must be an object theo siteId");
 			} else {
 				for (const [siteId, defaults] of Object.entries(input.siteDefaults)) {
 					if (!Array.isArray(defaults)) {
 						v.add(
 							`siteDefaults.${siteId}`,
 							"INVALID_TYPE",
-							"siteDefaults theo site phải là mảng định nghĩa trường",
+							"siteDefaults theo site must be an array of field definitions",
 						);
 					} else {
 						siteDefaults[siteId] = defaults;
@@ -412,7 +412,7 @@ export class SiteOperationsService {
 		if (wave.status !== "planned") {
 			throw new ApiError(
 				"UPGRADE_WAVE_ALREADY_RUN",
-				`Đợt nâng cấp đã chạy (trạng thái ${wave.status}), không chạy lại`,
+				`Upgrade wave has already run (status ${wave.status}), it cannot be run again`,
 				409,
 				{ status: wave.status },
 			);
@@ -420,7 +420,7 @@ export class SiteOperationsService {
 		if (!this.deps.customization) {
 			throw new ApiError(
 				"SITE_OPERATIONS_NOT_WIRED",
-				"CustomizationEngineService chưa được nối dây cho site-operations",
+				"CustomizationEngineService is not wired for site-operations",
 				503,
 			);
 		}
@@ -443,24 +443,24 @@ export class SiteOperationsService {
 				site.differences = verification.differences;
 				if (!verification.intact) {
 					site.status = "failed";
-					site.detail = `Tùy biến khách không nguyên vẹn sau nâng cấp: ${verification.differences.join("; ")}`;
+					site.detail = `Customer customizations are not intact after the upgrade: ${verification.differences.join("; ")}`;
 				} else if (report.conflicts.length > 0) {
 					site.status = "conflict";
 					site.detail = report.conflicts
 						.map(
 							(c) =>
-								`${c.objectType}.${c.key}: lõi ${c.coreType} xung đột tùy biến khách ${c.customerType} (giữ bản khách)`,
+								`${c.objectType}.${c.key}: core ${c.coreType} conflicts with customer customization ${c.customerType} (keeping the customer version)`,
 						)
 						.join("; ");
 				} else {
 					site.status = "upgraded";
-					site.detail = `Đã nâng cấp lên ${wave.targetVersion}, thêm ${report.added.length} trường mặc định, tùy biến nguyên vẹn`;
+					site.detail = `Upgraded to ${wave.targetVersion}, added ${report.added.length} default fields; customizations intact`;
 				}
 			} catch (error) {
 				// One site failing never stops the rest of the wave.
 				site.status = "failed";
 				site.detail =
-					error instanceof Error ? error.message : "Lỗi nâng cấp không xác định";
+					error instanceof Error ? error.message : "Unknown upgrade error";
 			}
 		}
 		const failed = wave.sites.filter((site) => site.status === "failed").length;
@@ -497,7 +497,7 @@ export class SiteOperationsService {
 			// Tenant isolation: another tenant's record is simply absent.
 			throw new ApiError(
 				"SITE_OPERATION_NOT_FOUND",
-				"Bản ghi vận hành site không tồn tại",
+				"Site operation record does not exist",
 				404,
 				{ operationId: id },
 			);
@@ -511,7 +511,7 @@ export class SiteOperationsService {
 		if (!wave) {
 			throw new ApiError(
 				"UPGRADE_WAVE_NOT_FOUND",
-				"Đợt nâng cấp không tồn tại",
+				"Upgrade wave does not exist",
 				404,
 				{ waveId: id },
 			);

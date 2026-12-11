@@ -203,11 +203,11 @@ export class GrowthCommerceService {
 			{
 				kind: "document.book",
 				source: "document",
-				title: `Ghi sổ nháp chứng từ ${draft.invoiceNumber ?? draft.id}`,
+				title: `Post draft document ${draft.invoiceNumber ?? draft.id}`,
 				explanation:
 					lowConfidenceFields.length === 0
-						? "Trích xuất sạch, không trường nào độ tin cậy thấp."
-						: `Cần kiểm tra: ${lowConfidenceFields.join("; ")}`,
+						? "Clean extraction; no low-confidence fields."
+						: `Needs review: ${lowConfidenceFields.join("; ")}`,
 				payload: { draftId: draft.id },
 				confidence: extraction.confidence,
 			},
@@ -355,12 +355,12 @@ export class GrowthCommerceService {
 			projectedProfitCandidate,
 			lossBlocked,
 			explanation: [
-				`Giá ${currentPrice} → ${candidatePrice} (${(priceChangePct * 100).toFixed(1)}%), độ co giãn ${elasticity} → cầu thay đổi ${(demandChangePct * 100).toFixed(1)}%`,
-				`Biên lợi nhuận ${(marginNowPct * 100).toFixed(1)}% → ${(marginCandidatePct * 100).toFixed(1)}%`,
-				`Lợi nhuận tháng dự kiến ${projectedProfitNow} → ${projectedProfitCandidate} VND`,
+				`Price: ${currentPrice} → ${candidatePrice} (${(priceChangePct * 100).toFixed(1)}%), elasticity ${elasticity} → demand change ${(demandChangePct * 100).toFixed(1)}%`,
+				`Profit margin ${(marginNowPct * 100).toFixed(1)}% → ${(marginCandidatePct * 100).toFixed(1)}%`,
+				`Expected monthly profit ${projectedProfitNow} → ${projectedProfitCandidate} VND`,
 				...(lossBlocked
 					? [
-							"Giá ứng viên thấp hơn giá vốn: khuyến mãi này làm lỗ và bị chặn.",
+							"The candidate price is below cost: this promotion loses money and is blocked.",
 						]
 					: []),
 			],
@@ -433,7 +433,7 @@ export class GrowthCommerceService {
 			{
 				kind: "price.change",
 				source: "pricing",
-				title: `Đổi giá ${input.sku} → ${recommendedPrice} VND`,
+				title: `Change price ${input.sku} → ${recommendedPrice} VND`,
 				explanation: simulation.explanation.join("; "),
 				payload: {
 					sku: input.sku,
@@ -545,8 +545,8 @@ export class GrowthCommerceService {
 				action: null,
 				reason:
 					coverDays === null
-						? "Chưa có dữ liệu bán để tính ngày tồn; giữ nguyên giá."
-						: `Tồn kho còn ${coverDays} ngày bán, chưa cần giảm giá; giữ nguyên giá.`,
+						? "No sales data to compute stock days; price unchanged."
+						: `Stock covers ${coverDays} days of sales; no discount needed yet; price unchanged.`,
 			};
 		}
 		const simulation = this.simulatePricing(
@@ -576,10 +576,10 @@ export class GrowthCommerceService {
 			{
 				kind: "price.change",
 				source: "pricing",
-				title: `Giảm giá tự động ${sku} → ${candidatePrice} VND (-${effectiveDiscountPercent}%)`,
+				title: `Automatic discount ${sku} → ${candidatePrice} VND (-${effectiveDiscountPercent}%)`,
 				explanation:
-					`Tồn kho ${availableStock} đơn vị ≈ ${coverDays} ngày bán; ` +
-					`giảm ${discountPercent}% theo bậc tồn, sàn giá vốn +5% là ${floorPrice} VND. ` +
+					`Inventory ${availableStock} units ≈ ${coverDays} days of stock; ` +
+					`discount ${discountPercent}% per stock tier; the cost+5% floor is ${floorPrice} VND. ` +
 					simulation.explanation.join("; "),
 				payload: {
 					sku,
@@ -602,7 +602,7 @@ export class GrowthCommerceService {
 			discountPercent: effectiveDiscountPercent,
 			simulation,
 			action,
-			reason: `Tồn kho ${coverDays} ngày bán: đề xuất giảm ${effectiveDiscountPercent}% chờ người duyệt, chưa đổi giá.`,
+			reason: `Inventory ${coverDays} days of stock: suggested discount of ${effectiveDiscountPercent}% pending approval; price not changed yet.`,
 		};
 	}
 
@@ -878,8 +878,8 @@ export class GrowthCommerceService {
 					{
 						kind: "stock.transfer",
 						source: "transfer",
-						title: `Chuyển ${quantity} × ${sku} từ ${rec.fromWarehouseId} sang ${rec.toWarehouseId}`,
-						explanation: `Kho nguồn còn đủ bán ${source.cover === Number.POSITIVE_INFINITY ? "rất lâu (không bán)" : `${source.cover.toFixed(1)} ngày`}, kho đích chỉ còn ${target.cover.toFixed(1)} ngày; tiết kiệm ước tính ${estimatedSaving} VND so với nhập mới.`,
+						title: `Move ${quantity} × ${sku} from ${rec.fromWarehouseId} sang ${rec.toWarehouseId}`,
+						explanation: `The source warehouse has enough stock for ${source.cover === Number.POSITIVE_INFINITY ? "a very long time (no sales)" : `${source.cover.toFixed(1)} days`}, the destination warehouse has only ${target.cover.toFixed(1)} days; estimated saving ${estimatedSaving} VND versus importing new stock.`,
 						payload: {
 							sku,
 							fromWarehouseId: rec.fromWarehouseId,
@@ -1117,9 +1117,9 @@ export class GrowthCommerceService {
 					kind: "journal.post",
 					source: "reconciliation",
 					title: moneyIn
-						? `Gợi ý hạch toán thu ${amount} VND từ sao kê`
-						: `Gợi ý hạch toán chi ${amount} VND từ sao kê`,
-					explanation: `Dòng sao kê ${index + 1} (${line.description ?? line.reference ?? "không mô tả"}) chưa khớp bút toán nào; gợi ý theo ánh xạ mặc định của MER, người duyệt có thể sửa trước khi ghi sổ.`,
+						? `Suggested receipt posting of ${amount} VND from the statement`
+						: `Suggested expense posting of ${amount} VND from the statement`,
+					explanation: `Statement line ${index + 1} (${line.description ?? line.reference ?? "no description"}) does not match any journal entry yet; suggested per MER default mapping, the approver can edit before posting.`,
 					payload: {
 						memo: `Bank statement line ${index + 1}: ${line.description ?? ""}`.trim(),
 						lines: moneyIn
@@ -1914,9 +1914,9 @@ export class GrowthCommerceService {
 			{
 				kind: "social.publish",
 				source: "social",
-				title: `Đăng nội dung: ${variant.title}`,
+				title: `Publish content: ${variant.title}`,
 				explanation:
-					"Biến thể nội dung AI đã được duyệt nội dung; duyệt hành động này để đăng qua module social-live-commerce.",
+					"The AI content variant has been approved; approve this action to publish via the social-live-commerce module.",
 				payload: {
 					variantId: variant.id,
 					listingId: variant.listingId,

@@ -4,6 +4,7 @@ import {
 	createCorrelationId,
 	type AuditStore,
 	type OutboxStore,
+	matchesSearch,
 } from "@mer/backend-platform";
 import type { EntitySeoData } from "../domain/platform-seo";
 import { isValidPublicPath } from "../domain/platform-seo";
@@ -523,17 +524,18 @@ export class PlatformSeoVisibilityService {
 		tenantId: string,
 		query: { page?: number; pageSize?: number; q?: string },
 	) {
-		const needle = query.q?.trim().toLowerCase();
-		if (needle && needle.length > 200)
+		if (query.q !== undefined && query.q.trim().length > 200)
 			throw validation("q must be at most 200 characters");
 		const filtered = this.store
 			.listBranches(tenantId)
-			.filter(
-				(branch) =>
-					!needle ||
-					[branch.name, branch.path, branch.regionCode, branch.category].some(
-						(value) => value?.toLowerCase().includes(needle),
-					),
+			.filter((branch) =>
+				matchesSearch(
+					query.q,
+					branch.name,
+					branch.path,
+					branch.regionCode,
+					branch.category,
+				),
 			)
 			.sort((a, b) => b.updatedAt - a.updatedAt);
 		return paginate(filtered, query.page, query.pageSize);

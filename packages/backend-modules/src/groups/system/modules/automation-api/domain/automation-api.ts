@@ -1,3 +1,5 @@
+import { matchesSearch } from "@mer/backend-platform/src/text-normalize";
+
 /**
  * Automation & API domain model (AUT) — tenant API keys, outbound
  * webhooks and simple event-driven automation rules.
@@ -175,7 +177,7 @@ export function evaluateCondition(
 			return (
 				typeof actual === "string" &&
 				typeof expected === "string" &&
-				actual.includes(expected)
+				matchesSearch(expected, actual)
 			);
 		default:
 			return false;

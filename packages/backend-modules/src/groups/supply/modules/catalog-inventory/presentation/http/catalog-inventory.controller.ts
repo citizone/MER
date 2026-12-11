@@ -99,13 +99,14 @@ export class CatalogInventoryController {
 		@Param("orgId", new ParseUUIDPipe()) orgId: string,
 		@Query("warehouseId") warehouseId?: string,
 		@Query("sku") sku?: string,
+		@Query("search") search?: string,
 		@Query("page") page?: string,
 		@Query("pageSize") pageSize?: string,
 	) {
 		return {
 			data: this.inventory.listBalances(
 				orgId,
-				{ warehouseId, sku },
+				{ warehouseId, sku, search },
 				{ page, pageSize },
 			),
 		};
@@ -171,13 +172,14 @@ export class CatalogInventoryController {
 		@Query("warehouseId") warehouseId?: string,
 		@Query("sku") sku?: string,
 		@Query("referenceId") referenceId?: string,
+		@Query("search") search?: string,
 		@Query("page") page?: string,
 		@Query("pageSize") pageSize?: string,
 	) {
 		return {
 			data: this.inventory.listMovements(
 				orgId,
-				{ warehouseId, sku, referenceId },
+				{ warehouseId, sku, referenceId, search },
 				{ page, pageSize },
 			),
 		};
@@ -289,8 +291,11 @@ export class CatalogInventoryController {
 		@Param("orgId", new ParseUUIDPipe()) orgId: string,
 		@Query("warehouseId") warehouseId?: string,
 		@Query("sku") sku?: string,
+		@Query("search") search?: string,
 	) {
-		return { data: this.inventory.listLots(orgId, { warehouseId, sku }) };
+		return {
+			data: this.inventory.listLots(orgId, { warehouseId, sku, search }),
+		};
 	}
 
 	@Post("expiry-thresholds")

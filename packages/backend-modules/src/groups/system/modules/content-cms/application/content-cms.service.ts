@@ -3,6 +3,7 @@ import {
 	ApiError,
 	FieldValidator,
 	assertNonEmptyString,
+	matchesSearch,
 	paginate,
 	parsePageQuery,
 } from "@mer/backend-platform";
@@ -58,6 +59,8 @@ export interface UpdateEntryInput {
 export interface ListEntriesQuery {
 	typeCode?: string;
 	status?: string;
+	/** Free-text search over title/slug (accent/whitespace/case-insensitive). */
+	search?: string;
 	locale?: string;
 	page?: unknown;
 	pageSize?: unknown;
@@ -130,11 +133,11 @@ export class ContentCmsService {
 			validator.add(
 				"code",
 				"INVALID_SLUG",
-				"code phải là slug chữ thường, số và dấu gạch ngang (ví dụ: bai-viet)",
+				"code must be a slug of lowercase letters, digits and dashes (e.g. bai-viet)",
 			);
 		}
 		const name = typeof input?.name === "string" ? input.name.trim() : "";
-		if (!name) validator.add("name", "REQUIRED", "name là bắt buộc");
+		if (!name) validator.add("name", "REQUIRED", "name is required");
 
 		const fields = this.validateFieldDefinitions(input?.fields, validator);
 		validator.throwIfInvalid();
@@ -142,7 +145,7 @@ export class ContentCmsService {
 		if (this.store.getType(tenant, code)) {
 			throw new ApiError(
 				"CONTENT_TYPE_EXISTS",
-				`Loại nội dung ${code} đã tồn tại trong site này`,
+				`Content type ${code} already exists in this site`,
 				409,
 				{ code },
 			);
@@ -183,7 +186,7 @@ export class ContentCmsService {
 		if (!type) {
 			throw new ApiError(
 				"CONTENT_TYPE_NOT_FOUND",
-				`Loại nội dung ${code} không tồn tại trong site này`,
+				`Content type ${code} does not exist in this site`,
 				404,
 				{ code },
 			);
@@ -197,7 +200,7 @@ export class ContentCmsService {
 	): ContentFieldDefinition[] {
 		if (raw === undefined) return [];
 		if (!Array.isArray(raw)) {
-			validator.add("fields", "INVALID_TYPE", "fields phải là mảng định nghĩa trường");
+			validator.add("fields", "INVALID_TYPE", "fields must be an array of field definitions");
 			return [];
 		}
 		const definitions: ContentFieldDefinition[] = [];
@@ -205,7 +208,7 @@ export class ContentCmsService {
 		raw.forEach((entry, index) => {
 			const at = `fields[${index}]`;
 			if (!isRecord(entry)) {
-				validator.add(at, "INVALID_TYPE", `${at} phải là đối tượng định nghĩa trường`);
+				validator.add(at, "INVALID_TYPE", `${at} must be a field definition object`);
 				return;
 			}
 			const key = typeof entry.key === "string" ? entry.key.trim() : "";
@@ -213,16 +216,16 @@ export class ContentCmsService {
 				validator.add(
 					`${at}.key`,
 					"INVALID_SLUG",
-					`${at}.key phải là slug bắt đầu bằng chữ thường (ví dụ: tieu-de-phu)`,
+					`${at}.key must be a slug starting with a lowercase letter (e.g. tieu-de-phu)`,
 				);
 			} else if (seenKeys.has(key)) {
-				validator.add(`${at}.key`, "DUPLICATE_KEY", `Trường ${key} bị khai báo trùng`);
+				validator.add(`${at}.key`, "DUPLICATE_KEY", `Field ${key} is declared more than once`);
 			}
 			seenKeys.add(key);
 
 			const label = typeof entry.label === "string" ? entry.label.trim() : "";
 			if (!label) {
-				validator.add(`${at}.label`, "REQUIRED", `${at}.label là bắt buộc`);
+				validator.add(`${at}.label`, "REQUIRED", `${at}.label is required`);
 			}
 
 			const type = entry.type as ContentFieldType;
@@ -230,7 +233,7 @@ export class ContentCmsService {
 				validator.add(
 					`${at}.type`,
 					"INVALID_ENUM",
-					`${at}.type phải là một trong: ${CONTENT_FIELD_TYPES.join(", ")}`,
+					`${at}.type must be one of: ${CONTENT_FIELD_TYPES.join(", ")}`,
 				);
 			}
 
@@ -238,7 +241,7 @@ export class ContentCmsService {
 				validator.add(
 					`${at}.required`,
 					"INVALID_TYPE",
-					`${at}.required phải là true hoặc false`,
+					`${at}.required must be true or false`,
 				);
 			}
 
@@ -255,7 +258,7 @@ export class ContentCmsService {
 					validator.add(
 						`${at}.options`,
 						"REQUIRED",
-						`${at}.options là bắt buộc với trường select và phải là mảng chuỗi không rỗng`,
+						`${at}.options is required for a select field and must be a non-empty array of strings`,
 					);
 				} else {
 					options = rawOptions.map((option) => (option as string).trim());
@@ -263,7 +266,7 @@ export class ContentCmsService {
 						validator.add(
 							`${at}.options`,
 							"DUPLICATE_OPTION",
-							`${at}.options có giá trị trùng`,
+							`${at}.options has duplicate values`,
 						);
 					}
 				}
@@ -292,18 +295,18 @@ export class ContentCmsService {
 		const typeCode =
 			typeof input?.typeCode === "string" ? input.typeCode.trim() : "";
 		if (!typeCode) {
-			validator.add("typeCode", "REQUIRED", "typeCode là bắt buộc");
+			validator.add("typeCode", "REQUIRED", "typeCode is required");
 		}
 		const slug = typeof input?.slug === "string" ? input.slug.trim() : "";
 		if (!SLUG_PATTERN.test(slug)) {
 			validator.add(
 				"slug",
 				"INVALID_SLUG",
-				"slug phải là chữ thường, số và dấu gạch ngang (ví dụ: bai-viet-dau-tien)",
+				"slug must contain lowercase letters, digits and dashes (e.g. bai-viet-dau-tien)",
 			);
 		}
 		const title = typeof input?.title === "string" ? input.title.trim() : "";
-		if (!title) validator.add("title", "REQUIRED", "title là bắt buộc");
+		if (!title) validator.add("title", "REQUIRED", "title is required");
 		const locale = this.validateLocale(input?.locale, validator);
 		validator.throwIfInvalid();
 
@@ -344,7 +347,7 @@ export class ContentCmsService {
 		if (!entry) {
 			throw new ApiError(
 				"ENTRY_NOT_FOUND",
-				`Bài nội dung ${entryId} không tồn tại trong site này`,
+				`Content entry ${entryId} does not exist in this site`,
 				404,
 				{ entryId },
 			);
@@ -363,14 +366,14 @@ export class ContentCmsService {
 		) {
 			throw new ApiError(
 				"VALIDATION_FAILED",
-				`status phải là một trong: ${ENTRY_STATUSES.join(", ")}`,
+				`status must be one of: ${ENTRY_STATUSES.join(", ")}`,
 				400,
 				{
 					fields: [
 						{
 							field: "status",
 							code: "INVALID_ENUM",
-							message: `status phải là một trong: ${ENTRY_STATUSES.join(", ")}`,
+							message: `status must be one of: ${ENTRY_STATUSES.join(", ")}`,
 						},
 					],
 				},
@@ -382,7 +385,8 @@ export class ContentCmsService {
 				(entry) =>
 					(!query.typeCode || entry.typeCode === query.typeCode) &&
 					(!query.status || entry.status === query.status) &&
-					(!query.locale || entry.locale === query.locale),
+					(!query.locale || entry.locale === query.locale) &&
+					matchesSearch(query.search, entry.title, entry.slug),
 			)
 			.sort((a, b) => b.createdAt - a.createdAt || b.id.localeCompare(a.id));
 		const page = parsePageQuery(query);
@@ -411,8 +415,8 @@ export class ContentCmsService {
 			throw new ApiError(
 				"ENTRY_NOT_EDITABLE",
 				entry.status === "published"
-					? "Bài đã xuất bản phải gỡ xuống nháp (published -> draft) trước khi sửa"
-					: "Bài đã lưu trữ không sửa được",
+					? "Entry is published and must be moved back to draft (published -> draft) before editing"
+					: "Entry is archived cannot be edited",
 				409,
 				{ entryId: entry.id, status: entry.status },
 			);
@@ -425,13 +429,13 @@ export class ContentCmsService {
 			validator.add(
 				"typeCode",
 				"IMMUTABLE",
-				"typeCode không đổi được sau khi tạo bài",
+				"typeCode cannot be changed after the entry is created",
 			);
 		}
 		let title = entry.title;
 		if (input?.title !== undefined) {
 			title = typeof input.title === "string" ? input.title.trim() : "";
-			if (!title) validator.add("title", "REQUIRED", "title là bắt buộc");
+			if (!title) validator.add("title", "REQUIRED", "title is required");
 		}
 		let slug = entry.slug;
 		if (input?.slug !== undefined) {
@@ -440,7 +444,7 @@ export class ContentCmsService {
 				validator.add(
 					"slug",
 					"INVALID_SLUG",
-					"slug phải là chữ thường, số và dấu gạch ngang",
+					"slug must contain lowercase letters, digits and dashes",
 				);
 			}
 		}
@@ -456,9 +460,9 @@ export class ContentCmsService {
 			...(isRecord(input?.fields) ? input.fields : {}),
 		};
 		if (input?.fields !== undefined && !isRecord(input.fields)) {
-			throw new ApiError("VALIDATION_FAILED", "fields phải là đối tượng", 400, {
+			throw new ApiError("VALIDATION_FAILED", "fields must be an object", 400, {
 				fields: [
-					{ field: "fields", code: "INVALID_TYPE", message: "fields phải là đối tượng" },
+					{ field: "fields", code: "INVALID_TYPE", message: "fields must be an object" },
 				],
 			});
 		}
@@ -496,14 +500,14 @@ export class ContentCmsService {
 		if (!ENTRY_STATUSES.includes(to as EntryStatus)) {
 			throw new ApiError(
 				"VALIDATION_FAILED",
-				`to phải là một trong: ${ENTRY_STATUSES.join(", ")}`,
+				`to must be one of: ${ENTRY_STATUSES.join(", ")}`,
 				400,
 				{
 					fields: [
 						{
 							field: "to",
 							code: "INVALID_ENUM",
-							message: `to phải là một trong: ${ENTRY_STATUSES.join(", ")}`,
+							message: `to must be one of: ${ENTRY_STATUSES.join(", ")}`,
 						},
 					],
 				},
@@ -514,10 +518,10 @@ export class ContentCmsService {
 		if (!allowed.includes(target)) {
 			throw new ApiError(
 				"INVALID_TRANSITION",
-				`Không chuyển được từ ${entry.status} sang ${target}` +
+				`Cannot transition from ${entry.status} sang ${target}` +
 					(allowed.length > 0
-						? `; chuyển được sang: ${allowed.join(", ")}`
-						: "; trạng thái này là cuối quy trình"),
+						? `; allowed transitions: ${allowed.join(", ")}`
+						: "; this status is the final workflow status"),
 				409,
 				{ entryId: entry.id, from: entry.status, to: target, allowed },
 			);
@@ -555,7 +559,7 @@ export class ContentCmsService {
 			validator.add(
 				"locale",
 				"INVALID_LOCALE",
-				"locale phải dạng vi hoặc vi-VN",
+				"locale must be in the form vi or vi-VN",
 			);
 			return DEFAULT_LOCALE;
 		}
@@ -581,7 +585,7 @@ export class ContentCmsService {
 		if (clash) {
 			throw new ApiError(
 				"ENTRY_SLUG_EXISTS",
-				`Slug ${slug} đã có trong loại ${typeCode} (${locale}) của site này`,
+				`Slug ${slug} already exists in type ${typeCode} (${locale}) of this site`,
 				409,
 				{ typeCode, slug, locale },
 			);
@@ -595,7 +599,7 @@ export class ContentCmsService {
 	): Record<string, unknown> {
 		const validator = new FieldValidator();
 		if (raw !== undefined && !isRecord(raw)) {
-			validator.add("fields", "INVALID_TYPE", "fields phải là đối tượng");
+			validator.add("fields", "INVALID_TYPE", "fields must be an object");
 			validator.throwIfInvalid();
 		}
 		const values: Record<string, unknown> = isRecord(raw) ? { ...raw } : {};
@@ -605,7 +609,7 @@ export class ContentCmsService {
 				validator.add(
 					`fields.${key}`,
 					"UNKNOWN_FIELD",
-					`Trường ${key} không có trong schema của loại ${type.code}`,
+					`Field ${key} is not in schema of type ${type.code}`,
 				);
 			}
 		}
@@ -618,7 +622,7 @@ export class ContentCmsService {
 				(typeof value === "string" && value.trim() === "");
 			if (missing) {
 				if (field.required) {
-					validator.add(at, "REQUIRED", `${field.label} là bắt buộc`);
+					validator.add(at, "REQUIRED", `${field.label} is required`);
 				}
 				delete values[field.key];
 				continue;
@@ -627,17 +631,17 @@ export class ContentCmsService {
 				case "text":
 				case "richtext":
 					if (typeof value !== "string") {
-						validator.add(at, "INVALID_TYPE", `${field.label} phải là chuỗi văn bản`);
+						validator.add(at, "INVALID_TYPE", `${field.label} must be a text string`);
 					}
 					break;
 				case "number":
 					if (typeof value !== "number" || !Number.isFinite(value)) {
-						validator.add(at, "INVALID_TYPE", `${field.label} phải là số`);
+						validator.add(at, "INVALID_TYPE", `${field.label} must be a number`);
 					}
 					break;
 				case "boolean":
 					if (typeof value !== "boolean") {
-						validator.add(at, "INVALID_TYPE", `${field.label} phải là true hoặc false`);
+						validator.add(at, "INVALID_TYPE", `${field.label} must be true or false`);
 					}
 					break;
 				case "date":
@@ -645,7 +649,7 @@ export class ContentCmsService {
 						validator.add(
 							at,
 							"INVALID_DATE",
-							`${field.label} phải là ngày hợp lệ (YYYY-MM-DD)`,
+							`${field.label} must be a valid date (YYYY-MM-DD)`,
 						);
 					}
 					break;
@@ -657,7 +661,7 @@ export class ContentCmsService {
 						validator.add(
 							at,
 							"INVALID_OPTION",
-							`${field.label} phải là một trong: ${(field.options ?? []).join(", ")}`,
+							`${field.label} must be one of: ${(field.options ?? []).join(", ")}`,
 						);
 					}
 					break;
@@ -666,7 +670,7 @@ export class ContentCmsService {
 						validator.add(
 							at,
 							"INVALID_URL",
-							`${field.label} phải là URL http/https của tệp media`,
+							`${field.label} must be an http/https media file URL`,
 						);
 					}
 					break;

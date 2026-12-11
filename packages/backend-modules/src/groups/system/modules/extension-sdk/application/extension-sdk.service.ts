@@ -156,7 +156,7 @@ export class ExtensionSdkService {
 		if (this.store.getPlugin(tenant, manifest.code)) {
 			throw new ApiError(
 				"PLUGIN_EXISTS",
-				`Plugin ${manifest.code} đã đăng ký trong site này`,
+				`Plugin ${manifest.code} is already registered in this site`,
 				409,
 				{ code: manifest.code },
 			);
@@ -202,7 +202,7 @@ export class ExtensionSdkService {
 		if (!plugin) {
 			throw new ApiError(
 				"PLUGIN_NOT_FOUND",
-				`Plugin ${code} không tồn tại trong site này`,
+				`Plugin ${code} does not exist in this site`,
 				404,
 				{ code },
 			);
@@ -304,7 +304,7 @@ export class ExtensionSdkService {
 		if (!existing) {
 			throw new ApiError(
 				"PLUGIN_NOT_INSTALLED",
-				`Plugin ${plugin.code} chưa được cài cho site này`,
+				`Plugin ${plugin.code} is not installed for this site`,
 				409,
 				{ code: plugin.code },
 			);
@@ -354,11 +354,11 @@ export class ExtensionSdkService {
 			validator.add(
 				"hook",
 				"UNKNOWN_HOOK",
-				`hook phải là một trong: ${STANDARD_HOOK_NAMES.join(", ")}`,
+				`hook must be one of: ${STANDARD_HOOK_NAMES.join(", ")}`,
 			);
 		}
 		if (typeof handler !== "function") {
-			validator.add("handler", "INVALID_HANDLER", "handler phải là hàm");
+			validator.add("handler", "INVALID_HANDLER", "handler must be a function");
 		}
 		validator.throwIfInvalid();
 
@@ -366,7 +366,7 @@ export class ExtensionSdkService {
 		if (!plugin.hooks.includes(hook)) {
 			throw new ApiError(
 				"HOOK_NOT_DECLARED",
-				`Plugin ${plugin.code} không khai báo hook ${hook} trong manifest`,
+				`Plugin ${plugin.code} does not declare hook ${hook} in the manifest`,
 				422,
 				{ code: plugin.code, hook, declaredHooks: plugin.hooks },
 			);
@@ -374,7 +374,7 @@ export class ExtensionSdkService {
 		if (!this.isInstalledAndEnabled(tenant, plugin.code)) {
 			throw new ApiError(
 				"PLUGIN_NOT_ENABLED",
-				`Plugin ${plugin.code} chưa cài hoặc đang tắt cho site này nên không đăng ký handler được`,
+				`Plugin ${plugin.code} is not installed or is disabled for this site, so it cannot register a handler`,
 				409,
 				{ code: plugin.code, hook },
 			);
@@ -410,14 +410,14 @@ export class ExtensionSdkService {
 		if (!STANDARD_HOOK_NAMES.includes(hook)) {
 			throw new ApiError(
 				"UNKNOWN_HOOK",
-				`hook phải là một trong: ${STANDARD_HOOK_NAMES.join(", ")}`,
+				`hook must be one of: ${STANDARD_HOOK_NAMES.join(", ")}`,
 				400,
 				{
 					fields: [
 						{
 							field: "hook",
 							code: "UNKNOWN_HOOK",
-							message: `hook ${hook} không có trong danh mục hook chuẩn`,
+							message: `hook ${hook} does not have in the standard hook catalog`,
 						},
 					],
 				},
@@ -448,7 +448,7 @@ export class ExtensionSdkService {
 					const reason =
 						typeof value.reason === "string" && value.reason.trim()
 							? value.reason.trim()
-							: `Plugin ${entry.pluginCode} chặn ${hook}`;
+							: `Plugin ${entry.pluginCode} blocked ${hook}`;
 					result.results.push({
 						pluginCode: entry.pluginCode,
 						status: "blocked",
@@ -514,11 +514,11 @@ export class ExtensionSdkService {
 			validator.add(
 				"code",
 				"INVALID_SLUG",
-				"code phải là slug chữ thường, số và dấu gạch ngang (ví dụ: loyalty-badge)",
+				"code must be a slug of lowercase letters, digits and dashes (e.g. loyalty-badge)",
 			);
 		}
 		const name = typeof input?.name === "string" ? input.name.trim() : "";
-		if (!name) validator.add("name", "REQUIRED", "name là bắt buộc");
+		if (!name) validator.add("name", "REQUIRED", "name is required");
 
 		const version =
 			typeof input?.version === "string" ? input.version.trim() : "";
@@ -526,7 +526,7 @@ export class ExtensionSdkService {
 			validator.add(
 				"version",
 				"INVALID_SEMVER",
-				"version phải là semver (ví dụ: 1.0.0)",
+				"version must be a semver version (e.g. 1.0.0)",
 			);
 		}
 
@@ -535,7 +535,7 @@ export class ExtensionSdkService {
 				? input.apiVersion.trim()
 				: "";
 		if (!apiVersion) {
-			validator.add("apiVersion", "REQUIRED", "apiVersion là bắt buộc");
+			validator.add("apiVersion", "REQUIRED", "apiVersion is required");
 		} else {
 			const compatibility = this.checkCompatibility(apiVersion);
 			if (!compatibility.compatible) {
@@ -553,7 +553,7 @@ export class ExtensionSdkService {
 				validator.add(
 					"description",
 					"INVALID_TYPE",
-					"description phải là chuỗi",
+					"description must be a string",
 				);
 			} else if (input.description.trim()) {
 				description = input.description.trim();
@@ -588,7 +588,7 @@ export class ExtensionSdkService {
 			validator.add(
 				"hooks",
 				"INVALID_TYPE",
-				"hooks phải là mảng tên hook",
+				"hooks must be an array of hook names",
 			);
 			return [];
 		}
@@ -601,13 +601,13 @@ export class ExtensionSdkService {
 				validator.add(
 					`hooks[${index}]`,
 					"UNKNOWN_HOOK",
-					`hooks[${index}] phải là một trong: ${STANDARD_HOOK_NAMES.join(", ")}`,
+					`hooks[${index}] must be one of: ${STANDARD_HOOK_NAMES.join(", ")}`,
 				);
 			} else if (hooks.includes(entry)) {
 				validator.add(
 					`hooks[${index}]`,
 					"DUPLICATE_HOOK",
-					`hook ${entry} bị khai báo trùng`,
+					`hook ${entry} is declared more than once`,
 				);
 			} else {
 				hooks.push(entry);
@@ -625,7 +625,7 @@ export class ExtensionSdkService {
 			validator.add(
 				"adminExtensions",
 				"INVALID_TYPE",
-				"adminExtensions phải là mảng điểm mở rộng admin",
+				"adminExtensions must be an array of admin extension points",
 			);
 			return [];
 		}
@@ -634,7 +634,7 @@ export class ExtensionSdkService {
 		raw.forEach((entry, index) => {
 			const field = `adminExtensions[${index}]`;
 			if (!isRecord(entry)) {
-				validator.add(field, "INVALID_TYPE", `${field} phải là object`);
+				validator.add(field, "INVALID_TYPE", `${field} must be an object`);
 				return;
 			}
 			const type = entry.type as AdminExtensionType;
@@ -642,7 +642,7 @@ export class ExtensionSdkService {
 				validator.add(
 					`${field}.type`,
 					"INVALID_ENUM",
-					`${field}.type phải là một trong: ${ADMIN_EXTENSION_TYPES.join(", ")}`,
+					`${field}.type must be one of: ${ADMIN_EXTENSION_TYPES.join(", ")}`,
 				);
 			}
 			const key = typeof entry.key === "string" ? entry.key.trim() : "";
@@ -650,13 +650,13 @@ export class ExtensionSdkService {
 				validator.add(
 					`${field}.key`,
 					"INVALID_SLUG",
-					`${field}.key phải là slug chữ thường, số và dấu gạch ngang`,
+					`${field}.key must be a slug of lowercase letters, digits and dashes`,
 				);
 			} else if (seen.has(`${type}:${key}`)) {
 				validator.add(
 					`${field}.key`,
 					"DUPLICATE_KEY",
-					`điểm mở rộng ${type}:${key} bị khai báo trùng`,
+					`extension point ${type}:${key} is declared more than once`,
 				);
 			} else {
 				seen.add(`${type}:${key}`);
@@ -667,7 +667,7 @@ export class ExtensionSdkService {
 				validator.add(
 					`${field}.label`,
 					"REQUIRED",
-					`${field}.label là bắt buộc`,
+					`${field}.label is required`,
 				);
 			}
 			let path: string | undefined;
@@ -679,7 +679,7 @@ export class ExtensionSdkService {
 					validator.add(
 						`${field}.path`,
 						"INVALID_PATH",
-						`${field}.path phải bắt đầu bằng /`,
+						`${field}.path must start with /`,
 					);
 				} else {
 					path = entry.path.trim();
@@ -689,7 +689,7 @@ export class ExtensionSdkService {
 				validator.add(
 					`${field}.path`,
 					"REQUIRED",
-					`${field}.path là bắt buộc cho menu`,
+					`${field}.path is required for menu`,
 				);
 			}
 			let component: string | undefined;
@@ -701,7 +701,7 @@ export class ExtensionSdkService {
 					validator.add(
 						`${field}.component`,
 						"INVALID_TYPE",
-						`${field}.component phải là tên component template_admin`,
+						`${field}.component must be a template_admin component name`,
 					);
 				} else {
 					component = entry.component.trim();
@@ -711,7 +711,7 @@ export class ExtensionSdkService {
 				validator.add(
 					`${field}.component`,
 					"REQUIRED",
-					`${field}.component là bắt buộc cho ${type} (component template_admin)`,
+					`${field}.component is required for ${type} (component template_admin)`,
 				);
 			}
 			let order: number | undefined;
@@ -723,7 +723,7 @@ export class ExtensionSdkService {
 					validator.add(
 						`${field}.order`,
 						"INVALID_TYPE",
-						`${field}.order phải là số`,
+						`${field}.order must be a number`,
 					);
 				} else {
 					order = entry.order;
@@ -750,7 +750,7 @@ export class ExtensionSdkService {
 			validator.add(
 				"permissions",
 				"INVALID_TYPE",
-				"permissions phải là mảng quyền dạng module.hanh-dong",
+				"permissions must be an array permissions in the form module.hanh-dong",
 			);
 			return [];
 		}
@@ -760,7 +760,7 @@ export class ExtensionSdkService {
 				validator.add(
 					`permissions[${index}]`,
 					"INVALID_PERMISSION",
-					`permissions[${index}] phải có dạng module.hanh-dong (ví dụ: customer-crm.read)`,
+					`permissions[${index}] must be in the form module.hanh-dong (e.g. customer-crm.read)`,
 				);
 			} else if (!permissions.includes(entry)) {
 				permissions.push(entry);

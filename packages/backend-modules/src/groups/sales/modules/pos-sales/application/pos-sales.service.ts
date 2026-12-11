@@ -5,6 +5,7 @@ import {
 	createCorrelationId,
 	paginate,
 	parsePageQuery,
+	matchesSearch as matchesNormalizedSearch,
 } from "@mer/backend-platform";
 import type { AuditStore, PaginatedResult } from "@mer/backend-platform";
 import { OutboxStore } from "@mer/backend-platform/src/events/outbox";
@@ -58,14 +59,13 @@ export interface PosServiceDeps {
 
 const DAY_MS = 86_400_000;
 
-/** Admin auto-search: case-insensitive substring over the given fields. */
+/** Admin auto-search: accent/whitespace/case-insensitive substring over the given fields. */
 function matchesSearch(
 	search: string | undefined,
 	fields: (string | undefined)[],
 ): boolean {
-	const q = search?.trim().toLowerCase().slice(0, 100);
-	if (!q) return true;
-	return fields.some((f) => f?.toLowerCase().includes(q));
+	// Accent/whitespace/case-insensitive (see @mer/backend-platform).
+	return matchesNormalizedSearch(search?.slice(0, 100), ...fields);
 }
 
 /** Mirrors the support-warranty default exchange window (days). */

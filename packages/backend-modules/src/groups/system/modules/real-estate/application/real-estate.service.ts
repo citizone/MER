@@ -7,6 +7,7 @@ import {
 	assertPhoneVN,
 	paginate,
 	parsePageQuery,
+	normalizeSearchText,
 } from "@mer/backend-platform";
 import type { AuditStore, PaginatedResult } from "@mer/backend-platform";
 import {
@@ -289,7 +290,7 @@ export class RealEstateService {
 		if (this.store.getProject(tenant, code!)) {
 			throw new ApiError(
 				"PROJECT_EXISTS",
-				`Dự án ${code} đã tồn tại trong tenant`,
+				`Project ${code} already exists in this tenant`,
 				409,
 				{ code },
 			);
@@ -334,7 +335,7 @@ export class RealEstateService {
 		if (!project) {
 			throw new ApiError(
 				"PROJECT_NOT_FOUND",
-				`Dự án ${code} không tồn tại`,
+				`Project ${code} does not exist`,
 				404,
 				{
 					code,
@@ -377,7 +378,7 @@ export class RealEstateService {
 			v.add(
 				raw.lat === undefined ? "lat" : "lng",
 				"REQUIRED",
-				"lat và lng phải đi cùng nhau",
+				"lat and lng must be provided together",
 			);
 		}
 		const areaM2 = this.requiredNumber(raw.areaM2, "areaM2", v, {
@@ -413,7 +414,7 @@ export class RealEstateService {
 		if (this.store.getProperty(tenant, code!)) {
 			throw new ApiError(
 				"PROPERTY_EXISTS",
-				`Bất động sản ${code} đã tồn tại trong tenant`,
+				`Property ${code} already exists in this tenant`,
 				409,
 				{ code },
 			);
@@ -421,7 +422,7 @@ export class RealEstateService {
 		if (projectCode && !this.store.getProject(tenant, projectCode)) {
 			throw new ApiError(
 				"PROJECT_NOT_FOUND",
-				`Dự án ${projectCode} không tồn tại`,
+				`Project ${projectCode} does not exist`,
 				404,
 				{ code: projectCode },
 			);
@@ -512,7 +513,7 @@ export class RealEstateService {
 		if (!property) {
 			throw new ApiError(
 				"PROPERTY_NOT_FOUND",
-				`Bất động sản ${code} không tồn tại`,
+				`Property ${code} does not exist`,
 				404,
 				{ code },
 			);
@@ -553,7 +554,7 @@ export class RealEstateService {
 				v.add(
 					"status",
 					"INVALID_TRANSITION",
-					"Tin mới chỉ được tạo ở trạng thái draft hoặc pending",
+					"New listings can only be created in draft or pending status",
 				);
 			} else if (parsed) {
 				status = parsed as ListingStatus;
@@ -563,7 +564,7 @@ export class RealEstateService {
 			this.optionalDate(raw.expiresAt, "expiresAt", v) ??
 			now + DEFAULT_LISTING_DAYS * DAY_MS;
 		if (raw.expiresAt !== undefined && expiresAt <= now) {
-			v.add("expiresAt", "MUST_BE_FUTURE", "expiresAt phải ở tương lai");
+			v.add("expiresAt", "MUST_BE_FUTURE", "expiresAt must be in the future");
 		}
 		const featuredUntil = this.optionalDate(
 			raw.featuredUntil,
@@ -574,7 +575,7 @@ export class RealEstateService {
 			v.add(
 				"featuredUntil",
 				"MUST_BE_FUTURE",
-				"featuredUntil phải ở tương lai",
+				"featuredUntil must be in the future",
 			);
 		}
 		v.throwIfInvalid();
@@ -657,7 +658,7 @@ export class RealEstateService {
 		if (!listing) {
 			throw new ApiError(
 				"LISTING_NOT_FOUND",
-				`Tin đăng ${listingId} không tồn tại`,
+				`Listing ${listingId} does not exist`,
 				404,
 				{ listingId },
 			);
@@ -764,7 +765,7 @@ export class RealEstateService {
 		);
 	}
 
-	/** Gia hạn: new expiry (explicit date or days); restores pre-expiry state. */
+	/** Renewal: new expiry (explicit date or days); restores pre-expiry state. */
 	renewListing(
 		tenantId: string,
 		listingId: string,
@@ -781,7 +782,7 @@ export class RealEstateService {
 			integer: true,
 		});
 		if (explicit !== undefined && explicit <= now) {
-			v.add("expiresAt", "MUST_BE_FUTURE", "expiresAt phải ở tương lai");
+			v.add("expiresAt", "MUST_BE_FUTURE", "expiresAt must be in the future");
 		}
 		v.throwIfInvalid();
 		const listing = this.getListing(tenantId, listingId, options);
@@ -807,7 +808,7 @@ export class RealEstateService {
 		);
 	}
 
-	/** Gói nổi bật: set/clear featuredUntil on an approved listing. */
+	/** Featured package: set/clear featuredUntil on an approved listing. */
 	setFeatured(
 		tenantId: string,
 		listingId: string,
@@ -830,7 +831,7 @@ export class RealEstateService {
 			v.add(
 				"featuredUntil",
 				"MUST_BE_FUTURE",
-				"featuredUntil phải ở tương lai",
+				"featuredUntil must be in the future",
 			);
 		}
 		v.throwIfInvalid();
@@ -889,7 +890,7 @@ export class RealEstateService {
 			v.add(
 				"priceMin",
 				"INVALID_RANGE",
-				"priceMin không được lớn hơn priceMax",
+				"priceMin must not be greater than priceMax",
 			);
 		}
 		if (
@@ -900,7 +901,7 @@ export class RealEstateService {
 			v.add(
 				"areaMin",
 				"INVALID_RANGE",
-				"areaMin không được lớn hơn areaMax",
+				"areaMin must not be greater than areaMax",
 			);
 		}
 		v.throwIfInvalid();
@@ -972,7 +973,7 @@ export class RealEstateService {
 			v.add(
 				"listingId",
 				"REQUIRED",
-				"Cần listingId hoặc propertyCode để gắn khách quan tâm",
+				"Required: listingId or propertyCode to attach an interested customer",
 			);
 		}
 		const name = this.requiredString(raw.name, "name", v);
@@ -993,14 +994,14 @@ export class RealEstateService {
 			if (propertyCode && propertyCode !== listing.propertyCode) {
 				throw new ApiError(
 					"VALIDATION_FAILED",
-					"propertyCode không khớp với tin đăng",
+					"propertyCode does not match the listing",
 					400,
 					{
 						fields: [
 							{
 								field: "propertyCode",
 								code: "MISMATCH",
-								message: `propertyCode phải là ${listing.propertyCode} theo tin đăng`,
+								message: `propertyCode must be ${listing.propertyCode} per the listing`,
 							},
 						],
 					},
@@ -1084,7 +1085,7 @@ export class RealEstateService {
 		if (!lead) {
 			throw new ApiError(
 				"LEAD_NOT_FOUND",
-				`Khách quan tâm ${leadId} không tồn tại`,
+				`Interested customer ${leadId} does not exist`,
 				404,
 				{
 					leadId,
@@ -1108,7 +1109,7 @@ export class RealEstateService {
 		if (!allowed.includes(target as LeadStatus)) {
 			throw new ApiError(
 				"INVALID_TRANSITION",
-				`Không thể chuyển khách quan tâm từ ${lead.status} sang ${target}`,
+				`Cannot transition interested customer from ${lead.status} sang ${target}`,
 				409,
 				{ from: lead.status, to: target, allowed: [...allowed] },
 			);
@@ -1205,7 +1206,7 @@ export class RealEstateService {
 		if (!from.includes(listing.status)) {
 			throw new ApiError(
 				"INVALID_TRANSITION",
-				`Không thể chuyển tin đăng từ ${listing.status} sang ${to}`,
+				`Cannot transition listing from ${listing.status} sang ${to}`,
 				409,
 				{ from: listing.status, to, allowedFrom: [...from] },
 			);
@@ -1235,7 +1236,7 @@ export class RealEstateService {
 		v: FieldValidator,
 	): string | undefined {
 		if (typeof value !== "string" || value.trim().length === 0) {
-			v.add(field, "REQUIRED", `${field} là bắt buộc`);
+			v.add(field, "REQUIRED", `${field} is required`);
 			return undefined;
 		}
 		const code = value.trim();
@@ -1243,7 +1244,7 @@ export class RealEstateService {
 			v.add(
 				field,
 				"INVALID_CODE",
-				`${field} chỉ gồm chữ, số, dấu gạch ngang/gạch dưới`,
+				`${field} may only contain letters, digits, dashes and underscores`,
 			);
 			return undefined;
 		}
@@ -1256,7 +1257,7 @@ export class RealEstateService {
 		v: FieldValidator,
 	): string | undefined {
 		if (typeof value !== "string" || value.trim().length === 0) {
-			v.add(field, "REQUIRED", `${field} là bắt buộc`);
+			v.add(field, "REQUIRED", `${field} is required`);
 			return undefined;
 		}
 		return value.trim();
@@ -1270,7 +1271,7 @@ export class RealEstateService {
 		if (value === undefined || value === null || value === "")
 			return undefined;
 		if (typeof value !== "string") {
-			v.add(field, "INVALID_TYPE", `${field} phải là chuỗi`);
+			v.add(field, "INVALID_TYPE", `${field} must be a string`);
 			return undefined;
 		}
 		const trimmed = value.trim();
@@ -1284,7 +1285,7 @@ export class RealEstateService {
 		v: FieldValidator,
 	): T | undefined {
 		if (typeof value !== "string" || value.trim().length === 0) {
-			v.add(field, "REQUIRED", `${field} là bắt buộc`);
+			v.add(field, "REQUIRED", `${field} is required`);
 			return undefined;
 		}
 		return this.optionalEnum(value, field, allowed, v);
@@ -1302,7 +1303,7 @@ export class RealEstateService {
 			v.add(
 				field,
 				"INVALID_ENUM",
-				`${field} phải là một trong: ${allowed.join(", ")}`,
+				`${field} must be one of: ${allowed.join(", ")}`,
 			);
 			return undefined;
 		}
@@ -1316,7 +1317,7 @@ export class RealEstateService {
 		rules: NumberRules,
 	): number | undefined {
 		if (value === undefined || value === null) {
-			v.add(field, "REQUIRED", `${field} là bắt buộc`);
+			v.add(field, "REQUIRED", `${field} is required`);
 			return undefined;
 		}
 		return this.optionalNumber(value, field, v, rules);
@@ -1330,7 +1331,7 @@ export class RealEstateService {
 	): number | undefined {
 		if (value === undefined || value === null) return undefined;
 		if (typeof value !== "number" || !Number.isFinite(value)) {
-			v.add(field, "INVALID_NUMBER", `${field} phải là số hợp lệ`);
+			v.add(field, "INVALID_NUMBER", `${field} must be a valid number`);
 			return undefined;
 		}
 		return checkNumberRules(value, field, v, rules);
@@ -1352,7 +1353,7 @@ export class RealEstateService {
 					? Number(value)
 					: Number.NaN;
 		if (!Number.isFinite(parsed)) {
-			v.add(field, "INVALID_NUMBER", `${field} phải là số hợp lệ`);
+			v.add(field, "INVALID_NUMBER", `${field} must be a valid number`);
 			return undefined;
 		}
 		return checkNumberRules(parsed, field, v, rules);
@@ -1375,7 +1376,7 @@ export class RealEstateService {
 		v.add(
 			field,
 			"INVALID_DATE",
-			`${field} phải là ngày/giờ hợp lệ (ISO hoặc epoch ms)`,
+			`${field} must be a valid date/time (ISO or epoch ms)`,
 		);
 		return undefined;
 	}
@@ -1383,7 +1384,7 @@ export class RealEstateService {
 	private parseMedia(value: unknown, v: FieldValidator): string[] {
 		if (value === undefined || value === null) return [];
 		if (!Array.isArray(value)) {
-			v.add("media", "INVALID_TYPE", "media phải là mảng URL");
+			v.add("media", "INVALID_TYPE", "media must be an array URL");
 			return [];
 		}
 		const media: string[] = [];
@@ -1392,7 +1393,7 @@ export class RealEstateService {
 				v.add(
 					`media[${index}]`,
 					"INVALID_URL",
-					`media[${index}] phải là URL http/https`,
+					`media[${index}] must be an http/https URL`,
 				);
 			} else {
 				media.push(entry.trim());
@@ -1436,14 +1437,14 @@ function checkNumberRules(
 ): number | undefined {
 	let valid = true;
 	if (rules.integer && !Number.isInteger(value)) {
-		v.add(field, "NOT_INTEGER", `${field} phải là số nguyên`);
+		v.add(field, "NOT_INTEGER", `${field} must be an integer`);
 		valid = false;
 	}
 	if (rules.min !== undefined && value < rules.min) {
 		v.add(
 			field,
 			"TOO_SMALL",
-			`${field} phải lớn hơn hoặc bằng ${rules.min}`,
+			`${field} must be greater than or equal to ${rules.min}`,
 		);
 		valid = false;
 	}
@@ -1451,7 +1452,7 @@ function checkNumberRules(
 		v.add(
 			field,
 			"TOO_SMALL",
-			`${field} phải lớn hơn ${rules.exclusiveMin}`,
+			`${field} must be greater than ${rules.exclusiveMin}`,
 		);
 		valid = false;
 	}
@@ -1459,7 +1460,7 @@ function checkNumberRules(
 		v.add(
 			field,
 			"TOO_LARGE",
-			`${field} phải nhỏ hơn hoặc bằng ${rules.max}`,
+			`${field} must be less than or equal to ${rules.max}`,
 		);
 		valid = false;
 	}
@@ -1467,5 +1468,6 @@ function checkNumberRules(
 }
 
 function sameText(a: string, b: string): boolean {
-	return a.trim().toLowerCase() === b.trim().toLowerCase();
+	// Province/district filters: accent/whitespace/case-insensitive.
+	return normalizeSearchText(a) === normalizeSearchText(b);
 }

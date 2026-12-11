@@ -5,6 +5,8 @@ import {
 	assertNonEmptyString,
 	paginate,
 	parsePageQuery,
+	matchesSearch,
+	normalizeSearchText,
 } from "@mer/backend-platform";
 import type { AuditStore } from "@mer/backend-platform";
 import {
@@ -135,27 +137,27 @@ function valueTypeError(
 	switch (field.type) {
 		case "text":
 		case "richtext":
-			return typeof value === "string" ? null : "phải là chuỗi văn bản";
+			return typeof value === "string" ? null : "must be a text string";
 		case "number":
 		case "computed":
 			return typeof value === "number" && Number.isFinite(value)
 				? null
-				: "phải là số";
+				: "must be a number";
 		case "boolean":
-			return typeof value === "boolean" ? null : "phải là true/false";
+			return typeof value === "boolean" ? null : "must be true/false";
 		case "date":
 			return typeof value === "string" && isValidDateValue(value)
 				? null
-				: "phải là ngày hợp lệ (YYYY-MM-DD)";
+				: "must be a valid date (YYYY-MM-DD)";
 		case "select":
 			return typeof value === "string" &&
 				(field.options ?? []).includes(value)
 				? null
-				: `phải là một trong: ${(field.options ?? []).join(", ")}`;
+				: `must be one of: ${(field.options ?? []).join(", ")}`;
 		case "media":
 			return typeof value === "string" && isValidMediaUrl(value)
 				? null
-				: "phải là URL http/https";
+				: "must be an http/https URL";
 	}
 }
 
@@ -215,7 +217,7 @@ export class CustomizationEngineService {
 		) {
 			throw new ApiError(
 				"CUSTOM_FIELD_EXISTS",
-				`Trường tùy biến ${parsed.key} đã tồn tại trên ${parsed.objectType}`,
+				`Custom field ${parsed.key} already exists on ${parsed.objectType}`,
 				409,
 				{ objectType: parsed.objectType, key: parsed.key },
 			);
@@ -235,7 +237,7 @@ export class CustomizationEngineService {
 			state,
 			options,
 			"field-created",
-			`Thêm trường ${field.key} (${field.type}) vào ${field.objectType}`,
+			`Add field ${field.key} (${field.type}) to ${field.objectType}`,
 		);
 		this.store.saveState(tenant, state);
 		this.audit(tenant, options, "customization.field-created", field.id, {
@@ -254,7 +256,7 @@ export class CustomizationEngineService {
 			validator.add(
 				"objectType",
 				"INVALID_SLUG",
-				"objectType phải là slug chữ thường, số và dấu gạch ngang",
+				"objectType must be a slug of lowercase letters, digits and dashes",
 			);
 			validator.throwIfInvalid();
 		}
@@ -289,7 +291,7 @@ export class CustomizationEngineService {
 		if (index < 0) {
 			throw new ApiError(
 				"CUSTOM_FIELD_NOT_FOUND",
-				"Trường tùy biến không tồn tại",
+				"Custom field does not exist",
 				404,
 				{ fieldId },
 			);
@@ -306,7 +308,7 @@ export class CustomizationEngineService {
 			state,
 			options,
 			"field-deleted",
-			`Xoá định nghĩa trường ${deleted.key} khỏi ${deleted.objectType} (giữ ${orphanedObjectIds.length} giá trị orphan)`,
+			`Delete field definition ${deleted.key} from ${deleted.objectType} (keeping ${orphanedObjectIds.length} orphan values)`,
 		);
 		this.store.saveState(tenant, state);
 		this.audit(tenant, options, "customization.field-deleted", deleted.id, {
@@ -344,14 +346,14 @@ export class CustomizationEngineService {
 			validator.add(
 				"objectType",
 				"INVALID_SLUG",
-				"objectType phải là slug chữ thường, số và dấu gạch ngang",
+				"objectType must be a slug of lowercase letters, digits and dashes",
 			);
 		}
 		if (typeof objectId !== "string" || !objectId.trim()) {
-			validator.add("objectId", "REQUIRED", "objectId là bắt buộc");
+			validator.add("objectId", "REQUIRED", "objectId is required");
 		}
 		if (!isRecord(values)) {
-			validator.add("values", "INVALID_TYPE", "values phải là object");
+			validator.add("values", "INVALID_TYPE", "values must be an object");
 		}
 		validator.throwIfInvalid();
 		const incoming = values as Record<string, unknown>;
@@ -373,7 +375,7 @@ export class CustomizationEngineService {
 				validator.add(
 					key,
 					"UNKNOWN_FIELD",
-					`Trường ${key} chưa được định nghĩa cho ${objectType}`,
+					`Field ${key} is not defined for ${objectType}`,
 				);
 				continue;
 			}
@@ -382,7 +384,7 @@ export class CustomizationEngineService {
 				validator.add(
 					key,
 					"COMPUTED_READONLY",
-					`${definition.label} là trường tính toán, không nhập trực tiếp`,
+					`${definition.label} is a computed field and cannot be entered directly`,
 				);
 				continue;
 			}
@@ -412,7 +414,7 @@ export class CustomizationEngineService {
 				validator.add(
 					definition.key,
 					"REQUIRED",
-					`${definition.label} là bắt buộc`,
+					`${definition.label} is required`,
 				);
 			}
 		}
@@ -486,7 +488,7 @@ export class CustomizationEngineService {
 			validator.add(
 				"objectType",
 				"INVALID_SLUG",
-				"objectType phải là slug chữ thường, số và dấu gạch ngang",
+				"objectType must be a slug of lowercase letters, digits and dashes",
 			);
 			validator.throwIfInvalid();
 		}
@@ -551,11 +553,11 @@ export class CustomizationEngineService {
 		const state = this.store.getState(tenant);
 		const differences: string[] = [];
 		if (!isRecord(snapshot) || !Array.isArray(snapshot.fields)) {
-			return { intact: false, differences: ["snapshot không hợp lệ"] };
+			return { intact: false, differences: ["snapshot is invalid"] };
 		}
 		if (snapshot.tenantId && snapshot.tenantId !== tenant) {
 			differences.push(
-				`snapshot thuộc tenant ${snapshot.tenantId}, không phải ${tenant}`,
+				`snapshot belongs to tenant ${snapshot.tenantId}, not ${tenant}`,
 			);
 		}
 		if (
@@ -563,7 +565,7 @@ export class CustomizationEngineService {
 			state.version < snapshot.version
 		) {
 			differences.push(
-				`version cấu hình giảm từ ${snapshot.version} xuống ${state.version}`,
+				`configuration version decreased from ${snapshot.version} to ${state.version}`,
 			);
 		}
 		for (const field of snapshot.fields) {
@@ -572,7 +574,7 @@ export class CustomizationEngineService {
 			);
 			if (!current) {
 				differences.push(
-					`thiếu định nghĩa ${field.objectType}.${field.key}`,
+					`missing definition ${field.objectType}.${field.key}`,
 				);
 				continue;
 			}
@@ -586,7 +588,7 @@ export class CustomizationEngineService {
 			] as const) {
 				if (current[prop] !== field[prop]) {
 					differences.push(
-						`định nghĩa ${field.objectType}.${field.key} đổi ${prop}: ${JSON.stringify(field[prop])} -> ${JSON.stringify(current[prop])}`,
+						`definition ${field.objectType}.${field.key} changed ${prop}: ${JSON.stringify(field[prop])} -> ${JSON.stringify(current[prop])}`,
 					);
 				}
 			}
@@ -595,7 +597,7 @@ export class CustomizationEngineService {
 				JSON.stringify(field.options ?? null)
 			) {
 				differences.push(
-					`định nghĩa ${field.objectType}.${field.key} đổi options`,
+					`definition ${field.objectType}.${field.key} changed options`,
 				);
 			}
 			if (
@@ -603,7 +605,7 @@ export class CustomizationEngineService {
 				JSON.stringify(field.defaultValue ?? null)
 			) {
 				differences.push(
-					`định nghĩa ${field.objectType}.${field.key} đổi defaultValue`,
+					`definition ${field.objectType}.${field.key} changed defaultValue`,
 				);
 			}
 		}
@@ -615,7 +617,7 @@ export class CustomizationEngineService {
 			);
 			if (!current) {
 				differences.push(
-					`thiếu giá trị ${record.objectType}:${record.objectId}`,
+					`missing value ${record.objectType}:${record.objectId}`,
 				);
 				continue;
 			}
@@ -625,7 +627,7 @@ export class CustomizationEngineService {
 					JSON.stringify(value ?? null)
 				) {
 					differences.push(
-						`giá trị ${record.objectType}:${record.objectId}.${key} đã thay đổi hoặc bị mất`,
+						`value ${record.objectType}:${record.objectId}.${key} has changed or been lost`,
 					);
 				}
 			}
@@ -633,19 +635,19 @@ export class CustomizationEngineService {
 		for (const object of snapshot.objects ?? []) {
 			const current = state.objects.find((o) => o.code === object.code);
 			if (!current) {
-				differences.push(`thiếu đối tượng tùy biến ${object.code}`);
+				differences.push(`missing custom object ${object.code}`);
 			} else if (
 				JSON.stringify(current.fields) !== JSON.stringify(object.fields)
 			) {
 				differences.push(
-					`định nghĩa đối tượng ${object.code} đã thay đổi`,
+					`definition object ${object.code} has changed`,
 				);
 			}
 		}
 		for (const rule of snapshot.rules ?? []) {
 			if (!state.rules.some((r) => r.id === rule.id)) {
 				differences.push(
-					`thiếu quy tắc ${rule.id} trên ${rule.objectCode}`,
+					`missing rule ${rule.id} on ${rule.objectCode}`,
 				);
 			}
 		}
@@ -668,7 +670,7 @@ export class CustomizationEngineService {
 		const tenant = assertNonEmptyString(tenantId, "orgId").toLowerCase();
 		const validator = new FieldValidator();
 		if (!Array.isArray(defaults)) {
-			validator.add("defaults", "INVALID_TYPE", "defaults phải là mảng");
+			validator.add("defaults", "INVALID_TYPE", "defaults must be an array");
 			validator.throwIfInvalid();
 		}
 		const parsed = (defaults as unknown[]).map((item, index) =>
@@ -685,7 +687,7 @@ export class CustomizationEngineService {
 				validator.add(
 					`defaults[${index}].key`,
 					"DUPLICATE_KEY",
-					`Mặc định ${id} bị khai báo trùng`,
+					`Default ${id} is declared more than once`,
 				);
 			}
 			seen.add(id);
@@ -736,7 +738,7 @@ export class CustomizationEngineService {
 				state,
 				options,
 				"defaults-merged",
-				`Nâng cấp lõi/blueprint: thêm ${report.added.length} trường mặc định, giữ ${report.kept.length}, xung đột ${report.conflicts.length}`,
+				`Upgrade core/blueprint: added ${report.added.length} default fields, kept ${report.kept.length}, conflicts ${report.conflicts.length}`,
 			);
 			this.store.saveState(tenant, state);
 		}
@@ -770,7 +772,7 @@ export class CustomizationEngineService {
 		if (state.objects.some((o) => o.code === parsed.code)) {
 			throw new ApiError(
 				"CUSTOM_OBJECT_EXISTS",
-				`Đối tượng tùy biến ${parsed.code} đã tồn tại`,
+				`Custom object ${parsed.code} already exists`,
 				409,
 				{ code: parsed.code },
 			);
@@ -789,7 +791,7 @@ export class CustomizationEngineService {
 			state,
 			options,
 			"object-defined",
-			`Định nghĩa đối tượng ${object.code} (${object.fields.length} trường)`,
+			`Define object ${object.code} (${object.fields.length} fields)`,
 		);
 		this.store.saveState(tenant, state);
 		this.audit(tenant, options, "customization.object-defined", object.id, {
@@ -815,7 +817,7 @@ export class CustomizationEngineService {
 		if (!object) {
 			throw new ApiError(
 				"CUSTOM_OBJECT_NOT_FOUND",
-				`Đối tượng tùy biến ${code} không tồn tại`,
+				`Custom object ${code} does not exist`,
 				404,
 				{ code },
 			);
@@ -848,7 +850,7 @@ export class CustomizationEngineService {
 		});
 		const sections = new Map<string, ReturnType<typeof describe>[]>();
 		for (const field of fields) {
-			const section = field.section ?? "Thông tin chung";
+			const section = field.section ?? "General";
 			sections.set(section, [
 				...(sections.get(section) ?? []),
 				describe(field),
@@ -944,7 +946,7 @@ export class CustomizationEngineService {
 				validator.add(
 					key,
 					"UNKNOWN_FIELD",
-					`Không lọc được theo trường ${key} của ${object.code}`,
+					`Cannot filter by field ${key} of ${object.code}`,
 				);
 			}
 		}
@@ -1044,7 +1046,7 @@ export class CustomizationEngineService {
 		if (index < 0) {
 			throw new ApiError(
 				"CUSTOM_RECORD_NOT_FOUND",
-				"Bản ghi không tồn tại",
+				"Record does not exist",
 				404,
 				{ objectCode, recordId },
 			);
@@ -1088,7 +1090,7 @@ export class CustomizationEngineService {
 			state,
 			options,
 			"rule-defined",
-			`Thêm quy tắc ${rule.trigger} cho ${rule.objectCode}`,
+			`Add rule ${rule.trigger} cho ${rule.objectCode}`,
 		);
 		this.store.saveState(tenant, state);
 		this.audit(tenant, options, "customization.rule-defined", rule.id, {
@@ -1118,7 +1120,7 @@ export class CustomizationEngineService {
 		if (index < 0) {
 			throw new ApiError(
 				"CUSTOM_RULE_NOT_FOUND",
-				"Quy tắc không tồn tại",
+				"Rule does not exist",
 				404,
 				{
 					ruleId,
@@ -1130,7 +1132,7 @@ export class CustomizationEngineService {
 			state,
 			options,
 			"rule-deleted",
-			`Xoá quy tắc ${deleted!.trigger} của ${deleted!.objectCode}`,
+			`Delete rule ${deleted!.trigger} of ${deleted!.objectCode}`,
 		);
 		this.store.saveState(tenant, state);
 		this.audit(tenant, options, "customization.rule-deleted", ruleId, {
@@ -1160,7 +1162,7 @@ export class CustomizationEngineService {
 			validator.add(
 				"config",
 				"INVALID_TYPE",
-				"cấu hình nhập phải là object",
+				"import configuration must be an object",
 			);
 			validator.throwIfInvalid();
 		}
@@ -1170,14 +1172,14 @@ export class CustomizationEngineService {
 			validator.add(
 				"mode",
 				"INVALID_ENUM",
-				"mode phải là merge hoặc replace",
+				"mode must be merge or replace",
 			);
 		}
 		const state = this.store.getState(tenant);
 
 		const rawFields = config.fields ?? [];
 		if (!Array.isArray(rawFields)) {
-			validator.add("fields", "INVALID_TYPE", "fields phải là mảng");
+			validator.add("fields", "INVALID_TYPE", "fields must be an array");
 		}
 		const parsedFields = (Array.isArray(rawFields) ? rawFields : []).map(
 			(item, index) =>
@@ -1194,7 +1196,7 @@ export class CustomizationEngineService {
 				validator.add(
 					`fields[${index}].key`,
 					"DUPLICATE_KEY",
-					`Trường ${id} trùng trong cấu hình nhập`,
+					`Field ${id} is duplicated in the import configuration`,
 				);
 			}
 			fieldKeys.add(id);
@@ -1202,7 +1204,7 @@ export class CustomizationEngineService {
 
 		const rawObjects = config.objects ?? [];
 		if (!Array.isArray(rawObjects)) {
-			validator.add("objects", "INVALID_TYPE", "objects phải là mảng");
+			validator.add("objects", "INVALID_TYPE", "objects must be an array");
 		}
 		const parsedObjects = (Array.isArray(rawObjects) ? rawObjects : []).map(
 			(item, index) =>
@@ -1218,7 +1220,7 @@ export class CustomizationEngineService {
 				validator.add(
 					`objects[${index}].code`,
 					"DUPLICATE_KEY",
-					`Đối tượng ${object.code} trùng trong cấu hình nhập`,
+					`Object ${object.code} is duplicated in the import configuration`,
 				);
 			}
 			objectCodes.add(object.code);
@@ -1246,7 +1248,7 @@ export class CustomizationEngineService {
 		};
 		const rawRules = config.rules ?? [];
 		if (!Array.isArray(rawRules)) {
-			validator.add("rules", "INVALID_TYPE", "rules phải là mảng");
+			validator.add("rules", "INVALID_TYPE", "rules must be an array");
 		}
 		const parsedRules = (Array.isArray(rawRules) ? rawRules : []).map(
 			(item, index) =>
@@ -1324,7 +1326,7 @@ export class CustomizationEngineService {
 			state,
 			options,
 			"config-imported",
-			`Nhập cấu hình (${mode}): ${parsedFields.length} trường, ${parsedObjects.length} đối tượng, ${parsedRules.length} quy tắc`,
+			`Import configuration (${mode}): ${parsedFields.length} fields, ${parsedObjects.length} object, ${parsedRules.length} rules`,
 		);
 		this.store.saveState(tenant, state);
 		this.audit(tenant, options, "customization.config-imported", tenant, {
@@ -1383,7 +1385,7 @@ export class CustomizationEngineService {
 			validator.add(
 				"version",
 				"INVALID_TYPE",
-				"version phải là số nguyên không âm",
+				"version must be a non-negative integer",
 			);
 		}
 		validator.throwIfInvalid();
@@ -1394,7 +1396,7 @@ export class CustomizationEngineService {
 		if (!snapshot) {
 			throw new ApiError(
 				"CONFIG_VERSION_NOT_FOUND",
-				`Không có snapshot cấu hình phiên bản ${version}`,
+				`No configuration snapshot for version ${version}`,
 				404,
 				{
 					version,
@@ -1415,7 +1417,7 @@ export class CustomizationEngineService {
 			state,
 			options,
 			"config-rollback",
-			`Hoàn tác cấu hình về phiên bản ${version}`,
+			`Roll back configuration to version ${version}`,
 		);
 		this.store.saveState(tenant, state);
 		this.audit(tenant, options, "customization.config-rollback", tenant, {
@@ -1435,7 +1437,7 @@ export class CustomizationEngineService {
 		if (!object) {
 			throw new ApiError(
 				"CUSTOM_OBJECT_NOT_FOUND",
-				`Đối tượng tùy biến ${code} không tồn tại`,
+				`Custom object ${code} does not exist`,
 				404,
 				{ code },
 			);
@@ -1454,7 +1456,7 @@ export class CustomizationEngineService {
 		if (!record) {
 			throw new ApiError(
 				"CUSTOM_RECORD_NOT_FOUND",
-				"Bản ghi không tồn tại",
+				"Record does not exist",
 				404,
 				{ objectCode: object.code, recordId },
 			);
@@ -1475,19 +1477,19 @@ export class CustomizationEngineService {
 			validator.add(
 				`${prefix}code`,
 				"INVALID_SLUG",
-				"code phải là slug chữ thường, số và dấu gạch ngang (ví dụ: phieu-bao-hanh)",
+				"code must be a slug of lowercase letters, digits and dashes (e.g. phieu-bao-hanh)",
 			);
 		}
 		const name = typeof input.name === "string" ? input.name.trim() : "";
 		if (!name)
-			validator.add(`${prefix}name`, "REQUIRED", "name là bắt buộc");
+			validator.add(`${prefix}name`, "REQUIRED", "name is required");
 		let description: string | undefined;
 		if (input.description !== undefined) {
 			if (typeof input.description !== "string") {
 				validator.add(
 					`${prefix}description`,
 					"INVALID_TYPE",
-					"description phải là chuỗi",
+					"description must be a string",
 				);
 			} else {
 				description = input.description;
@@ -1501,7 +1503,7 @@ export class CustomizationEngineService {
 			validator.add(
 				`${prefix}statusField`,
 				"INVALID_SLUG",
-				"statusField phải là slug trường hợp lệ",
+				"statusField must be a valid field slug",
 			);
 		}
 		let statuses: string[] = [];
@@ -1515,13 +1517,13 @@ export class CustomizationEngineService {
 				validator.add(
 					`${prefix}statuses`,
 					"INVALID_VALUE",
-					"statuses phải là mảng slug trạng thái (ví dụ: moi, dang-xu-ly, hoan-thanh)",
+					"statuses must be an array of status slugs (e.g. moi, dang-xu-ly, hoan-thanh)",
 				);
 			} else if (new Set(input.statuses).size !== input.statuses.length) {
 				validator.add(
 					`${prefix}statuses`,
 					"DUPLICATE_OPTION",
-					"statuses không được trùng nhau",
+					"statuses must not contain duplicates",
 				);
 			} else {
 				statuses = [...(input.statuses as string[])];
@@ -1533,7 +1535,7 @@ export class CustomizationEngineService {
 				validator.add(
 					`${prefix}transitions`,
 					"INVALID_TYPE",
-					"transitions phải là object {trangThai: [trangThaiDich]}",
+					"transitions must be an object {status: [targetStatus]}",
 				);
 			} else {
 				transitions = {};
@@ -1544,7 +1546,7 @@ export class CustomizationEngineService {
 						validator.add(
 							`${prefix}transitions.${from}`,
 							"UNKNOWN_STATUS",
-							`Trạng thái ${from} không nằm trong statuses`,
+							`Status ${from} is not in statuses`,
 						);
 					}
 					if (
@@ -1557,7 +1559,7 @@ export class CustomizationEngineService {
 						validator.add(
 							`${prefix}transitions.${from}`,
 							"UNKNOWN_STATUS",
-							`Đích chuyển từ ${from} phải nằm trong statuses`,
+							`Transition target from ${from} must be in statuses`,
 						);
 					} else {
 						transitions[from] = [...(targets as string[])];
@@ -1571,7 +1573,7 @@ export class CustomizationEngineService {
 			validator.add(
 				`${prefix}fields`,
 				"REQUIRED",
-				"fields là bắt buộc và không rỗng",
+				"fields is required and must not be empty",
 			);
 		}
 		const reserved = [
@@ -1602,7 +1604,7 @@ export class CustomizationEngineService {
 				validator.add(
 					`${prefix}fields[${index}].key`,
 					"DUPLICATE_KEY",
-					`Trường ${field.key} bị khai báo trùng`,
+					`Field ${field.key} is declared more than once`,
 				);
 			}
 			seenKeys.add(field.key);
@@ -1625,7 +1627,7 @@ export class CustomizationEngineService {
 						validator.add(
 							`${prefix}fields[${index}].${field.formula === source ? "formula" : "defaultFormula"}`,
 							"UNKNOWN_FIELD",
-							`Công thức tham chiếu trường ${reference} không tồn tại trên đối tượng`,
+							`The formula references field ${reference} which does not exist on the object`,
 						);
 					} else if (
 						target.type !== "number" &&
@@ -1634,13 +1636,13 @@ export class CustomizationEngineService {
 						validator.add(
 							`${prefix}fields[${index}].formula`,
 							"INVALID_FORMULA",
-							`Công thức chỉ tính trên trường số, ${reference} là ${target.type}`,
+							`Formulas only compute on number fields, ${reference} is ${target.type}`,
 						);
 					} else if (reference === field.key) {
 						validator.add(
 							`${prefix}fields[${index}].formula`,
 							"INVALID_FORMULA",
-							"Công thức không được tham chiếu chính trường của nó",
+							"A formula must not reference its own field",
 						);
 					}
 				}
@@ -1672,7 +1674,7 @@ export class CustomizationEngineService {
 				validator.add(
 					`${prefix}fields`,
 					"INVALID_FORMULA",
-					`Công thức trường ${field.key} tạo vòng lặp tham chiếu`,
+					`The formula for field ${field.key} creates a reference cycle`,
 				);
 				break;
 			}
@@ -1687,7 +1689,7 @@ export class CustomizationEngineService {
 				validator.add(
 					`${prefix}titleField`,
 					"UNKNOWN_FIELD",
-					"titleField phải là một trường của đối tượng",
+					"titleField must be a field of the object",
 				);
 			} else {
 				titleField = input.titleField;
@@ -1722,7 +1724,7 @@ export class CustomizationEngineService {
 			validator.add(
 				`${prefix}objectCode`,
 				"UNKNOWN_OBJECT",
-				`Đối tượng ${objectCode || "(trống)"} chưa được định nghĩa`,
+				`Object ${objectCode || "(empty)"} is not defined`,
 			);
 		}
 		const trigger = input.trigger as RuleTrigger;
@@ -1730,7 +1732,7 @@ export class CustomizationEngineService {
 			validator.add(
 				`${prefix}trigger`,
 				"INVALID_ENUM",
-				`trigger phải là một trong: ${RULE_TRIGGERS.join(", ")}`,
+				`trigger must be one of: ${RULE_TRIGGERS.join(", ")}`,
 			);
 		}
 		const fieldKeys = new Set(object?.fields.map((f) => f.key) ?? []);
@@ -1744,7 +1746,7 @@ export class CustomizationEngineService {
 			validator.add(
 				`${prefix}conditions`,
 				"INVALID_TYPE",
-				"conditions phải là mảng",
+				"conditions must be an array",
 			);
 		}
 		const conditions: RuleCondition[] = (
@@ -1755,7 +1757,7 @@ export class CustomizationEngineService {
 				validator.add(
 					`${prefix}conditions[${index}].field`,
 					"UNKNOWN_FIELD",
-					`Điều kiện tham chiếu trường ${String(condition.field)} không tồn tại`,
+					`The condition references field ${String(condition.field)} does not exist`,
 				);
 			}
 			const operator = condition.operator as RuleOperator;
@@ -1763,7 +1765,7 @@ export class CustomizationEngineService {
 				validator.add(
 					`${prefix}conditions[${index}].operator`,
 					"INVALID_ENUM",
-					`operator phải là một trong: ${RULE_OPERATORS.join(", ")}`,
+					`operator must be one of: ${RULE_OPERATORS.join(", ")}`,
 				);
 			}
 			if (
@@ -1774,7 +1776,7 @@ export class CustomizationEngineService {
 				validator.add(
 					`${prefix}conditions[${index}].value`,
 					"REQUIRED",
-					"value là bắt buộc cho toán tử này",
+					"value is required for this operator",
 				);
 			}
 			return {
@@ -1792,7 +1794,7 @@ export class CustomizationEngineService {
 			validator.add(
 				`${prefix}actions`,
 				"REQUIRED",
-				"actions là bắt buộc và không rỗng",
+				"actions is required and must not be empty",
 			);
 		}
 		const actions: RuleAction[] = (
@@ -1804,7 +1806,7 @@ export class CustomizationEngineService {
 				validator.add(
 					`${prefix}actions[${index}].type`,
 					"INVALID_ENUM",
-					"type phải là setField, block hoặc requireField",
+					"type must be setField, block or requireField",
 				);
 			}
 			if (type === "setField" || type === "requireField") {
@@ -1815,7 +1817,7 @@ export class CustomizationEngineService {
 					validator.add(
 						`${prefix}actions[${index}].field`,
 						"UNKNOWN_FIELD",
-						`Hành động tham chiếu trường ${String(action.field)} không hợp lệ`,
+						`The action references field ${String(action.field)} is invalid`,
 					);
 				}
 				const target = object?.fields.find(
@@ -1825,7 +1827,7 @@ export class CustomizationEngineService {
 					validator.add(
 						`${prefix}actions[${index}].field`,
 						"COMPUTED_READONLY",
-						"Không gán/bắt buộc trường tính toán bằng quy tắc",
+						"Computed fields cannot be assigned/required by rules",
 					);
 				}
 			}
@@ -1833,7 +1835,7 @@ export class CustomizationEngineService {
 				validator.add(
 					`${prefix}actions[${index}].value`,
 					"REQUIRED",
-					"value là bắt buộc cho setField",
+					"value is required for setField",
 				);
 			}
 			if (
@@ -1843,7 +1845,7 @@ export class CustomizationEngineService {
 				validator.add(
 					`${prefix}actions[${index}].type`,
 					"NOT_ALLOWED",
-					"block/requireField chỉ dùng ở trigger beforeCreate/beforeUpdate",
+					"block/requireField is only used with trigger beforeCreate/beforeUpdate",
 				);
 			}
 			return {
@@ -1863,7 +1865,7 @@ export class CustomizationEngineService {
 			validator.add(
 				`${prefix}enabled`,
 				"INVALID_TYPE",
-				"enabled phải là true/false",
+				"enabled must be true/false",
 			);
 		}
 		return {
@@ -1887,7 +1889,7 @@ export class CustomizationEngineService {
 			validator.add(
 				"values",
 				"INVALID_TYPE",
-				"dữ liệu bản ghi phải là object",
+				"record data must be an object",
 			);
 			validator.throwIfInvalid();
 		}
@@ -1953,7 +1955,7 @@ export class CustomizationEngineService {
 				validator.add(
 					key,
 					"UNKNOWN_FIELD",
-					`Trường ${key} chưa được định nghĩa cho ${object.code}`,
+					`Field ${key} is not defined for ${object.code}`,
 				);
 				continue;
 			}
@@ -1979,7 +1981,7 @@ export class CustomizationEngineService {
 				validator.add(
 					field.key,
 					"REQUIRED",
-					`${field.label} là bắt buộc`,
+					`${field.label} is required`,
 				);
 			}
 		}
@@ -1996,7 +1998,7 @@ export class CustomizationEngineService {
 				validator.add(
 					object.statusField,
 					"NOT_ALLOWED",
-					`Đối tượng ${object.code} không có quy trình trạng thái`,
+					`Object ${object.code} has no status workflow`,
 				);
 				validator.throwIfInvalid();
 			}
@@ -2008,7 +2010,7 @@ export class CustomizationEngineService {
 			validator.add(
 				object.statusField,
 				"INVALID_ENUM",
-				`${object.statusField} phải là một trong: ${object.statuses.join(", ")}`,
+				`${object.statusField} must be one of: ${object.statuses.join(", ")}`,
 			);
 			validator.throwIfInvalid();
 		}
@@ -2027,7 +2029,7 @@ export class CustomizationEngineService {
 		if (allowed && !allowed.includes(next)) {
 			throw new ApiError(
 				"INVALID_TRANSITION",
-				`Không chuyển trạng thái từ ${current} sang ${next}`,
+				`Cannot transition status from ${current} sang ${next}`,
 				409,
 				{ from: current, to: next, allowed },
 			);
@@ -2065,7 +2067,7 @@ export class CustomizationEngineService {
 					throw new ApiError(
 						"RULE_BLOCKED",
 						action.message ??
-							`Quy tắc ${rule.name ?? rule.id} chặn thao tác này`,
+							`Rule ${rule.name ?? rule.id} blocks this operation`,
 						422,
 						{ ruleId: rule.id, objectCode: object.code, trigger },
 					);
@@ -2100,7 +2102,7 @@ export class CustomizationEngineService {
 				return (
 					typeof actual === "string" &&
 					typeof expected === "string" &&
-					actual.toLowerCase().includes(expected.toLowerCase())
+					matchesSearch(expected, actual)
 				);
 			case "gt":
 			case "gte":
@@ -2121,6 +2123,8 @@ export class CustomizationEngineService {
 		if (typeof actual === "number") return actual === Number(expected);
 		if (typeof actual === "boolean")
 			return String(actual) === String(expected);
+		if (typeof actual === "string" && typeof expected === "string")
+			return normalizeSearchText(actual) === normalizeSearchText(expected);
 		return String(actual) === String(expected);
 	}
 
@@ -2161,7 +2165,7 @@ export class CustomizationEngineService {
 			validator.add(
 				`${prefix}objectType`,
 				"INVALID_SLUG",
-				"objectType phải là slug chữ thường, số và dấu gạch ngang (ví dụ: product)",
+				"objectType must be a slug of lowercase letters, digits and dashes (e.g. product)",
 			);
 		}
 		const key = typeof input.key === "string" ? input.key.trim() : "";
@@ -2173,25 +2177,25 @@ export class CustomizationEngineService {
 			validator.add(
 				`${prefix}key`,
 				"RESERVED_KEY",
-				`key "${key}" là trường lõi của đối tượng chuẩn, không được định nghĩa lại bằng tùy biến`,
+				`key "${key}" is a core field of the standard object and cannot be redefined by customization`,
 			);
 		} else if (!FIELD_KEY_PATTERN.test(key)) {
 			validator.add(
 				`${prefix}key`,
 				"INVALID_SLUG",
-				"key phải là slug chữ thường, số, dấu gạch ngang/gạch dưới",
+				"key must be a slug of lowercase letters, digits, dashes/underscores",
 			);
 		}
 		const label = typeof input.label === "string" ? input.label.trim() : "";
 		if (!label)
-			validator.add(`${prefix}label`, "REQUIRED", "label là bắt buộc");
+			validator.add(`${prefix}label`, "REQUIRED", "label is required");
 
 		const type = input.type as CustomFieldType;
 		if (!CUSTOM_FIELD_TYPES.includes(type)) {
 			validator.add(
 				`${prefix}type`,
 				"INVALID_ENUM",
-				`type phải là một trong: ${CUSTOM_FIELD_TYPES.join(", ")}`,
+				`type must be one of: ${CUSTOM_FIELD_TYPES.join(", ")}`,
 			);
 		}
 		const required = input.required ?? false;
@@ -2199,7 +2203,7 @@ export class CustomizationEngineService {
 			validator.add(
 				`${prefix}required`,
 				"INVALID_TYPE",
-				"required phải là true/false",
+				"required must be true/false",
 			);
 		}
 		const showInList = input.showInList ?? false;
@@ -2207,7 +2211,7 @@ export class CustomizationEngineService {
 			validator.add(
 				`${prefix}showInList`,
 				"INVALID_TYPE",
-				"showInList phải là true/false",
+				"showInList must be true/false",
 			);
 		}
 		const showInForm = input.showInForm ?? true;
@@ -2215,12 +2219,12 @@ export class CustomizationEngineService {
 			validator.add(
 				`${prefix}showInForm`,
 				"INVALID_TYPE",
-				"showInForm phải là true/false",
+				"showInForm must be true/false",
 			);
 		}
 		const order = input.order ?? 0;
 		if (typeof order !== "number" || !Number.isFinite(order)) {
-			validator.add(`${prefix}order`, "INVALID_TYPE", "order phải là số");
+			validator.add(`${prefix}order`, "INVALID_TYPE", "order must be a number");
 		}
 
 		let options: string[] | undefined;
@@ -2233,13 +2237,13 @@ export class CustomizationEngineService {
 				validator.add(
 					`${prefix}options`,
 					"REQUIRED",
-					"options là bắt buộc và không rỗng cho trường select",
+					"options is required and must not be empty for a select field",
 				);
 			} else if (new Set(input.options).size !== input.options.length) {
 				validator.add(
 					`${prefix}options`,
 					"DUPLICATE_OPTION",
-					"options không được trùng nhau",
+					"options must not contain duplicates",
 				);
 			} else {
 				options = [...(input.options as string[])];
@@ -2248,7 +2252,7 @@ export class CustomizationEngineService {
 			validator.add(
 				`${prefix}options`,
 				"NOT_ALLOWED",
-				"options chỉ dùng cho trường select",
+				"options is only used for select fields",
 			);
 		}
 
@@ -2276,28 +2280,28 @@ export class CustomizationEngineService {
 				validator.add(
 					`${prefix}formula`,
 					"INVALID_FORMULA",
-					`formula không hợp lệ: ${(error as Error).message}`,
+					`invalid formula: ${(error as Error).message}`,
 				);
 			}
 			if (input.defaultValue !== undefined) {
 				validator.add(
 					`${prefix}defaultValue`,
 					"NOT_ALLOWED",
-					"trường computed không có defaultValue, giá trị do formula tính",
+					"computed fields have no defaultValue; the value is calculated by the formula",
 				);
 			}
 			if (required === true) {
 				validator.add(
 					`${prefix}required`,
 					"NOT_ALLOWED",
-					"trường computed không đặt required, giá trị do formula tính",
+					"computed fields cannot set required; the value is calculated by the formula",
 				);
 			}
 		} else if (input.formula !== undefined) {
 			validator.add(
 				`${prefix}formula`,
 				"NOT_ALLOWED",
-				"formula chỉ dùng cho trường computed",
+				"formula is only used for computed fields",
 			);
 		}
 		let defaultFormula: string | undefined;
@@ -2306,7 +2310,7 @@ export class CustomizationEngineService {
 				validator.add(
 					`${prefix}defaultFormula`,
 					"NOT_ALLOWED",
-					"defaultFormula chỉ dùng cho trường number",
+					"defaultFormula is only used for number fields",
 				);
 			} else {
 				try {
@@ -2315,7 +2319,7 @@ export class CustomizationEngineService {
 					validator.add(
 						`${prefix}defaultFormula`,
 						"INVALID_FORMULA",
-						`defaultFormula không hợp lệ: ${(error as Error).message}`,
+						`invalid defaultFormula: ${(error as Error).message}`,
 					);
 				}
 			}
@@ -2326,7 +2330,7 @@ export class CustomizationEngineService {
 				validator.add(
 					`${prefix}section`,
 					"INVALID_TYPE",
-					"section phải là chuỗi không rỗng",
+					"section must be a non-empty string",
 				);
 			} else {
 				section = input.section.trim();

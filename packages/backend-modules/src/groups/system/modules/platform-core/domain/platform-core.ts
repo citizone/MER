@@ -130,33 +130,33 @@ export function satisfiesVersionRange(version: string, range: string): boolean {
 export function validateManifest(manifest: ModuleManifest): string[] {
 	const problems: string[] = [];
 	if (!SLUG_PATTERN.test(manifest.slug)) {
-		problems.push(`slug không hợp lệ: ${manifest.slug}`);
+		problems.push(`slug is invalid: ${manifest.slug}`);
 	}
-	if (!manifest.name?.trim()) problems.push("name là bắt buộc");
+	if (!manifest.name?.trim()) problems.push("name is required");
 	if (!SEMVER_PATTERN.test(manifest.version)) {
-		problems.push(`version phải là semver x.y.z: ${manifest.version}`);
+		problems.push(`version must be a semver version x.y.z: ${manifest.version}`);
 	}
 	if (manifest.packageTiers.length === 0) {
-		problems.push("packageTiers không được rỗng");
+		problems.push("packageTiers must not be empty");
 	}
 	const seenDeps = new Set<string>();
 	for (const dep of manifest.dependencies) {
 		if (dep.slug === manifest.slug) {
-			problems.push(`module không được phụ thuộc chính nó: ${dep.slug}`);
+			problems.push(`a module must not depend on itself: ${dep.slug}`);
 		}
 		if (seenDeps.has(dep.slug)) {
-			problems.push(`phụ thuộc trùng: ${dep.slug}`);
+			problems.push(`duplicate dependency: ${dep.slug}`);
 		}
 		seenDeps.add(dep.slug);
 		if (!RANGE_PATTERN.test(dep.versionRange)) {
 			problems.push(
-				`versionRange không hợp lệ cho ${dep.slug}: ${dep.versionRange}`,
+				`invalid versionRange for ${dep.slug}: ${dep.versionRange}`,
 			);
 		}
 	}
 	for (const permission of manifest.permissions) {
 		if (!PERMISSION_PATTERN.test(permission)) {
-			problems.push(`permission không hợp lệ: ${permission}`);
+			problems.push(`permission is invalid: ${permission}`);
 		}
 	}
 	return problems;
@@ -238,8 +238,8 @@ export function resolveEnablement(
 				slug,
 				dependency: requiredBy,
 				message: requiredBy
-					? `Module ${requiredBy} phụ thuộc module không tồn tại: ${slug}`
-					: `Module không tồn tại: ${slug}`,
+					? `Module ${requiredBy} depends on a non-existent module: ${slug}`
+					: `Non-existent module: ${slug}`,
 			});
 			return;
 		}
@@ -249,7 +249,7 @@ export function resolveEnablement(
 			problems.push({
 				code: "DEPENDENCY_CYCLE",
 				slug,
-				message: `Vòng phụ thuộc: ${cycle.join(" → ")}`,
+				message: `Dependency cycle: ${cycle.join(" → ")}`,
 			});
 			return;
 		}
@@ -260,7 +260,7 @@ export function resolveEnablement(
 			problems.push({
 				code: "PACKAGE_TIER_EXCLUDED",
 				slug,
-				message: `Module ${slug} không nằm trong gói ${options.packageTier}`,
+				message: `Module ${slug} is not included in package ${options.packageTier}`,
 			});
 		}
 		state.set(slug, "visiting");
@@ -276,8 +276,8 @@ export function resolveEnablement(
 					slug,
 					dependency: dep.slug,
 					message:
-						`Module ${slug} cần ${dep.slug} ${dep.versionRange} ` +
-						`nhưng registry có ${depManifest.version}`,
+						`Module ${slug} needs ${dep.slug} ${dep.versionRange} ` +
+						`but the registry has ${depManifest.version}`,
 				});
 			}
 			visit(dep.slug, slug);

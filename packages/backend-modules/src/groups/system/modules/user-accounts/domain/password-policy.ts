@@ -1,4 +1,5 @@
 import { randomBytes, scryptSync, timingSafeEqual } from "node:crypto";
+import { matchesSearch } from "@mer/backend-platform/src/text-normalize";
 import type { PasswordCredential, UserAccount } from "./account";
 
 /**
@@ -68,7 +69,7 @@ export function validatePassword(
 	if (
 		localPart &&
 		localPart.length >= 3 &&
-		text.toLowerCase().includes(localPart)
+		matchesSearch(localPart, text)
 	) {
 		errors.push("Password must not contain the email name");
 	}

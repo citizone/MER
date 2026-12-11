@@ -83,6 +83,7 @@ export class ContentCmsController {
 		@Query("typeCode") typeCode?: string,
 		@Query("status") status?: string,
 		@Query("locale") locale?: string,
+		@Query("search") search?: string,
 		@Query("page") page?: string,
 		@Query("pageSize") pageSize?: string,
 	) {
@@ -91,6 +92,7 @@ export class ContentCmsController {
 				typeCode,
 				status,
 				locale,
+				search,
 				page,
 				pageSize,
 			}),

@@ -8,6 +8,7 @@ import {
   createCorrelationId,
   paginate,
   parsePageQuery,
+  matchesSearch,
 } from "@mer/backend-platform";
 import type { ProductSeoService } from "../../../../ecommerce/modules/product-seo/application/product-seo.service";
 import type {
@@ -221,10 +222,9 @@ function newestFirst<T extends { createdAt?: number; updatedAt?: number; registe
 }
 
 function matchesQuery(values: (string | undefined)[], q?: string): boolean {
-  const needle = q?.trim().toLowerCase();
-  if (!needle) return true;
-  if (needle.length > 200) throw validation("q must be at most 200 characters");
-  return values.some((value) => value?.toLowerCase().includes(needle));
+  if (q !== undefined && q.trim().length > 200)
+    throw validation("q must be at most 200 characters");
+  return matchesSearch(q, ...values);
 }
 
 function assertPath(value: unknown, field = "path"): string {

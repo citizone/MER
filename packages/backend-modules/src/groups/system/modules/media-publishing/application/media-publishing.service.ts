@@ -153,7 +153,7 @@ export class MediaPublishingService {
 		if (this.store.getCategory(tenant, code)) {
 			throw new ApiError(
 				"CATEGORY_EXISTS",
-				`Chuyên mục ${code} đã tồn tại trong tòa soạn này`,
+				`Category ${code} already exists in this newsroom`,
 				409,
 				{ code },
 			);
@@ -201,7 +201,7 @@ export class MediaPublishingService {
 		if (!category) {
 			throw new ApiError(
 				"CATEGORY_NOT_FOUND",
-				`Chuyên mục ${code} không tồn tại trong tòa soạn này`,
+				`Category ${code} does not exist in this newsroom`,
 				404,
 				{ code },
 			);
@@ -326,7 +326,7 @@ export class MediaPublishingService {
 		if (!this.store.deleteBreaking(tenant, ref)) {
 			throw new ApiError(
 				"BREAKING_NOT_FOUND",
-				`Bài ${ref} không đang được đánh dấu tin nóng`,
+				`Entry ${ref} is not marked as breaking news`,
 				404,
 				{ articleRef: ref },
 			);
@@ -375,7 +375,7 @@ export class MediaPublishingService {
 				validator.add(
 					"position",
 					"INVALID_POSITION",
-					"position phải là số nguyên không âm",
+					"position must be a non-negative integer",
 				);
 			} else {
 				position = input.position;
@@ -406,7 +406,7 @@ export class MediaPublishingService {
 		if (!existing || !existing.items.includes(ref)) {
 			throw new ApiError(
 				"SLOT_ITEM_NOT_FOUND",
-				`Bài ${ref} không nằm trong vị trí ${slotName}`,
+				`Entry ${ref} is not in slot ${slotName}`,
 				404,
 				{ slot: slotName, articleRef: ref },
 			);
@@ -439,7 +439,7 @@ export class MediaPublishingService {
 			validator.add(
 				"toIndex",
 				"INVALID_INDEX",
-				"toIndex phải là số nguyên không âm",
+				"toIndex must be a non-negative integer",
 			);
 		} else {
 			toIndex = input.toIndex;
@@ -450,7 +450,7 @@ export class MediaPublishingService {
 		if (!existing || !existing.items.includes(articleRef)) {
 			throw new ApiError(
 				"SLOT_ITEM_NOT_FOUND",
-				`Bài ${articleRef} không nằm trong vị trí ${slotName}`,
+				`Entry ${articleRef} is not in slot ${slotName}`,
 				404,
 				{ slot: slotName, articleRef },
 			);
@@ -550,7 +550,7 @@ export class MediaPublishingService {
 			validator.add(
 				"status",
 				"INVALID_ENUM",
-				`status phải là một trong: ${ASSIGNMENT_STATUSES.join(", ")}`,
+				`status must be one of: ${ASSIGNMENT_STATUSES.join(", ")}`,
 			);
 			validator.throwIfInvalid();
 		}
@@ -574,7 +574,7 @@ export class MediaPublishingService {
 		if (!assignment) {
 			throw new ApiError(
 				"ASSIGNMENT_NOT_FOUND",
-				"Bài giao việc không tồn tại trong tòa soạn này",
+				"Editorial assignment does not exist in this newsroom",
 				404,
 				{ assignmentId },
 			);
@@ -596,7 +596,7 @@ export class MediaPublishingService {
 			validator.add(
 				"to",
 				"INVALID_ENUM",
-				`to phải là một trong: ${ASSIGNMENT_STATUSES.join(", ")}`,
+				`to must be one of: ${ASSIGNMENT_STATUSES.join(", ")}`,
 			);
 		}
 		const scheduledAt = this.parseTimestamp(
@@ -611,7 +611,7 @@ export class MediaPublishingService {
 			validator.add(
 				"reason",
 				"REQUIRED",
-				"reason là bắt buộc khi từ chối bài",
+				"reason is required when rejecting an assignment",
 			);
 		}
 		// Scheduling needs a future time: the one in this request, or
@@ -622,13 +622,13 @@ export class MediaPublishingService {
 				validator.add(
 					"scheduledAt",
 					"REQUIRED",
-					"scheduledAt là bắt buộc khi hẹn giờ đăng",
+					"scheduledAt is required when scheduling publication",
 				);
 			} else if (effectiveScheduledAt <= this.now()) {
 				validator.add(
 					"scheduledAt",
 					"NOT_IN_FUTURE",
-					"scheduledAt phải ở tương lai khi hẹn giờ đăng",
+					"scheduledAt must be in the future khi scheduling publication",
 				);
 			}
 		}
@@ -639,7 +639,7 @@ export class MediaPublishingService {
 		if (!allowed.includes(target)) {
 			throw new ApiError(
 				"INVALID_TRANSITION",
-				`Không thể chuyển bài từ ${assignment.status} sang ${target}`,
+				`Cannot transition assignment from ${assignment.status} sang ${target}`,
 				409,
 				{ from: assignment.status, to: target, allowed: [...allowed] },
 			);
@@ -720,7 +720,7 @@ export class MediaPublishingService {
 						to: "published",
 						at: now,
 						actorId: options.actorId,
-						note: "Đăng tự động theo hẹn giờ",
+						note: "Published automatically on schedule",
 					},
 				],
 			};
@@ -795,7 +795,7 @@ export class MediaPublishingService {
 			validator.add(
 				field,
 				"INVALID_SLUG",
-				`${field} phải là slug chữ thường, số và dấu gạch ngang (ví dụ: thoi-su)`,
+				`${field} must be a slug of lowercase letters, digits and dashes (e.g. thoi-su)`,
 			);
 		}
 		return value;
@@ -803,7 +803,7 @@ export class MediaPublishingService {
 
 	private parseName(raw: unknown, validator: FieldValidator): string {
 		const name = typeof raw === "string" ? raw.trim() : "";
-		if (!name) validator.add("name", "REQUIRED", "name là bắt buộc");
+		if (!name) validator.add("name", "REQUIRED", "name is required");
 		return name;
 	}
 
@@ -820,7 +820,7 @@ export class MediaPublishingService {
 			validator.add(
 				"parentCode",
 				"SELF_PARENT",
-				"Chuyên mục không thể là cha của chính nó",
+				"Category cannot be its own parent",
 			);
 			return undefined;
 		}
@@ -833,7 +833,7 @@ export class MediaPublishingService {
 				validator.add(
 					"parentCode",
 					"CATEGORY_CYCLE",
-					"Chuyên mục cha tạo thành vòng lặp trong cây chuyên mục",
+					"The parent category creates a cycle in the category tree",
 				);
 				return undefined;
 			}
@@ -844,7 +844,7 @@ export class MediaPublishingService {
 				validator.add(
 					"parentCode",
 					"PARENT_NOT_FOUND",
-					`Chuyên mục cha ${cursor} không tồn tại trong tòa soạn này`,
+					`Parent category ${cursor} does not exist in this newsroom`,
 				);
 				return undefined;
 			}
@@ -856,7 +856,7 @@ export class MediaPublishingService {
 	private parseOrder(raw: unknown, validator: FieldValidator): number {
 		if (raw === undefined) return 0;
 		if (typeof raw !== "number" || !Number.isFinite(raw)) {
-			validator.add("order", "INVALID_NUMBER", "order phải là số");
+			validator.add("order", "INVALID_NUMBER", "order must be a number");
 			return 0;
 		}
 		return raw;
@@ -865,7 +865,7 @@ export class MediaPublishingService {
 	private parseActive(raw: unknown, validator: FieldValidator): boolean {
 		if (raw === undefined) return true;
 		if (typeof raw !== "boolean") {
-			validator.add("active", "INVALID_BOOLEAN", "active phải là boolean");
+			validator.add("active", "INVALID_BOOLEAN", "active must be a boolean");
 			return true;
 		}
 		return raw;
@@ -877,7 +877,7 @@ export class MediaPublishingService {
 			validator.add(
 				"articleRef",
 				"REQUIRED",
-				"articleRef (slug bài viết) là bắt buộc",
+				"articleRef (article slug) is required",
 			);
 		}
 		return ref;
@@ -894,7 +894,7 @@ export class MediaPublishingService {
 			validator.add(
 				"priority",
 				"OUT_OF_RANGE",
-				`priority phải là số nguyên ${BREAKING_PRIORITY_MIN}-${BREAKING_PRIORITY_MAX}`,
+				`priority must be an integer ${BREAKING_PRIORITY_MIN}-${BREAKING_PRIORITY_MAX}`,
 			);
 			return 3;
 		}
@@ -910,7 +910,7 @@ export class MediaPublishingService {
 			validator.add(
 				"expiresAt",
 				"CONFLICTING_FIELDS",
-				"Chỉ gửi một trong expiresAt hoặc ttlMinutes",
+				"Send only one of expiresAt or ttlMinutes",
 			);
 		}
 		if (input?.ttlMinutes !== undefined) {
@@ -919,7 +919,7 @@ export class MediaPublishingService {
 				validator.add(
 					"ttlMinutes",
 					"OUT_OF_RANGE",
-					"ttlMinutes phải là số dương",
+					"ttlMinutes must be a positive number",
 				);
 				return now;
 			}
@@ -935,7 +935,7 @@ export class MediaPublishingService {
 				validator.add(
 					"expiresAt",
 					"REQUIRED",
-					"expiresAt hoặc ttlMinutes là bắt buộc cho tin nóng",
+					"expiresAt or ttlMinutes is required for breaking news",
 				);
 			}
 			return now;
@@ -944,7 +944,7 @@ export class MediaPublishingService {
 			validator.add(
 				"expiresAt",
 				"NOT_IN_FUTURE",
-				"expiresAt phải ở tương lai",
+				"expiresAt must be in the future",
 			);
 		}
 		return expiresAt;
@@ -956,7 +956,7 @@ export class MediaPublishingService {
 			validator.add(
 				"slot",
 				"INVALID_SLOT",
-				"slot phải là hero, top-stories, latest hoặc category:<mã-chuyên-mục>",
+				"slot must be hero, top-stories, latest or category:<category-code>",
 			);
 		}
 		return slot;
@@ -964,7 +964,7 @@ export class MediaPublishingService {
 
 	private parseItems(raw: unknown, validator: FieldValidator): string[] {
 		if (!Array.isArray(raw)) {
-			validator.add("items", "INVALID_ARRAY", "items phải là mảng articleRef");
+			validator.add("items", "INVALID_ARRAY", "items must be an array articleRef");
 			return [];
 		}
 		const items: string[] = [];
@@ -975,7 +975,7 @@ export class MediaPublishingService {
 				validator.add(
 					`items[${index}]`,
 					"REQUIRED",
-					"articleRef trong items không được rỗng",
+					"articleRef in items must not be empty",
 				);
 				return;
 			}
@@ -983,7 +983,7 @@ export class MediaPublishingService {
 				validator.add(
 					`items[${index}]`,
 					"DUPLICATE_ITEM",
-					`Bài ${ref} bị trùng trong cùng vị trí trang chủ`,
+					`Entry ${ref} is duplicated in the same homepage slot`,
 				);
 				return;
 			}
@@ -999,7 +999,7 @@ export class MediaPublishingService {
 		validator: FieldValidator,
 	): string {
 		const value = typeof raw === "string" ? raw.trim() : "";
-		if (!value) validator.add(field, "REQUIRED", `${field} là bắt buộc`);
+		if (!value) validator.add(field, "REQUIRED", `${field} is required`);
 		return value;
 	}
 
@@ -1020,7 +1020,7 @@ export class MediaPublishingService {
 		validator.add(
 			field,
 			"INVALID_TIMESTAMP",
-			`${field} phải là epoch ms hoặc chuỗi thời gian ISO hợp lệ`,
+			`${field} must be epoch ms or a valid ISO time string`,
 		);
 		return undefined;
 	}

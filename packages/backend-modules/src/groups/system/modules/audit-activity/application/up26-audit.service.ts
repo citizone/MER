@@ -137,7 +137,7 @@ export class Up26AuditService {
 		) {
 			throw new ApiError(
 				"TRACE_SELECTOR_REQUIRED",
-				"Cần ít nhất một tiêu chí truy vết: objectId, subjectActorId hoặc khoảng thời gian from/to",
+				"Required: at least one trace criterion: objectId, subjectActorId or a from/to time range",
 				400,
 			);
 		}
@@ -146,7 +146,7 @@ export class Up26AuditService {
 			input.to !== undefined &&
 			input.from > input.to
 		) {
-			throw new ApiError("INVALID_WINDOW", "from phải trước to", 400);
+			throw new ApiError("INVALID_WINDOW", "from must be before to", 400);
 		}
 		const events = this.collect(tenantId, {
 			objectType: input.objectType,

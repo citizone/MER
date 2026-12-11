@@ -48,7 +48,7 @@ function template(
 		{
 			id: "trigger",
 			kind: "trigger",
-			label: `Khi có sự kiện ${input.triggerEventType}`,
+			label: `When event occurs: ${input.triggerEventType}`,
 			config: { eventType: input.triggerEventType },
 		},
 	];
@@ -56,7 +56,7 @@ function template(
 		nodes.push({
 			id: "condition",
 			kind: "condition",
-			label: `Nếu ${input.condition.field} ${input.condition.operator} ${JSON.stringify(input.condition.value)}`,
+			label: `If ${input.condition.field} ${input.condition.operator} ${JSON.stringify(input.condition.value)}`,
 			config: { ...input.condition },
 		});
 	}
@@ -77,13 +77,13 @@ function template(
 export const AUTOMATION_TEMPLATES: readonly AutomationTemplate[] = [
 	template({
 		id: "low-stock-alert",
-		name: "Cảnh báo sắp hết hàng",
-		description: "Thông báo khi tồn kho chạm ngưỡng thấp",
+		name: "Alert low stock",
+		description: "Notify when stock hits the low threshold",
 		category: "inventory",
 		triggerEventType: "inventory.low-stock",
 		action: {
 			type: "notification",
-			message: "SKU {{sku}} sắp hết hàng tại kho {{warehouseId}}",
+			message: "SKU {{sku}} is low on stock at warehouse {{warehouseId}}",
 		},
 		samplePayload: {
 			sku: "SKU-1",
@@ -94,38 +94,38 @@ export const AUTOMATION_TEMPLATES: readonly AutomationTemplate[] = [
 	}),
 	template({
 		id: "big-order-notify",
-		name: "Đơn lớn báo quản lý",
-		description: "Thông báo khi đơn POS vượt 5.000.000đ",
+		name: "Large order manager alert",
+		description: "Notify when a POS order exceeds 5.000.000đ",
 		category: "sales",
 		triggerEventType: "pos.order-completed",
 		condition: { field: "total", operator: "gte", value: 5_000_000 },
 		action: {
 			type: "notification",
-			message: "Đơn lớn {{orderId}}: {{total}}đ",
+			message: "Large order {{orderId}}: {{total}} VND",
 		},
 		samplePayload: { orderId: "ord-1", total: 6_500_000 },
 	}),
 	template({
 		id: "return-follow-up",
-		name: "Việc theo dõi đổi trả",
-		description: "Tạo việc xử lý khi khách yêu cầu đổi trả",
+		name: "Return follow-up task",
+		description: "Create a handling task when a customer requests a return",
 		category: "service",
 		triggerEventType: "selfservice.return-requested",
 		action: {
 			type: "create-task",
-			taskTitle: "Xử lý yêu cầu đổi trả {{returnRequestId}}",
+			taskTitle: "Handle return request {{returnRequestId}}",
 		},
 		samplePayload: { returnRequestId: "rr-1", customerId: "cus-1" },
 	}),
 	template({
 		id: "budget-breach-alert",
-		name: "Cảnh báo vượt ngân sách",
-		description: "Thông báo khi chi vượt ngưỡng ngân sách",
+		name: "Alert over budget",
+		description: "Notify when spending exceeds the budget threshold",
 		category: "finance",
 		triggerEventType: "bi.budget-variance-breach",
 		action: {
 			type: "notification",
-			message: "Tài khoản {{accountCode}} vượt ngân sách kỳ {{period}}",
+			message: "Account {{accountCode}} is over budget for period {{period}}",
 		},
 		samplePayload: {
 			accountCode: "642",
@@ -135,13 +135,13 @@ export const AUTOMATION_TEMPLATES: readonly AutomationTemplate[] = [
 	}),
 	template({
 		id: "maintenance-due-task",
-		name: "Việc bảo trì đến hạn",
-		description: "Tạo việc khi tài sản đến hạn bảo trì",
+		name: "Due maintenance task",
+		description: "Create tasks khi an asset is due for maintenance",
 		category: "assets",
 		triggerEventType: "ast.maintenance-due",
 		action: {
 			type: "create-task",
-			taskTitle: "Bảo trì tài sản {{assetId}}",
+			taskTitle: "Maintain asset {{assetId}}",
 		},
 		samplePayload: { assetId: "ast-1", scheduleId: "sch-1" },
 	}),
@@ -177,7 +177,7 @@ export class Up26AutomationService {
 		if (!found) {
 			throw new ApiError(
 				"TEMPLATE_NOT_FOUND",
-				"Không tìm thấy mẫu tự động hóa",
+				"Not found: automation template",
 				404,
 			);
 		}
@@ -310,7 +310,7 @@ export class Up26AutomationService {
 		if (!Array.isArray(input?.events) || input.events.length === 0) {
 			throw new ApiError(
 				"DRY_RUN_EVENTS_REQUIRED",
-				"events phải có ít nhất 1 sự kiện mẫu",
+				"events must have at least 1 sample event",
 				400,
 			);
 		}
@@ -337,7 +337,7 @@ export class Up26AutomationService {
 		} else {
 			throw new ApiError(
 				"DRY_RUN_TARGET_REQUIRED",
-				"Cần ruleId, templateId hoặc draft để chạy thử",
+				"Required: ruleId, templateId or a draft to test-run",
 				400,
 			);
 		}
@@ -362,10 +362,10 @@ export class Up26AutomationService {
 						}
 					: undefined,
 				reason: !triggerMatched
-					? `Sự kiện ${event.type} không khớp trigger ${triggerEventType}`
+					? `Event ${event.type} does not match trigger ${triggerEventType}`
 					: conditionMatched
-						? "Đủ điều kiện, quy trình sẽ chạy"
-						: "Không thỏa điều kiện lọc",
+						? "Conditions met; the workflow will run"
+						: "Filter conditions not met",
 			};
 		});
 		return {
