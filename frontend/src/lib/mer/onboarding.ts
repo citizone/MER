@@ -74,20 +74,25 @@ export interface OnboardingChecklist {
   errors: string[];
 }
 
+// User-facing text in this module is carried as locale keys
+// (mer.onboarding.* in en.json/vi.json), optionally followed by
+// "|" + JSON interpolation values, e.g. "mer.onboarding.valueOrders|{\"v0\":3}".
+// The checklist component resolves them through t() so this lib stays
+// free of any i18n runtime import (it is unit-tested under Node).
 export const ONBOARDING_FLOWS: { flowId: OnboardingFlowId; title: string }[] = [
-  { flowId: "setup", title: "Thiết lập ban đầu" },
-  { flowId: "import", title: "Nhập danh mục & xuất bản" },
-  { flowId: "sale", title: "Bán hàng đầu tiên" },
+  { flowId: "setup", title: "mer.onboarding.initialSetup" },
+  { flowId: "import", title: "mer.onboarding.catalogImportPublishing" },
+  { flowId: "sale", title: "mer.onboarding.firstSale" },
 ];
 
 export const ONBOARDING_STEPS: OnboardingStepDefinition[] = [
   {
     code: "SETUP-01",
     flowId: "setup",
-    title: "Khai thông tin workspace / chi nhánh",
-    description: "Đăng ký ít nhất một công ty hoặc chi nhánh trong hệ thống.",
+    title: "mer.onboarding.enterWorkspaceBranchInformation",
+    description: "mer.onboarding.registerAtLeastOneCompanyOrBranch",
     guidance:
-      "Chi nhánh là đơn vị tổ chức gốc: kho, ca bán hàng và báo cáo đều gắn theo chi nhánh.",
+      "mer.onboarding.theBranchIsTheRootOrganisationalUnit",
     href: "/modules/multi-company/companies",
     readPermission: "multi-company.read",
     actionPermission: "multi-company.manage",
@@ -95,10 +100,10 @@ export const ONBOARDING_STEPS: OnboardingStepDefinition[] = [
   {
     code: "SETUP-02",
     flowId: "setup",
-    title: "Tạo kho đầu tiên",
-    description: "Tạo ít nhất một kho để nhập và xuất hàng.",
+    title: "mer.onboarding.createTheFirstWarehouse",
+    description: "mer.onboarding.createAtLeastOneWarehouseForReceiving",
     guidance:
-      "Mỗi phiếu nhập/xuất và mỗi đơn POS đều cần một kho; tạo kho chính trước khi nhập danh mục.",
+      "mer.onboarding.everyGoodsReceiptIssueAndEveryPos",
     href: "/modules/catalog-inventory/warehouses",
     readPermission: "catalog-inventory.read",
     actionPermission: "catalog-inventory.manage",
@@ -106,11 +111,11 @@ export const ONBOARDING_STEPS: OnboardingStepDefinition[] = [
   {
     code: "SETUP-03",
     flowId: "setup",
-    title: "Cấu hình phương thức thanh toán",
+    title: "mer.onboarding.configurePaymentMethods",
     description:
-      "Kiểm tra tài khoản tiền mặt (111) hoặc tiền gửi ngân hàng (112) đang hoạt động.",
+      "mer.onboarding.checkThatTheCashAccount111Or",
     guidance:
-      "MER hạch toán tiền mặt vào tài khoản 111 và chuyển khoản/thẻ vào 112; hai tài khoản này phải đang bật thì đơn hàng mới ghi nhận thanh toán được.",
+      "mer.onboarding.merPostsCashToAccount111And",
     href: "/modules/accounting/accounts",
     readPermission: "accounting.read",
     actionPermission: "accounting.manage",
@@ -118,10 +123,10 @@ export const ONBOARDING_STEPS: OnboardingStepDefinition[] = [
   {
     code: "SETUP-04",
     flowId: "setup",
-    title: "Nhập danh mục đầu tiên",
-    description: "Tạo ít nhất một sản phẩm trong danh mục.",
+    title: "mer.onboarding.importTheFirstCatalog",
+    description: "mer.onboarding.createAtLeastOneProductInThe",
     guidance:
-      "Tạo tay một sản phẩm mẫu để kiểm tra SKU/giá, hoặc dùng luồng nhập danh mục bên dưới cho số lượng lớn.",
+      "mer.onboarding.manuallyCreateASampleProductToCheck",
     href: "/modules/catalog/products",
     readPermission: "catalog.product.read",
     actionPermission: "catalog.product.manage",
@@ -129,10 +134,10 @@ export const ONBOARDING_STEPS: OnboardingStepDefinition[] = [
   {
     code: "IMPORT-01",
     flowId: "import",
-    title: "Tải file / tạo phiên nhập danh mục",
-    description: "Tạo một đợt xuất bản (publish batch) trong PIM.",
+    title: "mer.onboarding.uploadAFileCreateACatalogImport",
+    description: "mer.onboarding.createAPublishBatchInPim",
     guidance:
-      "Đợt xuất bản là phiên nhập: các dòng lỗi và dòng hợp lệ được giữ nguyên trong đợt để sửa tiếp sau khi thoát ra.",
+      "mer.onboarding.thePublishBatchIsTheImportSession",
     href: "/modules/product-pim/publish-batches",
     readPermission: "product-pim.read",
     actionPermission: "product-pim.manage",
@@ -140,10 +145,10 @@ export const ONBOARDING_STEPS: OnboardingStepDefinition[] = [
   {
     code: "IMPORT-02",
     flowId: "import",
-    title: "Xem trước lỗi theo SKU × kênh",
-    description: "Xem kết quả kiểm tra của đợt xuất bản trước khi đăng.",
+    title: "mer.onboarding.previewErrorsBySkuChannel",
+    description: "mer.onboarding.viewThePublishBatchValidationResultsBefore",
     guidance:
-      "Lỗi được trình bày theo SKU × kênh × trường ngay tại dòng lỗi; sửa đúng trường được chỉ ra thay vì nhập lại toàn bộ file.",
+      "mer.onboarding.errorsArePresentedBySkuChannelField",
     href: "/modules/product-pim/publish-batches",
     readPermission: "product-pim.read",
     actionPermission: "product-pim.manage",
@@ -151,10 +156,10 @@ export const ONBOARDING_STEPS: OnboardingStepDefinition[] = [
   {
     code: "IMPORT-03",
     flowId: "import",
-    title: "Sửa dòng lỗi & xuất bản lại phần lỗi",
-    description: "Xuất bản đợt, hoặc gửi lại các dòng đã sửa.",
+    title: "mer.onboarding.fixErrorRowsRepublishTheFailedPart",
+    description: "mer.onboarding.publishTheBatchOrResendTheCorrected",
     guidance:
-      "Chỉ các dòng lỗi được gửi lại; các dòng đã hợp lệ và đã xuất bản không bị đăng trùng.",
+      "mer.onboarding.onlyErrorRowsAreResentValidAlready",
     href: "/modules/product-pim/publish-batches",
     readPermission: "product-pim.read",
     actionPermission: "product-pim.manage",
@@ -162,9 +167,9 @@ export const ONBOARDING_STEPS: OnboardingStepDefinition[] = [
   {
     code: "SALE-01",
     flowId: "sale",
-    title: "Mở ca đầu tiên",
-    description: "Mở một ca bán hàng tại quầy.",
-    guidance: "Đơn hàng chỉ ghi nhận được trong một ca đang mở của thu ngân.",
+    title: "mer.onboarding.openTheFirstShift",
+    description: "mer.onboarding.openASalesShiftAtTheCounter",
+    guidance: "mer.onboarding.ordersAreOnlyRecordedWithinACashier",
     href: "/modules/pos-sales/shifts",
     readPermission: "pos-sales.read",
     actionPermission: "pos-sales.manage",
@@ -172,10 +177,10 @@ export const ONBOARDING_STEPS: OnboardingStepDefinition[] = [
   {
     code: "SALE-02",
     flowId: "sale",
-    title: "Tạo đơn đầu tiên",
-    description: "Hoàn tất ít nhất một đơn hàng POS.",
+    title: "mer.onboarding.createTheFirstOrder",
+    description: "mer.onboarding.completeAtLeastOnePosOrder",
     guidance:
-      "Nếu đơn bị chặn vì chưa cấu hình thanh toán, quay lại bước cấu hình thanh toán thay vì tạo lại đơn.",
+      "mer.onboarding.ifTheOrderIsBlockedBecausePayments",
     href: "/modules/pos-sales/orders",
     readPermission: "pos-sales.read",
     actionPermission: "pos-sales.manage",
@@ -183,10 +188,10 @@ export const ONBOARDING_STEPS: OnboardingStepDefinition[] = [
   {
     code: "SALE-03",
     flowId: "sale",
-    title: "Chốt ca",
-    description: "Đóng ca và đối soát tiền mặt cuối ca.",
+    title: "mer.onboarding.closeTheShift",
+    description: "mer.onboarding.closeTheShiftAndReconcileCashAt",
     guidance:
-      "Chốt ca khóa số liệu của ca; chênh lệch tiền mặt được ghi nhận tại bước này.",
+      "mer.onboarding.closingTheShiftLocksItsFiguresCash",
     href: "/modules/pos-sales/shifts",
     readPermission: "pos-sales.read",
     actionPermission: "pos-sales.manage",
@@ -212,27 +217,27 @@ export function onboardingErrorGuidance(
     case "VARIANT_SKU_TAKEN":
       return {
         message:
-          "SKU đã tồn tại. Mở đúng dòng lỗi trong đợt xuất bản để sửa SKU, các dòng hợp lệ vẫn được giữ nguyên.",
-        actionLabel: "Mở đợt xuất bản",
+          "mer.onboarding.theSkuAlreadyExistsOpenTheExact",
+        actionLabel: "mer.onboarding.openPublishBatch",
         href: "/modules/product-pim/publish-batches",
       };
     case "STOCK_EXPIRED":
       return {
         message:
-          "Lô hàng đã hết hạn. Kiểm tra báo cáo hạn dùng và ưu tiên xuất lô gần hết hạn nhất (FEFO).",
-        actionLabel: "Xem báo cáo hạn dùng",
+          "mer.onboarding.theLotHasExpiredCheckTheExpiry",
+        actionLabel: "mer.onboarding.viewExpiryReport",
         href: "/modules/catalog-inventory/expiry-report",
       };
     case "WAREHOUSE_CODE_TAKEN":
       return {
-        message: "Mã kho đã tồn tại. Đổi mã kho hoặc dùng lại kho đã tạo.",
-        actionLabel: "Xem danh sách kho",
+        message: "mer.onboarding.theWarehouseCodeAlreadyExistsChangeThe",
+        actionLabel: "mer.onboarding.viewWarehouseList",
         href: "/modules/catalog-inventory/warehouses",
       };
     case "NETWORK_ERROR":
       return {
         message:
-          "Mất kết nối. Dữ liệu đã nhập vẫn còn trên biểu mẫu — thử gửi lại, hệ thống chống ghi trùng bằng khóa idempotency.",
+          "mer.onboarding.connectionLostTheDataEnteredIsStill",
       };
     default:
       return null;
@@ -286,13 +291,13 @@ type Condition = (orgId: string) => Promise<ConditionResult>;
 const CONDITIONS: Record<string, Condition> = {
   "SETUP-01": async orgId => {
     const page = await listCompanies(orgId, {}, 1, 1);
-    return { done: page.total >= 1, detail: `${page.total} chi nhánh` };
+    return { done: page.total >= 1, detail: "mer.onboarding.valueBranches|" + JSON.stringify({ v0: page.total }) };
   },
   "SETUP-02": async orgId => {
     const warehouses = await listWarehouses(orgId);
     return {
       done: warehouses.length >= 1,
-      detail: `${warehouses.length} kho`,
+      detail: "mer.onboarding.valueWarehouses|" + JSON.stringify({ v0: warehouses.length }),
     };
   },
   "SETUP-03": async orgId => {
@@ -302,18 +307,18 @@ const CONDITIONS: Record<string, Condition> = {
     );
     return {
       done: paymentAccounts.length >= 1,
-      detail: paymentAccounts.map(a => a.code).join(", ") || "chưa có",
+      detail: paymentAccounts.map(a => a.code).join(", ") || "mer.onboarding.noneYet",
     };
   },
   "SETUP-04": async orgId => {
     const page = await listProducts(orgId, {}, 1, 1);
-    return { done: page.total >= 1, detail: `${page.total} sản phẩm` };
+    return { done: page.total >= 1, detail: "mer.onboarding.valueProducts|" + JSON.stringify({ v0: page.total }) };
   },
   "IMPORT-01": async orgId => {
     const page = await listPublishBatches(orgId, 1, 1);
     return {
       done: page.total >= 1,
-      detail: `${page.total} đợt xuất bản`,
+      detail: "mer.onboarding.valuePublishBatches|" + JSON.stringify({ v0: page.total }),
       draftRef: page.items[0]?.id,
     };
   },
@@ -326,8 +331,8 @@ const CONDITIONS: Record<string, Condition> = {
     return {
       done: Boolean(previewed),
       detail: previewed
-        ? `${previewed.number}: ${errorCount} lỗi`
-        : "chưa xem trước",
+        ? "mer.onboarding.valueValueErrors|" + JSON.stringify({ v0: previewed.number, v1: errorCount })
+        : "mer.onboarding.notPreviewedYet",
       draftRef: previewed?.id,
     };
   },
@@ -354,17 +359,17 @@ const CONDITIONS: Record<string, Condition> = {
     ]);
     return {
       done: all.total >= 1,
-      detail: open.total >= 1 ? "đang có ca mở" : `${all.total} ca`,
+      detail: open.total >= 1 ? "mer.onboarding.aShiftIsOpen" : "mer.onboarding.valueShifts|" + JSON.stringify({ v0: all.total }),
       draftRef: open.items[0]?.id,
     };
   },
   "SALE-02": async orgId => {
     const page = await listOrders(orgId, {}, 1, 1);
-    return { done: page.total >= 1, detail: `${page.total} đơn` };
+    return { done: page.total >= 1, detail: "mer.onboarding.valueOrders|" + JSON.stringify({ v0: page.total }) };
   },
   "SALE-03": async orgId => {
     const page = await listShifts(orgId, { status: "closed" }, 1, 1);
-    return { done: page.total >= 1, detail: `${page.total} ca đã chốt` };
+    return { done: page.total >= 1, detail: "mer.onboarding.valueClosedShifts|" + JSON.stringify({ v0: page.total }) };
   },
 };
 
@@ -382,7 +387,7 @@ export async function loadOnboardingChecklist(
     saved = await listOnboardingProgress(orgId);
   } catch (e: any) {
     errors.push(
-      `onboarding/progress: ${e?.message || "không tải được tiến độ đã lưu"}`
+      "mer.onboarding.progressError|" + JSON.stringify({ v0: e?.message || "mer.onboarding.couldNotLoadSavedProgress" })
     );
   }
 
@@ -415,7 +420,7 @@ export async function loadOnboardingChecklist(
           steps.push({ ...definition, status: "needs-admin", canAct });
         } else {
           errors.push(
-            `${definition.code}: ${e?.message || "không kiểm tra được điều kiện"}`
+            "mer.onboarding.stepError|" + JSON.stringify({ v0: definition.code, v1: e?.message || "mer.onboarding.couldNotCheckTheCondition" })
           );
           steps.push({ ...definition, status: "unknown", canAct });
         }
@@ -458,7 +463,7 @@ export async function syncOnboardingProgress(
       }
     } catch (e: any) {
       errors.push(
-        `Lưu tiến độ ${flow.flowId}: ${e?.message || "không lưu được"}`
+        "mer.onboarding.saveProgressValueValue|" + JSON.stringify({ v0: flow.flowId, v1: e?.message || "mer.onboarding.couldNotSave" })
       );
     }
   }

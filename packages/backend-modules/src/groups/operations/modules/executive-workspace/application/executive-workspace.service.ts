@@ -1,5 +1,9 @@
 import { randomUUID } from "node:crypto";
-import { ApiError, assertNonEmptyString } from "@mer/backend-platform";
+import {
+	ApiError,
+	assertNonEmptyString,
+	normalizeSearchText,
+} from "@mer/backend-platform";
 import type { AuditStore } from "@mer/backend-platform";
 import type { FinanceReceivablesService } from "../../../../finance/modules/finance-receivables/application/finance-receivables.service";
 import type { ApprovalWorkflow } from "../../documents-approvals/domain/documents-approvals";
@@ -412,20 +416,20 @@ export class ExecutiveWorkspaceService {
 				}))
 			: [];
 		const lines: string[] = [
-			`Doanh thu (30 ngày): ${overview.revenue.value} — nguồn ${overview.revenue.source}`,
-			`Đơn hàng (30 ngày): ${overview.orders.value} — nguồn ${overview.orders.source}`,
-			`Công nợ phải thu: ${overview.receivables.total}, trong đó quá hạn ${overview.receivables.overdue} — nguồn ${overview.receivables.source}`,
-			`Tồn kho: ${overview.inventoryAlerts.lowStockCount} mặt hàng sắp hết, ${overview.inventoryAlerts.openAlertInstances} cảnh báo đang mở`,
-			`Phê duyệt đang chờ: ${overview.pendingApprovals}`,
+			`Doanh thu (30 days): ${overview.revenue.value} — source ${overview.revenue.source}`,
+			`Orders (30 days): ${overview.orders.value} — source ${overview.orders.source}`,
+			`Receivables: ${overview.receivables.total}, of which overdue ${overview.receivables.overdue} — source ${overview.receivables.source}`,
+			`Inventory: ${overview.inventoryAlerts.lowStockCount} items low on stock, ${overview.inventoryAlerts.openAlertInstances} open alerts`,
+			`Approval is pending: ${overview.pendingApprovals}`,
 		];
 		if (overview.okrProgress) {
 			lines.push(
-				`Tiến độ OKR ${overview.okrProgress.cycleId}: ${Math.round(overview.okrProgress.progress * 10000) / 100}%`,
+				`OKR progress ${overview.okrProgress.cycleId}: ${Math.round(overview.okrProgress.progress * 10000) / 100}%`,
 			);
 		}
 		for (const alert of openAlerts.slice(0, 3)) {
 			lines.push(
-				`Cần chú ý: ${alert.metric} = ${alert.value} (ngưỡng ${alert.limit}, mức ${alert.severity})`,
+				`Required: attention: ${alert.metric} = ${alert.value} (threshold ${alert.limit}, severity ${alert.severity})`,
 			);
 		}
 		return {
@@ -440,7 +444,7 @@ export class ExecutiveWorkspaceService {
 
 	// ── WS-UP26-P1 ─────────────────────────────────────────────────────
 
-	/** Hộp việc ưu tiên theo tác động tiền: công nợ quá hạn lớn nhất trước. */
+	/** Money-impact priority inbox: largest overdue receivables first. */
 	prioritizedInbox(tenantId: string, filter: { actorId?: string; role?: string } = {}) {
 		const tenant = normalizeTenant(tenantId);
 		const items: { key: string; kind: string; title: string; moneyImpact: number;
@@ -450,7 +454,7 @@ export class ExecutiveWorkspaceService {
 			for (const doc of aging.documents) {
 				if (doc.direction !== "receivable" || doc.bucket === "current") continue;
 				items.push({ key: `finance-receivables:${doc.documentId}`, kind: "overdue-receivable",
-					title: `Công nợ quá hạn ${doc.bucket} ngày: ${doc.outstanding} VND`,
+					title: `Overdue receivables ${doc.bucket} days: ${doc.outstanding} VND`,
 					moneyImpact: doc.outstanding,
 					deeplink: `/orgs/${tenant}/finance/receivables/${doc.documentId}`,
 					severity: doc.bucket === "90+" ? "critical" : "warning" });
@@ -464,7 +468,7 @@ export class ExecutiveWorkspaceService {
 			items: items.sort((a, b) => b.moneyImpact - a.moneyImpact) };
 	}
 
-	/** Bản tin điều hành một màn hình: briefing + việc tiền lớn nhất. */
+	/** One-screen executive digest: briefing + largest money items. */
 	getExecutiveDigest(tenantId: string, input: { cycleId?: string } = {}) {
 		const briefing = this.getBriefing(tenantId, input);
 		const inbox = this.prioritizedInbox(tenantId);
@@ -473,12 +477,11 @@ export class ExecutiveWorkspaceService {
 			topMoneyItems: inbox.items.slice(0, 5), totalMoneyImpact: inbox.totalMoneyImpact };
 	}
 
-	/** Hỏi số liệu bằng tiếng Việt, truy sâu tới chứng từ nguồn. */
+	/** Ask metrics in Vietnamese, drilling down to source documents. */
 	askMetrics(tenantId: string, input: { question: string; cycleId?: string }) {
 		const tenant = normalizeTenant(tenantId);
 		const question = assertNonEmptyString(input.question, "question");
-		const norm = question.toLowerCase().normalize("NFD")
-			.replace(/[\u0300-\u036f]/g, "").replace(/đ/g, "d");
+		const norm = normalizeSearchText(question);
 		const overview = this.getOverview(tenant, { cycleId: input.cycleId });
 		const has = (...words: string[]) => words.some((w) => norm.includes(w));
 		if (has("cong no", "qua han", "phai thu")) {
@@ -489,15 +492,15 @@ export class ExecutiveWorkspaceService {
 					.map((d) => ({ ...d, deeplink: `/orgs/${tenant}/finance/receivables/${d.documentId}` }))
 				: [];
 			return { question, intent: "receivables",
-				answer: `Công nợ phải thu ${overview.receivables.total} VND, quá hạn ${overview.receivables.overdue} VND.`,
+				answer: `Receivables ${overview.receivables.total} VND, overdue ${overview.receivables.overdue} VND.`,
 				source: overview.receivables.source, drilldown: documents };
 		}
 		if (has("doanh thu")) return { question, intent: "revenue",
-			answer: `Doanh thu 30 ngày: ${overview.revenue.value} VND.`,
+			answer: `Doanh thu 30 days: ${overview.revenue.value} VND.`,
 			source: overview.revenue.source,
 			drilldown: [{ deeplink: `/orgs/${tenant}/reporting/metrics/sales.total` }] };
 		if (has("don hang", "so don")) return { question, intent: "orders",
-			answer: `Số đơn 30 ngày: ${overview.orders.value}.`,
+			answer: `Orders in 30 days: ${overview.orders.value}.`,
 			source: overview.orders.source,
 			drilldown: [{ deeplink: `/orgs/${tenant}/reporting/metrics/sales.orders` }] };
 		if (has("ton kho", "canh bao", "sap het")) {
@@ -506,20 +509,20 @@ export class ExecutiveWorkspaceService {
 					limit: a.limit, severity: a.severity,
 					deeplink: `/orgs/${tenant}/reporting/alerts/instances/${a.id}` })) : [];
 			return { question, intent: "inventory-alerts",
-				answer: `${overview.inventoryAlerts.lowStockCount} mặt hàng sắp hết, ${overview.inventoryAlerts.openAlertInstances} cảnh báo đang mở.`,
+				answer: `${overview.inventoryAlerts.lowStockCount} items low on stock, ${overview.inventoryAlerts.openAlertInstances} open alerts.`,
 				source: overview.inventoryAlerts.source, drilldown: alerts };
 		}
 		if (has("phe duyet", "duyet")) return { question, intent: "approvals",
-			answer: `${overview.pendingApprovals} phê duyệt đang chờ.`,
+			answer: `${overview.pendingApprovals} approval is pending.`,
 			source: "documents-approvals:workflows",
 			drilldown: this.listApprovals(tenant) };
 		if (has("okr", "muc tieu")) return { question, intent: "okr",
 			answer: overview.okrProgress
-				? `Tiến độ OKR ${overview.okrProgress.cycleId}: ${Math.round(overview.okrProgress.progress * 10000) / 100}%.`
-				: "Chưa chọn chu kỳ OKR (truyền cycleId).",
+				? `OKR progress ${overview.okrProgress.cycleId}: ${Math.round(overview.okrProgress.progress * 10000) / 100}%.`
+				: "No OKR cycle selected (pass cycleId).",
 			source: "strategy-okr:scorecard", drilldown: [] };
 		return { question, intent: "unknown",
-			answer: "Chưa hiểu câu hỏi. Hãy hỏi về doanh thu, đơn hàng, công nợ quá hạn, tồn kho/cảnh báo, phê duyệt hoặc OKR.",
+			answer: "I did not understand the question. Ask about revenue, orders, overdue receivables, inventory/alerts, approvals or OKR.",
 			source: "executive-workspace", drilldown: [] };
 	}
 

@@ -68,37 +68,37 @@ export interface GateTemplate {
 export const GATE_TEMPLATES: readonly GateTemplate[] = [
 	{
 		gateKey: "security-tenant-rbac",
-		title: "Gate bảo mật tenant và RBAC",
+		title: "Tenant security and RBAC gate",
 		card: "REL-01",
 		required: true,
 	},
 	{
 		gateKey: "e2e-transactions",
-		title: "Gate giao dịch end-to-end",
+		title: "End-to-end transaction gate",
 		card: "REL-02",
 		required: true,
 	},
 	{
 		gateKey: "backup-migration-rollback",
-		title: "Gate backup, migration và rollback",
+		title: "Backup, migration and rollback gate",
 		card: "REL-03",
 		required: true,
 	},
 	{
 		gateKey: "data-import",
-		title: "Gate import dữ liệu",
+		title: "Data import gate",
 		card: "REL-04",
 		required: true,
 	},
 	{
 		gateKey: "kpi-baseline-pilot",
-		title: "Baseline KPI và chạy pilot có kiểm soát",
+		title: "KPI baseline and controlled pilot",
 		card: "REL-05",
 		required: true,
 	},
 	{
 		gateKey: "invoice-connector",
-		title: "Gate phát hành connector hóa đơn",
+		title: "Invoice connector release gate",
 		card: "REL-06",
 		required: true,
 	},
@@ -265,7 +265,7 @@ export function scoreGate(gate: ReleaseGate): GateScore {
 	const checks: GateScoreCheck[] = [
 		{
 			key: "verdict",
-			label: "Kết luận cổng",
+			label: "Gate conclusion",
 			passed: verdictPassed,
 			points: verdictPassed ? 50 : 0,
 			maxPoints: 50,
@@ -273,44 +273,44 @@ export function scoreGate(gate: ReleaseGate): GateScore {
 		},
 		{
 			key: "evidence",
-			label: "Bằng chứng đính kèm",
+			label: "Attached evidence",
 			passed: hasEvidence,
 			points: hasEvidence ? 20 : 0,
 			maxPoints: 20,
-			detail: hasEvidence ? gate.evidenceRef! : "chưa có evidenceRef",
+			detail: hasEvidence ? gate.evidenceRef! : "no evidenceRef",
 		},
 		{
 			key: "sign-off",
-			label: "Người ký duyệt",
+			label: "Approver",
 			passed: hasSignOff,
 			points: hasSignOff ? 15 : 0,
 			maxPoints: 15,
 			detail: hasSignOff
 				? `${gate.signedOffBy} @ ${gate.signedOffAt}`
-				: "chưa có người ký",
+				: "has no signer",
 		},
 		{
 			key: "deviations",
-			label: "Không lệch số liệu",
+			label: "No data deviation",
 			passed: cleanDeviations,
 			points: cleanDeviations ? 15 : 0,
 			maxPoints: 15,
 			detail: cleanDeviations
-				? "không có deviation"
+				? "does not have deviation"
 				: `${gate.deviations.length} deviation: ${gate.deviations.map((d) => d.field).join(", ")}`,
 		},
 	];
 	const blockers: string[] = [];
 	if (gate.required && gate.status === "failed")
-		blockers.push(`Cổng bắt buộc "${gate.title}" đã failed`);
+		blockers.push(`Required gate "${gate.title}" has failed`);
 	if (gate.required && gate.status === "pending")
-		blockers.push(`Cổng bắt buộc "${gate.title}" chưa được ký duyệt`);
+		blockers.push(`Required gate "${gate.title}" has not been signed off`);
 	if (!cleanDeviations)
 		blockers.push(
-			`Cổng "${gate.title}" còn ${gate.deviations.length} deviation chưa xử lý`,
+			`Gate "${gate.title}" still has ${gate.deviations.length} unresolved deviations`,
 		);
 	if (gate.status === "waived" && !gate.deviationNote?.trim())
-		blockers.push(`Cổng "${gate.title}" waived nhưng thiếu lý do`);
+		blockers.push(`Gate "${gate.title}" was waived but is missing a reason`);
 	return {
 		gateId: gate.id,
 		gateKey: gate.gateKey,
@@ -345,7 +345,7 @@ export function computeScorecard(
 						100,
 				) / 100;
 	const blockers = scored.flatMap((gate) => gate.blockers);
-	if (gates.length === 0) blockers.push("Bản phát hành chưa có cổng nào");
+	if (gates.length === 0) blockers.push("Release has no gates");
 	const hardBlocked = gates.some(
 		(gate) =>
 			(gate.required && gate.status === "failed") ||

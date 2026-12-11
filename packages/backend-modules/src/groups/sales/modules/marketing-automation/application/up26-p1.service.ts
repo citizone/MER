@@ -84,7 +84,7 @@ export class MarketingUp26Service {
 		if (!Array.isArray(input.steps) || input.steps.length === 0)
 			throw new ApiError(
 				"JOURNEY_STEPS_REQUIRED",
-				"Hành trình cần ít nhất một bước",
+				"The journey needs at least one step",
 				400,
 			);
 		const journey: Journey = {
@@ -243,7 +243,7 @@ export class MarketingUp26Service {
 		if (!Array.isArray(input.channels) || input.channels.length === 0)
 			throw new ApiError(
 				"CHANNELS_REQUIRED",
-				"Cần ít nhất một kênh gửi",
+				"Required: at least one sending channel",
 				400,
 			);
 		const messages = [...new Set(input.channels)].map((channel) =>
@@ -324,7 +324,7 @@ export class MarketingUp26Service {
 			(entry) => entry.id === offerId,
 		);
 		if (!offer)
-			throw new ApiError("OFFER_NOT_FOUND", "Không tìm thấy ưu đãi", 404);
+			throw new ApiError("OFFER_NOT_FOUND", "Not found: offer", 404);
 		offer.attributedRevenue += assertNumber(
 			input.orderRevenue,
 			"orderRevenue",

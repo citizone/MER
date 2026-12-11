@@ -5,6 +5,7 @@ import {
 	createCorrelationId,
 	paginate,
 	parsePageQuery,
+	normalizeSearchText,
 } from "@mer/backend-platform";
 import type { AuditStore, PaginatedResult } from "@mer/backend-platform";
 import { OutboxStore } from "@mer/backend-platform/src/events/outbox";
@@ -192,7 +193,8 @@ export class AssetsMaintenanceService {
 					return false;
 				if (
 					filter.category !== undefined &&
-					asset.category !== filter.category
+					normalizeSearchText(asset.category) !==
+						normalizeSearchText(filter.category)
 				)
 					return false;
 				return true;

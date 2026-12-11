@@ -465,7 +465,7 @@ export class AccountingService {
 				validator.add(
 					"period",
 					"INVALID_PERIOD",
-					"period phải có định dạng YYYY-MM",
+					"period must be in the format YYYY-MM",
 				);
 			}
 		}
@@ -497,9 +497,9 @@ export class AccountingService {
 					code: "MISSING_REFERENCE",
 					severity: "warning",
 					message:
-						"Bút toán thiếu tham chiếu chứng từ nguồn (referenceType/referenceId)",
+						"Journal entry missing source document reference (referenceType/referenceId)",
 					suggestion:
-						"Bổ sung tham chiếu chứng từ gốc hoặc ghi rõ lý do hạch toán thủ công trong diễn giải",
+						"Add source document reference or state the reason for the manual posting in the description",
 				});
 			} else {
 				const key = `${entry.referenceType}:${entry.referenceId}`;
@@ -509,9 +509,9 @@ export class AccountingService {
 						...base,
 						code: "DUPLICATE_REFERENCE",
 						severity: "error",
-						message: `Tham chiếu ${key} đã được hạch toán ở bút toán ${firstEntryId}`,
+						message: `Reference ${key} has already been posted in journal entry ${firstEntryId}`,
 						suggestion:
-							"Kiểm tra chứng từ gốc; nếu trùng, lập bút toán đảo cho bút toán thừa thay vì sửa sổ",
+							"Check the source document; if duplicated, create a journal entry reversal for the journal entry excess entry instead of editing the ledger",
 					});
 				} else {
 					seenReferences.set(key, entry.id);
@@ -533,9 +533,9 @@ export class AccountingService {
 					code: "UNKNOWN_ACCOUNT",
 					severity: "error",
 					accountCode,
-					message: `Tài khoản ${accountCode} không có trong hệ thống tài khoản`,
+					message: `Account ${accountCode} is not in chart of accounts`,
 					suggestion:
-						"Tạo tài khoản trong hệ thống tài khoản hoặc lập bút toán điều chỉnh sang tài khoản đúng",
+						"Create account in the chart of accounts or create a journal entry adjustment to the account correct",
 				});
 			}
 			if (
@@ -546,9 +546,9 @@ export class AccountingService {
 					...base,
 					code: "POSTED_INTO_LOCKED_PERIOD",
 					severity: "error",
-					message: `Bút toán được tạo sau khi kỳ ${entry.period} đã khóa nhưng ghi ngày thuộc kỳ đó`,
+					message: `Journal entry was created after period ${entry.period} was locked but is dated within that period`,
 					suggestion:
-						"Chuyển bút toán sang kỳ đang mở bằng bút toán điều chỉnh; không mở khóa kỳ cũ nếu không có phê duyệt",
+						"Move journal entry to the open period with an journal entry adjustment; do not unlock the old period without does not have approval",
 				});
 			}
 			if (revenueNet < 0) {
@@ -556,9 +556,9 @@ export class AccountingService {
 					...base,
 					code: "NEGATIVE_REVENUE",
 					severity: "warning",
-					message: `Doanh thu của bút toán âm bất thường (${revenueNet} VND)`,
+					message: `Revenue of the journal entry is abnormally negative (${revenueNet} VND)`,
 					suggestion:
-						"Kiểm tra đây có phải hàng bán bị trả lại/giảm giá hay hạch toán ngược chiều doanh thu",
+						"Check whether this is a sales return/discount or revenue posted in the wrong direction",
 				});
 			}
 		}

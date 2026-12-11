@@ -160,7 +160,7 @@ export class HrmUp26Service {
 				direction,
 				status: punch.status,
 				punchId: punch.id,
-				note: "Chờ nhà cung cấp xác thực khuôn mặt; chưa ghi chấm công",
+				note: "Waiting for the face-verification provider; attendance not recorded yet",
 			};
 		}
 		const site = this.site(tenantId, assertString(input.siteId, "siteId"));
@@ -172,7 +172,7 @@ export class HrmUp26Service {
 			if (!valid)
 				throw new ApiError(
 					"QR_TOKEN_INVALID",
-					"Mã QR đã hết hạn hoặc không thuộc điểm chấm công này",
+					"The QR code has expired or does not belong to this check-in point",
 					403,
 				);
 		} else {
@@ -193,7 +193,7 @@ export class HrmUp26Service {
 			if (distance > site.radiusMeters)
 				throw new ApiError(
 					"GPS_OUT_OF_RANGE",
-					`Vị trí cách điểm chấm công ${Math.round(distance)}m, vượt bán kính ${site.radiusMeters}m`,
+					`The location is ${Math.round(distance)}m, from the check-in point, beyond the radius of ${site.radiusMeters}m`,
 					403,
 					{ distanceMeters: Math.round(distance) },
 				);
@@ -231,7 +231,7 @@ export class HrmUp26Service {
 		if (!punch)
 			throw new ApiError(
 				"FACE_PUNCH_NOT_FOUND",
-				"Không tìm thấy lượt chấm công",
+				"Not found: check-in record",
 				404,
 			);
 		if (typeof input?.verified !== "boolean") {
@@ -254,7 +254,7 @@ export class HrmUp26Service {
 		if (punch.status !== "awaiting-verification")
 			throw new ApiError(
 				"FACE_PUNCH_FINISHED",
-				"Lượt chấm công đã xử lý",
+				"This check-in record has already been processed",
 				409,
 			);
 		// Record the real attendance first: if it conflicts (already
@@ -290,7 +290,7 @@ export class HrmUp26Service {
 		if (!Array.isArray(input?.segments) || input.segments.length === 0)
 			throw new ApiError(
 				"SHIFT_SEGMENTS_REQUIRED",
-				"Cần ít nhất một đoạn ca",
+				"Required: at least one shift segment",
 				400,
 			);
 		const standard = assertNumber(
@@ -324,14 +324,14 @@ export class HrmUp26Service {
 			if (segment.end <= segment.start)
 				throw new ApiError(
 					"SHIFT_SEGMENT_INVALID",
-					"Giờ kết thúc đoạn ca phải sau giờ bắt đầu",
+					"The shift segment end time must be after the start time",
 					400,
 				);
 			if (index > 0) {
 				if (segment.start < (parsed[index - 1] as { end: number }).end)
 					throw new ApiError(
 						"SHIFT_SEGMENT_OVERLAP",
-						"Các đoạn ca bị chồng giờ",
+						"Shift segments overlap in time",
 						400,
 					);
 				gap +=
@@ -365,7 +365,7 @@ export class HrmUp26Service {
 		if (!payslip)
 			throw new ApiError(
 				"PAYSLIP_NOT_FOUND",
-				"Nhân viên không có phiếu lương trong kỳ này",
+				"Employee does not have payslip in this period",
 				404,
 			);
 		const previous = this.hrm
@@ -375,14 +375,14 @@ export class HrmUp26Service {
 			.flatMap((entry) => entry.payslips)
 			.find((entry) => entry.employeeId === employeeId);
 		const components: [string, string][] = [
-			["baseSalary", "Lương cơ bản"],
-			["allowances", "Phụ cấp"],
-			["overtimePay", "Tiền tăng ca"],
-			["unpaidLeaveDeduction", "Khấu trừ nghỉ không lương"],
-			["employeeInsuranceTotal", "Bảo hiểm người lao động đóng"],
-			["incomeTax", "Thuế thu nhập cá nhân"],
-			["otherDeductions", "Khấu trừ khác"],
-			["netPay", "Thực nhận"],
+			["baseSalary", "Base salary"],
+			["allowances", "Allowances"],
+			["overtimePay", "Overtime pay"],
+			["unpaidLeaveDeduction", "Unpaid leave deduction"],
+			["employeeInsuranceTotal", "Employee insurance contribution"],
+			["incomeTax", "Personal income tax"],
+			["otherDeductions", "Other deductions"],
+			["netPay", "Net pay"],
 		];
 		const differences = components.map(([key, label]) => {
 			const current = Number(
@@ -405,22 +405,22 @@ export class HrmUp26Service {
 		const reasons: string[] = [];
 		if (!previous)
 			reasons.push(
-				"Kỳ lương đầu tiên của nhân viên, chưa có kỳ trước để so sánh",
+				"First payroll period for the employee; no previous period to compare",
 			);
 		else {
 			if (payslip.overtimeHours !== previous.overtimeHours)
 				reasons.push(
-					`Giờ tăng ca ${previous.overtimeHours} → ${payslip.overtimeHours} giờ`,
+					`Overtime hours ${previous.overtimeHours} → ${payslip.overtimeHours} hours`,
 				);
 			if (payslip.unpaidLeaveDays !== previous.unpaidLeaveDays)
 				reasons.push(
-					`Ngày nghỉ không lương ${previous.unpaidLeaveDays} → ${payslip.unpaidLeaveDays} ngày`,
+					`Unpaid leave days ${previous.unpaidLeaveDays} → ${payslip.unpaidLeaveDays} days`,
 				);
 			if (payslip.baseSalary !== previous.baseSalary)
-				reasons.push("Lương cơ bản theo hợp đồng thay đổi");
+				reasons.push("Contract base salary changed");
 			if (reasons.length === 0)
 				reasons.push(
-					"Không có thay đổi thành phần chính so với kỳ trước",
+					"No change in main components versus the previous period",
 				);
 		}
 		return {
@@ -453,7 +453,7 @@ export class HrmUp26Service {
 				journalEntryId: run.journalEntryId,
 				posted: run.journalEntryId !== undefined,
 				accounts:
-					"Dr 642 / Cr 334 (lương) + 338 (bảo hiểm) + 3335 (thuế TNCN)",
+					"Dr 642 / Cr 334 (salary) + 338 (insurance) + 3335 (personal income tax)",
 			},
 			nextStep:
 				run.status === "draft"
@@ -476,7 +476,7 @@ export class HrmUp26Service {
 		if (!site)
 			throw new ApiError(
 				"ATTENDANCE_SITE_NOT_FOUND",
-				"Không tìm thấy điểm chấm công",
+				"Not found: check-in point",
 				404,
 			);
 		return site;
@@ -516,7 +516,7 @@ function parseClock(value: string, field: string) {
 	if (!match)
 		throw new ApiError(
 			"SHIFT_TIME_INVALID",
-			`${field} phải theo dạng HH:mm`,
+			`${field} must be in the form HH:mm`,
 			400,
 		);
 	return Number(match[1]) * 60 + Number(match[2]);

@@ -221,11 +221,11 @@ export async function listBudgets(
   return toPage<BudgetWithLines>(await merGet<any>(`${base(orgId)}/budgets`, { params: {
     page,
     pageSize,
-    ...(q.trim() ? { q: q.trim() } : {}),
+    ...(q.trim() ? { q: q.trim().replace(/\s+/g, " ") } : {}),
   } }), {
     page,
     pageSize,
-    ...(q.trim() ? { q: q.trim() } : {}),
+    ...(q.trim() ? { q: q.trim().replace(/\s+/g, " ") } : {}),
   });
 }
 
@@ -283,11 +283,11 @@ export async function listScenarios(
   return toPage<Scenario>(await merGet<any>(`${base(orgId)}/scenarios`, { params: {
     page,
     pageSize,
-    ...(q.trim() ? { q: q.trim() } : {}),
+    ...(q.trim() ? { q: q.trim().replace(/\s+/g, " ") } : {}),
   } }), {
     page,
     pageSize,
-    ...(q.trim() ? { q: q.trim() } : {}),
+    ...(q.trim() ? { q: q.trim().replace(/\s+/g, " ") } : {}),
   });
 }
 
@@ -340,11 +340,11 @@ export async function listKpis(
   return toPage<KpiDefinition>(await merGet<any>(`${base(orgId)}/kpis`, { params: {
     page,
     pageSize,
-    ...(q.trim() ? { q: q.trim() } : {}),
+    ...(q.trim() ? { q: q.trim().replace(/\s+/g, " ") } : {}),
   } }), {
     page,
     pageSize,
-    ...(q.trim() ? { q: q.trim() } : {}),
+    ...(q.trim() ? { q: q.trim().replace(/\s+/g, " ") } : {}),
   });
 }
 

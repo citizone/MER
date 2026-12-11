@@ -1417,7 +1417,7 @@ export class ProductSeoService {
 
 	// ── SEO-UP26-P1: bulk metadata, traffic alerts, feed auto-fix ──────
 
-	/** Tự soạn tiêu đề/mô tả chuẩn tìm kiếm hàng loạt từ dữ liệu sản phẩm thật. */
+	/** Bulk-generate search-standard titles/descriptions from real product data. */
 	bulkGenerateSeoMetadata(
 		tenantId: string,
 		input: { productIds?: string[]; overwrite?: boolean } = {},
@@ -1443,11 +1443,11 @@ export class ProductSeoService {
 			const title = clamp(
 				[product.name, product.brand, category].filter(Boolean).join(" | "), 60);
 			const priceText = product.price.amount > 0
-				? `Giá ${formatPrice(product.price.amount, product.price.currency)}.` : "";
+				? `Price: ${formatPrice(product.price.amount, product.price.currency)}.` : "";
 			const description = clamp(
 				[product.description?.trim() ||
-					`${product.name}${product.brand ? ` chính hãng ${product.brand}` : ""}${category ? ` thuộc nhóm ${category}` : ""}.`,
-				 priceText, product.availability === "in_stock" ? "Còn hàng, giao nhanh." : ""]
+					`${product.name}${product.brand ? ` genuine ${product.brand}` : ""}${category ? ` in group ${category}` : ""}.`,
+				 priceText, product.availability === "in_stock" ? "In stock, fast delivery." : ""]
 					.filter(Boolean).join(" "), 160);
 			const changed = Boolean(input.overwrite) ||
 				!product.seoTitle?.trim() || !product.seoDescription?.trim();
@@ -1467,9 +1467,9 @@ export class ProductSeoService {
 	}
 
 	/**
-	 * Cảnh báo mất thứ hạng/lưu lượng: so hai kỳ số liệu Search Console.
-	 * Seam: số liệu do tích hợp Search Console (đối tác Google) cấp vào;
-	 * module không tự gọi Google khi chưa có tài khoản/quyền thật.
+	 * Ranking/traffic loss alerts: compare two Search Console metric periods.
+	 * Seam: metrics are supplied by the Search Console integration (Google partner);
+	 * the module does not call Google itself without a real account/permissions.
 	 */
 	detectSeoTrafficAlerts(
 		_tenantId: string,
@@ -1477,7 +1477,7 @@ export class ProductSeoService {
 			clickDropPct?: number; positionDrop?: number },
 	) {
 		if (!Array.isArray(input?.current) || !Array.isArray(input?.previous))
-			throw new ApiError("VALIDATION_FAILED", "current và previous phải là mảng số liệu", 400);
+			throw new ApiError("VALIDATION_FAILED", "current and previous must be arrays of metrics", 400);
 		const clickDropPct = input.clickDropPct === undefined ? 30
 			: assertNumber(input.clickDropPct, "clickDropPct", { min: 0, max: 100 });
 		const positionDrop = input.positionDrop === undefined ? 3
@@ -1491,8 +1491,8 @@ export class ProductSeoService {
 				? Math.round(((row.clicks - prev.clicks) / prev.clicks) * 10000) / 100 : 0;
 			const positionChange = Math.round((row.position - prev.position) * 100) / 100;
 			const reasons: string[] = [];
-			if (clickChangePct <= -clickDropPct) reasons.push(`lượt nhấp giảm ${Math.abs(clickChangePct)}%`);
-			if (positionChange >= positionDrop) reasons.push(`thứ hạng tụt ${positionChange} bậc`);
+			if (clickChangePct <= -clickDropPct) reasons.push(`clicks decreased by ${Math.abs(clickChangePct)}%`);
+			if (positionChange >= positionDrop) reasons.push(`ranking dropped by ${positionChange} positions`);
 			if (reasons.length)
 				alerts.push({ page: row.page, severity: clickChangePct <= -50 || positionChange >= 10 ? "critical" : "warning",
 					clicks: row.clicks, previousClicks: prev.clicks, clickChangePct,
@@ -1502,7 +1502,7 @@ export class ProductSeoService {
 			partnerStatus: "awaiting-google-search-console-account", alerts };
 	}
 
-	/** Tự sửa lỗi dữ liệu gửi sàn/kênh quảng cáo sửa được từ dữ liệu sẵn có. */
+	/** Auto-fix marketplace/ad-channel data errors fixable from existing data. */
 	autoFixFeedData(tenantId: string, input: { productIds?: string[] } = {}) {
 		const results = [];
 		for (const product of this.products.listByTenant(tenantId)) {
@@ -1516,7 +1516,7 @@ export class ProductSeoService {
 				fixes.push("slug");
 			}
 			if (!(product.description ?? product.seoDescription)?.trim() && product.name.trim()) {
-				product.seoDescription = `${product.name}${product.brand ? ` ${product.brand}` : ""} — mã ${product.sku}.`;
+				product.seoDescription = `${product.name}${product.brand ? ` ${product.brand}` : ""} — code ${product.sku}.`;
 				fixes.push("description");
 			}
 			if (!product.price.currency?.trim()) { product.price.currency = "VND"; fixes.push("currency"); }

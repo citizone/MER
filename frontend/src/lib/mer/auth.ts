@@ -1,3 +1,4 @@
+import i18n from "i18next";
 import Cookies from "js-cookie";
 import { merApi, MerApiError } from "./api";
 
@@ -86,13 +87,13 @@ export const clearPersistedSession = () => {
 const invalidCredentials = () =>
   new MerApiError(401, {
     code: "INVALID_CREDENTIALS",
-    message: "Email hoặc mật khẩu không đúng.",
+    message: i18n.t("mer.auth.invalidCredentials"),
   });
 
 const invalidMfaCode = () =>
   new MerApiError(401, {
     code: "MFA_CODE_INVALID",
-    message: "Mã xác thực không đúng hoặc đã hết hạn.",
+    message: i18n.t("mer.auth.invalidMfaCode"),
   });
 
 async function openSession(
@@ -151,7 +152,7 @@ export async function login(input: {
     throw new MerApiError(500, {
       code: "MER_ORG_NOT_CONFIGURED",
       message:
-        "Chưa cấu hình tổ chức (NEXT_PUBLIC_MER_ORG_ID) cho trang quản trị.",
+        i18n.t("mer.auth.orgNotConfigured"),
     });
   }
   if (!input.email || !input.password) {
@@ -170,7 +171,7 @@ export async function login(input: {
       throw new MerApiError(423, {
         code: "ACCOUNT_LOCKED",
         message:
-          "Tài khoản tạm khoá do đăng nhập sai nhiều lần. Vui lòng thử lại sau ít phút.",
+          i18n.t("mer.auth.accountLocked"),
       });
     }
     // USR-09 failures are a uniform 401 by design; surface nothing more.
@@ -226,7 +227,7 @@ const orgNotConfigured = () =>
   new MerApiError(500, {
     code: "MER_ORG_NOT_CONFIGURED",
     message:
-      "Chưa cấu hình tổ chức (NEXT_PUBLIC_MER_ORG_ID) cho trang quản trị.",
+      i18n.t("mer.auth.orgNotConfigured"),
   });
 
 export interface RegisteredAccount {

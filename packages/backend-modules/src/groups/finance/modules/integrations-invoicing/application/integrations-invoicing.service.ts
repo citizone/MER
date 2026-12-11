@@ -506,7 +506,7 @@ export class IntegrationsInvoicingService {
 		if (!Array.isArray(lines)) {
 			throw new ApiError(
 				"INVALID_STATEMENT",
-				"lines phải là một mảng các dòng sao kê",
+				"lines must be an array of statement lines",
 				400,
 			);
 		}
@@ -521,7 +521,7 @@ export class IntegrationsInvoicingService {
 			) {
 				throw new ApiError(
 					"INVALID_STATEMENT_LINE",
-					"Mỗi dòng sao kê cần providerReference và amount hợp lệ",
+					"Each statement line needs providerReference and a valid amount",
 					400,
 				);
 			}
@@ -1282,17 +1282,17 @@ export class IntegrationsInvoicingService {
 			health.overduePendingCount = health.overduePendingPayments.length;
 			if (health.failedBatchCount > 0) {
 				health.suggestedActions.push(
-					`Gửi lại ${health.failedBatchCount} lô dữ liệu máy tính tiền bị lỗi ngay trong hôm nay (lỗi cuối: ${health.lastError ?? "không rõ"})`,
+					`Resend ${health.failedBatchCount} failed cash-register data batches today (last error: ${health.lastError ?? "unknown"})`,
 				);
 			}
 			if (health.overdueDraftCount > 0) {
 				health.suggestedActions.push(
-					`Phát hành hoặc hủy ${health.overdueDraftCount} hóa đơn điện tử nháp quá 24 giờ`,
+					`Issue or cancel ${health.overdueDraftCount} draft e-invoices older than 24 hours`,
 				);
 			}
 			if (health.overduePendingCount > 0) {
 				health.suggestedActions.push(
-					`Kiểm tra trạng thái ${health.overduePendingCount} thanh toán chờ quá 30 phút với nhà cung cấp và đối soát lại`,
+					`Check the status of ${health.overduePendingCount} payments pending over 30 minutes with the provider and reconcile again`,
 				);
 			}
 			health.needsAction = health.suggestedActions.length > 0;

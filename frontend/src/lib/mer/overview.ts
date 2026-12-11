@@ -1,3 +1,4 @@
+import i18n from "i18next";
 import { userFacingErrorText, type PageResult } from "./api";
 import { getDefaultOrgId } from "./auth";
 import { getOverview, type ExecutiveOverview } from "./executive";
@@ -154,19 +155,19 @@ async function loadKpis(
 export async function loadDashboard(orgId: string): Promise<DashboardData> {
   const [overview, series, metrics, alerts, kpis, orders, balances] =
     await Promise.all([
-      capture("Không tải được số liệu tổng quan điều hành.", () =>
+      capture(i18n.t("mer.dashboard.loadExecutiveFailed"), () =>
         getOverview(orgId)
       ),
-      capture("Không tải được biểu đồ doanh thu theo ngày.", () =>
+      capture(i18n.t("mer.dashboard.loadChartFailed"), () =>
         getSalesTimeSeries(orgId, DASHBOARD_CHART_DAYS)
       ),
-      capture("Không tải được chỉ số báo cáo.", () => listMetrics(orgId)),
-      capture("Không tải được cảnh báo đang mở.", () =>
+      capture(i18n.t("mer.dashboard.loadMetricsFailed"), () => listMetrics(orgId)),
+      capture(i18n.t("mer.dashboard.loadAlertsFailed"), () =>
         listAlertInstances(orgId, { status: "open" }, 1, 8)
       ),
-      capture("Không tải được KPI.", () => loadKpis(orgId)),
-      capture("Không tải được đơn hàng POS.", () => loadOrders(orgId)),
-      capture("Không tải được tồn kho.", () => loadBalances(orgId)),
+      capture(i18n.t("mer.dashboard.loadKpisFailed"), () => loadKpis(orgId)),
+      capture(i18n.t("mer.dashboard.loadOrdersFailed"), () => loadOrders(orgId)),
+      capture(i18n.t("mer.dashboard.loadInventoryFailed"), () => loadBalances(orgId)),
     ]);
   return { overview, series, metrics, alerts, kpis, orders, balances };
 }

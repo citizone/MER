@@ -1,4 +1,9 @@
-import { paginate, parsePageQuery } from "@mer/backend-platform"
+import {
+	normalizeSearchText,
+	paginate,
+	parsePageQuery,
+	searchTextSqlExpression,
+} from "@mer/backend-platform"
 import type { createDatabase } from "@mer/backend-platform"
 import type {
 	BuildSpec,
@@ -204,10 +209,15 @@ export function productRepository(
 				params.push(filter.status)
 				clauses.push(`status = $${params.length}`)
 			}
-			if (filter.search) {
-				params.push(`%${filter.search}%`)
+			const needle = normalizeSearchText(filter.search)
+			if (needle) {
+				// Accent/whitespace/case-insensitive, mirroring
+				// matchesSearch (incl. the space-free variant).
+				params.push(`%${needle}%`, `%${needle.replace(/ /g, "")}%`)
+				const skuExpr = searchTextSqlExpression("sku")
+				const nameExpr = searchTextSqlExpression("name")
 				clauses.push(
-					`(sku ILIKE $${params.length} OR name ILIKE $${params.length})`,
+					`(${skuExpr} LIKE $${params.length - 1} OR ${nameExpr} LIKE $${params.length - 1} OR replace(${skuExpr}, ' ', '') LIKE $${params.length} OR replace(${nameExpr}, ' ', '') LIKE $${params.length})`,
 				)
 			}
 			const where = clauses.join(" AND ")

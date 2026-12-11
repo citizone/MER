@@ -5,6 +5,7 @@ import {
 	createCorrelationId,
 	paginate,
 	parsePageQuery,
+	normalizeSearchText,
 } from "@mer/backend-platform";
 import type { AuditStore, PaginatedResult } from "@mer/backend-platform";
 import { OutboxStore } from "@mer/backend-platform/src/events/outbox";
@@ -58,7 +59,10 @@ function shipperMatches(
 		return delivery.shipperId === shipper.shipperId;
 	}
 	if (shipper.shipperName !== undefined) {
-		return delivery.shipperName === shipper.shipperName;
+		return (
+			normalizeSearchText(delivery.shipperName) ===
+			normalizeSearchText(shipper.shipperName)
+		);
 	}
 	return false;
 }
@@ -559,7 +563,8 @@ export class DeliveryCodService {
 					return false;
 				if (
 					filter.shipperName !== undefined &&
-					remittance.shipperName !== filter.shipperName
+					normalizeSearchText(remittance.shipperName) !==
+						normalizeSearchText(filter.shipperName)
 				)
 					return false;
 				return true;

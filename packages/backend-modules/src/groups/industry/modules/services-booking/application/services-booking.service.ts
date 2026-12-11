@@ -700,14 +700,14 @@ export class ServicesBookingService {
 		return { ...link, path, qrPayload: path };
 	}
 
-	/** Đặt lịch online 24/7 qua liên kết/QR — dùng chung guard trùng lịch. */
+	/** Online 24/7 booking via link/QR — shares the schedule-conflict guard. */
 	bookViaLink(tenantId: string, token: string,
 		input: { employeeId?: string; customerId?: string; startsAt: number; notes?: string },
 		options: CallOptions = {}) {
 		const link = this.store.listBookingLinks(tenantId).find((l) => l.token === token && l.active);
-		if (!link) throw new ApiError("BOOKING_LINK_NOT_FOUND", "Liên kết đặt lịch không hợp lệ", 404);
+		if (!link) throw new ApiError("BOOKING_LINK_NOT_FOUND", "Booking link is invalid", 404);
 		const employeeId = input.employeeId ?? link.employeeId;
-		if (!employeeId) throw new ApiError("VALIDATION_FAILED", "Cần chọn kỹ thuật viên", 400);
+		if (!employeeId) throw new ApiError("VALIDATION_FAILED", "Required: select a technician", 400);
 		return this.createBooking(tenantId, { serviceId: link.serviceId, employeeId,
 			customerId: input.customerId, startsAt: input.startsAt, notes: input.notes }, options);
 	}
@@ -729,22 +729,22 @@ export class ServicesBookingService {
 		const card = this.store.findTreatmentCard(tenantId, cardId);
 		if (!card) throw new ApiError("CARD_NOT_FOUND", "Treatment card not found", 404);
 		if (card.expiresAt && card.expiresAt < Date.now())
-			throw new ApiError("CARD_EXPIRED", "Thẻ liệu trình đã hết hạn", 409);
+			throw new ApiError("CARD_EXPIRED", "The treatment card has expired", 409);
 		if (card.usedSessions >= card.totalSessions)
-			throw new ApiError("CARD_EXHAUSTED", "Thẻ liệu trình đã hết buổi", 409);
+			throw new ApiError("CARD_EXHAUSTED", "The treatment card has no sessions left", 409);
 		const updated = { ...card, usedSessions: card.usedSessions + 1, updatedAt: Date.now() };
 		this.store.updateTreatmentCard(updated);
 		return { ...updated, remainingSessions: updated.totalSessions - updated.usedSessions };
 	}
 
-	/** Khách xem buổi còn lại của các thẻ của mình. */
+	/** Customers view remaining sessions on their cards. */
 	listCustomerTreatmentCards(tenantId: string, customerId: string) {
 		return this.store.listTreatmentCards(tenantId)
 			.filter((c) => c.customerId === customerId)
 			.map((c) => ({ ...c, remainingSessions: c.totalSessions - c.usedSessions }));
 	}
 
-	/** Hoa hồng kỹ thuật viên tự tính từ booking đã hoàn thành. */
+	/** Technician commission auto-computed from completed bookings. */
 	technicianCommissions(tenantId: string,
 		input: { from?: number; to?: number; ratePct: number }) {
 		const ratePct = assertValidNumber(input.ratePct, "ratePct", { min: 0, max: 100 });
@@ -766,9 +766,9 @@ export class ServicesBookingService {
 		input: { score: number; comment?: string }): ServiceReview {
 		const booking = this.getBooking(tenantId, bookingId);
 		if (booking.status !== "done")
-			throw new ApiError("BOOKING_NOT_DONE", "Chỉ đánh giá sau khi hoàn thành dịch vụ", 409);
+			throw new ApiError("BOOKING_NOT_DONE", "Reviews are only allowed after the service is completed", 409);
 		if (this.store.listReviews(tenantId).some((r) => r.bookingId === bookingId))
-			throw new ApiError("REVIEW_EXISTS", "Booking đã được đánh giá", 409);
+			throw new ApiError("REVIEW_EXISTS", "This booking has already been reviewed", 409);
 		const review: ServiceReview = { id: randomUUID(), tenantId, bookingId,
 			serviceId: booking.serviceId, employeeId: booking.employeeId,
 			customerId: booking.customerId,

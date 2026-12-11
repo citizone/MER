@@ -250,11 +250,11 @@ export async function listDefinitions(
   return toPage<ReportDefinition>(await merGet<any>(`${base(orgId)}/definitions`, { params: {
     page,
     pageSize,
-    ...(q.trim() ? { q: q.trim() } : {}),
+    ...(q.trim() ? { q: q.trim().replace(/\s+/g, " ") } : {}),
   } }), {
     page,
     pageSize,
-    ...(q.trim() ? { q: q.trim() } : {}),
+    ...(q.trim() ? { q: q.trim().replace(/\s+/g, " ") } : {}),
   });
 }
 
@@ -357,11 +357,11 @@ export async function listSchedules(
   return toPage<ScheduledReport>(await merGet<any>(`${base(orgId)}/schedules`, { params: {
     page,
     pageSize,
-    ...(q.trim() ? { q: q.trim() } : {}),
+    ...(q.trim() ? { q: q.trim().replace(/\s+/g, " ") } : {}),
   } }), {
     page,
     pageSize,
-    ...(q.trim() ? { q: q.trim() } : {}),
+    ...(q.trim() ? { q: q.trim().replace(/\s+/g, " ") } : {}),
   });
 }
 
@@ -403,11 +403,11 @@ export async function listAlertRules(
   return toPage<AlertRule>(await merGet<any>(`${base(orgId)}/alert-rules`, { params: {
     page,
     pageSize,
-    ...(q.trim() ? { q: q.trim() } : {}),
+    ...(q.trim() ? { q: q.trim().replace(/\s+/g, " ") } : {}),
   } }), {
     page,
     pageSize,
-    ...(q.trim() ? { q: q.trim() } : {}),
+    ...(q.trim() ? { q: q.trim().replace(/\s+/g, " ") } : {}),
   });
 }
 

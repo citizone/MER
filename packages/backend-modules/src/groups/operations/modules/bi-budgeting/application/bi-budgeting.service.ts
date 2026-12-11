@@ -3,6 +3,7 @@ import {
 	ApiError,
 	assertNonEmptyString,
 	createCorrelationId,
+	matchesSearch,
 } from "@mer/backend-platform";
 import type { AuditStore } from "@mer/backend-platform";
 import { OutboxStore } from "@mer/backend-platform/src/events/outbox";
@@ -46,11 +47,9 @@ export interface CallOptions {
 /** Revenue account the sales KPI reconciles against (BI-08-T2). */
 const REVENUE_ACCOUNT = "511";
 
-/** Case-insensitive substring match for admin auto-search (`q`). */
+/** Accent/whitespace/case-insensitive match for admin auto-search (`q`). */
 function matchesQuery(query: string | undefined, ...fields: (string | undefined)[]): boolean {
-	if (query === undefined || query.trim() === "") return true;
-	const needle = query.trim().toLowerCase();
-	return fields.some((field) => field?.toLowerCase().includes(needle));
+	return matchesSearch(query, ...fields);
 }
 
 function assertPeriod(value: unknown, field: string): string {

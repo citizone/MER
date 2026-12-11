@@ -177,14 +177,14 @@ export class Up26SelfServiceService {
 		if (!draft)
 			throw new ApiError(
 				"REORDER_NOT_FOUND",
-				"Không tìm thấy đơn đặt lại",
+				"Not found: reorder",
 				404,
 			);
 		if (draft.status === "confirmed") return draft;
 		if (draft.status === "cancelled") {
 			throw new ApiError(
 				"REORDER_CANCELLED",
-				"Đơn đặt lại đã bị hủy",
+				"This reorder has been cancelled",
 				409,
 			);
 		}
@@ -350,7 +350,7 @@ export class Up26SelfServiceService {
 		if (!balance) {
 			throw new ApiError(
 				"BENEFIT_NOT_FOUND",
-				"Không tìm thấy ưu đãi trong ví",
+				"Not found: offer in the wallet",
 				404,
 			);
 		}
@@ -371,7 +371,7 @@ export class Up26SelfServiceService {
 		if (balance.status !== "active") {
 			throw new ApiError(
 				"BENEFIT_NOT_ACTIVE",
-				`Ưu đãi đang ở trạng thái ${balance.status}`,
+				`Offer is in status ${balance.status}`,
 				409,
 			);
 		}
@@ -385,7 +385,7 @@ export class Up26SelfServiceService {
 			if (sessions > remaining) {
 				throw new ApiError(
 					"BENEFIT_INSUFFICIENT",
-					`Liệu trình chỉ còn ${remaining} buổi`,
+					`The treatment package has only ${remaining} sessions left`,
 					400,
 				);
 			}
@@ -398,7 +398,7 @@ export class Up26SelfServiceService {
 			if (amount > (balance.balanceAmount ?? 0)) {
 				throw new ApiError(
 					"BENEFIT_INSUFFICIENT",
-					`Số dư chỉ còn ${balance.balanceAmount ?? 0}đ`,
+					`The balance is only ${balance.balanceAmount ?? 0}đ`,
 					400,
 				);
 			}

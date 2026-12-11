@@ -39,7 +39,7 @@ export class DeliveryCodUp26Service {
 		if (!Array.isArray(input.lines) || input.lines.length === 0)
 			throw new ApiError(
 				"COD_LINES_REQUIRED",
-				"Cần ít nhất một dòng đối soát",
+				"Required: at least one reconciliation line",
 				400,
 			);
 		const matched: { deliveryId: string; amount: number }[] = [];
@@ -233,8 +233,8 @@ export class DeliveryCodUp26Service {
 					ageHours: Math.floor((now - entry.updatedAt) / 3600000),
 					action:
 						entry.status === "failed"
-							? "Liên hệ khách hẹn giao lại hoặc chuyển hoàn"
-							: "Nhập kho hàng hoàn và đối soát COD",
+							? "Contact the customer to reschedule delivery or return to sender"
+							: "Receive returned goods into stock and reconcile COD",
 				})),
 		);
 		return {

@@ -1,3 +1,4 @@
+import i18n from "../../../components/Common/data/i18n";
 import { profileError, resetProfileFlagChange } from "./reducer";
 
 // MER: there is no profile-edit endpoint in the real API yet and no
@@ -6,7 +7,7 @@ import { profileError, resetProfileFlagChange } from "./reducer";
 export const editProfile = (user: any) => async (dispatch: any) => {
   void user;
   dispatch(
-    profileError("Chỉnh sửa hồ sơ chưa có API thật — chưa thể lưu thay đổi.")
+    profileError(i18n.t("mer.auth.profileEditUnavailable"))
   );
 };
 

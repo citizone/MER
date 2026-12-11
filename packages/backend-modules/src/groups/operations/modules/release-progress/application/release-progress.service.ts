@@ -556,16 +556,16 @@ export class ReleaseProgressService {
 			}))
 			.filter((group) => group.changes.length > 0);
 		const kindLabel: Record<ReleaseChangeKind, string> = {
-			feature: "Tính năng mới",
-			fix: "Sửa lỗi",
-			improvement: "Cải tiến",
-			breaking: "Thay đổi cần lưu ý",
+			feature: "New feature",
+			fix: "Bug fix",
+			improvement: "Improvement",
+			breaking: "Breaking change",
 		};
 		const lines = [
-			`# Bản tin thay đổi ${release.version} — ${release.title}`,
+			`# Digest changes ${release.version} — ${release.title}`,
 		];
 		if (groups.length === 0) {
-			lines.push("", "Không có thay đổi nào cho các phân hệ đang dùng.");
+			lines.push("", "No changes for the modules in use.");
 		}
 		for (const group of groups) {
 			lines.push("", `## ${group.moduleKey}`);

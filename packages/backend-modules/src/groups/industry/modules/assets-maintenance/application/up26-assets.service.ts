@@ -112,7 +112,7 @@ export class Up26AssetsService {
 		if (parts.length !== 5 || parts[0] !== "MER-AST" || parts[1] !== "v1") {
 			throw new ApiError(
 				"ASSET_QR_INVALID",
-				"Mã QR tài sản không đúng định dạng MER-AST:v1",
+				"Asset QR code has an invalid format MER-AST:v1",
 				400,
 			);
 		}
@@ -129,7 +129,7 @@ export class Up26AssetsService {
 		) {
 			throw new ApiError(
 				"ASSET_QR_INVALID",
-				"Mã QR không thuộc tổ chức này hoặc sai checksum",
+				"QR code does not belong to this organization or has a wrong checksum",
 				400,
 			);
 		}
@@ -137,7 +137,7 @@ export class Up26AssetsService {
 		if (!asset)
 			throw new ApiError(
 				"ASSET_NOT_FOUND",
-				"Không tìm thấy tài sản theo mã QR",
+				"Not found: asset for the QR code",
 				404,
 			);
 		return this.assetDetail(tenantId, asset);
@@ -198,7 +198,7 @@ export class Up26AssetsService {
 		if (last && usageValue < last.usageValue && input.meterReset !== true) {
 			throw new ApiError(
 				"USAGE_REGRESSION",
-				`Chỉ số sử dụng ${usageValue} nhỏ hơn lần ghi trước ${last.usageValue}; gửi meterReset=true nếu thay đồng hồ`,
+				`Usage reading ${usageValue} is lower than the previous reading ${last.usageValue}; send meterReset=true if the meter was replaced`,
 				400,
 			);
 		}
@@ -359,7 +359,7 @@ export class Up26AssetsService {
 		if (!/^\d{4}-(0[1-9]|1[0-2])$/.test(period)) {
 			throw new ApiError(
 				"INVALID_PERIOD",
-				"period phải theo định dạng YYYY-MM",
+				"period must be in the format YYYY-MM",
 				400,
 			);
 		}
@@ -399,13 +399,13 @@ export class Up26AssetsService {
 					accountCode: input.expenseAccountCode ?? "627",
 					debit: charge,
 					credit: 0,
-					memo: `Khấu hao ${asset.code} kỳ ${period}`,
+					memo: `Depreciation ${asset.code} period ${period}`,
 				},
 				{
 					accountCode: input.accumulatedAccountCode ?? "214",
 					debit: 0,
 					credit: charge,
-					memo: `Hao mòn lũy kế ${asset.code} kỳ ${period}`,
+					memo: `Accumulated depreciation ${asset.code} period ${period}`,
 				},
 			],
 			createdAt: Date.now(),

@@ -9,6 +9,7 @@ import {
 	createCorrelationId,
 	paginate,
 	parsePageQuery,
+	matchesSearch,
 } from "@mer/backend-platform";
 import type { AuditStore, PaginatedResult } from "@mer/backend-platform";
 import { OutboxStore } from "@mer/backend-platform/src/events/outbox";
@@ -240,7 +241,6 @@ export class ProjectsTasksService {
 			]);
 		}
 		const query = parsePageQuery(pageInput ?? {});
-		const search = filter.search?.trim().toLowerCase();
 		const matched = this.store
 			.listProjects(tenantId)
 			.filter((project) => {
@@ -249,11 +249,8 @@ export class ProjectsTasksService {
 					project.status !== filter.status
 				)
 					return false;
-				if (search !== undefined && search.length > 0) {
-					const haystack =
-						`${project.code} ${project.name}`.toLowerCase();
-					if (!haystack.includes(search)) return false;
-				}
+				if (!matchesSearch(filter.search, project.code, project.name))
+					return false;
 				return true;
 			})
 			.sort((a, b) => b.createdAt - a.createdAt);
@@ -934,7 +931,7 @@ export class ProjectsTasksService {
 			? input.milestones
 			: [];
 		if (input?.milestones !== undefined && !Array.isArray(input.milestones))
-			validator.add("milestones", "INVALID", "milestones phải là mảng");
+			validator.add("milestones", "INVALID", "milestones must be an array");
 		milestones.forEach((milestone, index) => {
 			validator.check(() => {
 				assertString(milestone?.name, `milestones[${index}].name`);
@@ -951,7 +948,7 @@ export class ProjectsTasksService {
 			validator.add(
 				"tasks",
 				"REQUIRED",
-				"tasks phải có ít nhất một việc mẫu",
+				"tasks must have at least one sample task",
 			);
 		tasks.forEach((task, index) => {
 			validator.check(() => {
@@ -986,7 +983,7 @@ export class ProjectsTasksService {
 					validator.add(
 						`tasks[${index}].milestoneIndex`,
 						"OUT_OF_RANGE",
-						`milestoneIndex phải trỏ tới một mốc trong mẫu (0..${milestones.length - 1})`,
+						`milestoneIndex must point to a milestone in the template (0..${milestones.length - 1})`,
 					);
 			});
 		});
@@ -1091,7 +1088,7 @@ export class ProjectsTasksService {
 			if (!Array.isArray(input.candidates)) {
 				throw new ApiError(
 					"VALIDATION_FAILED",
-					"candidates phải là mảng",
+					"candidates must be an array",
 					400,
 				);
 			}
@@ -1165,7 +1162,7 @@ export class ProjectsTasksService {
 				: created.map((task) => ({
 						taskId: task.id,
 						title: task.title,
-						reason: "Không có danh sách ứng viên để tự giao",
+						reason: "No candidate list for auto-assignment",
 					}));
 		const tasks = created.map((task) => this.getTask(tenantId, task.id));
 		this.audit(
@@ -1195,14 +1192,14 @@ export class ProjectsTasksService {
 		if (!Array.isArray(input?.candidates) || input.candidates.length === 0)
 			throw new ApiError(
 				"VALIDATION_FAILED",
-				"candidates phải có ít nhất một người",
+				"candidates must have at least one person",
 				400,
 				{
 					fields: [
 						{
 							field: "candidates",
 							code: "REQUIRED",
-							message: "candidates phải có ít nhất một người",
+							message: "candidates must have at least one person",
 						},
 					],
 				},
@@ -1214,7 +1211,7 @@ export class ProjectsTasksService {
 		) {
 			throw new ApiError(
 				"VALIDATION_FAILED",
-				"taskIds phải là mảng chuỗi",
+				"taskIds must be an array of strings",
 				400,
 			);
 		}
@@ -1291,7 +1288,7 @@ export class ProjectsTasksService {
 					validator.add(
 						`candidates[${index}].skills`,
 						"INVALID",
-						"skills phải là mảng chuỗi",
+						"skills must be an array of strings",
 					);
 				}
 			});
@@ -1350,7 +1347,7 @@ export class ProjectsTasksService {
 				return {
 					taskId: task.id,
 					title: task.title,
-					reason: `Không ứng viên nào có kỹ năng "${requiredSkill}"`,
+					reason: `No candidate has the skill "${requiredSkill}"`,
 				};
 			const minutes = remainingOf(task);
 			const ranked = [...eligible].sort((a, b) => {
@@ -1390,8 +1387,8 @@ export class ProjectsTasksService {
 					chosen.capacityMinutes !== undefined &&
 					before + minutes > chosen.capacityMinutes,
 				reason: requiredSkill
-					? `Ít tải nhất trong nhóm có kỹ năng "${requiredSkill}" (${before} phút đang mở)`
-					: `Ít tải nhất trong nhóm ứng viên (${before} phút đang mở)`,
+					? `Least loaded in the group with skill "${requiredSkill}" (${before} open minutes)`
+					: `Least loaded among the candidates (${before} open minutes)`,
 			};
 		});
 	}
@@ -1511,7 +1508,7 @@ export class ProjectsTasksService {
 					if (neededPerDay > throughput)
 						recoveryActions.push({
 							type: "add-capacity",
-							description: `Bổ sung ${neededPerDay - throughput} phút/ngày (thêm người hoặc tăng ca) để kịp mốc`,
+							description: `Add ${neededPerDay - throughput} minutes/day (add people or overtime) to meet the milestone`,
 							extraMinutesPerDay: neededPerDay - throughput,
 						});
 					const excess = remainingMinutes - throughput * daysLeft;
@@ -1538,7 +1535,7 @@ export class ProjectsTasksService {
 						if (descope.length > 0)
 							recoveryActions.push({
 								type: "descope",
-								description: `Dời ${descope.length} việc ưu tiên thấp ra khỏi mốc để giải phóng ${saved} phút`,
+								description: `Move ${descope.length} low-priority tasks out of the milestone to free up ${saved} minutes`,
 								taskIds: descope.map((t) => t.id),
 								minutesSaved: saved,
 							});
@@ -1569,7 +1566,7 @@ export class ProjectsTasksService {
 						if (movable)
 							recoveryActions.push({
 								type: "rebalance",
-								description: `Chuyển việc "${movable.title}" từ người đang quá tải sang người ít tải nhất`,
+								description: `Move tasks "${movable.title}" from the overloaded person to the least loaded person`,
 								taskIds: [movable.id],
 								fromAssigneeId: heaviest[0],
 								toAssigneeId: lightest[0],
@@ -1579,7 +1576,7 @@ export class ProjectsTasksService {
 					if (delayDays > 0)
 						recoveryActions.push({
 							type: "extend-deadline",
-							description: `Dời hạn mốc thêm ${delayDays} ngày theo dự báo hoàn thành`,
+							description: `Move the milestone deadline by ${delayDays} days per the completion forecast`,
 							suggestedDueDate:
 								milestone.dueDate + delayDays * DAY_MS,
 						});

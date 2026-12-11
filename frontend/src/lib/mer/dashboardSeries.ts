@@ -159,31 +159,37 @@ export function lowStockRows<T extends LowStockBalanceLike>(
 ): T[] {
   return balances
     .filter(
-      b => b.lowStockThreshold !== undefined && b.available <= b.lowStockThreshold
+      b =>
+        b.lowStockThreshold !== undefined && b.available <= b.lowStockThreshold
     )
     .sort(
       (a, b) =>
-        a.available - (a.lowStockThreshold ?? 0) -
+        a.available -
+          (a.lowStockThreshold ?? 0) -
           (b.available - (b.lowStockThreshold ?? 0)) ||
         a.sku.localeCompare(b.sku)
     )
     .slice(0, limit);
 }
 
-/** Vietnamese labels for the reporting-alerts metric keys. */
+/** English fallback labels for reporting-alerts metric keys.
+ * Render via t(metricLabelKey(metric), { defaultValue: metricLabel(metric) }). */
 export const METRIC_LABELS: Record<string, string> = {
-  "sales.total": "Doanh thu",
-  "sales.orders": "Số đơn hàng",
-  "sales.vat": "Thuế GTGT đầu ra",
-  "inventory.availableUnits": "Tồn khả dụng (đơn vị)",
-  "inventory.lowStockCount": "SKU dưới ngưỡng tồn",
-  "ledger.balance": "Số dư sổ cái",
-  "purchasing.openOrders": "Đơn mua đang mở",
-  "purchasing.openValue": "Giá trị đơn mua đang mở",
+  "sales.total": "Revenue",
+  "sales.orders": "Order count",
+  "sales.vat": "Output VAT",
+  "inventory.availableUnits": "Available stock (units)",
+  "inventory.lowStockCount": "SKUs below stock threshold",
+  "ledger.balance": "Ledger balance",
+  "purchasing.openOrders": "Open purchase orders",
+  "purchasing.openValue": "Open purchase order value",
 };
 
 export const metricLabel = (metric: string): string =>
   METRIC_LABELS[metric] ?? metric;
+
+export const metricLabelKey = (metric: string): string =>
+  `mer.dashboard.metric.${metric}`;
 
 /** Metrics whose value is money (VND) rather than a count. */
 export const isMoneyMetric = (metric: string): boolean =>

@@ -8,6 +8,7 @@ import {
 	createCorrelationId,
 	paginate,
 	parsePageQuery,
+	matchesSearch,
 } from "@mer/backend-platform"
 import type { AuditStore, PaginatedResult } from "@mer/backend-platform"
 import { OutboxStore } from "@mer/backend-platform/src/events/outbox"
@@ -352,7 +353,6 @@ export class CustomerCrmService {
 		pageInput?: { page?: unknown; pageSize?: unknown },
 	): PaginatedResult<Customer> {
 		const query = parsePageQuery(pageInput ?? {})
-		const search = filter.search?.trim().toLowerCase()
 		const matched = this.store
 			.listCustomers(tenantId)
 			.map((customer, index) => ({ customer, index }))
@@ -374,11 +374,15 @@ export class CustomerCrmService {
 					return false
 				if (filter.tier !== undefined && customer.tier !== filter.tier)
 					return false
-				if (search !== undefined && search.length > 0) {
-					const haystack =
-						`${customer.name} ${customer.phone ?? ""} ${customer.email ?? ""}`.toLowerCase()
-					if (!haystack.includes(search)) return false
-				}
+				if (
+					!matchesSearch(
+						filter.search,
+						customer.name,
+						customer.phone,
+						customer.email,
+					)
+				)
+					return false
 				return true
 			})
 			.sort(

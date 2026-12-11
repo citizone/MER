@@ -7,6 +7,7 @@ import {
 	createCorrelationId,
 	paginate,
 	parsePageQuery,
+	normalizeSearchText,
 } from "@mer/backend-platform";
 import type { AuditStore, PaginatedResult } from "@mer/backend-platform";
 import { OutboxStore } from "@mer/backend-platform/src/events/outbox";
@@ -1083,7 +1084,7 @@ export class SupportWarrantyService {
 
 	// ── SUP-UP26-P1 ────────────────────────────────────────────────────
 
-	/** Tra bảo hành bằng SĐT / serial / nội dung QR (URL, JSON hoặc mã thô). */
+	/** Warranty lookup by phone / serial / QR content (URL, JSON or raw code). */
 	lookupWarranty(tenantId: string,
 		input: { phone?: string; serial?: string; qrPayload?: string; at?: number }) {
 		let serial = input.serial?.trim();
@@ -1098,7 +1099,7 @@ export class SupportWarrantyService {
 		if (serial) return { matchedBy: "serial" as const, results: [this.lookupSerial(tenantId, serial, { at: input.at })] };
 		if (input.phone) {
 			const phone = assertPhoneVN(input.phone, "phone");
-			if (!this.deps.crm) throw new ApiError("CRM_NOT_WIRED", "CRM chưa nối để tra theo SĐT", 500);
+			if (!this.deps.crm) throw new ApiError("CRM_NOT_WIRED", "CRM is not connected for phone lookup", 500);
 			const customers = this.deps.crm.listCustomers(tenantId, { search: phone }, { page: 1, pageSize: 100 }).items
 				.filter((c) => c.phone === phone);
 			const ids = new Set(customers.map((c) => c.id));
@@ -1106,12 +1107,12 @@ export class SupportWarrantyService {
 			return { matchedBy: "phone" as const, phone,
 				results: serials.map((r) => this.lookupSerial(tenantId, r.serial, { at: input.at })) };
 		}
-		throw new ApiError("VALIDATION_FAILED", "Cần phone, serial hoặc qrPayload", 400);
+		throw new ApiError("VALIDATION_FAILED", "Required: phone, serial or qrPayload", 400);
 	}
 
-	/** Gợi ý trả lời từ lịch sử xử lý tương tự (khớp từ khoá không dấu). */
+	/** Reply suggestions from similar handling history (accent-insensitive keyword match). */
 	suggestReply(tenantId: string, input: { issue: string; limit?: number }) {
-		const norm = (t: string) => t.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/đ/g, "d");
+		const norm = (t: string) => normalizeSearchText(t);
 		const tokens = new Set(norm(assertNonEmptyString(input.issue, "issue")).split(/[^a-z0-9]+/).filter((w) => w.length > 2));
 		const scored = this.store.listClaims(tenantId)
 			.filter((c) => c.status === "done" && c.diagnosis)
@@ -1128,7 +1129,7 @@ export class SupportWarrantyService {
 		})) };
 	}
 
-	/** Cảnh báo ticket sắp/quá hạn cam kết SLA. */
+	/** Alerts for tickets near/past their SLA commitment. */
 	slaAlerts(tenantId: string, input: { withinHours?: number; at?: number } = {}) {
 		const at = input.at ?? Date.now();
 		const withinMs = (input.withinHours === undefined ? 4
@@ -1145,7 +1146,7 @@ export class SupportWarrantyService {
 	createSatisfactionSurvey(tenantId: string, claimId: string): SatisfactionSurvey {
 		const claim = this.getClaim(tenantId, claimId);
 		if (claim.status !== "done")
-			throw new ApiError("CLAIM_NOT_DONE", "Chỉ khảo sát sau khi xử lý xong", 409);
+			throw new ApiError("CLAIM_NOT_DONE", "Surveys are only allowed after processing is complete", 409);
 		const existing = this.store.listSurveys(tenantId).find((x) => x.claimId === claimId);
 		if (existing) return existing;
 		const survey: SatisfactionSurvey = { id: randomUUID(), tenantId, claimId,

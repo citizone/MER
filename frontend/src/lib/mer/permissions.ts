@@ -2,7 +2,7 @@ import { getStoredSession } from "./api";
 import type { ModuleMenu } from "../../config/module-menus";
 
 // ─────────────────────────────────────────────────────────────────────────────
-// Permission-aware rendering (UX-UP26 — tách vai trò).
+// Permission-aware rendering (UX-UP26 — role separation).
 //
 // The session persists the account's effective permissions at sign-in
 // (see lib/mer/auth.ts). MODULE_MENUS carries the exact permission of

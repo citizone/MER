@@ -5,6 +5,7 @@ import {
 	createCorrelationId,
 	paginate,
 	parsePageQuery,
+	matchesSearch,
 } from "@mer/backend-platform";
 import type { AuditStore, PaginatedResult } from "@mer/backend-platform";
 import { OutboxStore } from "@mer/backend-platform/src/events/outbox";
@@ -96,11 +97,9 @@ function assertNonNegativeInt(value: unknown, field: string): number {
 	return value;
 }
 
-/** Case-insensitive substring match for admin auto-search (`q`). */
+/** Accent/whitespace/case-insensitive match for admin auto-search (`q`). */
 function matchesQuery(query: string | undefined, ...fields: (string | undefined)[]): boolean {
-	if (query === undefined || query.trim() === "") return true;
-	const needle = query.trim().toLowerCase();
-	return fields.some((field) => field?.toLowerCase().includes(needle));
+	return matchesSearch(query, ...fields);
 }
 
 function assertRecipients(value: unknown): string[] {
@@ -470,7 +469,7 @@ export class ReportingAlertsService {
 		} = {},
 	): MetricSnapshot[] {
 		if (input.metric !== undefined && !isMetricKey(input.metric)) {
-			throw new ApiError("INVALID_METRIC", "metric không hợp lệ", 400);
+			throw new ApiError("INVALID_METRIC", "metric is invalid", 400);
 		}
 		const windowDays =
 			input.windowDays === undefined

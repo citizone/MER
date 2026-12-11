@@ -5,6 +5,7 @@ import axios, {
   AxiosResponse,
 } from "axios";
 import Cookies from "js-cookie";
+import i18n from "i18next";
 
 // ─────────────────────────────────────────────────────────────────────────────
 // MER API client (FE-03).
@@ -48,43 +49,69 @@ export class MerApiError extends Error implements MerApiErrorShape {
 }
 
 /**
- * User-facing Vietnamese text for an API failure. Backend messages are
- * English (e.g. Nest's bare "Forbidden"); the admin must never render
- * them raw. Known statuses/codes map to Vietnamese, messages already
- * in Vietnamese pass through, anything else falls back.
+ * i18n key for an API failure, or null when the error carries a
+ * ready-to-show message / needs the caller's fallback. Backend
+ * messages are English (e.g. Nest's bare "Forbidden"); the admin must
+ * never render them raw in either language.
  */
-export function userFacingErrorText(
-  e: unknown,
-  fallback: string = "Đã xảy ra lỗi, vui lòng thử lại."
-): string {
+export function userFacingErrorKey(e: unknown): string | null {
   const err = e as { status?: number; code?: string; message?: string } | null;
   const status = err?.status;
   const code = err?.code ?? "";
   const message = err?.message ?? "";
   if (status === 403 || code === "FORBIDDEN" || message === "Forbidden") {
-    return "Bạn chưa có quyền truy cập dữ liệu này.";
+    return "mer.error.forbidden";
   }
-  if (status === 401 || message === "Unauthorized") {
-    return "Phiên đăng nhập đã hết hạn, vui lòng đăng nhập lại.";
+  if (status === 401 || code === "UNAUTHORIZED" || message === "Unauthorized") {
+    return "mer.error.unauthorized";
   }
-  if (status === 404 || message === "Not Found") {
-    return "Không tìm thấy dữ liệu yêu cầu.";
+  if (status === 404 || code === "NOT_FOUND" || message === "Not Found") {
+    return "mer.error.notFound";
   }
-  if (status === 409 || message === "Conflict") {
-    return "Dữ liệu đã thay đổi hoặc bị trùng, vui lòng tải lại trang.";
+  if (status === 409 || code === "CONFLICT" || message === "Conflict") {
+    return "mer.error.conflict";
   }
-  if (status === 429) {
-    return "Bạn thao tác quá nhanh, vui lòng chờ một lát rồi thử lại.";
+  if (status === 429 || code === "RATE_LIMITED") {
+    return "mer.error.rateLimited";
+  }
+  if (code === "NETWORK_ERROR" || status === 0) {
+    return "mer.error.network";
   }
   if (status !== undefined && status >= 500) {
-    return "Máy chủ gặp sự cố, vui lòng thử lại sau.";
+    return "mer.error.server";
   }
-  // Messages already written in Vietnamese (frontend-raised errors)
-  // pass through; raw English backend text never reaches the screen.
-  if (message && /[àáâãèéêìíòóôõùúýăđơưạảấầẩẫậắằẳẵặẹẻẽếềểễệỉịọỏốồổỗộớờởỡợụủứừửữựỳỵỷỹ]/i.test(message)) {
+  return null;
+}
+
+const VIETNAMESE_TEXT =
+  /[àáâãèéêìíòóôõùúýăđơưạảấầẩẫậắằẳẵặẹẻẽếềểễệỉịọỏốồổỗộớờởỡợụủứừửữựỳỵỷỹ]/i;
+
+/**
+ * User-facing text for an API failure in the current UI language
+ * (mer.error.* keys). A message already written in the UI language
+ * (frontend-raised errors) passes through; anything else falls back
+ * to the caller's text, or the translated generic error.
+ */
+export function userFacingErrorText(e: unknown, fallback?: string): string {
+  const key = userFacingErrorKey(e);
+  if (key) {
+    return i18n.isInitialized
+      ? i18n.t(key)
+      : key === "mer.error.network"
+        ? "Could not connect to the MER server."
+        : "Something went wrong, please try again.";
+  }
+  const message = (e as { message?: string } | null)?.message ?? "";
+  const english = i18n.language?.startsWith("en") ?? false;
+  // Frontend-raised messages pass through only in their own language:
+  // Vietnamese text in vi mode, non-Vietnamese text in en mode.
+  if (message && VIETNAMESE_TEXT.test(message) !== english) {
     return message;
   }
-  return fallback;
+  if (fallback) return fallback;
+  return i18n.isInitialized
+    ? i18n.t("mer.error.generic")
+    : "Something went wrong, please try again.";
 }
 
 export interface PageResult<T> {
@@ -179,7 +206,7 @@ merApi.interceptors.response.use(
       message:
         body?.message ||
         error.message ||
-        "Không kết nối được tới máy chủ MER.",
+        "Could not connect to the MER server.",
     };
     if (status === 401) {
       // Session expired or revoked — the route guard sends the user back

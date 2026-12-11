@@ -84,7 +84,7 @@ export class Up26BiService {
 		if (baseRevenue === 0 && baseCost === 0) {
 			throw new ApiError(
 				"FORECAST_NO_BASE",
-				"Ngân sách chưa có dòng doanh thu (5/7) hoặc chi phí (6/8) để dự báo",
+				"Budget has no revenue (5/7) or expense (6/8) lines to forecast",
 				400,
 			);
 		}
@@ -233,7 +233,7 @@ export class Up26BiService {
 				.map((unit) => ({
 					branchId: unit.branchId,
 					departmentId: unit.departmentId,
-					message: `Vượt ngân sách ${unit.variancePct}% (ngưỡng ${threshold}%)`,
+					message: `Over budget by ${unit.variancePct}% (threshold ${threshold}%)`,
 					variancePct: unit.variancePct,
 				})),
 			evaluatedAt: Date.now(),
@@ -253,7 +253,7 @@ export class Up26BiService {
 		let score = quality.coveragePct;
 		const reasons: string[] = [];
 		if (quality.coveragePct < 100) {
-			reasons.push(`Độ phủ nguồn dữ liệu ${quality.coveragePct}%`);
+			reasons.push(`Data source coverage ${quality.coveragePct}%`);
 		}
 		if (quality.reconciliation) {
 			const diffPct =
@@ -269,13 +269,13 @@ export class Up26BiService {
 			if (!quality.reconciliation.reconciled) {
 				score -= Math.min(40, Math.round(diffPct));
 				reasons.push(
-					`Chênh lệch đối soát ${quality.reconciliation.difference}đ (${round2(diffPct)}%)`,
+					`Reconciliation difference ${quality.reconciliation.difference}đ (${round2(diffPct)}%)`,
 				);
 			}
 		}
 		if (quality.freshnessMinutes > 60) {
 			score -= 10;
-			reasons.push(`Dữ liệu cũ ${quality.freshnessMinutes} phút`);
+			reasons.push(`Data is stale by ${quality.freshnessMinutes} minutes`);
 		}
 		score = Math.max(0, Math.min(100, Math.round(score)));
 
@@ -294,7 +294,7 @@ export class Up26BiService {
 				drilldown.push({
 					type: "journal-entry",
 					id: line.entryId,
-					detail: `${line.memo} · Nợ ${line.debit} / Có ${line.credit}`,
+					detail: `${line.memo} · Debit ${line.debit} / Credit ${line.credit}`,
 				});
 			}
 		}
@@ -324,7 +324,7 @@ export class Up26BiService {
 						drilldown.push({
 							type: "pos-order",
 							id: order.id,
-							detail: `Đơn ${order.total}đ · ${order.status}`,
+							detail: `Order ${order.total}đ · ${order.status}`,
 						});
 					}
 				}

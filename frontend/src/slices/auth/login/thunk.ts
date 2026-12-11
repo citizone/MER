@@ -1,3 +1,4 @@
+import i18n from "../../../components/Common/data/i18n";
 //Include Both Helper File with needed methods
 import { getFirebaseBackend } from "../../../helpers/firebase_helper";
 import {
@@ -19,7 +20,7 @@ import {
 const toErrorPayload = (error: any) => ({
   data:
     error?.message ||
-    (typeof error === "string" ? error : "Đăng nhập thất bại. Thử lại sau."),
+    (typeof error === "string" ? error : i18n.t("mer.auth.loginFailed")),
 });
 
 export const loginUser = (user: any, router: any) => async (dispatch: any) => {
@@ -77,7 +78,7 @@ export const verifyMfa =
       const mfa = loginState.mfa;
       if (!mfa) {
         dispatch(
-          apiError({ data: "Phiên xác thực đã hết hạn. Đăng nhập lại." })
+          apiError({ data: i18n.t("mer.auth.sessionExpired") })
         );
         return;
       }

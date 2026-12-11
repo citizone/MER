@@ -14,7 +14,7 @@ import type {
 } from "./reporting-alerts.service";
 
 /**
- * DATA-UP26 (P1): automatic digest (bản tin) over live metrics + open
+ * DATA-UP26 (P1): automatic digest over live metrics + open
  * alerts, grouped alerts turned into owned tasks with due dates, and
  * revenue root-cause analysis comparing two windows by warehouse,
  * payment method, SKU and salesperson. External digest delivery stays
@@ -107,11 +107,11 @@ export class Up26ReportingService {
 			channel,
 			recipients: input.recipients ?? [],
 			deliveryStatus: channel === "in-app" ? "in-app-ready" : "queued",
-			subject: `Bản tin MER ${windowDays} ngày: ${open.length} cảnh báo đang mở`,
+			subject: `Digest MER ${windowDays} days: ${open.length} open alerts`,
 			body: [
-				`Chỉ số ${windowDays} ngày gần nhất:`,
+				`Metrics for the last ${windowDays} last days:`,
 				...metricLines,
-				`Cảnh báo đang mở: ${open.length} (nghiêm trọng: ${critical.length})`,
+				`Open alerts: ${open.length} (critical: ${critical.length})`,
 			].join("\n"),
 			metrics: snapshots.map((snapshot) => ({
 				metric: snapshot.metric,
@@ -212,7 +212,7 @@ export class Up26ReportingService {
 		if (!task)
 			throw new ApiError(
 				"ALERT_TASK_NOT_FOUND",
-				"Không tìm thấy việc cảnh báo",
+				"Not found: alert task",
 				404,
 			);
 		task.status = "done";

@@ -196,7 +196,7 @@ const VerticalLayout = (props: any) => {
             {/* Main Header */}
             {item["isHeader"] ? (
               <li className="menu-title">
-                <span data-key="t-menu">{props.t(item.label)} </span>
+                <span data-key="t-menu">{item.label} </span>
               </li>
             ) : item.subItems ? (
               <li className="nav-item">
@@ -208,7 +208,7 @@ const VerticalLayout = (props: any) => {
                   aria-expanded={item.stateVariables}
                 >
                   <i className={item.icon}></i>
-                  <span data-key="t-apps">{props.t(item.label)}</span>
+                  <span data-key="t-apps">{item.label}</span>
                   {item.badgeName ? (
                     <span
                       className={"badge badge-pill bg-" + item.badgeColor}
@@ -234,7 +234,7 @@ const VerticalLayout = (props: any) => {
                                 href={subItem.link ? subItem.link : "/#"}
                                 className="nav-link"
                               >
-                                {props.t(subItem.label)}
+                                {subItem.label}
                                 {subItem.badgeName ? (
                                   <span
                                     className={
@@ -257,7 +257,7 @@ const VerticalLayout = (props: any) => {
                                 data-bs-toggle="collapse"
                                 aria-expanded={subItem.stateVariables}
                               >
-                                {props.t(subItem.label)}
+                                {subItem.label}
                                 {subItem.badgeName ? (
                                   <span
                                     className={
@@ -291,7 +291,7 @@ const VerticalLayout = (props: any) => {
                                                 }
                                                 className="nav-link"
                                               >
-                                                {props.t(childItem.label)}
+                                                {childItem.label}
                                               </Link>
                                             </li>
                                           ) : (
@@ -301,9 +301,11 @@ const VerticalLayout = (props: any) => {
                                                 className="nav-link"
                                                 onClick={childItem.click}
                                                 data-bs-toggle="collapse"
-                                                aria-expanded={childItem.stateVariables}
+                                                aria-expanded={
+                                                  childItem.stateVariables
+                                                }
                                               >
-                                                {props.t(childItem.label)}
+                                                {childItem.label}
                                               </Link>
                                               <Collapse
                                                 className="menu-dropdown"
@@ -329,9 +331,9 @@ const VerticalLayout = (props: any) => {
                                                           className="nav-link"
                                                           data-key="t-basic-action"
                                                         >
-                                                          {props.t(
+                                                          {
                                                             subChildItem.label
-                                                          )}{" "}
+                                                          }{" "}
                                                         </Link>
                                                       </li>
                                                     )
@@ -358,8 +360,7 @@ const VerticalLayout = (props: any) => {
                   className="nav-link menu-link"
                   href={item.link ? item.link : "/#"}
                 >
-                  <i className={item.icon}></i>{" "}
-                  <span>{props.t(item.label)}</span>
+                  <i className={item.icon}></i> <span>{item.label}</span>
                   {item.badgeName ? (
                     <span
                       className={"badge badge-pill bg-" + item.badgeColor}

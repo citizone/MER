@@ -8,6 +8,7 @@ import {
 	createCorrelationId,
 	paginate,
 	parsePageQuery,
+	matchesSearch,
 } from "@mer/backend-platform";
 import type { AuditStore, PaginatedResult } from "@mer/backend-platform";
 import { OutboxStore } from "@mer/backend-platform/src/events/outbox";
@@ -534,7 +535,6 @@ export class HrmPayrollService {
 			assertEnumValue(filter.status, "status", ["active", "terminated"]);
 		}
 		const query = parsePageQuery(pageInput ?? {});
-		const search = filter.search?.trim().toLowerCase();
 		const matched = this.store
 			.listEmployees(tenantId)
 			.filter((employee) => {
@@ -548,11 +548,15 @@ export class HrmPayrollService {
 					employee.status !== filter.status
 				)
 					return false;
-				if (search !== undefined && search.length > 0) {
-					const haystack =
-						`${employee.code} ${employee.fullName} ${employee.email ?? ""}`.toLowerCase();
-					if (!haystack.includes(search)) return false;
-				}
+				if (
+					!matchesSearch(
+						filter.search,
+						employee.code,
+						employee.fullName,
+						employee.email,
+					)
+				)
+					return false;
 				return true;
 			})
 			.sort((a, b) => b.createdAt - a.createdAt);

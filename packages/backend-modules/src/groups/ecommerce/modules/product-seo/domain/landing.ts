@@ -173,7 +173,7 @@ export interface BrandLanding {
 
 /** Default brand-page title; deliberately unlike any category title. */
 export function defaultBrandTitle(brand: string, storefront: string): string {
-	return `${brand} chính hãng | ${storefront}`;
+	return `${brand} genuine | ${storefront}`;
 }
 
 // ---------------------------------------------------------------
@@ -238,7 +238,7 @@ export function buildTradeInServiceJsonLd(input: {
 	const offers = input.priceRows.flatMap((row) =>
 		TRADE_IN_CONDITION_GRADES.map((grade) => ({
 			"@type": "Offer",
-			name: `${row.modelLine} — tình trạng ${grade}`,
+			name: `${row.modelLine} — condition ${grade}`,
 			price: tradeInBuyPrice(row.referencePrice, grade).toFixed(2),
 			priceCurrency: row.currency,
 			availability: "https://schema.org/InStock",

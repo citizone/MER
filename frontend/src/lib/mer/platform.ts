@@ -1,7 +1,7 @@
 import { merDelete, merGet, merPatch, merPost, merPut } from "./api";
 
 // ─────────────────────────────────────────────────────────────────────────────
-// MER Platform group (nhóm H) API surface: platform-core, site-builder,
+// MER Platform group (group H) API surface: platform-core, site-builder,
 // content-cms, website-packs, customization-engine, headless-api,
 // extension-sdk, site-operations, media-publishing, real-estate,
 // classifieds. Every call is org-scoped and talks to the real backend;
@@ -222,7 +222,7 @@ function dispatch<T>(
     if (matches) return endpoint.call(orgId, params, body, query) as Promise<T>;
   }
   throw new Error(
-    `Đường dẫn nền tảng chưa được khai báo: ${method} ${moduleSlug}${path}`
+    `Platform path is not declared: ${method} ${moduleSlug}${path}`
   );
 }
 
@@ -270,53 +270,57 @@ export async function platformDelete(
   await dispatch("DELETE", orgId, moduleSlug, path);
 }
 
-/** Vietnamese labels for the status values the platform modules emit. */
+/**
+ * Locale keys (mer.platform.* in en.json/vi.json) for the status values
+ * the platform modules emit. Callers render them through t(); unknown
+ * values pass through unchanged.
+ */
 export const PLATFORM_STATUS_LABELS: Record<string, string> = {
-  draft: "Bản nháp",
-  in_review: "Đang duyệt",
-  published: "Đã xuất bản",
-  archived: "Đã lưu trữ",
-  suspended: "Tạm ngưng",
-  live: "Đang hoạt động",
-  active: "Đang hoạt động",
-  inactive: "Ngưng hoạt động",
-  pending: "Chờ xử lý",
-  approved: "Đã duyệt",
-  rejected: "Bị từ chối",
-  hidden: "Đã ẩn",
-  expired: "Hết hạn",
-  assigned: "Đã phân công",
-  writing: "Đang viết",
-  editing: "Đang biên tập",
-  scheduled: "Đã hẹn giờ",
-  new: "Mới",
-  contacted: "Đã liên hệ",
-  qualified: "Đủ điều kiện",
-  converted: "Đã chuyển đổi",
-  lost: "Không thành công",
-  open: "Đang mở",
-  resolved: "Đã xử lý",
-  running: "Đang chạy",
-  completed: "Hoàn tất",
-  failed: "Thất bại",
-  conflict: "Xung đột",
-  upgraded: "Đã nâng cấp",
-  installed: "Đã cài đặt",
-  enabled: "Đang bật",
-  disabled: "Đang tắt",
-  core: "Lõi",
-  extended: "Mở rộng",
-  industry: "Ngành",
-  sale: "Bán",
-  rent: "Cho thuê",
-  breaking: "Tin nóng",
-  provisioning: "Đang cấp phát",
-  handover: "Bàn giao",
-  ready: "Sẵn sàng",
+  draft: "mer.platform.draft",
+  in_review: "mer.platform.inReview",
+  published: "mer.platform.published",
+  archived: "mer.platform.archived",
+  suspended: "mer.platform.suspend",
+  live: "mer.platform.active",
+  active: "mer.platform.active",
+  inactive: "mer.platform.inactive",
+  pending: "mer.platform.pending",
+  approved: "mer.platform.approved",
+  rejected: "mer.platform.rejected",
+  hidden: "mer.platform.hidden",
+  expired: "mer.platform.expires",
+  assigned: "mer.platform.assigned",
+  writing: "mer.platform.writing",
+  editing: "mer.platform.editing",
+  scheduled: "mer.platform.schedulede570",
+  new: "mer.platform.new",
+  contacted: "mer.platform.contacted",
+  qualified: "mer.platform.qualified",
+  converted: "mer.platform.converted",
+  lost: "mer.platform.unsuccessful",
+  open: "mer.platform.open",
+  resolved: "mer.platform.handled",
+  running: "mer.platform.running",
+  completed: "mer.platform.completed",
+  failed: "mer.platform.failed",
+  conflict: "mer.platform.conflict",
+  upgraded: "mer.platform.upgraded",
+  installed: "mer.platform.installed",
+  enabled: "mer.platform.enabled",
+  disabled: "mer.platform.disabled",
+  core: "mer.platform.core",
+  extended: "mer.platform.extended",
+  industry: "mer.platform.industry",
+  sale: "mer.platform.forSale",
+  rent: "mer.platform.forRent",
+  breaking: "mer.platform.breakingNews",
+  provisioning: "mer.platform.provisioning",
+  handover: "mer.platform.handover",
+  ready: "mer.platform.ready",
 };
 
 export function platformStatusLabel(value: unknown): string {
-  if (typeof value === "boolean") return value ? "Có" : "Không";
+  if (typeof value === "boolean") return value ? "mer.platform.yes" : "mer.platform.no";
   const text = String(value ?? "—");
   return PLATFORM_STATUS_LABELS[text] ?? text;
 }

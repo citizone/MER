@@ -8,7 +8,6 @@ const logoSm = "/images/mer-badge.svg";
 const logoDark = "/images/mer-logo-dark.svg";
 const logoLight = "/images/mer-logo-light.svg";
 
-
 //Import Components
 import VerticalLayout from "./VerticalLayouts";
 import TwoColumnLayout from "./TwoColumnLayout";
@@ -20,8 +19,10 @@ import {
 } from "reactstrap";
 import HorizontalLayout from "./HorizontalLayout";
 import { getStoredSession } from "@/lib/mer/api";
+import { useTranslation } from "react-i18next";
 
 const Sidebar = ({ layoutType }: any) => {
+  const { t } = useTranslation();
   // Real signed-in user from the stored MER session (no template demo
   // profile). Falls back to a neutral label before hydration.
   const [sessionUser, setSessionUser] = useState<{
@@ -37,7 +38,8 @@ const Sidebar = ({ layoutType }: any) => {
       });
     }
   }, []);
-  const userName = sessionUser?.displayName || sessionUser?.email || "Người dùng MER";
+  const userName =
+    sessionUser?.displayName || sessionUser?.email || t("mer.shell.merUser");
   const userInitial = userName.trim().charAt(0).toUpperCase() || "M";
 
   useEffect(() => {
@@ -125,30 +127,34 @@ const Sidebar = ({ layoutType }: any) => {
                 <span className="d-block fs-14 sidebar-user-name-sub-text">
                   <i className="ri ri-circle-fill fs-10 text-success align-baseline"></i>{" "}
                   <span className="align-middle">
-                    {sessionUser?.email || "Đang hoạt động"}
+                    {sessionUser?.email || t("mer.shell.active")}
                   </span>
                 </span>
               </span>
             </span>
           </DropdownToggle>
           <DropdownMenu className="dropdown-menu-end">
-            <h6 className="dropdown-header">Xin chào {userName}!</h6>
+            <h6 className="dropdown-header">
+              {t("mer.shell.greeting", { name: userName })}
+            </h6>
             <a className="dropdown-item" href="/dashboard">
               <i className="mdi mdi-view-dashboard-outline text-muted fs-16 align-middle me-1"></i>{" "}
-              <span className="align-middle">Tổng quan</span>
+              <span className="align-middle">{t("mer.shell.overview")}</span>
             </a>
             <a
               className="dropdown-item"
               href="/modules/user-accounts/user-accounts"
             >
               <i className="mdi mdi-account-circle text-muted fs-16 align-middle me-1"></i>{" "}
-              <span className="align-middle">Tài khoản người dùng</span>
+              <span className="align-middle">
+                {t("mer.shell.userAccounts")}
+              </span>
             </a>
             <div className="dropdown-divider"></div>
             <a className="dropdown-item" href="/login">
               <i className="mdi mdi-logout text-muted fs-16 align-middle me-1"></i>{" "}
               <span className="align-middle" data-key="t-logout">
-                Đăng xuất
+                {t("mer.shell.logout")}
               </span>
             </a>
           </DropdownMenu>

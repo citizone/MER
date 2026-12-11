@@ -981,13 +981,13 @@ export class StrategyOkrService {
 
 	// ── STR-UP26-P1 ────────────────────────────────────────────────────
 
-	/** OKR tự cập nhật từ KPI thật: khớp metricKey, ghi check-in có nguồn. */
+	/** OKR auto-update from real KPIs: match metricKey, record sourced check-ins. */
 	syncKeyResultsFromKpis(tenantId: string,
 		input: { metrics: { metricKey: string; value: number }[]; confidence?: number },
 		options: CallOptions = {}) {
 		const tenant = normalizeTenant(tenantId);
 		if (!Array.isArray(input?.metrics) || input.metrics.length === 0)
-			throw new ApiError("VALIDATION_FAILED", "metrics phải là mảng không rỗng", 400);
+			throw new ApiError("VALIDATION_FAILED", "metrics must be a non-empty array", 400);
 		const confidence = input.confidence === undefined ? 0.8
 			: assertValidNumber(input.confidence, "confidence", { min: 0, max: 1 });
 		const updated = []; const unmatched: string[] = [];
@@ -998,7 +998,7 @@ export class StrategyOkrService {
 			if (!krs.length) { unmatched.push(key); continue; }
 			for (const kr of krs) {
 				const checkIn = this.recordCheckIn(tenant, kr.id,
-					{ value, confidence, note: `Tự cập nhật từ KPI ${key}` }, options);
+					{ value, confidence, note: `Auto-updated from KPI ${key}` }, options);
 				updated.push({ keyResultId: kr.id, metricKey: key, value,
 					progress: keyResultProgress({ ...kr, currentValue: value }), checkInId: checkIn.id });
 			}
@@ -1006,7 +1006,7 @@ export class StrategyOkrService {
 		return { syncedAt: Date.now(), updated, unmatched };
 	}
 
-	/** Mô phỏng kịch bản doanh thu/chi phí theo % thay đổi, không ghi dữ liệu. */
+	/** Simulate revenue/expense scenarios by % change without writing data. */
 	simulateScenario(_tenantId: string, input: {
 		baseRevenue: number; baseCost: number;
 		scenarios: { name: string; revenueChangePct: number; costChangePct: number }[];
@@ -1014,7 +1014,7 @@ export class StrategyOkrService {
 		const baseRevenue = assertValidNumber(input?.baseRevenue, "baseRevenue", { min: 0 });
 		const baseCost = assertValidNumber(input?.baseCost, "baseCost", { min: 0 });
 		if (!Array.isArray(input.scenarios) || !input.scenarios.length)
-			throw new ApiError("VALIDATION_FAILED", "scenarios phải là mảng không rỗng", 400);
+			throw new ApiError("VALIDATION_FAILED", "scenarios must be a non-empty array", 400);
 		const round = (n: number) => Math.round(n);
 		const scenarios = input.scenarios.map((sc) => {
 			const revenue = round(baseRevenue * (1 + assertValidNumber(sc?.revenueChangePct, "revenueChangePct", { min: -100 }) / 100));
@@ -1028,7 +1028,7 @@ export class StrategyOkrService {
 			scenarios: scenarios.sort((a, b) => b.profit - a.profit) };
 	}
 
-	/** Theo dõi quyết định tới lần kiểm chứng: trạng thái + giá trị KR hiện tại vs snapshot. */
+	/** Track decisions to verification: status + current KR value vs snapshot. */
 	decisionVerificationBoard(tenantId: string, input: { cycleId?: string } = {}) {
 		const tenant = normalizeTenant(tenantId);
 		const rows = this.store.listDecisions(tenant)

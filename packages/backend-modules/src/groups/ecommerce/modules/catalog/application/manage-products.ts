@@ -4,6 +4,7 @@ import {
 	assertNonEmptyString,
 	paginate,
 	parsePageQuery,
+	matchesSearch,
 } from "@mer/backend-platform"
 import type { PaginatedResult } from "@mer/backend-platform"
 import {
@@ -1052,14 +1053,7 @@ export class ManageProducts {
 		query: FacetedSearchQuery,
 		except?: string,
 	): boolean {
-		if (query.q !== undefined) {
-			const needle = query.q.toLowerCase()
-			if (
-				!item.name.toLowerCase().includes(needle) &&
-				!item.sku.toLowerCase().includes(needle)
-			)
-				return false
-		}
+		if (!matchesSearch(query.q, item.name, item.sku)) return false
 		if (
 			except !== "category" &&
 			query.categoryIds !== undefined &&

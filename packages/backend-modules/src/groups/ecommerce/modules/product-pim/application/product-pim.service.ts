@@ -1138,7 +1138,7 @@ export class ProductPimService {
 	 * PIM-05: creates a publish batch. Items may carry channel
 	 * profile overrides, upserted first (bulk import), and every
 	 * item is validated at creation — the stored preview. Items
-	 * with errors start as "failed" (the lỗi the operator must fix),
+	 * with errors start as "failed" (the error the operator must fix),
 	 * valid items as "pending".
 	 */
 	createPublishBatch(
@@ -1314,7 +1314,7 @@ export class ProductPimService {
 			validator.add(
 				"channels",
 				"REQUIRED",
-				"channels phải có ít nhất một kênh",
+				"channels must have at least one channel",
 			);
 		}
 		const channels = (input?.channels ?? []).map((entry, index) => {
@@ -1361,7 +1361,7 @@ export class ProductPimService {
 			validator.add(
 				"channels",
 				"DUPLICATE",
-				"channels không được trùng kênh",
+				"channels must not contain duplicates channel",
 			);
 		}
 		validator.throwIfInvalid();
@@ -1406,11 +1406,11 @@ export class ProductPimService {
 			const warnings: string[] = [];
 			if (!productName)
 				warnings.push(
-					"Thiếu productName từ catalog; tiêu đề được ghép từ mô tả/thuộc tính gốc",
+					"Missing productName from catalog; the title is composed from the original description/attributes",
 				);
 			if (!profile.shortDescription && !profile.longDescription)
 				warnings.push(
-					"Hồ sơ gốc chưa có mô tả; nội dung chỉ dựa trên thuộc tính",
+					"Source profile has no description; content is based on attributes only",
 				);
 			const maxTitle = entry.maxTitleLength ?? 120;
 			const maxShort = entry.maxShortDescriptionLength ?? 500;
@@ -1442,9 +1442,9 @@ export class ProductPimService {
 			else if (profile.shortDescription?.trim())
 				longParts.push(profile.shortDescription.trim());
 			if (specLines.length > 0)
-				longParts.push(`Thông số:\n${specLines.join("\n")}`);
+				longParts.push(`Specifications:\n${specLines.join("\n")}`);
 			if (keywords.length > 0 && entry.tone !== "social")
-				longParts.push(`Từ khóa: ${keywords.join(", ")}`);
+				longParts.push(`Keywords: ${keywords.join(", ")}`);
 			const longDescription = longParts.join("\n\n");
 
 			const generated = { title, shortDescription, longDescription };
@@ -1550,16 +1550,16 @@ export class ProductPimService {
 		const shortLen = profile.shortDescription?.trim().length ?? 0;
 		add(
 			"shortDescription",
-			"Mô tả ngắn",
+			"Short description",
 			15,
 			shortLen >= 80 ? 15 : shortLen >= 30 ? 10 : shortLen > 0 ? 5 : 0,
-			`Mô tả ngắn dài ${shortLen} ký tự`,
-			"Viết mô tả ngắn ít nhất 80 ký tự nêu lợi ích chính",
+			`Short description is ${shortLen} character`,
+			"Write a short description of at least 80 characters stating the main benefit",
 		);
 		const longLen = profile.longDescription?.trim().length ?? 0;
 		add(
 			"longDescription",
-			"Mô tả dài",
+			"Long description",
 			20,
 			longLen >= 300
 				? 20
@@ -1570,8 +1570,8 @@ export class ProductPimService {
 						: longLen > 0
 							? 4
 							: 0,
-			`Mô tả dài ${longLen} ký tự`,
-			"Bổ sung mô tả dài ít nhất 300 ký tự (công dụng, cách dùng, bảo hành)",
+			`Long description ${longLen} character`,
+			"Add a long description of at least 300 characters (uses, usage, warranty)",
 		);
 		const mediaCount = profile.media.length;
 		const altRatio =
@@ -1581,7 +1581,7 @@ export class ProductPimService {
 					mediaCount;
 		add(
 			"media",
-			"Hình ảnh/media",
+			"Images/media",
 			20,
 			(mediaCount >= 3
 				? 14
@@ -1591,8 +1591,8 @@ export class ProductPimService {
 						? 7
 						: 0) +
 				altRatio * 6,
-			`${mediaCount} media, ${Math.round(altRatio * 100)}% có alt text`,
-			"Thêm tối thiểu 3 ảnh và alt text cho từng ảnh",
+			`${mediaCount} media, ${Math.round(altRatio * 100)}% have alt text`,
+			"Add at least 3 images and alt text for each image",
 		);
 		const filled = (key: string) => {
 			const value = profile.attributes[key];
@@ -1614,31 +1614,31 @@ export class ProductPimService {
 					: optional.filter((d) => filled(d.key)).length /
 						optional.length;
 			attributeEarned = requiredRatio * 18 + optionalRatio * 7;
-			attributeMessage = `Thuộc tính bắt buộc ${required.filter((d) => filled(d.key)).length}/${required.length}, tùy chọn ${optional.filter((d) => filled(d.key)).length}/${optional.length}`;
+			attributeMessage = `Required attributes ${required.filter((d) => filled(d.key)).length}/${required.length}, optional ${optional.filter((d) => filled(d.key)).length}/${optional.length}`;
 		} else {
 			const count = Object.keys(profile.attributes).filter(filled).length;
 			attributeEarned = count >= 3 ? 25 : count >= 1 ? 15 : 0;
-			attributeMessage = `Chưa gắn bộ thuộc tính; đang có ${count} thuộc tính tự do`;
+			attributeMessage = `No attribute set attached yet; currently ${count} free attributes`;
 		}
 		add(
 			"attributes",
-			"Thuộc tính",
+			"Attribute",
 			25,
 			attributeEarned,
 			attributeMessage,
-			"Điền đủ thuộc tính bắt buộc của bộ thuộc tính danh mục",
+			"Fill in all required attributes of the category attribute set",
 		);
 		add(
 			"approval",
-			"Phê duyệt",
+			"Approval",
 			10,
 			profile.status === "approved"
 				? 10
 				: profile.status === "in-review"
 					? 5
 					: 0,
-			`Trạng thái hồ sơ: ${profile.status}`,
-			"Gửi duyệt và phê duyệt hồ sơ trước khi xuất bản",
+			`Profile status: ${profile.status}`,
+			"Submit and approve the profile before publishing",
 		);
 		const mappings = this.store
 			.listSkuMappings(tenantId)
@@ -1657,13 +1657,13 @@ export class ProductPimService {
 						.length / channels.length;
 		add(
 			"channelSku",
-			"Định danh SKU kênh",
+			"Channel SKU identity",
 			10,
 			mappedRatio * 10,
 			channels.length === 0
-				? `${mappings.length} ánh xạ SKU kênh`
-				: `Đã ánh xạ ${channels.filter((c) => mappings.some((m) => m.channel === c)).length}/${channels.length} kênh yêu cầu`,
-			"Gán channel SKU cho từng kênh trước khi xuất bản",
+				? `${mappings.length} channel SKU mappings`
+				: `Mapped ${channels.filter((c) => mappings.some((m) => m.channel === c)).length}/${channels.length} required channels`,
+			"Assign a channel SKU for each channel before publishing",
 		);
 
 		const score = Math.round(checks.reduce((sum, c) => sum + c.earned, 0));
@@ -1806,13 +1806,13 @@ export class ProductPimService {
 			validator.add(
 				"components",
 				"TOO_FEW_COMPONENTS",
-				"Combo phải có ít nhất 2 dòng thành phần",
+				"Combo must have at least 2 component lines",
 			);
 		if ((kind as ProductVariantKind) === "variant" && components.length > 0)
 			validator.add(
 				"components",
 				"NOT_ALLOWED",
-				"Biến thể thường không có thành phần; dùng kind=combo",
+				"A regular variant does not have component; use kind=combo",
 			);
 		const componentSkus = new Set<string>();
 		components.forEach((component, index) => {
@@ -1832,13 +1832,13 @@ export class ProductPimService {
 					validator.add(
 						`components[${index}].sku`,
 						"SELF_COMPONENT",
-						"Combo không thể chứa chính nó",
+						"Combo cannot contain itself",
 					);
 				if (componentSkus.has(componentSku))
 					validator.add(
 						`components[${index}].sku`,
 						"DUPLICATE",
-						`Thành phần ${componentSku} bị trùng`,
+						`Component ${componentSku} is duplicated`,
 					);
 				componentSkus.add(componentSku);
 			});
@@ -1864,13 +1864,13 @@ export class ProductPimService {
 					validator.add(
 						`unitConversions[${index}].factorToBase`,
 						"BASE_UNIT_FACTOR",
-						"Đơn vị gốc phải có hệ số quy đổi bằng 1",
+						"The base unit must have a conversion factor of 1",
 					);
 				if (units.has(key))
 					validator.add(
 						`unitConversions[${index}].unit`,
 						"DUPLICATE",
-						`Đơn vị ${unit} bị trùng`,
+						`Unit ${unit} is duplicated`,
 					);
 				units.add(key);
 			});
@@ -2139,14 +2139,14 @@ export class ProductPimService {
 		if (channels.length === 0)
 			throw new ApiError(
 				"VALIDATION_FAILED",
-				"channels phải có ít nhất một kênh",
+				"channels must have at least one channel",
 				400,
 				{
 					fields: [
 						{
 							field: "channels",
 							code: "REQUIRED",
-							message: "channels phải có ít nhất một kênh",
+							message: "channels must have at least one channel",
 						},
 					],
 				},

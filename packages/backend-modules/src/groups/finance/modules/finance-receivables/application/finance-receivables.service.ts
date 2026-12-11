@@ -810,7 +810,7 @@ export class FinanceReceivablesService {
 	/** Open-balance aging over both subledgers at a point in time. */
 	getAging(tenantId: string, input: { asOf?: number } = {}): AgingReport {
 		if (input.asOf !== undefined && !Number.isFinite(input.asOf)) {
-			throw new ApiError("INVALID_AS_OF", "asOf phải là số hợp lệ", 400);
+			throw new ApiError("INVALID_AS_OF", "asOf must be a valid number", 400);
 		}
 		const asOf = input.asOf ?? Date.now();
 		const empty = (): Record<AgingBucket, number> & { total: number } => ({
@@ -1254,14 +1254,14 @@ export class FinanceReceivablesService {
 			if (!line || typeof line !== "object" || Array.isArray(line)) {
 				throw new ApiError(
 					"INVALID_STATEMENT_LINE",
-					"Mỗi dòng sao kê phải là một đối tượng hợp lệ",
+					"Each statement line must be a valid object",
 					400,
 				);
 			}
 			if (!Number.isFinite(line.date)) {
 				throw new ApiError(
 					"INVALID_STATEMENT_LINE",
-					"Ngày dòng sao kê phải là số hợp lệ",
+					"Statement line date must be a valid number",
 					400,
 				);
 			}

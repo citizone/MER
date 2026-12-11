@@ -1,4 +1,4 @@
-import { paginate, parsePageQuery } from "@mer/backend-platform"
+import { matchesSearch, paginate, parsePageQuery } from "@mer/backend-platform"
 import type { PaginatedResult } from "@mer/backend-platform"
 import type { ProductRecord, ProductVariant } from "../../domain/product"
 import type {
@@ -53,7 +53,6 @@ export class InMemoryProductRepository implements ProductRepository {
 		pageInput?: { page?: unknown; pageSize?: unknown },
 	): Promise<PaginatedResult<ProductRecord>> {
 		const query = parsePageQuery(pageInput ?? {})
-		const search = filter.search?.toLowerCase()
 		const matched = [...this.byId.values()]
 			.filter((record) => record.tenantId === tenantId)
 			.filter(
@@ -61,11 +60,8 @@ export class InMemoryProductRepository implements ProductRepository {
 					filter.status === undefined ||
 					record.status === filter.status,
 			)
-			.filter(
-				(record) =>
-					search === undefined ||
-					record.sku.toLowerCase().includes(search) ||
-					record.name.toLowerCase().includes(search),
+			.filter((record) =>
+				matchesSearch(filter.search, record.sku, record.name),
 			)
 			.sort((a, b) => (b.createdAt ?? 0) - (a.createdAt ?? 0))
 		const start = (query.page - 1) * query.pageSize

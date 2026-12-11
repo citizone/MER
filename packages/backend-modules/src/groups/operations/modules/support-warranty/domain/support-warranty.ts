@@ -166,14 +166,14 @@ export interface WarrantyLookup {
 	claims: WarrantyClaim[];
 }
 
-/** Khảo sát hài lòng sau xử lý bảo hành (SUP-UP26-P1). */
+/** Satisfaction survey after warranty handling (SUP-UP26-P1). */
 export interface SatisfactionSurvey {
 	id: string;
 	tenantId: string;
 	claimId: string;
 	customerId?: string;
 	status: "pending" | "submitted";
-	/** Điểm 1..5 khi khách đã trả lời. */
+	/** Score 1..5 once the customer has answered. */
 	score?: number;
 	comment?: string;
 	createdAt: number;

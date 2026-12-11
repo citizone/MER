@@ -123,7 +123,7 @@ export class DocumentsUp26Service {
 		if (!Array.isArray(input?.documentIds) || input.documentIds.length === 0)
 			throw new ApiError(
 				"SIGNING_DOCUMENTS_REQUIRED",
-				"Cần ít nhất một chứng từ để ký hàng loạt",
+				"Required: at least one document for batch signing",
 				400,
 			);
 		const items = input.documentIds.map((raw) => {
@@ -132,7 +132,7 @@ export class DocumentsUp26Service {
 			if (document.status !== "approved")
 				throw new ApiError(
 					"DOCUMENT_NOT_APPROVED",
-					`Chứng từ ${document.title} chưa được duyệt, không thể ký số`,
+					`Document ${document.title} has not been approved and cannot be signed`,
 					409,
 					{ documentId },
 				);
@@ -186,19 +186,19 @@ export class DocumentsUp26Service {
 		if (!batch)
 			throw new ApiError(
 				"SIGNING_BATCH_NOT_FOUND",
-				"Không tìm thấy lô ký số",
+				"Not found: signing batch",
 				404,
 			);
 		if (batch.status !== "awaiting-provider")
 			throw new ApiError(
 				"SIGNING_BATCH_FINISHED",
-				"Lô ký số đã kết thúc",
+				"The signing batch has ended",
 				409,
 			);
 		if (input?.results !== undefined && !Array.isArray(input.results)) {
 			throw new ApiError(
 				"SIGNING_RESULTS_INVALID",
-				"Kết quả ký số phải là một danh sách",
+				"Signing results must be a list",
 				400,
 			);
 		}
@@ -254,13 +254,13 @@ export class DocumentsUp26Service {
 		if (!job)
 			throw new ApiError(
 				"OCR_JOB_NOT_FOUND",
-				"Không tìm thấy yêu cầu OCR",
+				"Not found: OCR request",
 				404,
 			);
 		if (job.status !== "awaiting-provider")
 			throw new ApiError(
 				"OCR_JOB_FINISHED",
-				"Yêu cầu OCR đã kết thúc",
+				"The OCR request has ended",
 				409,
 			);
 		job.status = input?.failed ? "failed" : "completed";

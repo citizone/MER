@@ -1333,7 +1333,7 @@ export class PerformanceService {
 			) {
 				outstandingReasons.push({
 					code: "outstanding-score",
-					message: `Điểm đánh giá gần nhất ${latest.finalScore} đạt ngưỡng xuất sắc ${this.thresholds.outstanding}`,
+					message: `Latest review score ${latest.finalScore} reaches the outstanding threshold ${this.thresholds.outstanding}`,
 					metrics: {
 						latestFinalScore: latest.finalScore,
 						threshold: this.thresholds.outstanding,
@@ -1347,7 +1347,7 @@ export class PerformanceService {
 			) {
 				outstandingReasons.push({
 					code: "strong-improvement",
-					message: `Điểm tăng ${trend} so với kỳ trước, lên ${latest.finalScore}`,
+					message: `Score increased by ${trend} versus the previous period, to ${latest.finalScore}`,
 					metrics: {
 						latestFinalScore: latest.finalScore,
 						scoreTrend: trend,
@@ -1369,7 +1369,7 @@ export class PerformanceService {
 			if (trend !== null && trend <= -15) {
 				riskReasons.push({
 					code: "score-drop",
-					message: `Điểm giảm ${Math.abs(trend)} so với kỳ trước (${previous?.finalScore} → ${latest?.finalScore})`,
+					message: `Score decreased by ${Math.abs(trend)} versus the previous period (${previous?.finalScore} → ${latest?.finalScore})`,
 					metrics: {
 						latestFinalScore: latest?.finalScore ?? 0,
 						previousFinalScore: previous?.finalScore ?? 0,
@@ -1384,8 +1384,8 @@ export class PerformanceService {
 						? "repeated-needs-improvement"
 						: "needs-improvement",
 					message: repeated
-						? "Hai kỳ liên tiếp xếp loại cần cải thiện"
-						: "Kỳ gần nhất xếp loại cần cải thiện",
+						? "Two consecutive periods rated as needing improvement"
+						: "The latest period is rated as needing improvement",
 					metrics: { latestFinalScore: latest.finalScore ?? 0 },
 				});
 			}
@@ -1407,7 +1407,7 @@ export class PerformanceService {
 				) {
 					riskReasons.push({
 						code: "sales-drop",
-						message: `Doanh số ${salesPeriod} giảm mạnh so với ${previousPeriod(salesPeriod)} (${prior.grossSales} → ${current.grossSales} VND)`,
+						message: `Sales in ${salesPeriod} dropped sharply versus ${previousPeriod(salesPeriod)} (${prior.grossSales} → ${current.grossSales} VND)`,
 						metrics: {
 							grossSalesCurrent: current.grossSales,
 							grossSalesPrevious: prior.grossSales,
@@ -1423,7 +1423,7 @@ export class PerformanceService {
 			if (quick[0] && quick[0].score < 50) {
 				riskReasons.push({
 					code: "low-quick-assessment",
-					message: `Đánh giá nhẹ gần nhất chỉ ${quick[0].score}/100`,
+					message: `Latest quick review is only ${quick[0].score}/100`,
 					metrics: { latestQuickScore: quick[0].score },
 				});
 			} else if (
@@ -1433,7 +1433,7 @@ export class PerformanceService {
 			) {
 				riskReasons.push({
 					code: "quick-assessment-drop",
-					message: `Đánh giá nhẹ giảm ${quick[1].score - quick[0].score} điểm (${quick[1].score} → ${quick[0].score})`,
+					message: `Quick review decreased by ${quick[1].score - quick[0].score} points (${quick[1].score} → ${quick[0].score})`,
 					metrics: {
 						latestQuickScore: quick[0].score,
 						previousQuickScore: quick[1].score,
@@ -1558,7 +1558,7 @@ export class PerformanceService {
 			validator.add(
 				"actions",
 				"REQUIRED",
-				"actions phải có ít nhất một hành động cải thiện",
+				"actions must have at least one improvement action",
 			);
 		}
 		const actions: ImprovementPlan["actions"] = [];

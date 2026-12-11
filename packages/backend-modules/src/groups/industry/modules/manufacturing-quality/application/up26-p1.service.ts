@@ -50,7 +50,7 @@ export class ManufacturingUp26Service {
 		if (!bySku.has(productSku))
 			throw new ApiError(
 				"BOM_NOT_FOUND",
-				`Chưa có định mức đang hoạt động cho ${productSku}`,
+				`No active norm for ${productSku}`,
 				404,
 			);
 		const requirements = new Map<
@@ -71,7 +71,7 @@ export class ManufacturingUp26Service {
 			if (path.includes(sku))
 				throw new ApiError(
 					"BOM_CYCLE",
-					`Định mức vòng lặp: ${[...path, sku].join(" → ")}`,
+					`Circular norm: ${[...path, sku].join(" → ")}`,
 					400,
 				);
 			const bom = bySku.get(sku);
@@ -164,7 +164,7 @@ export class ManufacturingUp26Service {
 		if (Number.isNaN(start.getTime()))
 			throw new ApiError(
 				"PLAN_START_INVALID",
-				"startDate phải theo dạng YYYY-MM-DD",
+				"startDate must be in the form YYYY-MM-DD",
 				400,
 			);
 		let dayOffset = 0;
@@ -223,7 +223,7 @@ export class ManufacturingUp26Service {
 		if (!Array.isArray(input.materials) || input.materials.length === 0)
 			throw new ApiError(
 				"LOT_MATERIALS_REQUIRED",
-				"Cần khai nguyên liệu theo lô cho thành phẩm",
+				"Required: declare lot-based materials for the finished product",
 				400,
 			);
 		if (input.productionOrderId)
@@ -259,7 +259,7 @@ export class ManufacturingUp26Service {
 		if (!trace)
 			throw new ApiError(
 				"LOT_NOT_FOUND",
-				"Không tìm thấy lô thành phẩm",
+				"Not found: finished product lot",
 				404,
 			);
 		return trace;

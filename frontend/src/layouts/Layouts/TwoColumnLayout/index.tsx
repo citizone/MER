@@ -215,7 +215,7 @@ const TwoColumnLayout = (props: any) => {
                                         }
                                         className="nav-link"
                                       >
-                                        {props.t(subItem.label)}
+                                        {subItem.label}
                                         {subItem.badgeName ? (
                                           <span
                                             className={
@@ -239,7 +239,7 @@ const TwoColumnLayout = (props: any) => {
                                         aria-expanded={subItem.stateVariables}
                                       >
                                         {" "}
-                                        {props.t(subItem.label)}
+                                        {subItem.label}
                                         {subItem.badgeName ? (
                                           <span
                                             className={
@@ -269,7 +269,7 @@ const TwoColumnLayout = (props: any) => {
                                                         href={childItem.link ? childItem.link : "/#"}
                                                         className="nav-link"
                                                       >
-                                                        {props.t(childItem.label)}
+                                                        {childItem.label}
                                                       </Link>
                                                     </li>
                                                   ) : (
@@ -280,7 +280,7 @@ const TwoColumnLayout = (props: any) => {
                                                         data-bs-toggle="collapse"
                                                         aria-expanded={childItem.stateVariables}
                                                         className="nav-link" >
-                                                        {props.t(childItem.label)}
+                                                        {childItem.label}
                                                       </Link>
                                                       <Collapse className="menu-dropdown" isOpen={childItem.stateVariables} id={childItem.id}>
                                                         <ul className="nav nav-sm flex-column">
@@ -291,7 +291,7 @@ const TwoColumnLayout = (props: any) => {
                                                                 <Link
                                                                   href={childItem.link ? childItem.link : "/#"}
                                                                   className="nav-link">
-                                                                  {props.t(childItem.label)}
+                                                                  {childItem.label}
                                                                 </Link>
                                                               </li>
                                                             ))
