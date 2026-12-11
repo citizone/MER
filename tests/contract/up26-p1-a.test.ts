@@ -661,7 +661,14 @@ test("DATA-UP26 digest, alert task assignment, revenue root cause", () => {
 		recipients: ["boss@mer.vn"],
 	});
 	assert.equal(digest.deliveryStatus, "queued");
-	assert.ok(digest.body.includes("sales.total"));
+	// Digest lines carry the metric label key, never the raw metric.
+	assert.ok(!digest.body.includes("sales.total"));
+	assert.ok(digest.body.includes("Revenue"));
+	assert.ok(
+		digest.bodyLines.some(
+			(line) => line.params.v0 === "mer.dashboard.metric.sales.total",
+		),
+	);
 	assert.equal(up26.listDigests(T).length, 1);
 	assert.equal(
 		up26.runDigest(T, { windowDays: 1 }).deliveryStatus,

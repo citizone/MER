@@ -19,6 +19,15 @@ import { useTranslation } from "react-i18next";
 import type { ModuleMenu, ModuleSubmenu } from "@/config/module-menus";
 import { merGet } from "@/lib/mer/api";
 import { getDefaultOrgId } from "@/lib/mer/auth";
+import {
+  enumLabel,
+  fieldLabel,
+  localizeRecordText,
+  localizeSystemName,
+  normalizeLegacySystemText,
+  type SystemNamedRecord,
+  type TranslateFn,
+} from "@/lib/mer/systemLabels";
 
 // ─────────────────────────────────────────────────────────────────────────────
 // Generic real-data screen for declared submenus whose dedicated view has
@@ -28,14 +37,6 @@ import { getDefaultOrgId } from "@/lib/mer/auth";
 // calls it with the signed-in org and renders the real rows. API details
 // are never shown in the admin UI (Swagger is the dev surface).
 // ─────────────────────────────────────────────────────────────────────────────
-
-const METHOD_COLORS: Record<string, string> = {
-  GET: "success",
-  POST: "primary",
-  PUT: "warning",
-  PATCH: "warning",
-  DELETE: "danger",
-};
 
 /** First GET endpoint callable with only the org id substituted. */
 function readableEndpoint(submenu: ModuleSubmenu) {
@@ -48,17 +49,107 @@ function readableEndpoint(submenu: ModuleSubmenu) {
   );
 }
 
-function cellText(value: unknown): string {
-  if (value === null || value === undefined) return "—";
+/** Columns that are technical identifiers, never business data. */
+const HIDDEN_COLUMNS: ReadonlySet<string> = new Set([
+  "id",
+  "tenantId",
+  "orgId",
+  "organisationId",
+  "organizationId",
+  "createdBy",
+  "updatedBy",
+  "correlationId",
+  "hash",
+  "prevHash",
+  "deeplink",
+  "apiBase",
+]);
+
+const isHiddenColumn = (column: string): boolean =>
+  HIDDEN_COLUMNS.has(column) ||
+  /(Id|ID|Key|Params|Uuid|UUID)$/.test(column);
+
+const ENUM_COLUMNS: ReadonlySet<string> = new Set([
+  "status",
+  "type",
+  "kind",
+  "category",
+  "channel",
+  "source",
+  "severity",
+  "metric",
+  "role",
+  "tier",
+  "scope",
+  "mode",
+  "state",
+  "frequency",
+  "environment",
+  "direction",
+  "basis",
+]);
+
+const UUID_PATTERN =
+  /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+function cellText(
+  t: TranslateFn,
+  column: string,
+  value: unknown,
+  row?: Record<string, unknown>
+): string {
+  // System-composed text (message/title/detail/… with a sibling
+  // <field>Key on the same row) renders through its locale template,
+  // including enum sibling keys ({{field}}, {{status}}, …).
+  if (row && typeof value === "string" && typeof row[`${column}Key`] === "string") {
+    return localizeRecordText(t, row, column);
+  }
+  if (value === null || value === undefined || value === "") return "—";
   if (typeof value === "boolean")
-    return i18n.t(value ? "mer.common.yes" : "mer.common.no");
-  if (typeof value === "number")
+    return t(value ? "mer.common.yes" : "mer.common.no");
+  if (typeof value === "number") {
+    if (column.endsWith("At") && value > 1_000_000_000_000)
+      return new Date(value).toLocaleString(
+        i18n.language?.startsWith("en") ? "en-US" : "vi-VN",
+        { hour12: false }
+      );
     return value.toLocaleString(
       i18n.language?.startsWith("en") ? "en-US" : "vi-VN"
     );
-  if (typeof value === "string") return value;
-  const json = JSON.stringify(value);
-  return json.length > 120 ? `${json.slice(0, 117)}…` : json;
+  }
+  if (typeof value === "string") {
+    if (UUID_PATTERN.test(value)) return "—";
+    if (ENUM_COLUMNS.has(column)) return enumLabel(t, value);
+    return normalizeLegacySystemText(t, value);
+  }
+  if (Array.isArray(value)) {
+    if (value.length === 0) return "—";
+    return value
+      .map(item =>
+        item && typeof item === "object" && !Array.isArray(item)
+          ? // Blocker/check items ({ text, key, params } or
+            // { label, labelKey, detail, detailKey, … }) render
+            // localised instead of verbatim.
+            localizeRecordText(t, item as Record<string, unknown>, "text") ||
+            localizeRecordText(t, item as Record<string, unknown>, "label") ||
+            localizeRecordText(t, item as Record<string, unknown>, "message") ||
+            localizeRecordText(t, item as Record<string, unknown>, "title") ||
+            cellText(t, column, item)
+          : cellText(t, column, item)
+      )
+      .filter(item => item !== "—")
+      .join(", ") || "—";
+  }
+  if (typeof value === "object") {
+    const named = localizeSystemName(t, value as SystemNamedRecord);
+    if (named) return named;
+    const record = value as Record<string, unknown>;
+    const code = record.code ?? record.sku ?? record.number;
+    return typeof code === "string" && !UUID_PATTERN.test(code)
+      ? code
+      : "—";
+  }
+  return "—";
 }
 
 function rowsOf(data: unknown): Record<string, unknown>[] | null {
@@ -112,7 +203,9 @@ export default function GenericSectionView({
   }, [load]);
 
   const columns = rows
-    ? Array.from(new Set(rows.flatMap(row => Object.keys(row)))).slice(0, 6)
+    ? Array.from(new Set(rows.flatMap(row => Object.keys(row))))
+        .filter(column => !isHiddenColumn(column))
+        .slice(0, 6)
     : [];
 
   return (
@@ -144,7 +237,7 @@ export default function GenericSectionView({
                         <thead>
                           <tr>
                             {columns.map(column => (
-                              <th key={column}>{column}</th>
+                              <th key={column}>{fieldLabel(t, column)}</th>
                             ))}
                           </tr>
                         </thead>
@@ -153,7 +246,7 @@ export default function GenericSectionView({
                             <tr key={i}>
                               {columns.map(column => (
                                 <td key={column} className="fs-13">
-                                  {cellText(row[column])}
+                                  {cellText(t, column, row[column], row)}
                                 </td>
                               ))}
                             </tr>

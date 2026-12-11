@@ -3520,7 +3520,7 @@ export async function seedExtendedModules(
 				cms.createEntry(org, {
 					typeCode: "seed-ext-bai-viet",
 					slug,
-					title: `Bài viết seed ${target}`,
+					title: `Bài viết mẫu — ${{ draft: "bản nháp", in_review: "đang duyệt", published: "đã xuất bản", archived: "đã lưu trữ" }[target]}`,
 					locale: "vi-VN",
 					fields: {
 						"tom-tat": "Tóm tắt bài viết seed mở rộng",
@@ -3919,7 +3919,7 @@ export async function seedExtendedModules(
 				realEstate.createLead(org, {
 					listingId: approvedListingId,
 					propertyCode: "seed-ext-can-ho-01",
-					name: `Khách quan tâm seed ${target}`,
+					name: `Khách quan tâm mẫu — ${{ new: "mới", contacted: "đã liên hệ", viewing: "đang xem nhà", closed: "đã chốt", lost: "đã mất" }[target]}`,
 					phone,
 					message: "Quan tâm căn hộ seed",
 				}),
@@ -4153,9 +4153,9 @@ export async function seedExtendedModules(
 				seo.createPublishedProduct(org, {
 					catalogProductId: s.ref.productId ?? `seed-ext-catalog-${target}`,
 					slug,
-					name: `Sản phẩm seed ${target}`,
+					name: `Sản phẩm mẫu — ${target === "published" ? "đã xuất bản" : "bản nháp"}`,
 					description: "Mô tả sản phẩm seed mở rộng",
-					seoTitle: `Sản phẩm seed ${target} | MER`,
+					seoTitle: `Sản phẩm mẫu — ${target === "published" ? "đã xuất bản" : "bản nháp"} | MER`,
 					seoDescription: "Mô tả SEO sản phẩm seed mở rộng",
 					sku: s.ref.sku,
 					price: { amount: 1_000_000, currency: "VND" },
@@ -4620,7 +4620,7 @@ export async function seedExtendedModules(
 				scenario,
 				amount: 150_000 + index * 10_000,
 				reference,
-				description: `SEED-EXT simulator ${scenario} for order SEED-ORDER-PAY-${index + 1}`,
+				description: `Mô phỏng thanh toán mẫu — ${{ "forged-webhook": "webhook giả mạo", unmatched: "không khớp đối soát", "amount-mismatch": "lệch số tiền" }[scenario] ?? scenario} — cho đơn SEED-ORDER-PAY-${index + 1}`,
 			});
 			knownReferences.add(reference);
 			markPayment(provider, true);
@@ -4638,7 +4638,7 @@ export async function seedExtendedModules(
 				connectionId: vietQrConnection.id,
 				amount: 99_000,
 				reference: vietQrReference,
-				description: "SEED-EXT VietQR session for order SEED-ORDER-PAY-VIETQR",
+				description: "Phiên VietQR mẫu cho đơn SEED-ORDER-PAY-VIETQR",
 				channel: "checkout",
 				...(s.ref.b2bOrderId ? { orderId: s.ref.b2bOrderId } : {}),
 				...(s.ref.customerIds[0]

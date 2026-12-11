@@ -17,6 +17,7 @@
 import React, { useMemo, useState } from "react";
 import ReactApexChart from "react-apexcharts";
 import { useTranslation } from "react-i18next";
+import { enumLabel } from "@/lib/mer/systemLabels";
 import {
   Button,
   Card,
@@ -302,8 +303,8 @@ export function StatusPill({
       {entry?.labelKey
         ? t(entry.labelKey)
         : entry
-          ? L(activeLang, entry.vi ?? status, entry.en ?? status)
-          : status}
+          ? L(activeLang, entry.vi ?? enumLabel(t, status), entry.en ?? enumLabel(t, status))
+          : enumLabel(t, status)}
     </StatusBadge>
   );
 }

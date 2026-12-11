@@ -20,6 +20,7 @@ import {
 } from "reactstrap";
 import ReactApexChart from "react-apexcharts";
 import { useTranslation } from "react-i18next";
+import { enumLabel } from "@/lib/mer/systemLabels";
 import BreadCrumb from "@/components/Common/BreadCrumb";
 import { matchesSearch, normalizeSearchText } from "@/lib/mer/text";
 import FinanceDashboard from "./FinanceDashboard";
@@ -550,7 +551,7 @@ const DocumentsView = ({
             header: t("mer.finance.status"),
             render: d => (
               <StatusBadge color={DOC_STATUS[d.status]?.[1] ?? "secondary"}>
-                {DOC_STATUS[d.status] ? t(DOC_STATUS[d.status][0]) : d.status}
+                {DOC_STATUS[d.status] ? t(DOC_STATUS[d.status][0]) : enumLabel(t, d.status)}
               </StatusBadge>
             ),
           },
@@ -1196,7 +1197,7 @@ const AgingView = () => {
               <StatusBadge
                 color={d.bucket === "current" ? "success" : "danger"}
               >
-                {BUCKET_LABEL[d.bucket] ? t(BUCKET_LABEL[d.bucket]) : d.bucket}
+                {BUCKET_LABEL[d.bucket] ? t(BUCKET_LABEL[d.bucket]) : enumLabel(t, d.bucket)}
               </StatusBadge>
             ),
           },
@@ -1883,8 +1884,8 @@ const InstallmentsView = () => {
               <React.Fragment>
                 <div className="fw-medium">{c.orderReference}</div>
                 <div className="text-muted fs-12">
-                  {INSTALLMENT_SOURCE[c.source] ? t(INSTALLMENT_SOURCE[c.source]) : c.source} ·{" "}
-                  {c.provider}
+                  {INSTALLMENT_SOURCE[c.source] ? t(INSTALLMENT_SOURCE[c.source]) : enumLabel(t, c.source)} ·{" "}
+                  {enumLabel(t, c.provider)}
                 </div>
               </React.Fragment>
             ),
@@ -1920,7 +1921,7 @@ const InstallmentsView = () => {
               <StatusBadge
                 color={INSTALLMENT_STATUS[c.status]?.[1] ?? "secondary"}
               >
-                {INSTALLMENT_STATUS[c.status] ? t(INSTALLMENT_STATUS[c.status][0]) : c.status}
+                {INSTALLMENT_STATUS[c.status] ? t(INSTALLMENT_STATUS[c.status][0]) : enumLabel(t, c.status)}
               </StatusBadge>
             ),
           },
@@ -2066,7 +2067,7 @@ const InstallmentsView = () => {
                           <StatusBadge
                             color={PERIOD_STATUS[p.status]?.[1] ?? "secondary"}
                           >
-                            {PERIOD_STATUS[p.status] ? t(PERIOD_STATUS[p.status][0]) : p.status}
+                            {PERIOD_STATUS[p.status] ? t(PERIOD_STATUS[p.status][0]) : enumLabel(t, p.status)}
                           </StatusBadge>
                         </td>
                       </tr>
@@ -2301,7 +2302,7 @@ const DebtRemindersView = () => {
             header: t("mer.finance.tier"),
             render: r => (
               <span className="fw-medium">
-                {TIER_LABEL[r.tier] ? t(TIER_LABEL[r.tier]) : r.tier}
+                {TIER_LABEL[r.tier] ? t(TIER_LABEL[r.tier]) : enumLabel(t, r.tier)}
               </span>
             ),
           },
@@ -2313,7 +2314,7 @@ const DebtRemindersView = () => {
           {
             key: "channel",
             header: t("mer.finance.channel2"),
-            render: r => CHANNEL_LABEL[r.channel] ? t(CHANNEL_LABEL[r.channel]) : r.channel,
+            render: r => CHANNEL_LABEL[r.channel] ? t(CHANNEL_LABEL[r.channel]) : enumLabel(t, r.channel),
           },
           {
             key: "template",
@@ -2365,12 +2366,12 @@ const DebtRemindersView = () => {
           {
             key: "tier",
             header: t("mer.finance.tier"),
-            render: e => TIER_LABEL[e.tier] ? t(TIER_LABEL[e.tier]) : e.tier,
+            render: e => TIER_LABEL[e.tier] ? t(TIER_LABEL[e.tier]) : enumLabel(t, e.tier),
           },
           {
             key: "channel",
             header: t("mer.finance.channel2"),
-            render: e => CHANNEL_LABEL[e.channel] ? t(CHANNEL_LABEL[e.channel]) : e.channel,
+            render: e => CHANNEL_LABEL[e.channel] ? t(CHANNEL_LABEL[e.channel]) : enumLabel(t, e.channel),
           },
           {
             key: "outstanding",

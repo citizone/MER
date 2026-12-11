@@ -27,6 +27,7 @@ import { loadOnboardingChecklist, onboardingOrgId } from "@/lib/mer/onboarding";
 import OnboardingChecklist from "@/components/mer/onboarding/OnboardingChecklist";
 import WorkQueueWidget from "@/components/mer/executive/WorkQueueWidget";
 import { listAlertInstances, type AlertInstance } from "@/lib/mer/reporting";
+import { enumLabel } from "@/lib/mer/systemLabels";
 
 // MER admin home — CEO dashboard first (KPI cards, revenue
 // composition, revenue/orders time series, channel/store mix, cost
@@ -124,7 +125,7 @@ function OpenAlertsWidget() {
                     color={sev.color}
                     className={`bg-${sev.color}-subtle text-${sev.color}`}
                   >
-                    {sev.labelKey ? t(sev.labelKey) : alert.severity}
+                    {sev.labelKey ? t(sev.labelKey) : enumLabel(t, alert.severity)}
                   </Badge>
                   <div className="flex-grow-1 overflow-hidden">
                     <p className="mb-0 fs-13 fw-medium text-truncate">

@@ -95,8 +95,11 @@ import {
   type SuggestionQuality,
 } from "@/lib/mer/reporting";
 import {
-  localizeSystemMessage,
+  enumLabel,
+  localizeBriefingLine,
+  localizeRecordText,
   localizeSystemName,
+  normalizeLegacySystemText,
 } from "@/lib/mer/systemLabels";
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -189,7 +192,7 @@ function useLabels() {
     key: string
   ): string => {
     const pair = map[key];
-    return pair ? t(pair) : key;
+    return pair ? t(pair) : enumLabel(t, key);
   };
   return { lang, t, metricLabel, pairLabel };
 }
@@ -1129,7 +1132,7 @@ function SchedulesView() {
           {
             key: "channel",
             header: t("mer.reporting.channel2"),
-            render: s => t(CHANNEL_LABELS[s.channel]?.[0] ?? s.channel, CHANNEL_LABELS[s.channel]?.[1] ?? s.channel),
+            render: s => (CHANNEL_LABELS[s.channel] ? t(CHANNEL_LABELS[s.channel]) : enumLabel(t, s.channel)),
           },
           {
             key: "next",
@@ -1438,7 +1441,7 @@ function AlertRulesView() {
               return sev ? (
                 <StatusBadge color={sev.color}>{t(sev.label)}</StatusBadge>
               ) : (
-                r.severity
+                enumLabel(t, r.severity)
               );
             },
           },
@@ -1678,7 +1681,7 @@ function AlertsView() {
               return sev ? (
                 <StatusBadge color={sev.color}>{t(sev.label)}</StatusBadge>
               ) : (
-                i.severity
+                enumLabel(t, i.severity)
               );
             },
           },
@@ -1692,7 +1695,7 @@ function AlertsView() {
                   {st ? (
                     <StatusBadge color={st.color}>{t(st.label)}</StatusBadge>
                   ) : (
-                    i.status
+                    enumLabel(t, i.status)
                   )}
                   {i.reopenedCount > 0 && (
                     <span className="text-muted fs-12">
@@ -1898,7 +1901,7 @@ function AlertTasksView() {
         emptyTitle={t("mer.reporting.noAlertTasks")}
         emptyHint={t("mer.reporting.assignTasksFromTheAlertsScreenToTrack")}
         columns={[
-          { key: "assignee", header: t("mer.reporting.assignee"), render: r => <span className="fw-medium">{r.assigneeId}</span> },
+          { key: "assignee", header: t("mer.reporting.assignee"), render: r => <span className="fw-medium">{r.assigneeId ? t("mer.reporting.assignedUser") : "—"}</span> },
           { key: "note", header: t("mer.reporting.note"), render: r => r.note ?? "—" },
           { key: "due", header: t("mer.reporting.due"), render: r => <span className="fs-13">{fmtTime(r.dueAt)}</span> },
           {
@@ -1909,7 +1912,7 @@ function AlertTasksView() {
               return st ? (
                 <StatusBadge color={st.color}>{t(st.label)}</StatusBadge>
               ) : (
-                r.status
+                enumLabel(t, r.status)
               );
             },
           },
@@ -2008,7 +2011,7 @@ function DigestsView() {
         addLabel={t("mer.reporting.createDigest")}
         emptyTitle={t("mer.reporting.noDigestsYet")}
         columns={[
-          { key: "subject", header: t("mer.reporting.subject"), render: r => <span className="fw-medium">{localizeSystemMessage(t, r.subjectKey, r.subjectParams, r.subject)}</span> },
+          { key: "subject", header: t("mer.reporting.subject"), render: r => <span className="fw-medium">{localizeRecordText(t, r, "subject")}</span> },
           {
             key: "window",
             header: t("mer.reporting.window"),
@@ -2023,7 +2026,7 @@ function DigestsView() {
           {
             key: "channel",
             header: t("mer.reporting.channel2"),
-            render: r => t(CHANNEL_LABELS[r.channel]?.[0] ?? r.channel, CHANNEL_LABELS[r.channel]?.[1] ?? r.channel),
+            render: r => (CHANNEL_LABELS[r.channel] ? t(CHANNEL_LABELS[r.channel]) : enumLabel(t, r.channel)),
           },
           {
             key: "delivery",
@@ -2054,7 +2057,7 @@ function DigestsView() {
         <Card className="mt-3">
           <CardBody>
             <div className="d-flex justify-content-between align-items-start mb-2">
-              <h5 className="card-title mb-0">{localizeSystemMessage(t, viewing.subjectKey, viewing.subjectParams, viewing.subject)}</h5>
+              <h5 className="card-title mb-0">{localizeRecordText(t, viewing, "subject")}</h5>
               <Button size="sm" color="light" onClick={() => setViewing(null)}>
                 {t("mer.reporting.close")}
               </Button>
@@ -2067,6 +2070,16 @@ function DigestsView() {
                 </Col>
               ))}
             </Row>
+            {(viewing.bodyLines && viewing.bodyLines.length > 0) || viewing.body ? (
+              <ul className="fs-13 mb-2">
+                {(viewing.bodyLines && viewing.bodyLines.length > 0
+                  ? viewing.bodyLines.map(line => localizeBriefingLine(t, line))
+                  : viewing.body.split("\n").map(line => normalizeLegacySystemText(t, line))
+                ).map((line, i) => (
+                  <li key={i}>{line}</li>
+                ))}
+              </ul>
+            ) : null}
             <p className="text-muted fs-13 mb-0">
               {t("mer.reporting.openAlerts2")} {fmtNum(viewing.openAlerts)} ·{" "}
               {t("mer.reporting.critical2")} {fmtNum(viewing.criticalAlerts)}
@@ -2309,7 +2322,7 @@ function SuggestionsView() {
               return st ? (
                 <StatusBadge color={st.color}>{t(st.label)}</StatusBadge>
               ) : (
-                s.status
+                enumLabel(t, s.status)
               );
             },
           },

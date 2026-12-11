@@ -45,6 +45,9 @@ export type ExtractionIssueCode =
 export interface ExtractionIssue {
 	code: ExtractionIssueCode;
 	message: string;
+	/** Locale key (mer.system.aiCopilot.*) for `message`. */
+	messageKey?: string;
+	messageParams?: Record<string, string | number>;
 	/** Zero-based line index the issue belongs to, when line-scoped. */
 	lineIndex?: number;
 }
@@ -173,6 +176,9 @@ export interface Suggestion {
 	leadTimeDays: number;
 	suggestedQuantity: number;
 	reason: string;
+	/** Locale key (mer.system.aiCopilot.*) for `reason`. */
+	reasonKey?: string;
+	reasonParams?: Record<string, string | number>;
 	createdAt: number;
 }
 
@@ -220,6 +226,9 @@ export interface AnomalyAlert {
 	/** observed / baseline (0 when the baseline is 0). */
 	deviationRatio: number;
 	detail: string;
+	/** Locale key (mer.system.aiCopilot.*) for `detail`. */
+	detailKey?: string;
+	detailParams?: Record<string, string | number>;
 	createdAt: number;
 }
 

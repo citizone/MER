@@ -2,6 +2,7 @@
 
 import React, { useCallback, useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
+import { enumLabel } from "@/lib/mer/systemLabels";
 import type { TFunction } from "i18next";
 import { matchesSearch } from "@/lib/mer/text";
 import { Button, Card, CardBody, Input, Table } from "reactstrap";
@@ -90,10 +91,11 @@ const invoiceStatus = (t: TFunction): StatusMap => ({
 });
 
 function StatusPill({ status, map }: { status: string; map: StatusMap }) {
+  const { t } = useTranslation();
   const entry = map[status];
   return (
     <StatusBadge color={entry?.color ?? "secondary"}>
-      {entry ? entry.label : status}
+      {entry ? entry.label : enumLabel(t, status)}
     </StatusBadge>
   );
 }

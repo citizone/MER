@@ -148,6 +148,13 @@ export interface PendingAction {
 	kind: GrowthActionKind;
 	source: GrowthActionSource;
 	title: string;
+	/** Locale key (mer.system.growth.*) for `title`; enum-like parts
+	 *  (channel/intent) travel as titleChannelKey/titleIntentKey so the
+	 *  client translates them instead of interpolating raw values. */
+	titleKey?: string;
+	titleParams?: Record<string, string | number>;
+	titleChannelKey?: string;
+	titleIntentKey?: string;
 	explanation: string;
 	/** Host-call specification, shape depends on kind. */
 	payload: Record<string, unknown>;
@@ -227,6 +234,11 @@ export interface AiIncident {
 	kind: AiIncidentKind;
 	actionId?: string;
 	detail: string;
+	/** Locale key (mer.system.growth.*) for `detail`; raw action kind
+	 *  travels as detailKindKey for client translation. */
+	detailKey?: string;
+	detailParams?: Record<string, string | number>;
+	detailKindKey?: string;
 	reportedBy?: string;
 	createdAt: number;
 }

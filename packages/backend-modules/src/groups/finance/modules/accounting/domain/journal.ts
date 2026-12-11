@@ -158,6 +158,9 @@ export type InputInvoiceIssueCode =
 export interface InputInvoiceIssue {
 	code: InputInvoiceIssueCode;
 	message: string;
+	/** Locale key (mer.system.accounting.*) for `message`. */
+	messageKey?: string;
+	messageParams?: Record<string, string | number>;
 }
 
 /** Result of ACC-EINVOICE-01 validation: valid only with zero issues. */
@@ -213,8 +216,13 @@ export interface AccountingHealthIssue {
 	referenceType?: string;
 	referenceId?: string;
 	message: string;
+	/** Locale key (mer.system.accounting.*) for `message`. */
+	messageKey?: string;
+	messageParams?: Record<string, string | number>;
 	/** Suggested fix for the accountant; never applied automatically. */
 	suggestion: string;
+	/** Locale key (mer.system.accounting.*) for `suggestion`. */
+	suggestionKey?: string;
 }
 
 export interface AccountingHealthReport {

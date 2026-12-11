@@ -218,10 +218,24 @@ export interface CanaryRollout {
 export interface GateScoreCheck {
 	key: "verdict" | "evidence" | "sign-off" | "deviations";
 	label: string;
+	/** Locale key (mer.system.release.*) for `label`. */
+	labelKey?: string;
 	passed: boolean;
 	points: number;
 	maxPoints: number;
 	detail: string;
+	/** Locale key (mer.system.release.*) for `detail`; raw gate status
+	 *  travels as detailStatusKey for client translation. */
+	detailKey?: string;
+	detailParams?: Record<string, string | number>;
+	detailStatusKey?: string;
+}
+
+/** One localisable blocker line (mer.system.release.*). */
+export interface ReleaseBlocker {
+	text: string;
+	key: string;
+	params?: Record<string, string | number>;
 }
 
 export interface GateScore {
@@ -234,6 +248,8 @@ export interface GateScore {
 	score: number;
 	checks: GateScoreCheck[];
 	blockers: string[];
+	/** Same blockers as locale key + params, in the same order. */
+	blockerItems: ReleaseBlocker[];
 }
 
 export type ReleaseScoreVerdict = "ready" | "blocked" | "in-progress";
@@ -248,6 +264,8 @@ export interface ReleaseScorecard {
 	gates: GateScore[];
 	/** Every reason the release is not ready yet, in gate order. */
 	blockers: string[];
+	/** Same blockers as locale key + params, in the same order. */
+	blockerItems: ReleaseBlocker[];
 	computedAt: number;
 }
 
@@ -266,22 +284,30 @@ export function scoreGate(gate: ReleaseGate): GateScore {
 		{
 			key: "verdict",
 			label: "Gate conclusion",
+			labelKey: "mer.system.release.checkVerdict",
 			passed: verdictPassed,
 			points: verdictPassed ? 50 : 0,
 			maxPoints: 50,
 			detail: `status=${gate.status}`,
+			detailKey: "mer.system.release.detailGateStatus",
+			detailStatusKey: `mer.system.release.gateStatus.${gate.status}`,
 		},
 		{
 			key: "evidence",
 			label: "Attached evidence",
+			labelKey: "mer.system.release.checkEvidence",
 			passed: hasEvidence,
 			points: hasEvidence ? 20 : 0,
 			maxPoints: 20,
 			detail: hasEvidence ? gate.evidenceRef! : "no evidenceRef",
+			...(hasEvidence
+				? {}
+				: { detailKey: "mer.system.release.detailNoEvidence" }),
 		},
 		{
 			key: "sign-off",
 			label: "Approver",
+			labelKey: "mer.system.release.checkSignOff",
 			passed: hasSignOff,
 			points: hasSignOff ? 15 : 0,
 			maxPoints: 15,
@@ -292,6 +318,7 @@ export function scoreGate(gate: ReleaseGate): GateScore {
 		{
 			key: "deviations",
 			label: "No data deviation",
+			labelKey: "mer.system.release.checkDeviations",
 			passed: cleanDeviations,
 			points: cleanDeviations ? 15 : 0,
 			maxPoints: 15,
@@ -300,17 +327,32 @@ export function scoreGate(gate: ReleaseGate): GateScore {
 				: `${gate.deviations.length} deviation: ${gate.deviations.map((d) => d.field).join(", ")}`,
 		},
 	];
-	const blockers: string[] = [];
+	const blockerItems: ReleaseBlocker[] = [];
 	if (gate.required && gate.status === "failed")
-		blockers.push(`Required gate "${gate.title}" has failed`);
+		blockerItems.push({
+			text: `Required gate "${gate.title}" has failed`,
+			key: "mer.system.release.blockerGateFailed",
+			params: { v0: gate.title },
+		});
 	if (gate.required && gate.status === "pending")
-		blockers.push(`Required gate "${gate.title}" has not been signed off`);
+		blockerItems.push({
+			text: `Required gate "${gate.title}" has not been signed off`,
+			key: "mer.system.release.blockerGateNotSignedOff",
+			params: { v0: gate.title },
+		});
 	if (!cleanDeviations)
-		blockers.push(
-			`Gate "${gate.title}" still has ${gate.deviations.length} unresolved deviations`,
-		);
+		blockerItems.push({
+			text: `Gate "${gate.title}" still has ${gate.deviations.length} unresolved deviations`,
+			key: "mer.system.release.blockerGateDeviations",
+			params: { v0: gate.title, v1: gate.deviations.length },
+		});
 	if (gate.status === "waived" && !gate.deviationNote?.trim())
-		blockers.push(`Gate "${gate.title}" was waived but is missing a reason`);
+		blockerItems.push({
+			text: `Gate "${gate.title}" was waived but is missing a reason`,
+			key: "mer.system.release.blockerGateWaivedNoReason",
+			params: { v0: gate.title },
+		});
+	const blockers = blockerItems.map((item) => item.text);
 	return {
 		gateId: gate.id,
 		gateKey: gate.gateKey,
@@ -320,6 +362,7 @@ export function scoreGate(gate: ReleaseGate): GateScore {
 		score: checks.reduce((sum, check) => sum + check.points, 0),
 		checks,
 		blockers,
+		blockerItems,
 	};
 }
 
@@ -344,8 +387,13 @@ export function computeScorecard(
 						totalWeight) *
 						100,
 				) / 100;
-	const blockers = scored.flatMap((gate) => gate.blockers);
-	if (gates.length === 0) blockers.push("Release has no gates");
+	const blockerItems = scored.flatMap((gate) => gate.blockerItems);
+	if (gates.length === 0)
+		blockerItems.push({
+			text: "Release has no gates",
+			key: "mer.system.release.blockerNoGates",
+		});
+	const blockers = blockerItems.map((item) => item.text);
 	const hardBlocked = gates.some(
 		(gate) =>
 			(gate.required && gate.status === "failed") ||
@@ -363,6 +411,7 @@ export function computeScorecard(
 		readyToRelease: progress.readyToRelease,
 		gates: scored,
 		blockers,
+		blockerItems,
 		computedAt: now,
 	};
 }

@@ -18,9 +18,15 @@ import type { StockBalance } from "../../../../supply/modules/catalog-inventory/
 import type { PurchasingService } from "../../../../supply/modules/purchasing/application/purchasing.service";
 import { priceLine } from "../../../../supply/modules/purchasing/domain/purchasing";
 import {
+	describeAlertInstance,
 	isMetricKey,
+	metricLabelEn,
+	metricLabelKey,
 	seededReportingNameKey,
+	severityLabelEn,
+	severityLabelKey,
 	type AlertInstance,
+	type AlertInstanceView,
 	type AlertOperator,
 	type AlertRule,
 	type MetricKey,
@@ -142,7 +148,10 @@ function assertNonNegativeInt(value: unknown, field: string): number {
 }
 
 /** Accent/whitespace/case-insensitive match for admin auto-search (`q`). */
-function matchesQuery(query: string | undefined, ...fields: (string | undefined)[]): boolean {
+function matchesQuery(
+	query: string | undefined,
+	...fields: (string | undefined)[]
+): boolean {
 	return matchesSearch(query, ...fields);
 }
 
@@ -311,10 +320,18 @@ export class ReportingAlertsService {
 					entry.dashboard !== filter.dashboard
 				)
 					return false;
-				return matchesQuery(filter.q, entry.name, entry.code, entry.category);
+				return matchesQuery(
+					filter.q,
+					entry.name,
+					entry.code,
+					entry.category,
+				);
 			})
 			// Admin lists are newest first (docs/admin-ui-principles.md).
-			.sort((a, b) => b.createdAt - a.createdAt || a.code.localeCompare(b.code));
+			.sort(
+				(a, b) =>
+					b.createdAt - a.createdAt || a.code.localeCompare(b.code),
+			);
 		const start = (query.page - 1) * query.pageSize;
 		return paginate(
 			matched
@@ -569,7 +586,9 @@ export class ReportingAlertsService {
 		input: { days?: number; at?: number } = {},
 	): SalesTimeSeries {
 		const days =
-			input.days === undefined ? 14 : assertWindowDays(input.days, "days");
+			input.days === undefined
+				? 14
+				: assertWindowDays(input.days, "days");
 		if (days > 90) {
 			throw new ApiError(
 				"INVALID_WINDOW",
@@ -671,7 +690,10 @@ export class ReportingAlertsService {
 		return this.store
 			.listSchedules(tenantId)
 			.filter((entry) => matchesQuery(filter.q, entry.name))
-			.sort((a, b) => b.createdAt - a.createdAt || a.name.localeCompare(b.name))
+			.sort(
+				(a, b) =>
+					b.createdAt - a.createdAt || a.name.localeCompare(b.name),
+			)
 			.map((entry) => withSeededNameKey(entry));
 	}
 
@@ -774,7 +796,15 @@ export class ReportingAlertsService {
 				recipients: schedule.recipients,
 				subject: `Scheduled report: ${schedule.name}`,
 				subjectKey: "mer.system.notification.scheduledReportSubject",
-				subjectParams: { v0: schedule.name },
+				// Seeded schedules carry a nameKey: pass the key so the
+				// subject renders in the recipient's language; a
+				// user-entered name stays verbatim.
+				subjectParams: {
+					v0:
+						schedule.nameKey ??
+						seededReportingNameKey({ name: schedule.name }) ??
+						schedule.name,
+				},
 				body: run.csv,
 			});
 			let nextRunAt = schedule.nextRunAt;
@@ -900,7 +930,10 @@ export class ReportingAlertsService {
 		return this.store
 			.listRules(tenantId)
 			.filter((entry) => matchesQuery(filter.q, entry.name))
-			.sort((a, b) => b.createdAt - a.createdAt || a.name.localeCompare(b.name))
+			.sort(
+				(a, b) =>
+					b.createdAt - a.createdAt || a.name.localeCompare(b.name),
+			)
 			.map((entry) => withSeededNameKey(entry));
 	}
 
@@ -949,7 +982,9 @@ export class ReportingAlertsService {
 			);
 		}
 		const accountCode =
-			input.accountCode === undefined ? current.accountCode : input.accountCode;
+			input.accountCode === undefined
+				? current.accountCode
+				: input.accountCode;
 		if (metric === "ledger.balance" && !accountCode) {
 			throw new ApiError(
 				"METRIC_CONFIG_INVALID",
@@ -1044,7 +1079,7 @@ export class ReportingAlertsService {
 	evaluateAlerts(
 		tenantId: string,
 		options: CallOptions = {},
-	): { instances: AlertInstance[]; triggered: number } {
+	): { instances: AlertInstanceView[]; triggered: number } {
 		const now = Date.now();
 		const touched: AlertInstance[] = [];
 		let triggered = 0;
@@ -1091,7 +1126,23 @@ export class ReportingAlertsService {
 				rule.warehouseId ?? "*",
 				rule.accountCode ?? "*",
 			].join(":");
-			const existing = this.store.findInstanceByKey(tenantId, dedupeKey);
+			// One grouped instance per rule: fold into the instance the
+			// rule already owns even when its dedupeKey drifted (rule
+			// scope edited since), preferring a still-open one, so a
+			// rule+metric never has two open instances. Distinct rules
+			// keep distinct instances (own cooldown/recipients); the
+			// work queue collapses identical metric+value+limit rows.
+			const existing =
+				this.store.findInstanceByKey(tenantId, dedupeKey) ??
+				this.store
+					.listInstances(tenantId)
+					.filter((entry) => entry.ruleId === rule.id)
+					.sort(
+						(a, b) =>
+							Number(b.status !== "resolved") -
+								Number(a.status !== "resolved") ||
+							b.lastSeenAt - a.lastSeenAt,
+					)[0];
 			if (!existing) {
 				const instance: AlertInstance = {
 					id: randomUUID(),
@@ -1132,6 +1183,9 @@ export class ReportingAlertsService {
 			const fireAgain = wasResolved || pastCooldown;
 			const updated: AlertInstance = {
 				...existing,
+				dedupeKey,
+				metric: rule.metric,
+				severity: rule.severity,
 				status: wasResolved ? "open" : existing.status,
 				value: observed,
 				limit,
@@ -1162,14 +1216,19 @@ export class ReportingAlertsService {
 			}
 			touched.push(updated);
 		}
-		return { instances: touched, triggered };
+		return {
+			instances: touched.map((instance) =>
+				this.withDescriptor(tenantId, instance),
+			),
+			triggered,
+		};
 	}
 
 	listInstances(
 		tenantId: string,
 		filter: { status?: AlertInstance["status"]; ruleId?: string } = {},
 		pageInput?: { page?: unknown; pageSize?: unknown },
-	): PaginatedResult<AlertInstance> {
+	): PaginatedResult<AlertInstanceView> {
 		const query = parsePageQuery(pageInput ?? {});
 		const matched = this.store
 			.listInstances(tenantId)
@@ -1189,13 +1248,23 @@ export class ReportingAlertsService {
 			.sort((a, b) => b.lastSeenAt - a.lastSeenAt);
 		const start = (query.page - 1) * query.pageSize;
 		return paginate(
-			matched.slice(start, start + query.pageSize),
+			matched
+				.slice(start, start + query.pageSize)
+				.map((instance) => this.withDescriptor(tenantId, instance)),
 			matched.length,
 			query,
 		);
 	}
 
-	getInstance(tenantId: string, instanceId: string): AlertInstance {
+	getInstance(tenantId: string, instanceId: string): AlertInstanceView {
+		return this.withDescriptor(
+			tenantId,
+			this.rawInstance(tenantId, instanceId),
+		);
+	}
+
+	/** Stored row without the display descriptor (mutation paths). */
+	private rawInstance(tenantId: string, instanceId: string): AlertInstance {
 		const instance = this.store.findInstance(tenantId, instanceId);
 		if (!instance) {
 			throw new ApiError(
@@ -1207,14 +1276,28 @@ export class ReportingAlertsService {
 		return instance;
 	}
 
+	/**
+	 * Attach the localised title descriptor derived from the stored
+	 * metric/value/limit/severity (+ rule name when the rule still
+	 * exists). Derived on read, never persisted, so legacy rows that
+	 * only carry metric/value/limit render in en/vi as-is.
+	 */
+	private withDescriptor(
+		tenantId: string,
+		instance: AlertInstance,
+	): AlertInstanceView {
+		const rule = this.store.findRule(tenantId, instance.ruleId);
+		return { ...instance, ...describeAlertInstance(instance, rule) };
+	}
+
 	/** DATA-04-T2: assign + confirm handling of an alert. */
 	acknowledgeInstance(
 		tenantId: string,
 		instanceId: string,
 		input: { assigneeId?: string; note?: string } = {},
 		options: CallOptions = {},
-	): AlertInstance {
-		const current = this.getInstance(tenantId, instanceId);
+	): AlertInstanceView {
+		const current = this.rawInstance(tenantId, instanceId);
 		if (current.status === "resolved") {
 			throw new ApiError(
 				"ALERT_ALREADY_RESOLVED",
@@ -1250,7 +1333,7 @@ export class ReportingAlertsService {
 				assigneeId: updated.assigneeId,
 			},
 		);
-		return updated;
+		return this.withDescriptor(tenantId, updated);
 	}
 
 	/** DATA-11: raise the escalation level of an unresolved alert. */
@@ -1259,8 +1342,8 @@ export class ReportingAlertsService {
 		instanceId: string,
 		input: { note?: string } = {},
 		options: CallOptions = {},
-	): AlertInstance {
-		const current = this.getInstance(tenantId, instanceId);
+	): AlertInstanceView {
+		const current = this.rawInstance(tenantId, instanceId);
 		if (current.status === "resolved") {
 			throw new ApiError(
 				"ALERT_ALREADY_RESOLVED",
@@ -1289,7 +1372,7 @@ export class ReportingAlertsService {
 		this.audit(tenantId, options, "reporting.alert-escalated", updated.id, {
 			escalationLevel: updated.escalationLevel,
 		});
-		return updated;
+		return this.withDescriptor(tenantId, updated);
 	}
 
 	resolveInstance(
@@ -1297,9 +1380,10 @@ export class ReportingAlertsService {
 		instanceId: string,
 		input: { note?: string } = {},
 		options: CallOptions = {},
-	): AlertInstance {
-		const current = this.getInstance(tenantId, instanceId);
-		if (current.status === "resolved") return current;
+	): AlertInstanceView {
+		const current = this.rawInstance(tenantId, instanceId);
+		if (current.status === "resolved")
+			return this.withDescriptor(tenantId, current);
 		const now = Date.now();
 		const updated: AlertInstance = {
 			...current,
@@ -1324,7 +1408,7 @@ export class ReportingAlertsService {
 			updated.id,
 			{},
 		);
-		return updated;
+		return this.withDescriptor(tenantId, updated);
 	}
 
 	// ── Purchase suggestions (DATA-05 / DATA-08) ───────────────────────
@@ -1827,23 +1911,40 @@ export class ReportingAlertsService {
 		instance: AlertInstance,
 		options: CallOptions,
 	): void {
+		const ruleNameKey =
+			rule.nameKey ?? seededReportingNameKey({ name: rule.name });
 		this.notifier.send({
 			channel: rule.channel,
 			recipients: rule.recipients,
 			subject: `Alert: ${rule.name}`,
 			subjectKey: "mer.system.notification.alertSubject",
-			subjectParams: { v0: rule.name },
+			// Seeded rule names travel as their locale key; user-entered
+			// names stay verbatim. Metric/severity params likewise carry
+			// label keys (v0/v4), never the raw technical tokens, with
+			// the raw values kept under named params for logic.
+			subjectParams: { v0: ruleNameKey ?? rule.name },
 			body:
-				`${rule.metric} = ${instance.value} (limit ${instance.limit}); ` +
-				`occurrence ${instance.occurrenceCount}, severity ${instance.severity}`,
+				`${metricLabelEn(rule.metric)}: ${instance.value} — threshold ${instance.limit}; ` +
+				`occurrence ${instance.occurrenceCount}, severity ${severityLabelEn(instance.severity)}`,
 			bodyKey: "mer.system.notification.alertBody",
 			bodyParams: {
-				v0: rule.metric,
+				v0: metricLabelKey(rule.metric),
 				v1: instance.value,
 				v2: instance.limit,
 				v3: instance.occurrenceCount,
-				v4: instance.severity,
+				v4: severityLabelKey(instance.severity),
+				metric: rule.metric,
+				metricKey: metricLabelKey(rule.metric),
+				value: instance.value,
+				limit: instance.limit,
+				severity: instance.severity,
+				severityKey: severityLabelKey(instance.severity),
+				ruleName: rule.name,
+				...(ruleNameKey ? { ruleNameKey } : {}),
 			},
+			metricKey: metricLabelKey(rule.metric),
+			severityKey: severityLabelKey(instance.severity),
+			...(ruleNameKey ? { ruleNameKey } : {}),
 		});
 		this.audit(
 			tenantId,

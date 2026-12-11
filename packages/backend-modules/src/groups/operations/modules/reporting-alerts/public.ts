@@ -12,9 +12,20 @@ export type {
 	ReportDeliveryResult,
 	ReportingNotifier,
 } from "./application/reporting-notifier";
-export { METRIC_KEYS, isMetricKey } from "./domain/reporting-alerts";
+export {
+	METRIC_KEYS,
+	METRIC_LABEL_KEYS,
+	SEVERITY_LABEL_KEYS,
+	dedupeAlertInstances,
+	describeAlertInstance,
+	isMetricKey,
+	metricLabelKey,
+	severityLabelKey,
+} from "./domain/reporting-alerts";
 export type {
 	AlertInstance,
+	AlertInstanceView,
+	AlertTitleDescriptor,
 	AlertHistoryEntry,
 	AlertMode,
 	AlertOperator,

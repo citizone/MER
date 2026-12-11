@@ -42,6 +42,49 @@ export function isMetricKey(value: unknown): value is MetricKey {
 	);
 }
 
+/**
+ * Locale keys for the human label of each metric. These reuse the
+ * dashboard metric labels that already ship in en/vi
+ * (`mer.dashboard.metric.*`), so an alert title never has to render
+ * the raw technical metric key (e.g. `inventory.lowStockCount`).
+ */
+export const METRIC_LABEL_KEYS: Readonly<Record<MetricKey, string>> = {
+	"sales.total": "mer.dashboard.metric.sales.total",
+	"sales.orders": "mer.dashboard.metric.sales.orders",
+	"sales.vat": "mer.dashboard.metric.sales.vat",
+	"inventory.availableUnits": "mer.dashboard.metric.inventory.availableUnits",
+	"inventory.lowStockCount": "mer.dashboard.metric.inventory.lowStockCount",
+	"ledger.balance": "mer.dashboard.metric.ledger.balance",
+	"purchasing.openOrders": "mer.dashboard.metric.purchasing.openOrders",
+	"purchasing.openValue": "mer.dashboard.metric.purchasing.openValue",
+};
+
+/**
+ * English fallback labels mirroring the en resource, used only for
+ * the legacy verbatim `title`/`body`/`text` fields kept for backward
+ * compatibility. Clients that localise render the label keys above.
+ */
+export const METRIC_LABELS_EN: Readonly<Record<MetricKey, string>> = {
+	"sales.total": "Revenue",
+	"sales.orders": "Order count",
+	"sales.vat": "Output VAT",
+	"inventory.availableUnits": "Available stock (units)",
+	"inventory.lowStockCount": "SKUs below stock threshold",
+	"ledger.balance": "Ledger balance",
+	"purchasing.openOrders": "Open purchase orders",
+	"purchasing.openValue": "Open purchase order value",
+};
+
+/** Locale key for a metric label; unknown legacy values pass through. */
+export function metricLabelKey(metric: string): string {
+	return isMetricKey(metric) ? METRIC_LABEL_KEYS[metric] : metric;
+}
+
+/** English fallback label for a metric; unknown values pass through. */
+export function metricLabelEn(metric: string): string {
+	return isMetricKey(metric) ? METRIC_LABELS_EN[metric] : metric;
+}
+
 /** DATA-01 / DATA-09: a named, catalogued metric definition. */
 export interface ReportDefinition {
 	id: string;
@@ -224,6 +267,151 @@ export interface AlertInstance {
 	history: AlertHistoryEntry[];
 	createdAt: number;
 	updatedAt: number;
+}
+
+/**
+ * Locale keys for alert severity labels, reusing the dashboard
+ * severity labels already shipped in en/vi
+ * (`mer.dashboard.severity.*`) so params never carry the raw
+ * `info`/`warning`/`critical` token into a rendered sentence.
+ */
+export const SEVERITY_LABEL_KEYS: Readonly<Record<AlertSeverity, string>> = {
+	info: "mer.dashboard.severity.info",
+	warning: "mer.dashboard.severity.warning",
+	critical: "mer.dashboard.severity.critical",
+};
+
+/** English fallback severity labels mirroring the en resource. */
+export const SEVERITY_LABELS_EN: Readonly<Record<AlertSeverity, string>> = {
+	info: "Information",
+	warning: "Warning",
+	critical: "Critical",
+};
+
+export function severityLabelKey(severity: string): string {
+	return severity in SEVERITY_LABEL_KEYS
+		? SEVERITY_LABEL_KEYS[severity as AlertSeverity]
+		: severity;
+}
+
+export function severityLabelEn(severity: string): string {
+	return severity in SEVERITY_LABELS_EN
+		? SEVERITY_LABELS_EN[severity as AlertSeverity]
+		: severity;
+}
+
+/**
+ * Localised display descriptor for one alert instance, derived on
+ * read from the stored metric/value/limit/severity (plus the rule
+ * name when the rule still exists). Nothing here is persisted, so
+ * instances written before this descriptor existed — rows that only
+ * carry metric/value/limit — render correctly in en and vi without
+ * a reseed or migration.
+ *
+ * Rendering contract for clients: render `titleKey` with
+ * `titleParams`; a param value that is itself a locale key
+ * (`mer.*`, here `v0`/`metricKey` and `severityKey`) must be
+ * translated first, then interpolated. `title` is the legacy
+ * verbatim fallback and already uses the English metric label, so
+ * it never shows the technical metric key either.
+ */
+export interface AlertTitleDescriptor {
+	/** Legacy verbatim title (English metric label, no technical key). */
+	title: string;
+	titleKey: string;
+	titleParams: Record<string, string | number>;
+	/** Raw metric key, for logic/drill-down — never for display. */
+	metric: MetricKey;
+	/** Locale key of the metric label (same value as titleParams.v0). */
+	metricKey: string;
+	severityKey: string;
+	/** Rule name verbatim, when the rule still exists. */
+	ruleName?: string;
+	/** Locale key for a system-seeded rule name, when known. */
+	ruleNameKey?: string;
+}
+
+/** An alert instance as returned by the API: stored row + descriptor. */
+export type AlertInstanceView = AlertInstance & AlertTitleDescriptor;
+
+export function describeAlertInstance(
+	instance: Pick<AlertInstance, "metric" | "value" | "limit" | "severity">,
+	rule?: Pick<AlertRule, "name" | "nameKey">,
+): AlertTitleDescriptor {
+	const metricKey = metricLabelKey(instance.metric);
+	const severityKey = severityLabelKey(instance.severity);
+	const ruleNameKey =
+		rule?.nameKey ??
+		(rule ? seededReportingNameKey({ name: rule.name }) : undefined);
+	return {
+		title: `${metricLabelEn(instance.metric)}: ${instance.value} — threshold ${instance.limit}`,
+		titleKey: "mer.system.inbox.alertTitle",
+		titleParams: {
+			v0: metricKey,
+			v1: instance.value,
+			v2: instance.limit,
+			metric: instance.metric,
+			metricKey,
+			value: instance.value,
+			limit: instance.limit,
+			severity: instance.severity,
+			severityKey,
+			...(rule ? { ruleName: rule.name } : {}),
+			...(ruleNameKey ? { ruleNameKey } : {}),
+		},
+		metric: instance.metric,
+		metricKey,
+		severityKey,
+		...(rule ? { ruleName: rule.name } : {}),
+		...(ruleNameKey ? { ruleNameKey } : {}),
+	};
+}
+
+const SEVERITY_RANK: Readonly<Record<AlertSeverity, number>> = {
+	info: 0,
+	warning: 1,
+	critical: 2,
+};
+
+const STATUS_RANK: Readonly<Record<AlertStatus, number>> = {
+	resolved: 0,
+	open: 1,
+	acknowledged: 2,
+	escalated: 3,
+};
+
+/**
+ * Collapse alert instances that say the same thing — same metric,
+ * same observed value, same limit — into one representative row.
+ * Distinct rules can legitimately watch the same metric+threshold
+ * (own cooldown, recipients, lifecycle), so instances stay separate
+ * records; but a work queue must not show the identical breach once
+ * per rule (e.g. three seeded low-stock rules at limit 0). The
+ * representative is the most severe, then most escalated, then
+ * earliest-seen instance; the rest ride along as `duplicates` so
+ * callers can surface a count and drill into every instance.
+ * Instances differing in value or limit are never merged: a new
+ * value or a stricter threshold is a different signal.
+ */
+export function dedupeAlertInstances<T extends AlertInstance>(
+	instances: readonly T[],
+): { instance: T; duplicates: T[] }[] {
+	const groups = new Map<string, T[]>();
+	for (const instance of instances) {
+		const key = `${instance.metric}|${instance.value}|${instance.limit}`;
+		const group = groups.get(key);
+		if (group) group.push(instance);
+		else groups.set(key, [instance]);
+	}
+	return [...groups.values()].map((group) => {
+		const sorted = [...group].sort(
+			(a, b) =>
+				SEVERITY_RANK[b.severity] - SEVERITY_RANK[a.severity] ||
+				STATUS_RANK[b.status] - STATUS_RANK[a.status] ||
+				a.firstSeenAt - b.firstSeenAt,
+		);
+		return { instance: sorted[0]!, duplicates: sorted.slice(1) };
+	});
 }
 
 /** A computed metric value kept for dashboards and rule evaluation. */

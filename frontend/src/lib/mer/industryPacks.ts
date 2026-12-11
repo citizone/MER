@@ -26,8 +26,10 @@ import { getDefaultOrgId } from "./auth";
 export interface IndustryPack {
   code: string;
   name: string;
+  nameKey?: string;
   industry: string;
   description: string;
+  descriptionKey?: string;
   recommendedModules: string[];
   settings: Record<string, unknown>;
   seedDatasets: string[];
@@ -138,7 +140,13 @@ export interface StarterKit {
   enabledModules: string[];
   features: string[];
   templates: { reports: string[]; documents: string[] };
-  steps: { title: string; estimatedMinutes: number; done: boolean }[];
+  steps: {
+    title: string;
+    titleKey?: string;
+    titleParams?: Record<string, string | number>;
+    estimatedMinutes: number;
+    done: boolean;
+  }[];
   totalEstimatedMinutes: number;
 }
 export async function starterKit(orgId: string, code: string): Promise<StarterKit> {

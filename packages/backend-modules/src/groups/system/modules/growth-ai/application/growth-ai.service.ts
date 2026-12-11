@@ -397,7 +397,14 @@ export class GrowthAiService {
 	/** Records an AI incident (also used internally for blocks). */
 	recordIncident(
 		tenantId: string,
-		input: { kind: AiIncidentKind; actionId?: string; detail: string },
+		input: {
+			kind: AiIncidentKind;
+			actionId?: string;
+			detail: string;
+			detailKey?: string;
+			detailParams?: Record<string, string | number>;
+			detailKindKey?: string;
+		},
 		options: GrowthCallOptions = {},
 	): AiIncident {
 		const incident: AiIncident = {
@@ -406,6 +413,9 @@ export class GrowthAiService {
 			kind: input.kind,
 			actionId: input.actionId,
 			detail: input.detail,
+			detailKey: input.detailKey,
+			detailParams: input.detailParams,
+			detailKindKey: input.detailKindKey,
 			reportedBy: options.actorId,
 			createdAt: Date.now(),
 		};
@@ -443,6 +453,10 @@ export class GrowthAiService {
 			kind: GrowthActionKind;
 			source: GrowthActionSource;
 			title: string;
+			titleKey?: string;
+			titleParams?: Record<string, string | number>;
+			titleChannelKey?: string;
+			titleIntentKey?: string;
 			explanation: string;
 			payload: Record<string, unknown>;
 			confidence: number;
@@ -454,6 +468,8 @@ export class GrowthAiService {
 			this.recordIncident(tenantId, {
 				kind: "kill-switch-blocked",
 				detail: `Draft of ${input.kind} blocked: AI kill switch is on for this tenant`,
+				detailKey: "mer.system.growth.incidentDraftKillSwitch",
+				detailKindKey: `mer.system.growth.actionKind.${input.kind}`,
 			});
 			throw new ApiError(
 				"AI_DISABLED_FOR_TENANT",
@@ -477,6 +493,10 @@ export class GrowthAiService {
 			kind: input.kind,
 			source: input.source,
 			title: assertNonEmptyString(input.title, "title"),
+			titleKey: input.titleKey,
+			titleParams: input.titleParams,
+			titleChannelKey: input.titleChannelKey,
+			titleIntentKey: input.titleIntentKey,
 			explanation: input.explanation,
 			payload: input.payload,
 			confidence,
@@ -492,6 +512,8 @@ export class GrowthAiService {
 				kind: "low-confidence-blocked",
 				actionId: action.id,
 				detail: `Confidence ${confidence} is below the tenant threshold ${policy.minConfidenceToExecute}: action stored as a suggestion only`,
+				detailKey: "mer.system.growth.incidentLowConfidence",
+				detailParams: { v0: confidence, v1: policy.minConfidenceToExecute },
 			});
 		}
 		this.audit(tenantId, options, "growth.action-drafted", action.id, {
@@ -573,6 +595,7 @@ export class GrowthAiService {
 				kind: "kill-switch-blocked",
 				actionId: action.id,
 				detail: "Approval blocked: AI kill switch is on for this tenant",
+				detailKey: "mer.system.growth.incidentApprovalKillSwitch",
 			});
 			throw new ApiError(
 				"AI_DISABLED_FOR_TENANT",
@@ -585,6 +608,11 @@ export class GrowthAiService {
 				kind: "low-confidence-blocked",
 				actionId: action.id,
 				detail: `Approval refused: confidence ${action.confidence} is below the tenant threshold ${policy.minConfidenceToExecute}`,
+				detailKey: "mer.system.growth.incidentApprovalRefused",
+				detailParams: {
+					v0: action.confidence,
+					v1: policy.minConfidenceToExecute,
+				},
 			});
 			throw new ApiError(
 				"CONFIDENCE_BELOW_THRESHOLD",
@@ -650,6 +678,9 @@ export class GrowthAiService {
 				kind: "execution-failed",
 				actionId: action.id,
 				detail: `Execution of ${action.kind} failed: ${failed.executionError}`,
+				detailKey: "mer.system.growth.incidentExecutionFailed",
+				detailParams: { v0: failed.executionError ?? "" },
+				detailKindKey: `mer.system.growth.actionKind.${action.kind}`,
 			});
 			this.audit(
 				tenantId,
@@ -1111,6 +1142,12 @@ export class GrowthAiService {
 					kind: "purchase-order.create",
 					source: "forecast",
 					title: `Import ${sku.suggestedOrderQuantity} × ${sku.sku} cho kho ${sku.warehouseId}`,
+					titleKey: "mer.system.growth.importSkuToWarehouse",
+					titleParams: {
+						v0: sku.suggestedOrderQuantity,
+						v1: sku.sku,
+						v2: sku.warehouseId,
+					},
 					explanation: sku.explanation.join("; "),
 					payload: {
 						supplierId: sku.supplierId,
@@ -1221,6 +1258,8 @@ export class GrowthAiService {
 				kind: "purchase-order.create",
 				source: "command",
 				title: `Import ${parsed.quantity} × ${parsed.sku} (command: “${text}”)`,
+				titleKey: "mer.system.growth.importSkuFromCommand",
+				titleParams: { v0: parsed.quantity ?? 0, v1: parsed.sku ?? "", v2: text },
 				explanation: `Prepared from a natural-language command via seam ${this.nlParser.name}; supplier + purchase price taken from the latest purchase history of ${parsed.sku}.`,
 				payload: {
 					supplierId: purchase.supplierId,
@@ -1313,6 +1352,9 @@ export class GrowthAiService {
 					kind: "inbox.reply",
 					source: "inbox",
 					title: `Reply to message ${input.channel} (${classification.intent})`,
+				titleKey: "mer.system.growth.replyToMessage",
+				titleChannelKey: `mer.system.growth.channel.${input.channel}`,
+				titleIntentKey: `mer.system.growth.intent.${classification.intent}`,
 					explanation: classification.sensitive
 						? "Sensitive message (complaint/price): human approval is required per GRW-03."
 						: `Intent ${classification.intent}, confidence ${classification.confidence}.`,
@@ -1699,6 +1741,8 @@ export class GrowthAiService {
 				kind: "customer.winback-offer",
 				source: "cdp",
 				title: `Customer retention offer ${customerId}: discount ${discountPercent}%`,
+				titleKey: "mer.system.growth.retentionOffer",
+				titleParams: { v0: customerId, v1: discountPercent },
 				explanation: offer.explanation.join("; "),
 				payload: { ...offer },
 				confidence: Number(

@@ -1,6 +1,7 @@
 "use client";
 
 import { useTranslation } from "react-i18next";
+import { enumLabel } from "@/lib/mer/systemLabels";
 import type { TFunction } from "i18next";
 import { matchesSearch } from "@/lib/mer/text";
 import React, { useCallback, useEffect, useState } from "react";
@@ -69,7 +70,7 @@ function useCompanies() {
   }, [orgId]);
   useEffect(() => { void load(); }, [load]);
   const nameOf = useCallback(
-    (id: string) => companies.find(c => c.id === id)?.name ?? id, [companies]);
+    (id: string) => companies.find(c => c.id === id)?.name ?? t("mer.companies.unknownCompany"), [companies, t]);
   return { orgId, companies, txs, loading, error, load, nameOf };
 }
 
@@ -253,7 +254,7 @@ const IntercompanyView = () => {
   const [selected, setSelected] = useState<IntercompanyTransaction | null>(null);
   const filtered = txs.filter(t => (!type || t.type === type) &&
     matchesSearch(search, nameOf(t.fromCompanyId), nameOf(t.toCompanyId), t.reference, t.note));
-  const typeLabel = (type: string) => (TX_TYPE[type] ? t(TX_TYPE[type].labelKey) : type);
+  const typeLabel = (type: string) => (TX_TYPE[type] ? t(TX_TYPE[type].labelKey) : enumLabel(t, type));
   return (
     <React.Fragment>
       <CrudToastContainer /><ErrorNotice error={error} />
@@ -436,7 +437,7 @@ const ConsolidationView = () => {
               </tr></thead>
               <tbody>{matching.unmatched.map(u => (
                 <tr key={u.id}><td>{nameOf(u.fromCompanyId)}</td><td>{nameOf(u.toCompanyId)}</td>
-                  <td>{(TX_TYPE[u.type] ? t(TX_TYPE[u.type].labelKey) : u.type)}</td>
+                  <td>{(TX_TYPE[u.type] ? t(TX_TYPE[u.type].labelKey) : enumLabel(t, u.type))}</td>
                   <td>{fmtVnd(u.amount)}</td><td>{fmtTime(u.date)}</td></tr>
               ))}</tbody>
             </Table>
@@ -513,7 +514,7 @@ const AccountantGrantsView = () => {
   useEffect(() => { void loadGrants(); }, [loadGrants]);
   const filtered = grants.filter(g =>
     matchesSearch(search, g.accountantId, nameOf(g.companyId), g.role, g.status));
-  const roleLabel = (r: string) => (ROLE_LABEL[r] ? t(ROLE_LABEL[r].labelKey) : r);
+  const roleLabel = (r: string) => (ROLE_LABEL[r] ? t(ROLE_LABEL[r].labelKey) : enumLabel(t, r));
   return (
     <React.Fragment>
       <CrudToastContainer /><ErrorNotice error={error} />

@@ -295,6 +295,9 @@ export interface ThreeWayMatchDiscrepancy {
 		| "SUPPLIER_MISMATCH";
 	sku?: string;
 	message: string;
+	/** Locale key (mer.system.purchasing.*) for `message`. */
+	messageKey?: string;
+	messageParams?: Record<string, string | number>;
 }
 
 export interface ThreeWayMatchResult {

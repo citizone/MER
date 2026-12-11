@@ -498,8 +498,10 @@ export class AccountingService {
 					severity: "warning",
 					message:
 						"Journal entry missing source document reference (referenceType/referenceId)",
+					messageKey: "mer.system.accounting.missingReference",
 					suggestion:
 						"Add source document reference or state the reason for the manual posting in the description",
+					suggestionKey: "mer.system.accounting.missingReferenceSuggestion",
 				});
 			} else {
 				const key = `${entry.referenceType}:${entry.referenceId}`;
@@ -510,8 +512,11 @@ export class AccountingService {
 						code: "DUPLICATE_REFERENCE",
 						severity: "error",
 						message: `Reference ${key} has already been posted in journal entry ${firstEntryId}`,
+						messageKey: "mer.system.accounting.duplicateReference",
+						messageParams: { v0: entry.referenceId ?? "", v1: firstEntryId },
 						suggestion:
 							"Check the source document; if duplicated, create a journal entry reversal for the journal entry excess entry instead of editing the ledger",
+					suggestionKey: "mer.system.accounting.duplicateReferenceSuggestion",
 					});
 				} else {
 					seenReferences.set(key, entry.id);
@@ -534,8 +539,11 @@ export class AccountingService {
 					severity: "error",
 					accountCode,
 					message: `Account ${accountCode} is not in chart of accounts`,
+					messageKey: "mer.system.accounting.unknownAccount",
+					messageParams: { v0: accountCode },
 					suggestion:
 						"Create account in the chart of accounts or create a journal entry adjustment to the account correct",
+					suggestionKey: "mer.system.accounting.unknownAccountSuggestion",
 				});
 			}
 			if (
@@ -547,8 +555,11 @@ export class AccountingService {
 					code: "POSTED_INTO_LOCKED_PERIOD",
 					severity: "error",
 					message: `Journal entry was created after period ${entry.period} was locked but is dated within that period`,
+					messageKey: "mer.system.accounting.postedIntoLockedPeriod",
+					messageParams: { v0: entry.period },
 					suggestion:
 						"Move journal entry to the open period with an journal entry adjustment; do not unlock the old period without does not have approval",
+					suggestionKey: "mer.system.accounting.postedIntoLockedPeriodSuggestion",
 				});
 			}
 			if (revenueNet < 0) {
@@ -557,8 +568,11 @@ export class AccountingService {
 					code: "NEGATIVE_REVENUE",
 					severity: "warning",
 					message: `Revenue of the journal entry is abnormally negative (${revenueNet} VND)`,
+					messageKey: "mer.system.accounting.negativeRevenue",
+					messageParams: { v0: revenueNet },
 					suggestion:
 						"Check whether this is a sales return/discount or revenue posted in the wrong direction",
+					suggestionKey: "mer.system.accounting.negativeRevenueSuggestion",
 				});
 			}
 		}
@@ -639,12 +653,15 @@ export class AccountingService {
 			issues.push({
 				code: "missing-invoice-number",
 				message: "Input invoice carries no invoice number",
+				messageKey: "mer.system.accounting.invoiceMissingNumber",
 			});
 		}
 		if (!isValidTaxCode(supplierTaxCode)) {
 			issues.push({
 				code: "invalid-tax-code",
 				message: `Supplier tax code "${supplierTaxCode}" is not a valid MST (10 digits, optional -NNN branch suffix)`,
+				messageKey: "mer.system.accounting.invoiceInvalidTaxCode",
+				messageParams: { v0: supplierTaxCode },
 			});
 		}
 		if (invoiceNumber.length > 0 && isValidTaxCode(supplierTaxCode)) {
@@ -657,6 +674,8 @@ export class AccountingService {
 				issues.push({
 					code: "duplicate-invoice",
 					message: `Invoice ${invoiceNumber} from supplier ${supplierTaxCode} is already recorded; posting it again would double-book the payable`,
+					messageKey: "mer.system.accounting.invoiceDuplicate",
+					messageParams: { v0: invoiceNumber, v1: supplierTaxCode },
 				});
 			}
 			if (
@@ -665,6 +684,8 @@ export class AccountingService {
 				issues.push({
 					code: "supplier-on-risk-list",
 					message: `Supplier ${supplierTaxCode} is on the configured risk list; invoices from this supplier need manual review before posting`,
+					messageKey: "mer.system.accounting.invoiceSupplierOnRiskList",
+					messageParams: { v0: supplierTaxCode },
 				});
 			}
 		}

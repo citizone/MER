@@ -390,6 +390,7 @@ export class AiCopilotService {
 				code: "missing-tax-code",
 				message:
 					"Document carries no supplier tax code (MST); accounting cannot book it as a tax invoice",
+				messageKey: "mer.system.aiCopilot.issueMissingTaxCode",
 			});
 		}
 		if (
@@ -399,6 +400,8 @@ export class AiCopilotService {
 			issues.push({
 				code: "total-mismatch",
 				message: `Declared total ${payload.totalAmount} does not match the computed total ${totalAmount} (lines + VAT)`,
+				messageKey: "mer.system.aiCopilot.issueTotalMismatch",
+				messageParams: { v0: payload.totalAmount, v1: totalAmount },
 			});
 		}
 		if (payload.invoiceNumber) {
@@ -411,6 +414,8 @@ export class AiCopilotService {
 				issues.push({
 					code: "duplicate-invoice",
 					message: `Invoice ${payload.invoiceNumber} was already extracted (${duplicate.id})`,
+					messageKey: "mer.system.aiCopilot.issueDuplicateInvoice",
+					messageParams: { v0: payload.invoiceNumber },
 				});
 			}
 		}
@@ -419,6 +424,8 @@ export class AiCopilotService {
 				issues.push({
 					code: "unmatched-line",
 					message: `Line ${index + 1} ("${line.description}") matches no catalog SKU`,
+					messageKey: "mer.system.aiCopilot.issueUnmatchedLine",
+					messageParams: { v0: index + 1, v1: line.description },
 					lineIndex: index,
 				});
 			}
@@ -426,6 +433,12 @@ export class AiCopilotService {
 				issues.push({
 					code: "low-confidence",
 					message: `Line ${index + 1} confidence ${line.confidence.toFixed(2)} is below ${LOW_CONFIDENCE_THRESHOLD}`,
+					messageKey: "mer.system.aiCopilot.issueLowConfidence",
+					messageParams: {
+						v0: index + 1,
+						v1: line.confidence.toFixed(2),
+						v2: LOW_CONFIDENCE_THRESHOLD,
+					},
 					lineIndex: index,
 				});
 			}
@@ -721,6 +734,9 @@ export class AiCopilotService {
 	): {
 		question: string;
 		answer: string;
+		/** Locale key (mer.system.aiCopilot.*) for `answer`. */
+		answerKey: string;
+		answerParams?: Record<string, string | number>;
 		figures: Record<string, number>;
 		sources: { module: string; metric: string }[];
 	} {
@@ -764,6 +780,12 @@ export class AiCopilotService {
 			return {
 				question,
 				answer,
+				answerKey: "mer.system.aiCopilot.answerInventory",
+				answerParams: {
+					v0: figures.skuCount,
+					v1: figures.totalAvailable,
+					v2: figures.lowStockCount,
+				},
 				figures,
 				sources: [
 					{ module: "catalog-inventory", metric: "stock.balances" },
@@ -777,6 +799,7 @@ export class AiCopilotService {
 			return {
 				question,
 				answer,
+				answerKey: "mer.system.aiCopilot.answerReceivablesUnavailable",
 				figures: {},
 				sources: [
 					{ module: "finance-receivables", metric: "debt.aging" },
@@ -787,7 +810,13 @@ export class AiCopilotService {
 			const answer =
 				"The scope is granted but the corresponding data source is not connected to the copilot in this deployment; no figures are guessed.";
 			this.log(tenantId, "ask", scope, callOptions, { question });
-			return { question, answer, figures: {}, sources: [] };
+			return {
+				question,
+				answer,
+				answerKey: "mer.system.aiCopilot.answerScopeUnavailable",
+				figures: {},
+				sources: [],
+			};
 		}
 		const since = Date.now() - periodDays * DAY_MS;
 		const orders = this.collectOrders(tenantId).filter(
@@ -806,6 +835,13 @@ export class AiCopilotService {
 		return {
 			question,
 			answer,
+			answerKey: "mer.system.aiCopilot.answerRevenue",
+			answerParams: {
+				v0: periodDays,
+				v1: revenue,
+				v2: orders.length,
+				v3: figures.averageOrderValue,
+			},
 			figures,
 			sources: [{ module: "pos-sales", metric: "orders.total" }],
 		};
@@ -870,6 +906,13 @@ export class AiCopilotService {
 						Math.min(deficit, Math.max(1, surplus)),
 					),
 					reason: `Kho ${balance.warehouseId} has only ${daysOfCover.toFixed(1)} days of stock for SKU ${balance.sku}, trong khi kho ${donor.warehouseId} has over 60 days of stock — transferring is faster than reordering.`,
+					reasonKey: "mer.system.aiCopilot.suggestionTransfer",
+					reasonParams: {
+						v0: balance.warehouseId,
+						v1: daysOfCover.toFixed(1),
+						v2: balance.sku,
+						v3: donor.warehouseId,
+					},
 					key: `${today}:transfer:${balance.sku}:${balance.warehouseId}:${donor.warehouseId}`,
 				});
 			} else {
@@ -884,6 +927,13 @@ export class AiCopilotService {
 					leadTimeDays,
 					suggestedQuantity: deficit,
 					reason: `SKU ${balance.sku} at warehouse ${balance.warehouseId} still has ${daysOfCover.toFixed(1)} days of stock, below the lead time of ${leadTimeDays} days + 3 safety days.`,
+					reasonKey: "mer.system.aiCopilot.suggestionPurchase",
+					reasonParams: {
+						v0: balance.sku,
+						v1: balance.warehouseId,
+						v2: daysOfCover.toFixed(1),
+						v3: leadTimeDays,
+					},
 					key: `${today}:purchase:${balance.sku}:${balance.warehouseId}:`,
 				});
 			}
@@ -1036,6 +1086,13 @@ export class AiCopilotService {
 					baselineValue: Math.round(baseline),
 					deviationRatio: ratio,
 					detail: `Doanh thu ${yesterday} reached ${observed} VND, only ${(ratio * 100).toFixed(0)}% of the previous 14-day average (${Math.round(baseline)} VND).`,
+					detailKey: "mer.system.aiCopilot.anomalyRevenueDrop",
+					detailParams: {
+						v0: yesterday,
+						v1: observed,
+						v2: (ratio * 100).toFixed(0),
+						v3: Math.round(baseline),
+					},
 					key: `revenue-drop:revenue:${yesterday}`,
 				});
 			} else if (ratio >= 1.5) {
@@ -1046,6 +1103,13 @@ export class AiCopilotService {
 					baselineValue: Math.round(baseline),
 					deviationRatio: ratio,
 					detail: `Doanh thu ${yesterday} reached ${observed} VND, is ${ratio.toFixed(2)} times the previous 14-day average (${Math.round(baseline)} VND).`,
+					detailKey: "mer.system.aiCopilot.anomalyRevenueSpike",
+					detailParams: {
+						v0: yesterday,
+						v1: observed,
+						v2: ratio.toFixed(2),
+						v3: Math.round(baseline),
+					},
 					key: `revenue-spike:revenue:${yesterday}`,
 				});
 			}
@@ -1079,6 +1143,8 @@ export class AiCopilotService {
 					baselineValue: Math.round((dailyBySku.get(sku) ?? 0) * 7),
 					deviationRatio: 0,
 					detail: `SKU ${sku} still sold in the last 7 days but system-wide available stock is now 0.`,
+					detailKey: "mer.system.aiCopilot.anomalyStockOutRisk",
+					detailParams: { v0: sku },
 					key: `stock-out-risk:${sku}:${today}`,
 				});
 				continue;
@@ -1092,6 +1158,12 @@ export class AiCopilotService {
 					baselineValue: Math.round(dailySales * 90),
 					deviationRatio: available / (dailySales * 90),
 					detail: `SKU ${sku} has stock of ${available} units, equivalent to ${(available / dailySales).toFixed(0)} days of stock — exceeding the 90-day threshold.`,
+					detailKey: "mer.system.aiCopilot.anomalyStockOverstock",
+					detailParams: {
+						v0: sku,
+						v1: available,
+						v2: (available / dailySales).toFixed(0),
+					},
 					key: `stock-overstock:${sku}:${today}`,
 				});
 			}

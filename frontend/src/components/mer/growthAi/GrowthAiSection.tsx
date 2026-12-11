@@ -31,6 +31,7 @@ import {
   type PricingSimulation, type SeasonalEvent, type TenantAiPolicy,
 } from "@/lib/mer/growthAi";
 import { useTranslation } from "react-i18next";
+import { enumLabel, localizeRecordText } from "@/lib/mer/systemLabels";
 import i18n from "@/components/Common/data/i18n";
 import { matchesSearch } from "@/lib/mer/text";
 // Module-level labels/configs cannot call hooks; they resolve through the
@@ -105,7 +106,7 @@ function ActionQueue({ orgId, actions, loading, reload }: {
   const [rejecting, setRejecting] = useState<GrowthAction | null>(null);
   const rows = actions.filter(a =>
     (!statusFilter || a.status === statusFilter) &&
-    matchesSearch(search, a.title, a.explanation, KIND_LABEL_KEYS[a.kind] ? t(KIND_LABEL_KEYS[a.kind]) : a.kind));
+    matchesSearch(search, localizeRecordText(t, a, "title"), a.explanation, KIND_LABEL_KEYS[a.kind] ? t(KIND_LABEL_KEYS[a.kind]) : enumLabel(t, a.kind)));
   const decide = async (a: GrowthAction, kind: "approve" | "reject", note?: string) => {
     if (kind === "approve") await approveGrowthAction(orgId, a.id);
     else await rejectGrowthAction(orgId, a.id, note);
@@ -131,8 +132,8 @@ function ActionQueue({ orgId, actions, loading, reload }: {
       emptyHint={t("mer.growthAi.aiDraftedActionsWaitHereForYour")}
       columns={[
         { key: "title", header: t("mer.growthAi.action"), render: a => (
-          <div><div className="fw-medium">{a.title}</div>
-          <div className="text-muted fs-12">{KIND_LABEL_KEYS[a.kind] ? t(KIND_LABEL_KEYS[a.kind]) : a.kind} · {SOURCE_LABEL_KEYS[a.source] ? t(SOURCE_LABEL_KEYS[a.source]) : a.source}</div></div>) },
+          <div><div className="fw-medium">{localizeRecordText(t, a, "title")}</div>
+          <div className="text-muted fs-12">{KIND_LABEL_KEYS[a.kind] ? t(KIND_LABEL_KEYS[a.kind]) : enumLabel(t, a.kind)} · {SOURCE_LABEL_KEYS[a.source] ? t(SOURCE_LABEL_KEYS[a.source]) : enumLabel(t, a.source)}</div></div>) },
         { key: "confidence", header: t("mer.growthAi.confidence"), render: a => pct(a.confidence) },
         { key: "status", header: t("mer.growthAi.status"), render: a =>
           <StatusBadge color={ACTION_STATUS[a.status][1]}>{t(ACTION_STATUS[a.status][0])}</StatusBadge> },
@@ -147,7 +148,7 @@ function ActionQueue({ orgId, actions, loading, reload }: {
             onClick: () => setRejecting(a) },
         ]} /> },
       ]} />
-    <DetailModal isOpen={!!detail} title={detail?.title ?? ""} onClose={() => setDetail(null)}
+    <DetailModal isOpen={!!detail} title={detail ? localizeRecordText(t, detail, "title") : ""} onClose={() => setDetail(null)}
       footer={detail && detail.status === "pending" && <React.Fragment>
         <Button color="danger" onClick={() => setRejecting(detail)}>{t("mer.growthAi.reject")}</Button>
         <Button color="success" onClick={() => void decide(detail, "approve").catch(e => notifyError(e))}>
@@ -155,8 +156,8 @@ function ActionQueue({ orgId, actions, loading, reload }: {
       </React.Fragment>}>
       {detail && <React.Fragment>
         <FieldList fields={[
-          { label: t("mer.growthAi.kind"), value: KIND_LABEL_KEYS[detail.kind] ? t(KIND_LABEL_KEYS[detail.kind]) : detail.kind },
-          { label: t("mer.growthAi.source"), value: SOURCE_LABEL_KEYS[detail.source] ? t(SOURCE_LABEL_KEYS[detail.source]) : detail.source },
+          { label: t("mer.growthAi.kind"), value: KIND_LABEL_KEYS[detail.kind] ? t(KIND_LABEL_KEYS[detail.kind]) : enumLabel(t, detail.kind) },
+          { label: t("mer.growthAi.source"), value: SOURCE_LABEL_KEYS[detail.source] ? t(SOURCE_LABEL_KEYS[detail.source]) : enumLabel(t, detail.source) },
           { label: t("mer.growthAi.confidence"), value: pct(detail.confidence) },
           { label: t("mer.growthAi.status"), value:
             <StatusBadge color={ACTION_STATUS[detail.status][1]}>{t(ACTION_STATUS[detail.status][0])}</StatusBadge> },
@@ -639,8 +640,8 @@ function IncidentsView() {
     "low-confidence-blocked": t("mer.growthAi.blockedLowConfidence"),
     "kill-switch-blocked": t("mer.growthAi.blockedEmergencyStop"),
     "operator-report": t("mer.growthAi.operatorReport"),
-  }[i.kind] ?? i.kind);
-  const rows = incidents.filter(i => matchesSearch(search, i.detail, kindLabel(i)));
+  }[i.kind] ?? enumLabel(t, i.kind));
+  const rows = incidents.filter(i => matchesSearch(search, localizeRecordText(t, i, "detail"), kindLabel(i)));
   const series = lastDaysSeries(incidents, i => i.createdAt);
   return <Shell title={t("mer.growthAi.aiIncidents")}>
     <KpiRow kpis={[
@@ -661,7 +662,7 @@ function IncidentsView() {
       columns={[
         { key: "kind", header: t("mer.growthAi.kind95ac"), render: i =>
           <StatusBadge color="danger">{kindLabel(i)}</StatusBadge> },
-        { key: "detail", header: t("mer.growthAi.detail"), render: i => i.detail },
+        { key: "detail", header: t("mer.growthAi.detail"), render: i => localizeRecordText(t, i, "detail") },
         { key: "created", header: t("mer.growthAi.time"), render: i => fmtTime(i.createdAt) },
       ]} />
     <CrudFormModal isOpen={open} title={t("mer.growthAi.reportAiIncident")}
@@ -687,7 +688,7 @@ function CommandsView() {
     try {
       const r = await submitGrowthCommand(orgId, text.trim());
       setResult(r.status === "drafted"
-        ? t("mer.growthAi.draftedActionValueIntoTheApprovalQueue", { v0: r.action?.title ?? "" })
+        ? t("mer.growthAi.draftedActionValueIntoTheApprovalQueue", { v0: r.action ? localizeRecordText(t, r.action, "title") : "" })
         : (r.question ?? t("mer.growthAi.moreInformationIsNeeded")));
       await reload();
     } catch (e) { notifyError(e); } finally { setBusy(false); }
@@ -788,14 +789,14 @@ function InboxView() {
     "price-ask": t("mer.growthAi.priceQuestion"), "order-intent": t("mer.growthAi.orderIntent"),
     complaint: t("mer.growthAi.complaint"), "shipping-ask": t("mer.growthAi.shippingQuestion"),
     greeting: t("mer.growthAi.greeting"), other: t("mer.growthAi.other"),
-  }[intent] ?? intent);
+  }[intent] ?? enumLabel(t, intent));
   const statusLabel = (status: string): [string, CrudBadgeColor] => ({
     drafted: [t("mer.growthAi.replyDrafted"), "info"],
     queued: [t("mer.growthAi.queuedForApproval"), "warning"],
     "auto-sent": [t("mer.growthAi.autoSent"), "success"],
     replied: [t("mer.growthAi.replied"), "success"],
     ignored: [t("mer.growthAi.ignored"), "secondary"],
-  }[status] as [string, CrudBadgeColor] ?? [status, "secondary"]);
+  }[status] as [string, CrudBadgeColor] ?? [enumLabel(t, status), "secondary"]);
   const rows = messages.filter((m: any) => matchesSearch(search, m.text, intentLabel(m.intent)));
   const series = lastDaysSeries(messages, (m: any) => m.createdAt ?? 0);
   return <Shell title={t("mer.growthAi.aiInbox6a85")}>

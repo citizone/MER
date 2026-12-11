@@ -4,6 +4,7 @@
 // language follows the current i18next UI language (vi default).
 
 import i18n from "i18next";
+import { humanizeCode } from "@/lib/mer/systemLabels";
 
 const isEn = (): boolean => i18n.language?.startsWith("en") ?? false;
 const numberLocale = (): string => (isEn() ? "en-US" : "vi-VN");
@@ -91,7 +92,10 @@ export const channelLabel = (channel: string): string => {
   const code = channel.trim().toLowerCase();
   const key = CHANNEL_LABEL_KEYS[code];
   if (key && i18n.isInitialized) return i18n.t(key);
-  return CHANNEL_LABELS[code] ?? channel;
+  return (
+    CHANNEL_LABELS[code] ??
+    (/^[a-z0-9_-]+$/.test(code) ? humanizeCode(code) : channel)
+  );
 };
 
 /** Local YYYY-MM-DD (never UTC-shifted). */

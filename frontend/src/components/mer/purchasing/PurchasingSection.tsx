@@ -62,6 +62,7 @@ import {
   notifySuccess,
 } from "@/components/mer/shared/CrudToast";
 import { useTranslation } from "react-i18next";
+import { enumLabel } from "@/lib/mer/systemLabels";
 import { listWarehouses, type Warehouse } from "@/lib/mer/inventory";
 import PurchasingDashboard from "./PurchasingDashboard";
 
@@ -735,7 +736,7 @@ const OrdersView = () => {
                     <td className="text-end">{fmtVnd(o.total)}</td>
                     <td>
                       <Badge color={statusColor(o.status)}>
-                        {(STATUS_LABEL[o.status] ? t(STATUS_LABEL[o.status]) : o.status)}
+                        {(STATUS_LABEL[o.status] ? t(STATUS_LABEL[o.status]) : enumLabel(t, o.status))}
                       </Badge>
                     </td>
                   </tr>

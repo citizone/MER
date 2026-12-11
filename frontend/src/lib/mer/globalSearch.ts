@@ -6,6 +6,7 @@ import { listProducts } from "./catalog";
 import { listOrders } from "./pos";
 import { filterModuleMenus, getSessionPermissions } from "./permissions";
 import { matchesSearch, normalizeSearchText } from "./text";
+import { enumLabel } from "./systemLabels";
 
 // ─────────────────────────────────────────────────────────────────────────────
 // Global search (FE-UP26) behind the template SearchOption box:
@@ -236,7 +237,18 @@ export async function searchEntities(term: string): Promise<SearchGroup[]> {
         label: `Order ${o.id.slice(0, 8)}…`,
         labelKey: "mer.search.order",
         labelParams: { id: o.id.slice(0, 8) },
-        sublabel: [o.status, fmtVnd(o.total)].filter(Boolean).join(" · "),
+        sublabel: [
+          o.status
+            ? enumLabel(
+                (key, params) =>
+                  i18n.isInitialized ? i18n.t(key, params) : key,
+                o.status
+              )
+            : "",
+          fmtVnd(o.total),
+        ]
+          .filter(Boolean)
+          .join(" · "),
         href: "/modules/pos-sales/orders",
         icon: "ri-file-list-3-line",
       }));

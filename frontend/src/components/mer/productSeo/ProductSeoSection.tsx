@@ -74,6 +74,7 @@ import {
   type TradeInLandingConfig,
 } from "@/lib/mer/productSeo";
 import { useTranslation } from "react-i18next";
+import { localizeRecordText } from "@/lib/mer/systemLabels";
 import i18n from "@/components/Common/data/i18n";
 // Module-level labels/configs cannot call hooks; they resolve through the
 // same i18next instance (keySeparator: false). Components shadow this with
@@ -523,7 +524,7 @@ const AuditView = () => {
                           {issue.entityType}
 
                         </td>
-                        <td>{issue.message}</td>
+                        <td>{localizeRecordText(t, issue, "message")}</td>
                       </tr>
                     ))}
                     {report.issues.length === 0 && (

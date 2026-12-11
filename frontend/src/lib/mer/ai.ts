@@ -46,6 +46,8 @@ export interface ExtractionIssue {
     | "unmatched-line"
     | "low-confidence";
   message: string;
+  messageKey?: string;
+  messageParams?: Record<string, string | number>;
   lineIndex?: number;
 }
 
@@ -138,6 +140,8 @@ export interface AiSuggestion {
   leadTimeDays: number;
   suggestedQuantity: number;
   reason: string;
+  reasonKey?: string;
+  reasonParams?: Record<string, string | number>;
   createdAt: number;
 }
 
@@ -176,6 +180,8 @@ export interface AnomalyAlert {
   baselineValue: number;
   deviationRatio: number;
   detail: string;
+  detailKey?: string;
+  detailParams?: Record<string, string | number>;
   createdAt: number;
 }
 
@@ -201,6 +207,8 @@ export interface DraftContent {
 export interface AskResult {
   question?: string;
   answer?: string;
+  answerKey?: string;
+  answerParams?: Record<string, string | number>;
   figures?: Record<string, number>;
   sources?: { module: string; metric: string }[];
   [key: string]: unknown;

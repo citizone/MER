@@ -50,6 +50,7 @@ import {
   type WebhookSubscription,
 } from "@/lib/mer/automation";
 import { useTranslation } from "react-i18next";
+import { enumLabel } from "@/lib/mer/systemLabels";
 import i18n from "@/components/Common/data/i18n";
 // Module-level labels/configs cannot call hooks; they resolve through the
 // same i18next instance (keySeparator: false). Components shadow this with
@@ -741,7 +742,7 @@ const ExecutionsView = () => {
                             : "danger"
                       }
                     >
-                      {x.status}
+                      {enumLabel(t, x.status)}
                     </Badge>
                   </td>
                   <td className="fs-13">{x.detail}</td>

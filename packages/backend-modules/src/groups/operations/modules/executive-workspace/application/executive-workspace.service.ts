@@ -9,6 +9,15 @@ import type { FinanceReceivablesService } from "../../../../finance/modules/fina
 import type { ApprovalWorkflow } from "../../documents-approvals/domain/documents-approvals";
 import type { DocumentsApprovalsService } from "../../documents-approvals/application/documents-approvals.service";
 import type { ReportingAlertsService } from "../../reporting-alerts/application/reporting-alerts.service";
+import {
+	dedupeAlertInstances,
+	describeAlertInstance,
+	metricLabelEn,
+	metricLabelKey,
+	severityLabelEn,
+	severityLabelKey,
+	type AlertInstanceView,
+} from "../../reporting-alerts/domain/reporting-alerts";
 import type { StrategyOkrService } from "../../strategy-okr/application/strategy-okr.service";
 import type {
 	ActionItem,
@@ -18,10 +27,7 @@ import type {
 	ExecutiveOverview,
 	WorkspaceConfig,
 } from "../domain/executive-workspace";
-import type {
-	CeoDashboard,
-	CeoDashboardQuery,
-} from "../domain/ceo-dashboard";
+import type { CeoDashboard, CeoDashboardQuery } from "../domain/ceo-dashboard";
 import { buildCeoDashboard } from "./ceo-dashboard";
 import type { CeoDashboardDeps } from "./ceo-dashboard";
 import type { ExecutiveWorkspaceStore } from "./executive-workspace-store";
@@ -45,6 +51,13 @@ export interface CallOptions {
 	correlationId?: string;
 	/** When false, the orchestrating caller owns audit + event emission. */
 	emitSideEffects?: boolean;
+}
+
+
+/** Locale key for a briefing source slug (reporting-alerts:sales.total). */
+function sourceLabelKey(source: string): string {
+	const head = source.split(":")[0]?.replace(/-/g, "_") ?? "";
+	return `mer.system.source.${head}`;
 }
 
 function normalizeTenant(tenantId: string): string {
@@ -204,10 +217,7 @@ export class ExecutiveWorkspaceService {
 	 * domain/ceo-dashboard.ts). Missing order sources read as empty,
 	 * so an empty tenant yields zeros, never a 500.
 	 */
-	getCeoDashboard(
-		tenantId: string,
-		query: CeoDashboardQuery,
-	): CeoDashboard {
+	getCeoDashboard(tenantId: string, query: CeoDashboardQuery): CeoDashboard {
 		return buildCeoDashboard(
 			this.deps.ceoDashboard ?? {},
 			normalizeTenant(tenantId),
@@ -369,7 +379,14 @@ export class ExecutiveWorkspaceService {
 			});
 		}
 		if (this.deps.reporting) {
-			for (const instance of this.openAlertInstances(tenant)) {
+			// Identical metric+value+limit breaches from duplicate rules
+			// collapse into one queue row (duplicateCount/instanceIds
+			// keep the rest reachable); the title descriptor is derived
+			// from the stored metric/value/limit, so legacy instances
+			// render localised without a reseed.
+			for (const { instance, duplicates } of this.dedupedOpenAlerts(
+				tenant,
+			)) {
 				if (
 					filter.actorId !== undefined &&
 					instance.assigneeId !== undefined &&
@@ -378,16 +395,31 @@ export class ExecutiveWorkspaceService {
 					continue;
 				const key = `reporting-alerts:${instance.id}`;
 				if (items.has(key)) continue;
+				const descriptor = describeAlertInstance(
+					instance,
+					instance.ruleName
+						? {
+								name: instance.ruleName,
+								nameKey: instance.ruleNameKey,
+							}
+						: undefined,
+				);
 				items.set(key, {
 					key,
 					kind: "alert",
-					title: `${instance.metric} = ${instance.value} (limit ${instance.limit})`,
-				titleKey: "mer.system.inbox.alertTitle",
-				titleParams: {
-					v0: instance.metric,
-					v1: instance.value,
-					v2: instance.limit,
-				},
+					title: descriptor.title,
+					titleKey: descriptor.titleKey,
+					titleParams: descriptor.titleParams,
+					metric: instance.metric,
+					metricKey: descriptor.metricKey,
+					severityKey: descriptor.severityKey,
+					ruleName: instance.ruleName,
+					ruleNameKey: instance.ruleNameKey,
+					duplicateCount: duplicates.length,
+					instanceIds: [
+						instance.id,
+						...duplicates.map((entry) => entry.id),
+					],
 					sourceType: "alert-instance",
 					sourceId: instance.id,
 					deeplink: `/orgs/${tenant}/reporting/alerts/instances/${instance.id}`,
@@ -414,13 +446,36 @@ export class ExecutiveWorkspaceService {
 		const tenant = normalizeTenant(tenantId);
 		const overview = this.getOverview(tenant, input);
 		const openAlerts = this.deps.reporting
-			? this.openAlertInstances(tenant).map((instance) => ({
-					instanceId: instance.id,
-					metric: instance.metric,
-					severity: instance.severity,
-					value: instance.value,
-					limit: instance.limit,
-				}))
+			? this.dedupedOpenAlerts(tenant).map(({ instance, duplicates }) => {
+					const descriptor = describeAlertInstance(
+						instance,
+						instance.ruleName
+							? {
+									name: instance.ruleName,
+									nameKey: instance.ruleNameKey,
+								}
+							: undefined,
+					);
+					return {
+						instanceId: instance.id,
+						metric: instance.metric,
+						metricKey: descriptor.metricKey,
+						severity: instance.severity,
+						severityKey: descriptor.severityKey,
+						value: instance.value,
+						limit: instance.limit,
+						title: descriptor.title,
+						titleKey: descriptor.titleKey,
+						titleParams: descriptor.titleParams,
+						ruleName: instance.ruleName,
+						ruleNameKey: instance.ruleNameKey,
+						duplicateCount: duplicates.length,
+						instanceIds: [
+							instance.id,
+							...duplicates.map((entry) => entry.id),
+						],
+					};
+				})
 			: [];
 		// Each line carries a locale key + params (mer.system.briefing.*)
 		// so clients render it in the selected language; `text` keeps the
@@ -428,12 +483,18 @@ export class ExecutiveWorkspaceService {
 		const lineItems: BriefingLine[] = [
 			{
 				key: "mer.system.briefing.revenue30d",
-				params: { v0: overview.revenue.value, v1: overview.revenue.source },
+				params: {
+					v0: overview.revenue.value,
+					v1: sourceLabelKey(overview.revenue.source),
+				},
 				text: `Doanh thu (30 days): ${overview.revenue.value} — source ${overview.revenue.source}`,
 			},
 			{
 				key: "mer.system.briefing.orders30d",
-				params: { v0: overview.orders.value, v1: overview.orders.source },
+				params: {
+					v0: overview.orders.value,
+					v1: sourceLabelKey(overview.orders.source),
+				},
 				text: `Orders (30 days): ${overview.orders.value} — source ${overview.orders.source}`,
 			},
 			{
@@ -441,7 +502,7 @@ export class ExecutiveWorkspaceService {
 				params: {
 					v0: overview.receivables.total,
 					v1: overview.receivables.overdue,
-					v2: overview.receivables.source,
+					v2: sourceLabelKey(overview.receivables.source),
 				},
 				text: `Receivables: ${overview.receivables.total}, of which overdue ${overview.receivables.overdue} — source ${overview.receivables.source}`,
 			},
@@ -470,13 +531,20 @@ export class ExecutiveWorkspaceService {
 		for (const alert of openAlerts.slice(0, 3)) {
 			lineItems.push({
 				key: "mer.system.briefing.alertAttention",
+				// v0/v3 are label locale keys, never raw metric/severity.
 				params: {
-					v0: alert.metric,
+					v0: metricLabelKey(alert.metric),
 					v1: alert.value,
 					v2: alert.limit,
-					v3: alert.severity,
+					v3: severityLabelKey(alert.severity),
+					metric: alert.metric,
+					metricKey: alert.metricKey,
+					value: alert.value,
+					limit: alert.limit,
+					severity: alert.severity,
+					severityKey: alert.severityKey,
 				},
-				text: `Required: attention: ${alert.metric} = ${alert.value} (threshold ${alert.limit}, severity ${alert.severity})`,
+				text: `Attention required: ${metricLabelEn(alert.metric)}: ${alert.value} — threshold ${alert.limit}, severity ${severityLabelEn(alert.severity)}`,
 			});
 		}
 		return {
@@ -489,45 +557,86 @@ export class ExecutiveWorkspaceService {
 		};
 	}
 
-
 	// ── WS-UP26-P1 ─────────────────────────────────────────────────────
 
 	/** Money-impact priority inbox: largest overdue receivables first. */
-	prioritizedInbox(tenantId: string, filter: { actorId?: string; role?: string } = {}) {
+	prioritizedInbox(
+		tenantId: string,
+		filter: { actorId?: string; role?: string } = {},
+	) {
 		const tenant = normalizeTenant(tenantId);
-		const items: { key: string; kind: string; title: string;
-			titleKey?: string; titleParams?: Record<string, string | number>;
-			moneyImpact: number; deeplink: string; severity?: string }[] = [];
+		const items: {
+			key: string;
+			kind: string;
+			title: string;
+			titleKey?: string;
+			titleParams?: Record<string, string | number>;
+			metric?: string;
+			metricKey?: string;
+			severityKey?: string;
+			ruleName?: string;
+			ruleNameKey?: string;
+			duplicateCount?: number;
+			instanceIds?: string[];
+			moneyImpact: number;
+			deeplink: string;
+			severity?: string;
+		}[] = [];
 		if (this.deps.finance) {
 			const aging = this.deps.finance.getAging(tenant, {});
 			for (const doc of aging.documents) {
-				if (doc.direction !== "receivable" || doc.bucket === "current") continue;
-				items.push({ key: `finance-receivables:${doc.documentId}`, kind: "overdue-receivable",
+				if (doc.direction !== "receivable" || doc.bucket === "current")
+					continue;
+				items.push({
+					key: `finance-receivables:${doc.documentId}`,
+					kind: "overdue-receivable",
 					title: `Overdue receivables ${doc.bucket} days: ${doc.outstanding} VND`,
-				titleKey: "mer.system.inbox.overdueReceivable",
-				titleParams: { v0: doc.bucket, v1: doc.outstanding },
+					titleKey: "mer.system.inbox.overdueReceivable",
+					titleParams: { v0: doc.bucket, v1: doc.outstanding },
 					moneyImpact: doc.outstanding,
 					deeplink: `/orgs/${tenant}/finance/receivables/${doc.documentId}`,
-					severity: doc.bucket === "90+" ? "critical" : "warning" });
+					severity: doc.bucket === "90+" ? "critical" : "warning",
+				});
 			}
 		}
 		for (const item of this.listActionItems(tenant, filter))
-			items.push({ key: item.key, kind: item.kind, title: item.title,
-				titleKey: item.titleKey, titleParams: item.titleParams,
-				moneyImpact: 0, deeplink: item.deeplink, severity: item.severity });
-		return { generatedAt: Date.now(),
+			items.push({
+				key: item.key,
+				kind: item.kind,
+				title: item.title,
+				titleKey: item.titleKey,
+				titleParams: item.titleParams,
+				metric: item.metric,
+				metricKey: item.metricKey,
+				severityKey: item.severityKey,
+				ruleName: item.ruleName,
+				ruleNameKey: item.ruleNameKey,
+				duplicateCount: item.duplicateCount,
+				instanceIds: item.instanceIds,
+				moneyImpact: 0,
+				deeplink: item.deeplink,
+				severity: item.severity,
+			});
+		return {
+			generatedAt: Date.now(),
 			totalMoneyImpact: items.reduce((a, i) => a + i.moneyImpact, 0),
-			items: items.sort((a, b) => b.moneyImpact - a.moneyImpact) };
+			items: items.sort((a, b) => b.moneyImpact - a.moneyImpact),
+		};
 	}
 
 	/** One-screen executive digest: briefing + largest money items. */
 	getExecutiveDigest(tenantId: string, input: { cycleId?: string } = {}) {
 		const briefing = this.getBriefing(tenantId, input);
 		const inbox = this.prioritizedInbox(tenantId);
-		return { generatedAt: briefing.generatedAt, lines: briefing.lines,
+		return {
+			generatedAt: briefing.generatedAt,
+			lines: briefing.lines,
 			lineItems: briefing.lineItems,
-			overview: briefing.overview, openAlerts: briefing.openAlerts,
-			topMoneyItems: inbox.items.slice(0, 5), totalMoneyImpact: inbox.totalMoneyImpact };
+			overview: briefing.overview,
+			openAlerts: briefing.openAlerts,
+			topMoneyItems: inbox.items.slice(0, 5),
+			totalMoneyImpact: inbox.totalMoneyImpact,
+		};
 	}
 
 	/** Ask metrics in Vietnamese, drilling down to source documents. */
@@ -550,62 +659,127 @@ export class ExecutiveWorkspaceService {
 		const has = (...words: string[]) => words.some((w) => norm.includes(w));
 		if (has("cong no", "qua han", "phai thu")) {
 			const documents = this.deps.finance
-				? this.deps.finance.getAging(tenant, {}).documents
-					.filter((d) => d.direction === "receivable")
-					.sort((a, b) => b.outstanding - a.outstanding).slice(0, 10)
-					.map((d) => ({ ...d, deeplink: `/orgs/${tenant}/finance/receivables/${d.documentId}` }))
+				? this.deps.finance
+						.getAging(tenant, {})
+						.documents.filter((d) => d.direction === "receivable")
+						.sort((a, b) => b.outstanding - a.outstanding)
+						.slice(0, 10)
+						.map((d) => ({
+							...d,
+							deeplink: `/orgs/${tenant}/finance/receivables/${d.documentId}`,
+						}))
 				: [];
-			return { question, intent: "receivables",
+			return {
+				question,
+				intent: "receivables",
 				answer: `Receivables ${overview.receivables.total} VND, overdue ${overview.receivables.overdue} VND.`,
 				answerKey: "mer.system.ask.receivables",
-				answerParams: { v0: overview.receivables.total, v1: overview.receivables.overdue },
-				source: overview.receivables.source, drilldown: documents };
+				answerParams: {
+					v0: overview.receivables.total,
+					v1: overview.receivables.overdue,
+				},
+				source: overview.receivables.source,
+				drilldown: documents,
+			};
 		}
-		if (has("doanh thu")) return { question, intent: "revenue",
-			answer: `Doanh thu 30 days: ${overview.revenue.value} VND.`,
-			answerKey: "mer.system.ask.revenue",
-			answerParams: { v0: overview.revenue.value },
-			source: overview.revenue.source,
-			drilldown: [{ deeplink: `/orgs/${tenant}/reporting/metrics/sales.total` }] };
-		if (has("don hang", "so don")) return { question, intent: "orders",
-			answer: `Orders in 30 days: ${overview.orders.value}.`,
-			answerKey: "mer.system.ask.orders",
-			answerParams: { v0: overview.orders.value },
-			source: overview.orders.source,
-			drilldown: [{ deeplink: `/orgs/${tenant}/reporting/metrics/sales.orders` }] };
+		if (has("doanh thu"))
+			return {
+				question,
+				intent: "revenue",
+				answer: `Doanh thu 30 days: ${overview.revenue.value} VND.`,
+				answerKey: "mer.system.ask.revenue",
+				answerParams: { v0: overview.revenue.value },
+				source: overview.revenue.source,
+				drilldown: [
+					{
+						deeplink: `/orgs/${tenant}/reporting/metrics/sales.total`,
+					},
+				],
+			};
+		if (has("don hang", "so don"))
+			return {
+				question,
+				intent: "orders",
+				answer: `Orders in 30 days: ${overview.orders.value}.`,
+				answerKey: "mer.system.ask.orders",
+				answerParams: { v0: overview.orders.value },
+				source: overview.orders.source,
+				drilldown: [
+					{
+						deeplink: `/orgs/${tenant}/reporting/metrics/sales.orders`,
+					},
+				],
+			};
 		if (has("ton kho", "canh bao", "sap het")) {
-			const alerts = this.deps.reporting ? this.openAlertInstances(tenant)
-				.map((a) => ({ instanceId: a.id, metric: a.metric, value: a.value,
-					limit: a.limit, severity: a.severity,
-					deeplink: `/orgs/${tenant}/reporting/alerts/instances/${a.id}` })) : [];
-			return { question, intent: "inventory-alerts",
+			const alerts = this.deps.reporting
+				? this.openAlertInstances(tenant).map((a) => ({
+						instanceId: a.id,
+						metric: a.metric,
+						metricKey: metricLabelKey(a.metric),
+						value: a.value,
+						limit: a.limit,
+						severity: a.severity,
+						severityKey: severityLabelKey(a.severity),
+						title: a.title,
+						titleKey: a.titleKey,
+						titleParams: a.titleParams,
+						deeplink: `/orgs/${tenant}/reporting/alerts/instances/${a.id}`,
+					}))
+				: [];
+			return {
+				question,
+				intent: "inventory-alerts",
 				answer: `${overview.inventoryAlerts.lowStockCount} items low on stock, ${overview.inventoryAlerts.openAlertInstances} open alerts.`,
 				answerKey: "mer.system.ask.inventoryAlerts",
-				answerParams: { v0: overview.inventoryAlerts.lowStockCount, v1: overview.inventoryAlerts.openAlertInstances },
-				source: overview.inventoryAlerts.source, drilldown: alerts };
+				answerParams: {
+					v0: overview.inventoryAlerts.lowStockCount,
+					v1: overview.inventoryAlerts.openAlertInstances,
+				},
+				source: overview.inventoryAlerts.source,
+				drilldown: alerts,
+			};
 		}
-		if (has("phe duyet", "duyet")) return { question, intent: "approvals",
-			answer: `${overview.pendingApprovals} approval is pending.`,
-			answerKey: "mer.system.ask.approvals",
-			answerParams: { v0: overview.pendingApprovals },
-			source: "documents-approvals:workflows",
-			drilldown: this.listApprovals(tenant) };
-		if (has("okr", "muc tieu")) return { question, intent: "okr",
-			answer: overview.okrProgress
-				? `OKR progress ${overview.okrProgress.cycleId}: ${Math.round(overview.okrProgress.progress * 10000) / 100}%.`
-				: "No OKR cycle selected (pass cycleId).",
-			answerKey: overview.okrProgress
-				? "mer.system.ask.okr"
-				: "mer.system.ask.okrNoCycle",
-			answerParams: overview.okrProgress
-				? { v0: overview.okrProgress.cycleId, v1: Math.round(overview.okrProgress.progress * 10000) / 100 }
-				: {},
-			source: "strategy-okr:scorecard", drilldown: [] };
-		return { question, intent: "unknown",
+		if (has("phe duyet", "duyet"))
+			return {
+				question,
+				intent: "approvals",
+				answer: `${overview.pendingApprovals} approval is pending.`,
+				answerKey: "mer.system.ask.approvals",
+				answerParams: { v0: overview.pendingApprovals },
+				source: "documents-approvals:workflows",
+				drilldown: this.listApprovals(tenant),
+			};
+		if (has("okr", "muc tieu"))
+			return {
+				question,
+				intent: "okr",
+				answer: overview.okrProgress
+					? `OKR progress ${overview.okrProgress.cycleId}: ${Math.round(overview.okrProgress.progress * 10000) / 100}%.`
+					: "No OKR cycle selected (pass cycleId).",
+				answerKey: overview.okrProgress
+					? "mer.system.ask.okr"
+					: "mer.system.ask.okrNoCycle",
+				answerParams: overview.okrProgress
+					? {
+							v0: overview.okrProgress.cycleId,
+							v1:
+								Math.round(
+									overview.okrProgress.progress * 10000,
+								) / 100,
+						}
+					: {},
+				source: "strategy-okr:scorecard",
+				drilldown: [],
+			};
+		return {
+			question,
+			intent: "unknown",
 			answer: "I did not understand the question. Ask about revenue, orders, overdue receivables, inventory/alerts, approvals or OKR.",
 			answerKey: "mer.system.ask.unknown",
 			answerParams: {},
-			source: "executive-workspace", drilldown: [] };
+			source: "executive-workspace",
+			drilldown: [],
+		};
 	}
 
 	// ── Internals ──────────────────────────────────────────────────────
@@ -657,14 +831,29 @@ export class ExecutiveWorkspaceService {
 		};
 	}
 
-	private openAlertInstances(tenantId: string) {
+	/**
+	 * Open alert instances with identical metric+value+limit rows
+	 * (duplicate rules watching the same threshold) collapsed to one
+	 * representative each, so the queue, briefing and open-alert
+	 * count never multiply the same breach.
+	 */
+	private dedupedOpenAlerts(tenantId: string): {
+		instance: AlertInstanceView;
+		duplicates: AlertInstanceView[];
+	}[] {
 		if (!this.deps.reporting) return [];
 		const page = this.deps.reporting.listInstances(
 			tenantId,
 			{},
 			{ page: 1, pageSize: 100 },
 		);
-		return page.items.filter((instance) => instance.status !== "resolved");
+		return dedupeAlertInstances(
+			page.items.filter((instance) => instance.status !== "resolved"),
+		);
+	}
+
+	private openAlertInstances(tenantId: string): AlertInstanceView[] {
+		return this.dedupedOpenAlerts(tenantId).map((entry) => entry.instance);
 	}
 
 	private audit(

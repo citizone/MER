@@ -1,6 +1,7 @@
 "use client";
 
 import { useTranslation } from "react-i18next";
+import { enumLabel } from "@/lib/mer/systemLabels";
 import { matchesSearch, normalizeSearchText } from "@/lib/mer/text";
 import React, { useCallback, useEffect, useMemo, useState } from "react";
 import ReactApexChart from "react-apexcharts";
@@ -1054,7 +1055,7 @@ const RemindersView = () => {
       matchesSearch(
         q,
         bookingNumber(r.bookingId),
-        (CHANNEL_LABEL[r.channel] ? t(CHANNEL_LABEL[r.channel]) : r.channel),
+        (CHANNEL_LABEL[r.channel] ? t(CHANNEL_LABEL[r.channel]) : enumLabel(t, r.channel)),
         t(REMINDER_LABEL[r.status])
       )
   );
@@ -1109,7 +1110,7 @@ const RemindersView = () => {
           {
             key: "channel",
             header: t("mer.services.channel"),
-            render: r => (CHANNEL_LABEL[r.channel] ? t(CHANNEL_LABEL[r.channel]) : r.channel),
+            render: r => (CHANNEL_LABEL[r.channel] ? t(CHANNEL_LABEL[r.channel]) : enumLabel(t, r.channel)),
           },
           {
             key: "scheduled",

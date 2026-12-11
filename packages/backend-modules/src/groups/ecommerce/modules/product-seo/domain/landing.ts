@@ -29,6 +29,9 @@ export interface LandingCheck {
 	key: string;
 	passed: boolean;
 	detail: string;
+	/** Locale key (mer.system.seoLanding.*) for `detail`. */
+	detailKey?: string;
+	detailParams?: Record<string, string | number>;
 }
 
 /**
@@ -83,6 +86,16 @@ export function evaluateCategorySitelinkFitness(input: {
 					  )
 					? `title "${title}" is shared with another category page`
 					: `own title "${title}"`,
+		detailKey:
+			title.length === 0
+				? "mer.system.seoLanding.noTitle"
+				: input.otherTitles.some(
+							(other) =>
+								other.trim().toLowerCase() === title.toLowerCase(),
+					  )
+					? "mer.system.seoLanding.sharedTitle"
+					: "mer.system.seoLanding.ownTitle",
+		detailParams: { v0: title },
 	});
 	checks.push({
 		key: "own-h1",
@@ -105,11 +118,15 @@ export function evaluateCategorySitelinkFitness(input: {
 		key: "intro-thickness",
 		passed: introWords >= CATEGORY_MIN_INTRO_WORDS,
 		detail: `${introWords} intro word(s), minimum ${CATEGORY_MIN_INTRO_WORDS}`,
+		detailKey: "mer.system.seoLanding.introThickness",
+		detailParams: { v0: introWords, v1: CATEGORY_MIN_INTRO_WORDS },
 	});
 	checks.push({
 		key: "depth",
 		passed: input.clicksFromHome <= CATEGORY_MAX_CLICKS_FROM_HOME,
 		detail: `${input.clicksFromHome} click(s) from home (max ${CATEGORY_MAX_CLICKS_FROM_HOME}); root categories sit in the main menu at 1 click`,
+		detailKey: "mer.system.seoLanding.depth",
+		detailParams: { v0: input.clicksFromHome, v1: CATEGORY_MAX_CLICKS_FROM_HOME },
 	});
 	checks.push({
 		key: "canonical",
@@ -118,6 +135,11 @@ export function evaluateCategorySitelinkFitness(input: {
 			input.canonicalUrl === input.expectedCanonicalUrl
 				? "canonical is self-referencing"
 				: `canonical ${input.canonicalUrl} != ${input.expectedCanonicalUrl}`,
+		detailKey:
+			input.canonicalUrl === input.expectedCanonicalUrl
+				? "mer.system.seoLanding.canonicalSelf"
+				: "mer.system.seoLanding.canonicalMismatch",
+		detailParams: { v0: input.canonicalUrl, v1: input.expectedCanonicalUrl },
 	});
 	checks.push({
 		key: "sitemap",
@@ -125,11 +147,19 @@ export function evaluateCategorySitelinkFitness(input: {
 		detail: input.inSitemap
 			? "present in the sitemap"
 			: "absent from the sitemap",
+		detailKey: input.inSitemap
+			? "mer.system.seoLanding.sitemapPresent"
+			: "mer.system.seoLanding.sitemapAbsent",
 	});
 	checks.push({
 		key: "link-coverage",
 		passed: input.childCategoryCount + input.publishedProductCount > 0,
 		detail: `${input.childCategoryCount} child categor(ies), ${input.publishedProductCount} published product(s) linked from this page`,
+		detailKey: "mer.system.seoLanding.linkCoverage",
+		detailParams: {
+			v0: input.childCategoryCount,
+			v1: input.publishedProductCount,
+		},
 	});
 	const passed = checks.filter((check) => check.passed).length;
 	return {

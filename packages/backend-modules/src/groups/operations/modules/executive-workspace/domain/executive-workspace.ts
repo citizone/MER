@@ -76,7 +76,29 @@ export interface ActionItem {
 	 * titles), which always render verbatim.
 	 */
 	titleKey?: string;
+	/**
+	 * Interpolation params for titleKey. A param value that is itself
+	 * a locale key (`mer.*`, e.g. an alert's metric label key in v0)
+	 * must be translated before interpolation; named params
+	 * (metric/metricKey/value/limit/severity/severityKey/ruleName/
+	 * ruleNameKey) carry the same data for logic and drill-down.
+	 */
 	titleParams?: Record<string, string | number>;
+	/** Alert items: raw metric key (logic only, never display). */
+	metric?: string;
+	/** Alert items: locale key of the metric label. */
+	metricKey?: string;
+	/** Alert items: locale key of the severity label. */
+	severityKey?: string;
+	ruleName?: string;
+	ruleNameKey?: string;
+	/**
+	 * Alert items collapsed from identical metric+value+limit
+	 * instances owned by duplicate rules: how many extra instances
+	 * this row represents, and every instance id behind the row.
+	 */
+	duplicateCount?: number;
+	instanceIds?: string[];
 	sourceType: string;
 	sourceId: string;
 	deeplink: string;
@@ -107,8 +129,19 @@ export interface ExecutiveBriefing {
 	openAlerts: {
 		instanceId: string;
 		metric: string;
+		/** Locale key of the metric label (render this, not `metric`). */
+		metricKey: string;
 		severity: string;
+		severityKey: string;
 		value: number;
 		limit: number;
+		title: string;
+		titleKey: string;
+		titleParams: Record<string, string | number>;
+		ruleName?: string;
+		ruleNameKey?: string;
+		/** Extra identical metric+value+limit instances collapsed here. */
+		duplicateCount: number;
+		instanceIds: string[];
 	}[];
 }

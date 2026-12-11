@@ -834,16 +834,21 @@ async function seedIntoOrg(
 	for (const order of data.orders.filter((o) => o.channel !== "pos")) {
 		const channelType =
 			order.channel === "marketplace" ? "marketplace" : "web-storefront";
+		// Display name uses a human label, never the raw channel-type enum.
+		const channelName =
+			channelType === "marketplace"
+				? "MER Demo — Sàn thương mại điện tử"
+				: "MER Demo — Website bán hàng";
 		let channelId = channelIdByType.get(channelType);
 		if (!channelId) {
 			const existing = services.omnichannel
 				.listChannels(orgId, { type: channelType }, { page: 1, pageSize: 50 })
-				.items.find((channel) => channel.name === `MER Demo ${channelType}`);
+				.items.find((channel) => channel.name === channelName);
 			channelId =
 				existing?.id ??
 				services.omnichannel.createChannel(orgId, {
 					type: channelType,
-					name: `MER Demo ${channelType}`,
+					name: channelName,
 					warehouseId: firstWarehouseId ?? "",
 				}).id;
 			channelIdByType.set(channelType, channelId as string);

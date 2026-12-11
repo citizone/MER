@@ -21,6 +21,7 @@ import {
 import { useTranslation } from "react-i18next";
 import i18n from "@/components/Common/data/i18n";
 import { matchesSearch } from "@/lib/mer/text";
+import { localizeRecordText } from "@/lib/mer/systemLabels";
 // Module-level labels/configs cannot call hooks; they resolve through the
 // same i18next instance (keySeparator: false). Components shadow this with
 // useTranslation() so they re-render on language change.
@@ -127,7 +128,10 @@ function usePacks(lang: Lang) {
   }, [orgId, lang]);
   useEffect(() => { void load(); }, [load]);
   const packName = useCallback(
-    (code: string) => packs.find(p => p.code === code)?.name ?? humanize(code), [packs]);
+    (code: string) => {
+      const pack = packs.find(p => p.code === code);
+      return pack ? localizeRecordText(t, pack, "name") : humanize(code);
+    }, [packs, t]);
   return { orgId, packs, apps, config, loading, error, load, packName };
 }
 type PacksData = ReturnType<typeof usePacks>;
@@ -170,7 +174,7 @@ const PacksView = () => {
   const [selected, setSelected] = useState<IndustryPack | null>(null);
   const [kit, setKit] = useState<StarterKit | null>(null);
   const [confirm, setConfirm] = useState<ConfirmState | null>(null);
-  const filtered = packs.filter(p => matchesSearch(search, p.name, p.industry, p.description));
+  const filtered = packs.filter(p => matchesSearch(search, localizeRecordText(t, p, "name"), p.industry, localizeRecordText(t, p, "description")));
   return (
     <React.Fragment>
       <CrudToastContainer /><ErrorNotice error={error} />
@@ -182,16 +186,16 @@ const PacksView = () => {
         emptyTitle={t("mer.industryPacks.noIndustryPacksYet")}
         onRowClick={setSelected} rowKey={p => p.code}
         columns={[
-          { key: "name", header: t("mer.industryPacks.pack"), render: p => <span className="fw-medium">{p.name}</span> },
+          { key: "name", header: t("mer.industryPacks.pack"), render: p => <span className="fw-medium">{localizeRecordText(t, p, "name")}</span> },
           { key: "industry", header: t("mer.industryPacks.industry"), render: p => humanize(p.industry) },
           { key: "modules", header: t("mer.industryPacks.recommendedModules"), render: p => p.recommendedModules.length },
-          { key: "desc", header: t("mer.industryPacks.description"), render: p => p.description },
+          { key: "desc", header: t("mer.industryPacks.description"), render: p => localizeRecordText(t, p, "description") },
           { key: "actions", header: "", render: p => (
             <CrudRowActions actions={[
               { label: t("mer.industryPacks.applyThisPack"), icon: "ri-check-line",
                 onClick: () => setConfirm({
                   title: t("mer.industryPacks.applyIndustryPack"),
-                  message: t("mer.industryPacks.applyingValueEnablesValueRecommendedModulesAnd", { v0: p.name, v1: p.recommendedModules.length }),
+                  message: t("mer.industryPacks.applyingValueEnablesValueRecommendedModulesAnd", { v0: localizeRecordText(t, p, "name"), v1: p.recommendedModules.length }),
                   confirmLabel: t("mer.industryPacks.applyPack"),
                   onConfirm: async () => {
                     await applyPack(orgId, p.code);
@@ -210,13 +214,13 @@ const PacksView = () => {
           ) },
         ]}
       />
-      <DetailModal isOpen={!!selected} title={selected?.name ?? ""}
+      <DetailModal isOpen={!!selected} title={selected ? localizeRecordText(t, selected, "name") : ""}
         onClose={() => setSelected(null)} size="lg">
         {selected && (
           <React.Fragment>
             <DetailRows rows={[
               [t("mer.industryPacks.industry"), humanize(selected.industry)],
-              [t("mer.industryPacks.description"), selected.description],
+              [t("mer.industryPacks.description"), localizeRecordText(t, selected, "description")],
               [t("mer.industryPacks.sampleData"),
                 selected.seedDatasets.map(humanize).join(", ") || "—"],
               [t("mer.industryPacks.startingSettings"),
@@ -242,7 +246,7 @@ const PacksView = () => {
               </tr></thead>
               <tbody>
                 {kit.steps.map((s, i) => (
-                  <tr key={i}><td>{s.title}</td>
+                  <tr key={i}><td>{localizeRecordText(t, s, "title")}</td>
                     <td>{s.estimatedMinutes} {t("mer.industryPacks.min")}</td>
                     <td>{s.done
                       ? <Badge color="success">{t("mer.industryPacks.done")}</Badge>
@@ -278,7 +282,7 @@ const CompareView = () => {
   const [a, setA] = useState("");
   const [b, setB] = useState("");
   const [result, setResult] = useState<PackComparison | null>(null);
-  const options = packs.map(p => ({ value: p.code, label: p.name }));
+  const options = packs.map(p => ({ value: p.code, label: localizeRecordText(t, p, "name") }));
   return (
     <React.Fragment>
       <CrudToastContainer /><ErrorNotice error={error} />
@@ -392,7 +396,7 @@ const ConfigurationView = () => {
                 </p>
               : suggestions.suggestions.map((s, i) => (
                   <div key={i} className="border rounded p-2 mb-2">
-                    <div className="fw-medium">{s.title}</div>
+                    <div className="fw-medium">{localizeRecordText(t, s, "title")}</div>
                     <div className="text-muted fs-13">{s.reason}</div>
                   </div>
                 ))}
@@ -439,7 +443,7 @@ const ConfigurationView = () => {
         fields={[
           { name: "storeCode", label: t("mer.industryPacks.storeCode"), required: true, col: 6 },
           { name: "packCode", label: t("mer.industryPacks.pack"), type: "select", required: true, col: 6,
-            options: packs.map(p => ({ value: p.code, label: p.name })) },
+            options: packs.map(p => ({ value: p.code, label: localizeRecordText(t, p, "name") })) },
           { name: "feature", label: t("mer.industryPacks.feature"), type: "select", required: true, col: 6,
             options: Object.entries(FEATURE_LABELS).map(([k, v]) => ({
               value: k, label: t(v.key),
@@ -574,7 +578,7 @@ const TemplatesView = () => {
             <label className="form-label">{t("mer.industryPacks.pack")}</label>
             <Input type="select" value={code} onChange={e => setCode(e.target.value)}>
               <option value="">{t("mer.industryPacks.chooseAPack")}</option>
-              {packs.map(p => <option key={p.code} value={p.code}>{p.name}</option>)}
+              {packs.map(p => <option key={p.code} value={p.code}>{localizeRecordText(t, p, "name")}</option>)}
             </Input>
           </div>
           <Button color="primary" disabled={!code}

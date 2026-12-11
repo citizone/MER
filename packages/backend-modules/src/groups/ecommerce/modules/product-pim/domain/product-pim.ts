@@ -238,6 +238,14 @@ export interface PublishFieldIssue {
 	field: string;
 	code: string;
 	message: string;
+	/** Locale key (mer.system.pimPublish.*) for `message`; the raw
+	 *  field/channel/status travel as messageFieldKey /
+	 *  messageChannelKey / messageStatusKey for client translation. */
+	messageKey?: string;
+	messageParams?: Record<string, string | number>;
+	messageFieldKey?: string;
+	messageChannelKey?: string;
+	messageStatusKey?: string;
 }
 
 export type PublishItemStatus = "pending" | "published" | "failed";

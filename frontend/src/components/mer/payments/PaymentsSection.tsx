@@ -19,6 +19,7 @@ import {
 } from "reactstrap";
 import ReactApexChart from "react-apexcharts";
 import { useTranslation } from "react-i18next";
+import { enumLabel } from "@/lib/mer/systemLabels";
 import BreadCrumb from "@/components/Common/BreadCrumb";
 import {
   CrudDataTable,
@@ -270,7 +271,7 @@ function DashboardView({
                         {connection.displayName}
                       </div>
                       <div className="text-muted fs-12">
-                        {connection.provider} · {String(connection.environment)}
+                        {enumLabel(t, connection.provider)} · {enumLabel(t, String(connection.environment))}
                       </div>
                     </div>
                     <PaymentStatusBadge
@@ -287,7 +288,7 @@ function DashboardView({
                       key={row.provider}
                       className="d-flex justify-content-between py-1"
                     >
-                      <span>{row.provider}</span>
+                      <span>{enumLabel(t, row.provider)}</span>
                       <span className="text-muted">
                         {row.count.toLocaleString(locale)} ·{" "}
                         {fmtMoney(row.amount, "VND", locale)}
@@ -325,7 +326,7 @@ function DashboardView({
                 {recent.map((transaction: PaymentTransaction) => (
                   <tr key={transaction.id}>
                     <td className="fw-medium">{transaction.reference}</td>
-                    <td>{transaction.provider}</td>
+                    <td>{enumLabel(t, transaction.provider)}</td>
                     <td>{fmtMoney(transaction.amount, transaction.currency, locale)}</td>
                     <td>
                       <PaymentStatusBadge status={transaction.status} />

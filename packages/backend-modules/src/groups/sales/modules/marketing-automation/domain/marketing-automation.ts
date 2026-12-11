@@ -169,6 +169,11 @@ export interface DiscountLine {
 	voucherId?: string;
 	ruleKind: PromoRuleKind | "voucher";
 	description: string;
+	/** Locale key (mer.system.marketing.*) for `description`; raw rule
+	 *  kind travels as descriptionRuleKindKey for client translation. */
+	descriptionKey?: string;
+	descriptionParams?: Record<string, string | number>;
+	descriptionRuleKindKey?: string;
 	/** Discount granted by this line, VND. */
 	amount: number;
 }

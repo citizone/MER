@@ -929,6 +929,7 @@ export class PlatformAdminService {
 				code: "tenant-suspended",
 				severity: "critical",
 				message: "The store is temporarily locked",
+				messageKey: "mer.system.platformHealth.tenantSuspended",
 			});
 		}
 		if (!branding) {
@@ -937,6 +938,7 @@ export class PlatformAdminService {
 				code: "branding-missing",
 				severity: "warning",
 				message: "The store has no branding record",
+				messageKey: "mer.system.platformHealth.brandingMissing",
 			});
 		}
 		if (!latestUsage) {
@@ -944,6 +946,7 @@ export class PlatformAdminService {
 				code: "no-usage-data",
 				severity: "info",
 				message: "No usage data from the platform collector yet",
+				messageKey: "mer.system.platformHealth.noUsageData",
 			});
 			return {
 				tenantId: tenant.id,
@@ -970,6 +973,8 @@ export class PlatformAdminService {
 				code: "usage-stale",
 				severity: "critical",
 				message: `Usage data is stale by ${staleDays} days`,
+				messageKey: "mer.system.platformHealth.usageStale",
+				messageParams: { v0: staleDays },
 				metric: "capturedAt",
 				value: latestUsage.capturedAt,
 			});
@@ -979,6 +984,8 @@ export class PlatformAdminService {
 				code: "usage-stale",
 				severity: "warning",
 				message: `Usage data is stale by ${staleDays} days`,
+				messageKey: "mer.system.platformHealth.usageStale",
+				messageParams: { v0: staleDays },
 				metric: "capturedAt",
 				value: latestUsage.capturedAt,
 			});
@@ -993,6 +1000,8 @@ export class PlatformAdminService {
 					code: "tenant-inactive",
 					severity: "critical",
 					message: `The store has been inactive for ${inactiveDays} days`,
+				messageKey: "mer.system.platformHealth.tenantInactive",
+				messageParams: { v0: inactiveDays },
 					metric: "lastActiveAt",
 					value: latestUsage.lastActiveAt,
 				});
@@ -1002,6 +1011,8 @@ export class PlatformAdminService {
 					code: "tenant-inactive",
 					severity: "warning",
 					message: `The store has been inactive for ${inactiveDays} days`,
+				messageKey: "mer.system.platformHealth.tenantInactive",
+				messageParams: { v0: inactiveDays },
 					metric: "lastActiveAt",
 					value: latestUsage.lastActiveAt,
 				});
@@ -1024,6 +1035,10 @@ export class PlatformAdminService {
 					code: "usage-over-limit",
 					severity: "critical",
 					message: `${field} exceeds the package limit for ${tenant.packageTier} (${value}/${limit})`,
+					messageKey: "mer.system.platformHealth.usageOverLimit",
+					messageParams: { v0: value, v1: limit },
+					messageFieldKey: `mer.system.platformHealth.field.${field}`,
+					messageTierKey: `mer.system.platformHealth.tier.${tenant.packageTier}`,
 					metric: field,
 					value,
 					limit,
@@ -1035,6 +1050,10 @@ export class PlatformAdminService {
 					code: "usage-near-limit",
 					severity: "warning",
 					message: `${field} is close to the package limit for ${tenant.packageTier} (${value}/${limit})`,
+					messageKey: "mer.system.platformHealth.usageNearLimit",
+					messageParams: { v0: value, v1: limit },
+					messageFieldKey: `mer.system.platformHealth.field.${field}`,
+					messageTierKey: `mer.system.platformHealth.tier.${tenant.packageTier}`,
 					metric: field,
 					value,
 					limit,

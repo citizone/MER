@@ -1,6 +1,7 @@
 "use client";
 
 import { useTranslation } from "react-i18next";
+import { enumLabel } from "@/lib/mer/systemLabels";
 import { matchesSearch } from "@/lib/mer/text";
 import React, { useCallback, useEffect, useState } from "react";
 import { Badge, Button, Card, CardBody, Input, Table } from "reactstrap";
@@ -184,7 +185,7 @@ const AssetsView = () => {
         columns={[
           { key: "code", header: t("mer.assets.assetCode"), render: a => <span className="fw-medium">{a.code}</span> },
           { key: "name", header: t("mer.assets.asset"), render: a => a.name },
-          { key: "category", header: t("mer.assets.category"), render: a => a.category },
+          { key: "category", header: t("mer.assets.category"), render: a => enumLabel(t, a.category) },
           { key: "location", header: t("mer.assets.location"), render: a => a.location ?? "—" },
           { key: "price", header: t("mer.assets.originalCost"), render: a => fmtVnd(a.purchasePrice) },
           { key: "status", header: t("mer.assets.status"), render: a => <StatusPill status={a.status} map={ASSET_STATUS} /> },

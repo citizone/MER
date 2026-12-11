@@ -356,7 +356,11 @@ export interface ProjectForecast {
     taskCount: number; completedTaskCount: number; overdueTaskCount: number;
     remainingMinutes: number; forecastCompletionAt?: number;
     delayDays: number; risk: MilestoneRisk;
-    recoveryActions: { description: string }[];
+    recoveryActions: {
+      description: string;
+      descriptionKey?: string;
+      descriptionParams?: Record<string, string | number>;
+    }[];
   }[];
 }
 export async function getProjectForecast(

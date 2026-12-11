@@ -6,7 +6,12 @@ import {
 	assertString,
 } from "@mer/backend-platform";
 import type { PosSalesService } from "../../../../sales/modules/pos-sales/application/pos-sales.service";
-import type { AlertInstance, ReportChannel } from "../domain/reporting-alerts";
+import {
+	metricLabelEn,
+	metricLabelKey,
+	type AlertInstance,
+	type ReportChannel,
+} from "../domain/reporting-alerts";
 import type { ReportingAlertsStore } from "./reporting-alerts-store";
 import type {
 	CallOptions,
@@ -40,7 +45,7 @@ export interface ReportDigest {
 		params: Record<string, string | number>;
 		text: string;
 	}[];
-	metrics: { metric: string; value: number }[];
+	metrics: { metric: string; metricKey: string; value: number }[];
 	openAlerts: number;
 	criticalAlerts: number;
 	createdAt: number;
@@ -118,8 +123,14 @@ export class Up26ReportingService {
 			},
 			...snapshots.map((snapshot) => ({
 				key: "mer.system.notification.digestMetricLine",
-				params: { v0: snapshot.metric, v1: snapshot.value },
-				text: `- ${snapshot.metric}: ${snapshot.value}`,
+				// v0 is the metric label locale key, not the raw metric.
+				params: {
+					v0: metricLabelKey(snapshot.metric),
+					v1: snapshot.value,
+					metric: snapshot.metric,
+					metricKey: metricLabelKey(snapshot.metric),
+				},
+				text: `- ${metricLabelEn(snapshot.metric)}: ${snapshot.value}`,
 			})),
 			{
 				key: "mer.system.notification.digestOpenAlerts",
@@ -141,6 +152,7 @@ export class Up26ReportingService {
 			bodyLines,
 			metrics: snapshots.map((snapshot) => ({
 				metric: snapshot.metric,
+				metricKey: metricLabelKey(snapshot.metric),
 				value: snapshot.value,
 			})),
 			openAlerts: open.length,

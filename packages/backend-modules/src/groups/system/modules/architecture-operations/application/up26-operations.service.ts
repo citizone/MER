@@ -84,6 +84,9 @@ export interface HealthAlert {
 	code: string;
 	severity: "warning" | "critical";
 	message: string;
+	/** Locale key (mer.system.opsHealth.*) for `message`. */
+	messageKey?: string;
+	messageParams?: Record<string, string | number>;
 	value: number;
 	threshold: number;
 }
@@ -355,6 +358,8 @@ export class Up26OperationsService {
 						? "critical"
 						: "warning",
 				message: `Error rate ${errorRatePct}% exceeds the threshold ${limits.errorRatePct}%`,
+				messageKey: "mer.system.opsHealth.errorRateHigh",
+				messageParams: { v0: errorRatePct, v1: limits.errorRatePct },
 				value: errorRatePct,
 				threshold: limits.errorRatePct,
 			});
@@ -365,6 +370,8 @@ export class Up26OperationsService {
 				code: "OFFLINE_BACKLOG_HIGH",
 				severity: "warning",
 				message: `The offline queue still has ${offline.accepted} operations not yet applied`,
+				messageKey: "mer.system.opsHealth.offlineBacklog",
+				messageParams: { v0: offline.accepted },
 				value: offline.accepted,
 				threshold: limits.offlineBacklog,
 			});
@@ -375,6 +382,8 @@ export class Up26OperationsService {
 				code: "OFFLINE_FAILED",
 				severity: "warning",
 				message: `${offline.failed} offline operations failed to apply`,
+				messageKey: "mer.system.opsHealth.offlineFailed",
+				messageParams: { v0: offline.failed },
 				value: offline.failed,
 				threshold: limits.offlineFailed,
 			});
@@ -385,6 +394,8 @@ export class Up26OperationsService {
 				code: "BACKUP_DRILL_OVERDUE",
 				severity: "critical",
 				message: `${overdueDrills} overdue recovery drills has no evidence`,
+				messageKey: "mer.system.opsHealth.backupDrillOverdue",
+				messageParams: { v0: overdueDrills },
 				value: overdueDrills,
 				threshold: 0,
 			});

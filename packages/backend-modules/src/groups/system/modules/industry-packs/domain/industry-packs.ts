@@ -19,8 +19,11 @@ export interface IndustryPack {
 	/** Stable template code, e.g. "retail-electronics". */
 	code: string;
 	name: string;
+	/** Locale keys (mer.system.industryPack.<code>.*). */
+	nameKey?: string;
 	industry: string;
 	description: string;
+	descriptionKey?: string;
 	/** Catalog slugs the pack recommends enabling. */
 	recommendedModules: string[];
 	/** Default operating settings for the trade (free-form by design). */
@@ -57,8 +60,10 @@ export interface PackComparison {
 export const INDUSTRY_PACKS: readonly IndustryPack[] = [
 	{
 		code: "retail-electronics",
+		nameKey: "mer.system.industryPack.retail-electronics.name",
 		name: "Retail — Electronics & Appliances",
 		industry: "retail",
+		descriptionKey: "mer.system.industryPack.retail-electronics.description",
 		description:
 			"Phone/laptop/appliance retail as benchmarked from the three large Vietnamese chains: variant-heavy catalog, consumer installments, trade-in, serial warranty and COD delivery.",
 		recommendedModules: [
@@ -103,8 +108,10 @@ export const INDUSTRY_PACKS: readonly IndustryPack[] = [
 	},
 	{
 		code: "fnb",
+		nameKey: "mer.system.industryPack.fnb.name",
 		name: "Food & Beverage",
 		industry: "fnb",
+		descriptionKey: "mer.system.industryPack.fnb.description",
 		description:
 			"Restaurants and cafés: table service with kitchen tickets and recipe-driven stock, counter sales, delivery and shift-based staff.",
 		recommendedModules: [
@@ -131,8 +138,10 @@ export const INDUSTRY_PACKS: readonly IndustryPack[] = [
 	},
 	{
 		code: "services",
+		nameKey: "mer.system.industryPack.services.name",
 		name: "Services & Booking",
 		industry: "services",
+		descriptionKey: "mer.system.industryPack.services.description",
 		description:
 			"Salons, clinics, repair and field services: sell time through bookings, remind customers, and follow up with warranty on the work done.",
 		recommendedModules: [
@@ -156,8 +165,10 @@ export const INDUSTRY_PACKS: readonly IndustryPack[] = [
 	},
 	{
 		code: "fashion",
+		nameKey: "mer.system.industryPack.fashion.name",
 		name: "Thời trang",
 		industry: "fashion",
+		descriptionKey: "mer.system.industryPack.fashion.description",
 		description:
 			"Bán lẻ thời trang: biến thể size/màu, đổi trả theo mùa, bán đa kênh và khách hàng thân thiết.",
 		recommendedModules: [
@@ -187,8 +198,10 @@ export const INDUSTRY_PACKS: readonly IndustryPack[] = [
 	},
 	{
 		code: "pharmacy",
+		nameKey: "mer.system.industryPack.pharmacy.name",
 		name: "Nhà thuốc",
 		industry: "pharmacy",
+		descriptionKey: "mer.system.industryPack.pharmacy.description",
 		description:
 			"Nhà thuốc: quản lý lô/hạn dùng, cảnh báo sắp hết hạn, bán theo đơn và tra cứu tương tác cơ bản.",
 		recommendedModules: [
@@ -212,8 +225,10 @@ export const INDUSTRY_PACKS: readonly IndustryPack[] = [
 	},
 	{
 		code: "spa",
+		nameKey: "mer.system.industryPack.spa.name",
 		name: "Spa & làm đẹp",
 		industry: "spa",
+		descriptionKey: "mer.system.industryPack.spa.description",
 		description:
 			"Spa/salon: đặt lịch theo kỹ thuật viên, gói liệu trình, nhắc lịch và hoa hồng dịch vụ.",
 		recommendedModules: [
@@ -235,8 +250,10 @@ export const INDUSTRY_PACKS: readonly IndustryPack[] = [
 	},
 	{
 		code: "building-materials",
+		nameKey: "mer.system.industryPack.building-materials.name",
 		name: "Vật liệu xây dựng",
 		industry: "building-materials",
+		descriptionKey: "mer.system.industryPack.building-materials.description",
 		description:
 			"Vật liệu xây dựng: báo giá theo công trình, giao hàng cồng kềnh, công nợ nhà thầu và chiết khấu theo khối lượng.",
 		recommendedModules: [
@@ -265,8 +282,10 @@ export const INDUSTRY_PACKS: readonly IndustryPack[] = [
 	},
 	{
 		code: "manufacturing",
+		nameKey: "mer.system.industryPack.manufacturing.name",
 		name: "Light Manufacturing",
 		industry: "manufacturing",
+		descriptionKey: "mer.system.industryPack.manufacturing.description",
 		description:
 			"Make-to-stock and make-to-order shops: BOMs, production orders with a quality gate, asset care and project-style costing.",
 		recommendedModules: [

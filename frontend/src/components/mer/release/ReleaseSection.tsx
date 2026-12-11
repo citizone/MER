@@ -42,6 +42,7 @@ import {
   type ReleaseProgress,
 } from "@/lib/mer/release";
 import { useTranslation } from "react-i18next";
+import { enumLabel } from "@/lib/mer/systemLabels";
 import i18n from "@/components/Common/data/i18n";
 // Module-level labels/configs cannot call hooks; they resolve through the
 // same i18next instance (keySeparator: false). Components shadow this with
@@ -203,7 +204,7 @@ const ReleasesView = () => {
                   </td>
                   <td className="fw-medium">{r.title}</td>
                   <td>
-                    <Badge color={STATUS_BADGE[r.status]}>{r.status}</Badge>
+                    <Badge color={STATUS_BADGE[r.status]}>{enumLabel(t, r.status)}</Badge>
                   </td>
                   <td className="fs-13">{r.targetDate ? fmtTime(r.targetDate) : "—"}</td>
                   <td className="text-nowrap">
@@ -375,7 +376,7 @@ const ReleasesView = () => {
                     </td>
                     <td>{g.required ? t("mer.release.yes") : t("mer.release.no")}</td>
                     <td>
-                      <Badge color={STATUS_BADGE[g.status]}>{g.status}</Badge>
+                      <Badge color={STATUS_BADGE[g.status]}>{enumLabel(t, g.status)}</Badge>
                     </td>
                     <td className="fs-12">
                       {g.deviations.length === 0
@@ -425,7 +426,7 @@ const ReleasesView = () => {
                   {(notes.gates ?? []).map(g => (
                     <li key={g.gateKey}>
                       
-                      {t("mer.release.gate")} {g.title}: {g.status}
+                      {t("mer.release.gate")} {g.title}: {enumLabel(t, g.status)}
                     </li>
                   ))}
                 </ul>

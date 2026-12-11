@@ -41,6 +41,7 @@ import {
 } from "@/components/mer/shared/dashboard";
 import type { PageResult } from "@/lib/mer/api";
 import { matchesSearch } from "@/lib/mer/text";
+import { localizeRecordText } from "@/lib/mer/systemLabels";
 import { listAccounts, type AccountView, type RoleName } from "@/lib/mer/users";
 import {
   NOTIFICATION_CATEGORIES,
@@ -281,7 +282,7 @@ function DashboardView({
                         item.readAt ? "" : "fw-semibold"
                       }`}
                     >
-                      {item.title}
+                      {localizeRecordText(t, item, "title")}
                     </p>
                     <span className="text-muted fs-12">
                       {categoryLabel(t, item.category)} ·{" "}
@@ -1256,10 +1257,10 @@ function ListView({
                           <NotificationAvatar item={item} />
                           <div className="overflow-hidden">
                             <p className="mb-0 fs-13 text-truncate">
-                              {item.title}
+                              {localizeRecordText(t, item, "title")}
                             </p>
                             <p className="mb-0 fs-12 text-muted text-truncate">
-                              {item.body}
+                              {localizeRecordText(t, item, "body")}
                             </p>
                           </div>
                         </div>
@@ -1349,14 +1350,14 @@ function ListView({
                 <div className="d-flex align-items-start mb-3">
                   <NotificationAvatar item={detail} />
                   <div className="overflow-hidden">
-                    <h6 className="mb-1">{detail.title}</h6>
+                    <h6 className="mb-1">{localizeRecordText(t, detail, "title")}</h6>
                     <span className="text-muted fs-12">
                       {detail.actorName ?? t("mer.notifications.systemActor")} ·{" "}
                       {fmt.dateTime(detail.createdAt)}
                     </span>
                   </div>
                 </div>
-                <p className="fs-13">{detail.body}</p>
+                <p className="fs-13">{localizeRecordText(t, detail, "body")}</p>
                 <Table responsive size="sm" className="align-middle">
                   <tbody>
                     <tr>
@@ -1450,7 +1451,7 @@ function ListView({
                     onClick={() =>
                       setPendingDelete({
                         ids: [detail.id],
-                        label: detail.title,
+                        label: localizeRecordText(t, detail, "title"),
                       })
                     }
                   >

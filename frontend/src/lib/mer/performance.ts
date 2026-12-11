@@ -424,6 +424,8 @@ export interface PerformanceAlert {
   reasons: {
     code: string;
     message: string;
+    messageKey?: string;
+    messageParams?: Record<string, string | number>;
     metrics: Record<string, number>;
   }[];
   latestFinalScore: number | null;

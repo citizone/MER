@@ -233,7 +233,7 @@ export class Up26BiService {
 				.map((unit) => ({
 					branchId: unit.branchId,
 					departmentId: unit.departmentId,
-					message: `Over budget by ${unit.variancePct}% (threshold ${threshold}%)`,
+					message: `Over budget by ${unit.variancePct}% — threshold ${threshold}%`,
 					messageKey: "mer.system.bi.overBudget",
 					messageParams: { v0: unit.variancePct, v1: threshold },
 					variancePct: unit.variancePct,

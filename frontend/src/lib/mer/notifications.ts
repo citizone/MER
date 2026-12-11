@@ -69,7 +69,9 @@ export interface NotificationItem {
   category: NotificationCategory;
   severity: NotificationSeverity;
   title: string;
+  titleKey?: string;
   body: string;
+  bodyKey?: string;
   actorName?: string | null;
   actorAvatarUrl?: string | null;
   actionUrl?: string | null;

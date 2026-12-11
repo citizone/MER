@@ -3,6 +3,7 @@
 import { useTranslation } from "react-i18next";
 import type { TFunction } from "i18next";
 import { matchesSearch } from "@/lib/mer/text";
+import { localizeRecordText } from "@/lib/mer/systemLabels";
 import React, { useCallback, useEffect, useState } from "react";
 import { Badge, Button, Input, Progress, Table } from "reactstrap";
 import BreadCrumb from "@/components/Common/BreadCrumb";
@@ -362,7 +363,7 @@ const ProjectsView = () => {
                       <tr key={i}><td>{m.name}</td>
                         <td><StatusPill status={m.risk} map={RISK} /></td>
                         <td>{fmtTime(m.forecastCompletionAt)}</td>
-                        <td className="fs-12">{m.recoveryActions[0]?.description ?? "—"}</td></tr>
+                        <td className="fs-12">{m.recoveryActions[0] ? localizeRecordText(t, m.recoveryActions[0], "description") : "—"}</td></tr>
                     ))}
                   </tbody>
                 </Table>

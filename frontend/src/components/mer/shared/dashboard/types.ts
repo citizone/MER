@@ -202,11 +202,12 @@ export type DashboardTranslate = (
 ) => string;
 
 export function statusLabelKey(status: string): string {
-  return `mer.status.${status.toLowerCase()}`;
+  return `mer.status.${status.toLowerCase().replace(/[\s-]+/g, "_")}`;
 }
 
 export function statusLabel(status: string, t: DashboardTranslate): string {
-  const known = STATUS_LABELS_EN[status.toLowerCase()];
+  const known =
+    STATUS_LABELS_EN[status.toLowerCase().replace(/[\s-]+/g, "_")];
   if (known) return t(statusLabelKey(status), { defaultValue: known });
   const words = status.replace(/[_-]+/g, " ").trim();
   return words ? words.charAt(0).toUpperCase() + words.slice(1) : status;

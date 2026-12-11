@@ -18,6 +18,9 @@ export interface SeoAuditIssue {
 	entityType: "product" | "category" | "tag" | "redirect";
 	entityId?: string;
 	message: string;
+	/** Locale key (mer.system.seoAudit.*) for `message`. */
+	messageKey?: string;
+	messageParams?: Record<string, string | number>;
 }
 
 export interface SeoAuditReport {
@@ -53,6 +56,8 @@ export function runSeoAudit(input: SeoAuditInput): SeoAuditReport {
 				entityType: "product",
 				entityId: product.id,
 				message: `Product ${product.slug} has no seoTitle`,
+				messageKey: "mer.system.seoAudit.missingSeoTitle",
+				messageParams: { v0: product.slug },
 			});
 		}
 		if (!product.seoDescription?.trim()) {
@@ -62,6 +67,8 @@ export function runSeoAudit(input: SeoAuditInput): SeoAuditReport {
 				entityType: "product",
 				entityId: product.id,
 				message: `Product ${product.slug} has no seoDescription`,
+				messageKey: "mer.system.seoAudit.missingSeoDescription",
+				messageParams: { v0: product.slug },
 			});
 		}
 		const titleKey = (product.seoTitle ?? product.name)
@@ -78,6 +85,8 @@ export function runSeoAudit(input: SeoAuditInput): SeoAuditReport {
 				entityType: "product",
 				entityId: product.id,
 				message: `Published product ${product.slug} has no image`,
+				messageKey: "mer.system.seoAudit.missingImage",
+				messageParams: { v0: product.slug },
 			});
 		} else if (product.images.some((image) => !image.alt.trim())) {
 			issues.push({
@@ -86,6 +95,8 @@ export function runSeoAudit(input: SeoAuditInput): SeoAuditReport {
 				entityType: "product",
 				entityId: product.id,
 				message: `Product ${product.slug} has an image without alt text`,
+				messageKey: "mer.system.seoAudit.missingImageAlt",
+				messageParams: { v0: product.slug },
 			});
 		}
 		if (!product.gtin?.trim() && !product.mpn?.trim()) {
@@ -95,6 +106,8 @@ export function runSeoAudit(input: SeoAuditInput): SeoAuditReport {
 				entityType: "product",
 				entityId: product.id,
 				message: `Product ${product.slug} has neither gtin nor mpn (Merchant feed will reject it)`,
+				messageKey: "mer.system.seoAudit.missingProductIdentifier",
+				messageParams: { v0: product.slug },
 			});
 		}
 	}
@@ -106,6 +119,8 @@ export function runSeoAudit(input: SeoAuditInput): SeoAuditReport {
 				entityType: "product",
 				entityId: owners[0],
 				message: `Title "${title}" is used by ${owners.length} published products: ${owners.join(", ")}`,
+				messageKey: "mer.system.seoAudit.duplicateTitle",
+				messageParams: { v0: title, v1: owners.length },
 			});
 		}
 	}
@@ -117,6 +132,8 @@ export function runSeoAudit(input: SeoAuditInput): SeoAuditReport {
 				severity: "error",
 				entityType: "redirect",
 				message: `Redirect ${redirect.from} -> ${redirect.to} points at a missing page`,
+				messageKey: "mer.system.seoAudit.brokenRedirect",
+				messageParams: { v0: redirect.from, v1: redirect.to },
 			});
 		}
 	}
@@ -145,6 +162,8 @@ export function runSeoAudit(input: SeoAuditInput): SeoAuditReport {
 				entityType: "category",
 				entityId: category.id,
 				message: `Category ${category.slug} has no published products`,
+				messageKey: "mer.system.seoAudit.emptyCategory",
+				messageParams: { v0: category.slug },
 			});
 		}
 	}
@@ -157,6 +176,8 @@ export function runSeoAudit(input: SeoAuditInput): SeoAuditReport {
 				entityType: "tag",
 				entityId: tag.id,
 				message: `Tag ${tag.slug} has no published products`,
+				messageKey: "mer.system.seoAudit.emptyTag",
+				messageParams: { v0: tag.slug },
 			});
 		} else if (count < MIN_PRODUCTS_FOR_INDEX) {
 			issues.push({
@@ -165,6 +186,8 @@ export function runSeoAudit(input: SeoAuditInput): SeoAuditReport {
 				entityType: "tag",
 				entityId: tag.id,
 				message: `Tag ${tag.slug} has only ${count} published products (< ${MIN_PRODUCTS_FOR_INDEX}); it is served noindex`,
+				messageKey: "mer.system.seoAudit.thinTag",
+				messageParams: { v0: tag.slug, v1: count, v2: MIN_PRODUCTS_FOR_INDEX },
 			});
 		}
 	}

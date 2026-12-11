@@ -150,9 +150,15 @@ export interface CartSession {
 }
 
 export interface DiscountLine {
-  campaignId: string;
-  campaignName: string;
-  ruleKind: PromoRuleKind;
+  campaignId?: string;
+  campaignName?: string;
+  voucherId?: string;
+  source?: string;
+  ruleKind: PromoRuleKind | "voucher";
+  description?: string;
+  descriptionKey?: string;
+  descriptionParams?: Record<string, string | number>;
+  descriptionRuleKindKey?: string;
   amount: number;
   voucherCode?: string;
 }

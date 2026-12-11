@@ -17,6 +17,7 @@ import Image from "next/image";
 import { useRouter } from "next/navigation";
 import SimpleBar from "simplebar-react";
 import { useTranslation } from "react-i18next";
+import { localizeRecordText } from "@/lib/mer/systemLabels";
 import {
   bulkUpdateNotifications,
   getNotificationChanges,
@@ -416,11 +417,11 @@ const NotificationDropdown = () => {
                             isUnread ? " fw-semibold" : ""
                           }`}
                         >
-                          {item.title}
+                          {localizeRecordText(t, item, "title")}
                         </h6>
                         {item.body && (
                           <div className="fs-13 text-muted">
-                            <p className="mb-1 text-truncate">{item.body}</p>
+                            <p className="mb-1 text-truncate">{localizeRecordText(t, item, "body")}</p>
                           </div>
                         )}
                         <p className="mb-0 fs-11 fw-medium text-uppercase text-muted">

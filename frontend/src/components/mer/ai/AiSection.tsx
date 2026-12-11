@@ -28,6 +28,7 @@ import {
   type AnomalyAlert, type DraftContent, type ForecastRun,
 } from "@/lib/mer/ai";
 import { useTranslation } from "react-i18next";
+import { enumLabel, localizeRecordText, metricLabelText } from "@/lib/mer/systemLabels";
 import i18n from "@/components/Common/data/i18n";
 import { matchesSearch } from "@/lib/mer/text";
 // Module-level labels/configs cannot call hooks; they resolve through the
@@ -173,7 +174,7 @@ function DocumentsView({ onPropose }: { onPropose: (e: AiDocumentExtraction) => 
       <Card key={doc.id}><CardBody>
         <div className="d-flex justify-content-between align-items-start mb-2">
           <h5 className="card-title mb-0">
-            {DOC_TYPE_LABEL_KEYS[doc.documentType] ? t(DOC_TYPE_LABEL_KEYS[doc.documentType]) : doc.documentType}
+            {DOC_TYPE_LABEL_KEYS[doc.documentType] ? t(DOC_TYPE_LABEL_KEYS[doc.documentType]) : enumLabel(t, doc.documentType)}
             {doc.invoiceNumber ? ` · ${doc.invoiceNumber}` : ""}{" "}
             <StatusBadge color={doc.confidence >= 0.8 ? "success" : doc.confidence >= 0.5 ? "warning" : "danger"}>
               {t("mer.ai.confidence")} {pct(doc.confidence)}</StatusBadge>{" "}
@@ -205,7 +206,7 @@ function DocumentsView({ onPropose }: { onPropose: (e: AiDocumentExtraction) => 
         {doc.issues.length > 0 && (
           <ul className="fs-13 text-danger mb-0">
             {doc.issues.map((issue, i) => (
-              <li key={i}><span className="fw-medium">{ISSUE_LABEL_KEYS[issue.code] ? t(ISSUE_LABEL_KEYS[issue.code]) : issue.code}</span>: {issue.message}</li>))}
+              <li key={i}><span className="fw-medium">{ISSUE_LABEL_KEYS[issue.code] ? t(ISSUE_LABEL_KEYS[issue.code]) : enumLabel(t, issue.code)}</span>: {localizeRecordText(t, issue, "message")}</li>))}
           </ul>)}
       </CardBody></Card>
     ))}
@@ -252,7 +253,7 @@ function ProposalsView({ extraction }: { extraction: AiDocumentExtraction | null
       {extraction
         ? <React.Fragment>
             <p className="text-muted">
-              {DOC_TYPE_LABEL_KEYS[extraction.documentType] ? t(DOC_TYPE_LABEL_KEYS[extraction.documentType]) : extraction.documentType}
+              {DOC_TYPE_LABEL_KEYS[extraction.documentType] ? t(DOC_TYPE_LABEL_KEYS[extraction.documentType]) : enumLabel(t, extraction.documentType)}
               {extraction.invoiceNumber ? ` · ${extraction.invoiceNumber}` : ""}
               {" · "}{fmtVnd(extraction.totalAmount)}
               {extraction.requiresManualConfirmation &&
@@ -300,7 +301,7 @@ function AskView() {
   const kpis = useAuditKpis(orgId);
   const [question, setQuestion] = useState("");
   const [error, setError] = useState("");
-  const [answer, setAnswer] = useState<string | null>(null);
+  const [answer, setAnswer] = useState<{ answer?: string; answerKey?: string; answerParams?: Record<string, string | number> } | null>(null);
   const [figures, setFigures] = useState<Record<string, number>>({});
   const [busy, setBusy] = useState(false);
   const ask = async () => {
@@ -308,7 +309,7 @@ function AskView() {
     setBusy(true);
     try {
       const r = await askAi(orgId, question.trim());
-      setAnswer(r.answer ?? t("mer.ai.noAnswerForThisQuestionYet"));
+      setAnswer(r);
       setFigures(r.figures ?? {});
     } catch (e) { notifyError(e); } finally { setBusy(false); }
   };
@@ -331,7 +332,7 @@ function AskView() {
           {busy ? <Spinner size="sm" /> : t("mer.ai.ask")}</Button>
       </div>
       {error && <div className="invalid-feedback d-block">{error}</div>}
-      {answer && <Alert color="info" className="mt-3 mb-0">{answer}</Alert>}
+      {answer && <Alert color="info" className="mt-3 mb-0">{localizeRecordText(t, answer, "answer") || t("mer.ai.noAnswerForThisQuestionYet")}</Alert>}
     </CardBody></Card>
     {figureRows.length > 0 && (
       <BarChartCard title={t("mer.ai.relatedFigures")}
@@ -347,7 +348,7 @@ function SuggestionsView() {
   const [search, setSearch] = useState(""); const [page, setPage] = useState(1);
   const { data, error, loading } = useLoad(() => listSuggestions(orgId), [orgId]);
   const suggestions = newestFirst(data ?? [], s => s.createdAt);
-  const rows = suggestions.filter(s => matchesSearch(search, s.sku, s.reason));
+  const rows = suggestions.filter(s => matchesSearch(search, s.sku, localizeRecordText(t, s, "reason")));
   const top = [...suggestions].sort((a, b) => b.suggestedQuantity - a.suggestedQuantity).slice(0, 8);
   return <React.Fragment>
     <KpiRow kpis={[
@@ -375,7 +376,7 @@ function SuggestionsView() {
         { key: "cover", header: t("mer.ai.daysOfCover"), render: s =>
           s.daysOfCover === null ? "—" : fmtNum(Math.round(s.daysOfCover)) },
         { key: "suggested", header: t("mer.ai.suggestedQuantity"), render: s => fmtNum(s.suggestedQuantity) },
-        { key: "reason", header: t("mer.ai.reasona771"), render: s => s.reason },
+        { key: "reason", header: t("mer.ai.reasona771"), render: s => localizeRecordText(t, s, "reason") },
       ]} />
   </React.Fragment>;
 }
@@ -539,7 +540,7 @@ function AnomaliesView() {
     "stock-out-risk": t("mer.ai.stockOutRisk"),
     "stock-overstock": t("mer.ai.overstock"),
   }[a.kind]);
-  const rows = anomalies.filter(a => matchesSearch(search, a.metric, a.detail, kindLabel(a)));
+  const rows = anomalies.filter(a => matchesSearch(search, a.metric, localizeRecordText(t, a, "detail"), kindLabel(a)));
   const series = lastDaysSeries(anomalies, a => a.createdAt);
   return <React.Fragment>
     <KpiRow kpis={[
@@ -560,10 +561,10 @@ function AnomaliesView() {
       columns={[
         { key: "kind", header: t("mer.ai.kind929c"), render: a =>
           <StatusBadge color="danger">{kindLabel(a)}</StatusBadge> },
-        { key: "metric", header: t("mer.ai.metric"), render: a => a.metric },
+        { key: "metric", header: t("mer.ai.metric"), render: a => metricLabelText(t, a.metric) },
         { key: "observed", header: t("mer.ai.observed"), render: a => fmtNum(Math.round(a.observedValue)) },
         { key: "baseline", header: t("mer.ai.baseline"), render: a => fmtNum(Math.round(a.baselineValue)) },
-        { key: "detail", header: t("mer.ai.detail"), render: a => a.detail },
+        { key: "detail", header: t("mer.ai.detail"), render: a => localizeRecordText(t, a, "detail") },
         { key: "created", header: t("mer.ai.time"), render: a => fmtTime(a.createdAt) },
       ]} />
   </React.Fragment>;

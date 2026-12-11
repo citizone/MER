@@ -1710,6 +1710,9 @@ export class ProductPimService {
 						field,
 						code: "REQUIRED_FIELD_MISSING",
 						message: `Field ${field} is required by channel ${channel} and is missing`,
+							messageKey: "mer.system.pimPublish.requiredFieldMissing",
+							messageFieldKey: `mer.system.pimPublish.field.${field}`,
+							messageChannelKey: `mer.system.pimPublish.channel.${channel}`,
 					});
 			}
 			if (ruleSet.requiredFields.length === 0) {
@@ -1730,6 +1733,9 @@ export class ProductPimService {
 							field: `attributes.${key}`,
 							code: "REQUIRED_FIELD_MISSING",
 							message: `Attribute ${key} is required by channel ${channel} and is missing`,
+								messageKey: "mer.system.pimPublish.requiredAttributeMissing",
+								messageParams: { v0: key },
+								messageChannelKey: `mer.system.pimPublish.channel.${channel}`,
 						});
 				}
 			}
@@ -2628,6 +2634,8 @@ export class ProductPimService {
 				field: "profile",
 				code: "PROFILE_NOT_FOUND",
 				message: `No PIM profile exists for product ${item.productId}`,
+				messageKey: "mer.system.pimPublish.profileNotFound",
+				messageParams: { v0: item.productId },
 			});
 			return { errors, warnings };
 		}
@@ -2641,6 +2649,8 @@ export class ProductPimService {
 				field: "profile",
 				code: "PROFILE_NOT_APPROVED",
 				message: `Profile is ${profile.status}; only approved profiles may be published`,
+				messageKey: "mer.system.pimPublish.profileNotApproved",
+				messageStatusKey: `mer.system.pimPublish.profileStatus.${profile.status}`,
 			});
 		}
 		const ruleSet = this.getChannelRuleSet(tenantId, item.channel);
@@ -2649,6 +2659,9 @@ export class ProductPimService {
 				field,
 				code: "REQUIRED_FIELD_MISSING",
 				message: `Field ${field} is required by channel ${item.channel} and is missing`,
+				messageKey: "mer.system.pimPublish.requiredFieldMissing",
+				messageFieldKey: `mer.system.pimPublish.field.${field}`,
+				messageChannelKey: `mer.system.pimPublish.channel.${item.channel}`,
 			});
 		for (const field of ruleSet.requiredFields) {
 			switch (field) {
@@ -2697,6 +2710,9 @@ export class ProductPimService {
 					field: `attributes.${key}`,
 					code: "REQUIRED_FIELD_MISSING",
 					message: `Attribute ${key} is required by channel ${item.channel} and is missing`,
+					messageKey: "mer.system.pimPublish.requiredAttributeMissing",
+					messageParams: { v0: key },
+					messageChannelKey: `mer.system.pimPublish.channel.${item.channel}`,
 				});
 			}
 		}
@@ -2705,6 +2721,8 @@ export class ProductPimService {
 				field: "completeness",
 				code: "LOW_COMPLETENESS",
 				message: `Profile completeness is ${profile.completeness}/100`,
+				messageKey: "mer.system.pimPublish.lowCompleteness",
+				messageParams: { v0: profile.completeness },
 			});
 		}
 		return {

@@ -1349,6 +1349,8 @@ export class ProjectsTasksService {
 					taskId: task.id,
 					title: task.title,
 					reason: `No candidate has the skill "${requiredSkill}"`,
+					reasonKey: "mer.system.projects.noCandidateSkill",
+					reasonParams: { v0: requiredSkill ?? "" },
 				};
 			const minutes = remainingOf(task);
 			const ranked = [...eligible].sort((a, b) => {
@@ -1510,6 +1512,8 @@ export class ProjectsTasksService {
 						recoveryActions.push({
 							type: "add-capacity",
 							description: `Add ${neededPerDay - throughput} minutes/day (add people or overtime) to meet the milestone`,
+							descriptionKey: "mer.system.projects.recoveryAddCapacity",
+							descriptionParams: { v0: neededPerDay - throughput },
 							extraMinutesPerDay: neededPerDay - throughput,
 						});
 					const excess = remainingMinutes - throughput * daysLeft;
@@ -1537,6 +1541,8 @@ export class ProjectsTasksService {
 							recoveryActions.push({
 								type: "descope",
 								description: `Move ${descope.length} low-priority tasks out of the milestone to free up ${saved} minutes`,
+							descriptionKey: "mer.system.projects.recoveryDescope",
+							descriptionParams: { v0: descope.length, v1: saved },
 								taskIds: descope.map((t) => t.id),
 								minutesSaved: saved,
 							});
@@ -1568,6 +1574,8 @@ export class ProjectsTasksService {
 							recoveryActions.push({
 								type: "rebalance",
 								description: `Move tasks "${movable.title}" from the overloaded person to the least loaded person`,
+							descriptionKey: "mer.system.projects.recoveryRebalance",
+							descriptionParams: { v0: movable.title },
 								taskIds: [movable.id],
 								fromAssigneeId: heaviest[0],
 								toAssigneeId: lightest[0],
@@ -1578,6 +1586,8 @@ export class ProjectsTasksService {
 						recoveryActions.push({
 							type: "extend-deadline",
 							description: `Move the milestone deadline by ${delayDays} days per the completion forecast`,
+							descriptionKey: "mer.system.projects.recoveryExtendDeadline",
+							descriptionParams: { v0: delayDays },
 							suggestedDueDate:
 								milestone.dueDate + delayDays * DAY_MS,
 						});

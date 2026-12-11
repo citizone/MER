@@ -37,6 +37,7 @@ import {
   type UpdateBrandingBody,
 } from "@/lib/mer/platformAdmin";
 import { useTranslation } from "react-i18next";
+import { enumLabel } from "@/lib/mer/systemLabels";
 import i18n from "@/components/Common/data/i18n";
 // Module-level labels/configs cannot call hooks; they resolve through the
 // same i18next instance (keySeparator: false). Components shadow this with
@@ -351,12 +352,12 @@ const TenantsView = ({ onSelectTenant }: { onSelectTenant: (tenant: PlatformTena
                     <code>{entry.slug}</code>
                   </td>
                   <td className="fw-medium">{entry.name}</td>
-                  <td>{entry.packageTier}</td>
+                  <td>{enumLabel(t, entry.packageTier)}</td>
                   <td className="fs-13">
                     {entry.ownerEmail}
                   </td>
                   <td>
-                    <Badge color={STATUS_BADGE[entry.status]}>{entry.status}</Badge>
+                    <Badge color={STATUS_BADGE[entry.status]}>{enumLabel(t, entry.status)}</Badge>
                   </td>
                   <td className="fs-13">{fmtTime(entry.createdAt)}</td>
                   <td className="text-nowrap">

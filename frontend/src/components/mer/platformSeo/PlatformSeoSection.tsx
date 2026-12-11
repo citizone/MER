@@ -125,6 +125,7 @@ import {
   type UrlIndexRecord,
 } from "@/lib/mer/platformSeo";
 import { useTranslation } from "react-i18next";
+import { enumLabel } from "@/lib/mer/systemLabels";
 import i18n from "@/components/Common/data/i18n";
 // Module-level labels/configs cannot call hooks; they resolve through the
 // same i18next instance (keySeparator: false). Components shadow this with
@@ -666,9 +667,9 @@ const SlugsView = () => {
               {(page?.items ?? []).map(s => (
                 <tr key={s.id}>
                   <td><code>{s.path}</code></td>
-                  <td className="fs-13">{s.entityType}</td>
-                  <td>{s.module}</td>
-                  <td><Badge color={s.status === "active" ? "success" : "danger"}>{s.status}</Badge></td>
+                  <td className="fs-13">{enumLabel(t, s.entityType)}</td>
+                  <td>{enumLabel(t, s.module)}</td>
+                  <td><Badge color={s.status === "active" ? "success" : "danger"}>{enumLabel(t, s.status)}</Badge></td>
                   <td>
                     {s.status === "active" && (
                       <Button
@@ -866,7 +867,7 @@ const SitemapsView = () => {
               {(providers ?? []).map(p => (
                 <tr key={p.id}>
                   <td>{p.module}</td>
-                  <td>{p.type}</td>
+                  <td>{enumLabel(t, p.type)}</td>
                   <td>{fmtNum(p.urls.length)}</td>
                   <td className="fs-13">{fmtTime(p.registeredAt)}</td>
                 </tr>
@@ -1675,11 +1676,11 @@ const AuditsView = () => {
                 <tbody>
                   {selected.findings.map((f, i) => (
                     <tr key={i}>
-                      <td><Badge color={f.severity === "critical" ? "danger" : f.severity === "major" ? "warning" : "secondary"}>{f.severity}</Badge></td>
+                      <td><Badge color={f.severity === "critical" ? "danger" : f.severity === "major" ? "warning" : "secondary"}>{enumLabel(t, f.severity)}</Badge></td>
                       <td><code>{f.code}</code></td>
                       <td className="fs-13">{f.message}</td>
                       <td className="fs-12">{f.path ?? "—"}</td>
-                      <td>{f.module ?? "—"}</td>
+                      <td>{f.module ? enumLabel(t, f.module) : "—"}</td>
                     </tr>
                   ))}
                 </tbody>
@@ -1971,7 +1972,7 @@ const BranchesView = () => {
                   <td><code>{b.path}</code></td>
                   <td>{b.regionCode}</td>
                   <td className="fs-13">{b.address.street}, {b.address.locality}</td>
-                  <td><Badge color={b.status === "active" ? "success" : "secondary"}>{b.status}</Badge></td>
+                  <td><Badge color={b.status === "active" ? "success" : "secondary"}>{enumLabel(t, b.status)}</Badge></td>
                   <td className="text-nowrap">
                     <Button
                       size="sm"
@@ -2206,7 +2207,7 @@ const RegionsView = () => {
                   <td><code>{r.path}</code></td>
                   <td className="fs-13">{r.title}</td>
                   <td>{fmtNum(r.branchIds.length)}</td>
-                  <td><Badge color={r.status === "active" ? "success" : "secondary"}>{r.status}</Badge></td>
+                  <td><Badge color={r.status === "active" ? "success" : "secondary"}>{enumLabel(t, r.status)}</Badge></td>
                   <td>
                     <Button
                       size="sm"

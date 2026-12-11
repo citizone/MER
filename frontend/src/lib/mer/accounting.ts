@@ -102,6 +102,8 @@ export type InputInvoiceIssueCode =
 export interface InputInvoiceIssue {
   code: InputInvoiceIssueCode;
   message: string;
+  messageKey?: string;
+  messageParams?: Record<string, string | number>;
 }
 
 export interface InputInvoiceValidation {
@@ -250,9 +252,21 @@ export async function validateInputInvoice(
   );
 }
 
+export interface AccountingHealthIssue {
+  code: string;
+  severity: string;
+  message: string;
+  messageKey?: string;
+  messageParams?: Record<string, string | number>;
+  suggestion?: string;
+  suggestionKey?: string;
+  suggestionParams?: Record<string, string | number>;
+  [key: string]: unknown;
+}
+
 export interface AccountingHealthReport {
   period?: string;
-  issues: unknown[];
+  issues: AccountingHealthIssue[];
   [key: string]: unknown;
 }
 

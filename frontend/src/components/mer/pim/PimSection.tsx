@@ -65,6 +65,7 @@ import {
   fmtVnd,
 } from "@/components/mer/shared";
 import { useTranslation } from "react-i18next";
+import { enumLabel, localizeRecordText } from "@/lib/mer/systemLabels";
 import i18n from "@/components/Common/data/i18n";
 // Module-level labels/configs cannot call hooks; they resolve through the
 // same i18next instance (keySeparator: false). Components shadow this with
@@ -189,10 +190,10 @@ const AttributeSetsView = () => {
                 {sets.map(s => (
                   <tr key={s.id}>
                     <td>{s.name}</td>
-                    <td>{s.category ?? "—"}</td>
+                    <td>{s.category ? enumLabel(t, s.category) : "—"}</td>
                     <td>
                       {s.attributes
-                        .map(a => `${a.label} (${a.type}${a.required ? t("mer.pim.required") : ""})`)
+                        .map(a => `${a.label} (${enumLabel(t, a.type)}${a.required ? t("mer.pim.required") : ""})`)
                         .join("; ")}
                     </td>
                     <td>{fmtTime(s.updatedAt)}</td>
@@ -428,7 +429,7 @@ const ProfilesView = () => {
                     <td>v{p.version}</td>
                     <td>
                       <Badge color={PROFILE_STATUS[p.status]?.color ?? "secondary"}>
-                        {PROFILE_STATUS[p.status] ? t(PROFILE_STATUS[p.status].labelKey) : p.status}
+                        {PROFILE_STATUS[p.status] ? t(PROFILE_STATUS[p.status].labelKey) : enumLabel(t, p.status)}
                       </Badge>
                       {p.status === "rejected" && p.rejectionReason && (
                         <div className="text-danger fs-12">{p.rejectionReason}</div>
@@ -554,7 +555,7 @@ const ProfilesView = () => {
               <tbody>
                 {versions.map(v => (
                   <tr key={v.id}>
-                    <td>{v.scope}</td>
+                    <td>{enumLabel(t, v.scope)}</td>
                     <td>v{v.version}</td>
                     <td>{v.diffSummary.join("; ")}</td>
                     <td>{fmtTime(v.createdAt)}</td>
@@ -697,7 +698,7 @@ const ChannelSkuMappingsView = () => {
               <tbody>
                 {(page?.items ?? []).map(m => (
                   <tr key={m.id}>
-                    <td>{m.channel}</td>
+                    <td>{enumLabel(t, m.channel)}</td>
                     <td>{m.channelSku}</td>
                     <td>{m.externalSku ?? "—"}</td>
                     <td>{fmtTime(m.updatedAt)}</td>
@@ -1097,7 +1098,7 @@ const ChannelRuleSetsView = () => {
               <tbody>
                 {rules.map(r => (
                   <tr key={r.id}>
-                    <td>{r.channel}</td>
+                    <td>{enumLabel(t, r.channel)}</td>
                     <td>{r.requiredFields.join(", ") || "—"}</td>
                     <td>{r.minMedia}</td>
                     <td>{r.requiredAttributes.join(", ") || "—"}</td>
@@ -1231,7 +1232,7 @@ const PublishBatchesView = () => {
               
               {t("mer.pim.preview")} {preview.validCount}  {t("mer.pim.validItems")} {preview.errorCount}  {t("mer.pim.errors")}{" "}
               {preview.items
-                .flatMap(i => i.errors.map(er => `${i.sku}/${i.channel}: ${er.message}`))
+                .flatMap(i => i.errors.map(er => `${i.sku}/${enumLabel(t, i.channel)}: ${localizeRecordText(t, er, "message")}`))
                 .join(" · ")}
             </div>
           )}
@@ -1259,7 +1260,7 @@ const PublishBatchesView = () => {
                     </td>
                     <td>
                       <Badge color={b.status === "published" ? "success" : b.status === "partially-published" ? "warning" : "secondary"}>
-                        {b.status}
+                        {enumLabel(t, b.status)}
                       </Badge>
                     </td>
                     <td>{b.items.length}</td>
@@ -1317,14 +1318,14 @@ const PublishBatchesView = () => {
                 {selected.items.map((i, idx) => (
                   <tr key={idx}>
                     <td>{i.sku}</td>
-                    <td>{i.channel}</td>
+                    <td>{enumLabel(t, i.channel)}</td>
                     <td>
                       <Badge color={i.status === "published" ? "success" : i.status === "failed" ? "danger" : "secondary"}>
-                        {i.status}
+                        {enumLabel(t, i.status)}
                       </Badge>
                     </td>
                     <td>
-                      {[...i.errors, ...i.warnings].map(e => `${e.field}: ${e.message}`).join(" · ") || "—"}
+                      {[...i.errors, ...i.warnings].map(e => localizeRecordText(t, e, "message")).join(" · ") || "—"}
                     </td>
                     <td>{i.attempts}</td>
                   </tr>

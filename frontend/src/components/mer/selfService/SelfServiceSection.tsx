@@ -52,6 +52,7 @@ import {
   type SelfServiceBooking,
 } from "@/lib/mer/selfService";
 import { useTranslation } from "react-i18next";
+import { enumLabel } from "@/lib/mer/systemLabels";
 import i18n from "@/components/Common/data/i18n";
 // Module-level labels/configs cannot call hooks; they resolve through the
 // same i18next instance (keySeparator: false). Components shadow this with
@@ -283,11 +284,11 @@ const OrdersView = ({ userId: initialUserId }: { userId: string }) => {
               {(page?.items ?? []).map(o => (
                 <tr key={o.source + o.id}>
                   <td>
-                    <code>{o.number ?? o.id}</code>
+                    <code>{o.number ?? t("mer.selfService.order")}</code>
                   </td>
-                  <td>{o.source}</td>
+                  <td>{enumLabel(t, o.source)}</td>
                   <td>
-                    <Badge color="info">{o.status}</Badge>
+                    <Badge color="info">{enumLabel(t, o.status)}</Badge>
                   </td>
                   <td className="fs-12">
                     {o.lines.map(l => `${l.sku} ×${l.quantity}`).join(" · ")}
@@ -436,12 +437,12 @@ const ReturnsView = ({ userId: initialUserId }: { userId: string }) => {
                 <tr key={r.id}>
                   <td className="fs-13">
                     
-                    {t("mer.selfService.order")} {r.source}
+                    {t("mer.selfService.order")} {enumLabel(t, r.source)}
                     <div className="text-muted fs-12">{r.lines.map(l => `${l.sku} ×${l.quantity}`).join(" · ")}</div>
                   </td>
                   <td className="fs-13">{r.reason}</td>
                   <td>
-                    <Badge color={r.status === "requested" ? "info" : "secondary"}>{r.status}</Badge>
+                    <Badge color={r.status === "requested" ? "info" : "secondary"}>{enumLabel(t, r.status)}</Badge>
                   </td>
                   <td className="fs-13">
                     {r.policyWindowDays}  {t("mer.selfService.daysExpires")} {fmtTime(r.policyWindowEndsAt)}
@@ -582,13 +583,13 @@ const WarrantyView = ({ userId: initialUserId }: { userId: string }) => {
                   </td>
                   <td>{item.sku}</td>
                   <td>
-                    <Badge color={item.coverage === "in-warranty" ? "success" : "secondary"}>{item.coverage}</Badge>
+                    <Badge color={item.coverage === "in-warranty" ? "success" : "secondary"}>{enumLabel(t, item.coverage)}</Badge>
                   </td>
                   <td className="fs-13">{fmtTime(item.warrantyExpiresAt)}</td>
                   <td className="fs-13">
                     {item.claims.length === 0
                       ? "—"
-                      : item.claims.map(c => `${c.number} (${c.status}): ${c.issue}`).join(" · ")}
+                      : item.claims.map(c => `${c.number} (${enumLabel(t, c.status)}): ${c.issue}`).join(" · ")}
                   </td>
                 </tr>
               ))}

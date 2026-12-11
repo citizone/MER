@@ -4,6 +4,7 @@ import React, { useEffect, useMemo, useState } from "react";
 import { Card, CardBody, Col, Row, Spinner } from "reactstrap";
 import ReactApexChart from "react-apexcharts";
 import { useTranslation } from "react-i18next";
+import { enumLabel } from "@/lib/mer/systemLabels";
 import {
   getTrialBalance,
   listAccounts,
@@ -137,7 +138,7 @@ export default function AccountingDashboard({ orgId }: { orgId: string }) {
         stroke: { show: true, width: 2, colors: ["transparent"] },
         xaxis: {
           categories: byType.map(
-            r => TYPE_LABEL[r.type] ? t(TYPE_LABEL[r.type]) : r.type
+            r => TYPE_LABEL[r.type] ? t(TYPE_LABEL[r.type]) : enumLabel(t, r.type)
           ),
         },
         yaxis: {

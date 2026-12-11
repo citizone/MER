@@ -182,6 +182,9 @@ export type MilestoneRisk =
 export interface RecoveryAction {
 	type: "add-capacity" | "descope" | "extend-deadline" | "rebalance";
 	description: string;
+	/** Locale key (mer.system.projects.*) for `description`. */
+	descriptionKey?: string;
+	descriptionParams?: Record<string, string | number>;
 	extraMinutesPerDay?: number;
 	taskIds?: string[];
 	minutesSaved?: number;

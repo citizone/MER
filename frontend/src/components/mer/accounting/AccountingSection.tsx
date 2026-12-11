@@ -21,6 +21,7 @@ import {
 } from "reactstrap";
 import ReactApexChart from "react-apexcharts";
 import { useTranslation } from "react-i18next";
+import { enumLabel, localizeRecordText } from "@/lib/mer/systemLabels";
 import BreadCrumb from "@/components/Common/BreadCrumb";
 import { matchesSearch, normalizeSearchText } from "@/lib/mer/text";
 import AccountingDashboard from "./AccountingDashboard";
@@ -271,7 +272,7 @@ const AccountsView = () => {
           {
             key: "type",
             header: t("mer.accounting.type"),
-            render: a => TYPE_LABEL[a.type] ? t(TYPE_LABEL[a.type]) : a.type,
+            render: a => TYPE_LABEL[a.type] ? t(TYPE_LABEL[a.type]) : enumLabel(t, a.type),
           },
           {
             key: "side",
@@ -349,7 +350,7 @@ const AccountsView = () => {
               <tbody>
                 <tr>
                   <td className="text-muted">{t("mer.accounting.type")}</td>
-                  <td>{t(TYPE_LABEL[detail.type])}</td>
+                  <td>{TYPE_LABEL[detail.type] ? t(TYPE_LABEL[detail.type]) : enumLabel(t, detail.type)}</td>
                 </tr>
                 <tr>
                   <td className="text-muted">
@@ -1518,7 +1519,7 @@ const InputInvoicesView = () => {
               ) : (
                 <span className="fs-13">
                   {r.issues
-                    .map(i => ISSUE_LABEL[i.code] ? t(ISSUE_LABEL[i.code]) : i.message)
+                    .map(i => i.messageKey ? localizeRecordText(t, i, "message") : ISSUE_LABEL[i.code] ? t(ISSUE_LABEL[i.code]) : i.message)
                     .join("; ")}
                 </span>
               ),

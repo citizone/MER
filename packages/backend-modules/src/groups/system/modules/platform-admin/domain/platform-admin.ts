@@ -356,6 +356,13 @@ export interface TenantHealthSignal {
 	code: string;
 	severity: "info" | "warning" | "critical";
 	message: string;
+	/** Locale key (mer.system.platformHealth.*) for `message`; the raw
+	 *  usage field / package tier travel as messageFieldKey /
+	 *  messageTierKey so clients never interpolate camelCase/enum text. */
+	messageKey?: string;
+	messageParams?: Record<string, string | number>;
+	messageFieldKey?: string;
+	messageTierKey?: string;
 	metric?: string;
 	value?: number;
 	limit?: number;

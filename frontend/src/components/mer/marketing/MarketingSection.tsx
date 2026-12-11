@@ -9,6 +9,7 @@
 
 import React, { useCallback, useEffect, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
+import { enumLabel } from "@/lib/mer/systemLabels";
 import type { TFunction } from "i18next";
 import {
   Alert,
@@ -2250,7 +2251,7 @@ function CartsView() {
           {
             key: "channel",
             header: t("mer.marketing.channel2"),
-            render: c => c.channel,
+            render: c => enumLabel(t, c.channel),
           },
           {
             key: "lines",

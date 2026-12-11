@@ -44,8 +44,12 @@ import {
   type WorkspaceConfig,
 } from "@/lib/mer/executive";
 import {
+  enumLabel,
   localizeBriefingLine,
-  localizeSystemMessage,
+  localizeRecordText,
+  metricLabelText,
+  normalizeLegacySystemText,
+  sourceLabelText,
 } from "@/lib/mer/systemLabels";
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -182,10 +186,10 @@ const WorkspacesView = () => {
               {(page?.items ?? []).map(w => (
                 <tr key={w.id}>
                   <td className="fw-medium">{w.title}</td>
-                  <td>{w.role}</td>
-                  <td className="fs-12">{w.widgetKeys.length} widget</td>
+                  <td>{enumLabel(t, w.role)}</td>
+                  <td className="fs-12">{t("mer.executive.widgetsCount", { v0: w.widgetKeys.length })}</td>
                   <td className="fs-12">{w.menuRoutes.length}</td>
-                  <td className="fs-12">{w.actions.join(", ") || "—"}</td>
+                  <td className="fs-12">{w.actions.map(a => enumLabel(t, a)).join(", ") || "—"}</td>
                   <td>
                     <Button
                       size="sm"
@@ -238,17 +242,17 @@ const OverviewView = () => {
   }
 
   const cards: { label: string; value: string; source: string }[] = [
-    { label: t("mer.executive.revenue"), value: fmtVnd(overview.revenue.value), source: overview.revenue.source },
-    { label: t("mer.executive.orders"), value: fmtNum(overview.orders.value), source: overview.orders.source },
+    { label: t("mer.executive.revenue"), value: fmtVnd(overview.revenue.value), source: sourceLabelText(t, overview.revenue.source) },
+    { label: t("mer.executive.orders"), value: fmtNum(overview.orders.value), source: sourceLabelText(t, overview.orders.source) },
     {
       label: t("mer.executive.receivables"),
       value: t("mer.executive.overdueAmount", { v0: fmtVnd(overview.receivables.total), v1: fmtVnd(overview.receivables.overdue) }),
-      source: overview.receivables.source,
+      source: sourceLabelText(t, overview.receivables.source),
     },
     {
       label: t("mer.executive.inventoryNeedingAttention"),
       value: t("mer.executive.inventoryAlertSummary", { v0: fmtNum(overview.inventoryAlerts.lowStockCount), v1: fmtNum(overview.inventoryAlerts.openAlertInstances) }),
-      source: overview.inventoryAlerts.source,
+      source: sourceLabelText(t, overview.inventoryAlerts.source),
     },
   ];
 
@@ -278,7 +282,7 @@ const OverviewView = () => {
             {overview.okrProgress && (
               <span>
                 {t("mer.executive.currentOkrProgress")} <strong>{pct(overview.okrProgress.progress)}</strong>{" "}
-                <span className="text-muted">{t("mer.executive.sourceInline", { v0: overview.okrProgress.source })}</span>
+                <span className="text-muted">{t("mer.executive.sourceInline", { v0: sourceLabelText(t, overview.okrProgress.source) })}</span>
               </span>
             )}
             <span className="text-muted">{t("mer.executive.compiledAt", { v0: fmtTime(overview.asOf) })}</span>
@@ -331,7 +335,7 @@ const BriefingView = () => {
                   ? briefing.lineItems.map((line, i) => (
                       <li key={i}>{localizeBriefingLine(t, line)}</li>
                     ))
-                  : briefing.lines.map((line, i) => <li key={i}>{line}</li>)}
+                  : briefing.lines.map((line, i) => <li key={i}>{normalizeLegacySystemText(t, line)}</li>)}
               </ul>
               {briefing.openAlerts.length > 0 && (
                 <React.Fragment>
@@ -347,12 +351,12 @@ const BriefingView = () => {
                     <tbody>
                       {briefing.openAlerts.map(a => (
                         <tr key={a.instanceId}>
-                          <td className="fs-12">{a.metric}</td>
+                          <td className="fs-12">{metricLabelText(t, a.metric)}</td>
                           <td>
                             {fmtNum(a.value)} / {fmtNum(a.limit)}
                           </td>
                           <td>
-                            <Badge color={SEVERITY_BADGE[a.severity] ?? "secondary"}>{SEVERITY_LABEL[a.severity] ? t(SEVERITY_LABEL[a.severity]) : a.severity}</Badge>
+                            <Badge color={SEVERITY_BADGE[a.severity] ?? "secondary"}>{SEVERITY_LABEL[a.severity] ? t(SEVERITY_LABEL[a.severity]) : enumLabel(t, a.severity)}</Badge>
                           </td>
                         </tr>
                       ))}
@@ -424,14 +428,13 @@ const ApprovalsView = () => {
               {items.map(item => (
                 <tr key={item.workflowId + item.documentId}>
                   <td className="fw-medium">
-                    {item.documentTitle}
-                    <div className="text-muted fs-12">{item.deeplink}</div>
+                    {normalizeLegacySystemText(t, item.documentTitle)}
                   </td>
-                  <td>{item.documentType}</td>
+                  <td>{enumLabel(t, item.documentType)}</td>
                   <td>
                     {item.currentStep}/{item.stepCount}
                   </td>
-                  <td className="fs-13">{item.role ?? "—"}</td>
+                  <td className="fs-13">{item.role ? enumLabel(t, item.role) : "—"}</td>
                   <td className="text-nowrap">
                     <Button size="sm" color="success" outline onClick={() => void decide(item, "approved")}>
                       {t("mer.executive.approve")}
@@ -494,18 +497,15 @@ const ActionItemsView = () => {
               {items.map(item => (
                 <tr key={item.key}>
                   <td className="fw-medium">
-                    {localizeSystemMessage(t, item.titleKey, item.titleParams, item.title)}
-                    <div className="text-muted fs-12">{item.deeplink}</div>
+                    {localizeRecordText(t, item, "title")}
                   </td>
                   <td>
                     <Badge color={item.kind === "approval" ? "info" : "warning"}>{item.kind === "approval" ? t("mer.executive.kindApproval") : t("mer.executive.kindAlert")}</Badge>
                   </td>
-                  <td className="fs-13">
-                    {item.sourceType}
-                  </td>
+                  <td className="fs-13">{enumLabel(t, item.sourceType)}</td>
                   <td>
                     {item.severity ? (
-                      <Badge color={SEVERITY_BADGE[item.severity] ?? "secondary"}>{SEVERITY_LABEL[item.severity] ? t(SEVERITY_LABEL[item.severity]) : item.severity}</Badge>
+                      <Badge color={SEVERITY_BADGE[item.severity] ?? "secondary"}>{SEVERITY_LABEL[item.severity] ? t(SEVERITY_LABEL[item.severity]) : enumLabel(t, item.severity)}</Badge>
                     ) : (
                       "—"
                     )}

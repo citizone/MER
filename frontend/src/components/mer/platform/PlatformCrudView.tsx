@@ -49,7 +49,11 @@ import { useTranslation } from "react-i18next";
 import i18n from "@/components/Common/data/i18n";
 import { matchesSearch } from "@/lib/mer/text";
 import {
+  enumLabel,
+  fieldLabel,
+  localizeRecordText,
   localizeSystemName,
+  normalizeLegacySystemText,
   type SystemNamedRecord,
 } from "@/lib/mer/systemLabels";
 // Module-level labels/configs cannot call hooks; they resolve through the
@@ -276,21 +280,67 @@ function cellValue(row: PlatformRow, key: string): unknown {
   return row[key];
 }
 
-function displayValue(value: unknown): string {
+const ENUM_VALUE_COLUMNS: ReadonlySet<string> = new Set([
+  "status",
+  "type",
+  "kind",
+  "category",
+  "channel",
+  "source",
+  "severity",
+  "role",
+  "tier",
+  "scope",
+  "mode",
+  "state",
+  "frequency",
+  "environment",
+  "locale",
+  "group",
+]);
+
+function displayValue(
+  value: unknown,
+  columnKey?: string,
+  row?: Record<string, unknown>
+): string {
+  // System-composed text with a sibling <field>Key on the same row
+  // renders through its locale template (enum siblings included).
+  if (
+    row &&
+    columnKey &&
+    typeof value === "string" &&
+    typeof row[`${columnKey}Key`] === "string"
+  ) {
+    return localizeRecordText(t, row, columnKey);
+  }
   if (value === null || value === undefined || value === "") return "—";
   if (typeof value === "boolean") return value ? t("mer.platform.yes") : t("mer.platform.no");
   if (Array.isArray(value)) {
     if (value.length === 0) return "—";
-    return value
-      .map(item =>
-        item && typeof item === "object"
-          ? localizeSystemName(t, item as SystemNamedRecord) ||
-            String((item as PlatformRow).code ?? JSON.stringify(item))
-          : String(item)
-      )
-      .join(", ");
+    return (
+      value
+        .map(item =>
+          item && typeof item === "object"
+            ? localizeSystemName(t, item as SystemNamedRecord) ||
+              String((item as PlatformRow).code ?? "")
+            : displayValue(item, columnKey)
+        )
+        .filter(Boolean)
+        .join(", ") || "—"
+    );
   }
-  if (typeof value === "object") return JSON.stringify(value);
+  if (typeof value === "object") {
+    const named = localizeSystemName(t, value as SystemNamedRecord);
+    if (named) return named;
+    const code = (value as PlatformRow).code;
+    return typeof code === "string" ? code : "—";
+  }
+  if (typeof value === "string") {
+    if (columnKey && ENUM_VALUE_COLUMNS.has(columnKey))
+      return enumLabel(t, value);
+    return normalizeLegacySystemText(t, value);
+  }
   return String(value);
 }
 
@@ -470,9 +520,9 @@ export default function PlatformCrudView({
           return Array.isArray(value) ? value.length : "—";
         }
         if (col.kind === "strong") {
-          return <span className="fw-medium">{displayValue(value)}</span>;
+          return <span className="fw-medium">{displayValue(value, col.key, row)}</span>;
         }
-        return displayValue(value);
+        return displayValue(value, col.key, row);
       },
     })),
     {
@@ -833,7 +883,7 @@ export default function PlatformCrudView({
                     .map(([key, value]) => (
                       <tr key={key}>
                         <th style={{ width: 220 }}>
-                          {FIELD_LABEL_KEYS[key] ? t(FIELD_LABEL_KEYS[key]) : key}
+                          {FIELD_LABEL_KEYS[key] ? t(FIELD_LABEL_KEYS[key]) : fieldLabel(t, key)}
                         </th>
                         <td>
                           {key === "checklist" && Array.isArray(value) ? (
@@ -849,7 +899,7 @@ export default function PlatformCrudView({
                                           : "ri-checkbox-blank-circle-line text-muted me-2"
                                       }
                                     ></i>
-                                    {localizeSystemName(t, entry as SystemNamedRecord) || String(entry.key ?? "")}
+                                    {localizeSystemName(t, entry as SystemNamedRecord) || enumLabel(t, String(entry.key ?? ""))}
                                   </li>
                                 );
                               })}
@@ -859,7 +909,7 @@ export default function PlatformCrudView({
                           ) : key === "status" ? (
                             t(platformStatusLabel(value))
                           ) : (
-                            displayValue(value)
+                            displayValue(value, key, detail as Record<string, unknown>)
                           )}
                         </td>
                       </tr>

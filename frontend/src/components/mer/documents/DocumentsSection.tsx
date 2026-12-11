@@ -1,6 +1,7 @@
 "use client";
 
 import { useTranslation } from "react-i18next";
+import { normalizeLegacySystemText } from "@/lib/mer/systemLabels";
 import { matchesSearch } from "@/lib/mer/text";
 import React, { useCallback, useEffect, useMemo, useState } from "react";
 import { Button, Col, Input, Row, Table } from "reactstrap";
@@ -405,7 +406,8 @@ const ApprovalsView = () => {
       .catch(() => setInbox([]));
   }, [orgId, workflows]);
 
-  const docTitle = (id: string) => docs.find(d => d.id === id)?.title ?? id;
+  const docTitle = (id: string) =>
+    normalizeLegacySystemText(t, docs.find(d => d.id === id)?.title ?? t("mer.documents.relatedDocument"));
   const filtered = workflows.filter(w =>
     matchesSearch(search, docTitle(w.documentId), w.status)
   );
@@ -614,7 +616,7 @@ const SigningBatchesView = () => {
             <tbody>
               {selected.items.map(i => (
                 <tr key={i.documentId}>
-                  <td>{docs.find(d => d.id === i.documentId)?.title ?? i.documentId}</td>
+                  <td>{normalizeLegacySystemText(t, docs.find(d => d.id === i.documentId)?.title ?? t("mer.documents.relatedDocument"))}</td>
                   <td>v{i.version}</td>
                   <td><StatusPill status={i.status} map={SEAM_STATUS} /></td>
                 </tr>

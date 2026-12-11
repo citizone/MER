@@ -107,18 +107,22 @@ export class IndustryPacksUp26Service {
 			{
 				code: "apply-pack",
 				title: `Apply industry package ${pack.name}`,
+				titleKey: "mer.system.industryPack.starterApplyPack",
+				titleParams: { v0: pack.name },
 				estimatedMinutes: 2,
 				done: true,
 			},
 			{
 				code: "import-data",
 				title: "Migrate Excel/legacy software data (preview errors)",
+				titleKey: "mer.system.industryPack.starterImportData",
 				estimatedMinutes: 6,
 				done: imports.some((entry) => entry.status === "committed"),
 			},
 			{
 				code: "enable-features",
 				title: "Enable industry-specific features for the store",
+				titleKey: "mer.system.industryPack.starterEnableFeatures",
 				estimatedMinutes: 3,
 				done:
 					this.store.up26List<FeatureToggle>(
@@ -129,6 +133,7 @@ export class IndustryPacksUp26Service {
 			{
 				code: "first-sale",
 				title: "Sell a trial first order and print sample industry documents",
+				titleKey: "mer.system.industryPack.starterFirstSale",
 				estimatedMinutes: 4,
 				done: false,
 			},

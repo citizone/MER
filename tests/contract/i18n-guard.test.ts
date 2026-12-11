@@ -10,6 +10,8 @@ import test from "node:test";
  * Vietnamese dictionary itself, language autonyms, the default base
  * unit value sent to the API, QC input-parsing regexes that accept
  * Vietnamese input, and the diacritic-detection regex.
+ * systemLabels.ts holds seeded-name lookup tables and legacy-string
+ * parsing regexes (matching old stored Vietnamese text), not UI copy.
  */
 const ALLOWLIST = [
 	"apps/web/components/landing/locales.ts",
@@ -22,6 +24,7 @@ const ALLOWLIST = [
 	"frontend/src/components/mer/profile/ProfileSection.tsx",
 	"frontend/src/lib/mer/api.ts",
 	"frontend/src/lib/mer/text.ts",
+	"frontend/src/lib/mer/systemLabels.ts",
 ];
 
 const VIETNAMESE = /[\u00c0-\u00d6\u00d8-\u1ef9]/;

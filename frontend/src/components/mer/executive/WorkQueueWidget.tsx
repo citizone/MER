@@ -14,6 +14,10 @@ import {
   type ApprovalInboxItem,
 } from "@/lib/mer/executive";
 import {
+  localizeRecordText,
+  normalizeLegacySystemText,
+} from "@/lib/mer/systemLabels";
+import {
   canAccessAny,
   getSessionPermissions,
 } from "@/lib/mer/permissions";
@@ -53,7 +57,7 @@ function toQueue(
 ): QueueItem[] {
   const items: QueueItem[] = approvals.map(a => ({
     key: `approval:${a.workflowId}`,
-    title: a.documentTitle,
+    title: normalizeLegacySystemText(t, a.documentTitle),
     sublabel: t("mer.executive.approvalStep", { v0: a.currentStep, v1: a.stepCount }),
     href: a.deeplink || "/modules/executive-workspace/approvals",
     badge: t("mer.executive.pendingApproval"),
@@ -69,7 +73,7 @@ function toQueue(
     if (item.kind === "approval" && approvalIds.has(item.sourceId)) continue;
     items.push({
       key: item.key,
-      title: item.title,
+      title: localizeRecordText(t, item, "title"),
       sublabel: item.createdAt ? fmtTime(item.createdAt) : undefined,
       href: item.deeplink || "/modules/executive-workspace/action-items",
       badge: item.kind === "approval" ? t("mer.executive.pendingApproval") : t("mer.executive.alert"),

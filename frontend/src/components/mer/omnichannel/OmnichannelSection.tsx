@@ -2,6 +2,7 @@
 
 import React, { useCallback, useEffect, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
+import { enumLabel } from "@/lib/mer/systemLabels";
 import type { TFunction } from "i18next";
 import {
   Button,
@@ -2881,7 +2882,7 @@ function PriceSyncSection() {
                 header: t("mer.omnichannel.status"),
                 render: d => (
                   <StatusBadge color={statuses[d.status]?.color ?? "secondary"}>
-                    {statuses[d.status]?.label ?? d.status}
+                    {statuses[d.status]?.label ?? enumLabel(t, d.status)}
                   </StatusBadge>
                 ),
               },

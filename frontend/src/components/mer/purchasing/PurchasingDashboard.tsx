@@ -118,7 +118,7 @@ export default function PurchasingDashboard() {
       const bySupplier = new Map<string, number>();
       for (const order of orders.items) {
         if (order.status === "cancelled") continue;
-        const label = supplierName.get(order.supplierId) ?? order.supplierId;
+        const label = supplierName.get(order.supplierId) ?? t("mer.purchasing.unknownSupplier");
         bySupplier.set(label, (bySupplier.get(label) ?? 0) + order.total);
       }
       setData({

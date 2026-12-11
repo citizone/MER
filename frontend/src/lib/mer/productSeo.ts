@@ -85,6 +85,8 @@ export interface SeoAuditIssue {
   entityType: string;
   entityId?: string;
   message: string;
+  messageKey?: string;
+  messageParams?: Record<string, string | number>;
 }
 
 export interface SeoAuditReport {

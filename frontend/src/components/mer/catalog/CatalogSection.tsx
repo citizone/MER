@@ -2,6 +2,7 @@
 
 import React, { useCallback, useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
+import { fieldLabel } from "@/lib/mer/systemLabels";
 import type { TFunction } from "i18next";
 import {
   Alert,
@@ -1200,7 +1201,7 @@ const FacetsView = () => {
             <Row>
               {result.facets.map(facet => (
                 <Col md={4} key={facet.key} className="mb-3">
-                  <h6 className="text-capitalize">{facet.key}</h6>
+                  <h6>{fieldLabel(t, facet.key)}</h6>
                   <div className="d-flex flex-wrap gap-1">
                     {facet.values.map(v => (
                       <Badge

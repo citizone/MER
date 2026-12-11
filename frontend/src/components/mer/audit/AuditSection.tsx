@@ -33,11 +33,34 @@ import {
 } from "@/lib/mer/audit";
 import { useTranslation } from "react-i18next";
 import i18n from "@/components/Common/data/i18n";
+import {
+  auditActionLabel,
+  enumLabel,
+  fieldLabel,
+} from "@/lib/mer/systemLabels";
 // Module-level labels/configs cannot call hooks; they resolve through the
 // same i18next instance (keySeparator: false). Components shadow this with
 // useTranslation() so they re-render on language change.
 const t = (key: string, options?: Record<string, unknown>): string =>
   i18n.t(key, options as never) as unknown as string;
+
+/** Readable diff value: no JSON, no raw enum codes. */
+function formatChangeValue(
+  translate: (key: string, params?: Record<string, string | number>) => string,
+  value: unknown
+): string {
+  if (value === null || value === undefined || value === "") return "—";
+  if (typeof value === "boolean")
+    return translate(value ? "mer.common.yes" : "mer.common.no");
+  if (typeof value === "number") return value.toLocaleString();
+  if (typeof value === "string")
+    return /^[a-z][a-z0-9_-]*$/.test(value)
+      ? enumLabel(translate, value)
+      : value;
+  if (Array.isArray(value))
+    return value.map(item => formatChangeValue(translate, item)).join(", ");
+  return "—";
+}
 
 // ─────────────────────────────────────────────────────────────────────────────
 // audit-activity admin screens (frontend Phase 6 — FE-15, system).
@@ -136,13 +159,13 @@ const LogsView = () => {
                     <tr key={ev.id}>
                       <td className="fs-13">{fmtTime(ev.timestamp)}</td>
                       <td>
-                        <Badge color="primary">{ev.action}</Badge>
+                        <Badge color="primary">{auditActionLabel(t, ev.action)}</Badge>
                       </td>
                       <td className="fs-13">
-                        {ev.objectType}
+                        {enumLabel(t, ev.objectType)}
                       </td>
                       <td className="fs-12">{ev.actorId ? t("mer.audit.systemUser") : t("mer.audit.system")}</td>
-                      <td>{ev.tier}</td>
+                      <td>{enumLabel(t, ev.tier)}</td>
                       <td>
                         <Button size="sm" color="light" onClick={() => void openDetail(ev)}>
                           
@@ -171,7 +194,7 @@ const LogsView = () => {
               <CardBody>
                 <h5 className="card-title mb-3">{t("mer.audit.eventDetails")}</h5>
                 <p className="fs-13 mb-2">
-                  <strong>{selected.action}</strong> · {fmtTime(selected.timestamp)}
+                  <strong>{auditActionLabel(t, selected.action)}</strong> · {fmtTime(selected.timestamp)}
                   
                 </p>
                 <h6>{t("mer.audit.fieldChanges")}</h6>
@@ -189,17 +212,17 @@ const LogsView = () => {
                     <tbody>
                       {selected.changes.map((c, i) => (
                         <tr key={i}>
-                          <td>{c.field}</td>
-                          <td className="fs-12">{JSON.stringify(c.from)}</td>
-                          <td className="fs-12">{JSON.stringify(c.to)}</td>
+                          <td>{fieldLabel(t, c.field)}</td>
+                          <td className="fs-12">{formatChangeValue(t, c.from)}</td>
+                          <td className="fs-12">{formatChangeValue(t, c.to)}</td>
                         </tr>
                       ))}
                     </tbody>
                   </Table>
                 )}
                 <h6 className="mt-3">{t("mer.audit.hashChainAud05")}</h6>
-                <p className="fs-12 text-break mb-1">prev: {selected.prevHash}</p>
-                <p className="fs-12 text-break mb-0">hash: {selected.hash}</p>
+                <p className="fs-12 text-break mb-1">{t("mer.audit.previousHash")}: {selected.prevHash}</p>
+                <p className="fs-12 text-break mb-0">{t("mer.audit.currentHash")}: {selected.hash}</p>
               </CardBody>
             </Card>
           </Col>
@@ -243,10 +266,10 @@ const AlertsView = () => {
                 <tr key={`${a.eventId}-${i}`}>
                   <td className="fs-13">{fmtTime(a.timestamp)}</td>
                   <td>
-                    <Badge color="danger">{a.action}</Badge>
+                    <Badge color="danger">{auditActionLabel(t, a.action)}</Badge>
                   </td>
                   <td className="fs-13">
-                    {a.objectType}
+                    {enumLabel(t, a.objectType)}
                   </td>
                   <td className="fs-12">{a.actorId ? t("mer.audit.systemUser") : t("mer.audit.system")}</td>
                 </tr>
@@ -325,10 +348,10 @@ const TimelineView = () => {
                 <tr key={ev.id}>
                   <td className="fs-13">{fmtTime(ev.timestamp)}</td>
                   <td>
-                    <Badge color="primary">{ev.action}</Badge>
+                    <Badge color="primary">{auditActionLabel(t, ev.action)}</Badge>
                   </td>
                   <td className="fs-13">
-                    {ev.objectType}
+                    {enumLabel(t, ev.objectType)}
                   </td>
                 </tr>
               ))}

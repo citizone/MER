@@ -254,6 +254,9 @@ export type PerformanceAlertType = "outstanding" | "resignation-risk";
 export interface PerformanceAlertReason {
 	code: string;
 	message: string;
+	/** Locale key (mer.system.performance.*) for `message`. */
+	messageKey?: string;
+	messageParams?: Record<string, string | number>;
 	/** Evidence numbers behind the reason (never estimated). */
 	metrics: Record<string, number>;
 }

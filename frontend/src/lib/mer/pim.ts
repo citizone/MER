@@ -188,6 +188,11 @@ export interface PublishFieldIssue {
   field: string;
   code: string;
   message: string;
+  messageKey?: string;
+  messageParams?: Record<string, string | number>;
+  messageFieldKey?: string;
+  messageChannelKey?: string;
+  messageStatusKey?: string;
 }
 
 export type PublishItemStatus = "pending" | "published" | "failed";

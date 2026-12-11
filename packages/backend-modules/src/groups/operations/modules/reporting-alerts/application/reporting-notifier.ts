@@ -17,6 +17,15 @@ export interface ReportDeliveryInput {
 	/** Locale key + params for a system-composed body, when there is one. */
 	bodyKey?: string;
 	bodyParams?: Record<string, string | number>;
+	/**
+	 * Label locale keys for alert deliveries: params that name a
+	 * metric/severity/rule carry these keys (never the raw technical
+	 * token), so a provider renders them in the recipient's language
+	 * before interpolating subject/body templates.
+	 */
+	metricKey?: string;
+	severityKey?: string;
+	ruleNameKey?: string;
 }
 
 export interface ReportDeliveryResult {

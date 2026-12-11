@@ -97,7 +97,11 @@ export interface NotificationRecord {
 	category: NotificationCategory;
 	severity: NotificationSeverity;
 	title: string;
+	/** Locale key (mer.system.notificationSeed.*) for system-seeded
+	 *  titles; absent for user-composed notifications. */
+	titleKey?: string;
 	body: string;
+	bodyKey?: string;
 	actorName: string | null;
 	actorAvatarUrl: string | null;
 	/** Internal admin path only (starts with "/", never "//"). */

@@ -78,7 +78,7 @@ import {
   type ScenarioProjection,
   type ThreeScenarioForecast,
 } from "@/lib/mer/bi";
-import { localizeSystemName } from "@/lib/mer/systemLabels";
+import { enumLabel, localizeSystemName } from "@/lib/mer/systemLabels";
 
 // ─────────────────────────────────────────────────────────────────────────────
 // bi-budgeting admin screens (sprint 2 professionalization).
@@ -148,7 +148,7 @@ function useLabels() {
     key: string
   ): string => {
     const pair = map[key];
-    return pair ? t(pair) : key;
+    return pair ? t(pair) : enumLabel(t, key);
   };
   return { lang, t, pairLabel };
 }

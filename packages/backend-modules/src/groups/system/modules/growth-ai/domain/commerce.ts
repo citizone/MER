@@ -182,6 +182,9 @@ export interface TaxAlert {
 	kind: TaxAlertKind;
 	invoiceNumber: string;
 	detail: string;
+	/** Locale key (mer.system.growth.*) for `detail`. */
+	detailKey?: string;
+	detailParams?: Record<string, string | number>;
 	/** The discrepancy, integer VND (0 for non-amount alerts). */
 	discrepancyAmount: number;
 	createdAt: number;

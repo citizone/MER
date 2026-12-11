@@ -1334,6 +1334,11 @@ export class PerformanceService {
 				outstandingReasons.push({
 					code: "outstanding-score",
 					message: `Latest review score ${latest.finalScore} reaches the outstanding threshold ${this.thresholds.outstanding}`,
+					messageKey: "mer.system.performance.outstandingScore",
+					messageParams: {
+						v0: latest.finalScore,
+						v1: this.thresholds.outstanding,
+					},
 					metrics: {
 						latestFinalScore: latest.finalScore,
 						threshold: this.thresholds.outstanding,
@@ -1348,6 +1353,8 @@ export class PerformanceService {
 				outstandingReasons.push({
 					code: "strong-improvement",
 					message: `Score increased by ${trend} versus the previous period, to ${latest.finalScore}`,
+					messageKey: "mer.system.performance.strongImprovement",
+					messageParams: { v0: trend, v1: latest.finalScore },
 					metrics: {
 						latestFinalScore: latest.finalScore,
 						scoreTrend: trend,
@@ -1370,6 +1377,12 @@ export class PerformanceService {
 				riskReasons.push({
 					code: "score-drop",
 					message: `Score decreased by ${Math.abs(trend)} versus the previous period (${previous?.finalScore} → ${latest?.finalScore})`,
+					messageKey: "mer.system.performance.scoreDrop",
+					messageParams: {
+						v0: Math.abs(trend),
+						v1: previous?.finalScore ?? 0,
+						v2: latest?.finalScore ?? 0,
+					},
 					metrics: {
 						latestFinalScore: latest?.finalScore ?? 0,
 						previousFinalScore: previous?.finalScore ?? 0,
@@ -1386,6 +1399,9 @@ export class PerformanceService {
 					message: repeated
 						? "Two consecutive periods rated as needing improvement"
 						: "The latest period is rated as needing improvement",
+					messageKey: repeated
+						? "mer.system.performance.repeatedNeedsImprovement"
+						: "mer.system.performance.needsImprovement",
 					metrics: { latestFinalScore: latest.finalScore ?? 0 },
 				});
 			}
@@ -1408,6 +1424,13 @@ export class PerformanceService {
 					riskReasons.push({
 						code: "sales-drop",
 						message: `Sales in ${salesPeriod} dropped sharply versus ${previousPeriod(salesPeriod)} (${prior.grossSales} → ${current.grossSales} VND)`,
+						messageKey: "mer.system.performance.salesDrop",
+						messageParams: {
+							v0: salesPeriod,
+							v1: previousPeriod(salesPeriod),
+							v2: prior.grossSales,
+							v3: current.grossSales,
+						},
 						metrics: {
 							grossSalesCurrent: current.grossSales,
 							grossSalesPrevious: prior.grossSales,
@@ -1424,6 +1447,8 @@ export class PerformanceService {
 				riskReasons.push({
 					code: "low-quick-assessment",
 					message: `Latest quick review is only ${quick[0].score}/100`,
+					messageKey: "mer.system.performance.lowQuickAssessment",
+					messageParams: { v0: quick[0].score },
 					metrics: { latestQuickScore: quick[0].score },
 				});
 			} else if (
@@ -1434,6 +1459,12 @@ export class PerformanceService {
 				riskReasons.push({
 					code: "quick-assessment-drop",
 					message: `Quick review decreased by ${quick[1].score - quick[0].score} points (${quick[1].score} → ${quick[0].score})`,
+					messageKey: "mer.system.performance.quickAssessmentDrop",
+					messageParams: {
+						v0: quick[1].score - quick[0].score,
+						v1: quick[1].score,
+						v2: quick[0].score,
+					},
 					metrics: {
 						latestQuickScore: quick[0].score,
 						previousQuickScore: quick[1].score,

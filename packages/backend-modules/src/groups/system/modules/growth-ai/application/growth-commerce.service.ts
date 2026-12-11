@@ -204,6 +204,8 @@ export class GrowthCommerceService {
 				kind: "document.book",
 				source: "document",
 				title: `Post draft document ${draft.invoiceNumber ?? draft.id}`,
+				titleKey: "mer.system.growth.postDraftDocument",
+				titleParams: { v0: draft.invoiceNumber ?? draft.id },
 				explanation:
 					lowConfidenceFields.length === 0
 						? "Clean extraction; no low-confidence fields."
@@ -434,6 +436,8 @@ export class GrowthCommerceService {
 				kind: "price.change",
 				source: "pricing",
 				title: `Change price ${input.sku} → ${recommendedPrice} VND`,
+				titleKey: "mer.system.growth.changePrice",
+				titleParams: { v0: input.sku, v1: recommendedPrice },
 				explanation: simulation.explanation.join("; "),
 				payload: {
 					sku: input.sku,
@@ -577,6 +581,12 @@ export class GrowthCommerceService {
 				kind: "price.change",
 				source: "pricing",
 				title: `Automatic discount ${sku} → ${candidatePrice} VND (-${effectiveDiscountPercent}%)`,
+				titleKey: "mer.system.growth.automaticDiscount",
+				titleParams: {
+					v0: sku,
+					v1: candidatePrice,
+					v2: effectiveDiscountPercent,
+				},
 				explanation:
 					`Inventory ${availableStock} units ≈ ${coverDays} days of stock; ` +
 					`discount ${discountPercent}% per stock tier; the cost+5% floor is ${floorPrice} VND. ` +
@@ -603,6 +613,8 @@ export class GrowthCommerceService {
 			simulation,
 			action,
 			reason: `Inventory ${coverDays} days of stock: suggested discount of ${effectiveDiscountPercent}% pending approval; price not changed yet.`,
+			reasonKey: "mer.system.growth.discountReason",
+			reasonParams: { v0: coverDays, v1: effectiveDiscountPercent },
 		};
 	}
 
@@ -879,6 +891,13 @@ export class GrowthCommerceService {
 						kind: "stock.transfer",
 						source: "transfer",
 						title: `Move ${quantity} × ${sku} from ${rec.fromWarehouseId} sang ${rec.toWarehouseId}`,
+					titleKey: "mer.system.growth.moveStock",
+					titleParams: {
+						v0: quantity,
+						v1: sku,
+						v2: rec.fromWarehouseId,
+						v3: rec.toWarehouseId,
+					},
 						explanation: `The source warehouse has enough stock for ${source.cover === Number.POSITIVE_INFINITY ? "a very long time (no sales)" : `${source.cover.toFixed(1)} days`}, the destination warehouse has only ${target.cover.toFixed(1)} days; estimated saving ${estimatedSaving} VND versus importing new stock.`,
 						payload: {
 							sku,
@@ -1119,6 +1138,10 @@ export class GrowthCommerceService {
 					title: moneyIn
 						? `Suggested receipt posting of ${amount} VND from the statement`
 						: `Suggested expense posting of ${amount} VND from the statement`,
+					titleKey: moneyIn
+						? "mer.system.growth.suggestedReceiptPosting"
+						: "mer.system.growth.suggestedExpensePosting",
+					titleParams: { v0: amount },
 					explanation: `Statement line ${index + 1} (${line.description ?? line.reference ?? "no description"}) does not match any journal entry yet; suggested per MER default mapping, the approver can edit before posting.`,
 					payload: {
 						memo: `Bank statement line ${index + 1}: ${line.description ?? ""}`.trim(),
@@ -1238,6 +1261,14 @@ export class GrowthCommerceService {
 				kind: "vat-mismatch",
 				invoiceNumber: input.invoiceNumber,
 				detail: `Declared VAT ${input.vatAmount} differs from net ${net} × rate ${input.vatRate} = ${expectedVat} by ${discrepancy} VND`,
+				detailKey: "mer.system.growth.taxVatMismatch",
+				detailParams: {
+					v0: input.vatAmount,
+					v1: net,
+					v2: input.vatRate,
+					v3: expectedVat,
+					v4: discrepancy,
+				},
 				discrepancyAmount: discrepancy,
 				createdAt: Date.now(),
 			});
@@ -1915,6 +1946,8 @@ export class GrowthCommerceService {
 				kind: "social.publish",
 				source: "social",
 				title: `Publish content: ${variant.title}`,
+				titleKey: "mer.system.growth.publishContent",
+				titleParams: { v0: variant.title },
 				explanation:
 					"The AI content variant has been approved; approve this action to publish via the social-live-commerce module.",
 				payload: {

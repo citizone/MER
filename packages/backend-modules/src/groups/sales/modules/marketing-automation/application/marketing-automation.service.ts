@@ -1017,6 +1017,9 @@ export class MarketingAutomationService {
 						campaignId: campaign.id,
 						ruleKind: rule.kind,
 						description: `${campaign.name} (${rule.kind})`,
+						descriptionKey: "mer.system.marketing.campaignDiscount",
+						descriptionParams: { v0: campaign.name },
+						descriptionRuleKindKey: `mer.system.marketing.ruleKind.${rule.kind}`,
 						amount,
 					});
 					remaining -= amount;
@@ -1062,6 +1065,8 @@ export class MarketingAutomationService {
 							voucherId: voucher.id,
 							ruleKind: "voucher",
 							description: `Voucher ${voucher.code}`,
+							descriptionKey: "mer.system.marketing.voucherDiscount",
+							descriptionParams: { v0: voucher.code },
 							amount,
 						});
 						remaining -= amount;

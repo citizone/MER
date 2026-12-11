@@ -49,6 +49,7 @@ import {
   numberLocale,
 } from "@/components/mer/shared";
 import { useTranslation } from "react-i18next";
+import { enumLabel } from "@/lib/mer/systemLabels";
 import i18n from "@/components/Common/data/i18n";
 // Module-level labels/configs cannot call hooks; they resolve through the
 // same i18next instance (keySeparator: false). Components shadow this with
@@ -459,7 +460,7 @@ const PurchaseOrdersView = () => {
                     <td className="text-end">{fmtVnd(o.total)}</td>
                     <td>
                       <Badge color={statusColor(o.status)}>
-                        {STATUS_LABEL_KEYS[o.status] ? t(STATUS_LABEL_KEYS[o.status]) : o.status}
+                        {STATUS_LABEL_KEYS[o.status] ? t(STATUS_LABEL_KEYS[o.status]) : enumLabel(t, o.status)}
                       </Badge>
                     </td>
                   </tr>
@@ -662,7 +663,7 @@ const AsnView = () => {
                         <td>{fmtDate(a.expectedArrivalDate)}</td>
                         <td>
                           <Badge color={statusColor(a.status)}>
-                            {STATUS_LABEL_KEYS[a.status] ? t(STATUS_LABEL_KEYS[a.status]) : a.status}
+                            {STATUS_LABEL_KEYS[a.status] ? t(STATUS_LABEL_KEYS[a.status]) : enumLabel(t, a.status)}
                           </Badge>
                         </td>
                       </tr>
@@ -905,7 +906,7 @@ const DocumentsView = () => {
                 {documents.map(d => (
                   <tr key={d.id}>
                     <td className="fw-medium">{d.fileName}</td>
-                    <td>{d.kind}</td>
+                    <td>{enumLabel(t, d.kind)}</td>
                     <td>{t("mer.supplierPortal.supplier")}</td>
                     <td>{d.purchaseOrderId ? t("mer.supplierPortal.purchaseOrder02e8") : "—"}</td>
                     <td className="text-end">
@@ -913,7 +914,7 @@ const DocumentsView = () => {
                     </td>
                     <td>
                       <Badge color={statusColor(d.status)}>
-                        {STATUS_LABEL_KEYS[d.status] ? t(STATUS_LABEL_KEYS[d.status]) : d.status}
+                        {STATUS_LABEL_KEYS[d.status] ? t(STATUS_LABEL_KEYS[d.status]) : enumLabel(t, d.status)}
                       </Badge>
                       {d.statusNote ? (
                         <div className="text-muted small">{d.statusNote}</div>
@@ -1136,7 +1137,7 @@ const PayablesView = () => {
                       <td className="text-end">{fmtVnd(d.outstanding)}</td>
                       <td>
                         <Badge color={statusColor(d.status)}>
-                          {STATUS_LABEL_KEYS[d.status] ? t(STATUS_LABEL_KEYS[d.status]) : d.status}
+                          {STATUS_LABEL_KEYS[d.status] ? t(STATUS_LABEL_KEYS[d.status]) : enumLabel(t, d.status)}
                         </Badge>
                       </td>
                     </tr>
@@ -1329,10 +1330,10 @@ const NotificationsView = () => {
                     <td>{fmtTime(n.createdAt)}</td>
                     <td>
                       <Badge color="primary">
-                        {KIND_LABEL[n.kind] ?? n.kind}
+                        {KIND_LABEL[n.kind] ?? enumLabel(t, n.kind)}
                       </Badge>
                     </td>
-                    <td>{n.referenceId}</td>
+                    <td>{n.referenceId ? t("mer.supplierPortal.purchaseOrder02e8") : "—"}</td>
                     <td>{n.message}</td>
                   </tr>
                 ))}

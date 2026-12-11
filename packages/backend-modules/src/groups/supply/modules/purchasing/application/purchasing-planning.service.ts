@@ -722,6 +722,8 @@ export class PurchasingPlanningService {
 			discrepancies.push({
 				code: "SUPPLIER_MISMATCH",
 				message: `Invoice supplier ${invoice.supplierId} differs from purchase order supplier ${order.supplierId}`,
+				messageKey: "mer.system.purchasing.supplierMismatch",
+				messageParams: { v0: invoice.supplierId, v1: order.supplierId },
 			});
 		const skus = new Set([
 			...order.lines.map((line) => line.sku),

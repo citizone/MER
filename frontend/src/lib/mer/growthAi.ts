@@ -34,6 +34,10 @@ export interface GrowthAction {
   kind: string;
   source: string;
   title: string;
+  titleKey?: string;
+  titleParams?: Record<string, string | number>;
+  titleChannelKey?: string;
+  titleIntentKey?: string;
   explanation: string;
   confidence: number;
   executable: boolean;
@@ -101,7 +105,11 @@ export interface TenantAiPolicy {
   inboxAutomationLevel: "suggest" | "draft" | "auto";
   inboxAutoSendMinConfidence: number; updatedAt: number;
 }
-export interface AiIncident { id: string; kind: string; detail: string; createdAt: number }
+export interface AiIncident {
+  id: string; kind: string; detail: string;
+  detailKey?: string; detailParams?: Record<string, string | number>; detailKindKey?: string;
+  createdAt: number;
+}
 export interface SeasonalEvent {
   id: string; name: string; startDate: string; endDate: string;
   upliftFactor: number; createdAt: number;

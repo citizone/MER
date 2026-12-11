@@ -2,6 +2,7 @@
 
 import React, { useCallback, useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
+import { enumLabel } from "@/lib/mer/systemLabels";
 import type { TFunction } from "i18next";
 import {
   Badge,
@@ -1219,7 +1220,7 @@ function WinbackSection() {
                     <tr key={c.id}>
                       <td>{c.name}</td>
                       <td className="text-end">{c.inactiveDays}</td>
-                      <td>{c.channel}</td>
+                      <td>{enumLabel(t, c.channel)}</td>
                       <td>
                         <Badge color={c.active ? "success" : "secondary"}>
                           {c.active ? t("mer.crm.on") : t("mer.crm.off")}
@@ -1555,7 +1556,7 @@ function ChainsSection() {
                 {settlement.stores.map(s => (
                   <tr key={s.tenantId}>
                     <td>
-                      <code>{s.tenantId}</code>
+                      <span>{enumLabel(t, "tenant")}</span>
                     </td>
                     <td className="text-end">{fmtNum(s.pointsIn)}</td>
                     <td className="text-end">{fmtNum(s.pointsOut)}</td>

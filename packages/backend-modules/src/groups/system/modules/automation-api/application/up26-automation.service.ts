@@ -25,14 +25,26 @@ export interface AutomationTemplateNode {
 	id: string;
 	kind: "trigger" | "condition" | "action";
 	label: string;
+	/** Locale key (mer.system.automation.*) for `label`; raw event type /
+	 *  condition field / operator travel as labelEventKey /
+	 *  labelFieldKey / labelOperatorKey for client translation. */
+	labelKey?: string;
+	labelParams?: Record<string, string | number>;
+	labelEventKey?: string;
+	labelFieldKey?: string;
+	labelOperatorKey?: string;
 	config: Record<string, unknown>;
 }
 
 export interface AutomationTemplate {
 	id: string;
 	name: string;
+	/** Locale keys (mer.system.automation.template.* / .category.*). */
+	nameKey?: string;
 	description: string;
+	descriptionKey?: string;
 	category: string;
+	categoryKey?: string;
 	triggerEventType: string;
 	condition?: RuleCondition;
 	action: RuleAction;
@@ -49,6 +61,8 @@ function template(
 			id: "trigger",
 			kind: "trigger",
 			label: `When event occurs: ${input.triggerEventType}`,
+			labelKey: "mer.system.automation.nodeTrigger",
+			labelEventKey: `mer.system.automation.event.${input.triggerEventType}`,
 			config: { eventType: input.triggerEventType },
 		},
 	];
@@ -57,6 +71,10 @@ function template(
 			id: "condition",
 			kind: "condition",
 			label: `If ${input.condition.field} ${input.condition.operator} ${JSON.stringify(input.condition.value)}`,
+			labelKey: "mer.system.automation.nodeCondition",
+			labelParams: { v0: JSON.stringify(input.condition.value) },
+			labelFieldKey: `mer.system.automation.field.${input.condition.field}`,
+			labelOperatorKey: `mer.system.automation.operator.${input.condition.operator}`,
 			config: { ...input.condition },
 		});
 	}
@@ -71,7 +89,14 @@ function template(
 		from: nodes[index]!.id,
 		to: node.id,
 	}));
-	return { ...input, nodes, edges };
+	return {
+		...input,
+		nameKey: `mer.system.automation.template.${input.id}.name`,
+		descriptionKey: `mer.system.automation.template.${input.id}.description`,
+		categoryKey: `mer.system.automation.category.${input.category}`,
+		nodes,
+		edges,
+	};
 }
 
 export const AUTOMATION_TEMPLATES: readonly AutomationTemplate[] = [
