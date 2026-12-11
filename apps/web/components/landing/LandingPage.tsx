@@ -27,7 +27,7 @@ import ContactForm, { type ContactPrefill } from "../site/ContactForm";
 import { ARTICLES as SITE_ARTICLES } from "../site/content";
 import { RecentlyViewed } from "../site/explorer";
 import { PROJECTS } from "../site/projects";
-import { LeaderChips, LeaderMessage, ProjectCard } from "../site/ui";
+import { ContactChannels, LeaderChips, LeaderMessage, ProjectCard } from "../site/ui";
 import siteStyles from "../site/site.module.css";
 import { JsonLd, faqJsonLd } from "../site/jsonld";
 import {
@@ -375,9 +375,7 @@ const LandingPage = () => {
 				<div className={styles.container}>
 					<h2>{t("mer.landing.ctaBandTitle")}</h2>
 					<p>{t("mer.landing.ctaBandText")}</p>
-					<a href="#contact" className={styles.btnGold}>
-						{t("mer.landing.inboxNow")}
-					</a>
+					<ContactChannels formHref="#contact" />
 				</div>
 			</section>
 

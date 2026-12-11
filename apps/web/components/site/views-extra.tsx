@@ -54,6 +54,7 @@ import {
 import {
 	ArticleCard,
 	CategoryCard,
+	ContactChannels,
 	CtaBand,
 	ExampleCard,
 	PageHero,
@@ -959,7 +960,7 @@ function startedValue(project: (typeof PROJECTS)[number]): number {
 	const [month, year] = (project.started ?? `01/${project.year}`)
 		.split("/")
 		.map(Number);
-	return (year ?? 0) * 100 + (month ?? 0);
+	return (year !== undefined && Number.isFinite(year) ? year : 0) * 100 + (month !== undefined && Number.isFinite(month) ? month : 0);
 }
 
 export function ProjectsView() {
@@ -1066,6 +1067,9 @@ export function ProjectsView() {
 								</option>
 								<option value="app">
 									{t("mer.landing.filterApp")}
+								</option>
+								<option value="figma">
+									{t("mer.landing.filterFigma")}
 								</option>
 							</select>
 						</label>
@@ -1232,6 +1236,10 @@ export function ProjectDetailView({ slug }: { slug: string }) {
 						>
 							{t("mer.landing.projectVisit")} →
 						</a>
+					) : project.linkUnavailable ? (
+						<span className={styles.btnBrown} aria-disabled="true">
+							{t("mer.landing.projectLinkUnavailable")}
+						</span>
 					) : null}
 					<FavoriteButton
 						item={{
@@ -1689,6 +1697,7 @@ export function PortfolioView() {
 						{t("mer.landing.fiverrPortfolio")} →
 					</a>
 				</div>
+				<ContactChannels />
 			</PageHero>
 			<section className={styles.section}>
 				<div className={styles.container}>

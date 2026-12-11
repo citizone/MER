@@ -18,7 +18,9 @@ export interface SiteProject {
 	highlights: { vi: string[]; en: string[] };
 	body: { vi: string[]; en: string[] };
 	link?: string;
-	kind?: "website" | "app" | "branding";
+	/** Live site verified unreachable — show a status note, no dead href. */
+	linkUnavailable?: boolean;
+	kind?: "website" | "app" | "branding" | "figma";
 	storeIos?: string;
 	storeAndroid?: string;
 }
@@ -379,14 +381,15 @@ export const PROJECTS: SiteProject[] = [
   },
   {
     slug: "wifiprovn",
+    link: "https://wifiprovn.com/",
     name: { vi: "WifiProVN", en: "WifiProVN" },
     type: { vi: "Thương mại điện tử thiết bị mạng", en: "Network equipment e-commerce" },
     industrySlug: "dien-thoai-dien-may",
     year: "2025",
     started: "10/2025",
     summary: {
-      vi: "Cửa hàng thiết bị WiFi và mạng tại Việt Nam, bán router và access point cho nhà ở lẫn doanh nghiệp. Website kèm tư vấn giải pháp để khách chọn đúng thiết bị theo nhu cầu phủ sóng.",
-      en: "A WiFi and networking equipment store in Vietnam selling routers and access points for homes and businesses. The website includes solution advice so customers choose the right equipment for their coverage needs.",
+      vi: "Cửa hàng hạ tầng mạng LAN, WiFi và camera tại Việt Nam: router/switch, access point, WiFi mesh gia đình, thiết bị 4G-5G, camera và giải pháp WiFi doanh nghiệp kèm thi công, bảo hành.",
+      en: "A LAN, WiFi and camera infrastructure store in Vietnam: routers/switches, access points, home mesh WiFi, 4G-5G devices, cameras and business WiFi solutions with installation and warranty.",
     },
     scope: {
       vi: ["Thiết kế cửa hàng thiết bị mạng", "Danh mục router và access point", "Tư vấn giải pháp cho nhà ở và doanh nghiệp", "Nội dung hướng dẫn chọn thiết bị"],
@@ -536,6 +539,7 @@ export const PROJECTS: SiteProject[] = [
   },
   {
     slug: "gk-concept",
+    linkUnavailable: true,
     name: { vi: "GK Concept", en: "GK Concept" },
     type: { vi: "Website nội thất cao cấp", en: "Premium furniture website" },
     industrySlug: "noi-that-gia-dung",
@@ -973,6 +977,7 @@ export const PROJECTS: SiteProject[] = [
   },
   {
     slug: "doholic",
+    linkUnavailable: true,
     name: { vi: "Doholic", en: "Doholic" },
     type: { vi: "Website thương hiệu và thương mại điện tử", en: "Brand and e-commerce website" },
     year: "2023",
@@ -1023,6 +1028,7 @@ export const PROJECTS: SiteProject[] = [
   },
   {
     slug: "totliving",
+    linkUnavailable: true,
     name: { vi: "Totliving", en: "Totliving" },
     type: { vi: "Website thương hiệu và thương mại điện tử", en: "Brand and e-commerce website" },
     year: "2023",
@@ -1069,6 +1075,126 @@ export const PROJECTS: SiteProject[] = [
         "The Totliving website was developed as the brand's official online presence, combining product presentation with an e-commerce direction. Content is organised so customers can grasp information easily and continue their online shopping journey.",
         "Alongside presentation, the website emphasises search optimisation to help the brand reach new customers through relevant queries. It provides a foundation for Totliving to maintain a consistent image and grow its digital sales channel over time.",
       ],
+    },
+  },
+  {
+    slug: "figma-dashboard-admin",
+    name: { vi: "Dashboard / Admin xanh lá", en: "Green dashboard / admin" },
+    type: { vi: "Thiết kế Figma — dashboard & admin", en: "Figma design — dashboard & admin" },
+    year: "Figma",
+    kind: "figma",
+    summary: { vi: "Hệ màn hình dashboard/admin tông xanh lá với nhiều khung đăng nhập, bảng dữ liệu, biểu đồ và màn hình quản trị nối tiếp nhau trên cùng một board Figma.", en: "A green dashboard/admin screen system with login frames, data tables, charts and management screens laid out across one Figma board." },
+    scope: { vi: ["Nhiều màn hình quản trị trên một hệ thống thị giác", "Bảng dữ liệu, biểu đồ và trạng thái hệ thống", "Luồng đăng nhập và khu vực làm việc nội bộ", "Bố cục nhất quán để dev dựng admin nhanh"], en: ["Many management screens in one visual system", "Data tables, charts and system states", "Login flow and internal workspace areas", "Consistent layout for fast admin development"] },
+    tech: ["Figma", "UI Design", "Responsive", "Design System"],
+    highlights: { vi: ["Nhiều màn hình quản trị trên một hệ thống thị giác", "Bảng dữ liệu, biểu đồ và trạng thái hệ thống", "Luồng đăng nhập và khu vực làm việc nội bộ"], en: ["Many management screens in one visual system", "Data tables, charts and system states", "Login flow and internal workspace areas"] },
+    body: {
+      vi: ["Hệ màn hình dashboard/admin tông xanh lá với nhiều khung đăng nhập, bảng dữ liệu, biểu đồ và màn hình quản trị nối tiếp nhau trên cùng một board Figma. Board thiết kế thể hiện rõ cách team tổ chức hệ trang/màn hình trước khi code: bố cục, hình ảnh, nhịp nội dung và điểm kêu gọi hành động được chốt trên Figma để frontend dựng đúng, ít sửa vòng.", "Đây là bằng chứng quy trình làm việc của MER: thiết kế trước, thống nhất với khách trên bản vẽ, rồi mới code tay frontend/backend rõ ràng. Khách muốn làm dự án tương tự có thể nhắn Zalo hoặc Messenger để trao đổi trực tiếp với Leader."],
+      en: ["A green dashboard/admin screen system with login frames, data tables, charts and management screens laid out across one Figma board. The design board shows how the team organises the page/screen system before coding: layout, imagery, content rhythm and calls to action are agreed in Figma so the frontend is built right with fewer revision loops.", "This is evidence of the MER workflow: design first, agree with the client on the board, then hand-code with a clear frontend/backend split. For a similar project, message the Leader directly on Zalo or Messenger."],
+    },
+  },
+  {
+    slug: "figma-landing-du-lich-bien",
+    name: { vi: "Landing du lịch biển", en: "Beach travel landing page" },
+    type: { vi: "Thiết kế Figma — landing page", en: "Figma design — landing page" },
+    year: "Figma",
+    kind: "figma",
+    summary: { vi: "Landing page du lịch biển dạng trang dài, hình ảnh điểm đến chiếm ưu thế, các khối giới thiệu, bản đồ và nội dung trải nghiệm xếp dọc theo hành trình đọc.", en: "A long-form beach travel landing page led by destination imagery, with introduction blocks, a map and experience content arranged along the reading journey." },
+    scope: { vi: ["Trang dài giàu hình ảnh điểm đến", "Khối giới thiệu, bản đồ và trải nghiệm", "Nhịp nội dung dẫn tới liên hệ/đặt chỗ", "Thiết kế ưu tiên cảm xúc và hình ảnh"], en: ["Image-rich long-form page", "Introduction, map and experience blocks", "Content rhythm leading to contact/booking", "Emotion- and imagery-led design"] },
+    tech: ["Figma", "UI Design", "Responsive", "Design System"],
+    highlights: { vi: ["Trang dài giàu hình ảnh điểm đến", "Khối giới thiệu, bản đồ và trải nghiệm", "Nhịp nội dung dẫn tới liên hệ/đặt chỗ"], en: ["Image-rich long-form page", "Introduction, map and experience blocks", "Content rhythm leading to contact/booking"] },
+    body: {
+      vi: ["Landing page du lịch biển dạng trang dài, hình ảnh điểm đến chiếm ưu thế, các khối giới thiệu, bản đồ và nội dung trải nghiệm xếp dọc theo hành trình đọc. Board thiết kế thể hiện rõ cách team tổ chức hệ trang/màn hình trước khi code: bố cục, hình ảnh, nhịp nội dung và điểm kêu gọi hành động được chốt trên Figma để frontend dựng đúng, ít sửa vòng.", "Đây là bằng chứng quy trình làm việc của MER: thiết kế trước, thống nhất với khách trên bản vẽ, rồi mới code tay frontend/backend rõ ràng. Khách muốn làm dự án tương tự có thể nhắn Zalo hoặc Messenger để trao đổi trực tiếp với Leader."],
+      en: ["A long-form beach travel landing page led by destination imagery, with introduction blocks, a map and experience content arranged along the reading journey. The design board shows how the team organises the page/screen system before coding: layout, imagery, content rhythm and calls to action are agreed in Figma so the frontend is built right with fewer revision loops.", "This is evidence of the MER workflow: design first, agree with the client on the board, then hand-code with a clear frontend/backend split. For a similar project, message the Leader directly on Zalo or Messenger."],
+    },
+  },
+  {
+    slug: "figma-9inn-homestay",
+    name: { vi: "9inn Homestay", en: "9inn Homestay" },
+    type: { vi: "Thiết kế Figma — website homestay", en: "Figma design — homestay website" },
+    year: "Figma",
+    kind: "figma",
+    summary: { vi: "Website homestay 9inn tông cam và xanh đậm, đầy đủ bản desktop và mobile: trang chủ, giới thiệu, danh sách phòng, chi tiết phòng, gallery, bài viết và liên hệ.", en: "The 9inn homestay website in orange and deep green, with full desktop and mobile versions: home, about, room list, room detail, gallery, articles and contact." },
+    scope: { vi: ["Desktop và mobile thiết kế riêng từng trang", "Danh sách phòng và chi tiết phòng rõ giá/ảnh", "Gallery và bài viết kể câu chuyện không gian", "Form liên hệ/đặt phòng ở cuối hành trình"], en: ["Desktop and mobile designed page by page", "Room list and detail with clear photos/pricing", "Gallery and articles telling the space's story", "Contact/booking form at the end of the journey"] },
+    tech: ["Figma", "UI Design", "Responsive", "Design System"],
+    highlights: { vi: ["Desktop và mobile thiết kế riêng từng trang", "Danh sách phòng và chi tiết phòng rõ giá/ảnh", "Gallery và bài viết kể câu chuyện không gian"], en: ["Desktop and mobile designed page by page", "Room list and detail with clear photos/pricing", "Gallery and articles telling the space's story"] },
+    body: {
+      vi: ["Website homestay 9inn tông cam và xanh đậm, đầy đủ bản desktop và mobile: trang chủ, giới thiệu, danh sách phòng, chi tiết phòng, gallery, bài viết và liên hệ. Board thiết kế thể hiện rõ cách team tổ chức hệ trang/màn hình trước khi code: bố cục, hình ảnh, nhịp nội dung và điểm kêu gọi hành động được chốt trên Figma để frontend dựng đúng, ít sửa vòng.", "Đây là bằng chứng quy trình làm việc của MER: thiết kế trước, thống nhất với khách trên bản vẽ, rồi mới code tay frontend/backend rõ ràng. Khách muốn làm dự án tương tự có thể nhắn Zalo hoặc Messenger để trao đổi trực tiếp với Leader."],
+      en: ["The 9inn homestay website in orange and deep green, with full desktop and mobile versions: home, about, room list, room detail, gallery, articles and contact. The design board shows how the team organises the page/screen system before coding: layout, imagery, content rhythm and calls to action are agreed in Figma so the frontend is built right with fewer revision loops.", "This is evidence of the MER workflow: design first, agree with the client on the board, then hand-code with a clear frontend/backend split. For a similar project, message the Leader directly on Zalo or Messenger."],
+    },
+  },
+  {
+    slug: "figma-venusgiti-resort",
+    name: { vi: "Venusgiti Resort", en: "Venusgiti Resort" },
+    type: { vi: "Thiết kế Figma — website resort", en: "Figma design — resort website" },
+    year: "Figma",
+    kind: "figma",
+    summary: { vi: "Website khu nghỉ dưỡng Venusgiti nhiều trang, hình ảnh không gian và phòng nghỉ lớn, các khối tiện ích, ẩm thực và trải nghiệm được trình bày như một cuốn tạp chí du lịch.", en: "A multi-page Venusgiti resort website with large space and room imagery, where amenities, dining and experiences are presented like a travel magazine." },
+    scope: { vi: ["Nhiều trang cho resort/khu nghỉ dưỡng", "Hình không gian, phòng và ẩm thực nổi bật", "Khối tiện ích và trải nghiệm rõ ràng", "Phong cách trình bày giàu cảm xúc"], en: ["Multiple pages for a resort property", "Prominent space, room and dining imagery", "Clear amenity and experience blocks", "Emotive editorial presentation"] },
+    tech: ["Figma", "UI Design", "Responsive", "Design System"],
+    highlights: { vi: ["Nhiều trang cho resort/khu nghỉ dưỡng", "Hình không gian, phòng và ẩm thực nổi bật", "Khối tiện ích và trải nghiệm rõ ràng"], en: ["Multiple pages for a resort property", "Prominent space, room and dining imagery", "Clear amenity and experience blocks"] },
+    body: {
+      vi: ["Website khu nghỉ dưỡng Venusgiti nhiều trang, hình ảnh không gian và phòng nghỉ lớn, các khối tiện ích, ẩm thực và trải nghiệm được trình bày như một cuốn tạp chí du lịch. Board thiết kế thể hiện rõ cách team tổ chức hệ trang/màn hình trước khi code: bố cục, hình ảnh, nhịp nội dung và điểm kêu gọi hành động được chốt trên Figma để frontend dựng đúng, ít sửa vòng.", "Đây là bằng chứng quy trình làm việc của MER: thiết kế trước, thống nhất với khách trên bản vẽ, rồi mới code tay frontend/backend rõ ràng. Khách muốn làm dự án tương tự có thể nhắn Zalo hoặc Messenger để trao đổi trực tiếp với Leader."],
+      en: ["A multi-page Venusgiti resort website with large space and room imagery, where amenities, dining and experiences are presented like a travel magazine. The design board shows how the team organises the page/screen system before coding: layout, imagery, content rhythm and calls to action are agreed in Figma so the frontend is built right with fewer revision loops.", "This is evidence of the MER workflow: design first, agree with the client on the board, then hand-code with a clear frontend/backend split. For a similar project, message the Leader directly on Zalo or Messenger."],
+    },
+  },
+  {
+    slug: "figma-noi-that-kien-truc",
+    name: { vi: "Website nội thất / kiến trúc tông đen", en: "Black-toned interior / architecture website" },
+    type: { vi: "Thiết kế Figma — website nội thất", en: "Figma design — interior website" },
+    year: "Figma",
+    kind: "figma",
+    summary: { vi: "Website nội thất/kiến trúc tông đen gồm home, giới thiệu, thiết kế, dự án, tin tức, bài viết, liên hệ và dịch vụ — hình công trình là nhân vật chính trên nền tối sang trọng.", en: "A black-toned interior/architecture website with home, about, design, projects, news, articles, contact and services — project imagery takes centre stage on an elegant dark canvas." },
+    scope: { vi: ["Tám nhóm trang: home tới dịch vụ", "Gallery dự án và bài viết chuyên ngành", "Nền đen làm nổi bật hình công trình", "Cấu trúc nội dung cho SEO và tư vấn"], en: ["Eight page groups from home to services", "Project gallery and specialist articles", "Dark canvas elevating project imagery", "Content structure for SEO and consultation"] },
+    tech: ["Figma", "UI Design", "Responsive", "Design System"],
+    highlights: { vi: ["Tám nhóm trang: home tới dịch vụ", "Gallery dự án và bài viết chuyên ngành", "Nền đen làm nổi bật hình công trình"], en: ["Eight page groups from home to services", "Project gallery and specialist articles", "Dark canvas elevating project imagery"] },
+    body: {
+      vi: ["Website nội thất/kiến trúc tông đen gồm home, giới thiệu, thiết kế, dự án, tin tức, bài viết, liên hệ và dịch vụ — hình công trình là nhân vật chính trên nền tối sang trọng. Board thiết kế thể hiện rõ cách team tổ chức hệ trang/màn hình trước khi code: bố cục, hình ảnh, nhịp nội dung và điểm kêu gọi hành động được chốt trên Figma để frontend dựng đúng, ít sửa vòng.", "Đây là bằng chứng quy trình làm việc của MER: thiết kế trước, thống nhất với khách trên bản vẽ, rồi mới code tay frontend/backend rõ ràng. Khách muốn làm dự án tương tự có thể nhắn Zalo hoặc Messenger để trao đổi trực tiếp với Leader."],
+      en: ["A black-toned interior/architecture website with home, about, design, projects, news, articles, contact and services — project imagery takes centre stage on an elegant dark canvas. The design board shows how the team organises the page/screen system before coding: layout, imagery, content rhythm and calls to action are agreed in Figma so the frontend is built right with fewer revision loops.", "This is evidence of the MER workflow: design first, agree with the client on the board, then hand-code with a clear frontend/backend split. For a similar project, message the Leader directly on Zalo or Messenger."],
+    },
+  },
+  {
+    slug: "figma-dlv-app",
+    name: { vi: "DLV App", en: "DLV App" },
+    type: { vi: "Thiết kế Figma — app mobile", en: "Figma design — mobile app" },
+    year: "Figma",
+    kind: "figma",
+    summary: { vi: "Bộ màn hình app mobile DLV tông xanh dương: nhiều khung điện thoại thể hiện các luồng chính của ứng dụng trên cùng một board thiết kế.", en: "The DLV mobile app screen set in blue: multiple phone frames showing the app's main flows on one design board." },
+    scope: { vi: ["Nhiều màn hình app trên một board", "Luồng sử dụng thể hiện theo từng khung", "Tông xanh dương nhất quán", "Sẵn sàng bàn giao cho dev mobile"], en: ["Many app screens on one board", "User flows shown frame by frame", "Consistent blue visual language", "Ready for mobile development handover"] },
+    tech: ["Figma", "UI Design", "Responsive", "Design System"],
+    highlights: { vi: ["Nhiều màn hình app trên một board", "Luồng sử dụng thể hiện theo từng khung", "Tông xanh dương nhất quán"], en: ["Many app screens on one board", "User flows shown frame by frame", "Consistent blue visual language"] },
+    body: {
+      vi: ["Bộ màn hình app mobile DLV tông xanh dương: nhiều khung điện thoại thể hiện các luồng chính của ứng dụng trên cùng một board thiết kế. Board thiết kế thể hiện rõ cách team tổ chức hệ trang/màn hình trước khi code: bố cục, hình ảnh, nhịp nội dung và điểm kêu gọi hành động được chốt trên Figma để frontend dựng đúng, ít sửa vòng.", "Đây là bằng chứng quy trình làm việc của MER: thiết kế trước, thống nhất với khách trên bản vẽ, rồi mới code tay frontend/backend rõ ràng. Khách muốn làm dự án tương tự có thể nhắn Zalo hoặc Messenger để trao đổi trực tiếp với Leader."],
+      en: ["The DLV mobile app screen set in blue: multiple phone frames showing the app's main flows on one design board. The design board shows how the team organises the page/screen system before coding: layout, imagery, content rhythm and calls to action are agreed in Figma so the frontend is built right with fewer revision loops.", "This is evidence of the MER workflow: design first, agree with the client on the board, then hand-code with a clear frontend/backend split. For a similar project, message the Leader directly on Zalo or Messenger."],
+    },
+  },
+  {
+    slug: "figma-website-hai-san",
+    name: { vi: "Website hải sản tông đen", en: "Black-toned seafood website" },
+    type: { vi: "Thiết kế Figma — website thực phẩm", en: "Figma design — food website" },
+    year: "Figma",
+    kind: "figma",
+    summary: { vi: "Website hải sản tông đen gồm home, giới thiệu, sản phẩm, bài viết và liên hệ; hình món ăn và nguyên liệu tươi được đặt trên nền tối để tăng cảm giác cao cấp.", en: "A black-toned seafood website with home, about, products, articles and contact; dishes and fresh ingredients sit on a dark canvas for a premium feel." },
+    scope: { vi: ["Home, giới thiệu, sản phẩm, bài viết, liên hệ", "Hình món ăn là điểm nhấn thị giác", "Danh mục sản phẩm rõ ràng", "Nền tối tôn nguyên liệu tươi"], en: ["Home, about, products, articles, contact", "Food photography as the visual hero", "Clear product catalogue", "Dark canvas elevating fresh ingredients"] },
+    tech: ["Figma", "UI Design", "Responsive", "Design System"],
+    highlights: { vi: ["Home, giới thiệu, sản phẩm, bài viết, liên hệ", "Hình món ăn là điểm nhấn thị giác", "Danh mục sản phẩm rõ ràng"], en: ["Home, about, products, articles, contact", "Food photography as the visual hero", "Clear product catalogue"] },
+    body: {
+      vi: ["Website hải sản tông đen gồm home, giới thiệu, sản phẩm, bài viết và liên hệ; hình món ăn và nguyên liệu tươi được đặt trên nền tối để tăng cảm giác cao cấp. Board thiết kế thể hiện rõ cách team tổ chức hệ trang/màn hình trước khi code: bố cục, hình ảnh, nhịp nội dung và điểm kêu gọi hành động được chốt trên Figma để frontend dựng đúng, ít sửa vòng.", "Đây là bằng chứng quy trình làm việc của MER: thiết kế trước, thống nhất với khách trên bản vẽ, rồi mới code tay frontend/backend rõ ràng. Khách muốn làm dự án tương tự có thể nhắn Zalo hoặc Messenger để trao đổi trực tiếp với Leader."],
+      en: ["A black-toned seafood website with home, about, products, articles and contact; dishes and fresh ingredients sit on a dark canvas for a premium feel. The design board shows how the team organises the page/screen system before coding: layout, imagery, content rhythm and calls to action are agreed in Figma so the frontend is built right with fewer revision loops.", "This is evidence of the MER workflow: design first, agree with the client on the board, then hand-code with a clear frontend/backend split. For a similar project, message the Leader directly on Zalo or Messenger."],
+    },
+  },
+  {
+    slug: "figma-thanh-hung",
+    name: { vi: "Thành Hưng", en: "Thanh Hung" },
+    type: { vi: "Thiết kế Figma — website doanh nghiệp", en: "Figma design — business website" },
+    year: "Figma",
+    kind: "figma",
+    summary: { vi: "Website Thành Hưng tông đỏ nhiều trang, hệ nội dung dài với hình ảnh hoạt động, khối giới thiệu và thông tin dịch vụ được tổ chức thành nhiều khung trang nối tiếp.", en: "The multi-page Thanh Hung website in red, with long-form content, activity imagery, introduction blocks and service information organised across connected page frames." },
+    scope: { vi: ["Nhiều trang tông đỏ nhận diện mạnh", "Nội dung dài có cấu trúc rõ", "Hình hoạt động và khối dịch vụ", "Hệ khung trang sẵn sàng dựng frontend"], en: ["Multiple pages with strong red identity", "Structured long-form content", "Activity imagery and service blocks", "Page frames ready for frontend build"] },
+    tech: ["Figma", "UI Design", "Responsive", "Design System"],
+    highlights: { vi: ["Nhiều trang tông đỏ nhận diện mạnh", "Nội dung dài có cấu trúc rõ", "Hình hoạt động và khối dịch vụ"], en: ["Multiple pages with strong red identity", "Structured long-form content", "Activity imagery and service blocks"] },
+    body: {
+      vi: ["Website Thành Hưng tông đỏ nhiều trang, hệ nội dung dài với hình ảnh hoạt động, khối giới thiệu và thông tin dịch vụ được tổ chức thành nhiều khung trang nối tiếp. Board thiết kế thể hiện rõ cách team tổ chức hệ trang/màn hình trước khi code: bố cục, hình ảnh, nhịp nội dung và điểm kêu gọi hành động được chốt trên Figma để frontend dựng đúng, ít sửa vòng.", "Đây là bằng chứng quy trình làm việc của MER: thiết kế trước, thống nhất với khách trên bản vẽ, rồi mới code tay frontend/backend rõ ràng. Khách muốn làm dự án tương tự có thể nhắn Zalo hoặc Messenger để trao đổi trực tiếp với Leader."],
+      en: ["The multi-page Thanh Hung website in red, with long-form content, activity imagery, introduction blocks and service information organised across connected page frames. The design board shows how the team organises the page/screen system before coding: layout, imagery, content rhythm and calls to action are agreed in Figma so the frontend is built right with fewer revision loops.", "This is evidence of the MER workflow: design first, agree with the client on the board, then hand-code with a clear frontend/backend split. For a similar project, message the Leader directly on Zalo or Messenger."],
     },
   },
 ];

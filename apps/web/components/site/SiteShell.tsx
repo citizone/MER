@@ -16,6 +16,7 @@ import { CATEGORIES } from "./content";
 import { GUIDE_CATEGORIES } from "./guides";
 import { POLICIES } from "./policies";
 import { BackToTop, CommandPalette, PaletteButton } from "./explorer";
+import { FACEBOOK_URL, MESSENGER_URL, ZALO_URL } from "./ui";
 
 export const ADMIN_URL = "https://admin.mercms.shop";
 export const DOCS_URL = "https://docs.mercms.shop";
@@ -37,8 +38,9 @@ const NAV: { href: string; key: LandingKey }[] = [
 function MobileCta() {
 	const { t } = useLanguage();
 	return (
-		<nav className={site.mobileCta} aria-label={t("mer.landing.inboxNow")}>
-			<Link href="/lien-he">{t("mer.landing.mobileCtaInbox")}</Link>
+		<nav className={site.mobileCta} aria-label={t("mer.landing.contactChannelsTitle")}>
+			<a href={ZALO_URL} target="_blank" rel="noopener noreferrer" aria-label={t("mer.landing.contactZaloAria")}>{t("mer.landing.contactZalo")}</a>
+			<a href={MESSENGER_URL} target="_blank" rel="noopener noreferrer" aria-label={t("mer.landing.contactMessengerAria")}>{t("mer.landing.contactMessenger")}</a>
 			<Link href="/du-an">{t("mer.landing.mobileCtaProjects")}</Link>
 		</nav>
 	);
@@ -48,6 +50,7 @@ function Header() {
 	const { language, chooseLanguage, t } = useLanguage();
 	const pathname = usePathname();
 	const [isNavOpen, setIsNavOpen] = useState(false);
+	const [isInboxOpen, setIsInboxOpen] = useState(false);
 	const isActive = (href: string) =>
 		href === "/" ? pathname === "/" : pathname.startsWith(href);
 	return (
@@ -118,9 +121,19 @@ function Header() {
 							EN
 						</button>
 					</div>
-					<Link href="/lien-he" className={styles.btnGold}>
-						{t("mer.landing.inboxNow")}
-					</Link>
+					<div className={site.inboxMenuWrap}>
+						<button type="button" className={styles.btnGold} aria-expanded={isInboxOpen} aria-haspopup="menu" onClick={() => setIsInboxOpen((open) => !open)} onKeyDown={(event) => { if (event.key === "Escape") setIsInboxOpen(false); }}>
+							{t("mer.landing.inboxNow")}
+						</button>
+						{isInboxOpen ? (
+							<div className={site.inboxMenu} role="menu">
+								<a role="menuitem" href={ZALO_URL} target="_blank" rel="noopener noreferrer" onClick={() => setIsInboxOpen(false)}>{t("mer.landing.contactZalo")}</a>
+								<a role="menuitem" href={MESSENGER_URL} target="_blank" rel="noopener noreferrer" onClick={() => setIsInboxOpen(false)}>{t("mer.landing.contactMessenger")}</a>
+								<Link role="menuitem" href="/lien-he" onClick={() => setIsInboxOpen(false)}>{t("mer.landing.contactFormChannel")}</Link>
+								<a role="menuitem" href={`mailto:${CONTACT_EMAIL}`} onClick={() => setIsInboxOpen(false)}>{t("mer.landing.contactEmailChannel")}</a>
+							</div>
+						) : null}
+					</div>
 					<button
 						type="button"
 						className={styles.menuBtn}
@@ -213,6 +226,8 @@ function Footer() {
 				<div className={styles.footerContact}>
 					<h3>{t("mer.landing.footerContact")}</h3>
 					<p>{t("mer.landing.footerSaigon")}</p>
+					<p><a href={ZALO_URL} target="_blank" rel="noopener noreferrer">{t("mer.landing.contactZalo")}</a></p>
+					<p><a href={FACEBOOK_URL} target="_blank" rel="noopener noreferrer">{t("mer.landing.contactFacebook")}</a>{" · "}<a href={MESSENGER_URL} target="_blank" rel="noopener noreferrer">{t("mer.landing.contactMessenger")}</a></p>
 					<p>
 						{t("mer.landing.footerEmailLabel")}{" "}
 						<a href={`mailto:${CONTACT_EMAIL}`}>{CONTACT_EMAIL}</a>

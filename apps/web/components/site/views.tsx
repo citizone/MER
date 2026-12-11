@@ -66,6 +66,7 @@ import {
 import {
 	ArticleCard,
 	CategoryCard,
+	ContactChannels,
 	CtaBand,
 	ExampleCard,
 	LeaderMessage,
@@ -329,7 +330,7 @@ export function SolutionsView() {
 
 export function CategoryDetailView({ slug }: { slug: string }) {
 	const { t, pick, language } = useLanguage();
-	const [view, setView] = useViewMode("danh-muc-module", "list");
+	const [view, setView] = useViewMode("danh-muc-module", "grid");
 	const category = categoryBySlug(slug);
 	if (!category) return <NotFoundView />;
 	const products = productsInCategory(slug);
@@ -506,7 +507,7 @@ export function ProductsView() {
 	const [sort, setSort] = useState<SortMode>("name");
 	const [tier, setTier] = useState("");
 	const [tag, setTag] = useState("");
-	const [view, setView] = useViewMode("san-pham", "list");
+	const [view, setView] = useViewMode("san-pham", "grid");
 	useEffect(() => {
 		const category = queryParam("danh-muc");
 		if (categoryBySlug(category)) setCategorySlug(category);
@@ -1731,6 +1732,7 @@ export function ContactView() {
 						</figure>
 						<div className={site.contactInfoCard}>
 							<h3>{t("mer.landing.contactInfoTitle")}</h3>
+						<ContactChannels />
 							<p>{t("mer.landing.footerSaigon")}</p>
 							<p>
 								{t("mer.landing.footerEmailLabel")}{" "}

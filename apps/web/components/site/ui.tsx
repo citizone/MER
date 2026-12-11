@@ -492,6 +492,27 @@ export function LeaderMessage() {
 	);
 }
 
+export const ZALO_URL = "https://zalo.me/0938788091";
+export const MESSENGER_URL = "https://m.me/subin.subin.90";
+export const FACEBOOK_URL = "https://www.facebook.com/subin.subin.90";
+
+export function ContactChannels({ formHref = "/lien-he" }: { formHref?: string }) {
+	const { t } = useLanguage();
+	return (
+		<div className={site.contactChannels}>
+			<a href={ZALO_URL} target="_blank" rel="noopener noreferrer" aria-label={t("mer.landing.contactZaloAria")}>
+				<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3a9 9 0 0 0-7.8 13.5L3 21l4.6-1.2A9 9 0 1 0 12 3Z" fill="none" stroke="currentColor" strokeWidth="2"/><path d="M8.5 9.5h7l-7 5h7" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"/></svg>
+				{t("mer.landing.contactZalo")}
+			</a>
+			<a href={MESSENGER_URL} target="_blank" rel="noopener noreferrer" aria-label={t("mer.landing.contactMessengerAria")}>
+				<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3a9 9 0 0 0-9 9c0 2 .65 3.8 1.8 5.3L4 21l3.8-1.2A9 9 0 1 0 12 3Z" fill="none" stroke="currentColor" strokeWidth="2"/><path d="m7 14 3-3 2.2 2.2L16 9.5 13 13l-2.2-2.2L7 14Z" fill="currentColor"/></svg>
+				{t("mer.landing.contactMessenger")}
+			</a>
+			<Link href={formHref}>{t("mer.landing.contactFormChannel")}</Link>
+		</div>
+	);
+}
+
 export function CtaBand({
 	titleKey = "mer.landing.ctaBandTitle",
 	textKey = "mer.landing.ctaBandText",
@@ -508,9 +529,7 @@ export function CtaBand({
 				<h2>{t(titleKey)}</h2>
 				<p>{t(textKey)}</p>
 				<LeaderChips />
-				<Link href={href} className={styles.btnGold}>
-					{t("mer.landing.inboxNow")}
-				</Link>
+				<ContactChannels formHref={href} />
 			</div>
 		</section>
 	);
@@ -543,7 +562,7 @@ export function ProjectCard({ project }: { project: SiteProject }) {
 			</div>
 			<div className={site.cardBody}>
 				<p className={site.count}>
-					{pick(project.type)} · {project.started ?? project.year}
+					{pick(project.type)}{project.kind === "figma" ? "" : ` · ${project.started ?? project.year}`}
 				</p>
 				<h3>
 					<Link href={`/du-an/${project.slug}`}>

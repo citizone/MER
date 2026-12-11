@@ -21,7 +21,18 @@ export const organizationJsonLd = {
 	url: SITE_URL,
 	logo: `${SITE_URL}/images/mer-badge.svg`,
 	email: "phuc.pham.dev@gmail.com",
-	sameAs: ["https://www.fiverr.com/users/baongocmall/portfolio"],
+	sameAs: [
+		"https://www.fiverr.com/users/baongocmall/portfolio",
+		"https://www.facebook.com/subin.subin.90",
+	],
+	contactPoint: {
+		"@type": "ContactPoint",
+		telephone: "+84-938-788-091",
+		email: "phuc.pham.dev@gmail.com",
+		contactType: "sales",
+		areaServed: "VN",
+		availableLanguage: ["vi", "en"],
+	},
 	areaServed: "VN",
 };
 
@@ -161,8 +172,16 @@ export const personJsonLd = {
 		},
 		sameAs: [
 			"https://www.fiverr.com/users/baongocmall/portfolio",
+			"https://www.facebook.com/subin.subin.90",
 			SITE_URL,
 		],
+		contactPoint: {
+			"@type": "ContactPoint",
+			telephone: "+84-938-788-091",
+			email: "phuc.pham.dev@gmail.com",
+			contactType: "sales",
+			availableLanguage: ["vi", "en"],
+		},
 		knowsAbout: [
 			"React",
 			"Next.js",
