@@ -4,240 +4,484 @@
  * dictionary keyed like the admin locales (mer.landing.*); Vietnamese
  * is the default and English is selected from the stored admin
  * language preference (I18N_LANGUAGE) when present.
+ *
+ * Copy introduces MER Platform 2.0 (mandatory CORE + industry packs +
+ * bespoke Figma frontend). Every visible string on the landing page
+ * lives here so vi/en parity is reviewable in one place.
  */
 export const landingText = {
-  vi: {
-    "mer.landing.aSingleDataSourceForEveryModule": "Một nguồn dữ liệu duy nhất cho mọi module, phân quyền rõ theo vai trò và chi nhánh, dữ liệu được sao lưu an toàn mỗi ngày.",
-    "mer.landing.aUnifiedManagementSystemForVietnameseRetail": "Hệ thống quản trị hợp nhất cho cửa hàng bán lẻ Việt Nam: bán hàng, kho, khách hàng, đa kênh và kế toán trên cùng một nền tảng.",
-    "mer.landing.aboutMerTheLaunch": "Về MER & đợt ra mắt",
-    "mer.landing.accountingPayables": "Kế toán & công nợ",
-    "mer.landing.adminInterfaceCompleted": "Giao diện quản trị — đã hoàn thành",
-    "mer.landing.adminPortal": "Trang quản trị:",
-    "mer.landing.adminPortalf95d": "Trang quản trị",
-    "mer.landing.allInOne": "tất cả trong một",
-    "mer.landing.allInOneNoPatchworkOfMany": "Tất cả trong một — không chắp vá nhiều phần mềm",
-    "mer.landing.automaticBackupsNoLostData": "Sao lưu tự động, dữ liệu không thất lạc",
-    "mer.landing.b2bDealers": "B2B & đại lý",
-    "mer.landing.backendRestApiCompleted": "Backend & API REST — đã hoàn thành",
-    "mer.landing.businessModules": "Module nghiệp vụ",
-    "mer.landing.cashInOutSupplierCustomerPayablesAnd": "Thu chi, công nợ nhà cung cấp — khách hàng và đối soát dòng tiền rõ ràng mỗi ngày.",
-    "mer.landing.chainsFranchising": "Chuỗi & nhượng quyền",
-    "mer.landing.clearCashFlowReconciliation": "Thu chi & đối soát rõ ràng",
-    "mer.landing.completingTheSalesInventoryCrmAccountingModules": "Hoàn thiện các module bán hàng, kho, CRM, kế toán và cổng quản trị.",
-    "mer.landing.contact": "Liên hệ",
-    "mer.landing.contactFromTheMerWebsite": "Liên hệ từ website MER",
-    "mer.landing.contactTheMerTeam": "Liên hệ với đội ngũ MER",
-    "mer.landing.content": "Nội dung",
-    "mer.landing.continuousFeatureUpdates": "Cập nhật tính năng liên tục",
-    "mer.landing.customerCrm": "Khách hàng CRM",
-    "mer.landing.customerProfilesRewardPointsMemberTiersAnd": "Hồ sơ khách hàng, điểm thưởng, hạng thành viên và chăm sóc để khách quay lại mua tiếp.",
-    "mer.landing.customersCrm": "Khách hàng & CRM",
-    "mer.landing.documentation": "Tài liệu:",
-    "mer.landing.documentationec70": "Tài liệu",
-    "mer.landing.emailUs": "Gửi email cho chúng tôi",
-    "mer.landing.exploreFeatures": "Khám phá tính năng",
-    "mer.landing.fBServices": "F&B & dịch vụ",
-    "mer.landing.fastCheckoutAtTheCounterInvoicePrinting": "Thanh toán nhanh tại quầy, in hoá đơn, áp khuyến mãi và tích điểm ngay trong một màn hình.",
-    "mer.landing.feature": "Tính năng",
-    "mer.landing.frequentlyAskedQuestions": "Câu hỏi thường gặp",
-    "mer.landing.fromASmallStoreToAWhole": "Từ một cửa hàng nhỏ đến cả chuỗi",
-    "mer.landing.fromSingleStoresAndMultiBranchChains": "Từ cửa hàng đơn lẻ, chuỗi nhiều chi nhánh đến bán đa kênh online, F&B, dịch vụ và sản xuất nhỏ — MER có sẵn gói module theo từng ngành.",
-    "mer.landing.fromTheSalesCounterToTheWarehouse": "Từ quầy bán hàng đến kho, từ khách hàng đến sổ sách — MER hợp nhất mọi khâu trên một nền tảng duy nhất, để chủ shop nhìn thấy lãi thật theo từng đơn, từng kênh.",
-    "mer.landing.fullName": "Họ tên",
-    "mer.landing.fullNameValueEmailValueValue": "Họ tên: {{v0}}\nEmail: {{v1}}\n\n{{v2}}",
-    "mer.landing.getLaunchNotifications": "Nhận thông báo ra mắt",
-    "mer.landing.getNotified": "Nhận thông báo",
-    "mer.landing.growWithoutChangingSoftware": "Lớn lên không phải đổi phần mềm",
-    "mer.landing.highlights": "Nổi bật",
-    "mer.landing.home": "Trang chủ",
-    "mer.landing.howCanITryItEarly": "Tôi muốn dùng thử sớm thì làm thế nào?",
-    "mer.landing.ifYouCannotFindTheAnswerYou": "Nếu chưa tìm thấy câu trả lời, bạn luôn có thể liên hệ hoặc gửi email cho chúng tôi. Đội ngũ MER sẽ phản hồi sớm nhất!",
-    "mer.landing.inStoreOnline": "Tại quầy & online",
-    "mer.landing.inventoryProducts": "Kho & sản phẩm",
-    "mer.landing.launchRoadmap": "Lộ trình ra mắt",
-    "mer.landing.leaveYourDetailsToBeNotifiedAs": "Để lại thông tin để nhận thông báo ngay khi MER ra mắt, hoặc trao đổi về nhu cầu quản trị của cửa hàng bạn.",
-    "mer.landing.manageStockBarcodesExpiryDatesAndMultiple": "Quản lý tồn kho, mã vạch, hạn dùng và nhiều chi nhánh — cảnh báo kịp thời khi sắp hết hàng.",
-    "mer.landing.manufacturingWarehousing": "Sản xuất & kho vận",
-    "mer.landing.merAllInOne": "MER — tất cả trong một",
-    "mer.landing.merAnAllInOneSalesManagement": "MER — hệ thống quản trị bán hàng tất cả trong một cho bán lẻ Việt Nam: POS, kho, CRM, đa kênh, kế toán. Đang xây dựng, sắp ra mắt.",
-    "mer.landing.merAnAllInOneSalesManagementbda0": "MER — hệ thống quản trị bán hàng tất cả trong một cho cửa hàng bán lẻ Việt Nam.",
-    "mer.landing.merFromOneStoreToAWhole": "MER — từ một cửa hàng đến cả chuỗi",
-    "mer.landing.merGrowWithoutChangingSoftware": "MER — lớn lên không phải đổi phần mềm",
-    "mer.landing.merGrowsWithYourStoreStartWith": "MER lớn lên cùng cửa hàng của bạn: bắt đầu với một điểm bán, mở thêm chi nhánh hay kênh online mà không phải thay phần mềm khác.",
-    "mer.landing.merIsAUnifiedSalesManagementSystem": "MER là hệ thống quản trị bán hàng hợp nhất cho cửa hàng bán lẻ Việt Nam: bán hàng, kho, khách hàng, đa kênh và kế toán trên cùng một nền tảng. Hệ thống đang được hoàn thiện và sẽ sớm ra mắt.",
-    "mer.landing.merIsAnAllInOneSales": "MER là hệ thống quản trị bán hàng tất cả trong một cho cửa hàng bán lẻ Việt Nam: bán hàng (POS), kho, khách hàng (CRM), bán đa kênh, kế toán và báo cáo — chạy trên cùng một nền tảng thay vì nhiều phần mềm rời rạc.",
-    "mer.landing.merIsInTheFinalFinishingStage": "MER đang ở giai đoạn hoàn thiện cuối trước khi mở cho các cửa hàng đầu tiên.",
-    "mer.landing.merManagementSystem": "MER — Hệ thống quản trị",
-    "mer.landing.merSalesManagementAllInOne": "MER — Quản trị bán hàng, tất cả trong một",
-    "mer.landing.merSalesManagementAllInOnea772": "© MER — Quản trị bán hàng, tất cả trong một",
-    "mer.landing.messageContent": "Nội dung tin nhắn...",
-    "mer.landing.officialLaunch": "Ra mắt chính thức",
-    "mer.landing.omnichannel": "Đa kênh",
-    "mer.landing.omnichannelMarketplaces": "Đa kênh & sàn TMĐT",
-    "mer.landing.oneSystemForAllSalesOperations": "Một hệ thống cho toàn bộ vận hành bán hàng",
-    "mer.landing.onlineOmnichannel": "Đa kênh online",
-    "mer.landing.openMenu": "Mở menu",
-    "mer.landing.openRegistrationForTheFirstStoresWith": "Mở đăng ký cho các cửa hàng đầu tiên cùng chương trình hỗ trợ tận nơi.",
-    "mer.landing.permissionsByRoleBranch": "Phân quyền theo vai trò & chi nhánh",
-    "mer.landing.platform": "Nền tảng",
-    "mer.landing.posSales": "POS & bán hàng",
-    "mer.landing.projectUnderConstruction": "Dự án đang được xây dựng",
-    "mer.landing.questions": "Câu hỏi",
-    "mer.landing.realProfitPerOrder": "Lãi thật theo từng đơn",
-    "mer.landing.realTimeStock": "Tồn kho theo thời gian thực",
-    "mer.landing.reportsAi": "Báo cáo & AI",
-    "mer.landing.restApiEndpoints": "Đầu API REST",
-    "mer.landing.retailPos": "Bán lẻ & POS",
-    "mer.landing.revenueAndProfitLossPerOrderAnd": "Doanh thu, lãi lỗ theo từng đơn và kênh bán; gợi ý nhập hàng thông minh từ dữ liệu thật của cửa hàng.",
-    "mer.landing.rewardPointsMemberTiers": "Điểm thưởng & hạng thành viên",
-    "mer.landing.roadmap": "Lộ trình",
-    "mer.landing.salesInventoryAndCustomerDataFlowIn": "Dữ liệu bán hàng, kho và khách hàng liên thông theo thời gian thực giữa các module, nên con số bạn nhìn thấy luôn là con số thật của cửa hàng — không nhập lại, không lệch số.",
-    "mer.landing.salesManagement": "Quản trị bán hàng —",
-    "mer.landing.salesManagementAllInOne": "Quản trị bán hàng — tất cả trong một",
-    "mer.landing.salesPos": "Bán hàng & POS",
-    "mer.landing.scale": "Quy mô",
-    "mer.landing.sendAnEmailTo": "Gửi email về",
-    "mer.landing.sendMessage": "Gửi tin nhắn",
-    "mer.landing.signIn": "Đăng nhập",
-    "mer.landing.storeFacebookMarketplaces": "Cửa hàng, Facebook, sàn TMĐT",
-    "mer.landing.subject": "Tiêu đề..",
-    "mer.landing.support": "Hỗ trợ",
-    "mer.landing.syncOrdersFromTheStoreFacebookZalo": "Đồng bộ đơn hàng từ cửa hàng, Facebook, Zalo và các sàn thương mại điện tử về một nơi xử lý.",
-    "mer.landing.system": "Hệ thống",
-    "mer.landing.testingFinishingForLaunch": "Đang kiểm thử & hoàn thiện để ra mắt",
-    "mer.landing.testingPackaging": "Kiểm thử & đóng gói",
-    "mer.landing.theSystemIsInTheFinalFinishing": "Hệ thống đang ở giai đoạn hoàn thiện và kiểm thử cuối. Bạn để lại email ở mục Liên hệ — chúng tôi sẽ thông báo ngay khi mở đăng ký cho các cửa hàng đầu tiên.",
-    "mer.landing.title": "Tiêu đề",
-    "mer.landing.trialRunsWithRealDataSecurityChecks": "Chạy thử với dữ liệu thật, kiểm tra bảo mật và tối ưu tốc độ vận hành.",
-    "mer.landing.underConstruction": "Đang xây dựng",
-    "mer.landing.unifiedDataNoRepeatedEntry": "Dữ liệu hợp nhất, không nhập lại nhiều lần",
-    "mer.landing.unifiedPlatform": "Nền tảng hợp nhất",
-    "mer.landing.viewFeatures": "Xem tính năng",
-    "mer.landing.whatIsMer": "MER là gì?",
-    "mer.landing.whenDoesMerLaunch": "Khi nào MER ra mắt?",
-    "mer.landing.whichBusinessModelsIsMerFor": "MER phù hợp với mô hình nào?",
-    "mer.landing.withYourStoreInformationTheMerTeam": "kèm thông tin cửa hàng của bạn. Đội ngũ MER sẽ liên hệ để sắp xếp buổi demo và dùng thử sớm.",
-    "mer.landing.yourEmail": "Email của bạn*",
-    "mer.landing.yourEmailAppIsBeingOpenedTo": "Ứng dụng email của bạn đang được mở để gửi thư cho đội ngũ MER. Tính năng gửi trực tiếp trên website sẽ có khi hệ thống ra mắt.",
-    "mer.landing.yourFullName": "Họ tên của bạn*",
-    "mer.landing.yourStoreDeservesAUnifiedSystem": "Cửa hàng của bạn xứng đáng một hệ thống hợp nhất",
-  },
-  en: {
-    "mer.landing.aSingleDataSourceForEveryModule": "A single data source for every module, clear permissions by role and branch, and data backed up safely every day.",
-    "mer.landing.aUnifiedManagementSystemForVietnameseRetail": "A unified management system for Vietnamese retail stores: sales, inventory, customers, omnichannel and accounting on one platform.",
-    "mer.landing.aboutMerTheLaunch": "About MER & the launch",
-    "mer.landing.accountingPayables": "Accounting & payables",
-    "mer.landing.adminInterfaceCompleted": "Admin interface — completed",
-    "mer.landing.adminPortal": "Admin portal:",
-    "mer.landing.adminPortalf95d": "Admin portal",
-    "mer.landing.allInOne": "all in one",
-    "mer.landing.allInOneNoPatchworkOfMany": "All in one — no patchwork of many tools",
-    "mer.landing.automaticBackupsNoLostData": "Automatic backups, no lost data",
-    "mer.landing.b2bDealers": "B2B & dealers",
-    "mer.landing.backendRestApiCompleted": "Backend & REST API — completed",
-    "mer.landing.businessModules": "Business modules",
-    "mer.landing.cashInOutSupplierCustomerPayablesAnd": "Cash in/out, supplier–customer payables and clear daily cash-flow reconciliation.",
-    "mer.landing.chainsFranchising": "Chains & franchising",
-    "mer.landing.clearCashFlowReconciliation": "Clear cash flow & reconciliation",
-    "mer.landing.completingTheSalesInventoryCrmAccountingModules": "Completing the sales, inventory, CRM, accounting modules and the admin portal.",
-    "mer.landing.contact": "Contact",
-    "mer.landing.contactFromTheMerWebsite": "Contact from the MER website",
-    "mer.landing.contactTheMerTeam": "Contact the MER team",
-    "mer.landing.content": "Content",
-    "mer.landing.continuousFeatureUpdates": "Continuous feature updates",
-    "mer.landing.customerCrm": "Customer CRM",
-    "mer.landing.customerProfilesRewardPointsMemberTiersAnd": "Customer profiles, reward points, member tiers and care that brings customers back.",
-    "mer.landing.customersCrm": "Customers & CRM",
-    "mer.landing.documentation": "Documentation:",
-    "mer.landing.documentationec70": "Documentation",
-    "mer.landing.emailUs": "Email us",
-    "mer.landing.exploreFeatures": "Explore features",
-    "mer.landing.fBServices": "F&B & services",
-    "mer.landing.fastCheckoutAtTheCounterInvoicePrinting": "Fast checkout at the counter, invoice printing, promotions and points in one screen.",
-    "mer.landing.feature": "Feature",
-    "mer.landing.frequentlyAskedQuestions": "Frequently asked questions",
-    "mer.landing.fromASmallStoreToAWhole": "From a small store to a whole chain",
-    "mer.landing.fromSingleStoresAndMultiBranchChains": "From single stores and multi-branch chains to online omnichannel selling, F&B, services and small manufacturing — MER has ready module packages per industry.",
-    "mer.landing.fromTheSalesCounterToTheWarehouse": "From the sales counter to the warehouse, from customers to the books — MER unifies every step on a single platform, so shop owners see real profit per order, per channel.",
-    "mer.landing.fullName": "Full name",
-    "mer.landing.fullNameValueEmailValueValue": "Full name: {{v0}}\nEmail: {{v1}}\n\n{{v2}}",
-    "mer.landing.getLaunchNotifications": "Get launch notifications",
-    "mer.landing.getNotified": "Get notified",
-    "mer.landing.growWithoutChangingSoftware": "Grow without changing software",
-    "mer.landing.highlights": "Highlights",
-    "mer.landing.home": "Home",
-    "mer.landing.howCanITryItEarly": "How can I try it early?",
-    "mer.landing.ifYouCannotFindTheAnswerYou": "If you cannot find the answer, you can always contact or email us. The MER team will reply as soon as possible!",
-    "mer.landing.inStoreOnline": "In-store & online",
-    "mer.landing.inventoryProducts": "Inventory & products",
-    "mer.landing.launchRoadmap": "Launch roadmap",
-    "mer.landing.leaveYourDetailsToBeNotifiedAs": "Leave your details to be notified as soon as MER launches, or discuss your store's management needs.",
-    "mer.landing.manageStockBarcodesExpiryDatesAndMultiple": "Manage stock, barcodes, expiry dates and multiple branches — timely alerts when running low.",
-    "mer.landing.manufacturingWarehousing": "Manufacturing & warehousing",
-    "mer.landing.merAllInOne": "MER — all in one",
-    "mer.landing.merAnAllInOneSalesManagement": "MER — an all-in-one sales management system for Vietnamese retail: POS, inventory, CRM, omnichannel, accounting. Under construction, launching soon.",
-    "mer.landing.merAnAllInOneSalesManagementbda0": "MER — an all-in-one sales management system for Vietnamese retail stores.",
-    "mer.landing.merFromOneStoreToAWhole": "MER — from one store to a whole chain",
-    "mer.landing.merGrowWithoutChangingSoftware": "MER — grow without changing software",
-    "mer.landing.merGrowsWithYourStoreStartWith": "MER grows with your store: start with one point of sale, add branches or online channels without switching software.",
-    "mer.landing.merIsAUnifiedSalesManagementSystem": "MER is a unified sales management system for Vietnamese retail stores: sales, inventory, customers, omnichannel and accounting on one platform. The system is being completed and will launch soon.",
-    "mer.landing.merIsAnAllInOneSales": "MER is an all-in-one sales management system for Vietnamese retail stores: sales (POS), inventory, customers (CRM), omnichannel selling, accounting and reports — on one platform instead of many separate tools.",
-    "mer.landing.merIsInTheFinalFinishingStage": "MER is in the final finishing stage before opening to the first stores.",
-    "mer.landing.merManagementSystem": "MER — Management system",
-    "mer.landing.merSalesManagementAllInOne": "MER — Sales management, all in one",
-    "mer.landing.merSalesManagementAllInOnea772": "© MER — Sales management, all in one",
-    "mer.landing.messageContent": "Message content...",
-    "mer.landing.officialLaunch": "Official launch",
-    "mer.landing.omnichannel": "Omnichannel",
-    "mer.landing.omnichannelMarketplaces": "Omnichannel & marketplaces",
-    "mer.landing.oneSystemForAllSalesOperations": "One system for all sales operations",
-    "mer.landing.onlineOmnichannel": "Online omnichannel",
-    "mer.landing.openMenu": "Open menu",
-    "mer.landing.openRegistrationForTheFirstStoresWith": "Open registration for the first stores with on-site support.",
-    "mer.landing.permissionsByRoleBranch": "Permissions by role & branch",
-    "mer.landing.platform": "Platform",
-    "mer.landing.posSales": "POS & sales",
-    "mer.landing.projectUnderConstruction": "Project under construction",
-    "mer.landing.questions": "Questions",
-    "mer.landing.realProfitPerOrder": "Real profit per order",
-    "mer.landing.realTimeStock": "Real-time stock",
-    "mer.landing.reportsAi": "Reports & AI",
-    "mer.landing.restApiEndpoints": "REST API endpoints",
-    "mer.landing.retailPos": "Retail & POS",
-    "mer.landing.revenueAndProfitLossPerOrderAnd": "Revenue and profit/loss per order and sales channel; smart reorder suggestions from the store's real data.",
-    "mer.landing.rewardPointsMemberTiers": "Reward points & member tiers",
-    "mer.landing.roadmap": "Roadmap",
-    "mer.landing.salesInventoryAndCustomerDataFlowIn": "Sales, inventory and customer data flow in real time between modules, so the numbers you see are always the store's real numbers — no re-entry, no mismatches.",
-    "mer.landing.salesManagement": "Sales management —",
-    "mer.landing.salesManagementAllInOne": "Sales management — all in one",
-    "mer.landing.salesPos": "Sales & POS",
-    "mer.landing.scale": "Scale",
-    "mer.landing.sendAnEmailTo": "Send an email to",
-    "mer.landing.sendMessage": "Send message",
-    "mer.landing.signIn": "Sign in",
-    "mer.landing.storeFacebookMarketplaces": "Store, Facebook, marketplaces",
-    "mer.landing.subject": "Subject..",
-    "mer.landing.support": "Support",
-    "mer.landing.syncOrdersFromTheStoreFacebookZalo": "Sync orders from the store, Facebook, Zalo and e-commerce marketplaces into one place.",
-    "mer.landing.system": "System",
-    "mer.landing.testingFinishingForLaunch": "Testing & finishing for launch",
-    "mer.landing.testingPackaging": "Testing & packaging",
-    "mer.landing.theSystemIsInTheFinalFinishing": "The system is in the final finishing and testing stage. Leave your email in the Contact section — we will notify you as soon as registration opens for the first stores.",
-    "mer.landing.title": "Title",
-    "mer.landing.trialRunsWithRealDataSecurityChecks": "Trial runs with real data, security checks and operations speed optimisation.",
-    "mer.landing.underConstruction": "Under construction",
-    "mer.landing.unifiedDataNoRepeatedEntry": "Unified data, no repeated entry",
-    "mer.landing.unifiedPlatform": "Unified platform",
-    "mer.landing.viewFeatures": "View features",
-    "mer.landing.whatIsMer": "What is MER?",
-    "mer.landing.whenDoesMerLaunch": "When does MER launch?",
-    "mer.landing.whichBusinessModelsIsMerFor": "Which business models is MER for?",
-    "mer.landing.withYourStoreInformationTheMerTeam": "with your store information. The MER team will contact you to arrange a demo and early trial.",
-    "mer.landing.yourEmail": "Your email*",
-    "mer.landing.yourEmailAppIsBeingOpenedTo": "Your email app is being opened to send mail to the MER team. Direct sending on the website will be available when the system launches.",
-    "mer.landing.yourFullName": "Your full name*",
-    "mer.landing.yourStoreDeservesAUnifiedSystem": "Your store deserves a unified system",
-  },
+    vi: {
+        "mer.landing.seoTitle": "MER Platform — Backend chắc, website nhanh",
+        "mer.landing.seoDescription":
+            "MER Platform: một nền tảng dựng mọi loại website cho khách — CORE bắt buộc, pack ngành, module chọn thêm và frontend riêng theo Figma. Backend chắc, website nhanh, không WordPress, code tay 100%.",
+        "mer.landing.seoDescriptionShort":
+            "MER Platform — nền tảng dựng website mọi ngành: CORE + pack ngành + frontend riêng theo Figma. Backend chắc, website nhanh.",
+        "mer.landing.brandTagline": "MER Platform",
+        "mer.landing.navPlatform": "Nền tảng",
+        "mer.landing.navPacks": "Giải pháp",
+        "mer.landing.navProcess": "Quy trình",
+        "mer.landing.navArticles": "Bài viết",
+        "mer.landing.navFaq": "Hỏi đáp",
+        "mer.landing.navContact": "Liên hệ",
+        "mer.landing.navAdmin": "Trang quản trị",
+        "mer.landing.navDocs": "Tài liệu",
+        "mer.landing.inboxNow": "Inbox ngay",
+        "mer.landing.openMenu": "Mở menu",
+        "mer.landing.closeMenu": "Đóng menu",
+        "mer.landing.languageLabel": "Ngôn ngữ",
+        "mer.landing.heroKicker":
+            "MER Platform 2.0 — một nền tảng, hai mục tiêu",
+        "mer.landing.heroTitleA": "Backend chắc,",
+        "mer.landing.heroTitleB": "website nhanh",
+        "mer.landing.heroLead":
+            "MER là nền tảng để dựng mọi loại website cho khách — tin tức, thương mại điện tử, bất động sản, đăng tin, mỹ phẩm, bán lẻ & ERP — trên cùng một lõi CORE, không xây lại admin cho từng dự án.",
+        "mer.landing.heroPoint1":
+            "Frontend & Backend riêng rõ ràng qua REST API",
+        "mer.landing.heroPoint2": "No WordPress — code tay 100%",
+        "mer.landing.heroPoint3": "Built to scale — sẵn sàng mở rộng",
+        "mer.landing.heroPosterAlt":
+            "Poster MER: backend chắc, website nhanh, đội ngũ thảo luận kiến trúc frontend, API gateway, backend và database",
+        "mer.landing.heroBadge": "Từ Figma đến ngày ra mắt",
+        "mer.landing.pillLabel": "Bạn cần website loại nào?",
+        "mer.landing.pillTypeLabel": "Loại website",
+        "mer.landing.pillNeedLabel": "Nhu cầu",
+        "mer.landing.pillNeedNew": "Dựng website mới",
+        "mer.landing.pillNeedRebuild": "Làm lại website hiện tại",
+        "mer.landing.pillNeedErp": "Thêm quản trị / ERP",
+        "mer.landing.pillNeedCustom": "Tùy biến theo yêu cầu riêng",
+        "mer.landing.pillSubmit": "Bắt đầu ngay",
+        "mer.landing.pillHint":
+            "Chọn loại website, MER điền sẵn vào form liên hệ cho bạn.",
+        "mer.landing.statModules": "Module có code thật",
+        "mer.landing.statRoutes": "Route API REST",
+        "mer.landing.statLanguages": "Ngôn ngữ: Việt & English",
+        "mer.landing.statTests": "Test contract tự động",
+        "mer.landing.statTestsValue": "Hàng nghìn",
+        "mer.landing.introKicker": "Công thức MER Platform",
+        "mer.landing.introTitle":
+            "CORE bắt buộc + pack ngành + frontend riêng theo Figma",
+        "mer.landing.introLead":
+            "Mỗi dự án khách hàng dùng chung một lõi đã kiểm chứng, cộng thêm pack đúng ngành và giao diện riêng theo bản Figma của khách. Tùy biến bằng cấu hình và extension — không fork lõi, không xây lại backend hay admin.",
+        "mer.landing.introImgAlt":
+            "Poster MER: từ Figma đến ngày ra mắt, đội ngũ ăn mừng website chính thức lên sóng",
+        "mer.landing.step1Title": "CORE bắt buộc",
+        "mer.landing.step1Text":
+            "Tài khoản, phân quyền, dữ liệu, media, SEO, song ngữ Việt/English và API chuẩn REST — phần nền mọi website đều cần, đã có sẵn và được kiểm thử.",
+        "mer.landing.step2Title": "Pack ngành & module chọn thêm",
+        "mer.landing.step2Text":
+            "Bán lẻ, thương mại điện tử, tin tức, bất động sản, đăng tin, mỹ phẩm... chọn pack và module nghiệp vụ đúng nhu cầu; thêm, cập nhật hoặc gỡ module khi dự án lớn lên.",
+        "mer.landing.step3Title": "Frontend riêng theo Figma",
+        "mer.landing.step3Text":
+            "Giao diện khách nhìn thấy được dựng riêng theo Figma từng khách, nối vào backend MER qua API — đẹp đúng thiết kế, nhanh và chuẩn SEO.",
+        "mer.landing.formulaNote":
+            "Một nền tảng phục vụ hai mục tiêu: MER Production — ERP bán lẻ mang thương hiệu MER — và nền tảng dựng website cho mọi khách hàng, mọi quy mô.",
+        "mer.landing.ctaBandTitle":
+            "Backend chắc, website nhanh — frontend & backend riêng rõ ràng",
+        "mer.landing.ctaBandText":
+            "Gặp trực tiếp tại Sài Gòn để trao đổi dự án của bạn, hoặc inbox ngay để nhận tư vấn.",
+        "mer.landing.galleryKicker": "Bên trong MER",
+        "mer.landing.galleryTitle":
+            "Kiến trúc rõ ràng, đội ngũ đồng hành đến ngày ra mắt",
+        "mer.landing.galleryLead":
+            "Từ bản vẽ kiến trúc frontend — API gateway — backend — database đến khoảnh khắc website chính thức lên sóng.",
+        "mer.landing.gal1":
+            "Kiến trúc frontend, API gateway, backend, database",
+        "mer.landing.gal2": "Website chính thức lên sóng",
+        "mer.landing.gal3": "Đội ngũ MER thảo luận kiến trúc hệ thống",
+        "mer.landing.gal4": "Ăn mừng ngày ra mắt cùng khách hàng",
+        "mer.landing.gal5": "MER — thương hiệu nâu đất, vàng kim",
+        "mer.landing.gal6": "Từ Figma đến ngày ra mắt",
+        "mer.landing.gal7": "Hạ tầng máy chủ và dữ liệu",
+        "mer.landing.gal8": "Sài Gòn — gặp trực tiếp tại đây",
+        "mer.landing.packsKicker": "Pack ngành & giải pháp",
+        "mer.landing.packsTitle": "Một nền tảng, dựng được mọi loại website",
+        "mer.landing.packsLead":
+            "Chọn pack theo ngành của bạn. Mỗi pack gồm module nghiệp vụ, cấu trúc dữ liệu và blueprint sẵn sàng; giao diện vẫn riêng theo Figma của bạn.",
+        "mer.landing.packCta": "Trao đổi pack này",
+        "mer.landing.packSelected": "Đang chọn",
+        "mer.landing.pack1Title": "Bán lẻ & ERP",
+        "mer.landing.pack1Text":
+            "POS, kho, khách hàng CRM, đa kênh, kế toán và báo cáo lãi thật theo từng đơn — chính là MER Production.",
+        "mer.landing.pack1Tag": "MER Production",
+        "mer.landing.pack2Title": "Thương mại điện tử",
+        "mer.landing.pack2Text":
+            "Catalog, giỏ hàng, thanh toán, khuyến mãi, vận chuyển và quản trị đơn hàng trên cùng một admin.",
+        "mer.landing.pack2Tag": "Bán hàng online",
+        "mer.landing.pack3Title": "Tin tức & nội dung",
+        "mer.landing.pack3Text":
+            "Bài viết, chuyên mục, tác giả, SEO chuẩn Google và xuất bản nhanh cho tòa soạn số.",
+        "mer.landing.pack3Tag": "Media & CMS",
+        "mer.landing.pack4Title": "Bất động sản",
+        "mer.landing.pack4Text":
+            "Dự án, căn hộ, bản đồ, bộ lọc tìm kiếm và quản lý lead khách hàng quan tâm.",
+        "mer.landing.pack4Tag": "Dự án & căn hộ",
+        "mer.landing.pack5Title": "Đăng tin rao vặt",
+        "mer.landing.pack5Text":
+            "Tin đăng, danh mục, kiểm duyệt, gói đẩy tin và thanh toán cho sàn rao vặt.",
+        "mer.landing.pack5Tag": "Sàn đăng tin",
+        "mer.landing.pack6Title": "Mỹ phẩm & làm đẹp",
+        "mer.landing.pack6Text":
+            "Sản phẩm, thương hiệu, tư vấn da, đặt lịch dịch vụ và chăm sóc khách hàng thân thiết.",
+        "mer.landing.pack6Tag": "Beauty commerce",
+        "mer.landing.pack7Title": "F&B & dịch vụ",
+        "mer.landing.pack7Text":
+            "Thực đơn, đặt bàn, đặt lịch, chi nhánh và chương trình thành viên cho quán và chuỗi dịch vụ.",
+        "mer.landing.pack7Tag": "Quán & chuỗi",
+        "mer.landing.pack8Title": "Website theo yêu cầu riêng",
+        "mer.landing.pack8Text":
+            "Ngành đặc thù hoặc quy trình riêng: MER dựng module và frontend theo đúng Figma, vẫn trên lõi CORE chung.",
+        "mer.landing.pack8Tag": "Tùy biến cao nhất",
+        "mer.landing.processKicker": "Quy trình",
+        "mer.landing.processTitle":
+            "From Figma to Launch — từ Figma đến ngày ra mắt",
+        "mer.landing.processLead":
+            "Design, Frontend, Backend, QA trong cùng một đội — và bảo trì dài hạn sau khi ra mắt.",
+        "mer.landing.proc1Title": "Design",
+        "mer.landing.proc1Text":
+            "Chốt Figma desktop và mobile cùng bạn: bố cục, màu sắc, trải nghiệm người dùng.",
+        "mer.landing.proc2Title": "Frontend",
+        "mer.landing.proc2Text":
+            "Dựng giao diện riêng theo Figma, responsive thật, tốc độ và SEO chuẩn Google.",
+        "mer.landing.proc3Title": "Backend",
+        "mer.landing.proc3Text":
+            "Kích hoạt CORE, pack ngành và module cần thiết; API REST rõ ràng, dữ liệu thật.",
+        "mer.landing.proc4Title": "QA",
+        "mer.landing.proc4Text":
+            "Kiểm thử chức năng, bảo mật và hiệu năng bằng test tự động trước khi bàn giao.",
+        "mer.landing.proc5Title": "Ra mắt",
+        "mer.landing.proc5Text":
+            "Đưa website lên sóng với domain, SSL, nội dung mẫu và checklist bàn giao đầy đủ.",
+        "mer.landing.proc6Title": "Bảo trì dài hạn",
+        "mer.landing.proc6Text":
+            "Cập nhật tính năng, thêm hoặc gỡ module theo nhu cầu — không phải xây lại từ đầu.",
+        "mer.landing.articlesKicker": "Bài viết & góc nhìn",
+        "mer.landing.articlesTitle": "Hiểu MER Platform trong vài phút",
+        "mer.landing.art1Title": "Vì sao MER nói không với WordPress?",
+        "mer.landing.art1Text":
+            "Code tay 100%, frontend và backend riêng rõ ràng: website nhanh hơn, bảo mật chủ động và mở rộng không bị trói vào plugin.",
+        "mer.landing.art1Meta": "Kiến trúc nền tảng",
+        "mer.landing.art2Title":
+            "CORE + pack ngành: dựng website mới mà không xây lại admin",
+        "mer.landing.art2Text":
+            "Công thức giúp mỗi dự án khách hàng bắt đầu từ một lõi đã kiểm chứng thay vì một trang trắng.",
+        "mer.landing.art2Meta": "Công thức MER",
+        "mer.landing.art3Title":
+            "Từ Figma đến ngày ra mắt: quy trình Design — Frontend — Backend — QA",
+        "mer.landing.art3Text":
+            "Một đội làm trọn vòng đời sản phẩm, gặp trực tiếp tại Sài Gòn và bảo trì dài hạn sau ra mắt.",
+        "mer.landing.art3Meta": "Quy trình triển khai",
+        "mer.landing.art4Title":
+            "MER Production và MER Platform: hai mục tiêu, một nền tảng",
+        "mer.landing.art4Text":
+            "ERP bán lẻ mang thương hiệu MER và nền tảng dựng website cho khách dùng chung một lõi — mỗi dự án làm nền tảng mạnh thêm.",
+        "mer.landing.art4Meta": "Định hướng sản phẩm",
+        "mer.landing.readMore": "Đọc tiếp",
+        "mer.landing.faqKicker": "Hỏi đáp",
+        "mer.landing.faqTitle": "Câu hỏi thường gặp",
+        "mer.landing.faqLead":
+            "Chưa thấy câu trả lời? Inbox cho đội ngũ MER, chúng tôi phản hồi sớm nhất.",
+        "mer.landing.faq1Q": "MER Platform là gì?",
+        "mer.landing.faq1A":
+            "MER Platform là nền tảng dựng mọi loại website cho khách — tin tức, thương mại điện tử, bất động sản, đăng tin, mỹ phẩm, bán lẻ & ERP — theo công thức CORE bắt buộc + pack ngành + module chọn thêm + frontend riêng theo Figma từng khách, không xây lại admin và không fork lõi.",
+        "mer.landing.faq2Q": "MER có dùng WordPress không?",
+        "mer.landing.faq2A":
+            "Không. MER code tay 100%, frontend và backend riêng rõ ràng qua REST API. Nhờ vậy website nhanh, bảo mật chủ động, và khi cần mở rộng bạn thêm module thay vì chồng thêm plugin.",
+        "mer.landing.faq3Q":
+            "Website của tôi có tùy biến được theo Figma riêng không?",
+        "mer.landing.faq3A":
+            "Có — đó là nguyên tắc của MER. Giao diện khách nhìn thấy dựng riêng theo Figma của bạn; tùy biến sâu bằng cấu hình và extension trên lõi CORE chung, nên nâng cấp nền tảng không làm mất phần riêng của bạn.",
+        "mer.landing.faq4Q": "Sau khi ra mắt, MER có bảo trì dài hạn không?",
+        "mer.landing.faq4A":
+            "Có. MER đồng hành bảo trì dài hạn: cập nhật tính năng, thêm hoặc gỡ module theo nhu cầu, sao lưu và giám sát vận hành. Bạn cũng có thể gặp trực tiếp đội ngũ tại Sài Gòn.",
+        "mer.landing.faq5Q": "MER phù hợp với quy mô nào?",
+        "mer.landing.faq5A":
+            "Từ một cửa hàng hoặc website giới thiệu nhỏ đến chuỗi nhiều chi nhánh và hệ thống ERP đầy đủ. Bắt đầu với pack đúng quy mô, lớn lên thì thêm module — không phải đổi nền tảng.",
+        "mer.landing.contactKicker": "Liên hệ",
+        "mer.landing.contactTitle": "Inbox mình ngay — trao đổi dự án của bạn",
+        "mer.landing.contactLead":
+            "Để lại thông tin, đội ngũ MER sẽ liên hệ tư vấn. Gặp trực tiếp tại Sài Gòn nếu bạn muốn trao đổi tận nơi.",
+        "mer.landing.contactImgAlt":
+            "Đội ngũ MER ăn mừng website chính thức ra mắt",
+        "mer.landing.formName": "Họ tên",
+        "mer.landing.formNamePlaceholder": "Họ tên của bạn",
+        "mer.landing.formEmail": "Email",
+        "mer.landing.formEmailPlaceholder": "Email của bạn",
+        "mer.landing.formPhone": "Số điện thoại (không bắt buộc)",
+        "mer.landing.formPhonePlaceholder": "Ví dụ: 0900 000 000",
+        "mer.landing.formType": "Loại website",
+        "mer.landing.formSubject": "Tiêu đề",
+        "mer.landing.formSubjectPlaceholder": "Ví dụ: Dựng website bán mỹ phẩm",
+        "mer.landing.formMessage": "Nội dung",
+        "mer.landing.formMessagePlaceholder":
+            "Mô tả ngắn nhu cầu của bạn: ngành, quy mô, thời gian mong muốn...",
+        "mer.landing.formSubmit": "Gửi cho đội ngũ MER",
+        "mer.landing.formNote":
+            "Nút gửi mở ứng dụng email của bạn với nội dung đã điền sẵn gửi tới đội ngũ MER.",
+        "mer.landing.formSent":
+            "Ứng dụng email của bạn đang được mở để gửi thư cho đội ngũ MER. Cảm ơn bạn đã liên hệ!",
+        "mer.landing.errName": "Vui lòng nhập họ tên (ít nhất 2 ký tự).",
+        "mer.landing.errEmail":
+            "Email chưa đúng định dạng, ví dụ: ban@congty.vn",
+        "mer.landing.errPhone":
+            "Số điện thoại chỉ gồm chữ số, dấu + và khoảng trắng (9–15 chữ số).",
+        "mer.landing.errMessage":
+            "Vui lòng mô tả ngắn nhu cầu của bạn (ít nhất 10 ký tự).",
+        "mer.landing.mailSubjectDefault": "Liên hệ từ website MER Platform",
+        "mer.landing.mailBody":
+            "Họ tên: {{v0}}\nEmail: {{v1}}\nSố điện thoại: {{v2}}\nLoại website: {{v3}}\n\n{{v4}}",
+        "mer.landing.prefillSubject": "Tư vấn dựng website: {{v0}}",
+        "mer.landing.prefillMessage":
+            "Xin chào MER, tôi cần tư vấn dựng website loại: {{v0}}. Nhu cầu: {{v1}}.",
+        "mer.landing.footerAbout":
+            "MER Platform — backend chắc, website nhanh. Một nền tảng dựng mọi loại website cho khách: CORE bắt buộc, pack ngành, frontend riêng theo Figma. No WordPress, code tay 100%.",
+        "mer.landing.footerExplore": "Khám phá",
+        "mer.landing.footerSolutions": "Giải pháp",
+        "mer.landing.footerContact": "Liên hệ",
+        "mer.landing.footerSaigon": "Gặp trực tiếp tại Sài Gòn",
+        "mer.landing.footerEmailLabel": "Email:",
+        "mer.landing.footerAdminLabel": "Trang quản trị:",
+        "mer.landing.footerDocsLabel": "Tài liệu:",
+        "mer.landing.footerRights":
+            "© {{v0}} MER Platform — Backend chắc, website nhanh.",
+        "mer.landing.backToTop": "Về đầu trang",
+    },
+    en: {
+        "mer.landing.seoTitle": "MER Platform — Strong backend, fast website",
+        "mer.landing.seoDescription":
+            "MER Platform: one platform to build any kind of client website — mandatory CORE, industry packs, optional modules and a bespoke Figma frontend. Strong backend, fast website, no WordPress, 100% hand-coded.",
+        "mer.landing.seoDescriptionShort":
+            "MER Platform — build websites for any industry: CORE + industry packs + a bespoke Figma frontend. Strong backend, fast website.",
+        "mer.landing.brandTagline": "MER Platform",
+        "mer.landing.navPlatform": "Platform",
+        "mer.landing.navPacks": "Solutions",
+        "mer.landing.navProcess": "Process",
+        "mer.landing.navArticles": "Insights",
+        "mer.landing.navFaq": "FAQ",
+        "mer.landing.navContact": "Contact",
+        "mer.landing.navAdmin": "Admin portal",
+        "mer.landing.navDocs": "Documentation",
+        "mer.landing.inboxNow": "Message us now",
+        "mer.landing.openMenu": "Open menu",
+        "mer.landing.closeMenu": "Close menu",
+        "mer.landing.languageLabel": "Language",
+        "mer.landing.heroKicker": "MER Platform 2.0 — one platform, two goals",
+        "mer.landing.heroTitleA": "Strong backend,",
+        "mer.landing.heroTitleB": "fast website",
+        "mer.landing.heroLead":
+            "MER is the platform for building any kind of client website — news, e-commerce, real estate, classifieds, beauty, retail & ERP — on one CORE, without rebuilding the admin for every project.",
+        "mer.landing.heroPoint1":
+            "Frontend and backend cleanly separated over a REST API",
+        "mer.landing.heroPoint2": "No WordPress — 100% hand-coded",
+        "mer.landing.heroPoint3": "Built to scale — ready to grow",
+        "mer.landing.heroPosterAlt":
+            "MER poster: strong backend, fast website, the team discussing frontend, API gateway, backend and database architecture",
+        "mer.landing.heroBadge": "From Figma to launch",
+        "mer.landing.pillLabel": "What kind of website do you need?",
+        "mer.landing.pillTypeLabel": "Website type",
+        "mer.landing.pillNeedLabel": "Your need",
+        "mer.landing.pillNeedNew": "Build a new website",
+        "mer.landing.pillNeedRebuild": "Rebuild an existing website",
+        "mer.landing.pillNeedErp": "Add management / ERP",
+        "mer.landing.pillNeedCustom": "Custom requirements",
+        "mer.landing.pillSubmit": "Get started",
+        "mer.landing.pillHint":
+            "Pick a website type and MER pre-fills the contact form for you.",
+        "mer.landing.statModules": "Modules with real code",
+        "mer.landing.statRoutes": "REST API routes",
+        "mer.landing.statLanguages": "Languages: Vietnamese & English",
+        "mer.landing.statTests": "Automated contract tests",
+        "mer.landing.statTestsValue": "Thousands",
+        "mer.landing.introKicker": "The MER Platform formula",
+        "mer.landing.introTitle":
+            "Mandatory CORE + industry pack + a bespoke Figma frontend",
+        "mer.landing.introLead":
+            "Every client project shares one proven core, plus the right industry pack and a bespoke interface from the client Figma file. Customise through configuration and extensions — no forking the core, no rebuilding backend or admin.",
+        "mer.landing.introImgAlt":
+            "MER poster: from Figma to launch day, the team celebrating the website going live",
+        "mer.landing.step1Title": "Mandatory CORE",
+        "mer.landing.step1Text":
+            "Accounts, permissions, data, media, SEO, Vietnamese/English bilingual support and a standard REST API — the foundation every website needs, ready and tested.",
+        "mer.landing.step2Title": "Industry packs & optional modules",
+        "mer.landing.step2Text":
+            "Retail, e-commerce, news, real estate, classifieds, beauty... pick the pack and business modules you need; add, update or remove modules as the project grows.",
+        "mer.landing.step3Title": "Bespoke Figma frontend",
+        "mer.landing.step3Text":
+            "The customer-facing interface is built bespoke from each client Figma file and wired to the MER backend over the API — true to the design, fast and SEO-ready.",
+        "mer.landing.formulaNote":
+            "One platform, two goals: MER Production — the MER-branded retail ERP — and the platform that builds websites for every client, at every scale.",
+        "mer.landing.ctaBandTitle":
+            "Strong backend, fast website — frontend and backend cleanly separated",
+        "mer.landing.ctaBandText":
+            "Meet us in person in Saigon to discuss your project, or message us now for advice.",
+        "mer.landing.galleryKicker": "Inside MER",
+        "mer.landing.galleryTitle":
+            "Clear architecture, a team with you until launch day",
+        "mer.landing.galleryLead":
+            "From the frontend — API gateway — backend — database architecture board to the moment the website officially goes live.",
+        "mer.landing.gal1":
+            "Frontend, API gateway, backend and database architecture",
+        "mer.landing.gal2": "The website officially goes live",
+        "mer.landing.gal3": "The MER team discussing system architecture",
+        "mer.landing.gal4": "Celebrating launch day with the client",
+        "mer.landing.gal5": "MER — the earthy-brown and gold brand",
+        "mer.landing.gal6": "From Figma to launch day",
+        "mer.landing.gal7": "Server and data infrastructure",
+        "mer.landing.gal8": "Saigon — meet us in person here",
+        "mer.landing.packsKicker": "Industry packs & solutions",
+        "mer.landing.packsTitle": "One platform, every kind of website",
+        "mer.landing.packsLead":
+            "Pick the pack for your industry. Each pack ships business modules, data structures and a ready blueprint; the interface stays bespoke to your Figma design.",
+        "mer.landing.packCta": "Discuss this pack",
+        "mer.landing.packSelected": "Selected",
+        "mer.landing.pack1Title": "Retail & ERP",
+        "mer.landing.pack1Text":
+            "POS, inventory, customer CRM, omnichannel, accounting and real profit per order — this is MER Production.",
+        "mer.landing.pack1Tag": "MER Production",
+        "mer.landing.pack2Title": "E-commerce",
+        "mer.landing.pack2Text":
+            "Catalog, cart, payments, promotions, shipping and order management in one admin.",
+        "mer.landing.pack2Tag": "Sell online",
+        "mer.landing.pack3Title": "News & content",
+        "mer.landing.pack3Text":
+            "Articles, categories, authors, Google-grade SEO and fast publishing for digital newsrooms.",
+        "mer.landing.pack3Tag": "Media & CMS",
+        "mer.landing.pack4Title": "Real estate",
+        "mer.landing.pack4Text":
+            "Projects, listings, maps, search filters and lead management for interested buyers.",
+        "mer.landing.pack4Tag": "Projects & listings",
+        "mer.landing.pack5Title": "Classifieds",
+        "mer.landing.pack5Text":
+            "Listings, categories, moderation, promotion packages and payments for classifieds marketplaces.",
+        "mer.landing.pack5Tag": "Listing marketplace",
+        "mer.landing.pack6Title": "Beauty & cosmetics",
+        "mer.landing.pack6Text":
+            "Products, brands, skin consultation, service booking and loyal-customer care.",
+        "mer.landing.pack6Tag": "Beauty commerce",
+        "mer.landing.pack7Title": "F&B & services",
+        "mer.landing.pack7Text":
+            "Menus, table and appointment booking, branches and membership programmes for venues and service chains.",
+        "mer.landing.pack7Tag": "Venues & chains",
+        "mer.landing.pack8Title": "Fully custom website",
+        "mer.landing.pack8Text":
+            "A niche industry or a unique workflow: MER builds modules and a frontend to your Figma design, still on the shared CORE.",
+        "mer.landing.pack8Tag": "Deepest customisation",
+        "mer.landing.processKicker": "Process",
+        "mer.landing.processTitle": "From Figma to Launch",
+        "mer.landing.processLead":
+            "Design, Frontend, Backend and QA in one team — with long-term support after launch.",
+        "mer.landing.proc1Title": "Design",
+        "mer.landing.proc1Text":
+            "We finalise the desktop and mobile Figma design with you: layout, colours, user experience.",
+        "mer.landing.proc2Title": "Frontend",
+        "mer.landing.proc2Text":
+            "We build the bespoke Figma interface, truly responsive, fast and Google-grade SEO.",
+        "mer.landing.proc3Title": "Backend",
+        "mer.landing.proc3Text":
+            "We activate the CORE, industry pack and modules you need; a clear REST API, real data.",
+        "mer.landing.proc4Title": "QA",
+        "mer.landing.proc4Text":
+            "Functional, security and performance testing with automated tests before handover.",
+        "mer.landing.proc5Title": "Launch",
+        "mer.landing.proc5Text":
+            "We take the website live with domain, SSL, sample content and a full handover checklist.",
+        "mer.landing.proc6Title": "Long-term support",
+        "mer.landing.proc6Text":
+            "Feature updates, adding or removing modules as needed — never rebuilding from scratch.",
+        "mer.landing.articlesKicker": "Insights",
+        "mer.landing.articlesTitle": "Understand MER Platform in a few minutes",
+        "mer.landing.art1Title": "Why does MER say no to WordPress?",
+        "mer.landing.art1Text":
+            "100% hand-coded, frontend and backend cleanly separated: a faster website, proactive security and growth without plugin lock-in.",
+        "mer.landing.art1Meta": "Platform architecture",
+        "mer.landing.art2Title":
+            "CORE + industry pack: a new website without rebuilding the admin",
+        "mer.landing.art2Text":
+            "The formula that lets every client project start from a proven core instead of a blank page.",
+        "mer.landing.art2Meta": "The MER formula",
+        "mer.landing.art3Title":
+            "From Figma to launch: Design — Frontend — Backend — QA",
+        "mer.landing.art3Text":
+            "One team across the whole product lifecycle, meeting in person in Saigon, with long-term support after launch.",
+        "mer.landing.art3Meta": "Delivery process",
+        "mer.landing.art4Title":
+            "MER Production and MER Platform: two goals, one platform",
+        "mer.landing.art4Text":
+            "The MER-branded retail ERP and the client-website platform share one core — every project makes the platform stronger.",
+        "mer.landing.art4Meta": "Product direction",
+        "mer.landing.readMore": "Read more",
+        "mer.landing.faqKicker": "FAQ",
+        "mer.landing.faqTitle": "Frequently asked questions",
+        "mer.landing.faqLead":
+            "No answer yet? Message the MER team and we will reply as soon as possible.",
+        "mer.landing.faq1Q": "What is MER Platform?",
+        "mer.landing.faq1A":
+            "MER Platform builds any kind of client website — news, e-commerce, real estate, classifieds, beauty, retail & ERP — with the formula mandatory CORE + industry pack + optional modules + a bespoke Figma frontend, without rebuilding the admin or forking the core.",
+        "mer.landing.faq2Q": "Does MER use WordPress?",
+        "mer.landing.faq2A":
+            "No. MER is 100% hand-coded, with frontend and backend cleanly separated over a REST API. The website stays fast and proactively secure, and growth means adding modules instead of stacking plugins.",
+        "mer.landing.faq3Q":
+            "Can my website be customised to my own Figma design?",
+        "mer.landing.faq3A":
+            "Yes — that is a MER principle. The customer-facing interface is built bespoke from your Figma file; deep customisation runs through configuration and extensions on the shared CORE, so platform upgrades never erase your bespoke parts.",
+        "mer.landing.faq4Q": "Does MER provide long-term support after launch?",
+        "mer.landing.faq4A":
+            "Yes. MER provides long-term support: feature updates, adding or removing modules as needed, backups and operations monitoring. You can also meet the team in person in Saigon.",
+        "mer.landing.faq5Q": "What scale is MER right for?",
+        "mer.landing.faq5A":
+            "From a single store or a small brochure site to multi-branch chains and a full ERP. Start with the pack that fits your scale and add modules as you grow — no platform switch.",
+        "mer.landing.contactKicker": "Contact",
+        "mer.landing.contactTitle":
+            "Message us now — tell us about your project",
+        "mer.landing.contactLead":
+            "Leave your details and the MER team will get back to you. Meet us in person in Saigon if you prefer to talk face to face.",
+        "mer.landing.contactImgAlt":
+            "The MER team celebrating the official website launch",
+        "mer.landing.formName": "Full name",
+        "mer.landing.formNamePlaceholder": "Your full name",
+        "mer.landing.formEmail": "Email",
+        "mer.landing.formEmailPlaceholder": "Your email",
+        "mer.landing.formPhone": "Phone (optional)",
+        "mer.landing.formPhonePlaceholder": "Example: 0900 000 000",
+        "mer.landing.formType": "Website type",
+        "mer.landing.formSubject": "Subject",
+        "mer.landing.formSubjectPlaceholder":
+            "Example: Build a beauty e-commerce website",
+        "mer.landing.formMessage": "Message",
+        "mer.landing.formMessagePlaceholder":
+            "Briefly describe your needs: industry, scale, desired timeline...",
+        "mer.landing.formSubmit": "Send to the MER team",
+        "mer.landing.formNote":
+            "The send button opens your email app with the message pre-filled for the MER team.",
+        "mer.landing.formSent":
+            "Your email app is opening to send mail to the MER team. Thank you for contacting us!",
+        "mer.landing.errName":
+            "Please enter your full name (at least 2 characters).",
+        "mer.landing.errEmail":
+            "That email does not look right, for example: you@company.com",
+        "mer.landing.errPhone":
+            "Phone numbers use digits, + and spaces only (9–15 digits).",
+        "mer.landing.errMessage":
+            "Please briefly describe your needs (at least 10 characters).",
+        "mer.landing.mailSubjectDefault":
+            "Contact from the MER Platform website",
+        "mer.landing.mailBody":
+            "Full name: {{v0}}\nEmail: {{v1}}\nPhone: {{v2}}\nWebsite type: {{v3}}\n\n{{v4}}",
+        "mer.landing.prefillSubject": "Website consultation: {{v0}}",
+        "mer.landing.prefillMessage":
+            "Hello MER, I would like a consultation for a {{v0}} website. My need: {{v1}}.",
+        "mer.landing.footerAbout":
+            "MER Platform — strong backend, fast website. One platform for any client website: mandatory CORE, industry packs, a bespoke Figma frontend. No WordPress, 100% hand-coded.",
+        "mer.landing.footerExplore": "Explore",
+        "mer.landing.footerSolutions": "Solutions",
+        "mer.landing.footerContact": "Contact",
+        "mer.landing.footerSaigon": "Meet us in person in Saigon",
+        "mer.landing.footerEmailLabel": "Email:",
+        "mer.landing.footerAdminLabel": "Admin portal:",
+        "mer.landing.footerDocsLabel": "Documentation:",
+        "mer.landing.footerRights":
+            "© {{v0}} MER Platform — Strong backend, fast website.",
+        "mer.landing.backToTop": "Back to top",
+    },
 } as const;
 
 export type LandingLanguage = keyof typeof landingText;

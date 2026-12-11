@@ -33,17 +33,18 @@ const GOOGLE_TAG = `(function () {
  * carries no blanket noindex — pages set their own metadata (the landing
  * page builds its SEO via @mer/ui buildSeoMetadata).
  *
- * The Velzon landing stylesheet (public/landing.css, compiled from the
- * extracted template SCSS in src/assets/scss/) and the Be Vietnam Pro brand
- * font are loaded here for every page of this app.
+ * The Be Vietnam Pro brand font and Playfair Display (display serif
+ * with a Vietnamese subset, used for the MER wordmark/headings) are
+ * loaded here. Landing styles are a scoped CSS module
+ * (components/landing/landing.module.css); the old Velzon Bootstrap
+ * landing stylesheet is no longer loaded.
  */
 export const metadata: Metadata = {
     title: {
-        default: landingText.vi["mer.landing.merSalesManagementAllInOne"],
+        default: landingText.vi["mer.landing.seoTitle"],
         template: "%s | MER",
     },
-    description:
-        landingText.vi["mer.landing.merAnAllInOneSalesManagementbda0"],
+    description: landingText.vi["mer.landing.seoDescriptionShort"],
     icons: { icon: "/images/mer-badge.svg" },
 };
 
@@ -61,10 +62,9 @@ export default function Layout({ children }: { children: ReactNode }) {
                     crossOrigin="anonymous"
                 />
                 <link
-                    href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700;800&display=swap"
+                    href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700;800&family=Playfair+Display:wght@700;800;900&display=swap"
                     rel="stylesheet"
                 />
-                <link rel="stylesheet" href="/landing.css" />
             </head>
             <body>{children}</body>
         </html>

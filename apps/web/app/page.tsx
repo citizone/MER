@@ -4,19 +4,18 @@ import LandingPage from "../components/landing/LandingPage";
 import { landingText } from "../components/landing/locales";
 
 /**
- * Apex home (https://mercms.shop/) — public landing page extracted from the
- * Velzon template landing (see components/landing/LandingPage.tsx). While
- * the storefront is being built, this page announces the project and routes
- * visitors to the admin app, docs and contact email.
+ * Apex home (https://mercms.shop/) — public MER Platform landing page
+ * (see components/landing/LandingPage.tsx): layout after the owner
+ * Figma board, earthy-brown/gold MER palette, routes visitors to the
+ * admin app, docs and contact email.
  *
  * SEO follows the domain policy (ARCH-18/PSEO-23): the apex is the indexable
  * public surface, so metadata is built with the shared @mer/ui SEO helper on
  * the "storefront" surface (index,follow + canonical + Open Graph).
  */
 const seo = buildSeoMetadata({
-    title: landingText.vi["mer.landing.merSalesManagementAllInOne"],
-    description:
-        landingText.vi["mer.landing.merAnAllInOneSalesManagement"],
+    title: landingText.vi["mer.landing.seoTitle"],
+    description: landingText.vi["mer.landing.seoDescription"],
     canonicalUrl: "https://mercms.shop/",
     surface: "storefront",
     locale: "vi_VN",
@@ -33,6 +32,14 @@ export const metadata: Metadata = {
         url: seo.openGraph.url,
         type: seo.openGraph.type,
         locale: seo.openGraph.locale,
+        images: [
+            {
+                url: "https://mercms.shop/images/mer-poster-backend.svg",
+                width: 900,
+                height: 1125,
+                alt: landingText.vi["mer.landing.heroPosterAlt"],
+            },
+        ],
     },
 };
 
