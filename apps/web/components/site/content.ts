@@ -230,6 +230,277 @@ export const CATEGORIES: SiteCategory[] = [
 			],
 		},
 	},
+	{
+		slug: "thoi-trang",
+		icon: "M9 4 4 7l2 4 2-1v10h8V10l2 1 2-4-5-3a3 3 0 0 1-6 0Z",
+		name: { vi: "Thời trang", en: "Fashion" },
+		tagline: {
+			vi: "Size, màu và mùa vụ rõ ràng từ quầy đến kho",
+			en: "Sizes, colours and seasons, clear from till to warehouse",
+		},
+		description: {
+			vi: "Thời trang sống theo biến thể: một mẫu áo có nhiều size, nhiều màu và chỉ bán tốt trong một mùa ngắn. MER quản lý tồn kho theo từng tổ hợp size – màu tại từng cửa hàng, để nhân viên biết ngay chi nhánh nào còn đúng size khách cần, còn quản lý thấy mẫu nào đang chậm để xử lý trước khi hết mùa.",
+			en: "Fashion lives on variants: one design comes in many sizes and colours and sells well only within a short season. MER tracks stock by every size–colour combination at each store, so staff know instantly which branch still has the size a customer needs, and managers spot slow styles early enough to act before the season ends.",
+		},
+		highlights: {
+			vi: [
+				"Tồn kho theo size, màu và từng cửa hàng",
+				"Bộ sưu tập theo mùa, giá và khuyến mãi theo đợt",
+				"Đổi size, đổi màu và hoàn hàng có theo dõi",
+				"Bán tại quầy, online và livestream trừ chung một kho",
+			],
+			en: [
+				"Stock by size, colour and individual store",
+				"Seasonal collections with campaign pricing and promotions",
+				"Tracked size and colour exchanges and returns",
+				"In-store, online and livestream sales on one stock pool",
+			],
+		},
+	},
+	{
+		slug: "tap-hoa-sieu-thi-mini",
+		icon: "M5 9h14l-1.5 10h-11zM8 9l3-5M16 9l-3-5M9 13v4M12 13v4M15 13v4",
+		name: { vi: "Tạp hóa & Siêu thị mini", en: "Grocery & Mini Supermarkets" },
+		tagline: {
+			vi: "Hàng nghìn mặt hàng nhỏ, quét mã vạch là xong",
+			en: "Thousands of small items, sold with a barcode scan",
+		},
+		description: {
+			vi: "Tạp hóa và siêu thị mini bán rất nhiều mặt hàng nhỏ, giá trị thấp nhưng quay vòng nhanh, từ đồ khô, nước uống đến hàng tươi có hạn dùng ngắn. MER giúp nhập hàng theo mã vạch, theo dõi hạn dùng từng lô và cảnh báo hàng sắp hết, để quầy thu ngân luôn nhanh mà kệ hàng không bị trống hay tồn đồ quá hạn.",
+			en: "Grocery stores and mini supermarkets sell a great many small, low-value, fast-moving items, from dry goods and drinks to fresh products with short shelf lives. MER supports barcode-based receiving, expiry tracking by batch and low-stock alerts, keeping checkouts fast while shelves stay full and free of expired goods.",
+		},
+		highlights: {
+			vi: [
+				"Quét mã vạch bán hàng, nhập hàng và kiểm kê",
+				"Hạn dùng theo lô, cảnh báo hàng sắp quá hạn",
+				"Giá bán lẻ, giá sỉ và khuyến mãi theo mặt hàng",
+				"Đặt hàng nhà cung cấp dựa trên tốc độ bán thật",
+			],
+			en: [
+				"Barcode scanning for sales, receiving and stock counts",
+				"Expiry dates by batch with near-expiry alerts",
+				"Retail, wholesale and promotional pricing per item",
+				"Supplier ordering based on real sales velocity",
+			],
+		},
+	},
+	{
+		slug: "nha-thuoc",
+		icon: "M7 17a4.2 4.2 0 0 1 0-6l6-6a4.2 4.2 0 1 1 6 6l-6 6a4.2 4.2 0 0 1-6 0ZM8.5 8.5l7 7",
+		name: { vi: "Nhà thuốc", en: "Pharmacies" },
+		tagline: {
+			vi: "Lô hàng và hạn dùng chặt chẽ trong từng lần bán",
+			en: "Batches and expiry dates controlled in every sale",
+		},
+		description: {
+			vi: "Nhà thuốc không được phép mơ hồ về lô hàng và hạn dùng: mỗi hộp thuốc nhập vào thuộc một lô cụ thể và phải bán theo nguyên tắc hết hạn trước, xuất trước. MER ghi nhận số lô, hạn dùng ngay từ khâu nhập, cảnh báo thuốc sắp hết hạn và truy vết được từng lần bán, giúp dược sĩ yên tâm về an toàn và sổ sách luôn sẵn sàng khi cần kiểm tra.",
+			en: "A pharmacy cannot afford ambiguity about batches and expiry dates: every box received belongs to a specific batch and should be sold first-expiry, first-out. MER records batch numbers and expiry dates at receiving, warns about medicines nearing expiry and traces every sale, so pharmacists can trust safety while the records stay ready for inspection.",
+		},
+		highlights: {
+			vi: [
+				"Quản lý số lô, hạn dùng và xuất hàng hết hạn trước",
+				"Cảnh báo thuốc sắp hết hạn và sắp hết tồn",
+				"Bán theo hộp, vỉ hoặc viên với quy đổi rõ ràng",
+				"Lịch sử mua của khách và nhắc tái khám, mua lại",
+			],
+			en: [
+				"Batch and expiry management with first-expiry, first-out",
+				"Alerts for medicines nearing expiry or running low",
+				"Sell by box, blister or tablet with clear conversions",
+				"Customer purchase history with refill reminders",
+			],
+		},
+	},
+	{
+		slug: "dien-thoai-dien-may",
+		icon: "M8 3h8a1 1 0 0 1 1 1v16a1 1 0 0 1-1 1H8a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1ZM11 18h2",
+		name: { vi: "Điện thoại & Điện máy", en: "Phones & Consumer Electronics" },
+		tagline: {
+			vi: "Seri máy, bảo hành và trả góp theo dõi đến nơi",
+			en: "Serial numbers, warranty and instalments tracked end to end",
+		},
+		description: {
+			vi: "Điện thoại và điện máy là hàng giá trị cao, mỗi máy có số seri riêng, thời hạn bảo hành riêng và thường đi kèm trả góp hoặc thu cũ đổi mới. MER theo dõi từng seri từ lúc nhập kho đến khi bán, kích hoạt bảo hành và các lần sửa chữa sau đó, đồng thời quản lý lịch trả góp và công nợ để cửa hàng không thất thoát ở khâu hậu mãi.",
+			en: "Phones and appliances are high-value goods: each unit has its own serial number and warranty period, and sales often involve instalments or trade-ins. MER follows every serial from receiving to sale, warranty activation and later repairs, while managing instalment schedules and balances so nothing leaks in after-sales service.",
+		},
+		highlights: {
+			vi: [
+				"Quản lý số seri, IMEI từng máy từ kho đến khách",
+				"Bảo hành, sửa chữa và lịch sử xử lý theo từng máy",
+				"Trả góp, thu cũ đổi mới và công nợ rõ ràng",
+				"Giá theo chương trình, quà tặng kèm và phụ kiện",
+			],
+			en: [
+				"Serial and IMEI tracking for every unit, warehouse to customer",
+				"Warranty, repairs and service history per device",
+				"Instalments, trade-ins and balances kept clear",
+				"Campaign pricing, bundled gifts and accessories",
+			],
+		},
+	},
+	{
+		slug: "vat-lieu-xay-dung",
+		icon: "M5 3h14v18H5zM3 9h18M3 15h18M12 3v6M8 9v6M16 9v6M12 15v6",
+		name: { vi: "Vật liệu xây dựng", en: "Building Materials" },
+		tagline: {
+			vi: "Đơn vị quy đổi và công nợ nhà thầu không còn rối",
+			en: "Unit conversions and contractor credit, finally tidy",
+		},
+		description: {
+			vi: "Vật liệu xây dựng bán theo nhiều đơn vị chồng chéo: xi măng theo bao và tấn, thép theo cây, mét và ký, gạch theo viên, hộp và mét vuông. MER quy đổi đơn vị nhất quán giữa nhập, tồn và bán, đồng thời quản lý báo giá theo công trình, giao hàng nhiều đợt và công nợ nhà thầu theo hạn mức, để đại lý biết chính xác mỗi công trình đang nợ bao nhiêu.",
+			en: "Building materials trade in overlapping units: cement by bag and tonne, steel by bar, metre and kilogram, tiles by piece, box and square metre. MER converts units consistently across purchasing, stock and sales, while handling project quotations, multi-trip deliveries and contractor credit limits, so dealers know exactly what each project owes.",
+		},
+		highlights: {
+			vi: [
+				"Quy đổi đơn vị tính giữa nhập, tồn kho và bán hàng",
+				"Báo giá và đơn hàng theo từng công trình",
+				"Công nợ nhà thầu theo hạn mức và kỳ hạn",
+				"Giao hàng nhiều đợt, đối chiếu khối lượng tại công trường",
+			],
+			en: [
+				"Unit conversion across purchasing, stock and sales",
+				"Quotations and orders organised by project",
+				"Contractor credit by limit and payment term",
+				"Multi-trip delivery with on-site quantity reconciliation",
+			],
+		},
+	},
+	{
+		slug: "noi-that-gia-dung",
+		icon: "M5 11V8a3 3 0 0 1 3-3h8a3 3 0 0 1 3 3v3M3 13a2 2 0 0 1 4 0v1h10v-1a2 2 0 0 1 4 0v4H3zM6 20v-3M18 20v-3",
+		name: { vi: "Nội thất & Gia dụng", en: "Furniture & Homeware" },
+		tagline: {
+			vi: "Đặt theo kích thước, giao và lắp đặt đúng hẹn",
+			en: "Made to measure, delivered and installed on schedule",
+		},
+		description: {
+			vi: "Nội thất và gia dụng kết hợp hàng có sẵn với hàng đặt theo kích thước, màu vải và chất liệu riêng của từng nhà. MER quản lý đơn đặt hàng kèm thông số chi tiết, tiến độ sản xuất hoặc chờ hàng, lịch giao và lắp đặt tại nhà khách, để showroom không hứa một đằng, kho và đội lắp đặt làm một nẻo.",
+			en: "Furniture and homeware combine ready stock with pieces made to each home's dimensions, fabric and materials. MER manages orders with their detailed specifications, production or waiting progress, and delivery and installation schedules at the customer's home, so the showroom never promises one thing while the warehouse and fitting team do another.",
+		},
+		highlights: {
+			vi: [
+				"Đơn đặt theo kích thước, chất liệu và màu sắc",
+				"Lịch giao hàng, lắp đặt và đội thi công rõ ràng",
+				"Tiền cọc, thanh toán theo đợt và công nợ khách",
+				"Bảo hành, bảo trì sản phẩm sau lắp đặt",
+			],
+			en: [
+				"Orders by dimension, material and colour",
+				"Clear delivery, installation and fitting-team schedules",
+				"Deposits, staged payments and customer balances",
+				"Warranty and maintenance after installation",
+			],
+		},
+	},
+	{
+		slug: "salon-spa",
+		icon: "M7 7a3 3 0 1 0 0-6 3 3 0 0 0 0 6ZM7 23a3 3 0 1 0 0-6 3 3 0 0 0 0 6ZM9.5 5.5 20 20M9.5 18.5 20 4",
+		name: { vi: "Salon, Spa & Barber", en: "Salons, Spas & Barbers" },
+		tagline: {
+			vi: "Đặt lịch, kỹ thuật viên và gói liệu trình một mạch",
+			en: "Bookings, therapists and treatment packages in one flow",
+		},
+		description: {
+			vi: "Salon, spa và barber bán thời gian của kỹ thuật viên: lịch hẹn trùng nhau là mất khách, gói liệu trình bán trước mà không theo dõi buổi còn lại là mất uy tín. MER quản lý đặt lịch theo kỹ thuật viên và giường, ghế, trừ buổi trong gói liệu trình sau mỗi lần dùng và nhắc hẹn tự động, để quầy lễ tân rảnh tay chăm khách thay vì giữ sổ lịch.",
+			en: "Salons, spas and barbers sell their specialists' time: double bookings lose customers, and prepaid treatment packages lose trust when remaining sessions are not tracked. MER manages bookings by therapist, bed and chair, deducts sessions from packages after each visit and sends automatic reminders, freeing the front desk to care for guests instead of guarding a paper diary.",
+		},
+		highlights: {
+			vi: [
+				"Đặt lịch theo kỹ thuật viên, giường và khung giờ",
+				"Gói liệu trình, thẻ thành viên và số buổi còn lại",
+				"Nhắc hẹn tự động, giảm khách đặt rồi không đến",
+				"Hoa hồng kỹ thuật viên và doanh thu theo dịch vụ",
+			],
+			en: [
+				"Bookings by therapist, bed and time slot",
+				"Treatment packages, memberships and remaining sessions",
+				"Automatic reminders that cut no-shows",
+				"Therapist commissions and revenue by service",
+			],
+		},
+	},
+	{
+		slug: "gara-o-to-xe-may",
+		icon: "M4 16l1.5-6A2 2 0 0 1 7.4 8.5h9.2a2 2 0 0 1 1.9 1.5L20 16M4 16h16M4 16v4h2v-2h12v2h2v-4M7.5 13h.01M16.5 13h.01",
+		name: { vi: "Gara ô tô & Xe máy", en: "Auto & Motorbike Garages" },
+		tagline: {
+			vi: "Lịch hẹn, phụ tùng và bảo dưỡng theo từng xe",
+			en: "Appointments, parts and maintenance for every vehicle",
+		},
+		description: {
+			vi: "Mỗi chiếc xe vào gara mang theo một lịch sử riêng: đã thay gì, bảo dưỡng lần cuối khi nào, phụ tùng nào còn bảo hành. MER quản lý lịch hẹn và khoang sửa, phiếu công việc gắn với biển số, xuất phụ tùng trừ thẳng vào tồn kho và nhắc khách đến kỳ bảo dưỡng tiếp theo, để gara giữ khách bằng sự chu đáo có hệ thống.",
+			en: "Every vehicle entering a garage carries its own history: what was replaced, when it was last serviced, which parts are still under warranty. MER manages appointments and service bays, job cards tied to number plates, parts issued straight from stock and reminders for the next service, helping garages keep customers through systematic care.",
+		},
+		highlights: {
+			vi: [
+				"Lịch hẹn, khoang sửa và phiếu công việc theo biển số",
+				"Phụ tùng xuất kho gắn thẳng vào từng lệnh sửa chữa",
+				"Lịch sử bảo dưỡng và nhắc kỳ bảo dưỡng tiếp theo",
+				"Báo giá sửa chữa, duyệt chi phí trước khi làm",
+			],
+			en: [
+				"Appointments, service bays and job cards by number plate",
+				"Parts issued directly against each repair order",
+				"Service history with next-maintenance reminders",
+				"Repair quotations approved before work begins",
+			],
+		},
+	},
+	{
+		slug: "me-va-be",
+		icon: "M10 3h4M10 3v3l-1.5 2v11a2 2 0 0 0 2 2h3a2 2 0 0 0 2-2V8L14 6V3M9 13h6",
+		name: { vi: "Mẹ và bé", en: "Mother & Baby" },
+		tagline: {
+			vi: "Đúng size, đúng độ tuổi, đúng giai đoạn của bé",
+			en: "The right size and stage for every child's age",
+		},
+		description: {
+			vi: "Đồ mẹ và bé thay đổi theo từng tháng tuổi: tã theo cân nặng, quần áo theo chiều cao, sữa và đồ ăn dặm theo giai đoạn phát triển. MER tổ chức sản phẩm theo size và độ tuổi, lưu thông tin bé trong hồ sơ khách hàng để gợi ý đúng món ở đúng thời điểm, đồng thời theo dõi hạn dùng của sữa và thực phẩm chặt chẽ như hàng thiết yếu.",
+			en: "Mother-and-baby goods change month by month: nappies by weight, clothing by height, formula and weaning food by developmental stage. MER organises products by size and age range, keeps each child's details in the customer profile to suggest the right item at the right time, and tracks expiry dates for formula and food with essential-goods rigour.",
+		},
+		highlights: {
+			vi: [
+				"Sản phẩm theo size, cân nặng và độ tuổi của bé",
+				"Hồ sơ bé gắn với khách hàng, gợi ý theo giai đoạn",
+				"Hạn dùng sữa, thực phẩm và cảnh báo sắp hết hạn",
+				"Combo đi sinh, quà tặng và chương trình thành viên",
+			],
+			en: [
+				"Products by size, weight and child's age",
+				"Child profiles linked to customers, stage-based suggestions",
+				"Formula and food expiry dates with near-expiry alerts",
+				"Hospital-bag bundles, gifts and membership programmes",
+			],
+		},
+	},
+	{
+		slug: "sach-van-phong-pham",
+		icon: "M12 6c-2-1.5-4.5-2-8-2v14c3.5 0 6 .5 8 2 2-1.5 4.5-2 8-2V4c-3.5 0-6 .5-8 2ZM12 6v14",
+		name: { vi: "Sách & Văn phòng phẩm", en: "Books & Stationery" },
+		tagline: {
+			vi: "ISBN rõ ràng, combo văn phòng phẩm bán nhanh",
+			en: "Clear ISBNs and stationery bundles that sell fast",
+		},
+		description: {
+			vi: "Nhà sách và cửa hàng văn phòng phẩm quản lý hàng chục nghìn đầu mục: sách theo ISBN, tác giả, nhà xuất bản, còn văn phòng phẩm theo combo cho học sinh, văn phòng và mùa tựu trường. MER giúp tra cứu và nhập hàng theo ISBN, đóng combo từ hàng lẻ mà tồn kho vẫn đúng, và bán sỉ cho trường học, doanh nghiệp với công nợ rõ ràng.",
+			en: "Bookshops and stationery stores manage tens of thousands of lines: books by ISBN, author and publisher, stationery in bundles for students, offices and the back-to-school season. MER supports ISBN-based lookup and receiving, bundles built from individual items with stock kept accurate, and wholesale sales to schools and businesses with clear credit terms.",
+		},
+		highlights: {
+			vi: [
+				"Quản lý sách theo ISBN, tác giả và nhà xuất bản",
+				"Combo văn phòng phẩm trừ tồn từng món thành phần",
+				"Bán lẻ tại quầy và bán sỉ cho trường học, văn phòng",
+				"Mùa tựu trường: giá, quà tặng và tồn kho theo đợt",
+			],
+			en: [
+				"Books managed by ISBN, author and publisher",
+				"Stationery bundles deducting each component's stock",
+				"Retail at the till and wholesale to schools and offices",
+				"Back-to-school pricing, gifts and seasonal stock",
+			],
+		},
+	},
+
 ];
 
 export interface SiteExample {
@@ -620,6 +891,488 @@ export const EXAMPLES: SiteExample[] = [
 			],
 		},
 	},
+	{
+		slug: "chuoi-cua-hang-thoi-trang",
+		categorySlug: "thoi-trang",
+		name: {
+			vi: "Chuỗi cửa hàng thời trang theo mùa",
+			en: "Seasonal fashion store chain",
+		},
+		summary: {
+			vi: "Mẫu giải pháp cho chuỗi thời trang quản lý size, màu và bộ sưu tập theo mùa trên nhiều cửa hàng và kênh online.",
+			en: "A blueprint for fashion chains managing sizes, colours and seasonal collections across stores and online channels.",
+		},
+		pack: { vi: "Pack thời trang", en: "Fashion pack" },
+		modules: [
+			"pos-sales",
+			"catalog-inventory",
+			"product-pim",
+			"omnichannel",
+			"customer-crm",
+			"marketing-automation",
+			"social-live-commerce",
+			"reporting-alerts",
+		],
+		highlights: {
+			vi: [
+				"Tồn kho từng size, màu tại từng cửa hàng theo thời gian thực",
+				"Chuyển hàng giữa các chi nhánh khi một nơi hết size",
+				"Khuyến mãi cuối mùa theo bộ sưu tập và nhóm hàng",
+				"Khách thân thiết, điểm thưởng và ưu đãi sinh nhật",
+			],
+			en: [
+				"Real-time stock per size and colour at every store",
+				"Transfers between branches when one runs out of a size",
+				"End-of-season promotions by collection and category",
+				"Loyalty members, reward points and birthday offers",
+			],
+		},
+		body: {
+			vi: [
+				"Frontend của mẫu giải pháp này là website thương hiệu thiết kế riêng theo Figma, nơi bộ sưu tập mới được trình bày như một lookbook và khách lọc sản phẩm theo size, màu, khoảng giá. Trang sản phẩm chỉ hiện những size còn hàng thật vì dữ liệu tồn kho đọc trực tiếp từ backend MER, tránh cảnh khách đặt mua rồi mới biết hết size.",
+				"Pack thời trang lắp POS, tồn kho, PIM, bán đa kênh, CRM, marketing tự động, bán qua livestream và báo cáo lên lõi CORE. Mỗi mẫu hàng khai báo biến thể size – màu một lần, giá và khuyến mãi theo mùa áp dụng đồng loạt cho quầy, website và phiên livestream, nên mọi kênh luôn bán cùng một giá.",
+				"Cuối mùa, báo cáo chỉ rõ mẫu nào còn tồn nhiều theo từng size để đội hàng hóa quyết định giảm giá hay chuyển chi nhánh, thay vì đoán mò. Mở thêm cửa hàng mới chỉ là thêm điểm bán và phân quyền nhân viên trên cùng hệ thống, dữ liệu khách thân thiết dùng chung toàn chuỗi.",
+			],
+			en: [
+				"The frontend of this blueprint is a bespoke brand website built from Figma, where each new collection reads like a lookbook and shoppers filter by size, colour and price range. Product pages show only sizes genuinely in stock because availability is read directly from the MER backend, avoiding orders placed for sizes that have already sold out.",
+				"The fashion pack assembles POS, inventory, PIM, omnichannel sales, CRM, marketing automation, live commerce and reporting on the CORE. Each design declares its size–colour variants once, and seasonal pricing and promotions apply simultaneously to tills, website and livestream sessions, so every channel always sells at the same price.",
+				"At season's end, reports show exactly which styles remain overstocked in which sizes, letting merchandisers decide on markdowns or branch transfers instead of guessing. A new store is simply another sales location with staff permissions on the same system, sharing one loyalty customer base across the chain.",
+			],
+		},
+	},
+	{
+		slug: "sieu-thi-mini-tap-hoa",
+		categorySlug: "tap-hoa-sieu-thi-mini",
+		name: {
+			vi: "Siêu thị mini & cửa hàng tạp hóa",
+			en: "Mini supermarket & grocery store",
+		},
+		summary: {
+			vi: "Mẫu giải pháp cho siêu thị mini nhiều mặt hàng nhỏ, bán nhanh bằng mã vạch và kiểm soát hạn dùng theo lô.",
+			en: "A blueprint for mini supermarkets with many small items, fast barcode checkout and batch-level expiry control.",
+		},
+		pack: { vi: "Pack tạp hóa & siêu thị mini", en: "Grocery & mini supermarket pack" },
+		modules: [
+			"pos-sales",
+			"catalog-inventory",
+			"purchasing",
+			"advanced-warehouse",
+			"bank-qr-payments",
+			"accounting",
+			"notifications",
+		],
+		highlights: {
+			vi: [
+				"Thu ngân quét mã vạch, thanh toán QR và tiền mặt",
+				"Hạn dùng theo lô, danh sách hàng cần xử lý mỗi ngày",
+				"Cảnh báo mặt hàng sắp hết để đặt hàng kịp thời",
+				"Giá bán lẻ, giá cho khách sỉ nhỏ và khuyến mãi theo tuần",
+			],
+			en: [
+				"Barcode checkout with QR and cash payment",
+				"Batch expiry dates with a daily action list",
+				"Low-stock alerts so reordering happens in time",
+				"Retail, small-wholesale and weekly promotional pricing",
+			],
+		},
+		body: {
+			vi: [
+				"Mẫu giải pháp này tập trung vào quầy thu ngân và kệ hàng: nhân viên quét mã vạch để bán, giá và khuyến mãi hiện đúng ngay lập tức, khách thanh toán bằng QR ngân hàng hoặc tiền mặt. Website giới thiệu cửa hàng và chương trình khuyến mãi tuần được dựng riêng, còn toàn bộ vận hành nằm trong admin MER.",
+				"Pack tạp hóa gồm POS, tồn kho, mua hàng, kho nâng cao, QR ngân hàng, kế toán và thông báo. Hàng nhập vào ghi nhận lô và hạn dùng, hệ thống ưu tiên xuất lô hết hạn trước và mỗi sáng lập danh sách hàng sắp quá hạn để nhân viên xử lý, giảm hao hụt do hàng hỏng phải bỏ đi.",
+				"Khi mở thêm điểm bán, danh mục hàng hóa và nhà cung cấp dùng chung, mỗi cửa hàng giữ tồn kho riêng nhưng chủ chuỗi xem báo cáo gộp. Đặt hàng dựa trên tốc độ bán thật của từng mặt hàng giúp vốn không bị chôn vào hàng chậm quay.",
+			],
+			en: [
+				"This blueprint focuses on the checkout and the shelves: staff scan barcodes to sell, prices and promotions appear correctly at once, and customers pay by bank QR or cash. A bespoke website presents the store and its weekly promotions, while all operations live inside the MER admin.",
+				"The grocery pack combines POS, inventory, purchasing, advanced warehouse, bank QR payments, accounting and notifications. Incoming goods record batch and expiry date, the system issues earliest-expiry batches first, and each morning it lists items nearing expiry for staff to act on, cutting losses from spoiled stock.",
+				"When a new outlet opens, the product catalogue and suppliers are shared while each store keeps its own stock and the owner sees consolidated reports. Ordering based on each item's real sales velocity keeps capital from being buried in slow-moving goods.",
+			],
+		},
+	},
+	{
+		slug: "chuoi-nha-thuoc-lo-han-dung",
+		categorySlug: "nha-thuoc",
+		name: {
+			vi: "Chuỗi nhà thuốc quản lý lô & hạn dùng",
+			en: "Pharmacy chain with batch & expiry control",
+		},
+		summary: {
+			vi: "Mẫu giải pháp cho nhà thuốc kiểm soát số lô, hạn dùng, bán theo hộp, vỉ, viên và chăm sóc khách mua thuốc định kỳ.",
+			en: "A blueprint for pharmacies controlling batch numbers and expiry dates, selling by box, blister or tablet, and caring for repeat customers.",
+		},
+		pack: { vi: "Pack nhà thuốc", en: "Pharmacy pack" },
+		modules: [
+			"pos-sales",
+			"catalog-inventory",
+			"advanced-warehouse",
+			"purchasing",
+			"customer-crm",
+			"accounting",
+			"reporting-alerts",
+		],
+		highlights: {
+			vi: [
+				"Nhập thuốc theo số lô, hạn dùng và nhà cung cấp",
+				"Xuất bán ưu tiên lô hết hạn trước, truy vết từng lần bán",
+				"Quy đổi hộp, vỉ, viên nhất quán trong tồn kho",
+				"Nhắc khách mua lại thuốc dùng định kỳ đúng hẹn",
+			],
+			en: [
+				"Medicines received by batch number, expiry date and supplier",
+				"Earliest-expiry batches sold first, every sale traceable",
+				"Consistent box, blister and tablet conversion in stock",
+				"Reminders for customers on regular medication",
+			],
+		},
+		body: {
+			vi: [
+				"Frontend của mẫu giải pháp này giới thiệu chuỗi nhà thuốc, dịch vụ tư vấn và cho khách tra cứu thông tin sản phẩm chăm sóc sức khỏe; việc bán thuốc và tư vấn diễn ra tại quầy bởi dược sĩ. Mọi dữ liệu thuốc, lô hàng và hạn dùng nằm trong backend MER với phân quyền chặt chẽ theo vai trò.",
+				"Pack nhà thuốc lắp POS, tồn kho, kho nâng cao, mua hàng, CRM, kế toán và báo cáo cảnh báo. Khi nhập hàng, số lô và hạn dùng được ghi nhận bắt buộc; khi bán, hệ thống gợi ý lô hết hạn trước và trừ tồn đúng lô đó, kể cả khi bán lẻ theo vỉ hay viên. Thuốc sắp hết hạn hiện trong báo cáo để xử lý hoặc trả nhà cung cấp kịp thời.",
+				"Khách mua thuốc định kỳ được nhắc hẹn mua lại dựa trên lịch sử mua, giúp chuỗi giữ khách bằng sự quan tâm đúng lúc. Khi mở thêm nhà thuốc, danh mục và quy trình lô, hạn dùng được áp dụng đồng nhất, quản lý xem tồn kho và cảnh báo của toàn chuỗi trong một admin.",
+			],
+			en: [
+				"The frontend of this blueprint presents the pharmacy chain and its consultation services and lets customers look up health-care products; medicine sales and advice happen at the counter with pharmacists. All medicine, batch and expiry data lives in the MER backend with strict role-based permissions.",
+				"The pharmacy pack assembles POS, inventory, advanced warehouse, purchasing, CRM, accounting and reporting with alerts. Batch numbers and expiry dates are mandatory at receiving; at sale, the system suggests the earliest-expiry batch and deducts from exactly that batch, even when selling single blisters or tablets. Medicines nearing expiry surface in reports for timely handling or supplier returns.",
+				"Customers on regular medication receive refill reminders based on purchase history, helping the chain retain them through well-timed care. New pharmacies inherit the same catalogue and batch-and-expiry process, and managers see stock and alerts for the whole chain in one admin.",
+			],
+		},
+	},
+	{
+		slug: "cua-hang-dien-thoai-dien-may",
+		categorySlug: "dien-thoai-dien-may",
+		name: {
+			vi: "Cửa hàng điện thoại & điện máy",
+			en: "Phone & consumer electronics store",
+		},
+		summary: {
+			vi: "Mẫu giải pháp cho cửa hàng điện máy quản lý seri máy, bảo hành, trả góp và thu cũ đổi mới trong một hệ thống.",
+			en: "A blueprint for electronics stores managing device serials, warranty, instalments and trade-ins in one system.",
+		},
+		pack: { vi: "Pack điện thoại & điện máy", en: "Phones & electronics pack" },
+		modules: [
+			"pos-sales",
+			"catalog-inventory",
+			"support-warranty",
+			"trade-in",
+			"finance-receivables",
+			"customer-crm",
+			"payment-gateways",
+		],
+		highlights: {
+			vi: [
+				"Mỗi máy một seri, tra cứu bảo hành trong vài giây",
+				"Trả góp theo kỳ, nhắc đóng tiền và theo dõi nợ quá hạn",
+				"Thu cũ đổi mới: định giá, nhập máy cũ vào kho riêng",
+				"Phụ kiện, quà tặng kèm và chương trình giá theo đợt",
+			],
+			en: [
+				"One serial per device, warranty lookup in seconds",
+				"Instalment schedules with payment reminders and overdue tracking",
+				"Trade-ins: valuation and used devices into a separate stock pool",
+				"Accessories, bundled gifts and campaign pricing",
+			],
+		},
+		body: {
+			vi: [
+				"Frontend cửa hàng được thiết kế riêng theo nhận diện thương hiệu, trình bày điện thoại và điện máy với thông số, giá trả góp và chương trình thu cũ rõ ràng để khách so sánh trước khi đến quầy. Dữ liệu giá và tồn kho đọc từ backend nên thông tin trên website luôn khớp với hàng thật tại cửa hàng.",
+				"Pack điện máy gồm POS, tồn kho, bảo hành và hỗ trợ, thu cũ đổi mới, công nợ tài chính, CRM và cổng thanh toán. Mỗi máy nhập kho mang số seri riêng; khi bán, seri gắn với khách hàng và thời hạn bảo hành, các lần sửa chữa sau đó ghi tiếp vào cùng hồ sơ. Hợp đồng trả góp sinh lịch đóng tiền và nhắc hẹn tự động, máy thu cũ được định giá và nhập vào kho hàng cũ tách biệt.",
+				"Chủ cửa hàng xem doanh thu, công nợ trả góp và tình trạng bảo hành trong một báo cáo, không phải gom từ nhiều sổ. Thêm chi nhánh hay mở bán online chỉ là bật thêm kênh trên cùng dữ liệu seri và khách hàng, giữ nguyên lịch sử bảo hành toàn hệ thống.",
+			],
+			en: [
+				"The store frontend follows the brand's own identity, presenting phones and appliances with specifications, instalment pricing and trade-in offers clearly enough for customers to compare before visiting. Prices and stock read from the backend, so the website always matches the goods actually in store.",
+				"The electronics pack combines POS, inventory, support and warranty, trade-ins, finance receivables, CRM and payment gateways. Every unit received carries its own serial; at sale, the serial is linked to the customer and warranty period, and later repairs append to the same record. Instalment contracts generate payment schedules with automatic reminders, and traded-in devices are valued into a separate used-goods stock pool.",
+				"Owners see revenue, instalment balances and warranty status in one report instead of gathering figures from many ledgers. Adding a branch or opening online sales simply enables another channel over the same serial and customer data, preserving warranty history across the system.",
+			],
+		},
+	},
+	{
+		slug: "dai-ly-vat-lieu-xay-dung",
+		categorySlug: "vat-lieu-xay-dung",
+		name: {
+			vi: "Đại lý vật liệu xây dựng & công nợ nhà thầu",
+			en: "Building-materials dealer & contractor credit",
+		},
+		summary: {
+			vi: "Mẫu giải pháp cho đại lý vật liệu xây dựng với quy đổi đơn vị, báo giá theo công trình và công nợ nhà thầu theo hạn mức.",
+			en: "A blueprint for building-materials dealers with unit conversion, project quotations and contractor credit limits.",
+		},
+		pack: { vi: "Pack vật liệu xây dựng", en: "Building materials pack" },
+		modules: [
+			"b2b-sales",
+			"catalog-inventory",
+			"advanced-warehouse",
+			"purchasing",
+			"finance-receivables",
+			"logistics-fulfilment",
+			"accounting",
+		],
+		highlights: {
+			vi: [
+				"Quy đổi bao, tấn, cây, mét, ký và mét vuông nhất quán",
+				"Báo giá theo công trình, giữ giá trong thời hạn cam kết",
+				"Giao nhiều đợt, ký nhận khối lượng tại công trường",
+				"Hạn mức tín dụng và tuổi nợ của từng nhà thầu",
+			],
+			en: [
+				"Consistent conversion between bags, tonnes, bars, metres, kilos and square metres",
+				"Project quotations with prices held for an agreed period",
+				"Multi-trip delivery with quantities signed off on site",
+				"Credit limits and debt ageing for every contractor",
+			],
+		},
+		body: {
+			vi: [
+				"Frontend của mẫu giải pháp này giới thiệu đại lý, danh mục vật liệu và nhận yêu cầu báo giá từ nhà thầu, chủ nhà; phần nghiệp vụ nặng nằm trong admin MER. Khách gửi nhu cầu theo công trình, đội kinh doanh lập báo giá ngay trên hệ thống thay vì gửi file rời rồi mất dấu phiên bản.",
+				"Pack vật liệu xây dựng lắp bán hàng B2B, tồn kho, kho nâng cao, mua hàng, công nợ, giao hàng và kế toán. Đơn vị tính được quy đổi tự động giữa nhập, tồn và bán nên thép nhập theo tấn, bán theo cây vẫn trừ kho đúng; đơn hàng công trình giao nhiều đợt, mỗi đợt ký nhận khối lượng và cộng vào công nợ nhà thầu theo hạn mức đã duyệt.",
+				"Cuối kỳ, đại lý đối chiếu công nợ từng công trình, từng nhà thầu trong vài phút và biết đơn nào sắp chạm hạn mức tín dụng. Mở thêm kho bãi hay chi nhánh chỉ là thêm điểm kho trên cùng danh mục và bảng giá, số liệu toàn hệ thống vẫn thống nhất.",
+			],
+			en: [
+				"The frontend of this blueprint presents the dealer and its material catalogue and receives quotation requests from contractors and homeowners; the heavy operations live in the MER admin. Customers submit needs by project, and the sales team builds quotations inside the system instead of sending loose files and losing track of versions.",
+				"The building-materials pack assembles B2B sales, inventory, advanced warehouse, purchasing, receivables, logistics and accounting. Units convert automatically across purchasing, stock and sales, so steel bought by the tonne and sold by the bar still deducts correctly; project orders deliver in multiple trips, each signed off on site and added to the contractor's balance within the approved credit limit.",
+				"At period end, the dealer reconciles balances per project and per contractor in minutes and sees which orders are approaching credit limits. A new yard or branch is simply another warehouse location over the same catalogue and price lists, with figures consistent across the system.",
+			],
+		},
+	},
+	{
+		slug: "showroom-noi-that-gia-dung",
+		categorySlug: "noi-that-gia-dung",
+		name: {
+			vi: "Showroom nội thất & gia dụng",
+			en: "Furniture & homeware showroom",
+		},
+		summary: {
+			vi: "Mẫu giải pháp cho showroom nội thất kết hợp hàng có sẵn, hàng đặt theo kích thước và lịch giao lắp tại nhà khách.",
+			en: "A blueprint for furniture showrooms combining ready stock, made-to-measure orders and home delivery and installation schedules.",
+		},
+		pack: { vi: "Pack nội thất & gia dụng", en: "Furniture & homeware pack" },
+		modules: [
+			"catalog",
+			"product-pim",
+			"projects-tasks",
+			"logistics-fulfilment",
+			"customer-crm",
+			"support-warranty",
+			"payment-gateways",
+		],
+		highlights: {
+			vi: [
+				"Sản phẩm nhiều chất liệu, màu vải và kích thước đặt riêng",
+				"Tiến độ đơn đặt hàng từ xác nhận đến ngày giao lắp",
+				"Lịch đội giao hàng và lắp đặt theo khu vực",
+				"Cọc, thanh toán theo đợt và bảo hành sau lắp đặt",
+			],
+			en: [
+				"Products in many materials, fabrics and made-to-measure sizes",
+				"Order progress from confirmation to installation day",
+				"Delivery and fitting-team schedules by area",
+				"Deposits, staged payments and post-installation warranty",
+			],
+		},
+		body: {
+			vi: [
+				"Frontend showroom được thiết kế riêng với hình ảnh không gian sống lớn, bộ sưu tập theo phong cách phòng và thông tin chất liệu, kích thước rõ ràng. Khách xem mẫu, chọn màu vải, gửi yêu cầu tư vấn; đội bán hàng tiếp nhận và lập đơn ngay trong admin MER, không sót khách vì tin nhắn rời rạc.",
+				"Pack nội thất gồm danh mục, PIM, dự án và công việc, giao hàng, CRM, bảo hành và cổng thanh toán. Đơn hàng đặt theo kích thước ghi đầy đủ thông số, tiền cọc và ngày hẹn giao; tiến độ sản xuất hoặc chờ hàng cập nhật theo từng đơn, lịch lắp đặt phân cho đội thi công theo khu vực và khung giờ.",
+				"Sau lắp đặt, hồ sơ bảo hành gắn với từng sản phẩm tại nhà khách, nhắc bảo trì định kỳ giúp showroom giữ mối quan hệ lâu dài. Thêm bộ sưu tập mới hay mở showroom thứ hai đều dùng chung danh mục, khách hàng và quy trình giao lắp trên một nền tảng.",
+			],
+			en: [
+				"The showroom frontend is bespoke, with large living-space imagery, collections by room style and clear material and dimension information. Customers browse designs, choose fabrics and send consultation requests; the sales team receives them and creates orders inside the MER admin, losing no one to scattered messages.",
+				"The furniture pack combines catalog, PIM, projects and tasks, logistics, CRM, warranty support and payment gateways. Made-to-measure orders record full specifications, deposits and promised delivery dates; production or waiting progress updates per order, and installation schedules assign fitting teams by area and time slot.",
+				"After installation, warranty records attach to each product in the customer's home, and periodic maintenance reminders keep the relationship alive. New collections or a second showroom share the same catalogue, customers and delivery process on one platform.",
+			],
+		},
+	},
+	{
+		slug: "salon-spa-dat-lich-lien-trinh",
+		categorySlug: "salon-spa",
+		name: {
+			vi: "Salon, spa & barber đặt lịch liệu trình",
+			en: "Salon, spa & barber booking and packages",
+		},
+		summary: {
+			vi: "Mẫu giải pháp cho salon và spa quản lý đặt lịch theo kỹ thuật viên, gói liệu trình và hoa hồng trong một hệ thống.",
+			en: "A blueprint for salons and spas managing bookings by therapist, treatment packages and commissions in one system.",
+		},
+		pack: { vi: "Pack salon, spa & barber", en: "Salon, spa & barber pack" },
+		modules: [
+			"services-booking",
+			"customer-crm",
+			"pos-sales",
+			"hrm-payroll",
+			"marketing-automation",
+			"notifications",
+			"wallet-payments",
+		],
+		highlights: {
+			vi: [
+				"Lịch hẹn theo kỹ thuật viên, giường, ghế và khung giờ",
+				"Gói liệu trình trừ buổi tự động sau mỗi lần dùng",
+				"Nhắc hẹn và nhắc khách quay lại khi đến chu kỳ",
+				"Hoa hồng kỹ thuật viên tính theo dịch vụ đã làm",
+			],
+			en: [
+				"Appointments by therapist, bed, chair and time slot",
+				"Treatment packages deducting sessions automatically",
+				"Appointment reminders and come-back nudges on cycle",
+				"Therapist commissions calculated from services performed",
+			],
+		},
+		body: {
+			vi: [
+				"Frontend của mẫu giải pháp này là website thương hiệu thiết kế riêng, nơi khách xem dịch vụ, bảng giá, đội kỹ thuật viên và đặt lịch trực tuyến trong vài chạm. Lịch trống hiển thị theo thời gian thực từ backend, khách chọn đúng kỹ thuật viên quen thuộc và nhận xác nhận ngay, không phải chờ lễ tân trả lời tin nhắn.",
+				"Pack salon, spa gồm đặt lịch dịch vụ, CRM, POS, nhân sự và lương, marketing tự động, thông báo và ví điện tử. Mỗi lịch hẹn giữ chỗ kỹ thuật viên cùng giường hoặc ghế tương ứng nên không trùng lịch; gói liệu trình bán trước trừ dần số buổi sau mỗi lần khách đến, số buổi còn lại luôn rõ cho cả khách và lễ tân.",
+				"Chủ cơ sở xem doanh thu theo dịch vụ, theo kỹ thuật viên và tỷ lệ khách quay lại để quyết định chương trình ưu đãi. Mở thêm chi nhánh dùng chung tệp khách và gói liệu trình, khách mua gói ở một nơi vẫn dùng được ở nơi khác trong cùng hệ thống.",
+			],
+			en: [
+				"The frontend of this blueprint is a bespoke brand website where customers browse services, price lists and the therapist team, then book online in a few taps. Availability shows in real time from the backend, customers pick their preferred therapist and receive instant confirmation instead of waiting for the front desk to answer messages.",
+				"The salon and spa pack combines service booking, CRM, POS, HR and payroll, marketing automation, notifications and e-wallets. Each appointment reserves the therapist together with the matching bed or chair, so double bookings cannot happen; prepaid treatment packages deduct sessions after every visit, with the remaining balance always clear to customer and front desk alike.",
+				"Owners see revenue by service and by therapist, plus repeat-visit rates, to decide on promotions. A new branch shares the customer base and treatment packages, so a package bought at one location can be used at another within the same system.",
+			],
+		},
+	},
+	{
+		slug: "gara-o-to-xe-may-bao-duong",
+		categorySlug: "gara-o-to-xe-may",
+		name: {
+			vi: "Gara ô tô & xe máy bảo dưỡng định kỳ",
+			en: "Auto & motorbike garage with scheduled maintenance",
+		},
+		summary: {
+			vi: "Mẫu giải pháp cho gara quản lý lịch hẹn, phiếu công việc theo biển số, kho phụ tùng và nhắc bảo dưỡng định kỳ.",
+			en: "A blueprint for garages managing appointments, job cards by number plate, parts stock and periodic maintenance reminders.",
+		},
+		pack: { vi: "Pack gara ô tô & xe máy", en: "Auto & motorbike garage pack" },
+		modules: [
+			"services-booking",
+			"catalog-inventory",
+			"purchasing",
+			"customer-crm",
+			"support-warranty",
+			"finance-receivables",
+			"notifications",
+		],
+		highlights: {
+			vi: [
+				"Đặt lịch sửa chữa, giữ khoang và kỹ thuật viên phụ trách",
+				"Phiếu công việc theo biển số, báo giá duyệt trước khi sửa",
+				"Phụ tùng xuất kho trừ tồn, gắn với từng lệnh sửa chữa",
+				"Nhắc bảo dưỡng theo thời gian và số kilomet",
+			],
+			en: [
+				"Repair bookings reserving bays and assigned technicians",
+				"Job cards by number plate, quotations approved before repair",
+				"Parts issued from stock against each repair order",
+				"Maintenance reminders by time and mileage",
+			],
+		},
+		body: {
+			vi: [
+				"Frontend của mẫu giải pháp này giới thiệu gara, dịch vụ sửa chữa, bảo dưỡng và cho khách đặt lịch hẹn trực tuyến, chọn khung giờ còn trống. Khách đến đúng giờ đã hẹn, gara chuẩn bị sẵn khoang sửa và kỹ thuật viên, giảm cảnh xe chờ dài trong sân vào giờ cao điểm.",
+				"Pack gara gồm đặt lịch dịch vụ, tồn kho phụ tùng, mua hàng, CRM, bảo hành, công nợ và thông báo. Mỗi xe có hồ sơ theo biển số: phiếu công việc ghi hạng mục sửa, báo giá được khách duyệt trước khi làm, phụ tùng xuất kho trừ tồn và tính thẳng vào hóa đơn. Phụ tùng còn bảo hành tra cứu được ngay khi xe quay lại.",
+				"Hệ thống nhắc khách đến kỳ bảo dưỡng theo thời gian hoặc số kilomet đã ghi nhận, giúp gara giữ khách quen thay vì chờ xe hỏng mới gặp lại. Thêm khoang sửa hay mở chi nhánh mới dùng chung hồ sơ xe và kho phụ tùng, lịch sử bảo dưỡng đi theo khách trên toàn hệ thống.",
+			],
+			en: [
+				"The frontend of this blueprint presents the garage and its repair and maintenance services, letting customers book appointments online and choose an available time slot. Customers arrive at their booked time to a prepared bay and technician, reducing queues of waiting vehicles at peak hours.",
+				"The garage pack combines service booking, parts inventory, purchasing, CRM, warranty support, receivables and notifications. Each vehicle has a record by number plate: job cards list the work, quotations are approved before repairs begin, and parts issued from stock deduct inventory and flow straight onto the invoice. Parts still under warranty are found instantly when a vehicle returns.",
+				"The system reminds customers when maintenance is due, by time or recorded mileage, helping the garage keep regulars instead of meeting them again only when something breaks. Extra bays or a new branch share vehicle records and parts stock, with service history following the customer across the system.",
+			],
+		},
+	},
+	{
+		slug: "cua-hang-me-va-be-theo-do-tuoi",
+		categorySlug: "me-va-be",
+		name: {
+			vi: "Cửa hàng mẹ và bé theo độ tuổi",
+			en: "Mother & baby store organised by age",
+		},
+		summary: {
+			vi: "Mẫu giải pháp cho cửa hàng mẹ và bé bán theo size, độ tuổi, theo dõi hạn dùng sữa và chăm sóc khách theo giai đoạn của bé.",
+			en: "A blueprint for mother-and-baby stores selling by size and age, tracking formula expiry and caring for customers by each child's stage.",
+		},
+		pack: { vi: "Pack mẹ và bé", en: "Mother & baby pack" },
+		modules: [
+			"catalog",
+			"product-pim",
+			"pos-sales",
+			"omnichannel",
+			"customer-crm",
+			"marketing-automation",
+			"delivery-cod",
+		],
+		highlights: {
+			vi: [
+				"Lọc sản phẩm theo độ tuổi, cân nặng và size của bé",
+				"Hồ sơ bé để gợi ý đúng món ở đúng giai đoạn",
+				"Hạn dùng sữa, đồ ăn dặm và cảnh báo sắp hết hạn",
+				"Combo đi sinh, quà tặng và giao hàng COD tận nhà",
+			],
+			en: [
+				"Filter products by child's age, weight and size",
+				"Child profiles suggesting the right item at the right stage",
+				"Formula and weaning-food expiry dates with alerts",
+				"Hospital-bag bundles, gifts and COD home delivery",
+			],
+		},
+		body: {
+			vi: [
+				"Frontend cửa hàng được thiết kế riêng với tông màu dịu nhẹ, sản phẩm sắp xếp theo giai đoạn của bé để mẹ bầu và mẹ bỉm tìm nhanh món cần mua. Trang sản phẩm ghi rõ độ tuổi phù hợp, size theo cân nặng và hạn dùng, giúp khách yên tâm đặt hàng online hoặc đến trực tiếp cửa hàng.",
+				"Pack mẹ và bé gồm danh mục, PIM, POS, bán đa kênh, CRM, marketing tự động và giao hàng COD. Sản phẩm khai báo size và độ tuổi nhất quán cho cả quầy và website; hồ sơ khách lưu ngày sinh của bé để hệ thống gợi ý tã size lớn hơn, đồ ăn dặm hay quần áo theo mùa đúng thời điểm. Sữa và thực phẩm theo dõi hạn dùng theo lô như hàng thiết yếu.",
+				"Chương trình thành viên và combo đi sinh, combo theo tháng tuổi giúp cửa hàng đồng hành cùng khách từ lúc mang thai đến khi bé lớn. Mở thêm chi nhánh hay bán online đều dùng chung tồn kho và hồ sơ khách, mẹ mua ở kênh nào cũng được chăm sóc như nhau.",
+			],
+			en: [
+				"The store frontend is bespoke, in gentle tones, with products arranged by the child's stage so expectant and new mothers find what they need quickly. Product pages state suitable ages, sizes by weight and expiry dates clearly, giving customers confidence to order online or visit the store.",
+				"The mother-and-baby pack combines catalog, PIM, POS, omnichannel sales, CRM, marketing automation and COD delivery. Products declare size and age range consistently for till and website; customer profiles store each child's birth date so the system can suggest the next nappy size, weaning food or seasonal clothing at the right moment. Formula and food track expiry by batch like essential goods.",
+				"Membership programmes and bundles — hospital bags, monthly age-based sets — let the store accompany customers from pregnancy through toddlerhood. New branches and online sales share the same stock and customer profiles, so mothers receive the same care whichever channel they buy through.",
+			],
+		},
+	},
+	{
+		slug: "nha-sach-van-phong-pham",
+		categorySlug: "sach-van-phong-pham",
+		name: {
+			vi: "Nhà sách & văn phòng phẩm",
+			en: "Bookshop & stationery store",
+		},
+		summary: {
+			vi: "Mẫu giải pháp cho nhà sách quản lý đầu sách theo ISBN, combo văn phòng phẩm và bán sỉ cho trường học, văn phòng.",
+			en: "A blueprint for bookshops managing titles by ISBN, stationery bundles and wholesale sales to schools and offices.",
+		},
+		pack: { vi: "Pack sách & văn phòng phẩm", en: "Books & stationery pack" },
+		modules: [
+			"catalog",
+			"product-pim",
+			"pos-sales",
+			"purchasing",
+			"omnichannel",
+			"b2b-sales",
+			"accounting",
+		],
+		highlights: {
+			vi: [
+				"Tra cứu và nhập sách theo ISBN, tác giả, nhà xuất bản",
+				"Combo học sinh, văn phòng trừ tồn từng món thành phần",
+				"Đơn sỉ cho trường học, doanh nghiệp với công nợ rõ ràng",
+				"Mùa tựu trường: tồn kho, giá và quà tặng theo đợt",
+			],
+			en: [
+				"Book lookup and receiving by ISBN, author and publisher",
+				"Student and office bundles deducting each component",
+				"Wholesale orders for schools and businesses with clear credit",
+				"Back-to-school stock, pricing and gifts by campaign",
+			],
+		},
+		body: {
+			vi: [
+				"Frontend của mẫu giải pháp này là website nhà sách thiết kế riêng, nơi độc giả tìm sách theo tên, tác giả hoặc ISBN, xem sách mới và đặt mua trực tuyến. Tìm kiếm không dấu tiếng Việt giúp khách gõ không dấu vẫn ra đúng đầu sách, tồn kho hiển thị theo chi nhánh để khách biết nơi nào còn sách.",
+				"Pack sách và văn phòng phẩm gồm danh mục, PIM, POS, mua hàng, bán đa kênh, bán hàng B2B và kế toán. Sách nhập kho theo ISBN nên không trùng đầu mục; combo văn phòng phẩm đóng từ hàng lẻ và khi bán sẽ trừ tồn từng món thành phần, số liệu kho luôn đúng. Đơn sỉ cho trường học và văn phòng có bảng giá riêng, giao hàng và công nợ theo kỳ hạn thỏa thuận.",
+				"Vào mùa tựu trường, cửa hàng chuẩn bị tồn kho và chương trình quà tặng theo đợt trên cùng hệ thống, báo cáo cho biết nhóm hàng nào bán chạy để nhập bổ sung kịp thời. Thêm chi nhánh dùng chung danh mục đầu sách và khách hàng, độc giả thân thiết được chăm sóc đồng nhất mọi nơi.",
+			],
+			en: [
+				"The frontend of this blueprint is a bespoke bookshop website where readers search by title, author or ISBN, browse new releases and order online. Accent-insensitive Vietnamese search means queries typed without diacritics still find the right title, and stock shows by branch so customers know where a book is available.",
+				"The books and stationery pack combines catalog, PIM, POS, purchasing, omnichannel sales, B2B sales and accounting. Books are received by ISBN so titles never duplicate; stationery bundles are built from individual items and deduct each component's stock when sold, keeping inventory accurate. Wholesale orders for schools and offices use their own price lists, delivery and agreed credit terms.",
+				"For the back-to-school season, the store prepares stock and gift campaigns on the same system, with reports showing which categories sell fast so replenishment arrives in time. New branches share the title catalogue and customer base, and loyal readers receive consistent care everywhere.",
+			],
+		},
+	},
+
 ];
 
 export interface ArticleCategory {
@@ -669,6 +1422,15 @@ export const ARTICLE_CATEGORIES: ArticleCategory[] = [
 			en: "News about MER Platform: new modules, upgrade waves and our long-term maintenance commitment after launch.",
 		},
 	},
+	{
+		slug: "nganh-nghe",
+		name: { vi: "Ngành nghề", en: "Industries" },
+		description: {
+			vi: "Cách MER Platform phục vụ từng ngành nghề cụ thể: nhà thuốc, vật liệu xây dựng, gara, mẹ và bé, salon, điện máy — mỗi ngành một quy trình riêng trên cùng một nền tảng.",
+			en: "How MER Platform serves specific industries: pharmacies, building materials, garages, mother and baby, salons and electronics — each with its own workflow on one platform.",
+		},
+	}
+
 ];
 
 export type ArticleBlock =
@@ -1342,4 +2104,497 @@ export const ARTICLES: SiteArticle[] = [
 			},
 		],
 	},
+	{
+		slug: "quan-ly-nha-thuoc-lo-han-dung",
+		categorySlug: "nganh-nghe",
+		title: {
+			vi: "Nhà thuốc quản lý lô và hạn dùng: hết cảnh thuốc hết hạn nằm trên kệ",
+			en: "Pharmacy batch and expiry management: no more expired stock on the shelf",
+		},
+		excerpt: {
+			vi: "Với nhà thuốc, tồn kho không chỉ là số lượng mà còn là lô sản xuất và hạn dùng của từng hộp thuốc. MER theo dõi cả hai ngay từ lúc nhập kho đến lúc bán ra.",
+			en: "For a pharmacy, stock is not just a quantity — it is the batch and expiry date of every box. MER tracks both from goods-in to the moment of sale.",
+		},
+		date: "2026-12-05",
+		readingMinutes: 5,
+		blocks: [
+			{
+				type: "paragraph",
+				text: {
+					vi: "Một nhà thuốc có thể có hàng nghìn mặt hàng, mỗi mặt hàng lại nhập nhiều đợt từ nhiều nhà cung cấp. Nếu hệ thống chỉ ghi tổng số lượng, dược sĩ sẽ không biết hộp nào sắp hết hạn, lô nào cần bán trước, và khi nhà cung cấp thông báo thu hồi một lô thì những hộp thuộc lô đó đang nằm ở chi nhánh nào. Đó là lý do MER quản lý tồn kho nhà thuốc theo lô và hạn dùng, không chỉ theo sản phẩm.",
+					en: "A pharmacy may stock thousands of items, each received in many deliveries from many suppliers. If the system records only a total quantity, the pharmacist cannot tell which boxes expire soon, which batch should be sold first, or — when a supplier recalls a batch — which branches still hold boxes from it. That is why MER manages pharmacy stock by batch and expiry date, not just by product.",
+				},
+			},
+			{
+				type: "heading",
+				text: {
+					vi: "Nhập kho theo lô, xuất bán theo hạn dùng gần nhất",
+					en: "Receive by batch, sell by nearest expiry",
+				},
+			},
+			{
+				type: "paragraph",
+				text: {
+					vi: "Khi nhập hàng, nhân viên ghi số lô, hạn dùng và nhà cung cấp cho từng dòng phiếu nhập; module kho lưu các thông tin này gắn với từng đơn vị tồn. Khi bán tại POS, hệ thống tự gợi ý xuất lô có hạn dùng gần nhất trước, để hàng cũ được bán trước hàng mới mà dược sĩ không phải nhớ hay kiểm tra thủ công từng hộp. Nếu một lô đã hết hạn, hệ thống chặn bán và tách riêng khỏi tồn khả dụng.",
+					en: "At goods-in, staff record the batch number, expiry date and supplier on every receipt line; the inventory module keeps that information attached to each unit in stock. At the POS, the system automatically suggests issuing the batch with the nearest expiry first, so older stock sells before newer stock without the pharmacist checking every box by hand. If a batch has expired, the system blocks its sale and excludes it from available stock.",
+				},
+			},
+			{
+				type: "list",
+				items: {
+					vi: [
+						"Cảnh báo sắp hết hạn theo mốc ngày nhà thuốc tự cấu hình, gửi tới người phụ trách kho",
+						"Tồn kho xem được theo sản phẩm, theo lô, theo hạn dùng và theo từng chi nhánh",
+						"Truy xuất nhanh một lô đã bán cho ai, còn tồn ở đâu khi có thông báo thu hồi",
+						"Báo cáo hàng chậm luân chuyển để chủ nhà thuốc quyết định nhập thêm hay dừng nhập",
+					],
+					en: [
+						"Near-expiry alerts at thresholds the pharmacy configures, sent to whoever owns the stockroom",
+						"Stock visible by product, by batch, by expiry date and by branch",
+						"Fast trace of a batch — who bought it and where the rest sits — when a recall is announced",
+						"Slow-moving stock reports so the owner can decide what to reorder and what to stop",
+					],
+				},
+			},
+			{
+				type: "heading",
+				text: {
+					vi: "Từ quầy bán đến sổ sách cuối ngày",
+					en: "From the counter to the end-of-day books",
+				},
+			},
+			{
+				type: "paragraph",
+				text: {
+					vi: "Mỗi lần bán, POS trừ đúng lô đã xuất, ghi nhận thanh toán tiền mặt, QR hay ví điện tử và cập nhật lịch sử mua của khách trong CRM khi khách là thành viên. Cuối ngày, báo cáo doanh thu, tồn kho theo lô và các cảnh báo hạn dùng nằm cùng một nơi, giúp chủ nhà thuốc đối soát ca bán và lên kế hoạch nhập hàng mà không phải tổng hợp từ nhiều sổ tay.",
+					en: "Every sale deducts the exact batch issued at the POS, records cash, QR or e-wallet payment, and updates the customer's purchase history in the CRM when they are a member. At day's end, revenue reports, stock by batch and expiry alerts sit in one place, so the owner can reconcile shifts and plan purchasing without compiling figures from several notebooks.",
+				},
+			},
+			{
+				type: "quote",
+				text: {
+					vi: "Quản lý đúng lô và hạn dùng không chỉ tránh thất thoát — đó là cách nhà thuốc bảo vệ khách hàng và uy tín của chính mình.",
+					en: "Managing batches and expiry dates well is not just about avoiding loss — it is how a pharmacy protects its customers and its own reputation.",
+				},
+			},
+			{
+				type: "paragraph",
+				text: {
+					vi: "Khi mở thêm chi nhánh, cùng một danh mục thuốc, nhà cung cấp và quy tắc hạn dùng được dùng chung trên MER Platform, còn tồn kho và cảnh báo tách theo từng điểm bán. Nhà thuốc lớn lên mà quy trình kiểm soát lô vẫn giữ nguyên một chuẩn, thay vì mỗi chi nhánh một cách làm.",
+					en: "When a new branch opens, the same medicine catalogue, suppliers and expiry rules are shared across MER Platform, while stock and alerts stay separated per store. The pharmacy grows while batch control keeps one standard, instead of every branch inventing its own way.",
+				},
+			},
+		],
+	},
+	{
+		slug: "ban-vat-lieu-xay-dung-cong-no-nha-thau",
+		categorySlug: "nganh-nghe",
+		title: {
+			vi: "Bán vật liệu xây dựng: quy đổi đơn vị, giao theo công trình, quản công nợ nhà thầu",
+			en: "Selling building materials: unit conversion, site delivery and contractor credit",
+		},
+		excerpt: {
+			vi: "Xi măng tính bao, cát đá tính khối, thép tính cây rồi tính ký. MER quy đổi đơn vị tự động, giao hàng theo từng công trình và theo dõi công nợ nhà thầu rõ ràng từng đồng.",
+			en: "Cement by the bag, sand by the cubic metre, steel by the bar and by the kilo. MER converts units automatically, delivers per construction site and tracks contractor debt to the last dong.",
+		},
+		date: "2026-12-06",
+		readingMinutes: 5,
+		blocks: [
+			{
+				type: "paragraph",
+				text: {
+					vi: "Ngành vật liệu xây dựng có một đặc thù mà phần mềm bán lẻ thông thường hay bỏ qua: cùng một mặt hàng được mua, trữ và bán bằng nhiều đơn vị khác nhau. Thép nhập theo tấn, bán theo cây hoặc theo ký; gạch nhập theo viên, bán theo mét vuông; sơn bán theo thùng nhưng báo giá theo lít. Nếu nhân viên phải tự quy đổi bằng máy tính tay, sai số sẽ nằm ngay trong hóa đơn và tồn kho.",
+					en: "Building materials have a quirk generic retail software often ignores: the same item is bought, stored and sold in different units. Steel is purchased by the tonne and sold by the bar or the kilo; tiles arrive per piece and sell per square metre; paint sells by the bucket but is quoted by the litre. If staff convert by hand calculator, errors land straight in the invoice and the stock count.",
+				},
+			},
+			{
+				type: "heading",
+				text: {
+					vi: "Một mặt hàng, nhiều đơn vị, một hệ số quy đổi",
+					en: "One item, many units, one conversion factor",
+				},
+			},
+			{
+				type: "paragraph",
+				text: {
+					vi: "Trong MER, mỗi sản phẩm khai báo đơn vị gốc và các đơn vị bán kèm hệ số quy đổi; POS và báo giá hiển thị đúng đơn vị khách quen dùng, còn kho trừ theo đơn vị gốc. Giá bán có thể đặt riêng theo từng đơn vị và từng nhóm khách, nên nhà thầu mua số lượng lớn có bảng giá riêng mà nhân viên không phải nhớ hay thương lượng lại từ đầu mỗi lần.",
+					en: "In MER, each product declares a base unit plus selling units with conversion factors; the POS and quotations show the unit the customer is used to, while inventory deducts in the base unit. Prices can be set per unit and per customer group, so contractors buying in volume get their own price list without staff memorising or renegotiating it every time.",
+				},
+			},
+			{
+				type: "list",
+				items: {
+					vi: [
+						"Đơn hàng ghi rõ công trình nhận hàng, người nhận và lịch giao theo từng đợt",
+						"Giao một phần, giao bổ sung và hàng trả về đều cập nhật vào cùng một đơn",
+						"Hạn mức công nợ theo từng nhà thầu, cảnh báo khi đơn mới vượt hạn mức",
+						"Sao kê công nợ theo công trình, đối chiếu được với từng phiếu giao và phiếu thu",
+					],
+					en: [
+						"Orders name the receiving site, the receiver and the delivery schedule for each drop",
+						"Partial deliveries, top-up deliveries and returns all update the same order",
+						"Credit limits per contractor, with a warning when a new order would exceed the limit",
+						"Debt statements per construction site, reconcilable against every delivery note and receipt",
+					],
+				},
+			},
+			{
+				type: "heading",
+				text: {
+					vi: "Công nợ nhà thầu: rõ từng công trình, từng đợt giao",
+					en: "Contractor debt: clear per site, per delivery",
+				},
+			},
+			{
+				type: "paragraph",
+				text: {
+					vi: "Nhà thầu thường mua chịu và thanh toán theo tiến độ công trình, nên câu hỏi quan trọng không chỉ là khách còn nợ bao nhiêu mà là nợ của công trình nào, từ đợt giao nào. MER tách công nợ theo khách hàng và theo công trình, ghi nhận từng lần thu tiền mặt, chuyển khoản hay QR, và báo cáo tuổi nợ để chủ cửa hàng biết khoản nào đến hạn cần nhắc, khoản nào đã quá hạn lâu.",
+					en: "Contractors usually buy on credit and pay by project milestones, so the key question is not only how much a customer owes but for which site and which delivery. MER splits debt by customer and by site, records every cash, transfer or QR payment, and reports debt ageing so the owner knows which amounts are due for a reminder and which are long overdue.",
+				},
+			},
+			{
+				type: "quote",
+				text: {
+					vi: "Bán vật liệu xây dựng là bán niềm tin giao đúng, đủ và đúng hẹn — hệ thống tốt giúp niềm tin đó có số liệu đi kèm.",
+					en: "Selling building materials is selling the trust that goods arrive right, complete and on time — a good system backs that trust with numbers.",
+				},
+			},
+			{
+				type: "paragraph",
+				text: {
+					vi: "Từ báo giá, đơn hàng, phiếu giao đến thu nợ và báo cáo lợi nhuận theo mặt hàng, mọi bước nằm trên cùng một nền tảng MER. Chủ cửa hàng nhìn thấy tồn kho thật ở từng kho bãi, công nợ thật của từng nhà thầu và doanh thu thật theo từng công trình, thay vì ghép nối từ sổ tay, bảng tính và trí nhớ của nhân viên lâu năm.",
+					en: "From quotation, order and delivery note to debt collection and profit-by-item reports, every step sits on the same MER platform. The owner sees real stock at each yard, real debt per contractor and real revenue per site, instead of stitching together notebooks, spreadsheets and a veteran employee's memory.",
+				},
+			},
+		],
+	},
+	{
+		slug: "gara-hen-lich-bao-duong-phu-tung",
+		categorySlug: "nganh-nghe",
+		title: {
+			vi: "Gara ô tô: đặt lịch sửa chữa, lịch sử từng xe và phụ tùng không bao giờ thiếu hụt bất ngờ",
+			en: "Auto garages: service booking, per-vehicle history and parts that never run out by surprise",
+		},
+		excerpt: {
+			vi: "Khách đặt lịch trước, gara chuẩn bị cầu nâng, kỹ thuật viên và phụ tùng. Mỗi chiếc xe có một hồ sơ riêng để lần sửa sau không phải hỏi lại từ đầu.",
+			en: "Customers book ahead; the garage prepares the lift, the technician and the parts. Every vehicle keeps its own record so the next visit never starts from zero.",
+		},
+		date: "2026-12-07",
+		readingMinutes: 5,
+		blocks: [
+			{
+				type: "paragraph",
+				text: {
+					vi: "Một gara bận rộn thường mất khách không phải vì tay nghề, mà vì lịch hẹn chồng chéo: hai xe cùng đến một giờ, cầu nâng đã kín, phụ tùng cần thay lại hết hàng. MER đưa đặt lịch, hồ sơ xe và kho phụ tùng vào cùng một hệ thống, để mỗi ca sửa chữa được chuẩn bị trước khi xe vào xưởng.",
+					en: "A busy garage usually loses customers not over workmanship but over clashing schedules: two cars arriving at the same hour, every lift occupied, and the part that needs replacing out of stock. MER brings booking, vehicle records and the parts inventory into one system, so each repair job is prepared before the car rolls in.",
+				},
+			},
+			{
+				type: "heading",
+				text: {
+					vi: "Đặt lịch theo cầu nâng và kỹ thuật viên",
+					en: "Booking by lift and by technician",
+				},
+			},
+			{
+				type: "paragraph",
+				text: {
+					vi: "Module đặt lịch của MER quản lý khung giờ theo từng cầu nâng hoặc khoang sửa và theo kỹ thuật viên phụ trách, tránh trùng lịch ngay từ lúc nhận hẹn. Khách có thể đặt lịch qua website hoặc nhân viên tiếp nhận tạo lịch tại quầy; khi xe đến, phiếu sửa chữa mở sẵn với thông tin khách, biển số và nội dung đã hẹn, không phải ghi chép lại.",
+					en: "MER's booking module manages time slots per lift or service bay and per assigned technician, preventing clashes from the moment the appointment is taken. Customers can book through the website, or reception can create the booking at the counter; when the car arrives, the repair order opens with the customer, plate number and booked work already filled in — no re-typing.",
+				},
+			},
+			{
+				type: "list",
+				items: {
+					vi: [
+						"Hồ sơ từng xe: biển số, đời xe, số km và toàn bộ lịch sử sửa chữa, thay phụ tùng",
+						"Báo giá sửa chữa tách rõ tiền công và phụ tùng, khách duyệt rồi mới thi công",
+						"Phụ tùng giữ chỗ theo phiếu sửa, kho trừ khi xuất và cảnh báo khi sắp hết",
+						"Nhắc bảo dưỡng định kỳ theo thời gian hoặc số km, gửi tới khách qua kênh đã đăng ký",
+					],
+					en: [
+						"A record per vehicle: plate, model year, odometer and the full repair and parts history",
+						"Repair estimates split labour and parts clearly, approved by the customer before work starts",
+						"Parts reserved against the repair order, deducted on issue, with low-stock alerts",
+						"Periodic maintenance reminders by time or kilometres, sent through the customer's chosen channel",
+					],
+				},
+			},
+			{
+				type: "heading",
+				text: {
+					vi: "Lịch sử xe giúp tư vấn đúng và bán thêm đúng lúc",
+					en: "Vehicle history makes advice accurate and timely",
+				},
+			},
+			{
+				type: "paragraph",
+				text: {
+					vi: "Khi biết lần trước xe đã thay dầu ở mốc km nào, lốp đã chạy bao lâu, má phanh còn bao nhiêu phần trăm, cố vấn dịch vụ tư vấn dựa trên dữ liệu thật thay vì cảm tính. CRM lưu thông tin chủ xe và lịch sử chi tiêu, còn báo cáo cho chủ gara thấy doanh thu theo dịch vụ, theo kỹ thuật viên và nhóm phụ tùng bán chạy để quyết định nhập kho hợp lý.",
+					en: "Knowing at what mileage the oil was last changed, how long the tyres have run and how much brake pad remains lets service advisors advise from real data instead of gut feeling. The CRM holds owner details and spending history, while reports show revenue by service, by technician and by best-selling parts groups, guiding sensible purchasing.",
+				},
+			},
+			{
+				type: "quote",
+				text: {
+					vi: "Khách quay lại gara không chỉ vì sửa tốt, mà vì gara nhớ chiếc xe của họ rõ hơn chính họ.",
+					en: "Customers return to a garage not only because the repair was good, but because the garage remembers their car better than they do.",
+				},
+			},
+			{
+				type: "paragraph",
+				text: {
+					vi: "Thanh toán tại quầy bằng tiền mặt, QR hay ví điện tử đều khớp với phiếu sửa chữa; phụ tùng có bảo hành được ghi nhận theo từng xe để xử lý khiếu nại nhanh và rõ ràng. Khi gara mở thêm cơ sở, hồ sơ xe và lịch sử khách dùng chung, nên khách sửa ở cơ sở nào cũng được phục vụ như nhau.",
+					en: "Counter payment by cash, QR or e-wallet reconciles against the repair order; warrantied parts are recorded against the vehicle so claims are handled quickly and clearly. When the garage opens another site, vehicle records and customer history are shared, so service feels the same wherever the customer goes.",
+				},
+			},
+		],
+	},
+	{
+		slug: "me-va-be-giu-khach-theo-do-tuoi",
+		categorySlug: "nganh-nghe",
+		title: {
+			vi: "Cửa hàng mẹ và bé: giữ khách theo độ tuổi của bé, từ sơ sinh đến khi vào lớp một",
+			en: "Mother-and-baby stores: keeping customers by the child's age, from newborn to first grade",
+		},
+		excerpt: {
+			vi: "Bé lớn lên từng tháng, nhu cầu mua sắm thay đổi theo từng giai đoạn. MER giúp cửa hàng mẹ và bé chăm sóc đúng lúc, đúng size và đúng sản phẩm.",
+			en: "Babies grow month by month and shopping needs change with every stage. MER helps mother-and-baby stores care at the right time, with the right size and product.",
+		},
+		date: "2026-12-08",
+		readingMinutes: 4,
+		blocks: [
+			{
+				type: "paragraph",
+				text: {
+					vi: "Khách hàng của cửa hàng mẹ và bé có một đặc điểm rất riêng: nhu cầu thay đổi theo độ tuổi của bé gần như theo lịch. Tháng này cần tã size S và sữa cho trẻ sơ sinh, vài tháng sau đã chuyển size M, bắt đầu ăn dặm và cần ghế ăn, đồ chơi vận động. Cửa hàng nào nhớ được bé đang ở giai đoạn nào sẽ luôn có lý do chính đáng để liên hệ đúng lúc.",
+					en: "Mother-and-baby customers have a distinctive trait: their needs change with the child's age almost on a schedule. This month it is size-S diapers and newborn formula; a few months later the baby moves to size M, starts solids and needs a high chair and activity toys. A store that remembers which stage each baby is at always has a legitimate reason to reach out at the right moment.",
+				},
+			},
+			{
+				type: "heading",
+				text: {
+					vi: "Sản phẩm gắn size và độ tuổi, tìm là thấy",
+					en: "Products tagged by size and age, found in seconds",
+				},
+			},
+			{
+				type: "paragraph",
+				text: {
+					vi: "Trong MER, danh mục sản phẩm mẹ và bé được tổ chức theo nhóm hàng, độ tuổi và size, kèm biến thể màu sắc, dung tích hay số miếng trong gói. Nhân viên tại POS và khách trên website đều lọc nhanh theo độ tuổi của bé để thấy đúng sản phẩm phù hợp, còn kho theo dõi tồn theo từng biến thể để không hết size đang bán chạy mà vẫn còn size khác.",
+					en: "In MER, the mother-and-baby catalogue is organised by product group, age range and size, with variants for colour, volume or pieces per pack. Staff at the POS and customers on the website filter quickly by the baby's age to see exactly what fits, while inventory tracks stock per variant so the fast-selling size never runs out unnoticed behind other sizes.",
+				},
+			},
+			{
+				type: "list",
+				items: {
+					vi: [
+						"Hồ sơ thành viên ghi ngày sinh của bé để chăm sóc theo từng giai đoạn phát triển",
+						"Nhắc mua lại các mặt hàng tiêu hao như tã, sữa theo chu kỳ mua của từng khách",
+						"Tích điểm thành viên, hạng khách và ưu đãi sinh nhật cho bé",
+						"Báo cáo bán chạy theo độ tuổi và size để nhập hàng đúng cơ cấu",
+					],
+					en: [
+						"Member profiles record the baby's birth date for stage-by-stage care",
+						"Reorder reminders for consumables such as diapers and formula, based on each customer's cycle",
+						"Member points, customer tiers and birthday treats for the child",
+						"Best-seller reports by age range and size, so purchasing matches the real mix",
+					],
+				},
+			},
+			{
+				type: "heading",
+				text: {
+					vi: "Chăm sóc theo giai đoạn, không làm phiền khách",
+					en: "Stage-based care that never spams",
+				},
+			},
+			{
+				type: "paragraph",
+				text: {
+					vi: "CRM của MER cho phép cửa hàng gửi thông tin đúng giai đoạn: bé sắp ăn dặm thì gợi ý bột và dụng cụ ăn dặm, bé sắp đi học thì giới thiệu balo và bình nước. Nội dung hữu ích, đúng thời điểm sẽ được khách đón nhận khác hẳn tin nhắn quảng cáo đại trà. Mọi liên hệ đều tôn trọng lựa chọn nhận tin của khách và lịch sử mua hàng thật của họ.",
+					en: "MER's CRM lets the store send stage-appropriate information: when a baby approaches weaning, suggest cereals and feeding tools; when school approaches, introduce backpacks and water bottles. Useful content at the right moment is received very differently from mass advertising. Every contact respects the customer's messaging preferences and their real purchase history.",
+				},
+			},
+			{
+				type: "quote",
+				text: {
+					vi: "Bán hàng mẹ và bé là đồng hành cùng một gia đình trong nhiều năm — dữ liệu tốt giúp cửa hàng không bỏ lỡ giai đoạn nào.",
+					en: "Selling mother-and-baby goods means accompanying a family for years — good data helps the store miss no stage along the way.",
+				},
+			},
+			{
+				type: "paragraph",
+				text: {
+					vi: "Từ POS tại cửa hàng, website bán hàng đến thanh toán QR và ví điện tử, mọi đơn hàng đều cập nhật vào cùng hồ sơ thành viên và tồn kho. Chủ cửa hàng nhìn báo cáo để biết nhóm tuổi nào đang tăng trưởng, size nào cần nhập thêm và chương trình thành viên có thật sự giữ được khách quay lại hay không.",
+					en: "From the in-store POS and the online shop to QR and e-wallet payment, every order updates the same member profile and stock levels. Owners read reports to see which age group is growing, which sizes need restocking and whether the membership programme truly brings customers back.",
+				},
+			},
+		],
+	},
+	{
+		slug: "salon-dat-lich-goi-lieu-trinh",
+		categorySlug: "nganh-nghe",
+		title: {
+			vi: "Salon và spa: đặt lịch theo kỹ thuật viên, quản lý gói liệu trình không sót buổi nào",
+			en: "Salons and spas: booking by therapist and treatment packages tracked to the last session",
+		},
+		excerpt: {
+			vi: "Lịch hẹn rõ ràng theo từng kỹ thuật viên, gói liệu trình trừ buổi tự động và nhắc hẹn đúng lúc — MER giúp salon, spa vận hành nhẹ nhàng mà chặt chẽ.",
+			en: "Clear schedules per therapist, treatment packages that deduct sessions automatically and timely reminders — MER keeps salons and spas running smoothly and tightly.",
+		},
+		date: "2026-12-10",
+		readingMinutes: 4,
+		blocks: [
+			{
+				type: "paragraph",
+				text: {
+					vi: "Ở salon và spa, tài sản quý nhất là thời gian của kỹ thuật viên và lòng tin của khách đã mua gói liệu trình. Lịch hẹn ghi trong sổ tay dễ trùng giờ, khách quen muốn đúng kỹ thuật viên cũ mà lễ tân không nhớ, gói mười buổi dùng đến buổi thứ mấy phải lật sổ kiểm tra. MER số hóa cả ba việc đó trên cùng một hệ thống.",
+					en: "In a salon or spa, the most precious assets are therapist time and the trust of clients who prepaid for treatment packages. A paper appointment book invites double-bookings, reception may forget which therapist a regular prefers, and counting how many of ten sessions remain means flipping through pages. MER digitises all three in one system.",
+				},
+			},
+			{
+				type: "heading",
+				text: {
+					vi: "Lịch hẹn theo kỹ thuật viên, phòng và giường",
+					en: "Schedules by therapist, room and bed",
+				},
+			},
+			{
+				type: "paragraph",
+				text: {
+					vi: "Module đặt lịch hiển thị lịch làm việc của từng kỹ thuật viên, từng phòng hoặc giường trị liệu, và chặn đặt trùng ngay khi tạo hẹn. Khách đặt lịch qua website chọn dịch vụ, kỹ thuật viên yêu thích và khung giờ trống; lễ tân cũng tạo hẹn tại quầy trên cùng một lịch. Trước giờ hẹn, hệ thống nhắc khách qua kênh đã đăng ký để giảm tình trạng khách quên lịch.",
+					en: "The booking module shows each therapist's calendar and each treatment room or bed, blocking clashes as appointments are created. Clients booking on the website choose a service, a preferred therapist and an open slot; reception creates walk-in bookings on the same calendar. Before the appointment, the system reminds the client through their registered channel, cutting down on forgotten visits.",
+				},
+			},
+			{
+				type: "list",
+				items: {
+					vi: [
+						"Gói liệu trình ghi rõ số buổi, hạn sử dụng và tự trừ buổi sau mỗi lần khách đến",
+						"Hồ sơ khách lưu tình trạng da, tóc, dị ứng và kỹ thuật viên thường phục vụ",
+						"Hoa hồng kỹ thuật viên tính theo dịch vụ và gói đã bán, đối soát cuối kỳ rõ ràng",
+						"Báo cáo lấp đầy lịch theo khung giờ để bố trí ca và chạy ưu đãi giờ thấp điểm",
+					],
+					en: [
+						"Treatment packages record session counts and expiry, deducting automatically each visit",
+						"Client profiles store skin and hair condition, allergies and the usual therapist",
+						"Therapist commission calculated per service and package sold, reconciled cleanly each period",
+						"Schedule-fill reports by time slot, guiding shift planning and off-peak promotions",
+					],
+				},
+			},
+			{
+				type: "heading",
+				text: {
+					vi: "Gói liệu trình minh bạch, khách yên tâm quay lại",
+					en: "Transparent packages bring clients back with confidence",
+				},
+			},
+			{
+				type: "paragraph",
+				text: {
+					vi: "Khi khách mua gói, POS ghi nhận thanh toán tiền mặt, QR hay ví điện tử và tạo thẻ liệu trình điện tử gắn với hồ sơ khách. Mỗi buổi sử dụng được trừ ngay, số buổi còn lại và hạn dùng luôn tra cứu được tại quầy, tránh tranh cãi vì ghi chép thiếu. Gần hết hạn hoặc gần hết buổi, CRM nhắc lễ tân chăm sóc khách gia hạn đúng lúc.",
+					en: "When a client buys a package, the POS records cash, QR or e-wallet payment and creates a digital treatment card tied to the client profile. Each session deducts immediately; remaining sessions and expiry are always visible at the counter, preventing disputes over missing notes. As expiry or the final sessions approach, the CRM prompts reception to invite renewal at the right time.",
+				},
+			},
+			{
+				type: "quote",
+				text: {
+					vi: "Khách mua gói liệu trình là mua sự yên tâm — hệ thống minh bạch từng buổi chính là cách giữ sự yên tâm đó.",
+					en: "A treatment package is a purchase of peace of mind — a system transparent to the last session is how that peace is kept.",
+				},
+			},
+			{
+				type: "paragraph",
+				text: {
+					vi: "Sản phẩm bán kèm như dầu gội, mỹ phẩm chăm sóc tại nhà được quản lý tồn kho như hàng hóa thông thường, còn báo cáo tổng hợp doanh thu dịch vụ, gói liệu trình và sản phẩm trong cùng một bảng. Chủ salon nhìn thấy kỹ thuật viên nào được khách yêu thích, khung giờ nào còn trống và gói nào bán tốt để điều chỉnh vận hành bằng số liệu thật.",
+					en: "Retail products such as shampoo and home-care cosmetics are stock-managed like ordinary goods, while reports combine service, package and product revenue in one view. Owners see which therapists clients love, which slots sit empty and which packages sell, adjusting operations from real numbers.",
+				},
+			},
+		],
+	},
+	{
+		slug: "dien-may-bao-hanh-seri-tra-gop",
+		categorySlug: "nganh-nghe",
+		title: {
+			vi: "Điện thoại, điện máy: quản lý seri, bảo hành, trả góp và thu cũ đổi mới trên một hệ thống",
+			en: "Phones and electronics: serial numbers, warranty, instalments and trade-ins on one system",
+		},
+		excerpt: {
+			vi: "Mỗi chiếc máy là một số seri duy nhất với lịch sử bảo hành riêng. MER theo dõi từ lúc nhập kho, bán trả góp đến khi khách quay lại bảo hành hay đổi máy mới.",
+			en: "Every device is a unique serial number with its own warranty history. MER follows it from goods-in and instalment sale to warranty visits and trade-in.",
+		},
+		date: "2026-12-11",
+		readingMinutes: 6,
+		blocks: [
+			{
+				type: "paragraph",
+				text: {
+					vi: "Bán điện thoại và điện máy khác hẳn bán hàng tiêu dùng: hai chiếc máy cùng model, cùng màu nhưng khác số seri hoặc IMEI, khác thời điểm kích hoạt bảo hành và khác lịch sử sửa chữa. Nếu hệ thống chỉ quản lý theo số lượng, cửa hàng sẽ lúng túng ngay khi khách mang máy đến bảo hành hoặc khi cần truy xuất một máy đã bán cho ai.",
+					en: "Selling phones and electronics is nothing like selling consumables: two devices of the same model and colour differ by serial number or IMEI, warranty activation date and repair history. If the system manages quantity alone, the store is stuck the moment a customer brings a device in for warranty or a sold unit needs tracing to its buyer.",
+				},
+			},
+			{
+				type: "heading",
+				text: {
+					vi: "Quản lý từng seri từ nhập kho đến tay khách",
+					en: "Every serial tracked from warehouse to customer",
+				},
+			},
+			{
+				type: "paragraph",
+				text: {
+					vi: "Khi nhập hàng, từng seri hoặc IMEI được ghi vào kho gắn với nhà cung cấp, giá nhập và thời hạn bảo hành của hãng. Khi bán, POS quét seri trên hộp để xuất đúng máy, đồng thời bắt đầu tính thời gian bảo hành của cửa hàng và lưu thông tin người mua trong CRM. Nhờ vậy, tra cứu một seri bất kỳ sẽ thấy ngay máy đang ở kho, đã bán cho ai, còn bảo hành đến ngày nào.",
+					en: "At goods-in, each serial or IMEI enters inventory tied to its supplier, cost price and manufacturer warranty term. At sale, the POS scans the serial on the box to issue the exact unit, starts the store warranty clock and stores the buyer in the CRM. Looking up any serial then shows instantly whether the device is in stock, who bought it and until when it is covered.",
+				},
+			},
+			{
+				type: "list",
+				items: {
+					vi: [
+						"Phiếu bảo hành điện tử theo seri, ghi nhận từng lần tiếp nhận và trả máy",
+						"Bán trả góp với lịch thanh toán từng kỳ, nhắc khách trước hạn và ghi nhận từng lần thu",
+						"Thu cũ đổi mới: định giá máy cũ, nhập kho hàng cũ tách riêng với hàng mới",
+						"Báo cáo tồn kho theo model, màu, dung lượng và tuổi tồn của từng seri",
+					],
+					en: [
+						"Digital warranty records per serial, logging every intake and return of the device",
+						"Instalment sales with a payment schedule per period, reminders before due dates and each collection recorded",
+						"Trade-ins: old devices valued and stocked separately from new goods",
+						"Stock reports by model, colour, storage size and the age of each serial in inventory",
+					],
+				},
+			},
+			{
+				type: "heading",
+				text: {
+					vi: "Trả góp và thu cũ đổi mới không còn là sổ riêng",
+					en: "Instalments and trade-ins leave the side notebook behind",
+				},
+			},
+			{
+				type: "paragraph",
+				text: {
+					vi: "Đơn trả góp trong MER có lịch thu tiền rõ ràng từng kỳ, số tiền trả trước, số tiền còn lại và trạng thái từng kỳ; khách thanh toán bằng tiền mặt, QR hay ví điện tử đều được ghi nhận và đối soát. Với thu cũ đổi mới, máy cũ được định giá, kiểm tra tình trạng và nhập vào kho hàng cũ với seri riêng, để bán lại minh bạch về nguồn gốc và tình trạng, không lẫn với hàng mới.",
+					en: "An instalment order in MER carries a clear schedule for every period, the down payment, the remaining balance and each period's status; payments by cash, QR or e-wallet are all recorded and reconciled. For trade-ins, the old device is valued, condition-checked and stocked as used goods under its own serial, so resale is transparent about origin and condition and never mixes with new stock.",
+				},
+			},
+			{
+				type: "quote",
+				text: {
+					vi: "Với ngành điện máy, niềm tin nằm ở từng số seri: đúng máy, đúng bảo hành, đúng cam kết trả góp.",
+					en: "In electronics retail, trust lives in each serial number: the right device, the right warranty, the right instalment promise.",
+				},
+			},
+			{
+				type: "paragraph",
+				text: {
+					vi: "Khi khách quay lại bảo hành, nhân viên chỉ cần tra seri để thấy toàn bộ lịch sử của máy và của khách, tiếp nhận nhanh mà không hỏi lại những gì hệ thống đã biết. Báo cáo doanh thu theo model, tỷ lệ trả góp, hàng cũ tồn kho và các ca bảo hành giúp chủ cửa hàng điều hành bằng dữ liệu thật, trên cùng nền tảng MER với POS, kho, CRM và thanh toán.",
+					en: "When a customer returns for warranty service, staff look up the serial to see the device's and the customer's full history, checking it in quickly without re-asking what the system already knows. Reports on revenue by model, instalment share, used-stock levels and warranty cases let the owner run the store on real data, on the same MER platform as the POS, inventory, CRM and payments.",
+				},
+			},
+		],
+	},
+
 ];

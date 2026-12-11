@@ -13,6 +13,9 @@ import styles from "../landing/landing.module.css";
 import site from "./site.module.css";
 import { LanguageProvider, useLanguage, type LandingKey } from "./language";
 import { CATEGORIES } from "./content";
+import { GUIDE_CATEGORIES } from "./guides";
+import { POLICIES } from "./policies";
+import { BackToTop, CommandPalette, PaletteButton } from "./explorer";
 
 export const ADMIN_URL = "https://admin.mercms.shop";
 export const DOCS_URL = "https://docs.mercms.shop";
@@ -24,9 +27,21 @@ const NAV: { href: string; key: LandingKey }[] = [
 	{ href: "/giai-phap", key: "mer.landing.navPacks" },
 	{ href: "/san-pham", key: "mer.landing.navProducts" },
 	{ href: "/vi-du", key: "mer.landing.navExamples" },
+	{ href: "/du-an", key: "mer.landing.navProjects" },
 	{ href: "/bai-viet", key: "mer.landing.navArticles" },
+	{ href: "/huong-dan", key: "mer.landing.navGuides" },
 	{ href: "/lien-he", key: "mer.landing.navContact" },
 ];
+
+function MobileCta() {
+	const { t } = useLanguage();
+	return (
+		<nav className={site.mobileCta} aria-label={t("mer.landing.inboxNow")}>
+			<Link href="/lien-he">{t("mer.landing.mobileCtaInbox")}</Link>
+			<Link href="/du-an">{t("mer.landing.mobileCtaProjects")}</Link>
+		</nav>
+	);
+}
 
 function Header() {
 	const { language, chooseLanguage, t } = useLanguage();
@@ -42,10 +57,14 @@ function Header() {
 					className={styles.brand}
 					aria-label={t("mer.landing.brandTagline")}
 				>
-					<span className={styles.brandMark}>MER</span>
-					<span className={styles.brandSub}>
-						{t("mer.landing.brandTagline")}
-					</span>
+					{/* eslint-disable-next-line @next/next/no-img-element */}
+					<img
+						src="/images/mer-logo-gold.svg"
+						alt={t("mer.landing.brandTagline")}
+						width={110}
+						height={48}
+						className={site.brandLogo}
+					/>
 				</Link>
 				<nav
 					className={`${styles.nav} ${isNavOpen ? styles.navOpen : ""}`}
@@ -71,6 +90,7 @@ function Header() {
 					</a>
 				</nav>
 				<div className={styles.headerActions}>
+				<PaletteButton />
 					<div
 						className={styles.langSwitch}
 						role="group"
@@ -128,7 +148,7 @@ function Footer() {
 		<footer className={styles.footer}>
 			<div className={`${styles.container} ${styles.footerGrid}`}>
 				<div className={styles.footerBrand}>
-					<span className={styles.brandMark}>MER</span>
+					{/* eslint-disable-next-line @next/next/no-img-element */}<img src="/images/mer-logo-gold.svg" alt={t("mer.landing.brandTagline")} width={110} height={48} className={site.brandLogo} />
 					<p>{t("mer.landing.footerAbout")}</p>
 				</div>
 				<nav aria-label={t("mer.landing.footerExplore")}>
@@ -144,10 +164,46 @@ function Footer() {
 				<nav aria-label={t("mer.landing.footerSolutions")}>
 					<h3>{t("mer.landing.footerSolutions")}</h3>
 					<ul>
-						{CATEGORIES.map((category) => (
+						{CATEGORIES.slice(0, 10).map((category) => (
 							<li key={category.slug}>
 								<Link href={`/giai-phap/${category.slug}`}>
 									{pick(category.name)}
+								</Link>
+							</li>
+						))}
+					</ul>
+				</nav>
+				<nav aria-label={t("mer.landing.footerGuides")}>
+					<h3>{t("mer.landing.footerGuides")}</h3>
+					<ul>
+						{GUIDE_CATEGORIES.slice(0, 6).map((category) => (
+							<li key={category.slug}>
+								<Link
+									href={`/huong-dan/danh-muc/${category.slug}`}
+								>
+									{pick(category.name)}
+								</Link>
+							</li>
+						))}
+						<li>
+							<Link href="/tags">
+								{t("mer.landing.navTags")}
+							</Link>
+						</li>
+						<li>
+							<Link href="/da-luu">
+								{t("mer.landing.navSaved")}
+							</Link>
+						</li>
+					</ul>
+				</nav>
+				<nav aria-label={t("mer.landing.footerPolicies")}>
+					<h3>{t("mer.landing.footerPolicies")}</h3>
+					<ul>
+						{POLICIES.map((policy) => (
+							<li key={policy.slug}>
+								<Link href={`/chinh-sach/${policy.slug}`}>
+									{pick(policy.name)}
 								</Link>
 							</li>
 						))}
@@ -189,6 +245,9 @@ export default function SiteShell({ children }: { children: ReactNode }) {
 				<Header />
 				<main>{children}</main>
 				<Footer />
+				<CommandPalette />
+				<BackToTop />
+				<MobileCta />
 			</div>
 		</LanguageProvider>
 	);

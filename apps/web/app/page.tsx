@@ -32,6 +32,7 @@ export const metadata: Metadata = {
         url: seo.openGraph.url,
         type: seo.openGraph.type,
         locale: seo.openGraph.locale,
+        siteName: "MER Platform",
         images: [
             {
                 url: "https://mercms.shop/images/mer-poster-backend.svg",
@@ -40,6 +41,12 @@ export const metadata: Metadata = {
                 alt: landingText.vi["mer.landing.heroPosterAlt"],
             },
         ],
+    },
+    twitter: {
+        card: "summary_large_image",
+        title: seo.title,
+        description: seo.description,
+        images: ["https://mercms.shop/images/mer-poster-backend.svg"],
     },
 };
 

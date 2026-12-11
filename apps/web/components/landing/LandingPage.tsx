@@ -25,6 +25,11 @@ import styles from "./landing.module.css";
 import { useLanguage } from "../site/language";
 import ContactForm, { type ContactPrefill } from "../site/ContactForm";
 import { ARTICLES as SITE_ARTICLES } from "../site/content";
+import { RecentlyViewed } from "../site/explorer";
+import { PROJECTS } from "../site/projects";
+import { LeaderChips, LeaderMessage, ProjectCard } from "../site/ui";
+import siteStyles from "../site/site.module.css";
+import { JsonLd, faqJsonLd } from "../site/jsonld";
 import {
 	articleImage,
 	categoryImage,
@@ -32,6 +37,10 @@ import {
 	galleryImages,
 	heroImage,
 	lookupImage,
+	imageFigmaCode,
+	imageMaintenance,
+	imageQaTesting,
+	imageTeamLeader,
 	processImage,
 } from "../site/images";
 
@@ -471,6 +480,11 @@ const LandingPage = () => {
 							</article>
 						))}
 					</div>
+					<p style={{ marginTop: 28 }}>
+						<Link href="/giai-phap" className={styles.btnBrown}>
+							{t("mer.landing.viewAll")} →
+						</Link>
+					</p>
 				</div>
 			</section>
 
@@ -500,6 +514,56 @@ const LandingPage = () => {
 				</div>
 			</section>
 
+			{/* Why MER: visual-first leader message. */}
+			<section className={`${styles.section} ${styles.sectionTint}`} id="why-mer">
+				<div className={styles.container}>
+					<p className={styles.kickerDark}>{t("mer.landing.whyMerKicker")}</p>
+					<h2 className={styles.h2}>{t("mer.landing.whyMerTitle")}</h2>
+					<p className={styles.lead}>{t("mer.landing.whyMerLead")}</p>
+					<LeaderMessage />
+					<div className={siteStyles.cardGrid}>
+						{[imageTeamLeader, imageFigmaCode, imageQaTesting, imageMaintenance].map(
+							(image) => (
+								<figure key={image.src} className={siteStyles.heroVisual}>
+									<Image
+										src={image.src}
+										alt={t(image.altKey)}
+										width={800}
+										height={600}
+										sizes="(max-width: 640px) 92vw, 380px"
+									/>
+								</figure>
+							),
+						)}
+					</div>
+				</div>
+			</section>
+
+			{/* Delivered projects. */}
+			<section className={styles.section} id="projects">
+				<div className={styles.container}>
+					<p className={styles.kickerDark}>
+						{t("mer.landing.homeProjectsKicker")}
+					</p>
+					<h2 className={styles.h2}>
+						{t("mer.landing.homeProjectsTitle")}
+					</h2>
+					<p className={styles.lead}>
+						{t("mer.landing.homeProjectsLead")}
+					</p>
+					<div className={siteStyles.cardGrid}>
+						{PROJECTS.slice(0, 3).map((project) => (
+							<ProjectCard key={project.slug} project={project} />
+						))}
+					</div>
+					<p>
+						<Link href="/du-an" className={styles.btnBrown}>
+							{t("mer.landing.viewAllProjects")} →
+						</Link>
+					</p>
+				</div>
+			</section>
+
 			{/* Article list: thumb + text rows. */}
 			<section
 				className={`${styles.section} ${styles.sectionTint}`}
@@ -513,7 +577,10 @@ const LandingPage = () => {
 						{t("mer.landing.articlesTitle")}
 					</h2>
 					<div className={styles.articleList}>
-						{SITE_ARTICLES.slice(0, 4).map((article) => (
+						{[...SITE_ARTICLES]
+							.sort((a, b) => b.date.localeCompare(a.date))
+							.slice(0, 4)
+							.map((article) => (
 							<article
 								key={article.slug}
 								className={styles.articleRow}
@@ -546,6 +613,15 @@ const LandingPage = () => {
 					</div>
 				</div>
 			</section>
+
+			<JsonLd
+				data={faqJsonLd(
+					FAQS.map((faq) => ({
+						question: t(faq.q),
+						answer: t(faq.a),
+					})),
+				)}
+			/>
 
 			{/* FAQ accordion. */}
 			<section className={styles.section} id="faqs">
@@ -595,6 +671,8 @@ const LandingPage = () => {
 					</div>
 				</div>
 			</section>
+
+			<RecentlyViewed />
 
 			{/* Contact: form left, photo right. */}
 			<section

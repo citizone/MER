@@ -9,10 +9,9 @@
  * ./products (59 real modules from docs/modules); UI strings from
  * the landing dictionary.
  */
-import React, { useMemo, useState } from "react";
+import React, { useEffect, useMemo, useState } from "react";
 import Image from "next/image";
 import Link from "next/link";
-import { useSearchParams } from "next/navigation";
 import styles from "../landing/landing.module.css";
 import site from "./site.module.css";
 import { matchesSearch, useLanguage } from "./language";
@@ -24,6 +23,7 @@ import {
 } from "./content";
 import {
 	ALL_SITE_IMAGES,
+	articleImage,
 	articleInlineImage,
 	categoryImage,
 	categorySecondaryImage,
@@ -37,11 +37,38 @@ import {
 	productImage,
 } from "./images";
 import { PRODUCTS, type SiteProduct } from "./products";
+import { PROJECTS } from "./projects";
+import {
+	JsonLd,
+	articleJsonLd,
+	itemListJsonLd,
+	softwareJsonLd,
+} from "./jsonld";
+import { tagBySlug, tagsFor } from "./tags";
+import {
+	ActiveFilters,
+	CompareTray,
+	FavoriteButton,
+	LoadMoreBar,
+	ReadingProgress,
+	RecentlyViewed,
+	SearchBox,
+	ShareButtons,
+	TagChips,
+	TagFilterRow,
+	Toc,
+	ViewToggle,
+	useLoadMore,
+	useRecordRecent,
+	useViewMode,
+	type Suggestion,
+} from "./explorer";
 import {
 	ArticleCard,
 	CategoryCard,
 	CtaBand,
 	ExampleCard,
+	LeaderMessage,
 	PageHero,
 	ProductRow,
 	SectionHead,
@@ -61,6 +88,15 @@ const articleCategoryName = (slug: string, language: "vi" | "en") =>
 	ARTICLE_CATEGORIES.find((category) => category.slug === slug)?.name[
 		language
 	] ?? "";
+
+/**
+ * Read a query parameter after mount instead of useSearchParams, so
+ * pages still prerender full static HTML for crawlers (no CSR
+ * bailout emptying /san-pham and /lien-he).
+ */
+function queryParam(name: string): string {
+	return new URLSearchParams(window.location.search).get(name) ?? "";
+}
 
 /* ---------------- About / story ---------------- */
 
@@ -121,6 +157,7 @@ export function AboutView() {
 			</PageHero>
 			<section className={styles.section}>
 				<div className={styles.container}>
+					<LeaderMessage />
 					{rows.map((row) => (
 						<article
 							key={row.title}
@@ -154,7 +191,35 @@ export function AboutView() {
 /* ---------------- Solution categories ---------------- */
 
 export function SolutionsView() {
-	const { t } = useLanguage();
+	const { t, pick, language } = useLanguage();
+	const [query, setQuery] = useState("");
+	const [tag, setTag] = useState("");
+	const [sort, setSort] = useState<"name" | "count">("name");
+	const [view, setView] = useViewMode("giai-phap", "grid");
+	const results = useMemo(() => {
+		const filtered = CATEGORIES.filter((category) => {
+			if (tag && !tagsFor("category", category.slug).includes(tag))
+				return false;
+			return matchesSearch(
+				`${category.name.vi} ${category.name.en} ${category.tagline.vi} ${category.tagline.en} ${category.description.vi}`,
+				query,
+			);
+		});
+		return [...filtered].sort((a, b) =>
+			sort === "count"
+				? productsInCategory(b.slug).length -
+					productsInCategory(a.slug).length
+				: pick(a.name).localeCompare(pick(b.name), language),
+		);
+		// eslint-disable-next-line react-hooks/exhaustive-deps
+	}, [query, tag, sort, language]);
+	const { visible, hasMore, loadMore, shown, total } =
+		useLoadMore(results);
+	const suggestions: Suggestion[] = results.map((category) => ({
+		href: `/giai-phap/${category.slug}`,
+		title: pick(category.name),
+		typeLabel: t("mer.landing.typeCategory"),
+	}));
 	return (
 		<>
 			<PageHero
@@ -169,17 +234,92 @@ export function SolutionsView() {
 			/>
 			<section className={styles.section}>
 				<div className={styles.container}>
-					<div className={site.cardGrid}>
-						{CATEGORIES.map((category) => (
-							<CategoryCard
-								key={category.slug}
-								category={category}
-								productCount={
-									productsInCategory(category.slug).length
+					<div className={site.toolbarRow}>
+						<SearchBox
+							value={query}
+							onChange={setQuery}
+							label={t("mer.landing.searchLabel")}
+							placeholder={t("mer.landing.searchCategories")}
+							suggestions={suggestions}
+						/>
+						<label className={site.searchLabel}>
+							{t("mer.landing.sortLabel")}
+							<select
+								value={sort}
+								onChange={(event) =>
+									setSort(
+										event.target.value as "name" | "count",
+									)
 								}
-							/>
-						))}
+								aria-label={t("mer.landing.sortLabel")}
+								className={site.sortSelect}
+							>
+								<option value="name">
+									{t("mer.landing.sortName")}
+								</option>
+								<option value="count">
+									{t("mer.landing.productsCount", {
+										v0: "",
+									}).trim()}
+								</option>
+							</select>
+						</label>
+						<ViewToggle view={view} onChange={setView} />
 					</div>
+					<TagFilterRow activeTag={tag} onPick={setTag} />
+					<ActiveFilters
+						filters={[
+							...(query
+								? [{ label: query, onClear: () => setQuery("") }]
+								: []),
+							...(tag
+								? [
+										{
+											label: `#${pick(tagBySlug(tag)!.name)}`,
+											onClear: () => setTag(""),
+										},
+									]
+								: []),
+						]}
+						onClearAll={() => {
+							setQuery("");
+							setTag("");
+						}}
+					/>
+					<div className={site.resultLine}>
+						<span role="status">
+							{t("mer.landing.resultsCount", {
+								v0: results.length,
+							})}
+						</span>
+					</div>
+					{results.length === 0 ? (
+						<div className={site.emptyState}>
+							<p>{t("mer.landing.noResults")}</p>
+						</div>
+					) : (
+						<div
+							className={
+								view === "grid" ? site.cardGrid : site.listView
+							}
+						>
+							{visible.map((category) => (
+								<CategoryCard
+									key={category.slug}
+									category={category}
+									productCount={
+										productsInCategory(category.slug).length
+									}
+								/>
+							))}
+						</div>
+					)}
+					<LoadMoreBar
+						shown={shown}
+						total={total}
+						hasMore={hasMore}
+						onLoadMore={loadMore}
+					/>
 				</div>
 			</section>
 			<CtaBand />
@@ -189,13 +329,26 @@ export function SolutionsView() {
 
 export function CategoryDetailView({ slug }: { slug: string }) {
 	const { t, pick, language } = useLanguage();
+	const [view, setView] = useViewMode("danh-muc-module", "list");
 	const category = categoryBySlug(slug);
 	if (!category) return <NotFoundView />;
 	const products = productsInCategory(slug);
 	const examples = EXAMPLES.filter(
 		(example) => example.categorySlug === slug,
 	);
-	const articles = ARTICLES.slice(0, 3);
+	const categoryTags = tagsFor("category", slug);
+	const articles = ARTICLES.filter((article) =>
+		tagsFor("article", article.slug).some((entry) =>
+			categoryTags.includes(entry),
+		),
+	)
+		.concat(ARTICLES)
+		.filter(
+			(article, index, all) =>
+				all.findIndex((item) => item.slug === article.slug) ===
+				index,
+		)
+		.slice(0, 3);
 	return (
 		<>
 			<PageHero
@@ -278,11 +431,20 @@ export function CategoryDetailView({ slug }: { slug: string }) {
 							</Link>
 						}
 					/>
-					<div className={site.productList}>
-						{products.slice(0, 8).map((product) => (
+					<div className={site.toolbarRow}>
+						<TagChips kind="category" slug={category.slug} />
+						<ViewToggle view={view} onChange={setView} />
+					</div>
+					<div
+						className={
+							view === "grid" ? site.cardGrid : site.productList
+						}
+					>
+						{products.slice(0, 12).map((product) => (
 							<ProductRow key={product.slug} product={product} />
 						))}
 					</div>
+					<CompareTray />
 				</div>
 			</section>
 			{examples.length > 0 ? (
@@ -339,13 +501,18 @@ type SortMode = "name" | "routes" | "group";
 
 export function ProductsView() {
 	const { t, pick, language } = useLanguage();
-	const searchParams = useSearchParams();
-	const initialCategory = searchParams.get("danh-muc") ?? "";
 	const [query, setQuery] = useState("");
-	const [categorySlug, setCategorySlug] = useState(
-		categoryBySlug(initialCategory) ? initialCategory : "",
-	);
+	const [categorySlug, setCategorySlug] = useState("");
 	const [sort, setSort] = useState<SortMode>("name");
+	const [tier, setTier] = useState("");
+	const [tag, setTag] = useState("");
+	const [view, setView] = useViewMode("san-pham", "list");
+	useEffect(() => {
+		const category = queryParam("danh-muc");
+		if (categoryBySlug(category)) setCategorySlug(category);
+		setQuery(queryParam("q"));
+		setTag(queryParam("tag"));
+	}, []);
 
 	const results = useMemo(() => {
 		const filtered = PRODUCTS.filter((product) => {
@@ -354,9 +521,11 @@ export function ProductsView() {
 				!product.categories.includes(
 					categorySlug as SiteProduct["categories"][number],
 				)
-			) {
+			)
 				return false;
-			}
+			if (tier && product.tier !== tier) return false;
+			if (tag && !tagsFor("product", product.slug).includes(tag))
+				return false;
 			const haystack = [
 				product.nameVi,
 				product.nameEn,
@@ -388,12 +557,27 @@ export function ProductsView() {
 			);
 		}
 		return sorted;
-	}, [query, categorySlug, sort, language]);
+	}, [query, categorySlug, sort, tier, tag, language]);
+	const { visible, hasMore, loadMore, shown, total } =
+		useLoadMore(results);
+	const suggestions: Suggestion[] = results.map((product) => ({
+		href: `/san-pham/${product.slug}`,
+		title: productName(product, language),
+		typeLabel: t("mer.landing.typeModule"),
+	}));
 
 	const syncCategory = (slug: string) => {
 		setCategorySlug(slug);
-		const url = slug ? `/san-pham?danh-muc=${slug}` : "/san-pham";
-		window.history.replaceState(null, "", url);
+		const url = new URL(window.location.href);
+		if (slug) url.searchParams.set("danh-muc", slug);
+		else url.searchParams.delete("danh-muc");
+		window.history.replaceState(null, "", url.toString());
+	};
+	const clearAll = () => {
+		setQuery("");
+		setTier("");
+		setTag("");
+		syncCategory("");
 	};
 
 	return (
@@ -410,20 +594,15 @@ export function ProductsView() {
 			/>
 			<section className={styles.section}>
 				<div className={styles.container}>
-					<div className={site.toolbar}>
-						<label>
-							{t("mer.landing.searchLabel")}
-							<input
-								type="search"
-								value={query}
-								onChange={(event) =>
-									setQuery(event.target.value)
-								}
-								placeholder={t("mer.landing.searchProducts")}
-								aria-label={t("mer.landing.searchLabel")}
-							/>
-						</label>
-						<label>
+					<div className={site.toolbarRow}>
+						<SearchBox
+							value={query}
+							onChange={setQuery}
+							label={t("mer.landing.searchLabel")}
+							placeholder={t("mer.landing.searchProducts")}
+							suggestions={suggestions}
+						/>
+						<label className={site.searchLabel}>
 							{t("mer.landing.filterCategory")}
 							<select
 								value={categorySlug}
@@ -431,6 +610,7 @@ export function ProductsView() {
 									syncCategory(event.target.value)
 								}
 								aria-label={t("mer.landing.filterCategory")}
+								className={site.sortSelect}
 							>
 								<option value="">
 									{t("mer.landing.filterAll")}
@@ -450,7 +630,31 @@ export function ProductsView() {
 								))}
 							</select>
 						</label>
-						<label>
+						<label className={site.searchLabel}>
+							{t("mer.landing.filterTier")}
+							<select
+								value={tier}
+								onChange={(event) =>
+									setTier(event.target.value)
+								}
+								aria-label={t("mer.landing.filterTier")}
+								className={site.sortSelect}
+							>
+								<option value="">
+									{t("mer.landing.tierAll")}
+								</option>
+								<option value="core">
+									{t("mer.landing.tierCore")}
+								</option>
+								<option value="extended">
+									{t("mer.landing.tierExtended")}
+								</option>
+								<option value="industry">
+									{t("mer.landing.tierIndustry")}
+								</option>
+							</select>
+						</label>
+						<label className={site.searchLabel}>
 							{t("mer.landing.sortLabel")}
 							<select
 								value={sort}
@@ -458,6 +662,7 @@ export function ProductsView() {
 									setSort(event.target.value as SortMode)
 								}
 								aria-label={t("mer.landing.sortLabel")}
+								className={site.sortSelect}
 							>
 								<option value="name">
 									{t("mer.landing.sortName")}
@@ -470,6 +675,7 @@ export function ProductsView() {
 								</option>
 							</select>
 						</label>
+						<ViewToggle view={view} onChange={setView} />
 					</div>
 					<ul className={site.chipRow}>
 						<li>
@@ -496,39 +702,90 @@ export function ProductsView() {
 							</li>
 						))}
 					</ul>
+					<TagFilterRow activeTag={tag} onPick={setTag} />
+					<ActiveFilters
+						filters={[
+							...(query
+								? [{ label: query, onClear: () => setQuery("") }]
+								: []),
+							...(categorySlug
+								? [
+										{
+											label: pick(
+												categoryBySlug(categorySlug)!
+													.name,
+											),
+											onClear: () => syncCategory(""),
+										},
+									]
+								: []),
+							...(tier
+								? [
+										{
+											label: t(
+												tier === "core"
+													? "mer.landing.tierCore"
+													: tier === "industry"
+														? "mer.landing.tierIndustry"
+														: "mer.landing.tierExtended",
+											),
+											onClear: () => setTier(""),
+										},
+									]
+								: []),
+							...(tag
+								? [
+										{
+											label: `#${pick(tagBySlug(tag)!.name)}`,
+											onClear: () => setTag(""),
+										},
+									]
+								: []),
+						]}
+						onClearAll={clearAll}
+					/>
 					<div className={site.resultLine}>
 						<span role="status">
 							{t("mer.landing.resultsCount", {
 								v0: results.length,
 							})}
 						</span>
-						{query || categorySlug ? (
-							<button
-								type="button"
-								className={site.clearBtn}
-								onClick={() => {
-									setQuery("");
-									syncCategory("");
-								}}
-							>
-								{t("mer.landing.clearFilters")}
-							</button>
-						) : null}
 					</div>
 					{results.length === 0 ? (
 						<div className={site.emptyState}>
 							<p>{t("mer.landing.noResults")}</p>
+							<button
+								type="button"
+								className={styles.btnGold}
+								onClick={clearAll}
+							>
+								{t("mer.landing.clearAllFilters")}
+							</button>
 						</div>
 					) : (
-						<div className={site.productList}>
-							{results.map((product) => (
+						<div
+							className={
+								view === "grid"
+									? site.cardGrid
+									: site.productList
+							}
+						>
+							{visible.map((product) => (
 								<ProductRow
 									key={product.slug}
 									product={product}
+									query={query}
 								/>
 							))}
 						</div>
 					)}
+					<LoadMoreBar
+						shown={shown}
+						total={total}
+						hasMore={hasMore}
+						onLoadMore={loadMore}
+					/>
+					<CompareTray />
 				</div>
 			</section>
 			<CtaBand />
@@ -539,6 +796,13 @@ export function ProductsView() {
 export function ProductDetailView({ slug }: { slug: string }) {
 	const { t, pick, language } = useLanguage();
 	const product = PRODUCTS.find((item) => item.slug === slug);
+	useRecordRecent({
+		kind: "product",
+		slug,
+		href: `/san-pham/${slug}`,
+		titleVi: product?.nameVi ?? slug,
+		titleEn: product?.nameEn ?? slug,
+	});
 	if (!product) return <NotFoundView />;
 	const name = productName(product, language);
 	const related = PRODUCTS.filter(
@@ -561,6 +825,13 @@ export function ProductDetailView({ slug }: { slug: string }) {
 		.slice(0, 3);
 	return (
 		<>
+			<JsonLd
+				data={softwareJsonLd({
+					name: product.nameVi,
+					description: product.descVi,
+					path: `/san-pham/${product.slug}`,
+				})}
+			/>
 			<PageHero
 				kicker={language === "vi" ? product.groupVi : product.groupEn}
 				title={name}
@@ -582,7 +853,23 @@ export function ProductDetailView({ slug }: { slug: string }) {
 					>
 						{t("mer.landing.talkAboutProduct")}
 					</Link>
+					<Link
+						href={`/bai-viet/module/${product.slug}`}
+						className={styles.btnBrown}
+					>
+						{t("mer.landing.articleAboutModule")}
+					</Link>
+					<FavoriteButton
+						item={{
+							kind: "product",
+							slug: product.slug,
+							href: `/san-pham/${product.slug}`,
+							titleVi: product.nameVi,
+							titleEn: product.nameEn,
+						}}
+					/>
 				</div>
+				<TagChips kind="product" slug={product.slug} />
 			</PageHero>
 			<section className={styles.section}>
 				<div className={`${styles.container} ${site.detailGrid}`}>
@@ -695,7 +982,31 @@ export function ProductDetailView({ slug }: { slug: string }) {
 /* ---------------- Examples ---------------- */
 
 export function ExamplesView() {
-	const { t } = useLanguage();
+	const { t, pick, language } = useLanguage();
+	const [query, setQuery] = useState("");
+	const [tag, setTag] = useState("");
+	const [categorySlug, setCategorySlug] = useState("");
+	const [view, setView] = useViewMode("vi-du", "grid");
+	const results = useMemo(() => {
+		return EXAMPLES.filter((example) => {
+			if (categorySlug && example.categorySlug !== categorySlug)
+				return false;
+			if (
+				tag &&
+				!tagsFor("example", example.slug, example.categorySlug).includes(tag)
+			)
+				return false;
+			return matchesSearch(
+				`${example.name.vi} ${example.name.en} ${example.summary.vi} ${example.summary.en}`,
+				query,
+			);
+		}).sort((a, b) =>
+			pick(a.name).localeCompare(pick(b.name), language),
+		);
+		// eslint-disable-next-line react-hooks/exhaustive-deps
+	}, [query, tag, categorySlug, language]);
+	const { visible, hasMore, loadMore, shown, total } =
+		useLoadMore(results);
 	return (
 		<>
 			<PageHero
@@ -713,11 +1024,95 @@ export function ExamplesView() {
 					<p className={styles.lead}>
 						{t("mer.landing.blueprintNote")}
 					</p>
-					<div className={site.cardGrid}>
-						{EXAMPLES.map((example) => (
-							<ExampleCard key={example.slug} example={example} />
-						))}
+					<div className={site.toolbarRow}>
+						<SearchBox
+							value={query}
+							onChange={setQuery}
+							label={t("mer.landing.searchLabel")}
+							placeholder={t("mer.landing.searchExamples")}
+							suggestions={results.map((example) => ({
+								href: `/vi-du/${example.slug}`,
+								title: pick(example.name),
+								typeLabel: t("mer.landing.typeExample"),
+							}))}
+						/>
+						<label className={site.searchLabel}>
+							{t("mer.landing.filterCategory")}
+							<select
+								value={categorySlug}
+								onChange={(event) =>
+									setCategorySlug(event.target.value)
+								}
+								aria-label={t("mer.landing.filterCategory")}
+								className={site.sortSelect}
+							>
+								<option value="">
+									{t("mer.landing.filterAll")}
+								</option>
+								{CATEGORIES.map((category) => (
+									<option
+										key={category.slug}
+										value={category.slug}
+									>
+										{pick(category.name)}
+									</option>
+								))}
+							</select>
+						</label>
+						<ViewToggle view={view} onChange={setView} />
 					</div>
+					<TagFilterRow activeTag={tag} onPick={setTag} />
+					<ActiveFilters
+						filters={[
+							...(query
+								? [{ label: query, onClear: () => setQuery("") }]
+								: []),
+							...(tag
+								? [
+										{
+											label: `#${pick(tagBySlug(tag)!.name)}`,
+											onClear: () => setTag(""),
+										},
+									]
+								: []),
+						]}
+						onClearAll={() => {
+							setQuery("");
+							setTag("");
+							setCategorySlug("");
+						}}
+					/>
+					<div className={site.resultLine}>
+						<span role="status">
+							{t("mer.landing.resultsCount", {
+								v0: results.length,
+							})}
+						</span>
+					</div>
+					{results.length === 0 ? (
+						<div className={site.emptyState}>
+							<p>{t("mer.landing.noResults")}</p>
+						</div>
+					) : (
+						<div
+							className={
+								view === "grid" ? site.cardGrid : site.listView
+							}
+						>
+							{visible.map((example) => (
+								<ExampleCard
+									key={example.slug}
+									example={example}
+								/>
+							))}
+						</div>
+					)}
+					<LoadMoreBar
+						shown={shown}
+						total={total}
+						hasMore={hasMore}
+						onLoadMore={loadMore}
+					/>
 				</div>
 			</section>
 			<CtaBand />
@@ -728,6 +1123,13 @@ export function ExamplesView() {
 export function ExampleDetailView({ slug }: { slug: string }) {
 	const { t, pick, language } = useLanguage();
 	const example = EXAMPLES.find((item) => item.slug === slug);
+	useRecordRecent({
+		kind: "example",
+		slug,
+		href: `/vi-du/${slug}`,
+		titleVi: example?.name.vi ?? slug,
+		titleEn: example?.name.en ?? slug,
+	});
 	if (!example) return <NotFoundView />;
 	const category = categoryBySlug(example.categorySlug);
 	const modules = example.modules
@@ -853,11 +1255,18 @@ export function ExampleDetailView({ slug }: { slug: string }) {
 export function ArticlesView({ categorySlug }: { categorySlug?: string }) {
 	const { t, pick, language } = useLanguage();
 	const [query, setQuery] = useState("");
+	const [tag, setTag] = useState("");
+	const [sort, setSort] = useState<"newest" | "oldest" | "name">(
+		"newest",
+	);
+	const [view, setView] = useViewMode("bai-viet", "grid");
 	const activeCategory = categorySlug
 		? ARTICLE_CATEGORIES.find((category) => category.slug === categorySlug)
 		: undefined;
 	const articles = ARTICLES.filter((article) => {
 		if (categorySlug && article.categorySlug !== categorySlug) return false;
+		if (tag && !tagsFor("article", article.slug).includes(tag))
+			return false;
 		const haystack = [
 			article.title.vi,
 			article.title.en,
@@ -865,7 +1274,20 @@ export function ArticlesView({ categorySlug }: { categorySlug?: string }) {
 			article.excerpt.en,
 		].join(" ");
 		return matchesSearch(haystack, query);
-	}).sort((a, b) => b.date.localeCompare(a.date));
+	}).sort((a, b) =>
+		sort === "oldest"
+			? a.date.localeCompare(b.date)
+			: sort === "name"
+				? pick(a.title).localeCompare(pick(b.title), language)
+				: b.date.localeCompare(a.date),
+	);
+	const {
+		visible: visibleArticles,
+		hasMore: articlesHasMore,
+		loadMore: loadMoreArticles,
+		shown: articlesShown,
+		total: articlesTotal,
+	} = useLoadMore(articles);
 	return (
 		<>
 			<PageHero
@@ -911,6 +1333,11 @@ export function ArticlesView({ categorySlug }: { categorySlug?: string }) {
 								{t("mer.landing.allArticles")}
 							</Link>
 						</li>
+						<li>
+							<Link href="/bai-viet/module" className={site.chip}>
+								{t("mer.landing.moduleArticlesKicker")} (59)
+							</Link>
+						</li>
 						{ARTICLE_CATEGORIES.map((category) => (
 							<li key={category.slug}>
 								<Link
@@ -922,27 +1349,77 @@ export function ArticlesView({ categorySlug }: { categorySlug?: string }) {
 							</li>
 						))}
 					</ul>
-					<div className={site.toolbar}>
-						<label>
-							{t("mer.landing.searchLabel")}
-							<input
-								type="search"
-								value={query}
+					<div className={site.toolbarRow}>
+						<SearchBox
+							value={query}
+							onChange={setQuery}
+							label={t("mer.landing.searchLabel")}
+							placeholder={t("mer.landing.searchArticles")}
+							suggestions={articles.map((article) => ({
+								href: `/bai-viet/${article.slug}`,
+								title: pick(article.title),
+								typeLabel: t("mer.landing.typeArticle"),
+							}))}
+						/>
+						<label className={site.searchLabel}>
+							{t("mer.landing.sortLabel")}
+							<select
+								value={sort}
 								onChange={(event) =>
-									setQuery(event.target.value)
+									setSort(
+										event.target.value as
+											| "newest"
+											| "oldest"
+											| "name",
+									)
 								}
-								placeholder={t("mer.landing.searchArticles")}
-								aria-label={t("mer.landing.searchLabel")}
-							/>
+								aria-label={t("mer.landing.sortLabel")}
+								className={site.sortSelect}
+							>
+								<option value="newest">
+									{t("mer.landing.sortNewest")}
+								</option>
+								<option value="oldest">
+									{t("mer.landing.sortOldest")}
+								</option>
+								<option value="name">
+									{t("mer.landing.sortName")}
+								</option>
+							</select>
 						</label>
+						<ViewToggle view={view} onChange={setView} />
 					</div>
+					<TagFilterRow activeTag={tag} onPick={setTag} />
+					<ActiveFilters
+						filters={[
+							...(query
+								? [{ label: query, onClear: () => setQuery("") }]
+								: []),
+							...(tag
+								? [
+										{
+											label: `#${pick(tagBySlug(tag)!.name)}`,
+											onClear: () => setTag(""),
+										},
+									]
+								: []),
+						]}
+						onClearAll={() => {
+							setQuery("");
+							setTag("");
+						}}
+					/>
 					{articles.length === 0 ? (
 						<div className={site.emptyState}>
 							<p>{t("mer.landing.noResults")}</p>
 						</div>
 					) : (
-						<div className={site.cardGrid}>
-							{articles.map((article) => (
+						<div
+							className={
+								view === "grid" ? site.cardGrid : site.listView
+							}
+						>
+							{visibleArticles.map((article) => (
 								<ArticleCard
 									key={article.slug}
 									article={article}
@@ -954,6 +1431,12 @@ export function ArticlesView({ categorySlug }: { categorySlug?: string }) {
 							))}
 						</div>
 					)}
+					<LoadMoreBar
+						shown={articlesShown}
+						total={articlesTotal}
+						hasMore={articlesHasMore}
+						onLoadMore={loadMoreArticles}
+					/>
 				</div>
 			</section>
 			<CtaBand />
@@ -964,7 +1447,21 @@ export function ArticlesView({ categorySlug }: { categorySlug?: string }) {
 export function ArticleDetailView({ slug }: { slug: string }) {
 	const { t, pick, language } = useLanguage();
 	const article = ARTICLES.find((item) => item.slug === slug);
+	useRecordRecent({
+		kind: "article",
+		slug,
+		href: `/bai-viet/${slug}`,
+		titleVi: article?.title.vi ?? slug,
+		titleEn: article?.title.en ?? slug,
+	});
 	if (!article) return <NotFoundView />;
+	const tocItems = article.blocks
+		.map((block, index) =>
+			block.type === "heading"
+				? { id: `muc-${index}`, label: pick(block.text) }
+				: null,
+		)
+		.filter(Boolean) as { id: string; label: string }[];
 	const related = ARTICLES.filter(
 		(item) =>
 			item.slug !== article.slug &&
@@ -985,6 +1482,16 @@ export function ArticleDetailView({ slug }: { slug: string }) {
 	).format(new Date(`${article.date}T00:00:00`));
 	return (
 		<>
+			<JsonLd
+				data={articleJsonLd({
+					headline: article.title.vi,
+					description: article.excerpt.vi,
+					path: `/bai-viet/${article.slug}`,
+					datePublished: article.date,
+					image: lookupImage(articleImage, article.slug).src,
+				})}
+			/>
+			<ReadingProgress />
 			<PageHero
 				kicker={articleCategoryName(article.categorySlug, language)}
 				title={pick(article.title)}
@@ -1026,10 +1533,10 @@ export function ArticleDetailView({ slug }: { slug: string }) {
 							sizes="(max-width: 900px) 92vw, 1180px"
 						/>
 					</div>
-					<article
-						className={site.prose}
-						style={{ maxWidth: "76ch", marginInline: "auto" }}
-					>
+					<div className={site.articleLayout}>
+						<Toc items={tocItems} />
+						<article className={site.prose}>
+							<TagChips kind="article" slug={article.slug} />
 						{article.blocks.map((block, index) => {
 							if (block.type === "heading") {
 								return (
@@ -1062,12 +1569,14 @@ export function ArticleDetailView({ slug }: { slug: string }) {
 								</React.Fragment>
 							);
 						})}
-						<p>
-							<Link href="/bai-viet">
-								← {t("mer.landing.backToArticles")}
-							</Link>
-						</p>
-					</article>
+							<ShareButtons title={pick(article.title)} />
+							<p>
+								<Link href="/bai-viet">
+									← {t("mer.landing.backToArticles")}
+								</Link>
+							</p>
+						</article>
+					</div>
 				</div>
 			</section>
 			<section className={`${styles.section} ${styles.sectionTint}`}>
@@ -1095,6 +1604,7 @@ export function ArticleDetailView({ slug }: { slug: string }) {
 					</div>
 				</div>
 			</section>
+			<RecentlyViewed excludeSlug={slug} />
 			<CtaBand />
 		</>
 	);
@@ -1104,11 +1614,20 @@ export function ArticleDetailView({ slug }: { slug: string }) {
 
 export function ContactView() {
 	const { t, pick, language } = useLanguage();
-	const searchParams = useSearchParams();
+	const [params, setParams] = useState<Record<string, string>>({});
+	useEffect(() => {
+		setParams({
+			product: queryParam("san-pham"),
+			example: queryParam("vi-du"),
+			category: queryParam("danh-muc"),
+			project: queryParam("du-an"),
+		});
+	}, []);
 	const prefill = useMemo<ContactPrefill>(() => {
-		const productSlug = searchParams.get("san-pham");
-		const exampleSlug = searchParams.get("vi-du");
-		const categorySlug = searchParams.get("danh-muc");
+		const productSlug = params.product;
+		const exampleSlug = params.example;
+		const categorySlug = params.category;
+		const projectSlug = params.project;
 		const product = PRODUCTS.find((item) => item.slug === productSlug);
 		if (product) {
 			const name = productName(product, language);
@@ -1136,6 +1655,19 @@ export function ContactView() {
 				focusName: true,
 			};
 		}
+		const project = PROJECTS.find((item) => item.slug === projectSlug);
+		if (project) {
+			return {
+				typeSlug: project.industrySlug,
+				subject: t("mer.landing.prefillProjectSubject", {
+					v0: pick(project.name),
+				}),
+				message: t("mer.landing.prefillProjectMessage", {
+					v0: pick(project.name),
+				}),
+				focusName: true,
+			};
+		}
 		const category = categoryBySlug(categorySlug ?? "");
 		if (category) {
 			return {
@@ -1154,7 +1686,7 @@ export function ContactView() {
 		// language is intentionally not a dependency so switching
 		// language does not wipe what the visitor typed.
 		// eslint-disable-next-line react-hooks/exhaustive-deps
-	}, [searchParams]);
+	}, [params]);
 	return (
 		<>
 			<PageHero

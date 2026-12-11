@@ -18,7 +18,17 @@ export type ProductCategorySlug =
 	| "dang-tin-rao-vat"
 	| "my-pham-lam-dep"
 	| "fnb-dich-vu"
-	| "nen-tang-tuy-bien";
+	| "nen-tang-tuy-bien"
+	| "thoi-trang"
+	| "tap-hoa-sieu-thi-mini"
+	| "nha-thuoc"
+	| "dien-thoai-dien-may"
+	| "vat-lieu-xay-dung"
+	| "noi-that-gia-dung"
+	| "salon-spa"
+	| "gara-o-to-xe-may"
+	| "me-va-be"
+	| "sach-van-phong-pham";
 
 export interface SiteProduct {
 	slug: string;
@@ -58,7 +68,7 @@ export const PRODUCTS: SiteProduct[] = [
 		groupEn: "Group C — Finance & accounting",
 		tier: "core",
 		routes: 11,
-		categories: ["ban-le-erp"],
+		categories: ["ban-le-erp", "thoi-trang", "tap-hoa-sieu-thi-mini", "nha-thuoc", "dien-thoai-dien-may", "vat-lieu-xay-dung", "noi-that-gia-dung", "salon-spa", "gara-o-to-xe-may", "me-va-be", "sach-van-phong-pham"],
 	},
 	{
 		slug: "advanced-warehouse",
@@ -82,7 +92,7 @@ export const PRODUCTS: SiteProduct[] = [
 		groupEn: "Group E — Products, inventory & supply chain",
 		tier: "extended",
 		routes: 27,
-		categories: ["ban-le-erp", "thuong-mai-dien-tu"],
+		categories: ["ban-le-erp", "thuong-mai-dien-tu", "tap-hoa-sieu-thi-mini", "nha-thuoc", "vat-lieu-xay-dung", "gara-o-to-xe-may"],
 	},
 	{
 		slug: "ai-copilot",
@@ -154,7 +164,7 @@ export const PRODUCTS: SiteProduct[] = [
 		groupEn: "Group F — Internal operations & management",
 		tier: "extended",
 		routes: 23,
-		categories: ["ban-le-erp"],
+		categories: ["ban-le-erp", "gara-o-to-xe-may"],
 	},
 	{
 		slug: "audit-activity",
@@ -178,7 +188,7 @@ export const PRODUCTS: SiteProduct[] = [
 		groupEn: "Group G — System platform & growth",
 		tier: "core",
 		routes: 8,
-		categories: ["ban-le-erp", "nen-tang-tuy-bien"],
+		categories: ["ban-le-erp", "nen-tang-tuy-bien", "nha-thuoc"],
 	},
 	{
 		slug: "automation-api",
@@ -226,7 +236,7 @@ export const PRODUCTS: SiteProduct[] = [
 		groupEn: "Group D — Sales & customers",
 		tier: "core",
 		routes: 21,
-		categories: ["ban-le-erp", "thuong-mai-dien-tu"],
+		categories: ["ban-le-erp", "thuong-mai-dien-tu", "dien-thoai-dien-may", "vat-lieu-xay-dung", "sach-van-phong-pham"],
 	},
 	{
 		slug: "bank-qr-payments",
@@ -250,7 +260,7 @@ export const PRODUCTS: SiteProduct[] = [
 		groupEn: "Group C — Finance & accounting",
 		tier: "extended",
 		routes: 15,
-		categories: ["thuong-mai-dien-tu", "ban-le-erp"],
+		categories: ["thuong-mai-dien-tu", "ban-le-erp", "thoi-trang", "tap-hoa-sieu-thi-mini", "nha-thuoc", "dien-thoai-dien-may", "vat-lieu-xay-dung", "noi-that-gia-dung", "salon-spa", "gara-o-to-xe-may", "me-va-be", "sach-van-phong-pham"],
 	},
 	{
 		slug: "bi-budgeting",
@@ -274,7 +284,7 @@ export const PRODUCTS: SiteProduct[] = [
 		groupEn: "Group F — Internal operations & management",
 		tier: "extended",
 		routes: 25,
-		categories: ["ban-le-erp"],
+		categories: ["ban-le-erp", "tap-hoa-sieu-thi-mini"],
 	},
 	{
 		slug: "catalog-inventory",
@@ -298,7 +308,7 @@ export const PRODUCTS: SiteProduct[] = [
 		groupEn: "Group E — Products, inventory & supply chain",
 		tier: "core",
 		routes: 37,
-		categories: ["ban-le-erp", "thuong-mai-dien-tu", "my-pham-lam-dep"],
+		categories: ["ban-le-erp", "thuong-mai-dien-tu", "my-pham-lam-dep", "thoi-trang", "tap-hoa-sieu-thi-mini", "nha-thuoc", "dien-thoai-dien-may", "vat-lieu-xay-dung", "noi-that-gia-dung", "salon-spa", "gara-o-to-xe-may", "me-va-be", "sach-van-phong-pham"],
 	},
 	{
 		slug: "catalog",
@@ -322,7 +332,7 @@ export const PRODUCTS: SiteProduct[] = [
 		groupEn: "Group E — Products, inventory & supply chain",
 		tier: "core",
 		routes: 17,
-		categories: ["ban-le-erp", "thuong-mai-dien-tu", "my-pham-lam-dep"],
+		categories: ["ban-le-erp", "thuong-mai-dien-tu", "my-pham-lam-dep", "thoi-trang", "tap-hoa-sieu-thi-mini", "nha-thuoc", "dien-thoai-dien-may", "noi-that-gia-dung", "salon-spa", "me-va-be", "sach-van-phong-pham"],
 	},
 	{
 		slug: "classifieds",
@@ -370,7 +380,7 @@ export const PRODUCTS: SiteProduct[] = [
 		groupEn: "Group H — MER Platform & websites",
 		tier: "core",
 		routes: 8,
-		categories: ["tin-tuc-noi-dung", "nen-tang-tuy-bien", "bat-dong-san"],
+		categories: ["tin-tuc-noi-dung", "nen-tang-tuy-bien", "bat-dong-san", "sach-van-phong-pham"],
 	},
 	{
 		slug: "customer-crm",
@@ -394,7 +404,7 @@ export const PRODUCTS: SiteProduct[] = [
 		groupEn: "Group D — Sales & customers",
 		tier: "core",
 		routes: 32,
-		categories: ["ban-le-erp", "my-pham-lam-dep", "fnb-dich-vu"],
+		categories: ["ban-le-erp", "my-pham-lam-dep", "fnb-dich-vu", "thoi-trang", "tap-hoa-sieu-thi-mini", "nha-thuoc", "dien-thoai-dien-may", "vat-lieu-xay-dung", "noi-that-gia-dung", "salon-spa", "gara-o-to-xe-may", "me-va-be", "sach-van-phong-pham"],
 	},
 	{
 		slug: "customer-self-service",
@@ -418,7 +428,7 @@ export const PRODUCTS: SiteProduct[] = [
 		groupEn: "Group D — Sales & customers",
 		tier: "extended",
 		routes: 20,
-		categories: ["thuong-mai-dien-tu", "ban-le-erp", "my-pham-lam-dep"],
+		categories: ["thuong-mai-dien-tu", "ban-le-erp", "my-pham-lam-dep", "nha-thuoc", "dien-thoai-dien-may", "salon-spa", "gara-o-to-xe-may", "me-va-be"],
 	},
 	{
 		slug: "customization-engine",
@@ -466,7 +476,7 @@ export const PRODUCTS: SiteProduct[] = [
 		groupEn: "Group D — Sales & customers",
 		tier: "extended",
 		routes: 26,
-		categories: ["thuong-mai-dien-tu", "ban-le-erp"],
+		categories: ["thuong-mai-dien-tu", "ban-le-erp", "thoi-trang", "tap-hoa-sieu-thi-mini", "dien-thoai-dien-may", "vat-lieu-xay-dung", "noi-that-gia-dung", "me-va-be", "sach-van-phong-pham"],
 	},
 	{
 		slug: "documents-approvals",
@@ -490,7 +500,7 @@ export const PRODUCTS: SiteProduct[] = [
 		groupEn: "Group F — Internal operations & management",
 		tier: "core",
 		routes: 19,
-		categories: ["ban-le-erp"],
+		categories: ["ban-le-erp", "nha-thuoc", "vat-lieu-xay-dung"],
 	},
 	{
 		slug: "executive-workspace",
@@ -562,7 +572,7 @@ export const PRODUCTS: SiteProduct[] = [
 		groupEn: "Group C — Finance & accounting",
 		tier: "core",
 		routes: 37,
-		categories: ["ban-le-erp"],
+		categories: ["ban-le-erp", "thoi-trang", "tap-hoa-sieu-thi-mini", "nha-thuoc", "dien-thoai-dien-may", "vat-lieu-xay-dung", "noi-that-gia-dung", "salon-spa", "gara-o-to-xe-may", "me-va-be", "sach-van-phong-pham"],
 	},
 	{
 		slug: "fnb-kitchen",
@@ -610,7 +620,7 @@ export const PRODUCTS: SiteProduct[] = [
 		groupEn: "Group G — System platform & growth",
 		tier: "extended",
 		routes: 72,
-		categories: ["thuong-mai-dien-tu", "ban-le-erp", "my-pham-lam-dep"],
+		categories: ["thuong-mai-dien-tu", "ban-le-erp", "my-pham-lam-dep", "thoi-trang", "me-va-be"],
 	},
 	{
 		slug: "headless-api",
@@ -634,11 +644,7 @@ export const PRODUCTS: SiteProduct[] = [
 		groupEn: "Group H — MER Platform & websites",
 		tier: "core",
 		routes: 6,
-		categories: [
-			"nen-tang-tuy-bien",
-			"tin-tuc-noi-dung",
-			"dang-tin-rao-vat",
-		],
+		categories: ["nen-tang-tuy-bien", "tin-tuc-noi-dung", "dang-tin-rao-vat"],
 	},
 	{
 		slug: "hrm-payroll",
@@ -662,7 +668,7 @@ export const PRODUCTS: SiteProduct[] = [
 		groupEn: "Group B — Human resources",
 		tier: "core",
 		routes: 49,
-		categories: ["ban-le-erp", "fnb-dich-vu"],
+		categories: ["ban-le-erp", "fnb-dich-vu", "thoi-trang", "tap-hoa-sieu-thi-mini", "nha-thuoc", "dien-thoai-dien-may", "vat-lieu-xay-dung", "noi-that-gia-dung", "salon-spa", "gara-o-to-xe-may", "me-va-be", "sach-van-phong-pham"],
 	},
 	{
 		slug: "industry-packs",
@@ -686,7 +692,7 @@ export const PRODUCTS: SiteProduct[] = [
 		groupEn: "Group G — System platform & growth",
 		tier: "extended",
 		routes: 13,
-		categories: ["ban-le-erp", "fnb-dich-vu"],
+		categories: ["ban-le-erp", "fnb-dich-vu", "thoi-trang", "tap-hoa-sieu-thi-mini", "nha-thuoc", "dien-thoai-dien-may", "vat-lieu-xay-dung", "noi-that-gia-dung", "salon-spa", "gara-o-to-xe-may", "me-va-be", "sach-van-phong-pham"],
 	},
 	{
 		slug: "integrations-invoicing",
@@ -710,7 +716,7 @@ export const PRODUCTS: SiteProduct[] = [
 		groupEn: "Group C — Finance & accounting",
 		tier: "extended",
 		routes: 25,
-		categories: ["ban-le-erp", "thuong-mai-dien-tu"],
+		categories: ["ban-le-erp", "thuong-mai-dien-tu", "thoi-trang", "tap-hoa-sieu-thi-mini", "nha-thuoc", "dien-thoai-dien-may", "vat-lieu-xay-dung", "noi-that-gia-dung", "salon-spa", "gara-o-to-xe-may", "me-va-be", "sach-van-phong-pham"],
 	},
 	{
 		slug: "logistics-fulfilment",
@@ -734,7 +740,7 @@ export const PRODUCTS: SiteProduct[] = [
 		groupEn: "Group E — Products, inventory & supply chain",
 		tier: "extended",
 		routes: 30,
-		categories: ["thuong-mai-dien-tu", "ban-le-erp"],
+		categories: ["thuong-mai-dien-tu", "ban-le-erp", "vat-lieu-xay-dung", "noi-that-gia-dung"],
 	},
 	{
 		slug: "manufacturing-quality",
@@ -782,7 +788,7 @@ export const PRODUCTS: SiteProduct[] = [
 		groupEn: "Group D — Sales & customers",
 		tier: "extended",
 		routes: 34,
-		categories: ["thuong-mai-dien-tu", "ban-le-erp", "my-pham-lam-dep"],
+		categories: ["thuong-mai-dien-tu", "ban-le-erp", "my-pham-lam-dep", "thoi-trang", "tap-hoa-sieu-thi-mini", "salon-spa", "me-va-be"],
 	},
 	{
 		slug: "media-publishing",
@@ -830,7 +836,7 @@ export const PRODUCTS: SiteProduct[] = [
 		groupEn: "Group G — System platform & growth",
 		tier: "extended",
 		routes: 15,
-		categories: ["ban-le-erp"],
+		categories: ["ban-le-erp", "vat-lieu-xay-dung"],
 	},
 	{
 		slug: "notifications",
@@ -854,7 +860,7 @@ export const PRODUCTS: SiteProduct[] = [
 		groupEn: "Group G — System platform & growth",
 		tier: "core",
 		routes: 11,
-		categories: ["ban-le-erp", "nen-tang-tuy-bien", "tin-tuc-noi-dung"],
+		categories: ["ban-le-erp", "nen-tang-tuy-bien", "tin-tuc-noi-dung", "thoi-trang", "tap-hoa-sieu-thi-mini", "nha-thuoc", "dien-thoai-dien-may", "vat-lieu-xay-dung", "noi-that-gia-dung", "salon-spa", "gara-o-to-xe-may", "me-va-be", "sach-van-phong-pham"],
 	},
 	{
 		slug: "omnichannel",
@@ -878,7 +884,7 @@ export const PRODUCTS: SiteProduct[] = [
 		groupEn: "Group D — Sales & customers",
 		tier: "extended",
 		routes: 22,
-		categories: ["thuong-mai-dien-tu", "ban-le-erp", "my-pham-lam-dep"],
+		categories: ["thuong-mai-dien-tu", "ban-le-erp", "my-pham-lam-dep", "thoi-trang", "tap-hoa-sieu-thi-mini", "dien-thoai-dien-may", "noi-that-gia-dung", "me-va-be", "sach-van-phong-pham"],
 	},
 	{
 		slug: "payment-gateways",
@@ -902,7 +908,7 @@ export const PRODUCTS: SiteProduct[] = [
 		groupEn: "Group C — Finance & accounting",
 		tier: "extended",
 		routes: 26,
-		categories: ["thuong-mai-dien-tu", "ban-le-erp", "fnb-dich-vu"],
+		categories: ["thuong-mai-dien-tu", "ban-le-erp", "fnb-dich-vu", "thoi-trang", "tap-hoa-sieu-thi-mini", "nha-thuoc", "dien-thoai-dien-may", "vat-lieu-xay-dung", "noi-that-gia-dung", "salon-spa", "gara-o-to-xe-may", "me-va-be", "sach-van-phong-pham"],
 	},
 	{
 		slug: "performance",
@@ -974,7 +980,7 @@ export const PRODUCTS: SiteProduct[] = [
 		groupEn: "Group H — MER Platform & websites",
 		tier: "core",
 		routes: 19,
-		categories: ["nen-tang-tuy-bien"],
+		categories: ["nen-tang-tuy-bien", "thoi-trang", "tap-hoa-sieu-thi-mini", "nha-thuoc", "dien-thoai-dien-may", "vat-lieu-xay-dung", "noi-that-gia-dung", "salon-spa", "gara-o-to-xe-may", "me-va-be", "sach-van-phong-pham"],
 	},
 	{
 		slug: "platform-seo",
@@ -1022,7 +1028,7 @@ export const PRODUCTS: SiteProduct[] = [
 		groupEn: "Group D — Sales & customers",
 		tier: "core",
 		routes: 22,
-		categories: ["ban-le-erp", "fnb-dich-vu", "my-pham-lam-dep"],
+		categories: ["ban-le-erp", "fnb-dich-vu", "my-pham-lam-dep", "thoi-trang", "tap-hoa-sieu-thi-mini", "nha-thuoc", "dien-thoai-dien-may", "vat-lieu-xay-dung", "noi-that-gia-dung", "salon-spa", "gara-o-to-xe-may", "me-va-be", "sach-van-phong-pham"],
 	},
 	{
 		slug: "product-pim",
@@ -1046,7 +1052,7 @@ export const PRODUCTS: SiteProduct[] = [
 		groupEn: "Group E — Products, inventory & supply chain",
 		tier: "core",
 		routes: 41,
-		categories: ["thuong-mai-dien-tu", "ban-le-erp", "my-pham-lam-dep"],
+		categories: ["thuong-mai-dien-tu", "ban-le-erp", "my-pham-lam-dep", "thoi-trang", "nha-thuoc", "dien-thoai-dien-may", "noi-that-gia-dung", "me-va-be", "sach-van-phong-pham"],
 	},
 	{
 		slug: "product-seo",
@@ -1070,11 +1076,7 @@ export const PRODUCTS: SiteProduct[] = [
 		groupEn: "Group E — Products, inventory & supply chain",
 		tier: "extended",
 		routes: 26,
-		categories: [
-			"thuong-mai-dien-tu",
-			"nen-tang-tuy-bien",
-			"tin-tuc-noi-dung",
-		],
+		categories: ["thuong-mai-dien-tu", "nen-tang-tuy-bien", "tin-tuc-noi-dung", "thoi-trang"],
 	},
 	{
 		slug: "projects-tasks",
@@ -1098,7 +1100,7 @@ export const PRODUCTS: SiteProduct[] = [
 		groupEn: "Group F — Internal operations & management",
 		tier: "core",
 		routes: 25,
-		categories: ["ban-le-erp"],
+		categories: ["ban-le-erp", "vat-lieu-xay-dung", "noi-that-gia-dung", "gara-o-to-xe-may"],
 	},
 	{
 		slug: "purchasing",
@@ -1122,7 +1124,7 @@ export const PRODUCTS: SiteProduct[] = [
 		groupEn: "Group E — Products, inventory & supply chain",
 		tier: "core",
 		routes: 26,
-		categories: ["ban-le-erp", "fnb-dich-vu"],
+		categories: ["ban-le-erp", "fnb-dich-vu", "thoi-trang", "tap-hoa-sieu-thi-mini", "nha-thuoc", "dien-thoai-dien-may", "vat-lieu-xay-dung", "noi-that-gia-dung", "salon-spa", "gara-o-to-xe-may", "me-va-be", "sach-van-phong-pham"],
 	},
 	{
 		slug: "real-estate",
@@ -1194,7 +1196,7 @@ export const PRODUCTS: SiteProduct[] = [
 		groupEn: "Group F — Internal operations & management",
 		tier: "extended",
 		routes: 33,
-		categories: ["ban-le-erp"],
+		categories: ["ban-le-erp", "thoi-trang", "tap-hoa-sieu-thi-mini", "nha-thuoc", "dien-thoai-dien-may", "vat-lieu-xay-dung", "noi-that-gia-dung", "salon-spa", "gara-o-to-xe-may", "me-va-be", "sach-van-phong-pham"],
 	},
 	{
 		slug: "services-booking",
@@ -1218,7 +1220,7 @@ export const PRODUCTS: SiteProduct[] = [
 		groupEn: "Group D — Sales & customers",
 		tier: "extended",
 		routes: 23,
-		categories: ["fnb-dich-vu", "my-pham-lam-dep", "ban-le-erp"],
+		categories: ["fnb-dich-vu", "my-pham-lam-dep", "ban-le-erp", "salon-spa", "gara-o-to-xe-may"],
 	},
 	{
 		slug: "site-builder",
@@ -1242,7 +1244,7 @@ export const PRODUCTS: SiteProduct[] = [
 		groupEn: "Group H — MER Platform & websites",
 		tier: "core",
 		routes: 10,
-		categories: ["nen-tang-tuy-bien", "bat-dong-san", "dang-tin-rao-vat"],
+		categories: ["nen-tang-tuy-bien", "bat-dong-san", "dang-tin-rao-vat", "thoi-trang", "noi-that-gia-dung", "salon-spa", "sach-van-phong-pham"],
 	},
 	{
 		slug: "site-operations",
@@ -1290,7 +1292,7 @@ export const PRODUCTS: SiteProduct[] = [
 		groupEn: "Group D — Sales & customers",
 		tier: "extended",
 		routes: 30,
-		categories: ["thuong-mai-dien-tu", "my-pham-lam-dep", "ban-le-erp"],
+		categories: ["thuong-mai-dien-tu", "my-pham-lam-dep", "ban-le-erp", "thoi-trang", "salon-spa", "me-va-be"],
 	},
 	{
 		slug: "strategy-okr",
@@ -1338,7 +1340,7 @@ export const PRODUCTS: SiteProduct[] = [
 		groupEn: "Group E — Products, inventory & supply chain",
 		tier: "extended",
 		routes: 15,
-		categories: ["ban-le-erp"],
+		categories: ["ban-le-erp", "vat-lieu-xay-dung", "gara-o-to-xe-may"],
 	},
 	{
 		slug: "support-warranty",
@@ -1362,7 +1364,7 @@ export const PRODUCTS: SiteProduct[] = [
 		groupEn: "Group F — Internal operations & management",
 		tier: "core",
 		routes: 28,
-		categories: ["ban-le-erp", "thuong-mai-dien-tu"],
+		categories: ["ban-le-erp", "thuong-mai-dien-tu", "nha-thuoc", "dien-thoai-dien-may", "gara-o-to-xe-may"],
 	},
 	{
 		slug: "trade-in",
@@ -1386,7 +1388,7 @@ export const PRODUCTS: SiteProduct[] = [
 		groupEn: "Group D — Sales & customers",
 		tier: "extended",
 		routes: 11,
-		categories: ["ban-le-erp", "thuong-mai-dien-tu"],
+		categories: ["ban-le-erp", "thuong-mai-dien-tu", "dien-thoai-dien-may"],
 	},
 	{
 		slug: "user-accounts",
@@ -1410,7 +1412,7 @@ export const PRODUCTS: SiteProduct[] = [
 		groupEn: "Group G — System platform & growth",
 		tier: "core",
 		routes: 48,
-		categories: ["ban-le-erp", "nen-tang-tuy-bien", "dang-tin-rao-vat"],
+		categories: ["ban-le-erp", "nen-tang-tuy-bien", "dang-tin-rao-vat", "thoi-trang", "tap-hoa-sieu-thi-mini", "nha-thuoc", "dien-thoai-dien-may", "vat-lieu-xay-dung", "noi-that-gia-dung", "salon-spa", "gara-o-to-xe-may", "me-va-be", "sach-van-phong-pham"],
 	},
 	{
 		slug: "wallet-payments",
@@ -1434,7 +1436,7 @@ export const PRODUCTS: SiteProduct[] = [
 		groupEn: "Group C — Finance & accounting",
 		tier: "extended",
 		routes: 12,
-		categories: ["thuong-mai-dien-tu", "ban-le-erp", "fnb-dich-vu"],
+		categories: ["thuong-mai-dien-tu", "ban-le-erp", "fnb-dich-vu", "thoi-trang", "tap-hoa-sieu-thi-mini", "nha-thuoc", "dien-thoai-dien-may", "vat-lieu-xay-dung", "noi-that-gia-dung", "salon-spa", "gara-o-to-xe-may", "me-va-be", "sach-van-phong-pham"],
 	},
 	{
 		slug: "website-packs",
@@ -1458,6 +1460,6 @@ export const PRODUCTS: SiteProduct[] = [
 		groupEn: "Group H — MER Platform & websites",
 		tier: "extended",
 		routes: 3,
-		categories: ["nen-tang-tuy-bien", "bat-dong-san", "dang-tin-rao-vat"],
+		categories: ["nen-tang-tuy-bien", "bat-dong-san", "dang-tin-rao-vat", "thoi-trang", "noi-that-gia-dung", "salon-spa", "sach-van-phong-pham"],
 	},
 ];

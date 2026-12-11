@@ -3,6 +3,7 @@ import { notFound } from "next/navigation";
 import { ArticlesView } from "../../../../components/site/views";
 import { ARTICLE_CATEGORIES } from "../../../../components/site/content";
 import { pageMetadata } from "../../../../components/site/seo";
+import { landingText } from "../../../../components/landing/locales";
 
 export function generateStaticParams() {
 	return ARTICLE_CATEGORIES.map((category) => ({ slug: category.slug }));
@@ -17,7 +18,7 @@ export async function generateMetadata({
 	const category = ARTICLE_CATEGORIES.find((item) => item.slug === slug);
 	if (!category) return {};
 	return pageMetadata({
-		title: `${category.name.vi} — MER Platform`,
+		title: `${landingText.vi["mer.landing.seoArticlePrefix"]} ${category.name.vi} — MER Platform`,
 		description: category.description.vi,
 		path: `/bai-viet/danh-muc/${category.slug}`,
 	});

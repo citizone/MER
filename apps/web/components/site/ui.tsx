@@ -19,6 +19,8 @@ import {
 	articleImage,
 	categoryImage,
 	exampleImage,
+	guideImage,
+	imageHandover,
 	imageBackendServer,
 	imageErpDashboard,
 	imageFashionBoutique,
@@ -27,10 +29,20 @@ import {
 	imagePosterLaunch,
 	imageRetailPos,
 	lookupImage,
+	policyImage,
+	projectImage,
 	productImage,
 	type SiteImage,
 } from "./images";
 import type { SiteProduct } from "./products";
+import type { SiteProject } from "./projects";
+import { JsonLd, breadcrumbJsonLd } from "./jsonld";
+import {
+	CompareButton,
+	FavoriteButton,
+	Highlight,
+	TagChips,
+} from "./explorer";
 
 /** Hero visuals for the generic listing pages. */
 const PAGE_IMAGES: Record<string, SiteImage> = {
@@ -40,6 +52,10 @@ const PAGE_IMAGES: Record<string, SiteImage> = {
 	"vi-du": imageFashionBoutique,
 	"bai-viet": imageNewsroom,
 	"lien-he": imageDesignFigma,
+	"huong-dan": imageErpDashboard,
+	"chinh-sach": imageHandover,
+	"tags": imageNewsroom,
+	"da-luu": imageHandover,
 	"nen-tang": imageBackendServer,
 };
 
@@ -52,6 +68,9 @@ export function imageFor(slug: string): SiteImage {
 		categoryImage[slug] ??
 		exampleImage[slug] ??
 		articleImage[slug] ??
+		guideImage[slug] ??
+		policyImage[slug] ??
+		projectImage[slug] ??
 		PAGE_IMAGES[slug];
 	if (known) return known;
 	let hash = 0;
@@ -88,8 +107,10 @@ export interface Crumb {
 export function Breadcrumb({ items }: { items: Crumb[] }) {
 	const { t } = useLanguage();
 	return (
-		<ol
-			className={site.breadcrumb}
+		<>
+			<JsonLd data={breadcrumbJsonLd(items)} />
+			<ol
+				className={site.breadcrumb}
 			aria-label={t("mer.landing.breadcrumbLabel")}
 		>
 			{items.map((item, index) => (
@@ -102,7 +123,8 @@ export function Breadcrumb({ items }: { items: Crumb[] }) {
 					)}
 				</li>
 			))}
-		</ol>
+			</ol>
+		</>
 	);
 }
 
@@ -211,6 +233,7 @@ export function CategoryCard({
 					</Link>
 				</h3>
 				<p>{pick(category.tagline)}</p>
+				<TagChips kind="category" slug={category.slug} />
 				<div className={site.cardFoot}>
 					<span className={site.count}>
 						{t("mer.landing.productsCount", { v0: productCount })}
@@ -237,6 +260,17 @@ export function ExampleCard({ example }: { example: SiteExample }) {
 					height={360}
 					sizes="(max-width: 640px) 92vw, 380px"
 				/>
+				<span className={site.cardFav}>
+					<FavoriteButton
+						item={{
+							kind: "example",
+							slug: example.slug,
+							href: `/vi-du/${example.slug}`,
+							titleVi: example.name.vi,
+							titleEn: example.name.en,
+						}}
+					/>
+				</span>
 			</div>
 			<div className={site.cardBody}>
 				<h3>
@@ -245,6 +279,11 @@ export function ExampleCard({ example }: { example: SiteExample }) {
 					</Link>
 				</h3>
 				<p>{pick(example.summary)}</p>
+				<TagChips
+					kind="example"
+					slug={example.slug}
+					categorySlug={example.categorySlug}
+				/>
 				<div className={site.cardFoot}>
 					<span className={site.count}>
 						{t("mer.landing.modulesUsed")}: {example.modules.length}
@@ -281,6 +320,17 @@ export function ArticleCard({
 					height={360}
 					sizes="(max-width: 640px) 92vw, 380px"
 				/>
+				<span className={site.cardFav}>
+					<FavoriteButton
+						item={{
+							kind: "article",
+							slug: article.slug,
+							href: `/bai-viet/${article.slug}`,
+							titleVi: article.title.vi,
+							titleEn: article.title.en,
+						}}
+					/>
+				</span>
 			</div>
 			<div className={site.cardBody}>
 				<p className={site.metaLine}>
@@ -298,6 +348,7 @@ export function ArticleCard({
 					</Link>
 				</h3>
 				<p>{pick(article.excerpt)}</p>
+				<TagChips kind="article" slug={article.slug} />
 				<div className={site.cardFoot}>
 					<Link href={`/bai-viet/${article.slug}`}>
 						{t("mer.landing.readMore")} →
@@ -324,7 +375,13 @@ export function productName(product: SiteProduct, language: "vi" | "en") {
 	return language === "vi" ? product.nameVi : product.nameEn;
 }
 
-export function ProductRow({ product }: { product: SiteProduct }) {
+export function ProductRow({
+	product,
+	query = "",
+}: {
+	product: SiteProduct;
+	query?: string;
+}) {
 	const { t, language } = useLanguage();
 	const image = productImage(product.slug, product.groupVi);
 	const name = productName(product, language);
@@ -342,7 +399,7 @@ export function ProductRow({ product }: { product: SiteProduct }) {
 			>
 				<Image
 					src={image.src}
-					alt=""
+					alt={t(image.altKey)}
 					width={440}
 					height={330}
 					sizes="(max-width: 640px) 92vw, 220px"
@@ -361,9 +418,21 @@ export function ProductRow({ product }: { product: SiteProduct }) {
 					</span>
 				</p>
 				<h3>
-					<Link href={`/san-pham/${product.slug}`}>{name}</Link>
+					<Link href={`/san-pham/${product.slug}`}>
+						<Highlight text={name} query={query} />
+					</Link>
 				</h3>
-				<p>{language === "vi" ? product.descVi : product.descEn}</p>
+				<p>
+					<Highlight
+						text={
+							language === "vi"
+								? product.descVi
+								: product.descEn
+						}
+						query={query}
+					/>
+				</p>
+				<TagChips kind="product" slug={product.slug} />
 				<Link href={`/san-pham/${product.slug}`}>
 					{t("mer.landing.viewDetail")} →
 				</Link>
@@ -379,8 +448,47 @@ export function ProductRow({ product }: { product: SiteProduct }) {
 				>
 					{t("mer.landing.talkNow")}
 				</Link>
+				<CompareButton slug={product.slug} />
+				<FavoriteButton
+					item={{
+						kind: "product",
+						slug: product.slug,
+						href: `/san-pham/${product.slug}`,
+						titleVi: product.nameVi,
+						titleEn: product.nameEn,
+					}}
+				/>
 			</div>
 		</article>
+	);
+}
+
+export function LeaderChips() {
+	const { t } = useLanguage();
+	const chips: LandingKey[] = [
+		"mer.landing.chipHandCoded",
+		"mer.landing.chipNoWordpress",
+		"mer.landing.chipDesignDevQa",
+		"mer.landing.chipMaintenance",
+		"mer.landing.chipSaigon",
+	];
+	return (
+		<ul className={site.leaderChips}>
+			{chips.map((chip) => (
+				<li key={chip}>{t(chip)}</li>
+			))}
+		</ul>
+	);
+}
+
+export function LeaderMessage() {
+	const { t } = useLanguage();
+	return (
+		<figure className={site.leaderMessage}>
+			<blockquote>{t("mer.landing.leaderMessage")}</blockquote>
+			<figcaption>{t("mer.landing.leaderName")}</figcaption>
+			<LeaderChips />
+		</figure>
 	);
 }
 
@@ -399,10 +507,60 @@ export function CtaBand({
 			<div className={styles.container}>
 				<h2>{t(titleKey)}</h2>
 				<p>{t(textKey)}</p>
+				<LeaderChips />
 				<Link href={href} className={styles.btnGold}>
 					{t("mer.landing.inboxNow")}
 				</Link>
 			</div>
 		</section>
+	);
+}
+
+export function ProjectCard({ project }: { project: SiteProject }) {
+	const { t, pick } = useLanguage();
+	const image = lookupImage(projectImage, project.slug);
+	return (
+		<article className={site.card}>
+			<div className={site.cardVisual}>
+				<Image
+					src={image.src}
+					alt={t(image.altKey)}
+					width={640}
+					height={360}
+					sizes="(max-width: 640px) 92vw, 380px"
+				/>
+				<span className={site.cardFav}>
+					<FavoriteButton
+						item={{
+							kind: "project",
+							slug: project.slug,
+							href: `/du-an/${project.slug}`,
+							titleVi: project.name.vi,
+							titleEn: project.name.en,
+						}}
+					/>
+				</span>
+			</div>
+			<div className={site.cardBody}>
+				<p className={site.count}>
+					{pick(project.type)} · {project.started ?? project.year}
+				</p>
+				<h3>
+					<Link href={`/du-an/${project.slug}`}>
+						{pick(project.name)}
+					</Link>
+				</h3>
+				<p>{pick(project.summary)}</p>
+				<TagChips kind="project" slug={project.slug} />
+				<div className={site.cardFoot}>
+					<span className={site.count}>
+						{project.tech.slice(0, 3).join(" · ")}
+					</span>
+					<Link href={`/du-an/${project.slug}`}>
+						{t("mer.landing.viewDetail")} →
+					</Link>
+				</div>
+			</div>
+		</article>
 	);
 }

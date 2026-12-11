@@ -3,6 +3,7 @@ import { notFound } from "next/navigation";
 import { ProductDetailView } from "../../../components/site/views";
 import { PRODUCTS } from "../../../components/site/products";
 import { pageMetadata } from "../../../components/site/seo";
+import { landingText } from "../../../components/landing/locales";
 
 export function generateStaticParams() {
 	return PRODUCTS.map((product) => ({ slug: product.slug }));
@@ -17,7 +18,7 @@ export async function generateMetadata({
 	const product = PRODUCTS.find((item) => item.slug === slug);
 	if (!product) return {};
 	return pageMetadata({
-		title: `${product.nameVi} — MER Platform`,
+		title: `${landingText.vi["mer.landing.seoModulePrefix"]} ${product.nameVi} — MER Platform`,
 		description: product.descVi,
 		path: `/san-pham/${product.slug}`,
 	});

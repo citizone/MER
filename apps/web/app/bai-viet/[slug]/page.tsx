@@ -20,6 +20,7 @@ export async function generateMetadata({
 		title: `${article.title.vi} — MER Platform`,
 		description: article.excerpt.vi,
 		path: `/bai-viet/${article.slug}`,
+		type: "article",
 	});
 }
 

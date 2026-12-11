@@ -3,6 +3,11 @@ import Script from "next/script";
 import type { ReactNode } from "react";
 import { landingText } from "../components/landing/locales";
 import SiteShell from "../components/site/SiteShell";
+import {
+	JsonLd,
+	organizationJsonLd,
+	websiteJsonLd,
+} from "../components/site/jsonld";
 import "./globals.css";
 
 /**
@@ -42,12 +47,25 @@ const GOOGLE_TAG = `(function () {
  * landing stylesheet is no longer loaded.
  */
 export const metadata: Metadata = {
+	metadataBase: new URL("https://mercms.shop"),
 	title: {
 		default: landingText.vi["mer.landing.seoTitle"],
-		template: "%s | MER",
+		template: "%s",
 	},
 	description: landingText.vi["mer.landing.seoDescriptionShort"],
-	icons: { icon: "/images/mer-badge.svg" },
+	applicationName: "MER Platform",
+	icons: {
+		icon: "/images/mer-badge.svg",
+		apple: "/images/mer-badge.svg",
+	},
+	manifest: "/manifest.webmanifest",
+	robots: { index: true, follow: true },
+	openGraph: {
+		siteName: "MER Platform",
+		type: "website",
+		locale: "vi_VN",
+	},
+	twitter: { card: "summary_large_image" },
 };
 
 export default function Layout({ children }: { children: ReactNode }) {
@@ -69,6 +87,8 @@ export default function Layout({ children }: { children: ReactNode }) {
 				/>
 			</head>
 			<body>
+				<JsonLd data={organizationJsonLd} />
+				<JsonLd data={websiteJsonLd} />
 				<SiteShell>{children}</SiteShell>
 			</body>
 		</html>

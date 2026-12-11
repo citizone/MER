@@ -47,6 +47,28 @@ export const IMG_DESIGN_FIGMA = "/images/mer-img-design-figma.svg";
 export const IMG_BACKEND_SERVER = "/images/mer-img-backend-server.svg";
 export const IMG_ERP_DASHBOARD = "/images/mer-img-erp-dashboard.svg";
 export const IMG_HANDOVER = "/images/mer-img-handover.svg";
+export const IMG_PHARMACY = "/images/mer-img-pharmacy.svg";
+export const IMG_ELECTRONICS = "/images/mer-img-electronics.svg";
+export const IMG_BUILDING_MATERIALS = "/images/mer-img-building-materials.svg";
+export const IMG_FURNITURE = "/images/mer-img-furniture.svg";
+export const IMG_SALON_SPA = "/images/mer-img-salon-spa.svg";
+export const IMG_GARAGE = "/images/mer-img-garage.svg";
+export const IMG_MOTHER_BABY = "/images/mer-img-mother-baby.svg";
+export const IMG_BOOKSTORE = "/images/mer-img-bookstore.svg";
+export const IMG_PET_SHOP = "/images/mer-img-pet-shop.svg";
+export const IMG_FLOWER_GIFT = "/images/mer-img-flower-gift.svg";
+const IMG_CHEESE = "/images/mer-img-cheese.svg";
+const IMG_SOFA = "/images/mer-img-sofa.svg";
+const IMG_CRAFT_BEER = "/images/mer-img-craft-beer.svg";
+const IMG_COFFEE = "/images/mer-img-coffee.svg";
+const IMG_HEALTHCARE = "/images/mer-img-healthcare.svg";
+const IMG_MARINE = "/images/mer-img-marine.svg";
+const IMG_NAIL = "/images/mer-img-nail.svg";
+const IMG_WIFI = "/images/mer-img-wifi.svg";
+const IMG_TEAM_LEADER = "/images/mer-img-team-leader.svg";
+const IMG_QA_TESTING = "/images/mer-img-qa-testing.svg";
+const IMG_MAINTENANCE = "/images/mer-img-maintenance.svg";
+const IMG_FIGMA_CODE = "/images/mer-img-figma-code.svg";
 export const IMG_POSTER_BACKEND = "/images/mer-poster-backend.svg";
 export const IMG_POSTER_LAUNCH = "/images/mer-poster-launch.svg";
 
@@ -116,6 +138,94 @@ export const imageHandover: SiteImage = {
 	src: IMG_HANDOVER,
 	altKey: "mer.landing.imgAltHandover",
 };
+export const imagePharmacy: SiteImage = {
+	src: IMG_PHARMACY,
+	altKey: "mer.landing.imgAltPharmacy",
+};
+export const imageElectronics: SiteImage = {
+	src: IMG_ELECTRONICS,
+	altKey: "mer.landing.imgAltElectronics",
+};
+export const imageBuildingMaterials: SiteImage = {
+	src: IMG_BUILDING_MATERIALS,
+	altKey: "mer.landing.imgAltBuildingMaterials",
+};
+export const imageFurniture: SiteImage = {
+	src: IMG_FURNITURE,
+	altKey: "mer.landing.imgAltFurniture",
+};
+export const imageSalonSpa: SiteImage = {
+	src: IMG_SALON_SPA,
+	altKey: "mer.landing.imgAltSalonSpa",
+};
+export const imageGarage: SiteImage = {
+	src: IMG_GARAGE,
+	altKey: "mer.landing.imgAltGarage",
+};
+export const imageMotherBaby: SiteImage = {
+	src: IMG_MOTHER_BABY,
+	altKey: "mer.landing.imgAltMotherBaby",
+};
+export const imageBookstore: SiteImage = {
+	src: IMG_BOOKSTORE,
+	altKey: "mer.landing.imgAltBookstore",
+};
+export const imagePetShop: SiteImage = {
+	src: IMG_PET_SHOP,
+	altKey: "mer.landing.imgAltPetShop",
+};
+export const imageFlowerGift: SiteImage = {
+	src: IMG_FLOWER_GIFT,
+	altKey: "mer.landing.imgAltFlowerGift",
+};
+export const imageCheese: SiteImage = {
+	src: IMG_CHEESE,
+	altKey: "mer.landing.imgAltCheese",
+};
+export const imageSofa: SiteImage = {
+	src: IMG_SOFA,
+	altKey: "mer.landing.imgAltSofa",
+};
+export const imageCraftBeer: SiteImage = {
+	src: IMG_CRAFT_BEER,
+	altKey: "mer.landing.imgAltCraftBeer",
+};
+export const imageCoffee: SiteImage = {
+	src: IMG_COFFEE,
+	altKey: "mer.landing.imgAltCoffee",
+};
+export const imageHealthcare: SiteImage = {
+	src: IMG_HEALTHCARE,
+	altKey: "mer.landing.imgAltHealthcare",
+};
+export const imageMarine: SiteImage = {
+	src: IMG_MARINE,
+	altKey: "mer.landing.imgAltMarine",
+};
+export const imageNail: SiteImage = {
+	src: IMG_NAIL,
+	altKey: "mer.landing.imgAltNail",
+};
+export const imageWifi: SiteImage = {
+	src: IMG_WIFI,
+	altKey: "mer.landing.imgAltWifi",
+};
+export const imageTeamLeader: SiteImage = {
+	src: IMG_TEAM_LEADER,
+	altKey: "mer.landing.imgAltTeamLeader",
+};
+export const imageQaTesting: SiteImage = {
+	src: IMG_QA_TESTING,
+	altKey: "mer.landing.imgAltQaTesting",
+};
+export const imageMaintenance: SiteImage = {
+	src: IMG_MAINTENANCE,
+	altKey: "mer.landing.imgAltMaintenance",
+};
+export const imageFigmaCode: SiteImage = {
+	src: IMG_FIGMA_CODE,
+	altKey: "mer.landing.imgAltFigmaCode",
+};
 export const imagePosterBackend: SiteImage = {
 	src: IMG_POSTER_BACKEND,
 	altKey: "mer.landing.imgAltPosterBackend",
@@ -145,6 +255,28 @@ export const ALL_SITE_IMAGES: readonly SiteImage[] = [
 	imageHandover,
 	imagePosterBackend,
 	imagePosterLaunch,
+	imagePharmacy,
+	imageElectronics,
+	imageBuildingMaterials,
+	imageFurniture,
+	imageSalonSpa,
+	imageGarage,
+	imageMotherBaby,
+	imageBookstore,
+	imagePetShop,
+	imageFlowerGift,
+	imageCheese,
+	imageSofa,
+	imageCraftBeer,
+	imageCoffee,
+	imageHealthcare,
+	imageMarine,
+	imageNail,
+	imageWifi,
+	imageTeamLeader,
+	imageQaTesting,
+	imageMaintenance,
+	imageFigmaCode,
 ];
 
 /* ---------------- Page-level visuals ---------------- */
@@ -171,6 +303,16 @@ export const categoryImage: Record<string, SiteImage> = {
 	"my-pham-lam-dep": imageCosmetics,
 	"fnb-dich-vu": imageCafeFnb,
 	"nen-tang-tuy-bien": imageDesignFigma,
+	"thoi-trang": imageFashionBoutique,
+	"tap-hoa-sieu-thi-mini": imageMiniSupermarket,
+	"nha-thuoc": imagePharmacy,
+	"dien-thoai-dien-may": imageElectronics,
+	"vat-lieu-xay-dung": imageBuildingMaterials,
+	"noi-that-gia-dung": imageFurniture,
+	"salon-spa": imageSalonSpa,
+	"gara-o-to-xe-may": imageGarage,
+	"me-va-be": imageMotherBaby,
+	"sach-van-phong-pham": imageBookstore,
 };
 
 /** Second visual for the category detail page; never equals the primary. */
@@ -183,6 +325,16 @@ export const categorySecondaryImage: Record<string, SiteImage> = {
 	"my-pham-lam-dep": imageFashionBoutique,
 	"fnb-dich-vu": imageRetailPos,
 	"nen-tang-tuy-bien": imageBackendServer,
+	"thoi-trang": imageCosmetics,
+	"tap-hoa-sieu-thi-mini": imageRetailPos,
+	"nha-thuoc": imageWarehouse,
+	"dien-thoai-dien-may": imageQrPayment,
+	"vat-lieu-xay-dung": imageDelivery,
+	"noi-that-gia-dung": imageHandover,
+	"salon-spa": imageCosmetics,
+	"gara-o-to-xe-may": imageWarehouse,
+	"me-va-be": imageFlowerGift,
+	"sach-van-phong-pham": imageNewsroom,
 };
 
 /* ---------------- Example blueprints (content.ts EXAMPLES) ----------------
@@ -198,6 +350,16 @@ export const exampleImage: Record<string, SiteImage> = {
 	"thuong-hieu-my-pham-lam-dep": imageRetailPos,
 	"nha-hang-fnb-dat-ban-goi-mon": imageQrPayment,
 	"nen-tang-website-tuy-bien-theo-figma": imageHandover,
+	"chuoi-cua-hang-thoi-trang": imageRetailPos,
+	"sieu-thi-mini-tap-hoa": imageWarehouse,
+	"chuoi-nha-thuoc-lo-han-dung": imageQrPayment,
+	"cua-hang-dien-thoai-dien-may": imageErpDashboard,
+	"dai-ly-vat-lieu-xay-dung": imageWarehouse,
+	"showroom-noi-that-gia-dung": imageRealEstate,
+	"salon-spa-dat-lich-lien-trinh": imageFashionBoutique,
+	"gara-o-to-xe-may-bao-duong": imageDelivery,
+	"cua-hang-me-va-be-theo-do-tuoi": imagePetShop,
+	"nha-sach-van-phong-pham": imageDesignFigma,
 };
 
 /* ---------------- Articles (content.ts ARTICLES) ---------------- */
@@ -211,6 +373,12 @@ export const articleImage: Record<string, SiteImage> = {
 	"song-ngu-viet-anh-va-tim-kiem-khong-dau": imageNewsroom,
 	"thanh-toan-vi-dien-tu-qr-ngan-hang-doi-soat": imageQrPayment,
 	"bao-tri-dai-han-va-cap-nhat-mer-platform": imageHandover,
+	"quan-ly-nha-thuoc-lo-han-dung": imagePharmacy,
+	"ban-vat-lieu-xay-dung-cong-no-nha-thau": imageBuildingMaterials,
+	"gara-hen-lich-bao-duong-phu-tung": imageGarage,
+	"me-va-be-giu-khach-theo-do-tuoi": imageMotherBaby,
+	"salon-dat-lich-goi-lieu-trinh": imageSalonSpa,
+	"dien-may-bao-hanh-seri-tra-gop": imageElectronics,
 };
 
 /** In-body visual for the article detail page; never equals the cover. */
@@ -223,6 +391,12 @@ export const articleInlineImage: Record<string, SiteImage> = {
 	"song-ngu-viet-anh-va-tim-kiem-khong-dau": imageClassifieds,
 	"thanh-toan-vi-dien-tu-qr-ngan-hang-doi-soat": imageRetailPos,
 	"bao-tri-dai-han-va-cap-nhat-mer-platform": imageBackendServer,
+	"quan-ly-nha-thuoc-lo-han-dung": imageWarehouse,
+	"ban-vat-lieu-xay-dung-cong-no-nha-thau": imageDelivery,
+	"gara-hen-lich-bao-duong-phu-tung": imageWarehouse,
+	"me-va-be-giu-khach-theo-do-tuoi": imageFlowerGift,
+	"salon-dat-lich-goi-lieu-trinh": imageCosmetics,
+	"dien-may-bao-hanh-seri-tra-gop": imageQrPayment,
 };
 
 /* ---------------- Home gallery ---------------- */
@@ -242,6 +416,29 @@ export const galleryImages: readonly GalleryImage[] = [
 	{ ...imageDesignFigma, captionKey: "mer.landing.imgCapDesignFigma" },
 	{ ...imageHandover, captionKey: "mer.landing.imgCapHandover" },
 ];
+
+
+/* ---------------- Guides & policies ---------------- */
+
+export const guideImage: Record<string, SiteImage> = {
+	"bat-dau": imageDesignFigma,
+	"ban-hang-pos": imageRetailPos,
+	"kho-san-pham": imageWarehouse,
+	"khach-hang-crm": imageCosmetics,
+	"thanh-toan": imageQrPayment,
+	"bao-cao": imageErpDashboard,
+	"website-noi-dung": imageNewsroom,
+	"tai-khoan-phan-quyen": imageBackendServer,
+};
+
+export const policyImage: Record<string, SiteImage> = {
+	"bao-mat-thong-tin": imageBackendServer,
+	"dieu-khoan-su-dung": imageErpDashboard,
+	"bao-hanh-ho-tro": imageHandover,
+	"thanh-toan-hoan-tien": imageQrPayment,
+	"an-toan-sao-luu-du-lieu": imageWarehouse,
+	"trien-khai-ban-giao": imageDesignFigma,
+};
 
 /* ---------------- Lookup with safe fallback ---------------- */
 
@@ -302,3 +499,25 @@ export function productImage(slug: string, group: string = ""): SiteImage {
 	hash = (hash ^ (hash >>> 15)) >>> 0;
 	return ALL_SITE_IMAGES[hash % ALL_SITE_IMAGES.length]!;
 }
+
+export const projectImage: Record<string, SiteImage> = {
+	"ottima-cheese": imageCheese,
+	"sofa-company": imageSofa,
+	blingerie: imageFashionBoutique,
+	"heart-of-darkness": imageCraftBeer,
+	"nespresso-vietnam": imageCoffee,
+	"victoria-healthcare": imageHealthcare,
+	"efi-esbjerg": imageMarine,
+	"dream-shop": imageEcommercePacking,
+	sencibio: imageCosmetics,
+	batdongsan68: imageRealEstate,
+	"trang-sakia": imageNail,
+	wifiprovn: imageWifi,
+	"mer-erp-platform": imageErpDashboard,
+	"noi-that-tam-dan": imageFurniture,
+	"odms-badudstyr": imageDelivery,
+	"bite-mobile-center": imageElectronics,
+	"gk-concept": imageBuildingMaterials,
+	weconstruction: imageHandover,
+	"du-an": imageDesignFigma,
+};

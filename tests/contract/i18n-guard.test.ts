@@ -20,6 +20,10 @@ const ALLOWLIST = [
 	// still live in the landing dictionary above.
 	"apps/web/components/site/content.ts",
 	"apps/web/components/site/products.ts",
+	"apps/web/components/site/guides.ts",
+	"apps/web/components/site/policies.ts",
+	"apps/web/components/site/tags.ts",
+	"apps/web/components/site/projects.ts",
 	"frontend/src/common/data/",
 	"frontend/src/components/Common/data/country.ts",
 	"frontend/src/components/Common/data/languages.ts",
