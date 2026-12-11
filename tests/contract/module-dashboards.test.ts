@@ -23,6 +23,22 @@ import {
  * helpers never invent numbers.
  */
 
+// Status labels live in the locale files (mer.status.*); build the
+// translator the aggregation helpers now take.
+const localeOf = (lang: string): Record<string, string> =>
+	JSON.parse(
+		readFileSync(
+			`frontend/src/components/Common/locales/${lang}.json`,
+			"utf8",
+		),
+	);
+const translator =
+	(lang: string) =>
+	(key: string, options?: { defaultValue?: string }): string =>
+		localeOf(lang)[key] ?? options?.defaultValue ?? key;
+const tVi = translator("vi");
+const tEn = translator("en");
+
 const DENIED_PATH =
 	/\/(search|resolve|health|export|lookup|compare|summary|overview|policy|configuration|settings|blueprint|facets|gate|status|metrics)(\/|$)/;
 
@@ -130,7 +146,7 @@ test("dashboards: aggregation counts only real row fields", () => {
 		{ name: "D" },
 	];
 	assert.deepEqual(
-		statusSlices(rows, false).map((s) => [s.status, s.count]),
+		statusSlices(rows, tVi).map((s) => [s.status, s.count]),
 		[
 			["pending", 2],
 			["completed", 1],
@@ -138,15 +154,15 @@ test("dashboards: aggregation counts only real row fields", () => {
 	);
 	assert.equal(moneySum(rows), 175);
 	assert.equal(moneySum([{ name: "x" }]), null);
-	const trend = dailyTrend(rows, 14, false);
+	const trend = dailyTrend(rows, 14, "vi-VN");
 	assert.ok(trend);
 	assert.equal(
 		trend.reduce((sum, p) => sum + p.count, 0),
 		3,
 	);
 	// One dated row is not a trend; no dates is not a trend either.
-	assert.equal(dailyTrend([{ createdAt: now }], 14, false), null);
-	assert.equal(dailyTrend([{ name: "x" }], 14, false), null);
+	assert.equal(dailyTrend([{ createdAt: now }], 14, "vi-VN"), null);
+	assert.equal(dailyTrend([{ name: "x" }], 14, "vi-VN"), null);
 });
 
 test("dashboards: action queue and recent items stay honest", () => {
@@ -157,7 +173,7 @@ test("dashboards: action queue and recent items stay honest", () => {
 			{ status: "pending", createdAt: 4000 },
 		]),
 	];
-	const queue = actionQueue(results, false);
+	const queue = actionQueue(results, tVi);
 	assert.deepEqual(
 		queue.map((q) => [q.label, q.count, q.tone]),
 		[
@@ -168,11 +184,11 @@ test("dashboards: action queue and recent items stay honest", () => {
 	// Recent items need a human title and sort newest first; the
 	// title-less pending row is not shown as a fake entry.
 	assert.deepEqual(
-		recentItems(results, false).map((i) => i.title),
+		recentItems(results, tVi).map((i) => i.title),
 		["Đơn 2", "Đơn 1"],
 	);
 	// Unknown statuses are humanised, never raw codes.
-	assert.equal(statusLabel("awaiting_pickup", false), "Awaiting pickup");
-	assert.equal(statusLabel("pending", false), "Chờ xử lý");
-	assert.equal(statusLabel("pending", true), "Pending");
+	assert.equal(statusLabel("awaiting_pickup", tVi), "Awaiting pickup");
+	assert.equal(statusLabel("pending", tVi), "Chờ xử lý");
+	assert.equal(statusLabel("pending", tEn), "Pending");
 });

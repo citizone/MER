@@ -10,7 +10,7 @@ import {
  * checked at the service boundary and ALL field errors are reported
  * together, so a form with 10 wrong fields gets 10 messages in one
  * 400 response instead of failing one field at a time (or worse,
- * reaching the store). Messages are Vietnamese, matching the admin UI.
+ * reaching the store). Messages are canonical English; the UI localizes by error code.
  *
  * Error shape: ApiError code VALIDATION_FAILED, status 400,
  * details = { fields: [{ field, code, message }] }.
@@ -58,7 +58,7 @@ export class ValidationError extends ApiError {
 			.map((f) => fieldError(f?.field, f?.code, f?.message));
 		super(
 			"VALIDATION_FAILED",
-			safe.map((f) => f.message).join("; ") || "Dữ liệu không hợp lệ",
+			safe.map((f) => f.message).join("; ") || "The data is invalid",
 			400,
 			{ fields: safe },
 		);
@@ -122,7 +122,7 @@ export function isValidEmail(value: unknown): value is string {
 export function assertEmail(value: unknown, field = "email"): string {
 	if (typeof value !== "string" || value.trim().length === 0) {
 		throw new ValidationError([
-			{ field, code: "REQUIRED", message: `${field} là bắt buộc` },
+			{ field, code: "REQUIRED", message: `${field} is required` },
 		]);
 	}
 	if (!isValidEmail(value)) {
@@ -130,7 +130,7 @@ export function assertEmail(value: unknown, field = "email"): string {
 			{
 				field,
 				code: "INVALID_EMAIL",
-				message: `${field} không đúng định dạng email (ví dụ: ten@congty.vn)`,
+				message: `${field} is not a valid email format (e.g. ten@congty.vn)`,
 			},
 		]);
 	}
@@ -146,7 +146,7 @@ export function assertEmail(value: unknown, field = "email"): string {
 export function assertPhoneVN(value: unknown, field = "phone"): string {
 	if (typeof value !== "string" || value.trim().length === 0) {
 		throw new ValidationError([
-			{ field, code: "REQUIRED", message: `${field} là bắt buộc` },
+			{ field, code: "REQUIRED", message: `${field} is required` },
 		]);
 	}
 	if (value.length > 32) {
@@ -154,7 +154,7 @@ export function assertPhoneVN(value: unknown, field = "phone"): string {
 			{
 				field,
 				code: "INVALID_PHONE_LENGTH",
-				message: `${field} phải có đúng 10 chữ số`,
+				message: `${field} must have exactly 10 digits`,
 			},
 		]);
 	}
@@ -169,7 +169,7 @@ export function assertPhoneVN(value: unknown, field = "phone"): string {
 			{
 				field,
 				code: "INVALID_PHONE",
-				message: `${field} chỉ được chứa chữ số (ví dụ: 0901234567)`,
+				message: `${field} may only contain digits (e.g. 0901234567)`,
 			},
 		]);
 	}
@@ -178,7 +178,7 @@ export function assertPhoneVN(value: unknown, field = "phone"): string {
 			{
 				field,
 				code: "INVALID_PHONE_LENGTH",
-				message: `${field} phải có đúng 10 chữ số, đang có ${national.length}`,
+				message: `${field} must have exactly 10 digits, currently ${national.length}`,
 			},
 		]);
 	}
@@ -187,7 +187,7 @@ export function assertPhoneVN(value: unknown, field = "phone"): string {
 			{
 				field,
 				code: "INVALID_PHONE_PREFIX",
-				message: `${field} không phải số di động Việt Nam hợp lệ (bắt đầu 03/05/07/08/09)`,
+				message: `${field} is not a valid Vietnamese mobile number (starting with 03/05/07/08/09)`,
 			},
 		]);
 	}
@@ -223,7 +223,7 @@ export function assertString(
 ): string {
 	if (typeof value !== "string" || value.trim().length === 0) {
 		throw new ValidationError([
-			{ field, code: "REQUIRED", message: `${field} là bắt buộc` },
+			{ field, code: "REQUIRED", message: `${field} is required` },
 		]);
 	}
 	const trimmed = value.trim();
@@ -232,7 +232,7 @@ export function assertString(
 			{
 				field,
 				code: "TOO_SHORT",
-				message: `${field} phải có ít nhất ${options.minLength} ký tự`,
+				message: `${field} must have at least ${options.minLength} character`,
 			},
 		]);
 	}
@@ -242,7 +242,7 @@ export function assertString(
 			{
 				field,
 				code: "TOO_LONG",
-				message: `${field} tối đa ${maxLength} ký tự, đang có ${trimmed.length}`,
+				message: `${field} at most ${maxLength} characters, currently ${trimmed.length}`,
 			},
 		]);
 	}
@@ -251,7 +251,7 @@ export function assertString(
 			{
 				field,
 				code: "INVALID_CHARS",
-				message: `${field} chứa ký tự điều khiển không hợp lệ`,
+				message: `${field} contains invalid control characters`,
 			},
 		]);
 	}
@@ -268,7 +268,7 @@ export function assertNumber(
 			{
 				field,
 				code: "INVALID_NUMBER",
-				message: `${field} phải là số hợp lệ`,
+				message: `${field} must be a valid number`,
 			},
 		]);
 	}
@@ -280,7 +280,7 @@ export function assertNumber(
 			{
 				field,
 				code: "OUT_OF_RANGE",
-				message: `${field} vượt quá khoảng số an toàn`,
+				message: `${field} exceeds the safe number range`,
 			},
 		]);
 	}
@@ -289,7 +289,7 @@ export function assertNumber(
 			{
 				field,
 				code: "NOT_INTEGER",
-				message: `${field} phải là số nguyên`,
+				message: `${field} must be an integer`,
 			},
 		]);
 	}
@@ -298,7 +298,7 @@ export function assertNumber(
 			{
 				field,
 				code: "TOO_SMALL",
-				message: `${field} phải lớn hơn hoặc bằng ${options.min}`,
+				message: `${field} must be greater than or equal to ${options.min}`,
 			},
 		]);
 	}
@@ -307,7 +307,7 @@ export function assertNumber(
 			{
 				field,
 				code: "TOO_LARGE",
-				message: `${field} phải nhỏ hơn hoặc bằng ${options.max}`,
+				message: `${field} must be less than or equal to ${options.max}`,
 			},
 		]);
 	}
@@ -324,7 +324,7 @@ export function assertEnum<T extends string>(
 			{
 				field,
 				code: "INVALID_ENUM",
-				message: `${field} phải là một trong: ${allowed.slice(0, 50).join(", ")}`,
+				message: `${field} must be one of: ${allowed.slice(0, 50).join(", ")}`,
 			},
 		]);
 	}
@@ -351,7 +351,7 @@ export function assertRequiredFields(
 			value === null ||
 			(typeof value === "string" && value.trim().length === 0)
 		) {
-			validator.add(field, "REQUIRED", `${field} là bắt buộc`);
+			validator.add(field, "REQUIRED", `${field} is required`);
 		}
 	}
 	validator.throwIfInvalid();
@@ -381,7 +381,7 @@ export function assertIdentifier(
 			{
 				field,
 				code: "INVALID_IDENTIFIER",
-				message: `${field} chỉ được chứa chữ, số và . _ : - (tối đa ${maxLength} ký tự)`,
+				message: `${field} may only contain letters, digits and . _ : - (at most ${maxLength} character)`,
 			},
 		]);
 	}
@@ -405,7 +405,7 @@ export function assertSlug(
 			{
 				field,
 				code: "INVALID_SLUG",
-				message: `${field} phải là slug chữ thường, số và dấu gạch ngang (tối đa ${maxLength} ký tự)`,
+				message: `${field} must be a slug of lowercase letters, digits and dashes (at most ${maxLength} character)`,
 			},
 		]);
 	}
@@ -437,7 +437,7 @@ export function assertUrl(
 			{
 				field,
 				code: "INVALID_URL",
-				message: `${field} phải là URL http/https hợp lệ`,
+				message: `${field} must be a valid http/https URL`,
 			},
 		]);
 	};
@@ -477,7 +477,7 @@ export function assertBoolean(value: unknown, field: string): boolean {
 			{
 				field,
 				code: "INVALID_BOOLEAN",
-				message: `${field} phải là boolean`,
+				message: `${field} must be a boolean`,
 			},
 		]);
 	}
@@ -492,7 +492,7 @@ export function assertArray<T = unknown>(
 ): T[] {
 	if (!Array.isArray(value)) {
 		throw new ValidationError([
-			{ field, code: "INVALID_ARRAY", message: `${field} phải là mảng` },
+			{ field, code: "INVALID_ARRAY", message: `${field} must be an array` },
 		]);
 	}
 	const maxLength = options.maxLength ?? VALIDATION_LIMITS.maxArrayLength;
@@ -501,7 +501,7 @@ export function assertArray<T = unknown>(
 			{
 				field,
 				code: "TOO_MANY_ITEMS",
-				message: `${field} tối đa ${maxLength} phần tử, đang có ${value.length}`,
+				message: `${field} at most ${maxLength} items, currently ${value.length}`,
 			},
 		]);
 	}
@@ -510,7 +510,7 @@ export function assertArray<T = unknown>(
 			{
 				field,
 				code: "TOO_FEW_ITEMS",
-				message: `${field} cần ít nhất ${options.minLength} phần tử`,
+				message: `${field} needs at least ${options.minLength} items`,
 			},
 		]);
 	}
@@ -547,7 +547,7 @@ export function assertSafeObject<T = Record<string, unknown>>(
 			{
 				field,
 				code: "INVALID_OBJECT",
-				message: `${field} phải là object`,
+				message: `${field} must be an object`,
 			},
 		]);
 	}
@@ -558,7 +558,7 @@ export function assertSafeObject<T = Record<string, unknown>>(
 				validator.add(
 					path,
 					"TOO_LONG",
-					`${path} tối đa ${maxStringLength} ký tự`,
+					`${path} at most ${maxStringLength} character`,
 				);
 			}
 			return;
@@ -568,12 +568,12 @@ export function assertSafeObject<T = Record<string, unknown>>(
 			validator.add(
 				path,
 				"TOO_DEEP",
-				`${path} lồng nhau quá ${maxDepth} cấp`,
+				`${path} is nested deeper than ${maxDepth} levels`,
 			);
 			return;
 		}
 		if (seen.has(node)) {
-			validator.add(path, "CIRCULAR", `${path} chứa tham chiếu vòng`);
+			validator.add(path, "CIRCULAR", `${path} contains a circular reference`);
 			return;
 		}
 		seen.add(node);
@@ -582,7 +582,7 @@ export function assertSafeObject<T = Record<string, unknown>>(
 				validator.add(
 					path,
 					"TOO_MANY_ITEMS",
-					`${path} tối đa ${maxArrayLength} phần tử`,
+					`${path} at most ${maxArrayLength} items`,
 				);
 			} else {
 				node.forEach((item, index) =>
@@ -595,7 +595,7 @@ export function assertSafeObject<T = Record<string, unknown>>(
 				validator.add(
 					path,
 					"TOO_MANY_KEYS",
-					`${path} tối đa ${maxKeys} khóa`,
+					`${path} at most ${maxKeys} keys`,
 				);
 			}
 			for (const [key, child] of entries) {
@@ -603,7 +603,7 @@ export function assertSafeObject<T = Record<string, unknown>>(
 					validator.add(
 						`${path}.${key}`,
 						"DANGEROUS_KEY",
-						`${path}.${key} là khóa không được phép`,
+						`${path}.${key} is a disallowed key`,
 					);
 					continue;
 				}

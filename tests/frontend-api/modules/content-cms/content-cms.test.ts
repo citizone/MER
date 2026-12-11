@@ -164,6 +164,6 @@ test("errors: duplicate slug, invalid transition, unknown type", async () => {
 			"content-cms",
 			`/entries/${entry.id}`,
 		),
-		/chưa được khai báo/,
+		/not declared/,
 	);
 });

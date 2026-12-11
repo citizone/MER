@@ -127,6 +127,6 @@ test("errors: duplicate domain and validation map to MerApiError", async () => {
 	);
 	await assert.rejects(
 		lib.platformDelete(owner.tenantId, "site-builder", "/sites/abc"),
-		/chưa được khai báo/,
+		/not declared/,
 	);
 });

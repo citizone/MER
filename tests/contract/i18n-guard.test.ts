@@ -1,0 +1,114 @@
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import { execFileSync } from "node:child_process";
+import test from "node:test";
+
+/**
+ * i18n guard: English-source code, exactly two language files (en/vi),
+ * and no hardcoded Vietnamese UI text creeping back into frontend source.
+ * Allowlisted paths hold data values (seed/demo/template data), the
+ * Vietnamese dictionary itself, language autonyms, the default base
+ * unit value sent to the API, QC input-parsing regexes that accept
+ * Vietnamese input, and the diacritic-detection regex.
+ */
+const ALLOWLIST = [
+	"apps/web/components/landing/locales.ts",
+	"frontend/src/common/data/",
+	"frontend/src/components/Common/data/country.ts",
+	"frontend/src/components/Common/data/languages.ts",
+	"frontend/src/components/Common/data/mailbox.ts",
+	"frontend/src/components/mer/catalog/CatalogSection.tsx",
+	"frontend/src/components/mer/manufacturing/ManufacturingSection.tsx",
+	"frontend/src/components/mer/profile/ProfileSection.tsx",
+	"frontend/src/lib/mer/api.ts",
+	"frontend/src/lib/mer/text.ts",
+];
+
+const VIETNAMESE = /[\u00c0-\u00d6\u00d8-\u1ef9]/;
+
+test("i18n guard: en/vi parity, placeholders, referenced keys exist", () => {
+	const en = JSON.parse(
+		readFileSync("frontend/src/components/Common/locales/en.json", "utf8"),
+	) as Record<string, string>;
+	const vi = JSON.parse(
+		readFileSync("frontend/src/components/Common/locales/vi.json", "utf8"),
+	) as Record<string, string>;
+	assert.deepEqual(Object.keys(en).sort(), Object.keys(vi).sort());
+	for (const key of Object.keys(en)) {
+		assert.ok(en[key]?.trim(), `en[${key}] empty`);
+		assert.ok(vi[key]?.trim(), `vi[${key}] empty`);
+		const placeholders = (s: string) =>
+			[...s.matchAll(/\{\{(\w+)\}\}/g)].map((m) => m[1]).sort();
+		assert.deepEqual(
+			placeholders(en[key]!),
+			placeholders(vi[key]!),
+			`placeholder mismatch ${key}`,
+		);
+	}
+	const files = execFileSync(
+		"git",
+		["ls-files", "frontend/src", "apps/web"],
+		{ encoding: "utf8" },
+	)
+		.split("\n")
+		.filter((f) => /\.(ts|tsx)$/.test(f));
+	const referenced = new Set<string>();
+	for (const file of files) {
+		const source = readFileSync(file, "utf8");
+		for (const match of source.matchAll(/["'`](mer\.[\w.]+)["'`]/g)) {
+			referenced.add(match[1]!);
+		}
+	}
+	for (const key of referenced) {
+		if (key.startsWith("mer.landing.")) continue; // apps/web dictionary
+		assert.ok(en[key], `referenced key missing in en.json: ${key}`);
+		assert.ok(vi[key], `referenced key missing in vi.json: ${key}`);
+	}
+});
+
+test("i18n guard: no hardcoded Vietnamese in frontend source", () => {
+	const files = execFileSync(
+		"git",
+		["ls-files", "frontend/src", "apps/web"],
+		{ encoding: "utf8" },
+	)
+		.split("\n")
+		.filter((f) => /\.(ts|tsx)$/.test(f))
+		.filter((f) => !ALLOWLIST.some((a) => f.startsWith(a)));
+	const offenders: string[] = [];
+	for (const file of files) {
+		readFileSync(file, "utf8")
+			.split("\n")
+			.forEach((line, i) => {
+				if (VIETNAMESE.test(line)) offenders.push(`${file}:${i + 1}`);
+			});
+	}
+	assert.deepEqual(offenders, []);
+});
+
+test("search normalization parity: frontend and backend agree", async () => {
+	const fe = await import("../../frontend/src/lib/mer/text.js");
+	const be = await import(
+		"../../packages/backend-platform/src/text-normalize.js"
+	);
+	const cases = [
+		"  dien   thoai ",
+		"Điện thoại",
+		"DIEN THOAI",
+		"Đơn-hàng #123!",
+		"Khách   Hàng",
+		"",
+		null,
+		123,
+	];
+	for (const value of cases) {
+		assert.equal(
+			fe.normalizeSearchText(value),
+			be.normalizeSearchText(value),
+			`normalize mismatch for ${String(value)}`,
+		);
+	}
+	assert.ok(fe.matchesSearch("  dien   thoai ", "Điện thoại"));
+	assert.ok(be.matchesSearch("DIEN THOAI", "điện-thoại"));
+	assert.ok(fe.matchesSearch("điện thoại", "dien thoai"));
+});

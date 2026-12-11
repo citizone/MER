@@ -152,7 +152,7 @@ test("brand landing: renders metadata with featured products resolved by ID", ()
 
 	const page = service.getPublicBrandPage("shop-a", "apple");
 	assert.ok(page);
-	assert.equal(page.metadata.title, "Apple chính hãng | MER Shop");
+	assert.equal(page.metadata.title, "Apple genuine | MER Shop");
 	assert.equal(
 		page.metadata.canonicalUrl,
 		"https://a.example.com/brands/apple",

@@ -120,7 +120,7 @@ test("adjustments need a reason and cannot drive stock below zero", () => {
 				delta: -1,
 				reason: "",
 			}),
-		/reason là bắt buộc/,
+		/reason is required/,
 	);
 	throwsCode(
 		() =>

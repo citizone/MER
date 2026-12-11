@@ -5,6 +5,7 @@ import {
 	isMoneyMetric,
 	lowStockRows,
 	metricLabel,
+	metricLabelKey,
 	seriesWindowStart,
 	topProducts,
 	type DashboardOrderLike,
@@ -134,9 +135,13 @@ test("dashboard low stock: only threshold-configured SKUs at/under threshold, mo
 	);
 });
 
-test("dashboard metric labels: Vietnamese, money vs count, unknown key passes through", () => {
-	assert.equal(metricLabel("sales.total"), "Doanh thu");
-	assert.equal(metricLabel("inventory.lowStockCount"), "SKU dưới ngưỡng tồn");
+test("dashboard metric labels: English fallback + i18n key, money vs count, unknown key passes through", () => {
+	assert.equal(metricLabel("sales.total"), "Revenue");
+	assert.equal(
+		metricLabel("inventory.lowStockCount"),
+		"SKUs below stock threshold",
+	);
+	assert.equal(metricLabelKey("sales.total"), "mer.dashboard.metric.sales.total");
 	assert.equal(metricLabel("custom.metric"), "custom.metric");
 	assert.equal(isMoneyMetric("sales.total"), true);
 	assert.equal(isMoneyMetric("sales.orders"), false);

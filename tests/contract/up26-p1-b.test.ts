@@ -259,7 +259,7 @@ test("HRM: cham cong QR/GPS, khuon mat seam, ca gay + tang ca, phieu luong giai 
 	} as never);
 	const explanation = up26.payslipExplanation(TENANT, run2.id, employee.id);
 	assert.equal(explanation.previousPeriod, "2026-11");
-	assert.ok(explanation.reasons.some((r) => r.includes("tăng ca")));
+	assert.ok(explanation.reasons.some((r) => r.includes("Overtime")));
 	const flow = up26.payrollFlow(TENANT, run1.id);
 	assert.ok(flow.insurancePayable > 0);
 	assert.equal(flow.nextStep, "post");

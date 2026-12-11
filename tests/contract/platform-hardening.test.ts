@@ -117,7 +117,7 @@ test("string ceilings and control characters are enforced, configurable", () => 
 		assertString("x".repeat(20_000), "f", { maxLength: 30_000 }).length,
 		20_000,
 	);
-	assert.throws(() => assertString("a\0b", "f"), /ký tự điều khiển/);
+	assert.throws(() => assertString("a\0b", "f"), /control characters/);
 	assert.throws(() => assertString("a\u0007b", "f"), ValidationError);
 	assert.equal(assertString("dòng 1\ndòng 2", "f"), "dòng 1\ndòng 2");
 	assert.throws(
@@ -205,11 +205,11 @@ test("safe object: prototype pollution, depth, size, circular blocked", () => {
 
 	let deep: Record<string, unknown> = { leaf: 1 };
 	for (let i = 0; i < 30; i += 1) deep = { child: deep };
-	assert.throws(() => assertSafeObject(deep, "body"), /lồng nhau/);
+	assert.throws(() => assertSafeObject(deep, "body"), /nested deeper/);
 
 	const circular: Record<string, unknown> = {};
 	circular.self = circular;
-	assert.throws(() => assertSafeObject(circular, "body"), /tham chiếu vòng/);
+	assert.throws(() => assertSafeObject(circular, "body"), /circular reference/);
 
 	assert.throws(
 		() => assertSafeObject({ items: new Array(2_000).fill(1) }, "body"),

@@ -65,3 +65,55 @@ test("sidebar: no template demo profile", () => {
 	assert.ok(!sidebar.includes("Anna Adame"));
 	assert.ok(sidebar.includes("getStoredSession"));
 });
+
+test("menus: labelKey/titleKey resolve in both locales, English fallback kept", () => {
+	const menus = readFileSync("frontend/src/config/module-menus.ts", "utf8");
+	const en = JSON.parse(
+		readFileSync("frontend/src/components/Common/locales/en.json", "utf8"),
+	);
+	const vi = JSON.parse(
+		readFileSync("frontend/src/components/Common/locales/vi.json", "utf8"),
+	);
+	const labelKeys = [...menus.matchAll(/"labelKey": "([^"]+)"/g)].map(
+		(m) => m[1] ?? "",
+	);
+	const titleKeys = [...menus.matchAll(/"titleKey": "([^"]+)"/g)].map(
+		(m) => m[1] ?? "",
+	);
+	assert.ok(labelKeys.length > 400 && titleKeys.length === 55);
+	for (const key of [...labelKeys, ...titleKeys]) {
+		assert.ok(key.startsWith("mer.menu."), key);
+		assert.ok(en[key]?.trim(), `en missing ${key}`);
+		assert.ok(vi[key]?.trim(), `vi missing ${key}`);
+	}
+	// Group keys too.
+	for (const group of [
+		"sales",
+		"inventory",
+		"customers",
+		"finance",
+		"people",
+		"reports",
+		"operations",
+		"website",
+		"system",
+	]) {
+		assert.ok(en[`mer.menu.group.${group}`], group);
+		assert.ok(vi[`mer.menu.group.${group}`], group);
+	}
+});
+
+test("search text: accent/whitespace/punctuation-insensitive matching", async () => {
+	const { normalizeSearchText, matchesSearch } = await import(
+		"../../frontend/src/lib/mer/text.js"
+	);
+	assert.equal(normalizeSearchText("  Khách   Hàng! "), "khach hang");
+	assert.equal(normalizeSearchText("Đơn-hàng"), "don hang");
+	assert.equal(normalizeSearchText(null), "");
+	assert.equal(normalizeSearchText(123), "123");
+	assert.ok(matchesSearch("khach hang", "Khách hàng"));
+	assert.ok(matchesSearch("  ĐƠN   HÀNG ", "don-hang"));
+	assert.ok(!matchesSearch("kho", "Khách hàng"));
+	assert.ok(matchesSearch("", "anything"));
+	assert.ok(matchesSearch("customers", "Customers", "Khách hàng"));
+});

@@ -475,7 +475,7 @@ test("HR-RECRUIT-01: candidates flow the pipeline and a hired candidate converts
 	});
 	assert.throws(
 		() => s.hrm.moveCandidateStage(TENANT, other.id, { stage: "rejected" }),
-		/rejectionReason là bắt buộc/,
+		/rejectionReason is required/,
 	);
 	const rejected = s.hrm.moveCandidateStage(TENANT, other.id, {
 		stage: "rejected",

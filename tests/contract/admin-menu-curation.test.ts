@@ -53,7 +53,7 @@ const menuItems = menus.flatMap((mod) =>
 const DENIED_ID =
 	/(^|-)(onboarding|guide|guides|docs|help|invite|accept-invite|verify-email|register|auth|starter-kit|import-preview)($|-)/;
 const DENIED_LABEL =
-	/hướng dẫn|chấp nhận lời mời|xác thực email|đăng ký tài khoản|mời người dùng|bộ khởi đầu/i;
+	/hướng dẫn|chấp nhận lời mời|xác thực email|đăng ký tài khoản|mời người dùng|bộ khởi đầu|setup guide|accept invite|email verification|register account|invite users|starter kits/i;
 
 test("menu: no docs/guide/onboarding/auth-flow items in the sidebar", () => {
 	assert.ok(menuItems.length > 0);
@@ -107,7 +107,7 @@ test("menu: every menu link resolves to a declared section", () => {
 	}
 });
 
-test("menu: labels and titles are Vietnamese names, not slugs", () => {
+test("menu: labels and titles are English fallback names, not slugs", () => {
 	const slugLike = /^[a-z0-9]+(-[a-z0-9]+)+$/;
 	const singleWordSlug = /^[a-z]+$/;
 	for (const { mod, sub } of menuItems) {
@@ -137,15 +137,15 @@ test("menu: professional ERP groups, every module curated", () => {
 	assert.deepEqual(
 		groupOrder.map((group) => groupLabels[group]),
 		[
-			"Bán hàng",
-			"Kho & sản phẩm",
-			"Khách hàng",
-			"Kế toán & tài chính",
-			"Nhân sự",
-			"Báo cáo",
-			"Vận hành",
+			"Sales",
+			"Inventory & Products",
+			"Customers",
+			"Accounting & Finance",
+			"People",
+			"Reports",
+			"Operations",
 			"Website & Platform",
-			"Hệ thống",
+			"System",
 		],
 	);
 	// Modules are emitted in group order, each with at least one
@@ -180,5 +180,5 @@ test("menu: curation lives in the generator and the sidebar consumes it", () => 
 	);
 	assert.ok(sidebar.includes("menuSubmenus"));
 	assert.ok(sidebar.includes("MENU_GROUP_ORDER"));
-	assert.ok(sidebar.includes('"Tổng quan"'));
+	assert.ok(sidebar.includes('"mer.shell.overview"'));
 });

@@ -35,9 +35,9 @@ test("platformRows + platformStatusLabel mapping", () => {
 	assert.deepEqual(lib.platformRows({ code: "news" }), [{ code: "news" }]);
 	assert.deepEqual(lib.platformRows(null), []);
 	assert.deepEqual(lib.platformRows("x"), []);
-	assert.equal(lib.platformStatusLabel("draft"), "Bản nháp");
-	assert.equal(lib.platformStatusLabel(true), "Có");
-	assert.equal(lib.platformStatusLabel(false), "Không");
+	assert.equal(lib.platformStatusLabel("draft"), "mer.platform.draft");
+	assert.equal(lib.platformStatusLabel(true), "mer.platform.yes");
+	assert.equal(lib.platformStatusLabel(false), "mer.platform.no");
 	assert.equal(lib.platformStatusLabel("unknown-value"), "unknown-value");
 	assert.equal(lib.platformStatusLabel(null), "—");
 });
@@ -146,7 +146,7 @@ test("flags: tenant list/override/evaluate; global create is not a tenant endpoi
 			key,
 			description: "Beta",
 		}),
-		/chưa được khai báo/,
+		/not declared/,
 	);
 	// Seed the flag through the platform-scope API, then drive the tenant
 	// surface through the frontend client.
@@ -224,7 +224,7 @@ test("errors map to MerApiError; undeclared paths are refused client-side", asyn
 	] as const) {
 		await assert.rejects(
 			lib.platformList(owner.tenantId, moduleSlug, path),
-			/chưa được khai báo/,
+			/not declared/,
 		);
 	}
 	await assert.rejects(
@@ -233,6 +233,6 @@ test("errors map to MerApiError; undeclared paths are refused client-side", asyn
 			"platform-core",
 			"/modules/pos-sales",
 		),
-		/chưa được khai báo/,
+		/not declared/,
 	);
 });

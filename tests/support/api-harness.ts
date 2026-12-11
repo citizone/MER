@@ -8,7 +8,7 @@ const apiRequire = createRequire(join(REPO_ROOT, "apps/api/package.json"));
 apiRequire("reflect-metadata");
 const { Global, Module, ValidationPipe, VersioningType } = apiRequire("@nestjs/common");
 const { APP_FILTER, APP_GUARD, APP_INTERCEPTOR, NestFactory } = apiRequire("@nestjs/core");
-import { DATABASE } from "../../packages/backend-platform/src/index";
+import { DATABASE, normalizeSearchText } from "../../packages/backend-platform/src/index";
 import * as BackendModules from "../../packages/backend-modules/src/public";
 import { UserAccountsService } from "../../packages/backend-modules/src/groups/system/modules/user-accounts/application/user-accounts.service";
 import { ApiErrorFilter } from "../../apps/api/src/api-error.filter";
@@ -137,6 +137,25 @@ export class FakeDatabase {
 		where: string,
 		params: unknown[],
 	): boolean {
+		// Normalized search clause (searchTextSqlExpression): the LIKE
+		// params already carry the normalized needle; mirror
+		// matchesSearch semantics on sku/name.
+		if (where.includes("regexp_replace(lower(translate")) {
+			const like = where.match(/LIKE \$(\d+)/);
+			const term = String(params[Number(like?.[1] ?? 0) - 1] ?? "").replace(
+				/%/g,
+				"",
+			);
+			const compact = term.replace(/ /g, "");
+			const hit = [row.sku, row.name].some((field) => {
+				const haystack = normalizeSearchText(field);
+				return (
+					haystack.includes(term) ||
+					haystack.replace(/ /g, "").includes(compact)
+				);
+			});
+			if (!hit) return false;
+		}
 		// ILIKE search clause: (sku ILIKE $n OR name ILIKE $n)
 		const ilike = where.match(/\(sku ILIKE \$(\d+) OR name ILIKE \$\d+\)/);
 		if (ilike) {

@@ -135,6 +135,6 @@ test("errors: duplicate and incompatible plugin map to MerApiError", async () =>
 	);
 	await assert.rejects(
 		lib.platformDelete(owner.tenantId, "extension-sdk", `/plugins/${code}`),
-		/chưa được khai báo/,
+		/not declared/,
 	);
 });

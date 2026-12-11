@@ -323,7 +323,7 @@ test("INT-UP26 health: failed batches, overdue drafts and pending payments group
 	assert.equal(tax.overdueDraftInvoices[0]!.einvoiceId, "inv-old");
 	assert.equal(tax.needsAction, true);
 	assert.ok(
-		tax.suggestedActions.some((action) => action.includes("trong hôm nay")),
+		tax.suggestedActions.some((action) => action.includes("today")),
 	);
 	const momo = report.providers.find((h) => h.provider === "momo-qr");
 	assert.ok(momo);

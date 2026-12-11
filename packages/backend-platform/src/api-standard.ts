@@ -84,7 +84,7 @@ export function createErrorEnvelope(
 ): ApiErrorEnvelope {
 	const body: ApiErrorBody = {
 		code: sanitizeErrorCode(code),
-		message: sanitizeText(message) || "Đã xảy ra lỗi",
+		message: sanitizeText(message) || "An error occurred",
 		requestId: sanitizeRequestId(requestId),
 	};
 	if (details !== undefined) body.details = details;
@@ -118,7 +118,7 @@ export class ApiError extends Error {
 		status: number = 400,
 		readonly details?: unknown,
 	) {
-		super(sanitizeText(message) || "Đã xảy ra lỗi");
+		super(sanitizeText(message) || "An error occurred");
 		this.name = "ApiError";
 		this.code = sanitizeErrorCode(code);
 		this.status =
@@ -149,18 +149,18 @@ export function assertNonEmptyString(
 	};
 	if (typeof value !== "string" || value.trim().length === 0) {
 		// A missing/invalid field is a client error (400), never a 500.
-		fail("REQUIRED", `${field} là bắt buộc`);
+		fail("REQUIRED", `${field} is required`);
 	}
 	const trimmed = (value as string).trim();
 	const maxLength = options.maxLength ?? DEFAULT_MAX_STRING_LENGTH;
 	if (trimmed.length > maxLength) {
 		fail(
 			"TOO_LONG",
-			`${field} tối đa ${maxLength} ký tự, đang có ${trimmed.length}`,
+			`${field} at most ${maxLength} characters, currently ${trimmed.length}`,
 		);
 	}
 	if (hasControlChars(trimmed)) {
-		fail("INVALID_CHARS", `${field} chứa ký tự điều khiển không hợp lệ`);
+		fail("INVALID_CHARS", `${field} contains invalid control characters`);
 	}
 	return trimmed;
 }
@@ -247,7 +247,7 @@ export function requireIdempotencyKey(value: unknown): string {
 	if (!isValidIdempotencyKey(value)) {
 		throw new ApiError(
 			"VALIDATION_FAILED",
-			"Idempotency-Key hợp lệ (16-128 ký tự) là bắt buộc",
+			"A valid Idempotency-Key (16-128 characters) is required",
 			400,
 			{
 				fields: [
@@ -255,7 +255,7 @@ export function requireIdempotencyKey(value: unknown): string {
 						field: "Idempotency-Key",
 						code: "REQUIRED",
 						message:
-							"Idempotency-Key hợp lệ (16-128 ký tự) là bắt buộc",
+							"A valid Idempotency-Key (16-128 characters) is required",
 					},
 				],
 			},

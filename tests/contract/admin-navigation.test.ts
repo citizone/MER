@@ -217,7 +217,7 @@ test("navigation: profile page, not-found page and MER branding exist", () => {
 	assert.ok(!profile.includes("Anna Adame"), "demo person in profile");
 
 	const notFound = read("frontend/src/app/not-found.tsx");
-	assert.ok(notFound.includes("Không tìm thấy trang"), "404 not Vietnamese");
+	assert.ok(notFound.includes("mer.notFound.title"), "404 not localised");
 	assert.ok(notFound.includes("/dashboard"), "404 has no way back");
 
 	const footer = read("frontend/src/layouts/Layouts/Footer.tsx");

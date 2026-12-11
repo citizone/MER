@@ -107,6 +107,6 @@ test("errors: unknown blueprint and validation map to MerApiError", async () => 
 			"/blueprints/news",
 			{},
 		),
-		/chưa được khai báo/,
+		/not declared/,
 	);
 });

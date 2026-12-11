@@ -77,14 +77,14 @@ test("dashboard leads with CEO dashboard, retained widgets below", () => {
 	// CEO sections all present, wired to the executive CEO endpoint.
 	const ceoSrc = read("frontend/src/components/mer/ceo/CeoDashboard.tsx");
 	for (const section of [
-		"Bảng điều hành CEO",
-		"Cơ cấu doanh thu",
-		"Doanh thu & đơn hàng theo ngày",
-		"Doanh thu theo kênh",
-		"Doanh thu theo cửa hàng",
-		"Cơ cấu chi phí",
-		"Tổng kết đơn hàng",
-		"Việc cần xử lý ngay",
+		"mer.dashboard.title",
+		"mer.ceo.revenueComposition",
+		"mer.ceo.revenueOrdersByDay",
+		"mer.ceo.revenueByChannel",
+		"mer.ceo.revenueByStore",
+		"mer.ceo.costStructure",
+		"mer.ceo.orderSummary",
+		"mer.ceo.actionQueue",
 	]) {
 		assert.ok(ceoSrc.includes(section), `CEO dashboard has ${section}`);
 	}

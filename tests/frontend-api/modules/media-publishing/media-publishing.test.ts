@@ -94,5 +94,5 @@ test("platform client: backend errors surface as MerApiError with code", async (
 		lib.platformList(owner.tenantId, slug, "/categories/khong-co"),
 		(error: any) => error.status === 404 && error.code === "CATEGORY_NOT_FOUND",
 	);
-	assert.equal(lib.platformStatusLabel("published"), "Đã xuất bản");
+	assert.equal(lib.platformStatusLabel("published"), "mer.platform.published");
 });

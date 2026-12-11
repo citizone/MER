@@ -91,6 +91,6 @@ test("errors: validation maps, query-string list path filters by site", async ()
 	assert.ok(filtered.every((k: any) => k.siteId === siteId));
 	await assert.rejects(
 		lib.platformDelete(owner.tenantId, "headless-api", "/keys/abc"),
-		/chưa được khai báo/,
+		/not declared/,
 	);
 });
