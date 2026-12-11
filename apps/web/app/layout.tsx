@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Script from "next/script";
 import type { ReactNode } from "react";
 import { landingText } from "../components/landing/locales";
+import SiteShell from "../components/site/SiteShell";
 
 /**
  * Google tag (gtag.js), measurement ID G-SS0HEQPR5S. Loaded only on
@@ -40,33 +41,35 @@ const GOOGLE_TAG = `(function () {
  * landing stylesheet is no longer loaded.
  */
 export const metadata: Metadata = {
-    title: {
-        default: landingText.vi["mer.landing.seoTitle"],
-        template: "%s | MER",
-    },
-    description: landingText.vi["mer.landing.seoDescriptionShort"],
-    icons: { icon: "/images/mer-badge.svg" },
+	title: {
+		default: landingText.vi["mer.landing.seoTitle"],
+		template: "%s | MER",
+	},
+	description: landingText.vi["mer.landing.seoDescriptionShort"],
+	icons: { icon: "/images/mer-badge.svg" },
 };
 
 export default function Layout({ children }: { children: ReactNode }) {
-    return (
-        <html lang="vi">
-            <head>
-                <Script id="google-tag" strategy="beforeInteractive">
-                    {GOOGLE_TAG}
-                </Script>
-                <link rel="preconnect" href="https://fonts.googleapis.com" />
-                <link
-                    rel="preconnect"
-                    href="https://fonts.gstatic.com"
-                    crossOrigin="anonymous"
-                />
-                <link
-                    href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700;800&family=Playfair+Display:wght@700;800;900&display=swap"
-                    rel="stylesheet"
-                />
-            </head>
-            <body>{children}</body>
-        </html>
-    );
+	return (
+		<html lang="vi">
+			<head>
+				<Script id="google-tag" strategy="beforeInteractive">
+					{GOOGLE_TAG}
+				</Script>
+				<link rel="preconnect" href="https://fonts.googleapis.com" />
+				<link
+					rel="preconnect"
+					href="https://fonts.gstatic.com"
+					crossOrigin="anonymous"
+				/>
+				<link
+					href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700;800&family=Playfair+Display:wght@700;800;900&display=swap"
+					rel="stylesheet"
+				/>
+			</head>
+			<body>
+				<SiteShell>{children}</SiteShell>
+			</body>
+		</html>
+	);
 }

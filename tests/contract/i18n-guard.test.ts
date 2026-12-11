@@ -15,6 +15,11 @@ import test from "node:test";
  */
 const ALLOWLIST = [
 	"apps/web/components/landing/locales.ts",
+	// Bilingual { vi, en } content data for the public MER Platform
+	// site (categories, products, examples, articles); UI strings
+	// still live in the landing dictionary above.
+	"apps/web/components/site/content.ts",
+	"apps/web/components/site/products.ts",
 	"frontend/src/common/data/",
 	"frontend/src/components/Common/data/country.ts",
 	"frontend/src/components/Common/data/languages.ts",
@@ -135,9 +140,8 @@ test("i18n guard: no hardcoded English UI text bypassing i18n", () => {
 
 test("search normalization parity: frontend and backend agree", async () => {
 	const fe = await import("../../frontend/src/lib/mer/text.js");
-	const be = await import(
-		"../../packages/backend-platform/src/text-normalize.js"
-	);
+	const be =
+		await import("../../packages/backend-platform/src/text-normalize.js");
 	const cases = [
 		"  dien   thoai ",
 		"Điện thoại",

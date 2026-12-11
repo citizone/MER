@@ -1,0 +1,1208 @@
+"use client";
+
+/**
+ * Page views for the public MER Platform site: about/story,
+ * solution categories + detail, product list (filter + diacritic-
+ * free search + sort) + detail, example blueprints + detail,
+ * articles + article categories + detail, contact with query
+ * prefill, and the friendly 404. Data comes from ./content and
+ * ./products (59 real modules from docs/modules); UI strings from
+ * the landing dictionary.
+ */
+import React, { useMemo, useState } from "react";
+import Image from "next/image";
+import Link from "next/link";
+import { useSearchParams } from "next/navigation";
+import styles from "../landing/landing.module.css";
+import site from "./site.module.css";
+import { matchesSearch, useLanguage } from "./language";
+import {
+	ARTICLE_CATEGORIES,
+	ARTICLES,
+	CATEGORIES,
+	EXAMPLES,
+	POSTER_BACKEND,
+	POSTER_LAUNCH,
+} from "./content";
+import { PRODUCTS, type SiteProduct } from "./products";
+import {
+	ArticleCard,
+	CategoryCard,
+	CtaBand,
+	ExampleCard,
+	PageHero,
+	ProductRow,
+	SectionHead,
+	posterFor,
+	productName,
+} from "./ui";
+import ContactForm, { type ContactPrefill } from "./ContactForm";
+import { CONTACT_EMAIL } from "./SiteShell";
+
+const categoryBySlug = (slug: string) =>
+	CATEGORIES.find((category) => category.slug === slug);
+const productsInCategory = (slug: string) =>
+	PRODUCTS.filter((product) =>
+		product.categories.includes(slug as SiteProduct["categories"][number]),
+	);
+const articleCategoryName = (slug: string, language: "vi" | "en") =>
+	ARTICLE_CATEGORIES.find((category) => category.slug === slug)?.name[
+		language
+	] ?? slug;
+
+/* ---------------- About / story ---------------- */
+
+export function AboutView() {
+	const { t } = useLanguage();
+	const rows = [
+		{
+			title: t("mer.landing.aboutGoal1Title"),
+			text: t("mer.landing.aboutGoal1Text"),
+			img: POSTER_BACKEND,
+			pos: "50% 42%",
+			flip: false,
+		},
+		{
+			title: t("mer.landing.aboutGoal2Title"),
+			text: t("mer.landing.aboutGoal2Text"),
+			img: POSTER_LAUNCH,
+			pos: "50% 40%",
+			flip: true,
+		},
+		{
+			title: t("mer.landing.aboutTeamTitle"),
+			text: t("mer.landing.aboutTeamText"),
+			img: POSTER_BACKEND,
+			pos: "50% 66%",
+			flip: false,
+		},
+		{
+			title: t("mer.landing.aboutSaigonTitle"),
+			text: t("mer.landing.aboutSaigonText"),
+			img: POSTER_LAUNCH,
+			pos: "50% 64%",
+			flip: true,
+		},
+		{
+			title: t("mer.landing.aboutSupportTitle"),
+			text: t("mer.landing.aboutSupportText"),
+			img: POSTER_LAUNCH,
+			pos: "64% 42%",
+			flip: false,
+		},
+	];
+	return (
+		<>
+			<PageHero
+				kicker={t("mer.landing.aboutKicker")}
+				title={t("mer.landing.aboutTitle")}
+				lead={t("mer.landing.aboutLead")}
+				crumbs={[
+					{ href: "/", label: t("mer.landing.navHome") },
+					{ label: t("mer.landing.navAbout") },
+				]}
+				visualSlug="gioi-thieu"
+			>
+				<div className={site.heroActions}>
+					<Link href="/giai-phap" className={styles.btnGold}>
+						{t("mer.landing.navPacks")}
+					</Link>
+					<Link href="/lien-he" className={styles.btnBrown}>
+						{t("mer.landing.inboxNow")}
+					</Link>
+				</div>
+			</PageHero>
+			<section className={styles.section}>
+				<div className={styles.container}>
+					{rows.map((row) => (
+						<article
+							key={row.title}
+							className={`${site.storyRow} ${row.flip ? site.storyFlip : ""}`}
+						>
+							<figure>
+								<Image
+									src={row.img}
+									alt={row.title}
+									width={900}
+									height={675}
+									sizes="(max-width: 820px) 92vw, 560px"
+									style={{ objectPosition: row.pos }}
+								/>
+							</figure>
+							<div>
+								<h2>{row.title}</h2>
+								<p>{row.text}</p>
+							</div>
+						</article>
+					))}
+				</div>
+			</section>
+			<CtaBand
+				titleKey="mer.landing.aboutCtaTitle"
+				textKey="mer.landing.contactLead"
+			/>
+		</>
+	);
+}
+
+/* ---------------- Solution categories ---------------- */
+
+export function SolutionsView() {
+	const { t } = useLanguage();
+	return (
+		<>
+			<PageHero
+				kicker={t("mer.landing.solutionsKicker")}
+				title={t("mer.landing.solutionsTitle")}
+				lead={t("mer.landing.solutionsLead")}
+				crumbs={[
+					{ href: "/", label: t("mer.landing.navHome") },
+					{ label: t("mer.landing.navPacks") },
+				]}
+				visualSlug="giai-phap"
+			/>
+			<section className={styles.section}>
+				<div className={styles.container}>
+					<div className={site.cardGrid}>
+						{CATEGORIES.map((category) => (
+							<CategoryCard
+								key={category.slug}
+								category={category}
+								productCount={
+									productsInCategory(category.slug).length
+								}
+							/>
+						))}
+					</div>
+				</div>
+			</section>
+			<CtaBand />
+		</>
+	);
+}
+
+export function CategoryDetailView({ slug }: { slug: string }) {
+	const { t, pick, language } = useLanguage();
+	const category = categoryBySlug(slug);
+	if (!category) return <NotFoundView />;
+	const products = productsInCategory(slug);
+	const examples = EXAMPLES.filter(
+		(example) => example.categorySlug === slug,
+	);
+	const articles = ARTICLES.slice(0, 3);
+	return (
+		<>
+			<PageHero
+				kicker={t("mer.landing.solutionsKicker")}
+				title={pick(category.name)}
+				lead={pick(category.description)}
+				crumbs={[
+					{ href: "/", label: t("mer.landing.navHome") },
+					{
+						href: "/giai-phap",
+						label: t("mer.landing.navPacks"),
+					},
+					{ label: pick(category.name) },
+				]}
+				visualSlug={category.slug}
+			>
+				<div className={site.heroActions}>
+					<Link
+						href={`/lien-he?danh-muc=${category.slug}`}
+						className={styles.btnGold}
+					>
+						{t("mer.landing.talkNow")}
+					</Link>
+					<Link
+						href={`/san-pham?danh-muc=${category.slug}`}
+						className={styles.btnBrown}
+					>
+						{t("mer.landing.productsCount", {
+							v0: products.length,
+						})}
+					</Link>
+				</div>
+			</PageHero>
+			<section className={styles.section}>
+				<div className={styles.container}>
+					<SectionHead
+						kicker={t("mer.landing.featuresTitle")}
+						title={pick(category.tagline)}
+					/>
+					<ul className={site.featureList}>
+						{category.highlights[language].map(
+							(highlight, index) => (
+								<li key={highlight}>
+									<span className={site.dot}>
+										{index + 1}
+									</span>
+									<span>{highlight}</span>
+								</li>
+							),
+						)}
+					</ul>
+				</div>
+			</section>
+			<section className={`${styles.section} ${styles.sectionTint}`}>
+				<div className={styles.container}>
+					<SectionHead
+						kicker={t("mer.landing.navProducts")}
+						title={t("mer.landing.categoryProducts")}
+						action={
+							<Link
+								href={`/san-pham?danh-muc=${category.slug}`}
+								className={styles.btnBrown}
+							>
+								{t("mer.landing.viewAll")}
+							</Link>
+						}
+					/>
+					<div className={site.productList}>
+						{products.slice(0, 8).map((product) => (
+							<ProductRow key={product.slug} product={product} />
+						))}
+					</div>
+				</div>
+			</section>
+			{examples.length > 0 ? (
+				<section className={styles.section}>
+					<div className={styles.container}>
+						<SectionHead
+							kicker={t("mer.landing.navExamples")}
+							title={t("mer.landing.categoryExamples")}
+						/>
+						<div className={site.cardGrid}>
+							{examples.map((example) => (
+								<ExampleCard
+									key={example.slug}
+									example={example}
+								/>
+							))}
+						</div>
+					</div>
+				</section>
+			) : null}
+			<section className={`${styles.section} ${styles.sectionTint}`}>
+				<div className={styles.container}>
+					<SectionHead
+						kicker={t("mer.landing.navArticles")}
+						title={t("mer.landing.categoryArticles")}
+						action={
+							<Link href="/bai-viet" className={styles.btnBrown}>
+								{t("mer.landing.viewAll")}
+							</Link>
+						}
+					/>
+					<div className={site.cardGrid}>
+						{articles.map((article) => (
+							<ArticleCard
+								key={article.slug}
+								article={article}
+								categoryName={articleCategoryName(
+									article.categorySlug,
+									language,
+								)}
+							/>
+						))}
+					</div>
+				</div>
+			</section>
+			<CtaBand href={`/lien-he?danh-muc=${category.slug}`} />
+		</>
+	);
+}
+
+/* ---------------- Products ---------------- */
+
+type SortMode = "name" | "routes" | "group";
+
+export function ProductsView() {
+	const { t, pick, language } = useLanguage();
+	const searchParams = useSearchParams();
+	const initialCategory = searchParams.get("danh-muc") ?? "";
+	const [query, setQuery] = useState("");
+	const [categorySlug, setCategorySlug] = useState(
+		categoryBySlug(initialCategory) ? initialCategory : "",
+	);
+	const [sort, setSort] = useState<SortMode>("name");
+
+	const results = useMemo(() => {
+		const filtered = PRODUCTS.filter((product) => {
+			if (
+				categorySlug &&
+				!product.categories.includes(
+					categorySlug as SiteProduct["categories"][number],
+				)
+			) {
+				return false;
+			}
+			const haystack = [
+				product.nameVi,
+				product.nameEn,
+				product.descVi,
+				product.descEn,
+				product.groupVi,
+				product.groupEn,
+				product.slug.replace(/-/g, " "),
+				...product.featuresVi,
+				...product.featuresEn,
+			].join(" ");
+			return matchesSearch(haystack, query);
+		});
+		const sorted = [...filtered];
+		if (sort === "name") {
+			sorted.sort((a, b) =>
+				productName(a, language).localeCompare(
+					productName(b, language),
+					language === "vi" ? "vi" : "en",
+				),
+			);
+		} else if (sort === "routes") {
+			sorted.sort((a, b) => b.routes - a.routes);
+		} else {
+			sorted.sort((a, b) =>
+				(language === "vi" ? a.groupVi : a.groupEn).localeCompare(
+					language === "vi" ? b.groupVi : b.groupEn,
+				),
+			);
+		}
+		return sorted;
+	}, [query, categorySlug, sort, language]);
+
+	const syncCategory = (slug: string) => {
+		setCategorySlug(slug);
+		const url = slug ? `/san-pham?danh-muc=${slug}` : "/san-pham";
+		window.history.replaceState(null, "", url);
+	};
+
+	return (
+		<>
+			<PageHero
+				kicker={t("mer.landing.productsKicker")}
+				title={t("mer.landing.productsTitle")}
+				lead={t("mer.landing.productsLead")}
+				crumbs={[
+					{ href: "/", label: t("mer.landing.navHome") },
+					{ label: t("mer.landing.navProducts") },
+				]}
+				visualSlug="san-pham"
+			/>
+			<section className={styles.section}>
+				<div className={styles.container}>
+					<div className={site.toolbar}>
+						<label>
+							{t("mer.landing.searchLabel")}
+							<input
+								type="search"
+								value={query}
+								onChange={(event) =>
+									setQuery(event.target.value)
+								}
+								placeholder={t("mer.landing.searchProducts")}
+								aria-label={t("mer.landing.searchLabel")}
+							/>
+						</label>
+						<label>
+							{t("mer.landing.filterCategory")}
+							<select
+								value={categorySlug}
+								onChange={(event) =>
+									syncCategory(event.target.value)
+								}
+								aria-label={t("mer.landing.filterCategory")}
+							>
+								<option value="">
+									{t("mer.landing.filterAll")}
+								</option>
+								{CATEGORIES.map((category) => (
+									<option
+										key={category.slug}
+										value={category.slug}
+									>
+										{pick(category.name)} (
+										{
+											productsInCategory(category.slug)
+												.length
+										}
+										)
+									</option>
+								))}
+							</select>
+						</label>
+						<label>
+							{t("mer.landing.sortLabel")}
+							<select
+								value={sort}
+								onChange={(event) =>
+									setSort(event.target.value as SortMode)
+								}
+								aria-label={t("mer.landing.sortLabel")}
+							>
+								<option value="name">
+									{t("mer.landing.sortName")}
+								</option>
+								<option value="routes">
+									{t("mer.landing.sortRoutes")}
+								</option>
+								<option value="group">
+									{t("mer.landing.sortGroup")}
+								</option>
+							</select>
+						</label>
+					</div>
+					<ul className={site.chipRow}>
+						<li>
+							<button
+								type="button"
+								className={`${site.chip} ${categorySlug === "" ? site.chipActive : ""}`}
+								onClick={() => syncCategory("")}
+							>
+								{t("mer.landing.filterAll")}
+							</button>
+						</li>
+						{CATEGORIES.map((category) => (
+							<li key={category.slug}>
+								<button
+									type="button"
+									className={`${site.chip} ${categorySlug === category.slug ? site.chipActive : ""}`}
+									onClick={() => syncCategory(category.slug)}
+									aria-pressed={
+										categorySlug === category.slug
+									}
+								>
+									{pick(category.name)}
+								</button>
+							</li>
+						))}
+					</ul>
+					<div className={site.resultLine}>
+						<span role="status">
+							{t("mer.landing.resultsCount", {
+								v0: results.length,
+							})}
+						</span>
+						{query || categorySlug ? (
+							<button
+								type="button"
+								className={site.clearBtn}
+								onClick={() => {
+									setQuery("");
+									syncCategory("");
+								}}
+							>
+								{t("mer.landing.clearFilters")}
+							</button>
+						) : null}
+					</div>
+					{results.length === 0 ? (
+						<div className={site.emptyState}>
+							<p>{t("mer.landing.noResults")}</p>
+						</div>
+					) : (
+						<div className={site.productList}>
+							{results.map((product) => (
+								<ProductRow
+									key={product.slug}
+									product={product}
+								/>
+							))}
+						</div>
+					)}
+				</div>
+			</section>
+			<CtaBand />
+		</>
+	);
+}
+
+export function ProductDetailView({ slug }: { slug: string }) {
+	const { t, pick, language } = useLanguage();
+	const product = PRODUCTS.find((item) => item.slug === slug);
+	if (!product) return <NotFoundView />;
+	const name = productName(product, language);
+	const related = PRODUCTS.filter(
+		(item) =>
+			item.slug !== product.slug &&
+			item.categories.some((category) =>
+				product.categories.includes(category),
+			),
+	).slice(0, 4);
+	const gallery = [0, 1, 2].map((offset) =>
+		posterFor(`${product.slug}-${offset}`),
+	);
+	return (
+		<>
+			<PageHero
+				kicker={language === "vi" ? product.groupVi : product.groupEn}
+				title={name}
+				lead={language === "vi" ? product.descVi : product.descEn}
+				crumbs={[
+					{ href: "/", label: t("mer.landing.navHome") },
+					{
+						href: "/san-pham",
+						label: t("mer.landing.navProducts"),
+					},
+					{ label: name },
+				]}
+				visualSlug={product.slug}
+			>
+				<div className={site.heroActions}>
+					<Link
+						href={`/lien-he?san-pham=${product.slug}`}
+						className={styles.btnGold}
+					>
+						{t("mer.landing.talkAboutProduct")}
+					</Link>
+				</div>
+			</PageHero>
+			<section className={styles.section}>
+				<div className={`${styles.container} ${site.detailGrid}`}>
+					<div>
+						<SectionHead title={t("mer.landing.featuresTitle")} />
+						<ul className={site.featureList}>
+							{(language === "vi"
+								? product.featuresVi
+								: product.featuresEn
+							).map((feature, index) => (
+								<li key={feature}>
+									<span className={site.dot}>
+										{index + 1}
+									</span>
+									<span>{feature}</span>
+								</li>
+							))}
+						</ul>
+						<div className={site.galleryStrip}>
+							{gallery.map((poster, index) => (
+								<figure key={index}>
+									<Image
+										src={poster.src}
+										alt={name}
+										width={440}
+										height={330}
+										sizes="(max-width: 640px) 46vw, 300px"
+										style={{
+											objectPosition: poster.pos,
+										}}
+									/>
+								</figure>
+							))}
+						</div>
+						<SectionHead title={t("mer.landing.infoCategories")} />
+						<ul className={site.chipRow}>
+							{product.categories.map((categorySlug) => {
+								const category = categoryBySlug(categorySlug);
+								if (!category) return null;
+								return (
+									<li key={categorySlug}>
+										<Link
+											className={site.chip}
+											href={`/giai-phap/${categorySlug}`}
+										>
+											{pick(category.name)}
+										</Link>
+									</li>
+								);
+							})}
+						</ul>
+					</div>
+					<aside className={site.infoBlock}>
+						<h2>{t("mer.landing.productInfo")}</h2>
+						<dl className={site.infoRows}>
+							<div>
+								<dt>{t("mer.landing.infoGroup")}</dt>
+								<dd>
+									{language === "vi"
+										? product.groupVi
+										: product.groupEn}
+								</dd>
+							</div>
+							<div>
+								<dt>{t("mer.landing.infoTier")}</dt>
+								<dd>{product.tier}</dd>
+							</div>
+							<div>
+								<dt>{t("mer.landing.infoRoutes")}</dt>
+								<dd>{product.routes}</dd>
+							</div>
+							<div>
+								<dt>{t("mer.landing.infoStatus")}</dt>
+								<dd>{t("mer.landing.statusLive")}</dd>
+							</div>
+						</dl>
+						<Link
+							href={`/lien-he?san-pham=${product.slug}`}
+							className={`${styles.btnGold} ${site.fullBtn}`}
+						>
+							{t("mer.landing.talkAboutProduct")}
+						</Link>
+					</aside>
+				</div>
+			</section>
+			<section className={`${styles.section} ${styles.sectionTint}`}>
+				<div className={styles.container}>
+					<SectionHead
+						kicker={t("mer.landing.navProducts")}
+						title={t("mer.landing.relatedProducts")}
+						action={
+							<Link href="/san-pham" className={styles.btnBrown}>
+								{t("mer.landing.viewAll")}
+							</Link>
+						}
+					/>
+					<div className={site.productList}>
+						{related.map((item) => (
+							<ProductRow key={item.slug} product={item} />
+						))}
+					</div>
+				</div>
+			</section>
+			<CtaBand href={`/lien-he?san-pham=${product.slug}`} />
+		</>
+	);
+}
+
+/* ---------------- Examples ---------------- */
+
+export function ExamplesView() {
+	const { t } = useLanguage();
+	return (
+		<>
+			<PageHero
+				kicker={t("mer.landing.examplesKicker")}
+				title={t("mer.landing.examplesTitle")}
+				lead={t("mer.landing.examplesLead")}
+				crumbs={[
+					{ href: "/", label: t("mer.landing.navHome") },
+					{ label: t("mer.landing.navExamples") },
+				]}
+				visualSlug="vi-du"
+			/>
+			<section className={styles.section}>
+				<div className={styles.container}>
+					<p className={styles.lead}>
+						{t("mer.landing.blueprintNote")}
+					</p>
+					<div className={site.cardGrid}>
+						{EXAMPLES.map((example) => (
+							<ExampleCard key={example.slug} example={example} />
+						))}
+					</div>
+				</div>
+			</section>
+			<CtaBand />
+		</>
+	);
+}
+
+export function ExampleDetailView({ slug }: { slug: string }) {
+	const { t, pick, language } = useLanguage();
+	const example = EXAMPLES.find((item) => item.slug === slug);
+	if (!example) return <NotFoundView />;
+	const category = categoryBySlug(example.categorySlug);
+	const modules = example.modules
+		.map((moduleSlug) =>
+			PRODUCTS.find((product) => product.slug === moduleSlug),
+		)
+		.filter((product): product is SiteProduct => Boolean(product));
+	const related = EXAMPLES.filter((item) => item.slug !== example.slug).slice(
+		0,
+		3,
+	);
+	const poster = posterFor(example.slug);
+	return (
+		<>
+			<PageHero
+				kicker={
+					category
+						? pick(category.name)
+						: t("mer.landing.navExamples")
+				}
+				title={pick(example.name)}
+				lead={pick(example.summary)}
+				crumbs={[
+					{ href: "/", label: t("mer.landing.navHome") },
+					{ href: "/vi-du", label: t("mer.landing.navExamples") },
+					{ label: pick(example.name) },
+				]}
+				visualSlug={example.slug}
+			>
+				<div className={site.heroActions}>
+					<Link
+						href={`/lien-he?vi-du=${example.slug}`}
+						className={styles.btnGold}
+					>
+						{t("mer.landing.buildLikeThis")}
+					</Link>
+				</div>
+			</PageHero>
+			<section className={styles.section}>
+				<div className={`${styles.container} ${site.detailGrid}`}>
+					<div className={site.prose}>
+						<p>
+							<strong>{t("mer.landing.blueprintNote")}</strong>
+						</p>
+						{example.body[language].map((paragraph) => (
+							<p key={paragraph.slice(0, 40)}>{paragraph}</p>
+						))}
+						<div className={site.articleHeroImg}>
+							<Image
+								src={poster.src}
+								alt={pick(example.name)}
+								width={1100}
+								height={550}
+								sizes="(max-width: 900px) 92vw, 760px"
+								style={{ objectPosition: poster.pos }}
+							/>
+						</div>
+						<h2>{t("mer.landing.exampleHighlights")}</h2>
+						<ul className={site.featureList}>
+							{example.highlights[language].map(
+								(highlight, index) => (
+									<li key={highlight}>
+										<span className={site.dot}>
+											{index + 1}
+										</span>
+										<span>{highlight}</span>
+									</li>
+								),
+							)}
+						</ul>
+					</div>
+					<aside className={site.infoBlock}>
+						<h2>{t("mer.landing.packUsed")}</h2>
+						<p>{pick(example.pack)}</p>
+						<h3>{t("mer.landing.modulesUsed")}</h3>
+						<dl className={site.infoRows}>
+							{modules.map((product) => (
+								<div key={product.slug}>
+									<dt>
+										<Link
+											href={`/san-pham/${product.slug}`}
+										>
+											{productName(product, language)}
+										</Link>
+									</dt>
+									<dd>{product.routes}</dd>
+								</div>
+							))}
+						</dl>
+						<Link
+							href={`/lien-he?vi-du=${example.slug}`}
+							className={`${styles.btnGold} ${site.fullBtn}`}
+						>
+							{t("mer.landing.buildLikeThis")}
+						</Link>
+					</aside>
+				</div>
+			</section>
+			<section className={`${styles.section} ${styles.sectionTint}`}>
+				<div className={styles.container}>
+					<SectionHead
+						kicker={t("mer.landing.navExamples")}
+						title={t("mer.landing.relatedExamples")}
+						action={
+							<Link href="/vi-du" className={styles.btnBrown}>
+								{t("mer.landing.viewAll")}
+							</Link>
+						}
+					/>
+					<div className={site.cardGrid}>
+						{related.map((item) => (
+							<ExampleCard key={item.slug} example={item} />
+						))}
+					</div>
+				</div>
+			</section>
+			<CtaBand href={`/lien-he?vi-du=${example.slug}`} />
+		</>
+	);
+}
+
+/* ---------------- Articles ---------------- */
+
+export function ArticlesView({ categorySlug }: { categorySlug?: string }) {
+	const { t, pick, language } = useLanguage();
+	const [query, setQuery] = useState("");
+	const activeCategory = categorySlug
+		? ARTICLE_CATEGORIES.find((category) => category.slug === categorySlug)
+		: undefined;
+	const articles = ARTICLES.filter((article) => {
+		if (categorySlug && article.categorySlug !== categorySlug) return false;
+		const haystack = [
+			article.title.vi,
+			article.title.en,
+			article.excerpt.vi,
+			article.excerpt.en,
+		].join(" ");
+		return matchesSearch(haystack, query);
+	}).sort((a, b) => b.date.localeCompare(a.date));
+	return (
+		<>
+			<PageHero
+				kicker={t("mer.landing.articlesKicker2")}
+				title={
+					activeCategory
+						? pick(activeCategory.name)
+						: t("mer.landing.articlesTitle2")
+				}
+				lead={
+					activeCategory
+						? pick(activeCategory.description)
+						: t("mer.landing.articlesLead")
+				}
+				crumbs={[
+					{ href: "/", label: t("mer.landing.navHome") },
+					...(activeCategory
+						? [
+								{
+									href: "/bai-viet",
+									label: t("mer.landing.navArticles"),
+								},
+								{ label: pick(activeCategory.name) },
+							]
+						: [{ label: t("mer.landing.navArticles") }]),
+				]}
+				visualSlug={categorySlug ?? "bai-viet"}
+			/>
+			<section className={styles.section}>
+				<div className={styles.container}>
+					<SectionHead
+						kicker={t("mer.landing.articleCategories")}
+						title={t("mer.landing.articlesCount", {
+							v0: articles.length,
+						})}
+					/>
+					<ul className={site.chipRow}>
+						<li>
+							<Link
+								href="/bai-viet"
+								className={`${site.chip} ${!categorySlug ? site.chipActive : ""}`}
+							>
+								{t("mer.landing.allArticles")}
+							</Link>
+						</li>
+						{ARTICLE_CATEGORIES.map((category) => (
+							<li key={category.slug}>
+								<Link
+									href={`/bai-viet/danh-muc/${category.slug}`}
+									className={`${site.chip} ${categorySlug === category.slug ? site.chipActive : ""}`}
+								>
+									{pick(category.name)}
+								</Link>
+							</li>
+						))}
+					</ul>
+					<div className={site.toolbar}>
+						<label>
+							{t("mer.landing.searchLabel")}
+							<input
+								type="search"
+								value={query}
+								onChange={(event) =>
+									setQuery(event.target.value)
+								}
+								placeholder={t("mer.landing.searchArticles")}
+								aria-label={t("mer.landing.searchLabel")}
+							/>
+						</label>
+					</div>
+					{articles.length === 0 ? (
+						<div className={site.emptyState}>
+							<p>{t("mer.landing.noResults")}</p>
+						</div>
+					) : (
+						<div className={site.cardGrid}>
+							{articles.map((article) => (
+								<ArticleCard
+									key={article.slug}
+									article={article}
+									categoryName={articleCategoryName(
+										article.categorySlug,
+										language,
+									)}
+								/>
+							))}
+						</div>
+					)}
+				</div>
+			</section>
+			<CtaBand />
+		</>
+	);
+}
+
+export function ArticleDetailView({ slug }: { slug: string }) {
+	const { t, pick, language } = useLanguage();
+	const article = ARTICLES.find((item) => item.slug === slug);
+	if (!article) return <NotFoundView />;
+	const related = ARTICLES.filter(
+		(item) =>
+			item.slug !== article.slug &&
+			item.categorySlug === article.categorySlug,
+	)
+		.concat(
+			ARTICLES.filter(
+				(item) =>
+					item.slug !== article.slug &&
+					item.categorySlug !== article.categorySlug,
+			),
+		)
+		.slice(0, 3);
+	const poster = posterFor(article.slug);
+	const date = new Intl.DateTimeFormat(
+		language === "vi" ? "vi-VN" : "en-GB",
+		{ day: "2-digit", month: "2-digit", year: "numeric" },
+	).format(new Date(`${article.date}T00:00:00`));
+	return (
+		<>
+			<PageHero
+				kicker={articleCategoryName(article.categorySlug, language)}
+				title={pick(article.title)}
+				lead={pick(article.excerpt)}
+				crumbs={[
+					{ href: "/", label: t("mer.landing.navHome") },
+					{
+						href: "/bai-viet",
+						label: t("mer.landing.navArticles"),
+					},
+					{
+						href: `/bai-viet/danh-muc/${article.categorySlug}`,
+						label: articleCategoryName(
+							article.categorySlug,
+							language,
+						),
+					},
+					{ label: pick(article.title) },
+				]}
+				visualSlug={article.slug}
+			>
+				<p className={site.metaLine} style={{ marginTop: 18 }}>
+					<span>{date}</span>
+					<span>
+						{t("mer.landing.readingTime", {
+							v0: article.readingMinutes,
+						})}
+					</span>
+				</p>
+			</PageHero>
+			<section className={styles.section}>
+				<div className={styles.container}>
+					<div className={site.articleHeroImg}>
+						<Image
+							src={poster.src}
+							alt={pick(article.title)}
+							width={1180}
+							height={590}
+							sizes="(max-width: 900px) 92vw, 1180px"
+							style={{ objectPosition: poster.pos }}
+						/>
+					</div>
+					<article
+						className={site.prose}
+						style={{ maxWidth: "76ch", marginInline: "auto" }}
+					>
+						{article.blocks.map((block, index) => {
+							if (block.type === "heading") {
+								return <h2 key={index}>{pick(block.text)}</h2>;
+							}
+							if (block.type === "quote") {
+								return (
+									<blockquote key={index}>
+										{pick(block.text)}
+									</blockquote>
+								);
+							}
+							if (block.type === "list") {
+								return (
+									<ul key={index}>
+										{block.items[language].map((item) => (
+											<li key={item}>{item}</li>
+										))}
+									</ul>
+								);
+							}
+							return <p key={index}>{pick(block.text)}</p>;
+						})}
+						<p>
+							<Link href="/bai-viet">
+								← {t("mer.landing.backToArticles")}
+							</Link>
+						</p>
+					</article>
+				</div>
+			</section>
+			<section className={`${styles.section} ${styles.sectionTint}`}>
+				<div className={styles.container}>
+					<SectionHead
+						kicker={t("mer.landing.navArticles")}
+						title={t("mer.landing.relatedArticles")}
+						action={
+							<Link href="/bai-viet" className={styles.btnBrown}>
+								{t("mer.landing.viewAll")}
+							</Link>
+						}
+					/>
+					<div className={site.cardGrid}>
+						{related.map((item) => (
+							<ArticleCard
+								key={item.slug}
+								article={item}
+								categoryName={articleCategoryName(
+									item.categorySlug,
+									language,
+								)}
+							/>
+						))}
+					</div>
+				</div>
+			</section>
+			<CtaBand />
+		</>
+	);
+}
+
+/* ---------------- Contact ---------------- */
+
+export function ContactView() {
+	const { t, pick, language } = useLanguage();
+	const searchParams = useSearchParams();
+	const prefill = useMemo<ContactPrefill>(() => {
+		const productSlug = searchParams.get("san-pham");
+		const exampleSlug = searchParams.get("vi-du");
+		const categorySlug = searchParams.get("danh-muc");
+		const product = PRODUCTS.find((item) => item.slug === productSlug);
+		if (product) {
+			const name = productName(product, language);
+			return {
+				typeSlug: product.categories[0],
+				subject: t("mer.landing.prefillProductSubject", {
+					v0: name,
+				}),
+				message: t("mer.landing.prefillProductMessage", {
+					v0: name,
+				}),
+				focusName: true,
+			};
+		}
+		const example = EXAMPLES.find((item) => item.slug === exampleSlug);
+		if (example) {
+			return {
+				typeSlug: example.categorySlug,
+				subject: t("mer.landing.prefillExampleSubject", {
+					v0: pick(example.name),
+				}),
+				message: t("mer.landing.prefillExampleMessage", {
+					v0: pick(example.name),
+				}),
+				focusName: true,
+			};
+		}
+		const category = categoryBySlug(categorySlug ?? "");
+		if (category) {
+			return {
+				typeSlug: category.slug,
+				subject: t("mer.landing.prefillCategorySubject", {
+					v0: pick(category.name),
+				}),
+				message: t("mer.landing.prefillCategoryMessage", {
+					v0: pick(category.name),
+				}),
+				focusName: true,
+			};
+		}
+		return {};
+		// Prefill is computed once from the query on first render;
+		// language is intentionally not a dependency so switching
+		// language does not wipe what the visitor typed.
+		// eslint-disable-next-line react-hooks/exhaustive-deps
+	}, [searchParams]);
+	return (
+		<>
+			<PageHero
+				kicker={t("mer.landing.contactPageKicker")}
+				title={t("mer.landing.contactPageTitle")}
+				lead={t("mer.landing.contactLead")}
+				crumbs={[
+					{ href: "/", label: t("mer.landing.navHome") },
+					{ label: t("mer.landing.navContact") },
+				]}
+				visualSlug="lien-he"
+			/>
+			<section className={styles.section}>
+				<div className={`${styles.container} ${styles.contactGrid}`}>
+					<div>
+						<p className={styles.kickerDark}>
+							{t("mer.landing.contactKicker")}
+						</p>
+						<h2 className={styles.h2}>
+							{t("mer.landing.contactTitle")}
+						</h2>
+						<p className={styles.lead}>
+							{t("mer.landing.contactInfoText")}
+						</p>
+						<ContactForm
+							key={`${prefill.subject ?? ""}-${prefill.typeSlug ?? ""}`}
+							prefill={prefill}
+						/>
+					</div>
+					<div>
+						<figure className={styles.contactPhoto}>
+							<Image
+								src={POSTER_LAUNCH}
+								alt={t("mer.landing.contactImgAlt")}
+								width={900}
+								height={1100}
+								sizes="(max-width: 900px) 92vw, 460px"
+								style={{ objectPosition: "50% 62%" }}
+							/>
+							<figcaption>
+								{t("mer.landing.footerSaigon")}
+							</figcaption>
+						</figure>
+						<div className={site.contactInfoCard}>
+							<h3>{t("mer.landing.contactInfoTitle")}</h3>
+							<p>{t("mer.landing.footerSaigon")}</p>
+							<p>
+								{t("mer.landing.footerEmailLabel")}{" "}
+								<a href={`mailto:${CONTACT_EMAIL}`}>
+									{CONTACT_EMAIL}
+								</a>
+							</p>
+						</div>
+					</div>
+				</div>
+			</section>
+		</>
+	);
+}
+
+/* ---------------- 404 ---------------- */
+
+export function NotFoundView() {
+	const { t } = useLanguage();
+	return (
+		<section className={`${styles.container} ${site.notFound}`}>
+			<div className={site.code}>404</div>
+			<h1>{t("mer.landing.notFoundTitle")}</h1>
+			<p>{t("mer.landing.notFoundText")}</p>
+			<div
+				className={site.heroActions}
+				style={{ justifyContent: "center" }}
+			>
+				<Link href="/" className={styles.btnGold}>
+					{t("mer.landing.navHome")}
+				</Link>
+				<Link href="/giai-phap" className={styles.btnBrown}>
+					{t("mer.landing.navPacks")}
+				</Link>
+				<Link href="/san-pham" className={styles.btnBrown}>
+					{t("mer.landing.navProducts")}
+				</Link>
+				<Link href="/bai-viet" className={styles.btnBrown}>
+					{t("mer.landing.navArticles")}
+				</Link>
+			</div>
+		</section>
+	);
+}

@@ -1,0 +1,34 @@
+import type { Metadata } from "next";
+import { notFound } from "next/navigation";
+import { ArticleDetailView } from "../../../components/site/views";
+import { ARTICLES } from "../../../components/site/content";
+import { pageMetadata } from "../../../components/site/seo";
+
+export function generateStaticParams() {
+	return ARTICLES.map((article) => ({ slug: article.slug }));
+}
+
+export async function generateMetadata({
+	params,
+}: {
+	params: Promise<{ slug: string }>;
+}): Promise<Metadata> {
+	const { slug } = await params;
+	const article = ARTICLES.find((item) => item.slug === slug);
+	if (!article) return {};
+	return pageMetadata({
+		title: `${article.title.vi} — MER Platform`,
+		description: article.excerpt.vi,
+		path: `/bai-viet/${article.slug}`,
+	});
+}
+
+export default async function ArticlePage({
+	params,
+}: {
+	params: Promise<{ slug: string }>;
+}) {
+	const { slug } = await params;
+	if (!ARTICLES.some((item) => item.slug === slug)) notFound();
+	return <ArticleDetailView slug={slug} />;
+}
