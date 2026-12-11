@@ -1047,10 +1047,10 @@ function buildIndex(): PaletteItem[] {
 	);
 	items.push({
 		href: "/portfolio",
-		titleVi: "PHAM PHUC DEV — Leader team dev MER",
-		titleEn: "PHAM PHUC DEV — MER dev team leader",
+		titleVi: "Leader team dev MER",
+		titleEn: "MER dev team leader",
 		kind: "project",
-		haystack: "portfolio pham phuc dev leader team dev mer tech lead",
+		haystack: "portfolio leader team dev mer tech lead",
 	});
 	for (const policy of POLICIES)
 		items.push({

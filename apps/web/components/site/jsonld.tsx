@@ -158,13 +158,10 @@ export const personJsonLd = {
 	"@context": "https://schema.org",
 	"@type": "ProfilePage",
 	mainEntity: {
-		"@type": "Person",
-		name: "PHAM PHUC DEV",
-		jobTitle: "Tech Lead and Custom Web App Developer",
+		"@type": "Organization",
+		name: "MER Team",
 		url: `${SITE_URL}/portfolio`,
 		image: `${SITE_URL}/images/mer-leader-og-illustration.svg`,
-		email: "phuc.pham.dev@gmail.com",
-		worksFor: { "@type": "Organization", name: "MER Platform" },
 		address: {
 			"@type": "PostalAddress",
 			addressLocality: "Ho Chi Minh City",
@@ -178,7 +175,6 @@ export const personJsonLd = {
 		contactPoint: {
 			"@type": "ContactPoint",
 			telephone: "+84-938-788-091",
-			email: "phuc.pham.dev@gmail.com",
 			contactType: "sales",
 			availableLanguage: ["vi", "en"],
 		},

@@ -416,8 +416,8 @@ export const VALUE_POINTS: { title: Localized; body: Localized }[] = [
 	{
 		title: L("Code tay theo Figma, Frontend/Backend rõ ràng", "Hand-coded from Figma, clear Frontend/Backend"),
 		body: L(
-			"PHAM PHUC DEV, Leader team dev MER, trực tiếp dẫn dắt dự án: frontend đúng thiết kế của bạn, backend có cấu trúc rõ ràng, không WordPress, không chắp vá plugin.",
-			"PHAM PHUC DEV, Leader of the MER dev team, leads your project directly: a frontend true to your design and a clearly structured backend — no WordPress, no plugin patchwork.",
+			"Leader team dev MER trực tiếp dẫn dắt dự án: frontend đúng thiết kế của bạn, backend có cấu trúc rõ ràng, không WordPress, không chắp vá plugin.",
+			"The Leader of the MER dev team leads your project directly: a frontend true to your design and a clearly structured backend — no WordPress, no plugin patchwork.",
 		),
 	},
 	{
@@ -556,8 +556,8 @@ export const PRICING_FAQ: { question: Localized; answer: Localized }[] = [
 			"Can we meet in person in Saigon to discuss the quote?",
 		),
 		answer: L(
-			"Có. PHAM PHUC DEV và team MER ở Sài Gòn, sẵn sàng hẹn gặp trực tiếp khi cần trao đổi sâu về phạm vi, ngân sách và lộ trình. Bạn có thể đặt lịch tư vấn trên website hoặc nhắn Zalo 093.878.8091 / Messenger để hẹn thời gian phù hợp.",
-			"Yes. PHAM PHUC DEV and the MER team are in Saigon and happy to meet in person for deeper discussions on scope, budget and roadmap. Book a consultation on this website or message Zalo 093.878.8091 / Messenger to arrange a time.",
+			"Có. Leader team dev MER và team MER ở Sài Gòn, sẵn sàng hẹn gặp trực tiếp khi cần trao đổi sâu về phạm vi, ngân sách và lộ trình. Bạn có thể đặt lịch tư vấn trên website hoặc nhắn Zalo 093.878.8091 / Messenger để hẹn thời gian phù hợp.",
+			"Yes. The MER dev team leader and the MER team are in Saigon and happy to meet in person for deeper discussions on scope, budget and roadmap. Book a consultation on this website or message Zalo 093.878.8091 / Messenger to arrange a time.",
 		),
 	},
 	{
@@ -583,8 +583,8 @@ export const PRICING_COPY = {
 		"Investing right from the start is cheaper than rebuilding later",
 	),
 	heroLead: L(
-		"MER không cạnh tranh bằng giá rẻ nhất. PHAM PHUC DEV — Leader team dev MER — cùng team Design/Dev/QA code tay theo Figma, Frontend/Backend rõ ràng, không WordPress, trên nền CORE + pack ngành + module chọn thêm và bảo trì dài hạn. Dưới đây là khoảng ngân sách tham khảo minh bạch cho từng gói; báo giá chính xác chỉ chốt sau khảo sát phạm vi và thống nhất Figma.",
-		"MER does not compete on being the cheapest. PHAM PHUC DEV — Leader of the MER dev team — and a full Design/Dev/QA team hand-code from Figma with a clear Frontend/Backend split, no WordPress, on CORE + industry packs + add-on modules with long-term maintenance. Below are transparent reference budget ranges per package; the exact quote is set only after a scope survey and agreed Figma design.",
+		"MER không cạnh tranh bằng giá rẻ nhất. Leader team dev MER cùng team Design/Dev/QA code tay theo Figma, Frontend/Backend rõ ràng, không WordPress, trên nền CORE + pack ngành + module chọn thêm và bảo trì dài hạn. Dưới đây là khoảng ngân sách tham khảo minh bạch cho từng gói; báo giá chính xác chỉ chốt sau khảo sát phạm vi và thống nhất Figma.",
+		"MER does not compete on being the cheapest. The Leader of the MER dev team and a full Design/Dev/QA team hand-code from Figma with a clear Frontend/Backend split, no WordPress, on CORE + industry packs + add-on modules with long-term maintenance. Below are transparent reference budget ranges per package; the exact quote is set only after a scope survey and agreed Figma design.",
 	),
 	heroNote: L(
 		"Mọi khoảng giá trên trang là tham khảo, nhất quán với công cụ ước tính chi phí, trước hệ số quy mô/thiết kế/tính năng.",
