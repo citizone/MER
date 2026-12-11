@@ -18,7 +18,7 @@ import {
  */
 test("manifest: every module has backend + frontend-api test folders with tests", () => {
 	const modules = listBackendModules();
-	assert.ok(modules.length >= 55, `expected >=55 modules, got ${modules.length}`);
+	assert.ok(modules.length >= 56, `expected >=56 modules, got ${modules.length}`);
 	for (const mod of modules) {
 		for (const layer of ["tests/backend/modules", "tests/frontend-api/modules"]) {
 			const dir = join(REPO_ROOT, layer, mod);

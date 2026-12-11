@@ -6,7 +6,7 @@
 
 ## Tổng quan
 
-MER gồm hai mục tiêu trên cùng một nền tảng: **MER ERP** (phần mềm bán hàng/quản trị doanh nghiệp) và **MER Platform** (nền tảng dựng website cho khách theo CORE + pack ngành, không xây lại admin). Hiện có **58 module** thuộc **8 nhóm (A–H)**, tổng **1360 API route** (nguồn: `ROUTE_INVENTORY`).
+MER gồm hai mục tiêu trên cùng một nền tảng: **MER ERP** (phần mềm bán hàng/quản trị doanh nghiệp) và **MER Platform** (nền tảng dựng website cho khách theo CORE + pack ngành, không xây lại admin). Hiện có **59 module** thuộc **8 nhóm (A–H)**, tổng **1371 API route** (nguồn: `ROUTE_INVENTORY`).
 
 Cách đọc: xem bảng nhóm dưới đây để biết nhóm nào phục vụ việc gì → mở file module trong nhóm để xem nhiệm vụ, chức năng, API, phụ thuộc và vị trí code của đúng module đó → tài liệu vận hành/chuẩn/ADR nằm ở mục cuối trang.
 
@@ -20,7 +20,7 @@ Cách đọc: xem bảng nhóm dưới đây để biết nhóm nào phục vụ
 | D | Bán hàng & khách hàng | Bán tại quầy/đa kênh/B2B, chăm sóc khách hàng, marketing và các nghiệp vụ bán hàng theo ngành (dịch vụ, F&B, giao hàng COD). | 11 | 257 |
 | E | Sản phẩm, kho & chuỗi cung ứng | Danh mục sản phẩm/PIM/SEO, tồn kho, mua hàng, kho nâng cao, giao vận và sản xuất. | 9 | 236 |
 | F | Vận hành & quản trị nội bộ | Dự án/công việc, tài liệu phê duyệt, tài sản, hỗ trợ bảo hành, báo cáo và ngân sách. | 6 | 153 |
-| G | Nền tảng hệ thống & tăng trưởng | Tài khoản/phân quyền, kiểm toán, đa công ty, tự động hoá/API, AI và quản trị nền tảng/SEO. | 10 | 306 |
+| G | Nền tảng hệ thống & tăng trưởng | Tài khoản/phân quyền, kiểm toán, đa công ty, tự động hoá/API, AI và quản trị nền tảng/SEO. | 11 | 317 |
 | H | MER Platform & Website | Dựng và vận hành website khách hàng trên CORE + pack ngành/blueprint, tuỳ biến không fork lõi, headless API và extension SDK. | 11 | 150 |
 
 ### Nhóm A — Điều hành & chiến lược (3 module)
@@ -102,7 +102,7 @@ Dự án/công việc, tài liệu phê duyệt, tài sản, hỗ trợ bảo h�
 | [Reporting & Alerts — Báo cáo & Cảnh báo](modules/reporting-alerts.md) | extended | 33 | Định nghĩa và chạy báo cáo trên số liệu tính trực tiếp từ module sở hữu dữ liệu, kèm lịch gửi tự động. Quy tắc cảnh báo theo dõi chỉ số và mở cảnh báo có vòng đời xử lý rõ ràng. |
 | [Support & Warranty — Hỗ trợ & Bảo hành](modules/support-warranty.md) | core | 28 | Nắm mọi thiết bị đã bán: sổ serial/IMEI ghi tại thời điểm bán, yêu cầu bảo hành với phân bổ chi phí theo tình trạng bảo hành lúc báo, đổi 1-1 trong cửa sổ cấu hình được, và gói bảo hành mở rộng bán kèm sản phẩm. |
 
-### Nhóm G — Nền tảng hệ thống & tăng trưởng (10 module)
+### Nhóm G — Nền tảng hệ thống & tăng trưởng (11 module)
 
 Tài khoản/phân quyền, kiểm toán, đa công ty, tự động hoá/API, AI và quản trị nền tảng/SEO.
 
@@ -115,6 +115,7 @@ Tài khoản/phân quyền, kiểm toán, đa công ty, tự động hoá/API, A
 | [Growth AI & Smart Commerce — Growth AI — Tăng trưởng](modules/growth-ai.md) | extended | 72 | Lớp tăng trưởng trên nền AI Copilot: biến đầu ra AI thành hành động kinh doanh có kiểm soát xuyên module, luôn qua dịch vụ của module chủ quản, sau khi con người phê duyệt và có ghi audit. |
 | [Industry Packs — Gói ngành](modules/industry-packs.md) | extended | 13 | Biến ERP dùng chung thành điểm khởi đầu theo ngành nghề trong một bước, bằng gói mẫu gồm module khuyến nghị, cài đặt vận hành mặc định và bộ dữ liệu seed. |
 | [Multi-Company — Đa công ty](modules/multi-company.md) | extended | 15 | Quản trị cấu trúc tập đoàn trong một tenant: danh mục công ty con/chi nhánh, quan hệ sở hữu, giao dịch nội bộ và báo cáo hợp nhất rút gọn. |
+| [Notifications — Thông báo](modules/notifications.md) | core | 11 | Module CORE dùng chung ERP + Platform cho mọi thông báo trong ứng dụng: hộp thư cá nhân theo tenant, cảnh báo và tin nhắn nghiệp vụ, cập nhật gần thời gian thực cho dropdown và trang quản trị. |
 | [Platform Admin — Quản trị nền tảng](modules/platform-admin.md) | core | 22 | Bề mặt của nhà vận hành nền tảng, không gắn theo một tenant: tạo tenant, quản trị vòng đời tenant và thương hiệu hiển thị của từng tenant. |
 | [Platform SEO — SEO nền tảng & Google](modules/platform-seo.md) | extended | 76 | Nền tảng SEO dùng chung cho toàn bộ dự án theo chuẩn Google: mọi bề mặt công khai của mọi module phân giải metadata, canonical, redirect, sitemap và dữ liệu cấu trúc qua đây. |
 | [User Accounts — Người dùng & phân quyền](modules/user-accounts.md) | core | 48 | Quản lý tài khoản nhân viên và khách hàng trong một tenant: vòng đời tài khoản, xác thực, phiên/thiết bị và gán vai trò theo hệ phân quyền RBAC của nền tảng. |

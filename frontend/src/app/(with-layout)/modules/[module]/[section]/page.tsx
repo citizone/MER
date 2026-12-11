@@ -56,6 +56,7 @@ import MediaPublishingSection from "@/components/mer/platform/MediaPublishingSec
 import RealEstateSection from "@/components/mer/platform/RealEstateSection";
 import ClassifiedsSection from "@/components/mer/platform/ClassifiedsSection";
 import PaymentsSection from "@/components/mer/payments/PaymentsSection";
+import NotificationsSection from "@/components/mer/notifications/NotificationsSection";
 import GenericSectionView from "@/components/mer/GenericSectionView";
 import { isSectionHandled } from "@/config/section-coverage";
 import { findSubmenu } from "@/config/module-menus";
@@ -254,6 +255,9 @@ export default async function ModuleSectionPage({
   }
   if (slug === "bank-qr-payments") {
     return <PaymentsSection module="bank-qr-payments" section={section} />;
+  }
+  if (slug === "notifications") {
+    return <NotificationsSection section={section} />;
   }
   return (
     <GenericSectionView module={found.module} submenu={found.submenu} />

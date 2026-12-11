@@ -1,7 +1,7 @@
 "use client";
 
 // ─────────────────────────────────────────────────────────────────────────────
-// Per-module landing dashboard (all 55 modules).
+// Per-module landing dashboard (all 59 modules).
 //
 // Rendered at the top of /modules/<slug> above the function map. Sources
 // are curated per module in moduleDashboardConfig.ts and resolved

@@ -1,5 +1,5 @@
 // ─────────────────────────────────────────────────────────────────────────────
-// Per-module dashboard curation for all 58 modules.
+// Per-module dashboard curation for all 59 modules.
 //
 // Each entry names the module's business list sections (submenu ids from
 // src/config/module-menus.ts, the generated source of truth) whose real
@@ -161,4 +161,5 @@ export const MODULE_DASHBOARDS: Record<string, ModuleDashboardConfig> = {
     sources: [["operations", 1], ["operations", 2], "traces"],
   },
   "release-progress": { sources: ["releases", "gate-templates"] },
+  notifications: { sources: ["notifications"] },
 };

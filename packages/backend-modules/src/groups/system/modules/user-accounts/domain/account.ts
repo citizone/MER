@@ -91,6 +91,9 @@ export const TENANT_MODULE_PERMISSIONS: readonly string[] = [
 	"media-publishing.read",
 	"multi-company.manage",
 	"multi-company.read",
+	"notifications.compose",
+	"notifications.manage",
+	"notifications.read",
 	"okr.act",
 	"okr.manage",
 	"okr.read",
@@ -162,6 +165,11 @@ export const ROLE_PERMISSIONS: Record<RoleName, readonly string[]> = {
 	owner: TENANT_MODULE_PERMISSIONS,
 	admin: TENANT_MODULE_PERMISSIONS,
 	staff: [
+		// Own notifications: read/manage only the recipient's own rows
+		// (enforced in the notifications service); compose stays
+		// owner/admin via TENANT_MODULE_PERMISSIONS.
+		"notifications.manage",
+		"notifications.read",
 		"user-accounts.read",
 		"user-accounts.onboarding.read",
 		"user-accounts.onboarding.write",

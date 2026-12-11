@@ -6,7 +6,7 @@ Three layers, all run with Node's test runner via tsx. No skipped tests.
 
 1. `tests/contract/` — legacy contract suite (kept, must stay green).
 2. `tests/backend/modules/<module>/` — one folder per backend module
-   (55 modules). Each suite boots the full API composition
+   (59 modules). Each suite boots the full API composition
    (`tests/support/api-harness.ts`, all modules, in-memory `api_sessions`
    DB stub, real SessionGuard/filters/hardening) and covers:
    - the systematic route matrix (`tests/support/route-matrix.ts`):

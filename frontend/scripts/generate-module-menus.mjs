@@ -56,6 +56,7 @@ const MODULE_META = {
   "architecture-operations": { title: "Vận hành kiến trúc", icon: "ri-server-line", group: "system" },
   "user-accounts": { title: "Người dùng & phân quyền", icon: "ri-user-settings-line", group: "system" },
   "audit-activity": { title: "Nhật ký & Audit", icon: "ri-file-list-3-line", group: "system" },
+  notifications: { title: "Thông báo", icon: "ri-notification-3-line", group: "system" },
   "multi-company": { title: "Đa công ty", icon: "ri-building-4-line", group: "finance" },
   "platform-admin": { title: "Quản trị nền tảng", icon: "ri-settings-3-line", group: "system" },
   "platform-seo": { title: "SEO nền tảng & Google", icon: "ri-search-eye-line", group: "website" },
@@ -154,7 +155,7 @@ const MODULE_ORDER = [
   "classifieds", "product-seo", "platform-seo", "industry-packs", "customization-engine",
   "headless-api", "extension-sdk", "site-operations", "platform-core",
   // Hệ thống
-  "user-accounts", "platform-admin", "automation-api", "ai-copilot", "growth-ai",
+  "user-accounts", "notifications", "platform-admin", "automation-api", "ai-copilot", "growth-ai",
   "audit-activity", "architecture-operations", "release-progress",
 ];
 
@@ -567,6 +568,7 @@ const RESOURCE_KIND = {
   "bi-budgeting": { "kpi-definitions": "configuration", "budget-targets": "settings" },
   "customer-self-service": { "notification-preferences": "settings" },
   "user-accounts": { roles: "configuration" },
+  notifications: { preferences: "settings", bulk: "logs", changes: "logs", "mark-all-read": "logs" },
   performance: { "commission-rules": "settings", "commission-accruals": "logs" },
   "finance-receivables": { "debt-reminders": "configuration" },
   omnichannel: { channels: "configuration", "price-sync": "configuration" },
@@ -731,6 +733,7 @@ const MENU_ALLOWLIST = {
   "ai-copilot": ["ask", "forecasts", "suggestions"],
   "growth-ai": ["owner", "forecasts", "pricing"],
   "audit-activity": ["audit-logs", "alerts"],
+  notifications: ["notifications", "summary", "preferences"],
   "architecture-operations": ["operations"],
   "release-progress": ["releases"],
 };
@@ -780,6 +783,13 @@ const MENU_LABEL_OVERRIDES = {
   "growth-ai:owner": "Tổng quan tăng trưởng",
   "growth-ai:policy": "Chính sách AI",
   "extension-sdk:policy": "Chính sách phiên bản API",
+  "notifications:summary": "Tổng quan thông báo",
+  "notifications:preferences": "Cài đặt thông báo",
+  "notifications:compose": "Soạn thông báo",
+  "notifications:mark-all-read": "Đánh dấu đã đọc tất cả",
+  "notifications:bulk": "Thao tác hàng loạt",
+  "notifications:changes": "Cập nhật mới nhất",
+  "notifications:notifications": "Hộp thư thông báo",
 };
 
 const LOG_SEGMENTS = new Set([
@@ -1122,6 +1132,13 @@ const LABEL_EN = {
   "Thu cũ đổi mới": "Trade-in",
   "Thu hộ đại lý": "Agency collections",
   "Thông báo": "Notifications",
+  "Tổng quan thông báo": "Notifications overview",
+  "Cài đặt thông báo": "Notification settings",
+  "Soạn thông báo": "Compose notification",
+  "Đánh dấu đã đọc tất cả": "Mark all as read",
+  "Thao tác hàng loạt": "Bulk actions",
+  "Cập nhật mới nhất": "Latest updates",
+  "Hộp thư thông báo": "Notification inbox",
   "Thông báo giao hàng (ASN)": "Advance shipping notices (ASN)",
   "Thông báo khách hàng": "Customer notifications",
   "Thư viện gói website": "Website pack library",

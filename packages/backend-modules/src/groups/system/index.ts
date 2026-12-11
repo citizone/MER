@@ -84,3 +84,7 @@ export { ExtensionSdkModule } from "./modules/extension-sdk/extension-sdk.module
 export { EXTENSION_SDK_PERMISSION } from "./modules/extension-sdk/presentation/http/permission";
 export { ExtensionSdkService } from "./modules/extension-sdk/application/extension-sdk.service";
 export { InMemoryExtensionSdkStore } from "./modules/extension-sdk/application/extension-sdk-store";
+export { NotificationsModule } from "./modules/notifications/notifications.module";
+export { NOTIFICATIONS_PERMISSION } from "./modules/notifications/presentation/http/permission";
+export { NotificationsService } from "./modules/notifications/application/notifications.service";
+export { InMemoryNotificationsStore } from "./modules/notifications/application/notifications-store";

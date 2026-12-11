@@ -5,12 +5,12 @@
 // shows, edit the generator's MODULE_META / RESOURCE_LABELS /
 // RESOURCE_KIND / MENU_ALLOWLIST tables and re-run it.
 //
-// One top-level menu per backend module (58 modules,
-// 1360 routes, 439 declared sections). Each
+// One top-level menu per backend module (59 modules,
+// 1371 routes, 445 declared sections). Each
 // section maps to a route under /modules/<slug>/<segment> and lists the
 // exact ARCH-03 endpoints the screen consumes; kind: functions |
 // settings | configuration | logs. Only sections with inMenu: true
-// (212 curated business functions) appear in the sidebar;
+// (215 curated business functions) appear in the sidebar;
 // the rest stay reachable by direct URL. Modules are ordered by
 // MENU_GROUP_ORDER, then the generator's curated MODULE_ORDER.
 // ─────────────────────────────────────────────────────────────────────────────
@@ -10445,6 +10445,132 @@ export const MODULE_MENUS: ModuleMenu[] = [
             "method": "POST",
             "path": "/orgs/:orgId/user-accounts/permissions/simulate",
             "permission": "user-accounts.read"
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "slug": "notifications",
+    "title": "Notifications",
+    "titleKey": "mer.menu.module.notifications",
+    "icon": "ri-notification-3-line",
+    "group": "system",
+    "apiBase": "/orgs/:orgId/notifications",
+    "routeCount": 11,
+    "submenus": [
+      {
+        "id": "notifications",
+        "label": "Notification inbox",
+        "labelKey": "mer.menu.section.notifications.notifications",
+        "kind": "logs",
+        "path": "/modules/notifications/notifications",
+        "inMenu": true,
+        "endpoints": [
+          {
+            "method": "GET",
+            "path": "/orgs/:orgId/notifications",
+            "permission": "notifications.read"
+          },
+          {
+            "method": "POST",
+            "path": "/orgs/:orgId/notifications",
+            "permission": "notifications.compose"
+          },
+          {
+            "method": "GET",
+            "path": "/orgs/:orgId/notifications/:id",
+            "permission": "notifications.read"
+          },
+          {
+            "method": "PATCH",
+            "path": "/orgs/:orgId/notifications/:id",
+            "permission": "notifications.manage"
+          },
+          {
+            "method": "DELETE",
+            "path": "/orgs/:orgId/notifications/:id",
+            "permission": "notifications.manage"
+          }
+        ]
+      },
+      {
+        "id": "summary",
+        "label": "Notifications overview",
+        "labelKey": "mer.menu.section.notifications.summary",
+        "kind": "functions",
+        "path": "/modules/notifications/summary",
+        "inMenu": true,
+        "endpoints": [
+          {
+            "method": "GET",
+            "path": "/orgs/:orgId/notifications/summary",
+            "permission": "notifications.read"
+          }
+        ]
+      },
+      {
+        "id": "preferences",
+        "label": "Notification settings",
+        "labelKey": "mer.menu.section.notifications.preferences",
+        "kind": "settings",
+        "path": "/modules/notifications/preferences",
+        "inMenu": true,
+        "endpoints": [
+          {
+            "method": "GET",
+            "path": "/orgs/:orgId/notifications/preferences",
+            "permission": "notifications.read"
+          },
+          {
+            "method": "PATCH",
+            "path": "/orgs/:orgId/notifications/preferences",
+            "permission": "notifications.manage"
+          }
+        ]
+      },
+      {
+        "id": "changes",
+        "label": "Latest updates",
+        "labelKey": "mer.menu.section.notifications.changes",
+        "kind": "logs",
+        "path": "/modules/notifications/changes",
+        "inMenu": false,
+        "endpoints": [
+          {
+            "method": "GET",
+            "path": "/orgs/:orgId/notifications/changes",
+            "permission": "notifications.read"
+          }
+        ]
+      },
+      {
+        "id": "bulk",
+        "label": "Bulk actions",
+        "labelKey": "mer.menu.section.notifications.bulk",
+        "kind": "logs",
+        "path": "/modules/notifications/bulk",
+        "inMenu": false,
+        "endpoints": [
+          {
+            "method": "POST",
+            "path": "/orgs/:orgId/notifications/bulk",
+            "permission": "notifications.manage"
+          }
+        ]
+      },
+      {
+        "id": "mark-all-read",
+        "label": "Mark all as read",
+        "labelKey": "mer.menu.section.notifications.mark-all-read",
+        "kind": "logs",
+        "path": "/modules/notifications/mark-all-read",
+        "inMenu": false,
+        "endpoints": [
+          {
+            "method": "POST",
+            "path": "/orgs/:orgId/notifications/mark-all-read",
+            "permission": "notifications.manage"
           }
         ]
       }

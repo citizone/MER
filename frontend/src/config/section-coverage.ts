@@ -18,6 +18,7 @@ export const HANDLED_SECTIONS: Record<string, readonly string[]> = {
   "catalog": ["products", "search", "facets", "sku-rules"],
   "architecture-operations": ["traces"],
   "audit-activity": ["audit-logs", "alerts", "timeline"],
+  "notifications": ["notifications", "summary", "preferences", "bulk", "changes", "mark-all-read"],
   "user-accounts": ["user-accounts", "invite", "register", "accept-invite", "verify-email", "auth", "job-roles", "onboarding", "role-templates", "permissions", "roles"],
   "product-seo": ["products", "categories", "tags", "storefronts", "brands", "trade-in", "root", "audit"],
   "catalog-inventory": ["warehouses", "balances", "receipts", "issues", "adjustments", "transfers", "reservations", "lots", "fefo-suggestion", "label-print-jobs", "barcodes", "thresholds", "expiry-thresholds", "label-templates", "movements", "expiry-report", "expiry-scan"],

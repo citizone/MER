@@ -28,6 +28,7 @@ import {
 	MediaPublishingService,
 	MultiCompanyService,
 	PaymentGatewaysService,
+	NotificationsService,
 	PerformanceService,
 	PLATFORM_PERMISSIONS,
 	PlatformAdminService,
@@ -82,6 +83,7 @@ import { OnboardingProgressService } from "../../../../packages/backend-modules/
  *
  * report(module, counts) is called once per module in
  * SEED_MODULE_COVERAGE (all 58). For seeded modules, counts keys are
+ * SEED_MODULE_COVERAGE (all 56). For seeded modules, counts keys are
  * "<entity>:<state>" for seed-owned records present after the run,
  * plus "created" / "skipped" for this run and "error" when a module
  * section failed (the failure is contained so one broken module does
@@ -101,6 +103,7 @@ export interface SeedModuleCoverage {
 
 /**
  * Coverage manifest for all 58 backend modules (inventory source:
+ * Coverage manifest for all 56 backend modules (inventory source:
  * packages/backend-modules/src/module-catalog.ts GROUP_FOLDERS /
  * MODULE_CATALOG). "core" = owned by the core seeder in
  * seed-demo-data.ts (catalog/sales/inventory/finance enrichment);
@@ -332,6 +335,10 @@ export const SEED_MODULE_COVERAGE: Readonly<
 	"bank-qr-payments": {
 		status: "seeded",
 		note: "VNPay/VietQR/SePay/payOS sandbox connections + simulator bank transactions and a real offline VietQR pending session with qrPayload",
+	},
+	notifications: {
+		status: "seeded",
+		note: "messages/alerts feed in unread/read/archived states for the org's active owner/admin accounts, fixed dedupeKeys",
 	},
 };
 
@@ -4613,6 +4620,41 @@ export async function seedExtendedModules(
 		if (process.env.MER_SEED_EXT_DEBUG === "1")
 			console.error("[seed-extended] payments failed:", error);
 	}
+	// ── notifications ───────────────────────────────────────────────────
+	// Recipients are the org's real active owner/admin accounts (the
+	// bootstrap admin when seeding MER_SEED_ORG_ID, the provisioned
+	// demo owner otherwise, plus the seed-ext active admin created by
+	// the user-accounts section above), capped so a large org does not
+	// fan the demo feed out to everyone. DedupeKeys are fixed, so a
+	// re-run creates nothing and never resets read/archived state.
+	s.section("notifications", () => {
+		const notifications = get(NotificationsService);
+		const accounts = get(UserAccountsService).listAccounts(org);
+		const roleRank = (roles: readonly string[]) =>
+			roles.includes("owner") ? 0 : roles.includes("admin") ? 1 : 2;
+		const recipients = accounts
+			.filter(
+				(account) =>
+					account.status === "active" &&
+					(account.roles.includes("owner") || account.roles.includes("admin")),
+			)
+			.sort(
+				(a, b) =>
+					roleRank(a.roles) - roleRank(b.roles) ||
+					a.createdAt - b.createdAt ||
+					a.id.localeCompare(b.id),
+			)
+			.slice(0, 10)
+			.map((account) => account.id);
+		if (recipients.length === 0) {
+			throw new Error("no active owner/admin account for notifications seed");
+		}
+		const { records } = notifications.seedForRecipients(org, recipients);
+		for (const { record, created, state } of records) {
+			s.done("notifications", "notifications", record, created, state);
+			s.tally("notifications", `tab:${record.tab}`);
+		}
+	});
 
 	s.reportAll(ctx.report);
 }

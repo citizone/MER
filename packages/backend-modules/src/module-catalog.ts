@@ -114,6 +114,7 @@ export const GROUP_FOLDERS: Readonly<Record<string, ModuleFolder>> = {
 	"payment-gateways": "finance",
 	"wallet-payments": "finance",
 	"bank-qr-payments": "finance",
+	notifications: "system",
 };
 
 export interface ModuleClassification {
@@ -690,6 +691,13 @@ export const MODULE_CATALOG: readonly ModuleClassification[] = [
 		packageTiers: ["growth", "business", "enterprise"],
 		dependencies: ["payment-gateways"],
 		folder: "finance",
+	},
+	{
+		slug: "notifications",
+		name: "Notifications",
+		...CORE_PLATFORM,
+		dependencies: ["user-accounts"],
+		folder: "system",
 	},
 ];
 

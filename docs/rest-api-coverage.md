@@ -114,3 +114,15 @@ booking links/treatment cards, pick waves/FEFO, executive digest).
 Route inventory total: 1,143. External-provider steps (remote signing,
 OCR, face verification, messaging, WebAuthn, Search Console) are
 explicit `awaiting-provider` seams, not fabricated completions.
+
+## Notifications module (2026-12-11)
+
+The `notifications` CORE module (56th module; Thông báo) adds 11 routes
+under `/api/v1/orgs/:orgId/notifications`: list (tab/category/status/q
+filters), summary, changes polling, preferences GET/PATCH, item
+GET/PATCH/DELETE, bulk, mark-all-read, and admin compose. See
+[modules/notifications.md](modules/notifications.md). Coordinator note:
+the coverage table above predates several later batches (44 modules /
+913 routes, UP26 section notes 1,143 inventory routes); reconcile the
+table totals against `ROUTE_INVENTORY` when merging this module rather
+than incrementing the stale total row.

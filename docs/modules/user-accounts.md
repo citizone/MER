@@ -94,7 +94,7 @@ Quản lý tài khoản nhân viên và khách hàng trong một tenant: vòng �
 ## Phụ thuộc
 
 - Phụ thuộc: [audit-activity](audit-activity.md)
-- Module khác phụ thuộc vào module này: [hrm-payroll](hrm-payroll.md), [platform-admin](platform-admin.md)
+- Module khác phụ thuộc vào module này: [hrm-payroll](hrm-payroll.md), [platform-admin](platform-admin.md), [notifications](notifications.md)
 
 ## Vị trí code & test
 

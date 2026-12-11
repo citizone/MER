@@ -41,6 +41,7 @@ test("the platform modules are classified as group G, tier core", () => {
 		"architecture-operations",
 		"user-accounts",
 		"audit-activity",
+		"notifications",
 	]) {
 		const entry = getModuleClassification(slug);
 		assert.equal(entry?.group, "G", slug);
@@ -58,6 +59,7 @@ test("the platform modules are classified as group G, tier core", () => {
 			"growth-ai",
 			"industry-packs",
 			"multi-company",
+			"notifications",
 			"platform-admin",
 			"platform-seo",
 			"user-accounts",
@@ -114,6 +116,7 @@ test("every catalog module declares the folder GROUP_FOLDERS assigns to it (ARCH
 			"industry-packs",
 			"media-publishing",
 			"multi-company",
+			"notifications",
 			"platform-admin",
 			"platform-core",
 			"platform-seo",

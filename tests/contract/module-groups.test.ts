@@ -24,6 +24,7 @@ import {
     ManufacturingQualityModule,
     MarketingAutomationModule,
     MultiCompanyModule,
+    NotificationsModule,
     OmnichannelModule,
     BankQrPaymentsModule,
     PaymentGatewaysModule,
@@ -98,6 +99,7 @@ test("group folders match the catalog classification", () => {
             "industry-packs",
             "media-publishing",
             "multi-company",
+            "notifications",
             "platform-admin",
             "platform-core",
             "platform-seo",
@@ -213,6 +215,7 @@ test("group barrels export the module classes of their group", () => {
     assert.equal(salesGroup.B2bSalesModule, B2bSalesModule)
     // Batch-3 modules are exported by their own group barrels.
     assert.equal(systemGroup.MultiCompanyModule, MultiCompanyModule)
+    assert.equal(systemGroup.NotificationsModule, NotificationsModule)
     assert.equal(peopleGroup.HrmPayrollModule, HrmPayrollModule)
     assert.equal(peopleGroup.PerformanceModule, PerformanceModule)
     assert.equal(operationsGroup.ProjectsTasksModule, ProjectsTasksModule)
@@ -338,6 +341,7 @@ interface RouteEntry {
         | "WS-D"
     | "sprint-2"
     | "payments"
+    | "NOTIF"
 }
 
 const route = (
@@ -4894,6 +4898,19 @@ export const ROUTE_INVENTORY: Record<string, RouteEntry[]> = {
         route("POST", "/orgs/:orgId/bank-qr-payments/reconciliation/:itemId/resolve", "bank-qr-payments.manage", "payments"),
         route("GET", "/orgs/:orgId/bank-qr-payments/settings", "bank-qr-payments.read", "payments"),
         route("POST", "/orgs/:orgId/bank-qr-payments/webhooks/:provider", "public", "payments"),
+    ],
+    notifications: [
+        route("GET", "/orgs/:orgId/notifications", "notifications.read", "NOTIF"),
+        route("GET", "/orgs/:orgId/notifications/summary", "notifications.read", "NOTIF"),
+        route("GET", "/orgs/:orgId/notifications/changes", "notifications.read", "NOTIF"),
+        route("GET", "/orgs/:orgId/notifications/preferences", "notifications.read", "NOTIF"),
+        route("PATCH", "/orgs/:orgId/notifications/preferences", "notifications.manage", "NOTIF"),
+        route("POST", "/orgs/:orgId/notifications/bulk", "notifications.manage", "NOTIF"),
+        route("POST", "/orgs/:orgId/notifications/mark-all-read", "notifications.manage", "NOTIF"),
+        route("POST", "/orgs/:orgId/notifications", "notifications.compose", "NOTIF"),
+        route("GET", "/orgs/:orgId/notifications/:id", "notifications.read", "NOTIF"),
+        route("PATCH", "/orgs/:orgId/notifications/:id", "notifications.manage", "NOTIF"),
+        route("DELETE", "/orgs/:orgId/notifications/:id", "notifications.manage", "NOTIF"),
     ],
 }
 test("route inventory covers every catalog module with the ARCH-18 minimum surface", () => {

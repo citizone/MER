@@ -718,6 +718,18 @@
    ],
    "mission": "Thanh toán ngân hàng và QR cho checkout/POS/đơn hàng qua VNPay, VietQR, SePay và payOS, với đối soát chuyển khoản tự động và xử lý ngoại lệ có kiểm soát.",
    "nameVi": "Ngân hàng & VietQR"
+  },
+  "notifications": {
+   "features": [
+    "Hộp thư thông báo theo người nhận và tenant: tab All/Messages/Alerts, lọc trạng thái/danh mục, tìm kiếm không dấu, phân trang mới nhất trước",
+    "Dropdown Velzon với badge chưa đọc thật, checkbox chọn hàng loạt, đánh dấu đã đọc/lưu trữ/xoá và điều hướng actionUrl nội bộ an toàn",
+    "Cập nhật mới nhất qua endpoint changes/since để frontend polling hiệu quả, kèm summary unread/messages/alerts",
+    "Soạn thông báo cho user/role/toàn tenant (chỉ owner/admin), dedupe theo dedupeKey không nhân đôi",
+    "Tuỳ chọn nhận thông báo theo danh mục và kênh in-app/email/push",
+    "Dashboard/List/Compose/Settings trong admin, seed dữ liệu thật idempotent cho owner/admin"
+   ],
+   "mission": "Module CORE dùng chung ERP + Platform cho mọi thông báo trong ứng dụng: hộp thư cá nhân theo tenant, cảnh báo và tin nhắn nghiệp vụ, cập nhật gần thời gian thực cho dropdown và trang quản trị.",
+   "nameVi": "Thông báo"
   }
  },
  "otherDocs": {
