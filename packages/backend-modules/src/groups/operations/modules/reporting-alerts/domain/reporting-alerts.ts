@@ -49,6 +49,12 @@ export interface ReportDefinition {
 	/** Human-readable per-tenant code, e.g. RPT-SALES-DAILY. */
 	code: string;
 	name: string;
+	/**
+	 * Locale key (mer.system.seeded.*) when this is a system-seeded
+	 * definition; clients render the name in the selected language.
+	 * Absent for user-entered names, which render verbatim.
+	 */
+	nameKey?: string;
 	/** Catalog grouping (DATA-09): sales / inventory / finance / purchasing. */
 	category: string;
 	metric: MetricKey;
@@ -113,6 +119,8 @@ export interface ScheduledReport {
 	tenantId: string;
 	definitionId: string;
 	name: string;
+	/** Locale key for system-seeded schedules; see ReportDefinition. */
+	nameKey?: string;
 	frequency: ScheduleFrequency;
 	channel: ReportChannel;
 	recipients: string[];
@@ -144,6 +152,8 @@ export interface AlertRule {
 	id: string;
 	tenantId: string;
 	name: string;
+	/** Locale key for system-seeded rules; see ReportDefinition. */
+	nameKey?: string;
 	metric: MetricKey;
 	warehouseId?: string;
 	accountCode?: string;
@@ -304,4 +314,64 @@ export interface SuggestionQuality {
 	acceptanceRate: number;
 	/** Mean |actual − suggested| / suggested over decided suggestions. */
 	meanDeviationPct: number;
+}
+
+/**
+ * System-seeded reporting names (seed-demo-data / seed-extended) mapped
+ * to locale keys. Definitions match on stable code AND the exact
+ * seeded name, so a user record reusing a seeded code with its own
+ * name stays verbatim; schedules/rules (no code) match on their exact
+ * distinctive seeded name. Rows seeded before nameKey existed derive
+ * their key from this catalog on read; any other (user-entered) name
+ * has no key and is rendered verbatim in every language.
+ */
+const SEEDED_DEFINITIONS: Readonly<
+	Record<string, { name: string; nameKey: string }>
+> = {
+	"SALES-TOTAL": {
+		name: "Doanh thu bán hàng",
+		nameKey: "mer.system.seeded.salesRevenueReport",
+	},
+	"SALES-ORDERS": {
+		name: "Số đơn bán hàng",
+		nameKey: "mer.system.seeded.salesOrdersReport",
+	},
+	"INV-AVAILABLE": {
+		name: "Tồn kho khả dụng",
+		nameKey: "mer.system.seeded.availableInventoryReport",
+	},
+	"INV-LOW-STOCK": {
+		name: "Mặt hàng sắp hết",
+		nameKey: "mer.system.seeded.lowStockReport",
+	},
+	"SEED-EXT-SALES": {
+		name: "Seed mở rộng · Doanh thu",
+		nameKey: "mer.system.seeded.seedExtRevenue",
+	},
+	"SEED-EXT-LOW-STOCK": {
+		name: "Seed mở rộng · Sắp hết hàng",
+		nameKey: "mer.system.seeded.seedExtLowStock",
+	},
+	"SEED-EXT-OPEN-PO": {
+		name: "Seed mở rộng · Đơn mua đang mở",
+		nameKey: "mer.system.seeded.seedExtOpenPurchaseOrders",
+	},
+};
+
+export const SEEDED_REPORTING_NAME_KEYS: Readonly<Record<string, string>> = {
+	"Cảnh báo sắp hết hàng": "mer.system.seeded.lowStockAlertRule",
+	"Seed mở rộng · Báo cáo tuần": "mer.system.seeded.seedExtWeeklyReport",
+	"Seed mở rộng · Cảnh báo tồn kho": "mer.system.seeded.seedExtStockAlert",
+	"Seed mở rộng · Cảnh báo tồn kho 2": "mer.system.seeded.seedExtStockAlert2",
+	"Seed mở rộng · Cảnh báo tồn kho 3": "mer.system.seeded.seedExtStockAlert3",
+};
+
+/** Locale key for a known system-seeded reporting record, if any. */
+export function seededReportingNameKey(record: {
+	code?: string;
+	name: string;
+}): string | undefined {
+	const byCode = record.code ? SEEDED_DEFINITIONS[record.code] : undefined;
+	if (byCode) return byCode.name === record.name ? byCode.nameKey : undefined;
+	return SEEDED_REPORTING_NAME_KEYS[record.name];
 }

@@ -6,6 +6,7 @@ import {
 	paginate,
 	parsePageQuery,
 	matchesSearch,
+	normalizeSearchText,
 } from "@mer/backend-platform";
 import type { AuditStore, PaginatedResult } from "@mer/backend-platform";
 import { OutboxStore } from "@mer/backend-platform/src/events/outbox";
@@ -468,7 +469,11 @@ export class SocialLiveCommerceService {
 					return false;
 				if (
 					filter.label !== undefined &&
-					!conversation.labels.includes(filter.label)
+					!conversation.labels.some(
+						(label) =>
+							normalizeSearchText(label) ===
+								normalizeSearchText(filter.label),
+					)
 				)
 					return false;
 				if (filter.unreadOnly && conversation.unreadCount === 0)

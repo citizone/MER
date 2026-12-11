@@ -9,6 +9,7 @@ import {
 	FieldValidator,
 	paginate,
 	parsePageQuery,
+	normalizeSearchText,
 } from "@mer/backend-platform";
 import type { AuditStore, PaginatedResult } from "@mer/backend-platform";
 import { OutboxStore } from "@mer/backend-platform/src/events/outbox";
@@ -265,31 +266,33 @@ export function parseSalesOrderDraftContext(
 /** Amounts like 1.500.000đ, 500k, 2,5 triệu — deterministic rules. */
 function extractAmount(text: string): number | undefined {
 	const scaled = text.match(
-		/(\d+(?:[.,]\d+)?)\s*(triệu|tr|nghìn|ngàn|k)\b/i,
+		/(\d+(?:[.,]\d+)?)\s*(triệu|trieu|tr|nghìn|nghin|ngàn|ngan|k)\b/i,
 	);
 	if (scaled) {
 		const value = Number(scaled[1]!.replace(",", "."));
 		const unit = scaled[2]!.toLowerCase();
 		const factor =
-			unit === "triệu" || unit === "tr" ? 1_000_000 : 1_000;
+			unit === "triệu" || unit === "trieu" || unit === "tr"
+				? 1_000_000
+				: 1_000;
 		if (Number.isFinite(value) && value > 0)
 			return Math.round(value * factor);
 	}
 	const grouped = text.match(
-		/(\d{1,3}(?:[.,]\d{3})+)\s*(?:đ|vnd|vnđ|đồng)?\b/i,
+		/(\d{1,3}(?:[.,]\d{3})+)\s*(?:đ|vnd|vnđ|đồng|dong)?\b/i,
 	);
 	if (grouped) {
 		const value = Number(grouped[1]!.replace(/[.,]/g, ""));
 		if (value > 0) return value;
 	}
-	const plain = text.match(/(\d{5,})\s*(?:đ|vnd|vnđ|đồng)\b/i);
+	const plain = text.match(/(\d{5,})\s*(?:đ|vnd|vnđ|đồng|dong)\b/i);
 	if (plain) return Number(plain[1]);
 	return undefined;
 }
 
 function extractOrderCode(text: string): string | undefined {
 	const labelled = text.match(
-		/mã\s*(?:đơn|hàng)?\s*[:#]?\s*([A-Za-z]{1,5}[-_]?\d{3,})/i,
+		/(?:mã|ma)\s*(?:đơn|don|hàng|hang)?\s*[:#]?\s*([A-Za-z]{1,5}[-_]?\d{3,})/i,
 	);
 	if (labelled) return labelled[1]!.toUpperCase();
 	const coded = text.match(/\b((?:DH|ORD|SO|HD)[-_]?\d{3,})\b/i);
@@ -325,15 +328,18 @@ function extractDueDate(text: string, now: number): string | undefined {
 		if (isoDate(ms) === ymd[0]) return ymd[0];
 		return undefined;
 	}
-	if (/ngày kia/.test(lower)) return isoDate(now + 2 * DAY_MS);
-	if (/ngày mai/.test(lower)) return isoDate(now + DAY_MS);
-	if (/tuần sau/.test(lower)) return isoDate(now + 7 * DAY_MS);
-	if (/hôm nay/.test(lower)) return isoDate(now);
+	const norm = normalizeSearchText(text);
+	if (norm.includes("ngay kia")) return isoDate(now + 2 * DAY_MS);
+	if (norm.includes("ngay mai")) return isoDate(now + DAY_MS);
+	if (norm.includes("tuan sau")) return isoDate(now + 7 * DAY_MS);
+	if (norm.includes("hom nay")) return isoDate(now);
 	return undefined;
 }
 
+// Matched against normalizeSearchText(message) so accented and
+// unaccented phrasing ("cam kết" / "cam ket") both count.
 const COMMITMENT_PATTERN =
-	/sẽ|cam kết|hứa|thanh toán|chuyển khoản|giao hàng|gửi hàng|chốt đơn|xác nhận|hẹn|trả tiền|đặt hàng|giữ hàng/i;
+	/\bse\b|cam ket|\bhua\b|thanh toan|chuyen khoan|giao hang|gui hang|chot don|xac nhan|\bhen\b|tra tien|dat hang|giu hang/;
 
 /**
  * AI Copilot application service (AIC). The copilot reads the business
@@ -724,18 +730,18 @@ export class AiCopilotService {
 			role: input.role ?? options.role,
 			scopes: input.scopes ?? options.scopes,
 		};
-		const lower = question.toLowerCase();
-		const scope: AiScope = /lương|payroll/.test(lower)
+		const lower = normalizeSearchText(question);
+		const scope: AiScope = /luong|payroll/.test(lower)
 			? "payroll"
-			: /giá vốn|cogs|cost of goods/.test(lower)
+			: /gia von|cogs|cost of goods/.test(lower)
 				? "cost"
-				: /tồn kho|stock|inventory/.test(lower)
+				: /ton kho|stock|inventory/.test(lower)
 					? "inventory"
-					: /công nợ|phải thu|receivable/.test(lower)
+					: /cong no|phai thu|receivable/.test(lower)
 						? "accounting"
 						: "sales";
 		this.assertScope(tenantId, scope, callOptions, { question });
-		const daysMatch = lower.match(/(\d+)\s*ngày/);
+		const daysMatch = lower.match(/(\d+)\s*ngay/);
 		const daysText = daysMatch?.[1];
 		const periodDays = daysText ? Math.max(1, parseInt(daysText, 10)) : 7;
 		if (scope === "inventory") {
@@ -1390,7 +1396,7 @@ export class AiCopilotService {
 			const dueDate = extractDueDate(message.text, now);
 			const orderCode = extractOrderCode(message.text);
 			if (
-				COMMITMENT_PATTERN.test(message.text) ||
+				COMMITMENT_PATTERN.test(normalizeSearchText(message.text)) ||
 				amount !== undefined ||
 				dueDate !== undefined ||
 				orderCode !== undefined

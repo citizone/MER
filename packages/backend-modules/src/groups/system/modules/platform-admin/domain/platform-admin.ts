@@ -132,13 +132,19 @@ export interface IndustryTemplate {
 	id: string;
 	/** Vietnamese display name shown in the platform console. */
 	name: string;
+	/** Locale key (mer.system.industryTemplate.*) for `name`. */
+	nameKey: string;
 	description: string;
+	/** Locale key (mer.system.industryTemplate.*) for `description`. */
+	descriptionKey: string;
 	recommendedPackageTier: PackageTier;
 	branding: { primaryColor: string; accentColor: string };
 	/** Setup steps after provisioning; `moduleHint` is advisory only. */
 	setupChecklist: readonly {
 		key: string;
 		label: string;
+		/** Locale key (mer.system.setupChecklist.*) for `label`. */
+		labelKey: string;
 		moduleHint?: string;
 	}[];
 }
@@ -147,16 +153,19 @@ const COMMON_CHECKLIST = [
 	{
 		key: "sample-catalog",
 		label: "Nhập danh mục hàng mẫu theo ngành",
+		labelKey: "mer.system.setupChecklist.sampleCatalog",
 		moduleHint: "catalog-inventory",
 	},
 	{
 		key: "payment-setup",
 		label: "Cấu hình phương thức thanh toán",
+		labelKey: "mer.system.setupChecklist.paymentSetup",
 		moduleHint: "pos-sales",
 	},
 	{
 		key: "staff-invites",
 		label: "Mời nhân viên vào gian hàng",
+		labelKey: "mer.system.setupChecklist.staffInvites",
 		moduleHint: "user-accounts",
 	},
 ] as const;
@@ -165,8 +174,10 @@ export const INDUSTRY_TEMPLATES: readonly IndustryTemplate[] = [
 	{
 		id: "retail-general",
 		name: "Bán lẻ tổng hợp",
+		nameKey: "mer.system.industryTemplate.retailGeneral",
 		description:
 			"Cửa hàng bán lẻ đa ngành: POS, kho, khách hàng thân thiết.",
+		descriptionKey: "mer.system.industryTemplate.retailGeneralDescription",
 		recommendedPackageTier: "starter",
 		branding: { primaryColor: "#6F4E37", accentColor: "#E4572E" },
 		setupChecklist: COMMON_CHECKLIST,
@@ -174,14 +185,17 @@ export const INDUSTRY_TEMPLATES: readonly IndustryTemplate[] = [
 	{
 		id: "fashion",
 		name: "Thời trang",
+		nameKey: "mer.system.industryTemplate.fashion",
 		description:
 			"Shop thời trang: biến thể size/màu, đổi trả, khuyến mãi theo mùa.",
+		descriptionKey: "mer.system.industryTemplate.fashionDescription",
 		recommendedPackageTier: "growth",
 		branding: { primaryColor: "#1F2430", accentColor: "#C9A227" },
 		setupChecklist: [
 			{
 				key: "size-color-variants",
 				label: "Tạo biến thể size/màu cho sản phẩm mẫu",
+				labelKey: "mer.system.setupChecklist.sizeColorVariants",
 				moduleHint: "catalog-inventory",
 			},
 			...COMMON_CHECKLIST,
@@ -190,14 +204,18 @@ export const INDUSTRY_TEMPLATES: readonly IndustryTemplate[] = [
 	{
 		id: "grocery-convenience",
 		name: "Tạp hóa / tiện lợi",
+		nameKey: "mer.system.industryTemplate.groceryConvenience",
 		description:
 			"Tạp hóa và cửa hàng tiện lợi: mã vạch, hạn dùng, bán nhanh tại quầy.",
+		descriptionKey:
+			"mer.system.industryTemplate.groceryConvenienceDescription",
 		recommendedPackageTier: "starter",
 		branding: { primaryColor: "#1B7A43", accentColor: "#F2B705" },
 		setupChecklist: [
 			{
 				key: "barcode-labels",
 				label: "In tem mã vạch cho hàng mẫu",
+				labelKey: "mer.system.setupChecklist.barcodeLabels",
 				moduleHint: "catalog-inventory",
 			},
 			...COMMON_CHECKLIST,
@@ -206,13 +224,16 @@ export const INDUSTRY_TEMPLATES: readonly IndustryTemplate[] = [
 	{
 		id: "cafe-fnb",
 		name: "Cà phê / F&B",
+		nameKey: "mer.system.industryTemplate.cafeFnb",
 		description: "Quán cà phê, nhà hàng nhỏ: thực đơn, bàn, trạm bếp.",
+		descriptionKey: "mer.system.industryTemplate.cafeFnbDescription",
 		recommendedPackageTier: "growth",
 		branding: { primaryColor: "#4B2E2B", accentColor: "#D98E4A" },
 		setupChecklist: [
 			{
 				key: "menu-tables",
 				label: "Dựng thực đơn và sơ đồ bàn mẫu",
+				labelKey: "mer.system.setupChecklist.menuTables",
 				moduleHint: "fnb-kitchen",
 			},
 			...COMMON_CHECKLIST,
@@ -221,7 +242,9 @@ export const INDUSTRY_TEMPLATES: readonly IndustryTemplate[] = [
 	{
 		id: "cosmetics",
 		name: "Mỹ phẩm",
+		nameKey: "mer.system.industryTemplate.cosmetics",
 		description: "Shop mỹ phẩm: tư vấn theo loại da, combo, tích điểm.",
+		descriptionKey: "mer.system.industryTemplate.cosmeticsDescription",
 		recommendedPackageTier: "growth",
 		branding: { primaryColor: "#8E4A6B", accentColor: "#E8B4C8" },
 		setupChecklist: COMMON_CHECKLIST,
@@ -229,13 +252,16 @@ export const INDUSTRY_TEMPLATES: readonly IndustryTemplate[] = [
 	{
 		id: "electronics",
 		name: "Điện máy / điện tử",
+		nameKey: "mer.system.industryTemplate.electronics",
 		description: "Cửa hàng điện tử: seri/IMEI, bảo hành, trả góp.",
+		descriptionKey: "mer.system.industryTemplate.electronicsDescription",
 		recommendedPackageTier: "business",
 		branding: { primaryColor: "#123A6D", accentColor: "#1FA2C9" },
 		setupChecklist: [
 			{
 				key: "warranty-policy",
 				label: "Khai báo chính sách bảo hành mẫu",
+				labelKey: "mer.system.setupChecklist.warrantyPolicy",
 				moduleHint: "catalog-inventory",
 			},
 			...COMMON_CHECKLIST,
@@ -244,7 +270,9 @@ export const INDUSTRY_TEMPLATES: readonly IndustryTemplate[] = [
 	{
 		id: "home-living",
 		name: "Gia dụng / nội thất",
+		nameKey: "mer.system.industryTemplate.homeLiving",
 		description: "Đồ gia dụng và nội thất: giao lắp, báo giá theo phòng.",
+		descriptionKey: "mer.system.industryTemplate.homeLivingDescription",
 		recommendedPackageTier: "growth",
 		branding: { primaryColor: "#33544D", accentColor: "#C97B4A" },
 		setupChecklist: COMMON_CHECKLIST,

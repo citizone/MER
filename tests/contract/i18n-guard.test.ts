@@ -86,6 +86,50 @@ test("i18n guard: no hardcoded Vietnamese in frontend source", () => {
 	assert.deepEqual(offenders, []);
 });
 
+test("i18n guard: no hardcoded English UI text bypassing i18n", () => {
+	// Technical tokens that are identical in both languages or are
+	// field identifiers shown as-is by design.
+	const ALLOWED = new Set([
+		"Email",
+		"SKU",
+		"LCP ms",
+		"INP ms",
+		"CLS",
+		"entityId",
+		"entityType",
+		"regionCode",
+		"visitorId",
+		"module",
+	]);
+	const files = execFileSync(
+		"git",
+		["ls-files", "frontend/src", "apps/web"],
+		{ encoding: "utf8" },
+	)
+		.split("\n")
+		.filter((f) => /\.(ts|tsx)$/.test(f))
+		.filter((f) => !f.includes("/locales/"))
+		.filter((f) => !ALLOWLIST.some((a) => f.startsWith(a)));
+	const offenders: string[] = [];
+	const attr = /(?:placeholder|aria-label)="([A-Za-z][A-Za-z ]{2,})"/g;
+	const jsxText = />\s*([A-Z][a-z]+(?: [A-Za-z]+){1,5})\s*</g;
+	for (const file of files) {
+		readFileSync(file, "utf8")
+			.split("\n")
+			.forEach((line, i) => {
+				for (const pattern of [attr, jsxText]) {
+					pattern.lastIndex = 0;
+					for (const match of line.matchAll(pattern)) {
+						if (!ALLOWED.has(match[1]!.trim())) {
+							offenders.push(`${file}:${i + 1}: ${match[1]}`);
+						}
+					}
+				}
+			});
+	}
+	assert.deepEqual(offenders, []);
+});
+
 test("search normalization parity: frontend and backend agree", async () => {
 	const fe = await import("../../frontend/src/lib/mer/text.js");
 	const be = await import(

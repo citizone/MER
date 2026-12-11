@@ -8,6 +8,7 @@ import {
 	FieldValidator,
 	paginate,
 	parsePageQuery,
+	normalizeSearchText,
 } from "@mer/backend-platform";
 import type { AuditStore, PaginatedResult } from "@mer/backend-platform";
 import { OutboxStore } from "@mer/backend-platform/src/events/outbox";
@@ -1536,7 +1537,8 @@ export class GrowthAiService {
 			.filter((i) => {
 				if (
 					filter.segment !== undefined &&
-					i.segment !== filter.segment
+					normalizeSearchText(i.segment) !==
+						normalizeSearchText(filter.segment)
 				)
 					return false;
 				if (

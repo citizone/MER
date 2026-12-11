@@ -15,6 +15,7 @@ import type {
 } from "../../website-packs/application/website-packs.service";
 import {
 	freshChecklist,
+	handoverLabelKey,
 	type SiteOperation,
 	type UpgradeWave,
 	type UpgradeWaveSite,
@@ -38,6 +39,19 @@ export interface CallOptions {
 	actorId?: string;
 	correlationId?: string;
 	emitSideEffects?: boolean;
+}
+
+/**
+ * Clone an operation with handover labelKeys derived for checklist
+ * items persisted before labelKey existed, so clients always render
+ * the checklist in the selected language.
+ */
+function withChecklistLabelKeys(operation: SiteOperation): SiteOperation {
+	const clone = structuredClone(operation);
+	for (const item of clone.checklist) {
+		item.labelKey ??= handoverLabelKey(item.key);
+	}
+	return clone;
 }
 
 export interface ProvisionSiteInput extends ProvisionInput {
@@ -153,7 +167,7 @@ export class SiteOperationsService {
 			blueprintCode: operation.blueprintCode,
 			blueprintVersion: operation.blueprintVersion,
 		});
-		return { operation: structuredClone(operation), provision };
+		return { operation: withChecklistLabelKeys(operation), provision };
 	}
 
 	listOperations(tenantId: string): SiteOperation[] {
@@ -161,12 +175,15 @@ export class SiteOperationsService {
 		return this.store
 			.getState(tenant)
 			.operations.slice()
-			.sort((a, b) => b.createdAt - a.createdAt || b.id.localeCompare(a.id));
+			.sort((a, b) => b.createdAt - a.createdAt || b.id.localeCompare(a.id))
+			.map((operation) => withChecklistLabelKeys(operation));
 	}
 
 	getOperation(tenantId: string, operationId: string): SiteOperation {
 		const tenant = assertNonEmptyString(tenantId, "orgId").toLowerCase();
-		return structuredClone(this.findOperation(this.store.getState(tenant), operationId));
+		return withChecklistLabelKeys(
+			this.findOperation(this.store.getState(tenant), operationId),
+		);
 	}
 
 	completeChecklistItem(
@@ -214,7 +231,7 @@ export class SiteOperationsService {
 			operation.id,
 			{ siteId: operation.siteId, key, status: operation.status },
 		);
-		return structuredClone(operation);
+		return withChecklistLabelKeys(operation);
 	}
 
 	goLive(
@@ -236,7 +253,7 @@ export class SiteOperationsService {
 				{ missing },
 			);
 		}
-		if (operation.status === "live") return structuredClone(operation);
+		if (operation.status === "live") return withChecklistLabelKeys(operation);
 		// Publish the underlying site so domain resolution serves it.
 		this.deps.sites?.publishSite(tenant, operation.siteId, options);
 		operation.status = "live";
@@ -247,7 +264,7 @@ export class SiteOperationsService {
 			siteId: operation.siteId,
 			siteCode: operation.siteCode,
 		});
-		return structuredClone(operation);
+		return withChecklistLabelKeys(operation);
 	}
 
 	suspendOperation(
@@ -266,7 +283,7 @@ export class SiteOperationsService {
 			siteId: operation.siteId,
 			siteCode: operation.siteCode,
 		});
-		return structuredClone(operation);
+		return withChecklistLabelKeys(operation);
 	}
 
 	resumeOperation(
@@ -294,7 +311,7 @@ export class SiteOperationsService {
 			siteCode: operation.siteCode,
 			status: operation.status,
 		});
-		return structuredClone(operation);
+		return withChecklistLabelKeys(operation);
 	}
 
 	// ── SOPS-05: CORE/pack upgrade waves ────────────────────────────

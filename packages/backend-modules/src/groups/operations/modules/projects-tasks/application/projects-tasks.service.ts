@@ -10,6 +10,7 @@ import {
 	paginate,
 	parsePageQuery,
 	matchesSearch,
+	normalizeSearchText,
 } from "@mer/backend-platform";
 import type { AuditStore, PaginatedResult } from "@mer/backend-platform";
 import { OutboxStore } from "@mer/backend-platform/src/events/outbox";
@@ -1042,8 +1043,8 @@ export class ProjectsTasksService {
 			.filter(
 				(template) =>
 					filter.workType === undefined ||
-					template.workType.toLowerCase() ===
-						filter.workType.trim().toLowerCase(),
+					normalizeSearchText(template.workType) ===
+						normalizeSearchText(filter.workType),
 			)
 			.map((template, index) => ({ template, index }))
 			.sort(

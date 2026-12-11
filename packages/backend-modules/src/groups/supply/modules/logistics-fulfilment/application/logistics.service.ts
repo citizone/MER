@@ -5,6 +5,7 @@ import {
 	createCorrelationId,
 	paginate,
 	parsePageQuery,
+	normalizeSearchText,
 } from "@mer/backend-platform";
 import type { AuditStore, PaginatedResult } from "@mer/backend-platform";
 import { OutboxStore } from "@mer/backend-platform/src/events/outbox";
@@ -473,7 +474,11 @@ export class LogisticsService {
 		for (const row of this.store.listRateTables(tenantId)) {
 			if (!row.active) continue;
 			if (input.carrierId && row.carrierId !== input.carrierId) continue;
-			if (row.zone !== zone && row.zone !== "*") continue;
+			if (
+				row.zone !== "*" &&
+				normalizeSearchText(row.zone) !== normalizeSearchText(zone)
+			)
+				continue;
 			if (
 				distanceKm < row.minDistanceKm ||
 				distanceKm > row.maxDistanceKm
@@ -500,7 +505,7 @@ export class LogisticsService {
 					(p) =>
 						p.active &&
 						p.carrierId === row.carrierId &&
-						p.zone === zone,
+						normalizeSearchText(p.zone) === normalizeSearchText(zone),
 				);
 			quotes.push({
 				carrierId: row.carrierId,
@@ -572,7 +577,11 @@ export class LogisticsService {
 	listRoutingRules(tenantId: string, zone?: string): WarehouseRoutingRule[] {
 		return this.store
 			.listRoutingRules(tenantId)
-			.filter((rule) => zone === undefined || rule.zone === zone)
+			.filter(
+				(rule) =>
+					zone === undefined ||
+					normalizeSearchText(rule.zone) === normalizeSearchText(zone),
+			)
 			.sort(
 				(a, b) =>
 					a.distanceKm - b.distanceKm || a.priority - b.priority,

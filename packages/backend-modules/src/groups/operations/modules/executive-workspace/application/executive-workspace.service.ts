@@ -13,6 +13,7 @@ import type { StrategyOkrService } from "../../strategy-okr/application/strategy
 import type {
 	ActionItem,
 	ApprovalInboxItem,
+	BriefingLine,
 	ExecutiveBriefing,
 	ExecutiveOverview,
 	WorkspaceConfig,
@@ -381,6 +382,12 @@ export class ExecutiveWorkspaceService {
 					key,
 					kind: "alert",
 					title: `${instance.metric} = ${instance.value} (limit ${instance.limit})`,
+				titleKey: "mer.system.inbox.alertTitle",
+				titleParams: {
+					v0: instance.metric,
+					v1: instance.value,
+					v2: instance.limit,
+				},
 					sourceType: "alert-instance",
 					sourceId: instance.id,
 					deeplink: `/orgs/${tenant}/reporting/alerts/instances/${instance.id}`,
@@ -415,27 +422,68 @@ export class ExecutiveWorkspaceService {
 					limit: instance.limit,
 				}))
 			: [];
-		const lines: string[] = [
-			`Doanh thu (30 days): ${overview.revenue.value} — source ${overview.revenue.source}`,
-			`Orders (30 days): ${overview.orders.value} — source ${overview.orders.source}`,
-			`Receivables: ${overview.receivables.total}, of which overdue ${overview.receivables.overdue} — source ${overview.receivables.source}`,
-			`Inventory: ${overview.inventoryAlerts.lowStockCount} items low on stock, ${overview.inventoryAlerts.openAlertInstances} open alerts`,
-			`Approval is pending: ${overview.pendingApprovals}`,
+		// Each line carries a locale key + params (mer.system.briefing.*)
+		// so clients render it in the selected language; `text` keeps the
+		// legacy verbatim rendering for backward compatibility.
+		const lineItems: BriefingLine[] = [
+			{
+				key: "mer.system.briefing.revenue30d",
+				params: { v0: overview.revenue.value, v1: overview.revenue.source },
+				text: `Doanh thu (30 days): ${overview.revenue.value} — source ${overview.revenue.source}`,
+			},
+			{
+				key: "mer.system.briefing.orders30d",
+				params: { v0: overview.orders.value, v1: overview.orders.source },
+				text: `Orders (30 days): ${overview.orders.value} — source ${overview.orders.source}`,
+			},
+			{
+				key: "mer.system.briefing.receivables",
+				params: {
+					v0: overview.receivables.total,
+					v1: overview.receivables.overdue,
+					v2: overview.receivables.source,
+				},
+				text: `Receivables: ${overview.receivables.total}, of which overdue ${overview.receivables.overdue} — source ${overview.receivables.source}`,
+			},
+			{
+				key: "mer.system.briefing.inventory",
+				params: {
+					v0: overview.inventoryAlerts.lowStockCount,
+					v1: overview.inventoryAlerts.openAlertInstances,
+				},
+				text: `Inventory: ${overview.inventoryAlerts.lowStockCount} items low on stock, ${overview.inventoryAlerts.openAlertInstances} open alerts`,
+			},
+			{
+				key: "mer.system.briefing.pendingApprovals",
+				params: { v0: overview.pendingApprovals },
+				text: `Approval is pending: ${overview.pendingApprovals}`,
+			},
 		];
 		if (overview.okrProgress) {
-			lines.push(
-				`OKR progress ${overview.okrProgress.cycleId}: ${Math.round(overview.okrProgress.progress * 10000) / 100}%`,
-			);
+			const pct = Math.round(overview.okrProgress.progress * 10000) / 100;
+			lineItems.push({
+				key: "mer.system.briefing.okrProgress",
+				params: { v0: overview.okrProgress.cycleId, v1: pct },
+				text: `OKR progress ${overview.okrProgress.cycleId}: ${pct}%`,
+			});
 		}
 		for (const alert of openAlerts.slice(0, 3)) {
-			lines.push(
-				`Required: attention: ${alert.metric} = ${alert.value} (threshold ${alert.limit}, severity ${alert.severity})`,
-			);
+			lineItems.push({
+				key: "mer.system.briefing.alertAttention",
+				params: {
+					v0: alert.metric,
+					v1: alert.value,
+					v2: alert.limit,
+					v3: alert.severity,
+				},
+				text: `Required: attention: ${alert.metric} = ${alert.value} (threshold ${alert.limit}, severity ${alert.severity})`,
+			});
 		}
 		return {
 			generatedAt: overview.asOf,
 			cycleId: input.cycleId,
-			lines,
+			lines: lineItems.map((line) => line.text),
+			lineItems,
 			overview,
 			openAlerts,
 		};
@@ -447,14 +495,17 @@ export class ExecutiveWorkspaceService {
 	/** Money-impact priority inbox: largest overdue receivables first. */
 	prioritizedInbox(tenantId: string, filter: { actorId?: string; role?: string } = {}) {
 		const tenant = normalizeTenant(tenantId);
-		const items: { key: string; kind: string; title: string; moneyImpact: number;
-			deeplink: string; severity?: string }[] = [];
+		const items: { key: string; kind: string; title: string;
+			titleKey?: string; titleParams?: Record<string, string | number>;
+			moneyImpact: number; deeplink: string; severity?: string }[] = [];
 		if (this.deps.finance) {
 			const aging = this.deps.finance.getAging(tenant, {});
 			for (const doc of aging.documents) {
 				if (doc.direction !== "receivable" || doc.bucket === "current") continue;
 				items.push({ key: `finance-receivables:${doc.documentId}`, kind: "overdue-receivable",
 					title: `Overdue receivables ${doc.bucket} days: ${doc.outstanding} VND`,
+				titleKey: "mer.system.inbox.overdueReceivable",
+				titleParams: { v0: doc.bucket, v1: doc.outstanding },
 					moneyImpact: doc.outstanding,
 					deeplink: `/orgs/${tenant}/finance/receivables/${doc.documentId}`,
 					severity: doc.bucket === "90+" ? "critical" : "warning" });
@@ -462,6 +513,7 @@ export class ExecutiveWorkspaceService {
 		}
 		for (const item of this.listActionItems(tenant, filter))
 			items.push({ key: item.key, kind: item.kind, title: item.title,
+				titleKey: item.titleKey, titleParams: item.titleParams,
 				moneyImpact: 0, deeplink: item.deeplink, severity: item.severity });
 		return { generatedAt: Date.now(),
 			totalMoneyImpact: items.reduce((a, i) => a + i.moneyImpact, 0),
@@ -473,12 +525,24 @@ export class ExecutiveWorkspaceService {
 		const briefing = this.getBriefing(tenantId, input);
 		const inbox = this.prioritizedInbox(tenantId);
 		return { generatedAt: briefing.generatedAt, lines: briefing.lines,
+			lineItems: briefing.lineItems,
 			overview: briefing.overview, openAlerts: briefing.openAlerts,
 			topMoneyItems: inbox.items.slice(0, 5), totalMoneyImpact: inbox.totalMoneyImpact };
 	}
 
 	/** Ask metrics in Vietnamese, drilling down to source documents. */
-	askMetrics(tenantId: string, input: { question: string; cycleId?: string }) {
+	askMetrics(
+		tenantId: string,
+		input: { question: string; cycleId?: string },
+	): {
+		question: string;
+		intent: string;
+		answer: string;
+		answerKey: string;
+		answerParams: Record<string, string | number>;
+		source: string;
+		drilldown: unknown[];
+	} {
 		const tenant = normalizeTenant(tenantId);
 		const question = assertNonEmptyString(input.question, "question");
 		const norm = normalizeSearchText(question);
@@ -493,14 +557,20 @@ export class ExecutiveWorkspaceService {
 				: [];
 			return { question, intent: "receivables",
 				answer: `Receivables ${overview.receivables.total} VND, overdue ${overview.receivables.overdue} VND.`,
+				answerKey: "mer.system.ask.receivables",
+				answerParams: { v0: overview.receivables.total, v1: overview.receivables.overdue },
 				source: overview.receivables.source, drilldown: documents };
 		}
 		if (has("doanh thu")) return { question, intent: "revenue",
 			answer: `Doanh thu 30 days: ${overview.revenue.value} VND.`,
+			answerKey: "mer.system.ask.revenue",
+			answerParams: { v0: overview.revenue.value },
 			source: overview.revenue.source,
 			drilldown: [{ deeplink: `/orgs/${tenant}/reporting/metrics/sales.total` }] };
 		if (has("don hang", "so don")) return { question, intent: "orders",
 			answer: `Orders in 30 days: ${overview.orders.value}.`,
+			answerKey: "mer.system.ask.orders",
+			answerParams: { v0: overview.orders.value },
 			source: overview.orders.source,
 			drilldown: [{ deeplink: `/orgs/${tenant}/reporting/metrics/sales.orders` }] };
 		if (has("ton kho", "canh bao", "sap het")) {
@@ -510,19 +580,31 @@ export class ExecutiveWorkspaceService {
 					deeplink: `/orgs/${tenant}/reporting/alerts/instances/${a.id}` })) : [];
 			return { question, intent: "inventory-alerts",
 				answer: `${overview.inventoryAlerts.lowStockCount} items low on stock, ${overview.inventoryAlerts.openAlertInstances} open alerts.`,
+				answerKey: "mer.system.ask.inventoryAlerts",
+				answerParams: { v0: overview.inventoryAlerts.lowStockCount, v1: overview.inventoryAlerts.openAlertInstances },
 				source: overview.inventoryAlerts.source, drilldown: alerts };
 		}
 		if (has("phe duyet", "duyet")) return { question, intent: "approvals",
 			answer: `${overview.pendingApprovals} approval is pending.`,
+			answerKey: "mer.system.ask.approvals",
+			answerParams: { v0: overview.pendingApprovals },
 			source: "documents-approvals:workflows",
 			drilldown: this.listApprovals(tenant) };
 		if (has("okr", "muc tieu")) return { question, intent: "okr",
 			answer: overview.okrProgress
 				? `OKR progress ${overview.okrProgress.cycleId}: ${Math.round(overview.okrProgress.progress * 10000) / 100}%.`
 				: "No OKR cycle selected (pass cycleId).",
+			answerKey: overview.okrProgress
+				? "mer.system.ask.okr"
+				: "mer.system.ask.okrNoCycle",
+			answerParams: overview.okrProgress
+				? { v0: overview.okrProgress.cycleId, v1: Math.round(overview.okrProgress.progress * 10000) / 100 }
+				: {},
 			source: "strategy-okr:scorecard", drilldown: [] };
 		return { question, intent: "unknown",
 			answer: "I did not understand the question. Ask about revenue, orders, overdue receivables, inventory/alerts, approvals or OKR.",
+			answerKey: "mer.system.ask.unknown",
+			answerParams: {},
 			source: "executive-workspace", drilldown: [] };
 	}
 

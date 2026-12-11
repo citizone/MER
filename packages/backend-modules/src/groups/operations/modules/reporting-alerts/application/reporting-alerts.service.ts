@@ -6,6 +6,7 @@ import {
 	paginate,
 	parsePageQuery,
 	matchesSearch,
+	normalizeSearchText,
 } from "@mer/backend-platform";
 import type { AuditStore, PaginatedResult } from "@mer/backend-platform";
 import { OutboxStore } from "@mer/backend-platform/src/events/outbox";
@@ -18,6 +19,7 @@ import type { PurchasingService } from "../../../../supply/modules/purchasing/ap
 import { priceLine } from "../../../../supply/modules/purchasing/domain/purchasing";
 import {
 	isMetricKey,
+	seededReportingNameKey,
 	type AlertInstance,
 	type AlertOperator,
 	type AlertRule,
@@ -57,6 +59,48 @@ export interface CallOptions {
 	correlationId?: string;
 	/** When false, the orchestrating caller owns audit + event emission. */
 	emitSideEffects?: boolean;
+}
+
+/** Only system locale keys may be attached to a record name. */
+const NAME_KEY_PATTERN = /^mer\.system\.[a-zA-Z][\w.]*$/;
+
+function assertNameKey(value: unknown): string | undefined {
+	if (value === undefined || value === null) return undefined;
+	if (typeof value !== "string" || !NAME_KEY_PATTERN.test(value)) {
+		throw new ApiError(
+			"INVALID_NAME_KEY",
+			"nameKey must be a mer.system.* locale key",
+			400,
+		);
+	}
+	return value;
+}
+
+/**
+ * Attach the seeded-name locale key to a record that predates nameKey
+ * (or was created without one). User-entered names derive nothing and
+ * stay verbatim; the stored record is never mutated on read.
+ */
+function withSeededNameKey<
+	T extends { name: string; nameKey?: string | null; code?: string },
+>(record: T): T {
+	if (record.nameKey) return record;
+	const nameKey = seededReportingNameKey(record);
+	return nameKey ? { ...record, nameKey } : record;
+}
+
+/** nameKey for an update: explicit value wins, a rename re-derives. */
+function updatedNameKey(
+	current: { name: string; nameKey?: string | null; code?: string },
+	input: { name?: string; nameKey?: string | null },
+): string | undefined {
+	if (input.nameKey !== undefined) return assertNameKey(input.nameKey);
+	if (input.name !== undefined && input.name !== current.name) {
+		// A rename makes the name user-entered: derive only from the new
+		// name itself, never from the record's seeded code.
+		return seededReportingNameKey({ name: input.name });
+	}
+	return current.nameKey ?? seededReportingNameKey(current);
 }
 
 const DAY_MS = 86_400_000;
@@ -178,6 +222,7 @@ export class ReportingAlertsService {
 		input: {
 			code: string;
 			name: string;
+			nameKey?: string | null;
 			category: string;
 			metric: MetricKey;
 			warehouseId?: string;
@@ -215,6 +260,9 @@ export class ReportingAlertsService {
 			tenantId: tenantId.trim().toLowerCase(),
 			code,
 			name: assertNonEmptyString(input.name, "name"),
+			nameKey:
+				assertNameKey(input.nameKey) ??
+				seededReportingNameKey({ code, name: input.name }),
 			category: assertNonEmptyString(input.category, "category"),
 			metric: input.metric,
 			warehouseId: input.warehouseId,
@@ -254,7 +302,8 @@ export class ReportingAlertsService {
 			.filter((entry) => {
 				if (
 					filter.category !== undefined &&
-					entry.category !== filter.category
+					normalizeSearchText(entry.category) !==
+						normalizeSearchText(filter.category)
 				)
 					return false;
 				if (
@@ -268,7 +317,9 @@ export class ReportingAlertsService {
 			.sort((a, b) => b.createdAt - a.createdAt || a.code.localeCompare(b.code));
 		const start = (query.page - 1) * query.pageSize;
 		return paginate(
-			matched.slice(start, start + query.pageSize),
+			matched
+				.slice(start, start + query.pageSize)
+				.map((entry) => withSeededNameKey(entry)),
 			matched.length,
 			query,
 		);
@@ -283,7 +334,7 @@ export class ReportingAlertsService {
 				404,
 			);
 		}
-		return definition;
+		return withSeededNameKey(definition);
 	}
 
 	updateDefinition(
@@ -291,6 +342,7 @@ export class ReportingAlertsService {
 		definitionId: string,
 		input: Partial<{
 			name: string;
+			nameKey: string | null;
 			category: string;
 			warehouseId?: string;
 			accountCode?: string;
@@ -307,6 +359,7 @@ export class ReportingAlertsService {
 				input.name === undefined
 					? current.name
 					: assertNonEmptyString(input.name, "name"),
+			nameKey: updatedNameKey(current, input),
 			category:
 				input.category === undefined
 					? current.category
@@ -562,6 +615,7 @@ export class ReportingAlertsService {
 		input: {
 			definitionId: string;
 			name: string;
+			nameKey?: string | null;
 			frequency: "daily" | "weekly";
 			channel: ScheduledReport["channel"];
 			recipients: string[];
@@ -583,6 +637,9 @@ export class ReportingAlertsService {
 			tenantId: tenantId.trim().toLowerCase(),
 			definitionId: input.definitionId,
 			name: assertNonEmptyString(input.name, "name"),
+			nameKey:
+				assertNameKey(input.nameKey) ??
+				seededReportingNameKey({ name: input.name }),
 			frequency: input.frequency,
 			channel: input.channel,
 			recipients: assertRecipients(input.recipients),
@@ -614,7 +671,8 @@ export class ReportingAlertsService {
 		return this.store
 			.listSchedules(tenantId)
 			.filter((entry) => matchesQuery(filter.q, entry.name))
-			.sort((a, b) => b.createdAt - a.createdAt || a.name.localeCompare(b.name));
+			.sort((a, b) => b.createdAt - a.createdAt || a.name.localeCompare(b.name))
+			.map((entry) => withSeededNameKey(entry));
 	}
 
 	getSchedule(tenantId: string, scheduleId: string): ScheduledReport {
@@ -626,7 +684,7 @@ export class ReportingAlertsService {
 				404,
 			);
 		}
-		return schedule;
+		return withSeededNameKey(schedule);
 	}
 
 	updateSchedule(
@@ -634,6 +692,7 @@ export class ReportingAlertsService {
 		scheduleId: string,
 		input: Partial<{
 			name: string;
+			nameKey: string | null;
 			frequency: "daily" | "weekly";
 			channel: ScheduledReport["channel"];
 			recipients: string[];
@@ -649,6 +708,7 @@ export class ReportingAlertsService {
 				input.name === undefined
 					? current.name
 					: assertNonEmptyString(input.name, "name"),
+			nameKey: updatedNameKey(current, input),
 			frequency: input.frequency ?? current.frequency,
 			channel: input.channel ?? current.channel,
 			recipients:
@@ -713,6 +773,8 @@ export class ReportingAlertsService {
 				channel: schedule.channel,
 				recipients: schedule.recipients,
 				subject: `Scheduled report: ${schedule.name}`,
+				subjectKey: "mer.system.notification.scheduledReportSubject",
+				subjectParams: { v0: schedule.name },
 				body: run.csv,
 			});
 			let nextRunAt = schedule.nextRunAt;
@@ -745,6 +807,7 @@ export class ReportingAlertsService {
 		tenantId: string,
 		input: {
 			name: string;
+			nameKey?: string | null;
 			metric: MetricKey;
 			warehouseId?: string;
 			accountCode?: string;
@@ -795,6 +858,9 @@ export class ReportingAlertsService {
 			id: randomUUID(),
 			tenantId: tenantId.trim().toLowerCase(),
 			name: assertNonEmptyString(input.name, "name"),
+			nameKey:
+				assertNameKey(input.nameKey) ??
+				seededReportingNameKey({ name: input.name }),
 			metric: input.metric,
 			warehouseId: input.warehouseId,
 			accountCode: input.accountCode,
@@ -834,7 +900,8 @@ export class ReportingAlertsService {
 		return this.store
 			.listRules(tenantId)
 			.filter((entry) => matchesQuery(filter.q, entry.name))
-			.sort((a, b) => b.createdAt - a.createdAt || a.name.localeCompare(b.name));
+			.sort((a, b) => b.createdAt - a.createdAt || a.name.localeCompare(b.name))
+			.map((entry) => withSeededNameKey(entry));
 	}
 
 	getRule(tenantId: string, ruleId: string): AlertRule {
@@ -846,7 +913,7 @@ export class ReportingAlertsService {
 				404,
 			);
 		}
-		return rule;
+		return withSeededNameKey(rule);
 	}
 
 	updateRule(
@@ -854,6 +921,7 @@ export class ReportingAlertsService {
 		ruleId: string,
 		input: Partial<{
 			name: string;
+			nameKey: string | null;
 			metric: MetricKey;
 			warehouseId?: string;
 			accountCode?: string;
@@ -904,6 +972,7 @@ export class ReportingAlertsService {
 				input.name === undefined
 					? current.name
 					: assertNonEmptyString(input.name, "name"),
+			nameKey: updatedNameKey(current, input),
 			metric,
 			warehouseId:
 				input.warehouseId === undefined
@@ -1762,9 +1831,19 @@ export class ReportingAlertsService {
 			channel: rule.channel,
 			recipients: rule.recipients,
 			subject: `Alert: ${rule.name}`,
+			subjectKey: "mer.system.notification.alertSubject",
+			subjectParams: { v0: rule.name },
 			body:
 				`${rule.metric} = ${instance.value} (limit ${instance.limit}); ` +
 				`occurrence ${instance.occurrenceCount}, severity ${instance.severity}`,
+			bodyKey: "mer.system.notification.alertBody",
+			bodyParams: {
+				v0: rule.metric,
+				v1: instance.value,
+				v2: instance.limit,
+				v3: instance.occurrenceCount,
+				v4: instance.severity,
+			},
 		});
 		this.audit(
 			tenantId,

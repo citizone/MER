@@ -70,6 +70,13 @@ export interface ActionItem {
 	key: string;
 	kind: "approval" | "alert";
 	title: string;
+	/**
+	 * Locale key (mer.system.*) for system-composed titles, with
+	 * {{v0}}.. params. Absent for user-entered titles (document
+	 * titles), which always render verbatim.
+	 */
+	titleKey?: string;
+	titleParams?: Record<string, string | number>;
 	sourceType: string;
 	sourceId: string;
 	deeplink: string;
@@ -78,12 +85,24 @@ export interface ActionItem {
 	createdAt: number;
 }
 
+/** One system-composed briefing line: locale key + params + legacy text. */
+export interface BriefingLine {
+	/** Locale key (mer.system.briefing.*) rendered via en/vi resources. */
+	key: string;
+	/** Interpolation values for {{v0}}.. placeholders, in order. */
+	params: Record<string, string | number>;
+	/** Legacy verbatim rendering, kept for backward compatibility. */
+	text: string;
+}
+
 export interface ExecutiveBriefing {
 	/** Epoch ms the briefing was composed at. */
 	generatedAt: number;
 	cycleId?: string;
 	/** Deterministic digest lines, composed from the overview figures. */
 	lines: string[];
+	/** Same lines as locale keys + params so clients render en or vi. */
+	lineItems: BriefingLine[];
 	overview: ExecutiveOverview;
 	openAlerts: {
 		instanceId: string;

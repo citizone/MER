@@ -30,7 +30,16 @@ export interface ReportDigest {
 	recipients: string[];
 	deliveryStatus: "in-app-ready" | "queued";
 	subject: string;
+	/** Locale key + params for the system-composed subject. */
+	subjectKey: string;
+	subjectParams: Record<string, string | number>;
 	body: string;
+	/** Body as locale-key lines so clients render en or vi. */
+	bodyLines: {
+		key: string;
+		params: Record<string, string | number>;
+		text: string;
+	}[];
 	metrics: { metric: string; value: number }[];
 	openAlerts: number;
 	criticalAlerts: number;
@@ -97,9 +106,27 @@ export class Up26ReportingService {
 		const instances = this.store.listInstances(tenantId);
 		const open = instances.filter((entry) => entry.status !== "resolved");
 		const critical = open.filter((entry) => entry.severity === "critical");
-		const metricLines = snapshots.map(
-			(snapshot) => `- ${snapshot.metric}: ${snapshot.value}`,
-		);
+		const bodyLines: {
+			key: string;
+			params: Record<string, string | number>;
+			text: string;
+		}[] = [
+			{
+				key: "mer.system.notification.digestBodyHeader",
+				params: { v0: windowDays },
+				text: `Metrics for the last ${windowDays} last days:`,
+			},
+			...snapshots.map((snapshot) => ({
+				key: "mer.system.notification.digestMetricLine",
+				params: { v0: snapshot.metric, v1: snapshot.value },
+				text: `- ${snapshot.metric}: ${snapshot.value}`,
+			})),
+			{
+				key: "mer.system.notification.digestOpenAlerts",
+				params: { v0: open.length, v1: critical.length },
+				text: `Open alerts: ${open.length} (critical: ${critical.length})`,
+			},
+		];
 		const digest: ReportDigest = {
 			id: randomUUID(),
 			tenantId: tenantKey(tenantId),
@@ -108,11 +135,10 @@ export class Up26ReportingService {
 			recipients: input.recipients ?? [],
 			deliveryStatus: channel === "in-app" ? "in-app-ready" : "queued",
 			subject: `Digest MER ${windowDays} days: ${open.length} open alerts`,
-			body: [
-				`Metrics for the last ${windowDays} last days:`,
-				...metricLines,
-				`Open alerts: ${open.length} (critical: ${critical.length})`,
-			].join("\n"),
+			subjectKey: "mer.system.notification.digestSubject",
+			subjectParams: { v0: windowDays, v1: open.length },
+			body: bodyLines.map((line) => line.text).join("\n"),
+			bodyLines,
 			metrics: snapshots.map((snapshot) => ({
 				metric: snapshot.metric,
 				value: snapshot.value,

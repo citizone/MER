@@ -52,6 +52,7 @@ export class ReportingAlertsController {
 		body: {
 			code: string;
 			name: string;
+			nameKey?: string | null;
 			category: string;
 			metric: MetricKey;
 			warehouseId?: string;
@@ -110,6 +111,7 @@ export class ReportingAlertsController {
 		@Body()
 		body: Partial<{
 			name: string;
+			nameKey?: string | null;
 			category: string;
 			warehouseId?: string;
 			accountCode?: string;
@@ -228,6 +230,7 @@ export class ReportingAlertsController {
 		body: {
 			definitionId: string;
 			name: string;
+			nameKey?: string | null;
 			frequency: "daily" | "weekly";
 			channel: ScheduledReport["channel"];
 			recipients: string[];
@@ -271,6 +274,7 @@ export class ReportingAlertsController {
 		@Body()
 		body: Partial<{
 			name: string;
+			nameKey?: string | null;
 			frequency: "daily" | "weekly";
 			channel: ScheduledReport["channel"];
 			recipients: string[];
@@ -308,6 +312,7 @@ export class ReportingAlertsController {
 		@Body()
 		body: {
 			name: string;
+			nameKey?: string | null;
 			metric: MetricKey;
 			warehouseId?: string;
 			accountCode?: string;
@@ -347,6 +352,7 @@ export class ReportingAlertsController {
 		@Body()
 		body: Partial<{
 			name: string;
+			nameKey?: string | null;
 			metric: MetricKey;
 			warehouseId?: string;
 			accountCode?: string;

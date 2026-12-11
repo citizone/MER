@@ -5,7 +5,18 @@ export interface ReportDeliveryInput {
 	/** Recipient identifiers (user ids, emails or phone numbers). */
 	recipients: string[];
 	subject: string;
+	/**
+	 * Locale key (mer.system.notification.*) + {{v0}}.. params for the
+	 * system-composed subject, so a delivery provider can render it in
+	 * the recipient's language. `subject` stays the verbatim fallback;
+	 * user-entered names inside params are never translated.
+	 */
+	subjectKey?: string;
+	subjectParams?: Record<string, string | number>;
 	body: string;
+	/** Locale key + params for a system-composed body, when there is one. */
+	bodyKey?: string;
+	bodyParams?: Record<string, string | number>;
 }
 
 export interface ReportDeliveryResult {

@@ -127,6 +127,8 @@ export interface ProvisionFromTemplateResult extends ProvisionTenantResult {
 	checklist: {
 		key: string;
 		label: string;
+		/** Locale key (mer.system.setupChecklist.*) for `label`. */
+		labelKey: string;
 		status: "done" | "pending";
 		moduleHint?: string;
 	}[];
@@ -739,16 +741,19 @@ export class PlatformAdminService {
 				{
 					key: "tenant-created",
 					label: "Create the store and owner account",
+					labelKey: "mer.system.setupChecklist.tenantCreated",
 					status: "done",
 				},
 				{
 					key: "branding-applied",
 					label: "Apply sample branding by industry",
+					labelKey: "mer.system.setupChecklist.brandingApplied",
 					status: "done",
 				},
 				...template.setupChecklist.map((step) => ({
 					key: step.key,
 					label: step.label,
+					labelKey: step.labelKey,
 					status: "pending" as const,
 					moduleHint: step.moduleHint,
 				})),

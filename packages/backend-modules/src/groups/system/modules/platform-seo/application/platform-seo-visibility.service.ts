@@ -47,6 +47,12 @@ function notFound(message: string): ApiError {
 	return new ApiError("NOT_FOUND", message, 404);
 }
 
+// Domain filters stay exact identifiers; only DNS-insignificant
+// variation (case, surrounding whitespace, trailing root dot) folds.
+function canonicalDomain(value: string): string {
+	return value.trim().toLowerCase().replace(/\.$/, "");
+}
+
 function validation(message: string): ApiError {
 	return new ApiError("VALIDATION_FAILED", message, 422);
 }
@@ -1101,7 +1107,9 @@ export class PlatformSeoVisibilityService {
 		let records = this.store.listSerpRecords(tenantId);
 		if (query.domain)
 			records = records.filter(
-				(record) => record.domain === query.domain,
+				(record) =>
+					canonicalDomain(record.domain) ===
+					canonicalDomain(query.domain!),
 			);
 		if (query.feature) {
 			if (!isSerpFeature(query.feature))
@@ -1130,7 +1138,9 @@ export class PlatformSeoVisibilityService {
 		let records = this.store.listSerpRecords(tenantId);
 		if (query.domain)
 			records = records.filter(
-				(record) => record.domain === query.domain,
+				(record) =>
+					canonicalDomain(record.domain) ===
+					canonicalDomain(query.domain!),
 			);
 		const byKey = new Map<
 			string,

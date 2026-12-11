@@ -20,6 +20,11 @@ export const SITE_OPERATION_STATUSES: readonly SiteOperationStatus[] = [
 export interface HandoverChecklistItem {
 	key: string;
 	label: string;
+	/**
+	 * Locale key (mer.system.handover.*) for `label`; absent on items
+	 * persisted before labelKey existed (derived from `key` on read).
+	 */
+	labelKey?: string;
 	done: boolean;
 	doneAt?: number;
 	doneBy?: string;
@@ -31,16 +36,53 @@ export interface HandoverChecklistItem {
  * complete before go-live (SOPS-01). Keys are stable identifiers;
  * labels are what the operator sees in admin.
  */
-export const HANDOVER_CHECKLIST: readonly { key: string; label: string }[] = [
-	{ key: "domain-tro-ve-he-thong", label: "Domain points to the system" },
-	{ key: "ssl", label: "SSL issued and active" },
-	{ key: "tai-khoan-admin-khach", label: "Customer admin account handed over" },
-	{ key: "noi-dung-mau-da-ra-soat", label: "Sample content reviewed/replaced" },
-	{ key: "theme-theo-figma", label: "Theme/interface matches the approved Figma" },
-	{ key: "api-key-frontend", label: "Frontend API key issued for the site" },
-	{ key: "sao-luu-dau-tien", label: "First backup has run" },
-	{ key: "dao-tao-khach", label: "Customer trained on operations" },
+export const HANDOVER_CHECKLIST: readonly {
+	key: string;
+	label: string;
+	labelKey: string;
+}[] = [
+	{
+		key: "domain-tro-ve-he-thong",
+		label: "Domain points to the system",
+		labelKey: "mer.system.handover.domain",
+	},
+	{ key: "ssl", label: "SSL issued and active", labelKey: "mer.system.handover.ssl" },
+	{
+		key: "tai-khoan-admin-khach",
+		label: "Customer admin account handed over",
+		labelKey: "mer.system.handover.customerAdmin",
+	},
+	{
+		key: "noi-dung-mau-da-ra-soat",
+		label: "Sample content reviewed/replaced",
+		labelKey: "mer.system.handover.sampleContent",
+	},
+	{
+		key: "theme-theo-figma",
+		label: "Theme/interface matches the approved Figma",
+		labelKey: "mer.system.handover.themeFigma",
+	},
+	{
+		key: "api-key-frontend",
+		label: "Frontend API key issued for the site",
+		labelKey: "mer.system.handover.apiKey",
+	},
+	{
+		key: "sao-luu-dau-tien",
+		label: "First backup has run",
+		labelKey: "mer.system.handover.firstBackup",
+	},
+	{
+		key: "dao-tao-khach",
+		label: "Customer trained on operations",
+		labelKey: "mer.system.handover.training",
+	},
 ];
+
+/** Locale key for a handover checklist item key, if it is a system item. */
+export function handoverLabelKey(key: string): string | undefined {
+	return HANDOVER_CHECKLIST.find((item) => item.key === key)?.labelKey;
+}
 
 export function freshChecklist(): HandoverChecklistItem[] {
 	return HANDOVER_CHECKLIST.map((item) => ({ ...item, done: false }));
