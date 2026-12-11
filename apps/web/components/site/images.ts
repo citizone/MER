@@ -576,7 +576,7 @@ export const imageShotHeartOfDarkness: SiteImage = {
 };
 
 export const imageLeaderOg: SiteImage = {
-	src: "/images/mer-leader-og.svg",
+	src: "/images/mer-leader-og-illustration.svg",
 	altKey: "mer.landing.leaderName",
 };
 

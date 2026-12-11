@@ -1758,8 +1758,8 @@ export function PortfolioView() {
 						<figure className={site.portfolioPhoto}>
 <Link href="/lien-he" className={site.imgLink} aria-label={t("mer.landing.leaderName")}>
 							<Image
-								src="/images/mer-leader-main.svg"
-								alt={t("mer.landing.leaderName")}
+								src="/images/mer-leader-illustration.svg"
+								alt={t("mer.landing.imgAltTeamLeader")}
 								width={720}
 								height={900}
 								sizes="(max-width: 820px) 92vw, 420px"
@@ -1821,7 +1821,7 @@ export function PortfolioView() {
 					<figure className={site.portfolioLife}>
 <Link href="/thu-vien-hinh-anh" className={site.imgLink} aria-label={t("mer.landing.imgCtaGallery")}>
 						<Image
-							src="/images/mer-leader-life.svg"
+							src="/images/mer-team-workspace.svg"
 							alt={t("mer.landing.portfolioLifeCaption")}
 							width={800}
 							height={600}

@@ -162,7 +162,7 @@ export const personJsonLd = {
 		name: "PHAM PHUC DEV",
 		jobTitle: "Tech Lead and Custom Web App Developer",
 		url: `${SITE_URL}/portfolio`,
-		image: `${SITE_URL}/images/mer-leader-og.svg`,
+		image: `${SITE_URL}/images/mer-leader-og-illustration.svg`,
 		email: "phuc.pham.dev@gmail.com",
 		worksFor: { "@type": "Organization", name: "MER Platform" },
 		address: {

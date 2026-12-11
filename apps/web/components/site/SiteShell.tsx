@@ -125,7 +125,7 @@ function Header() {
 				] },
 				{ heading: t("mer.landing.menuFeaturedProjects"), links: featuredProjects },
 			],
-			featured: { href: "/portfolio", image: "/images/mer-leader-main.svg", title: t("mer.landing.navPortfolio"), desc: t("mer.landing.menuPortfolioDesc"), cta: t("mer.landing.navPortfolio") },
+			featured: { href: "/portfolio", image: "/images/mer-leader-illustration.svg", title: t("mer.landing.navPortfolio"), desc: t("mer.landing.menuPortfolioDesc"), cta: t("mer.landing.navPortfolio") },
 		},
 		{
 			id: "content", href: "/bai-viet", label: t("mer.landing.navContent"),

@@ -7,7 +7,7 @@ export const metadata: Metadata = pageMetadata({
 	title: landingText.vi["mer.landing.portfolioSeoTitle"],
 	description: landingText.vi["mer.landing.portfolioSeoDesc"],
 	path: "/portfolio",
-	image: "/images/mer-leader-og.svg",
+	image: "/images/mer-leader-og-illustration.svg",
 	imageAlt: landingText.vi["mer.landing.leaderName"],
 });
 
