@@ -635,6 +635,8 @@
 	gap: 20px;
 }
 .packCard {
+	position: relative;
+	cursor: pointer;
 	background: #fffdf7;
 	border-radius: var(--radius);
 	overflow: hidden;
@@ -773,6 +775,8 @@
 	gap: 18px;
 }
 .articleRow {
+	position: relative;
+	cursor: pointer;
 	display: grid;
 	grid-template-columns: 280px minmax(0, 1fr);
 	gap: 26px;
@@ -788,6 +792,47 @@
 .articleRow:hover {
 	transform: translateY(-3px);
 	box-shadow: 0 22px 44px rgba(90, 52, 24, 0.18);
+}
+/*
+ * Whole-card click on the homepage: the title link stretches over the
+ * pack/article card so image, title and short description all open the
+ * detail page; the pack CTA button / read-more link stay above it.
+ */
+.packCard h3 a::after,
+.articleRow h3 a::after {
+	content: "";
+	position: absolute;
+	inset: 0;
+	z-index: 1;
+}
+.packCard h3 a:focus-visible,
+.articleRow h3 a:focus-visible {
+	outline: none;
+}
+.packCard h3 a:focus-visible::after,
+.articleRow h3 a:focus-visible::after {
+	outline: 3px solid var(--gold-2);
+	outline-offset: -3px;
+	border-radius: var(--radius);
+}
+.packCard .packCta,
+.articleRow .packCta {
+	position: relative;
+	z-index: 2;
+}
+.packCard:hover .packVisual img {
+	transform: scale(1.05);
+}
+.packVisual img {
+	transition: transform 0.35s ease;
+}
+@media (prefers-reduced-motion: reduce) {
+	.packVisual img {
+		transition: none;
+	}
+	.packCard:hover .packVisual img {
+		transform: none;
+	}
 }
 .articleRow img {
 	width: 100%;

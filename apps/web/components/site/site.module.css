@@ -169,6 +169,8 @@ button.chip:hover {
 	margin-top: 30px;
 }
 .card {
+	position: relative;
+	cursor: pointer;
 	display: flex;
 	flex-direction: column;
 	background: #fffdf6;
@@ -182,6 +184,46 @@ button.chip:hover {
 .card:hover {
 	transform: translateY(-4px);
 	box-shadow: 0 22px 46px rgba(90, 52, 24, 0.2);
+}
+/*
+ * Whole-card click: the title link stretches over the entire card, so
+ * image, title, short description and any empty area open the detail
+ * page. Secondary controls (favorite, compare, tag chips, footer/CTA
+ * links) sit above the overlay and keep their own actions.
+ */
+.card h3 a::after,
+.productRow h3 a::after {
+	content: "";
+	position: absolute;
+	inset: 0;
+	z-index: 1;
+}
+.card h3 a:focus-visible,
+.productRow h3 a:focus-visible {
+	outline: none;
+}
+.card h3 a:focus-visible::after,
+.productRow h3 a:focus-visible::after {
+	outline: 3px solid var(--gold-2);
+	outline-offset: -3px;
+	border-radius: var(--radius);
+}
+.card .tagChip,
+.card .favBtn,
+.card .compareBtn,
+.cardFoot a,
+.productRow .tagChip,
+.productRow .favBtn,
+.productRow .compareBtn,
+.productMain > a,
+.productSide a,
+.productSide button {
+	position: relative;
+	z-index: 2;
+}
+.card:hover .cardVisual img {
+	transform: scale(1.05);
+	opacity: 1;
 }
 .cardVisual {
 	position: relative;
@@ -327,6 +369,8 @@ button.chip:hover {
 	margin-top: 22px;
 }
 .productRow {
+	position: relative;
+	cursor: pointer;
 	display: grid;
 	grid-template-columns: 220px minmax(0, 1fr) auto;
 	gap: 24px;

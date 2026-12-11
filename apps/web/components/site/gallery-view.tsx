@@ -77,7 +77,16 @@ function GalleryCard({
 }) {
 	const { pick } = useLanguage();
 	return (
-		<li className={gallery.card}>
+		<li
+			className={gallery.card}
+			onClick={(event) => {
+				/* Whole card opens the lightbox; inner links keep their
+				   own destination and text selection is left alone. */
+				if ((event.target as HTMLElement).closest("a, button")) return;
+				if (window.getSelection()?.toString()) return;
+				onOpen(item);
+			}}
+		>
 			<button
 				type="button"
 				className={gallery.thumbBtn}
