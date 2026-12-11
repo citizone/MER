@@ -24,6 +24,7 @@ const ALLOWLIST = [
 	"apps/web/components/site/policies.ts",
 	"apps/web/components/site/tags.ts",
 	"apps/web/components/site/projects.ts",
+	"apps/web/components/site/module-articles.ts",
 	"frontend/src/common/data/",
 	"frontend/src/components/Common/data/country.ts",
 	"frontend/src/components/Common/data/languages.ts",

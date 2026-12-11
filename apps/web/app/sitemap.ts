@@ -18,6 +18,7 @@ export default function sitemap(): MetadataRoute.Sitemap {
 	const paths = [
 		"/",
 		"/gioi-thieu",
+		"/portfolio",
 		"/giai-phap",
 		...CATEGORIES.map((item) => `/giai-phap/${item.slug}`),
 		"/san-pham",

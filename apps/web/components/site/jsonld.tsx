@@ -142,3 +142,40 @@ export function softwareJsonLd({
 		author: { "@type": "Organization", name: "MER Platform" },
 	};
 }
+
+export const personJsonLd = {
+	"@context": "https://schema.org",
+	"@type": "ProfilePage",
+	mainEntity: {
+		"@type": "Person",
+		name: "PHAM PHUC DEV",
+		jobTitle: "Tech Lead and Custom Web App Developer",
+		url: `${SITE_URL}/portfolio`,
+		image: `${SITE_URL}/images/mer-leader-og.svg`,
+		email: "phuc.pham.dev@gmail.com",
+		worksFor: { "@type": "Organization", name: "MER Platform" },
+		address: {
+			"@type": "PostalAddress",
+			addressLocality: "Ho Chi Minh City",
+			addressCountry: "VN",
+		},
+		sameAs: [
+			"https://www.fiverr.com/users/baongocmall/portfolio",
+			SITE_URL,
+		],
+		knowsAbout: [
+			"React",
+			"Next.js",
+			"Node.js",
+			"Laravel",
+			"PHP",
+			"WordPress",
+			"WooCommerce",
+			"MySQL",
+			"MongoDB",
+			"Figma",
+			"ERP",
+			"E-commerce",
+		],
+	},
+};

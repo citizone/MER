@@ -521,6 +521,11 @@ const LandingPage = () => {
 					<h2 className={styles.h2}>{t("mer.landing.whyMerTitle")}</h2>
 					<p className={styles.lead}>{t("mer.landing.whyMerLead")}</p>
 					<LeaderMessage />
+					<p>
+						<Link href="/portfolio" className={styles.btnGold}>
+							{t("mer.landing.navPortfolio")} →
+						</Link>
+					</p>
 					<div className={siteStyles.cardGrid}>
 						{[imageTeamLeader, imageFigmaCode, imageQaTesting, imageMaintenance].map(
 							(image) => (

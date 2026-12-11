@@ -182,6 +182,15 @@ const PROJECT_TAGS: Record<string, string[]> = {
 	"bite-mobile-center": ["dien-may", "pos-ban-hang"],
 	"gk-concept": ["xay-dung", "website-figma"],
 	weconstruction: ["website-figma", "tin-tuc", "xay-dung"],
+	picaverse: ["tin-tuc", "da-kenh"],
+	baive: ["fnb", "dat-lich"],
+	"baive-management": ["fnb", "bao-cao"],
+	"dispatch-kpop": ["tin-tuc"],
+	ogori: ["kho-ton-kho", "bao-mat-du-lieu"],
+	bukkii: ["salon-spa", "dat-lich"],
+	bookas: ["tin-tuc", "da-kenh"],
+	doholic: ["da-kenh", "website-figma"],
+	totliving: ["website-figma", "da-kenh"],
 };
 
 const POLICY_TAGS: Record<string, string[]> = {

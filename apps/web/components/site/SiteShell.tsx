@@ -24,6 +24,7 @@ export const CONTACT_EMAIL = "phuc.pham.dev@gmail.com";
 const NAV: { href: string; key: LandingKey }[] = [
 	{ href: "/", key: "mer.landing.navHome" },
 	{ href: "/gioi-thieu", key: "mer.landing.navAbout" },
+	{ href: "/portfolio", key: "mer.landing.navPortfolio" },
 	{ href: "/giai-phap", key: "mer.landing.navPacks" },
 	{ href: "/san-pham", key: "mer.landing.navProducts" },
 	{ href: "/vi-du", key: "mer.landing.navExamples" },

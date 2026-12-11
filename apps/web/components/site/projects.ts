@@ -18,6 +18,9 @@ export interface SiteProject {
 	highlights: { vi: string[]; en: string[] };
 	body: { vi: string[]; en: string[] };
 	link?: string;
+	kind?: "website" | "app" | "branding";
+	storeIos?: string;
+	storeAndroid?: string;
 }
 
 export const FIVERR_PORTFOLIO_URL =
@@ -58,6 +61,7 @@ export const PROJECTS: SiteProject[] = [
   },
   {
     slug: "sofa-company",
+    link: "https://sofacompany.com/da-dk",
     name: { vi: "SofaCompany", en: "SofaCompany" },
     type: { vi: "Thương mại điện tử & nhận diện", en: "E-commerce & identity" },
     industrySlug: "noi-that-gia-dung",
@@ -89,6 +93,7 @@ export const PROJECTS: SiteProject[] = [
   },
   {
     slug: "blingerie",
+    link: "https://blingerie.vn/",
     name: { vi: "Blingerie", en: "Blingerie" },
     type: { vi: "Thương mại điện tử thời trang", en: "Fashion e-commerce" },
     industrySlug: "thoi-trang",
@@ -120,6 +125,7 @@ export const PROJECTS: SiteProject[] = [
   },
   {
     slug: "heart-of-darkness",
+    link: "https://heartofdarknessbrewery.com/",
     name: { vi: "Heart of Darkness", en: "Heart of Darkness" },
     type: { vi: "Website thương hiệu & bán hàng", en: "Brand website & store" },
     industrySlug: "fnb-dich-vu",
@@ -151,6 +157,7 @@ export const PROJECTS: SiteProject[] = [
   },
   {
     slug: "nespresso-vietnam",
+    link: "https://www.nespresso.vn/vi/",
     name: { vi: "Nespresso Vietnam", en: "Nespresso Vietnam" },
     type: { vi: "Thương mại điện tử cao cấp", en: "Premium e-commerce" },
     industrySlug: "dien-thoai-dien-may",
@@ -182,6 +189,7 @@ export const PROJECTS: SiteProject[] = [
   },
   {
     slug: "victoria-healthcare",
+    link: "https://www.victoriavn.com/",
     name: { vi: "Victoria Healthcare", en: "Victoria Healthcare" },
     type: { vi: "Website y tế & đặt lịch khám", en: "Healthcare website & booking" },
     industrySlug: "nen-tang-tuy-bien",
@@ -213,6 +221,7 @@ export const PROJECTS: SiteProject[] = [
   },
   {
     slug: "efi-esbjerg",
+    link: "https://www.efi-esbjerg.dk/",
     name: { vi: "EFI Esbjerg", en: "EFI Esbjerg" },
     type: { vi: "Thương mại điện tử hàng hải", en: "Marine e-commerce" },
     industrySlug: "ban-le-erp",
@@ -244,6 +253,7 @@ export const PROJECTS: SiteProject[] = [
   },
   {
     slug: "dream-shop",
+    link: "https://dream.shop/",
     name: { vi: "Dream.shop", en: "Dream.shop" },
     type: { vi: "Thương mại điện tử thời trang", en: "Fashion e-commerce" },
     industrySlug: "thoi-trang",
@@ -306,6 +316,7 @@ export const PROJECTS: SiteProject[] = [
   },
   {
     slug: "batdongsan68",
+    link: "https://batdongsan68.vn/",
     name: { vi: "Batdongsan68", en: "Batdongsan68" },
     type: { vi: "Cổng thông tin bất động sản", en: "Real estate portal" },
     industrySlug: "bat-dong-san",
@@ -462,6 +473,7 @@ export const PROJECTS: SiteProject[] = [
   },
   {
     slug: "odms-badudstyr",
+    link: "https://www.odms-baadudstyr.dk/",
     name: { vi: "ODMS Bådudstyr", en: "ODMS Bådudstyr" },
     type: { vi: "Thương mại điện tử hàng hải", en: "Marine e-commerce" },
     industrySlug: "ban-le-erp",
@@ -584,5 +596,479 @@ export const PROJECTS: SiteProject[] = [
       ],
     },
     link: "https://wecons.vn",
+  },
+
+  {
+    slug: "picaverse",
+    name: { vi: "Picaverse", en: "Picaverse" },
+    type: { vi: "Ứng dụng mạng xã hội K-POP", en: "K-POP social app" },
+    industrySlug: "tin-tuc-noi-dung",
+    year: "2024",
+    kind: "app",
+    summary: {
+      vi: "Nền tảng mạng xã hội dành cho cộng đồng K-POP, nơi người hâm mộ đăng video cover, tương tác và tham gia các cơ hội audition, đào tạo vocal và dance.",
+      en: "A social platform for the K-POP community where fans share cover videos, interact with one another, and explore audition and vocal and dance training opportunities.",
+    },
+    scope: {
+      vi: [
+        "Đăng video cover dance, vocal và rap",
+        "Audition toàn cầu với các công ty giải trí Hàn Quốc",
+        "Like, bình luận và nhắn tin trong cộng đồng",
+        "Nội dung đào tạo vocal và dance",
+      ],
+      en: [
+        "Dance, vocal, and rap cover videos",
+        "Global auditions with Korean entertainment companies",
+        "Likes, comments, and messaging within the community",
+        "Vocal and dance training content",
+      ],
+    },
+    tech: ["React Native", "REST API", "iOS", "Android"],
+    highlights: {
+      vi: [
+        "Không gian thể hiện tài năng dành riêng cho người hâm mộ K-POP",
+        "Kết nối nội dung cover với cơ hội audition",
+        "Tương tác xã hội quanh từng video và nghệ sĩ yêu thích",
+        "Hỗ trợ hành trình luyện tập vocal và dance",
+      ],
+      en: [
+        "A dedicated space for K-POP fans to showcase their talent",
+        "Cover content connected with audition opportunities",
+        "Social interaction around videos and favourite artists",
+        "Support for vocal and dance practice journeys",
+      ],
+    },
+    body: {
+      vi: [
+        "Picaverse được phát triển như một mạng xã hội chuyên biệt cho K-POP, thay vì một nền tảng video chung chung. Người dùng có thể đăng các màn cover dance, vocal hoặc rap, theo dõi phản hồi từ cộng đồng qua lượt thích và bình luận, đồng thời nhắn tin để kết nối với những người có cùng sở thích.",
+        "Bên cạnh giải trí, ứng dụng hướng tới việc mở thêm cơ hội cho tài năng trẻ thông qua các chương trình audition toàn cầu với công ty giải trí Hàn Quốc và nội dung đào tạo vocal, dance. Cách kết hợp này giúp trải nghiệm vừa mang tính cộng đồng, vừa có định hướng phát triển kỹ năng rõ ràng.",
+      ],
+      en: [
+        "Picaverse was developed as a social network dedicated to K-POP rather than a general-purpose video platform. Users can post dance, vocal, or rap covers, follow community feedback through likes and comments, and message people who share their interests.",
+        "Beyond entertainment, the app aims to open up opportunities for young talent through global auditions with Korean entertainment companies and vocal and dance training content. This combination gives the experience both a strong community feel and a clear path for skill development.",
+      ],
+    },
+    storeIos: "https://apps.apple.com/us/app/picaverse-new-social/id6480582152",
+    storeAndroid: "https://play.google.com/store/apps/details?id=mega.pcv.apps&hl=vi&gl=US",
+  },
+  {
+    slug: "baive",
+    name: { vi: "Baive", en: "Baive" },
+    type: { vi: "Ứng dụng khám phá quán bar", en: "Bar discovery app" },
+    industrySlug: "fnb-dich-vu",
+    year: "2024",
+    kind: "app",
+    summary: {
+      vi: "Mạng xã hội cho người đam mê quán bar, giúp tìm quán quanh bạn, xem review và ảnh thời gian thực, đồng thời cập nhật sự kiện và ưu đãi.",
+      en: "A social app for bar enthusiasts to find venues nearby, browse real-time reviews and photos, and keep up with events and offers.",
+    },
+    scope: {
+      vi: [
+        "Tìm quán bar quanh vị trí của người dùng",
+        "Review và ảnh cập nhật theo thời gian thực",
+        "Thông tin sự kiện tại các quán",
+        "Ưu đãi dành cho khách hàng",
+      ],
+      en: [
+        "Find bars around the user's location",
+        "Real-time reviews and photos",
+        "Event information from venues",
+        "Offers for customers",
+      ],
+    },
+    tech: ["React Native", "REST API", "iOS", "Android"],
+    highlights: {
+      vi: [
+        "Khám phá địa điểm dựa trên bối cảnh xung quanh người dùng",
+        "Nội dung thực tế giúp cảm nhận không khí quán trước khi đến",
+        "Sự kiện và ưu đãi được gom về một nơi",
+        "Trải nghiệm mang tính cộng đồng cho người yêu nightlife",
+      ],
+      en: [
+        "Venue discovery based on what is around the user",
+        "Real content that conveys a venue's atmosphere before visiting",
+        "Events and offers gathered in one place",
+        "A community experience for nightlife lovers",
+      ],
+    },
+    body: {
+      vi: [
+        "Baive được phát triển cho những người thường xuyên tìm kiếm quán bar và trải nghiệm nightlife. Thay vì chỉ hiển thị danh sách địa điểm tĩnh, ứng dụng chú trọng review, hình ảnh thời gian thực và thông tin đang diễn ra tại quán để người dùng dễ hình dung không khí thực tế.",
+        "Các sự kiện và ưu đãi được đưa vào cùng một luồng khám phá, giúp người dùng quyết định đi đâu, khi nào và với chương trình nào phù hợp. Đây là hướng tiếp cận kết hợp tìm kiếm địa điểm với mạng xã hội, tạo thêm lý do để quay lại ứng dụng thường xuyên.",
+      ],
+      en: [
+        "Baive was developed for people who regularly look for bars and nightlife experiences. Instead of showing only a static list of venues, the app emphasises reviews, real-time photos, and what is happening at a venue so users can get a sense of the actual atmosphere.",
+        "Events and offers are brought into the same discovery flow, helping users decide where to go, when, and which programme suits them. This approach combines venue search with social features, giving users more reasons to return to the app regularly.",
+      ],
+    },
+    storeIos: "https://apps.apple.com/us/app/baive/id6737823925",
+    storeAndroid: "https://play.google.com/store/apps/details?id=com.mixbaive.user&hl=vi",
+  },
+  {
+    slug: "baive-management",
+    name: { vi: "Baive Management", en: "Baive Management" },
+    type: { vi: "Ứng dụng quản lý quán bar", en: "Bar management app" },
+    industrySlug: "fnb-dich-vu",
+    year: "2024",
+    kind: "app",
+    summary: {
+      vi: "Ứng dụng quản lý dành cho quán bar, hỗ trợ theo dõi tồn kho, đặt chỗ, phân tích doanh số và giám sát vận hành theo thời gian thực.",
+      en: "A management app for bars, supporting inventory tracking, reservations, sales analysis, and real-time operations monitoring.",
+    },
+    scope: {
+      vi: [
+        "Quản lý tồn kho của quán",
+        "Quản lý đặt chỗ",
+        "Phân tích doanh số",
+        "Giám sát vận hành theo thời gian thực",
+      ],
+      en: [
+        "Venue inventory management",
+        "Reservation management",
+        "Sales analysis",
+        "Real-time operations monitoring",
+      ],
+    },
+    tech: ["React Native", "REST API", "iOS", "Android"],
+    highlights: {
+      vi: [
+        "Bổ trợ cho trải nghiệm khách hàng trên Baive",
+        "Dữ liệu vận hành tập trung cho đội ngũ quản lý",
+        "Theo dõi tình hình quán ngay cả khi không có mặt tại chỗ",
+        "Hỗ trợ ra quyết định từ số liệu doanh số",
+      ],
+      en: [
+        "Complements the customer experience on Baive",
+        "Centralised operations data for the management team",
+        "Monitor the venue even when not on site",
+        "Decision support based on sales figures",
+      ],
+    },
+    body: {
+      vi: [
+        "Baive Management là ứng dụng phía vận hành đi cùng Baive, được phát triển để chủ quán và đội ngũ quản lý nắm bắt tình hình kinh doanh ngay trên điện thoại. Tồn kho, đặt chỗ và doanh số được đưa về một giao diện thống nhất thay vì theo dõi rời rạc.",
+        "Khả năng giám sát theo thời gian thực giúp phát hiện sớm các vấn đề trong ca vận hành và điều chỉnh kịp thời. Khi kết hợp với ứng dụng dành cho khách, hệ thống tạo thành một vòng khép kín từ khám phá, đặt chỗ đến quản trị tại quán.",
+      ],
+      en: [
+        "Baive Management is the operations companion to Baive, developed so owners and managers can follow business performance right from their phones. Inventory, reservations, and sales are brought into a single interface instead of being tracked separately.",
+        "Real-time monitoring helps surface issues during a shift early so they can be addressed in time. Combined with the customer-facing app, the system forms a closed loop from discovery and booking to in-venue management.",
+      ],
+    },
+    storeIos: "https://apps.apple.com/us/app/baive-management/id6737824029",
+    storeAndroid: "https://play.google.com/store/apps/details?id=com.baive.manager&hl=vi",
+  },
+  {
+    slug: "dispatch-kpop",
+    name: {
+      vi: "Dispatch KPOP Wallpaper & News",
+      en: "Dispatch KPOP Wallpaper & News",
+    },
+    type: { vi: "Ứng dụng hình nền và tin tức K-POP", en: "K-POP wallpaper and news app" },
+    industrySlug: "tin-tuc-noi-dung",
+    year: "2024",
+    kind: "app",
+    summary: {
+      vi: "Ứng dụng Android về ảnh, video và tin tức sao K-POP, với photocard làm hình nền, snap video ngắn và card news chất lượng HD.",
+      en: "An Android app for K-POP star photos, videos, and news, featuring photocard wallpapers, short snap videos, and HD card news.",
+    },
+    scope: {
+      vi: [
+        "Ảnh và video của các sao K-POP",
+        "Photocard dùng làm hình nền điện thoại",
+        "Snap video ngắn",
+        "Tin tức dạng card news HD",
+      ],
+      en: [
+        "Photos and videos of K-POP stars",
+        "Photocards for use as phone wallpapers",
+        "Short snap videos",
+        "HD card-style news",
+      ],
+    },
+    tech: ["React Native", "REST API", "iOS", "Android"],
+    highlights: {
+      vi: [
+        "Nội dung hình ảnh là trung tâm trải nghiệm",
+        "Hình nền photocard phục vụ nhu cầu sưu tầm của fan",
+        "Video ngắn phù hợp thói quen xem nhanh trên di động",
+        "Tin tức trình bày dạng thẻ dễ lướt và dễ đọc",
+      ],
+      en: [
+        "Visual content at the centre of the experience",
+        "Photocard wallpapers for fans who love collecting",
+        "Short videos suited to quick mobile viewing",
+        "News presented as cards that are easy to swipe and read",
+      ],
+    },
+    body: {
+      vi: [
+        "Dispatch KPOP Wallpaper & News được phát triển cho người hâm mộ muốn cập nhật hình ảnh và tin tức về thần tượng ngay trên điện thoại Android. Ứng dụng tập trung vào ảnh, video và photocard có thể dùng làm hình nền, đáp ứng thói quen cá nhân hoá thiết bị của fan K-POP.",
+        "Phần snap video ngắn và card news HD giúp việc theo dõi tin tức trở nên nhanh, trực quan và phù hợp với màn hình di động. Thay vì bài viết dài, nội dung được đóng gói thành các thẻ hình ảnh dễ lướt, giữ đúng tinh thần giải trí của sản phẩm.",
+      ],
+      en: [
+        "Dispatch KPOP Wallpaper & News was developed for fans who want to keep up with photos and news about their idols right on their Android phones. The app focuses on photos, videos, and photocards that can be used as wallpapers, matching K-POP fans' habit of personalising their devices.",
+        "Short snap videos and HD card news make following the news fast, visual, and well suited to mobile screens. Instead of long articles, content is packaged into image cards that are easy to swipe through, keeping the product's entertainment spirit.",
+      ],
+    },
+    storeAndroid: "https://play.google.com/store/apps/details?id=com.dmobile.dispatch",
+  },
+  {
+    slug: "ogori",
+    name: { vi: "Ogori - Traceability", en: "Ogori - Traceability" },
+    type: { vi: "Ứng dụng truy xuất nguồn gốc", en: "Traceability app" },
+    industrySlug: "ban-le-erp",
+    year: "2024",
+    kind: "app",
+    summary: {
+      vi: "Ứng dụng truy xuất nguồn gốc nông, lâm và thuỷ sản bằng blockchain, kết hợp nhật ký sản xuất và quét mã QR để xem thông tin nguồn gốc sản phẩm.",
+      en: "A blockchain-based traceability app for agricultural, forestry, and seafood products, combining production logs with QR scanning to view product origin information.",
+    },
+    scope: {
+      vi: [
+        "Truy xuất nguồn gốc bằng blockchain",
+        "Nhật ký sản xuất cho nông, lâm và thuỷ sản",
+        "Quét mã QR xem nguồn gốc sản phẩm",
+        "Thông tin hành trình sản phẩm minh bạch",
+      ],
+      en: [
+        "Blockchain-based origin traceability",
+        "Production logs for agricultural, forestry, and seafood products",
+        "QR code scanning to view product origin",
+        "Transparent product journey information",
+      ],
+    },
+    tech: ["React Native", "REST API", "iOS", "Android"],
+    highlights: {
+      vi: [
+        "Minh bạch nguồn gốc từ khâu sản xuất đến người tiêu dùng",
+        "Nhật ký sản xuất được ghi nhận có hệ thống",
+        "QR giúp tra cứu nhanh ngay tại điểm bán",
+        "Phù hợp nhiều nhóm ngành nông, lâm và thuỷ sản",
+      ],
+      en: [
+        "Origin transparency from production to the consumer",
+        "Systematically recorded production logs",
+        "QR codes enable quick lookup at the point of sale",
+        "Suitable for agricultural, forestry, and seafood sectors",
+      ],
+    },
+    body: {
+      vi: [
+        "Ogori - Traceability được phát triển để giải quyết bài toán niềm tin vào nguồn gốc thực phẩm và sản phẩm nông, lâm, thuỷ sản. Quá trình sản xuất được ghi vào nhật ký và liên kết với công nghệ blockchain, tạo nền tảng dữ liệu khó thay đổi cho việc truy xuất.",
+        "Người tiêu dùng chỉ cần quét mã QR để xem thông tin nguồn gốc và hành trình của sản phẩm. Cách tiếp cận này giúp nhà sản xuất chứng minh chất lượng, đồng thời giúp đơn vị phân phối và bán lẻ có thêm căn cứ để xây dựng uy tín với khách hàng.",
+      ],
+      en: [
+        "Ogori - Traceability was developed to address trust in the origin of food and agricultural, forestry, and seafood products. The production process is recorded in logs and linked with blockchain technology, creating a tamper-resistant data foundation for traceability.",
+        "Consumers simply scan a QR code to view a product's origin and journey. This approach helps producers demonstrate quality while giving distributors and retailers further grounds to build credibility with customers.",
+      ],
+    },
+    storeIos: "https://apps.apple.com/us/app/bukkii-happy-booking/id6739260627",
+    storeAndroid: "https://play.google.com/store/apps/details?id=com.traceability.ogori",
+  },
+  {
+    slug: "bukkii",
+    name: { vi: "Bukkii - Happy Booking!", en: "Bukkii - Happy Booking!" },
+    type: { vi: "Ứng dụng đặt lịch salon và spa", en: "Salon and spa booking app" },
+    industrySlug: "salon-spa",
+    year: "2024",
+    kind: "app",
+    summary: {
+      vi: "Phần mềm salon và spa trên nền tảng đám mây với đặt lịch trực tuyến tích hợp website, nhiều lịch làm việc, quản lý khách hàng, tự check-in và phân quyền nhân viên.",
+      en: "Cloud-based salon and spa software with online booking integrated into websites, multiple calendars, customer management, self check-in, and staff permissions.",
+    },
+    scope: {
+      vi: [
+        "Đặt lịch trực tuyến tích hợp website",
+        "Quản lý nhiều lịch làm việc",
+        "Quản lý thông tin khách hàng",
+        "Tự check-in và phân quyền nhân viên",
+      ],
+      en: [
+        "Online booking integrated with websites",
+        "Multiple work calendar management",
+        "Customer information management",
+        "Self check-in and staff permissions",
+      ],
+    },
+    tech: ["React Native", "REST API", "iOS", "Android"],
+    highlights: {
+      vi: [
+        "Khách đặt lịch ngay từ website của salon hoặc spa",
+        "Lịch làm việc rõ ràng cho từng nhân viên và dịch vụ",
+        "Giảm thao tác thủ công tại quầy lễ tân",
+        "Phân quyền giúp vận hành an toàn theo vai trò",
+      ],
+      en: [
+        "Customers book directly from the salon or spa website",
+        "Clear schedules for each staff member and service",
+        "Less manual work at the front desk",
+        "Role-based permissions for safer operations",
+      ],
+    },
+    body: {
+      vi: [
+        "Bukkii - Happy Booking! được phát triển như một phần mềm đám mây cho salon và spa, nơi việc đặt lịch là trung tâm vận hành hằng ngày. Khách hàng có thể đặt lịch trực tuyến thông qua website tích hợp, trong khi đội ngũ quản lý theo dõi nhiều lịch làm việc cùng lúc.",
+        "Ứng dụng kết hợp quản lý khách hàng, tự check-in và phân quyền nhân viên để giảm tải cho lễ tân và hạn chế sai sót khi đông khách. Nhờ chạy trên nền tảng đám mây, dữ liệu lịch hẹn và khách hàng được cập nhật đồng bộ cho toàn bộ đội ngũ.",
+      ],
+      en: [
+        "Bukkii - Happy Booking! was developed as cloud software for salons and spas, where appointment booking is at the centre of daily operations. Customers can book online through an integrated website, while managers oversee multiple work calendars at once.",
+        "The app combines customer management, self check-in, and staff permissions to ease the load on reception and reduce errors during busy periods. Running in the cloud keeps appointment and customer data in sync for the whole team.",
+      ],
+    },
+    storeIos: "https://apps.apple.com/us/app/bukkii-happy-booking/id6499178971",
+    storeAndroid: "https://play.google.com/store/apps/details?id=com.spa.beyond.bukkii",
+  },
+  {
+    slug: "bookas",
+    name: { vi: "Bookas - Sách nói & Truyện", en: "Bookas - Sách nói & Truyện" },
+    type: { vi: "Ứng dụng sách nói và ebook", en: "Audiobook and ebook app" },
+    industrySlug: "sach-van-phong-pham",
+    year: "2024",
+    kind: "app",
+    summary: {
+      vi: "Ứng dụng sách nói và ebook tiếng Việt với hơn 1.000 đầu sách, nghe tiếp đúng chỗ đang dừng, nghe ngoại tuyến, hỗ trợ CarPlay và Android Auto cùng câu lạc bộ đọc và gói VIP.",
+      en: "A Vietnamese audiobook and ebook app with more than 1,000 titles, resume-where-you-left-off playback, offline listening, CarPlay and Android Auto support, reading clubs, and a VIP plan.",
+    },
+    scope: {
+      vi: [
+        "Thư viện sách nói và ebook tiếng Việt hơn 1.000 đầu sách",
+        "Nghe tiếp đúng vị trí đã dừng và nghe ngoại tuyến",
+        "Hỗ trợ CarPlay và Android Auto",
+        "Câu lạc bộ đọc và gói VIP",
+      ],
+      en: [
+        "A Vietnamese audiobook and ebook library of more than 1,000 titles",
+        "Resume playback where you stopped and listen offline",
+        "CarPlay and Android Auto support",
+        "Reading clubs and a VIP plan",
+      ],
+    },
+    tech: ["React Native", "REST API", "iOS", "Android"],
+    highlights: {
+      vi: [
+        "Trải nghiệm nghe liền mạch giữa các phiên và thiết bị",
+        "Nghe ngoại tuyến khi di chuyển hoặc mất kết nối",
+        "An toàn và tiện lợi khi nghe trên ô tô",
+        "Cộng đồng đọc sách qua các câu lạc bộ",
+      ],
+      en: [
+        "A seamless listening experience across sessions and devices",
+        "Offline listening while travelling or without a connection",
+        "Safe and convenient listening in the car",
+        "A reading community through clubs",
+      ],
+    },
+    body: {
+      vi: [
+        "Bookas - Sách nói & Truyện, tiền thân là Trạm Đọc, được phát triển cho độc giả Việt yêu thích sách nói và ebook. Thư viện hơn 1.000 đầu sách tiếng Việt được tổ chức để dễ khám phá, còn tính năng nghe tiếp đúng chỗ giúp người dùng không bị mất mạch nội dung giữa các lần nghe.",
+        "Ứng dụng hỗ trợ nghe ngoại tuyến, CarPlay và Android Auto để việc đọc sách theo người dùng trong nhiều bối cảnh, từ di chuyển hằng ngày đến những chuyến đi dài. Câu lạc bộ đọc và gói VIP bổ sung thêm yếu tố cộng đồng và quyền lợi cho độc giả thường xuyên.",
+      ],
+      en: [
+        "Bookas - Sách nói & Truyện, formerly Trạm Đọc, was developed for Vietnamese readers who enjoy audiobooks and ebooks. Its library of more than 1,000 Vietnamese titles is organised for easy discovery, and resume playback means listeners never lose their place between sessions.",
+        "Offline listening, CarPlay, and Android Auto support let reading follow users across many contexts, from daily commutes to long trips. Reading clubs and a VIP plan add community and extra benefits for regular readers.",
+      ],
+    },
+    storeIos: "https://apps.apple.com/us/app/bookas/id6478921196",
+    storeAndroid: "https://play.google.com/store/apps/details?id=audiobook.book.tramdoc&hl=vi",
+  },
+  {
+    slug: "doholic",
+    name: { vi: "Doholic", en: "Doholic" },
+    type: { vi: "Website thương hiệu và thương mại điện tử", en: "Brand and e-commerce website" },
+    year: "2023",
+    kind: "website",
+    summary: {
+      vi: "Website thương hiệu kết hợp thương mại điện tử cho Doholic, giới thiệu sản phẩm và hỗ trợ khách hàng tìm hiểu, lựa chọn trực tuyến.",
+      en: "A brand and e-commerce website for Doholic, presenting its products and helping customers explore and choose online.",
+    },
+    scope: {
+      vi: [
+        "Giới thiệu thương hiệu và sản phẩm",
+        "Trình bày danh mục sản phẩm trực tuyến",
+        "Hỗ trợ khách hàng tìm hiểu trước khi mua",
+        "Tối ưu nội dung cho tìm kiếm",
+      ],
+      en: [
+        "Brand and product presentation",
+        "Online product catalogue display",
+        "Support for customers researching before buying",
+        "Content optimised for search",
+      ],
+    },
+    tech: ["Website", "TMĐT", "SEO"],
+    highlights: {
+      vi: [
+        "Hình ảnh thương hiệu nhất quán trên môi trường số",
+        "Sản phẩm được trình bày rõ ràng, dễ theo dõi",
+        "Trải nghiệm duyệt web thuận tiện trên nhiều thiết bị",
+        "Nền tảng nội dung hỗ trợ tăng trưởng kênh trực tuyến",
+      ],
+      en: [
+        "A consistent brand image in the digital environment",
+        "Products presented clearly and easy to follow",
+        "Convenient browsing across devices",
+        "A content foundation supporting online channel growth",
+      ],
+    },
+    body: {
+      vi: [
+        "Website Doholic được phát triển như kênh hiện diện trực tuyến chính thức của thương hiệu, kết hợp giới thiệu sản phẩm với định hướng thương mại điện tử. Nội dung được sắp xếp để khách hàng dễ nắm bắt thông tin và tiếp tục hành trình mua sắm trực tuyến.",
+        "Bên cạnh phần trình bày, website được chú trọng tối ưu cho tìm kiếm nhằm giúp thương hiệu tiếp cận khách hàng mới qua các truy vấn liên quan. Đây là nền tảng để Doholic duy trì hình ảnh nhất quán và phát triển kênh bán hàng số theo thời gian.",
+      ],
+      en: [
+        "The Doholic website was developed as the brand's official online presence, combining product presentation with an e-commerce direction. Content is organised so customers can grasp information easily and continue their online shopping journey.",
+        "Alongside presentation, the website emphasises search optimisation to help the brand reach new customers through relevant queries. It provides a foundation for Doholic to maintain a consistent image and grow its digital sales channel over time.",
+      ],
+    },
+  },
+  {
+    slug: "totliving",
+    name: { vi: "Totliving", en: "Totliving" },
+    type: { vi: "Website thương hiệu và thương mại điện tử", en: "Brand and e-commerce website" },
+    year: "2023",
+    kind: "website",
+    summary: {
+      vi: "Website thương hiệu kết hợp thương mại điện tử cho Totliving, giới thiệu sản phẩm và hỗ trợ khách hàng tìm hiểu, lựa chọn trực tuyến.",
+      en: "A brand and e-commerce website for Totliving, presenting its products and helping customers explore and choose online.",
+    },
+    scope: {
+      vi: [
+        "Giới thiệu thương hiệu và sản phẩm",
+        "Trình bày danh mục sản phẩm trực tuyến",
+        "Hỗ trợ khách hàng tìm hiểu trước khi mua",
+        "Tối ưu nội dung cho tìm kiếm",
+      ],
+      en: [
+        "Brand and product presentation",
+        "Online product catalogue display",
+        "Support for customers researching before buying",
+        "Content optimised for search",
+      ],
+    },
+    tech: ["Website", "TMĐT", "SEO"],
+    highlights: {
+      vi: [
+        "Hình ảnh thương hiệu nhất quán trên môi trường số",
+        "Sản phẩm được trình bày rõ ràng, dễ theo dõi",
+        "Trải nghiệm duyệt web thuận tiện trên nhiều thiết bị",
+        "Nền tảng nội dung hỗ trợ tăng trưởng kênh trực tuyến",
+      ],
+      en: [
+        "A consistent brand image in the digital environment",
+        "Products presented clearly and easy to follow",
+        "Convenient browsing across devices",
+        "A content foundation supporting online channel growth",
+      ],
+    },
+    body: {
+      vi: [
+        "Website Totliving được phát triển như kênh hiện diện trực tuyến chính thức của thương hiệu, kết hợp giới thiệu sản phẩm với định hướng thương mại điện tử. Nội dung được sắp xếp để khách hàng dễ nắm bắt thông tin và tiếp tục hành trình mua sắm trực tuyến.",
+        "Bên cạnh phần trình bày, website được chú trọng tối ưu cho tìm kiếm nhằm giúp thương hiệu tiếp cận khách hàng mới qua các truy vấn liên quan. Đây là nền tảng để Totliving duy trì hình ảnh nhất quán và phát triển kênh bán hàng số theo thời gian.",
+      ],
+      en: [
+        "The Totliving website was developed as the brand's official online presence, combining product presentation with an e-commerce direction. Content is organised so customers can grasp information easily and continue their online shopping journey.",
+        "Alongside presentation, the website emphasises search optimisation to help the brand reach new customers through relevant queries. It provides a foundation for Totliving to maintain a consistent image and grow its digital sales channel over time.",
+      ],
+    },
   },
 ];

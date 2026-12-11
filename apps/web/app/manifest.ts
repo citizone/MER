@@ -5,7 +5,7 @@ export default function manifest(): MetadataRoute.Manifest {
 		name: "MER Platform",
 		short_name: "MER",
 		description:
-			"MER Platform — CORE bắt buộc, pack ngành và frontend riêng theo Figma cho mọi loại website.",
+			"MER Platform — mandatory CORE, industry packs and a bespoke Figma frontend for every kind of website.",
 		start_url: "/",
 		display: "standalone",
 		background_color: "#1d0f05",

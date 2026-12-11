@@ -1014,6 +1014,13 @@ function buildIndex(): PaletteItem[] {
 			kind: "article",
 			haystack: `${article.title.vi} ${article.title.en} ${article.description.vi}`,
 		});
+	items.push({
+		href: "/portfolio",
+		titleVi: "PHAM PHUC DEV — Leader team dev MER",
+		titleEn: "PHAM PHUC DEV — MER dev team leader",
+		kind: "project",
+		haystack: "portfolio pham phuc dev leader team dev mer tech lead",
+	});
 	for (const policy of POLICIES)
 		items.push({
 			href: `/chinh-sach/${policy.slug}`,

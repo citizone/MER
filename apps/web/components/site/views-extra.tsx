@@ -24,7 +24,8 @@ import { GUIDE_CATEGORIES, GUIDES, type Guide } from "./guides";
 import { POLICIES } from "./policies";
 import { FIVERR_PORTFOLIO_URL, PROJECTS } from "./projects";
 import { MODULE_ARTICLES } from "./module-articles";
-import { faqJsonLd } from "./jsonld";
+import { faqJsonLd, personJsonLd } from "./jsonld";
+import { LeaderChips, LeaderMessage } from "./ui";
 import { projectImage } from "./images";
 import { JsonLd, articleJsonLd, itemListJsonLd } from "./jsonld";
 import { PRODUCTS } from "./products";
@@ -966,6 +967,7 @@ export function ProjectsView() {
 	const [query, setQuery] = useState("");
 	const [tag, setTag] = useState("");
 	const [type, setType] = useState("");
+	const [kind, setKind] = useState("");
 	const [sort, setSort] = useState<"year" | "name">("year");
 	const [view, setView] = useViewMode("du-an", "grid");
 	const types = useMemo(
@@ -976,6 +978,7 @@ export function ProjectsView() {
 	const results = useMemo(() => {
 		const filtered = PROJECTS.filter((project) => {
 			if (type && pick(project.type) !== type) return false;
+			if (kind && (project.kind ?? "website") !== kind) return false;
 			if (tag && !tagsFor("project", project.slug).includes(tag))
 				return false;
 			return matchesSearch(
@@ -989,7 +992,7 @@ export function ProjectsView() {
 				: startedValue(b) - startedValue(a),
 		);
 		// eslint-disable-next-line react-hooks/exhaustive-deps
-	}, [query, tag, type, sort, language]);
+	}, [query, tag, type, kind, sort, language]);
 	const { visible, hasMore, loadMore, shown, total } =
 		useLoadMore(results);
 	const suggestions: Suggestion[] = results.map((project) => ({
@@ -1001,6 +1004,7 @@ export function ProjectsView() {
 		setQuery("");
 		setTag("");
 		setType("");
+		setKind("");
 	};
 	return (
 		<>
@@ -1047,6 +1051,24 @@ export function ProjectsView() {
 							placeholder={t("mer.landing.searchProjects")}
 							suggestions={suggestions}
 						/>
+						<label className={site.searchLabel}>
+							{t("mer.landing.filterAllKinds")}
+							<select
+								className={site.sortSelect}
+								value={kind}
+								onChange={(event) => setKind(event.target.value)}
+							>
+								<option value="">
+									{t("mer.landing.filterAllKinds")}
+								</option>
+								<option value="website">
+									{t("mer.landing.filterWebsite")}
+								</option>
+								<option value="app">
+									{t("mer.landing.filterApp")}
+								</option>
+							</select>
+						</label>
 						<label className={site.searchLabel}>
 							{t("mer.landing.filterProjectType")}
 							<select
@@ -1181,6 +1203,26 @@ export function ProjectDetailView({ slug }: { slug: string }) {
 					>
 						{t("mer.landing.projectSimilar")}
 					</Link>
+					{project.storeIos ? (
+						<a
+							href={project.storeIos}
+							target="_blank"
+							rel="noopener noreferrer"
+							className={styles.btnBrown}
+						>
+							{t("mer.landing.appStoreIos")} →
+						</a>
+					) : null}
+					{project.storeAndroid ? (
+						<a
+							href={project.storeAndroid}
+							target="_blank"
+							rel="noopener noreferrer"
+							className={styles.btnBrown}
+						>
+							{t("mer.landing.appStoreAndroid")} →
+						</a>
+					) : null}
 					{project.link ? (
 						<a
 							href={project.link}
@@ -1565,6 +1607,175 @@ export function ModuleArticleView({ slug }: { slug: string }) {
 						))}
 					</div>
 					<RecentlyViewed excludeSlug={`module-${slug}`} />
+				</div>
+			</section>
+			<CtaBand />
+		</>
+	);
+}
+
+/* ---------------- Personal portfolio ---------------- */
+
+const JOURNEY: { year: string; key: string }[] = [
+	{ year: "2020", key: "mer.landing.journey1" },
+	{ year: "2021-2022", key: "mer.landing.journey2" },
+	{ year: "2023-2024", key: "mer.landing.journey3" },
+	{ year: "2025-2026", key: "mer.landing.journey4" },
+];
+
+const SKILLS = [
+	"React / Next.js",
+	"Node.js",
+	"Laravel / PHP",
+	"WordPress / WooCommerce",
+	"MySQL / MongoDB",
+	"Tailwind / Bootstrap",
+	"Figma / Adobe XD",
+	"REST API",
+	"ERP / POS / CRM",
+	"SEO",
+];
+
+export function PortfolioView() {
+	const { t, pick } = useLanguage();
+	const featured = PROJECTS.filter((project) =>
+		[
+			"mer-erp-platform",
+			"weconstruction",
+			"ottima-cheese",
+			"heart-of-darkness",
+			"batdongsan68",
+			"trang-sakia",
+		].includes(project.slug),
+	);
+	const steps = [
+		t("mer.landing.processStep1"),
+		t("mer.landing.processStep2"),
+		t("mer.landing.processStep3"),
+		t("mer.landing.processStep4"),
+		t("mer.landing.processStep5"),
+		t("mer.landing.processStep6"),
+	];
+	const faq = [1, 2, 3, 4, 5].map((index) => ({
+		question: t(`mer.landing.faqHireQ${index}` as never),
+		answer: t(`mer.landing.faqHireA${index}` as never),
+	}));
+	return (
+		<>
+			<JsonLd data={personJsonLd} />
+			<JsonLd data={faqJsonLd(faq)} />
+			<PageHero
+				kicker={t("mer.landing.portfolioKicker")}
+				title={t("mer.landing.portfolioTitle")}
+				lead={t("mer.landing.portfolioLead")}
+				crumbs={[
+					{ href: "/", label: t("mer.landing.navHome") },
+					{ label: t("mer.landing.navPortfolio") },
+				]}
+				visualSlug="portfolio"
+			>
+				<p className={site.count}>{t("mer.landing.portfolioStats")}</p>
+				<LeaderChips />
+				<div className={site.heroActions}>
+					<Link href="/lien-he" className={styles.btnGold}>
+						{t("mer.landing.inboxNow")}
+					</Link>
+					<a
+						href={FIVERR_PORTFOLIO_URL}
+						target="_blank"
+						rel="noopener noreferrer"
+						className={styles.btnBrown}
+					>
+						{t("mer.landing.fiverrPortfolio")} →
+					</a>
+				</div>
+			</PageHero>
+			<section className={styles.section}>
+				<div className={styles.container}>
+					<div className={site.portfolioGrid}>
+						<figure className={site.portfolioPhoto}>
+							<Image
+								src="/images/mer-leader-main.svg"
+								alt={t("mer.landing.leaderName")}
+								width={720}
+								height={900}
+								sizes="(max-width: 820px) 92vw, 420px"
+								priority
+							/>
+						</figure>
+						<div>
+							<LeaderMessage />
+							<SectionHead
+								kicker={t("mer.landing.portfolioStrengths")}
+								title={t("mer.landing.portfolioSkills")}
+							/>
+							<ul className={site.leaderChips}>
+								{SKILLS.map((skill) => (
+									<li key={skill}>{skill}</li>
+								))}
+							</ul>
+						</div>
+					</div>
+					<SectionHead
+						kicker={t("mer.landing.portfolioJourney")}
+						title={t("mer.landing.portfolioJourney")}
+					/>
+					<ol className={site.journeyList}>
+						{JOURNEY.map((item) => (
+							<li key={item.year}>
+								<strong>{item.year}</strong>
+								<p>{t(item.key as never)}</p>
+							</li>
+						))}
+					</ol>
+					<SectionHead
+						kicker={t("mer.landing.projectsKicker")}
+						title={t("mer.landing.portfolioFeatured")}
+					/>
+					<div className={site.cardGrid}>
+						{featured.map((project) => (
+							<ProjectCard key={project.slug} project={project} />
+						))}
+					</div>
+					<p>
+						<Link href="/du-an" className={styles.btnBrown}>
+							{t("mer.landing.viewAllProjects")} →
+						</Link>
+					</p>
+					<SectionHead
+						kicker={t("mer.landing.portfolioProcess")}
+						title={t("mer.landing.portfolioProcess")}
+					/>
+					<ol className={site.journeyList}>
+						{steps.map((step, index) => (
+							<li key={step}>
+								<strong>{index + 1}</strong>
+								<p>{step}</p>
+							</li>
+						))}
+					</ol>
+					<figure className={site.portfolioLife}>
+						<Image
+							src="/images/mer-leader-life.svg"
+							alt={t("mer.landing.portfolioLifeCaption")}
+							width={800}
+							height={600}
+							sizes="(max-width: 820px) 92vw, 720px"
+						/>
+						<figcaption>
+							{t("mer.landing.portfolioLifeCaption")}
+						</figcaption>
+					</figure>
+					<SectionHead
+						kicker={t("mer.landing.portfolioFaq")}
+						title={t("mer.landing.portfolioFaq")}
+					/>
+					{faq.map((item) => (
+						<React.Fragment key={item.question}>
+							<h3>{item.question}</h3>
+							<p>{item.answer}</p>
+						</React.Fragment>
+					))}
 				</div>
 			</section>
 			<CtaBand />
