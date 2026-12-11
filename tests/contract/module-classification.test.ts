@@ -161,7 +161,7 @@ test("every catalog module declares the folder GROUP_FOLDERS assigns to it (ARCH
 		listModulesByFolder("finance")
 			.map((entry) => entry.slug)
 			.sort(),
-		["accounting", "finance-receivables", "integrations-invoicing"],
+		["accounting", "bank-qr-payments", "finance-receivables", "integrations-invoicing", "payment-gateways", "wallet-payments"],
 	);
 	// Batch-3 folders: people holds HRM + performance, operations holds
 	// projects + documents.

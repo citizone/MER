@@ -111,6 +111,9 @@ export const GROUP_FOLDERS: Readonly<Record<string, ModuleFolder>> = {
 	"real-estate": "system",
 	"classifieds": "system",
 	"extension-sdk": "system",
+	"payment-gateways": "finance",
+	"wallet-payments": "finance",
+	"bank-qr-payments": "finance",
 };
 
 export interface ModuleClassification {
@@ -660,6 +663,33 @@ export const MODULE_CATALOG: readonly ModuleClassification[] = [
 		packageTiers: ALL_PACKAGE_TIERS,
 		dependencies: ["platform-core"],
 		folder: "system",
+	},
+	{
+		slug: "payment-gateways",
+		name: "Payment Gateways",
+		group: "C",
+		tier: "extended",
+		packageTiers: ["growth", "business", "enterprise"],
+		dependencies: ["accounting", "finance-receivables"],
+		folder: "finance",
+	},
+	{
+		slug: "wallet-payments",
+		name: "Wallet Payments",
+		group: "C",
+		tier: "extended",
+		packageTiers: ["growth", "business", "enterprise"],
+		dependencies: ["payment-gateways"],
+		folder: "finance",
+	},
+	{
+		slug: "bank-qr-payments",
+		name: "Bank QR Payments",
+		group: "C",
+		tier: "extended",
+		packageTiers: ["growth", "business", "enterprise"],
+		dependencies: ["payment-gateways"],
+		folder: "finance",
 	},
 ];
 

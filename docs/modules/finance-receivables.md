@@ -84,7 +84,7 @@ Sở hữu sổ phụ phải thu/phải trả: ai nợ doanh nghiệp, doanh ngh
 ## Phụ thuộc
 
 - Phụ thuộc: [accounting](accounting.md)
-- Module khác phụ thuộc vào module này: [logistics-fulfilment](logistics-fulfilment.md), [supplier-portal](supplier-portal.md), [b2b-sales](b2b-sales.md), [integrations-invoicing](integrations-invoicing.md)
+- Module khác phụ thuộc vào module này: [logistics-fulfilment](logistics-fulfilment.md), [supplier-portal](supplier-portal.md), [b2b-sales](b2b-sales.md), [integrations-invoicing](integrations-invoicing.md), [payment-gateways](payment-gateways.md)
 
 ## Vị trí code & test
 

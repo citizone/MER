@@ -27,6 +27,7 @@ import {
 	MarketingAutomationService,
 	MediaPublishingService,
 	MultiCompanyService,
+	PaymentGatewaysService,
 	PerformanceService,
 	PLATFORM_PERMISSIONS,
 	PlatformAdminService,
@@ -80,7 +81,7 @@ import { OnboardingProgressService } from "../../../../packages/backend-modules/
  * when present and created minimally only when missing.
  *
  * report(module, counts) is called once per module in
- * SEED_MODULE_COVERAGE (all 55). For seeded modules, counts keys are
+ * SEED_MODULE_COVERAGE (all 58). For seeded modules, counts keys are
  * "<entity>:<state>" for seed-owned records present after the run,
  * plus "created" / "skipped" for this run and "error" when a module
  * section failed (the failure is contained so one broken module does
@@ -99,7 +100,7 @@ export interface SeedModuleCoverage {
 }
 
 /**
- * Coverage manifest for all 55 backend modules (inventory source:
+ * Coverage manifest for all 58 backend modules (inventory source:
  * packages/backend-modules/src/module-catalog.ts GROUP_FOLDERS /
  * MODULE_CATALOG). "core" = owned by the core seeder in
  * seed-demo-data.ts (catalog/sales/inventory/finance enrichment);
@@ -320,6 +321,18 @@ export const SEED_MODULE_COVERAGE: Readonly<
 		status: "seeded",
 		note: "plugins registered, installed enabled/disabled",
 	},
+	"payment-gateways": {
+		status: "seeded",
+		note: "sandbox connections for all six connectable providers (dummy credentials only, never production) + simulator transactions in every scenario state",
+	},
+	"wallet-payments": {
+		status: "seeded",
+		note: "MoMo/ZaloPay sandbox connections + simulator wallet transactions (paid/failed/refund states); ShopeePay is partner-required and not seeded",
+	},
+	"bank-qr-payments": {
+		status: "seeded",
+		note: "VNPay/VietQR/SePay/payOS sandbox connections + simulator bank transactions and a real offline VietQR pending session with qrPayload",
+	},
 };
 
 const ACTOR = "mer-seed-extended";
@@ -373,6 +386,14 @@ class SeedRun {
 			const kind = created ? "created" : "skipped";
 			bucket[kind] = (bucket[kind] ?? 0) + 1;
 		}
+		this.counts.set(module, bucket);
+	}
+
+	/** Record created/skipped only (entity counts tallied separately). */
+	mark(module: string, created: boolean): void {
+		const bucket = this.counts.get(module) ?? {};
+		const kind = created ? "created" : "skipped";
+		bucket[kind] = (bucket[kind] ?? 0) + 1;
 		this.counts.set(module, bucket);
 	}
 
@@ -4292,6 +4313,297 @@ export async function seedExtendedModules(
 			s.done("customer-self-service", "bookings", ownBooking.record, ownBooking.created);
 		}
 	});
+
+
+	// ── payments: payment-gateways core + wallet/bank facades ──────────
+	// Sandbox connections only, with clearly dummy credentials (never a
+	// real secret, never a production connection). Transactions come
+	// from the sandbox simulator (every scenario) plus one real offline
+	// VietQR session; deterministic SEED-PAY- references make re-runs
+	// idempotent. Counts are tallied from listTransactions after seeding:
+	// core = all providers, wallet = momo/zalopay, bank = the rest.
+	try {
+		type PaymentConnectionView = {
+			id: string;
+			provider: string;
+			environment: string;
+			displayName: string;
+		};
+		type PaymentTransactionView = {
+			id: string;
+			reference: string;
+			provider: string;
+			status: string;
+			qrPayload?: string;
+		};
+		interface PaymentGatewaysSeedService {
+			createConnection(
+				orgId: string,
+				input: Record<string, unknown>,
+			): PaymentConnectionView;
+			listConnections(
+				orgId: string,
+				query: Record<string, unknown>,
+			): { items: PaymentConnectionView[] } | PaymentConnectionView[];
+			createTransaction(
+				orgId: string,
+				input: Record<string, unknown>,
+			): Promise<PaymentTransactionView>;
+			runSimulatorScenario(
+				orgId: string,
+				input: Record<string, unknown>,
+			): unknown;
+			listTransactions(
+				orgId: string,
+				query: Record<string, unknown>,
+			): { items: PaymentTransactionView[] } | PaymentTransactionView[];
+			getSettings(orgId: string): Record<string, unknown>;
+			updateSettings(
+				orgId: string,
+				input: Record<string, unknown>,
+			): unknown;
+			// Optional evidence surfaces: some simulator scenarios
+			// (unmatched/forged) may record a webhook/reconciliation
+			// entry instead of a transaction; check them when present
+			// so a re-run never duplicates the scenario.
+			listWebhookEvents?: (
+				orgId: string,
+				query: Record<string, unknown>,
+			) => { items: { reference?: string }[] } | { reference?: string }[];
+			listReconciliation?: (
+				orgId: string,
+				query: Record<string, unknown>,
+			) => { items: { reference?: string }[] } | { reference?: string }[];
+			listReconciliationItems?: (
+				orgId: string,
+				query: Record<string, unknown>,
+			) => { items: { reference?: string }[] } | { reference?: string }[];
+		}
+		const payments = get(
+			PaymentGatewaysService,
+		) as unknown as PaymentGatewaysSeedService;
+		const paymentModuleOf = (provider: string): string =>
+			provider === "momo" || provider === "zalopay"
+				? "wallet-payments"
+				: "bank-qr-payments";
+		const markPayment = (provider: string, created: boolean): void => {
+			s.mark("payment-gateways", created);
+			s.mark(paymentModuleOf(provider), created);
+		};
+
+		// The simulator must be enabled for the scenario seed below.
+		try {
+			const settings = payments.getSettings(org);
+			if (settings.simulatorEnabled === false)
+				payments.updateSettings(org, { ...settings, simulatorEnabled: true });
+		} catch {
+			// Default settings enable the simulator; scenario calls below
+			// surface a real failure if it is disabled.
+		}
+
+		const seedBankConfig = {
+			bankBin: "970436",
+			accountNo: "0123456789",
+			accountName: "MER SEED SANDBOX",
+		};
+		const connectionSpecs: {
+			provider: string;
+			label: string;
+			credentials: Record<string, string>;
+			config?: Record<string, string>;
+		}[] = [
+			{
+				provider: "momo",
+				label: "MoMo",
+				credentials: {
+					partnerCode: "seed-sandbox-momo-partner",
+					accessKey: "seed-sandbox-momo-access-not-real",
+					secretKey: "seed-sandbox-momo-secret-not-real",
+				},
+			},
+			{
+				provider: "zalopay",
+				label: "ZaloPay",
+				credentials: {
+					appId: "900001",
+					key1: "seed-sandbox-zalopay-key1-not-real",
+					key2: "seed-sandbox-zalopay-key2-not-real",
+				},
+			},
+			{
+				provider: "vnpay",
+				label: "VNPay",
+				credentials: {
+					tmnCode: "SEEDSB01",
+					hashSecret: "seed-sandbox-vnpay-hash-not-real",
+				},
+			},
+			{
+				provider: "vietqr",
+				label: "VietQR",
+				credentials: {},
+				config: seedBankConfig,
+			},
+			{
+				provider: "sepay",
+				label: "SePay",
+				credentials: {
+					webhookApiKey: "seed-sandbox-sepay-webhook-not-real",
+					apiToken: "seed-sandbox-sepay-token-not-real",
+				},
+				config: seedBankConfig,
+			},
+			{
+				provider: "payos",
+				label: "payOS",
+				credentials: {
+					clientId: "seed-sandbox-payos-client",
+					apiKey: "seed-sandbox-payos-api-not-real",
+					checksumKey: "seed-sandbox-payos-checksum-not-real",
+				},
+			},
+		];
+		const existingConnections = items(
+			payments.listConnections(org, { page: 1, pageSize: 200 }),
+		);
+		const connectionByProvider = new Map<string, PaymentConnectionView>();
+		for (const spec of connectionSpecs) {
+			const displayName = `SEED-EXT ${spec.label} sandbox`;
+			const existing = find(
+				existingConnections,
+				(c) =>
+					c.displayName === displayName &&
+					c.provider === spec.provider &&
+					c.environment === "sandbox",
+			);
+			const connection =
+				existing ??
+				payments.createConnection(org, {
+					provider: spec.provider,
+					environment: "sandbox",
+					displayName,
+					credentials: spec.credentials,
+					config: {
+						returnUrl: "https://example.com/mer-seed/payments/return",
+						cancelUrl: "https://example.com/mer-seed/payments/cancel",
+						webhookBaseUrl: "https://example.com/mer-seed/payments",
+						...(spec.config ?? {}),
+					},
+				});
+			connectionByProvider.set(spec.provider, connection);
+			markPayment(spec.provider, !existing);
+		}
+
+		const seedTransactions = (): PaymentTransactionView[] =>
+			items(
+				payments.listTransactions(org, {
+					page: 1,
+					pageSize: 200,
+					q: "SEED-PAY",
+				}),
+			).filter(
+				(tx) => tx.reference?.startsWith("SEED-PAY-"),
+			);
+		const evidenceReferences = (): Set<string> => {
+			const references = new Set<string>();
+			for (const list of [
+				payments.listWebhookEvents,
+				payments.listReconciliation,
+				payments.listReconciliationItems,
+			]) {
+				if (!list) continue;
+				try {
+					for (const entry of items(
+						list.call(payments, org, { page: 1, pageSize: 500 }),
+					))
+						if (entry.reference) references.add(entry.reference);
+				} catch {
+					// Evidence surface unavailable; transaction check stands.
+				}
+			}
+			return references;
+		};
+
+		const scenarios: { scenario: string; provider: string }[] = [
+			{ scenario: "pending", provider: "momo" },
+			{ scenario: "paid", provider: "zalopay" },
+			{ scenario: "failed", provider: "momo" },
+			{ scenario: "expired", provider: "vnpay" },
+			{ scenario: "cancelled", provider: "payos" },
+			{ scenario: "refund-pending", provider: "zalopay" },
+			{ scenario: "refund-partial", provider: "momo" },
+			{ scenario: "refund-full", provider: "vnpay" },
+			{ scenario: "duplicate-webhook", provider: "sepay" },
+			{ scenario: "forged-webhook", provider: "momo" },
+			{ scenario: "unmatched", provider: "sepay" },
+			{ scenario: "amount-mismatch", provider: "payos" },
+		];
+		const knownReferences = new Set(
+			seedTransactions().map((tx) => tx.reference),
+		);
+		for (const reference of evidenceReferences())
+			if (reference.startsWith("SEED-PAY-")) knownReferences.add(reference);
+		scenarios.forEach(({ scenario, provider }, index) => {
+			const reference = `SEED-PAY-${scenario.toUpperCase()}`;
+			if (knownReferences.has(reference)) {
+				markPayment(provider, false);
+				return;
+			}
+			const connection = connectionByProvider.get(provider);
+			if (!connection)
+				throw new Error(`no seed sandbox connection for ${provider}`);
+			payments.runSimulatorScenario(org, {
+				connectionId: connection.id,
+				scenario,
+				amount: 150_000 + index * 10_000,
+				reference,
+				description: `SEED-EXT simulator ${scenario} for order SEED-ORDER-PAY-${index + 1}`,
+			});
+			knownReferences.add(reference);
+			markPayment(provider, true);
+		});
+
+		// One real offline VietQR session (pending, scannable qrPayload).
+		const vietQrReference = "SEED-PAY-VIETQR-QR";
+		if (knownReferences.has(vietQrReference)) {
+			markPayment("vietqr", false);
+		} else {
+			const vietQrConnection = connectionByProvider.get("vietqr");
+			if (!vietQrConnection)
+				throw new Error("no seed sandbox connection for vietqr");
+			await payments.createTransaction(org, {
+				connectionId: vietQrConnection.id,
+				amount: 99_000,
+				reference: vietQrReference,
+				description: "SEED-EXT VietQR session for order SEED-ORDER-PAY-VIETQR",
+				channel: "checkout",
+				...(s.ref.b2bOrderId ? { orderId: s.ref.b2bOrderId } : {}),
+				...(s.ref.customerIds[0]
+					? { customerId: s.ref.customerIds[0] }
+					: {}),
+			});
+			markPayment("vietqr", true);
+		}
+
+		// Report from the real stored records after seeding.
+		for (const connection of connectionByProvider.values()) {
+			s.tally("payment-gateways", "connections:sandbox");
+			s.tally(paymentModuleOf(connection.provider), "connections:sandbox");
+		}
+		for (const tx of seedTransactions()) {
+			s.tally("payment-gateways", `transactions:${tx.status}`);
+			s.tally(paymentModuleOf(tx.provider), `transactions:${tx.status}`);
+		}
+	} catch (error) {
+		for (const module of [
+			"payment-gateways",
+			"wallet-payments",
+			"bank-qr-payments",
+		])
+			s.tally(module, "error");
+		if (process.env.MER_SEED_EXT_DEBUG === "1")
+			console.error("[seed-extended] payments failed:", error);
+	}
 
 	s.reportAll(ctx.report);
 }

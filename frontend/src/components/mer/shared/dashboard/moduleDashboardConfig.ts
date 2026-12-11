@@ -1,5 +1,5 @@
 // ─────────────────────────────────────────────────────────────────────────────
-// Per-module dashboard curation for all 55 modules.
+// Per-module dashboard curation for all 58 modules.
 //
 // Each entry names the module's business list sections (submenu ids from
 // src/config/module-menus.ts, the generated source of truth) whose real
@@ -76,6 +76,13 @@ export const MODULE_DASHBOARDS: Record<string, ModuleDashboardConfig> = {
   },
   "integrations-invoicing": {
     sources: ["einvoices", "payments", "cash-registers", "providers"],
+  },
+  "payment-gateways": {
+    sources: ["transactions", "connections", "refunds", "reconciliation"],
+  },
+  "wallet-payments": { sources: ["transactions", "connections", "refunds"] },
+  "bank-qr-payments": {
+    sources: ["transactions", "connections", "reconciliation"],
   },
   "multi-company": {
     sources: ["companies", "intercompany-transactions", "accountant-grants"],

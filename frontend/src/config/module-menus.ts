@@ -5,12 +5,12 @@
 // shows, edit the generator's MODULE_META / RESOURCE_LABELS /
 // RESOURCE_KIND / MENU_ALLOWLIST tables and re-run it.
 //
-// One top-level menu per backend module (55 modules,
-// 1307 routes, 411 declared sections). Each
+// One top-level menu per backend module (58 modules,
+// 1360 routes, 439 declared sections). Each
 // section maps to a route under /modules/<slug>/<segment> and lists the
 // exact ARCH-03 endpoints the screen consumes; kind: functions |
 // settings | configuration | logs. Only sections with inMenu: true
-// (187 curated business functions) appear in the sidebar;
+// (212 curated business functions) appear in the sidebar;
 // the rest stay reachable by direct URL. Modules are ordered by
 // MENU_GROUP_ORDER, then the generator's curated MODULE_ORDER.
 // ─────────────────────────────────────────────────────────────────────────────
@@ -4464,6 +4464,584 @@ export const MODULE_MENUS: ModuleMenu[] = [
             "method": "PATCH",
             "path": "/orgs/:orgId/integrations/providers/:providerId",
             "permission": "integrations-invoicing.manage"
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "slug": "payment-gateways",
+    "title": "Payment Gateways",
+    "titleKey": "mer.menu.module.payment-gateways",
+    "icon": "ri-secure-payment-line",
+    "group": "finance",
+    "apiBase": "/orgs/:orgId/payment-gateways",
+    "routeCount": 26,
+    "submenus": [
+      {
+        "id": "dashboard",
+        "label": "Payments overview",
+        "labelKey": "mer.menu.section.payment-gateways.dashboard",
+        "kind": "functions",
+        "path": "/modules/payment-gateways/dashboard",
+        "inMenu": true,
+        "endpoints": [
+          {
+            "method": "GET",
+            "path": "/orgs/:orgId/payment-gateways/dashboard",
+            "permission": "payment-gateways.read"
+          }
+        ]
+      },
+      {
+        "id": "providers",
+        "label": "Integration providers",
+        "labelKey": "mer.menu.section.payment-gateways.providers",
+        "kind": "configuration",
+        "path": "/modules/payment-gateways/providers",
+        "inMenu": true,
+        "endpoints": [
+          {
+            "method": "GET",
+            "path": "/orgs/:orgId/payment-gateways/providers",
+            "permission": "payment-gateways.read"
+          }
+        ]
+      },
+      {
+        "id": "connections",
+        "label": "Payment connections",
+        "labelKey": "mer.menu.section.payment-gateways.connections",
+        "kind": "configuration",
+        "path": "/modules/payment-gateways/connections",
+        "inMenu": true,
+        "endpoints": [
+          {
+            "method": "GET",
+            "path": "/orgs/:orgId/payment-gateways/connections",
+            "permission": "payment-gateways.read"
+          },
+          {
+            "method": "POST",
+            "path": "/orgs/:orgId/payment-gateways/connections",
+            "permission": "payment-gateways.manage"
+          },
+          {
+            "method": "GET",
+            "path": "/orgs/:orgId/payment-gateways/connections/:connectionId",
+            "permission": "payment-gateways.read"
+          },
+          {
+            "method": "PATCH",
+            "path": "/orgs/:orgId/payment-gateways/connections/:connectionId",
+            "permission": "payment-gateways.manage"
+          },
+          {
+            "method": "DELETE",
+            "path": "/orgs/:orgId/payment-gateways/connections/:connectionId",
+            "permission": "payment-gateways.manage"
+          },
+          {
+            "method": "POST",
+            "path": "/orgs/:orgId/payment-gateways/connections/:connectionId/test",
+            "permission": "payment-gateways.manage"
+          },
+          {
+            "method": "POST",
+            "path": "/orgs/:orgId/payment-gateways/connections/:connectionId/enable",
+            "permission": "payment-gateways.manage"
+          },
+          {
+            "method": "POST",
+            "path": "/orgs/:orgId/payment-gateways/connections/:connectionId/disable",
+            "permission": "payment-gateways.manage"
+          }
+        ]
+      },
+      {
+        "id": "transactions",
+        "label": "Payment transactions",
+        "labelKey": "mer.menu.section.payment-gateways.transactions",
+        "kind": "functions",
+        "path": "/modules/payment-gateways/transactions",
+        "inMenu": true,
+        "endpoints": [
+          {
+            "method": "GET",
+            "path": "/orgs/:orgId/payment-gateways/transactions",
+            "permission": "payment-gateways.read"
+          },
+          {
+            "method": "POST",
+            "path": "/orgs/:orgId/payment-gateways/transactions",
+            "permission": "payment-gateways.manage"
+          },
+          {
+            "method": "GET",
+            "path": "/orgs/:orgId/payment-gateways/transactions/:transactionId",
+            "permission": "payment-gateways.read"
+          },
+          {
+            "method": "POST",
+            "path": "/orgs/:orgId/payment-gateways/transactions/:transactionId/cancel",
+            "permission": "payment-gateways.manage"
+          },
+          {
+            "method": "POST",
+            "path": "/orgs/:orgId/payment-gateways/transactions/:transactionId/query",
+            "permission": "payment-gateways.manage"
+          },
+          {
+            "method": "POST",
+            "path": "/orgs/:orgId/payment-gateways/transactions/:transactionId/refunds",
+            "permission": "payment-gateways.manage"
+          }
+        ]
+      },
+      {
+        "id": "refunds",
+        "label": "Refunds",
+        "labelKey": "mer.menu.section.payment-gateways.refunds",
+        "kind": "functions",
+        "path": "/modules/payment-gateways/refunds",
+        "inMenu": true,
+        "endpoints": [
+          {
+            "method": "GET",
+            "path": "/orgs/:orgId/payment-gateways/refunds",
+            "permission": "payment-gateways.read"
+          },
+          {
+            "method": "POST",
+            "path": "/orgs/:orgId/payment-gateways/refunds/:refundId/complete",
+            "permission": "payment-gateways.manage"
+          }
+        ]
+      },
+      {
+        "id": "webhook-events",
+        "label": "Webhook events",
+        "labelKey": "mer.menu.section.payment-gateways.webhook-events",
+        "kind": "logs",
+        "path": "/modules/payment-gateways/webhook-events",
+        "inMenu": true,
+        "endpoints": [
+          {
+            "method": "GET",
+            "path": "/orgs/:orgId/payment-gateways/webhook-events",
+            "permission": "payment-gateways.read"
+          }
+        ]
+      },
+      {
+        "id": "reconciliation",
+        "label": "Bank reconciliation",
+        "labelKey": "mer.menu.section.payment-gateways.reconciliation",
+        "kind": "logs",
+        "path": "/modules/payment-gateways/reconciliation",
+        "inMenu": true,
+        "endpoints": [
+          {
+            "method": "GET",
+            "path": "/orgs/:orgId/payment-gateways/reconciliation",
+            "permission": "payment-gateways.read"
+          },
+          {
+            "method": "POST",
+            "path": "/orgs/:orgId/payment-gateways/reconciliation/:itemId/resolve",
+            "permission": "payment-gateways.manage"
+          }
+        ]
+      },
+      {
+        "id": "settings",
+        "label": "Settings",
+        "labelKey": "mer.menu.section.payment-gateways.settings",
+        "kind": "settings",
+        "path": "/modules/payment-gateways/settings",
+        "inMenu": true,
+        "endpoints": [
+          {
+            "method": "GET",
+            "path": "/orgs/:orgId/payment-gateways/settings",
+            "permission": "payment-gateways.read"
+          },
+          {
+            "method": "PATCH",
+            "path": "/orgs/:orgId/payment-gateways/settings",
+            "permission": "payment-gateways.manage"
+          }
+        ]
+      },
+      {
+        "id": "simulator",
+        "label": "Payment simulator",
+        "labelKey": "mer.menu.section.payment-gateways.simulator",
+        "kind": "configuration",
+        "path": "/modules/payment-gateways/simulator",
+        "inMenu": true,
+        "endpoints": [
+          {
+            "method": "POST",
+            "path": "/orgs/:orgId/payment-gateways/simulator/scenarios",
+            "permission": "payment-gateways.manage"
+          }
+        ]
+      },
+      {
+        "id": "webhooks",
+        "label": "Webhooks",
+        "labelKey": "mer.menu.section.payment-gateways.webhooks",
+        "kind": "configuration",
+        "path": "/modules/payment-gateways/webhooks",
+        "inMenu": false,
+        "endpoints": [
+          {
+            "method": "POST",
+            "path": "/orgs/:orgId/payment-gateways/webhooks/:provider",
+            "permission": "public"
+          },
+          {
+            "method": "GET",
+            "path": "/orgs/:orgId/payment-gateways/webhooks/vnpay",
+            "permission": "public"
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "slug": "wallet-payments",
+    "title": "Wallet Payments",
+    "titleKey": "mer.menu.module.wallet-payments",
+    "icon": "ri-wallet-3-line",
+    "group": "finance",
+    "apiBase": "/orgs/:orgId/wallet-payments",
+    "routeCount": 12,
+    "submenus": [
+      {
+        "id": "dashboard",
+        "label": "Payments overview",
+        "labelKey": "mer.menu.section.wallet-payments.dashboard",
+        "kind": "functions",
+        "path": "/modules/wallet-payments/dashboard",
+        "inMenu": true,
+        "endpoints": [
+          {
+            "method": "GET",
+            "path": "/orgs/:orgId/wallet-payments/dashboard",
+            "permission": "wallet-payments.read"
+          }
+        ]
+      },
+      {
+        "id": "providers",
+        "label": "Integration providers",
+        "labelKey": "mer.menu.section.wallet-payments.providers",
+        "kind": "configuration",
+        "path": "/modules/wallet-payments/providers",
+        "inMenu": true,
+        "endpoints": [
+          {
+            "method": "GET",
+            "path": "/orgs/:orgId/wallet-payments/providers",
+            "permission": "wallet-payments.read"
+          }
+        ]
+      },
+      {
+        "id": "connections",
+        "label": "Payment connections",
+        "labelKey": "mer.menu.section.wallet-payments.connections",
+        "kind": "configuration",
+        "path": "/modules/wallet-payments/connections",
+        "inMenu": true,
+        "endpoints": [
+          {
+            "method": "GET",
+            "path": "/orgs/:orgId/wallet-payments/connections",
+            "permission": "wallet-payments.read"
+          }
+        ]
+      },
+      {
+        "id": "sessions",
+        "label": "Payment sessions",
+        "labelKey": "mer.menu.section.wallet-payments.sessions",
+        "kind": "functions",
+        "path": "/modules/wallet-payments/sessions",
+        "inMenu": true,
+        "endpoints": [
+          {
+            "method": "POST",
+            "path": "/orgs/:orgId/wallet-payments/sessions",
+            "permission": "wallet-payments.manage"
+          }
+        ]
+      },
+      {
+        "id": "transactions",
+        "label": "Payment transactions",
+        "labelKey": "mer.menu.section.wallet-payments.transactions",
+        "kind": "functions",
+        "path": "/modules/wallet-payments/transactions",
+        "inMenu": true,
+        "endpoints": [
+          {
+            "method": "GET",
+            "path": "/orgs/:orgId/wallet-payments/transactions",
+            "permission": "wallet-payments.read"
+          },
+          {
+            "method": "GET",
+            "path": "/orgs/:orgId/wallet-payments/transactions/:transactionId",
+            "permission": "wallet-payments.read"
+          },
+          {
+            "method": "POST",
+            "path": "/orgs/:orgId/wallet-payments/transactions/:transactionId/query",
+            "permission": "wallet-payments.manage"
+          },
+          {
+            "method": "POST",
+            "path": "/orgs/:orgId/wallet-payments/transactions/:transactionId/cancel",
+            "permission": "wallet-payments.manage"
+          },
+          {
+            "method": "POST",
+            "path": "/orgs/:orgId/wallet-payments/transactions/:transactionId/refunds",
+            "permission": "wallet-payments.manage"
+          }
+        ]
+      },
+      {
+        "id": "refunds",
+        "label": "Refunds",
+        "labelKey": "mer.menu.section.wallet-payments.refunds",
+        "kind": "functions",
+        "path": "/modules/wallet-payments/refunds",
+        "inMenu": true,
+        "endpoints": [
+          {
+            "method": "GET",
+            "path": "/orgs/:orgId/wallet-payments/refunds",
+            "permission": "wallet-payments.read"
+          }
+        ]
+      },
+      {
+        "id": "settings",
+        "label": "Settings",
+        "labelKey": "mer.menu.section.wallet-payments.settings",
+        "kind": "settings",
+        "path": "/modules/wallet-payments/settings",
+        "inMenu": true,
+        "endpoints": [
+          {
+            "method": "GET",
+            "path": "/orgs/:orgId/wallet-payments/settings",
+            "permission": "wallet-payments.read"
+          }
+        ]
+      },
+      {
+        "id": "webhooks",
+        "label": "Webhooks",
+        "labelKey": "mer.menu.section.wallet-payments.webhooks",
+        "kind": "configuration",
+        "path": "/modules/wallet-payments/webhooks",
+        "inMenu": false,
+        "endpoints": [
+          {
+            "method": "POST",
+            "path": "/orgs/:orgId/wallet-payments/webhooks/:provider",
+            "permission": "public"
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "slug": "bank-qr-payments",
+    "title": "Bank & VietQR Payments",
+    "titleKey": "mer.menu.module.bank-qr-payments",
+    "icon": "ri-qr-code-line",
+    "group": "finance",
+    "apiBase": "/orgs/:orgId/bank-qr-payments",
+    "routeCount": 15,
+    "submenus": [
+      {
+        "id": "dashboard",
+        "label": "Payments overview",
+        "labelKey": "mer.menu.section.bank-qr-payments.dashboard",
+        "kind": "functions",
+        "path": "/modules/bank-qr-payments/dashboard",
+        "inMenu": true,
+        "endpoints": [
+          {
+            "method": "GET",
+            "path": "/orgs/:orgId/bank-qr-payments/dashboard",
+            "permission": "bank-qr-payments.read"
+          }
+        ]
+      },
+      {
+        "id": "providers",
+        "label": "Integration providers",
+        "labelKey": "mer.menu.section.bank-qr-payments.providers",
+        "kind": "configuration",
+        "path": "/modules/bank-qr-payments/providers",
+        "inMenu": true,
+        "endpoints": [
+          {
+            "method": "GET",
+            "path": "/orgs/:orgId/bank-qr-payments/providers",
+            "permission": "bank-qr-payments.read"
+          }
+        ]
+      },
+      {
+        "id": "connections",
+        "label": "Payment connections",
+        "labelKey": "mer.menu.section.bank-qr-payments.connections",
+        "kind": "configuration",
+        "path": "/modules/bank-qr-payments/connections",
+        "inMenu": true,
+        "endpoints": [
+          {
+            "method": "GET",
+            "path": "/orgs/:orgId/bank-qr-payments/connections",
+            "permission": "bank-qr-payments.read"
+          }
+        ]
+      },
+      {
+        "id": "banks",
+        "label": "Banks",
+        "labelKey": "mer.menu.section.bank-qr-payments.banks",
+        "kind": "configuration",
+        "path": "/modules/bank-qr-payments/banks",
+        "inMenu": true,
+        "endpoints": [
+          {
+            "method": "GET",
+            "path": "/orgs/:orgId/bank-qr-payments/banks",
+            "permission": "bank-qr-payments.read"
+          }
+        ]
+      },
+      {
+        "id": "sessions",
+        "label": "Payment sessions",
+        "labelKey": "mer.menu.section.bank-qr-payments.sessions",
+        "kind": "functions",
+        "path": "/modules/bank-qr-payments/sessions",
+        "inMenu": true,
+        "endpoints": [
+          {
+            "method": "POST",
+            "path": "/orgs/:orgId/bank-qr-payments/sessions",
+            "permission": "bank-qr-payments.manage"
+          }
+        ]
+      },
+      {
+        "id": "transactions",
+        "label": "Payment transactions",
+        "labelKey": "mer.menu.section.bank-qr-payments.transactions",
+        "kind": "functions",
+        "path": "/modules/bank-qr-payments/transactions",
+        "inMenu": true,
+        "endpoints": [
+          {
+            "method": "GET",
+            "path": "/orgs/:orgId/bank-qr-payments/transactions",
+            "permission": "bank-qr-payments.read"
+          },
+          {
+            "method": "GET",
+            "path": "/orgs/:orgId/bank-qr-payments/transactions/:transactionId",
+            "permission": "bank-qr-payments.read"
+          },
+          {
+            "method": "POST",
+            "path": "/orgs/:orgId/bank-qr-payments/transactions/:transactionId/query",
+            "permission": "bank-qr-payments.manage"
+          },
+          {
+            "method": "POST",
+            "path": "/orgs/:orgId/bank-qr-payments/transactions/:transactionId/cancel",
+            "permission": "bank-qr-payments.manage"
+          },
+          {
+            "method": "POST",
+            "path": "/orgs/:orgId/bank-qr-payments/transactions/:transactionId/refunds",
+            "permission": "bank-qr-payments.manage"
+          }
+        ]
+      },
+      {
+        "id": "refunds",
+        "label": "Refunds",
+        "labelKey": "mer.menu.section.bank-qr-payments.refunds",
+        "kind": "functions",
+        "path": "/modules/bank-qr-payments/refunds",
+        "inMenu": true,
+        "endpoints": [
+          {
+            "method": "GET",
+            "path": "/orgs/:orgId/bank-qr-payments/refunds",
+            "permission": "bank-qr-payments.read"
+          }
+        ]
+      },
+      {
+        "id": "reconciliation",
+        "label": "Bank reconciliation",
+        "labelKey": "mer.menu.section.bank-qr-payments.reconciliation",
+        "kind": "logs",
+        "path": "/modules/bank-qr-payments/reconciliation",
+        "inMenu": true,
+        "endpoints": [
+          {
+            "method": "GET",
+            "path": "/orgs/:orgId/bank-qr-payments/reconciliation",
+            "permission": "bank-qr-payments.read"
+          },
+          {
+            "method": "POST",
+            "path": "/orgs/:orgId/bank-qr-payments/reconciliation/:itemId/resolve",
+            "permission": "bank-qr-payments.manage"
+          }
+        ]
+      },
+      {
+        "id": "settings",
+        "label": "Settings",
+        "labelKey": "mer.menu.section.bank-qr-payments.settings",
+        "kind": "settings",
+        "path": "/modules/bank-qr-payments/settings",
+        "inMenu": true,
+        "endpoints": [
+          {
+            "method": "GET",
+            "path": "/orgs/:orgId/bank-qr-payments/settings",
+            "permission": "bank-qr-payments.read"
+          }
+        ]
+      },
+      {
+        "id": "webhooks",
+        "label": "Webhooks",
+        "labelKey": "mer.menu.section.bank-qr-payments.webhooks",
+        "kind": "configuration",
+        "path": "/modules/bank-qr-payments/webhooks",
+        "inMenu": false,
+        "endpoints": [
+          {
+            "method": "POST",
+            "path": "/orgs/:orgId/bank-qr-payments/webhooks/:provider",
+            "permission": "public"
           }
         ]
       }

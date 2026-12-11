@@ -52,7 +52,7 @@ Sổ cái kép nơi mọi dòng tiền hội tụ: các module nguồn phát s�
 ## Phụ thuộc
 
 - Phụ thuộc: không có
-- Module khác phụ thuộc vào module này: [pos-sales](pos-sales.md), [finance-receivables](finance-receivables.md), [b2b-sales](b2b-sales.md), [multi-company](multi-company.md), [services-booking](services-booking.md), [integrations-invoicing](integrations-invoicing.md), [ai-copilot](ai-copilot.md), [reporting-alerts](reporting-alerts.md), [bi-budgeting](bi-budgeting.md)
+- Module khác phụ thuộc vào module này: [pos-sales](pos-sales.md), [finance-receivables](finance-receivables.md), [b2b-sales](b2b-sales.md), [multi-company](multi-company.md), [services-booking](services-booking.md), [integrations-invoicing](integrations-invoicing.md), [ai-copilot](ai-copilot.md), [reporting-alerts](reporting-alerts.md), [bi-budgeting](bi-budgeting.md), [payment-gateways](payment-gateways.md)
 
 ## Vị trí code & test
 

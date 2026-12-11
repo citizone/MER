@@ -70,6 +70,9 @@ export const HANDLED_SECTIONS: Record<string, readonly string[]> = {
   "media-publishing": ["homepage", "categories", "breaking", "assignments"],
   "real-estate": ["listings", "properties", "projects", "leads"],
   "classifieds": ["listings", "categories", "reports", "posters"],
+  "payment-gateways": ["dashboard", "providers", "connections", "transactions", "refunds", "webhook-events", "reconciliation", "settings", "simulator"],
+  "wallet-payments": ["dashboard", "providers", "connections", "sessions", "transactions", "refunds", "settings"],
+  "bank-qr-payments": ["dashboard", "providers", "connections", "banks", "sessions", "transactions", "refunds", "reconciliation", "settings"],
 };
 
 /**

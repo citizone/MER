@@ -94,8 +94,12 @@ export const TENANT_MODULE_PERMISSIONS: readonly string[] = [
 	"okr.act",
 	"okr.manage",
 	"okr.read",
+	"bank-qr-payments.manage",
+	"bank-qr-payments.read",
 	"omnichannel.manage",
 	"omnichannel.read",
+	"payment-gateways.manage",
+	"payment-gateways.read",
 	"performance.manage",
 	"performance.read",
 	"platform-admin.branding.read",
@@ -148,6 +152,8 @@ export const TENANT_MODULE_PERMISSIONS: readonly string[] = [
 	"user-accounts.read",
 	"user-accounts.self.read",
 	"user-accounts.self.write",
+	"wallet-payments.manage",
+	"wallet-payments.read",
 	"website-packs.manage",
 	"website-packs.read",
 ];
@@ -210,7 +216,14 @@ export const JOB_ROLE_NAMES: readonly JobRoleName[] = [
 ];
 
 export const JOB_ROLE_PERMISSIONS: Record<JobRoleName, readonly string[]> = {
-	cashier: ["pos-sales.read", "pos-sales.manage", "customer-crm.read"],
+	cashier: [
+		"pos-sales.read",
+		"pos-sales.manage",
+		"customer-crm.read",
+		"payment-gateways.read",
+		"wallet-payments.read",
+		"bank-qr-payments.read",
+	],
 	salesperson: [
 		"pos-sales.read",
 		"pos-sales.manage",
@@ -239,12 +252,21 @@ export const JOB_ROLE_PERMISSIONS: Record<JobRoleName, readonly string[]> = {
 	"integrations-invoicing.manage",
 	"integrations-invoicing.read",
 		"support-warranty.read",
+		"payment-gateways.read",
+		"wallet-payments.read",
+		"bank-qr-payments.read",
 	],
 	accountant: [
 		"accounting.read",
 		"accounting.manage",
 		"finance-receivables.read",
 		"finance-receivables.manage",
+		"payment-gateways.read",
+		"payment-gateways.manage",
+		"wallet-payments.read",
+		"wallet-payments.manage",
+		"bank-qr-payments.read",
+		"bank-qr-payments.manage",
 	],
 };
 

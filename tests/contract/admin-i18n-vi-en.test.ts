@@ -80,7 +80,7 @@ test("menus: labelKey/titleKey resolve in both locales, English fallback kept", 
 	const titleKeys = [...menus.matchAll(/"titleKey": "([^"]+)"/g)].map(
 		(m) => m[1] ?? "",
 	);
-	assert.ok(labelKeys.length > 400 && titleKeys.length === 55);
+	assert.ok(labelKeys.length > 400 && titleKeys.length === 58);
 	for (const key of [...labelKeys, ...titleKeys]) {
 		assert.ok(key.startsWith("mer.menu."), key);
 		assert.ok(en[key]?.trim(), `en missing ${key}`);

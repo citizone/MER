@@ -25,7 +25,10 @@ import {
     MarketingAutomationModule,
     MultiCompanyModule,
     OmnichannelModule,
+    BankQrPaymentsModule,
+    PaymentGatewaysModule,
     PerformanceModule,
+    WalletPaymentsModule,
     PlatformAdminModule,
     PlatformCoreModule,
     SiteBuilderModule,
@@ -148,7 +151,14 @@ test("group folders match the catalog classification", () => {
         listModulesByFolder("finance")
             .map((entry) => entry.slug)
             .sort(),
-        ["accounting", "finance-receivables", "integrations-invoicing"],
+        [
+                "accounting",
+                "bank-qr-payments",
+                "finance-receivables",
+                "integrations-invoicing",
+                "payment-gateways",
+                "wallet-payments",
+            ],
     )
     assert.deepEqual(
         listModulesByFolder("sales")
@@ -272,6 +282,9 @@ test("group barrels export the module classes of their group", () => {
         financeGroup.IntegrationsInvoicingModule,
         IntegrationsInvoicingModule,
     )
+    assert.equal(financeGroup.PaymentGatewaysModule, PaymentGatewaysModule)
+    assert.equal(financeGroup.WalletPaymentsModule, WalletPaymentsModule)
+    assert.equal(financeGroup.BankQrPaymentsModule, BankQrPaymentsModule)
     assert.equal(ecommerceGroup.ProductPimModule, ProductPimModule)
     assert.equal(systemGroup.IndustryPacksModule, IndustryPacksModule)
     assert.equal(systemGroup.AutomationApiModule, AutomationApiModule)
@@ -324,6 +337,7 @@ interface RouteEntry {
         | "PLAT"
         | "WS-D"
     | "sprint-2"
+    | "payments"
 }
 
 const route = (
@@ -4821,6 +4835,65 @@ export const ROUTE_INVENTORY: Record<string, RouteEntry[]> = {
         route("POST", "/orgs/:orgId/extension-sdk/plugins/:code/enable", "extension-sdk.manage", "PLAT"),
         route("GET", "/orgs/:orgId/extension-sdk/installed", "extension-sdk.read", "PLAT"),
         route("GET", "/orgs/:orgId/extension-sdk/admin-extensions", "extension-sdk.read", "PLAT"),
+    ],
+    "payment-gateways": [
+        route("GET", "/orgs/:orgId/payment-gateways/dashboard", "payment-gateways.read", "payments"),
+        route("GET", "/orgs/:orgId/payment-gateways/providers", "payment-gateways.read", "payments"),
+        route("GET", "/orgs/:orgId/payment-gateways/connections", "payment-gateways.read", "payments"),
+        route("POST", "/orgs/:orgId/payment-gateways/connections", "payment-gateways.manage", "payments"),
+        route("GET", "/orgs/:orgId/payment-gateways/connections/:connectionId", "payment-gateways.read", "payments"),
+        route("PATCH", "/orgs/:orgId/payment-gateways/connections/:connectionId", "payment-gateways.manage", "payments"),
+        route("DELETE", "/orgs/:orgId/payment-gateways/connections/:connectionId", "payment-gateways.manage", "payments"),
+        route("POST", "/orgs/:orgId/payment-gateways/connections/:connectionId/test", "payment-gateways.manage", "payments"),
+        route("POST", "/orgs/:orgId/payment-gateways/connections/:connectionId/enable", "payment-gateways.manage", "payments"),
+        route("POST", "/orgs/:orgId/payment-gateways/connections/:connectionId/disable", "payment-gateways.manage", "payments"),
+        route("GET", "/orgs/:orgId/payment-gateways/transactions", "payment-gateways.read", "payments"),
+        route("POST", "/orgs/:orgId/payment-gateways/transactions", "payment-gateways.manage", "payments"),
+        route("GET", "/orgs/:orgId/payment-gateways/transactions/:transactionId", "payment-gateways.read", "payments"),
+        route("POST", "/orgs/:orgId/payment-gateways/transactions/:transactionId/cancel", "payment-gateways.manage", "payments"),
+        route("POST", "/orgs/:orgId/payment-gateways/transactions/:transactionId/query", "payment-gateways.manage", "payments"),
+        route("POST", "/orgs/:orgId/payment-gateways/transactions/:transactionId/refunds", "payment-gateways.manage", "payments"),
+        route("GET", "/orgs/:orgId/payment-gateways/refunds", "payment-gateways.read", "payments"),
+        route("POST", "/orgs/:orgId/payment-gateways/refunds/:refundId/complete", "payment-gateways.manage", "payments"),
+        route("GET", "/orgs/:orgId/payment-gateways/webhook-events", "payment-gateways.read", "payments"),
+        route("GET", "/orgs/:orgId/payment-gateways/reconciliation", "payment-gateways.read", "payments"),
+        route("POST", "/orgs/:orgId/payment-gateways/reconciliation/:itemId/resolve", "payment-gateways.manage", "payments"),
+        route("GET", "/orgs/:orgId/payment-gateways/settings", "payment-gateways.read", "payments"),
+        route("PATCH", "/orgs/:orgId/payment-gateways/settings", "payment-gateways.manage", "payments"),
+        route("POST", "/orgs/:orgId/payment-gateways/simulator/scenarios", "payment-gateways.manage", "payments"),
+        route("POST", "/orgs/:orgId/payment-gateways/webhooks/:provider", "public", "payments"),
+        route("GET", "/orgs/:orgId/payment-gateways/webhooks/vnpay", "public", "payments"),
+    ],
+    "wallet-payments": [
+        route("GET", "/orgs/:orgId/wallet-payments/dashboard", "wallet-payments.read", "payments"),
+        route("GET", "/orgs/:orgId/wallet-payments/providers", "wallet-payments.read", "payments"),
+        route("GET", "/orgs/:orgId/wallet-payments/connections", "wallet-payments.read", "payments"),
+        route("POST", "/orgs/:orgId/wallet-payments/sessions", "wallet-payments.manage", "payments"),
+        route("GET", "/orgs/:orgId/wallet-payments/transactions", "wallet-payments.read", "payments"),
+        route("GET", "/orgs/:orgId/wallet-payments/transactions/:transactionId", "wallet-payments.read", "payments"),
+        route("POST", "/orgs/:orgId/wallet-payments/transactions/:transactionId/query", "wallet-payments.manage", "payments"),
+        route("POST", "/orgs/:orgId/wallet-payments/transactions/:transactionId/cancel", "wallet-payments.manage", "payments"),
+        route("POST", "/orgs/:orgId/wallet-payments/transactions/:transactionId/refunds", "wallet-payments.manage", "payments"),
+        route("GET", "/orgs/:orgId/wallet-payments/refunds", "wallet-payments.read", "payments"),
+        route("GET", "/orgs/:orgId/wallet-payments/settings", "wallet-payments.read", "payments"),
+        route("POST", "/orgs/:orgId/wallet-payments/webhooks/:provider", "public", "payments"),
+    ],
+    "bank-qr-payments": [
+        route("GET", "/orgs/:orgId/bank-qr-payments/dashboard", "bank-qr-payments.read", "payments"),
+        route("GET", "/orgs/:orgId/bank-qr-payments/providers", "bank-qr-payments.read", "payments"),
+        route("GET", "/orgs/:orgId/bank-qr-payments/connections", "bank-qr-payments.read", "payments"),
+        route("GET", "/orgs/:orgId/bank-qr-payments/banks", "bank-qr-payments.read", "payments"),
+        route("POST", "/orgs/:orgId/bank-qr-payments/sessions", "bank-qr-payments.manage", "payments"),
+        route("GET", "/orgs/:orgId/bank-qr-payments/transactions", "bank-qr-payments.read", "payments"),
+        route("GET", "/orgs/:orgId/bank-qr-payments/transactions/:transactionId", "bank-qr-payments.read", "payments"),
+        route("POST", "/orgs/:orgId/bank-qr-payments/transactions/:transactionId/query", "bank-qr-payments.manage", "payments"),
+        route("POST", "/orgs/:orgId/bank-qr-payments/transactions/:transactionId/cancel", "bank-qr-payments.manage", "payments"),
+        route("POST", "/orgs/:orgId/bank-qr-payments/transactions/:transactionId/refunds", "bank-qr-payments.manage", "payments"),
+        route("GET", "/orgs/:orgId/bank-qr-payments/refunds", "bank-qr-payments.read", "payments"),
+        route("GET", "/orgs/:orgId/bank-qr-payments/reconciliation", "bank-qr-payments.read", "payments"),
+        route("POST", "/orgs/:orgId/bank-qr-payments/reconciliation/:itemId/resolve", "bank-qr-payments.manage", "payments"),
+        route("GET", "/orgs/:orgId/bank-qr-payments/settings", "bank-qr-payments.read", "payments"),
+        route("POST", "/orgs/:orgId/bank-qr-payments/webhooks/:provider", "public", "payments"),
     ],
 }
 test("route inventory covers every catalog module with the ARCH-18 minimum surface", () => {

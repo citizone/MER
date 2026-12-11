@@ -6,7 +6,7 @@
 
 ## Tổng quan
 
-MER gồm hai mục tiêu trên cùng một nền tảng: **MER ERP** (phần mềm bán hàng/quản trị doanh nghiệp) và **MER Platform** (nền tảng dựng website cho khách theo CORE + pack ngành, không xây lại admin). Hiện có **55 module** thuộc **8 nhóm (A–H)**, tổng **1307 API route** (nguồn: `ROUTE_INVENTORY`).
+MER gồm hai mục tiêu trên cùng một nền tảng: **MER ERP** (phần mềm bán hàng/quản trị doanh nghiệp) và **MER Platform** (nền tảng dựng website cho khách theo CORE + pack ngành, không xây lại admin). Hiện có **58 module** thuộc **8 nhóm (A–H)**, tổng **1360 API route** (nguồn: `ROUTE_INVENTORY`).
 
 Cách đọc: xem bảng nhóm dưới đây để biết nhóm nào phục vụ việc gì → mở file module trong nhóm để xem nhiệm vụ, chức năng, API, phụ thuộc và vị trí code của đúng module đó → tài liệu vận hành/chuẩn/ADR nằm ở mục cuối trang.
 
@@ -16,7 +16,7 @@ Cách đọc: xem bảng nhóm dưới đây để biết nhóm nào phục vụ
 | --- | --- | --- | ---: | ---: |
 | A | Điều hành & chiến lược | Ban điều hành theo dõi mục tiêu/OKR, chỉ số tổng hợp và tiến độ phát hành để ra quyết định. | 3 | 50 |
 | B | Nhân sự | Quản lý nhân viên, chấm công, lương và đánh giá hiệu suất. | 2 | 82 |
-| C | Tài chính & kế toán | Sổ sách kế toán, công nợ/dòng tiền, hoá đơn và tích hợp tài chính. | 3 | 73 |
+| C | Tài chính & kế toán | Sổ sách kế toán, công nợ/dòng tiền, hoá đơn và tích hợp tài chính. | 6 | 126 |
 | D | Bán hàng & khách hàng | Bán tại quầy/đa kênh/B2B, chăm sóc khách hàng, marketing và các nghiệp vụ bán hàng theo ngành (dịch vụ, F&B, giao hàng COD). | 11 | 257 |
 | E | Sản phẩm, kho & chuỗi cung ứng | Danh mục sản phẩm/PIM/SEO, tồn kho, mua hàng, kho nâng cao, giao vận và sản xuất. | 9 | 236 |
 | F | Vận hành & quản trị nội bộ | Dự án/công việc, tài liệu phê duyệt, tài sản, hỗ trợ bảo hành, báo cáo và ngân sách. | 6 | 153 |
@@ -42,15 +42,18 @@ Quản lý nhân viên, chấm công, lương và đánh giá hiệu suất.
 | [HRM & Payroll — Nhân sự & Lương](modules/hrm-payroll.md) | core | 49 | Sở hữu dữ liệu gốc nhân sự và bảng lương hàng tháng: phòng ban, chức danh, nhân viên, hợp đồng, chấm công, nghỉ phép. Kỳ lương tạo phiếu lương cho từng nhân viên và hạch toán chi phí vào sổ kế toán. |
 | [Performance — Hiệu suất & Hoa hồng](modules/performance.md) | extended | 33 | Vận hành nhịp đánh giá hiệu suất của doanh nghiệp: chu kỳ đánh giá, mục tiêu/KPI theo nhân viên, tự đánh giá và đánh giá của quản lý. Điểm cuối có trọng số kèm xếp loại và lịch sử đánh giá từng nhân viên. |
 
-### Nhóm C — Tài chính & kế toán (3 module)
+### Nhóm C — Tài chính & kế toán (6 module)
 
 Sổ sách kế toán, công nợ/dòng tiền, hoá đơn và tích hợp tài chính.
 
 | Module | Tier | Route | Nhiệm vụ |
 | --- | --- | ---: | --- |
 | [Accounting — Kế toán](modules/accounting.md) | core | 11 | Sổ cái kép nơi mọi dòng tiền hội tụ: các module nguồn phát sự kiện, kế toán ghi bút toán chuẩn hoá, cân đối nợ/có và truy vết về chứng từ gốc. Đây là sổ sách chính thức cho các module tài chính và báo cáo. |
+| [Bank QR Payments — Ngân hàng & VietQR](modules/bank-qr-payments.md) | extended | 15 | Thanh toán ngân hàng và QR cho checkout/POS/đơn hàng qua VNPay, VietQR, SePay và payOS, với đối soát chuyển khoản tự động và xử lý ngoại lệ có kiểm soát. |
 | [Finance Receivables — Công nợ & Tài chính](modules/finance-receivables.md) | core | 37 | Sở hữu sổ phụ phải thu/phải trả: ai nợ doanh nghiệp, doanh nghiệp nợ ai, hạn nào và thanh toán tất toán ra sao. Mọi biến động tiền đều được hạch toán sang sổ cái kế toán. |
 | [Integrations & Invoicing — Tích hợp & Hoá đơn điện tử](modules/integrations-invoicing.md) | extended | 25 | Mô hình hoá những gì diễn ra ngoài quầy thu ngân: giao dịch cổng thanh toán sau mỗi khoản thẻ/QR/ví, đối soát với sao kê nhà cung cấp, và hoá đơn điện tử lập từ chứng từ gốc, phát hành qua bộ chuyển đổi nhà cung cấp. |
+| [Payment Gateways — Cổng thanh toán](modules/payment-gateways.md) | extended | 26 | Lõi thanh toán dùng chung cho MER: quản lý kết nối cổng thanh toán, giao dịch, hoàn tiền, webhook và đối soát cho mọi kênh bán, để module ví và ngân hàng/QR dùng chung một máy trạng thái thay vì nhân bản logic. |
+| [Wallet Payments — Ví điện tử](modules/wallet-payments.md) | extended | 12 | Thanh toán ví điện tử cho checkout/POS/đơn hàng qua MoMo và ZaloPay theo đúng giao thức sandbox/production chính thức, dùng chung lõi payment-gateways. |
 
 ### Nhóm D — Bán hàng & khách hàng (11 module)
 
@@ -205,6 +208,12 @@ Dựng và vận hành website khách hàng trên CORE + pack ngành/blueprint, 
 | [adr/0001-foundation.md](adr/0001-foundation.md) | Quyết định nền tảng ban đầu: Next.js + NestJS modular monolith + PostgreSQL, phiên opaque gắn tenant, phạm vi SEO storefront/admin. |
 | [adr/0002-architecture-operations.md](adr/0002-architecture-operations.md) | Quyết định kiến trúc và vận hành tổng thể (frontend, backend, auth, API, bảo mật) kèm lý do và đánh đổi, mở rộng ADR-0001. |
 | [adr/0003-infrastructure-docker-nginx-ssl.md](adr/0003-infrastructure-docker-nginx-ssl.md) | Quyết định hạ tầng một máy chủ: Docker Compose, Nginx, Let's Encrypt và pgAdmin, kèm lý do và đánh đổi. |
+
+### Tài chính & thanh toán
+
+| Tài liệu | Dùng khi nào |
+| --- | --- |
+| [payments.md](payments.md) | Kiến trúc payments, ma trận nhà cung cấp MoMo/ZaloPay/VNPay/VietQR/SePay/payOS, thiết lập sandbox, webhook/IPN, simulator và seam credential cần đăng ký. |
 
 ## Cập nhật tài liệu
 
