@@ -287,6 +287,30 @@ function makeCatalog(): ManageProducts {
 			variants.set(record.id, record);
 			return record;
 		},
+		// Mirrors the production repositories' barcode fast path so
+		// the seed harness measures the same code path as the VPS
+		// seed (single pass, scan order: products in list order,
+		// each before its variants).
+		async findBarcodeOwners(tenantId, barcode) {
+			const owners: { sku: string; productId?: string; variantId?: string }[] =
+				[];
+			const variantsByProduct = new Map<string, ProductVariant[]>();
+			for (const variant of variants.values()) {
+				if (variant.tenantId !== tenantId || variant.barcode !== barcode)
+					continue;
+				const list = variantsByProduct.get(variant.productId) ?? [];
+				list.push(variant);
+				variantsByProduct.set(variant.productId, list);
+			}
+			for (const product of products.values()) {
+				if (product.tenantId !== tenantId) continue;
+				if (product.barcode === barcode)
+					owners.push({ sku: product.sku, productId: product.id });
+				for (const variant of variantsByProduct.get(product.id) ?? [])
+					owners.push({ sku: variant.sku, variantId: variant.id });
+			}
+			return owners;
+		},
 	};
 	return new ManageProducts(repo);
 }
@@ -453,6 +477,7 @@ test("rich seed (small): seeds through services, books reconcile, idempotent", a
 	const first = await seedDemoData(services, LEGACY_DATA, {
 		profile: "small",
 		anchorMs: ANCHOR,
+		log: false,
 	});
 	assert.equal(first.profile, "small");
 	assert.ok((first.created.richProducts ?? 0) >= 80);
@@ -520,6 +545,7 @@ test("rich seed (small): seeds through services, books reconcile, idempotent", a
 	const second = await seedDemoData(services, LEGACY_DATA, {
 		profile: "small",
 		anchorMs: ANCHOR,
+		log: false,
 	});
 	assert.deepEqual(second.created, {});
 	assert.equal(
@@ -532,4 +558,53 @@ test("rich seed (small): seeds through services, books reconcile, idempotent", a
 	);
 	const revenueAfter = services.accounting.getLedger(orgId, "511");
 	assert.equal(revenueAfter.closingBalance, revenueLedger.closingBalance);
+});
+
+test("rich seed: progress logging phases, order ticks, checkpoint hook", async () => {
+	const services = makeServices();
+	const lines: string[] = [];
+	let checkpoints = 0;
+	await seedDemoData(services, LEGACY_DATA, {
+		profile: "small",
+		anchorMs: ANCHOR,
+		log: (line) => lines.push(line),
+		onCheckpoint: async () => {
+			checkpoints += 1;
+		},
+	});
+	assert.ok(lines.length > 10, lines.join("\n"));
+	assert.ok(lines.every((line) => line.startsWith("[seed] ")), lines.join("\n"));
+	for (const phase of [
+		"legacy catalog",
+		"legacy inventory",
+		"legacy customers",
+		"rich catalog",
+		"rich customers",
+		"rich inventory",
+		"rich orders",
+		"rich receivables/journals",
+	]) {
+		assert.ok(
+			lines.some((line) => line.includes(`${phase}: start`)),
+			`missing start ${phase}`,
+		);
+		assert.ok(
+			lines.some(
+				(line) =>
+					line.includes(`${phase}: done`) && /in \d+\.\ds \(total /.test(line),
+			),
+			`missing done ${phase}`,
+		);
+	}
+	// Small profile has 280 orders: one 250-order progress tick, and
+	// no 500-order checkpoint flush yet.
+	assert.ok(lines.some((line) => /rich orders: 250\/280 orders/.test(line)), lines.join("\n"));
+	assert.equal(checkpoints, 0);
+	// log:false silences everything on the idempotent re-run.
+	const second = await seedDemoData(services, LEGACY_DATA, {
+		profile: "small",
+		anchorMs: ANCHOR,
+		log: false,
+	});
+	assert.deepEqual(second.created, {});
 });

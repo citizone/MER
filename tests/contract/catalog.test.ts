@@ -140,3 +140,51 @@ test("GAP-01: variants carry their own SKU and prices per product", async () => 
 		"VARIANT_NOT_FOUND",
 	)
 })
+
+test("barcode owners fast path: duplicate errors and self-exclusion unchanged", async () => {
+	const repo = new InMemoryProductRepository()
+	const products = new ManageProducts(repo)
+	const first = await products.create(TENANT_A, {
+		sku: "BC-1",
+		name: "First",
+		barcode: "893000000001",
+	})
+	const variant = await products.createVariant(TENANT_A, first.id, {
+		sku: "BC-1-V",
+		price: 100,
+		barcode: "893000000002",
+	})
+	// Product barcode clash names the owning SKU.
+	await assert.rejects(
+		products.create(TENANT_A, {
+			sku: "BC-2",
+			name: "Second",
+			barcode: "893000000001",
+		}),
+		(error: unknown) =>
+			error instanceof ApiError &&
+			error.code === "BARCODE_TAKEN" &&
+			error.message.includes("BC-1"),
+	)
+	// Variant barcode clash on a new product.
+	await rejectsCode(
+		products.create(TENANT_A, {
+			sku: "BC-3",
+			name: "Third",
+			barcode: "893000000002",
+		}),
+		"BARCODE_TAKEN",
+	)
+	// Updating a record keeping its own barcode stays allowed.
+	const updated = await products.updateVariant(TENANT_A, first.id, variant.id, {
+		barcode: "893000000002",
+	})
+	assert.equal(updated.barcode, "893000000002")
+	// The same barcode in another tenant is free.
+	const otherTenant = await products.create(TENANT_B, {
+		sku: "BC-9",
+		name: "Other tenant",
+		barcode: "893000000001",
+	})
+	assert.equal(otherTenant.barcode, "893000000001")
+})

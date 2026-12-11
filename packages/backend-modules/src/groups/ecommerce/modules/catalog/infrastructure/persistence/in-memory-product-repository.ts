@@ -2,6 +2,7 @@ import { matchesSearch, paginate, parsePageQuery } from "@mer/backend-platform"
 import type { PaginatedResult } from "@mer/backend-platform"
 import type { ProductRecord, ProductVariant } from "../../domain/product"
 import type {
+	BarcodeOwner,
 	ProductListFilter,
 	ProductRepository,
 } from "../../application/product-repository"
@@ -152,5 +153,40 @@ export class InMemoryProductRepository implements ProductRepository {
 		record.updatedAt = Date.now()
 		this.variantsById.set(record.id, cloneVariant(record))
 		return cloneVariant(record)
+	}
+
+	/**
+	 * Single pass over products + variants (grouped by product),
+	 * replacing the O(products x variants) scan the uniqueness check
+	 * used to run per create. Order matches that scan exactly:
+	 * products newest-first, each product before its variants
+	 * newest-first, insertion order breaking createdAt ties.
+	 */
+	async findBarcodeOwners(
+		tenantId: string,
+		barcode: string,
+	): Promise<BarcodeOwner[]> {
+		const variantsByProduct = new Map<string, ProductVariant[]>()
+		for (const variant of this.variantsById.values()) {
+			if (variant.tenantId !== tenantId || variant.barcode !== barcode)
+				continue
+			const list = variantsByProduct.get(variant.productId) ?? []
+			list.push(variant)
+			variantsByProduct.set(variant.productId, list)
+		}
+		const owners: BarcodeOwner[] = []
+		const products = [...this.byId.values()]
+			.filter((record) => record.tenantId === tenantId)
+			.sort((a, b) => (b.createdAt ?? 0) - (a.createdAt ?? 0))
+		for (const product of products) {
+			if (product.barcode === barcode)
+				owners.push({ sku: product.sku, productId: product.id })
+			const variants = (variantsByProduct.get(product.id) ?? []).sort(
+				(a, b) => (b.createdAt ?? 0) - (a.createdAt ?? 0),
+			)
+			for (const variant of variants)
+				owners.push({ sku: variant.sku, variantId: variant.id })
+		}
+		return owners
 	}
 }

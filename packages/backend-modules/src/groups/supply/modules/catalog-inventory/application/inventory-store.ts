@@ -19,6 +19,14 @@ export interface InventoryStore {
 	findWarehouseByCode(tenantId: string, code: string): Warehouse | undefined;
 	appendMovement(movement: StockMovement): void;
 	listMovements(tenantId: string): StockMovement[];
+	/**
+	 * Optional fast path: the tenant's live append-only ledger without
+	 * copying it. Callers must treat the array and its movements as
+	 * read-only; new movements may be appended to it in place. Stores
+	 * that cannot offer a stable live view omit this and callers fall
+	 * back to listMovements.
+	 */
+	movementLedger?(tenantId: string): readonly StockMovement[];
 	setThreshold(
 		tenantId: string,
 		warehouseId: string,
@@ -96,6 +104,10 @@ export class InMemoryInventoryStore implements InventoryStore {
 
 	listMovements(tenantId: string): StockMovement[] {
 		return [...(this.movements.get(tenantKey(tenantId)) ?? [])];
+	}
+
+	movementLedger(tenantId: string): readonly StockMovement[] {
+		return this.movements.get(tenantKey(tenantId)) ?? [];
 	}
 
 	setThreshold(

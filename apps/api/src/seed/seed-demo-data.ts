@@ -255,6 +255,12 @@ export interface SeedDemoOptions {
 	anchorMs?: number;
 	/** Called periodically during rich seeding so main() can flush. */
 	onCheckpoint?: () => Promise<void>;
+	/**
+	 * Progress sink, one `[seed] …` line per phase boundary (and every
+	 * 250 rich orders). Defaults to console.log; pass `false` to silence
+	 * (tests) or a function to capture/redirect.
+	 */
+	log?: ((line: string) => void) | false;
 }
 
 const SEED_ACTOR = "mer-demo-seeder";
@@ -273,6 +279,75 @@ export function deterministicSeedOrgId(slug: string): string {
 		`${variant}${hash.slice(17, 20)}`,
 		hash.slice(20, 32),
 	].join("-");
+}
+
+/** Phase progress logger: `[seed] phase …` start/done + elapsed. */
+interface SeedLogger {
+	start(phase: string, detail?: string): void;
+	done(phase: string, detail?: string): void;
+	progress(phase: string, done: number, total: number): void;
+	line(message: string): void;
+}
+
+function makeSeedLogger(options: SeedDemoOptions): SeedLogger {
+	const sink =
+		options.log === false
+			? undefined
+			: (options.log ?? ((line: string) => console.log(line)));
+	const runStartedAt = Date.now();
+	const phaseStartedAt = new Map<string, number>();
+	const secs = (ms: number) => `${(ms / 1000).toFixed(1)}s`;
+	const emit = (message: string) => sink?.(`[seed] ${message}`);
+	return {
+		start(phase, detail) {
+			phaseStartedAt.set(phase, Date.now());
+			emit(`${phase}: start${detail ? ` (${detail})` : ""}`);
+		},
+		done(phase, detail) {
+			const started = phaseStartedAt.get(phase) ?? runStartedAt;
+			emit(
+				`${phase}: done${detail ? ` (${detail})` : ""} in ${secs(Date.now() - started)} (total ${secs(Date.now() - runStartedAt)})`,
+			);
+		},
+		progress(phase, done, total) {
+			emit(
+				`${phase}: ${done}/${total} orders (total ${secs(Date.now() - runStartedAt)})`,
+			);
+		},
+		line(message) {
+			emit(`${message} (total ${secs(Date.now() - runStartedAt)})`);
+		},
+	};
+}
+
+/**
+ * Existing variant SKUs per product, fetched with bounded concurrency
+ * instead of one sequential listVariants round-trip per product.
+ * Only products that already exist need the check: a product created
+ * by this run cannot have variants yet, so callers skip those.
+ */
+async function prefetchVariantSkus(
+	services: SeedServices,
+	orgId: string,
+	productIds: string[],
+): Promise<Map<string, Set<string>>> {
+	const byProductId = new Map<string, Set<string>>();
+	const CONCURRENCY = 16;
+	for (let i = 0; i < productIds.length; i += CONCURRENCY) {
+		const batch = productIds.slice(i, i + CONCURRENCY);
+		const results = await Promise.all(
+			batch.map(async (productId) => ({
+				productId,
+				skus: new Set(
+					(await services.catalog.listVariants(orgId, productId)).map(
+						(variant) => variant.sku,
+					),
+				),
+			})),
+		);
+		for (const result of results) byProductId.set(result.productId, result.skus);
+	}
+	return byProductId;
 }
 
 function tally(
@@ -419,8 +494,13 @@ async function seedIntoOrg(
 	orgId: string,
 	options: SeedDemoOptions = {},
 ): Promise<SeedSummary> {
+	const log = makeSeedLogger(options);
+	log.line(
+		`seed start org=${orgId}${options.profile ? ` profile=${options.profile}` : " (legacy only)"}`,
+	);
 
 	// ── Companies (multi-company) ─────────────────────────────────────
+	log.start("legacy companies", `${data.company.companies.length} companies`);
 	const existingCompanies = new Map(
 		services.companies
 			.listCompanies(orgId, {}, { page: 1, pageSize: 200 })
@@ -447,7 +527,10 @@ async function seedIntoOrg(
 		tally(summary, "created", "companies");
 	}
 
+	log.done("legacy companies");
+
 	// ── Catalog products + variants (Postgres catalog tables) ────────
+	log.start("legacy catalog", `${data.products.length} products`);
 	const existingProducts = new Map<string, string>(); // sku -> product id
 	for (let page = 1; ; page += 1) {
 		const result = await services.catalog.list(
@@ -460,6 +543,13 @@ async function seedIntoOrg(
 		}
 		if (page >= result.totalPages || result.items.length === 0) break;
 	}
+	const legacyVariantSkus = await prefetchVariantSkus(
+		services,
+		orgId,
+		data.products
+			.map((seedProduct) => existingProducts.get(seedProduct.id.toUpperCase()))
+			.filter((id): id is string => id !== undefined),
+	);
 	for (const seedProduct of data.products) {
 		const productSku = seedProduct.id.toUpperCase();
 		let productId = existingProducts.get(productSku);
@@ -487,11 +577,9 @@ async function seedIntoOrg(
 		} else {
 			tally(summary, "skipped", "products");
 		}
-		const existingVariantSkus = new Set(
-			(await services.catalog.listVariants(orgId, productId)).map(
-				(variant) => variant.sku,
-			),
-		);
+		// Newly created products have no variants yet: no lookup needed.
+		const existingVariantSkus =
+			legacyVariantSkus.get(productId) ?? new Set<string>();
 		for (const variant of seedProduct.variants) {
 			if (existingVariantSkus.has(variant.sku.toUpperCase())) {
 				tally(summary, "skipped", "variants");
@@ -510,7 +598,16 @@ async function seedIntoOrg(
 		}
 	}
 
+	log.done(
+		"legacy catalog",
+		`created=${summary.created.products ?? 0} products/${summary.created.variants ?? 0} variants`,
+	);
+
 	// ── Warehouses + opening balances (movement ledger) ──────────────
+	log.start(
+		"legacy inventory",
+		`${data.inventory.warehouses.length} warehouses, ${data.inventory.balances.length} balances`,
+	);
 	const warehouseIdBySeedId = new Map<string, string>();
 	const existingWarehouses = new Map(
 		services.inventory
@@ -533,21 +630,23 @@ async function seedIntoOrg(
 		warehouseIdBySeedId.set(seedWarehouse.id, created.id);
 		tally(summary, "created", "warehouses");
 	}
+	// Seed receipts are the idempotency markers (stable references in
+	// the movement ledger): load them once instead of one filtered
+	// listMovements scan per balance.
+	const legacyMovementRefs = new Set<string>();
+	for (const movement of paginateAll((page) =>
+		services.inventory.listMovements(orgId, {}, { page, pageSize: 200 }),
+	)) {
+		if (movement.referenceId) legacyMovementRefs.add(movement.referenceId);
+	}
 	for (const balance of data.inventory.balances) {
 		const warehouseId = warehouseIdBySeedId.get(balance.warehouseId);
 		if (!warehouseId || balance.onHand <= 0) {
 			tally(summary, "skipped", "balances");
 			continue;
 		}
-		// The seed receipt itself is the idempotency marker: it is
-		// recorded in the movement ledger under a stable reference.
 		const referenceId = `seed:opening:${balance.warehouseId}:${balance.sku}`;
-		const already = services.inventory.listMovements(
-			orgId,
-			{ referenceId },
-			{ page: 1, pageSize: 1 },
-		);
-		if (already.total > 0) {
+		if (legacyMovementRefs.has(referenceId)) {
 			tally(summary, "skipped", "balances");
 			continue;
 		}
@@ -560,10 +659,14 @@ async function seedIntoOrg(
 			reason: "MER demo seed opening balance",
 			actorId: SEED_ACTOR,
 		});
+		legacyMovementRefs.add(referenceId);
 		tally(summary, "created", "balances");
 	}
 
+	log.done("legacy inventory");
+
 	// ── CRM customers (deduped by phone in the service) ──────────────
+	log.start("legacy customers", `${data.customers.length} customers`);
 	const customerIdBySeedId = new Map<string, string>();
 	for (const seedCustomer of data.customers) {
 		const customer = services.crm.createCustomer(orgId, {
@@ -583,7 +686,10 @@ async function seedIntoOrg(
 		);
 	}
 
+	log.done("legacy customers");
+
 	// ── HRM departments / positions / employees ──────────────────────
+	log.start("legacy hrm", `${data.employees.employees.length} employees`);
 	const departmentIdBySeedId = new Map<string, string>();
 	const existingDepartments = new Map(
 		services.hrm
@@ -656,7 +762,10 @@ async function seedIntoOrg(
 		tally(summary, "created", "employees");
 	}
 
+	log.done("legacy hrm");
+
 	// ── Orders ────────────────────────────────────────────────────────
+	log.start("legacy orders", `${data.orders.length} orders`);
 	const firstWarehouseId = warehouseIdBySeedId.get(
 		data.inventory.warehouses[0]?.id ?? "",
 	);
@@ -771,10 +880,14 @@ async function seedIntoOrg(
 		);
 	}
 
+	log.done("legacy orders");
+
 	// ── Rich generated dataset (taxonomy + transactions + finance) ──
 	if (options.profile) {
-		await seedRichDataset(services, summary, orgId, options);
+		await seedRichDataset(services, summary, orgId, options, log);
 	}
+
+	log.start("reporting definitions");
 
 	// ── Reporting + BI definitions (dashboard real-data feed) ────────
 	// Metric/KPI VALUES are computed live from the POS, inventory and
@@ -844,6 +957,8 @@ async function seedIntoOrg(
 	}
 	// Evaluate once so open alert instances reflect seeded stock.
 	services.reporting.evaluateAlerts(orgId, { actorId: SEED_ACTOR });
+	log.done("reporting definitions");
+	log.line("seed done");
 
 	return summary;
 }
@@ -955,10 +1070,16 @@ async function seedRichDataset(
 	summary: SeedSummary,
 	orgId: string,
 	options: SeedDemoOptions,
+	log: SeedLogger,
 ): Promise<void> {
 	const profile = options.profile ?? "small";
 	const anchorMs = options.anchorMs ?? Date.now();
+	log.start("rich generate", `profile=${profile}`);
 	const dataset = generateSeedDataset(profile, anchorMs);
+	log.done(
+		"rich generate",
+		`${dataset.products.length} products, ${dataset.customers.length} customers, ${dataset.orders.length} orders, ${dataset.stockPlan.length} stock entries`,
+	);
 	summary.profile = profile;
 	summary.anchorMs = dataset.anchorMs;
 	summary.aggregates = computeSeedAggregates(dataset.orders);
@@ -983,6 +1104,10 @@ async function seedRichDataset(
 	);
 
 	// ── Companies & warehouses ────────────────────────────────────────
+	log.start(
+		"rich companies/warehouses",
+		`${dataset.companies.length} companies, ${dataset.warehouses.length} warehouses`,
+	);
 	const companyIdByCode = new Map<string, string>();
 	const existingCompanies = new Map(
 		paginateAll((page) =>
@@ -1032,7 +1157,10 @@ async function seedRichDataset(
 	const centralWarehouseId = warehouseIdByCode.get(centralWarehouse.code);
 	if (!centralWarehouseId) throw new Error("rich seed: central warehouse missing");
 
+	log.done("rich companies/warehouses");
+
 	// ── Zones & bins (advanced warehouse) ─────────────────────────────
+	log.start("rich zones/bins", `${dataset.zones.length} zones`);
 	const binIdByKey = new Map<string, string>(); // warehouseCode|zone|binCode
 	if (services.advancedWarehouse) {
 		const aw = services.advancedWarehouse;
@@ -1081,7 +1209,13 @@ async function seedRichDataset(
 		tallyState(summary, "unavailableServices", "advancedWarehouse");
 	}
 
+	log.done("rich zones/bins");
+
 	// ── Category tree & tags (product-seo) ────────────────────────────
+	log.start(
+		"rich taxonomy",
+		`${dataset.categories.length} categories, ${dataset.tags.length} tags`,
+	);
 	const seoCategoryIdBySlug = new Map<string, string>();
 	const seoTagIdBySlug = new Map<string, string>();
 	if (services.seo) {
@@ -1134,7 +1268,13 @@ async function seedRichDataset(
 		tallyState(summary, "unavailableServices", "seo");
 	}
 
+	log.done("rich taxonomy");
+
 	// ── Catalog products & variants ───────────────────────────────────
+	log.start(
+		"rich catalog",
+		`${dataset.products.length} products, ${dataset.products.reduce((sum, product) => sum + product.variants.length, 0)} variants`,
+	);
 	const existingProductIdBySku = new Map<string, string>();
 	for (let page = 1; ; page += 1) {
 		const result = await services.catalog.list(
@@ -1147,6 +1287,13 @@ async function seedRichDataset(
 		}
 		if (page >= result.totalPages || result.items.length === 0) break;
 	}
+	const richVariantSkus = await prefetchVariantSkus(
+		services,
+		orgId,
+		dataset.products
+			.map((product) => existingProductIdBySku.get(product.sku))
+			.filter((id): id is string => id !== undefined),
+	);
 	const productIdBySku = new Map<string, string>();
 	for (const product of dataset.products) {
 		let productId = existingProductIdBySku.get(product.sku);
@@ -1170,11 +1317,9 @@ async function seedRichDataset(
 			tally(summary, "skipped", "richProducts");
 		}
 		productIdBySku.set(product.sku, productId);
-		const existingVariantSkus = new Set(
-			(await services.catalog.listVariants(orgId, productId)).map(
-				(variant) => variant.sku,
-			),
-		);
+		// Newly created products have no variants yet: no lookup needed.
+		const existingVariantSkus =
+			richVariantSkus.get(productId) ?? new Set<string>();
 		for (const variant of product.variants) {
 			if (existingVariantSkus.has(variant.sku)) {
 				tally(summary, "skipped", "richVariants");
@@ -1202,6 +1347,11 @@ async function seedRichDataset(
 			tally(summary, "created", "richVariants");
 		}
 	}
+	log.done(
+		"rich catalog",
+		`created=${summary.created.richProducts ?? 0} products/${summary.created.richVariants ?? 0} variants, skipped=${summary.skipped.richProducts ?? 0}/${summary.skipped.richVariants ?? 0}`,
+	);
+	log.start("rich published/bin assignments");
 	// Published storefront projection (SEO) for every rich product.
 	if (services.seo) {
 		const publishedIds = new Set(
@@ -1275,7 +1425,10 @@ async function seedRichDataset(
 		}
 	}
 
+	log.done("rich published/bin assignments");
+
 	// ── Segments & customers ──────────────────────────────────────────
+	log.start("rich customers", `${dataset.customers.length} customers`);
 	const segmentIdByName = new Map(
 		services.crm.listSegments(orgId).map((segment) => [segment.name, segment.id]),
 	);
@@ -1288,8 +1441,33 @@ async function seedRichDataset(
 		segmentIdByName.set(segment.name, created.id);
 		tally(summary, "created", "richSegments");
 	}
+	// Preload existing customers by phone (the service dedupes on
+	// normalised phone): re-runs then skip createCustomer entirely
+	// instead of paying its full-list scan per customer.
+	const existingCustomerByPhone = new Map<
+		string,
+		{ id: string; segmentIds: string[] }
+	>();
+	for (const existing of paginateAll((page) =>
+		services.crm.listCustomers(orgId, {}, { page, pageSize: 200 }),
+	)) {
+		if (existing.phone && existing.status === "active" && !existing.isWalkIn) {
+			existingCustomerByPhone.set(existing.phone, existing);
+		}
+	}
 	const customerIdByKey = new Map<string, string>();
 	for (const customer of dataset.customers) {
+		const preloaded = existingCustomerByPhone.get(customer.phone);
+		if (preloaded) {
+			customerIdByKey.set(customer.key, preloaded.id);
+			tally(summary, "skipped", "richCustomers");
+			const segmentId = segmentIdByName.get(customer.segment);
+			if (segmentId && !preloaded.segmentIds.includes(segmentId)) {
+				services.crm.assignSegment(orgId, preloaded.id, segmentId);
+				preloaded.segmentIds.push(segmentId);
+			}
+			continue;
+		}
 		const created = services.crm.createCustomer(orgId, {
 			type: customer.type,
 			name: customer.name,
@@ -1302,6 +1480,7 @@ async function seedRichDataset(
 				: undefined,
 		});
 		customerIdByKey.set(customer.key, created.id);
+		existingCustomerByPhone.set(customer.phone, created);
 		tally(
 			summary,
 			created.duplicated ? "skipped" : "created",
@@ -1313,7 +1492,13 @@ async function seedRichDataset(
 		}
 	}
 
+	log.done(
+		"rich customers",
+		`created=${summary.created.richCustomers ?? 0}, skipped=${summary.skipped.richCustomers ?? 0}`,
+	);
+
 	// ── Finance helpers (documents, payments, journals) ───────────────
+	log.start("rich finance preload");
 	const financeDocBySource = new Map<string, { id: string; paidAmount: number; total: number; status: string; counterpartyId: string }>();
 	if (services.finance) {
 		for (const doc of paginateAll((page) =>
@@ -1386,7 +1571,16 @@ async function seedRichDataset(
 		tally(summary, "created", "richJournals");
 	};
 
+	log.done("rich finance preload");
+
 	// ── Suppliers & purchase orders ───────────────────────────────────
+	log.start(
+		"rich purchasing",
+		`${dataset.suppliers.length} suppliers, ${dataset.purchaseOrders.length} purchase orders`,
+	);
+	const supplierByCode = new Map(
+		dataset.suppliers.map((supplier) => [supplier.code, supplier]),
+	);
 	const supplierIdByCode = new Map<string, string>();
 	const poSourcedStockKeys = new Set<string>();
 	if (services.purchasing) {
@@ -1427,6 +1621,17 @@ async function seedRichDataset(
 				.filter((po) => po.note?.startsWith("seed-rich-po-"))
 				.map((po) => [po.note as string, po]),
 		);
+		// All receipts grouped once, instead of one filtered
+		// listReceipts scan per purchase order; receipts created
+		// below are appended to the same map.
+		const receiptsByPoId = new Map<string, { id: string; subtotal: number; vatAmount: number; total: number }[]>();
+		for (const receipt of paginateAll((page) =>
+			purchasing.listReceipts(orgId, {}, { page, pageSize: 200 }),
+		)) {
+			const group = receiptsByPoId.get(receipt.purchaseOrderId) ?? [];
+			group.push(receipt);
+			receiptsByPoId.set(receipt.purchaseOrderId, group);
+		}
 		for (const po of dataset.purchaseOrders) {
 			const supplierId = supplierIdByCode.get(po.supplierCode);
 			const warehouseId = warehouseIdByCode.get(po.warehouseCode);
@@ -1490,12 +1695,16 @@ async function seedRichDataset(
 						([sku, quantity]) => ({ sku, quantity }),
 					);
 					if (receiveLines.length > 0) {
-						record = purchasing.receiveGoods(
+						const received = purchasing.receiveGoods(
 							orgId,
 							record.id,
 							{ lines: receiveLines },
 							{ actorId: SEED_ACTOR },
-						).order;
+						);
+						record = received.order;
+						const group = receiptsByPoId.get(record.id) ?? [];
+						group.push(received.receipt);
+						receiptsByPoId.set(record.id, group);
 						tally(summary, "created", "richGoodsReceipts");
 					}
 				}
@@ -1510,16 +1719,8 @@ async function seedRichDataset(
 			// not registered by the composition root, so seed explicitly
 			// through the finance service; both are source-idempotent).
 			if (services.finance) {
-				const supplier = dataset.suppliers.find(
-					(s) => s.code === po.supplierCode,
-				);
-				const receipts = paginateAll((page) =>
-					purchasing.listReceipts(
-						orgId,
-						{ purchaseOrderId: record.id },
-						{ page, pageSize: 200 },
-					),
-				);
+				const supplier = supplierByCode.get(po.supplierCode);
+				const receipts = receiptsByPoId.get(record.id) ?? [];
 				for (const receipt of receipts) {
 					const issueDate =
 						anchor - Math.max(po.dayOffset, po.paymentState === "overdue" ? 75 : 0) * DAY_MS;
@@ -1578,7 +1779,10 @@ async function seedRichDataset(
 		tallyState(summary, "unavailableServices", "purchasing");
 	}
 
+	log.done("rich purchasing");
+
 	// ── Opening stock, lots, thresholds ───────────────────────────────
+	log.start("rich inventory", `${dataset.stockPlan.length} stock entries`);
 	const movementRefs = new Set<string>();
 	for (const movement of paginateAll((page) =>
 		services.inventory.listMovements(orgId, {}, { page, pageSize: 200 }),
@@ -1590,6 +1794,21 @@ async function seedRichDataset(
 			.listLots(orgId)
 			.map((lot) => `${lot.warehouseId}|${lot.sku}|${lot.lotCode}`),
 	);
+	// Thresholds first, while the movement ledger is still small:
+	// setLowStockThreshold returns getBalance(), which folds the whole
+	// ledger, so setting them after 2.8k opening receipts (large)
+	// makes every call scan those receipts too. Same final state.
+	for (const entry of dataset.stockPlan) {
+		if (entry.finalOnHand > 0 || entry.state === "low" || entry.state === "out") {
+			const warehouseId = warehouseIdByCode.get(entry.warehouseCode);
+			if (!warehouseId) continue;
+			services.inventory.setLowStockThreshold(orgId, {
+				warehouseId,
+				sku: entry.sku,
+				threshold: entry.lowStockThreshold,
+			});
+		}
+	}
 	let openingInventoryValue = 0;
 	for (const entry of dataset.stockPlan) {
 		const warehouseId = warehouseIdByCode.get(entry.warehouseCode);
@@ -1651,13 +1870,6 @@ async function seedRichDataset(
 				openingInventoryValue += (poSourced ? lotQty : entry.openingQty) * cost;
 			}
 		}
-		if (entry.finalOnHand > 0 || entry.state === "low" || entry.state === "out") {
-			services.inventory.setLowStockThreshold(orgId, {
-				warehouseId,
-				sku: entry.sku,
-				threshold: entry.lowStockThreshold,
-			});
-		}
 	}
 	// Opening inventory + capital journals (direct-receipt portion only;
 	// PO-sourced stock is journaled by the goods-receipt journal).
@@ -1683,7 +1895,13 @@ async function seedRichDataset(
 		referenceId: `capital-${profile}`,
 	});
 
+	log.done(
+		"rich inventory",
+		`created=${summary.created.richOpeningBalances ?? 0} opening balances/${summary.created.richStockLots ?? 0} lots, skipped=${summary.skipped.richOpeningBalances ?? 0}/${summary.skipped.richStockLots ?? 0}`,
+	);
+
 	// ── Promotions, vouchers, flash sales ─────────────────────────────
+	log.start("rich promotions/channels/b2b setup");
 	const campaignIdByKey = new Map<string, string>();
 	if (services.marketing) {
 		const marketing = services.marketing;
@@ -1933,7 +2151,13 @@ async function seedRichDataset(
 		tallyState(summary, "unavailableServices", "b2b");
 	}
 
+	log.done("rich promotions/channels/b2b setup");
+
 	// ── Orders ────────────────────────────────────────────────────────
+	log.start("rich orders", `${dataset.orders.length} orders`);
+	const customerByKey = new Map(
+		dataset.customers.map((customer) => [customer.key, customer]),
+	);
 	// POS shift (one open seed shift; checkout dedupes by clientOrderId).
 	let seedShiftId: string | undefined;
 	const ensureShift = (): string => {
@@ -2074,7 +2298,9 @@ function stampSeedOrderEconomics(
 }
 
 let ordersSinceCheckpoint = 0;
+	let ordersProcessed = 0;
 	for (const order of dataset.orders) {
+		ordersProcessed += 1;
 		const customerId = customerIdByKey.get(order.customerKey);
 		const warehouseId = warehouseIdByCode.get(order.warehouseCode);
 		if (!customerId || !warehouseId) continue;
@@ -2194,9 +2420,7 @@ let ordersSinceCheckpoint = 0;
 							eventId: order.key,
 							kind: "message",
 							externalCustomerId: order.customerKey,
-							customerName: dataset.customers.find(
-								(c) => c.key === order.customerKey,
-							)?.name,
+							customerName: customerByKey.get(order.customerKey)?.name,
 							text: "Shop ơi, mình muốn đặt hàng này, tư vấn giúp mình nhé.",
 							occurredAt: order.businessDateMs,
 						},
@@ -2218,9 +2442,7 @@ let ordersSinceCheckpoint = 0;
 							phone:
 								order.status === "cancelled"
 									? undefined
-									: dataset.customers.find(
-											(c) => c.key === order.customerKey,
-										)?.phone,
+									: customerByKey.get(order.customerKey)?.phone,
 							sourceMessageId: order.key,
 						},
 					);
@@ -2359,12 +2581,25 @@ let ordersSinceCheckpoint = 0;
 				}
 			}
 		}
+		if (ordersProcessed % 250 === 0) {
+			log.progress("rich orders", ordersProcessed, dataset.orders.length);
+		}
+		// Checkpoint flush every 500 orders: an interrupted large run
+		// keeps everything up to the last checkpoint, and re-running
+		// completes idempotently (natural-key existence checks).
 		ordersSinceCheckpoint += 1;
 		if (options.onCheckpoint && ordersSinceCheckpoint >= 500) {
 			ordersSinceCheckpoint = 0;
 			await options.onCheckpoint();
+			log.line(
+				`rich orders: checkpoint flushed at ${ordersProcessed}/${dataset.orders.length}`,
+			);
 		}
 	}
+	log.done(
+		"rich orders",
+		`pos=${summary.created.richPosOrders ?? 0}+${summary.skipped.richPosOrders ?? 0} skipped, omnichannel=${summary.created.richOmnichannelOrders ?? 0}+${summary.skipped.richOmnichannelOrders ?? 0} skipped, b2b=${summary.created.richB2bOrders ?? 0}+${summary.skipped.richB2bOrders ?? 0} skipped, social=${summary.created.richSocialOrders ?? 0}+${summary.skipped.richSocialOrders ?? 0} skipped`,
+	);
 	if (marketplaceFeeRows.length > 0) {
 		const result = services.omnichannel.importChannelFeeStatement(orgId, {
 			channelId: marketplaceChannelId,
@@ -2384,6 +2619,7 @@ let ordersSinceCheckpoint = 0;
 	}
 
 	// ── Reserve / damage adjustments (final inventory states) ─────────
+	log.start("rich adjustments/preorders");
 	for (const entry of dataset.stockPlan) {
 		const warehouseId = warehouseIdByCode.get(entry.warehouseCode);
 		if (!warehouseId) continue;
@@ -2426,8 +2662,10 @@ let ordersSinceCheckpoint = 0;
 	}
 
 	processDeferredPreOrders();
+	log.done("rich adjustments/preorders");
 
 	// ── Receivables for credit/COD orders ─────────────────────────────
+	log.start("rich receivables/journals");
 	if (services.finance) {
 		for (const order of dataset.orders) {
 			if (
@@ -2622,7 +2860,13 @@ let ordersSinceCheckpoint = 0;
 		tallyState(summary, "unavailableServices", "accounting");
 	}
 
+	log.done(
+		"rich receivables/journals",
+		`journals created=${summary.created.richJournals ?? 0}, skipped=${summary.skipped.richJournals ?? 0}`,
+	);
+
 	// ── Extended modules hook (workstream 2) ──────────────────────────
+	log.start("rich extended modules");
 	summary.extended = await seedExtendedModulesIfAvailable(services, {
 		orgId,
 		profile,
@@ -2633,6 +2877,7 @@ let ordersSinceCheckpoint = 0;
 		warehouseIdByCode,
 		companyIdByCode,
 	});
+	log.done("rich extended modules");
 }
 
 async function loadSeedData(): Promise<SeedData> {

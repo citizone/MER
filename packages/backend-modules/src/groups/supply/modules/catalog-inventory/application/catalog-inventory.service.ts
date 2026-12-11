@@ -138,10 +138,104 @@ function normalizeSku(value: unknown): string {
  * here, so availability rules live in exactly one place.
  */
 export class CatalogInventoryService {
+    /**
+     * Running balances folded from the append-only ledger, per tenant.
+     * The ledger only ever grows by appends, so a cache entry stays
+     * valid while the movements it folded are still the ledger's
+     * prefix — verified by identity of the first and last folded
+     * movement, which also catches snapshot hydration replacing the
+     * ledger wholesale (new movement objects) and direct appends
+     * through the store (folded in as the new tail). Only the tail
+     * appended since the last fold is scanned, making getBalance
+     * O(1) amortized instead of O(ledger) per stock check. The cache
+     * lives on the service, never in the store, so the persisted
+     * snapshot shape is unchanged; thresholds are read fresh on every
+     * balance, never cached.
+     */
+    private readonly balanceCache = new Map<
+        string,
+        {
+            folded: number;
+            first?: StockMovement;
+            last?: StockMovement;
+            balances: Map<
+                string,
+                {
+                    warehouseId: string;
+                    sku: string;
+                    onHand: number;
+                    reserved: number;
+                }
+            >;
+        }
+    >();
+
     constructor(
         private readonly store: InventoryStore,
         private readonly deps: InventoryServiceDeps = {},
     ) {}
+
+    /** Balances for every warehouse/SKU key, folded in one pass. */
+    private foldedBalances(tenantId: string) {
+        const movements =
+            this.store.movementLedger?.(tenantId) ??
+            this.store.listMovements(tenantId);
+        const key = tenantId.trim().toLowerCase();
+        let cache = this.balanceCache.get(key);
+        if (
+            !cache ||
+            cache.folded > movements.length ||
+            (cache.folded > 0 &&
+                (movements[0] !== cache.first ||
+                    movements[cache.folded - 1] !== cache.last))
+        ) {
+            cache = { folded: 0, balances: new Map() };
+            this.balanceCache.set(key, cache);
+        }
+        for (let index = cache.folded; index < movements.length; index++) {
+            const movement = movements[index]!;
+            const balanceKey = `${movement.warehouseId}:${movement.sku}`;
+            let balance = cache.balances.get(balanceKey);
+            if (!balance) {
+                balance = {
+                    warehouseId: movement.warehouseId,
+                    sku: movement.sku,
+                    onHand: 0,
+                    reserved: 0,
+                };
+                cache.balances.set(balanceKey, balance);
+            }
+            balance.onHand += movement.quantityDelta;
+            balance.reserved += movement.reservedDelta;
+        }
+        cache.folded = movements.length;
+        cache.first = movements[0];
+        cache.last = movements[movements.length - 1];
+        return cache.balances;
+    }
+
+    private toBalance(
+        tenantId: string,
+        warehouseId: string,
+        sku: string,
+        folded?: { onHand: number; reserved: number },
+    ): StockBalance {
+        const onHand = folded?.onHand ?? 0;
+        const reserved = folded?.reserved ?? 0;
+        return {
+            tenantId: tenantId.trim().toLowerCase(),
+            warehouseId,
+            sku,
+            onHand,
+            reserved,
+            available: onHand - reserved,
+            lowStockThreshold: this.store.getThreshold(
+                tenantId,
+                warehouseId,
+                sku,
+            ),
+        };
+    }
 
     // ── Warehouses ──────────────────────────────────────────────────────
 
@@ -292,30 +386,10 @@ export class CatalogInventoryService {
         sku: string,
     ): StockBalance {
         const normalizedSku = normalizeSku(sku);
-        let onHand = 0;
-        let reserved = 0;
-        for (const movement of this.store.listMovements(tenantId)) {
-            if (
-                movement.warehouseId !== warehouseId ||
-                movement.sku !== normalizedSku
-            )
-                continue;
-            onHand += movement.quantityDelta;
-            reserved += movement.reservedDelta;
-        }
-        return {
-            tenantId: tenantId.trim().toLowerCase(),
-            warehouseId,
-            sku: normalizedSku,
-            onHand,
-            reserved,
-            available: onHand - reserved,
-            lowStockThreshold: this.store.getThreshold(
-                tenantId,
-                warehouseId,
-                normalizedSku,
-            ),
-        };
+        const folded = this.foldedBalances(tenantId).get(
+            `${warehouseId}:${normalizedSku}`,
+        );
+        return this.toBalance(tenantId, warehouseId, normalizedSku, folded);
     }
 
     /**
@@ -411,30 +485,39 @@ export class CatalogInventoryService {
         pageInput?: { page?: unknown; pageSize?: unknown },
     ): PaginatedResult<StockBalance> {
         const query = parsePageQuery(pageInput ?? {});
-        const keys = new Map<string, { warehouseId: string; sku: string }>();
-        for (const movement of this.store.listMovements(tenantId)) {
+        // One fold for every key (see foldedBalances) instead of a
+        // full ledger scan per balance. Insertion order matches
+        // first-movement order, so the stable SKU sort below yields
+        // exactly the previous ordering.
+        const balances: StockBalance[] = [];
+        let normalizedSku: string | undefined;
+        for (const folded of this.foldedBalances(tenantId).values()) {
             if (
                 filter.warehouseId !== undefined &&
-                movement.warehouseId !== filter.warehouseId
+                folded.warehouseId !== filter.warehouseId
             )
                 continue;
-            if (
-                filter.sku !== undefined &&
-                movement.sku !== normalizeSku(filter.sku)
-            )
-                continue;
+            if (filter.sku !== undefined) {
+                // Normalized lazily, as before: an invalid SKU filter
+                // only throws once a balance passes the warehouse
+                // filter.
+                normalizedSku ??= normalizeSku(filter.sku);
+                if (folded.sku !== normalizedSku) continue;
+            }
             // Free-text search over SKU/warehouse; the exact `sku`
             // filter above keeps its exact normalized-SKU rule.
-            if (!matchesSearch(filter.search, movement.sku, movement.warehouseId))
+            if (!matchesSearch(filter.search, folded.sku, folded.warehouseId))
                 continue;
-            keys.set(`${movement.warehouseId}:${movement.sku}`, {
-                warehouseId: movement.warehouseId,
-                sku: movement.sku,
-            });
+            balances.push(
+                this.toBalance(
+                    tenantId,
+                    folded.warehouseId,
+                    folded.sku,
+                    folded,
+                ),
+            );
         }
-        const balances = [...keys.values()]
-            .map((key) => this.getBalance(tenantId, key.warehouseId, key.sku))
-            .sort((a, b) => (a.sku < b.sku ? -1 : a.sku > b.sku ? 1 : 0));
+        balances.sort((a, b) => (a.sku < b.sku ? -1 : a.sku > b.sku ? 1 : 0));
         const start = (query.page - 1) * query.pageSize;
         return paginate(
             balances.slice(start, start + query.pageSize),
@@ -454,34 +537,28 @@ export class CatalogInventoryService {
         tenantId: string,
         filter: { warehouseId?: string } = {},
     ): Promise<ConditionStockReport> {
-        const keys = new Map<string, { warehouseId: string; sku: string }>();
-        for (const movement of this.store.listMovements(tenantId)) {
-            if (
-                filter.warehouseId !== undefined &&
-                movement.warehouseId !== filter.warehouseId
-            )
-                continue;
-            keys.set(`${movement.warehouseId}:${movement.sku}`, {
-                warehouseId: movement.warehouseId,
-                sku: movement.sku,
-            });
-        }
         const rows: ConditionStockRow[] = [];
         const totals: ConditionStockReport["totals"] = {
             new: { onHand: 0, reserved: 0, available: 0 },
             used: { onHand: 0, reserved: 0, available: 0 },
         };
-        for (const key of [...keys.values()].sort((a, b) =>
-            a.sku < b.sku ? -1 : a.sku > b.sku ? 1 : 0,
-        )) {
-            const balance = this.getBalance(
+        const folded = [...this.foldedBalances(tenantId).values()]
+            .filter(
+                (balance) =>
+                    filter.warehouseId === undefined ||
+                    balance.warehouseId === filter.warehouseId,
+            )
+            .sort((a, b) => (a.sku < b.sku ? -1 : a.sku > b.sku ? 1 : 0));
+        for (const entry of folded) {
+            const balance = this.toBalance(
                 tenantId,
-                key.warehouseId,
-                key.sku,
+                entry.warehouseId,
+                entry.sku,
+                entry,
             );
             const { condition, grading } = await this.resolveCondition(
                 tenantId,
-                key.sku,
+                entry.sku,
             );
             rows.push({ ...balance, condition, grading });
             totals[condition].onHand += balance.onHand;

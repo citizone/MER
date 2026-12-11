@@ -1640,6 +1640,31 @@ export class ManageProducts {
 				)
 			}
 		}
+		if (this.products.findBarcodeOwners) {
+			const owners = await this.products.findBarcodeOwners(
+				tenantId,
+				code,
+			)
+			for (const owner of owners) {
+				if (
+					owner.productId !== undefined &&
+					owner.productId === self.productId
+				)
+					continue
+				if (
+					owner.variantId !== undefined &&
+					owner.variantId === self.variantId
+				)
+					continue
+				throw new ApiError(
+					"BARCODE_TAKEN",
+					`Barcode ${code} already belongs to SKU ${owner.sku}`,
+					409,
+					{ barcode: code, sku: owner.sku },
+				)
+			}
+			return
+		}
 		let page = 1
 		for (;;) {
 			const result = await this.products.list(

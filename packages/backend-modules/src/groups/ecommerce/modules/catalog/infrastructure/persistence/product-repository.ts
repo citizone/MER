@@ -377,5 +377,67 @@ export function productRepository(
 			if (!rows[0]) throw new Error(`Variant not found: ${record.id}`)
 			return toVariant(rows[0])
 		},
+
+		/**
+		 * Barcode owners via the per-tenant barcode unique indexes
+		 * (migration 006): two indexed lookups instead of paging the
+		 * whole catalog and querying variants per product. Owners are
+		 * ordered as the old full scan met them — products
+		 * newest-first (created_at DESC, id DESC), each product
+		 * before its variants newest-first — so the SKU named in a
+		 * BARCODE_TAKEN error is unchanged.
+		 */
+		async findBarcodeOwners(tenantId, barcode) {
+			const productRows = await db.query<
+				{ id: string; sku: string; created_at: string | Date | null }[]
+			>(
+				`SELECT id, sku, created_at FROM catalog_products WHERE tenant_id = $1 AND barcode = $2`,
+				[tenantId, barcode],
+			)
+			const variantRows = await db.query<
+				{
+					id: string
+					sku: string
+					product_id: string
+					created_at: string | Date | null
+					product_created_at: string | Date | null
+				}[]
+			>(
+				`SELECT v.id, v.sku, v.product_id, v.created_at, p.created_at AS product_created_at FROM catalog_product_variants v JOIN catalog_products p ON p.id = v.product_id AND p.tenant_id = v.tenant_id WHERE v.tenant_id = $1 AND v.barcode = $2`,
+				[tenantId, barcode],
+			)
+			const at = (value: string | Date | null) =>
+				value ? new Date(value).getTime() : 0
+			const owners = [
+				...productRows.map((row) => ({
+					sku: row.sku,
+					productId: row.id,
+					productAt: at(row.created_at),
+					rank: 0,
+					at: at(row.created_at),
+					id: row.id,
+				})),
+				...variantRows.map((row) => ({
+					sku: row.sku,
+					variantId: row.id,
+					productAt: at(row.product_created_at),
+					rank: 1,
+					at: at(row.created_at),
+					id: row.id,
+				})),
+			]
+			owners.sort(
+				(a, b) =>
+					b.productAt - a.productAt ||
+					a.rank - b.rank ||
+					b.at - a.at ||
+					(a.id < b.id ? 1 : a.id > b.id ? -1 : 0),
+			)
+			return owners.map((owner) =>
+				"productId" in owner
+					? { sku: owner.sku, productId: owner.productId }
+					: { sku: owner.sku, variantId: owner.variantId },
+			)
+		},
 	}
 }

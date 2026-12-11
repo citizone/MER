@@ -339,7 +339,7 @@ const SEED_DATA: SeedData = {
 
 test("seeder: seeds demo org through domain services and is idempotent on re-run", async () => {
 	const services = makeSeedServices();
-	const first = await seedDemoData(services, SEED_DATA);
+	const first = await seedDemoData(services, SEED_DATA, { log: false });
 	assert.equal(first.created.org, 1);
 	assert.equal(first.created.companies, 2);
 	assert.equal(first.created.products, 1);
@@ -371,7 +371,7 @@ test("seeder: seeds demo org through domain services and is idempotent on re-run
 		"IPHONE17-256G-DEN",
 	);
 
-	const second = await seedDemoData(services, SEED_DATA);
+	const second = await seedDemoData(services, SEED_DATA, { log: false });
 	assert.equal(second.orgId, orgId);
 	assert.deepEqual(second.created, {});
 	assert.equal(services.pos.listOrders(orgId).total, 1);
@@ -408,7 +408,7 @@ test("seeder: tops up seed stock instead of aborting when opening stock was alre
 			],
 		},
 	};
-	const summary = await seedDemoData(services, depleted);
+	const summary = await seedDemoData(services, depleted, { log: false });
 	assert.equal(summary.created.posOrders, 1);
 	assert.equal(summary.created.omnichannelOrders, 1);
 	assert.ok((summary.created.stockTopUps ?? 0) >= 1);
@@ -421,7 +421,7 @@ test("seeder: tops up seed stock instead of aborting when opening stock was alre
 	);
 	assert.ok(balance.available >= 0);
 	// Re-run stays idempotent: orders dedupe, no further top-ups.
-	const second = await seedDemoData(services, depleted);
+	const second = await seedDemoData(services, depleted, { log: false });
 	assert.equal(second.created.stockTopUps, undefined);
 	assert.equal(second.created.posOrders, undefined);
 });

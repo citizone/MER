@@ -89,37 +89,40 @@ function encode(
 	seen.add(obj);
 	try {
 		if (obj instanceof Map) {
-			const entries: unknown[] = [];
+			const entries: unknown[] = new Array(obj.size);
+			let i = 0;
 			for (const [k, v] of obj.entries()) {
 				const ek = encode(k, seen, depth + 1);
 				const ev = encode(v, seen, depth + 1);
 				if (ek === SKIP || ev === SKIP) return SKIP;
-				entries.push([ek, ev]);
+				entries[i++] = [ek, ev];
 			}
 			return { [TAG]: "map", entries };
 		}
 		if (obj instanceof Set) {
-			const values: unknown[] = [];
+			const values: unknown[] = new Array(obj.size);
+			let i = 0;
 			for (const v of obj.values()) {
 				const ev = encode(v, seen, depth + 1);
 				if (ev === SKIP) return SKIP;
-				values.push(ev);
+				values[i++] = ev;
 			}
 			return { [TAG]: "set", values };
 		}
 		if (Array.isArray(obj)) {
-			const items: unknown[] = [];
-			for (const item of obj) {
-				const ei = encode(item, seen, depth + 1);
+			const items: unknown[] = new Array(obj.length);
+			for (let i = 0; i < obj.length; i++) {
+				const ei = encode(obj[i], seen, depth + 1);
 				if (ei === SKIP) return SKIP;
-				items.push(ei);
+				items[i] = ei;
 			}
 			return items;
 		}
 		if (isPlainObject(obj)) {
 			const props: Record<string, unknown> = {};
-			for (const [k, v] of Object.entries(obj)) {
-				const ev = encode(v, seen, depth + 1);
+			const record = obj as Record<string, unknown>;
+			for (const k of Object.keys(record)) {
+				const ev = encode(record[k], seen, depth + 1);
 				if (ev === SKIP) return SKIP;
 				props[k] = ev;
 			}
@@ -205,8 +208,18 @@ export function restoreStoreState(
 	}
 }
 
-function hashState(state: Record<string, unknown>): string {
-	return createHash("sha256").update(JSON.stringify(state)).digest("hex");
+function hashJson(json: string): string {
+	return createHash("sha256").update(json).digest("hex");
+}
+
+/**
+ * Serialize + stringify + hash in one pass. The JSON text is reused
+ * as the upsert parameter, so a changed store is stringified once
+ * per flush instead of twice (hash, then parameter).
+ */
+function snapshotJson(instance: object): { json: string; hash: string } {
+	const json = JSON.stringify(serializeStoreState(instance));
+	return { json, hash: hashJson(json) };
 }
 
 interface RegisteredStore {
@@ -290,7 +303,7 @@ export async function initializePersistentStores(
 		hydrated += 1;
 	}
 	for (const entry of registry.values()) {
-		entry.lastHash = hashState(serializeStoreState(entry.instance));
+		entry.lastHash = snapshotJson(entry.instance).hash;
 	}
 	activeDb = db;
 	const intervalMs =
@@ -308,29 +321,84 @@ export async function initializePersistentStores(
 	return { registered: registry.size, hydrated };
 }
 
+export interface FlushPersistentStoresOptions {
+	/**
+	 * Max upserts in flight at once (default 8). Stores are
+	 * independent rows, so bounded parallelism turns a checkpoint's
+	 * ~90 sequential round-trips into ~12 waves without flooding
+	 * the connection pool.
+	 */
+	concurrency?: number;
+	/** Called after each store is durably written (seed progress). */
+	onProgress?: (written: number, total: number, name: string) => void;
+}
+
+const UPSERT_SQL = `INSERT INTO mer_store_snapshots (name, state, updated_at)
+	 VALUES ($1, $2::jsonb, now())
+	 ON CONFLICT (name) DO UPDATE
+	 SET state = EXCLUDED.state, updated_at = now()`;
+
 /**
  * Write every store whose serialized hash changed since the last
- * flush. Returns how many stores were written. Safe to call
- * concurrently; overlapping calls share one pass.
+ * flush; unchanged stores are not rewritten. Returns how many
+ * stores were written. Safe to call concurrently; overlapping
+ * calls share one pass.
+ *
+ * Cost note: detecting "changed" still serializes + hashes every
+ * registered store on every flush — stores are plain Maps/objects
+ * mutated in place by services, so there is no sound cheaper dirty
+ * signal (a size-only fingerprint would miss in-place record
+ * updates and lose data). What is optimized: each store is
+ * stringified once (hash and upsert share the text) and changed
+ * stores are upserted with bounded parallelism instead of one
+ * sequential round-trip each.
+ *
+ * Interrupt-safety: each upsert is atomic and a store's hash is
+ * only recorded after its own write succeeds. If a write fails,
+ * the remaining stores are still attempted, then the first error
+ * is thrown; the failed store keeps its old hash so the next
+ * flush (or a seed re-run) retries exactly it. Data checkpointed
+ * by an earlier flush is already durable in Postgres.
  */
-export function flushPersistentStores(db: SnapshotDatabase): Promise<number> {
+export function flushPersistentStores(
+	db: SnapshotDatabase,
+	options: FlushPersistentStoresOptions = {},
+): Promise<number> {
 	if (flushInFlight) return flushInFlight;
 	flushInFlight = (async () => {
-		let written = 0;
+		const dirty: {
+			name: string;
+			entry: RegisteredStore;
+			json: string;
+			hash: string;
+		}[] = [];
 		for (const [name, entry] of registry.entries()) {
-			const state = serializeStoreState(entry.instance);
-			const hash = hashState(state);
-			if (hash === entry.lastHash) continue;
-			await db.query(
-				`INSERT INTO mer_store_snapshots (name, state, updated_at)
-				 VALUES ($1, $2::jsonb, now())
-				 ON CONFLICT (name) DO UPDATE
-				 SET state = EXCLUDED.state, updated_at = now()`,
-				[name, JSON.stringify(state)],
-			);
-			entry.lastHash = hash;
-			written += 1;
+			const { json, hash } = snapshotJson(entry.instance);
+			if (hash !== entry.lastHash)
+				dirty.push({ name, entry, json, hash });
 		}
+		let written = 0;
+		let cursor = 0;
+		const errors: unknown[] = [];
+		const concurrency = Math.max(
+			1,
+			Math.min(options.concurrency ?? 8, dirty.length || 1),
+		);
+		const worker = async (): Promise<void> => {
+			while (cursor < dirty.length) {
+				const item = dirty[cursor++]!;
+				try {
+					await db.query(UPSERT_SQL, [item.name, item.json]);
+					item.entry.lastHash = item.hash;
+					written += 1;
+					options.onProgress?.(written, dirty.length, item.name);
+				} catch (error) {
+					errors.push(error);
+				}
+			}
+		};
+		await Promise.all(Array.from({ length: concurrency }, () => worker()));
+		if (errors.length > 0) throw errors[0];
 		return written;
 	})().finally(() => {
 		flushInFlight = null;

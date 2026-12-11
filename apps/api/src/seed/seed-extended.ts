@@ -61,6 +61,7 @@ import { Up26OperationsService } from "../../../../packages/backend-modules/src/
 import { Up26AuditService } from "../../../../packages/backend-modules/src/groups/system/modules/audit-activity/application/up26-audit.service";
 import { PlatformSeoVisibilityService } from "../../../../packages/backend-modules/src/groups/system/modules/platform-seo/application/platform-seo-visibility.service";
 import { OnboardingProgressService } from "../../../../packages/backend-modules/src/groups/system/modules/user-accounts/application/onboarding-progress.service";
+import { SeedProgress } from "./progress";
 
 /**
  * Extended demo-data seeder: every seedable module outside the core
@@ -363,6 +364,8 @@ class SeedRun {
 	readonly scale: number;
 	readonly rng: () => number;
 	readonly now = Date.now();
+	readonly progress = new SeedProgress({ label: "extended" });
+	private readonly domainSuffix: string;
 	private readonly counts = new Map<string, Record<string, number>>();
 	/** Cross-module references resolved/created by earlier sections. */
 	readonly ref: {
@@ -384,6 +387,10 @@ class SeedRun {
 		this.org = ctx.orgId;
 		this.scale = ctx.profile === "large" ? 3 : 1;
 		this.rng = ctx.rng;
+		this.domainSuffix = ctx.orgId
+			.replace(/[^a-z0-9]/gi, "")
+			.slice(0, 8)
+			.toLowerCase();
 	}
 
 	tally(module: string, key: string, created?: boolean): void {
@@ -426,6 +433,29 @@ class SeedRun {
 				console.error(`[seed-extended] ${module} failed:`, error);
 			}
 		}
+		const bucket = this.counts.get(module) ?? {};
+		this.progress.phase(module, {
+			created: bucket.created ?? 0,
+			skipped: bucket.skipped ?? 0,
+			...(bucket.error ? { error: bucket.error } : {}),
+		});
+	}
+
+	/** Modules that failed their section (for the finish line). */
+	errorCount(): number {
+		let errors = 0;
+		for (const bucket of this.counts.values()) errors += bucket.error ?? 0;
+		return errors;
+	}
+
+	/** Created/skipped tallied for one module (async phases). */
+	moduleCounts(module: string): { created: number; skipped: number; error?: number } {
+		const bucket = this.counts.get(module) ?? {};
+		return {
+			created: bucket.created ?? 0,
+			skipped: bucket.skipped ?? 0,
+			...(bucket.error ? { error: bucket.error } : {}),
+		};
 	}
 
 	reportAll(report: SeedExtendedContext["report"]): void {
@@ -446,8 +476,7 @@ class SeedRun {
 	/** Globally-unique domains/slugs are org-scoped so seeding another
 	 * org in the same database never collides. */
 	domain(label: string): string {
-		const suffix = this.org.replace(/[^a-z0-9]/gi, "").slice(0, 8).toLowerCase();
-		return `${label}-${suffix}.example.vn`;
+		return `${label}-${this.domainSuffix}.example.vn`;
 	}
 
 	dateStr(offsetDays: number): string {
@@ -472,6 +501,20 @@ function find<T>(list: T[], pred: (item: T) => boolean): T | undefined {
 }
 
 /**
+ * First record per key, for existence checks repeated over the same
+ * list in a loop (O(n + k) instead of O(n*k) linear scans). First
+ * occurrence wins, matching list.find semantics.
+ */
+function indexBy<T, K>(list: readonly T[], key: (item: T) => K): Map<K, T> {
+	const index = new Map<K, T>();
+	for (const item of list) {
+		const k = key(item);
+		if (!index.has(k)) index.set(k, item);
+	}
+	return index;
+}
+
+/**
  * Existence-check helper: returns the existing record (created=false)
  * or creates it (created=true). Transitions are applied by callers
  * only while the record is still in an earlier state.
@@ -490,6 +533,7 @@ export async function seedExtendedModules(
 ): Promise<void> {
 	const s = new SeedRun(ctx);
 	const org = s.org;
+	s.progress.start(`profile=${ctx.profile}`);
 	const get = <T>(token: new (...args: never[]) => T): T => app.get(token);
 
 	// ── Core prerequisites (reused, created minimally only if missing) ──
@@ -517,6 +561,7 @@ export async function seedExtendedModules(
 		// Catalog is core-owned; SKU string fallback is enough for the
 		// modules below that only reference SKUs.
 	}
+	s.progress.phase("catalog-lookup");
 	s.section("pos-sales", () => {
 		const pos = get(PosSalesService);
 		const open = pos.listShifts(
@@ -532,7 +577,7 @@ export async function seedExtendedModules(
 	// ── user-accounts: invites in every status + job roles + onboarding ──
 	s.section("user-accounts", () => {
 		const accounts = get(UserAccountsService);
-		const existing = accounts.listAccounts(org);
+		const existingByEmail = indexBy(accounts.listAccounts(org), (a) => a.email);
 		const specs = [
 			{ key: "invited", role: "staff" as const, jobRole: "cashier" as const },
 			{ key: "active", role: "admin" as const, jobRole: "store-manager" as const },
@@ -542,7 +587,7 @@ export async function seedExtendedModules(
 		let activeAccountId: string | undefined;
 		for (const spec of specs) {
 			const email = `seed-ext-${spec.key}@example.vn`;
-			const found = find(existing, (a) => a.email === email);
+			const found = existingByEmail.get(email);
 			const { record, created } = ensure(found, () =>
 				// Invite token is dropped: never printed or stored here.
 				accounts.inviteStaff(org, {
@@ -613,14 +658,15 @@ export async function seedExtendedModules(
 		);
 		s.done("hrm-payroll", "positions", pos.record, pos.created, "active");
 
-		const existingEmployees = items(
-			hrm.listEmployees(org, {}, { page: 1, pageSize: 200 }),
+		const employeeByCode = indexBy(
+			items(hrm.listEmployees(org, {}, { page: 1, pageSize: 200 })),
+			(e) => e.code,
 		);
 		const employeeCount = 4 * s.scale;
 		for (let i = 1; i <= employeeCount; i++) {
 			const code = `SEED-EXT-NV${String(i).padStart(2, "0")}`;
 			const emp = ensure(
-				find(existingEmployees, (e) => e.code === code),
+				employeeByCode.get(code),
 				() =>
 					hrm.createEmployee(org, {
 						code,
@@ -636,7 +682,7 @@ export async function seedExtendedModules(
 		}
 		// One terminated employee for the inactive state.
 		const term = ensure(
-			find(existingEmployees, (e) => e.code === "SEED-EXT-NV-TERM"),
+			employeeByCode.get("SEED-EXT-NV-TERM"),
 			() =>
 				hrm.createEmployee(org, {
 					code: "SEED-EXT-NV-TERM",
@@ -687,13 +733,13 @@ export async function seedExtendedModules(
 		}
 
 		// Attendance: recent days, checked-in-only and completed pairs.
-		const attendance = hrm.listAttendance(org);
+		const attendanceKeys = new Set(
+			hrm.listAttendance(org).map((a) => `${a.employeeId}|${a.date}`),
+		);
 		s.ref.employeeIds.slice(0, 3).forEach((employeeId, idx) => {
 			for (let d = 1; d <= 3; d++) {
 				const date = s.dateStr(-d);
-				const has = attendance.some(
-					(a) => a.employeeId === employeeId && a.date === date,
-				);
+				const has = attendanceKeys.has(`${employeeId}|${date}`);
 				if (!has) {
 					hrm.checkIn(org, {
 						employeeId,
@@ -965,13 +1011,14 @@ export async function seedExtendedModules(
 	// ── customer-crm: customers, segments, loyalty, winback ─────────────
 	s.section("customer-crm", () => {
 		const crm = get(CustomerCrmService);
-		const existing = items(
-			crm.listCustomers(org, {}, { page: 1, pageSize: 200 }),
+		const customerByPhone = indexBy(
+			items(crm.listCustomers(org, {}, { page: 1, pageSize: 200 })),
+			(c) => c.phone,
 		);
 		const customerCount = 4 * s.scale;
 		for (let i = 1; i <= customerCount; i++) {
 			const phone = `0901999${String(i).padStart(3, "0")}`;
-			const found = find(existing, (c) => c.phone === phone);
+			const found = customerByPhone.get(phone);
 			const customer = ensure(found, () =>
 				crm.createCustomer(org, {
 					type: i === 1 ? "business" : "individual",
@@ -4620,6 +4667,8 @@ export async function seedExtendedModules(
 		if (process.env.MER_SEED_EXT_DEBUG === "1")
 			console.error("[seed-extended] payments failed:", error);
 	}
+	s.progress.phase("payments", s.moduleCounts("payment-gateways"));
+
 	// ── notifications ───────────────────────────────────────────────────
 	// Recipients are the org's real active owner/admin accounts (the
 	// bootstrap admin when seeding MER_SEED_ORG_ID, the provisioned
@@ -4656,5 +4705,6 @@ export async function seedExtendedModules(
 		}
 	});
 
+	s.progress.done(`errors=${s.errorCount()}`);
 	s.reportAll(ctx.report);
 }

@@ -404,3 +404,77 @@ test("INV-UP26 replenishment: invalid parameters report every field at once", ()
 		"WAREHOUSE_NOT_FOUND",
 	);
 });
+
+test("folded balance cache: direct appends, thresholds, ledger replacement", () => {
+	const store = new InMemoryInventoryStore();
+	const inventory = new CatalogInventoryService(store);
+	const warehouse = inventory.createWarehouse(TENANT_A, {
+		code: "MAIN",
+		name: "Main",
+	});
+	inventory.receiveStock(TENANT_A, {
+		warehouseId: warehouse.id,
+		sku: "SKU-1",
+		quantity: 10,
+	});
+	assert.equal(
+		inventory.getBalance(TENANT_A, warehouse.id, "SKU-1").onHand,
+		10,
+	);
+	// A movement appended directly through the store (bypassing the
+	// service) is folded in as the ledger tail, not served stale.
+	store.appendMovement({
+		id: "direct-1",
+		tenantId: TENANT_A,
+		warehouseId: warehouse.id,
+		sku: "SKU-1",
+		type: "issue",
+		quantityDelta: -4,
+		reservedDelta: 2,
+		createdAt: Date.now(),
+	});
+	const balance = inventory.getBalance(TENANT_A, warehouse.id, "SKU-1");
+	assert.equal(balance.onHand, 6);
+	assert.equal(balance.reserved, 2);
+	assert.equal(balance.available, 4);
+	// Thresholds are read fresh, never folded into the cache.
+	inventory.setLowStockThreshold(TENANT_A, {
+		warehouseId: warehouse.id,
+		sku: "SKU-1",
+		threshold: 5,
+	});
+	assert.equal(
+		inventory.getBalance(TENANT_A, warehouse.id, "SKU-1")
+			.lowStockThreshold,
+		5,
+	);
+	assert.equal(
+		inventory.listBalances(TENANT_A, {}, { page: 1, pageSize: 200 })
+			.items[0]?.lowStockThreshold,
+		5,
+	);
+	// Snapshot hydration replaces the ledger with fresh movement
+	// objects; identity checks must force a refold.
+	const internals = store as unknown as {
+		movements: Map<string, unknown[]>;
+	};
+	internals.movements.set(TENANT_A.toLowerCase(), [
+		{
+			id: "hydrated-1",
+			tenantId: TENANT_A,
+			warehouseId: warehouse.id,
+			sku: "SKU-1",
+			type: "receipt",
+			quantityDelta: 3,
+			reservedDelta: 0,
+			createdAt: Date.now(),
+		},
+	]);
+	assert.equal(
+		inventory.getBalance(TENANT_A, warehouse.id, "SKU-1").onHand,
+		3,
+	);
+	// A second service over the same store folds independently.
+	const other = new CatalogInventoryService(store);
+	assert.equal(other.getBalance(TENANT_A, warehouse.id, "SKU-1").onHand, 3);
+});

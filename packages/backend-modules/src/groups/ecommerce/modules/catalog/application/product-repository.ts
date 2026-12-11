@@ -5,6 +5,13 @@ import type {
 	ProductVariant,
 } from "../domain/product"
 
+/** One record carrying a barcode: a product or one of its variants. */
+export interface BarcodeOwner {
+	sku: string
+	productId?: string
+	variantId?: string
+}
+
 export interface ProductListFilter {
 	/** Free-text match against sku or name (case-insensitive). */
 	search?: string
@@ -42,4 +49,16 @@ export interface ProductRepository {
 	): Promise<ProductVariant | undefined>
 	createVariant(record: ProductVariant): Promise<ProductVariant>
 	updateVariant(record: ProductVariant): Promise<ProductVariant>
+	/**
+	 * Optional fast path for the barcode-uniqueness check: every
+	 * product/variant of the tenant carrying `barcode`, in the order
+	 * a full catalog scan (products newest-first, each product before
+	 * its variants newest-first) would meet them. Without it the
+	 * caller falls back to that scan — O(products x variants) — so
+	 * implementations should provide it (indexed query / single pass).
+	 */
+	findBarcodeOwners?(
+		tenantId: string,
+		barcode: string,
+	): Promise<BarcodeOwner[]>
 }
