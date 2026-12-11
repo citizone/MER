@@ -34,7 +34,7 @@ import {
   Spinner,
 } from "reactstrap";
 import { StatusBadge, type CrudBadgeColor } from "@/components/mer/shared/CrudDataTable";
-import { errText } from "@/components/mer/shared";
+import { errText, numberLocale } from "@/components/mer/shared";
 import { matchesSearch } from "@/lib/mer/text";
 
 export type Lang = "vi" | "en";
@@ -112,6 +112,7 @@ export function KpiDashboard({
   chart: ChartPoint[];
   chartUnit?: string;
 }) {
+  const { i18n } = useTranslation();
   const { options, series } = useMemo(() => {
     const opts: any = {
       chart: { height: 240, type: "bar", toolbar: { show: false }, zoom: { enabled: false } },
@@ -124,17 +125,17 @@ export function KpiDashboard({
         axisTicks: { show: false },
         axisBorder: { show: false },
       },
-      yaxis: { labels: { formatter: (v: number) => Math.round(v).toLocaleString("vi-VN") } },
+      yaxis: { labels: { formatter: (v: number) => Math.round(v).toLocaleString(numberLocale()) } },
       grid: { strokeDashArray: 3, xaxis: { lines: { show: true } }, yaxis: { lines: { show: false } } },
       tooltip: {
         y: {
           formatter: (y: number) =>
-            `${Math.round(y).toLocaleString("vi-VN")}${chartUnit ? ` ${chartUnit}` : ""}`,
+            `${Math.round(y).toLocaleString(numberLocale())}${chartUnit ? ` ${chartUnit}` : ""}`,
         },
       },
     };
     return { options: opts, series: [{ name: chartTitle, data: chart.map(p => p.value) }] };
-  }, [chart, chartTitle, chartUnit]);
+  }, [chart, chartTitle, chartUnit, i18n.language]);
 
   return (
     <React.Fragment>

@@ -43,6 +43,10 @@ import {
   type ExecutiveOverview,
   type WorkspaceConfig,
 } from "@/lib/mer/executive";
+import {
+  localizeBriefingLine,
+  localizeSystemMessage,
+} from "@/lib/mer/systemLabels";
 
 // ─────────────────────────────────────────────────────────────────────────────
 // executive-workspace admin screens (frontend Phase 6 — FE-15).
@@ -323,9 +327,11 @@ const BriefingView = () => {
           {briefing && (
             <React.Fragment>
               <ul className="fs-13">
-                {briefing.lines.map((line, i) => (
-                  <li key={i}>{line}</li>
-                ))}
+                {briefing.lineItems && briefing.lineItems.length > 0
+                  ? briefing.lineItems.map((line, i) => (
+                      <li key={i}>{localizeBriefingLine(t, line)}</li>
+                    ))
+                  : briefing.lines.map((line, i) => <li key={i}>{line}</li>)}
               </ul>
               {briefing.openAlerts.length > 0 && (
                 <React.Fragment>
@@ -488,7 +494,7 @@ const ActionItemsView = () => {
               {items.map(item => (
                 <tr key={item.key}>
                   <td className="fw-medium">
-                    {item.title}
+                    {localizeSystemMessage(t, item.titleKey, item.titleParams, item.title)}
                     <div className="text-muted fs-12">{item.deeplink}</div>
                   </td>
                   <td>

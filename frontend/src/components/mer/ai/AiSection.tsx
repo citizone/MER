@@ -65,18 +65,18 @@ function useAuditKpis(orgId: string) {
   };
 }
 
-const DOC_TYPE_LABEL: Record<string, string> = {
-  "purchase-invoice": t("mer.ai.purchaseInvoice"),
-  "sales-invoice": t("mer.ai.salesInvoice"),
-  receipt: t("mer.ai.receipt"),
-  other: t("mer.ai.otherDocument"),
+const DOC_TYPE_LABEL_KEYS: Record<string, string> = {
+  "purchase-invoice": "mer.ai.purchaseInvoice",
+  "sales-invoice": "mer.ai.salesInvoice",
+  receipt: "mer.ai.receipt",
+  other: "mer.ai.otherDocument",
 };
-const ISSUE_LABEL: Record<string, string> = {
-  "total-mismatch": t("mer.ai.totalMismatch"),
-  "duplicate-invoice": t("mer.ai.duplicateInvoice"),
-  "missing-tax-code": t("mer.ai.missingTaxCode"),
-  "unmatched-line": t("mer.ai.unmatchedLine"),
-  "low-confidence": t("mer.ai.lowConfidence"),
+const ISSUE_LABEL_KEYS: Record<string, string> = {
+  "total-mismatch": "mer.ai.totalMismatch",
+  "duplicate-invoice": "mer.ai.duplicateInvoice",
+  "missing-tax-code": "mer.ai.missingTaxCode",
+  "unmatched-line": "mer.ai.unmatchedLine",
+  "low-confidence": "mer.ai.lowConfidence",
 };
 
 function DocumentsView({ onPropose }: { onPropose: (e: AiDocumentExtraction) => void }) {
@@ -153,8 +153,8 @@ function DocumentsView({ onPropose }: { onPropose: (e: AiDocumentExtraction) => 
         <Col md={3}><FormGroup className="mb-3"><Label>{t("mer.ai.documentType")}</Label>
           <Input type="select" value={form.documentType}
             onChange={e => setForm({ ...form, documentType: e.target.value })}>
-            {Object.entries(DOC_TYPE_LABEL).map(([value, label]) =>
-              <option key={value} value={value}>{label}</option>)}
+            {Object.entries(DOC_TYPE_LABEL_KEYS).map(([value, labelKey]) =>
+              <option key={value} value={value}>{t(labelKey)}</option>)}
           </Input></FormGroup></Col>
         {textField("invoiceNumber", t("mer.ai.invoiceNumber"))}
         {textField("supplierName", t("mer.ai.supplier"))}
@@ -173,7 +173,7 @@ function DocumentsView({ onPropose }: { onPropose: (e: AiDocumentExtraction) => 
       <Card key={doc.id}><CardBody>
         <div className="d-flex justify-content-between align-items-start mb-2">
           <h5 className="card-title mb-0">
-            {DOC_TYPE_LABEL[doc.documentType] ?? doc.documentType}
+            {DOC_TYPE_LABEL_KEYS[doc.documentType] ? t(DOC_TYPE_LABEL_KEYS[doc.documentType]) : doc.documentType}
             {doc.invoiceNumber ? ` · ${doc.invoiceNumber}` : ""}{" "}
             <StatusBadge color={doc.confidence >= 0.8 ? "success" : doc.confidence >= 0.5 ? "warning" : "danger"}>
               {t("mer.ai.confidence")} {pct(doc.confidence)}</StatusBadge>{" "}
@@ -205,7 +205,7 @@ function DocumentsView({ onPropose }: { onPropose: (e: AiDocumentExtraction) => 
         {doc.issues.length > 0 && (
           <ul className="fs-13 text-danger mb-0">
             {doc.issues.map((issue, i) => (
-              <li key={i}><span className="fw-medium">{ISSUE_LABEL[issue.code] ?? issue.code}</span>: {issue.message}</li>))}
+              <li key={i}><span className="fw-medium">{ISSUE_LABEL_KEYS[issue.code] ? t(ISSUE_LABEL_KEYS[issue.code]) : issue.code}</span>: {issue.message}</li>))}
           </ul>)}
       </CardBody></Card>
     ))}
@@ -252,7 +252,7 @@ function ProposalsView({ extraction }: { extraction: AiDocumentExtraction | null
       {extraction
         ? <React.Fragment>
             <p className="text-muted">
-              {DOC_TYPE_LABEL[extraction.documentType] ?? extraction.documentType}
+              {DOC_TYPE_LABEL_KEYS[extraction.documentType] ? t(DOC_TYPE_LABEL_KEYS[extraction.documentType]) : extraction.documentType}
               {extraction.invoiceNumber ? ` · ${extraction.invoiceNumber}` : ""}
               {" · "}{fmtVnd(extraction.totalAmount)}
               {extraction.requiresManualConfirmation &&

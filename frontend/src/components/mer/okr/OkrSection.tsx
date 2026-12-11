@@ -83,7 +83,7 @@ const str = (v: CrudFormValues[string]): string =>
 const num = (v: CrudFormValues[string]): number => Number(str(v)) || 0;
 const PAGE_SIZE = 20;
 const includes = (haystack: string, needle: string) =>
-  matchesSearch(haystack, needle);
+  matchesSearch(needle, haystack);
 const UUID_RE =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const currentCycle = () => {

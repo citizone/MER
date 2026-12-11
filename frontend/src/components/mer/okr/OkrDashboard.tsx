@@ -166,7 +166,7 @@ export default function OkrDashboard() {
       },
       series: (data?.objectivesByStatus ?? []).map(d => d.value),
     }),
-    [data]
+    [data, en]
   );
 
   const progressChart = useMemo(

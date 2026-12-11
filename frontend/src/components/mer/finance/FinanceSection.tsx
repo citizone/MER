@@ -289,7 +289,7 @@ const DocumentsView = ({
   useEffect(() => void load(), [load]);
 
   const { filtered, pageRows, page, setPage } = usePaged(docs, search, (d, q) =>
-    matchesSearch(`${nameOf(d.counterpartyId)} ${sourceLabel(d, t)} ${docRef(d) ?? ""} ${DOC_STATUS[d.status] ? t(DOC_STATUS[d.status][0]) : ""}`, q)
+    matchesSearch(q, `${nameOf(d.counterpartyId)} ${sourceLabel(d, t)} ${docRef(d) ?? ""} ${DOC_STATUS[d.status] ? t(DOC_STATUS[d.status][0]) : ""}`)
   );
 
   const openDetail = async (doc: FinanceDocument) => {
@@ -784,7 +784,7 @@ const PaymentsView = () => {
     payments,
     search,
     (p, q) =>
-      matchesSearch(`${nameOf(p.counterpartyId)} ${p.reference ?? ""}`, q)
+      matchesSearch(q, `${nameOf(p.counterpartyId)} ${p.reference ?? ""}`)
   );
 
   const openDetail = async (payment: FinancePayment) => {
@@ -1021,7 +1021,7 @@ const AgingView = () => {
     [report]
   );
   const { filtered, pageRows, page, setPage } = usePaged(docs, search, (d, q) =>
-    matchesSearch(`${nameOf(d.counterpartyId)} ${BUCKET_LABEL[d.bucket] ? t(BUCKET_LABEL[d.bucket]) : ""}`, q)
+    matchesSearch(q, `${nameOf(d.counterpartyId)} ${BUCKET_LABEL[d.bucket] ? t(BUCKET_LABEL[d.bucket]) : ""}`)
   );
 
   const chart = useMemo(
@@ -1279,7 +1279,7 @@ const BankReconciliationView = () => {
     lines,
     search,
     (l, q) =>
-      matchesSearch(`${l.reference ?? ""} ${l.description ?? ""}`, q)
+      matchesSearch(q, `${l.reference ?? ""} ${l.description ?? ""}`)
   );
   const unmatched = lines.filter(l => l.status === "unmatched").length;
 
@@ -1682,7 +1682,7 @@ const InstallmentsView = () => {
     contracts,
     search,
     (c, q) =>
-      matchesSearch(`${c.orderReference} ${c.provider} ${nameOf(c.customerId)}`, q)
+      matchesSearch(q, `${c.orderReference} ${c.provider} ${nameOf(c.customerId)}`)
   );
 
   const openDetail = async (contract: InstallmentContract) => {
@@ -2154,10 +2154,10 @@ const DebtRemindersView = () => {
   useEffect(() => void loadLog(), [loadLog]);
 
   const logPaged = usePaged(log, search, (e, q) =>
-    matchesSearch(`${nameOf(e.counterpartyId)} ${TIER_LABEL[e.tier] ? t(TIER_LABEL[e.tier]) : ""} ${e.renderedMessage}`, q)
+    matchesSearch(q, `${nameOf(e.counterpartyId)} ${TIER_LABEL[e.tier] ? t(TIER_LABEL[e.tier]) : ""} ${e.renderedMessage}`)
   );
   const rulePaged = usePaged(sessionRules, ruleSearch, (r, q) =>
-    matchesSearch(`${TIER_LABEL[r.tier] ? t(TIER_LABEL[r.tier]) : ""} ${CHANNEL_LABEL[r.channel] ? t(CHANNEL_LABEL[r.channel]) : ""} ${r.template}`, q)
+    matchesSearch(q, `${TIER_LABEL[r.tier] ? t(TIER_LABEL[r.tier]) : ""} ${CHANNEL_LABEL[r.channel] ? t(CHANNEL_LABEL[r.channel]) : ""} ${r.template}`)
   );
 
   const run = async () => {
@@ -2461,7 +2461,7 @@ const AgencyPartnersView = () => {
   const { filtered, pageRows, page, setPage } = usePaged(
     partners,
     search,
-    (p, q) => matchesSearch(`${p.code} ${p.name}`, q)
+    (p, q) => matchesSearch(q, `${p.code} ${p.name}`)
   );
 
   const fields: CrudField[] = [
@@ -2682,7 +2682,7 @@ const AgencyCollectionsView = () => {
     collections,
     search,
     (c, q) =>
-      matchesSearch(`${partnerName(c.partnerId)} ${c.externalReference} ${c.customerReference ?? ""}`, q)
+      matchesSearch(q, `${partnerName(c.partnerId)} ${c.externalReference} ${c.customerReference ?? ""}`)
   );
 
   const fields: CrudField[] = [
@@ -2905,7 +2905,7 @@ const AgencySettlementsView = () => {
     partners.find(p => p.id === id)?.name ??
     t("mer.finance.agencyPartner");
   const { filtered, pageRows, page, setPage } = usePaged(runs, search, (r, q) =>
-    matchesSearch(partnerName(r.partnerId), q)
+    matchesSearch(q, partnerName(r.partnerId))
   );
 
   return (

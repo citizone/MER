@@ -159,7 +159,7 @@ const AccountsView = () => {
     visible,
     search,
     (a, q) =>
-      matchesSearch(`${a.code} ${a.name} ${t(TYPE_LABEL[a.type])}`, q)
+      matchesSearch(q, `${a.code} ${a.name} ${t(TYPE_LABEL[a.type])}`)
   );
 
   const openDetail = async (account: LedgerAccount) => {
@@ -463,10 +463,10 @@ const JournalEntriesView = () => {
     search,
     (e, q) =>
       matchesSearch(
+        q,
         `${e.memo} ${e.period} ${e.lines
           .map(l => `${l.accountCode} ${accountName(l.accountCode)}`)
-          .join(" ")}`,
-        q
+          .join(" ")}`
       )
   );
 
@@ -908,7 +908,7 @@ const LedgerView_ = () => {
   const { filtered, pageRows, page, setPage } = usePaged(
     lines,
     search,
-    (l, q) => matchesSearch(`${l.memo} ${l.period}`, q)
+    (l, q) => matchesSearch(q, `${l.memo} ${l.period}`)
   );
 
   const chart = useMemo(
@@ -1115,7 +1115,7 @@ const TrialBalanceView = () => {
     [trial]
   );
   const { filtered, pageRows, page, setPage } = usePaged(rows, search, (r, q) =>
-    matchesSearch(`${r.accountCode} ${r.name}`, q)
+    matchesSearch(q, `${r.accountCode} ${r.name}`)
   );
   const top = useMemo(() => rows.slice(0, 10), [rows]);
   const balanced =
@@ -1431,7 +1431,7 @@ const InputInvoicesView = () => {
     results,
     search,
     (r, q) =>
-      matchesSearch(`${r.invoiceNumber} ${r.supplierTaxCode}`, q)
+      matchesSearch(q, `${r.invoiceNumber} ${r.supplierTaxCode}`)
   );
 
   const fields: CrudField[] = [

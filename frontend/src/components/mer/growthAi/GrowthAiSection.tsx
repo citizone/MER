@@ -70,29 +70,29 @@ function Shell({ title, children }: { title: string; children: React.ReactNode }
 }
 
 const ACTION_STATUS: Record<GrowthAction["status"], [string, CrudBadgeColor]> = {
-  pending: [t("mer.growthAi.pendingApproval"), "warning"],
-  suggested: [t("mer.growthAi.suggestionOnly"), "info"],
-  approved: [t("mer.growthAi.approved"), "primary"],
-  rejected: [t("mer.growthAi.rejected"), "secondary"],
-  executed: [t("mer.growthAi.executed"), "success"],
-  failed: [t("mer.growthAi.executionFailed"), "danger"],
+  pending: ["mer.growthAi.pendingApproval", "warning"],
+  suggested: ["mer.growthAi.suggestionOnly", "info"],
+  approved: ["mer.growthAi.approved", "primary"],
+  rejected: ["mer.growthAi.rejected", "secondary"],
+  executed: ["mer.growthAi.executed", "success"],
+  failed: ["mer.growthAi.executionFailed", "danger"],
 };
-const KIND_LABEL: Record<string, string> = {
-  "purchase-order.create": t("mer.growthAi.createPurchaseOrder"),
-  "journal.post": t("mer.growthAi.postJournal"),
-  "document.book": t("mer.growthAi.bookDocument"),
-  "inbox.reply": t("mer.growthAi.replyToCustomer"),
-  "price.change": t("mer.growthAi.priceChange"),
-  "stock.transfer": t("mer.growthAi.stockTransfer"),
-  "social.publish": t("mer.growthAi.publishSocialPost"),
-  "customer.winback-offer": t("mer.growthAi.winbackOffer"),
+const KIND_LABEL_KEYS: Record<string, string> = {
+  "purchase-order.create": "mer.growthAi.createPurchaseOrder",
+  "journal.post": "mer.growthAi.postJournal",
+  "document.book": "mer.growthAi.bookDocument",
+  "inbox.reply": "mer.growthAi.replyToCustomer",
+  "price.change": "mer.growthAi.priceChange",
+  "stock.transfer": "mer.growthAi.stockTransfer",
+  "social.publish": "mer.growthAi.publishSocialPost",
+  "customer.winback-offer": "mer.growthAi.winbackOffer",
 };
-const SOURCE_LABEL: Record<string, string> = {
-  forecast: t("mer.growthAi.forecast"), command: t("mer.growthAi.command"),
-  inbox: t("mer.growthAi.aiInbox"), document: t("mer.growthAi.document"),
-  pricing: t("mer.growthAi.pricing"), transfer: t("mer.growthAi.transfer"),
-  reconciliation: t("mer.growthAi.reconciliation"), social: t("mer.growthAi.social"),
-  cdp: t("mer.growthAi.customerSegments"),
+const SOURCE_LABEL_KEYS: Record<string, string> = {
+  forecast: "mer.growthAi.forecast", command: "mer.growthAi.command",
+  inbox: "mer.growthAi.aiInbox", document: "mer.growthAi.document",
+  pricing: "mer.growthAi.pricing", transfer: "mer.growthAi.transfer",
+  reconciliation: "mer.growthAi.reconciliation", social: "mer.growthAi.social",
+  cdp: "mer.growthAi.customerSegments",
 };
 
 function ActionQueue({ orgId, actions, loading, reload }: {
@@ -105,7 +105,7 @@ function ActionQueue({ orgId, actions, loading, reload }: {
   const [rejecting, setRejecting] = useState<GrowthAction | null>(null);
   const rows = actions.filter(a =>
     (!statusFilter || a.status === statusFilter) &&
-    matchesSearch(search, a.title, a.explanation, KIND_LABEL[a.kind]));
+    matchesSearch(search, a.title, a.explanation, KIND_LABEL_KEYS[a.kind] ? t(KIND_LABEL_KEYS[a.kind]) : a.kind));
   const decide = async (a: GrowthAction, kind: "approve" | "reject", note?: string) => {
     if (kind === "approve") await approveGrowthAction(orgId, a.id);
     else await rejectGrowthAction(orgId, a.id, note);
@@ -123,8 +123,8 @@ function ActionQueue({ orgId, actions, loading, reload }: {
       toolbar={<Input type="select" style={{ width: 200 }} value={statusFilter}
         onChange={e => { setStatusFilter(e.target.value); setPage(1); }}>
         <option value="">{t("mer.growthAi.allStatuses")}</option>
-        {Object.entries(ACTION_STATUS).map(([k, [label]]) =>
-          <option key={k} value={k}>{label}</option>)}
+        {Object.entries(ACTION_STATUS).map(([k, [labelKey]]) =>
+          <option key={k} value={k}>{t(labelKey)}</option>)}
       </Input>}
       rowKey={a => a.id} onRowClick={setDetail}
       emptyTitle={t("mer.growthAi.noAiActionsYet")}
@@ -132,10 +132,10 @@ function ActionQueue({ orgId, actions, loading, reload }: {
       columns={[
         { key: "title", header: t("mer.growthAi.action"), render: a => (
           <div><div className="fw-medium">{a.title}</div>
-          <div className="text-muted fs-12">{KIND_LABEL[a.kind] ?? a.kind} · {SOURCE_LABEL[a.source] ?? a.source}</div></div>) },
+          <div className="text-muted fs-12">{KIND_LABEL_KEYS[a.kind] ? t(KIND_LABEL_KEYS[a.kind]) : a.kind} · {SOURCE_LABEL_KEYS[a.source] ? t(SOURCE_LABEL_KEYS[a.source]) : a.source}</div></div>) },
         { key: "confidence", header: t("mer.growthAi.confidence"), render: a => pct(a.confidence) },
         { key: "status", header: t("mer.growthAi.status"), render: a =>
-          <StatusBadge color={ACTION_STATUS[a.status][1]}>{ACTION_STATUS[a.status][0]}</StatusBadge> },
+          <StatusBadge color={ACTION_STATUS[a.status][1]}>{t(ACTION_STATUS[a.status][0])}</StatusBadge> },
         { key: "created", header: t("mer.growthAi.drafted"), render: a => fmtTime(a.createdAt) },
         { key: "actions", header: "", render: a => <CrudRowActions actions={[
           { label: t("mer.growthAi.viewDetails"), icon: "ri-eye-line", onClick: () => setDetail(a) },
@@ -155,11 +155,11 @@ function ActionQueue({ orgId, actions, loading, reload }: {
       </React.Fragment>}>
       {detail && <React.Fragment>
         <FieldList fields={[
-          { label: t("mer.growthAi.kind"), value: KIND_LABEL[detail.kind] ?? detail.kind },
-          { label: t("mer.growthAi.source"), value: SOURCE_LABEL[detail.source] ?? detail.source },
+          { label: t("mer.growthAi.kind"), value: KIND_LABEL_KEYS[detail.kind] ? t(KIND_LABEL_KEYS[detail.kind]) : detail.kind },
+          { label: t("mer.growthAi.source"), value: SOURCE_LABEL_KEYS[detail.source] ? t(SOURCE_LABEL_KEYS[detail.source]) : detail.source },
           { label: t("mer.growthAi.confidence"), value: pct(detail.confidence) },
           { label: t("mer.growthAi.status"), value:
-            <StatusBadge color={ACTION_STATUS[detail.status][1]}>{ACTION_STATUS[detail.status][0]}</StatusBadge> },
+            <StatusBadge color={ACTION_STATUS[detail.status][1]}>{t(ACTION_STATUS[detail.status][0])}</StatusBadge> },
           { label: t("mer.growthAi.drafted"), value: fmtTime(detail.createdAt) },
         ]} />
         <h6>{t("mer.growthAi.whyTheAiProposesThis")}</h6>
@@ -189,7 +189,7 @@ function OwnerView() {
   const { data: overview, error } = useLoad(() => getOwnerOverview(orgId), [orgId]);
   const { actions, loading, reload } = useActions(orgId);
   const byStatus = Object.keys(ACTION_STATUS).map(k => ({
-    label: ACTION_STATUS[k as GrowthAction["status"]][0],
+    label: t(ACTION_STATUS[k as GrowthAction["status"]][0]),
     value: actions.filter(a => a.status === k).length,
   }));
   return <Shell title={t("mer.growthAi.growthOverview")}>

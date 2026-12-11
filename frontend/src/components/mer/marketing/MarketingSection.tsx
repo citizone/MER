@@ -33,6 +33,7 @@ import {
   fmtNum,
   fmtTime,
   fmtVnd,
+  numberLocale,
   useOrgId,
 } from "@/components/mer/shared";
 import {
@@ -240,7 +241,7 @@ function CampaignsView() {
       col: 4,
       options: [
         { value: "promotion", label: t("mer.marketing.promotion") },
-        { value: "flash-sale", label: "Flash sale" },
+        { value: "flash-sale", label: t("mer.common.flashSale") },
       ],
     },
     {
@@ -470,7 +471,7 @@ function CampaignsView() {
                   key: "period",
                   header: t("mer.marketing.period"),
                   render: c =>
-                    `${new Date(c.startsAt).toLocaleDateString("vi-VN")} – ${new Date(c.endsAt).toLocaleDateString("vi-VN")}`,
+                    `${new Date(c.startsAt).toLocaleDateString(numberLocale())} – ${new Date(c.endsAt).toLocaleDateString(numberLocale())}`,
                 },
                 {
                   key: "budget",

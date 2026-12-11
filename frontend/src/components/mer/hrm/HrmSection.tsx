@@ -147,7 +147,7 @@ function useClientPage<T>(rows: T[], search: string) {
 }
 
 const includes = (haystack: string, needle: string) =>
-  matchesSearch(haystack, needle);
+  matchesSearch(needle, haystack);
 
 // ── Reference data (names for selects + table cells, never raw ids) ───────
 interface ReferenceData {

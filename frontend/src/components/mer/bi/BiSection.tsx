@@ -78,6 +78,7 @@ import {
   type ScenarioProjection,
   type ThreeScenarioForecast,
 } from "@/lib/mer/bi";
+import { localizeSystemName } from "@/lib/mer/systemLabels";
 
 // ─────────────────────────────────────────────────────────────────────────────
 // bi-budgeting admin screens (sprint 2 professionalization).
@@ -333,7 +334,7 @@ function BudgetsView() {
         emptyHint={t("mer.bi.createAPeriodBudgetToComparePlanVs")}
         selectedKey={selected?.id ?? null}
         columns={[
-          { key: "name", header: t("mer.bi.budget"), render: b => <span className="fw-medium">{b.name}</span> },
+          { key: "name", header: t("mer.bi.budget"), render: b => <span className="fw-medium">{localizeSystemName(t, b)}</span> },
           { key: "period", header: t("mer.bi.period"), render: b => b.period },
           {
             key: "version",
@@ -405,7 +406,7 @@ function BudgetsView() {
         <Card className="mt-3">
           <CardHeader className="align-items-center d-flex">
             <h4 className="card-title mb-0 flex-grow-1">
-              {selected.name} — {t("mer.bi.linesVariance")} (
+              {localizeSystemName(t, selected)} — {t("mer.bi.linesVariance")} (
               {selected.period})
             </h4>
             <div className="flex-shrink-0 d-flex gap-1">
@@ -451,7 +452,7 @@ function BudgetsView() {
                   {(variance?.lines ?? []).map(l => (
                     <tr key={l.accountCode}>
                       <td className="fw-medium">{l.accountCode}</td>
-                      <td>{l.category ?? "—"}</td>
+                      <td>{l.category ? localizeSystemName(t, l) : "—"}</td>
                       <td className="text-end">{fmtVnd(l.budgetAmount)}</td>
                       <td className="text-end">{fmtVnd(l.actualAmount)}</td>
                       <td className={`text-end ${l.variance < 0 ? "text-danger" : ""}`}>
@@ -471,7 +472,7 @@ function BudgetsView() {
                     selected.lines.map(l => (
                       <tr key={l.id}>
                         <td className="fw-medium">{l.accountCode}</td>
-                        <td>{l.category ?? "—"}</td>
+                        <td>{l.category ? localizeSystemName(t, l) : "—"}</td>
                         <td className="text-end">{fmtVnd(l.amount)}</td>
                         <td className="text-end">—</td>
                         <td className="text-end">—</td>
@@ -633,7 +634,7 @@ function ScenariosView() {
 
   const budgetName = (id: string): string => {
     const b = budgets.find(x => x.id === id);
-    return b ? `${b.name} (${b.period})` : t("mer.bi.baseBudget");
+    return b ? `${localizeSystemName(t, b)} (${b.period})` : t("mer.bi.baseBudget");
   };
 
   const growthField = (name: string, label: string): CrudField => ({
@@ -656,7 +657,7 @@ function ScenariosView() {
       disabled: editing !== "new",
       options: budgets.map(b => ({
         value: b.id,
-        label: `${b.name} (${b.period})`,
+        label: `${localizeSystemName(t, b)} (${b.period})`,
       })),
     },
     { name: "name", label: t("mer.bi.scenarioName"), required: true, col: 6 },
@@ -717,7 +718,7 @@ function ScenariosView() {
             header: t("mer.bi.scenario"),
             render: s => (
               <div>
-                <div className="fw-medium">{s.name}</div>
+                <div className="fw-medium">{localizeSystemName(t, s)}</div>
                 <div className="text-muted fs-12">{budgetName(s.budgetId)}</div>
               </div>
             ),
@@ -790,7 +791,7 @@ function ScenariosView() {
                   {projection.lines.map(l => (
                     <tr key={l.accountCode}>
                       <td className="fw-medium">
-                        {l.category ? `${l.category} (${l.accountCode})` : l.accountCode}
+                        {l.category ? `${localizeSystemName(t, l)} (${l.accountCode})` : l.accountCode}
                       </td>
                       <td>{pairLabel(BASIS_LABELS, l.basis)}</td>
                       <td className="text-end">{fmtVnd(l.baseAmount)}</td>
@@ -990,7 +991,7 @@ function KpisView() {
               <Card className="card-animate mb-0 h-100">
                 <CardBody>
                   <p className="text-uppercase fw-medium text-muted text-truncate mb-0">
-                    {def.name}
+                    {localizeSystemName(t, def)}
                   </p>
                   <h4 className="fs-22 fw-semibold ff-secondary mt-3 mb-2 text-truncate">
                     {v ? fmtKpi(def, v.value) : "—"}
@@ -1035,7 +1036,7 @@ function KpisView() {
             header: "KPI",
             render: d => (
               <div>
-                <div className="fw-medium">{d.name}</div>
+                <div className="fw-medium">{localizeSystemName(t, d)}</div>
                 <div className="text-muted fs-12">
                   {pairLabel(KPI_KIND_LABELS, d.kind)}
                   {d.accountCode ? ` · ${t("mer.bi.acct")} ${d.accountCode}` : ""}
@@ -1294,7 +1295,7 @@ function WidgetsView() {
             header: t("mer.bi.position"),
             render: w => fmtNum(w.position),
           },
-          { key: "title", header: t("mer.bi.title"), render: w => <span className="fw-medium">{w.title}</span> },
+          { key: "title", header: t("mer.bi.title"), render: w => <span className="fw-medium">{localizeSystemName(t, w)}</span> },
           { key: "role", header: t("mer.bi.role"), render: w => pairLabel(ROLE_LABELS, w.role) },
           { key: "type", header: t("mer.bi.type"), render: w => pairLabel(WIDGET_TYPE_LABELS, w.type) },
           { key: "kpi", header: "KPI", render: w => kpiName(w.kpiKey) },
@@ -1461,7 +1462,7 @@ function ForecastsView() {
                   )}
                   {budgets.map(b => (
                     <option key={b.id} value={b.id}>
-                      {b.name} ({b.period})
+                      {localizeSystemName(t, b)} ({b.period})
                     </option>
                   ))}
                 </Input>

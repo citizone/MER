@@ -22,6 +22,7 @@ import {
 import BreadCrumb from "@/components/Common/BreadCrumb";
 import InventoryDashboard from "./InventoryDashboard";
 import { userFacingErrorText } from "@/lib/mer/api";
+import { numberLocale } from "@/components/mer/shared";
 import {
   CrudDataTable,
   CrudRowActions,
@@ -92,7 +93,7 @@ import {
 // ─────────────────────────────────────────────────────────────────────────────
 
 const fmtTime = (ms: number) =>
-  new Date(ms).toLocaleString("vi-VN", { hour12: false });
+  new Date(ms).toLocaleString(numberLocale(), { hour12: false });
 
 function useOrgId() {
   const [orgId] = useState<string>(() => inventoryOrgId());
@@ -437,14 +438,14 @@ function BalancesSection() {
             header: t("mer.inventory.onHand"),
             headerClassName: "text-end",
             className: "text-end",
-            render: b => b.onHand.toLocaleString("vi-VN"),
+            render: b => b.onHand.toLocaleString(numberLocale()),
           },
           {
             key: "reserved",
             header: t("mer.inventory.reserved"),
             headerClassName: "text-end",
             className: "text-end",
-            render: b => b.reserved.toLocaleString("vi-VN"),
+            render: b => b.reserved.toLocaleString(numberLocale()),
           },
           {
             key: "available",
@@ -455,10 +456,10 @@ function BalancesSection() {
               b.lowStockThreshold !== undefined &&
               b.available <= b.lowStockThreshold ? (
                 <span className="text-danger fw-semibold">
-                  {b.available.toLocaleString("vi-VN")}
+                  {b.available.toLocaleString(numberLocale())}
                 </span>
               ) : (
-                b.available.toLocaleString("vi-VN")
+                b.available.toLocaleString(numberLocale())
               ),
           },
           {
@@ -476,10 +477,10 @@ function BalancesSection() {
             <h5 className="card-title mb-2">{t("mer.inventory.stockByItemCondition")}</h5>
             <p className="text-muted mb-0">
               {t("mer.inventory.newItemsOnHand")}{" "}
-              {condition.totals.new.onHand.toLocaleString("vi-VN")} {" "}{t("mer.inventory.available2")}{" "}
-              {condition.totals.new.available.toLocaleString("vi-VN")}{t("mer.inventory.usedItemsOnHand")}{" "}
-              {condition.totals.used.onHand.toLocaleString("vi-VN")} {" "}{t("mer.inventory.available2")}{" "}
-              {condition.totals.used.available.toLocaleString("vi-VN")}.
+              {condition.totals.new.onHand.toLocaleString(numberLocale())} {" "}{t("mer.inventory.available2")}{" "}
+              {condition.totals.new.available.toLocaleString(numberLocale())}{t("mer.inventory.usedItemsOnHand")}{" "}
+              {condition.totals.used.onHand.toLocaleString(numberLocale())} {" "}{t("mer.inventory.available2")}{" "}
+              {condition.totals.used.available.toLocaleString(numberLocale())}.
             </p>
           </CardBody>
         </Card>
@@ -670,7 +671,7 @@ function MovementsSection() {
                 }
               >
                 {m.quantityDelta > 0 ? "+" : ""}
-                {m.quantityDelta.toLocaleString("vi-VN")}
+                {m.quantityDelta.toLocaleString(numberLocale())}
               </span>
             ),
           },
@@ -679,7 +680,7 @@ function MovementsSection() {
             header: t("mer.inventory.reservationChange"),
             headerClassName: "text-end",
             className: "text-end",
-            render: m => m.reservedDelta.toLocaleString("vi-VN"),
+            render: m => m.reservedDelta.toLocaleString(numberLocale()),
           },
           {
             key: "reference",
@@ -1040,7 +1041,7 @@ function StockHistoryCard({
                 <td>{warehouseName(warehouses, m.warehouseId)}</td>
                 <td className="text-end">
                   {m.quantityDelta > 0 ? "+" : ""}
-                  {m.quantityDelta.toLocaleString("vi-VN")}
+                  {m.quantityDelta.toLocaleString(numberLocale())}
                 </td>
                 <td>{m.reason ?? "—"}</td>
               </tr>
@@ -1347,7 +1348,7 @@ function LotsSection() {
                     </td>
                     <td>{l.sku}</td>
                     <td className="fs-13">
-                      {new Date(l.expiryDate).toLocaleDateString("vi-VN")}
+                      {new Date(l.expiryDate).toLocaleDateString(numberLocale())}
                     </td>
                     <td>{l.receivedQuantity}</td>
                     <td>{l.consumedQuantity}</td>
@@ -1575,7 +1576,7 @@ function ExpiryReportSection({ withScan }: { withScan?: boolean }) {
                       </td>
                       <td>{r.sku}</td>
                       <td className="fs-13">
-                        {new Date(r.expiryDate).toLocaleDateString("vi-VN")}
+                        {new Date(r.expiryDate).toLocaleDateString(numberLocale())}
                       </td>
                       <td
                         className={
@@ -1707,7 +1708,7 @@ function FefoSection() {
                         <code>{a.lotCode}</code>
                       </td>
                       <td className="fs-13">
-                        {new Date(a.expiryDate).toLocaleDateString("vi-VN")}
+                        {new Date(a.expiryDate).toLocaleDateString(numberLocale())}
                       </td>
                       <td className="fw-medium">{a.quantity}</td>
                     </tr>

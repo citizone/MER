@@ -10,6 +10,7 @@
 import React, { useMemo } from "react";
 import { useTranslation } from "react-i18next";
 import { matchesSearch } from "@/lib/mer/text";
+import { numberLocale } from "@/components/mer/shared";
 import ReactApexChart from "react-apexcharts";
 import {
   Button,
@@ -100,7 +101,7 @@ export function BarChartCard({
   seriesName: string;
   format?: (v: number) => string;
 }) {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const { options, series } = useMemo(() => {
     const opts: any = {
       chart: { type: "bar", height: 260, toolbar: { show: false } },
@@ -114,7 +115,7 @@ export function BarChartCard({
       yaxis: {
         labels: {
           formatter: (v: number) =>
-            format ? format(v) : Math.round(v).toLocaleString("vi-VN"),
+            format ? format(v) : Math.round(v).toLocaleString(numberLocale()),
         },
       },
       grid: { strokeDashArray: 3, yaxis: { lines: { show: false } } },
@@ -122,12 +123,12 @@ export function BarChartCard({
       tooltip: {
         y: {
           formatter: (v: number) =>
-            format ? format(v) : v.toLocaleString("vi-VN"),
+            format ? format(v) : v.toLocaleString(numberLocale()),
         },
       },
     };
     return { options: opts, series: [{ name: seriesName, data: values }] };
-  }, [labels, values, seriesName, format]);
+  }, [labels, values, seriesName, format, i18n.language]);
 
   return (
     <Card>
