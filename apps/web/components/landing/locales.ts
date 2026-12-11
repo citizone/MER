@@ -376,6 +376,50 @@ export const landingText = {
 		"mer.landing.seoContactDesc":
 			"Liên hệ đội ngũ MER để tư vấn dựng website trên MER Platform. Gặp trực tiếp tại Sài Gòn, bảo trì dài hạn.",
 		"mer.landing.backToTop": "Về đầu trang",
+		"mer.landing.imgAltRetailPos":
+			"Quầy thu ngân cửa hàng bán lẻ: nhân viên quét hàng và tính tiền cho khách trên máy POS",
+		"mer.landing.imgAltWarehouse":
+			"Kho hàng lớn với dãy kệ cao, nhân viên quét mã thùng carton chuẩn bị xuất kho",
+		"mer.landing.imgAltEcommercePacking":
+			"Đóng gói đơn hàng thương mại điện tử bên laptop hiện biểu đồ doanh số",
+		"mer.landing.imgAltQrPayment":
+			"Khách quét mã QR thanh toán tại quầy cà phê, nhân viên mỉm cười xác nhận giao dịch",
+		"mer.landing.imgAltCosmetics":
+			"Cửa hàng mỹ phẩm: khách thử kem dưỡng trước gương, kệ sản phẩm chăm sóc da phía sau",
+		"mer.landing.imgAltRealEstate":
+			"Ban công căn hộ nhìn ra sông Sài Gòn và skyline thành phố lúc hoàng hôn",
+		"mer.landing.imgAltNewsroom":
+			"Tòa soạn tin tức: biên tập viên làm việc trước màn hình lớn hiện ảnh và bản tin",
+		"mer.landing.imgAltClassifieds":
+			"Người bán chụp ảnh mũ bảo hiểm bằng điện thoại để đăng tin rao vặt",
+		"mer.landing.imgAltCafeFnb":
+			"Quán cà phê đông khách, mã QR gọi món đặt trên bàn gỗ",
+		"mer.landing.imgAltFashionBoutique":
+			"Boutique thời trang: khách chọn váy trên giá treo trong không gian ấm cúng",
+		"mer.landing.imgAltDelivery":
+			"Shipper nhận thùng hàng từ cửa hàng, xe máy giao hàng đậu trước hiên",
+		"mer.landing.imgAltMiniSupermarket":
+			"Siêu thị mini: kệ hàng đầy đủ, nhân viên xếp rau quả tươi",
+		"mer.landing.imgAltDesignFigma":
+			"Đội ngũ duyệt bản thiết kế website trên màn hình lớn cùng bản in wireframe trên bàn",
+		"mer.landing.imgAltBackendServer":
+			"Phòng máy chủ: kỹ sư kiểm tra tủ rack, màn hình giám sát hệ thống bên cạnh",
+		"mer.landing.imgAltErpDashboard":
+			"Quản lý xem biểu đồ doanh thu và tồn kho trên laptop tại văn phòng",
+		"mer.landing.imgAltHandover":
+			"Đội ngũ MER bàn giao website hoàn thiện cho khách hàng bên laptop, skyline Sài Gòn phía sau",
+		"mer.landing.imgAltPosterBackend":
+			"Poster MER: backend chắc, website nhanh, đội ngũ thảo luận kiến trúc hệ thống",
+		"mer.landing.imgAltPosterLaunch":
+			"Poster MER: từ Figma đến ngày ra mắt, đội ngũ ăn mừng website chính thức lên sóng",
+		"mer.landing.imgCapRetailPos": "Bán lẻ & POS tại quầy",
+		"mer.landing.imgCapWarehouse": "Kho vận nhiều chi nhánh",
+		"mer.landing.imgCapCosmetics": "Mỹ phẩm & làm đẹp",
+		"mer.landing.imgCapCafeFnb": "Cà phê, F&B & gọi món",
+		"mer.landing.imgCapNewsroom": "Tòa soạn & nội dung",
+		"mer.landing.imgCapRealEstate": "Bất động sản Sài Gòn",
+		"mer.landing.imgCapDesignFigma": "Thiết kế theo Figma",
+		"mer.landing.imgCapHandover": "Bàn giao & đồng hành",
 	},
 	en: {
 		"mer.landing.seoTitle": "MER Platform — Strong backend, fast website",
@@ -745,6 +789,50 @@ export const landingText = {
 		"mer.landing.seoContactDesc":
 			"Contact the MER team for a consultation on building your website on MER Platform. Meet in person in Saigon, long-term maintenance.",
 		"mer.landing.backToTop": "Back to top",
+		"mer.landing.imgAltRetailPos":
+			"Retail checkout counter: staff scanning goods and taking payment on a POS terminal",
+		"mer.landing.imgAltWarehouse":
+			"Large warehouse with tall shelving, staff scanning carton barcodes for dispatch",
+		"mer.landing.imgAltEcommercePacking":
+			"Packing e-commerce orders beside a laptop showing sales charts",
+		"mer.landing.imgAltQrPayment":
+			"Customer scanning a QR payment code at a cafe counter while staff confirm the transaction",
+		"mer.landing.imgAltCosmetics":
+			"Cosmetics store: a customer testing face cream in the mirror, skincare shelves behind",
+		"mer.landing.imgAltRealEstate":
+			"Apartment balcony overlooking the Saigon River and city skyline at sunset",
+		"mer.landing.imgAltNewsroom":
+			"Newsroom: editors working in front of a large screen showing photos and headlines",
+		"mer.landing.imgAltClassifieds":
+			"A seller photographing a helmet with a phone to post a classified listing",
+		"mer.landing.imgAltCafeFnb":
+			"Busy cafe with a QR ordering code standing on a wooden table",
+		"mer.landing.imgAltFashionBoutique":
+			"Fashion boutique: a customer choosing a dress from the rail in a warm interior",
+		"mer.landing.imgAltDelivery":
+			"Delivery rider collecting a parcel from a shop, motorbike parked outside",
+		"mer.landing.imgAltMiniSupermarket":
+			"Mini supermarket: fully stocked shelves, staff arranging fresh produce",
+		"mer.landing.imgAltDesignFigma":
+			"Team reviewing a website design on a large screen with printed wireframes on the table",
+		"mer.landing.imgAltBackendServer":
+			"Server room: an engineer checking rack cabinets beside a monitoring screen",
+		"mer.landing.imgAltErpDashboard":
+			"A manager reviewing revenue and inventory charts on a laptop in the office",
+		"mer.landing.imgAltHandover":
+			"The MER team handing over the finished website to the client, Saigon skyline behind",
+		"mer.landing.imgAltPosterBackend":
+			"MER poster: strong backend, fast website, the team discussing system architecture",
+		"mer.landing.imgAltPosterLaunch":
+			"MER poster: from Figma to launch day, the team celebrating the website going live",
+		"mer.landing.imgCapRetailPos": "Retail & counter POS",
+		"mer.landing.imgCapWarehouse": "Multi-branch warehousing",
+		"mer.landing.imgCapCosmetics": "Beauty & cosmetics",
+		"mer.landing.imgCapCafeFnb": "Cafe, F&B & ordering",
+		"mer.landing.imgCapNewsroom": "Newsroom & content",
+		"mer.landing.imgCapRealEstate": "Saigon real estate",
+		"mer.landing.imgCapDesignFigma": "Designed in Figma",
+		"mer.landing.imgCapHandover": "Handover & long-term care",
 	},
 } as const;
 

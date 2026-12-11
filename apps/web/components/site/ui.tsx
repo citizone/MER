@@ -3,8 +3,9 @@
 /**
  * Shared building blocks for inner pages: page hero with breadcrumb,
  * category/example/article cards, product list rows (Figma room-list
- * layout) and the CTA band. Visuals are crops of the two MER posters
- * selected with object-position; no extra image files.
+ * layout) and the CTA band. Visuals come from ./images: one photo per
+ * industry category, example and article, and a rotating set across
+ * the 59 modules, so no single fixed image repeats across the site.
  */
 import React from "react";
 import Image from "next/image";
@@ -12,35 +13,50 @@ import Link from "next/link";
 import styles from "../landing/landing.module.css";
 import site from "./site.module.css";
 import { useLanguage, type LandingKey } from "./language";
+import type { SiteArticle, SiteCategory, SiteExample } from "./content";
 import {
-	POSTER_BACKEND,
-	POSTER_LAUNCH,
-	type SiteArticle,
-	type SiteCategory,
-	type SiteExample,
-} from "./content";
+	ALL_SITE_IMAGES,
+	articleImage,
+	categoryImage,
+	exampleImage,
+	imageBackendServer,
+	imageErpDashboard,
+	imageFashionBoutique,
+	imageDesignFigma,
+	imageNewsroom,
+	imagePosterLaunch,
+	imageRetailPos,
+	lookupImage,
+	productImage,
+	type SiteImage,
+} from "./images";
 import type { SiteProduct } from "./products";
 
-export { POSTER_BACKEND, POSTER_LAUNCH };
+/** Hero visuals for the generic listing pages. */
+const PAGE_IMAGES: Record<string, SiteImage> = {
+	"gioi-thieu": imagePosterLaunch,
+	"giai-phap": imageRetailPos,
+	"san-pham": imageErpDashboard,
+	"vi-du": imageFashionBoutique,
+	"bai-viet": imageNewsroom,
+	"lien-he": imageDesignFigma,
+	"nen-tang": imageBackendServer,
+};
 
-/** Deterministic poster crop per slug so cards look varied. */
-const CROPS = [
-	"50% 38%",
-	"18% 46%",
-	"82% 42%",
-	"50% 66%",
-	"30% 60%",
-	"70% 58%",
-	"50% 12%",
-	"12% 30%",
-];
-export function posterFor(slug: string): { src: string; pos: string } {
+/**
+ * Resolve the photo for any slug: category, example and article maps
+ * first, then the generic page visuals, then the rotating module set.
+ */
+export function imageFor(slug: string): SiteImage {
+	const known =
+		categoryImage[slug] ??
+		exampleImage[slug] ??
+		articleImage[slug] ??
+		PAGE_IMAGES[slug];
+	if (known) return known;
 	let hash = 0;
 	for (const ch of slug) hash = (hash * 31 + ch.charCodeAt(0)) >>> 0;
-	return {
-		src: hash % 2 === 0 ? POSTER_BACKEND : POSTER_LAUNCH,
-		pos: CROPS[hash % CROPS.length]!,
-	};
+	return ALL_SITE_IMAGES[hash % ALL_SITE_IMAGES.length]!;
 }
 
 export function Squiggle({ className }: { className?: string }) {
@@ -105,7 +121,8 @@ export function PageHero({
 	visualSlug: string;
 	children?: React.ReactNode;
 }) {
-	const poster = posterFor(visualSlug);
+	const { t } = useLanguage();
+	const image = imageFor(visualSlug);
 	return (
 		<section className={site.pageHero}>
 			<Squiggle className={`${styles.squiggle} ${styles.squiggleHero}`} />
@@ -119,12 +136,11 @@ export function PageHero({
 				</div>
 				<figure className={site.heroVisual}>
 					<Image
-						src={poster.src}
-						alt={title}
-						width={900}
-						height={675}
+						src={image.src}
+						alt={t(image.altKey)}
+						width={800}
+						height={600}
 						sizes="(max-width: 820px) 92vw, 460px"
-						style={{ objectPosition: poster.pos }}
 						priority
 					/>
 				</figure>
@@ -164,17 +180,16 @@ export function CategoryCard({
 	productCount: number;
 }) {
 	const { t, pick } = useLanguage();
-	const poster = posterFor(category.slug);
+	const image = lookupImage(categoryImage, category.slug);
 	return (
 		<article className={site.card}>
 			<div className={site.cardVisual}>
 				<Image
-					src={poster.src}
-					alt={pick(category.name)}
+					src={image.src}
+					alt={t(image.altKey)}
 					width={640}
 					height={360}
 					sizes="(max-width: 640px) 92vw, 380px"
-					style={{ objectPosition: poster.pos }}
 				/>
 				<span className={site.cardIcon} aria-hidden="true">
 					<svg
@@ -211,17 +226,16 @@ export function CategoryCard({
 
 export function ExampleCard({ example }: { example: SiteExample }) {
 	const { t, pick } = useLanguage();
-	const poster = posterFor(example.slug);
+	const image = lookupImage(exampleImage, example.slug);
 	return (
 		<article className={site.card}>
 			<div className={site.cardVisual}>
 				<Image
-					src={poster.src}
-					alt={pick(example.name)}
+					src={image.src}
+					alt={t(image.altKey)}
 					width={640}
 					height={360}
 					sizes="(max-width: 640px) 92vw, 380px"
-					style={{ objectPosition: poster.pos }}
 				/>
 			</div>
 			<div className={site.cardBody}>
@@ -252,7 +266,7 @@ export function ArticleCard({
 	categoryName: string;
 }) {
 	const { t, pick, language } = useLanguage();
-	const poster = posterFor(article.slug);
+	const image = lookupImage(articleImage, article.slug);
 	const date = new Intl.DateTimeFormat(
 		language === "vi" ? "vi-VN" : "en-GB",
 		{ day: "2-digit", month: "2-digit", year: "numeric" },
@@ -261,12 +275,11 @@ export function ArticleCard({
 		<article className={site.card}>
 			<div className={site.cardVisual}>
 				<Image
-					src={poster.src}
-					alt={pick(article.title)}
+					src={image.src}
+					alt={t(image.altKey)}
 					width={640}
 					height={360}
 					sizes="(max-width: 640px) 92vw, 380px"
-					style={{ objectPosition: poster.pos }}
 				/>
 			</div>
 			<div className={site.cardBody}>
@@ -313,7 +326,7 @@ export function productName(product: SiteProduct, language: "vi" | "en") {
 
 export function ProductRow({ product }: { product: SiteProduct }) {
 	const { t, language } = useLanguage();
-	const poster = posterFor(product.slug);
+	const image = productImage(product.slug, product.groupVi);
 	const name = productName(product, language);
 	const monogram = product.slug
 		.split("-")
@@ -328,12 +341,11 @@ export function ProductRow({ product }: { product: SiteProduct }) {
 				aria-label={name}
 			>
 				<Image
-					src={poster.src}
+					src={image.src}
 					alt=""
 					width={440}
 					height={330}
 					sizes="(max-width: 640px) 92vw, 220px"
-					style={{ objectPosition: poster.pos }}
 				/>
 				<span className={site.mono} aria-hidden="true">
 					{monogram}

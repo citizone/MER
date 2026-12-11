@@ -21,9 +21,21 @@ import {
 	ARTICLES,
 	CATEGORIES,
 	EXAMPLES,
-	POSTER_BACKEND,
-	POSTER_LAUNCH,
 } from "./content";
+import {
+	ALL_SITE_IMAGES,
+	articleInlineImage,
+	categoryImage,
+	categorySecondaryImage,
+	contactImage,
+	imageBackendServer,
+	imageDesignFigma,
+	imageErpDashboard,
+	imageHandover,
+	imageRealEstate,
+	lookupImage,
+	productImage,
+} from "./images";
 import { PRODUCTS, type SiteProduct } from "./products";
 import {
 	ArticleCard,
@@ -33,7 +45,6 @@ import {
 	PageHero,
 	ProductRow,
 	SectionHead,
-	posterFor,
 	productName,
 	tierLabelKey,
 } from "./ui";
@@ -59,36 +70,31 @@ export function AboutView() {
 		{
 			title: t("mer.landing.aboutGoal1Title"),
 			text: t("mer.landing.aboutGoal1Text"),
-			img: POSTER_BACKEND,
-			pos: "50% 42%",
+			img: imageErpDashboard,
 			flip: false,
 		},
 		{
 			title: t("mer.landing.aboutGoal2Title"),
 			text: t("mer.landing.aboutGoal2Text"),
-			img: POSTER_LAUNCH,
-			pos: "50% 40%",
+			img: imageDesignFigma,
 			flip: true,
 		},
 		{
 			title: t("mer.landing.aboutTeamTitle"),
 			text: t("mer.landing.aboutTeamText"),
-			img: POSTER_BACKEND,
-			pos: "50% 66%",
+			img: imageHandover,
 			flip: false,
 		},
 		{
 			title: t("mer.landing.aboutSaigonTitle"),
 			text: t("mer.landing.aboutSaigonText"),
-			img: POSTER_LAUNCH,
-			pos: "50% 64%",
+			img: imageRealEstate,
 			flip: true,
 		},
 		{
 			title: t("mer.landing.aboutSupportTitle"),
 			text: t("mer.landing.aboutSupportText"),
-			img: POSTER_LAUNCH,
-			pos: "64% 42%",
+			img: imageBackendServer,
 			flip: false,
 		},
 	];
@@ -122,12 +128,11 @@ export function AboutView() {
 						>
 							<figure>
 								<Image
-									src={row.img}
-									alt={row.title}
-									width={900}
-									height={675}
+									src={row.img.src}
+									alt={t(row.img.altKey)}
+									width={800}
+									height={600}
 									sizes="(max-width: 820px) 92vw, 560px"
-									style={{ objectPosition: row.pos }}
 								/>
 							</figure>
 							<div>
@@ -242,6 +247,21 @@ export function CategoryDetailView({ slug }: { slug: string }) {
 							),
 						)}
 					</ul>
+					<div className={site.articleHeroImg}>
+						<Image
+							src={
+								lookupImage(categorySecondaryImage, category.slug)
+									.src
+							}
+							alt={t(
+								lookupImage(categorySecondaryImage, category.slug)
+									.altKey,
+							)}
+							width={1180}
+							height={590}
+							sizes="(max-width: 900px) 92vw, 1180px"
+						/>
+					</div>
 				</div>
 			</section>
 			<section className={`${styles.section} ${styles.sectionTint}`}>
@@ -528,9 +548,17 @@ export function ProductDetailView({ slug }: { slug: string }) {
 				product.categories.includes(category),
 			),
 	).slice(0, 4);
-	const gallery = [0, 1, 2].map((offset) =>
-		posterFor(`${product.slug}-${offset}`),
-	);
+	const gallery = [
+		productImage(product.slug, product.groupVi),
+		lookupImage(categoryImage, product.categories[0] ?? ""),
+		lookupImage(categorySecondaryImage, product.categories[0] ?? ""),
+		...ALL_SITE_IMAGES,
+	]
+		.filter(
+			(image, index, all) =>
+				all.findIndex((item) => item.src === image.src) === index,
+		)
+		.slice(0, 3);
 	return (
 		<>
 			<PageHero
@@ -574,17 +602,14 @@ export function ProductDetailView({ slug }: { slug: string }) {
 							))}
 						</ul>
 						<div className={site.galleryStrip}>
-							{gallery.map((poster, index) => (
-								<figure key={index}>
+							{gallery.map((image) => (
+								<figure key={image.src}>
 									<Image
-										src={poster.src}
-										alt={name}
+										src={image.src}
+										alt={t(image.altKey)}
 										width={440}
 										height={330}
 										sizes="(max-width: 640px) 46vw, 300px"
-										style={{
-											objectPosition: poster.pos,
-										}}
 									/>
 								</figure>
 							))}
@@ -714,7 +739,7 @@ export function ExampleDetailView({ slug }: { slug: string }) {
 		0,
 		3,
 	);
-	const poster = posterFor(example.slug);
+	const image = lookupImage(categoryImage, example.categorySlug);
 	return (
 		<>
 			<PageHero
@@ -752,12 +777,11 @@ export function ExampleDetailView({ slug }: { slug: string }) {
 						))}
 						<div className={site.articleHeroImg}>
 							<Image
-								src={poster.src}
-								alt={pick(example.name)}
+								src={image.src}
+								alt={t(image.altKey)}
 								width={1100}
 								height={550}
 								sizes="(max-width: 900px) 92vw, 760px"
-								style={{ objectPosition: poster.pos }}
 							/>
 						</div>
 						<h2>{t("mer.landing.exampleHighlights")}</h2>
@@ -954,7 +978,7 @@ export function ArticleDetailView({ slug }: { slug: string }) {
 			),
 		)
 		.slice(0, 3);
-	const poster = posterFor(article.slug);
+	const inlineImage = lookupImage(articleInlineImage, article.slug);
 	const date = new Intl.DateTimeFormat(
 		language === "vi" ? "vi-VN" : "en-GB",
 		{ day: "2-digit", month: "2-digit", year: "numeric" },
@@ -995,12 +1019,11 @@ export function ArticleDetailView({ slug }: { slug: string }) {
 				<div className={styles.container}>
 					<div className={site.articleHeroImg}>
 						<Image
-							src={poster.src}
-							alt={pick(article.title)}
+							src={inlineImage.src}
+							alt={t(inlineImage.altKey)}
 							width={1180}
 							height={590}
 							sizes="(max-width: 900px) 92vw, 1180px"
-							style={{ objectPosition: poster.pos }}
 						/>
 					</div>
 					<article
@@ -1009,25 +1032,35 @@ export function ArticleDetailView({ slug }: { slug: string }) {
 					>
 						{article.blocks.map((block, index) => {
 							if (block.type === "heading") {
-								return <h2 key={index}>{pick(block.text)}</h2>;
+								return (
+									<React.Fragment key={index}>
+										<h2>{pick(block.text)}</h2>
+										</React.Fragment>
+								);
 							}
 							if (block.type === "quote") {
 								return (
-									<blockquote key={index}>
-										{pick(block.text)}
-									</blockquote>
+									<React.Fragment key={index}>
+										<blockquote>{pick(block.text)}</blockquote>
+										</React.Fragment>
 								);
 							}
 							if (block.type === "list") {
 								return (
-									<ul key={index}>
+									<React.Fragment key={index}>
+									<ul>
 										{block.items[language].map((item) => (
 											<li key={item}>{item}</li>
 										))}
 									</ul>
+									</React.Fragment>
 								);
 							}
-							return <p key={index}>{pick(block.text)}</p>;
+							return (
+								<React.Fragment key={index}>
+									<p>{pick(block.text)}</p>
+								</React.Fragment>
+							);
 						})}
 						<p>
 							<Link href="/bai-viet">
@@ -1154,12 +1187,11 @@ export function ContactView() {
 					<div>
 						<figure className={styles.contactPhoto}>
 							<Image
-								src={POSTER_LAUNCH}
-								alt={t("mer.landing.contactImgAlt")}
-								width={900}
-								height={1100}
+								src={contactImage.src}
+								alt={t(contactImage.altKey)}
+								width={800}
+								height={600}
 								sizes="(max-width: 900px) 92vw, 460px"
-								style={{ objectPosition: "50% 62%" }}
 							/>
 							<figcaption>
 								{t("mer.landing.footerSaigon")}

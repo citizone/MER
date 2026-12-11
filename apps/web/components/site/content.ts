@@ -12,8 +12,6 @@ export interface SiteCategory {
 	highlights: { vi: string[]; en: string[] };
 }
 
-export const POSTER_BACKEND = "/images/mer-poster-backend.svg";
-export const POSTER_LAUNCH = "/images/mer-poster-launch.svg";
 
 export const CATEGORIES: SiteCategory[] = [
 	{

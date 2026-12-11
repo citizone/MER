@@ -25,16 +25,19 @@ import styles from "./landing.module.css";
 import { useLanguage } from "../site/language";
 import ContactForm, { type ContactPrefill } from "../site/ContactForm";
 import { ARTICLES as SITE_ARTICLES } from "../site/content";
+import {
+	articleImage,
+	categoryImage,
+	contactImage,
+	galleryImages,
+	heroImage,
+	lookupImage,
+	processImage,
+} from "../site/images";
 
-/**
- * MER poster artwork. The posters ship as SVG files with the JPEG
- * embedded (see the note inside each file) because the workspace
- * GitHub snapshot push cannot carry binary files; gallery, article
- * and contact visuals are crops of these two posters selected with
- * object-position, so no extra image files are needed.
- */
-const POSTER_BACKEND = "/images/mer-poster-backend.svg";
-const POSTER_LAUNCH = "/images/mer-poster-launch.svg";
+/** Photos per industry/project live in ../site/images (one image per
+ * category, example and article; the MER poster stays as the hero
+ * brand visual only). */
 
 /** Industry packs; ids double as anchor targets and form values. */
 const PACKS: {
@@ -121,36 +124,6 @@ const NEEDS: LandingKey[] = [
 	"mer.landing.pillNeedCustom",
 ];
 
-const GALLERY: {
-	src: string;
-	pos: string;
-	caption: LandingKey;
-	tall?: boolean;
-}[] = [
-	{ src: POSTER_BACKEND, pos: "50% 40%", caption: "mer.landing.gal1" },
-	{
-		src: POSTER_BACKEND,
-		pos: "6% 46%",
-		caption: "mer.landing.gal7",
-		tall: true,
-	},
-	{ src: POSTER_LAUNCH, pos: "50% 40%", caption: "mer.landing.gal2" },
-	{ src: POSTER_BACKEND, pos: "50% 68%", caption: "mer.landing.gal3" },
-	{
-		src: POSTER_LAUNCH,
-		pos: "64% 42%",
-		caption: "mer.landing.gal6",
-		tall: true,
-	},
-	{ src: POSTER_LAUNCH, pos: "50% 66%", caption: "mer.landing.gal4" },
-	{ src: POSTER_BACKEND, pos: "50% 7%", caption: "mer.landing.gal5" },
-	{
-		src: POSTER_LAUNCH,
-		pos: "4% 46%",
-		caption: "mer.landing.gal8",
-		tall: true,
-	},
-];
 
 const PROCESS: { title: LandingKey; text: LandingKey }[] = [
 	{ title: "mer.landing.proc1Title", text: "mer.landing.proc1Text" },
@@ -270,7 +243,7 @@ const LandingPage = () => {
 					</div>
 					<figure className={styles.heroPoster}>
 						<Image
-							src={POSTER_BACKEND}
+							src={heroImage.src}
 							alt={t("mer.landing.heroPosterAlt")}
 							width={900}
 							height={1125}
@@ -337,8 +310,8 @@ const LandingPage = () => {
 				<div className={`${styles.container} ${styles.introGrid}`}>
 					<figure className={styles.introPoster}>
 						<Image
-							src={POSTER_LAUNCH}
-							alt={t("mer.landing.introImgAlt")}
+							src={processImage.src}
+							alt={t(processImage.altKey)}
 							width={900}
 							height={1125}
 							sizes="(max-width: 900px) 86vw, 400px"
@@ -400,7 +373,7 @@ const LandingPage = () => {
 				</div>
 			</section>
 
-			{/* Mosaic gallery of poster crops. */}
+			{/* Mosaic gallery of project photos. */}
 			<section className={styles.section}>
 				<div className={styles.container}>
 					<p className={styles.kickerDark}>
@@ -413,20 +386,23 @@ const LandingPage = () => {
 						{t("mer.landing.galleryLead")}
 					</p>
 					<div className={styles.mosaic}>
-						{GALLERY.map((item) => (
+						{galleryImages.map((item, index) => (
 							<figure
-								key={item.caption}
-								className={item.tall ? styles.mosaicTall : ""}
+								key={item.src}
+								className={
+									index === 1 || index === 4 || index === 7
+										? styles.mosaicTall
+										: ""
+								}
 							>
 								<Image
 									src={item.src}
-									alt={t(item.caption)}
-									width={900}
-									height={item.tall ? 1200 : 640}
+									alt={t(item.altKey)}
+									width={800}
+									height={600}
 									sizes="(max-width: 640px) 92vw, (max-width: 1024px) 46vw, 300px"
-									style={{ objectPosition: item.pos }}
 								/>
-								<figcaption>{t(item.caption)}</figcaption>
+								<figcaption>{t(item.captionKey)}</figcaption>
 							</figure>
 						))}
 					</div>
@@ -459,18 +435,13 @@ const LandingPage = () => {
 								}`}
 							>
 								<div className={styles.packVisual}>
-									<svg
-										viewBox="0 0 24 24"
-										fill="none"
-										stroke="currentColor"
-										strokeWidth="1.6"
-										strokeLinecap="round"
-										strokeLinejoin="round"
-										aria-hidden="true"
-										focusable="false"
-									>
-										<path d={pack.icon} />
-									</svg>
+									<Image
+									src={lookupImage(categoryImage, PACK_CATEGORY[pack.id] ?? "").src}
+									alt={t(lookupImage(categoryImage, PACK_CATEGORY[pack.id] ?? "").altKey)}
+									width={640}
+									height={360}
+									sizes="(max-width: 640px) 92vw, 380px"
+								/>
 									<span>{t(pack.tag)}</span>
 									{selectedPack === pack.id ? (
 										<em>{t("mer.landing.packSelected")}</em>
@@ -549,13 +520,12 @@ const LandingPage = () => {
 								className={styles.articleRow}
 							>
 								<Image
-									src={POSTER_BACKEND}
-									alt={pick(article.title)}
-									width={780}
-									height={520}
+									src={lookupImage(articleImage, article.slug).src}
+									alt={t(lookupImage(articleImage, article.slug).altKey)}
+									width={640}
+									height={480}
 									sizes="(max-width: 640px) 92vw, 280px"
-									style={{ objectPosition: "50% 40%" }}
-								/>
+										/>
 								<div>
 									<p className={styles.articleMeta}>
 										{article.date}
@@ -651,12 +621,11 @@ const LandingPage = () => {
 					</div>
 					<figure className={styles.contactPhoto}>
 						<Image
-							src={POSTER_LAUNCH}
-							alt={t("mer.landing.contactImgAlt")}
-							width={900}
-							height={1100}
+							src={contactImage.src}
+							alt={t(contactImage.altKey)}
+							width={800}
+							height={600}
 							sizes="(max-width: 900px) 92vw, 460px"
-							style={{ objectPosition: "50% 62%" }}
 						/>
 						<figcaption>{t("mer.landing.footerSaigon")}</figcaption>
 					</figure>
