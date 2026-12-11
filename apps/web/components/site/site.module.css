@@ -1025,12 +1025,14 @@ button.chip:hover {
 /* Featured card fills the full panel height: the image flexes to cover
    whatever space the link columns set, text sits under it — no empty
    brown block under a fixed-height image. */
-.megaFeatured { display: flex; flex-direction: column; gap: 8px; height: 100%; box-sizing: border-box; background: #2a1706; color: #f7ead2; border-radius: 20px; padding: 14px; text-decoration: none; border-bottom: 0 !important; }
+.megaFeatured { display: flex; flex-direction: column; align-items: center; gap: 7px; height: 100%; box-sizing: border-box; background: #2a1706; color: #f7ead2; border-radius: 20px; padding: 16px 16px 20px; text-align: center; text-decoration: none; border-bottom: 0 !important; }
 .megaFeatured img { width: 100%; flex: 1 1 0; min-height: 120px; max-height: 230px; object-fit: cover; object-position: center 28%; border-radius: 14px; display: block; transition: filter .25s ease; }
 .megaFeatured:hover img { filter: brightness(1.07); }
-.megaFeatured strong { font-size: 1rem; line-height: 1.3; }
-.megaFeatured span { color: #e8d9bd; font-size: .85rem; font-weight: 550; line-height: 1.5; }
-.megaFeatured em { color: #e8c476; font-style: normal; font-weight: 850; font-size: .88rem; }
+/* Text under the featured image: centered, evenly padded away from
+   the card edges, balanced line spacing. */
+.megaFeatured strong { font-size: 1.02rem; line-height: 1.35; margin-top: 6px; padding-inline: 10px; text-align: center; }
+.megaFeatured span { color: #e8d9bd; font-size: .86rem; font-weight: 550; line-height: 1.6; padding-inline: 12px; text-align: center; text-wrap: balance; }
+.megaFeatured em { color: #e8c476; font-style: normal; font-weight: 850; font-size: .88rem; line-height: 1.4; margin-top: 2px; padding-inline: 10px; text-align: center; }
 .megaFeatured:hover { color: #fff3da; }
 .megaMobileCta { display: none; }
 .footerGridNew { display: grid; grid-template-columns: minmax(230px,1.35fr) repeat(5, minmax(140px,1fr)); gap: 34px; padding-bottom: 44px; }
