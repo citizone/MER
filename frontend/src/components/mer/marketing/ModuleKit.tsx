@@ -8,6 +8,8 @@
 // come from real API records passed in by the caller — no sample data.
 
 import React, { useMemo } from "react";
+import { useTranslation } from "react-i18next";
+import { matchesSearch } from "@/lib/mer/text";
 import ReactApexChart from "react-apexcharts";
 import {
   Button,
@@ -30,11 +32,10 @@ export const t = (vi: string, en: string): string => (isEn() ? en : vi);
 export const newestFirst = <T,>(rows: T[], at: (r: T) => number): T[] =>
   [...rows].sort((a, b) => at(b) - at(a));
 
-export const matches = (query: string, ...parts: (string | number | undefined | null)[]): boolean => {
-  const q = query.trim().toLowerCase();
-  if (!q) return true;
-  return parts.some(p => String(p ?? "").toLowerCase().includes(q));
-};
+export const matches = (
+  query: string,
+  ...parts: (string | number | undefined | null)[]
+): boolean => matchesSearch(query, ...parts);
 
 /** Client paging over an already newest-first, search-filtered list. */
 export function pageSlice<T>(rows: T[], page: number, pageSize = 10): T[] {
@@ -99,6 +100,7 @@ export function BarChartCard({
   seriesName: string;
   format?: (v: number) => string;
 }) {
+  const { t } = useTranslation();
   const { options, series } = useMemo(() => {
     const opts: any = {
       chart: { type: "bar", height: 260, toolbar: { show: false } },
@@ -133,7 +135,7 @@ export function BarChartCard({
         <h5 className="card-title mb-3">{title}</h5>
         {values.length === 0 || values.every(v => v === 0) ? (
           <p className="text-muted text-center py-5 mb-0">
-            {t("Chưa có dữ liệu để vẽ biểu đồ.", "No data to chart yet.")}
+            {t("mer.marketing.noDataToChartYet")}
           </p>
         ) : (
           <div dir="ltr">
@@ -188,6 +190,7 @@ export function DetailModal({
   children: React.ReactNode;
   footer?: React.ReactNode;
 }) {
+  const { t } = useTranslation();
   return (
     <Modal isOpen={isOpen} toggle={onClose} centered size="lg">
       <ModalHeader toggle={onClose}>{title}</ModalHeader>
@@ -195,7 +198,7 @@ export function DetailModal({
       <ModalFooter>
         {footer}
         <Button color="light" onClick={onClose}>
-          {t("Đóng", "Close")}
+          {t("mer.marketing.close")}
         </Button>
       </ModalFooter>
     </Modal>

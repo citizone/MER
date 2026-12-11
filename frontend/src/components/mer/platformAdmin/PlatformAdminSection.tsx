@@ -36,6 +36,13 @@ import {
   type TenantBranding,
   type UpdateBrandingBody,
 } from "@/lib/mer/platformAdmin";
+import { useTranslation } from "react-i18next";
+import i18n from "@/components/Common/data/i18n";
+// Module-level labels/configs cannot call hooks; they resolve through the
+// same i18next instance (keySeparator: false). Components shadow this with
+// useTranslation() so they re-render on language change.
+const t = (key: string, options?: Record<string, unknown>): string =>
+  i18n.t(key, options as never) as unknown as string;
 
 // ─────────────────────────────────────────────────────────────────────────────
 // platform-admin screens (frontend Phase 6 — FEA-42).
@@ -68,6 +75,7 @@ const BrandingForm = ({
   onSave: (patch: UpdateBrandingBody) => Promise<void>;
   saving: boolean;
 }) => {
+  const { t } = useTranslation();
   const [form, setForm] = useState({
     appName: branding.appName,
     logoUrl: branding.logoUrl ?? "",
@@ -95,7 +103,7 @@ const BrandingForm = ({
       <Row>
         <Col md={4}>
           <FormGroup>
-            <Label>Tên ứng dụng</Label>
+            <Label>{t("mer.platformAdmin.applicationName")}</Label>
             <Input value={form.appName} onChange={e => setForm({ ...form, appName: e.target.value })} />
           </FormGroup>
         </Col>
@@ -107,19 +115,19 @@ const BrandingForm = ({
         </Col>
         <Col md={2}>
           <FormGroup>
-            <Label>Múi giờ</Label>
+            <Label>{t("mer.platformAdmin.timeZone")}</Label>
             <Input value={form.timezone} onChange={e => setForm({ ...form, timezone: e.target.value })} />
           </FormGroup>
         </Col>
         <Col md={2}>
           <FormGroup>
-            <Label>Ngôn ngữ</Label>
+            <Label>{t("mer.platformAdmin.language")}</Label>
             <Input value={form.locale} onChange={e => setForm({ ...form, locale: e.target.value })} />
           </FormGroup>
         </Col>
         <Col md={3}>
           <FormGroup>
-            <Label>Màu chính</Label>
+            <Label>{t("mer.platformAdmin.primaryColour")}</Label>
             <div className="d-flex gap-2 align-items-center">
               <Input type="color" value={form.primaryColor} onChange={e => setForm({ ...form, primaryColor: e.target.value })} style={{ width: 56, padding: 2 }} />
               <Input value={form.primaryColor} onChange={e => setForm({ ...form, primaryColor: e.target.value })} />
@@ -128,7 +136,7 @@ const BrandingForm = ({
         </Col>
         <Col md={3}>
           <FormGroup>
-            <Label>Màu nhấn</Label>
+            <Label>{t("mer.platformAdmin.accentColour")}</Label>
             <div className="d-flex gap-2 align-items-center">
               <Input type="color" value={form.accentColor} onChange={e => setForm({ ...form, accentColor: e.target.value })} style={{ width: 56, padding: 2 }} />
               <Input value={form.accentColor} onChange={e => setForm({ ...form, accentColor: e.target.value })} />
@@ -137,13 +145,13 @@ const BrandingForm = ({
         </Col>
         <Col md={3}>
           <FormGroup>
-            <Label>Mẫu ngành (industryTemplateId)</Label>
+            <Label>{t("mer.platformAdmin.industryTemplateIndustrytemplateid")}</Label>
             <Input value={form.industryTemplateId} onChange={e => setForm({ ...form, industryTemplateId: e.target.value })} placeholder="retail-electronics" />
           </FormGroup>
         </Col>
         <Col md={3}>
           <FormGroup>
-            <Label>Xem trước</Label>
+            <Label>{t("mer.platformAdmin.preview")}</Label>
             <div className="rounded p-3 d-flex align-items-center gap-3" style={{ background: form.primaryColor, color: "#fff" }}>
               {form.logoUrl ? (
                 // eslint-disable-next-line @next/next/no-img-element
@@ -173,16 +181,18 @@ const BrandingForm = ({
           })
         }
       >
-        {saving ? <Spinner size="sm" /> : "Lưu thương hiệu"}
+        {saving ? <Spinner size="sm" /> : t("mer.platformAdmin.saveBranding")}
       </Button>
       <span className="text-muted fs-12 ms-3">
-        Phiên bản hiện tại: v{branding.version} · cập nhật {fmtTime(branding.updatedAt)}
+        
+        {t("mer.platformAdmin.currentVersionV")}{branding.version}  {t("mer.platformAdmin.updated")} {fmtTime(branding.updatedAt)}
       </span>
     </React.Fragment>
   );
 };
 
 const TenantsView = ({ onSelectTenant }: { onSelectTenant: (tenant: PlatformTenant) => void }) => {
+  const { t } = useTranslation();
   const [page, setPage] = useState<PageResult<PlatformTenant> | null>(null);
   const [pageNum, setPageNum] = useState(1);
   const [statusFilter, setStatusFilter] = useState("");
@@ -208,7 +218,7 @@ const TenantsView = ({ onSelectTenant }: { onSelectTenant: (tenant: PlatformTena
         )
       );
     } catch (e) {
-      setError(errText(e, "Không tải được danh sách tenant."));
+      setError(errText(e, t("mer.platformAdmin.couldNotLoadTheTenantList")));
     }
   }, [pageNum, statusFilter]);
 
@@ -222,7 +232,7 @@ const TenantsView = ({ onSelectTenant }: { onSelectTenant: (tenant: PlatformTena
       <SuccessNotice message={success} />
       <Card>
         <CardBody>
-          <h5 className="card-title mb-3">Tạo tenant mới (provisioning — CORE-01)</h5>
+          <h5 className="card-title mb-3">{t("mer.platformAdmin.createANewTenantProvisioningCore01")}</h5>
           <Row>
             <Col md={2}>
               <FormGroup>
@@ -232,13 +242,13 @@ const TenantsView = ({ onSelectTenant }: { onSelectTenant: (tenant: PlatformTena
             </Col>
             <Col md={3}>
               <FormGroup>
-                <Label>Tên tổ chức</Label>
+                <Label>{t("mer.platformAdmin.organisationName")}</Label>
                 <Input value={form.name} onChange={e => setForm({ ...form, name: e.target.value })} />
               </FormGroup>
             </Col>
             <Col md={2}>
               <FormGroup>
-                <Label>Gói</Label>
+                <Label>{t("mer.platformAdmin.plan")}</Label>
                 <Input type="select" value={form.packageTier} onChange={e => setForm({ ...form, packageTier: e.target.value })}>
                   {["trial", "standard", "premium", "enterprise"].map(t => (
                     <option key={t} value={t}>
@@ -250,19 +260,19 @@ const TenantsView = ({ onSelectTenant }: { onSelectTenant: (tenant: PlatformTena
             </Col>
             <Col md={3}>
               <FormGroup>
-                <Label>Email chủ sở hữu</Label>
+                <Label>{t("mer.platformAdmin.ownerEmail")}</Label>
                 <Input value={form.ownerEmail} onChange={e => setForm({ ...form, ownerEmail: e.target.value })} placeholder="owner@shop.vn" />
               </FormGroup>
             </Col>
             <Col md={2}>
               <FormGroup>
-                <Label>Tên chủ sở hữu</Label>
+                <Label>{t("mer.platformAdmin.ownerName")}</Label>
                 <Input value={form.ownerDisplayName} onChange={e => setForm({ ...form, ownerDisplayName: e.target.value })} />
               </FormGroup>
             </Col>
             <Col md={3}>
               <FormGroup>
-                <Label>Khoá yêu cầu (idempotency, tuỳ chọn)</Label>
+                <Label>{t("mer.platformAdmin.requestKeyIdempotencyOptional")}</Label>
                 <Input value={form.requestKey} onChange={e => setForm({ ...form, requestKey: e.target.value })} placeholder="req-2026-0001" />
               </FormGroup>
             </Col>
@@ -285,30 +295,29 @@ const TenantsView = ({ onSelectTenant }: { onSelectTenant: (tenant: PlatformTena
                     requestKey: form.requestKey || undefined,
                   });
                   setSuccess(
-                    `Đã tạo tenant ${tenant.slug} cùng tài khoản chủ sở hữu ${tenant.ownerEmail} (vai trò owner, bắt buộc MFA ở lần đăng nhập đầu).`
+                    t("mer.platformAdmin.tenantValueCreatedWithOwnerAccountValue", { v0: tenant.slug, v1: tenant.ownerEmail })
                   );
                   await load();
                 } catch (e) {
-                  setError(errText(e, "Không tạo được tenant (slug có thể đã tồn tại)."));
+                  setError(errText(e, t("mer.platformAdmin.couldNotCreateTheTenantTheSlug")));
                 } finally {
                   setBusy(false);
                 }
               })()
             }
           >
-            {busy ? <Spinner size="sm" /> : "Tạo tenant"}
+            {busy ? <Spinner size="sm" /> : t("mer.platformAdmin.createTenant")}
           </Button>
           <p className="text-muted fs-13 mt-3 mb-0">
-            Việc tạo tenant là idempotent theo khoá yêu cầu: gửi lại cùng một khoá sẽ trả về tenant gốc thay vì tạo
-            trùng. Mật khẩu của chủ sở hữu không bao giờ hiển thị ở đây — chủ sở hữu đặt mật khẩu qua luồng tài khoản
-            người dùng và phải đổi ở lần đăng nhập đầu tiên.
+            
+            {t("mer.platformAdmin.tenantCreationIsIdempotentByRequestKey")}
           </p>
         </CardBody>
       </Card>
       <Card>
         <CardBody>
           <div className="d-flex justify-content-between align-items-center mb-3">
-            <h5 className="card-title mb-0">Tenant trên nền tảng</h5>
+            <h5 className="card-title mb-0">{t("mer.platformAdmin.tenantsOnThePlatform")}</h5>
             <Input
               type="select"
               style={{ maxWidth: 200 }}
@@ -318,7 +327,7 @@ const TenantsView = ({ onSelectTenant }: { onSelectTenant: (tenant: PlatformTena
                 setPageNum(1);
               }}
             >
-              <option value="">Tất cả trạng thái</option>
+              <option value="">{t("mer.platformAdmin.allStatuses")}</option>
               <option value="active">active</option>
               <option value="suspended">suspended</option>
             </Input>
@@ -327,54 +336,55 @@ const TenantsView = ({ onSelectTenant }: { onSelectTenant: (tenant: PlatformTena
             <thead>
               <tr>
                 <th>Slug</th>
-                <th>Tên</th>
-                <th>Gói</th>
-                <th>Chủ sở hữu</th>
-                <th>Trạng thái</th>
-                <th>Tạo lúc</th>
+                <th>{t("mer.platformAdmin.name")}</th>
+                <th>{t("mer.platformAdmin.plan")}</th>
+                <th>{t("mer.platformAdmin.owner")}</th>
+                <th>{t("mer.platformAdmin.status")}</th>
+                <th>{t("mer.platformAdmin.createdAt")}</th>
                 <th></th>
               </tr>
             </thead>
             <tbody>
-              {(page?.items ?? []).map(t => (
-                <tr key={t.id}>
+              {(page?.items ?? []).map(entry => (
+                <tr key={entry.id}>
                   <td>
-                    <code>{t.slug}</code>
+                    <code>{entry.slug}</code>
                   </td>
-                  <td className="fw-medium">{t.name}</td>
-                  <td>{t.packageTier}</td>
+                  <td className="fw-medium">{entry.name}</td>
+                  <td>{entry.packageTier}</td>
                   <td className="fs-13">
-                    {t.ownerEmail}
+                    {entry.ownerEmail}
                   </td>
                   <td>
-                    <Badge color={STATUS_BADGE[t.status]}>{t.status}</Badge>
+                    <Badge color={STATUS_BADGE[entry.status]}>{entry.status}</Badge>
                   </td>
-                  <td className="fs-13">{fmtTime(t.createdAt)}</td>
+                  <td className="fs-13">{fmtTime(entry.createdAt)}</td>
                   <td className="text-nowrap">
-                    <Button size="sm" color="primary" outline onClick={() => onSelectTenant(t)}>
-                      Thương hiệu
+                    <Button size="sm" color="primary" outline onClick={() => onSelectTenant(entry)}>
+                      
+                      {t("mer.platformAdmin.branding")}
                     </Button>{" "}
                     <Button
                       size="sm"
-                      color={t.status === "active" ? "danger" : "success"}
+                      color={entry.status === "active" ? "danger" : "success"}
                       outline
                       onClick={() =>
                         void (async () => {
                           try {
-                            await setTenantSuspended(t.id, t.status === "active");
+                            await setTenantSuspended(entry.id, entry.status === "active");
                             setSuccess(
-                              t.status === "active"
-                                ? `Đã tạm dừng tenant ${t.slug} — lớp bảo vệ tenancy chặn mọi truy cập ngay.`
-                                : `Đã kích hoạt lại tenant ${t.slug}.`
+                              entry.status === "active"
+                                ? t("mer.platformAdmin.tenantValueSuspendedTheTenancyGuardBlocks", { v0: entry.slug })
+                                : t("mer.platformAdmin.tenantValueReactivated", { v0: entry.slug })
                             );
                             await load();
                           } catch (e) {
-                            setError(errText(e, "Không đổi được trạng thái tenant."));
+                            setError(errText(e, t("mer.platformAdmin.couldNotChangeTheTenantStatus")));
                           }
                         })()
                       }
                     >
-                      {t.status === "active" ? "Tạm dừng" : "Kích hoạt"}
+                      {entry.status === "active" ? t("mer.platformAdmin.paused") : t("mer.platformAdmin.activate")}
                     </Button>
                   </td>
                 </tr>
@@ -389,6 +399,7 @@ const TenantsView = ({ onSelectTenant }: { onSelectTenant: (tenant: PlatformTena
 };
 
 const BrandingView = ({ tenant }: { tenant: PlatformTenant | null }) => {
+  const { t } = useTranslation();
   const orgId = useOrgId(platformOrgId);
   const [branding, setBranding] = useState<TenantBranding | null>(null);
   const [ownBranding, setOwnBranding] = useState<TenantBranding | null>(null);
@@ -411,7 +422,7 @@ const BrandingView = ({ tenant }: { tenant: PlatformTenant | null }) => {
     if (!selectedId) return;
     getTenantBrandingAdmin(selectedId)
       .then(setBranding)
-      .catch(e => setError(errText(e, "Không tải được thương hiệu tenant.")));
+      .catch(e => setError(errText(e, t("mer.platformAdmin.couldNotLoadTenantBranding"))));
   }, [selectedId]);
 
   useEffect(() => {
@@ -427,7 +438,7 @@ const BrandingView = ({ tenant }: { tenant: PlatformTenant | null }) => {
       <SuccessNotice message={success} />
       <Card>
         <CardBody>
-          <h5 className="card-title mb-3">Thương hiệu theo tenant (phía nền tảng — CORE-06)</h5>
+          <h5 className="card-title mb-3">{t("mer.platformAdmin.perTenantBrandingPlatformSideCore06")}</h5>
           <FormGroup style={{ maxWidth: 420 }}>
             <Label>Tenant</Label>
             <Input type="select" value={selectedId} onChange={e => setSelectedId(e.target.value)}>
@@ -450,9 +461,9 @@ const BrandingView = ({ tenant }: { tenant: PlatformTenant | null }) => {
                   const updated = await updateTenantBranding(selectedId, patch);
                   setBranding(updated);
                   window.dispatchEvent(new CustomEvent("mer:branding-updated", { detail: updated }));
-                  setSuccess("Đã lưu thương hiệu tenant — khung giao diện áp dụng ngay nếu đây là tổ chức đang đăng nhập.");
+                  setSuccess(t("mer.platformAdmin.tenantBrandingSavedTheShellAppliesIt"));
                 } catch (e) {
-                  setError(errText(e, "Không lưu được thương hiệu."));
+                  setError(errText(e, t("mer.platformAdmin.couldNotSaveBranding")));
                 } finally {
                   setBusy(false);
                 }
@@ -463,26 +474,24 @@ const BrandingView = ({ tenant }: { tenant: PlatformTenant | null }) => {
       </Card>
       <Card>
         <CardBody>
-          <h5 className="card-title mb-3">Thương hiệu tổ chức đang đăng nhập (bản đọc phía tenant)</h5>
+          <h5 className="card-title mb-3">{t("mer.platformAdmin.brandingOfTheSignedInOrganisationTenant")}</h5>
           <p className="text-muted fs-13">
-            Đây là thương hiệu mà khung quản trị đang áp dụng (tiêu đề trang,
-            logo đầu trang và màu chủ đạo). Phía tổ chức chỉ xem được; thay
-            đổi thương hiệu do nhà vận hành nền tảng thực hiện ở biểu mẫu
-            phía trên.
+            
+            {t("mer.platformAdmin.thisIsTheBrandingTheAdminShell")}
           </p>
           {ownBranding ? (
             <Table className="align-middle mb-0" style={{ maxWidth: 720 }}>
               <tbody>
                 <tr>
-                  <th style={{ width: 220 }}>Tên ứng dụng</th>
+                  <th style={{ width: 220 }}>{t("mer.platformAdmin.applicationName")}</th>
                   <td>{ownBranding.appName}</td>
                 </tr>
                 <tr>
                   <th>Logo</th>
-                  <td className="fs-13">{ownBranding.logoUrl ?? "— (dùng logo mặc định của mẫu)"}</td>
+                  <td className="fs-13">{ownBranding.logoUrl ?? t("mer.platformAdmin.usingTheTemplateDefaultLogo")}</td>
                 </tr>
                 <tr>
-                  <th>Màu chính / màu nhấn</th>
+                  <th>{t("mer.platformAdmin.primaryAccentColour")}</th>
                   <td>
                     <span className="badge me-2" style={{ background: ownBranding.primaryColor }}>
                       {ownBranding.primaryColor}
@@ -493,21 +502,21 @@ const BrandingView = ({ tenant }: { tenant: PlatformTenant | null }) => {
                   </td>
                 </tr>
                 <tr>
-                  <th>Múi giờ / ngôn ngữ</th>
+                  <th>{t("mer.platformAdmin.timeZoneLanguage")}</th>
                   <td>
                     {ownBranding.timezone} · {ownBranding.locale}
                   </td>
                 </tr>
                 <tr>
-                  <th>Phiên bản</th>
+                  <th>{t("mer.platformAdmin.version")}</th>
                   <td>
-                    v{ownBranding.version} · cập nhật {fmtTime(ownBranding.updatedAt)}
+                    v{ownBranding.version}  {t("mer.platformAdmin.updated")} {fmtTime(ownBranding.updatedAt)}
                   </td>
                 </tr>
               </tbody>
             </Table>
           ) : (
-            <p className="text-muted fs-13 mb-0">Chưa tải được bản ghi thương hiệu của tổ chức hiện tại.</p>
+            <p className="text-muted fs-13 mb-0">{t("mer.platformAdmin.couldNotLoadTheCurrentOrganisationBranding")}</p>
           )}
         </CardBody>
       </Card>
@@ -516,6 +525,7 @@ const BrandingView = ({ tenant }: { tenant: PlatformTenant | null }) => {
 };
 
 const PlatformAdminSection = ({ section }: { section: string }) => {
+  const { t } = useTranslation();
   const [selectedTenant, setSelectedTenant] = useState<PlatformTenant | null>(null);
   const [active, setActive] = useState(section);
 
@@ -524,13 +534,13 @@ const PlatformAdminSection = ({ section }: { section: string }) => {
   }, [section]);
 
   const titles: Record<string, string> = {
-    root: "Tenant trên nền tảng",
-    branding: "Nhận diện thương hiệu",
+    root: t("mer.platformAdmin.tenantsOnThePlatform"),
+    branding: t("mer.platformAdmin.brandIdentity"),
   };
   return (
     <div className="page-content">
       <div className="container-fluid">
-        <BreadCrumb title={titles[active] ?? "Quản trị nền tảng"} pageTitle="Hệ thống · Nền tảng" />
+        <BreadCrumb title={titles[active] ?? t("mer.platformAdmin.platformAdministration")} pageTitle={t("mer.platformAdmin.systemPlatform")} />
         {active === "root" && (
           <TenantsView
             onSelectTenant={t => {

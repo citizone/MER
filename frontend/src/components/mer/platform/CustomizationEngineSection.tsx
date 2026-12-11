@@ -4,7 +4,7 @@ import React from "react";
 import PlatformCrudView from "./PlatformCrudView";
 import { customizationSections } from "./configs";
 
-// Động cơ tuỳ biến (customization-engine): dedicated Velzon screens (dashboard KPI + CRUD) over the real
+// Customization engine (customization-engine): dedicated Velzon screens (dashboard KPI + CRUD) over the real
 // backend surface, configured in ./configs.tsx.
 export default function CustomizationEngineSection({ section }: { section: string }) {
   if (section === "objects") return <PlatformCrudView config={customizationSections["objects"]} />;

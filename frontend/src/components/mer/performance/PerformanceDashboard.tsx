@@ -63,9 +63,9 @@ function Kpi({
 }
 
 export default function PerformanceDashboard() {
-  const { i18n } = useTranslation();
+  const { t, i18n } = useTranslation();
   const en = i18n.language?.startsWith("en");
-  const t = (vi: string, eng: string) => (en ? eng : vi);
+  const locale = en ? "en-US" : "vi-VN";
   const [data, setData] = useState<DashData | null>(null);
   const [failed, setFailed] = useState(false);
 
@@ -89,17 +89,17 @@ export default function PerformanceDashboard() {
       const accruals =
         ok<Awaited<ReturnType<typeof listCommissionAccruals>>>(2)?.items ?? [];
       const scored = reviews.filter(r => r.finalScore !== undefined);
-      const statusOrder: [string, string, string][] = [
-        ["draft", "Nháp", "Draft"],
-        ["self-submitted", "Đã tự đánh giá", "Self-submitted"],
-        ["manager-submitted", "Quản lý đã đánh giá", "Manager-submitted"],
-        ["completed", "Hoàn tất", "Completed"],
+      const statusOrder: [string, string][] = [
+        ["draft", "mer.performance.draft"],
+        ["self-submitted", "mer.performance.selfSubmitted"],
+        ["manager-submitted", "mer.performance.managerSubmitted"],
+        ["completed", "mer.performance.completed2"],
       ];
-      const ratingOrder: [string, string, string][] = [
-        ["outstanding", "Xuất sắc", "Outstanding"],
-        ["good", "Tốt", "Good"],
-        ["meets", "Đạt yêu cầu", "Meets expectations"],
-        ["needs-improvement", "Cần cải thiện", "Needs improvement"],
+      const ratingOrder: [string, string][] = [
+        ["outstanding", "mer.performance.outstanding"],
+        ["good", "mer.performance.good"],
+        ["meets", "mer.performance.meetsExpectations"],
+        ["needs-improvement", "mer.performance.needsImprovement"],
       ];
       setData({
         openCycles: cycles.filter(c => c.status === "open").length,
@@ -111,12 +111,12 @@ export default function PerformanceDashboard() {
             : scored.reduce((sum, r) => sum + (r.finalScore ?? 0), 0) /
               scored.length,
         pendingCommission: accruals.reduce((sum, a) => sum + a.amount, 0),
-        reviewsByStatus: statusOrder.map(([key, vi, eng]) => ({
-          label: t(vi, eng),
+        reviewsByStatus: statusOrder.map(([key, labelKey]) => ({
+          label: labelKey,
           value: reviews.filter(r => r.status === key).length,
         })),
-        reviewsByRating: ratingOrder.map(([key, vi, eng]) => ({
-          label: t(vi, eng),
+        reviewsByRating: ratingOrder.map(([key, labelKey]) => ({
+          label: labelKey,
           value: reviews.filter(r => r.rating === key).length,
         })),
       });
@@ -131,7 +131,7 @@ export default function PerformanceDashboard() {
     () => ({
       options: {
         chart: { type: "donut" as const },
-        labels: (data?.reviewsByStatus ?? []).map(d => d.label),
+        labels: (data?.reviewsByStatus ?? []).map(d => t(d.label)),
         colors: ["#f7b84b", "#299cdb", "#405189", "#0ab39c"],
         legend: { position: "bottom" as const },
         dataLabels: { enabled: false },
@@ -148,7 +148,7 @@ export default function PerformanceDashboard() {
         plotOptions: { bar: { columnWidth: "45%", borderRadius: 4 } },
         dataLabels: { enabled: false },
         xaxis: {
-          categories: (data?.reviewsByRating ?? []).map(d => d.label),
+          categories: (data?.reviewsByRating ?? []).map(d => t(d.label)),
           labels: { rotate: -20, trim: true },
         },
         yaxis: {
@@ -159,7 +159,7 @@ export default function PerformanceDashboard() {
       },
       series: [
         {
-          name: t("Phiếu đánh giá", "Reviews"),
+          name: t("mer.performance.reviews"),
           data: (data?.reviewsByRating ?? []).map(d => d.value),
         },
       ],
@@ -171,10 +171,7 @@ export default function PerformanceDashboard() {
   if (failed) {
     return (
       <Alert color="warning" className="py-2">
-        {t(
-          "Chưa tải được số liệu tổng quan hiệu suất.",
-          "Could not load the performance overview figures."
-        )}
+        {t("mer.performance.couldNotLoadThePerformanceOverviewFigures")}
       </Alert>
     );
   }
@@ -184,7 +181,7 @@ export default function PerformanceDashboard() {
         <CardBody className="text-center py-4">
           <Spinner size="sm" className="me-2" />
           <span className="text-muted">
-            {t("Đang tải số liệu tổng quan…", "Loading overview…")}
+            {t("mer.performance.loadingOverview")}
           </span>
         </CardBody>
       </Card>
@@ -200,23 +197,23 @@ export default function PerformanceDashboard() {
         <Kpi
           icon="ri-refresh-line"
           color="primary"
-          label={t("Chu kỳ đang mở", "Open cycles")}
-          value={data.openCycles.toLocaleString("vi-VN")}
+          label={t("mer.performance.openCycles")}
+          value={data.openCycles.toLocaleString(locale)}
         />
         <Kpi
           icon="ri-file-list-3-line"
           color="info"
-          label={t("Phiếu đánh giá", "Reviews")}
-          value={`${data.completedReviews.toLocaleString("vi-VN")} / ${data.totalReviews.toLocaleString("vi-VN")} ${t("hoàn tất", "completed")}`}
+          label={t("mer.performance.reviews")}
+          value={`${data.completedReviews.toLocaleString(locale)} / ${data.totalReviews.toLocaleString(locale)} ${t("mer.performance.completed")}`}
         />
         <Kpi
           icon="ri-star-line"
           color="warning"
-          label={t("Điểm cuối trung bình", "Average final score")}
+          label={t("mer.performance.averageFinalScore")}
           value={
             data.avgFinalScore === null
               ? "—"
-              : data.avgFinalScore.toLocaleString("vi-VN", {
+              : data.avgFinalScore.toLocaleString(locale, {
                   maximumFractionDigits: 1,
                 })
           }
@@ -224,7 +221,7 @@ export default function PerformanceDashboard() {
         <Kpi
           icon="ri-hand-coin-line"
           color="success"
-          label={t("Hoa hồng chờ vào lương", "Commission pending payroll")}
+          label={t("mer.performance.commissionPendingPayroll")}
           value={fmtVnd(data.pendingCommission)}
         />
       </Row>
@@ -233,11 +230,11 @@ export default function PerformanceDashboard() {
           <Card className="h-100">
             <CardBody>
               <h5 className="card-title mb-3">
-                {t("Phiếu đánh giá theo trạng thái", "Reviews by status")}
+                {t("mer.performance.reviewsByStatus")}
               </h5>
               {!hasStatus ? (
                 <p className="text-muted mb-0">
-                  {t("Chưa có phiếu đánh giá nào.", "No reviews yet.")}
+                  {t("mer.performance.noReviewsYet")}
                 </p>
               ) : (
                 <div dir="ltr">
@@ -257,14 +254,11 @@ export default function PerformanceDashboard() {
           <Card className="h-100">
             <CardBody>
               <h5 className="card-title mb-3">
-                {t("Xếp loại hiệu suất", "Performance ratings")}
+                {t("mer.performance.performanceRatings")}
               </h5>
               {!hasRating ? (
                 <p className="text-muted mb-0">
-                  {t(
-                    "Chưa có phiếu nào hoàn tất để xếp loại.",
-                    "No completed reviews to rate yet."
-                  )}
+                  {t("mer.performance.noCompletedReviewsToRateYet")}
                 </p>
               ) : (
                 <div dir="ltr">

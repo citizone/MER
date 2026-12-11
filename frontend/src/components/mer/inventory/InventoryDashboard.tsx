@@ -66,9 +66,8 @@ function Kpi({
 }
 
 export default function InventoryDashboard() {
-  const { i18n } = useTranslation();
+  const { t, i18n } = useTranslation();
   const en = i18n.language?.startsWith("en");
-  const t = (vi: string, eng: string) => (en ? eng : vi);
   const [data, setData] = useState<DashData | null>(null);
   const [failed, setFailed] = useState(false);
 
@@ -149,11 +148,11 @@ export default function InventoryDashboard() {
       },
       series: [
         {
-          name: t("Nhập (+)", "Inbound (+)"),
+          name: t("mer.inventory.inbound"),
           data: data?.days.map(d => d.inbound) ?? [],
         },
         {
-          name: t("Xuất (−)", "Outbound (−)"),
+          name: t("mer.inventory.outbound"),
           data: data?.days.map(d => d.outbound) ?? [],
         },
       ],
@@ -171,7 +170,7 @@ export default function InventoryDashboard() {
         <Kpi
           icon="ri-store-2-line"
           color="primary"
-          label={t("Kho đang hoạt động", "Active warehouses")}
+          label={t("mer.inventory.activeWarehouses")}
           value={
             data ? `${data.activeWarehouses}/${data.totalWarehouses}` : "…"
           }
@@ -179,44 +178,38 @@ export default function InventoryDashboard() {
         <Kpi
           icon="ri-stack-line"
           color="info"
-          label={t("Dòng tồn (SKU × kho)", "Stock lines (SKU × warehouse)")}
+          label={t("mer.inventory.stockLinesSkuWarehouse")}
           value={num(data?.balanceRows)}
         />
         <Kpi
           icon="ri-checkbox-circle-line"
           color="success"
-          label={t("Tồn khả dụng", "Available stock")}
+          label={t("mer.inventory.availableStock")}
           value={num(data?.available)}
           hint={
             data
-              ? `${t("Đã giữ chỗ", "Reserved")}: ${num(data.reserved)}${data.capped ? ` · ${t("200 dòng đầu", "first 200 lines")}` : ""}`
+              ? `${t("mer.inventory.reserved")}: ${num(data.reserved)}${data.capped ? ` · ${t("mer.inventory.first200Lines")}` : ""}`
               : undefined
           }
         />
         <Kpi
           icon="ri-alarm-warning-line"
           color="danger"
-          label={t("Sắp hết hàng", "Low stock")}
+          label={t("mer.inventory.lowStock")}
           value={num(data?.lowStock)}
-          hint={t("Khả dụng ≤ ngưỡng cảnh báo", "Available ≤ alert threshold")}
+          hint={t("mer.inventory.availableAlertThreshold")}
         />
       </Row>
       <Card className="mb-3">
         <CardBody>
           <h5 className="card-title mb-3">
-            {t(
-              "Biến động kho 7 ngày gần nhất (100 biến động mới nhất)",
-              "Stock movements, last 7 days (latest 100 movements)"
-            )}
+            {t("mer.inventory.stockMovementsLast7DaysLatest100")}
           </h5>
           {!data ? (
             <Spinner size="sm" />
           ) : data.days.every(d => d.inbound === 0 && d.outbound === 0) ? (
             <p className="text-muted mb-0">
-              {t(
-                "Chưa có biến động kho trong 7 ngày qua.",
-                "No stock movements in the last 7 days."
-              )}
+              {t("mer.inventory.noStockMovementsInTheLast7")}
             </p>
           ) : (
             <ReactApexChart

@@ -77,9 +77,9 @@ function Kpi({
 }
 
 export default function OkrDashboard() {
-  const { i18n } = useTranslation();
+  const { t, i18n } = useTranslation();
   const en = i18n.language?.startsWith("en");
-  const t = (vi: string, eng: string) => (en ? eng : vi);
+  const locale = en ? "en-US" : "vi-VN";
   const [data, setData] = useState<DashData | null>(null);
   const [failed, setFailed] = useState(false);
 
@@ -128,10 +128,10 @@ export default function OkrDashboard() {
           });
         }
       });
-      const statusOrder: [string, string, string][] = [
-        ["draft", "Nháp", "Draft"],
-        ["active", "Đang triển khai", "Active"],
-        ["closed", "Đã đóng", "Closed"],
+      const statusOrder: [string, string][] = [
+        ["draft", "mer.okr.draft"],
+        ["active", "mer.okr.active"],
+        ["closed", "mer.okr.closed"],
       ];
       setData({
         totalObjectives: objectivePage?.total ?? objectives.length,
@@ -142,8 +142,8 @@ export default function OkrDashboard() {
             ? null
             : progressSum / progressByObjective.length,
         openDecisions: decisions.filter(d => d.status === "open").length,
-        objectivesByStatus: statusOrder.map(([key, vi, eng]) => ({
-          label: t(vi, eng),
+        objectivesByStatus: statusOrder.map(([key, labelKey]) => ({
+          label: labelKey,
           value: objectives.filter(o => o.status === key).length,
         })),
         progressByObjective: progressByObjective.slice(0, 8),
@@ -159,7 +159,7 @@ export default function OkrDashboard() {
     () => ({
       options: {
         chart: { type: "donut" as const },
-        labels: (data?.objectivesByStatus ?? []).map(d => d.label),
+        labels: (data?.objectivesByStatus ?? []).map(d => t(d.label)),
         colors: ["#878a99", "#0ab39c", "#405189"],
         legend: { position: "bottom" as const },
         dataLabels: { enabled: false },
@@ -190,7 +190,7 @@ export default function OkrDashboard() {
       },
       series: [
         {
-          name: t("Tiến độ", "Progress"),
+          name: t("mer.okr.progress"),
           data: (data?.progressByObjective ?? []).map(d => d.value),
         },
       ],
@@ -202,10 +202,7 @@ export default function OkrDashboard() {
   if (failed) {
     return (
       <Alert color="warning" className="py-2">
-        {t(
-          "Chưa tải được số liệu tổng quan OKR.",
-          "Could not load the OKR overview figures."
-        )}
+        {t("mer.okr.couldNotLoadTheOKROverviewFigures")}
       </Alert>
     );
   }
@@ -215,7 +212,7 @@ export default function OkrDashboard() {
         <CardBody className="text-center py-4">
           <Spinner size="sm" className="me-2" />
           <span className="text-muted">
-            {t("Đang tải số liệu tổng quan…", "Loading overview…")}
+            {t("mer.okr.loadingOverview")}
           </span>
         </CardBody>
       </Card>
@@ -230,19 +227,19 @@ export default function OkrDashboard() {
         <Kpi
           icon="ri-focus-3-line"
           color="primary"
-          label={t("Mục tiêu đang triển khai", "Active objectives")}
-          value={`${data.activeObjectives.toLocaleString("vi-VN")} / ${data.totalObjectives.toLocaleString("vi-VN")}`}
+          label={t("mer.okr.activeObjectives")}
+          value={`${data.activeObjectives.toLocaleString(locale)} / ${data.totalObjectives.toLocaleString(locale)}`}
         />
         <Kpi
           icon="ri-key-2-line"
           color="info"
-          label={t("Kết quả then chốt", "Key results")}
-          value={data.keyResults.toLocaleString("vi-VN")}
+          label={t("mer.okr.keyResults")}
+          value={data.keyResults.toLocaleString(locale)}
         />
         <Kpi
           icon="ri-progress-3-line"
           color="success"
-          label={t("Tiến độ trung bình", "Average progress")}
+          label={t("mer.okr.averageProgress")}
           value={
             data.avgProgress === null
               ? "—"
@@ -252,8 +249,8 @@ export default function OkrDashboard() {
         <Kpi
           icon="ri-scales-3-line"
           color="warning"
-          label={t("Quyết định đang mở", "Open decisions")}
-          value={data.openDecisions.toLocaleString("vi-VN")}
+          label={t("mer.okr.openDecisions")}
+          value={data.openDecisions.toLocaleString(locale)}
         />
       </Row>
       <Row className="g-3 mb-3">
@@ -261,11 +258,11 @@ export default function OkrDashboard() {
           <Card className="h-100">
             <CardBody>
               <h5 className="card-title mb-3">
-                {t("Mục tiêu theo trạng thái", "Objectives by status")}
+                {t("mer.okr.objectivesByStatus")}
               </h5>
               {!hasStatus ? (
                 <p className="text-muted mb-0">
-                  {t("Chưa có mục tiêu nào.", "No objectives yet.")}
+                  {t("mer.okr.noObjectivesYet")}
                 </p>
               ) : (
                 <div dir="ltr">
@@ -285,14 +282,11 @@ export default function OkrDashboard() {
           <Card className="h-100">
             <CardBody>
               <h5 className="card-title mb-3">
-                {t("Tiến độ theo mục tiêu", "Progress by objective")}
+                {t("mer.okr.progressByObjective")}
               </h5>
               {data.progressByObjective.length === 0 ? (
                 <p className="text-muted mb-0">
-                  {t(
-                    "Chưa có kết quả then chốt để đo tiến độ.",
-                    "No key results to measure progress yet."
-                  )}
+                  {t("mer.okr.noKeyResultsToMeasureProgressYet")}
                 </p>
               ) : (
                 <div dir="ltr">

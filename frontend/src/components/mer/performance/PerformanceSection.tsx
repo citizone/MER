@@ -15,7 +15,9 @@ import {
   Row,
 } from "reactstrap";
 import { useTranslation } from "react-i18next";
+import i18n from "@/components/Common/data/i18n";
 import BreadCrumb from "@/components/Common/BreadCrumb";
+import { matchesSearch } from "@/lib/mer/text";
 import {
   CrudDataTable,
   CrudRowActions,
@@ -73,16 +75,14 @@ import PerformanceDashboard from "./PerformanceDashboard";
 // manager → complete) runs from popup forms with score validation.
 // ─────────────────────────────────────────────────────────────────────────────
 
-type T = (vi: string, en: string) => string;
 
-function useT(): T {
-  const { i18n } = useTranslation();
-  const en = i18n.language?.startsWith("en");
-  return useCallback((vi: string, eng: string) => (en ? eng : vi), [en]);
-}
+type T = (key: string) => string;
+
+const fmtLocale = (): string =>
+  i18n.language?.startsWith("en") ? "en-US" : "vi-VN";
 
 const fmtDate = (ms?: number) =>
-  ms ? new Date(ms).toLocaleDateString("vi-VN") : "—";
+  ms ? new Date(ms).toLocaleDateString(fmtLocale()) : "—";
 const toMs = (value: string): number | undefined => {
   if (!value) return undefined;
   const parsed = Date.parse(value);
@@ -93,7 +93,7 @@ const str = (v: CrudFormValues[string]): string =>
 const num = (v: CrudFormValues[string]): number => Number(str(v)) || 0;
 const PAGE_SIZE = 20;
 const includes = (haystack: string, needle: string) =>
-  haystack.toLowerCase().includes(needle.trim().toLowerCase());
+  matchesSearch(haystack, needle);
 
 function useClientPage<T>(rows: T[], search: string) {
   const [page, setPage] = useState(1);
@@ -142,20 +142,20 @@ function useReferenceData(orgId: string, t: T): ReferenceData {
     cycles,
     employeeName: id => {
       const emp = employees.find(e => e.id === id);
-      return emp ? `${emp.fullName} (${emp.code})` : t("Nhân viên", "Employee");
+      return emp ? `${emp.fullName} (${emp.code})` : t("mer.performance.employee");
     },
     cycleName: id => {
       const cycle = cycles.find(c => c.id === id);
       return cycle
         ? `${cycle.name} (${cycle.period})`
-        : t("Chu kỳ đánh giá", "Review cycle");
+        : t("mer.performance.reviewCycle");
     },
     reloadCycles: () => setTick(v => v + 1),
   };
 }
 
 const employeeOptions = (ref: ReferenceData, t: T) => [
-  { value: "", label: t("— Chọn nhân viên —", "— Select employee —") },
+  { value: "", label: t("mer.performance.selectEmployee") },
   ...ref.employees.map(e => ({
     value: e.id,
     label: `${e.fullName} (${e.code})`,
@@ -163,7 +163,7 @@ const employeeOptions = (ref: ReferenceData, t: T) => [
 ];
 
 const cycleOptions = (ref: ReferenceData, t: T) => [
-  { value: "", label: t("— Chọn chu kỳ —", "— Select cycle —") },
+  { value: "", label: t("mer.performance.selectCycle") },
   ...ref.cycles.map(c => ({
     value: c.id,
     label: `${c.name} (${c.period})`,
@@ -179,7 +179,7 @@ function DetailModal({
   rows: [string, React.ReactNode][];
   onClose: () => void;
 }) {
-  const t = useT();
+  const { t } = useTranslation();
   return (
     <Modal isOpen={title !== null} toggle={onClose} centered>
       <ModalHeader toggle={onClose}>{title}</ModalHeader>
@@ -195,7 +195,7 @@ function DetailModal({
       </ModalBody>
       <ModalFooter>
         <Button color="light" onClick={onClose}>
-          {t("Đóng", "Close")}
+          {t("mer.performance.close")}
         </Button>
       </ModalFooter>
     </Modal>
@@ -205,10 +205,10 @@ function DetailModal({
 const ratingLabel = (t: T, rating?: PerformanceRating): string =>
   rating
     ? {
-        outstanding: t("Xuất sắc", "Outstanding"),
-        good: t("Tốt", "Good"),
-        meets: t("Đạt yêu cầu", "Meets expectations"),
-        "needs-improvement": t("Cần cải thiện", "Needs improvement"),
+        outstanding: t("mer.performance.outstanding"),
+        good: t("mer.performance.good"),
+        meets: t("mer.performance.meetsExpectations"),
+        "needs-improvement": t("mer.performance.needsImprovement"),
       }[rating]
     : "—";
 
@@ -226,21 +226,21 @@ const reviewStatus = (
   status: PerformanceReview["status"]
 ): { label: string; color: CrudBadgeColor } =>
   ({
-    draft: { label: t("Nháp", "Draft"), color: "warning" as const },
+    draft: { label: t("mer.performance.draft"), color: "warning" as const },
     "self-submitted": {
-      label: t("Đã tự đánh giá", "Self-submitted"),
+      label: t("mer.performance.selfSubmitted"),
       color: "info" as const,
     },
     "manager-submitted": {
-      label: t("Quản lý đã đánh giá", "Manager-submitted"),
+      label: t("mer.performance.managerSubmitted"),
       color: "primary" as const,
     },
-    completed: { label: t("Hoàn tất", "Completed"), color: "success" as const },
+    completed: { label: t("mer.performance.completed2"), color: "success" as const },
   })[status];
 
 // ── Review cycles ──────────────────────────────────────────────────────────
 const CyclesView = ({ refData }: { refData: ReferenceData }) => {
-  const t = useT();
+  const { t } = useTranslation();
   const orgId = perfOrgId();
   const [search, setSearch] = useState("");
   const [formOpen, setFormOpen] = useState(false);
@@ -249,9 +249,9 @@ const CyclesView = ({ refData }: { refData: ReferenceData }) => {
     status: ReviewCycle["status"]
   ): { label: string; color: CrudBadgeColor } =>
     ({
-      draft: { label: t("Nháp", "Draft"), color: "warning" as const },
-      open: { label: t("Đang mở", "Open"), color: "success" as const },
-      closed: { label: t("Đã đóng", "Closed"), color: "secondary" as const },
+      draft: { label: t("mer.performance.draft"), color: "warning" as const },
+      open: { label: t("mer.performance.open"), color: "success" as const },
+      closed: { label: t("mer.performance.closed"), color: "secondary" as const },
     })[status];
 
   const filtered = useMemo(
@@ -266,42 +266,39 @@ const CyclesView = ({ refData }: { refData: ReferenceData }) => {
       notifySuccess(ok);
       refData.reloadCycles();
     } catch (e) {
-      notifyError(e, t("Thao tác chu kỳ thất bại.", "Cycle action failed."));
+      notifyError(e, t("mer.performance.cycleActionFailed"));
     }
   };
 
   const fields: CrudField[] = [
     {
       name: "name",
-      label: t("Tên chu kỳ", "Cycle name"),
+      label: t("mer.performance.cycleName"),
       required: true,
       col: 8,
-      placeholder: t("Đánh giá quý 1/2027…", "Q1 2027 review…"),
+      placeholder: t("mer.performance.q12027Review"),
     },
     {
       name: "period",
-      label: t("Kỳ đánh giá", "Period"),
+      label: t("mer.performance.period"),
       required: true,
       col: 4,
       placeholder: "2027-Q1",
     },
     {
       name: "startsAt",
-      label: t("Ngày bắt đầu", "Start date"),
+      label: t("mer.performance.startDate"),
       type: "date",
       col: 6,
     },
     {
       name: "endsAt",
-      label: t("Ngày kết thúc", "End date"),
+      label: t("mer.performance.endDate"),
       type: "date",
       col: 6,
       validate: (value, values) =>
         value && str(values.startsAt) && value < str(values.startsAt)
-          ? t(
-              "Ngày kết thúc không được trước ngày bắt đầu.",
-              "End date must not be before start date."
-            )
+          ? t("mer.performance.endDateMustNotBeBeforeStartDate")
           : null,
     },
   ];
@@ -309,7 +306,7 @@ const CyclesView = ({ refData }: { refData: ReferenceData }) => {
   return (
     <React.Fragment>
       <CrudDataTable
-        title={t("Chu kỳ đánh giá hiệu suất", "Performance review cycles")}
+        title={t("mer.performance.performanceReviewCycles")}
         rows={pageRows}
         rowKey={c => c.id}
         total={filtered.length}
@@ -318,20 +315,20 @@ const CyclesView = ({ refData }: { refData: ReferenceData }) => {
         onPageChange={setPage}
         searchValue={search}
         onSearchChange={setSearch}
-        searchPlaceholder={t("Tìm chu kỳ…", "Search cycles…")}
+        searchPlaceholder={t("mer.performance.searchCycles")}
         onAdd={() => setFormOpen(true)}
-        addLabel={t("Tạo chu kỳ", "New cycle")}
-        emptyTitle={t("Chưa có chu kỳ đánh giá nào", "No review cycles yet")}
+        addLabel={t("mer.performance.newCycle")}
+        emptyTitle={t("mer.performance.noReviewCyclesYet")}
         columns={[
           {
             key: "name",
-            header: t("Tên chu kỳ", "Cycle"),
+            header: t("mer.performance.cycle"),
             render: c => <span className="fw-medium">{c.name}</span>,
           },
-          { key: "period", header: t("Kỳ", "Period"), render: c => c.period },
+          { key: "period", header: t("mer.performance.period2"), render: c => c.period },
           {
             key: "range",
-            header: t("Thời gian", "Dates"),
+            header: t("mer.performance.dates"),
             render: c =>
               c.startsAt || c.endsAt
                 ? `${fmtDate(c.startsAt)} — ${fmtDate(c.endsAt)}`
@@ -339,7 +336,7 @@ const CyclesView = ({ refData }: { refData: ReferenceData }) => {
           },
           {
             key: "status",
-            header: t("Trạng thái", "Status"),
+            header: t("mer.performance.status"),
             render: c => {
               const s = cycleStatus(c.status);
               return <StatusBadge color={s.color}>{s.label}</StatusBadge>;
@@ -352,24 +349,24 @@ const CyclesView = ({ refData }: { refData: ReferenceData }) => {
               <CrudRowActions
                 actions={[
                   {
-                    label: t("Mở chu kỳ", "Open cycle"),
+                    label: t("mer.performance.openCycle"),
                     icon: "ri-play-circle-fill",
                     color: "success",
                     hidden: c.status !== "draft",
                     onClick: () =>
                       void act(
                         () => openCycle(orgId, c.id),
-                        t("Đã mở chu kỳ đánh giá.", "Review cycle opened.")
+                        t("mer.performance.reviewCycleOpened")
                       ),
                   },
                   {
-                    label: t("Đóng chu kỳ", "Close cycle"),
+                    label: t("mer.performance.closeCycle"),
                     icon: "ri-stop-circle-fill",
                     hidden: c.status !== "open",
                     onClick: () =>
                       void act(
                         () => closeCycle(orgId, c.id),
-                        t("Đã đóng chu kỳ đánh giá.", "Review cycle closed.")
+                        t("mer.performance.reviewCycleClosed")
                       ),
                   },
                 ]}
@@ -380,7 +377,7 @@ const CyclesView = ({ refData }: { refData: ReferenceData }) => {
       />
       <CrudFormModal
         isOpen={formOpen}
-        title={t("Tạo chu kỳ đánh giá", "New review cycle")}
+        title={t("mer.performance.newReviewCycle")}
         fields={fields}
         initialValues={{ name: "", period: "", startsAt: "", endsAt: "" }}
         onClose={() => setFormOpen(false)}
@@ -391,7 +388,7 @@ const CyclesView = ({ refData }: { refData: ReferenceData }) => {
             startsAt: toMs(str(values.startsAt)),
             endsAt: toMs(str(values.endsAt)),
           });
-          notifySuccess(t("Đã tạo chu kỳ đánh giá.", "Review cycle created."));
+          notifySuccess(t("mer.performance.reviewCycleCreated"));
           refData.reloadCycles();
         }}
       />
@@ -401,7 +398,7 @@ const CyclesView = ({ refData }: { refData: ReferenceData }) => {
 
 // ── Goals / KPIs ───────────────────────────────────────────────────────────
 const GoalsView = ({ refData }: { refData: ReferenceData }) => {
-  const t = useT();
+  const { t } = useTranslation();
   const orgId = perfOrgId();
   const [items, setItems] = useState<PerformanceGoal[]>([]);
   const [loading, setLoading] = useState(false);
@@ -420,7 +417,7 @@ const GoalsView = ({ refData }: { refData: ReferenceData }) => {
       );
     } catch (e) {
       setError(
-        errText(e, t("Không tải được mục tiêu.", "Could not load goals."))
+        errText(e, t("mer.performance.couldNotLoadGoals"))
       );
     } finally {
       setLoading(false);
@@ -447,7 +444,7 @@ const GoalsView = ({ refData }: { refData: ReferenceData }) => {
   const fields: CrudField[] = [
     {
       name: "cycleId",
-      label: t("Chu kỳ đánh giá", "Review cycle"),
+      label: t("mer.performance.reviewCycle"),
       type: "select",
       required: true,
       col: 6,
@@ -455,7 +452,7 @@ const GoalsView = ({ refData }: { refData: ReferenceData }) => {
     },
     {
       name: "employeeId",
-      label: t("Nhân viên", "Employee"),
+      label: t("mer.performance.employee"),
       type: "select",
       required: true,
       col: 6,
@@ -463,13 +460,13 @@ const GoalsView = ({ refData }: { refData: ReferenceData }) => {
     },
     {
       name: "title",
-      label: t("Tên mục tiêu", "Goal title"),
+      label: t("mer.performance.goalTitle"),
       required: true,
       col: 8,
     },
     {
       name: "weight",
-      label: t("Trọng số (%)", "Weight (%)"),
+      label: t("mer.performance.weight"),
       type: "number",
       min: 0,
       max: 100,
@@ -477,20 +474,17 @@ const GoalsView = ({ refData }: { refData: ReferenceData }) => {
     },
     {
       name: "target",
-      label: t("Chỉ tiêu đạt", "Target"),
-      placeholder: t(
-        "Ví dụ: doanh thu 500 triệu/tháng",
-        "e.g. revenue 500M/month"
-      ),
+      label: t("mer.performance.target"),
+      placeholder: t("mer.performance.eGRevenue500MMonth"),
     },
-    { name: "description", label: t("Mô tả", "Description"), type: "textarea" },
+    { name: "description", label: t("mer.performance.description"), type: "textarea" },
   ];
 
   return (
     <React.Fragment>
       <ErrorNotice error={error} />
       <CrudDataTable
-        title={t("Mục tiêu cá nhân", "Individual goals")}
+        title={t("mer.performance.individualGoals")}
         rows={pageRows}
         rowKey={g => g.id}
         loading={loading}
@@ -500,13 +494,10 @@ const GoalsView = ({ refData }: { refData: ReferenceData }) => {
         onPageChange={setPage}
         searchValue={search}
         onSearchChange={setSearch}
-        searchPlaceholder={t(
-          "Tìm mục tiêu, nhân viên…",
-          "Search goals, employees…"
-        )}
+        searchPlaceholder={t("mer.performance.searchGoalsEmployees")}
         onAdd={() => setFormOpen(true)}
-        addLabel={t("Thêm mục tiêu", "Add goal")}
-        emptyTitle={t("Chưa có mục tiêu nào", "No goals yet")}
+        addLabel={t("mer.performance.addGoal")}
+        emptyTitle={t("mer.performance.noGoalsYet")}
         onRowClick={setDetail}
         toolbar={
           <Input
@@ -515,7 +506,7 @@ const GoalsView = ({ refData }: { refData: ReferenceData }) => {
             value={cycleFilter}
             onChange={e => setCycleFilter(e.target.value)}
           >
-            <option value="">{t("Mọi chu kỳ", "All cycles")}</option>
+            <option value="">{t("mer.performance.allCycles")}</option>
             {refData.cycles.map(c => (
               <option key={c.id} value={c.id}>
                 {c.name} ({c.period})
@@ -526,7 +517,7 @@ const GoalsView = ({ refData }: { refData: ReferenceData }) => {
         columns={[
           {
             key: "title",
-            header: t("Mục tiêu", "Goal"),
+            header: t("mer.performance.goal"),
             render: g => (
               <div>
                 <div className="fw-medium">{g.title}</div>
@@ -536,17 +527,17 @@ const GoalsView = ({ refData }: { refData: ReferenceData }) => {
           },
           {
             key: "employee",
-            header: t("Nhân viên", "Employee"),
+            header: t("mer.performance.employee"),
             render: g => refData.employeeName(g.employeeId),
           },
           {
             key: "cycle",
-            header: t("Chu kỳ", "Cycle"),
+            header: t("mer.performance.cycle2"),
             render: g => refData.cycleName(g.cycleId),
           },
           {
             key: "weight",
-            header: t("Trọng số", "Weight"),
+            header: t("mer.performance.weight2"),
             render: g => (
               <div style={{ minWidth: 110 }}>
                 <div className="fs-12 text-muted">{g.weight}%</div>
@@ -564,7 +555,7 @@ const GoalsView = ({ refData }: { refData: ReferenceData }) => {
               <CrudRowActions
                 actions={[
                   {
-                    label: t("Xem chi tiết", "View details"),
+                    label: t("mer.performance.viewDetails"),
                     icon: "ri-eye-fill",
                     onClick: () => setDetail(g),
                   },
@@ -576,7 +567,7 @@ const GoalsView = ({ refData }: { refData: ReferenceData }) => {
       />
       <CrudFormModal
         isOpen={formOpen}
-        title={t("Thêm mục tiêu cá nhân", "Add individual goal")}
+        title={t("mer.performance.addIndividualGoal")}
         fields={fields}
         initialValues={{
           cycleId: cycleFilter,
@@ -597,7 +588,7 @@ const GoalsView = ({ refData }: { refData: ReferenceData }) => {
             target: str(values.target) || undefined,
             description: str(values.description) || undefined,
           });
-          notifySuccess(t("Đã thêm mục tiêu.", "Goal added."));
+          notifySuccess(t("mer.performance.goalAdded"));
           void load();
         }}
       />
@@ -608,14 +599,14 @@ const GoalsView = ({ refData }: { refData: ReferenceData }) => {
           detail
             ? [
                 [
-                  t("Nhân viên", "Employee"),
+                  t("mer.performance.employee"),
                   refData.employeeName(detail.employeeId),
                 ],
-                [t("Chu kỳ", "Cycle"), refData.cycleName(detail.cycleId)],
-                [t("Trọng số", "Weight"), `${detail.weight}%`],
-                [t("Chỉ tiêu đạt", "Target"), detail.target ?? "—"],
-                [t("Mô tả", "Description"), detail.description ?? "—"],
-                [t("Cập nhật lúc", "Updated"), fmtTime(detail.updatedAt)],
+                [t("mer.performance.cycle2"), refData.cycleName(detail.cycleId)],
+                [t("mer.performance.weight2"), `${detail.weight}%`],
+                [t("mer.performance.target"), detail.target ?? "—"],
+                [t("mer.performance.description"), detail.description ?? "—"],
+                [t("mer.performance.updated"), fmtTime(detail.updatedAt)],
               ]
             : []
         }
@@ -628,7 +619,7 @@ const GoalsView = ({ refData }: { refData: ReferenceData }) => {
 type AssessmentKind = "self" | "manager";
 
 const ReviewsView = ({ refData }: { refData: ReferenceData }) => {
-  const t = useT();
+  const { t } = useTranslation();
   const orgId = perfOrgId();
   const [items, setItems] = useState<PerformanceReview[]>([]);
   const [loading, setLoading] = useState(false);
@@ -652,7 +643,7 @@ const ReviewsView = ({ refData }: { refData: ReferenceData }) => {
       setError(
         errText(
           e,
-          t("Không tải được phiếu đánh giá.", "Could not load reviews.")
+          t("mer.performance.couldNotLoadReviews")
         )
       );
     } finally {
@@ -683,16 +674,13 @@ const ReviewsView = ({ refData }: { refData: ReferenceData }) => {
     try {
       const done = await completeReview(orgId, review.id);
       notifySuccess(
-        t(
-          `Đã hoàn tất đánh giá — điểm cuối ${done.finalScore ?? "—"} (${ratingLabel(t, done.rating)}).`,
-          `Review completed — final score ${done.finalScore ?? "—"} (${ratingLabel(t, done.rating)}).`
-        )
+        t("mer.performance.reviewCompletedFinalScore", { v0: done.finalScore ?? "—", v1: ratingLabel(t, done.rating) })
       );
       void load();
     } catch (e) {
       notifyError(
         e,
-        t("Không hoàn tất được đánh giá.", "Could not complete the review.")
+        t("mer.performance.couldNotCompleteTheReview")
       );
     }
   };
@@ -700,7 +688,7 @@ const ReviewsView = ({ refData }: { refData: ReferenceData }) => {
   const createFields: CrudField[] = [
     {
       name: "cycleId",
-      label: t("Chu kỳ đánh giá", "Review cycle"),
+      label: t("mer.performance.reviewCycle"),
       type: "select",
       required: true,
       col: 6,
@@ -708,7 +696,7 @@ const ReviewsView = ({ refData }: { refData: ReferenceData }) => {
     },
     {
       name: "employeeId",
-      label: t("Nhân viên được đánh giá", "Employee"),
+      label: t("mer.performance.employee2"),
       type: "select",
       required: true,
       col: 6,
@@ -716,10 +704,10 @@ const ReviewsView = ({ refData }: { refData: ReferenceData }) => {
     },
     {
       name: "reviewerId",
-      label: t("Người đánh giá (quản lý)", "Reviewer (manager)"),
+      label: t("mer.performance.reviewerManager"),
       type: "select",
       options: [
-        { value: "", label: t("— Chưa gán —", "— Unassigned —") },
+        { value: "", label: t("mer.performance.unassigned") },
         ...refData.employees.map(e => ({
           value: e.id,
           label: `${e.fullName} (${e.code})`,
@@ -731,7 +719,7 @@ const ReviewsView = ({ refData }: { refData: ReferenceData }) => {
   const assessmentFields: CrudField[] = [
     {
       name: "score",
-      label: t("Điểm đánh giá (0–100)", "Score (0–100)"),
+      label: t("mer.performance.score0100"),
       type: "number",
       required: true,
       min: 0,
@@ -740,7 +728,7 @@ const ReviewsView = ({ refData }: { refData: ReferenceData }) => {
     },
     {
       name: "comment",
-      label: t("Nhận xét", "Comment"),
+      label: t("mer.performance.comment"),
       type: "textarea",
     },
   ];
@@ -763,7 +751,7 @@ const ReviewsView = ({ refData }: { refData: ReferenceData }) => {
     <React.Fragment>
       <ErrorNotice error={error} />
       <CrudDataTable
-        title={t("Phiếu đánh giá hiệu suất", "Performance reviews")}
+        title={t("mer.performance.performanceReviews")}
         rows={pageRows}
         rowKey={r => r.id}
         loading={loading}
@@ -773,13 +761,10 @@ const ReviewsView = ({ refData }: { refData: ReferenceData }) => {
         onPageChange={setPage}
         searchValue={search}
         onSearchChange={setSearch}
-        searchPlaceholder={t(
-          "Tìm theo nhân viên, chu kỳ…",
-          "Search employee, cycle…"
-        )}
+        searchPlaceholder={t("mer.performance.searchEmployeeCycle")}
         onAdd={() => setFormOpen(true)}
-        addLabel={t("Tạo phiếu đánh giá", "New review")}
-        emptyTitle={t("Chưa có phiếu đánh giá nào", "No reviews yet")}
+        addLabel={t("mer.performance.newReview")}
+        emptyTitle={t("mer.performance.noReviewsYet2")}
         onRowClick={setDetail}
         toolbar={
           <Input
@@ -788,21 +773,21 @@ const ReviewsView = ({ refData }: { refData: ReferenceData }) => {
             value={statusFilter}
             onChange={e => setStatusFilter(e.target.value)}
           >
-            <option value="">{t("Mọi trạng thái", "All statuses")}</option>
-            <option value="draft">{t("Nháp", "Draft")}</option>
+            <option value="">{t("mer.performance.allStatuses")}</option>
+            <option value="draft">{t("mer.performance.draft")}</option>
             <option value="self-submitted">
-              {t("Đã tự đánh giá", "Self-submitted")}
+              {t("mer.performance.selfSubmitted")}
             </option>
             <option value="manager-submitted">
-              {t("Quản lý đã đánh giá", "Manager-submitted")}
+              {t("mer.performance.managerSubmitted")}
             </option>
-            <option value="completed">{t("Hoàn tất", "Completed")}</option>
+            <option value="completed">{t("mer.performance.completed2")}</option>
           </Input>
         }
         columns={[
           {
             key: "employee",
-            header: t("Nhân viên", "Employee"),
+            header: t("mer.performance.employee"),
             render: r => (
               <div>
                 <div className="fw-medium">
@@ -816,7 +801,7 @@ const ReviewsView = ({ refData }: { refData: ReferenceData }) => {
           },
           {
             key: "status",
-            header: t("Trạng thái", "Status"),
+            header: t("mer.performance.status"),
             render: r => {
               const s = reviewStatus(t, r.status);
               return <StatusBadge color={s.color}>{s.label}</StatusBadge>;
@@ -824,17 +809,17 @@ const ReviewsView = ({ refData }: { refData: ReferenceData }) => {
           },
           {
             key: "self",
-            header: t("Điểm tự đánh giá", "Self score"),
+            header: t("mer.performance.selfScore"),
             render: r => scoreCell(r.selfScore),
           },
           {
             key: "manager",
-            header: t("Điểm quản lý", "Manager score"),
+            header: t("mer.performance.managerScore"),
             render: r => scoreCell(r.managerScore),
           },
           {
             key: "final",
-            header: t("Điểm cuối / Xếp loại", "Final / Rating"),
+            header: t("mer.performance.finalRating"),
             render: r =>
               r.finalScore === undefined ? (
                 "—"
@@ -854,12 +839,12 @@ const ReviewsView = ({ refData }: { refData: ReferenceData }) => {
               <CrudRowActions
                 actions={[
                   {
-                    label: t("Xem chi tiết", "View details"),
+                    label: t("mer.performance.viewDetails"),
                     icon: "ri-eye-fill",
                     onClick: () => setDetail(r),
                   },
                   {
-                    label: t("Nộp tự đánh giá", "Submit self-assessment"),
+                    label: t("mer.performance.submitSelfAssessment"),
                     icon: "ri-user-star-fill",
                     hidden: !(
                       r.status === "draft" || r.status === "self-submitted"
@@ -867,10 +852,7 @@ const ReviewsView = ({ refData }: { refData: ReferenceData }) => {
                     onClick: () => setAssessing({ review: r, kind: "self" }),
                   },
                   {
-                    label: t(
-                      "Nộp đánh giá của quản lý",
-                      "Submit manager review"
-                    ),
+                    label: t("mer.performance.submitManagerReview"),
                     icon: "ri-team-fill",
                     hidden: !(
                       r.status === "self-submitted" ||
@@ -879,7 +861,7 @@ const ReviewsView = ({ refData }: { refData: ReferenceData }) => {
                     onClick: () => setAssessing({ review: r, kind: "manager" }),
                   },
                   {
-                    label: t("Hoàn tất & tính điểm cuối", "Complete & score"),
+                    label: t("mer.performance.completeScore"),
                     icon: "ri-checkbox-circle-fill",
                     color: "success",
                     hidden: r.status === "completed",
@@ -893,7 +875,7 @@ const ReviewsView = ({ refData }: { refData: ReferenceData }) => {
       />
       <CrudFormModal
         isOpen={formOpen}
-        title={t("Tạo phiếu đánh giá", "New performance review")}
+        title={t("mer.performance.newPerformanceReview")}
         fields={createFields}
         initialValues={{ cycleId: "", employeeId: "", reviewerId: "" }}
         onClose={() => setFormOpen(false)}
@@ -903,7 +885,7 @@ const ReviewsView = ({ refData }: { refData: ReferenceData }) => {
             employeeId: str(values.employeeId),
             reviewerId: str(values.reviewerId) || undefined,
           });
-          notifySuccess(t("Đã tạo phiếu đánh giá.", "Review created."));
+          notifySuccess(t("mer.performance.reviewCreated"));
           void load();
         }}
       />
@@ -912,19 +894,13 @@ const ReviewsView = ({ refData }: { refData: ReferenceData }) => {
         title={
           assessing
             ? assessing.kind === "self"
-              ? t(
-                  `Tự đánh giá — ${refData.employeeName(assessing.review.employeeId)}`,
-                  `Self-assessment — ${refData.employeeName(assessing.review.employeeId)}`
-                )
-              : t(
-                  `Đánh giá của quản lý — ${refData.employeeName(assessing.review.employeeId)}`,
-                  `Manager review — ${refData.employeeName(assessing.review.employeeId)}`
-                )
+              ? t("mer.performance.selfAssessment", { v0: refData.employeeName(assessing.review.employeeId) })
+              : t("mer.performance.managerReview", { v0: refData.employeeName(assessing.review.employeeId) })
             : ""
         }
         fields={assessmentFields}
         initialValues={{ score: "", comment: "" }}
-        submitLabel={t("Nộp đánh giá", "Submit")}
+        submitLabel={t("mer.performance.submit")}
         onClose={() => setAssessing(null)}
         onSubmit={async values => {
           if (!assessing) return;
@@ -935,12 +911,12 @@ const ReviewsView = ({ refData }: { refData: ReferenceData }) => {
           if (assessing.kind === "self") {
             await submitSelfAssessment(orgId, assessing.review.id, body);
             notifySuccess(
-              t("Đã nộp tự đánh giá.", "Self-assessment submitted.")
+              t("mer.performance.selfAssessmentSubmitted")
             );
           } else {
             await submitManagerReview(orgId, assessing.review.id, body);
             notifySuccess(
-              t("Đã nộp đánh giá của quản lý.", "Manager review submitted.")
+              t("mer.performance.managerReviewSubmitted")
             );
           }
           void load();
@@ -952,34 +928,34 @@ const ReviewsView = ({ refData }: { refData: ReferenceData }) => {
         rows={
           detail
             ? [
-                [t("Chu kỳ", "Cycle"), refData.cycleName(detail.cycleId)],
+                [t("mer.performance.cycle2"), refData.cycleName(detail.cycleId)],
                 [
-                  t("Người đánh giá", "Reviewer"),
+                  t("mer.performance.reviewer"),
                   detail.reviewerId
                     ? refData.employeeName(detail.reviewerId)
-                    : t("Chưa gán", "Unassigned"),
+                    : t("mer.performance.unassigned2"),
                 ],
                 [
-                  t("Trạng thái", "Status"),
+                  t("mer.performance.status"),
                   reviewStatus(t, detail.status).label,
                 ],
-                [t("Điểm tự đánh giá", "Self score"), detail.selfScore ?? "—"],
+                [t("mer.performance.selfScore"), detail.selfScore ?? "—"],
                 [
-                  t("Nhận xét tự đánh giá", "Self comment"),
+                  t("mer.performance.selfComment"),
                   detail.selfComment ?? "—",
                 ],
                 [
-                  t("Điểm quản lý", "Manager score"),
+                  t("mer.performance.managerScore"),
                   detail.managerScore ?? "—",
                 ],
                 [
-                  t("Nhận xét quản lý", "Manager comment"),
+                  t("mer.performance.managerComment"),
                   detail.managerComment ?? "—",
                 ],
-                [t("Điểm cuối", "Final score"), detail.finalScore ?? "—"],
-                [t("Xếp loại", "Rating"), ratingLabel(t, detail.rating)],
+                [t("mer.performance.finalScore"), detail.finalScore ?? "—"],
+                [t("mer.performance.rating"), ratingLabel(t, detail.rating)],
                 [
-                  t("Hoàn tất lúc", "Completed"),
+                  t("mer.performance.completed3"),
                   detail.completedAt ? fmtTime(detail.completedAt) : "—",
                 ],
               ]
@@ -992,7 +968,7 @@ const ReviewsView = ({ refData }: { refData: ReferenceData }) => {
 
 // ── Employee review history ────────────────────────────────────────────────
 const EmployeesHistoryView = ({ refData }: { refData: ReferenceData }) => {
-  const t = useT();
+  const { t } = useTranslation();
   const orgId = perfOrgId();
   const [employeeId, setEmployeeId] = useState("");
   const [history, setHistory] = useState<PerformanceReview[] | null>(null);
@@ -1012,10 +988,7 @@ const EmployeesHistoryView = ({ refData }: { refData: ReferenceData }) => {
       setError(
         errText(
           e,
-          t(
-            "Không tải được lịch sử đánh giá.",
-            "Could not load review history."
-          )
+          t("mer.performance.couldNotLoadReviewHistory")
         )
       );
     } finally {
@@ -1040,10 +1013,7 @@ const EmployeesHistoryView = ({ refData }: { refData: ReferenceData }) => {
     <React.Fragment>
       <ErrorNotice error={error} />
       <CrudDataTable
-        title={t(
-          "Lịch sử đánh giá theo nhân viên",
-          "Review history by employee"
-        )}
+        title={t("mer.performance.reviewHistoryByEmployee")}
         rows={pageRows}
         rowKey={r => r.id}
         loading={loading}
@@ -1053,20 +1023,11 @@ const EmployeesHistoryView = ({ refData }: { refData: ReferenceData }) => {
         onPageChange={setPage}
         searchValue={search}
         onSearchChange={setSearch}
-        searchPlaceholder={t(
-          "Tìm theo chu kỳ, xếp loại…",
-          "Search cycle, rating…"
-        )}
+        searchPlaceholder={t("mer.performance.searchCycleRating")}
         emptyTitle={
           employeeId
-            ? t(
-                "Nhân viên chưa có phiếu đánh giá nào",
-                "This employee has no reviews yet"
-              )
-            : t(
-                "Chọn nhân viên để xem lịch sử",
-                "Select an employee to view history"
-              )
+            ? t("mer.performance.thisEmployeeHasNoReviewsYet")
+            : t("mer.performance.selectAnEmployeeToViewHistory")
         }
         toolbar={
           <Input
@@ -1085,12 +1046,12 @@ const EmployeesHistoryView = ({ refData }: { refData: ReferenceData }) => {
         columns={[
           {
             key: "cycle",
-            header: t("Chu kỳ", "Cycle"),
+            header: t("mer.performance.cycle2"),
             render: r => refData.cycleName(r.cycleId),
           },
           {
             key: "status",
-            header: t("Trạng thái", "Status"),
+            header: t("mer.performance.status"),
             render: r => {
               const s = reviewStatus(t, r.status);
               return <StatusBadge color={s.color}>{s.label}</StatusBadge>;
@@ -1098,12 +1059,12 @@ const EmployeesHistoryView = ({ refData }: { refData: ReferenceData }) => {
           },
           {
             key: "final",
-            header: t("Điểm cuối", "Final score"),
+            header: t("mer.performance.finalScore"),
             render: r => r.finalScore ?? "—",
           },
           {
             key: "rating",
-            header: t("Xếp loại", "Rating"),
+            header: t("mer.performance.rating"),
             render: r =>
               r.rating ? (
                 <StatusBadge color={ratingColor(r.rating)}>
@@ -1115,12 +1076,12 @@ const EmployeesHistoryView = ({ refData }: { refData: ReferenceData }) => {
           },
           {
             key: "comment",
-            header: t("Nhận xét quản lý", "Manager comment"),
+            header: t("mer.performance.managerComment"),
             render: r => r.managerComment ?? "—",
           },
           {
             key: "completed",
-            header: t("Hoàn tất lúc", "Completed"),
+            header: t("mer.performance.completed3"),
             render: r => (r.completedAt ? fmtTime(r.completedAt) : "—"),
           },
         ]}
@@ -1131,7 +1092,7 @@ const EmployeesHistoryView = ({ refData }: { refData: ReferenceData }) => {
 
 // ── Commission rules (settings) ────────────────────────────────────────────
 const CommissionRulesView = () => {
-  const t = useT();
+  const { t } = useTranslation();
   const orgId = perfOrgId();
   const [items, setItems] = useState<CommissionRule[]>([]);
   const [loading, setLoading] = useState(false);
@@ -1150,7 +1111,7 @@ const CommissionRulesView = () => {
       setError(
         errText(
           e,
-          t("Không tải được luật hoa hồng.", "Could not load commission rules.")
+          t("mer.performance.couldNotLoadCommissionRules")
         )
       );
     } finally {
@@ -1171,13 +1132,13 @@ const CommissionRulesView = () => {
   const fields: CrudField[] = [
     {
       name: "name",
-      label: t("Tên luật hoa hồng", "Rule name"),
+      label: t("mer.performance.ruleName"),
       required: true,
       col: 8,
     },
     {
       name: "ratePercent",
-      label: t("Tỉ lệ hoa hồng (%)", "Commission rate (%)"),
+      label: t("mer.performance.commissionRate"),
       type: "number",
       required: true,
       min: 0,
@@ -1187,10 +1148,7 @@ const CommissionRulesView = () => {
     },
     {
       name: "minOrderTotal",
-      label: t(
-        "Giá trị đơn tối thiểu (VNĐ, tuỳ chọn)",
-        "Minimum order total (VND, optional)"
-      ),
+      label: t("mer.performance.minimumOrderTotalVNDOptional"),
       type: "number",
       min: 0,
       col: 6,
@@ -1199,7 +1157,7 @@ const CommissionRulesView = () => {
       ? [
           {
             name: "active",
-            label: t("Đang áp dụng", "Active"),
+            label: t("mer.performance.active"),
             type: "checkbox" as const,
             col: 6,
           },
@@ -1211,7 +1169,7 @@ const CommissionRulesView = () => {
     <React.Fragment>
       <ErrorNotice error={error} />
       <CrudDataTable
-        title={t("Luật hoa hồng bán hàng", "Sales commission rules")}
+        title={t("mer.performance.salesCommissionRules")}
         rows={pageRows}
         rowKey={r => r.id}
         loading={loading}
@@ -1221,45 +1179,45 @@ const CommissionRulesView = () => {
         onPageChange={setPage}
         searchValue={search}
         onSearchChange={setSearch}
-        searchPlaceholder={t("Tìm luật hoa hồng…", "Search rules…")}
+        searchPlaceholder={t("mer.performance.searchRules")}
         onAdd={() => {
           setEditing(null);
           setFormOpen(true);
         }}
-        addLabel={t("Thêm luật hoa hồng", "Add rule")}
-        emptyTitle={t("Chưa có luật hoa hồng nào", "No commission rules yet")}
+        addLabel={t("mer.performance.addRule")}
+        emptyTitle={t("mer.performance.noCommissionRulesYet")}
         columns={[
           {
             key: "name",
-            header: t("Tên luật", "Rule"),
+            header: t("mer.performance.rule"),
             render: r => <span className="fw-medium">{r.name}</span>,
           },
           {
             key: "rate",
-            header: t("Tỉ lệ", "Rate"),
+            header: t("mer.performance.rate"),
             render: r => `${r.ratePercent}%`,
           },
           {
             key: "scope",
-            header: t("Phạm vi áp dụng", "Scope"),
+            header: t("mer.performance.scope"),
             render: r =>
               r.categoryId
-                ? t("Theo danh mục sản phẩm", "By product category")
-                : t("Mọi sản phẩm", "All products"),
+                ? t("mer.performance.byProductCategory")
+                : t("mer.performance.allProducts"),
           },
           {
             key: "min",
-            header: t("Đơn tối thiểu", "Minimum order"),
+            header: t("mer.performance.minimumOrder"),
             render: r => (r.minOrderTotal ? fmtVnd(r.minOrderTotal) : "—"),
           },
           {
             key: "active",
-            header: t("Trạng thái", "Status"),
+            header: t("mer.performance.status"),
             render: r => (
               <StatusBadge color={r.active ? "success" : "secondary"}>
                 {r.active
-                  ? t("Đang áp dụng", "Active")
-                  : t("Đã tắt", "Inactive")}
+                  ? t("mer.performance.active")
+                  : t("mer.performance.inactive")}
               </StatusBadge>
             ),
           },
@@ -1270,7 +1228,7 @@ const CommissionRulesView = () => {
               <CrudRowActions
                 actions={[
                   {
-                    label: t("Chỉnh sửa", "Edit"),
+                    label: t("mer.performance.edit"),
                     icon: "ri-pencil-fill",
                     onClick: () => {
                       setEditing(r);
@@ -1279,8 +1237,8 @@ const CommissionRulesView = () => {
                   },
                   {
                     label: r.active
-                      ? t("Tắt luật", "Deactivate")
-                      : t("Bật luật", "Activate"),
+                      ? t("mer.performance.deactivate")
+                      : t("mer.performance.activate"),
                     icon: r.active
                       ? "ri-pause-circle-fill"
                       : "ri-play-circle-fill",
@@ -1290,25 +1248,19 @@ const CommissionRulesView = () => {
                       })
                         .then(() => {
                           notifySuccess(
-                            t(
-                              "Đã cập nhật luật hoa hồng.",
-                              "Commission rule updated."
-                            )
+                            t("mer.performance.commissionRuleUpdated")
                           );
                           void load();
                         })
                         .catch(e =>
                           notifyError(
                             e,
-                            t(
-                              "Không cập nhật được luật hoa hồng.",
-                              "Could not update the rule."
-                            )
+                            t("mer.performance.couldNotUpdateTheRule")
                           )
                         ),
                   },
                   {
-                    label: t("Xóa luật", "Delete rule"),
+                    label: t("mer.performance.deleteRule"),
                     icon: "ri-delete-bin-fill",
                     color: "danger",
                     onClick: () => setDeleting(r),
@@ -1323,8 +1275,8 @@ const CommissionRulesView = () => {
         isOpen={formOpen}
         title={
           editing
-            ? t("Chỉnh sửa luật hoa hồng", "Edit commission rule")
-            : t("Thêm luật hoa hồng", "Add commission rule")
+            ? t("mer.performance.editCommissionRule")
+            : t("mer.performance.addCommissionRule")
         }
         fields={fields}
         initialValues={{
@@ -1350,12 +1302,12 @@ const CommissionRulesView = () => {
               active: values.active === true,
             });
             notifySuccess(
-              t("Đã cập nhật luật hoa hồng.", "Commission rule updated.")
+              t("mer.performance.commissionRuleUpdated")
             );
           } else {
             await createCommissionRule(orgId, body);
             notifySuccess(
-              t("Đã tạo luật hoa hồng.", "Commission rule created.")
+              t("mer.performance.commissionRuleCreated")
             );
           }
           void load();
@@ -1363,20 +1315,17 @@ const CommissionRulesView = () => {
       />
       <DeleteConfirmModal
         isOpen={deleting !== null}
-        title={t("Xóa luật hoa hồng?", "Delete commission rule?")}
+        title={t("mer.performance.deleteCommissionRule")}
         message={
           deleting
-            ? t(
-                `Luật “${deleting.name}” sẽ bị xóa. Hoa hồng đã phát sinh không bị ảnh hưởng.`,
-                `Rule “${deleting.name}” will be deleted. Accrued commission is unaffected.`
-              )
+            ? t("mer.performance.ruleWillBeDeletedAccruedCommissionIsUnaffected", { v0: deleting.name })
             : ""
         }
         onClose={() => setDeleting(null)}
         onConfirm={async () => {
           if (!deleting) return;
           await deleteCommissionRule(orgId, deleting.id);
-          notifySuccess(t("Đã xóa luật hoa hồng.", "Commission rule deleted."));
+          notifySuccess(t("mer.performance.commissionRuleDeleted"));
           void load();
         }}
       />
@@ -1386,7 +1335,7 @@ const CommissionRulesView = () => {
 
 // ── Commission accruals (logs) ─────────────────────────────────────────────
 const CommissionAccrualsView = ({ refData }: { refData: ReferenceData }) => {
-  const t = useT();
+  const { t } = useTranslation();
   const orgId = perfOrgId();
   const [items, setItems] = useState<CommissionAccrual[]>([]);
   const [loading, setLoading] = useState(false);
@@ -1413,10 +1362,7 @@ const CommissionAccrualsView = ({ refData }: { refData: ReferenceData }) => {
       setError(
         errText(
           e,
-          t(
-            "Không tải được hoa hồng phát sinh.",
-            "Could not load commission accruals."
-          )
+          t("mer.performance.couldNotLoadCommissionAccruals")
         )
       );
     } finally {
@@ -1449,7 +1395,7 @@ const CommissionAccrualsView = ({ refData }: { refData: ReferenceData }) => {
           <Card className="h-100">
             <CardBody>
               <p className="text-uppercase fw-medium text-muted mb-0 fs-12">
-                {t("Hoa hồng chờ vào lương", "Commission pending payroll")}
+                {t("mer.performance.commissionPendingPayroll")}
               </p>
               <h4 className="fs-22 fw-semibold mb-0 mt-2">
                 {fmtVnd(pendingTotal)}
@@ -1459,7 +1405,7 @@ const CommissionAccrualsView = ({ refData }: { refData: ReferenceData }) => {
         </Col>
       </Row>
       <CrudDataTable
-        title={t("Hoa hồng phát sinh", "Commission accruals")}
+        title={t("mer.performance.commissionAccruals")}
         rows={pageRows}
         rowKey={a => a.id}
         loading={loading}
@@ -1469,14 +1415,8 @@ const CommissionAccrualsView = ({ refData }: { refData: ReferenceData }) => {
         onPageChange={setPage}
         searchValue={search}
         onSearchChange={setSearch}
-        searchPlaceholder={t(
-          "Tìm theo nhân viên bán, kỳ…",
-          "Search salesperson, period…"
-        )}
-        emptyTitle={t(
-          "Chưa có hoa hồng phát sinh nào",
-          "No commission accruals yet"
-        )}
+        searchPlaceholder={t("mer.performance.searchSalespersonPeriod")}
+        emptyTitle={t("mer.performance.noCommissionAccrualsYet")}
         toolbar={
           <Input
             type="select"
@@ -1484,53 +1424,53 @@ const CommissionAccrualsView = ({ refData }: { refData: ReferenceData }) => {
             value={statusFilter}
             onChange={e => setStatusFilter(e.target.value)}
           >
-            <option value="">{t("Mọi trạng thái", "All statuses")}</option>
+            <option value="">{t("mer.performance.allStatuses")}</option>
             <option value="accrued">
-              {t("Chờ vào lương", "Pending payroll")}
+              {t("mer.performance.pendingPayroll")}
             </option>
             <option value="included-in-payroll">
-              {t("Đã vào kỳ lương", "Included in payroll")}
+              {t("mer.performance.includedInPayroll")}
             </option>
           </Input>
         }
         columns={[
           {
             key: "salesperson",
-            header: t("Nhân viên bán hàng", "Salesperson"),
+            header: t("mer.performance.salesperson"),
             render: a => refData.employeeName(a.salespersonId),
           },
-          { key: "period", header: t("Kỳ", "Period"), render: a => a.period },
+          { key: "period", header: t("mer.performance.period2"), render: a => a.period },
           {
             key: "orderTotal",
-            header: t("Giá trị đơn hàng", "Order total"),
+            header: t("mer.performance.orderTotal"),
             render: a => fmtVnd(a.orderTotal),
           },
           {
             key: "rate",
-            header: t("Tỉ lệ", "Rate"),
+            header: t("mer.performance.rate"),
             render: a => `${a.ratePercent}%`,
           },
           {
             key: "amount",
-            header: t("Hoa hồng", "Commission"),
+            header: t("mer.performance.commission"),
             render: a => <strong>{fmtVnd(a.amount)}</strong>,
           },
           {
             key: "status",
-            header: t("Trạng thái", "Status"),
+            header: t("mer.performance.status"),
             render: a => (
               <StatusBadge
                 color={a.status === "accrued" ? "warning" : "success"}
               >
                 {a.status === "accrued"
-                  ? t("Chờ vào lương", "Pending payroll")
-                  : t("Đã vào kỳ lương", "Included in payroll")}
+                  ? t("mer.performance.pendingPayroll")
+                  : t("mer.performance.includedInPayroll")}
               </StatusBadge>
             ),
           },
           {
             key: "created",
-            header: t("Phát sinh lúc", "Accrued"),
+            header: t("mer.performance.accrued"),
             render: a => fmtTime(a.createdAt),
           },
         ]}
@@ -1541,7 +1481,7 @@ const CommissionAccrualsView = ({ refData }: { refData: ReferenceData }) => {
 
 // ── Sales KPI per salesperson ──────────────────────────────────────────────
 const SalespeopleView = ({ refData }: { refData: ReferenceData }) => {
-  const t = useT();
+  const { t } = useTranslation();
   const orgId = perfOrgId();
   const [employeeId, setEmployeeId] = useState("");
   const [period, setPeriod] = useState("");
@@ -1562,7 +1502,7 @@ const SalespeopleView = ({ refData }: { refData: ReferenceData }) => {
       setError(
         errText(
           e,
-          t("Không tải được KPI bán hàng.", "Could not load sales KPI.")
+          t("mer.performance.couldNotLoadSalesKPI")
         )
       );
     } finally {
@@ -1573,27 +1513,27 @@ const SalespeopleView = ({ refData }: { refData: ReferenceData }) => {
   const cards: [string, string, string][] = kpi
     ? [
         [
-          t("Số đơn hàng", "Orders"),
-          kpi.orderCount.toLocaleString("vi-VN"),
+          t("mer.performance.orders"),
+          kpi.orderCount.toLocaleString(fmtLocale()),
           "ri-shopping-bag-line",
         ],
         [
-          t("Doanh số", "Gross sales"),
+          t("mer.performance.grossSales"),
           fmtVnd(kpi.grossSales),
           "ri-money-dollar-circle-line",
         ],
         [
-          t("Tổng hoa hồng", "Total commission"),
+          t("mer.performance.totalCommission"),
           fmtVnd(kpi.commissionTotal),
           "ri-hand-coin-line",
         ],
         [
-          t("Hoa hồng chờ vào lương", "Pending commission"),
+          t("mer.performance.pendingCommission"),
           fmtVnd(kpi.commissionPending),
           "ri-time-line",
         ],
         [
-          t("Hoa hồng đã vào lương", "Commission in payroll"),
+          t("mer.performance.commissionInPayroll"),
           fmtVnd(kpi.commissionIncluded),
           "ri-checkbox-circle-line",
         ],
@@ -1606,14 +1546,14 @@ const SalespeopleView = ({ refData }: { refData: ReferenceData }) => {
       <Card>
         <CardBody>
           <h5 className="card-title mb-3">
-            {t("KPI nhân viên bán hàng", "Salesperson KPI")}
+            {t("mer.performance.salespersonKPI")}
           </h5>
           <Row className="g-2 mb-3">
             <Col md={4}>
               <Input
                 type="select"
                 value={employeeId}
-                aria-label={t("Nhân viên bán hàng", "Salesperson")}
+                aria-label={t("mer.performance.salesperson")}
                 onChange={e => void run(e.target.value, period)}
               >
                 {employeeOptions(refData, t).map(o => (
@@ -1627,22 +1567,19 @@ const SalespeopleView = ({ refData }: { refData: ReferenceData }) => {
               <Input
                 type="month"
                 value={period}
-                aria-label={t("Kỳ (tuỳ chọn)", "Period (optional)")}
+                aria-label={t("mer.performance.periodOptional")}
                 onChange={e => void run(employeeId, e.target.value)}
               />
             </Col>
           </Row>
           {loading && (
             <p className="text-muted mb-0">
-              {t("Đang tải KPI…", "Loading KPI…")}
+              {t("mer.performance.loadingKPI")}
             </p>
           )}
           {!loading && !kpi && (
             <p className="text-muted mb-0">
-              {t(
-                "Chọn nhân viên bán hàng để xem doanh số và hoa hồng.",
-                "Select a salesperson to see sales and commission."
-              )}
+              {t("mer.performance.selectASalespersonToSeeSalesAndCommission")}
             </p>
           )}
           {kpi && (
@@ -1679,7 +1616,7 @@ const SalespeopleView = ({ refData }: { refData: ReferenceData }) => {
 };
 
 const PerformanceSection = ({ section }: { section: string }) => {
-  const t = useT();
+  const { t } = useTranslation();
   const orgId = perfOrgId();
   const refData = useReferenceData(orgId, t);
   return (
@@ -1687,8 +1624,8 @@ const PerformanceSection = ({ section }: { section: string }) => {
       <div className="page-content">
         <div className="container-fluid">
           <BreadCrumb
-            title={t("Hiệu suất & hoa hồng", "Performance & commission")}
-            pageTitle={t("Con người & Vận hành", "People & Operations")}
+            title={t("mer.performance.performanceCommission")}
+            pageTitle={t("mer.performance.peopleOperations")}
           />
           <CrudToastContainer />
           <PerformanceDashboard />

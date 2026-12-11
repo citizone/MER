@@ -4,7 +4,7 @@ import React from "react";
 import PlatformCrudView from "./PlatformCrudView";
 import { siteBuilderSections } from "./configs";
 
-// Dựng website (site-builder): dedicated Velzon screens (dashboard KPI + CRUD) over the real
+// Site builder (site-builder): dedicated Velzon screens (dashboard KPI + CRUD) over the real
 // backend surface, configured in ./configs.tsx.
 export default function SiteBuilderSection({ section }: { section: string }) {
   if (section === "sites") return <PlatformCrudView config={siteBuilderSections["sites"]} />;

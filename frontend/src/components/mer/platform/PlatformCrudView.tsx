@@ -45,9 +45,17 @@ import {
   platformUpdate,
   type PlatformRow,
 } from "@/lib/mer/platform";
+import { useTranslation } from "react-i18next";
+import i18n from "@/components/Common/data/i18n";
+import { matchesSearch } from "@/lib/mer/text";
+// Module-level labels/configs cannot call hooks; they resolve through the
+// same i18next instance (keySeparator: false). Components shadow this with
+// useTranslation() so they re-render on language change.
+const t = (key: string, options?: Record<string, unknown>): string =>
+  i18n.t(key, options as never) as unknown as string;
 
 // ─────────────────────────────────────────────────────────────────────────────
-// Dedicated screens for the MER Platform group (nhóm H), built on the
+// Dedicated screens for the MER Platform group (group H), built on the
 // shared Velzon CRUD components: KPI cards + status donut from the real
 // list data, auto-search newest-first table with pagination, detail
 // popup, create/edit modal with inline validation, delete confirm and
@@ -138,83 +146,83 @@ export interface PlatformSectionConfig {
 }
 
 const FIELD_LABELS: Record<string, string> = {
-  id: "Mã",
-  code: "Mã",
-  slug: "Mã",
-  name: "Tên",
-  title: "Tiêu đề",
-  status: "Trạng thái",
-  description: "Mô tả",
-  version: "Phiên bản",
-  group: "Nhóm",
-  tier: "Cấp độ",
-  core: "Module lõi",
-  enabled: "Đang bật",
-  autoEnabled: "Bật theo phụ thuộc",
-  domains: "Tên miền",
-  primaryDomain: "Tên miền chính",
-  locale: "Ngôn ngữ",
-  timezone: "Múi giờ",
+  id: t("mer.platform.code"),
+  code: t("mer.platform.code"),
+  slug: t("mer.platform.code"),
+  name: t("mer.platform.name"),
+  title: t("mer.platform.title"),
+  status: t("mer.platform.status"),
+  description: t("mer.platform.description"),
+  version: t("mer.platform.version"),
+  group: t("mer.platform.group"),
+  tier: t("mer.platform.tier"),
+  core: t("mer.platform.coreModule"),
+  enabled: t("mer.platform.enabled"),
+  autoEnabled: t("mer.platform.enabledByDependency"),
+  domains: t("mer.platform.domain"),
+  primaryDomain: t("mer.platform.primaryDomain"),
+  locale: t("mer.platform.language"),
+  timezone: t("mer.platform.timeZone"),
   modules: "Module",
   siteId: "Website",
-  siteCode: "Mã website",
-  typeCode: "Loại nội dung",
-  objectType: "Đối tượng",
-  objectCode: "Đối tượng",
-  key: "Khoá",
-  label: "Nhãn",
-  type: "Loại",
-  required: "Bắt buộc",
-  blueprintCode: "Gói website",
-  customerName: "Khách hàng",
-  contactEmail: "Email liên hệ",
-  checklist: "Danh sách bàn giao",
-  targetVersion: "Phiên bản đích",
-  priceVnd: "Giá",
-  province: "Tỉnh / thành",
-  district: "Quận / huyện",
-  phone: "Số điện thoại",
+  siteCode: t("mer.platform.websiteCode"),
+  typeCode: t("mer.platform.contentType"),
+  objectType: t("mer.platform.object"),
+  objectCode: t("mer.platform.object"),
+  key: t("mer.platform.key"),
+  label: t("mer.platform.label"),
+  type: t("mer.platform.type"),
+  required: t("mer.platform.required"),
+  blueprintCode: t("mer.platform.websitePackage"),
+  customerName: t("mer.platform.customer"),
+  contactEmail: t("mer.platform.contactEmail"),
+  checklist: t("mer.platform.handoverChecklist"),
+  targetVersion: t("mer.platform.targetVersion"),
+  priceVnd: t("mer.platform.price"),
+  province: t("mer.platform.provinceCity"),
+  district: t("mer.platform.district"),
+  phone: t("mer.platform.phoneNumber"),
   email: "Email",
-  createdAt: "Ngày tạo",
-  updatedAt: "Cập nhật",
-  publishedAt: "Ngày xuất bản",
-  expiresAt: "Hết hạn",
-  lastUsedAt: "Dùng gần nhất",
-  revokedAt: "Đã thu hồi",
-  prefix: "Tiền tố khoá",
-  environment: "Môi trường",
-  scopes: "Phạm vi quyền",
-  rateLimitPerMinute: "Giới hạn / phút",
-  categoryCode: "Danh mục",
-  posterId: "Người đăng",
-  listingId: "Tin đăng",
-  reason: "Lý do",
-  priority: "Ưu tiên",
-  authorId: "Tác giả",
-  editorId: "Biên tập viên",
-  dueAt: "Hạn nộp",
-  scheduledAt: "Hẹn giờ",
-  articleRef: "Bài viết",
-  slot: "Vị trí trang chủ",
-  items: "Mục",
-  fields: "Trường dữ liệu",
-  parentCode: "Danh mục cha",
-  order: "Thứ tự",
-  active: "Đang hoạt động",
-  propertyCode: "Bất động sản",
-  kind: "Hình thức",
-  areaM2: "Diện tích (m²)",
-  bedrooms: "Phòng ngủ",
-  bathrooms: "Phòng tắm",
-  legalStatus: "Pháp lý",
-  address: "Địa chỉ",
-  developer: "Chủ đầu tư",
-  message: "Nội dung",
-  rolloutPercent: "Tỷ lệ triển khai (%)",
-  defaultEnabled: "Mặc định bật",
-  apiVersion: "Phiên bản tương thích",
-  hooks: "Điểm mở rộng",
-  permissions: "Quyền",
+  createdAt: t("mer.platform.createdDate"),
+  updatedAt: t("mer.platform.updated"),
+  publishedAt: t("mer.platform.publishedDate"),
+  expiresAt: t("mer.platform.expires"),
+  lastUsedAt: t("mer.platform.lastUsed"),
+  revokedAt: t("mer.platform.revoked"),
+  prefix: t("mer.platform.keyPrefix"),
+  environment: t("mer.platform.environment"),
+  scopes: t("mer.platform.permissionScopes"),
+  rateLimitPerMinute: t("mer.platform.limitMinute"),
+  categoryCode: t("mer.platform.category"),
+  posterId: t("mer.platform.poster"),
+  listingId: t("mer.platform.listing"),
+  reason: t("mer.platform.reason"),
+  priority: t("mer.platform.priority"),
+  authorId: t("mer.platform.author"),
+  editorId: t("mer.platform.editor"),
+  dueAt: t("mer.platform.deadline"),
+  scheduledAt: t("mer.platform.scheduled"),
+  articleRef: t("mer.platform.article"),
+  slot: t("mer.platform.homepageSlot"),
+  items: t("mer.platform.item"),
+  fields: t("mer.platform.dataField"),
+  parentCode: t("mer.platform.parentCategory"),
+  order: t("mer.platform.order"),
+  active: t("mer.platform.active"),
+  propertyCode: t("mer.platform.property"),
+  kind: t("mer.platform.listingType"),
+  areaM2: t("mer.platform.areaM"),
+  bedrooms: t("mer.platform.bedrooms"),
+  bathrooms: t("mer.platform.bathrooms"),
+  legalStatus: t("mer.platform.legalStatus"),
+  address: t("mer.platform.address"),
+  developer: t("mer.platform.developer"),
+  message: t("mer.platform.content"),
+  rolloutPercent: t("mer.platform.rolloutPercentage"),
+  defaultEnabled: t("mer.platform.enabledByDefault"),
+  apiVersion: t("mer.platform.compatibleVersion"),
+  hooks: t("mer.platform.extensionPoints"),
+  permissions: t("mer.platform.permissions"),
 };
 
 const STATUS_COLORS: Record<string, CrudBadgeColor> = {
@@ -266,7 +274,7 @@ function cellValue(row: PlatformRow, key: string): unknown {
 
 function displayValue(value: unknown): string {
   if (value === null || value === undefined || value === "") return "—";
-  if (typeof value === "boolean") return value ? "Có" : "Không";
+  if (typeof value === "boolean") return value ? t("mer.platform.yes") : t("mer.platform.no");
   if (Array.isArray(value)) {
     if (value.length === 0) return "—";
     return value
@@ -343,7 +351,7 @@ const jsonField = (label: string) => ({
       JSON.parse(value);
       return null;
     } catch {
-      return `${label} chưa đúng định dạng dữ liệu.`;
+      return t("mer.platform.valueIsNotInAValidData", { v0: label });
     }
   },
 });
@@ -368,6 +376,7 @@ export default function PlatformCrudView({
 }: {
   config: PlatformSectionConfig;
 }) {
+  const { t } = useTranslation();
   const orgId = useOrgId(getDefaultOrgId);
   const [rows, setRows] = useState<PlatformRow[]>([]);
   const [loading, setLoading] = useState(false);
@@ -396,7 +405,7 @@ export default function PlatformCrudView({
         Number(row.createdAt ?? row.updatedAt ?? row.at ?? 0);
       setRows([...data].sort((a, b) => stamp(b) - stamp(a)));
     } catch (e) {
-      setError(errText(e, "Không tải được dữ liệu của mục này."));
+      setError(errText(e, t("mer.platform.couldNotLoadDataForThisSection")));
     } finally {
       setLoading(false);
     }
@@ -406,13 +415,10 @@ export default function PlatformCrudView({
     void load();
   }, [load]);
 
-  const filtered = useMemo(() => {
-    const query = search.trim().toLowerCase();
-    if (!query) return rows;
-    return rows.filter(row =>
-      JSON.stringify(row).toLowerCase().includes(query)
-    );
-  }, [rows, search]);
+  const filtered = useMemo(
+    () => rows.filter(row => matchesSearch(search, JSON.stringify(row))),
+    [rows, search]
+  );
 
   const pageRows = filtered.slice((page - 1) * pageSize, page * pageSize);
 
@@ -450,7 +456,7 @@ export default function PlatformCrudView({
           if (value === undefined || value === null) return "—";
           return (
             <StatusBadge color={STATUS_COLORS[String(value)] ?? "secondary"}>
-              {platformStatusLabel(value)}
+              {t(platformStatusLabel(value))}
             </StatusBadge>
           );
         }
@@ -476,14 +482,14 @@ export default function PlatformCrudView({
         <CrudRowActions
           actions={[
             {
-              label: "Xem chi tiết",
+              label: t("mer.platform.viewDetails"),
               icon: "ri-eye-line",
               onClick: () => setDetail(row),
             },
             ...(config.edit
               ? [
                   {
-                    label: "Chỉnh sửa",
+                    label: t("mer.platform.edit"),
                     icon: "ri-pencil-line",
                     onClick: () => setFormMode({ kind: "edit", row }),
                   },
@@ -503,7 +509,7 @@ export default function PlatformCrudView({
                     window.confirm(action.confirm)
                   ) {
                     void runAction(action, row).catch(e =>
-                      notifyError(e, "Không thực hiện được thao tác này.")
+                      notifyError(e, t("mer.platform.couldNotPerformThisAction"))
                     );
                   }
                 },
@@ -511,7 +517,7 @@ export default function PlatformCrudView({
             ...(config.remove
               ? [
                   {
-                    label: "Xóa",
+                    label: t("mer.platform.delete"),
                     icon: "ri-delete-bin-line",
                     color: "danger" as const,
                     onClick: () => setDeleteRow(row),
@@ -549,7 +555,7 @@ export default function PlatformCrudView({
     }
     if (formMode.kind === "edit" && config.edit) {
       return {
-        title: "Chỉnh sửa",
+        title: t("mer.platform.edit"),
         fields: config.edit.fields,
         initial: initialValues(config.edit.fields, formMode.row),
         submit: async (values: CrudFormValues) => {
@@ -616,7 +622,8 @@ export default function PlatformCrudView({
                   <Card className="card-animate">
                     <CardBody>
                       <p className="text-uppercase fw-medium text-muted text-truncate fs-13 mb-2">
-                        Tổng số
+                        
+                        {t("mer.platform.total")}
                       </p>
                       <h4 className="fs-22 fw-semibold ff-secondary mb-0">
                         {rows.length.toLocaleString("vi-VN")}
@@ -629,7 +636,7 @@ export default function PlatformCrudView({
                     <Card className="card-animate">
                       <CardBody>
                         <p className="text-uppercase fw-medium text-muted text-truncate fs-13 mb-2">
-                          {platformStatusLabel(key)}
+                          {t(platformStatusLabel(key))}
                         </p>
                         <h4 className="fs-22 fw-semibold ff-secondary mb-0">
                           {count.toLocaleString("vi-VN")}
@@ -644,14 +651,14 @@ export default function PlatformCrudView({
               <Col xl={4}>
                 <Card>
                   <CardBody>
-                    <h5 className="card-title mb-0">Phân bố theo trạng thái</h5>
+                    <h5 className="card-title mb-0">{t("mer.platform.distributionByStatus")}</h5>
                     <ReactApexChart
                       type="donut"
                       height={190}
                       series={groups.map(([, count]) => count)}
                       options={{
                         labels: groups.map(([key]) =>
-                          platformStatusLabel(key)
+                          t(platformStatusLabel(key))
                         ),
                         legend: { position: "bottom" },
                         dataLabels: { enabled: false },
@@ -741,7 +748,7 @@ export default function PlatformCrudView({
               setSearch(value);
               setPage(1);
             }}
-            searchPlaceholder={`Tìm ${config.title.toLowerCase()}…`}
+            searchPlaceholder={t("mer.platform.searchValue", { v0: config.title.toLowerCase() })}
             onAdd={
               config.create ? () => setFormMode({ kind: "create" }) : undefined
             }
@@ -760,11 +767,12 @@ export default function PlatformCrudView({
                 ))}
                 <Button color="light" disabled={loading} onClick={() => void load()}>
                   <i className="ri-refresh-line align-bottom me-1"></i>
-                  Tải lại
+                  
+                  {t("mer.platform.reload")}
                 </Button>
               </>
             }
-            emptyTitle="Chưa có dữ liệu"
+            emptyTitle={t("mer.platform.noDataYet")}
             emptyHint={config.emptyHint}
             onRowClick={setDetail}
           />
@@ -787,7 +795,7 @@ export default function PlatformCrudView({
         {deleteRow && config.remove && (
           <DeleteConfirmModal
             isOpen
-            message={`Bạn chắc chắn muốn xóa ${config.remove.label(deleteRow)}?`}
+            message={t("mer.platform.areYouSureYouWantToDelete", { v0: config.remove.label(deleteRow) })}
             onClose={() => setDeleteRow(null)}
             onConfirm={async () => {
               await platformDelete(
@@ -803,7 +811,8 @@ export default function PlatformCrudView({
 
         <Modal isOpen={!!detail} toggle={() => setDetail(null)} size="lg" centered>
           <ModalHeader toggle={() => setDetail(null)}>
-            Chi tiết {config.title.toLowerCase()}
+            
+            {t("mer.platform.details")} {config.title.toLowerCase()}
           </ModalHeader>
           <ModalBody>
             {detail && (
@@ -847,7 +856,7 @@ export default function PlatformCrudView({
                           ) : key.endsWith("At") && typeof value === "number" ? (
                             fmtTime(value)
                           ) : key === "status" ? (
-                            platformStatusLabel(value)
+                            t(platformStatusLabel(value))
                           ) : (
                             displayValue(value)
                           )}
@@ -860,19 +869,21 @@ export default function PlatformCrudView({
           </ModalBody>
           <ModalFooter>
             <Button color="light" onClick={() => setDetail(null)}>
-              Đóng
+              
+              {t("mer.platform.close")}
             </Button>
           </ModalFooter>
         </Modal>
 
         <Modal isOpen={!!secret} toggle={() => setSecret(null)} centered>
           <ModalHeader toggle={() => setSecret(null)}>
-            Khoá truy cập mới
+            
+            {t("mer.platform.newAccessKey")}
           </ModalHeader>
           <ModalBody>
             <Alert color="warning" className="py-2">
-              Khoá này chỉ hiển thị một lần duy nhất. Hãy sao chép và lưu ở
-              nơi an toàn ngay bây giờ.
+              
+              {t("mer.platform.thisKeyIsShownOnlyOnceCopy")}
             </Alert>
             <div className="d-flex gap-2">
               <code className="flex-grow-1 p-2 bg-light rounded text-break">
@@ -882,16 +893,18 @@ export default function PlatformCrudView({
                 color="primary"
                 onClick={() => {
                   if (secret) void navigator.clipboard?.writeText(secret);
-                  notifySuccess("Đã sao chép khoá truy cập.");
+                  notifySuccess(t("mer.platform.accessKeyCopied"));
                 }}
               >
-                Sao chép
+                
+                {t("mer.platform.copy")}
               </Button>
             </div>
           </ModalBody>
           <ModalFooter>
             <Button color="light" onClick={() => setSecret(null)}>
-              Đã lưu, đóng lại
+              
+              {t("mer.platform.savedClose")}
             </Button>
           </ModalFooter>
         </Modal>

@@ -1,5 +1,8 @@
 "use client";
 
+import { useTranslation } from "react-i18next";
+import type { TFunction } from "i18next";
+import { matchesSearch, normalizeSearchText } from "@/lib/mer/text";
 import React, { useCallback, useEffect, useMemo, useState } from "react";
 import ReactApexChart from "react-apexcharts";
 import {
@@ -80,10 +83,10 @@ import {
   type WarehouseRoutingRule,
 } from "@/lib/mer/logistics";
 
-// Vận chuyển & giao vận — giao diện Velzon: KPI + biểu đồ vận đơn
-// thật, bảng dùng chung (tự tìm kiếm, mới → cũ), popup tạo/sửa hãng,
-// vận đơn, bảng giá, cam kết, quy tắc chọn kho; đối soát tiền thu
-// chọn vận đơn theo số vận đơn; hành trình giao dạng dòng thời gian.
+// Logistics & shipping — Velzon UI: KPIs + charts from real
+// shipments, shared table, popups for carriers, shipments,
+// rate tables, SLAs, warehouse rules; COD reconciliation and
+// shipment journey timeline.
 const PAGE_SIZE = 10;
 const CODE_RE = /^[A-Za-z0-9][A-Za-z0-9._/-]*$/;
 const newest = <T extends { createdAt?: number; updatedAt?: number }>(
@@ -92,13 +95,6 @@ const newest = <T extends { createdAt?: number; updatedAt?: number }>(
   [...rows].sort(
     (a, b) =>
       (b.createdAt ?? b.updatedAt ?? 0) - (a.createdAt ?? a.updatedAt ?? 0)
-  );
-const matches = (q: string, ...values: (string | number | undefined)[]) =>
-  !q ||
-  values.some(v =>
-    String(v ?? "")
-      .toLowerCase()
-      .includes(q)
   );
 const str = (v: string | boolean | undefined) => String(v ?? "").trim();
 const num = (v: string | boolean | undefined) => Number(str(v) || 0);
@@ -154,6 +150,7 @@ function StatusChart({
   title: string;
   data: { label: string; value: number }[];
 }) {
+  const { t } = useTranslation();
   const options: any = useMemo(
     () => ({
       chart: { type: "bar", height: 250, toolbar: { show: false } },
@@ -185,13 +182,12 @@ function StatusChart({
         <h5 className="card-title mb-3">{title}</h5>
         {empty ? (
           <p className="text-muted text-center py-5 mb-0">
-            Chưa có dữ liệu để vẽ biểu đồ.
-          </p>
+            {t("mer.logistics.noDataToChartYet")}{" "}</p>
         ) : (
           <div dir="ltr">
             <ReactApexChart
               options={options}
-              series={[{ name: "Số lượng", data: data.map(d => d.value) }]}
+              series={[{ name: t("mer.logistics.quantity"), data: data.map(d => d.value) }]}
               type="bar"
               height={250}
               className="apex-charts"
@@ -244,21 +240,21 @@ function useSearchPage() {
     pageNum,
     setPageNum,
     onSearchChange,
-    q: search.trim().toLowerCase(),
+    q: normalizeSearchText(search),
   };
 }
 const pageSlice = <T,>(rows: T[], pageNum: number) =>
   rows.slice((pageNum - 1) * PAGE_SIZE, pageNum * PAGE_SIZE);
 
 const STATUS_LABEL: Record<Shipment["status"], string> = {
-  created: "Mới tạo",
-  dispatched: "Đã bàn giao hãng",
-  "in-transit": "Đang vận chuyển",
-  "out-for-delivery": "Đang giao tới khách",
-  delivered: "Đã giao",
-  failed: "Giao thất bại",
-  returned: "Đã hoàn về",
-  cancelled: "Đã huỷ",
+  created: "mer.logistics.created",
+  dispatched: "mer.logistics.handedToCarrier",
+  "in-transit": "mer.logistics.inTransit",
+  "out-for-delivery": "mer.logistics.outForDelivery",
+  delivered: "mer.logistics.delivered",
+  failed: "mer.logistics.deliveryFailed",
+  returned: "mer.logistics.returned",
+  cancelled: "mer.logistics.cancelled",
 };
 const STATUS_COLOR: Record<Shipment["status"], CrudBadgeColor> = {
   created: "secondary",
@@ -271,12 +267,13 @@ const STATUS_COLOR: Record<Shipment["status"], CrudBadgeColor> = {
   cancelled: "dark",
 };
 const SOURCE_LABEL: Record<ShipmentSourceType, string> = {
-  "pos-order": "Đơn tại quầy",
-  "omni-order": "Đơn đa kênh",
-  manual: "Tạo thủ công",
+  "pos-order": "mer.logistics.counterOrder",
+  "omni-order": "mer.logistics.omnichannelOrder",
+  manual: "mer.logistics.createdManually",
 };
 
 function useCarriers(orgId: string) {
+  const { t } = useTranslation();
   const [carriers, setCarriers] = useState<Carrier[]>([]);
   const [error, setError] = useState<string | null>(null);
   const load = useCallback(async () => {
@@ -284,7 +281,7 @@ function useCarriers(orgId: string) {
       setCarriers(newest(await listCarriers(orgId)));
       setError(null);
     } catch (e) {
-      setError(errText(e, "Không tải được hãng vận chuyển."));
+      setError(errText(e, t("mer.logistics.couldNotLoadCarriers")));
     }
   }, [orgId]);
   useEffect(() => {
@@ -292,21 +289,19 @@ function useCarriers(orgId: string) {
   }, [load]);
   return { carriers, error, load };
 }
-const carrierOptions = (
-  carriers: Carrier[],
-  placeholder = "— Chọn hãng vận chuyển —"
-) => [
+const carrierOptions = (carriers: Carrier[], placeholder: string) => [
   { value: "", label: placeholder },
   ...carriers
     .filter(c => c.active)
     .map(c => ({ value: c.id, label: `${c.name} (${c.code})` })),
 ];
-const carrierName = (carriers: Carrier[], id?: string) =>
+const carrierName = (carriers: Carrier[], id: string | undefined, t: TFunction) =>
   id
-    ? (carriers.find(c => c.id === id)?.name ?? "Hãng vận chuyển")
-    : "Chưa chọn hãng";
+    ? (carriers.find(c => c.id === id)?.name ?? t("mer.logistics.carrier"))
+    : t("mer.logistics.noCarrierSelected");
 
 function useShipments(orgId: string) {
+  const { t } = useTranslation();
   const [shipments, setShipments] = useState<Shipment[]>([]);
   const [total, setTotal] = useState(0);
   const [loading, setLoading] = useState(true);
@@ -319,7 +314,7 @@ function useShipments(orgId: string) {
       setTotal(page.total);
       setError(null);
     } catch (e) {
-      setError(errText(e, "Không tải được vận đơn."));
+      setError(errText(e, t("mer.logistics.couldNotLoadShipments")));
     } finally {
       setLoading(false);
     }
@@ -330,8 +325,8 @@ function useShipments(orgId: string) {
   return { shipments, total, loading, error, load };
 }
 
-// ── Vận đơn ──────────────────────────────────────────────────────────────────
 const ShipmentsView = () => {
+  const { t } = useTranslation();
   const orgId = useOrgId(logisticsOrgId);
   const { shipments, total, loading, error, load } = useShipments(orgId);
   const { carriers } = useCarriers(orgId);
@@ -352,14 +347,14 @@ const ShipmentsView = () => {
   const filtered = shipments.filter(
     s =>
       (!status || s.status === status) &&
-      matches(
+      matchesSearch(
         q,
         s.number,
         s.trackingCode,
         s.address,
         s.zone,
-        carrierName(carriers, s.carrierId),
-        STATUS_LABEL[s.status]
+        carrierName(carriers, s.carrierId, t),
+        t(STATUS_LABEL[s.status])
       )
   );
   const codPending = shipments
@@ -371,11 +366,11 @@ const ShipmentsView = () => {
     setBusy(true);
     try {
       const done = await bulkDispatch(orgId, chosen);
-      notifySuccess(`Đã bàn giao ${done.length} vận đơn cho hãng vận chuyển.`);
+      notifySuccess(t("mer.logistics.handedShipmentsToTheCarrier", { v0: done.length }));
       setChosen([]);
       await load();
     } catch (e) {
-      notifyError(e, "Không bàn giao được các vận đơn đã chọn.");
+      notifyError(e, t("mer.logistics.couldNotHandOverTheSelectedShipments"));
     } finally {
       setBusy(false);
     }
@@ -384,52 +379,52 @@ const ShipmentsView = () => {
   const fields: CrudField[] = [
     {
       name: "sourceType",
-      label: "Nguồn đơn",
+      label: t("mer.logistics.orderSource"),
       type: "select",
       required: true,
       col: 6,
       options: Object.entries(SOURCE_LABEL).map(([value, label]) => ({
         value,
-        label,
+        label: t(label),
       })),
     },
     {
       name: "sourceId",
-      label: "Mã đơn hàng",
+      label: t("mer.logistics.orderReference"),
       col: 6,
-      placeholder: "Mã đơn cần giao (nếu có)",
+      placeholder: t("mer.logistics.orderCodeToDeliverIfAny"),
     },
     {
       name: "carrierId",
-      label: "Hãng vận chuyển",
+      label: t("mer.logistics.carrier"),
       type: "select",
       col: 6,
-      options: carrierOptions(carriers, "— Chưa chọn hãng —"),
+      options: carrierOptions(carriers, t("mer.logistics.noCarrierSelected2")),
     },
     {
       name: "warehouseId",
-      label: "Kho xuất hàng",
+      label: t("mer.logistics.dispatchWarehouse"),
       type: "select",
       col: 6,
       options: [
-        { value: "", label: "— Chưa chọn kho —" },
+        { value: "", label: t("mer.logistics.noWarehouseSelected") },
         ...warehouses
           .filter(w => w.active)
           .map(w => ({ value: w.id, label: `${w.code} · ${w.name}` })),
       ],
       helpText:
-        warehouses.length === 0 ? "Chưa tải được danh sách kho." : undefined,
+        warehouses.length === 0 ? t("mer.logistics.couldNotLoadTheWarehouseList") : undefined,
     },
     {
       name: "zone",
-      label: "Khu vực giao",
+      label: t("mer.logistics.deliveryZone"),
       required: true,
       col: 4,
-      placeholder: "Ví dụ: miền-nam",
+      placeholder: t("mer.logistics.exampleSouthRegion"),
     },
     {
       name: "distanceKm",
-      label: "Khoảng cách (km)",
+      label: t("mer.logistics.distanceKm"),
       type: "number",
       col: 4,
       min: 0,
@@ -437,7 +432,7 @@ const ShipmentsView = () => {
     },
     {
       name: "weightGrams",
-      label: "Cân nặng (gram)",
+      label: t("mer.logistics.weightGrams"),
       type: "number",
       col: 4,
       min: 0,
@@ -445,7 +440,7 @@ const ShipmentsView = () => {
     },
     {
       name: "shippingFee",
-      label: "Cước phí (đồng)",
+      label: t("mer.logistics.freightFeeVnd"),
       type: "number",
       col: 4,
       min: 0,
@@ -453,26 +448,26 @@ const ShipmentsView = () => {
     },
     {
       name: "codAmount",
-      label: "Tiền thu khi giao (đồng)",
+      label: t("mer.logistics.cashOnDeliveryVnd"),
       type: "number",
       col: 4,
       min: 0,
       step: "1000",
     },
-    { name: "bulky", label: "Hàng cồng kềnh", type: "checkbox", col: 4 },
+    { name: "bulky", label: t("mer.logistics.bulkyGoods"), type: "checkbox", col: 4 },
     {
       name: "address",
-      label: "Địa chỉ giao",
+      label: t("mer.logistics.deliveryAddress"),
       required: true,
-      placeholder: "Số nhà, đường, phường/xã, quận/huyện, tỉnh/thành",
+      placeholder: t("mer.logistics.houseNumberStreetWardCommuneDistrictProvince"),
     },
     {
       name: "lines",
-      label: "Hàng trong kiện",
+      label: t("mer.logistics.parcelContents"),
       type: "textarea",
       placeholder: "SKU-001:2",
       helpText:
-        "Mỗi dòng một mặt hàng theo dạng Mã hàng:số lượng. Để trống nếu không cần chi tiết.",
+        t("mer.logistics.oneItemPerLineAsItemCode"),
       validate: v =>
         !v.trim() ||
         v
@@ -483,7 +478,7 @@ const ShipmentsView = () => {
             return CODE_RE.test((sku ?? "").trim()) && Number(qty) > 0;
           })
           ? null
-          : "Mỗi dòng cần dạng Mã hàng:số lượng lớn hơn 0.",
+          : t("mer.logistics.eachLineMustBeItemCodeQuantity"),
     },
   ];
 
@@ -493,13 +488,13 @@ const ShipmentsView = () => {
       <KpiRow
         items={[
           {
-            label: "Tổng vận đơn",
+            label: t("mer.logistics.totalShipments"),
             value: fmtNum(total),
             icon: "ri-truck-line",
             color: "primary",
           },
           {
-            label: "Đang vận chuyển",
+            label: t("mer.logistics.inTransit"),
             value: fmtNum(
               shipments.filter(s =>
                 ["dispatched", "in-transit", "out-for-delivery"].includes(
@@ -511,7 +506,7 @@ const ShipmentsView = () => {
             color: "info",
           },
           {
-            label: "Đã giao",
+            label: t("mer.logistics.delivered"),
             value: fmtNum(
               shipments.filter(s => s.status === "delivered").length
             ),
@@ -519,21 +514,21 @@ const ShipmentsView = () => {
             color: "success",
           },
           {
-            label: "Tiền thu từ vận đơn đã giao",
+            label: t("mer.logistics.cashCollectedFromDeliveredShipments"),
             value: fmtVnd(codPending),
             icon: "ri-money-dollar-circle-line",
             color: "warning",
-            hint: "Đối soát với hãng ở mục đối soát tiền thu",
+            hint: t("mer.logistics.reconcileWithCarriersUnderCashReconciliation"),
           },
         ]}
       />
       <Row>
         <Col xl={4}>
           <StatusChart
-            title="Vận đơn theo trạng thái"
+            title={t("mer.logistics.shipmentsByStatus")}
             data={(Object.keys(STATUS_LABEL) as Shipment["status"][]).map(
               s => ({
-                label: STATUS_LABEL[s],
+                label: t(STATUS_LABEL[s]),
                 value: shipments.filter(x => x.status === s).length,
               })
             )}
@@ -541,7 +536,7 @@ const ShipmentsView = () => {
         </Col>
         <Col xl={8}>
           <CrudDataTable<Shipment>
-            title="Vận đơn"
+            title={t("mer.logistics.shipments")}
             columns={[
               {
                 key: "choose",
@@ -564,12 +559,12 @@ const ShipmentsView = () => {
               },
               {
                 key: "number",
-                header: "Số vận đơn",
+                header: t("mer.logistics.shipmentNumber"),
                 render: s => (
                   <div>
                     <div className="fw-medium">{s.number}</div>
                     <div className="text-muted fs-12">
-                      {s.trackingCode ?? "Chưa có mã của hãng"} ·{" "}
+                      {s.trackingCode ?? t("mer.logistics.noCarrierCodeYet")} ·{" "}
                       {fmtTime(s.createdAt)}
                     </div>
                   </div>
@@ -577,17 +572,17 @@ const ShipmentsView = () => {
               },
               {
                 key: "carrier",
-                header: "Hãng",
-                render: s => carrierName(carriers, s.carrierId),
+                header: t("mer.logistics.carrier2"),
+                render: s => carrierName(carriers, s.carrierId, t),
               },
               {
                 key: "address",
-                header: "Địa chỉ giao",
+                header: t("mer.logistics.deliveryAddress"),
                 render: s => s.address,
               },
               {
                 key: "money",
-                header: "Cước / tiền thu",
+                header: t("mer.logistics.freightCod"),
                 render: s => (
                   <div>
                     <div>{fmtVnd(s.actualFee ?? s.shippingFee)}</div>
@@ -599,10 +594,10 @@ const ShipmentsView = () => {
               },
               {
                 key: "status",
-                header: "Trạng thái",
+                header: t("mer.logistics.status"),
                 render: s => (
                   <StatusBadge color={STATUS_COLOR[s.status]}>
-                    {STATUS_LABEL[s.status]}
+                    {t(STATUS_LABEL[s.status])}
                   </StatusBadge>
                 ),
               },
@@ -613,12 +608,12 @@ const ShipmentsView = () => {
                   <CrudRowActions
                     actions={[
                       {
-                        label: "Xem chi tiết",
+                        label: t("mer.logistics.viewDetails"),
                         icon: "ri-eye-line",
                         onClick: () => setSelected(s),
                       },
                       {
-                        label: "Huỷ vận đơn",
+                        label: t("mer.logistics.cancelShipment"),
                         icon: "ri-close-circle-line",
                         color: "danger",
                         hidden:
@@ -626,10 +621,10 @@ const ShipmentsView = () => {
                         onClick: async () => {
                           try {
                             setSelected(await cancelShipment(orgId, s.id));
-                            notifySuccess(`Đã huỷ vận đơn ${s.number}.`);
+                            notifySuccess(t("mer.logistics.cancelledShipment", { v0: s.number }));
                             await load();
                           } catch (e) {
-                            notifyError(e, "Không huỷ được vận đơn.");
+                            notifyError(e, t("mer.logistics.couldNotCancelTheShipment"));
                           }
                         },
                       },
@@ -647,9 +642,9 @@ const ShipmentsView = () => {
             onPageChange={setPageNum}
             searchValue={search}
             onSearchChange={onSearchChange}
-            searchPlaceholder="Tìm số vận đơn, địa chỉ, hãng…"
+            searchPlaceholder={t("mer.logistics.searchShipmentNumberAddressCarrier")}
             onAdd={() => setFormOpen(true)}
-            addLabel="Tạo vận đơn"
+            addLabel={t("mer.logistics.createShipment")}
             toolbar={
               <React.Fragment>
                 <Input
@@ -662,10 +657,10 @@ const ShipmentsView = () => {
                     setPageNum(1);
                   }}
                 >
-                  <option value="">Mọi trạng thái</option>
+                  <option value="">{t("mer.logistics.allStatuses")}</option>
                   {Object.entries(STATUS_LABEL).map(([value, label]) => (
                     <option key={value} value={value}>
-                      {label}
+                      {t(label)}
                     </option>
                   ))}
                 </Input>
@@ -674,12 +669,12 @@ const ShipmentsView = () => {
                   disabled={busy || chosen.length === 0}
                   onClick={() => void dispatchChosen()}
                 >
-                  Bàn giao đã chọn ({chosen.length})
+                  {t("mer.logistics.handOverSelected")}{chosen.length})
                 </Button>
               </React.Fragment>
             }
-            emptyTitle="Chưa có vận đơn"
-            emptyHint="Tạo vận đơn đầu tiên để giao hàng qua hãng vận chuyển."
+            emptyTitle={t("mer.logistics.noShipmentsYet")}
+            emptyHint={t("mer.logistics.createYourFirstShipmentToDeliverVia")}
             onRowClick={setSelected}
             selectedKey={selected?.id}
           />
@@ -688,7 +683,7 @@ const ShipmentsView = () => {
 
       <CrudFormModal
         isOpen={formOpen}
-        title="Tạo vận đơn"
+        title={t("mer.logistics.createShipment")}
         size="lg"
         fields={fields}
         initialValues={{
@@ -705,7 +700,7 @@ const ShipmentsView = () => {
           address: "",
           lines: "",
         }}
-        submitLabel="Tạo vận đơn"
+        submitLabel={t("mer.logistics.createShipment")}
         onClose={() => setFormOpen(false)}
         onSubmit={async values => {
           const created = await createShipment(orgId, {
@@ -731,48 +726,48 @@ const ShipmentsView = () => {
                   })
               : undefined,
           });
-          notifySuccess(`Đã tạo vận đơn ${created.number}.`);
+          notifySuccess(t("mer.logistics.createdShipment", { v0: created.number }));
           setSelected(created);
           await load();
         }}
       />
       <DetailModal
-        title={selected ? `Vận đơn ${selected.number}` : null}
+        title={selected ? t("mer.logistics.shipment", { v0: selected.number }) : null}
         onClose={() => setSelected(null)}
         rows={
           selected
             ? [
                 [
-                  "Trạng thái",
+                  t("mer.logistics.status"),
                   <StatusBadge color={STATUS_COLOR[selected.status]}>
-                    {STATUS_LABEL[selected.status]}
+                    {t(STATUS_LABEL[selected.status])}
                   </StatusBadge>,
                 ],
-                ["Mã của hãng", selected.trackingCode ?? "Chưa có"],
-                ["Hãng vận chuyển", carrierName(carriers, selected.carrierId)],
-                ["Nguồn đơn", SOURCE_LABEL[selected.sourceType]],
-                ["Địa chỉ giao", selected.address],
-                ["Khu vực giao", selected.zone],
-                ["Khoảng cách", `${fmtNum(selected.distanceKm)} km`],
+                [t("mer.logistics.carrierCode"), selected.trackingCode ?? t("mer.logistics.noneYet")],
+                [t("mer.logistics.carrier"), carrierName(carriers, selected.carrierId, t)],
+                [t("mer.logistics.orderSource"), t(SOURCE_LABEL[selected.sourceType])],
+                [t("mer.logistics.deliveryAddress"), selected.address],
+                [t("mer.logistics.deliveryZone"), selected.zone],
+                [t("mer.logistics.distance"), `${fmtNum(selected.distanceKm)} km`],
                 [
-                  "Cân nặng",
-                  `${fmtNum(selected.weightGrams)} gram${selected.bulky ? " · cồng kềnh" : ""}`,
+                  t("mer.logistics.weight"),
+                  `${fmtNum(selected.weightGrams)} gram${selected.bulky ? t("mer.logistics.bulky") : ""}`,
                 ],
                 [
-                  "Cước phí",
+                  t("mer.logistics.freightFee"),
                   fmtVnd(selected.actualFee ?? selected.shippingFee),
                 ],
-                ["Tiền thu khi giao", fmtVnd(selected.codAmount)],
-                ["Bàn giao hãng lúc", fmtTime(selected.dispatchedAt)],
-                ["Giao xong lúc", fmtTime(selected.deliveredAt)],
-                ["Sự cố", selected.exceptionReason ?? "—"],
+                [t("mer.logistics.cashOnDelivery"), fmtVnd(selected.codAmount)],
+                [t("mer.logistics.handedToCarrierAt"), fmtTime(selected.dispatchedAt)],
+                [t("mer.logistics.deliveredAt"), fmtTime(selected.deliveredAt)],
+                [t("mer.logistics.incidents"), selected.exceptionReason ?? "—"],
               ]
             : []
         }
       >
         {selected && selected.lines.length > 0 && (
           <React.Fragment>
-            <h6 className="mt-3">Hàng trong kiện</h6>
+            <h6 className="mt-3">{t("mer.logistics.parcelContents")}</h6>
             <ul>
               {selected.lines.map(l => (
                 <li key={l.sku}>
@@ -787,8 +782,8 @@ const ShipmentsView = () => {
   );
 };
 
-// ── Hành trình giao hàng ─────────────────────────────────────────────────────
 const TrackingView = () => {
+  const { t } = useTranslation();
   const orgId = useOrgId(logisticsOrgId);
   const { shipments, loading, error } = useShipments(orgId);
   const { carriers } = useCarriers(orgId);
@@ -806,14 +801,14 @@ const TrackingView = () => {
       setTracking(await getTracking(orgId, id));
     } catch (e) {
       setTracking(null);
-      setLookupError(errText(e, "Không tải được hành trình của vận đơn."));
+      setLookupError(errText(e, t("mer.logistics.couldNotLoadTheShipmentJourney")));
     } finally {
       setBusy(false);
     }
   };
 
   const filtered = shipments.filter(s =>
-    matches(q, s.number, s.trackingCode, s.address, STATUS_LABEL[s.status])
+    matchesSearch(q, s.number, s.trackingCode, s.address, t(STATUS_LABEL[s.status]))
   );
 
   return (
@@ -822,13 +817,13 @@ const TrackingView = () => {
       <KpiRow
         items={[
           {
-            label: "Vận đơn đang theo dõi",
+            label: t("mer.logistics.shipmentsBeingTracked"),
             value: fmtNum(shipments.length),
             icon: "ri-route-line",
             color: "primary",
           },
           {
-            label: "Đang giao tới khách",
+            label: t("mer.logistics.outForDelivery"),
             value: fmtNum(
               shipments.filter(s => s.status === "out-for-delivery").length
             ),
@@ -836,7 +831,7 @@ const TrackingView = () => {
             color: "warning",
           },
           {
-            label: "Đã giao",
+            label: t("mer.logistics.delivered"),
             value: fmtNum(
               shipments.filter(s => s.status === "delivered").length
             ),
@@ -844,7 +839,7 @@ const TrackingView = () => {
             color: "success",
           },
           {
-            label: "Giao thất bại / hoàn về",
+            label: t("mer.logistics.deliveryFailedReturned"),
             value: fmtNum(
               shipments.filter(
                 s => s.status === "failed" || s.status === "returned"
@@ -858,29 +853,29 @@ const TrackingView = () => {
       <Row>
         <Col xl={7}>
           <CrudDataTable<Shipment>
-            title="Chọn vận đơn để xem hành trình"
+            title={t("mer.logistics.selectAShipmentToViewItsJourney")}
             columns={[
               {
                 key: "number",
-                header: "Số vận đơn",
+                header: t("mer.logistics.shipmentNumber"),
                 render: s => <span className="fw-medium">{s.number}</span>,
               },
               {
                 key: "carrier",
-                header: "Hãng",
-                render: s => carrierName(carriers, s.carrierId),
+                header: t("mer.logistics.carrier2"),
+                render: s => carrierName(carriers, s.carrierId, t),
               },
               {
                 key: "address",
-                header: "Địa chỉ giao",
+                header: t("mer.logistics.deliveryAddress"),
                 render: s => s.address,
               },
               {
                 key: "status",
-                header: "Trạng thái",
+                header: t("mer.logistics.status"),
                 render: s => (
                   <StatusBadge color={STATUS_COLOR[s.status]}>
-                    {STATUS_LABEL[s.status]}
+                    {t(STATUS_LABEL[s.status])}
                   </StatusBadge>
                 ),
               },
@@ -894,9 +889,9 @@ const TrackingView = () => {
             onPageChange={setPageNum}
             searchValue={search}
             onSearchChange={onSearchChange}
-            searchPlaceholder="Tìm số vận đơn, địa chỉ…"
-            emptyTitle="Chưa có vận đơn"
-            emptyHint="Tạo vận đơn trước để theo dõi hành trình giao hàng."
+            searchPlaceholder={t("mer.logistics.searchShipmentNumberAddress")}
+            emptyTitle={t("mer.logistics.noShipmentsYet")}
+            emptyHint={t("mer.logistics.createAShipmentFirstToTrackThe")}
             onRowClick={s => {
               setShipmentId(s.id);
               void lookup(s.id);
@@ -907,29 +902,27 @@ const TrackingView = () => {
         <Col xl={5}>
           <Card>
             <CardBody>
-              <h5 className="card-title mb-3">Hành trình giao hàng</h5>
+              <h5 className="card-title mb-3">{t("mer.logistics.deliveryJourney")}</h5>
               {busy && <Spinner size="sm" />}
               {!busy && !tracking && (
                 <p className="text-muted mb-0">
-                  Chọn một vận đơn bên trái để xem các mốc hành trình.
-                </p>
+                  {t("mer.logistics.selectAShipmentOnTheLeftTo")}{" "}</p>
               )}
               {tracking && (
                 <React.Fragment>
                   <p className="mb-3">
                     <strong>{tracking.shipment.number}</strong>{" "}
                     <StatusBadge color={STATUS_COLOR[tracking.shipment.status]}>
-                      {STATUS_LABEL[tracking.shipment.status]}
+                      {t(STATUS_LABEL[tracking.shipment.status])}
                     </StatusBadge>
                     <span className="text-muted d-block fs-13 mt-1">
-                      {carrierName(carriers, tracking.shipment.carrierId)} ·{" "}
+                      {carrierName(carriers, tracking.shipment.carrierId, t)} ·{" "}
                       {tracking.shipment.address}
                     </span>
                   </p>
                   {tracking.events.length === 0 ? (
                     <p className="text-muted mb-0">
-                      Chưa có mốc hành trình nào.
-                    </p>
+                      {t("mer.logistics.noJourneyMilestonesYet")}{" "}</p>
                   ) : (
                     <div className="border-start ps-3 ms-2">
                       {[...tracking.events]
@@ -946,7 +939,7 @@ const TrackingView = () => {
                               }}
                             ></span>
                             <div className="fw-medium">
-                              {STATUS_LABEL[ev.status]}
+                              {t(STATUS_LABEL[ev.status])}
                             </div>
                             <div className="text-muted fs-12">
                               {fmtTime(ev.occurredAt)}
@@ -966,8 +959,8 @@ const TrackingView = () => {
   );
 };
 
-// ── Hãng vận chuyển & dịch vụ ────────────────────────────────────────────────
 const CarriersView = () => {
+  const { t } = useTranslation();
   const orgId = useOrgId(logisticsOrgId);
   const { carriers, error, load } = useCarriers(orgId);
   const [services, setServices] = useState<CarrierService[]>([]);
@@ -978,7 +971,7 @@ const CarriersView = () => {
   const [deleting, setDeleting] = useState<Carrier | null>(null);
   const [selected, setSelected] = useState<Carrier | null>(null);
 
-  const filtered = carriers.filter(c => matches(q, c.code, c.name));
+  const filtered = carriers.filter(c => matchesSearch(q, c.code, c.name));
 
   return (
     <React.Fragment>
@@ -986,53 +979,53 @@ const CarriersView = () => {
       <KpiRow
         items={[
           {
-            label: "Hãng vận chuyển",
+            label: t("mer.logistics.carrier"),
             value: fmtNum(carriers.length),
             icon: "ri-truck-line",
             color: "primary",
           },
           {
-            label: "Đang dùng",
+            label: t("mer.logistics.inUse"),
             value: fmtNum(carriers.filter(c => c.active).length),
             icon: "ri-check-line",
             color: "success",
           },
           {
-            label: "Ngừng dùng",
+            label: t("mer.logistics.outOfUse"),
             value: fmtNum(carriers.filter(c => !c.active).length),
             icon: "ri-pause-circle-line",
             color: "warning",
           },
           {
-            label: "Dịch vụ vừa thêm",
+            label: t("mer.logistics.serviceJustAdded"),
             value: fmtNum(services.length),
             icon: "ri-service-line",
             color: "info",
-            hint: "Trong phiên làm việc này",
+            hint: t("mer.logistics.inThisSession"),
           },
         ]}
       />
       <CrudDataTable<Carrier>
-        title="Hãng vận chuyển"
+        title={t("mer.logistics.carrier")}
         columns={[
           {
             key: "code",
-            header: "Mã hãng",
+            header: t("mer.logistics.carrierCode2"),
             render: c => <span className="fw-medium">{c.code}</span>,
           },
-          { key: "name", header: "Tên hãng", render: c => c.name },
+          { key: "name", header: t("mer.logistics.carrierName"), render: c => c.name },
           {
             key: "active",
-            header: "Trạng thái",
+            header: t("mer.logistics.status"),
             render: c => (
               <StatusBadge color={c.active ? "success" : "secondary"}>
-                {c.active ? "Đang dùng" : "Ngừng dùng"}
+                {c.active ? t("mer.logistics.inUse") : t("mer.logistics.outOfUse")}
               </StatusBadge>
             ),
           },
           {
             key: "updated",
-            header: "Cập nhật",
+            header: t("mer.logistics.updated"),
             render: c => fmtTime(c.updatedAt),
           },
           {
@@ -1042,12 +1035,12 @@ const CarriersView = () => {
               <CrudRowActions
                 actions={[
                   {
-                    label: "Xem chi tiết",
+                    label: t("mer.logistics.viewDetails"),
                     icon: "ri-eye-line",
                     onClick: () => setSelected(c),
                   },
                   {
-                    label: "Sửa hãng",
+                    label: t("mer.logistics.editCarrier"),
                     icon: "ri-pencil-line",
                     onClick: () => {
                       setEditing(c);
@@ -1055,12 +1048,12 @@ const CarriersView = () => {
                     },
                   },
                   {
-                    label: "Thêm dịch vụ giao",
+                    label: t("mer.logistics.addDeliveryService"),
                     icon: "ri-add-circle-line",
                     onClick: () => setServiceFor(c),
                   },
                   {
-                    label: "Xoá hãng",
+                    label: t("mer.logistics.deleteCarrier"),
                     icon: "ri-delete-bin-line",
                     color: "danger",
                     onClick: () => setDeleting(c),
@@ -1078,31 +1071,31 @@ const CarriersView = () => {
         onPageChange={setPageNum}
         searchValue={search}
         onSearchChange={onSearchChange}
-        searchPlaceholder="Tìm mã, tên hãng…"
+        searchPlaceholder={t("mer.logistics.searchCarrierCodeName")}
         onAdd={() => {
           setEditing(null);
           setFormOpen(true);
         }}
-        addLabel="Thêm hãng"
-        emptyTitle="Chưa có hãng vận chuyển"
-        emptyHint="Thêm hãng để tạo vận đơn và báo giá cước."
+        addLabel={t("mer.logistics.addCarrier")}
+        emptyTitle={t("mer.logistics.noCarriersYet")}
+        emptyHint={t("mer.logistics.addACarrierToCreateShipmentsAnd")}
         onRowClick={setSelected}
       />
       {services.length > 0 && (
         <CrudDataTable<CarrierService>
-          title="Dịch vụ giao vừa thêm trong phiên này"
+          title={t("mer.logistics.deliveryServicesAddedInThisSession")}
           columns={[
             {
               key: "carrier",
-              header: "Hãng",
-              render: s => carrierName(carriers, s.carrierId),
+              header: t("mer.logistics.carrier2"),
+              render: s => carrierName(carriers, s.carrierId, t),
             },
-            { key: "code", header: "Mã dịch vụ", render: s => s.code },
-            { key: "name", header: "Tên dịch vụ", render: s => s.name },
+            { key: "code", header: t("mer.logistics.serviceCode"), render: s => s.code },
+            { key: "name", header: t("mer.logistics.serviceName"), render: s => s.name },
             {
               key: "hours",
-              header: "Thời gian dự kiến",
-              render: s => `${fmtNum(s.estimatedTransitHours)} giờ`,
+              header: t("mer.logistics.estimatedTime"),
+              render: s => t("mer.logistics.hours", { v0: fmtNum(s.estimatedTransitHours) }),
             },
           ]}
           rows={services}
@@ -1114,30 +1107,30 @@ const CarriersView = () => {
       )}
       <CrudFormModal
         isOpen={formOpen}
-        title={editing ? `Sửa hãng ${editing.name}` : "Thêm hãng vận chuyển"}
+        title={editing ? t("mer.logistics.editCarrier2", { v0: editing.name }) : t("mer.logistics.addCarrier2")}
         fields={[
           {
             name: "code",
-            label: "Mã hãng",
+            label: t("mer.logistics.carrierCode2"),
             required: true,
             col: 6,
-            placeholder: "Ví dụ: giao-nhanh",
+            placeholder: t("mer.logistics.exampleFastDelivery"),
             disabled: !!editing,
             pattern: /^[a-z0-9][a-z0-9-]*$/,
-            patternMessage: "Mã hãng chỉ gồm chữ thường, số và dấu gạch ngang.",
+            patternMessage: t("mer.logistics.carrierCodeMayOnlyContainLowercaseLetters"),
           },
           {
             name: "name",
-            label: "Tên hãng",
+            label: t("mer.logistics.carrierName"),
             required: true,
             col: 6,
-            placeholder: "Tên hãng vận chuyển",
+            placeholder: t("mer.logistics.carrierName2"),
           },
           ...(editing
             ? [
                 {
                   name: "active",
-                  label: "Đang dùng",
+                  label: t("mer.logistics.inUse"),
                   type: "checkbox" as const,
                 },
               ]
@@ -1148,7 +1141,7 @@ const CarriersView = () => {
           name: editing?.name ?? "",
           active: editing?.active ?? true,
         }}
-        submitLabel="Lưu hãng"
+        submitLabel={t("mer.logistics.saveCarrier")}
         onClose={() => setFormOpen(false)}
         onSubmit={async values => {
           if (editing) {
@@ -1156,13 +1149,13 @@ const CarriersView = () => {
               name: str(values.name),
               active: values.active === true,
             });
-            notifySuccess("Đã cập nhật hãng vận chuyển.");
+            notifySuccess(t("mer.logistics.carrierUpdated"));
           } else {
             await createCarrier(orgId, {
               code: str(values.code),
               name: str(values.name),
             });
-            notifySuccess("Đã thêm hãng vận chuyển.");
+            notifySuccess(t("mer.logistics.carrierAdded"));
           }
           await load();
         }}
@@ -1171,30 +1164,30 @@ const CarriersView = () => {
         isOpen={!!serviceFor}
         title={
           serviceFor
-            ? `Thêm dịch vụ cho ${serviceFor.name}`
-            : "Thêm dịch vụ giao"
+            ? t("mer.logistics.addServiceFor", { v0: serviceFor.name })
+            : t("mer.logistics.addDeliveryService")
         }
         fields={[
           {
             name: "code",
-            label: "Mã dịch vụ",
+            label: t("mer.logistics.serviceCode"),
             required: true,
             col: 6,
-            placeholder: "Ví dụ: giao-nhanh",
+            placeholder: t("mer.logistics.exampleFastDelivery"),
             pattern: /^[a-z0-9][a-z0-9-]*$/,
             patternMessage:
-              "Mã dịch vụ chỉ gồm chữ thường, số và dấu gạch ngang.",
+              t("mer.logistics.serviceCodeMayOnlyContainLowercaseLetters"),
           },
           {
             name: "name",
-            label: "Tên dịch vụ",
+            label: t("mer.logistics.serviceName"),
             required: true,
             col: 6,
-            placeholder: "Ví dụ: Giao nhanh",
+            placeholder: t("mer.logistics.exampleFastDelivery2"),
           },
           {
             name: "estimatedTransitHours",
-            label: "Thời gian vận chuyển dự kiến (giờ)",
+            label: t("mer.logistics.estimatedTransitTimeHours"),
             type: "number",
             required: true,
             col: 6,
@@ -1203,7 +1196,7 @@ const CarriersView = () => {
           },
         ]}
         initialValues={{ code: "", name: "", estimatedTransitHours: "24" }}
-        submitLabel="Thêm dịch vụ"
+        submitLabel={t("mer.logistics.addService")}
         onClose={() => setServiceFor(null)}
         onSubmit={async values => {
           if (!serviceFor) return;
@@ -1213,20 +1206,20 @@ const CarriersView = () => {
             estimatedTransitHours: num(values.estimatedTransitHours),
           });
           setServices(prev => [created, ...prev]);
-          notifySuccess(`Đã thêm dịch vụ ${created.name}.`);
+          notifySuccess(t("mer.logistics.addedService", { v0: created.name }));
         }}
       />
       <DeleteConfirmModal
         isOpen={!!deleting}
-        title="Xoá hãng vận chuyển?"
+        title={t("mer.logistics.deleteThisCarrier")}
         message={
-          deleting ? `Hãng “${deleting.name}” sẽ bị xoá khỏi danh sách.` : ""
+          deleting ? t("mer.logistics.carrierWillBeRemovedFromTheList", { v0: deleting.name }) : ""
         }
         onClose={() => setDeleting(null)}
         onConfirm={async () => {
           if (!deleting) return;
           await deleteCarrier(orgId, deleting.id);
-          notifySuccess("Đã xoá hãng vận chuyển.");
+          notifySuccess(t("mer.logistics.carrierDeleted"));
           await load();
         }}
       />
@@ -1236,10 +1229,10 @@ const CarriersView = () => {
         rows={
           selected
             ? [
-                ["Mã hãng", selected.code],
-                ["Tên hãng", selected.name],
-                ["Trạng thái", selected.active ? "Đang dùng" : "Ngừng dùng"],
-                ["Cập nhật", fmtTime(selected.updatedAt)],
+                [t("mer.logistics.carrierCode2"), selected.code],
+                [t("mer.logistics.carrierName"), selected.name],
+                [t("mer.logistics.status"), selected.active ? t("mer.logistics.inUse") : t("mer.logistics.outOfUse")],
+                [t("mer.logistics.updated"), fmtTime(selected.updatedAt)],
               ]
             : []
         }
@@ -1248,49 +1241,47 @@ const CarriersView = () => {
   );
 };
 
-// ── Bảng giá cước (dòng vừa tạo trong phiên) ─────────────────────────────────
 const RateTablesView = () => {
+  const { t } = useTranslation();
   const orgId = useOrgId(logisticsOrgId);
   const { carriers, error } = useCarriers(orgId);
   const [rows, setRows] = useState<RateTable[]>([]);
   const { search, pageNum, setPageNum, onSearchChange, q } = useSearchPage();
   const [formOpen, setFormOpen] = useState(false);
   const filtered = rows.filter(r =>
-    matches(q, carrierName(carriers, r.carrierId), r.zone)
+    matchesSearch(q, carrierName(carriers, r.carrierId, t), r.zone)
   );
 
   return (
     <React.Fragment>
       <ErrorNotice error={error} />
       <Alert color="info" className="py-2">
-        Bảng dưới đây hiển thị các dòng giá vừa tạo trong phiên làm việc này.
-        Dùng mục báo giá cước để kiểm tra cước theo bảng giá đã lưu.
-      </Alert>
+        {t("mer.logistics.theTableBelowShowsRateLinesJust")}{" "}</Alert>
       <CrudDataTable<RateTable>
-        title="Bảng giá cước vận chuyển"
+        title={t("mer.logistics.freightRateTables")}
         columns={[
           {
             key: "carrier",
-            header: "Hãng",
-            render: r => carrierName(carriers, r.carrierId),
+            header: t("mer.logistics.carrier2"),
+            render: r => carrierName(carriers, r.carrierId, t),
           },
-          { key: "zone", header: "Khu vực", render: r => r.zone },
+          { key: "zone", header: t("mer.logistics.zone"), render: r => r.zone },
           {
             key: "distance",
-            header: "Khoảng cách",
+            header: t("mer.logistics.distance"),
             render: r =>
               `${fmtNum(r.minDistanceKm)} – ${fmtNum(r.maxDistanceKm)} km`,
           },
           {
             key: "weight",
-            header: "Cân nặng",
+            header: t("mer.logistics.weight"),
             render: r =>
               `${fmtNum(r.minWeightGrams)} – ${fmtNum(r.maxWeightGrams)} gram`,
           },
-          { key: "fee", header: "Phí gốc", render: r => fmtVnd(r.baseFee) },
+          { key: "fee", header: t("mer.logistics.baseFee"), render: r => fmtVnd(r.baseFee) },
           {
             key: "extra",
-            header: "Phí cộng thêm",
+            header: t("mer.logistics.additionalFee"),
             render: r => `${fmtVnd(r.perKmFee)}/km · ${fmtVnd(r.perKgFee)}/kg`,
           },
         ]}
@@ -1302,36 +1293,36 @@ const RateTablesView = () => {
         onPageChange={setPageNum}
         searchValue={search}
         onSearchChange={onSearchChange}
-        searchPlaceholder="Tìm hãng, khu vực…"
+        searchPlaceholder={t("mer.logistics.searchCarrierZone")}
         onAdd={() => setFormOpen(true)}
-        addLabel="Thêm dòng giá"
-        emptyTitle="Chưa tạo dòng giá trong phiên này"
-        emptyHint="Thêm dòng giá theo hãng, khu vực, khoảng cách và cân nặng."
+        addLabel={t("mer.logistics.addRateLine")}
+        emptyTitle={t("mer.logistics.noRateLinesCreatedInThisSession")}
+        emptyHint={t("mer.logistics.addRateLinesByCarrierZoneDistance")}
       />
       <CrudFormModal
         isOpen={formOpen}
-        title="Thêm dòng giá cước"
+        title={t("mer.logistics.addFreightRateLine")}
         size="lg"
         fields={[
           {
             name: "carrierId",
-            label: "Hãng vận chuyển",
+            label: t("mer.logistics.carrier"),
             type: "select",
             required: true,
             col: 6,
-            options: carrierOptions(carriers),
-            validate: v => (v ? null : "Vui lòng chọn hãng vận chuyển."),
+            options: carrierOptions(carriers, t("mer.logistics.selectCarrier")),
+            validate: v => (v ? null : t("mer.logistics.pleaseSelectACarrier")),
           },
           {
             name: "zone",
-            label: "Khu vực giao",
+            label: t("mer.logistics.deliveryZone"),
             required: true,
             col: 6,
-            placeholder: "Ví dụ: miền-nam",
+            placeholder: t("mer.logistics.exampleSouthRegion"),
           },
           {
             name: "minDistanceKm",
-            label: "Khoảng cách từ (km)",
+            label: t("mer.logistics.distanceFromKm"),
             type: "number",
             required: true,
             col: 3,
@@ -1340,7 +1331,7 @@ const RateTablesView = () => {
           },
           {
             name: "maxDistanceKm",
-            label: "Đến (km)",
+            label: t("mer.logistics.toKm"),
             type: "number",
             required: true,
             col: 3,
@@ -1349,11 +1340,11 @@ const RateTablesView = () => {
             validate: (v, values) =>
               Number(v) >= Number(values.minDistanceKm)
                 ? null
-                : "Khoảng cách đến cần lớn hơn hoặc bằng khoảng cách từ.",
+                : t("mer.logistics.distanceToMustBeGreaterThanOr"),
           },
           {
             name: "minWeightGrams",
-            label: "Cân nặng từ (gram)",
+            label: t("mer.logistics.weightFromGrams"),
             type: "number",
             col: 3,
             min: 0,
@@ -1361,7 +1352,7 @@ const RateTablesView = () => {
           },
           {
             name: "maxWeightGrams",
-            label: "Đến (gram)",
+            label: t("mer.logistics.toGrams"),
             type: "number",
             col: 3,
             min: 0,
@@ -1369,11 +1360,11 @@ const RateTablesView = () => {
             validate: (v, values) =>
               !v || Number(v) >= Number(values.minWeightGrams || 0)
                 ? null
-                : "Cân nặng đến cần lớn hơn hoặc bằng cân nặng từ.",
+                : t("mer.logistics.weightToMustBeGreaterThanOr"),
           },
           {
             name: "baseFee",
-            label: "Phí gốc (đồng)",
+            label: t("mer.logistics.baseFeeVnd"),
             type: "number",
             required: true,
             col: 3,
@@ -1382,7 +1373,7 @@ const RateTablesView = () => {
           },
           {
             name: "perKmFee",
-            label: "Phí mỗi km (đồng)",
+            label: t("mer.logistics.feePerKmVnd"),
             type: "number",
             col: 3,
             min: 0,
@@ -1390,7 +1381,7 @@ const RateTablesView = () => {
           },
           {
             name: "perKgFee",
-            label: "Phí mỗi kg (đồng)",
+            label: t("mer.logistics.feePerKgVnd"),
             type: "number",
             col: 3,
             min: 0,
@@ -1398,7 +1389,7 @@ const RateTablesView = () => {
           },
           {
             name: "bulkySurcharge",
-            label: "Phụ phí cồng kềnh (đồng)",
+            label: t("mer.logistics.bulkySurchargeVnd"),
             type: "number",
             col: 3,
             min: 0,
@@ -1417,7 +1408,7 @@ const RateTablesView = () => {
           perKgFee: "0",
           bulkySurcharge: "0",
         }}
-        submitLabel="Lưu dòng giá"
+        submitLabel={t("mer.logistics.saveRateLine")}
         onClose={() => setFormOpen(false)}
         onSubmit={async values => {
           const created = await createRateTable(orgId, {
@@ -1433,51 +1424,49 @@ const RateTablesView = () => {
             bulkySurcharge: num(values.bulkySurcharge),
           });
           setRows(prev => [created, ...prev]);
-          notifySuccess("Đã lưu dòng giá cước.");
+          notifySuccess(t("mer.logistics.freightRateLineSaved"));
         }}
       />
     </React.Fragment>
   );
 };
 
-// ── Cam kết giao hàng (vừa tạo trong phiên) ──────────────────────────────────
 const PromisesView = () => {
+  const { t } = useTranslation();
   const orgId = useOrgId(logisticsOrgId);
   const { carriers, error } = useCarriers(orgId);
   const [rows, setRows] = useState<DeliveryPromise[]>([]);
   const { search, pageNum, setPageNum, onSearchChange, q } = useSearchPage();
   const [formOpen, setFormOpen] = useState(false);
   const filtered = rows.filter(r =>
-    matches(q, carrierName(carriers, r.carrierId), r.zone)
+    matchesSearch(q, carrierName(carriers, r.carrierId, t), r.zone)
   );
 
   return (
     <React.Fragment>
       <ErrorNotice error={error} />
       <Alert color="info" className="py-2">
-        Bảng dưới đây hiển thị các cam kết vừa tạo trong phiên làm việc này. Cam
-        kết hiển thị cho khách khi báo giá cước.
-      </Alert>
+        {t("mer.logistics.theTableBelowShowsPromisesJustCreated")}{" "}</Alert>
       <CrudDataTable<DeliveryPromise>
-        title="Cam kết thời gian giao"
+        title={t("mer.logistics.deliveryTimePromises")}
         columns={[
           {
             key: "carrier",
-            header: "Hãng",
-            render: r => carrierName(carriers, r.carrierId),
+            header: t("mer.logistics.carrier2"),
+            render: r => carrierName(carriers, r.carrierId, t),
           },
-          { key: "zone", header: "Khu vực", render: r => r.zone },
+          { key: "zone", header: t("mer.logistics.zone"), render: r => r.zone },
           {
             key: "hours",
-            header: "Khung cam kết",
-            render: r => `${fmtNum(r.minHours)} – ${fmtNum(r.maxHours)} giờ`,
+            header: t("mer.logistics.promiseWindow"),
+            render: r => t("mer.logistics.hours2", { v0: fmtNum(r.minHours), v1: fmtNum(r.maxHours) }),
           },
           {
             key: "active",
-            header: "Trạng thái",
+            header: t("mer.logistics.status"),
             render: r => (
               <StatusBadge color={r.active ? "success" : "secondary"}>
-                {r.active ? "Đang áp dụng" : "Ngừng áp dụng"}
+                {r.active ? t("mer.logistics.active") : t("mer.logistics.stopApplying")}
               </StatusBadge>
             ),
           },
@@ -1490,35 +1479,35 @@ const PromisesView = () => {
         onPageChange={setPageNum}
         searchValue={search}
         onSearchChange={onSearchChange}
-        searchPlaceholder="Tìm hãng, khu vực…"
+        searchPlaceholder={t("mer.logistics.searchCarrierZone")}
         onAdd={() => setFormOpen(true)}
-        addLabel="Thêm cam kết"
-        emptyTitle="Chưa tạo cam kết trong phiên này"
-        emptyHint="Thêm cam kết thời gian giao theo hãng và khu vực."
+        addLabel={t("mer.logistics.addPromise")}
+        emptyTitle={t("mer.logistics.noPromisesCreatedInThisSessionYet")}
+        emptyHint={t("mer.logistics.addDeliveryTimePromisesByCarrierAnd")}
       />
       <CrudFormModal
         isOpen={formOpen}
-        title="Thêm cam kết giao hàng"
+        title={t("mer.logistics.addDeliveryPromise")}
         fields={[
           {
             name: "carrierId",
-            label: "Hãng vận chuyển",
+            label: t("mer.logistics.carrier"),
             type: "select",
             required: true,
             col: 6,
-            options: carrierOptions(carriers),
-            validate: v => (v ? null : "Vui lòng chọn hãng vận chuyển."),
+            options: carrierOptions(carriers, t("mer.logistics.selectCarrier")),
+            validate: v => (v ? null : t("mer.logistics.pleaseSelectACarrier")),
           },
           {
             name: "zone",
-            label: "Khu vực giao",
+            label: t("mer.logistics.deliveryZone"),
             required: true,
             col: 6,
-            placeholder: "Ví dụ: miền-nam",
+            placeholder: t("mer.logistics.exampleSouthRegion"),
           },
           {
             name: "minHours",
-            label: "Nhanh nhất (giờ)",
+            label: t("mer.logistics.fastestHours"),
             type: "number",
             required: true,
             col: 6,
@@ -1527,7 +1516,7 @@ const PromisesView = () => {
           },
           {
             name: "maxHours",
-            label: "Chậm nhất (giờ)",
+            label: t("mer.logistics.slowestHours"),
             type: "number",
             required: true,
             col: 6,
@@ -1536,7 +1525,7 @@ const PromisesView = () => {
             validate: (v, values) =>
               Number(v) >= Number(values.minHours)
                 ? null
-                : "Thời gian chậm nhất cần lớn hơn hoặc bằng nhanh nhất.",
+                : t("mer.logistics.slowestTimeMustBeGreaterThanOr"),
           },
         ]}
         initialValues={{
@@ -1545,7 +1534,7 @@ const PromisesView = () => {
           minHours: "24",
           maxHours: "72",
         }}
-        submitLabel="Lưu cam kết"
+        submitLabel={t("mer.logistics.savePromise")}
         onClose={() => setFormOpen(false)}
         onSubmit={async values => {
           const created = await createPromise(orgId, {
@@ -1555,15 +1544,15 @@ const PromisesView = () => {
             maxHours: num(values.maxHours),
           });
           setRows(prev => [created, ...prev]);
-          notifySuccess("Đã lưu cam kết giao hàng.");
+          notifySuccess(t("mer.logistics.deliveryPromiseSaved"));
         }}
       />
     </React.Fragment>
   );
 };
 
-// ── Báo giá cước ─────────────────────────────────────────────────────────────
 const RateQuotesView = () => {
+  const { t } = useTranslation();
   const orgId = useOrgId(logisticsOrgId);
   const { carriers, error } = useCarriers(orgId);
   const [result, setResult] = useState<RateQuoteResult | null>(null);
@@ -1580,12 +1569,12 @@ const RateQuotesView = () => {
 
   const quote = async () => {
     if (!form.zone.trim()) {
-      setFieldError("Vui lòng nhập khu vực giao.");
+      setFieldError(t("mer.logistics.pleaseEnterADeliveryZone"));
       return;
     }
     if (!(Number(form.distanceKm) >= 0) || !(Number(form.weightGrams) > 0)) {
       setFieldError(
-        "Khoảng cách và cân nặng cần là số hợp lệ, cân nặng lớn hơn 0."
+        t("mer.logistics.distanceAndWeightMustBeValidNumbers")
       );
       return;
     }
@@ -1603,7 +1592,7 @@ const RateQuotesView = () => {
         })
       );
     } catch (e) {
-      notifyError(e, "Không báo giá được cước vận chuyển.");
+      notifyError(e, t("mer.logistics.couldNotQuoteFreight"));
     } finally {
       setBusy(false);
     }
@@ -1618,17 +1607,17 @@ const RateQuotesView = () => {
         <Col xl={4}>
           <Card>
             <CardBody>
-              <h5 className="card-title mb-3">Thông tin kiện hàng</h5>
+              <h5 className="card-title mb-3">{t("mer.logistics.parcelInformation")}</h5>
               {fieldError && (
                 <Alert color="danger" className="py-2">
                   {fieldError}
                 </Alert>
               )}
               <FormGroup className="mb-3">
-                <Label>Khu vực giao *</Label>
+                <Label>{t("mer.logistics.deliveryZone2")}</Label>
                 <Input
                   value={form.zone}
-                  placeholder="Ví dụ: miền-nam"
+                  placeholder={t("mer.logistics.exampleSouthRegion")}
                   invalid={!!fieldError && !form.zone.trim()}
                   onChange={e => setForm({ ...form, zone: e.target.value })}
                 />
@@ -1636,7 +1625,7 @@ const RateQuotesView = () => {
               <Row>
                 <Col md={6}>
                   <FormGroup className="mb-3">
-                    <Label>Khoảng cách (km)</Label>
+                    <Label>{t("mer.logistics.distanceKm")}</Label>
                     <Input
                       type="number"
                       min={0}
@@ -1650,7 +1639,7 @@ const RateQuotesView = () => {
                 </Col>
                 <Col md={6}>
                   <FormGroup className="mb-3">
-                    <Label>Cân nặng (gram)</Label>
+                    <Label>{t("mer.logistics.weightGrams")}</Label>
                     <Input
                       type="number"
                       min={1}
@@ -1664,20 +1653,20 @@ const RateQuotesView = () => {
                 </Col>
               </Row>
               <FormGroup className="mb-3">
-                <Label>Giá trị đơn hàng (đồng)</Label>
+                <Label>{t("mer.logistics.orderValueVnd")}</Label>
                 <Input
                   type="number"
                   min={0}
                   step="1000"
                   value={form.orderValue}
-                  placeholder="Để trống nếu không áp dụng"
+                  placeholder={t("mer.logistics.leaveEmptyIfNotApplicable")}
                   onChange={e =>
                     setForm({ ...form, orderValue: e.target.value })
                   }
                 />
               </FormGroup>
               <FormGroup className="mb-3">
-                <Label>Giới hạn một hãng</Label>
+                <Label>{t("mer.logistics.limitToOneCarrier")}</Label>
                 <Input
                   type="select"
                   value={form.carrierId}
@@ -1685,7 +1674,7 @@ const RateQuotesView = () => {
                     setForm({ ...form, carrierId: e.target.value })
                   }
                 >
-                  <option value="">Tất cả hãng</option>
+                  <option value="">{t("mer.logistics.allCarriers")}</option>
                   {carriers
                     .filter(c => c.active)
                     .map(c => (
@@ -1703,51 +1692,50 @@ const RateQuotesView = () => {
                   onChange={e => setForm({ ...form, bulky: e.target.checked })}
                 />
                 <Label check for="quote-bulky">
-                  Hàng cồng kềnh
-                </Label>
+                  {t("mer.logistics.bulkyGoods")}{" "}</Label>
               </FormGroup>
               <Button
                 color="primary"
                 disabled={busy}
                 onClick={() => void quote()}
               >
-                {busy ? <Spinner size="sm" /> : "Báo giá cước"}
+                {busy ? <Spinner size="sm" /> : t("mer.logistics.quoteFreight")}
               </Button>
             </CardBody>
           </Card>
         </Col>
         <Col xl={8}>
           <CrudDataTable<(typeof quotes)[number]>
-            title="Kết quả báo giá"
+            title={t("mer.logistics.quoteResults")}
             columns={[
               {
                 key: "carrier",
-                header: "Hãng",
+                header: t("mer.logistics.carrier2"),
                 render: quoteRow => quoteRow.carrierCode,
               },
               {
                 key: "service",
-                header: "Dịch vụ",
-                render: quoteRow => quoteRow.serviceCode ?? "Tiêu chuẩn",
+                header: t("mer.logistics.service"),
+                render: quoteRow => quoteRow.serviceCode ?? t("mer.logistics.standard"),
               },
               {
                 key: "promise",
-                header: "Cam kết giao",
+                header: t("mer.logistics.deliveryPromise"),
                 render: quoteRow =>
                   quoteRow.promiseMinHours !== undefined
-                    ? `${fmtNum(quoteRow.promiseMinHours)} – ${fmtNum(quoteRow.promiseMaxHours)} giờ`
+                    ? t("mer.logistics.hours2", { v0: fmtNum(quoteRow.promiseMinHours), v1: fmtNum(quoteRow.promiseMaxHours) })
                     : quoteRow.estimatedTransitHours !== undefined
-                      ? `Khoảng ${fmtNum(quoteRow.estimatedTransitHours)} giờ`
+                      ? t("mer.logistics.aboutHours", { v0: fmtNum(quoteRow.estimatedTransitHours) })
                       : "—",
               },
               {
                 key: "fee",
-                header: "Cước phí",
+                header: t("mer.logistics.freightFee"),
                 render: quoteRow => (
                   <span className="fw-medium">
                     {fmtVnd(quoteRow.fee)}
                     {quotes[0] === quoteRow && (
-                      <StatusBadge color="success">Rẻ nhất</StatusBadge>
+                      <StatusBadge color="success">{t("mer.logistics.cheapest")}</StatusBadge>
                     )}
                   </span>
                 ),
@@ -1762,21 +1750,21 @@ const RateQuotesView = () => {
             pageSize={PAGE_SIZE}
             emptyTitle={
               result
-                ? "Chưa có hãng nào báo giá cho khu vực này"
-                : "Chưa báo giá"
+                ? t("mer.logistics.noCarrierQuotesForThisZoneYet")
+                : t("mer.logistics.notQuotedYet")
             }
             emptyHint={
               result
-                ? "Kiểm tra bảng giá cước và cam kết giao của các hãng."
-                : "Nhập thông tin kiện hàng rồi bấm báo giá cước."
+                ? t("mer.logistics.checkCarriersFreightRateTablesAndDelivery")
+                : t("mer.logistics.enterParcelInformationThenClickQuoteFreight")
             }
           />
           {result?.platformFee && (
             <Alert color="info">
-              Phí giao nội bộ tham khảo:{" "}
+              {t("mer.logistics.referenceInternalDeliveryFee")}{" "}
               <strong>{fmtVnd(result.platformFee.fee)}</strong>
               {result.platformFee.promisedHours !== undefined &&
-                ` · cam kết ${fmtNum(result.platformFee.promisedHours)} giờ`}
+                t("mer.logistics.promiseHours", { v0: fmtNum(result.platformFee.promisedHours) })}
             </Alert>
           )}
         </Col>
@@ -1785,8 +1773,8 @@ const RateQuotesView = () => {
   );
 };
 
-// ── In nhãn vận đơn ──────────────────────────────────────────────────────────
 const LabelBatchesView = () => {
+  const { t } = useTranslation();
   const orgId = useOrgId(logisticsOrgId);
   const { shipments, loading, error } = useShipments(orgId);
   const { carriers } = useCarriers(orgId);
@@ -1796,7 +1784,7 @@ const LabelBatchesView = () => {
   const [busy, setBusy] = useState(false);
 
   const filtered = shipments.filter(s =>
-    matches(q, s.number, s.trackingCode, s.address, STATUS_LABEL[s.status])
+    matchesSearch(q, s.number, s.trackingCode, s.address, t(STATUS_LABEL[s.status]))
   );
 
   return (
@@ -1805,7 +1793,7 @@ const LabelBatchesView = () => {
       <Row>
         <Col xl={7}>
           <CrudDataTable<Shipment>
-            title="Chọn vận đơn để in nhãn"
+            title={t("mer.logistics.selectShipmentsToPrintLabels")}
             columns={[
               {
                 key: "choose",
@@ -1827,20 +1815,20 @@ const LabelBatchesView = () => {
               },
               {
                 key: "number",
-                header: "Số vận đơn",
+                header: t("mer.logistics.shipmentNumber"),
                 render: s => <span className="fw-medium">{s.number}</span>,
               },
               {
                 key: "carrier",
-                header: "Hãng",
-                render: s => carrierName(carriers, s.carrierId),
+                header: t("mer.logistics.carrier2"),
+                render: s => carrierName(carriers, s.carrierId, t),
               },
               {
                 key: "status",
-                header: "Trạng thái",
+                header: t("mer.logistics.status"),
                 render: s => (
                   <StatusBadge color={STATUS_COLOR[s.status]}>
-                    {STATUS_LABEL[s.status]}
+                    {t(STATUS_LABEL[s.status])}
                   </StatusBadge>
                 ),
               },
@@ -1854,7 +1842,7 @@ const LabelBatchesView = () => {
             onPageChange={setPageNum}
             searchValue={search}
             onSearchChange={onSearchChange}
-            searchPlaceholder="Tìm số vận đơn, địa chỉ…"
+            searchPlaceholder={t("mer.logistics.searchShipmentNumberAddress")}
             toolbar={
               <Button
                 color="primary"
@@ -1864,38 +1852,36 @@ const LabelBatchesView = () => {
                   try {
                     setBatch(await createLabelBatch(orgId, chosen));
                     notifySuccess(
-                      `Đã tạo lô nhãn cho ${chosen.length} vận đơn.`
+                      t("mer.logistics.createdALabelBatchForShipments", { v0: chosen.length })
                     );
                     setChosen([]);
                   } catch (e) {
-                    notifyError(e, "Không tạo được lô nhãn vận đơn.");
+                    notifyError(e, t("mer.logistics.couldNotCreateTheShipmentLabelBatch"));
                   } finally {
                     setBusy(false);
                   }
                 }}
               >
                 <i className="ri-printer-line align-bottom me-1"></i>
-                Tạo lô nhãn ({chosen.length})
+                {t("mer.logistics.createLabelBatch")}{chosen.length})
               </Button>
             }
-            emptyTitle="Chưa có vận đơn"
-            emptyHint="Tạo vận đơn trước để in nhãn giao hàng."
+            emptyTitle={t("mer.logistics.noShipmentsYet")}
+            emptyHint={t("mer.logistics.createShipmentsFirstToPrintDeliveryLabels")}
           />
         </Col>
         <Col xl={5}>
           <Card>
             <CardBody>
-              <h5 className="card-title mb-3">Nhãn trong lô vừa tạo</h5>
+              <h5 className="card-title mb-3">{t("mer.logistics.labelsInTheBatchJustCreated")}</h5>
               {!batch ? (
                 <p className="text-muted mb-0">
-                  Chọn vận đơn rồi tạo lô nhãn để xem mã nhãn của từng kiện.
-                </p>
+                  {t("mer.logistics.selectShipmentsThenCreateALabelBatch")}{" "}</p>
               ) : (
                 <React.Fragment>
                   <p className="text-muted fs-13">
-                    Tạo lúc {fmtTime(batch.createdAt)} ·{" "}
-                    {fmtNum(batch.labels.length)} nhãn
-                  </p>
+                    {t("mer.logistics.created2")}{" "}{fmtTime(batch.createdAt)} ·{" "}
+                    {fmtNum(batch.labels.length)} {" "}{t("mer.logistics.labels")}{" "}</p>
                   <div className="d-flex flex-column gap-2">
                     {batch.labels.map(label => {
                       const shipment = shipments.find(
@@ -1907,14 +1893,14 @@ const LabelBatchesView = () => {
                           className="border rounded p-3"
                         >
                           <div className="fw-medium">
-                            {shipment?.number ?? "Vận đơn"}
+                            {shipment?.number ?? t("mer.logistics.shipments")}
                           </div>
                           <div className="fs-13">
-                            Mã nhãn: <strong>{label.trackingCode}</strong>
+                            {t("mer.logistics.labelCode")}{" "}<strong>{label.trackingCode}</strong>
                           </div>
                           <div className="text-muted fs-12">
                             {label.carrierCode ??
-                              carrierName(carriers, shipment?.carrierId)}
+                              carrierName(carriers, shipment?.carrierId, t)}
                             {shipment ? ` · ${shipment.address}` : ""}
                           </div>
                         </div>
@@ -1931,8 +1917,8 @@ const LabelBatchesView = () => {
   );
 };
 
-// ── Đối soát tiền thu với hãng ───────────────────────────────────────────────
 const CodReconciliationsView = () => {
+  const { t } = useTranslation();
   const orgId = useOrgId(logisticsOrgId);
   const { carriers } = useCarriers(orgId);
   const { shipments } = useShipments(orgId);
@@ -1959,7 +1945,7 @@ const CodReconciliationsView = () => {
       setTotal(page.total);
       setError(null);
     } catch (e) {
-      setError(errText(e, "Không tải được đối soát tiền thu."));
+      setError(errText(e, t("mer.logistics.couldNotLoadCashReconciliations")));
     } finally {
       setLoading(false);
     }
@@ -1971,9 +1957,9 @@ const CodReconciliationsView = () => {
   const filtered = rows.filter(
     r =>
       (!status || r.status === status) &&
-      matches(
+      matchesSearch(
         q,
-        carrierName(carriers, r.carrierId),
+        carrierName(carriers, r.carrierId, t),
         r.expectedAmount,
         r.remittedAmount
       )
@@ -1993,16 +1979,16 @@ const CodReconciliationsView = () => {
 
   const submit = async () => {
     if (!carrierId) {
-      setFormError("Vui lòng chọn hãng vận chuyển.");
+      setFormError(t("mer.logistics.pleaseSelectACarrier"));
       return;
     }
     if (chosen.length === 0) {
-      setFormError("Vui lòng chọn ít nhất một vận đơn đã giao có thu tiền.");
+      setFormError(t("mer.logistics.pleaseSelectAtLeastOneDeliveredShipment"));
       return;
     }
     const value = Number(amount);
     if (!Number.isFinite(value) || value < 0) {
-      setFormError("Số tiền hãng đã nộp cần là số không âm.");
+      setFormError(t("mer.logistics.theAmountRemittedByTheCarrierMust"));
       return;
     }
     setBusy(true);
@@ -2013,13 +1999,13 @@ const CodReconciliationsView = () => {
         shipmentIds: chosen,
         remittedAmount: value,
       });
-      notifySuccess("Đã mở đối soát tiền thu với hãng vận chuyển.");
+      notifySuccess(t("mer.logistics.cashReconciliationWithTheCarrierOpened"));
       setFormOpen(false);
       setChosen([]);
       setAmount("");
       await load();
     } catch (e) {
-      notifyError(e, "Không mở được đối soát tiền thu.");
+      notifyError(e, t("mer.logistics.couldNotOpenTheCashReconciliation"));
     } finally {
       setBusy(false);
     }
@@ -2031,25 +2017,25 @@ const CodReconciliationsView = () => {
       <KpiRow
         items={[
           {
-            label: "Lần đối soát",
+            label: t("mer.logistics.reconciliations"),
             value: fmtNum(total),
             icon: "ri-file-list-3-line",
             color: "primary",
           },
           {
-            label: "Đang mở",
+            label: t("mer.logistics.open"),
             value: fmtNum(rows.filter(r => r.status === "open").length),
             icon: "ri-time-line",
             color: "warning",
           },
           {
-            label: "Đã xử lý xong",
+            label: t("mer.logistics.markResolved"),
             value: fmtNum(rows.filter(r => r.status === "resolved").length),
             icon: "ri-checkbox-circle-line",
             color: "success",
           },
           {
-            label: "Chênh lệch đang mở",
+            label: t("mer.logistics.openDifference"),
             value: fmtVnd(openDifference),
             icon: "ri-alarm-warning-line",
             color: "danger",
@@ -2059,14 +2045,14 @@ const CodReconciliationsView = () => {
       <Row>
         <Col xl={4}>
           <StatusChart
-            title="Đối soát theo trạng thái"
+            title={t("mer.logistics.reconciliationsByStatus")}
             data={[
               {
-                label: "Đang mở",
+                label: t("mer.logistics.open"),
                 value: rows.filter(r => r.status === "open").length,
               },
               {
-                label: "Đã xử lý xong",
+                label: t("mer.logistics.markResolved"),
                 value: rows.filter(r => r.status === "resolved").length,
               },
             ]}
@@ -2074,36 +2060,36 @@ const CodReconciliationsView = () => {
         </Col>
         <Col xl={8}>
           <CrudDataTable<CodReconciliation>
-            title="Đối soát tiền thu với hãng vận chuyển"
+            title={t("mer.logistics.cashReconciliationWithCarriers")}
             columns={[
               {
                 key: "time",
-                header: "Thời gian",
+                header: t("mer.logistics.time"),
                 render: r => fmtTime(r.createdAt),
               },
               {
                 key: "carrier",
-                header: "Hãng",
-                render: r => carrierName(carriers, r.carrierId),
+                header: t("mer.logistics.carrier2"),
+                render: r => carrierName(carriers, r.carrierId, t),
               },
               {
                 key: "count",
-                header: "Số vận đơn",
+                header: t("mer.logistics.shipmentNumber"),
                 render: r => fmtNum(r.shipmentIds.length),
               },
               {
                 key: "expected",
-                header: "Cần nộp",
+                header: t("mer.logistics.amountDue"),
                 render: r => fmtVnd(r.expectedAmount),
               },
               {
                 key: "remitted",
-                header: "Hãng đã nộp",
+                header: t("mer.logistics.carrierRemitted"),
                 render: r => fmtVnd(r.remittedAmount),
               },
               {
                 key: "difference",
-                header: "Chênh lệch",
+                header: t("mer.logistics.difference"),
                 render: r => (
                   <span
                     className={
@@ -2118,12 +2104,12 @@ const CodReconciliationsView = () => {
               },
               {
                 key: "status",
-                header: "Trạng thái",
+                header: t("mer.logistics.status"),
                 render: r => (
                   <StatusBadge
                     color={r.status === "resolved" ? "success" : "warning"}
                   >
-                    {r.status === "resolved" ? "Đã xử lý xong" : "Đang mở"}
+                    {r.status === "resolved" ? t("mer.logistics.markResolved") : t("mer.logistics.open")}
                   </StatusBadge>
                 ),
               },
@@ -2134,12 +2120,12 @@ const CodReconciliationsView = () => {
                   <CrudRowActions
                     actions={[
                       {
-                        label: "Xem chi tiết",
+                        label: t("mer.logistics.viewDetails"),
                         icon: "ri-eye-line",
                         onClick: () => setSelected(r),
                       },
                       {
-                        label: "Đánh dấu đã xử lý",
+                        label: t("mer.logistics.markAsResolved"),
                         icon: "ri-check-line",
                         color: "success",
                         hidden: r.status !== "open",
@@ -2159,9 +2145,9 @@ const CodReconciliationsView = () => {
             onPageChange={setPageNum}
             searchValue={search}
             onSearchChange={onSearchChange}
-            searchPlaceholder="Tìm hãng, số tiền…"
+            searchPlaceholder={t("mer.logistics.searchCarrierAmount")}
             onAdd={() => setFormOpen(true)}
-            addLabel="Mở đối soát"
+            addLabel={t("mer.logistics.openReconciliation")}
             toolbar={
               <Input
                 type="select"
@@ -2173,13 +2159,13 @@ const CodReconciliationsView = () => {
                   setPageNum(1);
                 }}
               >
-                <option value="">Mọi trạng thái</option>
-                <option value="open">Đang mở</option>
-                <option value="resolved">Đã xử lý xong</option>
+                <option value="">{t("mer.logistics.allStatuses")}</option>
+                <option value="open">{t("mer.logistics.open")}</option>
+                <option value="resolved">{t("mer.logistics.markResolved")}</option>
               </Input>
             }
-            emptyTitle="Chưa có đối soát tiền thu"
-            emptyHint="Mở đối soát khi hãng nộp tiền thu từ các vận đơn đã giao."
+            emptyTitle={t("mer.logistics.noCashReconciliationsYet")}
+            emptyHint={t("mer.logistics.openAReconciliationWhenTheCarrierRemits")}
             onRowClick={setSelected}
           />
         </Col>
@@ -2192,8 +2178,7 @@ const CodReconciliationsView = () => {
         size="lg"
       >
         <ModalHeader toggle={() => setFormOpen(false)}>
-          Mở đối soát tiền thu với hãng
-        </ModalHeader>
+          {t("mer.logistics.openCashReconciliationWithCarrier")}{" "}</ModalHeader>
         <ModalBody>
           {formError && (
             <Alert color="danger" className="py-2">
@@ -2201,7 +2186,7 @@ const CodReconciliationsView = () => {
             </Alert>
           )}
           <FormGroup className="mb-3">
-            <Label>Hãng vận chuyển *</Label>
+            <Label>{t("mer.logistics.carrier3")}</Label>
             <Input
               type="select"
               value={carrierId}
@@ -2211,7 +2196,7 @@ const CodReconciliationsView = () => {
                 setChosen([]);
               }}
             >
-              <option value="">— Chọn hãng vận chuyển —</option>
+              <option value="">{t("mer.logistics.selectCarrier")}</option>
               {carriers
                 .filter(c => c.active)
                 .map(c => (
@@ -2222,13 +2207,12 @@ const CodReconciliationsView = () => {
             </Input>
           </FormGroup>
           <p className="text-muted fs-13">
-            Chọn vận đơn đã giao có thu tiền. Tổng tiền cần nộp:{" "}
+            {t("mer.logistics.selectDeliveredShipmentsWithCashCollectedTotal")}{" "}
             <strong>{fmtVnd(chosenTotal)}</strong>
           </p>
           {eligible.length === 0 ? (
             <p className="text-muted">
-              Chưa có vận đơn đã giao có thu tiền phù hợp.
-            </p>
+              {t("mer.logistics.noMatchingDeliveredShipmentsWithCashCollected")}{" "}</p>
           ) : (
             <div
               className="border rounded p-3 mb-3"
@@ -2256,14 +2240,14 @@ const CodReconciliationsView = () => {
             </div>
           )}
           <FormGroup>
-            <Label>Số tiền hãng đã nộp (đồng)</Label>
+            <Label>{t("mer.logistics.amountRemittedByCarrierVnd")}</Label>
             <Input
               type="number"
               min={0}
               step={1000}
               value={amount}
               placeholder={
-                chosenTotal ? String(chosenTotal) : "Nhập số tiền hãng đã nộp"
+                chosenTotal ? String(chosenTotal) : t("mer.logistics.enterTheAmountRemittedByTheCarrier")
               }
               onChange={e => {
                 const v = e.target.value;
@@ -2278,27 +2262,26 @@ const CodReconciliationsView = () => {
             onClick={() => setFormOpen(false)}
             disabled={busy}
           >
-            Hủy
-          </Button>
+            {t("mer.logistics.cancel")}{" "}</Button>
           <Button color="primary" onClick={() => void submit()} disabled={busy}>
-            {busy ? <Spinner size="sm" /> : "Mở đối soát"}
+            {busy ? <Spinner size="sm" /> : t("mer.logistics.openReconciliation")}
           </Button>
         </ModalFooter>
       </Modal>
 
       <CrudFormModal
         isOpen={!!resolving}
-        title="Đánh dấu đối soát đã xử lý"
+        title={t("mer.logistics.markReconciliationAsResolved")}
         fields={[
           {
             name: "note",
-            label: "Ghi chú xử lý",
+            label: t("mer.logistics.resolutionNote"),
             type: "textarea",
-            placeholder: "Ví dụ: Hãng đã nộp bổ sung phần chênh lệch",
+            placeholder: t("mer.logistics.exampleCarrierRemittedTheDifference"),
           },
         ]}
         initialValues={{ note: "" }}
-        submitLabel="Đã xử lý xong"
+        submitLabel={t("mer.logistics.markResolved")}
         onClose={() => setResolving(null)}
         onSubmit={async values => {
           if (!resolving) return;
@@ -2307,39 +2290,39 @@ const CodReconciliationsView = () => {
             resolving.id,
             str(values.note) || undefined
           );
-          notifySuccess("Đã đánh dấu đối soát xử lý xong.");
+          notifySuccess(t("mer.logistics.reconciliationMarkedAsResolved"));
           await load();
         }}
       />
       <DetailModal
         title={
           selected
-            ? `Đối soát với ${carrierName(carriers, selected.carrierId)}`
+            ? t("mer.logistics.reconciliationWith", { v0: carrierName(carriers, selected.carrierId, t) })
             : null
         }
         onClose={() => setSelected(null)}
         rows={
           selected
             ? [
-                ["Hãng vận chuyển", carrierName(carriers, selected.carrierId)],
+                [t("mer.logistics.carrier"), carrierName(carriers, selected.carrierId, t)],
                 [
-                  "Trạng thái",
-                  selected.status === "resolved" ? "Đã xử lý xong" : "Đang mở",
+                  t("mer.logistics.status"),
+                  selected.status === "resolved" ? t("mer.logistics.markResolved") : t("mer.logistics.open"),
                 ],
-                ["Số vận đơn", fmtNum(selected.shipmentIds.length)],
-                ["Tiền cần nộp", fmtVnd(selected.expectedAmount)],
-                ["Hãng đã nộp", fmtVnd(selected.remittedAmount)],
-                ["Chênh lệch", fmtVnd(selected.difference)],
-                ["Mở lúc", fmtTime(selected.createdAt)],
-                ["Xử lý xong lúc", fmtTime(selected.resolvedAt)],
-                ["Ghi chú xử lý", selected.resolutionNote ?? "—"],
+                [t("mer.logistics.shipmentNumber"), fmtNum(selected.shipmentIds.length)],
+                [t("mer.logistics.amountToRemit"), fmtVnd(selected.expectedAmount)],
+                [t("mer.logistics.carrierRemitted"), fmtVnd(selected.remittedAmount)],
+                [t("mer.logistics.difference"), fmtVnd(selected.difference)],
+                [t("mer.logistics.openedAt"), fmtTime(selected.createdAt)],
+                [t("mer.logistics.resolvedAt"), fmtTime(selected.resolvedAt)],
+                [t("mer.logistics.resolutionNote"), selected.resolutionNote ?? "—"],
               ]
             : []
         }
       >
         {selected && (
           <React.Fragment>
-            <h6 className="mt-3">Vận đơn trong đối soát</h6>
+            <h6 className="mt-3">{t("mer.logistics.shipmentsInReconciliation")}</h6>
             <ul>
               {selected.shipmentIds.map(id => {
                 const shipment = shipments.find(s => s.id === id);
@@ -2347,7 +2330,7 @@ const CodReconciliationsView = () => {
                   <li key={id}>
                     {shipment
                       ? `${shipment.number} · ${shipment.address} · ${fmtVnd(shipment.codAmount)}`
-                      : "Vận đơn đã giao"}
+                      : t("mer.logistics.deliveredShipments")}
                   </li>
                 );
               })}
@@ -2359,8 +2342,8 @@ const CodReconciliationsView = () => {
   );
 };
 
-// ── Quy tắc chọn kho xuất ────────────────────────────────────────────────────
 const RoutingRulesView = () => {
+  const { t } = useTranslation();
   const orgId = useOrgId(logisticsOrgId);
   const [rows, setRows] = useState<WarehouseRoutingRule[]>([]);
   const [warehouses, setWarehouses] = useState<Warehouse[]>([]);
@@ -2377,7 +2360,7 @@ const RoutingRulesView = () => {
       setRows(newest(await listRoutingRules(orgId)));
       setError(null);
     } catch (e) {
-      setError(errText(e, "Không tải được quy tắc chọn kho."));
+      setError(errText(e, t("mer.logistics.couldNotLoadWarehouseRoutingRules")));
     } finally {
       setLoading(false);
     }
@@ -2390,9 +2373,9 @@ const RoutingRulesView = () => {
   }, [load, orgId]);
 
   const warehouseName = (id: string) =>
-    warehouses.find(w => w.id === id)?.name ?? "Kho xuất hàng";
+    warehouses.find(w => w.id === id)?.name ?? t("mer.logistics.dispatchWarehouse");
   const filtered = rows.filter(r =>
-    matches(q, r.zone, warehouseName(r.warehouseId))
+    matchesSearch(q, r.zone, warehouseName(r.warehouseId))
   );
 
   return (
@@ -2401,25 +2384,25 @@ const RoutingRulesView = () => {
       <KpiRow
         items={[
           {
-            label: "Quy tắc chọn kho",
+            label: t("mer.logistics.warehouseRoutingRules"),
             value: fmtNum(rows.length),
             icon: "ri-route-line",
             color: "primary",
           },
           {
-            label: "Đang áp dụng",
+            label: t("mer.logistics.active"),
             value: fmtNum(rows.filter(r => r.active).length),
             icon: "ri-check-line",
             color: "success",
           },
           {
-            label: "Khu vực giao",
+            label: t("mer.logistics.deliveryZone"),
             value: fmtNum(new Set(rows.map(r => r.zone)).size),
             icon: "ri-map-pin-line",
             color: "info",
           },
           {
-            label: "Kho xuất hàng",
+            label: t("mer.logistics.dispatchWarehouse"),
             value: fmtNum(new Set(rows.map(r => r.warehouseId)).size),
             icon: "ri-store-2-line",
             color: "warning",
@@ -2427,34 +2410,34 @@ const RoutingRulesView = () => {
         ]}
       />
       <CrudDataTable<WarehouseRoutingRule>
-        title="Quy tắc chọn kho xuất theo khu vực"
+        title={t("mer.logistics.dispatchWarehouseRulesByZone")}
         columns={[
           {
             key: "zone",
-            header: "Khu vực giao",
+            header: t("mer.logistics.deliveryZone"),
             render: r => <span className="fw-medium">{r.zone}</span>,
           },
           {
             key: "warehouse",
-            header: "Kho xuất hàng",
+            header: t("mer.logistics.dispatchWarehouse"),
             render: r => warehouseName(r.warehouseId),
           },
           {
             key: "distance",
-            header: "Khoảng cách tới khu vực",
+            header: t("mer.logistics.distanceToZone"),
             render: r => `${fmtNum(r.distanceKm)} km`,
           },
           {
             key: "priority",
-            header: "Độ ưu tiên",
+            header: t("mer.logistics.priority"),
             render: r => fmtNum(r.priority),
           },
           {
             key: "active",
-            header: "Trạng thái",
+            header: t("mer.logistics.status"),
             render: r => (
               <StatusBadge color={r.active ? "success" : "secondary"}>
-                {r.active ? "Đang áp dụng" : "Ngừng áp dụng"}
+                {r.active ? t("mer.logistics.active") : t("mer.logistics.stopApplying")}
               </StatusBadge>
             ),
           },
@@ -2465,7 +2448,7 @@ const RoutingRulesView = () => {
               <CrudRowActions
                 actions={[
                   {
-                    label: "Sửa quy tắc",
+                    label: t("mer.logistics.editRule"),
                     icon: "ri-pencil-line",
                     onClick: () => {
                       setEditing(r);
@@ -2473,7 +2456,7 @@ const RoutingRulesView = () => {
                     },
                   },
                   {
-                    label: "Xoá quy tắc",
+                    label: t("mer.logistics.deleteRule"),
                     icon: "ri-delete-bin-line",
                     color: "danger",
                     onClick: () => setDeleting(r),
@@ -2492,49 +2475,49 @@ const RoutingRulesView = () => {
         onPageChange={setPageNum}
         searchValue={search}
         onSearchChange={onSearchChange}
-        searchPlaceholder="Tìm khu vực, kho xuất…"
+        searchPlaceholder={t("mer.logistics.searchZoneDispatchWarehouse")}
         onAdd={() => {
           setEditing(null);
           setFormOpen(true);
         }}
-        addLabel="Thêm quy tắc"
-        emptyTitle="Chưa có quy tắc chọn kho"
-        emptyHint="Thêm quy tắc để hệ thống chọn kho xuất gần khu vực giao."
+        addLabel={t("mer.logistics.addRule")}
+        emptyTitle={t("mer.logistics.noWarehouseRoutingRulesYet")}
+        emptyHint={t("mer.logistics.addRulesSoTheSystemPicksA")}
       />
       <CrudFormModal
         isOpen={formOpen}
-        title={editing ? "Sửa quy tắc chọn kho" : "Thêm quy tắc chọn kho"}
+        title={editing ? t("mer.logistics.editWarehouseRoutingRule") : t("mer.logistics.addWarehouseRoutingRule")}
         fields={[
           {
             name: "zone",
-            label: "Khu vực giao",
+            label: t("mer.logistics.deliveryZone"),
             required: true,
             col: 6,
-            placeholder: "Ví dụ: miền-nam",
+            placeholder: t("mer.logistics.exampleSouthRegion"),
             disabled: !!editing,
           },
           {
             name: "warehouseId",
-            label: "Kho xuất hàng",
+            label: t("mer.logistics.dispatchWarehouse"),
             type: "select",
             required: true,
             col: 6,
             disabled: !!editing,
             options: [
-              { value: "", label: "— Chọn kho xuất hàng —" },
+              { value: "", label: t("mer.logistics.selectDispatchWarehouse") },
               ...warehouses
                 .filter(w => w.active)
                 .map(w => ({ value: w.id, label: `${w.code} · ${w.name}` })),
             ],
             helpText:
               warehouses.length === 0
-                ? "Chưa tải được danh sách kho."
+                ? t("mer.logistics.couldNotLoadTheWarehouseList")
                 : undefined,
-            validate: v => (v ? null : "Vui lòng chọn kho xuất hàng."),
+            validate: v => (v ? null : t("mer.logistics.pleaseSelectADispatchWarehouse")),
           },
           {
             name: "distanceKm",
-            label: "Khoảng cách tới khu vực (km)",
+            label: t("mer.logistics.distanceToZoneKm"),
             type: "number",
             required: true,
             col: 6,
@@ -2543,18 +2526,18 @@ const RoutingRulesView = () => {
           },
           {
             name: "priority",
-            label: "Độ ưu tiên",
+            label: t("mer.logistics.priority"),
             type: "number",
             col: 6,
             min: 1,
             step: "1",
-            helpText: "Số càng nhỏ càng được ưu tiên chọn trước.",
+            helpText: t("mer.logistics.smallerNumbersArePrioritisedFirst"),
           },
           ...(editing
             ? [
                 {
                   name: "active",
-                  label: "Đang áp dụng",
+                  label: t("mer.logistics.active"),
                   type: "checkbox" as const,
                 },
               ]
@@ -2567,7 +2550,7 @@ const RoutingRulesView = () => {
           priority: String(editing?.priority ?? 100),
           active: editing?.active ?? true,
         }}
-        submitLabel="Lưu quy tắc"
+        submitLabel={t("mer.logistics.saveRule")}
         onClose={() => setFormOpen(false)}
         onSubmit={async values => {
           if (editing) {
@@ -2576,7 +2559,7 @@ const RoutingRulesView = () => {
               priority: num(values.priority),
               active: values.active === true,
             });
-            notifySuccess("Đã cập nhật quy tắc chọn kho.");
+            notifySuccess(t("mer.logistics.warehouseRoutingRuleUpdated"));
           } else {
             await createRoutingRule(orgId, {
               zone: str(values.zone),
@@ -2584,22 +2567,22 @@ const RoutingRulesView = () => {
               distanceKm: num(values.distanceKm),
               priority: num(values.priority),
             });
-            notifySuccess("Đã thêm quy tắc chọn kho.");
+            notifySuccess(t("mer.logistics.warehouseRoutingRuleAdded"));
           }
           await load();
         }}
       />
       <DeleteConfirmModal
         isOpen={!!deleting}
-        title="Xoá quy tắc chọn kho?"
+        title={t("mer.logistics.deleteThisWarehouseRoutingRule")}
         message={
-          deleting ? `Quy tắc cho khu vực “${deleting.zone}” sẽ bị xoá.` : ""
+          deleting ? t("mer.logistics.theRuleForZoneWillBeDeleted", { v0: deleting.zone }) : ""
         }
         onClose={() => setDeleting(null)}
         onConfirm={async () => {
           if (!deleting) return;
           await deleteRoutingRule(orgId, deleting.id);
-          notifySuccess("Đã xoá quy tắc chọn kho.");
+          notifySuccess(t("mer.logistics.warehouseRoutingRuleDeleted"));
           await load();
         }}
       />
@@ -2608,24 +2591,25 @@ const RoutingRulesView = () => {
 };
 
 const LogisticsSection = ({ section }: { section: string }) => {
+  const { t } = useTranslation();
   const titles: Record<string, string> = {
-    shipments: "Vận đơn",
-    tracking: "Theo dõi hành trình",
-    carriers: "Hãng vận chuyển",
-    "cod-reconciliations": "Đối soát tiền thu với hãng",
-    "rate-quotes": "Báo giá cước vận chuyển",
-    "label-batches": "In nhãn vận đơn",
-    "rate-tables": "Bảng giá cước",
-    promises: "Cam kết giao hàng",
-    "routing-rules": "Quy tắc chọn kho xuất",
+    shipments: t("mer.logistics.shipments"),
+    tracking: t("mer.logistics.trackJourney"),
+    carriers: t("mer.logistics.carrier"),
+    "cod-reconciliations": t("mer.logistics.cashReconciliationWithCarriers2"),
+    "rate-quotes": t("mer.logistics.freightQuoting"),
+    "label-batches": t("mer.logistics.printShipmentLabels"),
+    "rate-tables": t("mer.logistics.freightRateTables2"),
+    promises: t("mer.logistics.deliveryPromises"),
+    "routing-rules": t("mer.logistics.dispatchWarehouseRules"),
   };
   return (
     <div className="page-content">
       <div className="container-fluid">
         <CrudToastContainer />
         <BreadCrumb
-          title={titles[section] ?? "Vận chuyển & giao vận"}
-          pageTitle="Vận chuyển & giao vận"
+          title={titles[section] ?? t("mer.logistics.shippingLogistics")}
+          pageTitle={t("mer.logistics.shippingLogistics")}
         />
         {section === "carriers" && <CarriersView />}
         {section === "rate-tables" && <RateTablesView />}

@@ -20,6 +20,13 @@ import {
   type ModuleClassification,
   type TraceView,
 } from "@/lib/mer/operations";
+import { useTranslation } from "react-i18next";
+import i18n from "@/components/Common/data/i18n";
+// Module-level labels/configs cannot call hooks; they resolve through the
+// same i18next instance (keySeparator: false). Components shadow this with
+// useTranslation() so they re-render on language change.
+const t = (key: string, options?: Record<string, unknown>): string =>
+  i18n.t(key, options as never) as unknown as string;
 
 // ─────────────────────────────────────────────────────────────────────────────
 // architecture-operations admin screens (ARCH-18), built from the
@@ -29,6 +36,7 @@ import {
 // ─────────────────────────────────────────────────────────────────────────────
 
 const TracesView = () => {
+  const { t } = useTranslation();
   const orgId = useOrgId(operationsOrgId);
   const [page, setPage] = useState<PageResult<TraceView> | null>(null);
   const [pageNum, setPageNum] = useState(1);
@@ -40,7 +48,7 @@ const TracesView = () => {
     try {
       setPage(await listTraces(orgId, pageNum, 20));
     } catch (e) {
-      setError(errText(e, "Không tải được dữ liệu truy vết."));
+      setError(errText(e, t("mer.operations.couldNotLoadTraceData")));
     }
   }, [orgId, pageNum]);
 
@@ -53,21 +61,21 @@ const TracesView = () => {
       <ErrorNotice error={error} />
       <Card>
         <CardBody>
-          <h5 className="card-title mb-3">Truy vết giao dịch</h5>
+          <h5 className="card-title mb-3">{t("mer.operations.transactionTraces")}</h5>
           <Table hover responsive className="align-middle mb-0">
             <thead>
               <tr>
-                <th>Giao dịch</th>
-                <th>Số bước</th>
-                <th>Tổng thời gian</th>
-                <th>Lỗi cuối</th>
+                <th>{t("mer.operations.transaction")}</th>
+                <th>{t("mer.operations.steps")}</th>
+                <th>{t("mer.operations.totalTime")}</th>
+                <th>{t("mer.operations.lastError")}</th>
               </tr>
             </thead>
             <tbody>
               {(page?.items ?? []).map(trace => (
                 <tr key={trace.correlationId}>
                   <td className="fs-13">
-                    {trace.steps[0]?.name ?? "Giao dịch hệ thống"}
+                    {trace.steps[0]?.name ?? t("mer.operations.systemTransaction")}
                   </td>
                   <td>{trace.steps.length}</td>
                   <td>{fmtNum(trace.totalDurationMs)} ms</td>
@@ -77,7 +85,7 @@ const TracesView = () => {
                         {trace.lastError.category}: {trace.lastError.message}
                       </Badge>
                     ) : (
-                      <Badge color="success">Không lỗi</Badge>
+                      <Badge color="success">{t("mer.operations.noErrors")}</Badge>
                     )}
                   </td>
                 </tr>
@@ -85,7 +93,8 @@ const TracesView = () => {
               {(page?.items ?? []).length === 0 && (
                 <tr>
                   <td colSpan={4} className="text-muted">
-                    Chưa có giao dịch nào được truy vết cho tổ chức này.
+                    
+                    {t("mer.operations.noTransactionsHaveBeenTracedForThis")}
                   </td>
                 </tr>
               )}
@@ -99,6 +108,7 @@ const TracesView = () => {
 };
 
 const OperationsView = () => {
+  const { t } = useTranslation();
   const orgId = useOrgId(operationsOrgId);
   const [metrics, setMetrics] = useState<MetricPoint[]>([]);
   const [modules, setModules] = useState<ModuleClassification[]>([]);
@@ -115,7 +125,7 @@ const OperationsView = () => {
         setMetrics(metricRows);
         setModules(moduleRows);
       } catch (e) {
-        setError(errText(e, "Không tải được số liệu vận hành."));
+        setError(errText(e, t("mer.operations.couldNotLoadOperationsFigures")));
       }
     })();
   }, [orgId]);
@@ -127,12 +137,12 @@ const OperationsView = () => {
         <Col xl={5}>
           <Card>
             <CardBody>
-              <h5 className="card-title mb-3">Chỉ số vận hành (metrics)</h5>
+              <h5 className="card-title mb-3">{t("mer.operations.operationsMetrics")}</h5>
               <Table hover responsive className="align-middle mb-0">
                 <thead>
                   <tr>
-                    <th>Chỉ số</th>
-                    <th className="text-end">Giá trị</th>
+                    <th>{t("mer.operations.metric")}</th>
+                    <th className="text-end">{t("mer.operations.value")}</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -147,7 +157,8 @@ const OperationsView = () => {
                   {metrics.length === 0 && (
                     <tr>
                       <td colSpan={2} className="text-muted">
-                        Chưa có chỉ số nào cho tổ chức này.
+                        
+                        {t("mer.operations.noMetricsForThisOrganisationYet")}
                       </td>
                     </tr>
                   )}
@@ -160,15 +171,16 @@ const OperationsView = () => {
           <Card>
             <CardBody>
               <h5 className="card-title mb-3">
-                Danh mục module ({modules.length})
+                
+                {t("mer.operations.moduleCatalogue")}{modules.length})
               </h5>
               <Table hover responsive className="align-middle mb-0">
                 <thead>
                   <tr>
                     <th>Module</th>
-                    <th>Nhóm</th>
-                    <th>Tầng</th>
-                    <th>Thư mục code</th>
+                    <th>{t("mer.operations.group")}</th>
+                    <th>{t("mer.operations.layer")}</th>
+                    <th>{t("mer.operations.codeDirectory")}</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -195,16 +207,17 @@ const OperationsView = () => {
 };
 
 const OperationsSection = ({ section }: { section: string }) => {
+  const { t } = useTranslation();
   const titles: Record<string, string> = {
-    traces: "Truy vết (traces)",
-    operations: "Tổng quan vận hành",
+    traces: t("mer.operations.traces"),
+    operations: t("mer.operations.operationsOverview"),
   };
   return (
     <div className="page-content">
       <div className="container-fluid">
         <BreadCrumb
-          title={titles[section] ?? "Vận hành kiến trúc"}
-          pageTitle="Hệ thống · Vận hành kiến trúc"
+          title={titles[section] ?? t("mer.operations.architectureOperations")}
+          pageTitle={t("mer.operations.systemArchitectureOperations")}
         />
         {section === "traces" && <TracesView />}
         {section !== "traces" && <OperationsView />}

@@ -16,77 +16,96 @@ import {
   type TenantConfiguration, type UpgradeSuggestions,
 } from "@/lib/mer/industryPacks";
 import {
-  ConfirmModal, DetailModal, DetailRows, KpiDashboard, L, StatusPill,
-  countBy, matchQuery, newestFirst, useLang,
-  type ConfirmState, type Lang,
+  ConfirmModal, DetailModal, DetailRows, KpiDashboard, StatusPill, countBy, newestFirst, useLang, type ConfirmState, type Lang,
 } from "../documents/bizKit";
+import { useTranslation } from "react-i18next";
+import i18n from "@/components/Common/data/i18n";
+import { matchesSearch } from "@/lib/mer/text";
+// Module-level labels/configs cannot call hooks; they resolve through the
+// same i18next instance (keySeparator: false). Components shadow this with
+// useTranslation() so they re-render on language change.
+const t = (key: string, options?: Record<string, unknown>): string =>
+  i18n.t(key, options as never) as unknown as string;
+
+// StatusPill (bizKit, outside this cluster) still takes {vi,en,color}
+// maps; resolve our locale keys into that shape at render time.
+const statusPillMap = (
+  map: Record<string, { key: string; color: string }>
+): Record<string, { vi: string; en: string; color: never }> =>
+  Object.fromEntries(
+    Object.entries(map).map(([status, entry]) => [
+      status,
+      { vi: t(entry.key), en: t(entry.key), color: entry.color as never },
+    ])
+  );
 
 // Industry packs: catalogue, compare, effective configuration, application
 // history, starter kit checklist, templates, import preview and per-store
 // feature toggles. Module/feature/template slugs are always rendered as
 // human business labels — never as technical codes.
 
-const MODULE_LABELS: Record<string, { vi: string; en: string }> = {
-  catalog: { vi: "Danh mục sản phẩm", en: "Product catalog" },
-  "product-pim": { vi: "Thông tin sản phẩm", en: "Product information" },
-  "product-seo": { vi: "SEO sản phẩm", en: "Product SEO" },
-  "catalog-inventory": { vi: "Kho & tồn kho", en: "Inventory" },
-  purchasing: { vi: "Mua hàng", en: "Purchasing" },
-  "advanced-warehouse": { vi: "Kho nâng cao", en: "Advanced warehouse" },
-  "customer-crm": { vi: "Khách hàng", en: "Customers" },
-  "pos-sales": { vi: "Bán hàng tại quầy", en: "Point of sale" },
-  omnichannel: { vi: "Bán đa kênh", en: "Omnichannel" },
-  accounting: { vi: "Kế toán", en: "Accounting" },
-  "finance-receivables": { vi: "Tài chính & công nợ", en: "Finance & receivables" },
-  "integrations-invoicing": { vi: "Hoá đơn điện tử", en: "E-invoicing" },
-  "marketing-automation": { vi: "Marketing", en: "Marketing" },
-  "delivery-cod": { vi: "Giao hàng & thu hộ", en: "Delivery & COD" },
-  "support-warranty": { vi: "Hỗ trợ & bảo hành", en: "Support & warranty" },
-  "fnb-kitchen": { vi: "Nhà hàng & bếp", en: "F&B kitchen" },
-  "hrm-payroll": { vi: "Nhân sự & lương", en: "HR & payroll" },
-  "services-booking": { vi: "Dịch vụ & đặt lịch", en: "Services & booking" },
-  performance: { vi: "Hiệu suất", en: "Performance" },
-  "reporting-alerts": { vi: "Báo cáo & cảnh báo", en: "Reports & alerts" },
-  "multi-company": { vi: "Đa công ty", en: "Multi-company" },
-  manufacturing: { vi: "Sản xuất", en: "Manufacturing" },
+const MODULE_LABELS: Record<string, { key: string }> = {
+  catalog: { key: "mer.industryPacks.productCatalog" },
+  "product-pim": { key: "mer.industryPacks.productInformation" },
+  "product-seo": { key: "mer.industryPacks.productSeo" },
+  "catalog-inventory": { key: "mer.industryPacks.inventory" },
+  purchasing: { key: "mer.industryPacks.purchasing" },
+  "advanced-warehouse": { key: "mer.industryPacks.advancedWarehouse" },
+  "customer-crm": { key: "mer.industryPacks.customers" },
+  "pos-sales": { key: "mer.industryPacks.pointOfSale" },
+  omnichannel: { key: "mer.industryPacks.omnichannel" },
+  accounting: { key: "mer.industryPacks.accounting" },
+  "finance-receivables": { key: "mer.industryPacks.financeReceivables" },
+  "integrations-invoicing": { key: "mer.industryPacks.eInvoicing" },
+  "marketing-automation": { key: "mer.industryPacks.marketing" },
+  "delivery-cod": { key: "mer.industryPacks.deliveryCod" },
+  "support-warranty": { key: "mer.industryPacks.supportWarranty" },
+  "fnb-kitchen": { key: "mer.industryPacks.fBKitchen" },
+  "hrm-payroll": { key: "mer.industryPacks.hrPayroll" },
+  "services-booking": { key: "mer.industryPacks.servicesBooking" },
+  performance: { key: "mer.industryPacks.performance" },
+  "reporting-alerts": { key: "mer.industryPacks.reportsAlerts" },
+  "multi-company": { key: "mer.industryPacks.multiCompany" },
+  manufacturing: { key: "mer.industryPacks.manufacturing" },
 };
-const FEATURE_LABELS: Record<string, { vi: string; en: string }> = {
-  "size-color-variants": { vi: "Biến thể size/màu", en: "Size/color variants" },
-  "seasonal-clearance": { vi: "Xả hàng theo mùa", en: "Seasonal clearance" },
-  "exchange-15d": { vi: "Đổi hàng 15 ngày", en: "15-day exchange" },
-  "lot-expiry-tracking": { vi: "Theo dõi lô & hạn dùng", en: "Lot & expiry tracking" },
-  "expiry-alerts": { vi: "Cảnh báo hết hạn", en: "Expiry alerts" },
-  "prescription-sale": { vi: "Bán theo đơn thuốc", en: "Prescription sales" },
-  "treatment-packages": { vi: "Gói liệu trình", en: "Treatment packages" },
-  "technician-booking": { vi: "Đặt lịch kỹ thuật viên", en: "Technician booking" },
-  "service-commission": { vi: "Hoa hồng dịch vụ", en: "Service commission" },
-  "project-quotation": { vi: "Báo giá công trình", en: "Project quotation" },
-  "contractor-credit": { vi: "Công nợ nhà thầu", en: "Contractor credit" },
-  "bulky-delivery": { vi: "Giao hàng cồng kềnh", en: "Bulky delivery" },
-  "table-service": { vi: "Phục vụ theo bàn", en: "Table service" },
-  "kitchen-ticketing": { vi: "Phiếu bếp", en: "Kitchen ticketing" },
-  "recipe-stock": { vi: "Trừ kho theo công thức", en: "Recipe stock deduction" },
-  "trade-in": { vi: "Thu cũ đổi mới", en: "Trade-in" },
-  installments: { vi: "Trả góp", en: "Installments" },
-  "serial-warranty": { vi: "Bảo hành theo serial", en: "Serial warranty" },
-  "booking-reminders": { vi: "Nhắc lịch hẹn", en: "Booking reminders" },
-  "service-warranty": { vi: "Bảo hành dịch vụ", en: "Service warranty" },
-  "bom-costing": { vi: "Tính giá thành định mức", en: "BOM costing" },
-  "qc-gate": { vi: "Cổng kiểm tra chất lượng", en: "QC gate" },
+const FEATURE_LABELS: Record<string, { key: string }> = {
+  "size-color-variants": { key: "mer.industryPacks.sizeColorVariants" },
+  "seasonal-clearance": { key: "mer.industryPacks.seasonalClearance" },
+  "exchange-15d": { key: "mer.industryPacks.n15DayExchange" },
+  "lot-expiry-tracking": { key: "mer.industryPacks.lotExpiryTracking" },
+  "expiry-alerts": { key: "mer.industryPacks.expiryAlerts" },
+  "prescription-sale": { key: "mer.industryPacks.prescriptionSales" },
+  "treatment-packages": { key: "mer.industryPacks.treatmentPackages" },
+  "technician-booking": { key: "mer.industryPacks.technicianBooking" },
+  "service-commission": { key: "mer.industryPacks.serviceCommission" },
+  "project-quotation": { key: "mer.industryPacks.projectQuotation" },
+  "contractor-credit": { key: "mer.industryPacks.contractorCredit" },
+  "bulky-delivery": { key: "mer.industryPacks.bulkyDelivery" },
+  "table-service": { key: "mer.industryPacks.tableService" },
+  "kitchen-ticketing": { key: "mer.industryPacks.kitchenTicketing" },
+  "recipe-stock": { key: "mer.industryPacks.recipeStockDeduction" },
+  "trade-in": { key: "mer.industryPacks.tradeIn" },
+  installments: { key: "mer.industryPacks.installments" },
+  "serial-warranty": { key: "mer.industryPacks.serialWarranty" },
+  "booking-reminders": { key: "mer.industryPacks.bookingReminders" },
+  "service-warranty": { key: "mer.industryPacks.serviceWarranty" },
+  "bom-costing": { key: "mer.industryPacks.bomCosting" },
+  "qc-gate": { key: "mer.industryPacks.qcGate" },
 };
 const humanize = (slug: string) =>
   slug.replace(/\.json$/, "").replace(/-/g, " ").replace(/^\w/, c => c.toUpperCase());
 const moduleLabel = (lang: Lang, slug: string) =>
-  MODULE_LABELS[slug] ? L(lang, MODULE_LABELS[slug].vi, MODULE_LABELS[slug].en) : humanize(slug);
+  MODULE_LABELS[slug] ? t(MODULE_LABELS[slug].key) : humanize(slug);
 const featureLabel = (lang: Lang, slug: string) =>
-  FEATURE_LABELS[slug] ? L(lang, FEATURE_LABELS[slug].vi, FEATURE_LABELS[slug].en) : humanize(slug);
+  FEATURE_LABELS[slug] ? t(FEATURE_LABELS[slug].key) : humanize(slug);
 
 const APP_STATUS = {
-  applied: { vi: "Đang áp dụng", en: "Applied", color: "success" as const },
-  superseded: { vi: "Đã thay thế", en: "Superseded", color: "secondary" as const },
+  applied: { key: "mer.industryPacks.applied", color: "success" as const },
+  superseded: { key: "mer.industryPacks.superseded", color: "secondary" as const },
 };
 
 function usePacks(lang: Lang) {
+  const { t } = useTranslation();
   const orgId = industryPacksOrgId();
   const [packs, setPacks] = useState<IndustryPack[]>([]);
   const [apps, setApps] = useState<PackApplication[]>([]);
@@ -103,7 +122,7 @@ function usePacks(lang: Lang) {
       setApps(newestFirst(as.items));
       setConfig(cfg);
     } catch (e) {
-      setError(errText(e, L(lang, "Không tải được gói ngành.", "Could not load industry packs.")));
+      setError(errText(e, t("mer.industryPacks.couldNotLoadIndustryPacks")));
     } finally { setLoading(false); }
   }, [orgId, lang]);
   useEffect(() => { void load(); }, [load]);
@@ -114,18 +133,19 @@ function usePacks(lang: Lang) {
 type PacksData = ReturnType<typeof usePacks>;
 
 function Dashboard({ lang, data }: { lang: Lang; data: PacksData }) {
+  const { t } = useTranslation();
   const byIndustry = countBy(data.packs, p => p.industry);
   return (
     <KpiDashboard
       kpis={[
-        { label: L(lang, "Gói ngành", "Industry packs"), value: data.packs.length, icon: "ri-apps-line", color: "primary" },
-        { label: L(lang, "Đang áp dụng", "Currently applied"),
+        { label: t("mer.industryPacks.industryPacks"), value: data.packs.length, icon: "ri-apps-line", color: "primary" },
+        { label: t("mer.industryPacks.currentlyApplied"),
           value: data.apps.filter(a => a.status === "applied").length, icon: "ri-checkbox-circle-line", color: "success" },
-        { label: L(lang, "Phân hệ đang bật", "Enabled modules"),
+        { label: t("mer.industryPacks.enabledModules"),
           value: data.config?.enabledModules.length ?? 0, icon: "ri-layout-grid-line", color: "info" },
-        { label: L(lang, "Lượt áp gói", "Pack applications"), value: data.apps.length, icon: "ri-history-line", color: "warning" },
+        { label: t("mer.industryPacks.packApplications"), value: data.apps.length, icon: "ri-history-line", color: "warning" },
       ]}
-      chartTitle={L(lang, "Gói ngành theo lĩnh vực", "Packs by industry")}
+      chartTitle={t("mer.industryPacks.packsByIndustry")}
       chart={[...byIndustry.entries()].map(([k, v]) => ({ label: humanize(k), value: v }))}
     />
   );
@@ -142,6 +162,7 @@ const ModuleBadges = ({ lang, modules }: { lang: Lang; modules: string[] }) => (
 
 // ── Catalogue ───────────────────────────────────────────────────────────────
 const PacksView = () => {
+  const { t } = useTranslation();
   const lang = useLang();
   const data = usePacks(lang);
   const { orgId, packs, loading, error, load } = data;
@@ -149,38 +170,36 @@ const PacksView = () => {
   const [selected, setSelected] = useState<IndustryPack | null>(null);
   const [kit, setKit] = useState<StarterKit | null>(null);
   const [confirm, setConfirm] = useState<ConfirmState | null>(null);
-  const filtered = packs.filter(p => matchQuery(search, p.name, p.industry, p.description));
+  const filtered = packs.filter(p => matchesSearch(search, p.name, p.industry, p.description));
   return (
     <React.Fragment>
       <CrudToastContainer /><ErrorNotice error={error} />
       <Dashboard lang={lang} data={data} />
       <CrudDataTable
-        title={L(lang, "Danh mục gói ngành", "Industry pack catalogue")} loading={loading}
+        title={t("mer.industryPacks.industryPackCatalogue")} loading={loading}
         rows={filtered} searchValue={search} onSearchChange={setSearch}
-        searchPlaceholder={L(lang, "Tìm gói ngành…", "Search packs…")}
-        emptyTitle={L(lang, "Chưa có gói ngành nào", "No industry packs yet")}
+        searchPlaceholder={t("mer.industryPacks.searchPacks")}
+        emptyTitle={t("mer.industryPacks.noIndustryPacksYet")}
         onRowClick={setSelected} rowKey={p => p.code}
         columns={[
-          { key: "name", header: L(lang, "Gói ngành", "Pack"), render: p => <span className="fw-medium">{p.name}</span> },
-          { key: "industry", header: L(lang, "Lĩnh vực", "Industry"), render: p => humanize(p.industry) },
-          { key: "modules", header: L(lang, "Phân hệ đề xuất", "Recommended modules"), render: p => p.recommendedModules.length },
-          { key: "desc", header: L(lang, "Mô tả", "Description"), render: p => p.description },
+          { key: "name", header: t("mer.industryPacks.pack"), render: p => <span className="fw-medium">{p.name}</span> },
+          { key: "industry", header: t("mer.industryPacks.industry"), render: p => humanize(p.industry) },
+          { key: "modules", header: t("mer.industryPacks.recommendedModules"), render: p => p.recommendedModules.length },
+          { key: "desc", header: t("mer.industryPacks.description"), render: p => p.description },
           { key: "actions", header: "", render: p => (
             <CrudRowActions actions={[
-              { label: L(lang, "Áp gói này", "Apply this pack"), icon: "ri-check-line",
+              { label: t("mer.industryPacks.applyThisPack"), icon: "ri-check-line",
                 onClick: () => setConfirm({
-                  title: L(lang, "Áp gói ngành?", "Apply industry pack?"),
-                  message: L(lang,
-                    `Áp gói “${p.name}” sẽ bật ${p.recommendedModules.length} phân hệ đề xuất và ghi lại cấu hình khởi tạo.`,
-                    `Applying “${p.name}” enables ${p.recommendedModules.length} recommended modules and records the starting configuration.`),
-                  confirmLabel: L(lang, "Áp gói", "Apply pack"),
+                  title: t("mer.industryPacks.applyIndustryPack"),
+                  message: t("mer.industryPacks.applyingValueEnablesValueRecommendedModulesAnd", { v0: p.name, v1: p.recommendedModules.length }),
+                  confirmLabel: t("mer.industryPacks.applyPack"),
                   onConfirm: async () => {
                     await applyPack(orgId, p.code);
-                    notifySuccess(L(lang, "Đã áp gói ngành.", "Industry pack applied."));
+                    notifySuccess(t("mer.industryPacks.industryPackApplied"));
                     void load();
                   },
                 }) },
-              { label: L(lang, "Bộ khởi đầu 15 phút", "15-minute starter kit"), icon: "ri-rocket-line",
+              { label: t("mer.industryPacks.n15MinuteStarterKit"), icon: "ri-rocket-line",
                 onClick: async () => {
                   try {
                     setKit(await starterKit(orgId, p.code));
@@ -196,51 +215,49 @@ const PacksView = () => {
         {selected && (
           <React.Fragment>
             <DetailRows rows={[
-              [L(lang, "Lĩnh vực", "Industry"), humanize(selected.industry)],
-              [L(lang, "Mô tả", "Description"), selected.description],
-              [L(lang, "Dữ liệu mẫu", "Sample data"),
+              [t("mer.industryPacks.industry"), humanize(selected.industry)],
+              [t("mer.industryPacks.description"), selected.description],
+              [t("mer.industryPacks.sampleData"),
                 selected.seedDatasets.map(humanize).join(", ") || "—"],
-              [L(lang, "Cấu hình khởi tạo", "Starting settings"),
-                L(lang, `${Object.keys(selected.settings).length} thiết lập`,
-                  `${Object.keys(selected.settings).length} settings`)],
+              [t("mer.industryPacks.startingSettings"),
+                t("mer.industryPacks.valueSettings", { v0: Object.keys(selected.settings).length })],
             ]} />
-            <h6 className="mt-3">{L(lang, "Phân hệ đề xuất", "Recommended modules")}</h6>
+            <h6 className="mt-3">{t("mer.industryPacks.recommendedModules")}</h6>
             <ModuleBadges lang={lang} modules={selected.recommendedModules} />
           </React.Fragment>
         )}
       </DetailModal>
       <DetailModal isOpen={!!kit}
-        title={L(lang, "Bộ khởi đầu", "Starter kit")} onClose={() => setKit(null)}>
+        title={t("mer.industryPacks.starterKit")} onClose={() => setKit(null)}>
         {kit && (
           <React.Fragment>
             <p className="text-muted">
-              {L(lang, `Tổng thời gian dự kiến ${kit.totalEstimatedMinutes} phút.`,
-                `Estimated total ${kit.totalEstimatedMinutes} minutes.`)}
+              {t("mer.industryPacks.estimatedTotalValueMinutes", { v0: kit.totalEstimatedMinutes })}
             </p>
             <Table responsive className="align-middle">
               <thead><tr>
-                <th>{L(lang, "Bước khởi tạo", "Setup step")}</th>
-                <th>{L(lang, "Dự kiến", "Estimate")}</th>
-                <th>{L(lang, "Trạng thái", "Status")}</th>
+                <th>{t("mer.industryPacks.setupStep")}</th>
+                <th>{t("mer.industryPacks.estimate")}</th>
+                <th>{t("mer.industryPacks.status")}</th>
               </tr></thead>
               <tbody>
                 {kit.steps.map((s, i) => (
                   <tr key={i}><td>{s.title}</td>
-                    <td>{s.estimatedMinutes} {L(lang, "phút", "min")}</td>
+                    <td>{s.estimatedMinutes} {t("mer.industryPacks.min")}</td>
                     <td>{s.done
-                      ? <Badge color="success">{L(lang, "Đã xong", "Done")}</Badge>
-                      : <Badge color="warning">{L(lang, "Chưa làm", "To do")}</Badge>}</td></tr>
+                      ? <Badge color="success">{t("mer.industryPacks.done")}</Badge>
+                      : <Badge color="warning">{t("mer.industryPacks.toDo")}</Badge>}</td></tr>
                 ))}
               </tbody>
             </Table>
-            <h6>{L(lang, "Tính năng riêng ngành", "Industry features")}</h6>
+            <h6>{t("mer.industryPacks.industryFeatures")}</h6>
             <div className="d-flex flex-wrap gap-1 mb-3">
               {kit.features.map(f => (
                 <Badge key={f} color="light" className="text-body">{featureLabel(lang, f)}</Badge>
               ))}
               {kit.features.length === 0 && <span className="text-muted">—</span>}
             </div>
-            <h6>{L(lang, "Mẫu báo cáo & chứng từ", "Report & document templates")}</h6>
+            <h6>{t("mer.industryPacks.reportDocumentTemplates")}</h6>
             <p className="mb-0">
               {[...kit.templates.reports, ...kit.templates.documents].map(humanize).join(", ") || "—"}
             </p>
@@ -254,6 +271,7 @@ const PacksView = () => {
 
 // ── Compare ─────────────────────────────────────────────────────────────────
 const CompareView = () => {
+  const { t } = useTranslation();
   const lang = useLang();
   const data = usePacks(lang);
   const { orgId, packs, error, packName } = data;
@@ -266,32 +284,32 @@ const CompareView = () => {
       <CrudToastContainer /><ErrorNotice error={error} />
       <Dashboard lang={lang} data={data} />
       <Card><CardBody>
-        <h5 className="card-title mb-3">{L(lang, "So sánh gói ngành", "Compare industry packs")}</h5>
+        <h5 className="card-title mb-3">{t("mer.industryPacks.compareIndustryPacks")}</h5>
         <div className="d-flex gap-2 flex-wrap align-items-end">
           <div style={{ minWidth: 240 }}>
-            <label className="form-label">{L(lang, "Gói thứ nhất", "First pack")}</label>
+            <label className="form-label">{t("mer.industryPacks.firstPack")}</label>
             <Input type="select" value={a} onChange={e => setA(e.target.value)}>
-              <option value="">{L(lang, "Chọn gói…", "Choose a pack…")}</option>
+              <option value="">{t("mer.industryPacks.chooseAPack")}</option>
               {options.map(o => <option key={o.value} value={o.value}>{o.label}</option>)}
             </Input>
           </div>
           <div style={{ minWidth: 240 }}>
-            <label className="form-label">{L(lang, "Gói thứ hai", "Second pack")}</label>
+            <label className="form-label">{t("mer.industryPacks.secondPack")}</label>
             <Input type="select" value={b} onChange={e => setB(e.target.value)}>
-              <option value="">{L(lang, "Chọn gói…", "Choose a pack…")}</option>
+              <option value="">{t("mer.industryPacks.chooseAPack")}</option>
               {options.map(o => <option key={o.value} value={o.value}>{o.label}</option>)}
             </Input>
           </div>
           <Button color="primary" disabled={!a || !b || a === b}
             onClick={async () => {
               try { setResult(await comparePacks(orgId, a, b)); }
-              catch (e) { notifyError(e, L(lang, "Không so sánh được hai gói.", "Could not compare packs.")); }
+              catch (e) { notifyError(e, t("mer.industryPacks.couldNotComparePacks")); }
             }}>
-            {L(lang, "So sánh", "Compare")}
+            {t("mer.industryPacks.compare")}
           </Button>
           {a && b && a === b && (
             <span className="text-danger fs-13">
-              {L(lang, "Hãy chọn hai gói khác nhau.", "Choose two different packs.")}
+              {t("mer.industryPacks.chooseTwoDifferentPacks")}
             </span>
           )}
         </div>
@@ -302,21 +320,20 @@ const CompareView = () => {
             </tr></thead>
             <tbody>
               <tr>
-                <td className="fw-medium">{L(lang, "Phân hệ riêng", "Exclusive modules")}</td>
+                <td className="fw-medium">{t("mer.industryPacks.exclusiveModules")}</td>
                 <td><ModuleBadges lang={lang} modules={result.modulesOnlyInA} /></td>
                 <td><ModuleBadges lang={lang} modules={result.modulesOnlyInB} /></td>
               </tr>
               <tr>
-                <td className="fw-medium">{L(lang, "Phân hệ chung", "Common modules")}</td>
+                <td className="fw-medium">{t("mer.industryPacks.commonModules")}</td>
                 <td colSpan={2}><ModuleBadges lang={lang} modules={result.commonModules} /></td>
               </tr>
               <tr>
-                <td className="fw-medium">{L(lang, "Khác biệt cấu hình", "Setting differences")}</td>
+                <td className="fw-medium">{t("mer.industryPacks.settingDifferences")}</td>
                 <td colSpan={2}>
                   {result.settingDiffs.length === 0
-                    ? L(lang, "Không có khác biệt cấu hình.", "No setting differences.")
-                    : L(lang, `${result.settingDiffs.length} thiết lập khác nhau giữa hai gói.`,
-                        `${result.settingDiffs.length} settings differ between the packs.`)}
+                    ? t("mer.industryPacks.noSettingDifferences")
+                    : t("mer.industryPacks.valueSettingsDifferBetweenThePacks", { v0: result.settingDiffs.length })}
                 </td>
               </tr>
             </tbody>
@@ -329,6 +346,7 @@ const CompareView = () => {
 
 // ── Configuration + upgrade suggestions + features ──────────────────────────
 const ConfigurationView = () => {
+  const { t } = useTranslation();
   const lang = useLang();
   const data = usePacks(lang);
   const { orgId, packs, config, error, packName } = data;
@@ -347,31 +365,30 @@ const ConfigurationView = () => {
       <CrudToastContainer /><ErrorNotice error={error} />
       <Dashboard lang={lang} data={data} />
       <Card><CardBody>
-        <h5 className="card-title mb-3">{L(lang, "Cấu hình ngành đang áp dụng", "Effective industry configuration")}</h5>
+        <h5 className="card-title mb-3">{t("mer.industryPacks.effectiveIndustryConfiguration")}</h5>
         <DetailRows rows={[
-          [L(lang, "Gói đang áp dụng", "Applied packs"),
+          [t("mer.industryPacks.appliedPacks"),
             config?.applications.filter(x => x.status === "applied")
-              .map(x => packName(x.packCode)).join(", ") || L(lang, "Chưa áp gói nào", "No pack applied")],
-          [L(lang, "Thiết lập đang hiệu lực", "Effective settings"),
-            L(lang, `${Object.keys(config?.settings ?? {}).length} thiết lập`,
-              `${Object.keys(config?.settings ?? {}).length} settings`)],
+              .map(x => packName(x.packCode)).join(", ") || t("mer.industryPacks.noPackApplied")],
+          [t("mer.industryPacks.effectiveSettings"),
+            t("mer.industryPacks.valueSettings", { v0: Object.keys(config?.settings ?? {}).length })],
         ]} />
-        <h6 className="mt-3">{L(lang, "Phân hệ đang bật", "Enabled modules")}</h6>
+        <h6 className="mt-3">{t("mer.industryPacks.enabledModules")}</h6>
         <ModuleBadges lang={lang} modules={config?.enabledModules ?? []} />
         <div className="d-flex gap-2 mt-3">
           <Button color="primary" size="sm" onClick={() => setUsageOpen(true)}>
-            {L(lang, "Gợi ý nâng cấp theo quy mô", "Upgrade suggestions by scale")}
+            {t("mer.industryPacks.upgradeSuggestionsByScale")}
           </Button>
           <Button color="light" size="sm" onClick={() => setFeatureOpen(true)}>
-            {L(lang, "Bật/tắt tính năng ngành", "Toggle industry feature")}
+            {t("mer.industryPacks.toggleIndustryFeature")}
           </Button>
         </div>
         {suggestions && (
           <div className="mt-3">
-            <h6>{L(lang, "Gợi ý nâng cấp", "Upgrade suggestions")}</h6>
+            <h6>{t("mer.industryPacks.upgradeSuggestions")}</h6>
             {suggestions.suggestions.length === 0
               ? <p className="text-muted mb-0">
-                  {L(lang, "Quy mô hiện tại chưa cần nâng cấp thêm.", "Current scale needs no upgrade yet.")}
+                  {t("mer.industryPacks.currentScaleNeedsNoUpgradeYet")}
                 </p>
               : suggestions.suggestions.map((s, i) => (
                   <div key={i} className="border rounded p-2 mb-2">
@@ -383,29 +400,29 @@ const ConfigurationView = () => {
         )}
       </CardBody></Card>
       <CrudDataTable
-        title={L(lang, "Tính năng ngành theo gian hàng", "Industry features by store")}
+        title={t("mer.industryPacks.industryFeaturesByStore")}
         rows={features} rowKey={f => f.id}
-        emptyTitle={L(lang, "Chưa bật tính năng ngành nào", "No industry features toggled yet")}
+        emptyTitle={t("mer.industryPacks.noIndustryFeaturesToggledYet")}
         columns={[
-          { key: "pack", header: L(lang, "Gói ngành", "Pack"), render: f => packName(f.packCode) },
-          { key: "feature", header: L(lang, "Tính năng", "Feature"), render: f => featureLabel(lang, f.feature) },
-          { key: "enabled", header: L(lang, "Trạng thái", "Status"),
+          { key: "pack", header: t("mer.industryPacks.pack"), render: f => packName(f.packCode) },
+          { key: "feature", header: t("mer.industryPacks.feature"), render: f => featureLabel(lang, f.feature) },
+          { key: "enabled", header: t("mer.industryPacks.status"),
             render: f => f.enabled
-              ? <Badge color="success">{L(lang, "Đang bật", "On")}</Badge>
-              : <Badge color="secondary">{L(lang, "Đang tắt", "Off")}</Badge> },
-          { key: "updated", header: L(lang, "Cập nhật", "Updated"), render: f => fmtTime(f.updatedAt) },
+              ? <Badge color="success">{t("mer.industryPacks.on")}</Badge>
+              : <Badge color="secondary">{t("mer.industryPacks.off")}</Badge> },
+          { key: "updated", header: t("mer.industryPacks.updated"), render: f => fmtTime(f.updatedAt) },
         ]}
       />
       <CrudFormModal isOpen={usageOpen}
-        title={L(lang, "Quy mô vận hành hiện tại", "Current operating scale")}
-        submitLabel={L(lang, "Xem gợi ý", "See suggestions")}
+        title={t("mer.industryPacks.currentOperatingScale")}
+        submitLabel={t("mer.industryPacks.seeSuggestions")}
         onClose={() => setUsageOpen(false)}
         initialValues={{ ordersPerMonth: "", products: "", users: "", branches: "1" }}
         fields={[
-          { name: "ordersPerMonth", label: L(lang, "Đơn mỗi tháng", "Orders per month"), type: "number", min: 0, col: 6 },
-          { name: "products", label: L(lang, "Số sản phẩm", "Products"), type: "number", min: 0, col: 6 },
-          { name: "users", label: L(lang, "Số người dùng", "Users"), type: "number", min: 0, col: 6 },
-          { name: "branches", label: L(lang, "Số chi nhánh", "Branches"), type: "number", min: 1, col: 6 },
+          { name: "ordersPerMonth", label: t("mer.industryPacks.ordersPerMonth"), type: "number", min: 0, col: 6 },
+          { name: "products", label: t("mer.industryPacks.products"), type: "number", min: 0, col: 6 },
+          { name: "users", label: t("mer.industryPacks.users"), type: "number", min: 0, col: 6 },
+          { name: "branches", label: t("mer.industryPacks.branches"), type: "number", min: 1, col: 6 },
         ]}
         onSubmit={async v => {
           setSuggestions(await upgradeSuggestions(orgId, {
@@ -416,25 +433,25 @@ const ConfigurationView = () => {
           }));
         }} />
       <CrudFormModal isOpen={featureOpen}
-        title={L(lang, "Bật/tắt tính năng ngành", "Toggle industry feature")}
-        submitLabel={L(lang, "Lưu", "Save")} onClose={() => setFeatureOpen(false)}
+        title={t("mer.industryPacks.toggleIndustryFeature")}
+        submitLabel={t("mer.industryPacks.save")} onClose={() => setFeatureOpen(false)}
         initialValues={{ storeCode: "", packCode: packs[0]?.code ?? "", feature: "", enabled: true }}
         fields={[
-          { name: "storeCode", label: L(lang, "Mã gian hàng", "Store code"), required: true, col: 6 },
-          { name: "packCode", label: L(lang, "Gói ngành", "Pack"), type: "select", required: true, col: 6,
+          { name: "storeCode", label: t("mer.industryPacks.storeCode"), required: true, col: 6 },
+          { name: "packCode", label: t("mer.industryPacks.pack"), type: "select", required: true, col: 6,
             options: packs.map(p => ({ value: p.code, label: p.name })) },
-          { name: "feature", label: L(lang, "Tính năng", "Feature"), type: "select", required: true, col: 6,
+          { name: "feature", label: t("mer.industryPacks.feature"), type: "select", required: true, col: 6,
             options: Object.entries(FEATURE_LABELS).map(([k, v]) => ({
-              value: k, label: L(lang, v.vi, v.en),
+              value: k, label: t(v.key),
             })) },
-          { name: "enabled", label: L(lang, "Bật tính năng", "Enable feature"), type: "checkbox", col: 6 },
+          { name: "enabled", label: t("mer.industryPacks.enableFeature"), type: "checkbox", col: 6 },
         ]}
         onSubmit={async v => {
           await setFeature(orgId, {
             storeId: String(v.storeCode), packCode: String(v.packCode),
             feature: String(v.feature), enabled: v.enabled === true,
           });
-          notifySuccess(L(lang, "Đã cập nhật tính năng ngành.", "Industry feature updated."));
+          notifySuccess(t("mer.industryPacks.industryFeatureUpdated"));
           void loadFeatures();
         }} />
     </React.Fragment>
@@ -443,6 +460,7 @@ const ConfigurationView = () => {
 
 // ── Applications + import preview ───────────────────────────────────────────
 const ApplicationsView = () => {
+  const { t } = useTranslation();
   const lang = useLang();
   const data = usePacks(lang);
   const { orgId, apps, loading, error, packName } = data;
@@ -450,24 +468,24 @@ const ApplicationsView = () => {
   const [selected, setSelected] = useState<PackApplication | null>(null);
   const [importOpen, setImportOpen] = useState(false);
   const [preview, setPreview] = useState<ImportPreview | null>(null);
-  const filtered = apps.filter(a => matchQuery(search, packName(a.packCode), a.status));
+  const filtered = apps.filter(a => matchesSearch(search, packName(a.packCode), a.status));
   return (
     <React.Fragment>
       <CrudToastContainer /><ErrorNotice error={error} />
       <Dashboard lang={lang} data={data} />
       <CrudDataTable
-        title={L(lang, "Lịch sử áp gói ngành", "Pack application history")} loading={loading}
+        title={t("mer.industryPacks.packApplicationHistory")} loading={loading}
         rows={filtered} searchValue={search} onSearchChange={setSearch}
-        searchPlaceholder={L(lang, "Tìm gói ngành…", "Search packs…")}
+        searchPlaceholder={t("mer.industryPacks.searchPacks")}
         onAdd={() => setImportOpen(true)}
-        addLabel={L(lang, "Xem trước nhập dữ liệu", "Preview data import")}
-        emptyTitle={L(lang, "Chưa áp gói ngành nào", "No pack applied yet")}
+        addLabel={t("mer.industryPacks.previewDataImport")}
+        emptyTitle={t("mer.industryPacks.noPackAppliedYet")}
         onRowClick={setSelected} rowKey={a => a.id}
         columns={[
-          { key: "pack", header: L(lang, "Gói ngành", "Pack"), render: a => <span className="fw-medium">{packName(a.packCode)}</span> },
-          { key: "modules", header: L(lang, "Phân hệ đã bật", "Enabled modules"), render: a => a.enabledModules.length },
-          { key: "created", header: L(lang, "Áp lúc", "Applied"), render: a => fmtTime(a.createdAt) },
-          { key: "status", header: L(lang, "Trạng thái", "Status"), render: a => <StatusPill status={a.status} map={APP_STATUS} lang={lang} /> },
+          { key: "pack", header: t("mer.industryPacks.pack"), render: a => <span className="fw-medium">{packName(a.packCode)}</span> },
+          { key: "modules", header: t("mer.industryPacks.enabledModulesdf1c"), render: a => a.enabledModules.length },
+          { key: "created", header: t("mer.industryPacks.applied66bf"), render: a => fmtTime(a.createdAt) },
+          { key: "status", header: t("mer.industryPacks.status"), render: a => <StatusPill status={a.status} map={statusPillMap(APP_STATUS)} lang={lang} /> },
         ]}
       />
       <DetailModal isOpen={!!selected} title={selected ? packName(selected.packCode) : ""}
@@ -475,32 +493,31 @@ const ApplicationsView = () => {
         {selected && (
           <React.Fragment>
             <DetailRows rows={[
-              [L(lang, "Trạng thái", "Status"), <StatusPill key="s" status={selected.status} map={APP_STATUS} lang={lang} />],
-              [L(lang, "Áp lúc", "Applied"), fmtTime(selected.createdAt)],
-              [L(lang, "Cấu hình đã ghi nhận", "Recorded settings"),
-                L(lang, `${Object.keys(selected.appliedSettings).length} thiết lập (đóng băng tại thời điểm áp gói)`,
-                  `${Object.keys(selected.appliedSettings).length} settings (frozen at apply time)`)],
+              [t("mer.industryPacks.status"), <StatusPill key="s" status={selected.status} map={statusPillMap(APP_STATUS)} lang={lang} />],
+              [t("mer.industryPacks.applied66bf"), fmtTime(selected.createdAt)],
+              [t("mer.industryPacks.recordedSettings"),
+                t("mer.industryPacks.valueSettingsFrozenAtApplyTime", { v0: Object.keys(selected.appliedSettings).length })],
             ]} />
-            <h6 className="mt-3">{L(lang, "Phân hệ đã bật", "Enabled modules")}</h6>
+            <h6 className="mt-3">{t("mer.industryPacks.enabledModulesdf1c")}</h6>
             <ModuleBadges lang={lang} modules={selected.enabledModules} />
           </React.Fragment>
         )}
       </DetailModal>
       <CrudFormModal isOpen={importOpen}
-        title={L(lang, "Xem trước nhập dữ liệu", "Preview data import")}
-        submitLabel={L(lang, "Kiểm tra dữ liệu", "Validate data")}
+        title={t("mer.industryPacks.previewDataImport")}
+        submitLabel={t("mer.industryPacks.validateData")}
         onClose={() => setImportOpen(false)}
         initialValues={{ entity: "product", sku: "", name: "", quantity: "" }}
         fields={[
-          { name: "entity", label: L(lang, "Loại dữ liệu", "Data type"), type: "select", required: true, col: 6,
+          { name: "entity", label: t("mer.industryPacks.dataType"), type: "select", required: true, col: 6,
             options: [
-              { value: "product", label: L(lang, "Sản phẩm", "Product") },
-              { value: "customer", label: L(lang, "Khách hàng", "Customer") },
-              { value: "inventory", label: L(lang, "Tồn kho", "Inventory") },
+              { value: "product", label: t("mer.industryPacks.product") },
+              { value: "customer", label: t("mer.industryPacks.customer") },
+              { value: "inventory", label: t("mer.industryPacks.inventory70e8") },
             ] },
           { name: "sku", label: "SKU", col: 6 },
-          { name: "name", label: L(lang, "Tên", "Name"), col: 6 },
-          { name: "quantity", label: L(lang, "Số lượng tồn", "Stock quantity"), type: "number", min: 0, col: 6 },
+          { name: "name", label: t("mer.industryPacks.name"), col: 6 },
+          { name: "quantity", label: t("mer.industryPacks.stockQuantity"), type: "number", min: 0, col: 6 },
         ]}
         onSubmit={async v => {
           const row: Record<string, unknown> = {};
@@ -510,27 +527,25 @@ const ApplicationsView = () => {
           setPreview(await previewImport(orgId, { entity: String(v.entity), rows: [row] }));
         }} />
       <DetailModal isOpen={!!preview}
-        title={L(lang, "Kết quả kiểm tra dữ liệu", "Import validation result")}
+        title={t("mer.industryPacks.importValidationResult")}
         onClose={() => setPreview(null)}
         footer={preview && preview.errors.length === 0 ? (
           <Button color="primary" onClick={async () => {
             try {
               await commitImport(orgId, preview.id);
-              notifySuccess(L(lang, "Đã ghi nhận dữ liệu hợp lệ để nhập.", "Valid data accepted for import."));
+              notifySuccess(t("mer.industryPacks.validDataAcceptedForImport"));
               setPreview(null);
             } catch (e) { notifyError(e); }
-          }}>{L(lang, "Xác nhận nhập", "Confirm import")}</Button>
+          }}>{t("mer.industryPacks.confirmImport")}</Button>
         ) : undefined}>
         {preview && (
           <React.Fragment>
             <p>
-              {L(lang,
-                `${preview.validRows.length}/${preview.totalRows} dòng hợp lệ.`,
-                `${preview.validRows.length}/${preview.totalRows} rows are valid.`)}
+              {t("mer.industryPacks.valueValueRowsAreValid", { v0: preview.validRows.length, v1: preview.totalRows })}
             </p>
             {preview.errors.map((e, i) => (
               <div key={i} className="text-danger fs-13">
-                {L(lang, "Dòng", "Row")} {e.row}: {e.message}
+                {t("mer.industryPacks.row")} {e.row}: {e.message}
               </div>
             ))}
           </React.Fragment>
@@ -542,6 +557,7 @@ const ApplicationsView = () => {
 
 // ── Templates ───────────────────────────────────────────────────────────────
 const TemplatesView = () => {
+  const { t } = useTranslation();
   const lang = useLang();
   const data = usePacks(lang);
   const { orgId, packs, error } = data;
@@ -552,12 +568,12 @@ const TemplatesView = () => {
       <CrudToastContainer /><ErrorNotice error={error} />
       <Dashboard lang={lang} data={data} />
       <Card><CardBody>
-        <h5 className="card-title mb-3">{L(lang, "Mẫu báo cáo & chứng từ theo ngành", "Industry report & document templates")}</h5>
+        <h5 className="card-title mb-3">{t("mer.industryPacks.industryReportDocumentTemplates")}</h5>
         <div className="d-flex gap-2 flex-wrap align-items-end">
           <div style={{ minWidth: 260 }}>
-            <label className="form-label">{L(lang, "Gói ngành", "Pack")}</label>
+            <label className="form-label">{t("mer.industryPacks.pack")}</label>
             <Input type="select" value={code} onChange={e => setCode(e.target.value)}>
-              <option value="">{L(lang, "Chọn gói…", "Choose a pack…")}</option>
+              <option value="">{t("mer.industryPacks.chooseAPack")}</option>
               {packs.map(p => <option key={p.code} value={p.code}>{p.name}</option>)}
             </Input>
           </div>
@@ -566,18 +582,18 @@ const TemplatesView = () => {
               try { setTemplates(await packTemplates(orgId, code)); }
               catch (e) { notifyError(e); }
             }}>
-            {L(lang, "Xem mẫu", "View templates")}
+            {t("mer.industryPacks.viewTemplates")}
           </Button>
         </div>
         {templates && (
           <Table responsive className="align-middle mt-3 mb-0">
-            <thead><tr><th>{L(lang, "Loại mẫu", "Template type")}</th><th>{L(lang, "Tên mẫu", "Template")}</th></tr></thead>
+            <thead><tr><th>{t("mer.industryPacks.templateType")}</th><th>{t("mer.industryPacks.template")}</th></tr></thead>
             <tbody>
               {templates.reports.map(r => (
-                <tr key={r}><td>{L(lang, "Báo cáo", "Report")}</td><td>{humanize(r)}</td></tr>
+                <tr key={r}><td>{t("mer.industryPacks.report")}</td><td>{humanize(r)}</td></tr>
               ))}
               {templates.documents.map(d => (
-                <tr key={d}><td>{L(lang, "Chứng từ", "Document")}</td><td>{humanize(d)}</td></tr>
+                <tr key={d}><td>{t("mer.industryPacks.document")}</td><td>{humanize(d)}</td></tr>
               ))}
             </tbody>
           </Table>
@@ -588,11 +604,12 @@ const TemplatesView = () => {
 };
 
 const IndustryPacksSection = ({ section }: { section: string }) => {
+  const { t } = useTranslation();
   const lang = useLang();
   return (
     <div className="page-content"><div className="container-fluid">
-      <BreadCrumb title={L(lang, "Gói ngành", "Industry packs")}
-        pageTitle={L(lang, "Hệ thống", "System")} />
+      <BreadCrumb title={t("mer.industryPacks.industryPacks")}
+        pageTitle={t("mer.industryPacks.system")} />
       {(section === "industry-packs" || section === "starter-kit" ||
         section === "upgrade-suggestions" || section === "features") && <PacksView />}
       {section === "compare" && <CompareView />}

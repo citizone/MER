@@ -65,9 +65,9 @@ function Kpi({
 }
 
 export default function HrmDashboard() {
-  const { i18n } = useTranslation();
+  const { t, i18n } = useTranslation();
   const en = i18n.language?.startsWith("en");
-  const t = (vi: string, eng: string) => (en ? eng : vi);
+  const locale = en ? "en-US" : "vi-VN";
   const [data, setData] = useState<DashData | null>(null);
   const [failed, setFailed] = useState(false);
 
@@ -97,7 +97,7 @@ export default function HrmDashboard() {
         const dept = departments.find(d => d.id === emp.departmentId);
         const label = dept
           ? dept.name
-          : t("Chưa gán phòng ban", "No department");
+          : t("mer.hrm.noDepartment");
         perDept.set(label, (perDept.get(label) ?? 0) + 1);
       }
       setData({
@@ -142,7 +142,7 @@ export default function HrmDashboard() {
       },
       series: [
         {
-          name: t("Nhân viên", "Employees"),
+          name: t("mer.hrm.employees"),
           data: (data?.headcountByDept ?? []).map(d => d.value),
         },
       ],
@@ -164,8 +164,8 @@ export default function HrmDashboard() {
           labels: {
             formatter: (v: number) =>
               Math.abs(v) >= 1_000_000
-                ? `${(v / 1_000_000).toLocaleString("vi-VN")} tr`
-                : v.toLocaleString("vi-VN"),
+                ? `${(v / 1_000_000).toLocaleString(locale)} ${t("mer.hrm.millionSuffix")}`
+                : v.toLocaleString(locale),
           },
         },
         colors: ["#0ab39c"],
@@ -176,7 +176,7 @@ export default function HrmDashboard() {
       },
       series: [
         {
-          name: t("Thực lĩnh", "Net pay"),
+          name: t("mer.hrm.netPay"),
           data: (data?.payrollByPeriod ?? []).map(d => d.value),
         },
       ],
@@ -188,10 +188,7 @@ export default function HrmDashboard() {
   if (failed) {
     return (
       <Alert color="warning" className="py-2">
-        {t(
-          "Chưa tải được số liệu tổng quan nhân sự.",
-          "Could not load the HR overview figures."
-        )}
+        {t("mer.hrm.couldNotLoadTheHROverviewFigures")}
       </Alert>
     );
   }
@@ -201,7 +198,7 @@ export default function HrmDashboard() {
         <CardBody className="text-center py-4">
           <Spinner size="sm" className="me-2" />
           <span className="text-muted">
-            {t("Đang tải số liệu tổng quan…", "Loading overview…")}
+            {t("mer.hrm.loadingOverview")}
           </span>
         </CardBody>
       </Card>
@@ -214,31 +211,28 @@ export default function HrmDashboard() {
         <Kpi
           icon="ri-team-line"
           color="primary"
-          label={t("Nhân viên đang làm việc", "Active employees")}
-          value={data.activeEmployees.toLocaleString("vi-VN")}
+          label={t("mer.hrm.activeEmployees")}
+          value={data.activeEmployees.toLocaleString(locale)}
         />
         <Kpi
           icon="ri-building-line"
           color="info"
-          label={t("Phòng ban", "Departments")}
-          value={data.departments.toLocaleString("vi-VN")}
+          label={t("mer.hrm.departments")}
+          value={data.departments.toLocaleString(locale)}
         />
         <Kpi
           icon="ri-calendar-check-line"
           color="warning"
-          label={t("Đơn nghỉ chờ duyệt", "Leave awaiting approval")}
-          value={data.pendingLeave.toLocaleString("vi-VN")}
+          label={t("mer.hrm.leaveAwaitingApproval")}
+          value={data.pendingLeave.toLocaleString(locale)}
         />
         <Kpi
           icon="ri-money-dollar-circle-line"
           color="success"
           label={
             data.latestPayrollPeriod
-              ? t(
-                  `Thực lĩnh kỳ ${data.latestPayrollPeriod}`,
-                  `Net pay ${data.latestPayrollPeriod}`
-                )
-              : t("Thực lĩnh kỳ gần nhất", "Latest net pay")
+              ? t("mer.hrm.netPay2", { v0: data.latestPayrollPeriod })
+              : t("mer.hrm.latestNetPay")
           }
           value={
             data.latestPayrollNet === null ? "—" : fmtVnd(data.latestPayrollNet)
@@ -250,11 +244,11 @@ export default function HrmDashboard() {
           <Card className="h-100">
             <CardBody>
               <h5 className="card-title mb-3">
-                {t("Nhân sự theo phòng ban", "Headcount by department")}
+                {t("mer.hrm.headcountByDepartment")}
               </h5>
               {data.headcountByDept.length === 0 ? (
                 <p className="text-muted mb-0">
-                  {t("Chưa có nhân viên nào.", "No employees yet.")}
+                  {t("mer.hrm.noEmployeesYet")}
                 </p>
               ) : (
                 <div dir="ltr">
@@ -274,11 +268,11 @@ export default function HrmDashboard() {
           <Card className="h-100">
             <CardBody>
               <h5 className="card-title mb-3">
-                {t("Quỹ lương thực lĩnh theo kỳ", "Net payroll by period")}
+                {t("mer.hrm.netPayrollByPeriod")}
               </h5>
               {data.payrollByPeriod.length === 0 ? (
                 <p className="text-muted mb-0">
-                  {t("Chưa có kỳ lương nào.", "No payroll runs yet.")}
+                  {t("mer.hrm.noPayrollRunsYet")}
                 </p>
               ) : (
                 <div dir="ltr">

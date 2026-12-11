@@ -1,5 +1,8 @@
 "use client";
 
+import { useTranslation } from "react-i18next";
+import type { TFunction } from "i18next";
+import { matchesSearch, normalizeSearchText } from "@/lib/mer/text";
 import React, { useCallback, useEffect, useMemo, useState } from "react";
 import ReactApexChart from "react-apexcharts";
 import {
@@ -56,9 +59,9 @@ import {
   type ProductionOrder,
 } from "@/lib/mer/manufacturing";
 
-// Sản xuất & chất lượng — giao diện Velzon: KPI + biểu đồ từ dữ liệu
-// thật, bảng dùng chung (tự tìm kiếm, mới → cũ, phân trang), popup
-// tạo/sửa ít trường, chi tiết lệnh kèm lịch sử kiểm tra chất lượng.
+// Manufacturing & quality — Velzon UI: KPIs + charts from real
+// data, shared table (auto-search, newest first, pagination),
+// popups for small forms, order detail with QC history.
 const PAGE_SIZE = 10;
 const CODE_RE = /^[A-Za-z0-9][A-Za-z0-9._/-]*$/;
 const newest = <T extends { createdAt?: number; updatedAt?: number }>(
@@ -67,13 +70,6 @@ const newest = <T extends { createdAt?: number; updatedAt?: number }>(
   [...rows].sort(
     (a, b) =>
       (b.createdAt ?? b.updatedAt ?? 0) - (a.createdAt ?? a.updatedAt ?? 0)
-  );
-const matches = (q: string, ...values: (string | number | undefined)[]) =>
-  !q ||
-  values.some(v =>
-    String(v ?? "")
-      .toLowerCase()
-      .includes(q)
   );
 const str = (v: string | boolean | undefined) => String(v ?? "").trim();
 const num = (v: string | boolean | undefined) => Number(str(v) || 0);
@@ -129,6 +125,7 @@ function StatusChart({
   title: string;
   data: { label: string; value: number }[];
 }) {
+  const { t } = useTranslation();
   const options: any = useMemo(
     () => ({
       chart: { type: "bar", height: 250, toolbar: { show: false } },
@@ -160,13 +157,12 @@ function StatusChart({
         <h5 className="card-title mb-3">{title}</h5>
         {empty ? (
           <p className="text-muted text-center py-5 mb-0">
-            Chưa có dữ liệu để vẽ biểu đồ.
-          </p>
+            {t("mer.manufacturing.noDataToChartYet")}{" "}</p>
         ) : (
           <div dir="ltr">
             <ReactApexChart
               options={options}
-              series={[{ name: "Số lượng", data: data.map(d => d.value) }]}
+              series={[{ name: t("mer.manufacturing.quantity"), data: data.map(d => d.value) }]}
               type="bar"
               height={250}
               className="apex-charts"
@@ -219,17 +215,17 @@ function useSearchPage() {
     pageNum,
     setPageNum,
     onSearchChange,
-    q: search.trim().toLowerCase(),
+    q: normalizeSearchText(search),
   };
 }
 const pageSlice = <T,>(rows: T[], pageNum: number) =>
   rows.slice((pageNum - 1) * PAGE_SIZE, pageNum * PAGE_SIZE);
 
 const ORDER_LABEL: Record<ProductionOrder["status"], string> = {
-  planned: "Đã lên kế hoạch",
-  "in-progress": "Đang sản xuất",
-  completed: "Hoàn thành",
-  cancelled: "Đã huỷ",
+  planned: "mer.manufacturing.planned",
+  "in-progress": "mer.manufacturing.inProduction",
+  completed: "mer.manufacturing.completed",
+  cancelled: "mer.manufacturing.cancelled",
 };
 const ORDER_COLOR: Record<ProductionOrder["status"], CrudBadgeColor> = {
   planned: "secondary",
@@ -238,9 +234,9 @@ const ORDER_COLOR: Record<ProductionOrder["status"], CrudBadgeColor> = {
   cancelled: "dark",
 };
 const QC_LABEL: Record<ProductionOrder["qcStatus"], string> = {
-  pending: "Chưa kiểm tra",
-  passed: "Đạt chất lượng",
-  "quality-hold": "Đang giữ chất lượng",
+  pending: "mer.manufacturing.notInspectedYet",
+  passed: "mer.manufacturing.qualityPassed",
+  "quality-hold": "mer.manufacturing.onQualityHold",
 };
 const QC_COLOR: Record<ProductionOrder["qcStatus"], CrudBadgeColor> = {
   pending: "secondary",
@@ -267,18 +263,19 @@ function parseLines(text: string): { sku: string; quantity: number }[] | null {
     return null;
   return lines;
 }
-const linesField: CrudField = {
+const linesField = (t: TFunction): CrudField => ({
   name: "lines",
-  label: "Dòng nguyên liệu",
+  label: t("mer.manufacturing.ingredientLines"),
   type: "textarea",
   required: true,
   placeholder: "NGUYEN-LIEU-01:0.6",
-  helpText: "Mỗi dòng một nguyên liệu theo dạng Mã:số lượng cho 1 thành phẩm.",
+  helpText: t("mer.manufacturing.oneIngredientPerLineAsCodeQuantity"),
   validate: v =>
-    parseLines(v) ? null : "Mỗi dòng cần dạng Mã:số lượng lớn hơn 0.",
-};
+    parseLines(v) ? null : t("mer.manufacturing.eachLineMustBeCodeQuantityGreater"),
+});
 
 const OrdersView = () => {
+  const { t } = useTranslation();
   const orgId = useOrgId(manufacturingOrgId);
   const [orders, setOrders] = useState<ProductionOrder[]>([]);
   const [total, setTotal] = useState(0);
@@ -306,7 +303,7 @@ const OrdersView = () => {
       setBoms(newest(bomPage.items));
       setError(null);
     } catch (e) {
-      setError(errText(e, "Không tải được lệnh sản xuất."));
+      setError(errText(e, t("mer.manufacturing.couldNotLoadProductionOrders")));
     } finally {
       setLoading(false);
     }
@@ -325,23 +322,23 @@ const OrdersView = () => {
       notifySuccess(message);
       await load();
     } catch (e) {
-      notifyError(e, "Không thực hiện được thao tác, vui lòng thử lại.");
+      notifyError(e, t("mer.manufacturing.couldNotPerformTheActionPleaseTry"));
     } finally {
       setBusy(false);
     }
   };
 
   const warehouseName = (id: string) =>
-    warehouses.find(w => w.id === id)?.name ?? "Kho sản xuất";
+    warehouses.find(w => w.id === id)?.name ?? t("mer.manufacturing.productionWarehouse");
   const filtered = orders.filter(
     o =>
       (!status || o.status === status) &&
-      matches(
+      matchesSearch(
         q,
         o.number,
         o.productSku,
-        ORDER_LABEL[o.status],
-        QC_LABEL[o.qcStatus]
+        t(ORDER_LABEL[o.status]),
+        t(QC_LABEL[o.qcStatus])
       )
   );
   const plannedQty = orders.reduce((s, o) => s + o.plannedQuantity, 0);
@@ -351,39 +348,39 @@ const OrdersView = () => {
   const fields: CrudField[] = [
     {
       name: "bomId",
-      label: "Định mức nguyên liệu",
+      label: t("mer.manufacturing.billOfMaterials"),
       type: "select",
       required: true,
       col: 6,
       options: [
-        { value: "", label: "— Chọn sản phẩm —" },
+        { value: "", label: t("mer.manufacturing.selectProduct") },
         ...boms
           .filter(b => b.active)
           .map(b => ({ value: b.id, label: b.productSku })),
       ],
-      validate: v => (v ? null : "Vui lòng chọn định mức nguyên liệu."),
+      validate: v => (v ? null : t("mer.manufacturing.pleaseSelectABillOfMaterials")),
     },
     {
       name: "warehouseId",
-      label: "Kho sản xuất",
+      label: t("mer.manufacturing.productionWarehouse"),
       type: "select",
       required: true,
       col: 6,
       options: [
-        { value: "", label: "— Chọn kho —" },
+        { value: "", label: t("mer.manufacturing.selectWarehouse") },
         ...warehouses
           .filter(w => w.active)
           .map(w => ({ value: w.id, label: `${w.code} · ${w.name}` })),
       ],
       helpText:
         warehouses.length === 0
-          ? "Chưa có kho đang hoạt động để chọn."
+          ? t("mer.manufacturing.noActiveWarehouseAvailableToSelect")
           : undefined,
-      validate: v => (v ? null : "Vui lòng chọn kho sản xuất."),
+      validate: v => (v ? null : t("mer.manufacturing.pleaseSelectAProductionWarehouse")),
     },
     {
       name: "plannedQuantity",
-      label: "Số lượng kế hoạch",
+      label: t("mer.manufacturing.plannedQuantity"),
       type: "number",
       required: true,
       col: 6,
@@ -398,13 +395,13 @@ const OrdersView = () => {
       <KpiRow
         items={[
           {
-            label: "Tổng lệnh sản xuất",
+            label: t("mer.manufacturing.totalProductionOrders"),
             value: fmtNum(total),
             icon: "ri-factory-line",
             color: "primary",
           },
           {
-            label: "Đang sản xuất",
+            label: t("mer.manufacturing.inProduction"),
             value: fmtNum(
               orders.filter(o => o.status === "in-progress").length
             ),
@@ -412,30 +409,30 @@ const OrdersView = () => {
             color: "info",
           },
           {
-            label: "Đang giữ chất lượng",
+            label: t("mer.manufacturing.onQualityHold"),
             value: fmtNum(
               orders.filter(o => o.qcStatus === "quality-hold").length
             ),
             icon: "ri-shield-check-line",
             color: "danger",
-            hint: "Cần xử lý trước khi nhập kho bán",
+            hint: t("mer.manufacturing.needsHandlingBeforeStockingForSale"),
           },
           {
-            label: "Thực tế / kế hoạch",
+            label: t("mer.manufacturing.actualPlanned"),
             value: `${fmtNum(producedQty)} / ${fmtNum(plannedQty)}`,
             icon: "ri-archive-line",
             color: "success",
-            hint: lossQty > 0 ? `Hao hụt ${fmtNum(lossQty)}` : undefined,
+            hint: lossQty > 0 ? t("mer.manufacturing.loss", { v0: fmtNum(lossQty) }) : undefined,
           },
         ]}
       />
       <Row>
         <Col xl={4}>
           <StatusChart
-            title="Lệnh theo trạng thái"
+            title={t("mer.manufacturing.ordersByStatus")}
             data={(Object.keys(ORDER_LABEL) as ProductionOrder["status"][]).map(
               s => ({
-                label: ORDER_LABEL[s],
+                label: t(ORDER_LABEL[s]),
                 value: orders.filter(o => o.status === s).length,
               })
             )}
@@ -443,11 +440,11 @@ const OrdersView = () => {
         </Col>
         <Col xl={8}>
           <CrudDataTable<ProductionOrder>
-            title="Lệnh sản xuất"
+            title={t("mer.manufacturing.productionOrders")}
             columns={[
               {
                 key: "number",
-                header: "Số lệnh",
+                header: t("mer.manufacturing.jobNumber"),
                 render: o => (
                   <div>
                     <div className="fw-medium">{o.number}</div>
@@ -457,28 +454,28 @@ const OrdersView = () => {
                   </div>
                 ),
               },
-              { key: "sku", header: "Sản phẩm", render: o => o.productSku },
+              { key: "sku", header: t("mer.manufacturing.items"), render: o => o.productSku },
               {
                 key: "qty",
-                header: "Kế hoạch / thực tế",
+                header: t("mer.manufacturing.plannedActual"),
                 render: o =>
                   `${fmtNum(o.plannedQuantity)} / ${o.producedQuantity !== undefined ? fmtNum(o.producedQuantity) : "—"}`,
               },
               {
                 key: "status",
-                header: "Trạng thái",
+                header: t("mer.manufacturing.status"),
                 render: o => (
                   <StatusBadge color={ORDER_COLOR[o.status]}>
-                    {ORDER_LABEL[o.status]}
+                    {t(ORDER_LABEL[o.status])}
                   </StatusBadge>
                 ),
               },
               {
                 key: "qc",
-                header: "Chất lượng",
+                header: t("mer.manufacturing.quality"),
                 render: o => (
                   <StatusBadge color={QC_COLOR[o.qcStatus]}>
-                    {QC_LABEL[o.qcStatus]}
+                    {t(QC_LABEL[o.qcStatus])}
                   </StatusBadge>
                 ),
               },
@@ -489,22 +486,22 @@ const OrdersView = () => {
                   <CrudRowActions
                     actions={[
                       {
-                        label: "Xem chi tiết",
+                        label: t("mer.manufacturing.viewDetails"),
                         icon: "ri-eye-line",
                         onClick: () => setSelected(o),
                       },
                       {
-                        label: "Bắt đầu sản xuất",
+                        label: t("mer.manufacturing.startProduction"),
                         icon: "ri-play-line",
                         hidden: o.status !== "planned",
                         onClick: () =>
                           void act(
                             () => startOrder(orgId, o.id),
-                            "Đã bắt đầu sản xuất, nguyên liệu đã xuất theo định mức."
+                            t("mer.manufacturing.productionStartedIngredientsIssuedPerTheBill")
                           ),
                       },
                       {
-                        label: "Huỷ lệnh",
+                        label: t("mer.manufacturing.cancelOrder"),
                         icon: "ri-close-circle-line",
                         color: "danger",
                         hidden:
@@ -512,7 +509,7 @@ const OrdersView = () => {
                         onClick: () =>
                           void act(
                             () => cancelOrder(orgId, o.id),
-                            "Đã huỷ lệnh sản xuất."
+                            t("mer.manufacturing.productionOrderCancelled")
                           ),
                       },
                     ]}
@@ -529,9 +526,9 @@ const OrdersView = () => {
             onPageChange={setPageNum}
             searchValue={search}
             onSearchChange={onSearchChange}
-            searchPlaceholder="Tìm số lệnh, sản phẩm…"
+            searchPlaceholder={t("mer.manufacturing.searchOrderNumberProduct")}
             onAdd={() => setFormOpen(true)}
-            addLabel="Tạo lệnh"
+            addLabel={t("mer.manufacturing.createOrder")}
             toolbar={
               <Input
                 type="select"
@@ -543,16 +540,16 @@ const OrdersView = () => {
                   setPageNum(1);
                 }}
               >
-                <option value="">Mọi trạng thái</option>
+                <option value="">{t("mer.manufacturing.allStatuses")}</option>
                 {Object.entries(ORDER_LABEL).map(([value, label]) => (
                   <option key={value} value={value}>
-                    {label}
+                    {t(label)}
                   </option>
                 ))}
               </Input>
             }
-            emptyTitle="Chưa có lệnh sản xuất"
-            emptyHint="Tạo định mức nguyên liệu trước, rồi tạo lệnh sản xuất đầu tiên."
+            emptyTitle={t("mer.manufacturing.noProductionOrdersYet")}
+            emptyHint={t("mer.manufacturing.createABillOfMaterialsFirstThen")}
             onRowClick={setSelected}
             selectedKey={selected?.id}
           />
@@ -561,10 +558,10 @@ const OrdersView = () => {
 
       <CrudFormModal
         isOpen={formOpen}
-        title="Tạo lệnh sản xuất"
+        title={t("mer.manufacturing.createProductionOrder")}
         fields={fields}
         initialValues={{ bomId: "", warehouseId: "", plannedQuantity: "100" }}
-        submitLabel="Tạo lệnh"
+        submitLabel={t("mer.manufacturing.createOrder")}
         onClose={() => setFormOpen(false)}
         onSubmit={async (values: CrudFormValues) => {
           const created = await createOrder(orgId, {
@@ -572,7 +569,7 @@ const OrdersView = () => {
             warehouseId: str(values.warehouseId),
             plannedQuantity: num(values.plannedQuantity),
           });
-          notifySuccess(`Đã tạo lệnh ${created.number}.`);
+          notifySuccess(t("mer.manufacturing.createdOrder", { v0: created.number }));
           setSelected(created);
           await load();
         }}
@@ -585,49 +582,49 @@ const OrdersView = () => {
           selected
             ? [
                 [
-                  "Trạng thái",
+                  t("mer.manufacturing.status"),
                   <StatusBadge color={ORDER_COLOR[selected.status]}>
-                    {ORDER_LABEL[selected.status]}
+                    {t(ORDER_LABEL[selected.status])}
                   </StatusBadge>,
                 ],
                 [
-                  "Chất lượng",
+                  t("mer.manufacturing.quality"),
                   <StatusBadge color={QC_COLOR[selected.qcStatus]}>
-                    {QC_LABEL[selected.qcStatus]}
+                    {t(QC_LABEL[selected.qcStatus])}
                   </StatusBadge>,
                 ],
-                ["Kho sản xuất", warehouseName(selected.warehouseId)],
-                ["Số lượng kế hoạch", fmtNum(selected.plannedQuantity)],
+                [t("mer.manufacturing.productionWarehouse"), warehouseName(selected.warehouseId)],
+                [t("mer.manufacturing.plannedQuantity"), fmtNum(selected.plannedQuantity)],
                 [
-                  "Đã sản xuất",
+                  t("mer.manufacturing.produced"),
                   selected.producedQuantity !== undefined
                     ? fmtNum(selected.producedQuantity)
                     : "—",
                 ],
                 [
-                  "Hao hụt",
+                  t("mer.manufacturing.loss2"),
                   selected.lossQuantity !== undefined
                     ? fmtNum(selected.lossQuantity)
                     : "—",
                 ],
-                ["Bắt đầu", fmtTime(selected.startedAt)],
-                ["Hoàn thành", fmtTime(selected.completedAt)],
+                [t("mer.manufacturing.started"), fmtTime(selected.startedAt)],
+                [t("mer.manufacturing.completed"), fmtTime(selected.completedAt)],
               ]
             : []
         }
       >
         {selected && (
           <React.Fragment>
-            <h6 className="mt-3">Lịch sử kiểm tra chất lượng</h6>
+            <h6 className="mt-3">{t("mer.manufacturing.qualityInspectionHistory")}</h6>
             {selected.qcChecks.length === 0 && (
-              <p className="text-muted fs-13">Chưa có lần kiểm tra nào.</p>
+              <p className="text-muted fs-13">{t("mer.manufacturing.noInspectionsYet")}</p>
             )}
             {[...selected.qcChecks].reverse().map((check, i) => (
               <div key={i} className="border rounded p-2 mb-2">
                 <StatusBadge
                   color={check.result === "pass" ? "success" : "danger"}
                 >
-                  {check.result === "pass" ? "Đạt" : "Không đạt"}
+                  {check.result === "pass" ? t("mer.manufacturing.pass") : t("mer.manufacturing.fail")}
                 </StatusBadge>{" "}
                 <span className="text-muted fs-12">
                   {fmtTime(check.checkedAt)}
@@ -638,7 +635,7 @@ const OrdersView = () => {
                     <li key={j}>
                       {c.name}:{" "}
                       <strong>
-                        {c.result === "pass" ? "Đạt" : "Không đạt"}
+                        {c.result === "pass" ? t("mer.manufacturing.pass") : t("mer.manufacturing.fail")}
                       </strong>
                       {c.notes && ` — ${c.notes}`}
                     </li>
@@ -648,9 +645,7 @@ const OrdersView = () => {
             ))}
             {selected.qcStatus === "quality-hold" && (
               <Alert color="danger" className="py-2">
-                Lệnh đang bị giữ chất lượng, sản phẩm chưa được nhập kho bán.
-                Chọn hướng xử lý bên dưới.
-              </Alert>
+                {t("mer.manufacturing.theOrderIsOnQualityHoldProducts")}{" "}</Alert>
             )}
             <div className="d-flex flex-wrap gap-2 mt-3">
               {selected.status === "planned" && (
@@ -660,12 +655,11 @@ const OrdersView = () => {
                   onClick={() =>
                     void act(
                       () => startOrder(orgId, selected.id),
-                      "Đã bắt đầu sản xuất."
+                      t("mer.manufacturing.productionStarted")
                     )
                   }
                 >
-                  Bắt đầu sản xuất
-                </Button>
+                  {t("mer.manufacturing.startProduction")}{" "}</Button>
               )}
               {selected.status === "in-progress" && (
                 <Button
@@ -673,8 +667,7 @@ const OrdersView = () => {
                   disabled={busy}
                   onClick={() => setQcOpen(true)}
                 >
-                  Ghi nhận kiểm tra chất lượng
-                </Button>
+                  {t("mer.manufacturing.recordQualityInspection")}{" "}</Button>
               )}
               {selected.status === "in-progress" &&
                 selected.qcStatus === "passed" && (
@@ -683,15 +676,14 @@ const OrdersView = () => {
                     disabled={busy}
                     onClick={() => setCompleteOpen(true)}
                   >
-                    Hoàn thành lệnh
-                  </Button>
+                    {t("mer.manufacturing.completeOrder")}{" "}</Button>
                 )}
               {selected.qcStatus === "quality-hold" &&
                 (
                   [
-                    ["accept", "Chấp nhận"],
-                    ["rework", "Làm lại"],
-                    ["scrap", "Huỷ bỏ sản phẩm"],
+                    ["accept", t("mer.manufacturing.accept")],
+                    ["rework", t("mer.manufacturing.rework")],
+                    ["scrap", t("mer.manufacturing.scrapProducts")],
                   ] as [HoldDisposition, string][]
                 ).map(([value, label]) => (
                   <Button
@@ -702,7 +694,7 @@ const OrdersView = () => {
                     onClick={() =>
                       void act(
                         () => resolveHold(orgId, selected.id, value),
-                        `Đã xử lý giữ chất lượng: ${label}.`
+                        t("mer.manufacturing.qualityHoldHandled", { v0: label })
                       )
                     }
                   >
@@ -718,12 +710,11 @@ const OrdersView = () => {
                     onClick={() =>
                       void act(
                         () => cancelOrder(orgId, selected.id),
-                        "Đã huỷ lệnh sản xuất."
+                        t("mer.manufacturing.productionOrderCancelled")
                       )
                     }
                   >
-                    Huỷ lệnh
-                  </Button>
+                    {t("mer.manufacturing.cancelOrder")}{" "}</Button>
                 )}
             </div>
           </React.Fragment>
@@ -732,35 +723,35 @@ const OrdersView = () => {
 
       <CrudFormModal
         isOpen={qcOpen && !!selected}
-        title="Ghi nhận kiểm tra chất lượng"
+        title={t("mer.manufacturing.recordQualityInspection")}
         fields={[
           {
             name: "criteria",
-            label: "Tiêu chí kiểm tra",
+            label: t("mer.manufacturing.inspectionCriteria"),
             type: "textarea",
             required: true,
-            placeholder: "Ngoại quan:đạt",
+            placeholder: t("mer.manufacturing.appearancePass"),
             helpText:
-              "Mỗi dòng một tiêu chí theo dạng Tên:đạt hoặc Tên:không đạt.",
+              t("mer.manufacturing.oneCriterionPerLineAsNamePass"),
             validate: v =>
               v
                 .split("\n")
                 .filter(l => l.trim())
-                .every(l => /^.+:(đạt|không đạt)$/i.test(l.trim()))
+                .every(l => /^.+:(đạt|không đạt|pass|fail)$/i.test(l.trim()))
                 ? null
-                : "Mỗi dòng cần dạng Tên:đạt hoặc Tên:không đạt.",
+                : t("mer.manufacturing.eachLineMustBeNamePassOr"),
           },
           {
             name: "checkedBy",
-            label: "Người kiểm tra",
-            placeholder: "Tên nhân viên kiểm tra",
+            label: t("mer.manufacturing.inspector"),
+            placeholder: t("mer.manufacturing.inspectorName"),
           },
         ]}
         initialValues={{
-          criteria: "Ngoại quan:đạt\nTrọng lượng:đạt",
+          criteria: t("mer.manufacturing.appearancePassNweightPass"),
           checkedBy: "",
         }}
-        submitLabel="Ghi nhận"
+        submitLabel={t("mer.manufacturing.record")}
         onClose={() => setQcOpen(false)}
         onSubmit={async values => {
           if (!selected) return;
@@ -773,7 +764,7 @@ const OrdersView = () => {
                 const [name, result] = l.split(":");
                 return {
                   name: (name ?? "").trim(),
-                  result: /không/i.test(result ?? "")
+                  result: /(không|fail)/i.test(result ?? "")
                     ? ("fail" as const)
                     : ("pass" as const),
                 };
@@ -781,30 +772,30 @@ const OrdersView = () => {
             checkedBy: str(values.checkedBy) || undefined,
           });
           setSelected(await getOrder(orgId, selected.id));
-          notifySuccess("Đã ghi nhận kết quả kiểm tra chất lượng.");
+          notifySuccess(t("mer.manufacturing.qualityInspectionResultRecorded"));
           await load();
         }}
       />
       <CrudFormModal
         isOpen={completeOpen && !!selected}
-        title="Hoàn thành lệnh sản xuất"
+        title={t("mer.manufacturing.completeProductionOrder")}
         fields={[
           {
             name: "producedQuantity",
-            label: "Số lượng thực tế sản xuất",
+            label: t("mer.manufacturing.actualProducedQuantity"),
             type: "number",
             required: true,
             min: 0,
             step: "1",
             helpText: selected
-              ? `Kế hoạch: ${fmtNum(selected.plannedQuantity)}`
+              ? t("mer.manufacturing.planned2", { v0: fmtNum(selected.plannedQuantity) })
               : undefined,
           },
         ]}
         initialValues={{
           producedQuantity: selected ? String(selected.plannedQuantity) : "",
         }}
-        submitLabel="Hoàn thành"
+        submitLabel={t("mer.manufacturing.completed")}
         onClose={() => setCompleteOpen(false)}
         onSubmit={async values => {
           if (!selected) return;
@@ -814,7 +805,7 @@ const OrdersView = () => {
             num(values.producedQuantity)
           );
           setSelected(updated);
-          notifySuccess("Đã hoàn thành lệnh, thành phẩm đã nhập kho.");
+          notifySuccess(t("mer.manufacturing.orderCompletedFinishedGoodsStocked"));
           await load();
         }}
       />
@@ -823,6 +814,7 @@ const OrdersView = () => {
 };
 
 const BomsView = () => {
+  const { t } = useTranslation();
   const orgId = useOrgId(manufacturingOrgId);
   const [boms, setBoms] = useState<Bom[]>([]);
   const [total, setTotal] = useState(0);
@@ -841,7 +833,7 @@ const BomsView = () => {
       setTotal(page.total);
       setError(null);
     } catch (e) {
-      setError(errText(e, "Không tải được định mức nguyên liệu."));
+      setError(errText(e, t("mer.manufacturing.couldNotLoadBillsOfMaterials")));
     } finally {
       setLoading(false);
     }
@@ -851,7 +843,7 @@ const BomsView = () => {
   }, [load]);
 
   const filtered = boms.filter(b =>
-    matches(q, b.productSku, b.lines.map(l => l.sku).join(" "))
+    matchesSearch(q, b.productSku, b.lines.map(l => l.sku).join(" "))
   );
 
   return (
@@ -860,25 +852,25 @@ const BomsView = () => {
       <KpiRow
         items={[
           {
-            label: "Tổng định mức",
+            label: t("mer.manufacturing.totalBillsOfMaterials"),
             value: fmtNum(total),
             icon: "ri-list-settings-line",
             color: "primary",
           },
           {
-            label: "Đang dùng",
+            label: t("mer.manufacturing.inUse"),
             value: fmtNum(boms.filter(b => b.active).length),
             icon: "ri-check-line",
             color: "success",
           },
           {
-            label: "Dòng nguyên liệu",
+            label: t("mer.manufacturing.ingredientLines"),
             value: fmtNum(boms.reduce((s, b) => s + b.lines.length, 0)),
             icon: "ri-stack-line",
             color: "info",
           },
           {
-            label: "Cập nhật gần nhất",
+            label: t("mer.manufacturing.lastUpdated"),
             value: boms[0] ? fmtTime(boms[0].updatedAt) : "—",
             icon: "ri-time-line",
             color: "warning",
@@ -886,31 +878,31 @@ const BomsView = () => {
         ]}
       />
       <CrudDataTable<Bom>
-        title="Định mức nguyên liệu"
+        title={t("mer.manufacturing.billOfMaterials")}
         columns={[
           {
             key: "sku",
-            header: "Sản phẩm",
+            header: t("mer.manufacturing.items"),
             render: b => <span className="fw-medium">{b.productSku}</span>,
           },
           {
             key: "lines",
-            header: "Nguyên liệu cho 1 thành phẩm",
+            header: t("mer.manufacturing.ingredientsPerFinishedUnit"),
             render: b =>
               b.lines.map(l => `${l.sku} ×${fmtNum(l.quantity)}`).join(", "),
           },
           {
             key: "active",
-            header: "Trạng thái",
+            header: t("mer.manufacturing.status"),
             render: b => (
               <StatusBadge color={b.active ? "success" : "secondary"}>
-                {b.active ? "Đang dùng" : "Ngừng dùng"}
+                {b.active ? t("mer.manufacturing.inUse") : t("mer.manufacturing.outOfUse")}
               </StatusBadge>
             ),
           },
           {
             key: "updated",
-            header: "Cập nhật",
+            header: t("mer.manufacturing.updated"),
             render: b => fmtTime(b.updatedAt),
           },
           {
@@ -920,12 +912,12 @@ const BomsView = () => {
               <CrudRowActions
                 actions={[
                   {
-                    label: "Xem chi tiết",
+                    label: t("mer.manufacturing.viewDetails"),
                     icon: "ri-eye-line",
                     onClick: () => setSelected(b),
                   },
                   {
-                    label: "Sửa định mức",
+                    label: t("mer.manufacturing.editBillOfMaterials"),
                     icon: "ri-pencil-line",
                     onClick: () => {
                       setEditing(b);
@@ -946,37 +938,37 @@ const BomsView = () => {
         onPageChange={setPageNum}
         searchValue={search}
         onSearchChange={onSearchChange}
-        searchPlaceholder="Tìm sản phẩm, nguyên liệu…"
+        searchPlaceholder={t("mer.manufacturing.searchProductIngredient")}
         onAdd={() => {
           setEditing(null);
           setFormOpen(true);
         }}
-        addLabel="Thêm định mức"
-        emptyTitle="Chưa có định mức nguyên liệu"
-        emptyHint="Thêm định mức để tạo được lệnh sản xuất."
+        addLabel={t("mer.manufacturing.addBillOfMaterials")}
+        emptyTitle={t("mer.manufacturing.noBillsOfMaterialsYet")}
+        emptyHint={t("mer.manufacturing.addABillOfMaterialsToCreate")}
         onRowClick={setSelected}
       />
       <CrudFormModal
         isOpen={formOpen}
         title={
           editing
-            ? `Sửa định mức ${editing.productSku}`
-            : "Thêm định mức nguyên liệu"
+            ? t("mer.manufacturing.editBillOfMaterials2", { v0: editing.productSku })
+            : t("mer.manufacturing.addBillOfMaterials2")
         }
         fields={[
           {
             name: "productSku",
-            label: "Mã sản phẩm",
+            label: t("mer.manufacturing.sku"),
             required: true,
             placeholder: "CHA-CA-500G",
             disabled: !!editing,
             pattern: CODE_RE,
-            patternMessage: "Mã sản phẩm chỉ gồm chữ, số và dấu - _ . /",
+            patternMessage: t("mer.manufacturing.productCodeMayOnlyContainLettersDigits"),
             helpText: editing
               ? undefined
-              : "Mỗi sản phẩm có một định mức đang hiệu lực.",
+              : t("mer.manufacturing.eachProductHasOneActiveBillOf"),
           },
-          linesField,
+          linesField(t),
         ]}
         initialValues={{
           productSku: editing?.productSku ?? "",
@@ -984,26 +976,26 @@ const BomsView = () => {
             ? editing.lines.map(l => `${l.sku}:${l.quantity}`).join("\n")
             : "",
         }}
-        submitLabel="Lưu định mức"
+        submitLabel={t("mer.manufacturing.saveBillOfMaterials")}
         onClose={() => setFormOpen(false)}
         onSubmit={async values => {
           const lines = parseLines(str(values.lines));
-          if (!lines) throw new Error("Dòng nguyên liệu chưa đúng định dạng.");
+          if (!lines) throw new Error(t("mer.manufacturing.ingredientLinesAreNotInTheCorrect"));
           await upsertBom(orgId, str(values.productSku).toUpperCase(), lines);
-          notifySuccess("Đã lưu định mức nguyên liệu.");
+          notifySuccess(t("mer.manufacturing.billOfMaterialsSaved"));
           await load();
         }}
       />
       <DetailModal
-        title={selected ? `Định mức ${selected.productSku}` : null}
+        title={selected ? t("mer.manufacturing.billOfMaterials2", { v0: selected.productSku }) : null}
         onClose={() => setSelected(null)}
         rows={
           selected
             ? [
-                ["Sản phẩm", selected.productSku],
-                ["Trạng thái", selected.active ? "Đang dùng" : "Ngừng dùng"],
-                ["Cập nhật", fmtTime(selected.updatedAt)],
-                ["Số dòng nguyên liệu", fmtNum(selected.lines.length)],
+                [t("mer.manufacturing.items"), selected.productSku],
+                [t("mer.manufacturing.status"), selected.active ? t("mer.manufacturing.inUse") : t("mer.manufacturing.outOfUse")],
+                [t("mer.manufacturing.updated"), fmtTime(selected.updatedAt)],
+                [t("mer.manufacturing.ingredientLines2"), fmtNum(selected.lines.length)],
               ]
             : []
         }
@@ -1012,8 +1004,7 @@ const BomsView = () => {
           <ul className="mt-2">
             {selected.lines.map(l => (
               <li key={l.sku}>
-                {l.sku} ×{fmtNum(l.quantity)} cho 1 thành phẩm
-              </li>
+                {l.sku} ×{fmtNum(l.quantity)} {" "}{t("mer.manufacturing.perFinishedUnit")}{" "}</li>
             ))}
           </ul>
         )}
@@ -1023,17 +1014,18 @@ const BomsView = () => {
 };
 
 const ManufacturingSection = ({ section }: { section: string }) => {
+  const { t } = useTranslation();
   const titles: Record<string, string> = {
-    orders: "Lệnh sản xuất & chất lượng",
-    boms: "Định mức nguyên liệu",
+    orders: t("mer.manufacturing.productionOrdersQuality"),
+    boms: t("mer.manufacturing.billOfMaterials"),
   };
   return (
     <div className="page-content">
       <div className="container-fluid">
         <CrudToastContainer />
         <BreadCrumb
-          title={titles[section] ?? "Sản xuất & chất lượng"}
-          pageTitle="Sản xuất & chất lượng"
+          title={titles[section] ?? t("mer.manufacturing.manufacturingQuality")}
+          pageTitle={t("mer.manufacturing.manufacturingQuality")}
         />
         {section === "orders" && <OrdersView />}
         {section === "boms" && <BomsView />}

@@ -1,5 +1,8 @@
 "use client";
 
+import { useTranslation } from "react-i18next";
+import type { TFunction } from "i18next";
+import { matchesSearch, normalizeSearchText } from "@/lib/mer/text";
 import React, { useCallback, useEffect, useMemo, useState } from "react";
 import ReactApexChart from "react-apexcharts";
 import {
@@ -62,9 +65,9 @@ import {
   type Recipe,
 } from "@/lib/mer/fnb";
 
-// Nhà hàng & bếp — giao diện Velzon: KPI + biểu đồ từ đơn/phiếu bếp
-// thật, bảng dùng chung (tự tìm kiếm, mới → cũ), popup mở đơn/thêm
-// bàn/khu vực/định lượng, chi tiết phiếu bếp kèm thao tác chế biến.
+// Restaurant & kitchen — Velzon UI: KPIs + charts from real
+// orders/kitchen tickets, shared table, popups for orders,
+// tables/areas/recipes, ticket detail with cooking actions.
 const PAGE_SIZE = 10;
 const CODE_RE = /^[A-Za-z0-9][A-Za-z0-9._/-]*$/;
 const newest = <T extends { createdAt?: number; updatedAt?: number }>(
@@ -73,13 +76,6 @@ const newest = <T extends { createdAt?: number; updatedAt?: number }>(
   [...rows].sort(
     (a, b) =>
       (b.createdAt ?? b.updatedAt ?? 0) - (a.createdAt ?? a.updatedAt ?? 0)
-  );
-const matches = (q: string, ...values: (string | number | undefined)[]) =>
-  !q ||
-  values.some(v =>
-    String(v ?? "")
-      .toLowerCase()
-      .includes(q)
   );
 const str = (v: string | boolean | undefined) => String(v ?? "").trim();
 const num = (v: string | boolean | undefined) => Number(str(v) || 0);
@@ -135,6 +131,7 @@ function StatusChart({
   title: string;
   data: { label: string; value: number }[];
 }) {
+  const { t } = useTranslation();
   const options: any = useMemo(
     () => ({
       chart: { type: "bar", height: 250, toolbar: { show: false } },
@@ -166,13 +163,12 @@ function StatusChart({
         <h5 className="card-title mb-3">{title}</h5>
         {empty ? (
           <p className="text-muted text-center py-5 mb-0">
-            Chưa có dữ liệu để vẽ biểu đồ.
-          </p>
+            {t("mer.fnb.noDataToChartYet")}{" "}</p>
         ) : (
           <div dir="ltr">
             <ReactApexChart
               options={options}
-              series={[{ name: "Số lượng", data: data.map(d => d.value) }]}
+              series={[{ name: t("mer.fnb.quantity"), data: data.map(d => d.value) }]}
               type="bar"
               height={250}
               className="apex-charts"
@@ -225,17 +221,17 @@ function useSearchPage() {
     pageNum,
     setPageNum,
     onSearchChange,
-    q: search.trim().toLowerCase(),
+    q: normalizeSearchText(search),
   };
 }
 const pageSlice = <T,>(rows: T[], pageNum: number) =>
   rows.slice((pageNum - 1) * PAGE_SIZE, pageNum * PAGE_SIZE);
 
 const TICKET_LABEL: Record<KitchenTicket["status"], string> = {
-  queued: "Chờ chế biến",
-  cooking: "Đang nấu",
-  served: "Đã phục vụ",
-  cancelled: "Đã huỷ",
+  queued: "mer.fnb.awaitingPreparation",
+  cooking: "mer.fnb.cooking",
+  served: "mer.fnb.served",
+  cancelled: "mer.fnb.cancelled",
 };
 const TICKET_COLOR: Record<KitchenTicket["status"], CrudBadgeColor> = {
   queued: "secondary",
@@ -244,20 +240,20 @@ const TICKET_COLOR: Record<KitchenTicket["status"], CrudBadgeColor> = {
   cancelled: "dark",
 };
 const TABLE_LABEL: Record<DiningTable["status"], string> = {
-  free: "Bàn trống",
-  occupied: "Đang có khách",
-  reserved: "Đã đặt trước",
+  free: "mer.fnb.freeTable",
+  occupied: "mer.fnb.occupied",
+  reserved: "mer.fnb.reserved",
 };
 const TABLE_COLOR: Record<DiningTable["status"], CrudBadgeColor> = {
   free: "success",
   occupied: "warning",
   reserved: "info",
 };
-const PAYMENT_OPTIONS = [
-  { value: "cash", label: "Tiền mặt" },
-  { value: "card", label: "Thẻ" },
-  { value: "qr", label: "Chuyển khoản QR" },
-  { value: "wallet", label: "Ví điện tử" },
+const paymentOptions = (t: TFunction) => [
+  { value: "cash", label: t("mer.fnb.cash") },
+  { value: "card", label: t("mer.fnb.card") },
+  { value: "qr", label: t("mer.fnb.qrTransfer") },
+  { value: "wallet", label: t("mer.fnb.eWallet") },
 ];
 
 function parseDishLines(text: string) {
@@ -303,6 +299,7 @@ function parseIngredients(text: string) {
 }
 
 const OrdersView = () => {
+  const { t } = useTranslation();
   const orgId = useOrgId(fnbOrgId);
   const [orders, setOrders] = useState<FnbOrder[]>([]);
   const [total, setTotal] = useState(0);
@@ -329,7 +326,7 @@ const OrdersView = () => {
       setTables(tablePage.items);
       setError(null);
     } catch (e) {
-      setError(errText(e, "Không tải được đơn tại bàn."));
+      setError(errText(e, t("mer.fnb.couldNotLoadTableOrders")));
     } finally {
       setLoading(false);
     }
@@ -348,15 +345,15 @@ const OrdersView = () => {
   }, [load, orgId]);
 
   const tableCode = (id: string) =>
-    tables.find(t => t.id === id)?.code ?? "Bàn";
+    tables.find(t => t.id === id)?.code ?? t("mer.fnb.table");
   const filtered = orders.filter(
     o =>
       (!status || o.status === status) &&
-      matches(
+      matchesSearch(
         q,
         tableCode(o.tableId),
         o.total,
-        o.status === "open" ? "đang mở" : "đã đóng"
+        o.status === "open" ? t("mer.fnb.open") : t("mer.fnb.closed")
       )
   );
   const revenue = orders.reduce((s, o) => s + o.total, 0);
@@ -375,45 +372,45 @@ const OrdersView = () => {
     options: [
       {
         value: "",
-        label: required ? `— Chọn ${label.toLowerCase()} —` : "— Không chọn —",
+        label: required ? t("mer.fnb.select", { v0: label.toLowerCase() }) : t("mer.fnb.none"),
       },
       ...options,
     ],
     helpText:
       options.length === 0
-        ? `Chưa có ${label.toLowerCase()} để chọn.`
+        ? t("mer.fnb.noAvailableToSelect", { v0: label.toLowerCase() })
         : undefined,
     validate: v =>
-      !required || v ? null : `Vui lòng chọn ${label.toLowerCase()}.`,
+      !required || v ? null : t("mer.fnb.pleaseSelect", { v0: label.toLowerCase() }),
   });
 
   const fields: CrudField[] = [
     {
       name: "tableId",
-      label: "Bàn trống",
+      label: t("mer.fnb.freeTable"),
       type: "select",
       required: true,
       col: 6,
       options: [
-        { value: "", label: "— Chọn bàn trống —" },
+        { value: "", label: t("mer.fnb.selectAFreeTable") },
         ...tables
           .filter(t => t.status === "free")
-          .map(t => ({ value: t.id, label: `${t.code} (${t.seats} chỗ)` })),
+          .map(tRow => ({ value: tRow.id, label: t("mer.fnb.seats", { v0: tRow.code, v1: tRow.seats }) })),
       ],
-      validate: v => (v ? null : "Vui lòng chọn bàn trống."),
+      validate: v => (v ? null : t("mer.fnb.pleaseSelectAFreeTable")),
     },
     selectOrText(
       "shiftId",
-      "Ca bán hàng đang mở",
+      t("mer.fnb.openSalesShift"),
       shifts.map(s => ({
         value: s.id,
-        label: `Ca mở lúc ${fmtTime(s.openedAt)}`,
+        label: t("mer.fnb.shiftOpenedAt", { v0: fmtTime(s.openedAt) }),
       })),
       true
     ),
     selectOrText(
       "warehouseId",
-      "Kho xuất nguyên liệu",
+      t("mer.fnb.ingredientDispatchWarehouse"),
       warehouses
         .filter(w => w.active)
         .map(w => ({ value: w.id, label: `${w.code} · ${w.name}` })),
@@ -421,7 +418,7 @@ const OrdersView = () => {
     ),
     selectOrText(
       "customerId",
-      "Khách hàng",
+      t("mer.fnb.customer"),
       customers.map(c => ({
         value: c.id,
         label: c.phone ? `${c.name} · ${c.phone}` : c.name,
@@ -430,21 +427,21 @@ const OrdersView = () => {
     ),
     {
       name: "paymentMethod",
-      label: "Phương thức thanh toán",
+      label: t("mer.fnb.paymentMethod"),
       type: "select",
       required: true,
       col: 6,
-      options: PAYMENT_OPTIONS,
+      options: paymentOptions(t),
     },
     {
       name: "lines",
-      label: "Món ăn",
+      label: t("mer.fnb.dishes"),
       type: "textarea",
       required: true,
       placeholder: "PHO-BO:2:85000",
-      helpText: "Mỗi dòng một món theo dạng Mã món:số lượng:đơn giá.",
+      helpText: t("mer.fnb.oneDishPerLineAsDishCode"),
       validate: v =>
-        parseDishLines(v) ? null : "Mỗi dòng cần dạng Mã món:số lượng:đơn giá.",
+        parseDishLines(v) ? null : t("mer.fnb.eachLineMustBeDishCodeQuantity"),
     },
   ];
 
@@ -454,25 +451,25 @@ const OrdersView = () => {
       <KpiRow
         items={[
           {
-            label: "Tổng đơn tại bàn",
+            label: t("mer.fnb.totalTableOrders"),
             value: fmtNum(total),
             icon: "ri-restaurant-2-line",
             color: "primary",
           },
           {
-            label: "Đơn đang mở",
+            label: t("mer.fnb.openOrders"),
             value: fmtNum(orders.filter(o => o.status === "open").length),
             icon: "ri-bill-line",
             color: "warning",
           },
           {
-            label: "Bàn đang có khách",
+            label: t("mer.fnb.occupiedTables"),
             value: `${fmtNum(tables.filter(t => t.status === "occupied").length)} / ${fmtNum(tables.length)}`,
             icon: "ri-armchair-line",
             color: "info",
           },
           {
-            label: "Doanh thu tại bàn",
+            label: t("mer.fnb.tableRevenue"),
             value: fmtVnd(revenue),
             icon: "ri-money-dollar-circle-line",
             color: "success",
@@ -482,14 +479,14 @@ const OrdersView = () => {
       <Row>
         <Col xl={4}>
           <StatusChart
-            title="Đơn theo trạng thái"
+            title={t("mer.fnb.ordersByStatus")}
             data={[
               {
-                label: "Đang mở",
+                label: t("mer.fnb.open2"),
                 value: orders.filter(o => o.status === "open").length,
               },
               {
-                label: "Đã đóng",
+                label: t("mer.fnb.closed2"),
                 value: orders.filter(o => o.status === "closed").length,
               },
             ]}
@@ -497,11 +494,11 @@ const OrdersView = () => {
         </Col>
         <Col xl={8}>
           <CrudDataTable<FnbOrder>
-            title="Đơn tại bàn"
+            title={t("mer.fnb.tableOrders")}
             columns={[
               {
                 key: "table",
-                header: "Bàn",
+                header: t("mer.fnb.table"),
                 render: o => (
                   <div>
                     <div className="fw-medium">{tableCode(o.tableId)}</div>
@@ -513,28 +510,28 @@ const OrdersView = () => {
               },
               {
                 key: "total",
-                header: "Tổng tiền",
+                header: t("mer.fnb.total"),
                 render: o => fmtVnd(o.total),
               },
               {
                 key: "tickets",
-                header: "Phiếu bếp",
-                render: o => `${fmtNum(o.ticketIds.length)} phiếu`,
+                header: t("mer.fnb.kitchenTicketing"),
+                render: o => t("mer.fnb.tickets", { v0: fmtNum(o.ticketIds.length) }),
               },
               {
                 key: "status",
-                header: "Trạng thái",
+                header: t("mer.fnb.status"),
                 render: o => (
                   <StatusBadge
                     color={o.status === "open" ? "warning" : "secondary"}
                   >
-                    {o.status === "open" ? "Đang mở" : "Đã đóng"}
+                    {o.status === "open" ? t("mer.fnb.open2") : t("mer.fnb.closed2")}
                   </StatusBadge>
                 ),
               },
               {
                 key: "closed",
-                header: "Đóng lúc",
+                header: t("mer.fnb.closedAt"),
                 render: o => fmtTime(o.closedAt),
               },
               {
@@ -544,7 +541,7 @@ const OrdersView = () => {
                   <CrudRowActions
                     actions={[
                       {
-                        label: "Xem chi tiết",
+                        label: t("mer.fnb.viewDetails"),
                         icon: "ri-eye-line",
                         onClick: () => setSelected(o),
                       },
@@ -562,9 +559,9 @@ const OrdersView = () => {
             onPageChange={setPageNum}
             searchValue={search}
             onSearchChange={onSearchChange}
-            searchPlaceholder="Tìm theo bàn, số tiền…"
+            searchPlaceholder={t("mer.fnb.searchByTableAmount")}
             onAdd={() => setFormOpen(true)}
-            addLabel="Mở đơn mới"
+            addLabel={t("mer.fnb.openNewOrder")}
             toolbar={
               <Input
                 type="select"
@@ -576,20 +573,20 @@ const OrdersView = () => {
                   setPageNum(1);
                 }}
               >
-                <option value="">Mọi trạng thái</option>
-                <option value="open">Đang mở</option>
-                <option value="closed">Đã đóng</option>
+                <option value="">{t("mer.fnb.allStatuses")}</option>
+                <option value="open">{t("mer.fnb.open2")}</option>
+                <option value="closed">{t("mer.fnb.closed2")}</option>
               </Input>
             }
-            emptyTitle="Chưa có đơn tại bàn"
-            emptyHint="Mở đơn đầu tiên cho một bàn trống."
+            emptyTitle={t("mer.fnb.noTableOrdersYet")}
+            emptyHint={t("mer.fnb.openTheFirstOrderForAFree")}
             onRowClick={setSelected}
           />
         </Col>
       </Row>
       <CrudFormModal
         isOpen={formOpen}
-        title="Mở đơn tại bàn"
+        title={t("mer.fnb.openTableOrder")}
         size="lg"
         fields={fields}
         initialValues={{
@@ -600,11 +597,11 @@ const OrdersView = () => {
           paymentMethod: "cash",
           lines: "",
         }}
-        submitLabel="Mở đơn"
+        submitLabel={t("mer.fnb.openOrder")}
         onClose={() => setFormOpen(false)}
         onSubmit={async values => {
           const lines = parseDishLines(str(values.lines));
-          if (!lines) throw new Error("Danh sách món chưa đúng định dạng.");
+          if (!lines) throw new Error(t("mer.fnb.dishListIsNotInTheCorrect"));
           await openOrder(orgId, {
             tableId: str(values.tableId),
             shiftId: str(values.shiftId),
@@ -613,25 +610,25 @@ const OrdersView = () => {
             lines,
             paymentMethod: str(values.paymentMethod),
           });
-          notifySuccess("Đã mở đơn, phiếu bếp đã được tạo cho nhà bếp.");
+          notifySuccess(t("mer.fnb.orderOpenedKitchenTicketsCreatedForThe"));
           await load();
         }}
       />
       <DetailModal
-        title={selected ? `Đơn tại bàn ${tableCode(selected.tableId)}` : null}
+        title={selected ? t("mer.fnb.tableOrder", { v0: tableCode(selected.tableId) }) : null}
         onClose={() => setSelected(null)}
         rows={
           selected
             ? [
-                ["Bàn", tableCode(selected.tableId)],
+                [t("mer.fnb.table"), tableCode(selected.tableId)],
                 [
-                  "Trạng thái",
-                  selected.status === "open" ? "Đang mở" : "Đã đóng",
+                  t("mer.fnb.status"),
+                  selected.status === "open" ? t("mer.fnb.open2") : t("mer.fnb.closed2"),
                 ],
-                ["Tổng tiền", fmtVnd(selected.total)],
-                ["Phiếu bếp", `${fmtNum(selected.ticketIds.length)} phiếu`],
-                ["Mở lúc", fmtTime(selected.createdAt)],
-                ["Đóng lúc", fmtTime(selected.closedAt)],
+                [t("mer.fnb.total"), fmtVnd(selected.total)],
+                [t("mer.fnb.kitchenTicketing"), t("mer.fnb.tickets", { v0: fmtNum(selected.ticketIds.length) })],
+                [t("mer.fnb.openedAt"), fmtTime(selected.createdAt)],
+                [t("mer.fnb.closedAt"), fmtTime(selected.closedAt)],
               ]
             : []
         }
@@ -641,6 +638,7 @@ const OrdersView = () => {
 };
 
 const TicketsView = () => {
+  const { t } = useTranslation();
   const orgId = useOrgId(fnbOrgId);
   const [tickets, setTickets] = useState<KitchenTicket[]>([]);
   const [total, setTotal] = useState(0);
@@ -664,7 +662,7 @@ const TicketsView = () => {
       setTables(tablePage.items);
       setError(null);
     } catch (e) {
-      setError(errText(e, "Không tải được phiếu bếp."));
+      setError(errText(e, t("mer.fnb.couldNotLoadKitchenTickets")));
     } finally {
       setLoading(false);
     }
@@ -680,22 +678,22 @@ const TicketsView = () => {
       notifySuccess(message);
       await load();
     } catch (e) {
-      notifyError(e, "Không thực hiện được thao tác, vui lòng thử lại.");
+      notifyError(e, t("mer.fnb.couldNotPerformTheActionPleaseTry"));
     } finally {
       setBusy(false);
     }
   };
   const tableCode = (id: string) =>
-    tables.find(t => t.id === id)?.code ?? "Bàn";
+    tables.find(t => t.id === id)?.code ?? t("mer.fnb.table");
   const filtered = tickets.filter(
-    t =>
-      (!status || t.status === status) &&
-      matches(
+    tRow =>
+      (!status || tRow.status === status) &&
+      matchesSearch(
         q,
-        t.number,
-        tableCode(t.tableId),
-        t.lines.map(l => l.dishSku).join(" "),
-        TICKET_LABEL[t.status]
+        tRow.number,
+        tableCode(tRow.tableId),
+        tRow.lines.map(l => l.dishSku).join(" "),
+        t(TICKET_LABEL[tRow.status])
       )
   );
   const waitingMinutes = tickets
@@ -708,27 +706,27 @@ const TicketsView = () => {
       <KpiRow
         items={[
           {
-            label: "Tổng phiếu bếp",
+            label: t("mer.fnb.totalKitchenTickets"),
             value: fmtNum(total),
             icon: "ri-file-list-3-line",
             color: "primary",
           },
           {
-            label: "Chờ chế biến",
+            label: t("mer.fnb.awaitingPreparation"),
             value: fmtNum(tickets.filter(t => t.status === "queued").length),
             icon: "ri-time-line",
             color: "secondary",
           },
           {
-            label: "Đang nấu",
+            label: t("mer.fnb.cooking"),
             value: fmtNum(tickets.filter(t => t.status === "cooking").length),
             icon: "ri-fire-line",
             color: "warning",
           },
           {
-            label: "Chờ lâu nhất",
+            label: t("mer.fnb.longestWait"),
             value: waitingMinutes.length
-              ? `${fmtNum(Math.max(...waitingMinutes))} phút`
+              ? t("mer.fnb.minutes", { v0: fmtNum(Math.max(...waitingMinutes)) })
               : "—",
             icon: "ri-alarm-warning-line",
             color: "danger",
@@ -738,10 +736,10 @@ const TicketsView = () => {
       <Row>
         <Col xl={4}>
           <StatusChart
-            title="Phiếu bếp theo trạng thái"
+            title={t("mer.fnb.kitchenTicketsByStatus")}
             data={(Object.keys(TICKET_LABEL) as KitchenTicket["status"][]).map(
               s => ({
-                label: TICKET_LABEL[s],
+                label: t(TICKET_LABEL[s]),
                 value: tickets.filter(t => t.status === s).length,
               })
             )}
@@ -749,11 +747,11 @@ const TicketsView = () => {
         </Col>
         <Col xl={8}>
           <CrudDataTable<KitchenTicket>
-            title="Phiếu bếp"
+            title={t("mer.fnb.kitchenTicketing")}
             columns={[
               {
                 key: "number",
-                header: "Số phiếu",
+                header: t("mer.fnb.ticketNo"),
                 render: t => (
                   <div>
                     <div className="fw-medium">{t.number}</div>
@@ -765,12 +763,12 @@ const TicketsView = () => {
               },
               {
                 key: "table",
-                header: "Bàn",
+                header: t("mer.fnb.table"),
                 render: t => tableCode(t.tableId),
               },
               {
                 key: "lines",
-                header: "Món",
+                header: t("mer.fnb.dish"),
                 render: t =>
                   t.lines
                     .map(l => `${l.dishSku} ×${fmtNum(l.quantity)}`)
@@ -778,54 +776,54 @@ const TicketsView = () => {
               },
               {
                 key: "status",
-                header: "Trạng thái",
-                render: t => (
-                  <StatusBadge color={TICKET_COLOR[t.status]}>
-                    {TICKET_LABEL[t.status]}
+                header: t("mer.fnb.status"),
+                render: tRow => (
+                  <StatusBadge color={TICKET_COLOR[tRow.status]}>
+                    {t(TICKET_LABEL[tRow.status])}
                   </StatusBadge>
                 ),
               },
               {
                 key: "actions",
                 header: "",
-                render: t => (
+                render: tRow => (
                   <CrudRowActions
                     actions={[
                       {
-                        label: "Xem chi tiết",
+                        label: t("mer.fnb.viewDetails"),
                         icon: "ri-eye-line",
-                        onClick: () => setSelected(t),
+                        onClick: () => setSelected(tRow),
                       },
                       {
-                        label: "Bắt đầu nấu",
+                        label: t("mer.fnb.startCooking"),
                         icon: "ri-fire-line",
-                        hidden: t.status !== "queued",
+                        hidden: tRow.status !== "queued",
                         onClick: () =>
                           void act(
-                            () => startTicket(orgId, t.id),
-                            `Đã bắt đầu nấu phiếu ${t.number}.`
+                            () => startTicket(orgId, tRow.id),
+                            t("mer.fnb.startedCookingTicket", { v0: tRow.number })
                           ),
                       },
                       {
-                        label: "Đã phục vụ",
+                        label: t("mer.fnb.served"),
                         icon: "ri-check-line",
                         color: "success",
-                        hidden: t.status !== "cooking",
+                        hidden: tRow.status !== "cooking",
                         onClick: () =>
                           void act(
-                            () => completeTicket(orgId, t.id),
-                            `Phiếu ${t.number} đã phục vụ.`
+                            () => completeTicket(orgId, tRow.id),
+                            t("mer.fnb.ticketServed", { v0: tRow.number })
                           ),
                       },
                       {
-                        label: "Huỷ phiếu",
+                        label: t("mer.fnb.cancelTicket"),
                         icon: "ri-close-circle-line",
                         color: "danger",
-                        hidden: t.status !== "queued" && t.status !== "cooking",
+                        hidden: tRow.status !== "queued" && tRow.status !== "cooking",
                         onClick: () =>
                           void act(
-                            () => cancelTicket(orgId, t.id),
-                            `Đã huỷ phiếu ${t.number}.`
+                            () => cancelTicket(orgId, tRow.id),
+                            t("mer.fnb.cancelledTicket", { v0: tRow.number })
                           ),
                       },
                     ]}
@@ -842,7 +840,7 @@ const TicketsView = () => {
             onPageChange={setPageNum}
             searchValue={search}
             onSearchChange={onSearchChange}
-            searchPlaceholder="Tìm phiếu, bàn, món…"
+            searchPlaceholder={t("mer.fnb.searchTicketTableDish")}
             toolbar={
               <Input
                 type="select"
@@ -854,42 +852,42 @@ const TicketsView = () => {
                   setPageNum(1);
                 }}
               >
-                <option value="">Mọi trạng thái</option>
+                <option value="">{t("mer.fnb.allStatuses")}</option>
                 {Object.entries(TICKET_LABEL).map(([value, label]) => (
                   <option key={value} value={value}>
-                    {label}
+                    {t(label)}
                   </option>
                 ))}
               </Input>
             }
-            emptyTitle="Chưa có phiếu bếp"
-            emptyHint="Phiếu bếp được tạo tự động khi mở đơn tại bàn."
+            emptyTitle={t("mer.fnb.noKitchenTicketsYet")}
+            emptyHint={t("mer.fnb.kitchenTicketsAreCreatedAutomaticallyWhenA")}
             onRowClick={setSelected}
           />
         </Col>
       </Row>
       <DetailModal
-        title={selected ? `Phiếu bếp ${selected.number}` : null}
+        title={selected ? t("mer.fnb.kitchenTicket", { v0: selected.number }) : null}
         onClose={() => setSelected(null)}
         rows={
           selected
             ? [
-                ["Bàn", tableCode(selected.tableId)],
+                [t("mer.fnb.table"), tableCode(selected.tableId)],
                 [
-                  "Trạng thái",
+                  t("mer.fnb.status"),
                   <StatusBadge color={TICKET_COLOR[selected.status]}>
-                    {TICKET_LABEL[selected.status]}
+                    {t(TICKET_LABEL[selected.status])}
                   </StatusBadge>,
                 ],
-                ["Tạo lúc", fmtTime(selected.createdAt)],
-                ["Phục vụ lúc", fmtTime(selected.servedAt)],
+                [t("mer.fnb.created"), fmtTime(selected.createdAt)],
+                [t("mer.fnb.servedAt"), fmtTime(selected.servedAt)],
               ]
             : []
         }
       >
         {selected && (
           <React.Fragment>
-            <h6 className="mt-3">Món trong phiếu</h6>
+            <h6 className="mt-3">{t("mer.fnb.dishesInTicket")}</h6>
             <ul>
               {selected.lines.map(l => (
                 <li key={l.dishSku}>
@@ -905,12 +903,11 @@ const TicketsView = () => {
                   onClick={() =>
                     void act(
                       () => startTicket(orgId, selected.id),
-                      "Đã bắt đầu nấu."
+                      t("mer.fnb.cookingStarted")
                     )
                   }
                 >
-                  Bắt đầu nấu
-                </Button>
+                  {t("mer.fnb.startCooking")}{" "}</Button>
               )}
               {selected.status === "cooking" && (
                 <Button
@@ -919,12 +916,11 @@ const TicketsView = () => {
                   onClick={() =>
                     void act(
                       () => completeTicket(orgId, selected.id),
-                      "Phiếu đã phục vụ."
+                      t("mer.fnb.ticketServed2")
                     )
                   }
                 >
-                  Đã phục vụ
-                </Button>
+                  {t("mer.fnb.served")}{" "}</Button>
               )}
               {(selected.status === "queued" ||
                 selected.status === "cooking") && (
@@ -935,12 +931,11 @@ const TicketsView = () => {
                   onClick={() =>
                     void act(
                       () => cancelTicket(orgId, selected.id),
-                      "Đã huỷ phiếu bếp."
+                      t("mer.fnb.kitchenTicketCancelled")
                     )
                   }
                 >
-                  Huỷ phiếu
-                </Button>
+                  {t("mer.fnb.cancelTicket")}{" "}</Button>
               )}
             </div>
           </React.Fragment>
@@ -951,6 +946,7 @@ const TicketsView = () => {
 };
 
 const RecipesView = () => {
+  const { t } = useTranslation();
   const orgId = useOrgId(fnbOrgId);
   const [recipes, setRecipes] = useState<Recipe[]>([]);
   const [total, setTotal] = useState(0);
@@ -969,7 +965,7 @@ const RecipesView = () => {
       setTotal(page.total);
       setError(null);
     } catch (e) {
-      setError(errText(e, "Không tải được định lượng món."));
+      setError(errText(e, t("mer.fnb.couldNotLoadDishRecipes")));
     } finally {
       setLoading(false);
     }
@@ -979,7 +975,7 @@ const RecipesView = () => {
   }, [load]);
 
   const filtered = recipes.filter(r =>
-    matches(q, r.dishSku, r.ingredients.map(i => i.sku).join(" "))
+    matchesSearch(q, r.dishSku, r.ingredients.map(i => i.sku).join(" "))
   );
 
   return (
@@ -988,13 +984,13 @@ const RecipesView = () => {
       <KpiRow
         items={[
           {
-            label: "Tổng món có định lượng",
+            label: t("mer.fnb.totalDishesWithRecipes"),
             value: fmtNum(total),
             icon: "ri-restaurant-line",
             color: "primary",
           },
           {
-            label: "Dòng nguyên liệu",
+            label: t("mer.fnb.ingredientLines"),
             value: fmtNum(
               recipes.reduce((s, r) => s + r.ingredients.length, 0)
             ),
@@ -1002,7 +998,7 @@ const RecipesView = () => {
             color: "info",
           },
           {
-            label: "Nguyên liệu dùng chung",
+            label: t("mer.fnb.sharedIngredients"),
             value: fmtNum(
               new Set(recipes.flatMap(r => r.ingredients.map(i => i.sku))).size
             ),
@@ -1010,7 +1006,7 @@ const RecipesView = () => {
             color: "success",
           },
           {
-            label: "Cập nhật gần nhất",
+            label: t("mer.fnb.lastUpdated"),
             value: recipes[0] ? fmtTime(recipes[0].updatedAt) : "—",
             icon: "ri-time-line",
             color: "warning",
@@ -1018,16 +1014,16 @@ const RecipesView = () => {
         ]}
       />
       <CrudDataTable<Recipe>
-        title="Định lượng món ăn"
+        title={t("mer.fnb.dishRecipes")}
         columns={[
           {
             key: "dish",
-            header: "Món",
+            header: t("mer.fnb.dish"),
             render: r => <span className="fw-medium">{r.dishSku}</span>,
           },
           {
             key: "ingredients",
-            header: "Nguyên liệu cho 1 phần",
+            header: t("mer.fnb.ingredientsPerServing"),
             render: r =>
               r.ingredients
                 .map(i => `${i.sku} ×${fmtNum(i.quantity)}`)
@@ -1035,7 +1031,7 @@ const RecipesView = () => {
           },
           {
             key: "updated",
-            header: "Cập nhật",
+            header: t("mer.fnb.updated"),
             render: r => fmtTime(r.updatedAt),
           },
           {
@@ -1045,12 +1041,12 @@ const RecipesView = () => {
               <CrudRowActions
                 actions={[
                   {
-                    label: "Xem chi tiết",
+                    label: t("mer.fnb.viewDetails"),
                     icon: "ri-eye-line",
                     onClick: () => setSelected(r),
                   },
                   {
-                    label: "Sửa định lượng",
+                    label: t("mer.fnb.editRecipe"),
                     icon: "ri-pencil-line",
                     onClick: () => {
                       setEditing(r);
@@ -1071,43 +1067,43 @@ const RecipesView = () => {
         onPageChange={setPageNum}
         searchValue={search}
         onSearchChange={onSearchChange}
-        searchPlaceholder="Tìm món, nguyên liệu…"
+        searchPlaceholder={t("mer.fnb.searchDishIngredient")}
         onAdd={() => {
           setEditing(null);
           setFormOpen(true);
         }}
-        addLabel="Thêm định lượng"
-        emptyTitle="Chưa có định lượng món"
-        emptyHint="Thêm định lượng để theo dõi nguyên liệu tiêu hao."
+        addLabel={t("mer.fnb.addRecipe")}
+        emptyTitle={t("mer.fnb.noDishRecipesYet")}
+        emptyHint={t("mer.fnb.addRecipesToTrackIngredientConsumption")}
         onRowClick={setSelected}
       />
       <CrudFormModal
         isOpen={formOpen}
         title={
-          editing ? `Sửa định lượng ${editing.dishSku}` : "Thêm định lượng món"
+          editing ? t("mer.fnb.editRecipe2", { v0: editing.dishSku }) : t("mer.fnb.addDishRecipe")
         }
         fields={[
           {
             name: "dishSku",
-            label: "Mã món",
+            label: t("mer.fnb.dishCode"),
             required: true,
             placeholder: "PHO-BO",
             disabled: !!editing,
             pattern: CODE_RE,
-            patternMessage: "Mã món chỉ gồm chữ, số và dấu - _ . /",
+            patternMessage: t("mer.fnb.dishCodeMayOnlyContainLettersDigits"),
           },
           {
             name: "ingredients",
-            label: "Nguyên liệu",
+            label: t("mer.fnb.ingredients"),
             type: "textarea",
             required: true,
             placeholder: "BEEF-RAW:0.15",
             helpText:
-              "Mỗi dòng một nguyên liệu theo dạng Mã:số lượng cho 1 phần.",
+              t("mer.fnb.oneIngredientPerLineAsCodeQuantity"),
             validate: v =>
               parseIngredients(v)
                 ? null
-                : "Mỗi dòng cần dạng Mã:số lượng lớn hơn 0.",
+                : t("mer.fnb.eachLineMustBeCodeQuantityGreater"),
           },
         ]}
         initialValues={{
@@ -1116,28 +1112,28 @@ const RecipesView = () => {
             ? editing.ingredients.map(i => `${i.sku}:${i.quantity}`).join("\n")
             : "",
         }}
-        submitLabel="Lưu định lượng"
+        submitLabel={t("mer.fnb.saveRecipe")}
         onClose={() => setFormOpen(false)}
         onSubmit={async values => {
           const ingredients = parseIngredients(str(values.ingredients));
-          if (!ingredients) throw new Error("Nguyên liệu chưa đúng định dạng.");
+          if (!ingredients) throw new Error(t("mer.fnb.ingredientsAreNotInTheCorrectFormat"));
           await upsertRecipe(
             orgId,
             str(values.dishSku).toUpperCase(),
             ingredients
           );
-          notifySuccess("Đã lưu định lượng món.");
+          notifySuccess(t("mer.fnb.dishRecipeSaved"));
           await load();
         }}
       />
       <DetailModal
-        title={selected ? `Định lượng ${selected.dishSku}` : null}
+        title={selected ? t("mer.fnb.recipe", { v0: selected.dishSku }) : null}
         onClose={() => setSelected(null)}
         rows={
           selected
             ? [
-                ["Món", selected.dishSku],
-                ["Cập nhật", fmtTime(selected.updatedAt)],
+                [t("mer.fnb.dish"), selected.dishSku],
+                [t("mer.fnb.updated"), fmtTime(selected.updatedAt)],
               ]
             : []
         }
@@ -1146,8 +1142,7 @@ const RecipesView = () => {
           <ul className="mt-2">
             {selected.ingredients.map(i => (
               <li key={i.sku}>
-                {i.sku} ×{fmtNum(i.quantity)} cho 1 phần
-              </li>
+                {i.sku} ×{fmtNum(i.quantity)} {" "}{t("mer.fnb.perServing")}{" "}</li>
             ))}
           </ul>
         )}
@@ -1157,6 +1152,7 @@ const RecipesView = () => {
 };
 
 function useAreasTables(orgId: string) {
+  const { t } = useTranslation();
   const [areas, setAreas] = useState<DiningArea[]>([]);
   const [tables, setTables] = useState<DiningTable[]>([]);
   const [loading, setLoading] = useState(true);
@@ -1172,7 +1168,7 @@ function useAreasTables(orgId: string) {
       setTables(newest(tablePage.items));
       setError(null);
     } catch (e) {
-      setError(errText(e, "Không tải được khu vực và bàn."));
+      setError(errText(e, t("mer.fnb.couldNotLoadAreasAndTables")));
     } finally {
       setLoading(false);
     }
@@ -1183,35 +1179,36 @@ function useAreasTables(orgId: string) {
   return { areas, tables, loading, error, load };
 }
 
-const areaKpis = (areas: DiningArea[], tables: DiningTable[]): Kpi[] => [
+const areaKpis = (areas: DiningArea[], tables: DiningTable[], t: TFunction): Kpi[] => [
   {
-    label: "Khu vực phục vụ",
+    label: t("mer.fnb.serviceAreas"),
     value: fmtNum(areas.length),
     icon: "ri-layout-grid-line",
     color: "primary",
   },
   {
-    label: "Tổng số bàn",
+    label: t("mer.fnb.totalTables"),
     value: fmtNum(tables.length),
     icon: "ri-armchair-line",
     color: "info",
   },
   {
-    label: "Bàn trống",
+    label: t("mer.fnb.freeTable"),
     value: fmtNum(tables.filter(t => t.status === "free").length),
     icon: "ri-check-line",
     color: "success",
   },
   {
-    label: "Đang có khách",
+    label: t("mer.fnb.occupied"),
     value: fmtNum(tables.filter(t => t.status === "occupied").length),
     icon: "ri-group-line",
     color: "warning",
-    hint: `${fmtNum(tables.reduce((s, t) => s + t.seats, 0))} chỗ ngồi`,
+    hint: t("mer.fnb.seats2", { v0: fmtNum(tables.reduce((s, t) => s + t.seats, 0)) }),
   },
 ];
 
 const TablesView = () => {
+  const { t } = useTranslation();
   const orgId = useOrgId(fnbOrgId);
   const { areas, tables, loading, error, load } = useAreasTables(orgId);
   const [status, setStatus] = useState("");
@@ -1221,24 +1218,24 @@ const TablesView = () => {
   const [selected, setSelected] = useState<DiningTable | null>(null);
 
   const areaName = (id: string) =>
-    areas.find(a => a.id === id)?.name ?? "Khu vực";
+    areas.find(a => a.id === id)?.name ?? t("mer.fnb.zone");
   const filtered = tables.filter(
-    t =>
-      (!status || t.status === status) &&
-      matches(q, t.code, areaName(t.areaId), TABLE_LABEL[t.status])
+    tRow =>
+      (!status || tRow.status === status) &&
+      matchesSearch(q, tRow.code, areaName(tRow.areaId), t(TABLE_LABEL[tRow.status]))
   );
 
   return (
     <React.Fragment>
       <ErrorNotice error={error} />
-      <KpiRow items={areaKpis(areas, tables)} />
+      <KpiRow items={areaKpis(areas, tables, t)} />
       <Row>
         <Col xl={4}>
           <StatusChart
-            title="Bàn theo trạng thái"
+            title={t("mer.fnb.tablesByStatus")}
             data={(Object.keys(TABLE_LABEL) as DiningTable["status"][]).map(
               s => ({
-                label: TABLE_LABEL[s],
+                label: t(TABLE_LABEL[s]),
                 value: tables.filter(t => t.status === s).length,
               })
             )}
@@ -1246,53 +1243,53 @@ const TablesView = () => {
         </Col>
         <Col xl={8}>
           <CrudDataTable<DiningTable>
-            title="Bàn phục vụ"
+            title={t("mer.fnb.diningTables")}
             columns={[
               {
                 key: "code",
-                header: "Mã bàn",
+                header: t("mer.fnb.tableCode"),
                 render: t => <span className="fw-medium">{t.code}</span>,
               },
               {
                 key: "area",
-                header: "Khu vực",
+                header: t("mer.fnb.zone"),
                 render: t => areaName(t.areaId),
               },
-              { key: "seats", header: "Số chỗ", render: t => fmtNum(t.seats) },
+              { key: "seats", header: t("mer.fnb.seats3"), render: t => fmtNum(t.seats) },
               {
                 key: "status",
-                header: "Trạng thái",
-                render: t => (
-                  <StatusBadge color={TABLE_COLOR[t.status]}>
-                    {TABLE_LABEL[t.status]}
+                header: t("mer.fnb.status"),
+                render: tRow => (
+                  <StatusBadge color={TABLE_COLOR[tRow.status]}>
+                    {t(TABLE_LABEL[tRow.status])}
                   </StatusBadge>
                 ),
               },
               {
                 key: "actions",
                 header: "",
-                render: t => (
+                render: tRow => (
                   <CrudRowActions
                     actions={[
                       {
-                        label: "Xem chi tiết",
+                        label: t("mer.fnb.viewDetails"),
                         icon: "ri-eye-line",
-                        onClick: () => setSelected(t),
+                        onClick: () => setSelected(tRow),
                       },
                       {
-                        label: "Đóng bàn / thanh toán xong",
+                        label: t("mer.fnb.closeTablePaymentDone"),
                         icon: "ri-logout-box-line",
                         color: "warning",
-                        hidden: t.status !== "occupied",
+                        hidden: tRow.status !== "occupied",
                         onClick: async () => {
                           try {
-                            await closeTable(orgId, t.id);
+                            await closeTable(orgId, tRow.id);
                             notifySuccess(
-                              `Đã đóng bàn ${t.code}, đơn tại bàn đã kết thúc.`
+                              t("mer.fnb.closedTableTheTableOrderHasEnded", { v0: tRow.code })
                             );
                             await load();
                           } catch (e) {
-                            notifyError(e, "Không đóng được bàn.");
+                            notifyError(e, t("mer.fnb.couldNotCloseTheTable"));
                           }
                         },
                       },
@@ -1310,9 +1307,9 @@ const TablesView = () => {
             onPageChange={setPageNum}
             searchValue={search}
             onSearchChange={onSearchChange}
-            searchPlaceholder="Tìm mã bàn, khu vực…"
+            searchPlaceholder={t("mer.fnb.searchTableCodeArea")}
             onAdd={() => setFormOpen(true)}
-            addLabel="Thêm bàn"
+            addLabel={t("mer.fnb.addTable")}
             toolbar={
               <React.Fragment>
                 <Input
@@ -1325,53 +1322,52 @@ const TablesView = () => {
                     setPageNum(1);
                   }}
                 >
-                  <option value="">Mọi trạng thái</option>
+                  <option value="">{t("mer.fnb.allStatuses")}</option>
                   {Object.entries(TABLE_LABEL).map(([value, label]) => (
                     <option key={value} value={value}>
-                      {label}
+                      {t(label)}
                     </option>
                   ))}
                 </Input>
                 <Button color="light" onClick={() => setAreaFormOpen(true)}>
                   <i className="ri-add-line align-bottom me-1"></i>
-                  Thêm khu vực
-                </Button>
+                  {t("mer.fnb.addZone")}{" "}</Button>
               </React.Fragment>
             }
-            emptyTitle="Chưa có bàn phục vụ"
-            emptyHint="Thêm khu vực trước, rồi thêm bàn cho khu vực đó."
+            emptyTitle={t("mer.fnb.noDiningTablesYet")}
+            emptyHint={t("mer.fnb.addAnAreaFirstThenAddTables")}
             onRowClick={setSelected}
           />
         </Col>
       </Row>
       <CrudFormModal
         isOpen={formOpen}
-        title="Thêm bàn phục vụ"
+        title={t("mer.fnb.addDiningTable")}
         fields={[
           {
             name: "areaId",
-            label: "Khu vực",
+            label: t("mer.fnb.zone"),
             type: "select",
             required: true,
             col: 6,
             options: [
-              { value: "", label: "— Chọn khu vực —" },
+              { value: "", label: t("mer.fnb.selectZone") },
               ...areas.map(a => ({ value: a.id, label: a.name })),
             ],
-            validate: v => (v ? null : "Vui lòng chọn khu vực."),
+            validate: v => (v ? null : t("mer.fnb.pleaseSelectAnArea")),
           },
           {
             name: "code",
-            label: "Mã bàn",
+            label: t("mer.fnb.tableCode"),
             required: true,
             col: 3,
             placeholder: "T05",
             pattern: CODE_RE,
-            patternMessage: "Mã bàn chỉ gồm chữ, số và dấu - _ . /",
+            patternMessage: t("mer.fnb.tableCodeMayOnlyContainLettersDigits"),
           },
           {
             name: "seats",
-            label: "Số chỗ",
+            label: t("mer.fnb.seats3"),
             type: "number",
             required: true,
             col: 3,
@@ -1381,7 +1377,7 @@ const TablesView = () => {
           },
         ]}
         initialValues={{ areaId: "", code: "", seats: "4" }}
-        submitLabel="Thêm bàn"
+        submitLabel={t("mer.fnb.addTable")}
         onClose={() => setFormOpen(false)}
         onSubmit={async values => {
           await createTable(orgId, {
@@ -1389,43 +1385,43 @@ const TablesView = () => {
             code: str(values.code).toUpperCase(),
             seats: num(values.seats),
           });
-          notifySuccess("Đã thêm bàn phục vụ.");
+          notifySuccess(t("mer.fnb.diningTableAdded"));
           await load();
         }}
       />
       <CrudFormModal
         isOpen={areaFormOpen}
-        title="Thêm khu vực phục vụ"
+        title={t("mer.fnb.addServiceArea")}
         fields={[
           {
             name: "name",
-            label: "Tên khu vực",
+            label: t("mer.fnb.name"),
             required: true,
-            placeholder: "Tầng 2 — ngoài trời",
+            placeholder: t("mer.fnb.floor2Outdoor"),
           },
         ]}
         initialValues={{ name: "" }}
-        submitLabel="Thêm khu vực"
+        submitLabel={t("mer.fnb.addZone")}
         onClose={() => setAreaFormOpen(false)}
         onSubmit={async values => {
           await createArea(orgId, str(values.name));
-          notifySuccess("Đã thêm khu vực phục vụ.");
+          notifySuccess(t("mer.fnb.serviceAreaAdded"));
           await load();
         }}
       />
       <DetailModal
-        title={selected ? `Bàn ${selected.code}` : null}
+        title={selected ? t("mer.fnb.table2", { v0: selected.code }) : null}
         onClose={() => setSelected(null)}
         rows={
           selected
             ? [
-                ["Mã bàn", selected.code],
-                ["Khu vực", areaName(selected.areaId)],
-                ["Số chỗ", fmtNum(selected.seats)],
+                [t("mer.fnb.tableCode"), selected.code],
+                [t("mer.fnb.zone"), areaName(selected.areaId)],
+                [t("mer.fnb.seats3"), fmtNum(selected.seats)],
                 [
-                  "Trạng thái",
+                  t("mer.fnb.status"),
                   <StatusBadge color={TABLE_COLOR[selected.status]}>
-                    {TABLE_LABEL[selected.status]}
+                    {t(TABLE_LABEL[selected.status])}
                   </StatusBadge>,
                 ],
               ]
@@ -1437,32 +1433,33 @@ const TablesView = () => {
 };
 
 const AreasView = () => {
+  const { t } = useTranslation();
   const orgId = useOrgId(fnbOrgId);
   const { areas, tables, loading, error, load } = useAreasTables(orgId);
   const { search, pageNum, setPageNum, onSearchChange, q } = useSearchPage();
   const [formOpen, setFormOpen] = useState(false);
-  const filtered = areas.filter(a => matches(q, a.name));
+  const filtered = areas.filter(a => matchesSearch(q, a.name));
 
   return (
     <React.Fragment>
       <ErrorNotice error={error} />
-      <KpiRow items={areaKpis(areas, tables)} />
+      <KpiRow items={areaKpis(areas, tables, t)} />
       <CrudDataTable<DiningArea>
-        title="Khu vực phục vụ"
+        title={t("mer.fnb.serviceAreas")}
         columns={[
           {
             key: "name",
-            header: "Khu vực",
+            header: t("mer.fnb.zone"),
             render: a => <span className="fw-medium">{a.name}</span>,
           },
           {
             key: "tables",
-            header: "Số bàn",
+            header: t("mer.fnb.tables"),
             render: a => fmtNum(tables.filter(t => t.areaId === a.id).length),
           },
           {
             key: "occupied",
-            header: "Đang có khách",
+            header: t("mer.fnb.occupied"),
             render: a =>
               fmtNum(
                 tables.filter(t => t.areaId === a.id && t.status === "occupied")
@@ -1471,7 +1468,7 @@ const AreasView = () => {
           },
           {
             key: "seats",
-            header: "Chỗ ngồi",
+            header: t("mer.fnb.seats4"),
             render: a =>
               fmtNum(
                 tables
@@ -1481,7 +1478,7 @@ const AreasView = () => {
           },
           {
             key: "created",
-            header: "Tạo lúc",
+            header: t("mer.fnb.created"),
             render: a => fmtTime(a.createdAt),
           },
         ]}
@@ -1494,29 +1491,29 @@ const AreasView = () => {
         onPageChange={setPageNum}
         searchValue={search}
         onSearchChange={onSearchChange}
-        searchPlaceholder="Tìm khu vực…"
+        searchPlaceholder={t("mer.fnb.searchArea")}
         onAdd={() => setFormOpen(true)}
-        addLabel="Thêm khu vực"
-        emptyTitle="Chưa có khu vực phục vụ"
-        emptyHint="Thêm khu vực như tầng 1, sân vườn, phòng riêng."
+        addLabel={t("mer.fnb.addZone")}
+        emptyTitle={t("mer.fnb.noServiceAreasYet")}
+        emptyHint={t("mer.fnb.addAreasSuchAsFloor1Garden")}
       />
       <CrudFormModal
         isOpen={formOpen}
-        title="Thêm khu vực phục vụ"
+        title={t("mer.fnb.addServiceArea")}
         fields={[
           {
             name: "name",
-            label: "Tên khu vực",
+            label: t("mer.fnb.name"),
             required: true,
-            placeholder: "Tầng 2 — ngoài trời",
+            placeholder: t("mer.fnb.floor2Outdoor"),
           },
         ]}
         initialValues={{ name: "" }}
-        submitLabel="Thêm khu vực"
+        submitLabel={t("mer.fnb.addZone")}
         onClose={() => setFormOpen(false)}
         onSubmit={async values => {
           await createArea(orgId, str(values.name));
-          notifySuccess("Đã thêm khu vực phục vụ.");
+          notifySuccess(t("mer.fnb.serviceAreaAdded"));
           await load();
         }}
       />
@@ -1525,20 +1522,21 @@ const AreasView = () => {
 };
 
 const FnbSection = ({ section }: { section: string }) => {
+  const { t } = useTranslation();
   const titles: Record<string, string> = {
-    orders: "Đơn tại bàn",
-    tickets: "Phiếu bếp",
-    recipes: "Định lượng món ăn",
-    areas: "Khu vực phục vụ",
-    tables: "Bàn phục vụ",
+    orders: t("mer.fnb.tableOrders"),
+    tickets: t("mer.fnb.kitchenTicketing"),
+    recipes: t("mer.fnb.dishRecipes"),
+    areas: t("mer.fnb.serviceAreas"),
+    tables: t("mer.fnb.diningTables"),
   };
   return (
     <div className="page-content">
       <div className="container-fluid">
         <CrudToastContainer />
         <BreadCrumb
-          title={titles[section] ?? "Nhà hàng & bếp"}
-          pageTitle="Nhà hàng & bếp"
+          title={titles[section] ?? t("mer.fnb.fBKitchen")}
+          pageTitle={t("mer.fnb.fBKitchen")}
         />
         {section === "orders" && <OrdersView />}
         {section === "tickets" && <TicketsView />}

@@ -1,6 +1,8 @@
 "use client";
 
 import React, { useCallback, useEffect, useMemo, useState } from "react";
+import { useTranslation } from "react-i18next";
+import type { TFunction } from "i18next";
 import {
   Button,
   Card,
@@ -64,6 +66,7 @@ import {
   type PriceSyncRun,
   type SalesChannel,
 } from "@/lib/mer/omnichannel";
+import { matchesSearch } from "@/lib/mer/text";
 import {
   ErrorNotice,
   errText,
@@ -86,7 +89,7 @@ import {
 } from "@/components/mer/shared/CrudToast";
 
 // ─────────────────────────────────────────────────────────────────────────────
-// Omnichannel — Đa kênh (sprint 2 professionalization).
+// Omnichannel (sprint 2 professionalization).
 // Velzon views via the shared CRUD components: per-module dashboard
 // (KPI cards + channel revenue chart from real imported orders), list
 // tables with auto-search (debounced, server-side) newest-first,
@@ -95,30 +98,17 @@ import {
 // are shown; vi + en labels follow the admin language switch.
 // ─────────────────────────────────────────────────────────────────────────────
 
-function useLang() {
-  const [lang] = useState(() =>
-    typeof window !== "undefined" &&
-    window.localStorage.getItem("I18N_LANGUAGE") === "en"
-      ? "en"
-      : "vi"
-  );
-  return useCallback(
-    (vi: string, en: string) => (lang === "en" ? en : vi),
-    [lang]
-  );
-}
-type L = ReturnType<typeof useLang>;
-
 function useDebounced(value: string, ms = 350): string {
   const [debounced, setDebounced] = useState(value);
   useEffect(() => {
-    const t = setTimeout(() => setDebounced(value.trim()), ms);
+    const t = setTimeout(
+      () => setDebounced(value.trim().replace(/\s+/g, " ")),
+      ms
+    );
     return () => clearTimeout(t);
   }, [value, ms]);
   return debounced;
 }
-
-const PAGE_TITLE = "Omnichannel — Đa kênh";
 
 // ── Velzon KPI card (dashboard pattern) ────────────────────────────────────
 function KpiCard({
@@ -171,28 +161,23 @@ const sanitizeDecimal = (v: string) => {
 };
 
 function numError(
-  L: L,
+  t: TFunction,
   value: string,
   opts: { required?: boolean; min?: number; max?: number } = {}
 ): string | null {
-  if (value.trim() === "")
-    return opts.required
-      ? L("Vui lòng nhập giá trị.", "Value is required.")
-      : null;
+  if (value.trim().replace(/\s+/g, " ") === "")
+    return opts.required ? t("mer.omnichannel.valueIsRequired") : null;
   const n = Number(value);
-  if (Number.isNaN(n)) return L("Phải là một số.", "Must be a number.");
+  if (Number.isNaN(n)) return t("mer.omnichannel.mustBeANumber");
   if (opts.min !== undefined && n < opts.min)
-    return L(
-      `Không được nhỏ hơn ${opts.min}.`,
-      `Must be at least ${opts.min}.`
-    );
+    return t("mer.omnichannel.mustBeAtLeast", { v1: opts.min });
   if (opts.max !== undefined && n > opts.max)
-    return L(`Không được lớn hơn ${opts.max}.`, `Must be at most ${opts.max}.`);
+    return t("mer.omnichannel.mustBeAtMost", { v1: opts.max });
   return null;
 }
-const reqError = (L: L, value: string) =>
-  value.trim() === ""
-    ? L("Vui lòng nhập thông tin này.", "This field is required.")
+const reqError = (t: TFunction, value: string) =>
+  value.trim().replace(/\s+/g, " ") === ""
+    ? t("mer.omnichannel.thisFieldIsRequired")
     : null;
 
 interface FieldProps {
@@ -300,7 +285,7 @@ function SelectField(
 
 /** Velzon form modal shell; the caller owns fields + live validation. */
 function LiveModal({
-  L,
+  t,
   isOpen,
   title,
   submitLabel,
@@ -311,7 +296,7 @@ function LiveModal({
   size = "lg",
   children,
 }: {
-  L: L;
+  t: TFunction;
   isOpen: boolean;
   title: string;
   submitLabel: string;
@@ -342,7 +327,7 @@ function LiveModal({
         </ModalBody>
         <ModalFooter>
           <Button color="light" onClick={onClose} disabled={busy}>
-            {L("Hủy", "Cancel")}
+            {t("mer.omnichannel.cancel")}
           </Button>
           <Button color="primary" type="submit" disabled={busy || !canSubmit}>
             {busy ? <Spinner size="sm" /> : submitLabel}
@@ -353,49 +338,49 @@ function LiveModal({
   );
 }
 
-const channelTypeLabel = (L: L, type: ChannelType) =>
+const channelTypeLabel = (t: TFunction, type: ChannelType) =>
   type === "web-storefront"
-    ? L("Website bán hàng", "Web storefront")
+    ? t("mer.omnichannel.webStorefront")
     : type === "marketplace"
-      ? L("Sàn thương mại điện tử", "Marketplace")
-      : L("Mạng xã hội", "Social");
+      ? t("mer.omnichannel.marketplace")
+      : t("mer.omnichannel.social");
 const preorderStatus = (
-  L: L
+  t: TFunction
 ): Record<PreOrderStatus, { label: string; color: CrudBadgeColor }> => ({
   pending: {
-    label: L("Chờ giữ hàng", "Awaiting reservation"),
+    label: t("mer.omnichannel.awaitingReservation"),
     color: "warning",
   },
-  reserved: { label: L("Đã giữ hàng", "Reserved"), color: "info" },
+  reserved: { label: t("mer.omnichannel.reserved"), color: "info" },
   "ready-for-pickup": {
-    label: L("Sẵn sàng nhận", "Ready for pickup"),
+    label: t("mer.omnichannel.readyForPickup"),
     color: "primary",
   },
-  "picked-up": { label: L("Đã nhận hàng", "Picked up"), color: "success" },
-  cancelled: { label: L("Đã huỷ", "Cancelled"), color: "secondary" },
-  expired: { label: L("Hết hạn giữ", "Expired"), color: "dark" },
+  "picked-up": { label: t("mer.omnichannel.pickedUp"), color: "success" },
+  cancelled: { label: t("mer.omnichannel.cancelled"), color: "secondary" },
+  expired: { label: t("mer.omnichannel.expired"), color: "dark" },
 });
 const driftStatus = (
-  L: L
+  t: TFunction
 ): Record<string, { label: string; color: CrudBadgeColor }> => ({
-  "in-sync": { label: L("Đồng bộ", "In sync"), color: "success" },
-  drifted: { label: L("Lệch giá", "Drifted"), color: "danger" },
+  "in-sync": { label: t("mer.omnichannel.inSync"), color: "success" },
+  drifted: { label: t("mer.omnichannel.drifted"), color: "danger" },
   corrected: {
-    label: L("Đã sửa về giá gốc", "Corrected to master"),
+    label: t("mer.omnichannel.correctedToMaster"),
     color: "info",
   },
   "no-master-price": {
-    label: L("Chưa có giá gốc", "No master price"),
+    label: t("mer.omnichannel.noMasterPrice"),
     color: "secondary",
   },
 });
 const feeStatus = (
-  L: L
+  t: TFunction
 ): Record<ChannelFeeStatus, { label: string; color: CrudBadgeColor }> => ({
-  matched: { label: L("Khớp đối soát", "Matched"), color: "success" },
-  discrepancy: { label: L("Chênh lệch", "Discrepancy"), color: "danger" },
+  matched: { label: t("mer.omnichannel.matched"), color: "success" },
+  discrepancy: { label: t("mer.omnichannel.discrepancy"), color: "danger" },
   unmatched: {
-    label: L("Chưa có đơn tương ứng", "No matching order"),
+    label: t("mer.omnichannel.noMatchingOrder"),
     color: "warning",
   },
 });
@@ -410,21 +395,21 @@ function useChannels(orgId: string) {
   useEffect(reload, [reload]);
   return { channels, reload };
 }
-const channelName = (channels: SalesChannel[], id: string, L: L) =>
-  channels.find(c => c.id === id)?.name || L("Kênh bán", "Sales channel");
-const customerLabel = (L: L, customerId?: string) =>
+const channelName = (channels: SalesChannel[], id: string, t: TFunction) =>
+  channels.find(c => c.id === id)?.name || t("mer.omnichannel.salesChannel");
+const customerLabel = (t: TFunction, customerId?: string) =>
   customerId
-    ? L("Khách hàng thân thiết", "Registered customer")
-    : L("Khách lẻ", "Walk-in");
+    ? t("mer.omnichannel.registeredCustomer")
+    : t("mer.omnichannel.walkIn");
 
 // ── Module dashboard (on the orders screen) ────────────────────────────────
 function OmniDashboard({
-  L,
+  t,
   orgId,
   channels,
   refreshKey,
 }: {
-  L: L;
+  t: TFunction;
   orgId: string;
   channels: SalesChannel[];
   refreshKey: number;
@@ -501,7 +486,7 @@ function OmniDashboard({
         },
         yaxis: [
           {
-            title: { text: L("Doanh thu (₫)", "Revenue (₫)") },
+            title: { text: t("mer.omnichannel.revenue") },
             labels: {
               formatter: (v: number) =>
                 Math.abs(v) >= 1_000_000
@@ -511,7 +496,7 @@ function OmniDashboard({
           },
           {
             opposite: true,
-            title: { text: L("Đơn hàng", "Orders") },
+            title: { text: t("mer.omnichannel.orders") },
             labels: {
               formatter: (v: number) => Math.round(v).toLocaleString("vi-VN"),
             },
@@ -531,56 +516,52 @@ function OmniDashboard({
             { formatter: (y: number) => (y === undefined ? y : fmtVnd(y)) },
             {
               formatter: (y: number) =>
-                y === undefined ? y : `${Math.round(y)} ${L("đơn", "orders")}`,
+                y === undefined
+                  ? y
+                  : `${Math.round(y)} ${t("mer.omnichannel.orders2")}`,
             },
           ],
         },
       } as any,
       series: [
         {
-          name: L("Doanh thu đa kênh", "Channel revenue"),
+          name: t("mer.omnichannel.channelRevenue"),
           type: "bar",
           data: days.map(d => d.revenue),
         },
         {
-          name: L("Đơn hàng", "Orders"),
+          name: t("mer.omnichannel.orders"),
           type: "line",
           data: days.map(d => d.orders),
         },
       ],
     };
-  }, [orders, L]);
+  }, [orders, t]);
 
   return (
     <React.Fragment>
       <Row>
         <Col xl={3} md={6}>
           <KpiCard
-            label={L("Kênh đang bán", "Active channels")}
+            label={t("mer.omnichannel.activeChannels")}
             value={`${fmtNum(activeChannels)}/${fmtNum(channels.length)}`}
-            sub={L(
-              "Website, sàn và mạng xã hội",
-              "Web, marketplaces and social"
-            )}
+            sub={t("mer.omnichannel.webMarketplacesAndSocial")}
             icon="ri-global-line"
             color="primary"
           />
         </Col>
         <Col xl={3} md={6}>
           <KpiCard
-            label={L("Đơn đa kênh", "Channel orders")}
+            label={t("mer.omnichannel.channelOrders")}
             value={fmtNum(totalOrders)}
-            sub={L("Toàn bộ thời gian", "All time")}
+            sub={t("mer.omnichannel.allTime")}
             icon="ri-shopping-bag-3-line"
             color="info"
           />
         </Col>
         <Col xl={3} md={6}>
           <KpiCard
-            label={L(
-              "Doanh thu (100 đơn gần nhất)",
-              "Revenue (latest 100 orders)"
-            )}
+            label={t("mer.omnichannel.revenueLatest100Orders")}
             value={fmtVnd(revenue)}
             icon="ri-money-dollar-circle-line"
             color="success"
@@ -588,9 +569,9 @@ function OmniDashboard({
         </Col>
         <Col xl={3} md={6}>
           <KpiCard
-            label={L("Cần xử lý", "Needs attention")}
+            label={t("mer.omnichannel.needsAttention")}
             value={fmtNum(pendingPre + drifted)}
-            sub={`${fmtNum(pendingPre)} ${L("đơn đặt trước chờ giữ hàng", "pre-orders awaiting reservation")} · ${fmtNum(drifted)} ${L("giá kênh lệch giá gốc", "drifted channel prices")}`}
+            sub={`${fmtNum(pendingPre)} ${t("mer.omnichannel.preOrdersAwaitingReservation")} · ${fmtNum(drifted)} ${t("mer.omnichannel.driftedChannelPrices")}`}
             icon="ri-alarm-warning-line"
             color="warning"
           />
@@ -599,16 +580,10 @@ function OmniDashboard({
       <Card>
         <CardBody>
           <h5 className="card-title mb-0">
-            {L(
-              "Doanh thu đa kênh 14 ngày gần nhất",
-              "Channel revenue, last 14 days"
-            )}
+            {t("mer.omnichannel.channelRevenueLast14Days")}
           </h5>
           <p className="text-muted fs-12 mb-2">
-            {L(
-              "Tính từ 100 đơn gần nhất trong hệ thống.",
-              "Computed from the latest 100 orders in the system."
-            )}
+            {t("mer.omnichannel.computedFromTheLatest100OrdersIn")}
           </p>
           <div dir="ltr">
             <ReactApexChart
@@ -640,7 +615,7 @@ const emptyImportLine = (): ImportLine => ({
 });
 
 function OrdersSection() {
-  const L = useLang();
+  const { t } = useTranslation();
   const orgId = useOrgId(omniOrgId);
   const { channels } = useChannels(orgId);
   const [search, setSearch] = useState("");
@@ -668,29 +643,16 @@ function OrdersSection() {
     )
       .then(setResult)
       .catch(e =>
-        setError(
-          errText(
-            e,
-            L(
-              "Không tải được đơn hàng đa kênh.",
-              "Could not load channel orders."
-            )
-          )
-        )
+        setError(errText(e, t("mer.omnichannel.couldNotLoadChannelOrders")))
       )
       .finally(() => setLoading(false));
-  }, [orgId, channelId, debouncedSearch, page, L]);
+  }, [orgId, channelId, debouncedSearch, page, t]);
   useEffect(load, [load]);
 
   const openDetail = (id: string) =>
     getChannelOrder(orgId, id)
       .then(setSelected)
-      .catch(e =>
-        notifyError(
-          e,
-          L("Không tải được chi tiết đơn.", "Could not load order detail.")
-        )
-      );
+      .catch(e => notifyError(e, t("mer.omnichannel.couldNotLoadOrderDetail")));
 
   // Import order modal
   const [importOpen, setImportOpen] = useState(false);
@@ -703,14 +665,11 @@ function OrdersSection() {
   const [lines, setLines] = useState<ImportLine[]>([emptyImportLine()]);
   const phoneError =
     customerPhone !== "" && !/^0\d{8,10}$/.test(customerPhone)
-      ? L(
-          "Số điện thoại phải bắt đầu bằng 0 và gồm 9–11 chữ số.",
-          "Phone must start with 0 and have 9–11 digits."
-        )
+      ? t("mer.omnichannel.phoneMustStartWith0AndHave")
       : null;
   const emailError =
     customerEmail !== "" && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(customerEmail)
-      ? L("Địa chỉ email chưa đúng định dạng.", "Email format is invalid.")
+      ? t("mer.omnichannel.emailFormatIsInvalid")
       : null;
   const importValid =
     impChannel !== "" &&
@@ -724,7 +683,7 @@ function OrdersSection() {
         Number(l.quantity) >= 1 &&
         l.unitPrice !== "" &&
         Number(l.unitPrice) >= 0 &&
-        !numError(L, l.vatPercent, { required: true, min: 0, max: 100 })
+        !numError(t, l.vatPercent, { required: true, min: 0, max: 100 })
     );
   const openImport = () => {
     setSubmitted(false);
@@ -757,11 +716,8 @@ function OrdersSection() {
       });
       notifySuccess(
         res.duplicated
-          ? L(
-              "Đơn này đã được nhập trước đó; hệ thống không ghi trùng.",
-              "This order was already imported; no duplicate was recorded."
-            )
-          : L("Đã nhập đơn từ kênh bán.", "Channel order imported.")
+          ? t("mer.omnichannel.thisOrderWasAlreadyImportedNoDuplicate")
+          : t("mer.omnichannel.channelOrderImported")
       );
       setImportOpen(false);
       setExternalId("");
@@ -770,13 +726,7 @@ function OrdersSection() {
       loadFees();
       if (res.order?.id) setSelected(res.order);
     } catch (e) {
-      notifyError(
-        e,
-        L(
-          "Không nhập được đơn. Kiểm tra kênh đang bán và tồn khả dụng.",
-          "Could not import the order. Check the channel is active and stock is available."
-        )
-      );
+      notifyError(e, t("mer.omnichannel.couldNotImportTheOrderCheckThe"));
     } finally {
       setBusy(false);
     }
@@ -809,13 +759,13 @@ function OrdersSection() {
   >([{ externalOrderId: "", feeAmount: "", payoutAmount: "" }]);
   const feeValid =
     feeChannel !== "" &&
-    !numError(L, tolerance, { min: 0 }) &&
+    !numError(t, tolerance, { min: 0 }) &&
     feeRows.length > 0 &&
     feeRows.every(
       r =>
         r.externalOrderId.trim() !== "" &&
-        !numError(L, r.feeAmount, { required: true, min: 0 }) &&
-        !numError(L, r.payoutAmount, { required: true, min: 0 })
+        !numError(t, r.feeAmount, { required: true, min: 0 }) &&
+        !numError(t, r.payoutAmount, { required: true, min: 0 })
     );
   const submitFees = async () => {
     setFeeSubmitted(true);
@@ -832,48 +782,45 @@ function OrdersSection() {
         })),
       });
       notifySuccess(
-        L(
-          `Đã đối soát ${res.imported} dòng: ${res.matched} khớp, ${res.discrepancy} chênh lệch, ${res.unmatched} chưa có đơn.`,
-          `Reconciled ${res.imported} rows: ${res.matched} matched, ${res.discrepancy} discrepancies, ${res.unmatched} unmatched.`
-        )
+        t("mer.omnichannel.reconciledRowsMatchedDiscrepanciesUnmatched", {
+          v1: res.imported,
+          v2: res.matched,
+          v3: res.discrepancy,
+          v4: res.unmatched,
+        })
       );
       setFeeOpen(false);
       setFeeRows([{ externalOrderId: "", feeAmount: "", payoutAmount: "" }]);
       loadFees();
     } catch (e) {
-      notifyError(
-        e,
-        L(
-          "Không đối soát được sao kê phí.",
-          "Could not reconcile the fee statement."
-        )
-      );
+      notifyError(e, t("mer.omnichannel.couldNotReconcileTheFeeStatement"));
     } finally {
       setBusy(false);
     }
   };
 
-  const feeStatuses = feeStatus(L);
-  const filteredFees = fees.filter(
-    f =>
-      !feeSearch.trim() ||
-      f.externalOrderId.toLowerCase().includes(feeSearch.trim().toLowerCase())
+  const feeStatuses = feeStatus(t);
+  const filteredFees = fees.filter(f =>
+    matchesSearch(feeSearch, f.externalOrderId)
   );
   const feePageRows = filteredFees.slice((feePage - 1) * 10, feePage * 10);
 
   return (
     <React.Fragment>
       <CrudToastContainer />
-      <BreadCrumb title={L("Đơn hàng", "Orders")} pageTitle={PAGE_TITLE} />
+      <BreadCrumb
+        title={t("mer.omnichannel.orders")}
+        pageTitle={t("mer.omnichannel.pageTitle")}
+      />
       <OmniDashboard
-        L={L}
+        t={t}
         orgId={orgId}
         channels={channels}
         refreshKey={refreshKey}
       />
       <ErrorNotice error={error} />
       <CrudDataTable<ImportedOrder>
-        title={L("Đơn hàng từ các kênh", "Orders from channels")}
+        title={t("mer.omnichannel.ordersFromChannels")}
         rows={result?.items ?? []}
         rowKey={o => o.id}
         loading={loading}
@@ -886,22 +833,19 @@ function OrdersSection() {
           setSearch(v);
           setPage(1);
         }}
-        searchPlaceholder={L(
-          "Tìm theo mã đơn kênh, SKU…",
-          "Search channel order code, SKU…"
-        )}
+        searchPlaceholder={t("mer.omnichannel.searchChannelOrderCodeSku")}
         toolbar={
           <Input
             type="select"
             style={{ width: 200 }}
             value={channelId}
-            aria-label={L("Lọc theo kênh", "Filter by channel")}
+            aria-label={t("mer.omnichannel.filterByChannel")}
             onChange={e => {
               setChannelId(e.target.value);
               setPage(1);
             }}
           >
-            <option value="">{L("Mọi kênh", "All channels")}</option>
+            <option value="">{t("mer.omnichannel.allChannels")}</option>
             {channels.map(c => (
               <option key={c.id} value={c.id}>
                 {c.name}
@@ -910,23 +854,20 @@ function OrdersSection() {
           </Input>
         }
         onAdd={openImport}
-        addLabel={L("Nhập đơn từ kênh", "Import channel order")}
-        emptyTitle={L("Chưa có đơn đa kênh nào", "No channel orders yet")}
-        emptyHint={L(
-          "Nhập đơn đầu tiên từ website, sàn hoặc mạng xã hội.",
-          "Import the first order from web, marketplace or social."
-        )}
+        addLabel={t("mer.omnichannel.importChannelOrder")}
+        emptyTitle={t("mer.omnichannel.noChannelOrdersYet")}
+        emptyHint={t("mer.omnichannel.importTheFirstOrderFromWebMarketplace")}
         selectedKey={selected?.id ?? null}
         onRowClick={o => openDetail(o.id)}
         columns={[
           {
             key: "time",
-            header: L("Thời gian", "Time"),
+            header: t("mer.omnichannel.time"),
             render: o => fmtTime(o.createdAt),
           },
           {
             key: "external",
-            header: L("Mã đơn kênh", "Channel order code"),
+            header: t("mer.omnichannel.channelOrderCode"),
             render: o => (
               <span className="fw-medium font-monospace fs-12">
                 {o.externalOrderId}
@@ -935,45 +876,45 @@ function OrdersSection() {
           },
           {
             key: "channel",
-            header: L("Kênh", "Channel"),
-            render: o => channelName(channels, o.channelId, L),
+            header: t("mer.omnichannel.channel"),
+            render: o => channelName(channels, o.channelId, t),
           },
           {
             key: "customer",
-            header: L("Khách hàng", "Customer"),
-            render: o => customerLabel(L, o.customerId),
+            header: t("mer.omnichannel.customer"),
+            render: o => customerLabel(t, o.customerId),
           },
           {
             key: "items",
-            header: L("Hàng hóa", "Items"),
+            header: t("mer.omnichannel.items"),
             render: o => o.lines.map(l => `${l.sku} ×${l.quantity}`).join(", "),
           },
           {
             key: "status",
-            header: L("Trạng thái", "Status"),
+            header: t("mer.omnichannel.status"),
             render: () => (
               <StatusBadge color="success">
-                {L("Đã nhập", "Imported")}
+                {t("mer.omnichannel.imported")}
               </StatusBadge>
             ),
           },
           {
             key: "total",
-            header: L("Tổng tiền", "Total"),
+            header: t("mer.omnichannel.total"),
             headerClassName: "text-end",
             className: "text-end fw-medium",
             render: o => fmtVnd(o.total),
           },
           {
             key: "actions",
-            header: L("Thao tác", "Actions"),
+            header: t("mer.omnichannel.actions"),
             headerClassName: "text-end",
             className: "text-end",
             render: o => (
               <CrudRowActions
                 actions={[
                   {
-                    label: L("Xem chi tiết", "View detail"),
+                    label: t("mer.omnichannel.viewDetail"),
                     icon: "ri-eye-line",
                     onClick: () => openDetail(o.id),
                   },
@@ -987,21 +928,21 @@ function OrdersSection() {
         <Card>
           <CardBody>
             <h5 className="card-title mb-3">
-              {L("Đơn", "Order")}{" "}
+              {t("mer.omnichannel.order")}{" "}
               <span className="font-monospace fs-13">
                 {selected.externalOrderId}
               </span>
               {" — "}
-              {channelName(channels, selected.channelId, L)}
+              {channelName(channels, selected.channelId, t)}
             </h5>
             <Row className="mb-3">
               {[
-                [L("Tạm tính", "Subtotal"), fmtVnd(selected.subtotal)],
+                [t("mer.omnichannel.subtotal"), fmtVnd(selected.subtotal)],
                 ["VAT", fmtVnd(selected.vatAmount)],
-                [L("Tổng tiền", "Total"), fmtVnd(selected.total)],
+                [t("mer.omnichannel.total"), fmtVnd(selected.total)],
                 [
-                  L("Khách hàng", "Customer"),
-                  customerLabel(L, selected.customerId),
+                  t("mer.omnichannel.customer"),
+                  customerLabel(t, selected.customerId),
                 ],
               ].map(([label, value]) => (
                 <Col md={3} key={label}>
@@ -1015,10 +956,12 @@ function OrdersSection() {
                 <thead className="table-light text-muted">
                   <tr>
                     <th>SKU</th>
-                    <th className="text-end">{L("SL", "Qty")}</th>
-                    <th className="text-end">{L("Đơn giá", "Unit price")}</th>
+                    <th className="text-end">{t("mer.omnichannel.qty")}</th>
+                    <th className="text-end">
+                      {t("mer.omnichannel.unitPrice")}
+                    </th>
                     <th className="text-end">VAT</th>
-                    <th className="text-end">{L("Thành tiền", "Amount")}</th>
+                    <th className="text-end">{t("mer.omnichannel.amount")}</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -1048,16 +991,16 @@ function OrdersSection() {
         <Row>
           <Col xl={3} md={6}>
             <KpiCard
-              label={L("Dòng sao kê đã đối soát", "Reconciled statement rows")}
+              label={t("mer.omnichannel.reconciledStatementRows")}
               value={fmtNum(feeReport.statementCount)}
-              sub={`${fmtNum(feeReport.matchedCount)} ${L("khớp", "matched")} · ${fmtNum(feeReport.discrepancyCount)} ${L("chênh lệch", "discrepancies")} · ${fmtNum(feeReport.unmatchedCount)} ${L("chưa có đơn", "unmatched")}`}
+              sub={`${fmtNum(feeReport.matchedCount)} ${t("mer.omnichannel.matched2")} · ${fmtNum(feeReport.discrepancyCount)} ${t("mer.omnichannel.discrepancies")} · ${fmtNum(feeReport.unmatchedCount)} ${t("mer.omnichannel.unmatched")}`}
               icon="ri-file-list-3-line"
               color="primary"
             />
           </Col>
           <Col xl={3} md={6}>
             <KpiCard
-              label={L("Tổng phí kênh", "Total channel fees")}
+              label={t("mer.omnichannel.totalChannelFees")}
               value={fmtVnd(feeReport.totalFees)}
               icon="ri-percent-line"
               color="warning"
@@ -1065,16 +1008,16 @@ function OrdersSection() {
           </Col>
           <Col xl={3} md={6}>
             <KpiCard
-              label={L("Tổng tiền kênh thanh toán", "Total payouts")}
+              label={t("mer.omnichannel.totalPayouts")}
               value={fmtVnd(feeReport.totalPayout)}
-              sub={`${L("Dự kiến", "Expected")} ${fmtVnd(feeReport.totalExpectedPayout)}`}
+              sub={`${t("mer.omnichannel.expected")} ${fmtVnd(feeReport.totalExpectedPayout)}`}
               icon="ri-bank-card-line"
               color="success"
             />
           </Col>
           <Col xl={3} md={6}>
             <KpiCard
-              label={L("Chênh lệch cần xử lý", "Discrepancy to resolve")}
+              label={t("mer.omnichannel.discrepancyToResolve")}
               value={fmtVnd(feeReport.totalAbsoluteDiscrepancy)}
               icon="ri-alarm-warning-line"
               color="danger"
@@ -1083,10 +1026,7 @@ function OrdersSection() {
         </Row>
       )}
       <CrudDataTable<ChannelFeeStatement>
-        title={L(
-          "Đối soát phí & tiền thanh toán từ sàn",
-          "Marketplace fee & payout reconciliation"
-        )}
+        title={t("mer.omnichannel.marketplaceFeePayoutReconciliation")}
         rows={feePageRows}
         rowKey={f => f.id}
         total={filteredFees.length}
@@ -1098,25 +1038,19 @@ function OrdersSection() {
           setFeeSearch(v);
           setFeePage(1);
         }}
-        searchPlaceholder={L(
-          "Tìm theo mã đơn kênh…",
-          "Search channel order code…"
-        )}
+        searchPlaceholder={t("mer.omnichannel.searchChannelOrderCode")}
         toolbar={
           <Input
             type="select"
             style={{ width: 210 }}
             value={feeStatusFilter}
-            aria-label={L(
-              "Lọc theo kết quả đối soát",
-              "Filter by reconciliation result"
-            )}
+            aria-label={t("mer.omnichannel.filterByReconciliationResult")}
             onChange={e => {
               setFeeStatusFilter(e.target.value as "" | ChannelFeeStatus);
               setFeePage(1);
             }}
           >
-            <option value="">{L("Mọi kết quả", "All results")}</option>
+            <option value="">{t("mer.omnichannel.allResults")}</option>
             {Object.entries(feeStatuses).map(([value, meta]) => (
               <option key={value} value={value}>
                 {meta.label}
@@ -1129,21 +1063,20 @@ function OrdersSection() {
           setFeeChannel(channels[0]?.id ?? "");
           setFeeOpen(true);
         }}
-        addLabel={L("Nhập sao kê phí", "Import fee statement")}
-        emptyTitle={L("Chưa có sao kê phí nào", "No fee statements yet")}
-        emptyHint={L(
-          "Nhập sao kê từ sàn để đối soát phí và tiền thanh toán theo từng đơn.",
-          "Import a marketplace statement to reconcile fees and payouts per order."
+        addLabel={t("mer.omnichannel.importFeeStatement")}
+        emptyTitle={t("mer.omnichannel.noFeeStatementsYet")}
+        emptyHint={t(
+          "mer.omnichannel.importAMarketplaceStatementToReconcileFees"
         )}
         columns={[
           {
             key: "time",
-            header: L("Ngày nhập", "Imported"),
+            header: t("mer.omnichannel.imported2"),
             render: f => fmtTime(f.importedAt),
           },
           {
             key: "external",
-            header: L("Mã đơn kênh", "Channel order code"),
+            header: t("mer.omnichannel.channelOrderCode"),
             render: f => (
               <span className="fw-medium font-monospace fs-12">
                 {f.externalOrderId}
@@ -1152,33 +1085,33 @@ function OrdersSection() {
           },
           {
             key: "channel",
-            header: L("Kênh", "Channel"),
-            render: f => channelName(channels, f.channelId, L),
+            header: t("mer.omnichannel.channel"),
+            render: f => channelName(channels, f.channelId, t),
           },
           {
             key: "orderTotal",
-            header: L("Giá trị đơn", "Order total"),
+            header: t("mer.omnichannel.orderTotal"),
             headerClassName: "text-end",
             className: "text-end",
             render: f => fmtVnd(f.orderTotal),
           },
           {
             key: "fee",
-            header: L("Phí kênh", "Channel fee"),
+            header: t("mer.omnichannel.channelFee"),
             headerClassName: "text-end",
             className: "text-end",
             render: f => fmtVnd(f.feeAmount),
           },
           {
             key: "payout",
-            header: L("Tiền nhận", "Payout"),
+            header: t("mer.omnichannel.payout"),
             headerClassName: "text-end",
             className: "text-end",
             render: f => fmtVnd(f.payoutAmount),
           },
           {
             key: "diff",
-            header: L("Chênh lệch", "Difference"),
+            header: t("mer.omnichannel.difference"),
             headerClassName: "text-end",
             className: "text-end",
             render: f =>
@@ -1198,7 +1131,7 @@ function OrdersSection() {
           },
           {
             key: "status",
-            header: L("Kết quả", "Result"),
+            header: t("mer.omnichannel.result"),
             render: f => (
               <StatusBadge color={feeStatuses[f.status].color}>
                 {feeStatuses[f.status].label}
@@ -1209,10 +1142,10 @@ function OrdersSection() {
       />
 
       <LiveModal
-        L={L}
+        t={t}
         isOpen={importOpen}
-        title={L("Nhập đơn từ kênh bán", "Import channel order")}
-        submitLabel={L("Nhập đơn", "Import order")}
+        title={t("mer.omnichannel.importChannelOrder2")}
+        submitLabel={t("mer.omnichannel.importOrder")}
         busy={busy}
         canSubmit={importValid}
         onClose={() => setImportOpen(false)}
@@ -1220,7 +1153,7 @@ function OrdersSection() {
         size="xl"
       >
         <SelectField
-          label={L("Kênh bán", "Sales channel")}
+          label={t("mer.omnichannel.salesChannel")}
           col={4}
           required
           value={impChannel}
@@ -1231,43 +1164,37 @@ function OrdersSection() {
                   value: c.id,
                   label: c.active
                     ? c.name
-                    : `${c.name} (${L("tạm dừng", "paused")})`,
+                    : `${c.name} (${t("mer.omnichannel.paused")})`,
                 }))
               : [
                   {
                     value: "",
-                    label: L(
-                      "Chưa có kênh nào — hãy tạo kênh trước",
-                      "No channels yet — create one first"
-                    ),
+                    label: t("mer.omnichannel.noChannelsYetCreateOneFirst"),
                   },
                 ]
           }
-          error={reqError(L, impChannel)}
+          error={reqError(t, impChannel)}
           showError={submitted}
         />
         <TextField
-          label={L("Mã đơn trên kênh", "Order code on channel")}
+          label={t("mer.omnichannel.orderCodeOnChannel")}
           col={4}
           required
           value={externalId}
           onChange={setExternalId}
-          error={reqError(L, externalId)}
+          error={reqError(t, externalId)}
           showError={submitted}
-          help={L(
-            "Nhập lại cùng mã sẽ không ghi trùng.",
-            "Re-importing the same code creates no duplicate."
-          )}
+          help={t("mer.omnichannel.reImportingTheSameCodeCreatesNo")}
         />
         <TextField
-          label={L("Tên khách hàng", "Customer name")}
+          label={t("mer.omnichannel.customerName")}
           col={4}
           value={customerName}
           onChange={setCustomerName}
         />
         <Col md={4}>
           <FormGroup className="mb-3">
-            <Label>{L("Số điện thoại khách", "Customer phone")}</Label>
+            <Label>{t("mer.omnichannel.customerPhone")}</Label>
             <Input
               inputMode="tel"
               value={customerPhone}
@@ -1282,7 +1209,7 @@ function OrdersSection() {
           </FormGroup>
         </Col>
         <TextField
-          label={L("Email khách hàng", "Customer email")}
+          label={t("mer.omnichannel.customerEmail")}
           col={4}
           value={customerEmail}
           onChange={setCustomerEmail}
@@ -1291,9 +1218,7 @@ function OrdersSection() {
         />
         <Col md={4}>
           <FormGroup className="mb-3">
-            <Label>
-              {L("Tổng dự kiến (gồm VAT)", "Estimated total (incl. VAT)")}
-            </Label>
+            <Label>{t("mer.omnichannel.estimatedTotalInclVat")}</Label>
             <div className="fw-semibold fs-16" style={{ minHeight: 38 }}>
               {fmtVnd(
                 Math.round(
@@ -1313,7 +1238,8 @@ function OrdersSection() {
         <Col md={12}>
           <div className="d-flex align-items-center mb-2">
             <Label className="mb-0 flex-grow-1">
-              {L("Dòng hàng", "Items")} <span className="text-danger">*</span>
+              {t("mer.omnichannel.items2")}{" "}
+              <span className="text-danger">*</span>
             </Label>
             <Button
               size="sm"
@@ -1321,7 +1247,7 @@ function OrdersSection() {
               onClick={() => setLines([...lines, emptyImportLine()])}
             >
               <i className="ri-add-line align-bottom me-1"></i>
-              {L("Thêm dòng", "Add item")}
+              {t("mer.omnichannel.addItem")}
             </Button>
           </div>
           {lines.map((line, i) => {
@@ -1337,25 +1263,25 @@ function OrdersSection() {
                   required
                   value={line.sku}
                   onChange={v => update({ sku: v })}
-                  error={reqError(L, line.sku)}
+                  error={reqError(t, line.sku)}
                   showError={submitted}
                 />
                 <NumField
-                  label={L("Số lượng", "Quantity")}
+                  label={t("mer.omnichannel.quantity")}
                   col={2}
                   required
                   value={line.quantity}
                   onChange={v => update({ quantity: v })}
-                  error={numError(L, line.quantity, { required: true, min: 1 })}
+                  error={numError(t, line.quantity, { required: true, min: 1 })}
                   showError={submitted || line.quantity !== ""}
                 />
                 <NumField
-                  label={L("Đơn giá (VND)", "Unit price (VND)")}
+                  label={t("mer.omnichannel.unitPriceVnd")}
                   col={3}
                   required
                   value={line.unitPrice}
                   onChange={v => update({ unitPrice: v })}
-                  error={numError(L, line.unitPrice, {
+                  error={numError(t, line.unitPrice, {
                     required: true,
                     min: 0,
                   })}
@@ -1368,7 +1294,7 @@ function OrdersSection() {
                   decimal
                   value={line.vatPercent}
                   onChange={v => update({ vatPercent: v })}
-                  error={numError(L, line.vatPercent, {
+                  error={numError(t, line.vatPercent, {
                     required: true,
                     min: 0,
                     max: 100,
@@ -1384,7 +1310,7 @@ function OrdersSection() {
                           size="sm"
                           color="light"
                           className="text-danger"
-                          aria-label={L("Xóa dòng", "Remove item")}
+                          aria-label={t("mer.omnichannel.removeItem")}
                           onClick={() =>
                             setLines(lines.filter((_, idx) => idx !== i))
                           }
@@ -1402,10 +1328,10 @@ function OrdersSection() {
       </LiveModal>
 
       <LiveModal
-        L={L}
+        t={t}
         isOpen={feeOpen}
-        title={L("Nhập sao kê phí từ sàn", "Import marketplace fee statement")}
-        submitLabel={L("Đối soát sao kê", "Reconcile statement")}
+        title={t("mer.omnichannel.importMarketplaceFeeStatement")}
+        submitLabel={t("mer.omnichannel.reconcileStatement")}
         busy={busy}
         canSubmit={feeValid}
         onClose={() => setFeeOpen(false)}
@@ -1413,7 +1339,7 @@ function OrdersSection() {
         size="xl"
       >
         <SelectField
-          label={L("Kênh bán", "Sales channel")}
+          label={t("mer.omnichannel.salesChannel")}
           col={6}
           required
           value={feeChannel}
@@ -1424,35 +1350,26 @@ function OrdersSection() {
               : [
                   {
                     value: "",
-                    label: L(
-                      "Chưa có kênh nào — hãy tạo kênh trước",
-                      "No channels yet — create one first"
-                    ),
+                    label: t("mer.omnichannel.noChannelsYetCreateOneFirst"),
                   },
                 ]
           }
-          error={reqError(L, feeChannel)}
+          error={reqError(t, feeChannel)}
           showError={feeSubmitted}
         />
         <NumField
-          label={L(
-            "Ngưỡng chênh lệch cho phép (VND)",
-            "Allowed discrepancy (VND)"
-          )}
+          label={t("mer.omnichannel.allowedDiscrepancyVnd")}
           col={6}
           value={tolerance}
           onChange={setTolerance}
-          error={numError(L, tolerance, { min: 0 })}
+          error={numError(t, tolerance, { min: 0 })}
           showError={tolerance !== ""}
-          help={L(
-            "Chênh lệch trong ngưỡng này vẫn tính là khớp.",
-            "Differences within this amount still count as matched."
-          )}
+          help={t("mer.omnichannel.differencesWithinThisAmountStillCountAs")}
         />
         <Col md={12}>
           <div className="d-flex align-items-center mb-2">
             <Label className="mb-0 flex-grow-1">
-              {L("Dòng sao kê theo đơn", "Statement rows per order")}{" "}
+              {t("mer.omnichannel.statementRowsPerOrder")}{" "}
               <span className="text-danger">*</span>
             </Label>
             <Button
@@ -1466,7 +1383,7 @@ function OrdersSection() {
               }
             >
               <i className="ri-add-line align-bottom me-1"></i>
-              {L("Thêm dòng", "Add row")}
+              {t("mer.omnichannel.addRow")}
             </Button>
           </div>
           {feeRows.map((row, i) => {
@@ -1477,30 +1394,30 @@ function OrdersSection() {
             return (
               <Row key={i} className="g-2">
                 <TextField
-                  label={L("Mã đơn trên kênh", "Order code on channel")}
+                  label={t("mer.omnichannel.orderCodeOnChannel")}
                   col={4}
                   required
                   value={row.externalOrderId}
                   onChange={v => update({ externalOrderId: v })}
-                  error={reqError(L, row.externalOrderId)}
+                  error={reqError(t, row.externalOrderId)}
                   showError={feeSubmitted}
                 />
                 <NumField
-                  label={L("Phí kênh (VND)", "Channel fee (VND)")}
+                  label={t("mer.omnichannel.channelFeeVnd")}
                   col={3}
                   required
                   value={row.feeAmount}
                   onChange={v => update({ feeAmount: v })}
-                  error={numError(L, row.feeAmount, { required: true, min: 0 })}
+                  error={numError(t, row.feeAmount, { required: true, min: 0 })}
                   showError={feeSubmitted}
                 />
                 <NumField
-                  label={L("Tiền kênh thanh toán (VND)", "Payout (VND)")}
+                  label={t("mer.omnichannel.payoutVnd")}
                   col={3}
                   required
                   value={row.payoutAmount}
                   onChange={v => update({ payoutAmount: v })}
-                  error={numError(L, row.payoutAmount, {
+                  error={numError(t, row.payoutAmount, {
                     required: true,
                     min: 0,
                   })}
@@ -1515,7 +1432,7 @@ function OrdersSection() {
                           size="sm"
                           color="light"
                           className="text-danger"
-                          aria-label={L("Xóa dòng", "Remove row")}
+                          aria-label={t("mer.omnichannel.removeRow")}
                           onClick={() =>
                             setFeeRows(feeRows.filter((_, idx) => idx !== i))
                           }
@@ -1537,7 +1454,7 @@ function OrdersSection() {
 
 // ── Pre-orders & click & collect ───────────────────────────────────────────
 function PreOrdersSection() {
-  const L = useLang();
+  const { t } = useTranslation();
   const orgId = useOrgId(omniOrgId);
   const { channels } = useChannels(orgId);
   const [search, setSearch] = useState("");
@@ -1564,15 +1481,10 @@ function PreOrdersSection() {
     )
       .then(setResult)
       .catch(e =>
-        setError(
-          errText(
-            e,
-            L("Không tải được đơn đặt trước.", "Could not load pre-orders.")
-          )
-        )
+        setError(errText(e, t("mer.omnichannel.couldNotLoadPreOrders")))
       )
       .finally(() => setLoading(false));
-  }, [orgId, debouncedSearch, status, page, L]);
+  }, [orgId, debouncedSearch, status, page, t]);
   useEffect(load, [load]);
 
   const act = async (fn: () => Promise<unknown>, ok: string, fail: string) => {
@@ -1604,20 +1516,17 @@ function PreOrdersSection() {
   const [warehouse, setWarehouse] = useState("");
   const orderValue = Number(quantity || 0) * Number(unitPrice || 0);
   const depositError =
-    numError(L, deposit, { min: 0 }) ||
+    numError(t, deposit, { min: 0 }) ||
     (Number(deposit || 0) > orderValue && orderValue > 0
-      ? L(
-          "Tiền cọc không được vượt giá trị đơn.",
-          "Deposit cannot exceed the order value."
-        )
+      ? t("mer.omnichannel.depositCannotExceedTheOrderValue")
       : null);
   const createValid =
     customer.trim() !== "" &&
     sku.trim() !== "" &&
-    !numError(L, quantity, { required: true, min: 1 }) &&
-    !numError(L, unitPrice, { required: true, min: 0 }) &&
+    !numError(t, quantity, { required: true, min: 1 }) &&
+    !numError(t, unitPrice, { required: true, min: 0 }) &&
     !depositError &&
-    !numError(L, holdDays, { required: true, min: 1, max: 90 });
+    !numError(t, holdDays, { required: true, min: 1, max: 90 });
   const submitCreate = async () => {
     setSubmitted(true);
     if (!createValid) return;
@@ -1634,24 +1543,18 @@ function PreOrdersSection() {
         fulfillment,
         holdDays: Number(holdDays),
       });
-      notifySuccess(L("Đã tạo đơn đặt trước.", "Pre-order created."));
+      notifySuccess(t("mer.omnichannel.preOrderCreated"));
       setCreateOpen(false);
       setSku("");
       load();
     } catch (e) {
-      notifyError(
-        e,
-        L(
-          "Không tạo được đơn đặt trước. Kiểm tra khách hàng và sản phẩm.",
-          "Could not create the pre-order. Check the customer and product."
-        )
-      );
+      notifyError(e, t("mer.omnichannel.couldNotCreateThePreOrderCheck"));
     } finally {
       setBusy(false);
     }
   };
 
-  const statuses = preorderStatus(L);
+  const statuses = preorderStatus(t);
   const rows = result?.items ?? [];
   const overdue = rows.filter(
     r =>
@@ -1662,13 +1565,13 @@ function PreOrdersSection() {
     <React.Fragment>
       <CrudToastContainer />
       <BreadCrumb
-        title={L("Đơn đặt trước", "Pre-orders")}
-        pageTitle={PAGE_TITLE}
+        title={t("mer.omnichannel.preOrders")}
+        pageTitle={t("mer.omnichannel.pageTitle")}
       />
       <Row>
         <Col xl={4} md={6}>
           <KpiCard
-            label={L("Tổng đơn đặt trước", "Total pre-orders")}
+            label={t("mer.omnichannel.totalPreOrders")}
             value={fmtNum(result?.total ?? 0)}
             icon="ri-calendar-check-line"
             color="primary"
@@ -1676,10 +1579,7 @@ function PreOrdersSection() {
         </Col>
         <Col xl={4} md={6}>
           <KpiCard
-            label={L(
-              "Chờ giữ hàng (trang này)",
-              "Awaiting reservation (this page)"
-            )}
+            label={t("mer.omnichannel.awaitingReservationThisPage")}
             value={fmtNum(rows.filter(r => r.status === "pending").length)}
             icon="ri-time-line"
             color="warning"
@@ -1687,10 +1587,7 @@ function PreOrdersSection() {
         </Col>
         <Col xl={4} md={6}>
           <KpiCard
-            label={L(
-              "Quá hạn giữ (trang này)",
-              "Past hold deadline (this page)"
-            )}
+            label={t("mer.omnichannel.pastHoldDeadlineThisPage")}
             value={fmtNum(overdue)}
             icon="ri-alarm-warning-line"
             color="danger"
@@ -1699,7 +1596,7 @@ function PreOrdersSection() {
       </Row>
       <ErrorNotice error={error} />
       <CrudDataTable<PreOrder>
-        title={L("Danh sách đơn đặt trước", "Pre-order list")}
+        title={t("mer.omnichannel.preOrderList")}
         rows={rows}
         rowKey={p => p.id}
         loading={loading}
@@ -1712,23 +1609,20 @@ function PreOrdersSection() {
           setSearch(v);
           setPage(1);
         }}
-        searchPlaceholder={L(
-          "Tìm theo SKU đặt trước…",
-          "Search pre-order SKU…"
-        )}
+        searchPlaceholder={t("mer.omnichannel.searchPreOrderSku")}
         toolbar={
           <React.Fragment>
             <Input
               type="select"
               style={{ width: 200 }}
               value={status}
-              aria-label={L("Lọc theo trạng thái", "Filter by status")}
+              aria-label={t("mer.omnichannel.filterByStatus")}
               onChange={e => {
                 setStatus(e.target.value as "" | PreOrderStatus);
                 setPage(1);
               }}
             >
-              <option value="">{L("Mọi trạng thái", "All statuses")}</option>
+              <option value="">{t("mer.omnichannel.allStatuses")}</option>
               {Object.entries(statuses).map(([value, meta]) => (
                 <option key={value} value={value}>
                   {meta.label}
@@ -1741,19 +1635,13 @@ function PreOrdersSection() {
               onClick={() =>
                 act(
                   () => expireOverduePreOrders(orgId),
-                  L(
-                    "Đã quét và hết hạn các đơn quá thời gian giữ hàng.",
-                    "Overdue pre-orders have been expired."
-                  ),
-                  L(
-                    "Không quét được đơn quá hạn.",
-                    "Could not expire overdue pre-orders."
-                  )
+                  t("mer.omnichannel.overduePreOrdersHaveBeenExpired"),
+                  t("mer.omnichannel.couldNotExpireOverduePreOrders")
                 )
               }
             >
               <i className="ri-timer-line align-bottom me-1"></i>
-              {L("Hết hạn đơn quá hạn giữ", "Expire overdue holds")}
+              {t("mer.omnichannel.expireOverdueHolds")}
             </Button>
           </React.Fragment>
         }
@@ -1761,18 +1649,15 @@ function PreOrdersSection() {
           setSubmitted(false);
           setCreateOpen(true);
         }}
-        addLabel={L("Tạo đơn đặt trước", "New pre-order")}
-        emptyTitle={L("Chưa có đơn đặt trước nào", "No pre-orders yet")}
-        emptyHint={L(
-          "Tạo đơn đầu tiên để giữ hàng cho khách.",
-          "Create the first pre-order to hold stock for a customer."
-        )}
+        addLabel={t("mer.omnichannel.newPreOrder")}
+        emptyTitle={t("mer.omnichannel.noPreOrdersYet")}
+        emptyHint={t("mer.omnichannel.createTheFirstPreOrderToHold")}
         selectedKey={selected?.id ?? null}
         onRowClick={p => setSelected(p)}
         columns={[
           {
             key: "time",
-            header: L("Thời gian", "Time"),
+            header: t("mer.omnichannel.time"),
             render: p => fmtTime(p.createdAt),
           },
           {
@@ -1784,14 +1669,14 @@ function PreOrdersSection() {
           },
           {
             key: "qty",
-            header: L("SL", "Qty"),
+            header: t("mer.omnichannel.qty"),
             headerClassName: "text-end",
             className: "text-end",
             render: p => fmtNum(p.quantity),
           },
           {
             key: "value",
-            header: L("Giá trị / cọc", "Value / deposit"),
+            header: t("mer.omnichannel.valueDeposit"),
             headerClassName: "text-end",
             className: "text-end",
             render: p => (
@@ -1800,22 +1685,22 @@ function PreOrdersSection() {
                   {fmtVnd(p.quantity * p.unitPrice)}
                 </span>
                 <span className="text-muted fs-12 d-block">
-                  {L("cọc", "deposit")} {fmtVnd(p.depositAmount)}
+                  {t("mer.omnichannel.deposit")} {fmtVnd(p.depositAmount)}
                 </span>
               </React.Fragment>
             ),
           },
           {
             key: "fulfillment",
-            header: L("Hình thức", "Fulfillment"),
+            header: t("mer.omnichannel.fulfillment"),
             render: p =>
               p.fulfillment === "store-pickup"
-                ? L("Nhận tại cửa hàng", "Store pickup")
-                : L("Giao hàng", "Delivery"),
+                ? t("mer.omnichannel.storePickup")
+                : t("mer.omnichannel.delivery"),
           },
           {
             key: "status",
-            header: L("Trạng thái", "Status"),
+            header: t("mer.omnichannel.status"),
             render: p => (
               <StatusBadge color={statuses[p.status].color}>
                 {statuses[p.status].label}
@@ -1824,37 +1709,33 @@ function PreOrdersSection() {
           },
           {
             key: "hold",
-            header: L("Giữ tới", "Hold until"),
+            header: t("mer.omnichannel.holdUntil"),
             render: p => fmtTime(p.holdUntil),
           },
           {
             key: "actions",
-            header: L("Thao tác", "Actions"),
+            header: t("mer.omnichannel.actions"),
             headerClassName: "text-end",
             className: "text-end",
             render: p => (
               <CrudRowActions
                 actions={[
                   {
-                    label: L("Giữ hàng", "Reserve stock"),
+                    label: t("mer.omnichannel.reserveStock"),
                     icon: "ri-archive-line",
                     hidden: p.status !== "pending",
                     disabled: busy,
                     onClick: () =>
                       act(
                         () => reservePreOrder(orgId, p.id),
-                        L(
-                          "Đã giữ hàng cho đơn đặt trước.",
-                          "Stock reserved for the pre-order."
-                        ),
-                        L(
-                          "Không giữ được hàng. Kiểm tra tồn khả dụng.",
-                          "Could not reserve stock. Check availability."
+                        t("mer.omnichannel.stockReservedForThePreOrder"),
+                        t(
+                          "mer.omnichannel.couldNotReserveStockCheckAvailability"
                         )
                       ),
                   },
                   {
-                    label: L("Xác nhận khách nhận hàng", "Confirm pickup"),
+                    label: t("mer.omnichannel.confirmPickup"),
                     icon: "ri-check-line",
                     hidden: p.status !== "ready-for-pickup",
                     onClick: () => {
@@ -1863,7 +1744,7 @@ function PreOrdersSection() {
                     },
                   },
                   {
-                    label: L("Huỷ đơn", "Cancel pre-order"),
+                    label: t("mer.omnichannel.cancelPreOrder"),
                     icon: "ri-close-line",
                     color: "danger",
                     hidden: !(
@@ -1881,33 +1762,33 @@ function PreOrdersSection() {
         <Card>
           <CardBody>
             <h5 className="card-title mb-3">
-              {L("Chi tiết đơn đặt trước", "Pre-order detail")} —{" "}
+              {t("mer.omnichannel.preOrderDetail")} —{" "}
               <span className="font-monospace fs-13">{selected.sku}</span>
             </h5>
             <Row>
               {[
-                [L("Trạng thái", "Status"), statuses[selected.status].label],
+                [t("mer.omnichannel.status"), statuses[selected.status].label],
                 [
-                  L("Khách hàng", "Customer"),
-                  customerLabel(L, selected.customerId),
+                  t("mer.omnichannel.customer"),
+                  customerLabel(t, selected.customerId),
                 ],
                 [
-                  L("Kênh", "Channel"),
+                  t("mer.omnichannel.channel"),
                   selected.channelId
-                    ? channelName(channels, selected.channelId, L)
-                    : L("Tại cửa hàng", "In store"),
+                    ? channelName(channels, selected.channelId, t)
+                    : t("mer.omnichannel.inStore"),
                 ],
-                [L("Đơn giá", "Unit price"), fmtVnd(selected.unitPrice)],
-                [L("Tiền cọc", "Deposit"), fmtVnd(selected.depositAmount)],
+                [t("mer.omnichannel.unitPrice"), fmtVnd(selected.unitPrice)],
+                [t("mer.omnichannel.deposit2"), fmtVnd(selected.depositAmount)],
                 [
-                  L("Còn phải thu", "Balance due"),
+                  t("mer.omnichannel.balanceDue"),
                   fmtVnd(
                     selected.quantity * selected.unitPrice -
                       selected.depositAmount
                   ),
                 ],
-                [L("Giữ tới", "Hold until"), fmtTime(selected.holdUntil)],
-                [L("Tạo lúc", "Created"), fmtTime(selected.createdAt)],
+                [t("mer.omnichannel.holdUntil"), fmtTime(selected.holdUntil)],
+                [t("mer.omnichannel.created"), fmtTime(selected.createdAt)],
               ].map(([label, value]) => (
                 <Col md={3} key={label} className="mb-3">
                   <div className="text-muted fs-13">{label}</div>
@@ -1920,22 +1801,22 @@ function PreOrdersSection() {
       )}
 
       <LiveModal
-        L={L}
+        t={t}
         isOpen={createOpen}
-        title={L("Tạo đơn đặt trước", "New pre-order")}
-        submitLabel={L("Tạo đơn đặt trước", "Create pre-order")}
+        title={t("mer.omnichannel.newPreOrder")}
+        submitLabel={t("mer.omnichannel.createPreOrder")}
         busy={busy}
         canSubmit={createValid}
         onClose={() => setCreateOpen(false)}
         onSubmit={submitCreate}
       >
         <TextField
-          label={L("Mã khách hàng", "Customer code")}
+          label={t("mer.omnichannel.customerCode")}
           col={6}
           required
           value={customer}
           onChange={setCustomer}
-          error={reqError(L, customer)}
+          error={reqError(t, customer)}
           showError={submitted}
         />
         <TextField
@@ -1944,29 +1825,29 @@ function PreOrdersSection() {
           required
           value={sku}
           onChange={setSku}
-          error={reqError(L, sku)}
+          error={reqError(t, sku)}
           showError={submitted}
         />
         <NumField
-          label={L("Số lượng", "Quantity")}
+          label={t("mer.omnichannel.quantity")}
           col={3}
           required
           value={quantity}
           onChange={setQuantity}
-          error={numError(L, quantity, { required: true, min: 1 })}
+          error={numError(t, quantity, { required: true, min: 1 })}
           showError={submitted || quantity !== ""}
         />
         <NumField
-          label={L("Đơn giá (VND)", "Unit price (VND)")}
+          label={t("mer.omnichannel.unitPriceVnd")}
           col={5}
           required
           value={unitPrice}
           onChange={setUnitPrice}
-          error={numError(L, unitPrice, { required: true, min: 0 })}
+          error={numError(t, unitPrice, { required: true, min: 0 })}
           showError={submitted}
         />
         <NumField
-          label={L("Tiền cọc (VND)", "Deposit (VND)")}
+          label={t("mer.omnichannel.depositVnd")}
           col={4}
           value={deposit}
           onChange={setDeposit}
@@ -1974,57 +1855,54 @@ function PreOrdersSection() {
           showError={submitted || deposit !== ""}
           help={
             orderValue > 0
-              ? `${L("Giá trị đơn", "Order value")} ${fmtVnd(orderValue)}`
+              ? `${t("mer.omnichannel.orderValue")} ${fmtVnd(orderValue)}`
               : undefined
           }
         />
         <SelectField
-          label={L("Hình thức nhận hàng", "Fulfillment")}
+          label={t("mer.omnichannel.fulfillment2")}
           col={4}
           value={fulfillment}
           onChange={v => setFulfillment(v as "store-pickup" | "delivery")}
           options={[
             {
               value: "store-pickup",
-              label: L("Nhận tại cửa hàng", "Store pickup"),
+              label: t("mer.omnichannel.storePickup"),
             },
-            { value: "delivery", label: L("Giao hàng", "Delivery") },
+            { value: "delivery", label: t("mer.omnichannel.delivery") },
           ]}
         />
         <NumField
-          label={L("Số ngày giữ hàng", "Hold days")}
+          label={t("mer.omnichannel.holdDays")}
           col={4}
           required
           value={holdDays}
           onChange={setHoldDays}
-          error={numError(L, holdDays, { required: true, min: 1, max: 90 })}
+          error={numError(t, holdDays, { required: true, min: 1, max: 90 })}
           showError={submitted || holdDays !== ""}
         />
         <SelectField
-          label={L("Kênh bán (tuỳ chọn)", "Sales channel (optional)")}
+          label={t("mer.omnichannel.salesChannelOptional")}
           col={4}
           value={channelId}
           onChange={setChannelId}
           options={[
-            { value: "", label: L("Tại cửa hàng", "In store") },
+            { value: "", label: t("mer.omnichannel.inStore") },
             ...channels.map(c => ({ value: c.id, label: c.name })),
           ]}
         />
         <TextField
-          label={L(
-            "Mã kho giữ hàng (tuỳ chọn)",
-            "Holding warehouse code (optional)"
-          )}
+          label={t("mer.omnichannel.holdingWarehouseCodeOptional")}
           value={warehouse}
           onChange={setWarehouse}
         />
       </LiveModal>
 
       <LiveModal
-        L={L}
+        t={t}
         isOpen={!!pickupFor}
-        title={L("Xác nhận khách nhận hàng", "Confirm pickup")}
-        submitLabel={L("Xác nhận đã nhận", "Confirm pickup")}
+        title={t("mer.omnichannel.confirmPickup")}
+        submitLabel={t("mer.omnichannel.confirmPickup2")}
         busy={busy}
         canSubmit={pickupCode.trim() !== ""}
         onClose={() => setPickupFor(null)}
@@ -2034,49 +1912,40 @@ function PreOrdersSection() {
           setPickupFor(null);
           act(
             () => confirmPickup(orgId, target.id, pickupCode.trim()),
-            L(
-              "Đã xác nhận khách nhận hàng; tồn đã xuất đúng một lần.",
-              "Pickup confirmed; stock issued exactly once."
-            ),
-            L(
-              "Mã nhận hàng chưa đúng hoặc đơn không còn sẵn sàng.",
-              "Pickup code is incorrect or the order is no longer ready."
-            )
+            t("mer.omnichannel.pickupConfirmedStockIssuedExactlyOnce"),
+            t("mer.omnichannel.pickupCodeIsIncorrectOrTheOrder")
           );
         }}
         size="sm"
       >
         <TextField
-          label={L("Mã nhận hàng khách cung cấp", "Pickup code from customer")}
+          label={t("mer.omnichannel.pickupCodeFromCustomer")}
           required
           value={pickupCode}
           onChange={setPickupCode}
-          error={reqError(L, pickupCode)}
+          error={reqError(t, pickupCode)}
           showError={pickupCode !== ""}
-          help={L(
-            "Nhập mã khách nhận được khi đặt hàng.",
-            "Enter the code the customer received when ordering."
-          )}
+          help={t("mer.omnichannel.enterTheCodeTheCustomerReceivedWhen")}
         />
       </LiveModal>
 
       <DeleteConfirmModal
         isOpen={!!cancelling}
-        title={L("Huỷ đơn đặt trước?", "Cancel pre-order?")}
+        title={t("mer.omnichannel.cancelPreOrder2")}
         message={
           cancelling
-            ? L(
-                `Huỷ đơn đặt trước ${cancelling.sku} ×${cancelling.quantity} và giải phóng hàng đang giữ?`,
-                `Cancel pre-order ${cancelling.sku} ×${cancelling.quantity} and release held stock?`
-              )
+            ? t("mer.omnichannel.cancelPreOrderAndReleaseHeldStock", {
+                v1: cancelling.sku,
+                v2: cancelling.quantity,
+              })
             : ""
         }
-        confirmLabel={L("Huỷ đơn", "Cancel pre-order")}
+        confirmLabel={t("mer.omnichannel.cancelPreOrder")}
         onClose={() => setCancelling(null)}
         onConfirm={async () => {
           if (!cancelling) return;
           await cancelPreOrder(orgId, cancelling.id);
-          notifySuccess(L("Đã huỷ đơn đặt trước.", "Pre-order cancelled."));
+          notifySuccess(t("mer.omnichannel.preOrderCancelled"));
           load();
         }}
       />
@@ -2086,7 +1955,7 @@ function PreOrdersSection() {
 
 // ── Channels (configuration + availability + channel prices) ───────────────
 function ChannelsSection() {
-  const L = useLang();
+  const { t } = useTranslation();
   const orgId = useOrgId(omniOrgId);
   const [search, setSearch] = useState("");
   const debouncedSearch = useDebounced(search);
@@ -2114,15 +1983,10 @@ function ChannelsSection() {
     )
       .then(setResult)
       .catch(e =>
-        setError(
-          errText(
-            e,
-            L("Không tải được danh sách kênh.", "Could not load channels.")
-          )
-        )
+        setError(errText(e, t("mer.omnichannel.couldNotLoadChannels")))
       )
       .finally(() => setLoading(false));
-  }, [orgId, debouncedSearch, typeFilter, page, L]);
+  }, [orgId, debouncedSearch, typeFilter, page, t]);
   useEffect(load, [load]);
 
   const openChannel = useCallback(
@@ -2131,16 +1995,13 @@ function ChannelsSection() {
       getChannel(orgId, id)
         .then(setSelected)
         .catch(e =>
-          notifyError(
-            e,
-            L("Không tải được kênh.", "Could not load the channel.")
-          )
+          notifyError(e, t("mer.omnichannel.couldNotLoadTheChannel"))
         );
       getChannelAvailability(orgId, id)
         .then(setAvailability)
         .catch(() => setAvailability([]));
     },
-    [orgId, L]
+    [orgId, t]
   );
   useEffect(() => {
     if (!selected) return;
@@ -2161,7 +2022,7 @@ function ChannelsSection() {
   const formValid =
     name.trim() !== "" &&
     warehouse.trim() !== "" &&
-    !numError(L, stockBuffer, { required: true, min: 0 });
+    !numError(t, stockBuffer, { required: true, min: 0 });
   const openCreate = () => {
     setEditing(null);
     setSubmitted(false);
@@ -2194,7 +2055,7 @@ function ChannelsSection() {
           stockBuffer: Number(stockBuffer),
           active,
         });
-        notifySuccess(L("Đã cập nhật kênh bán.", "Channel updated."));
+        notifySuccess(t("mer.omnichannel.channelUpdated"));
         setSelected(updated);
       } else {
         const created = await createChannel(orgId, {
@@ -2203,7 +2064,7 @@ function ChannelsSection() {
           warehouseId: warehouse.trim(),
           stockBuffer: Number(stockBuffer),
         });
-        notifySuccess(L("Đã tạo kênh bán.", "Channel created."));
+        notifySuccess(t("mer.omnichannel.channelCreated"));
         setSelected(created);
         getChannelAvailability(orgId, created.id)
           .then(setAvailability)
@@ -2212,10 +2073,7 @@ function ChannelsSection() {
       setFormOpen(false);
       load();
     } catch (e) {
-      notifyError(
-        e,
-        L("Không lưu được kênh bán.", "Could not save the channel.")
-      );
+      notifyError(e, t("mer.omnichannel.couldNotSaveTheChannel"));
     } finally {
       setBusy(false);
     }
@@ -2226,16 +2084,13 @@ function ChannelsSection() {
       const updated = await updateChannel(orgId, c.id, { active: !c.active });
       notifySuccess(
         updated.active
-          ? L("Đã mở bán lại trên kênh.", "Channel resumed selling.")
-          : L("Đã tạm dừng kênh bán.", "Channel paused.")
+          ? t("mer.omnichannel.channelResumedSelling")
+          : t("mer.omnichannel.channelPaused")
       );
       if (selected?.id === c.id) setSelected(updated);
       load();
     } catch (e) {
-      notifyError(
-        e,
-        L("Không đổi được trạng thái kênh.", "Could not change channel status.")
-      );
+      notifyError(e, t("mer.omnichannel.couldNotChangeChannelStatus"));
     } finally {
       setBusy(false);
     }
@@ -2248,7 +2103,7 @@ function ChannelsSection() {
   const [priceValue, setPriceValue] = useState("");
   const priceValid =
     priceSku.trim() !== "" &&
-    !numError(L, priceValue, { required: true, min: 0 });
+    !numError(t, priceValue, { required: true, min: 0 });
   const submitPrice = async () => {
     setPriceSubmitted(true);
     if (!priceValid || !selected) return;
@@ -2258,12 +2113,7 @@ function ChannelsSection() {
         sku: priceSku.trim(),
         price: Number(priceValue),
       });
-      notifySuccess(
-        L(
-          "Đã đặt giá kênh; thay đổi đã vào nhật ký giá.",
-          "Channel price set and logged."
-        )
-      );
+      notifySuccess(t("mer.omnichannel.channelPriceSetAndLogged"));
       setPriceOpen(false);
       setPriceSku("");
       setPriceValue("");
@@ -2271,37 +2121,30 @@ function ChannelsSection() {
         .then(setPrices)
         .catch(() => undefined);
     } catch (e) {
-      notifyError(
-        e,
-        L("Không đặt được giá kênh.", "Could not set the channel price.")
-      );
+      notifyError(e, t("mer.omnichannel.couldNotSetTheChannelPrice"));
     } finally {
       setBusy(false);
     }
   };
 
   const rows = result?.items ?? [];
-  const filteredAvail = availability.filter(
-    a =>
-      !availSearch.trim() ||
-      a.sku.toLowerCase().includes(availSearch.trim().toLowerCase())
+  const filteredAvail = availability.filter(a =>
+    matchesSearch(availSearch, a.sku)
   );
-  const filteredPrices = (prices?.items ?? []).filter(
-    p =>
-      !priceSearch.trim() ||
-      p.sku.toLowerCase().includes(priceSearch.trim().toLowerCase())
+  const filteredPrices = (prices?.items ?? []).filter(p =>
+    matchesSearch(priceSearch, p.sku)
   );
   return (
     <React.Fragment>
       <CrudToastContainer />
       <BreadCrumb
-        title={L("Kênh bán", "Sales channels")}
-        pageTitle={PAGE_TITLE}
+        title={t("mer.omnichannel.salesChannels")}
+        pageTitle={t("mer.omnichannel.pageTitle")}
       />
       <Row>
         <Col xl={4} md={6}>
           <KpiCard
-            label={L("Tổng kênh bán", "Total channels")}
+            label={t("mer.omnichannel.totalChannels")}
             value={fmtNum(result?.total ?? 0)}
             icon="ri-global-line"
             color="primary"
@@ -2309,7 +2152,7 @@ function ChannelsSection() {
         </Col>
         <Col xl={4} md={6}>
           <KpiCard
-            label={L("Đang bán (trang này)", "Selling (this page)")}
+            label={t("mer.omnichannel.sellingThisPage")}
             value={fmtNum(rows.filter(c => c.active).length)}
             icon="ri-store-2-line"
             color="success"
@@ -2317,7 +2160,7 @@ function ChannelsSection() {
         </Col>
         <Col xl={4} md={6}>
           <KpiCard
-            label={L("Tạm dừng (trang này)", "Paused (this page)")}
+            label={t("mer.omnichannel.pausedThisPage")}
             value={fmtNum(rows.filter(c => !c.active).length)}
             icon="ri-pause-circle-line"
             color="warning"
@@ -2326,7 +2169,7 @@ function ChannelsSection() {
       </Row>
       <ErrorNotice error={error} />
       <CrudDataTable<SalesChannel>
-        title={L("Danh sách kênh bán", "Channel list")}
+        title={t("mer.omnichannel.channelList")}
         rows={rows}
         rowKey={c => c.id}
         loading={loading}
@@ -2339,95 +2182,94 @@ function ChannelsSection() {
           setSearch(v);
           setPage(1);
         }}
-        searchPlaceholder={L("Tìm theo tên kênh…", "Search channel name…")}
+        searchPlaceholder={t("mer.omnichannel.searchChannelName")}
         toolbar={
           <Input
             type="select"
             style={{ width: 220 }}
             value={typeFilter}
-            aria-label={L("Lọc theo loại kênh", "Filter by channel type")}
+            aria-label={t("mer.omnichannel.filterByChannelType")}
             onChange={e => {
               setTypeFilter(e.target.value as "" | ChannelType);
               setPage(1);
             }}
           >
-            <option value="">{L("Mọi loại kênh", "All channel types")}</option>
+            <option value="">{t("mer.omnichannel.allChannelTypes")}</option>
             <option value="web-storefront">
-              {L("Website bán hàng", "Web storefront")}
+              {t("mer.omnichannel.webStorefront")}
             </option>
             <option value="marketplace">
-              {L("Sàn thương mại điện tử", "Marketplace")}
+              {t("mer.omnichannel.marketplace")}
             </option>
-            <option value="social">{L("Mạng xã hội", "Social")}</option>
+            <option value="social">{t("mer.omnichannel.social")}</option>
           </Input>
         }
         onAdd={openCreate}
-        addLabel={L("Tạo kênh bán", "New channel")}
-        emptyTitle={L("Chưa có kênh bán nào", "No channels yet")}
-        emptyHint={L(
-          "Tạo kênh đầu tiên cho website, sàn hoặc mạng xã hội.",
-          "Create the first channel for web, marketplace or social."
-        )}
+        addLabel={t("mer.omnichannel.newChannel")}
+        emptyTitle={t("mer.omnichannel.noChannelsYet")}
+        emptyHint={t("mer.omnichannel.createTheFirstChannelForWebMarketplace")}
         selectedKey={selected?.id ?? null}
         onRowClick={c => openChannel(c.id)}
         columns={[
           {
             key: "name",
-            header: L("Tên kênh", "Channel"),
+            header: t("mer.omnichannel.channel2"),
             render: c => <span className="fw-medium">{c.name}</span>,
           },
           {
             key: "type",
-            header: L("Loại kênh", "Type"),
+            header: t("mer.omnichannel.type"),
             render: c => (
               <StatusBadge color="info">
-                {channelTypeLabel(L, c.type)}
+                {channelTypeLabel(t, c.type)}
               </StatusBadge>
             ),
           },
           {
             key: "buffer",
-            header: L("Đệm tồn an toàn", "Stock buffer"),
+            header: t("mer.omnichannel.stockBuffer"),
             headerClassName: "text-end",
             className: "text-end",
             render: c => fmtNum(c.stockBuffer),
           },
           {
             key: "created",
-            header: L("Ngày tạo", "Created"),
+            header: t("mer.omnichannel.created2"),
             render: c => fmtTime(c.createdAt),
           },
           {
             key: "status",
-            header: L("Trạng thái", "Status"),
+            header: t("mer.omnichannel.status"),
             render: c => (
               <StatusBadge color={c.active ? "success" : "secondary"}>
-                {c.active ? L("Đang bán", "Selling") : L("Tạm dừng", "Paused")}
+                {c.active
+                  ? t("mer.omnichannel.selling")
+                  : t("mer.omnichannel.paused2")}
               </StatusBadge>
             ),
           },
           {
             key: "actions",
-            header: L("Thao tác", "Actions"),
+            header: t("mer.omnichannel.actions"),
             headerClassName: "text-end",
             className: "text-end",
             render: c => (
               <CrudRowActions
                 actions={[
                   {
-                    label: L("Quản lý kênh", "Manage channel"),
+                    label: t("mer.omnichannel.manageChannel"),
                     icon: "ri-settings-3-line",
                     onClick: () => openChannel(c.id),
                   },
                   {
-                    label: L("Sửa cấu hình", "Edit settings"),
+                    label: t("mer.omnichannel.editSettings"),
                     icon: "ri-pencil-fill",
                     onClick: () => openEdit(c),
                   },
                   {
                     label: c.active
-                      ? L("Tạm dừng bán", "Pause selling")
-                      : L("Mở bán lại", "Resume selling"),
+                      ? t("mer.omnichannel.pauseSelling")
+                      : t("mer.omnichannel.resumeSelling"),
                     icon: c.active
                       ? "ri-pause-circle-line"
                       : "ri-play-circle-line",
@@ -2446,12 +2288,12 @@ function ChannelsSection() {
             <CardBody>
               <div className="d-flex align-items-center flex-wrap gap-2">
                 <h5 className="card-title mb-0 flex-grow-1">
-                  {L("Cấu hình kênh", "Channel settings")} — {selected.name}
+                  {t("mer.omnichannel.channelSettings")} — {selected.name}
                 </h5>
                 <StatusBadge color={selected.active ? "success" : "secondary"}>
                   {selected.active
-                    ? L("Đang bán", "Selling")
-                    : L("Tạm dừng", "Paused")}
+                    ? t("mer.omnichannel.selling")
+                    : t("mer.omnichannel.paused2")}
                 </StatusBadge>
                 <Button
                   size="sm"
@@ -2459,35 +2301,30 @@ function ChannelsSection() {
                   onClick={() => openEdit(selected)}
                 >
                   <i className="ri-pencil-fill align-bottom me-1"></i>
-                  {L("Sửa cấu hình", "Edit settings")}
+                  {t("mer.omnichannel.editSettings")}
                 </Button>
               </div>
               <p className="text-muted fs-13 mt-2 mb-0">
-                {channelTypeLabel(L, selected.type)} ·{" "}
-                {L("đệm tồn an toàn", "stock buffer")}{" "}
+                {channelTypeLabel(t, selected.type)} ·{" "}
+                {t("mer.omnichannel.stockBuffer2")}{" "}
                 {fmtNum(selected.stockBuffer)}{" "}
-                {L(
-                  "đơn vị — tồn trên kênh bằng tồn khả dụng của kho trừ đệm an toàn.",
-                  "units — channel stock is warehouse availability minus the buffer."
+                {t(
+                  "mer.omnichannel.unitsChannelStockIsWarehouseAvailabilityMinus"
                 )}
               </p>
             </CardBody>
           </Card>
           <CrudDataTable<ChannelAvailability>
-            title={L("Tồn khả dụng trên kênh", "Channel availability")}
+            title={t("mer.omnichannel.channelAvailability")}
             rows={filteredAvail}
             rowKey={a => a.sku}
             total={filteredAvail.length}
             searchValue={availSearch}
             onSearchChange={setAvailSearch}
-            searchPlaceholder={L("Tìm theo SKU…", "Search SKU…")}
-            emptyTitle={L(
-              "Chưa có dữ liệu tồn cho kênh này",
-              "No stock data for this channel"
-            )}
-            emptyHint={L(
-              "Nhập hàng vào kho bán của kênh để bắt đầu bán.",
-              "Receive stock into the channel warehouse to start selling."
+            searchPlaceholder={t("mer.omnichannel.searchSku")}
+            emptyTitle={t("mer.omnichannel.noStockDataForThisChannel")}
+            emptyHint={t(
+              "mer.omnichannel.receiveStockIntoTheChannelWarehouseTo"
             )}
             columns={[
               {
@@ -2501,28 +2338,28 @@ function ChannelsSection() {
               },
               {
                 key: "onHand",
-                header: L("Tồn thực", "On hand"),
+                header: t("mer.omnichannel.onHand"),
                 headerClassName: "text-end",
                 className: "text-end",
                 render: a => fmtNum(a.onHand),
               },
               {
                 key: "available",
-                header: L("Khả dụng", "Available"),
+                header: t("mer.omnichannel.available"),
                 headerClassName: "text-end",
                 className: "text-end",
                 render: a => fmtNum(a.available),
               },
               {
                 key: "buffer",
-                header: L("Đệm an toàn", "Buffer"),
+                header: t("mer.omnichannel.buffer"),
                 headerClassName: "text-end",
                 className: "text-end",
                 render: a => fmtNum(a.buffer),
               },
               {
                 key: "channelAvailable",
-                header: L("Kênh còn bán được", "Sellable on channel"),
+                header: t("mer.omnichannel.sellableOnChannel"),
                 headerClassName: "text-end",
                 className: "text-end fw-medium",
                 render: a => (
@@ -2538,7 +2375,7 @@ function ChannelsSection() {
             ]}
           />
           <CrudDataTable<ChannelPrice>
-            title={L("Bảng giá của kênh", "Channel price list")}
+            title={t("mer.omnichannel.channelPriceList")}
             rows={filteredPrices}
             rowKey={p => p.id}
             total={prices?.total ?? 0}
@@ -2547,23 +2384,14 @@ function ChannelsSection() {
             onPageChange={setPricePage}
             searchValue={priceSearch}
             onSearchChange={setPriceSearch}
-            searchPlaceholder={L(
-              "Tìm theo SKU trong trang…",
-              "Search SKU on this page…"
-            )}
+            searchPlaceholder={t("mer.omnichannel.searchSkuOnThisPage")}
             onAdd={() => {
               setPriceSubmitted(false);
               setPriceOpen(true);
             }}
-            addLabel={L("Đặt giá kênh", "Set channel price")}
-            emptyTitle={L(
-              "Kênh chưa có giá riêng",
-              "No channel-specific prices"
-            )}
-            emptyHint={L(
-              "Đặt giá riêng cho từng SKU trên kênh này.",
-              "Set a channel-specific price per SKU."
-            )}
+            addLabel={t("mer.omnichannel.setChannelPrice")}
+            emptyTitle={t("mer.omnichannel.noChannelSpecificPrices")}
+            emptyHint={t("mer.omnichannel.setAChannelSpecificPricePerSku")}
             columns={[
               {
                 key: "sku",
@@ -2576,26 +2404,26 @@ function ChannelsSection() {
               },
               {
                 key: "price",
-                header: L("Giá kênh", "Channel price"),
+                header: t("mer.omnichannel.channelPrice"),
                 headerClassName: "text-end",
                 className: "text-end fw-medium",
                 render: p => fmtVnd(p.price),
               },
               {
                 key: "updated",
-                header: L("Cập nhật", "Updated"),
+                header: t("mer.omnichannel.updated"),
                 render: p => fmtTime(p.updatedAt),
               },
               {
                 key: "actions",
-                header: L("Thao tác", "Actions"),
+                header: t("mer.omnichannel.actions"),
                 headerClassName: "text-end",
                 className: "text-end",
                 render: p => (
                   <CrudRowActions
                     actions={[
                       {
-                        label: L("Đổi giá", "Change price"),
+                        label: t("mer.omnichannel.changePrice"),
                         icon: "ri-pencil-fill",
                         onClick: () => {
                           setPriceSku(p.sku);
@@ -2614,17 +2442,17 @@ function ChannelsSection() {
       )}
 
       <LiveModal
-        L={L}
+        t={t}
         isOpen={formOpen}
         title={
           editing
-            ? L("Sửa cấu hình kênh", "Edit channel settings")
-            : L("Tạo kênh bán", "New sales channel")
+            ? t("mer.omnichannel.editChannelSettings")
+            : t("mer.omnichannel.newSalesChannel")
         }
         submitLabel={
           editing
-            ? L("Lưu cấu hình", "Save settings")
-            : L("Tạo kênh", "Create channel")
+            ? t("mer.omnichannel.saveSettings")
+            : t("mer.omnichannel.createChannel")
         }
         busy={busy}
         canSubmit={formValid}
@@ -2632,7 +2460,7 @@ function ChannelsSection() {
         onSubmit={submitForm}
       >
         <SelectField
-          label={L("Loại kênh", "Channel type")}
+          label={t("mer.omnichannel.channelType")}
           col={6}
           value={type}
           onChange={v => setType(v as ChannelType)}
@@ -2640,57 +2468,48 @@ function ChannelsSection() {
           options={[
             {
               value: "marketplace",
-              label: L("Sàn thương mại điện tử", "Marketplace"),
+              label: t("mer.omnichannel.marketplace"),
             },
             {
               value: "web-storefront",
-              label: L("Website bán hàng", "Web storefront"),
+              label: t("mer.omnichannel.webStorefront"),
             },
-            { value: "social", label: L("Mạng xã hội", "Social") },
+            { value: "social", label: t("mer.omnichannel.social") },
           ]}
           help={
             editing
-              ? L(
-                  "Loại kênh không đổi sau khi tạo.",
-                  "Channel type cannot change after creation."
-                )
+              ? t("mer.omnichannel.channelTypeCannotChangeAfterCreation")
               : undefined
           }
         />
         <TextField
-          label={L("Tên kênh", "Channel name")}
+          label={t("mer.omnichannel.channelName")}
           col={6}
           required
           value={name}
           onChange={setName}
-          placeholder={L(
-            "Ví dụ: Shopee Mall, Website chính…",
-            "e.g. Shopee Mall, Main website…"
-          )}
-          error={reqError(L, name)}
+          placeholder={t("mer.omnichannel.eGShopeeMallMainWebsite")}
+          error={reqError(t, name)}
           showError={submitted}
         />
         <TextField
-          label={L("Mã kho bán", "Selling warehouse code")}
+          label={t("mer.omnichannel.sellingWarehouseCode")}
           col={6}
           required
           value={warehouse}
           onChange={setWarehouse}
-          error={reqError(L, warehouse)}
+          error={reqError(t, warehouse)}
           showError={submitted}
         />
         <NumField
-          label={L("Đệm tồn an toàn (đơn vị)", "Stock buffer (units)")}
+          label={t("mer.omnichannel.stockBufferUnits")}
           col={6}
           required
           value={stockBuffer}
           onChange={setStockBuffer}
-          error={numError(L, stockBuffer, { required: true, min: 0 })}
+          error={numError(t, stockBuffer, { required: true, min: 0 })}
           showError={submitted || stockBuffer !== ""}
-          help={L(
-            "Giữ lại số lượng này, không bán trên kênh.",
-            "This quantity is held back from channel sales."
-          )}
+          help={t("mer.omnichannel.thisQuantityIsHeldBackFromChannel")}
         />
         {editing && (
           <Col md={12}>
@@ -2704,7 +2523,7 @@ function ChannelsSection() {
                   onChange={e => setActive(e.target.checked)}
                 />
                 <Label className="form-check-label" for="channel-active">
-                  {L("Đang bán trên kênh", "Selling on this channel")}
+                  {t("mer.omnichannel.sellingOnThisChannel")}
                 </Label>
               </div>
             </FormGroup>
@@ -2713,10 +2532,10 @@ function ChannelsSection() {
       </LiveModal>
 
       <LiveModal
-        L={L}
+        t={t}
         isOpen={priceOpen}
-        title={L("Đặt giá kênh", "Set channel price")}
-        submitLabel={L("Đặt giá", "Set price")}
+        title={t("mer.omnichannel.setChannelPrice")}
+        submitLabel={t("mer.omnichannel.setPrice")}
         busy={busy}
         canSubmit={priceValid}
         onClose={() => setPriceOpen(false)}
@@ -2728,15 +2547,15 @@ function ChannelsSection() {
           required
           value={priceSku}
           onChange={setPriceSku}
-          error={reqError(L, priceSku)}
+          error={reqError(t, priceSku)}
           showError={priceSubmitted}
         />
         <NumField
-          label={L("Giá kênh (VND)", "Channel price (VND)")}
+          label={t("mer.omnichannel.channelPriceVnd")}
           required
           value={priceValue}
           onChange={setPriceValue}
-          error={numError(L, priceValue, { required: true, min: 0 })}
+          error={numError(t, priceValue, { required: true, min: 0 })}
           showError={priceSubmitted}
           help={priceValue ? fmtVnd(Number(priceValue)) : undefined}
         />
@@ -2747,7 +2566,7 @@ function ChannelsSection() {
 
 // ── Price sync settings + drift report + change log ────────────────────────
 function PriceSyncSection() {
-  const L = useLang();
+  const { t } = useTranslation();
   const orgId = useOrgId(omniOrgId);
   const { channels } = useChannels(orgId);
   const [policy, setPolicy] = useState<PriceSyncPolicy | null>(null);
@@ -2770,16 +2589,10 @@ function PriceSyncSection() {
       .then(setDrift)
       .catch(e =>
         setError(
-          errText(
-            e,
-            L(
-              "Không tải được báo cáo lệch giá.",
-              "Could not load the price drift report."
-            )
-          )
+          errText(e, t("mer.omnichannel.couldNotLoadThePriceDriftReport"))
         )
       );
-  }, [orgId, driftChannel, L]);
+  }, [orgId, driftChannel, t]);
 
   useEffect(() => {
     getPriceSyncPolicy(orgId)
@@ -2790,16 +2603,10 @@ function PriceSyncSection() {
       })
       .catch(e =>
         setError(
-          errText(
-            e,
-            L(
-              "Không tải được chính sách đồng bộ giá.",
-              "Could not load the price sync policy."
-            )
-          )
+          errText(e, t("mer.omnichannel.couldNotLoadThePriceSyncPolicy"))
         )
       );
-  }, [orgId, L]);
+  }, [orgId, t]);
   useEffect(loadDrift, [loadDrift]);
   useEffect(() => {
     listPriceChangeLog(
@@ -2812,7 +2619,7 @@ function PriceSyncSection() {
       .catch(() => setLog(null));
   }, [orgId, debouncedLogSearch, logPage]);
 
-  const thresholdError = numError(L, threshold, {
+  const thresholdError = numError(t, threshold, {
     required: true,
     min: 0,
     max: 100,
@@ -2826,15 +2633,10 @@ function PriceSyncSection() {
         driftThresholdPercent: Number(threshold),
       });
       setPolicy(saved);
-      notifySuccess(
-        L("Đã lưu chính sách đồng bộ giá.", "Price sync policy saved.")
-      );
+      notifySuccess(t("mer.omnichannel.priceSyncPolicySaved"));
       loadDrift();
     } catch (e) {
-      notifyError(
-        e,
-        L("Không lưu được chính sách.", "Could not save the policy.")
-      );
+      notifyError(e, t("mer.omnichannel.couldNotSaveThePolicy"));
     } finally {
       setBusy(false);
     }
@@ -2847,10 +2649,11 @@ function PriceSyncSection() {
       });
       setRun(result);
       notifySuccess(
-        L(
-          `Đã chạy đồng bộ: kiểm tra ${result.checked}, lệch ${result.drifted}, đã sửa ${result.corrected}.`,
-          `Sync finished: checked ${result.checked}, drifted ${result.drifted}, corrected ${result.corrected}.`
-        )
+        t("mer.omnichannel.syncFinishedCheckedDriftedCorrected", {
+          v1: result.checked,
+          v2: result.drifted,
+          v3: result.corrected,
+        })
       );
       loadDrift();
       setLogPage(1);
@@ -2858,34 +2661,27 @@ function PriceSyncSection() {
         .then(setLog)
         .catch(() => undefined);
     } catch (e) {
-      notifyError(
-        e,
-        L("Không chạy được đồng bộ giá.", "Could not run price sync.")
-      );
+      notifyError(e, t("mer.omnichannel.couldNotRunPriceSync"));
     } finally {
       setBusy(false);
     }
   };
 
   const driftRowsAll = run ? run.entries : drift;
-  const driftRows = driftRowsAll.filter(
-    d =>
-      !driftSearch.trim() ||
-      d.sku.toLowerCase().includes(driftSearch.trim().toLowerCase())
-  );
+  const driftRows = driftRowsAll.filter(d => matchesSearch(driftSearch, d.sku));
   const driftPageRows = driftRows.slice((driftPage - 1) * 10, driftPage * 10);
-  const statuses = driftStatus(L);
+  const statuses = driftStatus(t);
   return (
     <React.Fragment>
       <CrudToastContainer />
       <BreadCrumb
-        title={L("Đồng bộ giá đa kênh", "Channel price sync")}
-        pageTitle={PAGE_TITLE}
+        title={t("mer.omnichannel.channelPriceSync")}
+        pageTitle={t("mer.omnichannel.pageTitle")}
       />
       <Row>
         <Col xl={3} md={6}>
           <KpiCard
-            label={L("Giá kênh đã kiểm tra", "Channel prices checked")}
+            label={t("mer.omnichannel.channelPricesChecked")}
             value={fmtNum(driftRowsAll.length)}
             icon="ri-price-tag-3-line"
             color="primary"
@@ -2893,7 +2689,7 @@ function PriceSyncSection() {
         </Col>
         <Col xl={3} md={6}>
           <KpiCard
-            label={L("Đang lệch giá gốc", "Drifted from master")}
+            label={t("mer.omnichannel.driftedFromMaster")}
             value={fmtNum(
               driftRowsAll.filter(d => d.status === "drifted").length
             )}
@@ -2903,7 +2699,7 @@ function PriceSyncSection() {
         </Col>
         <Col xl={3} md={6}>
           <KpiCard
-            label={L("Đã đồng bộ", "In sync")}
+            label={t("mer.omnichannel.inSync2")}
             value={fmtNum(
               driftRowsAll.filter(d => d.status === "in-sync").length
             )}
@@ -2913,7 +2709,7 @@ function PriceSyncSection() {
         </Col>
         <Col xl={3} md={6}>
           <KpiCard
-            label={L("Chưa có giá gốc", "No master price")}
+            label={t("mer.omnichannel.noMasterPrice")}
             value={fmtNum(
               driftRowsAll.filter(d => d.status === "no-master-price").length
             )}
@@ -2928,38 +2724,34 @@ function PriceSyncSection() {
           <Card>
             <CardBody>
               <h5 className="card-title mb-3">
-                {L("Cài đặt đồng bộ giá", "Price sync settings")}
+                {t("mer.omnichannel.priceSyncSettings")}
               </h5>
               <Row>
                 <SelectField
-                  label={L("Chế độ đồng bộ", "Sync mode")}
+                  label={t("mer.omnichannel.syncMode")}
                   value={mode}
                   onChange={v => setMode(v as PriceSyncMode)}
                   options={[
                     {
                       value: "report-only",
-                      label: L("Chỉ báo cáo lệch giá", "Report drift only"),
+                      label: t("mer.omnichannel.reportDriftOnly"),
                     },
                     {
                       value: "apply-master",
-                      label: L(
-                        "Tự sửa về giá gốc",
-                        "Auto-correct to master price"
-                      ),
+                      label: t("mer.omnichannel.autoCorrectToMasterPrice"),
                     },
                   ]}
                 />
                 <NumField
-                  label={L("Ngưỡng lệch cho phép (%)", "Allowed drift (%)")}
+                  label={t("mer.omnichannel.allowedDrift")}
                   required
                   decimal
                   value={threshold}
                   onChange={setThreshold}
                   error={thresholdError}
                   showError={threshold !== ""}
-                  help={L(
-                    "Lệch vượt ngưỡng này mới tính là lệch giá.",
-                    "Only drift beyond this threshold counts as drifted."
+                  help={t(
+                    "mer.omnichannel.onlyDriftBeyondThisThresholdCountsAs"
                   )}
                 />
               </Row>
@@ -2973,19 +2765,17 @@ function PriceSyncSection() {
                 ) : (
                   <i className="ri-save-line align-bottom me-1"></i>
                 )}
-                {L("Lưu cài đặt", "Save settings")}
+                {t("mer.omnichannel.saveSettings2")}
               </Button>
               {policy && (
                 <p className="text-muted mt-3 mb-0 fs-13">
-                  {L("Đang áp dụng", "Currently applied")}:{" "}
+                  {t("mer.omnichannel.currentlyApplied")}:{" "}
                   {policy.mode === "report-only"
-                    ? L("chỉ báo cáo", "report only")
-                    : L("tự sửa về giá gốc", "auto-correct to master")}
-                  , {L("ngưỡng", "threshold")} {policy.driftThresholdPercent}%.{" "}
-                  {L(
-                    "Giá gốc luôn nằm ở danh mục sản phẩm; màn hình này chỉ so sánh và sửa giá kênh.",
-                    "Master prices live in the product catalog; this screen only compares and corrects channel prices."
-                  )}
+                    ? t("mer.omnichannel.reportOnly")
+                    : t("mer.omnichannel.autoCorrectToMaster")}
+                  , {t("mer.omnichannel.threshold")}{" "}
+                  {policy.driftThresholdPercent}%.{" "}
+                  {t("mer.omnichannel.masterPricesLiveInTheProductCatalog")}
                 </p>
               )}
             </CardBody>
@@ -2993,7 +2783,7 @@ function PriceSyncSection() {
         </Col>
         <Col lg={8}>
           <CrudDataTable<PriceDriftEntry>
-            title={L("Báo cáo lệch giá", "Price drift report")}
+            title={t("mer.omnichannel.priceDriftReport")}
             rows={driftPageRows}
             rowKey={d => `${d.channelId}-${d.sku}`}
             total={driftRows.length}
@@ -3005,21 +2795,21 @@ function PriceSyncSection() {
               setDriftSearch(v);
               setDriftPage(1);
             }}
-            searchPlaceholder={L("Tìm theo SKU…", "Search SKU…")}
+            searchPlaceholder={t("mer.omnichannel.searchSku")}
             toolbar={
               <React.Fragment>
                 <Input
                   type="select"
                   style={{ width: 200 }}
                   value={driftChannel}
-                  aria-label={L("Lọc theo kênh", "Filter by channel")}
+                  aria-label={t("mer.omnichannel.filterByChannel")}
                   onChange={e => {
                     setDriftChannel(e.target.value);
                     setRun(null);
                     setDriftPage(1);
                   }}
                 >
-                  <option value="">{L("Mọi kênh", "All channels")}</option>
+                  <option value="">{t("mer.omnichannel.allChannels")}</option>
                   {channels.map(c => (
                     <option key={c.id} value={c.id}>
                       {c.name}
@@ -3032,20 +2822,17 @@ function PriceSyncSection() {
                   ) : (
                     <i className="ri-refresh-line align-bottom me-1"></i>
                   )}
-                  {L("Chạy đồng bộ", "Run sync")}
+                  {t("mer.omnichannel.runSync")}
                 </Button>
               </React.Fragment>
             }
-            emptyTitle={L("Không có dữ liệu lệch giá", "No price drift data")}
-            emptyHint={L(
-              "Đặt giá kênh trước, sau đó chạy đồng bộ để so với giá gốc.",
-              "Set channel prices first, then run sync to compare with master prices."
-            )}
+            emptyTitle={t("mer.omnichannel.noPriceDriftData")}
+            emptyHint={t("mer.omnichannel.setChannelPricesFirstThenRunSync")}
             columns={[
               {
                 key: "channel",
-                header: L("Kênh", "Channel"),
-                render: d => channelName(channels, d.channelId, L),
+                header: t("mer.omnichannel.channel"),
+                render: d => channelName(channels, d.channelId, t),
               },
               {
                 key: "sku",
@@ -3058,21 +2845,21 @@ function PriceSyncSection() {
               },
               {
                 key: "channelPrice",
-                header: L("Giá kênh", "Channel price"),
+                header: t("mer.omnichannel.channelPrice"),
                 headerClassName: "text-end",
                 className: "text-end",
                 render: d => fmtVnd(d.channelPrice),
               },
               {
                 key: "masterPrice",
-                header: L("Giá gốc", "Master price"),
+                header: t("mer.omnichannel.masterPrice"),
                 headerClassName: "text-end",
                 className: "text-end",
                 render: d => fmtVnd(d.masterPrice),
               },
               {
                 key: "drift",
-                header: L("Lệch (%)", "Drift (%)"),
+                header: t("mer.omnichannel.drift"),
                 headerClassName: "text-end",
                 className: "text-end",
                 render: d =>
@@ -3090,7 +2877,7 @@ function PriceSyncSection() {
               },
               {
                 key: "status",
-                header: L("Trạng thái", "Status"),
+                header: t("mer.omnichannel.status"),
                 render: d => (
                   <StatusBadge color={statuses[d.status]?.color ?? "secondary"}>
                     {statuses[d.status]?.label ?? d.status}
@@ -3102,7 +2889,7 @@ function PriceSyncSection() {
         </Col>
       </Row>
       <CrudDataTable<PriceChangeLogEntry>
-        title={L("Nhật ký thay đổi giá", "Price change log")}
+        title={t("mer.omnichannel.priceChangeLog")}
         rows={log?.items ?? []}
         rowKey={e => e.id}
         total={log?.total ?? 0}
@@ -3114,22 +2901,19 @@ function PriceSyncSection() {
           setLogSearch(v);
           setLogPage(1);
         }}
-        searchPlaceholder={L("Tìm theo SKU…", "Search SKU…")}
-        emptyTitle={L("Chưa có thay đổi giá nào", "No price changes yet")}
-        emptyHint={L(
-          "Mọi lần đổi giá kênh sẽ được ghi lại tại đây.",
-          "Every channel price change is recorded here."
-        )}
+        searchPlaceholder={t("mer.omnichannel.searchSku")}
+        emptyTitle={t("mer.omnichannel.noPriceChangesYet")}
+        emptyHint={t("mer.omnichannel.everyChannelPriceChangeIsRecordedHere")}
         columns={[
           {
             key: "time",
-            header: L("Thời gian", "Time"),
+            header: t("mer.omnichannel.time"),
             render: e => fmtTime(e.createdAt),
           },
           {
             key: "channel",
-            header: L("Kênh", "Channel"),
-            render: e => channelName(channels, e.channelId, L),
+            header: t("mer.omnichannel.channel"),
+            render: e => channelName(channels, e.channelId, t),
           },
           {
             key: "sku",
@@ -3140,26 +2924,26 @@ function PriceSyncSection() {
           },
           {
             key: "old",
-            header: L("Giá cũ", "Old price"),
+            header: t("mer.omnichannel.oldPrice"),
             headerClassName: "text-end",
             className: "text-end",
             render: e => fmtVnd(e.oldPrice),
           },
           {
             key: "new",
-            header: L("Giá mới", "New price"),
+            header: t("mer.omnichannel.newPrice"),
             headerClassName: "text-end",
             className: "text-end fw-medium",
             render: e => fmtVnd(e.newPrice),
           },
           {
             key: "source",
-            header: L("Nguồn thay đổi", "Source"),
+            header: t("mer.omnichannel.source"),
             render: e => (
               <StatusBadge color={e.source === "manual" ? "info" : "primary"}>
                 {e.source === "manual"
-                  ? L("Thủ công", "Manual")
-                  : L("Đồng bộ giá", "Price sync")}
+                  ? t("mer.omnichannel.manual")
+                  : t("mer.omnichannel.priceSync")}
               </StatusBadge>
             ),
           },

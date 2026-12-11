@@ -4,7 +4,7 @@ import React from "react";
 import PlatformCrudView from "./PlatformCrudView";
 import { extensionSdkSections } from "./configs";
 
-// Mở rộng hệ thống (extension-sdk): dedicated Velzon screens (dashboard KPI + CRUD) over the real
+// System extensions (extension-sdk): dedicated Velzon screens (dashboard KPI + CRUD) over the real
 // backend surface, configured in ./configs.tsx.
 export default function ExtensionSdkSection({ section }: { section: string }) {
   if (section === "plugins") return <PlatformCrudView config={extensionSdkSections["plugins"]} />;

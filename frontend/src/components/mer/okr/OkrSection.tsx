@@ -15,7 +15,9 @@ import {
   Row,
 } from "reactstrap";
 import { useTranslation } from "react-i18next";
+import i18n from "@/components/Common/data/i18n";
 import BreadCrumb from "@/components/Common/BreadCrumb";
+import { matchesSearch } from "@/lib/mer/text";
 import {
   CrudDataTable,
   CrudRowActions,
@@ -70,20 +72,18 @@ import OkrDashboard from "./OkrDashboard";
 // periods, shown as-is.
 // ─────────────────────────────────────────────────────────────────────────────
 
-type T = (vi: string, en: string) => string;
 
-function useT(): T {
-  const { i18n } = useTranslation();
-  const en = i18n.language?.startsWith("en");
-  return useCallback((vi: string, eng: string) => (en ? eng : vi), [en]);
-}
+type T = (key: string) => string;
+
+const fmtLocale = (): string =>
+  i18n.language?.startsWith("en") ? "en-US" : "vi-VN";
 
 const str = (v: CrudFormValues[string]): string =>
   typeof v === "string" ? v : "";
 const num = (v: CrudFormValues[string]): number => Number(str(v)) || 0;
 const PAGE_SIZE = 20;
 const includes = (haystack: string, needle: string) =>
-  haystack.toLowerCase().includes(needle.trim().toLowerCase());
+  matchesSearch(haystack, needle);
 const UUID_RE =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const currentCycle = () => {
@@ -161,13 +161,13 @@ function useReferenceData(orgId: string, t: T): ReferenceData {
       const emp = employees.find(e => e.id === id);
       if (emp) return `${emp.fullName} (${emp.code})`;
       // Legacy free-text owners are business names; raw ids never show.
-      return UUID_RE.test(id) ? t("Chủ sở hữu", "Owner") : id;
+      return UUID_RE.test(id) ? t("mer.okr.owner") : id;
     },
   };
 }
 
 const ownerOptions = (ref: ReferenceData, t: T) => [
-  { value: "", label: t("— Chọn chủ sở hữu —", "— Select owner —") },
+  { value: "", label: t("mer.okr.selectOwner") },
   ...ref.employees.map(e => ({
     value: e.id,
     label: `${e.fullName} (${e.code})`,
@@ -183,7 +183,7 @@ function DetailModal({
   rows: [string, React.ReactNode][];
   onClose: () => void;
 }) {
-  const t = useT();
+  const { t } = useTranslation();
   return (
     <Modal isOpen={title !== null} toggle={onClose} centered size="lg">
       <ModalHeader toggle={onClose}>{title}</ModalHeader>
@@ -199,7 +199,7 @@ function DetailModal({
       </ModalBody>
       <ModalFooter>
         <Button color="light" onClick={onClose}>
-          {t("Đóng", "Close")}
+          {t("mer.okr.close")}
         </Button>
       </ModalFooter>
     </Modal>
@@ -211,15 +211,15 @@ const objectiveStatus = (
   status: OkrObjective["status"]
 ): { label: string; color: CrudBadgeColor } =>
   ({
-    draft: { label: t("Nháp", "Draft"), color: "secondary" as const },
-    active: { label: t("Đang triển khai", "Active"), color: "info" as const },
-    closed: { label: t("Đã đóng", "Closed"), color: "dark" as const },
+    draft: { label: t("mer.okr.draft"), color: "secondary" as const },
+    active: { label: t("mer.okr.active"), color: "info" as const },
+    closed: { label: t("mer.okr.closed"), color: "dark" as const },
   })[status];
 
 const directionLabel = (t: T, direction: string) =>
   direction === "decrease"
-    ? t("Giảm xuống", "Decrease")
-    : t("Tăng lên", "Increase");
+    ? t("mer.okr.decrease")
+    : t("mer.okr.increase");
 
 // ── Objectives ─────────────────────────────────────────────────────────────
 const ObjectivesView = ({
@@ -229,7 +229,7 @@ const ObjectivesView = ({
   refData: ReferenceData;
   onSelect: (objective: OkrObjective) => void;
 }) => {
-  const t = useT();
+  const { t } = useTranslation();
   const orgId = okrOrgId();
   const [items, setItems] = useState<OkrObjective[]>([]);
   const [loading, setLoading] = useState(false);
@@ -254,7 +254,7 @@ const ObjectivesView = ({
       setItems(result.items);
     } catch (e) {
       setError(
-        errText(e, t("Không tải được mục tiêu.", "Could not load objectives."))
+        errText(e, t("mer.okr.couldNotLoadObjectives"))
       );
     } finally {
       setLoading(false);
@@ -290,14 +290,14 @@ const ObjectivesView = ({
       await updateObjective(orgId, objective.id, { status });
       notifySuccess(
         status === "active"
-          ? t("Đã kích hoạt mục tiêu.", "Objective activated.")
-          : t("Đã đóng mục tiêu.", "Objective closed.")
+          ? t("mer.okr.objectiveActivated")
+          : t("mer.okr.objectiveClosed")
       );
       void load();
     } catch (e) {
       notifyError(
         e,
-        t("Không cập nhật được mục tiêu.", "Could not update the objective.")
+        t("mer.okr.couldNotUpdateTheObjective")
       );
     }
   };
@@ -305,25 +305,22 @@ const ObjectivesView = ({
   const fields: CrudField[] = [
     {
       name: "title",
-      label: t("Tên mục tiêu", "Objective title"),
+      label: t("mer.okr.objectiveTitle"),
       required: true,
       col: 8,
     },
     {
       name: "cycleId",
-      label: t("Chu kỳ", "Cycle"),
+      label: t("mer.okr.cycle"),
       required: true,
       col: 4,
       placeholder: currentCycle(),
       pattern: /^\d{4}-Q[1-4]$/,
-      patternMessage: t(
-        "Chu kỳ phải theo dạng năm-quý, ví dụ 2026-Q4.",
-        "Cycle must look like 2026-Q4."
-      ),
+      patternMessage: t("mer.okr.cycleMustLookLike2026Q4"),
     },
     {
       name: "ownerId",
-      label: t("Chủ sở hữu", "Owner"),
+      label: t("mer.okr.owner"),
       type: "select",
       required: true,
       col: 6,
@@ -331,11 +328,11 @@ const ObjectivesView = ({
     },
     {
       name: "parentObjectiveId",
-      label: t("Mục tiêu cha", "Parent objective"),
+      label: t("mer.okr.parentObjective"),
       type: "select",
       col: 6,
       options: [
-        { value: "", label: t("— Không có —", "— None —") },
+        { value: "", label: t("mer.okr.none") },
         ...items
           .filter(o => o.id !== editing?.id)
           .map(o => ({ value: o.id, label: o.title })),
@@ -343,7 +340,7 @@ const ObjectivesView = ({
     },
     {
       name: "direction",
-      label: t("Hướng đo lường", "Direction"),
+      label: t("mer.okr.direction"),
       type: "select",
       col: 4,
       options: [
@@ -353,21 +350,21 @@ const ObjectivesView = ({
     },
     {
       name: "weight",
-      label: t("Trọng số", "Weight"),
+      label: t("mer.okr.weight"),
       type: "number",
       min: 0,
       step: "0.1",
       col: 4,
     },
-    { name: "unit", label: t("Đơn vị đo", "Unit"), col: 4 },
-    { name: "description", label: t("Mô tả", "Description"), type: "textarea" },
+    { name: "unit", label: t("mer.okr.unit"), col: 4 },
+    { name: "description", label: t("mer.okr.description"), type: "textarea" },
   ];
 
   return (
     <React.Fragment>
       <ErrorNotice error={error} />
       <CrudDataTable
-        title={t("Mục tiêu (Objectives)", "Objectives")}
+        title={t("mer.okr.objectives")}
         rows={pageRows}
         rowKey={o => o.id}
         loading={loading}
@@ -377,36 +374,33 @@ const ObjectivesView = ({
         onPageChange={setPage}
         searchValue={search}
         onSearchChange={setSearch}
-        searchPlaceholder={t(
-          "Tìm mục tiêu, chủ sở hữu…",
-          "Search objectives, owners…"
-        )}
+        searchPlaceholder={t("mer.okr.searchObjectivesOwners")}
         onAdd={() => {
           setEditing(null);
           setFormOpen(true);
         }}
-        addLabel={t("Thêm mục tiêu", "Add objective")}
-        emptyTitle={t("Chưa có mục tiêu nào", "No objectives yet")}
+        addLabel={t("mer.okr.addObjective")}
+        emptyTitle={t("mer.okr.noObjectivesYet2")}
         onRowClick={setDetail}
         toolbar={
           <Input
             style={{ width: 150 }}
             value={cycleFilter}
-            placeholder={t("Lọc theo chu kỳ", "Filter by cycle")}
-            aria-label={t("Lọc theo chu kỳ", "Filter by cycle")}
+            placeholder={t("mer.okr.filterByCycle")}
+            aria-label={t("mer.okr.filterByCycle")}
             onChange={e => setCycleFilter(e.target.value)}
           />
         }
         columns={[
           {
             key: "title",
-            header: t("Mục tiêu", "Objective"),
+            header: t("mer.okr.objective"),
             render: o => (
               <div>
                 <div className="fw-medium">{o.title}</div>
                 {o.parentObjectiveId && (
                   <div className="text-muted fs-12">
-                    {t("Thuộc:", "Under:")} {parentTitle(o.parentObjectiveId)}
+                    {t("mer.okr.under")} {parentTitle(o.parentObjectiveId)}
                   </div>
                 )}
               </div>
@@ -414,22 +408,22 @@ const ObjectivesView = ({
           },
           {
             key: "cycle",
-            header: t("Chu kỳ", "Cycle"),
+            header: t("mer.okr.cycle"),
             render: o => o.cycleId,
           },
           {
             key: "owner",
-            header: t("Chủ sở hữu", "Owner"),
+            header: t("mer.okr.owner"),
             render: o => refData.ownerName(o.ownerId),
           },
           {
             key: "weight",
-            header: t("Trọng số", "Weight"),
+            header: t("mer.okr.weight"),
             render: o => o.weight,
           },
           {
             key: "status",
-            header: t("Trạng thái", "Status"),
+            header: t("mer.okr.status"),
             render: o => {
               const s = objectiveStatus(t, o.status);
               return <StatusBadge color={s.color}>{s.label}</StatusBadge>;
@@ -442,17 +436,17 @@ const ObjectivesView = ({
               <CrudRowActions
                 actions={[
                   {
-                    label: t("Xem chi tiết", "View details"),
+                    label: t("mer.okr.viewDetails"),
                     icon: "ri-eye-fill",
                     onClick: () => setDetail(o),
                   },
                   {
-                    label: t("Xem kết quả then chốt", "View key results"),
+                    label: t("mer.okr.viewKeyResults"),
                     icon: "ri-key-2-fill",
                     onClick: () => onSelect(o),
                   },
                   {
-                    label: t("Chỉnh sửa", "Edit"),
+                    label: t("mer.okr.edit"),
                     icon: "ri-pencil-fill",
                     onClick: () => {
                       setEditing(o);
@@ -460,20 +454,20 @@ const ObjectivesView = ({
                     },
                   },
                   {
-                    label: t("Kích hoạt", "Activate"),
+                    label: t("mer.okr.activate"),
                     icon: "ri-play-circle-fill",
                     color: "success",
                     hidden: o.status !== "draft",
                     onClick: () => void setStatus(o, "active"),
                   },
                   {
-                    label: t("Đóng mục tiêu", "Close objective"),
+                    label: t("mer.okr.closeObjective"),
                     icon: "ri-stop-circle-fill",
                     hidden: o.status !== "active",
                     onClick: () => void setStatus(o, "closed"),
                   },
                   {
-                    label: t("Xóa mục tiêu", "Delete objective"),
+                    label: t("mer.okr.deleteObjective"),
                     icon: "ri-delete-bin-fill",
                     color: "danger",
                     onClick: () => setDeleting(o),
@@ -488,8 +482,8 @@ const ObjectivesView = ({
         isOpen={formOpen}
         title={
           editing
-            ? t("Chỉnh sửa mục tiêu", "Edit objective")
-            : t("Thêm mục tiêu", "Add objective")
+            ? t("mer.okr.editObjective")
+            : t("mer.okr.addObjective")
         }
         fields={fields}
         initialValues={{
@@ -517,30 +511,27 @@ const ObjectivesView = ({
           };
           if (editing) {
             await updateObjective(orgId, editing.id, body);
-            notifySuccess(t("Đã cập nhật mục tiêu.", "Objective updated."));
+            notifySuccess(t("mer.okr.objectiveUpdated"));
           } else {
             await createObjective(orgId, body);
-            notifySuccess(t("Đã thêm mục tiêu.", "Objective added."));
+            notifySuccess(t("mer.okr.objectiveAdded"));
           }
           void load();
         }}
       />
       <DeleteConfirmModal
         isOpen={deleting !== null}
-        title={t("Xóa mục tiêu?", "Delete objective?")}
+        title={t("mer.okr.deleteObjective2")}
         message={
           deleting
-            ? t(
-                `Mục tiêu “${deleting.title}” sẽ bị xóa.`,
-                `Objective “${deleting.title}” will be deleted.`
-              )
+            ? t("mer.okr.objectiveWillBeDeleted", { v0: deleting.title })
             : ""
         }
         onClose={() => setDeleting(null)}
         onConfirm={async () => {
           if (!deleting) return;
           await deleteObjective(orgId, deleting.id);
-          notifySuccess(t("Đã xóa mục tiêu.", "Objective deleted."));
+          notifySuccess(t("mer.okr.objectiveDeleted"));
           void load();
         }}
       />
@@ -550,24 +541,24 @@ const ObjectivesView = ({
         rows={
           detail
             ? [
-                [t("Chu kỳ", "Cycle"), detail.cycleId],
-                [t("Chủ sở hữu", "Owner"), refData.ownerName(detail.ownerId)],
+                [t("mer.okr.cycle"), detail.cycleId],
+                [t("mer.okr.owner"), refData.ownerName(detail.ownerId)],
                 [
-                  t("Mục tiêu cha", "Parent objective"),
+                  t("mer.okr.parentObjective"),
                   parentTitle(detail.parentObjectiveId),
                 ],
                 [
-                  t("Hướng đo lường", "Direction"),
+                  t("mer.okr.direction"),
                   directionLabel(t, detail.direction),
                 ],
-                [t("Trọng số", "Weight"), detail.weight],
-                [t("Đơn vị đo", "Unit"), detail.unit ?? "—"],
+                [t("mer.okr.weight"), detail.weight],
+                [t("mer.okr.unit"), detail.unit ?? "—"],
                 [
-                  t("Trạng thái", "Status"),
+                  t("mer.okr.status"),
                   objectiveStatus(t, detail.status).label,
                 ],
-                [t("Mô tả", "Description"), detail.description ?? "—"],
-                [t("Cập nhật lúc", "Updated"), fmtTime(detail.updatedAt)],
+                [t("mer.okr.description"), detail.description ?? "—"],
+                [t("mer.okr.updated"), fmtTime(detail.updatedAt)],
               ]
             : []
         }
@@ -586,7 +577,7 @@ const KeyResultsView = ({
   selected: OkrObjective | null;
   onSelect: (objective: OkrObjective | null) => void;
 }) => {
-  const t = useT();
+  const { t } = useTranslation();
   const orgId = okrOrgId();
   const [objectives, setObjectives] = useState<OkrObjective[]>([]);
   const [items, setItems] = useState<KeyResult[]>([]);
@@ -632,7 +623,7 @@ const KeyResultsView = ({
       setError(
         errText(
           e,
-          t("Không tải được kết quả then chốt.", "Could not load key results.")
+          t("mer.okr.couldNotLoadKeyResults")
         )
       );
     } finally {
@@ -663,14 +654,14 @@ const KeyResultsView = ({
   const krFields: CrudField[] = [
     {
       name: "title",
-      label: t("Tên kết quả then chốt", "Key result title"),
+      label: t("mer.okr.keyResultTitle"),
       required: true,
       col: 8,
     },
-    { name: "unit", label: t("Đơn vị đo", "Unit"), required: true, col: 4 },
+    { name: "unit", label: t("mer.okr.unit"), required: true, col: 4 },
     {
       name: "direction",
-      label: t("Hướng đo lường", "Direction"),
+      label: t("mer.okr.direction"),
       type: "select",
       col: 4,
       options: [
@@ -680,21 +671,21 @@ const KeyResultsView = ({
     },
     {
       name: "baseline",
-      label: t("Giá trị ban đầu", "Baseline"),
+      label: t("mer.okr.baseline"),
       type: "number",
       step: "any",
       col: 4,
     },
     {
       name: "currentValue",
-      label: t("Giá trị hiện tại", "Current value"),
+      label: t("mer.okr.currentValue"),
       type: "number",
       step: "any",
       col: 4,
     },
     {
       name: "target",
-      label: t("Giá trị mục tiêu", "Target"),
+      label: t("mer.okr.target"),
       type: "number",
       step: "any",
       required: true,
@@ -702,7 +693,7 @@ const KeyResultsView = ({
     },
     {
       name: "weight",
-      label: t("Trọng số", "Weight"),
+      label: t("mer.okr.weight"),
       type: "number",
       min: 0,
       step: "0.1",
@@ -712,10 +703,7 @@ const KeyResultsView = ({
       ? [
           {
             name: "targetChangeReason",
-            label: t(
-              "Lý do đổi mục tiêu (nếu đổi)",
-              "Reason for target change (if changed)"
-            ),
+            label: t("mer.okr.reasonForTargetChangeIfChanged"),
             col: 8,
           },
         ]
@@ -725,7 +713,7 @@ const KeyResultsView = ({
   const checkInFields: CrudField[] = [
     {
       name: "value",
-      label: t("Giá trị ghi nhận", "Recorded value"),
+      label: t("mer.okr.recordedValue"),
       type: "number",
       step: "any",
       required: true,
@@ -733,7 +721,7 @@ const KeyResultsView = ({
     },
     {
       name: "confidence",
-      label: t("Độ tin cậy đạt mục tiêu (%)", "Confidence (%)"),
+      label: t("mer.okr.confidence"),
       type: "number",
       min: 0,
       max: 100,
@@ -742,10 +730,10 @@ const KeyResultsView = ({
     },
     {
       name: "note",
-      label: t("Ghi chú tiến độ", "Progress note"),
+      label: t("mer.okr.progressNote"),
       type: "textarea",
     },
-    { name: "blocker", label: t("Vướng mắc (nếu có)", "Blocker (if any)") },
+    { name: "blocker", label: t("mer.okr.blockerIfAny") },
   ];
 
   const initiativeStatus = (
@@ -753,15 +741,15 @@ const KeyResultsView = ({
   ): { label: string; color: CrudBadgeColor } =>
     ({
       planned: {
-        label: t("Đã lên kế hoạch", "Planned"),
+        label: t("mer.okr.planned"),
         color: "secondary" as const,
       },
       "in-progress": {
-        label: t("Đang thực hiện", "In progress"),
+        label: t("mer.okr.inProgress"),
         color: "info" as const,
       },
-      done: { label: t("Hoàn thành", "Done"), color: "success" as const },
-      dropped: { label: t("Đã dừng", "Dropped"), color: "dark" as const },
+      done: { label: t("mer.okr.done"), color: "success" as const },
+      dropped: { label: t("mer.okr.dropped"), color: "dark" as const },
     })[status];
 
   return (
@@ -770,11 +758,8 @@ const KeyResultsView = ({
       <CrudDataTable
         title={
           selected
-            ? t(
-                `Kết quả then chốt — ${selected.title}`,
-                `Key results — ${selected.title}`
-              )
-            : t("Kết quả then chốt (KR)", "Key results")
+            ? t("mer.okr.keyResults2", { v0: selected.title })
+            : t("mer.okr.keyResults3")
         }
         rows={pageRows}
         rowKey={kr => kr.id}
@@ -785,7 +770,7 @@ const KeyResultsView = ({
         onPageChange={setPage}
         searchValue={search}
         onSearchChange={setSearch}
-        searchPlaceholder={t("Tìm kết quả then chốt…", "Search key results…")}
+        searchPlaceholder={t("mer.okr.searchKeyResults")}
         onAdd={
           selected
             ? () => {
@@ -794,17 +779,11 @@ const KeyResultsView = ({
               }
             : undefined
         }
-        addLabel={t("Thêm kết quả then chốt", "Add key result")}
+        addLabel={t("mer.okr.addKeyResult")}
         emptyTitle={
           selected
-            ? t(
-                "Mục tiêu chưa có kết quả then chốt nào",
-                "This objective has no key results yet"
-              )
-            : t(
-                "Chọn mục tiêu để xem kết quả then chốt",
-                "Select an objective to view its key results"
-              )
+            ? t("mer.okr.thisObjectiveHasNoKeyResultsYet")
+            : t("mer.okr.selectAnObjectiveToViewItsKeyResults")
         }
         onRowClick={kr => void openDetail(kr)}
         toolbar={
@@ -812,13 +791,13 @@ const KeyResultsView = ({
             type="select"
             style={{ width: 280 }}
             value={selected?.id ?? ""}
-            aria-label={t("Mục tiêu", "Objective")}
+            aria-label={t("mer.okr.objective")}
             onChange={e =>
               onSelect(objectives.find(o => o.id === e.target.value) ?? null)
             }
           >
             <option value="">
-              {t("— Chọn mục tiêu —", "— Select objective —")}
+              {t("mer.okr.selectObjective")}
             </option>
             {objectives.map(o => (
               <option key={o.id} value={o.id}>
@@ -830,28 +809,28 @@ const KeyResultsView = ({
         columns={[
           {
             key: "title",
-            header: t("Kết quả then chốt", "Key result"),
+            header: t("mer.okr.keyResult"),
             render: kr => <span className="fw-medium">{kr.title}</span>,
           },
           {
             key: "values",
-            header: t("Hiện tại / Mục tiêu", "Current / Target"),
+            header: t("mer.okr.currentTarget"),
             render: kr =>
-              `${kr.currentValue.toLocaleString("vi-VN")} / ${kr.target.toLocaleString("vi-VN")} ${kr.unit}`,
+              `${kr.currentValue.toLocaleString(fmtLocale())} / ${kr.target.toLocaleString(fmtLocale())} ${kr.unit}`,
           },
           {
             key: "baseline",
-            header: t("Ban đầu", "Baseline"),
-            render: kr => `${kr.baseline.toLocaleString("vi-VN")} ${kr.unit}`,
+            header: t("mer.okr.baseline2"),
+            render: kr => `${kr.baseline.toLocaleString(fmtLocale())} ${kr.unit}`,
           },
           {
             key: "progress",
-            header: t("Tiến độ", "Progress"),
+            header: t("mer.okr.progress"),
             render: kr => <ProgressCell value={krProgress(kr)} />,
           },
           {
             key: "weight",
-            header: t("Trọng số", "Weight"),
+            header: t("mer.okr.weight"),
             render: kr => kr.weight,
           },
           {
@@ -861,21 +840,18 @@ const KeyResultsView = ({
               <CrudRowActions
                 actions={[
                   {
-                    label: t(
-                      "Xem chi tiết & lịch sử ghi nhận",
-                      "Details & check-in history"
-                    ),
+                    label: t("mer.okr.detailsCheckInHistory"),
                     icon: "ri-eye-fill",
                     onClick: () => void openDetail(kr),
                   },
                   {
-                    label: t("Ghi nhận tiến độ", "Record check-in"),
+                    label: t("mer.okr.recordCheckIn"),
                     icon: "ri-progress-3-fill",
                     color: "success",
                     onClick: () => setCheckingIn(kr),
                   },
                   {
-                    label: t("Chỉnh sửa", "Edit"),
+                    label: t("mer.okr.edit"),
                     icon: "ri-pencil-fill",
                     onClick: () => {
                       setEditing(kr);
@@ -890,28 +866,28 @@ const KeyResultsView = ({
       />
       {selected && (
         <CrudDataTable
-          title={t("Sáng kiến triển khai", "Initiatives")}
+          title={t("mer.okr.initiatives")}
           rows={initiatives}
           rowKey={i => i.id}
           total={initiatives.length}
           pageSize={Math.max(initiatives.length, 1)}
           onAdd={() => setInitiativeFormOpen(true)}
-          addLabel={t("Thêm sáng kiến", "Add initiative")}
-          emptyTitle={t("Chưa có sáng kiến nào", "No initiatives yet")}
+          addLabel={t("mer.okr.addInitiative")}
+          emptyTitle={t("mer.okr.noInitiativesYet")}
           columns={[
             {
               key: "title",
-              header: t("Sáng kiến", "Initiative"),
+              header: t("mer.okr.initiative"),
               render: i => <span className="fw-medium">{i.title}</span>,
             },
             {
               key: "owner",
-              header: t("Chủ sở hữu", "Owner"),
+              header: t("mer.okr.owner"),
               render: i => refData.ownerName(i.ownerId),
             },
             {
               key: "status",
-              header: t("Trạng thái", "Status"),
+              header: t("mer.okr.status"),
               render: i => {
                 const s = initiativeStatus(i.status);
                 return <StatusBadge color={s.color}>{s.label}</StatusBadge>;
@@ -919,10 +895,10 @@ const KeyResultsView = ({
             },
             {
               key: "linked",
-              header: t("Liên kết công việc", "Linked work"),
+              header: t("mer.okr.linkedWork"),
               render: i =>
                 i.linkedProjectId || i.linkedTaskId || i.linkedCampaignId
-                  ? t("Đã liên kết", "Linked")
+                  ? t("mer.okr.linked")
                   : "—",
             },
           ]}
@@ -932,8 +908,8 @@ const KeyResultsView = ({
         isOpen={formOpen}
         title={
           editing
-            ? t("Chỉnh sửa kết quả then chốt", "Edit key result")
-            : t("Thêm kết quả then chốt", "Add key result")
+            ? t("mer.okr.editKeyResult")
+            : t("mer.okr.addKeyResult")
         }
         fields={krFields}
         initialValues={{
@@ -964,11 +940,11 @@ const KeyResultsView = ({
               targetChangeReason: str(values.targetChangeReason) || undefined,
             });
             notifySuccess(
-              t("Đã cập nhật kết quả then chốt.", "Key result updated.")
+              t("mer.okr.keyResultUpdated")
             );
           } else if (selected) {
             await createKeyResult(orgId, selected.id, body);
-            notifySuccess(t("Đã thêm kết quả then chốt.", "Key result added."));
+            notifySuccess(t("mer.okr.keyResultAdded"));
           }
           void load();
         }}
@@ -977,10 +953,7 @@ const KeyResultsView = ({
         isOpen={checkingIn !== null}
         title={
           checkingIn
-            ? t(
-                `Ghi nhận tiến độ — ${checkingIn.title}`,
-                `Check-in — ${checkingIn.title}`
-              )
+            ? t("mer.okr.checkIn", { v0: checkingIn.title })
             : ""
         }
         fields={checkInFields}
@@ -990,7 +963,7 @@ const KeyResultsView = ({
           note: "",
           blocker: "",
         }}
-        submitLabel={t("Ghi nhận", "Record")}
+        submitLabel={t("mer.okr.record")}
         onClose={() => setCheckingIn(null)}
         onSubmit={async values => {
           if (!checkingIn) return;
@@ -1000,22 +973,22 @@ const KeyResultsView = ({
             note: str(values.note) || undefined,
             blocker: str(values.blocker) || undefined,
           });
-          notifySuccess(t("Đã ghi nhận tiến độ.", "Check-in recorded."));
+          notifySuccess(t("mer.okr.checkInRecorded"));
           void load();
         }}
       />
       <CrudFormModal
         isOpen={initiativeFormOpen}
-        title={t("Thêm sáng kiến triển khai", "Add initiative")}
+        title={t("mer.okr.addInitiative2")}
         fields={[
           {
             name: "title",
-            label: t("Tên sáng kiến", "Initiative title"),
+            label: t("mer.okr.initiativeTitle"),
             required: true,
           },
           {
             name: "ownerId",
-            label: t("Chủ sở hữu", "Owner"),
+            label: t("mer.okr.owner"),
             type: "select",
             required: true,
             options: ownerOptions(refData, t),
@@ -1029,7 +1002,7 @@ const KeyResultsView = ({
             title: str(values.title),
             ownerId: str(values.ownerId),
           });
-          notifySuccess(t("Đã thêm sáng kiến.", "Initiative added."));
+          notifySuccess(t("mer.okr.initiativeAdded"));
           void load();
         }}
       />
@@ -1040,38 +1013,38 @@ const KeyResultsView = ({
           detail
             ? [
                 [
-                  t("Hiện tại / Mục tiêu", "Current / Target"),
-                  `${detail.currentValue.toLocaleString("vi-VN")} / ${detail.target.toLocaleString("vi-VN")} ${detail.unit}`,
+                  t("mer.okr.currentTarget"),
+                  `${detail.currentValue.toLocaleString(fmtLocale())} / ${detail.target.toLocaleString(fmtLocale())} ${detail.unit}`,
                 ],
                 [
-                  t("Giá trị ban đầu", "Baseline"),
-                  `${detail.baseline.toLocaleString("vi-VN")} ${detail.unit}`,
+                  t("mer.okr.baseline"),
+                  `${detail.baseline.toLocaleString(fmtLocale())} ${detail.unit}`,
                 ],
-                [t("Tiến độ", "Progress"), pct(krProgress(detail))],
+                [t("mer.okr.progress"), pct(krProgress(detail))],
                 [
-                  t("Hướng đo lường", "Direction"),
+                  t("mer.okr.direction"),
                   directionLabel(t, detail.direction),
                 ],
-                [t("Trọng số", "Weight"), detail.weight],
+                [t("mer.okr.weight"), detail.weight],
                 [
-                  t("Lịch sử đổi mục tiêu", "Target history"),
+                  t("mer.okr.targetHistory"),
                   detail.targetHistory.length === 0
                     ? "—"
                     : detail.targetHistory
                         .map(
                           h =>
-                            `${h.target.toLocaleString("vi-VN")} ${detail.unit} — ${h.reason} (${fmtTime(h.changedAt)})`
+                            `${h.target.toLocaleString(fmtLocale())} ${detail.unit} — ${h.reason} (${fmtTime(h.changedAt)})`
                         )
                         .join("; "),
                 ],
                 [
-                  t("Lịch sử ghi nhận", "Check-in history"),
+                  t("mer.okr.checkInHistory"),
                   checkIns.length === 0
-                    ? t("Chưa có lần ghi nhận nào", "No check-ins yet")
+                    ? t("mer.okr.noCheckInsYet")
                     : checkIns
                         .map(
                           c =>
-                            `${c.value.toLocaleString("vi-VN")} ${detail.unit} · ${t("tin cậy", "confidence")} ${pct(c.confidence)} (${fmtTime(c.createdAt)})${c.note ? ` — ${c.note}` : ""}${c.blocker ? ` · ${t("vướng mắc:", "blocker:")} ${c.blocker}` : ""}`
+                            `${c.value.toLocaleString(fmtLocale())} ${detail.unit} · ${t("mer.okr.confidence2")} ${pct(c.confidence)} (${fmtTime(c.createdAt)})${c.note ? ` — ${c.note}` : ""}${c.blocker ? ` · ${t("mer.okr.blocker")} ${c.blocker}` : ""}`
                         )
                         .join("; "),
                 ],
@@ -1085,7 +1058,7 @@ const KeyResultsView = ({
 
 // ── Cycle scorecard ────────────────────────────────────────────────────────
 const CyclesView = ({ refData }: { refData: ReferenceData }) => {
-  const t = useT();
+  const { t } = useTranslation();
   const orgId = okrOrgId();
   const [cycleId, setCycleId] = useState(currentCycle());
   const [scorecard, setScorecard] = useState<CycleScorecard | null>(null);
@@ -1105,10 +1078,7 @@ const CyclesView = ({ refData }: { refData: ReferenceData }) => {
         setError(
           errText(
             e,
-            t(
-              "Không tải được bảng điểm chu kỳ.",
-              "Could not load the cycle scorecard."
-            )
+            t("mer.okr.couldNotLoadTheCycleScorecard")
           )
         );
       } finally {
@@ -1145,7 +1115,7 @@ const CyclesView = ({ refData }: { refData: ReferenceData }) => {
           <Card className="h-100">
             <CardBody>
               <p className="text-uppercase fw-medium text-muted mb-0 fs-12">
-                {t("Tiến độ toàn chu kỳ", "Overall cycle progress")}
+                {t("mer.okr.overallCycleProgress")}
               </p>
               <h4 className="fs-22 fw-semibold mb-2 mt-2">
                 {scorecard ? pct(scorecard.progress) : "—"}
@@ -1159,18 +1129,15 @@ const CyclesView = ({ refData }: { refData: ReferenceData }) => {
               )}
               <p className="text-muted fs-13 mt-2 mb-0">
                 {scorecard
-                  ? t(
-                      `${scorecard.objectives.length} mục tiêu trong chu kỳ ${scorecard.cycleId}.`,
-                      `${scorecard.objectives.length} objectives in cycle ${scorecard.cycleId}.`
-                    )
-                  : t("Chưa có dữ liệu chu kỳ.", "No cycle data yet.")}
+                  ? t("mer.okr.objectivesInCycle", { v0: scorecard.objectives.length, v1: scorecard.cycleId })
+                  : t("mer.okr.noCycleDataYet")}
               </p>
             </CardBody>
           </Card>
         </Col>
       </Row>
       <CrudDataTable
-        title={t("Bảng điểm theo chu kỳ", "Cycle scorecard")}
+        title={t("mer.okr.cycleScorecard")}
         rows={pageRows}
         rowKey={entry => entry.objective.id}
         loading={loading}
@@ -1180,32 +1147,26 @@ const CyclesView = ({ refData }: { refData: ReferenceData }) => {
         onPageChange={setPage}
         searchValue={search}
         onSearchChange={setSearch}
-        searchPlaceholder={t(
-          "Tìm mục tiêu, chủ sở hữu…",
-          "Search objectives, owners…"
-        )}
-        emptyTitle={t(
-          "Chu kỳ chưa có mục tiêu nào",
-          "No objectives in this cycle yet"
-        )}
+        searchPlaceholder={t("mer.okr.searchObjectivesOwners")}
+        emptyTitle={t("mer.okr.noObjectivesInThisCycleYet")}
         toolbar={
           <div className="d-flex gap-2">
             <Input
               style={{ width: 140 }}
               value={cycleId}
               placeholder={currentCycle()}
-              aria-label={t("Chu kỳ", "Cycle")}
+              aria-label={t("mer.okr.cycle")}
               onChange={e => setCycleId(e.target.value)}
             />
             <Button color="primary" onClick={() => void load(cycleId)}>
-              {t("Xem bảng điểm", "View scorecard")}
+              {t("mer.okr.viewScorecard")}
             </Button>
           </div>
         }
         columns={[
           {
             key: "objective",
-            header: t("Mục tiêu", "Objective"),
+            header: t("mer.okr.objective"),
             render: entry => (
               <div>
                 <div className="fw-medium">{entry.objective.title}</div>
@@ -1217,15 +1178,15 @@ const CyclesView = ({ refData }: { refData: ReferenceData }) => {
           },
           {
             key: "progress",
-            header: t("Tiến độ", "Progress"),
+            header: t("mer.okr.progress"),
             render: entry => <ProgressCell value={entry.progress} />,
           },
           {
             key: "krs",
-            header: t("Kết quả then chốt", "Key results"),
+            header: t("mer.okr.keyResults"),
             render: entry =>
               entry.keyResults.length === 0 ? (
-                <span className="text-muted">{t("Chưa có", "None yet")}</span>
+                <span className="text-muted">{t("mer.okr.noneYet")}</span>
               ) : (
                 <div className="fs-13">
                   {entry.keyResults.map(kr => (
@@ -1242,7 +1203,7 @@ const CyclesView = ({ refData }: { refData: ReferenceData }) => {
           },
           {
             key: "status",
-            header: t("Trạng thái", "Status"),
+            header: t("mer.okr.status"),
             render: entry => {
               const s = objectiveStatus(t, entry.objective.status);
               return <StatusBadge color={s.color}>{s.label}</StatusBadge>;
@@ -1256,7 +1217,7 @@ const CyclesView = ({ refData }: { refData: ReferenceData }) => {
 
 // ── Decision log ───────────────────────────────────────────────────────────
 const DecisionsView = ({ refData }: { refData: ReferenceData }) => {
-  const t = useT();
+  const { t } = useTranslation();
   const orgId = okrOrgId();
   const [items, setItems] = useState<DecisionRecord[]>([]);
   const [loading, setLoading] = useState(false);
@@ -1270,16 +1231,16 @@ const DecisionsView = ({ refData }: { refData: ReferenceData }) => {
     status: DecisionRecord["status"]
   ): { label: string; color: CrudBadgeColor } =>
     ({
-      open: { label: t("Đang mở", "Open"), color: "info" as const },
+      open: { label: t("mer.okr.open"), color: "info" as const },
       continued: {
-        label: t("Tiếp tục", "Continued"),
+        label: t("mer.okr.continued"),
         color: "primary" as const,
       },
       adjusted: {
-        label: t("Đã điều chỉnh", "Adjusted"),
+        label: t("mer.okr.adjusted"),
         color: "warning" as const,
       },
-      stopped: { label: t("Đã dừng", "Stopped"), color: "danger" as const },
+      stopped: { label: t("mer.okr.stopped"), color: "danger" as const },
     })[status];
 
   const load = useCallback(async () => {
@@ -1292,10 +1253,7 @@ const DecisionsView = ({ refData }: { refData: ReferenceData }) => {
       setError(
         errText(
           e,
-          t(
-            "Không tải được nhật ký quyết định.",
-            "Could not load the decision log."
-          )
+          t("mer.okr.couldNotLoadTheDecisionLog")
         )
       );
     } finally {
@@ -1323,25 +1281,22 @@ const DecisionsView = ({ refData }: { refData: ReferenceData }) => {
   const fields: CrudField[] = [
     {
       name: "title",
-      label: t("Tên quyết định", "Decision title"),
+      label: t("mer.okr.decisionTitle"),
       required: true,
       col: 8,
     },
     {
       name: "reviewCycle",
-      label: t("Kỳ rà soát", "Review cycle"),
+      label: t("mer.okr.reviewCycle"),
       required: true,
       col: 4,
       placeholder: currentCycle(),
       pattern: /^\d{4}-Q[1-4]$/,
-      patternMessage: t(
-        "Kỳ rà soát phải theo dạng năm-quý, ví dụ 2026-Q4.",
-        "Review cycle must look like 2026-Q4."
-      ),
+      patternMessage: t("mer.okr.reviewCycleMustLookLike2026Q4"),
     },
     {
       name: "ownerId",
-      label: t("Chủ sở hữu", "Owner"),
+      label: t("mer.okr.owner"),
       type: "select",
       required: true,
       col: 6,
@@ -1349,52 +1304,49 @@ const DecisionsView = ({ refData }: { refData: ReferenceData }) => {
     },
     {
       name: "kpiMetric",
-      label: t("Chỉ số liên quan", "Related metric"),
+      label: t("mer.okr.relatedMetric"),
       required: true,
       col: 6,
-      helpText: t(
-        "Quyết định phải gắn với một chỉ số để rà soát kết quả.",
-        "A decision must track against a metric so it can be reviewed."
-      ),
+      helpText: t("mer.okr.aDecisionMustTrackAgainstAMetricSo"),
     },
     {
       name: "hypothesis",
-      label: t("Giả thuyết", "Hypothesis"),
+      label: t("mer.okr.hypothesis"),
       type: "textarea",
     },
     {
       name: "evidenceSource",
-      label: t("Nguồn bằng chứng", "Evidence source"),
+      label: t("mer.okr.evidenceSource"),
     },
   ];
 
   const reviewFields: CrudField[] = [
     {
       name: "status",
-      label: t("Kết luận rà soát", "Review outcome"),
+      label: t("mer.okr.reviewOutcome"),
       type: "select",
       required: true,
       col: 6,
       options: [
-        { value: "continued", label: t("Tiếp tục triển khai", "Continue") },
-        { value: "adjusted", label: t("Điều chỉnh hướng đi", "Adjust") },
-        { value: "stopped", label: t("Dừng triển khai", "Stop") },
+        { value: "continued", label: t("mer.okr.continue") },
+        { value: "adjusted", label: t("mer.okr.adjust") },
+        { value: "stopped", label: t("mer.okr.stop") },
       ],
     },
     {
       name: "outcome",
-      label: t("Kết quả so với mục tiêu", "Outcome vs target"),
+      label: t("mer.okr.outcomeVsTarget"),
       type: "select",
       required: true,
       col: 6,
       options: [
-        { value: "achieved", label: t("Đạt mục tiêu", "Achieved") },
-        { value: "missed", label: t("Chưa đạt mục tiêu", "Missed") },
+        { value: "achieved", label: t("mer.okr.achieved") },
+        { value: "missed", label: t("mer.okr.missed") },
       ],
     },
     {
       name: "note",
-      label: t("Ghi chú rà soát", "Review note"),
+      label: t("mer.okr.reviewNote"),
       type: "textarea",
     },
   ];
@@ -1403,7 +1355,7 @@ const DecisionsView = ({ refData }: { refData: ReferenceData }) => {
     <React.Fragment>
       <ErrorNotice error={error} />
       <CrudDataTable
-        title={t("Nhật ký quyết định", "Decision log")}
+        title={t("mer.okr.decisionLog")}
         rows={pageRows}
         rowKey={d => d.id}
         loading={loading}
@@ -1413,18 +1365,15 @@ const DecisionsView = ({ refData }: { refData: ReferenceData }) => {
         onPageChange={setPage}
         searchValue={search}
         onSearchChange={setSearch}
-        searchPlaceholder={t(
-          "Tìm quyết định, chủ sở hữu…",
-          "Search decisions, owners…"
-        )}
+        searchPlaceholder={t("mer.okr.searchDecisionsOwners")}
         onAdd={() => setFormOpen(true)}
-        addLabel={t("Thêm quyết định", "Add decision")}
-        emptyTitle={t("Chưa có quyết định nào", "No decisions yet")}
+        addLabel={t("mer.okr.addDecision")}
+        emptyTitle={t("mer.okr.noDecisionsYet")}
         onRowClick={setDetail}
         columns={[
           {
             key: "title",
-            header: t("Quyết định", "Decision"),
+            header: t("mer.okr.decision"),
             render: d => (
               <div>
                 <div className="fw-medium">{d.title}</div>
@@ -1436,17 +1385,17 @@ const DecisionsView = ({ refData }: { refData: ReferenceData }) => {
           },
           {
             key: "owner",
-            header: t("Chủ sở hữu", "Owner"),
+            header: t("mer.okr.owner"),
             render: d => refData.ownerName(d.ownerId),
           },
           {
             key: "cycle",
-            header: t("Kỳ rà soát", "Review cycle"),
+            header: t("mer.okr.reviewCycle"),
             render: d => d.reviewCycle,
           },
           {
             key: "status",
-            header: t("Trạng thái", "Status"),
+            header: t("mer.okr.status"),
             render: d => {
               const s = decisionStatus(d.status);
               return <StatusBadge color={s.color}>{s.label}</StatusBadge>;
@@ -1454,15 +1403,15 @@ const DecisionsView = ({ refData }: { refData: ReferenceData }) => {
           },
           {
             key: "outcome",
-            header: t("Kết quả", "Outcome"),
+            header: t("mer.okr.outcome"),
             render: d =>
               d.outcome ? (
                 <StatusBadge
                   color={d.outcome === "achieved" ? "success" : "danger"}
                 >
                   {d.outcome === "achieved"
-                    ? t("Đạt mục tiêu", "Achieved")
-                    : t("Chưa đạt", "Missed")}
+                    ? t("mer.okr.achieved")
+                    : t("mer.okr.missed2")}
                 </StatusBadge>
               ) : (
                 "—"
@@ -1475,12 +1424,12 @@ const DecisionsView = ({ refData }: { refData: ReferenceData }) => {
               <CrudRowActions
                 actions={[
                   {
-                    label: t("Xem chi tiết", "View details"),
+                    label: t("mer.okr.viewDetails"),
                     icon: "ri-eye-fill",
                     onClick: () => setDetail(d),
                   },
                   {
-                    label: t("Rà soát quyết định", "Review decision"),
+                    label: t("mer.okr.reviewDecision"),
                     icon: "ri-scales-3-fill",
                     onClick: () => setReviewing(d),
                   },
@@ -1492,7 +1441,7 @@ const DecisionsView = ({ refData }: { refData: ReferenceData }) => {
       />
       <CrudFormModal
         isOpen={formOpen}
-        title={t("Thêm quyết định", "Add decision")}
+        title={t("mer.okr.addDecision")}
         fields={fields}
         initialValues={{
           title: "",
@@ -1513,7 +1462,7 @@ const DecisionsView = ({ refData }: { refData: ReferenceData }) => {
             hypothesis: str(values.hypothesis) || undefined,
             evidenceSource: str(values.evidenceSource) || undefined,
           });
-          notifySuccess(t("Đã thêm quyết định.", "Decision added."));
+          notifySuccess(t("mer.okr.decisionAdded"));
           void load();
         }}
       />
@@ -1521,12 +1470,12 @@ const DecisionsView = ({ refData }: { refData: ReferenceData }) => {
         isOpen={reviewing !== null}
         title={
           reviewing
-            ? t(`Rà soát — ${reviewing.title}`, `Review — ${reviewing.title}`)
+            ? t("mer.okr.review", { v0: reviewing.title })
             : ""
         }
         fields={reviewFields}
         initialValues={{ status: "continued", outcome: "achieved", note: "" }}
-        submitLabel={t("Lưu rà soát", "Save review")}
+        submitLabel={t("mer.okr.saveReview")}
         onClose={() => setReviewing(null)}
         onSubmit={async values => {
           if (!reviewing) return;
@@ -1537,7 +1486,7 @@ const DecisionsView = ({ refData }: { refData: ReferenceData }) => {
             >,
           });
           notifySuccess(
-            t("Đã lưu rà soát quyết định.", "Decision review saved.")
+            t("mer.okr.decisionReviewSaved")
           );
           void load();
         }}
@@ -1548,31 +1497,31 @@ const DecisionsView = ({ refData }: { refData: ReferenceData }) => {
         rows={
           detail
             ? [
-                [t("Chủ sở hữu", "Owner"), refData.ownerName(detail.ownerId)],
-                [t("Kỳ rà soát", "Review cycle"), detail.reviewCycle],
+                [t("mer.okr.owner"), refData.ownerName(detail.ownerId)],
+                [t("mer.okr.reviewCycle"), detail.reviewCycle],
                 [
-                  t("Chỉ số liên quan", "Related metric"),
+                  t("mer.okr.relatedMetric"),
                   detail.kpiMetric ?? "—",
                 ],
-                [t("Giả thuyết", "Hypothesis"), detail.hypothesis ?? "—"],
+                [t("mer.okr.hypothesis"), detail.hypothesis ?? "—"],
                 [
-                  t("Nguồn bằng chứng", "Evidence source"),
+                  t("mer.okr.evidenceSource"),
                   detail.evidenceSource ?? "—",
                 ],
                 [
-                  t("Trạng thái", "Status"),
+                  t("mer.okr.status"),
                   decisionStatus(detail.status).label,
                 ],
                 [
-                  t("Kết quả", "Outcome"),
+                  t("mer.okr.outcome"),
                   detail.outcome
                     ? detail.outcome === "achieved"
-                      ? t("Đạt mục tiêu", "Achieved")
-                      : t("Chưa đạt mục tiêu", "Missed")
+                      ? t("mer.okr.achieved")
+                      : t("mer.okr.missed")
                     : "—",
                 ],
                 [
-                  t("Rà soát lúc", "Reviewed"),
+                  t("mer.okr.reviewed"),
                   detail.reviewedAt ? fmtTime(detail.reviewedAt) : "—",
                 ],
               ]
@@ -1584,7 +1533,7 @@ const DecisionsView = ({ refData }: { refData: ReferenceData }) => {
 };
 
 const OkrSection = ({ section }: { section: string }) => {
-  const t = useT();
+  const { t } = useTranslation();
   const orgId = okrOrgId();
   const refData = useReferenceData(orgId, t);
   const [selectedObjective, setSelectedObjective] =
@@ -1600,8 +1549,8 @@ const OkrSection = ({ section }: { section: string }) => {
       <div className="page-content">
         <div className="container-fluid">
           <BreadCrumb
-            title={t("Chiến lược & OKR", "Strategy & OKR")}
-            pageTitle={t("Điều hành", "Executive")}
+            title={t("mer.okr.strategyOKR")}
+            pageTitle={t("mer.okr.executive")}
           />
           <CrudToastContainer />
           <OkrDashboard />

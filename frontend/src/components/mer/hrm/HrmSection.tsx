@@ -20,7 +20,9 @@ import {
   Spinner,
 } from "reactstrap";
 import { useTranslation } from "react-i18next";
+import i18n from "@/components/Common/data/i18n";
 import BreadCrumb from "@/components/Common/BreadCrumb";
+import { matchesSearch } from "@/lib/mer/text";
 import {
   CrudDataTable,
   CrudRowActions,
@@ -102,16 +104,14 @@ import HrmDashboard from "./HrmDashboard";
 // or step codes are shown anywhere in the UI.
 // ─────────────────────────────────────────────────────────────────────────────
 
-type T = (vi: string, en: string) => string;
 
-function useT(): T {
-  const { i18n } = useTranslation();
-  const en = i18n.language?.startsWith("en");
-  return useCallback((vi: string, eng: string) => (en ? eng : vi), [en]);
-}
+type T = (key: string) => string;
+
+const fmtLocale = (): string =>
+  i18n.language?.startsWith("en") ? "en-US" : "vi-VN";
 
 const fmtDate = (ms?: number) =>
-  ms ? new Date(ms).toLocaleDateString("vi-VN") : "—";
+  ms ? new Date(ms).toLocaleDateString(fmtLocale()) : "—";
 
 const toMs = (value: string): number | undefined => {
   if (!value) return undefined;
@@ -147,7 +147,7 @@ function useClientPage<T>(rows: T[], search: string) {
 }
 
 const includes = (haystack: string, needle: string) =>
-  haystack.toLowerCase().includes(needle.trim().toLowerCase());
+  matchesSearch(haystack, needle);
 
 // ── Reference data (names for selects + table cells, never raw ids) ───────
 interface ReferenceData {
@@ -188,18 +188,18 @@ function useReferenceData(orgId: string, t: T): ReferenceData {
     positions,
     employees,
     departmentName: id =>
-      departments.find(d => d.id === id)?.name ?? t("—", "—"),
-    positionTitle: id => positions.find(p => p.id === id)?.title ?? t("—", "—"),
+      departments.find(d => d.id === id)?.name ?? t("mer.hrm.text"),
+    positionTitle: id => positions.find(p => p.id === id)?.title ?? t("mer.hrm.text"),
     employeeName: id => {
       const emp = employees.find(e => e.id === id);
-      return emp ? `${emp.fullName} (${emp.code})` : t("Nhân viên", "Employee");
+      return emp ? `${emp.fullName} (${emp.code})` : t("mer.hrm.employee");
     },
     reload: () => setTick(v => v + 1),
   };
 }
 
 const employeeOptions = (ref: ReferenceData, t: T) => [
-  { value: "", label: t("— Chọn nhân viên —", "— Select employee —") },
+  { value: "", label: t("mer.hrm.selectEmployee") },
   ...ref.employees.map(e => ({
     value: e.id,
     label: `${e.fullName} (${e.code})`,
@@ -207,12 +207,12 @@ const employeeOptions = (ref: ReferenceData, t: T) => [
 ];
 
 const departmentOptions = (ref: ReferenceData, t: T, optional = true) => [
-  ...(optional ? [{ value: "", label: t("— Không gán —", "— None —") }] : []),
+  ...(optional ? [{ value: "", label: t("mer.hrm.none") }] : []),
   ...ref.departments.map(d => ({ value: d.id, label: d.name })),
 ];
 
 const positionOptions = (ref: ReferenceData, t: T) => [
-  { value: "", label: t("— Không gán —", "— None —") },
+  { value: "", label: t("mer.hrm.none") },
   ...ref.positions.map(p => ({ value: p.id, label: p.title })),
 ];
 
@@ -226,7 +226,7 @@ function DetailModal({
   rows: [string, React.ReactNode][];
   onClose: () => void;
 }) {
-  const t = useT();
+  const { t } = useTranslation();
   return (
     <Modal isOpen={title !== null} toggle={onClose} centered>
       <ModalHeader toggle={onClose}>{title}</ModalHeader>
@@ -242,7 +242,7 @@ function DetailModal({
       </ModalBody>
       <ModalFooter>
         <Button color="light" onClick={onClose}>
-          {t("Đóng", "Close")}
+          {t("mer.hrm.close")}
         </Button>
       </ModalFooter>
     </Modal>
@@ -280,7 +280,7 @@ function EmployeeFormModal({
     status?: Employee["status"];
   }) => Promise<void>;
 }) {
-  const t = useT();
+  const { t } = useTranslation();
   const [values, setValues] = useState({
     code: "",
     fullName: "",
@@ -314,22 +314,13 @@ function EmployeeFormModal({
 
   const errors: Record<string, string> = {};
   if (!values.code.trim())
-    errors.code = t(
-      "Vui lòng nhập mã nhân viên.",
-      "Employee code is required."
-    );
+    errors.code = t("mer.hrm.employeeCodeIsRequired");
   if (!values.fullName.trim())
-    errors.fullName = t("Vui lòng nhập họ tên.", "Full name is required.");
+    errors.fullName = t("mer.hrm.fullNameIsRequired");
   if (values.email && !EMAIL_RE.test(values.email.trim()))
-    errors.email = t(
-      "Địa chỉ email chưa đúng định dạng.",
-      "Email address is not valid."
-    );
+    errors.email = t("mer.hrm.emailAddressIsNotValid");
   if (values.phone && !PHONE_RE.test(values.phone.trim()))
-    errors.phone = t(
-      "Số điện thoại phải gồm 10 số, bắt đầu bằng 0 (hoặc +84).",
-      "Phone must be 10 digits starting with 0 (or +84)."
-    );
+    errors.phone = t("mer.hrm.phoneMustBe10DigitsStartingWith0");
 
   const set = (name: string, value: string) => {
     // Block letters in the phone field immediately, while typing.
@@ -367,7 +358,7 @@ function EmployeeFormModal({
       onClose();
     } catch (err) {
       setServerError(
-        errText(err, t("Không lưu được nhân viên.", "Could not save employee."))
+        errText(err, t("mer.hrm.couldNotSaveEmployee"))
       );
     } finally {
       setBusy(false);
@@ -383,8 +374,8 @@ function EmployeeFormModal({
     >
       <ModalHeader toggle={busy ? undefined : onClose}>
         {editing
-          ? t("Chỉnh sửa nhân viên", "Edit employee")
-          : t("Thêm nhân viên", "Add employee")}
+          ? t("mer.hrm.editEmployee")
+          : t("mer.hrm.addEmployee")}
       </ModalHeader>
       <Form onSubmit={handleSubmit} noValidate>
         <ModalBody>
@@ -397,7 +388,7 @@ function EmployeeFormModal({
             <Col md={4}>
               <FormGroup className="mb-3">
                 <Label>
-                  {t("Mã nhân viên", "Employee code")}{" "}
+                  {t("mer.hrm.employeeCode")}{" "}
                   <span className="text-danger">*</span>
                 </Label>
                 <Input
@@ -414,7 +405,7 @@ function EmployeeFormModal({
             <Col md={8}>
               <FormGroup className="mb-3">
                 <Label>
-                  {t("Họ tên", "Full name")}{" "}
+                  {t("mer.hrm.fullName")}{" "}
                   <span className="text-danger">*</span>
                 </Label>
                 <Input
@@ -446,7 +437,7 @@ function EmployeeFormModal({
             </Col>
             <Col md={6}>
               <FormGroup className="mb-3">
-                <Label>{t("Điện thoại", "Phone")}</Label>
+                <Label>{t("mer.hrm.phone")}</Label>
                 <Input
                   type="tel"
                   inputMode="tel"
@@ -463,7 +454,7 @@ function EmployeeFormModal({
             </Col>
             <Col md={4}>
               <FormGroup className="mb-3">
-                <Label>{t("Phòng ban", "Department")}</Label>
+                <Label>{t("mer.hrm.department")}</Label>
                 <Input
                   type="select"
                   value={values.departmentId}
@@ -480,7 +471,7 @@ function EmployeeFormModal({
             </Col>
             <Col md={4}>
               <FormGroup className="mb-3">
-                <Label>{t("Chức danh", "Position")}</Label>
+                <Label>{t("mer.hrm.position")}</Label>
                 <Input
                   type="select"
                   value={values.positionId}
@@ -497,7 +488,7 @@ function EmployeeFormModal({
             </Col>
             <Col md={4}>
               <FormGroup className="mb-3">
-                <Label>{t("Ngày vào làm", "Hire date")}</Label>
+                <Label>{t("mer.hrm.hireDate")}</Label>
                 <Input
                   type="date"
                   value={values.hiredAt}
@@ -509,7 +500,7 @@ function EmployeeFormModal({
             {editing && (
               <Col md={4}>
                 <FormGroup className="mb-3">
-                  <Label>{t("Trạng thái", "Status")}</Label>
+                  <Label>{t("mer.hrm.status")}</Label>
                   <Input
                     type="select"
                     value={values.status}
@@ -517,10 +508,10 @@ function EmployeeFormModal({
                     onChange={e => set("status", e.target.value)}
                   >
                     <option value="active">
-                      {t("Đang làm việc", "Active")}
+                      {t("mer.hrm.active")}
                     </option>
                     <option value="terminated">
-                      {t("Đã nghỉ việc", "Terminated")}
+                      {t("mer.hrm.terminated")}
                     </option>
                   </Input>
                 </FormGroup>
@@ -530,10 +521,10 @@ function EmployeeFormModal({
         </ModalBody>
         <ModalFooter>
           <Button color="light" onClick={onClose} disabled={busy}>
-            {t("Hủy", "Cancel")}
+            {t("mer.hrm.cancel")}
           </Button>
           <Button color="primary" type="submit" disabled={busy}>
-            {busy ? <Spinner size="sm" /> : t("Lưu", "Save")}
+            {busy ? <Spinner size="sm" /> : t("mer.hrm.save")}
           </Button>
         </ModalFooter>
       </Form>
@@ -542,7 +533,7 @@ function EmployeeFormModal({
 }
 
 const EmployeesView = ({ refData }: { refData: ReferenceData }) => {
-  const t = useT();
+  const { t } = useTranslation();
   const orgId = hrmOrgId();
   const [rows, setRows] = useState<Employee[]>([]);
   const [total, setTotal] = useState(0);
@@ -563,7 +554,7 @@ const EmployeesView = ({ refData }: { refData: ReferenceData }) => {
       const result = await listEmployees(
         orgId,
         {
-          search: search || undefined,
+          search: search.trim().replace(/\s+/g, " ") || undefined,
           status: (statusFilter || undefined) as Employee["status"] | undefined,
         },
         page,
@@ -573,7 +564,7 @@ const EmployeesView = ({ refData }: { refData: ReferenceData }) => {
       setTotal(result.total);
     } catch (e) {
       setError(
-        errText(e, t("Không tải được nhân viên.", "Could not load employees."))
+        errText(e, t("mer.hrm.couldNotLoadEmployees"))
       );
     } finally {
       setLoading(false);
@@ -589,37 +580,19 @@ const EmployeesView = ({ refData }: { refData: ReferenceData }) => {
     try {
       const result = await getShiftEligibility(orgId, employee.id, today());
       const reasons: Record<string, string> = {
-        "employee-not-active": t(
-          "nhân viên không còn đang làm việc",
-          "employee is not active"
-        ),
-        "no-active-contract": t(
-          "không có hợp đồng đang hiệu lực",
-          "no active contract"
-        ),
-        "on-approved-leave": t(
-          "đang trong kỳ nghỉ đã duyệt",
-          "on approved leave"
-        ),
+        "employee-not-active": t("mer.hrm.employeeIsNotActive"),
+        "no-active-contract": t("mer.hrm.noActiveContract"),
+        "on-approved-leave": t("mer.hrm.onApprovedLeave"),
       };
       setEligibility(
         result.eligible
-          ? t(
-              `${employee.fullName}: đủ điều kiện xếp ca hôm nay.`,
-              `${employee.fullName}: eligible for shifts today.`
-            )
-          : t(
-              `${employee.fullName}: chưa đủ điều kiện xếp ca — ${result.reasons.map(r => reasons[r] ?? r).join("; ")}.`,
-              `${employee.fullName}: not eligible for shifts — ${result.reasons.map(r => reasons[r] ?? r).join("; ")}.`
-            )
+          ? t("mer.hrm.eligibleForShiftsToday", { v0: employee.fullName })
+          : t("mer.hrm.notEligibleForShifts", { v0: employee.fullName, v1: result.reasons.map(r => reasons[r] ?? r).join("; ") })
       );
     } catch (e) {
       notifyError(
         e,
-        t(
-          "Không kiểm tra được điều kiện xếp ca.",
-          "Could not check shift eligibility."
-        )
+        t("mer.hrm.couldNotCheckShiftEligibility")
       );
     }
   };
@@ -637,7 +610,7 @@ const EmployeesView = ({ refData }: { refData: ReferenceData }) => {
         </Alert>
       )}
       <CrudDataTable
-        title={t("Nhân viên", "Employees")}
+        title={t("mer.hrm.employees")}
         rows={rows}
         rowKey={e => e.id}
         loading={loading}
@@ -650,16 +623,13 @@ const EmployeesView = ({ refData }: { refData: ReferenceData }) => {
           setSearch(v);
           setPage(1);
         }}
-        searchPlaceholder={t(
-          "Tìm theo tên, mã, email…",
-          "Search name, code, email…"
-        )}
+        searchPlaceholder={t("mer.hrm.searchNameCodeEmail")}
         onAdd={() => {
           setEditing(null);
           setFormOpen(true);
         }}
-        addLabel={t("Thêm nhân viên", "Add employee")}
-        emptyTitle={t("Chưa có nhân viên nào", "No employees yet")}
+        addLabel={t("mer.hrm.addEmployee")}
+        emptyTitle={t("mer.hrm.noEmployeesYet2")}
         onRowClick={setDetail}
         toolbar={
           <Input
@@ -671,17 +641,17 @@ const EmployeesView = ({ refData }: { refData: ReferenceData }) => {
               setPage(1);
             }}
           >
-            <option value="">{t("Mọi trạng thái", "All statuses")}</option>
-            <option value="active">{t("Đang làm việc", "Active")}</option>
+            <option value="">{t("mer.hrm.allStatuses")}</option>
+            <option value="active">{t("mer.hrm.active")}</option>
             <option value="terminated">
-              {t("Đã nghỉ việc", "Terminated")}
+              {t("mer.hrm.terminated")}
             </option>
           </Input>
         }
         columns={[
           {
             key: "employee",
-            header: t("Nhân viên", "Employee"),
+            header: t("mer.hrm.employee"),
             render: e => (
               <div className="d-flex align-items-center gap-2">
                 <div className="avatar-xs flex-shrink-0">
@@ -698,7 +668,7 @@ const EmployeesView = ({ refData }: { refData: ReferenceData }) => {
           },
           {
             key: "contact",
-            header: t("Liên hệ", "Contact"),
+            header: t("mer.hrm.contact"),
             render: e => (
               <div>
                 <div>{e.email ?? "—"}</div>
@@ -708,7 +678,7 @@ const EmployeesView = ({ refData }: { refData: ReferenceData }) => {
           },
           {
             key: "dept",
-            header: t("Phòng ban / Chức danh", "Department / Position"),
+            header: t("mer.hrm.departmentPosition"),
             render: e => (
               <div>
                 <div>{refData.departmentName(e.departmentId)}</div>
@@ -720,19 +690,19 @@ const EmployeesView = ({ refData }: { refData: ReferenceData }) => {
           },
           {
             key: "hired",
-            header: t("Ngày vào làm", "Hire date"),
+            header: t("mer.hrm.hireDate"),
             render: e => fmtDate(e.hiredAt),
           },
           {
             key: "status",
-            header: t("Trạng thái", "Status"),
+            header: t("mer.hrm.status"),
             render: e => (
               <StatusBadge
                 color={e.status === "active" ? "success" : "secondary"}
               >
                 {e.status === "active"
-                  ? t("Đang làm việc", "Active")
-                  : t("Đã nghỉ việc", "Terminated")}
+                  ? t("mer.hrm.active")
+                  : t("mer.hrm.terminated")}
               </StatusBadge>
             ),
           },
@@ -743,12 +713,12 @@ const EmployeesView = ({ refData }: { refData: ReferenceData }) => {
               <CrudRowActions
                 actions={[
                   {
-                    label: t("Xem chi tiết", "View details"),
+                    label: t("mer.hrm.viewDetails"),
                     icon: "ri-eye-fill",
                     onClick: () => setDetail(e),
                   },
                   {
-                    label: t("Chỉnh sửa", "Edit"),
+                    label: t("mer.hrm.edit"),
                     icon: "ri-pencil-fill",
                     onClick: () => {
                       setEditing(e);
@@ -756,7 +726,7 @@ const EmployeesView = ({ refData }: { refData: ReferenceData }) => {
                     },
                   },
                   {
-                    label: t("Kiểm tra xếp ca", "Check shift eligibility"),
+                    label: t("mer.hrm.checkShiftEligibility"),
                     icon: "ri-calendar-check-fill",
                     onClick: () => void checkEligibility(e),
                   },
@@ -774,10 +744,10 @@ const EmployeesView = ({ refData }: { refData: ReferenceData }) => {
         onSubmit={async values => {
           if (editing) {
             await updateEmployee(orgId, editing.id, values);
-            notifySuccess(t("Đã cập nhật nhân viên.", "Employee updated."));
+            notifySuccess(t("mer.hrm.employeeUpdated"));
           } else {
             await createEmployee(orgId, values);
-            notifySuccess(t("Đã thêm nhân viên.", "Employee added."));
+            notifySuccess(t("mer.hrm.employeeAdded"));
           }
           refData.reload();
           void load();
@@ -789,25 +759,25 @@ const EmployeesView = ({ refData }: { refData: ReferenceData }) => {
         rows={
           detail
             ? [
-                [t("Mã nhân viên", "Employee code"), detail.code],
+                [t("mer.hrm.employeeCode"), detail.code],
                 ["Email", detail.email ?? "—"],
-                [t("Điện thoại", "Phone"), detail.phone ?? "—"],
+                [t("mer.hrm.phone"), detail.phone ?? "—"],
                 [
-                  t("Phòng ban", "Department"),
+                  t("mer.hrm.department"),
                   refData.departmentName(detail.departmentId),
                 ],
                 [
-                  t("Chức danh", "Position"),
+                  t("mer.hrm.position"),
                   refData.positionTitle(detail.positionId),
                 ],
-                [t("Ngày vào làm", "Hire date"), fmtDate(detail.hiredAt)],
+                [t("mer.hrm.hireDate"), fmtDate(detail.hiredAt)],
                 [
-                  t("Trạng thái", "Status"),
+                  t("mer.hrm.status"),
                   detail.status === "active"
-                    ? t("Đang làm việc", "Active")
-                    : t("Đã nghỉ việc", "Terminated"),
+                    ? t("mer.hrm.active")
+                    : t("mer.hrm.terminated"),
                 ],
-                [t("Cập nhật lúc", "Updated"), fmtTime(detail.updatedAt)],
+                [t("mer.hrm.updated"), fmtTime(detail.updatedAt)],
               ]
             : []
         }
@@ -818,7 +788,7 @@ const EmployeesView = ({ refData }: { refData: ReferenceData }) => {
 
 // ── Contracts ──────────────────────────────────────────────────────────────
 const ContractsView = ({ refData }: { refData: ReferenceData }) => {
-  const t = useT();
+  const { t } = useTranslation();
   const orgId = hrmOrgId();
   const [items, setItems] = useState<EmploymentContract[]>([]);
   const [loading, setLoading] = useState(false);
@@ -830,10 +800,10 @@ const ContractsView = ({ refData }: { refData: ReferenceData }) => {
 
   const contractType = (type: ContractType): string =>
     ({
-      indefinite: t("Không xác định thời hạn", "Indefinite"),
-      "fixed-term": t("Có thời hạn", "Fixed term"),
-      probation: t("Thử việc", "Probation"),
-      seasonal: t("Thời vụ", "Seasonal"),
+      indefinite: t("mer.hrm.indefinite"),
+      "fixed-term": t("mer.hrm.fixedTerm"),
+      probation: t("mer.hrm.probation"),
+      seasonal: t("mer.hrm.seasonal"),
     })[type];
 
   const load = useCallback(async () => {
@@ -843,7 +813,7 @@ const ContractsView = ({ refData }: { refData: ReferenceData }) => {
       setItems(await listContracts(orgId));
     } catch (e) {
       setError(
-        errText(e, t("Không tải được hợp đồng.", "Could not load contracts."))
+        errText(e, t("mer.hrm.couldNotLoadContracts"))
       );
     } finally {
       setLoading(false);
@@ -870,7 +840,7 @@ const ContractsView = ({ refData }: { refData: ReferenceData }) => {
   const fields: CrudField[] = [
     {
       name: "employeeId",
-      label: t("Nhân viên", "Employee"),
+      label: t("mer.hrm.employee"),
       type: "select",
       required: true,
       col: 6,
@@ -878,7 +848,7 @@ const ContractsView = ({ refData }: { refData: ReferenceData }) => {
     },
     {
       name: "type",
-      label: t("Loại hợp đồng", "Contract type"),
+      label: t("mer.hrm.contractType"),
       type: "select",
       col: 6,
       options: (
@@ -887,7 +857,7 @@ const ContractsView = ({ refData }: { refData: ReferenceData }) => {
     },
     {
       name: "baseSalary",
-      label: t("Lương cơ bản (VNĐ/tháng)", "Base salary (VND/month)"),
+      label: t("mer.hrm.baseSalaryVNDMonth"),
       type: "number",
       required: true,
       min: 0,
@@ -895,35 +865,32 @@ const ContractsView = ({ refData }: { refData: ReferenceData }) => {
     },
     {
       name: "allowances",
-      label: t("Phụ cấp (VNĐ/tháng)", "Allowances (VND/month)"),
+      label: t("mer.hrm.allowancesVNDMonth"),
       type: "number",
       min: 0,
       col: 4,
     },
     {
       name: "overtimeRatePerHour",
-      label: t("Đơn giá tăng ca / giờ", "Overtime rate / hour"),
+      label: t("mer.hrm.overtimeRateHour"),
       type: "number",
       min: 0,
       col: 4,
     },
     {
       name: "startDate",
-      label: t("Ngày bắt đầu", "Start date"),
+      label: t("mer.hrm.startDate"),
       type: "date",
       col: 6,
     },
     {
       name: "endDate",
-      label: t("Ngày kết thúc (nếu có)", "End date (optional)"),
+      label: t("mer.hrm.endDateOptional"),
       type: "date",
       col: 6,
       validate: (value, values) =>
         value && str(values.startDate) && value < str(values.startDate)
-          ? t(
-              "Ngày kết thúc không được trước ngày bắt đầu.",
-              "End date must not be before start date."
-            )
+          ? t("mer.hrm.endDateMustNotBeBeforeStartDate")
           : null,
     },
   ];
@@ -932,7 +899,7 @@ const ContractsView = ({ refData }: { refData: ReferenceData }) => {
     <React.Fragment>
       <ErrorNotice error={error} />
       <CrudDataTable
-        title={t("Hợp đồng lao động", "Employment contracts")}
+        title={t("mer.hrm.employmentContracts")}
         rows={pageRows}
         rowKey={c => c.id}
         loading={loading}
@@ -942,48 +909,48 @@ const ContractsView = ({ refData }: { refData: ReferenceData }) => {
         onPageChange={setPage}
         searchValue={search}
         onSearchChange={setSearch}
-        searchPlaceholder={t("Tìm theo nhân viên…", "Search by employee…")}
+        searchPlaceholder={t("mer.hrm.searchByEmployee")}
         onAdd={() => setFormOpen(true)}
-        addLabel={t("Thêm hợp đồng", "Add contract")}
-        emptyTitle={t("Chưa có hợp đồng nào", "No contracts yet")}
+        addLabel={t("mer.hrm.addContract")}
+        emptyTitle={t("mer.hrm.noContractsYet")}
         onRowClick={setDetail}
         columns={[
           {
             key: "employee",
-            header: t("Nhân viên", "Employee"),
+            header: t("mer.hrm.employee"),
             render: c => refData.employeeName(c.employeeId),
           },
           {
             key: "type",
-            header: t("Loại hợp đồng", "Type"),
+            header: t("mer.hrm.type"),
             render: c => contractType(c.type),
           },
           {
             key: "salary",
-            header: t("Lương cơ bản", "Base salary"),
+            header: t("mer.hrm.baseSalary"),
             render: c => fmtVnd(c.baseSalary),
           },
           {
             key: "allowances",
-            header: t("Phụ cấp", "Allowances"),
+            header: t("mer.hrm.allowances"),
             render: c => fmtVnd(c.allowances),
           },
           {
             key: "term",
-            header: t("Thời hạn", "Term"),
+            header: t("mer.hrm.term"),
             render: c =>
               `${fmtDate(c.startDate)} — ${c.endDate ? fmtDate(c.endDate) : "…"}`,
           },
           {
             key: "status",
-            header: t("Trạng thái", "Status"),
+            header: t("mer.hrm.status"),
             render: c => (
               <StatusBadge
                 color={c.status === "active" ? "success" : "secondary"}
               >
                 {c.status === "active"
-                  ? t("Đang hiệu lực", "Active")
-                  : t("Đã kết thúc", "Ended")}
+                  ? t("mer.hrm.active2")
+                  : t("mer.hrm.ended")}
               </StatusBadge>
             ),
           },
@@ -994,12 +961,12 @@ const ContractsView = ({ refData }: { refData: ReferenceData }) => {
               <CrudRowActions
                 actions={[
                   {
-                    label: t("Xem chi tiết", "View details"),
+                    label: t("mer.hrm.viewDetails"),
                     icon: "ri-eye-fill",
                     onClick: () => setDetail(c),
                   },
                   {
-                    label: t("Kết thúc hợp đồng", "End contract"),
+                    label: t("mer.hrm.endContract"),
                     icon: "ri-close-circle-fill",
                     color: "danger",
                     hidden: c.status !== "active",
@@ -1013,7 +980,7 @@ const ContractsView = ({ refData }: { refData: ReferenceData }) => {
       />
       <CrudFormModal
         isOpen={formOpen}
-        title={t("Thêm hợp đồng lao động", "Add employment contract")}
+        title={t("mer.hrm.addEmploymentContract")}
         fields={fields}
         initialValues={{
           employeeId: "",
@@ -1038,27 +1005,24 @@ const ContractsView = ({ refData }: { refData: ReferenceData }) => {
             startDate: toMs(str(values.startDate)),
             endDate: toMs(str(values.endDate)),
           });
-          notifySuccess(t("Đã tạo hợp đồng.", "Contract created."));
+          notifySuccess(t("mer.hrm.contractCreated"));
           void load();
         }}
       />
       <DeleteConfirmModal
         isOpen={ending !== null}
-        title={t("Kết thúc hợp đồng?", "End this contract?")}
-        confirmLabel={t("Kết thúc", "End contract")}
+        title={t("mer.hrm.endThisContract")}
+        confirmLabel={t("mer.hrm.endContract2")}
         message={
           ending
-            ? t(
-                `Hợp đồng của ${refData.employeeName(ending.employeeId)} sẽ chuyển sang đã kết thúc.`,
-                `The contract of ${refData.employeeName(ending.employeeId)} will be marked ended.`
-              )
+            ? t("mer.hrm.theContractOfWillBeMarkedEnded", { v0: refData.employeeName(ending.employeeId) })
             : ""
         }
         onClose={() => setEnding(null)}
         onConfirm={async () => {
           if (!ending) return;
           await endContract(orgId, ending.id);
-          notifySuccess(t("Đã kết thúc hợp đồng.", "Contract ended."));
+          notifySuccess(t("mer.hrm.contractEnded"));
           void load();
         }}
       />
@@ -1068,25 +1032,25 @@ const ContractsView = ({ refData }: { refData: ReferenceData }) => {
         rows={
           detail
             ? [
-                [t("Loại hợp đồng", "Type"), contractType(detail.type)],
-                [t("Lương cơ bản", "Base salary"), fmtVnd(detail.baseSalary)],
-                [t("Phụ cấp", "Allowances"), fmtVnd(detail.allowances)],
+                [t("mer.hrm.type"), contractType(detail.type)],
+                [t("mer.hrm.baseSalary"), fmtVnd(detail.baseSalary)],
+                [t("mer.hrm.allowances"), fmtVnd(detail.allowances)],
                 [
-                  t("Đơn giá tăng ca / giờ", "Overtime rate / hour"),
+                  t("mer.hrm.overtimeRateHour"),
                   detail.overtimeRatePerHour
                     ? fmtVnd(detail.overtimeRatePerHour)
                     : "—",
                 ],
-                [t("Ngày bắt đầu", "Start date"), fmtDate(detail.startDate)],
+                [t("mer.hrm.startDate"), fmtDate(detail.startDate)],
                 [
-                  t("Ngày kết thúc", "End date"),
+                  t("mer.hrm.endDate"),
                   detail.endDate ? fmtDate(detail.endDate) : "—",
                 ],
                 [
-                  t("Trạng thái", "Status"),
+                  t("mer.hrm.status"),
                   detail.status === "active"
-                    ? t("Đang hiệu lực", "Active")
-                    : t("Đã kết thúc", "Ended"),
+                    ? t("mer.hrm.active2")
+                    : t("mer.hrm.ended"),
                 ],
               ]
             : []
@@ -1098,7 +1062,7 @@ const ContractsView = ({ refData }: { refData: ReferenceData }) => {
 
 // ── Attendance ─────────────────────────────────────────────────────────────
 const AttendanceView = ({ refData }: { refData: ReferenceData }) => {
-  const t = useT();
+  const { t } = useTranslation();
   const orgId = hrmOrgId();
   const [items, setItems] = useState<AttendanceRecord[]>([]);
   const [loading, setLoading] = useState(false);
@@ -1119,7 +1083,7 @@ const AttendanceView = ({ refData }: { refData: ReferenceData }) => {
       );
     } catch (e) {
       setError(
-        errText(e, t("Không tải được chấm công.", "Could not load attendance."))
+        errText(e, t("mer.hrm.couldNotLoadAttendance"))
       );
     } finally {
       setLoading(false);
@@ -1146,7 +1110,7 @@ const AttendanceView = ({ refData }: { refData: ReferenceData }) => {
   const fields: CrudField[] = [
     {
       name: "employeeId",
-      label: t("Nhân viên", "Employee"),
+      label: t("mer.hrm.employee"),
       type: "select",
       required: true,
       col: 6,
@@ -1154,19 +1118,19 @@ const AttendanceView = ({ refData }: { refData: ReferenceData }) => {
     },
     {
       name: "date",
-      label: t("Ngày", "Date"),
+      label: t("mer.hrm.date"),
       type: "date",
       required: true,
       col: 3,
     },
     {
       name: "kind",
-      label: t("Loại chấm công", "Punch type"),
+      label: t("mer.hrm.punchType"),
       type: "select",
       col: 3,
       options: [
-        { value: "in", label: t("Vào ca", "Check in") },
-        { value: "out", label: t("Ra ca", "Check out") },
+        { value: "in", label: t("mer.hrm.checkIn") },
+        { value: "out", label: t("mer.hrm.checkOut") },
       ],
     },
   ];
@@ -1179,10 +1143,10 @@ const AttendanceView = ({ refData }: { refData: ReferenceData }) => {
           <Card className="h-100">
             <CardBody>
               <p className="text-uppercase fw-medium text-muted mb-0 fs-12">
-                {t("Bản ghi hôm nay", "Records today")}
+                {t("mer.hrm.recordsToday")}
               </p>
               <h4 className="fs-22 fw-semibold mb-0 mt-2">
-                {todayCount.toLocaleString("vi-VN")}
+                {todayCount.toLocaleString(fmtLocale())}
               </h4>
             </CardBody>
           </Card>
@@ -1191,23 +1155,20 @@ const AttendanceView = ({ refData }: { refData: ReferenceData }) => {
           <Card className="h-100">
             <CardBody>
               <p className="text-uppercase fw-medium text-muted mb-0 fs-12">
-                {t(
-                  "Tổng giờ làm (danh sách hiện tại)",
-                  "Worked hours (current list)"
-                )}
+                {t("mer.hrm.workedHoursCurrentList")}
               </p>
               <h4 className="fs-22 fw-semibold mb-0 mt-2">
-                {(totalMinutes / 60).toLocaleString("vi-VN", {
+                {(totalMinutes / 60).toLocaleString(fmtLocale(), {
                   maximumFractionDigits: 1,
                 })}{" "}
-                {t("giờ", "hours")}
+                {t("mer.hrm.hours")}
               </h4>
             </CardBody>
           </Card>
         </Col>
       </Row>
       <CrudDataTable
-        title={t("Chấm công", "Attendance")}
+        title={t("mer.hrm.attendance")}
         rows={pageRows}
         rowKey={r => r.id}
         loading={loading}
@@ -1217,57 +1178,51 @@ const AttendanceView = ({ refData }: { refData: ReferenceData }) => {
         onPageChange={setPage}
         searchValue={search}
         onSearchChange={setSearch}
-        searchPlaceholder={t("Tìm theo nhân viên…", "Search by employee…")}
+        searchPlaceholder={t("mer.hrm.searchByEmployee")}
         onAdd={() => setFormOpen(true)}
-        addLabel={t("Ghi chấm công", "Record punch")}
-        emptyTitle={t(
-          "Chưa có bản ghi chấm công nào",
-          "No attendance records yet"
-        )}
+        addLabel={t("mer.hrm.recordPunch")}
+        emptyTitle={t("mer.hrm.noAttendanceRecordsYet")}
         toolbar={
           <Input
             type="date"
             style={{ width: 170 }}
             value={dateFilter}
-            aria-label={t("Lọc theo ngày", "Filter by date")}
+            aria-label={t("mer.hrm.filterByDate")}
             onChange={e => setDateFilter(e.target.value)}
           />
         }
         columns={[
           {
             key: "date",
-            header: t("Ngày", "Date"),
+            header: t("mer.hrm.date"),
             render: r => r.date,
           },
           {
             key: "employee",
-            header: t("Nhân viên", "Employee"),
+            header: t("mer.hrm.employee"),
             render: r => refData.employeeName(r.employeeId),
           },
           {
             key: "in",
-            header: t("Giờ vào", "Check in"),
+            header: t("mer.hrm.checkIn2"),
             render: r => (r.checkInAt ? fmtTime(r.checkInAt) : "—"),
           },
           {
             key: "out",
-            header: t("Giờ ra", "Check out"),
+            header: t("mer.hrm.checkOut2"),
             render: r => (r.checkOutAt ? fmtTime(r.checkOutAt) : "—"),
           },
           {
             key: "worked",
-            header: t("Thời gian làm việc", "Worked"),
+            header: t("mer.hrm.worked"),
             render: r =>
               r.workedMinutes > 0
-                ? t(
-                    `${Math.floor(r.workedMinutes / 60)} giờ ${r.workedMinutes % 60} phút`,
-                    `${Math.floor(r.workedMinutes / 60)}h ${r.workedMinutes % 60}m`
-                  )
+                ? t("mer.hrm.hM", { v0: Math.floor(r.workedMinutes / 60), v1: r.workedMinutes % 60 })
                 : "—",
           },
           {
             key: "status",
-            header: t("Trạng thái", "Status"),
+            header: t("mer.hrm.status"),
             render: r => (
               <StatusBadge
                 color={
@@ -1275,10 +1230,10 @@ const AttendanceView = ({ refData }: { refData: ReferenceData }) => {
                 }
               >
                 {r.checkOutAt
-                  ? t("Đã ra ca", "Checked out")
+                  ? t("mer.hrm.checkedOut")
                   : r.checkInAt
-                    ? t("Đang trong ca", "On shift")
-                    : t("Chưa chấm công", "No punch")}
+                    ? t("mer.hrm.onShift")
+                    : t("mer.hrm.noPunch")}
               </StatusBadge>
             ),
           },
@@ -1286,7 +1241,7 @@ const AttendanceView = ({ refData }: { refData: ReferenceData }) => {
       />
       <CrudFormModal
         isOpen={formOpen}
-        title={t("Ghi chấm công", "Record punch")}
+        title={t("mer.hrm.recordPunch")}
         fields={fields}
         initialValues={{ employeeId: "", date: today(), kind: "in" }}
         onClose={() => setFormOpen(false)}
@@ -1297,10 +1252,10 @@ const AttendanceView = ({ refData }: { refData: ReferenceData }) => {
           };
           if (str(values.kind) === "out") {
             await checkOut(orgId, body);
-            notifySuccess(t("Đã ghi nhận giờ ra.", "Check-out recorded."));
+            notifySuccess(t("mer.hrm.checkOutRecorded"));
           } else {
             await checkIn(orgId, body);
-            notifySuccess(t("Đã ghi nhận giờ vào.", "Check-in recorded."));
+            notifySuccess(t("mer.hrm.checkInRecorded"));
           }
           void load();
         }}
@@ -1311,7 +1266,7 @@ const AttendanceView = ({ refData }: { refData: ReferenceData }) => {
 
 // ── Leave requests ─────────────────────────────────────────────────────────
 const LeaveView = ({ refData }: { refData: ReferenceData }) => {
-  const t = useT();
+  const { t } = useTranslation();
   const orgId = hrmOrgId();
   const [items, setItems] = useState<LeaveRequest[]>([]);
   const [loading, setLoading] = useState(false);
@@ -1323,24 +1278,24 @@ const LeaveView = ({ refData }: { refData: ReferenceData }) => {
 
   const leaveType = (type: LeaveType): string =>
     ({
-      annual: t("Nghỉ phép năm", "Annual leave"),
-      sick: t("Nghỉ ốm", "Sick leave"),
-      unpaid: t("Nghỉ không lương", "Unpaid leave"),
-      other: t("Khác", "Other"),
+      annual: t("mer.hrm.annualLeave"),
+      sick: t("mer.hrm.sickLeave"),
+      unpaid: t("mer.hrm.unpaidLeave"),
+      other: t("mer.hrm.other"),
     })[type];
 
   const leaveStatus = (
     status: LeaveRequest["status"]
   ): { label: string; color: CrudBadgeColor } =>
     ({
-      draft: { label: t("Chờ duyệt", "Pending"), color: "warning" as const },
-      approved: { label: t("Đã duyệt", "Approved"), color: "success" as const },
+      draft: { label: t("mer.hrm.pending"), color: "warning" as const },
+      approved: { label: t("mer.hrm.approved"), color: "success" as const },
       rejected: {
-        label: t("Đã từ chối", "Rejected"),
+        label: t("mer.hrm.rejected"),
         color: "danger" as const,
       },
       cancelled: {
-        label: t("Đã huỷ", "Cancelled"),
+        label: t("mer.hrm.cancelled"),
         color: "secondary" as const,
       },
     })[status];
@@ -1364,7 +1319,7 @@ const LeaveView = ({ refData }: { refData: ReferenceData }) => {
       setError(
         errText(
           e,
-          t("Không tải được đơn nghỉ phép.", "Could not load leave requests.")
+          t("mer.hrm.couldNotLoadLeaveRequests")
         )
       );
     } finally {
@@ -1397,14 +1352,14 @@ const LeaveView = ({ refData }: { refData: ReferenceData }) => {
       await decideLeaveRequest(orgId, leave.id, decision);
       notifySuccess(
         decision === "approved"
-          ? t("Đã duyệt đơn nghỉ.", "Leave approved.")
-          : t("Đã từ chối đơn nghỉ.", "Leave rejected.")
+          ? t("mer.hrm.leaveApproved")
+          : t("mer.hrm.leaveRejected")
       );
       void load();
     } catch (e) {
       notifyError(
         e,
-        t("Không xử lý được đơn nghỉ.", "Could not process the leave request.")
+        t("mer.hrm.couldNotProcessTheLeaveRequest")
       );
     }
   };
@@ -1412,7 +1367,7 @@ const LeaveView = ({ refData }: { refData: ReferenceData }) => {
   const fields: CrudField[] = [
     {
       name: "employeeId",
-      label: t("Nhân viên", "Employee"),
+      label: t("mer.hrm.employee"),
       type: "select",
       required: true,
       col: 6,
@@ -1420,7 +1375,7 @@ const LeaveView = ({ refData }: { refData: ReferenceData }) => {
     },
     {
       name: "type",
-      label: t("Loại nghỉ", "Leave type"),
+      label: t("mer.hrm.leaveType"),
       type: "select",
       col: 6,
       options: (["annual", "sick", "unpaid", "other"] as LeaveType[]).map(
@@ -1429,33 +1384,30 @@ const LeaveView = ({ refData }: { refData: ReferenceData }) => {
     },
     {
       name: "startDate",
-      label: t("Từ ngày", "From"),
+      label: t("mer.hrm.from"),
       type: "date",
       required: true,
       col: 6,
     },
     {
       name: "endDate",
-      label: t("Đến ngày", "To"),
+      label: t("mer.hrm.to"),
       type: "date",
       required: true,
       col: 6,
       validate: (value, values) =>
         value && str(values.startDate) && value < str(values.startDate)
-          ? t(
-              "Ngày kết thúc không được trước ngày bắt đầu.",
-              "End date must not be before start date."
-            )
+          ? t("mer.hrm.endDateMustNotBeBeforeStartDate")
           : null,
     },
-    { name: "reason", label: t("Lý do", "Reason"), type: "textarea" },
+    { name: "reason", label: t("mer.hrm.reason"), type: "textarea" },
   ];
 
   return (
     <React.Fragment>
       <ErrorNotice error={error} />
       <CrudDataTable
-        title={t("Đơn nghỉ phép", "Leave requests")}
+        title={t("mer.hrm.leaveRequests")}
         rows={pageRows}
         rowKey={l => l.id}
         loading={loading}
@@ -1465,13 +1417,10 @@ const LeaveView = ({ refData }: { refData: ReferenceData }) => {
         onPageChange={setPage}
         searchValue={search}
         onSearchChange={setSearch}
-        searchPlaceholder={t(
-          "Tìm theo nhân viên, lý do…",
-          "Search employee, reason…"
-        )}
+        searchPlaceholder={t("mer.hrm.searchEmployeeReason")}
         onAdd={() => setFormOpen(true)}
-        addLabel={t("Tạo đơn nghỉ", "New leave request")}
-        emptyTitle={t("Chưa có đơn nghỉ nào", "No leave requests yet")}
+        addLabel={t("mer.hrm.newLeaveRequest")}
+        emptyTitle={t("mer.hrm.noLeaveRequestsYet")}
         onRowClick={setDetail}
         toolbar={
           <Input
@@ -1480,42 +1429,42 @@ const LeaveView = ({ refData }: { refData: ReferenceData }) => {
             value={statusFilter}
             onChange={e => setStatusFilter(e.target.value)}
           >
-            <option value="">{t("Mọi trạng thái", "All statuses")}</option>
-            <option value="draft">{t("Chờ duyệt", "Pending")}</option>
-            <option value="approved">{t("Đã duyệt", "Approved")}</option>
-            <option value="rejected">{t("Đã từ chối", "Rejected")}</option>
-            <option value="cancelled">{t("Đã huỷ", "Cancelled")}</option>
+            <option value="">{t("mer.hrm.allStatuses")}</option>
+            <option value="draft">{t("mer.hrm.pending")}</option>
+            <option value="approved">{t("mer.hrm.approved")}</option>
+            <option value="rejected">{t("mer.hrm.rejected")}</option>
+            <option value="cancelled">{t("mer.hrm.cancelled")}</option>
           </Input>
         }
         columns={[
           {
             key: "employee",
-            header: t("Nhân viên", "Employee"),
+            header: t("mer.hrm.employee"),
             render: l => refData.employeeName(l.employeeId),
           },
           {
             key: "type",
-            header: t("Loại nghỉ", "Type"),
+            header: t("mer.hrm.type2"),
             render: l => leaveType(l.type),
           },
           {
             key: "range",
-            header: t("Thời gian", "Period"),
+            header: t("mer.hrm.period"),
             render: l => `${l.startDate} — ${l.endDate}`,
           },
           {
             key: "days",
-            header: t("Số ngày", "Days"),
+            header: t("mer.hrm.days"),
             render: l => l.days,
           },
           {
             key: "paid",
-            header: t("Có lương", "Paid"),
-            render: l => (l.paid ? t("Có", "Yes") : t("Không", "No")),
+            header: t("mer.hrm.paid"),
+            render: l => (l.paid ? t("mer.hrm.yes") : t("mer.hrm.no")),
           },
           {
             key: "status",
-            header: t("Trạng thái", "Status"),
+            header: t("mer.hrm.status"),
             render: l => {
               const s = leaveStatus(l.status);
               return <StatusBadge color={s.color}>{s.label}</StatusBadge>;
@@ -1528,19 +1477,19 @@ const LeaveView = ({ refData }: { refData: ReferenceData }) => {
               <CrudRowActions
                 actions={[
                   {
-                    label: t("Xem chi tiết", "View details"),
+                    label: t("mer.hrm.viewDetails"),
                     icon: "ri-eye-fill",
                     onClick: () => setDetail(l),
                   },
                   {
-                    label: t("Duyệt đơn", "Approve"),
+                    label: t("mer.hrm.approve"),
                     icon: "ri-check-fill",
                     color: "success",
                     hidden: l.status !== "draft",
                     onClick: () => void decide(l, "approved"),
                   },
                   {
-                    label: t("Từ chối", "Reject"),
+                    label: t("mer.hrm.reject"),
                     icon: "ri-close-fill",
                     color: "danger",
                     hidden: l.status !== "draft",
@@ -1554,7 +1503,7 @@ const LeaveView = ({ refData }: { refData: ReferenceData }) => {
       />
       <CrudFormModal
         isOpen={formOpen}
-        title={t("Tạo đơn nghỉ phép", "New leave request")}
+        title={t("mer.hrm.newLeaveRequest2")}
         fields={fields}
         initialValues={{
           employeeId: "",
@@ -1573,10 +1522,7 @@ const LeaveView = ({ refData }: { refData: ReferenceData }) => {
             reason: str(values.reason) || undefined,
           });
           notifySuccess(
-            t(
-              "Đã tạo đơn nghỉ, đang chờ duyệt.",
-              "Leave request created, awaiting approval."
-            )
+            t("mer.hrm.leaveRequestCreatedAwaitingApproval")
           );
           void load();
         }}
@@ -1587,19 +1533,19 @@ const LeaveView = ({ refData }: { refData: ReferenceData }) => {
         rows={
           detail
             ? [
-                [t("Loại nghỉ", "Type"), leaveType(detail.type)],
+                [t("mer.hrm.type2"), leaveType(detail.type)],
                 [
-                  t("Thời gian", "Period"),
-                  `${detail.startDate} — ${detail.endDate} (${detail.days} ${t("ngày", "days")})`,
+                  t("mer.hrm.period"),
+                  `${detail.startDate} — ${detail.endDate} (${detail.days} ${t("mer.hrm.days2")})`,
                 ],
                 [
-                  t("Có lương", "Paid"),
-                  detail.paid ? t("Có", "Yes") : t("Không", "No"),
+                  t("mer.hrm.paid"),
+                  detail.paid ? t("mer.hrm.yes") : t("mer.hrm.no"),
                 ],
-                [t("Lý do", "Reason"), detail.reason ?? "—"],
-                [t("Trạng thái", "Status"), leaveStatus(detail.status).label],
+                [t("mer.hrm.reason"), detail.reason ?? "—"],
+                [t("mer.hrm.status"), leaveStatus(detail.status).label],
                 [
-                  t("Xử lý lúc", "Decided"),
+                  t("mer.hrm.decided"),
                   detail.decidedAt ? fmtTime(detail.decidedAt) : "—",
                 ],
               ]
@@ -1612,7 +1558,7 @@ const LeaveView = ({ refData }: { refData: ReferenceData }) => {
 
 // ── Payroll runs + payslips ────────────────────────────────────────────────
 const PayrollView = ({ refData }: { refData: ReferenceData }) => {
-  const t = useT();
+  const { t } = useTranslation();
   const orgId = hrmOrgId();
   const [runs, setRuns] = useState<PayrollRun[]>([]);
   const [loading, setLoading] = useState(false);
@@ -1627,9 +1573,9 @@ const PayrollView = ({ refData }: { refData: ReferenceData }) => {
     status: PayrollRun["status"]
   ): { label: string; color: CrudBadgeColor } =>
     ({
-      draft: { label: t("Nháp", "Draft"), color: "warning" as const },
-      posted: { label: t("Đã ghi sổ", "Posted"), color: "info" as const },
-      paid: { label: t("Đã chi trả", "Paid"), color: "success" as const },
+      draft: { label: t("mer.hrm.draft"), color: "warning" as const },
+      posted: { label: t("mer.hrm.posted"), color: "info" as const },
+      paid: { label: t("mer.hrm.paid2"), color: "success" as const },
     })[status];
 
   const load = useCallback(async () => {
@@ -1641,7 +1587,7 @@ const PayrollView = ({ refData }: { refData: ReferenceData }) => {
       setError(
         errText(
           e,
-          t("Không tải được kỳ lương.", "Could not load payroll runs.")
+          t("mer.hrm.couldNotLoadPayrollRuns")
         )
       );
     } finally {
@@ -1660,7 +1606,7 @@ const PayrollView = ({ refData }: { refData: ReferenceData }) => {
     } catch (e) {
       notifyError(
         e,
-        t("Không tải được phiếu lương.", "Could not load payslips.")
+        t("mer.hrm.couldNotLoadPayslips")
       );
     }
   };
@@ -1675,7 +1621,7 @@ const PayrollView = ({ refData }: { refData: ReferenceData }) => {
     } catch (e) {
       notifyError(
         e,
-        t("Thao tác kỳ lương thất bại.", "Payroll action failed.")
+        t("mer.hrm.payrollActionFailed")
       );
     }
   };
@@ -1689,19 +1635,16 @@ const PayrollView = ({ refData }: { refData: ReferenceData }) => {
   const fields: CrudField[] = [
     {
       name: "period",
-      label: t("Kỳ lương (tháng-năm)", "Payroll period (YYYY-MM)"),
+      label: t("mer.hrm.payrollPeriodYYYYMM"),
       required: true,
       col: 6,
       placeholder: currentPeriod(),
       pattern: /^\d{4}-(0[1-9]|1[0-2])$/,
-      patternMessage: t(
-        "Kỳ lương phải theo dạng năm-tháng, ví dụ 2026-12.",
-        "Period must look like 2026-12."
-      ),
+      patternMessage: t("mer.hrm.periodMustLookLike202612"),
     },
     {
       name: "workingDays",
-      label: t("Số ngày công chuẩn", "Standard working days"),
+      label: t("mer.hrm.standardWorkingDays"),
       type: "number",
       min: 1,
       max: 31,
@@ -1713,7 +1656,7 @@ const PayrollView = ({ refData }: { refData: ReferenceData }) => {
     <React.Fragment>
       <ErrorNotice error={error} />
       <CrudDataTable
-        title={t("Kỳ lương", "Payroll runs")}
+        title={t("mer.hrm.payrollRuns")}
         rows={pageRows}
         rowKey={r => r.id}
         loading={loading}
@@ -1723,21 +1666,21 @@ const PayrollView = ({ refData }: { refData: ReferenceData }) => {
         onPageChange={setPage}
         searchValue={search}
         onSearchChange={setSearch}
-        searchPlaceholder={t("Tìm theo kỳ lương…", "Search by period…")}
+        searchPlaceholder={t("mer.hrm.searchByPeriod")}
         onAdd={() => setFormOpen(true)}
-        addLabel={t("Tạo kỳ lương", "New payroll run")}
-        emptyTitle={t("Chưa có kỳ lương nào", "No payroll runs yet")}
+        addLabel={t("mer.hrm.newPayrollRun")}
+        emptyTitle={t("mer.hrm.noPayrollRunsYet2")}
         onRowClick={r => void openRun(r)}
         selectedKey={selected?.id}
         columns={[
           {
             key: "period",
-            header: t("Kỳ lương", "Period"),
+            header: t("mer.hrm.period2"),
             render: r => <span className="fw-medium">{r.period}</span>,
           },
           {
             key: "status",
-            header: t("Trạng thái", "Status"),
+            header: t("mer.hrm.status"),
             render: r => {
               const s = runStatus(r.status);
               return <StatusBadge color={s.color}>{s.label}</StatusBadge>;
@@ -1745,27 +1688,27 @@ const PayrollView = ({ refData }: { refData: ReferenceData }) => {
           },
           {
             key: "employees",
-            header: t("Nhân viên", "Employees"),
+            header: t("mer.hrm.employees"),
             render: r => r.totals.employeeCount,
           },
           {
             key: "gross",
-            header: t("Tổng thu nhập", "Gross total"),
+            header: t("mer.hrm.grossTotal"),
             render: r => fmtVnd(r.totals.grossTotal),
           },
           {
             key: "insurance",
-            header: t("Bảo hiểm (NLĐ)", "Insurance (employee)"),
+            header: t("mer.hrm.insuranceEmployee"),
             render: r => fmtVnd(r.totals.employeeInsuranceTotal),
           },
           {
             key: "tax",
-            header: t("Thuế TNCN", "Income tax"),
+            header: t("mer.hrm.incomeTax"),
             render: r => fmtVnd(r.totals.incomeTaxTotal),
           },
           {
             key: "net",
-            header: t("Tổng thực lĩnh", "Net total"),
+            header: t("mer.hrm.netTotal"),
             render: r => <strong>{fmtVnd(r.totals.netTotal)}</strong>,
           },
           {
@@ -1775,45 +1718,39 @@ const PayrollView = ({ refData }: { refData: ReferenceData }) => {
               <CrudRowActions
                 actions={[
                   {
-                    label: t("Xem phiếu lương", "View payslips"),
+                    label: t("mer.hrm.viewPayslips"),
                     icon: "ri-eye-fill",
                     onClick: () => void openRun(r),
                   },
                   {
-                    label: t(
-                      "Gộp hoa hồng bán hàng",
-                      "Include sales commission"
-                    ),
+                    label: t("mer.hrm.includeSalesCommission"),
                     icon: "ri-hand-coin-fill",
                     hidden: r.status !== "draft",
                     onClick: () =>
                       void act(
                         async () => (await includeCommissions(orgId, r.id)).run,
-                        t(
-                          "Đã gộp hoa hồng vào kỳ lương.",
-                          "Commission included in payroll."
-                        )
+                        t("mer.hrm.commissionIncludedInPayroll")
                       ),
                   },
                   {
-                    label: t("Ghi sổ kế toán", "Post to accounting"),
+                    label: t("mer.hrm.postToAccounting"),
                     icon: "ri-book-open-fill",
                     hidden: r.status !== "draft",
                     onClick: () =>
                       void act(
                         () => postPayrollRun(orgId, r.id),
-                        t("Đã ghi sổ kỳ lương.", "Payroll run posted.")
+                        t("mer.hrm.payrollRunPosted")
                       ),
                   },
                   {
-                    label: t("Chi trả lương", "Pay salaries"),
+                    label: t("mer.hrm.paySalaries"),
                     icon: "ri-money-dollar-circle-fill",
                     color: "success",
                     hidden: r.status !== "posted",
                     onClick: () =>
                       void act(
                         () => payPayrollRun(orgId, r.id),
-                        t("Đã chi trả kỳ lương.", "Payroll run paid.")
+                        t("mer.hrm.payrollRunPaid")
                       ),
                   },
                 ]}
@@ -1824,58 +1761,52 @@ const PayrollView = ({ refData }: { refData: ReferenceData }) => {
       />
       {selected && (
         <CrudDataTable
-          title={t(
-            `Phiếu lương kỳ ${selected.period}`,
-            `Payslips for ${selected.period}`
-          )}
+          title={t("mer.hrm.payslipsFor", { v0: selected.period })}
           rows={payslips}
           rowKey={s => s.id}
           total={payslips.length}
           pageSize={Math.max(payslips.length, 1)}
-          emptyTitle={t(
-            "Kỳ lương chưa có phiếu lương",
-            "No payslips in this run"
-          )}
+          emptyTitle={t("mer.hrm.noPayslipsInThisRun")}
           onRowClick={setPayslipDetail}
           columns={[
             {
               key: "employee",
-              header: t("Nhân viên", "Employee"),
+              header: t("mer.hrm.employee"),
               render: s => refData.employeeName(s.employeeId),
             },
             {
               key: "base",
-              header: t("Lương cơ bản", "Base salary"),
+              header: t("mer.hrm.baseSalary"),
               render: s => fmtVnd(s.baseSalary),
             },
             {
               key: "overtime",
-              header: t("Tăng ca", "Overtime"),
+              header: t("mer.hrm.overtime"),
               render: s => fmtVnd(s.overtimePay),
             },
             {
               key: "commission",
-              header: t("Hoa hồng", "Commission"),
+              header: t("mer.hrm.commission"),
               render: s => fmtVnd(s.commission),
             },
             {
               key: "gross",
-              header: t("Thu nhập", "Gross"),
+              header: t("mer.hrm.gross"),
               render: s => fmtVnd(s.grossPay),
             },
             {
               key: "insurance",
-              header: t("Bảo hiểm (NLĐ)", "Insurance"),
+              header: t("mer.hrm.insurance"),
               render: s => fmtVnd(s.employeeInsuranceTotal),
             },
             {
               key: "tax",
-              header: t("Thuế TNCN", "Income tax"),
+              header: t("mer.hrm.incomeTax"),
               render: s => fmtVnd(s.incomeTax),
             },
             {
               key: "net",
-              header: t("Thực lĩnh", "Net pay"),
+              header: t("mer.hrm.netPay"),
               render: s => <strong>{fmtVnd(s.netPay)}</strong>,
             },
           ]}
@@ -1883,7 +1814,7 @@ const PayrollView = ({ refData }: { refData: ReferenceData }) => {
       )}
       <CrudFormModal
         isOpen={formOpen}
-        title={t("Tạo kỳ lương", "New payroll run")}
+        title={t("mer.hrm.newPayrollRun")}
         fields={fields}
         initialValues={{ period: currentPeriod(), workingDays: "26" }}
         onClose={() => setFormOpen(false)}
@@ -1893,10 +1824,7 @@ const PayrollView = ({ refData }: { refData: ReferenceData }) => {
             workingDays: num(values.workingDays) || undefined,
           });
           notifySuccess(
-            t(
-              `Đã tạo kỳ lương ${run.period} cho ${run.totals.employeeCount} nhân viên.`,
-              `Payroll run ${run.period} created for ${run.totals.employeeCount} employees.`
-            )
+            t("mer.hrm.payrollRunCreatedForEmployees", { v0: run.period, v1: run.totals.employeeCount })
           );
           setSelected(run);
           setPayslips(run.payslips);
@@ -1911,44 +1839,44 @@ const PayrollView = ({ refData }: { refData: ReferenceData }) => {
         rows={
           payslipDetail
             ? [
-                [t("Kỳ lương", "Period"), payslipDetail.period],
+                [t("mer.hrm.period2"), payslipDetail.period],
                 [
-                  t("Lương cơ bản", "Base salary"),
+                  t("mer.hrm.baseSalary"),
                   fmtVnd(payslipDetail.baseSalary),
                 ],
-                [t("Phụ cấp", "Allowances"), fmtVnd(payslipDetail.allowances)],
+                [t("mer.hrm.allowances"), fmtVnd(payslipDetail.allowances)],
                 [
-                  t("Tăng ca", "Overtime"),
-                  `${payslipDetail.overtimeHours} ${t("giờ", "hours")} · ${fmtVnd(payslipDetail.overtimePay)}`,
+                  t("mer.hrm.overtime"),
+                  `${payslipDetail.overtimeHours} ${t("mer.hrm.hours")} · ${fmtVnd(payslipDetail.overtimePay)}`,
                 ],
-                [t("Hoa hồng", "Commission"), fmtVnd(payslipDetail.commission)],
+                [t("mer.hrm.commission"), fmtVnd(payslipDetail.commission)],
                 [
-                  t("Khấu trừ nghỉ không lương", "Unpaid leave deduction"),
+                  t("mer.hrm.unpaidLeaveDeduction"),
                   fmtVnd(payslipDetail.unpaidLeaveDeduction),
                 ],
                 [
-                  t("Tổng thu nhập", "Gross pay"),
+                  t("mer.hrm.grossPay"),
                   fmtVnd(payslipDetail.grossPay),
                 ],
                 [
-                  t("Bảo hiểm xã hội (NLĐ)", "Social insurance"),
+                  t("mer.hrm.socialInsurance"),
                   fmtVnd(payslipDetail.employeeSocial),
                 ],
                 [
-                  t("Bảo hiểm y tế (NLĐ)", "Health insurance"),
+                  t("mer.hrm.healthInsurance"),
                   fmtVnd(payslipDetail.employeeHealth),
                 ],
                 [
-                  t("Bảo hiểm thất nghiệp (NLĐ)", "Unemployment insurance"),
+                  t("mer.hrm.unemploymentInsurance"),
                   fmtVnd(payslipDetail.employeeUnemployment),
                 ],
-                [t("Thuế TNCN", "Income tax"), fmtVnd(payslipDetail.incomeTax)],
+                [t("mer.hrm.incomeTax"), fmtVnd(payslipDetail.incomeTax)],
                 [
-                  t("Khấu trừ khác", "Other deductions"),
+                  t("mer.hrm.otherDeductions"),
                   fmtVnd(payslipDetail.otherDeductions),
                 ],
                 [
-                  t("Thực lĩnh", "Net pay"),
+                  t("mer.hrm.netPay"),
                   <strong key="net">{fmtVnd(payslipDetail.netPay)}</strong>,
                 ],
               ]
@@ -1961,7 +1889,7 @@ const PayrollView = ({ refData }: { refData: ReferenceData }) => {
 
 // ── Departments ────────────────────────────────────────────────────────────
 const DepartmentsView = ({ refData }: { refData: ReferenceData }) => {
-  const t = useT();
+  const { t } = useTranslation();
   const orgId = hrmOrgId();
   const [search, setSearch] = useState("");
   const [formOpen, setFormOpen] = useState(false);
@@ -1977,20 +1905,20 @@ const DepartmentsView = ({ refData }: { refData: ReferenceData }) => {
   const fields: CrudField[] = [
     {
       name: "code",
-      label: t("Mã phòng ban", "Department code"),
+      label: t("mer.hrm.departmentCode"),
       required: true,
       col: 4,
       disabled: editing !== null,
     },
     {
       name: "name",
-      label: t("Tên phòng ban", "Department name"),
+      label: t("mer.hrm.departmentName"),
       required: true,
       col: 8,
     },
     {
       name: "parentId",
-      label: t("Phòng ban cha", "Parent department"),
+      label: t("mer.hrm.parentDepartment"),
       type: "select",
       options: departmentOptions(
         {
@@ -2005,7 +1933,7 @@ const DepartmentsView = ({ refData }: { refData: ReferenceData }) => {
   return (
     <React.Fragment>
       <CrudDataTable
-        title={t("Phòng ban", "Departments")}
+        title={t("mer.hrm.departments")}
         rows={pageRows}
         rowKey={d => d.id}
         total={filtered.length}
@@ -2014,34 +1942,34 @@ const DepartmentsView = ({ refData }: { refData: ReferenceData }) => {
         onPageChange={setPage}
         searchValue={search}
         onSearchChange={setSearch}
-        searchPlaceholder={t("Tìm phòng ban…", "Search departments…")}
+        searchPlaceholder={t("mer.hrm.searchDepartments")}
         onAdd={() => {
           setEditing(null);
           setFormOpen(true);
         }}
-        addLabel={t("Thêm phòng ban", "Add department")}
-        emptyTitle={t("Chưa có phòng ban nào", "No departments yet")}
+        addLabel={t("mer.hrm.addDepartment")}
+        emptyTitle={t("mer.hrm.noDepartmentsYet")}
         columns={[
-          { key: "code", header: t("Mã", "Code"), render: d => d.code },
+          { key: "code", header: t("mer.hrm.code"), render: d => d.code },
           {
             key: "name",
-            header: t("Tên phòng ban", "Name"),
+            header: t("mer.hrm.name"),
             render: d => <span className="fw-medium">{d.name}</span>,
           },
           {
             key: "parent",
-            header: t("Phòng ban cha", "Parent"),
+            header: t("mer.hrm.parent"),
             render: d => refData.departmentName(d.parentId),
           },
           {
             key: "headcount",
-            header: t("Nhân viên", "Employees"),
+            header: t("mer.hrm.employees"),
             render: d =>
               refData.employees.filter(e => e.departmentId === d.id).length,
           },
           {
             key: "updated",
-            header: t("Cập nhật", "Updated"),
+            header: t("mer.hrm.updated2"),
             render: d => fmtTime(d.updatedAt),
           },
           {
@@ -2051,7 +1979,7 @@ const DepartmentsView = ({ refData }: { refData: ReferenceData }) => {
               <CrudRowActions
                 actions={[
                   {
-                    label: t("Chỉnh sửa", "Edit"),
+                    label: t("mer.hrm.edit"),
                     icon: "ri-pencil-fill",
                     onClick: () => {
                       setEditing(d);
@@ -2068,8 +1996,8 @@ const DepartmentsView = ({ refData }: { refData: ReferenceData }) => {
         isOpen={formOpen}
         title={
           editing
-            ? t("Chỉnh sửa phòng ban", "Edit department")
-            : t("Thêm phòng ban", "Add department")
+            ? t("mer.hrm.editDepartment")
+            : t("mer.hrm.addDepartment")
         }
         fields={fields}
         initialValues={{
@@ -2084,14 +2012,14 @@ const DepartmentsView = ({ refData }: { refData: ReferenceData }) => {
               name: str(values.name),
               parentId: str(values.parentId) || undefined,
             });
-            notifySuccess(t("Đã cập nhật phòng ban.", "Department updated."));
+            notifySuccess(t("mer.hrm.departmentUpdated"));
           } else {
             await createDepartment(orgId, {
               code: str(values.code),
               name: str(values.name),
               parentId: str(values.parentId) || undefined,
             });
-            notifySuccess(t("Đã thêm phòng ban.", "Department added."));
+            notifySuccess(t("mer.hrm.departmentAdded"));
           }
           refData.reload();
         }}
@@ -2102,7 +2030,7 @@ const DepartmentsView = ({ refData }: { refData: ReferenceData }) => {
 
 // ── Positions ──────────────────────────────────────────────────────────────
 const PositionsView = ({ refData }: { refData: ReferenceData }) => {
-  const t = useT();
+  const { t } = useTranslation();
   const orgId = hrmOrgId();
   const [search, setSearch] = useState("");
   const [formOpen, setFormOpen] = useState(false);
@@ -2123,19 +2051,19 @@ const PositionsView = ({ refData }: { refData: ReferenceData }) => {
   const fields: CrudField[] = [
     {
       name: "code",
-      label: t("Mã chức danh", "Position code"),
+      label: t("mer.hrm.positionCode"),
       required: true,
       col: 4,
     },
     {
       name: "title",
-      label: t("Tên chức danh", "Position title"),
+      label: t("mer.hrm.positionTitle"),
       required: true,
       col: 8,
     },
     {
       name: "departmentId",
-      label: t("Phòng ban", "Department"),
+      label: t("mer.hrm.department"),
       type: "select",
       options: departmentOptions(refData, t),
     },
@@ -2144,7 +2072,7 @@ const PositionsView = ({ refData }: { refData: ReferenceData }) => {
   return (
     <React.Fragment>
       <CrudDataTable
-        title={t("Chức danh", "Positions")}
+        title={t("mer.hrm.positions")}
         rows={pageRows}
         rowKey={p => p.id}
         total={filtered.length}
@@ -2153,38 +2081,38 @@ const PositionsView = ({ refData }: { refData: ReferenceData }) => {
         onPageChange={setPage}
         searchValue={search}
         onSearchChange={setSearch}
-        searchPlaceholder={t("Tìm chức danh…", "Search positions…")}
+        searchPlaceholder={t("mer.hrm.searchPositions")}
         onAdd={() => setFormOpen(true)}
-        addLabel={t("Thêm chức danh", "Add position")}
-        emptyTitle={t("Chưa có chức danh nào", "No positions yet")}
+        addLabel={t("mer.hrm.addPosition")}
+        emptyTitle={t("mer.hrm.noPositionsYet")}
         columns={[
-          { key: "code", header: t("Mã", "Code"), render: p => p.code },
+          { key: "code", header: t("mer.hrm.code"), render: p => p.code },
           {
             key: "title",
-            header: t("Chức danh", "Title"),
+            header: t("mer.hrm.title"),
             render: p => <span className="fw-medium">{p.title}</span>,
           },
           {
             key: "dept",
-            header: t("Phòng ban", "Department"),
+            header: t("mer.hrm.department"),
             render: p => refData.departmentName(p.departmentId),
           },
           {
             key: "headcount",
-            header: t("Nhân viên", "Employees"),
+            header: t("mer.hrm.employees"),
             render: p =>
               refData.employees.filter(e => e.positionId === p.id).length,
           },
           {
             key: "updated",
-            header: t("Cập nhật", "Updated"),
+            header: t("mer.hrm.updated2"),
             render: p => fmtTime(p.updatedAt),
           },
         ]}
       />
       <CrudFormModal
         isOpen={formOpen}
-        title={t("Thêm chức danh", "Add position")}
+        title={t("mer.hrm.addPosition")}
         fields={fields}
         initialValues={{ code: "", title: "", departmentId: "" }}
         onClose={() => setFormOpen(false)}
@@ -2194,7 +2122,7 @@ const PositionsView = ({ refData }: { refData: ReferenceData }) => {
             title: str(values.title),
             departmentId: str(values.departmentId) || undefined,
           });
-          notifySuccess(t("Đã thêm chức danh.", "Position added."));
+          notifySuccess(t("mer.hrm.positionAdded"));
           refData.reload();
         }}
       />
@@ -2204,7 +2132,7 @@ const PositionsView = ({ refData }: { refData: ReferenceData }) => {
 
 // ── Job postings ───────────────────────────────────────────────────────────
 const JobPostingsView = ({ refData }: { refData: ReferenceData }) => {
-  const t = useT();
+  const { t } = useTranslation();
   const orgId = hrmOrgId();
   const [items, setItems] = useState<JobPosting[]>([]);
   const [loading, setLoading] = useState(false);
@@ -2222,7 +2150,7 @@ const JobPostingsView = ({ refData }: { refData: ReferenceData }) => {
       setError(
         errText(
           e,
-          t("Không tải được tin tuyển dụng.", "Could not load job postings.")
+          t("mer.hrm.couldNotLoadJobPostings")
         )
       );
     } finally {
@@ -2250,20 +2178,20 @@ const JobPostingsView = ({ refData }: { refData: ReferenceData }) => {
   const fields: CrudField[] = [
     {
       name: "code",
-      label: t("Mã tin", "Posting code"),
+      label: t("mer.hrm.postingCode"),
       required: true,
       col: 4,
       disabled: editing !== null,
     },
     {
       name: "title",
-      label: t("Vị trí tuyển", "Job title"),
+      label: t("mer.hrm.jobTitle"),
       required: true,
       col: 8,
     },
     {
       name: "departmentId",
-      label: t("Phòng ban", "Department"),
+      label: t("mer.hrm.department"),
       type: "select",
       col: 4,
       disabled: editing !== null,
@@ -2271,7 +2199,7 @@ const JobPostingsView = ({ refData }: { refData: ReferenceData }) => {
     },
     {
       name: "positionId",
-      label: t("Chức danh", "Position"),
+      label: t("mer.hrm.position"),
       type: "select",
       col: 4,
       disabled: editing !== null,
@@ -2279,7 +2207,7 @@ const JobPostingsView = ({ refData }: { refData: ReferenceData }) => {
     },
     {
       name: "openings",
-      label: t("Số lượng tuyển", "Openings"),
+      label: t("mer.hrm.openings"),
       type: "number",
       min: 1,
       col: 4,
@@ -2292,16 +2220,13 @@ const JobPostingsView = ({ refData }: { refData: ReferenceData }) => {
         status: posting.status === "open" ? "closed" : "open",
       });
       notifySuccess(
-        t("Đã cập nhật trạng thái tin tuyển dụng.", "Posting status updated.")
+        t("mer.hrm.postingStatusUpdated")
       );
       void load();
     } catch (e) {
       notifyError(
         e,
-        t(
-          "Không cập nhật được tin tuyển dụng.",
-          "Could not update the posting."
-        )
+        t("mer.hrm.couldNotUpdateThePosting")
       );
     }
   };
@@ -2310,7 +2235,7 @@ const JobPostingsView = ({ refData }: { refData: ReferenceData }) => {
     <React.Fragment>
       <ErrorNotice error={error} />
       <CrudDataTable
-        title={t("Tin tuyển dụng", "Job postings")}
+        title={t("mer.hrm.jobPostings")}
         rows={pageRows}
         rowKey={p => p.id}
         loading={loading}
@@ -2320,23 +2245,23 @@ const JobPostingsView = ({ refData }: { refData: ReferenceData }) => {
         onPageChange={setPage}
         searchValue={search}
         onSearchChange={setSearch}
-        searchPlaceholder={t("Tìm tin tuyển dụng…", "Search postings…")}
+        searchPlaceholder={t("mer.hrm.searchPostings")}
         onAdd={() => {
           setEditing(null);
           setFormOpen(true);
         }}
-        addLabel={t("Đăng tin tuyển dụng", "New posting")}
-        emptyTitle={t("Chưa có tin tuyển dụng nào", "No job postings yet")}
+        addLabel={t("mer.hrm.newPosting")}
+        emptyTitle={t("mer.hrm.noJobPostingsYet")}
         columns={[
-          { key: "code", header: t("Mã", "Code"), render: p => p.code },
+          { key: "code", header: t("mer.hrm.code"), render: p => p.code },
           {
             key: "title",
-            header: t("Vị trí tuyển", "Job title"),
+            header: t("mer.hrm.jobTitle"),
             render: p => <span className="fw-medium">{p.title}</span>,
           },
           {
             key: "dept",
-            header: t("Phòng ban / Chức danh", "Department / Position"),
+            header: t("mer.hrm.departmentPosition"),
             render: p => (
               <div>
                 <div>{refData.departmentName(p.departmentId)}</div>
@@ -2348,19 +2273,19 @@ const JobPostingsView = ({ refData }: { refData: ReferenceData }) => {
           },
           {
             key: "openings",
-            header: t("Số lượng", "Openings"),
+            header: t("mer.hrm.openings2"),
             render: p => p.openings,
           },
           {
             key: "status",
-            header: t("Trạng thái", "Status"),
+            header: t("mer.hrm.status"),
             render: p => (
               <StatusBadge
                 color={p.status === "open" ? "success" : "secondary"}
               >
                 {p.status === "open"
-                  ? t("Đang tuyển", "Open")
-                  : t("Đã đóng", "Closed")}
+                  ? t("mer.hrm.open")
+                  : t("mer.hrm.closed")}
               </StatusBadge>
             ),
           },
@@ -2371,7 +2296,7 @@ const JobPostingsView = ({ refData }: { refData: ReferenceData }) => {
               <CrudRowActions
                 actions={[
                   {
-                    label: t("Chỉnh sửa", "Edit"),
+                    label: t("mer.hrm.edit"),
                     icon: "ri-pencil-fill",
                     onClick: () => {
                       setEditing(p);
@@ -2381,8 +2306,8 @@ const JobPostingsView = ({ refData }: { refData: ReferenceData }) => {
                   {
                     label:
                       p.status === "open"
-                        ? t("Đóng tin", "Close posting")
-                        : t("Mở lại tin", "Reopen posting"),
+                        ? t("mer.hrm.closePosting")
+                        : t("mer.hrm.reopenPosting"),
                     icon:
                       p.status === "open"
                         ? "ri-close-circle-fill"
@@ -2399,8 +2324,8 @@ const JobPostingsView = ({ refData }: { refData: ReferenceData }) => {
         isOpen={formOpen}
         title={
           editing
-            ? t("Chỉnh sửa tin tuyển dụng", "Edit job posting")
-            : t("Đăng tin tuyển dụng", "New job posting")
+            ? t("mer.hrm.editJobPosting")
+            : t("mer.hrm.newJobPosting")
         }
         fields={fields}
         initialValues={{
@@ -2418,7 +2343,7 @@ const JobPostingsView = ({ refData }: { refData: ReferenceData }) => {
               title: str(values.title),
               openings: num(values.openings) || 1,
             });
-            notifySuccess(t("Đã cập nhật tin tuyển dụng.", "Posting updated."));
+            notifySuccess(t("mer.hrm.postingUpdated"));
           } else {
             await createJobPosting(orgId, {
               code: str(values.code),
@@ -2427,7 +2352,7 @@ const JobPostingsView = ({ refData }: { refData: ReferenceData }) => {
               positionId: str(values.positionId) || undefined,
               openings: num(values.openings) || 1,
             });
-            notifySuccess(t("Đã đăng tin tuyển dụng.", "Posting published."));
+            notifySuccess(t("mer.hrm.postingPublished"));
           }
           void load();
         }}
@@ -2438,7 +2363,7 @@ const JobPostingsView = ({ refData }: { refData: ReferenceData }) => {
 
 // ── Candidates ─────────────────────────────────────────────────────────────
 const CandidatesView = ({ refData }: { refData: ReferenceData }) => {
-  const t = useT();
+  const { t } = useTranslation();
   const orgId = hrmOrgId();
   const [items, setItems] = useState<Candidate[]>([]);
   const [postings, setPostings] = useState<JobPosting[]>([]);
@@ -2452,12 +2377,12 @@ const CandidatesView = ({ refData }: { refData: ReferenceData }) => {
 
   const stageLabel = (stage: CandidateStage): string =>
     ({
-      applied: t("Đã ứng tuyển", "Applied"),
-      screening: t("Sàng lọc", "Screening"),
-      interview: t("Phỏng vấn", "Interview"),
-      offer: t("Đề xuất nhận việc", "Offer"),
-      hired: t("Đã tuyển", "Hired"),
-      rejected: t("Đã loại", "Rejected"),
+      applied: t("mer.hrm.applied"),
+      screening: t("mer.hrm.screening"),
+      interview: t("mer.hrm.interview"),
+      offer: t("mer.hrm.offer"),
+      hired: t("mer.hrm.hired"),
+      rejected: t("mer.hrm.rejected2"),
     })[stage];
 
   const stageColor = (stage: CandidateStage): CrudBadgeColor =>
@@ -2488,7 +2413,7 @@ const CandidatesView = ({ refData }: { refData: ReferenceData }) => {
       setPostings(postingList);
     } catch (e) {
       setError(
-        errText(e, t("Không tải được ứng viên.", "Could not load candidates."))
+        errText(e, t("mer.hrm.couldNotLoadCandidates"))
       );
     } finally {
       setLoading(false);
@@ -2501,7 +2426,7 @@ const CandidatesView = ({ refData }: { refData: ReferenceData }) => {
 
   const postingTitle = (id: string) =>
     postings.find(p => p.id === id)?.title ??
-    t("Tin tuyển dụng", "Job posting");
+    t("mer.hrm.jobPosting");
 
   const filtered = useMemo(
     () =>
@@ -2524,20 +2449,14 @@ const CandidatesView = ({ refData }: { refData: ReferenceData }) => {
         {}
       );
       notifySuccess(
-        t(
-          `Đã chuyển ứng viên thành nhân viên ${employee.code} — ${employee.fullName}.`,
-          `Candidate converted to employee ${employee.code} — ${employee.fullName}.`
-        )
+        t("mer.hrm.candidateConvertedToEmployee", { v0: employee.code, v1: employee.fullName })
       );
       refData.reload();
       void load();
     } catch (e) {
       notifyError(
         e,
-        t(
-          "Không chuyển được ứng viên thành nhân viên.",
-          "Could not convert the candidate."
-        )
+        t("mer.hrm.couldNotConvertTheCandidate")
       );
     }
   };
@@ -2545,13 +2464,13 @@ const CandidatesView = ({ refData }: { refData: ReferenceData }) => {
   const fields: CrudField[] = [
     {
       name: "postingId",
-      label: t("Tin tuyển dụng", "Job posting"),
+      label: t("mer.hrm.jobPosting"),
       type: "select",
       required: true,
       options: [
         {
           value: "",
-          label: t("— Chọn tin tuyển dụng —", "— Select posting —"),
+          label: t("mer.hrm.selectPosting"),
         },
         ...postings.map(p => ({
           value: p.id,
@@ -2561,28 +2480,25 @@ const CandidatesView = ({ refData }: { refData: ReferenceData }) => {
     },
     {
       name: "fullName",
-      label: t("Họ tên ứng viên", "Candidate name"),
+      label: t("mer.hrm.candidateName"),
       required: true,
       col: 6,
     },
     { name: "email", label: "Email", type: "email", col: 6 },
     {
       name: "phone",
-      label: t("Điện thoại", "Phone"),
+      label: t("mer.hrm.phone"),
       type: "tel",
       col: 6,
       pattern: PHONE_RE,
-      patternMessage: t(
-        "Số điện thoại phải gồm 10 số, bắt đầu bằng 0 (hoặc +84).",
-        "Phone must be 10 digits starting with 0 (or +84)."
-      ),
+      patternMessage: t("mer.hrm.phoneMustBe10DigitsStartingWith0"),
     },
   ];
 
   const moveFields: CrudField[] = [
     {
       name: "stage",
-      label: t("Giai đoạn mới", "New stage"),
+      label: t("mer.hrm.newStage"),
       type: "select",
       required: true,
       options: CANDIDATE_STAGES.filter(s => s !== moving?.stage).map(s => ({
@@ -2592,10 +2508,7 @@ const CandidatesView = ({ refData }: { refData: ReferenceData }) => {
     },
     {
       name: "rejectionReason",
-      label: t(
-        "Lý do loại (nếu loại ứng viên)",
-        "Rejection reason (if rejecting)"
-      ),
+      label: t("mer.hrm.rejectionReasonIfRejecting"),
       type: "textarea",
     },
   ];
@@ -2604,7 +2517,7 @@ const CandidatesView = ({ refData }: { refData: ReferenceData }) => {
     <React.Fragment>
       <ErrorNotice error={error} />
       <CrudDataTable
-        title={t("Ứng viên", "Candidates")}
+        title={t("mer.hrm.candidates")}
         rows={pageRows}
         rowKey={c => c.id}
         loading={loading}
@@ -2614,10 +2527,10 @@ const CandidatesView = ({ refData }: { refData: ReferenceData }) => {
         onPageChange={setPage}
         searchValue={search}
         onSearchChange={setSearch}
-        searchPlaceholder={t("Tìm ứng viên…", "Search candidates…")}
+        searchPlaceholder={t("mer.hrm.searchCandidates")}
         onAdd={() => setFormOpen(true)}
-        addLabel={t("Thêm ứng viên", "Add candidate")}
-        emptyTitle={t("Chưa có ứng viên nào", "No candidates yet")}
+        addLabel={t("mer.hrm.addCandidate")}
+        emptyTitle={t("mer.hrm.noCandidatesYet")}
         onRowClick={setDetail}
         toolbar={
           <Input
@@ -2626,7 +2539,7 @@ const CandidatesView = ({ refData }: { refData: ReferenceData }) => {
             value={stageFilter}
             onChange={e => setStageFilter(e.target.value)}
           >
-            <option value="">{t("Mọi giai đoạn", "All stages")}</option>
+            <option value="">{t("mer.hrm.allStages")}</option>
             {CANDIDATE_STAGES.map(s => (
               <option key={s} value={s}>
                 {stageLabel(s)}
@@ -2637,7 +2550,7 @@ const CandidatesView = ({ refData }: { refData: ReferenceData }) => {
         columns={[
           {
             key: "candidate",
-            header: t("Ứng viên", "Candidate"),
+            header: t("mer.hrm.candidate"),
             render: c => (
               <div>
                 <div className="fw-medium">{c.fullName}</div>
@@ -2649,7 +2562,7 @@ const CandidatesView = ({ refData }: { refData: ReferenceData }) => {
           },
           {
             key: "contact",
-            header: t("Liên hệ", "Contact"),
+            header: t("mer.hrm.contact"),
             render: c => (
               <div>
                 <div>{c.email ?? "—"}</div>
@@ -2659,7 +2572,7 @@ const CandidatesView = ({ refData }: { refData: ReferenceData }) => {
           },
           {
             key: "stage",
-            header: t("Giai đoạn", "Stage"),
+            header: t("mer.hrm.stage"),
             render: c => (
               <StatusBadge color={stageColor(c.stage)}>
                 {stageLabel(c.stage)}
@@ -2668,7 +2581,7 @@ const CandidatesView = ({ refData }: { refData: ReferenceData }) => {
           },
           {
             key: "history",
-            header: t("Quá trình", "History"),
+            header: t("mer.hrm.history"),
             render: c => (
               <span className="fs-12 text-muted">
                 {c.stageHistory.map(h => stageLabel(h.stage)).join(" → ")}
@@ -2682,17 +2595,17 @@ const CandidatesView = ({ refData }: { refData: ReferenceData }) => {
               <CrudRowActions
                 actions={[
                   {
-                    label: t("Xem chi tiết", "View details"),
+                    label: t("mer.hrm.viewDetails"),
                     icon: "ri-eye-fill",
                     onClick: () => setDetail(c),
                   },
                   {
-                    label: t("Chuyển giai đoạn", "Move stage"),
+                    label: t("mer.hrm.moveStage"),
                     icon: "ri-arrow-right-circle-fill",
                     onClick: () => setMoving(c),
                   },
                   {
-                    label: t("Tạo hồ sơ nhân viên", "Create employee record"),
+                    label: t("mer.hrm.createEmployeeRecord"),
                     icon: "ri-user-add-fill",
                     color: "success",
                     hidden: !(
@@ -2709,7 +2622,7 @@ const CandidatesView = ({ refData }: { refData: ReferenceData }) => {
       />
       <CrudFormModal
         isOpen={formOpen}
-        title={t("Thêm ứng viên", "Add candidate")}
+        title={t("mer.hrm.addCandidate")}
         fields={fields}
         initialValues={{ postingId: "", fullName: "", email: "", phone: "" }}
         onClose={() => setFormOpen(false)}
@@ -2720,7 +2633,7 @@ const CandidatesView = ({ refData }: { refData: ReferenceData }) => {
             email: str(values.email) || undefined,
             phone: str(values.phone) || undefined,
           });
-          notifySuccess(t("Đã thêm ứng viên.", "Candidate added."));
+          notifySuccess(t("mer.hrm.candidateAdded"));
           void load();
         }}
       />
@@ -2728,15 +2641,12 @@ const CandidatesView = ({ refData }: { refData: ReferenceData }) => {
         isOpen={moving !== null}
         title={
           moving
-            ? t(
-                `Chuyển giai đoạn — ${moving.fullName}`,
-                `Move stage — ${moving.fullName}`
-              )
+            ? t("mer.hrm.moveStage2", { v0: moving.fullName })
             : ""
         }
         fields={moveFields}
         initialValues={{ stage: "", rejectionReason: "" }}
-        submitLabel={t("Chuyển giai đoạn", "Move stage")}
+        submitLabel={t("mer.hrm.moveStage")}
         onClose={() => setMoving(null)}
         onSubmit={async values => {
           if (!moving) return;
@@ -2749,7 +2659,7 @@ const CandidatesView = ({ refData }: { refData: ReferenceData }) => {
                 : undefined,
           });
           notifySuccess(
-            t("Đã chuyển giai đoạn ứng viên.", "Candidate stage updated.")
+            t("mer.hrm.candidateStageUpdated")
           );
           void load();
         }}
@@ -2761,27 +2671,27 @@ const CandidatesView = ({ refData }: { refData: ReferenceData }) => {
           detail
             ? [
                 [
-                  t("Tin tuyển dụng", "Job posting"),
+                  t("mer.hrm.jobPosting"),
                   postingTitle(detail.postingId),
                 ],
                 ["Email", detail.email ?? "—"],
-                [t("Điện thoại", "Phone"), detail.phone ?? "—"],
-                [t("Giai đoạn", "Stage"), stageLabel(detail.stage)],
+                [t("mer.hrm.phone"), detail.phone ?? "—"],
+                [t("mer.hrm.stage"), stageLabel(detail.stage)],
                 [
-                  t("Quá trình", "History"),
+                  t("mer.hrm.history"),
                   detail.stageHistory
                     .map(h => `${stageLabel(h.stage)} (${fmtTime(h.at)})`)
                     .join(" → "),
                 ],
                 [
-                  t("Lý do loại", "Rejection reason"),
+                  t("mer.hrm.rejectionReason"),
                   detail.rejectionReason ?? "—",
                 ],
                 [
-                  t("Hồ sơ nhân viên", "Employee record"),
+                  t("mer.hrm.employeeRecord"),
                   detail.employeeId
                     ? refData.employeeName(detail.employeeId)
-                    : t("Chưa tạo", "Not created yet"),
+                    : t("mer.hrm.notCreatedYet"),
                 ],
               ]
             : []
@@ -2793,7 +2703,7 @@ const CandidatesView = ({ refData }: { refData: ReferenceData }) => {
 
 // ── Store org config (settings) ────────────────────────────────────────────
 const StoreOrgConfigView = () => {
-  const t = useT();
+  const { t } = useTranslation();
   const orgId = hrmOrgId();
   const [config, setConfig] = useState<StoreOrgConfig | null>(null);
   const [model, setModel] = useState("specialist");
@@ -2802,14 +2712,8 @@ const StoreOrgConfigView = () => {
 
   const modelLabel = (value: string) =>
     value === "all-in-one"
-      ? t(
-          "Kiêm nhiệm — một nhân viên làm mọi vai",
-          "All-in-one — one employee covers every role"
-        )
-      : t(
-          "Chuyên môn hoá — thu ngân / bán hàng / kho tách vai",
-          "Specialist — cashier / sales / warehouse roles are separate"
-        );
+      ? t("mer.hrm.allInOneOneEmployeeCoversEveryRole")
+      : t("mer.hrm.specialistCashierSalesWarehouseRolesAreSeparate");
 
   const load = useCallback(async () => {
     setError(null);
@@ -2821,10 +2725,7 @@ const StoreOrgConfigView = () => {
       setError(
         errText(
           e,
-          t(
-            "Không tải được cấu hình tổ chức cửa hàng.",
-            "Could not load store organisation settings."
-          )
+          t("mer.hrm.couldNotLoadStoreOrganisationSettings")
         )
       );
     }
@@ -2843,10 +2744,10 @@ const StoreOrgConfigView = () => {
       );
       setConfig(cfg);
       notifySuccess(
-        t("Đã lưu mô hình tổ chức cửa hàng.", "Store organisation model saved.")
+        t("mer.hrm.storeOrganisationModelSaved")
       );
     } catch (e) {
-      notifyError(e, t("Không lưu được cấu hình.", "Could not save settings."));
+      notifyError(e, t("mer.hrm.couldNotSaveSettings"));
     } finally {
       setBusy(false);
     }
@@ -2858,18 +2759,15 @@ const StoreOrgConfigView = () => {
       <Card>
         <CardBody>
           <h5 className="card-title mb-3">
-            {t("Cấu hình tổ chức cửa hàng", "Store organisation settings")}
+            {t("mer.hrm.storeOrganisationSettings")}
           </h5>
           <p className="text-muted fs-13">
-            {t(
-              "Mô hình tổ chức quyết định cách điểm bán hàng xử lý nhân viên bán hàng khi xếp ca: chuyên môn hoá tách vai thu ngân, bán hàng và kho; kiêm nhiệm cho phép một nhân viên làm mọi vai.",
-              "The organisation model decides how the point of sale treats sales staff when scheduling shifts: specialist keeps cashier, sales and warehouse roles separate; all-in-one lets one employee cover every role."
-            )}
+            {t("mer.hrm.theOrganisationModelDecidesHowThePointOf")}
           </p>
           <Row className="g-2">
             <Col md={6}>
               <FormGroup className="mb-0">
-                <Label>{t("Mô hình tổ chức", "Organisation model")}</Label>
+                <Label>{t("mer.hrm.organisationModel")}</Label>
                 <Input
                   type="select"
                   value={model}
@@ -2889,16 +2787,16 @@ const StoreOrgConfigView = () => {
                 {busy ? (
                   <Spinner size="sm" />
                 ) : (
-                  t("Lưu cấu hình", "Save settings")
+                  t("mer.hrm.saveSettings")
                 )}
               </Button>
             </Col>
           </Row>
           {config && (
             <p className="text-muted fs-13 mt-3 mb-0">
-              {t("Hiện tại:", "Current:")}{" "}
+              {t("mer.hrm.current")}{" "}
               <strong>{modelLabel(config.model)}</strong> ·{" "}
-              {t("cập nhật", "updated")} {fmtTime(config.updatedAt)}
+              {t("mer.hrm.updated3")} {fmtTime(config.updatedAt)}
             </p>
           )}
         </CardBody>
@@ -2908,7 +2806,7 @@ const StoreOrgConfigView = () => {
 };
 
 const HrmSection = ({ section }: { section: string }) => {
-  const t = useT();
+  const { t } = useTranslation();
   const orgId = hrmOrgId();
   const refData = useReferenceData(orgId, t);
   return (
@@ -2916,8 +2814,8 @@ const HrmSection = ({ section }: { section: string }) => {
       <div className="page-content">
         <div className="container-fluid">
           <BreadCrumb
-            title={t("Nhân sự & tiền lương", "HR & payroll")}
-            pageTitle={t("Con người & Vận hành", "People & Operations")}
+            title={t("mer.hrm.hrPayroll")}
+            pageTitle={t("mer.hrm.peopleOperations")}
           />
           <CrudToastContainer />
           <HrmDashboard />

@@ -4,7 +4,7 @@ import React from "react";
 import PlatformCrudView from "./PlatformCrudView";
 import { platformCoreSections } from "./configs";
 
-// Lõi nền tảng (platform-core): dedicated Velzon screens (dashboard KPI + CRUD) over the real
+// Platform core (platform-core): dedicated Velzon screens (dashboard KPI + CRUD) over the real
 // backend surface, configured in ./configs.tsx.
 export default function PlatformCoreSection({ section }: { section: string }) {
   if (section === "modules") return <PlatformCrudView config={platformCoreSections["modules"]} />;

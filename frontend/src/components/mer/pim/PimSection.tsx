@@ -64,12 +64,19 @@ import {
   fmtTime,
   fmtVnd,
 } from "@/components/mer/shared";
+import { useTranslation } from "react-i18next";
+import i18n from "@/components/Common/data/i18n";
+// Module-level labels/configs cannot call hooks; they resolve through the
+// same i18next instance (keySeparator: false). Components shadow this with
+// useTranslation() so they re-render on language change.
+const t = (key: string, options?: Record<string, unknown>): string =>
+  i18n.t(key, options as never) as unknown as string;
 
 const PROFILE_STATUS: Record<string, { label: string; color: string }> = {
-  draft: { label: "Nháp", color: "warning" },
-  "in-review": { label: "Chờ duyệt", color: "info" },
-  approved: { label: "Đã duyệt", color: "success" },
-  rejected: { label: "Bị từ chối", color: "danger" },
+  draft: { label: t("mer.pim.draft"), color: "warning" },
+  "in-review": { label: t("mer.pim.pendingReview"), color: "info" },
+  approved: { label: t("mer.pim.approved"), color: "success" },
+  rejected: { label: t("mer.pim.rejected"), color: "danger" },
 };
 
 const parseJson = <T,>(text: string, fallback: T): T => {
@@ -82,6 +89,7 @@ const parseJson = <T,>(text: string, fallback: T): T => {
 
 // ── Attribute sets (configuration) ─────────────────────────────────────────
 const AttributeSetsView = () => {
+  const { t } = useTranslation();
   const orgId = pimOrgId();
   const [sets, setSets] = useState<AttributeSet[]>([]);
   const [loading, setLoading] = useState(false);
@@ -90,7 +98,7 @@ const AttributeSetsView = () => {
   const [name, setName] = useState("");
   const [category, setCategory] = useState("");
   const [attributesJson, setAttributesJson] = useState(
-    '[{"key":"brand","label":"Thương hiệu","type":"text","required":true}]'
+    t("mer.pim.keyBrandLabelBrandTypeTextRequired")
   );
 
   const load = useCallback(async () => {
@@ -99,7 +107,7 @@ const AttributeSetsView = () => {
     try {
       setSets((await listAttributeSets(orgId, 1, 100)).items);
     } catch (e) {
-      setError(errText(e, "Không tải được bộ thuộc tính."));
+      setError(errText(e, t("mer.pim.couldNotLoadAttributeSets")));
     } finally {
       setLoading(false);
     }
@@ -118,12 +126,12 @@ const AttributeSetsView = () => {
         category: category || undefined,
         attributes: parseJson(attributesJson, []),
       });
-      setNotice("Đã tạo bộ thuộc tính.");
+      setNotice(t("mer.pim.attributeSetCreated"));
       setName("");
       setCategory("");
       void load();
     } catch (e) {
-      setError(errText(e, "Không tạo được bộ thuộc tính."));
+      setError(errText(e, t("mer.pim.couldNotCreateTheAttributeSet")));
     }
   };
 
@@ -133,23 +141,23 @@ const AttributeSetsView = () => {
       <SuccessNotice message={notice} />
       <Card>
         <CardBody>
-          <h5 className="card-title mb-3">Bộ thuộc tính sản phẩm</h5>
+          <h5 className="card-title mb-3">{t("mer.pim.productAttributeSets")}</h5>
           <Row className="g-2 mb-3">
             <Col md={3}>
               <FormGroup className="mb-0">
-                <Label>Tên bộ thuộc tính</Label>
+                <Label>{t("mer.pim.attributeSetName")}</Label>
                 <Input value={name} onChange={e => setName(e.target.value)} />
               </FormGroup>
             </Col>
             <Col md={2}>
               <FormGroup className="mb-0">
-                <Label>Danh mục</Label>
+                <Label>{t("mer.pim.category")}</Label>
                 <Input value={category} onChange={e => setCategory(e.target.value)} />
               </FormGroup>
             </Col>
             <Col md={5}>
               <FormGroup className="mb-0">
-                <Label>Thuộc tính (JSON: key, label, type, required, options)</Label>
+                <Label>{t("mer.pim.attributesJsonKeyLabelTypeRequiredOptions")}</Label>
                 <Input
                   type="textarea"
                   rows={2}
@@ -160,7 +168,8 @@ const AttributeSetsView = () => {
             </Col>
             <Col md={2} className="d-flex align-items-end">
               <Button color="primary" onClick={create} disabled={!name}>
-                Tạo bộ thuộc tính
+                
+                {t("mer.pim.createAttributeSet")}
               </Button>
             </Col>
           </Row>
@@ -170,10 +179,10 @@ const AttributeSetsView = () => {
             <Table responsive hover className="align-middle mb-0">
               <thead>
                 <tr>
-                  <th>Tên</th>
-                  <th>Danh mục</th>
-                  <th>Thuộc tính</th>
-                  <th>Cập nhật</th>
+                  <th>{t("mer.pim.name")}</th>
+                  <th>{t("mer.pim.category")}</th>
+                  <th>{t("mer.pim.attributes")}</th>
+                  <th>{t("mer.pim.updated")}</th>
                 </tr>
               </thead>
               <tbody>
@@ -183,7 +192,7 @@ const AttributeSetsView = () => {
                     <td>{s.category ?? "—"}</td>
                     <td>
                       {s.attributes
-                        .map(a => `${a.label} (${a.type}${a.required ? ", bắt buộc" : ""})`)
+                        .map(a => `${a.label} (${a.type}${a.required ? t("mer.pim.required") : ""})`)
                         .join("; ")}
                     </td>
                     <td>{fmtTime(s.updatedAt)}</td>
@@ -192,7 +201,8 @@ const AttributeSetsView = () => {
                 {sets.length === 0 && (
                   <tr>
                     <td colSpan={4} className="text-muted">
-                      Chưa có bộ thuộc tính nào.
+                      
+                      {t("mer.pim.noAttributeSetsYet")}
                     </td>
                   </tr>
                 )}
@@ -207,6 +217,7 @@ const AttributeSetsView = () => {
 
 // ── Profiles + channel profiles + versions ─────────────────────────────────
 const ProfilesView = () => {
+  const { t } = useTranslation();
   const orgId = pimOrgId();
   const [page, setPage] = useState<PageResult<ProductProfile> | null>(null);
   const [pageNo, setPageNo] = useState(1);
@@ -242,7 +253,7 @@ const ProfilesView = () => {
         )
       );
     } catch (e) {
-      setError(errText(e, "Không tải được hồ sơ sản phẩm."));
+      setError(errText(e, t("mer.pim.couldNotLoadProductProfiles")));
     } finally {
       setLoading(false);
     }
@@ -264,10 +275,10 @@ const ProfilesView = () => {
         attributes: parseJson<Record<string, unknown>>(attributesJson, {}),
         media: mediaUrl ? [{ kind: "image", url: mediaUrl }] : [],
       });
-      setNotice(`Đã lưu hồ sơ (phiên bản ${saved.version}, độ đầy đủ ${saved.completeness}%).`);
+      setNotice(t("mer.pim.profileSavedVersionValueCompletenessValue", { v0: saved.version, v1: saved.completeness }));
       void load();
     } catch (e) {
-      setError(errText(e, "Không lưu được hồ sơ."));
+      setError(errText(e, t("mer.pim.couldNotSaveTheProfile")));
     }
   };
 
@@ -279,7 +290,7 @@ const ProfilesView = () => {
       setNotice(ok);
       void load();
     } catch (e) {
-      setError(errText(e, "Thao tác thất bại."));
+      setError(errText(e, t("mer.pim.actionFailed")));
     }
   };
 
@@ -290,7 +301,7 @@ const ProfilesView = () => {
     try {
       setVersions(await listProfileVersions(orgId, p.id));
     } catch (e) {
-      setError(errText(e, "Không tải được lịch sử phiên bản."));
+      setError(errText(e, t("mer.pim.couldNotLoadVersionHistory")));
     }
   };
 
@@ -300,7 +311,7 @@ const ProfilesView = () => {
     try {
       setEffective(await getChannelProfile(orgId, selected.id, channel));
     } catch (e) {
-      setError(errText(e, "Không tải được hồ sơ theo kênh."));
+      setError(errText(e, t("mer.pim.couldNotLoadTheChannelProfile")));
     }
   };
 
@@ -313,10 +324,10 @@ const ProfilesView = () => {
         title: cpTitle || undefined,
         shortDescription: cpShort || undefined,
       });
-      setNotice("Đã lưu hồ sơ theo kênh.");
+      setNotice(t("mer.pim.channelProfileSaved"));
       void loadChannel();
     } catch (e) {
-      setError(errText(e, "Không lưu được hồ sơ theo kênh."));
+      setError(errText(e, t("mer.pim.couldNotSaveTheChannelProfile")));
     }
   };
 
@@ -326,7 +337,7 @@ const ProfilesView = () => {
       <SuccessNotice message={notice} />
       <Card>
         <CardBody>
-          <h5 className="card-title mb-3">Hồ sơ sản phẩm (PIM)</h5>
+          <h5 className="card-title mb-3">{t("mer.pim.productProfilesPim")}</h5>
           <Row className="g-2 mb-3">
             <Col md={2}>
               <FormGroup className="mb-0">
@@ -336,36 +347,37 @@ const ProfilesView = () => {
             </Col>
             <Col md={2}>
               <FormGroup className="mb-0">
-                <Label>Bộ thuộc tính (ID)</Label>
+                <Label>{t("mer.pim.attributeSetId")}</Label>
                 <Input value={attributeSetId} onChange={e => setAttributeSetId(e.target.value)} />
               </FormGroup>
             </Col>
             <Col md={2}>
               <FormGroup className="mb-0">
-                <Label>Mô tả ngắn</Label>
+                <Label>{t("mer.pim.shortDescription")}</Label>
                 <Input value={shortDescription} onChange={e => setShortDescription(e.target.value)} />
               </FormGroup>
             </Col>
             <Col md={3}>
               <FormGroup className="mb-0">
-                <Label>Thuộc tính (JSON)</Label>
+                <Label>{t("mer.pim.attributesJson")}</Label>
                 <Input value={attributesJson} onChange={e => setAttributesJson(e.target.value)} />
               </FormGroup>
             </Col>
             <Col md={2}>
               <FormGroup className="mb-0">
-                <Label>URL ảnh chính</Label>
+                <Label>{t("mer.pim.mainImageUrl")}</Label>
                 <Input value={mediaUrl} onChange={e => setMediaUrl(e.target.value)} />
               </FormGroup>
             </Col>
             <Col md={1} className="d-flex align-items-end">
               <Button color="primary" onClick={save} disabled={!productId}>
-                Lưu
+                
+                {t("mer.pim.save")}
               </Button>
             </Col>
           </Row>
           <FormGroup className="mb-3" style={{ maxWidth: 360 }}>
-            <Label>Mô tả dài</Label>
+            <Label>{t("mer.pim.longDescription")}</Label>
             <Input
               type="textarea"
               rows={2}
@@ -374,7 +386,7 @@ const ProfilesView = () => {
             />
           </FormGroup>
           <FormGroup className="mb-3" style={{ maxWidth: 240 }}>
-            <Label>Lọc trạng thái</Label>
+            <Label>{t("mer.pim.filterByStatus")}</Label>
             <Input
               type="select"
               value={status}
@@ -383,7 +395,7 @@ const ProfilesView = () => {
                 setPageNo(1);
               }}
             >
-              <option value="">Tất cả</option>
+              <option value="">{t("mer.pim.all")}</option>
               {Object.entries(PROFILE_STATUS).map(([k, v]) => (
                 <option key={k} value={k}>
                   {v.label}
@@ -397,11 +409,11 @@ const ProfilesView = () => {
             <Table responsive hover className="align-middle mb-0">
               <thead>
                 <tr>
-                  <th>Sản phẩm</th>
-                  <th>Độ đầy đủ</th>
-                  <th>Phiên bản</th>
-                  <th>Trạng thái</th>
-                  <th>Thao tác</th>
+                  <th>{t("mer.pim.product")}</th>
+                  <th>{t("mer.pim.completeness")}</th>
+                  <th>{t("mer.pim.version")}</th>
+                  <th>{t("mer.pim.status")}</th>
+                  <th>{t("mer.pim.action")}</th>
                 </tr>
               </thead>
               <tbody>
@@ -409,7 +421,7 @@ const ProfilesView = () => {
                   <tr key={p.id}>
                     <td>
                       <Button color="link" className="p-0" onClick={() => void openDetail(p)}>
-                        {p.shortDescription ?? "Hồ sơ sản phẩm"}
+                        {p.shortDescription ?? t("mer.pim.productProfile")}
                       </Button>
                     </td>
                     <td>{p.completeness}%</td>
@@ -424,31 +436,35 @@ const ProfilesView = () => {
                     </td>
                     <td className="text-nowrap">
                       {p.status === "draft" && (
-                        <Button size="sm" color="info" className="me-1" onClick={() => void act(() => submitProfile(orgId, p.id), "Đã gửi duyệt hồ sơ.")}>
-                          Gửi duyệt
+                        <Button size="sm" color="info" className="me-1" onClick={() => void act(() => submitProfile(orgId, p.id), t("mer.pim.profileSubmittedForReview"))}>
+                          
+                          {t("mer.pim.submitForReview")}
                         </Button>
                       )}
                       {p.status === "in-review" && (
                         <React.Fragment>
-                          <Button size="sm" color="success" className="me-1" onClick={() => void act(() => approveProfile(orgId, p.id), "Đã duyệt hồ sơ.")}>
-                            Duyệt
+                          <Button size="sm" color="success" className="me-1" onClick={() => void act(() => approveProfile(orgId, p.id), t("mer.pim.profileApproved"))}>
+                            
+                            {t("mer.pim.approve")}
                           </Button>
                           <Button
                             size="sm"
                             color="danger"
                             className="me-1"
                             onClick={() => {
-                              const reason = window.prompt("Lý do từ chối?") ?? "";
-                              if (reason) void act(() => rejectProfile(orgId, p.id, reason), "Đã từ chối hồ sơ.");
+                              const reason = window.prompt(t("mer.pim.rejectionReason")) ?? "";
+                              if (reason) void act(() => rejectProfile(orgId, p.id, reason), t("mer.pim.profileRejected"));
                             }}
                           >
-                            Từ chối
+                            
+                            {t("mer.pim.reject")}
                           </Button>
                         </React.Fragment>
                       )}
                       {p.status === "rejected" && (
-                        <Button size="sm" color="warning" onClick={() => void act(() => reopenProfile(orgId, p.id), "Đã mở lại hồ sơ về nháp.")}>
-                          Mở lại
+                        <Button size="sm" color="warning" onClick={() => void act(() => reopenProfile(orgId, p.id), t("mer.pim.profileReopenedAsADraft"))}>
+                          
+                          {t("mer.pim.reopen")}
                         </Button>
                       )}
                     </td>
@@ -457,7 +473,8 @@ const ProfilesView = () => {
                 {(page?.items ?? []).length === 0 && (
                   <tr>
                     <td colSpan={5} className="text-muted">
-                      Chưa có hồ sơ nào.
+                      
+                      {t("mer.pim.noProfilesYet")}
                     </td>
                   </tr>
                 )}
@@ -472,62 +489,66 @@ const ProfilesView = () => {
         <Card className="mt-3">
           <CardBody>
             <h5 className="card-title mb-3">
-              Chi tiết hồ sơ sản phẩm (phiên bản {selected.version})
+              
+              {t("mer.pim.productProfileDetailsVersion")} {selected.version})
             </h5>
             <Row className="g-2 mb-3">
               <Col md={3}>
                 <FormGroup className="mb-0">
-                  <Label>Kênh</Label>
+                  <Label>{t("mer.pim.channel")}</Label>
                   <Input value={channel} onChange={e => setChannel(e.target.value)} placeholder="shopee / lazada / website…" />
                 </FormGroup>
               </Col>
               <Col md={2} className="d-flex align-items-end">
                 <Button color="primary" onClick={() => void loadChannel()}>
-                  Xem hồ sơ kênh
+                  
+                  {t("mer.pim.viewChannelProfile")}
                 </Button>
               </Col>
               <Col md={3}>
                 <FormGroup className="mb-0">
-                  <Label>Tiêu đề riêng kênh</Label>
+                  <Label>{t("mer.pim.channelSpecificTitle")}</Label>
                   <Input value={cpTitle} onChange={e => setCpTitle(e.target.value)} />
                 </FormGroup>
               </Col>
               <Col md={2}>
                 <FormGroup className="mb-0">
-                  <Label>Mô tả ngắn riêng kênh</Label>
+                  <Label>{t("mer.pim.channelSpecificShortDescription")}</Label>
                   <Input value={cpShort} onChange={e => setCpShort(e.target.value)} />
                 </FormGroup>
               </Col>
               <Col md={2} className="d-flex align-items-end">
                 <Button color="success" onClick={() => void saveChannel()}>
-                  Lưu hồ sơ kênh
+                  
+                  {t("mer.pim.saveChannelProfile")}
                 </Button>
               </Col>
             </Row>
             {effective && (
               <div className="mb-3">
                 <p className="mb-1">
-                  <strong>Nội dung hiệu lực trên kênh {channel}:</strong>{" "}
-                  {effective.effective.title ?? "(tiêu đề gốc)"} —{" "}
+                  <strong>{t("mer.pim.effectiveChannelContent")} {channel}:</strong>{" "}
+                  {effective.effective.title ?? t("mer.pim.originalTitle")} —{" "}
                   {effective.effective.shortDescription ?? "—"}
                 </p>
                 <p className="text-muted fs-13 mb-0">
-                  Thuộc tính hiệu lực: {JSON.stringify(effective.effective.attributes)} · Media:{" "}
-                  {effective.effective.media.length} mục
+                  
+                  {t("mer.pim.effectiveAttributes")} {JSON.stringify(effective.effective.attributes)} · Media:{" "}
+                  {effective.effective.media.length}  {t("mer.pim.items")}
                   {effective.channelProfile
-                    ? ` · Có ghi đè theo kênh (v${effective.channelProfile.version})`
-                    : " · Chưa có ghi đè theo kênh"}
+                    ? t("mer.pim.hasChannelOverrideVValue", { v0: effective.channelProfile.version })
+                    : t("mer.pim.noChannelOverrideYet")}
                 </p>
               </div>
             )}
-            <h6>Lịch sử phiên bản</h6>
+            <h6>{t("mer.pim.versionHistory")}</h6>
             <Table responsive className="align-middle mb-0">
               <thead>
                 <tr>
-                  <th>Phạm vi</th>
-                  <th>Phiên bản</th>
-                  <th>Thay đổi</th>
-                  <th>Thời gian</th>
+                  <th>{t("mer.pim.scope")}</th>
+                  <th>{t("mer.pim.version")}</th>
+                  <th>{t("mer.pim.change")}</th>
+                  <th>{t("mer.pim.time")}</th>
                 </tr>
               </thead>
               <tbody>
@@ -542,7 +563,8 @@ const ProfilesView = () => {
                 {versions.length === 0 && (
                   <tr>
                     <td colSpan={4} className="text-muted">
-                      Chưa có phiên bản nào được ghi.
+                      
+                      {t("mer.pim.noVersionsRecordedYet")}
                     </td>
                   </tr>
                 )}
@@ -557,6 +579,7 @@ const ProfilesView = () => {
 
 // ── Channel SKU mappings (configuration) ───────────────────────────────────
 const ChannelSkuMappingsView = () => {
+  const { t } = useTranslation();
   const orgId = pimOrgId();
   const [page, setPage] = useState<PageResult<ChannelSkuMapping> | null>(null);
   const [pageNo, setPageNo] = useState(1);
@@ -582,7 +605,7 @@ const ChannelSkuMappingsView = () => {
         )
       );
     } catch (e) {
-      setError(errText(e, "Không tải được ánh xạ SKU."));
+      setError(errText(e, t("mer.pim.couldNotLoadSkuMappings")));
     } finally {
       setLoading(false);
     }
@@ -602,10 +625,10 @@ const ChannelSkuMappingsView = () => {
         channelSku,
         externalSku: externalSku || undefined,
       });
-      setNotice("Đã lưu ánh xạ SKU.");
+      setNotice(t("mer.pim.skuMappingSaved"));
       void load();
     } catch (e) {
-      setError(errText(e, "Không lưu được ánh xạ SKU."));
+      setError(errText(e, t("mer.pim.couldNotSaveTheSkuMapping")));
     }
   };
 
@@ -615,7 +638,7 @@ const ChannelSkuMappingsView = () => {
       <SuccessNotice message={notice} />
       <Card>
         <CardBody>
-          <h5 className="card-title mb-3">Ánh xạ SKU theo kênh</h5>
+          <h5 className="card-title mb-3">{t("mer.pim.skuMappingByChannel")}</h5>
           <Row className="g-2 mb-3">
             <Col md={3}>
               <FormGroup className="mb-0">
@@ -625,30 +648,31 @@ const ChannelSkuMappingsView = () => {
             </Col>
             <Col md={2}>
               <FormGroup className="mb-0">
-                <Label>Kênh</Label>
+                <Label>{t("mer.pim.channel")}</Label>
                 <Input value={channel} onChange={e => setChannel(e.target.value)} />
               </FormGroup>
             </Col>
             <Col md={3}>
               <FormGroup className="mb-0">
-                <Label>SKU trên kênh</Label>
+                <Label>{t("mer.pim.channelSku")}</Label>
                 <Input value={channelSku} onChange={e => setChannelSku(e.target.value)} />
               </FormGroup>
             </Col>
             <Col md={2}>
               <FormGroup className="mb-0">
-                <Label>SKU ngoài (tuỳ chọn)</Label>
+                <Label>{t("mer.pim.externalSkuOptional")}</Label>
                 <Input value={externalSku} onChange={e => setExternalSku(e.target.value)} />
               </FormGroup>
             </Col>
             <Col md={2} className="d-flex align-items-end">
               <Button color="primary" onClick={save} disabled={!productId || !channel || !channelSku}>
-                Lưu ánh xạ
+                
+                {t("mer.pim.saveMapping")}
               </Button>
             </Col>
           </Row>
           <FormGroup className="mb-3" style={{ maxWidth: 240 }}>
-            <Label>Lọc theo kênh</Label>
+            <Label>{t("mer.pim.filterByChannel")}</Label>
             <Input
               value={channelFilter}
               onChange={e => {
@@ -664,10 +688,10 @@ const ChannelSkuMappingsView = () => {
             <Table responsive hover className="align-middle mb-0">
               <thead>
                 <tr>
-                  <th>Kênh</th>
-                  <th>SKU kênh</th>
-                  <th>SKU ngoài</th>
-                  <th>Cập nhật</th>
+                  <th>{t("mer.pim.channel")}</th>
+                  <th>{t("mer.pim.channelSku902e")}</th>
+                  <th>{t("mer.pim.externalSku")}</th>
+                  <th>{t("mer.pim.updated")}</th>
                 </tr>
               </thead>
               <tbody>
@@ -682,7 +706,8 @@ const ChannelSkuMappingsView = () => {
                 {(page?.items ?? []).length === 0 && (
                   <tr>
                     <td colSpan={5} className="text-muted">
-                      Chưa có ánh xạ nào.
+                      
+                      {t("mer.pim.noMappingsYet")}
                     </td>
                   </tr>
                 )}
@@ -698,6 +723,7 @@ const ChannelSkuMappingsView = () => {
 
 // ── Price lists ────────────────────────────────────────────────────────────
 const PriceListsView = () => {
+  const { t } = useTranslation();
   const orgId = pimOrgId();
   const [page, setPage] = useState<PageResult<PriceList> | null>(null);
   const [pageNo, setPageNo] = useState(1);
@@ -719,7 +745,7 @@ const PriceListsView = () => {
     try {
       setPage(await listPriceLists(orgId, pageNo, 20));
     } catch (e) {
-      setError(errText(e, "Không tải được bảng giá."));
+      setError(errText(e, t("mer.pim.couldNotLoadPriceLists")));
     } finally {
       setLoading(false);
     }
@@ -743,11 +769,11 @@ const PriceListsView = () => {
         },
         entries: parseJson(entriesJson, []),
       });
-      setNotice("Đã tạo bảng giá.");
+      setNotice(t("mer.pim.priceListCreated"));
       setName("");
       void load();
     } catch (e) {
-      setError(errText(e, "Không tạo được bảng giá."));
+      setError(errText(e, t("mer.pim.couldNotCreateThePriceList")));
     }
   };
 
@@ -755,10 +781,10 @@ const PriceListsView = () => {
     setError(null);
     try {
       await deletePriceList(orgId, id);
-      setNotice("Đã xoá bảng giá.");
+      setNotice(t("mer.pim.priceListDeleted"));
       void load();
     } catch (e) {
-      setError(errText(e, "Không xoá được bảng giá."));
+      setError(errText(e, t("mer.pim.couldNotDeleteThePriceList")));
     }
   };
 
@@ -768,46 +794,47 @@ const PriceListsView = () => {
       <SuccessNotice message={notice} />
       <Card>
         <CardBody>
-          <h5 className="card-title mb-3">Bảng giá theo kênh / chi nhánh / phân khúc</h5>
+          <h5 className="card-title mb-3">{t("mer.pim.priceListsByChannelBranchSegment")}</h5>
           <Row className="g-2 mb-3">
             <Col md={3}>
               <FormGroup className="mb-0">
-                <Label>Tên bảng giá</Label>
+                <Label>{t("mer.pim.priceListName")}</Label>
                 <Input value={name} onChange={e => setName(e.target.value)} />
               </FormGroup>
             </Col>
             <Col md={1}>
               <FormGroup className="mb-0">
-                <Label>Ưu tiên</Label>
+                <Label>{t("mer.pim.priority")}</Label>
                 <Input type="number" value={priority} onChange={e => setPriority(e.target.value)} />
               </FormGroup>
             </Col>
             <Col md={2}>
               <FormGroup className="mb-0">
-                <Label>Phạm vi: kênh</Label>
+                <Label>{t("mer.pim.scopeChannel")}</Label>
                 <Input value={scopeChannel} onChange={e => setScopeChannel(e.target.value)} />
               </FormGroup>
             </Col>
             <Col md={2}>
               <FormGroup className="mb-0">
-                <Label>Phạm vi: chi nhánh</Label>
+                <Label>{t("mer.pim.scopeBranch")}</Label>
                 <Input value={scopeBranch} onChange={e => setScopeBranch(e.target.value)} />
               </FormGroup>
             </Col>
             <Col md={2}>
               <FormGroup className="mb-0">
-                <Label>Phạm vi: phân khúc</Label>
+                <Label>{t("mer.pim.scopeSegment")}</Label>
                 <Input value={scopeSegment} onChange={e => setScopeSegment(e.target.value)} />
               </FormGroup>
             </Col>
             <Col md={2} className="d-flex align-items-end">
               <Button color="primary" onClick={create} disabled={!name}>
-                Tạo bảng giá
+                
+                {t("mer.pim.createPriceList")}
               </Button>
             </Col>
           </Row>
           <FormGroup className="mb-3">
-            <Label>Dòng giá (JSON: sku, unitPrice, compareAtPrice)</Label>
+            <Label>{t("mer.pim.priceRowsJsonSkuUnitpriceCompareatprice")}</Label>
             <Input
               type="textarea"
               rows={2}
@@ -821,10 +848,10 @@ const PriceListsView = () => {
             <Table responsive hover className="align-middle mb-0">
               <thead>
                 <tr>
-                  <th>Tên</th>
-                  <th>Ưu tiên</th>
-                  <th>Phạm vi</th>
-                  <th>Dòng giá</th>
+                  <th>{t("mer.pim.name")}</th>
+                  <th>{t("mer.pim.priority")}</th>
+                  <th>{t("mer.pim.scope")}</th>
+                  <th>{t("mer.pim.priceRows")}</th>
                   <th></th>
                 </tr>
               </thead>
@@ -836,14 +863,15 @@ const PriceListsView = () => {
                     <td>
                       {[l.scope.channel, l.scope.branchId, l.scope.segmentId]
                         .filter(Boolean)
-                        .join(" · ") || "Tất cả"}
+                        .join(" · ") || t("mer.pim.all")}
                     </td>
                     <td>
                       {l.entries.map(e => `${e.sku}: ${fmtVnd(e.unitPrice)}`).join("; ")}
                     </td>
                     <td>
                       <Button size="sm" color="danger" outline onClick={() => void remove(l.id)}>
-                        Xoá
+                        
+                        {t("mer.pim.delete")}
                       </Button>
                     </td>
                   </tr>
@@ -851,7 +879,8 @@ const PriceListsView = () => {
                 {(page?.items ?? []).length === 0 && (
                   <tr>
                     <td colSpan={5} className="text-muted">
-                      Chưa có bảng giá nào.
+                      
+                      {t("mer.pim.noPriceListsYet")}
                     </td>
                   </tr>
                 )}
@@ -867,6 +896,7 @@ const PriceListsView = () => {
 
 // ── Price resolution tester ────────────────────────────────────────────────
 const PriceResolutionView = () => {
+  const { t } = useTranslation();
   const orgId = pimOrgId();
   const [sku, setSku] = useState("");
   const [channel, setChannel] = useState("");
@@ -890,7 +920,7 @@ const PriceResolutionView = () => {
         })
       );
     } catch (e) {
-      setError(errText(e, "Không tra cứu được giá."));
+      setError(errText(e, t("mer.pim.couldNotLookUpThePrice")));
     } finally {
       setLoading(false);
     }
@@ -901,11 +931,10 @@ const PriceResolutionView = () => {
       <ErrorNotice error={error} />
       <Card>
         <CardBody>
-          <h5 className="card-title mb-3">Tra cứu giá hiệu lực</h5>
+          <h5 className="card-title mb-3">{t("mer.pim.effectivePriceLookup")}</h5>
           <p className="text-muted fs-13">
-            Giá hiệu lực được quyết theo bảng giá có độ ưu tiên cao nhất khớp phạm vi
-            (kênh / chi nhánh / phân khúc) tại thời điểm tra cứu; xung đột cùng độ ưu
-            tiên sẽ bị API từ chối khi lưu bảng giá.
+            
+            {t("mer.pim.theEffectivePriceIsDecidedByThe")}
           </p>
           <Row className="g-2 mb-3">
             <Col md={3}>
@@ -916,33 +945,33 @@ const PriceResolutionView = () => {
             </Col>
             <Col md={2}>
               <FormGroup className="mb-0">
-                <Label>Kênh</Label>
+                <Label>{t("mer.pim.channel")}</Label>
                 <Input value={channel} onChange={e => setChannel(e.target.value)} />
               </FormGroup>
             </Col>
             <Col md={2}>
               <FormGroup className="mb-0">
-                <Label>Chi nhánh</Label>
+                <Label>{t("mer.pim.branch")}</Label>
                 <Input value={branchId} onChange={e => setBranchId(e.target.value)} />
               </FormGroup>
             </Col>
             <Col md={2}>
               <FormGroup className="mb-0">
-                <Label>Phân khúc</Label>
+                <Label>{t("mer.pim.segment")}</Label>
                 <Input value={segmentId} onChange={e => setSegmentId(e.target.value)} />
               </FormGroup>
             </Col>
             <Col md={2} className="d-flex align-items-end">
               <Button color="primary" onClick={() => void run()} disabled={!sku || loading}>
-                Tra cứu
+                
+                {t("mer.pim.lookUp")}
               </Button>
             </Col>
           </Row>
           {result && (
             <div className="alert alert-success py-2 mb-0">
-              SKU <strong>{result.sku}</strong>: giá bán <strong>{fmtVnd(result.unitPrice)}</strong>
-              {result.compareAtPrice ? ` · giá so sánh ${fmtVnd(result.compareAtPrice)}` : ""} — từ
-              bảng giá “{result.priceListName}” (ưu tiên {result.priority}), tra lúc{" "}
+              SKU <strong>{result.sku}</strong>{t("mer.pim.sellingPrice")} <strong>{fmtVnd(result.unitPrice)}</strong>
+              {result.compareAtPrice ? t("mer.pim.compareAtPriceValue", { v0: fmtVnd(result.compareAtPrice) }) : ""}  {t("mer.pim.fromPriceList")}{result.priceListName}{t("mer.pim.priority9b22")} {result.priority}{t("mer.pim.lookedUpAt")}{" "}
               {fmtTime(result.resolvedAt)}.
             </div>
           )}
@@ -954,6 +983,7 @@ const PriceResolutionView = () => {
 
 // ── Channel rule sets (configuration) ──────────────────────────────────────
 const ChannelRuleSetsView = () => {
+  const { t } = useTranslation();
   const orgId = pimOrgId();
   const [rules, setRules] = useState<ChannelRuleSet[]>([]);
   const [loading, setLoading] = useState(false);
@@ -970,7 +1000,7 @@ const ChannelRuleSetsView = () => {
     try {
       setRules(await listChannelRuleSets(orgId));
     } catch (e) {
-      setError(errText(e, "Không tải được luật kênh."));
+      setError(errText(e, t("mer.pim.couldNotLoadChannelRules")));
     } finally {
       setLoading(false);
     }
@@ -995,10 +1025,10 @@ const ChannelRuleSetsView = () => {
           .map(s => s.trim())
           .filter(Boolean),
       });
-      setNotice("Đã lưu luật xuất bản cho kênh.");
+      setNotice(t("mer.pim.channelPublishingRuleSaved"));
       void load();
     } catch (e) {
-      setError(errText(e, "Không lưu được luật kênh."));
+      setError(errText(e, t("mer.pim.couldNotSaveTheChannelRule")));
     }
   };
 
@@ -1008,17 +1038,17 @@ const ChannelRuleSetsView = () => {
       <SuccessNotice message={notice} />
       <Card>
         <CardBody>
-          <h5 className="card-title mb-3">Luật xuất bản theo kênh</h5>
+          <h5 className="card-title mb-3">{t("mer.pim.publishingRulesByChannel")}</h5>
           <Row className="g-2 mb-3">
             <Col md={2}>
               <FormGroup className="mb-0">
-                <Label>Kênh</Label>
+                <Label>{t("mer.pim.channel")}</Label>
                 <Input value={channel} onChange={e => setChannel(e.target.value)} placeholder="shopee…" />
               </FormGroup>
             </Col>
             <Col md={4}>
               <FormGroup className="mb-0">
-                <Label>Trường bắt buộc</Label>
+                <Label>{t("mer.pim.requiredFields")}</Label>
                 <div>
                   {PUBLISHABLE_FIELDS.map(f => (
                     <Label key={f} check className="me-3">
@@ -1035,19 +1065,20 @@ const ChannelRuleSetsView = () => {
             </Col>
             <Col md={2}>
               <FormGroup className="mb-0">
-                <Label>Số media tối thiểu</Label>
+                <Label>{t("mer.pim.minimumMediaCount")}</Label>
                 <Input type="number" value={minMedia} onChange={e => setMinMedia(e.target.value)} />
               </FormGroup>
             </Col>
             <Col md={2}>
               <FormGroup className="mb-0">
-                <Label>Thuộc tính bắt buộc (phẩy)</Label>
+                <Label>{t("mer.pim.requiredAttributesCommaSeparated")}</Label>
                 <Input value={requiredAttributes} onChange={e => setRequiredAttributes(e.target.value)} />
               </FormGroup>
             </Col>
             <Col md={2} className="d-flex align-items-end">
               <Button color="primary" onClick={save} disabled={!channel}>
-                Lưu luật kênh
+                
+                {t("mer.pim.saveChannelRule")}
               </Button>
             </Col>
           </Row>
@@ -1057,10 +1088,10 @@ const ChannelRuleSetsView = () => {
             <Table responsive hover className="align-middle mb-0">
               <thead>
                 <tr>
-                  <th>Kênh</th>
-                  <th>Trường bắt buộc</th>
-                  <th>Media tối thiểu</th>
-                  <th>Thuộc tính bắt buộc</th>
+                  <th>{t("mer.pim.channel")}</th>
+                  <th>{t("mer.pim.requiredFields")}</th>
+                  <th>{t("mer.pim.minimumMedia")}</th>
+                  <th>{t("mer.pim.requiredAttributes")}</th>
                 </tr>
               </thead>
               <tbody>
@@ -1075,7 +1106,8 @@ const ChannelRuleSetsView = () => {
                 {rules.length === 0 && (
                   <tr>
                     <td colSpan={4} className="text-muted">
-                      Chưa có luật kênh nào.
+                      
+                      {t("mer.pim.noChannelRulesYet")}
                     </td>
                   </tr>
                 )}
@@ -1090,6 +1122,7 @@ const ChannelRuleSetsView = () => {
 
 // ── Bulk publishing ────────────────────────────────────────────────────────
 const PublishBatchesView = () => {
+  const { t } = useTranslation();
   const orgId = pimOrgId();
   const [itemsJson, setItemsJson] = useState(
     '[{"productId":"","sku":"IP15-128-BLK","channel":"shopee"}]'
@@ -1108,7 +1141,7 @@ const PublishBatchesView = () => {
     try {
       setPage(await listPublishBatches(orgId, pageNo, 20));
     } catch (e) {
-      setError(errText(e, "Không tải được đợt xuất bản."));
+      setError(errText(e, t("mer.pim.couldNotLoadPublishBatches")));
     } finally {
       setLoading(false);
     }
@@ -1125,7 +1158,7 @@ const PublishBatchesView = () => {
     try {
       setPreview(await previewPublish(orgId, items()));
     } catch (e) {
-      setError(errText(e, "Không xem trước được đợt xuất bản."));
+      setError(errText(e, t("mer.pim.couldNotPreviewThePublishBatch")));
     }
   };
 
@@ -1134,11 +1167,11 @@ const PublishBatchesView = () => {
     setNotice(null);
     try {
       const batch = await createPublishBatch(orgId, { items: items() });
-      setNotice(`Đã tạo đợt xuất bản ${batch.number}.`);
+      setNotice(t("mer.pim.publishBatchCreatedValue", { v0: batch.number }));
       setSelected(batch);
       void load();
     } catch (e) {
-      setError(errText(e, "Không tạo được đợt xuất bản."));
+      setError(errText(e, t("mer.pim.couldNotCreateThePublishBatch")));
     }
   };
 
@@ -1151,7 +1184,7 @@ const PublishBatchesView = () => {
       setNotice(ok);
       void load();
     } catch (e) {
-      setError(errText(e, "Thao tác xuất bản thất bại."));
+      setError(errText(e, t("mer.pim.publishingActionFailed")));
     }
   };
 
@@ -1159,7 +1192,7 @@ const PublishBatchesView = () => {
     try {
       setSelected(await getPublishBatch(orgId, id));
     } catch (e) {
-      setError(errText(e, "Không tải được chi tiết đợt xuất bản."));
+      setError(errText(e, t("mer.pim.couldNotLoadPublishBatchDetails")));
     }
   };
 
@@ -1169,13 +1202,13 @@ const PublishBatchesView = () => {
       <SuccessNotice message={notice} />
       <Card>
         <CardBody>
-          <h5 className="card-title mb-3">Xuất bản hàng loạt lên kênh</h5>
+          <h5 className="card-title mb-3">{t("mer.pim.bulkPublishingToChannels")}</h5>
           <p className="text-muted fs-13">
-            Chỉ hồ sơ đã duyệt mới xuất bản được; mỗi mục được kiểm tra theo luật của
-            kênh trước khi gửi lên kênh bán.
+            
+            {t("mer.pim.onlyApprovedProfilesCanBePublishedEach")}
           </p>
           <FormGroup className="mb-3">
-            <Label>Mục xuất bản (JSON: productId, sku, channel)</Label>
+            <Label>{t("mer.pim.publishItemsJsonProductidSkuChannel")}</Label>
             <Input
               type="textarea"
               rows={3}
@@ -1185,15 +1218,18 @@ const PublishBatchesView = () => {
           </FormGroup>
           <div className="d-flex gap-2 mb-3">
             <Button color="info" onClick={() => void runPreview()}>
-              Xem trước (kiểm tra)
+              
+              {t("mer.pim.previewValidate")}
             </Button>
             <Button color="primary" onClick={() => void create()}>
-              Tạo đợt xuất bản
+              
+              {t("mer.pim.createPublishBatch")}
             </Button>
           </div>
           {preview && (
             <div className="alert alert-info py-2">
-              Xem trước: {preview.validCount} mục hợp lệ · {preview.errorCount} lỗi.{" "}
+              
+              {t("mer.pim.preview")} {preview.validCount}  {t("mer.pim.validItems")} {preview.errorCount}  {t("mer.pim.errors")}{" "}
               {preview.items
                 .flatMap(i => i.errors.map(er => `${i.sku}/${i.channel}: ${er.message}`))
                 .join(" · ")}
@@ -1205,12 +1241,12 @@ const PublishBatchesView = () => {
             <Table responsive hover className="align-middle mb-0">
               <thead>
                 <tr>
-                  <th>Số đợt</th>
-                  <th>Trạng thái</th>
-                  <th>Số mục</th>
-                  <th>Đã xuất bản</th>
-                  <th>Lỗi</th>
-                  <th>Tạo lúc</th>
+                  <th>{t("mer.pim.batchCount")}</th>
+                  <th>{t("mer.pim.status")}</th>
+                  <th>{t("mer.pim.itemCount")}</th>
+                  <th>{t("mer.pim.published")}</th>
+                  <th>{t("mer.pim.error")}</th>
+                  <th>{t("mer.pim.createdAt")}</th>
                 </tr>
               </thead>
               <tbody>
@@ -1235,7 +1271,8 @@ const PublishBatchesView = () => {
                 {(page?.items ?? []).length === 0 && (
                   <tr>
                     <td colSpan={6} className="text-muted">
-                      Chưa có đợt xuất bản nào.
+                      
+                      {t("mer.pim.noPublishBatchesYet")}
                     </td>
                   </tr>
                 )}
@@ -1249,29 +1286,31 @@ const PublishBatchesView = () => {
       {selected && (
         <Card className="mt-3">
           <CardBody>
-            <h5 className="card-title mb-3">Đợt {selected.number}</h5>
+            <h5 className="card-title mb-3">{t("mer.pim.batch")} {selected.number}</h5>
             <div className="d-flex gap-2 mb-3">
               <Button
                 color="success"
-                onClick={() => void act(() => publishBatch(orgId, selected.id), "Đã chạy xuất bản.")}
+                onClick={() => void act(() => publishBatch(orgId, selected.id), t("mer.pim.publishingRunCompleted"))}
               >
-                Xuất bản các mục đang chờ
+                
+                {t("mer.pim.publishPendingItems")}
               </Button>
               <Button
                 color="warning"
-                onClick={() => void act(() => resendPublishBatch(orgId, selected.id), "Đã gửi lại các mục lỗi.")}
+                onClick={() => void act(() => resendPublishBatch(orgId, selected.id), t("mer.pim.failedItemsResent"))}
               >
-                Gửi lại mục lỗi
+                
+                {t("mer.pim.resendFailedItems")}
               </Button>
             </div>
             <Table responsive className="align-middle mb-3">
               <thead>
                 <tr>
                   <th>SKU</th>
-                  <th>Kênh</th>
-                  <th>Trạng thái</th>
-                  <th>Lỗi / cảnh báo</th>
-                  <th>Lần thử</th>
+                  <th>{t("mer.pim.channel")}</th>
+                  <th>{t("mer.pim.status")}</th>
+                  <th>{t("mer.pim.errorsWarnings")}</th>
+                  <th>{t("mer.pim.attempts")}</th>
                 </tr>
               </thead>
               <tbody>
@@ -1292,14 +1331,14 @@ const PublishBatchesView = () => {
                 ))}
               </tbody>
             </Table>
-            <h6>Lượt chạy</h6>
+            <h6>{t("mer.pim.runs")}</h6>
             <p className="text-muted fs-13 mb-0">
               {selected.runs.length === 0
-                ? "Chưa có lượt chạy nào."
+                ? t("mer.pim.noRunsYet")
                 : selected.runs
                     .map(
                       r =>
-                        `${r.kind} lúc ${fmtTime(r.createdAt)}: ${r.publishedCount} thành công, ${r.failedCount} lỗi, ${r.skippedCount} bỏ qua`
+                        t("mer.pim.valueAtValueValueSucceededValueErrors", { v0: r.kind, v1: fmtTime(r.createdAt), v2: r.publishedCount, v3: r.failedCount, v4: r.skippedCount })
                     )
                     .join(" · ")}
             </p>
@@ -1311,11 +1350,12 @@ const PublishBatchesView = () => {
 };
 
 const PimSection = ({ section }: { section: string }) => {
+  const { t } = useTranslation();
   return (
     <React.Fragment>
       <div className="page-content">
         <div className="container-fluid">
-          <BreadCrumb title="Thông tin sản phẩm (PIM)" pageTitle="Sản phẩm & Kho" />
+          <BreadCrumb title={t("mer.pim.productInformationPim")} pageTitle={t("mer.pim.productsInventory")} />
           {section === "attribute-sets" && <AttributeSetsView />}
           {section === "profiles" && <ProfilesView />}
           {section === "channel-sku-mappings" && <ChannelSkuMappingsView />}

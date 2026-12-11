@@ -21,6 +21,7 @@ import {
 import ReactApexChart from "react-apexcharts";
 import { useTranslation } from "react-i18next";
 import BreadCrumb from "@/components/Common/BreadCrumb";
+import { matchesSearch, normalizeSearchText } from "@/lib/mer/text";
 import FinanceDashboard from "./FinanceDashboard";
 import {
   CrudDataTable,
@@ -109,11 +110,11 @@ const UUID_RE =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 function useLang() {
-  const { i18n } = useTranslation();
+  const { t, i18n } = useTranslation();
   const en = i18n.language?.startsWith("en");
   return {
     en,
-    L: (vi: string, enText: string) => (en ? enText : vi),
+    t,
     locale: en ? "en-US" : "vi-VN",
   };
 }
@@ -132,7 +133,7 @@ function usePaged<T>(
   const [page, setPage] = useState(1);
   useEffect(() => setPage(1), [search]);
   const filtered = useMemo(() => {
-    const q = search.trim().toLowerCase();
+    const q = normalizeSearchText(search);
     return q ? rows.filter(r => match(r, q)) : rows;
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [rows, search]);
@@ -171,7 +172,7 @@ function loadParties(orgId: string): Promise<Party[]> {
 }
 
 function useParties(orgId: string) {
-  const { L } = useLang();
+  const { t } = useLang();
   const [parties, setParties] = useState<Party[]>([]);
   useEffect(() => {
     let cancelled = false;
@@ -188,8 +189,8 @@ function useParties(orgId: string) {
       if (found) return found.name;
       if (!id || UUID_RE.test(id))
         return fallbackKind === "supplier"
-          ? L("Nhà cung cấp", "Supplier")
-          : L("Khách hàng", "Customer");
+          ? t("mer.finance.supplier")
+          : t("mer.finance.customer");
       return id;
     },
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -198,26 +199,30 @@ function useParties(orgId: string) {
   return { parties, nameOf };
 }
 
-const DOC_STATUS: Record<string, [string, string, CrudBadgeColor]> = {
-  open: ["Đang mở", "Open", "warning"],
-  "partially-paid": ["Thanh toán một phần", "Partially paid", "info"],
-  paid: ["Đã thanh toán", "Paid", "success"],
-  void: ["Đã huỷ bỏ", "Void", "danger"],
+const DOC_STATUS: Record<string, [string, CrudBadgeColor]> = {
+  open: ["mer.finance.open", "warning"],
+  "partially-paid": ["mer.finance.partiallyPaid", "info"],
+  paid: ["mer.finance.paid", "success"],
+  void: ["mer.finance.void", "danger"],
 };
 
-const SOURCE_LABEL: Record<string, [string, string]> = {
-  manual: ["Nhập thủ công", "Manual entry"],
-  "goods-receipt": ["Nhập hàng mua", "Goods receipt"],
-  "b2b-invoice": ["Hoá đơn B2B", "B2B invoice"],
-  "logistics-cod-reconciliation": ["Đối soát COD", "COD reconciliation"],
-  "pos-order": ["Đơn bán tại quầy", "POS order"],
-  installment: ["Trả góp", "Installment"],
-  "agency-collection": ["Thu hộ đại lý", "Agency collection"],
+const SOURCE_LABEL: Record<string, string> = {
+  manual: "mer.finance.manualEntry",
+  "goods-receipt": "mer.finance.goodsReceipt",
+  "b2b-invoice": "mer.finance.b2bInvoice",
+  "logistics-cod-reconciliation": "mer.finance.codReconciliation",
+  "pos-order": "mer.finance.posOrder",
+  installment: "mer.finance.installment",
+  "agency-collection": "mer.finance.agencyCollection",
 };
 
-const sourceLabel = (doc: FinanceDocument, en: boolean) =>
-  SOURCE_LABEL[doc.sourceType]?.[en ? 1 : 0] ??
-  (en ? "Business document" : "Chứng từ nghiệp vụ");
+const sourceLabel = (
+  doc: FinanceDocument,
+  t: (key: string) => string
+) =>
+  SOURCE_LABEL[doc.sourceType]
+    ? t(SOURCE_LABEL[doc.sourceType])
+    : t("mer.finance.businessDocument");
 
 const docRef = (doc: FinanceDocument) =>
   doc.sourceId && !UUID_RE.test(doc.sourceId) ? doc.sourceId : null;
@@ -232,7 +237,7 @@ const DocumentsView = ({
   direction?: DocDirection;
 }) => {
   const orgId = useOrgId(finOrgId);
-  const { en, L, locale } = useLang();
+  const { en, t, locale } = useLang();
   const { parties, nameOf } = useParties(orgId);
   const [docs, setDocs] = useState<FinanceDocument[]>([]);
   const [loading, setLoading] = useState(true);
@@ -284,9 +289,7 @@ const DocumentsView = ({
   useEffect(() => void load(), [load]);
 
   const { filtered, pageRows, page, setPage } = usePaged(docs, search, (d, q) =>
-    `${nameOf(d.counterpartyId)} ${sourceLabel(d, en)} ${docRef(d) ?? ""} ${DOC_STATUS[d.status]?.[en ? 1 : 0] ?? ""}`
-      .toLowerCase()
-      .includes(q)
+    matchesSearch(`${nameOf(d.counterpartyId)} ${sourceLabel(d, t)} ${docRef(d) ?? ""} ${DOC_STATUS[d.status] ? t(DOC_STATUS[d.status][0]) : ""}`, q)
   );
 
   const openDetail = async (doc: FinanceDocument) => {
@@ -307,10 +310,7 @@ const DocumentsView = ({
     const amount = Number(payAmount) || 0;
     if (amount <= 0 || amount > outstandingOf(detail)) {
       setPayError(
-        L(
-          `Số tiền phải lớn hơn 0 và không vượt quá còn nợ ${fmtVnd(outstandingOf(detail))}.`,
-          `Amount must be positive and no more than the outstanding ${fmtVnd(outstandingOf(detail))}.`
-        )
+        t("mer.finance.amountMustBePositiveAndNoMoreThan", { v0: fmtVnd(outstandingOf(detail)) })
       );
       return;
     }
@@ -327,8 +327,8 @@ const DocumentsView = ({
       });
       notifySuccess(
         detail.direction === "receivable"
-          ? L("Đã ghi nhận thu tiền.", "Payment received.")
-          : L("Đã ghi nhận chi tiền.", "Payment made.")
+          ? t("mer.finance.paymentReceived")
+          : t("mer.finance.paymentMade")
       );
       await openDetail(detail);
       await load();
@@ -351,12 +351,12 @@ const DocumentsView = ({
       ? [
           {
             name: "direction",
-            label: L("Chiều công nợ", "Direction"),
+            label: t("mer.finance.direction"),
             type: "select" as const,
             col: 6,
             options: [
-              { value: "receivable", label: L("Phải thu", "Receivable") },
-              { value: "payable", label: L("Phải trả", "Payable") },
+              { value: "receivable", label: t("mer.finance.receivable") },
+              { value: "payable", label: t("mer.finance.payable") },
             ],
           },
         ]
@@ -365,8 +365,8 @@ const DocumentsView = ({
       name: "counterpartyId",
       label:
         createDirection === "receivable"
-          ? L("Khách hàng", "Customer")
-          : L("Nhà cung cấp", "Supplier"),
+          ? t("mer.finance.customer")
+          : t("mer.finance.supplier"),
       type: "select",
       required: true,
       col: 12,
@@ -375,25 +375,22 @@ const DocumentsView = ({
           value: "",
           label:
             partyOptions.length > 0
-              ? L("— Chọn đối tác —", "— Choose party —")
-              : L(
-                  "Chưa có đối tác — tạo khách hàng / nhà cung cấp trước",
-                  "No parties yet — create a customer / supplier first"
-                ),
+              ? t("mer.finance.chooseParty")
+              : t("mer.finance.noPartiesYetCreateACustomerSupplierFirst"),
         },
         ...partyOptions,
       ],
     },
     {
       name: "sourceId",
-      label: L("Số chứng từ gốc", "Source document number"),
+      label: t("mer.finance.sourceDocumentNumber"),
       required: true,
       col: 6,
-      placeholder: L("Ví dụ: HD-2026-001", "E.g. INV-2026-001"),
+      placeholder: t("mer.finance.eGINV2026001"),
     },
     {
       name: "subtotal",
-      label: L("Tiền trước thuế (₫)", "Subtotal (₫)"),
+      label: t("mer.finance.subtotal"),
       type: "number",
       required: true,
       min: 1,
@@ -401,42 +398,39 @@ const DocumentsView = ({
     },
     {
       name: "vatAmount",
-      label: L("Thuế VAT (₫)", "VAT (₫)"),
+      label: t("mer.finance.vat"),
       type: "number",
       min: 0,
       col: 6,
     },
     {
       name: "issueDate",
-      label: L("Ngày phát sinh", "Issue date"),
+      label: t("mer.finance.issueDate"),
       type: "date",
       col: 6,
     },
     {
       name: "dueDate",
-      label: L("Hạn thanh toán", "Due date"),
+      label: t("mer.finance.dueDate"),
       type: "date",
       required: true,
       col: 6,
       validate: (v, values) =>
         values.issueDate && v < String(values.issueDate)
-          ? L(
-              "Hạn thanh toán không trước ngày phát sinh.",
-              "Due date cannot precede issue date."
-            )
+          ? t("mer.finance.dueDateCannotPrecedeIssueDate")
           : null,
     },
   ];
 
   const title = !fixedDirection
-    ? L("Tất cả chứng từ công nợ", "All finance documents")
+    ? t("mer.finance.allFinanceDocuments")
     : fixedDirection === "receivable"
-      ? L("Phải thu khách hàng", "Receivables")
-      : L("Phải trả nhà cung cấp", "Payables");
+      ? t("mer.finance.receivables2")
+      : t("mer.finance.payables2");
 
   const overdueBadge = (d: FinanceDocument) =>
     outstandingOf(d) > 0 && d.dueDate < Date.now() ? (
-      <StatusBadge color="danger">{L("Quá hạn", "Overdue")}</StatusBadge>
+      <StatusBadge color="danger">{t("mer.finance.overdue")}</StatusBadge>
     ) : null;
 
   return (
@@ -453,20 +447,11 @@ const DocumentsView = ({
         onPageChange={setPage}
         searchValue={search}
         onSearchChange={setSearch}
-        searchPlaceholder={L(
-          "Tìm đối tác / chứng từ gốc…",
-          "Search party / source document…"
-        )}
+        searchPlaceholder={t("mer.finance.searchPartySourceDocument")}
         onAdd={() => setCreateOpen(true)}
-        addLabel={L("Tạo chứng từ", "Create document")}
-        emptyTitle={L(
-          "Chưa có chứng từ công nợ nào",
-          "No finance documents yet"
-        )}
-        emptyHint={L(
-          "Chứng từ tự động từ bán hàng, mua hàng sẽ hiện tại đây.",
-          "Documents from sales and purchasing appear here automatically."
-        )}
+        addLabel={t("mer.finance.createDocument")}
+        emptyTitle={t("mer.finance.noFinanceDocumentsYet")}
+        emptyHint={t("mer.finance.documentsFromSalesAndPurchasingAppearHereAutomatically")}
         onRowClick={d => void openDetail(d)}
         toolbar={
           <React.Fragment>
@@ -477,16 +462,13 @@ const DocumentsView = ({
                 style={{ width: 190 }}
                 value={formDirection}
                 onChange={e => setFormDirection(e.target.value as DocDirection)}
-                aria-label={L(
-                  "Chiều chứng từ tạo mới",
-                  "New document direction"
-                )}
+                aria-label={t("mer.finance.newDocumentDirection")}
               >
                 <option value="receivable">
-                  {L("Tạo phải thu", "Create receivable")}
+                  {t("mer.finance.createReceivable")}
                 </option>
                 <option value="payable">
-                  {L("Tạo phải trả", "Create payable")}
+                  {t("mer.finance.createPayable")}
                 </option>
               </Input>
             )}
@@ -496,12 +478,12 @@ const DocumentsView = ({
               style={{ width: 200 }}
               value={statusFilter}
               onChange={e => setStatusFilter(e.target.value)}
-              aria-label={L("Lọc theo trạng thái", "Filter by status")}
+              aria-label={t("mer.finance.filterByStatus")}
             >
-              <option value="">{L("Tất cả trạng thái", "All statuses")}</option>
+              <option value="">{t("mer.finance.allStatuses")}</option>
               {Object.entries(DOC_STATUS).map(([value, label]) => (
                 <option key={value} value={value}>
-                  {label[en ? 1 : 0]}
+                  {t(label)}
                 </option>
               ))}
             </Input>
@@ -510,7 +492,7 @@ const DocumentsView = ({
         columns={[
           {
             key: "party",
-            header: L("Đối tác", "Party"),
+            header: t("mer.finance.party"),
             render: d => (
               <React.Fragment>
                 <div className="fw-medium">
@@ -520,22 +502,22 @@ const DocumentsView = ({
                   )}
                 </div>
                 <div className="text-muted fs-12">
-                  {sourceLabel(d, en)}
+                  {sourceLabel(d, t)}
                   {docRef(d) ? ` · ${docRef(d)}` : ""}
                   {!fixedDirection &&
-                    ` · ${d.direction === "receivable" ? L("Phải thu", "Receivable") : L("Phải trả", "Payable")}`}
+                    ` · ${d.direction === "receivable" ? t("mer.finance.receivable") : t("mer.finance.payable")}`}
                 </div>
               </React.Fragment>
             ),
           },
           {
             key: "issue",
-            header: L("Phát sinh", "Issued"),
+            header: t("mer.finance.issued"),
             render: d => fmtDate(d.issueDate, locale),
           },
           {
             key: "due",
-            header: L("Đến hạn", "Due"),
+            header: t("mer.finance.due"),
             render: d => (
               <span className="d-inline-flex gap-1 align-items-center">
                 {fmtDate(d.dueDate, locale)} {overdueBadge(d)}
@@ -544,31 +526,31 @@ const DocumentsView = ({
           },
           {
             key: "total",
-            header: L("Tổng tiền", "Total"),
+            header: t("mer.finance.total"),
             className: "text-end",
             headerClassName: "text-end",
             render: d => fmtVnd(d.total),
           },
           {
             key: "paid",
-            header: L("Đã thanh toán", "Paid"),
+            header: t("mer.finance.paid"),
             className: "text-end",
             headerClassName: "text-end",
             render: d => fmtVnd(d.paidAmount),
           },
           {
             key: "outstanding",
-            header: L("Còn nợ", "Outstanding"),
+            header: t("mer.finance.outstanding"),
             className: "text-end fw-medium",
             headerClassName: "text-end",
             render: d => fmtVnd(outstandingOf(d)),
           },
           {
             key: "status",
-            header: L("Trạng thái", "Status"),
+            header: t("mer.finance.status"),
             render: d => (
-              <StatusBadge color={DOC_STATUS[d.status]?.[2] ?? "secondary"}>
-                {DOC_STATUS[d.status]?.[en ? 1 : 0] ?? d.status}
+              <StatusBadge color={DOC_STATUS[d.status]?.[1] ?? "secondary"}>
+                {DOC_STATUS[d.status] ? t(DOC_STATUS[d.status][0]) : d.status}
               </StatusBadge>
             ),
           },
@@ -579,15 +561,15 @@ const DocumentsView = ({
               <CrudRowActions
                 actions={[
                   {
-                    label: L("Xem chi tiết", "View detail"),
+                    label: t("mer.finance.viewDetail"),
                     icon: "ri-eye-fill",
                     onClick: () => void openDetail(d),
                   },
                   {
                     label:
                       d.direction === "receivable"
-                        ? L("Thu tiền", "Collect payment")
-                        : L("Chi tiền", "Make payment"),
+                        ? t("mer.finance.collectPayment")
+                        : t("mer.finance.makePayment"),
                     icon: "ri-hand-coin-fill",
                     hidden: outstandingOf(d) <= 0 || d.status === "void",
                     onClick: () => void openDetail(d),
@@ -601,7 +583,7 @@ const DocumentsView = ({
 
       <CrudFormModal
         isOpen={createOpen}
-        title={L("Tạo chứng từ công nợ thủ công", "Create finance document")}
+        title={t("mer.finance.createFinanceDocument")}
         fields={createFields}
         initialValues={{
           counterpartyId: "",
@@ -611,7 +593,7 @@ const DocumentsView = ({
           issueDate: new Date().toISOString().slice(0, 10),
           dueDate: "",
         }}
-        submitLabel={L("Tạo chứng từ", "Create document")}
+        submitLabel={t("mer.finance.createDocument")}
         size="lg"
         onClose={() => setCreateOpen(false)}
         onSubmit={async values => {
@@ -630,7 +612,7 @@ const DocumentsView = ({
           if (direction === "receivable") await createReceivable(orgId, body);
           else await createPayable(orgId, body);
           notifySuccess(
-            L("Đã tạo chứng từ công nợ.", "Finance document created.")
+            t("mer.finance.financeDocumentCreated")
           );
           await load();
         }}
@@ -644,20 +626,20 @@ const DocumentsView = ({
       >
         <ModalHeader toggle={() => setDetail(null)}>
           {detail &&
-            `${detail.direction === "receivable" ? L("Phải thu", "Receivable") : L("Phải trả", "Payable")} · ${nameOf(detail.counterpartyId, detail.direction === "receivable" ? "customer" : "supplier")}`}
+            `${detail.direction === "receivable" ? t("mer.finance.receivable") : t("mer.finance.payable")} · ${nameOf(detail.counterpartyId, detail.direction === "receivable" ? "customer" : "supplier")}`}
         </ModalHeader>
         <ModalBody>
           {detail && (
             <React.Fragment>
               <Row className="g-3 mb-3">
                 {[
-                  [L("Trước thuế", "Subtotal"), fmtVnd(detail.subtotal)],
-                  [L("Thuế VAT", "VAT"), fmtVnd(detail.vatAmount)],
-                  [L("Tổng tiền", "Total"), fmtVnd(detail.total)],
-                  [L("Đã thanh toán", "Paid"), fmtVnd(detail.paidAmount)],
-                  [L("Còn nợ", "Outstanding"), fmtVnd(outstandingOf(detail))],
+                  [t("mer.finance.subtotal2"), fmtVnd(detail.subtotal)],
+                  [t("mer.finance.vat2"), fmtVnd(detail.vatAmount)],
+                  [t("mer.finance.total"), fmtVnd(detail.total)],
+                  [t("mer.finance.paid"), fmtVnd(detail.paidAmount)],
+                  [t("mer.finance.outstanding"), fmtVnd(outstandingOf(detail))],
                   [
-                    L("Hạn thanh toán", "Due date"),
+                    t("mer.finance.dueDate"),
                     fmtDate(detail.dueDate, locale),
                   ],
                 ].map(([label, value]) => (
@@ -668,17 +650,17 @@ const DocumentsView = ({
                 ))}
               </Row>
               <p className="text-muted fs-13">
-                {sourceLabel(detail, en)}
+                {sourceLabel(detail, t)}
                 {docRef(detail) ? ` · ${docRef(detail)}` : ""} ·{" "}
-                {L("Phát sinh", "Issued")} {fmtDate(detail.issueDate, locale)}
+                {t("mer.finance.issued")} {fmtDate(detail.issueDate, locale)}
               </p>
               {outstandingOf(detail) > 0 && detail.status !== "void" && (
                 <React.Fragment>
                   <hr />
                   <h6>
                     {detail.direction === "receivable"
-                      ? L("Thu tiền", "Collect payment")
-                      : L("Chi tiền", "Make payment")}
+                      ? t("mer.finance.collectPayment")
+                      : t("mer.finance.makePayment")}
                   </h6>
                   {payError && (
                     <Alert color="danger" className="py-2">
@@ -687,7 +669,7 @@ const DocumentsView = ({
                   )}
                   <Row className="g-2 align-items-end">
                     <Col md={4}>
-                      <Label>{L("Số tiền (₫)", "Amount (₫)")}</Label>
+                      <Label>{t("mer.finance.amount")}</Label>
                       <Input
                         inputMode="numeric"
                         value={payAmount}
@@ -705,7 +687,7 @@ const DocumentsView = ({
                       )}
                     </Col>
                     <Col md={3}>
-                      <Label>{L("Hình thức", "Method")}</Label>
+                      <Label>{t("mer.finance.method")}</Label>
                       <Input
                         type="select"
                         value={payMethod}
@@ -716,14 +698,14 @@ const DocumentsView = ({
                         }
                       >
                         <option value="bank-transfer">
-                          {L("Chuyển khoản", "Bank transfer")}
+                          {t("mer.finance.bankTransfer")}
                         </option>
-                        <option value="cash">{L("Tiền mặt", "Cash")}</option>
+                        <option value="cash">{t("mer.finance.cash")}</option>
                       </Input>
                     </Col>
                     <Col md={3}>
                       <Label>
-                        {L("Mã tham chiếu sao kê", "Bank reference")}
+                        {t("mer.finance.bankReference")}
                       </Label>
                       <Input
                         value={payReference}
@@ -741,9 +723,9 @@ const DocumentsView = ({
                         {payBusy ? (
                           <Spinner size="sm" />
                         ) : detail.direction === "receivable" ? (
-                          L("Thu tiền", "Collect")
+                          t("mer.finance.collect")
                         ) : (
-                          L("Chi tiền", "Pay")
+                          t("mer.finance.pay")
                         )}
                       </Button>
                     </Col>
@@ -755,7 +737,7 @@ const DocumentsView = ({
         </ModalBody>
         <ModalFooter>
           <Button color="light" onClick={() => setDetail(null)}>
-            {L("Đóng", "Close")}
+            {t("mer.finance.close")}
           </Button>
         </ModalFooter>
       </Modal>
@@ -767,7 +749,7 @@ const DocumentsView = ({
 
 const PaymentsView = () => {
   const orgId = useOrgId(finOrgId);
-  const { en, L, locale } = useLang();
+  const { en, t, locale } = useLang();
   const { nameOf } = useParties(orgId);
   const [payments, setPayments] = useState<FinancePayment[]>([]);
   const [loading, setLoading] = useState(true);
@@ -802,9 +784,7 @@ const PaymentsView = () => {
     payments,
     search,
     (p, q) =>
-      `${nameOf(p.counterpartyId)} ${p.reference ?? ""}`
-        .toLowerCase()
-        .includes(q)
+      matchesSearch(`${nameOf(p.counterpartyId)} ${p.reference ?? ""}`, q)
   );
 
   const openDetail = async (payment: FinancePayment) => {
@@ -828,7 +808,7 @@ const PaymentsView = () => {
     <React.Fragment>
       <ErrorNotice error={error} />
       <CrudDataTable<FinancePayment>
-        title={L("Phiếu thu / chi & phân bổ", "Payments & allocations")}
+        title={t("mer.finance.paymentsAllocations")}
         rows={pageRows}
         rowKey={p => p.id}
         loading={loading}
@@ -838,15 +818,9 @@ const PaymentsView = () => {
         onPageChange={setPage}
         searchValue={search}
         onSearchChange={setSearch}
-        searchPlaceholder={L(
-          "Tìm đối tác / mã tham chiếu…",
-          "Search party / reference…"
-        )}
-        emptyTitle={L("Chưa có phiếu thu / chi nào", "No payments yet")}
-        emptyHint={L(
-          "Thu tiền từ chứng từ phải thu hoặc chi tiền cho chứng từ phải trả để tạo phiếu.",
-          "Collect a receivable or pay a payable to create a payment."
-        )}
+        searchPlaceholder={t("mer.finance.searchPartyReference")}
+        emptyTitle={t("mer.finance.noPaymentsYet")}
+        emptyHint={t("mer.finance.collectAReceivableOrPayAPayableTo")}
         onRowClick={p => void openDetail(p)}
         toolbar={
           <Input
@@ -855,31 +829,31 @@ const PaymentsView = () => {
             style={{ width: 170 }}
             value={directionFilter}
             onChange={e => setDirectionFilter(e.target.value)}
-            aria-label={L("Lọc theo chiều", "Filter by direction")}
+            aria-label={t("mer.finance.filterByDirection")}
           >
-            <option value="">{L("Thu và chi", "In and out")}</option>
-            <option value="in">{L("Thu vào", "Money in")}</option>
-            <option value="out">{L("Chi ra", "Money out")}</option>
+            <option value="">{t("mer.finance.inAndOut")}</option>
+            <option value="in">{t("mer.finance.moneyIn")}</option>
+            <option value="out">{t("mer.finance.moneyOut")}</option>
           </Input>
         }
         columns={[
           {
             key: "time",
-            header: L("Thời gian", "Time"),
+            header: t("mer.finance.time"),
             render: p => fmtTime(p.createdAt),
           },
           {
             key: "direction",
-            header: L("Chiều", "Direction"),
+            header: t("mer.finance.direction2"),
             render: p => (
               <StatusBadge color={p.direction === "in" ? "success" : "warning"}>
-                {p.direction === "in" ? L("Thu vào", "In") : L("Chi ra", "Out")}
+                {p.direction === "in" ? t("mer.finance.in") : t("mer.finance.out")}
               </StatusBadge>
             ),
           },
           {
             key: "party",
-            header: L("Đối tác", "Party"),
+            header: t("mer.finance.party"),
             render: p => (
               <span className="fw-medium">
                 {nameOf(
@@ -891,28 +865,28 @@ const PaymentsView = () => {
           },
           {
             key: "method",
-            header: L("Hình thức", "Method"),
+            header: t("mer.finance.method"),
             render: p =>
               p.method === "cash"
-                ? L("Tiền mặt", "Cash")
-                : L("Chuyển khoản", "Bank transfer"),
+                ? t("mer.finance.cash")
+                : t("mer.finance.bankTransfer"),
           },
           {
             key: "amount",
-            header: L("Số tiền", "Amount"),
+            header: t("mer.finance.amount2"),
             className: "text-end fw-medium",
             headerClassName: "text-end",
             render: p => fmtVnd(p.amount),
           },
           {
             key: "allocations",
-            header: L("Phân bổ", "Allocations"),
+            header: t("mer.finance.allocations"),
             render: p =>
-              `${fmtNum(p.allocations.length)} ${L("chứng từ", "document(s)")}`,
+              `${fmtNum(p.allocations.length)} ${t("mer.finance.documentS")}`,
           },
           {
             key: "reference",
-            header: L("Tham chiếu", "Reference"),
+            header: t("mer.finance.reference"),
             render: p => p.reference ?? "—",
           },
           {
@@ -922,7 +896,7 @@ const PaymentsView = () => {
               <CrudRowActions
                 actions={[
                   {
-                    label: L("Xem chi tiết", "View detail"),
+                    label: t("mer.finance.viewDetail"),
                     icon: "ri-eye-fill",
                     onClick: () => void openDetail(p),
                   },
@@ -940,7 +914,7 @@ const PaymentsView = () => {
       >
         <ModalHeader toggle={() => setDetail(null)}>
           {detail &&
-            `${detail.direction === "in" ? L("Phiếu thu", "Receipt") : L("Phiếu chi", "Payment")} · ${fmtVnd(detail.amount)}`}
+            `${detail.direction === "in" ? t("mer.finance.receipt") : t("mer.finance.payment")} · ${fmtVnd(detail.amount)}`}
         </ModalHeader>
         <ModalBody>
           {detail && (
@@ -952,23 +926,23 @@ const PaymentsView = () => {
                 )}{" "}
                 ·{" "}
                 {detail.method === "cash"
-                  ? L("Tiền mặt", "Cash")
-                  : L("Chuyển khoản", "Bank transfer")}{" "}
+                  ? t("mer.finance.cash")
+                  : t("mer.finance.bankTransfer")}{" "}
                 · {fmtTime(detail.createdAt)}
                 {detail.reference ? ` · ${detail.reference}` : ""}
               </p>
-              <h6>{L("Phân bổ vào chứng từ", "Allocated to documents")}</h6>
+              <h6>{t("mer.finance.allocatedToDocuments")}</h6>
               <div className="table-responsive">
                 <Table className="align-middle mb-0" hover>
                   <thead className="table-light text-muted">
                     <tr>
-                      <th>{L("Chứng từ", "Document")}</th>
-                      <th>{L("Hạn", "Due")}</th>
+                      <th>{t("mer.finance.document")}</th>
+                      <th>{t("mer.finance.due2")}</th>
                       <th className="text-end">
-                        {L("Số tiền phân bổ", "Allocated")}
+                        {t("mer.finance.allocated")}
                       </th>
                       <th className="text-end">
-                        {L("Còn nợ sau phân bổ", "Outstanding after")}
+                        {t("mer.finance.outstandingAfter")}
                       </th>
                     </tr>
                   </thead>
@@ -979,8 +953,8 @@ const PaymentsView = () => {
                         <tr key={i}>
                           <td>
                             {doc
-                              ? `${sourceLabel(doc, en)}${docRef(doc) ? ` · ${docRef(doc)}` : ""}`
-                              : L("Chứng từ công nợ", "Finance document")}
+                              ? `${sourceLabel(doc, t)}${docRef(doc) ? ` · ${docRef(doc)}` : ""}`
+                              : t("mer.finance.financeDocument")}
                           </td>
                           <td>{doc ? fmtDate(doc.dueDate, locale) : "—"}</td>
                           <td className="text-end">{fmtVnd(a.amount)}</td>
@@ -998,7 +972,7 @@ const PaymentsView = () => {
         </ModalBody>
         <ModalFooter>
           <Button color="light" onClick={() => setDetail(null)}>
-            {L("Đóng", "Close")}
+            {t("mer.finance.close")}
           </Button>
         </ModalFooter>
       </Modal>
@@ -1008,17 +982,17 @@ const PaymentsView = () => {
 
 // ── Aging report ────────────────────────────────────────────────────────────
 
-const BUCKET_LABEL: Record<string, [string, string]> = {
-  current: ["Chưa đến hạn", "Current"],
-  "1-30": ["Quá hạn 1–30 ngày", "1–30 days overdue"],
-  "31-60": ["Quá hạn 31–60 ngày", "31–60 days overdue"],
-  "61-90": ["Quá hạn 61–90 ngày", "61–90 days overdue"],
-  "90+": ["Quá hạn trên 90 ngày", "Over 90 days overdue"],
+const BUCKET_LABEL: Record<string, string> = {
+  current: "mer.finance.current",
+  "1-30": "mer.finance.130DaysOverdue",
+  "31-60": "mer.finance.3160DaysOverdue",
+  "61-90": "mer.finance.6190DaysOverdue",
+  "90+": "mer.finance.over90DaysOverdue",
 };
 
 const AgingView = () => {
   const orgId = useOrgId(finOrgId);
-  const { en, L, locale } = useLang();
+  const { en, t, locale } = useLang();
   const { nameOf } = useParties(orgId);
   const [asOf, setAsOf] = useState("");
   const [report, setReport] = useState<AgingReport | null>(null);
@@ -1047,9 +1021,7 @@ const AgingView = () => {
     [report]
   );
   const { filtered, pageRows, page, setPage } = usePaged(docs, search, (d, q) =>
-    `${nameOf(d.counterpartyId)} ${BUCKET_LABEL[d.bucket]?.[en ? 1 : 0] ?? ""}`
-      .toLowerCase()
-      .includes(q)
+    matchesSearch(`${nameOf(d.counterpartyId)} ${BUCKET_LABEL[d.bucket] ? t(BUCKET_LABEL[d.bucket]) : ""}`, q)
   );
 
   const chart = useMemo(
@@ -1060,13 +1032,13 @@ const AgingView = () => {
         dataLabels: { enabled: false },
         colors: ["#0ab39c", "#f06548"],
         xaxis: {
-          categories: AGING_BUCKETS.map(b => BUCKET_LABEL[b][en ? 1 : 0]),
+          categories: AGING_BUCKETS.map(b => t(BUCKET_LABEL[b])),
         },
         yaxis: {
           labels: {
             formatter: (v: number) =>
               Math.abs(v) >= 1_000_000
-                ? `${(v / 1_000_000).toLocaleString(locale)} tr`
+                ? `${(v / 1_000_000).toLocaleString(locale)} ${t("mer.finance.millionSuffix")}`
                 : v.toLocaleString(locale),
           },
         },
@@ -1076,11 +1048,11 @@ const AgingView = () => {
       },
       series: [
         {
-          name: L("Phải thu", "Receivables"),
+          name: t("mer.finance.receivables"),
           data: AGING_BUCKETS.map(b => report?.receivables[b] ?? 0),
         },
         {
-          name: L("Phải trả", "Payables"),
+          name: t("mer.finance.payables"),
           data: AGING_BUCKETS.map(b => report?.payables[b] ?? 0),
         },
       ],
@@ -1095,17 +1067,17 @@ const AgingView = () => {
       <Row className="g-3 mb-3">
         {[
           {
-            label: L("Phải thu còn nợ", "Receivables outstanding"),
+            label: t("mer.finance.receivablesOutstanding"),
             value: report?.receivables.total,
             icon: "ri-hand-coin-line",
           },
           {
-            label: L("Phải trả còn nợ", "Payables outstanding"),
+            label: t("mer.finance.payablesOutstanding"),
             value: report?.payables.total,
             icon: "ri-wallet-3-line",
           },
           {
-            label: L("Chứng từ còn nợ", "Open documents"),
+            label: t("mer.finance.openDocuments"),
             value: undefined,
             icon: "ri-file-list-3-line",
             text: fmtNum(docs.length),
@@ -1140,9 +1112,9 @@ const AgingView = () => {
         <CardBody>
           <div className="d-flex align-items-center gap-2 mb-3 flex-wrap">
             <h5 className="card-title mb-0 flex-grow-1">
-              {L("Báo cáo tuổi nợ", "Aging report")}
+              {t("mer.finance.agingReport")}
             </h5>
-            <Label className="mb-0">{L("Tại ngày", "As of")}</Label>
+            <Label className="mb-0">{t("mer.finance.asOf")}</Label>
             <Input
               type="date"
               bsSize="sm"
@@ -1158,10 +1130,7 @@ const AgingView = () => {
           ) : !report ||
             (report.receivables.total === 0 && report.payables.total === 0) ? (
             <div className="text-center py-4 text-muted">
-              {L(
-                "Không có công nợ mở tại ngày đã chọn.",
-                "No open balances at this date."
-              )}
+              {t("mer.finance.noOpenBalancesAtThisDate")}
             </div>
           ) : (
             <div dir="ltr">
@@ -1177,7 +1146,7 @@ const AgingView = () => {
         </CardBody>
       </Card>
       <CrudDataTable
-        title={L("Chi tiết chứng từ còn nợ", "Open document detail")}
+        title={t("mer.finance.openDocumentDetail")}
         rows={pageRows}
         rowKey={d => d.documentId}
         loading={loading}
@@ -1187,15 +1156,12 @@ const AgingView = () => {
         onPageChange={setPage}
         searchValue={search}
         onSearchChange={setSearch}
-        searchPlaceholder={L(
-          "Tìm đối tác / nhóm tuổi nợ…",
-          "Search party / aging bucket…"
-        )}
-        emptyTitle={L("Không còn chứng từ nợ", "No outstanding documents")}
+        searchPlaceholder={t("mer.finance.searchPartyAgingBucket")}
+        emptyTitle={t("mer.finance.noOutstandingDocuments")}
         columns={[
           {
             key: "party",
-            header: L("Đối tác", "Party"),
+            header: t("mer.finance.party"),
             render: d => (
               <span className="fw-medium">
                 {nameOf(
@@ -1207,36 +1173,36 @@ const AgingView = () => {
           },
           {
             key: "direction",
-            header: L("Loại", "Type"),
+            header: t("mer.finance.type"),
             render: d => (
               <StatusBadge
                 color={d.direction === "receivable" ? "success" : "warning"}
               >
                 {d.direction === "receivable"
-                  ? L("Phải thu", "Receivable")
-                  : L("Phải trả", "Payable")}
+                  ? t("mer.finance.receivable")
+                  : t("mer.finance.payable")}
               </StatusBadge>
             ),
           },
           {
             key: "due",
-            header: L("Hạn thanh toán", "Due date"),
+            header: t("mer.finance.dueDate"),
             render: d => fmtDate(d.dueDate, locale),
           },
           {
             key: "bucket",
-            header: L("Nhóm tuổi nợ", "Aging bucket"),
+            header: t("mer.finance.agingBucket"),
             render: d => (
               <StatusBadge
                 color={d.bucket === "current" ? "success" : "danger"}
               >
-                {BUCKET_LABEL[d.bucket]?.[en ? 1 : 0] ?? d.bucket}
+                {BUCKET_LABEL[d.bucket] ? t(BUCKET_LABEL[d.bucket]) : d.bucket}
               </StatusBadge>
             ),
           },
           {
             key: "outstanding",
-            header: L("Còn nợ", "Outstanding"),
+            header: t("mer.finance.outstanding"),
             className: "text-end fw-medium",
             headerClassName: "text-end",
             render: d => fmtVnd(d.outstanding),
@@ -1258,7 +1224,7 @@ interface StatementDraft {
 
 const BankReconciliationView = () => {
   const orgId = useOrgId(finOrgId);
-  const { L, locale } = useLang();
+  const { t, locale } = useLang();
   const { nameOf } = useParties(orgId);
   const [lines, setLines] = useState<BankStatementLine[]>([]);
   const [payments, setPayments] = useState<FinancePayment[]>([]);
@@ -1313,7 +1279,7 @@ const BankReconciliationView = () => {
     lines,
     search,
     (l, q) =>
-      `${l.reference ?? ""} ${l.description ?? ""}`.toLowerCase().includes(q)
+      matchesSearch(`${l.reference ?? ""} ${l.description ?? ""}`, q)
   );
   const unmatched = lines.filter(l => l.status === "unmatched").length;
 
@@ -1346,7 +1312,7 @@ const BankReconciliationView = () => {
             description: d.description || undefined,
           }))
         ),
-      L("Đã nhập dòng sao kê.", "Statement lines imported.")
+      t("mer.finance.statementLinesImported")
     );
     setImportOpen(false);
     setDrafts([
@@ -1360,13 +1326,13 @@ const BankReconciliationView = () => {
   };
 
   const paymentLabel = (p: FinancePayment) =>
-    `${p.direction === "in" ? L("Thu", "In") : L("Chi", "Out")} ${fmtVnd(p.amount)} · ${nameOf(p.counterpartyId)} · ${fmtDate(p.createdAt, locale)}${p.reference ? ` · ${p.reference}` : ""}`;
+    `${p.direction === "in" ? t("mer.finance.in2") : t("mer.finance.out2")} ${fmtVnd(p.amount)} · ${nameOf(p.counterpartyId)} · ${fmtDate(p.createdAt, locale)}${p.reference ? ` · ${p.reference}` : ""}`;
 
   return (
     <React.Fragment>
       <ErrorNotice error={error} />
       <CrudDataTable<BankStatementLine>
-        title={`${L("Đối soát sao kê ngân hàng", "Bank reconciliation")}${unmatched ? ` · ${fmtNum(unmatched)} ${L("dòng chưa khớp", "unmatched")}` : ""}`}
+        title={`${t("mer.finance.bankReconciliation")}${unmatched ? ` · ${fmtNum(unmatched)} ${t("mer.finance.unmatched")}` : ""}`}
         rows={pageRows}
         rowKey={l => l.id}
         loading={loading}
@@ -1376,13 +1342,10 @@ const BankReconciliationView = () => {
         onPageChange={setPage}
         searchValue={search}
         onSearchChange={setSearch}
-        searchPlaceholder={L(
-          "Tìm tham chiếu / diễn giải…",
-          "Search reference / description…"
-        )}
+        searchPlaceholder={t("mer.finance.searchReferenceDescription")}
         onAdd={() => setImportOpen(true)}
-        addLabel={L("Nhập sao kê", "Import statement")}
-        emptyTitle={L("Chưa có dòng sao kê nào", "No statement lines yet")}
+        addLabel={t("mer.finance.importStatement")}
+        emptyTitle={t("mer.finance.noStatementLinesYet")}
         toolbar={
           <React.Fragment>
             <Input
@@ -1391,11 +1354,11 @@ const BankReconciliationView = () => {
               style={{ width: 170 }}
               value={statusFilter}
               onChange={e => setStatusFilter(e.target.value)}
-              aria-label={L("Lọc theo trạng thái", "Filter by status")}
+              aria-label={t("mer.finance.filterByStatus")}
             >
-              <option value="">{L("Tất cả", "All")}</option>
-              <option value="unmatched">{L("Chưa khớp", "Unmatched")}</option>
-              <option value="matched">{L("Đã khớp", "Matched")}</option>
+              <option value="">{t("mer.finance.all")}</option>
+              <option value="unmatched">{t("mer.finance.unmatched2")}</option>
+              <option value="matched">{t("mer.finance.matched")}</option>
             </Input>
             <Button
               color="light"
@@ -1404,24 +1367,24 @@ const BankReconciliationView = () => {
               onClick={() =>
                 void act(
                   () => autoMatchStatement(orgId),
-                  L("Đã chạy khớp tự động.", "Auto-match completed.")
+                  t("mer.finance.autoMatchCompleted")
                 )
               }
             >
               <i className="ri-magic-line align-bottom me-1"></i>
-              {L("Khớp tự động", "Auto-match")}
+              {t("mer.finance.autoMatch")}
             </Button>
           </React.Fragment>
         }
         columns={[
           {
             key: "date",
-            header: L("Ngày", "Date"),
+            header: t("mer.finance.date"),
             render: l => fmtDate(l.date, locale),
           },
           {
             key: "amount",
-            header: L("Số tiền", "Amount"),
+            header: t("mer.finance.amount2"),
             className: "text-end fw-medium",
             headerClassName: "text-end",
             render: l => (
@@ -1433,34 +1396,34 @@ const BankReconciliationView = () => {
           },
           {
             key: "reference",
-            header: L("Tham chiếu", "Reference"),
+            header: t("mer.finance.reference"),
             render: l => l.reference ?? "—",
           },
           {
             key: "description",
-            header: L("Diễn giải", "Description"),
+            header: t("mer.finance.description"),
             render: l => l.description ?? "—",
           },
           {
             key: "status",
-            header: L("Trạng thái", "Status"),
+            header: t("mer.finance.status"),
             render: l => (
               <StatusBadge
                 color={l.status === "matched" ? "success" : "warning"}
               >
                 {l.status === "matched"
-                  ? L("Đã khớp", "Matched")
-                  : L("Chưa khớp", "Unmatched")}
+                  ? t("mer.finance.matched")
+                  : t("mer.finance.unmatched2")}
               </StatusBadge>
             ),
           },
           {
             key: "match",
-            header: L("Khớp với phiếu thu / chi", "Match to payment"),
+            header: t("mer.finance.matchToPayment"),
             render: l =>
               l.status === "matched" ? (
                 <span className="text-muted fs-13">
-                  {L("Đã khớp phiếu thu / chi", "Matched to a payment")}
+                  {t("mer.finance.matchedToAPayment")}
                 </span>
               ) : (
                 <div className="d-flex gap-1">
@@ -1477,7 +1440,7 @@ const BankReconciliationView = () => {
                     }
                   >
                     <option value="">
-                      {L("— Chọn phiếu —", "— Choose payment —")}
+                      {t("mer.finance.choosePayment")}
                     </option>
                     {payments
                       .filter(p => Math.abs(p.amount) === Math.abs(l.amount))
@@ -1495,11 +1458,11 @@ const BankReconciliationView = () => {
                       void act(
                         () =>
                           matchStatementLine(orgId, l.id, matchChoice[l.id]),
-                        L("Đã khớp dòng sao kê.", "Statement line matched.")
+                        t("mer.finance.statementLineMatched")
                       )
                     }
                   >
-                    {L("Khớp", "Match")}
+                    {t("mer.finance.match")}
                   </Button>
                 </div>
               ),
@@ -1513,23 +1476,20 @@ const BankReconciliationView = () => {
         size="xl"
       >
         <ModalHeader toggle={() => setImportOpen(false)}>
-          {L("Nhập dòng sao kê ngân hàng", "Import bank statement lines")}
+          {t("mer.finance.importBankStatementLines")}
         </ModalHeader>
         <ModalBody>
           <p className="text-muted">
-            {L(
-              "Số tiền dương là tiền vào, số tiền âm là tiền ra (gõ dấu trừ ở đầu).",
-              "Positive amounts are money in; negative amounts are money out."
-            )}
+            {t("mer.finance.positiveAmountsAreMoneyInNegativeAmountsAre")}
           </p>
           <div className="table-responsive">
             <Table className="align-middle mb-2">
               <thead className="table-light text-muted">
                 <tr>
-                  <th>{L("Ngày", "Date")}</th>
-                  <th>{L("Số tiền (₫)", "Amount (₫)")}</th>
-                  <th>{L("Tham chiếu", "Reference")}</th>
-                  <th>{L("Diễn giải", "Description")}</th>
+                  <th>{t("mer.finance.date")}</th>
+                  <th>{t("mer.finance.amount")}</th>
+                  <th>{t("mer.finance.reference")}</th>
+                  <th>{t("mer.finance.description")}</th>
                   <th></th>
                 </tr>
               </thead>
@@ -1608,7 +1568,7 @@ const BankReconciliationView = () => {
                         onClick={() =>
                           setDrafts(drafts.filter((_, i) => i !== idx))
                         }
-                        aria-label={L("Xoá dòng", "Remove line")}
+                        aria-label={t("mer.finance.removeLine")}
                       >
                         <i className="ri-delete-bin-line"></i>
                       </Button>
@@ -1634,7 +1594,7 @@ const BankReconciliationView = () => {
             }
           >
             <i className="ri-add-line align-bottom me-1"></i>
-            {L("Thêm dòng", "Add line")}
+            {t("mer.finance.addLine")}
           </Button>
         </ModalBody>
         <ModalFooter>
@@ -1643,14 +1603,14 @@ const BankReconciliationView = () => {
             onClick={() => setImportOpen(false)}
             disabled={busy}
           >
-            {L("Hủy", "Cancel")}
+            {t("mer.finance.cancel")}
           </Button>
           <Button
             color="primary"
             disabled={busy || !drafts.every(draftValid)}
             onClick={() => void importLines()}
           >
-            {busy ? <Spinner size="sm" /> : L("Nhập sao kê", "Import")}
+            {busy ? <Spinner size="sm" /> : t("mer.finance.import")}
           </Button>
         </ModalFooter>
       </Modal>
@@ -1660,27 +1620,27 @@ const BankReconciliationView = () => {
 
 // ── Installments ────────────────────────────────────────────────────────────
 
-const INSTALLMENT_STATUS: Record<string, [string, string, CrudBadgeColor]> = {
-  "pending-approval": ["Chờ duyệt", "Pending approval", "warning"],
-  active: ["Đang trả góp", "Active", "info"],
-  completed: ["Đã hoàn tất", "Completed", "success"],
-  defaulted: ["Quá hạn nghiêm trọng", "Defaulted", "danger"],
-  cancelled: ["Đã huỷ", "Cancelled", "secondary"],
+const INSTALLMENT_STATUS: Record<string, [string, CrudBadgeColor]> = {
+  "pending-approval": ["mer.finance.pendingApproval", "warning"],
+  active: ["mer.finance.active3", "info"],
+  completed: ["mer.finance.completed", "success"],
+  defaulted: ["mer.finance.defaulted", "danger"],
+  cancelled: ["mer.finance.cancelled", "secondary"],
 };
-const PERIOD_STATUS: Record<string, [string, string, CrudBadgeColor]> = {
-  scheduled: ["Đã lên lịch", "Scheduled", "secondary"],
-  "receivable-generated": ["Đã tạo phải thu", "Receivable created", "info"],
-  paid: ["Đã thanh toán", "Paid", "success"],
+const PERIOD_STATUS: Record<string, [string, CrudBadgeColor]> = {
+  scheduled: ["mer.finance.scheduled", "secondary"],
+  "receivable-generated": ["mer.finance.receivableCreated", "info"],
+  paid: ["mer.finance.paid", "success"],
 };
-const INSTALLMENT_SOURCE: Record<string, [string, string]> = {
-  "finance-company": ["Công ty tài chính", "Finance company"],
-  "credit-card": ["Thẻ tín dụng", "Credit card"],
-  bnpl: ["Mua trước trả sau", "Buy now, pay later"],
+const INSTALLMENT_SOURCE: Record<string, string> = {
+  "finance-company": "mer.finance.financeCompany",
+  "credit-card": "mer.finance.creditCard",
+  bnpl: "mer.finance.buyNowPayLater",
 };
 
 const InstallmentsView = () => {
   const orgId = useOrgId(finOrgId);
-  const { en, L, locale } = useLang();
+  const { en, t, locale } = useLang();
   const { parties, nameOf } = useParties(orgId);
   const [contracts, setContracts] = useState<InstallmentContract[]>([]);
   const [loading, setLoading] = useState(true);
@@ -1722,9 +1682,7 @@ const InstallmentsView = () => {
     contracts,
     search,
     (c, q) =>
-      `${c.orderReference} ${c.provider} ${nameOf(c.customerId)}`
-        .toLowerCase()
-        .includes(q)
+      matchesSearch(`${c.orderReference} ${c.provider} ${nameOf(c.customerId)}`, q)
   );
 
   const openDetail = async (contract: InstallmentContract) => {
@@ -1763,10 +1721,10 @@ const InstallmentsView = () => {
     await act(
       fn,
       action === "approve"
-        ? L("Đã duyệt hồ sơ trả góp.", "Installment approved.")
+        ? t("mer.finance.installmentApproved")
         : action === "reject"
-          ? L("Đã từ chối hồ sơ trả góp.", "Installment rejected.")
-          : L("Đã huỷ hồ sơ trả góp.", "Installment cancelled.")
+          ? t("mer.finance.installmentRejected")
+          : t("mer.finance.installmentCancelled")
     );
   };
 
@@ -1777,40 +1735,40 @@ const InstallmentsView = () => {
   const createFields: CrudField[] = [
     {
       name: "source",
-      label: L("Nguồn trả góp", "Installment source"),
+      label: t("mer.finance.installmentSource"),
       type: "select",
       col: 6,
       options: Object.entries(INSTALLMENT_SOURCE).map(([value, label]) => ({
         value,
-        label: label[en ? 1 : 0],
+        label: t(label),
       })),
     },
     {
       name: "provider",
-      label: L("Đối tác tài chính", "Finance provider"),
+      label: t("mer.finance.financeProvider"),
       required: true,
       col: 6,
     },
     {
       name: "orderReference",
-      label: L("Mã đơn hàng", "Order reference"),
+      label: t("mer.finance.orderReference"),
       required: true,
       col: 6,
     },
     {
       name: "customerId",
-      label: L("Khách hàng", "Customer"),
+      label: t("mer.finance.customer"),
       type: "select",
       required: true,
       col: 6,
       options: [
-        { value: "", label: L("— Chọn khách hàng —", "— Choose customer —") },
+        { value: "", label: t("mer.finance.chooseCustomer") },
         ...customerOptions,
       ],
     },
     {
       name: "goodsAmount",
-      label: L("Giá trị hàng (₫)", "Goods amount (₫)"),
+      label: t("mer.finance.goodsAmount"),
       type: "number",
       required: true,
       min: 1,
@@ -1818,21 +1776,18 @@ const InstallmentsView = () => {
     },
     {
       name: "downPayment",
-      label: L("Trả trước (₫)", "Down payment (₫)"),
+      label: t("mer.finance.downPayment"),
       type: "number",
       min: 0,
       col: 4,
       validate: (v, values) =>
         Number(v || 0) >= Number(values.goodsAmount || 0) && values.goodsAmount
-          ? L(
-              "Trả trước phải nhỏ hơn giá trị hàng.",
-              "Down payment must be less than goods amount."
-            )
+          ? t("mer.finance.downPaymentMustBeLessThanGoodsAmount")
           : null,
     },
     {
       name: "flatFeePercent",
-      label: L("Phí phẳng (% số tiền tài trợ)", "Flat fee (% financed)"),
+      label: t("mer.finance.flatFeeFinanced"),
       type: "number",
       min: 0,
       max: 100,
@@ -1841,7 +1796,7 @@ const InstallmentsView = () => {
     },
     {
       name: "termMonths",
-      label: L("Số kỳ (tháng)", "Term (months)"),
+      label: t("mer.finance.termMonths"),
       type: "number",
       required: true,
       min: 1,
@@ -1850,7 +1805,7 @@ const InstallmentsView = () => {
     },
     {
       name: "firstDueDate",
-      label: L("Hạn kỳ đầu", "First due date"),
+      label: t("mer.finance.firstDueDate"),
       type: "date",
       col: 6,
     },
@@ -1860,10 +1815,7 @@ const InstallmentsView = () => {
     <React.Fragment>
       <ErrorNotice error={error} />
       <CrudDataTable<InstallmentContract>
-        title={L(
-          "Trả góp qua đối tác tài chính",
-          "Installments via finance partners"
-        )}
+        title={t("mer.finance.installmentsViaFinancePartners")}
         rows={pageRows}
         rowKey={c => c.id}
         loading={loading}
@@ -1873,16 +1825,10 @@ const InstallmentsView = () => {
         onPageChange={setPage}
         searchValue={search}
         onSearchChange={setSearch}
-        searchPlaceholder={L(
-          "Tìm đơn hàng / khách hàng / đối tác…",
-          "Search order / customer / provider…"
-        )}
+        searchPlaceholder={t("mer.finance.searchOrderCustomerProvider")}
         onAdd={() => setCreateOpen(true)}
-        addLabel={L("Tạo hồ sơ trả góp", "New installment")}
-        emptyTitle={L(
-          "Chưa có hồ sơ trả góp nào",
-          "No installment contracts yet"
-        )}
+        addLabel={t("mer.finance.newInstallment")}
+        emptyTitle={t("mer.finance.noInstallmentContractsYet")}
         onRowClick={c => void openDetail(c)}
         toolbar={
           <React.Fragment>
@@ -1892,12 +1838,12 @@ const InstallmentsView = () => {
               style={{ width: 190 }}
               value={statusFilter}
               onChange={e => setStatusFilter(e.target.value)}
-              aria-label={L("Lọc theo trạng thái", "Filter by status")}
+              aria-label={t("mer.finance.filterByStatus")}
             >
-              <option value="">{L("Tất cả trạng thái", "All statuses")}</option>
+              <option value="">{t("mer.finance.allStatuses")}</option>
               {Object.entries(INSTALLMENT_STATUS).map(([value, label]) => (
                 <option key={value} value={value}>
-                  {label[en ? 1 : 0]}
+                  {t(label)}
                 </option>
               ))}
             </Input>
@@ -1908,14 +1854,11 @@ const InstallmentsView = () => {
               onClick={() =>
                 void act(
                   () => generateDueInstallments(orgId),
-                  L(
-                    "Đã tạo phải thu cho các kỳ đến hạn.",
-                    "Due installments generated."
-                  )
+                  t("mer.finance.dueInstallmentsGenerated")
                 )
               }
             >
-              {L("Tạo phải thu kỳ đến hạn", "Generate due receivables")}
+              {t("mer.finance.generateDueReceivables")}
             </Button>
             <Button
               color="light"
@@ -1924,26 +1867,23 @@ const InstallmentsView = () => {
               onClick={() =>
                 void act(
                   () => syncInstallmentStatuses(orgId),
-                  L(
-                    "Đã đồng bộ trạng thái trả góp.",
-                    "Installment statuses synced."
-                  )
+                  t("mer.finance.installmentStatusesSynced")
                 )
               }
             >
-              {L("Đồng bộ trạng thái", "Sync statuses")}
+              {t("mer.finance.syncStatuses")}
             </Button>
           </React.Fragment>
         }
         columns={[
           {
             key: "order",
-            header: L("Đơn hàng", "Order"),
+            header: t("mer.finance.order"),
             render: c => (
               <React.Fragment>
                 <div className="fw-medium">{c.orderReference}</div>
                 <div className="text-muted fs-12">
-                  {INSTALLMENT_SOURCE[c.source]?.[en ? 1 : 0] ?? c.source} ·{" "}
+                  {INSTALLMENT_SOURCE[c.source] ? t(INSTALLMENT_SOURCE[c.source]) : c.source} ·{" "}
                   {c.provider}
                 </div>
               </React.Fragment>
@@ -1951,36 +1891,36 @@ const InstallmentsView = () => {
           },
           {
             key: "customer",
-            header: L("Khách hàng", "Customer"),
+            header: t("mer.finance.customer"),
             render: c => nameOf(c.customerId),
           },
           {
             key: "financed",
-            header: L("Số tiền tài trợ", "Financed"),
+            header: t("mer.finance.financed"),
             className: "text-end",
             headerClassName: "text-end",
             render: c => fmtVnd(c.financedAmount),
           },
           {
             key: "total",
-            header: L("Tổng phải trả", "Total payable"),
+            header: t("mer.finance.totalPayable"),
             className: "text-end fw-medium",
             headerClassName: "text-end",
             render: c => fmtVnd(c.totalPayable),
           },
           {
             key: "term",
-            header: L("Kỳ hạn", "Term"),
-            render: c => `${fmtNum(c.termMonths)} ${L("tháng", "months")}`,
+            header: t("mer.finance.term"),
+            render: c => `${fmtNum(c.termMonths)} ${t("mer.finance.months")}`,
           },
           {
             key: "status",
-            header: L("Trạng thái", "Status"),
+            header: t("mer.finance.status"),
             render: c => (
               <StatusBadge
-                color={INSTALLMENT_STATUS[c.status]?.[2] ?? "secondary"}
+                color={INSTALLMENT_STATUS[c.status]?.[1] ?? "secondary"}
               >
-                {INSTALLMENT_STATUS[c.status]?.[en ? 1 : 0] ?? c.status}
+                {INSTALLMENT_STATUS[c.status] ? t(INSTALLMENT_STATUS[c.status][0]) : c.status}
               </StatusBadge>
             ),
           },
@@ -1991,12 +1931,12 @@ const InstallmentsView = () => {
               <CrudRowActions
                 actions={[
                   {
-                    label: L("Xem lịch trả", "View schedule"),
+                    label: t("mer.finance.viewSchedule"),
                     icon: "ri-calendar-line",
                     onClick: () => void openDetail(c),
                   },
                   {
-                    label: L("Duyệt hồ sơ", "Approve"),
+                    label: t("mer.finance.approve"),
                     icon: "ri-check-line",
                     color: "success",
                     hidden: c.status !== "pending-approval",
@@ -2004,7 +1944,7 @@ const InstallmentsView = () => {
                       setConfirm({ action: "approve", contract: c }),
                   },
                   {
-                    label: L("Từ chối", "Reject"),
+                    label: t("mer.finance.reject"),
                     icon: "ri-close-line",
                     color: "danger",
                     hidden: c.status !== "pending-approval",
@@ -2012,7 +1952,7 @@ const InstallmentsView = () => {
                       setConfirm({ action: "reject", contract: c }),
                   },
                   {
-                    label: L("Huỷ hồ sơ", "Cancel contract"),
+                    label: t("mer.finance.cancelContract"),
                     icon: "ri-forbid-line",
                     color: "danger",
                     hidden: !["pending-approval", "active"].includes(c.status),
@@ -2027,7 +1967,7 @@ const InstallmentsView = () => {
       />
       <CrudFormModal
         isOpen={createOpen}
-        title={L("Tạo hồ sơ trả góp", "Create installment contract")}
+        title={t("mer.finance.createInstallmentContract")}
         fields={createFields}
         initialValues={{
           source: "finance-company",
@@ -2040,7 +1980,7 @@ const InstallmentsView = () => {
           termMonths: "12",
           firstDueDate: "",
         }}
-        submitLabel={L("Tạo hồ sơ", "Create contract")}
+        submitLabel={t("mer.finance.createContract")}
         size="lg"
         onClose={() => setCreateOpen(false)}
         onSubmit={async values => {
@@ -2058,7 +1998,7 @@ const InstallmentsView = () => {
               : undefined,
           });
           notifySuccess(
-            L("Đã tạo hồ sơ trả góp.", "Installment contract created.")
+            t("mer.finance.installmentContractCreated")
           );
           await load();
         }}
@@ -2071,7 +2011,7 @@ const InstallmentsView = () => {
       >
         <ModalHeader toggle={() => setDetail(null)}>
           {detail &&
-            `${L("Lịch trả góp", "Installment schedule")} · ${detail.contract.orderReference}`}
+            `${t("mer.finance.installmentSchedule")} · ${detail.contract.orderReference}`}
         </ModalHeader>
         <ModalBody>
           {detail && (
@@ -2079,24 +2019,24 @@ const InstallmentsView = () => {
               <Row className="g-3 mb-3">
                 {[
                   [
-                    L("Khách hàng", "Customer"),
+                    t("mer.finance.customer"),
                     nameOf(detail.contract.customerId),
                   ],
-                  [L("Đối tác", "Provider"), detail.contract.provider],
+                  [t("mer.finance.provider"), detail.contract.provider],
                   [
-                    L("Giá trị hàng", "Goods amount"),
+                    t("mer.finance.goodsAmount2"),
                     fmtVnd(detail.contract.goodsAmount),
                   ],
                   [
-                    L("Trả trước", "Down payment"),
+                    t("mer.finance.downPayment2"),
                     fmtVnd(detail.contract.downPayment),
                   ],
                   [
-                    L("Phí tài trợ", "Finance fee"),
+                    t("mer.finance.financeFee"),
                     fmtVnd(detail.contract.feeAmount),
                   ],
                   [
-                    L("Tổng phải trả", "Total payable"),
+                    t("mer.finance.totalPayable"),
                     fmtVnd(detail.contract.totalPayable),
                   ],
                 ].map(([label, value]) => (
@@ -2110,10 +2050,10 @@ const InstallmentsView = () => {
                 <Table className="align-middle mb-0" hover>
                   <thead className="table-light text-muted">
                     <tr>
-                      <th>{L("Kỳ", "Period")}</th>
-                      <th>{L("Hạn trả", "Due date")}</th>
-                      <th className="text-end">{L("Số tiền", "Amount")}</th>
-                      <th>{L("Trạng thái", "Status")}</th>
+                      <th>{t("mer.finance.period")}</th>
+                      <th>{t("mer.finance.dueDate2")}</th>
+                      <th className="text-end">{t("mer.finance.amount2")}</th>
+                      <th>{t("mer.finance.status")}</th>
                     </tr>
                   </thead>
                   <tbody>
@@ -2124,9 +2064,9 @@ const InstallmentsView = () => {
                         <td className="text-end">{fmtVnd(p.amount)}</td>
                         <td>
                           <StatusBadge
-                            color={PERIOD_STATUS[p.status]?.[2] ?? "secondary"}
+                            color={PERIOD_STATUS[p.status]?.[1] ?? "secondary"}
                           >
-                            {PERIOD_STATUS[p.status]?.[en ? 1 : 0] ?? p.status}
+                            {PERIOD_STATUS[p.status] ? t(PERIOD_STATUS[p.status][0]) : p.status}
                           </StatusBadge>
                         </td>
                       </tr>
@@ -2139,7 +2079,7 @@ const InstallmentsView = () => {
         </ModalBody>
         <ModalFooter>
           <Button color="light" onClick={() => setDetail(null)}>
-            {L("Đóng", "Close")}
+            {t("mer.finance.close")}
           </Button>
         </ModalFooter>
       </Modal>
@@ -2147,10 +2087,10 @@ const InstallmentsView = () => {
         isOpen={confirm !== null}
         title={
           confirm?.action === "approve"
-            ? L("Duyệt hồ sơ trả góp", "Approve installment")
+            ? t("mer.finance.approveInstallment")
             : confirm?.action === "reject"
-              ? L("Từ chối hồ sơ trả góp", "Reject installment")
-              : L("Huỷ hồ sơ trả góp", "Cancel installment")
+              ? t("mer.finance.rejectInstallment")
+              : t("mer.finance.cancelInstallment")
         }
         message={
           confirm
@@ -2159,10 +2099,10 @@ const InstallmentsView = () => {
         }
         confirmLabel={
           confirm?.action === "approve"
-            ? L("Duyệt", "Approve")
+            ? t("mer.finance.approve2")
             : confirm?.action === "reject"
-              ? L("Từ chối", "Reject")
-              : L("Huỷ hồ sơ", "Cancel contract")
+              ? t("mer.finance.reject")
+              : t("mer.finance.cancelContract")
         }
         onClose={() => setConfirm(null)}
         onConfirm={decide}
@@ -2173,21 +2113,21 @@ const InstallmentsView = () => {
 
 // ── Debt reminders ──────────────────────────────────────────────────────────
 
-const TIER_LABEL: Record<string, [string, string]> = {
-  "before-due": ["Trước hạn", "Before due"],
-  due: ["Đến hạn", "Due"],
-  overdue: ["Quá hạn", "Overdue"],
+const TIER_LABEL: Record<string, string> = {
+  "before-due": "mer.finance.beforeDue",
+  due: "mer.finance.due",
+  overdue: "mer.finance.overdue",
 };
-const CHANNEL_LABEL: Record<string, [string, string]> = {
-  email: ["Email", "Email"],
-  sms: ["SMS", "SMS"],
-  zalo: ["Zalo", "Zalo"],
-  internal: ["Nội bộ", "Internal task"],
+const CHANNEL_LABEL: Record<string, string> = {
+  email: "mer.finance.email",
+  sms: "mer.finance.sms",
+  zalo: "mer.finance.zalo",
+  internal: "mer.finance.internalTask",
 };
 
 const DebtRemindersView = () => {
   const orgId = useOrgId(finOrgId);
-  const { en, L } = useLang();
+  const { en, t } = useLang();
   const { nameOf } = useParties(orgId);
   const [sessionRules, setSessionRules] = useState<DebtReminderRule[]>([]);
   const [log, setLog] = useState<DebtReminderLog[]>([]);
@@ -2214,14 +2154,10 @@ const DebtRemindersView = () => {
   useEffect(() => void loadLog(), [loadLog]);
 
   const logPaged = usePaged(log, search, (e, q) =>
-    `${nameOf(e.counterpartyId)} ${TIER_LABEL[e.tier]?.[en ? 1 : 0] ?? ""} ${e.renderedMessage}`
-      .toLowerCase()
-      .includes(q)
+    matchesSearch(`${nameOf(e.counterpartyId)} ${TIER_LABEL[e.tier] ? t(TIER_LABEL[e.tier]) : ""} ${e.renderedMessage}`, q)
   );
   const rulePaged = usePaged(sessionRules, ruleSearch, (r, q) =>
-    `${TIER_LABEL[r.tier]?.[en ? 1 : 0] ?? ""} ${CHANNEL_LABEL[r.channel]?.[en ? 1 : 0] ?? ""} ${r.template}`
-      .toLowerCase()
-      .includes(q)
+    matchesSearch(`${TIER_LABEL[r.tier] ? t(TIER_LABEL[r.tier]) : ""} ${CHANNEL_LABEL[r.channel] ? t(CHANNEL_LABEL[r.channel]) : ""} ${r.template}`, q)
   );
 
   const run = async () => {
@@ -2232,7 +2168,7 @@ const DebtRemindersView = () => {
         asOf: runAsOf ? Date.parse(runAsOf) : undefined,
       });
       notifySuccess(
-        L("Đã chạy nhắc nợ theo bậc đã cấu hình.", "Debt reminders run.")
+        t("mer.finance.debtRemindersRun")
       );
       await loadLog();
     } catch (e) {
@@ -2245,59 +2181,53 @@ const DebtRemindersView = () => {
   const ruleFields: CrudField[] = [
     {
       name: "direction",
-      label: L("Chiều công nợ", "Direction"),
+      label: t("mer.finance.direction"),
       type: "select",
       col: 6,
       options: [
-        { value: "receivable", label: L("Phải thu", "Receivable") },
-        { value: "payable", label: L("Phải trả", "Payable") },
+        { value: "receivable", label: t("mer.finance.receivable") },
+        { value: "payable", label: t("mer.finance.payable") },
       ],
     },
     {
       name: "tier",
-      label: L("Bậc nhắc", "Reminder tier"),
+      label: t("mer.finance.reminderTier"),
       type: "select",
       col: 6,
       options: Object.entries(TIER_LABEL).map(([value, label]) => ({
         value,
-        label: label[en ? 1 : 0],
+        label: t(label),
       })),
     },
     {
       name: "offsetDays",
-      label: L("Lệch ngày so với hạn", "Offset days from due date"),
+      label: t("mer.finance.offsetDaysFromDueDate"),
       type: "number",
       min: 0,
       max: 365,
       col: 6,
-      helpText: L(
-        "Bậc trước hạn: số ngày báo sớm; bậc quá hạn: số ngày sau hạn.",
-        "Before-due: days early; overdue: days after due date."
-      ),
+      helpText: t("mer.finance.beforeDueDaysEarlyOverdueDaysAfterDue"),
     },
     {
       name: "channel",
-      label: L("Kênh gửi", "Channel"),
+      label: t("mer.finance.channel"),
       type: "select",
       col: 6,
       options: Object.entries(CHANNEL_LABEL).map(([value, label]) => ({
         value,
-        label: label[en ? 1 : 0],
+        label: t(label),
       })),
     },
     {
       name: "template",
-      label: L("Mẫu nội dung", "Message template"),
+      label: t("mer.finance.messageTemplate"),
       type: "textarea",
       required: true,
-      placeholder: L(
-        "Kính gửi quý khách, khoản công nợ sắp đến hạn…",
-        "Dear customer, your balance is due soon…"
-      ),
+      placeholder: t("mer.finance.dearCustomerYourBalanceIsDueSoon"),
     },
     {
       name: "active",
-      label: L("Đang bật bậc nhắc này", "Reminder tier active"),
+      label: t("mer.finance.reminderTierActive"),
       type: "checkbox",
     },
   ];
@@ -2310,18 +2240,15 @@ const DebtRemindersView = () => {
           <Row className="align-items-end g-3">
             <Col md={6}>
               <h5 className="card-title mb-1">
-                {L("Chạy nhắc nợ", "Run debt reminders")}
+                {t("mer.finance.runDebtReminders")}
               </h5>
               <p className="text-muted mb-0">
-                {L(
-                  "Gửi nhắc theo các bậc đã cấu hình cho chứng từ đến mốc nhắc.",
-                  "Send reminders for documents reaching a configured tier."
-                )}
+                {t("mer.finance.sendRemindersForDocumentsReachingAConfiguredTier")}
               </p>
             </Col>
             <Col md={3}>
               <Label>
-                {L("Tại ngày (trống = hôm nay)", "As of (blank = today)")}
+                {t("mer.finance.asOfBlankToday")}
               </Label>
               <Input
                 type="date"
@@ -2339,7 +2266,7 @@ const DebtRemindersView = () => {
                 {busy ? (
                   <Spinner size="sm" />
                 ) : (
-                  L("Chạy nhắc nợ", "Run reminders")
+                  t("mer.finance.runReminders")
                 )}
               </Button>
             </Col>
@@ -2347,10 +2274,7 @@ const DebtRemindersView = () => {
         </CardBody>
       </Card>
       <CrudDataTable<DebtReminderRule>
-        title={L(
-          "Bậc nhắc nợ đã lưu trong phiên",
-          "Reminder tiers saved this session"
-        )}
+        title={t("mer.finance.reminderTiersSavedThisSession")}
         rows={rulePaged.pageRows}
         rowKey={r => r.id}
         total={rulePaged.filtered.length}
@@ -2359,62 +2283,56 @@ const DebtRemindersView = () => {
         onPageChange={rulePaged.setPage}
         searchValue={ruleSearch}
         onSearchChange={setRuleSearch}
-        searchPlaceholder={L(
-          "Tìm bậc / kênh / mẫu nội dung…",
-          "Search tier / channel / template…"
-        )}
+        searchPlaceholder={t("mer.finance.searchTierChannelTemplate")}
         onAdd={() => setFormOpen(true)}
-        addLabel={L("Thêm / cập nhật bậc nhắc", "Add / update tier")}
-        emptyTitle={L(
-          "Chưa lưu bậc nhắc nào trong phiên này",
-          "No reminder tiers saved this session"
-        )}
+        addLabel={t("mer.finance.addUpdateTier")}
+        emptyTitle={t("mer.finance.noReminderTiersSavedThisSession")}
         columns={[
           {
             key: "direction",
-            header: L("Chiều", "Direction"),
+            header: t("mer.finance.direction2"),
             render: r =>
               r.direction === "receivable"
-                ? L("Phải thu", "Receivable")
-                : L("Phải trả", "Payable"),
+                ? t("mer.finance.receivable")
+                : t("mer.finance.payable"),
           },
           {
             key: "tier",
-            header: L("Bậc nhắc", "Tier"),
+            header: t("mer.finance.tier"),
             render: r => (
               <span className="fw-medium">
-                {TIER_LABEL[r.tier]?.[en ? 1 : 0] ?? r.tier}
+                {TIER_LABEL[r.tier] ? t(TIER_LABEL[r.tier]) : r.tier}
               </span>
             ),
           },
           {
             key: "offset",
-            header: L("Lệch ngày", "Offset days"),
+            header: t("mer.finance.offsetDays"),
             render: r => fmtNum(r.offsetDays),
           },
           {
             key: "channel",
-            header: L("Kênh", "Channel"),
-            render: r => CHANNEL_LABEL[r.channel]?.[en ? 1 : 0] ?? r.channel,
+            header: t("mer.finance.channel2"),
+            render: r => CHANNEL_LABEL[r.channel] ? t(CHANNEL_LABEL[r.channel]) : r.channel,
           },
           {
             key: "template",
-            header: L("Mẫu nội dung", "Template"),
+            header: t("mer.finance.template"),
             render: r => <span className="fs-13">{r.template}</span>,
           },
           {
             key: "active",
-            header: L("Trạng thái", "Status"),
+            header: t("mer.finance.status"),
             render: r => (
               <StatusBadge color={r.active ? "success" : "secondary"}>
-                {r.active ? L("Đang bật", "Active") : L("Đang tắt", "Off")}
+                {r.active ? t("mer.finance.active") : t("mer.finance.off")}
               </StatusBadge>
             ),
           },
         ]}
       />
       <CrudDataTable<DebtReminderLog>
-        title={L("Nhật ký nhắc nợ", "Reminder log")}
+        title={t("mer.finance.reminderLog")}
         rows={logPaged.pageRows}
         rowKey={e => e.id}
         loading={loading}
@@ -2424,20 +2342,17 @@ const DebtRemindersView = () => {
         onPageChange={logPaged.setPage}
         searchValue={search}
         onSearchChange={setSearch}
-        searchPlaceholder={L(
-          "Tìm đối tác / nội dung đã gửi…",
-          "Search party / sent message…"
-        )}
-        emptyTitle={L("Chưa có lần nhắc nợ nào", "No reminders sent yet")}
+        searchPlaceholder={t("mer.finance.searchPartySentMessage")}
+        emptyTitle={t("mer.finance.noRemindersSentYet")}
         columns={[
           {
             key: "sent",
-            header: L("Thời gian gửi", "Sent at"),
+            header: t("mer.finance.sentAt"),
             render: e => fmtTime(e.sentAt),
           },
           {
             key: "party",
-            header: L("Đối tác", "Party"),
+            header: t("mer.finance.party"),
             render: e => (
               <span className="fw-medium">
                 {nameOf(
@@ -2449,34 +2364,34 @@ const DebtRemindersView = () => {
           },
           {
             key: "tier",
-            header: L("Bậc nhắc", "Tier"),
-            render: e => TIER_LABEL[e.tier]?.[en ? 1 : 0] ?? e.tier,
+            header: t("mer.finance.tier"),
+            render: e => TIER_LABEL[e.tier] ? t(TIER_LABEL[e.tier]) : e.tier,
           },
           {
             key: "channel",
-            header: L("Kênh", "Channel"),
-            render: e => CHANNEL_LABEL[e.channel]?.[en ? 1 : 0] ?? e.channel,
+            header: t("mer.finance.channel2"),
+            render: e => CHANNEL_LABEL[e.channel] ? t(CHANNEL_LABEL[e.channel]) : e.channel,
           },
           {
             key: "outstanding",
-            header: L("Còn nợ khi nhắc", "Outstanding"),
+            header: t("mer.finance.outstanding2"),
             className: "text-end",
             headerClassName: "text-end",
             render: e => fmtVnd(e.outstanding),
           },
           {
             key: "message",
-            header: L("Nội dung", "Message"),
+            header: t("mer.finance.message"),
             render: e => <span className="fs-13">{e.renderedMessage}</span>,
           },
           {
             key: "status",
-            header: L("Kết quả", "Result"),
+            header: t("mer.finance.result"),
             render: e => (
               <StatusBadge color={e.status === "sent" ? "success" : "danger"}>
                 {e.status === "sent"
-                  ? L("Đã gửi", "Sent")
-                  : L("Gửi thất bại", "Failed")}
+                  ? t("mer.finance.sent")
+                  : t("mer.finance.failed")}
               </StatusBadge>
             ),
           },
@@ -2484,7 +2399,7 @@ const DebtRemindersView = () => {
       />
       <CrudFormModal
         isOpen={formOpen}
-        title={L("Thêm / cập nhật bậc nhắc nợ", "Add / update reminder tier")}
+        title={t("mer.finance.addUpdateReminderTier")}
         fields={ruleFields}
         initialValues={{
           direction: "receivable",
@@ -2494,7 +2409,7 @@ const DebtRemindersView = () => {
           template: "",
           active: true,
         }}
-        submitLabel={L("Lưu bậc nhắc", "Save tier")}
+        submitLabel={t("mer.finance.saveTier")}
         size="lg"
         onClose={() => setFormOpen(false)}
         onSubmit={async values => {
@@ -2510,7 +2425,7 @@ const DebtRemindersView = () => {
             saved,
             ...prev.filter(r => r.id !== saved.id),
           ]);
-          notifySuccess(L("Đã lưu bậc nhắc nợ.", "Reminder tier saved."));
+          notifySuccess(t("mer.finance.reminderTierSaved"));
         }}
       />
     </React.Fragment>
@@ -2521,7 +2436,7 @@ const DebtRemindersView = () => {
 
 const AgencyPartnersView = () => {
   const orgId = useOrgId(finOrgId);
-  const { L } = useLang();
+  const { t, locale } = useLang();
   const [partners, setPartners] = useState<AgencyPartner[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -2546,35 +2461,32 @@ const AgencyPartnersView = () => {
   const { filtered, pageRows, page, setPage } = usePaged(
     partners,
     search,
-    (p, q) => `${p.code} ${p.name}`.toLowerCase().includes(q)
+    (p, q) => matchesSearch(`${p.code} ${p.name}`, q)
   );
 
   const fields: CrudField[] = [
     {
       name: "code",
-      label: L("Mã đối tác", "Partner code"),
+      label: t("mer.finance.partnerCode"),
       required: true,
       col: 4,
       disabled: editing !== null,
       pattern: /^[A-Za-z0-9_-]{2,30}$/,
-      patternMessage: L(
-        "Mã gồm chữ, số, gạch ngang/gạch dưới (2–30 ký tự).",
-        "Code uses letters, digits, dash/underscore (2–30 chars)."
-      ),
+      patternMessage: t("mer.finance.codeUsesLettersDigitsDashUnderscore230"),
       validate: v =>
         !editing && partners.some(p => p.code.toLowerCase() === v.toLowerCase())
-          ? L("Mã đối tác này đã tồn tại.", "This partner code already exists.")
+          ? t("mer.finance.thisPartnerCodeAlreadyExists")
           : null,
     },
     {
       name: "name",
-      label: L("Tên đối tác", "Partner name"),
+      label: t("mer.finance.partnerName"),
       required: true,
       col: 8,
     },
     {
       name: "commissionPercent",
-      label: L("Hoa hồng (% trên số thu)", "Commission (% collected)"),
+      label: t("mer.finance.commissionCollected"),
       type: "number",
       required: true,
       min: 0,
@@ -2586,12 +2498,12 @@ const AgencyPartnersView = () => {
       ? [
           {
             name: "status",
-            label: L("Trạng thái hợp tác", "Partnership status"),
+            label: t("mer.finance.partnershipStatus"),
             type: "select" as const,
             col: 6,
             options: [
-              { value: "active", label: L("Đang hợp tác", "Active") },
-              { value: "inactive", label: L("Ngừng hợp tác", "Inactive") },
+              { value: "active", label: t("mer.finance.active2") },
+              { value: "inactive", label: t("mer.finance.inactive") },
             ],
           },
         ]
@@ -2602,7 +2514,7 @@ const AgencyPartnersView = () => {
     <React.Fragment>
       <ErrorNotice error={error} />
       <CrudDataTable<AgencyPartner>
-        title={L("Đối tác thu hộ", "Agency collection partners")}
+        title={t("mer.finance.agencyCollectionPartners")}
         rows={pageRows}
         rowKey={p => p.id}
         loading={loading}
@@ -2612,16 +2524,13 @@ const AgencyPartnersView = () => {
         onPageChange={setPage}
         searchValue={search}
         onSearchChange={setSearch}
-        searchPlaceholder={L(
-          "Tìm mã / tên đối tác…",
-          "Search code / partner name…"
-        )}
+        searchPlaceholder={t("mer.finance.searchCodePartnerName")}
         onAdd={() => {
           setEditing(null);
           setFormOpen(true);
         }}
-        addLabel={L("Thêm đối tác thu hộ", "Add partner")}
-        emptyTitle={L("Chưa có đối tác thu hộ nào", "No agency partners yet")}
+        addLabel={t("mer.finance.addPartner")}
+        emptyTitle={t("mer.finance.noAgencyPartnersYet")}
         onRowClick={p => {
           setEditing(p);
           setFormOpen(true);
@@ -2629,33 +2538,33 @@ const AgencyPartnersView = () => {
         columns={[
           {
             key: "code",
-            header: L("Mã đối tác", "Code"),
+            header: t("mer.finance.code"),
             render: p => (
               <span className="fw-medium font-monospace">{p.code}</span>
             ),
           },
           {
             key: "name",
-            header: L("Tên đối tác", "Partner name"),
+            header: t("mer.finance.partnerName"),
             render: p => p.name,
           },
           {
             key: "commission",
-            header: L("Hoa hồng", "Commission"),
+            header: t("mer.finance.commission"),
             className: "text-end",
             headerClassName: "text-end",
-            render: p => `${p.commissionPercent.toLocaleString()}%`,
+            render: p => `${p.commissionPercent.toLocaleString(locale)}%`,
           },
           {
             key: "status",
-            header: L("Trạng thái", "Status"),
+            header: t("mer.finance.status"),
             render: p => (
               <StatusBadge
                 color={p.status === "active" ? "success" : "secondary"}
               >
                 {p.status === "active"
-                  ? L("Đang hợp tác", "Active")
-                  : L("Ngừng hợp tác", "Inactive")}
+                  ? t("mer.finance.active2")
+                  : t("mer.finance.inactive")}
               </StatusBadge>
             ),
           },
@@ -2666,7 +2575,7 @@ const AgencyPartnersView = () => {
               <CrudRowActions
                 actions={[
                   {
-                    label: L("Sửa đối tác", "Edit partner"),
+                    label: t("mer.finance.editPartner"),
                     icon: "ri-pencil-fill",
                     onClick: () => {
                       setEditing(p);
@@ -2683,8 +2592,8 @@ const AgencyPartnersView = () => {
         isOpen={formOpen}
         title={
           editing
-            ? L(`Sửa đối tác ${editing.code}`, `Edit partner ${editing.code}`)
-            : L("Thêm đối tác thu hộ", "Add agency partner")
+            ? t("mer.finance.editPartner2", { v0: editing.code })
+            : t("mer.finance.addAgencyPartner")
         }
         fields={fields}
         initialValues={
@@ -2699,8 +2608,8 @@ const AgencyPartnersView = () => {
         }
         submitLabel={
           editing
-            ? L("Lưu thay đổi", "Save changes")
-            : L("Thêm đối tác", "Add partner")
+            ? t("mer.finance.saveChanges")
+            : t("mer.finance.addPartner2")
         }
         onClose={() => setFormOpen(false)}
         onSubmit={async values => {
@@ -2710,14 +2619,14 @@ const AgencyPartnersView = () => {
               commissionPercent: Number(values.commissionPercent) || 0,
               status: values.status as "active" | "inactive",
             });
-            notifySuccess(L("Đã cập nhật đối tác thu hộ.", "Partner updated."));
+            notifySuccess(t("mer.finance.partnerUpdated"));
           } else {
             await createAgencyPartner(orgId, {
               code: String(values.code).toUpperCase(),
               name: String(values.name),
               commissionPercent: Number(values.commissionPercent) || 0,
             });
-            notifySuccess(L("Đã thêm đối tác thu hộ.", "Partner added."));
+            notifySuccess(t("mer.finance.partnerAdded"));
           }
           await load();
         }}
@@ -2728,7 +2637,7 @@ const AgencyPartnersView = () => {
 
 const AgencyCollectionsView = () => {
   const orgId = useOrgId(finOrgId);
-  const { L } = useLang();
+  const { t } = useLang();
   const [collections, setCollections] = useState<AgencyCollection[]>([]);
   const [partners, setPartners] = useState<AgencyPartner[]>([]);
   const [loading, setLoading] = useState(true);
@@ -2768,25 +2677,23 @@ const AgencyCollectionsView = () => {
 
   const partnerName = (id: string) =>
     partners.find(p => p.id === id)?.name ??
-    L("Đối tác thu hộ", "Agency partner");
+    t("mer.finance.agencyPartner");
   const { filtered, pageRows, page, setPage } = usePaged(
     collections,
     search,
     (c, q) =>
-      `${partnerName(c.partnerId)} ${c.externalReference} ${c.customerReference ?? ""}`
-        .toLowerCase()
-        .includes(q)
+      matchesSearch(`${partnerName(c.partnerId)} ${c.externalReference} ${c.customerReference ?? ""}`, q)
   );
 
   const fields: CrudField[] = [
     {
       name: "partnerId",
-      label: L("Đối tác thu hộ", "Agency partner"),
+      label: t("mer.finance.agencyPartner"),
       type: "select",
       required: true,
       col: 12,
       options: [
-        { value: "", label: L("— Chọn đối tác —", "— Choose partner —") },
+        { value: "", label: t("mer.finance.choosePartner") },
         ...partners
           .filter(p => p.status === "active")
           .map(p => ({ value: p.id, label: `${p.code} · ${p.name}` })),
@@ -2794,18 +2701,18 @@ const AgencyCollectionsView = () => {
     },
     {
       name: "externalReference",
-      label: L("Mã hoá đơn bên ngoài", "External bill reference"),
+      label: t("mer.finance.externalBillReference"),
       required: true,
       col: 6,
     },
     {
       name: "customerReference",
-      label: L("Mã khách hàng trên hoá đơn", "Customer reference on bill"),
+      label: t("mer.finance.customerReferenceOnBill"),
       col: 6,
     },
     {
       name: "amount",
-      label: L("Số tiền thu (₫)", "Collected amount (₫)"),
+      label: t("mer.finance.collectedAmount"),
       type: "number",
       required: true,
       min: 1,
@@ -2813,12 +2720,12 @@ const AgencyCollectionsView = () => {
     },
     {
       name: "method",
-      label: L("Hình thức thu", "Collection method"),
+      label: t("mer.finance.collectionMethod"),
       type: "select",
       col: 6,
       options: [
-        { value: "cash", label: L("Tiền mặt", "Cash") },
-        { value: "bank-transfer", label: L("Chuyển khoản", "Bank transfer") },
+        { value: "cash", label: t("mer.finance.cash") },
+        { value: "bank-transfer", label: t("mer.finance.bankTransfer") },
       ],
     },
   ];
@@ -2827,7 +2734,7 @@ const AgencyCollectionsView = () => {
     <React.Fragment>
       <ErrorNotice error={error} />
       <CrudDataTable<AgencyCollection>
-        title={L("Khoản thu hộ tại điểm đại lý", "Agency collections")}
+        title={t("mer.finance.agencyCollections")}
         rows={pageRows}
         rowKey={c => c.id}
         loading={loading}
@@ -2837,13 +2744,10 @@ const AgencyCollectionsView = () => {
         onPageChange={setPage}
         searchValue={search}
         onSearchChange={setSearch}
-        searchPlaceholder={L(
-          "Tìm đối tác / mã hoá đơn…",
-          "Search partner / bill reference…"
-        )}
+        searchPlaceholder={t("mer.finance.searchPartnerBillReference")}
         onAdd={() => setFormOpen(true)}
-        addLabel={L("Ghi nhận thu hộ", "Record collection")}
-        emptyTitle={L("Chưa có khoản thu hộ nào", "No collections yet")}
+        addLabel={t("mer.finance.recordCollection")}
+        emptyTitle={t("mer.finance.noCollectionsYet")}
         toolbar={
           <React.Fragment>
             <Input
@@ -2852,9 +2756,9 @@ const AgencyCollectionsView = () => {
               style={{ width: 200 }}
               value={partnerFilter}
               onChange={e => setPartnerFilter(e.target.value)}
-              aria-label={L("Lọc theo đối tác", "Filter by partner")}
+              aria-label={t("mer.finance.filterByPartner")}
             >
-              <option value="">{L("Tất cả đối tác", "All partners")}</option>
+              <option value="">{t("mer.finance.allPartners")}</option>
               {partners.map(p => (
                 <option key={p.id} value={p.id}>
                   {p.code} · {p.name}
@@ -2867,70 +2771,70 @@ const AgencyCollectionsView = () => {
               style={{ width: 210 }}
               value={statusFilter}
               onChange={e => setStatusFilter(e.target.value)}
-              aria-label={L("Lọc theo trạng thái", "Filter by status")}
+              aria-label={t("mer.finance.filterByStatus")}
             >
-              <option value="">{L("Tất cả trạng thái", "All statuses")}</option>
+              <option value="">{t("mer.finance.allStatuses")}</option>
               <option value="collected">
-                {L("Đã thu, chờ quyết toán", "Collected, pending settlement")}
+                {t("mer.finance.collectedPendingSettlement")}
               </option>
-              <option value="settled">{L("Đã quyết toán", "Settled")}</option>
+              <option value="settled">{t("mer.finance.settled")}</option>
             </Input>
           </React.Fragment>
         }
         columns={[
           {
             key: "time",
-            header: L("Thời gian", "Time"),
+            header: t("mer.finance.time"),
             render: c => fmtTime(c.createdAt),
           },
           {
             key: "partner",
-            header: L("Đối tác", "Partner"),
+            header: t("mer.finance.partner"),
             render: c => (
               <span className="fw-medium">{partnerName(c.partnerId)}</span>
             ),
           },
           {
             key: "bill",
-            header: L("Mã hoá đơn bên ngoài", "External bill"),
+            header: t("mer.finance.externalBill"),
             render: c => c.externalReference,
           },
           {
             key: "customer",
-            header: L("Khách hàng", "Customer"),
+            header: t("mer.finance.customer"),
             render: c => c.customerReference ?? "—",
           },
           {
             key: "amount",
-            header: L("Số tiền thu", "Collected"),
+            header: t("mer.finance.collected"),
             className: "text-end",
             headerClassName: "text-end",
             render: c => fmtVnd(c.amount),
           },
           {
             key: "commission",
-            header: L("Hoa hồng", "Commission"),
+            header: t("mer.finance.commission"),
             className: "text-end",
             headerClassName: "text-end",
             render: c => fmtVnd(c.commissionAmount),
           },
           {
             key: "payable",
-            header: L("Phải trả đối tác phát hành", "Payable to issuer"),
+            header: t("mer.finance.payableToIssuer"),
             className: "text-end fw-medium",
             headerClassName: "text-end",
             render: c => fmtVnd(c.payableAmount),
           },
           {
             key: "status",
-            header: L("Trạng thái", "Status"),
+            header: t("mer.finance.status"),
             render: c => (
               <StatusBadge
                 color={c.status === "settled" ? "success" : "warning"}
               >
                 {c.status === "settled"
-                  ? L("Đã quyết toán", "Settled")
-                  : L("Chờ quyết toán", "Pending settlement")}
+                  ? t("mer.finance.settled")
+                  : t("mer.finance.pendingSettlement")}
               </StatusBadge>
             ),
           },
@@ -2938,7 +2842,7 @@ const AgencyCollectionsView = () => {
       />
       <CrudFormModal
         isOpen={formOpen}
-        title={L("Ghi nhận khoản thu hộ", "Record agency collection")}
+        title={t("mer.finance.recordAgencyCollection")}
         fields={fields}
         initialValues={{
           partnerId: "",
@@ -2947,7 +2851,7 @@ const AgencyCollectionsView = () => {
           amount: "",
           method: "cash",
         }}
-        submitLabel={L("Ghi nhận thu hộ", "Record collection")}
+        submitLabel={t("mer.finance.recordCollection")}
         size="lg"
         onClose={() => setFormOpen(false)}
         onSubmit={async values => {
@@ -2959,10 +2863,7 @@ const AgencyCollectionsView = () => {
             method: values.method as "cash" | "bank-transfer",
           });
           notifySuccess(
-            L(
-              `Đã ghi nhận thu hộ: hoa hồng ${fmtVnd(created.commissionAmount)}, phải trả ${fmtVnd(created.payableAmount)}.`,
-              `Collection recorded: commission ${fmtVnd(created.commissionAmount)}, payable ${fmtVnd(created.payableAmount)}.`
-            )
+            t("mer.finance.collectionRecordedCommissionPayable", { v0: fmtVnd(created.commissionAmount), v1: fmtVnd(created.payableAmount) })
           );
           await load();
         }}
@@ -2973,7 +2874,7 @@ const AgencyCollectionsView = () => {
 
 const AgencySettlementsView = () => {
   const orgId = useOrgId(finOrgId);
-  const { L } = useLang();
+  const { t } = useLang();
   const [runs, setRuns] = useState<AgencySettlementRun[]>([]);
   const [partners, setPartners] = useState<AgencyPartner[]>([]);
   const [loading, setLoading] = useState(true);
@@ -3002,16 +2903,16 @@ const AgencySettlementsView = () => {
 
   const partnerName = (id: string) =>
     partners.find(p => p.id === id)?.name ??
-    L("Đối tác thu hộ", "Agency partner");
+    t("mer.finance.agencyPartner");
   const { filtered, pageRows, page, setPage } = usePaged(runs, search, (r, q) =>
-    partnerName(r.partnerId).toLowerCase().includes(q)
+    matchesSearch(partnerName(r.partnerId), q)
   );
 
   return (
     <React.Fragment>
       <ErrorNotice error={error} />
       <CrudDataTable<AgencySettlementRun>
-        title={L("Các đợt quyết toán thu hộ", "Agency settlement runs")}
+        title={t("mer.finance.agencySettlementRuns")}
         rows={pageRows}
         rowKey={r => r.id}
         loading={loading}
@@ -3021,10 +2922,10 @@ const AgencySettlementsView = () => {
         onPageChange={setPage}
         searchValue={search}
         onSearchChange={setSearch}
-        searchPlaceholder={L("Tìm đối tác…", "Search partner…")}
+        searchPlaceholder={t("mer.finance.searchPartner")}
         onAdd={() => setFormOpen(true)}
-        addLabel={L("Chạy quyết toán", "Run settlement")}
-        emptyTitle={L("Chưa có đợt quyết toán nào", "No settlement runs yet")}
+        addLabel={t("mer.finance.runSettlement")}
+        emptyTitle={t("mer.finance.noSettlementRunsYet")}
         toolbar={
           <Input
             type="select"
@@ -3032,9 +2933,9 @@ const AgencySettlementsView = () => {
             style={{ width: 200 }}
             value={partnerFilter}
             onChange={e => setPartnerFilter(e.target.value)}
-            aria-label={L("Lọc theo đối tác", "Filter by partner")}
+            aria-label={t("mer.finance.filterByPartner")}
           >
-            <option value="">{L("Tất cả đối tác", "All partners")}</option>
+            <option value="">{t("mer.finance.allPartners")}</option>
             {partners.map(p => (
               <option key={p.id} value={p.id}>
                 {p.code} · {p.name}
@@ -3045,38 +2946,38 @@ const AgencySettlementsView = () => {
         columns={[
           {
             key: "time",
-            header: L("Thời gian", "Time"),
+            header: t("mer.finance.time"),
             render: r => fmtTime(r.createdAt),
           },
           {
             key: "partner",
-            header: L("Đối tác", "Partner"),
+            header: t("mer.finance.partner"),
             render: r => (
               <span className="fw-medium">{partnerName(r.partnerId)}</span>
             ),
           },
           {
             key: "count",
-            header: L("Số khoản thu", "Collections"),
+            header: t("mer.finance.collections"),
             render: r => fmtNum(r.collectionCount),
           },
           {
             key: "collected",
-            header: L("Tổng thu hộ", "Total collected"),
+            header: t("mer.finance.totalCollected"),
             className: "text-end",
             headerClassName: "text-end",
             render: r => fmtVnd(r.totalCollected),
           },
           {
             key: "commission",
-            header: L("Tổng hoa hồng", "Total commission"),
+            header: t("mer.finance.totalCommission"),
             className: "text-end",
             headerClassName: "text-end",
             render: r => fmtVnd(r.totalCommission),
           },
           {
             key: "payable",
-            header: L("Tổng phải trả", "Total payable"),
+            header: t("mer.finance.totalPayable"),
             className: "text-end fw-medium",
             headerClassName: "text-end",
             render: r => fmtVnd(r.totalPayable),
@@ -3085,28 +2986,25 @@ const AgencySettlementsView = () => {
       />
       <CrudFormModal
         isOpen={formOpen}
-        title={L("Chạy quyết toán thu hộ", "Run agency settlement")}
+        title={t("mer.finance.runAgencySettlement")}
         fields={[
           {
             name: "partnerId",
-            label: L("Đối tác thu hộ", "Agency partner"),
+            label: t("mer.finance.agencyPartner"),
             type: "select",
             required: true,
             options: [
-              { value: "", label: L("— Chọn đối tác —", "— Choose partner —") },
+              { value: "", label: t("mer.finance.choosePartner") },
               ...partners.map(p => ({
                 value: p.id,
                 label: `${p.code} · ${p.name}`,
               })),
             ],
-            helpText: L(
-              "Quyết toán gom mọi khoản đã thu chưa quyết toán của đối tác.",
-              "Settlement bundles all unsettled collections for the partner."
-            ),
+            helpText: t("mer.finance.settlementBundlesAllUnsettledCollectionsForThePartner"),
           },
         ]}
         initialValues={{ partnerId: partnerFilter }}
-        submitLabel={L("Chạy quyết toán", "Run settlement")}
+        submitLabel={t("mer.finance.runSettlement")}
         onClose={() => setFormOpen(false)}
         onSubmit={async values => {
           const run = await runAgencySettlement(
@@ -3114,10 +3012,7 @@ const AgencySettlementsView = () => {
             String(values.partnerId)
           );
           notifySuccess(
-            L(
-              `Đã quyết toán ${fmtNum(run.collectionCount)} khoản, tổng phải trả ${fmtVnd(run.totalPayable)}.`,
-              `Settled ${fmtNum(run.collectionCount)} collection(s), total payable ${fmtVnd(run.totalPayable)}.`
-            )
+            t("mer.finance.settledCollectionSTotalPayable", { v0: fmtNum(run.collectionCount), v1: fmtVnd(run.totalPayable) })
           );
           await load();
         }}
@@ -3128,13 +3023,13 @@ const AgencySettlementsView = () => {
 
 const FinanceSection = ({ section }: { section: string }) => {
   const orgId = useOrgId(finOrgId);
-  const { L } = useLang();
+  const { t } = useLang();
   return (
     <div className="page-content">
       <div className="container-fluid">
         <BreadCrumb
-          title={L("Công nợ & Tài chính", "Receivables & Finance")}
-          pageTitle={L("Tài chính", "Finance")}
+          title={t("mer.finance.receivablesFinance")}
+          pageTitle={t("mer.finance.finance")}
         />
         <CrudToastContainer />
         {section === "receivables" && (

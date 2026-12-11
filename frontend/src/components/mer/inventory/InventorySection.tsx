@@ -1,5 +1,8 @@
 "use client";
 
+import { useTranslation } from "react-i18next";
+import type { TFunction } from "i18next";
+import { matchesSearch } from "@/lib/mer/text";
 import React, { useCallback, useEffect, useState } from "react";
 import {
   Alert,
@@ -106,12 +109,13 @@ function ErrorNotice({ error }: { error: string | null }) {
 }
 
 function useWarehouses(orgId: string) {
+  const { t } = useTranslation();
   const [warehouses, setWarehouses] = useState<Warehouse[]>([]);
   const [error, setError] = useState<string | null>(null);
   const reload = useCallback(() => {
     listWarehouses(orgId)
       .then(setWarehouses)
-      .catch(e => setError(errText(e, "Không tải được danh sách kho.")));
+      .catch(e => setError(errText(e, t("mer.inventory.couldNotLoadTheWarehouseList"))));
   }, [orgId]);
   useEffect(reload, [reload]);
   return { warehouses, error, reload };
@@ -129,31 +133,32 @@ const UUID_RE =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 // ── Warehouses (WS-D: full CRUD via shared Velzon components) ──────────────
-const WAREHOUSE_FIELDS: CrudField[] = [
+const warehouseFields = (t: TFunction): CrudField[] => [
   {
     name: "code",
-    label: "Mã kho",
+    label: t("mer.inventory.warehouseCode"),
     required: true,
     col: 6,
     placeholder: "KHO-HCM-02",
-    helpText: "Mã kho không đổi được sau khi tạo.",
+    helpText: t("mer.inventory.warehouseCodeCannotBeChangedAfterCreation"),
   },
   {
     name: "name",
-    label: "Tên kho",
+    label: t("mer.inventory.warehouseName"),
     required: true,
     col: 6,
-    placeholder: "Kho chi nhánh…",
+    placeholder: t("mer.inventory.branchWarehouse"),
   },
   {
     name: "active",
-    label: "Đang hoạt động",
+    label: t("mer.inventory.active"),
     type: "checkbox",
-    helpText: "Kho ngừng hoạt động không nhận/xuất hàng được nữa.",
+    helpText: t("mer.inventory.anInactiveWarehouseCanNoLongerReceive"),
   },
 ];
 
 function WarehousesSection() {
+  const { t } = useTranslation();
   const orgId = useOrgId();
   const { warehouses, error, reload } = useWarehouses(orgId);
   const [search, setSearch] = useState("");
@@ -164,20 +169,17 @@ function WarehousesSection() {
   const pageSize = 10;
 
   const filtered = warehouses.filter(w => {
-    const q = search.trim().toLowerCase();
-    return (
-      !q || w.code.toLowerCase().includes(q) || w.name.toLowerCase().includes(q)
-    );
+    return matchesSearch(search, w.code, w.name);
   });
   const pageRows = filtered.slice((pageNum - 1) * pageSize, pageNum * pageSize);
 
   return (
     <React.Fragment>
       <CrudToastContainer />
-      <BreadCrumb title="Kho hàng" pageTitle="Tồn kho" />
+      <BreadCrumb title={t("mer.inventory.warehouses")} pageTitle={t("mer.inventory.inventory")} />
       <ErrorNotice error={error} />
       <CrudDataTable<Warehouse>
-        title="Danh sách kho"
+        title={t("mer.inventory.warehouseList")}
         rows={pageRows}
         rowKey={w => w.id}
         total={filtered.length}
@@ -189,47 +191,47 @@ function WarehousesSection() {
           setSearch(v);
           setPageNum(1);
         }}
-        searchPlaceholder="Tìm theo mã / tên kho…"
+        searchPlaceholder={t("mer.inventory.searchByWarehouseCodeName")}
         onAdd={() => {
           setEditing(null);
           setFormOpen(true);
         }}
-        addLabel="Thêm kho"
-        emptyTitle="Chưa có kho nào"
-        emptyHint="Tạo kho đầu tiên để bắt đầu quản lý tồn kho."
+        addLabel={t("mer.inventory.addWarehouse")}
+        emptyTitle={t("mer.inventory.noWarehousesYet")}
+        emptyHint={t("mer.inventory.createYourFirstWarehouseToStartManaging")}
         columns={[
           {
             key: "code",
-            header: "Mã kho",
+            header: t("mer.inventory.warehouseCode"),
             render: w => (
               <span className="fw-medium font-monospace fs-12">{w.code}</span>
             ),
           },
-          { key: "name", header: "Tên kho", render: w => w.name },
+          { key: "name", header: t("mer.inventory.warehouseName"), render: w => w.name },
           {
             key: "active",
-            header: "Trạng thái",
+            header: t("mer.inventory.status"),
             render: w => (
               <StatusBadge color={w.active ? "success" : "secondary"}>
-                {w.active ? "Đang hoạt động" : "Ngừng"}
+                {w.active ? t("mer.inventory.active") : t("mer.inventory.inactive")}
               </StatusBadge>
             ),
           },
           {
             key: "createdAt",
-            header: "Ngày tạo",
+            header: t("mer.inventory.created"),
             render: w => fmtTime(w.createdAt),
           },
           {
             key: "actions",
-            header: "Thao tác",
+            header: t("mer.inventory.actions"),
             headerClassName: "text-end",
             className: "text-end",
             render: w => (
               <CrudRowActions
                 actions={[
                   {
-                    label: "Sửa",
+                    label: t("mer.inventory.edit"),
                     icon: "ri-pencil-fill",
                     onClick: () => {
                       setEditing(w);
@@ -237,7 +239,7 @@ function WarehousesSection() {
                     },
                   },
                   {
-                    label: w.active ? "Ngừng hoạt động" : "Kích hoạt lại",
+                    label: w.active ? t("mer.inventory.inactive2") : t("mer.inventory.reactivate"),
                     icon: w.active
                       ? "ri-pause-circle-line"
                       : "ri-play-circle-line",
@@ -252,21 +254,21 @@ function WarehousesSection() {
                             });
                           notifySuccess(
                             w.active
-                              ? "Đã ngừng hoạt động kho."
-                              : "Đã kích hoạt lại kho."
+                              ? t("mer.inventory.warehouseDeactivated")
+                              : t("mer.inventory.warehouseReactivated")
                           );
                           reload();
                         } catch (e) {
                           notifyError(
                             e,
-                            "Không đổi được trạng thái kho (kho còn tồn kho?)."
+                            t("mer.inventory.couldNotChangeWarehouseStatusStockStill")
                           );
                         }
                       })();
                     },
                   },
                   {
-                    label: "Xóa",
+                    label: t("mer.inventory.delete"),
                     icon: "ri-delete-bin-line",
                     color: "danger",
                     hidden: !w.active,
@@ -280,20 +282,20 @@ function WarehousesSection() {
       />
       <CrudFormModal
         isOpen={formOpen}
-        title={editing ? `Sửa kho ${editing.code}` : "Thêm kho mới"}
+        title={editing ? t("mer.inventory.editWarehouse", { v0: editing.code }) : t("mer.inventory.addNewWarehouse")}
         fields={
           editing
-            ? WAREHOUSE_FIELDS.map(f =>
+            ? warehouseFields(t).map(f =>
                 f.name === "code" ? { ...f, disabled: true } : f
               )
-            : WAREHOUSE_FIELDS.filter(f => f.name !== "active")
+            : warehouseFields(t).filter(f => f.name !== "active")
         }
         initialValues={
           editing
             ? { code: editing.code, name: editing.name, active: editing.active }
             : { code: "", name: "", active: true }
         }
-        submitLabel={editing ? "Lưu thay đổi" : "Tạo kho"}
+        submitLabel={editing ? t("mer.inventory.saveChanges") : t("mer.inventory.createWarehouse")}
         onClose={() => setFormOpen(false)}
         onSubmit={async values => {
           if (editing) {
@@ -301,31 +303,31 @@ function WarehousesSection() {
               name: String(values.name),
               active: values.active === true,
             });
-            notifySuccess("Đã cập nhật kho.");
+            notifySuccess(t("mer.inventory.warehouseUpdated"));
           } else {
             await createWarehouse(orgId, {
               code: String(values.code),
               name: String(values.name),
             });
-            notifySuccess("Đã tạo kho.");
+            notifySuccess(t("mer.inventory.warehouseCreated"));
           }
           reload();
         }}
       />
       <DeleteConfirmModal
         isOpen={deleting !== null}
-        title="Ngừng hoạt động kho?"
+        title={t("mer.inventory.deactivateThisWarehouse")}
         message={
           deleting
-            ? `Kho ${deleting.code} — ${deleting.name} sẽ ngừng hoạt động và không nhận/xuất hàng được nữa. Kho còn tồn kho sẽ bị hệ thống từ chối.`
+            ? t("mer.inventory.warehouseWillBeDeactivatedAndCanNo", { v0: deleting.code, v1: deleting.name })
             : ""
         }
-        confirmLabel="Ngừng hoạt động"
+        confirmLabel={t("mer.inventory.inactive2")}
         onClose={() => setDeleting(null)}
         onConfirm={async () => {
           if (!deleting) return;
           await deleteWarehouse(orgId, deleting.id);
-          notifySuccess("Đã ngừng hoạt động kho.");
+          notifySuccess(t("mer.inventory.warehouseDeactivated"));
           reload();
         }}
       />
@@ -335,6 +337,7 @@ function WarehousesSection() {
 
 // ── Balances (functions) ───────────────────────────────────────────────────
 function BalancesSection() {
+  const { t } = useTranslation();
   const orgId = useOrgId();
   const { warehouses } = useWarehouses(orgId);
   const [warehouseId, setWarehouseId] = useState("");
@@ -350,7 +353,7 @@ function BalancesSection() {
   // Auto-search by SKU (debounced); the server matches exact SKU, so
   // partial text filters the loaded rows client-side as well.
   useEffect(() => {
-    const id = setTimeout(() => setDebouncedSearch(search.trim()), 300);
+    const id = setTimeout(() => setDebouncedSearch(search.trim().replace(/\s+/g, " ")), 300);
     return () => clearTimeout(id);
   }, [search]);
 
@@ -365,7 +368,7 @@ function BalancesSection() {
         setRows(b);
         setCondition(c);
       })
-      .catch(e => setError(errText(e, "Không tải được số dư tồn.")))
+      .catch(e => setError(errText(e, t("mer.inventory.couldNotLoadStockBalances"))))
       .finally(() => setLoading(false));
   }, [orgId, warehouseId]);
 
@@ -373,18 +376,17 @@ function BalancesSection() {
 
   const filtered = rows
     .filter(b => {
-      const q = debouncedSearch.toLowerCase();
-      return !q || b.sku.toLowerCase().includes(q);
+      return matchesSearch(debouncedSearch, b.sku);
     })
     .sort((a, b) => a.available - b.available);
   const pageRows = filtered.slice((page - 1) * pageSize, page * pageSize);
 
   return (
     <React.Fragment>
-      <BreadCrumb title="Số dư tồn kho" pageTitle="Tồn kho" />
+      <BreadCrumb title={t("mer.inventory.stockBalances")} pageTitle={t("mer.inventory.inventory")} />
       <ErrorNotice error={error} />
       <CrudDataTable<StockBalance>
-        title="Số dư tồn kho (khả dụng thấp xếp trước)"
+        title={t("mer.inventory.stockBalancesLowAvailabilityFirst")}
         rows={pageRows}
         rowKey={b => `${b.warehouseId}-${b.sku}`}
         loading={loading}
@@ -397,8 +399,8 @@ function BalancesSection() {
           setSearch(v);
           setPage(1);
         }}
-        searchPlaceholder="Tìm theo SKU…"
-        emptyTitle="Không có số dư nào khớp bộ lọc"
+        searchPlaceholder={t("mer.inventory.searchBySku")}
+        emptyTitle={t("mer.inventory.noBalancesMatchTheFilter")}
         toolbar={
           <Input
             type="select"
@@ -409,9 +411,9 @@ function BalancesSection() {
               setWarehouseId(e.target.value);
               setPage(1);
             }}
-            aria-label="Lọc theo kho"
+            aria-label={t("mer.inventory.filterByWarehouse")}
           >
-            <option value="">Tất cả kho</option>
+            <option value="">{t("mer.inventory.allWarehouses")}</option>
             {warehouses.map(w => (
               <option key={w.id} value={w.id}>
                 {w.code} — {w.name}
@@ -432,21 +434,21 @@ function BalancesSection() {
           },
           {
             key: "onHand",
-            header: "Tồn thực",
+            header: t("mer.inventory.onHand"),
             headerClassName: "text-end",
             className: "text-end",
             render: b => b.onHand.toLocaleString("vi-VN"),
           },
           {
             key: "reserved",
-            header: "Đã giữ chỗ",
+            header: t("mer.inventory.reserved"),
             headerClassName: "text-end",
             className: "text-end",
             render: b => b.reserved.toLocaleString("vi-VN"),
           },
           {
             key: "available",
-            header: "Khả dụng",
+            header: t("mer.inventory.available"),
             headerClassName: "text-end",
             className: "text-end",
             render: b =>
@@ -461,7 +463,7 @@ function BalancesSection() {
           },
           {
             key: "threshold",
-            header: "Ngưỡng thấp",
+            header: t("mer.inventory.lowThreshold"),
             headerClassName: "text-end",
             className: "text-end",
             render: b => b.lowStockThreshold ?? "—",
@@ -471,13 +473,12 @@ function BalancesSection() {
       {condition && (
         <Card>
           <CardBody>
-            <h5 className="card-title mb-2">Tồn theo tình trạng hàng</h5>
+            <h5 className="card-title mb-2">{t("mer.inventory.stockByItemCondition")}</h5>
             <p className="text-muted mb-0">
-              Hàng mới: tồn{" "}
-              {condition.totals.new.onHand.toLocaleString("vi-VN")} · khả dụng{" "}
-              {condition.totals.new.available.toLocaleString("vi-VN")}. Hàng đã
-              qua sử dụng: tồn{" "}
-              {condition.totals.used.onHand.toLocaleString("vi-VN")} · khả dụng{" "}
+              {t("mer.inventory.newItemsOnHand")}{" "}
+              {condition.totals.new.onHand.toLocaleString("vi-VN")} {" "}{t("mer.inventory.available2")}{" "}
+              {condition.totals.new.available.toLocaleString("vi-VN")}{t("mer.inventory.usedItemsOnHand")}{" "}
+              {condition.totals.used.onHand.toLocaleString("vi-VN")} {" "}{t("mer.inventory.available2")}{" "}
               {condition.totals.used.available.toLocaleString("vi-VN")}.
             </p>
           </CardBody>
@@ -489,25 +490,26 @@ function BalancesSection() {
 
 // ── Movements (logs + tracking) ────────────────────────────────────────────
 const MOVEMENT_LABELS: Record<string, string> = {
-  receipt: "Nhập kho",
-  issue: "Xuất kho",
-  adjustment: "Điều chỉnh",
-  "transfer-out": "Chuyển đi",
-  "transfer-in": "Chuyển đến",
-  return: "Trả hàng",
-  reserve: "Giữ chỗ",
-  release: "Huỷ giữ chỗ",
+  receipt: "mer.inventory.stockIn",
+  issue: "mer.inventory.stockOut",
+  adjustment: "mer.inventory.adjustment",
+  "transfer-out": "mer.inventory.transferOut",
+  "transfer-in": "mer.inventory.transferIn",
+  return: "mer.inventory.return",
+  reserve: "mer.inventory.reservation",
+  release: "mer.inventory.releaseReservation",
 };
 
 const REFERENCE_LABELS: Record<string, string> = {
-  "pos-order": "Đơn bán hàng",
-  "purchase-order": "Đơn mua hàng",
-  "goods-receipt": "Phiếu nhập",
-  "count-session": "Phiên kiểm kê",
-  manual: "Thủ công",
+  "pos-order": "mer.inventory.salesOrder",
+  "purchase-order": "mer.inventory.purchaseOrder",
+  "goods-receipt": "mer.inventory.goodsReceipt",
+  "count-session": "mer.inventory.stockCountSession",
+  manual: "mer.inventory.manual",
 };
 
 function MovementsSection() {
+  const { t } = useTranslation();
   const orgId = useOrgId();
   const { warehouses } = useWarehouses(orgId);
   const [warehouseId, setWarehouseId] = useState("");
@@ -522,7 +524,7 @@ function MovementsSection() {
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
-    const id = setTimeout(() => setDebouncedSearch(search.trim()), 300);
+    const id = setTimeout(() => setDebouncedSearch(search.trim().replace(/\s+/g, " ")), 300);
     return () => clearTimeout(id);
   }, [search]);
 
@@ -546,7 +548,7 @@ function MovementsSection() {
         setRows([...result.items].sort((a, b) => b.createdAt - a.createdAt));
         setTotal(result.total);
       })
-      .catch(e => setError(errText(e, "Không tải được biến động kho.")))
+      .catch(e => setError(errText(e, t("mer.inventory.couldNotLoadStockMovements"))))
       .finally(() => setLoading(false));
   }, [orgId, warehouseId, debouncedSearch]);
 
@@ -554,17 +556,16 @@ function MovementsSection() {
 
   const filtered = rows.filter(m => {
     if (typeFilter && m.type !== typeFilter) return false;
-    const q = debouncedSearch.toLowerCase();
-    return !q || m.sku.toLowerCase().includes(q);
+    return matchesSearch(debouncedSearch, m.sku);
   });
   const pageRows = filtered.slice((page - 1) * pageSize, page * pageSize);
 
   return (
     <React.Fragment>
-      <BreadCrumb title="Biến động kho" pageTitle="Tồn kho" />
+      <BreadCrumb title={t("mer.inventory.stockMovements")} pageTitle={t("mer.inventory.inventory")} />
       <ErrorNotice error={error} />
       <CrudDataTable<StockMovement>
-        title="Biến động kho (mới nhất trước)"
+        title={t("mer.inventory.stockMovementsNewestFirst")}
         rows={pageRows}
         rowKey={m => m.id}
         loading={loading}
@@ -577,9 +578,9 @@ function MovementsSection() {
           setSearch(v);
           setPage(1);
         }}
-        searchPlaceholder="Tìm theo SKU…"
-        emptyTitle="Chưa có biến động nào khớp bộ lọc"
-        emptyHint="Mọi thay đổi tồn kho đều được ghi lại tại đây."
+        searchPlaceholder={t("mer.inventory.searchBySku")}
+        emptyTitle={t("mer.inventory.noMovementsMatchTheFilter")}
+        emptyHint={t("mer.inventory.everyStockChangeIsRecordedHere")}
         toolbar={
           <React.Fragment>
             <Input
@@ -591,12 +592,12 @@ function MovementsSection() {
                 setTypeFilter(e.target.value);
                 setPage(1);
               }}
-              aria-label="Lọc theo loại biến động"
+              aria-label={t("mer.inventory.filterByMovementType")}
             >
-              <option value="">Tất cả loại</option>
+              <option value="">{t("mer.inventory.allTypes")}</option>
               {Object.entries(MOVEMENT_LABELS).map(([value, label]) => (
                 <option key={value} value={value}>
-                  {label}
+                  {t(label)}
                 </option>
               ))}
             </Input>
@@ -609,9 +610,9 @@ function MovementsSection() {
                 setWarehouseId(e.target.value);
                 setPage(1);
               }}
-              aria-label="Lọc theo kho"
+              aria-label={t("mer.inventory.filterByWarehouse")}
             >
-              <option value="">Tất cả kho</option>
+              <option value="">{t("mer.inventory.allWarehouses")}</option>
               {warehouses.map(w => (
                 <option key={w.id} value={w.id}>
                   {w.code} — {w.name}
@@ -623,12 +624,12 @@ function MovementsSection() {
         columns={[
           {
             key: "time",
-            header: "Thời gian",
+            header: t("mer.inventory.time"),
             render: m => fmtTime(m.createdAt),
           },
           {
             key: "type",
-            header: "Loại",
+            header: t("mer.inventory.type"),
             render: m => (
               <StatusBadge
                 color={
@@ -639,7 +640,7 @@ function MovementsSection() {
                       : "info"
                 }
               >
-                {MOVEMENT_LABELS[m.type] || "Biến động"}
+                {(MOVEMENT_LABELS[m.type] ? t(MOVEMENT_LABELS[m.type]) : t("mer.inventory.movement"))}
               </StatusBadge>
             ),
           },
@@ -655,7 +656,7 @@ function MovementsSection() {
           },
           {
             key: "delta",
-            header: "Thay đổi tồn",
+            header: t("mer.inventory.stockChange"),
             headerClassName: "text-end",
             className: "text-end",
             render: m => (
@@ -675,18 +676,18 @@ function MovementsSection() {
           },
           {
             key: "reservedDelta",
-            header: "Thay đổi giữ chỗ",
+            header: t("mer.inventory.reservationChange"),
             headerClassName: "text-end",
             className: "text-end",
             render: m => m.reservedDelta.toLocaleString("vi-VN"),
           },
           {
             key: "reference",
-            header: "Tham chiếu / lý do",
+            header: t("mer.inventory.referenceReason"),
             render: m => {
               const ref =
                 m.referenceType &&
-                (REFERENCE_LABELS[m.referenceType] || "Chứng từ liên quan");
+                ((REFERENCE_LABELS[m.referenceType] ? t(REFERENCE_LABELS[m.referenceType]) : t("mer.inventory.relatedDocument")));
               const code =
                 m.referenceId && !UUID_RE.test(m.referenceId)
                   ? m.referenceId
@@ -698,9 +699,7 @@ function MovementsSection() {
       />
       {total > rows.length && (
         <p className="text-muted fs-13">
-          Đang hiển thị {rows.length} biến động mới nhất trong tổng số {total} —
-          lọc theo kho hoặc SKU để thu hẹp.
-        </p>
+          {t("mer.inventory.showing")}{" "}{rows.length} {" "}{t("mer.inventory.latestMovementsOutOf")}{" "}{total} {" "}{t("mer.inventory.filterByWarehouseOrSkuToNarrow")}{" "}</p>
       )}
     </React.Fragment>
   );
@@ -719,33 +718,34 @@ const ACTION_META: Record<
   { title: string; submitLabel: string; movementTypes: string[] }
 > = {
   receipts: {
-    title: "Nhập kho",
-    submitLabel: "Ghi phiếu nhập",
+    title: "mer.inventory.stockIn",
+    submitLabel: "mer.inventory.recordGoodsReceipt",
     movementTypes: ["receipt"],
   },
   issues: {
-    title: "Xuất kho",
-    submitLabel: "Ghi phiếu xuất",
+    title: "mer.inventory.stockOut",
+    submitLabel: "mer.inventory.recordStockIssue",
     movementTypes: ["issue"],
   },
   adjustments: {
-    title: "Điều chỉnh tồn",
-    submitLabel: "Ghi điều chỉnh",
+    title: "mer.inventory.adjustStock",
+    submitLabel: "mer.inventory.recordAdjustment",
     movementTypes: ["adjustment"],
   },
   transfers: {
-    title: "Chuyển kho",
-    submitLabel: "Chuyển kho",
+    title: "mer.inventory.transferStock",
+    submitLabel: "mer.inventory.transferStock",
     movementTypes: ["transfer-out", "transfer-in"],
   },
   reservations: {
-    title: "Giữ chỗ tồn kho",
-    submitLabel: "Giữ chỗ",
+    title: "mer.inventory.reserveStock",
+    submitLabel: "mer.inventory.reservation",
     movementTypes: ["reserve", "release"],
   },
 };
 
 function StockActionSection({ kind }: { kind: ActionKind }) {
+  const { t } = useTranslation();
   const orgId = useOrgId();
   const { warehouses } = useWarehouses(orgId);
   const meta = ACTION_META[kind];
@@ -786,20 +786,20 @@ function StockActionSection({ kind }: { kind: ActionKind }) {
   const run = async (mode: "main" | "release") => {
     setAttempted(true);
     if (!warehouseId || !sku.trim()) {
-      setError("Vui lòng chọn kho và nhập SKU.");
+      setError(t("mer.inventory.pleaseSelectAWarehouseAndEnterAn"));
       return;
     }
     if (kind === "adjustments") {
       if (!Number(delta) || !reason.trim()) {
-        setError("Điều chỉnh cần chênh lệch khác 0 và lý do điều chỉnh.");
+        setError(t("mer.inventory.anAdjustmentNeedsANonZeroDifference"));
         return;
       }
     } else if (Number(quantity) < 1) {
-      setError("Số lượng phải từ 1 trở lên.");
+      setError(t("mer.inventory.quantityMustBeAtLeast1"));
       return;
     }
     if (kind === "transfers" && warehouseId === toWarehouseId) {
-      setError("Kho đến phải khác kho đi.");
+      setError(t("mer.inventory.destinationWarehouseMustDifferFromTheSource"));
       return;
     }
     setBusy(true);
@@ -851,11 +851,11 @@ function StockActionSection({ kind }: { kind: ActionKind }) {
           reason: reason || undefined,
         });
       }
-      setDone("Đã ghi nhận vào sổ biến động kho.");
+      setDone(t("mer.inventory.recordedInTheStockMovementLedger"));
       setAttempted(false);
       loadHistory();
     } catch (e: any) {
-      setError(errText(e, "Thao tác thất bại."));
+      setError(errText(e, t("mer.inventory.actionFailed")));
     } finally {
       setBusy(false);
     }
@@ -863,7 +863,7 @@ function StockActionSection({ kind }: { kind: ActionKind }) {
 
   return (
     <React.Fragment>
-      <BreadCrumb title={meta.title} pageTitle="Tồn kho" />
+      <BreadCrumb title={t(meta.title)} pageTitle={t("mer.inventory.inventory")} />
       <Card>
         <CardBody>
           {done && (
@@ -881,7 +881,7 @@ function StockActionSection({ kind }: { kind: ActionKind }) {
             <Row>
               <Col md={4}>
                 <FormGroup>
-                  <Label>{kind === "transfers" ? "Từ kho" : "Kho"}</Label>
+                  <Label>{kind === "transfers" ? t("mer.inventory.fromWarehouse") : "Kho"}</Label>
                   <Input
                     type="select"
                     value={warehouseId}
@@ -899,7 +899,7 @@ function StockActionSection({ kind }: { kind: ActionKind }) {
               {kind === "transfers" && (
                 <Col md={4}>
                   <FormGroup>
-                    <Label>Đến kho</Label>
+                    <Label>{t("mer.inventory.toWarehouse")}</Label>
                     <Input
                       type="select"
                       value={toWarehouseId}
@@ -930,7 +930,7 @@ function StockActionSection({ kind }: { kind: ActionKind }) {
               {kind !== "adjustments" && (
                 <Col md={2}>
                   <FormGroup>
-                    <Label>Số lượng</Label>
+                    <Label>{t("mer.inventory.quantity")}</Label>
                     <Input
                       type="number"
                       min={1}
@@ -947,7 +947,7 @@ function StockActionSection({ kind }: { kind: ActionKind }) {
               {kind === "adjustments" && (
                 <Col md={2}>
                   <FormGroup>
-                    <Label>Chênh lệch (+/-)</Label>
+                    <Label>{t("mer.inventory.difference")}</Label>
                     <Input
                       type="number"
                       invalid={attempted && !Number(delta)}
@@ -963,7 +963,7 @@ function StockActionSection({ kind }: { kind: ActionKind }) {
               {kind !== "transfers" && (
                 <Col md={6}>
                   <FormGroup>
-                    <Label>Lý do{kind === "adjustments" ? " *" : ""}</Label>
+                    <Label>{t("mer.inventory.reason")}{kind === "adjustments" ? " *" : ""}</Label>
                     <Input
                       value={reason}
                       invalid={
@@ -972,8 +972,8 @@ function StockActionSection({ kind }: { kind: ActionKind }) {
                       onChange={e => setReason(e.target.value)}
                       placeholder={
                         kind === "adjustments"
-                          ? "Kiểm kê chênh lệch, hư hỏng…"
-                          : "Không bắt buộc"
+                          ? t("mer.inventory.countDiscrepancyDamage")
+                          : t("mer.inventory.optional")
                       }
                     />
                   </FormGroup>
@@ -982,7 +982,7 @@ function StockActionSection({ kind }: { kind: ActionKind }) {
             </Row>
             <div className="d-flex gap-2">
               <Button color="primary" type="submit" disabled={busy}>
-                {busy ? <Spinner size="sm" /> : meta.submitLabel}
+                {busy ? <Spinner size="sm" /> : t(meta.submitLabel)}
               </Button>
               {kind === "reservations" && (
                 <Button
@@ -991,21 +991,18 @@ function StockActionSection({ kind }: { kind: ActionKind }) {
                   disabled={busy}
                   onClick={() => run("release")}
                 >
-                  Huỷ giữ chỗ
-                </Button>
+                  {t("mer.inventory.releaseReservation")}{" "}</Button>
               )}
             </div>
           </Form>
           <p className="text-muted mt-3 mb-0 fs-13">
-            Mọi thao tác đều ghi vào sổ biến động kho và không sửa/xoá được —
-            sai sót được sửa bằng một phiếu điều chỉnh mới.
-          </p>
+            {t("mer.inventory.everyActionIsWrittenToTheStock")}{" "}</p>
         </CardBody>
       </Card>
       <StockHistoryCard
         history={history}
         warehouses={warehouses}
-        title={meta.title}
+        title={t(meta.title)}
       />
     </React.Fragment>
   );
@@ -1020,18 +1017,19 @@ function StockHistoryCard({
   warehouses: Warehouse[];
   title: string;
 }) {
+  const { t } = useTranslation();
   return (
     <Card>
       <CardBody>
-        <h5 className="card-title mb-3">{title} gần đây</h5>
+        <h5 className="card-title mb-3">{title} {" "}{t("mer.inventory.recent")}</h5>
         <Table hover responsive className="align-middle mb-0">
           <thead>
             <tr>
-              <th>Thời gian</th>
+              <th>{t("mer.inventory.time")}</th>
               <th>SKU</th>
               <th>Kho</th>
-              <th className="text-end">Thay đổi tồn</th>
-              <th>Lý do</th>
+              <th className="text-end">{t("mer.inventory.stockChange")}</th>
+              <th>{t("mer.inventory.reason")}</th>
             </tr>
           </thead>
           <tbody>
@@ -1050,8 +1048,7 @@ function StockHistoryCard({
             {history.length === 0 && (
               <tr>
                 <td colSpan={5} className="text-muted">
-                  Chưa có phiếu nào.
-                </td>
+                  {t("mer.inventory.noSlipsYet")}{" "}</td>
               </tr>
             )}
           </tbody>
@@ -1063,6 +1060,7 @@ function StockHistoryCard({
 
 // ── Thresholds (settings) ──────────────────────────────────────────────────
 function ThresholdsSection() {
+  const { t } = useTranslation();
   const orgId = useOrgId();
   const { warehouses } = useWarehouses(orgId);
   const [warehouseId, setWarehouseId] = useState("");
@@ -1089,7 +1087,7 @@ function ThresholdsSection() {
       });
       setDone(true);
     } catch (err: any) {
-      setError(errText(err, "Không lưu được ngưỡng."));
+      setError(errText(err, t("mer.inventory.couldNotSaveTheThreshold")));
     } finally {
       setBusy(false);
     }
@@ -1097,14 +1095,13 @@ function ThresholdsSection() {
 
   return (
     <React.Fragment>
-      <BreadCrumb title="Ngưỡng tồn kho" pageTitle="Tồn kho" />
+      <BreadCrumb title={t("mer.inventory.stockThresholds")} pageTitle={t("mer.inventory.inventory")} />
       <Card>
         <CardBody>
-          <h5 className="card-title mb-3">Ngưỡng cảnh báo tồn thấp</h5>
+          <h5 className="card-title mb-3">{t("mer.inventory.lowStockAlertThreshold")}</h5>
           {done && (
             <Alert color="success" className="py-2">
-              Đã lưu ngưỡng.
-            </Alert>
+              {t("mer.inventory.thresholdSaved")}{" "}</Alert>
           )}
           <ErrorNotice error={error} />
           <Form onSubmit={submit}>
@@ -1139,7 +1136,7 @@ function ThresholdsSection() {
               </Col>
               <Col md={2}>
                 <FormGroup>
-                  <Label>Ngưỡng</Label>
+                  <Label>{t("mer.inventory.threshold")}</Label>
                   <Input
                     type="number"
                     min={0}
@@ -1154,16 +1151,14 @@ function ThresholdsSection() {
               <Col md={2} className="d-flex align-items-end">
                 <FormGroup className="w-100">
                   <Button color="primary" type="submit" disabled={busy} block>
-                    {busy ? <Spinner size="sm" /> : "Lưu"}
+                    {busy ? <Spinner size="sm" /> : t("mer.inventory.save")}
                   </Button>
                 </FormGroup>
               </Col>
             </Row>
           </Form>
           <p className="text-muted mb-0 fs-13">
-            Khi khả dụng ≤ ngưỡng, số dư được đánh dấu đỏ ở mục Số dư tồn kho và
-            được dùng cho cảnh báo tồn thấp.
-          </p>
+            {t("mer.inventory.whenAvailableThresholdTheBalanceIsFlagged")}{" "}</p>
         </CardBody>
       </Card>
     </React.Fragment>
@@ -1176,6 +1171,7 @@ function ThresholdsSection() {
 // real screens for them in Phase 6.
 
 function LotsSection() {
+  const { t } = useTranslation();
   const orgId = useOrgId();
   const [warehouses, setWarehouses] = useState<Warehouse[]>([]);
   const [lots, setLots] = useState<StockLot[]>([]);
@@ -1199,7 +1195,7 @@ function LotsSection() {
         )
       );
     } catch (e: any) {
-      setError(errText(e, "Không tải được danh sách lô hàng."));
+      setError(errText(e, t("mer.inventory.couldNotLoadTheLotList")));
     }
   }, [orgId, form.warehouseId]);
 
@@ -1222,7 +1218,7 @@ function LotsSection() {
       {success && <Alert color="success">{success}</Alert>}
       <Card>
         <CardBody>
-          <h5 className="card-title mb-3">Nhập kho theo lô (có hạn dùng)</h5>
+          <h5 className="card-title mb-3">{t("mer.inventory.receiveStockByLotWithExpiryDate")}</h5>
           <Form
             onSubmit={e => {
               e.preventDefault();
@@ -1240,10 +1236,10 @@ function LotsSection() {
                       ? new Date(form.expiryDate).getTime()
                       : 0,
                   });
-                  setSuccess("Đã nhập lô hàng.");
+                  setSuccess(t("mer.inventory.lotReceived"));
                   await load();
                 } catch (err: any) {
-                  setError(errText(err, "Không nhập được lô hàng."));
+                  setError(errText(err, t("mer.inventory.couldNotReceiveTheLot")));
                 } finally {
                   setBusy(false);
                 }
@@ -1281,7 +1277,7 @@ function LotsSection() {
               </Col>
               <Col md={2}>
                 <FormGroup>
-                  <Label>Số lượng</Label>
+                  <Label>{t("mer.inventory.quantity")}</Label>
                   <Input
                     type="number"
                     value={form.quantity}
@@ -1293,7 +1289,7 @@ function LotsSection() {
               </Col>
               <Col md={2}>
                 <FormGroup>
-                  <Label>Mã lô</Label>
+                  <Label>{t("mer.inventory.lotCode")}</Label>
                   <Input
                     value={form.lotCode}
                     onChange={e =>
@@ -1305,7 +1301,7 @@ function LotsSection() {
               </Col>
               <Col md={2}>
                 <FormGroup>
-                  <Label>Hạn dùng</Label>
+                  <Label>{t("mer.inventory.expiryDate")}</Label>
                   <Input
                     type="date"
                     value={form.expiryDate}
@@ -1318,7 +1314,7 @@ function LotsSection() {
               </Col>
               <Col md={1} className="d-flex align-items-end pb-3">
                 <Button color="primary" type="submit" disabled={busy}>
-                  {busy ? <Spinner size="sm" /> : "Nhập lô"}
+                  {busy ? <Spinner size="sm" /> : t("mer.inventory.receiveLot")}
                 </Button>
               </Col>
             </Row>
@@ -1327,17 +1323,17 @@ function LotsSection() {
       </Card>
       <Card>
         <CardBody>
-          <h5 className="card-title mb-3">Lô hàng tồn kho</h5>
+          <h5 className="card-title mb-3">{t("mer.inventory.stockLots")}</h5>
           <Table hover responsive className="align-middle mb-0">
             <thead>
               <tr>
-                <th>Mã lô</th>
+                <th>{t("mer.inventory.lotCode")}</th>
                 <th>SKU</th>
-                <th>Hạn dùng</th>
-                <th>Đã nhập</th>
-                <th>Đã dùng</th>
-                <th>Còn lại</th>
-                <th>Trạng thái</th>
+                <th>{t("mer.inventory.expiryDate")}</th>
+                <th>{t("mer.inventory.received")}</th>
+                <th>{t("mer.inventory.used")}</th>
+                <th>{t("mer.inventory.remaining")}</th>
+                <th>{t("mer.inventory.status")}</th>
               </tr>
             </thead>
             <tbody>
@@ -1358,7 +1354,7 @@ function LotsSection() {
                     <td className="fw-medium">{remaining}</td>
                     <td>
                       <Badge color={expired ? "danger" : "success"}>
-                        {expired ? "Đã hết hạn" : "Còn hạn"}
+                        {expired ? t("mer.inventory.expired") : t("mer.inventory.inDate")}
                       </Badge>
                     </td>
                   </tr>
@@ -1373,6 +1369,7 @@ function LotsSection() {
 }
 
 function ExpiryThresholdsSection() {
+  const { t } = useTranslation();
   const orgId = useOrgId();
   const [rules, setRules] = useState<ExpiryThresholdRule[]>([]);
   const [form, setForm] = useState({ categoryId: "*", warningDays: "30" });
@@ -1383,7 +1380,7 @@ function ExpiryThresholdsSection() {
     try {
       setRules(await listExpiryThresholds(orgId));
     } catch (e: any) {
-      setError(errText(e, "Không tải được ngưỡng cảnh báo hạn dùng."));
+      setError(errText(e, t("mer.inventory.couldNotLoadExpiryAlertThresholds")));
     }
   }, [orgId]);
 
@@ -1398,14 +1395,13 @@ function ExpiryThresholdsSection() {
       <Card>
         <CardBody>
           <h5 className="card-title mb-3">
-            Ngưỡng cảnh báo hạn dùng theo nhóm hàng
-          </h5>
+            {t("mer.inventory.expiryAlertThresholdsByProductGroup")}{" "}</h5>
           <div className="d-flex gap-2 mb-3 flex-wrap">
             <Input
               style={{ maxWidth: 220 }}
               value={form.categoryId}
               onChange={e => setForm({ ...form, categoryId: e.target.value })}
-              placeholder="Mã nhóm hàng (* = mặc định)"
+              placeholder={t("mer.inventory.productGroupCodeDefault")}
             />
             <Input
               style={{ maxWidth: 160 }}
@@ -1417,7 +1413,7 @@ function ExpiryThresholdsSection() {
                   warningDays: e.target.value.replace(/[^0-9]/g, ""),
                 })
               }
-              placeholder="Số ngày cảnh báo"
+              placeholder={t("mer.inventory.alertDays")}
             />
             <Button
               color="primary"
@@ -1430,24 +1426,23 @@ function ExpiryThresholdsSection() {
                       warningDays: Number(form.warningDays) || 0,
                     });
                     setSuccess(
-                      "Đã lưu ngưỡng — áp dụng ngay cho báo cáo và lần quét tiếp theo."
+                      t("mer.inventory.thresholdSavedAppliesImmediatelyToReportsAnd")
                     );
                     await load();
                   } catch (e: any) {
-                    setError(errText(e, "Không lưu được ngưỡng."));
+                    setError(errText(e, t("mer.inventory.couldNotSaveTheThreshold")));
                   }
                 })()
               }
             >
-              Lưu ngưỡng
-            </Button>
+              {t("mer.inventory.saveThreshold")}{" "}</Button>
           </div>
           <Table hover className="align-middle mb-0">
             <thead>
               <tr>
-                <th>Nhóm hàng</th>
-                <th>Cảnh báo trước (ngày)</th>
-                <th>Cập nhật</th>
+                <th>{t("mer.inventory.productGroup")}</th>
+                <th>{t("mer.inventory.alertAheadDays")}</th>
+                <th>{t("mer.inventory.updated")}</th>
                 <th></th>
               </tr>
             </thead>
@@ -1456,9 +1451,9 @@ function ExpiryThresholdsSection() {
                 <tr key={r.id}>
                   <td>
                     {r.categoryId === "*"
-                      ? "Mặc định (mọi nhóm hàng)"
+                      ? t("mer.inventory.defaultAllProductGroups")
                       : UUID_RE.test(r.categoryId)
-                        ? "Nhóm hàng"
+                        ? t("mer.inventory.productGroup")
                         : r.categoryId}
                   </td>
                   <td>{r.warningDays}</td>
@@ -1474,13 +1469,12 @@ function ExpiryThresholdsSection() {
                             await deleteExpiryThreshold(orgId, r.categoryId);
                             await load();
                           } catch (e: any) {
-                            setError(errText(e, "Không xoá được ngưỡng."));
+                            setError(errText(e, t("mer.inventory.couldNotDeleteTheThreshold")));
                           }
                         })()
                       }
                     >
-                      Xoá
-                    </Button>
+                      {t("mer.inventory.delete2")}{" "}</Button>
                   </td>
                 </tr>
               ))}
@@ -1493,6 +1487,7 @@ function ExpiryThresholdsSection() {
 }
 
 function ExpiryReportSection({ withScan }: { withScan?: boolean }) {
+  const { t } = useTranslation();
   const orgId = useOrgId();
   const [report, setReport] = useState<ExpiryReport | null>(null);
   const [withinDays, setWithinDays] = useState("30");
@@ -1505,7 +1500,7 @@ function ExpiryReportSection({ withScan }: { withScan?: boolean }) {
         await getExpiryReport(orgId, { withinDays: Number(withinDays) || 30 })
       );
     } catch (e: any) {
-      setError(errText(e, "Không tải được báo cáo hạn dùng."));
+      setError(errText(e, t("mer.inventory.couldNotLoadTheExpiryReport")));
     }
   }, [orgId, withinDays]);
 
@@ -1519,9 +1514,9 @@ function ExpiryReportSection({ withScan }: { withScan?: boolean }) {
       <Card>
         <CardBody>
           <div className="d-flex gap-2 align-items-end mb-3 flex-wrap">
-            <h5 className="card-title mb-0 flex-grow-1">Báo cáo hạn dùng</h5>
+            <h5 className="card-title mb-0 flex-grow-1">{t("mer.inventory.expiryReport")}</h5>
             <FormGroup className="mb-0">
-              <Label className="fs-12">Trong vòng (ngày)</Label>
+              <Label className="fs-12">{t("mer.inventory.withinDays")}</Label>
               <Input
                 type="number"
                 bsSize="sm"
@@ -1532,8 +1527,7 @@ function ExpiryReportSection({ withScan }: { withScan?: boolean }) {
               />
             </FormGroup>
             <Button size="sm" color="light" onClick={() => void load()}>
-              Tải lại
-            </Button>
+              {t("mer.inventory.refresh")}{" "}</Button>
             {withScan && (
               <Button
                 size="sm"
@@ -1545,34 +1539,32 @@ function ExpiryReportSection({ withScan }: { withScan?: boolean }) {
                     try {
                       setReport(await runExpiryScan(orgId));
                     } catch (e: any) {
-                      setError(errText(e, "Không quét được hạn dùng."));
+                      setError(errText(e, t("mer.inventory.couldNotScanExpiryDates")));
                     } finally {
                       setBusy(false);
                     }
                   })()
                 }
               >
-                {busy ? <Spinner size="sm" /> : "Quét & phát cảnh báo"}
+                {busy ? <Spinner size="sm" /> : t("mer.inventory.scanSendAlerts")}
               </Button>
             )}
           </div>
           {report && (
             <React.Fragment>
               <p className="fs-13">
-                Đã hết hạn:{" "}
-                <Badge color="danger">{report.counts.expired}</Badge> · Sắp hết
-                hạn: <Badge color="warning">{report.counts.expiring}</Badge> ·
-                tạo lúc {fmtTime(report.generatedAt)}
+                {t("mer.inventory.expired2")}{" "}
+                <Badge color="danger">{report.counts.expired}</Badge> {" "}{t("mer.inventory.expiringSoon")}{" "}<Badge color="warning">{report.counts.expiring}</Badge> {" "}{t("mer.inventory.createdAt")}{" "}{fmtTime(report.generatedAt)}
               </p>
               <Table hover responsive className="align-middle mb-0">
                 <thead>
                   <tr>
-                    <th>Mã lô</th>
+                    <th>{t("mer.inventory.lotCode")}</th>
                     <th>SKU</th>
-                    <th>Hạn dùng</th>
-                    <th>Còn (ngày)</th>
-                    <th>Còn lại</th>
-                    <th>Nhóm</th>
+                    <th>{t("mer.inventory.expiryDate")}</th>
+                    <th>{t("mer.inventory.daysLeft")}</th>
+                    <th>{t("mer.inventory.remaining")}</th>
+                    <th>{t("mer.inventory.category")}</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -1598,8 +1590,8 @@ function ExpiryReportSection({ withScan }: { withScan?: boolean }) {
                           color={r.bucket === "expired" ? "danger" : "warning"}
                         >
                           {r.bucket === "expired"
-                            ? "Đã hết hạn"
-                            : "Sắp hết hạn"}
+                            ? t("mer.inventory.expired")
+                            : t("mer.inventory.expiringSoon2")}
                         </Badge>
                       </td>
                     </tr>
@@ -1610,9 +1602,7 @@ function ExpiryReportSection({ withScan }: { withScan?: boolean }) {
           )}
           {withScan && (
             <p className="text-muted fs-13 mt-3 mb-0">
-              Lần quét sẽ ghi cảnh báo cho các lô hết hạn / sắp hết hạn để theo
-              dõi tại mục Báo cáo &amp; Cảnh báo.
-            </p>
+              {t("mer.inventory.theScanRecordsAlertsForExpiredExpiring")}{" "}</p>
           )}
         </CardBody>
       </Card>
@@ -1621,6 +1611,7 @@ function ExpiryReportSection({ withScan }: { withScan?: boolean }) {
 }
 
 function FefoSection() {
+  const { t } = useTranslation();
   const orgId = useOrgId();
   const [warehouses, setWarehouses] = useState<Warehouse[]>([]);
   const [form, setForm] = useState({
@@ -1647,8 +1638,7 @@ function FefoSection() {
       <Card>
         <CardBody>
           <h5 className="card-title mb-3">
-            Gợi ý xuất kho FEFO (hết hạn trước xuất trước)
-          </h5>
+            {t("mer.inventory.fefoPickingSuggestionFirstExpiryFirstOut")}{" "}</h5>
           <div className="d-flex gap-2 mb-3 flex-wrap">
             <Input
               type="select"
@@ -1690,14 +1680,14 @@ function FefoSection() {
                       })
                     );
                   } catch (e: any) {
-                    setError(errText(e, "Không lấy được gợi ý FEFO."));
+                    setError(errText(e, t("mer.inventory.couldNotGetTheFefoSuggestion")));
                   } finally {
                     setBusy(false);
                   }
                 })()
               }
             >
-              {busy ? <Spinner size="sm" /> : "Lấy gợi ý"}
+              {busy ? <Spinner size="sm" /> : t("mer.inventory.getSuggestion")}
             </Button>
           </div>
           {suggestion && (
@@ -1705,9 +1695,9 @@ function FefoSection() {
               <Table hover className="align-middle mb-2">
                 <thead>
                   <tr>
-                    <th>Mã lô</th>
-                    <th>Hạn dùng</th>
-                    <th>Số lượng lấy</th>
+                    <th>{t("mer.inventory.lotCode")}</th>
+                    <th>{t("mer.inventory.expiryDate")}</th>
+                    <th>{t("mer.inventory.pickQuantity")}</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -1725,10 +1715,7 @@ function FefoSection() {
                 </tbody>
               </Table>
               <p className="fs-13 mb-0">
-                Yêu cầu {suggestion.requested} · thiếu {suggestion.shortfall} ·
-                bỏ qua {suggestion.expiredSkipped} đơn vị đã hết hạn (không bao
-                giờ gợi ý cho đơn bán).
-              </p>
+                {t("mer.inventory.requested")}{" "}{suggestion.requested} {" "}{t("mer.inventory.short")}{" "}{suggestion.shortfall} {" "}{t("mer.inventory.skipped")}{" "}{suggestion.expiredSkipped} {" "}{t("mer.inventory.expiredUnitsNeverSuggestedForSalesOrders")}{" "}</p>
             </React.Fragment>
           )}
         </CardBody>
@@ -1738,6 +1725,7 @@ function FefoSection() {
 }
 
 function LabelTemplatesSection() {
+  const { t } = useTranslation();
   const orgId = useOrgId();
   const [templates, setTemplates] = useState<BarcodeLabelTemplate[]>([]);
   const [form, setForm] = useState({
@@ -1757,7 +1745,7 @@ function LabelTemplatesSection() {
     try {
       setTemplates(await listLabelTemplates(orgId));
     } catch (e: any) {
-      setError(errText(e, "Không tải được mẫu tem."));
+      setError(errText(e, t("mer.inventory.couldNotLoadLabelTemplates")));
     }
   }, [orgId]);
 
@@ -1771,11 +1759,11 @@ function LabelTemplatesSection() {
       {success && <Alert color="success">{success}</Alert>}
       <Card>
         <CardBody>
-          <h5 className="card-title mb-3">Mẫu tem mã vạch</h5>
+          <h5 className="card-title mb-3">{t("mer.inventory.barcodeLabelTemplates")}</h5>
           <Row>
             <Col md={3}>
               <FormGroup>
-                <Label>Tên mẫu</Label>
+                <Label>{t("mer.inventory.templateName")}</Label>
                 <Input
                   value={form.name}
                   onChange={e => setForm({ ...form, name: e.target.value })}
@@ -1784,7 +1772,7 @@ function LabelTemplatesSection() {
             </Col>
             <Col md={2}>
               <FormGroup>
-                <Label>Rộng / cao (mm)</Label>
+                <Label>{t("mer.inventory.widthHeightMm")}</Label>
                 <div className="d-flex gap-1">
                   <Input
                     type="number"
@@ -1805,7 +1793,7 @@ function LabelTemplatesSection() {
             </Col>
             <Col md={2}>
               <FormGroup>
-                <Label>Số bản mặc định</Label>
+                <Label>{t("mer.inventory.defaultCopies")}</Label>
                 <Input
                   type="number"
                   value={form.defaultCopies}
@@ -1817,14 +1805,14 @@ function LabelTemplatesSection() {
             </Col>
             <Col md={5}>
               <FormGroup>
-                <Label>Trường hiển thị</Label>
+                <Label>{t("mer.inventory.displayedFields")}</Label>
                 <div className="d-flex gap-3 pt-2">
                   {(
                     [
-                      ["showName", "Tên"],
-                      ["showPrice", "Giá"],
+                      ["showName", t("mer.inventory.name")],
+                      ["showPrice", t("mer.inventory.price")],
                       ["showSku", "SKU"],
-                      ["showExpiry", "Hạn dùng"],
+                      ["showExpiry", t("mer.inventory.expiryDate")],
                     ] as const
                   ).map(([key, label]) => (
                     <FormGroup check key={key}>
@@ -1858,49 +1846,48 @@ function LabelTemplatesSection() {
                     showExpiry: form.showExpiry,
                     defaultCopies: Number(form.defaultCopies) || 1,
                   });
-                  setSuccess("Đã tạo mẫu tem.");
+                  setSuccess(t("mer.inventory.labelTemplateCreated"));
                   await load();
                 } catch (e: any) {
-                  setError(errText(e, "Không tạo được mẫu tem."));
+                  setError(errText(e, t("mer.inventory.couldNotCreateTheLabelTemplate")));
                 }
               })()
             }
           >
-            Tạo mẫu tem
-          </Button>
+            {t("mer.inventory.createLabelTemplate")}{" "}</Button>
         </CardBody>
       </Card>
       <Card>
         <CardBody>
-          <h5 className="card-title mb-3">Mẫu tem</h5>
+          <h5 className="card-title mb-3">{t("mer.inventory.labelTemplate")}</h5>
           <Table hover responsive className="align-middle mb-0">
             <thead>
               <tr>
-                <th>Tên</th>
-                <th>Kích thước</th>
-                <th>Trường</th>
-                <th>Bản mặc định</th>
+                <th>{t("mer.inventory.name")}</th>
+                <th>{t("mer.inventory.size")}</th>
+                <th>{t("mer.inventory.fields")}</th>
+                <th>{t("mer.inventory.defaultCopies2")}</th>
                 <th></th>
               </tr>
             </thead>
             <tbody>
-              {templates.map(t => (
-                <tr key={t.id}>
-                  <td className="fw-medium">{t.name}</td>
+              {templates.map(tRow => (
+                <tr key={tRow.id}>
+                  <td className="fw-medium">{tRow.name}</td>
                   <td>
-                    {t.widthMm}×{t.heightMm}mm
+                    {tRow.widthMm}×{tRow.heightMm}mm
                   </td>
                   <td className="fs-12">
                     {[
-                      t.showName && "tên",
-                      t.showPrice && "giá",
-                      t.showSku && "SKU",
-                      t.showExpiry && "hạn dùng",
+                      tRow.showName && t("mer.inventory.name2"),
+                      tRow.showPrice && t("mer.inventory.price2"),
+                      tRow.showSku && "SKU",
+                      tRow.showExpiry && t("mer.inventory.expiryDate2"),
                     ]
                       .filter(Boolean)
                       .join(" · ")}
                   </td>
-                  <td>{t.defaultCopies}</td>
+                  <td>{tRow.defaultCopies}</td>
                   <td className="text-nowrap">
                     <Button
                       size="sm"
@@ -1908,20 +1895,19 @@ function LabelTemplatesSection() {
                       onClick={() =>
                         void (async () => {
                           try {
-                            await updateLabelTemplate(orgId, t.id, {
-                              defaultCopies: t.defaultCopies + 1,
+                            await updateLabelTemplate(orgId, tRow.id, {
+                              defaultCopies: tRow.defaultCopies + 1,
                             });
                             await load();
                           } catch (e: any) {
                             setError(
-                              errText(e, "Không cập nhật được mẫu tem.")
+                              errText(e, t("mer.inventory.couldNotUpdateTheLabelTemplate"))
                             );
                           }
                         })()
                       }
                     >
-                      +1 bản
-                    </Button>{" "}
+                      {t("mer.inventory.n1Copy")}{" "}</Button>{" "}
                     <Button
                       size="sm"
                       color="danger"
@@ -1929,16 +1915,15 @@ function LabelTemplatesSection() {
                       onClick={() =>
                         void (async () => {
                           try {
-                            await deleteLabelTemplate(orgId, t.id);
+                            await deleteLabelTemplate(orgId, tRow.id);
                             await load();
                           } catch (e: any) {
-                            setError(errText(e, "Không xoá được mẫu tem."));
+                            setError(errText(e, t("mer.inventory.couldNotDeleteTheLabelTemplate")));
                           }
                         })()
                       }
                     >
-                      Xoá
-                    </Button>
+                      {t("mer.inventory.delete2")}{" "}</Button>
                   </td>
                 </tr>
               ))}
@@ -1951,6 +1936,7 @@ function LabelTemplatesSection() {
 }
 
 function LabelPrintJobsSection() {
+  const { t } = useTranslation();
   const orgId = useOrgId();
   const [jobs, setJobs] = useState<LabelPrintJob[]>([]);
   const [templates, setTemplates] = useState<BarcodeLabelTemplate[]>([]);
@@ -1970,7 +1956,7 @@ function LabelPrintJobsSection() {
       setTemplates(list);
       if (list[0]) setForm(f => ({ ...f, templateId: list[0].id }));
     } catch (e: any) {
-      setError(errText(e, "Không tải được lệnh in tem."));
+      setError(errText(e, t("mer.inventory.couldNotLoadLabelPrintJobs")));
     }
   }, [orgId]);
 
@@ -1984,11 +1970,11 @@ function LabelPrintJobsSection() {
       {success && <Alert color="success">{success}</Alert>}
       <Card>
         <CardBody>
-          <h5 className="card-title mb-3">Tạo lệnh in tem</h5>
+          <h5 className="card-title mb-3">{t("mer.inventory.createLabelPrintJob")}</h5>
           <Row>
             <Col md={3}>
               <FormGroup>
-                <Label>Mẫu tem</Label>
+                <Label>{t("mer.inventory.labelTemplate")}</Label>
                 <Input
                   type="select"
                   value={form.templateId}
@@ -2006,7 +1992,7 @@ function LabelPrintJobsSection() {
             </Col>
             <Col md={3}>
               <FormGroup>
-                <Label>Phiếu nhập (tuỳ chọn)</Label>
+                <Label>{t("mer.inventory.goodsReceiptOptional")}</Label>
                 <Input
                   value={form.goodsReceiptId}
                   onChange={e =>
@@ -2018,7 +2004,7 @@ function LabelPrintJobsSection() {
             </Col>
             <Col md={6}>
               <FormGroup>
-                <Label>Dòng in: mỗi dòng “SKU” hoặc “SKU×số bản”</Label>
+                <Label>{t("mer.inventory.printLinesEachLineIsSkuOr")}</Label>
                 <Input
                   type="textarea"
                   rows={3}
@@ -2053,30 +2039,29 @@ function LabelPrintJobsSection() {
                   });
                   setSelected(job);
                   setSuccess(
-                    `Đã tạo lệnh in ${job.number} — ${job.totalLabels} tem.`
+                    t("mer.inventory.createdPrintJobLabels", { v0: job.number, v1: job.totalLabels })
                   );
                   await load();
                 } catch (e: any) {
-                  setError(errText(e, "Không tạo được lệnh in."));
+                  setError(errText(e, t("mer.inventory.couldNotCreateThePrintJob")));
                 }
               })()
             }
           >
-            Tạo lệnh in
-          </Button>
+            {t("mer.inventory.createPrintJob")}{" "}</Button>
         </CardBody>
       </Card>
       <Card>
         <CardBody>
-          <h5 className="card-title mb-3">Lệnh in tem</h5>
+          <h5 className="card-title mb-3">{t("mer.inventory.labelPrintJobs")}</h5>
           <Table hover responsive className="align-middle mb-0">
             <thead>
               <tr>
-                <th>Số lệnh</th>
-                <th>Dòng</th>
-                <th>Tổng tem</th>
-                <th>Trạng thái</th>
-                <th>Tạo lúc</th>
+                <th>{t("mer.inventory.jobNumber")}</th>
+                <th>{t("mer.inventory.row")}</th>
+                <th>{t("mer.inventory.totalLabels")}</th>
+                <th>{t("mer.inventory.status")}</th>
+                <th>{t("mer.inventory.created2")}</th>
                 <th></th>
               </tr>
             </thead>
@@ -2094,7 +2079,7 @@ function LabelPrintJobsSection() {
                     <Badge
                       color={j.status === "printed" ? "success" : "warning"}
                     >
-                      {j.status === "printed" ? "Đã in" : "Chờ in"}
+                      {j.status === "printed" ? t("mer.inventory.printed") : t("mer.inventory.awaitingPrint")}
                     </Badge>
                   </td>
                   <td className="fs-13">{fmtTime(j.createdAt)}</td>
@@ -2104,8 +2089,7 @@ function LabelPrintJobsSection() {
                       color="light"
                       onClick={() => setSelected(j)}
                     >
-                      Xem nội dung in
-                    </Button>{" "}
+                      {t("mer.inventory.viewPrintContent")}{" "}</Button>{" "}
                     {j.status === "queued" && (
                       <Button
                         size="sm"
@@ -2118,14 +2102,13 @@ function LabelPrintJobsSection() {
                               await load();
                             } catch (e: any) {
                               setError(
-                                errText(e, "Không đánh dấu được đã in.")
+                                errText(e, t("mer.inventory.couldNotMarkAsPrinted"))
                               );
                             }
                           })()
                         }
                       >
-                        Đã in
-                      </Button>
+                        {t("mer.inventory.printed")}{" "}</Button>
                     )}
                   </td>
                 </tr>
@@ -2134,7 +2117,7 @@ function LabelPrintJobsSection() {
           </Table>
           {selected && (
             <React.Fragment>
-              <h6 className="mt-3">Nội dung in — {selected.number}</h6>
+              <h6 className="mt-3">{t("mer.inventory.printContent")}{" "}{selected.number}</h6>
               <pre
                 className="fs-12 bg-light p-2 rounded"
                 style={{ maxHeight: 200, overflow: "auto" }}
@@ -2142,9 +2125,7 @@ function LabelPrintJobsSection() {
                 {selected.payload}
               </pre>
               <p className="text-muted fs-13 mb-0">
-                Gửi nội dung trên tới máy in tem để in; sau khi in xong, đánh
-                dấu lệnh là Đã in.
-              </p>
+                {t("mer.inventory.sendTheContentAboveToTheLabel")}{" "}</p>
             </React.Fragment>
           )}
         </CardBody>
@@ -2154,6 +2135,7 @@ function LabelPrintJobsSection() {
 }
 
 function BarcodesSection() {
+  const { t } = useTranslation();
   const orgId = useOrgId();
   const [code, setCode] = useState("");
   const [result, setResult] = useState<BarcodeLookup | null>(null);
@@ -2165,12 +2147,12 @@ function BarcodesSection() {
       {error && <Alert color="danger">{error}</Alert>}
       <Card>
         <CardBody>
-          <h5 className="card-title mb-3">Tra cứu mã vạch (quét để bán)</h5>
+          <h5 className="card-title mb-3">{t("mer.inventory.barcodeLookupScanToSell")}</h5>
           <div className="d-flex gap-2 mb-3">
             <Input
               value={code}
               onChange={e => setCode(e.target.value)}
-              placeholder="Quét hoặc nhập mã EAN-13…"
+              placeholder={t("mer.inventory.scanOrEnterAnEan13Code")}
             />
             <Button
               color="primary"
@@ -2181,29 +2163,27 @@ function BarcodesSection() {
                   setError(null);
                   setResult(null);
                   try {
-                    setResult(await lookupBarcode(orgId, code.trim()));
+                    setResult(await lookupBarcode(orgId, code.trim().replace(/\s+/g, " ")));
                   } catch (e: any) {
-                    setError(errText(e, "Không tra được mã vạch."));
+                    setError(errText(e, t("mer.inventory.couldNotLookUpTheBarcode")));
                   } finally {
                     setBusy(false);
                   }
                 })()
               }
             >
-              {busy ? <Spinner size="sm" /> : "Tra cứu"}
+              {busy ? <Spinner size="sm" /> : t("mer.inventory.lookUp")}
             </Button>
           </div>
           {result && (
             <p className="fs-13 mb-0">
-              Mã <code>{result.barcode}</code> → SKU{" "}
+              {t("mer.inventory.code")}{" "}<code>{result.barcode}</code> → SKU{" "}
               <strong>{result.sku}</strong>
               {result.name ? ` · ${result.name}` : ""}
             </p>
           )}
           <p className="text-muted fs-13 mt-3 mb-0">
-            Mỗi SKU có một mã vạch duy nhất — in lại tem luôn dùng lại mã cũ,
-            không sinh mã trùng.
-          </p>
+            {t("mer.inventory.eachSkuHasOneUniqueBarcodeReprinting")}{" "}</p>
         </CardBody>
       </Card>
     </React.Fragment>
