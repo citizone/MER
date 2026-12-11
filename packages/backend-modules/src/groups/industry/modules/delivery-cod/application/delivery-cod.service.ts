@@ -650,7 +650,11 @@ export class DeliveryCodService {
 	listFeeTables(tenantId: string, zone?: string): DeliveryFeeTable[] {
 		return this.store
 			.listFeeTables(tenantId)
-			.filter((row) => zone === undefined || row.zone === zone);
+			.filter(
+				(row) =>
+					zone === undefined ||
+					normalizeSearchText(row.zone) === normalizeSearchText(zone),
+			);
 	}
 
 	getFeeTable(tenantId: string, feeTableId: string): DeliveryFeeTable {
@@ -787,7 +791,12 @@ export class DeliveryCodService {
 	listSlaWindows(tenantId: string, zone?: string): DeliverySlaWindow[] {
 		return this.store
 			.listSlaWindows(tenantId)
-			.filter((window) => zone === undefined || window.zone === zone);
+			.filter(
+				(window) =>
+					zone === undefined ||
+					normalizeSearchText(window.zone) ===
+						normalizeSearchText(zone),
+			);
 	}
 
 	getSlaWindow(tenantId: string, slaWindowId: string): DeliverySlaWindow {
@@ -869,7 +878,12 @@ export class DeliveryCodService {
 			.listFeeTables(tenantId)
 			.filter((row) => {
 				if (!row.active) return false;
-				if (row.zone !== input.zone && row.zone !== "*") return false;
+				if (
+					row.zone !== "*" &&
+					normalizeSearchText(row.zone) !==
+						normalizeSearchText(input.zone)
+				)
+					return false;
 				if (
 					input.distanceKm < row.minDistanceKm ||
 					input.distanceKm > row.maxDistanceKm
@@ -897,7 +911,11 @@ export class DeliveryCodService {
 			.listSlaWindows(tenantId)
 			.filter((window) => {
 				if (!window.active) return false;
-				if (window.zone !== input.zone && window.zone !== "*")
+				if (
+					window.zone !== "*" &&
+					normalizeSearchText(window.zone) !==
+						normalizeSearchText(input.zone)
+				)
 					return false;
 				return (
 					input.distanceKm >= window.minDistanceKm &&

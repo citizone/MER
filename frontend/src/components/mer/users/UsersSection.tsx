@@ -101,11 +101,11 @@ const STATUS_BADGE: Record<AccountStatus, string> = {
   closed: "dark",
 };
 
-const STATUS_LABEL: Record<AccountStatus, string> = {
-  invited: t("mer.users.invited"),
-  active: t("mer.users.active"),
-  suspended: t("mer.users.suspend"),
-  closed: t("mer.users.closed"),
+const STATUS_LABEL_KEYS: Record<AccountStatus, string> = {
+  invited: "mer.users.invited",
+  active: "mer.users.active",
+  suspended: "mer.users.suspend",
+  closed: "mer.users.closed",
 };
 
 const JOB_ROLES: JobRoleName[] = [
@@ -240,9 +240,9 @@ const AccountsView = () => {
                   aria-label={t("mer.users.filterByStatus")}
                 >
                   <option value="">{t("mer.users.allStatuses")}</option>
-                  {Object.entries(STATUS_LABEL).map(([k, v]) => (
+                  {Object.entries(STATUS_LABEL_KEYS).map(([k, v]) => (
                     <option key={k} value={k}>
-                      {v}
+                      {t(v)}
                     </option>
                   ))}
                 </Input>
@@ -301,7 +301,7 @@ const AccountsView = () => {
                         | "dark"
                     }
                   >
-                    {STATUS_LABEL[a.status]}
+                    {t(STATUS_LABEL_KEYS[a.status])}
                   </StatusBadge>
                 ),
               },

@@ -861,7 +861,7 @@ const TagsView = () => {
         <Col xl={7}>
           <Card>
             <CardBody>
-              <h5 className="card-title mb-3">Tags storefront</h5>
+              <h5 className="card-title mb-3">{t("mer.common.storefrontTags")}</h5>
               {!page ? (
                 <Spinner size="sm" />
               ) : (
@@ -1084,7 +1084,7 @@ const StorefrontsView = () => {
                       <tr>
                         <th>Slug</th>
                         <th>{t("mer.productSeo.name")}</th>
-                        <th>Base URL</th>
+                        <th>{t("mer.common.baseUrl")}</th>
                         <th>{t("mer.productSeo.language")}</th>
                         <th></th>
                       </tr>
@@ -1151,7 +1151,7 @@ const StorefrontsView = () => {
             <CardBody>
               <h5 className="card-title mb-3">{t("mer.productSeo.createStorefront")}</h5>
               <FormGroup>
-                <Label>Slug storefront</Label>
+                <Label>{t("mer.common.storefrontSlug")}</Label>
                 <Input
                   value={form.slug}
                   onChange={e => setForm({ ...form, slug: e.target.value })}
@@ -1166,7 +1166,7 @@ const StorefrontsView = () => {
                 />
               </FormGroup>
               <FormGroup>
-                <Label>Base URL</Label>
+                <Label>{t("mer.common.baseUrl")}</Label>
                 <Input
                   value={form.baseUrl}
                   onChange={e => setForm({ ...form, baseUrl: e.target.value })}
@@ -1452,7 +1452,7 @@ const BrandsView = () => {
                 />
               </FormGroup>
               <FormGroup>
-                <Label>Logo URL</Label>
+                <Label>{t("mer.common.logoUrl")}</Label>
                 <Input
                   value={form.logoUrl}
                   onChange={e => setForm({ ...form, logoUrl: e.target.value })}
@@ -2223,7 +2223,7 @@ const ProductSeoSection = ({ section }: { section: string }) => {
     products: t("mer.productSeo.storefrontProductsSlugs"),
     audit: t("mer.productSeo.seoCheckAudit"),
     categories: t("mer.productSeo.storefrontCategories"),
-    tags: "Tags storefront",
+    tags: t("mer.common.storefrontTags"),
     storefronts: t("mer.productSeo.storefrontConfiguration"),
     brands: t("mer.productSeo.brandPagesLanding"),
     "trade-in": t("mer.productSeo.tradeInPageLanding"),

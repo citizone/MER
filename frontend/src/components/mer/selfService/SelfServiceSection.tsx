@@ -263,7 +263,7 @@ const OrdersView = ({ userId: initialUserId }: { userId: string }) => {
           <div className="d-flex gap-2 align-items-end mb-3">
             <FormGroup className="mb-0 flex-grow-1">
               <Label>{t("mer.selfService.customerAccount")}</Label>
-              <Input value={userId} onChange={e => { setUserId(e.target.value); setPageNum(1); }} placeholder="userId" />
+              <Input value={userId} onChange={e => { setUserId(e.target.value); setPageNum(1); }} placeholder={t("mer.common.userId")} />
             </FormGroup>
           </div>
           <h5 className="card-title mb-3">{t("mer.selfService.customerOrdersAllSourcesPosOmnichannelB2b")}</h5>
@@ -387,7 +387,7 @@ const ReturnsView = ({ userId: initialUserId }: { userId: string }) => {
               </Input>
             </FormGroup>
             <FormGroup className="mb-0 flex-grow-1">
-              <Label>Order ID</Label>
+              <Label>{t("mer.common.orderId")}</Label>
               <Input value={form.orderId} onChange={e => setForm({ ...form, orderId: e.target.value })} />
             </FormGroup>
             <FormGroup className="mb-0 flex-grow-1">

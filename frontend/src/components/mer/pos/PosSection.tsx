@@ -67,6 +67,7 @@ import {
   fmtNum,
   fmtTime,
   fmtVnd,
+  numberLocale,
   useOrgId,
 } from "@/components/mer/shared";
 import {
@@ -496,15 +497,15 @@ function PosDashboard({
             labels: {
               formatter: (v: number) =>
                 Math.abs(v) >= 1_000_000
-                  ? `${(v / 1_000_000).toLocaleString("vi-VN")} tr`
-                  : v.toLocaleString("vi-VN"),
+                  ? `${(v / 1_000_000).toLocaleString(numberLocale())} ${t("mer.pos.millionSuffix")}`
+                  : v.toLocaleString(numberLocale()),
             },
           },
           {
             opposite: true,
             title: { text: t("mer.pos.orders") },
             labels: {
-              formatter: (v: number) => Math.round(v).toLocaleString("vi-VN"),
+              formatter: (v: number) => Math.round(v).toLocaleString(numberLocale()),
             },
           },
         ],

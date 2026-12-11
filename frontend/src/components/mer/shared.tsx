@@ -13,7 +13,7 @@ import { useTranslation } from "react-i18next";
 // PaginatedResult lists.
 // ─────────────────────────────────────────────────────────────────────────────
 
-const numberLocale = (): string =>
+export const numberLocale = (): string =>
   i18n.language?.startsWith("en") ? "en-US" : "vi-VN";
 
 export const fmtTime = (ms?: number | null): string =>

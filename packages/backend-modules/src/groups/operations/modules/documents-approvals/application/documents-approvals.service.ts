@@ -7,6 +7,7 @@ import {
 	createCorrelationId,
 	paginate,
 	parsePageQuery,
+	normalizeSearchText,
 } from "@mer/backend-platform";
 import type { AuditStore, PaginatedResult } from "@mer/backend-platform";
 import { OutboxStore } from "@mer/backend-platform/src/events/outbox";
@@ -158,7 +159,8 @@ export class DocumentsApprovalsService {
 					return false;
 				if (
 					filter.documentType !== undefined &&
-					document.documentType !== filter.documentType
+					normalizeSearchText(document.documentType) !==
+						normalizeSearchText(filter.documentType)
 				)
 					return false;
 				return true;

@@ -16,7 +16,7 @@ import {
   Table,
 } from "reactstrap";
 import BreadCrumb from "@/components/Common/BreadCrumb";
-import { ErrorNotice, errText, fmtTime, useOrgId } from "@/components/mer/shared";
+import { ErrorNotice, errText, fmtTime, numberLocale, useOrgId } from "@/components/mer/shared";
 import {
   CrudDataTable,
   CrudRowActions,
@@ -48,6 +48,10 @@ import {
 import { useTranslation } from "react-i18next";
 import i18n from "@/components/Common/data/i18n";
 import { matchesSearch } from "@/lib/mer/text";
+import {
+  localizeSystemName,
+  type SystemNamedRecord,
+} from "@/lib/mer/systemLabels";
 // Module-level labels/configs cannot call hooks; they resolve through the
 // same i18next instance (keySeparator: false). Components shadow this with
 // useTranslation() so they re-render on language change.
@@ -145,84 +149,84 @@ export interface PlatformSectionConfig {
   emptyHint?: string;
 }
 
-const FIELD_LABELS: Record<string, string> = {
-  id: t("mer.platform.code"),
-  code: t("mer.platform.code"),
-  slug: t("mer.platform.code"),
-  name: t("mer.platform.name"),
-  title: t("mer.platform.title"),
-  status: t("mer.platform.status"),
-  description: t("mer.platform.description"),
-  version: t("mer.platform.version"),
-  group: t("mer.platform.group"),
-  tier: t("mer.platform.tier"),
-  core: t("mer.platform.coreModule"),
-  enabled: t("mer.platform.enabled"),
-  autoEnabled: t("mer.platform.enabledByDependency"),
-  domains: t("mer.platform.domain"),
-  primaryDomain: t("mer.platform.primaryDomain"),
-  locale: t("mer.platform.language"),
-  timezone: t("mer.platform.timeZone"),
+const FIELD_LABEL_KEYS: Record<string, string> = {
+  id: "mer.platform.code",
+  code: "mer.platform.code",
+  slug: "mer.platform.code",
+  name: "mer.platform.name",
+  title: "mer.platform.title",
+  status: "mer.platform.status",
+  description: "mer.platform.description",
+  version: "mer.platform.version",
+  group: "mer.platform.group",
+  tier: "mer.platform.tier",
+  core: "mer.platform.coreModule",
+  enabled: "mer.platform.enabled",
+  autoEnabled: "mer.platform.enabledByDependency",
+  domains: "mer.platform.domain",
+  primaryDomain: "mer.platform.primaryDomain",
+  locale: "mer.platform.language",
+  timezone: "mer.platform.timeZone",
   modules: "Module",
   siteId: "Website",
-  siteCode: t("mer.platform.websiteCode"),
-  typeCode: t("mer.platform.contentType"),
-  objectType: t("mer.platform.object"),
-  objectCode: t("mer.platform.object"),
-  key: t("mer.platform.key"),
-  label: t("mer.platform.label"),
-  type: t("mer.platform.type"),
-  required: t("mer.platform.required"),
-  blueprintCode: t("mer.platform.websitePackage"),
-  customerName: t("mer.platform.customer"),
-  contactEmail: t("mer.platform.contactEmail"),
-  checklist: t("mer.platform.handoverChecklist"),
-  targetVersion: t("mer.platform.targetVersion"),
-  priceVnd: t("mer.platform.price"),
-  province: t("mer.platform.provinceCity"),
-  district: t("mer.platform.district"),
-  phone: t("mer.platform.phoneNumber"),
+  siteCode: "mer.platform.websiteCode",
+  typeCode: "mer.platform.contentType",
+  objectType: "mer.platform.object",
+  objectCode: "mer.platform.object",
+  key: "mer.platform.key",
+  label: "mer.platform.label",
+  type: "mer.platform.type",
+  required: "mer.platform.required",
+  blueprintCode: "mer.platform.websitePackage",
+  customerName: "mer.platform.customer",
+  contactEmail: "mer.platform.contactEmail",
+  checklist: "mer.platform.handoverChecklist",
+  targetVersion: "mer.platform.targetVersion",
+  priceVnd: "mer.platform.price",
+  province: "mer.platform.provinceCity",
+  district: "mer.platform.district",
+  phone: "mer.platform.phoneNumber",
   email: "Email",
-  createdAt: t("mer.platform.createdDate"),
-  updatedAt: t("mer.platform.updated"),
-  publishedAt: t("mer.platform.publishedDate"),
-  expiresAt: t("mer.platform.expires"),
-  lastUsedAt: t("mer.platform.lastUsed"),
-  revokedAt: t("mer.platform.revoked"),
-  prefix: t("mer.platform.keyPrefix"),
-  environment: t("mer.platform.environment"),
-  scopes: t("mer.platform.permissionScopes"),
-  rateLimitPerMinute: t("mer.platform.limitMinute"),
-  categoryCode: t("mer.platform.category"),
-  posterId: t("mer.platform.poster"),
-  listingId: t("mer.platform.listing"),
-  reason: t("mer.platform.reason"),
-  priority: t("mer.platform.priority"),
-  authorId: t("mer.platform.author"),
-  editorId: t("mer.platform.editor"),
-  dueAt: t("mer.platform.deadline"),
-  scheduledAt: t("mer.platform.scheduled"),
-  articleRef: t("mer.platform.article"),
-  slot: t("mer.platform.homepageSlot"),
-  items: t("mer.platform.item"),
-  fields: t("mer.platform.dataField"),
-  parentCode: t("mer.platform.parentCategory"),
-  order: t("mer.platform.order"),
-  active: t("mer.platform.active"),
-  propertyCode: t("mer.platform.property"),
-  kind: t("mer.platform.listingType"),
-  areaM2: t("mer.platform.areaM"),
-  bedrooms: t("mer.platform.bedrooms"),
-  bathrooms: t("mer.platform.bathrooms"),
-  legalStatus: t("mer.platform.legalStatus"),
-  address: t("mer.platform.address"),
-  developer: t("mer.platform.developer"),
-  message: t("mer.platform.content"),
-  rolloutPercent: t("mer.platform.rolloutPercentage"),
-  defaultEnabled: t("mer.platform.enabledByDefault"),
-  apiVersion: t("mer.platform.compatibleVersion"),
-  hooks: t("mer.platform.extensionPoints"),
-  permissions: t("mer.platform.permissions"),
+  createdAt: "mer.platform.createdDate",
+  updatedAt: "mer.platform.updated",
+  publishedAt: "mer.platform.publishedDate",
+  expiresAt: "mer.platform.expires",
+  lastUsedAt: "mer.platform.lastUsed",
+  revokedAt: "mer.platform.revoked",
+  prefix: "mer.platform.keyPrefix",
+  environment: "mer.platform.environment",
+  scopes: "mer.platform.permissionScopes",
+  rateLimitPerMinute: "mer.platform.limitMinute",
+  categoryCode: "mer.platform.category",
+  posterId: "mer.platform.poster",
+  listingId: "mer.platform.listing",
+  reason: "mer.platform.reason",
+  priority: "mer.platform.priority",
+  authorId: "mer.platform.author",
+  editorId: "mer.platform.editor",
+  dueAt: "mer.platform.deadline",
+  scheduledAt: "mer.platform.scheduled",
+  articleRef: "mer.platform.article",
+  slot: "mer.platform.homepageSlot",
+  items: "mer.platform.item",
+  fields: "mer.platform.dataField",
+  parentCode: "mer.platform.parentCategory",
+  order: "mer.platform.order",
+  active: "mer.platform.active",
+  propertyCode: "mer.platform.property",
+  kind: "mer.platform.listingType",
+  areaM2: "mer.platform.areaM",
+  bedrooms: "mer.platform.bedrooms",
+  bathrooms: "mer.platform.bathrooms",
+  legalStatus: "mer.platform.legalStatus",
+  address: "mer.platform.address",
+  developer: "mer.platform.developer",
+  message: "mer.platform.content",
+  rolloutPercent: "mer.platform.rolloutPercentage",
+  defaultEnabled: "mer.platform.enabledByDefault",
+  apiVersion: "mer.platform.compatibleVersion",
+  hooks: "mer.platform.extensionPoints",
+  permissions: "mer.platform.permissions",
 };
 
 const STATUS_COLORS: Record<string, CrudBadgeColor> = {
@@ -280,12 +284,8 @@ function displayValue(value: unknown): string {
     return value
       .map(item =>
         item && typeof item === "object"
-          ? String(
-              (item as PlatformRow).label ??
-                (item as PlatformRow).name ??
-                (item as PlatformRow).code ??
-                JSON.stringify(item)
-            )
+          ? localizeSystemName(t, item as SystemNamedRecord) ||
+            String((item as PlatformRow).code ?? JSON.stringify(item))
           : String(item)
       )
       .join(", ");
@@ -463,7 +463,7 @@ export default function PlatformCrudView({
         if (col.kind === "time") return fmtTime(Number(value) || null);
         if (col.kind === "money") {
           return typeof value === "number"
-            ? `${value.toLocaleString("vi-VN")} ₫`
+            ? `${value.toLocaleString(numberLocale())} ₫`
             : "—";
         }
         if (col.kind === "count") {
@@ -626,7 +626,7 @@ export default function PlatformCrudView({
                         {t("mer.platform.total")}
                       </p>
                       <h4 className="fs-22 fw-semibold ff-secondary mb-0">
-                        {rows.length.toLocaleString("vi-VN")}
+                        {rows.length.toLocaleString(numberLocale())}
                       </h4>
                     </CardBody>
                   </Card>
@@ -639,7 +639,7 @@ export default function PlatformCrudView({
                           {t(platformStatusLabel(key))}
                         </p>
                         <h4 className="fs-22 fw-semibold ff-secondary mb-0">
-                          {count.toLocaleString("vi-VN")}
+                          {count.toLocaleString(numberLocale())}
                         </h4>
                       </CardBody>
                     </Card>
@@ -822,6 +822,7 @@ export default function PlatformCrudView({
                     .filter(
                       ([key, value]) =>
                         !["tenantId", "keyHash", "id"].includes(key) &&
+                        !/(nameKey|titleKey|labelKey|descriptionKey|categoryKey)$/.test(key) &&
                         !(
                           typeof value === "string" &&
                           /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(
@@ -832,7 +833,7 @@ export default function PlatformCrudView({
                     .map(([key, value]) => (
                       <tr key={key}>
                         <th style={{ width: 220 }}>
-                          {FIELD_LABELS[key] ?? key}
+                          {FIELD_LABEL_KEYS[key] ? t(FIELD_LABEL_KEYS[key]) : key}
                         </th>
                         <td>
                           {key === "checklist" && Array.isArray(value) ? (
@@ -848,7 +849,7 @@ export default function PlatformCrudView({
                                           : "ri-checkbox-blank-circle-line text-muted me-2"
                                       }
                                     ></i>
-                                    {String(entry.label ?? entry.key ?? "")}
+                                    {localizeSystemName(t, entry as SystemNamedRecord) || String(entry.key ?? "")}
                                   </li>
                                 );
                               })}

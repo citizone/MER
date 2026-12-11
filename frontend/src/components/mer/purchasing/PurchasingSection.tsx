@@ -45,6 +45,7 @@ import {
   errText,
   fmtTime,
   fmtVnd,
+  numberLocale,
 } from "@/components/mer/shared";
 import {
   CrudDataTable,
@@ -93,7 +94,7 @@ const orderLabel = (orders: PurchaseOrder[], id: string): string =>
   orders.find(o => o.id === id)?.number ?? "—";
 
 const fmtDate = (ms?: number) =>
-  ms ? new Date(ms).toLocaleDateString("vi-VN") : "—";
+  ms ? new Date(ms).toLocaleDateString(numberLocale()) : "—";
 
 const toMs = (value: string): number | undefined => {
   if (!value) return undefined;

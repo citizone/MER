@@ -5,6 +5,7 @@ import {
 	paginate,
 	parsePageQuery,
 	matchesSearch,
+	normalizeSearchText,
 } from "@mer/backend-platform"
 import type { PaginatedResult } from "@mer/backend-platform"
 import {
@@ -1067,7 +1068,11 @@ export class ManageProducts {
 			query.brands !== undefined &&
 			query.brands.length > 0 &&
 			!query.brands.includes(item.brandId ?? "") &&
-			!query.brands.includes(item.brandName ?? "")
+			!query.brands.some(
+				(brand) =>
+					normalizeSearchText(brand) ===
+					normalizeSearchText(item.brandName ?? ""),
+			)
 		)
 			return false
 		if (
@@ -1089,7 +1094,15 @@ export class ManageProducts {
 			if (except === `attr:${key}`) continue
 			if (values.length === 0) continue
 			const value = item.attributes[key]
-			if (value === undefined || !values.includes(value)) return false
+			if (
+				value === undefined ||
+				!values.some(
+					(candidate) =>
+						normalizeSearchText(candidate) ===
+						normalizeSearchText(value),
+				)
+			)
+				return false
 		}
 		return true
 	}

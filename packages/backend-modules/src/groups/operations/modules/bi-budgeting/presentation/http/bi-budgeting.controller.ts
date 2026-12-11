@@ -49,6 +49,7 @@ export class BiBudgetingController {
 		@Body()
 		body: {
 			name: string;
+			nameKey?: string | null;
 			period: string;
 			version?: number;
 			varianceThresholdPct?: number;
@@ -87,6 +88,7 @@ export class BiBudgetingController {
 		@Body()
 		body: Partial<{
 			name: string;
+			nameKey?: string | null;
 			status: Budget["status"];
 			varianceThresholdPct: number;
 		}> &
@@ -119,6 +121,7 @@ export class BiBudgetingController {
 		body: {
 			accountCode: string;
 			category?: string;
+			categoryKey?: string;
 			branchId?: string;
 			departmentId?: string;
 			amount: number;
@@ -151,6 +154,7 @@ export class BiBudgetingController {
 		body: {
 			budgetId: string;
 			name: string;
+			nameKey?: string | null;
 			revenueGrowthPct?: number;
 			costGrowthPct?: number;
 			accountAdjustments?: { accountCode: string; deltaPct: number }[];
@@ -190,6 +194,7 @@ export class BiBudgetingController {
 		@Body()
 		body: Partial<{
 			name: string;
+			nameKey?: string | null;
 			revenueGrowthPct: number;
 			costGrowthPct: number;
 			accountAdjustments: { accountCode: string; deltaPct: number }[];
@@ -238,6 +243,7 @@ export class BiBudgetingController {
 		body: {
 			key: string;
 			name: string;
+			nameKey?: string | null;
 			kind: KpiDefinition["kind"];
 			accountCode?: string;
 			unit?: "VND" | "count";
@@ -276,6 +282,7 @@ export class BiBudgetingController {
 		@Body()
 		body: Partial<{
 			name: string;
+			nameKey?: string | null;
 			kind: KpiDefinition["kind"];
 			accountCode?: string;
 			unit: "VND" | "count";
@@ -312,6 +319,7 @@ export class BiBudgetingController {
 			role: string;
 			type: DashboardWidget["type"];
 			title: string;
+			titleKey?: string | null;
 			kpiKey?: string;
 			budgetId?: string;
 			config?: Record<string, unknown>;
@@ -341,6 +349,7 @@ export class BiBudgetingController {
 		@Body()
 		body: Partial<{
 			title: string;
+			titleKey?: string | null;
 			kpiKey?: string;
 			budgetId?: string;
 			config?: Record<string, unknown>;

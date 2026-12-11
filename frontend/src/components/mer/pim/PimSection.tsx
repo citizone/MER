@@ -72,11 +72,11 @@ import i18n from "@/components/Common/data/i18n";
 const t = (key: string, options?: Record<string, unknown>): string =>
   i18n.t(key, options as never) as unknown as string;
 
-const PROFILE_STATUS: Record<string, { label: string; color: string }> = {
-  draft: { label: t("mer.pim.draft"), color: "warning" },
-  "in-review": { label: t("mer.pim.pendingReview"), color: "info" },
-  approved: { label: t("mer.pim.approved"), color: "success" },
-  rejected: { label: t("mer.pim.rejected"), color: "danger" },
+const PROFILE_STATUS: Record<string, { labelKey: string; color: string }> = {
+  draft: { labelKey: "mer.pim.draft", color: "warning" },
+  "in-review": { labelKey: "mer.pim.pendingReview", color: "info" },
+  approved: { labelKey: "mer.pim.approved", color: "success" },
+  rejected: { labelKey: "mer.pim.rejected", color: "danger" },
 };
 
 const parseJson = <T,>(text: string, fallback: T): T => {
@@ -341,7 +341,7 @@ const ProfilesView = () => {
           <Row className="g-2 mb-3">
             <Col md={2}>
               <FormGroup className="mb-0">
-                <Label>Product ID</Label>
+                <Label>{t("mer.common.productId")}</Label>
                 <Input value={productId} onChange={e => setProductId(e.target.value)} />
               </FormGroup>
             </Col>
@@ -398,7 +398,7 @@ const ProfilesView = () => {
               <option value="">{t("mer.pim.all")}</option>
               {Object.entries(PROFILE_STATUS).map(([k, v]) => (
                 <option key={k} value={k}>
-                  {v.label}
+                  {t(v.labelKey)}
                 </option>
               ))}
             </Input>
@@ -428,7 +428,7 @@ const ProfilesView = () => {
                     <td>v{p.version}</td>
                     <td>
                       <Badge color={PROFILE_STATUS[p.status]?.color ?? "secondary"}>
-                        {PROFILE_STATUS[p.status]?.label ?? p.status}
+                        {PROFILE_STATUS[p.status] ? t(PROFILE_STATUS[p.status].labelKey) : p.status}
                       </Badge>
                       {p.status === "rejected" && p.rejectionReason && (
                         <div className="text-danger fs-12">{p.rejectionReason}</div>
@@ -642,7 +642,7 @@ const ChannelSkuMappingsView = () => {
           <Row className="g-2 mb-3">
             <Col md={3}>
               <FormGroup className="mb-0">
-                <Label>Product ID</Label>
+                <Label>{t("mer.common.productId")}</Label>
                 <Input value={productId} onChange={e => setProductId(e.target.value)} />
               </FormGroup>
             </Col>

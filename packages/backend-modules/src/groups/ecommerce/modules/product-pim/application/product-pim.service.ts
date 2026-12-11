@@ -9,6 +9,7 @@ import {
 	createCorrelationId,
 	paginate,
 	parsePageQuery,
+	normalizeSearchText,
 } from "@mer/backend-platform";
 import type { AuditStore, PaginatedResult } from "@mer/backend-platform";
 import { OutboxStore } from "@mer/backend-platform/src/events/outbox";
@@ -821,7 +822,8 @@ export class ProductPimService {
 			.filter(
 				(mapping) =>
 					(filter.channel === undefined ||
-						mapping.channel === filter.channel) &&
+						normalizeSearchText(mapping.channel) ===
+								normalizeSearchText(filter.channel)) &&
 					(filter.productId === undefined ||
 						mapping.productId === filter.productId),
 			)

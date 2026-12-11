@@ -94,6 +94,10 @@ import {
   type ScheduledReport,
   type SuggestionQuality,
 } from "@/lib/mer/reporting";
+import {
+  localizeSystemMessage,
+  localizeSystemName,
+} from "@/lib/mer/systemLabels";
 
 // ─────────────────────────────────────────────────────────────────────────────
 // reporting-alerts admin screens (sprint 2 professionalization).
@@ -463,7 +467,7 @@ function DefinitionsView({ onRun }: { onRun?: (d: ReportDefinition) => void }) {
             header: t("mer.reporting.report"),
             render: d => (
               <div>
-                <div className="fw-medium">{d.name}</div>
+                <div className="fw-medium">{localizeSystemName(t, d)}</div>
                 <div className="text-muted fs-12">
                   {d.code} · {pairLabel(CATEGORY_LABELS, d.category)}
                 </div>
@@ -655,7 +659,7 @@ function ReportsView() {
                 )}
                 {definitions.map(d => (
                   <option key={d.id} value={d.id}>
-                    {d.name} — {metricLabel(d.metric)}
+                    {localizeSystemName(t, d)} — {metricLabel(d.metric)}
                   </option>
                 ))}
               </Input>
@@ -1008,7 +1012,7 @@ function SchedulesView() {
       required: true,
       col: 6,
       disabled: editing !== "new",
-      options: definitions.map(d => ({ value: d.id, label: d.name })),
+      options: definitions.map(d => ({ value: d.id, label: localizeSystemName(t, d) })),
     },
     { name: "name", label: t("mer.reporting.scheduleName"), required: true, col: 6 },
     {
@@ -1111,7 +1115,7 @@ function SchedulesView() {
             header: t("mer.reporting.schedule"),
             render: s => (
               <div>
-                <div className="fw-medium">{s.name}</div>
+                <div className="fw-medium">{localizeSystemName(t, s)}</div>
                 <div className="text-muted fs-12">{definitionName(s.definitionId)}</div>
               </div>
             ),
@@ -1416,7 +1420,7 @@ function AlertRulesView() {
         emptyTitle={t("mer.reporting.noAlertRulesYet")}
         emptyHint={t("mer.reporting.createARuleToGetAlertedWhenA")}
         columns={[
-          { key: "name", header: t("mer.reporting.rule"), render: r => <span className="fw-medium">{r.name}</span> },
+          { key: "name", header: t("mer.reporting.rule"), render: r => <span className="fw-medium">{localizeSystemName(t, r)}</span> },
           { key: "metric", header: t("mer.reporting.metric"), render: r => metricLabel(r.metric) },
           {
             key: "condition",
@@ -1601,7 +1605,7 @@ function AlertsView() {
   const filtered = useMemo(() => {
     const items = page?.items ?? [];
     if (!q) return items;
-    return items.filter(i => matchesSearch(metricLabel(i.metric), q));
+    return items.filter(i => matchesSearch(q, metricLabel(i.metric)));
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [page, q]);
   const rows = filtered.slice((pageNum - 1) * PAGE_SIZE, pageNum * PAGE_SIZE);
@@ -1840,8 +1844,8 @@ function AlertTasksView() {
       q
         ? rows.filter(
             r =>
-              matchesSearch(r.assigneeId, q) ||
-              matchesSearch(r.note ?? "", q)
+              matchesSearch(q, r.assigneeId) ||
+              matchesSearch(q, r.note ?? "")
           )
         : rows,
     [rows, q]
@@ -1977,7 +1981,7 @@ function DigestsView() {
 
   const filtered = useMemo(
     () =>
-      q ? rows.filter(r => matchesSearch(r.subject, q)) : rows,
+      q ? rows.filter(r => matchesSearch(q, r.subject)) : rows,
     [rows, q]
   );
   const pageRows = filtered.slice((pageNum - 1) * PAGE_SIZE, pageNum * PAGE_SIZE);
@@ -2004,7 +2008,7 @@ function DigestsView() {
         addLabel={t("mer.reporting.createDigest")}
         emptyTitle={t("mer.reporting.noDigestsYet")}
         columns={[
-          { key: "subject", header: t("mer.reporting.subject"), render: r => <span className="fw-medium">{r.subject}</span> },
+          { key: "subject", header: t("mer.reporting.subject"), render: r => <span className="fw-medium">{localizeSystemMessage(t, r.subjectKey, r.subjectParams, r.subject)}</span> },
           {
             key: "window",
             header: t("mer.reporting.window"),
@@ -2050,7 +2054,7 @@ function DigestsView() {
         <Card className="mt-3">
           <CardBody>
             <div className="d-flex justify-content-between align-items-start mb-2">
-              <h5 className="card-title mb-0">{viewing.subject}</h5>
+              <h5 className="card-title mb-0">{localizeSystemMessage(t, viewing.subjectKey, viewing.subjectParams, viewing.subject)}</h5>
               <Button size="sm" color="light" onClick={() => setViewing(null)}>
                 {t("mer.reporting.close")}
               </Button>
@@ -2135,7 +2139,7 @@ function RunsView() {
   const filtered = useMemo(() => {
     const items = page?.items ?? [];
     return q
-      ? items.filter(r => matchesSearch(metricLabel(r.metric), q))
+      ? items.filter(r => matchesSearch(q, metricLabel(r.metric)))
       : items;
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [page, q]);
@@ -2240,7 +2244,7 @@ function SuggestionsView() {
 
   const filtered = useMemo(() => {
     const items = page?.items ?? [];
-    return q ? items.filter(s => matchesSearch(s.sku, q)) : items;
+    return q ? items.filter(s => matchesSearch(q, s.sku)) : items;
   }, [page, q]);
   const rows = filtered.slice((pageNum - 1) * PAGE_SIZE, pageNum * PAGE_SIZE);
 

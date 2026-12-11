@@ -5,6 +5,7 @@ import {
 	createCorrelationId,
 	paginate,
 	parsePageQuery,
+	normalizeSearchText,
 } from "@mer/backend-platform";
 import type { AuditStore, PaginatedResult } from "@mer/backend-platform";
 import { OutboxStore } from "@mer/backend-platform/src/events/outbox";
@@ -323,7 +324,8 @@ export class IntegrationsInvoicingService {
 			.filter((transaction) => {
 				if (
 					filter.provider !== undefined &&
-					transaction.provider !== filter.provider
+					normalizeSearchText(transaction.provider) !==
+						normalizeSearchText(filter.provider)
 				)
 					return false;
 				if (

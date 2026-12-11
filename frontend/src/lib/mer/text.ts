@@ -14,6 +14,9 @@
  */
 export function normalizeSearchText(value: unknown): string {
   if (value === null || value === undefined) return "";
+  if (Array.isArray(value))
+    return normalizeSearchText(value.map(v => normalizeSearchText(v)).join(" "));
+  if (typeof value === "object") return "";
   return String(value)
     .replace(/[đĐ]/g, "d")
     .normalize("NFD")
@@ -26,11 +29,20 @@ export function normalizeSearchText(value: unknown): string {
 
 /**
  * True when the normalised query appears in any of the fields.
- * An empty (or punctuation-only) query matches everything, so list
- * screens can call this unconditionally while filtering.
+ * A space-free comparison is also tried (parity with the backend
+ * helper) so "0901 234 567" finds "0901234567" and "dien thoai"
+ * finds "dienthoai". An empty (or punctuation-only) query matches
+ * everything, so list screens can call this unconditionally.
  */
 export function matchesSearch(query: unknown, ...fields: unknown[]): boolean {
   const needle = normalizeSearchText(query);
   if (!needle) return true;
-  return fields.some(field => normalizeSearchText(field).includes(needle));
+  const compactNeedle = needle.replace(/ /g, "");
+  return fields.some(field => {
+    const haystack = normalizeSearchText(field);
+    return (
+      haystack.includes(needle) ||
+      haystack.replace(/ /g, "").includes(compactNeedle)
+    );
+  });
 }

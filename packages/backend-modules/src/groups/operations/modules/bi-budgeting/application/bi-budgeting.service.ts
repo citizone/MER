@@ -12,6 +12,8 @@ import type { PosSalesService } from "../../../../sales/modules/pos-sales/applic
 import type { CatalogInventoryService } from "../../../../supply/modules/catalog-inventory/application/catalog-inventory.service";
 import {
 	isKpiKind,
+	SEEDED_BUDGET_CATEGORY_KEYS,
+	seededBiNameKey,
 	type Budget,
 	type BudgetLine,
 	type BudgetVariance,
@@ -42,6 +44,68 @@ export interface CallOptions {
 	correlationId?: string;
 	/** When false, the orchestrating caller owns audit + event emission. */
 	emitSideEffects?: boolean;
+}
+
+/** Only system locale keys may be attached to a record name/title. */
+const NAME_KEY_PATTERN = /^mer\.system\.[a-zA-Z][\w.]*$/;
+
+function assertNameKey(value: unknown): string | undefined {
+	if (value === undefined || value === null) return undefined;
+	if (typeof value !== "string" || !NAME_KEY_PATTERN.test(value)) {
+		throw new ApiError(
+			"INVALID_NAME_KEY",
+			"nameKey must be a mer.system.* locale key",
+			400,
+		);
+	}
+	return value;
+}
+
+/**
+ * Attach the seeded-name locale key to a record that predates nameKey
+ * (or was created without one). User-entered names derive nothing and
+ * stay verbatim; the stored record is never mutated on read.
+ */
+function withSeededNameKey<
+	T extends { name: string; nameKey?: string | null; key?: string },
+>(record: T): T {
+	if (record.nameKey) return record;
+	const nameKey = seededBiNameKey(record);
+	return nameKey ? { ...record, nameKey } : record;
+}
+
+function withSeededTitleKey<
+	T extends { title: string; titleKey?: string },
+>(record: T): T {
+	if (record.titleKey) return record;
+	const titleKey = seededBiNameKey(record);
+	return titleKey ? { ...record, titleKey } : record;
+}
+
+function withSeededCategoryKey<
+	T extends { category?: string; categoryKey?: string },
+>(record: T): T {
+	if (record.categoryKey || !record.category) return record;
+	const categoryKey = SEEDED_BUDGET_CATEGORY_KEYS[record.category];
+	return categoryKey ? { ...record, categoryKey } : record;
+}
+
+/** nameKey/titleKey for an update: explicit wins, a rename re-derives. */
+function updatedNameKey(
+	current: { name?: string; title?: string; nameKey?: string | null; titleKey?: string | null; key?: string },
+	input: { name?: string; title?: string; nameKey?: string | null; titleKey?: string | null },
+): string | undefined {
+	const explicit = input.nameKey !== undefined ? input.nameKey : input.titleKey;
+	if (explicit !== undefined) return assertNameKey(explicit);
+	const renamed =
+		(input.name !== undefined && input.name !== current.name) ||
+		(input.title !== undefined && input.title !== current.title);
+	if (renamed) {
+		// A rename makes the name user-entered: derive only from the new
+		// name/title itself, never from the record's seeded key.
+		return seededBiNameKey({ name: input.name, title: input.title });
+	}
+	return current.nameKey ?? current.titleKey ?? seededBiNameKey(current);
 }
 
 /** Revenue account the sales KPI reconciles against (BI-08-T2). */
@@ -138,6 +202,7 @@ export class BiBudgetingService {
 		tenantId: string,
 		input: {
 			name: string;
+			nameKey?: string | null;
 			period: string;
 			version?: number;
 			varianceThresholdPct?: number;
@@ -149,6 +214,9 @@ export class BiBudgetingService {
 			id: randomUUID(),
 			tenantId: tenantId.trim().toLowerCase(),
 			name: assertNonEmptyString(input.name, "name"),
+			nameKey:
+				assertNameKey(input.nameKey) ??
+				seededBiNameKey({ name: input.name }),
 			period: assertPeriod(input.period, "period"),
 			version:
 				input.version === undefined
@@ -212,6 +280,7 @@ export class BiBudgetingService {
 		budgetId: string,
 		input: Partial<{
 			name: string;
+			nameKey: string | null;
 			status: Budget["status"];
 			varianceThresholdPct: number;
 		}>,
@@ -224,6 +293,7 @@ export class BiBudgetingService {
 				input.name === undefined
 					? current.name
 					: assertNonEmptyString(input.name, "name"),
+			nameKey: updatedNameKey(current, input),
 			status: input.status ?? current.status,
 			varianceThresholdPct:
 				input.varianceThresholdPct === undefined
@@ -258,6 +328,7 @@ export class BiBudgetingService {
 		input: {
 			accountCode: string;
 			category?: string;
+			categoryKey?: string | null;
 			branchId?: string;
 			departmentId?: string;
 			amount: number;
@@ -304,6 +375,11 @@ export class BiBudgetingService {
 			budgetId,
 			accountCode,
 			category: input.category,
+			categoryKey:
+				assertNameKey(input.categoryKey) ??
+				(input.category
+					? SEEDED_BUDGET_CATEGORY_KEYS[input.category]
+					: undefined),
 			branchId: input.branchId,
 			departmentId: input.departmentId,
 			amount: assertAmount(input.amount, "amount"),
@@ -359,6 +435,11 @@ export class BiBudgetingService {
 			return {
 				accountCode: line.accountCode,
 				category: line.category,
+				categoryKey:
+					line.categoryKey ??
+					(line.category
+						? SEEDED_BUDGET_CATEGORY_KEYS[line.category]
+						: undefined),
 				budgetAmount: line.amount,
 				actualAmount: actual,
 				variance,
@@ -414,6 +495,7 @@ export class BiBudgetingService {
 		input: {
 			budgetId: string;
 			name: string;
+			nameKey?: string | null;
 			revenueGrowthPct?: number;
 			costGrowthPct?: number;
 			accountAdjustments?: { accountCode: string; deltaPct: number }[];
@@ -427,6 +509,9 @@ export class BiBudgetingService {
 			tenantId: tenantId.trim().toLowerCase(),
 			budgetId: input.budgetId,
 			name: assertNonEmptyString(input.name, "name"),
+			nameKey:
+				assertNameKey(input.nameKey) ??
+				seededBiNameKey({ name: input.name }),
 			revenueGrowthPct:
 				input.revenueGrowthPct === undefined
 					? 0
@@ -470,7 +555,8 @@ export class BiBudgetingService {
 						entry.budgetId === filter.budgetId) &&
 					matchesQuery(filter.q, entry.name),
 			)
-			.sort((a, b) => b.createdAt - a.createdAt || a.name.localeCompare(b.name));
+			.sort((a, b) => b.createdAt - a.createdAt || a.name.localeCompare(b.name))
+			.map((entry) => withSeededNameKey(entry));
 	}
 
 	getScenario(tenantId: string, scenarioId: string): Scenario {
@@ -478,7 +564,7 @@ export class BiBudgetingService {
 		if (!scenario) {
 			throw new ApiError("SCENARIO_NOT_FOUND", "Scenario not found", 404);
 		}
-		return scenario;
+		return withSeededNameKey(scenario);
 	}
 
 	updateScenario(
@@ -486,6 +572,7 @@ export class BiBudgetingService {
 		scenarioId: string,
 		input: Partial<{
 			name: string;
+			nameKey: string | null;
 			revenueGrowthPct: number;
 			costGrowthPct: number;
 			accountAdjustments: { accountCode: string; deltaPct: number }[];
@@ -499,6 +586,7 @@ export class BiBudgetingService {
 				input.name === undefined
 					? current.name
 					: assertNonEmptyString(input.name, "name"),
+			nameKey: updatedNameKey(current, input),
 			revenueGrowthPct:
 				input.revenueGrowthPct === undefined
 					? current.revenueGrowthPct
@@ -573,6 +661,11 @@ export class BiBudgetingService {
 				return {
 					accountCode: line.accountCode,
 					category: line.category,
+					categoryKey:
+						line.categoryKey ??
+						(line.category
+							? SEEDED_BUDGET_CATEGORY_KEYS[line.category]
+							: undefined),
 					baseAmount: line.amount,
 					projectedAmount: Math.round(
 						line.amount * (1 + appliedPct / 100),
@@ -607,6 +700,7 @@ export class BiBudgetingService {
 		input: {
 			key: string;
 			name: string;
+			nameKey?: string | null;
 			kind: KpiDefinition["kind"];
 			accountCode?: string;
 			unit?: "VND" | "count";
@@ -649,6 +743,9 @@ export class BiBudgetingService {
 			tenantId: tenantId.trim().toLowerCase(),
 			key,
 			name: assertNonEmptyString(input.name, "name"),
+			nameKey:
+				assertNameKey(input.nameKey) ??
+				seededBiNameKey({ key, name: input.name }),
 			kind: input.kind,
 			accountCode: input.accountCode,
 			unit:
@@ -680,7 +777,8 @@ export class BiBudgetingService {
 		return this.store
 			.listKpis(tenantId)
 			.filter((entry) => matchesQuery(filter.q, entry.name, entry.key))
-			.sort((a, b) => b.createdAt - a.createdAt || a.key.localeCompare(b.key));
+			.sort((a, b) => b.createdAt - a.createdAt || a.key.localeCompare(b.key))
+			.map((entry) => withSeededNameKey(entry));
 	}
 
 	getKpi(tenantId: string, key: string): KpiDefinition {
@@ -692,7 +790,7 @@ export class BiBudgetingService {
 				404,
 			);
 		}
-		return definition;
+		return withSeededNameKey(definition);
 	}
 
 	updateKpi(
@@ -700,6 +798,7 @@ export class BiBudgetingService {
 		key: string,
 		input: Partial<{
 			name: string;
+			nameKey: string | null;
 			kind: KpiDefinition["kind"];
 			accountCode?: string;
 			unit: "VND" | "count";
@@ -731,6 +830,7 @@ export class BiBudgetingService {
 				input.name === undefined
 					? current.name
 					: assertNonEmptyString(input.name, "name"),
+			nameKey: updatedNameKey(current, input),
 			kind,
 			accountCode,
 			unit:
@@ -962,6 +1062,7 @@ export class BiBudgetingService {
 			role: string;
 			type: DashboardWidget["type"];
 			title: string;
+			titleKey?: string | null;
 			kpiKey?: string;
 			budgetId?: string;
 			config?: Record<string, unknown>;
@@ -979,6 +1080,9 @@ export class BiBudgetingService {
 			role: assertNonEmptyString(input.role, "role"),
 			type: input.type,
 			title: assertNonEmptyString(input.title, "title"),
+			titleKey:
+				assertNameKey(input.titleKey) ??
+				seededBiNameKey({ title: input.title }),
 			kpiKey: input.kpiKey,
 			budgetId: input.budgetId,
 			config: input.config,
@@ -1010,7 +1114,8 @@ export class BiBudgetingService {
 					matchesQuery(filter.q, entry.title, entry.role),
 			)
 			// Position is the dashboard layout order, kept ascending.
-			.sort((a, b) => a.position - b.position || b.createdAt - a.createdAt);
+			.sort((a, b) => a.position - b.position || b.createdAt - a.createdAt)
+			.map((entry) => withSeededTitleKey(entry));
 	}
 
 	updateWidget(
@@ -1018,6 +1123,7 @@ export class BiBudgetingService {
 		widgetId: string,
 		input: Partial<{
 			title: string;
+			titleKey: string | null;
 			kpiKey?: string;
 			budgetId?: string;
 			config?: Record<string, unknown>;
@@ -1039,6 +1145,7 @@ export class BiBudgetingService {
 				input.title === undefined
 					? current.title
 					: assertNonEmptyString(input.title, "title"),
+			titleKey: updatedNameKey(current, input),
 			kpiKey: input.kpiKey === undefined ? current.kpiKey : input.kpiKey,
 			budgetId:
 				input.budgetId === undefined
@@ -1084,10 +1191,11 @@ export class BiBudgetingService {
 
 	private withLines(tenantId: string, budget: Budget): BudgetWithLines {
 		return {
-			...budget,
+			...withSeededNameKey(budget),
 			lines: this.store
 				.listLines(tenantId, budget.id)
-				.sort((a, b) => a.accountCode.localeCompare(b.accountCode)),
+				.sort((a, b) => a.accountCode.localeCompare(b.accountCode))
+				.map((line) => withSeededCategoryKey(line)),
 		};
 	}
 

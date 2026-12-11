@@ -5,6 +5,7 @@ import {
 	createCorrelationId,
 	paginate,
 	parsePageQuery,
+	normalizeSearchText,
 } from "@mer/backend-platform";
 import type { AuditStore, PaginatedResult } from "@mer/backend-platform";
 import { OutboxStore } from "@mer/backend-platform/src/events/outbox";
@@ -522,7 +523,8 @@ export class FnbKitchenService {
 					return false;
 				if (
 					filter.station !== undefined &&
-					ticket.station !== filter.station
+					normalizeSearchText(ticket.station) !==
+						normalizeSearchText(filter.station)
 				)
 					return false;
 				return true;

@@ -93,7 +93,7 @@ const str = (v: CrudFormValues[string]): string =>
 const num = (v: CrudFormValues[string]): number => Number(str(v)) || 0;
 const PAGE_SIZE = 20;
 const includes = (haystack: string, needle: string) =>
-  matchesSearch(haystack, needle);
+  matchesSearch(needle, haystack);
 
 function useClientPage<T>(rows: T[], search: string) {
   const [page, setPage] = useState(1);

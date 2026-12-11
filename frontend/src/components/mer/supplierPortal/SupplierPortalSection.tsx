@@ -46,6 +46,7 @@ import {
   errText,
   fmtTime,
   fmtVnd,
+  numberLocale,
 } from "@/components/mer/shared";
 import { useTranslation } from "react-i18next";
 import i18n from "@/components/Common/data/i18n";
@@ -56,25 +57,25 @@ const t = (key: string, options?: Record<string, unknown>): string =>
   i18n.t(key, options as never) as unknown as string;
 
 const fmtDate = (ms?: number) =>
-  ms ? new Date(ms).toLocaleDateString("vi-VN") : "—";
+  ms ? new Date(ms).toLocaleDateString(numberLocale()) : "—";
 
-const STATUS_LABEL: Record<string, string> = {
-  draft: t("mer.supplierPortal.draft"),
-  pending: t("mer.supplierPortal.pendingReview"),
-  approved: t("mer.supplierPortal.approved"),
-  partially_received: t("mer.supplierPortal.partiallyReceived"),
-  received: t("mer.supplierPortal.fullyReceived"),
-  cancelled: t("mer.supplierPortal.cancelled"),
-  uploaded: t("mer.supplierPortal.newlyUploaded"),
-  verified: t("mer.supplierPortal.verified"),
-  rejected: t("mer.supplierPortal.rejected"),
-  announced: t("mer.supplierPortal.notified"),
-  full: t("mer.supplierPortal.confirmFullQuantity"),
-  partial: t("mer.supplierPortal.confirmPartialQuantity"),
-  reschedule: t("mer.supplierPortal.requestDeliveryReschedule"),
-  open: t("mer.supplierPortal.open"),
-  partial_doc: t("mer.supplierPortal.partiallyPaid"),
-  paid: t("mer.supplierPortal.paid"),
+const STATUS_LABEL_KEYS: Record<string, string> = {
+  draft: "mer.supplierPortal.draft",
+  pending: "mer.supplierPortal.pendingReview",
+  approved: "mer.supplierPortal.approved",
+  partially_received: "mer.supplierPortal.partiallyReceived",
+  received: "mer.supplierPortal.fullyReceived",
+  cancelled: "mer.supplierPortal.cancelled",
+  uploaded: "mer.supplierPortal.newlyUploaded",
+  verified: "mer.supplierPortal.verified",
+  rejected: "mer.supplierPortal.rejected",
+  announced: "mer.supplierPortal.notified",
+  full: "mer.supplierPortal.confirmFullQuantity",
+  partial: "mer.supplierPortal.confirmPartialQuantity",
+  reschedule: "mer.supplierPortal.requestDeliveryReschedule",
+  open: "mer.supplierPortal.open",
+  partial_doc: "mer.supplierPortal.partiallyPaid",
+  paid: "mer.supplierPortal.paid",
 };
 
 const statusColor = (status: string): string => {
@@ -110,7 +111,9 @@ const PortalUserBar = ({
 }: {
   userId: string;
   setUserId: (value: string) => void;
-}) => (
+}) => {
+  const { t } = useTranslation();
+  return (
   <FormGroup style={{ maxWidth: 420 }}>
     <Label>{t("mer.supplierPortal.supplierPortalAccounts")}</Label>
     <Input
@@ -119,7 +122,8 @@ const PortalUserBar = ({
       placeholder={t("mer.supplierPortal.enterASupplierPortalAccountToView")}
     />
   </FormGroup>
-);
+  );
+};
 
 const AccountsView = () => {
   const { t } = useTranslation();
@@ -419,7 +423,7 @@ const PurchaseOrdersView = () => {
                 <option value="">{t("mer.supplierPortal.all")}</option>
                 {["draft", "pending", "approved", "partially_received", "received", "cancelled"].map(s => (
                   <option key={s} value={s}>
-                    {STATUS_LABEL[s]}
+                    {t(STATUS_LABEL_KEYS[s])}
                   </option>
                 ))}
               </Input>
@@ -455,7 +459,7 @@ const PurchaseOrdersView = () => {
                     <td className="text-end">{fmtVnd(o.total)}</td>
                     <td>
                       <Badge color={statusColor(o.status)}>
-                        {STATUS_LABEL[o.status] ?? o.status}
+                        {STATUS_LABEL_KEYS[o.status] ? t(STATUS_LABEL_KEYS[o.status]) : o.status}
                       </Badge>
                     </td>
                   </tr>
@@ -658,7 +662,7 @@ const AsnView = () => {
                         <td>{fmtDate(a.expectedArrivalDate)}</td>
                         <td>
                           <Badge color={statusColor(a.status)}>
-                            {STATUS_LABEL[a.status] ?? a.status}
+                            {STATUS_LABEL_KEYS[a.status] ? t(STATUS_LABEL_KEYS[a.status]) : a.status}
                           </Badge>
                         </td>
                       </tr>
@@ -909,7 +913,7 @@ const DocumentsView = () => {
                     </td>
                     <td>
                       <Badge color={statusColor(d.status)}>
-                        {STATUS_LABEL[d.status] ?? d.status}
+                        {STATUS_LABEL_KEYS[d.status] ? t(STATUS_LABEL_KEYS[d.status]) : d.status}
                       </Badge>
                       {d.statusNote ? (
                         <div className="text-muted small">{d.statusNote}</div>
@@ -1132,7 +1136,7 @@ const PayablesView = () => {
                       <td className="text-end">{fmtVnd(d.outstanding)}</td>
                       <td>
                         <Badge color={statusColor(d.status)}>
-                          {STATUS_LABEL[d.status] ?? d.status}
+                          {STATUS_LABEL_KEYS[d.status] ? t(STATUS_LABEL_KEYS[d.status]) : d.status}
                         </Badge>
                       </td>
                     </tr>
@@ -1217,7 +1221,7 @@ const ConfirmationsView = () => {
                     <td>{c.purchaseOrderId}</td>
                     <td>
                       <Badge color="info">
-                        {STATUS_LABEL[c.mode] ?? c.mode}
+                        {STATUS_LABEL_KEYS[c.mode] ? t(STATUS_LABEL_KEYS[c.mode]) : c.mode}
                       </Badge>
                     </td>
                     <td>

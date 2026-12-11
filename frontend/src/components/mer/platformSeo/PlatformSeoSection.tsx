@@ -219,7 +219,7 @@ const SettingsView = () => {
             </Col>
             <Col md={2}>
               <FormGroup>
-                <Label>Twitter handle</Label>
+                <Label>{t("mer.common.twitterHandle")}</Label>
                 <Input value={form.twitterHandle} onChange={e => setForm({ ...form, twitterHandle: e.target.value })} />
               </FormGroup>
             </Col>
@@ -585,7 +585,7 @@ const EntitiesView = () => {
             </Col>
             <Col md={2}>
               <FormGroup>
-                <Label>Entity ID</Label>
+                <Label>{t("mer.common.entityId")}</Label>
                 <Input value={form.entityId} onChange={e => setForm({ ...form, entityId: e.target.value })} />
               </FormGroup>
             </Col>
@@ -696,7 +696,7 @@ const SlugsView = () => {
           <div className="d-flex gap-2 flex-wrap mt-3">
             <Input value={form.path} onChange={e => setForm({ ...form, path: e.target.value })} placeholder="/duong-dan" style={{ maxWidth: 260 }} />
             <Input value={form.entityType} onChange={e => setForm({ ...form, entityType: e.target.value })} style={{ maxWidth: 140 }} />
-            <Input value={form.entityId} onChange={e => setForm({ ...form, entityId: e.target.value })} placeholder="entityId" style={{ maxWidth: 200 }} />
+            <Input value={form.entityId} onChange={e => setForm({ ...form, entityId: e.target.value })} placeholder={t("mer.common.entityId")} style={{ maxWidth: 200 }} />
             <Input value={form.module} onChange={e => setForm({ ...form, module: e.target.value })} style={{ maxWidth: 160 }} />
             <Button
               color="primary"
@@ -973,7 +973,7 @@ const SchemaView = () => {
           </Table>
           <div className="d-flex gap-2 flex-wrap mb-4">
             <Input value={form.entityType} onChange={e => setForm({ ...form, entityType: e.target.value })} placeholder="entityType" style={{ maxWidth: 160 }} />
-            <Input value={form.schemaType} onChange={e => setForm({ ...form, schemaType: e.target.value })} placeholder="Schema type" style={{ maxWidth: 160 }} />
+            <Input value={form.schemaType} onChange={e => setForm({ ...form, schemaType: e.target.value })} placeholder={t("mer.common.schemaType")} style={{ maxWidth: 160 }} />
             <Input value={form.requiredFields} onChange={e => setForm({ ...form, requiredFields: e.target.value })} placeholder={t("mer.platformSeo.requiredFieldsCommaSeparated")} style={{ maxWidth: 340 }} />
             <Button
               color="primary"
@@ -1022,7 +1022,7 @@ const SchemaView = () => {
                 <Label>{t("mer.platformSeo.buildJsonLdForEntity")}</Label>
                 <div className="d-flex gap-2">
                   <Input value={renderForm.entityType} onChange={e => setRenderForm({ ...renderForm, entityType: e.target.value })} />
-                  <Input value={renderForm.entityId} onChange={e => setRenderForm({ ...renderForm, entityId: e.target.value })} placeholder="entityId" />
+                  <Input value={renderForm.entityId} onChange={e => setRenderForm({ ...renderForm, entityId: e.target.value })} placeholder={t("mer.common.entityId")} />
                   <Button
                     color="primary"
                     outline
@@ -1365,7 +1365,7 @@ const IndexationView = () => {
                 <th>{t("mer.platformSeo.path")}</th>
                 <th>HTTP</th>
                 <th>Index</th>
-                <th>Bot hits</th>
+                <th>{t("mer.common.botHits")}</th>
                 <th>{t("mer.platformSeo.wordCount")}</th>
                 <th>{t("mer.platformSeo.issues")}</th>
                 <th>{t("mer.platformSeo.lastCrawl")}</th>
@@ -2020,7 +2020,7 @@ const BranchesView = () => {
           <Row className="mt-3">
             <Col md={2}>
               <FormGroup>
-                <Label>Branch entity ID</Label>
+                <Label>{t("mer.common.branchEntityId")}</Label>
                 <Input value={form.branchEntityId} onChange={e => setForm({ ...form, branchEntityId: e.target.value })} />
               </FormGroup>
             </Col>
@@ -2063,7 +2063,7 @@ const BranchesView = () => {
             <Col md={3}>
               <FormGroup>
                 <Label>{t("mer.platformSeo.category")}</Label>
-                <Input value={form.category} onChange={e => setForm({ ...form, category: e.target.value })} placeholder="Electronics store" />
+                <Input value={form.category} onChange={e => setForm({ ...form, category: e.target.value })} placeholder={t("mer.common.electronicsStoreExample")} />
               </FormGroup>
             </Col>
           </Row>

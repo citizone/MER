@@ -73,6 +73,7 @@ import {
   fmtNum,
   fmtTime,
   fmtVnd,
+  numberLocale,
   useOrgId,
 } from "@/components/mer/shared";
 import {
@@ -490,15 +491,15 @@ function OmniDashboard({
             labels: {
               formatter: (v: number) =>
                 Math.abs(v) >= 1_000_000
-                  ? `${(v / 1_000_000).toLocaleString("vi-VN")} tr`
-                  : v.toLocaleString("vi-VN"),
+                  ? `${(v / 1_000_000).toLocaleString(numberLocale())} ${t("mer.omnichannel.millionSuffix")}`
+                  : v.toLocaleString(numberLocale()),
             },
           },
           {
             opposite: true,
             title: { text: t("mer.omnichannel.orders") },
             labels: {
-              formatter: (v: number) => Math.round(v).toLocaleString("vi-VN"),
+              formatter: (v: number) => Math.round(v).toLocaleString(numberLocale()),
             },
           },
         ],

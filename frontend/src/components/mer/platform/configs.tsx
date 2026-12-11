@@ -10,9 +10,11 @@ import {
   type PlatformSectionConfig,
 } from "./PlatformCrudView";
 import i18n from "@/components/Common/data/i18n";
-// Module-level labels/configs cannot call hooks; they resolve through the
-// same i18next instance (keySeparator: false). Components shadow this with
-// useTranslation() so they re-render on language change.
+// Labels resolve through the shared i18next instance (keySeparator:
+// false). Every section config below is a FACTORY invoked during render
+// by the section wrappers (which subscribe via useTranslation), so a
+// language switch rebuilds titles/columns/fields in the new language
+// without a reload — never resolve t() into module-level constants.
 const t = (key: string, options?: Record<string, unknown>): string =>
   i18n.t(key, options as never) as unknown as string;
 
@@ -48,7 +50,7 @@ const select = (
   options: options.map(([value, textLabel]) => ({ value, label: textLabel })),
   ...extra,
 });
-const localeField = select(
+const localeField = () => select(
   "locale",
   t("mer.platform.language"),
   [
@@ -57,7 +59,7 @@ const localeField = select(
   ],
   { required: true }
 );
-const siteFields: PlatformField[] = [
+const siteFields = (): PlatformField[] => [
   text("name", t("mer.platform.websiteName"), { required: true }),
   {
     name: "domains",
@@ -75,13 +77,13 @@ const siteFields: PlatformField[] = [
   text("primaryDomain", t("mer.platform.primaryDomain"), {
     placeholder: "shop.example.vn",
   }),
-  localeField,
+  localeField(),
   text("timezone", t("mer.platform.timeZone"), { placeholder: "Asia/Ho_Chi_Minh" }),
 ];
 
 // ── platform-core ────────────────────────────────────────────────────────────
 
-export const platformCoreSections: Record<string, PlatformSectionConfig> = {
+export const platformCoreSections = (): Record<string, PlatformSectionConfig> => ({
   modules: {
     moduleSlug: "platform-core",
     moduleTitle: t("mer.platform.platformCore"),
@@ -214,11 +216,11 @@ export const platformCoreSections: Record<string, PlatformSectionConfig> = {
       },
     ],
   },
-};
+});
 
 // ── site-builder ─────────────────────────────────────────────────────────────
 
-export const siteBuilderSections: Record<string, PlatformSectionConfig> = {
+export const siteBuilderSections = (): Record<string, PlatformSectionConfig> => ({
   sites: {
     moduleSlug: "site-builder",
     moduleTitle: t("mer.platform.siteBuilder"),
@@ -235,12 +237,12 @@ export const siteBuilderSections: Record<string, PlatformSectionConfig> = {
     create: {
       label: t("mer.platform.addWebsite"),
       path: "/sites",
-      fields: [slugField("code", t("mer.platform.websiteCode")), ...siteFields],
+      fields: [slugField("code", t("mer.platform.websiteCode")), ...siteFields()],
       success: t("mer.platform.websiteCreated"),
     },
     edit: {
       path: row => `/sites/${row.id}`,
-      fields: siteFields,
+      fields: siteFields(),
       success: t("mer.platform.websiteUpdated"),
     },
     actions: [
@@ -263,18 +265,18 @@ export const siteBuilderSections: Record<string, PlatformSectionConfig> = {
     ],
     emptyHint: t("mer.platform.createYourFirstWebsiteOrProvisionOne"),
   },
-};
+});
 
 // ── content-cms ──────────────────────────────────────────────────────────────
 
-const entryTransitions: [string, string, string][] = [
+const entryTransitions = (): [string, string, string][] => [
   ["in_review", t("mer.platform.submitForReview"), "draft"],
   ["published", t("mer.platform.publish"), "in_review"],
   ["draft", t("mer.platform.returnToDraft"), "in_review"],
   ["archived", t("mer.platform.archive"), "published"],
 ];
 
-export const contentCmsSections: Record<string, PlatformSectionConfig> = {
+export const contentCmsSections = (): Record<string, PlatformSectionConfig> => ({
   types: {
     moduleSlug: "content-cms",
     moduleTitle: t("mer.platform.contentManagementCms"),
@@ -322,7 +324,7 @@ export const contentCmsSections: Record<string, PlatformSectionConfig> = {
         slugField("typeCode", t("mer.platform.contentTypeCode")),
         text("title", t("mer.platform.title"), { required: true }),
         slugField("slug", t("mer.platform.path")),
-        localeField,
+        localeField(),
         platformJsonField("fields", t("mer.platform.contentByField"), {
           helpText: t("mer.platform.fieldValuesOfTheSelectedContentType"),
         }),
@@ -334,12 +336,12 @@ export const contentCmsSections: Record<string, PlatformSectionConfig> = {
       fields: [
         text("title", t("mer.platform.title"), { required: true }),
         slugField("slug", t("mer.platform.path")),
-        localeField,
+        localeField(),
         platformJsonField("fields", t("mer.platform.contentByField")),
       ],
       success: t("mer.platform.contentItemUpdated"),
     },
-    actions: entryTransitions.map(([to, label, from]) => ({
+    actions: entryTransitions().map(([to, label, from]) => ({
       label,
       icon: "ri-arrow-right-circle-line",
       when: (row: Record<string, unknown>) => row.status === from,
@@ -348,11 +350,11 @@ export const contentCmsSections: Record<string, PlatformSectionConfig> = {
       success: t("mer.platform.contentItemMovedValue", { v0: label.toLowerCase() }),
     })),
   },
-};
+});
 
 // ── website-packs ────────────────────────────────────────────────────────────
 
-const provisionFields: PlatformField[] = [
+const provisionFields = (): PlatformField[] => [
   slugField("siteCode", t("mer.platform.websiteCode")),
   text("siteName", t("mer.platform.websiteName"), { required: true }),
   {
@@ -363,12 +365,12 @@ const provisionFields: PlatformField[] = [
     placeholder: "shop.example.vn",
   },
   text("primaryDomain", t("mer.platform.primaryDomain")),
-  localeField,
+  localeField(),
   text("timezone", t("mer.platform.timeZone"), { placeholder: "Asia/Ho_Chi_Minh" }),
   { name: "withSampleData", label: t("mer.platform.includeSampleContent"), type: "checkbox", col: 6 },
 ];
 
-export const websitePacksSections: Record<string, PlatformSectionConfig> = {
+export const websitePacksSections = (): Record<string, PlatformSectionConfig> => ({
   blueprints: {
     moduleSlug: "website-packs",
     moduleTitle: t("mer.platform.websitePackage"),
@@ -388,7 +390,7 @@ export const websitePacksSections: Record<string, PlatformSectionConfig> = {
         label: t("mer.platform.buildAWebsiteFromThisPackage"),
         icon: "ri-magic-line",
         path: () => "/provision",
-        fields: provisionFields,
+        fields: provisionFields(),
         body: (row, values) => ({
           blueprintCode: row.code,
           siteCode: values.siteCode,
@@ -414,7 +416,7 @@ export const websitePacksSections: Record<string, PlatformSectionConfig> = {
     standalone: {
       intro:
         t("mer.platform.buildACompleteWebsiteFromATemplate"),
-      fields: [slugField("blueprintCode", t("mer.platform.websitePackageCode")), ...provisionFields],
+      fields: [slugField("blueprintCode", t("mer.platform.websitePackageCode")), ...provisionFields()],
       submitLabel: t("mer.platform.provisionWebsite"),
       path: "/provision",
       body: values => ({
@@ -433,11 +435,11 @@ export const websitePacksSections: Record<string, PlatformSectionConfig> = {
       success: t("mer.platform.websiteProvisioned"),
     },
   },
-};
+});
 
 // ── customization-engine ─────────────────────────────────────────────────────
 
-const customFieldTypes: [string, string][] = [
+const customFieldTypes = (): [string, string][] => [
   ["text", t("mer.platform.text")],
   ["richtext", t("mer.platform.richText")],
   ["number", t("mer.platform.number")],
@@ -447,7 +449,7 @@ const customFieldTypes: [string, string][] = [
   ["computed", t("mer.platform.computed")],
 ];
 
-export const customizationSections: Record<string, PlatformSectionConfig> = {
+export const customizationSections = (): Record<string, PlatformSectionConfig> => ({
   objects: {
     moduleSlug: "customization-engine",
     moduleTitle: t("mer.platform.customizationEngine"),
@@ -497,7 +499,7 @@ export const customizationSections: Record<string, PlatformSectionConfig> = {
         slugField("objectType", t("mer.platform.object")),
         slugField("key", t("mer.platform.fieldKey")),
         text("label", t("mer.platform.displayLabel"), { required: true }),
-        select("type", t("mer.platform.fieldType"), customFieldTypes, { required: true }),
+        select("type", t("mer.platform.fieldType"), customFieldTypes(), { required: true }),
         { name: "required", label: t("mer.platform.requiredInput"), type: "checkbox", col: 6 },
         {
           name: "options",
@@ -586,11 +588,11 @@ export const customizationSections: Record<string, PlatformSectionConfig> = {
       },
     ],
   },
-};
+});
 
 // ── headless-api ─────────────────────────────────────────────────────────────
 
-export const headlessApiSections: Record<string, PlatformSectionConfig> = {
+export const headlessApiSections = (): Record<string, PlatformSectionConfig> => ({
   keys: {
     moduleSlug: "headless-api",
     moduleTitle: t("mer.platform.websiteConnections"),
@@ -665,11 +667,11 @@ export const headlessApiSections: Record<string, PlatformSectionConfig> = {
     ],
     emptyHint: t("mer.platform.createAKeySoTheCustomerWebsite"),
   },
-};
+});
 
 // ── extension-sdk ────────────────────────────────────────────────────────────
 
-export const extensionSdkSections: Record<string, PlatformSectionConfig> = {
+export const extensionSdkSections = (): Record<string, PlatformSectionConfig> => ({
   plugins: {
     moduleSlug: "extension-sdk",
     moduleTitle: t("mer.platform.systemExtensions"),
@@ -787,11 +789,11 @@ export const extensionSdkSections: Record<string, PlatformSectionConfig> = {
       { key: "path", header: t("mer.platform.path") },
     ],
   },
-};
+});
 
 // ── site-operations ──────────────────────────────────────────────────────────
 
-export const siteOperationsSections: Record<string, PlatformSectionConfig> = {
+export const siteOperationsSections = (): Record<string, PlatformSectionConfig> => ({
   operations: {
     moduleSlug: "site-operations",
     moduleTitle: t("mer.platform.websiteOperations"),
@@ -885,7 +887,7 @@ export const siteOperationsSections: Record<string, PlatformSectionConfig> = {
         t("mer.platform.buildAWebsiteFromATemplatePackage"),
       fields: [
         slugField("blueprintCode", t("mer.platform.websitePackageCode")),
-        ...provisionFields,
+        ...provisionFields(),
         text("customerName", t("mer.platform.customerName")),
         {
           name: "contactEmail",
@@ -914,11 +916,11 @@ export const siteOperationsSections: Record<string, PlatformSectionConfig> = {
       success: t("mer.platform.websiteProvisionedAndOperationsRecordOpened"),
     },
   },
-};
+});
 
 // ── media-publishing ─────────────────────────────────────────────────────────
 
-export const mediaPublishingSections: Record<string, PlatformSectionConfig> = {
+export const mediaPublishingSections = (): Record<string, PlatformSectionConfig> => ({
   homepage: {
     moduleSlug: "media-publishing",
     moduleTitle: t("mer.platform.newsPublishing"),
@@ -1067,11 +1069,11 @@ export const mediaPublishingSections: Record<string, PlatformSectionConfig> = {
       success: t("mer.platform.assignmentUpdatedValue", { v0: label.toLowerCase() }),
     })),
   },
-};
+});
 
 // ── real-estate ──────────────────────────────────────────────────────────────
 
-export const realEstateSections: Record<string, PlatformSectionConfig> = {
+export const realEstateSections = (): Record<string, PlatformSectionConfig> => ({
   listings: {
     moduleSlug: "real-estate",
     moduleTitle: t("mer.platform.property"),
@@ -1322,11 +1324,11 @@ export const realEstateSections: Record<string, PlatformSectionConfig> = {
       success: t("mer.platform.interestedCustomerUpdatedValue", { v0: label.toLowerCase() }),
     })),
   },
-};
+});
 
 // ── classifieds ──────────────────────────────────────────────────────────────
 
-export const classifiedsSections: Record<string, PlatformSectionConfig> = {
+export const classifiedsSections = (): Record<string, PlatformSectionConfig> => ({
   listings: {
     moduleSlug: "classifieds",
     moduleTitle: t("mer.platform.postAClassifiedAd"),
@@ -1496,4 +1498,4 @@ export const classifiedsSections: Record<string, PlatformSectionConfig> = {
       },
     },
   },
-};
+});

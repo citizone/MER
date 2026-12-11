@@ -234,6 +234,8 @@ export class Up26BiService {
 					branchId: unit.branchId,
 					departmentId: unit.departmentId,
 					message: `Over budget by ${unit.variancePct}% (threshold ${threshold}%)`,
+					messageKey: "mer.system.bi.overBudget",
+					messageParams: { v0: unit.variancePct, v1: threshold },
 					variancePct: unit.variancePct,
 				})),
 			evaluatedAt: Date.now(),
@@ -251,9 +253,17 @@ export class Up26BiService {
 		const value = this.bi.getKpiValue(tenantId, key, input);
 		const quality = value.quality;
 		let score = quality.coveragePct;
-		const reasons: string[] = [];
+		const reasonItems: {
+			key: string;
+			params: Record<string, string | number>;
+			text: string;
+		}[] = [];
 		if (quality.coveragePct < 100) {
-			reasons.push(`Data source coverage ${quality.coveragePct}%`);
+			reasonItems.push({
+				key: "mer.system.bi.confidenceCoverage",
+				params: { v0: quality.coveragePct },
+				text: `Data source coverage ${quality.coveragePct}%`,
+			});
 		}
 		if (quality.reconciliation) {
 			const diffPct =
@@ -268,14 +278,23 @@ export class Up26BiService {
 						);
 			if (!quality.reconciliation.reconciled) {
 				score -= Math.min(40, Math.round(diffPct));
-				reasons.push(
-					`Reconciliation difference ${quality.reconciliation.difference}đ (${round2(diffPct)}%)`,
-				);
+				reasonItems.push({
+					key: "mer.system.bi.confidenceReconciliation",
+					params: {
+						v0: quality.reconciliation.difference,
+						v1: round2(diffPct),
+					},
+					text: `Reconciliation difference ${quality.reconciliation.difference}đ (${round2(diffPct)}%)`,
+				});
 			}
 		}
 		if (quality.freshnessMinutes > 60) {
 			score -= 10;
-			reasons.push(`Data is stale by ${quality.freshnessMinutes} minutes`);
+			reasonItems.push({
+				key: "mer.system.bi.confidenceStale",
+				params: { v0: quality.freshnessMinutes },
+				text: `Data is stale by ${quality.freshnessMinutes} minutes`,
+			});
 		}
 		score = Math.max(0, Math.min(100, Math.round(score)));
 
@@ -340,7 +359,8 @@ export class Up26BiService {
 			confidenceScore: score,
 			confidenceLevel:
 				score >= 85 ? "high" : score >= 60 ? "medium" : "low",
-			reasons,
+			reasons: reasonItems.map((reason) => reason.text),
+			reasonItems,
 			quality,
 			drilldown,
 		};

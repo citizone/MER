@@ -27,6 +27,8 @@ export interface Budget {
   id: string;
   tenantId: string;
   name: string;
+  /** Locale key for system-seeded names; absent for user data. */
+  nameKey?: string;
   period: string;
   version: number;
   status: BudgetStatus;
@@ -42,6 +44,8 @@ export interface BudgetLine {
   budgetId: string;
   accountCode: string;
   category?: string;
+  /** Locale key for system-seeded categorys; absent for user data. */
+  categoryKey?: string;
   amount: number;
   note?: string;
   createdAt: number;
@@ -55,6 +59,8 @@ export interface BudgetWithLines extends Budget {
 export interface BudgetVarianceLine {
   accountCode: string;
   category?: string;
+  /** Locale key for system-seeded categorys; absent for user data. */
+  categoryKey?: string;
   budgetAmount: number;
   actualAmount: number;
   variance: number;
@@ -82,6 +88,8 @@ export interface Scenario {
   tenantId: string;
   budgetId: string;
   name: string;
+  /** Locale key for system-seeded names; absent for user data. */
+  nameKey?: string;
   revenueGrowthPct: number;
   costGrowthPct: number;
   accountAdjustments: ScenarioAdjustment[];
@@ -95,6 +103,8 @@ export type ScenarioLineBasis = "revenue" | "cost" | "adjustment" | "flat";
 export interface ScenarioProjectionLine {
   accountCode: string;
   category?: string;
+  /** Locale key for system-seeded categorys; absent for user data. */
+  categoryKey?: string;
   baseAmount: number;
   projectedAmount: number;
   appliedPct: number;
@@ -129,6 +139,8 @@ export interface KpiDefinition {
   tenantId: string;
   key: string;
   name: string;
+  /** Locale key for system-seeded names; absent for user data. */
+  nameKey?: string;
   kind: KpiKind;
   accountCode?: string;
   unit: "VND" | "count";
@@ -176,6 +188,8 @@ export interface DashboardWidget {
   role: string;
   type: DashboardWidgetType;
   title: string;
+  /** Locale key for system-seeded titles; absent for user data. */
+  titleKey?: string;
   kpiKey?: string;
   budgetId?: string;
   config?: Record<string, unknown>;

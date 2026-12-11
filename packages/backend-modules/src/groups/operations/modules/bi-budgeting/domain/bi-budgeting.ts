@@ -18,6 +18,12 @@ export interface Budget {
 	id: string;
 	tenantId: string;
 	name: string;
+	/**
+	 * Locale key (mer.system.seeded.*) when this is a system-seeded
+	 * record; clients render the name in the selected language.
+	 * Absent for user-entered names, which render verbatim.
+	 */
+	nameKey?: string;
 	/** Calendar month the budget plans for, YYYY-MM. */
 	period: string;
 	version: number;
@@ -41,6 +47,8 @@ export interface BudgetLine {
 	accountCode: string;
 	/** Optional management category (e.g. store-operations). */
 	category?: string;
+	/** Locale key for system-seeded categories; see Budget.nameKey. */
+	categoryKey?: string;
 	/** BI-UP26: branch this line is planned for. */
 	branchId?: string;
 	/** BI-UP26: department this line is planned for. */
@@ -59,6 +67,7 @@ export interface BudgetWithLines extends Budget {
 export interface BudgetVarianceLine {
 	accountCode: string;
 	category?: string;
+	categoryKey?: string;
 	budgetAmount: number;
 	/** Ledger closing balance of the account for the budget period. */
 	actualAmount: number;
@@ -99,6 +108,8 @@ export interface Scenario {
 	tenantId: string;
 	budgetId: string;
 	name: string;
+	/** Locale key for system-seeded scenarios; see Budget.nameKey. */
+	nameKey?: string;
 	revenueGrowthPct: number;
 	costGrowthPct: number;
 	accountAdjustments: ScenarioAdjustment[];
@@ -112,6 +123,7 @@ export type ScenarioLineBasis = "revenue" | "cost" | "adjustment" | "flat";
 export interface ScenarioProjectionLine {
 	accountCode: string;
 	category?: string;
+	categoryKey?: string;
 	baseAmount: number;
 	projectedAmount: number;
 	/** Percent actually applied to this line. */
@@ -163,6 +175,8 @@ export interface KpiDefinition {
 	/** Stable per-tenant key used in URLs, e.g. revenue, gross-margin. */
 	key: string;
 	name: string;
+	/** Locale key for system-seeded KPIs; see Budget.nameKey. */
+	nameKey?: string;
 	kind: KpiKind;
 	/** Required for ledger.balance. */
 	accountCode?: string;
@@ -226,6 +240,8 @@ export interface DashboardWidget {
 	role: string;
 	type: DashboardWidgetType;
 	title: string;
+	/** Locale key for system-seeded widgets; see Budget.nameKey. */
+	titleKey?: string;
 	/** KPI the widget renders, when type is kpi. */
 	kpiKey?: string;
 	/** Budget the widget renders, when it shows variance. */
@@ -235,4 +251,71 @@ export interface DashboardWidget {
 	createdBy?: string;
 	createdAt: number;
 	updatedAt: number;
+}
+
+/**
+ * System-seeded BI names (seed-demo-data / seed-extended) mapped to
+ * locale keys. KPIs match on stable key AND the exact seeded name, so
+ * a user KPI reusing a seeded key with its own name stays verbatim;
+ * budgets/scenarios/widgets (no key) match on their exact distinctive
+ * seeded name/title. Rows seeded before nameKey existed derive their
+ * key from this catalog on read; any other (user-entered) name has no
+ * key and is rendered verbatim in every language.
+ */
+const SEEDED_KPIS: Readonly<Record<string, { name: string; nameKey: string }>> =
+	{
+		"doanh-thu": {
+			name: "Doanh thu",
+			nameKey: "mer.system.seeded.revenueKpi",
+		},
+		"so-don-hang": {
+			name: "Số đơn hàng",
+			nameKey: "mer.system.seeded.orderCountKpi",
+		},
+		"mat-hang-sap-het": {
+			name: "Mặt hàng sắp hết",
+			nameKey: "mer.system.seeded.lowStockKpi",
+		},
+		"doanh-thu-511": {
+			name: "Doanh thu TK 511",
+			nameKey: "mer.system.seeded.revenueAccount511Kpi",
+		},
+		"seed-ext-doanh-thu": {
+			name: "Seed mở rộng · Doanh thu",
+			nameKey: "mer.system.seeded.seedExtRevenue",
+		},
+		"seed-ext-so-don": {
+			name: "Seed mở rộng · Số đơn",
+			nameKey: "mer.system.seeded.seedExtOrderCount",
+		},
+	};
+
+export const SEEDED_BI_NAME_KEYS: Readonly<Record<string, string>> = {
+	"Seed mở rộng · Ngân sách năm": "mer.system.seeded.seedExtAnnualBudget",
+	"Seed mở rộng · Kịch bản tăng trưởng":
+		"mer.system.seeded.seedExtGrowthScenario",
+	"Seed mở rộng · Kịch bản thận trọng":
+		"mer.system.seeded.seedExtCautiousScenario",
+	"Seed mở rộng · Widget doanh thu": "mer.system.seeded.seedExtRevenueWidget",
+};
+
+/** System-seeded budget-line categories mapped to locale keys. */
+export const SEEDED_BUDGET_CATEGORY_KEYS: Readonly<Record<string, string>> = {
+	"Doanh thu": "mer.system.seeded.categoryRevenue",
+	"Giá vốn": "mer.system.seeded.categoryCostOfGoods",
+	"Chi phí quản lý": "mer.system.seeded.categoryManagementCosts",
+};
+
+/** Locale key for a known system-seeded BI record, if any. */
+export function seededBiNameKey(record: {
+	key?: string;
+	name?: string;
+	title?: string;
+}): string | undefined {
+	const byKey = record.key ? SEEDED_KPIS[record.key] : undefined;
+	if (byKey) return byKey.name === record.name ? byKey.nameKey : undefined;
+	return (
+		(record.name ? SEEDED_BI_NAME_KEYS[record.name] : undefined) ??
+		(record.title ? SEEDED_BI_NAME_KEYS[record.title] : undefined)
+	);
 }

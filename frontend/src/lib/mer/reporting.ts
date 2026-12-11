@@ -46,6 +46,8 @@ export interface ReportDefinition {
   tenantId: string;
   code: string;
   name: string;
+  /** Locale key for system-seeded names; absent for user names. */
+  nameKey?: string;
   category: string;
   metric: MetricKey;
   warehouseId?: string;
@@ -94,6 +96,8 @@ export interface ScheduledReport {
   tenantId: string;
   definitionId: string;
   name: string;
+  /** Locale key for system-seeded names; absent for user names. */
+  nameKey?: string;
   frequency: ScheduleFrequency;
   channel: ReportChannel;
   recipients: string[];
@@ -115,6 +119,8 @@ export interface AlertRule {
   id: string;
   tenantId: string;
   name: string;
+  /** Locale key for system-seeded names; absent for user names. */
+  nameKey?: string;
   metric: MetricKey;
   warehouseId?: string;
   accountCode?: string;
@@ -534,7 +540,10 @@ export interface ReportDigest {
   recipients: string[];
   deliveryStatus: "in-app-ready" | "queued";
   subject: string;
+  subjectKey?: string;
+  subjectParams?: Record<string, string | number>;
   body: string;
+  bodyLines?: { key: string; params: Record<string, string | number>; text: string }[];
   metrics: { metric: string; value: number }[];
   openAlerts: number;
   criticalAlerts: number;

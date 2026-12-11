@@ -64,6 +64,9 @@ export interface ActionItem {
   key: string;
   kind: "approval" | "alert";
   title: string;
+  /** Locale key for system-composed titles; absent for user titles. */
+  titleKey?: string;
+  titleParams?: Record<string, string | number>;
   sourceType: string;
   sourceId: string;
   deeplink: string;
@@ -76,6 +79,8 @@ export interface ExecutiveBriefing {
   generatedAt: number;
   cycleId?: string;
   lines: string[];
+  /** Same lines as locale keys + params (mer.system.briefing.*). */
+  lineItems?: { key: string; params: Record<string, string | number>; text: string }[];
   overview: ExecutiveOverview;
   openAlerts: {
     instanceId: string;

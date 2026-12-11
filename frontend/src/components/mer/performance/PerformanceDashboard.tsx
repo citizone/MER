@@ -138,7 +138,7 @@ export default function PerformanceDashboard() {
       },
       series: (data?.reviewsByStatus ?? []).map(d => d.value),
     }),
-    [data]
+    [data, en]
   );
 
   const ratingChart = useMemo(
