@@ -25,6 +25,31 @@ test("docker: runtime stages extend build/deps instead of copying the tree", () 
 	assert.ok(!frontend.includes("COPY --from=build"));
 });
 
+test("docker: in-image tsc uses the production config, not the test config", () => {
+	// Regression (2026-12-11 VPS build): the root tsconfig.json includes
+	// tests/, whose frontend-api suites import frontend/src — excluded
+	// from this image's context by .dockerignore — so the web build died
+	// with TS2307 for every frontend module. The image must typecheck
+	// production sources only; tests stay gated locally/CI.
+	const dockerfile = readFileSync("infra/docker/Dockerfile", "utf8");
+	assert.ok(dockerfile.includes("tsc -p tsconfig.build.json"));
+	assert.ok(!dockerfile.includes("tsc -p tsconfig.json"));
+
+	const build = JSON.parse(readFileSync("tsconfig.build.json", "utf8"));
+	assert.ok(
+		build.include.every(
+			(pattern: string) =>
+				!pattern.startsWith("tests/") && !pattern.startsWith("frontend/"),
+		),
+	);
+	assert.ok(build.include.includes("apps/api/**/*.ts"));
+	assert.ok(build.include.includes("packages/backend*/**/*.ts"));
+
+	const ignore = readFileSync(".dockerignore", "utf8");
+	assert.ok(/^tests$/m.test(ignore));
+	assert.ok(/^frontend$/m.test(ignore));
+});
+
 test("docker: compose builds backend and web as separate targets", () => {
 	const compose = readFileSync("compose.yaml", "utf8");
 	assert.ok(compose.includes("target: runtime-api"));

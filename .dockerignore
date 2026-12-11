@@ -9,7 +9,7 @@ dist
 
 # ── Build-context hygiene (docs/deployment.md §12) ──────────────────────
 # The monorepo image (infra/docker/Dockerfile, context = repo root) only
-# consumes apps/, packages/, database/, tests/ and the root manifests.
+# consumes apps/, packages/, database/ and the root manifests.
 # The trees below are NOT build inputs and are excluded so they are never
 # hashed, transferred, or baked into the image, and so edits in them stop
 # invalidating the backend build cache:
@@ -22,9 +22,13 @@ dist
 #   (compose.prod.yaml: context ./frontend, its own .dockerignore).
 # - docs/ — documentation; the docs site serves infra/docs-site through a
 #   host bind mount, not from this image.
+# - tests/ — never run inside the production image, and the frontend-api
+#   suites import frontend/src (excluded above); baking them in only
+#   invalidated the build cache and broke the in-image tsc gate.
 template_admin
 frontend
 docs
+tests
 
 # Graphify output is not a build input; keep it out of the Docker context
 graphify-out

@@ -58,9 +58,14 @@ FROM deps AS build
 ENV NEXT_TELEMETRY_DISABLED=1
 # Incremental tsc: the .tsbuildinfo lives in a BuildKit cache mount, so a
 # repeat typecheck re-checks only what changed (~4 s vs ~30 s cold here).
+# Production config only: the root tsconfig.json also typechecks tests/,
+# whose frontend-api/contract suites import frontend/src — a tree this
+# image's build context deliberately excludes (.dockerignore), so using
+# it here fails the build with TS2307 for every frontend module. Tests
+# stay typechecked locally/CI through the root config.
 RUN --mount=type=cache,target=/root/.cache/mer-tsc \
-    ./node_modules/.bin/tsc -p tsconfig.json --incremental \
-      --tsBuildInfoFile /root/.cache/mer-tsc/tsconfig.tsbuildinfo
+    ./node_modules/.bin/tsc -p tsconfig.build.json --incremental \
+      --tsBuildInfoFile /root/.cache/mer-tsc/tsconfig.build.tsbuildinfo
 # Cache mount keeps the @mer/web Next build cache across rebuilds, so a
 # source-only change recompiles only what changed instead of cold-building.
 RUN --mount=type=cache,target=/srv/apps/web/.next/cache \
