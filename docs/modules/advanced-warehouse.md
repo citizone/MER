@@ -1,57 +1,81 @@
-# modules-advanced-warehouse (WMS)
+# Advanced Warehouse — Kho vận nâng cao (WMS)
 
-**Group:** supply · **Notion:** modules-advanced-warehouse · **REST base:** `/api/v1/orgs/:orgId/warehouse`
+[← Mục lục tài liệu](../index.md) · Nhóm E — Sản phẩm, kho & chuỗi cung ứng
 
-## Mission
+| Slug | Nhóm | Tier | Gói (package tiers) |
+| --- | --- | --- | --- |
+| `advanced-warehouse` | E — Sản phẩm, kho & chuỗi cung ứng | extended | growth, business, enterprise |
 
-Run the physical warehouse: where goods are stored (zone → bin), what
-work the floor still owes (putaway, picking) and whether the book
-stock matches reality (cycle counts). WMS deliberately keeps **no
-stock quantities of its own** — the catalog-inventory ledger (INV) is
-the single source of truth; WMS reads it live and settles differences
-through it.
+## Nhiệm vụ
 
-## Notion scope mapping
+Vận hành kho vật lý: hàng nằm ở đâu (khu vực → ô chứa), việc sàn kho còn nợ (cất hàng, lấy hàng) và tồn sổ sách có khớp thực tế không (kiểm kê). Module không giữ số lượng tồn riêng mà đọc trực tiếp sổ tồn kho và xử lý chênh lệch qua sổ đó.
 
-- Core scope (WMS cards): warehouse layout (zones, bins, per-SKU bin
-  assignments); putaway suggestions generated from INV receipt events
-  (`inventory.stock-adjusted` with movement type receipt); picking
-  tasks for POS/omnichannel orders, created only when the ledger's
-  available quantity covers them; cycle count sessions that snapshot
-  expected on-hand from INV, record physical counts and settle
-  variances as reasoned INV adjustments (reference `cycle-count`) with
-  audit + `warehouse.count-variance` events.
-- NC01–NC04: covered by this implementation (data model + API design,
-  main flows, exception handling, contract tests in
-  `tests/contract/advanced-warehouse.test.ts` and
-  `tests/contract/batch2-integration.test.ts`).
-- NC05 (pilot rollout & measurement): still open — an operations step,
-  not code.
+## Chức năng chính
 
-## Linkage
+- Bố trí kho theo khu vực (zone), ô chứa (bin) và gán SKU vào ô chứa
+- Gợi ý cất hàng sinh từ sự kiện nhập kho của sổ tồn kho
+- Nhiệm vụ lấy hàng cho đơn POS/đa kênh, chỉ tạo khi tồn khả dụng đủ; xác nhận/hủy nhiệm vụ lấy hàng
+- Đợt lấy hàng theo sóng (pick wave) kèm quét xác nhận và khuyến mãi FEFO
+- Phiên kiểm kê: chụp tồn kỳ vọng từ sổ kho, ghi số đếm thực tế, đóng phiên và xử lý chênh lệch thành điều chỉnh tồn có lý do
+- Kiểm kê theo vị trí (cycle count by location)
 
-| Direction | Partner | Mechanism |
-| --- | --- | --- |
-| Reads / settles stock via | modules-catalog-inventory | live balances for pick checks and count expectations; `adjustStock` for count variances |
-| Subscribes to | — | `inventory.stock-adjusted` (receipts → putaway), `omni.order-imported` (→ pick tasks) via `registerOutboxHandlers` |
-| Emits events | — | `warehouse.count-variance` per variance line |
-| Audits to | modules-audit-activity | pick task and count session actions |
+## API
 
-Picking confirmation never moves stock: the sales flow that owns the
-order performs the INV issue; WMS only tracks that the goods were
-physically picked.
+**27 route**, base `/api/v1/orgs/:orgId/warehouse` (nguồn: `ROUTE_INVENTORY` trong `tests/contract/module-groups.test.ts`; đường dẫn dưới đây đã gồm tiền tố `/api/v1`).
 
-## Remaining work
+| Nhóm endpoint | Số route | Ví dụ |
+| --- | ---: | --- |
+| `assignments` | 2 | `PUT /api/v1/orgs/:orgId/warehouse/assignments` |
+| `bins` | 5 | `POST /api/v1/orgs/:orgId/warehouse/bins` |
+| `count-sessions` | 5 | `POST /api/v1/orgs/:orgId/warehouse/count-sessions` |
+| `cycle-counts` | 1 | `POST /api/v1/orgs/:orgId/warehouse/cycle-counts/by-location` |
+| `fefo-promotions` | 1 | `GET /api/v1/orgs/:orgId/warehouse/fefo-promotions` |
+| `pick-tasks` | 5 | `POST /api/v1/orgs/:orgId/warehouse/pick-tasks` |
+| `pick-waves` | 2 | `POST /api/v1/orgs/:orgId/warehouse/pick-waves` |
+| `putaway-suggestions` | 1 | `GET /api/v1/orgs/:orgId/warehouse/putaway-suggestions` |
+| `zones` | 5 | `POST /api/v1/orgs/:orgId/warehouse/zones` |
 
-- Persistent (PostgreSQL) AdvancedWarehouseStore behind the interface.
-- Wave picking, bin capacity checks and travel-path optimisation.
-- Barcode/handheld scanning flows on top of the same task API.
+<details><summary>Toàn bộ 27 route</summary>
 
-## REST additions (ARCH-22)
+- `POST /api/v1/orgs/:orgId/warehouse/zones`
+- `GET /api/v1/orgs/:orgId/warehouse/zones`
+- `GET /api/v1/orgs/:orgId/warehouse/zones/:zoneId`
+- `POST /api/v1/orgs/:orgId/warehouse/bins`
+- `GET /api/v1/orgs/:orgId/warehouse/bins`
+- `GET /api/v1/orgs/:orgId/warehouse/bins/:binId`
+- `PUT /api/v1/orgs/:orgId/warehouse/assignments`
+- `GET /api/v1/orgs/:orgId/warehouse/assignments`
+- `GET /api/v1/orgs/:orgId/warehouse/putaway-suggestions`
+- `POST /api/v1/orgs/:orgId/warehouse/pick-tasks`
+- `GET /api/v1/orgs/:orgId/warehouse/pick-tasks`
+- `GET /api/v1/orgs/:orgId/warehouse/pick-tasks/:taskId`
+- `POST /api/v1/orgs/:orgId/warehouse/pick-tasks/:taskId/confirm`
+- `POST /api/v1/orgs/:orgId/warehouse/pick-tasks/:taskId/cancel`
+- `POST /api/v1/orgs/:orgId/warehouse/count-sessions`
+- `GET /api/v1/orgs/:orgId/warehouse/count-sessions`
+- `GET /api/v1/orgs/:orgId/warehouse/count-sessions/:sessionId`
+- `POST /api/v1/orgs/:orgId/warehouse/count-sessions/:sessionId/counts`
+- `POST /api/v1/orgs/:orgId/warehouse/count-sessions/:sessionId/close`
+- `POST /api/v1/orgs/:orgId/warehouse/pick-waves`
+- `POST /api/v1/orgs/:orgId/warehouse/pick-waves/:waveId/scan`
+- `GET /api/v1/orgs/:orgId/warehouse/fefo-promotions`
+- `POST /api/v1/orgs/:orgId/warehouse/cycle-counts/by-location`
+- `PATCH /api/v1/orgs/:orgId/warehouse/zones/:zoneId`
+- `DELETE /api/v1/orgs/:orgId/warehouse/zones/:zoneId`
+- `PATCH /api/v1/orgs/:orgId/warehouse/bins/:binId`
+- `DELETE /api/v1/orgs/:orgId/warehouse/bins/:binId`
 
-The ARCH-22 sweep exposed service capabilities that previously had no
-route; the module surface is now fully REST-covered:
+</details>
 
-- GET `/api/v1/orgs/:orgId/warehouse/zones/:zoneId` — single zone.
-- GET `/api/v1/orgs/:orgId/warehouse/bins/:binId` — single bin.
-- POST `/api/v1/orgs/:orgId/warehouse/pick-tasks/:taskId/cancel` — cancel a pick task.
+## Phụ thuộc
+
+- Phụ thuộc: [catalog-inventory](catalog-inventory.md)
+- Module khác phụ thuộc vào module này: không có
+
+## Vị trí code & test
+
+- Backend: `packages/backend-modules/src/groups/supply/modules/advanced-warehouse/`
+- Admin: menu `/modules/advanced-warehouse/pick-tasks` (khai báo trong `frontend/src/config/module-menus.ts`)
+- Test: `tests/backend/modules/advanced-warehouse/`, `tests/frontend-api/modules/advanced-warehouse/`
+
+[← Mục lục tài liệu](../index.md)

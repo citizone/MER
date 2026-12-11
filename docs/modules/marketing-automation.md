@@ -1,58 +1,88 @@
-# modules-marketing-automation (MKT)
+# Marketing Automation — Marketing tự động
 
-**Group:** sales · **Notion:** modules-marketing-automation · **REST base:** `/api/v1/orgs/:orgId/marketing`
+[← Mục lục tài liệu](../index.md) · Nhóm D — Bán hàng & khách hàng
 
-## Mission
+| Slug | Nhóm | Tier | Gói (package tiers) |
+| --- | --- | --- | --- |
+| `marketing-automation` | D — Bán hàng & khách hàng | extended | growth, business, enterprise |
 
-The promotion engine the whole ERP prices with: campaigns with typed
-rules, vouchers with usage budgets, and flash sales with slot quotas.
-POS and omnichannel hand the engine a basket and get back the ordered
-discount lines, the gifts earned and the payable amount — the sale
-itself stays with the caller.
+## Nhiệm vụ
 
-## Gap coverage (retail gap analysis, seed-data/GAP-ANALYSIS.md)
+Cung cấp bộ máy khuyến mãi dùng chung cho POS và đa kênh, tính giảm giá, quà tặng và số tiền phải trả cho từng giỏ hàng.
 
-- **GAP-04 — promotion & voucher engine.** Campaigns (name, channels,
-  status draft → active → paused → ended, priority, stackable flag)
-  carry rules of five kinds — percent, fixed, gift, bundle and
-  payment-method — each with its own discount cap (`maxDiscount`),
-  minimum basket and optional CRM-segment scoping. `evaluatePromotions`
-  runs campaigns in priority order against the remaining amount; a
-  non-stackable campaign that granted a discount blocks every later
-  campaign; a voucher (unique code per tenant, total `maxUses`, per-
-  customer limit, validity window) always evaluates last on what is
-  left. Evaluation is pure — usage is only recorded by `redeemVoucher`,
-  which is idempotent by (voucher, order reference).
-- **GAP-07 — flash sales.** A flash-sale campaign carries items with a
-  campaign price and a quota of slots ("suất"). Reserving holds slots
-  for an in-flight checkout (idempotent by order reference),
-  confirming converts them to sold, releasing frees them. The moment
-  the last slot sells, the module emits `mkt.flash-sale-sold-out`
-  exactly once so storefronts can flip the badge to "cháy suất".
+## Chức năng chính
 
-## Notion scope mapping
+- Chiến dịch với quy tắc giảm phần trăm, số tiền cố định, quà tặng, combo và theo phương thức thanh toán
+- Giới hạn mức giảm, giá trị giỏ tối thiểu, phân khúc khách và khả năng cộng dồn khuyến mãi
+- Voucher có mã riêng, giới hạn tổng lượt và lượt dùng mỗi khách
+- Flash sale theo suất, giữ suất khi thanh toán và xác nhận hoặc giải phóng suất
+- Đánh giá giỏ hàng để trả về các dòng giảm giá, quà tặng và tiền phải trả
+- Hành trình chăm sóc, gửi tin, ưu đãi cá nhân và nhắc giỏ hàng
 
-- Core scope (MKT cards): campaign CRUD + lifecycle, voucher CRUD +
-  redemption ledger, basket evaluation endpoint, flash-sale items and
-  reservations — 20 REST routes.
-- NC01–NC04: covered by this implementation (data model + API design,
-  main flows, exception handling, contract tests in
-  `tests/contract/marketing-automation.test.ts` and
-  `tests/contract/batch4b-integration.test.ts`).
-- NC05 (pilot rollout & measurement): still open — an operations step,
-  not code.
+## API
 
-## Linkage
+**34 route**, base `/api/v1/orgs/:orgId/marketing` (nguồn: `ROUTE_INVENTORY` trong `tests/contract/module-groups.test.ts`; đường dẫn dưới đây đã gồm tiền tố `/api/v1`).
 
-| Direction | Partner | Mechanism |
-| --- | --- | --- |
-| Resolves segments via | modules-customer-crm | `resolveCustomer` — segment-scoped rules only fire for members |
-| Called by | modules-pos-sales, modules-omnichannel | `evaluatePromotions(lines, context)` in-process at checkout; the caller records redemptions |
-| Emits events | — | `mkt.campaign-activated`, `mkt.flash-sale-sold-out` |
-| Audits to | modules-audit-activity | campaign, voucher, redemption and flash-sale actions |
+| Nhóm endpoint | Số route | Ví dụ |
+| --- | ---: | --- |
+| `campaigns` | 9 | `POST /api/v1/orgs/:orgId/marketing/campaigns` |
+| `carts` | 3 | `POST /api/v1/orgs/:orgId/marketing/carts/activity` |
+| `evaluate` | 1 | `POST /api/v1/orgs/:orgId/marketing/evaluate` |
+| `flash-sales` | 6 | `POST /api/v1/orgs/:orgId/marketing/flash-sales` |
+| `journeys` | 4 | `POST /api/v1/orgs/:orgId/marketing/journeys` |
+| `messages` | 2 | `POST /api/v1/orgs/:orgId/marketing/messages/dispatch` |
+| `personal-offers` | 3 | `POST /api/v1/orgs/:orgId/marketing/personal-offers` |
+| `redemptions` | 1 | `GET /api/v1/orgs/:orgId/marketing/redemptions` |
+| `vouchers` | 5 | `POST /api/v1/orgs/:orgId/marketing/vouchers` |
 
-## Remaining work
+<details><summary>Toàn bộ 34 route</summary>
 
-- Persistent (PostgreSQL) MarketingAutomationStore behind the existing interface.
-- Campaign analytics (redemption rates, discount cost per campaign) on top of the redemption ledger.
-- Time-boxed voucher drops and member-tier auto-vouchers.
+- `POST /api/v1/orgs/:orgId/marketing/campaigns`
+- `GET /api/v1/orgs/:orgId/marketing/campaigns`
+- `GET /api/v1/orgs/:orgId/marketing/campaigns/:campaignId`
+- `PATCH /api/v1/orgs/:orgId/marketing/campaigns/:campaignId`
+- `POST /api/v1/orgs/:orgId/marketing/campaigns/:campaignId/activate`
+- `POST /api/v1/orgs/:orgId/marketing/campaigns/:campaignId/pause`
+- `POST /api/v1/orgs/:orgId/marketing/campaigns/:campaignId/end`
+- `POST /api/v1/orgs/:orgId/marketing/vouchers`
+- `GET /api/v1/orgs/:orgId/marketing/vouchers`
+- `GET /api/v1/orgs/:orgId/marketing/vouchers/:voucherId`
+- `POST /api/v1/orgs/:orgId/marketing/vouchers/:voucherId/disable`
+- `POST /api/v1/orgs/:orgId/marketing/vouchers/redeem`
+- `GET /api/v1/orgs/:orgId/marketing/redemptions`
+- `POST /api/v1/orgs/:orgId/marketing/evaluate`
+- `POST /api/v1/orgs/:orgId/marketing/flash-sales`
+- `GET /api/v1/orgs/:orgId/marketing/flash-sales`
+- `GET /api/v1/orgs/:orgId/marketing/flash-sales/:itemId`
+- `POST /api/v1/orgs/:orgId/marketing/flash-sales/:itemId/reserve`
+- `POST /api/v1/orgs/:orgId/marketing/flash-sales/reservations/:reservationId/confirm`
+- `POST /api/v1/orgs/:orgId/marketing/flash-sales/reservations/:reservationId/release`
+- `POST /api/v1/orgs/:orgId/marketing/campaigns/record-usage`
+- `GET /api/v1/orgs/:orgId/marketing/campaigns/:campaignId/budget-log`
+- `POST /api/v1/orgs/:orgId/marketing/carts/activity`
+- `GET /api/v1/orgs/:orgId/marketing/carts`
+- `POST /api/v1/orgs/:orgId/marketing/carts/run-reminders`
+- `POST /api/v1/orgs/:orgId/marketing/journeys`
+- `GET /api/v1/orgs/:orgId/marketing/journeys`
+- `POST /api/v1/orgs/:orgId/marketing/journeys/trigger`
+- `POST /api/v1/orgs/:orgId/marketing/journeys/run-due`
+- `POST /api/v1/orgs/:orgId/marketing/messages/dispatch`
+- `GET /api/v1/orgs/:orgId/marketing/messages`
+- `POST /api/v1/orgs/:orgId/marketing/personal-offers`
+- `GET /api/v1/orgs/:orgId/marketing/personal-offers`
+- `POST /api/v1/orgs/:orgId/marketing/personal-offers/:offerId/revenue`
+
+</details>
+
+## Phụ thuộc
+
+- Phụ thuộc: [customer-crm](customer-crm.md)
+- Module khác phụ thuộc vào module này: không có
+
+## Vị trí code & test
+
+- Backend: `packages/backend-modules/src/groups/sales/modules/marketing-automation/`
+- Admin: menu `/modules/marketing-automation/campaigns` (khai báo trong `frontend/src/config/module-menus.ts`)
+- Test: `tests/backend/modules/marketing-automation/`, `tests/frontend-api/modules/marketing-automation/`
+
+[← Mục lục tài liệu](../index.md)

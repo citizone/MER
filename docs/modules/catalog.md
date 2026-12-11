@@ -1,102 +1,67 @@
-# Catalog
+# Catalog & Inventory — Danh mục sản phẩm
 
-> **New document (ARCH-21, 2026-12-03).** The `catalog` module was the only
-> backend module without a README. This summary was written during the
-> ARCH-21 documentation consolidation from the module's public API and
-> controller surface; every other module doc in this folder is the module's
-> original README, moved unchanged.
+[← Mục lục tài liệu](../index.md) · Nhóm E — Sản phẩm, kho & chuỗi cung ứng
 
-**Group:** ecommerce · **Code:**
-`packages/backend-modules/src/groups/ecommerce/modules/catalog/`
+| Slug | Nhóm | Tier | Gói (package tiers) |
+| --- | --- | --- | --- |
+| `catalog` | E — Sản phẩm, kho & chuỗi cung ứng | core | starter, growth, business, enterprise |
 
-## Purpose
+## Nhiệm vụ
 
-Tenant-scoped product master data for the ecommerce group: the canonical
-product records (SKU + name + status) that the storefront/SEO pipeline in
-[product-seo](product-seo.md) is built on, and that sales modules reference
-by product id. Persistence is database-backed (Drizzle) through the shared
-`DATABASE` provider from `@mer/backend-platform` — unlike most modules,
-catalog does not keep an in-memory store.
+Quản lý dữ liệu gốc sản phẩm theo từng tenant (SKU, tên, trạng thái) làm nền cho storefront/SEO và các module bán hàng tham chiếu theo mã sản phẩm. Đây là bản ghi chuẩn của hàng hóa bán lẻ, gồm thương hiệu, danh mục, thuộc tính và biến thể.
 
-## Public API (`public.ts`)
+## Chức năng chính
 
-- `CatalogModule` — Nest module wiring `ProductsController` with the
-  `ListProducts` and `ManageProducts` application services.
-- `PRODUCT_LIST_PERMISSION` — the shared permission metadata key
-  (`mer:required-permission`).
+- Tạo, sửa, đóng mềm (soft-close) sản phẩm; chặn trùng SKU trong cùng tenant, tìm kiếm và lọc theo trạng thái có phân trang
+- Biến thể sản phẩm có SKU riêng, tổ hợp thuộc tính, giá bán và giá so sánh; SKU biến thể dùng chung không gian SKU với sản phẩm
+- Gắn thương hiệu, danh mục và giá trị thuộc tính có cấu trúc cho sản phẩm
+- Phân loại hàng mới/hàng đã qua sử dụng, hạng A–D và thời hạn bảo hành riêng cho sản phẩm/biến thể
+- Tìm kiếm sản phẩm, bộ lọc facets và quy tắc sinh SKU (sku-rules)
+- Báo giá cấu hình (build-quote), kiểm tra khả dụng combo và quy đổi số lượng
 
-## Application services
+## API
 
-- `ManageProducts` — list (search + status filter, paginated), get, create
-  (duplicate SKU per tenant is rejected), update, and soft-close a product;
-  plus the GAP-01 variant surface below.
-- `ListProducts` — read-side listing used by the controller's list handler.
+**17 route**, base `/api/v1/orgs/:orgId/products` (nguồn: `ROUTE_INVENTORY` trong `tests/contract/module-groups.test.ts`; đường dẫn dưới đây đã gồm tiền tố `/api/v1`).
 
-## GAP-01: master data + variants (2026-12-04)
+| Nhóm endpoint | Số route | Ví dụ |
+| --- | ---: | --- |
+| `:productId` | 11 | `GET /api/v1/orgs/:orgId/products/:productId` |
+| `(gốc)` | 2 | `GET /api/v1/orgs/:orgId/products` |
+| `facets` | 1 | `GET /api/v1/orgs/:orgId/products/facets` |
+| `search` | 1 | `GET /api/v1/orgs/:orgId/products/search` |
+| `sku-rules` | 2 | `POST /api/v1/orgs/:orgId/products/sku-rules` |
 
-The catalog record is now the retail master record, extended in a
-backward-compatible way (every new field is optional; the original
-create/read/update behaviour for SKU + name products is unchanged):
+<details><summary>Toàn bộ 17 route</summary>
 
-- **Brand & category references** — `brandId`, `brandName`, `categoryId`
-  on the product record.
-- **Structured attribute values** — `attributeValues`, a string map keyed
-  by attribute-set key (e.g. `screenSize`, `chipset`), validated on write.
-- **Variants** — each product can carry priced variants
-  (`ProductVariant`): their own tenant-unique SKU, an attribute
-  combination (e.g. `storage` + `color`), `price` and optional
-  `compareAtPrice` (integer VND), and the same active/closed lifecycle.
-  Variant SKUs share the tenant-wide SKU namespace with product SKUs, so
-  a SKU always resolves to exactly one sellable record; clashes are
-  rejected with `VARIANT_SKU_TAKEN` (409). Published products in
-  product-seo can reference a variant by id through these records.
+- `GET /api/v1/orgs/:orgId/products`
+- `GET /api/v1/orgs/:orgId/products/:productId`
+- `POST /api/v1/orgs/:orgId/products`
+- `PATCH /api/v1/orgs/:orgId/products/:productId`
+- `DELETE /api/v1/orgs/:orgId/products/:productId`
+- `GET /api/v1/orgs/:orgId/products/:productId/variants`
+- `POST /api/v1/orgs/:orgId/products/:productId/variants`
+- `GET /api/v1/orgs/:orgId/products/:productId/variants/:variantId`
+- `PATCH /api/v1/orgs/:orgId/products/:productId/variants/:variantId`
+- `DELETE /api/v1/orgs/:orgId/products/:productId/variants/:variantId`
+- `GET /api/v1/orgs/:orgId/products/search`
+- `GET /api/v1/orgs/:orgId/products/facets`
+- `POST /api/v1/orgs/:orgId/products/:productId/build-quote`
+- `POST /api/v1/orgs/:orgId/products/sku-rules`
+- `GET /api/v1/orgs/:orgId/products/sku-rules`
+- `GET /api/v1/orgs/:orgId/products/:productId/combo-availability`
+- `POST /api/v1/orgs/:orgId/products/:productId/convert-quantity`
 
-Persistence: migration `003-catalog-product-variants.sql` adds the
-master-data columns to `catalog_products` (brand/category as plain
-columns, attribute values as `jsonb`) and the `catalog_product_variants`
-table. The SQL and in-memory repositories implement the same contract.
+</details>
 
-## Used goods (GAP-13)
+## Phụ thuộc
 
-Used goods are their own business line, modelled on the same records —
-no separate used-goods catalog. Products and variants gain three
-optional fields (absent means a new good, so nothing about existing
-records changes):
+- Phụ thuộc: không có
+- Module khác phụ thuộc vào module này: [product-seo](product-seo.md), [catalog-inventory](catalog-inventory.md), [pos-sales](pos-sales.md), [product-pim](product-pim.md)
 
-- **Condition** — `condition`: `"new"` | `"used"`.
-- **Grading** — `grading`: the A–D scale trade-in valuations use
-  (GAP-03); only valid on a used record (`INVALID_GRADING` otherwise),
-  and cleared automatically when a record becomes new again.
-- **Warranty** — `warrantyMonths`: the record's own warranty length;
-  used goods typically carry a shorter one than the manufacturer's.
+## Vị trí code & test
 
-`ManageProducts.resolveSkuCondition(tenantId, sku)` resolves a SKU
-(product first, then variant — the namespace is shared) to its
-condition data; inventory uses it for the new/used stock split
-(`GET /inventory/balances/by-condition`), and trade-in buy-ins that
-predate a catalog record are covered there by the `USED-` SKU prefix
-convention. Persistence: migration
-`004-catalog-product-condition.sql` adds `condition` (default `'new'`),
-`grading` and `warranty_months` to both `catalog_products` and
-`catalog_product_variants`. No new routes: the fields ride the existing
-create/update bodies.
+- Backend: `packages/backend-modules/src/groups/ecommerce/modules/catalog/`
+- Admin: menu `/modules/catalog/products` (khai báo trong `frontend/src/config/module-menus.ts`)
+- Test: `tests/backend/modules/catalog/`, `tests/frontend-api/modules/catalog/`
 
-## REST surface (10 routes, ARCH-03 standard)
-
-Base path: `/api/v1/orgs/:orgId/products`
-
-| Method | Path | Permission |
-| --- | --- | --- |
-| GET | `/orgs/:orgId/products` | `catalog.product.read` |
-| GET | `/orgs/:orgId/products/:productId` | `catalog.product.read` |
-| POST | `/orgs/:orgId/products` | `catalog.product.manage` |
-| PATCH | `/orgs/:orgId/products/:productId` | `catalog.product.manage` |
-| DELETE | `/orgs/:orgId/products/:productId` | `catalog.product.manage` (soft close) |
-| GET | `/orgs/:orgId/products/:productId/variants` | `catalog.product.read` |
-| POST | `/orgs/:orgId/products/:productId/variants` | `catalog.product.manage` |
-| GET | `/orgs/:orgId/products/:productId/variants/:variantId` | `catalog.product.read` |
-| PATCH | `/orgs/:orgId/products/:productId/variants/:variantId` | `catalog.product.manage` |
-| DELETE | `/orgs/:orgId/products/:productId/variants/:variantId` | `catalog.product.manage` (soft close) |
-
-List responses follow the shared paginated envelope; a product's status is
-`active` or `closed` (DELETE performs a soft close, never a hard delete).
+[← Mục lục tài liệu](../index.md)

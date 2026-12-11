@@ -1,48 +1,72 @@
-# modules-b2b-sales (SAL)
+# B2B Sales — Bán sỉ B2B
 
-**Group:** sales · **Notion:** modules-b2b-sales · **REST base:** `/api/v1/orgs/:orgId/b2b`
+[← Mục lục tài liệu](../index.md) · Nhóm D — Bán hàng & khách hàng
 
-## Mission
+| Slug | Nhóm | Tier | Gói (package tiers) |
+| --- | --- | --- | --- |
+| `b2b-sales` | D — Bán hàng & khách hàng | core | starter, growth, business, enterprise |
 
-Run negotiated business-to-business sales: priced quotations for CRM
-customers, orders confirmed from accepted quotations, delivery out of
-the warehouse, and credit invoicing whose receivable is tracked to
-settlement. B2B is where the ERP's modules meet on the sell side —
-CRM identity and segments, INV stock, ACC revenue against account
-131, FIN receivables — orchestrated here at service level.
+## Nhiệm vụ
 
-## Notion scope mapping
+Quản lý bán hàng doanh nghiệp theo thỏa thuận, từ báo giá, giao hàng đến hóa đơn công nợ và theo dõi thanh toán.
 
-- Core scope (SAL cards): price list per CRM segment (with a default
-  price per SKU); quotations (draft → sent → accepted / expired) that
-  resolve line prices from the customer's segment; one order per
-  accepted quotation; delivery that issues stock through INV only
-  when the full demand is available; credit invoices that post
-  revenue via ACC (`postSalesRevenue`, method `credit` → Dr 131) and
-  create the FIN receivable due in 30 days by default; order status
-  tracking confirmed → delivered → invoiced → partially-paid → paid,
-  driven by FIN payment events.
-- NC01–NC04: covered by this implementation (data model + API design,
-  main flows, exception handling, contract tests in
-  `tests/contract/b2b-sales.test.ts` and
-  `tests/contract/batch2-integration.test.ts`).
-- NC05 (pilot rollout & measurement): still open — an operations step,
-  not code.
+## Chức năng chính
 
-## Linkage
+- Bảng giá theo phân khúc khách hàng và giá mặc định từng SKU
+- Báo giá gửi khách, khách xác nhận và yêu cầu ký xác nhận
+- Tạo đơn từ báo giá đã chấp nhận và giao hàng xuất kho đủ số lượng
+- Xuất hóa đơn bán chịu, tạo khoản phải thu và theo dõi đến khi thanh toán đủ
+- Thiết lập điều khoản, hạn mức tín dụng và xem tình trạng tín dụng khách hàng
+- Danh mục và đặt hàng dành cho đại lý
 
-| Direction | Partner | Mechanism |
-| --- | --- | --- |
-| Customers & segments | modules-customer-crm | `resolveCustomer`; segment ids drive price-list resolution |
-| Issues stock via | modules-catalog-inventory | `issueStock` on delivery (reference `b2b-order`), all-or-nothing |
-| Posts revenue via | modules-accounting | `postSalesRevenue` with method `credit` (Dr 131 / Cr 511 / Cr 3331), idempotent by invoice id |
-| Creates receivable in | modules-finance-receivables | `createReceivable` (source `b2b-invoice` / invoice id) at invoice time |
-| Emits events | — | `b2b.order-confirmed`, `b2b.invoice-issued` (FIN also consumes the latter; creation is source-idempotent so no duplicate AR) |
-| Subscribes to | modules-finance-receivables | `fin.payment-received` → invoice/order become partially-paid / paid |
-| Audits to | modules-audit-activity | quotation, order, delivery and invoice actions |
+## API
 
-## Remaining work
+**21 route**, base `/api/v1/orgs/:orgId/b2b` (nguồn: `ROUTE_INVENTORY` trong `tests/contract/module-groups.test.ts`; đường dẫn dưới đây đã gồm tiền tố `/api/v1`).
 
-- Persistent (PostgreSQL) B2bSalesStore behind the existing interface.
-- Partial deliveries and backorders; framework contracts with call-off orders.
-- E-invoice provider export on top of the invoice document.
+| Nhóm endpoint | Số route | Ví dụ |
+| --- | ---: | --- |
+| `customers` | 2 | `POST /api/v1/orgs/:orgId/b2b/customers/:customerId/credit-terms` |
+| `dealer` | 3 | `GET /api/v1/orgs/:orgId/b2b/dealer/catalog` |
+| `invoices` | 2 | `GET /api/v1/orgs/:orgId/b2b/invoices` |
+| `orders` | 4 | `GET /api/v1/orgs/:orgId/b2b/orders` |
+| `price-list` | 2 | `POST /api/v1/orgs/:orgId/b2b/price-list` |
+| `quotations` | 8 | `POST /api/v1/orgs/:orgId/b2b/quotations` |
+
+<details><summary>Toàn bộ 21 route</summary>
+
+- `POST /api/v1/orgs/:orgId/b2b/price-list`
+- `GET /api/v1/orgs/:orgId/b2b/price-list`
+- `POST /api/v1/orgs/:orgId/b2b/quotations`
+- `GET /api/v1/orgs/:orgId/b2b/quotations`
+- `GET /api/v1/orgs/:orgId/b2b/quotations/:quotationId`
+- `POST /api/v1/orgs/:orgId/b2b/quotations/:quotationId/send`
+- `POST /api/v1/orgs/:orgId/b2b/quotations/:quotationId/accept`
+- `POST /api/v1/orgs/:orgId/b2b/quotations/:quotationId/orders`
+- `GET /api/v1/orgs/:orgId/b2b/orders`
+- `GET /api/v1/orgs/:orgId/b2b/orders/:orderId`
+- `POST /api/v1/orgs/:orgId/b2b/orders/:orderId/deliver`
+- `POST /api/v1/orgs/:orgId/b2b/orders/:orderId/invoices`
+- `GET /api/v1/orgs/:orgId/b2b/invoices`
+- `GET /api/v1/orgs/:orgId/b2b/invoices/:invoiceId`
+- `POST /api/v1/orgs/:orgId/b2b/quotations/:quotationId/customer-decision`
+- `POST /api/v1/orgs/:orgId/b2b/quotations/:quotationId/signature-request`
+- `POST /api/v1/orgs/:orgId/b2b/customers/:customerId/credit-terms`
+- `GET /api/v1/orgs/:orgId/b2b/customers/:customerId/credit`
+- `GET /api/v1/orgs/:orgId/b2b/dealer/catalog`
+- `POST /api/v1/orgs/:orgId/b2b/dealer/orders`
+- `GET /api/v1/orgs/:orgId/b2b/dealer/orders`
+
+</details>
+
+## Phụ thuộc
+
+- Phụ thuộc: [customer-crm](customer-crm.md), [catalog-inventory](catalog-inventory.md), [finance-receivables](finance-receivables.md), [accounting](accounting.md)
+- Module khác phụ thuộc vào module này: [delivery-cod](delivery-cod.md), [customer-self-service](customer-self-service.md)
+
+## Vị trí code & test
+
+- Backend: `packages/backend-modules/src/groups/sales/modules/b2b-sales/`
+- Admin: menu `/modules/b2b-sales/quotations` (khai báo trong `frontend/src/config/module-menus.ts`)
+- Test: `tests/backend/modules/b2b-sales/`, `tests/frontend-api/modules/b2b-sales/`
+
+[← Mục lục tài liệu](../index.md)

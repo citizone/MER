@@ -1,0 +1,852 @@
+{
+	"groups": {
+		"A": {
+			"nameVi": "Điều hành & chiến lược",
+			"purpose": "Ban điều hành theo dõi mục tiêu/OKR, chỉ số tổng hợp và tiến độ phát hành để ra quyết định."
+		},
+		"B": {
+			"nameVi": "Nhân sự",
+			"purpose": "Quản lý nhân viên, chấm công, lương và đánh giá hiệu suất."
+		},
+		"C": {
+			"nameVi": "Tài chính & kế toán",
+			"purpose": "Sổ sách kế toán, công nợ/dòng tiền, hoá đơn và tích hợp tài chính."
+		},
+		"D": {
+			"nameVi": "Bán hàng & khách hàng",
+			"purpose": "Bán tại quầy/đa kênh/B2B, chăm sóc khách hàng, marketing và các nghiệp vụ bán hàng theo ngành (dịch vụ, F&B, giao hàng COD)."
+		},
+		"E": {
+			"nameVi": "Sản phẩm, kho & chuỗi cung ứng",
+			"purpose": "Danh mục sản phẩm/PIM/SEO, tồn kho, mua hàng, kho nâng cao, giao vận và sản xuất."
+		},
+		"F": {
+			"nameVi": "Vận hành & quản trị nội bộ",
+			"purpose": "Dự án/công việc, tài liệu phê duyệt, tài sản, hỗ trợ bảo hành, báo cáo và ngân sách."
+		},
+		"G": {
+			"nameVi": "Nền tảng hệ thống & tăng trưởng",
+			"purpose": "Tài khoản/phân quyền, kiểm toán, đa công ty, tự động hoá/API, AI và quản trị nền tảng/SEO."
+		},
+		"H": {
+			"nameVi": "MER Platform & Website",
+			"purpose": "Dựng và vận hành website khách hàng trên CORE + pack ngành/blueprint, tuỳ biến không fork lõi, headless API và extension SDK."
+		},
+		"I": {
+			"nameVi": "Sản phẩm MER & giải pháp khách hàng",
+			"purpose": "Đóng gói sản phẩm/gói dịch vụ MER và triển khai giải pháp cho khách hàng."
+		}
+	},
+	"modules": {
+		"architecture-operations": {
+			"features": [
+				"Tra cứu trace theo correlation ID và danh sách trace theo khoảng thời gian, gồm các bước API/outbox/worker",
+				"Xem ảnh chụp chỉ số vận hành (metrics) và sức khoẻ hệ thống theo tenant",
+				"Xem danh mục module trong registry kèm phân loại và thư mục code",
+				"Đồng bộ offline theo lô và theo dõi/hoàn tất từng thao tác đồng bộ",
+				"Lập lịch sao lưu, chạy các lịch đến hạn và ghi nhận diễn tập khôi phục (backup drill)"
+			],
+			"mission": "Chuẩn hoá kiến trúc, hợp đồng REST API, bảo mật và vận hành cho toàn bộ MER, đồng thời cung cấp bề mặt tra cứu vận hành theo từng tenant.",
+			"nameVi": "Vận hành kiến trúc"
+		},
+		"catalog": {
+			"features": [
+				"Tạo, sửa, đóng mềm (soft-close) sản phẩm; chặn trùng SKU trong cùng tenant, tìm kiếm và lọc theo trạng thái có phân trang",
+				"Biến thể sản phẩm có SKU riêng, tổ hợp thuộc tính, giá bán và giá so sánh; SKU biến thể dùng chung không gian SKU với sản phẩm",
+				"Gắn thương hiệu, danh mục và giá trị thuộc tính có cấu trúc cho sản phẩm",
+				"Phân loại hàng mới/hàng đã qua sử dụng, hạng A–D và thời hạn bảo hành riêng cho sản phẩm/biến thể",
+				"Tìm kiếm sản phẩm, bộ lọc facets và quy tắc sinh SKU (sku-rules)",
+				"Báo giá cấu hình (build-quote), kiểm tra khả dụng combo và quy đổi số lượng"
+			],
+			"mission": "Quản lý dữ liệu gốc sản phẩm theo từng tenant (SKU, tên, trạng thái) làm nền cho storefront/SEO và các module bán hàng tham chiếu theo mã sản phẩm. Đây là bản ghi chuẩn của hàng hóa bán lẻ, gồm thương hiệu, danh mục, thuộc tính và biến thể.",
+			"nameVi": "Danh mục sản phẩm"
+		},
+		"product-seo": {
+			"features": [
+				"Xuất bản/gỡ xuất bản hồ sơ sản phẩm công khai, quản lý slug tiếng Việt không dấu, duy nhất theo tenant, đổi slug tự tạo chuyển hướng 301 một bước",
+				"Trang danh mục dạng cây, thẻ (tags) và thương hiệu; thẻ chỉ index khi có từ 3 sản phẩm đã xuất bản, dưới ngưỡng thì noindex",
+				"Sinh metadata, canonical, hreflang và JSON-LD (Product, BreadcrumbList, ItemList, Organization, WebSite)",
+				"Sitemap index và sitemap con theo loại, robots.txt và feed Google Merchant Center kèm báo lỗi từng mục",
+				"Kiểm toán SEO theo điểm (thiếu/trùng tiêu đề, ảnh/alt, GTIN/MPN, danh mục rỗng, thẻ mỏng)",
+				"Đăng ký storefront theo tenant, sửa metadata hàng loạt, cảnh báo lưu lượng và tự sửa lỗi feed"
+			],
+			"mission": "Vận hành pipeline SEO cho storefront công khai: từ một bản ghi sản phẩm đã xuất bản sinh trang index được, dữ liệu có cấu trúc, feed và sitemap luôn đồng bộ. Bao phủ sản phẩm, danh mục, thẻ, thương hiệu và trang thu cũ đổi mới theo chuẩn Google.",
+			"nameVi": "SEO sản phẩm"
+		},
+		"audit-activity": {
+			"features": [
+				"Truy vấn nhật ký audit theo người thực hiện, hành động, đối tượng và khoảng thời gian, mới nhất trước",
+				"Xem dòng thời gian hành vi của từng người dùng trong tenant",
+				"Chuỗi hash SHA-256 theo tenant để phát hiện sửa, chèn hoặc xoá sự kiện",
+				"Che dữ liệu nhạy cảm trong diff và cảnh báo hành động nhạy cảm như xuất dữ liệu, đổi quyền, xoá, đăng nhập thất bại",
+				"Quét và liệt kê bất thường (anomaly) trong nhật ký, xuất gói truy vết (trace package)",
+				"Phân tầng lưu trữ nóng/lạnh theo chính sách retention mà không xoá cứng sự kiện"
+			],
+			"mission": "Lưu vết kiểm toán chỉ-ghi-thêm (append-only) cho MER: ai làm gì, trên đối tượng nào, khi nào, kèm diff trước/sau và chuỗi hash chống sửa đổi.",
+			"nameVi": "Nhật ký & Audit"
+		},
+		"user-accounts": {
+			"features": [
+				"Mời nhân viên, khách tự đăng ký và xác minh email, kích hoạt/tạm khoá/đóng/gộp tài khoản trùng",
+				"Chính sách mật khẩu, quên/đặt lại mật khẩu và đăng nhập bằng OTP",
+				"MFA TOTP tự nguyện kèm mã khôi phục dùng một lần, passkey và xác nhận đổi thiết bị",
+				"Quản lý phiên đăng nhập, thu hồi phiên và đánh dấu thiết bị tin cậy",
+				"Gán vai trò, vai trò công việc, mẫu vai trò (role template), phạm vi dữ liệu và mô phỏng quyền hiệu lực",
+				"Lưu tiến độ onboarding theo người dùng và luồng thiết lập"
+			],
+			"mission": "Quản lý tài khoản nhân viên và khách hàng trong một tenant: vòng đời tài khoản, xác thực, phiên/thiết bị và gán vai trò theo hệ phân quyền RBAC của nền tảng.",
+			"nameVi": "Người dùng & phân quyền"
+		},
+		"catalog-inventory": {
+			"features": [
+				"Quản lý kho; nhập kho, xuất kho, điều chỉnh có lý do bắt buộc và chuyển kho nội bộ",
+				"Số dư tồn theo SKU/kho (tồn thực tế, đã giữ chỗ, khả dụng), giữ chỗ và giải phóng giữ chỗ, chặn xuất quá tồn khả dụng",
+				"Sổ biến động tồn kho bất biến để truy vết, ngưỡng tồn thấp và cảnh báo hết hàng",
+				"Tách tồn hàng mới/hàng đã qua sử dụng theo tình trạng SKU trong danh mục sản phẩm",
+				"Quản lý lô hàng, ngưỡng và báo cáo hạn sử dụng, gợi ý xuất FEFO, quét cảnh báo hết hạn",
+				"Mẫu nhãn, lệnh in nhãn, tra cứu mã vạch, tồn theo đơn vị quy đổi và gợi ý bổ sung hàng"
+			],
+			"mission": "Là nguồn sự thật duy nhất về tồn kho vật lý: sổ cái biến động tồn theo SKU và kho, chỉ ghi thêm không sửa. Mọi module dịch chuyển hàng (POS, mua hàng, kho nâng cao) đều đi qua đây để quy tắc tồn khả dụng chỉ tồn tại một nơi và mọi biến động đều truy vết được.",
+			"nameVi": "Tồn kho"
+		},
+		"customer-crm": {
+			"features": [
+				"Hồ sơ khách cá nhân/doanh nghiệp, mã số thuế và thông tin liên hệ",
+				"Phân khúc khách hàng phục vụ giá bán và tiếp thị",
+				"Tích, tiêu, điều chỉnh và hết hạn điểm theo sổ điểm hai chiều",
+				"Hạng thành viên theo điểm và chi tiêu, kèm quyền lợi theo hạng",
+				"Lịch sử mua hàng và gộp hồ sơ trùng mà vẫn giữ lịch sử, điểm",
+				"Giá trị vòng đời khách hàng, khách có nguy cơ rời bỏ và chiến dịch winback"
+			],
+			"mission": "Quản lý hồ sơ khách hàng dùng chung cho mọi kênh bán, gồm liên hệ, phân khúc, điểm thưởng, hạng thành viên và lịch sử mua hàng.",
+			"nameVi": "CRM — Khách hàng"
+		},
+		"pos-sales": {
+			"features": [
+				"Mở/đóng ca bán hàng và đối soát tiền mặt kỳ vọng",
+				"Tạo đơn với giảm giá từng dòng, VAT và kiểm tra tồn trước khi bán",
+				"Ghi nhận thanh toán tiền mặt, chuyển khoản hoặc thẻ và in biên nhận",
+				"Trả hàng, đổi hàng theo thời hạn chính sách và hoàn tiền",
+				"Mua lại thiết bị cũ của khách và nhập vào kho hàng cũ",
+				"Đơn lắp ráp theo linh kiện, kiểm tra combo và gợi ý bán thêm"
+			],
+			"mission": "Vận hành bán hàng tại quầy từ mở ca, thanh toán đến trả hàng, đồng thời phối hợp tồn kho, kế toán và CRM trong một lần chốt đơn.",
+			"nameVi": "POS — Bán hàng tại quầy"
+		},
+		"accounting": {
+			"features": [
+				"Hệ thống tài khoản kế toán Việt Nam rút gọn, mở rộng theo doanh nghiệp",
+				"Bút toán nhật ký với quy tắc cứng tổng nợ bằng tổng có, chống ghi trùng theo chứng từ gốc",
+				"Sổ cái theo tài khoản/kỳ với số dư luỹ kế",
+				"Bảng cân đối thử (trial balance)",
+				"Khoá kỳ kế toán và kiểm tra sức khoẻ sổ sách",
+				"Kiểm tra hoá đơn đầu vào (input invoice validate)"
+			],
+			"mission": "Sổ cái kép nơi mọi dòng tiền hội tụ: các module nguồn phát sự kiện, kế toán ghi bút toán chuẩn hoá, cân đối nợ/có và truy vết về chứng từ gốc. Đây là sổ sách chính thức cho các module tài chính và báo cáo.",
+			"nameVi": "Kế toán"
+		},
+		"purchasing": {
+			"features": [
+				"Hồ sơ nhà cung cấp kèm điều khoản thanh toán",
+				"Đơn mua hàng theo vòng đời nháp → đã duyệt → nhập một phần → đã nhập/đã hủy, từng dòng có số lượng, giá mua và VAT đầu vào",
+				"Nhập hàng theo đơn đã duyệt, chặn nhập vượt số lượng đặt trước khi tồn kho thay đổi, xem lịch sử phiếu nhập",
+				"Gợi ý mua hàng và phiếu nhập nháp",
+				"Báo giá nhà cung cấp, so sánh báo giá và cảnh báo biến động giá mua",
+				"Hóa đơn mua hàng và đối chiếu hóa đơn với đơn/phiếu nhập (match)"
+			],
+			"mission": "Phụ trách phía mua của chuỗi cung ứng: nhà cung cấp, đơn mua hàng và phiếu nhập hàng. Khi nhập hàng, tồn đi vào qua sổ tồn kho và sự kiện nhập hàng để tài chính lập công nợ phải trả; module này không tự sửa sổ kho hay sổ tiền.",
+			"nameVi": "Mua hàng"
+		},
+		"advanced-warehouse": {
+			"features": [
+				"Bố trí kho theo khu vực (zone), ô chứa (bin) và gán SKU vào ô chứa",
+				"Gợi ý cất hàng sinh từ sự kiện nhập kho của sổ tồn kho",
+				"Nhiệm vụ lấy hàng cho đơn POS/đa kênh, chỉ tạo khi tồn khả dụng đủ; xác nhận/hủy nhiệm vụ lấy hàng",
+				"Đợt lấy hàng theo sóng (pick wave) kèm quét xác nhận và khuyến mãi FEFO",
+				"Phiên kiểm kê: chụp tồn kỳ vọng từ sổ kho, ghi số đếm thực tế, đóng phiên và xử lý chênh lệch thành điều chỉnh tồn có lý do",
+				"Kiểm kê theo vị trí (cycle count by location)"
+			],
+			"mission": "Vận hành kho vật lý: hàng nằm ở đâu (khu vực → ô chứa), việc sàn kho còn nợ (cất hàng, lấy hàng) và tồn sổ sách có khớp thực tế không (kiểm kê). Module không giữ số lượng tồn riêng mà đọc trực tiếp sổ tồn kho và xử lý chênh lệch qua sổ đó.",
+			"nameVi": "Kho vận nâng cao (WMS)"
+		},
+		"logistics-fulfilment": {
+			"features": [
+				"Quản lý hãng vận chuyển, dịch vụ của hãng, bảng giá cước và cam kết thời gian giao (delivery promise)",
+				"Báo giá cước theo khu vực, khoảng cách, khối lượng và hàng cồng kềnh; so sánh hãng theo phí/tốc độ để khuyến nghị lựa chọn",
+				"Tạo vận đơn, gửi hàng hàng loạt, hủy vận đơn và theo dõi hành trình; nhận webhook trạng thái từ hãng vận chuyển",
+				"In nhãn theo lô và gửi hàng kèm in nhãn trong một thao tác",
+				"Quy tắc định tuyến kho xuất hàng và đối soát COD theo hãng, xử lý chênh lệch đối soát",
+				"Dự báo nguy cơ giao trễ và hàng đợi thông báo cho khách hàng"
+			],
+			"mission": "Một mô hình vận đơn chung cho mọi hãng vận chuyển: vận đơn tham chiếu đơn bán (POS/đa kênh/thủ công), chọn hãng và dịch vụ qua báo giá cước xác định từ bảng giá, rồi theo hành trình trạng thái chuẩn hóa. Phí vận chuyển báo trước khi gửi và quyết toán sau; tiền COD đối soát theo từng hãng.",
+			"nameVi": "Logistics & giao vận"
+		},
+		"supplier-portal": {
+			"features": [
+				"Quản lý tài khoản cổng nhà cung cấp và vô hiệu hóa tài khoản",
+				"Xem đơn mua hàng của mình và xác nhận đơn: toàn bộ, một phần hoặc đổi lịch giao, lệch đơn bắt buộc nêu lý do",
+				"Gửi thông báo giao hàng trước (ASN) và xem danh sách ASN, lịch sử xác nhận đơn",
+				"Tải lên chứng từ nhà cung cấp và cập nhật trạng thái kiểm tra chứng từ",
+				"Xem sao kê công nợ phải trả và lịch thanh toán",
+				"Thông báo trong cổng và thẻ điểm đánh giá nhà cung cấp (scorecard)"
+			],
+			"mission": "Bề mặt tự phục vụ giới hạn cho nhà cung cấp làm việc với một tenant, với nguyên tắc cốt lõi là cách ly: mỗi tài khoản cổng gắn đúng một người dùng đăng nhập với đúng một nhà cung cấp, nên nhà cung cấp chỉ thấy đơn mua, thông báo giao hàng, chứng từ và công nợ của chính mình.",
+			"nameVi": "Cổng nhà cung cấp"
+		},
+		"finance-receivables": {
+			"features": [
+				"Chứng từ phải thu/phải trả với vòng đời mở, trả một phần, đã trả",
+				"Thanh toán phân bổ cho nhiều chứng từ, không vượt số dư còn nợ",
+				"Báo cáo tuổi nợ theo các mốc hiện tại, 1–30, 31–60, 61–90, trên 90 ngày",
+				"Đối soát ngân hàng: nhập dòng sao kê, khớp thủ công hoặc tự động theo số tiền và tham chiếu",
+				"Hợp đồng trả góp tiêu dùng: duyệt, sinh kỳ đến hạn thành khoản phải thu, đồng bộ trạng thái",
+				"Dự báo dòng tiền, nhắc nợ tự động và thu hộ qua đối tác đại lý"
+			],
+			"mission": "Sở hữu sổ phụ phải thu/phải trả: ai nợ doanh nghiệp, doanh nghiệp nợ ai, hạn nào và thanh toán tất toán ra sao. Mọi biến động tiền đều được hạch toán sang sổ cái kế toán.",
+			"nameVi": "Công nợ & Tài chính"
+		},
+		"omnichannel": {
+			"features": [
+				"Đăng ký kênh bán, kho bán hàng và mức tồn dự phòng riêng từng kênh",
+				"Tính tồn khả dụng theo thời gian thực để tránh bán trùng một sản phẩm",
+				"Nhập đơn từ kênh ngoài, chống xử lý trùng và ghi doanh thu, lịch sử mua",
+				"Đặt trước, giữ hàng và nhận tại cửa hàng bằng mã nhận hàng",
+				"Quản lý giá từng kênh, đồng bộ giá và theo dõi chênh lệch giá",
+				"Nhập bảng phí kênh bán và báo cáo đối soát phí"
+			],
+			"mission": "Kết nối website, sàn thương mại điện tử và kênh bán xã hội với cùng tồn kho, doanh thu và hồ sơ khách hàng của cửa hàng.",
+			"nameVi": "Omnichannel — Đa kênh"
+		},
+		"b2b-sales": {
+			"features": [
+				"Bảng giá theo phân khúc khách hàng và giá mặc định từng SKU",
+				"Báo giá gửi khách, khách xác nhận và yêu cầu ký xác nhận",
+				"Tạo đơn từ báo giá đã chấp nhận và giao hàng xuất kho đủ số lượng",
+				"Xuất hóa đơn bán chịu, tạo khoản phải thu và theo dõi đến khi thanh toán đủ",
+				"Thiết lập điều khoản, hạn mức tín dụng và xem tình trạng tín dụng khách hàng",
+				"Danh mục và đặt hàng dành cho đại lý"
+			],
+			"mission": "Quản lý bán hàng doanh nghiệp theo thỏa thuận, từ báo giá, giao hàng đến hóa đơn công nợ và theo dõi thanh toán.",
+			"nameVi": "Bán sỉ B2B"
+		},
+		"hrm-payroll": {
+			"features": [
+				"Quản lý phòng ban, chức danh, hồ sơ nhân viên và hợp đồng lao động",
+				"Tuyển dụng: tin tuyển dụng, ứng viên theo giai đoạn, chuyển ứng viên thành nhân viên",
+				"Chấm công check-in/check-out, điểm chấm công QR và ca làm việc",
+				"Đơn nghỉ phép: tạo, duyệt/từ chối, phân biệt nghỉ có lương/không lương",
+				"Kỳ lương: phiếu lương, tính bảo hiểm và thuế TNCN, gộp hoa hồng, giải thích phiếu lương",
+				"Hạch toán và chi trả kỳ lương sang module kế toán"
+			],
+			"mission": "Sở hữu dữ liệu gốc nhân sự và bảng lương hàng tháng: phòng ban, chức danh, nhân viên, hợp đồng, chấm công, nghỉ phép. Kỳ lương tạo phiếu lương cho từng nhân viên và hạch toán chi phí vào sổ kế toán.",
+			"nameVi": "Nhân sự & Lương"
+		},
+		"performance": {
+			"features": [
+				"Chu kỳ đánh giá theo quý/năm với vòng đời nháp, mở, đóng",
+				"Mục tiêu/KPI cá nhân có trọng số gắn với nhân viên HRM",
+				"Tự đánh giá, đánh giá của quản lý, chốt điểm cuối và xếp loại",
+				"Quy tắc hoa hồng và khoản trích hoa hồng (commission accruals)",
+				"KPI nhân viên bán hàng, bảng KPI nhân viên và cảnh báo hiệu suất",
+				"Đánh giá nhanh và kế hoạch cải thiện (improvement plan) kèm check-in"
+			],
+			"mission": "Vận hành nhịp đánh giá hiệu suất của doanh nghiệp: chu kỳ đánh giá, mục tiêu/KPI theo nhân viên, tự đánh giá và đánh giá của quản lý. Điểm cuối có trọng số kèm xếp loại và lịch sử đánh giá từng nhân viên.",
+			"nameVi": "Hiệu suất & Hoa hồng"
+		},
+		"projects-tasks": {
+			"features": [
+				"Dự án với mã duy nhất, ngân sách, trạng thái và cột mốc",
+				"Công việc theo trạng thái, người phụ trách, hạn, ưu tiên; tự động phân công",
+				"Mẫu dự án và khởi tạo dự án từ mẫu",
+				"Bấm giờ và nhật ký thời gian theo công việc, tính chi phí theo đơn giá giờ",
+				"Báo cáo tiến độ: phần trăm việc xong, giờ đã dùng, chi phí so ngân sách",
+				"Dự báo và phân tích lợi nhuận dự án"
+			],
+			"mission": "Triển khai công việc theo dự án: dự án có ngân sách và cột mốc, công việc giao cho nhân viên với trạng thái, hạn và độ ưu tiên. Nhật ký thời gian biến giờ làm thành chi phí dự án đối chiếu với ngân sách.",
+			"nameVi": "Dự án & Công việc"
+		},
+		"documents-approvals": {
+			"features": [
+				"Tài liệu theo loại, tham chiếu nguồn (loại và mã chứng từ gốc)",
+				"Phiên bản nội dung có mã băm, đóng băng khi đang phê duyệt",
+				"Luồng phê duyệt tuần tự theo người duyệt/vai trò, duyệt hoặc từ chối kèm ghi chú",
+				"Hộp thư phê duyệt và duyệt một chạm (one-tap)",
+				"Bản ghi chữ ký khi hoàn tất: người ký, thời gian, mã băm phiên bản đã duyệt",
+				"Lô ký số và tác vụ OCR qua nhà cung cấp, nhận kết quả trả về"
+			],
+			"mission": "Giữ vết giấy tờ của doanh nghiệp: hồ sơ tài liệu tham chiếu chứng từ gốc, nội dung có phiên bản kèm mã băm, quy trình phê duyệt nhiều bước tuần tự. Mỗi phê duyệt hoàn tất đều có bản ghi chữ ký trong hệ thống.",
+			"nameVi": "Tài liệu & Phê duyệt"
+		},
+		"multi-company": {
+			"features": [
+				"Đăng ký công ty với mã, tên, mã số thuế, trạng thái và liên kết công ty mẹ — công ty con",
+				"Ghi nhận giao dịch nội bộ giữa các công ty và đối chiếu (matching) giao dịch nội bộ",
+				"Hợp nhất bảng cân đối thử của các công ty, gồm bản hợp nhất thời gian thực",
+				"Quyết toán điểm (points settlement) giữa các công ty trong nhóm",
+				"Cấp/thu hồi quyền cho kế toán viên và xem danh mục công ty kế toán viên phụ trách"
+			],
+			"mission": "Quản trị cấu trúc tập đoàn trong một tenant: danh mục công ty con/chi nhánh, quan hệ sở hữu, giao dịch nội bộ và báo cáo hợp nhất rút gọn.",
+			"nameVi": "Đa công ty"
+		},
+		"services-booking": {
+			"features": [
+				"Danh mục dịch vụ với thời lượng, giá, thuế VAT và trạng thái hoạt động",
+				"Đặt lịch cho nhân viên, khách hàng và phòng/tài nguyên, chặn trùng giờ",
+				"Vòng đời lịch hẹn: đã đặt, xác nhận, hoàn thành, hủy hoặc khách không đến",
+				"Nhắc lịch trước giờ hẹn và ghi doanh thu, lượt sử dụng vào CRM khi hoàn thành",
+				"Link đặt lịch công khai và thẻ liệu trình dùng theo buổi",
+				"Theo dõi hoa hồng dịch vụ và đánh giá sau lịch hẹn"
+			],
+			"mission": "Bán dịch vụ theo thời gian với lịch hẹn không trùng nhân viên hoặc phòng, và ghi nhận doanh thu khi hoàn thành dịch vụ.",
+			"nameVi": "Dịch vụ & Đặt lịch"
+		},
+		"fnb-kitchen": {
+			"features": [
+				"Quản lý khu vực, bàn và trạng thái trống, đang dùng hoặc đã đặt",
+				"Mở đơn tại bàn qua POS, ghi doanh thu và lượt khách vào CRM",
+				"Phiếu bếp theo trạng thái chờ, đang nấu, đã phục vụ hoặc đã hủy",
+				"Công thức món ăn và trừ nguyên liệu trong kho khi hoàn thành phiếu",
+				"Chỉ đóng bàn khi không còn phiếu đang xử lý trong bếp",
+				"Báo cáo lợi nhuận theo món và vòng quay bàn"
+			],
+			"mission": "Vận hành khu vực phục vụ, bàn ăn và phiếu bếp cho quán cà phê, nhà hàng, gắn đơn tại bàn với POS và tồn nguyên liệu.",
+			"nameVi": "F&B & Bếp"
+		},
+		"manufacturing-quality": {
+			"features": [
+				"Định mức BOM cho từng thành phẩm với lượng nguyên liệu trên một đơn vị, mỗi sản phẩm một BOM đang hiệu lực",
+				"Lệnh sản xuất theo vòng đời đã lên kế hoạch → đang sản xuất → hoàn thành/đã hủy, đánh số theo tenant",
+				"Bắt đầu lệnh xuất nguyên liệu theo BOM qua sổ tồn kho theo nguyên tắc đủ mới xuất, thiếu thì lệnh giữ nguyên trạng thái",
+				"Kiểm tra QC theo từng tiêu chí đạt/không đạt; không đạt đưa lệnh vào giữ chất lượng, xử lý bằng chấp nhận, làm lại hoặc hủy bỏ (scrap)",
+				"Hoàn thành lệnh nhập thành phẩm theo số lượng thực tế và ghi nhận hao hụt",
+				"Phân rã BOM (bom-explosion), lập kế hoạch sản xuất và truy vết lô thành phẩm/nguyên liệu"
+			],
+			"mission": "Sản xuất nhẹ trên nền sổ tồn kho: định mức nguyên vật liệu (BOM), lệnh sản xuất xuất nguyên liệu khi bắt đầu và nhập thành phẩm khi hoàn thành, cùng cổng kiểm tra chất lượng giữ lô hàng không đạt khỏi kệ bán.",
+			"nameVi": "Sản xuất & chất lượng"
+		},
+		"assets-maintenance": {
+			"features": [
+				"Sổ tài sản: mã duy nhất, loại, ngày và giá mua, thời gian sử dụng, phòng ban, vị trí",
+				"Khấu hao đường thẳng theo tháng và đề xuất bút toán khấu hao",
+				"Thanh lý tài sản, đóng băng hồ sơ và ghi nhận giá trị còn lại",
+				"Lịch bảo trì định kỳ, kiểm tra đến hạn và nhắc việc",
+				"Phiếu bảo trì theo trạng thái, người phụ trách và chi phí ghi nhận",
+				"Tra cứu tài sản bằng QR, ghi nhận sử dụng, chi phí vòng đời và tài sản nhàn rỗi"
+			],
+			"mission": "Biết doanh nghiệp sở hữu gì, còn giá trị bao nhiêu và khi nào cần chăm sóc: sổ đăng ký tài sản với khấu hao đường thẳng, lịch bảo trì định kỳ báo khi đến hạn, và phiếu việc ghi nhận bảo trì thực tế.",
+			"nameVi": "Tài sản & Bảo trì"
+		},
+		"delivery-cod": {
+			"features": [
+				"Tạo vận đơn gắn với đơn POS, B2B hoặc đa kênh",
+				"Gán shipper nội bộ hoặc đối tác bên ngoài, đổi người giao trước khi xuất phát",
+				"Theo dõi vòng đời lấy hàng, đang giao, đã giao, thất bại hoặc hoàn trả",
+				"Ghi nhận bằng chứng giao hàng gồm người nhận, thời gian và ghi chú",
+				"Theo dõi COD đã thu, đã nộp, còn giữ và đối soát theo đợt",
+				"Bảng phí giao hàng, khung SLA và cảnh báo giao hàng thất bại"
+			],
+			"mission": "Quản lý chặng giao cuối cho đơn POS, B2B và đa kênh, kèm bằng chứng giao hàng và dòng tiền COD của từng shipper.",
+			"nameVi": "Giao hàng & COD"
+		},
+		"marketing-automation": {
+			"features": [
+				"Chiến dịch với quy tắc giảm phần trăm, số tiền cố định, quà tặng, combo và theo phương thức thanh toán",
+				"Giới hạn mức giảm, giá trị giỏ tối thiểu, phân khúc khách và khả năng cộng dồn khuyến mãi",
+				"Voucher có mã riêng, giới hạn tổng lượt và lượt dùng mỗi khách",
+				"Flash sale theo suất, giữ suất khi thanh toán và xác nhận hoặc giải phóng suất",
+				"Đánh giá giỏ hàng để trả về các dòng giảm giá, quà tặng và tiền phải trả",
+				"Hành trình chăm sóc, gửi tin, ưu đãi cá nhân và nhắc giỏ hàng"
+			],
+			"mission": "Cung cấp bộ máy khuyến mãi dùng chung cho POS và đa kênh, tính giảm giá, quà tặng và số tiền phải trả cho từng giỏ hàng.",
+			"nameVi": "Marketing tự động"
+		},
+		"support-warranty": {
+			"features": [
+				"Đăng ký serial/IMEI đơn lẻ hoặc hàng loạt từ chứng từ bán, tra cứu bảo hành theo serial",
+				"Yêu cầu bảo hành: báo, chẩn đoán, sửa chữa, hoàn tất hoặc từ chối, phân bổ chi phí",
+				"Duyệt đổi 1-1 cho lỗi nhà sản xuất trong cửa sổ chính sách theo loại hàng",
+				"Gói bảo hành mở rộng gia hạn cho serial, trung tâm bảo hành và chính sách bảo hành",
+				"Phiếu hỗ trợ tạo từ hội thoại, cảnh báo SLA và gợi ý trả lời",
+				"Khảo sát sau bảo hành và tổng hợp kết quả khảo sát"
+			],
+			"mission": "Nắm mọi thiết bị đã bán: sổ serial/IMEI ghi tại thời điểm bán, yêu cầu bảo hành với phân bổ chi phí theo tình trạng bảo hành lúc báo, đổi 1-1 trong cửa sổ cấu hình được, và gói bảo hành mở rộng bán kèm sản phẩm.",
+			"nameVi": "Hỗ trợ & Bảo hành"
+		},
+		"integrations-invoicing": {
+			"features": [
+				"Cấu hình nhà cung cấp tích hợp theo doanh nghiệp, duy nhất theo loại và nhà cung cấp",
+				"Sổ giao dịch thanh toán thẻ/QR/ví/chuyển khoản, chống trùng theo mã tham chiếu nhà cung cấp",
+				"Vòng đời giao dịch chờ, thành công, thất bại và hoàn tiền một phần/toàn phần",
+				"Đối soát sao kê nhà cung cấp: khớp, thiếu ở hệ thống, thiếu ở nhà cung cấp, lệch số tiền",
+				"Hoá đơn điện tử: lập nháp từ chứng từ gốc, phát hành, huỷ, thay thế, tra cứu theo số",
+				"Máy tính tiền kết nối thuế: đăng ký máy và lô truyền dữ liệu, thử lại khi lỗi"
+			],
+			"mission": "Mô hình hoá những gì diễn ra ngoài quầy thu ngân: giao dịch cổng thanh toán sau mỗi khoản thẻ/QR/ví, đối soát với sao kê nhà cung cấp, và hoá đơn điện tử lập từ chứng từ gốc, phát hành qua bộ chuyển đổi nhà cung cấp.",
+			"nameVi": "Tích hợp & Hoá đơn điện tử"
+		},
+		"product-pim": {
+			"features": [
+				"Bộ thuộc tính theo danh mục với kiểu dữ liệu (văn bản, số, đúng/sai, lựa chọn), đánh dấu bắt buộc/tùy chọn",
+				"Hồ sơ nội dung cho từng sản phẩm trong danh mục, kiểm tra giá trị thuộc tính theo bộ thuộc tính, chấm điểm đầy đủ nội dung",
+				"Quy trình biên tập nháp → chờ duyệt → đã duyệt/bị từ chối, mở lại hồ sơ đã duyệt; chỉ hồ sơ đã duyệt mới được xuất bản",
+				"Hồ sơ theo kênh bán (tiêu đề, mô tả, thuộc tính, media ghi đè), lịch sử phiên bản và ánh xạ SKU theo kênh",
+				"Bảng giá theo kênh/chi nhánh/phân khúc khách hàng với cửa sổ hiệu lực, chặn xung đột lịch giá và tra cứu giá thắng",
+				"Xuất bản hàng loạt lên kênh: xem trước lỗi theo SKU/kênh/trường, chạy xuất bản, gửi lại chỉ các mục thất bại; kèm kiểm tra chất lượng dữ liệu và sinh nội dung kênh"
+			],
+			"mission": "Quản lý mọi nội dung khách hàng đọc về sản phẩm: mô tả ngắn/dài, thuộc tính có cấu trúc theo danh mục và tham chiếu media, được kiểm soát bằng điểm đầy đủ và quy trình biên tập để chỉ nội dung đã duyệt mới ra storefront.",
+			"nameVi": "PIM — Thuộc tính & nội dung"
+		},
+		"industry-packs": {
+			"features": [
+				"Danh mục gói ngành có sẵn như bán lẻ điện tử, F&B, dịch vụ và sản xuất",
+				"Áp dụng gói cho tenant, lưu ảnh chụp cài đặt và danh sách module khuyến nghị; áp lại thay thế bản cũ",
+				"So sánh hai gói theo module chỉ có ở một bên/phần chung và khác biệt từng cài đặt",
+				"Xem cấu hình hiệu lực của tenant hợp nhất từ các gói đã áp dụng",
+				"Bộ khởi đầu (starter kit), xem trước nhập dữ liệu rồi mới ghi nhận (import preview/commit)",
+				"Gợi ý nâng cấp gói và quản lý tính năng (feature) của gói ngành"
+			],
+			"mission": "Biến ERP dùng chung thành điểm khởi đầu theo ngành nghề trong một bước, bằng gói mẫu gồm module khuyến nghị, cài đặt vận hành mặc định và bộ dữ liệu seed.",
+			"nameVi": "Gói ngành"
+		},
+		"automation-api": {
+			"features": [
+				"Tạo, xác minh và thu hồi API key; khoá chỉ hiện một lần và lưu dưới dạng hash kèm phạm vi quyền",
+				"Đăng ký webhook theo loại sự kiện, tạm dừng/tiếp tục và xem sổ giao webhook",
+				"Luật tự động hoá theo sự kiện kèm điều kiện trên dữ liệu, hành động nội bộ như tạo thông báo hoặc tạo công việc",
+				"Chạy thử luật (dry-run) và xem nhật ký thực thi thành công/bỏ qua/thất bại",
+				"Mẫu tự động hoá có sẵn để khởi tạo nhanh và đăng ký sự kiện cho đối tác"
+			],
+			"mission": "Mở ERP cho máy móc một cách an toàn: API key theo tenant, đăng ký webhook từ outbox sự kiện và luật tự động hoá phản ứng theo sự kiện, mọi lần phát đều có ghi vết.",
+			"nameVi": "Tự động hoá & API"
+		},
+		"trade-in": {
+			"features": [
+				"Định giá theo hạng tình trạng thiết bị và giá cơ sở do thẩm định viên nhập",
+				"Cộng thưởng theo hạng thành viên CRM, có mức trần cho mỗi lần định giá",
+				"Trợ giá theo quy tắc khi khách mua mẫu máy đích",
+				"Chấp nhận báo giá gắn với đơn mua mới và tính số tiền còn phải trả",
+				"Thu thiết bị, nhập kho dưới mã SKU hàng cũ và hết hạn báo giá quá thời hạn thu máy"
+			],
+			"mission": "Định giá thiết bị cũ của khách khi mua thiết bị mới, cộng ưu đãi liên quan và thu máy về kho hàng cũ với số tiền phải trả rõ ràng.",
+			"nameVi": "Thu cũ đổi mới"
+		},
+		"social-live-commerce": {
+			"features": [
+				"Kết nối kênh Facebook, Zalo, Instagram, TikTok, Shopee, Lazada và livechat",
+				"Hộp thư hội thoại thống nhất, gắn nhãn, phân công nhân viên và theo dõi SLA phản hồi đầu tiên",
+				"Chatbot trả lời theo từ khóa và chuyển cho nhân viên khi không khớp",
+				"Phiên livestream với quy tắc bình luận tự tạo đơn nháp, che số điện thoại trong bình luận công khai",
+				"Tạo đơn nháp từ hội thoại và xác nhận thành đơn đa kênh thật",
+				"Chiến dịch chăm sóc tự động theo trạng thái đơn hàng"
+			],
+			"mission": "Tập trung hội thoại từ mạng xã hội, sàn, livechat và livestream vào một hộp thư để tư vấn, chốt đơn nháp và chăm sóc khách hàng.",
+			"nameVi": "Social & Livestream"
+		},
+		"customer-self-service": {
+			"features": [
+				"Tài khoản cổng khách hàng gắn duy nhất với một hồ sơ CRM để cách ly dữ liệu",
+				"Xem đơn từ POS, đa kênh và B2B cùng trạng thái giao hàng",
+				"Gửi yêu cầu trả hàng trong thời hạn chính sách đổi trả",
+				"Xem điểm, hạng thành viên, thông tin bảo hành và lịch hẹn dịch vụ",
+				"Đặt lại từ đơn cũ và tạo lịch hẹn dịch vụ mới",
+				"Ví quyền lợi gồm thẻ trả trước, voucher, gói liệu trình và tùy chọn thông báo"
+			],
+			"mission": "Cung cấp cổng tự phục vụ để khách hàng chỉ xem và thao tác trên dữ liệu của chính mình, gồm đơn hàng, điểm thưởng, bảo hành và lịch hẹn.",
+			"nameVi": "Cổng khách hàng"
+		},
+		"ai-copilot": {
+			"features": [
+				"Trích xuất chứng từ hoá đơn/phiếu thu kèm độ tin cậy từng dòng và cảnh báo lệch tổng, trùng hoá đơn, thiếu mã số thuế",
+				"Đề xuất bút toán kế toán từ chứng từ đã trích xuất, chờ phê duyệt/từ chối mới ghi sổ",
+				"Hỏi đáp AI và tóm tắt hội thoại, kèm gợi ý hành động",
+				"Chạy dự báo và xem cảnh báo bất thường",
+				"Soạn bản nháp nội dung và phê duyệt bản nháp trước khi dùng",
+				"Nhật ký truy vấn AI phục vụ kiểm toán, phạm vi dữ liệu nhạy cảm cần cấp quyền riêng"
+			],
+			"mission": "Lớp trợ lý AI dùng chung, không sở hữu dữ liệu nghiệp vụ: trích xuất chứng từ, hỏi đáp, đề xuất và dự báo trên dữ liệu các module khác, mọi ghi dữ liệu đều qua quyết định của con người.",
+			"nameVi": "AI Copilot"
+		},
+		"reporting-alerts": {
+			"features": [
+				"Định nghĩa báo cáo, chạy báo cáo và xem lịch sử lần chạy",
+				"Chỉ số vận hành và chuỗi thời gian doanh thu/bán hàng",
+				"Lịch báo cáo tự động: tạo lịch, chạy khi đến hạn, sửa và xoá lịch",
+				"Quy tắc cảnh báo và cảnh báo phát sinh: xác nhận, leo thang, giao việc, xử lý xong",
+				"Gợi ý mua hàng kèm phản hồi và đo chất lượng gợi ý",
+				"Bản tóm tắt tự động, việc từ cảnh báo và phân tích nguyên nhân gốc doanh thu"
+			],
+			"mission": "Định nghĩa và chạy báo cáo trên số liệu tính trực tiếp từ module sở hữu dữ liệu, kèm lịch gửi tự động. Quy tắc cảnh báo theo dõi chỉ số và mở cảnh báo có vòng đời xử lý rõ ràng.",
+			"nameVi": "Báo cáo & Cảnh báo"
+		},
+		"bi-budgeting": {
+			"features": [
+				"Ngân sách theo kỳ với dòng ngân sách và phiên bản khi sửa",
+				"Chênh lệch ngân sách so thực tế, gồm chênh lệch theo đơn vị tổ chức",
+				"Từ điển KPI: định nghĩa, giá trị hiện tại và độ tin cậy của KPI",
+				"Kịch bản dự báo với phép chiếu xác định từ ngân sách thật",
+				"Dự báo ba kịch bản doanh thu/dòng tiền",
+				"Widget dashboard theo vai trò cho bề mặt báo cáo"
+			],
+			"mission": "Lớp kế hoạch và chỉ số: ngân sách có phiên bản, từ điển KPI và kịch bản dự báo, trong khi số thực tế luôn đọc trực tiếp từ sổ kế toán và đơn bán hàng. Mỗi giá trị KPI kèm khối chất lượng dữ liệu ngay cạnh con số.",
+			"nameVi": "BI & Ngân sách"
+		},
+		"strategy-okr": {
+			"features": [
+				"Tạo, sửa, xoá mục tiêu theo chu kỳ kế hoạch, kèm phân bổ xuống cấp dưới",
+				"Quản lý KR với mục tiêu có phiên bản, check-in kèm bằng chứng và lịch sử check-in",
+				"Gắn sáng kiến vào mục tiêu, tham chiếu dự án/công việc/chiến dịch theo mã",
+				"Bảng điểm chu kỳ (scorecard) tổng hợp tiến độ KR theo trọng số",
+				"Đồng bộ KPI và mô phỏng kịch bản dự báo",
+				"Nhật ký quyết định: ghi quyết định, rà soát kết quả và bảng kiểm chứng"
+			],
+			"mission": "Quản trị mục tiêu chiến lược theo chu kỳ: mục tiêu, kết quả then chốt (KR) và sáng kiến liên kết, với tiến độ tính từ giá trị gốc, mục tiêu và giá trị hiện tại. Module cũng lưu nhật ký quyết định điều hành để rà soát kết quả sau này.",
+			"nameVi": "Chiến lược & OKR"
+		},
+		"executive-workspace": {
+			"features": [
+				"Tổng quan điều hành và dashboard CEO tổng hợp doanh thu, đơn hàng theo khoảng ngày",
+				"Hộp thư phê duyệt liên module, quyết định được chuyển tới module tài liệu & phê duyệt",
+				"Danh sách việc cần xử lý (action items) và hộp thư ưu tiên",
+				"Bản tin điều hành (briefing) và bản tóm tắt (digest) tự động",
+				"Cấu hình không gian làm việc theo vai trò: widget, menu, hành động hiển thị",
+				"Hỏi đáp dữ liệu điều hành qua endpoint ask"
+			],
+			"mission": "Lớp đọc và điều phối dành cho lãnh đạo, tổng hợp số liệu trực tiếp từ các module sở hữu dữ liệu thay vì tạo nguồn sự thật thứ hai. Mỗi vai trò có không gian làm việc riêng gồm widget, menu và hành động được cấu hình sẵn.",
+			"nameVi": "Không gian điều hành"
+		},
+		"release-progress": {
+			"features": [
+				"Tạo và cập nhật đợt phát hành theo nhãn phiên bản",
+				"Checklist cổng chất lượng từ mẫu chuẩn hoặc cổng tuỳ chỉnh",
+				"Ký xác nhận cổng kèm bằng chứng; lệch số liệu kỳ vọng/thực tế được ghi nhận và chặn đạt",
+				"Xem tiến độ, bảng điểm cổng và ghi chú phát hành/changelog theo module khách dùng",
+				"Ghi nhận thay đổi trong đợt phát hành",
+				"Triển khai canary: theo dõi, thăng cấp (promote) hoặc hoàn nguyên (rollback)"
+			],
+			"mission": "Theo dõi mỗi đợt phát hành như một đơn vị bàn giao có phiên bản, quyết định bởi các cổng chất lượng (quality gate) có ký xác nhận kèm bằng chứng. Tiến độ là tổng hợp xác định từ trạng thái các cổng.",
+			"nameVi": "Tiến độ phát hành"
+		},
+		"platform-admin": {
+			"features": [
+				"Cấp phát tenant mới kèm tài khoản chủ đầu tiên và cấu hình mặc định, chống tạo trùng bằng khoá idempotency",
+				"Tạo tenant từ mẫu ngành và xem danh sách mẫu ngành",
+				"Tạm ngưng/kích hoạt tenant, tenant bị tạm ngưng bị chặn toàn bộ lưu lượng org",
+				"Quản lý branding từng tenant: tên ứng dụng, logo, màu sắc, múi giờ và ngôn ngữ",
+				"Theo dõi sức khoẻ và ảnh chụp mức sử dụng (usage snapshot) của tenant",
+				"Phiên hỗ trợ (support session) cần tenant đồng ý, có thể từ chối hoặc thu hồi"
+			],
+			"mission": "Bề mặt của nhà vận hành nền tảng, không gắn theo một tenant: tạo tenant, quản trị vòng đời tenant và thương hiệu hiển thị của từng tenant.",
+			"nameVi": "Quản trị nền tảng"
+		},
+		"platform-seo": {
+			"features": [
+				"Cài đặt site, domain và xác minh domain bằng bản ghi DNS TXT",
+				"Mẫu title/description theo loại trang và phân giải đủ meta, Open Graph, Twitter card, hreflang",
+				"Đăng ký slug và redirect, chặn chuỗi/vòng lặp redirect, trả đúng mã 200/301/410/404",
+				"Gộp sitemap từ các module, sinh robots.txt và đăng ký/kiểm tra dữ liệu cấu trúc JSON-LD",
+				"Hồ sơ doanh nghiệp địa phương và chi nhánh, đồng bộ Google Business Profile qua adapter",
+				"Kiểm toán SEO toàn site, cổng chất lượng SEO (SEO gate), ngân sách Core Web Vitals, gợi ý liên kết nội bộ và theo dõi lập chỉ mục/Search Console qua adapter"
+			],
+			"mission": "Nền tảng SEO dùng chung cho toàn bộ dự án theo chuẩn Google: mọi bề mặt công khai của mọi module phân giải metadata, canonical, redirect, sitemap và dữ liệu cấu trúc qua đây.",
+			"nameVi": "SEO nền tảng & Google"
+		},
+		"growth-ai": {
+			"features": [
+				"Hàng đợi hành động AI chờ phê duyệt/từ chối trước khi thực thi, kèm chính sách an toàn, công tắc ngắt khẩn cấp và đo chi phí model AI",
+				"Dự báo nhu cầu theo SKU/kho và đề xuất đặt hàng lại, lệnh nhập hàng bằng ngôn ngữ tự nhiên tiếng Việt",
+				"Hộp thư AI phân loại và soạn nháp trả lời tin nhắn, tin nhạy cảm luôn chờ người xử lý",
+				"Tiếp nhận chứng từ nhà cung cấp, định giá thông minh có chặn bán dưới giá vốn",
+				"Đối soát sao kê ngân hàng, kiểm tra hoá đơn điện tử và gợi ý bút toán chờ duyệt",
+				"Phân tích khách hàng RFM/nguy cơ rời bỏ, đối tác Open API và chuẩn so sánh ngành ẩn danh"
+			],
+			"mission": "Lớp tăng trưởng trên nền AI Copilot: biến đầu ra AI thành hành động kinh doanh có kiểm soát xuyên module, luôn qua dịch vụ của module chủ quản, sau khi con người phê duyệt và có ghi audit.",
+			"nameVi": "Growth AI — Tăng trưởng"
+		},
+		"platform-core": {
+			"features": [
+				"Registry manifest chuẩn cho mọi module: mã, phiên bản semver, nhóm, cờ CORE, gói dịch vụ, phụ thuộc kèm khoảng phiên bản, quyền và tiền tố route",
+				"Giải quyết phụ thuộc theo thứ tự topo, báo cùng lúc mọi lỗi (module/phụ thuộc không tồn tại, phiên bản không tương thích, gói không chứa module, vòng phụ thuộc)",
+				"Bật/tắt module theo site không deploy lại, không mất dữ liệu; module CORE không tắt được và chặn tắt khi còn module đang bật phụ thuộc vào nó, kèm lịch sử và audit",
+				"Vòng đời module install/upgrade/uninstall/rollback có ghi vết từng bước",
+				"Cấu hình module hợp nhất mặc định → gói dịch vụ → tenant, kèm nguồn của từng giá trị hiệu lực",
+				"Feature flag với override theo tenant và rollout theo phần trăm bằng bucket ổn định"
+			],
+			"mission": "Kernel của MER Platform: quản lý registry module và trạng thái bật/tắt theo từng site mà không cần deploy lại hay mất dữ liệu. Đây là lớp CORE bắt buộc để ghép module thành website cho từng khách.",
+			"nameVi": "Lõi nền tảng"
+		},
+		"site-builder": {
+			"features": [
+				"Tạo và sửa site với nhiều domain (domain chính, duy nhất toàn hệ thống), locale, múi giờ, branding và danh sách module được bật cho site",
+				"Vòng đời site draft → published → suspended qua thao tác publish/suspend",
+				"Theme token theo site: màu, font, cỡ chữ gốc, bo góc và đơn vị khoảng cách",
+				"Hợp đồng bàn giao Figma gồm breakpoint mobile/tablet/desktop, bản đồ component–dữ liệu và checklist nghiệm thu",
+				"Phân giải site theo domain qua API công khai để frontend khách xác định đúng site"
+			],
+			"mission": "Quản lý các site khách trên cùng một nền tảng: domain, thương hiệu, theme và trạng thái xuất bản. Cung cấp hợp đồng bàn giao Figma để frontend riêng của từng khách bám đúng dữ liệu và giao diện đã chốt.",
+			"nameVi": "Dựng site"
+		},
+		"content-cms": {
+			"features": [
+				"Định nghĩa loại nội dung (content type) với trường tùy biến text/richtext/number/boolean/date/select/media, trường bắt buộc và lựa chọn cho select",
+				"Tạo, sửa và liệt kê bài nội dung theo loại, slug duy nhất trong tenant + loại + locale",
+				"Quy trình biên tập draft → in_review → published → archived với chuyển trạng thái được kiểm soát",
+				"Validate giá trị bài viết theo đúng schema trường của loại nội dung"
+			],
+			"mission": "CMS headless dùng chung cho mọi website khách: định nghĩa loại nội dung với trường tùy biến rồi biên tập bài theo quy trình duyệt. Nội dung đã xuất bản được frontend khách đọc qua Headless API.",
+			"nameVi": "CMS nội dung"
+		},
+		"headless-api": {
+			"features": [
+				"Cấp, liệt kê và thu hồi khóa API theo site, phân môi trường live/test; khóa gốc không lưu trữ, chỉ lưu hash SHA-256 và tiền tố hiển thị",
+				"Scope truy cập content:read và site:read kèm rate limit theo phút cho từng khóa",
+				"API công khai liệt kê nội dung đã xuất bản theo loại nội dung và lấy bài theo slug",
+				"API công khai lấy theme token của site cho frontend khách render đúng giao diện"
+			],
+			"mission": "Cửa ngõ API công khai để frontend riêng của từng khách đọc nội dung đã xuất bản và theme của site. Truy cập được kiểm soát bằng khóa API theo site, scope và giới hạn tần suất.",
+			"nameVi": "API Headless"
+		},
+		"website-packs": {
+			"features": [
+				"Thư viện gói có sẵn cho tin tức, thương mại điện tử, bất động sản, đăng tin, doanh nghiệp, nhà hàng, spa, phòng khám, giáo dục, khách sạn, sàn đa người bán và nhiều ngành khác",
+				"Mỗi gói khai báo module ngoài CORE, loại nội dung CMS đặc thù ngành, theme mặc định, dữ liệu mẫu tiếng Việt, vai trò mẫu và menu mẫu",
+				"Validate blueprint khi đăng ký: module slug phải tồn tại, content type/dữ liệu mẫu khớp schema, theme hợp lệ, quyền đúng dạng module.hành-động, báo mọi lỗi cùng lúc",
+				"Đăng ký blueprint tùy biến lúc chạy cho khách/đối tác cụ thể",
+				"Dựng site một chạm từ blueprint qua thao tác provision"
+			],
+			"mission": "Thư viện blueprint gói website theo loại hình thị trường: chọn gói là dựng được site khung gồm CORE bắt buộc, module nghiệp vụ, loại nội dung, theme, dữ liệu mẫu, vai trò và menu mẫu. Phần còn lại là frontend Figma và tùy biến sau bàn giao, không xây lại admin.",
+			"nameVi": "Gói website theo ngành"
+		},
+		"customization-engine": {
+			"features": [
+				"Trường tùy biến trên đối tượng chuẩn (gồm trường computed theo công thức), lưu giá trị theo từng bản ghi và tự sinh admin-schema cho form/cột danh sách",
+				"Định nghĩa đối tượng nghiệp vụ riêng với trường, trạng thái workflow và CRUD bản ghi đầy đủ kèm admin-schema",
+				"Quy tắc điều kiện theo trigger trước/sau tạo–sửa: tự gán trường, chặn thao tác hoặc bắt buộc nhập trường",
+				"Xuất/nhập snapshot tùy biến, kiểm tra nguyên vẹn (verifyIntact) và hợp nhất mặc định lõi khi nâng cấp mà không ghi đè tùy biến",
+				"Lịch sử phiên bản cấu hình và rollback về phiên bản trước"
+			],
+			"mission": "Tùy biến riêng cho từng site bằng cấu hình thay vì fork lõi: trường tùy biến, đối tượng nghiệp vụ riêng và quy tắc điều kiện. Tùy biến được bảo toàn khi nâng cấp CORE/pack.",
+			"nameVi": "Động cơ tùy biến"
+		},
+		"site-operations": {
+			"features": [
+				"Cấp phát site thật từ blueprint kèm bản ghi vận hành gắn khách hàng, mã site và phiên bản blueprint",
+				"Checklist bàn giao 8 mục: domain, SSL, tài khoản admin khách, nội dung mẫu, theme Figma, API key frontend, sao lưu đầu tiên và đào tạo khách",
+				"Go-live chỉ khi checklist hoàn tất; suspend/resume đồng bộ trạng thái site",
+				"Nâng cấp theo đợt (upgrade wave) cho nhiều site: chụp snapshot tùy biến, hợp nhất mặc định lõi, kiểm tra nguyên vẹn từng site",
+				"Kết quả nâng cấp từng site upgraded/conflict/failed và chặn chạy lại đợt đã hoàn tất"
+			],
+			"mission": "Vận hành vòng đời site khách từ cấp phát theo blueprint, bàn giao theo checklist đến go-live, tạm dừng/khôi phục và nâng cấp theo đợt. Bảo đảm site chỉ lên sóng khi đủ điều kiện bàn giao.",
+			"nameVi": "Vận hành site khách"
+		},
+		"media-publishing": {
+			"features": [
+				"Chuyên mục tin dạng cây (chuyên mục cha), thứ tự hiển thị và bật/tắt chuyên mục",
+				"Tin nóng (breaking) theo mức ưu tiên 1–5 kèm thời điểm hết hạn",
+				"Bố cục trang chủ theo vị trí (slot) như hero/top-stories/latest: đặt, gỡ và sắp xếp lại bài trong từng vị trí",
+				"Phân công biên tập cho tác giả/biên tập viên với hạn nộp, lịch hẹn đăng và lịch sử chuyển trạng thái",
+				"Quy trình bài assigned → writing → editing → approved → scheduled/published (hoặc rejected) và đăng tự động các bài đến hẹn",
+				"Đăng ký blueprint gói tin tức tòa soạn vào thư viện gói website"
+			],
+			"mission": "Nghiệp vụ xuất bản tin tức cho website báo/tạp chí trên nền CMS dùng chung: chuyên mục, tin nóng, bố cục trang chủ và quy trình phân công biên tập. Kèm blueprint gói tin tức tòa soạn để dựng site nhanh.",
+			"nameVi": "Tòa soạn điện tử"
+		},
+		"real-estate": {
+			"features": [
+				"Quản lý dự án bất động sản theo trạng thái mở bán/xây dựng/bàn giao và bất động sản thuộc dự án với loại hình, pháp lý, hướng, diện tích, phòng ngủ/tắm, tọa độ",
+				"Tin đăng bán/cho thuê với vòng đời draft → pending → approved/rejected, ẩn/hiện, gia hạn và hết hạn",
+				"Gói tin nổi bật (featured) theo thời hạn cho tin đã duyệt",
+				"Tìm kiếm tin đã duyệt còn hạn theo tỉnh/thành và khoảng giá, tin nổi bật xếp trước rồi mới nhất",
+				"Thu lead khách quan tâm gắn với tin/bất động sản và theo dõi trạng thái new → contacted → viewing → negotiating → closed/lost",
+				"Blueprint gói website bất động sản đăng ký vào thư viện gói"
+			],
+			"mission": "Nghiệp vụ website bất động sản: dự án, bất động sản, tin bán/cho thuê có kiểm duyệt và khách quan tâm (lead). Kèm blueprint gói bất động sản để dựng site cho sàn/môi giới.",
+			"nameVi": "Bất động sản"
+		},
+		"classifieds": {
+			"features": [
+				"Danh mục tin dạng cây với thuộc tính tùy biến theo danh mục (text/number/select/boolean, bắt buộc và lựa chọn)",
+				"Đăng tin theo danh mục với vòng đời pending → approved/rejected, ẩn/hiện, gia hạn và làm mới (refresh) có giãn cách tối thiểu",
+				"Chống spam: chặn tin trùng nội dung trong 7 ngày và giới hạn số tin chờ duyệt của mỗi người đăng",
+				"Báo cáo tin vi phạm và xử lý báo cáo (resolved/dismissed) kèm ghi chú",
+				"Chặn/bỏ chặn người đăng vi phạm",
+				"Blueprint gói website đăng tin đăng ký vào thư viện gói"
+			],
+			"mission": "Nghiệp vụ chợ đăng tin/rao vặt: danh mục có thuộc tính riêng, tin người dùng đăng với kiểm duyệt và chống spam. Kèm blueprint gói đăng tin để dựng site cộng đồng.",
+			"nameVi": "Đăng tin rao vặt"
+		},
+		"extension-sdk": {
+			"features": [
+				"Chính sách phiên bản API công khai: bản hiện tại/được hỗ trợ/deprecated kèm ngày ngừng hỗ trợ, kiểm tra tương thích chặn khác major",
+				"Đăng ký plugin bằng manifest (mã, phiên bản, apiVersion, hook, điểm mở rộng, quyền) với validate báo mọi lỗi cùng lúc",
+				"Vòng đời plugin theo site: cài, tắt/bật lại, gỡ (giữ đăng ký và dữ liệu, cài lại dùng tiếp), cách ly giữa các site",
+				"Hook chuẩn before/after tạo–sửa–xóa, đơn hàng, xuất bản nội dung và cấp phát site; hook before chặn được thao tác, handler lỗi được cách ly không làm vỡ chuỗi",
+				"Điểm mở rộng admin menu/screen/action/widget render bằng component template_admin trong admin dùng chung",
+				"Extension mẫu hoàn chỉnh đăng ký và cài được ngay theo chính sách hiện hành"
+			],
+			"mission": "Cách tùy biến sâu cho một khách khi cấu hình không đủ, bằng plugin đăng ký theo site thay vì fork lõi. Plugin gắn hook sự kiện và điểm mở rộng admin dùng chung, theo chính sách phiên bản API công khai.",
+			"nameVi": "SDK mở rộng (plugin)"
+		}
+	},
+	"otherDocs": {
+		"admin-ui-principles.md": {
+			"category": "UX/UI",
+			"purpose": "Chuẩn bắt buộc khi xây mọi màn hình admin: lấy view/component từ template_admin (Velzon), cấu trúc menu–dashboard–list–CRUD của từng module."
+		},
+		"adr/0001-foundation.md": {
+			"category": "ADR — quyết định kiến trúc",
+			"purpose": "Quyết định nền tảng ban đầu: Next.js + NestJS modular monolith + PostgreSQL, phiên opaque gắn tenant, phạm vi SEO storefront/admin."
+		},
+		"adr/0002-architecture-operations.md": {
+			"category": "ADR — quyết định kiến trúc",
+			"purpose": "Quyết định kiến trúc và vận hành tổng thể (frontend, backend, auth, API, bảo mật) kèm lý do và đánh đổi, mở rộng ADR-0001."
+		},
+		"adr/0003-infrastructure-docker-nginx-ssl.md": {
+			"category": "ADR — quyết định kiến trúc",
+			"purpose": "Quyết định hạ tầng một máy chủ: Docker Compose, Nginx, Let's Encrypt và pgAdmin, kèm lý do và đánh đổi."
+		},
+		"data-safety.md": {
+			"category": "Bảo mật",
+			"purpose": "Hợp đồng an toàn dữ liệu: dữ liệu và file tải lên nằm ở đâu để rebuild/recreate container không bao giờ làm mất dữ liệu."
+		},
+		"deployment.md": {
+			"category": "Runbook vận hành",
+			"purpose": "Hướng dẫn vận hành triển khai toàn bộ stack MER (compose dev/prod, thứ tự đọc tài liệu liên quan) cho người deploy."
+		},
+		"dns-inventory.md": {
+			"category": "Runbook vận hành",
+			"purpose": "Sổ quản trị mọi bản ghi DNS của mercms.shop: bản ghi nào tồn tại, vì sao, ai sở hữu và quy trình thay đổi/rà soát."
+		},
+		"extension-sdk.md": {
+			"category": "Kiến trúc & nền tảng",
+			"purpose": "Hướng dẫn viết plugin/extension cho site khách qua manifest và handler, không fork lõi, gồm chính sách phiên bản API công khai."
+		},
+		"frontend-architecture.md": {
+			"category": "Kiến trúc & nền tảng",
+			"purpose": "Kiến trúc frontend admin: bố cục thư mục, chuẩn Velzon từ template_admin và cách menu module sinh từ API backend."
+		},
+		"module-classification.md": {
+			"category": "Kiến trúc & nền tảng",
+			"purpose": "Phân loại và taxonomy mọi module MER trong catalog dùng chung cho sản phẩm, billing và giao diện quản trị tenant."
+		},
+		"platform-framework.md": {
+			"category": "Kiến trúc & nền tảng",
+			"purpose": "Định hướng MER Platform Framework dựng website mọi ngành theo công thức CORE bắt buộc + pack ngành + frontend riêng theo Figma."
+		},
+		"rapid-custom-engine.md": {
+			"category": "Kiến trúc & nền tảng",
+			"purpose": "Lớp tùy biến nghiệp vụ riêng bằng cấu hình (customization-engine): có REST API và màn hình admin mà không fork lõi hay chờ deploy module mới."
+		},
+		"repo-inventory.md": {
+			"category": "Kiến trúc & nền tảng",
+			"purpose": "Ảnh chụp kiểm kê repo tại đợt ARCH-19..ARCH-23 (2026-12-03, lịch sử) — cấu trúc/số liệu hiện hành xem index.md."
+		},
+		"rest-api-coverage.md": {
+			"category": "Chuẩn kỹ thuật",
+			"purpose": "Audit độ phủ REST API tại 2026-12-03/04 (lịch sử, 30 module lúc đó) — số route hiện hành xem index.md và file từng module."
+		},
+		"runbooks/backup-restore.md": {
+			"category": "Runbook vận hành",
+			"purpose": "Chính sách và quy trình sao lưu, mã hóa, phân quyền và diễn tập phục hồi PostgreSQL, file tải lên và cấu hình."
+		},
+		"runbooks/ci-cd-release.md": {
+			"category": "Runbook vận hành",
+			"purpose": "Quy trình kiểm tra, phát hành và rollback thủ công theo script (repo không dùng GitHub Actions), dừng ở lỗi đầu tiên."
+		},
+		"runbooks/database-seed.md": {
+			"category": "Runbook vận hành",
+			"purpose": "Cách seed dữ liệu demo thật vào Postgres và cơ chế lưu bền store qua snapshot JSONB, thay cho mock ở frontend."
+		},
+		"runbooks/deployment-docker-ssl.md": {
+			"category": "Runbook vận hành",
+			"purpose": "Đưa máy chủ Linux trắng lên production MER: Docker Compose, Nginx, chứng chỉ Let's Encrypt tự gia hạn và pgAdmin."
+		},
+		"runbooks/development.md": {
+			"category": "Runbook vận hành",
+			"purpose": "Ghi chú ngắn khôi phục nhánh/mã nguồn bằng git revert và sao lưu–khôi phục thử DB trước khi đổi schema."
+		},
+		"runbooks/domain-mercms-shop.md": {
+			"category": "Runbook vận hành",
+			"purpose": "Các bước chỉ người vận hành làm được để đưa kiến trúc domain mercms.shop lên thật: DNS, chứng chỉ và Search Console."
+		},
+		"runbooks/first-run-bootstrap.md": {
+			"category": "Runbook vận hành",
+			"purpose": "Khởi tạo deployment mới: tạo tổ chức đầu tiên và tài khoản owner bằng biến BOOTSTRAP_*, không có tài khoản mặc định."
+		},
+		"runbooks/incident-response.md": {
+			"category": "Runbook vận hành",
+			"purpose": "Ứng phó sự cố theo mức SEV1–SEV3, gồm mất dữ liệu, lộ dữ liệu chéo tenant, bypass auth và production sập."
+		},
+		"runbooks/local-dev-laptop.md": {
+			"category": "Runbook vận hành",
+			"purpose": "Chạy MER trên laptop Windows bằng Node/pnpm không Docker, nối DB dev mer_dev trên VPS qua SSL, không chạm production."
+		},
+		"runbooks/mfa-recovery.md": {
+			"category": "Bảo mật",
+			"purpose": "Reset MFA/TOTP cho tài khoản bị khóa bởi người vận hành và cách lưu secret TOTP mã hóa AES-256-GCM trong DB."
+		},
+		"runbooks/smoke-test.md": {
+			"category": "Runbook vận hành",
+			"purpose": "Checklist smoke test và healthcheck chạy sau mỗi lần deploy, kèm script tự động và cách ghi kết quả kiểm chứng."
+		},
+		"security/threat-model.md": {
+			"category": "Bảo mật",
+			"purpose": "Mô hình mối đe dọa và rà soát bảo mật bề mặt nền tảng: API, worker, phiên, dữ liệu tenant, log và bản sao lưu."
+		},
+		"standards/i18n-standard.md": {
+			"category": "Chuẩn kỹ thuật",
+			"purpose": "Chuẩn i18n/l10n: chuỗi hiển thị nằm trong @mer/i18n, chỉ vi/en cùng bộ khóa, định dạng ngày/số/tiền theo locale."
+		},
+		"standards/input-validation.md": {
+			"category": "Chuẩn kỹ thuật",
+			"purpose": "Chuẩn kiểm tra dữ liệu đầu vào tại service boundary: báo mọi lỗi field cùng lúc trong một response 400."
+		},
+		"standards/seo-google-standard.md": {
+			"category": "Chuẩn kỹ thuật",
+			"purpose": "Chuẩn SEO storefront theo Google (structured data, sitemap, hreflang) và module/test thực thi từng quy tắc."
+		},
+		"testing.md": {
+			"category": "Chuẩn kỹ thuật",
+			"purpose": "Quy trình test MER ba lớp (contract, backend theo module, frontend-API) chạy bằng Node test runner, không skip test."
+		},
+		"ux/01-user-journeys.md": {
+			"category": "UX/UI",
+			"purpose": "Sơ đồ hành trình theo persona (thu ngân, kho, kế toán, quản lý) trên các module/màn hình đã có thật."
+		},
+		"ux/02-pos-wireframe.md": {
+			"category": "UX/UI",
+			"purpose": "Đặc tả wireframe POS thanh toán tại quầy ưu tiên bàn phím/barcode, giỏ hàng, thanh toán và xử lý lỗi mạng."
+		},
+		"ux/03-design-tokens.md": {
+			"category": "UX/UI",
+			"purpose": "Kiểm kê design token thật từ SCSS theme (ghi đè thương hiệu MER trên mặc định Velzon) và quy tắc sử dụng."
+		},
+		"ux/04-component-library.md": {
+			"category": "UX/UI",
+			"purpose": "Kiểm kê các lớp component đang chạy trong frontend và ma trận trạng thái loading/empty/error/success kèm quy tắc dùng."
+		},
+		"ux/05-app-shell-navigation.md": {
+			"category": "UX/UI",
+			"purpose": "Đặc tả app shell và điều hướng module như đã xây: sidebar theo dữ liệu, route, breadcrumb, dashboard hub, auth guard."
+		},
+		"ux/06-responsive-pwa.md": {
+			"category": "UX/UI",
+			"purpose": "Hành vi responsive kế thừa từ template Velzon và trạng thái PWA hiện tại (chưa triển khai manifest/service worker)."
+		},
+		"ux/07-onboarding-contextual-help.md": {
+			"category": "UX/UI",
+			"purpose": "Thiết kế onboarding và hướng dẫn tại đúng bước người dùng bị kẹt: checklist, tooltip ngữ cảnh, lưu trạng thái thiết lập."
+		},
+		"ux/08-accessibility-qa.md": {
+			"category": "UX/UI",
+			"purpose": "Baseline accessibility đo từ palette thật (tương phản WCAG, focus/bàn phím) và checklist QA hồi quy mỗi bản phát hành."
+		},
+		"ux/README.md": {
+			"category": "UX/UI",
+			"purpose": "Mục lục bộ tài liệu UX của MER Admin, nguyên tắc lấy template_admin làm chuẩn và bảng đối chiếu thẻ UX với từng tài liệu."
+		},
+		"website-packages.md": {
+			"category": "Kiến trúc & nền tảng",
+			"purpose": "Thư viện gói website theo loại hình thị trường: chọn gói là dựng sẵn CORE + module + nội dung CMS + theme + dữ liệu mẫu."
+		}
+	}
+}

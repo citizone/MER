@@ -3,7 +3,7 @@
  *
  * Modules in this group form the platform foundation every tenant runs
  * on: architecture & operations, audit & activity, user accounts. See
- * docs/modules/backend-modules.md for the group taxonomy.
+ * docs/index.md for the group taxonomy.
  */
 export { ArchitectureOperationsModule } from "./modules/architecture-operations/architecture-operations.module";
 export { TRACE_READ_PERMISSION } from "./modules/architecture-operations/presentation/http/permission";

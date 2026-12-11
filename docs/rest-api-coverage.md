@@ -1,5 +1,7 @@
 # REST API coverage
 
+> Audit lịch sử 2026-12-03/04 (30 module lúc đó). Số route hiện hành: [index.md](index.md) và `docs/modules/<slug>.md`.
+
 Audit of the REST surface of all 30 backend modules (ARCH-22, 2026-12-03;
 batch-4a industry modules and batch-4b modules added the same day;
 gap-1 session-1 routes added 2026-12-04).

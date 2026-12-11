@@ -1,102 +1,94 @@
-# modules-product-pim (PIM)
+# Product PIM — PIM — Thuộc tính & nội dung
 
-**Group:** ecommerce · **Notion:** modules-product-pim · **REST base:** `/api/v1/orgs/:orgId/pim`
+[← Mục lục tài liệu](../index.md) · Nhóm E — Sản phẩm, kho & chuỗi cung ứng
 
-## Mission
+| Slug | Nhóm | Tier | Gói (package tiers) |
+| --- | --- | --- | --- |
+| `product-pim` | E — Sản phẩm, kho & chuỗi cung ứng | core | starter, growth, business, enterprise |
 
-Everything a customer reads about a product: short and long
-descriptions, structured attributes per category, and media
-references — governed by a completeness score and an editorial
-workflow, so only reviewed content reaches the storefront.
+## Nhiệm vụ
 
-## Scope
+Quản lý mọi nội dung khách hàng đọc về sản phẩm: mô tả ngắn/dài, thuộc tính có cấu trúc theo danh mục và tham chiếu media, được kiểm soát bằng điểm đầy đủ và quy trình biên tập để chỉ nội dung đã duyệt mới ra storefront.
 
-- **Attribute sets** per category: typed attribute definitions
-  (text / number / boolean / select with an option list), each marked
-  required or optional; definitions are validated on write (unique
-  keys, select sets must declare options).
-- **Profiles**: one per catalog product, created by upsert. Attribute
-  values are validated against the set (unknown keys and out-of-list
-  select values are refused). The profile references the catalog
-  `productId` exactly as the catalog exposes it — PIM never copies
-  the transactional master record.
-- **Completeness** is scored in explainable quarters: short
-  description 25, long description 25, at least one media reference
-  25, every required attribute filled 25.
-- **Workflow**: draft → in-review → approved / rejected, with reopen
-  for approved profiles. Editing is blocked while a profile is in
-  review or approved. Approval emits `pim.product-approved` — the
-  hand-off event product-seo publishes from; only approved profiles
-  may be published.
-- **Channel profiles (PIM-03, Batch 11)**: per-channel layers over the
-  master profile (channel title, description overrides, attribute
-  overrides, media override). Reads return the effective merged view —
-  the layer wins where set, the master fills the rest.
-- **Version history (PIM-03, Batch 11)**: every master or channel
-  change appends a version entry with a field-level diff summary and
-  the author; the master profile carries a monotonically increasing
-  `version`.
-- **Channel SKU mapping (PIM-03, Batch 11)**: one mapping per
-  (product, channel) with `channelSku` / `externalSku`; the pair
-  (channel, channelSku) is unique per tenant (409 on clash).
-- **Price lists (PIM-04, Batch 11)**: governed lists scoped by
-  channel / branch / customer segment with priority and an effective
-  window (scheduled / active / expired derived from the window).
-  Saving a list whose scope + priority + window overlaps another list
-  over a shared SKU is refused with 409 `PRICE_SCHEDULE_CONFLICT`
-  before anything is stored. `GET price-resolution` returns the
-  winning price for (sku, channel/branch/segment, at) with the list
-  that won.
-- **Bulk channel publishing (PIM-05, Batch 11)**: per-channel
-  required-field rule sets gate publication; a preview endpoint (and
-  the validation stored at batch creation) reports per-SKU × channel ×
-  field errors before anything is sent; a publish run sends valid
-  items only through the channel adapter seam
-  (`MockChannelPublisher`, deterministic external ids — a re-send can
-  never create a second channel product), records per-item results,
-  and a re-send run retries only the failed items. Every run emits
-  `pim.bulk-publish-completed`. Batch items may carry channel-profile
-  overrides, upserted before validation (bulk import of channel
-  profiles).
+## Chức năng chính
 
-Out of scope by design: variant pricing and attribute-driven variants
-in the catalog master are **GAP-01** and belong to the later gap-fix
-batch, not this module. Master-record completion (auto-SKU, barcode,
-unit conversions, SKU-edit guard — PIM-01) and fixed combos (PIM-02)
-live in the catalog / catalog-inventory / pos-sales modules.
+- Bộ thuộc tính theo danh mục với kiểu dữ liệu (văn bản, số, đúng/sai, lựa chọn), đánh dấu bắt buộc/tùy chọn
+- Hồ sơ nội dung cho từng sản phẩm trong danh mục, kiểm tra giá trị thuộc tính theo bộ thuộc tính, chấm điểm đầy đủ nội dung
+- Quy trình biên tập nháp → chờ duyệt → đã duyệt/bị từ chối, mở lại hồ sơ đã duyệt; chỉ hồ sơ đã duyệt mới được xuất bản
+- Hồ sơ theo kênh bán (tiêu đề, mô tả, thuộc tính, media ghi đè), lịch sử phiên bản và ánh xạ SKU theo kênh
+- Bảng giá theo kênh/chi nhánh/phân khúc khách hàng với cửa sổ hiệu lực, chặn xung đột lịch giá và tra cứu giá thắng
+- Xuất bản hàng loạt lên kênh: xem trước lỗi theo SKU/kênh/trường, chạy xuất bản, gửi lại chỉ các mục thất bại; kèm kiểm tra chất lượng dữ liệu và sinh nội dung kênh
 
-## Notion scope mapping
+## API
 
-- Core scope (PIM cards): attribute sets, product profiles with media
-  references, completeness scoring, editorial workflow — 13 REST
-  routes.
-- PIM-03 / PIM-04 / PIM-05 (+ T1 preview, T2 selective re-send):
-  Batch 11 — 20 further REST routes (33 total).
-- PIM-NC01–NC04 describe the PIM-05 bulk-publishing feature as a
-  workflow: NC01 the data model + API design (rule sets, batch / item
-  / run schema), NC02 the main flow (preview → batch → publish →
-  per-item results), NC03 exception handling (partial failure per
-  item, channel failure isolation, duplicate-item refusal, retry via
-  re-send), NC04 the contract tests in
-  `tests/contract/batch11-pim.test.ts`. The module's own workflow
-  cards are additionally covered by `tests/contract/product-pim.test.ts`
-  and `tests/contract/batch4b-integration.test.ts`.
-- NC05 (pilot rollout & measurement): still open — an operations step,
-  not code.
+**41 route**, base `/api/v1/orgs/:orgId/pim` (nguồn: `ROUTE_INVENTORY` trong `tests/contract/module-groups.test.ts`; đường dẫn dưới đây đã gồm tiền tố `/api/v1`).
 
-## Linkage
+| Nhóm endpoint | Số route | Ví dụ |
+| --- | ---: | --- |
+| `attribute-sets` | 4 | `POST /api/v1/orgs/:orgId/pim/attribute-sets` |
+| `channel-rule-sets` | 3 | `PUT /api/v1/orgs/:orgId/pim/channel-rule-sets/:channel` |
+| `channel-sku-mappings` | 2 | `POST /api/v1/orgs/:orgId/pim/channel-sku-mappings` |
+| `price-lists` | 5 | `POST /api/v1/orgs/:orgId/pim/price-lists` |
+| `price-resolution` | 1 | `GET /api/v1/orgs/:orgId/pim/price-resolution` |
+| `profiles` | 14 | `POST /api/v1/orgs/:orgId/pim/profiles` |
+| `publish-batches` | 6 | `POST /api/v1/orgs/:orgId/pim/publish-batches/preview` |
+| `variants` | 6 | `POST /api/v1/orgs/:orgId/pim/variants` |
 
-| Direction | Partner | Mechanism |
-| --- | --- | --- |
-| References | modules-catalog | `productId` on every profile; the catalog stays the sellable-fact owner |
-| Hands off to | modules-product-seo | `pim.product-approved` — SEO publishes only approved content |
-| Emits events | — | `pim.product-approved`, `pim.bulk-publish-completed` |
-| Audits to | modules-audit-activity | attribute-set, profile workflow, price-list, mapping and publish-run actions |
+<details><summary>Toàn bộ 41 route</summary>
 
-## Remaining work
+- `POST /api/v1/orgs/:orgId/pim/attribute-sets`
+- `GET /api/v1/orgs/:orgId/pim/attribute-sets`
+- `GET /api/v1/orgs/:orgId/pim/attribute-sets/:setId`
+- `PATCH /api/v1/orgs/:orgId/pim/attribute-sets/:setId`
+- `POST /api/v1/orgs/:orgId/pim/profiles`
+- `GET /api/v1/orgs/:orgId/pim/profiles`
+- `GET /api/v1/orgs/:orgId/pim/profiles/by-product/:productId`
+- `GET /api/v1/orgs/:orgId/pim/profiles/:profileId`
+- `PATCH /api/v1/orgs/:orgId/pim/profiles/:profileId`
+- `POST /api/v1/orgs/:orgId/pim/profiles/:profileId/submit`
+- `POST /api/v1/orgs/:orgId/pim/profiles/:profileId/approve`
+- `POST /api/v1/orgs/:orgId/pim/profiles/:profileId/reject`
+- `POST /api/v1/orgs/:orgId/pim/profiles/:profileId/reopen`
+- `PUT /api/v1/orgs/:orgId/pim/profiles/:profileId/channels/:channel`
+- `GET /api/v1/orgs/:orgId/pim/profiles/:profileId/channels/:channel`
+- `GET /api/v1/orgs/:orgId/pim/profiles/:profileId/versions`
+- `POST /api/v1/orgs/:orgId/pim/channel-sku-mappings`
+- `GET /api/v1/orgs/:orgId/pim/channel-sku-mappings`
+- `POST /api/v1/orgs/:orgId/pim/price-lists`
+- `GET /api/v1/orgs/:orgId/pim/price-lists`
+- `GET /api/v1/orgs/:orgId/pim/price-lists/:listId`
+- `PATCH /api/v1/orgs/:orgId/pim/price-lists/:listId`
+- `DELETE /api/v1/orgs/:orgId/pim/price-lists/:listId`
+- `GET /api/v1/orgs/:orgId/pim/price-resolution`
+- `PUT /api/v1/orgs/:orgId/pim/channel-rule-sets/:channel`
+- `GET /api/v1/orgs/:orgId/pim/channel-rule-sets`
+- `GET /api/v1/orgs/:orgId/pim/channel-rule-sets/:channel`
+- `POST /api/v1/orgs/:orgId/pim/publish-batches/preview`
+- `POST /api/v1/orgs/:orgId/pim/publish-batches`
+- `GET /api/v1/orgs/:orgId/pim/publish-batches`
+- `GET /api/v1/orgs/:orgId/pim/publish-batches/:batchId`
+- `POST /api/v1/orgs/:orgId/pim/publish-batches/:batchId/publish`
+- `POST /api/v1/orgs/:orgId/pim/publish-batches/:batchId/resend`
+- `POST /api/v1/orgs/:orgId/pim/profiles/:profileId/generate-channel-content`
+- `GET /api/v1/orgs/:orgId/pim/profiles/:profileId/data-quality`
+- `POST /api/v1/orgs/:orgId/pim/variants`
+- `GET /api/v1/orgs/:orgId/pim/variants`
+- `GET /api/v1/orgs/:orgId/pim/variants/:variantId`
+- `POST /api/v1/orgs/:orgId/pim/variants/:variantId/sync`
+- `POST /api/v1/orgs/:orgId/pim/variants/:variantId/convert-quantity`
+- `GET /api/v1/orgs/:orgId/pim/variants/:variantId/price`
 
-- Persistent (PostgreSQL) ProductPimStore behind the existing interface.
-- A real channel integration behind the `ChannelPublisher` seam
-  (the mock adapter is wired until a pilot channel is chosen), and a
-  media library with upload signing.
-- Per-locale descriptions once the storefront goes multi-language.
+</details>
+
+## Phụ thuộc
+
+- Phụ thuộc: [catalog](catalog.md)
+- Module khác phụ thuộc vào module này: không có
+
+## Vị trí code & test
+
+- Backend: `packages/backend-modules/src/groups/ecommerce/modules/product-pim/`
+- Admin: menu `/modules/product-pim/profiles` (khai báo trong `frontend/src/config/module-menus.ts`)
+- Test: `tests/backend/modules/product-pim/`, `tests/frontend-api/modules/product-pim/`
+
+[← Mục lục tài liệu](../index.md)

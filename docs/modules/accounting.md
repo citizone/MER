@@ -1,48 +1,63 @@
-# modules-accounting (ACC)
+# Accounting — Kế toán
 
-**Group:** finance · **Notion:** modules-accounting · **REST base:** `/api/v1/orgs/:orgId/accounting`
+[← Mục lục tài liệu](../index.md) · Nhóm C — Tài chính & kế toán
 
-## Mission
+| Slug | Nhóm | Tier | Gói (package tiers) |
+| --- | --- | --- | --- |
+| `accounting` | C — Tài chính & kế toán | core | starter, growth, business, enterprise |
 
-The double-entry ledger every money flow converges into. Source
-modules never improvise journals: they publish events, and accounting
-posts standardized, balanced entries that trace back to the source
-document (order, return, invoice) by reference.
+## Nhiệm vụ
 
-## Notion scope mapping
+Sổ cái kép nơi mọi dòng tiền hội tụ: các module nguồn phát sự kiện, kế toán ghi bút toán chuẩn hoá, cân đối nợ/có và truy vết về chứng từ gốc. Đây là sổ sách chính thức cho các module tài chính và báo cáo.
 
-- Core scope (ACC cards): chart of accounts (reduced Vietnamese
-  default chart, tenant-extensible), journal entries with the hard
-  rule total debit = total credit, ledger queries per account/period
-  with running balances, trial balance, basic period locking.
-- NC01–NC04: covered by this implementation (model + API design,
-  posting flows, balance/lock exception handling, contract tests in
-  `tests/contract/accounting.test.ts`).
-- NC05 (pilot rollout & measurement): still open — an operations step,
-  not code.
+## Chức năng chính
 
-## Linkage
+- Hệ thống tài khoản kế toán Việt Nam rút gọn, mở rộng theo doanh nghiệp
+- Bút toán nhật ký với quy tắc cứng tổng nợ bằng tổng có, chống ghi trùng theo chứng từ gốc
+- Sổ cái theo tài khoản/kỳ với số dư luỹ kế
+- Bảng cân đối thử (trial balance)
+- Khoá kỳ kế toán và kiểm tra sức khoẻ sổ sách
+- Kiểm tra hoá đơn đầu vào (input invoice validate)
 
-| Direction | Partner | Mechanism |
-| --- | --- | --- |
-| Consumes events | modules-pos-sales | `pos.order-completed` → revenue + VAT posting (Dr 111/112/131, Cr 511, Cr 3331); `pos.order-returned` → mirror reversal |
-| Consumes events (future) | modules-purchasing, modules-hr-payroll | expense/payable postings through the same `postEntry` contract |
-| Provides | modules-finance-receivables, BI/reporting (future) | ledger + trial balance reads by account and period |
-| Emits events | — | `accounting.journal-posted` |
-| Audits to | modules-audit-activity | every posting and period lock appends to the shared AuditStore |
+## API
 
-Posting is idempotent by (referenceType, referenceId), so replayed
-events never double-book revenue.
+**11 route**, base `/api/v1/orgs/:orgId/accounting` (nguồn: `ROUTE_INVENTORY` trong `tests/contract/module-groups.test.ts`; đường dẫn dưới đây đã gồm tiền tố `/api/v1`).
 
-## Remaining work
+| Nhóm endpoint | Số route | Ví dụ |
+| --- | ---: | --- |
+| `accounts` | 3 | `GET /api/v1/orgs/:orgId/accounting/accounts` |
+| `health-check` | 1 | `GET /api/v1/orgs/:orgId/accounting/health-check` |
+| `input-invoices` | 1 | `POST /api/v1/orgs/:orgId/accounting/input-invoices/validate` |
+| `journal-entries` | 3 | `GET /api/v1/orgs/:orgId/accounting/journal-entries` |
+| `ledger` | 1 | `GET /api/v1/orgs/:orgId/accounting/ledger/:accountCode` |
+| `periods` | 1 | `POST /api/v1/orgs/:orgId/accounting/periods/:period/lock` |
+| `trial-balance` | 1 | `GET /api/v1/orgs/:orgId/accounting/trial-balance` |
 
-- Persistent (PostgreSQL) AccountingStore behind the existing interface.
-- Financial statements (balance sheet, P&L) on top of the trial balance.
-- Multi-entity consolidation with modules-multi-company-governance.
+<details><summary>Toàn bộ 11 route</summary>
 
-## REST additions (ARCH-22)
+- `GET /api/v1/orgs/:orgId/accounting/accounts`
+- `POST /api/v1/orgs/:orgId/accounting/accounts`
+- `GET /api/v1/orgs/:orgId/accounting/accounts/:accountCode`
+- `GET /api/v1/orgs/:orgId/accounting/journal-entries`
+- `POST /api/v1/orgs/:orgId/accounting/journal-entries`
+- `GET /api/v1/orgs/:orgId/accounting/journal-entries/:entryId`
+- `GET /api/v1/orgs/:orgId/accounting/ledger/:accountCode`
+- `GET /api/v1/orgs/:orgId/accounting/trial-balance`
+- `POST /api/v1/orgs/:orgId/accounting/periods/:period/lock`
+- `POST /api/v1/orgs/:orgId/accounting/input-invoices/validate`
+- `GET /api/v1/orgs/:orgId/accounting/health-check`
 
-The ARCH-22 sweep exposed service capabilities that previously had no
-route; the module surface is now fully REST-covered:
+</details>
 
-- GET `/api/v1/orgs/:orgId/accounting/accounts/:accountCode` — single ledger account by code.
+## Phụ thuộc
+
+- Phụ thuộc: không có
+- Module khác phụ thuộc vào module này: [pos-sales](pos-sales.md), [finance-receivables](finance-receivables.md), [b2b-sales](b2b-sales.md), [multi-company](multi-company.md), [services-booking](services-booking.md), [integrations-invoicing](integrations-invoicing.md), [ai-copilot](ai-copilot.md), [reporting-alerts](reporting-alerts.md), [bi-budgeting](bi-budgeting.md)
+
+## Vị trí code & test
+
+- Backend: `packages/backend-modules/src/groups/finance/modules/accounting/`
+- Admin: menu `/modules/accounting/journal-entries` (khai báo trong `frontend/src/config/module-menus.ts`)
+- Test: `tests/backend/modules/accounting/`, `tests/frontend-api/modules/accounting/`
+
+[← Mục lục tài liệu](../index.md)

@@ -1,91 +1,83 @@
-# modules-customer-crm (CRM)
+# Customer CRM — CRM — Khách hàng
 
-**Group:** sales · **Notion:** modules-customer-crm · **REST base:** `/api/v1/orgs/:orgId/customers`
+[← Mục lục tài liệu](../index.md) · Nhóm D — Bán hàng & khách hàng
 
-## Mission
+| Slug | Nhóm | Tier | Gói (package tiers) |
+| --- | --- | --- | --- |
+| `customer-crm` | D — Bán hàng & khách hàng | core | starter, growth, business, enterprise |
 
-Own the customer master record for every channel: individuals and
-businesses, contacts, segments, loyalty points and membership tiers,
-and the purchase history that sales channels write into. One customer
-id across POS, B2B and omnichannel — history and points accumulate in
-one place.
+## Nhiệm vụ
 
-## Notion scope mapping
+Quản lý hồ sơ khách hàng dùng chung cho mọi kênh bán, gồm liên hệ, phân khúc, điểm thưởng, hạng thành viên và lịch sử mua hàng.
 
-- Core scope (CRM cards): customer records (individual/business, tax
-  code for VAT invoices), contacts and segments, loyalty points
-  (1 point / 10,000 VND) with membership tiers, purchase history fed by
-  sales events, duplicate merge that preserves history.
-- NC01–NC04: covered by this implementation (model + API design, main
-  flows, merge/exception handling, contract tests in
-  `tests/contract/customer-crm.test.ts`).
-- NC05 (pilot rollout & measurement): still open — an operations step,
-  not code.
+## Chức năng chính
 
-## Linkage
+- Hồ sơ khách cá nhân/doanh nghiệp, mã số thuế và thông tin liên hệ
+- Phân khúc khách hàng phục vụ giá bán và tiếp thị
+- Tích, tiêu, điều chỉnh và hết hạn điểm theo sổ điểm hai chiều
+- Hạng thành viên theo điểm và chi tiêu, kèm quyền lợi theo hạng
+- Lịch sử mua hàng và gộp hồ sơ trùng mà vẫn giữ lịch sử, điểm
+- Giá trị vòng đời khách hàng, khách có nguy cơ rời bỏ và chiến dịch winback
 
-| Direction | Partner | Mechanism |
-| --- | --- | --- |
-| Consumed by | modules-pos-sales | customer resolution at checkout (walk-in default), points + history via the `pos.order-completed` outbox handler |
-| Consumed by | modules-user-accounts | portal accounts link to the CRM record by id |
-| Consumed by | modules-product-seo / marketing (future) | segments as the targeting source |
-| Emits events | — | `crm.customer-created`, `crm.customer-merged` |
-| Audits to | modules-audit-activity | create/update/merge/purchase append to the shared AuditStore |
+## API
 
-## GAP-05: spend-based tiers & automatic benefits (2026-12-04)
+**32 route**, base `/api/v1/orgs/:orgId/customers` (nguồn: `ROUTE_INVENTORY` trong `tests/contract/module-groups.test.ts`; đường dẫn dưới đây đã gồm tiền tố `/api/v1`).
 
-Alongside the original points mechanism, every purchase now also feeds
-a cumulative-spend window (`spendCurrentYear` + `spendPreviousYear` on
-the customer record, updated by `recordPurchase` / `recordReturn` from
-the same events, idempotent by order id). The spend tier uses
-Smember-style thresholds — silver 3tr, gold 15tr, platinum 50tr VND —
-overridable per tenant through `LoyaltyConfig.spendThresholds`.
+| Nhóm endpoint | Số route | Ví dụ |
+| --- | ---: | --- |
+| `:customerId` | 19 | `GET /api/v1/orgs/:orgId/customers/:customerId` |
+| `(gốc)` | 2 | `POST /api/v1/orgs/:orgId/customers` |
+| `chains` | 4 | `POST /api/v1/orgs/:orgId/customers/chains` |
+| `merge` | 1 | `POST /api/v1/orgs/:orgId/customers/merge` |
+| `segments` | 2 | `POST /api/v1/orgs/:orgId/customers/segments` |
+| `winback-campaigns` | 4 | `POST /api/v1/orgs/:orgId/customers/winback-campaigns` |
 
-**Effective-tier decision.** The stored `customer.tier` field keeps its
-original meaning — the *points* tier — so existing consumers and tests
-see no behaviour change. The benefit-facing rule is
-`effectiveTier = max(pointsTier, spendTier)`, exposed through
-`getCustomerBenefits` (REST: `GET /customers/:customerId/benefits`,
-optionally with `?categoryId=`). Benefits price off the effective tier:
-per-category discount percentages (defaults in
-`DEFAULT_TIER_CATEGORY_DISCOUNTS`, tenant-overridable), birthday-voucher
-eligibility (requires a stored `birthDate`; one claim per customer per
-year via `POST /customers/:customerId/benefits/birthday-voucher`), and
-the student/teacher audience flag with its verification state
-(`audience` on the customer record).
+<details><summary>Toàn bộ 32 route</summary>
 
-## GAP-06: two-way points ledger (2026-12-04)
+- `POST /api/v1/orgs/:orgId/customers`
+- `GET /api/v1/orgs/:orgId/customers`
+- `POST /api/v1/orgs/:orgId/customers/segments`
+- `GET /api/v1/orgs/:orgId/customers/segments`
+- `POST /api/v1/orgs/:orgId/customers/merge`
+- `GET /api/v1/orgs/:orgId/customers/:customerId`
+- `DELETE /api/v1/orgs/:orgId/customers/:customerId`
+- `PATCH /api/v1/orgs/:orgId/customers/:customerId`
+- `POST /api/v1/orgs/:orgId/customers/:customerId/segments`
+- `GET /api/v1/orgs/:orgId/customers/:customerId/purchases`
+- `GET /api/v1/orgs/:orgId/customers/:customerId/benefits`
+- `POST /api/v1/orgs/:orgId/customers/:customerId/benefits/birthday-voucher`
+- `GET /api/v1/orgs/:orgId/customers/:customerId/points`
+- `GET /api/v1/orgs/:orgId/customers/:customerId/points/transactions`
+- `POST /api/v1/orgs/:orgId/customers/:customerId/points/spend`
+- `POST /api/v1/orgs/:orgId/customers/:customerId/points/adjust`
+- `POST /api/v1/orgs/:orgId/customers/:customerId/points/expire`
+- `GET /api/v1/orgs/:orgId/customers/:customerId/clv`
+- `POST /api/v1/orgs/:orgId/customers/winback-campaigns`
+- `GET /api/v1/orgs/:orgId/customers/winback-campaigns`
+- `POST /api/v1/orgs/:orgId/customers/winback-campaigns/:campaignId/run`
+- `GET /api/v1/orgs/:orgId/customers/winback-campaigns/:campaignId/outreaches`
+- `POST /api/v1/orgs/:orgId/customers/chains`
+- `GET /api/v1/orgs/:orgId/customers/chains/:chainId`
+- `GET /api/v1/orgs/:orgId/customers/chains/:chainId/settlement`
+- `GET /api/v1/orgs/:orgId/customers/chains/:chainId/transfers`
+- `GET /api/v1/orgs/:orgId/customers/:customerId/chain-points`
+- `POST /api/v1/orgs/:orgId/customers/:customerId/chain-points/transfer`
+- `POST /api/v1/orgs/:orgId/customers/:customerId/chain-points/spend`
+- `POST /api/v1/orgs/:orgId/customers/:customerId/chain-vouchers`
+- `GET /api/v1/orgs/:orgId/customers/:customerId/voucher-wallet`
+- `POST /api/v1/orgs/:orgId/customers/:customerId/voucher-wallet/:voucherId/redeem`
 
-Points are no longer a bare counter. Every earn creates a **point lot**
-with its own expiry (default 12 months, `LoyaltyConfig.pointExpiryMonths`),
-and the balance is the sum of lot remainings. Spending consumes lots
-**FIFO by earliest expiry** and is recorded in a two-way ledger
-(`earn` / `spend` / `expire` / `adjust`), idempotent by
-(customer, type, reference):
+</details>
 
-- `POST /customers/:customerId/points/spend` — the POS touchpoint
-  (service: `recordPointsSpend`, reference = order id). Conversion is
-  **1 point = 1 VND** by default (`LoyaltyConfig.pointsToVnd`); the
-  transaction carries its `vndValue`. Overspending the spendable
-  (unexpired) balance is rejected with `INSUFFICIENT_POINTS` (409) —
-  balances never go negative.
-- `POST /customers/:customerId/points/adjust` — signed manual
-  corrections with a reason.
-- `POST /customers/:customerId/points/expire` — sweeps expired lots out
-  of the balance (one `expire` entry per lot).
-- `GET /customers/:customerId/points` — balance, spendable amount,
-  expired-pending amount and the lot list;
-  `GET /customers/:customerId/points/transactions` — ledger history.
+## Phụ thuộc
 
-Return clawbacks consume lots through the same FIFO path, so a refund
-can never resurrect expired points. Merges move the duplicate's lots
-(and spend window) to the primary record.
+- Phụ thuộc: không có
+- Module khác phụ thuộc vào module này: [pos-sales](pos-sales.md), [b2b-sales](b2b-sales.md), [services-booking](services-booking.md), [marketing-automation](marketing-automation.md), [support-warranty](support-warranty.md), [trade-in](trade-in.md), [social-live-commerce](social-live-commerce.md), [customer-self-service](customer-self-service.md)
 
-## Remaining work
+## Vị trí code & test
 
-- Persistent (PostgreSQL) CustomerStore behind the existing interface.
-- Consent/preferences and customer data export/erasure workflows.
-- RFM scoring on top of the purchase history.
-- POS checkout wiring of `recordPointsSpend` into the payment step
-  (the CRM-side service + REST surface are in place; the POS order
-  payload does not carry a points-spend field yet).
+- Backend: `packages/backend-modules/src/groups/sales/modules/customer-crm/`
+- Admin: menu `/modules/customer-crm/customers` (khai báo trong `frontend/src/config/module-menus.ts`)
+- Test: `tests/backend/modules/customer-crm/`, `tests/frontend-api/modules/customer-crm/`
+
+[← Mục lục tài liệu](../index.md)

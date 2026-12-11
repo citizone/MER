@@ -3,7 +3,7 @@
  *
  * Modules in this group own the money books: the accounting ledger
  * every revenue and expense flow converges into. See
- * docs/modules/backend-modules.md for the group taxonomy.
+ * docs/index.md for the group taxonomy.
  * NOTE: this barrel is not yet re-exported from
  * packages/backend-modules/src/public.ts — see the batch-1
  * registration checklist.

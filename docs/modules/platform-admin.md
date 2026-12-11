@@ -1,124 +1,70 @@
-# modules-platform-access — Platform Admin (CORE-01 + CORE-06)
+# Platform Admin — Quản trị nền tảng
 
-**Group:** system (G) · **Notion:** modules-platform-access · **REST base:** `/api/v1/platform/tenants` + `GET /api/v1/orgs/:orgId/branding`
-**Code:** `packages/backend-modules/src/groups/system/modules/platform-admin`
+[← Mục lục tài liệu](../index.md) · Nhóm G — Nền tảng hệ thống & tăng trưởng
 
-## Mission
+| Slug | Nhóm | Tier | Gói (package tiers) |
+| --- | --- | --- | --- |
+| `platform-admin` | G — Nền tảng hệ thống & tăng trưởng | core | starter, growth, business, enterprise |
 
-The platform operator's surface: creating tenants, running their
-lifecycle and governing their branding. It is the one module that is
-deliberately **not** org-scoped — tenants are its resources, not its
-caller context. It exists as a dedicated module because
-`backend-platform` is a contract library (tenant context, audit,
-outbox, API standard) with no HTTP surface, and `user-accounts` is
-org-scoped by definition; neither could host a cross-tenant API
-without breaking its own contract.
+## Nhiệm vụ
 
-## Permission model
+Bề mặt của nhà vận hành nền tảng, không gắn theo một tenant: tạo tenant, quản trị vòng đời tenant và thương hiệu hiển thị của từng tenant.
 
-Platform permissions are a family of their own, distinct from every
-tenant role: `platform.tenants.read`, `platform.tenants.manage`,
-`platform.branding.read`. They are carried only by platform sessions
-(reserved tenant scope `platform`, see `PLATFORM_TENANT_ID` in
-backend-platform `tenant.ts`) and are enforced **in the service** on
-every method — the platform surface has no tenant session to lean on,
-so the check is not delegated to the org session guard. The session
-guard additionally recognises `platform.*` permissions at the edge:
-only a session of the platform scope carrying the declared permission
-passes, and a tenant's own session never satisfies a platform route.
-The controller receives the caller identity through the platform
-session bridge headers (`x-actor-id`, `x-actor-permissions`), which
-the API gateway resolves from the platform session; the service
-re-checks the permission on every call regardless.
+## Chức năng chính
 
-## Tenant provisioning (CORE-01)
+- Cấp phát tenant mới kèm tài khoản chủ đầu tiên và cấu hình mặc định, chống tạo trùng bằng khoá idempotency
+- Tạo tenant từ mẫu ngành và xem danh sách mẫu ngành
+- Tạm ngưng/kích hoạt tenant, tenant bị tạm ngưng bị chặn toàn bộ lưu lượng org
+- Quản lý branding từng tenant: tên ứng dụng, logo, màu sắc, múi giờ và ngôn ngữ
+- Theo dõi sức khoẻ và ảnh chụp mức sử dụng (usage snapshot) của tenant
+- Phiên hỗ trợ (support session) cần tenant đồng ý, có thể từ chối hoặc thu hồi
 
-`POST /platform/tenants` (idempotency key required — `Idempotency-Key`
-header or `requestKey` in the body):
+## API
 
-1. A replay with an already-used request key returns the original
-   tenant (`replayed: true`) and never creates a second tenant or
-   owner. The generated credentials are **not** returned again.
-2. The slug must match `^[a-z0-9][a-z0-9-]{0,63}$` and be unique
-   platform-wide (`409 TENANT_SLUG_TAKEN`).
-3. The first owner is created entirely through the user-accounts
-   public surface: `inviteStaff` with role `owner`, then
-   `acceptInvite` with a generated 18-character password that
-   satisfies the USR-04 policy. The password is returned **once**, in
-   this response only (`initialCredentials`); at rest it exists
-   solely as the scrypt hash user-accounts stores.
-4. Default configuration is seeded: package tier (default `starter`)
-   and a branding record (app name = tenant name, MER default
-   colours, timezone `Asia/Ho_Chi_Minh`, locale `vi-VN`, optional
-   industry template reference).
-5. The tenant is registered `active` in the shared tenant status
-   registry, an audit event `platform.tenant-provisioned` is written
-   under the new tenant, and `platform.tenant-provisioned` is
-   appended to the outbox.
+**22 route**, base `/api/v1/orgs/:orgId/branding` (nguồn: `ROUTE_INVENTORY` trong `tests/contract/module-groups.test.ts`; đường dẫn dưới đây đã gồm tiền tố `/api/v1`).
 
-`GET /platform/tenants` (filter by status, paginated) and
-`GET /platform/tenants/:tenantId` serve the console.
+| Nhóm endpoint | Số route | Ví dụ |
+| --- | ---: | --- |
+| `:sessionId` | 3 | `POST /api/v1/orgs/:orgId/support-sessions/:sessionId/consent` |
+| `(gốc)` | 1 | `GET /api/v1/orgs/:orgId/branding` |
+| `tenants` | 18 | `POST /api/v1/platform/tenants` |
 
-## Lifecycle: suspend / activate (CORE-01)
+<details><summary>Toàn bộ 22 route</summary>
 
-`POST /platform/tenants/:tenantId/suspend` and `.../activate` flip
-the tenant's entry in the shared `TenantStatusRegistry`
-(backend-platform `tenant.ts`). The session guard consults that
-registry for every org-scoped route: while a tenant is suspended,
-all of its org traffic is refused (`403`, `TENANT_SUSPENDED` at the
-tenancy layer via `assertTenantActive`). No org module knows about
-suspension. Repeating the current status is a no-op. Tenants the
-platform API never provisioned (deployment-seeded) have no registry
-entry and are treated as active.
+- `POST /api/v1/platform/tenants`
+- `GET /api/v1/platform/tenants`
+- `GET /api/v1/platform/tenants/:tenantId`
+- `POST /api/v1/platform/tenants/:tenantId/suspend`
+- `POST /api/v1/platform/tenants/:tenantId/activate`
+- `GET /api/v1/platform/tenants/:tenantId/branding`
+- `PUT /api/v1/platform/tenants/:tenantId/branding`
+- `GET /api/v1/orgs/:orgId/branding`
+- `GET /api/v1/platform/tenants/industry-templates`
+- `POST /api/v1/platform/tenants/from-template`
+- `GET /api/v1/platform/tenants/health`
+- `GET /api/v1/platform/tenants/:tenantId/health`
+- `POST /api/v1/platform/tenants/:tenantId/usage-snapshots`
+- `GET /api/v1/platform/tenants/:tenantId/usage-snapshots`
+- `POST /api/v1/platform/tenants/:tenantId/support-sessions`
+- `GET /api/v1/platform/tenants/:tenantId/support-sessions`
+- `GET /api/v1/platform/tenants/:tenantId/support-sessions/:sessionId`
+- `POST /api/v1/platform/tenants/:tenantId/support-sessions/:sessionId/start`
+- `POST /api/v1/platform/tenants/:tenantId/support-sessions/:sessionId/end`
+- `POST /api/v1/orgs/:orgId/support-sessions/:sessionId/consent`
+- `POST /api/v1/orgs/:orgId/support-sessions/:sessionId/decline`
+- `POST /api/v1/orgs/:orgId/support-sessions/:sessionId/revoke`
 
-## Branding (CORE-06) — the contract the frontend themes with
+</details>
 
-One record per tenant:
+## Phụ thuộc
 
-| Field | Rules |
-| --- | --- |
-| `appName` | non-empty, ≤ 80 chars |
-| `logoUrl` | absolute `http(s)` URL, or `null` to clear |
-| `primaryColor`, `accentColor` | hex `#RGB` or `#RRGGBB`; stored normalized to uppercase `#RRGGBB` |
-| `timezone` | IANA name (validated), default `Asia/Ho_Chi_Minh` |
-| `locale` | `vi` / `vi-VN` shape, default `vi-VN` |
-| `industryTemplateId` | optional ID reference into industry-packs |
-| `version` | starts at 1, +1 on every accepted change |
+- Phụ thuộc: [user-accounts](user-accounts.md), [audit-activity](audit-activity.md)
+- Module khác phụ thuộc vào module này: không có
 
-- Platform side: `GET` / `PUT /platform/tenants/:tenantId/branding`.
-- Tenant side: `GET /api/v1/orgs/:orgId/branding`
-  (permission `platform.branding.read`) returns the same record —
-  this is the response the admin frontend themes itself with on
-  load. Branding is data only; it never forks code per tenant.
-- A PUT validates everything before saving; an invalid colour or
-  logo is `400` (`INVALID_COLOR` / `INVALID_LOGO_URL`) and nothing is
-  written. A PUT that changes nothing is a no-op (no version bump).
-  An accepted change is audited with the field-level diff
-  (`platform.branding-updated`) and emits
-  `platform.tenant-branding-changed` with `{ tenantId, version,
-  changedFields }`, so frontends and caches can invalidate precisely.
+## Vị trí code & test
 
-## Persistence note
+- Backend: `packages/backend-modules/src/groups/system/modules/platform-admin/`
+- Admin: menu `/modules/platform-admin/root` (khai báo trong `frontend/src/config/module-menus.ts`)
+- Test: `tests/backend/modules/platform-admin/`, `tests/frontend-api/modules/platform-admin/`
 
-Like every MER module today, the registry ships with an in-memory
-store behind the `PlatformTenantStore` interface; the same interface
-is what a PostgreSQL implementation must honour. The tenant status
-registry is process-wide platform state for the same reason the
-session guard resolves sessions from shared infrastructure; a
-database-backed registry is the production path and changes no API.
-
-## Login E2E evidence (PADM-NC02)
-
-`scripts/e2e-login.mjs` proves the sign-in chain against a running
-API (health → verify-credentials → MFA challenge when enabled →
-session creation → authenticated read → revocation) and prints
-PASS/FAIL lines safe to attach as evidence; credentials come only
-from environment variables and are never printed. Closing
-PADM-NC02 still requires one run against production with a
-dedicated E2E account by the operator — no production credential
-is available to automation. Live smoke on 10/12/2026
-(`scripts/smoke-test.sh https://mercms.shop`): storefront, API
-health (`/api/v1/health`), admin login page, uploads mount and www
-redirect all PASS; the TLS expiry check could not run from the
-sandboxed egress-proxy environment and must be confirmed from an
-operator machine.
+[← Mục lục tài liệu](../index.md)

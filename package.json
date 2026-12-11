@@ -20,6 +20,7 @@
         "mfa:reset": "node --import tsx database/mfa-reset.ts",
         "test:backend:modules": "node --import tsx --test tests/backend/coverage-manifest.test.ts \"tests/backend/modules/**/*.test.ts\"",
         "test:frontend-api": "node --import tsx --test \"tests/frontend-api/modules/**/*.test.ts\"",
+        "docs:modules": "node scripts/generate-module-docs.mjs",
         "test:all": "node --import tsx --test tests/contract/*.test.ts tests/backend/coverage-manifest.test.ts \"tests/backend/modules/**/*.test.ts\" \"tests/frontend-api/modules/**/*.test.ts\""
     },
     "devDependencies": {

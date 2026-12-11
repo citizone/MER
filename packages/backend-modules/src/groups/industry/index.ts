@@ -7,7 +7,7 @@
  * into products, assets depreciate and get maintained, and delivery
  * runs the last mile with COD. Each one plugs into the shared
  * backbone (inventory, POS, accounting, CRM, HRM) instead of
- * re-implementing it. See docs/modules/backend-modules.md for the
+ * re-implementing it. See docs/index.md for the
  * group taxonomy.
  */
 export { ServicesBookingModule } from "./modules/services-booking/services-booking.module";

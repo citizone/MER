@@ -1,48 +1,79 @@
-# modules-purchasing (PUR)
+# Purchasing — Mua hàng
 
-**Group:** supply · **Notion:** modules-purchasing · **REST base:** `/api/v1/orgs/:orgId/purchasing`
+[← Mục lục tài liệu](../index.md) · Nhóm E — Sản phẩm, kho & chuỗi cung ứng
 
-## Mission
+| Slug | Nhóm | Tier | Gói (package tiers) |
+| --- | --- | --- | --- |
+| `purchasing` | E — Sản phẩm, kho & chuỗi cung ứng | core | starter, growth, business, enterprise |
 
-Own the buy side of the supply chain: suppliers, purchase orders and
-goods receipts. A receipt is where purchasing meets the rest of the
-ERP — stock enters through the inventory ledger and the
-`pur.goods-received` event lets finance build the payable and the
-purchase journal. Purchasing never edits stock or money books itself.
+## Nhiệm vụ
 
-## Notion scope mapping
+Phụ trách phía mua của chuỗi cung ứng: nhà cung cấp, đơn mua hàng và phiếu nhập hàng. Khi nhập hàng, tồn đi vào qua sổ tồn kho và sự kiện nhập hàng để tài chính lập công nợ phải trả; module này không tự sửa sổ kho hay sổ tiền.
 
-- Core scope (PUR cards): supplier master data with payment terms;
-  purchase orders (draft → approved → partially-received → received /
-  cancelled) with per-line quantity, purchase price and input VAT;
-  goods receipts against approved orders (over-receipt is rejected
-  atomically before any stock moves); receipt history per order.
-- NC01–NC04: covered by this implementation (data model + API design,
-  main flows, exception handling, contract tests in
-  `tests/contract/purchasing.test.ts` and the cross-module flow in
-  `tests/contract/batch2-integration.test.ts`).
-- NC05 (pilot rollout & measurement): still open — an operations step,
-  not code.
+## Chức năng chính
 
-## Linkage
+- Hồ sơ nhà cung cấp kèm điều khoản thanh toán
+- Đơn mua hàng theo vòng đời nháp → đã duyệt → nhập một phần → đã nhập/đã hủy, từng dòng có số lượng, giá mua và VAT đầu vào
+- Nhập hàng theo đơn đã duyệt, chặn nhập vượt số lượng đặt trước khi tồn kho thay đổi, xem lịch sử phiếu nhập
+- Gợi ý mua hàng và phiếu nhập nháp
+- Báo giá nhà cung cấp, so sánh báo giá và cảnh báo biến động giá mua
+- Hóa đơn mua hàng và đối chiếu hóa đơn với đơn/phiếu nhập (match)
 
-| Direction | Partner | Mechanism |
-| --- | --- | --- |
-| Moves stock via | modules-catalog-inventory | `receiveStock` per receipt line, reference `goods-receipt` / receipt id |
-| Emits events | — | `pur.order-approved`, `pur.goods-received` (stable event id = receipt id) |
-| Consumed by | modules-finance-receivables | goods-received → accounts payable + purchase journal (Dr 156 / Dr 133 / Cr 331) |
-| Audits to | modules-audit-activity | supplier, order and receipt actions append to the shared AuditStore |
-| References | catalog (ecommerce) | SKUs are referenced by code only |
+## API
 
-## Remaining work
+**26 route**, base `/api/v1/orgs/:orgId/purchasing` (nguồn: `ROUTE_INVENTORY` trong `tests/contract/module-groups.test.ts`; đường dẫn dưới đây đã gồm tiền tố `/api/v1`).
 
-- Persistent (PostgreSQL) PurchasingStore behind the existing interface.
-- Supplier price history and purchase returns to supplier.
-- Three-way match (PO ↔ receipt ↔ supplier invoice) in finance.
+| Nhóm endpoint | Số route | Ví dụ |
+| --- | ---: | --- |
+| `draft-receipts` | 1 | `GET /api/v1/orgs/:orgId/purchasing/draft-receipts` |
+| `invoices` | 4 | `POST /api/v1/orgs/:orgId/purchasing/invoices` |
+| `orders` | 8 | `POST /api/v1/orgs/:orgId/purchasing/orders` |
+| `price-alerts` | 1 | `GET /api/v1/orgs/:orgId/purchasing/price-alerts` |
+| `quotes` | 3 | `POST /api/v1/orgs/:orgId/purchasing/quotes` |
+| `receipts` | 2 | `GET /api/v1/orgs/:orgId/purchasing/receipts` |
+| `suggestions` | 2 | `GET /api/v1/orgs/:orgId/purchasing/suggestions` |
+| `suppliers` | 5 | `POST /api/v1/orgs/:orgId/purchasing/suppliers` |
 
-## REST additions (ARCH-22)
+<details><summary>Toàn bộ 26 route</summary>
 
-The ARCH-22 sweep exposed service capabilities that previously had no
-route; the module surface is now fully REST-covered:
+- `POST /api/v1/orgs/:orgId/purchasing/suppliers`
+- `GET /api/v1/orgs/:orgId/purchasing/suppliers`
+- `GET /api/v1/orgs/:orgId/purchasing/suppliers/:supplierId`
+- `PATCH /api/v1/orgs/:orgId/purchasing/suppliers/:supplierId`
+- `POST /api/v1/orgs/:orgId/purchasing/orders`
+- `GET /api/v1/orgs/:orgId/purchasing/orders`
+- `GET /api/v1/orgs/:orgId/purchasing/orders/:orderId`
+- `POST /api/v1/orgs/:orgId/purchasing/orders/:orderId/approve`
+- `POST /api/v1/orgs/:orgId/purchasing/orders/:orderId/cancel`
+- `POST /api/v1/orgs/:orgId/purchasing/orders/:orderId/receipts`
+- `GET /api/v1/orgs/:orgId/purchasing/receipts`
+- `GET /api/v1/orgs/:orgId/purchasing/receipts/:receiptId`
+- `GET /api/v1/orgs/:orgId/purchasing/draft-receipts`
+- `GET /api/v1/orgs/:orgId/purchasing/suggestions`
+- `POST /api/v1/orgs/:orgId/purchasing/suggestions`
+- `POST /api/v1/orgs/:orgId/purchasing/quotes`
+- `GET /api/v1/orgs/:orgId/purchasing/quotes`
+- `GET /api/v1/orgs/:orgId/purchasing/quotes/compare`
+- `GET /api/v1/orgs/:orgId/purchasing/price-alerts`
+- `POST /api/v1/orgs/:orgId/purchasing/invoices`
+- `GET /api/v1/orgs/:orgId/purchasing/invoices`
+- `GET /api/v1/orgs/:orgId/purchasing/invoices/:invoiceId`
+- `POST /api/v1/orgs/:orgId/purchasing/invoices/:invoiceId/match`
+- `DELETE /api/v1/orgs/:orgId/purchasing/suppliers/:supplierId`
+- `PATCH /api/v1/orgs/:orgId/purchasing/orders/:orderId`
+- `DELETE /api/v1/orgs/:orgId/purchasing/orders/:orderId`
 
-- GET `/api/v1/orgs/:orgId/purchasing/receipts/:receiptId` — single goods receipt.
+</details>
+
+## Phụ thuộc
+
+- Phụ thuộc: [catalog-inventory](catalog-inventory.md)
+- Module khác phụ thuộc vào module này: [supplier-portal](supplier-portal.md), [ai-copilot](ai-copilot.md), [reporting-alerts](reporting-alerts.md)
+
+## Vị trí code & test
+
+- Backend: `packages/backend-modules/src/groups/supply/modules/purchasing/`
+- Admin: menu `/modules/purchasing/orders` (khai báo trong `frontend/src/config/module-menus.ts`)
+- Test: `tests/backend/modules/purchasing/`, `tests/frontend-api/modules/purchasing/`
+
+[← Mục lục tài liệu](../index.md)

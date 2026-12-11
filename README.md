@@ -11,11 +11,11 @@ code: a pnpm + TypeScript monorepo with a NestJS-style modular backend.
 
 ## Architecture at a glance
 
-- **19 backend modules in 7 group folders** under
-  `packages/backend-modules/src/groups/` — system, ecommerce, finance,
-  sales, supply, people, operations. Each module owns its domain, exposes
-  a full REST API (234 routes, ARCH-03 standard) and documents itself in
-  [docs/modules/](docs/modules/).
+- **Backend modules in group folders** under
+  `packages/backend-modules/src/groups/`. Each module owns its domain and
+  exposes a full REST API (ARCH-03 standard); the current module list,
+  groups and route counts live in [docs/index.md](docs/index.md), with one
+  document per module in [docs/modules/](docs/modules/).
 - **Cross-module backbone:** modules never copy each other's data. They
   reference shared master data by id (product, customer, warehouse,
   account), emit domain events through a transactional **outbox**
@@ -27,7 +27,7 @@ code: a pnpm + TypeScript monorepo with a NestJS-style modular backend.
   in `packages/backend-platform`; contracts, generated API client, UI and
   i18n live in the other `packages/*`.
 
-Full documentation index: **[docs/README.md](docs/README.md)**.
+Full documentation index: **[docs/index.md](docs/index.md)**.
 
 ## Option 1 — Run the full stack with Docker Compose
 
@@ -132,11 +132,11 @@ Code formatting is uniform across the repo: **one indentation level is
 | Path | Contents |
 | --- | --- |
 | `apps/` | `api`, `web`, `worker` |
-| `packages/backend-modules/` | the 19 business modules, grouped in 7 folders |
+| `packages/backend-modules/` | the business modules, grouped in folders (see docs/index.md) |
 | `packages/backend-platform/` | events/outbox, database, observability |
 | `packages/contracts/`, `packages/api-client/` | OpenAPI contract + generated client |
 | `packages/ui/`, `packages/i18n/`, `packages/tooling/` | shared UI, translations, tooling |
 | `database/` | migrations (transactional, advisory-locked) |
 | `infra/` | Nginx config, pgAdmin seed, SSL scripts |
 | `tests/` | contract tests + e2e smoke scripts |
-| `docs/` | all documentation — start at [docs/README.md](docs/README.md) |
+| `docs/` | all documentation — start at [docs/index.md](docs/index.md) |

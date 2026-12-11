@@ -3,7 +3,7 @@
  *
  * Modules in this group own physical stock: the catalog-inventory
  * ledger every sales channel draws from. See
- * docs/modules/backend-modules.md for the group taxonomy.
+ * docs/index.md for the group taxonomy.
  * NOTE: this barrel is not yet re-exported from
  * packages/backend-modules/src/public.ts — see the batch-1
  * registration checklist.

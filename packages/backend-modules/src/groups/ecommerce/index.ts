@@ -3,7 +3,7 @@
  *
  * Modules in this group power the public commerce surface: the catalog
  * (system of record for products) and product SEO (storefront publishing
- * pipeline built on the catalog). See docs/modules/backend-modules.md
+ * pipeline built on the catalog). See docs/index.md
  * for the group taxonomy.
  */
 export { CatalogModule } from "./modules/catalog/catalog.module";

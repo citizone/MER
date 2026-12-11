@@ -4,7 +4,7 @@
  * Modules in this group sell and keep customers: the CRM master record
  * and the point of sale that orchestrates inventory, accounting and
  * loyalty for every transaction. See
- * docs/modules/backend-modules.md for the group taxonomy.
+ * docs/index.md for the group taxonomy.
  * NOTE: this barrel is not yet re-exported from
  * packages/backend-modules/src/public.ts — see the batch-1
  * registration checklist.

@@ -1,5 +1,7 @@
 # Repository inventory
 
+> Snapshot lịch sử 2026-12-03. Cấu trúc và số liệu hiện hành: [index.md](index.md).
+
 Snapshot of `develop` taken for the ARCH-19..ARCH-23 sweep on 2026-12-03
 (before the sweep commits). Generated from the Git tree listing; counts
 below describe the pre-sweep state unless marked otherwise.

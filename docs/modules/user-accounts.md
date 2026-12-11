@@ -1,90 +1,105 @@
-# modules-user-accounts
+# User Accounts — Người dùng & phân quyền
 
-User Accounts · *Ghi chú tiếng Việt: Tài khoản người dùng (nhân viên & khách hàng).*
+[← Mục lục tài liệu](../index.md) · Nhóm G — Nền tảng hệ thống & tăng trưởng
 
-Identity-facing account management for one tenant: staff invitations,
-customer self-registration, credential policy, MFA, sessions/devices and
-role assignment on top of the platform RBAC permission strings. Lifecycle
-events are emitted into the platform audit trail (modules-audit-activity).
+| Slug | Nhóm | Tier | Gói (package tiers) |
+| --- | --- | --- | --- |
+| `user-accounts` | G — Nền tảng hệ thống & tăng trưởng | core | starter, growth, business, enterprise |
 
-## Structure
+## Nhiệm vụ
 
-- `user-accounts.module.ts` — NestJS wiring; imports
-  `AuditActivityModule` so events land in the shared `AuditStore`.
-- `domain/account.ts` — account model (kind, status, roles →
-  permissions), public account view.
-- `domain/password-policy.ts` — password strength, common-password
-  blocklist, scrypt hashing, last-5 reuse prevention (USR-04).
-- `domain/totp.ts` — RFC 6238 TOTP + one-time recovery codes (USR-05).
-- `application/account-store.ts` — in-memory store (stable interface for
-  a future PostgreSQL implementation).
-- `application/user-accounts.service.ts` — lifecycle use cases.
-- `presentation/http/user-accounts.controller.ts` —
-  `orgs/:orgId/user-accounts` endpoints; writes require
-  `user-accounts.manage`, session listing requires `user-accounts.read`.
-- `domain/onboarding.ts` + `application/onboarding-progress.service.ts` +
-  `presentation/http/onboarding.controller.ts` — onboarding progress
-  (UX-07-T2): `GET/PUT/DELETE /orgs/:orgId/onboarding/progress[/:flowId]`
-  storing only `{flowId, currentStepCode, draftRef, updatedAt}` per
-  (org, user, flow); step completion is derived from the owning modules,
-  never stored. Permissions `user-accounts.onboarding.read/write`
-  (owner/admin/staff). The actor comes from the authenticated API
-  session (`api_sessions.account_id`, migration 007) — a client-supplied
-  `x-actor-id` is stripped by the session guard. The progress store is
-  in-memory behind `OnboardingProgressStore`, like the account store.
+Quản lý tài khoản nhân viên và khách hàng trong một tenant: vòng đời tài khoản, xác thực, phiên/thiết bị và gán vai trò theo hệ phân quyền RBAC của nền tảng.
 
-## Notion mapping (USR-01..USR-08)
+## Chức năng chính
 
-- **USR-01 — Account model:** `staff | customer` kinds; statuses
-  `invited | active | suspended | closed`; every account carries a
-  `tenantId`; cross-tenant accounts are invisible (404).
-- **USR-02 — Lifecycle:** invite staff (one-time, 24h token) →
-  accept sets password and activates; suspend revokes all sessions;
-  close optionally anonymizes personal data; duplicate accounts merge
-  into a primary (roles unioned, duplicate closed with `mergedIntoId`,
-  history preserved).
-- **USR-03 — Customer registration:** self-register with password
-  policy enforced up front; account activates only after the email
-  verification token (one-time, 24h) is confirmed.
-- **USR-04 — Password policy:** min length + character classes, common
-  password blocklist, no reuse of the current or last 5 passwords;
-  scrypt-hashed credentials only.
-- **USR-05 — MFA (TOTP):** enrolment returns the secret once; the record
-  stores only its SHA-256 hash. Verification accepts TOTP codes (±1 step
-  drift) or one-time recovery codes (consumed on use). Enrolment is
-  voluntary for every role and never blocks sign-in; only accounts
-  that enrolled face the TOTP challenge at login.
-- **USR-06 — Sessions & devices:** session registry per account,
-  list/revoke one/revoke all, trusted-device flag.
-- **USR-07 — Role assignment:** roles resolve to platform permission
-  strings via `ROLE_PERMISSIONS`; no parallel permission system.
-  Assignment is audited as a sensitive `permission.change` event.
-- **USR-08 — Audit events:** invite, activation, suspension, closure,
-  merge, password change, role change and MFA events are appended to
-  the audit trail with actor and tenant.
+- Mời nhân viên, khách tự đăng ký và xác minh email, kích hoạt/tạm khoá/đóng/gộp tài khoản trùng
+- Chính sách mật khẩu, quên/đặt lại mật khẩu và đăng nhập bằng OTP
+- MFA TOTP tự nguyện kèm mã khôi phục dùng một lần, passkey và xác nhận đổi thiết bị
+- Quản lý phiên đăng nhập, thu hồi phiên và đánh dấu thiết bị tin cậy
+- Gán vai trò, vai trò công việc, mẫu vai trò (role template), phạm vi dữ liệu và mô phỏng quyền hiệu lực
+- Lưu tiến độ onboarding theo người dùng và luồng thiết lập
 
-## Implementation checklist (NC01–NC05)
+## API
 
-- [x] **USR-NC01 — Data & API design:** account/session model, token
-  hashing, audit event contract (`user-account.*`, `permission.change`).
-- [x] **USR-NC02 — Main flow:** invite → activate, register → verify,
-  sessions, role assignment endpoints.
-- [x] **USR-NC03 — Exceptions & recovery:** expired/used tokens, weak or
-  reused passwords, MFA recovery codes, suspension revoking sessions,
-  merge and anonymized closure.
-- [x] **USR-NC04 — Tests & evidence:** `tests/contract/user-accounts.test.ts`
-  covers lifecycle, merge, MFA, session revocation and tenant isolation.
-- [ ] **USR-NC05 — Pilot release & measurement:** enable for the pilot
-  tenant group, watch invite/activation completion and MFA enrolment
-  rates for two weeks, then decide rollout (operational step).
+**48 route**, base `/api/v1/orgs/:orgId/user-accounts` (nguồn: `ROUTE_INVENTORY` trong `tests/contract/module-groups.test.ts`; đường dẫn dưới đây đã gồm tiền tố `/api/v1`).
 
-## Development
+| Nhóm endpoint | Số route | Ví dụ |
+| --- | ---: | --- |
+| `:accountId` | 30 | `GET /api/v1/orgs/:orgId/user-accounts/:accountId` |
+| `(gốc)` | 1 | `GET /api/v1/orgs/:orgId/user-accounts` |
+| `accept-invite` | 1 | `POST /api/v1/orgs/:orgId/user-accounts/accept-invite` |
+| `auth` | 6 | `POST /api/v1/orgs/:orgId/user-accounts/auth/verify-credentials` |
+| `invite` | 1 | `POST /api/v1/orgs/:orgId/user-accounts/invite` |
+| `job-roles` | 1 | `GET /api/v1/orgs/:orgId/user-accounts/job-roles` |
+| `permissions` | 1 | `POST /api/v1/orgs/:orgId/user-accounts/permissions/simulate` |
+| `progress` | 3 | `GET /api/v1/orgs/:orgId/onboarding/progress` |
+| `register` | 1 | `POST /api/v1/orgs/:orgId/user-accounts/register` |
+| `role-templates` | 1 | `GET /api/v1/orgs/:orgId/user-accounts/role-templates` |
+| `roles` | 1 | `GET /api/v1/orgs/:orgId/user-accounts/roles` |
+| `verify-email` | 1 | `POST /api/v1/orgs/:orgId/user-accounts/verify-email` |
 
-```bash
-pnpm test   # includes tests/contract/user-accounts.test.ts
-pnpm build
-```
+<details><summary>Toàn bộ 48 route</summary>
 
-Seed/config notes: no extra seed data. The TOTP secret vault and the
-account store are in-memory until persistent implementations land behind
-the same interfaces.
+- `GET /api/v1/orgs/:orgId/user-accounts`
+- `POST /api/v1/orgs/:orgId/user-accounts/invite`
+- `POST /api/v1/orgs/:orgId/user-accounts/register`
+- `POST /api/v1/orgs/:orgId/user-accounts/accept-invite`
+- `POST /api/v1/orgs/:orgId/user-accounts/verify-email`
+- `GET /api/v1/orgs/:orgId/user-accounts/:accountId`
+- `PATCH /api/v1/orgs/:orgId/user-accounts/:accountId/profile`
+- `POST /api/v1/orgs/:orgId/user-accounts/:accountId/activate`
+- `POST /api/v1/orgs/:orgId/user-accounts/:accountId/suspend`
+- `POST /api/v1/orgs/:orgId/user-accounts/:accountId/close`
+- `POST /api/v1/orgs/:orgId/user-accounts/:accountId/merge`
+- `POST /api/v1/orgs/:orgId/user-accounts/:accountId/change-password`
+- `POST /api/v1/orgs/:orgId/user-accounts/:accountId/assign-role`
+- `GET /api/v1/orgs/:orgId/user-accounts/:accountId/sessions`
+- `POST /api/v1/orgs/:orgId/user-accounts/:accountId/sessions`
+- `DELETE /api/v1/orgs/:orgId/user-accounts/:accountId/sessions/:sessionId`
+- `POST /api/v1/orgs/:orgId/user-accounts/:accountId/sessions/revoke-all`
+- `POST /api/v1/orgs/:orgId/user-accounts/:accountId/sessions/:sessionId/trust`
+- `POST /api/v1/orgs/:orgId/user-accounts/:accountId/mfa/enroll`
+- `POST /api/v1/orgs/:orgId/user-accounts/:accountId/mfa/verify`
+- `POST /api/v1/orgs/:orgId/user-accounts/:accountId/mfa/challenge`
+- `POST /api/v1/orgs/:orgId/user-accounts/auth/verify-credentials`
+- `POST /api/v1/orgs/:orgId/user-accounts/auth/register`
+- `POST /api/v1/orgs/:orgId/user-accounts/auth/forgot-password`
+- `POST /api/v1/orgs/:orgId/user-accounts/auth/reset-password`
+- `GET /api/v1/orgs/:orgId/user-accounts/roles`
+- `GET /api/v1/orgs/:orgId/user-accounts/job-roles`
+- `POST /api/v1/orgs/:orgId/user-accounts/:accountId/job-roles`
+- `DELETE /api/v1/orgs/:orgId/user-accounts/:accountId/job-roles/:jobRole`
+- `POST /api/v1/orgs/:orgId/user-accounts/:accountId/role-context`
+- `GET /api/v1/orgs/:orgId/user-accounts/:accountId/effective-permissions`
+- `GET /api/v1/orgs/:orgId/onboarding/progress`
+- `PUT /api/v1/orgs/:orgId/onboarding/progress/:flowId`
+- `DELETE /api/v1/orgs/:orgId/onboarding/progress/:flowId`
+- `GET /api/v1/orgs/:orgId/user-accounts/role-templates`
+- `POST /api/v1/orgs/:orgId/user-accounts/permissions/simulate`
+- `POST /api/v1/orgs/:orgId/user-accounts/auth/otp/request`
+- `POST /api/v1/orgs/:orgId/user-accounts/auth/otp/verify`
+- `PUT /api/v1/orgs/:orgId/user-accounts/:accountId/data-scope`
+- `GET /api/v1/orgs/:orgId/user-accounts/:accountId/data-scope`
+- `POST /api/v1/orgs/:orgId/user-accounts/:accountId/apply-role-template`
+- `POST /api/v1/orgs/:orgId/user-accounts/:accountId/device-change/request`
+- `POST /api/v1/orgs/:orgId/user-accounts/:accountId/device-change/confirm`
+- `POST /api/v1/orgs/:orgId/user-accounts/:accountId/passkeys/challenge`
+- `POST /api/v1/orgs/:orgId/user-accounts/:accountId/passkeys`
+- `GET /api/v1/orgs/:orgId/user-accounts/:accountId/passkeys`
+- `GET /api/v1/orgs/:orgId/user-accounts/:accountId/devices`
+- `POST /api/v1/orgs/:orgId/user-accounts/:accountId/devices/revoke`
+
+</details>
+
+## Phụ thuộc
+
+- Phụ thuộc: [audit-activity](audit-activity.md)
+- Module khác phụ thuộc vào module này: [hrm-payroll](hrm-payroll.md), [platform-admin](platform-admin.md)
+
+## Vị trí code & test
+
+- Backend: `packages/backend-modules/src/groups/system/modules/user-accounts/`
+- Admin: menu `/modules/user-accounts/user-accounts` (khai báo trong `frontend/src/config/module-menus.ts`)
+- Test: `tests/backend/modules/user-accounts/`, `tests/frontend-api/modules/user-accounts/`
+
+[← Mục lục tài liệu](../index.md)

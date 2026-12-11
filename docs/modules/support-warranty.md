@@ -1,57 +1,84 @@
-# modules-support-warranty (SUP)
+# Support & Warranty — Hỗ trợ & Bảo hành
 
-**Group:** operations · **Notion:** modules-support-warranty · **REST base:** `/api/v1/orgs/:orgId/support`
+[← Mục lục tài liệu](../index.md) · Nhóm F — Vận hành & quản trị nội bộ
 
-## Mission
+| Slug | Nhóm | Tier | Gói (package tiers) |
+| --- | --- | --- | --- |
+| `support-warranty` | F — Vận hành & quản trị nội bộ | core | starter, growth, business, enterprise |
 
-Know every unit you ever sold: a serial/IMEI registry written at the
-moment of sale, warranty claims with a cost split decided by the
-coverage snapshot at report time, 1-for-1 exchanges inside a
-configurable window, per-component warranty for PC builds, and
-extended-warranty packs sold alongside the product.
+## Nhiệm vụ
 
-## Gap coverage (retail gap analysis, seed-data/GAP-ANALYSIS.md)
+Nắm mọi thiết bị đã bán: sổ serial/IMEI ghi tại thời điểm bán, yêu cầu bảo hành với phân bổ chi phí theo tình trạng bảo hành lúc báo, đổi 1-1 trong cửa sổ cấu hình được, và gói bảo hành mở rộng bán kèm sản phẩm.
 
-- **GAP-09 — serial/IMEI warranty tracking.** `registerSerial` (and
-  the bulk `registerSerialsFromSale` for a whole sale document) ties
-  each serial to its SKU, customer, sale reference and activation
-  date; registration is idempotent by serial value and conflicting
-  re-registration is rejected. `lookupSerial` answers coverage,
-  components and claim history from the serial alone. Claims run
-  reported → diagnosed → in-repair → done/rejected; in-warranty
-  claims are fully covered, out-of-warranty claims bill the customer.
-  The 1-for-1 exchange window for manufacturer defects is a tenant
-  policy (default 30 days) with per-category overrides, matching the
-  10–30 day windows the benchmarked retailers run. Component serials
-  point at their parent build serial, so a PC's warranty lives per
-  part. Extended-warranty packs extend a serial's expiry for a fee,
-  and claims are handled by internal service centres.
+## Chức năng chính
 
-## Notion scope mapping
+- Đăng ký serial/IMEI đơn lẻ hoặc hàng loạt từ chứng từ bán, tra cứu bảo hành theo serial
+- Yêu cầu bảo hành: báo, chẩn đoán, sửa chữa, hoàn tất hoặc từ chối, phân bổ chi phí
+- Duyệt đổi 1-1 cho lỗi nhà sản xuất trong cửa sổ chính sách theo loại hàng
+- Gói bảo hành mở rộng gia hạn cho serial, trung tâm bảo hành và chính sách bảo hành
+- Phiếu hỗ trợ tạo từ hội thoại, cảnh báo SLA và gợi ý trả lời
+- Khảo sát sau bảo hành và tổng hợp kết quả khảo sát
 
-- Core scope (SUP cards): serial registry + bulk sale registration,
-  coverage lookup, claim lifecycle with cost split, exchange
-  approval, extended packs, service centres, tenant policy — 19 REST
-  routes.
-- NC01–NC04: covered by this implementation (data model + API design,
-  main flows, exception handling, contract tests in
-  `tests/contract/support-warranty.test.ts` and
-  `tests/contract/batch4b-integration.test.ts`).
-- NC05 (pilot rollout & measurement): still open — an operations step,
-  not code.
+## API
 
-## Linkage
+**28 route**, base `/api/v1/orgs/:orgId/support` (nguồn: `ROUTE_INVENTORY` trong `tests/contract/module-groups.test.ts`; đường dẫn dưới đây đã gồm tiền tố `/api/v1`).
 
-| Direction | Partner | Mechanism |
-| --- | --- | --- |
-| Resolves customer via | modules-customer-crm | `resolveCustomer` when a serial is registered with a customer |
-| References | modules-catalog-inventory | SKU strings on serial records (the inventory ledger stays the stock source of truth) |
-| Fed by | modules-pos-sales, modules-b2b-sales, modules-omnichannel | sale references (sourceType + sourceId) at registration time |
-| Emits events | — | `sup.claim-created`, `sup.claim-completed`, `sup.exchange-approved` |
-| Audits to | modules-audit-activity | serial, claim, exchange, pack and policy actions |
+| Nhóm endpoint | Số route | Ví dụ |
+| --- | ---: | --- |
+| `centers` | 2 | `POST /api/v1/orgs/:orgId/support/centers` |
+| `claims` | 9 | `POST /api/v1/orgs/:orgId/support/claims` |
+| `health` | 1 | `GET /api/v1/orgs/:orgId/integrations/health` |
+| `lookup` | 2 | `GET /api/v1/orgs/:orgId/support/lookup/:serial` |
+| `packs` | 1 | `GET /api/v1/orgs/:orgId/support/packs` |
+| `policy` | 2 | `GET /api/v1/orgs/:orgId/support/policy` |
+| `reply-suggestions` | 1 | `POST /api/v1/orgs/:orgId/support/reply-suggestions` |
+| `serials` | 5 | `POST /api/v1/orgs/:orgId/support/serials` |
+| `sla-alerts` | 1 | `GET /api/v1/orgs/:orgId/support/sla-alerts` |
+| `surveys` | 2 | `POST /api/v1/orgs/:orgId/support/surveys/:surveyId/submit` |
+| `tickets` | 2 | `POST /api/v1/orgs/:orgId/support/tickets/from-conversation` |
 
-## Remaining work
+<details><summary>Toàn bộ 28 route</summary>
 
-- Persistent (PostgreSQL) SupportWarrantyStore behind the existing interface.
-- Automatic serial registration from POS/B2B completion events via outbox handlers.
-- Supplier/manufacturer claim forwarding and RMA tracking.
+- `POST /api/v1/orgs/:orgId/support/centers`
+- `GET /api/v1/orgs/:orgId/support/centers`
+- `GET /api/v1/orgs/:orgId/support/policy`
+- `PUT /api/v1/orgs/:orgId/support/policy`
+- `POST /api/v1/orgs/:orgId/support/serials`
+- `POST /api/v1/orgs/:orgId/support/serials/from-sale`
+- `GET /api/v1/orgs/:orgId/support/serials`
+- `GET /api/v1/orgs/:orgId/support/serials/:serialId`
+- `GET /api/v1/orgs/:orgId/support/lookup/:serial`
+- `POST /api/v1/orgs/:orgId/support/serials/:serialId/extended-warranty`
+- `GET /api/v1/orgs/:orgId/support/packs`
+- `POST /api/v1/orgs/:orgId/support/claims`
+- `GET /api/v1/orgs/:orgId/support/claims`
+- `GET /api/v1/orgs/:orgId/support/claims/:claimId`
+- `POST /api/v1/orgs/:orgId/support/claims/:claimId/diagnose`
+- `POST /api/v1/orgs/:orgId/support/claims/:claimId/start-repair`
+- `POST /api/v1/orgs/:orgId/support/claims/:claimId/complete`
+- `POST /api/v1/orgs/:orgId/support/claims/:claimId/reject`
+- `POST /api/v1/orgs/:orgId/support/claims/:claimId/approve-exchange`
+- `POST /api/v1/orgs/:orgId/support/tickets/from-conversation`
+- `GET /api/v1/orgs/:orgId/support/tickets`
+- `GET /api/v1/orgs/:orgId/integrations/health`
+- `POST /api/v1/orgs/:orgId/support/lookup`
+- `POST /api/v1/orgs/:orgId/support/reply-suggestions`
+- `GET /api/v1/orgs/:orgId/support/sla-alerts`
+- `POST /api/v1/orgs/:orgId/support/claims/:claimId/survey`
+- `POST /api/v1/orgs/:orgId/support/surveys/:surveyId/submit`
+- `GET /api/v1/orgs/:orgId/support/surveys/summary`
+
+</details>
+
+## Phụ thuộc
+
+- Phụ thuộc: [catalog-inventory](catalog-inventory.md), [customer-crm](customer-crm.md)
+- Module khác phụ thuộc vào module này: [social-live-commerce](social-live-commerce.md), [customer-self-service](customer-self-service.md)
+
+## Vị trí code & test
+
+- Backend: `packages/backend-modules/src/groups/operations/modules/support-warranty/`
+- Admin: menu `/modules/support-warranty/claims` (khai báo trong `frontend/src/config/module-menus.ts`)
+- Test: `tests/backend/modules/support-warranty/`, `tests/frontend-api/modules/support-warranty/`
+
+[← Mục lục tài liệu](../index.md)

@@ -4,7 +4,7 @@
  * Modules in this group run the internal work: projects, tasks and time
  * tracking, plus the document records and multi-step approval flows that
  * authorise business documents. See
- * docs/modules/backend-modules.md for the group taxonomy.
+ * docs/index.md for the group taxonomy.
  */
 export { ProjectsTasksModule } from "./modules/projects-tasks/projects-tasks.module";
 export { PROJECTS_TASKS_PERMISSION } from "./modules/projects-tasks/presentation/http/permission";

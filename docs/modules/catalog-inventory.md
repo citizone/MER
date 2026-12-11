@@ -1,66 +1,102 @@
-# modules-catalog-inventory (INV)
+# Catalog Inventory — Tồn kho
 
-**Group:** supply · **Notion:** modules-catalog-inventory · **REST base:** `/api/v1/orgs/:orgId/inventory`
+[← Mục lục tài liệu](../index.md) · Nhóm E — Sản phẩm, kho & chuỗi cung ứng
 
-## Mission
+| Slug | Nhóm | Tier | Gói (package tiers) |
+| --- | --- | --- | --- |
+| `catalog-inventory` | E — Sản phẩm, kho & chuỗi cung ứng | core | starter, growth, business, enterprise |
 
-Be the single source of truth for physical stock: an append-only ledger
-of stock movements per SKU and warehouse. Every other module that moves
-goods (POS, purchasing, advanced warehouse) goes through this service,
-so availability rules — on-hand, reserved, available — exist exactly
-once and every movement is auditable.
+## Nhiệm vụ
 
-## Notion scope mapping
+Là nguồn sự thật duy nhất về tồn kho vật lý: sổ cái biến động tồn theo SKU và kho, chỉ ghi thêm không sửa. Mọi module dịch chuyển hàng (POS, mua hàng, kho nâng cao) đều đi qua đây để quy tắc tồn khả dụng chỉ tồn tại một nơi và mọi biến động đều truy vết được.
 
-- Core scope (INV cards): warehouses; stock receipts, issues,
-  adjustments with mandatory reason, inter-warehouse transfers;
-  reservations and releases; balances (onHand / reserved / available);
-  low-stock thresholds and `inventory.low-stock` alerts; the immutable
-  movement ledger.
-- NC01–NC04: covered by this implementation (data model + API design,
-  main flows, exception handling — insufficient stock is rejected
-  atomically — and contract tests in `tests/contract/catalog-inventory.test.ts`).
-- NC05 (pilot rollout & measurement): still open — an operations step,
-  not code.
+## Chức năng chính
 
-## Linkage
+- Quản lý kho; nhập kho, xuất kho, điều chỉnh có lý do bắt buộc và chuyển kho nội bộ
+- Số dư tồn theo SKU/kho (tồn thực tế, đã giữ chỗ, khả dụng), giữ chỗ và giải phóng giữ chỗ, chặn xuất quá tồn khả dụng
+- Sổ biến động tồn kho bất biến để truy vết, ngưỡng tồn thấp và cảnh báo hết hàng
+- Tách tồn hàng mới/hàng đã qua sử dụng theo tình trạng SKU trong danh mục sản phẩm
+- Quản lý lô hàng, ngưỡng và báo cáo hạn sử dụng, gợi ý xuất FEFO, quét cảnh báo hết hạn
+- Mẫu nhãn, lệnh in nhãn, tra cứu mã vạch, tồn theo đơn vị quy đổi và gợi ý bổ sung hàng
 
-| Direction | Partner | Mechanism |
-| --- | --- | --- |
-| Consumed by | modules-pos-sales | `issueStock` at checkout (all-or-nothing), `returnStock` on returns |
-| Consumed by | modules-product-seo | availability feeds the public catalog (via service reads) |
-| Emits events | — | `inventory.stock-adjusted`, `inventory.low-stock` (outbox, needs correlationId) |
-| Audits to | modules-audit-activity | every movement appends to the shared AuditStore |
-| References | catalog (ecommerce) | SKUs are referenced by code only; product master data stays in catalog |
-| Reads condition from | catalog (ecommerce) | `ManageProducts.resolveSkuCondition` for the new/used stock split (GAP-13); SKUs unknown to the catalog fall back to the `USED-` prefix convention |
+## API
 
-## Remaining work
+**37 route**, base `/api/v1/orgs/:orgId/inventory` (nguồn: `ROUTE_INVENTORY` trong `tests/contract/module-groups.test.ts`; đường dẫn dưới đây đã gồm tiền tố `/api/v1`).
 
-- Persistent (PostgreSQL) InventoryStore behind the existing interface.
-- Batch/lot and expiry tracking; serial numbers for high-value SKUs.
-- Stock-taking (cycle count) workflow on top of adjustments.
+| Nhóm endpoint | Số route | Ví dụ |
+| --- | ---: | --- |
+| `:customerId` | 1 | `PATCH /api/v1/orgs/:orgId/customers/:customerId/consent` |
+| `adjustments` | 1 | `POST /api/v1/orgs/:orgId/inventory/adjustments` |
+| `at-risk` | 1 | `GET /api/v1/orgs/:orgId/customers/at-risk` |
+| `balances` | 3 | `GET /api/v1/orgs/:orgId/inventory/balances` |
+| `barcodes` | 1 | `GET /api/v1/orgs/:orgId/inventory/barcodes/:code` |
+| `expiry-report` | 1 | `GET /api/v1/orgs/:orgId/inventory/expiry-report` |
+| `expiry-scan` | 1 | `POST /api/v1/orgs/:orgId/inventory/expiry-scan` |
+| `expiry-thresholds` | 3 | `POST /api/v1/orgs/:orgId/inventory/expiry-thresholds` |
+| `fefo-suggestion` | 1 | `GET /api/v1/orgs/:orgId/inventory/fefo-suggestion` |
+| `issues` | 1 | `POST /api/v1/orgs/:orgId/inventory/issues` |
+| `label-print-jobs` | 4 | `POST /api/v1/orgs/:orgId/inventory/label-print-jobs` |
+| `label-templates` | 5 | `POST /api/v1/orgs/:orgId/inventory/label-templates` |
+| `lots` | 2 | `POST /api/v1/orgs/:orgId/inventory/lots` |
+| `movements` | 1 | `GET /api/v1/orgs/:orgId/inventory/movements` |
+| `receipts` | 1 | `POST /api/v1/orgs/:orgId/inventory/receipts` |
+| `replenishment-suggestions` | 1 | `GET /api/v1/orgs/:orgId/inventory/replenishment-suggestions` |
+| `reservations` | 2 | `POST /api/v1/orgs/:orgId/inventory/reservations` |
+| `thresholds` | 1 | `PUT /api/v1/orgs/:orgId/inventory/thresholds` |
+| `transfers` | 1 | `POST /api/v1/orgs/:orgId/inventory/transfers` |
+| `warehouses` | 5 | `POST /api/v1/orgs/:orgId/inventory/warehouses` |
 
-## REST additions (ARCH-22)
+<details><summary>Toàn bộ 37 route</summary>
 
-The ARCH-22 sweep exposed service capabilities that previously had no
-route; the module surface is now fully REST-covered:
+- `POST /api/v1/orgs/:orgId/inventory/warehouses`
+- `GET /api/v1/orgs/:orgId/inventory/warehouses`
+- `GET /api/v1/orgs/:orgId/inventory/warehouses/:warehouseId`
+- `PATCH /api/v1/orgs/:orgId/inventory/warehouses/:warehouseId`
+- `DELETE /api/v1/orgs/:orgId/inventory/warehouses/:warehouseId`
+- `GET /api/v1/orgs/:orgId/inventory/balances`
+- `GET /api/v1/orgs/:orgId/inventory/movements`
+- `POST /api/v1/orgs/:orgId/inventory/receipts`
+- `POST /api/v1/orgs/:orgId/inventory/issues`
+- `POST /api/v1/orgs/:orgId/inventory/adjustments`
+- `POST /api/v1/orgs/:orgId/inventory/transfers`
+- `POST /api/v1/orgs/:orgId/inventory/reservations`
+- `POST /api/v1/orgs/:orgId/inventory/reservations/release`
+- `PUT /api/v1/orgs/:orgId/inventory/thresholds`
+- `GET /api/v1/orgs/:orgId/inventory/balances/by-condition`
+- `POST /api/v1/orgs/:orgId/inventory/lots`
+- `GET /api/v1/orgs/:orgId/inventory/lots`
+- `POST /api/v1/orgs/:orgId/inventory/expiry-thresholds`
+- `GET /api/v1/orgs/:orgId/inventory/expiry-thresholds`
+- `DELETE /api/v1/orgs/:orgId/inventory/expiry-thresholds/:categoryId`
+- `GET /api/v1/orgs/:orgId/inventory/expiry-report`
+- `GET /api/v1/orgs/:orgId/inventory/fefo-suggestion`
+- `POST /api/v1/orgs/:orgId/inventory/expiry-scan`
+- `POST /api/v1/orgs/:orgId/inventory/label-templates`
+- `GET /api/v1/orgs/:orgId/inventory/label-templates`
+- `GET /api/v1/orgs/:orgId/inventory/label-templates/:templateId`
+- `PATCH /api/v1/orgs/:orgId/inventory/label-templates/:templateId`
+- `DELETE /api/v1/orgs/:orgId/inventory/label-templates/:templateId`
+- `POST /api/v1/orgs/:orgId/inventory/label-print-jobs`
+- `GET /api/v1/orgs/:orgId/inventory/label-print-jobs`
+- `GET /api/v1/orgs/:orgId/inventory/label-print-jobs/:jobId`
+- `POST /api/v1/orgs/:orgId/inventory/label-print-jobs/:jobId/mark-printed`
+- `GET /api/v1/orgs/:orgId/inventory/barcodes/:code`
+- `GET /api/v1/orgs/:orgId/inventory/balances/in-unit`
+- `GET /api/v1/orgs/:orgId/inventory/replenishment-suggestions`
+- `PATCH /api/v1/orgs/:orgId/customers/:customerId/consent`
+- `GET /api/v1/orgs/:orgId/customers/at-risk`
 
-- GET `/api/v1/orgs/:orgId/inventory/warehouses/:warehouseId` — single warehouse.
+</details>
 
-## New/used stock split (GAP-13)
+## Phụ thuộc
 
-`GET /api/v1/orgs/:orgId/inventory/balances/by-condition` reports every
-balance split by goods condition, with per-condition totals. The
-condition of a SKU comes from the catalog (`condition` field on the
-product or variant record, GAP-13 in catalog); SKUs the catalog does
-not know — e.g. trade-in buy-ins received before a catalog record
-exists — follow the `USED-` prefix convention GAP-03/GAP-12 receive
-stock under. The ledger itself is unchanged: condition is a read-side
-classification, never a second stock book.
+- Phụ thuộc: [catalog](catalog.md)
+- Module khác phụ thuộc vào module này: [pos-sales](pos-sales.md), [purchasing](purchasing.md), [advanced-warehouse](advanced-warehouse.md), [logistics-fulfilment](logistics-fulfilment.md), [omnichannel](omnichannel.md), [b2b-sales](b2b-sales.md), [fnb-kitchen](fnb-kitchen.md), [manufacturing-quality](manufacturing-quality.md), [support-warranty](support-warranty.md), [trade-in](trade-in.md), [ai-copilot](ai-copilot.md), [reporting-alerts](reporting-alerts.md), [bi-budgeting](bi-budgeting.md)
 
-Remaining GAP-13 point: the ledger carries no `costPrice`. The
-acquisition cost of a used unit lives on the record that created the
-receipt — the POS buy-back (`amount`) or the trade-in valuation
-(`tradeInValue`) — reachable through the movement's
-`referenceType`/`referenceId`; a dedicated cost column is a future
-migration if margin reporting needs it per movement.
+## Vị trí code & test
+
+- Backend: `packages/backend-modules/src/groups/supply/modules/catalog-inventory/`
+- Admin: menu `/modules/catalog-inventory/balances` (khai báo trong `frontend/src/config/module-menus.ts`)
+- Test: `tests/backend/modules/catalog-inventory/`, `tests/frontend-api/modules/catalog-inventory/`
+
+[← Mục lục tài liệu](../index.md)

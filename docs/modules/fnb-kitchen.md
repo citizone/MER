@@ -1,48 +1,66 @@
-# modules-fnb-kitchen (FNB)
+# F&B & Kitchen — F&B & Bếp
 
-**Group:** industry · **Notion:** modules-fnb-kitchen · **REST base:** `/api/v1/orgs/:orgId/fnb`
+[← Mục lục tài liệu](../index.md) · Nhóm D — Bán hàng & khách hàng
 
-## Mission
+| Slug | Nhóm | Tier | Gói (package tiers) |
+| --- | --- | --- | --- |
+| `fnb-kitchen` | D — Bán hàng & khách hàng | extended | growth, business, enterprise |
 
-Run the dining room and the kitchen pass for cafés and restaurants:
-areas and tables with a live seating state, orders that stay POS
-orders, and kitchen tickets that convert finished dishes back into
-ingredient consumption against the inventory ledger.
+## Nhiệm vụ
 
-## Notion scope mapping
+Vận hành khu vực phục vụ, bàn ăn và phiếu bếp cho quán cà phê, nhà hàng, gắn đơn tại bàn với POS và tồn nguyên liệu.
 
-- Core scope (FNB cards): dining areas and tables (code unique per
-  tenant, status free / occupied / reserved); opening a table order
-  through POS at service level — the sale is recorded once by
-  `PosSalesService.recordCompletedOrder`, revenue is posted once via
-  ACC and the guest's visit lands in CRM, mirroring the omnichannel
-  pipeline with the POS order id as the shared reference, so POS logic
-  is never duplicated; one kitchen ticket per order with the flow
-  queued → cooking → served / cancelled; recipes that map a dish SKU
-  to its ingredients, issued from INV when a ticket completes
-  (all-or-nothing availability check, idempotent per ticket — a
-  served ticket never deducts twice); closing a table only when no
-  ticket is still in the kitchen.
-- NC01–NC04: covered by this implementation (data model + API design,
-  main flows, exception handling, contract tests in
-  `tests/contract/fnb-kitchen.test.ts` and
-  `tests/contract/batch4a-integration.test.ts`).
-- NC05 (pilot rollout & measurement): still open — an operations step,
-  not code.
+## Chức năng chính
 
-## Linkage
+- Quản lý khu vực, bàn và trạng thái trống, đang dùng hoặc đã đặt
+- Mở đơn tại bàn qua POS, ghi doanh thu và lượt khách vào CRM
+- Phiếu bếp theo trạng thái chờ, đang nấu, đã phục vụ hoặc đã hủy
+- Công thức món ăn và trừ nguyên liệu trong kho khi hoàn thành phiếu
+- Chỉ đóng bàn khi không còn phiếu đang xử lý trong bếp
+- Báo cáo lợi nhuận theo món và vòng quay bàn
 
-| Direction | Partner | Mechanism |
-| --- | --- | --- |
-| Records the sale via | modules-pos-sales | `recordCompletedOrder` on the table's open shift; the POS order is the receipt and reporting record |
-| Consumes stock via | modules-catalog-inventory | `issueStock` per recipe ingredient on ticket completion (reference `fnb-ticket`) |
-| Posts revenue via | modules-accounting | `postSalesRevenue` with the POS order id, idempotent by reference |
-| Records the visit in | modules-customer-crm | `recordPurchase` (named customer or walk-in) |
-| Emits events | — | `fnb.ticket-completed` |
-| Audits to | modules-audit-activity | area, table, recipe, order and ticket actions |
+## API
 
-## Remaining work
+**16 route**, base `/api/v1/orgs/:orgId/fnb` (nguồn: `ROUTE_INVENTORY` trong `tests/contract/module-groups.test.ts`; đường dẫn dưới đây đã gồm tiền tố `/api/v1`).
 
-- Persistent (PostgreSQL) FnbKitchenStore behind the existing interface.
-- Split bills, table transfers and merged tables; course firing (starters before mains).
-- Kitchen display aggregates (queue time per station) on top of ticket timestamps.
+| Nhóm endpoint | Số route | Ví dụ |
+| --- | ---: | --- |
+| `areas` | 2 | `POST /api/v1/orgs/:orgId/fnb/areas` |
+| `orders` | 2 | `POST /api/v1/orgs/:orgId/fnb/orders` |
+| `recipes` | 3 | `POST /api/v1/orgs/:orgId/fnb/recipes` |
+| `tables` | 4 | `POST /api/v1/orgs/:orgId/fnb/tables` |
+| `tickets` | 5 | `GET /api/v1/orgs/:orgId/fnb/tickets` |
+
+<details><summary>Toàn bộ 16 route</summary>
+
+- `POST /api/v1/orgs/:orgId/fnb/areas`
+- `GET /api/v1/orgs/:orgId/fnb/areas`
+- `POST /api/v1/orgs/:orgId/fnb/tables`
+- `GET /api/v1/orgs/:orgId/fnb/tables`
+- `GET /api/v1/orgs/:orgId/fnb/tables/:tableId`
+- `POST /api/v1/orgs/:orgId/fnb/tables/:tableId/close`
+- `POST /api/v1/orgs/:orgId/fnb/recipes`
+- `GET /api/v1/orgs/:orgId/fnb/recipes`
+- `GET /api/v1/orgs/:orgId/fnb/recipes/:dishSku`
+- `POST /api/v1/orgs/:orgId/fnb/orders`
+- `GET /api/v1/orgs/:orgId/fnb/orders/:orderId`
+- `GET /api/v1/orgs/:orgId/fnb/tickets`
+- `GET /api/v1/orgs/:orgId/fnb/tickets/:ticketId`
+- `POST /api/v1/orgs/:orgId/fnb/tickets/:ticketId/start`
+- `POST /api/v1/orgs/:orgId/fnb/tickets/:ticketId/complete`
+- `POST /api/v1/orgs/:orgId/fnb/tickets/:ticketId/cancel`
+
+</details>
+
+## Phụ thuộc
+
+- Phụ thuộc: [pos-sales](pos-sales.md), [catalog-inventory](catalog-inventory.md)
+- Module khác phụ thuộc vào module này: không có
+
+## Vị trí code & test
+
+- Backend: `packages/backend-modules/src/groups/industry/modules/fnb-kitchen/`
+- Admin: menu `/modules/fnb-kitchen/orders` (khai báo trong `frontend/src/config/module-menus.ts`)
+- Test: `tests/backend/modules/fnb-kitchen/`, `tests/frontend-api/modules/fnb-kitchen/`
+
+[← Mục lục tài liệu](../index.md)

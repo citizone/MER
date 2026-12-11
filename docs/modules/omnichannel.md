@@ -1,82 +1,71 @@
-# modules-omnichannel (OMNI)
+# Omnichannel — Omnichannel — Đa kênh
 
-**Group:** ecommerce · **Notion:** modules-omnichannel · **REST base:** `/api/v1/orgs/:orgId/omnichannel`
+[← Mục lục tài liệu](../index.md) · Nhóm D — Bán hàng & khách hàng
 
-## Mission
+| Slug | Nhóm | Tier | Gói (package tiers) |
+| --- | --- | --- | --- |
+| `omnichannel` | D — Bán hàng & khách hàng | extended | growth, business, enterprise |
 
-Connect the sales channels MER does not itself operate — the business's
-own web storefront, generic marketplaces, social shops — to the same
-stock, revenue and customer records the in-store flow uses, so a unit
-can never be sold twice and a channel order is accounted exactly like
-any other sale.
+## Nhiệm vụ
 
-## Notion scope mapping
+Kết nối website, sàn thương mại điện tử và kênh bán xã hội với cùng tồn kho, doanh thu và hồ sơ khách hàng của cửa hàng.
 
-- Core scope (OMNI cards): channel registration (type, selling
-  warehouse, per-channel stock buffer, active flag); channel
-  availability derived live from the inventory ledger (available minus
-  buffer, floored at zero); normalised external order import that
-  creates an internal order and fulfils it through INV issue + ACC
-  revenue + CRM purchase history; duplicate protection — the same
-  (channel, externalOrderId) is processed exactly once, retries return
-  the original order flagged `duplicated`.
-- NC01–NC04: covered by this implementation (data model + API design,
-  main flows, exception handling, contract tests in
-  `tests/contract/omnichannel.test.ts` and
-  `tests/contract/batch2-integration.test.ts`).
-- NC05 (pilot rollout & measurement): still open — an operations step,
-  not code.
+## Chức năng chính
 
-## Linkage
+- Đăng ký kênh bán, kho bán hàng và mức tồn dự phòng riêng từng kênh
+- Tính tồn khả dụng theo thời gian thực để tránh bán trùng một sản phẩm
+- Nhập đơn từ kênh ngoài, chống xử lý trùng và ghi doanh thu, lịch sử mua
+- Đặt trước, giữ hàng và nhận tại cửa hàng bằng mã nhận hàng
+- Quản lý giá từng kênh, đồng bộ giá và theo dõi chênh lệch giá
+- Nhập bảng phí kênh bán và báo cáo đối soát phí
 
-| Direction | Partner | Mechanism |
-| --- | --- | --- |
-| Reads / issues stock via | modules-catalog-inventory | live balances for availability; `issueStock` per imported order (reference `omni-order`) |
-| Posts revenue via | modules-accounting | `postSalesRevenue` (bank-transfer), reference = external order id, idempotent |
-| Records purchases in | modules-customer-crm | `recordPurchase` keyed by the internal order id; customers resolved/created/walk-in |
-| Emits events | — | `omni.order-imported` (WMS builds pick tasks from its lines) |
-| Holds stock via | modules-catalog-inventory | `reserveStock` / `releaseStock` / `issueStock` for pre-orders (reference `omni-preorder`) |
-| Emits events | — | `omni.order-ready-for-pickup`, `omni.order-picked-up` (GAP-11) |
-| Audits to | modules-audit-activity | channel and import actions |
+## API
 
-Channel orders deliberately do **not** go through a POS shift: no
-cashier session owns them. The service-level pipeline mirrors POS
-checkout (same partner calls, `emitSideEffects: false`, one
-correlation id) so stock, ledger and loyalty stay consistent.
+**22 route**, base `/api/v1/orgs/:orgId/omnichannel` (nguồn: `ROUTE_INVENTORY` trong `tests/contract/module-groups.test.ts`; đường dẫn dưới đây đã gồm tiền tố `/api/v1`).
 
-## Pre-orders & click & collect (GAP-08 + GAP-11)
+| Nhóm endpoint | Số route | Ví dụ |
+| --- | ---: | --- |
+| `channels` | 7 | `POST /api/v1/orgs/:orgId/omnichannel/channels` |
+| `orders` | 3 | `POST /api/v1/orgs/:orgId/omnichannel/orders/import` |
+| `pre-orders` | 7 | `POST /api/v1/orgs/:orgId/omnichannel/pre-orders` |
+| `price-sync` | 5 | `GET /api/v1/orgs/:orgId/omnichannel/price-sync/policy` |
 
-- **Pre-orders (GAP-08)** — `PreOrder` records reserve one SKU at one
-  store for a CRM customer, with an optional deposit and a hold
-  deadline (`holdUntil`, default 3 days). The hold is placed through
-  INV's own reserve mechanism (`reserveStock`, reference type
-  `omni-preorder`, reference id = the pre-order id), so a held unit is
-  simply `reserved` in the ledger and every availability reader sees
-  it. Creation tries the hold immediately; when stock is short the
-  pre-order stays `pending` and `POST pre-orders/:id/reserve` retries
-  it after a goods receipt. Cancelling releases the hold;
-  `POST pre-orders/expire-overdue` releases and expires lapsed holds.
-- **Click & collect (GAP-11)** — a pre-order with
-  `fulfillment: "store-pickup"` flips to `ready-for-pickup` the moment
-  its hold lands and emits `omni.order-ready-for-pickup`. Pickup is
-  confirmed with the pre-order's pickup code
-  (`POST pre-orders/:id/pickup`): a wrong code is rejected with
-  `INVALID_PICKUP_CODE` (403); on a match the hold is released and the
-  units are issued under reference `omni-preorder-pickup`, and
-  `omni.order-picked-up` is emitted. Confirmation is idempotent — a
-  second call returns the stored record and issues nothing again.
+<details><summary>Toàn bộ 22 route</summary>
 
-REST additions (7 routes): `POST/GET pre-orders`,
-`POST pre-orders/expire-overdue`, `GET pre-orders/:preOrderId`,
-`POST pre-orders/:preOrderId/reserve`, `POST pre-orders/:preOrderId/cancel`,
-`POST pre-orders/:preOrderId/pickup` — under the module base above,
-`omnichannel.manage` for writes, `omnichannel.read` for reads.
+- `POST /api/v1/orgs/:orgId/omnichannel/channels`
+- `GET /api/v1/orgs/:orgId/omnichannel/channels`
+- `GET /api/v1/orgs/:orgId/omnichannel/channels/:channelId`
+- `PATCH /api/v1/orgs/:orgId/omnichannel/channels/:channelId`
+- `GET /api/v1/orgs/:orgId/omnichannel/channels/:channelId/availability`
+- `POST /api/v1/orgs/:orgId/omnichannel/orders/import`
+- `GET /api/v1/orgs/:orgId/omnichannel/orders`
+- `GET /api/v1/orgs/:orgId/omnichannel/orders/:orderId`
+- `POST /api/v1/orgs/:orgId/omnichannel/pre-orders`
+- `GET /api/v1/orgs/:orgId/omnichannel/pre-orders`
+- `POST /api/v1/orgs/:orgId/omnichannel/pre-orders/expire-overdue`
+- `GET /api/v1/orgs/:orgId/omnichannel/pre-orders/:preOrderId`
+- `POST /api/v1/orgs/:orgId/omnichannel/pre-orders/:preOrderId/reserve`
+- `POST /api/v1/orgs/:orgId/omnichannel/pre-orders/:preOrderId/cancel`
+- `POST /api/v1/orgs/:orgId/omnichannel/pre-orders/:preOrderId/pickup`
+- `POST /api/v1/orgs/:orgId/omnichannel/channels/:channelId/prices`
+- `GET /api/v1/orgs/:orgId/omnichannel/channels/:channelId/prices`
+- `GET /api/v1/orgs/:orgId/omnichannel/price-sync/policy`
+- `POST /api/v1/orgs/:orgId/omnichannel/price-sync/policy`
+- `POST /api/v1/orgs/:orgId/omnichannel/price-sync/run`
+- `GET /api/v1/orgs/:orgId/omnichannel/price-sync/drift`
+- `GET /api/v1/orgs/:orgId/omnichannel/price-sync/change-log`
 
-## Remaining work
+</details>
 
-- Persistent (PostgreSQL) OmnichannelStore behind the interface.
-- Per-platform connectors/webhooks feeding the normalised import API.
-- Channel returns/refunds mirroring the POS return flow.
-- Deposit settlement for pre-orders (the deposit is recorded on the
-  pre-order; applying it against the final sale stays with the POS /
-  import pipeline).
+## Phụ thuộc
+
+- Phụ thuộc: [catalog-inventory](catalog-inventory.md), [product-seo](product-seo.md)
+- Module khác phụ thuộc vào module này: [logistics-fulfilment](logistics-fulfilment.md), [delivery-cod](delivery-cod.md), [social-live-commerce](social-live-commerce.md), [customer-self-service](customer-self-service.md)
+
+## Vị trí code & test
+
+- Backend: `packages/backend-modules/src/groups/ecommerce/modules/omnichannel/`
+- Admin: menu `/modules/omnichannel/orders` (khai báo trong `frontend/src/config/module-menus.ts`)
+- Test: `tests/backend/modules/omnichannel/`, `tests/frontend-api/modules/omnichannel/`
+
+[← Mục lục tài liệu](../index.md)
