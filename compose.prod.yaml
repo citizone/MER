@@ -70,10 +70,16 @@ services:
 
   migrate:
     restart: "no"
-    # One-shot: modest hard-coded cap, outside the always-on budget.
+    # One-shot (migrate + db:seed), outside the always-on budget.
+    # The seed runs through tsx and loads the full API app (60 modules)
+    # into RAM: the old 512M cap gave Node a ~256MB heap and the large
+    # seed died with "Reached heap limit" (2026-12-12). 2G cap + an
+    # explicit 1536MB heap keeps seed/migrate comfortably inside it.
+    environment:
+      NODE_OPTIONS: "--max-old-space-size=1536"
     deploy:
       resources:
-        limits: { cpus: "0.5", memory: 512M }
+        limits: { cpus: "${MER_MIGRATE_CPU:-1.0}", memory: "${MER_MIGRATE_MEM:-2048M}" }
 
   api:
     restart: unless-stopped

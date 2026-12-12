@@ -63,12 +63,18 @@ ENV NEXT_TELEMETRY_DISABLED=1
 # image's build context deliberately excludes (.dockerignore), so using
 # it here fails the build with TS2307 for every frontend module. Tests
 # stay typechecked locally/CI through the root config.
+# Explicit heap for the build steps only (not ENV: runtime-web inherits
+# this stage and its container cap is far smaller). The VPS has 11 GiB;
+# a 3 GiB build heap avoids "Reached heap limit" on cold tsc/Next builds
+# while leaving room for the always-on services during `manage.sh update`.
 RUN --mount=type=cache,target=/root/.cache/mer-tsc \
+    NODE_OPTIONS=--max-old-space-size=3072 \
     ./node_modules/.bin/tsc -p tsconfig.build.json --incremental \
       --tsBuildInfoFile /root/.cache/mer-tsc/tsconfig.build.tsbuildinfo
 # Cache mount keeps the @mer/web Next build cache across rebuilds, so a
 # source-only change recompiles only what changed instead of cold-building.
 RUN --mount=type=cache,target=/srv/apps/web/.next/cache \
+    NODE_OPTIONS=--max-old-space-size=3072 \
     pnpm --filter @mer/web build
 
 # Backend runtime: deps + sources, no compile step, no whole-tree copy.

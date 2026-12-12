@@ -16,6 +16,15 @@
  * Toggle: MER_INDEXNOW_ENABLED=0 disables submission entirely (the
  * MER Platform admin module mirrors this switch; env wins on the
  * server). MER_INDEXNOW_KEY overrides the key for rotation.
+ *
+ * Right after the key file is first deployed, IndexNow answers
+ * HTTP 403 SiteVerificationNotCompleted until it has fetched and
+ * verified https://mercms.shop/<key>.txt (usually 30-60 minutes).
+ * That is not a site error: this script retries a few times with
+ * backoff, then reports clearly and (with --soft) never fails a
+ * deploy. Re-run it later to submit. MER_INDEXNOW_RETRIES and
+ * MER_INDEXNOW_RETRY_DELAY_MS tune the retry loop;
+ * MER_INDEXNOW_ENDPOINT overrides the API URL (tests).
  */
 const HOST = "mercms.shop";
 const KEY = process.env.MER_INDEXNOW_KEY || "5451f28b0abe3ed33e065fa25e4adcbc";
@@ -38,6 +47,61 @@ async function sitemapUrls() {
 	return [...xml.matchAll(/<loc>([^<]+)<\/loc>/g)].map((match) => match[1].trim());
 }
 
+const ENDPOINT =
+	process.env.MER_INDEXNOW_ENDPOINT || "https://api.indexnow.org/indexnow";
+const MAX_RETRIES = Math.max(
+	0,
+	Number.parseInt(process.env.MER_INDEXNOW_RETRIES || "3", 10) || 0,
+);
+const RETRY_DELAY_MS = Math.max(
+	0,
+	Number.parseInt(process.env.MER_INDEXNOW_RETRY_DELAY_MS || "20000", 10) || 0,
+);
+
+const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+
+async function submitChunk(chunk) {
+	for (let attempt = 0; ; attempt += 1) {
+		const response = await fetch(ENDPOINT, {
+			method: "POST",
+			headers: { "Content-Type": "application/json; charset=utf-8" },
+			body: JSON.stringify({
+				host: HOST,
+				key: KEY,
+				keyLocation: `https://${HOST}/${KEY}.txt`,
+				urlList: chunk,
+			}),
+		});
+		// 200 = accepted, 202 = accepted, key validation pending.
+		console.log(`IndexNow POST ${chunk.length} URL(s): HTTP ${response.status}`);
+		if (response.status === 200 || response.status === 202) return;
+		const body = await response.text();
+		const waitingVerification =
+			response.status === 403 && body.includes("SiteVerificationNotCompleted");
+		const retryable =
+			waitingVerification || response.status === 429 || response.status >= 500;
+		if (!retryable || attempt >= MAX_RETRIES) {
+			if (waitingVerification) {
+				console.error(
+					"IndexNow: site verification not completed yet — the key file " +
+						`https://${HOST}/${KEY}.txt is live, IndexNow just has not ` +
+						"verified it. This does not affect the website; re-run " +
+						"`node scripts/indexnow-submit.mjs --soft` in 30-60 minutes.",
+				);
+			}
+			throw new Error(
+				`IndexNow rejected submission: HTTP ${response.status} ${body}`,
+			);
+		}
+		const delay = RETRY_DELAY_MS * 2 ** attempt;
+		console.log(
+			`IndexNow: ${waitingVerification ? "waiting for site verification" : `HTTP ${response.status}`}, ` +
+				`retry ${attempt + 1}/${MAX_RETRIES} in ${Math.round(delay / 1000)}s...`,
+		);
+		await sleep(delay);
+	}
+}
+
 async function main() {
 	const urlList = paths.length
 		? paths.map((path) => (path.startsWith("http") ? path : `https://${HOST}${path}`))
@@ -53,23 +117,7 @@ async function main() {
 	// IndexNow accepts up to 10,000 URLs per POST.
 	for (let start = 0; start < unique.length; start += 10_000) {
 		const chunk = unique.slice(start, start + 10_000);
-		const response = await fetch("https://api.indexnow.org/indexnow", {
-			method: "POST",
-			headers: { "Content-Type": "application/json; charset=utf-8" },
-			body: JSON.stringify({
-				host: HOST,
-				key: KEY,
-				keyLocation: `https://${HOST}/${KEY}.txt`,
-				urlList: chunk,
-			}),
-		});
-		// 200 = accepted, 202 = accepted, key validation pending.
-		console.log(`IndexNow POST ${chunk.length} URL(s): HTTP ${response.status}`);
-		if (response.status !== 200 && response.status !== 202) {
-			throw new Error(
-				`IndexNow rejected submission: HTTP ${response.status} ${await response.text()}`,
-			);
-		}
+		await submitChunk(chunk);
 	}
 }
 
