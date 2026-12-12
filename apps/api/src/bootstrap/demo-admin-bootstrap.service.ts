@@ -3,9 +3,9 @@ import {
 	Inject,
 	Injectable,
 	Logger,
-	ModuleRef,
 	OnApplicationBootstrap,
 } from "@nestjs/common";
+import { ModuleRef } from "@nestjs/core";
 import {
 	InMemoryPlatformTenantStore,
 	PLATFORM_PERMISSIONS,
